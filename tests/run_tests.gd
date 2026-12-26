@@ -1,6 +1,6 @@
 extends SceneTree
 ## Headless Test-Runner:
-##   godot --headless --audio-driver Dummy --path . -s res://tests/run_tests.gd
+##   godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tests/run_tests.gd
 ##
 ## Führt in jeder Datei tests/*_test.gd alle Methoden test_* aus. Ein Test ist rot,
 ## wenn ein check() fehlschlägt, die Engine einen Fehler oder eine Warnung meldet

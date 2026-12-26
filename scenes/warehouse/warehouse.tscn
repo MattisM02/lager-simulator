@@ -1,0 +1,171 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="FloorMaterial"]
+albedo_color = Color(0.47, 0.46, 0.44, 1)
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="WallMaterial"]
+albedo_color = Color(0.74, 0.7, 0.62, 1)
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="PlinthMaterial"]
+albedo_color = Color(0.33, 0.37, 0.4, 1)
+roughness = 0.95
+
+[sub_resource type="StandardMaterial3D" id="FrameMaterial"]
+albedo_color = Color(0.86, 0.6, 0.16, 1)
+roughness = 0.95
+
+[sub_resource type="BoxMesh" id="FloorMesh"]
+material = SubResource("FloorMaterial")
+size = Vector3(30.6, 0.2, 20.6)
+
+[sub_resource type="BoxMesh" id="WallWestMesh"]
+material = SubResource("WallMaterial")
+size = Vector3(0.3, 6, 20.6)
+
+[sub_resource type="BoxMesh" id="WallSouthMesh"]
+material = SubResource("WallMaterial")
+size = Vector3(30, 6, 0.3)
+
+[sub_resource type="BoxMesh" id="WallNorthLeftMesh"]
+material = SubResource("WallMaterial")
+size = Vector3(12.5, 6, 0.3)
+
+[sub_resource type="BoxMesh" id="WallNorthLintelMesh"]
+material = SubResource("WallMaterial")
+size = Vector3(5, 1.5, 0.3)
+
+[sub_resource type="BoxMesh" id="PlinthWestMesh"]
+material = SubResource("PlinthMaterial")
+size = Vector3(0.34, 1, 20.64)
+
+[sub_resource type="BoxMesh" id="PlinthSouthMesh"]
+material = SubResource("PlinthMaterial")
+size = Vector3(30, 1, 0.34)
+
+[sub_resource type="BoxMesh" id="PlinthNorthLeftMesh"]
+material = SubResource("PlinthMaterial")
+size = Vector3(12.5, 1, 0.34)
+
+[sub_resource type="BoxMesh" id="FrameLeftMesh"]
+material = SubResource("FrameMaterial")
+size = Vector3(0.2, 4.6, 0.44)
+
+[sub_resource type="BoxMesh" id="FrameTopMesh"]
+material = SubResource("FrameMaterial")
+size = Vector3(4.8, 0.2, 0.44)
+
+[sub_resource type="BoxShape3D" id="FloorShape"]
+size = Vector3(30.6, 0.2, 20.6)
+
+[sub_resource type="BoxShape3D" id="WallWestShape"]
+size = Vector3(0.3, 6, 20.6)
+
+[sub_resource type="BoxShape3D" id="WallSouthShape"]
+size = Vector3(30, 6, 0.3)
+
+[sub_resource type="BoxShape3D" id="WallNorthLeftShape"]
+size = Vector3(12.5, 6, 0.3)
+
+[sub_resource type="BoxShape3D" id="WallNorthLintelShape"]
+size = Vector3(5, 1.5, 0.3)
+
+[node name="Warehouse" type="Node3D"]
+
+[node name="Floor" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.1, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="Floor"]
+shape = SubResource("FloorShape")
+
+[node name="Mesh" type="MeshInstance3D" parent="Floor"]
+mesh = SubResource("FloorMesh")
+
+[node name="WallWest" type="StaticBody3D" parent="."]
+position = Vector3(-15.15, 3, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="WallWest"]
+shape = SubResource("WallWestShape")
+
+[node name="Mesh" type="MeshInstance3D" parent="WallWest"]
+mesh = SubResource("WallWestMesh")
+
+[node name="WallEast" type="StaticBody3D" parent="."]
+position = Vector3(15.15, 3, 0)
+
+[node name="Shape" type="CollisionShape3D" parent="WallEast"]
+shape = SubResource("WallWestShape")
+
+[node name="Mesh" type="MeshInstance3D" parent="WallEast"]
+mesh = SubResource("WallWestMesh")
+
+[node name="WallSouth" type="StaticBody3D" parent="."]
+position = Vector3(0, 3, 10.15)
+
+[node name="Shape" type="CollisionShape3D" parent="WallSouth"]
+shape = SubResource("WallSouthShape")
+
+[node name="Mesh" type="MeshInstance3D" parent="WallSouth"]
+mesh = SubResource("WallSouthMesh")
+
+[node name="WallNorthLeft" type="StaticBody3D" parent="."]
+position = Vector3(-8.75, 3, -10.15)
+
+[node name="Shape" type="CollisionShape3D" parent="WallNorthLeft"]
+shape = SubResource("WallNorthLeftShape")
+
+[node name="Mesh" type="MeshInstance3D" parent="WallNorthLeft"]
+mesh = SubResource("WallNorthLeftMesh")
+
+[node name="WallNorthRight" type="StaticBody3D" parent="."]
+position = Vector3(8.75, 3, -10.15)
+
+[node name="Shape" type="CollisionShape3D" parent="WallNorthRight"]
+shape = SubResource("WallNorthLeftShape")
+
+[node name="Mesh" type="MeshInstance3D" parent="WallNorthRight"]
+mesh = SubResource("WallNorthLeftMesh")
+
+[node name="WallNorthLintel" type="StaticBody3D" parent="."]
+position = Vector3(0, 5.25, -10.15)
+
+[node name="Shape" type="CollisionShape3D" parent="WallNorthLintel"]
+shape = SubResource("WallNorthLintelShape")
+
+[node name="Mesh" type="MeshInstance3D" parent="WallNorthLintel"]
+mesh = SubResource("WallNorthLintelMesh")
+
+[node name="Trim" type="Node3D" parent="."]
+
+[node name="PlinthWest" type="MeshInstance3D" parent="Trim"]
+position = Vector3(-15.15, 0.5, 0)
+mesh = SubResource("PlinthWestMesh")
+
+[node name="PlinthEast" type="MeshInstance3D" parent="Trim"]
+position = Vector3(15.15, 0.5, 0)
+mesh = SubResource("PlinthWestMesh")
+
+[node name="PlinthSouth" type="MeshInstance3D" parent="Trim"]
+position = Vector3(0, 0.5, 10.15)
+mesh = SubResource("PlinthSouthMesh")
+
+[node name="PlinthNorthLeft" type="MeshInstance3D" parent="Trim"]
+position = Vector3(-8.75, 0.5, -10.15)
+mesh = SubResource("PlinthNorthLeftMesh")
+
+[node name="PlinthNorthRight" type="MeshInstance3D" parent="Trim"]
+position = Vector3(8.75, 0.5, -10.15)
+mesh = SubResource("PlinthNorthLeftMesh")
+
+[node name="FrameLeft" type="MeshInstance3D" parent="Trim"]
+position = Vector3(-2.5, 2.3, -10.15)
+mesh = SubResource("FrameLeftMesh")
+
+[node name="FrameRight" type="MeshInstance3D" parent="Trim"]
+position = Vector3(2.5, 2.3, -10.15)
+mesh = SubResource("FrameLeftMesh")
+
+[node name="FrameTop" type="MeshInstance3D" parent="Trim"]
+position = Vector3(0, 4.5, -10.15)
+mesh = SubResource("FrameTopMesh")

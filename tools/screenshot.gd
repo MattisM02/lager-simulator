@@ -18,8 +18,11 @@ func _run() -> void:
 		printerr("Zielordner fehlt.")
 		quit(1)
 		return
-	change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene"))
-	await scene_changed
+	var main_scene: PackedScene = load(ProjectSettings.get_setting("application/run/main_scene"))
+	var main := main_scene.instantiate()
+	for player: Player in main.find_children("*", "Player"):
+		player.capture_mouse = false
+	root.add_child(main)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 
 	if args.size() == 1:
