@@ -1,0 +1,48 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_NAME: Godot_v4.8-stable_linux.x86_64
+  GODOT_SHA256: df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893
+
+jobs:
+  # Der Jobname "tests" ist fest: Branch-Schutz und Worker verlassen sich darauf.
+  tests:
+    name: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Godot aus dem Cache holen
+        id: godot
+        uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: ${{ env.GODOT_NAME }}-${{ env.GODOT_SHA256 }}
+
+      - name: Godot herunterladen
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 3 -o godot.zip \
+            "https://github.com/godotengine/godot/releases/download/4.8-stable/$GODOT_NAME.zip"
+          echo "$GODOT_SHA256  godot.zip" | sha256sum -c
+          unzip -q godot.zip -d ~/godot
+          rm godot.zip
+
+      - name: Projekt importieren
+        run: ~/godot/"$GODOT_NAME" --headless --audio-driver Dummy --path . --import
+
+      - name: Tests
+        run: ~/godot/"$GODOT_NAME" --headless --audio-driver Dummy --path . -s res://tests/run_tests.gd
