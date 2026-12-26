@@ -45,4 +45,4 @@ jobs:
         run: ~/godot/"$GODOT_NAME" --headless --audio-driver Dummy --path . --import
 
       - name: Tests
-        run: ~/godot/"$GODOT_NAME" --headless --audio-driver Dummy --path . -s res://tests/run_tests.gd
+        run: ~/godot/"$GODOT_NAME" --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tests/run_tests.gd
