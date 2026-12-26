@@ -1,0 +1,16 @@
+; Engine configuration file.
+; Lager Simulator — 3D-Spiel: Lagerbau + First-Person-Modus.
+; Godot 4.8. Szenen/Gameplay bauen die Worker.
+
+config_version=5
+
+[application]
+
+config/name="Lager Simulator"
+config/description="3D-Spiel mit Lagerbau und First-Person-Modus."
+config/version="0.0.1"
+config/features=PackedStringArray("4.8", "Forward Plus")
+
+[rendering]
+
+renderer/rendering_method="forward_plus"

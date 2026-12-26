@@ -1,0 +1,7 @@
+# Godot 4 .gitignore
+.godot/
+/android/
+/builds/
+export_presets.cfg
+*.tmp
+*.import.bak
