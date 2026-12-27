@@ -188,14 +188,12 @@ func refresh(offers: int) -> void:
 	_stars.visible = progress.stars > 0
 	_stars.text = str(progress.stars)
 	var goal := progress.current_goal()
-	if goal.is_empty():
-		_show_milestone()
-	else:
-		_goal_text.text = goal.text
-		_goal_reward.text = "+" + Ui.euro(goal.reward)
-		var value := mini(progress.goal_value(), goal.target)
-		_goal_value.text = "%s / %s" % [Ui.short(value), Ui.short(goal.target)]
-		_goal.show_value(float(value) / goal.target)
+	_goal_caption.text = "AUFGABE" if progress.has_task() else "ZIEL"
+	_goal_text.text = goal.text
+	_goal_reward.text = "+" + Ui.euro(goal.reward)
+	var value := mini(progress.goal_value(), goal.target)
+	_goal_value.text = "%s / %s" % [Ui.short(value), Ui.short(goal.target)]
+	_goal.show_value(float(value) / goal.target)
 	if _offers.visible != (offers > 0):
 		_offers.visible = offers > 0
 		if _offers_tween:
@@ -206,23 +204,6 @@ func refresh(offers: int) -> void:
 			_offers_tween.tween_property(_offers, "modulate:a", 0.55, 0.7).set_trans(Tween.TRANS_SINE)
 			_offers_tween.tween_property(_offers, "modulate:a", 1.0, 0.7).set_trans(Tween.TRANS_SINE)
 	_offers.text = "%d kaufbar" % offers
-
-
-## Nach dem letzten Ziel steht hier der nächste Meilenstein: Es gibt immer etwas vor sich.
-func _show_milestone() -> void:
-	var progress := _game.progress
-	var id := progress.next_milestone()
-	if id == &"":
-		_goal_text.text = "Alle Meilensteine geschafft"
-		_goal_reward.text = ""
-		_goal_value.text = ""
-		_goal.show_value(1.0)
-		return
-	_goal_caption.text = "MEILENSTEIN"
-	_goal_text.text = Progress.MILESTONES[id].name
-	_goal_reward.text = "+%d %% Erlös" % roundi(Progress.TIER_BONUS * 100.0)
-	_goal_value.text = "%s / %s" % [Ui.short(progress.stat(id)), Ui.short(Progress.tier_target(id, progress.tier(id)))]
-	_goal.show_value(progress.tier_part(id))
 
 
 ## Wohin Münzen fliegen.

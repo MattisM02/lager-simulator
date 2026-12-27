@@ -104,7 +104,9 @@ func _ready() -> void:
 	rng.randomize()
 	Site.light(($WorldEnvironment as WorldEnvironment).environment, $Sun, $EveningSun)
 	progress.changed.connect(_apply_upgrades)
-	progress.goal_reached.connect(func(goal: Dictionary) -> void: money += goal.reward)
+	progress.goal_reached.connect(func(goal: Dictionary) -> void:
+		money += goal.reward
+		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70))
 	if _saved.has("racks"):
 		from_save(_saved)
 		_pay_absence(Time.get_unix_time_from_system() - float(_saved.time))
@@ -602,6 +604,7 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 		progress.extend_streak()
 	var amount := reward_for(order, by_hand)
 	if by_hand and order.rush > 0.0:
+		progress.stats[&"rushed"] += 1
 		Confetti.rain(self, at + Vector3.UP * 4.5, 6.0, 140)
 	orders.erase(order)
 	money += amount

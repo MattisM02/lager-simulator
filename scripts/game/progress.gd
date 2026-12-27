@@ -51,6 +51,23 @@ const GOALS: Array[Dictionary] = [
 	{"text": "Verdiene 1.000.000 €", "stat": &"earned", "target": 1000000, "reward": 100000},
 ]
 
+## Nach dem letzten Ziel folgen reihum Aufgaben ohne Ende. Gezählt wird ab Beginn der Aufgabe,
+## `worth` ist der Lohn in durchschnittlichen Aufträgen.
+const TASKS: Array[Dictionary] = [
+	{"text": "Verlade %d Aufträge von Hand", "stat": &"own", "target": 3, "worth": 2.0},
+	{"text": "Lagere %d Paletten ein", "stat": &"stored", "target": 4, "worth": 2.5},
+	{"text": "Greife %d richtige Kisten", "stat": &"gripped", "target": 20, "worth": 2.0},
+	{"text": "Fahre %d Meter", "stat": &"driven", "target": 500, "worth": 2.0},
+	{"text": "Schaffe %d Punktlandungen", "stat": &"precise", "target": 2, "worth": 3.0},
+	{"text": "Verschicke %d Kisten", "stat": &"crates", "target": 60, "worth": 2.0},
+	{"text": "Verlade %d Eilaufträge selbst", "stat": &"rushed", "target": 2, "worth": 4.0},
+]
+const TASK_ORDER := 150.0
+## Mit jeder Runde durch die Liste wird das Pensum größer, bis zum Doppelten.
+const TASK_GROWTH := 0.25
+## So lange ohne Fortschritt, dann kommt eine andere Aufgabe.
+const TASK_PATIENCE := 600.0
+
 ## Meilensteine hören nicht auf: Jede Stufe verlangt etwa das Doppelte und hebt alle Erlöse dauerhaft.
 const MILESTONES := {
 	&"shipped": {"name": "Aufträge verladen", "first": 10},
@@ -70,7 +87,8 @@ var level := 1
 var xp := 0
 var owned := {}
 var stats := {&"shipped": 0, &"crates": 0, &"earned": 0, &"best_streak": 0,
-		&"stored": 0, &"precise": 0, &"gripped": 0, &"driven": 0, &"bought": 0}
+		&"stored": 0, &"precise": 0, &"gripped": 0, &"driven": 0, &"bought": 0,
+		&"own": 0, &"rushed": 0}
 ## Wie oft man schon umgezogen ist, die dabei gesammelten Sterne und der Umsatz am jetzigen Ort.
 var site := 0
 var stars := 0
@@ -79,6 +97,11 @@ var streak := 0
 var streak_left := 0.0
 ## Index des laufenden Ziels.
 var goal := 0
+## Für welchen Index der Zählerstand am Beginn der Aufgabe gemerkt ist, und dieser Stand.
+var _task := -1
+var _task_from := 0
+var _task_seen := 0
+var _task_idle := 0.0
 ## Schon gefeierte Stufen je Meilenstein. Folgt aus den Zählern, steht deshalb nicht im Spielstand.
 var _tiers := {}
 
@@ -201,6 +224,7 @@ func ship(crates: int, earned: int, by_hand: bool) -> void:
 	stats[&"earned"] += earned
 	site_earned += earned
 	if by_hand:
+		stats[&"own"] += 1
 		stats[&"best_streak"] = maxi(stats[&"best_streak"], streak)
 	add_xp(earned)
 
@@ -212,6 +236,7 @@ func extend_streak() -> void:
 
 
 func tick(delta: float) -> void:
+	_watch_task(delta)
 	if streak == 0:
 		return
 	streak_left -= delta
@@ -256,13 +281,46 @@ func add(id: StringName) -> void:
 	changed.emit()
 
 
-## Das laufende Ziel oder leer, wenn alle geschafft sind.
+func has_task() -> bool:
+	return goal >= GOALS.size()
+
+
+## Das laufende Ziel oder, wenn alle geschafft sind, die laufende Aufgabe.
 func current_goal() -> Dictionary:
-	return GOALS[goal] if goal < GOALS.size() else {}
+	if not has_task():
+		return GOALS[goal]
+	var index := goal - GOALS.size()
+	var task := TASKS[index % TASKS.size()]
+	var target := roundi(int(task.target) * minf(1.0 + TASK_GROWTH * (index / TASKS.size()), 2.0))
+	var size := float(target) / int(task.target)
+	return {"task": true, "text": task.text % target, "stat": task.stat, "target": target,
+			"reward": roundi(float(task.worth) * size * TASK_ORDER * income_factor() / 10.0) * 10}
 
 
 func goal_value() -> int:
-	return stat(current_goal().stat) if goal < GOALS.size() else 0
+	var value := stat(current_goal().stat)
+	if not has_task():
+		return value
+	return value - _task_from if _task == goal else 0
+
+
+## Merkt sich den Stand beim Beginn einer Aufgabe und tauscht sie aus, wenn nichts vorangeht.
+func _watch_task(delta: float) -> void:
+	if not has_task():
+		return
+	if _task != goal:
+		_task = goal
+		_task_from = stat(current_goal().stat)
+		_task_seen = 0
+		_task_idle = 0.0
+	elif goal_value() != _task_seen:
+		_task_seen = goal_value()
+		_task_idle = 0.0
+	else:
+		_task_idle += delta
+		if _task_idle >= TASK_PATIENCE:
+			goal += 1
+			changed.emit()
 
 
 func stat(id: StringName) -> int:
@@ -281,7 +339,7 @@ func stat(id: StringName) -> int:
 ## Hakt höchstens ein Ziel ab, damit jedes einzeln gefeiert wird.
 func check_goal() -> void:
 	var now := current_goal()
-	if now.is_empty() or goal_value() < int(now.target):
+	if goal_value() < int(now.target):
 		return
 	goal += 1
 	goal_reached.emit(now)
@@ -333,7 +391,7 @@ func _is_tier_due(id: StringName) -> bool:
 
 
 func to_save() -> Dictionary:
-	return {"level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal,
+	return {"level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "task": _task, "task_from": _task_from,
 		"site": site, "stars": stars, "site_earned": site_earned}
 
 
@@ -341,6 +399,9 @@ func from_save(data: Dictionary) -> void:
 	level = maxi(data.get("level", 1), 1)
 	xp = data.get("xp", 0)
 	goal = data.get("goal", 0)
+	_task = data.get("task", -1)
+	_task_from = data.get("task_from", 0)
+	_task_idle = 0.0
 	site = data.get("site", 0)
 	stars = data.get("stars", 0)
 	site_earned = data.get("site_earned", 0)

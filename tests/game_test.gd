@@ -2217,6 +2217,44 @@ func test_delivery_rush_pays_double_by_hand() -> void:
 	check(_game.money == money + wanted and _game.rush_order() == null, "Falsch bezahlt: %d statt %d" % [_game.money - money, wanted])
 
 
+func test_hud_tasks_follow_the_last_goal() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var progress := _game.progress
+	progress.stats[&"own"] = 40
+	progress.goal = Progress.GOALS.size()
+	await _frames(20)
+	check("AUFGABE" in _texts(hud._status) and "0 / 3" in _texts(hud._status), "Aufgabe fehlt: %s" % _texts(hud._status))
+	progress.stats[&"own"] = 42
+	# Angefangenes übersteht das Speichern.
+	var copy := Progress.new()
+	copy.from_save(progress.to_save())
+	copy.tick(0.1)
+	check(copy.goal == progress.goal and copy.goal_value() == 2, "Nach dem Laden %d statt 2" % copy.goal_value())
+	var reward: int = progress.current_goal().reward
+	var money := _game.money
+	progress.stats[&"own"] = 43
+	await _frames(3)
+	check(_game.money == money + reward and progress.goal == Progress.GOALS.size() + 1, "Aufgabe nicht bezahlt")
+	check(progress.goal_value() == 0, "Nächste Aufgabe beginnt mit %d" % progress.goal_value())
+	# Wer nicht vorankommt, bekommt ohne Lohn eine andere.
+	money = _game.money
+	var stuck := progress.goal
+	progress.tick(Progress.TASK_PATIENCE + 1.0)
+	progress.tick(0.1)
+	check(progress.goal == stuck + 1 and _game.money == money, "Aufgabe hängt fest")
+	# Jede passt auf die Karte, auch in späten Runden.
+	progress.level = 40
+	for i in Progress.TASKS.size() * 6:
+		progress.goal = Progress.GOALS.size() + i
+		await _frames(1)
+		hud._status.refresh(3)
+		var label := hud._status._goal_text
+		var wide := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+		check("%" not in label.text and wide <= label.size.x, "Passt nicht: %s" % label.text)
+		check(int(progress.current_goal().target) <= 2 * int(Progress.TASKS[i % Progress.TASKS.size()].target), "Pensum zu groß")
+
+
 func test_hud_milestones_pay_and_never_end() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
@@ -2228,7 +2266,6 @@ func test_hud_milestones_pay_and_never_end() -> void:
 	check(is_equal_approx(progress.income_factor(), before * 1.02), "Meilenstein erhöht den Erlös nicht")
 	check("Aufträge verladen: 10" in _texts(hud._notices), "Meilenstein wird nicht gemeldet: %s" % _texts(hud._notices))
 	check(Progress.tier_target(&"shipped", 1) == 25 and Progress.tier_target(&"shipped", 3) == 100, "falsche Stufen")
-	check("40 %" not in _texts(hud._status) and "10 / 25" in _texts(hud._status), "Nächster Meilenstein fehlt: %s" % _texts(hud._status))
 	# Laden bringt dieselben Stufen zurück, ohne sie noch einmal zu feiern.
 	var copy := Progress.new()
 	var cheers := [0]

@@ -77,7 +77,7 @@ func show_fitting(fitting: Dictionary) -> void:
 
 
 func show_goal(goal: Dictionary) -> void:
-	_queue({"glyph": &"haken", "number": "", "caption": "Ziel erreicht", "title": goal.text,
+	_queue({"glyph": &"haken", "number": "", "caption": "Aufgabe geschafft" if goal.has("task") else "Ziel erreicht", "title": goal.text,
 			"detail": "", "reward": "+" + Ui.euro(goal.reward)})
 
 
