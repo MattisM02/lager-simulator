@@ -301,6 +301,16 @@ func test_building_a_second_site_keeps_the_stars() -> void:
 	check(copy.stars == 2 and copy.site == 1, "Sterne nicht gespeichert")
 
 
+func test_hud_sounds_are_clean() -> void:
+	for id: StringName in Sounds.VOICES:
+		var data := Sounds.stream(id).data
+		var peak := 0
+		for i in range(0, data.size(), 2):
+			peak = maxi(peak, absi(data.decode_s16(i)))
+		check(peak > 6000 and peak < 31000, "%s: Spitze %d" % [id, peak])
+		check(absi(data.decode_s16(data.size() - 2)) < 60, "%s endet mit einem Knacks" % id)
+
+
 func test_wrong_pallet_is_not_paid() -> void:
 	await _start()
 	var order := _game.orders[0]

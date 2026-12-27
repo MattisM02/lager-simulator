@@ -7,6 +7,7 @@ const SLOW := 0.1
 const COINS := 7
 
 var _root: Control
+var _sounds := Sounds.new()
 var _status: StatusColumn
 var _orders: OrderCards
 var _notices: Notices
@@ -101,6 +102,12 @@ func _ready() -> void:
 	_game.paid.connect(_on_paid)
 	_game.progress.leveled.connect(_notices.show_level)
 	_game.progress.goal_reached.connect(_notices.show_goal)
+	add_child(_sounds)
+	_game.progress.leveled.connect(func(_level: int) -> void: _sounds.play(&"level"))
+	_game.progress.goal_reached.connect(func(_goal: Dictionary) -> void: _sounds.play(&"goal"))
+	_shop.opened.connect(_sounds.play.bind(&"open"))
+	_shop.closed.connect(_sounds.play.bind(&"close"))
+	_shop.bought.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
 
 
 func show_message(text: String) -> void:
@@ -116,7 +123,11 @@ func toggle_shop() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _welcome.visible:
+	if event.is_action_pressed("toggle_sound"):
+		var muted := not AudioServer.is_bus_mute(0)
+		AudioServer.set_bus_mute(0, muted)
+		show_message("Ton aus" if muted else "Ton an")
+	elif _welcome.visible:
 		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_text_submit"):
 			_welcome.proceed()
 			get_viewport().set_input_as_handled()
@@ -184,12 +195,14 @@ func _update_menu() -> void:
 
 
 func _collect_absence() -> void:
+	_sounds.coin(3, true)
 	_held = 0
 	_update_menu()
 	_fly_coins(_root.size / 2)
 
 
 func _on_paid(amount: int, at: Vector3, by_hand: bool) -> void:
+	_sounds.coin(_game.progress.streak, by_hand)
 	var note := Ui.label(_effects, Ui.TITLE, Ui.MONEY, Ui.BOLD)
 	note.text = "+" + Ui.euro(amount)
 	note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
@@ -256,7 +269,7 @@ func _help_lines(vehicle: Vehicle) -> Array:
 		if vehicle.fork_max > 1.0:
 			lines.append(["1  2  3", "Gabel auf Regalebene"])
 		lines.append(["E", "Absteigen"])
-	lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["Mausrad", "Zoom"], ["F3", "Grafik"]])
+	lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["Mausrad", "Zoom"], ["F3  M", "Grafik / Ton"]])
 	return lines
 
 

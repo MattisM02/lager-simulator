@@ -3,7 +3,10 @@ extends Control
 ## Der Laden für Ausbauten, über dem Spiel. U, Esc oder ein Klick daneben schließt ihn.
 ## Zuunterst der Umzug an einen neuen Standort.
 
+signal opened
 signal closed
+## Ein Preisknopf wurde gedrückt; `done` = das Geld hat gereicht.
+signal bought(done: bool)
 
 var is_open := false
 ## Hinter dem Startbild einmal zeichnen, ohne ihn zu öffnen.
@@ -100,6 +103,7 @@ func confirm() -> MoveConfirm:
 
 func open() -> void:
 	is_open = true
+	opened.emit()
 	visible = true
 	refresh()
 	_window.pivot_offset = _window.size / 2
@@ -155,6 +159,8 @@ func _move_on() -> void:
 
 
 func _buy(id: StringName) -> void:
-	if _game.buy_upgrade(id):
+	var done := _game.buy_upgrade(id)
+	bought.emit(done)
+	if done:
 		(_cards[id] as UpgradeCard).celebrate()
 		refresh()
