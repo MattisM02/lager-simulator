@@ -7,6 +7,8 @@ signal moved_in
 ## Ein Hallenteil steht.
 signal built
 signal message(text: String)
+## Lohn fürs Einlagern, fertig zum Anzeigen.
+signal storing_paid(text: String)
 ## Eine richtige Kiste von Hand gepackt, die wievielte in Folge.
 signal gripped(chain: int)
 ## Eine Lagerstufe hat die Halle neu ausgestattet.
@@ -990,6 +992,7 @@ func _reward_storing(pallet: Pallet) -> void:
 	progress.stats[&"stored"] += 1
 	progress.stats[&"precise"] += int(precise)
 	stored.emit(precise)
+	storing_paid.emit("%s  +%s" % [title, Ui.euro(amount)])
 
 
 ## Zahlt für eine neue richtige Kiste, mit jedem Griff in Folge mehr. 0, wenn sie schon zählte.
@@ -1190,6 +1193,7 @@ func _show_packed(pallet: Pallet) -> void:
 func _rise_text(text: String, at: Vector3, size: float, color: Color, rise := 1.6, wait := 0.0, stay := 2.4) -> Label3D:
 	var label := Geo.sign_text(self, text, at, size, color)
 	label.name = "Reward"
+	label.layers = Layers.FLOATING
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.outline_size = 30

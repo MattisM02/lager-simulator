@@ -21,6 +21,7 @@ var _prompt_key: Label
 var _prompt_text: Label
 var _prompt_shown := ""
 var _gauge: Gauge
+var _fork_view := ForkView.new()
 var _help: PanelContainer
 var _help_rows: GridContainer
 var _help_shown := []
@@ -71,6 +72,10 @@ func _ready() -> void:
 	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_gauge)
 	Ui.place(_gauge, Control.PRESET_BOTTOM_RIGHT, Rect2(-256, -164, 240, 148))
+	_root.add_child(_fork_view)
+	_game.storing_paid.connect(_fork_view.show_pay)
+	var wide := ForkView.SIZE + Vector2i(8, 8)
+	Ui.place(_fork_view, Control.PRESET_BOTTOM_RIGHT, Rect2(-Ui.MARGIN - wide.x, -172 - wide.y, wide.x, wide.y))
 	_help = Ui.panel(_root)
 	Ui.place(_help, Control.PRESET_BOTTOM_LEFT, Rect2(Ui.MARGIN, -56, 40, 40))
 	_help.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -195,10 +200,12 @@ func _process(delta: float) -> void:
 	if _game.warm_up:
 		shown = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max > 1.0).front()
 	_gauge.show_vehicle(shown)
+	_fork_view.warm = _game.warm_up
+	_fork_view.tick(delta, null if menu else shown, player.rig.zoom < lerpf(CameraRig.THIRD_NEAR, CameraRig.THIRD, 0.6))
 	_help.visible = not planning
 	if not menu:
 		_learn(delta)
-	_waypoint.tick(delta, player, _game.guide_on and not planning and not menu, [_status, _orders, _help, _gauge])
+	_waypoint.tick(delta, player, _game.guide_on and not planning and not menu, [_status, _orders, _help, _gauge, _fork_view])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")
 		_plan.known = _knows_keys() if planning else false
@@ -229,7 +236,7 @@ func _refresh() -> void:
 	_status.refresh(offers)
 	if _plan.visible:
 		_game.player.rig.covered = _plan.size.y / get_viewport().get_visible_rect().size.y
-	_orders.below = _plan.size.y + _plan.strip.size.y + Ui.GAP + 2 * Ui.MARGIN if _plan.visible else OrderCards.BELOW
+	_orders.below = _plan.size.y + _plan.strip.size.y + Ui.GAP + 2 * Ui.MARGIN if _plan.visible else 180.0 + _fork_view.size.y + Ui.GAP if _fork_view.visible else OrderCards.BELOW
 	_orders.refresh()
 	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _plan.get_global_rect(), _plan.strip.get_global_rect()]
 	_show_help(_help_lines(_game.player.vehicle))

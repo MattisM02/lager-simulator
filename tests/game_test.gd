@@ -1662,6 +1662,36 @@ func test_vehicle_wheel_is_in_the_drivers_view() -> void:
 		vehicle.position.y = 50.0
 
 
+func test_vehicle_fork_camera_shows_what_the_driver_cannot_see() -> void:
+	await _start()
+	var lift := _vehicle("Gabelstapler")
+	var view: ForkView = _game.find_children("ForkView", "", true, false)[0]
+	_player.enter(lift)
+	_player.rig.zoom_target = 0.0
+	await _frames(60)
+	check(not view.is_shown(), "Gabelkamera bei gesenkter Gabel")
+	lift.fork_height = 4.2
+	await _frames(20)
+	check(view.is_shown() and view.modulate.a == 1.0, "keine Gabelkamera bei hoher Gabel")
+	check(view._eye.is_position_in_frustum(lift.fork.to_global(Vector3(0, 0.5, lift.load_z))), "Palette nicht im Bild")
+	_game.storing_paid.emit("Punktlandung!  ×3  +12.345 €")
+	await _frames(20)
+	check(view._pay.modulate.a > 0.9, "Lohn fehlt im Bild")
+	_check_fits(view)
+	var hud: Control = view.get_parent()
+	for other: Control in hud.find_children("*", "Gauge", false, false) + hud.find_children("*", "OrderCards", false, false):
+		check(not other.get_global_rect().intersects(view.get_global_rect()), "Gabelkamera verdeckt %s" % other)
+	# In der weiten dritten Person ist die Gabel zu sehen, in der Planung sowieso.
+	_player.rig.zoom_target = CameraRig.THIRD
+	await _frames(90)
+	check(not view.is_shown(), "Gabelkamera in der weiten dritten Person")
+	_player.rig.zoom_target = 0.0
+	await _frames(90)
+	_tap(KEY_TAB)
+	await _frames(2)
+	check(not view.is_shown(), "Gabelkamera in der Planung")
+
+
 func test_vehicle_mirrors_only_run_for_the_driver() -> void:
 	await _start()
 	var lift: Forklift = _game.find_children("*", "Forklift", true, false)[0]
