@@ -36,12 +36,13 @@ const FONT_COLORS: Array[String] = ["font_color", "font_hover_color", "font_pres
 static var _fonts := {}
 
 
-## Die Schrift des Systems in der gewünschten Stärke; fehlt sie, nimmt Godot die eigene.
+## Barlow liegt dem Spiel bei, damit es auf jedem Rechner gleich aussieht und nichts überläuft.
 static func font(weight := 400) -> Font:
 	if not _fonts.has(weight):
-		var face := SystemFont.new()
-		face.font_names = PackedStringArray(["Bahnschrift", "DIN Alternate", "Segoe UI", "Noto Sans", "sans-serif"])
-		face.font_weight = weight
+		var face := FontVariation.new()
+		face.base_font = load("res://assets/fonts/Barlow-%s.ttf" % ("Bold" if weight >= BOLD else "Medium"))
+		# Gleich breite Ziffern: Beim Hochzählen wackelt der Betrag nicht.
+		face.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
 		_fonts[weight] = face
 	return _fonts[weight]
 
