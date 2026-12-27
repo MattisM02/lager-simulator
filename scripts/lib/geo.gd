@@ -140,12 +140,12 @@ func ring(mat: Material, radius: float, thickness: float, at: Vector3, turn := V
 
 
 ## Rohr zwischen zwei Punkten.
-func rod(mat: Material, radius: float, from: Vector3, to: Vector3) -> Geo:
+func rod(mat: Material, radius: float, from: Vector3, to: Vector3, segments := 10) -> Geo:
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = radius
 	mesh.bottom_radius = radius
 	mesh.height = from.distance_to(to)
-	mesh.radial_segments = 10
+	mesh.radial_segments = segments
 	mesh.rings = 1
 	var basis := Basis(Quaternion(Vector3.UP, (to - from).normalized()))
 	_tool(mat).append_from(mesh, 0, Transform3D(basis, (from + to) / 2.0))

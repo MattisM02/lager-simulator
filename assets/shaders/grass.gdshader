@@ -17,7 +17,7 @@ void fragment() {
 	float patch_b = texture(patches, at * 0.0047 + 0.37).r;
 	float blend = smoothstep(0.35, 0.65, patch_a);
 	vec3 near = mix(texture(grass, at * 0.42).rgb, texture(grass, turned * 0.27 + 0.5).rgb, blend);
-	vec3 tint = mix(vec3(0.42, 0.6, 0.36), vec3(0.68, 0.7, 0.42), smoothstep(0.3, 0.75, patch_b));
+	vec3 tint = mix(vec3(0.33, 0.5, 0.33), vec3(0.52, 0.58, 0.39), smoothstep(0.3, 0.75, patch_b));
 	ALBEDO = near * tint * (0.8 + 0.4 * patch_a);
 	NORMAL_MAP = texture(bumps, at * 0.42).rgb;
 	ROUGHNESS = 1.0;

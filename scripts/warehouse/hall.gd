@@ -32,6 +32,7 @@ var _warm_up := 0
 
 
 func _ready() -> void:
+	add_child(Grounds.new())
 	rebuild()
 
 

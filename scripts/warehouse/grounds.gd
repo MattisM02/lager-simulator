@@ -1,0 +1,227 @@
+class_name Grounds
+extends Node3D
+## Gelände um die Halle: Ringstraße, Landstraße, Parkplatz und Bäume.
+## Hält Abstand zur größten Ausbaustufe und muss deshalb nur einmal gebaut werden.
+
+## Ringstraße: Mitte links/rechts und im Süden.
+const RING_X := 33.0
+const RING_SOUTH := 63.0
+const ROAD_WIDTH := 7.0
+const PUBLIC_ROAD := 92.0
+const PARKING := Rect2(-66.0, -4.0, 29.6, 34.0)
+const TREES := 260
+## Bäume werden feldweise gezeichnet, damit nur die sichtbaren Felder Leistung kosten.
+const TREE_FIELD := 50.0
+
+
+func _ready() -> void:
+	_build_roads()
+	_build_cars()
+	_build_trees()
+
+
+func _build_roads() -> void:
+	var asphalt := Geo.textured("asphalt", Color(0.74, 0.74, 0.76), 0.22, 1.0, 0.0, true)
+	var concrete := Geo.textured("concrete", Color(0.7, 0.7, 0.68), 0.3, 1.0, 0.0, true)
+	var line := Geo.material(Color(0.8, 0.8, 0.77), 0.8)
+	var geo := Geo.new()
+	var north := Hall.NORTH - 0.3
+	var inner := RING_X - ROAD_WIDTH / 2
+	var outer := RING_X + ROAD_WIDTH / 2
+	var end := RING_SOUTH + ROAD_WIDTH / 2
+	for side: float in [-1.0, 1.0]:
+		geo.box(asphalt, Vector3(ROAD_WIDTH, 0.02, end - north), Vector3(side * RING_X, -0.014, (end + north) / 2))
+		geo.box(concrete, Vector3(0.2, 0.14, end - ROAD_WIDTH - north), Vector3(side * inner, 0.04, (end - ROAD_WIDTH + north) / 2))
+		if side > 0:
+			geo.box(concrete, Vector3(0.2, 0.14, end - north), Vector3(outer, 0.04, (end + north) / 2))
+		else:
+			# Lücke für die Einfahrt zum Parkplatz
+			geo.box(concrete, Vector3(0.2, 0.14, PARKING.position.y - north), Vector3(-outer, 0.04, (PARKING.position.y + north) / 2))
+			geo.box(concrete, Vector3(0.2, 0.14, end - PARKING.end.y), Vector3(-outer, 0.04, (end + PARKING.end.y) / 2))
+		geo.box(concrete, Vector3(outer - 4.0, 0.14, 0.2), Vector3(side * (outer + 4.0) / 2, 0.04, end))
+		for i in 13:
+			geo.box(line, Vector3(0.12, 0.004, 2.6), Vector3(side * RING_X, 0.0, north + 4.0 + i * 6.0))
+	geo.box(asphalt, Vector3(inner * 2, 0.02, ROAD_WIDTH), Vector3(0, -0.014, RING_SOUTH))
+	geo.box(concrete, Vector3(inner * 2, 0.14, 0.2), Vector3(0, 0.04, RING_SOUTH - ROAD_WIDTH / 2))
+	for i in 9:
+		geo.box(line, Vector3(2.6, 0.004, 0.12), Vector3(-24.0 + i * 6.0, 0.0, RING_SOUTH))
+	# Zufahrt und Landstraße
+	geo.box(asphalt, Vector3(8.0, 0.02, PUBLIC_ROAD - 4.0 - end), Vector3(0, -0.014, (PUBLIC_ROAD - 4.0 + end) / 2))
+	geo.box(asphalt, Vector3(700, 0.02, 8.0), Vector3(0, -0.014, PUBLIC_ROAD))
+	for side: float in [-1.0, 1.0]:
+		geo.box(line, Vector3(700, 0.004, 0.14), Vector3(0, 0.0, PUBLIC_ROAD + side * 3.7))
+	for i in 60:
+		geo.box(line, Vector3(4.0, 0.004, 0.14), Vector3(-236.0 + i * 8.0, 0.0, PUBLIC_ROAD))
+	# Parkplatz: zwei Reihen mit Fahrgasse
+	var middle := PARKING.get_center()
+	geo.box(asphalt, Vector3(PARKING.size.x, 0.02, PARKING.size.y), Vector3(middle.x, -0.015, middle.y))
+	for side: float in [-1.0, 1.0]:
+		geo.box(concrete, Vector3(PARKING.size.x, 0.14, 0.2), Vector3(middle.x, 0.04, middle.y + side * PARKING.size.y / 2))
+		for i in 11:
+			geo.box(line, Vector3(0.12, 0.004, 5.2), Vector3(PARKING.position.x + 1.2 + i * 2.7, 0.0, middle.y + side * 14.0))
+	geo.box(concrete, Vector3(0.2, 0.14, PARKING.size.y), Vector3(PARKING.position.x, 0.04, middle.y))
+	geo.instance(self, "Roads").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func _build_cars() -> void:
+	var models: Array[ArrayMesh] = []
+	for color: Color in [Color(0.55, 0.57, 0.6), Color(0.05, 0.06, 0.075), Color(0.08, 0.17, 0.36), Color(0.8, 0.81, 0.8), Color(0.42, 0.05, 0.05)]:
+		models.append(_car(color))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 8
+	var body := StaticBody3D.new()
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	add_child(body)
+	for side: float in [-1.0, 1.0]:
+		for i in 10:
+			if rng.randf() < 0.35:
+				continue
+			var car := MeshInstance3D.new()
+			car.mesh = models[rng.randi() % models.size()]
+			car.position = Vector3(PARKING.position.x + 2.55 + i * 2.7 + rng.randf_range(-0.12, 0.12), 0,
+					PARKING.get_center().y + side * 14.0 + rng.randf_range(-0.25, 0.25))
+			car.rotation.y = (PI if rng.randf() < 0.3 else 0.0) + rng.randf_range(-0.02, 0.02)
+			add_child(car)
+			Geo.collider(body, Vector3(1.8, 1.4, 4.4), car.position + Vector3(0, 0.7, 0), "Car")
+
+
+static func _car(color: Color) -> ArrayMesh:
+	var paint := Geo.material(color, 0.28, 0.25)
+	var glass := Geo.material(Color(0.02, 0.028, 0.035), 0.06, 0.2)
+	var tire := Geo.material(Color(0.03, 0.03, 0.034), 0.9)
+	var rim := Geo.material(Color(0.6, 0.62, 0.64), 0.35, 0.8)
+	var dark := Geo.material(Color(0.03, 0.03, 0.035), 0.7)
+	var geo := Geo.new()
+	geo.hull(paint, [Vector2(-2.14, 0.3), Vector2(-2.22, 0.56), Vector2(-2.08, 0.76), Vector2(-1.05, 0.93), Vector2(1.4, 0.96),
+			Vector2(2.12, 0.92), Vector2(2.2, 0.6), Vector2(2.14, 0.3)], 1.78, Vector3.ZERO, 0.08, 0.1)
+	geo.hull(glass, [Vector2(-1.15, 0.88), Vector2(-0.42, 1.4), Vector2(0.95, 1.43), Vector2(1.8, 0.9)], 1.56, Vector3.ZERO, 0.08, 0.14)
+	geo.hull(paint, [Vector2(-0.5, 1.36), Vector2(-0.35, 1.45), Vector2(0.9, 1.48), Vector2(1.08, 1.38)], 1.42, Vector3.ZERO, 0.03, 0.05)
+	geo.box(dark, Vector3(1.6, 0.16, 4.1), Vector3(0, 0.28, 0))
+	for x: float in [-0.8, 0.8]:
+		for z: float in [-1.36, 1.34]:
+			geo.cylinder(tire, 0.33, 0.24, Vector3(x, 0.33, z), Vector3(0, 0, 90))
+			geo.cylinder(rim, 0.21, 0.25, Vector3(x, 0.33, z), Vector3(0, 0, 90))
+		geo.box(Geo.material(Color(0.9, 0.92, 0.95), 0.15), Vector3(0.36, 0.12, 0.08), Vector3(x * 0.78, 0.66, -2.14), Vector3.ZERO, 0.02)
+		geo.box(Geo.material(Color(0.5, 0.02, 0.02), 0.25), Vector3(0.34, 0.13, 0.06), Vector3(x * 0.8, 0.76, 2.16), Vector3.ZERO, 0.02)
+		geo.box(paint, Vector3(0.18, 0.12, 0.1), Vector3(signf(x) * 0.93, 0.98, -0.75), Vector3.ZERO, 0.03)
+	return geo.mesh()
+
+
+## Frei von Straßen, Parkplatz, Hof und Nachbarhallen?
+static func _is_free(at: Vector2) -> bool:
+	if Rect2(-42, -64, 84, 136).has_point(at) or PARKING.grow(4.0).has_point(at):
+		return false
+	if absf(at.y - PUBLIC_ROAD) < 8.0 or (absf(at.x) < 8.0 and at.y > 60.0):
+		return false
+	return not Rect2(-70, -116, 136, 40).has_point(at)
+
+
+func _build_trees() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var fields := {}  # [Feld x, Feld z, Baumart] -> Bäume
+	var spots: Array[Vector2] = []
+	var tries := 0
+	while spots.size() < TREES and tries < 6000:
+		tries += 1
+		# In Gruppen: jeder zweite Baum steht nahe bei einem anderen.
+		var at := Vector2(rng.randf_range(-125, 125), rng.randf_range(-130, 140))
+		if spots.size() > 12 and rng.randf() < 0.6:
+			at = spots[rng.randi() % spots.size()] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(5.0, 9.0)
+		if not _is_free(at) or spots.any(func(other: Vector2) -> bool: return other.distance_to(at) < 4.6):
+			continue
+		spots.append(at)
+		var size := rng.randf_range(0.8, 1.35)
+		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * rng.randf_range(0.9, 1.15), size))
+		var tint := Color.WHITE.lerp(Color(1.25, 1.02, 0.6), rng.randf() * 0.8) * rng.randf_range(0.8, 1.1)
+		var field := Vector3i(floori(at.x / TREE_FIELD), floori(at.y / TREE_FIELD), spots.size() % 3)
+		fields.get_or_add(field, []).append([Transform3D(basis, Vector3(at.x, -0.05, at.y)), tint])
+	var models: Array[ArrayMesh] = [_tree(0), _tree(1), _tree(2)]
+	for field: Vector3i in fields:
+		var trees: Array = fields[field]
+		var node := MultiMeshInstance3D.new()
+		node.layers = Layers.TREES
+		node.multimesh = MultiMesh.new()
+		node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		node.multimesh.use_colors = true
+		node.multimesh.mesh = models[field.z]
+		node.multimesh.instance_count = trees.size()
+		for i in trees.size():
+			node.multimesh.set_instance_transform(i, trees[i][0])
+			node.multimesh.set_instance_color(i, trees[i][1])
+		add_child(node)
+
+
+static func _tree(variant: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 100 + variant
+	var bark := Geo.textured("wood", Color(0.3, 0.25, 0.2), 0.8)
+	var height: float = [6.5, 8.0, 5.4][variant]
+	var width: float = [2.3, 2.0, 2.5][variant]
+	var middle := Vector3(0, height * 0.66, 0)
+	var geo := Geo.new()
+	geo.rod(bark, 0.16, Vector3.ZERO, Vector3(0.05, height * 0.4, 0), 6)
+	geo.rod(bark, 0.1, Vector3(0.05, height * 0.38, 0), Vector3(0, height * 0.75, 0.05), 5)
+	for i in 5:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 5 + rng.randf())
+		geo.rod(bark, 0.05, Vector3(0, height * (0.34 + i * 0.05), 0), middle + way * width * 0.7 + Vector3(0, rng.randf_range(-0.6, 0.8), 0), 4)
+	var result := geo.mesh()
+
+	# Krone aus mehreren Ballen, jeder aus Laubkärtchen
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ball in 9:
+		var way := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
+		var center := middle + way * Vector3(width * 0.6, height * 0.2, width * 0.6)
+		if ball == 0:
+			center = middle
+		for card in 20:
+			var out := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
+			var at := center + out * width * rng.randf_range(0.3, 0.5)
+			var normal := ((at - middle) / Vector3(width, height * 0.3, width) + out * 0.5 + Vector3(0, 0.25, 0)).normalized()
+			# Innen und unten dunkler
+			var depth := clampf(((at - middle) / Vector3(width, height * 0.32, width)).length(), 0.0, 1.0)
+			var shade := lerpf(0.5, 1.15, depth) * remap(clampf(at.y, height * 0.35, height), height * 0.35, height, 0.65, 1.1)
+			var facing := Basis.looking_at(out + Vector3(0.01, 0, 0.02), Vector3.UP).rotated(out, rng.randf() * TAU)
+			var half := rng.randf_range(0.5, 0.8)
+			var corners: Array[Vector3] = []
+			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				corners.append(at + facing.x * corner.x * half + facing.y * corner.y * half)
+			for i: int in [0, 1, 2, 0, 2, 3]:
+				tool.set_normal(normal)
+				tool.set_color(Color(shade, shade, shade))
+				tool.set_uv([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)][i])
+				tool.add_vertex(corners[i])
+	tool.commit(result)
+	result.surface_set_material(result.get_surface_count() - 1, _leaf_material())
+	return result
+
+
+static var _leaves: ShaderMaterial
+
+
+static func _leaf_material() -> ShaderMaterial:
+	if _leaves:
+		return _leaves
+	var image := Image.create(128, 128, true, Image.FORMAT_RGBA8)
+	image.fill(Color(0.1, 0.16, 0.05, 0.0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	for leaf in 95:
+		var middle := Vector2(64, 64) + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 53.0
+		var along := Vector2.from_angle(rng.randf() * TAU)
+		var color := Color(0.17, 0.25, 0.09).lerp(Color(0.34, 0.39, 0.15), rng.randf())
+		for y in range(-9, 10):
+			for x in range(-9, 10):
+				var from := Vector2(x, y)
+				var length := from.dot(along) / 9.0
+				if absf(length) < 1.0 and absf(from.dot(along.orthogonal())) < 4.2 * (1.0 - length * length):
+					var pixel := Vector2i(middle + from).clamp(Vector2i.ZERO, Vector2i(127, 127))
+					color.a = 1.0
+					image.set_pixelv(pixel, color * (0.85 if absf(from.dot(along.orthogonal())) < 0.7 else 1.0) + Color(0, 0, 0, 0.15))
+	image.generate_mipmaps()
+	_leaves = ShaderMaterial.new()
+	_leaves.shader = load("res://assets/shaders/leaves.gdshader")
+	_leaves.set_shader_parameter("leaves", ImageTexture.create_from_image(image))
+	return _leaves
