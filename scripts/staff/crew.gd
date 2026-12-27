@@ -17,7 +17,12 @@ const LOOKS := [
 ## Stehtische der Pausenecke an der Westwand neben der Ladestation, je vier Leute.
 const TABLES: Array[Vector3] = [Vector3(-21.0, 0, -6.4), Vector3(-21.0, 0, -4.1)]
 
+## So viele Stufen Schulung bringen einen Rang, den man an Weste und Helm sieht.
+const RANK_STEP := 3
+const RANK_NEWS: Array[String] = ["", "einen Winkel", "zwei Winkel", "drei Winkel", "goldene Winkel"]
+
 var _members: Array[CrewMember] = []
+var _rank := 0
 var _grid := WalkGrid.new()
 var _layout := []
 var _break_tag: Label3D
@@ -63,7 +68,13 @@ func _process(delta: float) -> void:
 		fresh.position = _break_spot(_members.size())
 		fresh.rest_look = _table_of(_members.size())
 		add_child(fresh)
+		fresh.show_rank(_rank)
 		_members.append(fresh)
+	var rank := rank_of(_game.progress.count(&"schulung"))
+	if rank != _rank:
+		_rank = rank
+		for member in _members:
+			member.show_rank(rank)
 	var seconds := _game.progress.work_time()
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, _game.player.rig.global_position.y) * (1.0 - _game.player.rig.aerial())
 	for i in _members.size():
@@ -108,6 +119,17 @@ func _close(member: CrewMember) -> void:
 	while pallet.crates.size() < member.goods.size():
 		pallet.add_crate(member.goods[pallet.crates.size()])
 	_game.send_off(pallet, member.order.lane)
+
+
+static func rank_of(training: int) -> int:
+	return mini(training / RANK_STEP, RANK_NEWS.size() - 1)
+
+
+## Meldung, wenn die gerade gekaufte Schulung einen neuen Rang bringt.
+static func news(training: int) -> String:
+	if training == 0 or training % RANK_STEP != 0:
+		return ""
+	return "Dein Personal ist besser geschult und trägt jetzt %s." % RANK_NEWS[rank_of(training)]
 
 
 static func outfit(index: int) -> Dictionary:

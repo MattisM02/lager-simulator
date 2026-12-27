@@ -24,9 +24,11 @@ var _player: AnimationPlayer
 var _rig: WorkerRig
 var _model: Node3D
 var _carry_hands: Array[Node3D] = []
-## Nur bei der Spielfigur: Körper und Helm, an denen man die Ausbauten sieht.
+## Körper und Helm, an denen man Ausrüstung und Rang sieht.
 var _body_look: ShaderMaterial
 var _helmet_look: ShaderMaterial
+## Netze mit Ruhepose, je Teil einmal für alle.
+static var _posed := {}
 
 
 func _ready() -> void:
@@ -77,6 +79,12 @@ func equip(shoes: int, harness: int, level: int) -> void:
 	_helmet_look.set_shader_parameter("rough", 0.18 if level >= GOLD_HELMET else 0.35)
 
 
+## Rang des Personals, 0 bis 4.
+func show_rank(rank: int) -> void:
+	for look: ShaderMaterial in [_body_look, _helmet_look]:
+		look.set_shader_parameter("rank", rank)
+
+
 ## Dasselbe Netz, jeder Punkt kennt zusätzlich seine Lage in der Ruhepose.
 static func _with_rest_pose(source: Mesh) -> ArrayMesh:
 	var result := ArrayMesh.new()
@@ -103,10 +111,19 @@ static func files(look: Dictionary) -> Array[String]:
 ## Alle Teile hängen am selben Skelett, darum passt jeder Kopf auf jeden Körper derselben Größe.
 func _wear(person: String, part: String, look: String) -> void:
 	var piece := MeshInstance3D.new()
-	piece.mesh = load(FOLDER + "parts/%s_%s.res" % [person, part])
-	piece.skin = piece.mesh.get_meta("skin")
+	var source: Mesh = load(FOLDER + "parts/%s_%s.res" % [person, part])
+	if not _posed.has(source.resource_path):
+		_posed[source.resource_path] = _with_rest_pose(source)
+	piece.mesh = _posed[source.resource_path]
+	piece.skin = source.get_meta("skin")
 	piece.extra_cull_margin = 1.0
-	piece.material_override = _material(look, part)
+	var material := _material(look, part)
+	material.set_shader_parameter("raise", 0.068 if person.begins_with("f") else 0.0)
+	piece.material_override = material
+	if part == "body":
+		_body_look = material
+	elif part == "helmet":
+		_helmet_look = material
 	_model.get_node("Skeleton3D").add_child(piece)
 	piece.skeleton = NodePath("..")
 

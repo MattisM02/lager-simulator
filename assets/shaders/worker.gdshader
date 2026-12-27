@@ -17,10 +17,14 @@ uniform vec3 sole : source_color = vec3(0.9);
 uniform float sole_glow = 0.0;
 /** 0 = nichts, 1 = Gürtel, 2 = dazu Schultergurte, 3 = dazu goldene Schnallen. */
 uniform int harness = 0;
+// Rang des Personals: 1 bis 3 Winkel auf Rücken und Brust und ebenso viele Ringe am Helm, 4 = golden.
+uniform int rank = 0;
+// So viel kleiner sind die Frauen; damit gelten für alle dieselben Höhen.
+uniform float raise = 0.0;
 varying vec3 rest;
 
 void vertex() {
-	rest = CUSTOM0.xyz;
+	rest = CUSTOM0.xyz + vec3(0.0, 0.0, raise);
 }
 
 /** 1 innerhalb von half_width um 0, mit weicher Kante. */
@@ -71,6 +75,30 @@ void fragment() {
 		color = mix(color, metal, buckle);
 		METALLIC = buckle * 0.7;
 		ROUGHNESS = mix(ROUGHNESS, 0.3, buckle);
+	}
+	if (rank > 0) {
+		float mark = 0.0;
+		// Dunkler Rand, damit sich Silber und Gold von jeder Weste abheben.
+		float edge = 0.0;
+		for (int i = 0; i < min(rank, 3); i++) {
+			float step_up = float(i);
+			if (shell) {
+				float ring = rest.z - 1.742 - step_up * 0.02;
+				mark = max(mark, band(ring, 0.006));
+				edge = max(edge, band(ring, 0.01));
+			} else {
+				float back = rest.z - 1.2 - step_up * 0.05 + abs(rest.x) * 0.55;
+				float behind = step(0.0, rest.y);
+				float aside = abs(abs(rest.x) - 0.105);
+				float chest = rest.z - 1.27 - step_up * 0.026 + aside * 0.55;
+				mark = max(mark, mix(band(chest, 0.007) * step(aside, 0.034), band(back, 0.013) * step(abs(rest.x), 0.085), behind));
+				edge = max(edge, mix(band(chest, 0.012) * step(aside, 0.038), band(back, 0.02) * step(abs(rest.x), 0.091), behind));
+			}
+		}
+		vec3 thread = rank >= 4 ? vec3(1.0, 0.55, 0.03) : vec3(0.93, 0.94, 0.95);
+		color = mix(mix(color, vec3(0.015, 0.02, 0.035), edge), thread, mark);
+		EMISSION += thread * mark * 0.12;
+		ROUGHNESS = mix(ROUGHNESS, 0.35, mark);
 	}
 	ALBEDO = min(color, vec3(1.0));
 	NORMAL_MAP = texture(bumps, UV).rgb;

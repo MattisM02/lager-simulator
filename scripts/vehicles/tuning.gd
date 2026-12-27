@@ -16,6 +16,8 @@ static func news(id: StringName, count: int) -> String:
 	for step: Array in STEPS:
 		if step[0] == id and step[1] == count:
 			return step[2]
+	if id == &"schulung":
+		return Crew.news(count)
 	var worn: String = Avatar.NEWS.get(id, {}).get(count, "")
 	return "Du trägst jetzt %s." % worn if worn != "" else ""
 

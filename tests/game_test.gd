@@ -65,6 +65,29 @@ func test_whole_solar_roof_follows_the_express_gate() -> void:
 	check(panels.call() == 2, "Nach dem Hallenausbau %d Reihen" % panels.call())
 
 
+func test_whole_crew_shows_its_rank() -> void:
+	await _start()
+	var crew: Crew = _game.get_children().filter(func(node: Node) -> bool: return node is Crew)[0]
+	var said: Array[String] = []
+	_game.message.connect(func(text: String) -> void: said.append(text))
+	_game.progress.level = 9
+	_game.money = 10000000
+	_game.buy_upgrade(&"personal")
+	await _frames(3)
+	var rank := func(i: int) -> int: return crew.members()[i]._avatar._helmet_look.get_shader_parameter("rank")
+	check(rank.call(0) == 0, "Schon ungeschult mit Rang")
+	for i in 6:
+		check(_game.buy_upgrade(&"schulung"), "Schulung abgelehnt")
+	_game.buy_upgrade(&"personal")
+	await _frames(3)
+	check(rank.call(0) == 2 and rank.call(1) == 2, "Rang %d und %d statt 2" % [rank.call(0), rank.call(1)])
+	check(said.filter(func(text: String) -> bool: return "Winkel" in text).size() == 2, "Meldungen: %s" % [said])
+	for i in 6:
+		_game.buy_upgrade(&"schulung")
+	await _frames(3)
+	check(rank.call(1) == 4 and "goldene" in said[-1], "Kein Gold: %s" % [said])
+
+
 func test_whole_player_wears_the_upgrades() -> void:
 	await _start()
 	var avatar: Avatar = _player.get_node("Avatar")

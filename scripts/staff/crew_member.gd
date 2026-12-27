@@ -81,6 +81,10 @@ func rest(way: PackedVector3Array) -> void:
 	_home = way
 
 
+func show_rank(rank: int) -> void:
+	_avatar.show_rank(rank)
+
+
 func is_resting() -> bool:
 	return order == null and _home.size() <= 1
 
