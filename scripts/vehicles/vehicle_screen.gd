@@ -7,6 +7,7 @@ const TEXT := Color(0.8, 0.95, 1.0)
 const HEAD := Color(0.07, 0.3, 0.42)
 const TRACK := Color(0.08, 0.17, 0.23)
 const ORANGE := Color(1.0, 0.62, 0.08)
+const RED := Color(1.0, 0.2, 0.13)
 const GREEN := Color(0.2, 0.85, 0.35)
 const DARK := Color(0.01, 0.05, 0.03)
 const MARGIN := 0.006
@@ -53,18 +54,19 @@ func text() -> String:
 
 
 ## head, big: Texte. bar: 0 bis 1, parts: Felder im Balken. rows: [Text, Ware oder leer].
-## done färbt alles grün. gauge: Gabelhöhe in Metern, top: wie hoch sie kommt.
+## done färbt alles grün, warn rot. gauge: Gabelhöhe in Metern, top: wie hoch sie kommt.
 func show_page(page: Dictionary) -> void:
 	if page == _shown:
 		return
 	_shown = page
 	var done: bool = page.get("done", false)
+	var warn: bool = page.get("warn", false)
 	var right := size.x / 2 - MARGIN
 	_write(_head, page.head, right, DARK if done else TEXT)
-	_write(_big, page.big, right, GREEN if done else TEXT)
+	_write(_big, page.big, right, GREEN if done else RED if warn else TEXT)
 	var geo := Geo.new()
 	var top := size.y / 2
-	_field(geo, Vector2(-size.x / 2, top - HEAD_HIGH), Vector2(size.x, HEAD_HIGH), GREEN if done else HEAD)
+	_field(geo, Vector2(-size.x / 2, top - HEAD_HIGH), Vector2(size.x, HEAD_HIGH), GREEN if done else RED if warn else HEAD)
 	if page.has("bar"):
 		var parts: int = page.get("parts", 1)
 		var wide := (right - _left - (parts - 1) * 0.003) / parts
@@ -73,7 +75,7 @@ func show_page(page: Dictionary) -> void:
 			_field(geo, at, Vector2(wide, 0.006), TRACK)
 			var full := clampf(page.bar * parts - i, 0.0, 1.0)
 			if full > 0.01:
-				_field(geo, at, Vector2(wide * full, 0.006), GREEN if done else ORANGE, 0.0004)
+				_field(geo, at, Vector2(wide * full, 0.006), GREEN if done else RED if warn else ORANGE, 0.0004)
 	for i in ROWS:
 		var row: Array = page.rows[i] if i < page.rows.size() else ["", &""]
 		_write(_rows[i], row[0], right, TEXT)

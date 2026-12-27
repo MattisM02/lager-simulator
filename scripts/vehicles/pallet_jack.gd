@@ -86,6 +86,7 @@ func _build() -> void:
 	_display.rotation_degrees.x = -25
 	body.add_child(_display)
 	panels = {_list: PickList.PAPER, _display: _display.size}
+	screen = _display
 	hull.box(steel, Vector3(0.14, 0.03, 0.03), Vector3(0.27, 1.335, -1.02), Vector3(-35, 0, 0), 0.006)
 	_details(hull, dark, steel, rubber)
 	# Lenksäule lehnt sich zum Fahrer.
@@ -161,7 +162,7 @@ func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> v
 ## Klemmbrett: der Auftrag, der am besten zur Palette passt. Display: was noch fehlt.
 func show_orders(orders: Array[Order], pay := Callable()) -> void:
 	var order := Order.best_for(orders, load_pallet)
-	var page := {"head": "NORDHUB", "big": "Pause", "rows": [["Alles verladen", &""]]}
+	var next := {"head": "NORDHUB", "big": "Pause", "rows": [["Alles verladen", &""]]}
 	if order:
 		var contents := load_pallet.contents() if load_pallet else {}
 		var packed := 0
@@ -172,14 +173,14 @@ func show_orders(orders: Array[Order], pay := Callable()) -> void:
 			packed += mini(wanted, there)
 			if wanted != there:
 				rows.append(["%s%d %s" % ["+" if wanted > there else "−", absi(wanted - there), Goods.title(good)], good])
-		page = {"head": "AUFTRAG %d" % order.number, "big": "%d/%d" % [packed, order.crates()], "rows": rows,
+		next = {"head": "AUFTRAG %d" % order.number, "big": "%d/%d" % [packed, order.crates()], "rows": rows,
 				"bar": float(packed) / maxi(order.crates(), 1)}
 		if load_pallet == null:
-			page.rows = [["Palette", &""], ["aufnehmen", &""]]
+			next.rows = [["Palette", &""], ["aufnehmen", &""]]
 		elif order.matches(load_pallet):
-			page.merge({"done": true, "big": "WA %d" % (order.lane + 1), "rows": [["Fertig, ab", &""], ["zum Tor", &""]]}, true)
+			next.merge({"done": true, "big": "WA %d" % (order.lane + 1), "rows": [["Fertig, ab", &""], ["zum Tor", &""]]}, true)
 	_list.show_order(order, load_pallet, "+" + Ui.euro(pay.call(order)) if order and pay.is_valid() else "")
-	_display.show_page(page)
+	page = next
 
 
 func _animate(_delta: float) -> void:

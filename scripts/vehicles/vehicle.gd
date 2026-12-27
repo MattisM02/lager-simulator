@@ -74,6 +74,9 @@ var fork: Node3D
 ## Zettel und Bildschirme für den Fahrer mit ihrer Größe; der Wegweiser verdeckt sie nicht.
 var panels: Dictionary[Node3D, Vector2] = {}
 var path: PathHint
+## Bildschirm für den Fahrer und die Seite, die er sonst zeigt.
+var screen: VehicleScreen
+var page := {}
 var _load_shape: CollisionShape3D
 var _shapes: Array[CollisionShape3D] = []
 var _fork_target := -1.0
@@ -146,9 +149,17 @@ func _physics_process(delta: float) -> void:
 		path.update(steers and (speed < -0.05 or throttle < 0.0), delta)
 		if not steers:
 			path.hide()
+	refresh_screen()
 	if has_fork:
 		_move_fork(lift, delta)
 	_animate(delta)
+
+
+## Beim Zurücksetzen zeigt der Bildschirm den Platz hinter dem Heck, sonst seine eigene Seite.
+func refresh_screen() -> void:
+	var next := path.page() if path and path.visible else page
+	if screen and next:
+		screen.show_page(next)
 
 
 ## Ein Fahrschritt. throttle und turn von -1 bis 1, turn > 0 lenkt nach links.

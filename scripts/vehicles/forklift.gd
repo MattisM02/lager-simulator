@@ -76,6 +76,7 @@ func _build() -> void:
 	_display.transform = Transform3D(face, Vector3(0.36, 1.36, -0.385) + face.z * 0.0145)
 	body.add_child(_display)
 	panels = {_display: _display.size}
+	self.screen = _display
 	# Sitz
 	hull.hull(dark, [Vector2(0.11, 0.77), Vector2(0.11, 0.87), Vector2(0.2, 0.9), Vector2(0.58, 0.87), Vector2(0.6, 0.77)],
 			0.5, Vector3.ZERO, 0.035, 0.05)
@@ -266,18 +267,18 @@ func _tire(at: Vector3, radius: float) -> Node3D:
 
 ## Gabelhöhe und Ladung; passt die Palette zu einem Auftrag, auch das Tor.
 func show_orders(orders: Array[Order], _pay := Callable()) -> void:
-	var page := {"head": "GABEL", "big": ("%.1f m" % fork_height).replace(".", ","), "gauge": snappedf(fork_height, 0.02),
+	var next := {"head": "GABEL", "big": ("%.1f m" % fork_height).replace(".", ","), "gauge": snappedf(fork_height, 0.02),
 			"top": fork_max, "rows": [["leer", &""]]}
 	if load_pallet:
 		var contents := load_pallet.contents()
-		page.rows = contents.keys().map(func(good: StringName) -> Array: return ["%d× %s" % [contents[good], Goods.title(good)], good])
+		next.rows = contents.keys().map(func(good: StringName) -> Array: return ["%d× %s" % [contents[good], Goods.title(good)], good])
 		if contents.is_empty():
-			page.rows = [["leere Palette", &""]]
+			next.rows = [["leere Palette", &""]]
 		var order := Order.best_for(orders, load_pallet)
 		if order and order.matches(load_pallet):
-			page.head = "AB ZU WA %d" % (order.lane + 1)
-			page.done = true
-	_display.show_page(page)
+			next.head = "AB ZU WA %d" % (order.lane + 1)
+			next.done = true
+	page = next
 
 
 func _animate(delta: float) -> void:

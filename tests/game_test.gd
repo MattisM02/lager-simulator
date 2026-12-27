@@ -318,11 +318,13 @@ func test_whole_path_hint_shows_where_the_tail_goes() -> void:
 	jack.steer = 0.0
 	await _hold([KEY_S], 6)
 	check(jack.path.visible and jack.path.blocked > PathHint.STEPS, "Freie Bahn ist rot: %d" % jack.path.blocked)
+	check("ZURÜCK" in jack.screen.text() and "frei" in jack.screen.text(), "Bildschirm: %s" % jack.screen.text())
 	_put(jack, Vector3(14, 0, 2), 0.0)
 	_game._add_pallet([&"aepfel"], Transform3D(Basis.IDENTITY, Vector3(14, 0, 2 + jack.load_z + 1.2 + 2.0)))
 	await physics_frames(2)
 	await _hold([KEY_S], 6)
 	check(absf(jack.path.blocked * PathHint.LENGTH / PathHint.STEPS - 2.0) < 0.5, "Hindernis bei Schritt %d" % jack.path.blocked)
+	check(absf(jack.path.space() - 1.75) < 0.3 and " m" in jack.screen.text(), "Platz %.2f m, Bildschirm: %s" % [jack.path.space(), jack.screen.text()])
 	# Die dritte Person zeigt dabei das Heck: Der Punkt hinter der Gabel liegt im Bild.
 	_put(jack, Vector3(18, 0, -4), 0.0)
 	_player.rig.zoom_target = CameraRig.THIRD
@@ -340,6 +342,7 @@ func test_whole_path_hint_shows_where_the_tail_goes() -> void:
 	_player.rig.toggle_plan()
 	await physics_frames(3)
 	check(not jack.path.visible, "Rückfahrhilfe in der Planung")
+	check("LADUNG" in jack.screen.text(), "Bildschirm bleibt beim Rückwärtsfahren stehen: %s" % jack.screen.text())
 
 
 func test_plan_pad_pointer_shows_what_tiles_bring() -> void:
@@ -1562,24 +1565,30 @@ func test_vehicle_display_follows_the_order() -> void:
 	second.lines = {&"zitronen": 1, &"gurken": 1}
 	var orders: Array[Order] = [first, second]
 	jack.show_orders(orders)
+	jack.refresh_screen()
 	check("AUFTRAG 7" in jack._list.text() and "3 × Nektarinen" in jack._list.text(), "Zettel: %s" % jack._list.text())
 	var pallet := Pallet.create(&"zitronen", 1)
 	_game.add_child(pallet)
 	jack.load_pallet = pallet
 	jack.show_orders(orders)
+	jack.refresh_screen()
 	check("AUFTRAG 8" in jack._display.text() and "+1 Gurken" in jack._display.text(), "Display: %s" % jack._display.text())
 	second.lines = {&"zitronen": 1}
 	jack.show_orders(orders)
+	jack.refresh_screen()
 	check("WA 2" in jack._display.text(), "fertige Palette: %s" % jack._display.text())
 	jack.load_pallet = null
 	jack.show_orders([] as Array[Order])
+	jack.refresh_screen()
 	check("verladen" in jack._display.text(), "ohne Aufträge: %s" % jack._display.text())
 	var lift: Forklift = _game.find_children("*", "Forklift", true, false)[0]
 	lift.load_pallet = pallet
 	lift.show_orders(orders)
+	lift.refresh_screen()
 	check("1× Zitronen" in lift._display.text() and "WA 2" in lift._display.text(), "Stapler: %s" % lift._display.text())
 	lift.load_pallet = null
 	lift.show_orders(orders)
+	lift.refresh_screen()
 	check("leer" in lift._display.text(), "Stapler ohne Palette: %s" % lift._display.text())
 	# Nichts ragt über die Scheibe, auch nicht bei den längsten Namen.
 	for screen: VehicleScreen in [lift._display, jack._display]:
