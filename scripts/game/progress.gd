@@ -86,7 +86,7 @@ func effect(id: StringName, at: int) -> String:
 		&"tragen": return "%d Kisten tragen" % (Player.MAX_CARRIED + at)
 		&"auftraege": return "%d Aufträge, alle %d s" % [Game.MAX_ORDERS + at, roundi(_interval(at))]
 		&"personal": return "%d eingestellt" % at
-		&"einkauf": return "−%d %% Einkaufspreis" % (at * 4)
+		&"einkauf": return "–%d %% Einkaufspreis" % (at * 4) if at else "voller Einkaufspreis"
 		&"antrieb": return "+%d %% Fahrtempo" % (at * 6)
 		&"schulung": return "%d s je Auftrag" % roundi(_work_time(at))
 		&"hydraulik": return "+%d %% Gabeltempo" % (at * 20)
