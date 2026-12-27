@@ -226,6 +226,31 @@ func test_whole_order_done_by_staff() -> void:
 	check(_game.orders.has(other), "ohne Ware verladen")
 
 
+func test_whole_staff_walks_around_racks() -> void:
+	await _start()
+	_game.progress.owned[&"personal"] = 1
+	_game.orders[0].lines = {&"nektarinen": 2, &"aepfel": 2}
+	await physics_frames(30)
+	var crew: Crew = _game.get_children().filter(func(node: Node) -> bool: return node is Crew)[0]
+	var member := crew.members()[0]
+	check(member.order == _game.orders[0], "Auftrag nicht begonnen")
+	var ramp := Hall.outbound_lane(_game.orders[0].lane)
+	var carried := false
+	var reached := false
+	for i in 200:
+		member.order.work = i / 200.0
+		member._shown = member.order.work
+		member.work(0.001, 1000.0)
+		carried = carried or member._hands[1].visible
+		reached = reached or ramp.grow(0.6).has_point(Vector2(member.position.x, member.position.z))
+		for rack: Rack in _racks():
+			var local := rack.to_local(member.position)
+			check(absf(local.x) > Rack.LENGTH / 2 or absf(local.z) > 0.55, "läuft bei %.2f durchs Regal" % member.order.work)
+	check(carried and reached, "trägt nichts zur Rampe")
+	check(member.pallet.crates == ([&"nektarinen", &"nektarinen", &"aepfel", &"aepfel"] as Array[StringName]), "Palette falsch gepackt: %s" % [member.pallet.crates])
+	check(not member.pallet.is_in_group("pallets"), "Palette des Personals zählt zum Bestand")
+
+
 func test_building_survives_saving() -> void:
 	await _start()
 	check(not _game._keeps_save(), "Test schreibt in den echten Spielstand")
@@ -257,6 +282,23 @@ func test_building_survives_saving() -> void:
 	check(get_tree().get_nodes_in_group("vehicles").size() == 3, "Fahrzeuge verloren")
 	check(other.player.carried == [&"aepfel"], "Kiste aus der Hand verloren")
 	other.free()
+
+
+func test_building_a_second_site_keeps_the_stars() -> void:
+	await _start()
+	var progress := _game.progress
+	check(not _game.move_on(), "Umzug am ersten Tag")
+	progress.level = Progress.MOVE_LEVEL
+	progress.site_earned = 500000
+	progress.owned[&"schuhe"] = 3
+	progress.goal = 4
+	check(_game.move_on(), "Umzug nicht möglich")
+	check(progress.stars == 2 and progress.site == 1, "Sterne %d, Standort %d" % [progress.stars, progress.site])
+	check(progress.level == 1 and progress.count(&"schuhe") == 0 and progress.goal == 4, "Neuanfang falsch")
+	check(is_equal_approx(progress.income_factor(), 1.5), "Sterne erhöhen den Erlös nicht")
+	var copy := Progress.new()
+	copy.from_save(progress.to_save())
+	check(copy.stars == 2 and copy.site == 1, "Sterne nicht gespeichert")
 
 
 func test_wrong_pallet_is_not_paid() -> void:

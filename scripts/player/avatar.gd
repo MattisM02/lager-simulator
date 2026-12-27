@@ -6,6 +6,9 @@ const FOLDER := "res://assets/characters/worker/"
 ## Ab diesem Tempo wird aus Gehen Laufen.
 const RUN_FROM := 2.4
 
+## Farben dieser Person, siehe worker.gdshader. "helmet" färbt den Helm. Leer = Original.
+var outfit := {}
+
 var _player: AnimationPlayer
 var _rig: WorkerRig
 var _model: Node3D
@@ -19,11 +22,16 @@ func _ready() -> void:
 	var mesh: MeshInstance3D = _model.find_children("*", "MeshInstance3D", true, false)[0]
 	for i in mesh.mesh.get_surface_count():
 		var part: String = ["body", "head", "helmet"][i]
-		var material := StandardMaterial3D.new()
-		material.albedo_texture = load(FOLDER + "m107_%s_color.jpg" % part)
-		material.normal_enabled = true
-		material.normal_texture = load(FOLDER + "m107_%s_normal.jpg" % part)
-		material.roughness = [0.82, 0.55, 0.35][i]
+		var material := ShaderMaterial.new()
+		material.shader = load("res://assets/shaders/worker.gdshader")
+		material.set_shader_parameter("colors", load(FOLDER + "m107_%s_color.jpg" % part))
+		material.set_shader_parameter("bumps", load(FOLDER + "m107_%s_normal.jpg" % part))
+		material.set_shader_parameter("rough", [0.82, 0.55, 0.35][i])
+		for key: String in outfit:
+			if key != "helmet":
+				material.set_shader_parameter(key, outfit[key])
+		if part == "helmet" and outfit.has("helmet"):
+			material.set_shader_parameter("vest", outfit.helmet)
 		mesh.set_surface_override_material(i, material)
 	# Der Körper reicht mit IK weit über die Ruhepose hinaus.
 	mesh.extra_cull_margin = 1.0

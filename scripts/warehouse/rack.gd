@@ -9,7 +9,9 @@ const PER_LEVEL := 3
 const PRICE := 450
 
 static var _mesh: ArrayMesh
-static var _counter := 0
+static var _mesh_site := -1
+## Letzte vergebene Regalnummer. Jedes Lager zählt von vorn.
+static var counter := 0
 
 ## Pro Platz die Palette oder null.
 var slots: Array[Pallet] = []
@@ -19,8 +21,9 @@ var _tag: Label3D
 
 
 static func model() -> ArrayMesh:
-	if _mesh == null:
-		var blue := Geo.paint(Color(0.08, 0.2, 0.56))
+	if _mesh_site != Site.current:
+		_mesh_site = Site.current
+		var blue := Geo.paint(Site.color("rack"))
 		var steel := Geo.textured("paint", Color(0.62, 0.65, 0.68), 1.2, 0.8, 0.7)
 		var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
 		var slot := Geo.material(Color(0.015, 0.02, 0.04), 0.9)
@@ -72,8 +75,8 @@ func _ready() -> void:
 		Geo.collider(self, Vector3(0.09, 5.6, DEPTH), Vector3(x, 2.8, 0))
 	for level in LEVELS.slice(1):
 		Geo.collider(self, Vector3(LENGTH, 0.11, DEPTH), Vector3(0, level - 0.055, 0))
-	_counter += 1
-	_place = "09-%03d" % _counter
+	counter += 1
+	_place = "09-%03d" % counter
 	var plate := Geo.new()
 	for side: float in [-1.0, 1.0]:
 		plate.box(Geo.material(Color(0.95, 0.95, 0.93)), Vector3(0.62, 0.24, 0.01), Vector3(0, 1.94, side * 0.535))

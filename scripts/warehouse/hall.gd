@@ -221,7 +221,7 @@ func _build_walls() -> void:
 	var frame := Geo.paint(Color(1.0, 0.72, 0.03))
 	var door := Geo.textured("shutter", Color(0.95, 0.97, 1.0), 0.5, 1.0, 0.1, true)
 	var dark := Geo.material(Color(0.05, 0.05, 0.06), 0.9)
-	var blue := Geo.paint(Color(0.03, 0.16, 0.42))
+	var blue := Geo.paint(Site.color("wall"))
 	var low := Geo.new()
 	var high := Geo.new()
 	for x: float in [WEST - 0.15, EAST + 0.15]:
@@ -328,7 +328,7 @@ func _build_wall_fittings() -> void:
 			heater += 14.0
 		var letter := NORTH + 3.6
 		while letter < south - 1.0:
-			var label := Geo.sign_text(_content, "A" if side < 0 else "B", at.call(0.012, 3.05, letter), 1.7, Color(0.03, 0.16, 0.42), -side * 90.0)
+			var label := Geo.sign_text(_content, "A" if side < 0 else "B", at.call(0.012, 3.05, letter), 1.7, Site.color("wall"), -side * 90.0)
 			label.shaded = true
 			_fade(label)
 			letter += 14.0
@@ -408,7 +408,7 @@ func _build_facade() -> void:
 	var bar := Geo.material(Color(0.5, 0.52, 0.54), 0.45, 0.6)
 	var gray := Geo.material(Color(0.72, 0.73, 0.73), 0.5)
 	var dark := Geo.material(Color(0.06, 0.06, 0.07), 0.7)
-	var blue := Geo.paint(Color(0.03, 0.16, 0.42))
+	var blue := Geo.paint(Site.color("wall"))
 	var glow := Geo.material(Color(1.0, 0.86, 0.6), 0.5, 0.0, 2.5)
 	var low := Geo.new()
 	var high := Geo.new()
@@ -432,7 +432,7 @@ func _build_facade() -> void:
 		high.box(bar, Vector3(0.09, HEIGHT - CUT - 0.2, 0.04), Vector3(x, (HEIGHT + CUT) / 2 - 0.1, back + 0.02))
 	for x: float in SOUTH_EXITS:
 		_exit_door(low, high, Vector3(x, 0, back), 0.0)
-	_fade(Geo.sign_text(_content, "NORDHUB", Vector3(0, 5.2, back + 0.06), 1.5, Color(0.03, 0.16, 0.42)))
+	_fade(Geo.sign_text(_content, "NORDHUB", Vector3(0, 5.2, back + 0.06), 1.5, Site.color("wall")))
 	# Klimageräte auf Sockeln, Leitungen an der Wand hinauf
 	for i in 3:
 		var at := Vector3(-9.6 + i * 1.7, 0, back + 0.62)
@@ -604,7 +604,7 @@ func _build_signs() -> void:
 		plates.rod(wire, 0.008, Vector3(x, 4.5, -11), Vector3(x, HEIGHT, -11))
 		_floor_text(names[x], Vector3(x, 0, -10.45), 0.95, FLOOR_INK)
 	# Bereiche an den Stützen, Hallenschild an der Südwand
-	var blue := Geo.paint(Color(0.03, 0.2, 0.52))
+	var blue := Geo.paint(Site.color("sign"))
 	var row_z := NORTH + 9.0
 	var number := 1
 	while row_z < south - 1.0:
@@ -698,7 +698,7 @@ func _build_outside() -> void:
 ## Außenwand: Hallenname über der Einfahrt, Tornummern und Leuchten über den Laderampen.
 func _build_front_signs() -> void:
 	var geo := Geo.new()
-	var blue := Geo.paint(Color(0.03, 0.2, 0.52))
+	var blue := Geo.paint(Site.color("sign"))
 	var lamp := Geo.material(Color(1.0, 0.93, 0.78), 0.4, 0.0, 3.0)
 	var dark := Geo.material(Color(0.06, 0.065, 0.075), 0.6)
 	var wall := NORTH - 0.32
@@ -1067,7 +1067,7 @@ func _build_charging() -> void:
 	var screen := Geo.material(Color(0.35, 0.7, 1.0), 0.3, 0.0, 1.2)
 	var night := Geo.material(Color(0.03, 0.08, 0.16), 0.4)
 	var plate := Geo.material(Color(0.75, 0.77, 0.79), 0.4, 0.6)
-	var blue := Geo.paint(Color(0.03, 0.2, 0.52))
+	var blue := Geo.paint(Site.color("sign"))
 	var ink := Color(0.93, 0.94, 0.95)
 	for i in 3:
 		var at := Vector3(WEST + 0.24, 0, -3.4 + i * 1.2)

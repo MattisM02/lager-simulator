@@ -39,6 +39,8 @@ var _display_timer := 0.0
 var _reserved := {}
 var _save_timer := SAVE_INTERVAL
 var _staff_time := 0.0
+## Gelesener Spielstand, bis _ready ihn übernommen hat.
+var _saved := {}
 
 var _quality := Quality.HIGH
 ## Schaltet bei dauerhaft ruckelndem Bild herunter, bis jemand die Stufe selbst wählt.
@@ -56,8 +58,14 @@ func _ready() -> void:
 	rng.randomize()
 	progress.changed.connect(_apply_upgrades)
 	progress.goal_reached.connect(func(goal: Dictionary) -> void: money += goal.reward)
-	if not (_keeps_save() and load_game()):
+	if _saved.has("racks"):
+		from_save(_saved)
+		_pay_absence(Time.get_unix_time_from_system() - float(_saved.time))
+	else:
+		progress.from_save(_saved.get("progress", {}))
 		_set_up()
+	_saved = {}
+	add_child(Crew.new())
 	set_quality(_quality)
 	_apply_upgrades()
 	if DisplayServer.get_name() != "headless":
@@ -66,6 +74,10 @@ func _ready() -> void:
 
 ## Das Lager am ersten Tag.
 func _set_up() -> void:
+	money = START_MONEY + 1000 * progress.stars
+	if progress.site > 0:
+		hall.south += Hall.EXTENSION * mini(progress.site, 3)
+		hall.rebuild()
 	for at: Vector3 in [Vector3(-16, 0, 1), Vector3(-13.12, 0, 1), Vector3(-16, 0, 8), Vector3(-13.12, 0, 8)]:
 		add_rack(at, 0.0)
 	var racks := get_tree().get_nodes_in_group("racks").filter(func(rack: Node) -> bool: return is_ancestor_of(rack))
@@ -83,6 +95,11 @@ func _set_up() -> void:
 
 func _enter_tree() -> void:
 	RenderingServer.frame_pre_draw.connect(_skip_outside)
+	# Vor der Halle, die gleich in den Farben des Standorts gebaut wird.
+	if _keeps_save():
+		_saved = read_save()
+	Rack.counter = 0
+	Site.current = _saved.get("progress", {}).get("site", 0)
 
 
 func _exit_tree() -> void:
@@ -315,6 +332,17 @@ func buy_upgrade(id: StringName) -> bool:
 	return true
 
 
+## Umzug: Das Lager bleibt zurück, am neuen Standort beginnt das Spiel mit den Sternen neu.
+func move_on() -> bool:
+	if not progress.can_move():
+		return false
+	progress.move()
+	if _keeps_save():
+		_write_save({"version": SAVE_VERSION, "time": Time.get_unix_time_from_system(), "progress": progress.to_save()})
+		get_tree().reload_current_scene()
+	return true
+
+
 func _apply_upgrades() -> void:
 	player.walk_factor = progress.walk_factor()
 	player.max_carried = Player.MAX_CARRIED + progress.count(&"tragen")
@@ -323,10 +351,11 @@ func _apply_upgrades() -> void:
 		vehicle.fork_factor = progress.fork_factor()
 
 
-## Jede Arbeitskraft übernimmt einen Auftrag, den ältesten zuerst, sofern die Ware da ist.
+## Jede Arbeitskraft bleibt an ihrem Auftrag, bis er fertig ist oder die Ware dafür fehlt.
+## Freie nehmen den ältesten, für den alles da ist.
 func _let_staff_work(delta: float) -> void:
-	var free := progress.count(&"personal")
-	if free == 0:
+	var staff := progress.count(&"personal")
+	if staff == 0:
 		return
 	var left := {}
 	for pallet in _open_pallets():
@@ -334,20 +363,42 @@ func _let_staff_work(delta: float) -> void:
 			left[good] = left.get(good, 0) + 1
 	if progress.count(&"einkaeufer"):
 		_restock(left)
+	var free := range(staff)
+	for order in orders:
+		if order.helper >= 0 and _take(order, left):
+			free.erase(order.helper)
+		else:
+			order.helper = -1
+	for order in orders:
+		if order.helper < 0 and not free.is_empty() and _take(order, left):
+			order.helper = free.pop_front()
 	var finished: Array[Order] = []
 	for order in orders:
-		if free == 0:
-			break
-		if order.lines.keys().any(func(good: StringName) -> bool: return left.get(good, 0) < order.lines[good]):
-			continue
-		for good: StringName in order.lines:
-			left[good] -= order.lines[good]
-		free -= 1
-		order.work += delta / progress.work_time()
-		if order.work >= 1.0:
-			finished.append(order)
+		if order.helper >= 0:
+			order.work += delta / progress.work_time()
+			if order.work >= 1.0:
+				finished.append(order)
 	for order in finished:
 		_ship_by_staff(order)
+
+
+## Verplant die Ware für einen Auftrag, wenn genug davon übrig ist.
+func _take(order: Order, left: Dictionary) -> bool:
+	for good: StringName in order.lines:
+		if left.get(good, 0) < order.lines[good]:
+			return false
+	for good: StringName in order.lines:
+		left[good] -= order.lines[good]
+	return true
+
+
+## Woher das Personal eine Ware holt: zuerst von unten, angebrochene Paletten vor vollen.
+func sources_of(good: StringName) -> Array[Pallet]:
+	var result := _open_pallets().filter(func(pallet: Pallet) -> bool: return good in pallet.crates)
+	result.sort_custom(func(a: Pallet, b: Pallet) -> bool:
+		var high := roundi(a.global_position.y) - roundi(b.global_position.y)
+		return high < 0 if high != 0 else a.crates.size() < b.crates.size())
+	return result
 
 
 ## Paletten, an die das Personal darf: nicht auf Fahrzeugen, nicht auf dem Weg.
@@ -362,7 +413,7 @@ func _open_pallets() -> Array[Pallet]:
 func _ship_by_staff(order: Order) -> void:
 	for good: StringName in order.lines:
 		var missing: int = order.lines[good]
-		for pallet in _open_pallets():
+		for pallet in sources_of(good):
 			while missing > 0 and good in pallet.crates:
 				pallet.remove_crate(good)
 				missing -= 1
@@ -371,8 +422,7 @@ func _ship_by_staff(order: Order) -> void:
 				pallet.remove_from_group("pallets")
 				pallet.set_carried(true)
 				pallet.queue_free()
-	var lane := Hall.outbound_lane(order.lane).get_center()
-	_settle_order(order, Vector3(lane.x, 0.4, lane.y), false)
+	_settle_order(order, Crew.bay(order.lane, order.helper), false)
 
 
 ## Der Einkäufer bestellt, wovon weniger als eine halbe Palette da ist.
@@ -570,20 +620,25 @@ func from_save(data: Dictionary) -> void:
 	player.carry(data.carried)
 
 
-## Erst daneben schreiben, dann umbenennen: Bricht das Schreiben ab, bleibt der alte Stand heil.
 func save_game() -> void:
+	_write_save(to_save())
+
+
+## Erst daneben schreiben, dann umbenennen: Bricht das Schreiben ab, bleibt der alte Stand heil.
+func _write_save(data: Dictionary) -> void:
 	var fresh := SAVE_PATH + ".neu"
 	var file := FileAccess.open(fresh, FileAccess.WRITE)
-	if file == null or not file.store_var(to_save()):
+	if file == null or not file.store_var(data):
 		push_warning("Spielstand nicht geschrieben: %s" % error_string(FileAccess.get_open_error()))
 		return
 	file.close()
 	DirAccess.rename_absolute(fresh, SAVE_PATH)
 
 
-func load_game() -> bool:
+## Der letzte Spielstand oder leer.
+func read_save() -> Dictionary:
 	if not FileAccess.file_exists(SAVE_PATH):
-		return false
+		return {}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
 	var data: Variant = file.get_var() if file else null
 	if file:
@@ -591,10 +646,8 @@ func load_game() -> bool:
 	if not data is Dictionary or data.get("version") != SAVE_VERSION:
 		# Unlesbar oder aus einer anderen Fassung: beiseitelegen statt überschreiben.
 		DirAccess.rename_absolute(SAVE_PATH, SAVE_PATH + ".alt")
-		return false
-	from_save(data)
-	_pay_absence(Time.get_unix_time_from_system() - float(data.time))
-	return true
+		return {}
+	return data
 
 
 ## In Abwesenheit arbeitet das Personal mit halber Kraft weiter.

@@ -10,6 +10,8 @@ var lane := 0
 var reward := 0
 ## Wie weit das Personal mit diesem Auftrag ist, 0 bis 1.
 var work := 0.0
+## Welche Arbeitskraft ihn übernommen hat, −1 = keine.
+var helper := -1
 
 
 static func random(order_number: int, rng: RandomNumberGenerator) -> Order:
