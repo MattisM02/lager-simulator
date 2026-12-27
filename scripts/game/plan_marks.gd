@@ -11,6 +11,8 @@ const GAP := 10.0
 ## So weit (in Bildpunkten) weicht ein Regalschild höchstens aus, sonst gehört es sichtbar zu keinem Regal mehr.
 const RACK_REACH := 95.0
 
+const LOAD_BAR := 0.36
+
 ## Flächen der Anzeige, hinter denen kein Schild liegen soll. Das HUD trägt sie ein.
 var panels: Array[Rect2] = []
 var _game: Game
@@ -18,6 +20,8 @@ var _game: Game
 var _homes := {}
 var _shifts := {}
 var _signs: Array[Label3D] = []
+## Unter jedem Torschild: wie voll der Lkw ist.
+var _loads: Array[ShaderMaterial] = []
 var _hall_sign: Label3D
 ## Prämien, die im Wareneingang noch auf dem Boden stehen.
 var _bonus_sign: Label3D
@@ -34,6 +38,7 @@ func _init(game: Game) -> void:
 	for lane in Hall.OUTBOUND_GATES.size() + 1:
 		var spot := Hall.outbound_lane(lane).get_center()
 		_signs.append(_sign(Vector3(spot.x, 3.4, spot.y)))
+		_loads.append(_load_bar(_signs[-1]))
 	_hall_sign = _sign(Vector3(Wing.EAST - Wing.WIDTH / 2, Wing.HEIGHT + 2.0, Wing.SOUTH - 9.0))
 	_bonus_sign = _sign((Hall.inbound_slot(0) + Hall.inbound_slot(Report.INBOUND_SLOTS - 1)) / 2.0 + Vector3.UP * 3.4)
 	_bonus_sign.modulate = WAITING
@@ -45,6 +50,30 @@ func _init(game: Game) -> void:
 	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ring.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(_ring)
+
+
+## Je Palette im Lkw ein Feld, wie die Ladeanzeige am Tor selbst.
+func _load_bar(sign: Label3D) -> ShaderMaterial:
+	var look := ShaderMaterial.new()
+	look.shader = load("res://assets/shaders/slot_bar.gdshader")
+	look.set_shader_parameter("count", Truck.CAPACITY)
+	look.set_shader_parameter("size", Vector2(2.3, LOAD_BAR))
+	look.render_priority = 3
+	var bar := MeshInstance3D.new()
+	bar.name = "Loads"
+	bar.mesh = QuadMesh.new()
+	bar.material_override = look
+	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bar.custom_aabb = AABB(Vector3(-3, -3, -3), Vector3(6, 6, 6))
+	sign.add_child(bar)
+	return look
+
+
+static func load_colors(truck: Truck) -> PackedColorArray:
+	var result := PackedColorArray()
+	for i in 9:
+		result.append(Rack.FREE if i >= truck.loads else EARNED if truck.loads >= Truck.CAPACITY else WAITING)
+	return result
 
 
 func _sign(at: Vector3) -> Label3D:
@@ -80,9 +109,11 @@ func _seat(delta: float) -> void:
 			var depth := -(camera.global_transform.affine_inverse() * home).z
 			var scaling := screen.size.y / (2.0 * depth * tan(deg_to_rad(camera.fov) / 2.0))
 			var size := Vector2(sign.get_aabb().size.x, sign.get_aabb().size.y) * scaling
-			var box := free_spot(Rect2(at - size / 2.0, size), screen.grow(-GAP), taken)
+			# Der Ladebalken unter dem Text braucht auch Platz.
+			var bar := Vector2(0, LOAD_BAR * scaling if sign in _signs else 0.0)
+			var box := free_spot(Rect2(at - size / 2.0, size + bar), screen.grow(-GAP), taken)
 			taken.append(box)
-			wanted = box.get_center() - at
+			wanted = box.position + size / 2.0 - at
 		var shift: Vector2 = (_shifts[sign] as Vector2).lerp(wanted, 1.0 - exp(-12.0 * delta))
 		_shifts[sign] = shift
 		sign.global_position = home if shift.length() < 0.5 else camera.project_position(at + shift,
@@ -171,6 +202,8 @@ func show_marks(amount: float, delta: float) -> void:
 	_strength = move_toward(_strength, 1.0 if _pointing or _game.warm_up else 0.0, delta * 4.0)
 	_ring.visible = _strength > 0.0
 	_look.set_shader_parameter("strength", _strength * amount)
+	for look in _loads:
+		look.set_shader_parameter("amount", amount)
 	for sign in _signs + [_hall_sign, _bonus_sign]:
 		sign.transparency = 1.0 - amount
 	_seat(delta)
@@ -190,6 +223,9 @@ func show_marks(amount: float, delta: float) -> void:
 		_signs[lane].modulate = WAITING if open else EARNED
 		_signs[lane].text = ("WA %d: %d offen\n+%s" % [lane + 1, open, Ui.euro(worth)] if open
 				else "WA %d\n%s/min" % [lane + 1, Ui.euro(_game.report.per_minute(lane))])
+		if _signs[lane].visible:
+			_loads[lane].set_shader_parameter("fields", load_colors(_game.truck_at(lane)))
+			_loads[lane].set_shader_parameter("drop", Crew.tag_size(_signs[lane]).y / 2 + LOAD_BAR / 2)
 	var waiting := get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size()
 	_bonus_sign.visible = waiting > 0
 	_bonus_sign.text = "%d× einlagern\n+%s" % [waiting, Ui.euro(waiting * _game.storing_pay())]

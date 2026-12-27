@@ -986,7 +986,7 @@ func _ship(order: Order, pallet: Pallet) -> void:
 
 ## Verlädt eine bezahlte Palette. Ist der Lkw gerade unterwegs, wartet sie gestapelt direkt am Tor.
 func send_off(pallet: Pallet, lane: int) -> void:
-	var truck := _truck_at(lane)
+	var truck := truck_at(lane)
 	var line := _waiting[lane]
 	if truck.has_room() and line.is_empty():
 		truck.load_up(pallet)
@@ -1010,16 +1010,16 @@ func send_off(pallet: Pallet, lane: int) -> void:
 
 func _load_waiting() -> void:
 	for lane in _waiting.size():
-		while not _waiting[lane].is_empty() and _truck_at(lane).has_room():
+		while not _waiting[lane].is_empty() and truck_at(lane).has_room():
 			var next: Dictionary = _waiting[lane].pop_front()
 			(next.tween as Tween).kill()
-			_truck_at(lane).load_up(next.pallet)
+			truck_at(lane).load_up(next.pallet)
 			_pay_full_truck(lane)
 
 
 ## Prämie, sobald die letzte Palette in den Lkw rollt.
 func _pay_full_truck(lane: int) -> void:
-	if _truck_at(lane).loads < Truck.CAPACITY:
+	if truck_at(lane).loads < Truck.CAPACITY:
 		return
 	var bonus := roundi(_lane_pay[lane] * FULL_TRUCK)
 	var own := _lane_own[lane]
@@ -1037,7 +1037,7 @@ func _pay_full_truck(lane: int) -> void:
 		message.emit("Lkw an WA %d ist voll: +%s Prämie" % [lane + 1, Ui.euro(bonus)])
 
 
-func _truck_at(lane: int) -> Truck:
+func truck_at(lane: int) -> Truck:
 	return hall.trucks[Hall.INBOUND_GATES.size() + lane]
 
 

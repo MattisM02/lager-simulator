@@ -1,9 +1,11 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, shadows_disabled, fog_disabled;
-// Balken unter dem Regalschild: je Stellplatz ein Feld in der Farbe der Ware. Dreht sich zur Kamera.
+// Balken unter einem Schild: am Regal je Stellplatz ein Feld in der Farbe der Ware, am Tor je Palette im Lkw. Dreht sich zur Kamera.
 
 const int COUNT = 9;
 uniform vec4 fields[COUNT] : source_color;
+/** So viele Felder sind zu sehen. */
+uniform int count = 9;
 uniform vec4 back : source_color = vec4(0.03, 0.06, 0.13, 0.85);
 /** Abstand unter der Mitte des Schilds in Metern. */
 uniform float drop = 0.5;
@@ -16,8 +18,8 @@ void vertex() {
 }
 
 void fragment() {
-	float along = UV.x * float(COUNT);
-	int index = clamp(int(along), 0, COUNT - 1);
+	float along = UV.x * float(count);
+	int index = clamp(int(along), 0, count - 1);
 	vec2 cell = vec2(fract(along), UV.y);
 	vec2 blur = vec2(fwidth(along), fwidth(UV.y));
 	vec2 inner = smoothstep(vec2(0.07, 0.16), vec2(0.07, 0.16) + blur, cell) * smoothstep(vec2(0.07, 0.16), vec2(0.07, 0.16) + blur, 1.0 - cell);

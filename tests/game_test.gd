@@ -1775,6 +1775,20 @@ func test_plan_pointing_at_goods_finds_them_in_the_racks() -> void:
 	check(PlanMarks.beside(Rect2(500, 100, 60, 20), screen, card) == 0.0, "rückt ohne Grund")
 
 
+func test_plan_gate_signs_show_the_truck_load() -> void:
+	await _start()
+	_game.truck_at(0).loads = 4
+	_game.truck_at(1).loads = Truck.CAPACITY
+	_tap(KEY_TAB)
+	await _frames(120)
+	for lane in 2:
+		var colors: PackedColorArray = _game.marks._loads[lane].get_shader_parameter("fields")
+		var lit := Array(colors).filter(func(color: Color) -> bool: return color != Rack.FREE)
+		check(lit.size() == [4, Truck.CAPACITY][lane], "WA %d zeigt %d Paletten" % [lane + 1, lit.size()])
+		check(lit[0] == [PlanMarks.WAITING, PlanMarks.EARNED][lane], "WA %d: falsche Farbe" % (lane + 1))
+		check(_game.marks._loads[lane].get_shader_parameter("count") == Truck.CAPACITY, "falsche Zahl der Felder")
+
+
 func test_plan_tags_fit_their_rack() -> void:
 	await _start()
 	var rack: Rack = get_tree().get_first_node_in_group("racks")
@@ -2059,7 +2073,7 @@ func test_whole_express_gate_opens_and_pays_more() -> void:
 	check(_game.buy_upgrade(&"tor"), "Tor lässt sich nicht kaufen")
 	await physics_frames(60)
 	check(Hall.outbound_gates().size() == 3 and _game.hall.trucks.size() == 5, "Tor oder Lkw fehlt")
-	var truck := _game._truck_at(Hall.EXPRESS_LANE)
+	var truck := _game.truck_at(Hall.EXPRESS_LANE)
 	check(not truck.is_docked(), "Lkw steht sofort am Tor")
 	Engine.time_scale = 6.0
 	for i in 40:
