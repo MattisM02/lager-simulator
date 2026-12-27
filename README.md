@@ -16,7 +16,11 @@ Spielbarer Prototyp mit einem kompletten Ablauf:
 4. In der Planung (Tab) Ware nachbestellen, Regale und Fahrzeuge kaufen, die Halle erweitern.
 5. Lieferungen aus dem Wareneingang mit dem Stapler ins Regal stellen (1/2/3 fährt die Ebene an).
 
-Noch nicht dabei: Speichern, Mitarbeiter, LKW-Verkehr, Controller.
+Rundherum:
+- Ausbauten im Laden (U), Lagerstufen, Ziele, Meilensteine und endlose Aufgaben
+- Personal, das Aufträge allein packt, und Verdienst auch in Abwesenheit
+- Umzug an fünf Standorte mit eigener Kulisse; Sterne erhöhen den Erlös dauerhaft
+- Spielstand speichert sich selbst, Lkw- und Straßenverkehr, Gamepad
 
 ## Steuerung
 | | |
@@ -28,6 +32,9 @@ Noch nicht dabei: Speichern, Mitarbeiter, LKW-Verkehr, Controller.
 | R / F | Gabel heben (aufnehmen) / senken (absetzen) |
 | 1 2 3 | Stapler: Gabel auf Regalebene |
 | Leertaste | springen, im Fahrzeug bremsen |
+| U | Laden mit Ausbauten, Meilensteinen und Umzug |
+| Strg+Z | in der Planung: letzten Kauf oder Abriss zurücknehmen |
+| H / M | Wegweiser / Ton an und aus |
 | F3 | Grafik: Hoch, Mittel, Niedrig |
 | Esc | Maus freigeben |
 
@@ -38,6 +45,7 @@ Noch nicht dabei: Speichern, Mitarbeiter, LKW-Verkehr, Controller.
 - Screenshots: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/screenshot.gd -- entwuerfe/<ordner>`
 - Einzelne Tests: hinten `-- <Teil des Namens>` anhängen
 - Spielszenen fotografieren: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/tour.gd -- entwuerfe/<ordner>`
+- Fotos der Standorte für Umzug und Startbild: `godot --path . --audio-driver Dummy --screen 1 --resolution 1280x720 -s res://tools/postcards.gd -- assets/sites`
 - Haupt-Branch: `main` (PR + Squash-Merge, grüne CI „tests").
 
 Ein neuer Test ist eine Methode `test_*` in `tests/<name>_test.gd` (`extends TestCase`).

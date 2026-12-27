@@ -2112,6 +2112,31 @@ func test_plan_vehicle_comes_in_a_crate() -> void:
 		check(not _game.has_node("ShippingCrate"), "Kiste bleibt stehen")
 
 
+func test_plan_tiles_say_what_they_bring() -> void:
+	await _start()
+	_player.rig.toggle_plan()
+	await _frames(90)
+	var bar: PlanBar = (_game.get_node("Hud") as Hud)._plan
+	var place := bar.get_global_rect()
+	var first: Rect2 = bar._tools[&"regal"].get_global_rect()
+	for tile: PlanBar.Tile in bar.tiles():
+		tile.mouse_entered.emit()
+		await _frames(2)
+		check(bar._info.visible and not bar._hints.visible and bar._info_gain.text.begins_with("+"), "%s erklärt sich nicht" % tile._title.text)
+		check(bar._hints.get_combined_minimum_size().y <= 24.0 and bar._info.get_combined_minimum_size().y <= 24.0, "Zeilen sind höher als ihr Platz")
+		_check_fits(bar._info)
+		check(bar.get_global_rect().is_equal_approx(place) and first.is_equal_approx(bar._tools[&"regal"].get_global_rect()),
+				"Bei %s wandert die Leiste" % tile._title.text)
+	bar._tools[&"regal"].mouse_entered.emit()
+	check("5 von 36" in bar._info_text.text and "+9" in bar._info_gain.text, "Regal: %s %s" % [bar._info_gain.text, bar._info_text.text])
+	bar.point_at(bar._goods[&"aepfel"])
+	var apple: Dictionary = Goods.CATALOG[&"aepfel"]
+	check(bar._info_gain.text == "+%s je Kiste" % Ui.euro(int(apple.sell) - int(apple.buy)), "Äpfel: %s" % bar._info_gain.text)
+	bar._goods[&"aepfel"].mouse_exited.emit()
+	await _frames(2)
+	check(bar._hints.visible and not bar._info.visible, "Tasten kommen nicht zurück")
+
+
 func test_plan_undo_takes_back_the_last_steps() -> void:
 	await _start()
 	var planner: Planner = _game.get_node("Planner")

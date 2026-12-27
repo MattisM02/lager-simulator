@@ -83,6 +83,11 @@ var _report: ReportRow
 var _hints: HBoxContainer
 var _pad_hints: HBoxContainer
 var _undo_hints: Array[Control] = []
+## Zeigt die Maus auf eine Kachel, steht hier statt der Tasten, was der Kauf bringt.
+var _info: HBoxContainer
+var _info_gain: Label
+var _info_text: Label
+var _pointed: Tile
 
 
 func _init(game: Game, pictures: Pictures) -> void:
@@ -94,6 +99,14 @@ func _init(game: Game, pictures: Pictures) -> void:
 	_pad_hints = _hint_row(rows, PAD_HINTS)
 	# Nie beide zugleich, sonst wüchse die Leiste und die Kacheln verrutschten.
 	_pad_hints.hide()
+	_info = Ui.row(rows, 10)
+	_info.alignment = BoxContainer.ALIGNMENT_CENTER
+	_info.hide()
+	_info_gain = Ui.label(_info, Ui.BODY, Ui.MONEY, Ui.BOLD)
+	_info_text = Ui.label(_info, Ui.BODY)
+	# Die drei Zeilen wechseln sich auf einem Platz ab und müssen deshalb gleich hoch sein.
+	for line: Control in [_hints, _pad_hints, _info]:
+		line.custom_minimum_size.y = 24
 	_row = Ui.row(rows, 14)
 	var planner: Planner = game.get_node("Planner")
 	var blue := Color(0.08, 0.22, 0.85)
@@ -120,6 +133,11 @@ func _init(game: Game, pictures: Pictures) -> void:
 		_goods[good] = Tile.new(Goods.title(good), pictures.goods[good], game.order_goods.bind(good))
 		supply.add_child(_goods[good])
 		(_goods[good] as Tile).gui_input.connect(_take_back.bind(good))
+	for tile: Tile in tiles():
+		tile.mouse_entered.connect(point_at.bind(tile))
+		tile.mouse_exited.connect(func() -> void:
+			if _pointed == tile:
+				point_at(null))
 
 
 func _hint_row(rows: Node, list: Array) -> HBoxContainer:
@@ -144,8 +162,9 @@ func show_tool(tool: StringName, can_undo := false) -> void:
 	# Blass, solange es nichts zurückzunehmen gibt.
 	for part in _undo_hints:
 		part.modulate.a = 1.0 if can_undo else 0.35
-	_hints.visible = not Pad.active
-	_pad_hints.visible = Pad.active
+	_info.visible = _pointed != null
+	_hints.visible = not Pad.active and _pointed == null
+	_pad_hints.visible = Pad.active and _pointed == null
 	for item: StringName in _tools:
 		(_tools[item] as Tile).set_pressed_no_signal(tool == item)
 
@@ -160,6 +179,46 @@ func refresh() -> void:
 		_show_supply(tile, good, stock.get(good, 0) + _game.player.carried.count(good))
 	for tile: Tile in tiles():
 		tile.show_dear(_game.money < tile.price)
+	if _pointed:
+		_show_info()
+
+
+func point_at(tile: Tile) -> void:
+	_pointed = tile
+	if tile:
+		_show_info()
+
+
+func _show_info() -> void:
+	var info := _benefit()
+	_info_gain.text = info[0]
+	_info_text.text = info[1]
+
+
+## Was die Kachel unter der Maus bringt: [Gewinn, Erklärung].
+func _benefit() -> Array[String]:
+	for good: StringName in _goods:
+		if _goods[good] == _pointed:
+			var cost := float(_game.delivery_price(good)) / Game.DELIVERY_CRATES
+			var worth: float = Goods.CATALOG[good].sell * _game.progress.income_factor()
+			return ["+%s je Kiste" % Ui.euro(roundi(worth - cost)),
+					"Einkauf %s, Verkauf %s je Kiste. Dazu zahlt der Kunde je Auftrag eine Grundgebühr." % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth))]]
+	if _pointed == _hall:
+		var left := roundi((Hall.MAX_SOUTH - _game.hall.south) / Hall.EXTENSION)
+		if left <= 0:
+			return ["", "Die Halle ist schon so groß, wie es geht."]
+		return ["+10 m Halle", "Mehr Platz für Regale. Noch %d-mal möglich." % left]
+	if _pointed == _tools[&"abriss"]:
+		return ["+" + Ui.euro(Rack.PRICE / 2), "je Regal zurück. Es muss leer sein."]
+	if _pointed == _tools[&"regal"]:
+		var shelves := Report.shelf(_game)
+		var free := shelves.y - shelves.x
+		var places := Rack.LEVELS.size() * Rack.PER_LEVEL
+		return ["+%d Plätze" % places, "%d von %d belegt. %s" % [shelves.x, shelves.y,
+				"Es wird eng, das lohnt sich jetzt." if free < places else "Noch ist genug frei."]]
+	var title: String = Planner.ITEMS[_tools.find_key(_pointed)].name
+	var there := get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle.title == title).size()
+	return ["+1 %s" % title, "Du hast %d. Einer mehr spart dir Wege, dein Personal braucht keinen." % there]
 
 
 ## Eben bestellt: Statt des Preises steht auf der Kachel, wie man es zurücknimmt.
