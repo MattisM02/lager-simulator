@@ -110,7 +110,7 @@ func _process(delta: float) -> void:
 func _show() -> void:
 	_slow = 1.0
 	var grey := smoothstep(0.0, 1.0, rain)
-	_sun.light_energy = _sun_light * lerpf(1.0, 0.08, grey)
+	_sun.light_energy = _sun_light * lerpf(1.0, 0.55 if Site.value("night") else 0.08, grey)
 	_day.light_energy = _day_light * lerpf(1.0, 0.86, grey)
 	_environment.fog_sky_affect = 0.45 * grey
 	var overcast := roundf(grey * SKY_STEPS) / SKY_STEPS
@@ -120,6 +120,7 @@ func _show() -> void:
 	var dull := Color.from_hsv(0.6, 0.1, clampf(_fog.get_luminance() * 1.05, 0.0, 1.0))
 	_environment.fog_light_color = _fog.lerp(dull, grey)
 	Geo.asphalt().set_shader_parameter("wet", wet)
+	Geo.asphalt().set_shader_parameter("gloss", 0.0 if Site.value("night") else 1.0)
 	var shafts := _game.hall.find_child("Shafts", true, false) as MeshInstance3D
 	if shafts and shafts.mesh.get_surface_count() > 0:
 		(shafts.mesh.surface_get_material(0) as ShaderMaterial).set_shader_parameter("strength",

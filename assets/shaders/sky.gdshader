@@ -20,7 +20,7 @@ void sky() {
 	// Die Sonne der Aufnahme ist hundertfach heller als der Himmel; ohne Wärme wäre sie ein weißes Loch.
 	vec3 plain = vec3(min(dot(color, vec3(0.3, 0.5, 0.2)), 1.2));
 	color = mix(plain, color, warmth) * tint;
-	vec3 clouds = vec3(0.86, 0.94, 1.05) * (0.22 + 0.26 * plain) * min(dot(tint, vec3(0.333)), 1.0);
+	vec3 clouds = vec3(0.86, 0.94, 1.05) * (0.22 + 0.26 * plain) * clamp(dot(tint, vec3(0.333)), 0.09, 1.0);
 	color = mix(color, clouds, overcast);
 	if (stars > 0.0 && EYEDIR.y > 0.02 && !AT_CUBEMAP_PASS) {
 		vec3 cell = EYEDIR * 160.0;

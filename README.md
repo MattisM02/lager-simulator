@@ -53,7 +53,7 @@ Rundherum:
 | H / M | Wegweiser / Ton an und aus |
 | F3 | Grafik: Hoch, Mittel, Niedrig |
 | Esc | Pause mit Einstellungen: Ton, Maus, Sichtfeld, Grafik, Vollbild (Gamepad: B). In der Planung legt es zuerst das Werkzeug weg |
-| F11 | Vollbild an und aus |
+| F11 / F12 | Vollbild / Foto ohne Anzeigen, landet im Bilderordner unter „Lager Simulator“ |
 
 ## Entwicklung
 - Engine: Godot 4.8 (`forward_plus`).

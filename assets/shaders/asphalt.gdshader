@@ -10,6 +10,8 @@ uniform vec3 tint : source_color = vec3(0.75, 0.75, 0.77);
 uniform float scale = 0.22;
 // 1 = es hat geregnet: alles dunkel und glänzend, die Pfützen sind größer.
 uniform float wet = 0.0;
+// Nachts spiegelt nasser Boden die Flutlichter; voll glänzend wären sie grelle weiße Flecken.
+uniform float gloss = 1.0;
 
 varying vec3 world;
 
@@ -63,11 +65,11 @@ void fragment() {
 	float water = smoothstep(0.514, 0.522, low);
 	float moist = max(damp, wet * 1.05);
 	color *= mix(1.0, 0.55, moist);
-	rough = mix(mix(mix(rough, 0.5, damp), 0.12 + 0.2 * rough, wet), 0.04, water);
+	rough = mix(mix(mix(rough, 0.5, damp), mix(0.3, 0.12, gloss) + 0.2 * rough, wet), 0.04, water);
 
 	ALBEDO = color;
 	ROUGHNESS = rough;
-	SPECULAR = 0.5;
+	SPECULAR = 0.5 * mix(1.0, mix(0.22, 1.0, gloss), wet);
 	NORMAL_MAP = bump;
 	NORMAL_MAP_DEPTH = (1.0 - water) * (1.0 - 0.6 * wet);
 }

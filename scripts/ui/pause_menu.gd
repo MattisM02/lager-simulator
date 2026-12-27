@@ -43,7 +43,7 @@ func _init(game: Game) -> void:
 	Ui.label(head, Ui.HEADLINE, Ui.TEXT, Ui.BOLD).text = "Pause"
 	Ui.spring(head)
 	var hint := Ui.label(head, Ui.SMALL, Ui.MUTED)
-	hint.text = "Dein Lager steht still"
+	hint.text = "F11 Vollbild   ·   F12 Foto ohne Anzeigen"
 	hint.size_flags_vertical = SIZE_SHRINK_CENTER
 
 	_section(lines, "Ton")
