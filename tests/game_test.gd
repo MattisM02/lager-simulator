@@ -513,6 +513,51 @@ func test_hud_report_shows_income_and_bottleneck() -> void:
 	check("fehlen" not in Report.advice(_game, {}, room, room).text, "bestellte Ware wird noch einmal verlangt")
 
 
+func test_plan_names_the_bottleneck() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var row := hud._plan.report_row()
+	_player.rig.toggle_plan()
+	await _frames(120)
+	var progress := _game.progress
+	progress.level = 5
+	progress.owned = {&"personal": 6}
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 1}
+	order.helper = 0
+	_game.orders.assign([order])
+	_game.report._idle = 0.0
+	var ask := func() -> Dictionary: return Report.advice(_game, _game.stock(), Vector2i(1, 9), Vector2i(1, 12))
+	check(ask.call().action == &"", "Kurze Pause gilt schon als Engpass: %s" % ask.call())
+	_game.report.tick(60.0, 5)
+	var hint: Dictionary = ask.call()
+	check(hint.get("id") == &"auftraege" and "Leerlauf" in hint.text, "Leerlauf nicht erkannt: %s" % hint)
+	var texts := [hint.text]
+	progress.owned[&"auftraege"] = 10
+	check(ask.call().action == &"", "Rät zu einem fertigen Ausbau")
+	progress.owned[&"personal"] = 1
+	var second := Order.random(2, _game.rng)
+	second.lines = {&"aepfel": 1}
+	_game.orders.append(second)
+	check(ask.call().get("id") == &"personal", "Rät nicht zum Einstellen: %s" % ask.call())
+	texts.append(ask.call().text)
+	progress.owned[&"personal"] = 8
+	for i in 7:
+		var more := Order.random(3 + i, _game.rng)
+		more.lines = {&"aepfel": 1}
+		more.helper = 1 + i
+		_game.orders.append(more)
+	hint = ask.call()
+	check(hint.get("id") == &"schulung", "Rät nicht zur Schulung: %s" % hint)
+	texts.append(hint.text)
+	for text: String in texts:
+		var wide := row._advice.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x
+		check(wide <= row._advice.size.x, "Abgeschnitten: %s" % text)
+	row.helped.emit(hint)
+	await _frames(30)
+	check(hud._shop.is_open and hud._shop._chosen == &"schulung", "Knopf öffnet nicht den passenden Ausbau")
+
+
 func test_plan_help_button_solves_the_problem() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
@@ -1167,16 +1212,20 @@ func test_whole_upgrade_wall_fills_when_someone_looks() -> void:
 		check(wide < UpgradeWall.WIDTH and (text.text == "AUSBAUTEN" or wide < 0.66), "%s ist zu breit: %.2f m" % [text.text, wide])
 
 
+func _aim_at(wall: UpgradeWall, id: StringName) -> void:
+	var spot := wall.to_global(UpgradeWall._corner(id) + Vector3(UpgradeWall.CELL.x / 2, UpgradeWall.CELL.y / 2, UpgradeWall.DEPTH))
+	_player.global_position = Vector3(spot.x + 1.5, 0, spot.z)
+	var way := spot - (_player.global_position + Vector3.UP * Player.EYE_HEIGHT)
+	_player.rig.yaw = atan2(-way.x, -way.z)
+	_player.rig.pitch = atan2(way.y, Vector2(way.x, way.z).length())
+
+
 func test_whole_upgrade_wall_sells_what_you_look_at() -> void:
 	await _start()
 	var wall: UpgradeWall = _game.get_node("UpgradeWall")
 	_game.progress.level = 2
 	for id: StringName in UpgradeWall.GRID:
-		var spot := wall.to_global(UpgradeWall._corner(id) + Vector3(UpgradeWall.CELL.x / 2, UpgradeWall.CELL.y / 2, UpgradeWall.DEPTH))
-		_player.global_position = Vector3(spot.x + 1.5, 0, spot.z)
-		var way := spot - (_player.global_position + Vector3.UP * Player.EYE_HEIGHT)
-		_player.rig.yaw = atan2(-way.x, -way.z)
-		_player.rig.pitch = atan2(way.y, Vector2(way.x, way.z).length())
+		_aim_at(wall, id)
 		_game.money = 0
 		await physics_frames(2)
 		check(_player.aimed_upgrade() == id, "%s nicht anvisiert, sondern '%s'" % [id, _player.aimed_upgrade()])
@@ -1186,6 +1235,17 @@ func test_whole_upgrade_wall_sells_what_you_look_at() -> void:
 		check(_player.prompt().begins_with("E ") == open, "%s: '%s'" % [id, _player.prompt()])
 		await _tap(KEY_E)
 		check(_game.progress.count(id) == int(open), "%s: Kauf falsch" % id)
+	# Gedrückt halten kauft weiter, bis das Geld aus ist.
+	_game.progress.level = 5
+	_game.progress.owned.clear()
+	_game.money = 2500
+	_aim_at(wall, &"schuhe")
+	await _hold([KEY_E], 150)
+	var held := _game.progress.count(&"schuhe")
+	check(held >= 4 and _game.money < _game.progress.price(&"schuhe"), "Halten kauft %d Stufen, übrig %d €" % [held, _game.money])
+	_game.money = 100000
+	await _hold([], 60)
+	check(_game.progress.count(&"schuhe") == held, "Kauft nach dem Loslassen weiter")
 	_player.global_position = Vector3(15, 0, 5)
 	await physics_frames(2)
 	check(_player.aimed_upgrade() == &"", "Wand aus der Ferne bedient")

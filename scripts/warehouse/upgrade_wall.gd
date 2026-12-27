@@ -31,6 +31,10 @@ var _header: Label3D
 var _frame: MeshInstance3D
 var _frame_look := Geo.material(Color.WHITE, 0.5, 0.0, 1.0).duplicate() as StandardMaterial3D
 var _body: StaticBody3D
+## Fach, für das die Taste noch gedrückt ist, wie im Menü.
+var _holding := &""
+var _repeats := 0
+var _wait := 0.0
 
 
 func _init(game: Game) -> void:
@@ -45,7 +49,7 @@ func _ready() -> void:
 		_show(id, _game.progress.count(id))
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var player := _game.player
 	var aimed := &"" if player.in_menu or player.rig.is_plan() else player.aimed_upgrade()
 	_frame.visible = aimed != &""
@@ -54,6 +58,7 @@ func _process(_delta: float) -> void:
 		var color := AFFORDABLE if can_buy(aimed) else TOO_DEAR
 		_frame_look.albedo_color = color
 		_frame_look.emission = color
+	_keep_buying(aimed, delta)
 	_show_prices()
 	if player.in_menu or not (player.rig.is_plan() or player.global_position.distance_to(global_position) < NEAR):
 		return
@@ -98,7 +103,24 @@ func offer(id: StringName) -> String:
 
 
 func buy(id: StringName) -> void:
+	_holding = id
+	_repeats = 0
+	_wait = Shop.HOLD_DELAY
 	_game.wall_used.emit(_game.buy_upgrade(id))
+
+
+## Gedrückt halten kauft weiter, bis das Geld nicht mehr reicht oder der Blick das Fach verlässt.
+func _keep_buying(aimed: StringName, delta: float) -> void:
+	if _holding == &"":
+		return
+	if aimed != _holding or not Input.is_action_pressed("interact") or not can_buy(_holding):
+		_holding = &""
+		return
+	_wait -= delta
+	if _wait <= 0.0:
+		_repeats += 1
+		_wait = maxf(Shop.HOLD_SLOW * pow(0.85, _repeats), Shop.HOLD_FAST)
+		_game.wall_used.emit(_game.buy_upgrade(_holding))
 
 
 func _show_prices() -> void:

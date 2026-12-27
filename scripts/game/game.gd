@@ -175,7 +175,7 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	report.tick(delta)
+	report.tick(delta, maxi(progress.count(&"personal") - Report.packing(self), 0))
 	_run_wing(delta)
 	grip_left = maxf(grip_left - delta, 0.0)
 	if grip_left == 0.0:

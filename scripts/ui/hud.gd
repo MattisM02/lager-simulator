@@ -227,9 +227,9 @@ func _help_out(advice: Dictionary) -> void:
 			var planner: Planner = _game.get_node("Planner")
 			if planner.tool != &"regal":
 				planner.select(&"regal")
-		&"staff":
+		&"upgrade":
 			toggle_shop()
-			_shop.choose(&"personal")
+			_shop.choose(advice.id)
 		&"show":
 			_game.look_at_spot(advice.at)
 
