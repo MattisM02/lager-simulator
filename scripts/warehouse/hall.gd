@@ -471,6 +471,10 @@ func _build_lights() -> void:
 			light.shadow_enabled = true
 			light.shadow_blur = 0.8
 			light.shadow_bias = 0.06
+			# Weit weg sieht man die Lampenschatten kaum, sie kosten aber genauso viel.
+			light.distance_fade_enabled = true
+			light.distance_fade_begin = 400.0
+			light.distance_fade_shadow = 38.0
 			light.add_to_group("lamps")
 			_content.add_child(light)
 		z += rows * 8.0

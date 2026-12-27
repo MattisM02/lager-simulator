@@ -7,6 +7,8 @@
 [ext_resource type="Texture2D" path="res://assets/textures/sky.hdr" id="SkyImage"]
 [ext_resource type="Texture2D" path="res://assets/textures/grass_diff.jpg" id="GrassColor"]
 [ext_resource type="Texture2D" path="res://assets/textures/grass_nor.jpg" id="GrassNormal"]
+[ext_resource type="Shader" path="res://assets/shaders/grass.gdshader" id="GrassShader"]
+[ext_resource type="Texture2D" path="res://assets/textures/floor_stains.jpg" id="Patches"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="Player"]
 
 [sub_resource type="PanoramaSkyMaterial" id="SkyMaterial"]
@@ -48,14 +50,11 @@ fog_depth_end = 190.0
 
 [sub_resource type="WorldBoundaryShape3D" id="GroundShape"]
 
-[sub_resource type="StandardMaterial3D" id="GroundMaterial"]
-albedo_color = Color(0.5, 0.68, 0.45, 1)
-albedo_texture = ExtResource("GrassColor")
-normal_enabled = true
-normal_texture = ExtResource("GrassNormal")
-roughness = 1.0
-uv1_scale = Vector3(160, 160, 160)
-texture_filter = 5
+[sub_resource type="ShaderMaterial" id="GroundMaterial"]
+shader = ExtResource("GrassShader")
+shader_parameter/grass = ExtResource("GrassColor")
+shader_parameter/bumps = ExtResource("GrassNormal")
+shader_parameter/patches = ExtResource("Patches")
 
 [sub_resource type="PlaneMesh" id="GroundMesh"]
 material = SubResource("GroundMaterial")
@@ -71,9 +70,8 @@ environment = SubResource("Environment")
 rotation_degrees = Vector3(-76, -35, 0)
 light_color = Color(0.96, 0.97, 1, 1)
 light_energy = 1.15
-light_angular_distance = 2.5
 shadow_enabled = true
-shadow_blur = 1.6
+shadow_blur = 2.5
 directional_shadow_max_distance = 80.0
 
 [node name="Ground" type="StaticBody3D" parent="."]

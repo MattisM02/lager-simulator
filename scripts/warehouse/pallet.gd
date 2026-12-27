@@ -4,8 +4,12 @@ extends StaticBody3D
 
 const SIZE := Vector3(0.8, 0.144, 1.2)
 const MAX_CRATES := 20
+## Ab hier reichen die einfachen Modelle.
+const FAR := 16.0
 
 static var _wood_mesh: ArrayMesh
+static var _far_wood_mesh: ArrayMesh
+static var _shadow_mesh: BoxMesh
 static var _film_mesh: BoxMesh
 
 var crates: Array[StringName] = []
@@ -13,8 +17,9 @@ var crates: Array[StringName] = []
 var rack: Rack
 var rack_slot := -1
 
-## Kisten-Modell -> gesammelt gezeichnete Kisten
+## Ware -> [nahe, ferne] gesammelt gezeichnete Kisten
 var _crate_nodes := {}
+var _shadow: MultiMeshInstance3D
 var _shape: CollisionShape3D
 var _film: MeshInstance3D
 
@@ -48,6 +53,19 @@ static func wood_mesh() -> ArrayMesh:
 	return _wood_mesh
 
 
+static func far_wood_mesh() -> ArrayMesh:
+	if _far_wood_mesh == null:
+		var wood := Geo.textured("wood", Color(1.0, 0.86, 0.66), 1.3)
+		var geo := Geo.new()
+		geo.box(wood, Vector3(0.8, 0.044, 1.2), Vector3(0, 0.122, 0))
+		for x: float in [-0.33, 0.0, 0.33]:
+			geo.box(wood, Vector3(0.12, 0.022, 1.2), Vector3(x, 0.011, 0))
+			for z: float in [-0.53, 0.0, 0.53]:
+				geo.box(wood, Vector3(0.12, 0.078, 0.14), Vector3(x, 0.061, z))
+		_far_wood_mesh = geo.mesh()
+	return _far_wood_mesh
+
+
 static func film_mesh() -> BoxMesh:
 	if _film_mesh == null:
 		var film := ShaderMaterial.new()
@@ -61,9 +79,14 @@ static func film_mesh() -> BoxMesh:
 
 func _ready() -> void:
 	add_to_group("pallets")
-	var wood := MeshInstance3D.new()
-	wood.mesh = wood_mesh()
-	add_child(wood)
+	for far: bool in [false, true]:
+		var wood := MeshInstance3D.new()
+		wood.mesh = far_wood_mesh() if far else wood_mesh()
+		_limit(wood, far)
+		add_child(wood)
+	if _shadow_mesh == null:
+		_shadow_mesh = BoxMesh.new()
+		_shadow_mesh.size = Goods.CRATE_SIZE
 	_shape = Geo.collider(self, SIZE, Vector3.ZERO)
 	_film = MeshInstance3D.new()
 	_film.mesh = film_mesh()
@@ -119,8 +142,8 @@ func describe() -> String:
 ## Gezeichnete Kisten, für Tests.
 func drawn_crates() -> int:
 	var result := 0
-	for node: MultiMeshInstance3D in _crate_nodes.values():
-		result += node.multimesh.visible_instance_count
+	for nodes: Array in _crate_nodes.values():
+		result += (nodes[0] as MultiMeshInstance3D).multimesh.visible_instance_count
 	return result
 
 
@@ -137,31 +160,55 @@ func _refresh() -> void:
 	if not is_node_ready() and _shape == null:
 		return
 	# Alle gleichen Kisten in einem Zeichenaufruf. In verdeckten sieht man die Ware nicht.
+	# Schlüssel: [Modell, fern?]; Schatten werfen nur schlichte Kästen.
 	var places := {}
+	var shadows := []
 	for i in crates.size():
-		var covered := i + 4 < crates.size()
-		var mesh := Goods.crate_mesh(&"" if covered else crates[i])
-		places.get_or_add(mesh, []).append(Vector3(-0.2 if i % 2 == 0 else 0.2,
-				SIZE.y + (i / 4) * Goods.CRATE_SIZE.y, -0.3 if i % 4 < 2 else 0.3))
-	for mesh: Mesh in places:
-		if not _crate_nodes.has(mesh):
-			var node := MultiMeshInstance3D.new()
-			node.multimesh = MultiMesh.new()
-			node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-			node.multimesh.mesh = mesh
-			# Feste Größe: im selben Bild füllen und leeren verträgt der Renderer sonst nicht.
-			node.multimesh.instance_count = MAX_CRATES
-			add_child(node)
-			_crate_nodes[mesh] = node
-	for mesh: Mesh in _crate_nodes:
-		var multimesh: MultiMesh = _crate_nodes[mesh].multimesh
-		var at: Array = places.get(mesh, [])
-		multimesh.visible_instance_count = at.size()
-		for i in at.size():
-			multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, at[i]))
-		multimesh.reset_instances_physics_interpolation()
+		var good := &"" if i + 4 < crates.size() else crates[i]
+		var at := Vector3(-0.2 if i % 2 == 0 else 0.2, SIZE.y + (i / 4) * Goods.CRATE_SIZE.y, -0.3 if i % 4 < 2 else 0.3)
+		places.get_or_add(good, []).append(at)
+		shadows.append(at + Vector3(0, Goods.CRATE_SIZE.y / 2, 0))
+	for good: StringName in places:
+		if not _crate_nodes.has(good):
+			_crate_nodes[good] = [_batch(Goods.crate_mesh(good)), _batch(Goods.far_crate_mesh(good))]
+			for far in 2:
+				_limit(_crate_nodes[good][far], far == 1)
+				_crate_nodes[good][far].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for good: StringName in _crate_nodes:
+		for node: MultiMeshInstance3D in _crate_nodes[good]:
+			_place(node, places.get(good, []))
+	if _shadow == null:
+		_shadow = _batch(_shadow_mesh)
+		_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	_place(_shadow, shadows)
 	# Volle Paletten sind gewickelt; mit der ersten Kiste ist die Folie ab.
 	_film.visible = is_full()
 	var box := _shape.shape as BoxShape3D
 	box.size = Vector3(SIZE.x, height(), SIZE.z)
 	_shape.position.y = height() / 2.0
+
+
+func _batch(mesh: Mesh) -> MultiMeshInstance3D:
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = MultiMesh.new()
+	node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	node.multimesh.mesh = mesh
+	# Feste Größe: im selben Bild füllen und leeren verträgt der Renderer sonst nicht.
+	node.multimesh.instance_count = MAX_CRATES
+	add_child(node)
+	return node
+
+
+func _place(node: MultiMeshInstance3D, places: Array) -> void:
+	node.visible = not places.is_empty()
+	node.multimesh.visible_instance_count = places.size()
+	for i in places.size():
+		node.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, places[i]))
+	node.multimesh.reset_instances_physics_interpolation()
+
+
+static func _limit(node: GeometryInstance3D, far: bool) -> void:
+	if far:
+		node.visibility_range_begin = FAR
+	else:
+		node.visibility_range_end = FAR

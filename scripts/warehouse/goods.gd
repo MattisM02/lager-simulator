@@ -58,6 +58,31 @@ static func crate_mesh(good: StringName) -> ArrayMesh:
 	return _meshes[good]
 
 
+## Dieselbe Kiste für die Ferne: gleiche Maße und Farben, ein Bruchteil der Dreiecke.
+static func far_crate_mesh(good: StringName) -> ArrayMesh:
+	var key := "fern_" + good
+	if _meshes.has(key):
+		return _meshes[key]
+	var black := Geo.material(Color(0.035, 0.037, 0.042), 0.5)
+	var s := CRATE_SIZE
+	var geo := Geo.new()
+	for side: float in [-1.0, 1.0]:
+		geo.box(black, Vector3(0.03, s.y, s.z), Vector3(side * (s.x / 2 - 0.015), s.y / 2, 0))
+		geo.box(black, Vector3(s.x, s.y, 0.03), Vector3(0, s.y / 2, side * (s.z / 2 - 0.015)))
+		geo.sheet(Geo.paper(true), Vector2(0.12, 0.09), Vector3(0, 0.09, side * (s.z / 2 + 0.002)), Vector3(0, 0 if side > 0 else 180, 0))
+	if good == &"gurken":
+		var fruit := _fruit_material(good)
+		for i in 7:
+			geo.cylinder(fruit, 0.026, 0.44, Vector3(-0.144 + i * 0.048, 0.186, 0), Vector3(90, 0, 0), -1.0, 4)
+	elif good:
+		var fruit := _fruit_material(good)
+		for x in 4:
+			for z in 6:
+				geo.sphere(fruit, 0.046, Vector3(-0.129 + x * 0.086, 0.181, -0.215 + z * 0.086), Vector3.ONE, 5)
+	_meshes[key] = geo.mesh()
+	return _meshes[key]
+
+
 static func _fruit_material(good: StringName) -> ShaderMaterial:
 	var result := ShaderMaterial.new()
 	result.shader = load("res://assets/shaders/fruit.gdshader")
