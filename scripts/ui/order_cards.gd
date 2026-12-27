@@ -79,6 +79,9 @@ var _game: Game
 var _pictures: Dictionary
 var _count: Label
 var _cards: Array[Card] = []
+## Platz, der unten frei bleibt: für den Tacho oder die höhere Werkzeugleiste.
+var below := BELOW
+
 var _more: PanelContainer
 var _more_text: Label
 var _shown := []
@@ -107,7 +110,7 @@ func cards() -> Array[Card]:
 
 func refresh() -> void:
 	var orders := _game.orders
-	var room := get_viewport_rect().size.y - Ui.MARGIN - BELOW
+	var room := get_viewport_rect().size.y - Ui.MARGIN - below
 	var now := [room]
 	for order in orders:
 		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate(), order.work > 0.0, order.helper])

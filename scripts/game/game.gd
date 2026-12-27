@@ -26,6 +26,7 @@ const MAX_AWAY := 8 * 3600
 var money := START_MONEY
 var orders: Array[Order] = []
 var progress := Progress.new()
+var report := Report.new()
 ## Wegweiser zum nächsten Handgriff, Taste H.
 var guide_on := true
 ## Nach dem Laden: {seconds, amount}, was das Personal inzwischen verdient hat. Sonst leer.
@@ -39,6 +40,8 @@ var _order_timer := ORDER_INTERVAL
 var _display_timer := 0.0
 ## Stellplatz im Wareneingang -> Ware, die dorthin unterwegs ist.
 var _reserved := {}
+## Je Bahn die verladefertigen Paletten, die auf den Lkw warten.
+var _waiting: Array[Array] = [[], []]
 var _save_timer := SAVE_INTERVAL
 var _staff_time := 0.0
 ## Gelesener Spielstand, bis _ready ihn übernommen hat.
@@ -110,6 +113,8 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	report.tick(delta)
+	_load_waiting()
 	# Auf dem Weg nach oben ist das Dach ganz weg, bevor die Kamera hindurchfährt.
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, player.rig.global_position.y)
 	hall.set_open(0.5 if warm_up else maxf(height, smoothstep(0.03, 0.5, player.rig.lift())))
@@ -442,6 +447,7 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 	var amount := reward_for(order, by_hand)
 	orders.erase(order)
 	money += amount
+	report.note(amount)
 	progress.ship(order.crates(), amount, by_hand)
 	paid.emit(amount, at, by_hand)
 	_show_reward(amount, at)
@@ -508,15 +514,25 @@ func _roll_in(pallet: Pallet, slot: int) -> void:
 
 
 func _free_inbound_slot() -> int:
-	for slot in 12:
+	var free := free_inbound_slots()
+	return free[0] if free else -1
+
+
+func is_on_the_way(good: StringName) -> bool:
+	return good in _reserved.values()
+
+
+func free_inbound_slots() -> Array[int]:
+	var result: Array[int] = []
+	for slot in Report.INBOUND_SLOTS:
 		if _reserved.has(slot):
 			continue
 		var at := Hall.inbound_slot(slot)
 		var free := get_tree().get_nodes_in_group("pallets").all(func(pallet: Pallet) -> bool:
 			return pallet.global_position.distance_to(at) > 1.5)
 		if free:
-			return slot
-	return -1
+			result.append(slot)
+	return result
 
 
 ## Steht die Palette in einer WA-Bahn, wird sie gegen die offenen Aufträge geprüft.
@@ -543,12 +559,39 @@ func _ship(order: Order, pallet: Pallet) -> void:
 	send_off(pallet, order.lane)
 
 
-## Verlädt eine bezahlte Palette. Ist der Lkw gerade unterwegs, wartet sie am Tor.
+## Verlädt eine bezahlte Palette. Ist der Lkw gerade unterwegs, wartet sie gestapelt direkt am Tor.
 func send_off(pallet: Pallet, lane: int) -> void:
-	var truck := hall.trucks[Hall.INBOUND_GATES.size() + lane]
-	while not truck.has_room():
-		await get_tree().physics_frame
-	truck.load_up(pallet)
+	var truck := _truck_at(lane)
+	var line := _waiting[lane]
+	if truck.has_room() and line.is_empty():
+		truck.load_up(pallet)
+		return
+	if line.size() >= Truck.CAPACITY:
+		# Mehr passt nicht ans Tor. Bezahlt ist sie längst.
+		pallet.queue_free()
+		return
+	var side := line.size() % 2
+	var top := 0.0
+	for i in range(side, line.size(), 2):
+		top += (line[i].pallet as Pallet).height()
+	var spot := Vector3(Hall.OUTBOUND_GATES[lane] + (side - 0.5) * 1.26, top, Hall.NORTH + 0.45)
+	var tween := pallet.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_trans(Tween.TRANS_SINE)
+	tween.tween_property(pallet, "global_position", Vector3(spot.x, top + 0.1, spot.z), 1.2)
+	tween.parallel().tween_property(pallet, "global_rotation", Vector3(0, PI / 2, 0), 1.2)
+	tween.tween_property(pallet, "global_position:y", top, 0.2)
+	line.append({"pallet": pallet, "tween": tween})
+
+
+func _load_waiting() -> void:
+	for lane in _waiting.size():
+		while not _waiting[lane].is_empty() and _truck_at(lane).has_room():
+			var next: Dictionary = _waiting[lane].pop_front()
+			(next.tween as Tween).kill()
+			_truck_at(lane).load_up(next.pallet)
+
+
+func _truck_at(lane: int) -> Truck:
+	return hall.trucks[Hall.INBOUND_GATES.size() + lane]
 
 
 ## Der Verdienst steigt über der verladenen Palette auf.

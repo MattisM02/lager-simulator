@@ -190,6 +190,7 @@ func _refresh() -> void:
 		if progress.is_unlocked(id) and not progress.is_maxed(id) and _game.money >= progress.price(id):
 			offers += 1
 	_status.refresh(offers)
+	_orders.below = _plan.size.y + 2 * Ui.MARGIN if _plan.visible else OrderCards.BELOW
 	_orders.refresh()
 	_show_help(_help_lines(_game.player.vehicle))
 	if _shop.visible:

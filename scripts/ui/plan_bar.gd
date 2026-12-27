@@ -63,11 +63,14 @@ var _tools := {}
 var _goods := {}
 var _hall: Tile
 var _row: HBoxContainer
+var _report: ReportRow
 
 
 func _init(game: Game, pictures: Pictures) -> void:
 	_game = game
 	var rows := Ui.column(self, 10)
+	_report = ReportRow.new(game)
+	rows.add_child(_report)
 	var hints := Ui.row(rows, 6)
 	hints.alignment = BoxContainer.ALIGNMENT_CENTER
 	for hint: Array in HINTS:
@@ -113,6 +116,7 @@ func show_tool(tool: StringName) -> void:
 
 func refresh() -> void:
 	var stock := _game.stock()
+	_report.refresh(stock)
 	for good: StringName in _goods:
 		var tile: Tile = _goods[good]
 		tile.price = _game.delivery_price(good)

@@ -395,6 +395,76 @@ func test_hall_extension_keeps_the_trucks() -> void:
 	check(before.all(func(truck: Variant) -> bool: return is_instance_valid(truck)), "Lkw beim Ausbau gelöscht")
 
 
+func test_hall_truck_waits_for_people_in_the_way() -> void:
+	await _start()
+	var truck := _game.hall.trucks[2]
+	truck.loads = Truck.CAPACITY
+	truck._leave()
+	var ahead := truck.global_position + Vector3(0, 0, -Truck.LENGTH - 4.0)
+	_player.global_position = ahead
+	await physics_frames(240)
+	check(truck.global_position.z > ahead.z + Truck.LENGTH, "fährt den Spieler um: %s" % truck.global_position)
+	check(truck._speed < 0.01, "rollt mit %.2f m/s weiter" % truck._speed)
+	_player.global_position = Vector3(0, 0, 0)
+	await physics_frames(240)
+	check(truck.global_position.z < ahead.z + Truck.LENGTH, "fährt nicht weiter: %s" % truck.global_position)
+	check(not truck.is_docked(), "ist nicht losgefahren")
+
+
+func test_hall_pallets_wait_stacked_at_the_gate() -> void:
+	await _start()
+	var truck := _game.hall.trucks[2]
+	truck.loads = Truck.CAPACITY
+	truck._leave()
+	var pallets: Array[Pallet] = []
+	for i in Truck.CAPACITY + 2:
+		var pallet := Pallet.create()
+		_game.add_child(pallet)
+		pallet.set_carried(true)
+		for k in 4:
+			pallet.add_crate(&"aepfel")
+		pallet.global_position = Vector3(12, 0, -14)
+		_game.send_off(pallet, 0)
+		pallets.append(pallet)
+	await physics_frames(120)
+	var there := pallets.filter(func(pallet: Variant) -> bool: return is_instance_valid(pallet))
+	check(there.size() == Truck.CAPACITY, "es warten %d Paletten" % there.size())
+	for i in there.size():
+		for k in range(i + 1, there.size()):
+			var apart: Vector3 = (there[i].global_position - there[k].global_position).abs()
+			check(apart.x > 1.19 or apart.y > there[i].height() - 0.01, "Palette %d und %d stecken ineinander: %s" % [i, k, apart])
+	truck.state = Truck.State.DOCKED
+	truck.loads = 0
+	await physics_frames(5)
+	check(truck.loads == Truck.CAPACITY and _game._waiting[0].is_empty(), "nach der Rückkehr geladen: %d" % truck.loads)
+
+
+func test_hud_report_shows_income_and_bottleneck() -> void:
+	await _start()
+	var report := Report.new()
+	report.note(300)
+	report.tick(30.0)
+	check(report.per_minute() == 300, "nach 30 s: %d" % report.per_minute())
+	report.tick(90.0)
+	check(report.per_minute() == 150, "nach 2 min: %d" % report.per_minute())
+	report.tick(1000.0)
+	check(report.per_minute() == 0 and report.bars.size() == Report.BARS, "alter Verdienst zählt noch")
+	var order := _game.orders[0]
+	_game.orders.assign([order])
+	order.lines = {&"aepfel": 1}
+	var full := Vector2i(4, 4)
+	var room := Vector2i(1, 12)
+	check("fehlen" in Report.advice(_game, {}, room, room).text, "fehlende Ware nicht gemeldet")
+	check("Wareneingang voll" in Report.advice(_game, {}, room, full).text, "voller Wareneingang nicht gemeldet")
+	check("Regal bauen" in Report.advice(_game, {&"aepfel": 5}, full, room).text, "volle Regale nicht gemeldet")
+	check(Report.advice(_game, {&"aepfel": 5}, room, room).text == "1 Auftrag wartet auf dich", "wartender Auftrag fehlt")
+	order.helper = 0
+	check(Report.advice(_game, {&"aepfel": 5}, room, room).text == "Alles läuft", "meldet einen Engpass, wo keiner ist")
+	_game.order_goods(&"aepfel")
+	order.lines = {&"aepfel": 500}
+	check("fehlen" not in Report.advice(_game, {}, room, room).text, "bestellte Ware wird noch einmal verlangt")
+
+
 func test_hud_sounds_are_clean() -> void:
 	for id: StringName in Sounds.VOICES:
 		var data := Sounds.stream(id).data
