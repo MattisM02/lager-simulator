@@ -8,6 +8,8 @@ const ACCENT := Color(0.98, 0.7, 0.1)
 var _money: Label
 var _shown_money := 0.0
 var _orders: RichTextLabel
+var _orders_shown := []
+var _pictures := {}
 var _prompt: PanelContainer
 var _prompt_key: Label
 var _prompt_text: Label
@@ -31,6 +33,8 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
+	for good: StringName in Goods.CATALOG:
+		_pictures[good] = _picture(good)
 	_money = _label(_panel(root, Control.PRESET_TOP_LEFT, Rect2(16, 16, 200, 48)), 24)
 	_orders = RichTextLabel.new()
 	_orders.bbcode_enabled = true
@@ -98,9 +102,7 @@ func _process(delta: float) -> void:
 	_show_prompt("" if planning else player.prompt())
 	_plan.visible = planning
 	_crosshair.visible = not planning and player.vehicle == null and player.rig.zoom < CameraRig.THIRD_FAR + 0.02
-	var orders := _orders_text()
-	if orders != _orders.text:
-		_orders.text = orders
+	_show_orders()
 	_gauge.show_vehicle(null if planning else player.vehicle)
 	_help.visible = not planning
 	_show_help(_help_lines(player.vehicle))
@@ -114,17 +116,57 @@ func _process(delta: float) -> void:
 			(_tools[item] as Button).set_pressed_no_signal(planner.tool == item)
 
 
-func _orders_text() -> String:
-	var text := "[b]Aufträge[/b]"
+func _show_orders() -> void:
+	var now := []
 	for order in _game.orders:
-		text += "\n[color=#fab31a]#%d  →  WA %d[/color]   %d €" % [order.number, order.lane + 1, order.reward]
-		var lines: PackedStringArray = []
+		now.append([order.number, order.lane, order.reward, order.lines.duplicate()])
+	if now == _orders_shown and _orders.get_parsed_text() != "":
+		return
+	_orders_shown = now
+	_orders.clear()
+	_orders.append_text("[b]Aufträge[/b]")
+	for order in _game.orders:
+		_orders.append_text("\n[color=#fab31a]#%d  →  WA %d[/color]   %d €\n" % [order.number, order.lane + 1, order.reward])
+		_orders.push_table(2)
 		for good: StringName in order.lines:
-			lines.append("%d× %s" % [order.lines[good], Goods.title(good)])
-		text += "\n" + ", ".join(lines)
+			_orders.push_cell()
+			_orders.push_font_size(14)
+			_orders.add_image(_pictures[good], 26, 26, Color.WHITE, INLINE_ALIGNMENT_CENTER)
+			_orders.add_text(" %d× %s  " % [order.lines[good], Goods.title(good)])
+			_orders.pop()
+			_orders.pop()
+		_orders.pop()
 	if _game.orders.is_empty():
-		text += "\nAlles verladen."
-	return text
+		_orders.append_text("\nAlles verladen.")
+
+
+## Bild der vollen Kiste vom echten Modell, einmal gerendert.
+func _picture(good: StringName) -> Texture2D:
+	var studio := SubViewport.new()
+	studio.size = Vector2i(128, 128)
+	studio.own_world_3d = true
+	studio.transparent_bg = true
+	studio.msaa_3d = Viewport.MSAA_4X
+	studio.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(studio)
+	var crate := MeshInstance3D.new()
+	crate.mesh = Goods.crate_mesh(good)
+	studio.add_child(crate)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-60, 30, 0)
+	light.light_energy = 1.6
+	studio.add_child(light)
+	var air := Environment.new()
+	air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	air.ambient_light_color = Color.WHITE
+	air.ambient_light_energy = 0.7
+	var camera := Camera3D.new()
+	camera.environment = air
+	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	camera.size = 0.72
+	studio.add_child(camera)
+	camera.look_at_from_position(Vector3(0.7, 1.3, 0.9), Vector3(0, Goods.CRATE_SIZE.y / 2, 0))
+	return studio.get_texture()
 
 
 func _show_prompt(text: String) -> void:
@@ -211,7 +253,11 @@ func _build_plan(root: Control) -> void:
 	caption.text = "Ware bestellen"
 	caption.custom_minimum_size.x = 232
 	for good: StringName in Goods.CATALOG:
-		_goods[good] = _button(order_row, "", _game.order_goods.bind(good))
+		var button := _button(order_row, "", _game.order_goods.bind(good))
+		button.icon = _pictures[good]
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", 44)
+		_goods[good] = button
 
 
 func _button(parent: Control, text: String, action: Callable, toggles := false) -> Button:

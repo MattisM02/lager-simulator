@@ -547,6 +547,24 @@ func test_hud_stays_inside_the_screen() -> void:
 			_player.leave()
 
 
+func test_hud_orders_fit_their_panel() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	while _game.orders.size() < Game.MAX_ORDERS:
+		_game.orders.append(Order.random(_game.orders.size() + 1, _game.rng))
+	for order: Order in _game.orders:
+		for good: StringName in Goods.CATALOG:
+			order.lines[good] = 5
+	for i in 3:
+		await get_tree().process_frame
+	var text := hud._orders.get_parsed_text()
+	check(text.count("Nektarinen") == _game.orders.size(), "Aufträge unvollständig: %s" % text)
+	check(hud._orders.get_content_width() <= hud._orders.size.x, "Aufträge zu breit: %d in %d" % [
+			hud._orders.get_content_width(), hud._orders.size.x])
+	check(hud._orders.get_line_count() > 0 and hud._orders.get_content_height() < 420,
+			"Aufträge zu hoch: %d" % hud._orders.get_content_height())
+
+
 func _look_at_from(target: Node3D, offset: Vector3) -> void:
 	_player.global_position = target.global_position * Vector3(1, 0, 1) + offset
 	_player.velocity = Vector3.ZERO
