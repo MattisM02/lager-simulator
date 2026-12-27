@@ -2,10 +2,10 @@ class_name Goods
 ## Warenkatalog. Preise gelten pro Kiste.
 
 const CATALOG := {
-	&"aepfel": {"name": "Äpfel", "color": Color(0.5, 0.018, 0.025), "ripe": Color(0.66, 0.13, 0.04), "buy": 6, "sell": 14},
-	&"gurken": {"name": "Gurken", "color": Color(0.1, 0.27, 0.06), "ripe": Color(0.3, 0.45, 0.12), "buy": 5, "sell": 12},
-	&"nektarinen": {"name": "Nektarinen", "color": Color(0.95, 0.4, 0.07), "ripe": Color(0.72, 0.13, 0.05), "buy": 8, "sell": 18},
-	&"zitronen": {"name": "Zitronen", "color": Color(0.92, 0.72, 0.06), "ripe": Color(0.8, 0.76, 0.16), "buy": 7, "sell": 16},
+	&"aepfel": {"name": "Äpfel", "color": Color(0.5, 0.018, 0.025), "ripe": Color(0.66, 0.13, 0.04), "mark": Color(0.78, 0.05, 0.04), "buy": 6, "sell": 14},
+	&"gurken": {"name": "Gurken", "color": Color(0.1, 0.27, 0.06), "ripe": Color(0.3, 0.45, 0.12), "mark": Color(0.1, 0.5, 0.1), "buy": 5, "sell": 12},
+	&"nektarinen": {"name": "Nektarinen", "color": Color(0.95, 0.4, 0.07), "ripe": Color(0.72, 0.13, 0.05), "mark": Color(1.0, 0.36, 0.04), "buy": 8, "sell": 18},
+	&"zitronen": {"name": "Zitronen", "color": Color(0.92, 0.72, 0.06), "ripe": Color(0.8, 0.76, 0.16), "mark": Color(1.0, 0.8, 0.06), "buy": 7, "sell": 16},
 }
 const CRATE_SIZE := Vector3(0.39, 0.24, 0.59)
 const PLASTIC := Color(0.035, 0.037, 0.042)
@@ -41,7 +41,9 @@ static func crate_mesh(good: StringName) -> ArrayMesh:
 		geo.box(Geo.material(Color(0.01, 0.01, 0.012), 0.9), Vector3(0.12, 0.03, 0.004), Vector3(0, s.y - 0.055, side * (s.z / 2 - 0.007)))
 		for rib: float in [-0.17, -0.1, 0.1, 0.17]:
 			geo.box(black, Vector3(0.012, s.y - 0.05, 0.014), Vector3(rib, s.y / 2, side * (s.z / 2 - 0.004)))
-		geo.sheet(label, Vector2(0.12, 0.09), Vector3(0.0, 0.09, side * (s.z / 2 - 0.0065)), Vector3(0, 0 if side > 0 else 180, 0))
+		geo.sheet(label, Vector2(0.12, 0.09), Vector3(0.0, 0.08, side * (s.z / 2 - 0.0065)), Vector3(0, 0 if side > 0 else 180, 0))
+	if good:
+		_mark(geo, good)
 	if good == &"":
 		pass
 	elif good == &"gurken":
@@ -63,6 +65,25 @@ static func crate_mesh(good: StringName) -> ArrayMesh:
 	return _meshes[good]
 
 
+## Nur der Farbstreifen, für Kisten, deren Ware verdeckt ist.
+static func mark_mesh(good: StringName) -> ArrayMesh:
+	var key := "streifen_" + good
+	if not _meshes.has(key):
+		var geo := Geo.new()
+		_mark(geo, good)
+		_meshes[key] = geo.mesh()
+	return _meshes[key]
+
+
+## Farbstreifen rundum: So erkennt man die Ware auch von der Seite und hoch oben im Regal.
+static func _mark(geo: Geo, good: StringName) -> void:
+	var color := Geo.material(CATALOG[good].mark, 0.55)
+	var s := CRATE_SIZE
+	for side: float in [-1.0, 1.0]:
+		geo.sheet(color, Vector2(0.33, 0.04), Vector3(0, 0.148, side * (s.z / 2 + 0.0045)), Vector3(0, 0 if side > 0 else 180, 0))
+		geo.sheet(color, Vector2(0.52, 0.04), Vector3(side * (s.x / 2 + 0.003), 0.148, 0), Vector3(0, side * 90, 0))
+
+
 ## Kistenkörper für die Ferne: gleiche Maße und Farben, ein Bruchteil der Dreiecke.
 static func far_crate_mesh() -> ArrayMesh:
 	if not _meshes.has("fern"):
@@ -82,6 +103,7 @@ static func far_fruit_mesh(good: StringName) -> ArrayMesh:
 	if not _meshes.has(key):
 		var fruit := _fruit_material(good)
 		var geo := Geo.new()
+		_mark(geo, good)
 		if good == &"gurken":
 			for i in 7:
 				geo.cylinder(fruit, 0.026, 0.44, Vector3(-0.144 + i * 0.048, 0.186, 0), Vector3(90, 0, 0), -1.0, 4)

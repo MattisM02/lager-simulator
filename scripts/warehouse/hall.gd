@@ -12,6 +12,7 @@ const EXTENSION := 10.0
 const LAMP_ENERGY := 2.26
 ## So viele Leuchtenreihen fasst eine Lichtfläche höchstens zusammen.
 const LAMP_ROWS := 5
+const SKYLIGHTS: Array[float] = [-15.0, 1.5, 17.0]
 const MAX_SOUTH := 52.0
 const DRIVE_GATE_WIDTH := 5.0
 ## Mitte der Tore in der Nordwand: Wareneingang links, Warenausgang rechts.
@@ -643,14 +644,57 @@ func _build_columns_and_roof() -> void:
 		z += 4.0
 	z = NORTH + 5.0
 	while z < south - 2.0:
-		for x: float in [-15.0, 1.5, 17.0]:
+		for x: float in SKYLIGHTS:
 			high.box(skylight, Vector3(1.6, 0.06, 2.2), Vector3(x, HEIGHT, z))
 		z += 9.0
 	low.instance(_content, "ColumnsLow").layers = Layers.INDOOR
 	_fade(_indoor(high.instance(_content, "Roof")))
+	_build_shafts()
 
 
 ## Solarfelder in langen Reihen, mit Lücken für Wartungswege. Nur aus der Luft zu sehen.
+## Sichtbares Tageslicht unter den Dachfenstern: je ein schräger Lichtkasten und ein Fleck am Boden.
+func _build_shafts() -> void:
+	const LEAN := Vector3(1.9, 0, 1.3)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var z := NORTH + 5.0
+	var count := 0
+	while z < south - 2.0:
+		for x in SKYLIGHTS:
+			var top := Vector3(x, HEIGHT - 0.05, z)
+			var bottom := Vector3(x, 0.02, z) + LEAN
+			var corners := [Vector3(-0.8, 0, -1.1), Vector3(0.8, 0, -1.1), Vector3(0.8, 0, 1.1), Vector3(-0.8, 0, 1.1)]
+			for i in 4:
+				var a: Vector3 = corners[i]
+				var b: Vector3 = corners[(i + 1) % 4]
+				_quad(tool, [top + a, top + b, bottom + b * 1.35, bottom + a * 1.35], Vector2(0, count + i * 0.7))
+			_quad(tool, corners.map(func(at: Vector3) -> Vector3: return bottom + at * 1.6), Vector2(1, 0))
+			count += 1
+		z += 9.0
+	var light := ShaderMaterial.new()
+	light.shader = load("res://assets/shaders/shaft.gdshader")
+	light.set_shader_parameter("tint", Color(0.6, 0.7, 1.0) if Site.value("night") else Color(1.0, 0.94, 0.82))
+	light.set_shader_parameter("strength", Site.value("glass_light"))
+	tool.set_material(light)
+	var shafts := MeshInstance3D.new()
+	shafts.name = "Shafts"
+	shafts.mesh = tool.commit()
+	shafts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shafts.layers = Layers.INDOOR
+	_content.add_child(shafts)
+	_fade(shafts)
+
+
+func _quad(tool: SurfaceTool, at: Array, kind: Vector2) -> void:
+	var normal: Vector3 = (at[1] - at[0]).cross(at[3] - at[0]).normalized()
+	for i: int in [0, 1, 2, 0, 2, 3]:
+		tool.set_normal(normal)
+		tool.set_uv([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)][i])
+		tool.set_uv2(kind)
+		tool.add_vertex(at[i])
+
+
 ## Solarfelder für die Dächer: sechs Module je Fläche.
 static func solar() -> StandardMaterial3D:
 	const PANELS := 6

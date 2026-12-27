@@ -8,6 +8,7 @@ const MAX_CRATES := 20
 const FAR := 16.0
 ## Bis hier ist der Palettenschein zu sehen.
 const SLIP_RANGE := 30.0
+const MARK_RANGE := 40.0
 ## So viele Stapelmuster gibt es: Versatz und Abnutzung der Kisten.
 const VARIANTS := 6
 const WORN := Color(14.0, 13.0, 11.5)
@@ -32,6 +33,8 @@ var missed := INF
 
 ## Ware -> [nahe Kisten, ferne Früchte]
 var _crate_nodes := {}
+## Farbstreifen der verdeckten Kisten je Ware, nah wie fern.
+var _mark_nodes := {}
 var _far_crates: MeshInstance3D
 var _shadow: MeshInstance3D
 var _shape: CollisionShape3D
@@ -296,7 +299,10 @@ func _refresh() -> void:
 		_flight.kill()
 	# Nah: alle gleichen Kisten in einem Zeichenaufruf. In verdeckten sieht man die Ware nicht.
 	var places := {}
+	var marks := {}
 	for i in crates.size():
+		if i + 4 < crates.size():
+			marks.get_or_add(crates[i], []).append(crate_place(_variant, i))
 		var good := &"" if i + 4 < crates.size() else crates[i]
 		places.get_or_add(good, []).append(crate_place(_variant, i))
 	for good: StringName in places:
@@ -307,6 +313,12 @@ func _refresh() -> void:
 	for good: StringName in _crate_nodes:
 		for node: MultiMeshInstance3D in _crate_nodes[good]:
 			_place(node, places.get(good, []))
+	for good: StringName in marks:
+		if not _mark_nodes.has(good):
+			_mark_nodes[good] = _batch(Goods.mark_mesh(good), false)
+			_mark_nodes[good].visibility_range_end = MARK_RANGE
+	for good: StringName in _mark_nodes:
+		_place(_mark_nodes[good], marks.get(good, []))
 	# Fern und als Schatten: Modelle, die sich alle Paletten teilen. Die fasst der Renderer zusammen.
 	_far_crates.visible = not crates.is_empty()
 	_shadow.visible = not crates.is_empty()

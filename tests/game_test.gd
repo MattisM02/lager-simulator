@@ -1416,6 +1416,18 @@ func test_hands_precise_storing_pays_double_once() -> void:
 	check(got == [12, 24], "Einlagern bringt %s" % [got])
 
 
+func test_pallet_draws_a_mark_on_every_covered_crate() -> void:
+	await _start()
+	var pallet := Pallet.create(&"aepfel", 6)
+	_game.add_child(pallet)
+	pallet.add_crate(&"gurken")
+	await physics_frames(2)
+	var marks := 0
+	for node: MultiMeshInstance3D in pallet._mark_nodes.values():
+		marks += node.multimesh.visible_instance_count
+	check(marks == 3, "%d Farbstreifen auf 3 verdeckten Kisten" % marks)
+
+
 func test_plan_vehicle_comes_in_a_crate() -> void:
 	await _start()
 	var planner: Planner = _game.get_node("Planner")
