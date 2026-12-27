@@ -28,6 +28,8 @@ var vehicle: Vehicle
 var upgrade_wall: UpgradeWall
 var carried: Array[StringName] = []
 ## (Palette, abstellen?) -> {text, tone, back}: was die nächste Kiste für den eigenen Auftrag bedeutet.
+## Wer vom Personal gerade ansprechbar ist und wie man die Person anspornt.
+var crew: Crew
 var crate_hint := func(pallet: Pallet, _puts: bool) -> Dictionary: return {"text": pallet.describe(), "tone": 0, "back": false}
 var mark := CrateMark.new()
 ## Ausbauten: Gehtempo und Kisten auf einmal.
@@ -246,7 +248,10 @@ func interact() -> void:
 		upgrade_wall.buy(upgrade)
 		return
 	var target := find_target()
-	if target is Vehicle:
+	var helper := helper_in_reach()
+	if helper:
+		crew.cheer(helper)
+	elif target is Vehicle:
 		enter(target)
 	elif target is Pallet:
 		var pallet := target as Pallet
@@ -288,6 +293,9 @@ func prompt() -> String:
 	var upgrade := aimed_upgrade()
 	if upgrade != &"":
 		return upgrade_wall.offer(upgrade)
+	var helper := helper_in_reach()
+	if helper:
+		return "E  %s anspornen   ·   %d s doppeltes Tempo" % [helper.nickname, CrewMember.BOOST]
 	var target := find_target()
 	if target is Vehicle:
 		return "E  %s fahren" % (target as Vehicle).title
@@ -300,10 +308,21 @@ func prompt() -> String:
 	return ""
 
 
+func helper_in_reach() -> CrewMember:
+	if vehicle or crew == null:
+		return null
+	var looking := -rig.camera.global_basis.z
+	# Neben Ware oder Fahrzeug muss man die Person schon ansehen, sonst gilt der Griff der Kiste.
+	var busy := find_target() != null
+	if busy and looking.y < -0.35:
+		return null
+	return crew.in_reach(global_position, Vector3(looking.x, 0, looking.z).normalized(), 0.96 if busy else 0.6)
+
+
 ## Rahmt die Kiste ein, um die es bei E gerade geht.
 func _show_mark() -> void:
 	var pallet: Pallet = null
-	if not (vehicle or in_menu or rig.is_plan() or aimed_upgrade() != &""):
+	if not (vehicle or in_menu or rig.is_plan() or aimed_upgrade() != &"" or helper_in_reach()):
 		pallet = find_target() as Pallet
 	if pallet == null:
 		mark.fade()

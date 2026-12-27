@@ -503,6 +503,44 @@ func test_whole_packing_marks_the_crate_that_counts() -> void:
 	lemons.free()
 
 
+func test_whole_staff_can_be_cheered_on() -> void:
+	await _start()
+	_game.progress.owned[&"personal"] = 2
+	_game.progress.changed.emit()
+	var member: CrewMember = null
+	for i in 600:
+		await _frames(1)
+		if _game.crew.members().size() == 2 and _game.crew.members()[0].can_be_cheered():
+			member = _game.crew.members()[0]
+			break
+	check(member != null, "niemand bei der Arbeit")
+	if member == null:
+		return
+	_player.global_position = member.global_position + Vector3(0, 0.05, 1.8)
+	_player.rig.yaw = 0.0
+	_player.rig.pitch = 0.0
+	await _frames(4)
+	check(_player.prompt().begins_with("E  %s anspornen" % member.nickname), "Angebot: '%s'" % _player.prompt())
+	_player.interact()
+	check(member.boost > 0.0 and _game.crew.pace(0) == CrewMember.BOOST_PACE and _game.crew.pace(1) == 1.0, "nicht angespornt")
+	await _frames(2)
+	check(not "anspornen" in _player.prompt(), "bietet es gleich wieder an")
+	var order := member.order
+	var before := order.work
+	_game._let_staff_work(1.0)
+	check(is_equal_approx(order.work - before, 2.0 / _game.progress.work_time()), "nicht doppelt so schnell: %.4f" % (order.work - before))
+	member.boost = 0.0
+	check(not member.can_be_cheered() and _game.crew.pace(0) == 1.0, "Ansporn hört nicht auf")
+	# In der Planung über dem Kopf anklicken.
+	member._boost_rest = 0.0
+	_player.rig.toggle_plan()
+	await _frames(120)
+	var camera := _player.rig.camera
+	if member.can_be_cheered():
+		check(_game.crew.under(camera.unproject_position(member.global_position + Vector3.UP), camera) == member, "unter der Maus nicht gefunden")
+	check(_game.crew.under(Vector2(-999, -999), camera) == null and not member.pointed, "trifft neben der Person")
+
+
 func test_whole_order_from_empty_pallet_to_truck() -> void:
 	await _start()
 	var order := _game.orders[0]

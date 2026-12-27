@@ -19,6 +19,8 @@ const TABLES: Array[Vector3] = [Vector3(-21.0, 0, -6.4), Vector3(-21.0, 0, -4.1)
 
 ## So viele Stufen Schulung bringen einen Rang, den man an Weste und Helm sieht.
 const RANK_STEP := 3
+## So nah muss man stehen, um jemanden anzuspornen.
+const TALK := 2.8
 const RANK_NEWS: Array[String] = ["", "einen Winkel", "zwei Winkel", "drei Winkel", "goldene Winkel"]
 
 var _members: Array[CrewMember] = []
@@ -52,6 +54,44 @@ func _collect_loaded() -> void:
 
 func members() -> Array[CrewMember]:
 	return _members
+
+
+## Wie schnell diese Kraft gerade arbeitet.
+func pace(index: int) -> float:
+	return _members[index].pace() if index < _members.size() else 1.0
+
+
+## Wen man vom Platz des Spielers aus ansprechen kann, sonst null.
+func in_reach(from: Vector3, looking: Vector3, straight := 0.6) -> CrewMember:
+	var best: CrewMember = null
+	var least := TALK
+	for member in _members:
+		var gap := member.global_position - from
+		gap.y = 0.0
+		if member.can_be_cheered() and gap.length() < least and gap.normalized().dot(looking) > straight:
+			best = member
+			least = gap.length()
+	return best
+
+
+## Wer in der Planung unter der Maus ist.
+func under(mouse: Vector2, camera: Camera3D) -> CrewMember:
+	var best: CrewMember = null
+	var least := 44.0
+	for member in _members:
+		member.pointed = false
+		var gap := camera.unproject_position(member.global_position + Vector3.UP).distance_to(mouse)
+		if member.can_be_cheered() and gap < least:
+			best = member
+			least = gap
+	if best:
+		best.pointed = true
+	return best
+
+
+func cheer(member: CrewMember) -> void:
+	member.cheer()
+	_game.show_cheer(member)
 
 
 func _process(delta: float) -> void:

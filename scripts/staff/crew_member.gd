@@ -9,6 +9,12 @@ const ROOM := 0.85
 ## Schnellster Seitschritt in m/s.
 const SIDESTEP := 1.6
 
+## Angespornt arbeitet man so lange mit doppeltem Tempo; danach braucht es eine Weile, bis es wieder zieht.
+const BOOST := 25.0
+const BOOST_REST := 35.0
+const BOOST_PACE := 2.0
+const GOLD := Color(1.0, 0.8, 0.25)
+
 var order: Order
 var nickname := ""
 var outfit := {}
@@ -29,6 +35,12 @@ var _hands: Array[MeshInstance3D] = []
 ## Wohin man in der Pause schaut.
 var rest_look := Vector3.INF
 var tag: Label3D
+## Restzeit des Ansporns und bis zum nächsten.
+var boost := 0.0
+var _boost_rest := 0.0
+## Über dem Kopf: angespornt, oder in der Planung unter der Maus.
+var _spur: Label3D
+var pointed := false
 
 
 func _ready() -> void:
@@ -43,6 +55,11 @@ func _ready() -> void:
 		add_child(crate)
 		_hands.append(crate)
 	tag = make_tag(self, Vector3(0, 2.35, 0))
+	_spur = make_tag(self, Vector3(0, 2.12, 0))
+	_spur.pixel_size *= 0.42
+	_spur.modulate = GOLD
+	_spur.no_depth_test = false
+	_spur.hide()
 
 
 ## stops: [[Ort, Blickpunkt, Kisten danach in der Hand, Ware, Kisten danach auf der Palette], …]
@@ -136,7 +153,23 @@ func dodge(others: Array, grid: WalkGrid, delta: float) -> void:
 	position = at + _aside
 
 
+func can_be_cheered() -> bool:
+	return order != null and order.work < 0.97 and boost <= 0.0 and _boost_rest <= 0.0
+
+
+func cheer() -> void:
+	boost = BOOST
+	_boost_rest = BOOST + BOOST_REST
+
+
+func pace() -> float:
+	return BOOST_PACE if boost > 0.0 else 1.0
+
+
 func work(delta: float, seconds: float) -> void:
+	seconds /= pace()
+	boost = maxf(boost - delta, 0.0)
+	_boost_rest = maxf(_boost_rest - delta, 0.0)
 	position = track()
 	var before := position
 	var held := 0
@@ -198,3 +231,9 @@ func show_tag(amount: float) -> void:
 	if tag.visible:
 		tag.transparency = 1.0 - amount
 		tag.text = "%s %d %%" % [nickname, roundi(order.work * 100.0)] if order else "%s: Pause" % nickname
+		if boost > 0.0:
+			tag.text += "  ×2"
+		elif pointed and can_be_cheered():
+			tag.text = "%s anspornen" % nickname
+	_spur.visible = boost > 0.0 and amount < 0.5
+	_spur.text = "×2  %d s" % ceili(boost)

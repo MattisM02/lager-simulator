@@ -71,6 +71,7 @@ var rng := RandomNumberGenerator.new()
 ## Hinter dem Startbild: Alles zeigen, was sonst erst in der Planung oder im Fahrzeug erscheint.
 var warm_up := false
 var parcels: Parcels
+var crew: Crew
 
 var _order_count := 0
 var _order_timer := ORDER_INTERVAL
@@ -149,7 +150,9 @@ func _ready() -> void:
 	add_child(SkidMarks.new())
 	add_child(Traffic.new())
 	add_child(Pad.new($Player))
-	add_child(Crew.new())
+	crew = Crew.new()
+	add_child(crew)
+	($Player as Player).crew = crew
 	set_quality(_quality)
 	_apply_upgrades()
 	_started = true
@@ -665,7 +668,7 @@ func _let_staff_work(delta: float) -> void:
 	var finished: Array[Order] = []
 	for order in orders:
 		if order.helper >= 0:
-			order.work += delta / progress.work_time()
+			order.work += delta * crew.pace(order.helper) / progress.work_time()
 			if order.work >= 1.0:
 				finished.append(order)
 	for order in finished:
@@ -990,6 +993,16 @@ func _tip(base: float) -> int:
 
 func tip_amount(base: float) -> int:
 	return maxi(roundi(base * progress.income_factor()), 1)
+
+
+func show_cheer(member: CrewMember) -> void:
+	# In der Planung steht das ×2 schon am Namensschild.
+	if not player.rig.is_plan():
+		_rise_text(["Auf geht's!", "Volle Kraft!", "Los, %s!" % member.nickname][rng.randi() % 3],
+				member.global_position + Vector3.UP * 2.4, 0.16, CrewMember.GOLD)
+	Confetti.rain(self, member.global_position + Vector3.UP * 2.6, 0.8, 24)
+	Noises.play(self, &"wood", member.global_position + Vector3.UP, -4.0, 1.6)
+	Pad.rumble(0.3, 0.1)
 
 
 func pay_finder(base: float, title: String, at: Vector3) -> void:

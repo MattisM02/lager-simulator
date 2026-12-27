@@ -28,6 +28,7 @@ class Card extends PanelContainer:
 	var _chip: StyleBoxFlat
 	var _work_row: HBoxContainer
 	var _worker: Label
+	var _who := ""
 	var _work: Meter
 
 	func _init() -> void:
@@ -138,13 +139,16 @@ class Card extends PanelContainer:
 		if slim and get_combined_minimum_size().x > WIDTH:
 			_number.visible = false
 		var who := Crew.NAMES[order.helper % Crew.NAMES.size()] if order.helper >= 0 else "Personal"
-		_worker.text = ("%s packt" % who).to_upper()
+		_who = ("%s packt" % who).to_upper()
+		_worker.text = _who
 
-	func show_work(order: Order) -> void:
+	func show_work(order: Order, pace := 1.0) -> void:
 		if order.rush > 0.0:
 			_worker.text = "EILT · ×2 · %s" % order.rush_clock()
 			_work.show_value(order.rush / Game.RUSH_TIME, false)
 		else:
+			_worker.text = _who + ("  ×2" if pace > 1.0 else "")
+			_worker.add_theme_color_override("font_color", Ui.ACCENT if pace > 1.0 else Ui.MUTED)
 			_work.show_value(order.work, _work_row.visible)
 
 
@@ -202,7 +206,7 @@ func refresh() -> void:
 		if card.visible:
 			for order in orders:
 				if order.number == card.number:
-					card.show_work(order)
+					card.show_work(order, _game.crew.pace(order.helper) if order.helper >= 0 else 1.0)
 
 
 func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool) -> void:

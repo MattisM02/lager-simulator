@@ -15,6 +15,8 @@ const BAD := Color(0.95, 0.16, 0.1)
 
 ## Name aus ITEMS, &"abriss" oder leer.
 var tool := &""
+## Wer vom Personal gerade unter der Maus ist und sich anspornen lässt.
+var _helper: CrewMember
 ## Was sich noch zurücknehmen lässt, das Neueste zuletzt: {item, at, yaw, node, crate} für Gekauftes,
 ## {item = "abriss", at, yaw, number} für Abgerissenes. Gilt, bis man die Planung verlässt.
 var _steps: Array[Dictionary] = []
@@ -230,9 +232,11 @@ func _process(delta: float) -> void:
 		_hologram.set_shader_parameter("tint", tint)
 		_marking.set_shader_parameter("tint", tint)
 		_marking.set_shader_parameter("turn", _shown_yaw)
+	var free := tool == &"" and get_viewport().gui_get_hovered_control() == null
+	_helper = _game.crew.under(get_viewport().get_mouse_position() if free else Vector2(-999, -999), rig.camera)
 	if tool == &"" and rig.aerial() < 0.1:
 		# In Augenhöhe der Regale gemessen, sonst träfe man von schräg oben das Regal dahinter.
-		hover(rack_at(mouse_on_floor(2.0)) if get_viewport().gui_get_hovered_control() == null else null)
+		hover(rack_at(mouse_on_floor(2.0)) if free and _helper == null else null)
 	else:
 		_mark_doomed(rack_at(mouse_on_floor()) if tool == &"abriss" else null)
 
@@ -276,6 +280,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if tool == &"":
+		if _helper and event is InputEventMouseButton and event.is_pressed() and event.button_index == MOUSE_BUTTON_LEFT:
+			_game.crew.cheer(_helper)
+			get_viewport().set_input_as_handled()
 		return
 	if event.is_action_pressed("fork_up"):
 		_yaw = wrapf(_yaw + PI / 2, -PI, PI)
