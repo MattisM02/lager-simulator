@@ -40,7 +40,18 @@ func _build() -> void:
 	hull.hull(dark, [Vector2(-1.06, 0.06), Vector2(-1.12, 0.12), Vector2(-1.12, 0.22), Vector2(-1.06, 0.28), Vector2(-0.44, 0.28),
 			Vector2(-0.44, 0.06)], 0.8, Vector3.ZERO, 0.03, 0.06)
 	hull.box(dark, Vector3(0.6, 0.03, 0.34), Vector3(0, 0.81, -0.8), Vector3.ZERO, 0.01)
-	hull.box(red, Vector3(0.13, 0.05, 0.07), Vector3(0.24, 0.83, -0.6), Vector3.ZERO, 0.01)
+	# Not-Halt, Schlüssel, Ladeanzeige, Rand der Ablage
+	hull.box(yellow, Vector3(0.08, 0.025, 0.08), Vector3(0.24, 0.825, -0.6), Vector3.ZERO, 0.008)
+	hull.cylinder(dark, 0.016, 0.03, Vector3(0.24, 0.85, -0.6))
+	hull.cylinder(red, 0.029, 0.016, Vector3(0.24, 0.868, -0.6), Vector3.ZERO, 0.024, 20)
+	hull.cylinder(steel, 0.013, 0.012, Vector3(-0.25, 0.816, -0.57), Vector3.ZERO, -1.0, 12)
+	hull.box(steel, Vector3(0.004, 0.035, 0.016), Vector3(-0.25, 0.835, -0.57))
+	hull.box(dark, Vector3(0.12, 0.02, 0.05), Vector3(-0.15, 0.815, -0.565), Vector3.ZERO, 0.006)
+	for i in 5:
+		hull.box(Geo.material(Color(0.2, 0.9, 0.35) if i > 0 else Color(1.0, 0.6, 0.1), 0.4, 0.0, 1.0), Vector3(0.014, 0.004, 0.022), Vector3(-0.19 + i * 0.02, 0.826, -0.565))
+	for side: float in [-1.0, 1.0]:
+		hull.box(dark, Vector3(0.015, 0.05, 0.34), Vector3(side * 0.3, 0.835, -0.8), Vector3.ZERO, 0.006)
+	hull.box(dark, Vector3(0.6, 0.05, 0.015), Vector3(0, 0.835, -0.965), Vector3.ZERO, 0.006)
 	hull.box(dark, Vector3(0.76, 0.1, 0.5), Vector3(0, 0.11, -0.22), Vector3.ZERO, 0.02)
 	# Rückenlehne
 	hull.box(yellow, Vector3(0.76, 0.7, 0.07), Vector3(0, 0.45, 0.16), Vector3.ZERO, 0.03)
@@ -73,7 +84,10 @@ func _build() -> void:
 	var forks := Geo.new()
 	for side: float in [-0.19, 0.19]:
 		forks.box(yellow, Vector3(0.16, 0.05, 1.2), Vector3(side, 0.07, 0.8), Vector3.ZERO, 0.015)
-		forks.box(steel, Vector3(0.12, 0.045, 0.14), Vector3(side, 0.06, 1.42), Vector3(8, 0, 0), 0.015)
+		# Spitze läuft flach aus und ist blank gescheuert.
+		forks.hull(steel, [Vector2(1.38, 0.047), Vector2(1.38, 0.094), Vector2(1.43, 0.09), Vector2(1.5, 0.066), Vector2(1.5, 0.05)],
+				0.158, Vector3(side, 0, 0), 0.004, 0.004)
+		forks.box(steel, Vector3(0.05, 0.003, 1.0), Vector3(side, 0.0955, 0.86))
 	forks.box(yellow, Vector3(0.6, 0.2, 0.06), Vector3(0, 0.15, 0.2), Vector3.ZERO, 0.015)
 	forks.instance(fork)
 	Geo.collider(self, Vector3(0.78, 1.0, 1.24), Vector3(0, 0.56, -0.44))
@@ -82,12 +96,25 @@ func _build() -> void:
 func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> void:
 	var seam := Geo.material(Color(0.03, 0.03, 0.03), 0.9)
 	var light := Geo.material(Color(1.0, 0.95, 0.85), 0.2, 0.0, 2.0)
+	var roller := Geo.material(Color(0.82, 0.74, 0.55), 0.5)
+	var warning := Geo.material(Color(1.0, 0.75, 0.05), 0.5)
+	var tail := Geo.material(Color(0.9, 0.05, 0.03), 0.3, 0.0, 0.8)
 	# Haubenfugen, Lüftungsschlitze, Rammschutz, Scheinwerfer
 	for side: float in [-1.0, 1.0]:
 		hull.box(seam, Vector3(0.004, 0.36, 0.006), Vector3(side * 0.379, 0.5, -0.62))
 		for i in 6:
 			hull.box(seam, Vector3(0.006, 0.012, 0.2), Vector3(side * 0.379, 0.36 + i * 0.035, -0.82))
 		hull.cylinder(rubber, 0.06, 0.05, Vector3(side * 0.33, 0.06, -0.95), Vector3(0, 0, 90))
+		# Lastrollen unter den Gabeln: Sie bleiben am Boden, wenn die Gabel steigt.
+		for z: float in [1.12, 1.2]:
+			hull.cylinder(roller, 0.035, 0.1, Vector3(side * 0.19, 0.035, z), Vector3(0, 0, 90), -1.0, 20)
+			hull.cylinder(steel, 0.012, 0.13, Vector3(side * 0.19, 0.035, z), Vector3(0, 0, 90))
+		for x: float in [-0.058, 0.058]:
+			hull.box(dark, Vector3(0.01, 0.03, 0.12), Vector3(side * 0.19 + x, 0.035, 1.16))
+		# Warnstreifen an der Trittkante, Rücklichter
+		for i in 6:
+			hull.box(warning if i % 2 == 0 else seam, Vector3(0.006, 0.035, 0.077), Vector3(side * 0.381, 0.125, -0.41 + i * 0.077))
+		hull.box(tail, Vector3(0.05, 0.022, 0.008), Vector3(side * 0.32, 0.755, 0.196), Vector3.ZERO, 0.003)
 		hull.sphere(light, 0.035, Vector3(side * 0.24, 0.62, -1.07), Vector3(1.3, 0.8, 0.4))
 	hull.box(rubber, Vector3(0.82, 0.09, 0.05), Vector3(0, 0.2, -1.12), Vector3.ZERO, 0.02)
 	for i in 7:
@@ -98,6 +125,7 @@ func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> v
 	for side: float in [-1.0, 1.0]:
 		Geo.sign_text(body, "71", Vector3(side * 0.383, 0.62, -0.72), 0.16, Color(0.03, 0.03, 0.03), side * 90.0)
 	Geo.sign_text(body, "NORDHUB", Vector3(0, 0.5, 0.197), 0.1, Color(0.05, 0.05, 0.05))
+	Geo.sign_text(body, "max. 2.000 kg", Vector3(0, 0.4, 0.197), 0.045, Color(0.05, 0.05, 0.05))
 
 
 ## Klemmbrett: der Auftrag, der am besten zur Palette passt. Display: was noch fehlt.

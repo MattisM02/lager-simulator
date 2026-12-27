@@ -155,6 +155,18 @@ func _details(hull: Geo, dark: Material, steel: Material) -> void:
 		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		body.add_child(glass)
 		_mirrors.append(glass)
+		Geo.sign_text(body, "max. 1.600 kg", Vector3(side * 0.524, 0.5, 0.95), 0.05, Color(0.03, 0.03, 0.03), side * 90.0)
+	# Fußraum: Gummimatte mit Rippen, Bremse und Fahrpedal
+	hull.box(seam, Vector3(0.84, 0.01, 0.44), Vector3(0, 0.433, -0.13), Vector3.ZERO, 0.004)
+	for i in 13:
+		hull.box(seam, Vector3(0.8, 0.008, 0.014), Vector3(0, 0.441, -0.32 + i * 0.032))
+	for pedal: Array in [[-0.17, 0.09], [0.17, 0.07]]:
+		var at := Vector3(pedal[0], 0.5, -0.31)
+		hull.box(steel, Vector3(pedal[1], 0.012, 0.15), at, Vector3(42, 0, 0), 0.004)
+		var tilt := Basis(Vector3.RIGHT, deg_to_rad(42))
+		for i in 5:
+			hull.box(seam, Vector3(pedal[1] - 0.01, 0.008, 0.014), at + tilt * Vector3(0, 0.009, -0.056 + i * 0.028), Vector3(42, 0, 0))
+		hull.rod(dark, 0.009, at + tilt * Vector3(0, -0.005, -0.05), at + Vector3(0, 0.05, -0.12))
 	for i in 7:
 		hull.box(seam, Vector3(0.5, 0.014, 0.006), Vector3(0, 0.46 + i * 0.04, 1.171))
 	# Hebel, Gurt, Lehnenpolster
