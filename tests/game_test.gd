@@ -469,6 +469,20 @@ func test_vehicle_and_worker_touch_the_floor() -> void:
 	_player.leave()
 
 
+func test_plan_tags_fit_their_rack() -> void:
+	await _start()
+	var rack: Rack = get_tree().get_first_node_in_group("racks")
+	var tag: Label3D = rack.get_node("Tag")
+	check(not tag.visible, "Regalschild ist zu Fuß zu sehen")
+	for view: Array in [[0.0, Rack.LENGTH], [PI / 2, Rack.DEPTH], [PI, Rack.LENGTH], [-PI / 2, Rack.DEPTH]]:
+		rack.show_tag(1.0, rack.global_rotation.y + view[0])
+		check(tag.visible and "/9" in tag.text, "Belegung fehlt: %s" % tag.text)
+		var font := tag.font if tag.font else ThemeDB.fallback_font
+		var size := font.get_multiline_string_size(tag.text, HORIZONTAL_ALIGNMENT_CENTER, -1, tag.font_size).x
+		var width := (size + tag.outline_size) * tag.pixel_size
+		check(width > 0.1 and width < view[1], "Schild ragt über das Regal: %.2f m" % width)
+
+
 func test_hud_stays_inside_the_screen() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")

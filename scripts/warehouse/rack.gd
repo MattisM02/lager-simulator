@@ -14,6 +14,9 @@ static var _counter := 0
 ## Pro Platz die Palette oder null.
 var slots: Array[Pallet] = []
 
+var _place := ""
+var _tag: Label3D
+
 
 static func model() -> ArrayMesh:
 	if _mesh == null:
@@ -70,12 +73,35 @@ func _ready() -> void:
 	for level in LEVELS.slice(1):
 		Geo.collider(self, Vector3(LENGTH, 0.11, DEPTH), Vector3(0, level - 0.055, 0))
 	_counter += 1
+	_place = "09-%03d" % _counter
 	var plate := Geo.new()
 	for side: float in [-1.0, 1.0]:
 		plate.box(Geo.material(Color(0.95, 0.95, 0.93)), Vector3(0.62, 0.24, 0.01), Vector3(0, 1.94, side * 0.535))
-		Geo.sign_text(self, "09-%03d" % _counter, Vector3(0, 1.94, side * 0.545), 0.17, Color(0.08, 0.1, 0.16),
+		Geo.sign_text(self, _place, Vector3(0, 1.94, side * 0.545), 0.17, Color(0.08, 0.1, 0.16),
 				0.0 if side > 0 else 180.0)
 	plate.instance(self).layers = Layers.INDOOR
+	# Schwebt nur in der Planung über dem Regal und schaut immer zur Kamera.
+	_tag = Geo.sign_text(self, "", Vector3(0, 6.1, 0), 0.53, Color.WHITE)
+	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_tag.no_depth_test = true
+	_tag.name = "Tag"
+	_tag.outline_size = 30
+	_tag.outline_modulate = Color(0.03, 0.12, 0.34)
+	_tag.render_priority = 3
+	_tag.outline_render_priority = 2
+	_tag.visible = false
+
+
+## Platznummer und Belegung über dem Regal: 0 = aus, 1 = voll zu sehen.
+## Von der schmalen Seite gesehen zweizeilig, sonst liefen Regale Rücken an Rücken ineinander.
+func show_tag(amount: float, view_yaw: float) -> void:
+	_tag.visible = amount > 0.01
+	if not _tag.visible:
+		return
+	_tag.transparency = 1.0 - amount
+	var free := slots.count(null)
+	var sideways := absf(sin(view_yaw - global_rotation.y)) > 0.7
+	_tag.text = "%s%s%d/%d" % [_place.right(3), "\n" if sideways else "  ", slots.size() - free, slots.size()]
 
 
 func slot_transform(index: int) -> Transform3D:

@@ -68,6 +68,8 @@ func _process(delta: float) -> void:
 	# Auf dem Weg nach oben ist das Dach ganz weg, bevor die Kamera hindurchfährt.
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, player.rig.global_position.y)
 	hall.set_open(maxf(height, smoothstep(0.03, 0.5, player.rig.lift())))
+	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+		rack.show_tag(smoothstep(0.6, 1.0, height), player.rig.camera.global_rotation.y)
 	player.rig.room = hall.floor_rect()
 	_display_timer -= delta
 	if _display_timer <= 0.0:
