@@ -135,8 +135,26 @@ func _tire(at: Vector3, radius: float) -> Node3D:
 	node.position = at
 	add_child(node)
 	var geo := Geo.new()
-	geo.cylinder(Geo.material(Color(0.04, 0.04, 0.045), 0.9), radius, 0.2, Vector3.ZERO, Vector3(0, 0, 90), -1.0, 24)
-	geo.cylinder(Geo.material(Color(0.9, 0.88, 0.82), 0.5), radius * 0.55, 0.21, Vector3.ZERO, Vector3(0, 0, 90), -1.0, 12)
+	var rubber := Geo.material(Color(0.04, 0.04, 0.045), 0.9)
+	var rim := Geo.paint(Color(0.82, 0.8, 0.74))
+	var dark := Geo.material(Color(0.1, 0.1, 0.11), 0.6)
+	var steel := Geo.material(Color(0.6, 0.6, 0.62), 0.35, 0.9)
+	var across := Vector3(0, 0, 90)
+	geo.cylinder(rubber, radius, 0.17, Vector3.ZERO, across, -1.0, 32)
+	geo.cylinder(rubber, radius * 0.94, 0.205, Vector3.ZERO, across, -1.0, 32)
+	# Profilstollen
+	for i in 20:
+		var angle := TAU * i / 20
+		geo.box(rubber, Vector3(0.18, 0.014, 0.03), Vector3(0, cos(angle), sin(angle)) * radius, Vector3(rad_to_deg(angle), 0, 0))
+	# Tiefe Felge mit Rand, Nabe und Radmuttern
+	geo.cylinder(dark, radius * 0.6, 0.207, Vector3.ZERO, across, -1.0, 24)
+	for side: float in [-1.0, 1.0]:
+		geo.ring(rim, radius * 0.6, 0.016, Vector3(side * 0.103, 0, 0), across)
+		geo.cylinder(rim, radius * 0.5, 0.006, Vector3(side * 0.105, 0, 0), across, -1.0, 24)
+		geo.cylinder(rim, radius * 0.22, 0.03, Vector3(side * 0.115, 0, 0), across, -1.0, 16)
+		for i in 6:
+			var angle := TAU * i / 6
+			geo.cylinder(steel, 0.013, 0.018, Vector3(side * 0.112, cos(angle) * radius * 0.36, sin(angle) * radius * 0.36), across, -1.0, 6)
 	geo.instance(node)
 	return node
 

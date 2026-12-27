@@ -73,6 +73,7 @@ func rebuild() -> void:
 	_build_signs()
 	_build_outside()
 	_build_lights()
+	_build_sun_shield()
 	_build_props()
 	var probe := ReflectionProbe.new()
 	probe.size = Vector3(EAST - WEST + 1, HEIGHT + 1, south - NORTH + 1)
@@ -515,6 +516,28 @@ func _build_lights() -> void:
 			light.add_to_group("lamps")
 			_content.add_child(light)
 		z += rows * 8.0
+
+
+## Hält die Abendsonne draußen, auch wenn Dach und Wände ausgeblendet sind. Nur durch das
+## Tor scheint sie herein. Eigene Ebene: Das Grundlicht von oben beachtet diese Kästen nicht.
+func _build_sun_shield() -> void:
+	# Abstand zu Wand und Dach, sonst schimmern Lichtstreifen durch.
+	const GAP := 0.9
+	var geo := Geo.new()
+	var mat := Geo.material(Color.BLACK)
+	var top := HEIGHT + GAP
+	var outside := EAST + GAP
+	var part := outside - DRIVE_GATE_WIDTH / 2
+	var length := south - NORTH + GAP
+	var middle := (south + NORTH + GAP) / 2
+	for side: float in [-1.0, 1.0]:
+		geo.box(mat, Vector3(part, top, 0.3), Vector3(side * (outside + DRIVE_GATE_WIDTH / 2) / 2, top / 2, NORTH - 0.12))
+		geo.box(mat, Vector3(0.2, top, length), Vector3(side * outside, top / 2, middle))
+	geo.box(mat, Vector3(DRIVE_GATE_WIDTH, top - 4.5, 0.3), Vector3(0, (top + 4.5) / 2, NORTH - 0.12))
+	geo.box(mat, Vector3(outside * 2 + 0.2, 0.2, length + 0.3), Vector3(0, top, middle))
+	var shield := geo.instance(_content, "SunShield")
+	shield.layers = 4
+	shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
 ## Was in jedem Lager herumsteht: Leergut, Palettenstapel, Feuerlöscher, Fluchtwegschilder.

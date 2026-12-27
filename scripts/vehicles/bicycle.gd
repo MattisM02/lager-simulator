@@ -66,6 +66,16 @@ func _build() -> void:
 	for side: float in [-1.0, 1.0]:
 		steering.rod(black, 0.013, top, top + Vector3(side * 0.18, 0.06, -0.05))
 		steering.rod(black, 0.013, top + Vector3(side * 0.18, 0.06, -0.05), top + Vector3(side * 0.29, 0.03, 0.14))
+		# Griffe, Bremshebel
+		steering.rod(Geo.material(Color(0.13, 0.08, 0.05), 0.8), 0.019, top + Vector3(side * 0.24, 0.044, 0.05), top + Vector3(side * 0.292, 0.03, 0.145))
+		steering.rod(chrome, 0.005, top + Vector3(side * 0.2, 0.05, -0.03), top + Vector3(side * 0.3, 0.02, 0.07))
+	# Scheinwerfer, Klingel, Schutzblech
+	steering.cylinder(black, 0.045, 0.07, Vector3(0, 0.8, 0.07), Vector3(90, 0, 0))
+	steering.cylinder(Geo.material(Color(1.0, 0.95, 0.85), 0.2, 0.0, 1.5), 0.036, 0.074, Vector3(0, 0.8, 0.067), Vector3(90, 0, 0))
+	steering.sphere(chrome, 0.026, top + Vector3(0.09, 0.05, -0.02), Vector3(1, 0.7, 1))
+	for i in 7:
+		var angle := deg_to_rad(-20.0 + i * 20.0)
+		steering.box(black, Vector3(0.055, 0.004, 0.13), Vector3(0, WHEEL_RADIUS + cos(angle) * 0.365, sin(angle) * 0.365), Vector3(rad_to_deg(angle), 0, 0))
 	steering.instance(_front)
 	hands = [_grip(_front, top + Vector3(-0.28, 0.05, 0.11)), _grip(_front, top + Vector3(0.28, 0.05, 0.11))]
 

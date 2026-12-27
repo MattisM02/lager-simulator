@@ -21,9 +21,10 @@ sky_material = SubResource("SkyMaterial")
 [sub_resource type="Environment" id="Environment"]
 background_mode = 2
 sky = SubResource("Sky")
+sky_rotation = Vector3(0, -2.12, 0)
 ambient_light_source = 3
 ambient_light_color = Color(0.86, 0.86, 0.85, 1)
-ambient_light_sky_contribution = 0.35
+ambient_light_sky_contribution = 0.0
 ambient_light_energy = 0.42
 reflected_light_source = 1
 tonemap_mode = 4
@@ -74,6 +75,19 @@ light_energy = 1.15
 shadow_enabled = true
 shadow_blur = 2.5
 directional_shadow_max_distance = 80.0
+shadow_caster_mask = 4294967291
+
+[node name="EveningSun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-14, 200, 0)
+light_color = Color(1, 0.74, 0.48, 1)
+light_energy = 2.4
+sky_mode = 1
+shadow_enabled = true
+light_specular = 0.3
+shadow_blur = 1.6
+shadow_bias = 0.04
+shadow_normal_bias = 0.8
+directional_shadow_max_distance = 70.0
 
 [node name="Ground" type="StaticBody3D" parent="."]
 position = Vector3(0, -0.02, 0)
