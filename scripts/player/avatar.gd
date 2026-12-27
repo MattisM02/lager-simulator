@@ -48,6 +48,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	_rig.feet = []
 	_rig.hands = []
 	_rig.palms_inward = vehicle == null
+	_rig.on_floor = vehicle == null
 	if vehicle:
 		_rig.hands = vehicle.hands
 		_rig.feet = vehicle.feet

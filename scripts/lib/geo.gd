@@ -72,6 +72,28 @@ static func asphalt() -> ShaderMaterial:
 	return _materials["asphalt"]
 
 
+## Weicher dunkler Fleck für den Kontaktschatten unter Dingen, die auf dem Boden stehen.
+static func shade() -> StandardMaterial3D:
+	if not _materials.has("shade"):
+		var fade := Gradient.new()
+		fade.offsets = [0.0, 0.35, 1.0]
+		fade.colors = [Color(1, 1, 1, 0.62), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)]
+		var spot := GradientTexture2D.new()
+		spot.gradient = fade
+		spot.fill = GradientTexture2D.FILL_RADIAL
+		spot.fill_from = Vector2(0.5, 0.5)
+		spot.fill_to = Vector2(1.0, 0.5)
+		spot.width = 64
+		spot.height = 64
+		var result := StandardMaterial3D.new()
+		result.albedo_color = Color(0.02, 0.025, 0.02)
+		result.albedo_texture = spot
+		result.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		result.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_materials["shade"] = result
+	return _materials["shade"]
+
+
 ## Maschinenlack mit Kratzern und Klarlack-Glanz.
 static func paint(color: Color, metallic := 0.0) -> StandardMaterial3D:
 	var result := textured("paint", color, 0.9, 0.75, metallic)

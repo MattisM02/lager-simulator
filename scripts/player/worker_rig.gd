@@ -17,12 +17,45 @@ var hands: Array[Node3D] = []
 var feet: Array[Node3D] = []
 ## Handflächen zueinander (Kiste) statt nach unten (Lenker).
 var palms_inward := false
+## Zu Fuß unterwegs, nicht auf einem Fahrzeug.
+var on_floor := true
 var look := 0.0
 # Von Anfang an, sonst blickt die Ich-Ansicht im ersten Bild in den eigenen Kopf.
 var hide_head := true
 
 var _weight := 0.0
+var _shade: ShaderMaterial
+var _shade_plane: MeshInstance3D
 var _hand_points: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+
+
+func _ready() -> void:
+	_shade = ShaderMaterial.new()
+	_shade.shader = load("res://assets/shaders/foot_shade.gdshader")
+	_shade_plane = MeshInstance3D.new()
+	_shade_plane.name = "FootShade"
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(2.4, 2.4)
+	_shade_plane.mesh = plane
+	_shade_plane.material_override = _shade
+	_shade_plane.position.y = 0.012
+	_shade_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	get_parent().add_child.call_deferred(_shade_plane)
+
+
+## Legt den Kontaktschatten unter die Füße; ein angehobener Fuß wirft keinen.
+func _shade_feet(skeleton: Skeleton3D) -> void:
+	_shade_plane.visible = on_floor
+	if not on_floor:
+		return
+	for side: String in ["L", "R"]:
+		var bone := skeleton.find_bone("Bip01 %s Foot" % side)
+		var ankle := skeleton.get_bone_global_pose(bone).origin
+		var toe := skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Toe0" % side)).origin
+		var lift := ankle.y - skeleton.get_bone_global_rest(bone).origin.y
+		var middle := ankle.lerp(toe, 0.55)
+		_shade.set_shader_parameter("left" if side == "L" else "right",
+				Vector4(middle.x, middle.z, atan2(toe.x - ankle.x, toe.z - ankle.z), 1.0 - smoothstep(0.02, 0.2, lift)))
 
 
 func _process_modification_with_delta(delta: float) -> void:
@@ -51,6 +84,7 @@ func _process_modification_with_delta(delta: float) -> void:
 					Vector3(0.12 if i == 0 else -0.12, 0.3, 1.0))
 			var flat := skeleton.get_bone_global_rest(foot).basis
 			skeleton.set_bone_global_pose(foot, Transform3D(flat, skeleton.get_bone_global_pose(foot).origin))
+	_shade_feet(skeleton)
 	skeleton.set_bone_pose_scale(skeleton.find_bone(HEAD), Vector3.ONE * (0.001 if hide_head else 1.0))
 
 

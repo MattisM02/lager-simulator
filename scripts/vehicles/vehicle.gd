@@ -46,6 +46,8 @@ var driver: Player
 signal pallet_dropped(pallet: Pallet)
 
 ## Neigt sich beim Beschleunigen und in Kurven.
+## Kontaktschatten auf dem Boden (x/z), weich auslaufend.
+var shades: Array[Rect2] = []
 var body: Node3D
 var fork: Node3D
 var _load_shape: CollisionShape3D
@@ -68,6 +70,14 @@ func _ready() -> void:
 	fork = Node3D.new()
 	add_child(fork)
 	_build()
+	if not shades.is_empty():
+		var spots := Geo.new()
+		for i in shades.size():
+			var spot := shades[i]
+			spots.sheet(Geo.shade(), spot.size, Vector3(spot.get_center().x, 0.011 + i * 0.0004, spot.get_center().y), Vector3(-90, 0, 0))
+		var under := spots.instance(self, "Shade")
+		under.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		under.visibility_range_end = 45.0
 	if has_fork:
 		_load_shape = Geo.collider(self, Vector3(0.74, 1.0, 1.1), Vector3.ZERO, "LoadShape")
 		_load_shape.disabled = true

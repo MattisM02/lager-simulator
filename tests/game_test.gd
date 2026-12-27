@@ -456,6 +456,19 @@ func _leave() -> void:
 	check(_player.vehicle == null, "Absteigen klappt nicht")
 
 
+func test_vehicle_and_worker_touch_the_floor() -> void:
+	await _start()
+	await _hold([], 4)
+	var under: Node3D = _player.find_children("FootShade", "MeshInstance3D", true, false)[0]
+	check(under.visible, "kein Schatten unter den Füßen")
+	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
+		check(vehicle.has_node("Shade"), "%s ohne Kontaktschatten" % vehicle.name)
+	_player.enter(get_tree().get_first_node_in_group("vehicles"))
+	await _hold([], 4)
+	check(not under.visible, "Fußschatten schwebt auf dem Fahrzeug")
+	_player.leave()
+
+
 func test_hud_stays_inside_the_screen() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")

@@ -1,0 +1,29 @@
+shader_type spatial;
+render_mode unshaded, shadows_disabled, depth_draw_never;
+// Kontaktschatten unter zwei Füßen: x, z, Richtung, Stärke (0 = Fuß in der Luft).
+
+uniform vec4 left = vec4(0.1, 0.0, 0.0, 1.0);
+uniform vec4 right = vec4(-0.1, 0.0, 0.0, 1.0);
+
+varying vec2 at;
+
+void vertex() {
+	at = VERTEX.xz;
+}
+
+float sole(vec4 foot) {
+	vec2 away = at - foot.xy;
+	float c = cos(foot.z);
+	float s = sin(foot.z);
+	vec2 turned = vec2(c * away.x - s * away.y, s * away.x + c * away.y);
+	float spread = mix(1.7, 1.0, foot.w);
+	float dist = length(turned / (vec2(0.105, 0.2) * spread));
+	return foot.w * 0.72 * (1.0 - smoothstep(0.25, 1.0, dist));
+}
+
+void fragment() {
+	vec2 middle = (left.xy + right.xy) * 0.5;
+	float around = 0.2 * (1.0 - smoothstep(0.05, 0.55, length(at - middle)));
+	ALBEDO = vec3(0.02);
+	ALPHA = 1.0 - (1.0 - sole(left)) * (1.0 - sole(right)) * (1.0 - around);
+}

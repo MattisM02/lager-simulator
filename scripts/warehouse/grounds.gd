@@ -44,25 +44,6 @@ func _ready() -> void:
 		add_child(probe)
 
 
-static func _shade_material() -> StandardMaterial3D:
-	var fade := Gradient.new()
-	fade.offsets = [0.0, 0.35, 1.0]
-	fade.colors = [Color(1, 1, 1, 0.62), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)]
-	var spot := GradientTexture2D.new()
-	spot.gradient = fade
-	spot.fill = GradientTexture2D.FILL_RADIAL
-	spot.fill_from = Vector2(0.5, 0.5)
-	spot.fill_to = Vector2(1.0, 0.5)
-	spot.width = 64
-	spot.height = 64
-	var result := StandardMaterial3D.new()
-	result.albedo_color = Color(0.02, 0.025, 0.02)
-	result.albedo_texture = spot
-	result.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	result.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	return result
-
-
 func _build_roads() -> void:
 	var asphalt := Geo.asphalt()
 	var concrete := Geo.textured("concrete", Color(0.7, 0.7, 0.68), 0.3, 1.0, 0.0, true)
@@ -202,7 +183,7 @@ func _build_cars() -> void:
 		models.append(_car(color))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
-	var shade := _shade_material()
+	var shade := Geo.shade()
 	var body := _body()
 	for side: float in [-1.0, 1.0]:
 		for i in 10:
@@ -263,7 +244,7 @@ static func _is_free(at: Vector2) -> bool:
 func _build_trees() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
-	var shade := _shade_material()
+	var shade := Geo.shade()
 	var body := _body()
 	var fields := {}  # [Feld x, Feld z, Baumart] -> Bäume
 	var spots: Array[Vector2] = []
