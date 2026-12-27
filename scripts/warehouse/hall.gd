@@ -33,6 +33,8 @@ const EMPTY_STACK := Vector3(6.5, 0, -9.0)
 var south := 12.0
 ## Je Tor ein Lkw: erst Wareneingang, dann Warenausgang.
 static var express := false
+static var _floor_look: ShaderMaterial
+static var _polish := 0.0
 static var _solar: StandardMaterial3D
 var trucks: Array[Truck] = []
 
@@ -905,8 +907,19 @@ func _model(model: String, at: Vector3, turn_y := 0.0, size := 1.0) -> Node3D:
 	return node
 
 
+## Versiegelung des Bodens: 0 = stumpfer Beton, 1 = frisch poliert.
+static func polish(amount: float) -> void:
+	_polish = amount
+	if _floor_look:
+		_floor_look.set_shader_parameter("polish", amount)
+
+
 func _floor_material() -> ShaderMaterial:
+	if _floor_look:
+		return _floor_look
 	var result := ShaderMaterial.new()
+	_floor_look = result
+	result.set_shader_parameter("polish", _polish)
 	result.shader = load("res://assets/shaders/floor.gdshader")
 	result.set_shader_parameter("detail_diff", load("res://assets/textures/floor_diff.jpg"))
 	result.set_shader_parameter("detail_nor", load("res://assets/textures/floor_nor.jpg"))

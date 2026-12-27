@@ -69,6 +69,13 @@ func show_level(level: int) -> void:
 	})
 
 
+func show_fitting(fitting: Dictionary) -> void:
+	var next := Fittings.after(fitting.level)
+	_queue({"glyph": &"stern", "number": "", "caption": "Neu in der Halle", "title": fitting.name,
+			"detail": "Die nächste Ausstattung kommt auf Stufe %d." % next.level if not next.is_empty() else "Deine Halle ist komplett.",
+			"reward": ""})
+
+
 func show_goal(goal: Dictionary) -> void:
 	_queue({"glyph": &"haken", "number": "", "caption": "Ziel erreicht", "title": goal.text,
 			"detail": "", "reward": "+" + Ui.euro(goal.reward)})

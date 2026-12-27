@@ -5,6 +5,8 @@ uniform sampler2D detail_diff : source_color, repeat_enable, filter_linear_mipma
 uniform sampler2D detail_nor : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D detail_arm : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D stains : repeat_enable, filter_linear_mipmap_anisotropic;
+/** 0 = stumpfer Beton, 1 = frisch versiegelt: dunkler, glatter, ohne Staub in den Kratzern. */
+uniform float polish = 0.0;
 uniform vec3 tint : source_color = vec3(0.5, 0.49, 0.47);
 
 varying vec3 world;
@@ -36,7 +38,9 @@ void fragment() {
 	ALBEDO = color * (1.0 - 0.65 * gap);
 	float grain = texture(detail_arm, uv).g;
 	ROUGHNESS = clamp(0.17 + grain * 0.2 + (spots - 0.45) * 0.35 + rubber * 0.5 + gap * 0.4, 0.12, 0.8);
-	SPECULAR = 0.5;
+	ROUGHNESS = mix(ROUGHNESS, 0.13 + grain * 0.1 + (spots - 0.45) * 0.08 + rubber * 0.3 + gap * 0.4, polish);
+	ALBEDO *= mix(1.0, 0.8, polish);
+	SPECULAR = mix(0.5, 0.6, polish);
 	NORMAL_MAP = texture(detail_nor, uv).rgb;
 	NORMAL_MAP_DEPTH = 0.45;
 }

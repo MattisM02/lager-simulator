@@ -1220,6 +1220,36 @@ func _aim_at(wall: UpgradeWall, id: StringName) -> void:
 	_player.rig.pitch = atan2(way.y, Vector2(way.x, way.z).length())
 
 
+func test_hall_gets_furnished_with_the_level() -> void:
+	await _start()
+	var fittings := _game.fittings
+	var hud: Hud = _game.get_node("Hud")
+	await _frames(5)
+	check(Fittings.LIST.all(func(one: Dictionary) -> bool: return not fittings.has(one.id)), "Stufe 1 ist schon ausgestattet")
+	_game.progress.level = 3
+	await _frames(5)
+	check(fittings.has(&"fans") and not fittings.has(&"floor"), "Falsche Ausstattung auf Stufe 3")
+	check("Deckenventilatoren" in _texts(hud._notices), "Nicht gemeldet: %s" % _texts(hud._notices))
+	var fans := fittings._spinning.size()
+	_game.progress.level = 15
+	await _frames(180)
+	check(Fittings.LIST.all(func(one: Dictionary) -> bool: return fittings.has(one.id)), "Auf Stufe 15 fehlt etwas")
+	check(Hall._polish == 1.0, "Boden nicht versiegelt")
+	for part in fittings._high:
+		var box := part.global_transform * part.get_aabb()
+		check(box.position.y > 3.5 and box.end.y <= Hall.HEIGHT + 0.01, "%s hängt falsch: %s" % [part.name, box])
+	# Von oben verdeckt nichts den Blick in die Halle.
+	_player.rig.toggle_plan()
+	await _frames(150)
+	check(fittings._high.all(func(part: GeometryInstance3D) -> bool: return not part.visible), "Ausstattung verdeckt die Planung")
+	_game.hall.south += Hall.EXTENSION
+	await _frames(5)
+	check(fittings._spinning.size() > fans and Hall._polish == 1.0, "Der Ausbau bleibt leer")
+	_game.progress.level = 1
+	await _frames(5)
+	check(not fittings.has(&"fans") and Hall._polish == 0.0, "Neuer Standort beginnt nicht leer")
+
+
 func test_whole_upgrade_wall_sells_what_you_look_at() -> void:
 	await _start()
 	var wall: UpgradeWall = _game.get_node("UpgradeWall")

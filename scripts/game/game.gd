@@ -5,6 +5,8 @@ extends Node3D
 signal message(text: String)
 ## Eine richtige Kiste von Hand gepackt, die wievielte in Folge.
 signal gripped(chain: int)
+## Eine Lagerstufe hat die Halle neu ausgestattet.
+signal furnished(fitting: Dictionary)
 ## Kaufversuch an der Ausbauwand.
 signal wall_used(bought: bool)
 ## Ein Auftrag wurde zum Eilauftrag.
@@ -85,6 +87,7 @@ var _watched_time := 0.0
 @onready var player: Player = $Player
 var _packed_text: Label3D
 var _board: ScoreBoard
+var fittings: Fittings
 var _celebrated := -10000
 var _opening := false
 var _started := false
@@ -133,6 +136,8 @@ func _ready() -> void:
 	wall.rotation.y = PI / 2
 	add_child(wall)
 	player.upgrade_wall = wall
+	fittings = Fittings.new(self)
+	add_child(fittings)
 	# Einmal unter dem Boden: So sind Staub und Regalteile übersetzt, bevor man sie braucht.
 	Rack.steps()
 	Dust.puff(self, Vector3(0, -30, 0), Vector2.ONE)
