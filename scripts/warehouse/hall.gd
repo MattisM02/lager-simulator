@@ -23,6 +23,7 @@ const INBOUND_AREA := Rect2(-21.0, -17.2, 12.0, 6.0)
 ## Notausgänge: z in der West- und Ostwand, x in der Südwand. Innen und außen dieselbe Stelle.
 const SIDE_EXITS: Array[float] = [-8.6, -4.0]
 const SOUTH_EXITS: Array[float] = [-12.5, 10.0]
+const FLOOR_INK := Color(0.05, 0.05, 0.06)
 const EMPTY_STACK := Vector3(6.5, 0, -9.0)
 
 var south := 12.0
@@ -153,6 +154,10 @@ func _build_floor() -> void:
 	for side: float in [-0.8, 0.8]:
 		_line(lines, yellow, stack + Vector2(side, -0.9), stack + Vector2(side, 0.9))
 		_line(lines, yellow, stack + Vector2(-0.8, side * 1.125), stack + Vector2(0.8, side * 1.125))
+	# Farbfelder hinter der dunklen Bodenschrift
+	for x: float in INBOUND_GATES + OUTBOUND_GATES:
+		lines.box(yellow, Vector3(2.5, 0.008, 1.0), Vector3(x, 0.003, -10.45))
+	lines.box(yellow, Vector3(1.68, 0.008, 0.34), EMPTY_STACK + Vector3(0, 0.003, 1.36))
 	# Pfeile auf dem Fahrweg: rechts fahren
 	var white := yellow.duplicate() as ShaderMaterial
 	white.set_shader_parameter("color", Color(0.9, 0.9, 0.88))
@@ -171,8 +176,11 @@ func _build_floor() -> void:
 	lines.box(green, Vector3(1.04, 0.008, length - 1.5), Vector3(3.35, 0.001, middle - 0.25))
 	for x: float in [2.78, 3.92]:
 		lines.box(white, Vector3(0.08, 0.008, length - 1.5), Vector3(x, 0.003, middle - 0.25))
-	for z: float in [-12.0, 0.0, 9.0]:
-		Geo.sign_text(_content, "FUSSWEG", Vector3(3.35, 0.014, z), 0.26, Color(0.93, 0.93, 0.9)).rotation_degrees.x = -90
+	var walker := NORTH + 6.0
+	while walker < south - 2.0:
+		_walker(lines, white, Vector3(3.35, 0.003, walker))
+		_floor_text("FUSSWEG", Vector3(3.35, 0, walker + 0.95), 0.24, Color(0.93, 0.93, 0.9))
+		walker += 9.0
 	var instance := lines.instance(_content, "Lines")
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in 3:
@@ -512,6 +520,31 @@ func _build_columns_and_roof() -> void:
 	_fade(_indoor(high.instance(_content, "Roof")))
 
 
+## Schrift auf dem Boden, von Süden lesbar.
+func _floor_text(text: String, at: Vector3, height: float, color: Color) -> void:
+	var label := Geo.sign_text(_content, text, at + Vector3(0, 0.014, 0), height, color)
+	label.rotation_degrees.x = -90
+	label.render_priority = 1
+	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Fußgänger-Zeichen, rund 1,3 m hoch: Kopf, Rumpf, Arme und Beine im Schritt.
+func _walker(geo: Geo, paint: Material, at: Vector3) -> void:
+	geo.cylinder(paint, 0.1, 0.008, at + Vector3(0.02, 0, -0.54))
+	for limb: Array in [
+		[Vector2(0.0, -0.38), Vector2(0.0, 0.08), 0.17],
+		[Vector2(0.03, -0.36), Vector2(0.21, -0.14), 0.065], [Vector2(0.21, -0.14), Vector2(0.31, -0.04), 0.06],
+		[Vector2(-0.03, -0.36), Vector2(-0.2, -0.16), 0.065], [Vector2(-0.2, -0.16), Vector2(-0.24, 0.02), 0.06],
+		[Vector2(0.03, 0.05), Vector2(0.13, 0.32), 0.085], [Vector2(0.13, 0.32), Vector2(0.2, 0.62), 0.075],
+		[Vector2(-0.03, 0.05), Vector2(-0.09, 0.33), 0.085], [Vector2(-0.09, 0.33), Vector2(-0.27, 0.58), 0.075],
+	]:
+		var from: Vector2 = limb[0]
+		var to: Vector2 = limb[1]
+		var middle := (from + to) / 2
+		geo.box(paint, Vector3(limb[2], 0.008, from.distance_to(to) + 0.04), at + Vector3(middle.x, 0, middle.y),
+				Vector3(0, rad_to_deg(atan2(to.x - from.x, to.y - from.y)), 0))
+
+
 func _build_signs() -> void:
 	var white := Geo.material(Color(0.95, 0.95, 0.93), 0.8)
 	var wire := Geo.material(Color(0.75, 0.75, 0.75), 0.6)
@@ -525,8 +558,7 @@ func _build_signs() -> void:
 		plates.box(white, Vector3(1.5, 0.7, 0.03), Vector3(x, 4.2, -11.0))
 		_fade(Geo.sign_text(_content, names[x], Vector3(x, 4.2, -10.98), 0.5))
 		plates.rod(wire, 0.008, Vector3(x, 4.5, -11), Vector3(x, HEIGHT, -11))
-		var on_floor := Geo.sign_text(_content, names[x], Vector3(x, 0.012, -10.3), 0.8, Color(0.93, 0.7, 0.04))
-		on_floor.rotation_degrees.x = -90
+		_floor_text(names[x], Vector3(x, 0, -10.45), 0.95, FLOOR_INK)
 	# Bereiche an den Stützen, Hallenschild an der Südwand
 	var blue := Geo.paint(Color(0.03, 0.2, 0.52))
 	var row_z := NORTH + 9.0
@@ -551,8 +583,7 @@ func _build_signs() -> void:
 			plates.box(white, Vector3(0.55, 0.36, 0.01), Vector3(x, 4.8, z))
 			_fade(Geo.sign_text(_content, "09-%03d" % (row * 15 + i + 1), Vector3(x, 4.8, z + 0.01), 0.15))
 	_fade(_indoor(plates.instance(_content, "Signs")))
-	var empty := Geo.sign_text(_content, "LEERPALETTEN", EMPTY_STACK + Vector3(0, 0.012, 1.3), 0.28, Color(0.93, 0.7, 0.04))
-	empty.rotation_degrees.x = -90
+	_floor_text("LEERPALETTEN", EMPTY_STACK + Vector3(0, 0, 1.36), 0.21, FLOOR_INK)
 
 
 func _build_outside() -> void:
