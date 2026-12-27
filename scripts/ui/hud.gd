@@ -41,7 +41,7 @@ func _ready() -> void:
 	var middle := CenterContainer.new()
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(middle)
-	_anchor(middle, Control.PRESET_CENTER_BOTTOM, Rect2(-400, -128, 800, 44))
+	_anchor(middle, Control.PRESET_CENTER_BOTTOM, Rect2(-400, -60, 800, 44))
 	_prompt = PanelContainer.new()
 	_prompt.add_theme_stylebox_override("panel", style(PANEL, 7))
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE

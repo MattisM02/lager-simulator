@@ -543,6 +543,16 @@ func _build_outside() -> void:
 			var label := Geo.sign_text(_content, ["NORDHUB", "FRUCHTEXPRESS", "AGRARLINIE", "GRÜNTAL"][color],
 					Vector3(x + side * 1.3, 1.75, NORTH - 6.0), 0.95, Color(0.12, 0.2, 0.32) if color == 2 else Color(0.95, 0.95, 0.93), side * 90.0)
 			label.shaded = true
+		# Firmenname am Hochdach (es ist um 36 Grad geneigt) und Kennzeichen
+		var front := NORTH - 16.3
+		var roof := Geo.sign_text(_content, ["NORDHUB", "FRUCHTEXPRESS", "AGRARLINIE", "GRÜNTAL"][color], Vector3(x, 3.31, front + 0.385), 0.27,
+				Color(0.12, 0.2, 0.32) if color == 2 else Color(0.95, 0.95, 0.93), 180.0)
+		roof.rotation_degrees.x = -36.0
+		roof.shaded = true
+		var plate := Geo.sign_text(_content, ["NH·LK 101", "FX·P 2207", "AL·T 418", "GT·K 93"][color], Vector3(x, 0.86, front - 0.137), 0.1, Color(0.05, 0.05, 0.06), 180.0)
+		plate.shaded = true
+		for text: Label3D in [roof, plate]:
+			text.visibility_range_end = 45.0
 		color += 1
 		_body(Vector3(2.6, 3.9, 17), Vector3(x, 1.95, NORTH - 9.0))
 	geo.instance(_content, "Outside", true)
