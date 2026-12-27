@@ -33,6 +33,7 @@ Rundherum:
 - Rücklicht, Bremslicht und weißes Licht beim Zurücksetzen an allen Fahrzeugen, nachts kräftige Scheinwerfer
 - Blauer Warnpunkt: Er eilt dem fahrenden Stapler auf dem Boden voraus, vorwärts wie rückwärts
 - Rückfahrhilfe: Eine leuchtende Spur am Boden zeigt beim Zurücksetzen den Weg und wird rot, wo man anstößt; der Bildschirm nennt den Platz hinter dem Heck
+- Ein Rahmen zeigt beim Packen die Kiste, um die es geht: grün, wenn der Auftrag sie braucht, rot, wenn nicht
 - Ruhiges Bild beim Laufen und Fahren (Ich-Ansicht und dritte Person): Stufe, Ziel und Laden blenden aus und kommen wieder, sobald sich dort etwas tut (F1 holt sie zurück)
 - Luftbild: Hallendach mit Dachbahnen, Lichtkuppeln, Lüftungsgeräten und Laufsteg; Solarmodule lassen dafür Platz; Schatten bis zum Horizont, Äcker mit Furchen, Saatreihen und Fahrgassen
 - Personal, das Aufträge allein packt, und Verdienst auch in Abwesenheit

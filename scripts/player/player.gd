@@ -27,6 +27,9 @@ const STRIDE := 0.85
 var vehicle: Vehicle
 var upgrade_wall: UpgradeWall
 var carried: Array[StringName] = []
+## (Palette, abstellen?) -> {text, tone, back}: was die nächste Kiste für den eigenen Auftrag bedeutet.
+var crate_hint := func(pallet: Pallet, _puts: bool) -> Dictionary: return {"text": pallet.describe(), "tone": 0, "back": false}
+var mark := CrateMark.new()
 ## Ausbauten: Gehtempo und Kisten auf einmal.
 var walk_factor := 1.0
 var max_carried := MAX_CARRIED
@@ -62,6 +65,7 @@ var _right_at := Vector3.ZERO
 
 func _ready() -> void:
 	add_to_group("player")
+	add_child(mark)
 	collision_layer = Layers.PLAYER
 	collision_mask = Layers.SOLID
 	process_physics_priority = 10
@@ -127,6 +131,7 @@ func _over_shoulder(basis_now: Basis) -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
+	_show_mark()
 	if vehicle:
 		global_transform = vehicle.body.global_transform * Transform3D(Basis.IDENTITY, vehicle.seat)
 		_avatar.rotation = Vector3.ZERO
@@ -289,9 +294,27 @@ func prompt() -> String:
 	if target is Pallet:
 		var pallet := target as Pallet
 		if _should_put(pallet):
-			return "E  Kiste abstellen   ·   %s" % pallet.describe()
-		return "E  Kiste nehmen   ·   %s" % pallet.describe()
+			return "E  %s abstellen   ·   %s" % [Goods.title(carried.back()), crate_hint.call(pallet, true).text]
+		var hint: Dictionary = crate_hint.call(pallet, false)
+		return "E  %s %s   ·   %s" % [Goods.title(pallet.crates.back()), "zurücknehmen" if hint.back else "nehmen", hint.text]
 	return ""
+
+
+## Rahmt die Kiste ein, um die es bei E gerade geht.
+func _show_mark() -> void:
+	var pallet: Pallet = null
+	if not (vehicle or in_menu or rig.is_plan() or aimed_upgrade() != &""):
+		pallet = find_target() as Pallet
+	if pallet == null:
+		mark.fade()
+		return
+	var puts := _should_put(pallet)
+	var hint: Dictionary = crate_hint.call(pallet, puts)
+	# Was richtig auf der eigenen Palette steht, soll niemand wieder wegnehmen.
+	if hint.back and hint.tone == 0:
+		mark.fade()
+		return
+	mark.show_at(pallet.next_place() if puts else pallet.top_place(), hint.tone)
 
 
 ## Zielhilfe beim Einlagern: was es gerade bringt und wohin noch.

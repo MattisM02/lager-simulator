@@ -24,6 +24,15 @@ static func own_work(game: Game) -> Dictionary:
 	return {"order": order, "have": have, "pallet": pallet}
 
 
+## Wie own_work, bevor die erste Kiste genommen ist: Die leere Palette steht bereit.
+static func first_grip(game: Game) -> Dictionary:
+	var carrier := _carrier(game.player)
+	var open: Array[Order] = game.orders.filter(func(order: Order) -> bool: return order.helper < 0)
+	if carrier == null or open.is_empty() or not carrier.load_pallet.crates.is_empty():
+		return {}
+	return {"order": Order.best_for(open, null), "have": {}, "pallet": carrier.load_pallet, "fresh": true}
+
+
 ## {text, at, radius, good} oder leer, wenn man gerade etwas anderes macht.
 static func next_step(game: Game) -> Dictionary:
 	var player := game.player

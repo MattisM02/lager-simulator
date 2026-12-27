@@ -460,6 +460,49 @@ func test_forklift_stores_delivery_in_top_level() -> void:
 	check(pallet.global_position.distance_to(slot) < 0.01, "Palette sitzt schief")
 
 
+func test_whole_packing_marks_the_crate_that_counts() -> void:
+	await _start()
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 1, &"gurken": 1}
+	_game.orders.assign([order])
+	var jack := _vehicle("BT")
+	_put(jack, Hall.EMPTY_STACK - Vector3(0, 0, jack.load_z), 0.0)
+	_player.enter(jack)
+	await _hold([KEY_R], 20)
+	_put(jack, Vector3(-15, 0, 4.5), 0.0)
+	_player.leave()
+	await physics_frames(3)
+	var own := jack.load_pallet
+	var number := order.number
+	var apples := Pallet.create(&"aepfel", 3)
+	var lemons := Pallet.create(&"zitronen", 3)
+	check(_game.crate_hint(apples, false) == {"text": "noch 1 für Auftrag #%d" % number, "tone": 1, "back": false}, "Äpfel: %s" % _game.crate_hint(apples, false))
+	check(_game.crate_hint(lemons, false).tone == -1, "Zitronen gelten als gebraucht")
+	_player.carry([&"aepfel"])
+	check(_game.crate_hint(own, true).text == "1/1 für Auftrag #%d" % number and _game.crate_hint(own, true).tone == 1, "Abstellen: %s" % _game.crate_hint(own, true))
+	check(_game.crate_hint(apples, false).tone == -1, "Kiste in der Hand zählt nicht mit")
+	# Vor der eigenen Palette rahmt er den Platz ein, auf dem die Kiste landet.
+	_player.global_position = own.global_position + Vector3(0, 0, 1.5)
+	_player.rig.yaw = 0.0
+	await physics_frames(3)
+	await _frames(40)
+	check(_player.mark.visible and _player.find_target() == own, "kein Rahmen vor der Palette")
+	check(_player.mark.global_position.distance_to(own.next_place().origin + Vector3.UP * Goods.CRATE_SIZE.y / 2) < 0.02, "Rahmen am falschen Platz")
+	check(_player.prompt().begins_with("E  Äpfel abstellen"), _player.prompt())
+	_player.interact()
+	await physics_frames(3)
+	await _frames(40)
+	check(not _player.mark.visible, "Rahmen um eine Kiste, die richtig steht")
+	own.add_crate(&"aepfel")
+	check(_game.crate_hint(own, false) == {"text": "zu viel", "tone": 1, "back": true}, "Zu viel: %s" % _game.crate_hint(own, false))
+	await physics_frames(3)
+	_player.rig.toggle_plan()
+	await _frames(60)
+	check(not _player.mark.visible, "Rahmen in der Planung")
+	apples.free()
+	lemons.free()
+
+
 func test_whole_order_from_empty_pallet_to_truck() -> void:
 	await _start()
 	var order := _game.orders[0]

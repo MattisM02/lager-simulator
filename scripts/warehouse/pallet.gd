@@ -229,6 +229,11 @@ func top_place() -> Transform3D:
 	return global_transform * (crate_place(_variant, maxi(crates.size() - 1, 0))[0] as Transform3D)
 
 
+## Wohin die nächste Kiste kommt, in der Welt.
+func next_place() -> Transform3D:
+	return global_transform * (crate_place(_variant, crates.size())[0] as Transform3D)
+
+
 ## Die eben abgestellte Kiste fliegt im Bogen von from (in der Welt) an ihren Platz.
 func fly_in(from: Transform3D) -> void:
 	const TIME := 0.24

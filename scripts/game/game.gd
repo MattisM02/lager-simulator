@@ -159,6 +159,7 @@ func _ready() -> void:
 	else:
 		_greet()
 	player.packed.connect(_show_packed)
+	player.crate_hint = crate_hint
 	_board = ScoreBoard.new(self)
 	_board.position = Vector3(0, 5.93, Hall.NORTH + 0.1)
 	add_child(_board)
@@ -1158,6 +1159,38 @@ func _celebrate(level: int) -> void:
 		for i in 2:
 			tween.tween_property(lamp, "light_energy", normal * 1.55, 0.14)
 			tween.tween_property(lamp, "light_energy", normal, 0.34)
+
+
+## Was die nächste Kiste für den eigenen Auftrag bedeutet: {text, tone, back}.
+## tone: 1 gebraucht, 0 egal, -1 falsch. back: Man nähme sie von der eigenen Palette zurück.
+func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
+	var work := Guide.own_work(self)
+	if work.is_empty():
+		work = Guide.first_grip(self)
+	if work.is_empty():
+		return {"text": pallet.describe(), "tone": 0, "back": false}
+	var order: Order = work.order
+	var good: StringName = player.carried.back() if puts else pallet.crates.back()
+	var wanted: int = order.lines.get(good, 0)
+	var there: int = (work.pallet as Pallet).contents().get(good, 0)
+	if pallet == work.pallet:
+		var over := there + int(puts) > wanted
+		var text := "%d/%d für Auftrag #%d" % [there + int(puts), wanted, order.number]
+		if wanted == 0:
+			text = "nicht bestellt"
+		elif over:
+			text = "zu viel"
+		return {"text": text, "tone": (-1 if puts else 1) if over else int(puts), "back": not puts}
+	if puts:
+		return {"text": pallet.describe(), "tone": 0, "back": false}
+	var missing: int = wanted - work.have.get(good, 0)
+	if missing > 0:
+		return {"text": "noch %d für Auftrag #%d" % [missing, order.number], "tone": 1, "back": false}
+	for other in orders:
+		# Mit leerer Palette ist noch alles offen.
+		if work.has("fresh") and other.helper < 0 and other.lines.has(good):
+			return {"text": "für Auftrag #%d" % other.number, "tone": 0, "back": false}
+	return {"text": "genug für Auftrag #%d" % order.number if wanted else "nicht bestellt", "tone": -1, "back": false}
 
 
 ## Nach jeder Kiste zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
