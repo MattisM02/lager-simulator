@@ -770,6 +770,29 @@ func test_hall_floor_mirrors_no_sun_through_the_roof() -> void:
 	check(sun.light_specular > 0.8, "auf dem Hof glänzt die Sonne nicht: %.2f" % sun.light_specular)
 
 
+func test_hall_full_truck_pays_a_bonus() -> void:
+	await _start()
+	var truck := _game.hall.trucks[2]
+	var light: DockLight = _game.hall.get_children().filter(func(node: Node) -> bool: return node is DockLight and node._truck == truck)[0]
+	await _frames(2)
+	check(light.is_green() and light.filled() == 0, "leerer Lkw: Ampel falsch")
+	_game._lane_pay[0] = 1000
+	var money := _game.money
+	var earned: int = _game.progress.stats[&"earned"]
+	for i in Truck.CAPACITY:
+		check(_game.money == money, "Prämie schon nach %d Paletten" % i)
+		var pallet := Pallet.create()
+		_game.add_child(pallet)
+		pallet.global_position = Vector3(truck.global_position.x, 0, -14)
+		_game.send_off(pallet, 0)
+	check(_game.money == money + 100 and _game.progress.stats[&"earned"] == earned + 100, "Prämie falsch: %d" % (_game.money - money))
+	check(not light.is_green() and light.filled() == Truck.CAPACITY, "voller Lkw: Ampel noch grün")
+	truck.loads = 0
+	truck.loads = Truck.CAPACITY
+	_game._pay_full_truck(0)
+	check(_game.money == money + 100, "Prämie zweimal bezahlt")
+
+
 func test_hall_truck_leaves_full_and_comes_back() -> void:
 	await _start()
 	var truck := _game.hall.trucks[2]

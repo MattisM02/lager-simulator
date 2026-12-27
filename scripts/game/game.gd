@@ -78,6 +78,11 @@ var _reserved := {}
 var _coming: Array[Dictionary] = []
 ## Je Bahn die verladefertigen Paletten, die auf den Lkw warten.
 var _waiting: Array[Array] = [[], [], []]
+## Fährt ein Lkw voll ab, gibt es diesen Anteil vom Lohn seiner Aufträge obendrauf.
+const FULL_TRUCK := 0.1
+## Lohn, der sich je Tor seit der letzten Abfahrt angesammelt hat, und ob man selbst mitgeladen hat.
+var _lane_pay: Array[int] = [0, 0, 0]
+var _lane_own: Array[bool] = [false, false, false]
 var _save_timer := SAVE_INTERVAL
 var _staff_time := 0.0
 ## Gelesener Spielstand, bis _ready ihn übernommen hat.
@@ -669,6 +674,8 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 		Confetti.rain(self, at + Vector3.UP * 4.5, 6.0, 140)
 	orders.erase(order)
 	money += amount
+	_lane_pay[order.lane] += amount
+	_lane_own[order.lane] = _lane_own[order.lane] or by_hand
 	report.note(amount, order.lane)
 	progress.ship(order.crates(), amount, by_hand)
 	paid.emit(amount, at, by_hand)
@@ -983,6 +990,7 @@ func send_off(pallet: Pallet, lane: int) -> void:
 	var line := _waiting[lane]
 	if truck.has_room() and line.is_empty():
 		truck.load_up(pallet)
+		_pay_full_truck(lane)
 		return
 	if line.size() >= Truck.CAPACITY:
 		# Mehr passt nicht ans Tor. Bezahlt ist sie längst.
@@ -1006,6 +1014,27 @@ func _load_waiting() -> void:
 			var next: Dictionary = _waiting[lane].pop_front()
 			(next.tween as Tween).kill()
 			_truck_at(lane).load_up(next.pallet)
+			_pay_full_truck(lane)
+
+
+## Prämie, sobald die letzte Palette in den Lkw rollt.
+func _pay_full_truck(lane: int) -> void:
+	if _truck_at(lane).loads < Truck.CAPACITY:
+		return
+	var bonus := roundi(_lane_pay[lane] * FULL_TRUCK)
+	var own := _lane_own[lane]
+	_lane_pay[lane] = 0
+	_lane_own[lane] = false
+	if bonus <= 0:
+		return
+	money += bonus
+	report.note(bonus, lane)
+	progress.earn(bonus)
+	var gate := Vector3(Hall.outbound_gates()[lane], 1.6, Hall.NORTH + 1.0)
+	show_amount(bonus, gate)
+	if own:
+		_run_wave(gate, 0.0, Color(0.1, 1.0, 0.35), 5.0, 1.2)
+		message.emit("Lkw an WA %d ist voll: +%s Prämie" % [lane + 1, Ui.euro(bonus)])
 
 
 func _truck_at(lane: int) -> Truck:

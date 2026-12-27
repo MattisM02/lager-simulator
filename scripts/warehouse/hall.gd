@@ -174,6 +174,8 @@ func rebuild(spread := false, rise := false) -> void:
 		_spare = null
 		add_child(truck)
 		trucks.append(truck)
+		var lane := trucks.size() - 1 - INBOUND_GATES.size()
+		add_child(DockLight.new(self, truck, gates[trucks.size() - 1], lane >= 0))
 		if started:
 			truck.come_in()
 	if trucks.size() == EXPRESS_LANE + INBOUND_GATES.size() and _spare == null:
@@ -382,7 +384,7 @@ func _build_walls() -> void:
 	var steel := Geo.textured("paint", Color(0.55, 0.57, 0.6), 1.2, 0.8, 0.8)
 	for x: float in INBOUND_GATES + outbound_gates():
 		high.box(panel, Vector3(DOCK_WIDTH, HEIGHT - 3.2, 0.3), Vector3(x, (HEIGHT + 3.2) / 2, NORTH - 0.15))
-		# Hochgefahrenes Rolltor mit Kasten und Schienen, Überladeblech, Ampel
+		# Hochgefahrenes Rolltor mit Kasten und Schienen, Überladeblech, Kasten der Ampel
 		high.box(door, Vector3(DOCK_WIDTH, 0.5, 0.06), Vector3(x, 3.0, NORTH + 0.05))
 		high.box(dark, Vector3(DOCK_WIDTH + 0.6, 0.45, 0.42), Vector3(x, 3.5, NORTH + 0.22), Vector3.ZERO, 0.05)
 		low.box(steel, Vector3(2.2, 0.03, 1.9), Vector3(x, 0.012, NORTH - 0.1))
@@ -394,8 +396,6 @@ func _build_walls() -> void:
 			low.cylinder(frame, 0.09, 1.0, Vector3(x + side * 1.85, 0.5, NORTH + 0.5))
 			low.cylinder(dark, 0.092, 0.14, Vector3(x + side * 1.85, 0.72, NORTH + 0.5))
 		low.box(dark, Vector3(0.16, 0.36, 0.1), Vector3(x + 1.95, 1.75, NORTH + 0.05), Vector3.ZERO, 0.02)
-		low.sphere(Geo.material(Color(0.05, 1.0, 0.3), 0.3, 0.0, 2.5), 0.05, Vector3(x + 1.95, 1.66, NORTH + 0.1), Vector3(1, 1, 0.4))
-		low.sphere(Geo.material(Color(0.25, 0.02, 0.02), 0.3), 0.05, Vector3(x + 1.95, 1.84, NORTH + 0.1), Vector3(1, 1, 0.4))
 	low.instance(_content, "WallsLow").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fade(high.instance(_content, "WallsHigh"))
 
