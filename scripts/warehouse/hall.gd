@@ -81,6 +81,7 @@ func rebuild() -> void:
 	_build_floor()
 	_build_walls()
 	_build_wall_fittings()
+	_build_facade()
 	_build_columns_and_roof()
 	_build_signs()
 	_build_lights()
@@ -315,6 +316,90 @@ func _build_wall_fittings() -> void:
 		low.box(dark, Vector3(0.03, 0.14, 0.025), at.call(0.295, 1.05, NORTH + 1.36), Vector3.ZERO, 0.006)
 	_indoor(low.instance(_content, "FittingsLow")).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fade(_indoor(high.instance(_content, "FittingsHigh")))
+
+
+## Außenseite der Längswände und der Südwand: Kiesstreifen, Fassadenfugen, Notausgänge,
+## Klimageräte, Steigleiter und das Firmenschild.
+func _build_facade() -> void:
+	var gravel := Geo.textured("concrete", Color(0.62, 0.6, 0.56), 1.6, 1.0, 0.0, true)
+	var curb := Geo.textured("concrete", Color(0.75, 0.75, 0.73), 0.5, 1.0, 0.0, true)
+	var bar := Geo.material(Color(0.5, 0.52, 0.54), 0.45, 0.6)
+	var gray := Geo.material(Color(0.72, 0.73, 0.73), 0.5)
+	var dark := Geo.material(Color(0.06, 0.06, 0.07), 0.7)
+	var blue := Geo.paint(Color(0.03, 0.16, 0.42))
+	var glow := Geo.material(Color(1.0, 0.86, 0.6), 0.5, 0.0, 2.5)
+	var low := Geo.new()
+	var high := Geo.new()
+	var length := south - NORTH
+	var middle := (south + NORTH) / 2
+	var width := EAST - WEST
+	for side: float in [-1.0, 1.0]:
+		var wall := side * (EAST + 0.3)
+		low.box(gravel, Vector3(0.6, 0.06, length + 1.2), Vector3(wall + side * 0.3, 0.0, middle + 0.3))
+		low.box(curb, Vector3(0.08, 0.1, length + 1.3), Vector3(wall + side * 0.64, 0.01, middle + 0.35))
+		_exit_door(low, high, Vector3(wall, 0, -4.0), side * 90.0)
+		high.box(blue, Vector3(0.36, 0.3, 0.36), Vector3(side * (EAST + 0.15), HEIGHT - 0.1, south + 0.15))
+	var back := south + 0.3
+	low.box(gravel, Vector3(width + 1.8, 0.06, 0.6), Vector3(0, 0.0, back + 0.3))
+	low.box(curb, Vector3(width + 1.9, 0.1, 0.08), Vector3(0, 0.01, back + 0.64))
+	high.box(blue, Vector3(width + 0.7, 0.3, 0.1), Vector3(0, HEIGHT - 0.1, back + 0.03), Vector3.ZERO, 0.02)
+	for i in 9:
+		var x := WEST + i * 6.0
+		low.box(bar, Vector3(0.09, CUT, 0.04), Vector3(x, CUT / 2, back + 0.02))
+		high.box(bar, Vector3(0.09, HEIGHT - CUT - 0.2, 0.04), Vector3(x, (HEIGHT + CUT) / 2 - 0.1, back + 0.02))
+	for x: float in [-15.0, 15.0]:
+		_exit_door(low, high, Vector3(x, 0, back), 0.0)
+	_fade(Geo.sign_text(_content, "NORDHUB", Vector3(0, 5.2, back + 0.06), 1.5, Color(0.03, 0.16, 0.42)))
+	# Klimageräte auf Sockeln, Leitungen an der Wand hinauf
+	for i in 3:
+		var at := Vector3(-9.6 + i * 1.7, 0, back + 0.62)
+		low.box(curb, Vector3(1.4, 0.16, 0.8), at + Vector3(0, 0.06, 0), Vector3.ZERO, 0.02)
+		low.box(gray, Vector3(1.2, 1.1, 0.55), at + Vector3(0, 0.71, 0), Vector3.ZERO, 0.03)
+		low.cylinder(dark, 0.42, 0.02, at + Vector3(-0.12, 0.72, 0.275), Vector3(90, 0, 0), -1.0, 24)
+		for r: float in [0.14, 0.28, 0.42]:
+			low.ring(gray, r, 0.012, at + Vector3(-0.12, 0.72, 0.295), Vector3(90, 0, 0))
+		for turn: float in [0.0, 90.0]:
+			low.box(gray, Vector3(0.84, 0.014, 0.014), at + Vector3(-0.12, 0.72, 0.295), Vector3(0, 0, turn))
+		low.rod(dark, 0.03, at + Vector3(0.5, 0.9, -0.5), at + Vector3(0.5, CUT, -0.5), 8)
+		high.rod(dark, 0.03, at + Vector3(0.5, CUT, -0.5), at + Vector3(0.5, 3.2, -0.5), 8)
+		_body(Vector3(1.4, 1.3, 0.8), at + Vector3(0, 0.65, 0))
+	# Steigleiter mit Rückenschutz
+	var ladder := Vector3(8.0, 0, back + 0.22)
+	for side: float in [-0.25, 0.25]:
+		high.box(bar, Vector3(0.05, HEIGHT + 0.9 - CUT, 0.03), ladder + Vector3(side, (HEIGHT + 0.9 + CUT) / 2, 0))
+	for i in 17:
+		high.rod(bar, 0.014, ladder + Vector3(-0.25, CUT + 0.1 + i * 0.28, 0), ladder + Vector3(0.25, CUT + 0.1 + i * 0.28, 0), 6)
+	for i in 6:
+		high.ring(bar, 0.36, 0.018, ladder + Vector3(0, 2.7 + i * 0.85, 0.3))
+	for turn: float in [-60.0, 0.0, 60.0]:
+		var out := Vector3(sin(deg_to_rad(turn)) * 0.36, 0, 0.3 + cos(deg_to_rad(turn)) * 0.36)
+		high.rod(bar, 0.012, ladder + out + Vector3(0, 2.7, 0), ladder + out + Vector3(0, 6.95, 0), 6)
+	for x: float in [-21.0, -4.0, 4.0, 21.0]:
+		high.box(dark, Vector3(0.34, 0.1, 0.3), Vector3(x, 3.6, back + 0.15), Vector3.ZERO, 0.02)
+		high.box(glow, Vector3(0.26, 0.012, 0.22), Vector3(x, 3.545, back + 0.15))
+	low.instance(_content, "FacadeLow").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fade(high.instance(_content, "FacadeHigh"))
+
+
+## Stahltür mit Vordach und Lampe. yaw 0 zeigt nach Süden, 90 nach Osten.
+func _exit_door(low: Geo, high: Geo, at: Vector3, yaw: float) -> void:
+	var leaf := Geo.paint(Color(0.16, 0.2, 0.25))
+	var frame := Geo.material(Color(0.5, 0.52, 0.54), 0.45, 0.6)
+	var step := Geo.textured("concrete", Color(0.75, 0.75, 0.73), 0.5, 1.0, 0.0, true)
+	var steel := Geo.material(Color(0.75, 0.76, 0.78), 0.3, 0.9)
+	var glow := Geo.material(Color(1.0, 0.86, 0.6), 0.5, 0.0, 2.5)
+	var turn := Vector3(0, yaw, 0)
+	var basis := Basis(Vector3.UP, deg_to_rad(yaw))
+	var put := func(x: float, y: float, z: float) -> Vector3: return at + basis * Vector3(x, y, z)
+	low.box(step, Vector3(1.6, 0.12, 0.9), put.call(0, 0.03, 0.45), turn, 0.02)
+	low.box(frame, Vector3(1.2, 2.2, 0.06), put.call(0, 1.18, 0.02), turn)
+	low.box(leaf, Vector3(1.04, 2.08, 0.05), put.call(0, 1.13, 0.05), turn, 0.01)
+	low.box(steel, Vector3(0.05, 0.2, 0.02), put.call(0.42, 1.12, 0.08), turn)
+	low.rod(steel, 0.012, put.call(0.42, 1.16, 0.12), put.call(0.29, 1.16, 0.12), 8)
+	for y: float in [0.4, 1.13, 1.86]:
+		low.cylinder(steel, 0.018, 0.12, put.call(-0.53, y, 0.08), Vector3.ZERO, -1.0, 8)
+	high.box(frame, Vector3(1.7, 0.06, 0.85), put.call(0, 2.62, 0.42), turn, 0.01)
+	high.box(glow, Vector3(0.5, 0.03, 0.12), put.call(0, 2.58, 0.3), turn)
 
 
 func _build_columns_and_roof() -> void:
