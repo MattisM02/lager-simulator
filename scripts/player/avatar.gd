@@ -10,6 +10,7 @@ const SHOES := [[1, Color(0.04, 0.2, 0.75)], [4, Color(0.75, 0.04, 0.03)], [7, C
 const GLOW_FROM := 6
 const GLOW_SOLE := Color(0.25, 0.65, 1.0)
 const GOLD_HELMET := 10
+const CHEER_TIME := 1.8
 ## Was man an der Spielfigur neu sieht: Ausbau -> Stufe -> Text.
 const NEWS := {
 	&"schuhe": {1: "blaue Schuhe", 4: "rote Schuhe", 6: "Schuhe mit leuchtender Sohle", 7: "goldene Schuhe"},
@@ -26,6 +27,9 @@ var _model: Node3D
 var _pace := 0.0
 var _heading := 0.0
 var _carry_hands: Array[Node3D] = []
+## Hände über dem Kopf, und wie lange noch gejubelt wird.
+var _cheer_hands: Array[Node3D] = []
+var _cheer := 0.0
 ## Körper und Helm, an denen man Ausrüstung und Rang sieht.
 var _body_look: ShaderMaterial
 var _helmet_look: ShaderMaterial
@@ -64,6 +68,10 @@ func _ready() -> void:
 		hand.position = Vector3(side * 0.29, 1.03, -0.46)
 		add_child(hand)
 		_carry_hands.append(hand)
+		var high := Node3D.new()
+		add_child(high)
+		_cheer_hands.append(high)
+	add_to_group("avatars")
 	_player.play("worker/idle")
 
 
@@ -79,6 +87,11 @@ func equip(shoes: int, harness: int, level: int) -> void:
 	_body_look.set_shader_parameter("harness", harness)
 	_helmet_look.set_shader_parameter("vest", Color(1.0, 0.68, 0.12) if level >= GOLD_HELMET else Color(0, 0, 0, 0))
 	_helmet_look.set_shader_parameter("rough", 0.18 if level >= GOLD_HELMET else 0.35)
+
+
+## Reißt kurz die Arme hoch. Wer trägt oder fährt, behält die Hände, wo sie sind.
+func cheer() -> void:
+	_cheer = CHEER_TIME
 
 
 ## Rang des Personals, 0 bis 4.
@@ -147,6 +160,7 @@ func _material(look: String, part: String) -> ShaderMaterial:
 
 ## look: Blickrichtung relativ zum Körper.
 func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_person: bool, pitch := 0.0) -> void:
+	_cheer = maxf(_cheer - get_process_delta_time(), 0.0)
 	var clip := "worker/idle"
 	var pace := 1.0
 	_rig.hip = Vector3.INF
@@ -165,6 +179,11 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	else:
 		if carrying:
 			_rig.hands = _carry_hands
+		elif _cheer > 0.0:
+			for i in 2:
+				# Die Fäuste pumpen zweimal nach oben.
+				_cheer_hands[i].position = Vector3(-0.34 + 0.68 * i, 1.93 + 0.1 * absf(sin(_cheer * 5.0)), -0.12)
+			_rig.hands = _cheer_hands
 		if speed > 0.2:
 			clip = "worker/run" if speed > RUN_FROM else "worker/walk"
 			pace = speed / float(_player.get_animation(clip).get_meta("speed"))

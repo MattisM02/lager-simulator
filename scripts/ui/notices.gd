@@ -56,17 +56,20 @@ func show_message(text: String) -> void:
 
 func show_level(level: int) -> void:
 	var fresh: PackedStringArray = []
+	var steps := 1
 	for id: StringName in Progress.UPGRADES:
 		if Progress.UPGRADES[id].level == level and not Progress.UPGRADES[id].has("after"):
 			fresh.append(Progress.UPGRADES[id].name)
 	# Mehrere Stufen auf einmal: eine Feier für alle.
-	if not _banners.is_empty() and _banners.back().glyph == &"stufe":
-		fresh = PackedStringArray(_banners.pop_back().fresh) + fresh
+	if not _banners.is_empty() and _banners.front().glyph == &"stufe":
+		var before: Dictionary = _banners.pop_front()
+		fresh = PackedStringArray(before.fresh) + fresh
+		steps += before.steps
 	_queue({
 		"glyph": &"stufe", "number": str(level), "caption": "Aufgestiegen", "title": "Lagerstufe %d" % level,
 		"detail": "Neu im Laden: %s" % ", ".join(fresh) if not fresh.is_empty() else "Jeder Auftrag bringt jetzt mehr ein.",
-		"reward": "", "fresh": fresh,
-	})
+		"reward": "+%d %% Erlös" % (steps * 5), "fresh": fresh, "steps": steps,
+	}, true)
 
 
 func show_fitting(fitting: Dictionary) -> void:
@@ -138,10 +141,16 @@ func _run(toast: PanelContainer) -> void:
 			_add_toast(_waiting.pop_front()))
 
 
-func _queue(entry: Dictionary) -> void:
-	_banners.append(entry)
-	if _banner == null and not hold:
-		_next_banner()
+## first: vor alles, was noch wartet. Das erste Banner kommt erst am Ende des Bildes,
+## damit der Aufstieg vor dem steht, was er mitbringt.
+func _queue(entry: Dictionary, first := false) -> void:
+	if first:
+		_banners.push_front(entry)
+	else:
+		_banners.append(entry)
+	(func() -> void:
+		if _banner == null:
+			_next_banner()).call_deferred()
 
 
 func _next_banner() -> void:
@@ -154,13 +163,14 @@ func _next_banner() -> void:
 	_banner.mouse_filter = MOUSE_FILTER_IGNORE
 	move_child(_banner, 0)
 	var line := Ui.row(_banner, 14)
-	var glyph := Glyph.new(entry.glyph, 52 if entry.glyph == &"stufe" else 34)
+	var glyph := Glyph.new(entry.glyph, 60 if entry.glyph == &"stufe" else 34)
 	glyph.text = entry.number
 	line.add_child(glyph)
 	var lines := Ui.column(line, 0)
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
 	Ui.caption(lines, entry.caption, Ui.ACCENT)
-	Ui.label(lines, Ui.TITLE, Ui.TEXT, Ui.BOLD).text = entry.title
+	var big: bool = entry.glyph == &"stufe"
+	Ui.label(lines, Ui.HEADLINE if big else Ui.TITLE, Ui.TEXT, Ui.BOLD).text = entry.title
 	if entry.detail != "":
 		var detail := Ui.label(lines, Ui.SMALL, Ui.MUTED)
 		detail.text = entry.detail
@@ -174,6 +184,11 @@ func _next_banner() -> void:
 	_banner_tween = tween
 	tween.tween_property(_banner, "scale", Vector2.ONE, 0.28).from(Vector2(0.7, 0.7)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.parallel().tween_property(_banner, "modulate:a", 1.0, 0.15).from(0.0)
+	if big:
+		# Das Abzeichen springt nach, sobald das Banner steht.
+		glyph.pivot_offset = Vector2.ONE * 30.0
+		tween.tween_property(glyph, "scale", Vector2.ONE * 1.3, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tween.tween_property(glyph, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_interval(BANNER_TIME)
 	tween.tween_property(_banner, "modulate:a", 0.0, 0.35)
 	tween.tween_callback(_banner.queue_free)

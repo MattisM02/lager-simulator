@@ -18,6 +18,7 @@ Spielbarer Prototyp mit einem kompletten Ablauf:
 
 Rundherum:
 - Ausbauten im Laden (U), Lagerstufen, Ziele, Meilensteine und endlose Aufgaben
+- Aufstieg in die nächste Lagerstufe: Konfettikanonen, eine goldene Welle durch die Halle, die Belegschaft jubelt, und das Banner nennt den neuen Bonus
 - Kaufberater im Laden: Jede Karte sagt, nach welcher Zeit sich der Ausbau geschätzt lohnt; der beste Kauf ist grün markiert und schon angewählt
 - Großer BT: fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware
 - Abrechnung am Tor: Beim eigenhändigen Verladen zählen Lohn, Serie und Eilauftrag sichtbar zur Summe hoch

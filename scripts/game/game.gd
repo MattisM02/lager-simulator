@@ -716,10 +716,10 @@ func _show_receipt(steps: Array[String], at: Vector3) -> void:
 		Confetti.rain(self, at + Vector3.UP * 4.5, 6.0, 180)
 
 
-func _run_wave(at: Vector3, wait: float) -> void:
+func _run_wave(at: Vector3, wait: float, tint := Color(0.25, 1.0, 0.45), wide := 11.0, seconds := 1.1) -> void:
 	var look := ShaderMaterial.new()
 	look.shader = load("res://assets/shaders/beacon.gdshader")
-	look.set_shader_parameter("tint", Color(0.25, 1.0, 0.45))
+	look.set_shader_parameter("tint", tint)
 	look.set_shader_parameter("strength", 0.0)
 	var wave := MeshInstance3D.new()
 	wave.name = "Wave"
@@ -732,8 +732,8 @@ func _run_wave(at: Vector3, wait: float) -> void:
 	add_child(wave)
 	var tween := wave.create_tween()
 	tween.tween_interval(wait)
-	tween.tween_property(wave, "scale", Vector3(11, 1, 11), 1.1).from(Vector3(1.5, 1, 1.5)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tween.parallel().tween_property(look, "shader_parameter/strength", 0.0, 1.1).from(1.0)
+	tween.tween_property(wave, "scale", Vector3(wide, 1, wide), seconds).from(Vector3(1.5, 1, 1.5)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(look, "shader_parameter/strength", 0.0, seconds).from(1.0)
 	tween.tween_callback(wave.queue_free)
 
 
@@ -1035,6 +1035,13 @@ func _celebrate(level: int) -> void:
 		Confetti.rain(self, Vector3(from.x, 5.2, from.z), 11.0)
 	else:
 		Confetti.rain(self, from + Vector3.UP * 5.2, 11.0)
+	_run_wave(from, 0.0, Color(1.0, 0.72, 0.15), 44.0, 1.9)
+	if not player.rig.is_plan():
+		# Zwei Kanonen schräg vor dem Spieler, damit man sie auch in der Ich-Ansicht sieht.
+		var ahead := Basis(Vector3.UP, player.rig.camera.global_rotation.y)
+		for side: float in [-1.0, 1.0]:
+			Confetti.shoot(self, from + ahead * Vector3(side * 2.3, 0.3, -3.4), ahead * Vector3(-side * 0.28, 1.0, 0.0))
+	get_tree().call_group("avatars", "cheer")
 	for lamp: Light3D in get_tree().get_nodes_in_group("lamps"):
 		if not lamp.has_meta("energy"):
 			lamp.set_meta("energy", lamp.light_energy)

@@ -1877,6 +1877,8 @@ func test_whole_level_up_is_celebrated() -> void:
 	await physics_frames(12)
 	check(_game.find_children("Confetti*", "CPUParticles3D", false, false).size() == 1, "Konfetti fehlt oder kommt doppelt")
 	check(lamps.any(func(lamp: Light3D) -> bool: return lamp.light_energy > before * 1.1), "Licht bleibt gleich")
+	check(_game.find_children("Cannon*", "CPUParticles3D", false, false).size() == 2, "Kanonen fehlen oder kommen doppelt")
+	check(_player._avatar._rig.hands == _player._avatar._cheer_hands, "Figur jubelt nicht")
 	check(board._level.text == "STUFE 3", "Tafel: %s" % board._level.text)
 	_game.progress.level = 188
 	_game.progress.stats[&"shipped"] = 88888
@@ -1887,6 +1889,8 @@ func test_whole_level_up_is_celebrated() -> void:
 	await physics_frames(400)
 	check(lamps.all(func(lamp: Light3D) -> bool: return is_equal_approx(lamp.light_energy, before)), "Licht bleibt verändert")
 	check(_game.find_children("Confetti*", "CPUParticles3D", false, false).is_empty(), "Konfetti verschwindet nicht")
+	check(_game.find_children("Cannon*", "CPUParticles3D", false, false).is_empty(), "Kanonen verschwinden nicht")
+	check(_player._avatar._rig.hands.is_empty(), "Figur jubelt weiter")
 
 
 func test_plan_zooms_out_to_the_aerial_view() -> void:
@@ -3126,6 +3130,17 @@ func test_hud_shop_shows_milestones_in_place() -> void:
 	check(hud._notices.banner() != null and hud._notices.banner().is_visible_in_tree(), "Feier geht im Laden verloren")
 
 
+func test_hud_level_comes_before_what_it_brings() -> void:
+	await _start()
+	var notices: Notices = _game.get_node("Hud")._notices
+	_game.progress.level = 3
+	_game.progress.add_xp(_game.progress.xp_needed() + _game.progress.xp_needed(4))
+	await _frames(20)
+	var text := _texts(notices.banner())
+	check("Lagerstufe 5" in text and "+10 % Erlös" in text, "Zuerst kommt: %s" % text)
+	check(notices._banners.any(func(entry: Dictionary) -> bool: return entry.caption == "Neu in der Halle"), "Ausstattung fehlt in der Reihe")
+
+
 func test_hud_celebrates_level_and_goal() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
@@ -3137,6 +3152,7 @@ func test_hud_celebrates_level_and_goal() -> void:
 	if banner == null:
 		return
 	var text := _texts(banner)
+	check("+5 % Erlös" in text, "Banner nennt den Bonus nicht: %s" % text)
 	check("Lagerstufe 2" in text and "Tragegurt" in text and "Mehr Kunden" in text, "Banner nennt das Neue nicht: %s" % text)
 	_check_fits(banner)
 	# Oben, nicht mitten im Bild, wo man beim Fahren hinsieht.

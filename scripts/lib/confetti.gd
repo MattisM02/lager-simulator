@@ -49,6 +49,23 @@ static func rain(parent: Node, at: Vector3, size: float, amount := 260, grow := 
 	return paper
 
 
+## Eine Kanone: schießt von at in Richtung way und lässt die Schnipsel dann herabschweben.
+static func shoot(parent: Node, at: Vector3, way: Vector3, amount := 110) -> CPUParticles3D:
+	var paper := rain(parent, at, 0.2, amount)
+	paper.name = "Cannon"
+	paper.explosiveness = 0.94
+	paper.lifetime = 3.4
+	paper.emission_box_extents = Vector3.ONE * 0.05
+	paper.direction = way.normalized()
+	paper.spread = 17.0
+	paper.initial_velocity_min = 4.5
+	paper.initial_velocity_max = 9.5
+	paper.gravity = Vector3(0, -3.2, 0)
+	paper.damping_min = 3.0
+	paper.damping_max = 5.5
+	return paper
+
+
 static func _quad() -> QuadMesh:
 	if _mesh == null:
 		var look := StandardMaterial3D.new()
@@ -56,6 +73,8 @@ static func _quad() -> QuadMesh:
 		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		# Sonst hängen noch nicht gestartete Schnipsel in voller Größe an der Quelle.
+		look.billboard_keep_scale = true
 		_mesh = QuadMesh.new()
 		_mesh.size = Vector2(0.045, 0.075)
 		_mesh.material = look
