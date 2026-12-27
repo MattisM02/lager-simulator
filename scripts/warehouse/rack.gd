@@ -11,6 +11,9 @@ const PRICE := 450
 const BAR := 0.4
 const FREE := Color(0.42, 0.52, 0.72, 0.35)
 
+## Ab der passenden Lagerstufe leuchten alle Regale, auch neu gebaute.
+static var lit := false
+static var _strips: ArrayMesh
 static var _mesh: ArrayMesh
 static var _mesh_site := -1
 static var _steps: Array[ArrayMesh] = []
@@ -29,6 +32,8 @@ var _bar_shown := []
 var hovered := false
 ## Das fertige Regal mit Schild, verborgen solange es auf- oder abgebaut wird.
 var _finished: Array[VisualInstance3D] = []
+var _lamps: Node3D
+var _in_parts := false
 
 
 static func model() -> ArrayMesh:
@@ -74,8 +79,13 @@ static func _add_frames(geo: Geo) -> void:
 			var y := 0.5 + i * 1.0
 			var flip := 0.5 if i % 2 == 0 else -0.5
 			geo.rod(steel, 0.016, Vector3(x, y, -flip), Vector3(x, y + 1.0, flip))
-	# Traglastschild an beiden Stirnseiten
+	# Traglastschild und Rammschutz an beiden Stirnseiten
+	var black := Geo.paint(Color(0.05, 0.05, 0.055))
 	for side: float in [-1.0, 1.0]:
+		for y: float in [0.17, 0.37]:
+			geo.box(yellow, Vector3(0.05, 0.13, 0.9), Vector3(side * LENGTH / 2, y, 0), Vector3.ZERO, 0.012)
+			for z: float in [-0.3, 0.0, 0.3]:
+				geo.box(black, Vector3(0.053, 0.131, 0.1), Vector3(side * LENGTH / 2, y, z))
 		geo.box(yellow, Vector3(0.012, 0.5, 0.36), Vector3(side * 1.45, 1.75, 0), Vector3.ZERO, 0.004)
 		geo.sheet(Geo.paper(false), Vector2(0.3, 0.42), Vector3(side * 1.458, 1.75, 0), Vector3(0, side * 90, 0))
 
@@ -95,6 +105,63 @@ static func _add_level(geo: Geo, level: float) -> void:
 					Vector3(0, 0 if side > 0 else 180, 0))
 	for i in 6:
 		geo.box(steel, Vector3(0.05, 0.03, 1.0), Vector3(-1.2 + i * 0.48, level - 0.016, 0))
+	# Gitterboden auf den Trägern
+	for i in 23:
+		geo.box(steel, Vector3(0.008, 0.008, 0.96), Vector3(-1.32 + i * 0.12, level - 0.004, 0))
+	for i in 7:
+		geo.box(steel, Vector3(LENGTH - 0.1, 0.008, 0.008), Vector3(0, level - 0.01, -0.42 + i * 0.14))
+
+
+## Leuchtstreifen unter den Holmen, zu beiden Gassen hin.
+static func _strip_mesh() -> ArrayMesh:
+	if _strips == null:
+		var geo := Geo.new()
+		var glow := Geo.material(Color(1.0, 0.9, 0.72), 0.4, 0.0, 2.4)
+		for level in LEVELS.slice(1):
+			for side: float in [-1.0, 1.0]:
+				geo.box(glow, Vector3(LENGTH - 0.24, 0.018, 0.03), Vector3(0, level - 0.12, side * 0.505))
+		_strips = geo.mesh()
+	return _strips
+
+
+## Schaltet das Licht nach dem Stand von lit, beim Einbau mit Verzögerung.
+func show_light(delay := 0.0) -> void:
+	if not lit:
+		if _lamps:
+			_lamps.queue_free()
+			_lamps = null
+		return
+	if _lamps:
+		return
+	_lamps = Node3D.new()
+	_lamps.name = "Lamps"
+	_lamps.visible = false
+	add_child(_lamps)
+	var strips := MeshInstance3D.new()
+	strips.mesh = _strip_mesh()
+	strips.layers = Layers.INDOOR
+	strips.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lamps.add_child(strips)
+	for side: float in [-1.0, 1.0]:
+		var lamp := OmniLight3D.new()
+		lamp.position = Vector3(0, 1.75, side * 1.35)
+		lamp.light_color = Color(1.0, 0.86, 0.66)
+		lamp.light_energy = 0.7
+		lamp.light_specular = 0.0
+		lamp.omni_range = 3.2
+		lamp.distance_fade_enabled = true
+		lamp.distance_fade_begin = 26.0
+		lamp.distance_fade_length = 8.0
+		_lamps.add_child(lamp)
+	if delay > 0.0:
+		_lamps.create_tween().tween_callback(_switch_on).set_delay(delay)
+	else:
+		_lamps.visible = not _in_parts
+
+
+func _switch_on() -> void:
+	_lamps.visible = not _in_parts
+	Noises.play(self, &"wood", global_position + Vector3.UP * 2.0, -10.0, 2.2)
 
 
 ## Aufbau vor den Augen des Spielers: Die Ständer wachsen, dann setzen die Holme Ebene für Ebene auf.
@@ -115,6 +182,9 @@ func assemble() -> void:
 		part.queue_free()
 	for node in _finished:
 		node.show()
+	_in_parts = false
+	if _lamps:
+		_lamps.show()
 
 
 ## Abbau in umgekehrter Reihenfolge. Das Regal zählt sofort nicht mehr mit.
@@ -143,6 +213,9 @@ func _show_parts() -> Array[MeshInstance3D]:
 		parts.append(part)
 	for node in _finished:
 		node.hide()
+	_in_parts = true
+	if _lamps:
+		_lamps.hide()
 	return parts
 
 
@@ -166,10 +239,13 @@ func _ready() -> void:
 		plate.box(Geo.material(Color(0.95, 0.95, 0.93)), Vector3(0.62, 0.24, 0.01), Vector3(0, 1.94, side * 0.535))
 		Geo.sign_text(self, _place, Vector3(0, 1.94, side * 0.545), 0.17, Color(0.08, 0.1, 0.16),
 				0.0 if side > 0 else 180.0)
+		# Gangmarkierung: Stehen Regale nebeneinander, wird daraus eine durchgehende Linie.
+		plate.box(Geo.paint(Color(1.0, 0.72, 0.03)), Vector3(LENGTH + 0.1, 0.004, 0.07), Vector3(0, 0.004, side * 0.74))
 	plate.instance(self).layers = Layers.INDOOR
 	for part: Node in get_children():
 		if part is VisualInstance3D:
 			_finished.append(part)
+	show_light()
 	# Schwebt nur in der Planung über dem Regal und schaut immer zur Kamera.
 	tag = Geo.sign_text(self, "", Vector3(0, 6.1, 0), 0.53, Color.WHITE)
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED

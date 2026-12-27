@@ -1505,6 +1505,26 @@ func test_plan_staff_tags_do_not_overlap() -> void:
 	check(rects.size() >= 8, "nur %d Schilder" % rects.size())
 
 
+func test_whole_racks_light_up_with_the_level() -> void:
+	await _start()
+	var racks := get_tree().get_nodes_in_group("racks")
+	check(racks.size() > 1 and racks.all(func(rack: Rack) -> bool: return rack._lamps == null), "Regale leuchten schon am Anfang")
+	_game.progress.level = 5
+	await _frames(3)
+	check(racks.any(func(rack: Rack) -> bool: return not rack._lamps.visible), "Das Licht geht nicht nacheinander an")
+	await _seconds(0.12 * racks.size() + 0.3)
+	check(racks.all(func(rack: Rack) -> bool: return rack._lamps.visible), "Ein Regal bleibt dunkel")
+	var fresh := _game.add_rack(Vector3(10, 0, 0), 0.0)
+	check(fresh._lamps.visible, "Neues Regal ohne Licht")
+	fresh.assemble()
+	check(not fresh._lamps.visible, "Licht hängt beim Aufbau in der Luft")
+	await _seconds(2.5)
+	check(fresh._lamps.visible, "Nach dem Aufbau bleibt es dunkel")
+	_game.progress.level = 1
+	await _frames(3)
+	check(not Rack.lit and racks.all(func(rack: Rack) -> bool: return rack._lamps == null), "Neuer Standort beginnt mit Licht")
+
+
 func test_whole_level_up_is_celebrated() -> void:
 	await _start()
 	var board: ScoreBoard = _game.get_node("ScoreBoard")
@@ -2584,3 +2604,7 @@ func _send_keys(keys: Array, pressed: bool) -> void:
 		event.pressed = pressed
 		Input.parse_input_event(event)
 	Input.flush_buffered_events()
+
+
+func _seconds(time: float) -> void:
+	await get_tree().create_timer(time).timeout

@@ -5,6 +5,7 @@ extends Node3D
 ## Der Reihe nach, je eine auf ihrer Lagerstufe.
 const LIST: Array[Dictionary] = [
 	{"id": &"fans", "level": 3, "name": "Deckenventilatoren"},
+	{"id": &"racks", "level": 5, "name": "Licht in den Regalgassen"},
 	{"id": &"floor", "level": 6, "name": "Frisch versiegelter Boden"},
 	{"id": &"strips", "level": 9, "name": "Lichtbänder an den Säulen"},
 	{"id": &"banners", "level": 12, "name": "Firmenbanner"},
@@ -33,6 +34,7 @@ var _time := 0.0
 
 func _init(game: Game) -> void:
 	name = "Fittings"
+	Rack.lit = false
 	_game = game
 
 
@@ -95,6 +97,7 @@ func _clear() -> void:
 	_swinging.clear()
 	_high.clear()
 	_prize = null
+	_light_racks(false)
 	Hall.polish(0.0)
 
 
@@ -109,13 +112,29 @@ func _furnish(level: int) -> void:
 		match fitting.id:
 			&"fans": _build_fans(root)
 			&"floor": Hall.polish(1.0)
+			&"racks": _light_racks(true)
 			&"strips": _build_strips(root)
 			&"banners": _build_banners(root)
 			&"trophy": _build_trophy(root)
 
 
+func _light_racks(on: bool, pause := 0.0) -> void:
+	Rack.lit = on
+	var racks := get_tree().get_nodes_in_group("racks")
+	var from := _game.player.global_position if _game.player else Vector3.ZERO
+	racks.sort_custom(func(a: Rack, b: Rack) -> bool:
+		return a.global_position.distance_squared_to(from) < b.global_position.distance_squared_to(from))
+	for i in racks.size():
+		(racks[i] as Rack).show_light(pause * (i + 1))
+
+
 ## Neues stellt sich mit etwas Schwung auf.
 func _present(id: StringName) -> void:
+	if id == &"racks":
+		# Ein Regal nach dem anderen, vom Spieler weg.
+		_light_racks(false)
+		_light_racks(true, 0.12)
+		return
 	# Am Teil selbst: Wird es weggeräumt, endet auch seine Bewegung.
 	var root: Node3D = _parts[id]
 	var tween := root.create_tween()
