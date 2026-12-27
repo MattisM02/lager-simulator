@@ -1111,6 +1111,31 @@ func test_plan_staff_tags_do_not_overlap() -> void:
 	check(rects.size() >= 8, "nur %d Schilder" % rects.size())
 
 
+func test_whole_level_up_is_celebrated() -> void:
+	await _start()
+	var board: ScoreBoard = _game.get_node("ScoreBoard")
+	var lamps := get_tree().get_nodes_in_group("lamps")
+	var before: float = lamps[0].light_energy
+	_player.global_position = Vector3(0, 0, 0)
+	await physics_frames(3)
+	check(board._level.text == "STUFE 1", "Tafel: %s" % board._level.text)
+	_game.progress.add_xp(_game.progress.xp_needed() + _game.progress.xp_needed(2))
+	check(_game.progress.level == 3, "Stufe %d" % _game.progress.level)
+	await physics_frames(12)
+	check(_game.find_children("Confetti*", "CPUParticles3D", false, false).size() == 1, "Konfetti fehlt oder kommt doppelt")
+	check(lamps.any(func(lamp: Light3D) -> bool: return lamp.light_energy > before * 1.1), "Licht bleibt gleich")
+	check(board._level.text == "STUFE 3", "Tafel: %s" % board._level.text)
+	_game.progress.level = 188
+	_game.progress.stats[&"shipped"] = 88888
+	_game.progress.stats[&"best_streak"] = 888
+	await physics_frames(3)
+	for text: Label3D in [board._level, board._missing]:
+		check(text.position.x + text.get_aabb().size.x < board._shipped.position.x - board._shipped.get_aabb().size.x, "Texte der Tafel stoßen zusammen")
+	await physics_frames(400)
+	check(lamps.all(func(lamp: Light3D) -> bool: return is_equal_approx(lamp.light_energy, before)), "Licht bleibt verändert")
+	check(_game.find_children("Confetti*", "CPUParticles3D", false, false).is_empty(), "Konfetti verschwindet nicht")
+
+
 func test_plan_vehicle_comes_in_a_crate() -> void:
 	await _start()
 	var planner: Planner = _game.get_node("Planner")

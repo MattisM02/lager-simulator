@@ -58,6 +58,8 @@ var _watched_time := 0.0
 @onready var hall: Hall = $Warehouse
 @onready var player: Player = $Player
 var _packed_text: Label3D
+var _board: ScoreBoard
+var _celebrated := -10000
 
 
 func _ready() -> void:
@@ -78,6 +80,10 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		add_child(Curtain.new())
 	player.packed.connect(_show_packed)
+	_board = ScoreBoard.new(self)
+	_board.position = Vector3(0, 5.93, Hall.NORTH + 0.1)
+	add_child(_board)
+	progress.leveled.connect(_celebrate)
 	# An der Westwand neben der Infotafel
 	var wall := UpgradeWall.new(self)
 	wall.position = Vector3(Hall.WEST + 0.01, 0, 6.05)
@@ -86,6 +92,7 @@ func _ready() -> void:
 	# Einmal unter dem Boden: So sind Staub und Regalteile übersetzt, bevor man sie braucht.
 	Rack.steps()
 	Dust.puff(self, Vector3(0, -30, 0), Vector2.ONE)
+	Confetti.rain(self, Vector3(0, -30, 0), 1.0, 4).name = "WarmUp"
 
 
 ## Das Lager am ersten Tag.
@@ -624,6 +631,32 @@ func _truck_at(lane: int) -> Truck:
 func show_amount(amount: int, at: Vector3) -> void:
 	_rise_text(("+" if amount > 0 else "−") + Ui.euro(absi(amount)), at + Vector3.UP * 2.0,
 			0.9 if player.rig.is_plan() else 0.55, Color(1.0, 0.8, 0.25) if amount > 0 else Color(1.0, 0.45, 0.35))
+
+
+## Neue Lagerstufe: Konfetti, eine Lichtwelle vom Spieler aus durch die Halle, und die Tafel blinkt.
+func _celebrate(_level: int) -> void:
+	# Mehrere Stufen auf einmal feiert man einmal.
+	if Time.get_ticks_msec() - _celebrated < 1500:
+		return
+	_celebrated = Time.get_ticks_msec()
+	_board.flash()
+	var from := player.global_position
+	if player.rig.is_plan():
+		from = player.rig.plan_focus
+		Confetti.rain(self, Vector3(from.x, 7.0, from.z), 26.0, 500, 3.5)
+	elif hall.floor_rect().has_point(Vector2(from.x, from.z)):
+		Confetti.rain(self, Vector3(from.x, 5.2, from.z), 11.0)
+	else:
+		Confetti.rain(self, from + Vector3.UP * 5.2, 11.0)
+	for lamp: Light3D in get_tree().get_nodes_in_group("lamps"):
+		if not lamp.has_meta("energy"):
+			lamp.set_meta("energy", lamp.light_energy)
+		var normal: float = lamp.get_meta("energy")
+		var tween := lamp.create_tween()
+		tween.tween_interval(absf(lamp.global_position.x - from.x) * 0.02)
+		for i in 2:
+			tween.tween_property(lamp, "light_energy", normal * 1.55, 0.14)
+			tween.tween_property(lamp, "light_energy", normal, 0.34)
 
 
 ## Nach jeder Kiste zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.

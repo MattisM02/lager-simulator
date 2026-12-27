@@ -91,6 +91,11 @@ func set_open(amount: float) -> void:
 		node.visible = amount < 0.99
 
 
+## Wie weit Dach und Wände gerade ausgeblendet sind: 0 = geschlossen, 1 = offen.
+func openness() -> float:
+	return _shown_fading[0].transparency
+
+
 ## Steht die Kamera in der geschlossenen Halle, sieht sie nur durch die Tore der Nordwand hinaus.
 func sees_outside(camera: Camera3D) -> bool:
 	var at := camera.global_position
