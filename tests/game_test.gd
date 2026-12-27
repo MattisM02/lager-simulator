@@ -283,6 +283,31 @@ func _leave() -> void:
 	check(_player.vehicle == null, "Absteigen klappt nicht")
 
 
+func test_hud_stays_inside_the_screen() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var screen := hud._help.get_viewport_rect().grow(-8)
+	var riders: Array = [null]
+	riders.append_array(get_tree().get_nodes_in_group("vehicles"))
+	for vehicle: Vehicle in riders:
+		if vehicle:
+			_player.enter(vehicle)
+		hud._show_help(hud._help_lines(vehicle))
+		hud._show_prompt("F  Absetzen   ·   12× Nektarinen, 11× Zitronen, 10× Gurken, 10× Äpfel")
+		hud._gauge.show_vehicle(vehicle)
+		hud.set_process(false)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var parts: Array[Control] = [hud._help, hud._prompt, hud._gauge]
+		for i in parts.size():
+			var rect := parts[i].get_global_rect()
+			check(screen.encloses(rect), "%s ragt aus dem Bild: %s" % [parts[i], rect])
+			for other in parts.slice(i + 1):
+				check(not rect.intersects(other.get_global_rect()), "%s überdeckt %s" % [parts[i], other])
+		if vehicle:
+			_player.leave()
+
+
 func _look_at_from(target: Node3D, offset: Vector3) -> void:
 	_player.global_position = target.global_position * Vector3(1, 0, 1) + offset
 	_player.velocity = Vector3.ZERO

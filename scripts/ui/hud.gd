@@ -7,11 +7,15 @@ const ACCENT := Color(0.98, 0.7, 0.1)
 
 var _money: Label
 var _orders: RichTextLabel
-var _prompt: Label
+var _prompt: PanelContainer
+var _prompt_key: Label
+var _prompt_text: Label
 var _toast: Label
 var _toast_time := 0.0
-var _gauge: Label
-var _help: Label
+var _gauge: Gauge
+var _help: PanelContainer
+var _help_rows: GridContainer
+var _help_shown := []
 var _plan: Control
 var _goods := {}
 var _tools := {}
@@ -26,7 +30,7 @@ func _ready() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
 
-	_money = _label(_panel(root, Control.PRESET_TOP_LEFT, Rect2(16, 16, 250, 48)), 24)
+	_money = _label(_panel(root, Control.PRESET_TOP_LEFT, Rect2(16, 16, 200, 48)), 24)
 	_orders = RichTextLabel.new()
 	_orders.bbcode_enabled = true
 	_orders.scroll_active = false
@@ -34,23 +38,37 @@ func _ready() -> void:
 	_orders.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel(root, Control.PRESET_TOP_RIGHT, Rect2(-296, 16, 280, 48)).add_child(_orders)
 
-	_prompt = _label(root, 20, HORIZONTAL_ALIGNMENT_CENTER)
-	_anchor(_prompt, Control.PRESET_CENTER_BOTTOM, Rect2(-400, -128, 800, 32))
+	var middle := CenterContainer.new()
+	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(middle)
+	_anchor(middle, Control.PRESET_CENTER_BOTTOM, Rect2(-400, -128, 800, 44))
+	_prompt = PanelContainer.new()
+	_prompt.add_theme_stylebox_override("panel", style(PANEL, 7))
+	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	middle.add_child(_prompt)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 10)
+	_prompt.add_child(line)
+	_prompt_key = _key(line, "E", 17)
+	_prompt_text = _label(line, 18)
+
 	_toast = _label(root, 21, HORIZONTAL_ALIGNMENT_CENTER)
 	_toast.add_theme_color_override("font_color", ACCENT)
+	_toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
+	_toast.add_theme_constant_override("outline_size", 7)
 	_anchor(_toast, Control.PRESET_CENTER_TOP, Rect2(-340, 22, 680, 32))
-	for label: Label in [_prompt, _toast]:
-		label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-		label.add_theme_constant_override("outline_size", 7)
-	_gauge = _label(root, 24, HORIZONTAL_ALIGNMENT_RIGHT)
-	_gauge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	_gauge.add_theme_constant_override("outline_size", 7)
-	_anchor(_gauge, Control.PRESET_BOTTOM_RIGHT, Rect2(-316, -96, 300, 64))
-	_help = _label(root, 14)
-	_help.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
-	_help.add_theme_constant_override("outline_size", 5)
-	_help.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_anchor(_help, Control.PRESET_BOTTOM_LEFT, Rect2(16, -156, 420, 140))
+	_gauge = Gauge.new()
+	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_gauge)
+	_anchor(_gauge, Control.PRESET_BOTTOM_RIGHT, Rect2(-256, -164, 240, 148))
+	_help = _panel(root, Control.PRESET_BOTTOM_LEFT, Rect2(16, -56, 40, 40))
+	_help.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_help_rows = GridContainer.new()
+	_help_rows.columns = 2
+	_help_rows.add_theme_constant_override("h_separation", 10)
+	_help_rows.add_theme_constant_override("v_separation", 4)
+	_help.add_child(_help_rows)
 	_crosshair = ColorRect.new()
 	_crosshair.color = Color(1, 1, 1, 0.75)
 	_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -71,16 +89,15 @@ func _process(delta: float) -> void:
 	_money.text = "%s €" % _thousands(_game.money)
 	_toast_time -= delta
 	_toast.modulate.a = clampf(_toast_time, 0.0, 1.0)
-	_prompt.text = "" if planning else player.prompt()
+	_show_prompt("" if planning else player.prompt())
 	_plan.visible = planning
 	_crosshair.visible = not planning and player.vehicle == null and player.rig.zoom < CameraRig.THIRD_FAR + 0.02
-	_orders.text = _orders_text()
-	_gauge.text = ""
-	if player.vehicle and not planning:
-		_gauge.text = "%.0f km/h" % (absf(player.vehicle.speed) * 3.6)
-		if player.vehicle.fork_max > 1.0:
-			_gauge.text += "\nGabel %.1f m" % player.vehicle.fork_height
-	_help.text = "" if planning else _help_text(player.vehicle)
+	var orders := _orders_text()
+	if orders != _orders.text:
+		_orders.text = orders
+	_gauge.show_vehicle(null if planning else player.vehicle)
+	_help.visible = not planning
+	_show_help(_help_lines(player.vehicle))
 	if planning:
 		var stock := _game.stock()
 		for good: StringName in _goods:
@@ -104,16 +121,61 @@ func _orders_text() -> String:
 	return text
 
 
-func _help_text(vehicle: Vehicle) -> String:
-	var view := "V  Ich / dritte Person\nTab  Planung von oben   ·   Mausrad  Zoom   ·   F3  Grafik"
+func _show_prompt(text: String) -> void:
+	_prompt.visible = text != ""
+	var parts := text.split("  ", false, 1)
+	if parts.size() == 2:
+		_prompt_key.text = parts[0]
+		_prompt_text.text = parts[1].strip_edges()
+
+
+## [Tasten, was sie tun]
+func _help_lines(vehicle: Vehicle) -> Array:
+	var lines := []
 	if vehicle == null:
-		return "WASD  Gehen   ·   E  Benutzen\n" + view
-	var text := "WASD  Fahren   ·   Leertaste  Bremse\n"
-	if vehicle.has_fork:
-		text += "R / F  Gabel heben / senken\n"
-	if vehicle.fork_max > 1.0:
-		text += "1 2 3  Gabel auf Regalebene\n"
-	return text + "E  Absteigen\n" + view
+		lines = [["WASD", "Gehen"], ["E", "Benutzen"]]
+	else:
+		lines = [["WASD", "Fahren"], ["Leertaste", "Bremse"]]
+		if vehicle.has_fork:
+			lines.append(["R  F", "Gabel heben / senken"])
+		if vehicle.fork_max > 1.0:
+			lines.append(["1  2  3", "Gabel auf Regalebene"])
+		lines.append(["E", "Absteigen"])
+	lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["Mausrad", "Zoom"], ["F3", "Grafik"]])
+	return lines
+
+
+func _show_help(lines: Array) -> void:
+	if lines == _help_shown:
+		return
+	_help_shown = lines
+	for child in _help_rows.get_children():
+		_help_rows.remove_child(child)
+		child.queue_free()
+	for entry: Array in lines:
+		var holder := HBoxContainer.new()
+		holder.alignment = BoxContainer.ALIGNMENT_END
+		_help_rows.add_child(holder)
+		for key: String in (entry[0] as String).split("  "):
+			_key(holder, key, 12)
+		_label(_help_rows, 13).text = entry[1]
+	_help.reset_size()
+
+
+## Tastenkappe
+func _key(parent: Control, text: String, size: int) -> Label:
+	var label := _label(parent, size, HORIZONTAL_ALIGNMENT_CENTER)
+	label.text = text
+	label.custom_minimum_size.x = size * 1.7
+	label.add_theme_color_override("font_color", Color(0.1, 0.11, 0.13))
+	var cap := style(Color(0.93, 0.93, 0.9), 0)
+	cap.set_corner_radius_all(4)
+	cap.content_margin_left = 5
+	cap.content_margin_right = 5
+	cap.border_width_bottom = 2
+	cap.border_color = Color(0.6, 0.6, 0.58)
+	label.add_theme_stylebox_override("normal", cap)
+	return label
 
 
 func _build_plan(root: Control) -> void:
@@ -159,7 +221,7 @@ func _button(parent: Control, text: String, action: Callable, toggles := false) 
 		"pressed": Color(0.62, 0.42, 0.04), "hover_pressed": Color(0.7, 0.48, 0.06),
 	}
 	for state: String in states:
-		button.add_theme_stylebox_override(state, _style(states[state], 5))
+		button.add_theme_stylebox_override(state, style(states[state], 5))
 	button.pressed.connect(action)
 	parent.add_child(button)
 	return button
@@ -167,18 +229,18 @@ func _button(parent: Control, text: String, action: Callable, toggles := false) 
 
 func _panel(parent: Control, preset: Control.LayoutPreset, rect: Rect2) -> PanelContainer:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", _style(PANEL, 10))
+	panel.add_theme_stylebox_override("panel", style(PANEL, 10))
 	parent.add_child(panel)
 	_anchor(panel, preset, rect)
 	return panel
 
 
-func _style(color: Color, margin: float) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.set_corner_radius_all(7)
-	style.set_content_margin_all(margin)
-	return style
+static func style(color: Color, margin: float) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.bg_color = color
+	box.set_corner_radius_all(7)
+	box.set_content_margin_all(margin)
+	return box
 
 
 func _anchor(control: Control, preset: Control.LayoutPreset, rect: Rect2) -> void:

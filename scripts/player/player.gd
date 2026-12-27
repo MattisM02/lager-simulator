@@ -169,7 +169,7 @@ func prompt() -> String:
 			return "F  Absetzen   ·   %s" % vehicle.load_pallet.describe()
 		var pallet := vehicle.pallet_in_reach()
 		if pallet:
-			return "R  Aufnehmen: %s" % pallet.describe()
+			return "R  Aufnehmen   ·   %s" % pallet.describe()
 		if vehicle.empty_stack_in_reach():
 			return "R  Leere Palette aufnehmen"
 		return ""
