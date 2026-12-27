@@ -3,9 +3,10 @@ extends RefCounted
 ## Geräusche aus der Halle, beim ersten Gebrauch ausgerechnet und im Raum abgespielt.
 
 const RATE := 22050
-const LOOPS: Array[StringName] = [&"diesel", &"beep", &"fork", &"freewheel", &"squeal", &"road", &"fan", &"whirr"]
+const LOOPS: Array[StringName] = [&"diesel", &"beep", &"fork", &"freewheel", &"squeal", &"road", &"fan", &"whirr",
+		&"train", &"jet"]
 const ALL: Array[StringName] = [&"crate", &"wood", &"step", &"hiss", &"diesel", &"beep", &"fork", &"freewheel",
-		&"squeal", &"road", &"shutter", &"fan", &"whirr"]
+		&"squeal", &"road", &"shutter", &"fan", &"whirr", &"train", &"jet", &"horn"]
 
 static var _streams := {}
 
@@ -136,6 +137,34 @@ static func _mix(id: StringName) -> PackedFloat32Array:
 			for tone: Array in [[320, 0.2], [326, 0.09], [640, 0.12], [960, 0.05], [1920, 0.03]]:
 				_tone(mix, tone[0], tone[1])
 			return mix
+		&"train":
+			# Güterzug von Weitem: dumpfes Rollen, dazu je Wagen zweimal zwei Schläge am Schienenstoß.
+			var mix := _looped_noise(RATE, 1.7, 0.07)
+			_tone(mix, 41, 0.08)
+			_tone(mix, 58, 0.06)
+			for beat: float in [0.1, 0.22, 0.52, 0.64]:
+				_ring(mix, beat, 96.0, 0.3, 22.0)
+				_ring(mix, beat, 410.0, 0.08, 40.0)
+			return mix
+		&"jet":
+			# Strahltriebwerk: breites Tosen, darüber ein dünnes Pfeifen.
+			var mix := _looped_noise(RATE * 2, 1.0, 0.16)
+			for i in mix.size():
+				mix[i] *= 0.88 + 0.12 * sin(TAU * 3.0 * i / mix.size())
+			for tone: Array in [[178, 0.07], [4300, 0.018], [4306, 0.014]]:
+				_tone(mix, tone[0], tone[1])
+			return mix
+		&"horn":
+			# Schiffshorn: tiefer Ton mit vielen Obertönen, schwillt an und klingt aus.
+			var mix := PackedFloat32Array()
+			mix.resize(int(RATE * 3.2))
+			for i in mix.size():
+				var age := i / float(RATE)
+				var sound := 0.0
+				for over in range(1, 7):
+					sound += sin(TAU * 82.0 * over * age) * 0.34 / over + sin(TAU * 82.7 * over * age) * 0.16 / over
+				mix[i] = sound * smoothstep(0.0, 0.35, age) * (1.0 - smoothstep(2.3, 3.2, age))
+			return _faded(mix)
 		&"shutter":
 			# Lamellen rattern über die Führung, zum Schluss schlägt das Tor an.
 			var mix := _burst(1.95, 0.12, 0.6, 0.4)

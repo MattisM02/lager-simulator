@@ -491,6 +491,20 @@ func test_building_every_site_has_its_own_view() -> void:
 		for mover in view._movers:
 			mover.node.position.x = Landmarks.REACH - 0.1
 		view._process(0.5)
+		if view._noise:
+			var mover := view._movers[0]
+			view._sound(Vector3(5, 2, -40), 0.1)
+			check(view._noise.playing == (mover.pause == 0.0), "%s: Geräusch passt nicht zur Pause" % Site.title())
+			mover.wait = 0.0
+			view._sound(Vector3(5, 2, -40), 0.1)
+			var outside := view._noise.volume_db
+			check(view._noise.playing and view._noise.global_position.is_finite(), "%s bleibt stumm" % Site.title())
+			view._sound(Vector3(5, 2, 0), 0.1)
+			check(view._noise.volume_db < outside - 6.0, "%s ist in der Halle so laut wie draußen" % Site.title())
+		elif site == 1:
+			view._horn_wait = 0.0
+			view._sound(Vector3(5, 2, -40), 0.1)
+			check(view._horn.playing and view._horn_wait >= Landmarks.HORN_PAUSE.x, "Schiff tutet nicht")
 		for mover in view._movers:
 			check(mover.node.position.x == -Landmarks.REACH, "%s: Am Ende der Strecke geht es nicht von vorn los" % Site.title())
 		# Nichts darf in die Nachbarhallen oder auf die Straße ragen.
@@ -2130,6 +2144,10 @@ func test_plan_undo_takes_back_the_last_steps() -> void:
 	planner.place(&"regal", Vector3(16, 0, 8), 0.0)
 	planner.rack_at(Vector3(16, 0, 8)).put(_game._add_pallet([&"aepfel"], Transform3D.IDENTITY), 0)
 	check(not planner.undo() and planner.can_undo(), "volles Regal zurückgenommen")
+	planner.place(&"regal", Vector3(10, 0, 8), 0.0)
+	await physics_frames(2)
+	_press_pad(JOY_BUTTON_X)
+	check(planner.rack_at(Vector3(10, 0, 8)) == null, "X am Gamepad nimmt nichts zurück")
 	_player.rig.toggle_plan()
 	await _frames(5)
 	check(not planner.can_undo(), "Rückgängig gilt noch nach der Planung")

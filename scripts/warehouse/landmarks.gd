@@ -5,6 +5,10 @@ extends Node3D
 
 const SHORE := -140.0
 const REACH := 420.0
+## So weit trägt der Schall von Zug, Flugzeug und Schiffshorn.
+const EARSHOT := 380.0
+## Pause zwischen zwei Signalen des Schiffs in Sekunden.
+const HORN_PAUSE := Vector2(70.0, 140.0)
 const BOXES: Array[Color] = [
 	Color(0.55, 0.09, 0.05), Color(0.04, 0.2, 0.42), Color(0.7, 0.36, 0.04), Color(0.05, 0.32, 0.22),
 	Color(0.5, 0.52, 0.54), Color(0.35, 0.05, 0.14),
@@ -14,6 +18,9 @@ var _geo := Geo.new()
 var _rng := RandomNumberGenerator.new()
 ## Was sich bewegt: {node, speed, pause, wait}. Fährt nach +X und fängt nach der Pause links wieder an.
 var _movers: Array[Dictionary] = []
+var _noise: AudioStreamPlayer3D
+var _horn: AudioStreamPlayer3D
+var _horn_wait := 25.0
 
 
 func _ready() -> void:
@@ -44,6 +51,26 @@ func _process(delta: float) -> void:
 			mover.wait = mover.pause
 		if mover.has("lands"):
 			node.position.y = _glide(node.position.x)
+	var camera := get_viewport().get_camera_3d()
+	if camera:
+		_sound(camera.global_position, delta)
+
+
+func _sound(ear: Vector3, delta: float) -> void:
+	# Durch die Hallenwand kommt nur ein leises Rauschen.
+	var muffle := 0.25 if absf(ear.x) < Hall.EAST and ear.z > Hall.NORTH and ear.y < Hall.HEIGHT else 1.0
+	if _noise:
+		var mover := _movers[0]
+		var front: Vector3 = mover.node.position
+		# Bei langen Zügen und auf der Brücke zählt die Stelle, die dem Ohr am nächsten ist.
+		_noise.global_position = Vector3(ear.x if mover.length == INF else clampf(ear.x, front.x - mover.length, front.x), front.y, front.z)
+		_noise.pitch_scale = 0.8 if mover.has("lands") and front.y < 3.0 else 1.0
+		Noises.set_level(_noise, mover.loud * muffle if mover.wait <= 0.0 else 0.0)
+	if _horn:
+		_horn_wait -= delta
+		if _horn_wait <= 0.0:
+			_horn_wait = _rng.randf_range(HORN_PAUSE.x, HORN_PAUSE.y)
+			Noises.set_level(_horn, 0.55 * muffle)
 
 
 ## Sinkflug bis zum Aufsetzen, danach rollt die Maschine aus.
@@ -67,6 +94,13 @@ func _add_mover(geo: Geo, at: Vector3, speed: float, pause: float) -> Dictionary
 	return mover
 
 
+## Dauergeräusch des ersten Fahrzeugs. length: so weit reicht es hinter dessen Spitze zurück.
+func _add_noise(id: StringName, mover: Dictionary, length: float, loud: float) -> void:
+	mover.length = length
+	mover.loud = loud
+	_noise = Noises.loop(self, id, EARSHOT)
+
+
 func _box_color() -> Material:
 	return Geo.material(BOXES[_rng.randi() % BOXES.size()], 0.7)
 
@@ -85,7 +119,8 @@ func _build_harbour() -> void:
 			_geo.box(_box_color(), Vector3(12.1, 2.55, 2.4), Vector3(x, 1.65 + level * 2.6, SHORE - 6))
 	var ship := Geo.new()
 	_ship(ship)
-	_add_mover(ship, Vector3(-30, 0, SHORE - 64), 1.6, 0.0)
+	var mover := _add_mover(ship, Vector3(-30, 0, SHORE - 64), 1.6, 0.0)
+	_horn = Noises.loop(mover.node, &"horn", EARSHOT)
 
 
 ## Containerbrücke: Portal, Ausleger übers Wasser und Abspannung.
@@ -164,7 +199,7 @@ func _build_railway() -> void:
 		train.box(steel, Vector3(10.0, 0.8, 2.2), Vector3(x, 0.5, 0))
 		if _rng.randf() < 0.85:
 			train.box(_box_color(), Vector3(12.2, 2.7, 2.5), Vector3(x, 2.7, 0))
-	_add_mover(train, Vector3(60, HEIGHT, at), 15.0, 12.0)
+	_add_noise(&"train", _add_mover(train, Vector3(60, HEIGHT, at), 15.0, 12.0), 240.0, 0.8)
 
 
 func _build_airport() -> void:
@@ -203,6 +238,7 @@ func _build_airport() -> void:
 	_plane(plane, Transform3D.IDENTITY)
 	var mover := _add_mover(plane, Vector3(-REACH, _glide(-REACH), runway), 52.0, 14.0)
 	mover.lands = true
+	_add_noise(&"jet", mover, 0.0, 0.9)
 	(mover.node as Node3D).rotation_degrees.z = 3.0
 
 
@@ -263,3 +299,5 @@ func _build_bridge() -> void:
 		lorry.box(Geo.material([Color(0.85, 0.86, 0.86), BOXES[(i + 2) % BOXES.size()]][i % 2], 0.6), Vector3(12.6, 2.9, 2.5), Vector3(-1.2, 2.4, 0))
 		lorry.box(road, Vector3(14, 0.7, 2.1), Vector3(-0.5, 0.6, 0))
 		_add_mover(lorry, Vector3(-REACH + i * 93.0, DECK + 0.1, at + 3.5), 21.0, 0.0)
+	# Alle Lkw zusammen ergeben ein gleichmäßiges Rauschen auf ganzer Länge.
+	_add_noise(&"road", _movers[0], INF, 0.35)
