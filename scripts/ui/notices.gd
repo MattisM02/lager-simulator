@@ -80,6 +80,11 @@ func show_milestone(id: StringName, tier: int) -> void:
 			"detail": "", "reward": "+%d %% Erlös" % roundi(Progress.TIER_BONUS * 100.0)})
 
 
+func show_rush(order: Order) -> void:
+	_queue({"glyph": &"antrieb", "number": "", "caption": "Eilauftrag", "title": "Auftrag #%d zu WA %d" % [order.number, order.lane + 1],
+			"detail": "Verlade ihn selbst, bevor die Zeit abläuft.", "reward": "×2"})
+
+
 func _add_toast(text: String) -> void:
 	var toast := Ui.panel(self, Ui.glass(9))
 	toast.size_flags_horizontal = SIZE_SHRINK_CENTER

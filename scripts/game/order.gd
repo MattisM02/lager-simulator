@@ -17,6 +17,8 @@ var work := 0.0
 var helper := -1
 ## So viele richtige Kisten hat man dafür schon von Hand gepackt; jede zählt nur einmal.
 var gripped := 0
+## Eilauftrag: So viele Sekunden zahlt der Kunde noch doppelt, wenn man selbst verlädt. 0 = normal.
+var rush := 0.0
 
 
 static func random(order_number: int, rng: RandomNumberGenerator) -> Order:
@@ -41,6 +43,11 @@ func is_express() -> bool:
 	return lane == Hall.EXPRESS_LANE
 
 
+func rush_clock() -> String:
+	var left := ceili(rush)
+	return "%d:%02d" % [left / 60, left % 60]
+
+
 func crates() -> int:
 	var result := 0
 	for amount: int in lines.values():
@@ -48,17 +55,16 @@ func crates() -> int:
 	return result
 
 
-## Der Auftrag, zu dem die Palette am besten passt; ohne Palette der älteste. Oder null.
+## Der Auftrag, zu dem die Palette am besten passt; ohne Palette der eilige oder der älteste. Oder null.
 static func best_for(orders: Array[Order], pallet: Pallet) -> Order:
 	var best: Order = null
 	var least := INF
 	for order in orders:
-		var wrong := order.crates_off(pallet)
+		# Bei Gleichstand gewinnt der eilige.
+		var wrong := (order.crates_off(pallet) if pallet else 0) - (0.5 if order.rush > 0.0 else 0.0)
 		if wrong < least:
 			least = wrong
 			best = order
-		if pallet == null:
-			break
 	return best
 
 

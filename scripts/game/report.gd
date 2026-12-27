@@ -67,6 +67,11 @@ static func packing(game: Game) -> int:
 static func advice(game: Game, stock: Dictionary, shelves: Vector2i, arrivals: Vector2i) -> Dictionary:
 	var inbound_spot := (Hall.inbound_slot(0) + Hall.inbound_slot(INBOUND_SLOTS - 1)) / 2.0
 	var crowded := {"urgent": true, "action": &"show", "button": "Zeigen", "at": inbound_spot, "wide": 14.0}
+	var hurried := game.rush_order()
+	if hurried:
+		var gate := Hall.outbound_lane(hurried.lane).get_center()
+		return {"text": "Auftrag #%d eilt: doppelter Lohn" % hurried.number, "urgent": true, "action": &"show", "button": "Zeigen",
+				"at": Vector3(gate.x, 0, gate.y), "wide": 8.0}
 	for order in game.orders:
 		for good: StringName in order.lines:
 			if stock.get(good, 0) < order.lines[good] and not game.is_on_the_way(good):

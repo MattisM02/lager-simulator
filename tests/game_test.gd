@@ -1925,6 +1925,47 @@ func test_whole_truck_signals_and_shuts_its_door() -> void:
 	check(not truck._brakes.visible and not truck._backing.visible and not truck._blinkers[0][0].visible, "Am Tor brennt noch Licht")
 
 
+func test_delivery_rush_pays_double_by_hand() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	_game._rush_timer = 0.0
+	await _frames(5)
+	check(_game.rush_order() == null, "Eilt schon vor dem ersten Verladen")
+	_game.progress.stats[&"shipped"] = 2
+	_game.progress.level = 5
+	_game.progress.owned[&"personal"] = 4
+	for order in _game.orders:
+		order.lines = {&"aepfel": 1}
+	_game._rush_timer = 0.0
+	await _frames(30)
+	var hurried := _game.rush_order()
+	check(hurried != null, "Kein Eilauftrag")
+	if hurried == null:
+		return
+	check(hurried == _game.orders.back() and _game.reward_for(hurried, true) == 2 * _game.reward_for(hurried), "Zahlt nicht doppelt")
+	check(_game._rush_sign.visible, "Tafel über dem Tor fehlt")
+	var card := hud._orders.cards()[0]
+	check(card.number == hurried.number and "EILT" in card._worker.text, "Karte steht nicht oben: %s" % card._worker.text)
+	check(Order.best_for(_game.orders, null) == hurried, "Wegweiser führt nicht zum eiligen")
+	await _frames(120)
+	check(hurried.helper < 0, "Personal schnappt sich den Eilauftrag")
+	check(_game.orders[0].helper >= 0, "Personal lässt den anderen liegen")
+	check("eilt" in Report.advice(_game, {}, Vector2i(1, 4), Vector2i(1, 12)).text, "Planung nennt den Eilauftrag nicht")
+	# Abgelaufen: normaler Auftrag, das Personal darf wieder.
+	hurried.rush = 0.05
+	await _frames(60)
+	check(_game.rush_order() == null and not _game._rush_sign.visible, "Eilt nach Ablauf weiter")
+	check(hurried.helper >= 0 and hurried in _game.orders, "Bleibt nach Ablauf liegen")
+	# Von Hand verladen: doppelter Lohn.
+	hurried.rush = 60.0
+	hurried.helper = -1
+	var wanted := _game.reward_for(hurried, true)
+	var money := _game.money
+	_game.progress.goal = Progress.GOALS.size()
+	_game._settle_order(hurried, Vector3.ZERO, true)
+	check(_game.money == money + wanted and _game.rush_order() == null, "Falsch bezahlt: %d statt %d" % [_game.money - money, wanted])
+
+
 func test_hud_milestones_pay_and_never_end() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")

@@ -5,6 +5,8 @@ extends Node3D
 signal message(text: String)
 ## Eine richtige Kiste von Hand gepackt, die wievielte in Folge.
 signal gripped(chain: int)
+## Ein Auftrag wurde zum Eilauftrag.
+signal rushed(order: Order)
 ## Eine frische Palette von Hand eingelagert.
 signal stored(precise: bool)
 ## Ein Auftrag wurde bezahlt; `at` ist der Ort der Palette im Lager.
@@ -16,6 +18,10 @@ const EVERYTHING := 0xFFFFF
 const QUALITY_NAMES: Array[String] = ["Hoch", "Mittel", "Niedrig"]
 
 const START_MONEY := 1500
+## Eilaufträge: Dauer, Lohn und wie viele Sekunden dazwischen liegen (mindestens, höchstens).
+const RUSH_TIME := 150.0
+const RUSH_FACTOR := 2.0
+const RUSH_PAUSE := Vector2(90.0, 170.0)
 const ORDER_INTERVAL := 45.0
 const MAX_ORDERS := 4
 ## Alle so viele Sekunden rechnet die zweite Halle ab.
@@ -53,6 +59,8 @@ var warm_up := false
 
 var _order_count := 0
 var _order_timer := ORDER_INTERVAL
+var _rush_timer := RUSH_PAUSE.x
+var _rush_sign := RushSign.new()
 var _display_timer := 0.0
 ## Stellplatz im Wareneingang -> Ware, die dorthin unterwegs ist.
 var _reserved := {}
@@ -102,6 +110,7 @@ func _ready() -> void:
 	add_child(_wing)
 	marks = PlanMarks.new(self)
 	add_child(marks)
+	add_child(_rush_sign)
 	add_child(Traffic.new())
 	add_child(Pad.new($Player))
 	add_child(Crew.new())
@@ -204,6 +213,7 @@ func _process(delta: float) -> void:
 		_save_timer = SAVE_INTERVAL
 		if _keeps_save():
 			save_game()
+	_run_rush(delta)
 	_order_timer -= delta
 	if _order_timer <= 0.0:
 		_order_timer = progress.order_interval()
@@ -400,7 +410,8 @@ func delivery_price(good: StringName) -> int:
 
 ## Was dieser Auftrag jetzt einbringt. Mit Serie, wenn man ihn selbst verlädt.
 func reward_for(order: Order, by_hand := false) -> int:
-	return roundi(order.reward * progress.income_factor() * (progress.streak_factor() if by_hand else 1.0))
+	return roundi(order.reward * progress.income_factor() * (progress.streak_factor() if by_hand else 1.0)
+			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0))
 
 
 func buy_upgrade(id: StringName) -> bool:
@@ -493,13 +504,19 @@ func _let_staff_work(delta: float) -> void:
 	if progress.count(&"einkaeufer"):
 		_restock(left)
 	var free := range(staff)
+	# Den eiligen packt man selbst; das Personal lässt seine Ware stehen.
+	var hurried := rush_order()
+	if hurried:
+		_take(hurried, left)
 	for order in orders:
+		if order == hurried:
+			continue
 		if order.helper >= 0 and _take(order, left):
 			free.erase(order.helper)
 		else:
 			order.helper = -1
 	for order in orders:
-		if order.helper < 0 and not free.is_empty() and _take(order, left):
+		if order != hurried and order.helper < 0 and not free.is_empty() and _take(order, left):
 			order.helper = free.pop_front()
 	var finished: Array[Order] = []
 	for order in orders:
@@ -566,6 +583,8 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 	if by_hand:
 		progress.extend_streak()
 	var amount := reward_for(order, by_hand)
+	if by_hand and order.rush > 0.0:
+		Confetti.rain(self, at + Vector3.UP * 4.5, 6.0, 140)
 	orders.erase(order)
 	money += amount
 	report.note(amount, order.lane)
@@ -573,9 +592,52 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 	paid.emit(amount, at, by_hand)
 	show_amount(amount, at)
 	if by_hand:
-		message.emit("Auftrag #%d verladen: +%d €" % [order.number, amount])
+		message.emit(("Eilauftrag #%d geschafft, doppelter Lohn: +%s" if order.rush > 0.0 else "Auftrag #%d verladen: +%s") % [order.number, Ui.euro(amount)])
 	if orders.is_empty():
 		_order_timer = minf(_order_timer, 3.0)
+
+
+func rush_order() -> Order:
+	for order in orders:
+		if order.rush > 0.0:
+			return order
+	return null
+
+
+## Ab und zu hat es ein Kunde eilig. Läuft die Zeit ab, ist es wieder ein normaler Auftrag.
+func _run_rush(delta: float) -> void:
+	var order := rush_order()
+	if order:
+		order.rush = maxf(order.rush - delta, 0.0)
+		if order.rush == 0.0:
+			message.emit("Auftrag #%d eilt nicht mehr, er zahlt wieder normal." % order.number)
+			order = null
+	else:
+		_rush_timer -= delta
+		if _rush_timer <= 0.0:
+			_rush_timer = rng.randf_range(RUSH_PAUSE.x, RUSH_PAUSE.y)
+			order = _rushable()
+			if order == null:
+				_rush_timer = 5.0
+			else:
+				order.rush = RUSH_TIME
+				order.helper = -1
+				order.work = 0.0
+				rushed.emit(order)
+	_rush_sign.show_order(order, delta)
+
+
+## Der neueste Auftrag, für den alles da ist und an dem noch niemand richtig arbeitet.
+func _rushable() -> Order:
+	# Erst wenn man weiß, wie das Verladen geht.
+	if progress.stat(&"shipped") < 2:
+		return null
+	var there := stock()
+	for i in range(orders.size() - 1, -1, -1):
+		var order := orders[i]
+		if order.work < 0.15 and order.lines.keys().all(func(good: StringName) -> bool: return there.get(good, 0) >= order.lines[good]):
+			return order
+	return null
 
 
 func stock() -> Dictionary:
@@ -716,6 +778,7 @@ func _on_pallet_dropped(pallet: Pallet) -> void:
 		if not Hall.outbound_lane(lane).has_point(at):
 			continue
 		var here := orders.filter(func(order: Order) -> bool: return order.lane == lane)
+		here.sort_custom(func(a: Order, b: Order) -> bool: return a.rush > b.rush)
 		for order: Order in here:
 			if order.matches(pallet):
 				_ship(order, pallet)

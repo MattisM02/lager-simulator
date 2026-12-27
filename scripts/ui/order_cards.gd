@@ -12,6 +12,7 @@ const SLIM := 8.0
 class Card extends PanelContainer:
 	var number := 0
 	var _mine := false
+	var _rush := false
 	var _number: Label
 	var _lane: Label
 	var _payout: Label
@@ -65,9 +66,16 @@ class Card extends PanelContainer:
 
 	func show_order(order: Order, payout: int, pictures: Dictionary, own := {}) -> void:
 		var mine: bool = own.get("order") == order
-		if mine != _mine:
+		var rush := order.rush > 0.0
+		if mine != _mine or rush != _rush:
 			_mine = mine
-			add_theme_stylebox_override("panel", Ui.glass(10, Color(Ui.ACCENT, 0.7)) if mine else Ui.glass(10))
+			_rush = rush
+			var style := Ui.glass(10, Color(Ui.ACCENT, 0.7)) if mine or rush else Ui.glass(10)
+			if rush:
+				style.bg_color = Color(0.2, 0.125, 0.01, 0.92)
+			add_theme_stylebox_override("panel", style)
+			_work.color = Ui.ACCENT if rush else Ui.MONEY
+			_worker.add_theme_color_override("font_color", Ui.ACCENT if rush else Ui.MUTED)
 		number = order.number
 		_number.text = "#%d" % order.number
 		_lane.text = "WA 3 EXPRESS" if order.is_express() else "WA %d" % (order.lane + 1)
@@ -86,12 +94,16 @@ class Card extends PanelContainer:
 				_cells[i].modulate.a = 0.55 if mine and have == wanted else 1.0
 				text.text = "%d/%d %s" % [have, wanted, Goods.title(goods[i])] if mine else "%d× %s" % [wanted, Goods.title(goods[i])]
 				text.add_theme_color_override("font_color", Ui.TEXT if have < wanted else Ui.MONEY if have == wanted else Ui.BAD)
-		_work_row.visible = order.work > 0.0
+		_work_row.visible = order.work > 0.0 or rush
 		var who := Crew.NAMES[order.helper % Crew.NAMES.size()] if order.helper >= 0 else "Personal"
 		_worker.text = ("%s packt" % who).to_upper()
 
-	func show_work(part: float) -> void:
-		_work.show_value(part, _work_row.visible)
+	func show_work(order: Order) -> void:
+		if order.rush > 0.0:
+			_worker.text = "EILT · ×2 · %s" % order.rush_clock()
+			_work.show_value(order.rush / Game.RUSH_TIME, false)
+		else:
+			_work.show_value(order.work, _work_row.visible)
 
 
 var _game: Game
@@ -129,11 +141,17 @@ func cards() -> Array[Card]:
 
 func refresh() -> void:
 	var orders := _game.orders
+	var hurried := _game.rush_order()
+	if hurried:
+		# Der eilige steht oben, auch wenn nicht alle Karten Platz haben.
+		orders = orders.duplicate()
+		orders.erase(hurried)
+		orders.push_front(hurried)
 	var room := get_viewport_rect().size.y - Ui.MARGIN - below
 	var own := Guide.own_work(_game)
 	var now := [room, own.order.number if own else -1, own.get("have")]
 	for order in orders:
-		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate(), order.work > 0.0, order.helper])
+		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.helper])
 	if now != _shown:
 		_shown = now
 		_lay_out(orders, room, own)
@@ -141,7 +159,7 @@ func refresh() -> void:
 		if card.visible:
 			for order in orders:
 				if order.number == card.number:
-					card.show_work(order.work)
+					card.show_work(order)
 
 
 func _lay_out(orders: Array[Order], room: float, own: Dictionary) -> void:
