@@ -284,6 +284,23 @@ func test_building_survives_saving() -> void:
 	other.free()
 
 
+func test_building_a_second_site_keeps_the_stars() -> void:
+	await _start()
+	var progress := _game.progress
+	check(not _game.move_on(), "Umzug am ersten Tag")
+	progress.level = Progress.MOVE_LEVEL
+	progress.site_earned = 500000
+	progress.owned[&"schuhe"] = 3
+	progress.goal = 4
+	check(_game.move_on(), "Umzug nicht möglich")
+	check(progress.stars == 2 and progress.site == 1, "Sterne %d, Standort %d" % [progress.stars, progress.site])
+	check(progress.level == 1 and progress.count(&"schuhe") == 0 and progress.goal == 4, "Neuanfang falsch")
+	check(is_equal_approx(progress.income_factor(), 1.5), "Sterne erhöhen den Erlös nicht")
+	var copy := Progress.new()
+	copy.from_save(progress.to_save())
+	check(copy.stars == 2 and copy.site == 1, "Sterne nicht gespeichert")
+
+
 func test_wrong_pallet_is_not_paid() -> void:
 	await _start()
 	var order := _game.orders[0]

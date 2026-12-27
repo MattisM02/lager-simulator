@@ -23,6 +23,10 @@ const UPGRADES := {
 ## So lange nach einer Verladung zählt die nächste noch zur Serie.
 const STREAK_TIME := 100.0
 const MAX_STREAK := 10
+## Ab dieser Lagerstufe lohnt der Umzug an einen neuen Standort.
+const MOVE_LEVEL := 15
+## Jeder Stern erhöht alle Erlöse dauerhaft um diesen Anteil.
+const STAR_BONUS := 0.25
 const GOALS: Array[Dictionary] = [
 	{"text": "Verlade deinen ersten Auftrag", "stat": &"shipped", "target": 1, "reward": 150},
 	{"text": "Kaufe einen Ausbau", "stat": &"upgrades", "target": 1, "reward": 150},
@@ -36,6 +40,7 @@ const GOALS: Array[Dictionary] = [
 	{"text": "Beschäftige 4 Leute", "stat": &"staff", "target": 4, "reward": 2500},
 	{"text": "Verdiene 50.000 €", "stat": &"earned", "target": 50000, "reward": 5000},
 	{"text": "Verlade 1.000 Kisten", "stat": &"crates", "target": 1000, "reward": 8000},
+	{"text": "Eröffne einen zweiten Standort", "stat": &"site", "target": 1, "reward": 10000},
 	{"text": "Schaffe eine 10er-Serie", "stat": &"best_streak", "target": 10, "reward": 10000},
 	{"text": "Verlade 250 Aufträge", "stat": &"shipped", "target": 250, "reward": 20000},
 	{"text": "Verdiene 1.000.000 €", "stat": &"earned", "target": 1000000, "reward": 100000},
@@ -46,6 +51,10 @@ var level := 1
 var xp := 0
 var owned := {}
 var stats := {&"shipped": 0, &"crates": 0, &"earned": 0, &"best_streak": 0}
+## Wie oft man schon umgezogen ist, die dabei gesammelten Sterne und der Umsatz am jetzigen Ort.
+var site := 0
+var stars := 0
+var site_earned := 0
 var streak := 0
 var streak_left := 0.0
 ## Index des laufenden Ziels.
@@ -87,7 +96,7 @@ func effect(id: StringName, at: int) -> String:
 
 ## Verdienst gegenüber dem Grundpreis eines Auftrags, ohne Serie.
 func income_factor() -> float:
-	return _contracts(count(&"vertraege")) * (1.0 + 0.05 * (level - 1))
+	return _contracts(count(&"vertraege")) * (1.0 + 0.05 * (level - 1)) * (1.0 + STAR_BONUS * stars)
 
 
 func streak_factor() -> float:
@@ -138,6 +147,7 @@ func ship(crates: int, earned: int, by_hand: bool) -> void:
 	stats[&"shipped"] += 1
 	stats[&"crates"] += crates
 	stats[&"earned"] += earned
+	site_earned += earned
 	if by_hand:
 		stats[&"best_streak"] = maxi(stats[&"best_streak"], streak)
 	add_xp(earned)
@@ -168,6 +178,26 @@ func add_xp(amount: int) -> void:
 	changed.emit()
 
 
+## Sterne, die ein Umzug jetzt brächte.
+func stars_ahead() -> int:
+	return floori(sqrt(site_earned / 120000.0))
+
+
+func can_move() -> bool:
+	return level >= MOVE_LEVEL and stars_ahead() > 0
+
+
+## Neuer Standort: Stufe und Ausbauten beginnen von vorn, Sterne, Ziele und Bilanz bleiben.
+func move() -> void:
+	stars += stars_ahead()
+	site += 1
+	site_earned = 0
+	level = 1
+	xp = 0
+	owned.clear()
+	streak = 0
+
+
 func add(id: StringName) -> void:
 	owned[id] = count(id) + 1
 	changed.emit()
@@ -185,6 +215,7 @@ func goal_value() -> int:
 func stat(id: StringName) -> int:
 	match id:
 		&"level": return level
+		&"site": return site
 		&"staff": return count(&"personal")
 		&"upgrades":
 			var total := 0
@@ -205,13 +236,17 @@ func check_goal() -> void:
 
 
 func to_save() -> Dictionary:
-	return {"level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal}
+	return {"level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal,
+		"site": site, "stars": stars, "site_earned": site_earned}
 
 
 func from_save(data: Dictionary) -> void:
 	level = maxi(data.get("level", 1), 1)
 	xp = data.get("xp", 0)
 	goal = data.get("goal", 0)
+	site = data.get("site", 0)
+	stars = data.get("stars", 0)
+	site_earned = data.get("site_earned", 0)
 	owned.clear()
 	for id: StringName in data.get("owned", {}):
 		if UPGRADES.has(id):

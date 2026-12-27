@@ -39,6 +39,8 @@ var _display_timer := 0.0
 var _reserved := {}
 var _save_timer := SAVE_INTERVAL
 var _staff_time := 0.0
+## Gelesener Spielstand, bis _ready ihn übernommen hat.
+var _saved := {}
 
 var _quality := Quality.HIGH
 ## Schaltet bei dauerhaft ruckelndem Bild herunter, bis jemand die Stufe selbst wählt.
@@ -56,8 +58,13 @@ func _ready() -> void:
 	rng.randomize()
 	progress.changed.connect(_apply_upgrades)
 	progress.goal_reached.connect(func(goal: Dictionary) -> void: money += goal.reward)
-	if not (_keeps_save() and load_game()):
+	if _saved.has("racks"):
+		from_save(_saved)
+		_pay_absence(Time.get_unix_time_from_system() - float(_saved.time))
+	else:
+		progress.from_save(_saved.get("progress", {}))
 		_set_up()
+	_saved = {}
 	add_child(Crew.new())
 	set_quality(_quality)
 	_apply_upgrades()
@@ -67,6 +74,10 @@ func _ready() -> void:
 
 ## Das Lager am ersten Tag.
 func _set_up() -> void:
+	money = START_MONEY + 1000 * progress.stars
+	if progress.site > 0:
+		hall.south += Hall.EXTENSION * mini(progress.site, 3)
+		hall.rebuild()
 	for at: Vector3 in [Vector3(-16, 0, 1), Vector3(-13.12, 0, 1), Vector3(-16, 0, 8), Vector3(-13.12, 0, 8)]:
 		add_rack(at, 0.0)
 	var racks := get_tree().get_nodes_in_group("racks").filter(func(rack: Node) -> bool: return is_ancestor_of(rack))
@@ -84,6 +95,11 @@ func _set_up() -> void:
 
 func _enter_tree() -> void:
 	RenderingServer.frame_pre_draw.connect(_skip_outside)
+	# Vor der Halle, die gleich in den Farben des Standorts gebaut wird.
+	if _keeps_save():
+		_saved = read_save()
+	Rack.counter = 0
+	Site.current = _saved.get("progress", {}).get("site", 0)
 
 
 func _exit_tree() -> void:
@@ -313,6 +329,17 @@ func buy_upgrade(id: StringName) -> bool:
 	if not pay(progress.price(id)):
 		return false
 	progress.add(id)
+	return true
+
+
+## Umzug: Das Lager bleibt zurück, am neuen Standort beginnt das Spiel mit den Sternen neu.
+func move_on() -> bool:
+	if not progress.can_move():
+		return false
+	progress.move()
+	if _keeps_save():
+		_write_save({"version": SAVE_VERSION, "time": Time.get_unix_time_from_system(), "progress": progress.to_save()})
+		get_tree().reload_current_scene()
 	return true
 
 
@@ -593,20 +620,25 @@ func from_save(data: Dictionary) -> void:
 	player.carry(data.carried)
 
 
-## Erst daneben schreiben, dann umbenennen: Bricht das Schreiben ab, bleibt der alte Stand heil.
 func save_game() -> void:
+	_write_save(to_save())
+
+
+## Erst daneben schreiben, dann umbenennen: Bricht das Schreiben ab, bleibt der alte Stand heil.
+func _write_save(data: Dictionary) -> void:
 	var fresh := SAVE_PATH + ".neu"
 	var file := FileAccess.open(fresh, FileAccess.WRITE)
-	if file == null or not file.store_var(to_save()):
+	if file == null or not file.store_var(data):
 		push_warning("Spielstand nicht geschrieben: %s" % error_string(FileAccess.get_open_error()))
 		return
 	file.close()
 	DirAccess.rename_absolute(fresh, SAVE_PATH)
 
 
-func load_game() -> bool:
+## Der letzte Spielstand oder leer.
+func read_save() -> Dictionary:
 	if not FileAccess.file_exists(SAVE_PATH):
-		return false
+		return {}
 	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
 	var data: Variant = file.get_var() if file else null
 	if file:
@@ -614,10 +646,8 @@ func load_game() -> bool:
 	if not data is Dictionary or data.get("version") != SAVE_VERSION:
 		# Unlesbar oder aus einer anderen Fassung: beiseitelegen statt überschreiben.
 		DirAccess.rename_absolute(SAVE_PATH, SAVE_PATH + ".alt")
-		return false
-	from_save(data)
-	_pay_absence(Time.get_unix_time_from_system() - float(data.time))
-	return true
+		return {}
+	return data
 
 
 ## In Abwesenheit arbeitet das Personal mit halber Kraft weiter.

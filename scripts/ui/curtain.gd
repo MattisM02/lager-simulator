@@ -24,7 +24,7 @@ func _ready() -> void:
 	rows.alignment = BoxContainer.ALIGNMENT_CENTER
 	rows.set_anchors_preset(Control.PRESET_FULL_RECT)
 	back.add_child(rows)
-	for line in [["NORDHUB", 64, Color.WHITE], ["Das Lager wird vorbereitet …", 18, Color(0.98, 0.7, 0.1)]]:
+	for line in [["NORDHUB", 64, Color.WHITE], ["Standort %d · %s" % [Site.current + 1, Site.title()], 18, Color(0.98, 0.7, 0.1)]]:
 		var label := Label.new()
 		label.text = line[0]
 		label.add_theme_font_size_override("font_size", line[1])
