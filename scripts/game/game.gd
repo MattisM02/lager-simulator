@@ -1026,7 +1026,7 @@ func to_save() -> Dictionary:
 	return {
 		"version": SAVE_VERSION, "time": Time.get_unix_time_from_system(), "money": money,
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
-		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate()]),
+		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
 		"pallets": pallets, "racks": racks, "vehicles": vehicles, "carried": player.carried.duplicate(), "guide": guide_on,
 	}
 
@@ -1045,6 +1045,8 @@ func from_save(data: Dictionary) -> void:
 		order.lane = entry[1]
 		order.reward = entry[2]
 		order.lines = entry[3]
+		# Ältere Spielstände kennen den Eilauftrag noch nicht.
+		order.rush = entry[4] if entry.size() > 4 else 0.0
 		orders.append(order)
 	for entry: Array in data.racks:
 		var rack := add_rack(entry[0].origin, entry[0].basis.get_euler().y)

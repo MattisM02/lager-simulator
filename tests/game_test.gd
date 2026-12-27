@@ -414,6 +414,7 @@ func test_building_survives_saving() -> void:
 	_game._spawn_inbound(&"aepfel", 3)
 	_player.carry([&"aepfel"])
 	await physics_frames(5)
+	_game.orders[0].rush = 80.0
 	var data: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))
 	var stock := _game.stock()
 	stock[&"zitronen"] += Game.DELIVERY_CRATES
@@ -429,6 +430,8 @@ func test_building_survives_saving() -> void:
 	other.from_save(data)
 	await physics_frames(3)
 	check(other.money == money and other.progress.count(&"vertraege") == 1, "Geld oder Ausbau verloren")
+	var hurried := other.rush_order()
+	check(hurried != null and hurried.rush > 70.0 and hurried.rush <= 80.0, "Eilauftrag nach dem Laden weg")
 	check(_racks().size() == 5, "Regale: %d" % _racks().size())
 	check(other.stock() == stock, "Bestand %s statt %s" % [other.stock(), stock])
 	check(other.orders.size() == data.orders.size(), "Aufträge verloren")
@@ -477,6 +480,25 @@ func test_building_a_second_site_keeps_the_stars() -> void:
 	var copy := Progress.new()
 	copy.from_save(progress.to_save())
 	check(copy.stars == 2 and copy.site == 1, "Sterne nicht gespeichert")
+
+
+func test_building_every_site_has_its_own_view() -> void:
+	for site in Site.LIST.size():
+		Site.current = site
+		var view := Landmarks.new()
+		add_child(view)
+		check(view.get_child_count() > 0 or site == 0, "%s hat keine Kulisse" % Site.title())
+		for mover in view._movers:
+			mover.node.position.x = Landmarks.REACH - 0.1
+		view._process(0.5)
+		for mover in view._movers:
+			check(mover.node.position.x == -Landmarks.REACH, "%s: Am Ende der Strecke geht es nicht von vorn los" % Site.title())
+		# Nichts darf in die Nachbarhallen oder auf die Straße ragen.
+		for shown: MeshInstance3D in view.find_children("*", "MeshInstance3D", true, false):
+			var south := (shown.global_transform * shown.get_aabb()).end.z
+			check(south < -114.0, "%s ragt bis z = %.1f" % [Site.title(), south])
+		view.free()
+	Site.current = 0
 
 
 func test_building_lights_change_at_night() -> void:
