@@ -1857,6 +1857,41 @@ func test_whole_upgrade_wall_sells_what_you_look_at() -> void:
 	check(_player.aimed_upgrade() == &"", "Wand aus der Ferne bedient")
 
 
+func test_building_staff_walks_around_each_other() -> void:
+	await _start()
+	var crew: Crew = _game.get_children().filter(func(node: Node) -> bool: return node is Crew)[0]
+	_game.progress.owned[&"personal"] = 8
+	await _frames(20)
+	var one := crew._members[0]
+	var two := crew._members[1]
+	var resting := crew._members.filter(func(member: CrewMember) -> bool: return member.is_resting())
+	check(not resting.is_empty() and resting.all(func(member: CrewMember) -> bool: return member._avatar._cup.visible), "kein Kaffee in der Pause")
+	# Aufeinander zu, auf derselben Linie.
+	var a := Vector3(0, 0, 4)
+	var b := Vector3(0, 0, 10)
+	one.position = a
+	two.position = b
+	one._turn = PI
+	two._turn = 0.0
+	var nearest := INF
+	for i in 120:
+		var way := i / 119.0
+		one.position = a.lerp(b, way) + one._aside
+		two.position = b.lerp(a, way) + two._aside
+		one.dodge([[two.position, two.heading(), true]], crew._grid, 1.0 / 30)
+		two.dodge([[one.position, one.heading(), false]], crew._grid, 1.0 / 30)
+		nearest = minf(nearest, one.position.distance_to(two.position))
+	check(one.position.distance_to(b) < 0.25, "kommt nicht auf den Weg zurück: %s" % one.position)
+	# Im echten Ablauf darf der Seitschritt weder verloren gehen noch sich aufaddieren.
+	var idle: CrewMember = resting[-1]
+	var spot := idle.track()
+	idle._aside = Vector3(0.3, 0, 0)
+	idle.position = spot + idle._aside
+	await _frames(10)
+	check(idle.position.distance_to(spot + idle._aside) < 0.01 and idle._aside.length() < 0.31, "Seitschritt verschiebt den Weg: %s" % (idle.position - spot))
+	check(nearest > 0.5, "laufen ineinander: %.2f m" % nearest)
+
+
 func test_plan_staff_tags_do_not_overlap() -> void:
 	await _start()
 	var crew: Crew = _game.get_children().filter(func(node: Node) -> bool: return node is Crew)[0]

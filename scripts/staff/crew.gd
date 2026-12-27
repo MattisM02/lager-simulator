@@ -89,8 +89,25 @@ func _process(delta: float) -> void:
 				member.rest(_grid.path(member.position, _break_spot(i)))
 		member.work(delta, seconds)
 		member.show_tag(height)
+	_make_room(delta)
 	_show_break(height)
 	_spread_tags(delta)
+
+
+## Wer unterwegs ist, weicht den anderen und der Spielfigur aus.
+func _make_room(delta: float) -> void:
+	var places := _members.map(func(member: CrewMember) -> Vector3: return member.position)
+	for i in _members.size():
+		var member := _members[i]
+		if member.is_resting():
+			continue
+		var others := []
+		for k in _members.size():
+			if k != i:
+				others.append([places[k], _members[k].heading(), i < k])
+		if _game.player.vehicle == null:
+			others.append([to_local(_game.player.global_position), _game.player.rig.yaw, true])
+		member.dodge(others, _grid, delta)
 
 
 ## Stellt die leere Palette für einen Auftrag an die Rampe.

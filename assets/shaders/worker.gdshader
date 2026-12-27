@@ -11,6 +11,8 @@ uniform vec4 cloth : source_color = vec4(0.0);
 uniform vec3 skin = vec3(1.0);
 // Der Helm ist ganz aus einem Stück, auch verblichene Stellen gehören dazu.
 uniform bool shell = false;
+// Kopf unter dem Helm: Die Haare liegen an, sonst stechen sie durch die Schale.
+uniform bool pressed = false;
 // Ausrüstung der Spielfigur, aufgemalt nach der Ruhepose in CUSTOM0 (x quer, y nach hinten, z hoch).
 uniform vec4 shoes : source_color = vec4(0.0);
 uniform vec3 sole : source_color = vec3(0.9);
@@ -25,6 +27,9 @@ varying vec3 rest;
 
 void vertex() {
 	rest = CUSTOM0.xyz + vec3(0.0, 0.0, raise);
+	if (pressed) {
+		VERTEX -= NORMAL * 0.02 * smoothstep(1.70, 1.74, rest.z);
+	}
 }
 
 /** 1 innerhalb von half_width um 0, mit weicher Kante. */

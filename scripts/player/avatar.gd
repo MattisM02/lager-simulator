@@ -30,6 +30,13 @@ var _carry_hands: Array[Node3D] = []
 ## Hände über dem Kopf, und wie lange noch gejubelt wird.
 var _cheer_hands: Array[Node3D] = []
 var _cheer := 0.0
+## Kaffeepause: beide Hände um den Becher, alle paar Sekunden ein Schluck.
+var has_break := false
+const SIP_EVERY := 8.0
+const SIP_TIME := 2.4
+var _cup: Node3D
+var _cup_hands: Array[Node3D] = []
+var _sip := randf() * SIP_EVERY
 ## Körper und Helm, an denen man Ausrüstung und Rang sieht.
 var _body_look: ShaderMaterial
 var _helmet_look: ShaderMaterial
@@ -96,6 +103,28 @@ func hold(lowest: Vector3, right: Vector3) -> void:
 	_carry_hands[1].position = right + Vector3(0.29, 0.08, 0.06)
 
 
+func _hold_cup() -> void:
+	if not _cup:
+		var geo := Geo.new()
+		var tint: Color = [Color(0.93, 0.93, 0.9), Color(0.8, 0.12, 0.08), Color(0.08, 0.25, 0.6), Color(0.95, 0.65, 0.05)].pick_random()
+		geo.cylinder(Geo.paint(tint), 0.034, 0.09, Vector3.ZERO, Vector3.ZERO, 0.04, 16)
+		geo.cylinder(Geo.material(Color(0.12, 0.05, 0.02), 0.3), 0.034, 0.002, Vector3(0, 0.0455, 0))
+		_cup = geo.instance(self)
+		for i in 2:
+			var hand := Node3D.new()
+			add_child(hand)
+			_cup_hands.append(hand)
+	_sip = fmod(_sip + get_process_delta_time(), SIP_EVERY)
+	var up := sin(clampf(_sip / SIP_TIME, 0.0, 1.0) * PI)
+	up = smoothstep(0.0, 0.8, up)
+	var at := Vector3(0, 1.16, -0.33).lerp(Vector3(0, 1.545, -0.2), up)
+	_cup.transform = Transform3D(Basis(Vector3.RIGHT, 0.75 * up), at)
+	_cup.show()
+	for i in 2:
+		_cup_hands[i].position = at + Vector3(-0.045 + 0.09 * i, 0, 0.01)
+	_rig.hands = _cup_hands
+
+
 ## Reißt kurz die Arme hoch. Wer trägt oder fährt, behält die Hände, wo sie sind.
 func cheer() -> void:
 	_cheer = CHEER_TIME
@@ -156,6 +185,7 @@ func _material(look: String, part: String) -> ShaderMaterial:
 	material.set_shader_parameter("colors", load(FOLDER + "%s_%s_color.jpg" % [look, part]))
 	material.set_shader_parameter("bumps", load(FOLDER + "%s_%s_normal.jpg" % [look, part]))
 	material.set_shader_parameter("rough", {"body": 0.82, "head": 0.55, "helmet": 0.35}[part])
+	material.set_shader_parameter("pressed", part == "head" and not outfit.is_empty())
 	if outfit.is_empty() or part == "head":
 		return material
 	material.set_shader_parameter("vest", outfit.helmet if part == "helmet" else outfit.vest)
@@ -175,6 +205,8 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	_rig.feet = []
 	_rig.hands = []
 	_rig.palms_inward = vehicle == null
+	if _cup:
+		_cup.hide()
 	_rig.on_floor = vehicle == null
 	if vehicle:
 		_rig.hands = vehicle.hands
@@ -191,6 +223,8 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 				# Die Fäuste pumpen zweimal nach oben.
 				_cheer_hands[i].position = Vector3(-0.34 + 0.68 * i, 1.93 + 0.1 * absf(sin(_cheer * 5.0)), -0.12)
 			_rig.hands = _cheer_hands
+		elif has_break and speed < 0.2:
+			_hold_cup()
 		if speed > 0.2:
 			clip = "worker/run" if speed > RUN_FROM else "worker/walk"
 			pace = speed / float(_player.get_animation(clip).get_meta("speed"))

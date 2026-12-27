@@ -4,6 +4,10 @@ extends Node3D
 ## So passt der Weg immer zur Rechnung, auch wenn das Bild stockt.
 
 const STROLL := 1.4
+## So viel Abstand halten zwei Leute, Mitte zu Mitte.
+const ROOM := 0.85
+## Schnellster Seitschritt in m/s.
+const SIDESTEP := 1.6
 
 var order: Order
 var nickname := ""
@@ -18,6 +22,8 @@ var _legs := []
 var _shown := 0.0
 var _home := PackedVector3Array()
 var _turn := 0.0
+## So weit weicht sie anderen gerade aus, schon in position enthalten.
+var _aside := Vector3.ZERO
 var _avatar := Avatar.new()
 var _hands: Array[MeshInstance3D] = []
 ## Wohin man in der Pause schaut.
@@ -42,6 +48,7 @@ func _ready() -> void:
 ## stops: [[Ort, Blickpunkt, Kisten danach in der Hand, Ware, Kisten danach auf der Palette], …]
 func start(task: Order, stops: Array, grid: WalkGrid, seconds: float) -> void:
 	order = task
+	_aside = Vector3.ZERO
 	_shown = task.work
 	_home.clear()
 	var trips := []
@@ -75,8 +82,14 @@ func start(task: Order, stops: Array, grid: WalkGrid, seconds: float) -> void:
 		_legs.append([share, way[-1], way[-1], held, good, stops[i][1], packed])
 
 
+## Blickrichtung um die Hochachse.
+func heading() -> float:
+	return _turn
+
+
 func rest(way: PackedVector3Array) -> void:
 	order = null
+	_aside = Vector3.ZERO
 	_legs.clear()
 	_home = way
 
@@ -90,7 +103,41 @@ func is_resting() -> bool:
 	return order == null and _home.size() <= 1
 
 
+## Der Platz auf dem Weg, ohne Ausweichen.
+func track() -> Vector3:
+	return position - _aside
+
+
+## Tritt zur Seite, statt durch andere hindurchzugehen: Wer zu nah ist, schiebt weg, danach geht es
+## zurück auf den Weg. others: [Ort, Blickrichtung, eigene Nummer kleiner?]
+func dodge(others: Array, grid: WalkGrid, delta: float) -> void:
+	var at := track()
+	var right := Vector3.RIGHT.rotated(Vector3.UP, _turn)
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, _turn)
+	var push := Vector3.ZERO
+	for other: Array in others:
+		var gap: Vector3 = position - other[0]
+		gap.y = 0.0
+		var oncoming := cos(angle_difference(_turn, other[1])) < -0.3
+		var lateral := gap.dot(right)
+		if oncoming:
+			# Entgegenkommende sieht man früh, und beide gehen rechts vorbei.
+			var close := ROOM - Vector2(lateral, gap.dot(ahead) * 0.35).length()
+			if close > 0.0:
+				push += right * close * (1.0 if lateral > -0.25 else -1.0)
+		elif gap.length() < ROOM:
+			var away := gap.normalized() if gap.length() > 0.05 else right * (1.0 if other[2] else -1.0)
+			push += away * (ROOM - gap.length())
+	var goal := (_aside + push * minf(10.0 * delta, 0.5)).limit_length(ROOM) * exp(-1.5 * delta)
+	# In Regale und Wände weicht niemand aus.
+	if grid.is_free(at) and not grid.is_free(at + goal):
+		goal = Vector3.ZERO
+	_aside = _aside.move_toward(goal, SIDESTEP * delta)
+	position = at + _aside
+
+
 func work(delta: float, seconds: float) -> void:
+	position = track()
 	var before := position
 	var held := 0
 	var good := &""
@@ -116,6 +163,8 @@ func work(delta: float, seconds: float) -> void:
 		if position.is_equal_approx(_home[1]):
 			_home.remove_at(0)
 	var step := position - before
+	# Der Seitschritt gehört wieder dazu, siehe track().
+	position += _aside
 	var speed := step.length() / maxf(delta, 0.001)
 	if speed > 0.2:
 		_turn = atan2(-step.x, -step.z)
@@ -128,6 +177,7 @@ func work(delta: float, seconds: float) -> void:
 		_hands[i].visible = i < held
 		if i < held:
 			_hands[i].mesh = Goods.crate_mesh(good)
+	_avatar.has_break = is_resting()
 	_avatar.update(null, minf(speed, 5.0), held > 0, 0.0, false)
 
 
