@@ -195,10 +195,48 @@ func extend_hall() -> bool:
 		return false
 	if not pay(EXTENSION_PRICE):
 		return false
+	var before := hall.south
 	hall.extend_south()
 	set_quality(_quality)
+	_lay_floor(before, hall.south)
 	message.emit("Halle um 10 m erweitert.")
 	return true
+
+
+## Der neue Hallenteil: Erst liegt dort noch Rasen, dann läuft eine helle Kante nach Süden und
+## gibt den fertigen Boden frei. In der Planung gleitet die Ansicht vorher dorthin.
+func _lay_floor(from: float, to: float) -> void:
+	const TIME := 1.2
+	const FLIGHT := 0.6
+	var lawn := MeshInstance3D.new()
+	lawn.name = "Lawn"
+	var strip := PlaneMesh.new()
+	strip.size = Vector2(Hall.EAST - Hall.WEST, 1.0)
+	lawn.mesh = strip
+	lawn.material_override = ($Ground/Mesh as MeshInstance3D).mesh.surface_get_material(0)
+	var edge := MeshInstance3D.new()
+	var beam := BoxMesh.new()
+	beam.size = Vector3(Hall.EAST - Hall.WEST, 0.05, 0.16)
+	edge.mesh = beam
+	edge.material_override = Geo.material(Color(1.0, 0.75, 0.2), 0.5, 0.0, 3.0)
+	for part: MeshInstance3D in [lawn, edge]:
+		part.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(lawn)
+	lawn.add_child(edge)
+	edge.top_level = true
+	var middle := (Hall.EAST + Hall.WEST) / 2
+	var move := func(z: float) -> void:
+		lawn.scale.z = maxf(to - z, 0.001)
+		lawn.position = Vector3(middle, 0.03, (z + to) / 2)
+		edge.global_position = Vector3(middle, 0.04, z)
+	move.call(from)
+	var tween := lawn.create_tween()
+	if player.rig.is_plan():
+		# So weit nach Süden, dass der neue Teil über der Bedienleiste liegt.
+		tween.tween_property(player.rig, "plan_focus:z", to - 3.0, FLIGHT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_method(move, from, to, TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(lawn.queue_free)
 
 
 static func delivery_price(good: StringName) -> int:

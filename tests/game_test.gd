@@ -413,6 +413,7 @@ func test_hall_grows() -> void:
 	await _hold([KEY_W], 90)
 	check(_player.global_position.z > 14.0, "alte Südwand steht noch: %s" % _player.global_position)
 	check(not _game.extend_hall(), "Erweiterung ohne Geld")
+	check(not _game.has_node("Lawn"), "auf dem neuen Hallenboden liegt noch Rasen")
 
 
 func test_delivery_arrives() -> void:
