@@ -8,29 +8,40 @@ const ITEMS := {
 	&"bt": {"name": "BT", "price": 1500, "size": Vector3(0.9, 1.6, 2.6)},
 	&"stapler": {"name": "Gabelstapler", "price": 4000, "size": Vector3(1.2, 2.0, 3.2)},
 }
+const GOOD := Color(0.2, 0.9, 0.4)
+const BAD := Color(0.95, 0.16, 0.1)
 
 ## Name aus ITEMS, &"abriss" oder leer.
 var tool := &""
 
 var _yaw := 0.0
-var _ghost: MeshInstance3D
-var _good := StandardMaterial3D.new()
-var _bad := StandardMaterial3D.new()
+var _ghost := Node3D.new()
+var _floor := MeshInstance3D.new()
+var _hologram := ShaderMaterial.new()
+var _marking := ShaderMaterial.new()
+var _doom := ShaderMaterial.new()
+## Regal, das ein Klick mit dem Abrisswerkzeug träfe.
+var _doomed: Rack
 
 @onready var _game: Game = get_parent()
 
 
 func _ready() -> void:
-	_ghost = MeshInstance3D.new()
 	_ghost.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ghost.visible = false
 	add_child(_ghost)
-	for material: StandardMaterial3D in [_good, _bad]:
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_good.albedo_color = Color(0.2, 0.9, 0.4, 0.45)
-	_bad.albedo_color = Color(0.95, 0.2, 0.15, 0.45)
+	_hologram.shader = load("res://assets/shaders/hologram.gdshader")
+	_doom.shader = _hologram.shader
+	_doom.set_shader_parameter("tint", BAD)
+	_marking.shader = load("res://assets/shaders/placement.gdshader")
+	_marking.set_shader_parameter("grid", GRID)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(10, 10)
+	_floor.mesh = plane
+	_floor.material_override = _marking
+	_floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_floor.top_level = true
+	_ghost.add_child(_floor)
 
 
 func is_active() -> bool:
@@ -39,19 +50,46 @@ func is_active() -> bool:
 
 func select(item: StringName) -> void:
 	tool = &"" if tool == item else item
-	if ITEMS.has(tool):
-		if tool == &"regal":
-			_ghost.mesh = Rack.model()
-		else:
-			var box := BoxMesh.new()
-			box.size = ITEMS[tool].size
-			_ghost.mesh = box
+	if not ITEMS.has(tool):
+		return
+	for old in _ghost.get_children():
+		if old != _floor:
+			old.free()
+	if tool == &"regal":
+		_show_model(Rack.model(), Transform3D.IDENTITY)
+	else:
+		# Fahrzeug nur kurz bauen und seine Netze übernehmen, damit nichts davon mitfährt.
+		var vehicle := _new_vehicle(tool)
+		vehicle.process_mode = Node.PROCESS_MODE_DISABLED
+		_ghost.add_child(vehicle)
+		var back := vehicle.global_transform.affine_inverse()
+		for part: MeshInstance3D in vehicle.find_children("*", "MeshInstance3D", true, false):
+			if part.is_visible_in_tree():
+				_show_model(part.mesh, back * part.global_transform)
+		vehicle.free()
+	var size: Vector3 = ITEMS[tool].size
+	_marking.set_shader_parameter("footprint", Vector2(size.x, size.z))
+	_marking.set_shader_parameter("arrow", tool != &"regal")
+
+
+func _show_model(mesh: Mesh, at: Transform3D) -> void:
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.transform = at
+	part.material_override = _hologram
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ghost.add_child(part)
+
+
+func _new_vehicle(item: StringName) -> Vehicle:
+	return PalletJack.new() if item == &"bt" else Forklift.new()
 
 
 func _process(delta: float) -> void:
 	if not is_active():
 		tool = &""
 		_ghost.visible = false
+		_mark_doomed(null)
 		return
 	var rig := _game.player.rig
 	rig.pan(Input.get_vector("move_left", "move_right", "move_forward", "move_back"), delta, _game.hall.floor_rect())
@@ -59,9 +97,23 @@ func _process(delta: float) -> void:
 	_ghost.visible = ITEMS.has(tool)
 	if _ghost.visible:
 		var at := snapped_position(mouse_on_floor())
-		var lift := 0.0 if tool == &"regal" else (ITEMS[tool].size as Vector3).y / 2.0
-		_ghost.global_transform = Transform3D(Basis(Vector3.UP, _yaw), at + Vector3.UP * lift)
-		_ghost.material_override = _good if can_place(tool, at, _yaw) else _bad
+		_ghost.global_transform = Transform3D(Basis(Vector3.UP, _yaw), at)
+		_floor.global_transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.03)
+		var tint := GOOD if can_place(tool, at, _yaw) else BAD
+		_hologram.set_shader_parameter("tint", tint)
+		_marking.set_shader_parameter("tint", tint)
+		_marking.set_shader_parameter("turn", _yaw)
+	_mark_doomed(rack_at(mouse_on_floor()) if tool == &"abriss" else null)
+
+
+func _mark_doomed(rack: Rack) -> void:
+	if rack == _doomed:
+		return
+	for each: Variant in [_doomed, rack]:
+		if is_instance_valid(each):
+			for part: MeshInstance3D in (each as Rack).find_children("*", "MeshInstance3D", true, false):
+				part.material_overlay = _doom if each == rack else null
+	_doomed = rack
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -132,23 +184,27 @@ func place(item: StringName, at: Vector3, yaw: float) -> bool:
 	match item:
 		&"regal":
 			_game.add_rack(at, yaw)
-		&"bt":
-			_game.add_vehicle(PalletJack.new(), at, yaw)
-		&"stapler":
-			_game.add_vehicle(Forklift.new(), at, yaw)
+		_:
+			_game.add_vehicle(_new_vehicle(item), at, yaw)
 	return true
 
 
-func demolish(at: Vector3) -> bool:
+func rack_at(at: Vector3) -> Rack:
 	for rack: Rack in get_tree().get_nodes_in_group("racks"):
 		var local := rack.to_local(at)
-		if absf(local.x) > Rack.LENGTH / 2 or absf(local.z) > 0.7:
-			continue
-		if not rack.is_empty():
-			_game.message.emit("Erst das Regal leer räumen.")
-			return false
-		rack.queue_free()
-		_game.money += Rack.PRICE / 2
-		_game.message.emit("Regal verkauft: +%d €" % (Rack.PRICE / 2))
-		return true
-	return false
+		if absf(local.x) <= Rack.LENGTH / 2 and absf(local.z) <= 0.7:
+			return rack
+	return null
+
+
+func demolish(at: Vector3) -> bool:
+	var rack := rack_at(at)
+	if rack == null:
+		return false
+	if not rack.is_empty():
+		_game.message.emit("Erst das Regal leer räumen.")
+		return false
+	rack.queue_free()
+	_game.money += Rack.PRICE / 2
+	_game.message.emit("Regal verkauft: +%d €" % (Rack.PRICE / 2))
+	return true

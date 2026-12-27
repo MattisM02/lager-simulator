@@ -269,6 +269,29 @@ func test_pallet_draws_every_crate() -> void:
 	check(not pallet._far_crates.visible and not pallet._shadow.visible, "leere Palette: in der Ferne oder im Schatten noch Kisten")
 
 
+func test_plan_preview_shows_the_real_thing() -> void:
+	await _start()
+	var planner: Planner = _game.get_node("Planner")
+	var vehicles := _game.find_children("*", "Vehicle", true, false).size()
+	_player.rig.toggle_plan()
+	for item: StringName in Planner.ITEMS:
+		planner.select(item)
+		await physics_frames(2)
+		var bounds := AABB()
+		for part: Node in planner._ghost.get_children():
+			if part != planner._floor:
+				bounds = bounds.merge((part as MeshInstance3D).transform * (part as MeshInstance3D).mesh.get_aabb())
+		check(planner._ghost.visible, "keine Vorschau für %s" % item)
+		check(bounds.size.y > 1.0 and bounds.size.length() < 9.0, "Vorschau für %s ist %s groß" % [item, bounds.size])
+	check(_game.find_children("*", "Vehicle", true, false).size() == vehicles, "Vorschau lässt Fahrzeuge zurück")
+	var rack: Rack = get_tree().get_first_node_in_group("racks")
+	planner._mark_doomed(rack)
+	var part: MeshInstance3D = rack.find_children("*", "MeshInstance3D", true, false)[0]
+	check(part.material_overlay != null, "Regal zum Abreißen nicht markiert")
+	planner._mark_doomed(null)
+	check(part.material_overlay == null, "Regal bleibt markiert")
+
+
 func test_hall_fades_without_popping() -> void:
 	await _start()
 	var rig := WorkerRig.new()
