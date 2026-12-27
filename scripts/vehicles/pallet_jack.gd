@@ -1,6 +1,7 @@
 class_name PalletJack
 extends Vehicle
-## BT: Niederhubwagen mit Standplattform. Haube und Antrieb vorn, Gabel hinter dem Fahrer.
+## BT: Niederhubwagen mit Standplattform. Gelbe Haube auf grauer Schürze vorn, dahinter der Stand
+## mit Lehne und Schutzbügel, Gabel hinter dem Fahrer.
 
 var _wheel: Node3D
 var _list: Label3D
@@ -33,14 +34,15 @@ func _build() -> void:
 
 	var yellow := Geo.paint(Color(1.0, 0.64, 0.02))
 	var dark := Geo.material(Color(0.13, 0.15, 0.18), 0.6)
+	var grey := Geo.paint(Color(0.36, 0.37, 0.39))
 	var steel := Geo.textured("paint", Color(0.7, 0.71, 0.73), 1.5, 0.7, 0.85)
 	var red := Geo.material(Color(0.75, 0.05, 0.04), 0.45)
 	var rubber := Geo.material(Color(0.04, 0.04, 0.045), 0.9)
 	var hull := Geo.new()
-	hull.hull(yellow, [Vector2(-1.03, 0.25), Vector2(-1.085, 0.36), Vector2(-1.055, 0.68), Vector2(-0.93, 0.81), Vector2(-0.52, 0.81),
-			Vector2(-0.48, 0.76), Vector2(-0.48, 0.25)], 0.76, Vector3.ZERO, 0.06, 0.09)
-	hull.hull(dark, [Vector2(-1.06, 0.06), Vector2(-1.12, 0.12), Vector2(-1.12, 0.22), Vector2(-1.06, 0.28), Vector2(-0.44, 0.28),
-			Vector2(-0.44, 0.06)], 0.8, Vector3.ZERO, 0.03, 0.06)
+	hull.hull(yellow, [Vector2(-1.06, 0.35), Vector2(-1.09, 0.4), Vector2(-1.065, 0.7), Vector2(-0.97, 0.81), Vector2(-0.52, 0.81),
+			Vector2(-0.48, 0.76), Vector2(-0.48, 0.35)], 0.76, Vector3.ZERO, 0.06, 0.09)
+	hull.hull(grey, [Vector2(-1.07, 0.04), Vector2(-1.13, 0.1), Vector2(-1.13, 0.31), Vector2(-1.09, 0.37), Vector2(-0.44, 0.37),
+			Vector2(-0.44, 0.04)], 0.8, Vector3.ZERO, 0.03, 0.1)
 	hull.box(dark, Vector3(0.6, 0.03, 0.34), Vector3(0, 0.81, -0.8), Vector3.ZERO, 0.01)
 	# Not-Halt, Schlüssel, Ladeanzeige, Rand der Ablage
 	hull.box(yellow, Vector3(0.08, 0.025, 0.08), Vector3(0.24, 0.825, -0.6), Vector3.ZERO, 0.008)
@@ -56,8 +58,18 @@ func _build() -> void:
 	hull.box(dark, Vector3(0.6, 0.05, 0.015), Vector3(0, 0.835, -0.965), Vector3.ZERO, 0.006)
 	hull.box(dark, Vector3(0.76, 0.1, 0.5), Vector3(0, 0.11, -0.22), Vector3.ZERO, 0.02)
 	# Rückenlehne
-	hull.box(yellow, Vector3(0.76, 0.7, 0.07), Vector3(0, 0.45, 0.16), Vector3.ZERO, 0.03)
-	hull.box(dark, Vector3(0.4, 0.42, 0.09), Vector3(0, 1.0, 0.14), Vector3(6, 0, 0), 0.04)
+	hull.box(grey, Vector3(0.78, 0.8, 0.07), Vector3(0, 0.46, 0.16), Vector3.ZERO, 0.03)
+	for side: float in [-1.0, 1.0]:
+		# Seitenwangen, die den Stand hinten einfassen
+		hull.hull(grey, [Vector2(-0.02, 0.06), Vector2(-0.02, 0.42), Vector2(0.06, 0.84), Vector2(0.1, 0.88), Vector2(0.19, 0.88), Vector2(0.19, 0.06)],
+				0.13, Vector3(side * 0.325, 0, 0), 0.02, 0.02)
+		hull.rod(grey, 0.019, Vector3(side * 0.31, 0.84, 0.15), Vector3(side * 0.29, 1.4, 0.17))
+		hull.rod(grey, 0.019, Vector3(side * 0.29, 1.4, 0.17), Vector3(side * 0.22, 1.48, 0.172))
+	hull.rod(grey, 0.019, Vector3(-0.225, 1.48, 0.172), Vector3(0.225, 1.48, 0.172))
+	# Lehne: unten breites Polster, oben schmaler, dahinter der Schild im Bügel
+	hull.box(dark, Vector3(0.44, 0.34, 0.08), Vector3(0, 0.84, 0.1), Vector3(4, 0, 0), 0.035)
+	hull.box(dark, Vector3(0.36, 0.2, 0.1), Vector3(0, 1.1, 0.12), Vector3(8, 0, 0), 0.04)
+	hull.box(grey, Vector3(0.4, 0.42, 0.012), Vector3(0, 1.25, 0.168), Vector3(2, 0, 0), 0.004)
 	# Klemmbrett mit Auftragszettel
 	hull.rod(steel, 0.018, Vector3(0.27, 0.8, -0.95), Vector3(0.27, 1.12, -0.95))
 	hull.box(dark, Vector3(0.26, 0.36, 0.02), Vector3(0.27, 1.2, -0.95), Vector3(-35, 0, 0), 0.005)
@@ -66,7 +78,8 @@ func _build() -> void:
 	_display = _text(Vector3(-0.345, 1.184, -0.974), -25.0, 0.0128, Color(0.75, 1.0, 0.85))
 	hull.box(steel, Vector3(0.14, 0.03, 0.03), Vector3(0.27, 1.335, -1.02), Vector3(-35, 0, 0), 0.006)
 	_details(hull, dark, steel, rubber)
-	hull.rod(dark, 0.045, Vector3(0, 0.78, -0.84), Vector3(0, 1.08, -0.62))
+	# Lenksäule lehnt sich zum Fahrer.
+	hull.hull(dark, [Vector2(-0.96, 0.8), Vector2(-0.9, 0.9), Vector2(-0.7, 1.1), Vector2(-0.61, 1.08), Vector2(-0.68, 0.8)], 0.17, Vector3.ZERO, 0.03, 0.03)
 	hull.cylinder(rubber, 0.13, 0.1, Vector3(0, 0.13, -0.8), Vector3(0, 0, 90))
 	hull.instance(body)
 
@@ -74,23 +87,23 @@ func _build() -> void:
 	_wheel.position = Vector3(0, 1.1, -0.6)
 	_wheel.rotation_degrees.x = 38
 	body.add_child(_wheel)
-	var green := Geo.material(Color(0.02, 0.42, 0.2), 0.45)
+	var teal := Geo.material(Color(0.0, 0.4, 0.42), 0.4)
 	var handle := Geo.new()
 	handle.ring(dark, 0.16, 0.024, Vector3.ZERO)
 	handle.box(dark, Vector3(0.14, 0.05, 0.2), Vector3.ZERO, Vector3.ZERO, 0.02)
 	for side: float in [-1.0, 1.0]:
-		handle.box(green, Vector3(0.065, 0.065, 0.13), Vector3(side * 0.16, 0, 0), Vector3.ZERO, 0.025)
+		handle.box(teal, Vector3(0.065, 0.065, 0.13), Vector3(side * 0.16, 0, 0), Vector3.ZERO, 0.025)
 	handle.instance(_wheel)
 	hands = [_grip(_wheel, Vector3(-0.16, 0.02, 0)), _grip(_wheel, Vector3(0.16, 0.02, 0))]
 
 	var forks := Geo.new()
 	for side: float in [-0.19, 0.19]:
-		forks.box(yellow, Vector3(0.16, 0.05, 1.2), Vector3(side, 0.07, 0.8), Vector3.ZERO, 0.015)
+		forks.box(grey, Vector3(0.16, 0.05, 1.2), Vector3(side, 0.07, 0.8), Vector3.ZERO, 0.015)
 		# Spitze läuft flach aus und ist blank gescheuert.
 		forks.hull(steel, [Vector2(1.38, 0.047), Vector2(1.38, 0.094), Vector2(1.43, 0.09), Vector2(1.5, 0.066), Vector2(1.5, 0.05)],
 				0.158, Vector3(side, 0, 0), 0.004, 0.004)
 		forks.box(steel, Vector3(0.05, 0.003, 1.0), Vector3(side, 0.0955, 0.86))
-	forks.box(yellow, Vector3(0.6, 0.2, 0.06), Vector3(0, 0.15, 0.2), Vector3.ZERO, 0.015)
+	forks.box(grey, Vector3(0.6, 0.2, 0.06), Vector3(0, 0.15, 0.2), Vector3.ZERO, 0.015)
 	forks.instance(fork)
 	Geo.collider(self, Vector3(0.78, 1.0, 1.24), Vector3(0, 0.56, -0.44))
 
@@ -103,9 +116,9 @@ func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> v
 	var tail := Geo.material(Color(0.9, 0.05, 0.03), 0.3, 0.0, 0.8)
 	# Haubenfugen, Lüftungsschlitze, Rammschutz, Scheinwerfer
 	for side: float in [-1.0, 1.0]:
-		hull.box(seam, Vector3(0.004, 0.36, 0.006), Vector3(side * 0.379, 0.5, -0.62))
+		hull.box(seam, Vector3(0.004, 0.34, 0.006), Vector3(side * 0.379, 0.57, -0.62))
 		for i in 6:
-			hull.box(seam, Vector3(0.006, 0.012, 0.2), Vector3(side * 0.379, 0.36 + i * 0.035, -0.82))
+			hull.box(seam, Vector3(0.006, 0.012, 0.2), Vector3(side * 0.379, 0.4 + i * 0.026, -0.82))
 		hull.cylinder(rubber, 0.06, 0.05, Vector3(side * 0.33, 0.06, -0.95), Vector3(0, 0, 90))
 		# Lastrollen unter den Gabeln: Sie bleiben am Boden, wenn die Gabel steigt.
 		for z: float in [1.12, 1.2]:
@@ -117,8 +130,13 @@ func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> v
 		for i in 6:
 			hull.box(warning if i % 2 == 0 else seam, Vector3(0.006, 0.035, 0.077), Vector3(side * 0.381, 0.125, -0.41 + i * 0.077))
 		hull.box(tail, Vector3(0.05, 0.022, 0.008), Vector3(side * 0.32, 0.755, 0.196), Vector3.ZERO, 0.003)
-		hull.sphere(light, 0.035, Vector3(side * 0.24, 0.62, -1.07), Vector3(1.3, 0.8, 0.4))
-	hull.box(rubber, Vector3(0.82, 0.09, 0.05), Vector3(0, 0.2, -1.12), Vector3.ZERO, 0.02)
+		# Schmale Scheinwerfer, die sich an den Ecken nach oben ziehen
+		hull.box(dark, Vector3(0.24, 0.07, 0.03), Vector3(side * 0.2, 0.715, -1.052), Vector3(-30, side * -6, side * 14), 0.012)
+		hull.box(light, Vector3(0.2, 0.036, 0.012), Vector3(side * 0.2, 0.722, -1.066), Vector3(-30, side * -6, side * 14), 0.006)
+	# Plakette für den Akku
+	hull.cylinder(Geo.material(Color(0.86, 0.87, 0.88), 0.5), 0.075, 0.006, Vector3(0.2, 0.56, -1.079), Vector3(94.8, 0, 0), -1.0, 32)
+	Geo.sign_text(body, "Li-Ion", Vector3(0.2, 0.56, -1.0855), 0.055, Color(0.05, 0.05, 0.05), 180.0)
+	Geo.sign_text(body, "NORDHUB", Vector3(-0.15, 0.47, -1.092), 0.06, Color(0.05, 0.05, 0.05), 180.0)
 	for i in 7:
 		hull.box(rubber, Vector3(0.68, 0.012, 0.02), Vector3(0, 0.164, -0.42 + i * 0.065))
 	hull.rod(steel, 0.014, Vector3(-0.3, 0.8, -0.98), Vector3(-0.3, 1.05, -0.98))
@@ -126,8 +144,8 @@ func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> v
 	hull.box(Geo.material(Color(0.02, 0.09, 0.14), 0.25, 0.0, 0.6), Vector3(0.105, 0.14, 0.004), Vector3(-0.3, 1.127, -0.953), Vector3(-25, 0, 0))
 	for side: float in [-1.0, 1.0]:
 		Geo.sign_text(body, "71", Vector3(side * 0.383, 0.62, -0.72), 0.16, Color(0.03, 0.03, 0.03), side * 90.0)
-	Geo.sign_text(body, "NORDHUB", Vector3(0, 0.5, 0.197), 0.1, Color(0.05, 0.05, 0.05))
-	Geo.sign_text(body, "max. 2.000 kg", Vector3(0, 0.4, 0.197), 0.045, Color(0.05, 0.05, 0.05))
+	Geo.sign_text(body, "NORDHUB", Vector3(0, 0.5, 0.197), 0.1, Color(0.85, 0.86, 0.87))
+	Geo.sign_text(body, "max. 2.000 kg", Vector3(0, 0.4, 0.197), 0.045, Color(0.85, 0.86, 0.87))
 
 
 ## Klemmbrett: der Auftrag, der am besten zur Palette passt. Display: was noch fehlt.
