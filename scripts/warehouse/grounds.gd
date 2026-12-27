@@ -29,6 +29,7 @@ var _shade := Geo.new()
 func _ready() -> void:
 	_build_roads()
 	_build_neighbours()
+	_build_flags()
 	_build_cars()
 	_build_trees()
 	_shade.instance(self, "Shade").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -103,6 +104,34 @@ func _build_roads() -> void:
 			geo.box(line, Vector3(0.12, 0.004, 5.2), Vector3(PARKING.position.x + 1.2 + i * 2.7, 0.0, middle.y + side * 14.0))
 	geo.box(concrete, Vector3(0.2, 0.14, PARKING.size.y), Vector3(PARKING.position.x, 0.04, middle.y))
 	geo.instance(self, "Roads").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Drei Firmenfahnen hinter dem Hofzaun, in der Achse des großen Tors.
+func _build_flags() -> void:
+	var metal := Geo.material(Color(0.8, 0.81, 0.82), 0.3, 0.8)
+	var concrete := Geo.textured("concrete", Color(0.7, 0.7, 0.68), 0.5, 1.0, 0.0, true)
+	var cloth := PlaneMesh.new()
+	cloth.orientation = PlaneMesh.FACE_Z
+	cloth.size = Vector2(1.3, 3.4)
+	cloth.subdivide_width = 18
+	cloth.subdivide_depth = 6
+	var geo := Geo.new()
+	for i in 3:
+		var at := Vector3(-4.6 + i * 4.0, 0, Hall.NORTH - 43.0)
+		geo.cylinder(concrete, 0.32, 0.24, at + Vector3(0, 0.08, 0), Vector3.ZERO, -1.0, 20)
+		geo.cylinder(metal, 0.07, 9.0, at + Vector3(0, 4.5, 0), Vector3.ZERO, 0.04, 14)
+		geo.sphere(metal, 0.09, at + Vector3(0, 9.05, 0))
+		geo.rod(metal, 0.018, at + Vector3(0, 8.8, 0), at + Vector3(1.36, 8.8, 0), 8)
+		var flag := MeshInstance3D.new()
+		flag.mesh = cloth
+		flag.position = at + Vector3(0.72, 7.08, 0)
+		flag.extra_cull_margin = 0.4
+		var fabric := ShaderMaterial.new()
+		fabric.shader = load("res://assets/shaders/flag.gdshader")
+		fabric.set_shader_parameter("offset", i * 1.7)
+		flag.material_override = fabric
+		add_child(flag)
+	geo.instance(self, "Flagpoles")
 
 
 func _build_neighbours() -> void:
