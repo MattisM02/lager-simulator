@@ -70,15 +70,13 @@ func _process(delta: float) -> void:
 	if vehicle:
 		exclude.append(vehicle.get_rid())
 	rig.follow(get_global_transform_interpolated().origin + Vector3.UP * _eye, vehicle, exclude, delta)
-	_avatar.visible = not rig.is_first_person()
 
 
 func _physics_process(delta: float) -> void:
 	if vehicle:
 		global_transform = vehicle.body.global_transform * Transform3D(Basis.IDENTITY, vehicle.seat)
-		var pedal := (vehicle as Bicycle).pedal_angle if vehicle is Bicycle else 0.0
 		_avatar.rotation = Vector3.ZERO
-		_avatar.animate(vehicle.pose, 0.0, delta, pedal)
+		_avatar.update(vehicle, 0.0, false, rig.yaw, rig.is_first_person())
 		return
 
 	if not is_on_floor():
@@ -96,7 +94,7 @@ func _physics_process(delta: float) -> void:
 		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-walk.x, -walk.z), 1.0 - exp(-12.0 * delta))
 	elif rig.is_first_person():
 		_avatar.rotation.y = rig.yaw
-	_avatar.animate(&"carry" if carried else &"walk", walk.length(), delta)
+	_avatar.update(null, walk.length(), not carried.is_empty(), rig.yaw - _avatar.rotation.y, rig.is_first_person())
 	for i in _carry_nodes.size():
 		_carry_nodes[i].position = Vector3(0, 0.95 + i * Goods.CRATE_SIZE.y, 0) \
 				+ Vector3(0, 0, -0.52).rotated(Vector3.UP, _avatar.rotation.y)

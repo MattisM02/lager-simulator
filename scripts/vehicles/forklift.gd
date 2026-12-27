@@ -21,8 +21,9 @@ func _build() -> void:
 	steer_speed = deg_to_rad(125.0)
 	grip = 2.9
 	seat = Vector3(0, 0.42, 0.3)
-	eye_height = 1.28
-	pose = &"sit"
+	eye_height = 1.33
+	hip = Vector3(0, 0.99, 0.36)
+	lean = 0.1
 	has_fork = true
 	fork_max = 4.5
 	load_z = -1.5
@@ -43,7 +44,7 @@ func _build() -> void:
 	# Sitz
 	hull.box(dark, Vector3(0.48, 0.12, 0.46), Vector3(0, 0.82, 0.36), Vector3.ZERO, 0.04)
 	hull.box(dark, Vector3(0.46, 0.58, 0.12), Vector3(0, 1.14, 0.62), Vector3(10, 0, 0), 0.04)
-	hull.rod(dark, 0.03, Vector3(0, 0.6, -0.42), Vector3(0, 0.98, -0.2))
+	hull.rod(dark, 0.03, Vector3(0, 0.6, -0.42), Vector3(0, 1.11, -0.1))
 	# Schutzdach
 	for x: float in [-0.47, 0.47]:
 		hull.rod(dark, 0.028, Vector3(x, 0.75, -0.5), Vector3(x, 2.08, -0.28))
@@ -56,7 +57,7 @@ func _build() -> void:
 	hull.instance(body)
 
 	_wheel = Node3D.new()
-	_wheel.position = Vector3(0, 1.0, -0.19)
+	_wheel.position = Vector3(0, 1.13, -0.08)
 	_wheel.rotation_degrees.x = 32
 	body.add_child(_wheel)
 	var ring := Geo.new()
@@ -64,6 +65,8 @@ func _build() -> void:
 	ring.box(dark, Vector3(0.32, 0.02, 0.05), Vector3.ZERO, Vector3.ZERO, 0.006)
 	ring.cylinder(dark, 0.022, 0.07, Vector3(-0.13, 0.05, 0.09))
 	ring.instance(_wheel)
+	hands = [_grip(_wheel, Vector3(-0.13, 0.09, 0.09)), _grip(body, Vector3(0.41, 1.03, 0.1))]
+	feet = [_grip(body, Vector3(-0.17, 0.44, -0.22)), _grip(body, Vector3(0.17, 0.44, -0.24))]
 
 	for x: float in [-0.47, 0.47]:
 		_tire(Vector3(x, 0.26, axle_z), 0.26)
@@ -116,8 +119,8 @@ func _details(hull: Geo, dark: Material, steel: Material) -> void:
 		hull.box(seam, Vector3(0.5, 0.014, 0.006), Vector3(0, 0.46 + i * 0.04, 1.171))
 	# Hebel, Gurt, Lehnenpolster
 	for i in 3:
-		hull.rod(steel, 0.008, Vector3(0.36 + i * 0.05, 0.85, 0.0), Vector3(0.36 + i * 0.05, 1.0, -0.05))
-		hull.sphere(dark, 0.022, Vector3(0.36 + i * 0.05, 1.01, -0.05))
+		hull.rod(steel, 0.008, Vector3(0.36 + i * 0.05, 0.75, 0.15), Vector3(0.36 + i * 0.05, 1.0, 0.1))
+		hull.sphere(dark, 0.022, Vector3(0.36 + i * 0.05, 1.01, 0.1))
 	hull.box(Geo.material(Color(0.85, 0.12, 0.04), 0.7), Vector3(0.05, 0.42, 0.01), Vector3(-0.15, 1.14, 0.545), Vector3(10, 0, 18))
 	for i in 5:
 		hull.box(seam, Vector3(0.4, 0.008, 0.01), Vector3(0, 0.95 + i * 0.09, 0.592 - i * -0.0159 - 0.045), Vector3(10, 0, 0))

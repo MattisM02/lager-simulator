@@ -18,7 +18,8 @@ func _build() -> void:
 	max_steer = deg_to_rad(78.0)
 	steer_speed = deg_to_rad(170.0)
 	grip = 3.4
-	seat = Vector3(0, 0.16, -0.12)
+	seat = Vector3(0, 0.16, -0.24)
+	lean = 0.12
 	eye_height = 1.62
 	has_fork = true
 	fork_max = 0.2
@@ -45,12 +46,12 @@ func _build() -> void:
 	hull.sheet(Geo.paper(false), Vector2(0.23, 0.31), Vector3(0.27, 1.21, -0.936), Vector3(-35, 0, 0))
 	hull.box(steel, Vector3(0.14, 0.03, 0.03), Vector3(0.27, 1.335, -1.02), Vector3(-35, 0, 0), 0.006)
 	_details(hull, dark, steel, rubber)
-	hull.rod(dark, 0.045, Vector3(0, 0.78, -0.8), Vector3(0, 1.0, -0.62))
+	hull.rod(dark, 0.045, Vector3(0, 0.78, -0.84), Vector3(0, 1.08, -0.62))
 	hull.cylinder(rubber, 0.13, 0.1, Vector3(0, 0.13, -0.8), Vector3(0, 0, 90))
 	hull.instance(body)
 
 	_wheel = Node3D.new()
-	_wheel.position = Vector3(0, 1.02, -0.6)
+	_wheel.position = Vector3(0, 1.1, -0.6)
 	_wheel.rotation_degrees.x = 38
 	body.add_child(_wheel)
 	var green := Geo.material(Color(0.02, 0.42, 0.2), 0.45)
@@ -60,6 +61,7 @@ func _build() -> void:
 	for side: float in [-1.0, 1.0]:
 		handle.box(green, Vector3(0.065, 0.065, 0.13), Vector3(side * 0.16, 0, 0), Vector3.ZERO, 0.025)
 	handle.instance(_wheel)
+	hands = [_grip(_wheel, Vector3(-0.16, 0.02, 0)), _grip(_wheel, Vector3(0.16, 0.02, 0))]
 
 	var forks := Geo.new()
 	for side: float in [-0.19, 0.19]:

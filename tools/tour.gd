@@ -14,7 +14,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	# Bricht ein Schritt ab, soll das Fenster trotzdem zugehen.
-	create_timer(40.0).timeout.connect(quit.bind(1))
+	create_timer(50.0).timeout.connect(quit.bind(1))
 	_folder = OS.get_cmdline_user_args()[0]
 	DirAccess.make_dir_recursive_absolute(_folder)
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
@@ -31,6 +31,13 @@ func _run() -> void:
 	await _view(Vector3(0, 0, 9), 0.35, -0.05, 0.0, "01_zu_fuss_ich")
 	await _view(Vector3(-13.6, 0, 4.4), 0.3, -0.15, 0.22, "02_zu_fuss_dritte_person")
 
+	_player.carried.assign([&"aepfel", &"gurken"])
+	_player._show_carried()
+	await _view(Vector3(-13.6, 0, 4.4), 2.6, -0.1, 0.13, "02b_kiste_tragen")
+	_player.carried.clear()
+	_player._show_carried()
+	await _view(Vector3(17.2, 0, -12.5), 0.35, -0.04, 0.0, "02c_ladetor")
+	await _view(Vector3(3, 0, -40), PI + 0.5, 0.02, 0.0, "02d_hof")
 	jack.grab(Pallet.create())
 	for good: StringName in [&"aepfel", &"aepfel", &"gurken", &"gurken", &"zitronen", &"nektarinen"]:
 		jack.load_pallet.add_crate(good)

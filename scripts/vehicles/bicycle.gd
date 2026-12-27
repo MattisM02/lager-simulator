@@ -25,7 +25,8 @@ func _build() -> void:
 	grip = 4.6
 	seat = Vector3(0, 0, 0.27)
 	eye_height = 1.62
-	pose = &"bike"
+	hip = Vector3(0, 1.03, 0.27)
+	lean = 0.45
 	hum_pitch = 2.2
 
 	var black := Geo.material(Color(0.045, 0.05, 0.055), 0.3, 0.3)
@@ -66,6 +67,7 @@ func _build() -> void:
 		steering.rod(black, 0.013, top, top + Vector3(side * 0.18, 0.06, -0.05))
 		steering.rod(black, 0.013, top + Vector3(side * 0.18, 0.06, -0.05), top + Vector3(side * 0.29, 0.03, 0.14))
 	steering.instance(_front)
+	hands = [_grip(_front, top + Vector3(-0.28, 0.05, 0.11)), _grip(_front, top + Vector3(0.28, 0.05, 0.11))]
 
 	_cranks = Node3D.new()
 	_cranks.position = crank
@@ -76,6 +78,7 @@ func _build() -> void:
 		cranks.box(black, Vector3(0.1, 0.02, 0.07), Vector3(side * 0.14, side * 0.17, 0))
 	cranks.cylinder(chrome, 0.08, 0.01, Vector3(0.05, 0, 0), Vector3(0, 0, 90))
 	cranks.instance(_cranks)
+	feet = [_grip(_cranks, Vector3(-0.13, -0.16, 0)), _grip(_cranks, Vector3(0.13, 0.18, 0))]
 	Geo.collider(self, Vector3(0.44, 1.2, 1.7), Vector3(0, 0.72, 0))
 
 
@@ -103,6 +106,8 @@ func _animate(delta: float) -> void:
 		pedal_angle = wrapf(pedal_angle - speed * 1.5 * delta, -PI, PI)
 	_cranks.rotation.x = pedal_angle
 	# Schräglage wie in echt: tan(Winkel) = v² / (r·g); abgestellt lehnt es auf dem Ständer.
-	var lean := atan(speed * speed * tan(steer) / wheelbase / 9.8) if driver else -0.09
-	_lean = lerpf(_lean, lean, 1.0 - exp(-9.0 * delta))
+	# Bei großem Lenkeinschlag beugt sich der Fahrer vor, damit beide Hände am Griff bleiben.
+	lean = 0.45 + 0.4 * absf(steer) / max_steer
+	var tilt := atan(speed * speed * tan(steer) / wheelbase / 9.8) if driver else -0.09
+	_lean = lerpf(_lean, tilt, 1.0 - exp(-9.0 * delta))
 	body.rotation.z = _lean

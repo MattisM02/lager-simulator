@@ -82,6 +82,13 @@ func rebuild() -> void:
 	probe.box_projection = true
 	probe.intensity = 0.8
 	_content.add_child(probe)
+	# Der Himmel spiegelt sich nur draußen; sonst scheint die Sonne durch die Wände auf den Boden.
+	var yard := ReflectionProbe.new()
+	yard.size = Vector3(150, 30, 100)
+	yard.position = Vector3(0, 10, NORTH - 50.5)
+	yard.origin_offset = Vector3(0, -6, 30)
+	yard.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+	_content.add_child(yard)
 
 
 func _build_floor() -> void:
@@ -150,25 +157,41 @@ func _build_walls() -> void:
 	low.box(plinth, Vector3(width, 1.0, 0.34), Vector3(0, 0.5, south + 0.15))
 	low.box(panel, Vector3(width, CUT - 1.0, 0.3), Vector3(0, (CUT + 1.0) / 2, south + 0.15))
 	high.box(panel, Vector3(width, HEIGHT - CUT, 0.3), Vector3(0, (HEIGHT + CUT) / 2, south + 0.15))
-	for side: float in [-1.0, 1.0]:
-		var part := EAST - gate
-		var x := side * (gate + part / 2)
+	# Nordwand: Stücke zwischen den Öffnungen, darüber Stürze
+	var openings: Array[Vector2] = [Vector2(-gate, gate)]
+	for x: float in INBOUND_GATES + OUTBOUND_GATES:
+		openings.append(Vector2(x - DOCK_WIDTH / 2, x + DOCK_WIDTH / 2))
+	openings.sort()
+	var from := WEST
+	for opening: Vector2 in openings + [Vector2(EAST, EAST)]:
+		var part := opening.x - from
+		var x := from + part / 2
 		low.box(plinth, Vector3(part, 1.0, 0.34), Vector3(x, 0.5, NORTH - 0.15))
 		low.box(panel, Vector3(part, CUT - 1.0, 0.3), Vector3(x, (CUT + 1.0) / 2, NORTH - 0.15))
 		high.box(panel, Vector3(part, HEIGHT - CUT, 0.3), Vector3(x, (HEIGHT + CUT) / 2, NORTH - 0.15))
+		from = opening.y
+	for side: float in [-1.0, 1.0]:
 		low.box(frame, Vector3(0.2, CUT, 0.44), Vector3(side * gate, CUT / 2, NORTH - 0.15))
 		high.box(frame, Vector3(0.2, 4.6 - CUT, 0.44), Vector3(side * gate, (4.6 + CUT) / 2, NORTH - 0.15))
 	high.box(panel, Vector3(DRIVE_GATE_WIDTH, HEIGHT - 4.5, 0.3), Vector3(0, (HEIGHT + 4.5) / 2, NORTH - 0.15))
 	high.box(frame, Vector3(DRIVE_GATE_WIDTH, 0.2, 0.44), Vector3(0, 4.5, NORTH - 0.15))
+	var steel := Geo.textured("paint", Color(0.55, 0.57, 0.6), 1.2, 0.8, 0.8)
 	for x: float in INBOUND_GATES + OUTBOUND_GATES:
-		low.box(door, Vector3(DOCK_WIDTH, CUT, 0.06), Vector3(x, CUT / 2, NORTH + 0.05))
-		high.box(door, Vector3(DOCK_WIDTH, 0.9, 0.06), Vector3(x, CUT + 0.45, NORTH + 0.05))
-		for i in 5:
-			low.box(plinth, Vector3(DOCK_WIDTH, 0.02, 0.07), Vector3(x, 0.45 * (i + 1), NORTH + 0.055))
+		high.box(panel, Vector3(DOCK_WIDTH, HEIGHT - 3.2, 0.3), Vector3(x, (HEIGHT + 3.2) / 2, NORTH - 0.15))
+		# Hochgefahrenes Rolltor mit Kasten und Schienen, Überladeblech, Ampel
+		high.box(door, Vector3(DOCK_WIDTH, 0.5, 0.06), Vector3(x, 3.0, NORTH + 0.05))
+		high.box(dark, Vector3(DOCK_WIDTH + 0.6, 0.45, 0.42), Vector3(x, 3.5, NORTH + 0.22), Vector3.ZERO, 0.05)
+		low.box(steel, Vector3(2.2, 0.03, 1.9), Vector3(x, 0.012, NORTH - 0.1))
+		for i in 2:
+			low.box(frame, Vector3(0.12, 0.034, 1.9), Vector3(x + (i * 2 - 1) * 1.04, 0.012, NORTH - 0.1))
 		for side: float in [-1.0, 1.0]:
-			low.box(dark, Vector3(0.25, CUT, 0.2), Vector3(x + side * 1.6, CUT / 2, NORTH + 0.08))
+			low.box(dark, Vector3(0.14, CUT, 0.14), Vector3(x + side * 1.57, CUT / 2, NORTH + 0.07))
+			high.box(dark, Vector3(0.14, 3.3 - CUT, 0.14), Vector3(x + side * 1.57, (3.3 + CUT) / 2, NORTH + 0.07))
 			low.cylinder(frame, 0.09, 1.0, Vector3(x + side * 1.85, 0.5, NORTH + 0.5))
-		high.box(dark, Vector3(DOCK_WIDTH + 0.5, 0.3, 0.2), Vector3(x, 3.4, NORTH + 0.08))
+			low.cylinder(dark, 0.092, 0.14, Vector3(x + side * 1.85, 0.72, NORTH + 0.5))
+		low.box(dark, Vector3(0.16, 0.36, 0.1), Vector3(x + 1.95, 1.75, NORTH + 0.05), Vector3.ZERO, 0.02)
+		low.sphere(Geo.material(Color(0.05, 1.0, 0.3), 0.3, 0.0, 2.5), 0.05, Vector3(x + 1.95, 1.66, NORTH + 0.1), Vector3(1, 1, 0.4))
+		low.sphere(Geo.material(Color(0.25, 0.02, 0.02), 0.3), 0.05, Vector3(x + 1.95, 1.84, NORTH + 0.1), Vector3(1, 1, 0.4))
 	low.instance(_content, "WallsLow").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fade(high.instance(_content, "WallsHigh"))
 
@@ -245,20 +268,120 @@ func _build_signs() -> void:
 
 
 func _build_outside() -> void:
-	var asphalt := Geo.textured("asphalt", Color(0.85, 0.85, 0.87), 0.25, 1.0, 0.0, true)
-	var trailer := Geo.paint(Color(0.92, 0.93, 0.94))
-	var stripe := Geo.material(Color(0.1, 0.35, 0.5), 0.4)
-	var tire := Geo.material(Color(0.04, 0.04, 0.045), 0.9)
+	var asphalt := Geo.textured("asphalt", Color(0.8, 0.8, 0.82), 0.22, 1.0, 0.0, true)
+	var concrete := Geo.textured("concrete", Color(0.7, 0.7, 0.68), 0.3, 1.0, 0.0, true)
+	var line := Geo.material(Color(0.85, 0.85, 0.82), 0.8)
 	var geo := Geo.new()
-	geo.box(asphalt, Vector3(64, 0.02, 34), Vector3(0, -0.012, NORTH - 17.4))
+	geo.box(asphalt, Vector3(74, 0.02, 40), Vector3(0, -0.014, NORTH - 20.3))
+	for i in 9:
+		geo.box(line, Vector3(0.12, 0.004, 13), Vector3(-24 + i * 6.0, 0.0, NORTH - 7.0))
+	for i in 12:
+		geo.box(line, Vector3(2.6, 0.004, 0.14), Vector3(-33 + i * 6.0, 0.0, NORTH - 27.0))
+	# Bordstein rund um den Hof
+	geo.box(concrete, Vector3(74.4, 0.16, 0.2), Vector3(0, 0.05, NORTH - 40.4))
+	for side: float in [-1.0, 1.0]:
+		geo.box(concrete, Vector3(0.2, 0.16, 40), Vector3(side * 37.1, 0.05, NORTH - 20.3))
+	# Nachbarhallen am Horizont
+	var gray := Geo.textured("panel", Color(0.6, 0.64, 0.68), 0.25, 1.0, 0.0, true)
+	var blue := Geo.textured("panel", Color(0.25, 0.36, 0.5), 0.25, 1.0, 0.0, true)
+	geo.box(gray, Vector3(60, 10, 26), Vector3(-34, 5, NORTH - 78))
+	geo.box(blue, Vector3(60.2, 1.6, 26.2), Vector3(-34, 9.4, NORTH - 78))
+	geo.box(gray, Vector3(44, 8, 24), Vector3(38, 4, NORTH - 84))
+	geo.box(concrete, Vector3(22, 9, 12), Vector3(6, 4.5, NORTH - 86))
+	var color := 0
 	for x: float in INBOUND_GATES + OUTBOUND_GATES:
-		geo.box(trailer, Vector3(2.5, 2.8, 11), Vector3(x, 2.5, NORTH - 6.0), Vector3.ZERO, 0.05)
-		geo.box(stripe, Vector3(2.52, 0.5, 11.02), Vector3(x, 1.5, NORTH - 6.0), Vector3.ZERO, 0.05)
-		for side: float in [-1.0, 1.0]:
-			for i in 3:
-				geo.cylinder(tire, 0.5, 0.35, Vector3(x + side * 0.95, 0.5, NORTH - 2.6 - i * 1.2), Vector3(0, 0, 90))
-		_body(Vector3(2.5, 3.9, 11), Vector3(x, 1.95, NORTH - 6.0))
+		_truck(geo, x, [Color(0.1, 0.3, 0.55), Color(0.75, 0.1, 0.06), Color(0.9, 0.9, 0.9), Color(0.1, 0.42, 0.25)][color])
+		color += 1
+		_body(Vector3(2.6, 3.9, 17), Vector3(x, 1.95, NORTH - 9.0))
 	geo.instance(_content, "Outside")
+
+	# Zaun mit alpha-gestanzten Gitterfeldern
+	var fence := Geo.new()
+	var post := Geo.paint(Color(0.12, 0.3, 0.2))
+	var grid := _fence_material()
+	for i in 31:
+		fence.box(post, Vector3(0.06, 2.1, 0.06), Vector3(-37.5 + i * 2.5, 1.05, NORTH - 41.2))
+	fence.sheet(grid, Vector2(75, 2.0), Vector3(0, 1.02, NORTH - 41.2))
+	for i in 9:
+		_model("shrub_03", Vector3(-34 + i * 8.5, 0, NORTH - 42.4), i * 77.0, 2.6 + (i % 3) * 0.5)
+	for i in 4:
+		_model("street_lamp_01", Vector3(-30 + i * 20.0, 0, NORTH - 39.6), 0.0, 1.7)
+	for i in 4:
+		_model("concrete_road_barrier", Vector3(-5.4 + (i % 2) * 10.8, 0, NORTH - 3.0 - (i / 2) * 1.8), 90.0)
+	fence.instance(_content, "Fence")
+
+
+## Offener Auflieger am Tor mit Zugmaschine davor. Hinten sieht man in den Laderaum.
+func _truck(geo: Geo, x: float, color: Color) -> void:
+	var tarp := Geo.textured("paint", color, 0.25, 0.9)
+	var cab := Geo.paint(color.lerp(Color.WHITE, 0.12))
+	var inside := Geo.textured("panel", Color(0.75, 0.76, 0.76), 0.6, 1.0, 0.0, true)
+	var wood := Geo.textured("wood", Color(0.62, 0.5, 0.38), 0.7)
+	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.6)
+	var tire := Geo.material(Color(0.035, 0.035, 0.04), 0.9)
+	var glass := Geo.material(Color(0.03, 0.045, 0.06), 0.05, 0.3)
+	var chrome := Geo.material(Color(0.75, 0.76, 0.78), 0.2, 0.9)
+	var light := Geo.material(Color(1.0, 0.96, 0.88), 0.2, 0.0, 0.8)
+	var back := NORTH - 0.55
+	var middle := back - 5.5
+	geo.box(wood, Vector3(2.46, 0.04, 11), Vector3(x, 0.0, middle))
+	for side: float in [-1.0, 1.0]:
+		geo.box(inside, Vector3(0.03, 2.8, 11), Vector3(x + side * 1.22, 1.4, middle))
+		geo.box(tarp, Vector3(0.03, 2.75, 11), Vector3(x + side * 1.26, 1.45, middle))
+		for i in 7:
+			geo.box(dark, Vector3(0.02, 2.5, 0.05), Vector3(x + side * 1.28, 1.4, back - 0.8 - i * 1.6))
+		for i in 3:
+			geo.cylinder(tire, 0.48, 0.22, Vector3(x + side * 1.4, 0.48, back - 2.2 - i * 1.25), Vector3(0, 0, 90), -1.0, 24)
+			geo.cylinder(chrome, 0.24, 0.24, Vector3(x + side * 1.4, 0.48, back - 2.2 - i * 1.25), Vector3(0, 0, 90))
+		# Torabdichtung
+		geo.box(dark, Vector3(0.35, 3.3, 0.5), Vector3(x + side * 1.42, 1.65, back + 0.16), Vector3.ZERO, 0.08)
+		for z: float in [-1.0, -3.6]:
+			geo.cylinder(tire, 0.5, 0.32, Vector3(x + side * 1.05, 0.5, back - 11.4 + z), Vector3(0, 0, 90), -1.0, 24)
+			geo.cylinder(chrome, 0.25, 0.34, Vector3(x + side * 1.05, 0.5, back - 11.4 + z), Vector3(0, 0, 90))
+		geo.box(dark, Vector3(0.1, 0.6, 0.2), Vector3(x + side * 1.42, 2.3, back - 15.1), Vector3.ZERO, 0.03)
+		geo.box(light, Vector3(0.36, 0.2, 0.05), Vector3(x + side * 0.9, 0.85, back - 15.52), Vector3.ZERO, 0.02)
+	geo.box(dark, Vector3(3.1, 0.4, 0.5), Vector3(x, 3.1, back + 0.16), Vector3.ZERO, 0.08)
+	geo.box(tarp, Vector3(2.55, 0.05, 11), Vector3(x, 2.85, middle))
+	geo.box(inside, Vector3(2.46, 2.8, 0.05), Vector3(x, 1.4, back - 11))
+	geo.box(light, Vector3(0.08, 0.03, 5), Vector3(x, 2.8, middle))
+	# Zugmaschine
+	geo.box(dark, Vector3(1.0, 0.3, 4.6), Vector3(x, 0.72, back - 13.2), Vector3.ZERO, 0.04)
+	geo.box(cab, Vector3(2.44, 2.5, 2.1), Vector3(x, 2.05, back - 14.4), Vector3.ZERO, 0.16)
+	geo.box(cab, Vector3(2.2, 0.55, 1.7), Vector3(x, 3.45, back - 14.1), Vector3(-10, 0, 0), 0.16)
+	geo.box(glass, Vector3(2.16, 0.95, 0.06), Vector3(x, 2.45, back - 15.45), Vector3.ZERO, 0.03)
+	geo.box(glass, Vector3(2.47, 0.7, 0.9), Vector3(x, 2.45, back - 14.75), Vector3.ZERO, 0.03)
+	geo.box(dark, Vector3(1.7, 0.8, 0.05), Vector3(x, 1.45, back - 15.45), Vector3.ZERO, 0.02)
+	geo.box(dark, Vector3(2.5, 0.36, 0.4), Vector3(x, 0.6, back - 15.35), Vector3.ZERO, 0.06)
+	for i in 5:
+		geo.box(chrome, Vector3(1.6, 0.025, 0.02), Vector3(x, 1.15 + i * 0.14, back - 15.485))
+
+
+func _fence_material() -> StandardMaterial3D:
+	var image := Image.create(64, 128, true, Image.FORMAT_RGBA8)
+	image.fill(Color(0.1, 0.26, 0.17, 0.0))
+	var wire := Color(0.1, 0.26, 0.17, 1.0)
+	for x in range(0, 64, 16):
+		image.fill_rect(Rect2i(x, 0, 3, 128), wire)
+	for y in range(0, 128, 42):
+		image.fill_rect(Rect2i(0, y, 64, 3), wire)
+	image.generate_mipmaps()
+	var result := StandardMaterial3D.new()
+	result.albedo_texture = ImageTexture.create_from_image(image)
+	result.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	result.cull_mode = BaseMaterial3D.CULL_DISABLED
+	result.uv1_scale = Vector3(150, 3, 1)
+	result.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return result
+
+
+## Gescanntes Modell aus assets/models (Poly Haven).
+func _model(model: String, at: Vector3, turn_y := 0.0, size := 1.0) -> Node3D:
+	var node: Node3D = (load("res://assets/models/%s/%s.gltf" % [model, model]) as PackedScene).instantiate()
+	node.position = at
+	node.rotation_degrees.y = turn_y
+	node.scale = Vector3.ONE * size
+	_content.add_child(node)
+	return node
 
 
 func _floor_material() -> ShaderMaterial:
@@ -285,6 +408,9 @@ func _build_lights() -> void:
 			light.light_color = Color(1.0, 0.965, 0.9)
 			light.position = Vector3(-20.0 + i * 8.0, HEIGHT - 1.36, z)
 			light.rotation_degrees.x = -90
+			light.shadow_enabled = true
+			light.shadow_blur = 1.5
+			light.shadow_bias = 0.06
 			light.add_to_group("lamps")
 			_content.add_child(light)
 		z += 8.0
@@ -348,6 +474,24 @@ func _build_props() -> void:
 		for dz: float in [-0.4, 0.4]:
 			geo.cylinder(dark, 0.07, 0.05, corner + Vector3(x, 0.07, dz), Vector3(0, 0, 90))
 	_body(Vector3(1.5, 1.3, 1.1), corner + Vector3(0, 0.65, 0))
+	# Werkstattecke an der Ostwand, Müll, Kartons
+	_model("metal_tool_chest", Vector3(23.3, 0, 5.2), -90.0, 1.25)
+	_model("tool_cart", Vector3(22.9, 0, 7.0), -90.0)
+	_model("industrial_storage_cart", Vector3(22.7, 0, 9.0), 0.0)
+	_body(Vector3(1.4, 1.3, 5.2), Vector3(23.2, 0.65, 7.1))
+	_model("utility_box_02", Vector3(23.75, 1.0, 3.4), -90.0)
+	_model("ladder_sectioned_01", Vector3(23.6, 0, -2.0), -90.0, 1.3)
+	_model("plastic_broom", Vector3(23.6, 0, -5.4), -90.0)
+	for i in 3:
+		_model("trashbag", Vector3(23.1 - i * 0.55, 0, -9.0 - (i % 2) * 0.4), i * 110.0, 1.2)
+	_model("hand_truck", Vector3(-22.9, 0, -7.0), 70.0)
+	for i in 5:
+		_model("cardboard_box_01", Vector3(-23.2 + (i % 2) * 0.6, 0.35 * (i / 2), -5.2 + (i % 2) * 0.12), i * 8.0 - 12.0)
+	_model("industrial_pastic_container", Vector3(-23.2, 0, -3.8), 90.0)
+	_body(Vector3(1.4, 1.1, 4.2), Vector3(-23.2, 0.55, -5.4))
+	for side: float in [-1.0, 1.0]:
+		_fade_model(_model("security_camera_01", Vector3(side * 7.7, 4.6, NORTH + 9.0), side * -90.0, 1.4))
+	_fade_model(_model("wall_clock", Vector3(5.0, 3.6, NORTH + 0.05), 0.0, 1.8))
 	# Zettel, die immer irgendwo liegen
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4
@@ -381,6 +525,11 @@ func _body(size: Vector3, at: Vector3) -> StaticBody3D:
 	Geo.collider(body, size, Vector3.ZERO)
 	_content.add_child(body)
 	return body
+
+
+func _fade_model(model: Node3D) -> void:
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		_fade(mesh)
 
 
 func _fade(node: GeometryInstance3D) -> void:

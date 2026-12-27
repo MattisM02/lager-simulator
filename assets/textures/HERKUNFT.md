@@ -12,4 +12,5 @@ Einige Farbtexturen sind entfärbt oder aufgehellt, damit sie sich einfärben la
 | panel | box_profile_metal_sheet |
 | shutter | painted_metal_shutter |
 | asphalt | asphalt_02 |
-| sky | kloofendal_48d_partly_cloudy_puresky |
+| grass | leafy_grass |
+| sky | freight_station |

@@ -25,7 +25,12 @@ var steer_speed := deg_to_rad(110.0)
 var grip := 3.2
 var seat := Vector3.ZERO
 var eye_height := 1.65
-var pose := &"stand"
+## Hüfte des Fahrers im Raum von body; INF = er steht.
+var hip := Vector3.INF
+var lean := 0.0
+## Griffe und Pedale [links, rechts], an denen Hände und Füße der Figur bleiben.
+var hands: Array[Node3D] = []
+var feet: Array[Node3D] = []
 var has_fork := false
 var fork_max := 0.0
 ## Z-Lage der Lastmitte auf der Gabel.
@@ -197,6 +202,13 @@ func grab(pallet: Pallet) -> void:
 	tween.tween_property(pallet, "rotation", Vector3(0, turn, 0), 0.25).set_trans(Tween.TRANS_SINE)
 	_place_load_shape()
 	_load_shape.set_deferred("disabled", false)
+
+
+func _grip(parent: Node3D, at: Vector3) -> Node3D:
+	var node := Node3D.new()
+	node.position = at
+	parent.add_child(node)
+	return node
 
 
 ## Vom Fahrzeug-Typ gebaut: Maße, Modell und Kollision.

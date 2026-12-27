@@ -72,6 +72,7 @@ func set_quality(quality: Quality) -> void:
 	environment.ambient_light_energy = 1.0 if quality == Quality.LOW else 0.42
 	for lamp: Light3D in get_tree().get_nodes_in_group("lamps"):
 		lamp.visible = quality != Quality.LOW
+		lamp.shadow_enabled = quality == Quality.HIGH
 	get_viewport().msaa_3d = [Viewport.MSAA_4X, Viewport.MSAA_2X, Viewport.MSAA_DISABLED][quality]
 
 
@@ -200,7 +201,7 @@ func _ship(order: Order, pallet: Pallet) -> void:
 	pallet.set_carried(true)
 	var tween := pallet.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_interval(0.5)
-	tween.tween_property(pallet, "global_position:z", Hall.NORTH - 1.5, 1.6).set_trans(Tween.TRANS_SINE)
+	tween.tween_property(pallet, "global_position:z", Hall.NORTH - 6.0, 3.4).set_trans(Tween.TRANS_SINE)
 	tween.tween_callback(pallet.queue_free)
 	if orders.is_empty():
 		_order_timer = minf(_order_timer, 3.0)
