@@ -114,7 +114,7 @@ func _build_trailers() -> void:
 	geo.box(concrete, Vector3(0.2, 0.14, TRAILER_LOT.size.y), Vector3(TRAILER_LOT.end.x, 0.04, middle.y))
 	var body := _body()
 	var shade := Geo.shade()
-	var mesh := _trailer()
+	var mesh := trailer()
 	for i in 9:
 		var at := Vector3(middle.x + 3.5, 0, TRAILER_LOT.position.y + 5.5 + i * 4.3)
 		var turn := deg_to_rad(TURN)
@@ -133,7 +133,7 @@ func _build_trailers() -> void:
 	geo.instance(self, "TrailerLot").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-static func _trailer() -> ArrayMesh:
+static func trailer() -> ArrayMesh:
 	var geo := Geo.new()
 	var white := Geo.paint(Color(0.9, 0.91, 0.9))
 	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.7)
@@ -361,7 +361,7 @@ static func _car(color: Color) -> ArrayMesh:
 
 ## Frei von Straßen, Parkplatz, Hof und Nachbarhallen?
 static func _is_free(at: Vector2) -> bool:
-	if Rect2(-42, -64, 84, 136).has_point(at) or PARKING.grow(4.0).has_point(at) or TRAILER_LOT.grow(4.0).has_point(at):
+	if Rect2(-42, -64, 84, 136).has_point(at) or PARKING.grow(4.0).has_point(at) or TRAILER_LOT.grow(4.0).has_point(at) or Wing.PLOT.grow(4.0).has_point(at):
 		return false
 	if FIELDS.any(func(field: Array) -> bool: return field[0].grow(3.0).has_point(at)):
 		return false

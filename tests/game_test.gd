@@ -1056,7 +1056,7 @@ func test_plan_tags_fit_their_rack() -> void:
 func test_whole_upgrade_wall_fills_when_someone_looks() -> void:
 	await _start()
 	var wall: UpgradeWall = _game.get_node("UpgradeWall")
-	check(UpgradeWall.GRID.size() == Progress.UPGRADES.size() - 1, "%d Fächer für %d Ausbauten" % [UpgradeWall.GRID.size(), Progress.UPGRADES.size()])
+	check(UpgradeWall.GRID.size() == Progress.UPGRADES.size() - 2, "%d Fächer für %d Ausbauten" % [UpgradeWall.GRID.size(), Progress.UPGRADES.size()])
 	_player.global_position = Vector3(15, 0, 5)
 	for id: StringName in UpgradeWall.GRID:
 		var most: int = Progress.UPGRADES[id].max
@@ -1332,6 +1332,21 @@ func test_hud_gamepad_plans_and_shops() -> void:
 	_pad(JOY_BUTTON_B, false)
 	await physics_frames(3)
 	check(not _player.in_menu, "B schließt den Laden nicht")
+
+
+func test_whole_second_hall_grows_and_earns() -> void:
+	await _start()
+	var wing: Wing = _game.get_children().filter(func(node: Node) -> bool: return node is Wing)[0]
+	check(wing.built == 0, "Die zweite Halle steht schon am Anfang")
+	_game.progress.level = 8
+	_game.money = 100000
+	check(_game.buy_upgrade(&"fluegel") and _game.buy_upgrade(&"fluegel"), "Kauf abgelehnt")
+	check(wing.built == 2, "%d Abschnitte statt 2" % wing.built)
+	var before := _game.money
+	var rate := _game.progress.wing_income()
+	await physics_frames(330)
+	check(absf(_game.money - before - rate * 5.0) < rate, "Verdient %d statt %.0f" % [_game.money - before, rate * 5.0])
+	check(Wing.BRIDGE_LOW > 4.4, "Ein Lkw passt nicht unter die Brücke")
 
 
 func test_plan_vehicle_comes_in_a_crate() -> void:

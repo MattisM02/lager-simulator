@@ -20,6 +20,7 @@ const UPGRADES := {
 	&"schulung": {"name": "Schulung", "group": "Personal", "base": 800, "growth": 1.65, "max": 12, "level": 4},
 	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
 	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
+	&"fluegel": {"name": "Zweite Halle", "group": "Personal", "base": 12000, "growth": 1.9, "max": 5, "level": 8},
 }
 ## So lange nach einer Verladung zählt die nächste noch zur Serie.
 const STREAK_TIME := 100.0
@@ -92,6 +93,7 @@ func effect(id: StringName, at: int) -> String:
 		&"schulung": return "%d s je Auftrag" % roundi(_work_time(at))
 		&"hydraulik": return "+%d %% Gabeltempo" % (at * 20)
 		&"tor": return "WA 3 offen, +50 % je Auftrag" if at else "zwei Ausgangstore"
+		&"fluegel": return "+%s €/s von allein" % ("%.1f" % _wing_income(at)).replace(".", ",") if at else "noch ein Bauplatz"
 		&"einkaeufer": return "bestellt fehlende Ware" if at else "du bestellst selbst"
 	return ""
 
@@ -139,7 +141,23 @@ func idle_income() -> float:
 	var rate := minf(count(&"personal") / work_time(), 1.0 / order_interval())
 	# Jeder dritte Auftrag geht über das Express-Tor.
 	var express := 1.0 + (Order.EXPRESS - 1.0) / 3.0 if count(&"tor") else 1.0
-	return rate * 85.0 * express * income_factor()
+	return rate * 85.0 * express * income_factor() + wing_income()
+
+
+## Die zweite Halle hat eigenes Personal und eigene Lkw, sie verdient ohne Aufträge.
+func wing_income() -> float:
+	return _wing_income(count(&"fluegel"))
+
+
+func _wing_income(at: int) -> float:
+	return 2.0 * at * income_factor()
+
+
+## Einnahmen, hinter denen kein einzelner Auftrag steht.
+func earn(amount: int) -> void:
+	stats[&"earned"] += amount
+	site_earned += amount
+	add_xp(amount)
 
 
 func xp_needed(at := level) -> int:

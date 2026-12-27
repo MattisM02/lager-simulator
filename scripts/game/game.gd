@@ -14,6 +14,8 @@ const QUALITY_NAMES: Array[String] = ["Hoch", "Mittel", "Niedrig"]
 const START_MONEY := 1500
 const ORDER_INTERVAL := 45.0
 const MAX_ORDERS := 4
+## Alle so viele Sekunden rechnet die zweite Halle ab.
+const WING_PAYOUT := 5.0
 const DELIVERY_TIME := 5.0
 const DELIVERY_CRATES := 20
 const EXTENSION_PRICE := 3000
@@ -61,6 +63,9 @@ var _packed_text: Label3D
 var _board: ScoreBoard
 var _celebrated := -10000
 var _opening := false
+var _started := false
+var _wing := Wing.new()
+var _wing_time := 0.0
 @onready var _environment: Environment = ($WorldEnvironment as WorldEnvironment).environment
 @onready var _fog_begin := _environment.fog_depth_begin
 
@@ -77,10 +82,12 @@ func _ready() -> void:
 		progress.from_save(_saved.get("progress", {}))
 		_set_up()
 	_saved = {}
+	add_child(_wing)
 	add_child(Pad.new($Player))
 	add_child(Crew.new())
 	set_quality(_quality)
 	_apply_upgrades()
+	_started = true
 	if DisplayServer.get_name() != "headless":
 		add_child(Curtain.new())
 	player.packed.connect(_show_packed)
@@ -136,6 +143,7 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	report.tick(delta)
+	_run_wing(delta)
 	_load_waiting()
 	# Auf dem Weg nach oben ist das Dach ganz weg, bevor die Kamera hindurchfährt.
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, player.rig.global_position.y)
@@ -403,8 +411,32 @@ func _open_express_gate() -> void:
 	message.emit("Express-Tor WA 3 ist offen, der Lkw ist unterwegs.")
 
 
+## Die zweite Halle folgt dem Ausbau; ein neuer Abschnitt wächst vor den Augen des Spielers.
+func _grow_wing() -> void:
+	var sections := progress.count(&"fluegel")
+	if sections <= _wing.built:
+		return
+	_wing.grow(sections, _started)
+	if _started:
+		message.emit("Halle 2 ist gewachsen: Abschnitt %d von %d arbeitet." % [_wing.built, Wing.SECTIONS])
+
+
+func _run_wing(delta: float) -> void:
+	if _wing.built == 0:
+		return
+	_wing_time += delta
+	if _wing_time < WING_PAYOUT:
+		return
+	var amount := roundi(progress.wing_income() * _wing_time)
+	_wing_time = 0.0
+	money += amount
+	report.note(amount)
+	progress.earn(amount)
+
+
 func _apply_upgrades() -> void:
 	_open_express_gate()
+	_grow_wing()
 	player.walk_factor = progress.walk_factor()
 	player.max_carried = Player.MAX_CARRIED + progress.count(&"tragen")
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):

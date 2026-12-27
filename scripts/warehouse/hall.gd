@@ -651,7 +651,8 @@ func _build_columns_and_roof() -> void:
 
 
 ## Solarfelder in langen Reihen, mit Lücken für Wartungswege. Nur aus der Luft zu sehen.
-func _build_solar() -> void:
+## Solarfelder für die Dächer: sechs Module je Fläche.
+static func solar() -> StandardMaterial3D:
 	const PANELS := 6
 	if _solar == null:
 		var image := Image.create(64, 64, false, Image.FORMAT_RGB8)
@@ -667,6 +668,10 @@ func _build_solar() -> void:
 		_solar.roughness = 0.25
 		_solar.metallic = 0.3
 		_solar.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return _solar
+
+
+func _build_solar() -> void:
 	var shade := Geo.material(Color(0.5, 0.52, 0.55), 0.9)
 	var geo := Geo.new()
 	var row := 0
@@ -678,7 +683,7 @@ func _build_solar() -> void:
 				continue
 			var at := Vector3(WEST + 4.0 + i * 8.0, HEIGHT + 0.3, z)
 			geo.sheet(shade, Vector2(6.6, 0.5), at + Vector3(0, -0.15, -0.75), Vector3(-90, 0, 0))
-			geo.sheet(_solar, Vector2(6.6, 1.15), at, Vector3(-78, 0, 0))
+			geo.sheet(solar(), Vector2(6.6, 1.15), at, Vector3(-78, 0, 0))
 		row += 1
 		z += 1.75
 	var panels := geo.instance(_content, "Solar")
