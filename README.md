@@ -21,6 +21,7 @@ Rundherum:
 - Großer BT: fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware
 - Einlager-Tour: Die nächste Palette innerhalb von 35 Sekunden bringt das 1,5-Fache, jede weitere das Doppelte
 - Schilder in der Planung: Über jedem Ausgang steht, wie viele Aufträge dort warten und was sie bringen
+- Rücklicht, Bremslicht und weißes Licht beim Zurücksetzen an allen Fahrzeugen, nachts kräftige Scheinwerfer
 - Blauer Warnpunkt: Er eilt dem fahrenden Stapler auf dem Boden voraus, vorwärts wie rückwärts
 - Rückfahrhilfe: Linien am Boden zeigen beim Zurücksetzen den Weg und werden rot, wo man anstößt
 - Personal, das Aufträge allein packt, und Verdienst auch in Abwesenheit

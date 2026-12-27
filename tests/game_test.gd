@@ -2234,6 +2234,17 @@ func test_vehicle_light_burns_while_driving() -> void:
 		check(vehicle._beam.visible, "%s fährt ohne Licht" % title)
 		# Der Kegel zeigt in Fahrtrichtung.
 		check((-vehicle._beam.global_basis.z).dot(-vehicle.global_basis.z) > 0.9, "%s leuchtet nach hinten" % title)
+		check(vehicle._tail.visible and vehicle._tail.position.z > 0.2, "%s ohne Rücklicht" % title)
+		var calm := vehicle._tail.light_energy
+		vehicle.speed = 2.0
+		vehicle.drive(0.0, 0.0, true, 0.01)
+		vehicle._light_tail()
+		check(vehicle._tail.light_energy > calm * 2.0, "%s: Bremslicht fehlt" % title)
+		vehicle.speed = -1.0
+		vehicle.drive(-1.0, 0.0, false, 0.01)
+		vehicle._light_tail()
+		check(vehicle._tail.light_color.g > 0.8, "%s: Licht zum Zurücksetzen fehlt" % title)
+		vehicle.speed = 0.0
 		_player.leave()
 
 

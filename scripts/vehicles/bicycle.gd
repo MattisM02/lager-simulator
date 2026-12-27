@@ -124,6 +124,7 @@ func _build() -> void:
 	_mudguard(steering, black, Vector3(0, WHEEL_RADIUS, 0), -30, 110)
 	steering.instance(front)
 	_add_beam(front, Vector3(0, 0.8, -0.1), -9.0)
+	_add_tail(Vector3(0, 0.6, 1.0))
 	hands = [_grip(front, top + Vector3(-0.275, 0.05, 0.025)), _grip(front, top + Vector3(0.275, 0.05, 0.025))]
 
 	_cranks = Node3D.new()

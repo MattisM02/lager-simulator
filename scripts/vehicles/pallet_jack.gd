@@ -32,6 +32,7 @@ func _build() -> void:
 	fork_max = 0.2
 	load_z = 0.86
 	_add_beam(self, Vector3(0, 0.62, -1.12), -5.0)
+	_add_tail(Vector3(0, 0.75, 0.22))
 	hum_pitch = 1.25
 
 	var yellow := Geo.paint(Color(1.0, 0.64, 0.02))
@@ -116,7 +117,6 @@ func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> v
 	var light := Geo.material(Color(1.0, 0.95, 0.85), 0.2, 0.0, 2.0)
 	var roller := Geo.material(Color(0.82, 0.74, 0.55), 0.5)
 	var warning := Geo.material(Color(1.0, 0.75, 0.05), 0.5)
-	var tail := Geo.material(Color(0.9, 0.05, 0.03), 0.3, 0.0, 0.8)
 	# Haubenfugen, Lüftungsschlitze, Rammschutz, Scheinwerfer
 	for side: float in [-1.0, 1.0]:
 		hull.box(seam, Vector3(0.004, 0.34, 0.006), Vector3(side * 0.379, 0.57, -0.62))
@@ -132,7 +132,7 @@ func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> v
 		# Warnstreifen an der Trittkante, Rücklichter
 		for i in 6:
 			hull.box(warning if i % 2 == 0 else seam, Vector3(0.006, 0.035, 0.077), Vector3(side * 0.381, 0.125, -0.41 + i * 0.077))
-		hull.box(tail, Vector3(0.05, 0.022, 0.008), Vector3(side * 0.32, 0.755, 0.196), Vector3.ZERO, 0.003)
+		hull.box(_tail_look, Vector3(0.05, 0.022, 0.008), Vector3(side * 0.32, 0.755, 0.196), Vector3.ZERO, 0.003)
 		# Schmale Scheinwerfer, die sich an den Ecken nach oben ziehen
 		hull.box(dark, Vector3(0.24, 0.07, 0.03), Vector3(side * 0.2, 0.715, -1.052), Vector3(-30, side * -6, side * 14), 0.012)
 		hull.box(light, Vector3(0.2, 0.036, 0.012), Vector3(side * 0.2, 0.722, -1.066), Vector3(-30, side * -6, side * 14), 0.006)
