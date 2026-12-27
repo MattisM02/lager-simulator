@@ -36,7 +36,9 @@ func _build() -> void:
 	steer_speed = deg_to_rad(125.0)
 	grip = 2.9
 	seat = Vector3(0, 0.42, 0.3)
-	eye_height = 1.33
+	# Zurückgelehnt, damit das Lenkrad im Bild liegt.
+	eye_height = 1.32
+	eye_reach = -0.12
 	hip = Vector3(0, 0.99, 0.36)
 	lean = 0.1
 	has_fork = true
@@ -98,7 +100,7 @@ func _build() -> void:
 	hull.instance(body)
 
 	_wheel = Node3D.new()
-	_wheel.position = Vector3(0, 1.13, -0.08)
+	_wheel.position = Vector3(0, 1.17, -0.11)
 	_wheel.rotation_degrees.x = 32
 	body.add_child(_wheel)
 	var ring := Geo.new()

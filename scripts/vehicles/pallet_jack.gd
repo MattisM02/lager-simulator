@@ -27,7 +27,9 @@ func _build() -> void:
 	grip = 3.4
 	seat = Vector3(0, 0.16, -0.24)
 	lean = 0.12
-	eye_height = 1.62
+	# Zurückgelehnt an das Polster: So liegt das Lenkrad im Bild und nicht darunter.
+	eye_height = 1.57
+	eye_reach = -0.14
 	has_fork = true
 	fork_max = 0.2
 	load_z = 0.86
@@ -86,12 +88,12 @@ func _build() -> void:
 	hull.box(steel, Vector3(0.14, 0.03, 0.03), Vector3(0.27, 1.335, -1.02), Vector3(-35, 0, 0), 0.006)
 	_details(hull, dark, steel, rubber)
 	# Lenksäule lehnt sich zum Fahrer.
-	hull.hull(dark, [Vector2(-0.96, 0.8), Vector2(-0.9, 0.9), Vector2(-0.7, 1.1), Vector2(-0.61, 1.08), Vector2(-0.68, 0.8)], 0.17, Vector3.ZERO, 0.03, 0.03)
+	hull.hull(dark, [Vector2(-0.96, 0.8), Vector2(-0.9, 0.9), Vector2(-0.7, 1.15), Vector2(-0.61, 1.13), Vector2(-0.68, 0.8)], 0.17, Vector3.ZERO, 0.03, 0.03)
 	hull.cylinder(rubber, 0.13, 0.1, Vector3(0, 0.13, -0.8), Vector3(0, 0, 90))
 	hull.instance(body)
 
 	_wheel = Node3D.new()
-	_wheel.position = Vector3(0, 1.1, -0.6)
+	_wheel.position = Vector3(0, 1.15, -0.6)
 	_wheel.rotation_degrees.x = 38
 	body.add_child(_wheel)
 	var teal := Geo.material(Color(0.0, 0.4, 0.42), 0.4)

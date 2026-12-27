@@ -1612,6 +1612,25 @@ func test_vehicle_bike_shows_the_way() -> void:
 	check(look.get_shader_parameter("hollow") == false, "Rumpf fehlt in der dritten Person")
 
 
+func test_vehicle_wheel_is_in_the_drivers_view() -> void:
+	await _start()
+	for title: String in ["BT", "Fahrrad", "Gabelstapler"]:
+		var vehicle := _vehicle(title)
+		_put(vehicle, Vector3(0, 0, 6), 0.0)
+		_player.enter(vehicle)
+		_player.rig.zoom_target = 0.0
+		_player.rig.yaw = 0.0
+		_player.rig.pitch = -0.3
+		await physics_frames(90)
+		var camera := _player.rig.camera
+		# Am Stapler liegt die rechte Hand am Hebel neben dem Sitz.
+		for hand: Node3D in vehicle.hands.slice(0, 1 if title == "Gabelstapler" else 2):
+			check(camera.is_position_in_frustum(hand.global_position), "%s: Hand am Lenkrad liegt außerhalb des Bilds" % title)
+		_leave()
+		_put(vehicle, Vector3(20, 0, -5), 0.0)
+		vehicle.position.y = 50.0
+
+
 func test_vehicle_mirrors_only_run_for_the_driver() -> void:
 	await _start()
 	var lift: Forklift = _game.find_children("*", "Forklift", true, false)[0]

@@ -101,7 +101,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_eye = lerpf(_eye, vehicle.eye_height if vehicle else EYE_HEIGHT, 1.0 - exp(-9.0 * delta))
-	_reach = lerpf(_reach, vehicle.eye_reach if vehicle else 0.0, 1.0 - exp(-9.0 * delta))
+	var reach := vehicle.eye_reach if vehicle else 0.0
+	if vehicle is PalletJack and rig.is_first_person():
+		# Wer im Stehen steil nach unten schaut, beugt sich vor, sonst sieht er in den eigenen Kragen.
+		reach += 0.3 * smoothstep(0.25, 0.85, -rig.pitch)
+	_reach = lerpf(_reach, reach, 1.0 - exp(-9.0 * delta))
 	var exclude: Array[RID] = [get_rid()]
 	if vehicle:
 		exclude.append(vehicle.get_rid())
