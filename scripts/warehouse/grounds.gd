@@ -277,38 +277,42 @@ static func _tree(variant: int) -> ArrayMesh:
 	var bark := Geo.textured("wood", Color(0.3, 0.25, 0.2), 0.8)
 	var height: float = [6.5, 8.0, 5.4][variant]
 	var width: float = [2.3, 2.0, 2.5][variant]
-	var middle := Vector3(0, height * 0.66, 0)
+	var middle := Vector3(0, height * 0.62, 0)
 	var geo := Geo.new()
-	geo.rod(bark, 0.16, Vector3.ZERO, Vector3(0.05, height * 0.4, 0), 6)
+	geo.cylinder(bark, 0.21, height * 0.4, Vector3(0.02, height * 0.2, 0), Vector3.ZERO, 0.11, 7)
 	geo.rod(bark, 0.1, Vector3(0.05, height * 0.38, 0), Vector3(0, height * 0.75, 0.05), 5)
 	for i in 5:
 		var way := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 5 + rng.randf())
 		geo.rod(bark, 0.05, Vector3(0, height * (0.34 + i * 0.05), 0), middle + way * width * 0.7 + Vector3(0, rng.randf_range(-0.6, 0.8), 0), 4)
 	var result := geo.mesh()
 
-	# Krone aus mehreren Ballen, jeder aus Laubkärtchen
+	# Krone aus Büscheln verschiedener Größe, jedes aus Laubkärtchen in wechselnder Neigung
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for ball in 9:
-		var way := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
-		var center := middle + way * Vector3(width * 0.6, height * 0.2, width * 0.6)
-		if ball == 0:
-			center = middle
-		for card in 20:
-			var out := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
-			var at := center + out * width * rng.randf_range(0.3, 0.5)
-			var normal := ((at - middle) / Vector3(width, height * 0.3, width) + out * 0.5 + Vector3(0, 0.25, 0)).normalized()
-			# Innen und unten dunkler
+	for ball in 17:
+		# Gleichmäßig rundum verteilt (goldener Winkel), dann verschoben: keine kahlen Seiten.
+		var level := 1.0 - 2.0 * (ball + 0.5) / 17
+		var way := Vector3(sqrt(1.0 - level * level), level, 0).rotated(Vector3.UP, ball * 2.4 + rng.randf() * 0.7)
+		var center := middle + way * Vector3(width * 0.74, height * 0.28, width * 0.74) * rng.randf_range(0.6, 1.1)
+		var reach := width * rng.randf_range(0.26, 0.44)
+		var fresh := rng.randf_range(0.85, 1.15)
+		for card in 17:
+			var out := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.8, 1), rng.randf_range(-1, 1)).normalized()
+			var at := center + out * reach * rng.randf_range(0.55, 1.1)
+			var normal := ((at - middle) / Vector3(width, height * 0.3, width) + out * 0.7 + Vector3(0, 0.3, 0)).normalized()
+			# Innen und unten dunkler, Spitzen heller und gelblicher
 			var depth := clampf(((at - middle) / Vector3(width, height * 0.32, width)).length(), 0.0, 1.0)
-			var shade := lerpf(0.5, 1.15, depth) * remap(clampf(at.y, height * 0.35, height), height * 0.35, height, 0.65, 1.1)
-			var facing := Basis.looking_at(out + Vector3(0.01, 0, 0.02), Vector3.UP).rotated(out, rng.randf() * TAU)
-			var half := rng.randf_range(0.5, 0.8)
+			var shade := lerpf(0.55, 1.2, depth * depth) * remap(clampf(at.y, height * 0.3, height), height * 0.3, height, 0.8, 1.08)
+			shade *= remap(out.y, -0.8, 1.0, 0.82, 1.08) * fresh
+			var tilt := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)) * 0.75
+			var facing := Basis.looking_at((out + tilt).normalized() + Vector3(0.01, 0, 0.02), Vector3.UP).rotated(out, rng.randf() * TAU)
+			var half := rng.randf_range(0.32, 0.56)
 			var corners: Array[Vector3] = []
 			for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
 				corners.append(at + facing.x * corner.x * half + facing.y * corner.y * half)
 			for i: int in [0, 1, 2, 0, 2, 3]:
 				tool.set_normal(normal)
-				tool.set_color(Color(shade, shade, shade))
+				tool.set_color(Color(shade * lerpf(0.88, 1.0, depth), shade, shade * lerpf(1.0, 0.75, depth)))
 				tool.set_uv([Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)][i])
 				tool.add_vertex(corners[i])
 	tool.commit(result)
