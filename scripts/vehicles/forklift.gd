@@ -35,15 +35,21 @@ func _build() -> void:
 	var screen := Geo.material(Color(1.0, 0.6, 0.05), 0.4, 0.0, 1.4)
 	var red := Geo.material(Color(0.9, 0.08, 0.05), 0.4, 0.0, 1.0)
 	var hull := Geo.new()
-	hull.box(yellow, Vector3(1.04, 0.62, 0.62), Vector3(0, 0.6, 0.86), Vector3.ZERO, 0.1)
+	# Heckgewicht, Sitzkasten, Frontverkleidung
+	hull.hull(yellow, [Vector2(0.5, 0.3), Vector2(0.5, 0.96), Vector2(0.98, 0.98), Vector2(1.17, 0.87), Vector2(1.17, 0.44),
+			Vector2(1.06, 0.29)], 1.04, Vector3.ZERO, 0.07, 0.09)
 	hull.box(dark, Vector3(1.0, 0.26, 1.5), Vector3(0, 0.3, 0.2), Vector3.ZERO, 0.04)
-	hull.box(yellow, Vector3(0.62, 0.32, 0.5), Vector3(0, 0.6, 0.42), Vector3.ZERO, 0.04)
-	hull.box(yellow, Vector3(1.04, 0.42, 0.14), Vector3(0, 0.6, -0.5), Vector3.ZERO, 0.04)
+	hull.hull(yellow, [Vector2(0.17, 0.4), Vector2(0.13, 0.72), Vector2(0.2, 0.78), Vector2(0.62, 0.8), Vector2(0.62, 0.4)],
+			0.7, Vector3.ZERO, 0.04, 0.05)
+	hull.hull(yellow, [Vector2(-0.57, 0.38), Vector2(-0.57, 0.72), Vector2(-0.51, 0.85), Vector2(-0.42, 0.85), Vector2(-0.38, 0.38)],
+			1.04, Vector3.ZERO, 0.04, 0.07)
 	hull.box(dark, Vector3(0.94, 0.12, 0.2), Vector3(0, 0.86, -0.47), Vector3(-20, 0, 0), 0.03)
 	hull.box(screen, Vector3(0.17, 0.09, 0.01), Vector3(0.3, 0.955, -0.42), Vector3(-35, 0, 0))
 	# Sitz
-	hull.box(dark, Vector3(0.48, 0.12, 0.46), Vector3(0, 0.82, 0.36), Vector3.ZERO, 0.04)
-	hull.box(dark, Vector3(0.46, 0.58, 0.12), Vector3(0, 1.14, 0.62), Vector3(10, 0, 0), 0.04)
+	hull.hull(dark, [Vector2(0.11, 0.77), Vector2(0.11, 0.87), Vector2(0.2, 0.9), Vector2(0.58, 0.87), Vector2(0.6, 0.77)],
+			0.5, Vector3.ZERO, 0.035, 0.05)
+	hull.hull(dark, [Vector2(0.51, 0.85), Vector2(0.58, 1.25), Vector2(0.64, 1.47), Vector2(0.73, 1.46), Vector2(0.7, 1.2),
+			Vector2(0.64, 0.84)], 0.48, Vector3.ZERO, 0.04, 0.05)
 	hull.rod(dark, 0.03, Vector3(0, 0.6, -0.42), Vector3(0, 1.11, -0.1))
 	# Schutzdach
 	for x: float in [-0.47, 0.47]:
@@ -112,7 +118,8 @@ func _details(hull: Geo, dark: Material, steel: Material) -> void:
 		hull.box(dark, Vector3(0.13, 0.1, 0.08), Vector3(side * 0.47, 1.86, -0.38), Vector3.ZERO, 0.02)
 		hull.sphere(light, 0.045, Vector3(side * 0.47, 1.86, -0.42), Vector3(1, 0.8, 0.4))
 		hull.box(tail, Vector3(0.05, 0.13, 0.01), Vector3(side * 0.42, 0.72, 1.172), Vector3.ZERO, 0.003)
-		hull.box(dark, Vector3(0.22, 0.035, 0.62), Vector3(side * 0.47, 0.57, -0.45), Vector3.ZERO, 0.015)
+		hull.hull(dark, [Vector2(-0.8, 0.46), Vector2(-0.68, 0.61), Vector2(-0.22, 0.61), Vector2(-0.1, 0.46), Vector2(-0.24, 0.55),
+				Vector2(-0.66, 0.55)], 0.23, Vector3(side * 0.47, 0, 0), 0.012, 0.012)
 		hull.box(steel, Vector3(0.16, 0.03, 0.34), Vector3(side * 0.48, 0.3, 0.1), Vector3.ZERO, 0.008)
 		hull.box(seam, Vector3(0.004, 0.42, 0.006), Vector3(side * 0.521, 0.6, 0.7))
 		hull.box(dark, Vector3(0.12, 0.08, 0.02), Vector3(side * 0.56, 1.98, -0.28), Vector3(0, side * 20, 0), 0.008)

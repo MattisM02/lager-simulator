@@ -32,8 +32,10 @@ func _build() -> void:
 	var red := Geo.material(Color(0.75, 0.05, 0.04), 0.45)
 	var rubber := Geo.material(Color(0.04, 0.04, 0.045), 0.9)
 	var hull := Geo.new()
-	hull.box(yellow, Vector3(0.76, 0.56, 0.6), Vector3(0, 0.52, -0.78), Vector3.ZERO, 0.08)
-	hull.box(dark, Vector3(0.8, 0.2, 0.68), Vector3(0, 0.17, -0.78), Vector3.ZERO, 0.05)
+	hull.hull(yellow, [Vector2(-1.03, 0.25), Vector2(-1.085, 0.36), Vector2(-1.055, 0.68), Vector2(-0.93, 0.81), Vector2(-0.52, 0.81),
+			Vector2(-0.48, 0.76), Vector2(-0.48, 0.25)], 0.76, Vector3.ZERO, 0.06, 0.09)
+	hull.hull(dark, [Vector2(-1.06, 0.06), Vector2(-1.12, 0.12), Vector2(-1.12, 0.22), Vector2(-1.06, 0.28), Vector2(-0.44, 0.28),
+			Vector2(-0.44, 0.06)], 0.8, Vector3.ZERO, 0.03, 0.06)
 	hull.box(dark, Vector3(0.6, 0.03, 0.34), Vector3(0, 0.81, -0.8), Vector3.ZERO, 0.01)
 	hull.box(red, Vector3(0.13, 0.05, 0.07), Vector3(0.24, 0.83, -0.6), Vector3.ZERO, 0.01)
 	hull.box(dark, Vector3(0.76, 0.1, 0.5), Vector3(0, 0.11, -0.22), Vector3.ZERO, 0.02)
