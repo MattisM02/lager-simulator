@@ -2904,6 +2904,25 @@ func test_delivery_rush_pays_double_by_hand() -> void:
 	check(_game.money == money + wanted and _game.rush_order() == null, "Falsch bezahlt: %d statt %d" % [_game.money - money, wanted])
 
 
+func test_delivery_receipt_lists_what_adds_up() -> void:
+	await _start()
+	var order := _game.orders[0]
+	_game.progress.streak = 1
+	check(_game.receipt_steps(order, 120) == (["+120 €"] as Array[String]), "Ohne Zuschlag: %s" % [_game.receipt_steps(order, 120)])
+	_game.progress.streak = 3
+	order.rush = 30.0
+	_game.progress.goal = Progress.GOALS.size()
+	var base := _game.reward_for(order)
+	var before := _game.money
+	_game._settle_order(order, Vector3(8, 0, -14), true)
+	var steps: Array[String] = ["Lohn  %s" % Ui.euro(base), "4. in Serie  ×1,3", "Eilauftrag  ×2", "+" + Ui.euro(_game.money - before)]
+	check(absi(roundi(base * 1.3 * 2.0) - (_game.money - before)) <= 3, "Rechnung geht nicht auf: %s" % [steps])
+	var lines := _game.get_children().filter(func(n: Node) -> bool: return n is Label3D and n.text in steps)
+	check(lines.size() == 4 and _game.has_node("Wave"), "Zeilen am Tor: %s statt %s" % [lines.map(func(l: Label3D) -> String: return l.text), steps])
+	await get_tree().create_timer(4.2).timeout
+	check(not _game.has_node("Receipt") and not _game.has_node("Wave"), "Abrechnung bleibt stehen")
+
+
 func test_hud_tasks_follow_the_last_goal() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")

@@ -50,7 +50,7 @@ void fragment() {
 	// Um die Kanten herum ist die Folie am straffsten und wirft die meisten Falten.
 	float half_width = side.x > 0.5 ? 0.607 : 0.407;
 	float corner = smoothstep(half_width - 0.16, half_width, abs(uv.x));
-	slope *= 0.022 * (1.0 + corner);
+	slope *= 0.012 * (1.0 + corner);
 
 	vec3 bent = normalize(flat_normal - along * slope.x - up * slope.y);
 	vec3 eye = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
@@ -69,5 +69,5 @@ void fragment() {
 	float flat_glance = smoothstep(0.1, 0.5, reflect(-eye, normalize((MODEL_MATRIX * vec4(flat_normal, 0.0)).xyz)).y);
 	float shine = clamp(lamps * 0.5 + windows * 0.35, 0.0, 1.0) * mix(1.0, 0.45, flat_glance);
 	ALBEDO = mix(vec3(0.42, 0.44, 0.46), vec3(0.95, 0.97, 1.0), clamp(shine * 1.5, 0.0, 1.0));
-	ALPHA = clamp(0.03 + (1.0 - detail) * 0.04 + double_layer + corner * 0.03 + shine * 0.36 + edge * 0.15, 0.0, 0.55);
+	ALPHA = clamp(0.03 + (1.0 - detail) * 0.04 + double_layer + corner * 0.03 + shine * 0.24 + edge * 0.15, 0.0, 0.55);
 }

@@ -8,7 +8,7 @@ const CATALOG := {
 	&"zitronen": {"name": "Zitronen", "color": Color(0.92, 0.72, 0.06), "ripe": Color(0.8, 0.76, 0.16), "mark": Color(1.0, 0.9, 0.12), "buy": 7, "sell": 16},
 }
 const CRATE_SIZE := Vector3(0.39, 0.24, 0.59)
-const PLASTIC := Color(0.035, 0.037, 0.042)
+const PLASTIC := Color(0.21, 0.215, 0.225)
 
 static var _meshes := {}
 static var _black: StandardMaterial3D
@@ -31,6 +31,7 @@ static func crate_mesh(good: StringName) -> ArrayMesh:
 	var label := Geo.paper(true)
 	var fruit := _fruit_material(good) if good else null
 	var stem := Geo.material(Color(0.2, 0.13, 0.05), 0.9)
+	var hole := Geo.material(Color(0.01, 0.01, 0.012), 0.9)
 	var s := CRATE_SIZE
 	var geo := Geo.new()
 	geo.box(black, Vector3(s.x, 0.03, s.z), Vector3(0, 0.015, 0))
@@ -43,10 +44,19 @@ static func crate_mesh(good: StringName) -> ArrayMesh:
 		for rib: float in [-0.2, 0.0, 0.2]:
 			geo.box(black, Vector3(0.018, s.y - 0.04, 0.02), Vector3(side * (s.x / 2 - 0.008), s.y / 2, rib))
 		# Griff, Rippen und Etikett an der Stirnseite
-		geo.box(Geo.material(Color(0.01, 0.01, 0.012), 0.9), Vector3(0.12, 0.03, 0.004), Vector3(0, s.y - 0.055, side * (s.z / 2 - 0.007)))
+		geo.box(hole, Vector3(0.12, 0.03, 0.004), Vector3(0, s.y - 0.055, side * (s.z / 2 - 0.007)))
 		for rib: float in [-0.17, -0.1, 0.1, 0.17]:
 			geo.box(black, Vector3(0.012, s.y - 0.05, 0.014), Vector3(rib, s.y / 2, side * (s.z / 2 - 0.004)))
 		geo.sheet(label, Vector2(0.12, 0.09), Vector3(0.0, 0.08, side * (s.z / 2 - 0.0065)), Vector3(0, 0 if side > 0 else 180, 0))
+		# Luftschlitze: zwei Reihen an den Längsseiten, je zwei Felder neben dem Etikett
+		for y: float in [0.055, 0.098]:
+			for i in 8:
+				var z := (i - 3.5) * 0.066
+				if absf(absf(z) - 0.2) < 0.02:
+					continue
+				geo.sheet(hole, Vector2(0.046, 0.024), Vector3(side * (s.x / 2 - 0.0072), y, z), Vector3(0, side * 90, 0))
+			for x: float in [-0.135, 0.135]:
+				geo.sheet(hole, Vector2(0.046, 0.024), Vector3(x, y, side * (s.z / 2 - 0.0072)), Vector3(0, 0 if side > 0 else 180, 0))
 	if good:
 		_mark(geo, good)
 	if good == &"":
