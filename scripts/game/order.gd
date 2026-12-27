@@ -15,6 +15,8 @@ var reward := 0
 var work := 0.0
 ## Welche Arbeitskraft ihn übernommen hat, −1 = keine.
 var helper := -1
+## So viele richtige Kisten hat man dafür schon von Hand gepackt; jede zählt nur einmal.
+var gripped := 0
 
 
 static func random(order_number: int, rng: RandomNumberGenerator) -> Order:

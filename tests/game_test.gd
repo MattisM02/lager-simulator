@@ -775,7 +775,7 @@ func test_pallet_draws_the_flying_crate_and_counts() -> void:
 			check(_player.carried == [&"gurken"], "falsche Kiste nicht zurückgenommen")
 			await physics_frames(30)
 			check(_player._carry_nodes[0].position.distance_to(Vector3(0, 0.95, 0)) < 0.6, "Kiste bleibt unterwegs hängen")
-	check(", ".join(texts) == "1/2 Äpfel, Gurken: nicht bestellt, Komplett! Ab zu WA 2", "Packstand: %s" % ", ".join(texts))
+	check(", ".join(texts) == "1/2 Äpfel\n+1 €, Gurken: nicht bestellt, Komplett! Ab zu WA 2\n+2 €", "Packstand: %s" % ", ".join(texts))
 
 
 func test_pallet_draws_every_crate() -> void:
@@ -1369,6 +1369,51 @@ func test_whole_traffic_keeps_its_distance_and_brakes_for_people() -> void:
 	check(not hit, "Der Verkehr fährt durch die Spielfigur")
 	check(traffic.lanes[0].any(func(car: Traffic.Car) -> bool: return car.speed < 0.2), "Niemand hält an")
 	check(traffic.lanes[1].all(func(car: Traffic.Car) -> bool: return car.speed > 5.0), "Die Gegenspur steht auch")
+
+
+func test_hands_quick_grips_pay_more_and_only_once() -> void:
+	await _start()
+	var jack := _vehicle("BT")
+	_player.enter(jack)
+	var pallet := Pallet.create()
+	jack.grab(pallet)
+	_player.leave()
+	_game.orders.resize(1)
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 3}
+	var got := []
+	for i in 3:
+		var before := _game.money
+		pallet.add_crate(&"aepfel")
+		_game._show_packed(pallet)
+		got.append(_game.money - before)
+		await physics_frames(5)
+	check(got == [1, 2, 3], "Griffe bringen %s" % [got])
+	var before := _game.money
+	pallet.take_crate()
+	pallet.add_crate(&"aepfel")
+	_game._show_packed(pallet)
+	check(_game.money == before, "Dieselbe Kiste zahlt zweimal")
+	check(_game.grips == 3, "Folge steht auf %d" % _game.grips)
+	_game.grip_left = 0.01
+	await physics_frames(5)
+	check(_game.grips == 0, "Die Folge läuft nicht ab")
+
+
+func test_hands_precise_storing_pays_double_once() -> void:
+	await _start()
+	var rack: Rack = get_tree().get_nodes_in_group("racks")[0]
+	var got := []
+	for missed: float in [0.2, 0.03]:
+		var pallet := _game._spawn_inbound(&"aepfel", 3)
+		pallet.missed = missed
+		rack.put(pallet, rack.slots.find(null))
+		var before := _game.money
+		_game._on_pallet_dropped(pallet)
+		got.append(_game.money - before)
+		_game._on_pallet_dropped(pallet)
+		check(_game.money - before == got[-1], "Das zweite Einlagern zahlt noch einmal")
+	check(got == [12, 24], "Einlagern bringt %s" % [got])
 
 
 func test_plan_vehicle_comes_in_a_crate() -> void:

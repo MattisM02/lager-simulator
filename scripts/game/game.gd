@@ -3,6 +3,10 @@ extends Node3D
 ## Spielablauf: Geld, Wareneingang, Aufträge, Warenausgang. Baut die Startaufstellung.
 
 signal message(text: String)
+## Eine richtige Kiste von Hand gepackt, die wievielte in Folge.
+signal gripped(chain: int)
+## Eine frische Palette von Hand eingelagert.
+signal stored(precise: bool)
 ## Ein Auftrag wurde bezahlt; `at` ist der Ort der Palette im Lager.
 signal paid(amount: int, at: Vector3, by_hand: bool)
 
@@ -16,6 +20,13 @@ const ORDER_INTERVAL := 45.0
 const MAX_ORDERS := 4
 ## Alle so viele Sekunden rechnet die zweite Halle ab.
 const WING_PAYOUT := 5.0
+## So lange zählt der nächste Griff noch zur Folge; je Griff gibt es so viele Euro mehr.
+const GRIP_TIME := 9.0
+const MAX_GRIPS := 10
+const GRIP_PAY := 1.0
+## Prämie fürs Einlagern. Wer die Fachmitte auf eine Handbreit trifft, bekommt das Doppelte.
+const STORE_PAY := 12.0
+const PRECISE := 0.12
 const DELIVERY_TIME := 5.0
 const DELIVERY_CRATES := 20
 const EXTENSION_PRICE := 3000
@@ -66,6 +77,9 @@ var _opening := false
 var _started := false
 var _wing := Wing.new()
 var _wing_time := 0.0
+## Richtige Griffe in Folge und die Zeit, die der nächste noch hat.
+var grips := 0
+var grip_left := 0.0
 @onready var _environment: Environment = ($WorldEnvironment as WorldEnvironment).environment
 @onready var _fog_begin := _environment.fog_depth_begin
 
@@ -145,6 +159,9 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	report.tick(delta)
 	_run_wing(delta)
+	grip_left = maxf(grip_left - delta, 0.0)
+	if grip_left == 0.0:
+		grips = 0
 	_load_waiting()
 	# Auf dem Weg nach oben ist das Dach ganz weg, bevor die Kamera hindurchfährt.
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, player.rig.global_position.y)
@@ -578,6 +595,7 @@ func _deliver(good: StringName, slot: int) -> void:
 func _spawn_inbound(good: StringName, slot := 0) -> Pallet:
 	var pallet := Pallet.create(good, DELIVERY_CRATES)
 	pallet.position = Hall.inbound_slot(slot)
+	pallet.fresh = true
 	add_child(pallet)
 	return pallet
 
@@ -634,7 +652,44 @@ func free_inbound_slots() -> Array[int]:
 
 
 ## Steht die Palette in einer WA-Bahn, wird sie gegen die offenen Aufträge geprüft.
+## Kleine Prämien für eigene Arbeit, unabhängig vom Auftrag.
+func _tip(base: float) -> int:
+	var amount := maxi(roundi(base * progress.income_factor()), 1)
+	money += amount
+	report.note(amount)
+	progress.earn(amount)
+	return amount
+
+
+func _reward_storing(pallet: Pallet) -> void:
+	pallet.fresh = false
+	var precise := pallet.missed <= PRECISE
+	var amount := _tip(STORE_PAY * (2.0 if precise else 1.0))
+	_rise_text(("Punktlandung!\n+%s" if precise else "Eingelagert\n+%s") % Ui.euro(amount),
+			pallet.global_position + Vector3.UP * (pallet.height() + 0.25), 0.12, Color(1.0, 0.8, 0.25) if precise else Color(0.98, 0.98, 0.95), 0.5)
+	if precise:
+		Pad.rumble(0.7, 0.16)
+	stored.emit(precise)
+
+
+## Zahlt für eine neue richtige Kiste, mit jedem Griff in Folge mehr. 0, wenn sie schon zählte.
+func _reward_grip(order: Order, pallet: Pallet) -> int:
+	var right := 0
+	var there := pallet.contents()
+	for good: StringName in order.lines:
+		right += mini(order.lines[good], there.get(good, 0))
+	if right <= order.gripped:
+		return 0
+	order.gripped = right
+	grips = mini(grips + 1, MAX_GRIPS)
+	grip_left = GRIP_TIME
+	gripped.emit(grips)
+	return _tip(GRIP_PAY * grips)
+
+
 func _on_pallet_dropped(pallet: Pallet) -> void:
+	if pallet.rack and pallet.fresh:
+		_reward_storing(pallet)
 	var at := Vector2(pallet.global_position.x, pallet.global_position.z)
 	for lane in Hall.outbound_gates().size():
 		if not Hall.outbound_lane(lane).has_point(at):
@@ -746,6 +801,9 @@ func _show_packed(pallet: Pallet) -> void:
 		color = Color(1.0, 0.45, 0.35)
 	elif have == wanted:
 		color = Color(0.45, 0.95, 0.55)
+	var pay_now := _reward_grip(order, pallet) if wanted > 0 and have <= wanted else 0
+	if pay_now > 0:
+		text += "\n+" + Ui.euro(pay_now)
 	if is_instance_valid(_packed_text):
 		_packed_text.queue_free()
 	_packed_text = _rise_text(text, pallet.global_position + Vector3.UP * (pallet.height() + 0.3), 0.14, color, 0.35)

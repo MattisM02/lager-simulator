@@ -24,6 +24,7 @@ var _gauge: Gauge
 var _help: PanelContainer
 var _help_rows: GridContainer
 var _help_shown := []
+var _ring: GripRing
 var _crosshair: Panel
 var _slow := 0.0
 var _started := false
@@ -103,6 +104,10 @@ func _ready() -> void:
 
 	_game.message.connect(show_message)
 	_game.paid.connect(_on_paid)
+	_game.gripped.connect(_sounds.grip)
+	_game.stored.connect(func(precise: bool) -> void: _sounds.play(&"precise" if precise else &"coin"))
+	_ring = GripRing.new(_game)
+	_root.add_child(_ring)
 	_game.progress.leveled.connect(_notices.show_level)
 	_game.progress.goal_reached.connect(_notices.show_goal)
 	add_child(_sounds)
@@ -159,6 +164,7 @@ func _process(delta: float) -> void:
 	_status.tick(delta, _game.money - _held)
 	_show_prompt("" if planning or menu else player.prompt())
 	_plan.visible = planning or _game.warm_up
+	_ring.visible = not planning and not menu and player.vehicle == null
 	_crosshair.visible = not planning and not menu and player.vehicle == null and player.rig.zoom < CameraRig.THIRD_FAR + 0.02
 	var shown: Vehicle = null if planning else player.vehicle
 	if _game.warm_up:

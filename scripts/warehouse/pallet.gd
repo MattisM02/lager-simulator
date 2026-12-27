@@ -25,6 +25,10 @@ var crates: Array[StringName] = []
 ## Regalfach, in dem die Palette steht (oder null).
 var rack: Rack
 var rack_slot := -1
+## Frisch geliefert: Das erste Einlagern von Hand bringt eine Prämie.
+var fresh := false
+## Wie weit die Gabel beim letzten Einlagern neben der Fachmitte stand, in Metern.
+var missed := INF
 
 ## Ware -> [nahe Kisten, ferne Früchte]
 var _crate_nodes := {}

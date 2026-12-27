@@ -15,6 +15,8 @@ const VOICES := {
 		[0.07, 987.8, 0.6, 9.0, WOOD], [0.07, 1975.5, 0.18, 8.0, METAL]]},
 	&"denied": {"length": 0.22, "volume": -15.0, "notes": [[0.0, 196.0, 0.8, 22.0, SOFT], [0.08, 164.8, 0.8, 20.0, SOFT]]},
 	&"coin": {"length": 0.5, "volume": -13.0, "notes": [[0.0, 1318.5, 0.5, 13.0, METAL], [0.055, 1760.0, 0.6, 9.0, METAL]]},
+	&"grip": {"length": 0.3, "volume": -17.0, "notes": [[0.0, 698.5, 0.6, 18.0, WOOD], [0.0, 1396.9, 0.2, 14.0, METAL]]},
+	&"precise": {"length": 0.9, "volume": -13.0, "notes": [[0.0, 784.0, 0.5, 8.0, METAL], [0.08, 1174.7, 0.5, 6.0, METAL], [0.16, 1568.0, 0.4, 5.0, METAL]]},
 	&"goal": {"length": 1.1, "volume": -11.0, "notes": [[0.0, 523.3, 0.5, 6.0, SOFT], [0.11, 784.0, 0.6, 4.5, SOFT], [0.11, 1568.0, 0.2, 6.0, METAL]]},
 	&"level": {"length": 1.7, "volume": -10.0, "notes": [[0.0, 392.0, 0.5, 5.0, SOFT], [0.09, 493.9, 0.5, 5.0, SOFT], [0.18, 587.3, 0.5, 4.5, SOFT],
 		[0.27, 784.0, 0.6, 3.0, SOFT], [0.27, 196.0, 0.45, 3.0, SOFT], [0.27, 1568.0, 0.16, 3.5, METAL]]},
@@ -42,6 +44,12 @@ func play(id: StringName) -> void:
 	player.volume_db = VOICES[id].volume
 	player.pitch_scale = 1.0
 	player.play()
+
+
+## Ein Griff saß: mit jedem weiteren in Folge höher.
+func grip(chain: int) -> void:
+	play(&"grip")
+	(_players[&"grip"] as AudioStreamPlayer).pitch_scale = pow(2.0, STEPS[clampi(chain - 1, 0, STEPS.size() - 1)] / 12.0)
 
 
 ## Bezahlt: mit jeder Verladung der Serie etwas höher, vom Personal nur leise.

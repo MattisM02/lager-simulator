@@ -316,6 +316,7 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 	_fork_latched = true
 	pallet.reparent(get_parent())
 	var turned := absf(wrapf(pallet.global_rotation.y - at.basis.get_euler().y, -PI, PI)) > PI / 2
+	pallet.missed = Vector2(pallet.global_position.x - at.origin.x, pallet.global_position.z - at.origin.z).length()
 	pallet.global_transform = at.rotated_local(Vector3.UP, PI) if turned else at
 	pallet.reset_physics_interpolation()
 	pallet.set_carried(false)
