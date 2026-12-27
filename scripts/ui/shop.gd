@@ -35,6 +35,9 @@ var _tabs: Array[Button] = []
 var _hint: Control
 var _shown := []
 var _chosen: StringName
+## Verdienst pro Sekunde beim Öffnen: So springen die Zahlen nicht, während man vergleicht.
+var _earning := 0.0
+var _best := &""
 ## Welcher Ausbau gerade gehalten wird, wie lange bis zum nächsten Kauf, und wie viele es schon waren.
 var _holding := &""
 var _wait := 0.0
@@ -148,9 +151,13 @@ func open() -> void:
 	is_open = true
 	opened.emit()
 	visible = true
+	_earning = _game.report.per_minute() / 60.0
+	_shown = []
 	_seat_followers()
 	refresh()
-	if _chosen == &"" or not _cards[_chosen].visible:
+	if _best != &"":
+		choose(_best)
+	elif _chosen == &"" or not _cards[_chosen].visible:
 		choose(_cards.keys()[0])
 	_window.pivot_offset = _window.size / 2
 	var tween := _window.create_tween().set_parallel()
@@ -196,7 +203,28 @@ func refresh() -> void:
 	_level.text = "Lagerstufe %d" % progress.level
 	for card: UpgradeCard in _cards.values():
 		card.refresh(progress, _game.money)
+	_weigh()
 	_move.refresh(progress)
+
+
+## Der lohnendste Kauf ist der, der sein Geld am schnellsten zurückbringt. Was schon bezahlbar ist, geht vor.
+func _weigh() -> void:
+	_best = &""
+	var shortest := INF
+	var affordable := false
+	var worth := {}
+	for card: UpgradeCard in _cards.values():
+		worth[card] = _game.progress.payback(card.id, _earning)
+		var state := card.state()
+		if not card.visible or not is_finite(worth[card]) or not state in [UpgradeCard.State.OPEN, UpgradeCard.State.DEAR]:
+			continue
+		var open_now := state == UpgradeCard.State.OPEN
+		if (open_now and not affordable) or (open_now == affordable and worth[card] < shortest):
+			_best = card.id
+			shortest = worth[card]
+			affordable = open_now
+	for card: UpgradeCard in worth:
+		card.show_worth(worth[card], card.id == _best)
 
 
 ## Die Rückfrage nimmt den Platz der Karten ein; das Fenster bleibt so groß, wie es ist.

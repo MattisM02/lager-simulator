@@ -32,6 +32,9 @@ const MAX_STREAK := 10
 const MOVE_LEVEL := 15
 ## Jeder Stern erhöht alle Erlöse dauerhaft um diesen Anteil.
 const STAR_BONUS := 0.25
+## Ein durchschnittlicher Auftrag hat so viele Kisten und Sorten.
+const USUAL_CRATES := 7
+const USUAL_KINDS := 2.5
 const GOALS: Array[Dictionary] = [
 	{"text": "Verlade deinen ersten Auftrag", "stat": &"shipped", "target": 1, "reward": 150},
 	{"text": "Kaufe einen Ausbau", "stat": &"upgrades", "target": 1, "reward": 150},
@@ -189,6 +192,38 @@ func idle_income() -> float:
 	# Jeder dritte Auftrag geht über das Express-Tor.
 	var express := 1.0 + (Order.EXPRESS - 1.0) / 3.0 if count(&"tor") else 1.0
 	return rate * 85.0 * express * income_factor() + passive_income()
+
+
+## Was die nächste Stufe geschätzt pro Sekunde mehr einbringt. measured ist der gemessene Verdienst
+## pro Sekunde; was über dem Schnitt des Personals liegt, hast du selbst verladen.
+## 0 heißt: bringt gerade nichts oder hilft nur beim eigenen Arbeiten.
+func gain(id: StringName, measured: float) -> float:
+	if is_maxed(id):
+		return 0.0
+	var before := idle_income()
+	var own := maxf(measured - before, 0.0)
+	if id == &"einkauf":
+		var buy := 0.0
+		var sell := 0.0
+		for good: Dictionary in Goods.CATALOG.values():
+			buy += float(good.buy) / Goods.CATALOG.size()
+			sell += float(good.sell) / Goods.CATALOG.size()
+		var pay := (sell * USUAL_CRATES + 60.0 + 25.0 * USUAL_KINDS) * income_factor()
+		return (before + own - passive_income()) / pay * buy * USUAL_CRATES * 0.04
+	var had := owned.duplicate()
+	owned[id] = count(id) + 1
+	var after := idle_income()
+	owned = had
+	match id:
+		&"vertraege": after += own * 0.12
+		&"tor": after += own * (Order.EXPRESS - 1.0) / 3.0
+	return maxf(after - before, 0.0)
+
+
+## Sekunden, bis die nächste Stufe ihren Preis wieder eingespielt hat; INF ohne messbaren Gewinn.
+func payback(id: StringName, measured: float) -> float:
+	var more := gain(id, measured)
+	return price(id) / more if more > 0.001 else INF
 
 
 ## Die zweite Halle hat eigenes Personal und eigene Lkw, sie verdient ohne Aufträge.

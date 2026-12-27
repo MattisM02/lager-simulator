@@ -139,6 +139,16 @@ static func key(parent: Node, text: String, size := SMALL, strong := false) -> L
 
 
 ## Beschriftet eine Tastenkappe; mit Gamepad steht dort dessen Taste.
+static func span(seconds: float) -> String:
+	if seconds < 60.0:
+		return "%d s" % maxi(roundi(seconds), 1)
+	if seconds < 3600.0:
+		return "%d min" % roundi(seconds / 60.0)
+	if seconds < 86400.0:
+		return "%d Std." % roundi(seconds / 3600.0)
+	return "%d+ Tagen" % mini(int(seconds / 86400.0), 99)
+
+
 static func set_key(target: Label, text: String) -> void:
 	target.set_meta("key", text)
 	target.text = Pad.cap(text)
