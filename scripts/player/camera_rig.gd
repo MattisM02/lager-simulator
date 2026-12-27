@@ -30,6 +30,8 @@ var zoom := 0.0
 var zoom_target := 0.0
 var plan_focus := Vector3.ZERO
 var plan_yaw := 0.0
+## Anteil der Bildhöhe, den die Leiste der Planung unten verdeckt.
+var covered := 0.0
 var distance := 0.0
 ## Grundriss der Halle (x/z). Beim Übergang bleibt die Kamera auf ihrer Seite der Wände.
 var room := Rect2()
@@ -172,9 +174,19 @@ func follow(eye: Vector3, vehicle: Vehicle, exclude: Array[RID], delta: float) -
 		var down := maxf(-atan2(at.y - focus.y, maxf((at - focus).dot(back), 0.01)), -MAX_PITCH)
 		angle.x = lerpf(angle.x, down, smoothstep(0.0, 0.55, plan))
 		global_basis = Basis.from_euler(angle)
-	global_position = at
+	# Erst über dem Dach, damit der Weg nach oben ruhig bleibt.
+	global_position = at + _above_bar(angle.x, distance) * plan * (1.0 - 0.7 * aerial()) * smoothstep(9.0, 22.0, at.y)
 	var rush := clampf(absf(vehicle.speed) / 6.4, 0.0, 1.0) * 6.0 if vehicle else 0.0
 	camera.fov = lerpf(lerpf(75.0, 66.0, third) + rush, 50.0, plan)
+
+
+## So weit rückt die Kamera zurück, damit plan_focus mitten im freien Bild liegt und nicht hinter der Leiste.
+func _above_bar(down: float, away: float) -> Vector3:
+	var turn := atan(covered * tan(deg_to_rad(25.0)))
+	var height := -sin(down) * away
+	if height <= 0.0 or -down - turn < 0.3:
+		return Vector3.ZERO
+	return Vector3(sin(plan_yaw), 0, cos(plan_yaw)) * height * (1.0 / tan(-down - turn) - 1.0 / tan(-down))
 
 
 ## Gedämpfte Feder: fährt sanft an und kommt sanft an, egal wie weit der Weg ist.
@@ -193,6 +205,11 @@ func _ease_zoom(delta: float) -> void:
 func _enter_plan(target: float) -> void:
 	_before_plan = zoom_target
 	plan_focus = Vector3((get_parent() as Node3D).global_position.x, 0, (get_parent() as Node3D).global_position.z)
+	# Nicht zu nah an die Außenwand, sonst zeigt das halbe Bild nur den leeren Hof.
+	if room.has_area() and room.has_point(Vector2(plan_focus.x, plan_focus.z)):
+		var middle := room.grow_individual(-minf(9.0, room.size.x / 2.0), -minf(6.0, room.size.y / 2.0), -minf(9.0, room.size.x / 2.0), -minf(14.0, room.size.y / 2.0))
+		plan_focus.x = clampf(plan_focus.x, middle.position.x, middle.end.x)
+		plan_focus.z = clampf(plan_focus.z, middle.position.y, middle.end.y)
 	plan_yaw = snappedf(global_rotation.y, PI / 2)
 	zoom_target = target
 
