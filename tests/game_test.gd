@@ -3410,6 +3410,31 @@ func test_delivery_rush_pays_double_by_hand() -> void:
 	check(_game.money == money + wanted and _game.rush_order() == null, "Falsch bezahlt: %d statt %d" % [_game.money - money, wanted])
 
 
+func test_delivery_receipt_leaves_the_sign_readable() -> void:
+	await _start()
+	_player.global_position = Vector3(Hall.outbound_gates()[1], 0.1, -9)
+	_player.rig.toggle_plan()
+	await _frames(120)
+	_game.progress.goal = Progress.GOALS.size()
+	var order := _game.orders[0]
+	order.rush = 30.0
+	for yaw: float in [0.0, PI / 2]:
+		_player.rig.plan_yaw = yaw
+		await _frames(60)
+		var camera := _player.rig.camera
+		var sign_at := camera.unproject_position(_game.marks.lane_spot(order.lane)).y
+		_game.progress.streak = 3
+		_game._show_receipt(_game.receipt_steps(order, 500), Vector3(Hall.outbound_gates()[order.lane], 0, -14))
+		var lines := _game.get_children().filter(func(n: Node) -> bool: return n is Label3D and n.name.begins_with("Receipt"))
+		check(lines.size() == 4, "%d Zeilen" % lines.size())
+		var above := sign_at + 20.0
+		for line: Label3D in lines:
+			var here := camera.unproject_position(line.position).y
+			check(here > above + 8.0, "Drehung %.1f: '%s' steht auf %d, darüber endet es bei %d" % [yaw, line.text, here, above])
+			above = here
+			line.free()
+
+
 func test_delivery_receipt_lists_what_adds_up() -> void:
 	await _start()
 	var order := _game.orders[0]

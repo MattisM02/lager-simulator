@@ -714,11 +714,14 @@ func _show_receipt(steps: Array[String], at: Vector3) -> void:
 	var big := 1.6 if player.rig.is_plan() else 1.0
 	var beat := 0.32
 	var last := (steps.size() - 1) * beat
+	var lane := _signed_lane(at)
 	for i in steps.size():
 		var total := i == steps.size() - 1
 		var spot := at + Vector3.UP * (2.1 + (0.2 if not total else 0.0) + (steps.size() - 1 - i) * 0.4 * big)
+		if lane >= 0:
+			spot = _below_sign(lane, 2.0 + i * 0.7 + (0.3 if total else 0.0))
 		var line := _rise_text(steps[i], spot, (0.62 if total else 0.3) * big,
-				Color(1.0, 0.8, 0.25) if total else Color(0.94, 0.96, 1.0), 0.5, i * beat, last + 2.6)
+				Color(1.0, 0.8, 0.25) if total else Color(0.94, 0.96, 1.0), 0.5 if lane < 0 else 0.2, i * beat, last + 2.6)
 		line.name = "Receipt"
 		var pop := line.create_tween()
 		line.scale = Vector3.ONE * 0.01
@@ -1049,8 +1052,23 @@ func truck_at(lane: int) -> Truck:
 
 ## Einnahmen und Ausgaben steigen dort auf, wo sie entstehen. In der Planung größer, sie ist weit weg.
 func show_amount(amount: int, at: Vector3) -> void:
-	_rise_text(("+" if amount > 0 else "−") + Ui.euro(absi(amount)), at + Vector3.UP * 2.0,
-			0.9 if player.rig.is_plan() else 0.55, Color(1.0, 0.8, 0.25) if amount > 0 else Color(1.0, 0.45, 0.35))
+	var lane := _signed_lane(at)
+	_rise_text(("+" if amount > 0 else "−") + Ui.euro(absi(amount)), at + Vector3.UP * 2.0 if lane < 0 else _below_sign(lane, 2.4),
+			0.9 if player.rig.is_plan() else 0.55, Color(1.0, 0.8, 0.25) if amount > 0 else Color(1.0, 0.45, 0.35), 1.6 if lane < 0 else 0.3)
+
+
+## Ladebahn an dieser Stelle, wenn darüber gerade ihr Schild steht, sonst -1.
+func _signed_lane(at: Vector3) -> int:
+	if player.rig.is_plan() and at.z < Hall.NORTH + 9.0:
+		for lane in Hall.outbound_gates().size():
+			if absf(Hall.outbound_gates()[lane] - at.x) < 1.6:
+				return lane
+	return -1
+
+
+## Im Bild unter dem Schild der Ladebahn, egal wie die Karte gedreht ist.
+func _below_sign(lane: int, far: float) -> Vector3:
+	return marks.lane_spot(lane) - player.rig.camera.global_basis.y * far
 
 
 ## Neue Lagerstufe: Konfetti, eine Lichtwelle vom Spieler aus durch die Halle, und die Tafel blinkt.

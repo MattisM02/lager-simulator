@@ -194,6 +194,11 @@ func point(advice: Dictionary) -> void:
 	_look.set_shader_parameter("tint", URGENT if advice.urgent else Ui.ACCENT)
 
 
+## Wo das Schild einer Ladebahn schwebt.
+func lane_spot(lane: int) -> Vector3:
+	return _signs[lane].position
+
+
 ## amount: wie weit die Planung eingeblendet ist, wie bei den Schildern der Regale.
 func show_marks(amount: float, delta: float) -> void:
 	visible = amount > 0.01
