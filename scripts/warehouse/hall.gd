@@ -65,6 +65,7 @@ func extend_south(rise := false) -> void:
 	await rebuild(true, rise)
 	if rise:
 		_sink_wall(before)
+		Dust.puff(self, Vector3(0, 0, before), Vector2(EAST - WEST, 1.0))
 
 
 static func outbound_lane(index: int) -> Rect2:
@@ -156,6 +157,9 @@ func _rise(old: Node3D) -> void:
 		for i in parts.size():
 			parts[i].position.y = heights[i] - depth
 	lift.call(CUT + 0.1)
+	for side: float in [-1.0, 1.0]:
+		Dust.puff(self, Vector3(side * EAST, 0, south - EXTENSION / 2), Vector2(1.5, EXTENSION))
+	Dust.puff(self, Vector3(0, 0, south), Vector2(EAST - WEST, 1.5))
 	var tween := create_tween()
 	tween.tween_method(lift, CUT + 0.1, 0.0, TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await tween.finished

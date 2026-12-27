@@ -1033,6 +1033,17 @@ func test_plan_new_rack_settles_on_the_floor() -> void:
 	for part: MeshInstance3D in rack.find_children("*", "MeshInstance3D", true, false):
 		check(absf(part.position.y) < 0.001, "Regal schwebt nach dem Bauen: %.3f" % part.position.y)
 		check(part.material_overlay == null, "Regal leuchtet nach dem Bauen weiter")
+		check(part.visible, "Teil des fertigen Regals fehlt: %s" % part.name)
+	check(rack.find_children("*", "MeshInstance3D", true, false).size() == before[0].find_children("*", "MeshInstance3D", true, false).size(),
+			"Teile vom Aufbau bleiben im Regal")
+	check(planner.demolish(Vector3(14, 0, 3)), "Regal lässt sich nicht abreißen")
+	check(planner.rack_at(Vector3(14, 0, 3)) == null, "abgerissenes Regal zählt noch mit")
+	await physics_frames(2)
+	check(planner.place(&"regal", Vector3(14, 0, 3), 0.0), "Platz bleibt nach dem Abreißen gesperrt")
+	await _hold([], 90)
+	check(not is_instance_valid(rack), "abgerissenes Regal verschwindet nicht")
+	await _hold([], 90)
+	check(not _game.has_node("Reward") and not _game.has_node("Dust"), "Staub oder Preis bleiben stehen")
 
 
 func test_hud_stays_inside_the_screen() -> void:

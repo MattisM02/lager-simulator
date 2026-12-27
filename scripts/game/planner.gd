@@ -244,13 +244,18 @@ func place(item: StringName, at: Vector3, yaw: float) -> bool:
 		return false
 	match item:
 		&"regal":
-			_settle(_game.add_rack(at, yaw))
+			var rack := _game.add_rack(at, yaw)
+			_settle(rack)
+			rack.assemble()
+			Dust.puff(_game, at, Vector2(Rack.LENGTH, Rack.DEPTH), yaw)
 		_:
 			_settle(_game.add_vehicle(_new_vehicle(item), at, yaw))
+			Dust.puff(_game, at, Vector2(1.0, 2.0), yaw)
+	_game.show_amount(-ITEMS[item].price, at)
 	return true
 
 
-## Frisch Gebautes leuchtet kurz auf; ein Regal setzt dabei sichtbar auf dem Boden auf.
+## Frisch Gebautes leuchtet kurz auf.
 func _settle(built: Node3D) -> void:
 	var glow := ShaderMaterial.new()
 	glow.shader = _hologram.shader
@@ -263,13 +268,6 @@ func _settle(built: Node3D) -> void:
 			tween.tween_callback(func() -> void:
 				if part.material_overlay == glow:
 					part.material_overlay = null).set_delay(0.56)
-	if built is Rack:
-		for part in built.get_children():
-			if part is VisualInstance3D and part.name != &"Tag":
-				(part as Node3D).physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-				var floor_y: float = part.position.y
-				part.position.y += 0.45
-				tween.tween_property(part, "position:y", floor_y, 0.32).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 
 func rack_at(at: Vector3) -> Rack:
@@ -287,7 +285,9 @@ func demolish(at: Vector3) -> bool:
 	if not rack.is_empty():
 		_game.message.emit("Erst das Regal leer räumen.")
 		return false
-	rack.queue_free()
+	rack.dismantle()
+	Dust.puff(_game, rack.position, Vector2(Rack.LENGTH, Rack.DEPTH), rack.rotation.y)
+	_game.show_amount(Rack.PRICE / 2, rack.position)
 	_game.money += Rack.PRICE / 2
 	_game.message.emit("Regal verkauft: +%d €" % (Rack.PRICE / 2))
 	return true

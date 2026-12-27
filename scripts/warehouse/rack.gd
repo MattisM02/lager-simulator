@@ -10,6 +10,7 @@ const PRICE := 450
 
 static var _mesh: ArrayMesh
 static var _mesh_site := -1
+static var _steps: Array[ArrayMesh] = []
 ## Letzte vergebene Regalnummer. Jedes Lager zählt von vorn.
 static var counter := 0
 
@@ -18,48 +19,123 @@ var slots: Array[Pallet] = []
 
 var _place := ""
 var _tag: Label3D
+## Das fertige Regal mit Schild, verborgen solange es auf- oder abgebaut wird.
+var _finished: Array[VisualInstance3D] = []
 
 
 static func model() -> ArrayMesh:
 	if _mesh_site != Site.current:
 		_mesh_site = Site.current
-		var blue := Geo.paint(Site.color("rack"))
-		var steel := Geo.textured("paint", Color(0.62, 0.65, 0.68), 1.2, 0.8, 0.7)
-		var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
-		var slot := Geo.material(Color(0.015, 0.02, 0.04), 0.9)
-		var orange := Geo.paint(Color(0.95, 0.35, 0.04))
+		_steps.clear()
 		var geo := Geo.new()
-		for x: float in [-LENGTH / 2, LENGTH / 2]:
-			for z: float in [-0.5, 0.5]:
-				geo.box(blue, Vector3(0.08, 5.6, 0.08), Vector3(x, 2.8, z), Vector3.ZERO, 0.01)
-				geo.box(yellow, Vector3(0.11, 0.45, 0.11), Vector3(x, 0.225, z), Vector3.ZERO, 0.015)
-			for z: float in [-0.5, 0.5]:
-				# Fußplatte mit Ankern und Lochreihe der Ständer
-				geo.box(steel, Vector3(0.16, 0.012, 0.14), Vector3(x, 0.006, z))
-				for hole in 26:
-					geo.box(slot, Vector3(0.022, 0.045, 0.002), Vector3(x, 0.6 + hole * 0.19, z + signf(z) * 0.0405))
-			for i in 5:
-				var y := 0.5 + i * 1.0
-				var flip := 0.5 if i % 2 == 0 else -0.5
-				geo.rod(steel, 0.016, Vector3(x, y, -flip), Vector3(x, y + 1.0, flip))
+		_add_frames(geo)
 		for level in LEVELS.slice(1):
-			for z: float in [-0.5, 0.5]:
-				geo.box(blue, Vector3(LENGTH, 0.11, 0.05), Vector3(0, level - 0.055, z), Vector3.ZERO, 0.008)
-				for end: float in [-1.0, 1.0]:
-					geo.box(orange, Vector3(0.05, 0.2, 0.07), Vector3(end * (LENGTH / 2 - 0.06), level - 0.07, z), Vector3.ZERO, 0.006)
-			# Platzetiketten auf dem Holm; das mittlere weicht unten dem Regalschild aus.
-			for side: float in [-1.0, 1.0]:
-				for x: float in [-0.9, 0.4, 0.9]:
-					geo.sheet(Geo.paper(true), Vector2(0.11, 0.075), Vector3(x, level - 0.055, side * 0.527),
-							Vector3(0, 0 if side > 0 else 180, 0))
-			for i in 6:
-				geo.box(steel, Vector3(0.05, 0.03, 1.0), Vector3(-1.2 + i * 0.48, level - 0.016, 0))
-		# Traglastschild an beiden Stirnseiten
-		for side: float in [-1.0, 1.0]:
-			geo.box(yellow, Vector3(0.012, 0.5, 0.36), Vector3(side * 1.45, 1.75, 0), Vector3.ZERO, 0.004)
-			geo.sheet(Geo.paper(false), Vector2(0.3, 0.42), Vector3(side * 1.458, 1.75, 0), Vector3(0, side * 90, 0))
+			_add_level(geo, level)
 		_mesh = geo.mesh_with_lods()
 	return _mesh
+
+
+## Dasselbe Regal in Teilen, in der Reihenfolge des Aufbaus: Ständer, dann je Ebene die Holme.
+static func steps() -> Array[ArrayMesh]:
+	model()
+	if _steps.is_empty():
+		var frames := Geo.new()
+		_add_frames(frames)
+		_steps.append(frames.mesh())
+		for level in LEVELS.slice(1):
+			var beams := Geo.new()
+			_add_level(beams, level)
+			_steps.append(beams.mesh())
+	return _steps
+
+
+static func _add_frames(geo: Geo) -> void:
+	var blue := Geo.paint(Site.color("rack"))
+	var steel := Geo.textured("paint", Color(0.62, 0.65, 0.68), 1.2, 0.8, 0.7)
+	var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
+	var slot := Geo.material(Color(0.015, 0.02, 0.04), 0.9)
+	for x: float in [-LENGTH / 2, LENGTH / 2]:
+		for z: float in [-0.5, 0.5]:
+			geo.box(blue, Vector3(0.08, 5.6, 0.08), Vector3(x, 2.8, z), Vector3.ZERO, 0.01)
+			geo.box(yellow, Vector3(0.11, 0.45, 0.11), Vector3(x, 0.225, z), Vector3.ZERO, 0.015)
+			# Fußplatte mit Ankern und Lochreihe der Ständer
+			geo.box(steel, Vector3(0.16, 0.012, 0.14), Vector3(x, 0.006, z))
+			for hole in 26:
+				geo.box(slot, Vector3(0.022, 0.045, 0.002), Vector3(x, 0.6 + hole * 0.19, z + signf(z) * 0.0405))
+		for i in 5:
+			var y := 0.5 + i * 1.0
+			var flip := 0.5 if i % 2 == 0 else -0.5
+			geo.rod(steel, 0.016, Vector3(x, y, -flip), Vector3(x, y + 1.0, flip))
+	# Traglastschild an beiden Stirnseiten
+	for side: float in [-1.0, 1.0]:
+		geo.box(yellow, Vector3(0.012, 0.5, 0.36), Vector3(side * 1.45, 1.75, 0), Vector3.ZERO, 0.004)
+		geo.sheet(Geo.paper(false), Vector2(0.3, 0.42), Vector3(side * 1.458, 1.75, 0), Vector3(0, side * 90, 0))
+
+
+static func _add_level(geo: Geo, level: float) -> void:
+	var blue := Geo.paint(Site.color("rack"))
+	var steel := Geo.textured("paint", Color(0.62, 0.65, 0.68), 1.2, 0.8, 0.7)
+	var orange := Geo.paint(Color(0.95, 0.35, 0.04))
+	for z: float in [-0.5, 0.5]:
+		geo.box(blue, Vector3(LENGTH, 0.11, 0.05), Vector3(0, level - 0.055, z), Vector3.ZERO, 0.008)
+		for end: float in [-1.0, 1.0]:
+			geo.box(orange, Vector3(0.05, 0.2, 0.07), Vector3(end * (LENGTH / 2 - 0.06), level - 0.07, z), Vector3.ZERO, 0.006)
+	# Platzetiketten auf dem Holm; das mittlere weicht unten dem Regalschild aus.
+	for side: float in [-1.0, 1.0]:
+		for x: float in [-0.9, 0.4, 0.9]:
+			geo.sheet(Geo.paper(true), Vector2(0.11, 0.075), Vector3(x, level - 0.055, side * 0.527),
+					Vector3(0, 0 if side > 0 else 180, 0))
+	for i in 6:
+		geo.box(steel, Vector3(0.05, 0.03, 1.0), Vector3(-1.2 + i * 0.48, level - 0.016, 0))
+
+
+## Aufbau vor den Augen des Spielers: Die Ständer wachsen, dann setzen die Holme Ebene für Ebene auf.
+func assemble() -> void:
+	var parts := _show_parts()
+	var tween := create_tween().set_parallel()
+	for i in parts.size():
+		parts[i].position.y = -5.6 if i == 0 else 2.2
+		parts[i].visible = i == 0
+		var start := 0.0 if i == 0 else 0.12 + 0.18 * i
+		tween.tween_callback(parts[i].show).set_delay(start)
+		tween.tween_property(parts[i], "position:y", 0.0, 0.32).set_delay(start) \
+				.set_trans(Tween.TRANS_CUBIC if i == 0 else Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		tween.tween_callback(Noises.play.bind(self, &"crate", global_position + Vector3.UP * i * 2.0, 2.0, 0.7 + 0.12 * i)) \
+				.set_delay(start + 0.12)
+	await tween.finished
+	for part in parts:
+		part.queue_free()
+	for node in _finished:
+		node.show()
+
+
+## Abbau in umgekehrter Reihenfolge. Das Regal zählt sofort nicht mehr mit.
+func dismantle() -> void:
+	remove_from_group("racks")
+	collision_layer = 0
+	var parts := _show_parts()
+	_tag.hide()
+	var tween := create_tween().set_parallel()
+	for i in parts.size():
+		var target := -5.7 if i == 0 else 2.2
+		var start := 0.12 * (parts.size() - 1 - i)
+		tween.tween_property(parts[i], "position:y", target, 0.3).set_delay(start).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tween.tween_callback(parts[i].hide).set_delay(start + 0.3)
+	tween.chain().tween_callback(queue_free)
+
+
+func _show_parts() -> Array[MeshInstance3D]:
+	var parts: Array[MeshInstance3D] = []
+	for mesh in steps():
+		var part := MeshInstance3D.new()
+		part.mesh = mesh
+		part.layers = Layers.INDOOR
+		part.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(part)
+		parts.append(part)
+	for node in _finished:
+		node.hide()
+	return parts
 
 
 func _ready() -> void:
@@ -83,6 +159,9 @@ func _ready() -> void:
 		Geo.sign_text(self, _place, Vector3(0, 1.94, side * 0.545), 0.17, Color(0.08, 0.1, 0.16),
 				0.0 if side > 0 else 180.0)
 	plate.instance(self).layers = Layers.INDOOR
+	for part: Node in get_children():
+		if part is VisualInstance3D:
+			_finished.append(part)
 	# Schwebt nur in der Planung über dem Regal und schaut immer zur Kamera.
 	_tag = Geo.sign_text(self, "", Vector3(0, 6.1, 0), 0.53, Color.WHITE)
 	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED

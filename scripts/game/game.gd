@@ -76,6 +76,9 @@ func _ready() -> void:
 	_apply_upgrades()
 	if DisplayServer.get_name() != "headless":
 		add_child(Curtain.new())
+	# Einmal unter dem Boden: So sind Staub und Regalteile übersetzt, bevor man sie braucht.
+	Rack.steps()
+	Dust.puff(self, Vector3(0, -30, 0), Vector2.ONE)
 
 
 ## Das Lager am ersten Tag.
@@ -454,7 +457,7 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 	report.note(amount)
 	progress.ship(order.crates(), amount, by_hand)
 	paid.emit(amount, at, by_hand)
-	_show_reward(amount, at)
+	show_amount(amount, at)
 	if by_hand:
 		message.emit("Auftrag #%d verladen: +%d €" % [order.number, amount])
 	if orders.is_empty():
@@ -610,9 +613,10 @@ func _truck_at(lane: int) -> Truck:
 	return hall.trucks[Hall.INBOUND_GATES.size() + lane]
 
 
-## Der Verdienst steigt über der verladenen Palette auf.
-func _show_reward(amount: int, at: Vector3) -> void:
-	var label := Geo.sign_text(self, "+%d €" % amount, at + Vector3.UP * 2.0, 0.55, Color(1.0, 0.8, 0.25))
+## Einnahmen und Ausgaben steigen dort auf, wo sie entstehen. In der Planung größer, sie ist weit weg.
+func show_amount(amount: int, at: Vector3) -> void:
+	var label := Geo.sign_text(self, "%s%d €" % ["+" if amount > 0 else "−", absi(amount)], at + Vector3.UP * 2.0,
+			0.9 if player.rig.is_plan() else 0.55, Color(1.0, 0.8, 0.25) if amount > 0 else Color(1.0, 0.45, 0.35))
 	label.name = "Reward"
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
