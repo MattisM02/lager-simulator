@@ -920,6 +920,29 @@ func test_plan_sums_up_waiting_bonuses() -> void:
 	check(sign.visible and sign.text == "2× einlagern\n+24 €", "Schild: '%s'" % sign.text)
 
 
+func test_plan_signs_show_what_waits_at_the_gates() -> void:
+	await _start()
+	_player.rig.toggle_plan()
+	await _frames(120)
+	var order := _game.orders[0]
+	_game.orders.assign([order])
+	order.lane = 0
+	order.helper = -1
+	await _frames(20)
+	var sign := _game.marks._signs[0]
+	check(sign.text == "WA 1: 1 offen\n+%s" % Ui.euro(_game.reward_for(order, true)), "Schild: '%s'" % sign.text)
+	order.helper = 0
+	await _frames(20)
+	check(sign.text.ends_with("/min"), "Schild ohne wartenden Auftrag: '%s'" % sign.text)
+	# Was die Planung anblickt, liegt mitten im freien Bild über der Leiste.
+	for yaw: float in [0.0, PI / 2]:
+		_player.rig.plan_yaw = yaw
+		await _frames(30)
+		var free := (_game.get_node("Hud") as Hud)._plan.get_global_rect().position.y
+		var at := _player.rig.camera.unproject_position(_player.rig.plan_focus).y
+		check(absf(at - free / 2.0) < 30.0, "Blickpunkt bei %.0f, frei sind %.0f" % [at, free])
+
+
 func test_plan_names_the_bottleneck() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
@@ -2211,6 +2234,17 @@ func test_vehicle_light_burns_while_driving() -> void:
 		check(vehicle._beam.visible, "%s fährt ohne Licht" % title)
 		# Der Kegel zeigt in Fahrtrichtung.
 		check((-vehicle._beam.global_basis.z).dot(-vehicle.global_basis.z) > 0.9, "%s leuchtet nach hinten" % title)
+		check(vehicle._tail.visible and vehicle._tail.position.z > 0.2, "%s ohne Rücklicht" % title)
+		var calm := vehicle._tail.light_energy
+		vehicle.speed = 2.0
+		vehicle.drive(0.0, 0.0, true, 0.01)
+		vehicle._light_tail()
+		check(vehicle._tail.light_energy > calm * 2.0, "%s: Bremslicht fehlt" % title)
+		vehicle.speed = -1.0
+		vehicle.drive(-1.0, 0.0, false, 0.01)
+		vehicle._light_tail()
+		check(vehicle._tail.light_color.g > 0.8, "%s: Licht zum Zurücksetzen fehlt" % title)
+		vehicle.speed = 0.0
 		_player.leave()
 
 

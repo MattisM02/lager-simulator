@@ -42,7 +42,8 @@ func _build() -> void:
 	has_fork = true
 	fork_max = 4.5
 	load_z = -1.5
-	_add_beam(self, Vector3(0, 2.17, -0.35), -16.0)
+	_add_beam(self, Vector3(0, 2.17, -0.85), -16.0)
+	_add_tail(Vector3(0, 0.66, 1.2))
 	hum_pitch = 0.85
 	_build_warning()
 
@@ -179,13 +180,12 @@ func _details(hull: Geo, dark: Material, steel: Material) -> void:
 	var seam := Geo.material(Color(0.03, 0.03, 0.03), 0.9)
 	var light := Geo.material(Color(1.0, 0.95, 0.85), 0.2, 0.0, 2.5)
 	var mirror := Geo.material(Color(0.85, 0.88, 0.9), 0.03, 1.0)
-	var tail := Geo.material(Color(0.9, 0.05, 0.03), 0.3, 0.0, 0.8)
 	for side: float in [-1.0, 1.0]:
 		# Scheinwerfer auf dem Schutzdach, aus dem Blick des Fahrers; Rücklichter, Kotflügel, Trittstufe, Spiegel
 		hull.box(dark, Vector3(0.24, 0.08, 0.07), Vector3(side * 0.33, 2.17, -0.26), Vector3.ZERO, 0.02)
 		hull.box(light, Vector3(0.2, 0.036, 0.01), Vector3(side * 0.33, 2.17, -0.297), Vector3.ZERO, 0.004)
 		hull.box(dark, Vector3(0.05, 0.25, 0.012), Vector3(side * 0.41, 0.655, 1.168), Vector3.ZERO, 0.004)
-		hull.box(tail, Vector3(0.022, 0.22, 0.012), Vector3(side * 0.41, 0.655, 1.173), Vector3.ZERO, 0.004)
+		hull.box(_tail_look, Vector3(0.022, 0.22, 0.012), Vector3(side * 0.41, 0.655, 1.173), Vector3.ZERO, 0.004)
 		# Plakette für den Akku unter dem Sitz
 		hull.cylinder(Geo.material(Color(0.86, 0.87, 0.88), 0.5), 0.07, 0.006, Vector3(side * 0.401, 0.62, 0.4), Vector3(0, 0, 90), -1.0, 32)
 		Geo.sign_text(body, "Li-Ion", Vector3(side * 0.4065, 0.62, 0.4), 0.05, Color(0.05, 0.05, 0.05), side * 90.0)

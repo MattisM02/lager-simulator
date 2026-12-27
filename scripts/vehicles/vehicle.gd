@@ -56,6 +56,10 @@ var fork_height := 0.0
 var load_pallet: Pallet
 var driver: Player
 var _beam: SpotLight3D
+## Schein der Rückleuchten: rot, beim Bremsen heller, beim Zurücksetzen weiß.
+var _tail: SpotLight3D
+var _tail_look: StandardMaterial3D
+var _brakes := false
 ## Wird beim Absetzen auf dem Boden oder im Regal gemeldet.
 signal pallet_dropped(pallet: Pallet)
 
@@ -148,6 +152,7 @@ func _physics_process(delta: float) -> void:
 ## Ein Fahrschritt. throttle und turn von -1 bis 1, turn > 0 lenkt nach links.
 func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var old_speed := speed
+	_brakes = absf(speed) > 0.1 and (brake or speed * throttle < 0.0)
 	var loaded := 0.82 if load_pallet and not load_pallet.crates.is_empty() else 1.0
 	# Mit hoher Gabel fährt man langsam.
 	var lifted := remap(clampf(fork_height, 0.6, 2.5), 0.6, 2.5, 1.0, 0.45)
@@ -338,18 +343,47 @@ func _add_beam(parent: Node3D, at: Vector3, tilt: float) -> void:
 	_beam.position = at
 	_beam.rotation_degrees.x = tilt
 	_beam.light_color = Color(1.0, 0.95, 0.85)
-	_beam.light_energy = 1.5 if Site.value("night") else 0.5
+	_beam.light_energy = 12.0 if Site.value("night") else 0.5
 	_beam.light_specular = 0.4
-	_beam.spot_range = 13.0
-	_beam.spot_angle = 34.0
-	_beam.spot_attenuation = 0.15
+	_beam.spot_range = 17.0
+	_beam.spot_angle = 30.0
+	_beam.spot_attenuation = 0.35
 	_beam.visible = false
 	parent.add_child(_beam)
+
+
+## Rückleuchten am Heck. Der Werkstoff ist für die Gläser und gehört nur diesem Fahrzeug.
+func _add_tail(at: Vector3) -> void:
+	_tail_look = Geo.material(Color(0.9, 0.05, 0.03), 0.3, 0.0, 0.8).duplicate()
+	_tail = SpotLight3D.new()
+	_tail.name = "Tail"
+	_tail.position = at
+	# Nach hinten unten, damit es den Boden trifft und nicht das eigene Heck.
+	_tail.rotation_degrees = Vector3(-32, 180, 0)
+	_tail.spot_range = 5.0
+	_tail.spot_angle = 58.0
+	_tail.spot_attenuation = 0.6
+	_tail.light_specular = 0.0
+	_tail.visible = false
+	_tail.distance_fade_enabled = true
+	_tail.distance_fade_begin = 30.0
+	_tail.distance_fade_length = 8.0
+	add_child(_tail)
+
+
+func _light_tail() -> void:
+	_tail.visible = driver != null
+	_tail_look.emission_energy_multiplier = 0.8 if not driver else 5.0 if _brakes else 1.6
+	var back := speed < -0.1 and not _brakes
+	_tail.light_color = Color(1.0, 0.97, 0.9) if back else Color(1.0, 0.06, 0.03)
+	_tail.light_energy = (5.0 if back or _brakes else 1.2) * (1.0 if Site.value("night") else 0.4)
 
 
 func _process(delta: float) -> void:
 	if _beam:
 		_beam.visible = driver != null
+	if _tail:
+		_light_tail()
 	# Setzt schnell ein und klingt weich aus; schmale Fahrradreifen quietschen höher und leiser.
 	var wanted := _slip * (0.2 if has_motor else 0.07)
 	_squeal_level = move_toward(_squeal_level, wanted, delta * (2.0 if wanted > _squeal_level else 0.9))

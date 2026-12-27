@@ -1,7 +1,9 @@
 class_name PlanMarks
 extends Node3D
-## Was die Planung im Lager selbst zeigt: Verdienst über jedem Ausgang und einen Ring dort, wo es klemmt.
+## Was die Planung im Lager selbst zeigt: über jedem Ausgang, was dort wartet oder verdient wird, und einen Ring dort, wo es klemmt.
 
+const EARNED := Color(0.55, 1.0, 0.65)
+const WAITING := Color(1.0, 0.8, 0.25)
 const URGENT := Color(1.0, 0.42, 0.2)
 
 var _game: Game
@@ -24,7 +26,7 @@ func _init(game: Game) -> void:
 		_signs.append(_sign(Vector3(spot.x, 3.4, spot.y)))
 	_hall_sign = _sign(Vector3(Wing.EAST - Wing.WIDTH / 2, Wing.HEIGHT + 2.0, Wing.SOUTH - 9.0))
 	_bonus_sign = _sign((Hall.inbound_slot(0) + Hall.inbound_slot(Report.INBOUND_SLOTS - 1)) / 2.0 + Vector3.UP * 3.4)
-	_bonus_sign.modulate = Color(1.0, 0.8, 0.25)
+	_bonus_sign.modulate = WAITING
 	_look.shader = load("res://assets/shaders/beacon.gdshader")
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE
@@ -36,7 +38,7 @@ func _init(game: Game) -> void:
 
 
 func _sign(at: Vector3) -> Label3D:
-	var result := Geo.sign_text(self, "", at, 0.62, Color(0.55, 1.0, 0.65))
+	var result := Geo.sign_text(self, "", at, 0.62, EARNED)
 	result.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	result.no_depth_test = true
 	result.outline_size = 30
@@ -73,7 +75,15 @@ func show_marks(amount: float, delta: float) -> void:
 	_wait = 0.25
 	for lane in _signs.size():
 		_signs[lane].visible = lane < Hall.outbound_gates().size()
-		_signs[lane].text = "WA %d\n%s/min" % [lane + 1, Ui.euro(_game.report.per_minute(lane))]
+		var open := 0
+		var worth := 0
+		for order in _game.orders:
+			if order.lane == lane and order.helper < 0:
+				open += 1
+				worth += _game.reward_for(order, true)
+		_signs[lane].modulate = WAITING if open else EARNED
+		_signs[lane].text = ("WA %d: %d offen\n+%s" % [lane + 1, open, Ui.euro(worth)] if open
+				else "WA %d\n%s/min" % [lane + 1, Ui.euro(_game.report.per_minute(lane))])
 	var waiting := get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size()
 	_bonus_sign.visible = waiting > 0
 	_bonus_sign.text = "%d× einlagern\n+%s" % [waiting, Ui.euro(waiting * _game.storing_pay())]
