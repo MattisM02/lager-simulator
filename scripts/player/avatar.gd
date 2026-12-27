@@ -38,6 +38,8 @@ var _cup: Node3D
 var _cup_hands: Array[Node3D] = []
 var _sip := randf() * SIP_EVERY
 ## Körper und Helm, an denen man Ausrüstung und Rang sieht.
+var _hollow_looks: Array[ShaderMaterial] = []
+var _hollow := false
 var _body_look: ShaderMaterial
 var _helmet_look: ShaderMaterial
 ## Netze mit Ruhepose, je Teil einmal für alle.
@@ -56,6 +58,7 @@ func _ready() -> void:
 		for i in 3:
 			mesh.set_surface_override_material(i, _material("m107", ["body", "head", "helmet"][i]))
 		_body_look = mesh.get_surface_override_material(0)
+		_hollow_looks = [_body_look, mesh.get_surface_override_material(1)]
 		_helmet_look = mesh.get_surface_override_material(2)
 		_helmet_look.set_shader_parameter("shell", true)
 		# Der Körper reicht mit IK weit über die Ruhepose hinaus.
@@ -250,6 +253,12 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	_pace = speed
 	_heading = rotation.y
 	_rig.hide_head = first_person
+	# Auf dem Rad sitzt der Rücken fast in der Kamera.
+	var hollow := first_person and vehicle is Bicycle
+	if hollow != _hollow:
+		_hollow = hollow
+		for part in _hollow_looks:
+			part.set_shader_parameter("hollow", hollow)
 	# Innen sitzt die Kamera in den Augen, also etwas vor dem Hals.
 	# Beim Blick nach unten rückt der Körper zurück, sonst sieht man in den Kragen.
 	_model.position.z = 0.13 + 0.2 * maxf(0.0, -pitch) if first_person else 0.0

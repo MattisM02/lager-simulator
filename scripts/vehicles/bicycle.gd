@@ -8,6 +8,10 @@ var pedal_angle := 0.0
 var front: Node3D
 ## Tacho am Lenker, sobald der Motor ausgebaut ist; siehe Tuning.
 var display: Label3D
+## Halterung am Lenker: Pfeil und Entfernung zum nächsten Schritt.
+var _phone := VehicleScreen.create(Vector2(0.15, 0.085), 0.056)
+var _arrow: MeshInstance3D
+var _goal := Vector3.ZERO
 var _whirr: AudioStreamPlayer3D
 var _push := 0.0
 var _cranks: Node3D
@@ -121,6 +125,23 @@ func _build() -> void:
 	steering.cylinder(black, 0.045, 0.07, Vector3(0, 0.8, 0.07), Vector3(90, 0, 0))
 	steering.cylinder(Geo.material(Color(1.0, 0.95, 0.85), 0.2, 0.0, 1.5), 0.036, 0.074, Vector3(0, 0.8, 0.067), Vector3(90, 0, 0))
 	steering.sphere(chrome, 0.026, top + Vector3(0.09, 0.05, -0.02), Vector3(1, 0.7, 1))
+	# Halterung mit Bildschirm, zum Fahrer geneigt
+	var phone := top + Vector3(0, 0.12, -0.2)
+	steering.rod(black, 0.009, top + Vector3(0, 0, -0.01), phone + Vector3(0, -0.02, -0.01))
+	steering.box(rubber, Vector3(0.166, 0.101, 0.016), phone, Vector3(-35, 0, 0), 0.007)
+	steering.box(Geo.material(Color(0.02, 0.09, 0.14), 0.25, 0.0, 0.6), Vector3(0.15, 0.085, 0.002), phone + Vector3(0, 0, 0.008).rotated(Vector3.RIGHT, deg_to_rad(-35)), Vector3(-35, 0, 0))
+	_phone.position = phone + Vector3(0, 0, 0.0095).rotated(Vector3.RIGHT, deg_to_rad(-35))
+	_phone.rotation_degrees.x = -35
+	front.add_child(_phone)
+	var arrow := Geo.new()
+	var lit := Geo.material(VehicleScreen.ORANGE, 0.4, 0.0, 0.5)
+	arrow.box(lit, Vector3(0.007, 0.036, 0.0006), Vector3(0, -0.001, 0))
+	for side: float in [-1.0, 1.0]:
+		arrow.box(lit, Vector3(0.007, 0.024, 0.0006), Vector3(side * 0.0062, 0.0105, 0), Vector3(0, 0, side * 45))
+	_arrow = arrow.instance(_phone, "Arrow")
+	_arrow.position = Vector3(-0.046, -0.011, 0.001)
+	_arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	show_way({})
 	_mudguard(steering, black, Vector3(0, WHEEL_RADIUS, 0), -30, 110)
 	steering.instance(front)
 	_add_beam(front, Vector3(0, 0.8, -0.1), -9.0)
@@ -169,8 +190,22 @@ func _spoked_wheel(parent: Node3D, at: Vector3) -> Node3D:
 	return node
 
 
+func show_way(step: Dictionary) -> void:
+	_arrow.visible = not step.is_empty()
+	if step.is_empty():
+		_phone.show_page({"head": "NORDHUB", "big": "Frei", "rows": [["kein Ziel", &""]]})
+		return
+	_goal = step.at
+	var far := Vector2(_goal.x - global_position.x, _goal.z - global_position.z).length()
+	_phone.show_page({"head": step.text, "big": "%d m" % roundi(far),
+			"rows": [[Goods.title(step.good), step.good]] if step.good != &"" else []})
+
+
 func _animate(delta: float) -> void:
 	front.rotation.y = steer
+	if _arrow.visible:
+		var way := front.global_transform.affine_inverse() * _goal
+		_arrow.rotation.z = atan2(-way.x, -way.z)
 	if is_instance_valid(display):
 		display.text = str(roundi(absf(speed) * 3.6))
 	for wheel in wheels:
@@ -187,7 +222,8 @@ func _animate(delta: float) -> void:
 	# Schräglage wie in echt: tan(Winkel) = v² / (r·g); abgestellt lehnt es auf dem Ständer.
 	# Bei großem Lenkeinschlag beugt sich der Fahrer vor, damit beide Hände am Griff bleiben.
 	lean = 0.45 + 0.4 * absf(steer) / max_steer
-	eye_reach = 0.45 * sin(lean)
+	# Das Auge bleibt weiter hinten als der Kopf, sonst liegt der Lenker unter dem Bildrand.
+	eye_reach = 0.12 * sin(lean)
 	var tilt := atan(speed * speed * tan(steer) / wheelbase / 9.8) if driver else 0.09
 	_stand.rotation.x = lerpf(_stand.rotation.x, deg_to_rad(-85.0) if driver else 0.0, 1.0 - exp(-10.0 * delta))
 	_lean = lerpf(_lean, tilt, 1.0 - exp(-9.0 * delta))

@@ -26,11 +26,11 @@ var _look: MeshInstance3D
 var _shown := {}
 
 
-## gauge: links bleibt Platz für die Höhe der Gabel.
-static func create(at_size: Vector2, gauge := false) -> VehicleScreen:
+## indent: so viel bleibt links frei, etwa für die Höhe der Gabel.
+static func create(at_size: Vector2, indent := 0.0) -> VehicleScreen:
 	var screen := VehicleScreen.new()
 	screen.size = at_size
-	screen._left = -at_size.x / 2 + MARGIN + (0.034 if gauge else 0.0)
+	screen._left = -at_size.x / 2 + MARGIN + indent
 	var top := at_size.y / 2
 	screen._head = screen._line(Vector2(-at_size.x / 2 + MARGIN, top - HEAD_HIGH / 2), 0.0125)
 	screen._big = screen._line(Vector2(screen._left, top - 0.04), 0.034)
