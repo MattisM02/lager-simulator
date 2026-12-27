@@ -19,6 +19,30 @@ func test_forklift_drives_steers_and_brakes() -> void:
 	check(is_zero_approx(lift.speed), "Bremse hält nicht an")
 
 
+func test_whole_player_wears_the_upgrades() -> void:
+	await _start()
+	var avatar: Avatar = _player.get_node("Avatar")
+	var worn := func(what: String) -> Variant: return avatar._body_look.get_shader_parameter(what)
+	_game.progress.changed.emit()
+	check(worn.call("harness") == 0 and worn.call("shoes").a == 0.0, "Schon am Anfang ausgerüstet")
+	var said: Array[String] = []
+	_game.message.connect(func(text: String) -> void: said.append(text))
+	_game.progress.level = 9
+	_game.money = 10000000
+	var seen := {}
+	for i in 8:
+		check(_game.buy_upgrade(&"schuhe"), "Schuhe %d nicht gekauft" % i)
+		seen[worn.call("shoes")] = true
+	check(seen.size() == Avatar.SHOES.size() and worn.call("sole_glow") > 0.0, "Schuhe ändern sich nicht: %s" % seen)
+	for i in 3:
+		check(_game.buy_upgrade(&"tragen") and worn.call("harness") == i + 1, "Gurt %d fehlt" % (i + 1))
+	check(said.size() == 7 and said.all(func(text: String) -> bool: return text.begins_with("Du trägst")), "Meldungen: %s" % [said])
+	var helmet := func() -> Color: return avatar._helmet_look.get_shader_parameter("vest")
+	check(helmet.call().a == 0.0, "Helm schon golden")
+	_game.progress.add_xp(_game.progress.xp_needed())
+	check(helmet.call().a == 1.0 and "goldenen Helm" in said[-1], "Kein goldener Helm auf Stufe %d" % _game.progress.level)
+
+
 func test_vehicle_shows_its_upgrades() -> void:
 	await _start()
 	var lift := _vehicle("Gabelstapler")

@@ -198,6 +198,10 @@ func leave() -> void:
 		return
 
 
+func equip(shoes: int, harness: int, level: int) -> void:
+	_avatar.equip(shoes, harness, level)
+
+
 ## Taste E: aussteigen, einsteigen, Kiste nehmen oder abstellen.
 func interact() -> void:
 	if vehicle:

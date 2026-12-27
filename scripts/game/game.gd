@@ -502,6 +502,7 @@ func _apply_upgrades() -> void:
 	_open_express_gate()
 	_grow_wing()
 	player.walk_factor = progress.walk_factor()
+	player.equip(progress.count(&"schuhe"), progress.count(&"tragen"), progress.level)
 	player.max_carried = Player.MAX_CARRIED + progress.count(&"tragen")
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		_tune(vehicle)
@@ -859,7 +860,9 @@ func show_amount(amount: int, at: Vector3) -> void:
 
 
 ## Neue Lagerstufe: Konfetti, eine Lichtwelle vom Spieler aus durch die Halle, und die Tafel blinkt.
-func _celebrate(_level: int) -> void:
+func _celebrate(level: int) -> void:
+	if level == Avatar.GOLD_HELMET:
+		message.emit("Du trägst jetzt einen goldenen Helm.")
 	# Mehrere Stufen auf einmal feiert man einmal.
 	if Time.get_ticks_msec() - _celebrated < 1500:
 		return

@@ -5,6 +5,16 @@ extends Node3D
 const FOLDER := "res://assets/characters/worker/"
 ## Ab diesem Tempo wird aus Gehen Laufen.
 const RUN_FROM := 2.4
+## [ab Stufe von „Leichte Schuhe“, Farbe]
+const SHOES := [[1, Color(0.04, 0.2, 0.75)], [4, Color(0.75, 0.04, 0.03)], [7, Color(0.95, 0.6, 0.08)]]
+const GLOW_FROM := 6
+const GLOW_SOLE := Color(0.25, 0.65, 1.0)
+const GOLD_HELMET := 10
+## Was man an der Spielfigur neu sieht: Ausbau -> Stufe -> Text.
+const NEWS := {
+	&"schuhe": {1: "blaue Schuhe", 4: "rote Schuhe", 6: "Schuhe mit leuchtender Sohle", 7: "goldene Schuhe"},
+	&"tragen": {1: "einen Tragegurt", 2: "Schultergurte", 3: "goldene Schnallen am Gurt"},
+}
 
 ## Farben dieser Person, siehe worker.gdshader. "helmet" färbt den Helm, "body" und "head" wählen
 ## Teile aus parts/. Leer = die Spielfigur.
@@ -14,6 +24,9 @@ var _player: AnimationPlayer
 var _rig: WorkerRig
 var _model: Node3D
 var _carry_hands: Array[Node3D] = []
+## Nur bei der Spielfigur: Körper und Helm, an denen man die Ausbauten sieht.
+var _body_look: ShaderMaterial
+var _helmet_look: ShaderMaterial
 
 
 func _ready() -> void:
@@ -24,8 +37,12 @@ func _ready() -> void:
 	add_child(_model)
 	if outfit.is_empty():
 		var mesh: MeshInstance3D = _model.find_children("*", "MeshInstance3D", true, false)[0]
+		mesh.mesh = _with_rest_pose(mesh.mesh)
 		for i in 3:
 			mesh.set_surface_override_material(i, _material("m107", ["body", "head", "helmet"][i]))
+		_body_look = mesh.get_surface_override_material(0)
+		_helmet_look = mesh.get_surface_override_material(2)
+		_helmet_look.set_shader_parameter("shell", true)
 		# Der Körper reicht mit IK weit über die Ruhepose hinaus.
 		mesh.extra_cull_margin = 1.0
 	else:
@@ -44,6 +61,31 @@ func _ready() -> void:
 		add_child(hand)
 		_carry_hands.append(hand)
 	_player.play("worker/idle")
+
+
+## Zeigt die Ausbauten an der Spielfigur: Schuhe, Tragegurt und ab Lagerstufe 10 den goldenen Helm.
+func equip(shoes: int, harness: int, level: int) -> void:
+	var color := Color(0, 0, 0, 0)
+	for step: Array in SHOES:
+		if shoes >= step[0]:
+			color = step[1]
+	_body_look.set_shader_parameter("shoes", color)
+	_body_look.set_shader_parameter("sole", GLOW_SOLE if shoes >= GLOW_FROM else Color(0.88, 0.88, 0.86))
+	_body_look.set_shader_parameter("sole_glow", 1.6 if shoes >= GLOW_FROM else 0.0)
+	_body_look.set_shader_parameter("harness", harness)
+	_helmet_look.set_shader_parameter("vest", Color(1.0, 0.68, 0.12) if level >= GOLD_HELMET else Color(0, 0, 0, 0))
+	_helmet_look.set_shader_parameter("rough", 0.18 if level >= GOLD_HELMET else 0.35)
+
+
+## Dasselbe Netz, jeder Punkt kennt zusätzlich seine Lage in der Ruhepose.
+static func _with_rest_pose(source: Mesh) -> ArrayMesh:
+	var result := ArrayMesh.new()
+	for i in source.get_surface_count():
+		var arrays := source.surface_get_arrays(i)
+		arrays[Mesh.ARRAY_CUSTOM0] = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).to_byte_array().to_float32_array()
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
+				Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	return result
 
 
 ## Alle Dateien, die eine Person mit diesem Aussehen braucht, zum Vorladen.
