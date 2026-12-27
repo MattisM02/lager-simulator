@@ -15,6 +15,7 @@ const BAD := Color(0.95, 0.16, 0.1)
 var tool := &""
 
 var _yaw := 0.0
+var _shown_yaw := 0.0
 var _ghost := Node3D.new()
 var _floor := MeshInstance3D.new()
 var _hologram := ShaderMaterial.new()
@@ -31,6 +32,7 @@ func _ready() -> void:
 	_ghost.visible = false
 	add_child(_ghost)
 	_hologram.shader = load("res://assets/shaders/hologram.gdshader")
+	_hologram.set_shader_parameter("strength", 0.42)
 	_doom.shader = _hologram.shader
 	_doom.set_shader_parameter("tint", BAD)
 	_marking.shader = load("res://assets/shaders/placement.gdshader")
@@ -64,8 +66,10 @@ func select(item: StringName) -> void:
 		_ghost.add_child(vehicle)
 		var back := vehicle.global_transform.affine_inverse()
 		for part: MeshInstance3D in vehicle.find_children("*", "MeshInstance3D", true, false):
-			if part.is_visible_in_tree():
+			if part.is_visible_in_tree() and part.name != &"Shade":
 				_show_model(part.mesh, back * part.global_transform)
+				for i in part.mesh.get_surface_count():
+					(_ghost.get_child(-1) as MeshInstance3D).set_surface_override_material(i, part.get_active_material(i))
 		vehicle.free()
 	var size: Vector3 = ITEMS[tool].size
 	_marking.set_shader_parameter("footprint", Vector2(size.x, size.z))
@@ -76,8 +80,8 @@ func _show_model(mesh: Mesh, at: Transform3D) -> void:
 	var part := MeshInstance3D.new()
 	part.mesh = mesh
 	part.transform = at
-	part.material_override = _hologram
-	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	part.material_overlay = _hologram
+	part.layers = Layers.INDOOR
 	_ghost.add_child(part)
 
 
@@ -94,15 +98,21 @@ func _process(delta: float) -> void:
 	var rig := _game.player.rig
 	rig.pan(Input.get_vector("move_left", "move_right", "move_forward", "move_back"), delta, _game.hall.floor_rect())
 	rig.plan_yaw += Input.get_axis("rotate_right", "interact") * 1.8 * delta
+	var was_visible := _ghost.visible
 	_ghost.visible = ITEMS.has(tool)
 	if _ghost.visible:
 		var at := snapped_position(mouse_on_floor())
-		_ghost.global_transform = Transform3D(Basis(Vector3.UP, _yaw), at)
-		_floor.global_transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.03)
+		# Gleitet von Rasterpunkt zu Rasterpunkt; frisch gewählt oder weit weg springt sie hin.
+		var glide := 1.0 - exp(-22.0 * delta)
+		if not was_visible or _ghost.global_position.distance_to(at) > 6.0:
+			glide = 1.0
+		_shown_yaw = lerp_angle(_shown_yaw, _yaw, glide)
+		_ghost.global_transform = Transform3D(Basis(Vector3.UP, _shown_yaw), _ghost.global_position.lerp(at, glide))
+		_floor.global_transform = Transform3D(Basis.IDENTITY, _ghost.global_position + Vector3.UP * 0.03)
 		var tint := GOOD if can_place(tool, at, _yaw) else BAD
 		_hologram.set_shader_parameter("tint", tint)
 		_marking.set_shader_parameter("tint", tint)
-		_marking.set_shader_parameter("turn", _yaw)
+		_marking.set_shader_parameter("turn", _shown_yaw)
 	_mark_doomed(rack_at(mouse_on_floor()) if tool == &"abriss" else null)
 
 
@@ -183,10 +193,32 @@ func place(item: StringName, at: Vector3, yaw: float) -> bool:
 		return false
 	match item:
 		&"regal":
-			_game.add_rack(at, yaw)
+			_settle(_game.add_rack(at, yaw))
 		_:
-			_game.add_vehicle(_new_vehicle(item), at, yaw)
+			_settle(_game.add_vehicle(_new_vehicle(item), at, yaw))
 	return true
+
+
+## Frisch Gebautes leuchtet kurz auf; ein Regal setzt dabei sichtbar auf dem Boden auf.
+func _settle(built: Node3D) -> void:
+	var glow := ShaderMaterial.new()
+	glow.shader = _hologram.shader
+	glow.set_shader_parameter("tint", GOOD)
+	var tween := built.create_tween().set_parallel()
+	tween.tween_method(func(fade: float) -> void: glow.set_shader_parameter("fade", fade), 1.0, 0.0, 0.55)
+	for part: MeshInstance3D in built.find_children("*", "MeshInstance3D", true, false):
+		if part.name != &"Shade":
+			part.material_overlay = glow
+			tween.tween_callback(func() -> void:
+				if part.material_overlay == glow:
+					part.material_overlay = null).set_delay(0.56)
+	if built is Rack:
+		for part in built.get_children():
+			if part is VisualInstance3D and part.name != &"Tag":
+				(part as Node3D).physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+				var floor_y: float = part.position.y
+				part.position.y += 0.45
+				tween.tween_property(part, "position:y", floor_y, 0.32).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 
 func rack_at(at: Vector3) -> Rack:

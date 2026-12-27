@@ -483,6 +483,19 @@ func test_plan_tags_fit_their_rack() -> void:
 		check(width > 0.1 and width < view[1], "Schild ragt über das Regal: %.2f m" % width)
 
 
+func test_plan_new_rack_settles_on_the_floor() -> void:
+	await _start()
+	var planner: Planner = _game.get_node("Planner")
+	_game.money = 100000
+	var before := get_tree().get_nodes_in_group("racks")
+	check(planner.place(&"regal", Vector3(14, 0, 3), 0.0), "Regal lässt sich nicht aufstellen")
+	var rack: Rack = get_tree().get_nodes_in_group("racks").filter(func(each: Node) -> bool: return each not in before)[0]
+	await _hold([], 60)
+	for part: MeshInstance3D in rack.find_children("*", "MeshInstance3D", true, false):
+		check(absf(part.position.y) < 0.001, "Regal schwebt nach dem Bauen: %.3f" % part.position.y)
+		check(part.material_overlay == null, "Regal leuchtet nach dem Bauen weiter")
+
+
 func test_hud_stays_inside_the_screen() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
