@@ -281,12 +281,12 @@ func _show_supply(tile: Tile, good: StringName, there: int) -> void:
 		wanted += order.lines.get(good, 0)
 	var left := there - wanted
 	if left < 0:
-		if _game.is_on_the_way(good):
+		if _game.crates_coming(good) > 0:
 			tile.show_badge("kommt", Ui.ACCENT)
 		else:
 			tile.show_badge("%d fehlen" % -left, Ui.BAD)
-	elif _game.is_on_the_way(good):
-		tile.show_badge("%d + %d" % [there, Game.DELIVERY_CRATES * _game._reserved.values().count(good)], Ui.ACCENT)
+	elif _game.crates_coming(good) > 0:
+		tile.show_badge("%d + %d" % [there, _game.crates_coming(good)], Ui.ACCENT)
 	else:
 		tile.show_badge("%d da" % there, Ui.BAD if there == 0 else Ui.ACCENT if left < SCARCE else Ui.MUTED)
 

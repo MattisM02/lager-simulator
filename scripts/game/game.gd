@@ -158,6 +158,7 @@ func _ready() -> void:
 		curtain.lifted.connect(_greet)
 	else:
 		_greet()
+	add_child(Arrivals.new(self))
 	player.packed.connect(_show_packed)
 	player.crate_hint = crate_hint
 	_board = ScoreBoard.new(self)
@@ -918,7 +919,12 @@ func _roll_in(pallet: Pallet, slot: int) -> void:
 		tween.tween_property(pallet, "position:x", goal.x, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func() -> void:
 		pallet.set_carried(false)
-		_reserved.erase(slot))
+		_reserved.erase(slot)
+		# In der Planung zählt schon die Kachel hoch, dort stünde der Text nur im Weg.
+		if not player.rig.is_plan():
+			_rise_text("+%d %s" % [pallet.crates.size(), Goods.title(pallet.crates[0])], goal + Vector3.UP * (pallet.height() + 0.65),
+					0.16, Goods.mark(pallet.crates[0]).lerp(Color.WHITE, 0.55), 0.4)
+		Dust.puff(self, goal, Vector2(1.25, 1.65), 0.0, 0.7))
 
 
 func _free_inbound_slot() -> int:
@@ -928,6 +934,31 @@ func _free_inbound_slot() -> int:
 
 func is_on_the_way(good: StringName) -> bool:
 	return good in _reserved.values()
+
+
+## Bestellte Kisten, die noch nicht in der Halle sind.
+func crates_coming(good: StringName) -> int:
+	return DELIVERY_CRATES * _coming.filter(func(delivery: Dictionary) -> bool: return delivery.good == good).size()
+
+
+func reserved_slots() -> Array:
+	return _reserved.keys()
+
+
+func is_reserved(slot: int) -> bool:
+	return _reserved.has(slot)
+
+
+func reserved_good(slot: int) -> StringName:
+	return _reserved[slot]
+
+
+## Bis die Lieferung für diesen Platz am Tor ist; 0, sobald sie hereinrollt.
+func seconds_until(slot: int) -> float:
+	for delivery in _coming:
+		if delivery.slot == slot:
+			return (delivery.timer as SceneTreeTimer).time_left
+	return 0.0
 
 
 func free_inbound_slots() -> Array[int]:

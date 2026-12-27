@@ -40,7 +40,8 @@ func _init(game: Game) -> void:
 		_signs.append(_sign(Vector3(spot.x, 3.4, spot.y)))
 		_loads.append(_load_bar(_signs[-1]))
 	_hall_sign = _sign(Vector3(Wing.EAST - Wing.WIDTH / 2, Wing.HEIGHT + 2.0, Wing.SOUTH - 9.0))
-	_bonus_sign = _sign((Hall.inbound_slot(0) + Hall.inbound_slot(Report.INBOUND_SLOTS - 1)) / 2.0 + Vector3.UP * 3.4)
+	# Unter dem Wareneingang: Darüber verdeckte es Paletten und die erwarteten Lieferungen.
+	_bonus_sign = _sign(Vector3(Hall.INBOUND_AREA.get_center().x, 0.6, Hall.INBOUND_AREA.end.y + 2.9))
 	_bonus_sign.modulate = WAITING
 	_look.shader = load("res://assets/shaders/beacon.gdshader")
 	var plane := PlaneMesh.new()

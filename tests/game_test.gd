@@ -1030,6 +1030,28 @@ func test_hud_report_shows_income_and_bottleneck() -> void:
 	check("fehlen" not in Report.advice(_game, {}, room, room).text, "bestellte Ware wird noch einmal verlangt")
 
 
+func test_plan_ordered_goods_show_where_they_arrive() -> void:
+	await _start()
+	var arrivals: Arrivals = _game.get_node("Arrivals")
+	_game.money = 5000
+	var slot: int = _game.free_inbound_slots()[0]
+	check(_game.order_goods(&"zitronen"), "Bestellung abgelehnt")
+	await _frames(5)
+	check(arrivals.shown(slot) == "5 s", "Kein Platz markiert: '%s'" % arrivals.shown(slot))
+	check(_game.crates_coming(&"zitronen") == Game.DELIVERY_CRATES, "bestellte Kisten fehlen")
+	check(_game.take_back(&"zitronen"), "Abbestellen klappt nicht")
+	await _frames(5)
+	check(arrivals.shown(slot) == "" and _game.crates_coming(&"zitronen") == 0, "Markierung bleibt nach dem Abbestellen")
+	_game.order_goods(&"zitronen")
+	_player.rig.toggle_plan()
+	await physics_frames(330)
+	# Am Tor zählt die Palette schon als Bestand, nicht noch einmal als unterwegs.
+	check(_game.is_reserved(slot) and _game.crates_coming(&"zitronen") == 0, "hereinrollende Ware zählt doppelt")
+	check(arrivals._marks.has(slot) and not arrivals._marks[slot].label.visible, "Platz verschwindet, bevor die Palette steht")
+	await physics_frames(330)
+	check(not _game.is_reserved(slot) and arrivals._marks.is_empty(), "Markierung bleibt unter der Palette liegen")
+
+
 func test_plan_orders_can_be_taken_back() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
