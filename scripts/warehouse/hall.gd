@@ -557,7 +557,8 @@ func _build_signs() -> void:
 		names[OUTBOUND_GATES[i]] = "WA %d" % (i + 1)
 	for x: float in names:
 		plates.box(white, Vector3(1.5, 0.7, 0.03), Vector3(x, 4.2, -11.0))
-		_fade(Geo.sign_text(_content, names[x], Vector3(x, 4.2, -10.98), 0.5))
+		for face: float in [-1.0, 1.0]:
+			_fade(Geo.sign_text(_content, names[x], Vector3(x, 4.2, -11.0 + face * 0.02), 0.5, Color(0.08, 0.1, 0.16), 0.0 if face > 0 else 180.0))
 		plates.rod(wire, 0.008, Vector3(x, 4.5, -11), Vector3(x, HEIGHT, -11))
 		_floor_text(names[x], Vector3(x, 0, -10.45), 0.95, FLOOR_INK)
 	# Bereiche an den Stützen, Hallenschild an der Südwand
@@ -582,7 +583,9 @@ func _build_signs() -> void:
 		for i in 15:
 			var x := -21.0 + i * 3.0
 			plates.box(white, Vector3(0.55, 0.36, 0.01), Vector3(x, 4.8, z))
-			_fade(Geo.sign_text(_content, "09-%03d" % (row * 15 + i + 1), Vector3(x, 4.8, z + 0.01), 0.15))
+			for face: float in [-1.0, 1.0]:
+				_fade(Geo.sign_text(_content, "09-%03d" % (row * 15 + i + 1), Vector3(x, 4.8, z + face * 0.01), 0.15,
+						Color(0.08, 0.1, 0.16), 0.0 if face > 0 else 180.0))
 	_fade(_indoor(plates.instance(_content, "Signs")))
 	_floor_text("LEERPALETTEN", EMPTY_STACK + Vector3(0, 0, 1.36), 0.21, FLOOR_INK)
 
