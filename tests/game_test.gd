@@ -280,6 +280,27 @@ func test_hands_and_feet_stay_on_the_controls() -> void:
 		vehicle.position.y = 50.0
 
 
+## Beim Zurückschauen muss das Auge am Hals vorbei sein, sonst füllt der eigene Kragen das Bild.
+func test_vehicle_look_back_passes_the_collar() -> void:
+	await _start()
+	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
+		_put(vehicle, Vector3(0, 0, 4), 0.0)
+		_player.enter(vehicle)
+		_player.rig.zoom = 0.0
+		_player.rig.zoom_target = 0.0
+		for yaw: float in [2.4, PI, -2.4]:
+			_player.rig.yaw = yaw
+			await physics_frames(60)
+			var skeleton: Skeleton3D = _player.find_children("*", "Skeleton3D", true, false)[0]
+			var neck := skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 Neck")).origin
+			var camera := _player.rig.camera
+			var ahead := (neck - camera.global_position).dot(-camera.global_basis.z.slide(Vector3.UP).normalized())
+			check(ahead < -0.08, "%s: Blick %.1f geht in den Kragen (Hals %.2f m davor)" % [vehicle.title, yaw, ahead])
+		_leave()
+		_put(vehicle, Vector3(20, 0, -5), 0.0)
+		vehicle.position.y = 50.0
+
+
 func test_pallet_draws_every_crate() -> void:
 	await _start()
 	var pallet := Pallet.create(&"aepfel", 5)

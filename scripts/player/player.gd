@@ -9,6 +9,7 @@ const AIR_ACCELERATION := 8.0
 const JUMP_VELOCITY := 4.2
 const MOUSE_SENSITIVITY := 0.0022
 const MAX_PITCH := CameraRig.MAX_PITCH
+const BACK_REACH := 0.4
 const EYE_HEIGHT := 1.65
 const REACH := 2.6
 const MAX_CARRIED := 2
@@ -72,7 +73,20 @@ func _process(delta: float) -> void:
 	if vehicle:
 		exclude.append(vehicle.get_rid())
 	var here := get_global_transform_interpolated()
-	rig.follow(here.origin + Vector3.UP * _eye - here.basis.z * _reach, vehicle, exclude, delta)
+	rig.follow(here.origin + Vector3.UP * _eye - here.basis.z * _reach + _over_shoulder(here.basis), vehicle, exclude, delta)
+
+
+## Wer im Fahrzeug nach hinten schaut, beugt sich über die Schulter. Bliebe das Auge vorn,
+## blickte man in den eigenen Kragen.
+func _over_shoulder(basis_now: Basis) -> Vector3:
+	if not vehicle or rig.zoom >= CameraRig.THIRD_NEAR:
+		return Vector3.ZERO
+	var turned := (1.0 - cos(rig.yaw)) / 2.0
+	var first_person := 1.0 - rig.zoom / CameraRig.THIRD_NEAR
+	var weight := smoothstep(0.3, 0.85, turned) * first_person
+	# Zur Seite hin über die Schulter hinweg, nicht durch sie hindurch.
+	var over := smoothstep(0.2, 0.5, turned) * absf(sin(rig.yaw)) * 0.13 * first_person
+	return (basis_now.z * (BACK_REACH + _reach) - basis_now.x * sin(rig.yaw) * 0.16) * weight + Vector3.UP * over
 
 
 func _physics_process(delta: float) -> void:
