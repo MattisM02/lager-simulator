@@ -1847,6 +1847,64 @@ func test_hud_plan_bar_marks_what_is_too_expensive() -> void:
 	_check_fits(hud._plan)
 
 
+func test_hud_milestones_pay_and_never_end() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var progress := _game.progress
+	var before := progress.income_factor()
+	progress.stats[&"shipped"] = 10
+	progress.goal = Progress.GOALS.size()
+	await _frames(30)
+	check(is_equal_approx(progress.income_factor(), before * 1.02), "Meilenstein erhöht den Erlös nicht")
+	check("Aufträge verladen: 10" in _texts(hud._notices), "Meilenstein wird nicht gemeldet: %s" % _texts(hud._notices))
+	check(Progress.tier_target(&"shipped", 1) == 25 and Progress.tier_target(&"shipped", 3) == 100, "falsche Stufen")
+	check("40 %" not in _texts(hud._status) and "10 / 25" in _texts(hud._status), "Nächster Meilenstein fehlt: %s" % _texts(hud._status))
+	# Laden bringt dieselben Stufen zurück, ohne sie noch einmal zu feiern.
+	var copy := Progress.new()
+	var cheers := [0]
+	copy.milestone_reached.connect(func(_id: StringName, _tier: int) -> void: cheers[0] += 1)
+	copy.from_save(progress.to_save())
+	copy.check_milestones()
+	check(copy.tier(&"shipped") == 1 and cheers[0] == 0, "Spielstand verliert oder wiederholt Meilensteine")
+	progress.site_earned = 200000
+	progress.level = Progress.MOVE_LEVEL
+	progress.move()
+	check(progress.tier(&"shipped") == 1, "Umzug nimmt Meilensteine weg")
+	# Meter zählen nur am Steuer.
+	var driven: int = progress.stats[&"driven"]
+	_player.position += Vector3(3, 0, 0)
+	await _frames(5)
+	check(progress.stats[&"driven"] == driven, "Gehen zählt als Fahren")
+
+
+func test_hud_shop_shows_milestones_in_place() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	for id: StringName in Progress.MILESTONES:
+		_game.progress.stats[id] = 999999999
+	_tap(KEY_U)
+	await _frames(20)
+	var window := hud._shop._window.get_global_rect()
+	var tabs := hud._shop._tabs.map(func(tab: Button) -> Rect2: return tab.get_global_rect())
+	_tap(KEY_R)
+	await _frames(20)
+	check(hud._shop._milestones.visible, "R öffnet die Meilensteine nicht")
+	check(hud._shop._window.get_global_rect().is_equal_approx(window), "Fenster springt: %s statt %s" % [hud._shop._window.get_global_rect(), window])
+	check(hud._shop._tabs.map(func(tab: Button) -> Rect2: return tab.get_global_rect()) == tabs, "Reiter wandern")
+	_check_fits(hud._shop._milestones)
+	var money := _game.money
+	_tap(KEY_E)
+	await _frames(4)
+	check(_game.money == money, "E kauft auf der Seite der Meilensteine")
+	_tap(KEY_R)
+	await _frames(4)
+	check(not hud._shop._milestones.visible and hud._shop._groups.visible, "R führt nicht zurück")
+	check(hud._notices.banner() == null or not hud._notices.banner().visible, "Banner verdeckt den Laden")
+	_tap(KEY_U)
+	await _frames(10)
+	check(hud._notices.banner() != null and hud._notices.banner().is_visible_in_tree(), "Feier geht im Laden verloren")
+
+
 func test_hud_celebrates_level_and_goal() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")

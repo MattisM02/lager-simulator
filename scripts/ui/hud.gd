@@ -110,9 +110,11 @@ func _ready() -> void:
 	_root.add_child(_ring)
 	_game.progress.leveled.connect(_notices.show_level)
 	_game.progress.goal_reached.connect(_notices.show_goal)
+	_game.progress.milestone_reached.connect(_notices.show_milestone)
 	add_child(_sounds)
 	_game.progress.leveled.connect(func(_level: int) -> void: _sounds.play(&"level"))
 	_game.progress.goal_reached.connect(func(_goal: Dictionary) -> void: _sounds.play(&"goal"))
+	_game.progress.milestone_reached.connect(func(_id: StringName, _tier: int) -> void: _sounds.play(&"goal"))
 	_shop.opened.connect(_sounds.play.bind(&"open"))
 	_shop.closed.connect(_sounds.play.bind(&"close"))
 	_shop.bought.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
@@ -158,6 +160,7 @@ func _process(delta: float) -> void:
 	var player := _game.player
 	var planning := player.rig.is_plan()
 	var menu := _shop.is_open or _welcome.visible
+	_notices.hold = _shop.is_open
 	if _shop.warm != _game.warm_up:
 		_shop.warm = _game.warm_up
 		_status.warm = _game.warm_up

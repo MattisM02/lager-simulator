@@ -27,6 +27,7 @@ var _xp: Meter
 ## Sterne aus Umzügen, neben dem Balken; ohne Sterne nicht da.
 var _star: Glyph
 var _stars: Label
+var _goal_caption: Label
 var _goal_text: Label
 var _goal_reward: Label
 var _goal_value: Label
@@ -88,7 +89,7 @@ func _build_goal() -> void:
 	var lines := Ui.column(Ui.panel(self), 4)
 	var top := Ui.row(lines, 6)
 	top.add_child(Glyph.new(&"ziel", 14))
-	Ui.caption(top, "Ziel", Ui.ACCENT)
+	_goal_caption = Ui.caption(top, "Ziel", Ui.ACCENT)
 	Ui.spring(top)
 	_goal_reward = Ui.label(top, Ui.SMALL, Ui.MONEY, Ui.BOLD)
 	_goal_text = Ui.label(lines, Ui.BODY)
@@ -188,10 +189,7 @@ func refresh(offers: int) -> void:
 	_stars.text = str(progress.stars)
 	var goal := progress.current_goal()
 	if goal.is_empty():
-		_goal_text.text = "Alle Ziele erreicht"
-		_goal_reward.text = ""
-		_goal_value.text = ""
-		_goal.show_value(1.0)
+		_show_milestone()
 	else:
 		_goal_text.text = goal.text
 		_goal_reward.text = "+" + Ui.euro(goal.reward)
@@ -208,6 +206,23 @@ func refresh(offers: int) -> void:
 			_offers_tween.tween_property(_offers, "modulate:a", 0.55, 0.7).set_trans(Tween.TRANS_SINE)
 			_offers_tween.tween_property(_offers, "modulate:a", 1.0, 0.7).set_trans(Tween.TRANS_SINE)
 	_offers.text = "%d kaufbar" % offers
+
+
+## Nach dem letzten Ziel steht hier der nächste Meilenstein: Es gibt immer etwas vor sich.
+func _show_milestone() -> void:
+	var progress := _game.progress
+	var id := progress.next_milestone()
+	if id == &"":
+		_goal_text.text = "Alle Meilensteine geschafft"
+		_goal_reward.text = ""
+		_goal_value.text = ""
+		_goal.show_value(1.0)
+		return
+	_goal_caption.text = "MEILENSTEIN"
+	_goal_text.text = Progress.MILESTONES[id].name
+	_goal_reward.text = "+%d %% Erlös" % roundi(Progress.TIER_BONUS * 100.0)
+	_goal_value.text = "%s / %s" % [Ui.short(progress.stat(id)), Ui.short(Progress.tier_target(id, progress.tier(id)))]
+	_goal.show_value(progress.tier_part(id))
 
 
 ## Wohin Münzen fliegen.

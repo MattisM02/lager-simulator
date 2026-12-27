@@ -10,7 +10,22 @@ const BANNER_TIME := 4.2
 
 var _toasts: Array[PanelContainer] = []
 var _waiting: Array[String] = []
+## Der Laden ist offen: Feiern warten, statt seine Kopfzeile zu verdecken.
+var hold := false:
+	set(value):
+		if value == hold:
+			return
+		hold = value
+		if _banner:
+			_banner.visible = not hold
+			if hold:
+				_banner_tween.pause()
+			else:
+				_banner_tween.play()
+		elif not hold:
+			_next_banner()
 var _banner: PanelContainer
+var _banner_tween: Tween
 ## Feiern, die noch warten: {glyph, number, caption, title, detail, reward}
 var _banners: Array[Dictionary] = []
 
@@ -59,6 +74,12 @@ func show_goal(goal: Dictionary) -> void:
 			"detail": "", "reward": "+" + Ui.euro(goal.reward)})
 
 
+func show_milestone(id: StringName, tier: int) -> void:
+	_queue({"glyph": &"stern", "number": "", "caption": "Meilenstein · Stufe %d" % tier,
+			"title": "%s: %s" % [Progress.MILESTONES[id].name, Ui.short(Progress.tier_target(id, tier - 1))],
+			"detail": "", "reward": "+%d %% Erlös" % roundi(Progress.TIER_BONUS * 100.0)})
+
+
 func _add_toast(text: String) -> void:
 	var toast := Ui.panel(self, Ui.glass(9))
 	toast.size_flags_horizontal = SIZE_SHRINK_CENTER
@@ -100,13 +121,13 @@ func _run(toast: PanelContainer) -> void:
 
 func _queue(entry: Dictionary) -> void:
 	_banners.append(entry)
-	if _banner == null:
+	if _banner == null and not hold:
 		_next_banner()
 
 
 func _next_banner() -> void:
 	_banner = null
-	if _banners.is_empty():
+	if _banners.is_empty() or hold:
 		return
 	var entry: Dictionary = _banners.pop_front()
 	_banner = Ui.panel(self, Ui.glass(14, Ui.ACCENT))
@@ -131,6 +152,7 @@ func _next_banner() -> void:
 		Ui.label(line, Ui.HEADLINE, Ui.MONEY, Ui.BOLD).text = entry.reward
 	_banner.pivot_offset = _banner.get_combined_minimum_size() / 2
 	var tween := _banner.create_tween()
+	_banner_tween = tween
 	tween.tween_property(_banner, "scale", Vector2.ONE, 0.28).from(Vector2(0.7, 0.7)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.parallel().tween_property(_banner, "modulate:a", 1.0, 0.15).from(0.0)
 	tween.tween_interval(BANNER_TIME)

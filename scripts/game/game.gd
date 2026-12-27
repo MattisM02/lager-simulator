@@ -42,6 +42,8 @@ var progress := Progress.new()
 var report := Report.new()
 ## Wegweiser zum nächsten Handgriff, Taste H.
 var guide_on := true
+## Angefangener Meter am Steuer.
+var _driven := 0.0
 ## Nach dem Laden: {seconds, amount}, was das Personal inzwischen verdient hat. Sonst leer.
 var away := {}
 var rng := RandomNumberGenerator.new()
@@ -183,6 +185,12 @@ func _process(delta: float) -> void:
 		watch_speed(delta)
 	progress.tick(delta)
 	progress.check_goal()
+	progress.check_milestones()
+	if player.vehicle:
+		_driven += absf(player.vehicle.speed) * delta
+		if _driven >= 1.0:
+			progress.stats[&"driven"] += int(_driven)
+			_driven = fmod(_driven, 1.0)
 	_staff_time += delta
 	if _staff_time >= 0.25:
 		_let_staff_work(_staff_time)
@@ -669,6 +677,8 @@ func _reward_storing(pallet: Pallet) -> void:
 			pallet.global_position + Vector3.UP * (pallet.height() + 0.25), 0.12, Color(1.0, 0.8, 0.25) if precise else Color(0.98, 0.98, 0.95), 0.5)
 	if precise:
 		Pad.rumble(0.7, 0.16)
+	progress.stats[&"stored"] += 1
+	progress.stats[&"precise"] += int(precise)
 	stored.emit(precise)
 
 
@@ -680,6 +690,7 @@ func _reward_grip(order: Order, pallet: Pallet) -> int:
 		right += mini(order.lines[good], there.get(good, 0))
 	if right <= order.gripped:
 		return 0
+	progress.stats[&"gripped"] += right - order.gripped
 	order.gripped = right
 	grips = mini(grips + 1, MAX_GRIPS)
 	grip_left = GRIP_TIME

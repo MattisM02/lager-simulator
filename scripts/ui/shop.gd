@@ -28,6 +28,10 @@ var _cards := {}
 var _groups: HBoxContainer
 var _move: MoveCard
 var _confirm: MoveConfirm
+var _milestones: MilestonePage
+var _tabs: Array[Button] = []
+## Wie man Karten wählt und kauft; auf der Seite der Meilensteine ausgeblendet, behält aber seinen Platz.
+var _hint: Control
 var _shown := []
 var _chosen: StringName
 ## Welcher Ausbau gerade gehalten wird, wie lange bis zum nächsten Kauf, und wie viele es schon waren.
@@ -59,12 +63,21 @@ func _init(game: Game) -> void:
 	var rows := Ui.column(_window, 14)
 
 	var head := Ui.row(rows, 12)
-	var title := Ui.label(head, Ui.HEADLINE, Ui.TEXT, Ui.BOLD)
-	title.text = "Ausbauten"
+	var pages := Ui.row(head, 6)
+	for page in ["Ausbauten", "Meilensteine"]:
+		var tab := Button.new()
+		tab.text = page
+		tab.focus_mode = FOCUS_NONE
+		tab.custom_minimum_size = Vector2(126, 38)
+		tab.pressed.connect(_show_page.bind(page == "Meilensteine"))
+		pages.add_child(tab)
+		_tabs.append(tab)
+	Ui.key(pages, "R")
 	_level = Ui.label(head, Ui.BODY, Ui.MUTED)
-	_level.size_flags_vertical = SIZE_SHRINK_END
+	_level.size_flags_vertical = SIZE_SHRINK_CENTER
 	Ui.spring(head)
 	var hint := Ui.row(head, 6)
+	_hint = hint
 	hint.size_flags_vertical = SIZE_SHRINK_CENTER
 	Ui.key(hint, "WASD")
 	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Wählen"
@@ -108,6 +121,9 @@ func _init(game: Game) -> void:
 	_move = MoveCard.new()
 	rows.add_child(_move)
 	_move.wanted.connect(_ask_move.bind(true))
+	_milestones = MilestonePage.new()
+	rows.add_child(_milestones)
+	_show_page(false)
 
 
 func cards() -> Array:
@@ -144,7 +160,7 @@ func cancel() -> void:
 
 
 func close() -> void:
-	_ask_move(false)
+	_show_page(false)
 	_let_go()
 	is_open = false
 	visible = warm
@@ -154,6 +170,8 @@ func close() -> void:
 ## Schreibt nur neu, wenn sich Geld oder Fortschritt geändert haben.
 func refresh() -> void:
 	var progress := _game.progress
+	if _milestones.visible or warm:
+		_milestones.refresh(progress)
 	var now := [_game.money, progress.level, progress.owned.hash(), progress.site, progress.stars, progress.stars_ahead()]
 	if now == _shown:
 		return
@@ -167,12 +185,40 @@ func refresh() -> void:
 
 ## Die Rückfrage nimmt den Platz der Karten ein; das Fenster bleibt so groß, wie es ist.
 func _ask_move(asking: bool) -> void:
+	_milestones.visible = false
+	_dress_tabs()
 	if asking:
 		_confirm.custom_minimum_size = _groups.size + Vector2(0, _move.size.y + 14)
 		_confirm.show_move(_game.progress)
 	_confirm.visible = asking
 	_groups.visible = not asking
 	_move.visible = not asking
+
+
+## Auch diese Seite nimmt genau den Platz der Karten ein.
+func _show_page(milestones: bool) -> void:
+	if milestones and not _milestones.visible:
+		if _groups.visible:
+			_milestones.custom_minimum_size = _groups.size + Vector2(0, _move.size.y + 14)
+		else:
+			_milestones.custom_minimum_size = _confirm.custom_minimum_size
+	_let_go()
+	_ask_move(false)
+	_milestones.visible = milestones
+	_groups.visible = not milestones
+	_move.visible = not milestones
+	_dress_tabs()
+	if milestones:
+		_milestones.refresh(_game.progress)
+
+
+func _dress_tabs() -> void:
+	for i in _tabs.size():
+		Ui.dress(_tabs[i], _milestones.visible == (i == 1))
+		if _milestones.visible != (i == 1):
+			for color in Ui.FONT_COLORS:
+				_tabs[i].add_theme_color_override(color, Ui.TEXT)
+	_hint.modulate.a = 0.0 if _milestones.visible else 1.0
 
 
 func _move_on() -> void:
@@ -195,6 +241,11 @@ func choose(id: StringName) -> void:
 ## WASD oder Pfeile wählen eine Karte, E oder Enter kauft. Gibt zurück, ob die Taste gemeint war.
 func take_key(event: InputEvent) -> bool:
 	if not (event is InputEventKey or event is InputEventJoypadButton) or _confirm.visible:
+		return false
+	if event.is_action_pressed("fork_up"):
+		_show_page(not _milestones.visible)
+		return true
+	if _milestones.visible:
 		return false
 	var ways := {"move_left": Vector2.LEFT, "move_right": Vector2.RIGHT, "move_forward": Vector2.UP, "move_back": Vector2.DOWN,
 			"ui_left": Vector2.LEFT, "ui_right": Vector2.RIGHT, "ui_up": Vector2.UP, "ui_down": Vector2.DOWN}

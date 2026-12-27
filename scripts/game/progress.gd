@@ -6,6 +6,7 @@ extends RefCounted
 signal changed
 signal leveled(level: int)
 signal goal_reached(goal: Dictionary)
+signal milestone_reached(id: StringName, tier: int)
 
 ## Ein Ausbau kostet base * growth^Stufe und wird ab der Lagerstufe `level` angeboten.
 const UPGRADES := {
@@ -48,11 +49,26 @@ const GOALS: Array[Dictionary] = [
 	{"text": "Verdiene 1.000.000 €", "stat": &"earned", "target": 1000000, "reward": 100000},
 ]
 
+## Meilensteine hören nicht auf: Jede Stufe verlangt etwa das Doppelte und hebt alle Erlöse dauerhaft.
+const MILESTONES := {
+	&"shipped": {"name": "Aufträge verladen", "first": 10},
+	&"crates": {"name": "Kisten verschickt", "first": 50},
+	&"stored": {"name": "Paletten eingelagert", "first": 10},
+	&"precise": {"name": "Punktlandungen", "first": 5},
+	&"gripped": {"name": "Richtig gegriffen", "first": 50},
+	&"driven": {"name": "Meter gefahren", "first": 1000},
+	&"earned": {"name": "Euro verdient", "first": 5000},
+	&"bought": {"name": "Ausbauten gekauft", "first": 5},
+}
+const TIER_BONUS := 0.02
+const MOST_TIERS := 18
+
 var level := 1
 ## Erfahrung seit der letzten Stufe.
 var xp := 0
 var owned := {}
-var stats := {&"shipped": 0, &"crates": 0, &"earned": 0, &"best_streak": 0}
+var stats := {&"shipped": 0, &"crates": 0, &"earned": 0, &"best_streak": 0,
+		&"stored": 0, &"precise": 0, &"gripped": 0, &"driven": 0, &"bought": 0}
 ## Wie oft man schon umgezogen ist, die dabei gesammelten Sterne und der Umsatz am jetzigen Ort.
 var site := 0
 var stars := 0
@@ -61,6 +77,8 @@ var streak := 0
 var streak_left := 0.0
 ## Index des laufenden Ziels.
 var goal := 0
+## Schon gefeierte Stufen je Meilenstein. Folgt aus den Zählern, steht deshalb nicht im Spielstand.
+var _tiers := {}
 
 
 func count(id: StringName) -> int:
@@ -100,7 +118,7 @@ func effect(id: StringName, at: int) -> String:
 
 ## Verdienst gegenüber dem Grundpreis eines Auftrags, ohne Serie.
 func income_factor() -> float:
-	return _contracts(count(&"vertraege")) * (1.0 + 0.05 * (level - 1)) * (1.0 + STAR_BONUS * stars)
+	return _contracts(count(&"vertraege")) * (1.0 + 0.05 * (level - 1)) * (1.0 + STAR_BONUS * stars) * (1.0 + milestone_bonus())
 
 
 func streak_factor() -> float:
@@ -222,6 +240,7 @@ func move() -> void:
 
 func add(id: StringName) -> void:
 	owned[id] = count(id) + 1
+	stats[&"bought"] += 1
 	changed.emit()
 
 
@@ -257,6 +276,50 @@ func check_goal() -> void:
 	changed.emit()
 
 
+func tier(id: StringName) -> int:
+	return _tiers.get(id, 0)
+
+
+## Was für die nächste Stufe nach `at` geschafft sein muss: 10, 25, 50, 100, 250 …
+static func tier_target(id: StringName, at: int) -> int:
+	return roundi(int(MILESTONES[id].first) * [1.0, 2.5, 5.0][at % 3] * pow(10.0, at / 3))
+
+
+## Wie weit es zur nächsten Stufe ist, 0 bis 1.
+func tier_part(id: StringName) -> float:
+	return 1.0 if tier(id) >= MOST_TIERS else minf(float(stat(id)) / tier_target(id, tier(id)), 1.0)
+
+
+func milestone_bonus() -> float:
+	var total := 0
+	for each: int in _tiers.values():
+		total += each
+	return TIER_BONUS * total
+
+
+## Der Meilenstein, der am nächsten ist, oder leer, wenn alle geschafft sind.
+func next_milestone() -> StringName:
+	var best := &""
+	for id: StringName in MILESTONES:
+		if tier(id) < MOST_TIERS and (best == &"" or tier_part(id) > tier_part(best)):
+			best = id
+	return best
+
+
+## Höchstens eine Stufe auf einmal, damit jede einzeln gefeiert wird.
+func check_milestones() -> void:
+	for id: StringName in MILESTONES:
+		if _is_tier_due(id):
+			_tiers[id] = tier(id) + 1
+			milestone_reached.emit(id, _tiers[id])
+			changed.emit()
+			return
+
+
+func _is_tier_due(id: StringName) -> bool:
+	return tier(id) < MOST_TIERS and stat(id) >= tier_target(id, tier(id))
+
+
 func to_save() -> Dictionary:
 	return {"level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal,
 		"site": site, "stars": stars, "site_earned": site_earned}
@@ -274,6 +337,12 @@ func from_save(data: Dictionary) -> void:
 		if UPGRADES.has(id):
 			owned[id] = clampi(data.owned[id], 0, UPGRADES[id].max)
 	stats.merge(data.get("stats", {}), true)
+	# Ältere Spielstände kennen diesen Zähler noch nicht.
+	stats[&"bought"] = maxi(stats[&"bought"], stat(&"upgrades"))
+	_tiers.clear()
+	for id: StringName in MILESTONES:
+		while _is_tier_due(id):
+			_tiers[id] = tier(id) + 1
 	changed.emit()
 
 
