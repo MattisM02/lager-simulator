@@ -7,7 +7,7 @@ extends Control
 ## Ein Fenster ging auf oder zu: Die Figur gibt die Maus frei oder nimmt sie wieder.
 signal menu_changed
 
-const WIDTH := 368.0
+const WIDTH := 380.0
 const ROW := 46.0
 const DESK_WIDTH := 700.0
 const GOOD := Color(0.45, 0.93, 0.55)
@@ -53,6 +53,9 @@ var _open: StringName = &""
 var _primary: Button
 ## Der Bericht wartet, bis Laden und Planung zu sind.
 var _waiting_report := {}
+## Bis zu diesem Physikbild gilt das zuletzt geschlossene Fenster noch als offen.
+var _release_at := 0
+var _releasing := false
 ## Urteil über die Lieferung, die noch auf der Waage steht; leer, solange geprüft wird.
 var _result := {}
 
@@ -80,14 +83,19 @@ func _ready() -> void:
 	_bay.changed.connect(_refresh_rows)
 	_bay.judged.connect(_on_judged)
 	_bay.scanned.connect(func(hot: bool) -> void: _sounds.play(&"alarm" if hot else &"scan"))
-	_bay.shift_ended.connect(func(summary: Dictionary) -> void: _waiting_report = summary)
+	_bay.shift_ended.connect(func(summary: Dictionary) -> void:
+		_waiting_report = summary
+		_stamp.visible = false
+		_verdict.visible = false)
 	_bay.desk_used.connect(open_desk)
 	_side.visible = false
 
 
 ## Ist ein Fenster offen, das die Steuerung der Figur anhält?
+## Offen gilt ein Fenster noch zwei Physikbilder nach dem Schließen: Die Taste, die es
+## schließt (Leertaste, A), soll die Figur nicht auch noch springen lassen.
 func is_open() -> bool:
-	return _open != &""
+	return _open != &"" or Engine.get_physics_frames() < _release_at
 
 
 ## Läuft gerade eine Schicht? Dann macht der Rest der Anzeige Platz.
@@ -110,6 +118,9 @@ func help_lines() -> Array:
 
 
 func _process(_delta: float) -> void:
+	if _releasing and Engine.get_physics_frames() >= _release_at:
+		_releasing = false
+		menu_changed.emit()
 	# Der Bericht wartet, bis man zu Fuß und ohne anderes Menü dasteht.
 	if not _waiting_report.is_empty() and is_visible_in_tree() and _open == &"" and _game.player.vehicle == null:
 		_show_report(_waiting_report)
@@ -140,6 +151,10 @@ func _input(event: InputEvent) -> void:
 	if _open == &"":
 		return
 	if not (event is InputEventKey or event is InputEventJoypadButton) or not event.is_pressed():
+		return
+	# Eine gehaltene Taste bestätigt nicht gleich das nächste Fenster mit.
+	if event.is_echo():
+		get_viewport().set_input_as_handled()
 		return
 	if event.is_action("ui_accept") or event.is_action("ui_text_submit"):
 		_primary.pressed.emit()
@@ -262,7 +277,8 @@ func _close() -> void:
 	_shade.visible = false
 	_window.visible = false
 	_sounds.play(&"close")
-	menu_changed.emit()
+	_release_at = Engine.get_physics_frames() + 2
+	_releasing = true
 
 
 ## Leert das Fenster und öffnet es unter diesem Namen. Antwort: die Spalte für den Inhalt.
@@ -408,8 +424,8 @@ func _on_judged(result: Dictionary, gained: int) -> void:
 	_stamp.add_theme_stylebox_override("normal", Ui.box(Color(ink, 0.12), 8, 10, ink, 3))
 	_stamp.visible = true
 	# Unten auf das Blatt, über die Tasten: Dort verdeckt er keine Zeile der Auflösung.
-	_stamp.global_position.y = _locked.global_position.y - 12.0
 	_stamp.pivot_offset = _stamp.size / 2.0
+	_stamp.position.y = _locked.global_position.y - global_position.y - 12.0
 	_stamp.scale = Vector2.ONE * 2.4
 	_stamp.modulate.a = 0.0
 	var slam := _stamp.create_tween().set_parallel()
@@ -438,11 +454,11 @@ func _on_judged(result: Dictionary, gained: int) -> void:
 			lines.append("%s gefunden" % ("1 Fehler" if result.found == 1 else "%d Fehler" % result.found))
 		if result.get("express", false):
 			lines.append("Eilsendung: Tempo zählt dreifach")
+		if _bay.shift and _bay.shift.streak > 1:
+			lines.append("Serie ×%d" % _bay.shift.streak)
 	if result.get("goal", false):
 		lines.append("Schichtziel geschafft: +%d P" % Shift.GOAL_BONUS)
 		_sounds.play(&"goal")
-		if _bay.shift and _bay.shift.streak > 1:
-			lines.append("Serie ×%d" % _bay.shift.streak)
 	_verdict_title.text = "%s   %s%d P" % ["Richtig geprüft" if result.correct else "Daneben",
 			"+" if gained > 0 else ("−" if gained < 0 else "±"), absi(gained)]
 	_verdict_title.add_theme_color_override("font_color", GOOD if result.correct else Ui.BAD)
@@ -480,7 +496,7 @@ func _add_row(id: StringName, number: int) -> void:
 	for i in 2:
 		var pair := Ui.row(lines, 6)
 		var source := Ui.caption(pair, "")
-		source.custom_minimum_size.x = 96
+		source.custom_minimum_size.x = 102
 		source.clip_text = true
 		var value := Ui.label(pair, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 		value.size_flags_horizontal = SIZE_EXPAND_FILL

@@ -74,7 +74,7 @@ func test_first_shift_from_desk_to_report() -> void:
 	check(get_tree().get_nodes_in_group("pallets").all(func(pallet: Node) -> bool: return not pallet is CheckedPallet), "Prüfpalette im Lagerbestand")
 	_check_fits(_panel)
 	_tap(KEY_ENTER)
-	await _frames(3)
+	await _frames(5)
 	check(not _panel.is_open() and not _player.in_menu, "Bericht geht nicht zu")
 	check(_game.to_save().inspection.shifts == 1, "Laufbahn fehlt im Spielstand")
 	# Die zweite Schicht beginnt ohne Lehrlieferungen.
@@ -191,6 +191,16 @@ func test_whole_delivery_with_the_gamepad() -> void:
 	await _arrival()
 	check(Pad.active and _panel.help_lines().any(func(line: Array) -> bool: return line[1] == "Zeile wählen"), "Hilfe zeigt keine Gamepad-Zeilen")
 	check((_panel._rows[&"ware"].key as Label).text == "1" and (_panel._rows[&"haltbar"].key as Label).text == "4", "Zeilennummern werden zu Tasten")
+	# Der linke Stick geht nur: Er wählt keine Zeile und streicht nichts an.
+	for value: float in [1.0, 0.0]:
+		for axis: JoyAxis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+			var motion := InputEventJoypadMotion.new()
+			motion.axis = axis
+			motion.axis_value = value
+			Input.parse_input_event(motion)
+		Input.flush_buffered_events()
+		await _frames(2)
+	check(_bay.flags.is_empty() and _bay.cursor == 0, "Stick streicht an: %s, Zeiger %d" % [_bay.flags, _bay.cursor])
 	var row := Inspection.rows(3).find(&"haltbar")
 	for i in row:
 		_press_pad(JOY_BUTTON_DPAD_DOWN)
@@ -213,6 +223,61 @@ func test_whole_delivery_with_the_gamepad() -> void:
 	_tap(KEY_W)
 	await _frames(2)
 	check(not Pad.active, "Tastatur übernimmt nicht wieder")
+
+
+## Läuft die Nachfrist ab, während noch geprüft wird, endet die Schicht von selbst und räumt auf.
+func test_overtime_ends_the_shift_and_clears_the_screen() -> void:
+	await _start()
+	_game.career.shifts = 2
+	_bay.next_delivery = Inspection.generate(_bay.rng, 1, 1, 60, [])
+	_bay.start_shift()
+	await _arrival()
+	_tap(KEY_F)
+	await _frames(2)
+	var last_row: Rect2 = _panel._rows[&"menge"].panel.get_global_rect()
+	var first := _panel._stamp.position.y
+	check(_panel._stamp.visible and _panel._verdict.visible and first >= last_row.end.y - 10.0, "Stempel verdeckt Zeilen: %.0f, Zeile endet %.0f" % [first, last_row.end.y])
+	_bay.next_delivery = Inspection.generate(_bay.rng, 1, 2, 60, [])
+	await _arrival()
+	check(not _panel._stamp.visible and not _panel._verdict.visible, "Stempel bleibt über der nächsten Lieferung")
+	_tap(KEY_F)
+	await _frames(2)
+	check(is_equal_approx(_panel._stamp.position.y, first), "Zweiter Stempel sitzt woanders: %.1f statt %.1f" % [_panel._stamp.position.y, first])
+	await _arrival()
+	_bay.shift.time_left = -Shift.OVERTIME - 1.0
+	await physics_frames(3)
+	await _frames(3)
+	check(not _bay.is_on_shift() and _bay.pallet == null and _bay.state == InspectionBay.State.IDLE, "Schicht hängt nach der Nachfrist")
+	check(_panel.is_open() and _game.career.shifts == 3, "Kein Bericht nach der Nachfrist")
+	check(not _panel._stamp.visible and not _panel._verdict.visible and not _panel._side.visible, "Reste der Schicht bleiben im Bild")
+	# Die Leertaste schließt den Bericht, ohne dass die Figur davon springt.
+	_tap(KEY_SPACE)
+	await physics_frames(1)
+	check(_player.velocity.y <= 0.01, "Figur springt beim Bestätigen")
+	await physics_frames(3)
+	await _frames(2)
+	check(not _panel.is_open() and not _player.in_menu and _player.velocity.y <= 0.01, "Bericht gibt die Figur nicht frei")
+
+
+## Fährt etwas auf die Waage, während die Palette anrollt, wartet sie, statt darin zu landen.
+func test_pallet_waits_while_the_scale_is_blocked() -> void:
+	await _start()
+	_game.career.shifts = 2
+	_bay.start_shift()
+	var waited := 0
+	while _bay.state != InspectionBay.State.ARRIVING and waited < 300:
+		await physics_frames(1)
+		waited += 1
+	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles")[0]
+	var home := jack.global_transform
+	jack.global_position = InspectionBay.SPOT + Vector3.UP * 0.1
+	jack.reset_physics_interpolation()
+	await physics_frames(240)
+	check(_bay.state == InspectionBay.State.ARRIVING and _bay.pallet != null, "Palette landet trotz Fahrzeug auf der Waage")
+	jack.global_transform = home
+	jack.reset_physics_interpolation()
+	await physics_frames(90)
+	check(_bay.state == InspectionBay.State.CHECKING, "Palette landet nicht, nachdem die Waage frei ist")
 
 
 ## Dauerlauf: In jedem Rang prüft ein Automat zufällige Lieferungen, mal richtig, mal absichtlich

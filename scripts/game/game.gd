@@ -514,6 +514,9 @@ func buy_upgrade(id: StringName) -> bool:
 func move_on() -> bool:
 	if not progress.can_move():
 		return false
+	# Eine laufende Schicht am Prüfplatz wird vorher abgerechnet.
+	if bay:
+		bay.end_shift()
 	progress.move()
 	if _keeps_save():
 		_write_save({"version": SAVE_VERSION, "time": Time.get_unix_time_from_system(), "progress": progress.to_save(),

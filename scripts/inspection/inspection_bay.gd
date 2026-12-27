@@ -93,13 +93,14 @@ func _process(delta: float) -> void:
 		return
 	if shift.is_over():
 		_game.message.emit("Feierabend. Die letzte Lieferung geht ungeprüft zurück.")
-		_send_away(true)
+		end_shift()
 		return
 	_watch(delta)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if state != State.CHECKING or not _at_work():
+	# Der linke Stick gehört dem Gehen: Nur Tasten und das Steuerkreuz bedienen das Protokoll.
+	if state != State.CHECKING or not _at_work() or event is InputEventJoypadMotion:
 		return
 	var rows := Inspection.rows(shift.rank)
 	if event is InputEventKey and event.is_pressed() and not event.is_echo():
@@ -333,7 +334,18 @@ func _next() -> void:
 			_land())
 
 
-func _land() -> void:
+func _land(told := false) -> void:
+	# Ist inzwischen etwas auf die Waage gefahren, wartet die Palette, ohne fest zu werden.
+	if not _plate_is_free():
+		if not told:
+			_game.message.emit("Die Waage am Prüfplatz ist zugestellt. Räum sie frei.")
+		var waiting := pallet
+		var wait := pallet.create_tween()
+		wait.tween_interval(0.5)
+		wait.tween_callback(func() -> void:
+			if waiting == pallet and state == State.ARRIVING:
+				_land(true))
+		return
 	state = State.CHECKING
 	shift.clock = 0.0
 	pallet.set_solid(true)
