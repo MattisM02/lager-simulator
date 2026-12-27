@@ -46,6 +46,7 @@ func _ready() -> void:
 	_build_outside()
 	_outdoor(_content)
 	_build_charging()
+	_build_fixed_props()
 	_fixed_fading = _fading.duplicate()
 	_content = null
 	rebuild()
@@ -991,25 +992,30 @@ func _build_props() -> void:
 	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.6)
 	var white := Geo.material(Color(0.92, 0.92, 0.9), 0.6)
 	var exit := Geo.material(Color(0.02, 0.6, 0.28), 0.4, 0.0, 1.3)
-	var bin := Geo.paint(Color(0.1, 0.3, 0.55))
 	var geo := Geo.new()
 	var high := Geo.new()
 	# Leergut-Türme und Palettenstapel an der Südwand
+	var pallets: Array[Transform3D] = []
+	var crates: Array[Transform3D] = []
 	for i in 5:
 		var at := Vector3(12.6 + i * 1.7, 0, south - 0.95)
-		_mesh(Pallet.wood_mesh(), at)
+		pallets.append(Transform3D(Basis.IDENTITY, at))
 		var layers := 7 - (i * 3) % 4
 		for n in layers * 4:
-			_mesh(Goods.crate_mesh(&""), at + Vector3(-0.2 if n % 2 else 0.2,
-					Pallet.SIZE.y + (n / 4) * Goods.CRATE_SIZE.y, -0.3 if n % 4 < 2 else 0.3))
+			crates.append(Transform3D(Basis.IDENTITY, at + Vector3(-0.2 if n % 2 else 0.2,
+					Pallet.SIZE.y + (n / 4) * Goods.CRATE_SIZE.y, -0.3 if n % 4 < 2 else 0.3)))
 		var height := Pallet.SIZE.y + layers * Goods.CRATE_SIZE.y
 		_body(Vector3(0.82, height, 1.22), at + Vector3.UP * height / 2)
+	_crowd(crates, Goods.crate_mesh(&""))
+	_crowd(pallets, Pallet.wood_mesh())
+	pallets.clear()
 	for i in 3:
 		var at := Vector3(-22.8, 0, south - 1.4 - i * 1.6)
 		for n in 9 - i * 2:
-			_mesh(Pallet.wood_mesh(), at + Vector3.UP * n * Pallet.SIZE.y, 90.0 + (n * 7 % 5 - 2) * 0.8)
+			pallets.append(Transform3D(Basis(Vector3.UP, deg_to_rad(90.0 + (n * 7 % 5 - 2) * 0.8)), at + Vector3.UP * n * Pallet.SIZE.y))
 		var height := (9 - i * 2) * Pallet.SIZE.y
 		_body(Vector3(1.22, height, 0.84), at + Vector3.UP * height / 2)
+	_crowd(pallets, Pallet.wood_mesh())
 	# Feuerlöscher an den Stützen
 	var z := NORTH + 9.0
 	while z < south - 1.0:
@@ -1026,6 +1032,28 @@ func _build_props() -> void:
 				geo.box(dark if stripe % 2 else Geo.paint(Color(1.0, 0.72, 0.03)), Vector3(0.47, 0.12, 0.47),
 						Vector3(side * 8.0, 0.56 + stripe * 0.12, z), Vector3.ZERO, 0.02)
 		z += 9.0
+	# Fluchtwegschilder an der Südwand
+	for x: float in SOUTH_EXITS:
+		high.box(exit, Vector3(0.9, 0.34, 0.05), Vector3(x, 2.75, south - 0.05), Vector3.ZERO, 0.01)
+		_fade(Geo.sign_text(_content, "AUSGANG", Vector3(x, 2.75, south - 0.08), 0.17, Color.WHITE, 180.0))
+	# Zettel, die immer irgendwo liegen
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	for i in 26:
+		geo.sheet(Geo.paper(i % 2 == 0), Vector2(0.1, 0.15) if i % 2 else Vector2(0.12, 0.08),
+				Vector3(rng.randf_range(WEST + 1, EAST - 1), 0.009, rng.randf_range(NORTH + 1, south - 1)),
+				Vector3(-90, rng.randf_range(0, 360), 0))
+	geo.instance(_content, "Props")
+	_fade(_indoor(high.instance(_content, "PropsHigh")))
+
+
+## Was beim Ausbau stehen bleibt: Werkstattecke, Container, Kartons, Uhr und Kameras.
+func _build_fixed_props() -> void:
+	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.6)
+	var exit := Geo.material(Color(0.02, 0.6, 0.28), 0.4, 0.0, 1.3)
+	var bin := Geo.paint(Color(0.1, 0.3, 0.55))
+	var geo := Geo.new()
+	var high := Geo.new()
 	# Fluchtwegschilder über dem Tor und an den Seiten
 	high.box(exit, Vector3(0.9, 0.34, 0.05), Vector3(0, 5.0, NORTH + 0.1), Vector3.ZERO, 0.01)
 	_fade(Geo.sign_text(_content, "AUSGANG", Vector3(0, 5.0, NORTH + 0.13), 0.17, Color.WHITE))
@@ -1033,9 +1061,6 @@ func _build_props() -> void:
 		var spot := Vector3(side * 23.95, 2.75, SIDE_EXITS[0 if side < 0 else 1])
 		high.box(exit, Vector3(0.05, 0.34, 0.9), spot, Vector3.ZERO, 0.01)
 		_fade(Geo.sign_text(_content, "AUSGANG", spot - Vector3(side * 0.03, 0, 0), 0.17, Color.WHITE, -side * 90.0))
-	for x: float in SOUTH_EXITS:
-		high.box(exit, Vector3(0.9, 0.34, 0.05), Vector3(x, 2.75, south - 0.05), Vector3.ZERO, 0.01)
-		_fade(Geo.sign_text(_content, "AUSGANG", Vector3(x, 2.75, south - 0.08), 0.17, Color.WHITE, 180.0))
 	# Folien-Container und Folienrollen neben dem Leerpaletten-Platz
 	var corner := Vector3(22.7, 0, -7.5)
 	geo.box(bin, Vector3(1.5, 1.0, 1.1), corner + Vector3(0, 0.62, 0), Vector3.ZERO, 0.05)
@@ -1067,22 +1092,20 @@ func _build_props() -> void:
 	for side: float in [-1.0, 1.0]:
 		_fade_model(_model("security_camera_01", Vector3(side * 7.7, 4.6, NORTH + 9.0), side * -90.0, 1.4))
 	_fade_model(_model("wall_clock", Vector3(5.0, 3.6, NORTH + 0.05), 0.0, 1.8))
-	# Zettel, die immer irgendwo liegen
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4
-	for i in 26:
-		geo.sheet(Geo.paper(i % 2 == 0), Vector2(0.1, 0.15) if i % 2 else Vector2(0.12, 0.08),
-				Vector3(rng.randf_range(WEST + 1, EAST - 1), 0.009, rng.randf_range(NORTH + 1, south - 1)),
-				Vector3(-90, rng.randf_range(0, 360), 0))
-	geo.instance(_content, "Props")
-	_fade(_indoor(high.instance(_content, "PropsHigh")))
+	geo.instance(_content, "FixedProps")
+	_fade(_indoor(high.instance(_content, "FixedPropsHigh")))
 
 
-func _mesh(mesh: Mesh, at: Vector3, turn_y := 0.0) -> void:
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.position = at
-	node.rotation_degrees.y = turn_y
+## Viele gleiche Dinge in einem Zeichenaufruf.
+func _crowd(places: Array[Transform3D], mesh: Mesh) -> void:
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = mesh
+	many.instance_count = places.size()
+	for i in places.size():
+		many.set_instance_transform(i, places[i])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = many
 	_content.add_child(node)
 
 
