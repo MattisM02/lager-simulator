@@ -19,6 +19,52 @@ func test_forklift_drives_steers_and_brakes() -> void:
 	check(is_zero_approx(lift.speed), "Bremse hält nicht an")
 
 
+func test_whole_solar_roof_follows_the_express_gate() -> void:
+	await _start()
+	var hud: Hud = _game.get_children().filter(func(node: Node) -> bool: return node is Hud)[0]
+	var panels := func() -> int: return _game.hall.find_children("Solar*", "MeshInstance3D", true, false).size()
+	_game.progress.level = 10
+	_game.money = 1000000
+	check(panels.call() == 0 and not _game.buy_upgrade(&"solar"), "Solardach ohne Express-Tor")
+	hud.toggle_shop()
+	await _frames(30)
+	var cards := {}
+	for card: UpgradeCard in hud._shop.cards():
+		cards[card.id] = card
+	var place: Rect2 = cards[&"tor"].get_global_rect()
+	# Kein Betrag und keine Stufe darf das Fenster breiter machen.
+	for amount: int in [0, 7, 88888, 888888, 88800000, 888000000, 1000000]:
+		_game.money = amount
+		_game.progress.level = 48 if amount else 1
+		await _frames(3)
+		check(cards[&"tor"].get_global_rect().is_equal_approx(place), "Bei %d € wandern die Karten um %s" % [amount, cards[&"tor"].get_global_position() - place.position])
+	check(cards[&"tor"].visible and not cards[&"solar"].visible, "Falsche Karte am Anfang")
+	check(_game.buy_upgrade(&"tor"), "Tor abgelehnt")
+	await _frames(3)
+	check(cards[&"tor"].visible, "Karte wechselt unter dem Mauszeiger")
+	hud.toggle_shop()
+	hud.toggle_shop()
+	await _frames(30)
+	check(cards[&"solar"].visible and not cards[&"tor"].visible, "Solardach fehlt im Laden")
+	check(cards[&"solar"].get_global_rect().is_equal_approx(place), "Platz verschoben: %s statt %s" % [cards[&"solar"].get_global_rect(), place])
+	_check_fits(hud._shop)
+	hud.toggle_shop()
+	# Auch mitten im Umbau für das neue Tor darf keine Reihe fehlen oder doppelt liegen.
+	check(_game.buy_upgrade(&"solar") and _game.buy_upgrade(&"solar"), "Solardach abgelehnt")
+	while _game.hall.is_building or _game._opening:
+		await physics_frames(1)
+	await _frames(3)
+	check(panels.call() == 2, "%d Reihen statt 2" % panels.call())
+	var before := _game.money
+	var rate := _game.progress.passive_income()
+	check(rate > 0.0 and _game.progress.wing_income() == 0.0, "Kein Strom")
+	await physics_frames(330)
+	check(_game.money - before >= roundi(rate * 4.0), "Strom bringt nur %d" % (_game.money - before))
+	await _game.hall.extend_south()
+	await _frames(3)
+	check(panels.call() == 2, "Nach dem Hallenausbau %d Reihen" % panels.call())
+
+
 func test_whole_player_wears_the_upgrades() -> void:
 	await _start()
 	var avatar: Avatar = _player.get_node("Avatar")
@@ -1242,7 +1288,7 @@ func test_plan_tags_fit_their_rack() -> void:
 func test_whole_upgrade_wall_fills_when_someone_looks() -> void:
 	await _start()
 	var wall: UpgradeWall = _game.get_node("UpgradeWall")
-	check(UpgradeWall.GRID.size() == Progress.UPGRADES.size() - 2, "%d Fächer für %d Ausbauten" % [UpgradeWall.GRID.size(), Progress.UPGRADES.size()])
+	check(UpgradeWall.GRID.size() == Progress.UPGRADES.size() - 3, "%d Fächer für %d Ausbauten" % [UpgradeWall.GRID.size(), Progress.UPGRADES.size()])
 	_player.global_position = Vector3(15, 0, 5)
 	for id: StringName in UpgradeWall.GRID:
 		var most: int = Progress.UPGRADES[id].max
@@ -1906,7 +1952,8 @@ func test_hud_shop_works_with_keys() -> void:
 			if not seen.has(now):
 				seen[now] = true
 				queue.append(now)
-	check(seen.size() == Progress.UPGRADES.size(), "nur %d Karten mit Tasten erreichbar" % seen.size())
+	# Der Nachfolger des Express-Tors liegt noch darunter.
+	check(seen.size() == Progress.UPGRADES.size() - 1, "nur %d Karten mit Tasten erreichbar" % seen.size())
 	var id := &"auftraege"
 	hud._shop.choose(id)
 	var before := _game.progress.count(id)

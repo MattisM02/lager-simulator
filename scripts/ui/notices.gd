@@ -57,7 +57,7 @@ func show_message(text: String) -> void:
 func show_level(level: int) -> void:
 	var fresh: PackedStringArray = []
 	for id: StringName in Progress.UPGRADES:
-		if Progress.UPGRADES[id].level == level:
+		if Progress.UPGRADES[id].level == level and not Progress.UPGRADES[id].has("after"):
 			fresh.append(Progress.UPGRADES[id].name)
 	# Mehrere Stufen auf einmal: eine Feier für alle.
 	if not _banners.is_empty() and _banners.back().glyph == &"stufe":

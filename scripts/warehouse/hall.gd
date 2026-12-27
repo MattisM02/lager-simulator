@@ -12,6 +12,7 @@ const EXTENSION := 10.0
 const LAMP_ENERGY := 2.26
 ## So viele Leuchtenreihen fasst eine Lichtfläche höchstens zusammen.
 const LAMP_ROWS := 5
+const SOLAR_STEPS := 10
 const SKYLIGHTS: Array[float] = [-15.0, 1.5, 17.0]
 const MAX_SOUTH := 52.0
 const DRIVE_GATE_WIDTH := 5.0
@@ -44,6 +45,8 @@ var _fading: Array[GeometryInstance3D] = []
 var _shown_fading: Array[GeometryInstance3D] = []
 var is_building := false
 var _fixed_fading: Array[GeometryInstance3D] = []
+var solar_steps := 0
+var _solar_shown := 0
 ## Bilder nach dem Bau, in denen das Dach kaum merklich durchscheint. So sind die Shader
 ## dafür schon übersetzt und der erste Wechsel in die Planung ruckelt nicht.
 var _warm_up := 0
@@ -133,6 +136,7 @@ func rebuild(spread := false, rise := false) -> void:
 	var old := _content
 	is_building = true
 	_fading = _fixed_fading.duplicate()
+	_solar_shown = 0
 	_content = Node3D.new()
 	for step: Callable in [_build_floor, _build_walls, _build_wall_fittings, _build_facade, _build_columns_and_roof, _build_solar, _build_site,
 			_build_signs, _build_lights, _build_sun_shield, _build_props, _build_probe]:
@@ -717,9 +721,40 @@ static func solar() -> StandardMaterial3D:
 	return _solar
 
 
-func _build_solar() -> void:
+## So viele Zehntel des Dachs tragen Solarmodule.
+func show_solar(steps: int, drop := false) -> void:
+	solar_steps = steps
+	_build_solar(drop)
+
+
+func _build_solar(drop := false) -> void:
+	if _solar_shown >= solar_steps:
+		return
+	var fields := _solar_fields()
+	while _solar_shown < solar_steps:
+		_add_solar(fields.slice(fields.size() * _solar_shown / SOLAR_STEPS, fields.size() * (_solar_shown + 1) / SOLAR_STEPS), drop)
+		_solar_shown += 1
+
+
+func _add_solar(fields: Array[Vector3], drop: bool) -> void:
 	var shade := Geo.material(Color(0.5, 0.52, 0.55), 0.9)
 	var geo := Geo.new()
+	for at in fields:
+		geo.sheet(shade, Vector2(6.6, 0.5), at + Vector3(0, -0.15, -0.75), Vector3(-90, 0, 0))
+		geo.sheet(solar(), Vector2(6.6, 1.15), at, Vector3(-78, 0, 0))
+	var panels := geo.instance(_content, "Solar%d" % _solar_shown)
+	panels.layers = Layers.OUTDOOR
+	_fade(panels)
+	if not _shown_fading.is_empty():
+		panels.transparency = openness()
+		panels.visible = panels.transparency < 0.99
+	if drop:
+		panels.create_tween().tween_property(panels, "position:y", 0.0, 0.9).from(6.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+
+
+## Plätze für Solarmodule, von der Nordkante aus gezählt.
+func _solar_fields() -> Array[Vector3]:
+	var fields: Array[Vector3] = []
 	var row := 0
 	var z := NORTH + 1.6
 	while z < south - 1.2:
@@ -727,14 +762,10 @@ func _build_solar() -> void:
 			# Hier und da fehlt ein Feld, wie bei Lüftern und Dachluken.
 			if (row * 7 + i * 5) % 17 == 0 or row % 9 == 8:
 				continue
-			var at := Vector3(WEST + 4.0 + i * 8.0, HEIGHT + 0.3, z)
-			geo.sheet(shade, Vector2(6.6, 0.5), at + Vector3(0, -0.15, -0.75), Vector3(-90, 0, 0))
-			geo.sheet(solar(), Vector2(6.6, 1.15), at, Vector3(-78, 0, 0))
+			fields.append(Vector3(WEST + 4.0 + i * 8.0, HEIGHT + 0.3, z))
 		row += 1
 		z += 1.75
-	var panels := geo.instance(_content, "Solar")
-	panels.layers = Layers.OUTDOOR
-	_fade(panels)
+	return fields
 
 
 func _build_site() -> void:

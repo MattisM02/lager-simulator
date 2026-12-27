@@ -9,6 +9,7 @@ signal goal_reached(goal: Dictionary)
 signal milestone_reached(id: StringName, tier: int)
 
 ## Ein Ausbau kostet base * growth^Stufe und wird ab der Lagerstufe `level` angeboten.
+## Mit `after` erst, wenn jener andere gekauft ist; er übernimmt dann dessen Platz im Laden.
 const UPGRADES := {
 	&"vertraege": {"name": "Bessere Verträge", "group": "Geschäft", "base": 220, "growth": 1.5, "max": 30, "level": 1},
 	&"schuhe": {"name": "Leichte Schuhe", "group": "Selbst arbeiten", "base": 180, "growth": 1.55, "max": 8, "level": 1},
@@ -18,6 +19,7 @@ const UPGRADES := {
 	&"einkauf": {"name": "Mengenrabatt", "group": "Geschäft", "base": 500, "growth": 1.6, "max": 10, "level": 3},
 	&"antrieb": {"name": "Stärkere Motoren", "group": "Selbst arbeiten", "base": 600, "growth": 1.8, "max": 6, "level": 4},
 	&"tor": {"name": "Express-Tor", "group": "Geschäft", "base": 2500, "growth": 1.0, "max": 1, "level": 4},
+	&"solar": {"name": "Solardach", "group": "Geschäft", "base": 20000, "growth": 1.9, "max": 10, "level": 10, "after": &"tor"},
 	&"schulung": {"name": "Schulung", "group": "Personal", "base": 800, "growth": 1.65, "max": 12, "level": 4},
 	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
 	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
@@ -86,7 +88,7 @@ func count(id: StringName) -> int:
 
 
 func is_unlocked(id: StringName) -> bool:
-	return level >= int(UPGRADES[id].level)
+	return level >= int(UPGRADES[id].level) and (not UPGRADES[id].has("after") or count(UPGRADES[id].after) > 0)
 
 
 func is_maxed(id: StringName) -> bool:
@@ -112,6 +114,7 @@ func effect(id: StringName, at: int) -> String:
 		&"hydraulik": return "+%d %% Gabeltempo" % (at * 20)
 		&"tor": return "WA 3 offen, +50 % je Auftrag" if at else "zwei Ausgangstore"
 		&"fluegel": return "+%s €/s von allein" % ("%.1f" % _wing_income(at)).replace(".", ",") if at else "noch ein Bauplatz"
+		&"solar": return "+%s €/s aus Strom" % ("%.1f" % _solar_income(at)).replace(".", ",") if at else "leeres Dach"
 		&"einkaeufer": return "bestellt fehlende Ware" if at else "du bestellst selbst"
 	return ""
 
@@ -159,7 +162,7 @@ func idle_income() -> float:
 	var rate := minf(count(&"personal") / work_time(), 1.0 / order_interval())
 	# Jeder dritte Auftrag geht über das Express-Tor.
 	var express := 1.0 + (Order.EXPRESS - 1.0) / 3.0 if count(&"tor") else 1.0
-	return rate * 85.0 * express * income_factor() + wing_income()
+	return rate * 85.0 * express * income_factor() + passive_income()
 
 
 ## Die zweite Halle hat eigenes Personal und eigene Lkw, sie verdient ohne Aufträge.
@@ -169,6 +172,15 @@ func wing_income() -> float:
 
 func _wing_income(at: int) -> float:
 	return 2.0 * at * income_factor()
+
+
+func _solar_income(at: int) -> float:
+	return 1.5 * at * income_factor()
+
+
+## Zweite Halle und Solarstrom zusammen: Geld ohne Aufträge.
+func passive_income() -> float:
+	return wing_income() + _solar_income(count(&"solar"))
 
 
 ## Einnahmen, hinter denen kein einzelner Auftrag steht.

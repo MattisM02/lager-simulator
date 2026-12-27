@@ -82,11 +82,14 @@ func _init(game: Game) -> void:
 	Ui.key(hint, "WASD")
 	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Wählen"
 	Ui.key(hint, "E")
-	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Kaufen, halten für mehr"
+	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Kaufen / halten"
 	Ui.spring(head)
 	var purse := Ui.row(Ui.panel(head, Ui.box(Ui.RAISED, 18, 7, Ui.EDGE)), 8)
 	purse.add_child(Glyph.new(&"muenze", 24))
 	_money = Ui.label(purse, Ui.TITLE, Ui.MONEY, Ui.BOLD)
+	# Fester Platz: Sonst wächst das Fenster mit dem Betrag, und alle Knöpfe wandern.
+	_money.custom_minimum_size.x = 104
+	_money.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var leave := Button.new()
 	leave.focus_mode = FOCUS_NONE
 	leave.custom_minimum_size = Vector2(148, 38)
@@ -114,6 +117,7 @@ func _init(game: Game) -> void:
 		card.hovered.connect(choose)
 		columns[group].add_child(card)
 		_cards[id] = card
+		card.visible = not Progress.UPGRADES[id].has("after")
 	_confirm = MoveConfirm.new()
 	rows.add_child(_confirm)
 	_confirm.cancelled.connect(_ask_move.bind(false))
@@ -142,13 +146,23 @@ func open() -> void:
 	is_open = true
 	opened.emit()
 	visible = true
+	_seat_followers()
 	refresh()
-	if _chosen == &"":
+	if _chosen == &"" or not _cards[_chosen].visible:
 		choose(_cards.keys()[0])
 	_window.pivot_offset = _window.size / 2
 	var tween := _window.create_tween().set_parallel()
 	tween.tween_property(_window, "scale", Vector2.ONE, 0.16).from(Vector2(0.96, 0.96)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(_window, "modulate:a", 1.0, 0.12).from(0.0)
+
+
+## Ist ein einmaliger Ausbau gekauft, liegt beim nächsten Öffnen sein Nachfolger auf demselben Platz.
+func _seat_followers() -> void:
+	for id: StringName in Progress.UPGRADES:
+		var before: StringName = Progress.UPGRADES[id].get("after", &"")
+		if before != &"":
+			_cards[id].visible = _game.progress.count(before) > 0
+			_cards[before].visible = not _cards[id].visible
 
 
 ## Esc: aus der Rückfrage zurück zu den Karten, sonst hinaus.
@@ -268,6 +282,8 @@ func _step(way: Vector2) -> void:
 	var best := INF
 	var next := _chosen
 	for card: UpgradeCard in _cards.values():
+		if not card.visible:
+			continue
 		var off := card.get_global_rect().get_center() - from
 		var along := off.dot(way)
 		var far := along + 3.0 * absf(off.dot(way.orthogonal()))

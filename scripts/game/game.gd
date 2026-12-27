@@ -486,12 +486,12 @@ func _grow_wing() -> void:
 
 
 func _run_wing(delta: float) -> void:
-	if _wing.built == 0:
+	if progress.passive_income() == 0.0:
 		return
 	_wing_time += delta
 	if _wing_time < WING_PAYOUT:
 		return
-	var amount := roundi(progress.wing_income() * _wing_time)
+	var amount := roundi(progress.passive_income() * _wing_time)
 	_wing_time = 0.0
 	money += amount
 	report.note(amount)
@@ -501,6 +501,7 @@ func _run_wing(delta: float) -> void:
 func _apply_upgrades() -> void:
 	_open_express_gate()
 	_grow_wing()
+	hall.show_solar(progress.count(&"solar"), _started)
 	player.walk_factor = progress.walk_factor()
 	player.equip(progress.count(&"schuhe"), progress.count(&"tragen"), progress.level)
 	player.max_carried = Player.MAX_CARRIED + progress.count(&"tragen")
