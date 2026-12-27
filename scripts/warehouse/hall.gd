@@ -753,6 +753,7 @@ func _truck(geo: Geo, x: float, color: Color) -> void:
 		geo.box(dark, Vector3(1.5, 0.05, 0.02), Vector3(x, 2.2 + i * 0.075, back - 11.465))
 	geo.box(dark, Vector3(1.7, 0.02, 0.02), Vector3(x, 1.95, back - 11.46))
 	geo.box(light, Vector3(0.08, 0.03, 5), Vector3(x, 2.8, middle))
+	_cargo_space(geo, x, back, dark, chrome)
 	_trailer_details(geo, x, back, dark, chrome)
 	_tractor(geo, x, back - 11.4, cab, dark, tire, glass, chrome, light)
 	# Zierstreifen in der Firmenfarbe
@@ -816,6 +817,37 @@ func _wheel(geo: Geo, at: Vector3, radius: float, width: float, side: float, tir
 		var angle := TAU * i / 8
 		geo.cylinder(chrome if deep else dark, 0.014, 0.03, at + Vector3(side * (face + 0.03), cos(angle) * bolts, sin(angle) * bolts), across, -1.0, 6)
 	geo.cylinder(chrome, 0.085, 0.1, at + Vector3(side * (face + 0.04), 0, 0), across, 0.07, 18)
+
+
+## Laderaum innen: heller Himmel mit Spriegeln, Ankerschienen, Scheuerleisten, Zurrösen, Sperrbalken.
+func _cargo_space(geo: Geo, x: float, back: float, dark: Material, chrome: Material) -> void:
+	var lining := Geo.material(Color(0.7, 0.71, 0.7), 0.7)
+	var kick := Geo.textured("paint", Color(0.5, 0.51, 0.53), 1.2, 0.8, 0.7)
+	var orange := Geo.paint(Color(0.95, 0.3, 0.03))
+	var middle := back - 5.5
+	geo.box(lining, Vector3(2.44, 0.012, 10.95), Vector3(x, 2.815, middle))
+	for i in 10:
+		var z := back - 0.6 - i * 1.08
+		for side: float in [-1.0, 1.0]:
+			geo.box(chrome, Vector3(1.12, 0.03, 0.05), Vector3(x + side * 0.62, 2.795, z))
+	for side: float in [-1.0, 1.0]:
+		var wall := x + side * 1.204
+		geo.box(kick, Vector3(0.014, 0.28, 10.9), Vector3(wall, 0.16, middle))
+		for y: float in [0.95, 1.75]:
+			geo.box(chrome, Vector3(0.014, 0.13, 10.9), Vector3(wall, y, middle))
+			geo.box(dark, Vector3(0.016, 0.022, 10.9), Vector3(wall, y, middle))
+		for i in 8:
+			# Zurröse in ihrer Mulde
+			var z := back - 1.0 - i * 1.3
+			geo.box(dark, Vector3(0.1, 0.006, 0.14), Vector3(x + side * 1.12, 0.022, z))
+			geo.ring(chrome, 0.035, 0.007, Vector3(x + side * 1.12, 0.03, z))
+	# Zwei Sperrbalken lehnen vorn vor der Stirnwand, darüber hängen Spanngurte
+	for y: float in [0.95, 1.75]:
+		geo.box(chrome, Vector3(2.38, 0.1, 0.04), Vector3(x, y, back - 10.88), Vector3.ZERO, 0.008)
+		for side: float in [-1.0, 1.0]:
+			geo.box(orange, Vector3(0.14, 0.12, 0.06), Vector3(x + side * 1.1, y, back - 10.88), Vector3.ZERO, 0.01)
+	for i in 4:
+		geo.box(orange, Vector3(0.045, 0.62, 0.012), Vector3(x + 0.55 + i * 0.09, 1.38, back - 10.85))
 
 
 func _trailer_details(geo: Geo, x: float, back: float, dark: Material, chrome: Material) -> void:
