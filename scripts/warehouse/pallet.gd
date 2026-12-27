@@ -104,7 +104,7 @@ static func slip_mesh(good: StringName) -> ArrayMesh:
 
 
 ## Von Hand gestapelt: jede Kiste steht etwas anders und ist anders abgenutzt. [Lage, Farbe]
-static func _crate_place(variant: int, i: int) -> Array:
+static func crate_place(variant: int, i: int) -> Array:
 	var chance := hash(Vector2i(variant, i))
 	var yaw := (chance % 100 / 99.0 - 0.5) * 0.02
 	var at := Vector3(-0.2 if i % 2 == 0 else 0.2, SIZE.y + (i / 4) * Goods.CRATE_SIZE.y, -0.3 if i % 4 < 2 else 0.3)
@@ -128,7 +128,7 @@ static func far_stack_mesh(variant: int, count: int) -> ArrayMesh:
 		var colors := PackedColorArray()
 		colors.resize((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
 		for i in count:
-			var place := _crate_place(variant, i)
+			var place := crate_place(variant, i)
 			var where: Transform3D = place[0]
 			var tint: Color = place[1] / WORN.r
 			tint.a = 1.0
@@ -152,7 +152,7 @@ static func shadow_mesh(count: int) -> ArrayMesh:
 		if layers:
 			geo.box(mat, Vector3(0.79, layers * s.y, 1.19), Vector3(0, SIZE.y + layers * s.y / 2, 0))
 		for i in range(layers * 4, count):
-			geo.box(mat, s, _crate_place(0, i)[0].origin + Vector3(0, s.y / 2, 0))
+			geo.box(mat, s, crate_place(0, i)[0].origin + Vector3(0, s.y / 2, 0))
 		_shadow_meshes[count] = geo.mesh_with_lods()
 	return _shadow_meshes[count]
 
@@ -257,7 +257,7 @@ func _refresh() -> void:
 	var places := {}
 	for i in crates.size():
 		var good := &"" if i + 4 < crates.size() else crates[i]
-		places.get_or_add(good, []).append(_crate_place(_variant, i))
+		places.get_or_add(good, []).append(crate_place(_variant, i))
 	for good: StringName in places:
 		if not _crate_nodes.has(good):
 			_crate_nodes[good] = [_batch(Goods.crate_mesh(good), false)]

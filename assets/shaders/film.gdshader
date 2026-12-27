@@ -58,13 +58,13 @@ void fragment() {
 	vec3 mirrored = reflect(-eye, normal);
 	// Spiegelt die Folie zur Decke, leuchten dort die Lampenreihen auf, knapp darunter die Fensterbänder.
 	float ceiling = smoothstep(0.12, 0.45, mirrored.y);
-	float lamps = pow(0.5 + 0.5 * cos(mirrored.x / max(mirrored.y, 0.2) * 5.0), 10.0) * ceiling;
-	float windows = smoothstep(0.08, 0.2, mirrored.y) * (1.0 - smoothstep(0.25, 0.4, mirrored.y));
+	float lamps = pow(0.5 + 0.5 * cos(mirrored.x / max(mirrored.y, 0.2) * 5.0), 4.0) * ceiling;
+	float windows = smoothstep(-0.05, 0.3, mirrored.y) * (1.0 - smoothstep(0.3, 0.8, mirrored.y));
 	float edge = pow(1.0 - clamp(dot(eye, normal), 0.0, 1.0), 4.0);
 	// Schräg gewickelte Bahnen: Wo sie überlappen, liegt die Folie doppelt.
 	float lap = fract(local.y * 2.4 + uv.x * 0.22);
 	float double_layer = top ? 0.0 : smoothstep(0.7, 0.72, lap) * 0.02 + smoothstep(0.98, 0.992, lap) * 0.09;
-	float shine = clamp(lamps * 0.8 + windows * 0.35, 0.0, 1.0);
+	float shine = clamp(lamps * 0.5 + windows * 0.35, 0.0, 1.0);
 	ALBEDO = mix(vec3(0.42, 0.44, 0.46), vec3(0.95, 0.97, 1.0), clamp(shine * 1.5, 0.0, 1.0));
 	ALPHA = clamp(0.03 + (1.0 - detail) * 0.04 + double_layer + corner * 0.03 + shine * 0.36 + edge * 0.15, 0.0, 0.55);
 }

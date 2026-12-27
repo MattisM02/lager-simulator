@@ -1153,16 +1153,18 @@ func _build_props() -> void:
 	# Leergut-Türme und Palettenstapel an der Südwand
 	var pallets: Array[Transform3D] = []
 	var crates: Array[Transform3D] = []
+	var worn: Array[Color] = []
 	for i in 5:
 		var at := Vector3(12.6 + i * 1.7, 0, south - 0.95)
 		pallets.append(Transform3D(Basis.IDENTITY, at))
 		var layers := 7 - (i * 3) % 4
 		for n in layers * 4:
-			crates.append(Transform3D(Basis.IDENTITY, at + Vector3(-0.2 if n % 2 else 0.2,
-					Pallet.SIZE.y + (n / 4) * Goods.CRATE_SIZE.y, -0.3 if n % 4 < 2 else 0.3)))
+			var place := Pallet.crate_place(i + 40, n)
+			crates.append(Transform3D(Basis.IDENTITY, at) * (place[0] as Transform3D))
+			worn.append((place[1] as Color).lerp(Pallet.WORN, 0.22))
 		var height := Pallet.SIZE.y + layers * Goods.CRATE_SIZE.y
 		_body(Vector3(0.82, height, 1.22), at + Vector3.UP * height / 2)
-	_crowd(crates, Goods.crate_mesh(&""))
+	_crowd(crates, Goods.crate_mesh(&""), worn)
 	_crowd(pallets, Pallet.wood_mesh())
 	pallets.clear()
 	for i in 3:
@@ -1303,13 +1305,16 @@ func _build_fixed_props() -> void:
 
 
 ## Viele gleiche Dinge in einem Zeichenaufruf.
-func _crowd(places: Array[Transform3D], mesh: Mesh) -> void:
+func _crowd(places: Array[Transform3D], mesh: Mesh, colors: Array[Color] = []) -> void:
 	var many := MultiMesh.new()
 	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.use_colors = not colors.is_empty()
 	many.mesh = mesh
 	many.instance_count = places.size()
 	for i in places.size():
 		many.set_instance_transform(i, places[i])
+		if many.use_colors:
+			many.set_instance_color(i, colors[i])
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = many
 	_content.add_child(node)
