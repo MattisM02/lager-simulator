@@ -70,6 +70,7 @@ var away := {}
 var rng := RandomNumberGenerator.new()
 ## Hinter dem Startbild: Alles zeigen, was sonst erst in der Planung oder im Fahrzeug erscheint.
 var warm_up := false
+var parcels: Parcels
 
 var _order_count := 0
 var _order_timer := ORDER_INTERVAL
@@ -160,6 +161,8 @@ func _ready() -> void:
 		_greet()
 	add_child(Arrivals.new(self))
 	add_child(GateBoards.new(self))
+	parcels = Parcels.new(self)
+	add_child(parcels)
 	player.packed.connect(_show_packed)
 	player.crate_hint = crate_hint
 	_board = ScoreBoard.new(self)
@@ -978,11 +981,19 @@ func free_inbound_slots() -> Array[int]:
 ## Steht die Palette in einer WA-Bahn, wird sie gegen die offenen Aufträge geprüft.
 ## Kleine Prämien für eigene Arbeit, unabhängig vom Auftrag.
 func _tip(base: float) -> int:
-	var amount := maxi(roundi(base * progress.income_factor()), 1)
+	var amount := tip_amount(base)
 	money += amount
 	report.note(amount)
 	progress.earn(amount)
 	return amount
+
+
+func tip_amount(base: float) -> int:
+	return maxi(roundi(base * progress.income_factor()), 1)
+
+
+func pay_finder(base: float, title: String, at: Vector3) -> void:
+	_rise_text("%s\n+%s" % [title, Ui.euro(_tip(base))], at, 0.16, Color(1.0, 0.8, 0.25))
 
 
 ## Womit die Tour die nächste Einlager-Prämie malnimmt.

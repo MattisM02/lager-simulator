@@ -17,6 +17,8 @@ var _push := 0.0
 var _cranks: Node3D
 var _stand: Node3D
 var _lean := 0.0
+## Eingesammelte Päckchen in der Holzkiste.
+var _load: Array[MeshInstance3D] = []
 
 
 func _build() -> void:
@@ -189,6 +191,19 @@ func _spoked_wheel(parent: Node3D, at: Vector3) -> Node3D:
 		geo.box(Geo.material(Color(1.0, 0.45, 0.05), 0.25, 0.0, 0.4), Vector3(0.012, 0.03, 0.08), Vector3(0, side * 0.21, 0), Vector3.ZERO, 0.005)
 	geo.instance(node)
 	return node
+
+
+func show_parcels(count: int) -> void:
+	while _load.size() > count:
+		_load.pop_back().queue_free()
+	while _load.size() < count:
+		var i := _load.size()
+		var box := Parcels.box_of(0.15)
+		# Zwei mal zwei nebeneinander, das fünfte obendrauf.
+		box.position = Vector3(0, 0.915, 0.64) if i == 4 else Vector3((i % 2 - 0.5) * 0.165, 0.805, 0.64 + (i / 2 - 0.5) * 0.2)
+		box.rotation.y = [0.05, -0.08, 0.1, -0.04, 0.5][i]
+		body.add_child(box)
+		_load.append(box)
 
 
 func show_way(step: Dictionary) -> void:

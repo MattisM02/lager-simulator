@@ -36,6 +36,8 @@ static func first_grip(game: Game) -> Dictionary:
 ## {text, at, radius, good} oder leer, wenn man gerade etwas anderes macht.
 static func next_step(game: Game) -> Dictionary:
 	var player := game.player
+	if player.vehicle is Bicycle and game.parcels and game.parcels.is_running():
+		return game.parcels.way()
 	# Was das Personal schon packt, muss man nicht selbst machen.
 	var open: Array[Order] = game.orders.filter(func(order: Order) -> bool: return order.helper < 0)
 	if open.is_empty():

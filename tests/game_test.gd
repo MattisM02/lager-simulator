@@ -1354,6 +1354,54 @@ func test_building_traffic_is_heard_only_nearby() -> void:
 			check(car.noise.playing == (away < Traffic.EARSHOT), "Auto in %.0f m: %s" % [away, car.noise.playing])
 
 
+func test_vehicle_bicycle_collects_lost_parcels() -> void:
+	await _start()
+	var parcels := _game.parcels
+	await _frames(5)
+	check(not parcels.is_running(), "Päckchen schon vor den ersten Aufträgen")
+	_game.progress.stats[&"shipped"] = 2
+	parcels._pause = 0.0
+	await _frames(3)
+	check(parcels.is_running() and parcels._parcels.size() == Parcels.COUNT, "Runde beginnt nicht")
+	for parcel in parcels._parcels:
+		check(_game.hall.floor_rect().has_point(Vector2(parcel.position.x, parcel.position.z)), "Päckchen draußen: %s" % parcel.position)
+	# Zu Fuß einfach, auf dem Fahrrad doppelt.
+	var money := _game.money
+	_player.global_position = parcels._parcels[0].position + Vector3(0.8, 0.05, 0)
+	await _frames(3)
+	check(parcels.found == 1 and _game.money == money + _game.tip_amount(Parcels.PAY), "Zu Fuß: %d" % (_game.money - money))
+	var bike := _vehicle("Fahrrad") as Bicycle
+	_player.enter(bike)
+	check("Päckchen 2/5" in Guide.next_step(_game).text, "Wegweiser: %s" % Guide.next_step(_game))
+	money = _game.money
+	_put(bike, parcels._parcels[0].position, 0.0)
+	await _frames(3)
+	check(_game.money == money + _game.tip_amount(Parcels.PAY * Parcels.BIKE), "Mit dem Rad: %d" % (_game.money - money))
+	check(bike._load.size() == 2, "In der Kiste: %d" % bike._load.size())
+	# In der Planung wartet die Uhr.
+	_player.rig.toggle_plan()
+	await _frames(60)
+	var left := parcels.left
+	await _frames(30)
+	check(parcels.left == left, "Uhr läuft in der Planung weiter")
+	_player.rig.toggle_plan()
+	await _frames(90)
+	money = _game.money
+	# Vorher gerechnet: Die Runde kann eine Stufe bringen, und die hebt den Lohn.
+	var expected := 3 * _game.tip_amount(Parcels.PAY * Parcels.BIKE) + _game.tip_amount(Parcels.PAY * Parcels.FULL * Parcels.BIKE)
+	for i in 3:
+		_put(bike, parcels._parcels[0].position, 0.0)
+		await _frames(3)
+	check(_game.money == money + expected, "Ganze Runde: %d statt %d" % [_game.money - money, expected])
+	check(not parcels.is_running() and _game.progress.stats[&"parcels"] == Parcels.COUNT, "nicht alle gezählt")
+	check(bike._load.size() == Parcels.COUNT, "In der Kiste: %d" % bike._load.size())
+	parcels.start()
+	check(bike._load.is_empty(), "Kiste ist zur nächsten Runde nicht leer")
+	parcels.left = 0.01
+	await _frames(3)
+	check(not parcels.is_running(), "Runde endet nicht")
+
+
 func test_vehicle_e_bike_whirrs_only_while_pedalling() -> void:
 	await _start()
 	var bike: Bicycle = _vehicle("Fahrrad")
