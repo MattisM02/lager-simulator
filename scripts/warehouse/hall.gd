@@ -955,6 +955,8 @@ func _build_charging() -> void:
 	var dark := Geo.material(Color(0.05, 0.05, 0.06), 0.6)
 	var green := Geo.material(Color(0.2, 1.0, 0.35), 0.4, 0.0, 2.5)
 	var screen := Geo.material(Color(0.35, 0.7, 1.0), 0.3, 0.0, 1.2)
+	var night := Geo.material(Color(0.03, 0.08, 0.16), 0.4)
+	var plate := Geo.material(Color(0.75, 0.77, 0.79), 0.4, 0.6)
 	var blue := Geo.paint(Color(0.03, 0.2, 0.52))
 	var ink := Color(0.93, 0.94, 0.95)
 	for i in 3:
@@ -963,6 +965,17 @@ func _build_charging() -> void:
 		geo.box(grey, Vector3(0.44, 1.35, 0.74), at + Vector3(0, 0.77, 0), Vector3.ZERO, 0.03)
 		geo.box(dark, Vector3(0.01, 0.3, 0.5), at + Vector3(0.221, 1.2, 0))
 		geo.box(screen, Vector3(0.01, 0.14, 0.24), at + Vector3(0.227, 1.24, -0.09))
+		# Anzeige: Ladestand als Balken, darunter Klartext; Typenschild und Not-Aus
+		var level: float = [1.0, 0.64, 0.0][i]
+		geo.box(night, Vector3(0.004, 0.036, 0.2), at + Vector3(0.232, 1.272, -0.09))
+		if level > 0.0:
+			geo.box(green, Vector3(0.004, 0.026, 0.19 * level), at + Vector3(0.2345, 1.272, 0.005 - 0.095 * level))
+		Geo.sign_text(_content, ["VOLL 100 %", "LÄDT 64 %", "BEREIT"][i], at + Vector3(0.234, 1.212, -0.09), 0.036, Color(0.02, 0.06, 0.12), 90.0)
+		geo.box(Geo.material(Color(0.95, 0.75, 0.05), 0.6), Vector3(0.004, 0.1, 0.1), at + Vector3(0.227, 1.1, 0.26))
+		geo.box(plate, Vector3(0.004, 0.09, 0.2), at + Vector3(0.227, 0.78, 0.2))
+		for line in 4:
+			geo.box(dark, Vector3(0.002, 0.007, 0.15 if line % 2 else 0.11), at + Vector3(0.2295, 0.81 - line * 0.02, 0.2))
+		geo.cylinder(Geo.paint(Color(0.75, 0.08, 0.05)), 0.026, 0.03, at + Vector3(0.245, 1.1, 0.26), Vector3(0, 0, 90))
 		geo.box(green, Vector3(0.012, 0.05, 0.05), at + Vector3(0.227, 1.24, 0.15))
 		for slot in 6:
 			geo.box(dark, Vector3(0.006, 0.018, 0.5), at + Vector3(0.221, 0.35 + slot * 0.055, 0))
@@ -1080,6 +1093,45 @@ func _build_props() -> void:
 	_fade(_indoor(high.instance(_content, "PropsHigh")))
 
 
+## Zerknüllte Stretchfolie: ein flacher Haufen mit scharfen Graten und dunklen Tälern.
+func _film_heap(geo: Geo, at: Vector3, size: Vector2) -> void:
+	const COLUMNS := 84
+	const ROWS := 62
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise.fractal_type = FastNoiseLite.FRACTAL_RIDGED
+	noise.fractal_octaves = 3
+	noise.frequency = 2.6
+	noise.domain_warp_enabled = true
+	noise.domain_warp_amplitude = 0.35
+	noise.domain_warp_frequency = 1.5
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for row in ROWS + 1:
+		for column in COLUMNS + 1:
+			var u := column * 2.0 / COLUMNS - 1.0
+			var v := row * 2.0 / ROWS - 1.0
+			var spot := Vector2(u * size.x, v * size.y) / 2.0
+			var fold := noise.get_noise_2dv(spot) * 0.5 + 0.5
+			var rim := (1.0 - pow(absf(u), 5.0)) * (1.0 - pow(absf(v), 5.0))
+			var dome := 0.2 * (1.0 - u * u * 0.8) * (1.0 - v * v * 0.8)
+			tool.set_color(Color.WHITE * lerpf(0.1, 1.0, pow(smoothstep(0.15, 0.9, fold), 1.6)))
+			tool.set_uv(spot)
+			tool.add_vertex(Vector3(spot.x, rim * (dome + fold * 0.15), spot.y))
+	for row in ROWS:
+		for column in COLUMNS:
+			var i := row * (COLUMNS + 1) + column
+			for corner: int in [i, i + 1, i + COLUMNS + 1, i + 1, i + COLUMNS + 2, i + COLUMNS + 1]:
+				tool.add_index(corner)
+	tool.generate_normals()
+	var film := StandardMaterial3D.new()
+	film.albedo_color = Color(0.72, 0.77, 0.82)
+	film.vertex_color_use_as_albedo = true
+	film.roughness = 0.16
+	film.metallic_specular = 0.8
+	geo.append(film, tool.commit_to_arrays(), Transform3D(Basis.IDENTITY, at), Basis.IDENTITY)
+
+
 ## Was beim Ausbau stehen bleibt: Werkstattecke, Container, Kartons, Uhr und Kameras.
 func _build_fixed_props() -> void:
 	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.6)
@@ -1096,11 +1148,22 @@ func _build_fixed_props() -> void:
 		_fade(Geo.sign_text(_content, "AUSGANG", spot - Vector3(side * 0.03, 0, 0), 0.17, Color.WHITE, -side * 90.0))
 	# Folien-Container und Folienrollen neben dem Leerpaletten-Platz
 	var corner := Vector3(22.7, 0, -7.5)
-	geo.box(bin, Vector3(1.5, 1.0, 1.1), corner + Vector3(0, 0.62, 0), Vector3.ZERO, 0.05)
-	geo.box(dark, Vector3(1.38, 0.02, 0.98), corner + Vector3(0, 1.12, 0))
-	var bag := Geo.material(Color(0.82, 0.85, 0.88), 0.25)
-	for i in 4:
-		geo.sphere(bag, 0.33, corner + Vector3(-0.45 + i * 0.3, 1.16 + 0.07 * (i % 2), 0.15 * (i % 2 * 2 - 1)), Vector3(1, 0.75, 1.1), 14)
+	geo.box(bin, Vector3(1.44, 0.96, 1.04), corner + Vector3(0, 0.6, 0), Vector3.ZERO, 0.04)
+	for x: float in [-0.76, 0.76]:
+		geo.box(bin, Vector3(0.07, 0.08, 1.2), corner + Vector3(x, 1.1, 0), Vector3.ZERO, 0.02)
+		geo.rod(dark, 0.016, corner + Vector3(x * 1.08, 0.92, -0.3), corner + Vector3(x * 1.08, 0.92, 0.3))
+		for z: float in [-0.3, 0.3]:
+			geo.rod(dark, 0.012, corner + Vector3(x * 0.94, 0.92, z), corner + Vector3(x * 1.08, 0.92, z))
+	for z: float in [-0.565, 0.565]:
+		geo.box(bin, Vector3(1.59, 0.08, 0.07), corner + Vector3(0, 1.1, z), Vector3.ZERO, 0.02)
+	for side: float in [-1.0, 1.0]:
+		for i in 5:
+			geo.box(bin, Vector3(0.05, 0.86, 0.03), corner + Vector3(-0.6 + i * 0.3, 0.6, side * 0.53), Vector3.ZERO, 0.01)
+		for z: float in [-0.35, 0.35]:
+			geo.box(bin, Vector3(0.03, 0.86, 0.05), corner + Vector3(side * 0.73, 0.6, z), Vector3.ZERO, 0.01)
+	geo.box(Geo.material(Color(0.93, 0.94, 0.95), 0.6), Vector3(0.012, 0.24, 0.62), corner + Vector3(-0.75, 0.62, 0), Vector3.ZERO, 0.004)
+	Geo.sign_text(_content, "NUR FOLIE", corner + Vector3(-0.758, 0.62, 0), 0.11, Color(0.03, 0.2, 0.5), -90.0)
+	_film_heap(geo, corner + Vector3(0, 1.08, 0), Vector2(1.46, 1.06))
 	for x: float in [-0.6, 0.6]:
 		for dz: float in [-0.4, 0.4]:
 			geo.cylinder(dark, 0.07, 0.05, corner + Vector3(x, 0.07, dz), Vector3(0, 0, 90))
