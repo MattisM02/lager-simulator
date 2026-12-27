@@ -328,8 +328,8 @@ func _text(at: Vector3, tilt: float, height: float, color: Color) -> Label3D:
 	return label
 
 
-## Offene Aufträge für Displays am Fahrzeug.
-func show_orders(_orders: Array[Order]) -> void:
+## Offene Aufträge für Displays am Fahrzeug. pay nennt den Lohn eines Auftrags.
+func show_orders(_orders: Array[Order], _pay := Callable()) -> void:
 	pass
 
 

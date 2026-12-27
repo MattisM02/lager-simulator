@@ -19,6 +19,8 @@ Spielbarer Prototyp mit einem kompletten Ablauf:
 Rundherum:
 - Ausbauten im Laden (U), Lagerstufen, Ziele, Meilensteine und endlose Aufgaben
 - Ladeanzeige über jedem Ausgangstor: je Palette im Lkw ein Feld. Ist er voll, gibt es 10 % Prämie auf den Lohn der Ladung
+- Pickzettel am Klemmbrett des BT: hakt gepackte Ware ab, zeigt Falsches in Rot, dazu Tor und Lohn
+- Bildschirme an den Fahrzeugen: Packfortschritt am BT, Ladung am Großen BT, Gabelhöhe mit Regalebenen am Stapler
 - Personal: weicht einander und dir aus und trinkt in der Pause Kaffee
 - Ware suchen: Zeigt man in der Planung auf eine Ware, leuchten die Regale auf, in denen sie liegt, mit Stückzahl; volle Regale sind orange
 - Aufstieg in die nächste Lagerstufe: Konfettikanonen, eine goldene Welle durch die Halle, die Belegschaft jubelt, und das Banner nennt den neuen Bonus

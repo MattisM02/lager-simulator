@@ -3,7 +3,7 @@ extends Vehicle
 ## Gegengewichtsstapler: starre Vorderachse, Hinterradlenkung, Hubmast vorn.
 
 var _wheel: Node3D
-var _display: Label3D
+var _display := VehicleScreen.create(Vector2(0.176, 0.126), true)
 var _mirrors: Array[MeshInstance3D] = []
 ## Blick nach hinten für die Spiegel; es gibt ihn nur, solange jemand aus der Ich-Ansicht fährt.
 var _rear_view: SubViewport
@@ -71,8 +71,8 @@ func _build() -> void:
 	hull.box(dark, Vector3(0.2, 0.15, 0.025), Vector3(0.36, 1.36, -0.385), Vector3(-22, -18, 0), 0.01)
 	var face := Basis.from_euler(Vector3(deg_to_rad(-22), deg_to_rad(-18), 0))
 	hull.box(screen, Vector3(0.176, 0.126, 0.004), Vector3(0.36, 1.36, -0.385) + face.z * 0.0125, Vector3(-22, -18, 0))
-	_display = _text(Vector3(0.36, 1.36, -0.385) + face * Vector3(-0.08, 0.055, 0.0155), -22.0, 0.02, Color(0.75, 1.0, 0.85))
-	_display.rotation_degrees.y = -18.0
+	_display.transform = Transform3D(face, Vector3(0.36, 1.36, -0.385) + face.z * 0.0145)
+	body.add_child(_display)
 	# Sitz
 	hull.hull(dark, [Vector2(0.11, 0.77), Vector2(0.11, 0.87), Vector2(0.2, 0.9), Vector2(0.58, 0.87), Vector2(0.6, 0.77)],
 			0.5, Vector3.ZERO, 0.035, 0.05)
@@ -262,20 +262,19 @@ func _tire(at: Vector3, radius: float) -> Node3D:
 
 
 ## Gabelhöhe und Ladung; passt die Palette zu einem Auftrag, auch das Tor.
-func show_orders(orders: Array[Order]) -> void:
-	var lines := "GABEL %s m\n " % ("%.1f" % fork_height).replace(".", ",")
-	if load_pallet == null:
-		lines += "\nleer"
-	else:
+func show_orders(orders: Array[Order], _pay := Callable()) -> void:
+	var page := {"head": "GABEL", "big": ("%.1f m" % fork_height).replace(".", ","), "gauge": snappedf(fork_height, 0.02),
+			"top": fork_max, "rows": [["leer", &""]]}
+	if load_pallet:
 		var contents := load_pallet.contents()
-		var crates := 0
-		for good: StringName in contents:
-			crates += contents[good]
-		lines += "\n%d × %s" % [crates, Goods.title(contents.keys()[0]) if contents.size() == 1 else "gemischt"]
+		page.rows = contents.keys().map(func(good: StringName) -> Array: return ["%d× %s" % [contents[good], Goods.title(good)], good])
+		if contents.is_empty():
+			page.rows = [["leere Palette", &""]]
 		var order := Order.best_for(orders, load_pallet)
 		if order and order.matches(load_pallet):
-			lines += "\nab zu WA %d" % (order.lane + 1)
-	_display.text = lines
+			page.head = "AB ZU WA %d" % (order.lane + 1)
+			page.done = true
+	_display.show_page(page)
 
 
 func _animate(delta: float) -> void:
