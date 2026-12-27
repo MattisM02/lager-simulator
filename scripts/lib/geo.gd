@@ -152,6 +152,64 @@ func rod(mat: Material, radius: float, from: Vector3, to: Vector3) -> Geo:
 	return self
 
 
+## Körper aus einem Seitenprofil (x = Tiefe, y = Höhe), quer über width gezogen.
+## Ecken des Profils werden mit radius gerundet, die Seitenkanten mit edge.
+func hull(mat: Material, profile: PackedVector2Array, width: float, at: Vector3, radius := 0.1, edge := 0.08) -> Geo:
+	const ARC := 5
+	if Geometry2D.is_polygon_clockwise(profile):
+		profile = profile.duplicate()
+		profile.reverse()
+	var points := PackedVector2Array()
+	var normals := PackedVector2Array()
+	var count := profile.size()
+	for i in count:
+		var corner := profile[i]
+		var before := (profile[(i - 1 + count) % count] - corner)
+		var after := (profile[(i + 1) % count] - corner)
+		var half := absf(before.angle_to(after)) / 2.0
+		var cut := minf(radius / tan(half), minf(before.length(), after.length()) * 0.48)
+		var center := corner + (before.normalized() + after.normalized()).normalized() * (cut / cos(half))
+		var from := (corner + before.normalized() * cut - center)
+		var to := (corner + after.normalized() * cut - center)
+		for step in ARC + 1:
+			var spoke := from.slerp(to, step / float(ARC))
+			points.append(center + spoke)
+			normals.append(spoke.normalized())
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Ringe quer zum Profil: Kante, Fläche, Kante. [x, Einzug, Anteil der Seite an der Normalen]
+	var rings := []
+	for step in 4:
+		var angle := PI / 2 * step / 3.0
+		rings.append([-width / 2 + edge * (1.0 - sin(angle)), edge * (1.0 - cos(angle)), angle])
+	rings.reverse()
+	for i in range(3, -1, -1):
+		rings.append([-rings[i][0], rings[i][1], -rings[i][2]])
+	var total := points.size()
+	# rings[0] liegt nach dem Umdrehen ganz außen; Winkel dort 90 Grad = Normale zeigt zur Seite.
+	for ring: Array in rings:
+		for i in total:
+			var spot := points[i] - normals[i] * float(ring[1])
+			var out := cos(float(ring[2]))
+			tool.set_normal(Vector3(-sin(float(ring[2])), normals[i].y * out, normals[i].x * out).normalized())
+			tool.add_vertex(Vector3(ring[0], spot.y, spot.x))
+	for r in rings.size() - 1:
+		for i in total:
+			var next := (i + 1) % total
+			var a := r * total + i
+			var b := r * total + next
+			for index: int in [a, b, a + total, b, b + total, a + total]:
+				tool.add_index(index)
+	var last := (rings.size() - 1) * total
+	var flat := Geometry2D.triangulate_polygon(points)
+	for i in range(0, flat.size(), 3):
+		for index: int in [flat[i], flat[i + 2], flat[i + 1]]:
+			tool.add_index(index)
+		for index: int in [flat[i], flat[i + 1], flat[i + 2]]:
+			tool.add_index(last + index)
+	return add(mat, tool.commit(), at)
+
+
 ## turn in Grad.
 func add(mat: Material, mesh: Mesh, at: Vector3, turn := Vector3.ZERO) -> Geo:
 	var radians := Vector3(deg_to_rad(turn.x), deg_to_rad(turn.y), deg_to_rad(turn.z))
