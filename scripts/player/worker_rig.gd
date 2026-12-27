@@ -18,7 +18,8 @@ var feet: Array[Node3D] = []
 ## Handflächen zueinander (Kiste) statt nach unten (Lenker).
 var palms_inward := false
 var look := 0.0
-var hide_head := false
+# Von Anfang an, sonst blickt die Ich-Ansicht im ersten Bild in den eigenen Kopf.
+var hide_head := true
 
 var _weight := 0.0
 var _hand_points: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]

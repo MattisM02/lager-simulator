@@ -243,6 +243,22 @@ func test_pallet_draws_every_crate() -> void:
 	check(not pallet._far_crates.visible and not pallet._shadow.visible, "leere Palette: in der Ferne oder im Schatten noch Kisten")
 
 
+func test_hall_fades_without_popping() -> void:
+	await _start()
+	var rig := WorkerRig.new()
+	check(rig.hide_head,
+			"Kopf ist in der Ich-Ansicht zu sehen")
+	rig.free()
+	var hall: Hall = _game.get_node("Warehouse")
+	for node: GeometryInstance3D in hall._fading:
+		if node is MeshInstance3D:
+			var mesh := (node as MeshInstance3D).mesh
+			for i in mesh.get_surface_count():
+				var mat := mesh.surface_get_material(i) as BaseMaterial3D
+				check(mat == null or mat.depth_draw_mode == BaseMaterial3D.DEPTH_DRAW_ALWAYS,
+						"%s verdeckt sich beim Ausblenden selbst" % node.name)
+
+
 func test_hall_grows() -> void:
 	await _start()
 	_game.money = 3000

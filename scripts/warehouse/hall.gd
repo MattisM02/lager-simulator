@@ -80,6 +80,7 @@ func rebuild() -> void:
 	add_child(_content)
 	_build_floor()
 	_build_walls()
+	_build_wall_fittings()
 	_build_columns_and_roof()
 	_build_signs()
 	_build_lights()
@@ -236,6 +237,83 @@ func _build_walls() -> void:
 		low.sphere(Geo.material(Color(0.25, 0.02, 0.02), 0.3), 0.05, Vector3(x + 1.95, 1.84, NORTH + 0.1), Vector3(1, 1, 0.4))
 	low.instance(_content, "WallsLow").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fade(high.instance(_content, "WallsHigh"))
+
+
+## Was an den Längswänden hängt: Kabelbahn, Sprinklerrohr, Heizlüfter, Wandhydranten,
+## Verbandskästen, Schaltkästen und die gemalten Bereichsbuchstaben.
+func _build_wall_fittings() -> void:
+	var steel := Geo.material(Color(0.6, 0.62, 0.64), 0.4, 0.7)
+	var gray := Geo.material(Color(0.7, 0.71, 0.71), 0.5)
+	var dark := Geo.material(Color(0.07, 0.07, 0.08), 0.7)
+	var red := Geo.paint(Color(0.75, 0.04, 0.03))
+	var green := Geo.paint(Color(0.02, 0.45, 0.22))
+	var white := Geo.material(Color(0.92, 0.92, 0.9), 0.6)
+	var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
+	var low := Geo.new()
+	var high := Geo.new()
+	var length := south - NORTH
+	var middle := (south + NORTH) / 2
+	for side: float in [-1.0, 1.0]:
+		# x-Achse: Abstand zur Wand
+		var at := func(depth: float, y: float, z: float) -> Vector3: return Vector3(side * (EAST - depth), y, z)
+		high.box(steel, Vector3(0.24, 0.015, length - 0.4), at.call(0.14, 4.1, middle))
+		for edge: float in [0.02, 0.26]:
+			high.box(steel, Vector3(0.012, 0.08, length - 0.4), at.call(edge, 4.14, middle))
+		for i in 4:
+			high.rod([dark, gray, dark, red][i], 0.016, at.call(0.07 + i * 0.045, 4.125, NORTH + 0.3), at.call(0.07 + i * 0.045, 4.125, south - 0.3), 6)
+		high.rod(red, 0.045, at.call(0.12, 3.82, NORTH + 0.1), at.call(0.12, 3.82, south - 0.1))
+		for i in int(length / 2.5):
+			var z := NORTH + 1.2 + i * 2.5
+			high.box(steel, Vector3(0.26, 0.03, 0.04), at.call(0.13, 4.08, z))
+			high.box(steel, Vector3(0.14, 0.04, 0.03), at.call(0.07, 3.76, z))
+			high.cylinder(red, 0.06, 0.05, at.call(0.12, 3.82, z + 1.25), Vector3(90, 0, 0), -1.0, 10)
+		# Heizlüfter blasen schräg in die Halle
+		var heater := NORTH + 8.0
+		while heater < south - 1.0:
+			high.box(gray, Vector3(0.42, 0.72, 0.86), at.call(0.36, 3.2, heater), Vector3.ZERO, 0.04)
+			high.box(dark, Vector3(0.02, 0.56, 0.7), at.call(0.575, 3.2, heater))
+			for i in 7:
+				high.box(gray, Vector3(0.05, 0.012, 0.7), at.call(0.59, 2.96 + i * 0.08, heater), Vector3(0, 0, side * 30))
+			high.box(steel, Vector3(0.3, 0.04, 0.05), at.call(0.15, 3.6, heater))
+			for i: float in [-0.25, 0.25]:
+				high.rod(steel, 0.025, at.call(0.2, 3.5, heater + i), at.call(0.2, 4.1, heater + i), 8)
+			heater += 14.0
+		var letter := NORTH + 3.6
+		while letter < south - 1.0:
+			var label := Geo.sign_text(_content, "A" if side < 0 else "B", at.call(0.012, 3.05, letter), 1.7, Color(0.03, 0.16, 0.42), -side * 90.0)
+			label.shaded = true
+			_fade(label)
+			letter += 14.0
+		# Leitung mit Schaltkasten
+		for z: float in ([-9.5, 6.0] if side < 0 else [-7.0, 10.9]) + [20.5, 30.5, 40.5, 50.5]:
+			if z < south - 0.5:
+				high.rod(gray, 0.018, at.call(0.02, CUT, z), at.call(0.02, 4.1, z), 6)
+				low.rod(gray, 0.018, at.call(0.02, 1.5, z), at.call(0.02, CUT, z), 6)
+				low.box(gray, Vector3(0.1, 0.3, 0.2), at.call(0.05, 1.5, z), Vector3.ZERO, 0.015)
+				low.box(dark, Vector3(0.012, 0.05, 0.05), at.call(0.105, 1.55, z))
+		for z: float in [-14.0, 16.0, 26.0, 36.0, 46.0]:
+			if z > south - 2.0:
+				continue
+			# Wandhydrant mit Schild
+			low.box(red, Vector3(0.2, 0.8, 0.74), at.call(0.1, 1.5, z), Vector3.ZERO, 0.015)
+			low.box(dark, Vector3(0.006, 0.7, 0.008), at.call(0.203, 1.5, z - 0.33))
+			low.box(steel, Vector3(0.03, 0.12, 0.03), at.call(0.21, 1.5, z + 0.28), Vector3.ZERO, 0.008)
+			low.box(red, Vector3(0.012, 0.28, 0.28), at.call(0.008, 2.14, z), Vector3.ZERO, 0.003)
+			low.ring(white, 0.065, 0.014, at.call(0.012, 2.15, z), Vector3(0, 0, 90))
+			low.box(white, Vector3(0.012, 0.025, 0.1), at.call(0.012, 2.06, z + 0.05))
+			# Verbandskasten
+			low.box(green, Vector3(0.16, 0.42, 0.42), at.call(0.08, 1.52, z + 1.3), Vector3.ZERO, 0.015)
+			low.box(green, Vector3(0.012, 0.28, 0.28), at.call(0.008, 2.14, z + 1.3), Vector3.ZERO, 0.003)
+			for spot in [[0.162, 1.52, 0.2], [0.014, 2.14, 0.17]]:
+				low.box(white, Vector3(0.006, spot[2], spot[2] * 0.32), at.call(spot[0], spot[1], z + 1.3))
+				low.box(white, Vector3(0.006, spot[2] * 0.32, spot[2]), at.call(spot[0], spot[1], z + 1.3))
+		# Schaltschrank in der Nordecke
+		low.box(gray, Vector3(0.28, 1.9, 0.9), at.call(0.14, 1.0, NORTH + 1.4), Vector3.ZERO, 0.02)
+		low.box(dark, Vector3(0.006, 1.8, 0.01), at.call(0.283, 1.0, NORTH + 1.4))
+		low.box(yellow, Vector3(0.006, 0.16, 0.16), at.call(0.283, 1.6, NORTH + 1.62), Vector3.ZERO)
+		low.box(dark, Vector3(0.03, 0.14, 0.025), at.call(0.295, 1.05, NORTH + 1.36), Vector3.ZERO, 0.006)
+	_indoor(low.instance(_content, "FittingsLow")).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_fade(_indoor(high.instance(_content, "FittingsHigh")))
 
 
 func _build_columns_and_roof() -> void:
@@ -837,3 +915,13 @@ func _fade_model(model: Node3D) -> void:
 func _fade(node: GeometryInstance3D) -> void:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fading.append(node)
+	if node is Label3D:
+		(node as Label3D).render_priority = 1
+	elif node is MeshInstance3D:
+		# Halb durchsichtige Teile schreiben sonst keine Tiefe: Die Decke übermalt dann ihre
+		# Träger, und sie verschwinden beim Ausblenden schlagartig.
+		var mesh := (node as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(i) as BaseMaterial3D
+			if mat:
+				mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
