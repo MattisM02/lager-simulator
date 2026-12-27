@@ -1,0 +1,249 @@
+extends TestCase
+## Der Prüfplatz in der echten Hauptszene, bedient über echte Tasten.
+
+var _game: Game
+var _player: Player
+var _bay: InspectionBay
+var _panel: InspectionPanel
+
+
+## Die erste Schicht von Anfang bis Feierabend: Pult, drei Lehrlieferungen, Bericht, Lohn.
+func test_first_shift_from_desk_to_report() -> void:
+	await _start()
+	check(_player.prompt().contains("Prüfpult"), "Kein Hinweis am Pult: „%s“" % _player.prompt())
+	_tap(KEY_E)
+	await _frames(3)
+	check(_panel.is_open() and _player.in_menu, "Pult öffnet kein Fenster")
+	_tap(KEY_ENTER)
+	await _frames(3)
+	check(_bay.is_on_shift() and not _panel.is_open() and not _player.in_menu, "Schicht beginnt nicht")
+	check(_panel._rows.size() == 2, "Ein Anfänger hat %d Zeilen" % _panel._rows.size())
+
+	# 1: einwandfrei. Erst falsch stempeln wollen, dann freigeben.
+	await _arrival()
+	check(Inspection.faults(_bay.delivery, 1).rows.is_empty(), "Die erste Lehrlieferung ist nicht sauber")
+	check(_bay.display_text().ends_with("kg"), "Waage zeigt „%s“" % _bay.display_text())
+	_tap(KEY_R)
+	await _frames(2)
+	check(_bay.state == InspectionBay.State.CHECKING, "Reklamiert ohne Anstrich")
+	_tap(KEY_F)
+	await _frames(2)
+	check(_bay.shift.right == 1 and _bay.shift.points >= Inspection.RIGHT, "Freigabe zählt nicht: %d P" % _bay.shift.points)
+	check(_panel._stamp.visible and _panel._stamp.text == "FREIGEGEBEN", "Kein Stempel")
+
+	# 2: Kisten fehlen. Zeile 2 anstreichen und reklamieren.
+	await _arrival()
+	check(_bay.delivery.crates.size() < _bay.delivery.noted_count, "Der zweiten Lehrlieferung fehlt nichts")
+	_tap(KEY_2)
+	await _frames(2)
+	check(_bay.flags == [&"menge"], "Taste 2 streicht %s an" % [_bay.flags])
+	_tap(KEY_F)
+	await _frames(2)
+	check(_bay.state == InspectionBay.State.CHECKING, "Freigegeben trotz Anstrich")
+	_tap(KEY_R)
+	await _frames(2)
+	check(_bay.shift.right == 2 and _bay.shift.streak == 2 and _bay.shift.found == 1, "Reklamation zählt nicht")
+	check(_panel._stamp.text == "REKLAMIERT", "Falscher Stempel")
+
+	# 3: verdorbene Kisten. Jede ansehen und mit E sperren.
+	await _arrival()
+	var rotten: Array = Inspection.faults(_bay.delivery, 1).crates
+	check(not rotten.is_empty(), "Die dritte Lehrlieferung ist nicht verdorben")
+	for index: int in rotten:
+		await _look_at_crate(index)
+		check(_bay.aimed.get("index", -1) == index, "Blick trifft Kiste %s statt %d" % [_bay.aimed.get("index", -1), index])
+		check(_player.prompt().contains("Kiste sperren"), "Hinweis: „%s“" % _player.prompt())
+		_tap(KEY_E)
+		await _frames(2)
+	check(_bay.pallet.marks.size() == rotten.size(), "%d gesperrt statt %d" % [_bay.pallet.marks.size(), rotten.size()])
+	check(_player.carried.is_empty() and _player.vehicle == null, "E hat nebenbei etwas anderes getan")
+	var money := _game.money
+	_bay.shift.time_left = 0.5
+	await physics_frames(40)
+	check(_bay.is_on_shift(), "Feierabend wirft die laufende Lieferung hinaus")
+	_tap(KEY_R)
+	await _frames(2)
+	check(_bay.shift.right == 3, "Gesperrte Kisten zählen nicht")
+	var waited := 0
+	while not _panel.is_open() and waited < 600:
+		await physics_frames(1)
+		waited += 1
+	check(_panel.is_open() and not _bay.is_on_shift(), "Kein Bericht zum Feierabend")
+	check(_game.money > money and _game.career.shifts == 1 and _game.career.points > 0, "Kein Lohn: %d" % (_game.money - money))
+	check(get_tree().get_nodes_in_group("pallets").all(func(pallet: Node) -> bool: return not pallet is CheckedPallet), "Prüfpalette im Lagerbestand")
+	_check_fits(_panel)
+	_tap(KEY_ENTER)
+	await _frames(3)
+	check(not _panel.is_open() and not _player.in_menu, "Bericht geht nicht zu")
+	check(_game.to_save().inspection.shifts == 1, "Laufbahn fehlt im Spielstand")
+	# Die zweite Schicht beginnt ohne Lehrlieferungen.
+	await _face_desk()
+	_tap(KEY_E)
+	await _frames(3)
+	_check_fits(_panel)
+	_tap(KEY_ENTER)
+	await _arrival()
+	check(_bay.is_on_shift() and _bay._lessons.is_empty() and _bay.shift.day == 1, "Zweite Schicht beginnt nicht")
+
+
+## Mit Rang kommen Zeilen dazu; Text passt in jede, auch wenn alles angestrichen ist.
+func test_protocol_grows_with_rank_and_fits() -> void:
+	await _start()
+	_game.career.points = int(Inspection.RANKS.back().points)
+	_bay.start_shift()
+	await _arrival()
+	check(_panel._rows.size() == Inspection.ROWS.size(), "Der Meister hat %d Zeilen" % _panel._rows.size())
+	var place: Rect2 = _panel._rows[&"ware"].panel.get_global_rect()
+	for i in Inspection.ROWS.size():
+		_tap(KEY_1 + i)
+		await _frames(1)
+	await _frames(3)
+	check(_bay.flags.size() == Inspection.ROWS.size(), "Nur %d Zeilen angestrichen" % _bay.flags.size())
+	check(_panel._rows[&"ware"].panel.get_global_rect().is_equal_approx(place), "Anstreichen verschiebt die Zeilen")
+	check(_bay.display_text().contains("°C"), "Thermometer fehlt: „%s“" % _bay.display_text())
+	_check_fits(_panel)
+	# Auf den Palettenschein geschaut, erscheint er unter der Lupe.
+	await _look_at(_bay.pallet.to_global(Vector3(0, 0.5, 0.6)), Vector3(0, 0, 1.6))
+	check(_bay.aimed.get("front", false) and _panel._slip.visible, "Palettenschein bleibt zu: %s" % _bay.aimed)
+	check(_panel._slip_lines.text.contains(_bay.delivery.label_lot), "Schein ohne Charge")
+	_check_fits(_panel)
+
+
+## Der Durchleuchter findet die Schmuggelkiste, wenn man sie lange genug ansieht.
+func test_scanner_finds_contraband() -> void:
+	await _start()
+	_game.career.points = int(Inspection.RANKS[Inspection.SCANNER_RANK - 1].points)
+	_bay.start_shift()
+	_bay._lessons.assign([[&"schmuggel"]])
+	await _arrival()
+	var hidden := _bay.delivery.flaws.find(&"schmuggel")
+	check(hidden >= 0 and Inspection.faults(_bay.delivery, 5).rows == [&"gewicht"], "Keine Schmuggelkiste")
+	await _look_at_crate(hidden)
+	await physics_frames(50)
+	check(hidden in _bay.pallet.scanned, "Durchleuchter schlägt nicht an")
+	check(_player.prompt().contains("Etwas steckt darin"), "Hinweis: „%s“" % _player.prompt())
+	_tap(KEY_E)
+	_tap(KEY_3)
+	await _frames(2)
+	_tap(KEY_R)
+	await _frames(2)
+	check(_bay.shift.right == 1 and _game.career.loot == [_bay.delivery.loot], "Fund zählt nicht: %s" % [_game.career.loot])
+
+
+## Wer danebenliegt, sieht, was er übersehen hat, und verliert die Serie.
+func test_wrong_verdict_explains_itself() -> void:
+	await _start()
+	_game.career.points = int(Inspection.RANKS[3].points)
+	_bay.start_shift()
+	_bay._lessons.assign([[], [&"charge", &"faul"]])
+	await _arrival()
+	_tap(KEY_F)
+	await _arrival()
+	check(_bay.shift.streak == 1, "Serie beginnt nicht")
+	_tap(KEY_F)
+	await _frames(3)
+	check(_bay.shift.streak == 0 and _bay.shift.errors >= 2 and _bay.shift.right == 1, "Fehlurteil zählt als richtig")
+	check(_panel._verdict.visible and _panel._verdict_lines.text.contains("Charge"), "Auflösung fehlt: „%s“" % _panel._verdict_lines.text)
+	check(_panel._verdict_lines.text.contains("Kiste"), "Übersehene Kisten fehlen: „%s“" % _panel._verdict_lines.text)
+	_check_fits(_panel)
+	# Vom Pult aus lässt sich die Schicht vorzeitig beenden.
+	await _arrival()
+	await _face_desk()
+	_tap(KEY_E)
+	await _frames(3)
+	check(_panel.is_open(), "Pult öffnet während der Schicht nicht")
+	_check_fits(_panel)
+	_tap(KEY_ENTER)
+	await _frames(5)
+	check(not _bay.is_on_shift() and _panel.is_open() and _game.career.shifts == 1, "Schicht endet nicht am Pult")
+	_tap(KEY_ESCAPE)
+	await _frames(3)
+	check(not _panel.is_open(), "Esc schließt den Bericht nicht")
+
+
+## Auf dem Prüfplatz steht kein Regal, und ein Fahrzeug auf der Waage hält die Lieferung auf.
+func test_bay_keeps_its_place() -> void:
+	await _start()
+	var planner: Planner = _game.get_node("Planner")
+	check(not planner.can_place(&"regal", planner.snapped_position(InspectionBay.SPOT), 0.0), "Regal auf der Waage erlaubt")
+	check(not planner.can_place(&"regal", planner.snapped_position(InspectionBay.DESK), 0.0), "Regal im Pult erlaubt")
+	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.title == "BT")[0]
+	jack.global_position = InspectionBay.SPOT
+	jack.reset_physics_interpolation()
+	_bay.start_shift()
+	await physics_frames(30)
+	check(_bay.pallet == null and _bay.state == InspectionBay.State.WAITING, "Lieferung rollt in den BT")
+	jack.global_position = Vector3(5, 0, 8)
+	jack.reset_physics_interpolation()
+	await _arrival()
+	check(_bay.pallet != null, "Nach dem Wegfahren kommt keine Lieferung")
+
+
+func _start() -> void:
+	_game = add_scene("res://scenes/main.tscn")
+	_player = _game.get_node("Player")
+	_bay = _game.bay
+	_panel = _game.get_children().filter(func(node: Node) -> bool: return node is Hud)[0]._inspection
+	await physics_frames(5)
+	await _face_desk()
+
+
+func _face_desk() -> void:
+	await _look_at(InspectionBay.DESK + Vector3.UP, Vector3(0, 0, 1.4))
+
+
+## Stellt die Figur `offset` neben den Punkt und richtet den Blick darauf.
+func _look_at(point: Vector3, offset: Vector3) -> void:
+	_player.global_position = Vector3(point.x, 0.02, point.z) + offset
+	_player.velocity = Vector3.ZERO
+	var to := point - _player.global_position - Vector3.UP * Player.EYE_HEIGHT
+	_player.rig.yaw = atan2(-to.x, -to.z)
+	_player.rig.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+	await physics_frames(3)
+
+
+## Von außen schräg auf die Kiste, so wie man um die Palette herumgeht.
+func _look_at_crate(index: int) -> void:
+	var out := CheckedPallet.outside(index)
+	var middle := _bay.pallet.to_global(_bay.pallet.place(index).origin + Vector3(out.x * 0.19, 0.12, 0))
+	await _look_at(middle, Vector3(out.x * 1.3, 0, out.y * 0.25))
+
+
+## Wartet, bis die nächste Lieferung auf der Waage steht.
+func _arrival() -> void:
+	var before := _bay.delivery
+	var waited := 0
+	while (_bay.state != InspectionBay.State.CHECKING or _bay.delivery == before) and waited < 900:
+		await physics_frames(1)
+		waited += 1
+	check(_bay.state == InspectionBay.State.CHECKING, "Keine Lieferung nach %d Bildern" % waited)
+	await physics_frames(50)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await get_tree().process_frame
+
+
+func _tap(key: Key) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = pressed
+		Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+## Kein Text ragt aus seinem Rahmen oder aus dem Bild.
+func _check_fits(part: Control) -> void:
+	var screen := part.get_viewport_rect().grow(1)
+	for label: Label in part.find_children("*", "Label", true, false):
+		if not label.is_visible_in_tree() or label.text == "":
+			continue
+		var rect := label.get_global_rect()
+		var wide := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+		wide += label.get_theme_stylebox("normal").get_minimum_size().x
+		check(label.autowrap_mode != TextServer.AUTOWRAP_OFF or label.clip_text or label.text.contains("\n") or wide <= label.size.x + 1.0,
+				"„%s“ ist %d breit, hat aber nur %d" % [label.text, wide, label.size.x])
+		check(screen.encloses(rect) or label.rotation != 0.0, "„%s“ ragt aus dem Bild: %s" % [label.text, rect])

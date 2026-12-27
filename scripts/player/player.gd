@@ -26,6 +26,8 @@ const STRIDE := 0.85
 
 var vehicle: Vehicle
 var upgrade_wall: UpgradeWall
+## Der Prüfplatz: bekommt Taste E zuerst, wenn dort gerade etwas zu tun ist.
+var station: InspectionBay
 var carried: Array[StringName] = []
 ## Ausbauten: Gehtempo und Kisten auf einmal.
 var walk_factor := 1.0
@@ -207,6 +209,8 @@ func interact() -> void:
 	if vehicle:
 		leave()
 		return
+	if station and station.use():
+		return
 	var upgrade := aimed_upgrade()
 	if upgrade != &"":
 		upgrade_wall.buy(upgrade)
@@ -245,6 +249,9 @@ func prompt() -> String:
 		if vehicle.empty_stack_in_reach():
 			return "R  Leere Palette aufnehmen"
 		return ""
+	var checking := station.offer() if station else ""
+	if checking != "":
+		return checking
 	var upgrade := aimed_upgrade()
 	if upgrade != &"":
 		return upgrade_wall.offer(upgrade)

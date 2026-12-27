@@ -272,7 +272,7 @@ func can_place(item: StringName, at: Vector3, yaw: float) -> bool:
 		return false
 	if item == &"regal":
 		var stack := Rect2(Hall.EMPTY_STACK.x - 0.9, Hall.EMPTY_STACK.z - 1.0, 1.8, 2.0)
-		var blocked: Array[Rect2] = [Hall.INBOUND_AREA, stack, Rect2(-2.5, Hall.NORTH, 5.0, 100.0)]
+		var blocked: Array[Rect2] = [Hall.INBOUND_AREA, InspectionBay.AREA, stack, Rect2(-2.5, Hall.NORTH, 5.0, 100.0)]
 		for lane in Hall.EXPRESS_LANE + 1:
 			blocked.append(Hall.outbound_lane(lane))
 		if blocked.any(func(area: Rect2) -> bool: return area.intersects(footprint)):

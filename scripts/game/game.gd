@@ -52,6 +52,9 @@ var money := START_MONEY
 var orders: Array[Order] = []
 var progress := Progress.new()
 var report := Report.new()
+## Laufbahn als Prüfer am Prüfplatz; zieht mit um.
+var career := Career.new()
+var bay: InspectionBay
 ## Wegweiser zum nächsten Handgriff, Taste H.
 var guide_on := true
 var marks: PlanMarks
@@ -120,6 +123,7 @@ func _ready() -> void:
 		_pay_absence(Time.get_unix_time_from_system() - float(_saved.time))
 	else:
 		progress.from_save(_saved.get("progress", {}))
+		career.from_save(_saved.get("inspection", {}))
 		_set_up()
 		arrived = progress.site > 0
 	_saved = {}
@@ -153,6 +157,7 @@ func _ready() -> void:
 	player.upgrade_wall = wall
 	fittings = Fittings.new(self)
 	add_child(fittings)
+	player.station = bay
 	# Einmal unter dem Boden: So sind Staub und Regalteile übersetzt, bevor man sie braucht.
 	Rack.steps()
 	Dust.puff(self, Vector3(0, -30, 0), Vector2.ONE)
@@ -182,6 +187,10 @@ func _set_up() -> void:
 
 func _enter_tree() -> void:
 	RenderingServer.frame_pre_draw.connect(_skip_outside)
+	# Schon jetzt, damit die Anzeige ihn in ihrem _ready vorfindet.
+	if bay == null:
+		bay = InspectionBay.new(self)
+		add_child(bay)
 	# Vor der Halle, die gleich in den Farben des Standorts gebaut wird.
 	if _keeps_save():
 		_saved = read_save()
@@ -495,7 +504,8 @@ func move_on() -> bool:
 		return false
 	progress.move()
 	if _keeps_save():
-		_write_save({"version": SAVE_VERSION, "time": Time.get_unix_time_from_system(), "progress": progress.to_save()})
+		_write_save({"version": SAVE_VERSION, "time": Time.get_unix_time_from_system(), "progress": progress.to_save(),
+				"inspection": career.to_save()})
 		get_tree().reload_current_scene()
 	return true
 
@@ -813,6 +823,14 @@ func _tip(base: float) -> int:
 	return amount
 
 
+## Lohn für eine Schicht am Prüfplatz, mit den Erlös-Ausbauten des Lagers.
+func pay_inspection(base: float, at: Vector3) -> int:
+	var amount := _tip(base)
+	paid.emit(amount, at, true)
+	show_amount(amount, at)
+	return amount
+
+
 ## Was eine frische Palette beim Einlagern bringt, factor 2 für eine Punktlandung.
 func storing_pay(factor := 1.0) -> int:
 	return maxi(roundi(STORE_PAY * factor * progress.income_factor()), 1)
@@ -1028,6 +1046,7 @@ func to_save() -> Dictionary:
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
 		"pallets": pallets, "racks": racks, "vehicles": vehicles, "carried": player.carried.duplicate(), "guide": guide_on,
+		"inspection": career.to_save(),
 	}
 
 
@@ -1035,6 +1054,8 @@ func from_save(data: Dictionary) -> void:
 	money = data.money
 	guide_on = data.get("guide", true)
 	progress.from_save(data.progress)
+	# Ältere Spielstände kennen den Prüfplatz noch nicht.
+	career.from_save(data.get("inspection", {}))
 	if data.south > hall.south:
 		hall.south = minf(data.south, Hall.MAX_SOUTH)
 		hall.rebuild()
