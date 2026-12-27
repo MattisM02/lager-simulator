@@ -155,7 +155,6 @@ func test_tests_never_touch_the_players_file() -> void:
 
 
 func clean_up() -> void:
-	Settings.close()
 	if FileAccess.file_exists(FILE):
 		DirAccess.remove_absolute(FILE)
 	await super()

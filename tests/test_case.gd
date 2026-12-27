@@ -30,6 +30,8 @@ func take_failures() -> PackedStringArray:
 
 
 func clean_up() -> void:
+	# Was ein Test einstellt, gilt nicht für den nächsten.
+	Settings.close()
 	for child in get_children():
 		child.queue_free()
 	await get_tree().process_frame
