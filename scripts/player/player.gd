@@ -43,6 +43,15 @@ var _carry_nodes: Array[MeshInstance3D] = []
 ## Woher die oberste Kiste gerade in die Hände wandert und wie weit sie ist (1 = da).
 var _grab_from := Transform3D.IDENTITY
 var _grab := 1.0
+## Beim Abstellen begleiten die Hände die Kiste: von wo, wohin, wie weit schon.
+var _put_from := Vector3.ZERO
+var _put_to := Vector3.ZERO
+var _put := 1.0
+## Die getragene Kiste hat Gewicht: Sie wippt beim Gehen, hängt beim Drehen nach und sackt beim Greifen ab.
+var _heft := Vector3.ZERO
+var _last_yaw := 0.0
+## Kiste, an der die rechte Hand gerade ist, im Raum der Figur.
+var _right_at := Vector3.ZERO
 
 # Der Kamerakopf ist top_level und dreht sich ohne Physik-Interpolation: Umsehen reagiert
 # sofort, die Position folgt trotzdem weich zwischen zwei Physik-Schritten.
@@ -140,15 +149,31 @@ func _physics_process(delta: float) -> void:
 		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-walk.x, -walk.z), 1.0 - exp(-12.0 * delta))
 	elif rig.is_first_person():
 		_avatar.rotation.y = rig.yaw
-	_avatar.update(null, walk.length(), not carried.is_empty(), rig.yaw - _avatar.rotation.y, rig.is_first_person(), rig.pitch)
+	_avatar.update(null, walk.length(), not carried.is_empty() or _put < 1.0, rig.yaw - _avatar.rotation.y, rig.is_first_person(), rig.pitch)
+	var turn := angle_difference(_last_yaw, rig.yaw) / delta
+	_last_yaw = rig.yaw
+	var bob := sin(_stride / STRIDE * PI) * 0.022 * minf(walk.length() / WALK_SPEED, 1.0)
+	_heft = _heft.lerp(Vector3(clampf(turn * 0.012, -0.05, 0.05), bob, 0), 1.0 - exp(-9.0 * delta))
 	for i in _carry_nodes.size():
 		_carry_nodes[i].position = Vector3(0, 0.95 + i * Goods.CRATE_SIZE.y, 0) \
-				+ Vector3(0, 0, -0.52).rotated(Vector3.UP, _avatar.rotation.y)
+				+ (Vector3(0, 0, -0.52) + _heft).rotated(Vector3.UP, _avatar.rotation.y)
 		_carry_nodes[i].rotation = Vector3(0, _avatar.rotation.y + PI / 2, 0)
 	if _grab < 1.0 and not _carry_nodes.is_empty():
-		_grab = minf(_grab + delta / 0.2, 1.0)
+		_grab = minf(_grab + delta / 0.26, 1.0)
 		var node := _carry_nodes[-1]
 		node.transform = (global_transform.affine_inverse() * _grab_from).interpolate_with(node.transform, smoothstep(0.0, 1.0, _grab))
+		if _grab == 1.0:
+			_heft.y = -0.055
+	if _put < 1.0:
+		_put = minf(_put + delta / 0.24, 1.0)
+	var seat := _avatar.global_transform.affine_inverse()
+	if not _carry_nodes.is_empty() or _put < 1.0:
+		# Die rechte Hand greift nach der bewegten Kiste und geht dann zurück an die unterste.
+		var put_at := seat * _put_from.lerp(_put_to, smoothstep(0.0, 1.0, _put))
+		var lowest := put_at if _carry_nodes.is_empty() else seat * _carry_nodes[0].global_position
+		var goal := put_at if _put < 1.0 else seat * _carry_nodes[-1].global_position if _grab < 1.0 else lowest
+		_right_at = goal if _carry_nodes.size() < 2 else _right_at.lerp(goal, 1.0 - exp(-20.0 * delta))
+		_avatar.hold(lowest, _right_at)
 
 
 ## Steuert die Figur gerade (und nicht die Planung)?
@@ -223,6 +248,9 @@ func interact() -> void:
 			var from := _carry_nodes[-1].global_transform
 			if pallet.add_crate(carried.pop_back()):
 				pallet.fly_in(from)
+				_put_from = from.origin
+				_put_to = pallet.top_place().origin
+				_put = 0.0
 				packed.emit(pallet)
 		else:
 			_grab_from = pallet.top_place()

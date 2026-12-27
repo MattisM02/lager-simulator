@@ -1335,6 +1335,31 @@ func test_film_comes_off_with_the_first_crate() -> void:
 	check(not pallet._slip.visible, "Palettenschein schwebt ohne Folie")
 
 
+func test_hands_follow_the_crate() -> void:
+	await _start()
+	var pallet: Pallet = _game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(0, 0, 3)))
+	_player.global_position = Vector3(0, 0, 4.5)
+	_player.rig.yaw = 0.0
+	_player.max_carried = 5
+	await physics_frames(5)
+	var hands := _player._avatar._carry_hands
+	check(_player.find_target() == pallet, "Palette nicht in Reichweite")
+	_player.interact()
+	await physics_frames(3)
+	check(hands[0].position.z < -0.7, "Hand greift nicht nach der Kiste: %s" % hands[0].position)
+	await physics_frames(40)
+	check(hands[0].position.distance_to(Vector3(-0.29, 1.03, -0.46)) < 0.03, "Hand hält die Kiste nicht: %s" % hands[0].position)
+	_player.carry([&"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel"])
+	await physics_frames(40)
+	check(absf(hands[1].position.y - hands[0].position.y) < 0.02, "rechte Hand bleibt oben: %s" % hands[1].position)
+	_player.interact()
+	await physics_frames(5)
+	check(hands[1].position.y > hands[0].position.y + 0.2, "rechte Hand stellt die oberste nicht ab: %s" % hands[1].position)
+	_player.carry([])
+	await physics_frames(40)
+	check(_player._avatar._rig.hands.is_empty(), "leere Hände halten noch fest")
+
+
 func test_hands_driver_looks_back_when_reversing() -> void:
 	await _start()
 	_player.rig.zoom_target = CameraRig.THIRD

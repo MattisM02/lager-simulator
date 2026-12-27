@@ -90,7 +90,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	_turn(skeleton, "Bip01 Neck", Basis.from_euler(Vector3(-_sway.x * 0.5, _look * 0.4, -_sway.y * 0.5)))
 	_turn(skeleton, HEAD, Basis(Vector3.UP, _look * 0.6) * Basis(Vector3.RIGHT, _nod))
 
-	_weight = move_toward(_weight, 1.0 if hands.size() == 2 else 0.0, delta * 5.0)
+	_weight = move_toward(_weight, 1.0 if hands.size() == 2 else 0.0, delta * 9.0)
 	for i in 2:
 		var side := "L" if i == 0 else "R"
 		if hands.size() == 2:

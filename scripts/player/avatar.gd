@@ -89,6 +89,13 @@ func equip(shoes: int, harness: int, level: int) -> void:
 	_helmet_look.set_shader_parameter("rough", 0.18 if level >= GOLD_HELMET else 0.35)
 
 
+## Wo die Kisten gerade sind, im Raum der Figur: Die linke Hand hält die untere,
+## die rechte ist an der Kiste bei right.
+func hold(lowest: Vector3, right: Vector3) -> void:
+	_carry_hands[0].position = lowest + Vector3(-0.29, 0.08, 0.06)
+	_carry_hands[1].position = right + Vector3(0.29, 0.08, 0.06)
+
+
 ## Reißt kurz die Arme hoch. Wer trägt oder fährt, behält die Hände, wo sie sind.
 func cheer() -> void:
 	_cheer = CHEER_TIME
