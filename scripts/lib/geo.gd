@@ -60,6 +60,18 @@ static func textured(texture: String, tint: Color, scale: float, roughness := 1.
 	return _materials[key]
 
 
+## Straßenbelag für waagerechte Flächen.
+static func asphalt() -> ShaderMaterial:
+	if not _materials.has("asphalt"):
+		var result := ShaderMaterial.new()
+		result.shader = load("res://assets/shaders/asphalt.gdshader")
+		for part: String in ["diff", "nor", "arm"]:
+			result.set_shader_parameter(part, load("res://assets/textures/asphalt_%s.jpg" % part))
+		result.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+		_materials["asphalt"] = result
+	return _materials["asphalt"]
+
+
 ## Maschinenlack mit Kratzern und Klarlack-Glanz.
 static func paint(color: Color, metallic := 0.0) -> StandardMaterial3D:
 	var result := textured("paint", color, 0.9, 0.75, metallic)

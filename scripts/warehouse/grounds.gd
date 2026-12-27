@@ -63,7 +63,7 @@ static func _shade_material() -> StandardMaterial3D:
 
 
 func _build_roads() -> void:
-	var asphalt := Geo.textured("asphalt", Color(0.74, 0.74, 0.76), 0.22, 1.0, 0.0, true)
+	var asphalt := Geo.asphalt()
 	var concrete := Geo.textured("concrete", Color(0.7, 0.7, 0.68), 0.3, 1.0, 0.0, true)
 	var line := Geo.material(Color(0.8, 0.8, 0.77), 0.8)
 	var geo := Geo.new()
