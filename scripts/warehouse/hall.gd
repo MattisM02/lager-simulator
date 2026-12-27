@@ -38,6 +38,7 @@ static var _floor_look: ShaderMaterial
 static var _polish := 0.0
 static var _solar: StandardMaterial3D
 var trucks: Array[Truck] = []
+var _spare: Truck
 
 var _content: Node3D
 var _fading: Array[GeometryInstance3D] = []
@@ -132,12 +133,22 @@ func sees_outside(camera: Camera3D) -> bool:
 	return true
 
 
+func _notification(what: int) -> void:
+	# Der wartende Lkw hängt nicht im Baum, also räumt ihn sonst niemand weg.
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(_spare):
+		_spare.free()
+
+
 func rebuild(spread := false, rise := false) -> void:
 	var old := _content
 	is_building = true
 	_fading = _fixed_fading.duplicate()
 	_solar_shown = 0
 	_content = Node3D.new()
+	_content.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	# Auf einen Schlag eingehängt, kostete die ganze Halle ein langes Bild.
+	_content.visible = not spread
+	add_child(_content)
 	for step: Callable in [_build_floor, _build_walls, _build_wall_fittings, _build_facade, _build_columns_and_roof, _build_solar, _build_site,
 			_build_signs, _build_lights, _build_sun_shield, _build_props, _build_probe]:
 		if spread:
@@ -145,21 +156,29 @@ func rebuild(spread := false, rise := false) -> void:
 		step.call()
 	if spread:
 		await get_tree().process_frame
-	_content.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	add_child(_content)
+	_content.show()
 	if rise:
 		await _rise(old)
 	if old:
+		old.hide()
+		if spread:
+			await get_tree().process_frame
 		old.queue_free()
 	# Sie bleiben beim Ausbau der Halle stehen, sonst verschwände einer mitten in der Fahrt.
 	var gates := INBOUND_GATES + outbound_gates()
 	var started := not trucks.is_empty()
 	while trucks.size() < gates.size():
-		var truck := Truck.new(trucks.size(), gates[trucks.size()])
+		if spread:
+			await get_tree().process_frame
+		var truck := _spare if _spare else Truck.new(trucks.size(), gates[trucks.size()])
+		_spare = null
 		add_child(truck)
 		trucks.append(truck)
 		if started:
 			truck.come_in()
+	if trucks.size() == EXPRESS_LANE + INBOUND_GATES.size() and _spare == null:
+		# Der Lkw fürs Express-Tor wartet fertig gebaut, sonst stockt das Bild beim Kauf.
+		_spare = Truck.new(trucks.size(), EXPRESS_GATE)
 	_shown_fading = _fading
 	_warm_up = 30
 	is_building = false

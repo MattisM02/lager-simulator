@@ -446,6 +446,22 @@ func test_building_survives_saving() -> void:
 	other.free()
 
 
+func test_building_express_gate_uses_the_waiting_truck() -> void:
+	await _start()
+	var hall := _game.hall
+	var spare := hall._spare
+	check(spare != null and not spare.is_inside_tree() and hall.trucks.size() == 4, "Es wartet kein Lkw")
+	_game.progress.level = 5
+	_game.money = 100000
+	var old := hall._content
+	check(_game.buy_upgrade(&"tor"), "Tor nicht gekauft")
+	await _frames(4)
+	check(old.visible and not hall._content.visible, "Während des Umbaus fehlt die alte Halle")
+	await _frames(40)
+	check(hall.trucks.size() == 5 and hall.trucks[4] == spare and spare.is_inside_tree() and hall._spare == null, "Der wartende Lkw kommt nicht")
+	check(not is_instance_valid(old) and hall._content.visible and not hall.is_building, "Die neue Halle steht nicht")
+
+
 func test_building_a_second_site_keeps_the_stars() -> void:
 	await _start()
 	var progress := _game.progress
