@@ -7,8 +7,13 @@ const STROLL := 1.4
 
 var order: Order
 var nickname := ""
+var outfit := {}
+## Die Palette, die gerade an der Rampe gepackt wird, und was am Ende darauf stehen soll.
+var pallet: Pallet
+var goods: Array[StringName] = []
 
-## Abschnitte des Wegs: [Ende als Anteil am Auftrag, von, nach, Kisten in der Hand, Ware, Blickpunkt]
+## Abschnitte des Wegs: [Ende als Anteil am Auftrag, von, nach, Kisten in der Hand, Ware, Blickpunkt,
+## Kisten auf der Palette]
 var _legs := []
 var _shown := 0.0
 var _home := PackedVector3Array()
@@ -20,6 +25,7 @@ var _tag: Label3D
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_avatar.outfit = outfit
 	add_child(_avatar)
 	for i in 2:
 		var crate := MeshInstance3D.new()
@@ -37,7 +43,7 @@ func _ready() -> void:
 	_tag.outline_render_priority = 3
 
 
-## stops: [[Ort, Blickpunkt, Kisten danach in der Hand, Ware], …], der letzte ist die Laderampe.
+## stops: [[Ort, Blickpunkt, Kisten danach in der Hand, Ware, Kisten danach auf der Palette], …]
 func start(task: Order, stops: Array, grid: WalkGrid, seconds: float) -> void:
 	order = task
 	_shown = task.work
@@ -57,16 +63,20 @@ func start(task: Order, stops: Array, grid: WalkGrid, seconds: float) -> void:
 	_legs.clear()
 	var share := 0.0
 	var held := 0
+	var packed := 0
 	var good := &""
 	for i in trips.size():
 		var way: PackedVector3Array = trips[i]
 		for k in way.size() - 1:
 			share += way[k].distance_to(way[k + 1]) / maxf(length, 0.01) * walking
-			_legs.append([share, way[k], way[k + 1], held, good, null])
+			_legs.append([share, way[k], way[k + 1], held, good, null, packed])
+		# Erst hinstellen, in der Mitte der Zeit greifen oder ablegen, dann weiter.
+		_legs.append([share + packing * 0.5, way[-1], way[-1], held, good, stops[i][1], packed])
 		share += packing
-		_legs.append([share, way[-1], way[-1], held, good, stops[i][1]])
 		held = stops[i][2]
 		good = stops[i][3]
+		packed = stops[i][4]
+		_legs.append([share, way[-1], way[-1], held, good, stops[i][1], packed])
 
 
 func rest(way: PackedVector3Array) -> void:
@@ -96,6 +106,8 @@ func work(delta: float, seconds: float) -> void:
 				held = leg[3]
 				good = leg[4]
 				target = leg[5]
+				while pallet and pallet.crates.size() < leg[6]:
+					pallet.add_crate(goods[pallet.crates.size()])
 				break
 			from = leg[0]
 	elif _home.size() > 1:

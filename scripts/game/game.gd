@@ -395,8 +395,7 @@ func _ship_by_staff(order: Order) -> void:
 				pallet.remove_from_group("pallets")
 				pallet.set_carried(true)
 				pallet.queue_free()
-	var lane := Hall.outbound_lane(order.lane).get_center()
-	_settle_order(order, Vector3(lane.x, 0.4, lane.y), false)
+	_settle_order(order, Crew.bay(order.lane, order.helper), false)
 
 
 ## Der Einkäufer bestellt, wovon weniger als eine halbe Palette da ist.

@@ -247,6 +247,8 @@ func test_whole_staff_walks_around_racks() -> void:
 			var local := rack.to_local(member.position)
 			check(absf(local.x) > Rack.LENGTH / 2 or absf(local.z) > 0.55, "läuft bei %.2f durchs Regal" % member.order.work)
 	check(carried and reached, "trägt nichts zur Rampe")
+	check(member.pallet.crates == ([&"nektarinen", &"nektarinen", &"aepfel", &"aepfel"] as Array[StringName]), "Palette falsch gepackt: %s" % [member.pallet.crates])
+	check(not member.pallet.is_in_group("pallets"), "Palette des Personals zählt zum Bestand")
 
 
 func test_building_survives_saving() -> void:
