@@ -100,7 +100,7 @@ func _init(index: int, gate: float) -> void:
 		text.shaded = true
 		text.visibility_range_end = 45.0
 	_build_lights()
-	_build_door()
+	_build_door(name_and_color[1])
 	_add_body(self, Vector3(2.84, 3.9, 11.5), Vector3(0, 1.95, -5.75))
 	_add_body(_tractor_unit, Vector3(2.6, 3.9, 5.4), Vector3(0, 1.95, -14.3 + HITCH))
 
@@ -131,7 +131,7 @@ func _build_lights() -> void:
 
 
 ## Lamellen in Plane, darunter Unterfahrschutz und Kennzeichen vor dunklem Fahrgestell. Hängt an der Oberkante.
-func _build_door() -> void:
+func _build_door(plate_text: String) -> void:
 	var slats := Geo.material(Color(0.66, 0.67, 0.68), 0.45, 0.3)
 	var dark := Geo.material(Color(0.03, 0.03, 0.035), 0.7)
 	var red := Geo.material(Color(0.7, 0.03, 0.02), 0.35)
@@ -147,6 +147,9 @@ func _build_door() -> void:
 		geo.box(red, Vector3(0.4, 0.09, 0.02), Vector3(x * 0.95, -2.3, 0.045))
 		geo.box(dark, Vector3(0.08, 0.4, 0.05), Vector3(x * 0.7, -2.1, -0.005))
 	geo.box(dark, Vector3(0.3, 0.05, 0.05), Vector3(0, -1.62, 0.02), Vector3.ZERO, 0.01)
+	var number := Geo.sign_text(_door, plate_text, Vector3(0, -2.08, 0.031), 0.1, Color(0.05, 0.05, 0.06))
+	number.shaded = true
+	number.visibility_range_end = 45.0
 	geo.instance(_door, "Door").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_door.position = Vector3(0, 2.8, 0.0)
 	_door.visible = false

@@ -106,6 +106,8 @@ func _ready() -> void:
 	rng.randomize()
 	Site.light(($WorldEnvironment as WorldEnvironment).environment, $Sun, $EveningSun)
 	progress.changed.connect(_apply_upgrades)
+	progress.changed.connect(_show_storing_pay)
+	_show_storing_pay()
 	progress.goal_reached.connect(func(goal: Dictionary) -> void:
 		money += goal.reward
 		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70))
@@ -795,6 +797,15 @@ func _tip(base: float) -> int:
 	return amount
 
 
+func _show_storing_pay() -> void:
+	var text := "+" + Ui.euro(maxi(roundi(STORE_PAY * progress.income_factor()), 1))
+	if text == Pallet.bonus:
+		return
+	Pallet.bonus = text
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		pallet.show_bonus()
+
+
 func _reward_storing(pallet: Pallet) -> void:
 	pallet.fresh = false
 	var precise := pallet.missed <= PRECISE
@@ -975,20 +986,21 @@ func to_save() -> Dictionary:
 	var pallets := []
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
 		if pallet.rack == null and pallet.collision_layer != 0:
-			pallets.append([pallet.global_transform, pallet.crates.duplicate()])
+			pallets.append([pallet.global_transform, pallet.crates.duplicate(), pallet.fresh])
 	# Bestellte Ware ist bezahlt: Sie steht beim nächsten Mal auf ihrem Platz.
 	for slot: int in _reserved:
 		var coming: Array[StringName] = []
 		coming.resize(DELIVERY_CRATES)
 		coming.fill(_reserved[slot])
-		pallets.append([Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot)), coming])
+		pallets.append([Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot)), coming, true])
 	var racks := []
 	for rack: Rack in get_tree().get_nodes_in_group("racks"):
 		racks.append([rack.global_transform, rack.slots.map(func(pallet: Pallet) -> Variant:
 			return pallet.crates.duplicate() if pallet else null)])
 	var vehicles := []
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
-		vehicles.append([vehicle.title, vehicle.global_transform, vehicle.load_pallet.crates.duplicate() if vehicle.load_pallet else null])
+		vehicles.append([vehicle.title, vehicle.global_transform, vehicle.load_pallet.crates.duplicate() if vehicle.load_pallet else null,
+				vehicle.load_pallet != null and vehicle.load_pallet.fresh])
 	return {
 		"version": SAVE_VERSION, "time": Time.get_unix_time_from_system(), "money": money,
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
@@ -1019,7 +1031,8 @@ func from_save(data: Dictionary) -> void:
 				var stored := _add_pallet(entry[1][index], rack.slot_transform(index))
 				rack.put(stored, index)
 	for entry: Array in data.pallets:
-		_add_pallet(entry[1], entry[0])
+		# Ältere Spielstände kennen die Prämie noch nicht.
+		_add_pallet(entry[1], entry[0]).fresh = entry.size() > 2 and entry[2]
 	for entry: Array in data.vehicles:
 		var kinds := {"BT": PalletJack, "Gabelstapler": Forklift, "Fahrrad": Bicycle}
 		if not kinds.has(entry[0]):
@@ -1028,6 +1041,7 @@ func from_save(data: Dictionary) -> void:
 		if entry[2] != null:
 			var held := Pallet.create()
 			held.crates.assign(entry[2])
+			held.fresh = entry.size() > 3 and entry[3]
 			vehicle.grab(held)
 	player.carry(data.carried)
 

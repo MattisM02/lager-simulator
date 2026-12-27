@@ -27,7 +27,12 @@ var crates: Array[StringName] = []
 var rack: Rack
 var rack_slot := -1
 ## Frisch geliefert: Das erste Einlagern von Hand bringt eine Prämie.
-var fresh := false
+var fresh := false:
+	set(value):
+		fresh = value
+		show_bonus()
+## Was das Einlagern gerade bringt, für das Schild über frischen Paletten.
+static var bonus := ""
 ## Wie weit die Gabel beim letzten Einlagern neben der Fachmitte stand, in Metern.
 var missed := INF
 
@@ -44,6 +49,7 @@ var _variant := 0
 
 
 var _flight: Tween
+var _bonus_tag: Label3D
 
 
 func _init() -> void:
@@ -290,6 +296,26 @@ func set_carried(carried: bool) -> void:
 		rack.slots[rack_slot] = null
 		rack = null
 		rack_slot = -1
+	show_bonus()
+
+
+## Schild über Paletten, die noch eine Prämie bringen. Auf der Gabel stört es nur.
+func show_bonus() -> void:
+	var wanted := fresh and rack == null and collision_layer != 0 and bonus != ""
+	if _bonus_tag == null:
+		if not wanted:
+			return
+		_bonus_tag = Geo.sign_text(self, "", Vector3.ZERO, 0.13, Color(1.0, 0.8, 0.25))
+		_bonus_tag.name = "Bonus"
+		_bonus_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		_bonus_tag.outline_size = 26
+		_bonus_tag.outline_modulate = Color(0.04, 0.05, 0.08)
+		_bonus_tag.visibility_range_end = 6.5
+		_bonus_tag.visibility_range_end_margin = 1.5
+		_bonus_tag.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	_bonus_tag.visible = wanted
+	_bonus_tag.text = "Einlagern\n" + bonus
+	_bonus_tag.position.y = height() + 0.3
 
 
 func _refresh() -> void:
@@ -297,6 +323,7 @@ func _refresh() -> void:
 		return
 	if _flight:
 		_flight.kill()
+	show_bonus()
 	# Nah: alle gleichen Kisten in einem Zeichenaufruf. In verdeckten sieht man die Ware nicht.
 	var places := {}
 	var marks := {}

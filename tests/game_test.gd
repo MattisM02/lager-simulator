@@ -407,7 +407,11 @@ func test_building_survives_saving() -> void:
 	_game.buy_upgrade(&"vertraege")
 	_game.get_node("Planner").place(&"regal", Vector3(16, 0, 0), 0.0)
 	_game.order_goods(&"zitronen")
-	_vehicle("BT").grab(Pallet.create(&"gurken", 3))
+	var before := _pallets().filter(func(pallet: Pallet) -> bool: return pallet.fresh).size()
+	var held := Pallet.create(&"gurken", 3)
+	held.fresh = true
+	_vehicle("BT").grab(held)
+	_game._spawn_inbound(&"aepfel", 3)
 	_player.carry([&"aepfel"])
 	await physics_frames(5)
 	var data: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))
@@ -430,6 +434,15 @@ func test_building_survives_saving() -> void:
 	check(other.orders.size() == data.orders.size(), "Aufträge verloren")
 	check(get_tree().get_nodes_in_group("vehicles").size() == 3, "Fahrzeuge verloren")
 	check(other.player.carried == [&"aepfel"], "Kiste aus der Hand verloren")
+	# Die bestellte, die gelieferte und die auf der Gabel bringen ihre Prämie noch.
+	var fresh := _pallets().filter(func(pallet: Pallet) -> bool: return pallet.fresh)
+	check(fresh.size() == before + 3, "Prämie nach dem Laden: %d statt %d Paletten" % [fresh.size(), before + 3])
+	# Ein Spielstand von früher hat die Angabe nicht.
+	for entry: Array in data.pallets + data.vehicles:
+		entry.pop_back()
+	other.orders.clear()
+	other.from_save(data)
+	check(other.money == money, "Alter Spielstand lädt nicht")
 	other.free()
 
 
@@ -1897,6 +1910,26 @@ func test_hands_quick_grips_pay_more_and_only_once() -> void:
 	_game.grip_left = 0.01
 	await physics_frames(5)
 	check(_game.grips == 0, "Die Folge läuft nicht ab")
+
+
+func test_hands_fresh_pallets_show_their_bonus() -> void:
+	await _start()
+	var pallet := _game._spawn_inbound(&"aepfel", 3)
+	await physics_frames(2)
+	var tag := pallet._bonus_tag
+	check(tag != null and tag.visible and tag.text == "Einlagern\n+12 €", "Schild fehlt")
+	check(tag.position.y > pallet.height(), "Schild steckt in der Ware")
+	_game.progress.owned[&"vertraege"] = 9
+	_game.progress.changed.emit()
+	check(tag.text != "Einlagern\n+12 €" and tag.text.ends_with(Pallet.bonus), "Schild zeigt alten Betrag: %s" % tag.text)
+	var jack := _vehicle("BT")
+	jack.grab(pallet)
+	check(not tag.visible, "Schild stört auf der Gabel")
+	pallet.set_carried(false)
+	check(tag.visible, "Schild fehlt nach dem Absetzen")
+	pallet.fresh = false
+	check(not tag.visible, "Schild ohne Prämie")
+	check(_pallets().all(func(one: Pallet) -> bool: return one.rack == null or one._bonus_tag == null), "Eingelagerte Ware trägt ein Schild")
 
 
 func test_hands_precise_storing_pays_double_once() -> void:
