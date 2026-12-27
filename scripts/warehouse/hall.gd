@@ -58,9 +58,13 @@ func _ready() -> void:
 
 
 ## Baut die größere Halle über mehrere Bilder verteilt und tauscht sie am Ende aus.
-func extend_south() -> void:
+## Mit rise wachsen die neuen Teile dabei aus dem Boden.
+func extend_south(rise := false) -> void:
+	var before := south
 	south = minf(south + EXTENSION, MAX_SOUTH)
-	await rebuild(true)
+	await rebuild(true, rise)
+	if rise:
+		_sink_wall(before)
 
 
 static func outbound_lane(index: int) -> Rect2:
@@ -103,7 +107,7 @@ func sees_outside(camera: Camera3D) -> bool:
 	return true
 
 
-func rebuild(spread := false) -> void:
+func rebuild(spread := false, rise := false) -> void:
 	var old := _content
 	is_building = true
 	_fading = _fixed_fading.duplicate()
@@ -115,7 +119,10 @@ func rebuild(spread := false) -> void:
 		step.call()
 	if spread:
 		await get_tree().process_frame
+	_content.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(_content)
+	if rise:
+		await _rise(old)
 	if old:
 		old.queue_free()
 	if trucks.is_empty():
@@ -127,6 +134,48 @@ func rebuild(spread := false) -> void:
 	_shown_fading = _fading
 	_warm_up = 30
 	is_building = false
+
+
+## Die neue Halle steigt um die Höhe der offenen Wände auf, während die alte noch steht. Innen
+## decken sich beide, darum sieht man nur die neuen Teile wachsen. Das Licht geht zuletzt an.
+func _rise(old: Node3D) -> void:
+	const TIME := 1.1
+	_shown_fading = _shown_fading + _fading
+	for body: Node in old.find_children("*", "StaticBody3D", true, false):
+		body.queue_free()
+	var parts: Array[Node3D] = []
+	var hidden: Array[Node3D] = []
+	for part: Node in _content.get_children():
+		if part is Light3D or part is ReflectionProbe:
+			hidden.append(part)
+			(part as Node3D).hide()
+		elif part is Node3D and part is not CollisionObject3D:
+			parts.append(part)
+	var heights := parts.map(func(part: Node3D) -> float: return part.position.y)
+	var lift := func(depth: float) -> void:
+		for i in parts.size():
+			parts[i].position.y = heights[i] - depth
+	lift.call(CUT + 0.1)
+	var tween := create_tween()
+	tween.tween_method(lift, CUT + 0.1, 0.0, TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await tween.finished
+	for part in hidden:
+		part.show()
+
+
+## Die bisherige Südwand macht Platz.
+func _sink_wall(at: float) -> void:
+	var geo := Geo.new()
+	var width := EAST - WEST
+	geo.box(Geo.textured("concrete", Color(0.42, 0.45, 0.48), 0.35, 1.0, 0.0, true), Vector3(width, 1.0, 0.34), Vector3(0, 0.5, 0))
+	geo.box(Geo.paint(Site.color("wall")), Vector3(width, 0.28, 0.33), Vector3(0, 1.14, 0))
+	geo.box(Geo.textured("panel", Color(0.95, 0.955, 0.95), 0.5, 0.8, 0.0, true), Vector3(width, CUT - 1.0, 0.3), Vector3(0, (CUT + 1.0) / 2, 0))
+	var wall := geo.instance(self, "OldWall")
+	wall.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	wall.position = Vector3(0, 0, at + 0.15)
+	var tween := wall.create_tween()
+	tween.tween_property(wall, "position:y", -CUT - 0.1, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tween.tween_callback(wall.queue_free)
 
 
 func _build_probe() -> void:

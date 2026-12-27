@@ -897,6 +897,38 @@ func test_hall_grows() -> void:
 	check(not _game.has_node("Lawn"), "auf dem neuen Hallenboden liegt noch Rasen")
 
 
+func test_hall_rises_in_plan_and_settles() -> void:
+	await _start()
+	_tap(KEY_TAB)
+	await physics_frames(60)
+	check(_player.rig.is_plan(), "nicht in der Planung")
+	_game.money = 3000
+	check(_game.extend_hall(), "Erweiterung abgelehnt")
+	await physics_frames(20)
+	check(_game.hall.is_building, "Ausbau schon fertig, ohne zu wachsen")
+	await physics_frames(220)
+	check(not _game.hall.is_building, "Ausbau wird nicht fertig")
+	check(not _game.has_node("Lawn") and not _game.hall.has_node("OldWall"), "Reste vom Ausbau bleiben stehen")
+	# Dieselbe Halle ohne Bewegung gebaut: Alles muss an derselben Stelle stehen.
+	var place := func(part: Node) -> Array:
+		return [(part as Node3D).position, (part as Node3D).visible] if part is Node3D else []
+	var grown := _game.hall._content.get_children().map(place)
+	await _game.hall.rebuild(true)
+	_game.set_quality(_game._quality)
+	# Das Dach blendet die Planung erst im nächsten Bild aus.
+	await physics_frames(5)
+	var built := _game.hall._content.get_children()
+	check(grown.size() == built.size(), "%d Teile statt %d" % [grown.size(), built.size()])
+	for i in mini(grown.size(), built.size()):
+		check(grown[i] == place.call(built[i]), "%s: %s statt %s" % [built[i].name, grown[i], place.call(built[i])])
+
+
+func test_whole_crew_files_exist() -> void:
+	for i in Crew.LOOKS.size():
+		for file in Avatar.files(Crew.outfit(i)):
+			check(ResourceLoader.exists(file), "%s fehlt" % file)
+
+
 func test_delivery_arrives() -> void:
 	await _start()
 	var before := _pallets().size()

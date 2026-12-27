@@ -46,6 +46,18 @@ func _ready() -> void:
 	_player.play("worker/idle")
 
 
+## Alle Dateien, die eine Person mit diesem Aussehen braucht, zum Vorladen.
+static func files(look: Dictionary) -> Array[String]:
+	var woman: bool = look.body.begins_with("f")
+	var found: Array[String] = [FOLDER + ("woman.scn" if woman else "worker.fbx"),
+		FOLDER + "parts/%s_body.res" % look.body, FOLDER + "parts/%s_head.res" % look.head,
+		FOLDER + "parts/%s_helmet.res" % ("f101" if woman else "m107")]
+	for part: String in [look.body + "_body", look.head + "_head", "m107_helmet"]:
+		found.append(FOLDER + part + "_color.jpg")
+		found.append(FOLDER + part + "_normal.jpg")
+	return found
+
+
 ## Alle Teile hängen am selben Skelett, darum passt jeder Kopf auf jeden Körper derselben Größe.
 func _wear(person: String, part: String, look: String) -> void:
 	var piece := MeshInstance3D.new()

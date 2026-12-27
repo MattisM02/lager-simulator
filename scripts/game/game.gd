@@ -274,23 +274,29 @@ func extend_hall() -> bool:
 		return false
 	if not pay(EXTENSION_PRICE):
 		return false
-	var before := hall.south
 	_grow_hall()
-	_lay_floor(before, hall.south)
 	message.emit("Halle um 10 m erweitert.")
 	return true
 
 
 func _grow_hall() -> void:
-	await hall.extend_south()
-	set_quality(_quality)
-
-
-## Der neue Hallenteil: Erst liegt dort noch Rasen, dann läuft eine helle Kante nach Süden und
-## gibt den fertigen Boden frei. In der Planung gleitet die Ansicht vorher dorthin.
-func _lay_floor(from: float, to: float) -> void:
-	const TIME := 1.2
 	const FLIGHT := 0.6
+	var from := hall.south
+	var to := minf(from + Hall.EXTENSION, Hall.MAX_SOUTH)
+	var watched := player.rig.is_plan()
+	var uncover := _cover_floor(from, to)
+	if watched:
+		# So weit nach Süden, dass der neue Teil über der Bedienleiste liegt.
+		create_tween().tween_property(player.rig, "plan_focus:z", to - 3.0, FLIGHT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	await hall.extend_south(watched)
+	set_quality(_quality)
+	uncover.call()
+
+
+## Auf dem neuen Hallenteil liegt zuerst noch Rasen. Der Rückgabewert startet eine helle Kante,
+## die nach Süden läuft und den fertigen Boden freigibt.
+func _cover_floor(from: float, to: float) -> Callable:
+	const TIME := 1.2
 	var lawn := MeshInstance3D.new()
 	lawn.name = "Lawn"
 	var strip := PlaneMesh.new()
@@ -314,12 +320,10 @@ func _lay_floor(from: float, to: float) -> void:
 		lawn.position = Vector3(middle, 0.03, (z + to) / 2)
 		edge.global_position = Vector3(middle, 0.04, z)
 	move.call(from)
-	var tween := lawn.create_tween()
-	if player.rig.is_plan():
-		# So weit nach Süden, dass der neue Teil über der Bedienleiste liegt.
-		tween.tween_property(player.rig, "plan_focus:z", to - 3.0, FLIGHT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_method(move, from, to, TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tween.tween_callback(lawn.queue_free)
+	return func() -> void:
+		var tween := lawn.create_tween()
+		tween.tween_method(move, from, to, TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tween.tween_callback(lawn.queue_free)
 
 
 func delivery_price(good: StringName) -> int:

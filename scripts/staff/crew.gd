@@ -20,12 +20,26 @@ const BREAK := Vector3(-21.5, 0, -6.5)
 var _members: Array[CrewMember] = []
 var _grid := WalkGrid.new()
 var _layout := []
+## Dateien, die gerade im Hintergrund laden, und die fertigen: Sonst ruckelt es beim Einstellen.
+var _loading: Array[String] = []
+var _loaded: Array[Resource] = []
 
 @onready var _game: Game = get_parent()
 
 
 func _ready() -> void:
 	add_child(_grid)
+	for i in LOOKS.size():
+		for file in Avatar.files(outfit(i)):
+			if file not in _loading and ResourceLoader.load_threaded_request(file) == OK:
+				_loading.append(file)
+
+
+func _collect_loaded() -> void:
+	for i in range(_loading.size() - 1, -1, -1):
+		if ResourceLoader.load_threaded_get_status(_loading[i]) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_loaded.append(ResourceLoader.load_threaded_get(_loading[i]))
+			_loading.remove_at(i)
 
 
 func members() -> Array[CrewMember]:
@@ -33,6 +47,7 @@ func members() -> Array[CrewMember]:
 
 
 func _process(delta: float) -> void:
+	_collect_loaded()
 	var wanted := _game.progress.count(&"personal")
 	if wanted == 0:
 		return
