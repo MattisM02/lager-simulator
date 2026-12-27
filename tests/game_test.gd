@@ -1847,6 +1847,35 @@ func test_hud_plan_bar_marks_what_is_too_expensive() -> void:
 	_check_fits(hud._plan)
 
 
+func test_whole_truck_signals_and_shuts_its_door() -> void:
+	await _start()
+	var truck: Truck = get_tree().get_nodes_in_group("trucks")[0]
+	check(not truck._door.visible and not truck._brakes.visible, "Am Tor muss er offen und dunkel sein")
+	truck._wait = 2.4
+	var left := false
+	var right := false
+	var braked := false
+	var backed := false
+	var open_drive := 0
+	for i in 60 * 240:
+		await get_tree().physics_frame
+		if truck.state == Truck.State.LEAVING or truck.state == Truck.State.RETURNING:
+			open_drive += int(truck._closed < 0.99)
+			left = left or truck.turn_signal() == 1
+			right = right or truck.turn_signal() == -1
+			braked = braked or truck._brakes.visible
+			check(not truck._backing.visible, "Rückfahrlicht bei Vorwärtsfahrt")
+		elif truck.state == Truck.State.REVERSING:
+			backed = backed or truck._backing.visible
+		elif backed:
+			break
+	check(open_drive == 0, "Fährt %d Bilder lang mit offenem Heck" % open_drive)
+	check(left and right and braked and backed, "Lichter fehlen: links %s, rechts %s, Bremse %s, rückwärts %s" % [left, right, braked, backed])
+	await _frames(120)
+	check(truck.is_docked() and truck._closed == 0.0 and not truck._door.visible, "Am Tor bleibt das Heck zu")
+	check(not truck._brakes.visible and not truck._backing.visible and not truck._blinkers[0][0].visible, "Am Tor brennt noch Licht")
+
+
 func test_hud_milestones_pay_and_never_end() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")

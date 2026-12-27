@@ -47,7 +47,7 @@ func _ready() -> void:
 	var cars: Array[ArrayMesh] = []
 	for color in colors:
 		cars.append(Grounds.car(color, false, cars.size() % 3))
-	var van := _van()
+	var vans := [_van(Color(0.84, 0.85, 0.86), Color(0.85, 0.4, 0.05)), _van(Color(0.1, 0.2, 0.34), Color(0.85, 0.86, 0.88))]
 	var lorries := [_lorry(Color(0.12, 0.3, 0.5), Color(0.05, 0.13, 0.4)), _lorry(Color(0.55, 0.09, 0.05), Color(0.5, 0.06, 0.04))]
 	var wheels := [_axle(0.33, 0.8, 0.24), _axle(0.36, 0.88, 0.26), _axle(0.5, 1.0, 0.34)]
 	var lights := [_lights(Vector3(0.64, 0.76, 2.2), Vector2(0.34, 0.13)), _lights(Vector3(0.88, 1.0, 2.81), Vector2(0.14, 0.4)),
@@ -70,7 +70,7 @@ func _ready() -> void:
 			var high := 1.45 if car.length < 5.0 else 2.5 if car.length < 10.0 else 3.9
 			Geo.collider(car, Vector3(wide, high, car.length), Vector3(0, high / 2, 0))
 			var body := MeshInstance3D.new()
-			body.mesh = lorries[i % 2] if car.length > 10.0 else van if car.length > 5.0 else cars[(lanes.size() + i * 2) % cars.size()]
+			body.mesh = lorries[i % 2] if car.length > 10.0 else vans[i % 2] if car.length > 5.0 else cars[(lanes.size() + i * 2) % cars.size()]
 			body.layers = Layers.OUTDOOR
 			car.add_child(body)
 			var shade := Geo.new()
@@ -162,25 +162,60 @@ static func _axle(radius: float, out: float, width: float) -> ArrayMesh:
 
 static func _lights(at: Vector3, size: Vector2) -> ArrayMesh:
 	var geo := Geo.new()
-	var glow := Geo.material(Color(1.0, 0.05, 0.03), 0.4, 0.0, 4.0)
+	var glow := Geo.material(Grounds.BRAKE_RED, 0.4, 0.0, 2.2)
 	for side: float in [-1.0, 1.0]:
 		geo.sheet(glow, size, Vector3(side * at.x, at.y, at.z))
 	return geo.mesh()
 
 
-static func _van() -> ArrayMesh:
+## Hoher Kastenwagen mit Schiebetür und Hecktüren.
+static func _van(color: Color, stripe: Color) -> ArrayMesh:
 	var geo := Geo.new()
-	var paint := Geo.material(Color(0.84, 0.85, 0.86), 0.3, 0.1)
+	var paint := Geo.material(color, 0.28, 0.15)
 	var glass := Geo.material(Color(0.02, 0.028, 0.035), 0.06, 0.2)
-	var dark := Geo.material(Color(0.03, 0.03, 0.035), 0.8)
-	geo.hull(paint, [Vector2(-2.75, 0.35), Vector2(-2.8, 0.85), Vector2(-2.1, 1.15), Vector2(-1.35, 2.2), Vector2(-1.0, 2.4),
-			Vector2(2.7, 2.45), Vector2(2.78, 0.35)], 2.0, Vector3.ZERO, 0.1, 0.08)
-	geo.hull(glass, [Vector2(-2.14, 1.18), Vector2(-1.42, 2.12), Vector2(-1.25, 2.12), Vector2(-1.25, 1.25)], 1.8, Vector3(0, 0.02, -0.05), 0.04, 0.04)
-	for side: float in [-1.0, 1.0]:
-		geo.box(glass, Vector3(0.03, 0.6, 0.85), Vector3(side * 1.0, 1.6, -0.75))
-		geo.box(Geo.material(Color(0.85, 0.4, 0.05), 0.3), Vector3(0.02, 0.4, 2.6), Vector3(side * 1.005, 1.2, 1.2))
-		geo.box(Geo.material(Color(0.9, 0.92, 0.95), 0.15), Vector3(0.4, 0.18, 0.08), Vector3(side * 0.72, 0.8, -2.74))
-		geo.box(Geo.material(Color(0.5, 0.02, 0.02), 0.25), Vector3(0.14, 0.4, 0.05), Vector3(side * 0.88, 1.0, 2.77))
+	var dark := Geo.material(Color(0.03, 0.03, 0.035), 0.75)
+	var accent := Geo.material(stripe, 0.3)
+	var side := PackedVector2Array([Vector2(-2.74, 0.36), Vector2(-2.82, 0.6), Vector2(-2.76, 0.98), Vector2(-2.05, 1.24), Vector2(-1.3, 2.2),
+			Vector2(-0.95, 2.44), Vector2(2.6, 2.5), Vector2(2.76, 2.36), Vector2(2.8, 0.5), Vector2(2.76, 0.36)])
+	for z: float in [1.7, -1.8]:
+		for i in 9:
+			var angle := PI * i / 8
+			side.append(Vector2(z + cos(angle) * 0.45, maxf(0.36 + sin(angle) * 0.45, 0.36)))
+		geo.cylinder(dark, 0.44, 1.56, Vector3(0, 0.38, z), Vector3(0, 0, 90))
+	geo.hull(paint, side, 2.0, Vector3.ZERO, 0.08, 0.1)
+	geo.box(dark, Vector3(1.6, 0.16, 5.2), Vector3(0, 0.38, 0))
+	# Schräge Frontscheibe, dicht über dem Blech
+	var slope := Vector2(0.75, 0.96)
+	geo.box(glass, Vector3(1.66, slope.length() * 0.9, 0.03), Vector3(0, 1.735, -1.695), Vector3(rad_to_deg(atan2(slope.x, slope.y)), 0, 0), 0.01)
+	geo.box(dark, Vector3(1.9, 0.26, 0.1), Vector3(0, 0.48, -2.79), Vector3.ZERO, 0.03)
+	geo.box(dark, Vector3(0.95, 0.2, 0.06), Vector3(0, 0.82, -2.8), Vector3(-6, 0, 0), 0.02)
+	geo.box(dark, Vector3(1.9, 0.18, 0.1), Vector3(0, 0.46, 2.8), Vector3.ZERO, 0.03)
+	# Hecktüren: Fuge, Scharniere, Griff
+	geo.box(dark, Vector3(0.014, 1.65, 0.012), Vector3(0, 1.45, 2.795))
+	geo.box(dark, Vector3(0.05, 0.16, 0.03), Vector3(0.08, 1.15, 2.8), Vector3.ZERO, 0.01)
+	for z: float in [-2.85, 2.86]:
+		geo.box(Geo.material(Color(0.92, 0.92, 0.9), 0.5), Vector3(0.5, 0.11, 0.02), Vector3(0, 0.5, z))
+	for x: float in [-1.0, 1.0]:
+		# Kotflügelkanten aus Kunststoff
+		for z: float in [1.7, -1.8]:
+			var arch := PackedVector2Array()
+			for i in 11:
+				arch.append(Vector2(z, 0.36) + Vector2.from_angle(PI * i / 10) * 0.54)
+			for i in 11:
+				arch.append(Vector2(z, 0.36) + Vector2.from_angle(PI - PI * i / 10) * 0.43)
+			geo.hull(dark, arch, 0.05, Vector3(x * 0.99, 0, 0), 0.01, 0.01)
+		geo.hull(glass, [Vector2(-1.72, 1.32), Vector2(-1.2, 1.98), Vector2(-0.45, 1.98), Vector2(-0.45, 1.32)], 0.03, Vector3(x * 0.995, 0, 0), 0.02, 0.005)
+		geo.box(Geo.material(Color(0.95, 0.96, 1.0), 0.15, 0.0, 2.0), Vector3(0.36, 0.17, 0.1), Vector3(x * 0.73, 0.86, -2.76), Vector3(0, x * -8, 0), 0.03)
+		geo.box(Geo.material(Color(0.5, 0.02, 0.02), 0.25), Vector3(0.14, 0.4, 0.05), Vector3(x * 0.88, 1.0, 2.775), Vector3.ZERO, 0.015)
+		geo.box(dark, Vector3(0.17, 0.3, 0.12), Vector3(x * 1.1, 1.5, -1.62), Vector3.ZERO, 0.04)
+		# Zierstreifen, Fahrertür, Schiebetür mit Laufschiene
+		geo.box(accent, Vector3(0.006, 0.3, 2.75), Vector3(x * 1.001, 1.5, 1.2))
+		geo.box(accent, Vector3(0.007, 0.06, 2.75), Vector3(x * 1.001, 1.26, 1.2))
+		for z: float in [-1.3, -0.32, 0.95]:
+			geo.box(dark, Vector3(0.008, 1.35 if z > -1.0 else 0.4, 0.014), Vector3(x * 1.0, 1.3 if z > -1.0 else 1.05, z))
+		geo.box(dark, Vector3(0.012, 0.035, 1.5), Vector3(x * 1.0, 1.12, 1.7))
+		geo.box(dark, Vector3(0.03, 0.035, 0.17), Vector3(x * 1.005, 1.14, -0.5), Vector3.ZERO, 0.008)
+		geo.box(dark, Vector3(0.02, 0.12, 2.3), Vector3(x * 1.0, 0.56, -0.05), Vector3.ZERO, 0.005)
 	return geo.mesh()
 
 

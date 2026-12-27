@@ -10,6 +10,7 @@ const ROAD_WIDTH := 7.0
 const PUBLIC_ROAD := 92.0
 ## Straße hinter dem Zaun, an der auch die Nachbarn im Norden liegen.
 const NORTH_ROAD := -75.0
+const BRAKE_RED := Color(0.85, 0.012, 0.006)
 const PARKING := Rect2(-66.0, -4.0, 29.6, 34.0)
 const TREES := 260
 ## Abstellplatz für Auflieger im Osten.

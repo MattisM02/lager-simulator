@@ -15,6 +15,8 @@ const CAPACITY := 6
 const LENGTH := 16.0
 ## Zwei Punkte des Lkw laufen auf der Strecke: Achsen des Aufliegers und Lenkachse.
 const AXLES := 3.4
+## So weit vor einer Kurve beginnt er zu blinken.
+const SIGNAL := 22.0
 const STEER := 14.45
 ## Hier sitzt der Auflieger auf der Zugmaschine; darum knickt der Zug.
 const HITCH := 12.15
@@ -57,6 +59,15 @@ var _wait := 0.0
 var _drive := false
 var _turning := false
 var _yard := false
+## Leuchten, die an- und ausgehen: Bremse, Rückfahrlicht und je Seite (links, rechts) die Blinker vorn und hinten.
+var _brakes: MeshInstance3D
+var _backing: MeshInstance3D
+## Rolltor am Heck, 0 = offen am Hallentor, 1 = zu für die Straße.
+var _door := Node3D.new()
+var _closed := 0.0
+var _blinkers: Array[Array] = [[], []]
+var _lit := 0.0
+var _blink_time := 0.0
 
 
 func _init(index: int, gate: float) -> void:
@@ -88,6 +99,8 @@ func _init(index: int, gate: float) -> void:
 		_on_tractor(text)
 		text.shaded = true
 		text.visibility_range_end = 45.0
+	_build_lights()
+	_build_door()
 	_add_body(self, Vector3(2.84, 3.9, 11.5), Vector3(0, 1.95, -5.75))
 	_add_body(_tractor_unit, Vector3(2.6, 3.9, 5.4), Vector3(0, 1.95, -14.3 + HITCH))
 
@@ -104,6 +117,89 @@ func _process(delta: float) -> void:
 	_engine.pitch_scale = 0.8 + 0.9 * _speed / SPEED
 	Noises.set_level(_engine, _loud)
 	Noises.set_level(_beeper, 0.16 if state == State.REVERSING and _speed > 0.1 else 0.0)
+
+
+func _build_lights() -> void:
+	var amber := Color(1.0, 0.45, 0.02)
+	# Hinten übereinander in den Eckpfosten des Aufliegers, vorn außen in der Stoßstange
+	_brakes = _lamp(self, Grounds.BRAKE_RED, Vector2(0.11, 0.3), [Vector3(-1.33, 1.62, 0.035), Vector3(1.33, 1.62, 0.035)])
+	_backing = _lamp(self, Color(0.95, 0.97, 1.0), Vector2(0.11, 0.12), [Vector3(-1.33, 1.2, 0.035), Vector3(1.33, 1.2, 0.035)])
+	for i in 2:
+		var side := i * 2.0 - 1.0
+		_blinkers[i] = [_lamp(self, amber, Vector2(0.11, 0.14), [Vector3(side * 1.33, 1.37, 0.035)]),
+				_lamp(_tractor_unit, amber, Vector2(0.11, 0.13), [Vector3(side * 1.08, 0.95, -15.93 + HITCH)], 180.0)]
+
+
+## Lamellen in Plane, darunter Unterfahrschutz und Kennzeichen vor dunklem Fahrgestell. Hängt an der Oberkante.
+func _build_door() -> void:
+	var slats := Geo.material(Color(0.66, 0.67, 0.68), 0.45, 0.3)
+	var dark := Geo.material(Color(0.03, 0.03, 0.035), 0.7)
+	var red := Geo.material(Color(0.7, 0.03, 0.02), 0.35)
+	var geo := Geo.new()
+	for i in 9:
+		geo.box(slats, Vector3(2.46, 0.194, 0.03), Vector3(0, -0.1 - i * 0.2, 0), Vector3.ZERO, 0.012)
+	geo.box(dark, Vector3(2.46, 1.8, 0.012), Vector3(0, -0.9, -0.012))
+	geo.box(Geo.material(Color(0.008, 0.008, 0.01), 1.0), Vector3(2.46, 1.0, 0.01), Vector3(0, -2.3, -0.012))
+	geo.box(dark, Vector3(2.46, 0.12, 0.05), Vector3(0, -1.86, 0.01), Vector3.ZERO, 0.015)
+	geo.box(slats, Vector3(2.4, 0.14, 0.06), Vector3(0, -2.3, 0.01), Vector3.ZERO, 0.02)
+	geo.box(Geo.material(Color(0.92, 0.92, 0.9), 0.5), Vector3(0.52, 0.11, 0.02), Vector3(0, -2.08, 0.02))
+	for x: float in [-1.0, 1.0]:
+		geo.box(red, Vector3(0.4, 0.09, 0.02), Vector3(x * 0.95, -2.3, 0.045))
+		geo.box(dark, Vector3(0.08, 0.4, 0.05), Vector3(x * 0.7, -2.1, -0.005))
+	geo.box(dark, Vector3(0.3, 0.05, 0.05), Vector3(0, -1.62, 0.02), Vector3.ZERO, 0.01)
+	geo.instance(_door, "Door").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_door.position = Vector3(0, 2.8, 0.0)
+	_door.visible = false
+	add_child(_door)
+
+
+## Zu, sobald er abfahren will; auf, wenn er rückwärts ans Tor setzt.
+func _move_door(delta: float) -> void:
+	var shut := state == State.LEAVING or state == State.RETURNING or (state == State.DOCKED and _wait > 0.0 and _wait < 2.5)
+	var wanted := 1.0 if shut else 0.0
+	if _closed == wanted:
+		return
+	_closed = move_toward(_closed, wanted, delta / 1.6)
+	_door.visible = _closed > 0.01
+	_door.scale.y = maxf(_closed, 0.01)
+
+
+func _lamp(parent: Node3D, color: Color, size: Vector2, spots: Array, turn := 0.0) -> MeshInstance3D:
+	var geo := Geo.new()
+	for at: Vector3 in spots:
+		geo.sheet(Geo.material(color, 0.4, 0.0, 2.5), size, at, Vector3(0, turn, 0))
+	var lamp := geo.instance(parent, "Lamp")
+	lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lamp.visible = false
+	return lamp
+
+
+## Wohin er gleich oder gerade abbiegt: 1 nach links, -1 nach rechts, 0 geradeaus.
+func turn_signal() -> int:
+	if state != State.LEAVING and state != State.RETURNING:
+		return 0
+	var front := _at + LENGTH - AXLES
+	var there := minf(front + SIGNAL, _way.get_baked_length() - 0.5)
+	var ahead := _way.sample_baked(there + 0.5) - _way.sample_baked(there)
+	var bend := (-global_basis.z).signed_angle_to(ahead, Vector3.UP)
+	return 0 if absf(bend) < 0.25 else int(signf(bend))
+
+
+func _show_lights(braking: bool, delta: float) -> void:
+	var docked := state == State.DOCKED
+	var reversing := state == State.REVERSING
+	# Kurz nachleuchten, sonst flackert es beim Dosieren der Bremse.
+	_lit = 0.25 if braking and not docked else _lit - delta
+	_brakes.visible = _lit > 0.0 and not docked
+	_backing.visible = reversing
+	var way := turn_signal()
+	_blink_time = _blink_time + delta if way != 0 or reversing else 0.0
+	var on := fmod(_blink_time, 0.8) < 0.45
+	for i in 2:
+		# Rückwärts blinken beide Seiten als Warnung.
+		var wanted := reversing or way == 1 - i * 2
+		for lamp: MeshInstance3D in _blinkers[i]:
+			lamp.visible = wanted and on
 
 
 func _add_body(parent: Node3D, box: Vector3, at: Vector3) -> void:
@@ -171,7 +267,10 @@ func load_up(pallet: Pallet) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_move_door(delta)
 	if state == State.DOCKED:
+		if _brakes.visible or _backing.visible:
+			_show_lights(false, delta)
 		if _wait > 0.0:
 			_wait -= delta
 			if _wait <= 0.0:
@@ -189,6 +288,7 @@ func _physics_process(delta: float) -> void:
 	wanted = minf(wanted, _give_way())
 	if _is_blocked(signf(left)):
 		wanted = 0.0
+	_show_lights(wanted < _speed - 0.02 or _speed < 0.1, delta)
 	_speed = move_toward(_speed, wanted, delta * (PUSH if wanted > _speed else PUSH * 2.5))
 	var before := _at
 	_at = move_toward(_at, _goal, _speed * delta)
@@ -618,6 +718,11 @@ func _trailer_details(geo: Geo, fine: Geo, x: float, back: float, dark: Material
 		geo.box(dark, Vector3(0.17, 0.03, 3.6), Vector3(x + side * 1.33, 0.99, back - 3.45))
 		geo.box(dark, Vector3(0.17, 0.6, 0.02), Vector3(x + side * 1.33, 0.55, back - 1.55))
 		geo.box(red, Vector3(0.03, 0.12, 0.2), Vector3(x + side * 1.41, 1.03, back - 0.25))
+		# Eckpfosten mit den Rückleuchten; was leuchtet, liegt als eigenes Teil davor
+		geo.box(dark, Vector3(0.15, 0.78, 0.03), Vector3(x + side * 1.33, 1.46, back + 0.008), Vector3.ZERO, 0.01)
+		geo.box(Geo.material(Color(0.42, 0.015, 0.012), 0.2), Vector3(0.11, 0.3, 0.012), Vector3(x + side * 1.33, 1.62, back + 0.026))
+		geo.box(Geo.material(Color(0.5, 0.2, 0.01), 0.2), Vector3(0.11, 0.14, 0.012), Vector3(x + side * 1.33, 1.37, back + 0.026))
+		geo.box(Geo.material(Color(0.6, 0.62, 0.65), 0.2), Vector3(0.11, 0.12, 0.012), Vector3(x + side * 1.33, 1.2, back + 0.026))
 
 
 ## Fernverkehrs-Zugmaschine, Front bei -Z. z ist ihr hinteres Ende.
