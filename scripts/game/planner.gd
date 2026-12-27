@@ -146,6 +146,11 @@ func _process(delta: float) -> void:
 		_ghost.visible = false
 		_mark_doomed(null)
 		return
+	# Im Laden gehören die Tasten dem Laden; das gewählte Werkzeug bleibt.
+	if _game.player.in_menu:
+		_ghost.visible = false
+		_mark_doomed(null)
+		return
 	var rig := _game.player.rig
 	rig.pan(Input.get_vector("move_left", "move_right", "move_forward", "move_back"), delta, _game.hall.floor_rect())
 	rig.plan_yaw += Input.get_axis("rotate_right", "interact") * 1.8 * delta
@@ -178,7 +183,7 @@ func _mark_doomed(rack: Rack) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_active() or tool == &"":
+	if not is_active() or tool == &"" or _game.player.in_menu:
 		return
 	if event.is_action_pressed("fork_up"):
 		_yaw = wrapf(_yaw + PI / 2, -PI, PI)

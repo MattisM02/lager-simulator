@@ -143,6 +143,8 @@ func _input(event: InputEvent) -> void:
 	elif _shop.is_open and event.is_action_pressed("ui_cancel"):
 		_shop.cancel()
 		get_viewport().set_input_as_handled()
+	elif _shop.is_open and _shop.take_key(event):
+		get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:

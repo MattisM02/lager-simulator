@@ -4,6 +4,10 @@ extends PanelContainer
 ## Der Preisknopf steht immer an derselben Stelle, auch gesperrt oder voll ausgebaut.
 
 signal wanted(id: StringName)
+## Der Preisknopf ist unten: Gedrückt halten kauft weiter.
+signal held(id: StringName)
+signal released
+signal hovered(id: StringName)
 
 enum State { NONE, OPEN, DEAR, LOCKED, MAXED }
 const GROUP_COLORS := {"Geschäft": Ui.ACCENT, "Selbst arbeiten": Color(0.45, 0.76, 1.0), "Personal": Color(0.78, 0.68, 1.0)}
@@ -45,6 +49,13 @@ class Pips extends Control:
 
 
 var id: StringName
+## Mit Maus oder Tasten angewählt.
+var chosen := false:
+	set(value):
+		if value != chosen:
+			chosen = value
+			add_theme_stylebox_override("panel", Ui.box(Ui.RAISED, Ui.RADIUS, 10, Ui.ACCENT if chosen else Ui.EDGE, 2 if chosen else 1))
+var _pulse: Tween
 var _state := State.NONE
 var _color: Color
 var _body: HBoxContainer
@@ -93,6 +104,9 @@ func _init(upgrade: StringName) -> void:
 	_price.add_theme_font_size_override("font_size", Ui.BODY)
 	_price.add_theme_font_override("font", Ui.font(Ui.BOLD))
 	_price.pressed.connect(func() -> void: wanted.emit(id))
+	_price.button_down.connect(func() -> void: held.emit(id))
+	_price.button_up.connect(released.emit)
+	mouse_entered.connect(func() -> void: hovered.emit(id))
 	bottom.add_child(_price)
 	_saved = Panel.new()
 	_saved.show_behind_parent = true
@@ -143,7 +157,10 @@ func refresh(progress: Progress, money: int) -> void:
 func celebrate() -> void:
 	pivot_offset = size / 2
 	_icon.pivot_offset = _icon.size / 2
+	if _pulse:
+		_pulse.kill()
 	var tween := create_tween().set_parallel()
+	_pulse = tween
 	tween.tween_property(self, "scale", Vector2(1.045, 1.045), 0.07).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tween.tween_property(self, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.07)
 	tween.tween_property(_icon, "scale", Vector2(1.4, 1.4), 0.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)

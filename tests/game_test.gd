@@ -1253,6 +1253,66 @@ func test_hud_many_orders_end_in_a_count() -> void:
 	check(hud._orders.cards().size() == 2 and not hud._orders._more.visible, "Karten bleiben nach dem Verladen stehen")
 
 
+func test_hud_shop_works_with_keys() -> void:
+	await _start()
+	var hud: Hud = _game.find_children("*", "Hud", true, false)[0]
+	_tap(KEY_TAB)
+	await physics_frames(90)
+	_game.money = 100000000
+	_game.progress.level = 50
+	hud.toggle_shop()
+	await physics_frames(5)
+	var focus := _player.rig.plan_focus
+	var yaw := _player.rig.plan_yaw
+	var first := hud._shop.chosen()
+	# Jede Karte ist mit den Tasten zu erreichen.
+	var seen := {first: true}
+	var queue: Array[StringName] = [first]
+	while not queue.is_empty():
+		var from: StringName = queue.pop_back()
+		for key: Key in [KEY_W, KEY_A, KEY_S, KEY_D]:
+			hud._shop.choose(from)
+			_tap(key)
+			await physics_frames(1)
+			var now := hud._shop.chosen()
+			if not seen.has(now):
+				seen[now] = true
+				queue.append(now)
+	check(seen.size() == Progress.UPGRADES.size(), "nur %d Karten mit Tasten erreichbar" % seen.size())
+	var id := &"auftraege"
+	hud._shop.choose(id)
+	var before := _game.progress.count(id)
+	_tap(KEY_E)
+	await physics_frames(40)
+	check(_game.progress.count(id) == before + 1, "E kauft %d statt einmal" % (_game.progress.count(id) - before))
+	_key(KEY_E, true)
+	await physics_frames(100)
+	_key(KEY_E, false)
+	await physics_frames(2)
+	var held := _game.progress.count(id)
+	check(held >= before + 4 or _game.progress.is_maxed(id), "Halten kauft nur %d" % (held - before - 1))
+	await physics_frames(40)
+	check(_game.progress.count(id) == held, "Kauft nach dem Loslassen weiter")
+	check(_player.rig.plan_focus.is_equal_approx(focus) and is_equal_approx(_player.rig.plan_yaw, yaw), "Karte bewegt sich hinter dem Laden")
+	# Dasselbe mit der Maus: kurz klicken kauft einmal, halten mehrmals, Loslassen kauft nichts dazu.
+	id = &"vertraege" if Progress.UPGRADES.has(&"vertraege") else Progress.UPGRADES.keys()[0]
+	var button: Button = hud._shop._cards[id]._price
+	before = _game.progress.count(id)
+	_click_at(button, true)
+	await physics_frames(3)
+	_click_at(button, false)
+	await physics_frames(3)
+	check(_game.progress.count(id) == before + 1, "Klick kauft %d statt einmal" % (_game.progress.count(id) - before))
+	_click_at(button, true)
+	await physics_frames(100)
+	held = _game.progress.count(id)
+	_click_at(button, false)
+	await physics_frames(40)
+	check(held >= before + 4, "Halten mit der Maus kauft nur %d" % (held - before - 1))
+	check(_game.progress.count(id) == held, "Loslassen kauft noch einmal")
+	hud.toggle_shop()
+
+
 func test_hud_shop_opens_buys_and_closes() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
@@ -1518,6 +1578,24 @@ func _frames(count: int) -> void:
 
 
 ## Ein Tastendruck, wie ihn auch die eingebauten Aktionen (Esc, Enter) erkennen.
+func _click_at(target: Control, pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_LEFT
+	event.pressed = pressed
+	event.position = target.get_global_rect().get_center()
+	event.global_position = event.position
+	target.get_viewport().push_input(event, true)
+
+
+func _key(key: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
 func _tap(key: Key) -> void:
 	for pressed: bool in [true, false]:
 		var event := InputEventKey.new()

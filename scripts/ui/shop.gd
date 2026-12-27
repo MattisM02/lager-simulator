@@ -8,6 +8,11 @@ signal closed
 ## Ein Preisknopf wurde gedrückt; `done` = das Geld hat gereicht.
 signal bought(done: bool)
 
+## Gedrückt halten: erst eine Pause, dann immer schneller.
+const HOLD_DELAY := 0.45
+const HOLD_SLOW := 0.2
+const HOLD_FAST := 0.07
+
 var is_open := false
 ## Hinter dem Startbild einmal zeichnen, ohne ihn zu öffnen.
 var warm := false:
@@ -24,6 +29,12 @@ var _groups: HBoxContainer
 var _move: MoveCard
 var _confirm: MoveConfirm
 var _shown := []
+var _chosen: StringName
+## Welcher Ausbau gerade gehalten wird, wie lange bis zum nächsten Kauf, und wie viele es schon waren.
+var _holding := &""
+var _wait := 0.0
+var _repeats := 0
+var _by_key := false
 
 
 func _init(game: Game) -> void:
@@ -53,6 +64,13 @@ func _init(game: Game) -> void:
 	_level = Ui.label(head, Ui.BODY, Ui.MUTED)
 	_level.size_flags_vertical = SIZE_SHRINK_END
 	Ui.spring(head)
+	var hint := Ui.row(head, 6)
+	hint.size_flags_vertical = SIZE_SHRINK_CENTER
+	Ui.key(hint, "WASD")
+	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Wählen"
+	Ui.key(hint, "E")
+	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Kaufen, halten für mehr"
+	Ui.spring(head)
 	var purse := Ui.row(Ui.panel(head, Ui.box(Ui.RAISED, 18, 7, Ui.EDGE)), 8)
 	purse.add_child(Glyph.new(&"muenze", 24))
 	_money = Ui.label(purse, Ui.TITLE, Ui.MONEY, Ui.BOLD)
@@ -77,7 +95,10 @@ func _init(game: Game) -> void:
 			columns[group] = Ui.column(_groups)
 			Ui.caption(columns[group], group, UpgradeCard.GROUP_COLORS.get(group, Ui.ACCENT))
 		var card := UpgradeCard.new(id)
-		card.wanted.connect(_buy)
+		card.wanted.connect(_click)
+		card.held.connect(_hold.bind(false))
+		card.released.connect(_let_go)
+		card.hovered.connect(choose)
 		columns[group].add_child(card)
 		_cards[id] = card
 	_confirm = MoveConfirm.new()
@@ -106,6 +127,8 @@ func open() -> void:
 	opened.emit()
 	visible = true
 	refresh()
+	if _chosen == &"":
+		choose(_cards.keys()[0])
 	_window.pivot_offset = _window.size / 2
 	var tween := _window.create_tween().set_parallel()
 	tween.tween_property(_window, "scale", Vector2.ONE, 0.16).from(Vector2(0.96, 0.96)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -122,6 +145,7 @@ func cancel() -> void:
 
 func close() -> void:
 	_ask_move(false)
+	_let_go()
 	is_open = false
 	visible = warm
 	closed.emit()
@@ -156,6 +180,85 @@ func _move_on() -> void:
 		close()
 	else:
 		_ask_move(false)
+
+
+func chosen() -> StringName:
+	return _chosen
+
+
+func choose(id: StringName) -> void:
+	_chosen = id
+	for card: UpgradeCard in _cards.values():
+		card.chosen = card.id == id
+
+
+## WASD oder Pfeile wählen eine Karte, E oder Enter kauft. Gibt zurück, ob die Taste gemeint war.
+func take_key(event: InputEvent) -> bool:
+	if not event is InputEventKey or _confirm.visible:
+		return false
+	var ways := {"move_left": Vector2.LEFT, "move_right": Vector2.RIGHT, "move_forward": Vector2.UP, "move_back": Vector2.DOWN,
+			"ui_left": Vector2.LEFT, "ui_right": Vector2.RIGHT, "ui_up": Vector2.UP, "ui_down": Vector2.DOWN}
+	for action: String in ways:
+		if event.is_action_pressed(action, true):
+			_step(ways[action])
+			return true
+	for action: String in ["interact", "ui_accept"]:
+		if event.is_action_pressed(action):
+			_buy(_chosen)
+			_hold(_chosen, true)
+			return true
+		if event.is_action_released(action) and _by_key:
+			_let_go()
+	return false
+
+
+func _step(way: Vector2) -> void:
+	var from: Vector2 = _cards[_chosen].get_global_rect().get_center()
+	var best := INF
+	var next := _chosen
+	for card: UpgradeCard in _cards.values():
+		var off := card.get_global_rect().get_center() - from
+		var along := off.dot(way)
+		var far := along + 3.0 * absf(off.dot(way.orthogonal()))
+		if along > 10.0 and far < best:
+			best = far
+			next = card.id
+	if next != _chosen:
+		_let_go()
+		choose(next)
+
+
+func _hold(id: StringName, by_key: bool) -> void:
+	choose(id)
+	_holding = id
+	_by_key = by_key
+	_wait = HOLD_DELAY
+	_repeats = 0
+
+
+func _let_go() -> void:
+	_holding = &""
+
+
+## Losgelassen: Wer beim Halten schon gekauft hat, kauft nicht noch einmal.
+func _click(id: StringName) -> void:
+	if _repeats == 0:
+		_buy(id)
+	_repeats = 0
+
+
+func _process(delta: float) -> void:
+	if _holding == &"":
+		return
+	# Reicht das Geld nicht mehr oder ist alles ausgebaut, hört es still auf.
+	if _cards[_holding].state() != UpgradeCard.State.OPEN:
+		_let_go()
+		return
+	_wait -= delta
+	if _wait <= 0.0:
+		_repeats += 1
+		_wait = maxf(HOLD_SLOW * pow(0.85, _repeats), HOLD_FAST)
+		_buy(_holding)
 
 
 func _buy(id: StringName) -> void:
