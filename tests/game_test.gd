@@ -1272,6 +1272,32 @@ func test_plan_staff_tags_avoid_rack_tags() -> void:
 	check(hits == 0, "%d Regalschilder verdeckt" % hits)
 
 
+func test_plan_shows_goods_by_colour_and_shortage() -> void:
+	await _start()
+	var rack := Rack.new()
+	_game.add_child(rack)
+	for i in 3:
+		var pallet := Pallet.create(&"zitronen" if i == 0 else &"aepfel", 4)
+		_game.add_child(pallet)
+		rack.put(pallet, i * 3)
+	var colors := rack.bar_colors()
+	check(colors.size() == rack.slots.size() and colors[0] == Goods.mark(&"aepfel") and colors[1] == colors[0]
+			and colors[2] == Goods.mark(&"zitronen") and colors[3] == Rack.FREE, "Balken: %s" % colors)
+	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
+	var tile: PlanBar.Tile = bar._goods[&"gurken"]
+	_game.orders.resize(1)
+	_game.orders[0].lines = {&"gurken": _game.stock()[&"gurken"] + 3}
+	bar.refresh()
+	check(tile._badge.text == "3 fehlen", "Kachel: %s" % tile._badge.text)
+	check(tile._badge.get_rect().position.x >= 0.0, "Hinweis ragt aus der Kachel")
+	_game.order_goods(&"gurken")
+	bar.refresh()
+	check(tile._badge.text == "kommt", "bestellt: %s" % tile._badge.text)
+	_game.orders[0].lines = {&"gurken": 1}
+	bar.refresh()
+	check(tile._badge.text.ends_with(" da"), "genug: %s" % tile._badge.text)
+
+
 func test_hud_gamepad_walks_looks_and_drives() -> void:
 	await _start()
 	var from := _player.global_position

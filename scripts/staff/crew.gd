@@ -237,7 +237,9 @@ func _spread_tags(delta: float) -> void:
 	var fixed: Array[Rect2] = []
 	for rack: Rack in get_tree().get_nodes_in_group("racks"):
 		if rack.tag.visible and not camera.is_position_behind(rack.tag.global_position):
-			fixed.append(tag_rect(rack.tag, camera))
+			var rect := tag_rect(rack.tag, camera)
+			rect.size.y *= 1.0 + Rack.BAR / tag_size(rack.tag).y
+			fixed.append(rect)
 	for item: Dictionary in shown:
 		var size: Vector2 = item.size
 		var home := Rect2(item.at - size / 2, size).grow_individual(4, 0, 4, 3)

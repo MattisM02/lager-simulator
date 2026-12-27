@@ -3,6 +3,8 @@ extends PanelContainer
 ## Werkzeugleiste der Planung: bauen, Fahrzeuge kaufen, Ware bestellen. Was zu teuer ist,
 ## sieht gedämpft aus, lässt sich aber anklicken - dann sagt das Spiel, was fehlt.
 
+## Bleibt nach allen Aufträgen weniger als eine halbe Palette übrig, wird die Ware knapp.
+const SCARCE := Game.DELIVERY_CRATES / 2
 const TILE := Vector2(124, 90)
 const HINTS := [["WASD", "Verschieben"], ["Q  E", "Drehen"], ["R", "Objekt drehen"],
 		["Rechtsklick", "Abbrechen"], ["Mausrad", "Zoom bis Luftbild"], ["Tab", "Zurück ins Lager"]]
@@ -46,9 +48,9 @@ class Tile extends Button:
 	func show_sub(text: String) -> void:
 		_sub.text = text
 
-	func show_badge(text: String, empty: bool) -> void:
+	func show_badge(text: String, color: Color) -> void:
 		_badge.text = text
-		_badge.add_theme_color_override("font_color", Ui.BAD if empty else Ui.MUTED)
+		_badge.add_theme_color_override("font_color", color)
 
 	## Zu teuer: roter Preis, blasses Bild.
 	func show_dear(dear: bool) -> void:
@@ -135,9 +137,24 @@ func refresh() -> void:
 		var tile: Tile = _goods[good]
 		tile.price = _game.delivery_price(good)
 		tile.show_sub(Ui.euro(tile.price))
-		tile.show_badge("%d da" % stock.get(good, 0), stock.get(good, 0) == 0)
+		_show_supply(tile, good, stock.get(good, 0) + _game.player.carried.count(good))
 	for tile: Tile in tiles():
 		tile.show_dear(_game.money < tile.price)
+
+
+## Vorrat gegen alle offenen Aufträge gerechnet: Was fehlt, steht rot da, was knapp wird, gelb.
+func _show_supply(tile: Tile, good: StringName, there: int) -> void:
+	var wanted := 0
+	for order in _game.orders:
+		wanted += order.lines.get(good, 0)
+	var left := there - wanted
+	if left < 0:
+		if _game.is_on_the_way(good):
+			tile.show_badge("kommt", Ui.ACCENT)
+		else:
+			tile.show_badge("%d fehlen" % -left, Ui.BAD)
+	else:
+		tile.show_badge("%d da" % there, Ui.BAD if there == 0 else Ui.ACCENT if left < SCARCE else Ui.MUTED)
 
 
 func _group(title: String) -> HBoxContainer:

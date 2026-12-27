@@ -7,6 +7,9 @@ const DEPTH := 1.1
 const LEVELS: Array[float] = [0.0, 2.0, 4.0]
 const PER_LEVEL := 3
 const PRICE := 450
+## Höhe des Farbbalkens unter dem Schild, mit Abstand.
+const BAR := 0.4
+const FREE := Color(0.42, 0.52, 0.72, 0.35)
 
 static var _mesh: ArrayMesh
 static var _mesh_site := -1
@@ -19,6 +22,9 @@ var slots: Array[Pallet] = []
 
 var _place := ""
 var tag: Label3D
+var _bar := MeshInstance3D.new()
+var _bar_look := ShaderMaterial.new()
+var _bar_shown := []
 ## In der Planung unter dem Mauszeiger: Das Schild zeigt dann den Inhalt.
 var hovered := false
 ## Das fertige Regal mit Schild, verborgen solange es auf- oder abgebaut wird.
@@ -174,6 +180,15 @@ func _ready() -> void:
 	tag.render_priority = 3
 	tag.outline_render_priority = 2
 	tag.visible = false
+	_bar_look.shader = load("res://assets/shaders/slot_bar.gdshader")
+	var quad := QuadMesh.new()
+	_bar.mesh = quad
+	_bar.material_override = _bar_look
+	_bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Der Shader dreht und verschiebt das Feld, die Sichtprüfung weiß davon nichts.
+	_bar.custom_aabb = AABB(Vector3(-3, -3, -3), Vector3(6, 6, 6))
+	# Unter dem Schild: verschwindet mit ihm, auch beim Abreißen.
+	tag.add_child(_bar)
 
 
 ## Platznummer und Belegung über dem Regal: 0 = aus, 1 = voll zu sehen.
@@ -190,6 +205,37 @@ func show_tag(amount: float, view_yaw: float) -> void:
 		tag.text += "\n" + summary()
 	tag.render_priority = 6 if hovered else 3
 	tag.outline_render_priority = 5 if hovered else 2
+	_show_bar(amount)
+
+
+## Je Platz ein Feld in der Farbe der Ware, gleiche nebeneinander, freie dunkel.
+func _show_bar(amount: float) -> void:
+	_bar_look.set_shader_parameter("amount", amount)
+	var colors := bar_colors()
+	var now := [colors, tag.text]
+	if now == _bar_shown:
+		return
+	_bar_shown = now
+	var size := Crew.tag_size(tag)
+	_bar_look.render_priority = tag.render_priority
+	_bar_look.set_shader_parameter("fields", colors)
+	_bar_look.set_shader_parameter("size", Vector2(maxf(size.x, 1.5), BAR - 0.06))
+	_bar_look.set_shader_parameter("drop", size.y / 2 + BAR / 2 - 0.06)
+
+
+func bar_colors() -> PackedColorArray:
+	var goods := Goods.CATALOG.keys()
+	var there := []
+	for pallet: Pallet in slots:
+		if pallet:
+			there.append(goods.find(pallet.crates.back()) if pallet.crates else goods.size())
+	there.sort()
+	var result := PackedColorArray()
+	for index: int in there:
+		result.append(Goods.mark(goods[index]) if index < goods.size() else Color(0.6, 0.6, 0.6))
+	while result.size() < slots.size():
+		result.append(FREE)
+	return result
 
 
 ## Was im Regal liegt, eine Zeile je Ware.
