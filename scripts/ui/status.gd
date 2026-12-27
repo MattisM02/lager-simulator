@@ -171,10 +171,10 @@ func wake() -> void:
 		_awake[card] = CALM
 
 
-## In der Ich-Ansicht blenden Stufe, Ziel und Laden aus, solange sich dort nichts tut. Nichts rückt nach.
-func fade(first_person: bool, delta: float) -> void:
+## Beim Laufen und Fahren blenden Stufe, Ziel und Laden aus, solange sich dort nichts tut. Nichts rückt nach.
+func fade(playing: bool, delta: float) -> void:
 	# Wer neu ist, behält sein erstes Ziel vor Augen.
-	if not first_person or warm or _game.progress.goal == 0:
+	if not playing or warm or _game.progress.goal == 0:
 		wake()
 	for card in _awake:
 		_awake[card] = maxf(_awake[card] - delta, 0.0)

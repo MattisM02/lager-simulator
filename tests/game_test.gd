@@ -3111,7 +3111,7 @@ func test_plan_keys_fold_when_known() -> void:
 	check(bar._short.visible, "Übung in der Planung zählt nicht")
 
 
-func test_hud_calms_down_in_first_person() -> void:
+func test_hud_calms_down_while_playing() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
 	var status := hud._status
@@ -3140,7 +3140,10 @@ func test_hud_calms_down_in_first_person() -> void:
 	status.fade(true, 1.0)
 	_player.rig.zoom_target = CameraRig.THIRD
 	await _frames(60)
-	check(alphas.call() == [1.0, 1.0, 1.0] and status._hint.modulate.a == 0.0, "dritte Person ohne Karten: %s" % [alphas.call()])
+	check(not _player.rig.is_first_person() and alphas.call() == [0.0, 0.0, 0.0], "dritte Person unruhig: %s" % [alphas.call()])
+	_player.rig.zoom_target = CameraRig.PLAN
+	await _frames(60)
+	check(alphas.call() == [1.0, 1.0, 1.0] and status._hint.modulate.a == 0.0, "Planung ohne Karten: %s" % [alphas.call()])
 	# Der erste Auftrag bleibt für Neue immer sichtbar.
 	_game.progress.goal = 0
 	status.fade(true, StatusColumn.CALM * 2.0)

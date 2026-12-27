@@ -185,7 +185,7 @@ func _process(delta: float) -> void:
 		_shop.warm = _game.warm_up
 		_status.warm = _game.warm_up
 	_status.tick(delta, _game.money - _held)
-	_status.fade(player.rig.is_first_person() and not menu, delta)
+	_status.fade(not planning and not menu, delta)
 	_show_prompt("" if planning or menu else player.prompt())
 	_plan.visible = planning or _game.warm_up
 	_ring.visible = not planning and not menu
