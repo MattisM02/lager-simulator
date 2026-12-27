@@ -41,8 +41,17 @@ static func model() -> ArrayMesh:
 				geo.box(blue, Vector3(LENGTH, 0.11, 0.05), Vector3(0, level - 0.055, z), Vector3.ZERO, 0.008)
 				for end: float in [-1.0, 1.0]:
 					geo.box(orange, Vector3(0.05, 0.2, 0.07), Vector3(end * (LENGTH / 2 - 0.06), level - 0.07, z), Vector3.ZERO, 0.006)
+			# Platzetiketten auf dem Holm; das mittlere weicht unten dem Regalschild aus.
+			for side: float in [-1.0, 1.0]:
+				for x: float in [-0.9, 0.4, 0.9]:
+					geo.sheet(Geo.paper(true), Vector2(0.11, 0.075), Vector3(x, level - 0.055, side * 0.527),
+							Vector3(0, 0 if side > 0 else 180, 0))
 			for i in 6:
 				geo.box(steel, Vector3(0.05, 0.03, 1.0), Vector3(-1.2 + i * 0.48, level - 0.016, 0))
+		# Traglastschild an beiden Stirnseiten
+		for side: float in [-1.0, 1.0]:
+			geo.box(yellow, Vector3(0.012, 0.5, 0.36), Vector3(side * 1.45, 1.75, 0), Vector3.ZERO, 0.004)
+			geo.sheet(Geo.paper(false), Vector2(0.3, 0.42), Vector3(side * 1.458, 1.75, 0), Vector3(0, side * 90, 0))
 		_mesh = geo.mesh()
 	return _mesh
 

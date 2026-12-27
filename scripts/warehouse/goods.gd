@@ -10,6 +10,7 @@ const CATALOG := {
 const CRATE_SIZE := Vector3(0.39, 0.24, 0.59)
 
 static var _meshes := {}
+static var _black: StandardMaterial3D
 
 
 static func title(good: StringName) -> String:
@@ -20,7 +21,7 @@ static func title(good: StringName) -> String:
 static func crate_mesh(good: StringName) -> ArrayMesh:
 	if _meshes.has(good):
 		return _meshes[good]
-	var black := Geo.material(Color(0.035, 0.037, 0.042), 0.5)
+	var black := _plastic()
 	var label := Geo.paper(true)
 	var fruit := _fruit_material(good) if good else null
 	var stem := Geo.material(Color(0.2, 0.13, 0.05), 0.9)
@@ -63,7 +64,7 @@ static func far_crate_mesh(good: StringName) -> ArrayMesh:
 	var key := "fern_" + good
 	if _meshes.has(key):
 		return _meshes[key]
-	var black := Geo.material(Color(0.035, 0.037, 0.042), 0.5)
+	var black := _plastic()
 	var s := CRATE_SIZE
 	var geo := Geo.new()
 	for side: float in [-1.0, 1.0]:
@@ -81,6 +82,16 @@ static func far_crate_mesh(good: StringName) -> ArrayMesh:
 				geo.sphere(fruit, 0.046, Vector3(-0.129 + x * 0.086, 0.181, -0.215 + z * 0.086), Vector3.ONE, 5)
 	_meshes[key] = geo.mesh()
 	return _meshes[key]
+
+
+## Kistenkunststoff; die Farbe der einzelnen Kiste kommt aus dem MultiMesh dazu.
+static func _plastic() -> StandardMaterial3D:
+	if _black == null:
+		_black = StandardMaterial3D.new()
+		_black.albedo_color = Color(0.035, 0.037, 0.042)
+		_black.roughness = 0.5
+		_black.vertex_color_use_as_albedo = true
+	return _black
 
 
 static func _fruit_material(good: StringName) -> ShaderMaterial:

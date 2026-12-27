@@ -199,8 +199,10 @@ func test_film_comes_off_with_the_first_crate() -> void:
 	var pallet := Pallet.create(&"aepfel", Pallet.MAX_CRATES)
 	_game.add_child(pallet)
 	check(pallet._film.visible, "volle Palette ohne Folie")
+	check(pallet._slip.visible and pallet._slip.mesh == Pallet.slip_mesh(&"aepfel"), "Palettenschein fehlt oder zeigt falsche Ware")
 	pallet.take_crate()
 	check(not pallet._film.visible, "Folie bleibt nach dem Anbrechen")
+	check(not pallet._slip.visible, "Palettenschein schwebt ohne Folie")
 
 
 func test_hands_and_feet_stay_on_the_controls() -> void:
