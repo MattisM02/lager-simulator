@@ -22,7 +22,11 @@ var _floor := MeshInstance3D.new()
 var _hologram := ShaderMaterial.new()
 var _marking := ShaderMaterial.new()
 var _doom := ShaderMaterial.new()
-## Regal, das ein Klick mit dem Abrisswerkzeug träfe.
+## Regal unter der Maus, ohne Werkzeug.
+var _glow := ShaderMaterial.new()
+var _hovered: Rack
+var _look: Material
+## Regal, das gerade eingefärbt ist: ein Klick risse es ab, oder die Maus zeigt darauf.
 var _doomed: Rack
 
 @onready var _game: Game = get_parent()
@@ -38,6 +42,8 @@ func _ready() -> void:
 	_hologram.set_shader_parameter("strength", 0.42)
 	_doom.shader = _hologram.shader
 	_doom.set_shader_parameter("tint", BAD)
+	_glow.shader = _hologram.shader
+	_glow.set_shader_parameter("tint", Color(0.3, 0.65, 1.0))
 	_marking.shader = load("res://assets/shaders/placement.gdshader")
 	_marking.set_shader_parameter("grid", GRID)
 	var plane := PlaneMesh.new()
@@ -172,16 +178,40 @@ func _process(delta: float) -> void:
 		_hologram.set_shader_parameter("tint", tint)
 		_marking.set_shader_parameter("tint", tint)
 		_marking.set_shader_parameter("turn", _shown_yaw)
-	_mark_doomed(rack_at(mouse_on_floor()) if tool == &"abriss" else null)
+	if tool == &"" and rig.aerial() < 0.1:
+		# In Augenhöhe der Regale gemessen, sonst träfe man von schräg oben das Regal dahinter.
+		hover(rack_at(mouse_on_floor(2.0)) if get_viewport().gui_get_hovered_control() == null else null)
+	else:
+		_mark_doomed(rack_at(mouse_on_floor()) if tool == &"abriss" else null)
+
+
+## Ohne Werkzeug zeigt das Regal unter der Maus, was darin liegt.
+func hover(rack: Rack) -> void:
+	_set_hovered(rack)
+	_mark(rack, _glow)
+
+
+func _set_hovered(rack: Rack) -> void:
+	if is_instance_valid(_hovered):
+		_hovered.hovered = false
+	_hovered = rack
+	if rack:
+		rack.hovered = true
 
 
 func _mark_doomed(rack: Rack) -> void:
-	if rack == _doomed:
+	_set_hovered(null)
+	_mark(rack, _doom)
+
+
+func _mark(rack: Rack, look: Material) -> void:
+	if rack == _doomed and look == _look:
 		return
+	_look = look
 	for each: Variant in [_doomed, rack]:
 		if is_instance_valid(each):
 			for part: MeshInstance3D in (each as Rack).find_children("*", "MeshInstance3D", true, false):
-				part.material_overlay = _doom if each == rack else null
+				part.material_overlay = look if each == rack else null
 	_doomed = rack
 
 
@@ -201,10 +231,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			tool = &""
 
 
-func mouse_on_floor() -> Vector3:
+func mouse_on_floor(height := 0.0) -> Vector3:
 	var camera := get_viewport().get_camera_3d()
 	var mouse := get_viewport().get_mouse_position()
-	var hit: Variant = Plane(Vector3.UP, 0.0).intersects_ray(camera.project_ray_origin(mouse), camera.project_ray_normal(mouse))
+	var hit: Variant = Plane(Vector3.UP, height).intersects_ray(camera.project_ray_origin(mouse), camera.project_ray_normal(mouse))
 	return hit if hit != null else Vector3(1000, 0, 0)
 
 

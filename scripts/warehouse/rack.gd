@@ -18,7 +18,9 @@ static var counter := 0
 var slots: Array[Pallet] = []
 
 var _place := ""
-var _tag: Label3D
+var tag: Label3D
+## In der Planung unter dem Mauszeiger: Das Schild zeigt dann den Inhalt.
+var hovered := false
 ## Das fertige Regal mit Schild, verborgen solange es auf- oder abgebaut wird.
 var _finished: Array[VisualInstance3D] = []
 
@@ -114,7 +116,7 @@ func dismantle() -> void:
 	remove_from_group("racks")
 	collision_layer = 0
 	var parts := _show_parts()
-	_tag.hide()
+	tag.hide()
 	var tween := create_tween().set_parallel()
 	for i in parts.size():
 		var target := -5.7 if i == 0 else 2.2
@@ -163,27 +165,46 @@ func _ready() -> void:
 		if part is VisualInstance3D:
 			_finished.append(part)
 	# Schwebt nur in der Planung über dem Regal und schaut immer zur Kamera.
-	_tag = Geo.sign_text(self, "", Vector3(0, 6.1, 0), 0.53, Color.WHITE)
-	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_tag.no_depth_test = true
-	_tag.name = "Tag"
-	_tag.outline_size = 30
-	_tag.outline_modulate = Color(0.03, 0.12, 0.34)
-	_tag.render_priority = 3
-	_tag.outline_render_priority = 2
-	_tag.visible = false
+	tag = Geo.sign_text(self, "", Vector3(0, 6.1, 0), 0.53, Color.WHITE)
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.no_depth_test = true
+	tag.name = "Tag"
+	tag.outline_size = 30
+	tag.outline_modulate = Color(0.03, 0.12, 0.34)
+	tag.render_priority = 3
+	tag.outline_render_priority = 2
+	tag.visible = false
 
 
 ## Platznummer und Belegung über dem Regal: 0 = aus, 1 = voll zu sehen.
 ## Von der schmalen Seite gesehen zweizeilig, sonst liefen Regale Rücken an Rücken ineinander.
 func show_tag(amount: float, view_yaw: float) -> void:
-	_tag.visible = amount > 0.01
-	if not _tag.visible:
+	tag.visible = amount > 0.01
+	if not tag.visible:
 		return
-	_tag.transparency = 1.0 - amount
+	tag.transparency = 1.0 - amount
 	var free := slots.count(null)
 	var sideways := absf(sin(view_yaw - global_rotation.y)) > 0.7
-	_tag.text = "%s%s%d/%d" % [_place.right(3), "\n" if sideways else "  ", slots.size() - free, slots.size()]
+	tag.text = "%s%s%d/%d" % [_place.right(3), "\n" if sideways else "  ", slots.size() - free, slots.size()]
+	if hovered:
+		tag.text += "\n" + summary()
+	tag.render_priority = 6 if hovered else 3
+	tag.outline_render_priority = 5 if hovered else 2
+
+
+## Was im Regal liegt, eine Zeile je Ware.
+func summary() -> String:
+	var there := {}
+	for pallet: Pallet in slots:
+		if pallet:
+			var contents := pallet.contents()
+			for good: StringName in contents:
+				there[good] = there.get(good, 0) + contents[good]
+	var lines: PackedStringArray = []
+	for good: StringName in Goods.CATALOG:
+		if there.has(good):
+			lines.append("%d× %s" % [there[good], Goods.title(good)])
+	return "\n".join(lines) if lines else "leer"
 
 
 func slot_transform(index: int) -> Transform3D:

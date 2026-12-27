@@ -194,6 +194,26 @@ static func tag_size(tag: Label3D) -> Vector2:
 	return font.get_multiline_string_size(tag.text, HORIZONTAL_ALIGNMENT_CENTER, -1, tag.font_size) * tag.pixel_size
 
 
+## Wo ein Schild ohne Verschiebung im Bild steht.
+static func tag_rect(tag: Label3D, camera: Camera3D) -> Rect2:
+	var depth := -(camera.global_transform.affine_inverse() * tag.global_position).z
+	var size := tag_size(tag) * camera.get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(camera.fov) / 2.0) * depth)
+	return Rect2(camera.unproject_position(tag.global_position) - size / 2, size)
+
+
+## Rückt so weit nach oben, bis nichts mehr im Weg ist.
+static func _free_place(from: Rect2, taken: Array[Rect2]) -> Rect2:
+	var rect := from
+	for round in taken.size():
+		var before := rect.position.y
+		for other in taken:
+			if rect.intersects(other):
+				rect.position.y = other.position.y - rect.size.y - 1.0
+		if rect.position.y == before:
+			break
+	return rect
+
+
 ## Schilder, die sich im Bild überdecken, rücken nach oben, bis alle lesbar sind.
 func _spread_tags(delta: float) -> void:
 	var camera := _game.player.rig.camera
@@ -209,16 +229,22 @@ func _spread_tags(delta: float) -> void:
 			tag.pixel_size = maxf(0.42, camera.get_viewport().get_visible_rect().size.y / 45.0 / scale_px) / tag.font_size
 			shown.append({"tag": tag, "at": camera.unproject_position(tag.global_position), "size": tag_size(tag) * scale_px,
 					"scale": scale_px})
-	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.y > b.at.y)
+	# Wessen Schild schon oben hängt, bleibt oben: Sonst tauschten zwei, die gleichauf gehen, ständig.
+	for item: Dictionary in shown:
+		item.rank = item.at.y - item.tag.offset.y * item.tag.pixel_size * item.scale
+	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank > b.rank)
 	var placed: Array[Rect2] = []
+	var fixed: Array[Rect2] = []
+	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+		if rack.tag.visible and not camera.is_position_behind(rack.tag.global_position):
+			fixed.append(tag_rect(rack.tag, camera))
 	for item: Dictionary in shown:
 		var size: Vector2 = item.size
-		var rect := Rect2(item.at - size / 2, size)
-		# Die schon gesetzten liegen von unten nach oben, ein Durchgang reicht je Stapel.
-		for round in placed.size():
-			for other in placed:
-				if rect.intersects(other):
-					rect.position.y = other.position.y - size.y - 2.0
+		var home := Rect2(item.at - size / 2, size).grow_individual(4, 0, 4, 3)
+		var rect := _free_place(home, placed + fixed)
+		# Zwischen vielen Regalen fände man das Schild weit oben nicht wieder: dann lieber darüber.
+		if home.position.y - rect.position.y > size.y * 7.0:
+			rect = _free_place(home, placed)
 		placed.append(rect)
-		var wanted: float = (item.at.y - size.y / 2 - rect.position.y) / item.scale / item.tag.pixel_size
+		var wanted: float = (home.position.y - rect.position.y) / item.scale / item.tag.pixel_size
 		item.tag.offset.y = lerpf(item.tag.offset.y, wanted, 1.0 - exp(-12.0 * delta))

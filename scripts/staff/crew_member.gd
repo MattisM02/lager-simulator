@@ -142,4 +142,4 @@ func show_tag(amount: float) -> void:
 	tag.visible = amount > 0.01 and not is_resting()
 	if tag.visible:
 		tag.transparency = 1.0 - amount
-		tag.text = "%s\n#%d · %d %%" % [nickname, order.number, roundi(order.work * 100.0)] if order else "%s\ngeht in Pause" % nickname
+		tag.text = "%s %d %%" % [nickname, roundi(order.work * 100.0)] if order else "%s: Pause" % nickname

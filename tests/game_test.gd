@@ -1221,6 +1221,52 @@ func test_whole_express_gate_opens_and_pays_more() -> void:
 	check(_game.orders.is_empty() and truck.loads == 1, "Auftrag am Express-Tor wird nicht verladen")
 
 
+func test_plan_rack_under_the_mouse_shows_its_goods() -> void:
+	await _start()
+	var planner: Planner = _game.get_node("Planner")
+	_tap(KEY_TAB)
+	await physics_frames(90)
+	planner.set_process(false)
+	var racks := get_tree().get_nodes_in_group("racks")
+	planner.hover(racks[0])
+	await physics_frames(3)
+	check("20× " in racks[0].tag.text, "Inhalt fehlt: %s" % racks[0].tag.text)
+	planner.hover(racks[1])
+	await physics_frames(3)
+	check(not "×" in racks[0].tag.text and "×" in racks[1].tag.text, "Das falsche Regal zeigt seinen Inhalt")
+	planner.set_process(true)
+	planner.select(&"abriss")
+	await physics_frames(3)
+	check(not racks[1].hovered, "Inhalt bleibt mit Werkzeug stehen")
+
+
+func test_plan_staff_tags_avoid_rack_tags() -> void:
+	await _start()
+	var crew: Crew = _game.get_children().filter(func(node: Node) -> bool: return node is Crew)[0]
+	_game.progress.owned[&"personal"] = 4
+	_tap(KEY_TAB)
+	await physics_frames(90)
+	var camera := _player.rig.camera
+	crew.set_process(false)
+	var racks := get_tree().get_nodes_in_group("racks")
+	for i in crew.members().size():
+		var member := crew.members()[i]
+		member.order = _game.orders[0]
+		member.global_position = racks[i].tag.global_position - Vector3(0, 2.35, 0)
+		member.tag.text = "%s\n#1 · 50 %%" % member.nickname
+		member.tag.show()
+	for i in 120:
+		crew._spread_tags(1.0 / 60.0)
+	var hits := 0
+	for member in crew.members():
+		var mine := Crew.tag_rect(member.tag, camera)
+		mine.position.y -= member.tag.offset.y * mine.size.y / Crew.tag_size(member.tag).y * member.tag.pixel_size
+		for rack: Rack in racks:
+			if mine.grow(-1.0).intersects(Crew.tag_rect(rack.tag, camera)):
+				hits += 1
+	check(hits == 0, "%d Regalschilder verdeckt" % hits)
+
+
 func test_plan_vehicle_comes_in_a_crate() -> void:
 	await _start()
 	var planner: Planner = _game.get_node("Planner")
