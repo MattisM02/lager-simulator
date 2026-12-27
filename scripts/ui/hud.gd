@@ -34,7 +34,9 @@ func _ready() -> void:
 	add_child(root)
 
 	for good: StringName in Goods.CATALOG:
-		_pictures[good] = _picture(good)
+		var crate := MeshInstance3D.new()
+		crate.mesh = Goods.crate_mesh(good)
+		_pictures[good] = _picture([crate], Vector3(0.7, 1.1, 0.9))
 	_money = _label(_panel(root, Control.PRESET_TOP_LEFT, Rect2(16, 16, 200, 48)), 24)
 	_orders = RichTextLabel.new()
 	_orders.bbcode_enabled = true
@@ -140,8 +142,8 @@ func _show_orders() -> void:
 		_orders.append_text("\nAlles verladen.")
 
 
-## Bild der vollen Kiste vom echten Modell, einmal gerendert.
-func _picture(good: StringName) -> Texture2D:
+## Bild der echten Modelle für Knöpfe und Listen, einmal gerendert.
+func _picture(parts: Array[MeshInstance3D], from := Vector3(0.7, 1.0, 0.9)) -> Texture2D:
 	var studio := SubViewport.new()
 	studio.size = Vector2i(128, 128)
 	studio.own_world_3d = true
@@ -149,9 +151,6 @@ func _picture(good: StringName) -> Texture2D:
 	studio.msaa_3d = Viewport.MSAA_4X
 	studio.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(studio)
-	var crate := MeshInstance3D.new()
-	crate.mesh = Goods.crate_mesh(good)
-	studio.add_child(crate)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-60, 30, 0)
 	light.light_energy = 1.6
@@ -163,10 +162,62 @@ func _picture(good: StringName) -> Texture2D:
 	var camera := Camera3D.new()
 	camera.environment = air
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = 0.72
 	studio.add_child(camera)
-	camera.look_at_from_position(Vector3(0.7, 1.3, 0.9), Vector3(0, Goods.CRATE_SIZE.y / 2, 0))
+	# Die Kamera rückt so, dass das Modell das Bild gerade füllt.
+	var view := Basis.looking_at(-from)
+	var frame := AABB()
+	for part in parts:
+		studio.add_child(part)
+		var box := Transform3D(view.inverse(), Vector3.ZERO) * part.transform * part.get_aabb()
+		frame = box if part == parts[0] else frame.merge(box)
+	camera.size = maxf(frame.size.x, frame.size.y) * 1.04
+	camera.transform = Transform3D(view, view * (frame.get_center() + Vector3.BACK * (frame.size.z / 2 + 1.0)))
 	return studio.get_texture()
+
+
+## Regal mit kräftigen Balken: Die echten wären auf dem Knopf dünner als ein Bildpunkt.
+func _rack_model(posts: Color, beams: Color) -> Array[MeshInstance3D]:
+	var post := Geo.material(posts, 0.6)
+	var beam := Geo.material(beams, 0.6)
+	var geo := Geo.new()
+	for x: float in [-1.4, 1.4]:
+		for z: float in [-0.6, 0.6]:
+			geo.box(post, Vector3(0.24, 3.4, 0.24), Vector3(x, 1.7, z))
+		for y: float in [0.5, 1.7, 2.9]:
+			geo.box(post, Vector3(0.12, 0.12, 1.2), Vector3(x, y, 0))
+	for y: float in [1.1, 2.4]:
+		for z: float in [-0.6, 0.6]:
+			geo.box(beam, Vector3(2.8, 0.24, 0.16), Vector3(0, y, z))
+		geo.box(Geo.material(Color(0.6, 0.45, 0.28), 0.9), Vector3(2.6, 0.08, 1.1), Vector3(0, y + 0.12, 0))
+	var part := MeshInstance3D.new()
+	part.mesh = geo.mesh()
+	return [part]
+
+
+## Kleine Halle, an die ein neues Stück angebaut wird.
+func _hall_model() -> Array[MeshInstance3D]:
+	var wall := Geo.material(Color(0.85, 0.86, 0.87), 0.7)
+	var stripe := Geo.material(Color(0.02, 0.07, 0.4), 0.6)
+	var added := Geo.material(ACCENT, 0.6)
+	var geo := Geo.new()
+	geo.box(Geo.material(Color(0.45, 0.45, 0.45), 0.9), Vector3(4.8, 0.1, 3.0), Vector3(0, 0, -0.5))
+	geo.box(added, Vector3(4.8, 0.1, 1.5), Vector3(0, 0, 1.85))
+	for mat: Material in [wall, added]:
+		var length := 3.0 if mat == wall else 1.5
+		var middle := -0.5 if mat == wall else 1.85
+		for side: float in [-1.0, 1.0]:
+			geo.box(mat, Vector3(0.15, 1.3, length), Vector3(side * 2.4, 0.65, middle))
+	geo.box(wall, Vector3(4.95, 1.3, 0.15), Vector3(0, 0.65, -2.0))
+	geo.box(stripe, Vector3(4.6, 0.25, 0.02), Vector3(0, 0.45, -1.9))
+	var part := MeshInstance3D.new()
+	part.mesh = geo.mesh()
+	return [part]
+
+
+func _set_picture(button: Button, picture: Texture2D) -> void:
+	button.icon = picture
+	button.expand_icon = true
+	button.add_theme_constant_override("icon_max_width", 44)
 
 
 func _show_prompt(text: String) -> void:
@@ -244,8 +295,12 @@ func _build_plan(root: Control) -> void:
 	for item: StringName in Planner.ITEMS:
 		var data: Dictionary = Planner.ITEMS[item]
 		_tools[item] = _button(row, "%s\n%s €" % [data.name, _thousands(data.price)], planner.select.bind(item), true)
+		_set_picture(_tools[item], _picture(
+				_rack_model(Color(0.08, 0.22, 0.85), Color(1.0, 0.35, 0.05)) if item == &"regal" else planner.model(item), Vector3(0.9, 0.5, -0.8)))
 	_tools[&"abriss"] = _button(row, "Regal abreißen\nhalber Preis zurück", planner.select.bind(&"abriss"), true)
-	_button(row, "Halle +10 m\n%s €" % _thousands(Game.EXTENSION_PRICE), _game.extend_hall)
+	_set_picture(_tools[&"abriss"], _picture(_rack_model(Color(0.9, 0.1, 0.06), Color(0.9, 0.1, 0.06)), Vector3(0.9, 0.5, -0.8)))
+	_set_picture(_button(row, "Halle +10 m\n%s €" % _thousands(Game.EXTENSION_PRICE), _game.extend_hall),
+			_picture(_hall_model(), Vector3(0.5, 0.9, 0.9)))
 	var order_row := HBoxContainer.new()
 	order_row.add_theme_constant_override("separation", 8)
 	rows.add_child(order_row)
@@ -254,9 +309,7 @@ func _build_plan(root: Control) -> void:
 	caption.custom_minimum_size.x = 232
 	for good: StringName in Goods.CATALOG:
 		var button := _button(order_row, "", _game.order_goods.bind(good))
-		button.icon = _pictures[good]
-		button.expand_icon = true
-		button.add_theme_constant_override("icon_max_width", 44)
+		_set_picture(button, _pictures[good])
 		_goods[good] = button
 
 

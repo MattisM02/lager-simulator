@@ -57,32 +57,44 @@ func select(item: StringName) -> void:
 	for old in _ghost.get_children():
 		if old != _floor:
 			old.free()
-	if tool == &"regal":
-		_show_model(Rack.model(), Transform3D.IDENTITY)
-	else:
-		# Fahrzeug nur kurz bauen und seine Netze übernehmen, damit nichts davon mitfährt.
-		var vehicle := _new_vehicle(tool)
-		vehicle.process_mode = Node.PROCESS_MODE_DISABLED
-		_ghost.add_child(vehicle)
-		var back := vehicle.global_transform.affine_inverse()
-		for part: MeshInstance3D in vehicle.find_children("*", "MeshInstance3D", true, false):
-			if part.is_visible_in_tree() and part.name != &"Shade":
-				_show_model(part.mesh, back * part.global_transform)
-				for i in part.mesh.get_surface_count():
-					(_ghost.get_child(-1) as MeshInstance3D).set_surface_override_material(i, part.get_active_material(i))
-		vehicle.free()
+	for part in model(tool):
+		part.material_overlay = _hologram
+		_ghost.add_child(part)
 	var size: Vector3 = ITEMS[tool].size
 	_marking.set_shader_parameter("footprint", Vector2(size.x, size.z))
 	_marking.set_shader_parameter("arrow", tool != &"regal")
 
 
-func _show_model(mesh: Mesh, at: Transform3D) -> void:
+## Die Netze eines Dings aus ITEMS ohne alles, was daran lebt: für die Bauvorschau und die Knöpfe.
+func model(item: StringName) -> Array[MeshInstance3D]:
+	var parts: Array[MeshInstance3D] = []
+	if item == &"regal":
+		parts.append(_part(Rack.model(), Transform3D.IDENTITY))
+		return parts
+	# Fahrzeug nur kurz bauen und seine Netze übernehmen, damit nichts davon mitfährt.
+	var vehicle := _new_vehicle(item)
+	vehicle.process_mode = Node.PROCESS_MODE_DISABLED
+	_ghost.add_child(vehicle)
+	var back := vehicle.global_transform.affine_inverse()
+	var shown := _ghost.visible
+	_ghost.visible = true
+	for source: MeshInstance3D in vehicle.find_children("*", "MeshInstance3D", true, false):
+		if source.is_visible_in_tree() and source.name != &"Shade":
+			var part := _part(source.mesh, back * source.global_transform)
+			for i in source.mesh.get_surface_count():
+				part.set_surface_override_material(i, source.get_active_material(i))
+			parts.append(part)
+	_ghost.visible = shown
+	vehicle.free()
+	return parts
+
+
+func _part(mesh: Mesh, at: Transform3D) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.mesh = mesh
 	part.transform = at
-	part.material_overlay = _hologram
 	part.layers = Layers.INDOOR
-	_ghost.add_child(part)
+	return part
 
 
 func _new_vehicle(item: StringName) -> Vehicle:
