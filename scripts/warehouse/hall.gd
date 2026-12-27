@@ -732,6 +732,8 @@ func _truck(geo: Geo, x: float, color: Color) -> void:
 	var light := Geo.material(Color(1.0, 0.96, 0.88), 0.2, 0.0, 0.8)
 	var back := NORTH - 0.55
 	var middle := back - 5.5
+	# Kleinteile: ohne Schatten und nur aus der Nähe
+	var fine := Geo.new()
 	geo.box(wood, Vector3(2.46, 0.04, 11), Vector3(x, 0.0, middle))
 	for side: float in [-1.0, 1.0]:
 		geo.box(inside, Vector3(0.03, 2.8, 11), Vector3(x + side * 1.22, 1.4, middle))
@@ -739,7 +741,7 @@ func _truck(geo: Geo, x: float, color: Color) -> void:
 		for i in 13:
 			geo.box(strap, Vector3(0.012, 1.66, 0.035), Vector3(x + side * 1.414, 1.97, back - 0.5 - i * 0.83))
 		for i in 3:
-			_wheel(geo, Vector3(x + side * 1.33, 0.48, back - 2.2 - i * 1.25), 0.48, 0.2, side, tire, chrome, dark, true)
+			_wheel(geo, fine, Vector3(x + side * 1.33, 0.48, back - 2.2 - i * 1.25), 0.48, 0.2, side, tire, chrome, dark, true)
 		# Torabdichtung
 		geo.box(dark, Vector3(0.35, 3.3, 0.5), Vector3(x + side * 1.42, 1.65, back + 0.16), Vector3.ZERO, 0.08)
 	geo.box(dark, Vector3(3.1, 0.4, 0.5), Vector3(x, 3.1, back + 0.16), Vector3.ZERO, 0.08)
@@ -753,9 +755,10 @@ func _truck(geo: Geo, x: float, color: Color) -> void:
 		geo.box(dark, Vector3(1.5, 0.05, 0.02), Vector3(x, 2.2 + i * 0.075, back - 11.465))
 	geo.box(dark, Vector3(1.7, 0.02, 0.02), Vector3(x, 1.95, back - 11.46))
 	geo.box(light, Vector3(0.08, 0.03, 5), Vector3(x, 2.8, middle))
-	_cargo_space(geo, x, back, dark, chrome)
-	_trailer_details(geo, x, back, dark, chrome)
-	_tractor(geo, x, back - 11.4, cab, dark, tire, glass, chrome, light)
+	geo.box(Geo.material(Color(0.7, 0.71, 0.7), 0.7), Vector3(2.44, 0.012, 10.95), Vector3(x, 2.815, middle))
+	_cargo_space(fine, x, back, dark, chrome)
+	_trailer_details(geo, fine, x, back, dark, chrome)
+	_tractor(geo, fine, x, back - 11.4, cab, dark, tire, glass, chrome, light)
 	# Zierstreifen in der Firmenfarbe
 	var accent := Geo.material(Color(0.12, 0.2, 0.32) if color.s < 0.1 else Color(0.85, 0.85, 0.83), 0.3)
 	var front := back - 15.75
@@ -766,6 +769,9 @@ func _truck(geo: Geo, x: float, color: Color) -> void:
 		# Seitenfenster-Rahmen und Dachkante
 		geo.box(dark, Vector3(0.03, 0.05, 1.02), Vector3(x + side * 1.232, 2.05, front + 0.84), Vector3.ZERO, 0.01)
 		geo.box(dark, Vector3(0.012, 0.014, 1.86), Vector3(x + side * 1.229, 3.1, front + 1.23))
+	var parts := fine.instance(_content, "TruckParts")
+	parts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parts.visibility_range_end = 45.0
 
 
 ## Seitenplane mit leichten Falten, 11 m lang und 1,7 m hoch.
@@ -798,7 +804,7 @@ func _tarp(geo: Geo, mat: Material, at: Vector3, side: float) -> void:
 
 
 ## LKW-Rad mit runder Reifenschulter. Angetriebene Achsen haben eine tiefe Felge, gelenkte eine gewölbte.
-func _wheel(geo: Geo, at: Vector3, radius: float, width: float, side: float, tire: Material, chrome: Material,
+func _wheel(geo: Geo, fine: Geo, at: Vector3, radius: float, width: float, side: float, tire: Material, chrome: Material,
 		dark: Material, deep: bool) -> void:
 	var across := Vector3(0, 0, -90 * side)
 	var face := width / 2
@@ -815,17 +821,15 @@ func _wheel(geo: Geo, at: Vector3, radius: float, width: float, side: float, tir
 	var bolts := plate * (0.76 if deep else 0.56)
 	for i in 8:
 		var angle := TAU * i / 8
-		geo.cylinder(chrome if deep else dark, 0.014, 0.03, at + Vector3(side * (face + 0.03), cos(angle) * bolts, sin(angle) * bolts), across, -1.0, 6)
+		fine.cylinder(chrome if deep else dark, 0.014, 0.03, at + Vector3(side * (face + 0.03), cos(angle) * bolts, sin(angle) * bolts), across, -1.0, 6)
 	geo.cylinder(chrome, 0.085, 0.1, at + Vector3(side * (face + 0.04), 0, 0), across, 0.07, 18)
 
 
 ## Laderaum innen: heller Himmel mit Spriegeln, Ankerschienen, Scheuerleisten, Zurrösen, Sperrbalken.
 func _cargo_space(geo: Geo, x: float, back: float, dark: Material, chrome: Material) -> void:
-	var lining := Geo.material(Color(0.7, 0.71, 0.7), 0.7)
 	var kick := Geo.textured("paint", Color(0.5, 0.51, 0.53), 1.2, 0.8, 0.7)
 	var orange := Geo.paint(Color(0.95, 0.3, 0.03))
 	var middle := back - 5.5
-	geo.box(lining, Vector3(2.44, 0.012, 10.95), Vector3(x, 2.815, middle))
 	for i in 10:
 		var z := back - 0.6 - i * 1.08
 		for side: float in [-1.0, 1.0]:
@@ -850,7 +854,7 @@ func _cargo_space(geo: Geo, x: float, back: float, dark: Material, chrome: Mater
 		geo.box(orange, Vector3(0.045, 0.62, 0.012), Vector3(x + 0.55 + i * 0.09, 1.38, back - 10.85))
 
 
-func _trailer_details(geo: Geo, x: float, back: float, dark: Material, chrome: Material) -> void:
+func _trailer_details(geo: Geo, fine: Geo, x: float, back: float, dark: Material, chrome: Material) -> void:
 	var red := Geo.material(Color(0.8, 0.03, 0.02), 0.3, 0.0, 0.5)
 	var amber := Geo.material(Color(1.0, 0.5, 0.05), 0.3, 0.0, 0.6)
 	var tape := Geo.material(Color(0.95, 0.93, 0.85), 0.25, 0.0, 0.12)
@@ -867,12 +871,12 @@ func _trailer_details(geo: Geo, x: float, back: float, dark: Material, chrome: M
 		geo.box(chrome, Vector3(0.05, 0.09, 11), Vector3(x + side * 1.405, 2.82, back - 5.5))
 		for i in 13:
 			var strap := back - 0.5 - i * 0.83
-			geo.box(chrome, Vector3(0.016, 0.09, 0.05), Vector3(x + side * 1.42, 1.22, strap))
+			fine.box(chrome, Vector3(0.016, 0.09, 0.05), Vector3(x + side * 1.42, 1.22, strap))
 			# Spannverschluss mit Hebel, dazwischen die reflektierende Konturmarkierung
-			geo.box(steel, Vector3(0.024, 0.11, 0.045), Vector3(x + side * 1.424, 1.36, strap), Vector3.ZERO, 0.006)
-			geo.box(chrome, Vector3(0.01, 0.085, 0.024), Vector3(x + side * 1.44, 1.35, strap), Vector3(0, 0, side * 7), 0.003)
+			fine.box(steel, Vector3(0.024, 0.11, 0.045), Vector3(x + side * 1.424, 1.36, strap), Vector3.ZERO, 0.006)
+			fine.box(chrome, Vector3(0.01, 0.085, 0.024), Vector3(x + side * 1.44, 1.35, strap), Vector3(0, 0, side * 7), 0.003)
 			if i < 12:
-				geo.box(tape, Vector3(0.004, 0.05, 0.62), Vector3(x + side * 1.4125, 1.235, strap - 0.415))
+				fine.box(tape, Vector3(0.004, 0.05, 0.62), Vector3(x + side * 1.4125, 1.235, strap - 0.415))
 		for i in 5:
 			geo.box(amber, Vector3(0.02, 0.05, 0.11), Vector3(x + side * 1.412, 1.03, back - 1.2 - i * 2.2))
 		# Seitlicher Anfahrschutz zwischen Achsen und Stützen
@@ -891,7 +895,7 @@ func _trailer_details(geo: Geo, x: float, back: float, dark: Material, chrome: M
 
 
 ## Fernverkehrs-Zugmaschine, Front bei -Z. z ist ihr hinteres Ende.
-func _tractor(geo: Geo, x: float, z: float, cab: Material, dark: Material, tire: Material, glass: Material,
+func _tractor(geo: Geo, fine: Geo, x: float, z: float, cab: Material, dark: Material, tire: Material, glass: Material,
 		chrome: Material, light: Material) -> void:
 	var amber := Geo.material(Color(1.0, 0.5, 0.05), 0.3, 0.0, 0.8)
 	var plate := Geo.material(Color(0.9, 0.9, 0.88), 0.5)
@@ -952,8 +956,8 @@ func _tractor(geo: Geo, x: float, z: float, cab: Material, dark: Material, tire:
 		geo.cylinder(chrome, 0.31, 1.05, Vector3(x + side * 0.88, 0.68, z - 2.1), Vector3(90, 0, 0), -1.0, 24)
 		for i in 2:
 			geo.cylinder(dark, 0.318, 0.05, Vector3(x + side * 0.88, 0.68, z - 2.4 + i * 0.6), Vector3(90, 0, 0), -1.0, 24)
-		_wheel(geo, Vector3(x + side * 1.1, 0.5, front + 1.3), 0.5, 0.32, side, tire, chrome, dark, false)
-		_wheel(geo, Vector3(x + side * 0.98, 0.5, z - 0.75), 0.5, 0.5, side, tire, chrome, dark, true)
+		_wheel(geo, fine, Vector3(x + side * 1.1, 0.5, front + 1.3), 0.5, 0.32, side, tire, chrome, dark, false)
+		_wheel(geo, fine, Vector3(x + side * 0.98, 0.5, z - 0.75), 0.5, 0.5, side, tire, chrome, dark, true)
 
 
 func _fence_material() -> StandardMaterial3D:
