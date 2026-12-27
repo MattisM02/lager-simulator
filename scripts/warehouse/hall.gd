@@ -370,6 +370,38 @@ func _build_wall_fittings() -> void:
 
 ## Außenseite der Längswände und der Südwand: Kiesstreifen, Fassadenfugen, Notausgänge,
 ## Klimageräte, Steigleiter und das Firmenschild.
+## Verwitterte Außenhaut, knapp vor den Wandquadern, damit die Halle innen hell bleibt.
+func _outer_skin(low: Geo, high: Geo) -> void:
+	const GAP := 0.306
+	var skin := ShaderMaterial.new()
+	skin.shader = load("res://assets/shaders/facade.gdshader")
+	skin.set_shader_parameter("panel_diff", load("res://assets/textures/panel_diff.jpg"))
+	skin.set_shader_parameter("panel_nor", load("res://assets/textures/panel_nor.jpg"))
+	skin.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+	skin.set_shader_parameter("top", HEIGHT)
+	var piece := func(size: float, at: Vector3, turn: float, bottom: float) -> void:
+		if bottom < CUT:
+			low.sheet(skin, Vector2(size, CUT - bottom), at + Vector3(0, (CUT + bottom) / 2, 0), Vector3(0, turn, 0))
+		var from := maxf(bottom, CUT)
+		high.sheet(skin, Vector2(size, HEIGHT - from), at + Vector3(0, (HEIGHT + from) / 2, 0), Vector3(0, turn, 0))
+	var length := south - NORTH + 0.6
+	for side: float in [-1.0, 1.0]:
+		piece.call(length, Vector3(side * (EAST + GAP), 0, (south + NORTH) / 2), side * 90.0, 1.0)
+	piece.call(EAST - WEST + 0.6, Vector3(0, 0, south + GAP), 0.0, 1.0)
+	# Nordseite: zwischen den Toren bis zum Sockel, darüber nur der Sturz
+	var gates: Array[Vector3] = [Vector3(0, DRIVE_GATE_WIDTH / 2, 4.5)]
+	for x: float in INBOUND_GATES + OUTBOUND_GATES:
+		gates.append(Vector3(x, DOCK_WIDTH / 2, 3.2))
+	gates.sort()
+	var from := WEST - 0.3
+	for gate: Vector3 in gates + [Vector3(EAST + 0.3, 0, 0)]:
+		var to := gate.x - gate.y
+		piece.call(to - from, Vector3((from + to) / 2, 0, NORTH - GAP), 180.0, 1.0)
+		if gate.y > 0.0:
+			piece.call(gate.y * 2, Vector3(gate.x, 0, NORTH - GAP), 180.0, gate.z)
+		from = gate.x + gate.y
+
+
 func _build_facade() -> void:
 	var gravel := Geo.textured("concrete", Color(0.62, 0.6, 0.56), 1.6, 1.0, 0.0, true)
 	var curb := Geo.textured("concrete", Color(0.75, 0.75, 0.73), 0.5, 1.0, 0.0, true)
@@ -383,6 +415,7 @@ func _build_facade() -> void:
 	var length := south - NORTH
 	var middle := (south + NORTH) / 2
 	var width := EAST - WEST
+	_outer_skin(low, high)
 	for side: float in [-1.0, 1.0]:
 		var wall := side * (EAST + 0.3)
 		low.box(gravel, Vector3(0.6, 0.06, length + 1.2), Vector3(wall + side * 0.3, 0.0, middle + 0.3))
