@@ -194,17 +194,23 @@ func order_goods(good: StringName) -> bool:
 
 
 func extend_hall() -> bool:
+	if hall.is_building:
+		return false
 	if hall.south >= Hall.MAX_SOUTH:
 		message.emit("Größer geht die Halle nicht.")
 		return false
 	if not pay(EXTENSION_PRICE):
 		return false
 	var before := hall.south
-	hall.extend_south()
-	set_quality(_quality)
+	_grow_hall()
 	_lay_floor(before, hall.south)
 	message.emit("Halle um 10 m erweitert.")
 	return true
+
+
+func _grow_hall() -> void:
+	await hall.extend_south()
+	set_quality(_quality)
 
 
 ## Der neue Hallenteil: Erst liegt dort noch Rasen, dann läuft eine helle Kante nach Süden und

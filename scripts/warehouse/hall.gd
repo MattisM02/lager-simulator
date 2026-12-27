@@ -30,6 +30,9 @@ var south := 12.0
 
 var _content: Node3D
 var _fading: Array[GeometryInstance3D] = []
+## Die Teile der stehenden Halle; _fading sammelt beim Ausbau schon die der neuen.
+var _shown_fading: Array[GeometryInstance3D] = []
+var is_building := false
 var _fixed_fading: Array[GeometryInstance3D] = []
 ## Bilder nach dem Bau, in denen das Dach kaum merklich durchscheint. So sind die Shader
 ## dafür schon übersetzt und der erste Wechsel in die Planung ruckelt nicht.
@@ -52,9 +55,10 @@ func _ready() -> void:
 	rebuild()
 
 
+## Baut die größere Halle über mehrere Bilder verteilt und tauscht sie am Ende aus.
 func extend_south() -> void:
 	south = minf(south + EXTENSION, MAX_SOUTH)
-	rebuild()
+	await rebuild(true)
 
 
 static func outbound_lane(index: int) -> Rect2:
@@ -74,7 +78,7 @@ func set_open(amount: float) -> void:
 	if _warm_up > 0:
 		_warm_up -= 1
 		amount = maxf(amount, 0.01)
-	for node in _fading:
+	for node in _shown_fading:
 		node.transparency = amount
 		node.visible = amount < 0.99
 
@@ -82,7 +86,7 @@ func set_open(amount: float) -> void:
 ## Steht die Kamera in der geschlossenen Halle, sieht sie nur durch die Tore der Nordwand hinaus.
 func sees_outside(camera: Camera3D) -> bool:
 	var at := camera.global_position
-	if at.y > HEIGHT or not floor_rect().has_point(Vector2(at.x, at.z)) or _fading[0].transparency > 0.0:
+	if at.y > HEIGHT or not floor_rect().has_point(Vector2(at.x, at.z)) or _shown_fading[0].transparency > 0.0:
 		return true
 	var gates := AABB(Vector3(INBOUND_GATES[0] - DOCK_WIDTH / 2, 0, NORTH - 0.5), Vector3(OUTBOUND_GATES[-1] - INBOUND_GATES[0] + DOCK_WIDTH, 4.8, 0.6))
 	# Eigener Kegel: get_frustum() hinkt bei bewegter Kamera ein Bild hinterher. Leicht erweitert.
@@ -97,22 +101,27 @@ func sees_outside(camera: Camera3D) -> bool:
 	return true
 
 
-func rebuild() -> void:
-	if _content:
-		_content.queue_free()
+func rebuild(spread := false) -> void:
+	var old := _content
+	is_building = true
 	_fading = _fixed_fading.duplicate()
-	_warm_up = 30
 	_content = Node3D.new()
+	for step: Callable in [_build_floor, _build_walls, _build_wall_fittings, _build_facade, _build_columns_and_roof,
+			_build_signs, _build_lights, _build_sun_shield, _build_props, _build_probe]:
+		if spread:
+			await get_tree().process_frame
+		step.call()
+	if spread:
+		await get_tree().process_frame
 	add_child(_content)
-	_build_floor()
-	_build_walls()
-	_build_wall_fittings()
-	_build_facade()
-	_build_columns_and_roof()
-	_build_signs()
-	_build_lights()
-	_build_sun_shield()
-	_build_props()
+	if old:
+		old.queue_free()
+	_shown_fading = _fading
+	_warm_up = 30
+	is_building = false
+
+
+func _build_probe() -> void:
 	var probe := ReflectionProbe.new()
 	probe.size = Vector3(EAST - WEST + 1, HEIGHT + 1, south - NORTH + 1)
 	probe.position = Vector3(0, HEIGHT / 2, (south + NORTH) / 2)
