@@ -191,6 +191,10 @@ func assemble() -> void:
 
 
 ## Abbau in umgekehrter Reihenfolge. Das Regal zählt sofort nicht mehr mit.
+func number() -> int:
+	return _place.right(3).to_int()
+
+
 func dismantle() -> void:
 	remove_from_group("racks")
 	collision_layer = 0

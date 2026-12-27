@@ -2098,6 +2098,54 @@ func test_plan_vehicle_comes_in_a_crate() -> void:
 		check(not _game.has_node("ShippingCrate"), "Kiste bleibt stehen")
 
 
+func test_plan_undo_takes_back_the_last_steps() -> void:
+	await _start()
+	var planner: Planner = _game.get_node("Planner")
+	_player.rig.toggle_plan()
+	await _frames(5)
+	_game.money = 10000
+	var racks := _racks().size()
+	var vehicles := get_tree().get_nodes_in_group("vehicles").size()
+	var counter := Rack.counter
+	check(not planner.undo() and not planner.can_undo(), "Rückgängig ohne Schritt")
+	check(planner.place(&"regal", Vector3(16, 0, 0), 0.0) and planner.place(&"bt", Vector3(16, 0, 8), 0.0), "Kauf klappt nicht")
+	await _frames(4)
+	_undo_key()
+	await _frames(4)
+	check(get_tree().get_nodes_in_group("vehicles").size() == vehicles and _game.money == 10000 - Rack.PRICE, "BT nicht zurück, Geld %d" % _game.money)
+	check(_game.find_children("ShippingCrate*", "", true, false).is_empty(), "Kiste bleibt stehen")
+	_undo_key()
+	await physics_frames(3)
+	check(_racks().size() == racks and _game.money == 10000 and Rack.counter == counter, "Regal nicht zurück, Geld %d" % _game.money)
+	# Erst gekauft, dann abgerissen: der volle Preis kommt nicht noch obendrauf.
+	planner.place(&"regal", Vector3(16, 0, 0), 0.0)
+	var number: int = (planner.rack_at(Vector3(16, 0, 0)) as Rack).number()
+	await physics_frames(2)
+	planner.demolish(Vector3(16, 0, 0))
+	await physics_frames(3)
+	check(planner.undo(), "Abriss lässt sich nicht zurücknehmen")
+	check(_game.money == 10000 - Rack.PRICE and planner.rack_at(Vector3(16, 0, 0)).number() == number, "Regal steht falsch wieder da, Geld %d" % _game.money)
+	check(not planner.can_undo(), "Kauf zählt nach dem Abriss noch")
+	# Volles Regal bleibt, und außerhalb der Planung verfällt alles.
+	planner.place(&"regal", Vector3(16, 0, 8), 0.0)
+	planner.rack_at(Vector3(16, 0, 8)).put(_game._add_pallet([&"aepfel"], Transform3D.IDENTITY), 0)
+	check(not planner.undo() and planner.can_undo(), "volles Regal zurückgenommen")
+	_player.rig.toggle_plan()
+	await _frames(5)
+	check(not planner.can_undo(), "Rückgängig gilt noch nach der Planung")
+
+
+func _undo_key() -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = KEY_Z
+		event.physical_keycode = KEY_Y
+		event.ctrl_pressed = true
+		event.pressed = pressed
+		Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
 func test_plan_new_rack_settles_on_the_floor() -> void:
 	await _start()
 	var planner: Planner = _game.get_node("Planner")

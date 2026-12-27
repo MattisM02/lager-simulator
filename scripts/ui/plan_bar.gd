@@ -6,10 +6,11 @@ extends PanelContainer
 ## Bleibt nach allen Aufträgen weniger als eine halbe Palette übrig, wird die Ware knapp.
 const SCARCE := Game.DELIVERY_CRATES / 2
 const TILE := Vector2(124, 90)
-const HINTS := [["WASD", "Verschieben"], ["Q  E", "Drehen"], ["R", "Objekt drehen"],
+const UNDO := "Strg+Z"
+const HINTS := [["WASD", "Verschieben"], ["Q  E", "Drehen"], ["R", "Objekt drehen"], [UNDO, "Rückgängig"],
 		["Rechtsklick", "Abbrechen"], ["Mausrad", "Zoom bis Luftbild"], ["Tab", "Zurück ins Lager"]]
 const PAD_HINTS := [["LS", "Verschieben"], ["RS", "Zeiger"], ["A", "Klicken"], ["B", "Abbrechen"], ["←  →", "Drehen"],
-		["RB", "Objekt drehen"], ["LT  RT", "Zoom"], ["View", "Zurück ins Lager"]]
+		["RB", "Objekt drehen"], ["X", "Rückgängig"], ["LT  RT", "Zoom"], ["View", "Zurück ins Lager"]]
 
 
 class Tile extends Button:
@@ -81,6 +82,7 @@ var _row: HBoxContainer
 var _report: ReportRow
 var _hints: HBoxContainer
 var _pad_hints: HBoxContainer
+var _undo_hints: Array[Control] = []
 
 
 func _init(game: Game, pictures: Pictures) -> void:
@@ -126,7 +128,10 @@ func _hint_row(rows: Node, list: Array) -> HBoxContainer:
 	for hint: Array in list:
 		for cap: String in (hint[0] as String).split("  "):
 			Ui.key(hints, cap, Ui.SMALL - 1)
-		Ui.label(hints, Ui.SMALL, Ui.MUTED).text = hint[1] + "   "
+		var text := Ui.label(hints, Ui.SMALL, Ui.MUTED)
+		text.text = hint[1] + "   "
+		if hint[1] == "Rückgängig":
+			_undo_hints.append_array([text, hints.get_child(-2)])
 	return hints
 
 
@@ -135,7 +140,10 @@ func tiles() -> Array:
 
 
 ## Jedes Bild: Welches Werkzeug ist gewählt?
-func show_tool(tool: StringName) -> void:
+func show_tool(tool: StringName, can_undo := false) -> void:
+	# Blass, solange es nichts zurückzunehmen gibt.
+	for part in _undo_hints:
+		part.modulate.a = 1.0 if can_undo else 0.35
 	_hints.visible = not Pad.active
 	_pad_hints.visible = Pad.active
 	for item: StringName in _tools:

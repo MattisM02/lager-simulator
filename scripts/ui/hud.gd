@@ -185,7 +185,8 @@ func _process(delta: float) -> void:
 	_help.visible = not planning
 	_waypoint.tick(delta, player, _game.guide_on and not planning and not menu, [_status, _orders, _help, _gauge])
 	if _plan.visible:
-		_plan.show_tool((_game.get_node("Planner") as Planner).tool)
+		var planner: Planner = _game.get_node("Planner")
+		_plan.show_tool(planner.tool, planner.can_undo())
 	_slow -= delta
 	if _slow <= 0.0:
 		_slow = SLOW

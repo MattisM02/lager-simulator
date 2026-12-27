@@ -13,6 +13,9 @@ const BAD := Color(0.95, 0.16, 0.1)
 
 ## Name aus ITEMS, &"abriss" oder leer.
 var tool := &""
+## Was sich noch zurücknehmen lässt, das Neueste zuletzt: {item, at, yaw, node, crate} für Gekauftes,
+## {item = "abriss", at, yaw, number} für Abgerissenes. Gilt, bis man die Planung verlässt.
+var _steps: Array[Dictionary] = []
 
 var _yaw := 0.0
 var _shown_yaw := 0.0
@@ -152,6 +155,7 @@ func _new_vehicle(item: StringName) -> Vehicle:
 func _process(delta: float) -> void:
 	if not is_active():
 		tool = &""
+		_steps.clear()
 		_ghost.visible = false
 		_mark_doomed(null)
 		return
@@ -217,7 +221,14 @@ func _mark(rack: Rack, look: Material) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not is_active() or tool == &"" or _game.player.in_menu:
+	if not is_active() or _game.player.in_menu:
+		return
+	if (event is InputEventKey and event.keycode == KEY_Z and event.is_command_or_control_pressed() and event.is_pressed() and not event.is_echo()) \
+			or (event is InputEventJoypadButton and event.button_index == JOY_BUTTON_X and event.is_pressed()):
+		undo()
+		get_viewport().set_input_as_handled()
+		return
+	if tool == &"":
 		return
 	if event.is_action_pressed("fork_up"):
 		_yaw = wrapf(_yaw + PI / 2, -PI, PI)
@@ -281,18 +292,90 @@ func place(item: StringName, at: Vector3, yaw: float) -> bool:
 		return false
 	if not _game.pay(ITEMS[item].price):
 		return false
+	var step := {"item": item, "at": at, "yaw": yaw}
 	match item:
 		&"regal":
 			var rack := _game.add_rack(at, yaw)
+			step.node = rack
 			_settle(rack)
 			rack.assemble()
 			Dust.puff(_game, at, Vector2(Rack.LENGTH, Rack.DEPTH), yaw)
 		_:
-			var crate := ShippingCrate.new(_game.add_vehicle(_new_vehicle(item), at, yaw), ITEMS[item].size)
+			step.node = _game.add_vehicle(_new_vehicle(item), at, yaw)
+			var crate := ShippingCrate.new(step.node, ITEMS[item].size)
+			step.crate = crate
 			crate.position = at
 			crate.rotation.y = yaw
 			_game.add_child(crate)
+	_steps.append(step)
 	_game.show_amount(-ITEMS[item].price, at)
+	return true
+
+
+func can_undo() -> bool:
+	return not _steps.is_empty()
+
+
+## Nimmt den letzten Kauf zum vollen Preis zurück oder stellt das zuletzt abgerissene Regal wieder hin.
+func undo() -> bool:
+	if _steps.is_empty():
+		_game.message.emit("Es gibt nichts rückgängig zu machen.")
+		return false
+	var step: Dictionary = _steps.back()
+	if step.item == &"abriss":
+		if not _rebuild(step):
+			return false
+	elif not is_instance_valid(step.node):
+		_steps.pop_back()
+		return undo()
+	elif not _take_back(step):
+		return false
+	_steps.pop_back()
+	return true
+
+
+func _take_back(step: Dictionary) -> bool:
+	var price: int = ITEMS[step.item].price
+	var size: Vector3 = ITEMS[step.item].size
+	if step.item == &"regal":
+		var rack: Rack = step.node
+		if not rack.is_empty():
+			_game.message.emit("Im Regal liegt schon Ware, es bleibt stehen.")
+			return false
+		if rack.number() == Rack.counter:
+			Rack.counter -= 1
+		rack.dismantle()
+	else:
+		var vehicle: Vehicle = step.node
+		if vehicle.load_pallet:
+			_game.message.emit("Das Fahrzeug hat schon Ware geladen, es bleibt hier.")
+			return false
+		if is_instance_valid(step.crate):
+			step.crate.queue_free()
+		vehicle.remove_from_group("vehicles")
+		vehicle.queue_free()
+	Dust.puff(_game, step.at, Vector2(size.x, size.z), step.yaw)
+	_game.money += price
+	_game.show_amount(price, step.at)
+	_game.message.emit("%s zurückgenommen: +%s" % [ITEMS[step.item].name, Ui.euro(price)])
+	return true
+
+
+func _rebuild(step: Dictionary) -> bool:
+	if not can_place(&"regal", step.at, step.yaw):
+		_game.message.emit("Dort steht jetzt etwas anderes.")
+		return false
+	if not _game.pay(Rack.PRICE / 2):
+		return false
+	# Das Regal bekommt seine alte Nummer wieder.
+	var last := Rack.counter
+	Rack.counter = step.number - 1
+	var rack := _game.add_rack(step.at, step.yaw)
+	Rack.counter = last
+	_settle(rack)
+	rack.assemble()
+	_game.show_amount(-Rack.PRICE / 2, step.at)
+	_game.message.emit("Regal steht wieder.")
 	return true
 
 
@@ -319,6 +402,13 @@ func rack_at(at: Vector3) -> Rack:
 	return null
 
 
+## Merkt sich ein Regal, das gleich abgerissen wird. War es eben erst gekauft, gilt der Kauf
+## damit als erledigt: Sonst gäbe es den vollen Preis nach dem halben noch einmal.
+func _forget(rack: Rack) -> void:
+	_steps = _steps.filter(func(step: Dictionary) -> bool: return step.get("node") != rack)
+	_steps.append({"item": &"abriss", "at": rack.position, "yaw": rack.rotation.y, "number": rack.number()})
+
+
 func demolish(at: Vector3) -> bool:
 	var rack := rack_at(at)
 	if rack == null:
@@ -326,6 +416,7 @@ func demolish(at: Vector3) -> bool:
 	if not rack.is_empty():
 		_game.message.emit("Erst das Regal leer räumen.")
 		return false
+	_forget(rack)
 	rack.dismantle()
 	Dust.puff(_game, rack.position, Vector2(Rack.LENGTH, Rack.DEPTH), rack.rotation.y)
 	_game.show_amount(Rack.PRICE / 2, rack.position)
