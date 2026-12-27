@@ -215,6 +215,16 @@ func take_crate() -> StringName:
 	return good
 
 
+## Nimmt die oberste Kiste dieser Ware heraus, wo auch immer sie steht.
+func remove_crate(good: StringName) -> bool:
+	var at := crates.rfind(good)
+	if at < 0:
+		return false
+	crates.remove_at(at)
+	_refresh()
+	return true
+
+
 ## Ware -> Anzahl Kisten.
 func contents() -> Dictionary:
 	var result := {}

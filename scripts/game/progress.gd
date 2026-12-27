@@ -1,0 +1,232 @@
+class_name Progress
+extends RefCounted
+## Der Fortschritt über den einzelnen Auftrag hinaus: Stufe, Ausbauten, Serie und Ziele.
+## Rechnet nur; was die Werte im Lager bewirken, setzt Game um.
+
+signal changed
+signal leveled(level: int)
+signal goal_reached(goal: Dictionary)
+
+## Ein Ausbau kostet base * growth^Stufe und wird ab der Lagerstufe `level` angeboten.
+const UPGRADES := {
+	&"vertraege": {"name": "Bessere Verträge", "group": "Geschäft", "base": 220, "growth": 1.5, "max": 30, "level": 1},
+	&"schuhe": {"name": "Leichte Schuhe", "group": "Selbst arbeiten", "base": 180, "growth": 1.55, "max": 8, "level": 1},
+	&"tragen": {"name": "Tragegurt", "group": "Selbst arbeiten", "base": 400, "growth": 2.6, "max": 3, "level": 2},
+	&"auftraege": {"name": "Mehr Kunden", "group": "Geschäft", "base": 450, "growth": 1.75, "max": 10, "level": 2},
+	&"personal": {"name": "Kommissionierer", "group": "Personal", "base": 900, "growth": 1.9, "max": 8, "level": 3},
+	&"einkauf": {"name": "Mengenrabatt", "group": "Geschäft", "base": 500, "growth": 1.6, "max": 10, "level": 3},
+	&"antrieb": {"name": "Stärkere Motoren", "group": "Selbst arbeiten", "base": 600, "growth": 1.8, "max": 6, "level": 4},
+	&"schulung": {"name": "Schulung", "group": "Personal", "base": 800, "growth": 1.65, "max": 12, "level": 4},
+	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
+	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
+}
+## So lange nach einer Verladung zählt die nächste noch zur Serie.
+const STREAK_TIME := 100.0
+const MAX_STREAK := 10
+const GOALS: Array[Dictionary] = [
+	{"text": "Verlade deinen ersten Auftrag", "stat": &"shipped", "target": 1, "reward": 150},
+	{"text": "Kaufe einen Ausbau", "stat": &"upgrades", "target": 1, "reward": 150},
+	{"text": "Verlade 3 Aufträge", "stat": &"shipped", "target": 3, "reward": 250},
+	{"text": "Schaffe eine 3er-Serie", "stat": &"best_streak", "target": 3, "reward": 300},
+	{"text": "Verlade 50 Kisten", "stat": &"crates", "target": 50, "reward": 400},
+	{"text": "Stelle jemanden ein", "stat": &"staff", "target": 1, "reward": 500},
+	{"text": "Verdiene 5.000 €", "stat": &"earned", "target": 5000, "reward": 600},
+	{"text": "Verlade 25 Aufträge", "stat": &"shipped", "target": 25, "reward": 1000},
+	{"text": "Erreiche Lagerstufe 8", "stat": &"level", "target": 8, "reward": 1500},
+	{"text": "Beschäftige 4 Leute", "stat": &"staff", "target": 4, "reward": 2500},
+	{"text": "Verdiene 50.000 €", "stat": &"earned", "target": 50000, "reward": 5000},
+	{"text": "Verlade 1.000 Kisten", "stat": &"crates", "target": 1000, "reward": 8000},
+	{"text": "Schaffe eine 10er-Serie", "stat": &"best_streak", "target": 10, "reward": 10000},
+	{"text": "Verlade 250 Aufträge", "stat": &"shipped", "target": 250, "reward": 20000},
+	{"text": "Verdiene 1.000.000 €", "stat": &"earned", "target": 1000000, "reward": 100000},
+]
+
+var level := 1
+## Erfahrung seit der letzten Stufe.
+var xp := 0
+var owned := {}
+var stats := {&"shipped": 0, &"crates": 0, &"earned": 0, &"best_streak": 0}
+var streak := 0
+var streak_left := 0.0
+## Index des laufenden Ziels.
+var goal := 0
+
+
+func count(id: StringName) -> int:
+	return owned.get(id, 0)
+
+
+func is_unlocked(id: StringName) -> bool:
+	return level >= int(UPGRADES[id].level)
+
+
+func is_maxed(id: StringName) -> bool:
+	return count(id) >= int(UPGRADES[id].max)
+
+
+func price(id: StringName) -> int:
+	var exact := float(UPGRADES[id].base) * pow(UPGRADES[id].growth, count(id))
+	return roundi(exact / 10.0) * 10
+
+
+## Was ein Ausbau auf einer Stufe bewirkt, für die Karte: "heute" und "danach".
+func effect(id: StringName, at: int) -> String:
+	match id:
+		&"vertraege": return "+%d %% Erlös" % roundi((_contracts(at) - 1.0) * 100.0)
+		&"schuhe": return "+%d %% Gehtempo" % (at * 7)
+		&"tragen": return "%d Kisten tragen" % (Player.MAX_CARRIED + at)
+		&"auftraege": return "%d Aufträge, alle %d s" % [Game.MAX_ORDERS + at, roundi(_interval(at))]
+		&"personal": return "%d eingestellt" % at
+		&"einkauf": return "−%d %% Einkaufspreis" % (at * 4)
+		&"antrieb": return "+%d %% Fahrtempo" % (at * 6)
+		&"schulung": return "%d s je Auftrag" % roundi(_work_time(at))
+		&"hydraulik": return "+%d %% Gabeltempo" % (at * 20)
+		&"einkaeufer": return "bestellt fehlende Ware" if at else "du bestellst selbst"
+	return ""
+
+
+## Verdienst gegenüber dem Grundpreis eines Auftrags, ohne Serie.
+func income_factor() -> float:
+	return _contracts(count(&"vertraege")) * (1.0 + 0.05 * (level - 1))
+
+
+func streak_factor() -> float:
+	return 1.0 + 0.1 * clampi(streak - 1, 0, MAX_STREAK)
+
+
+func walk_factor() -> float:
+	return 1.0 + 0.07 * count(&"schuhe")
+
+
+func drive_factor() -> float:
+	return 1.0 + 0.06 * count(&"antrieb")
+
+
+func fork_factor() -> float:
+	return 1.0 + 0.2 * count(&"hydraulik")
+
+
+func buy_factor() -> float:
+	return 1.0 - 0.04 * count(&"einkauf")
+
+
+func max_orders() -> int:
+	return Game.MAX_ORDERS + count(&"auftraege")
+
+
+func order_interval() -> float:
+	return _interval(count(&"auftraege"))
+
+
+## Sekunden, die eine Arbeitskraft für einen Auftrag braucht.
+func work_time() -> float:
+	return _work_time(count(&"schulung"))
+
+
+## Was das Personal ohne Zutun im Schnitt pro Sekunde einbringt, abzüglich Ware.
+func idle_income() -> float:
+	var rate := minf(count(&"personal") / work_time(), 1.0 / order_interval())
+	return rate * 85.0 * income_factor()
+
+
+func xp_needed(at := level) -> int:
+	return roundi(200.0 * pow(1.42, at - 1) / 10.0) * 10
+
+
+## Ein Auftrag ging hinaus. Von Hand Verladenes zählt für die Serie.
+func ship(crates: int, earned: int, by_hand: bool) -> void:
+	stats[&"shipped"] += 1
+	stats[&"crates"] += crates
+	stats[&"earned"] += earned
+	if by_hand:
+		stats[&"best_streak"] = maxi(stats[&"best_streak"], streak)
+	add_xp(earned)
+
+
+## Vor dem Auszahlen: verlängert die Serie, damit ihr Zuschlag schon für diesen Auftrag gilt.
+func extend_streak() -> void:
+	streak += 1
+	streak_left = STREAK_TIME
+
+
+func tick(delta: float) -> void:
+	if streak == 0:
+		return
+	streak_left -= delta
+	if streak_left <= 0.0:
+		streak = 0
+		streak_left = 0.0
+		changed.emit()
+
+
+func add_xp(amount: int) -> void:
+	xp += amount
+	while xp >= xp_needed():
+		xp -= xp_needed()
+		level += 1
+		leveled.emit(level)
+	changed.emit()
+
+
+func add(id: StringName) -> void:
+	owned[id] = count(id) + 1
+	changed.emit()
+
+
+## Das laufende Ziel oder leer, wenn alle geschafft sind.
+func current_goal() -> Dictionary:
+	return GOALS[goal] if goal < GOALS.size() else {}
+
+
+func goal_value() -> int:
+	return stat(current_goal().stat) if goal < GOALS.size() else 0
+
+
+func stat(id: StringName) -> int:
+	match id:
+		&"level": return level
+		&"staff": return count(&"personal")
+		&"upgrades":
+			var total := 0
+			for each: int in owned.values():
+				total += each
+			return total
+	return stats.get(id, 0)
+
+
+## Hakt höchstens ein Ziel ab, damit jedes einzeln gefeiert wird.
+func check_goal() -> void:
+	var now := current_goal()
+	if now.is_empty() or goal_value() < int(now.target):
+		return
+	goal += 1
+	goal_reached.emit(now)
+	changed.emit()
+
+
+func to_save() -> Dictionary:
+	return {"level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal}
+
+
+func from_save(data: Dictionary) -> void:
+	level = maxi(data.get("level", 1), 1)
+	xp = data.get("xp", 0)
+	goal = data.get("goal", 0)
+	owned.clear()
+	for id: StringName in data.get("owned", {}):
+		if UPGRADES.has(id):
+			owned[id] = clampi(data.owned[id], 0, UPGRADES[id].max)
+	stats.merge(data.get("stats", {}), true)
+	changed.emit()
+
+
+func _contracts(at: int) -> float:
+	return pow(1.12, at)
+
+
+func _interval(at: int) -> float:
+	return Game.ORDER_INTERVAL * pow(0.84, at)
+
+
+func _work_time(at: int) -> float:
+	return 80.0 * pow(0.9, at)

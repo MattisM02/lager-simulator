@@ -38,6 +38,9 @@ var fork_max := 0.0
 ## Z-Lage der Lastmitte auf der Gabel.
 var load_z := 0.0
 var hum_pitch := 1.0
+## Ausbauten: schnellerer Antrieb und schnellere Gabel.
+var drive_factor := 1.0
+var fork_factor := 1.0
 
 var speed := 0.0
 var steer := 0.0
@@ -116,7 +119,7 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var loaded := 0.82 if load_pallet and not load_pallet.crates.is_empty() else 1.0
 	# Mit hoher Gabel fährt man langsam.
 	var lifted := remap(clampf(fork_height, 0.6, 2.5), 0.6, 2.5, 1.0, 0.45)
-	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted
+	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted * drive_factor
 	if brake:
 		speed = move_toward(speed, 0.0, braking * 1.5 * delta)
 	elif is_zero_approx(throttle):
@@ -128,7 +131,7 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	else:
 		# Kräftiger Antritt, der zum Höchsttempo hin sanft ausläuft.
 		var left := 1.0 - absf(speed / target)
-		speed = move_toward(speed, target, acceleration * loaded * lerpf(0.35, 1.25, left) * delta)
+		speed = move_toward(speed, target, acceleration * drive_factor * loaded * lerpf(0.35, 1.25, left) * delta)
 
 	var limit := minf(max_steer, atan(grip * wheelbase / maxf(speed * speed, 0.01)))
 	var rate := steer_speed * (1.35 if is_zero_approx(turn) or turn * steer < 0.0 else 1.0)
@@ -275,7 +278,7 @@ func _move_fork(lift: float, delta: float) -> void:
 		if not slot.is_empty():
 			_drop(slot.rack.slot_transform(slot.index), slot)
 			return
-	var step := FORK_SPEED * delta
+	var step := FORK_SPEED * fork_factor * delta
 	var next := clampf(fork_height + lift * step, 0.0, fork_max)
 	if _fork_target >= 0.0:
 		next = move_toward(fork_height, _fork_target, step)

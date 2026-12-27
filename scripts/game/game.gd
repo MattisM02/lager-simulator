@@ -3,6 +3,8 @@ extends Node3D
 ## Spielablauf: Geld, Wareneingang, Aufträge, Warenausgang. Baut die Startaufstellung.
 
 signal message(text: String)
+## Ein Auftrag wurde bezahlt; `at` ist der Ort der Palette im Lager.
+signal paid(amount: int, at: Vector3, by_hand: bool)
 
 enum Quality { HIGH, MEDIUM, LOW }
 ## Voreinstellung der Kamera: alle 20 Sichtebenen.
@@ -15,10 +17,17 @@ const MAX_ORDERS := 4
 const DELIVERY_TIME := 5.0
 const DELIVERY_CRATES := 20
 const EXTENSION_PRICE := 3000
+const SAVE_PATH := "user://spielstand.dat"
+const SAVE_VERSION := 1
+const SAVE_INTERVAL := 20.0
+## Länger als so viele Sekunden arbeitet das Personal nicht allein weiter.
+const MAX_AWAY := 8 * 3600
 
 var money := START_MONEY
 var orders: Array[Order] = []
-var shipped := 0
+var progress := Progress.new()
+## Nach dem Laden: {seconds, amount}, was das Personal inzwischen verdient hat. Sonst leer.
+var away := {}
 var rng := RandomNumberGenerator.new()
 ## Hinter dem Startbild: Alles zeigen, was sonst erst in der Planung oder im Fahrzeug erscheint.
 var warm_up := false
@@ -26,7 +35,10 @@ var warm_up := false
 var _order_count := 0
 var _order_timer := ORDER_INTERVAL
 var _display_timer := 0.0
+## Stellplatz im Wareneingang -> Ware, die dorthin unterwegs ist.
 var _reserved := {}
+var _save_timer := SAVE_INTERVAL
+var _staff_time := 0.0
 
 var _quality := Quality.HIGH
 ## Schaltet bei dauerhaft ruckelndem Bild herunter, bis jemand die Stufe selbst wählt.
@@ -42,6 +54,18 @@ var _watched_time := 0.0
 
 func _ready() -> void:
 	rng.randomize()
+	progress.changed.connect(_apply_upgrades)
+	progress.goal_reached.connect(func(goal: Dictionary) -> void: money += goal.reward)
+	if not (_keeps_save() and load_game()):
+		_set_up()
+	set_quality(_quality)
+	_apply_upgrades()
+	if DisplayServer.get_name() != "headless":
+		add_child(Curtain.new())
+
+
+## Das Lager am ersten Tag.
+func _set_up() -> void:
 	for at: Vector3 in [Vector3(-16, 0, 1), Vector3(-13.12, 0, 1), Vector3(-16, 0, 8), Vector3(-13.12, 0, 8)]:
 		add_rack(at, 0.0)
 	var racks := get_tree().get_nodes_in_group("racks").filter(func(rack: Node) -> bool: return is_ancestor_of(rack))
@@ -52,12 +76,9 @@ func _ready() -> void:
 	add_vehicle(PalletJack.new(), Vector3(5.5, 0, 7), 0.0)
 	add_vehicle(Forklift.new(), Vector3(10.5, 0, 7), 0.0)
 	add_vehicle(Bicycle.new(), Vector3(3.6, 0, 4.0), 0.25)
-	set_quality(_quality)
 	_spawn_inbound(goods[1])
 	for i in 2:
 		_new_order()
-	if DisplayServer.get_name() != "headless":
-		add_child(Curtain.new())
 
 
 func _enter_tree() -> void:
@@ -86,12 +107,33 @@ func _process(delta: float) -> void:
 		get_tree().call_group("vehicles", "show_orders", orders)
 	if DisplayServer.get_name() != "headless" and get_window().has_focus():
 		watch_speed(delta)
+	progress.tick(delta)
+	progress.check_goal()
+	_staff_time += delta
+	if _staff_time >= 0.25:
+		_let_staff_work(_staff_time)
+		_staff_time = 0.0
+	_save_timer -= delta
+	if _save_timer <= 0.0:
+		_save_timer = SAVE_INTERVAL
+		if _keeps_save():
+			save_game()
 	_order_timer -= delta
 	if _order_timer <= 0.0:
-		_order_timer = ORDER_INTERVAL
-		if orders.size() < MAX_ORDERS:
+		_order_timer = progress.order_interval()
+		if orders.size() < progress.max_orders():
 			_new_order()
 			message.emit("Neuer Auftrag #%d" % orders.back().number)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready() and _keeps_save():
+		save_game()
+
+
+## Nur das laufende Spiel hat einen Spielstand, nicht Tests und Werkzeuge, die die Szene einbauen.
+func _keeps_save() -> bool:
+	return get_tree().current_scene == self
 
 
 ## Unmittelbar vor dem Zeichnen, wenn die Kamera für dieses Bild schon steht.
@@ -172,6 +214,8 @@ func add_vehicle(vehicle: Vehicle, at: Vector3, yaw: float) -> Vehicle:
 	vehicle.rotation.y = yaw
 	vehicle.pallet_dropped.connect(_on_pallet_dropped)
 	add_child(vehicle)
+	vehicle.drive_factor = progress.drive_factor()
+	vehicle.fork_factor = progress.fork_factor()
 	return vehicle
 
 
@@ -191,7 +235,7 @@ func order_goods(good: StringName) -> bool:
 	if not pay(delivery_price(good)):
 		return false
 	var slot := _free_inbound_slot()
-	_reserved[slot] = true
+	_reserved[slot] = good
 	message.emit("%s bestellt, Lieferung kommt gleich." % Goods.title(good))
 	get_tree().create_timer(DELIVERY_TIME, false, true).timeout.connect(_deliver.bind(good, slot))
 	return true
@@ -253,8 +297,105 @@ func _lay_floor(from: float, to: float) -> void:
 	tween.tween_callback(lawn.queue_free)
 
 
-static func delivery_price(good: StringName) -> int:
-	return int(Goods.CATALOG[good].buy) * DELIVERY_CRATES
+func delivery_price(good: StringName) -> int:
+	return roundi(int(Goods.CATALOG[good].buy) * DELIVERY_CRATES * progress.buy_factor())
+
+
+## Was dieser Auftrag jetzt einbringt. Mit Serie, wenn man ihn selbst verlädt.
+func reward_for(order: Order, by_hand := false) -> int:
+	return roundi(order.reward * progress.income_factor() * (progress.streak_factor() if by_hand else 1.0))
+
+
+func buy_upgrade(id: StringName) -> bool:
+	if not progress.is_unlocked(id) or progress.is_maxed(id):
+		return false
+	if not pay(progress.price(id)):
+		return false
+	progress.add(id)
+	return true
+
+
+func _apply_upgrades() -> void:
+	player.walk_factor = progress.walk_factor()
+	player.max_carried = Player.MAX_CARRIED + progress.count(&"tragen")
+	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
+		vehicle.drive_factor = progress.drive_factor()
+		vehicle.fork_factor = progress.fork_factor()
+
+
+## Jede Arbeitskraft übernimmt einen Auftrag, den ältesten zuerst, sofern die Ware da ist.
+func _let_staff_work(delta: float) -> void:
+	var free := progress.count(&"personal")
+	if free == 0:
+		return
+	var left := {}
+	for pallet in _open_pallets():
+		for good in pallet.crates:
+			left[good] = left.get(good, 0) + 1
+	if progress.count(&"einkaeufer"):
+		_restock(left)
+	var finished: Array[Order] = []
+	for order in orders:
+		if free == 0:
+			break
+		if order.lines.keys().any(func(good: StringName) -> bool: return left.get(good, 0) < order.lines[good]):
+			continue
+		for good: StringName in order.lines:
+			left[good] -= order.lines[good]
+		free -= 1
+		order.work += delta / progress.work_time()
+		if order.work >= 1.0:
+			finished.append(order)
+	for order in finished:
+		_ship_by_staff(order)
+
+
+## Paletten, an die das Personal darf: nicht auf Fahrzeugen, nicht auf dem Weg.
+func _open_pallets() -> Array[Pallet]:
+	var result: Array[Pallet] = []
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.collision_layer != 0:
+			result.append(pallet)
+	return result
+
+
+func _ship_by_staff(order: Order) -> void:
+	for good: StringName in order.lines:
+		var missing: int = order.lines[good]
+		for pallet in _open_pallets():
+			while missing > 0 and good in pallet.crates:
+				pallet.remove_crate(good)
+				missing -= 1
+			if pallet.crates.is_empty():
+				# Leere Paletten räumt das Personal weg, sonst wäre der Platz verloren.
+				pallet.remove_from_group("pallets")
+				pallet.set_carried(true)
+				pallet.queue_free()
+	var lane := Hall.outbound_lane(order.lane).get_center()
+	_settle_order(order, Vector3(lane.x, 0.4, lane.y), false)
+
+
+## Der Einkäufer bestellt, wovon weniger als eine halbe Palette da ist.
+func _restock(there: Dictionary) -> void:
+	for good: StringName in Goods.CATALOG:
+		if there.get(good, 0) < DELIVERY_CRATES / 2 and good not in _reserved.values() \
+				and money >= delivery_price(good) and _free_inbound_slot() >= 0:
+			order_goods(good)
+
+
+func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
+	if by_hand:
+		progress.extend_streak()
+	var amount := reward_for(order, by_hand)
+	orders.erase(order)
+	money += amount
+	progress.ship(order.crates(), amount, by_hand)
+	paid.emit(amount, at, by_hand)
+	_show_reward(amount, at)
+	if by_hand:
+		message.emit("Auftrag #%d verladen: +%d €" % [order.number, amount])
+	if orders.is_empty():
+		_order_timer = minf(_order_timer, 3.0)
 
 
 func stock() -> Dictionary:
@@ -343,19 +484,13 @@ func _on_pallet_dropped(pallet: Pallet) -> void:
 
 
 func _ship(order: Order, pallet: Pallet) -> void:
-	orders.erase(order)
-	shipped += 1
-	money += order.reward
-	message.emit("Auftrag #%d verladen: +%d €" % [order.number, order.reward])
-	_show_reward(order.reward, pallet.global_position)
+	_settle_order(order, pallet.global_position, true)
 	pallet.remove_from_group("pallets")
 	pallet.set_carried(true)
 	var tween := pallet.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	tween.tween_interval(0.5)
 	tween.tween_property(pallet, "global_position:z", Hall.NORTH - 6.0, 3.4).set_trans(Tween.TRANS_SINE)
 	tween.tween_callback(pallet.queue_free)
-	if orders.is_empty():
-		_order_timer = minf(_order_timer, 3.0)
 
 
 ## Der Verdienst steigt über der verladenen Palette auf.
@@ -373,3 +508,108 @@ func _show_reward(amount: int, at: Vector3) -> void:
 	tween.tween_property(label, "position:y", at.y + 3.6, 2.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.tween_property(label, "transparency", 1.0, 0.8).set_delay(1.6)
 	tween.chain().tween_callback(label.queue_free)
+
+
+func to_save() -> Dictionary:
+	var pallets := []
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.rack == null and pallet.collision_layer != 0:
+			pallets.append([pallet.global_transform, pallet.crates.duplicate()])
+	# Bestellte Ware ist bezahlt: Sie steht beim nächsten Mal auf ihrem Platz.
+	for slot: int in _reserved:
+		var coming: Array[StringName] = []
+		coming.resize(DELIVERY_CRATES)
+		coming.fill(_reserved[slot])
+		pallets.append([Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot)), coming])
+	var racks := []
+	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+		racks.append([rack.global_transform, rack.slots.map(func(pallet: Pallet) -> Variant:
+			return pallet.crates.duplicate() if pallet else null)])
+	var vehicles := []
+	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
+		vehicles.append([vehicle.title, vehicle.global_transform, vehicle.load_pallet.crates.duplicate() if vehicle.load_pallet else null])
+	return {
+		"version": SAVE_VERSION, "time": Time.get_unix_time_from_system(), "money": money,
+		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
+		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate()]),
+		"pallets": pallets, "racks": racks, "vehicles": vehicles, "carried": player.carried.duplicate(),
+	}
+
+
+func from_save(data: Dictionary) -> void:
+	money = data.money
+	progress.from_save(data.progress)
+	if data.south > hall.south:
+		hall.south = minf(data.south, Hall.MAX_SOUTH)
+		hall.rebuild()
+	_order_count = data.order_count
+	for entry: Array in data.orders:
+		var order := Order.new()
+		order.number = entry[0]
+		order.lane = entry[1]
+		order.reward = entry[2]
+		order.lines = entry[3]
+		orders.append(order)
+	for entry: Array in data.racks:
+		var rack := add_rack(entry[0].origin, entry[0].basis.get_euler().y)
+		for index: int in rack.slots.size():
+			if entry[1][index] != null:
+				var stored := _add_pallet(entry[1][index], rack.slot_transform(index))
+				rack.put(stored, index)
+	for entry: Array in data.pallets:
+		_add_pallet(entry[1], entry[0])
+	for entry: Array in data.vehicles:
+		var kinds := {"BT": PalletJack, "Gabelstapler": Forklift, "Fahrrad": Bicycle}
+		if not kinds.has(entry[0]):
+			continue
+		var vehicle: Vehicle = add_vehicle(kinds[entry[0]].new(), entry[1].origin, entry[1].basis.get_euler().y)
+		if entry[2] != null:
+			var held := Pallet.create()
+			held.crates.assign(entry[2])
+			vehicle.grab(held)
+	player.carry(data.carried)
+
+
+## Erst daneben schreiben, dann umbenennen: Bricht das Schreiben ab, bleibt der alte Stand heil.
+func save_game() -> void:
+	var fresh := SAVE_PATH + ".neu"
+	var file := FileAccess.open(fresh, FileAccess.WRITE)
+	if file == null or not file.store_var(to_save()):
+		push_warning("Spielstand nicht geschrieben: %s" % error_string(FileAccess.get_open_error()))
+		return
+	file.close()
+	DirAccess.rename_absolute(fresh, SAVE_PATH)
+
+
+func load_game() -> bool:
+	if not FileAccess.file_exists(SAVE_PATH):
+		return false
+	var file := FileAccess.open(SAVE_PATH, FileAccess.READ)
+	var data: Variant = file.get_var() if file else null
+	if file:
+		file.close()
+	if not data is Dictionary or data.get("version") != SAVE_VERSION:
+		# Unlesbar oder aus einer anderen Fassung: beiseitelegen statt überschreiben.
+		DirAccess.rename_absolute(SAVE_PATH, SAVE_PATH + ".alt")
+		return false
+	from_save(data)
+	_pay_absence(Time.get_unix_time_from_system() - float(data.time))
+	return true
+
+
+## In Abwesenheit arbeitet das Personal mit halber Kraft weiter.
+func _pay_absence(seconds: float) -> void:
+	var counted := clampf(seconds, 0.0, MAX_AWAY)
+	var amount := roundi(progress.idle_income() * 0.5 * counted)
+	if counted < 60.0 or amount <= 0:
+		return
+	money += amount
+	away = {"seconds": counted, "amount": amount}
+
+
+func _add_pallet(crates: Array, at: Transform3D) -> Pallet:
+	var pallet := Pallet.create()
+	pallet.crates.assign(crates)
+	pallet.transform = at
+	add_child(pallet)
+	return pallet

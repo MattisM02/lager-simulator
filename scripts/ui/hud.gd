@@ -115,7 +115,7 @@ func _process(delta: float) -> void:
 		var stock := _game.stock()
 		for good: StringName in _goods:
 			(_goods[good] as Button).text = "%s · %d da\n20 Kisten: %d €" % [
-				Goods.title(good), stock.get(good, 0), Game.delivery_price(good)]
+				Goods.title(good), stock.get(good, 0), _game.delivery_price(good)]
 		var planner: Planner = _game.get_node("Planner")
 		for item: StringName in _tools:
 			(_tools[item] as Button).set_pressed_no_signal(planner.tool == item)
@@ -124,14 +124,14 @@ func _process(delta: float) -> void:
 func _show_orders() -> void:
 	var now := []
 	for order in _game.orders:
-		now.append([order.number, order.lane, order.reward, order.lines.duplicate()])
+		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate()])
 	if now == _orders_shown and _orders.get_parsed_text() != "":
 		return
 	_orders_shown = now
 	_orders.clear()
 	_orders.append_text("[b]Aufträge[/b]")
 	for order in _game.orders:
-		_orders.append_text("\n[color=#fab31a]#%d  →  WA %d[/color]   %d €\n" % [order.number, order.lane + 1, order.reward])
+		_orders.append_text("\n[color=#fab31a]#%d  →  WA %d[/color]   %d €\n" % [order.number, order.lane + 1, _game.reward_for(order, true)])
 		_orders.push_table(2)
 		for good: StringName in order.lines:
 			_orders.push_cell()

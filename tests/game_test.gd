@@ -168,9 +168,95 @@ func test_whole_order_from_empty_pallet_to_truck() -> void:
 	_put(jack, Vector3(lane.x, 0, lane.y - jack.load_z), 0.0)
 	_player.enter(jack)
 	await _hold([KEY_F], 40)
-	check(_game.money == money + order.reward, "Auftrag nicht bezahlt: Gabel %.2f, Last %s, Fahrzeug %s" % [jack.fork_height, jack.load_pallet, jack.global_position])
+	var goal: int = Progress.GOALS[0].reward
+	check(_game.money == money + order.reward + goal, "Auftrag nicht bezahlt: Gabel %.2f, Last %s, Fahrzeug %s" % [jack.fork_height, jack.load_pallet, jack.global_position])
 	check(not _game.orders.has(order), "Auftrag noch offen")
 	await physics_frames(150)
+
+
+func test_whole_streak_raises_the_reward() -> void:
+	await _start()
+	var order := _game.orders[0]
+	check(_game.reward_for(order, true) == order.reward, "Zuschlag ohne Serie")
+	for i in 3:
+		_game.progress.extend_streak()
+	check(_game.reward_for(order, true) == roundi(order.reward * 1.2), "3er-Serie bringt nicht 20 %%")
+	check(_game.reward_for(order) == order.reward, "Serie gilt auch für das Personal")
+	_game.progress.tick(Progress.STREAK_TIME + 1.0)
+	check(_game.progress.streak == 0, "Serie läuft nicht ab")
+
+
+func test_building_upgrades_cost_more_each_time() -> void:
+	await _start()
+	var progress := _game.progress
+	var first := progress.price(&"schuhe")
+	_game.money = first - 1
+	check(not _game.buy_upgrade(&"schuhe"), "Ausbau ohne Geld")
+	_game.money = first
+	check(_game.buy_upgrade(&"schuhe") and _game.money == 0, "Ausbau nicht gekauft")
+	check(progress.price(&"schuhe") > first, "nächste Stufe wird nicht teurer")
+	check(_player.walk_factor > 1.0, "Schuhe wirken nicht")
+	_game.money = 100000
+	check(not _game.buy_upgrade(&"personal"), "gesperrter Ausbau gekauft")
+	progress.add_xp(progress.xp_needed())
+	check(progress.level == 2 and progress.xp == 0, "keine Stufe 2")
+	check(_game.buy_upgrade(&"tragen") and _player.max_carried == 3, "Tragegurt wirkt nicht")
+	for id: StringName in Progress.UPGRADES:
+		check(progress.effect(id, 0) != "" and progress.effect(id, 0) != progress.effect(id, 1), "%s ohne Wirkungstext" % id)
+
+
+func test_whole_order_done_by_staff() -> void:
+	await _start()
+	_game.progress.owned[&"personal"] = 1
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 3}
+	_game.orders.assign([order])
+	var apples: int = _game.stock()[&"aepfel"]
+	var money := _game.money
+	_game._let_staff_work(_game.progress.work_time() * 0.5)
+	check(_game.orders.has(order) and order.work > 0.4, "Personal arbeitet nicht sichtbar am Auftrag")
+	_game._let_staff_work(_game.progress.work_time() * 0.6)
+	check(not _game.orders.has(order) and _game.money == money + order.reward, "Personal hat nicht verladen")
+	check(_game.stock()[&"aepfel"] == apples - 3, "Ware nicht entnommen")
+	check(_game.progress.streak == 0, "Personal verlängert die Serie")
+	var other := Order.new()
+	other.lines = {&"gurken": 5000}
+	_game.orders.assign([other])
+	_game._let_staff_work(1000.0)
+	check(_game.orders.has(other), "ohne Ware verladen")
+
+
+func test_building_survives_saving() -> void:
+	await _start()
+	check(not _game._keeps_save(), "Test schreibt in den echten Spielstand")
+	_game.money = 5000
+	_game.buy_upgrade(&"vertraege")
+	_game.get_node("Planner").place(&"regal", Vector3(16, 0, 0), 0.0)
+	_game.order_goods(&"zitronen")
+	_vehicle("BT").grab(Pallet.create(&"gurken", 3))
+	_player.carry([&"aepfel"])
+	await physics_frames(5)
+	var data: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))
+	var stock := _game.stock()
+	stock[&"zitronen"] += Game.DELIVERY_CRATES
+	var money := _game.money
+	var other: Game = load("res://scenes/main.tscn").instantiate()
+	_game.free()
+	add_child(other)
+	await physics_frames(3)
+	for group: String in ["racks", "pallets", "vehicles"]:
+		for node in get_tree().get_nodes_in_group(group):
+			node.free()
+	other.orders.clear()
+	other.from_save(data)
+	await physics_frames(3)
+	check(other.money == money and other.progress.count(&"vertraege") == 1, "Geld oder Ausbau verloren")
+	check(_racks().size() == 5, "Regale: %d" % _racks().size())
+	check(other.stock() == stock, "Bestand %s statt %s" % [other.stock(), stock])
+	check(other.orders.size() == data.orders.size(), "Aufträge verloren")
+	check(get_tree().get_nodes_in_group("vehicles").size() == 3, "Fahrzeuge verloren")
+	check(other.player.carried == [&"aepfel"], "Kiste aus der Hand verloren")
+	other.free()
 
 
 func test_wrong_pallet_is_not_paid() -> void:

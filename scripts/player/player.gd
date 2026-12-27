@@ -19,6 +19,14 @@ const MAX_CARRIED := 2
 
 var vehicle: Vehicle
 var carried: Array[StringName] = []
+## Ausbauten: Gehtempo und Kisten auf einmal.
+var walk_factor := 1.0
+var max_carried := MAX_CARRIED
+## Solange ein Menü offen ist, steuert die Tastatur die Figur nicht und die Maus ist frei.
+var in_menu := false:
+	set(value):
+		in_menu = value
+		_update_mouse()
 
 var _eye := EYE_HEIGHT
 var _reach := 0.0
@@ -46,16 +54,18 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and captured:
 		look((event as InputEventMouseMotion).screen_relative)
 	elif event is InputEventMouseButton and event.is_pressed() and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		if in_menu:
+			return
 		rig.wheel(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 		_update_mouse()
 	elif event.is_action_pressed("toggle_plan"):
 		rig.toggle_plan()
 		_update_mouse()
-	elif event.is_action_pressed("toggle_view"):
+	elif event.is_action_pressed("toggle_view") and not in_menu:
 		rig.toggle_view()
 	elif event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	elif rig.is_plan():
+	elif rig.is_plan() or in_menu:
 		return
 	elif event.is_action_pressed("interact"):
 		interact()
@@ -101,7 +111,7 @@ func _physics_process(delta: float) -> void:
 	elif has_control() and Input.is_action_just_pressed("jump"):
 		velocity.y = JUMP_VELOCITY
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if has_control() else Vector2.ZERO
-	var target := Basis(Vector3.UP, rig.yaw) * Vector3(input.x, 0.0, input.y) * WALK_SPEED
+	var target := Basis(Vector3.UP, rig.yaw) * Vector3(input.x, 0.0, input.y) * WALK_SPEED * walk_factor
 	var acceleration := ACCELERATION if is_on_floor() else AIR_ACCELERATION
 	var walk := Vector3(velocity.x, 0.0, velocity.z).move_toward(target, acceleration * delta)
 	velocity = Vector3(walk.x, velocity.y, walk.z)
@@ -120,7 +130,7 @@ func _physics_process(delta: float) -> void:
 
 ## Steuert die Figur gerade (und nicht die Planung)?
 func has_control() -> bool:
-	return not rig.is_plan()
+	return not rig.is_plan() and not in_menu
 
 
 ## Dreht den Blick um eine Mausbewegung in Pixeln.
@@ -229,7 +239,7 @@ func _usable(node: Object) -> bool:
 		return carried.is_empty()
 	if node is Pallet:
 		var pallet := node as Pallet
-		return _should_put(pallet) or (not pallet.crates.is_empty() and carried.size() < MAX_CARRIED)
+		return _should_put(pallet) or (not pallet.crates.is_empty() and carried.size() < max_carried)
 	return false
 
 
@@ -238,7 +248,7 @@ func _should_put(pallet: Pallet) -> bool:
 	if carried.is_empty() or pallet.is_full():
 		return false
 	var pure := pallet.contents().size() == 1 and pallet.crates[0] == carried[0]
-	return carried.size() == MAX_CARRIED or not pure or _on_vehicle(pallet)
+	return carried.size() >= max_carried or not pure or _on_vehicle(pallet)
 
 
 func _on_vehicle(pallet: Pallet) -> bool:
@@ -252,6 +262,11 @@ func _carried_pallets() -> Array[Node]:
 		if other.load_pallet:
 			result.append(other.load_pallet)
 	return result
+
+
+func carry(crates: Array) -> void:
+	carried.assign(crates)
+	_show_carried()
 
 
 func _show_carried() -> void:
@@ -275,4 +290,4 @@ func _is_free(at: Vector3) -> bool:
 
 func _update_mouse() -> void:
 	if capture_mouse:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if rig.is_plan() else Input.MOUSE_MODE_CAPTURED
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if rig.is_plan() or in_menu else Input.MOUSE_MODE_CAPTURED

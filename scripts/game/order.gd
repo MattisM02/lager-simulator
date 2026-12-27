@@ -6,7 +6,10 @@ var number := 0
 var lines := {}
 ## Index der Warenausgangs-Bahn.
 var lane := 0
+## Grundpreis; was wirklich ausgezahlt wird, sagt Game.reward_for.
 var reward := 0
+## Wie weit das Personal mit diesem Auftrag ist, 0 bis 1.
+var work := 0.0
 
 
 static func random(order_number: int, rng: RandomNumberGenerator) -> Order:
@@ -23,6 +26,13 @@ static func random(order_number: int, rng: RandomNumberGenerator) -> Order:
 		order.reward += amount * int(Goods.CATALOG[good].sell)
 	order.reward += 60 + 25 * kinds
 	return order
+
+
+func crates() -> int:
+	var result := 0
+	for amount: int in lines.values():
+		result += amount
+	return result
 
 
 ## Der Auftrag, zu dem die Palette am besten passt; ohne Palette der älteste. Oder null.
