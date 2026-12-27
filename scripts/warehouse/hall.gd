@@ -27,6 +27,8 @@ const FLOOR_INK := Color(0.05, 0.05, 0.06)
 const EMPTY_STACK := Vector3(6.5, 0, -9.0)
 
 var south := 12.0
+## Je Tor ein Lkw: erst Wareneingang, dann Warenausgang.
+var trucks: Array[Truck] = []
 
 var _content: Node3D
 var _fading: Array[GeometryInstance3D] = []
@@ -116,6 +118,12 @@ func rebuild(spread := false) -> void:
 	add_child(_content)
 	if old:
 		old.queue_free()
+	if trucks.is_empty():
+		# Sie bleiben beim Ausbau der Halle stehen, sonst verschwände einer mitten in der Fahrt.
+		for x: float in INBOUND_GATES + OUTBOUND_GATES:
+			var truck := Truck.new(trucks.size(), x)
+			add_child(truck)
+			trucks.append(truck)
 	_shown_fading = _fading
 	_warm_up = 30
 	is_building = false
@@ -646,30 +654,12 @@ func _build_outside() -> void:
 	geo.box(concrete, Vector3(74.4, 0.16, 0.2), Vector3(0, 0.05, NORTH - 40.4))
 	for side: float in [-1.0, 1.0]:
 		geo.box(concrete, Vector3(0.2, 0.16, 40), Vector3(side * 37.1, 0.05, NORTH - 20.3))
-	# Schatten werfen einfache Formen: In den Schattenkarten kostet jedes Dreieck mehrfach.
-	var shade := Geo.new()
-	var color := 0
+	var seal := Geo.material(Color(0.05, 0.05, 0.055), 0.6)
 	for x: float in INBOUND_GATES + OUTBOUND_GATES:
-		_truck_shade(shade, x)
-		_truck(geo, x, [Color(0.1, 0.3, 0.55), Color(0.75, 0.1, 0.06), Color(0.8, 0.8, 0.79), Color(0.07, 0.34, 0.19)][color])
 		for side: float in [-1.0, 1.0]:
-			var label := Geo.sign_text(_content, ["NORDHUB", "FRUCHTEXPRESS", "AGRARLINIE", "GRÜNTAL"][color],
-					Vector3(x + side * 1.43, 1.98, NORTH - 6.0), 0.95, Color(0.12, 0.2, 0.32) if color == 2 else Color(0.95, 0.95, 0.93), side * 90.0)
-			label.shaded = true
-		# Firmenname am Hochdach (es ist um 36 Grad geneigt) und Kennzeichen
-		var front := NORTH - 16.3
-		var roof := Geo.sign_text(_content, ["NORDHUB", "FRUCHTEXPRESS", "AGRARLINIE", "GRÜNTAL"][color], Vector3(x, 3.31, front + 0.385), 0.225,
-				Color(0.12, 0.2, 0.32) if color == 2 else Color(0.95, 0.95, 0.93), 180.0)
-		roof.rotation_degrees.x = -36.0
-		roof.shaded = true
-		var plate := Geo.sign_text(_content, ["NH·LK 101", "FX·P 2207", "AL·T 418", "GT·K 93"][color], Vector3(x, 0.86, front - 0.137), 0.1, Color(0.05, 0.05, 0.06), 180.0)
-		plate.shaded = true
-		for text: Label3D in [roof, plate]:
-			text.visibility_range_end = 45.0
-		color += 1
-		_body(Vector3(2.84, 3.9, 17), Vector3(x, 1.95, NORTH - 9.0))
+			geo.box(seal, Vector3(0.35, 3.3, 0.5), Vector3(x + side * 1.42, 1.65, NORTH - 0.39), Vector3.ZERO, 0.08)
+		geo.box(seal, Vector3(3.1, 0.4, 0.5), Vector3(x, 3.1, NORTH - 0.39), Vector3.ZERO, 0.08)
 	geo.instance(_content, "Outside", true).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	shade.instance(_content, "OutsideShade").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	# Der Himmel spiegelt sich nur draußen; sonst scheint die Sonne durch die Wände auf den Boden.
 	var yard := ReflectionProbe.new()
 	yard.size = Vector3(150, 30, 100)
@@ -713,278 +703,6 @@ func _build_front_signs() -> void:
 			geo.box(lamp, Vector3(0.26, 0.02, 0.24), Vector3(x + side * 1.5, 4.435, wall - 0.13))
 		number += 1
 	_fade(geo.instance(_content, "FrontSigns"))
-
-
-## Offener Auflieger am Tor mit Zugmaschine davor. Hinten sieht man in den Laderaum.
-func _truck(geo: Geo, x: float, color: Color) -> void:
-	var tarp := Geo.material(color, 0.42)
-	var side_tarp := ShaderMaterial.new()
-	side_tarp.shader = load("res://assets/shaders/tarp.gdshader")
-	side_tarp.set_shader_parameter("color", color)
-	side_tarp.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
-	var strap := Geo.material(color.darkened(0.35), 0.7)
-	var cab := Geo.material(color.lerp(Color.WHITE, 0.06), 0.24, 0.12)
-	var inside := Geo.textured("panel", Color(0.75, 0.76, 0.76), 0.6, 1.0, 0.0, true)
-	var wood := Geo.textured("wood", Color(0.62, 0.5, 0.38), 0.7)
-	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.6)
-	var tire := Geo.material(Color(0.075, 0.075, 0.08), 0.85)
-	var glass := ShaderMaterial.new()
-	glass.shader = load("res://assets/shaders/cab_glass.gdshader")
-	glass.set_shader_parameter("cab", Vector3(x, 0, NORTH - 16.3))
-	glass.set_shader_parameter("fabric", Color(0.1, 0.16, 0.3) if color.s < 0.1 else color.lerp(Color(0.2, 0.2, 0.2), 0.35))
-	var chrome := Geo.material(Color(0.66, 0.67, 0.69), 0.32, 0.85)
-	var light := Geo.material(Color(1.0, 0.96, 0.88), 0.2, 0.0, 0.8)
-	var back := NORTH - 0.55
-	var middle := back - 5.5
-	# Kleinteile: ohne Schatten und nur aus der Nähe
-	var fine := Geo.new()
-	geo.box(wood, Vector3(2.46, 0.04, 11), Vector3(x, 0.0, middle))
-	for side: float in [-1.0, 1.0]:
-		geo.box(inside, Vector3(0.03, 2.8, 11), Vector3(x + side * 1.22, 1.4, middle))
-		_tarp(geo, side_tarp, Vector3(x + side * 1.4, 1.12, back), side)
-		for i in 13:
-			geo.box(strap, Vector3(0.012, 1.66, 0.035), Vector3(x + side * 1.414, 1.97, back - 0.5 - i * 0.83))
-		for i in 3:
-			_wheel(geo, fine, Vector3(x + side * 1.33, 0.48, back - 2.2 - i * 1.25), 0.48, 0.2, side, tire, chrome, dark, true)
-		# Torabdichtung
-		geo.box(dark, Vector3(0.35, 3.3, 0.5), Vector3(x + side * 1.42, 1.65, back + 0.16), Vector3.ZERO, 0.08)
-	geo.box(dark, Vector3(3.1, 0.4, 0.5), Vector3(x, 3.1, back + 0.16), Vector3.ZERO, 0.08)
-	geo.box(tarp, Vector3(2.81, 0.05, 11.05), Vector3(x, 2.85, middle))
-	geo.box(inside, Vector3(2.46, 2.8, 0.05), Vector3(x, 1.4, back - 11))
-	geo.box(tarp, Vector3(2.81, 1.74, 0.03), Vector3(x, 1.98, back - 11.03))
-	# Kühlaggregat an der Stirnwand
-	var unit := Geo.material(Color(0.82, 0.83, 0.84), 0.4)
-	geo.box(unit, Vector3(1.9, 1.45, 0.42), Vector3(x, 2.0, back - 11.25), Vector3.ZERO, 0.08)
-	for i in 6:
-		geo.box(dark, Vector3(1.5, 0.05, 0.02), Vector3(x, 2.2 + i * 0.075, back - 11.465))
-	geo.box(dark, Vector3(1.7, 0.02, 0.02), Vector3(x, 1.95, back - 11.46))
-	geo.box(light, Vector3(0.08, 0.03, 5), Vector3(x, 2.8, middle))
-	geo.box(Geo.material(Color(0.7, 0.71, 0.7), 0.7), Vector3(2.44, 0.012, 10.95), Vector3(x, 2.815, middle))
-	_cargo_space(fine, x, back, dark, chrome)
-	_trailer_details(geo, fine, x, back, dark, chrome)
-	_tractor(geo, fine, x, back - 11.4, cab, dark, tire, glass, chrome, light)
-	# Zierstreifen in der Firmenfarbe
-	var accent := Geo.material(Color(0.12, 0.2, 0.32) if color.s < 0.1 else Color(0.85, 0.85, 0.83), 0.3)
-	var front := back - 15.75
-	for side: float in [-1.0, 1.0]:
-		for stripe in [[1.6, 0.13], [1.43, 0.05]]:
-			geo.box(accent, Vector3(0.012, stripe[1], 1.86), Vector3(x + side * 1.229, stripe[0], front + 1.23))
-			geo.box(accent, Vector3(0.012, stripe[1], 0.5), Vector3(x + side * 1.214, stripe[0], front + 2.45))
-		# Seitenfenster-Rahmen und Dachkante
-		geo.box(dark, Vector3(0.03, 0.05, 1.02), Vector3(x + side * 1.232, 2.05, front + 0.84), Vector3.ZERO, 0.01)
-		geo.box(dark, Vector3(0.012, 0.014, 1.86), Vector3(x + side * 1.229, 3.1, front + 1.23))
-	var parts := fine.instance(_content, "TruckParts")
-	parts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parts.visibility_range_end = 45.0
-
-
-## Schattenform eines Lkw, knapp kleiner als er selbst. Der Laderaum bleibt hohl.
-func _truck_shade(geo: Geo, x: float) -> void:
-	var mat := Geo.material(Color.BLACK)
-	var back := NORTH - 0.55
-	var front := back - 15.75
-	geo.box(mat, Vector3(2.7, 0.03, 11), Vector3(x, 2.85, back - 5.5))
-	geo.box(mat, Vector3(2.7, 2.8, 0.03), Vector3(x, 1.44, back - 11.0))
-	geo.box(mat, Vector3(1.8, 1.4, 0.38), Vector3(x, 2.0, back - 11.23))
-	geo.box(mat, Vector3(0.85, 0.22, 4.5), Vector3(x, 0.78, back - 13.2))
-	geo.hull(mat, [Vector2(0.04, 0.4), Vector2(0.03, 1.98), Vector2(0.27, 3.06), Vector2(0.77, 3.74), Vector2(2.17, 3.86),
-			Vector2(2.17, 0.4)], 2.4, Vector3(x, 0, front), 0.1, 0.1)
-	for side: float in [-1.0, 1.0]:
-		geo.box(mat, Vector3(0.02, 2.8, 11), Vector3(x + side * 1.23, 1.42, back - 5.5))
-		geo.box(mat, Vector3(0.02, 1.8, 11), Vector3(x + side * 1.37, 1.94, back - 5.5))
-		geo.box(mat, Vector3(0.02, 2.6, 0.5), Vector3(x + side * 1.18, 2.3, front + 2.45))
-		geo.box(mat, Vector3(0.12, 0.9, 0.12), Vector3(x + side * 1.32, 0.45, back - 9.6))
-		geo.box(mat, Vector3(0.02, 0.4, 3.7), Vector3(x + side * 1.375, 0.64, back - 7.4))
-		for i in 3:
-			geo.cylinder(mat, 0.46, 0.18, Vector3(x + side * 1.33, 0.48, back - 2.2 - i * 1.25), Vector3(0, 0, 90), -1.0, 20)
-		geo.cylinder(mat, 0.48, 0.3, Vector3(x + side * 1.1, 0.5, front + 1.3), Vector3(0, 0, 90), -1.0, 20)
-		geo.cylinder(mat, 0.48, 0.46, Vector3(x + side * 0.98, 0.5, back - 12.15), Vector3(0, 0, 90), -1.0, 20)
-
-
-## Seitenplane mit leichten Falten, 11 m lang und 1,7 m hoch.
-func _tarp(geo: Geo, mat: Material, at: Vector3, side: float) -> void:
-	const STEPS := 110
-	var points := PackedVector3Array()
-	var normals := PackedVector3Array()
-	var uvs := PackedVector2Array()
-	var indices := PackedInt32Array()
-	for i in STEPS + 1:
-		var along := 11.0 * i / STEPS
-		# Falte und ihre Steigung; zwischen den Gurten beult die Plane etwas aus.
-		var fold := 0.006 * sin(along * 7.57) + 0.003 * sin(along * 17.3 + 1.0)
-		var slope := 0.006 * 7.57 * cos(along * 7.57) + 0.003 * 17.3 * cos(along * 17.3 + 1.0)
-		for y: float in [0.0, 1.7]:
-			points.append(Vector3(side * fold, y, -along))
-			uvs.append(Vector2(along, y))
-			normals.append(Vector3(side, 0, slope).normalized())
-		if i < STEPS:
-			var a := i * 2
-			var quad := [a, a + 1, a + 2, a + 1, a + 3, a + 2] if side > 0 else [a, a + 2, a + 1, a + 1, a + 2, a + 3]
-			indices.append_array(PackedInt32Array(quad))
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = points
-	arrays[Mesh.ARRAY_NORMAL] = normals
-	arrays[Mesh.ARRAY_TEX_UV] = uvs
-	arrays[Mesh.ARRAY_INDEX] = indices
-	geo.append(mat, arrays, Transform3D(Basis.IDENTITY, at), Basis.IDENTITY)
-
-
-## LKW-Rad mit runder Reifenschulter. Angetriebene Achsen haben eine tiefe Felge, gelenkte eine gewölbte.
-func _wheel(geo: Geo, fine: Geo, at: Vector3, radius: float, width: float, side: float, tire: Material, chrome: Material,
-		dark: Material, deep: bool) -> void:
-	var across := Vector3(0, 0, -90 * side)
-	var face := width / 2
-	geo.cylinder(tire, radius, width - 0.1, at, across, -1.0, 36)
-	for step in 2:
-		var wide := radius - 0.018 - step * 0.032
-		geo.cylinder(tire, radius if step == 0 else radius - 0.018, 0.025, at + Vector3(side * (face - 0.0375 + step * 0.025), 0, 0),
-				across, wide, 36)
-	var rim := radius * 0.58
-	geo.cylinder(dark, rim, 0.012, at + Vector3(side * face, 0, 0), across, -1.0, 28)
-	geo.ring(chrome, rim, 0.018, at + Vector3(side * face, 0, 0), across)
-	var plate := rim * (0.66 if deep else 0.9)
-	geo.cylinder(chrome, plate, 0.03, at + Vector3(side * (face + 0.012), 0, 0), across, plate * (0.96 if deep else 0.72), 28)
-	var bolts := plate * (0.76 if deep else 0.56)
-	for i in 8:
-		var angle := TAU * i / 8
-		fine.cylinder(chrome if deep else dark, 0.014, 0.03, at + Vector3(side * (face + 0.03), cos(angle) * bolts, sin(angle) * bolts), across, -1.0, 6)
-	geo.cylinder(chrome, 0.085, 0.1, at + Vector3(side * (face + 0.04), 0, 0), across, 0.07, 18)
-
-
-## Laderaum innen: heller Himmel mit Spriegeln, Ankerschienen, Scheuerleisten, Zurrösen, Sperrbalken.
-func _cargo_space(geo: Geo, x: float, back: float, dark: Material, chrome: Material) -> void:
-	var kick := Geo.textured("paint", Color(0.5, 0.51, 0.53), 1.2, 0.8, 0.7)
-	var orange := Geo.paint(Color(0.95, 0.3, 0.03))
-	var middle := back - 5.5
-	for i in 10:
-		var z := back - 0.6 - i * 1.08
-		for side: float in [-1.0, 1.0]:
-			geo.box(chrome, Vector3(1.12, 0.03, 0.05), Vector3(x + side * 0.62, 2.795, z))
-	for side: float in [-1.0, 1.0]:
-		var wall := x + side * 1.204
-		geo.box(kick, Vector3(0.014, 0.28, 10.9), Vector3(wall, 0.16, middle))
-		for y: float in [0.95, 1.75]:
-			geo.box(chrome, Vector3(0.014, 0.13, 10.9), Vector3(wall, y, middle))
-			geo.box(dark, Vector3(0.016, 0.022, 10.9), Vector3(wall, y, middle))
-		for i in 8:
-			# Zurröse in ihrer Mulde
-			var z := back - 1.0 - i * 1.3
-			geo.box(dark, Vector3(0.1, 0.006, 0.14), Vector3(x + side * 1.12, 0.022, z))
-			geo.ring(chrome, 0.035, 0.007, Vector3(x + side * 1.12, 0.03, z))
-	# Zwei Sperrbalken lehnen vorn vor der Stirnwand, darüber hängen Spanngurte
-	for y: float in [0.95, 1.75]:
-		geo.box(chrome, Vector3(2.38, 0.1, 0.04), Vector3(x, y, back - 10.88), Vector3.ZERO, 0.008)
-		for side: float in [-1.0, 1.0]:
-			geo.box(orange, Vector3(0.14, 0.12, 0.06), Vector3(x + side * 1.1, y, back - 10.88), Vector3.ZERO, 0.01)
-	for i in 4:
-		geo.box(orange, Vector3(0.045, 0.62, 0.012), Vector3(x + 0.55 + i * 0.09, 1.38, back - 10.85))
-
-
-func _trailer_details(geo: Geo, fine: Geo, x: float, back: float, dark: Material, chrome: Material) -> void:
-	var red := Geo.material(Color(0.8, 0.03, 0.02), 0.3, 0.0, 0.5)
-	var amber := Geo.material(Color(1.0, 0.5, 0.05), 0.3, 0.0, 0.6)
-	var tape := Geo.material(Color(0.95, 0.93, 0.85), 0.25, 0.0, 0.12)
-	# Der Laderaum reicht bis zum Hallenboden. Seine untere Hälfte liegt zurückgesetzt und fast
-	# schwarz hinter Rahmen und Rädern, so wirkt der Auflieger von außen hochbeinig.
-	var shadow := Geo.material(Color(0.008, 0.008, 0.01), 1.0)
-	var steel := Geo.material(Color(0.11, 0.115, 0.125), 0.6, 0.3)
-	geo.box(shadow, Vector3(2.47, 1.12, 0.03), Vector3(x, 0.56, back - 11.03))
-	for side: float in [-1.0, 1.0]:
-		geo.box(shadow, Vector3(0.012, 1.12, 11), Vector3(x + side * 1.241, 0.56, back - 5.5))
-		# Rahmen, Planengurte, Seitenleuchten
-		geo.box(steel, Vector3(0.17, 0.14, 11), Vector3(x + side * 1.325, 1.04, back - 5.5))
-		geo.box(chrome, Vector3(0.05, 0.09, 11), Vector3(x + side * 1.405, 1.13, back - 5.5))
-		geo.box(chrome, Vector3(0.05, 0.09, 11), Vector3(x + side * 1.405, 2.82, back - 5.5))
-		for i in 13:
-			var strap := back - 0.5 - i * 0.83
-			fine.box(chrome, Vector3(0.016, 0.09, 0.05), Vector3(x + side * 1.42, 1.22, strap))
-			# Spannverschluss mit Hebel, dazwischen die reflektierende Konturmarkierung
-			fine.box(steel, Vector3(0.024, 0.11, 0.045), Vector3(x + side * 1.424, 1.36, strap), Vector3.ZERO, 0.006)
-			fine.box(chrome, Vector3(0.01, 0.085, 0.024), Vector3(x + side * 1.44, 1.35, strap), Vector3(0, 0, side * 7), 0.003)
-			if i < 12:
-				fine.box(tape, Vector3(0.004, 0.05, 0.62), Vector3(x + side * 1.4125, 1.235, strap - 0.415))
-		for i in 5:
-			geo.box(amber, Vector3(0.02, 0.05, 0.11), Vector3(x + side * 1.412, 1.03, back - 1.2 - i * 2.2))
-		# Seitlicher Anfahrschutz zwischen Achsen und Stützen
-		for y: float in [0.5, 0.78]:
-			geo.box(chrome, Vector3(0.03, 0.12, 3.7), Vector3(x + side * 1.385, y, back - 7.4))
-		for i in 3:
-			geo.box(steel, Vector3(0.05, 0.56, 0.06), Vector3(x + side * 1.35, 0.72, back - 5.8 - i * 1.6))
-		# Stützbein mit Fuß
-		geo.box(steel, Vector3(0.13, 0.95, 0.13), Vector3(x + side * 1.32, 0.52, back - 9.6))
-		geo.box(chrome, Vector3(0.09, 0.3, 0.09), Vector3(x + side * 1.32, 0.18, back - 9.6))
-		geo.box(steel, Vector3(0.15, 0.04, 0.3), Vector3(x + side * 1.32, 0.03, back - 9.6))
-		# Kotflügel und Schmutzfänger
-		geo.box(dark, Vector3(0.17, 0.03, 3.6), Vector3(x + side * 1.33, 0.99, back - 3.45))
-		geo.box(dark, Vector3(0.17, 0.6, 0.02), Vector3(x + side * 1.33, 0.55, back - 1.55))
-		geo.box(red, Vector3(0.03, 0.12, 0.2), Vector3(x + side * 1.41, 1.03, back - 0.25))
-
-
-## Fernverkehrs-Zugmaschine, Front bei -Z. z ist ihr hinteres Ende.
-func _tractor(geo: Geo, fine: Geo, x: float, z: float, cab: Material, dark: Material, tire: Material, glass: Material,
-		chrome: Material, light: Material) -> void:
-	var amber := Geo.material(Color(1.0, 0.5, 0.05), 0.3, 0.0, 0.8)
-	var plate := Geo.material(Color(0.9, 0.9, 0.88), 0.5)
-	var front := z - 4.35
-	geo.box(dark, Vector3(0.9, 0.26, 4.6), Vector3(x, 0.78, z - 1.8), Vector3.ZERO, 0.03)
-	geo.cylinder(dark, 0.55, 0.12, Vector3(x, 1.0, z - 0.75))
-	# Fahrerhaus: Unterteil, Kabine mit geneigter Scheibe, Hochdach
-	geo.hull(cab, [Vector2(0.02, 0.92), Vector2(0.0, 1.98), Vector2(0.24, 3.08), Vector2(0.75, 3.78), Vector2(2.2, 3.9),
-			Vector2(2.2, 0.92)], 2.46, Vector3(x, 0, front), 0.16, 0.22)
-	geo.box(glass, Vector3(2.06, 0.98, 0.08), Vector3(x, 2.53, front + 0.1), Vector3(12.3, 0, 0), 0.035)
-	geo.box(dark, Vector3(2.26, 0.07, 0.26), Vector3(x, 3.1, front + 0.14), Vector3(14, 0, 0), 0.03)
-	# Dunkle Schürze unten, Trittkante und Nebelscheinwerfer
-	geo.box(dark, Vector3(2.3, 0.14, 0.5), Vector3(x, 0.36, front + 0.2), Vector3.ZERO, 0.05)
-	for i: float in [-0.5, 0.42]:
-		geo.rod(dark, 0.012, Vector3(x + i, 2.06, front - 0.03), Vector3(x + i + 0.55, 2.3, front + 0.02))
-	for i in 5:
-		geo.box(amber, Vector3(0.12, 0.05, 0.05), Vector3(x + (i - 2) * 0.42, 3.55, front + 0.56), Vector3.ZERO, 0.015)
-	# Kühlergrill, Emblem, Stoßfänger, Kennzeichen
-	geo.box(dark, Vector3(1.62, 0.82, 0.06), Vector3(x, 1.52, front), Vector3.ZERO, 0.03)
-	for i in 6:
-		geo.box(chrome, Vector3(1.52, 0.022, 0.03), Vector3(x, 1.2 + i * 0.13, front - 0.03))
-	geo.cylinder(chrome, 0.1, 0.03, Vector3(x, 1.96, front - 0.01), Vector3(90, 0, 0))
-	geo.hull(cab, [Vector2(-0.02, 0.36), Vector2(-0.12, 0.6), Vector2(-0.1, 1.0), Vector2(0.06, 1.14), Vector2(0.72, 1.14),
-			Vector2(0.72, 0.36)], 2.5, Vector3(x, 0, front), 0.06, 0.16)
-	geo.box(dark, Vector3(1.5, 0.2, 0.06), Vector3(x, 0.66, front - 0.1), Vector3.ZERO, 0.02)
-	geo.box(plate, Vector3(0.52, 0.11, 0.02), Vector3(x, 0.86, front - 0.125))
-	for side: float in [-1.0, 1.0]:
-		geo.box(dark, Vector3(0.44, 0.24, 0.08), Vector3(x + side * 0.94, 0.94, front - 0.08), Vector3.ZERO, 0.03)
-		for lamp: float in [0.81, 0.95]:
-			geo.cylinder(chrome, 0.066, 0.02, Vector3(x + side * lamp, 0.95, front - 0.118), Vector3(90, 0, 0), -1.0, 20)
-			geo.cylinder(light, 0.052, 0.02, Vector3(x + side * lamp, 0.95, front - 0.126), Vector3(90, 0, 0), -1.0, 20)
-		geo.box(light, Vector3(0.36, 0.018, 0.02), Vector3(x + side * 0.93, 0.85, front - 0.122))
-		geo.box(amber, Vector3(0.09, 0.13, 0.03), Vector3(x + side * 1.07, 0.94, front - 0.125), Vector3.ZERO, 0.012)
-		# Türfuge, Seitenfenster, Griff, Stufen
-		geo.hull(glass, [Vector2(0.36, 2.08), Vector2(0.55, 2.96), Vector2(1.32, 2.96), Vector2(1.32, 2.08)], 0.05,
-				Vector3(x + side * 1.215, 0, front), 0.07, 0.015)
-		# Windleitblech zum Auflieger, dunkler Radlauf
-		geo.box(cab, Vector3(0.05, 2.5, 0.62), Vector3(x + side * 1.19, 2.45, front + 2.42), Vector3.ZERO, 0.02)
-		geo.cylinder(dark, 0.62, 0.3, Vector3(x + side * 1.095, 0.52, front + 1.3), Vector3(0, 0, 90), -1.0, 32)
-		for i in 13:
-			var turn := PI * i / 12
-			geo.box(dark, Vector3(0.12, 0.05, 0.19), Vector3(x + side * 1.22, 0.52 + sin(turn) * 0.63, front + 1.3 - cos(turn) * 0.63),
-					Vector3(rad_to_deg(turn) + 90, 0, 0), 0.012)
-		# Luftleitkante an der Kabinenecke, Nebelscheinwerfer
-		geo.box(dark, Vector3(0.07, 0.85, 0.16), Vector3(x + side * 1.2, 1.55, front + 0.1), Vector3.ZERO, 0.03)
-		geo.cylinder(light, 0.055, 0.03, Vector3(x + side * 0.94, 0.66, front - 0.115), Vector3(90, 0, 0), -1.0, 16)
-		for edge: float in [0.3, 1.42]:
-			geo.box(dark, Vector3(0.012, 1.95, 0.014), Vector3(x + side * 1.232, 1.95, front + edge))
-		geo.box(dark, Vector3(0.04, 0.05, 0.2), Vector3(x + side * 1.24, 1.82, front + 1.25), Vector3.ZERO, 0.015)
-		for i in 2:
-			geo.box(dark, Vector3(0.2, 0.05, 0.5), Vector3(x + side * 1.16, 0.55 + i * 0.32, front + 0.3), Vector3.ZERO, 0.015)
-		# Spiegel am Arm
-		geo.rod(dark, 0.02, Vector3(x + side * 1.2, 2.95, front + 0.3), Vector3(x + side * 1.48, 2.9, front + 0.12))
-		geo.box(dark, Vector3(0.24, 0.62, 0.12), Vector3(x + side * 1.5, 2.55, front + 0.12), Vector3.ZERO, 0.04)
-		# Radkästen, Räder, Tank, Schmutzfänger
-		geo.box(dark, Vector3(0.5, 0.06, 1.25), Vector3(x + side * 0.98, 1.12, z - 0.75), Vector3.ZERO, 0.025)
-		geo.box(dark, Vector3(0.48, 0.55, 0.03), Vector3(x + side * 0.98, 0.7, z - 0.1))
-		geo.cylinder(chrome, 0.31, 1.05, Vector3(x + side * 0.88, 0.68, z - 2.1), Vector3(90, 0, 0), -1.0, 24)
-		for i in 2:
-			geo.cylinder(dark, 0.318, 0.05, Vector3(x + side * 0.88, 0.68, z - 2.4 + i * 0.6), Vector3(90, 0, 0), -1.0, 24)
-		_wheel(geo, fine, Vector3(x + side * 1.1, 0.5, front + 1.3), 0.5, 0.32, side, tire, chrome, dark, false)
-		_wheel(geo, fine, Vector3(x + side * 0.98, 0.5, z - 0.75), 0.5, 0.5, side, tire, chrome, dark, true)
 
 
 func _fence_material() -> StandardMaterial3D:

@@ -540,10 +540,15 @@ func _ship(order: Order, pallet: Pallet) -> void:
 	_settle_order(order, pallet.global_position, true)
 	pallet.remove_from_group("pallets")
 	pallet.set_carried(true)
-	var tween := pallet.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	tween.tween_interval(0.5)
-	tween.tween_property(pallet, "global_position:z", Hall.NORTH - 6.0, 3.4).set_trans(Tween.TRANS_SINE)
-	tween.tween_callback(pallet.queue_free)
+	send_off(pallet, order.lane)
+
+
+## Verlädt eine bezahlte Palette. Ist der Lkw gerade unterwegs, wartet sie am Tor.
+func send_off(pallet: Pallet, lane: int) -> void:
+	var truck := hall.trucks[Hall.INBOUND_GATES.size() + lane]
+	while not truck.has_room():
+		await get_tree().physics_frame
+	truck.load_up(pallet)
 
 
 ## Der Verdienst steigt über der verladenen Palette auf.

@@ -40,6 +40,7 @@ var _carry_nodes: Array[MeshInstance3D] = []
 
 
 func _ready() -> void:
+	add_to_group("player")
 	collision_layer = Layers.PLAYER
 	collision_mask = Layers.SOLID
 	process_physics_priority = 10

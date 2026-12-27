@@ -88,11 +88,7 @@ func _close(member: CrewMember) -> void:
 		return
 	while pallet.crates.size() < member.goods.size():
 		pallet.add_crate(member.goods[pallet.crates.size()])
-	var middle := Hall.outbound_lane(member.order.lane).get_center().x
-	var tween := pallet.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	tween.tween_property(pallet, "position:x", middle, 0.6).set_trans(Tween.TRANS_SINE)
-	tween.tween_property(pallet, "position:z", Hall.NORTH - 6.0, 3.4).set_trans(Tween.TRANS_SINE)
-	tween.tween_callback(pallet.queue_free)
+	_game.send_off(pallet, member.order.lane)
 
 
 ## Packplatz an der Rampe, hinten am Tor beginnend. Vorn bleibt Platz für eigene Paletten.

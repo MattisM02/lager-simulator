@@ -342,6 +342,59 @@ func test_hud_waypoint_covers_nothing() -> void:
 			check(not other.visible or not other.get_rect().intersects(spot), "Wegweiser überdeckt %s bei %d" % [other, turn])
 
 
+func test_hall_truck_leaves_full_and_comes_back() -> void:
+	await _start()
+	var truck := _game.hall.trucks[2]
+	var home := truck.global_position
+	for i in Truck.CAPACITY + 1:
+		var pallet := Pallet.create()
+		_game.add_child(pallet)
+		pallet.global_position = Vector3(home.x, 0, -14)
+		_game.send_off(pallet, 0)
+	check(truck.loads == Truck.CAPACITY, "geladen: %d" % truck.loads)
+	var last := truck.global_position
+	var jump := 0.0
+	var turn := 0.0
+	var facing := truck.global_basis.z
+	var hits := {}
+	var ticks := 0
+	var left := false
+	while ticks < 60 * 200 and not (left and truck.is_docked()):
+		var before := truck.state
+		await physics_frames(1)
+		ticks += 1
+		left = left or not truck.is_docked()
+		if before == truck.state or truck.state == Truck.State.REVERSING:
+			jump = maxf(jump, truck.global_position.distance_to(last))
+			turn = maxf(turn, rad_to_deg(truck.global_basis.z.angle_to(facing)))
+		last = truck.global_position
+		facing = truck.global_basis.z
+		for z: float in [0.5, -8.0, -15.5]:
+			var spot := truck.to_global(Vector3(0, 0, z))
+			if not truck.is_docked() and spot.z > Hall.NORTH + 1.0 and _game.hall.floor_rect().has_point(Vector2(spot.x, spot.z)):
+				hits["Halle"] = spot
+			for other in _game.hall.trucks:
+				if other != truck and absf(spot.x - other.global_position.x) < 2.9 and spot.z < Hall.NORTH and spot.z > Hall.NORTH - 17.5:
+					hits["Lkw"] = spot
+	print("Lkw: Runde %.0f s, Sprung %.2f m, Drehung %.2f Grad" % [ticks / 60.0, jump, turn])
+	check(left and truck.is_docked(), "nicht zurück nach %d s, Zustand %s" % [ticks / 60, truck.state])
+	check(truck.global_position.is_equal_approx(home), "steht schief: %s" % truck.global_position)
+	check(jump < 0.3, "springt um %.2f m" % jump)
+	check(turn < 2.0, "dreht ruckartig um %.1f Grad" % turn)
+	check(hits.is_empty(), "fährt durch: %s" % hits)
+	await physics_frames(5)
+	check(truck.loads == 1, "die wartende Palette ist nicht drin: %d" % truck.loads)
+
+
+func test_hall_extension_keeps_the_trucks() -> void:
+	await _start()
+	var before := _game.hall.trucks.duplicate()
+	await _game.hall.extend_south()
+	await physics_frames(3)
+	check(_game.hall.trucks == before and before.size() == 4, "Lkw nach dem Ausbau: %d" % _game.hall.trucks.size())
+	check(before.all(func(truck: Variant) -> bool: return is_instance_valid(truck)), "Lkw beim Ausbau gelöscht")
+
+
 func test_hud_sounds_are_clean() -> void:
 	for id: StringName in Sounds.VOICES:
 		var data := Sounds.stream(id).data
