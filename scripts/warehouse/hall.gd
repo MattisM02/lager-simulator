@@ -345,7 +345,7 @@ func _build_outside() -> void:
 		geo.box(concrete, Vector3(0.2, 0.16, 40), Vector3(side * 37.1, 0.05, NORTH - 20.3))
 	var color := 0
 	for x: float in INBOUND_GATES + OUTBOUND_GATES:
-		_truck(geo, x, [Color(0.1, 0.3, 0.55), Color(0.75, 0.1, 0.06), Color(0.9, 0.9, 0.9), Color(0.1, 0.42, 0.25)][color])
+		_truck(geo, x, [Color(0.1, 0.3, 0.55), Color(0.75, 0.1, 0.06), Color(0.8, 0.8, 0.79), Color(0.07, 0.34, 0.19)][color])
 		for side: float in [-1.0, 1.0]:
 			var label := Geo.sign_text(_content, ["NORDHUB", "FRUCHTEXPRESS", "AGRARLINIE", "GRÜNTAL"][color],
 					Vector3(x + side * 1.3, 1.75, NORTH - 6.0), 0.95, Color(0.12, 0.2, 0.32) if color == 2 else Color(0.95, 0.95, 0.93), side * 90.0)
@@ -400,34 +400,100 @@ func _build_front_signs() -> void:
 
 ## Offener Auflieger am Tor mit Zugmaschine davor. Hinten sieht man in den Laderaum.
 func _truck(geo: Geo, x: float, color: Color) -> void:
-	var tarp := Geo.textured("paint", color, 0.25, 0.9)
-	var cab := Geo.paint(color.lerp(Color.WHITE, 0.12))
+	var tarp := Geo.material(color, 0.42)
+	var strap := Geo.material(color.darkened(0.35), 0.7)
+	var cab := Geo.material(color.lerp(Color.WHITE, 0.06), 0.24, 0.12)
 	var inside := Geo.textured("panel", Color(0.75, 0.76, 0.76), 0.6, 1.0, 0.0, true)
 	var wood := Geo.textured("wood", Color(0.62, 0.5, 0.38), 0.7)
 	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.6)
 	var tire := Geo.material(Color(0.035, 0.035, 0.04), 0.9)
-	var glass := Geo.material(Color(0.03, 0.045, 0.06), 0.05, 0.3)
-	var chrome := Geo.material(Color(0.75, 0.76, 0.78), 0.2, 0.9)
+	var glass := Geo.material(Color(0.07, 0.1, 0.13), 0.05, 0.55)
+	var chrome := Geo.material(Color(0.66, 0.67, 0.69), 0.32, 0.85)
 	var light := Geo.material(Color(1.0, 0.96, 0.88), 0.2, 0.0, 0.8)
 	var back := NORTH - 0.55
 	var middle := back - 5.5
 	geo.box(wood, Vector3(2.46, 0.04, 11), Vector3(x, 0.0, middle))
 	for side: float in [-1.0, 1.0]:
 		geo.box(inside, Vector3(0.03, 2.8, 11), Vector3(x + side * 1.22, 1.4, middle))
-		geo.box(tarp, Vector3(0.03, 2.75, 11), Vector3(x + side * 1.26, 1.45, middle))
-		for i in 7:
-			geo.box(dark, Vector3(0.02, 2.5, 0.05), Vector3(x + side * 1.28, 1.4, back - 0.8 - i * 1.6))
+		_tarp(geo, tarp, Vector3(x + side * 1.27, 0.05, back), side)
+		for i in 13:
+			geo.box(strap, Vector3(0.012, 2.65, 0.035), Vector3(x + side * 1.284, 1.45, back - 0.5 - i * 0.83))
 		for i in 3:
-			geo.cylinder(tire, 0.48, 0.22, Vector3(x + side * 1.4, 0.48, back - 2.2 - i * 1.25), Vector3(0, 0, 90), -1.0, 24)
-			geo.cylinder(chrome, 0.24, 0.24, Vector3(x + side * 1.4, 0.48, back - 2.2 - i * 1.25), Vector3(0, 0, 90))
+			_wheel(geo, Vector3(x + side * 1.4, 0.48, back - 2.2 - i * 1.25), 0.48, 0.24, side, tire, chrome, dark, true)
 		# Torabdichtung
 		geo.box(dark, Vector3(0.35, 3.3, 0.5), Vector3(x + side * 1.42, 1.65, back + 0.16), Vector3.ZERO, 0.08)
 	geo.box(dark, Vector3(3.1, 0.4, 0.5), Vector3(x, 3.1, back + 0.16), Vector3.ZERO, 0.08)
 	geo.box(tarp, Vector3(2.55, 0.05, 11.05), Vector3(x, 2.85, middle))
 	geo.box(inside, Vector3(2.46, 2.8, 0.05), Vector3(x, 1.4, back - 11))
+	geo.box(tarp, Vector3(2.55, 2.8, 0.03), Vector3(x, 1.45, back - 11.03))
+	# Kühlaggregat an der Stirnwand
+	var unit := Geo.material(Color(0.82, 0.83, 0.84), 0.4)
+	geo.box(unit, Vector3(1.9, 1.45, 0.42), Vector3(x, 2.0, back - 11.25), Vector3.ZERO, 0.08)
+	for i in 6:
+		geo.box(dark, Vector3(1.5, 0.05, 0.02), Vector3(x, 2.2 + i * 0.075, back - 11.465))
+	geo.box(dark, Vector3(1.7, 0.02, 0.02), Vector3(x, 1.95, back - 11.46))
 	geo.box(light, Vector3(0.08, 0.03, 5), Vector3(x, 2.8, middle))
 	_trailer_details(geo, x, back, dark, chrome)
 	_tractor(geo, x, back - 11.4, cab, dark, tire, glass, chrome, light)
+	# Zierstreifen in der Firmenfarbe
+	var accent := Geo.material(Color(0.12, 0.2, 0.32) if color.s < 0.1 else Color(0.85, 0.85, 0.83), 0.3)
+	var front := back - 15.75
+	for side: float in [-1.0, 1.0]:
+		for stripe in [[1.6, 0.13], [1.43, 0.05]]:
+			geo.box(accent, Vector3(0.012, stripe[1], 1.86), Vector3(x + side * 1.229, stripe[0], front + 1.23))
+			geo.box(accent, Vector3(0.012, stripe[1], 0.5), Vector3(x + side * 1.214, stripe[0], front + 2.45))
+		# Seitenfenster-Rahmen und Dachkante
+		geo.box(dark, Vector3(0.03, 0.05, 1.02), Vector3(x + side * 1.232, 2.05, front + 0.84), Vector3.ZERO, 0.01)
+		geo.box(dark, Vector3(0.012, 0.014, 1.86), Vector3(x + side * 1.229, 3.1, front + 1.23))
+		geo.box(chrome, Vector3(0.012, 0.014, 11), Vector3(x + side * 1.286, 0.36, middle))
+
+
+## Seitenplane mit leichten Falten, 11 m lang und 2,75 m hoch.
+func _tarp(geo: Geo, mat: Material, at: Vector3, side: float) -> void:
+	const STEPS := 110
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var indices := PackedInt32Array()
+	for i in STEPS + 1:
+		var along := 11.0 * i / STEPS
+		# Falte und ihre Steigung; zwischen den Gurten beult die Plane etwas aus.
+		var fold := 0.006 * sin(along * 7.57) + 0.003 * sin(along * 17.3 + 1.0)
+		var slope := 0.006 * 7.57 * cos(along * 7.57) + 0.003 * 17.3 * cos(along * 17.3 + 1.0)
+		for y: float in [0.0, 2.75]:
+			points.append(Vector3(side * fold, y, -along))
+			normals.append(Vector3(side, 0, slope).normalized())
+		if i < STEPS:
+			var a := i * 2
+			var quad := [a, a + 1, a + 2, a + 1, a + 3, a + 2] if side > 0 else [a, a + 2, a + 1, a + 1, a + 2, a + 3]
+			indices.append_array(PackedInt32Array(quad))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	geo.append(mat, arrays, Transform3D(Basis.IDENTITY, at), Basis.IDENTITY)
+
+
+## LKW-Rad mit runder Reifenschulter. Angetriebene Achsen haben eine tiefe Felge, gelenkte eine gewölbte.
+func _wheel(geo: Geo, at: Vector3, radius: float, width: float, side: float, tire: Material, chrome: Material,
+		dark: Material, deep: bool) -> void:
+	var across := Vector3(0, 0, -90 * side)
+	var face := width / 2
+	geo.cylinder(tire, radius, width - 0.1, at, across, -1.0, 36)
+	for step in 2:
+		var wide := radius - 0.018 - step * 0.032
+		geo.cylinder(tire, radius if step == 0 else radius - 0.018, 0.025, at + Vector3(side * (face - 0.0375 + step * 0.025), 0, 0),
+				across, wide, 36)
+	var rim := radius * 0.58
+	geo.cylinder(dark, rim, 0.012, at + Vector3(side * face, 0, 0), across, -1.0, 28)
+	geo.ring(chrome, rim, 0.018, at + Vector3(side * face, 0, 0), across)
+	var plate := rim * (0.66 if deep else 0.9)
+	geo.cylinder(chrome, plate, 0.03, at + Vector3(side * (face + 0.012), 0, 0), across, plate * (0.96 if deep else 0.72), 28)
+	var bolts := plate * (0.76 if deep else 0.56)
+	for i in 8:
+		var angle := TAU * i / 8
+		geo.cylinder(chrome if deep else dark, 0.014, 0.03, at + Vector3(side * (face + 0.03), cos(angle) * bolts, sin(angle) * bolts), across, -1.0, 6)
+	geo.cylinder(chrome, 0.085, 0.1, at + Vector3(side * (face + 0.04), 0, 0), across, 0.07, 18)
 
 
 func _trailer_details(geo: Geo, x: float, back: float, dark: Material, chrome: Material) -> void:
@@ -438,7 +504,7 @@ func _trailer_details(geo: Geo, x: float, back: float, dark: Material, chrome: M
 		for y: float in [0.45, 0.7]:
 			geo.box(chrome, Vector3(0.04, 0.1, 4.2), Vector3(x + side * 1.3, y, back - 7.4))
 		for i in 13:
-			geo.box(dark, Vector3(0.012, 0.3, 0.035), Vector3(x + side * 1.285, 0.22, back - 0.5 - i * 0.83))
+			geo.box(chrome, Vector3(0.016, 0.09, 0.05), Vector3(x + side * 1.29, 0.2, back - 0.5 - i * 0.83))
 		for i in 5:
 			geo.box(amber, Vector3(0.02, 0.05, 0.11), Vector3(x + side * 1.295, 0.1, back - 1.2 - i * 2.2))
 		geo.box(chrome, Vector3(0.05, 0.12, 11), Vector3(x + side * 1.275, 0.02, back - 5.5))
@@ -460,6 +526,8 @@ func _tractor(geo: Geo, x: float, z: float, cab: Material, dark: Material, tire:
 			Vector2(2.2, 0.92)], 2.46, Vector3(x, 0, front), 0.14, 0.16)
 	geo.box(glass, Vector3(2.16, 0.98, 0.08), Vector3(x, 2.53, front + 0.1), Vector3(12.3, 0, 0), 0.035)
 	geo.box(dark, Vector3(2.26, 0.07, 0.26), Vector3(x, 3.1, front + 0.14), Vector3(14, 0, 0), 0.03)
+	# Dunkle Schürze unten, Trittkante und Nebelscheinwerfer
+	geo.box(dark, Vector3(2.3, 0.14, 0.5), Vector3(x, 0.36, front + 0.2), Vector3.ZERO, 0.05)
 	for i: float in [-0.5, 0.42]:
 		geo.rod(dark, 0.012, Vector3(x + i, 2.06, front - 0.03), Vector3(x + i + 0.55, 2.3, front + 0.02))
 	for i in 5:
@@ -483,6 +551,13 @@ func _tractor(geo: Geo, x: float, z: float, cab: Material, dark: Material, tire:
 		# Windleitblech zum Auflieger, dunkler Radlauf
 		geo.box(cab, Vector3(0.05, 2.5, 0.62), Vector3(x + side * 1.19, 2.45, front + 2.42), Vector3.ZERO, 0.02)
 		geo.cylinder(dark, 0.62, 0.3, Vector3(x + side * 1.095, 0.52, front + 1.3), Vector3(0, 0, 90), -1.0, 32)
+		for i in 13:
+			var turn := PI * i / 12
+			geo.box(dark, Vector3(0.12, 0.05, 0.19), Vector3(x + side * 1.22, 0.52 + sin(turn) * 0.63, front + 1.3 - cos(turn) * 0.63),
+					Vector3(rad_to_deg(turn) + 90, 0, 0), 0.012)
+		# Luftleitkante an der Kabinenecke, Nebelscheinwerfer
+		geo.box(dark, Vector3(0.07, 0.85, 0.16), Vector3(x + side * 1.2, 1.55, front + 0.1), Vector3.ZERO, 0.03)
+		geo.cylinder(light, 0.055, 0.03, Vector3(x + side * 0.94, 0.66, front - 0.115), Vector3(90, 0, 0), -1.0, 16)
 		for edge: float in [0.3, 1.42]:
 			geo.box(dark, Vector3(0.012, 1.95, 0.014), Vector3(x + side * 1.232, 1.95, front + edge))
 		geo.box(dark, Vector3(0.04, 0.05, 0.2), Vector3(x + side * 1.24, 1.82, front + 1.25), Vector3.ZERO, 0.015)
@@ -495,14 +570,10 @@ func _tractor(geo: Geo, x: float, z: float, cab: Material, dark: Material, tire:
 		geo.box(dark, Vector3(0.5, 0.06, 1.25), Vector3(x + side * 0.98, 1.12, z - 0.75), Vector3.ZERO, 0.025)
 		geo.box(dark, Vector3(0.48, 0.55, 0.03), Vector3(x + side * 0.98, 0.7, z - 0.1))
 		geo.cylinder(chrome, 0.31, 1.05, Vector3(x + side * 0.88, 0.68, z - 2.1), Vector3(90, 0, 0), -1.0, 24)
-		for wheel in [[front + 1.3, 1.1, 0.32], [z - 0.75, 0.98, 0.5]]:
-			var at := Vector3(x + side * float(wheel[1]), 0.5, float(wheel[0]))
-			geo.cylinder(tire, 0.5, float(wheel[2]), at, Vector3(0, 0, 90), -1.0, 32)
-			geo.cylinder(chrome, 0.29, float(wheel[2]) + 0.02, at, Vector3(0, 0, 90), -1.0, 24)
-			for hole in 8:
-				var angle := TAU * hole / 8
-				geo.cylinder(dark, 0.034, float(wheel[2]) + 0.026, at + Vector3(0, cos(angle), sin(angle)) * 0.21, Vector3(0, 0, 90), -1.0, 8)
-			geo.cylinder(chrome, 0.1, float(wheel[2]) + 0.09, at, Vector3(0, 0, 90), -1.0, 16)
+		for i in 2:
+			geo.cylinder(dark, 0.318, 0.05, Vector3(x + side * 0.88, 0.68, z - 2.4 + i * 0.6), Vector3(90, 0, 0), -1.0, 24)
+		_wheel(geo, Vector3(x + side * 1.1, 0.5, front + 1.3), 0.5, 0.32, side, tire, chrome, dark, false)
+		_wheel(geo, Vector3(x + side * 0.98, 0.5, z - 0.75), 0.5, 0.5, side, tire, chrome, dark, true)
 
 
 func _fence_material() -> StandardMaterial3D:
