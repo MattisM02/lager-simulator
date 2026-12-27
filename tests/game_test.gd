@@ -218,6 +218,18 @@ func test_hands_and_feet_stay_on_the_controls() -> void:
 		vehicle.position.y = 50.0
 
 
+func test_pallet_draws_every_crate() -> void:
+	await _start()
+	var pallet := Pallet.create(&"aepfel", 5)
+	_game.add_child(pallet)
+	check(pallet.drawn_crates() == 5, "5 Kisten erwartet, %d gezeichnet" % pallet.drawn_crates())
+	pallet.add_crate(&"gurken")
+	check(pallet.drawn_crates() == 6, "6 Kisten erwartet, %d gezeichnet" % pallet.drawn_crates())
+	for i in 6:
+		pallet.take_crate()
+	check(pallet.drawn_crates() == 0, "0 Kisten erwartet, %d gezeichnet" % pallet.drawn_crates())
+
+
 func test_hall_grows() -> void:
 	await _start()
 	_game.money = 3000

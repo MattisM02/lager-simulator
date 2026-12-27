@@ -36,6 +36,13 @@ func _run() -> void:
 	await _view(Vector3(-13.6, 0, 4.4), 2.6, -0.1, 0.13, "02b_kiste_tragen")
 	_player.carried.clear()
 	_player._show_carried()
+	var fruit := Pallet.create()
+	for good: StringName in [&"gurken", &"gurken", &"gurken", &"gurken", &"aepfel", &"nektarinen", &"zitronen", &"gurken"]:
+		fruit.crates.append(good)
+	fruit.position = Vector3(5, 0, 5)
+	_game.add_child(fruit)
+	await _view(Vector3(5, 0, 6.35), 0.0, -0.95, 0.0, "02a_ware")
+	fruit.free()
 	await _view(Vector3(17.2, 0, -12.5), 0.35, -0.04, 0.0, "02c_ladetor")
 	await _view(Vector3(3, 0, -40), PI + 0.5, 0.02, 0.0, "02d_hof")
 	await _view(Vector3(8.5, 0, -38.5), -2.45, -0.02, 0.0, "02e_lkw")

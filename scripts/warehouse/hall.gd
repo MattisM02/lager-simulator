@@ -435,6 +435,9 @@ func _model(model: String, at: Vector3, turn_y := 0.0, size := 1.0) -> Node3D:
 	node.position = at
 	node.rotation_degrees.y = turn_y
 	node.scale = Vector3.ONE * size
+	# Die Scans sind sehr fein; auf Abstand reicht viel weniger.
+	for mesh: GeometryInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		mesh.lod_bias = 0.3
 	_content.add_child(node)
 	return node
 
@@ -466,7 +469,7 @@ func _build_lights() -> void:
 			light.position = Vector3(-20.0 + i * 8.0, HEIGHT - 1.36, z + (rows - 1) * 4.0)
 			light.rotation_degrees.x = -90
 			light.shadow_enabled = true
-			light.shadow_blur = 1.5
+			light.shadow_blur = 0.8
 			light.shadow_bias = 0.06
 			light.add_to_group("lamps")
 			_content.add_child(light)

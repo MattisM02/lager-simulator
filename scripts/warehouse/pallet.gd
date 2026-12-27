@@ -13,7 +13,8 @@ var crates: Array[StringName] = []
 var rack: Rack
 var rack_slot := -1
 
-var _crate_nodes: Array[MeshInstance3D] = []
+## Kisten-Modell -> gesammelt gezeichnete Kisten
+var _crate_nodes := {}
 var _shape: CollisionShape3D
 var _film: MeshInstance3D
 
@@ -115,6 +116,14 @@ func describe() -> String:
 	return ", ".join(parts)
 
 
+## Gezeichnete Kisten, für Tests.
+func drawn_crates() -> int:
+	var result := 0
+	for node: MultiMeshInstance3D in _crate_nodes.values():
+		result += node.multimesh.visible_instance_count
+	return result
+
+
 ## Auf der Gabel stößt die Palette nicht selbst an, das übernimmt das Fahrzeug.
 func set_carried(carried: bool) -> void:
 	collision_layer = 0 if carried else Layers.GOODS
@@ -127,16 +136,30 @@ func set_carried(carried: bool) -> void:
 func _refresh() -> void:
 	if not is_node_ready() and _shape == null:
 		return
-	while _crate_nodes.size() > crates.size():
-		_crate_nodes.pop_back().queue_free()
+	# Alle gleichen Kisten in einem Zeichenaufruf. In verdeckten sieht man die Ware nicht.
+	var places := {}
 	for i in crates.size():
-		if i == _crate_nodes.size():
-			var node := MeshInstance3D.new()
+		var covered := i + 4 < crates.size()
+		var mesh := Goods.crate_mesh(&"" if covered else crates[i])
+		places.get_or_add(mesh, []).append(Vector3(-0.2 if i % 2 == 0 else 0.2,
+				SIZE.y + (i / 4) * Goods.CRATE_SIZE.y, -0.3 if i % 4 < 2 else 0.3))
+	for mesh: Mesh in places:
+		if not _crate_nodes.has(mesh):
+			var node := MultiMeshInstance3D.new()
+			node.multimesh = MultiMesh.new()
+			node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+			node.multimesh.mesh = mesh
+			# Feste Größe: im selben Bild füllen und leeren verträgt der Renderer sonst nicht.
+			node.multimesh.instance_count = MAX_CRATES
 			add_child(node)
-			_crate_nodes.append(node)
-			node.position = Vector3(-0.2 if i % 2 == 0 else 0.2, SIZE.y + (i / 4) * Goods.CRATE_SIZE.y,
-					-0.3 if i % 4 < 2 else 0.3)
-		_crate_nodes[i].mesh = Goods.crate_mesh(crates[i])
+			_crate_nodes[mesh] = node
+	for mesh: Mesh in _crate_nodes:
+		var multimesh: MultiMesh = _crate_nodes[mesh].multimesh
+		var at: Array = places.get(mesh, [])
+		multimesh.visible_instance_count = at.size()
+		for i in at.size():
+			multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, at[i]))
+		multimesh.reset_instances_physics_interpolation()
 	# Volle Paletten sind gewickelt; mit der ersten Kiste ist die Folie ab.
 	_film.visible = is_full()
 	var box := _shape.shape as BoxShape3D
