@@ -6,7 +6,7 @@ class_name Inspection
 const ROWS: Array[StringName] = [&"ware", &"menge", &"gewicht", &"haltbar", &"charge", &"herkunft", &"kuehlung"]
 const CHECKS := {
 	&"ware": {"title": "Ware", "rank": 1, "rule": "Bestellschein, Lieferschein und Palette zeigen dieselbe Ware."},
-	&"menge": {"title": "Menge", "rank": 1, "rule": "Bestellt, geliefert und gezählt: überall gleich viele Kisten."},
+	&"menge": {"title": "Menge", "rank": 1, "rule": "Bestellt, geliefert und gezählt: überall gleich viele Kisten. Eine volle Lage hat vier."},
 	&"gewicht": {"title": "Gewicht", "rank": 2, "rule": "Die Waage weicht höchstens 5 kg vom Lieferschein ab."},
 	&"haltbar": {"title": "Haltbar bis", "rank": 3, "rule": "Das Datum auf dem Palettenschein liegt nicht vor dem Mindestdatum."},
 	&"charge": {"title": "Charge", "rank": 4, "rule": "Palettenschein und Lieferschein nennen dieselbe Charge."},
@@ -52,6 +52,20 @@ const SUPPLIERS: Array[String] = ["Obsthof Sander", "Fruchtkontor Nord", "Hansen
 		"Sonnenhang", "Mertens Frischdienst", "Vita Verde", "Alte Mühle Obst", "Kiepenkerl Frucht", "Bio-Hof Lindner"]
 const LOOT: Array[String] = ["Goldbarren", "Zigaretten", "Feuerwerk", "Gartenzwerge", "Uhren", "Parfüm",
 		"Kaviar", "Spielkonsolen", "Trüffel", "Münzen", "Schnaps", "ein Leguan"]
+
+## Was der Fahrer sagt, wenn man ihn zu Recht mit der Ware zurückschickt.
+const EXCUSES := {
+	&"ware": "Ist doch alles Grünzeug.",
+	&"menge": "Die fehlenden Kisten kommen morgen. Bestimmt.",
+	&"gewicht": "Eure Waage geht falsch.",
+	&"haltbar": "Das Datum ist doch nur eine Empfehlung.",
+	&"charge": "Ein Zahlendreher, das kann jedem passieren.",
+	&"herkunft": "Hauptsache, da scheint die Sonne.",
+	&"kuehlung": "Die Kühlung lief. Meistens.",
+	&"faul": "Die waren beim Einladen noch frisch.",
+	&"fremd": "Die eine Kiste gibt es gratis dazu.",
+	&"schmuggel": "Keine Ahnung, wie das da hineinkommt.",
+}
 
 ## Besonderheiten ohne eigene Zeile im Protokoll.
 const NOTES := {
@@ -186,6 +200,16 @@ static func judge(delivery: Delivery, rank: int, flags: Array[StringName], marks
 ## Sekunden, in denen eine Lieferung für diesen Rang gut zu schaffen ist.
 static func par_time(rank: int) -> float:
 	return 16.0 + 5.0 * rows(rank).size() + (8.0 if rank >= SCANNER_RANK else 0.0)
+
+
+## Die Ausrede des Fahrers zum ersten Fehler der Lieferung; leer, wenn sie einwandfrei ist.
+## Einzelne Kisten gehen vor: Über die redet er am liebsten.
+static func excuse(delivery: Delivery, rank: int) -> String:
+	var found := faults(delivery, rank)
+	if not found.crates.is_empty():
+		var flaw: StringName = delivery.flaws[found.crates[0]]
+		return EXCUSES[flaw if flaw != &"" else &"fremd"]
+	return EXCUSES[found.rows[0]] if not found.rows.is_empty() else ""
 
 
 ## Ein richtiges Urteil ist umso mehr wert, je mehr dafür zu prüfen war.

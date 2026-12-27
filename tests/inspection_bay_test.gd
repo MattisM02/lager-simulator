@@ -176,6 +176,95 @@ func test_express_delivery_rewards_a_quick_stamp() -> void:
 	check(not _bay.delivery.express or _panel._express.visible, "Anzeige passt nicht zur nächsten Lieferung")
 
 
+## Alles geht auch mit dem Gamepad: Pult, Zeile wählen und anstreichen, sperren, stempeln.
+func test_whole_delivery_with_the_gamepad() -> void:
+	await _start()
+	_game.career.points = int(Inspection.RANKS[2].points)
+	_game.career.shifts = 3
+	_press_pad(JOY_BUTTON_X)
+	await _frames(3)
+	check(_panel.is_open(), "X öffnet das Pult nicht")
+	_bay.next_delivery = Inspection.generate(_bay.rng, 3, 1, 60, [&"haltbar", &"faul"])
+	_press_pad(JOY_BUTTON_A)
+	await _frames(3)
+	check(_bay.is_on_shift() and not _panel.is_open(), "A beginnt die Schicht nicht")
+	await _arrival()
+	check(Pad.active and _panel.help_lines().any(func(line: Array) -> bool: return line[1] == "Zeile wählen"), "Hilfe zeigt keine Gamepad-Zeilen")
+	check((_panel._rows[&"ware"].key as Label).text == "1" and (_panel._rows[&"haltbar"].key as Label).text == "4", "Zeilennummern werden zu Tasten")
+	var row := Inspection.rows(3).find(&"haltbar")
+	for i in row:
+		_press_pad(JOY_BUTTON_DPAD_DOWN)
+	_press_pad(JOY_BUTTON_DPAD_RIGHT)
+	await _frames(2)
+	check(_bay.cursor == row and _bay.flags == [&"haltbar"], "Steuerkreuz streicht %s an (Zeiger %d)" % [_bay.flags, _bay.cursor])
+	for index: int in Inspection.faults(_bay.delivery, 3).crates:
+		await _look_at_crate(index)
+		_press_pad(JOY_BUTTON_X)
+		await _frames(1)
+		check(index in _bay.pallet.marks, "X sperrt Kiste %d nicht: gezielt %s, Hinweis „%s“" % [index, _bay.aimed, _player.prompt()])
+	_press_pad(JOY_BUTTON_LEFT_SHOULDER)
+	await _frames(2)
+	check(_bay.shift.checked == 0, "LB gibt frei, obwohl angestrichen ist")
+	_press_pad(JOY_BUTTON_RIGHT_SHOULDER)
+	await _frames(2)
+	check(_bay.shift.right == 1 and _bay.shift.errors == 0, "RB reklamiert nicht richtig: %d Fehlgriffe" % _bay.shift.errors)
+	check(_panel._verdict_lines.text.contains(Inspection.EXCUSES[&"faul"]), "Fahrer bleibt stumm: „%s“" % _panel._verdict_lines.text)
+	_check_fits(_panel)
+	_tap(KEY_W)
+	await _frames(2)
+	check(not Pad.active, "Tastatur übernimmt nicht wieder")
+
+
+## Dauerlauf: In jedem Rang prüft ein Automat zufällige Lieferungen, mal richtig, mal absichtlich
+## falsch. Das Urteil muss zur Wahrheit passen, und nichts darf dabei einen Fehler werfen.
+func test_every_rank_plays_through_random_deliveries() -> void:
+	await _start()
+	_game.career.shifts = 5
+	_bay.rng.seed = 2024
+	var number := 0
+	for rank in range(1, Inspection.RANKS.size() + 1):
+		_game.career.points = int(Inspection.RANKS[rank - 1].points)
+		await _face_desk()
+		check(_bay.start_shift() and _bay.shift.rank == rank, "Schicht in Rang %d beginnt nicht" % rank)
+		for round in 3:
+			await _arrival()
+			number += 1
+			var delivery := _bay.delivery
+			var faults := Inspection.faults(delivery, rank)
+			var clean: bool = faults.rows.is_empty() and faults.crates.is_empty()
+			check(_bay.pallet != null and _bay.pallet.get_child_count() > 0 and delivery.crates.size() >= 4, "Rang %d: leere Palette" % rank)
+			check(_bay.display_text().contains(str(delivery.weight)), "Waage zeigt „%s“ statt %d kg" % [_bay.display_text(), delivery.weight])
+			_check_fits(_panel)
+			var botch := number % 3 == 0
+			if botch and clean:
+				_bay.toggle_flag(&"menge")
+			elif not botch:
+				for row: StringName in faults.rows:
+					_bay.toggle_flag(row)
+				for index: int in faults.crates:
+					await _look_at_crate(index)
+					check(_bay.aimed.get("index", -1) == index, "Rang %d: Kiste %d von %d nicht zu treffen (%s)" % [rank, index, delivery.crates.size(), _bay.aimed])
+					_bay.toggle_mark(index)
+			var before := _bay.shift.right
+			check(_bay.stamp(clean != botch), "Rang %d: Stempel verweigert (sauber %s, Pfusch %s)" % [rank, clean, botch])
+			check(_bay.shift.right - before == int(not botch), "Rang %d, Lieferung %d (%s): Urteil passt nicht zur Wahrheit" % [rank, number, delivery.anomalies])
+			await _frames(2)
+			_check_fits(_panel)
+		check(_bay.shift.checked == 3, "Rang %d: %d geprüft" % [rank, _bay.shift.checked])
+		_bay.shift.time_left = 0.0
+		var waited := 0
+		while _bay.is_on_shift() and waited < 900:
+			await physics_frames(1)
+			waited += 1
+		await _frames(3)
+		check(not _bay.is_on_shift() and _panel.is_open(), "Rang %d: kein Feierabend nach %d Bildern" % [rank, waited])
+		_check_fits(_panel)
+		_tap(KEY_ENTER)
+		await _frames(2)
+		check(not _panel.is_open() and _bay.pallet == null, "Rang %d: Bericht oder Palette bleibt stehen" % rank)
+	check(_game.career.shifts == 5 + Inspection.RANKS.size(), "Laufbahn zählt %d Schichten" % _game.career.shifts)
+
+
 ## Wer danebenliegt, sieht, was er übersehen hat, und verliert die Serie.
 func test_wrong_verdict_explains_itself() -> void:
 	await _start()
@@ -269,6 +358,15 @@ func _arrival() -> void:
 func _frames(count: int) -> void:
 	for i in count:
 		await get_tree().process_frame
+
+
+func _press_pad(button: JoyButton) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = pressed
+		Input.parse_input_event(event)
+	Input.flush_buffered_events()
 
 
 func _tap(key: Key) -> void:

@@ -103,6 +103,18 @@ func test_points_reward_speed_finds_and_streaks() -> void:
 	check(Inspection.par_time(6) > Inspection.par_time(1), "Mehr Zeilen brauchen mehr Zeit")
 
 
+func test_driver_has_an_excuse_for_every_fault() -> void:
+	var rng := _rng(3)
+	check(Inspection.excuse(Inspection.generate(rng, 6, 1, 60, []), 6) == "", "Ausrede ohne Fehler")
+	for anomaly: StringName in Inspection.ANOMALIES:
+		var said := Inspection.excuse(Inspection.generate(rng, 6, 1, 60, [anomaly]), 6)
+		check(said in Inspection.EXCUSES.values(), "Keine Ausrede für %s: „%s“" % [anomaly, said])
+	var both := Inspection.generate(rng, 6, 1, 60, [&"haltbar", &"faul"])
+	check(Inspection.excuse(both, 6) == Inspection.EXCUSES[&"faul"] and Inspection.excuse(both, 6) != Inspection.excuse(both, 0), "Kisten gehen nicht vor")
+	for id: StringName in Inspection.ROWS:
+		check(Inspection.EXCUSES.has(id), "Zeile %s ohne Ausrede" % id)
+
+
 func test_shift_goal_pays_once_when_reached() -> void:
 	var right := {"correct": true, "found": 1, "errors": 0}
 	for id: StringName in Shift.GOALS:

@@ -13,7 +13,7 @@ const DESK_WIDTH := 700.0
 const GOOD := Color(0.45, 0.93, 0.55)
 const LESSONS: Array[String] = [
 	"Vergleich Papier und Palette. Stimmt alles, gibt F die Lieferung frei.",
-	"Zähl die Kisten. Stimmt eine Zeile nicht, streicht ihre Nummer sie an. Dann reklamiert R.",
+	"Zähl die Kisten, eine volle Lage hat vier. Stimmt eine Zeile nicht, streicht ihre Nummer sie an. Dann reklamiert R.",
 	"Fliegen und braune Flecken verraten verdorbene Ware. Sieh die Kiste an, E sperrt sie. Dann R.",
 ]
 
@@ -428,6 +428,8 @@ func _on_judged(result: Dictionary, gained: int) -> void:
 	elif result.has("loot"):
 		lines.append("In der Kiste steckte Schmuggelware: %s" % result.loot)
 	if result.correct:
+		if not result.released and _bay.shift:
+			lines.append("Der Fahrer: „%s“" % Inspection.excuse(delivery, _bay.shift.rank))
 		if result.found > 0:
 			lines.append("%s gefunden" % ("1 Fehler" if result.found == 1 else "%d Fehler" % result.found))
 		if result.get("express", false):
@@ -575,7 +577,8 @@ func _build_verdict() -> void:
 	var holder := CenterContainer.new()
 	holder.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(holder)
-	Ui.place(holder, PRESET_CENTER_TOP, Rect2(-300, 150, 600, 150))
+	# Etwas links der Mitte: Rechts steht das Protokoll.
+	Ui.place(holder, PRESET_CENTER_TOP, Rect2(-330, 150, 600, 150))
 	_verdict = Ui.panel(holder)
 	_verdict.mouse_filter = MOUSE_FILTER_IGNORE
 	var column := Ui.column(_verdict, 4)
