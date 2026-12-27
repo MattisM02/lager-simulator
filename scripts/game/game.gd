@@ -248,6 +248,8 @@ func _process(delta: float) -> void:
 		_display_timer = 0.25
 		# Was das Personal packt, steht auf keinem Zettel am Fahrzeug.
 		get_tree().call_group("vehicles", "show_orders", orders.filter(func(order: Order) -> bool: return order.helper < 0), reward_for.bind(true))
+		if player.vehicle is Bicycle:
+			player.vehicle.show_way(Guide.next_step(self) if guide_on else {})
 	if DisplayServer.get_name() != "headless" and get_window().has_focus():
 		watch_speed(delta)
 	progress.tick(delta)

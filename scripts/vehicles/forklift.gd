@@ -3,7 +3,7 @@ extends Vehicle
 ## Gegengewichtsstapler: starre Vorderachse, Hinterradlenkung, Hubmast vorn.
 
 var _wheel: Node3D
-var _display := VehicleScreen.create(Vector2(0.176, 0.126), true)
+var _display := VehicleScreen.create(Vector2(0.176, 0.126), 0.034)
 var _mirrors: Array[MeshInstance3D] = []
 ## Blick nach hinten für die Spiegel; es gibt ihn nur, solange jemand aus der Ich-Ansicht fährt.
 var _rear_view: SubViewport

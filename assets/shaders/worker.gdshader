@@ -23,6 +23,8 @@ uniform int harness = 0;
 uniform int rank = 0;
 // So viel kleiner sind die Frauen; damit gelten für alle dieselben Höhen.
 uniform float raise = 0.0;
+// Aus den eigenen Augen über dem Lenker: Rumpf und Hals fehlen, Arme und Beine bleiben.
+uniform bool hollow = false;
 varying vec3 rest;
 
 void vertex() {
@@ -39,6 +41,10 @@ float band(float away, float half_width) {
 }
 
 void fragment() {
+	// Der Schatten bleibt ganz.
+	if (hollow && !IN_SHADOW_PASS && rest.z > 0.92 && abs(rest.x) < 0.19) {
+		discard;
+	}
 	vec3 color = texture(colors, UV).rgb;
 	float high = max(color.r, max(color.g, color.b));
 	float low = min(color.r, min(color.g, color.b));

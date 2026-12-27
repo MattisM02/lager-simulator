@@ -337,6 +337,11 @@ func _animate(_delta: float) -> void:
 	pass
 
 
+## Der nächste Schritt des Wegweisers, für Fahrzeuge mit Halterung am Lenker.
+func show_way(_step: Dictionary) -> void:
+	pass
+
+
 ## Fahrlicht nach vorn. Es brennt, solange jemand fährt, nachts deutlich kräftiger.
 func _add_beam(parent: Node3D, at: Vector3, tilt: float) -> void:
 	_beam = SpotLight3D.new()

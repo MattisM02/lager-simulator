@@ -1587,6 +1587,31 @@ func test_vehicle_display_follows_the_order() -> void:
 	check("FERTIG" in jack._list.text(), "fertige Palette ohne Stempel")
 
 
+func test_vehicle_bike_shows_the_way() -> void:
+	await _start()
+	var bike: Bicycle = _vehicle("Fahrrad")
+	_put(bike, Vector3(0, 0, 8), 0.0)
+	_player.enter(bike)
+	_player.rig.zoom_target = 0.0
+	_player.rig.yaw = 0.0
+	_player.rig.pitch = 0.0
+	await physics_frames(90)
+	check(bike._arrow.visible and " m" in bike._phone.text(), "kein Wegweiser am Lenker: %s" % bike._phone.text())
+	var camera := _player.rig.camera
+	check(camera.is_position_in_frustum(bike._phone.global_position), "Halterung liegt außerhalb des Bilds")
+	for way: Array in [[Vector3(0, 0, -5), 0.0], [Vector3(-9, 0, 8.58), PI / 2], [Vector3(9, 0, 8.58), -PI / 2]]:
+		bike._goal = way[0]
+		bike._animate(0.0)
+		check(absf(angle_difference(bike._arrow.rotation.z, way[1])) < 0.2, "Pfeil zu %s steht auf %.2f" % [way[0], bike._arrow.rotation.z])
+	bike.show_way({})
+	check(not bike._arrow.visible, "Pfeil ohne Ziel")
+	var look := _player._avatar._body_look
+	check(look.get_shader_parameter("hollow") == true, "Rücken steht auf dem Rad vor der Kamera")
+	_player.rig.zoom_target = CameraRig.THIRD
+	await physics_frames(60)
+	check(look.get_shader_parameter("hollow") == false, "Rumpf fehlt in der dritten Person")
+
+
 func test_vehicle_mirrors_only_run_for_the_driver() -> void:
 	await _start()
 	var lift: Forklift = _game.find_children("*", "Forklift", true, false)[0]
