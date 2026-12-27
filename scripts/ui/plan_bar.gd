@@ -33,7 +33,7 @@ class Tile extends Button:
 		lines.add_child(_picture)
 		_title = Ui.label(lines, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 		_title.text = title
-		_sub = Ui.label(lines, Ui.SMALL - 1, Ui.MUTED)
+		_sub = Ui.label(lines, Ui.SMALL - 1)
 		for line: Label in [_title, _sub]:
 			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			line.clip_text = true
@@ -50,7 +50,7 @@ class Tile extends Button:
 
 	## Zu teuer: roter Preis, blasses Bild.
 	func show_dear(dear: bool) -> void:
-		if dear == _dear and _sub.has_theme_color_override("font_color"):
+		if dear == _dear:
 			return
 		_dear = dear
 		_sub.add_theme_color_override("font_color", Ui.BAD if dear else Ui.TEXT)

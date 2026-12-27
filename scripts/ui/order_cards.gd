@@ -16,6 +16,7 @@ class Card extends PanelContainer:
 	var _payout: Label
 	var _cells: Array[HBoxContainer] = []
 	var _work_row: HBoxContainer
+	var _worker: Label
 	var _work: Meter
 
 	func _init() -> void:
@@ -51,7 +52,7 @@ class Card extends PanelContainer:
 			text.clip_text = true
 			_cells.append(cell)
 		_work_row = Ui.row(lines)
-		Ui.caption(_work_row, "Personal packt")
+		_worker = Ui.caption(_work_row, "")
 		_work = Meter.new(5, Ui.MONEY)
 		_work_row.add_child(_work)
 
@@ -67,6 +68,8 @@ class Card extends PanelContainer:
 				(_cells[i].get_child(0) as TextureRect).texture = pictures[goods[i]]
 				(_cells[i].get_child(1) as Label).text = "%d× %s" % [order.lines[goods[i]], Goods.title(goods[i])]
 		_work_row.visible = order.work > 0.0
+		var who := Crew.NAMES[order.helper % Crew.NAMES.size()] if order.helper >= 0 else "Personal"
+		_worker.text = ("%s packt" % who).to_upper()
 
 	func show_work(part: float) -> void:
 		_work.show_value(part, _work_row.visible)
@@ -107,7 +110,7 @@ func refresh() -> void:
 	var room := get_viewport_rect().size.y - Ui.MARGIN - BELOW
 	var now := [room]
 	for order in orders:
-		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate(), order.work > 0.0])
+		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate(), order.work > 0.0, order.helper])
 	if now != _shown:
 		_shown = now
 		_lay_out(orders, room)

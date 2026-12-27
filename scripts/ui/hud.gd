@@ -120,8 +120,11 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_text_submit"):
 			_welcome.proceed()
 			get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("toggle_shop") or (_shop.is_open and event.is_action_pressed("ui_cancel")):
+	elif event.is_action_pressed("toggle_shop"):
 		toggle_shop()
+		get_viewport().set_input_as_handled()
+	elif _shop.is_open and event.is_action_pressed("ui_cancel"):
+		_shop.cancel()
 		get_viewport().set_input_as_handled()
 
 

@@ -24,6 +24,9 @@ var _badge: Glyph
 var _level_title: Label
 var _xp_left: Label
 var _xp: Meter
+## Sterne aus Umzügen, neben dem Balken; ohne Sterne nicht da.
+var _star: Glyph
+var _stars: Label
 var _goal_text: Label
 var _goal_reward: Label
 var _goal_value: Label
@@ -73,8 +76,12 @@ func _build_level() -> void:
 	_level_title = Ui.label(top, Ui.BODY, Ui.TEXT, Ui.BOLD)
 	Ui.spring(top)
 	_xp_left = Ui.label(top, Ui.SMALL, Ui.MUTED)
+	var bottom := Ui.row(lines, 4)
 	_xp = Meter.new(6)
-	lines.add_child(_xp)
+	bottom.add_child(_xp)
+	_star = Glyph.new(&"stern", 13)
+	bottom.add_child(_star)
+	_stars = Ui.label(bottom, Ui.SMALL, Ui.ACCENT, Ui.BOLD)
 
 
 func _build_goal() -> void:
@@ -176,6 +183,9 @@ func refresh(offers: int) -> void:
 	else:
 		_xp.show_value(part)
 	_level = progress.level
+	_star.visible = progress.stars > 0
+	_stars.visible = progress.stars > 0
+	_stars.text = str(progress.stars)
 	var goal := progress.current_goal()
 	if goal.is_empty():
 		_goal_text.text = "Alle Ziele erreicht"

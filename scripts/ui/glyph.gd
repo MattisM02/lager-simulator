@@ -1,6 +1,6 @@
 class_name Glyph
 extends Control
-## Kleine gezeichnete Zeichen: je Ausbau eines, dazu Münze, Stufe, Ziel, Serie und Schloss.
+## Kleine gezeichnete Zeichen: je Ausbau eines, dazu Münze, Stufe, Stern, Ziel, Serie und Schloss.
 ## Punkte stehen als x, y im Einheitsquadrat.
 
 var id: StringName:
@@ -55,6 +55,12 @@ func _draw() -> void:
 		&"schloss":
 			_ring(0.5, 0.46, 0.17, PI, TAU)
 			_fill([0.26, 0.46, 0.74, 0.46, 0.74, 0.86, 0.26, 0.86])
+		&"stern":
+			var star := []
+			for i in 10:
+				var corner := Vector2(0.5, 0.52) + Vector2.UP.rotated(i * TAU / 10) * (0.5 if i % 2 == 0 else 0.21)
+				star.append_array([corner.x, corner.y])
+			_fill(star)
 		&"haken":
 			_stroke([0.2, 0.52, 0.42, 0.74, 0.8, 0.28])
 		&"vertraege":

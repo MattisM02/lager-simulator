@@ -812,6 +812,47 @@ func test_hud_shop_opens_buys_and_closes() -> void:
 	check(not hud._shop.is_open, "U schließt den Laden nicht")
 
 
+func test_hud_move_asks_before_it_happens() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var progress := _game.progress
+	hud.toggle_shop()
+	await _frames(20)
+	var card := hud._shop.move_card()
+	check(card.state() == MoveCard.State.LOCKED and "Ab Lagerstufe %d" % Progress.MOVE_LEVEL in _texts(card),
+			"Umzug nicht gesperrt: %s" % _texts(card))
+	progress.level = Progress.MOVE_LEVEL
+	await _frames(12)
+	check(card.state() == MoveCard.State.EARLY and "Mehr Umsatz nötig" in _texts(card), "Umzug ohne Umsatz: %s" % _texts(card))
+	progress.stars = 1
+	progress.site_earned = 600000
+	await _frames(12)
+	check(card.state() == MoveCard.State.READY and "2 neuen Sternen" in _texts(card), "Umzug nicht angeboten: %s" % _texts(card))
+	check(Site.title(1) in _texts(card), "Umzug nennt das Ziel nicht")
+	_check_fits(hud._shop)
+	var window := hud._shop._window.get_global_rect()
+	card._go.pressed.emit()
+	await _frames(4)
+	var confirm := hud._shop.confirm()
+	check(confirm.is_visible_in_tree() and progress.site == 0, "Umzug ohne Rückfrage")
+	var text := _texts(confirm)
+	for word: String in ["Geld", "Ausbauten", "Lagerstufe", "Regale", "Sterne: 1, dazu 2 neue", "Ziele", Site.title(1), "Abbrechen"]:
+		check(word in text, "Rückfrage nennt „%s“ nicht: %s" % [word, text])
+	_check_fits(hud._shop)
+	check(hud._shop._window.get_global_rect().is_equal_approx(window), "Fenster springt bei der Rückfrage")
+	_tap(KEY_ESCAPE)
+	await _frames(4)
+	check(hud._shop.is_open and not confirm.visible and progress.site == 0, "Esc bricht die Rückfrage nicht ab")
+	card._go.pressed.emit()
+	await _frames(2)
+	confirm.confirmed.emit()
+	check(progress.site == 1 and progress.stars == 3, "Umzug findet nicht statt")
+	check(not hud._shop.is_open, "Laden bleibt nach dem Umzug offen")
+	await _frames(12)
+	check(hud._status._stars.is_visible_in_tree() and hud._status._stars.text == "3", "Sterne fehlen neben der Stufe")
+	_check_fits(hud._status)
+
+
 func test_hud_big_numbers_fit() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
@@ -824,6 +865,8 @@ func test_hud_big_numbers_fit() -> void:
 	progress.stats[&"earned"] = 999999
 	progress.streak = Progress.MAX_STREAK
 	progress.streak_left = Progress.STREAK_TIME
+	progress.stars = 99
+	progress.site_earned = 2000000000
 	while _game.orders.size() < progress.max_orders():
 		_game.orders.append(Order.random(_game.orders.size() + 1, _game.rng))
 	for order: Order in _game.orders:

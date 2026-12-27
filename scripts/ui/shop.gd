@@ -1,6 +1,7 @@
 class_name Shop
 extends Control
 ## Der Laden für Ausbauten, über dem Spiel. U, Esc oder ein Klick daneben schließt ihn.
+## Zuunterst der Umzug an einen neuen Standort.
 
 signal closed
 
@@ -16,6 +17,9 @@ var _window: PanelContainer
 var _money: Label
 var _level: Label
 var _cards := {}
+var _groups: HBoxContainer
+var _move: MoveCard
+var _confirm: MoveConfirm
 var _shown := []
 
 
@@ -62,23 +66,36 @@ func _init(game: Game) -> void:
 	Ui.key(keys, "Esc")
 	Ui.label(keys, Ui.BODY).text = "Schließen"
 
-	var groups := Ui.row(rows, 16)
+	_groups = Ui.row(rows, 16)
 	var columns := {}
 	for id: StringName in Progress.UPGRADES:
 		var group: String = Progress.UPGRADES[id].group
 		if not columns.has(group):
-			columns[group] = Ui.column(groups)
+			columns[group] = Ui.column(_groups)
 			Ui.caption(columns[group], group, UpgradeCard.GROUP_COLORS.get(group, Ui.ACCENT))
 		var card := UpgradeCard.new(id)
 		card.wanted.connect(_buy)
 		columns[group].add_child(card)
 		_cards[id] = card
-	var foot := Ui.label(rows, Ui.SMALL, Ui.FAINT)
-	foot.text = "Ausbauten wirken sofort. Höhere Lagerstufen schalten weitere frei."
+	_confirm = MoveConfirm.new()
+	rows.add_child(_confirm)
+	_confirm.cancelled.connect(_ask_move.bind(false))
+	_confirm.confirmed.connect(_move_on)
+	_move = MoveCard.new()
+	rows.add_child(_move)
+	_move.wanted.connect(_ask_move.bind(true))
 
 
 func cards() -> Array:
 	return _cards.values()
+
+
+func move_card() -> MoveCard:
+	return _move
+
+
+func confirm() -> MoveConfirm:
+	return _confirm
 
 
 func open() -> void:
@@ -91,7 +108,16 @@ func open() -> void:
 	tween.tween_property(_window, "modulate:a", 1.0, 0.12).from(0.0)
 
 
+## Esc: aus der Rückfrage zurück zu den Karten, sonst hinaus.
+func cancel() -> void:
+	if _confirm.visible:
+		_ask_move(false)
+	else:
+		close()
+
+
 func close() -> void:
+	_ask_move(false)
 	is_open = false
 	visible = warm
 	closed.emit()
@@ -100,7 +126,7 @@ func close() -> void:
 ## Schreibt nur neu, wenn sich Geld oder Fortschritt geändert haben.
 func refresh() -> void:
 	var progress := _game.progress
-	var now := [_game.money, progress.level, progress.owned.hash()]
+	var now := [_game.money, progress.level, progress.owned.hash(), progress.site, progress.stars, progress.stars_ahead()]
 	if now == _shown:
 		return
 	_shown = now
@@ -108,6 +134,24 @@ func refresh() -> void:
 	_level.text = "Lagerstufe %d" % progress.level
 	for card: UpgradeCard in _cards.values():
 		card.refresh(progress, _game.money)
+	_move.refresh(progress)
+
+
+## Die Rückfrage nimmt den Platz der Karten ein; das Fenster bleibt so groß, wie es ist.
+func _ask_move(asking: bool) -> void:
+	if asking:
+		_confirm.custom_minimum_size = _groups.size + Vector2(0, _move.size.y + 14)
+		_confirm.show_move(_game.progress)
+	_confirm.visible = asking
+	_groups.visible = not asking
+	_move.visible = not asking
+
+
+func _move_on() -> void:
+	if _game.move_on():
+		close()
+	else:
+		_ask_move(false)
 
 
 func _buy(id: StringName) -> void:
