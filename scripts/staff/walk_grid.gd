@@ -1,0 +1,111 @@
+class_name WalkGrid
+extends Node3D
+## Wo man in der Halle zu Fuß durchkommt. Tastet Regale, Säulen und Wände ab und findet Wege.
+
+const CELL := 0.5
+## So viele Felder je Bild, damit das Abtasten nicht ruckelt.
+const PER_FRAME := 500
+const HEAD_ROOM := Vector3(0.7, 1.2, 0.7)
+
+var _grid := AStarGrid2D.new()
+var _next := 0
+var _ready_once := false
+var _body := BoxShape3D.new()
+
+
+func _init() -> void:
+	_body.size = HEAD_ROOM
+	_grid.cell_size = Vector2(CELL, CELL)
+	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+
+
+func is_usable() -> bool:
+	return _ready_once
+
+
+## Nach jedem Umbau: alles neu abtasten. Bis dahin gelten die alten Wege weiter.
+func scan(area: Rect2) -> void:
+	var region := Rect2i(Vector2i((area.position / CELL).ceil()), Vector2i((area.size / CELL).floor()))
+	if region != _grid.region:
+		_ready_once = false
+		_grid.region = region
+		_grid.offset = Vector2.ZERO
+		_grid.update()
+	_next = 0
+
+
+func _physics_process(_delta: float) -> void:
+	var count := _grid.region.get_area()
+	if _next >= count:
+		return
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _body
+	query.collision_mask = Layers.WORLD
+	# Unten stößt man nur an die Pfosten, zwischen den Paletten geht trotzdem niemand durch.
+	var racks := get_tree().get_nodes_in_group("racks")
+	for i in mini(PER_FRAME, count - _next):
+		var cell := _grid.region.position + Vector2i(_next % _grid.region.size.x, _next / _grid.region.size.x)
+		query.transform.origin = _place(cell) + Vector3.UP * (0.15 + HEAD_ROOM.y / 2.0)
+		var in_rack := racks.any(func(rack: Rack) -> bool:
+			var local := (rack.to_local(_place(cell))).abs()
+			return local.x < Rack.LENGTH / 2 + 0.3 and local.z < Rack.DEPTH / 2 + 0.3)
+		_grid.set_point_solid(cell, in_rack or not space.intersect_shape(query, 1).is_empty())
+		_next += 1
+	if _next >= count:
+		_ready_once = true
+
+
+## Wegpunkte auf dem Boden, Start und Ziel eingeschlossen. Ohne Weg geht es geradeaus.
+func path(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var start := _free_cell(from)
+	var goal := _free_cell(to)
+	var result := PackedVector3Array([from])
+	if _ready_once and start != goal:
+		var cells := _grid.get_id_path(start, goal, true)
+		# Geradeaus, wo nichts im Weg steht, statt im Zickzack von Feld zu Feld.
+		var at := 0
+		while at < cells.size() - 1:
+			var far := cells.size() - 1
+			while far > at + 1 and not _sees(cells[at], cells[far]):
+				far -= 1
+			at = far
+			result.append(_place(cells[at]))
+	if result[-1].distance_to(to) > 0.05:
+		result.append(to)
+	return result
+
+
+func is_free(at: Vector3) -> bool:
+	var cell := _cell(at)
+	return _grid.is_in_boundsv(cell) and not _grid.is_point_solid(cell)
+
+
+func _free_cell(at: Vector3) -> Vector2i:
+	var cell := _cell(at).clamp(_grid.region.position, _grid.region.end - Vector2i.ONE)
+	var best := cell
+	var least := INF
+	for x in range(-4, 5):
+		for y in range(-4, 5):
+			var other := cell + Vector2i(x, y)
+			if _grid.is_in_boundsv(other) and not _grid.is_point_solid(other) and Vector2(x, y).length_squared() < least:
+				least = Vector2(x, y).length_squared()
+				best = other
+	return best
+
+
+func _sees(from: Vector2i, to: Vector2i) -> bool:
+	var steps := maxi(absi(to.x - from.x), absi(to.y - from.y)) * 2
+	for i in range(1, steps):
+		var at := Vector2(from).lerp(Vector2(to), i / float(steps))
+		if _grid.is_point_solid(Vector2i(at.round())):
+			return false
+	return true
+
+
+func _cell(at: Vector3) -> Vector2i:
+	return Vector2i(roundi(at.x / CELL), roundi(at.z / CELL))
+
+
+func _place(cell: Vector2i) -> Vector3:
+	return Vector3(cell.x * CELL, 0, cell.y * CELL)

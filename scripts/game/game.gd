@@ -58,6 +58,7 @@ func _ready() -> void:
 	progress.goal_reached.connect(func(goal: Dictionary) -> void: money += goal.reward)
 	if not (_keeps_save() and load_game()):
 		_set_up()
+	add_child(Crew.new())
 	set_quality(_quality)
 	_apply_upgrades()
 	if DisplayServer.get_name() != "headless":
@@ -323,10 +324,11 @@ func _apply_upgrades() -> void:
 		vehicle.fork_factor = progress.fork_factor()
 
 
-## Jede Arbeitskraft übernimmt einen Auftrag, den ältesten zuerst, sofern die Ware da ist.
+## Jede Arbeitskraft bleibt an ihrem Auftrag, bis er fertig ist oder die Ware dafür fehlt.
+## Freie nehmen den ältesten, für den alles da ist.
 func _let_staff_work(delta: float) -> void:
-	var free := progress.count(&"personal")
-	if free == 0:
+	var staff := progress.count(&"personal")
+	if staff == 0:
 		return
 	var left := {}
 	for pallet in _open_pallets():
@@ -334,20 +336,42 @@ func _let_staff_work(delta: float) -> void:
 			left[good] = left.get(good, 0) + 1
 	if progress.count(&"einkaeufer"):
 		_restock(left)
+	var free := range(staff)
+	for order in orders:
+		if order.helper >= 0 and _take(order, left):
+			free.erase(order.helper)
+		else:
+			order.helper = -1
+	for order in orders:
+		if order.helper < 0 and not free.is_empty() and _take(order, left):
+			order.helper = free.pop_front()
 	var finished: Array[Order] = []
 	for order in orders:
-		if free == 0:
-			break
-		if order.lines.keys().any(func(good: StringName) -> bool: return left.get(good, 0) < order.lines[good]):
-			continue
-		for good: StringName in order.lines:
-			left[good] -= order.lines[good]
-		free -= 1
-		order.work += delta / progress.work_time()
-		if order.work >= 1.0:
-			finished.append(order)
+		if order.helper >= 0:
+			order.work += delta / progress.work_time()
+			if order.work >= 1.0:
+				finished.append(order)
 	for order in finished:
 		_ship_by_staff(order)
+
+
+## Verplant die Ware für einen Auftrag, wenn genug davon übrig ist.
+func _take(order: Order, left: Dictionary) -> bool:
+	for good: StringName in order.lines:
+		if left.get(good, 0) < order.lines[good]:
+			return false
+	for good: StringName in order.lines:
+		left[good] -= order.lines[good]
+	return true
+
+
+## Woher das Personal eine Ware holt: zuerst von unten, angebrochene Paletten vor vollen.
+func sources_of(good: StringName) -> Array[Pallet]:
+	var result := _open_pallets().filter(func(pallet: Pallet) -> bool: return good in pallet.crates)
+	result.sort_custom(func(a: Pallet, b: Pallet) -> bool:
+		var high := roundi(a.global_position.y) - roundi(b.global_position.y)
+		return high < 0 if high != 0 else a.crates.size() < b.crates.size())
+	return result
 
 
 ## Paletten, an die das Personal darf: nicht auf Fahrzeugen, nicht auf dem Weg.
@@ -362,7 +386,7 @@ func _open_pallets() -> Array[Pallet]:
 func _ship_by_staff(order: Order) -> void:
 	for good: StringName in order.lines:
 		var missing: int = order.lines[good]
-		for pallet in _open_pallets():
+		for pallet in sources_of(good):
 			while missing > 0 and good in pallet.crates:
 				pallet.remove_crate(good)
 				missing -= 1

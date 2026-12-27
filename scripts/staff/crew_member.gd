@@ -1,0 +1,124 @@
+class_name CrewMember
+extends Node3D
+## Eine Arbeitskraft. Wo sie gerade ist, folgt allein aus dem Fortschritt ihres Auftrags:
+## So passt der Weg immer zur Rechnung, auch wenn das Bild stockt.
+
+const STROLL := 1.4
+
+var order: Order
+var nickname := ""
+
+## Abschnitte des Wegs: [Ende als Anteil am Auftrag, von, nach, Kisten in der Hand, Ware, Blickpunkt]
+var _legs := []
+var _shown := 0.0
+var _home := PackedVector3Array()
+var _turn := 0.0
+var _avatar := Avatar.new()
+var _hands: Array[MeshInstance3D] = []
+var _tag: Label3D
+
+
+func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(_avatar)
+	for i in 2:
+		var crate := MeshInstance3D.new()
+		crate.position = Vector3(0, 0.95 + i * Goods.CRATE_SIZE.y, -0.52)
+		crate.rotation.y = PI / 2
+		crate.visible = false
+		add_child(crate)
+		_hands.append(crate)
+	_tag = Geo.sign_text(self, nickname, Vector3(0, 2.35, 0), 0.42, Color.WHITE)
+	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_tag.no_depth_test = true
+	_tag.outline_size = 30
+	_tag.outline_modulate = Color(0.05, 0.3, 0.16)
+	_tag.render_priority = 4
+	_tag.outline_render_priority = 3
+
+
+## stops: [[Ort, Blickpunkt, Kisten danach in der Hand, Ware], …], der letzte ist die Laderampe.
+func start(task: Order, stops: Array, grid: WalkGrid, seconds: float) -> void:
+	order = task
+	_shown = task.work
+	_home.clear()
+	var trips := []
+	var length := 0.0
+	var at := position
+	for stop: Array in stops:
+		var way := grid.path(at, stop[0])
+		for i in way.size() - 1:
+			length += way[i].distance_to(way[i + 1])
+		trips.append(way)
+		at = way[-1]
+	# Gehen in natürlichem Tempo, den Rest der Zeit wird gepackt. Reicht sie nicht, geht es schneller.
+	var walking := minf(length / 1.6 / seconds, 0.8) if length > 0.0 else 0.0
+	var packing := (1.0 - walking) / trips.size()
+	_legs.clear()
+	var share := 0.0
+	var held := 0
+	var good := &""
+	for i in trips.size():
+		var way: PackedVector3Array = trips[i]
+		for k in way.size() - 1:
+			share += way[k].distance_to(way[k + 1]) / maxf(length, 0.01) * walking
+			_legs.append([share, way[k], way[k + 1], held, good, null])
+		share += packing
+		_legs.append([share, way[-1], way[-1], held, good, stops[i][1]])
+		held = stops[i][2]
+		good = stops[i][3]
+
+
+func rest(way: PackedVector3Array) -> void:
+	order = null
+	_legs.clear()
+	_home = way
+
+
+func is_resting() -> bool:
+	return order == null and _home.size() <= 1
+
+
+func work(delta: float, seconds: float) -> void:
+	var before := position
+	var held := 0
+	var good := &""
+	var target: Variant = null
+	if order:
+		_shown += delta / seconds
+		if absf(_shown - order.work) > 0.03:
+			_shown = lerpf(_shown, order.work, 1.0 - exp(-4.0 * delta))
+		var from := 0.0
+		for leg: Array in _legs:
+			if _shown <= leg[0] or leg == _legs[-1]:
+				var part := clampf((_shown - from) / maxf(leg[0] - from, 0.0001), 0.0, 1.0)
+				position = (leg[1] as Vector3).lerp(leg[2], part)
+				held = leg[3]
+				good = leg[4]
+				target = leg[5]
+				break
+			from = leg[0]
+	elif _home.size() > 1:
+		position = position.move_toward(_home[1], STROLL * delta)
+		if position.is_equal_approx(_home[1]):
+			_home.remove_at(0)
+	var step := position - before
+	var speed := step.length() / maxf(delta, 0.001)
+	if speed > 0.2:
+		_turn = atan2(-step.x, -step.z)
+	elif target != null:
+		_turn = atan2(position.x - target.x, position.z - target.z)
+	rotation.y = lerp_angle(rotation.y, _turn, 1.0 - exp(-9.0 * delta))
+	for i in _hands.size():
+		_hands[i].visible = i < held
+		if i < held:
+			_hands[i].mesh = Goods.crate_mesh(good)
+	_avatar.update(null, minf(speed, 5.0), held > 0, 0.0, false)
+
+
+## Name und Tätigkeit, nur von oben zu sehen: 0 = aus.
+func show_tag(amount: float) -> void:
+	_tag.visible = amount > 0.01
+	if _tag.visible:
+		_tag.transparency = 1.0 - amount
+		_tag.text = "%s\n#%d · %d %%" % [nickname, order.number, roundi(order.work * 100.0)] if order else "%s\nPause" % nickname

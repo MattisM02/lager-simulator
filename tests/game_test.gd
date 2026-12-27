@@ -226,6 +226,29 @@ func test_whole_order_done_by_staff() -> void:
 	check(_game.orders.has(other), "ohne Ware verladen")
 
 
+func test_whole_staff_walks_around_racks() -> void:
+	await _start()
+	_game.progress.owned[&"personal"] = 1
+	_game.orders[0].lines = {&"nektarinen": 2, &"aepfel": 2}
+	await physics_frames(30)
+	var crew: Crew = _game.get_children().filter(func(node: Node) -> bool: return node is Crew)[0]
+	var member := crew.members()[0]
+	check(member.order == _game.orders[0], "Auftrag nicht begonnen")
+	var ramp := Hall.outbound_lane(_game.orders[0].lane)
+	var carried := false
+	var reached := false
+	for i in 200:
+		member.order.work = i / 200.0
+		member._shown = member.order.work
+		member.work(0.001, 1000.0)
+		carried = carried or member._hands[1].visible
+		reached = reached or ramp.grow(0.6).has_point(Vector2(member.position.x, member.position.z))
+		for rack: Rack in _racks():
+			var local := rack.to_local(member.position)
+			check(absf(local.x) > Rack.LENGTH / 2 or absf(local.z) > 0.55, "läuft bei %.2f durchs Regal" % member.order.work)
+	check(carried and reached, "trägt nichts zur Rampe")
+
+
 func test_building_survives_saving() -> void:
 	await _start()
 	check(not _game._keeps_save(), "Test schreibt in den echten Spielstand")
