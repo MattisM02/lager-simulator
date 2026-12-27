@@ -3,9 +3,9 @@ extends RefCounted
 ## Geräusche aus der Halle, beim ersten Gebrauch ausgerechnet und im Raum abgespielt.
 
 const RATE := 22050
-const LOOPS: Array[StringName] = [&"diesel", &"beep", &"fork", &"freewheel", &"squeal", &"road"]
+const LOOPS: Array[StringName] = [&"diesel", &"beep", &"fork", &"freewheel", &"squeal", &"road", &"fan", &"whirr"]
 const ALL: Array[StringName] = [&"crate", &"wood", &"step", &"hiss", &"diesel", &"beep", &"fork", &"freewheel",
-		&"squeal", &"road", &"shutter"]
+		&"squeal", &"road", &"shutter", &"fan", &"whirr"]
 
 static var _streams := {}
 
@@ -119,6 +119,21 @@ static func _mix(id: StringName) -> PackedFloat32Array:
 			# Vorbeifahrendes Auto: Reifen rauschen, der Motor brummt leise darunter.
 			var mix := _looped_noise(RATE, 1.5, 0.12)
 			for tone: Array in [[74, 0.09], [111, 0.05], [148, 0.04]]:
+				_tone(mix, tone[0], tone[1])
+			return mix
+		&"fan":
+			# Zwei Flügel je Schleife schieben Luft vorbei, dazu brummt leise der Motor.
+			var count := roundi(RATE * 2.0 * Fittings.blade_time())
+			var mix := _looped_noise(count, 1.6, 0.09)
+			for i in count:
+				mix[i] *= 0.35 + 0.65 * pow(0.5 - 0.5 * cos(TAU * 2.0 * i / count), 1.5)
+			_tone(mix, roundi(count * 50.0 / RATE), 0.05)
+			_tone(mix, roundi(count * 100.0 / RATE), 0.03)
+			return mix
+		&"whirr":
+			# Elektromotor mit Getriebe: ein heller Ton mit Obertönen, leicht schwebend.
+			var mix := _looped_noise(RATE, 0.12, 0.3)
+			for tone: Array in [[320, 0.2], [326, 0.09], [640, 0.12], [960, 0.05], [1920, 0.03]]:
 				_tone(mix, tone[0], tone[1])
 			return mix
 		&"shutter":

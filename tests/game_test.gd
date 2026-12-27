@@ -834,6 +834,35 @@ func test_building_traffic_is_heard_only_nearby() -> void:
 			check(car.noise.playing == (away < Traffic.EARSHOT), "Auto in %.0f m: %s" % [away, car.noise.playing])
 
 
+func test_vehicle_e_bike_whirrs_only_while_pedalling() -> void:
+	await _start()
+	var bike: Bicycle = _vehicle("Fahrrad")
+	_put(bike, Vector3(0, 0, 6), 0.0)
+	_player.enter(bike)
+	await physics_frames(5)
+	await _hold([KEY_W], 40)
+	check(not bike._whirr.playing, "Surrt ohne Motor")
+	_game.progress.owned[&"antrieb"] = 3
+	_game.progress.changed.emit()
+	Input.action_press("move_forward")
+	await physics_frames(30)
+	check(bike._whirr.playing, "E-Bike bleibt beim Treten stumm")
+	Input.action_release("move_forward")
+	await physics_frames(40)
+	check(not bike._whirr.playing, "E-Bike surrt beim Rollen weiter")
+
+
+func test_whole_fans_are_heard_under_the_roof() -> void:
+	await _start()
+	_game.progress.level = 3
+	await _frames(5)
+	var fittings: Fittings = _game.fittings
+	check(fittings._fan_noises.size() == fittings._spinning.size() and fittings._fan_noises[0].playing, "Ventilatoren stumm")
+	_player.rig.toggle_plan()
+	await _frames(150)
+	check(_game.hall.openness() > 0.99 and not fittings._fan_noises[0].playing, "Ventilatoren rauschen in der Planung")
+
+
 func test_vehicle_fork_is_heard_while_it_moves() -> void:
 	await _start()
 	var lift := _vehicle("Gabelstapler")

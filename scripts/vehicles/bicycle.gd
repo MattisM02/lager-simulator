@@ -8,6 +8,8 @@ var pedal_angle := 0.0
 var front: Node3D
 ## Tacho am Lenker, sobald der Motor ausgebaut ist; siehe Tuning.
 var display: Label3D
+var _whirr: AudioStreamPlayer3D
+var _push := 0.0
 var _cranks: Node3D
 var _stand: Node3D
 var _lean := 0.0
@@ -33,6 +35,7 @@ func _build() -> void:
 	lean = 0.45
 	has_motor = false
 	hum_pitch = 0.9
+	_whirr = Noises.loop(self, &"whirr")
 
 	var black := Geo.material(Color(0.045, 0.05, 0.055), 0.3, 0.3)
 	var green := Geo.material(Color(0.35, 0.8, 0.12), 0.4)
@@ -170,7 +173,13 @@ func _animate(delta: float) -> void:
 		display.text = str(roundi(absf(speed) * 3.6))
 	for wheel in wheels:
 		wheel.rotation.x = wrapf(wheel.rotation.x - speed / WHEEL_RADIUS * delta, -PI, PI)
-	if driver and driver.has_control() and Input.is_action_pressed("move_forward"):
+	var pedals := driver != null and driver.has_control() and Input.is_action_pressed("move_forward")
+	# Der Motor hilft nur, solange man tritt.
+	_push = move_toward(_push, 1.0 if pedals and is_instance_valid(display) else 0.0, delta * 2.5)
+	var pace := clampf(absf(speed) / max_forward, 0.0, 1.2)
+	_whirr.pitch_scale = 0.55 + 0.75 * pace
+	Noises.set_level(_whirr, 0.13 * _push * (0.3 + 0.7 * minf(pace, 1.0)))
+	if pedals:
 		pedal_angle = wrapf(pedal_angle - speed * 1.5 * delta, -PI, PI)
 	_cranks.rotation.x = pedal_angle
 	# Schräglage wie in echt: tan(Winkel) = v² / (r·g); abgestellt lehnt es auf dem Ständer.
