@@ -14,10 +14,43 @@ const TREES := 260
 const TREE_FIELD := 50.0
 
 
+## Weiche Schatten direkt unter Bäumen und Autos, alle in einem Modell.
+var _shade := Geo.new()
+
+
 func _ready() -> void:
 	_build_roads()
 	_build_cars()
 	_build_trees()
+	_shade.instance(self, "Shade").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Himmel in Fenstern und Autoscheiben, links und rechts der Halle. Drinnen spiegelt er nicht.
+	for side: float in [-1.0, 1.0]:
+		var probe := ReflectionProbe.new()
+		probe.size = Vector3(80, 40, 110)
+		probe.position = Vector3(side * (-Hall.WEST + 0.1 + 40.0), 15, 37)
+		probe.origin_offset = Vector3(side * -28.0, -10, -30)
+		probe.blend_distance = 0.05
+		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+		add_child(probe)
+
+
+static func _shade_material() -> StandardMaterial3D:
+	var fade := Gradient.new()
+	fade.offsets = [0.0, 0.35, 1.0]
+	fade.colors = [Color(1, 1, 1, 0.62), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)]
+	var spot := GradientTexture2D.new()
+	spot.gradient = fade
+	spot.fill = GradientTexture2D.FILL_RADIAL
+	spot.fill_from = Vector2(0.5, 0.5)
+	spot.fill_to = Vector2(1.0, 0.5)
+	spot.width = 64
+	spot.height = 64
+	var result := StandardMaterial3D.new()
+	result.albedo_color = Color(0.02, 0.025, 0.02)
+	result.albedo_texture = spot
+	result.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	result.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return result
 
 
 func _build_roads() -> void:
@@ -69,10 +102,8 @@ func _build_cars() -> void:
 		models.append(_car(color))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
-	var body := StaticBody3D.new()
-	body.collision_layer = Layers.WORLD
-	body.collision_mask = 0
-	add_child(body)
+	var shade := _shade_material()
+	var body := _body()
 	for side: float in [-1.0, 1.0]:
 		for i in 10:
 			if rng.randf() < 0.35:
@@ -83,7 +114,16 @@ func _build_cars() -> void:
 					PARKING.get_center().y + side * 14.0 + rng.randf_range(-0.25, 0.25))
 			car.rotation.y = (PI if rng.randf() < 0.3 else 0.0) + rng.randf_range(-0.02, 0.02)
 			add_child(car)
+			_shade.sheet(shade, Vector2(3.0, 6.0), car.position + Vector3(0, 0.012, 0), Vector3(-90, 0, 0))
 			Geo.collider(body, Vector3(1.8, 1.4, 4.4), car.position + Vector3(0, 0.7, 0), "Car")
+
+
+func _body() -> StaticBody3D:
+	var body := StaticBody3D.new()
+	body.collision_layer = Layers.WORLD
+	body.collision_mask = 0
+	add_child(body)
+	return body
 
 
 static func _car(color: Color) -> ArrayMesh:
@@ -120,6 +160,8 @@ static func _is_free(at: Vector2) -> bool:
 func _build_trees() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
+	var shade := _shade_material()
+	var body := _body()
 	var fields := {}  # [Feld x, Feld z, Baumart] -> Bäume
 	var spots: Array[Vector2] = []
 	var tries := 0
@@ -134,6 +176,8 @@ func _build_trees() -> void:
 		spots.append(at)
 		var size := rng.randf_range(0.8, 1.35)
 		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * rng.randf_range(0.9, 1.15), size))
+		_shade.sheet(shade, Vector2.ONE * 6.6 * size, Vector3(at.x, 0.02, at.y), Vector3(-90, 0, 0))
+		Geo.collider(body, Vector3(0.36, 3.0, 0.36) * size, Vector3(at.x, 1.5 * size, at.y), "Tree")
 		var tint := Color.WHITE.lerp(Color(1.25, 1.02, 0.6), rng.randf() * 0.8) * rng.randf_range(0.8, 1.1)
 		var field := Vector3i(floori(at.x / TREE_FIELD), floori(at.y / TREE_FIELD), spots.size() % 3)
 		fields.get_or_add(field, []).append([Transform3D(basis, Vector3(at.x, -0.05, at.y)), tint])

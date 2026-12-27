@@ -168,6 +168,8 @@ func _build_walls() -> void:
 	var panel := Geo.textured("panel", Color(0.95, 0.955, 0.95), 0.5, 0.8, 0.0, true)
 	var plinth := Geo.textured("concrete", Color(0.42, 0.45, 0.48), 0.35, 1.0, 0.0, true)
 	var glass := Geo.material(Color(0.72, 0.86, 0.97), 0.1, 0.0, 1.1)
+	var pane := Geo.material(Color(0.09, 0.13, 0.17), 0.08, 0.55)
+	var bar := Geo.material(Color(0.5, 0.52, 0.54), 0.45, 0.6)
 	var frame := Geo.paint(Color(1.0, 0.72, 0.03))
 	var door := Geo.textured("shutter", Color(0.95, 0.97, 1.0), 0.5, 1.0, 0.1, true)
 	var dark := Geo.material(Color(0.05, 0.05, 0.06), 0.9)
@@ -179,6 +181,19 @@ func _build_walls() -> void:
 		low.box(panel, Vector3(0.3, CUT - 1.0, length + 0.6), Vector3(x, (CUT + 1.0) / 2, middle))
 		high.box(panel, Vector3(0.3, HEIGHT - CUT, length + 0.6), Vector3(x, (HEIGHT + CUT) / 2, middle))
 		high.box(glass, Vector3(0.34, 1.1, length - 2), Vector3(x, 5.0, middle))
+		# Außen spiegelt das Glas; Rahmen und Sprossen auf beiden Seiten, Regenrinne mit Fallrohren
+		var out := signf(x)
+		high.box(pane, Vector3(0.02, 1.1, length - 2), Vector3(x + out * 0.175, 5.0, middle))
+		for edge: float in [-0.56, 0.56]:
+			high.box(bar, Vector3(0.42, 0.07, length - 1.9), Vector3(x, 5.0 + edge, middle))
+		var bars := roundi((length - 2) / 2.0)
+		for i in bars + 1:
+			high.box(bar, Vector3(0.4, 1.1, 0.06), Vector3(x, 5.0, middle + (length - 2) * (float(i) / bars - 0.5)))
+		high.box(bar, Vector3(0.18, 0.16, length + 0.8), Vector3(x + out * 0.26, HEIGHT - 0.1, middle), Vector3.ZERO, 0.03)
+		for i in 1 + int(length / 10.0):
+			var z := NORTH + 0.6 + i * (length - 1.2) / int(length / 10.0)
+			high.cylinder(bar, 0.06, HEIGHT - CUT, Vector3(x + out * 0.24, (HEIGHT + CUT) / 2, z), Vector3.ZERO, -1.0, 8)
+			low.cylinder(bar, 0.06, CUT, Vector3(x + out * 0.24, CUT / 2, z), Vector3.ZERO, -1.0, 8)
 		low.box(blue, Vector3(0.33, 0.28, length + 0.6), Vector3(x, 1.14, middle))
 	low.box(plinth, Vector3(width, 1.0, 0.34), Vector3(0, 0.5, south + 0.15))
 	low.box(blue, Vector3(width, 0.28, 0.33), Vector3(0, 1.14, south + 0.15))
