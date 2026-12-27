@@ -66,6 +66,8 @@ var _backing: MeshInstance3D
 var _door := Node3D.new()
 var _closed := 0.0
 var _blinkers: Array[Array] = [[], []]
+## Scheinwerfer, nur an Standorten mit Nachtbetrieb.
+var _beam: SpotLight3D
 var _lit := 0.0
 var _blink_time := 0.0
 
@@ -114,12 +116,15 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var runs := not is_docked() or (_wait > 0.0 and _wait < 2.5)
 	_loud = move_toward(_loud, 0.45 + 0.35 * _speed / SPEED if runs else 0.0, delta * 0.7)
+	if _beam:
+		_beam.visible = runs
 	_engine.pitch_scale = 0.8 + 0.9 * _speed / SPEED
 	Noises.set_level(_engine, _loud)
 	Noises.set_level(_beeper, 0.16 if state == State.REVERSING and _speed > 0.1 else 0.0)
 
 
 func _build_lights() -> void:
+	_beam = Grounds.headlights(_tractor_unit, Vector3(0, 0.95, -16.0 + HITCH))
 	var amber := Color(1.0, 0.45, 0.02)
 	# Hinten übereinander in den Eckpfosten des Aufliegers, vorn außen in der Stoßstange
 	_brakes = _lamp(self, Grounds.BRAKE_RED, Vector2(0.11, 0.3), [Vector3(-1.33, 1.62, 0.035), Vector3(1.33, 1.62, 0.035)])

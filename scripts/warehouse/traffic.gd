@@ -92,6 +92,7 @@ func _ready() -> void:
 				axle.position = Vector3(0, car.radius, z)
 				car.axles.append(axle)
 			car.lights = _part(car, lights[size])
+			Grounds.headlights(car, Vector3(0, 0.75, -car.length / 2 - 0.1))
 			car.add_to_group("cars")
 			add_child(car)
 			car.noise = Noises.loop(car, &"road", EARSHOT)

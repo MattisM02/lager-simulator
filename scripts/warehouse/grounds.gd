@@ -276,14 +276,39 @@ func _build_street_lamps() -> void:
 		# Flutlicht von der Hallenwand auf den Hof
 		for x: float in [-15.0, 0.0, 15.0]:
 			_spot(Vector3(x, 6.6, Hall.NORTH - 0.8), -42, 62, 30, Color(0.95, 0.96, 1.0))
+		# Warmes Licht aus den Leuchten neben jedem Tor, an der Wand entlang nach unten
+		for x: float in Hall.INBOUND_GATES + Hall.outbound_gates():
+			for side: float in [-1.5, 1.5]:
+				_spot(Vector3(x + side, 4.4, Hall.NORTH - 0.75), -84, 50, 6.5, Color(1.0, 0.78, 0.5), 7.0)
 
 
-func _spot(at: Vector3, tilt: float, angle: float, reach: float, color: Color) -> void:
+## Abblendlicht eines fahrenden Wagens. Nur nachts, sonst null.
+static func headlights(parent: Node3D, at: Vector3) -> SpotLight3D:
+	if not Site.value("night"):
+		return null
+	var beam := SpotLight3D.new()
+	beam.name = "Headlights"
+	beam.position = at
+	beam.rotation_degrees.x = -7.0
+	beam.light_color = Color(1.0, 0.94, 0.82)
+	beam.light_energy = 9.0
+	beam.light_cull_mask = ~Layers.INDOOR & 0xFFFFFFFF
+	beam.spot_range = 24.0
+	beam.spot_angle = 32.0
+	beam.spot_attenuation = 0.9
+	beam.distance_fade_enabled = true
+	beam.distance_fade_begin = 90.0
+	beam.distance_fade_length = 20.0
+	parent.add_child(beam)
+	return beam
+
+
+func _spot(at: Vector3, tilt: float, angle: float, reach: float, color: Color, energy := 16.0) -> void:
 	var light := SpotLight3D.new()
 	light.position = at
 	light.rotation_degrees.x = tilt
 	light.light_color = color
-	light.light_energy = 16.0
+	light.light_energy = energy
 	light.spot_range = reach
 	light.spot_angle = angle
 	light.spot_attenuation = 0.8

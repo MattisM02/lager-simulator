@@ -463,6 +463,29 @@ func test_building_a_second_site_keeps_the_stars() -> void:
 	check(copy.stars == 2 and copy.site == 1, "Sterne nicht gespeichert")
 
 
+func test_building_lights_change_at_night() -> void:
+	var energy := {}
+	for site: int in [0, 3]:
+		var game: Game = load("res://scenes/main.tscn").instantiate()
+		game._saved = {"progress": {"site": site}}
+		add_child(game)
+		await physics_frames(3)
+		check(Site.current == site, "Falscher Standort: %d" % Site.current)
+		var beams := game.find_children("Headlights*", "SpotLight3D", true, false)
+		check(beams.size() > 5 if site == 3 else beams.is_empty(), "Scheinwerfer am Standort %d: %d" % [site, beams.size()])
+		energy[site] = (get_tree().get_first_node_in_group("lamps") as Light3D).light_energy
+		if site == 3:
+			var truck: Truck = get_tree().get_first_node_in_group("trucks")
+			check(not truck._beam.visible, "Licht an, obwohl der Lkw am Tor steht")
+			truck._leave()
+			await _frames(2)
+			check(truck._beam.visible, "Lkw fährt ohne Licht")
+		game.free()
+		await _frames(2)
+	Site.current = 0
+	check(energy[3] < energy[0], "Die Halle ist nachts so hell wie tags")
+
+
 func test_whole_guide_leads_through_an_order() -> void:
 	await _start()
 	var order := _game.orders[0]

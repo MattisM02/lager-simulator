@@ -974,7 +974,7 @@ func _build_lights() -> void:
 			light.area_size = Vector2(0.25, rows * 8.0 - 1.8)
 			light.area_range = 9.0
 			light.area_attenuation = 1.0
-			light.light_energy = LAMP_ENERGY * rows
+			light.light_energy = LAMP_ENERGY * rows * Site.value("lamps")
 			light.light_color = Color(1.0, 0.975, 0.935)
 			light.position = Vector3(-20.0 + i * 8.0, HEIGHT - 1.36, NORTH + 4.5 + first * 8.0 + (rows - 1) * 4.0)
 			light.rotation_degrees.x = -90

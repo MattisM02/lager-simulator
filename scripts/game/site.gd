@@ -24,7 +24,7 @@ const LIST: Array[Dictionary] = [
 		# Nachtbetrieb
 		"name": "Flughafen", "wall": Color(0.19, 0.08, 0.36), "sign": Color(0.25, 0.1, 0.46), "rack": Color(0.27, 0.12, 0.5),
 		"sky": Vector3(0.02, 0.032, 0.075), "warmth": 0.0, "stars": 1.0, "night": true, "glass": Color(0.05, 0.08, 0.17), "glass_light": 0.5,
-		"day": Color(0.8, 0.87, 1.0), "day_light": 0.66, "sun": Color(0.55, 0.68, 1.0), "sun_light": 0.28, "sun_height": -38.0,
+		"day": Color(0.8, 0.87, 1.0), "day_light": 0.4, "lamps": 0.6, "rack_light": 1.7, "sun": Color(0.55, 0.68, 1.0), "sun_light": 0.28, "sun_height": -38.0,
 		"fog": Color(0.02, 0.03, 0.06),
 	},
 	{
@@ -39,7 +39,7 @@ const LIST: Array[Dictionary] = [
 const EVENING := {
 	"sky": Vector3(0.9, 0.9, 0.9), "warmth": 1.0, "stars": 0.0, "night": false, "glass": Color(0.71, 0.86, 0.985), "glass_light": 1.0,
 	"day": Color(0.96, 0.97, 1.0), "day_light": 1.15, "sun": Color(1.0, 0.74, 0.48), "sun_light": 2.4, "sun_height": -14.0,
-	"fog": Color(0.5, 0.48, 0.38),
+	"fog": Color(0.5, 0.48, 0.38), "lamps": 1.0, "rack_light": 0.7,
 }
 
 ## Steht fest, bevor die Halle gebaut wird.
