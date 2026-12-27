@@ -75,10 +75,12 @@ func rebuild() -> void:
 	_build_lights()
 	_build_sun_shield()
 	_build_props()
+	_build_charging()
 	var probe := ReflectionProbe.new()
 	probe.size = Vector3(EAST - WEST + 1, HEIGHT + 1, south - NORTH + 1)
 	probe.position = Vector3(0, HEIGHT / 2, (south + NORTH) / 2)
 	probe.interior = true
+	probe.enable_shadows = true  # sonst scheint die Abendsonne durch die Wände in die Spiegelung
 	probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 	probe.box_projection = true
 	probe.intensity = 0.8
@@ -222,7 +224,7 @@ func _build_walls() -> void:
 func _build_columns_and_roof() -> void:
 	var white := Geo.textured("concrete", Color(0.95, 0.95, 0.92), 0.3, 1.0, 0.0, true)
 	var foot := Geo.textured("concrete", Color(0.3, 0.32, 0.34), 0.5, 1.0, 0.0, true)
-	var sheet := Geo.material(Color(0.58, 0.58, 0.56), 0.75)
+	var sheet := Geo.material(Color(0.86, 0.87, 0.86), 0.75)
 	var pipe := Geo.material(Color(0.68, 0.7, 0.7), 0.4, 0.3)
 	var black_pipe := Geo.material(Color(0.09, 0.09, 0.1), 0.5)
 	var lamp := Geo.material(Color(1.0, 0.97, 0.9), 0.5, 0.0, 3.0)
@@ -245,6 +247,11 @@ func _build_columns_and_roof() -> void:
 	high.box(sheet, Vector3(EAST - WEST, 0.05, length), Vector3(0, HEIGHT + 0.1, middle))
 	for i in int((EAST - WEST) / 0.5):
 		high.box(sheet, Vector3(0.22, 0.07, length), Vector3(WEST + 0.25 + i * 0.5, HEIGHT + 0.05, middle))
+	# Abschluss zwischen Wand und Trapezblech, sonst blitzt der Himmel durch
+	for x: float in [WEST - 0.05, EAST + 0.05]:
+		high.box(sheet, Vector3(0.2, 0.3, length + 0.4), Vector3(x, HEIGHT, middle))
+	for edge: float in [NORTH - 0.05, south + 0.05]:
+		high.box(sheet, Vector3(EAST - WEST + 0.4, 0.3, 0.2), Vector3(0, HEIGHT, edge))
 	for i in 3:
 		high.rod(pipe, 0.09, Vector3(-5.5 + i * 0.35, HEIGHT - 1.0, NORTH), Vector3(-5.5 + i * 0.35, HEIGHT - 1.0, south))
 	high.rod(black_pipe, 0.06, Vector3(9.5, HEIGHT - 0.95, NORTH), Vector3(9.5, HEIGHT - 0.95, south))
@@ -516,6 +523,50 @@ func _build_lights() -> void:
 			light.add_to_group("lamps")
 			_content.add_child(light)
 		z += rows * 8.0
+
+
+## Ladestation und Infotafel an der Westwand.
+func _build_charging() -> void:
+	var geo := Geo.new()
+	var grey := Geo.paint(Color(0.32, 0.35, 0.39))
+	var dark := Geo.material(Color(0.05, 0.05, 0.06), 0.6)
+	var green := Geo.material(Color(0.2, 1.0, 0.35), 0.4, 0.0, 2.5)
+	var screen := Geo.material(Color(0.35, 0.7, 1.0), 0.3, 0.0, 1.2)
+	var blue := Geo.paint(Color(0.03, 0.2, 0.52))
+	var ink := Color(0.93, 0.94, 0.95)
+	for i in 3:
+		var at := Vector3(WEST + 0.24, 0, -3.4 + i * 1.2)
+		geo.box(dark, Vector3(0.44, 0.1, 0.74), at + Vector3(0, 0.05, 0))
+		geo.box(grey, Vector3(0.44, 1.35, 0.74), at + Vector3(0, 0.77, 0), Vector3.ZERO, 0.03)
+		geo.box(dark, Vector3(0.01, 0.3, 0.5), at + Vector3(0.221, 1.2, 0))
+		geo.box(screen, Vector3(0.01, 0.14, 0.24), at + Vector3(0.227, 1.24, -0.09))
+		geo.box(green, Vector3(0.012, 0.05, 0.05), at + Vector3(0.227, 1.24, 0.15))
+		for slot in 6:
+			geo.box(dark, Vector3(0.006, 0.018, 0.5), at + Vector3(0.221, 0.35 + slot * 0.055, 0))
+		# Kabel hängt im Bogen am Haken
+		var last := at + Vector3(0.24, 0.92, -0.2)
+		for step in 9:
+			var t := (step + 1) / 9.0
+			var next := at + Vector3(0.25, 0.92 - sin(t * PI) * 0.5, -0.2 + t * 0.4)
+			geo.rod(dark, 0.017, last, next)
+			last = next
+		geo.box(Geo.paint(Color(0.75, 0.08, 0.05)), Vector3(0.06, 0.13, 0.08), last, Vector3.ZERO, 0.01)
+		_body(Vector3(0.44, 1.45, 0.74), at + Vector3(0, 0.73, 0))
+	geo.box(blue, Vector3(0.03, 0.42, 3.6), Vector3(WEST + 0.03, 1.95, -2.2), Vector3.ZERO, 0.01)
+	Geo.sign_text(_content, "LADESTATION", Vector3(WEST + 0.05, 1.95, -2.2), 0.27, Color.WHITE, 90.0)
+	# Infotafel mit Aushängen
+	var board := Vector3(WEST + 0.04, 1.62, 2.2)
+	geo.box(Geo.material(Color(0.62, 0.64, 0.66), 0.4, 0.7), Vector3(0.05, 1.12, 2.1), board, Vector3.ZERO, 0.01)
+	geo.box(Geo.material(Color(0.2, 0.27, 0.36), 0.95), Vector3(0.01, 1.02, 2.0), board + Vector3(0.026, 0, 0))
+	var heads: Array[Color] = [Color(0.05, 0.4, 0.2), Color(0.8, 0.5, 0.03), Color(0.7, 0.07, 0.05), Color(0.05, 0.22, 0.55)]
+	for i in 4:
+		var sheet := board + Vector3(0.034, 0.02, 0.72 - i * 0.48)
+		geo.box(Geo.material(ink, 0.85), Vector3(0.004, 0.62, 0.42), sheet)
+		geo.box(Geo.material(heads[i], 0.8), Vector3(0.004, 0.12, 0.42), sheet + Vector3(0.002, 0.25, 0))
+		for line in 7:
+			geo.box(Geo.material(Color(0.35, 0.37, 0.4), 0.9), Vector3(0.002, 0.012, 0.34 if line % 3 else 0.22), sheet + Vector3(0.003, 0.13 - line * 0.055, 0))
+		Geo.sign_text(_content, ["ERSTE HILFE", "SCHICHTPLAN", "SICHERHEIT", "HALLENPLAN"][i], sheet + Vector3(0.007, 0.25, 0), 0.05, Color.WHITE, 90.0)
+	geo.instance(_content, "Charging").layers = Layers.INDOOR
 
 
 func _indoor(mesh: MeshInstance3D) -> MeshInstance3D:
