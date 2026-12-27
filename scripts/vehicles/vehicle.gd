@@ -217,6 +217,11 @@ func _build() -> void:
 
 
 ## Bewegte Teile (Räder, Lenkrad).
+## Offene Aufträge für Displays am Fahrzeug.
+func show_orders(_orders: Array[Order]) -> void:
+	pass
+
+
 func _animate(_delta: float) -> void:
 	pass
 

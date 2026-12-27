@@ -25,6 +25,29 @@ static func random(order_number: int, rng: RandomNumberGenerator) -> Order:
 	return order
 
 
+## Der Auftrag, zu dem die Palette am besten passt; ohne Palette der älteste. Oder null.
+static func best_for(orders: Array[Order], pallet: Pallet) -> Order:
+	var best: Order = null
+	var least := INF
+	for order in orders:
+		var wrong := order.crates_off(pallet)
+		if wrong < least:
+			least = wrong
+			best = order
+		if pallet == null:
+			break
+	return best
+
+
+## Wie viele Kisten zu viel oder zu wenig auf der Palette stehen.
+func crates_off(pallet: Pallet) -> int:
+	var contents := pallet.contents() if pallet else {}
+	var result := 0
+	for good: StringName in Goods.CATALOG:
+		result += absi(lines.get(good, 0) - contents.get(good, 0))
+	return result
+
+
 func matches(pallet: Pallet) -> bool:
 	return pallet.contents() == lines
 

@@ -20,6 +20,7 @@ var rng := RandomNumberGenerator.new()
 
 var _order_count := 0
 var _order_timer := ORDER_INTERVAL
+var _display_timer := 0.0
 var _reserved := {}
 
 var _quality := Quality.HIGH
@@ -51,6 +52,10 @@ func _process(delta: float) -> void:
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, player.rig.global_position.y)
 	hall.set_open(maxf(height, smoothstep(0.03, 0.5, player.rig.lift())))
 	player.rig.room = hall.floor_rect()
+	_display_timer -= delta
+	if _display_timer <= 0.0:
+		_display_timer = 0.25
+		get_tree().call_group("vehicles", "show_orders", orders)
 	_order_timer -= delta
 	if _order_timer <= 0.0:
 		_order_timer = ORDER_INTERVAL

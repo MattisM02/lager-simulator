@@ -269,6 +269,35 @@ func test_pallet_draws_every_crate() -> void:
 	check(not pallet._far_crates.visible and not pallet._shadow.visible, "leere Palette: in der Ferne oder im Schatten noch Kisten")
 
 
+func test_vehicle_display_follows_the_order() -> void:
+	await _start()
+	var jack: PalletJack = _game.find_children("*", "PalletJack", true, false)[0]
+	var first := Order.new()
+	first.number = 7
+	first.lines = {&"nektarinen": 3}
+	var second := Order.new()
+	second.number = 8
+	second.lane = 1
+	second.lines = {&"zitronen": 1, &"gurken": 1}
+	var orders: Array[Order] = [first, second]
+	jack.show_orders(orders)
+	check("AUFTRAG 7" in jack._list.text and "3 × Nektarinen" in jack._list.text, "Zettel: %s" % jack._list.text)
+	var pallet := Pallet.create(&"zitronen", 1)
+	_game.add_child(pallet)
+	jack.load_pallet = pallet
+	jack.show_orders(orders)
+	check("AUFTRAG 8" in jack._display.text and "+1 Gurken" in jack._display.text, "Display: %s" % jack._display.text)
+	second.lines = {&"zitronen": 1}
+	jack.show_orders(orders)
+	check("WA 2" in jack._display.text, "fertige Palette: %s" % jack._display.text)
+	jack.load_pallet = null
+	jack.show_orders([] as Array[Order])
+	check("verladen" in jack._display.text, "ohne Aufträge: %s" % jack._display.text)
+	for label: Label3D in [jack._list, jack._display]:
+		label.text = "Kein Auftrag\n12 × Nektarinen" if label == jack._list else "AUFTRAG 123\n+5 Nektarinen"
+		check(label.get_aabb().size.x < (0.23 if label == jack._list else 0.092), "Text breiter als das Blatt: %.3f" % label.get_aabb().size.x)
+
+
 func test_plan_preview_shows_the_real_thing() -> void:
 	await _start()
 	var planner: Planner = _game.get_node("Planner")
