@@ -13,6 +13,8 @@ var best_streak := 0
 var best_stars := 0
 ## Schmuggelware, die man schon einmal gefunden hat.
 var loot: Array[String] = []
+## Hat der Spieler den Prüfplatz schon einmal aus der Nähe gesehen?
+var greeted := false
 
 
 func rank() -> int:
@@ -55,7 +57,7 @@ func add(shift: Shift) -> Dictionary:
 
 func to_save() -> Dictionary:
 	return {"points": points, "shifts": shifts, "checked": checked, "found": found, "flawless": flawless,
-			"best_points": best_points, "best_streak": best_streak, "best_stars": best_stars, "loot": loot.duplicate()}
+			"best_points": best_points, "best_streak": best_streak, "best_stars": best_stars, "loot": loot.duplicate(), "greeted": greeted}
 
 
 func from_save(data: Dictionary) -> void:
@@ -68,3 +70,4 @@ func from_save(data: Dictionary) -> void:
 	best_streak = data.get("best_streak", 0)
 	best_stars = data.get("best_stars", 0)
 	loot.assign(data.get("loot", []))
+	greeted = data.get("greeted", shifts > 0)

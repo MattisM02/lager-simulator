@@ -27,6 +27,9 @@ var _count: Label
 var _streak: Label
 var _express: Label
 var _tempo: ProgressBar
+var _goal_row: HBoxContainer
+var _goal: Label
+var _goal_count: Label
 var _supplier: Label
 var _row_box: VBoxContainer
 ## Zeile -> {panel, key, mark, values: [[Quelle, Wert], [Quelle, Wert]]}
@@ -128,6 +131,9 @@ func _process(_delta: float) -> void:
 	_count.text = "LIEFERUNG %d" % (shift.checked + int(_result.is_empty()))
 	_streak.text = "Serie ×%d" % shift.streak if shift.streak > 1 else ""
 	_tempo.value = Inspection.tempo(shift.clock, shift.rank) if _bay.state == InspectionBay.State.CHECKING else 0.0
+	if _goal_row.visible:
+		_goal_count.text = "✓" if shift.goal_done else "%d/%d" % [mini(shift.goal_have(), shift.goal_need), shift.goal_need]
+		_goal_count.add_theme_color_override("font_color", GOOD if shift.goal_done else Ui.TEXT)
 
 
 func _input(event: InputEvent) -> void:
@@ -223,6 +229,11 @@ func _show_report(summary: Dictionary) -> void:
 		var cell := Ui.column(numbers, 0)
 		Ui.caption(cell, entry[0])
 		Ui.label(cell, Ui.TITLE, Ui.TEXT, Ui.BOLD).text = str(entry[1])
+	if shift.goal != &"":
+		var aim := Ui.row(column, 10)
+		Ui.label(aim, Ui.BODY, Ui.MUTED).text = "Schichtziel: " + shift.goal_text()
+		Ui.spring(aim)
+		Ui.label(aim, Ui.BODY, GOOD if shift.goal_done else Ui.FAINT, Ui.BOLD).text = "+%d P" % Shift.GOAL_BONUS if shift.goal_done else "verfehlt"
 	var wage := Ui.row(column, 10)
 	Ui.label(wage, Ui.BODY, Ui.MUTED).text = "Lohn"
 	Ui.spring(wage)
@@ -313,6 +324,8 @@ func _on_shift_started() -> void:
 	_stamp.visible = false
 	_verdict.visible = false
 	_supplier.text = "Die erste Lieferung rollt an"
+	_goal_row.visible = _bay.shift.goal != &""
+	_goal.text = _bay.shift.goal_text()
 	for child in _row_box.get_children():
 		_row_box.remove_child(child)
 		child.queue_free()
@@ -419,6 +432,9 @@ func _on_judged(result: Dictionary, gained: int) -> void:
 			lines.append("%s gefunden" % ("1 Fehler" if result.found == 1 else "%d Fehler" % result.found))
 		if result.get("express", false):
 			lines.append("Eilsendung: Tempo zählt dreifach")
+	if result.get("goal", false):
+		lines.append("Schichtziel geschafft: +%d P" % Shift.GOAL_BONUS)
+		_sounds.play(&"goal")
 		if _bay.shift and _bay.shift.streak > 1:
 			lines.append("Serie ×%d" % _bay.shift.streak)
 	_verdict_title.text = "%s   %s%d P" % ["Richtig geprüft" if result.correct else "Daneben",
@@ -498,6 +514,14 @@ func _build_side() -> void:
 	_tempo.add_theme_stylebox_override("background", Ui.box(Ui.RAISED, 2))
 	_tempo.add_theme_stylebox_override("fill", Ui.box(Ui.ACCENT, 2))
 	watch.add_child(_tempo)
+	_goal_row = Ui.row(watch, 6)
+	Ui.caption(_goal_row, "Ziel", Ui.ACCENT)
+	_goal = Ui.label(_goal_row, Ui.SMALL, Ui.MUTED)
+	_goal.size_flags_horizontal = SIZE_EXPAND_FILL
+	_goal_count = Ui.label(_goal_row, Ui.SMALL, Ui.TEXT, Ui.BOLD)
+	_goal_count.custom_minimum_size.x = 34
+	_goal_count.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_goal_row.visible = false
 
 	var sheet := Ui.column(Ui.panel(_side), 6)
 	var head := Ui.row(sheet, 8)

@@ -76,6 +76,9 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_roll_display(delta)
 	if shift == null:
+		if not career.greeted and _at_work() and _game.player.global_position.distance_to(DESK) < 6.0:
+			career.greeted = true
+			_game.message.emit("Der Prüfplatz: Am Pult beginnst du eine Schicht als Wareneingangsprüfer.")
 		return
 	if state == State.WAITING:
 		shift.time_left -= delta
@@ -120,6 +123,14 @@ func _unhandled_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+## Ältere Spielstände können hier noch ein Regal stehen haben.
+func _is_built_over() -> bool:
+	for rack: Node3D in get_tree().get_nodes_in_group("racks"):
+		if _game.is_ancestor_of(rack) and AREA.grow(-0.4).has_point(Vector2(rack.global_position.x, rack.global_position.z)):
+			return true
+	return false
+
+
 ## Steht die Figur selbst am Prüfplatz, zu Fuß und ohne Menü?
 func _at_work() -> bool:
 	var player := _game.player
@@ -138,10 +149,17 @@ func rank() -> int:
 func start_shift() -> bool:
 	if shift != null:
 		return false
+	if _is_built_over():
+		_game.message.emit("Der Prüfplatz ist zugestellt. Erst das Regal dort abreißen.")
+		return false
 	shift = Shift.new(career.rank(), career.shifts)
 	_lessons.clear()
 	if career.shifts == 0:
 		_lessons.assign(LESSONS)
+	else:
+		# Die erste Schicht lehrt, ab der zweiten gibt es jedes Mal ein anderes Ziel.
+		var goals := Shift.GOALS.keys()
+		shift.set_goal(goals[rng.randi_range(0, goals.size() - 1)])
 	state = State.WAITING
 	_blocked = 0.0
 	_light(Color(1.0, 0.72, 0.1))

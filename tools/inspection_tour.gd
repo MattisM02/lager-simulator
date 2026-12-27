@@ -44,6 +44,8 @@ func _run() -> void:
 	await _shot("03_pultfenster")
 	_bay.start_shift()
 	_panel._close()
+	_bay.shift.set_goal(&"tempo")
+	_panel._on_shift_started()
 	_bay._lessons.assign([[&"fehlmenge"], [&"schmuggel"] if rank >= Inspection.SCANNER_RANK else [&"papiere_menge"], []])
 	# Die erste mit einer faulen Kiste ganz oben, damit man die Ware sieht.
 	var first := Inspection.generate(_bay.rng, rank, 1, 69, [&"faul", &"fremd"])
@@ -91,7 +93,9 @@ func _run() -> void:
 	await _shot("11_planung")
 	_player.rig.toggle_plan()
 	await _wait(1.5)
-	_bay.shift.points = 1320
+	_bay.shift.points = 1620
+	_bay.shift.set_goal(&"funde")
+	_bay.shift.goal_done = true
 	_bay.shift.checked = 8
 	_bay.shift.right = 7
 	_bay.shift.found = 5

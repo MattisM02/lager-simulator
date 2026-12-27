@@ -11,6 +11,7 @@ var _panel: InspectionPanel
 func test_first_shift_from_desk_to_report() -> void:
 	await _start()
 	check(_player.prompt().contains("Prüfpult"), "Kein Hinweis am Pult: „%s“" % _player.prompt())
+	check(_game.career.greeted and _game.to_save().inspection.greeted, "Der Prüfplatz stellt sich nicht vor")
 	_tap(KEY_E)
 	await _frames(3)
 	check(_panel.is_open() and _player.in_menu, "Pult öffnet kein Fenster")
@@ -84,6 +85,19 @@ func test_first_shift_from_desk_to_report() -> void:
 	_tap(KEY_ENTER)
 	await _arrival()
 	check(_bay.is_on_shift() and _bay._lessons.is_empty() and _bay.shift.day == 1, "Zweite Schicht beginnt nicht")
+	check(_bay.shift.goal != &"" and _panel._goal_row.visible and _panel._goal.text == _bay.shift.goal_text(), "Zweite Schicht ohne Ziel")
+	_bay.shift.set_goal(&"tempo")
+	_panel._goal.text = _bay.shift.goal_text()
+	await _frames(2)
+	_check_fits(_panel)
+	# Ein Regal aus einem alten Spielstand auf dem Prüfplatz: keine neue Schicht, bis es weg ist.
+	_bay.end_shift()
+	await _frames(3)
+	_tap(KEY_ENTER)
+	var rack := _game.add_rack(Vector3(InspectionBay.SPOT.x, 0, InspectionBay.SPOT.z + 1.0), 0.0)
+	check(not _bay.start_shift() and not _bay.is_on_shift(), "Schicht beginnt trotz Regal auf dem Prüfplatz")
+	rack.free()
+	check(_bay.start_shift(), "Schicht beginnt nach dem Abriss nicht")
 
 
 ## Mit Rang kommen Zeilen dazu; Text passt in jede, auch wenn alles angestrichen ist.

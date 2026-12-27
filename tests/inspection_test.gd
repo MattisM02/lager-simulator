@@ -94,18 +94,41 @@ func test_points_reward_speed_finds_and_streaks() -> void:
 	var right := {"correct": true, "found": 0, "errors": 0}
 	var slow := Inspection.points(right, 999.0, 3, 0)
 	var fast := Inspection.points(right, 1.0, 3, 0)
-	check(slow == Inspection.RIGHT and fast > slow and fast <= Inspection.RIGHT + Inspection.SPEED, "langsam %d, schnell %d" % [slow, fast])
-	check(Inspection.points({"correct": true, "found": 2, "errors": 0}, 999.0, 3, 0) == Inspection.RIGHT + 2 * Inspection.FOUND, "Funde zählen nicht")
-	check(Inspection.points(right, 999.0, 3, 5) == 150 and Inspection.points(right, 999.0, 3, 99) == 200, "Serie verdoppelt höchstens")
+	var base := Inspection.right_points(3)
+	check(slow == base and fast > slow and fast <= base + Inspection.SPEED, "langsam %d, schnell %d" % [slow, fast])
+	check(Inspection.points({"correct": true, "found": 2, "errors": 0}, 999.0, 3, 0) == base + 2 * Inspection.FOUND, "Funde zählen nicht")
+	check(Inspection.points(right, 999.0, 3, 5) == roundi(base * 1.5) and Inspection.points(right, 999.0, 3, 99) == base * 2, "Serie verdoppelt höchstens")
+	check(Inspection.right_points(1) == Inspection.RIGHT and Inspection.right_points(6) > Inspection.right_points(4), "Mehr Prüfungen sind nicht mehr wert")
 	check(Inspection.points({"correct": false, "found": 0, "errors": 2}, 1.0, 3, 9) == -2 * Inspection.ERROR, "Fehler kosten")
 	check(Inspection.par_time(6) > Inspection.par_time(1), "Mehr Zeilen brauchen mehr Zeit")
+
+
+func test_shift_goal_pays_once_when_reached() -> void:
+	var right := {"correct": true, "found": 1, "errors": 0}
+	for id: StringName in Shift.GOALS:
+		for rank: int in [1, 6]:
+			var shift := Shift.new(rank, 2)
+			shift.set_goal(id)
+			check(shift.goal_need >= 2 and shift.goal_text().contains(str(shift.goal_need)), "Ziel %s ohne Zahl: „%s“" % [id, shift.goal_text()])
+			var paid := 0
+			var plain := 0
+			for i in 20:
+				shift.tick(1.0)
+				var result := right.duplicate()
+				plain += shift.settle(result)
+				paid += int(result.get("goal", false))
+			check(shift.goal_done and paid == 1, "Ziel %s in Rang %d: %d-mal gezahlt" % [id, rank, paid])
+			check(shift.points == plain + Shift.GOAL_BONUS, "Bonus für %s fehlt oder doppelt" % id)
+	var none := Shift.new(1, 0)
+	none.settle(right.duplicate())
+	check(not none.goal_done and none.goal_text() == "", "Schicht ohne Ziel zahlt trotzdem")
 
 
 func test_express_deliveries_pay_for_speed() -> void:
 	var right := {"correct": true, "found": 0, "errors": 0}
 	check(Inspection.tempo(0.0, 3) == 1.0 and Inspection.tempo(Inspection.par_time(3), 3) == 0.0, "Tempo läuft nicht von 1 nach 0")
-	check(Inspection.points(right, 1.0, 3, 0, true) == Inspection.RIGHT + Inspection.SPEED * Inspection.EXPRESS_SPEED, "Eilsendung zählt Tempo nicht dreifach")
-	check(Inspection.points(right, 999.0, 3, 0, true) == Inspection.RIGHT, "Langsame Eilsendung bringt mehr als eine gewöhnliche")
+	check(Inspection.points(right, 1.0, 3, 0, true) == Inspection.right_points(3) + Inspection.SPEED * Inspection.EXPRESS_SPEED, "Eilsendung zählt Tempo nicht dreifach")
+	check(Inspection.points(right, 999.0, 3, 0, true) == Inspection.right_points(3), "Langsame Eilsendung bringt mehr als eine gewöhnliche")
 	var rng := _rng(5)
 	var hurried := 0
 	for i in 400:
@@ -119,7 +142,7 @@ func test_express_deliveries_pay_for_speed() -> void:
 
 
 func test_shift_keeps_score_and_never_goes_below_zero() -> void:
-	var shift := Shift.new(2, 7)
+	var shift := Shift.new(1, 7)
 	check(shift.settle({"correct": false, "found": 0, "errors": 3}) == 0 and shift.points == 0, "Minus auf dem Lohnzettel")
 	for i in 4:
 		shift.tick(500.0)

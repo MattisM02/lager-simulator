@@ -59,6 +59,7 @@ der Palettenschein.
 | R | reklamieren, wenn etwas angestrichen oder gesperrt ist |
 
 Richtige Urteile, gefundene Fehler, Tempo und Serien bringen Punkte, Fehlgriffe kosten welche.
+Ab Rang 2 eilt manche Lieferung (Tempo zählt dreifach), und jede Schicht hat ein eigenes Ziel mit Bonus.
 Zum Feierabend gibt es Sterne und Lohn. Punkte zählen für die Laufbahn: Sechs Ränge vom Prüfer in
 Ausbildung bis zum Prüfmeister schalten weitere Prüfungen frei, erst Gewicht und fremde Ware, dann
 Haltbarkeit, Charge und Herkunft, den Durchleuchter für Schmuggelware und die Kühlkette.

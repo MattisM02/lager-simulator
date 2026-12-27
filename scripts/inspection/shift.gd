@@ -6,7 +6,17 @@ extends RefCounted
 const LENGTH := 210.0
 const OVERTIME := 30.0
 ## Ab so vielen Punkten gibt es einen, zwei, drei Sterne.
-const STARS: Array[int] = [300, 750, 1250]
+const STARS: Array[int] = [300, 800, 1500]
+## Schichtziele: Text mit Platz für die Zahl, und wie viel davon eine gute Schicht schafft.
+const GOALS := {
+	&"menge": {"text": "%d Lieferungen prüfen", "share": 1.0},
+	&"serie": {"text": "Serie von %d richtigen Urteilen", "share": 0.7},
+	&"funde": {"text": "%d Fehler finden", "share": 0.8},
+	&"tempo": {"text": "%d richtige Urteile mit Tempo-Bonus", "share": 0.6},
+}
+const GOAL_BONUS := 150
+## So lange dauert es, bis nach dem Stempel die nächste Palette auf der Waage steht.
+const CHANGEOVER := 6.5
 ## Lohn je Punkt, bevor Erlös-Ausbauten des Lagers dazukommen.
 const PAY := 0.2
 
@@ -22,6 +32,12 @@ var checked := 0
 var right := 0
 var found := 0
 var errors := 0
+## Richtige Urteile, bei denen noch Tempo-Bonus übrig war.
+var swift := 0
+## Das Ziel dieser Schicht, leer ohne. Wer es schafft, bekommt GOAL_BONUS Punkte.
+var goal: StringName = &""
+var goal_need := 0
+var goal_done := false
 
 
 func _init(for_rank := 1, on_day := 0) -> void:
@@ -45,6 +61,7 @@ func is_over() -> bool:
 
 
 ## Verbucht ein Urteil und gibt die Punkte dafür zurück. Insgesamt fällt man nie unter null.
+## Ist damit das Schichtziel geschafft, steht das als `goal` im Urteil und der Bonus kommt dazu.
 func settle(result: Dictionary) -> int:
 	var gained := Inspection.points(result, clock, rank, streak, bool(result.get("express", false)))
 	gained = maxi(gained, -points)
@@ -56,10 +73,36 @@ func settle(result: Dictionary) -> int:
 		right += 1
 		streak += 1
 		best_streak = maxi(best_streak, streak)
+		swift += int(Inspection.tempo(clock, rank) > 0.0)
 	else:
 		streak = 0
 	clock = 0.0
+	if goal != &"" and not goal_done and goal_have() >= goal_need:
+		goal_done = true
+		points += GOAL_BONUS
+		result.goal = true
 	return gained
+
+
+## Gibt der Schicht ein Ziel, so bemessen, dass man es im eigenen Rang mit guter Arbeit schafft.
+func set_goal(id: StringName) -> void:
+	var pace := LENGTH / (Inspection.par_time(rank) * 0.8 + CHANGEOVER)
+	goal = id
+	goal_need = maxi(roundi(pace * float(GOALS[id].share)), 2)
+	goal_done = false
+
+
+func goal_have() -> int:
+	match goal:
+		&"menge": return checked
+		&"serie": return best_streak
+		&"funde": return found
+		&"tempo": return swift
+	return 0
+
+
+func goal_text() -> String:
+	return str(GOALS[goal].text) % goal_need if goal != &"" else ""
 
 
 func stars() -> int:
@@ -77,7 +120,7 @@ func is_flawless() -> bool:
 
 ## Lohn vor den Ausbauten des Lagers. Höhere Ränge und Sterne zahlen besser.
 func pay() -> float:
-	return points * PAY * (1.0 + 0.15 * (rank - 1)) * (1.0 + 0.1 * stars())
+	return points * PAY * (1.0 + 0.08 * (rank - 1)) * (1.0 + 0.1 * stars())
 
 
 func clock_text() -> String:

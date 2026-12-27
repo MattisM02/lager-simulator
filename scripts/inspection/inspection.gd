@@ -188,6 +188,11 @@ static func par_time(rank: int) -> float:
 	return 16.0 + 5.0 * rows(rank).size() + (8.0 if rank >= SCANNER_RANK else 0.0)
 
 
+## Ein richtiges Urteil ist umso mehr wert, je mehr dafür zu prüfen war.
+static func right_points(rank: int) -> int:
+	return RIGHT + 15 * (rows(rank).size() - 2) + (20 if rank >= SCANNER_RANK else 0)
+
+
 ## Wie viel vom Tempo-Bonus nach so vielen Sekunden noch übrig ist: 1 bis 0.
 static func tempo(seconds: float, rank: int) -> float:
 	var par := par_time(rank)
@@ -199,7 +204,7 @@ static func points(result: Dictionary, seconds: float, rank: int, streak: int, e
 	if not result.correct:
 		return FOUND * int(result.found) / 2 - ERROR * int(result.errors)
 	var speed := SPEED * (EXPRESS_SPEED if express else 1) * tempo(seconds, rank)
-	return roundi((RIGHT + FOUND * int(result.found) + speed) * (1.0 + STREAK * mini(streak, MAX_STREAK)))
+	return roundi((right_points(rank) + FOUND * int(result.found) + speed) * (1.0 + STREAK * mini(streak, MAX_STREAK)))
 
 
 ## Sagt in einem Satz, was an einer Zeile nicht stimmt. Für die Auflösung nach dem Stempel.
