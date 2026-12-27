@@ -10,6 +10,8 @@ const HEIGHT := 7.0
 const CUT := 2.4
 const EXTENSION := 10.0
 const LAMP_ENERGY := 2.26
+## So viele Leuchtenreihen fasst eine Lichtfläche höchstens zusammen.
+const LAMP_ROWS := 5
 const MAX_SOUTH := 52.0
 const DRIVE_GATE_WIDTH := 5.0
 ## Mitte der Tore in der Nordwand: Wareneingang links, Warenausgang rechts.
@@ -532,10 +534,13 @@ func _floor_material() -> ShaderMaterial:
 ## Echte Flächenlichter unter den Leuchtröhren. Sie bleiben an, wenn das Dach ausblendet:
 ## Das Licht im Lager sieht in jeder Ansicht gleich aus.
 func _build_lights() -> void:
-	# Eine Lichtfläche deckt zwei Leuchtenreihen ab: gleiches Bild, halb so viele teure Lichter.
-	var z := NORTH + 4.5
-	while z < south:
-		var rows := 2 if z + 8.0 < south else 1
+	# Eine Lichtfläche deckt mehrere Leuchtenreihen ab: fast gleiches Bild, viel weniger teure
+	# Lichter. Noch längere Flächen verziehen an ihren Enden die Schatten.
+	var total := ceili((south - NORTH - 4.5) / 8.0)
+	var parts := ceili(total / float(LAMP_ROWS))
+	for part in parts:
+		var first := total * part / parts
+		var rows := total * (part + 1) / parts - first
 		for i in 6:
 			var light := AreaLight3D.new()
 			light.area_size = Vector2(0.25, rows * 8.0 - 1.8)
@@ -543,7 +548,7 @@ func _build_lights() -> void:
 			light.area_attenuation = 1.0
 			light.light_energy = LAMP_ENERGY * rows
 			light.light_color = Color(1.0, 0.975, 0.935)
-			light.position = Vector3(-20.0 + i * 8.0, HEIGHT - 1.36, z + (rows - 1) * 4.0)
+			light.position = Vector3(-20.0 + i * 8.0, HEIGHT - 1.36, NORTH + 4.5 + first * 8.0 + (rows - 1) * 4.0)
 			light.rotation_degrees.x = -90
 			light.shadow_enabled = true
 			light.shadow_blur = 0.8
@@ -554,7 +559,6 @@ func _build_lights() -> void:
 			light.distance_fade_shadow = 38.0
 			light.add_to_group("lamps")
 			_content.add_child(light)
-		z += rows * 8.0
 
 
 ## Ladestation und Infotafel an der Westwand.
