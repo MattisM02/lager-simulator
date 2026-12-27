@@ -2832,6 +2832,47 @@ func test_plan_tiles_say_what_they_bring() -> void:
 	check(bar._hints.visible and not bar._info.visible, "Tasten kommen nicht zurück")
 
 
+func test_plan_says_why_something_does_not_fit() -> void:
+	await _start()
+	var planner: Planner = _game.get_node("Planner")
+	_game.money = 5000
+	_player.rig.toggle_plan()
+	await _frames(60)
+	var rack: Rack = _racks()[0]
+	var lift := _vehicle("Gabelstapler")
+	for expected: Array in [["Fahrweg freihalten", Vector3(0, 0, 8)], ["Nur in der Halle", Vector3(90, 0, 0)],
+			["Hier steht ein Regal", rack.global_position], ["Hier steht ein Fahrzeug", lift.global_position]]:
+		check(planner.problem(&"regal", expected[1], rack.global_rotation.y) == expected[0],
+				"%s: %s" % [expected[0], planner.problem(&"regal", expected[1], rack.global_rotation.y)])
+	for lane in Hall.EXPRESS_LANE + 1:
+		var middle := Hall.outbound_lane(lane).get_center()
+		check(planner.problem(&"regal", Vector3(middle.x, 0, middle.y), 0.0) == "Ladebahn freihalten", "Ladebahn %d" % lane)
+		check(planner.problem(&"bt", Vector3(middle.x, 0, middle.y), 0.0) != "Ladebahn freihalten", "Fahrzeuge dürfen auf die Ladebahn")
+	planner.select(&"regal")
+	await _frames(30)
+	check(planner._note.visible and planner._note.text != "", "kein Hinweis an der Vorschau")
+	check(planner._zones.all(func(zone: MeshInstance3D) -> bool: return zone.visible), "gesperrte Flächen fehlen")
+	# Gleich nach dem Bauen liegt keine rote Vorschau auf dem neuen Regal.
+	# Ohne Fenster zeigt die Maus fest ins Freie: Dort gilt etwas als eben gebaut.
+	check(planner.place(&"regal", Vector3(14, 0, 3), 0.0), "Regal lässt sich nicht aufstellen")
+	await _frames(150)
+	planner._steps[-1].at = planner.snapped_position(planner.mouse_on_floor())
+	await _frames(10)
+	check(not planner._ghost.visible and not planner._note.visible, "Vorschau liegt auf dem neuen Regal")
+	planner._steps[-1].at = Vector3(14, 0, 3)
+	await _frames(10)
+	check(planner._ghost.visible and planner._note.visible, "Vorschau kommt nicht wieder")
+	planner.select(&"stapler")
+	_game.money = 10
+	await _frames(30)
+	check(planner._zones.all(func(zone: MeshInstance3D) -> bool: return not zone.visible), "gesperrte Flächen beim Fahrzeugkauf")
+	if planner.can_place(&"stapler", planner.snapped_position(planner.mouse_on_floor()), planner._yaw):
+		check(planner._note.text == "Es fehlen %s" % Ui.euro(3990), planner._note.text)
+	planner.select(&"stapler")
+	await _frames(3)
+	check(not planner._note.visible, "Hinweis ohne Vorschau")
+
+
 func test_plan_undo_takes_back_the_last_steps() -> void:
 	await _start()
 	var planner: Planner = _game.get_node("Planner")

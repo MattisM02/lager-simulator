@@ -33,6 +33,11 @@ var _hovered: Rack
 var _look: Material
 ## Regal, das gerade eingefärbt ist: ein Klick risse es ab, oder die Maus zeigt darauf.
 var _doomed: Rack
+## Neben der Vorschau: was der Kauf bringt, oder warum es hier nicht geht.
+var _note: Label3D
+## Wo keine Regale stehen dürfen.
+var _zones: Array[MeshInstance3D] = []
+var _zones_shown := 0.0
 
 @onready var _game: Game = get_parent()
 
@@ -58,6 +63,26 @@ func _ready() -> void:
 	_floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_floor.top_level = true
 	_ghost.add_child(_floor)
+	_note = Geo.sign_text(self, "", Vector3.ZERO, 0.85, Color.WHITE)
+	_note.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_note.no_depth_test = true
+	_note.outline_size = 30
+	_note.outline_modulate = Color(0.04, 0.05, 0.08)
+	_note.render_priority = 5
+	_note.outline_render_priority = 4
+	_note.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_note.visible = false
+	for i in _kept_free().size():
+		var zone := MeshInstance3D.new()
+		zone.name = "Zone%d" % i
+		zone.mesh = PlaneMesh.new()
+		var look := ShaderMaterial.new()
+		look.shader = load("res://assets/shaders/blocked.gdshader")
+		zone.material_override = look
+		zone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		zone.visible = false
+		add_child(zone)
+		_zones.append(zone)
 
 
 func is_active() -> bool:
@@ -161,6 +186,8 @@ func _new_vehicle(item: StringName) -> Vehicle:
 
 
 func _process(delta: float) -> void:
+	_show_zones(delta)
+	_note.visible = false
 	if not is_active():
 		tool = &""
 		_steps.clear()
@@ -187,7 +214,19 @@ func _process(delta: float) -> void:
 		_shown_yaw = lerp_angle(_shown_yaw, _yaw, glide)
 		_ghost.global_transform = Transform3D(Basis(Vector3.UP, _shown_yaw), _ghost.global_position.lerp(at, glide))
 		_floor.global_transform = Transform3D(Basis.IDENTITY, _ghost.global_position + Vector3.UP * 0.03)
-		var tint := GOOD if can_place(tool, at, _yaw) else BAD
+		var price: int = ITEMS[tool].price
+		var trouble := problem(tool, at, _yaw)
+		if trouble == "" and _game.money < price:
+			trouble = "Es fehlen %s" % Ui.euro(price - _game.money)
+		var tint := GOOD if trouble == "" else BAD
+		# Auf dem eben Gebauten stört die Vorschau, bis die Maus weiterzieht.
+		if trouble and _steps and _steps[-1].item == tool and at.distance_to(_steps[-1].at) < 0.6:
+			_ghost.visible = false
+		_note.visible = _ghost.visible
+		_note.text = trouble if trouble else ("+%d Plätze" % (Rack.LEVELS.size() * Rack.PER_LEVEL) if tool == &"regal" else Ui.euro(price))
+		_note.modulate = Color(0.45, 0.95, 0.55) if trouble == "" else Color(1.0, 0.86, 0.82)
+		# Im Bild unter der Vorschau, egal wie die Karte gedreht ist.
+		_note.global_position = _ghost.global_position - rig.camera.global_basis.y * 2.3
 		_hologram.set_shader_parameter("tint", tint)
 		_marking.set_shader_parameter("tint", tint)
 		_marking.set_shader_parameter("turn", _shown_yaw)
@@ -272,31 +311,73 @@ func snapped_position(at: Vector3) -> Vector3:
 
 
 func can_place(item: StringName, at: Vector3, yaw: float) -> bool:
+	return problem(item, at, yaw) == ""
+
+
+## [Fläche, was sie frei hält]: Hier stehen keine Regale.
+func _kept_free() -> Array[Array]:
+	var stack := Rect2(Hall.EMPTY_STACK.x - 0.9, Hall.EMPTY_STACK.z - 1.0, 1.8, 2.0)
+	var result: Array[Array] = [[Hall.INBOUND_AREA, "Wareneingang freihalten"], [stack, "Leere Paletten freihalten"],
+			[Rect2(-2.5, Hall.NORTH, 5.0, 100.0), "Fahrweg freihalten"]]
+	for lane in Hall.EXPRESS_LANE + 1:
+		result.append([Hall.outbound_lane(lane), "Ladebahn freihalten"])
+	return result
+
+
+func _show_zones(delta: float) -> void:
+	var wanted := is_active() and tool == &"regal" and not _game.player.in_menu
+	_zones_shown = move_toward(_zones_shown, float(wanted), delta * 5.0)
+	var areas := _kept_free()
+	for i in _zones.size():
+		var zone := _zones[i]
+		zone.visible = _zones_shown > 0.0
+		if not zone.visible:
+			continue
+		var area: Rect2 = (areas[i][0] as Rect2).intersection(_game.hall.floor_rect())
+		(zone.mesh as PlaneMesh).size = area.size
+		zone.global_position = Vector3(area.get_center().x, 0.035, area.get_center().y)
+		var look := zone.material_override as ShaderMaterial
+		look.set_shader_parameter("size", area.size)
+		look.set_shader_parameter("strength", _zones_shown)
+
+
+## Warum hier nichts stehen kann, oder leer.
+func problem(item: StringName, at: Vector3, yaw: float) -> String:
 	var size: Vector3 = ITEMS[item].size
 	var sideways := absf(sin(yaw)) > 0.5
 	var flat := Vector2(size.z, size.x) if sideways else Vector2(size.x, size.z)
 	var footprint := Rect2(Vector2(at.x, at.z) - flat / 2, flat)
 	if not _game.hall.floor_rect().encloses(footprint):
-		return false
+		return "Nur in der Halle"
 	if item == &"regal":
-		var stack := Rect2(Hall.EMPTY_STACK.x - 0.9, Hall.EMPTY_STACK.z - 1.0, 1.8, 2.0)
-		var blocked: Array[Rect2] = [Hall.INBOUND_AREA, stack, Rect2(-2.5, Hall.NORTH, 5.0, 100.0)]
-		for lane in Hall.EXPRESS_LANE + 1:
-			blocked.append(Hall.outbound_lane(lane))
-		if blocked.any(func(area: Rect2) -> bool: return area.intersects(footprint)):
-			return false
+		for kept in _kept_free():
+			if (kept[0] as Rect2).intersects(footprint):
+				return kept[1]
 	var shape := BoxShape3D.new()
 	shape.size = size - Vector3(0.0, 0.2, 0.0)
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = shape
 	query.transform = Transform3D(Basis(Vector3.UP, yaw), at + Vector3.UP * (size.y / 2 + 0.1))
 	query.collision_mask = Layers.SOLID | Layers.PLAYER
-	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+	var hits := get_world_3d().direct_space_state.intersect_shape(query, 1)
+	if hits.is_empty():
+		return ""
+	var there: Object = hits[0].collider
+	if there is Rack:
+		return "Hier steht ein Regal"
+	if there is Vehicle:
+		return "Hier steht ein Fahrzeug"
+	if there is Pallet:
+		return "Hier steht Ware"
+	if there is Player:
+		return "Hier stehst du"
+	return "Hier steht etwas im Weg"
 
 
 func place(item: StringName, at: Vector3, yaw: float) -> bool:
-	if not can_place(item, at, yaw):
-		_game.message.emit("Hier ist kein Platz.")
+	var trouble := problem(item, at, yaw)
+	if trouble != "":
+		_game.message.emit(trouble + ".")
 		return false
 	if not _game.pay(ITEMS[item].price):
 		return false
