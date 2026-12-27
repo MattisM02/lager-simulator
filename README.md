@@ -20,6 +20,7 @@ Rundherum:
 - Ausbauten im Laden (U), Lagerstufen, Ziele, Meilensteine und endlose Aufgaben
 - Großer BT: fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware
 - Einlager-Tour: Die nächste Palette innerhalb von 35 Sekunden bringt das 1,5-Fache, jede weitere das Doppelte
+- Blauer Warnpunkt: Er eilt dem fahrenden Stapler auf dem Boden voraus, vorwärts wie rückwärts
 - Rückfahrhilfe: Linien am Boden zeigen beim Zurücksetzen den Weg und werden rot, wo man anstößt
 - Personal, das Aufträge allein packt, und Verdienst auch in Abwesenheit
 - Umzug an fünf Standorte mit eigener Kulisse; Sterne erhöhen den Erlös dauerhaft

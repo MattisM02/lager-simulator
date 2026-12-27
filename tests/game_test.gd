@@ -2214,6 +2214,21 @@ func test_vehicle_light_burns_while_driving() -> void:
 		_player.leave()
 
 
+func test_whole_forklift_warns_ahead_with_a_blue_spot() -> void:
+	await _start()
+	var lift: Forklift = _vehicle("Gabelstapler")
+	_put(lift, Vector3(4, 0, 2), 0.0)
+	await physics_frames(3)
+	check(not lift._warning.visible, "Punkt leuchtet am abgestellten Stapler")
+	_player.enter(lift)
+	for key: Key in [KEY_W, KEY_S]:
+		await _hold([key], 90)
+		var ahead := (-lift._warning.global_basis.z).dot(-lift.global_basis.z) * signf(lift.speed)
+		check(lift._warning.visible and ahead > 0.7, "Punkt eilt nicht voraus: %.2f bei %.1f m/s" % [ahead, lift.speed])
+	await physics_frames(150)
+	check(not lift._warning.visible, "Punkt bleibt im Stand an")
+
+
 func test_hands_precise_storing_pays_double_once() -> void:
 	await _start()
 	var rack: Rack = get_tree().get_nodes_in_group("racks")[0]

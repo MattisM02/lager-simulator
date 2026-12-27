@@ -101,8 +101,8 @@ static func _chrome(geo: Geo, vehicle: Vehicle, heavy: bool) -> void:
 			geo.rod(chrome, 0.016, Vector3(side * 0.36, 0.84, 0.15), Vector3(side * 0.36, 0.1, 0.205))
 		return
 	for side: float in [-1.0, 1.0]:
-		geo.box(chrome, Vector3(0.012, 0.035, 0.5), Vector3(side * 0.503, 0.38, 0.22), Vector3.ZERO, 0.004)
-	geo.box(chrome, Vector3(0.7, 0.04, 0.014), Vector3(0, 0.4, 1.168), Vector3.ZERO, 0.004)
+		geo.box(chrome, Vector3(0.012, 0.035, 0.5), Vector3(side * 0.503, 0.38, 0.12), Vector3.ZERO, 0.004)
+	geo.box(chrome, Vector3(0.7, 0.04, 0.014), Vector3(0, 0.41, 1.212), Vector3.ZERO, 0.004)
 	for wheel in vehicle.wheels:
 		var out := signf(wheel.position.x)
 		var radius := wheel.position.y * 0.58

@@ -13,6 +13,7 @@ var _mirrors_on := false
 var warm_up := false
 var _rear: Array[Node3D] = []
 var _mast: Node3D
+var _warning: SpotLight3D
 
 
 ## Hinter dem Heck auf Höhe der Spiegel, Blick nach hinten und leicht nach unten.
@@ -43,19 +44,24 @@ func _build() -> void:
 	load_z = -1.5
 	_add_beam(self, Vector3(0, 2.17, -0.35), -16.0)
 	hum_pitch = 0.85
+	_build_warning()
 
 	var yellow := Geo.paint(Color(1.0, 0.64, 0.02))
 	var dark := Geo.material(Color(0.12, 0.13, 0.15), 0.6)
+	var grey := Geo.paint(Color(0.36, 0.37, 0.39))
 	var steel := Geo.textured("paint", Color(0.5, 0.52, 0.54), 1.2, 0.7, 0.85)
 	var screen := Geo.material(Color(0.02, 0.09, 0.14), 0.25, 0.0, 0.6)
-	var red := Geo.material(Color(0.9, 0.08, 0.05), 0.4, 0.0, 1.0)
+	var red := Geo.material(Color(1.0, 0.36, 0.02), 0.25, 0.0, 0.5)
 	var hull := Geo.new()
 	# Heckgewicht, Sitzkasten, Frontverkleidung
-	hull.hull(yellow, [Vector2(0.5, 0.3), Vector2(0.5, 0.96), Vector2(0.98, 0.98), Vector2(1.17, 0.87), Vector2(1.17, 0.44),
-			Vector2(1.06, 0.29)], 1.04, Vector3.ZERO, 0.07, 0.09)
-	hull.box(dark, Vector3(1.0, 0.26, 1.5), Vector3(0, 0.3, 0.2), Vector3.ZERO, 0.04)
+	hull.hull(yellow, [Vector2(0.5, 0.48), Vector2(0.5, 0.96), Vector2(0.98, 0.98), Vector2(1.13, 0.89), Vector2(1.17, 0.78),
+			Vector2(1.17, 0.48)], 1.04, Vector3.ZERO, 0.07, 0.09)
+	# Graue Schürze wie bei den BTs
+	hull.hull(grey, [Vector2(0.44, 0.29), Vector2(0.44, 0.5), Vector2(1.17, 0.5), Vector2(1.215, 0.45), Vector2(1.2, 0.35), Vector2(1.1, 0.28)],
+			1.07, Vector3.ZERO, 0.03, 0.09)
+	hull.box(grey, Vector3(1.0, 0.26, 1.5), Vector3(0, 0.3, 0.2), Vector3.ZERO, 0.04)
 	hull.hull(yellow, [Vector2(0.17, 0.4), Vector2(0.13, 0.72), Vector2(0.2, 0.78), Vector2(0.62, 0.8), Vector2(0.62, 0.4)],
-			0.7, Vector3.ZERO, 0.04, 0.05)
+			0.8, Vector3.ZERO, 0.04, 0.05)
 	hull.hull(yellow, [Vector2(-0.57, 0.38), Vector2(-0.57, 0.72), Vector2(-0.51, 0.85), Vector2(-0.42, 0.85), Vector2(-0.38, 0.38)],
 			1.04, Vector3.ZERO, 0.04, 0.07)
 	hull.box(dark, Vector3(0.94, 0.12, 0.2), Vector3(0, 0.86, -0.47), Vector3(-20, 0, 0), 0.03)
@@ -71,15 +77,22 @@ func _build() -> void:
 			0.5, Vector3.ZERO, 0.035, 0.05)
 	hull.hull(dark, [Vector2(0.51, 0.85), Vector2(0.58, 1.25), Vector2(0.64, 1.47), Vector2(0.73, 1.46), Vector2(0.7, 1.2),
 			Vector2(0.64, 0.84)], 0.48, Vector3.ZERO, 0.04, 0.05)
+	hull.box(dark, Vector3(0.27, 0.17, 0.09), Vector3(0, 1.56, 0.71), Vector3(8, 0, 0), 0.035)
+	for side: float in [-1.0, 1.0]:
+		hull.hull(dark, [Vector2(0.13, 0.84), Vector2(0.2, 0.94), Vector2(0.56, 0.92), Vector2(0.56, 0.84)], 0.07, Vector3(side * 0.225, 0, 0), 0.025, 0.02)
+		hull.hull(dark, [Vector2(0.49, 0.95), Vector2(0.54, 1.3), Vector2(0.66, 1.32), Vector2(0.62, 0.95)], 0.07, Vector3(side * 0.215, 0, 0), 0.025, 0.02)
 	hull.rod(dark, 0.03, Vector3(0, 0.6, -0.42), Vector3(0, 1.11, -0.1))
 	# Schutzdach
 	for x: float in [-0.47, 0.47]:
-		hull.rod(dark, 0.028, Vector3(x, 0.75, -0.5), Vector3(x, 2.08, -0.28))
-		hull.rod(dark, 0.028, Vector3(x, 0.85, 0.95), Vector3(x, 2.08, 0.72))
-		hull.box(dark, Vector3(0.06, 0.06, 1.06), Vector3(x, 2.1, 0.22), Vector3.ZERO, 0.015)
+		hull.rod(grey, 0.028, Vector3(x, 0.75, -0.5), Vector3(x, 2.08, -0.28))
+		hull.rod(grey, 0.034, Vector3(x, 0.85, 0.95), Vector3(x, 2.08, 0.72))
+		hull.box(grey, Vector3(0.06, 0.06, 1.06), Vector3(x, 2.1, 0.22), Vector3.ZERO, 0.015)
 	for i in 7:
 		hull.box(dark, Vector3(0.94, 0.03, 0.05), Vector3(0, 2.11, -0.28 + i * 0.165))
-	hull.cylinder(red, 0.05, 0.1, Vector3(0.3, 2.19, 0.6))
+	# Rundumleuchte: Sockel und Haube
+	hull.cylinder(dark, 0.055, 0.04, Vector3(0.3, 2.145, 0.6))
+	hull.cylinder(red, 0.045, 0.07, Vector3(0.3, 2.195, 0.6), Vector3.ZERO, 0.04, 20)
+	hull.sphere(red, 0.04, Vector3(0.3, 2.23, 0.6), Vector3(1, 0.6, 1))
 	_details(hull, dark, steel)
 	hull.instance(body)
 
@@ -131,17 +144,52 @@ func _build() -> void:
 	Geo.collider(self, Vector3(1.06, 1.9, 1.96), Vector3(0, 1.05, 0.2))
 
 
+## Blauer Punkt auf dem Boden, der in Fahrtrichtung vorauseilt: So sieht man den Stapler um die Ecke kommen.
+func _build_warning() -> void:
+	_warning = SpotLight3D.new()
+	_warning.name = "Warning"
+	_warning.position = Vector3(0, 2.1, 0.2)
+	_warning.light_color = Color(0.02, 0.14, 1.0)
+	_warning.light_energy = 0.0
+	_warning.light_specular = 0.2
+	_warning.spot_range = 7.0
+	_warning.spot_angle = 5.0
+	_warning.spot_angle_attenuation = 0.3
+	_warning.spot_attenuation = 0.2
+	_warning.visible = false
+	_warning.distance_fade_enabled = true
+	_warning.distance_fade_begin = 30.0
+	_warning.distance_fade_length = 8.0
+	add_child(_warning)
+
+
+func _warn(delta: float) -> void:
+	if driver and absf(speed) > 0.4:
+		# Vorwärts vor die Gabel, rückwärts hinter das Heck
+		_warning.rotation = Vector3(-atan2(2.1, 4.2 if speed > 0.0 else 3.6), 0.0 if speed > 0.0 else PI, 0)
+		_warning.light_energy = move_toward(_warning.light_energy, 70.0, delta * 300.0)
+	else:
+		_warning.light_energy = move_toward(_warning.light_energy, 0.0, delta * 120.0)
+	_warning.visible = _warning.light_energy > 0.0
+
+
 func _details(hull: Geo, dark: Material, steel: Material) -> void:
+	var grey := Geo.paint(Color(0.36, 0.37, 0.39))
+	var teal := Geo.material(Color(0.0, 0.4, 0.42), 0.4)
 	var seam := Geo.material(Color(0.03, 0.03, 0.03), 0.9)
 	var light := Geo.material(Color(1.0, 0.95, 0.85), 0.2, 0.0, 2.5)
 	var mirror := Geo.material(Color(0.85, 0.88, 0.9), 0.03, 1.0)
 	var tail := Geo.material(Color(0.9, 0.05, 0.03), 0.3, 0.0, 0.8)
 	for side: float in [-1.0, 1.0]:
 		# Scheinwerfer auf dem Schutzdach, aus dem Blick des Fahrers; Rücklichter, Kotflügel, Trittstufe, Spiegel
-		hull.box(dark, Vector3(0.13, 0.1, 0.08), Vector3(side * 0.38, 2.17, -0.26), Vector3.ZERO, 0.02)
-		hull.sphere(light, 0.045, Vector3(side * 0.38, 2.17, -0.3), Vector3(1, 0.8, 0.4))
-		hull.box(tail, Vector3(0.05, 0.13, 0.01), Vector3(side * 0.42, 0.72, 1.172), Vector3.ZERO, 0.003)
-		hull.hull(dark, [Vector2(-0.8, 0.46), Vector2(-0.68, 0.61), Vector2(-0.22, 0.61), Vector2(-0.1, 0.46), Vector2(-0.24, 0.55),
+		hull.box(dark, Vector3(0.24, 0.08, 0.07), Vector3(side * 0.33, 2.17, -0.26), Vector3.ZERO, 0.02)
+		hull.box(light, Vector3(0.2, 0.036, 0.01), Vector3(side * 0.33, 2.17, -0.297), Vector3.ZERO, 0.004)
+		hull.box(dark, Vector3(0.05, 0.25, 0.012), Vector3(side * 0.41, 0.655, 1.168), Vector3.ZERO, 0.004)
+		hull.box(tail, Vector3(0.022, 0.22, 0.012), Vector3(side * 0.41, 0.655, 1.173), Vector3.ZERO, 0.004)
+		# Plakette für den Akku unter dem Sitz
+		hull.cylinder(Geo.material(Color(0.86, 0.87, 0.88), 0.5), 0.07, 0.006, Vector3(side * 0.401, 0.62, 0.4), Vector3(0, 0, 90), -1.0, 32)
+		Geo.sign_text(body, "Li-Ion", Vector3(side * 0.4065, 0.62, 0.4), 0.05, Color(0.05, 0.05, 0.05), side * 90.0)
+		hull.hull(grey, [Vector2(-0.8, 0.46), Vector2(-0.68, 0.61), Vector2(-0.22, 0.61), Vector2(-0.1, 0.46), Vector2(-0.24, 0.55),
 				Vector2(-0.66, 0.55)], 0.23, Vector3(side * 0.47, 0, 0), 0.012, 0.012)
 		hull.box(steel, Vector3(0.16, 0.03, 0.34), Vector3(side * 0.48, 0.3, 0.1), Vector3.ZERO, 0.008)
 		hull.box(seam, Vector3(0.004, 0.42, 0.006), Vector3(side * 0.521, 0.6, 0.7))
@@ -158,7 +206,7 @@ func _details(hull: Geo, dark: Material, steel: Material) -> void:
 		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		body.add_child(glass)
 		_mirrors.append(glass)
-		Geo.sign_text(body, "max. 1.600 kg", Vector3(side * 0.524, 0.5, 0.95), 0.05, Color(0.03, 0.03, 0.03), side * 90.0)
+		Geo.sign_text(body, "max. 1.600 kg", Vector3(side * 0.524, 0.565, 0.9), 0.045, Color(0.03, 0.03, 0.03), side * 90.0)
 	# Fußraum: Gummimatte mit Rippen, Bremse und Fahrpedal
 	hull.box(seam, Vector3(0.84, 0.01, 0.44), Vector3(0, 0.433, -0.13), Vector3.ZERO, 0.004)
 	for i in 13:
@@ -171,16 +219,16 @@ func _details(hull: Geo, dark: Material, steel: Material) -> void:
 			hull.box(seam, Vector3(pedal[1] - 0.01, 0.008, 0.014), at + tilt * Vector3(0, 0.009, -0.056 + i * 0.028), Vector3(42, 0, 0))
 		hull.rod(dark, 0.009, at + tilt * Vector3(0, -0.005, -0.05), at + Vector3(0, 0.05, -0.12))
 	for i in 7:
-		hull.box(seam, Vector3(0.5, 0.014, 0.006), Vector3(0, 0.46 + i * 0.04, 1.171))
+		hull.box(seam, Vector3(0.5, 0.011, 0.006), Vector3(0, 0.535 + i * 0.026, 1.171))
 	# Hebel, Gurt, Lehnenpolster
 	for i in 3:
 		hull.rod(steel, 0.008, Vector3(0.36 + i * 0.05, 0.75, 0.15), Vector3(0.36 + i * 0.05, 1.0, 0.1))
-		hull.sphere(dark, 0.022, Vector3(0.36 + i * 0.05, 1.01, 0.1))
+		hull.sphere(teal, 0.022, Vector3(0.36 + i * 0.05, 1.01, 0.1))
 	hull.box(Geo.material(Color(0.85, 0.12, 0.04), 0.7), Vector3(0.05, 0.42, 0.01), Vector3(-0.15, 1.14, 0.545), Vector3(10, 0, 18))
 	for i in 5:
 		hull.box(seam, Vector3(0.4, 0.008, 0.01), Vector3(0, 0.95 + i * 0.09, 0.592 - i * -0.0159 - 0.045), Vector3(10, 0, 0))
 	for side: float in [-1.0, 1.0]:
-		Geo.sign_text(body, "14", Vector3(side * 0.524, 0.68, 0.95), 0.2, Color(0.03, 0.03, 0.03), side * 90.0)
+		Geo.sign_text(body, "14", Vector3(side * 0.524, 0.69, 0.9), 0.17, Color(0.03, 0.03, 0.03), side * 90.0)
 	Geo.sign_text(body, "NORDHUB", Vector3(0, 0.765, 1.176), 0.09, Color(0.05, 0.05, 0.05))
 
 
@@ -230,7 +278,8 @@ func show_orders(orders: Array[Order]) -> void:
 	_display.text = lines
 
 
-func _animate(_delta: float) -> void:
+func _animate(delta: float) -> void:
+	_warn(delta)
 	_update_mirrors()
 	_wheel.rotation.y = steer * 3.0
 	for wheel in _rear:
