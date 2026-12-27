@@ -1136,6 +1136,46 @@ func test_whole_level_up_is_celebrated() -> void:
 	check(_game.find_children("Confetti*", "CPUParticles3D", false, false).is_empty(), "Konfetti verschwindet nicht")
 
 
+func test_plan_zooms_out_to_the_aerial_view() -> void:
+	await _start()
+	var rig := _player.rig
+	_tap(KEY_TAB)
+	await physics_frames(90)
+	check(_game.hall.openness() > 0.95, "Dach ist in der Planung nicht offen")
+	for i in 10:
+		rig.wheel(1)
+	await physics_frames(240)
+	check(rig.aerial() > 0.99 and rig.is_plan(), "Kein Luftbild: %.2f" % rig.zoom)
+	check(_game.hall.openness() < 0.01, "Dach ist im Luftbild nicht zu")
+	# Ein Bauwerkzeug holt die Kamera zurück und öffnet das Dach.
+	(_game.get_node("Planner") as Planner).select(&"regal")
+	await physics_frames(240)
+	check(rig.aerial() < 0.01 and _game.hall.openness() > 0.95, "Werkzeug öffnet das Dach nicht")
+	for i in 3:
+		rig.wheel(1)
+	await physics_frames(240)
+	rig.wheel(-1)
+	await physics_frames(240)
+	check(rig.aerial() < 0.01 and rig.is_plan(), "Mausrad führt nicht zurück in die Planung")
+
+
+func test_building_site_shrinks_with_the_hall() -> void:
+	await _start()
+	var hall := _game.hall
+	var before: Node = null
+	while hall.south < Hall.MAX_SOUTH:
+		var sites := hall.find_children("*", "BuildingSite", true, false)
+		check(sites.size() == 1 and sites[0] != before, "Baustelle fehlt bei %.0f m" % hall.south)
+		before = sites[0]
+		check(sites[0]._south == hall.south, "Baustelle ragt in die Halle")
+		var floor := hall.floor_rect()
+		for shape: CollisionShape3D in sites[0].find_children("*", "CollisionShape3D", true, false):
+			check(not floor.has_point(Vector2(shape.global_position.x, shape.global_position.z)), "Baustelle steht in der Halle")
+		await hall.extend_south()
+		await physics_frames(2)
+	check(hall.find_children("*", "BuildingSite", true, false).is_empty(), "Baustelle bleibt, obwohl die Halle fertig ist")
+
+
 func test_plan_vehicle_comes_in_a_crate() -> void:
 	await _start()
 	var planner: Planner = _game.get_node("Planner")

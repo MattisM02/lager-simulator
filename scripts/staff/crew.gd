@@ -65,7 +65,7 @@ func _process(delta: float) -> void:
 		add_child(fresh)
 		_members.append(fresh)
 	var seconds := _game.progress.work_time()
-	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, _game.player.rig.global_position.y)
+	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, _game.player.rig.global_position.y) * (1.0 - _game.player.rig.aerial())
 	for i in _members.size():
 		var member := _members[i]
 		var order := _order_of(i)

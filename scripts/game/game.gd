@@ -60,6 +60,8 @@ var _watched_time := 0.0
 var _packed_text: Label3D
 var _board: ScoreBoard
 var _celebrated := -10000
+@onready var _environment: Environment = ($WorldEnvironment as WorldEnvironment).environment
+@onready var _fog_begin := _environment.fog_depth_begin
 
 
 func _ready() -> void:
@@ -134,9 +136,10 @@ func _process(delta: float) -> void:
 	_load_waiting()
 	# Auf dem Weg nach oben ist das Dach ganz weg, bevor die Kamera hindurchfährt.
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, player.rig.global_position.y)
-	hall.set_open(0.5 if warm_up else maxf(height, smoothstep(0.03, 0.5, player.rig.lift())))
+	hall.set_open(0.5 if warm_up else maxf(height, smoothstep(0.03, 0.5, player.rig.lift())) * (1.0 - player.rig.aerial()))
+	_environment.fog_depth_begin = lerpf(_fog_begin, 240.0, player.rig.aerial())
 	for rack: Rack in get_tree().get_nodes_in_group("racks"):
-		rack.show_tag(1.0 if warm_up else smoothstep(0.6, 1.0, height), player.rig.camera.global_rotation.y)
+		rack.show_tag(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), player.rig.camera.global_rotation.y)
 	player.rig.room = hall.floor_rect()
 	# Steil von oben gesehen spiegelt der Hallenboden sonst die hohe Sonne als weißen Fleck.
 	($Sun as Light3D).light_specular = lerpf(1.0, 0.1, height)
@@ -301,6 +304,7 @@ func _grow_hall() -> void:
 	var from := hall.south
 	var to := minf(from + Hall.EXTENSION, Hall.MAX_SOUTH)
 	var watched := player.rig.is_plan()
+	player.rig.zoom_target = minf(player.rig.zoom_target, 1.0)
 	var uncover := _cover_floor(from, to)
 	if watched:
 		# So weit nach Süden, dass der neue Teil über der Bedienleiste liegt.
@@ -310,7 +314,7 @@ func _grow_hall() -> void:
 	uncover.call()
 
 
-## Auf dem neuen Hallenteil liegt zuerst noch Rasen. Der Rückgabewert startet eine helle Kante,
+## Auf dem neuen Hallenteil liegt zuerst noch Sand. Der Rückgabewert startet eine helle Kante,
 ## die nach Süden läuft und den fertigen Boden freigibt.
 func _cover_floor(from: float, to: float) -> Callable:
 	const TIME := 1.2
@@ -319,7 +323,7 @@ func _cover_floor(from: float, to: float) -> Callable:
 	var strip := PlaneMesh.new()
 	strip.size = Vector2(Hall.EAST - Hall.WEST, 1.0)
 	lawn.mesh = strip
-	lawn.material_override = ($Ground/Mesh as MeshInstance3D).mesh.surface_get_material(0)
+	lawn.material_override = BuildingSite.sand()
 	var edge := MeshInstance3D.new()
 	var beam := BoxMesh.new()
 	beam.size = Vector3(Hall.EAST - Hall.WEST, 0.05, 0.16)

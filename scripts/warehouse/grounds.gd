@@ -10,6 +10,15 @@ const ROAD_WIDTH := 7.0
 const PUBLIC_ROAD := 92.0
 const PARKING := Rect2(-66.0, -4.0, 29.6, 34.0)
 const TREES := 260
+## Abstellplatz für Auflieger im Osten.
+const TRAILER_LOT := Rect2(36.6, -4.0, 25.0, 46.0)
+const TRAILER := Vector3(2.5, 2.75, 13.4)
+## Äcker: Fläche, Farbe.
+const FIELDS := [
+	[Rect2(46, 50, 150, 36), Color(0.36, 0.5, 0.24)],
+	[Rect2(-190, -70, 108, 62), Color(0.42, 0.55, 0.26)],
+	[Rect2(-190, 0, 108, 82), Color(0.36, 0.29, 0.21), "concrete"],
+]
 ## Nachbarhallen: Mitte (x/z), Größe, Drehung in Grad (0 = Tore nach Süden), Farbe, Schriftzug.
 const NEIGHBOURS := [
 	[Vector2(-36, -98), Vector3(58, 10, 26), 0.0, Color(0.13, 0.3, 0.5), "KÜHLHAUS WEST"],
@@ -28,6 +37,8 @@ var _shade := Geo.new()
 
 func _ready() -> void:
 	_build_roads()
+	_build_trailers()
+	_build_fields()
 	_build_neighbours()
 	_build_flags()
 	_build_street_lamps()
@@ -58,7 +69,9 @@ func _build_roads() -> void:
 		geo.box(asphalt, Vector3(ROAD_WIDTH, 0.02, end - north), Vector3(side * RING_X, -0.014, (end + north) / 2))
 		geo.box(concrete, Vector3(0.2, 0.14, end - ROAD_WIDTH - north), Vector3(side * inner, 0.04, (end - ROAD_WIDTH + north) / 2))
 		if side > 0:
-			geo.box(concrete, Vector3(0.2, 0.14, end - north), Vector3(outer, 0.04, (end + north) / 2))
+			# Lücke für den Abstellplatz
+			geo.box(concrete, Vector3(0.2, 0.14, TRAILER_LOT.position.y - north), Vector3(outer, 0.04, (TRAILER_LOT.position.y + north) / 2))
+			geo.box(concrete, Vector3(0.2, 0.14, end - TRAILER_LOT.end.y), Vector3(outer, 0.04, (end + TRAILER_LOT.end.y) / 2))
 		else:
 			# Lücke für die Einfahrt zum Parkplatz
 			geo.box(concrete, Vector3(0.2, 0.14, PARKING.position.y - north), Vector3(-outer, 0.04, (PARKING.position.y + north) / 2))
@@ -86,6 +99,81 @@ func _build_roads() -> void:
 			geo.box(line, Vector3(0.12, 0.004, 5.2), Vector3(PARKING.position.x + 1.2 + i * 2.7, 0.0, middle.y + side * 14.0))
 	geo.box(concrete, Vector3(0.2, 0.14, PARKING.size.y), Vector3(PARKING.position.x, 0.04, middle.y))
 	geo.instance(self, "Roads").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Weiße Auflieger schräg in einer Reihe, daneben leere Plätze.
+func _build_trailers() -> void:
+	const TURN := 62.0
+	var geo := Geo.new()
+	var concrete := Geo.textured("concrete", Color(0.7, 0.7, 0.68), 0.3, 1.0, 0.0, true)
+	var line := Geo.material(Color(0.8, 0.8, 0.77), 0.8)
+	var middle := TRAILER_LOT.get_center()
+	geo.box(Geo.asphalt(), Vector3(TRAILER_LOT.size.x, 0.02, TRAILER_LOT.size.y), Vector3(middle.x, -0.015, middle.y))
+	for side: float in [-1.0, 1.0]:
+		geo.box(concrete, Vector3(TRAILER_LOT.size.x, 0.14, 0.2), Vector3(middle.x, 0.04, middle.y + side * TRAILER_LOT.size.y / 2))
+	geo.box(concrete, Vector3(0.2, 0.14, TRAILER_LOT.size.y), Vector3(TRAILER_LOT.end.x, 0.04, middle.y))
+	var body := _body()
+	var shade := Geo.shade()
+	var mesh := _trailer()
+	for i in 9:
+		var at := Vector3(middle.x + 3.5, 0, TRAILER_LOT.position.y + 5.5 + i * 4.3)
+		var turn := deg_to_rad(TURN)
+		var side := Vector3(2.0, 0, 0).rotated(Vector3.UP, turn)
+		geo.box(line, Vector3(0.12, 0.004, 14.0), at + side, Vector3(0, TURN, 0))
+		if i in [2, 6]:
+			continue
+		var trailer := MeshInstance3D.new()
+		trailer.mesh = mesh
+		trailer.position = at
+		trailer.rotation.y = turn
+		trailer.layers = Layers.OUTDOOR
+		add_child(trailer)
+		_shade.sheet(shade, Vector2(TRAILER.x + 1.4, TRAILER.z + 1.2), at + Vector3(0, 0.012, 0), Vector3(-90, TURN, 0))
+		Geo.collider(body, Vector3(TRAILER.x, 4.0, TRAILER.z), at + Vector3(0, 2.0, 0), "Trailer").rotation.y = turn
+	geo.instance(self, "TrailerLot").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+static func _trailer() -> ArrayMesh:
+	var geo := Geo.new()
+	var white := Geo.paint(Color(0.9, 0.91, 0.9))
+	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.7)
+	var steel := Geo.material(Color(0.55, 0.57, 0.6), 0.4, 0.7)
+	var top := 1.15 + TRAILER.y / 2
+	geo.box(white, TRAILER, Vector3(0, top, 0), Vector3.ZERO, 0.04)
+	geo.box(Geo.paint(Color(0.05, 0.13, 0.4)), Vector3(TRAILER.x + 0.02, 0.35, TRAILER.z - 0.6), Vector3(0, 1.75, 0))
+	for x: float in [-0.5, 0.5]:
+		geo.box(dark, Vector3(0.14, 0.3, TRAILER.z - 0.4), Vector3(x, 1.0, 0))
+		geo.box(steel, Vector3(0.12, 1.0, 0.12), Vector3(x * 1.7, 0.5, -3.6))
+	geo.box(dark, Vector3(0.03, TRAILER.y - 0.2, 0.02), Vector3(0, top, TRAILER.z / 2 + 0.005))
+	for i in 3:
+		for x: float in [-1.0, 1.0]:
+			geo.cylinder(dark, 0.5, 0.34, Vector3(x, 0.5, 2.6 + i * 1.3), Vector3(0, 0, 90), -1.0, 18)
+			geo.cylinder(steel, 0.27, 0.36, Vector3(x, 0.5, 2.6 + i * 1.3), Vector3(0, 0, 90), -1.0, 12)
+	return geo.mesh_with_lods()
+
+
+## Äcker mit Fahrgassen, nur aus der Luft gut zu erkennen.
+func _build_fields() -> void:
+	var geo := Geo.new()
+	for field: Array in FIELDS:
+		var area: Rect2 = field[0]
+		var color: Color = field[1]
+		var middle := area.get_center()
+		var soil := Geo.textured("concrete" if field.size() > 2 else "grass", color, 0.12, 1.0, 0.0, true).duplicate() as StandardMaterial3D
+		# Ohne Glanz, sonst zeichnet sich die Grenze der Spiegelungen neben der Halle ab.
+		soil.metallic_specular = 0.0
+		geo.sheet(soil, area.size, Vector3(middle.x, 0.0, middle.y), Vector3(-90, 0, 0))
+		var lane := Geo.material(color.lightened(0.2).darkened(0.35), 1.0)
+		var rows := int(area.size.y / 14.0)
+		for i in rows:
+			for side: float in [-0.9, 0.9]:
+				geo.sheet(lane, Vector2(area.size.x - 12.0, 0.45), Vector3(middle.x, 0.012, area.position.y + (i + 0.5) * area.size.y / rows + side), Vector3(-90, 0, 0))
+		for end: float in [area.position.x + 6.0, area.end.x - 6.0]:
+			for side: float in [-0.9, 0.9]:
+				geo.sheet(lane, Vector2(0.45, area.size.y - 8.0), Vector3(end + side, 0.012, middle.y), Vector3(-90, 0, 0))
+	var fields := geo.instance(self, "Fields")
+	fields.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fields.layers = Layers.OUTDOOR
 
 
 ## Drei Firmenfahnen hinter dem Hofzaun, in der Achse des großen Tors.
@@ -273,7 +361,9 @@ static func _car(color: Color) -> ArrayMesh:
 
 ## Frei von Straßen, Parkplatz, Hof und Nachbarhallen?
 static func _is_free(at: Vector2) -> bool:
-	if Rect2(-42, -64, 84, 136).has_point(at) or PARKING.grow(4.0).has_point(at):
+	if Rect2(-42, -64, 84, 136).has_point(at) or PARKING.grow(4.0).has_point(at) or TRAILER_LOT.grow(4.0).has_point(at):
+		return false
+	if FIELDS.any(func(field: Array) -> bool: return field[0].grow(3.0).has_point(at)):
 		return false
 	if absf(at.y - PUBLIC_ROAD) < 8.0 or (absf(at.x) < 8.0 and at.y > 60.0):
 		return false

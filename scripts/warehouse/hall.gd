@@ -28,6 +28,7 @@ const EMPTY_STACK := Vector3(6.5, 0, -9.0)
 
 var south := 12.0
 ## Je Tor ein Lkw: erst Wareneingang, dann Warenausgang.
+static var _solar: StandardMaterial3D
 var trucks: Array[Truck] = []
 
 var _content: Node3D
@@ -119,7 +120,7 @@ func rebuild(spread := false, rise := false) -> void:
 	is_building = true
 	_fading = _fixed_fading.duplicate()
 	_content = Node3D.new()
-	for step: Callable in [_build_floor, _build_walls, _build_wall_fittings, _build_facade, _build_columns_and_roof,
+	for step: Callable in [_build_floor, _build_walls, _build_wall_fittings, _build_facade, _build_columns_and_roof, _build_solar, _build_site,
 			_build_signs, _build_lights, _build_sun_shield, _build_props, _build_probe]:
 		if spread:
 			await get_tree().process_frame
@@ -152,7 +153,12 @@ func _rise(old: Node3D) -> void:
 		body.queue_free()
 	var parts: Array[Node3D] = []
 	var hidden: Array[Node3D] = []
+	var site := old.get_node_or_null("Site") as Node3D
+	if site:
+		site.hide()
 	for part: Node in _content.get_children():
+		if part is BuildingSite:
+			continue
 		if part is Light3D or part is ReflectionProbe:
 			hidden.append(part)
 			(part as Node3D).hide()
@@ -628,6 +634,47 @@ func _build_columns_and_roof() -> void:
 		z += 9.0
 	low.instance(_content, "ColumnsLow").layers = Layers.INDOOR
 	_fade(_indoor(high.instance(_content, "Roof")))
+
+
+## Solarfelder in langen Reihen, mit Lücken für Wartungswege. Nur aus der Luft zu sehen.
+func _build_solar() -> void:
+	const PANELS := 6
+	if _solar == null:
+		var image := Image.create(64, 64, false, Image.FORMAT_RGB8)
+		for y in 64:
+			for x in 64:
+				var frame := x < 3 or x > 60 or y < 3 or y > 60
+				var wire := x % 10 == 0 or y % 16 == 0
+				image.set_pixel(x, y, Color(0.72, 0.75, 0.78) if frame else Color(0.1, 0.13, 0.2) if wire else Color(0.035, 0.055, 0.12))
+		image.generate_mipmaps()
+		_solar = StandardMaterial3D.new()
+		_solar.albedo_texture = ImageTexture.create_from_image(image)
+		_solar.uv1_scale = Vector3(PANELS, 1, 1)
+		_solar.roughness = 0.25
+		_solar.metallic = 0.3
+		_solar.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var shade := Geo.material(Color(0.5, 0.52, 0.55), 0.9)
+	var geo := Geo.new()
+	var row := 0
+	var z := NORTH + 1.6
+	while z < south - 1.2:
+		for i in 6:
+			# Hier und da fehlt ein Feld, wie bei Lüftern und Dachluken.
+			if (row * 7 + i * 5) % 17 == 0 or row % 9 == 8:
+				continue
+			var at := Vector3(WEST + 4.0 + i * 8.0, HEIGHT + 0.3, z)
+			geo.sheet(shade, Vector2(6.6, 0.5), at + Vector3(0, -0.15, -0.75), Vector3(-90, 0, 0))
+			geo.sheet(_solar, Vector2(6.6, 1.15), at, Vector3(-78, 0, 0))
+		row += 1
+		z += 1.75
+	var panels := geo.instance(_content, "Solar")
+	panels.layers = Layers.OUTDOOR
+	_fade(panels)
+
+
+func _build_site() -> void:
+	if south < MAX_SOUTH:
+		_content.add_child(BuildingSite.new(south))
 
 
 ## Schrift auf dem Boden, von Süden lesbar.

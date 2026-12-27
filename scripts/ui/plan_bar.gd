@@ -5,7 +5,7 @@ extends PanelContainer
 
 const TILE := Vector2(124, 90)
 const HINTS := [["WASD", "Verschieben"], ["Q  E", "Drehen"], ["R", "Objekt drehen"],
-		["Rechtsklick", "Abbrechen"], ["Mausrad", "Zoom"], ["Tab", "Zurück ins Lager"]]
+		["Rechtsklick", "Abbrechen"], ["Mausrad", "Zoom bis Luftbild"], ["Tab", "Zurück ins Lager"]]
 
 
 class Tile extends Button:

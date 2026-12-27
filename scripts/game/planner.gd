@@ -55,6 +55,9 @@ func is_active() -> bool:
 
 func select(item: StringName) -> void:
 	tool = &"" if tool == item else item
+	# Im Luftbild ist das Dach zu: zum Bauen wieder heran.
+	var rig := _game.player.rig
+	rig.zoom_target = minf(rig.zoom_target, 1.0)
 	if not ITEMS.has(tool):
 		return
 	for old in _ghost.get_children():

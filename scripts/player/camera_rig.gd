@@ -9,6 +9,10 @@ const THIRD := 0.2
 const THIRD_FAR := 0.3
 const PLAN_NEAR := 0.7
 const PLAN := 0.82
+## Ganz draußen: Luftbild vom Gelände, das Dach ist wieder zu.
+const AERIAL := 1.3
+const AERIAL_DISTANCE := 145.0
+const AERIAL_PITCH := deg_to_rad(-76.0)
 const WHEEL_STEP := 0.03
 const SMOOTH_TIME := 0.34
 ## Der Flug zwischen Boden und Planung darf länger dauern, sonst kippt der Blick zu hastig.
@@ -45,6 +49,11 @@ func lift() -> float:
 	return smoothstep(THIRD_FAR, 0.56, zoom)
 
 
+## 0 bis zur Planung, 1 im Luftbild.
+func aerial() -> float:
+	return smoothstep(1.02, AERIAL - 0.03, zoom)
+
+
 func is_first_person() -> bool:
 	return distance < 0.55
 
@@ -65,12 +74,17 @@ func toggle_view() -> void:
 func wheel(steps: int) -> void:
 	var next := clampf(zoom_target + steps * WHEEL_STEP, 0.0, 1.0)
 	if steps > 0:
+		if zoom_target >= 0.999:
+			zoom_target = AERIAL
+			return
 		if zoom_target < 0.01:
 			next = THIRD_NEAR
 		elif not is_plan() and next > THIRD_FAR:
 			_enter_plan(PLAN_NEAR)
 			return
 	else:
+		if zoom_target > 1.0:
+			next = 1.0
 		if is_plan() and next < PLAN_NEAR:
 			next = THIRD_FAR
 		elif not is_plan() and next < THIRD_NEAR:
@@ -85,7 +99,7 @@ func look(mouse_delta: Vector2, sensitivity: float) -> void:
 
 
 func pan(input: Vector2, delta: float, bounds: Rect2) -> void:
-	var step := Vector3(input.x, 0, input.y).rotated(Vector3.UP, plan_yaw) * distance * 0.75 * delta
+	var step := Vector3(input.x, 0, input.y).rotated(Vector3.UP, plan_yaw) * minf(distance, 60.0) * 0.75 * delta
 	plan_focus += step
 	plan_focus.x = clampf(plan_focus.x, bounds.position.x, bounds.end.x)
 	plan_focus.z = clampf(plan_focus.z, bounds.position.y, bounds.end.y)
@@ -115,13 +129,14 @@ func follow(eye: Vector3, vehicle: Vehicle, exclude: Array[RID], delta: float) -
 			yaw = lerp_angle(yaw, 0.0, 1.0 - exp(-1.8 * third * delta))
 
 	# Erst kippen, dann wegfahren: So steigt die Kamera, statt weit nach hinten zu fahren.
-	var angle := Vector3(lerpf(pitch, PLAN_PITCH, lift()), lerp_angle(facing, plan_yaw, plan), 0)
+	var angle := Vector3(lerpf(lerpf(pitch, PLAN_PITCH, lift()), AERIAL_PITCH, aerial()), lerp_angle(facing, plan_yaw, plan), 0)
 	global_basis = Basis.from_euler(angle)
 	var near := remap(clampf(zoom, 0.0, THIRD_NEAR), 0.0, THIRD_NEAR, 0.0, 2.6)
 	var middle := remap(clampf(zoom, THIRD_NEAR, THIRD_FAR), THIRD_NEAR, THIRD_FAR, 0.0, 5.4)
-	var far := pow(maxf(zoom - THIRD_FAR, 0.0) / (1.0 - THIRD_FAR), 2.0) * 48.0
+	var far := pow(maxf(minf(zoom, 1.0) - THIRD_FAR, 0.0) / (1.0 - THIRD_FAR), 2.0) * 48.0
+	far += (AERIAL_DISTANCE - far) * smoothstep(1.0, AERIAL, zoom)
 	var wanted := near + middle + far
-	var focus := eye.lerp(plan_focus, plan) + global_basis.x * 0.35 * third * (1.0 - plan) * (0.0 if vehicle else 1.0)
+	var focus := eye.lerp(plan_focus.lerp(Vector3(0, 0, 26), 0.7 * aerial()), plan) + global_basis.x * 0.35 * third * (1.0 - plan) * (0.0 if vehicle else 1.0)
 	if plan < 0.3 and wanted > 0.05:
 		# Hindernis: sofort heran, danach weich zurück. Auf dem Weg nach oben verliert es
 		# nach und nach seine Wirkung, sonst spränge die Kamera hindurch.
