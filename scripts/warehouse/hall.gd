@@ -20,6 +20,9 @@ const OUTBOUND_GATES: Array[float] = [12.0, 18.0]
 const DOCK_WIDTH := 3.0
 ## Bodenflächen (x/z), auf denen nicht gebaut werden darf.
 const INBOUND_AREA := Rect2(-21.0, -17.2, 12.0, 6.0)
+## Notausgänge: z in der West- und Ostwand, x in der Südwand. Innen und außen dieselbe Stelle.
+const SIDE_EXITS: Array[float] = [-8.6, -4.0]
+const SOUTH_EXITS: Array[float] = [-12.5, 10.0]
 const EMPTY_STACK := Vector3(6.5, 0, -9.0)
 
 var south := 12.0
@@ -339,6 +342,10 @@ func _build_wall_fittings() -> void:
 		low.box(dark, Vector3(0.006, 1.8, 0.01), at.call(0.283, 1.0, NORTH + 1.4))
 		low.box(yellow, Vector3(0.006, 0.16, 0.16), at.call(0.283, 1.6, NORTH + 1.62), Vector3.ZERO)
 		low.box(dark, Vector3(0.03, 0.14, 0.025), at.call(0.295, 1.05, NORTH + 1.36), Vector3.ZERO, 0.006)
+	_inner_door(low, Vector3(WEST + 0.02, 0, SIDE_EXITS[0]), 90.0)
+	_inner_door(low, Vector3(EAST - 0.02, 0, SIDE_EXITS[1]), -90.0)
+	for x: float in SOUTH_EXITS:
+		_inner_door(low, Vector3(x, 0, south - 0.02), 180.0)
 	_indoor(low.instance(_content, "FittingsLow")).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fade(_indoor(high.instance(_content, "FittingsHigh")))
 
@@ -362,7 +369,7 @@ func _build_facade() -> void:
 		var wall := side * (EAST + 0.3)
 		low.box(gravel, Vector3(0.6, 0.06, length + 1.2), Vector3(wall + side * 0.3, 0.0, middle + 0.3))
 		low.box(curb, Vector3(0.08, 0.1, length + 1.3), Vector3(wall + side * 0.64, 0.01, middle + 0.35))
-		_exit_door(low, high, Vector3(wall, 0, -4.0), side * 90.0)
+		_exit_door(low, high, Vector3(wall, 0, SIDE_EXITS[0 if side < 0 else 1]), side * 90.0)
 		high.box(blue, Vector3(0.36, 0.3, 0.36), Vector3(side * (EAST + 0.2), HEIGHT - 0.1, south + 0.2))
 	var back := south + 0.3
 	low.box(gravel, Vector3(width + 1.8, 0.06, 0.6), Vector3(0, 0.0, back + 0.3))
@@ -372,7 +379,7 @@ func _build_facade() -> void:
 		var x := WEST + i * 6.0
 		low.box(bar, Vector3(0.09, CUT, 0.04), Vector3(x, CUT / 2, back + 0.02))
 		high.box(bar, Vector3(0.09, HEIGHT - CUT - 0.2, 0.04), Vector3(x, (HEIGHT + CUT) / 2 - 0.1, back + 0.02))
-	for x: float in [-15.0, 15.0]:
+	for x: float in SOUTH_EXITS:
 		_exit_door(low, high, Vector3(x, 0, back), 0.0)
 	_fade(Geo.sign_text(_content, "NORDHUB", Vector3(0, 5.2, back + 0.06), 1.5, Color(0.03, 0.16, 0.42)))
 	# Klimageräte auf Sockeln, Leitungen an der Wand hinauf
@@ -408,6 +415,32 @@ func _build_facade() -> void:
 	var far := high.instance(_content, "FacadeHigh")
 	far.layers = Layers.OUTDOOR
 	_fade(far)
+
+
+## Innenseite eines Notausgangs mit Querstange und gelb schraffierter Freifläche davor.
+func _inner_door(low: Geo, at: Vector3, yaw: float) -> void:
+	var leaf := Geo.material(Color(0.8, 0.81, 0.8), 0.5)
+	var frame := Geo.material(Color(0.36, 0.38, 0.4), 0.5, 0.4)
+	var dark := Geo.material(Color(0.06, 0.06, 0.07), 0.6)
+	var green := Geo.paint(Color(0.02, 0.5, 0.24))
+	var white := Geo.material(Color(0.92, 0.92, 0.9), 0.6)
+	var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
+	var turn := Vector3(0, yaw, 0)
+	var basis := Basis(Vector3.UP, deg_to_rad(yaw))
+	var put := func(x: float, y: float, z: float) -> Vector3: return at + basis * Vector3(x, y, z)
+	low.box(frame, Vector3(1.2, 2.2, 0.06), put.call(0, 1.1, 0.02), turn)
+	low.box(leaf, Vector3(1.04, 2.1, 0.05), put.call(0, 1.06, 0.045), turn, 0.01)
+	low.box(frame, Vector3(1.04, 0.22, 0.006), put.call(0, 0.13, 0.072), turn)
+	# Querstange: draufdrücken, Tür auf
+	low.rod(green, 0.022, put.call(-0.44, 1.05, 0.14), put.call(0.44, 1.05, 0.14))
+	for x: float in [-0.44, 0.44]:
+		low.box(dark, Vector3(0.07, 0.16, 0.11), put.call(x, 1.05, 0.1), turn, 0.012)
+	low.box(dark, Vector3(0.3, 0.06, 0.06), put.call(-0.3, 2.04, 0.09), turn, 0.01)
+	low.box(green, Vector3(0.34, 0.17, 0.006), put.call(0, 1.62, 0.073), turn)
+	low.box(white, Vector3(0.12, 0.11, 0.008), put.call(-0.08, 1.62, 0.074), turn)
+	low.box(white, Vector3(0.1, 0.022, 0.008), put.call(0.07, 1.62, 0.074), turn)
+	for i in 5:
+		low.box(yellow, Vector3(0.09, 0.006, 1.0), put.call(-0.5 + i * 0.25, 0.002, 0.62), turn + Vector3(0, 30, 0))
 
 
 ## Stahltür mit Vordach und Lampe. yaw 0 zeigt nach Süden, 90 nach Osten.
@@ -966,8 +999,12 @@ func _build_props() -> void:
 	high.box(exit, Vector3(0.9, 0.34, 0.05), Vector3(0, 5.0, NORTH + 0.1), Vector3.ZERO, 0.01)
 	_fade(Geo.sign_text(_content, "AUSGANG", Vector3(0, 5.0, NORTH + 0.13), 0.17, Color.WHITE))
 	for side: float in [-1.0, 1.0]:
-		high.box(exit, Vector3(0.05, 0.34, 0.9), Vector3(side * 23.9, 3.3, -4), Vector3.ZERO, 0.01)
-		_fade(Geo.sign_text(_content, "AUSGANG", Vector3(side * 23.87, 3.3, -4), 0.17, Color.WHITE, -side * 90.0))
+		var spot := Vector3(side * 23.95, 2.75, SIDE_EXITS[0 if side < 0 else 1])
+		high.box(exit, Vector3(0.05, 0.34, 0.9), spot, Vector3.ZERO, 0.01)
+		_fade(Geo.sign_text(_content, "AUSGANG", spot - Vector3(side * 0.03, 0, 0), 0.17, Color.WHITE, -side * 90.0))
+	for x: float in SOUTH_EXITS:
+		high.box(exit, Vector3(0.9, 0.34, 0.05), Vector3(x, 2.75, south - 0.05), Vector3.ZERO, 0.01)
+		_fade(Geo.sign_text(_content, "AUSGANG", Vector3(x, 2.75, south - 0.08), 0.17, Color.WHITE, 180.0))
 	# Folien-Container und Folienrollen neben dem Leerpaletten-Platz
 	var corner := Vector3(22.7, 0, -7.5)
 	geo.box(bin, Vector3(1.5, 1.0, 1.1), corner + Vector3(0, 0.62, 0), Vector3.ZERO, 0.05)
@@ -986,7 +1023,9 @@ func _build_props() -> void:
 	_body(Vector3(1.4, 1.3, 5.2), Vector3(23.2, 0.65, 7.1))
 	_model("utility_box_02", Vector3(23.75, 1.0, 3.4), -90.0)
 	_model("ladder_sectioned_01", Vector3(23.6, 0, -2.0), -90.0, 1.3)
-	_model("plastic_broom", Vector3(23.6, 0, -5.4), -90.0)
+	# Der Besen lehnt an der Wand.
+	var broom := _model("plastic_broom", Vector3(23.6, 0.01, -5.7), -90.0)
+	broom.basis = Basis(Vector3.BACK, -0.21) * broom.basis
 	for i in 3:
 		_model("trashbag", Vector3(23.1 - i * 0.55, 0, -9.0 - (i % 2) * 0.4), i * 110.0, 1.2)
 	_model("hand_truck", Vector3(-22.9, 0, -7.0), 70.0)
