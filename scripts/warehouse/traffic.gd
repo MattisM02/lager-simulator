@@ -9,6 +9,8 @@ const LANE := 1.8
 const BRAKE := 5.0
 const ACCELERATION := 2.2
 const GAP := 3.0
+## So weit hört man ein Auto.
+const EARSHOT := 60.0
 ## So weit vor der Mitte der Einmündung warten alle, wenn ein Lkw abbiegt.
 const JUNCTION := 15.0
 ## [Straße, Richtung, Zahl der Fahrzeuge]
@@ -26,6 +28,7 @@ class Car extends AnimatableBody3D:
 	var radius := 0.33
 	var axles: Array[Node3D] = []
 	var lights: MeshInstance3D
+	var noise: AudioStreamPlayer3D
 	var _lit := 0.0
 
 	func roll(before: float, delta: float) -> void:
@@ -34,6 +37,12 @@ class Car extends AnimatableBody3D:
 		# Kurz nachleuchten, sonst flackert es bei jedem Tippen auf die Bremse.
 		_lit = 0.25 if speed < before - 0.01 or speed < 0.1 else _lit - delta
 		lights.visible = _lit > 0.0
+
+	## Nur wer nahe genug vorbeifährt, macht Lärm. Schwere Wagen klingen tiefer.
+	func sound(ear: Vector3, muffle: float) -> void:
+		var near := global_position.distance_to(ear) < EARSHOT
+		noise.pitch_scale = (0.7 if length > 10.0 else 0.88 if length > 5.0 else 1.0) * (0.55 + 0.45 * speed / 14.0)
+		Noises.set_level(noise, (0.05 + 0.4 * speed / 14.0) * muffle if near else 0.0)
 
 
 ## Je Spur alle Fahrzeuge.
@@ -85,8 +94,21 @@ func _ready() -> void:
 			car.lights = _part(car, lights[size])
 			car.add_to_group("cars")
 			add_child(car)
+			car.noise = Noises.loop(car, &"road", EARSHOT)
 			list.append(car)
 		lanes.append(list)
+
+
+func _process(_delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var ear := camera.global_position
+	# Durch die Hallenwand kommt nur ein leises Rauschen.
+	var inside := absf(ear.x) < Hall.EAST and ear.z > Hall.NORTH and ear.y < Hall.HEIGHT
+	for list in lanes:
+		for car: Car in list:
+			car.sound(ear, 0.3 if inside else 1.0)
 
 
 func _physics_process(delta: float) -> void:

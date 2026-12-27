@@ -29,8 +29,11 @@ func test_vehicle_hard_braking_leaves_marks() -> void:
 		var before := marks.laid
 		await _hold([KEY_W], 150)
 		check(marks.laid == before, "%s: Spuren schon beim Anfahren" % title)
+		await _hold([KEY_SPACE], 12)
+		check(vehicle._squeal.playing, "%s quietscht nicht" % title)
 		await _hold([KEY_SPACE], 90)
 		check(marks.laid > before + 5, "%s: Vollbremsung ohne Spur" % title)
+		check(not vehicle._squeal.playing, "%s quietscht im Stand weiter" % title)
 		var after := marks.laid
 		await _hold([KEY_W], 20)
 		await _hold([], 60)
@@ -649,6 +652,18 @@ func test_hud_noises_are_clean() -> void:
 			check(seam <= step, "%s knackt an der Naht: %d, sonst höchstens %d" % [id, seam, step])
 		else:
 			check(absi(stream.data.decode_s16(count * 2 - 2)) < 80, "%s endet mit einem Knacks" % id)
+
+
+func test_building_traffic_is_heard_only_nearby() -> void:
+	await _start()
+	var cars := get_tree().get_nodes_in_group("cars")
+	_player.global_position = Vector3(0, 0, Grounds.PUBLIC_ROAD + 6.0)
+	await physics_frames(60)
+	var ear := get_viewport().get_camera_3d().global_position
+	for car: Traffic.Car in cars:
+		var away := car.global_position.distance_to(ear)
+		if absf(away - Traffic.EARSHOT) > 1.0:
+			check(car.noise.playing == (away < Traffic.EARSHOT), "Auto in %.0f m: %s" % [away, car.noise.playing])
 
 
 func test_vehicle_fork_is_heard_while_it_moves() -> void:

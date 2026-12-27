@@ -159,6 +159,8 @@ func _move_door(delta: float) -> void:
 	var wanted := 1.0 if shut else 0.0
 	if _closed == wanted:
 		return
+	if _closed == 1.0 - wanted:
+		Noises.play(self, &"shutter", _door.global_position, -8.0, 1.0 if shut else 1.08)
 	_closed = move_toward(_closed, wanted, delta / 1.6)
 	_door.visible = _closed > 0.01
 	_door.scale.y = maxf(_closed, 0.01)

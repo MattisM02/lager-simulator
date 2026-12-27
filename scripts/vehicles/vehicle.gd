@@ -66,6 +66,9 @@ var _tilt := Vector2.ZERO
 var _tilt_velocity := Vector2.ZERO
 var _hum: AudioStreamPlayer3D
 var _fork_noise: AudioStreamPlayer3D
+var _squeal: AudioStreamPlayer3D
+var _slip := 0.0
+var _squeal_level := 0.0
 var _heard_fork := 0.0
 var _fork_moves := false
 var _fork_level := 0.0
@@ -97,6 +100,7 @@ func _ready() -> void:
 	for child in get_children():
 		if child is CollisionShape3D:
 			_shapes.append(child)
+	_squeal = Noises.loop(self, &"squeal")
 	_hum = AudioStreamPlayer3D.new()
 	_hum.stream = _hum_stream() if has_motor else Noises.stream(&"freewheel")
 	_hum.volume_db = -80.0
@@ -174,6 +178,7 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	# Erst ab Schritttempo; in Kurven nur, wenn die Reifen fast wegrutschen.
 	var slip := clampf(absf(speed) / 3.0, 0.0, 1.0) if hard and absf(speed) > 0.8 else clampf(absf(lateral) / grip * 4.0 - 3.3, 0.0, 0.6)
 	_leave_marks(slip)
+	_slip = slip
 
 
 func _leave_marks(slip: float) -> void:
@@ -288,6 +293,11 @@ func _animate(_delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	# Setzt schnell ein und klingt weich aus; schmale Fahrradreifen quietschen höher und leiser.
+	var wanted := _slip * (0.2 if has_motor else 0.07)
+	_squeal_level = move_toward(_squeal_level, wanted, delta * (2.0 if wanted > _squeal_level else 0.9))
+	_squeal.pitch_scale = (0.85 if has_motor else 1.35) + _slip * 0.25
+	Noises.set_level(_squeal, _squeal_level)
 	if _fork_noise:
 		_fork_level = move_toward(_fork_level, 0.3 if _fork_moves else 0.0, delta * 3.0)
 		_fork_noise.pitch_scale = 0.8 + _fork_level + (0.0 if load_pallet else 0.15)

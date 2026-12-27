@@ -3,8 +3,9 @@ extends RefCounted
 ## Geräusche aus der Halle, beim ersten Gebrauch ausgerechnet und im Raum abgespielt.
 
 const RATE := 22050
-const LOOPS: Array[StringName] = [&"diesel", &"beep", &"fork", &"freewheel"]
-const ALL: Array[StringName] = [&"crate", &"wood", &"step", &"hiss", &"diesel", &"beep", &"fork", &"freewheel"]
+const LOOPS: Array[StringName] = [&"diesel", &"beep", &"fork", &"freewheel", &"squeal", &"road"]
+const ALL: Array[StringName] = [&"crate", &"wood", &"step", &"hiss", &"diesel", &"beep", &"fork", &"freewheel",
+		&"squeal", &"road", &"shutter"]
 
 static var _streams := {}
 
@@ -105,6 +106,30 @@ static func _mix(id: StringName) -> PackedFloat32Array:
 			for tone: Array in [[62, 0.3], [124, 0.2], [186, 0.1], [310, 0.07]]:
 				_tone(mix, tone[0], tone[1])
 			return mix
+		&"squeal":
+			# Gummi auf glattem Boden: ein rauer Ton, der leicht schwankt.
+			var mix := _looped_noise(RATE / 2, 0.1, 0.6)
+			for i in mix.size():
+				var turn := TAU * i / mix.size()
+				var sway := 1.6 * sin(turn * 4.0) + 0.9 * sin(turn * 11.0 + 1.0)
+				var tone := 0.3 * sin(turn * 430.0 + sway) + 0.14 * sin(turn * 645.0 + sway * 1.5) + 0.08 * sin(turn * 860.0 + sway * 2.0)
+				mix[i] += tone * (0.75 + 0.25 * sin(turn * 23.0))
+			return mix
+		&"road":
+			# Vorbeifahrendes Auto: Reifen rauschen, der Motor brummt leise darunter.
+			var mix := _looped_noise(RATE, 1.5, 0.12)
+			for tone: Array in [[74, 0.09], [111, 0.05], [148, 0.04]]:
+				_tone(mix, tone[0], tone[1])
+			return mix
+		&"shutter":
+			# Lamellen rattern über die Führung, zum Schluss schlägt das Tor an.
+			var mix := _burst(1.95, 0.12, 0.6, 0.4)
+			for slat in 24:
+				_ring(mix, 0.02 + slat * 0.065, 520.0 + 60.0 * (slat % 3), 0.2, 60.0)
+				_ring(mix, 0.02 + slat * 0.065, 1730.0 + 140.0 * (slat % 4), 0.1, 110.0)
+			_ring(mix, 1.6, 72.0, 0.5, 14.0)
+			_ring(mix, 1.6, 340.0, 0.2, 22.0)
+			return _faded(mix)
 		_:
 			# Freilauf: zwölf Klicks je halbe Sekunde
 			var mix := PackedFloat32Array()
