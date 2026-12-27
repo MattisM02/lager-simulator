@@ -144,7 +144,6 @@ func set_quality(quality: Quality) -> void:
 	for lamp: Light3D in get_tree().get_nodes_in_group("lamps"):
 		lamp.visible = quality != Quality.LOW
 		lamp.shadow_enabled = quality == Quality.HIGH
-	($EveningSun as Light3D).visible = quality != Quality.LOW
 	# FSR 2 glättet die Kanten selbst und rechnet dafür weniger Bildpunkte.
 	var viewport := get_viewport()
 	var upscale := quality != Quality.LOW
