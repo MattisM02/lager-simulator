@@ -215,6 +215,11 @@ static func euro(value: int) -> String:
 	return short(value) + " €"
 
 
+## "×2" oder "×1,5"
+static func times(factor: float) -> String:
+	return "×" + ("%.1f" % factor).trim_suffix(".0").replace(".", ",")
+
+
 static func duration(seconds: float) -> String:
 	var minutes := int(seconds / 60.0)
 	if minutes >= 60:

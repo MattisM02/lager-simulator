@@ -366,6 +366,7 @@ func test_delivery_long_jack_carries_three_pallets() -> void:
 		await physics_frames(30)
 		check(jack.loads().size() == 2 - i, "Es liegen noch %d auf" % jack.loads().size())
 		check(rack.slots[free[i]] and rack.slots[free[i]].global_position.distance_to(slot) < 0.05, "Palette kommt nicht im Fach an")
+		check(_player.prompt().begins_with("F"), "Bietet die eingelagerte Palette gleich wieder an: %s" % _player.prompt())
 	check(rack.slots[free[0]] == outer and not outer.fresh, "Falsche Palette zuerst oder keine Prämie")
 	# Der Rest geht auf den Boden.
 	_put(jack, Vector3(16, 0, 4), 0.0)
@@ -2222,11 +2223,38 @@ func test_hands_precise_storing_pays_double_once() -> void:
 		pallet.missed = missed
 		rack.put(pallet, rack.slots.find(null))
 		var before := _game.money
+		_game.tour = 0
 		_game._on_pallet_dropped(pallet)
 		got.append(_game.money - before)
 		_game._on_pallet_dropped(pallet)
 		check(_game.money - before == got[-1], "Das zweite Einlagern zahlt noch einmal")
 	check(got == [12, 24], "Einlagern bringt %s" % [got])
+
+
+func test_hands_storing_tour_pays_more_until_time_runs_out() -> void:
+	await _start()
+	var got := []
+	for i in 4:
+		var rack: Rack = _racks().filter(func(r: Rack) -> bool: return r.slots.has(null))[0]
+		var pallet := _game._spawn_inbound(&"aepfel", 3)
+		pallet.missed = 0.3
+		rack.put(pallet, rack.slots.find(null))
+		check(Pallet.bonus == "+" + Ui.euro(_game.storing_pay()), "Schild nennt %s" % Pallet.bonus)
+		var before := _game.money
+		_game._on_pallet_dropped(pallet)
+		got.append(_game.money - before)
+	check(got == [12, 18, 24, 24], "Tour bringt %s" % [got])
+	check(_game.progress.stats[&"tours"] == 1, "Volle Touren: %d" % _game.progress.stats[&"tours"])
+	# Der Ring zeigt im Fahrzeug die Tour, zu Fuß nicht.
+	var ring: GripRing = (_game.get_node("Hud") as Hud)._ring
+	await _frames(2)
+	check(ring._chain == 0, "Zu Fuß zeigt der Ring die Tour")
+	_player.enter(_vehicle("Gabelstapler"))
+	await _frames(2)
+	check(ring.visible and ring._chain == 4, "Im Stapler fehlt die Tour")
+	_game.tour_left = 0.01
+	await _frames(4)
+	check(_game.tour == 0 and Pallet.bonus == "+12 €", "Tour endet nicht: %s" % Pallet.bonus)
 
 
 func test_pallet_draws_a_mark_on_every_covered_crate() -> void:

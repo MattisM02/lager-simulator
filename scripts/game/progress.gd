@@ -61,6 +61,7 @@ const TASKS: Array[Dictionary] = [
 	{"text": "Schaffe %d Punktlandungen", "stat": &"precise", "target": 2, "worth": 3.0},
 	{"text": "Verschicke %d Kisten", "stat": &"crates", "target": 60, "worth": 2.0},
 	{"text": "Verlade %d Eilaufträge selbst", "stat": &"rushed", "target": 2, "worth": 4.0},
+	{"text": "Lagere %d-mal 3 rasch nacheinander ein", "stat": &"tours", "target": 2, "worth": 3.0},
 ]
 const TASK_ORDER := 150.0
 ## Mit jeder Runde durch die Liste wird das Pensum größer, bis zum Doppelten.
@@ -88,7 +89,7 @@ var xp := 0
 var owned := {}
 var stats := {&"shipped": 0, &"crates": 0, &"earned": 0, &"best_streak": 0,
 		&"stored": 0, &"precise": 0, &"gripped": 0, &"driven": 0, &"bought": 0,
-		&"own": 0, &"rushed": 0}
+		&"own": 0, &"rushed": 0, &"tours": 0}
 ## Wie oft man schon umgezogen ist, die dabei gesammelten Sterne und der Umsatz am jetzigen Ort.
 var site := 0
 var stars := 0

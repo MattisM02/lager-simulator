@@ -63,6 +63,12 @@ func show_orders(orders: Array[Order]) -> void:
 				if goods.size() == 1 else "gemischt")
 
 
+## Mit Ware auf der Gabel geht es ums Einlagern: Was schon im Regal steht, bleibt dort.
+func pallet_in_reach() -> Pallet:
+	var pallet := super.pallet_in_reach()
+	return null if load_pallet and pallet and pallet.rack else pallet
+
+
 func _has_room() -> bool:
 	return not _took and loads().size() < PLACES
 

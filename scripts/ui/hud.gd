@@ -106,7 +106,11 @@ func _ready() -> void:
 	_game.message.connect(show_message)
 	_game.paid.connect(_on_paid)
 	_game.gripped.connect(_sounds.grip)
-	_game.stored.connect(func(precise: bool) -> void: _sounds.play(&"precise" if precise else &"coin"))
+	_game.stored.connect(func(precise: bool) -> void: 
+			if precise:
+				_sounds.play(&"precise")
+			else:
+				_sounds.coin(_game.tour, true))
 	_ring = GripRing.new(_game)
 	_root.add_child(_ring)
 	_game.progress.leveled.connect(_notices.show_level)
@@ -176,7 +180,7 @@ func _process(delta: float) -> void:
 	_status.tick(delta, _game.money - _held)
 	_show_prompt("" if planning or menu else player.prompt())
 	_plan.visible = planning or _game.warm_up
-	_ring.visible = not planning and not menu and player.vehicle == null
+	_ring.visible = not planning and not menu
 	_crosshair.visible = not planning and not menu and player.vehicle == null and player.rig.zoom < CameraRig.THIRD_FAR + 0.02
 	var shown: Vehicle = null if planning else player.vehicle
 	if _game.warm_up:

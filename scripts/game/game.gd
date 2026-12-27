@@ -39,6 +39,10 @@ const GRIP_PAY := 1.0
 ## Prämie fürs Einlagern. Wer die Fachmitte auf eine Handbreit trifft, bekommt das Doppelte.
 const STORE_PAY := 12.0
 const PRECISE := 0.12
+## Tour: Wer die nächste Palette rasch einlagert, bekommt mehr, ab der dritten das Doppelte.
+const TOUR_TIME := 35.0
+const TOUR_STEP := 0.5
+const TOUR_FULL := 3
 const DELIVERY_TIME := 5.0
 const DELIVERY_CRATES := 20
 const EXTENSION_PRICE := 3000
@@ -100,6 +104,9 @@ var _wing_time := 0.0
 ## Richtige Griffe in Folge und die Zeit, die der nächste noch hat.
 var grips := 0
 var grip_left := 0.0
+## So viele Paletten sind in dieser Tour schon eingelagert.
+var tour := 0
+var tour_left := 0.0
 ## Gerade umgezogen, am neuen Standort ist noch nichts passiert.
 var arrived := false
 @onready var _environment: Environment = ($WorldEnvironment as WorldEnvironment).environment
@@ -207,6 +214,11 @@ func _process(delta: float) -> void:
 	grip_left = maxf(grip_left - delta, 0.0)
 	if grip_left == 0.0:
 		grips = 0
+	if tour > 0:
+		tour_left = maxf(tour_left - delta, 0.0)
+		if tour_left == 0.0:
+			tour = 0
+			_show_storing_pay()
 	_load_waiting()
 	# Auf dem Weg nach oben ist das Dach ganz weg, bevor die Kamera hindurchfährt.
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, player.rig.global_position.y)
@@ -813,9 +825,14 @@ func _tip(base: float) -> int:
 	return amount
 
 
+## Womit die Tour die nächste Einlager-Prämie malnimmt.
+func tour_factor() -> float:
+	return 1.0 + TOUR_STEP * mini(tour, TOUR_FULL - 1)
+
+
 ## Was eine frische Palette beim Einlagern bringt, factor 2 für eine Punktlandung.
 func storing_pay(factor := 1.0) -> int:
-	return maxi(roundi(STORE_PAY * factor * progress.income_factor()), 1)
+	return maxi(roundi(STORE_PAY * factor * tour_factor() * progress.income_factor()), 1)
 
 
 func _show_storing_pay() -> void:
@@ -831,8 +848,17 @@ func _show_storing_pay() -> void:
 func _reward_storing(pallet: Pallet) -> void:
 	pallet.fresh = false
 	var precise := pallet.missed <= PRECISE
-	var amount := _tip(STORE_PAY * (2.0 if precise else 1.0))
-	_rise_text(("Punktlandung!\n+%s" if precise else "Eingelagert\n+%s") % Ui.euro(amount),
+	var factor := tour_factor()
+	var amount := _tip(STORE_PAY * factor * (2.0 if precise else 1.0))
+	tour += 1
+	tour_left = TOUR_TIME
+	if tour % TOUR_FULL == 0:
+		progress.stats[&"tours"] += 1
+	_show_storing_pay()
+	var title := "Punktlandung!" if precise else "Volle Tour!" if tour % TOUR_FULL == 0 else "Eingelagert"
+	if factor > 1.0:
+		title += "  " + Ui.times(factor)
+	_rise_text("%s\n+%s" % [title, Ui.euro(amount)],
 			pallet.global_position + Vector3.UP * (pallet.height() + 0.25), 0.12, Color(1.0, 0.8, 0.25) if precise else Color(0.98, 0.98, 0.95), 0.5)
 	if precise:
 		Pad.rumble.call_deferred(0.7, 0.16)
