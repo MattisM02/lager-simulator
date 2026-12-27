@@ -229,7 +229,10 @@ func _process(delta: float) -> void:
 	marks.show_marks(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), delta)
 	player.rig.room = hall.floor_rect()
 	# Steil von oben gesehen spiegelt der Hallenboden sonst die hohe Sonne als weißen Fleck.
-	($Sun as Light3D).light_specular = lerpf(1.0, 0.1, height)
+	# Unter dem Dach spiegelt sich die Sonne nicht im Boden, auf dem Hof schon.
+	var at := player.rig.camera.global_position
+	var outside := maxf(maxf(absf(at.x) - Hall.EAST, Hall.NORTH - at.z), at.z - hall.south)
+	($Sun as Light3D).light_specular = lerpf(0.0, lerpf(1.0, 0.1, height), smoothstep(-0.5, 3.0, outside))
 	# Drinnen spiegelt der glatte Boden die tiefe Sonne grell, im Hof lässt sie den Asphalt leuchten.
 	($EveningSun as Light3D).light_specular = lerpf(0.3, 0.0,
 			smoothstep(Hall.NORTH - 6.0, Hall.NORTH + 2.0, player.rig.camera.global_position.z))
@@ -321,7 +324,7 @@ func set_quality(quality: Quality) -> void:
 	environment.ssil_enabled = quality == Quality.HIGH
 	environment.ssr_enabled = quality != Quality.LOW
 	environment.ssao_enabled = quality != Quality.LOW
-	environment.ambient_light_energy = 1.0 if quality == Quality.LOW else 0.42
+	environment.ambient_light_energy = 1.0 if quality == Quality.LOW else 0.32
 	for lamp: Light3D in get_tree().get_nodes_in_group("lamps"):
 		lamp.visible = quality != Quality.LOW
 		lamp.shadow_enabled = quality == Quality.HIGH

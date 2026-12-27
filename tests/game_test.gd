@@ -728,6 +728,17 @@ func test_hud_waypoint_covers_nothing() -> void:
 			check(not other.visible or not other.get_rect().intersects(spot), "Wegweiser überdeckt %s bei %d" % [other, turn])
 
 
+func test_hall_floor_mirrors_no_sun_through_the_roof() -> void:
+	await _start()
+	var sun: Light3D = _game.get_node("Sun")
+	_player.global_position = Vector3(4, 0, 4)
+	await _frames(10)
+	check(sun.light_specular < 0.01, "Sonnenfleck unter dem Dach: %.2f" % sun.light_specular)
+	_player.global_position = Vector3(0, 0, Hall.NORTH - 10.0)
+	await _frames(10)
+	check(sun.light_specular > 0.8, "auf dem Hof glänzt die Sonne nicht: %.2f" % sun.light_specular)
+
+
 func test_hall_truck_leaves_full_and_comes_back() -> void:
 	await _start()
 	var truck := _game.hall.trucks[2]

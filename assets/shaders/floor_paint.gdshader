@@ -15,6 +15,6 @@ void fragment() {
 	float fine = texture(stains, world.xz * 0.9).r;
 	float coarse = texture(stains, world.xz * 0.11 + 0.2).r;
 	ALBEDO = color * mix(0.72, 1.0, fine);
-	ROUGHNESS = 0.45;
+	ROUGHNESS = mix(0.2, 0.5, fine);
 	ALPHA = mix(0.5, 0.97, smoothstep(0.22, 0.5, fine * 0.6 + coarse * 0.4));
 }
