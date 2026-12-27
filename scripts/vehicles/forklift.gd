@@ -41,6 +41,7 @@ func _build() -> void:
 	has_fork = true
 	fork_max = 4.5
 	load_z = -1.5
+	_add_beam(self, Vector3(0, 2.17, -0.35), -16.0)
 	hum_pitch = 0.85
 
 	var yellow := Geo.paint(Color(1.0, 0.64, 0.02))

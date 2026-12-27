@@ -237,7 +237,7 @@ func prompt() -> String:
 		if vehicle.load_pallet:
 			var slot := vehicle.slot_in_reach()
 			if not slot.is_empty():
-				return "F  Ins Regalfach stellen"
+				return _storing_prompt(slot)
 			return "F  Absetzen   ·   %s" % vehicle.load_pallet.describe()
 		var pallet := vehicle.pallet_in_reach()
 		if pallet:
@@ -257,6 +257,19 @@ func prompt() -> String:
 			return "E  Kiste abstellen   ·   %s" % pallet.describe()
 		return "E  Kiste nehmen   ·   %s" % pallet.describe()
 	return ""
+
+
+## Zielhilfe beim Einlagern: was es gerade bringt und wohin noch.
+func _storing_prompt(slot: Dictionary) -> String:
+	if not vehicle.load_pallet.fresh:
+		return "F  Ins Regalfach stellen"
+	var way := vehicle.offset_to(slot)
+	if way.length() <= Game.PRECISE:
+		return "F  Ins Regalfach   ·   Punktlandung! " + Pallet.precise_bonus
+	var where := "seitlich"
+	if absf(way.z) > absf(way.x):
+		where = "tiefer" if signf(way.z) == signf(vehicle.load_z) else "zurück"
+	return "F  Ins Regalfach   ·   %s   ·   Mitte: %d cm %s" % [Pallet.bonus, ceili(way.length() * 100.0), where]
 
 
 ## Fach der Ausbauwand, auf das man schaut, oder leer.

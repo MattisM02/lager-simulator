@@ -1955,6 +1955,45 @@ func test_hands_fresh_pallets_show_their_bonus() -> void:
 	check(_pallets().all(func(one: Pallet) -> bool: return one.rack == null or one._bonus_tag == null), "Eingelagerte Ware trägt ein Schild")
 
 
+func test_hands_storing_prompt_guides_to_the_middle() -> void:
+	await _start()
+	var lift := _vehicle("Gabelstapler")
+	_player.enter(lift)
+	var rack: Rack = get_tree().get_nodes_in_group("racks")[0]
+	var index := rack.slots.find(null)
+	var slot := rack.slot_transform(index)
+	var pallet := Pallet.create(&"aepfel", 20)
+	pallet.fresh = true
+	lift.grab(pallet)
+	# So hinstellen, dass die Last über dem Fach hängt, erst daneben, dann genau.
+	for aside: float in [0.25, 0.0]:
+		lift.fork_height = slot.origin.y + 0.1
+		lift.global_transform = Transform3D(slot.basis, slot.origin - slot.basis * Vector3(aside, 0, lift.load_z))
+		lift.global_position.y = 0.0
+		var text := _player.prompt()
+		if aside > 0.0:
+			check(Pallet.bonus in text and "25 cm seitlich" in text, "Zielhilfe: '%s'" % text)
+		else:
+			check("Punktlandung" in text and Pallet.precise_bonus in text, "genau getroffen: '%s'" % text)
+	check(Pallet.bonus == "+12 €" and Pallet.precise_bonus == "+24 €", "Beträge: %s / %s" % [Pallet.bonus, Pallet.precise_bonus])
+	pallet.fresh = false
+	check(not "€" in _player.prompt(), "Verspricht Geld für alte Ware")
+
+
+func test_vehicle_light_burns_while_driving() -> void:
+	await _start()
+	for title: String in ["Gabelstapler", "BT", "Fahrrad"]:
+		var vehicle := _vehicle(title)
+		await _frames(2)
+		check(not vehicle._beam.visible, "%s: Licht im Stand" % title)
+		_player.enter(vehicle)
+		await _frames(2)
+		check(vehicle._beam.visible, "%s fährt ohne Licht" % title)
+		# Der Kegel zeigt in Fahrtrichtung.
+		check((-vehicle._beam.global_basis.z).dot(-vehicle.global_basis.z) > 0.9, "%s leuchtet nach hinten" % title)
+		_player.leave()
+
+
 func test_hands_precise_storing_pays_double_once() -> void:
 	await _start()
 	var rack: Rack = get_tree().get_nodes_in_group("racks")[0]

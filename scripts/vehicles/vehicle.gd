@@ -53,6 +53,7 @@ var steer := 0.0
 var fork_height := 0.0
 var load_pallet: Pallet
 var driver: Player
+var _beam: SpotLight3D
 ## Wird beim Absetzen auf dem Boden oder im Regal gemeldet.
 signal pallet_dropped(pallet: Pallet)
 
@@ -242,6 +243,12 @@ func slot_in_reach() -> Dictionary:
 	return {}
 
 
+## Wie weit die Last neben der Mitte des Fachs steht, aus Sicht des Fahrzeugs.
+func offset_to(slot: Dictionary) -> Vector3:
+	var way: Vector3 = global_basis.inverse() * ((slot.rack as Rack).slot_transform(slot.index).origin - _load_point())
+	return Vector3(way.x, 0, way.z)
+
+
 func grab(pallet: Pallet) -> void:
 	if is_inside_tree():
 		Noises.play(self, &"wood", _load_point(), -9.0, 1.35)
@@ -297,7 +304,25 @@ func _animate(_delta: float) -> void:
 	pass
 
 
+## Fahrlicht nach vorn. Es brennt, solange jemand fährt, nachts deutlich kräftiger.
+func _add_beam(parent: Node3D, at: Vector3, tilt: float) -> void:
+	_beam = SpotLight3D.new()
+	_beam.name = "Beam"
+	_beam.position = at
+	_beam.rotation_degrees.x = tilt
+	_beam.light_color = Color(1.0, 0.95, 0.85)
+	_beam.light_energy = 1.5 if Site.value("night") else 0.5
+	_beam.light_specular = 0.4
+	_beam.spot_range = 13.0
+	_beam.spot_angle = 34.0
+	_beam.spot_attenuation = 0.15
+	_beam.visible = false
+	parent.add_child(_beam)
+
+
 func _process(delta: float) -> void:
+	if _beam:
+		_beam.visible = driver != null
 	# Setzt schnell ein und klingt weich aus; schmale Fahrradreifen quietschen höher und leiser.
 	var wanted := _slip * (0.2 if has_motor else 0.07)
 	_squeal_level = move_toward(_squeal_level, wanted, delta * (2.0 if wanted > _squeal_level else 0.9))

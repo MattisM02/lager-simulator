@@ -33,6 +33,8 @@ var fresh := false:
 		show_bonus()
 ## Was das Einlagern gerade bringt, für das Schild über frischen Paletten.
 static var bonus := ""
+## Dasselbe für eine Punktlandung.
+static var precise_bonus := ""
 ## Wie weit die Gabel beim letzten Einlagern neben der Fachmitte stand, in Metern.
 var missed := INF
 

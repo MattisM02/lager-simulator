@@ -799,6 +799,7 @@ func _tip(base: float) -> int:
 
 func _show_storing_pay() -> void:
 	var text := "+" + Ui.euro(maxi(roundi(STORE_PAY * progress.income_factor()), 1))
+	Pallet.precise_bonus = "+" + Ui.euro(maxi(roundi(STORE_PAY * 2.0 * progress.income_factor()), 1))
 	if text == Pallet.bonus:
 		return
 	Pallet.bonus = text
