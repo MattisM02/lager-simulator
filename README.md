@@ -29,6 +29,7 @@ Rundherum:
 - Personal, das Aufträge allein packt, und Verdienst auch in Abwesenheit
 - Umzug an fünf Standorte mit eigener Kulisse; Sterne erhöhen den Erlös dauerhaft
 - Spielstand speichert sich selbst, Lkw- und Straßenverkehr, Gamepad
+- Prüfplatz neben dem Wareneingang: Schichten als Wareneingangsprüfer, ein Spiel im Spiel (siehe unten)
 
 ## Steuerung
 | | |
@@ -47,6 +48,26 @@ Rundherum:
 | F3 | Grafik: Hoch, Mittel, Niedrig |
 | Esc | Maus freigeben |
 
+## Prüfplatz
+Am Pult „Warenprüfung" neben dem Wareneingang beginnt mit E eine Schicht von dreieinhalb Minuten.
+Lieferungen rollen aus der Luke auf die Waage. Rechts steht das Prüfprotokoll: was bestellt war und
+was der Lieferschein behauptet. Was wirklich da ist, zeigen die Palette, die Anzeige der Waage und
+der Palettenschein.
+
+| | |
+|---|---|
+| 1 bis 7 | Zeile im Protokoll anstreichen, die nicht stimmt (Gamepad: Steuerkreuz) |
+| E | angesehene Kiste sperren: verdorben, fremde Ware, Schmuggel |
+| F | freigeben, wenn alles stimmt |
+| R | reklamieren, wenn etwas angestrichen oder gesperrt ist |
+
+Richtige Urteile, gefundene Fehler, Tempo und Serien bringen Punkte, Fehlgriffe kosten welche.
+Ab Rang 2 eilt manche Lieferung (Tempo zählt dreifach), und jede Schicht hat ein eigenes Ziel mit Bonus.
+Zum Feierabend gibt es Sterne und Lohn. Punkte zählen für die Laufbahn: Sechs Ränge vom Prüfer in
+Ausbildung bis zum Prüfmeister schalten weitere Prüfungen frei, erst Gewicht und fremde Ware, dann
+Haltbarkeit, Charge und Herkunft, den Durchleuchter für Schmuggelware und die Kühlkette.
+Danach geht es mit Meistergraden weiter: mehr Fehler je Lieferung, mehr Lohn. Bilder: `entwuerfe/pruefplatz`.
+
 ## Entwicklung
 - Engine: Godot 4.8 (`forward_plus`).
 - Einmalig nach dem Klonen importieren: `godot --headless --path . --import`
@@ -54,6 +75,7 @@ Rundherum:
 - Screenshots: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/screenshot.gd -- entwuerfe/<ordner>`
 - Einzelne Tests: hinten `-- <Teil des Namens>` anhängen
 - Spielszenen fotografieren: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/tour.gd -- entwuerfe/<ordner>`
+- Prüfplatz fotografieren: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/inspection_tour.gd -- entwuerfe/<ordner> [Rang]`
 - Fotos der Standorte für Umzug und Startbild: `godot --path . --audio-driver Dummy --screen 1 --resolution 1280x720 -s res://tools/postcards.gd -- assets/sites`
 - Haupt-Branch: `main` (PR + Squash-Merge, grüne CI „tests").
 

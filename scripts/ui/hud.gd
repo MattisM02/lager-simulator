@@ -15,6 +15,7 @@ var _notices: Notices
 var _shop: Shop
 var _welcome: Welcome
 var _plan: PlanBar
+var _inspection: InspectionPanel
 var _effects: Control
 var _prompt: PanelContainer
 var _prompt_key: Label
@@ -91,6 +92,10 @@ func _ready() -> void:
 	_plan.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(Ui.MARGIN))
 	_plan.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_plan.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_inspection = InspectionPanel.new(_game, _sounds)
+	_root.add_child(_inspection)
+	_inspection.menu_changed.connect(_update_menu)
+	_game.bay.changed.connect(_sounds.play.bind(&"flag"))
 	_effects = Control.new()
 	_effects.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_effects)
@@ -139,7 +144,7 @@ func show_message(text: String) -> void:
 func toggle_shop() -> void:
 	if _shop.is_open:
 		_shop.close()
-	elif not _welcome.visible:
+	elif not _welcome.visible and not _inspection.is_open():
 		_shop.open()
 		_update_menu()
 
@@ -178,8 +183,11 @@ func _process(delta: float) -> void:
 		_start()
 	var player := _game.player
 	var planning := player.rig.is_plan()
-	var menu := _shop.is_open or _welcome.visible
+	var menu := _shop.is_open or _welcome.visible or _inspection.is_open()
+	var checking := _inspection.is_busy() and not planning
 	_notices.hold = _shop.is_open
+	_inspection.visible = not planning and not _shop.is_open and not _welcome.visible
+	_orders.visible = not checking
 	if _shop.warm != _game.warm_up:
 		_shop.warm = _game.warm_up
 		_status.warm = _game.warm_up
@@ -193,9 +201,9 @@ func _process(delta: float) -> void:
 		shown = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max > 1.0).front()
 	_gauge.show_vehicle(shown)
 	_help.visible = not planning
-	if not planning and not menu:
+	if not planning and not menu and not checking:
 		_learn(delta)
-	_waypoint.tick(delta, player, _game.guide_on and not planning and not menu, [_status, _orders, _help, _gauge])
+	_waypoint.tick(delta, player, _game.guide_on and not planning and not menu and not checking, [_status, _orders, _help, _gauge])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")
 		_plan.show_tool(planner.tool, planner.can_undo())
@@ -227,7 +235,8 @@ func _refresh() -> void:
 		_game.player.rig.covered = _plan.size.y / get_viewport().get_visible_rect().size.y
 	_orders.below = _plan.size.y + 2 * Ui.MARGIN if _plan.visible else OrderCards.BELOW
 	_orders.refresh()
-	_show_help(_help_lines(_game.player.vehicle))
+	var checking := _inspection.help_lines()
+	_show_help(checking if not checking.is_empty() and _game.player.vehicle == null else _help_lines(_game.player.vehicle))
 	if _shop.visible:
 		_shop.refresh()
 	if _plan.visible:
@@ -252,7 +261,7 @@ func _help_out(advice: Dictionary) -> void:
 
 
 func _update_menu() -> void:
-	_game.player.in_menu = _shop.is_open or _welcome.visible
+	_game.player.in_menu = _shop.is_open or _welcome.visible or _inspection.is_open()
 
 
 func _collect_absence() -> void:
