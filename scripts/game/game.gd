@@ -26,6 +26,8 @@ const MAX_AWAY := 8 * 3600
 var money := START_MONEY
 var orders: Array[Order] = []
 var progress := Progress.new()
+## Wegweiser zum nächsten Handgriff, Taste H.
+var guide_on := true
 ## Nach dem Laden: {seconds, amount}, was das Personal inzwischen verdient hat. Sonst leer.
 var away := {}
 var rng := RandomNumberGenerator.new()
@@ -583,12 +585,13 @@ func to_save() -> Dictionary:
 		"version": SAVE_VERSION, "time": Time.get_unix_time_from_system(), "money": money,
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate()]),
-		"pallets": pallets, "racks": racks, "vehicles": vehicles, "carried": player.carried.duplicate(),
+		"pallets": pallets, "racks": racks, "vehicles": vehicles, "carried": player.carried.duplicate(), "guide": guide_on,
 	}
 
 
 func from_save(data: Dictionary) -> void:
 	money = data.money
+	guide_on = data.get("guide", true)
 	progress.from_save(data.progress)
 	if data.south > hall.south:
 		hall.south = minf(data.south, Hall.MAX_SOUTH)

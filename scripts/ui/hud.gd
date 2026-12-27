@@ -8,6 +8,7 @@ const COINS := 7
 
 var _root: Control
 var _sounds := Sounds.new()
+var _waypoint: Waypoint
 var _status: StatusColumn
 var _orders: OrderCards
 var _notices: Notices
@@ -41,6 +42,8 @@ func _ready() -> void:
 	var pictures := Pictures.new()
 	add_child(pictures)
 
+	_waypoint = Waypoint.new()
+	_root.add_child(_waypoint)
 	_status = StatusColumn.new(_game)
 	_root.add_child(_status)
 	_status.position = Vector2(Ui.MARGIN, Ui.MARGIN)
@@ -127,6 +130,9 @@ func _input(event: InputEvent) -> void:
 		var muted := not AudioServer.is_bus_mute(0)
 		AudioServer.set_bus_mute(0, muted)
 		show_message("Ton aus" if muted else "Ton an")
+	elif event.is_action_pressed("toggle_guide"):
+		_game.guide_on = not _game.guide_on
+		show_message("Wegweiser an" if _game.guide_on else "Wegweiser aus")
 	elif _welcome.visible:
 		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_text_submit"):
 			_welcome.proceed()
@@ -157,6 +163,7 @@ func _process(delta: float) -> void:
 		shown = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max > 1.0).front()
 	_gauge.show_vehicle(shown)
 	_help.visible = not planning
+	_waypoint.tick(delta, player, _game.guide_on and not planning and not menu, [_status, _orders, _help, _gauge])
 	if _plan.visible:
 		_plan.show_tool((_game.get_node("Planner") as Planner).tool)
 	_slow -= delta
@@ -176,6 +183,7 @@ func _start() -> void:
 
 
 func _refresh() -> void:
+	_waypoint.show_step(Guide.next_step(_game) if _game.guide_on else {})
 	var progress := _game.progress
 	var offers := 0
 	for id: StringName in Progress.UPGRADES:
@@ -269,7 +277,7 @@ func _help_lines(vehicle: Vehicle) -> Array:
 		if vehicle.fork_max > 1.0:
 			lines.append(["1  2  3", "Gabel auf Regalebene"])
 		lines.append(["E", "Absteigen"])
-	lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["Mausrad", "Zoom"], ["F3  M", "Grafik / Ton"]])
+	lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["H", "Wegweiser"], ["Mausrad", "Zoom"], ["F3  M", "Grafik / Ton"]])
 	return lines
 
 

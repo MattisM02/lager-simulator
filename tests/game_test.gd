@@ -301,6 +301,47 @@ func test_building_a_second_site_keeps_the_stars() -> void:
 	check(copy.stars == 2 and copy.site == 1, "Sterne nicht gespeichert")
 
 
+func test_whole_guide_leads_through_an_order() -> void:
+	await _start()
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 3}
+	_game.orders.assign([order])
+	var jack := _vehicle("BT")
+	check(Guide.next_step(_game).text == "BT holen", "Anfang: %s" % Guide.next_step(_game))
+	_player.enter(jack)
+	check(Guide.next_step(_game).at == Hall.EMPTY_STACK, "führt nicht zu den leeren Paletten")
+	jack.grab(Pallet.create())
+	check(Guide.next_step(_game).text == "3× Äpfel holen", "Ware: %s" % Guide.next_step(_game))
+	_player.leave()
+	_player.carry([&"aepfel", &"aepfel"])
+	check(Guide.next_step(_game).text == "Kisten auf den BT stellen", "Hände voll: %s" % Guide.next_step(_game))
+	_player.carry([])
+	for i in 3:
+		jack.load_pallet.add_crate(&"aepfel")
+	check(Guide.next_step(_game).text.begins_with("Fertig gepackt"), "Fertig: %s" % Guide.next_step(_game))
+	_player.enter(jack)
+	check(Guide.next_step(_game).text == "Auftrag #%d zu WA %d" % [order.number, order.lane + 1], "Tor: %s" % Guide.next_step(_game))
+	order.helper = 0
+	check(Guide.next_step(_game).is_empty(), "führt zu einem Auftrag des Personals")
+
+
+func test_hud_waypoint_covers_nothing() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var way := hud._waypoint
+	var jack := _vehicle("BT")
+	_player.enter(jack)
+	jack.grab(Pallet.create())
+	for turn in 24:
+		_player.rig.yaw = turn * TAU / 24.0
+		await physics_frames(3)
+		way.tick(1.0, _player, true, [hud._status, hud._orders, hud._help, hud._gauge])
+		var spot := way._sign.get_rect()
+		check(way.get_rect().encloses(spot), "Wegweiser ragt bei %d aus dem Bild: %s" % [turn, spot])
+		for other: Control in [hud._status, hud._orders, hud._help, hud._gauge]:
+			check(not other.visible or not other.get_rect().intersects(spot), "Wegweiser überdeckt %s bei %d" % [other, turn])
+
+
 func test_hud_sounds_are_clean() -> void:
 	for id: StringName in Sounds.VOICES:
 		var data := Sounds.stream(id).data
