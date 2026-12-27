@@ -890,6 +890,35 @@ func test_delivery_truck_load_survives_the_save() -> void:
 			_game.free()
 
 
+func test_hall_gate_boards_promise_the_truck_bonus() -> void:
+	await _start()
+	var boards: GateBoards = _game.get_node("GateBoards")
+	var truck := _game.truck_at(0)
+	await _frames(20)
+	check(boards._boards.size() == _game.served_lanes(), "Tafeln: %d" % boards._boards.size())
+	check(boards._labels[0].text == "Lkw füllen: Prämie", boards._labels[0].text)
+	truck.loads = 4
+	_game._lane_pay[0] = 900
+	await _frames(20)
+	check(boards._labels[0].text == "noch 2 bis +90 €", boards._labels[0].text)
+	check(boards._labels[1].text == "Lkw füllen: Prämie", "Tafeln vertauscht")
+	# Auch der längste Text bleibt beim Aufspringen auf der Tafel.
+	var font := ThemeDB.fallback_font
+	for text in ["Lkw füllen: Prämie", "noch 5 bis +12.500 €"]:
+		var label := boards._labels[0]
+		var width := (label.font if label.font else font).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x * label.pixel_size
+		check(width * 1.12 < GateBoards.SIZE.x - 0.1, "%s ragt über die Tafel: %.2f m" % [text, width])
+	_tap(KEY_TAB)
+	await _frames(120)
+	check(_game.marks._signs[0].text.ends_with("Lkw voll: +90 €"), _game.marks._signs[0].text)
+	truck.loads = Truck.CAPACITY
+	truck._leave()
+	await _frames(30)
+	check(_game.marks._signs[0].text.ends_with("Lkw unterwegs"), _game.marks._signs[0].text)
+	check(boards.describe(0)[0] == "Lkw unterwegs", "Tafel ohne Lkw: %s" % boards.describe(0)[0])
+	check(PlanMarks.load_colors(truck)[0] == Rack.FREE, "Ladung angezeigt, obwohl kein Lkw da ist")
+
+
 func test_hall_truck_leaves_full_and_comes_back() -> void:
 	await _start()
 	var truck := _game.hall.trucks[2]

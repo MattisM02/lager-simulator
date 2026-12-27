@@ -23,9 +23,9 @@ func is_green() -> bool:
 	return _truck.has_room()
 
 
-## Wie viele Felder leuchten: erst nach der Abfahrt sind sie wieder leer.
+## Wie viele Felder leuchten. Ohne Lkw am Tor keins.
 func filled() -> int:
-	return _truck.loads if _counts else 0
+	return _truck.loads if _counts and _truck.is_docked() else 0
 
 
 func _process(_delta: float) -> void:

@@ -159,6 +159,7 @@ func _ready() -> void:
 	else:
 		_greet()
 	add_child(Arrivals.new(self))
+	add_child(GateBoards.new(self))
 	player.packed.connect(_show_packed)
 	player.crate_hint = crate_hint
 	_board = ScoreBoard.new(self)
@@ -1107,11 +1108,16 @@ func _load_waiting() -> void:
 			_pay_full_truck(lane)
 
 
+## So viel bringt der Lkw an diesem Tor nach jetzigem Stand, wenn er voll abfährt.
+func full_truck_bonus(lane: int) -> int:
+	return roundi(_lane_pay[lane] * FULL_TRUCK)
+
+
 ## Prämie, sobald die letzte Palette in den Lkw rollt.
 func _pay_full_truck(lane: int) -> void:
 	if truck_at(lane).loads < Truck.CAPACITY:
 		return
-	var bonus := roundi(_lane_pay[lane] * FULL_TRUCK)
+	var bonus := full_truck_bonus(lane)
 	var own := _lane_own[lane]
 	_lane_pay[lane] = 0
 	_lane_own[lane] = false

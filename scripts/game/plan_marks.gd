@@ -72,8 +72,9 @@ func _load_bar(sign: Label3D) -> ShaderMaterial:
 
 static func load_colors(truck: Truck) -> PackedColorArray:
 	var result := PackedColorArray()
+	var there := truck.loads if truck.is_docked() else 0
 	for i in 9:
-		result.append(Rack.FREE if i >= truck.loads else EARNED if truck.loads >= Truck.CAPACITY else WAITING)
+		result.append(Rack.FREE if i >= there else EARNED if truck.loads >= Truck.CAPACITY else WAITING)
 	return result
 
 
@@ -220,6 +221,8 @@ func show_marks(amount: float, delta: float) -> void:
 	_wait = 0.25
 	for lane in _signs.size():
 		_signs[lane].visible = lane < _game.served_lanes()
+		if not _signs[lane].visible:
+			continue
 		var open := 0
 		var worth := 0
 		for order in _game.orders:
@@ -229,9 +232,13 @@ func show_marks(amount: float, delta: float) -> void:
 		_signs[lane].modulate = WAITING if open else EARNED
 		_signs[lane].text = ("WA %d: %d offen\n+%s" % [lane + 1, open, Ui.euro(worth)] if open
 				else "WA %d\n%s/min" % [lane + 1, Ui.euro(_game.report.per_minute(lane))])
-		if _signs[lane].visible:
-			_loads[lane].set_shader_parameter("fields", load_colors(_game.truck_at(lane)))
-			_loads[lane].set_shader_parameter("drop", Crew.tag_size(_signs[lane]).y / 2 + LOAD_BAR / 2)
+		var truck := _game.truck_at(lane)
+		if not truck.is_docked():
+			_signs[lane].text += "\nLkw unterwegs"
+		elif truck.loads > 0 and truck.has_room():
+			_signs[lane].text += "\nLkw voll: +%s" % Ui.euro(_game.full_truck_bonus(lane))
+		_loads[lane].set_shader_parameter("fields", load_colors(truck))
+		_loads[lane].set_shader_parameter("drop", Crew.tag_size(_signs[lane]).y / 2 + LOAD_BAR / 2)
 	var waiting := get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size()
 	_bonus_sign.visible = waiting > 0
 	_bonus_sign.text = "%d× einlagern\n+%s" % [waiting, Ui.euro(waiting * _game.storing_pay())]
