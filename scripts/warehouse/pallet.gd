@@ -6,6 +6,7 @@ const SIZE := Vector3(0.8, 0.144, 1.2)
 const MAX_CRATES := 20
 
 static var _wood_mesh: ArrayMesh
+static var _film_mesh: BoxMesh
 
 var crates: Array[StringName] = []
 ## Regalfach, in dem die Palette steht (oder null).
@@ -14,6 +15,7 @@ var rack_slot := -1
 
 var _crate_nodes: Array[MeshInstance3D] = []
 var _shape: CollisionShape3D
+var _film: MeshInstance3D
 
 
 func _init() -> void:
@@ -30,8 +32,8 @@ static func create(good := &"", count := 0) -> Pallet:
 
 static func wood_mesh() -> ArrayMesh:
 	if _wood_mesh == null:
-		var wood := Geo.material(Color(0.66, 0.49, 0.29), 0.85)
-		var dark := Geo.material(Color(0.52, 0.37, 0.21), 0.9)
+		var wood := Geo.textured("wood", Color(1.0, 0.86, 0.66), 1.3)
+		var dark := Geo.textured("wood", Color(0.8, 0.64, 0.46), 1.9)
 		var geo := Geo.new()
 		for i in 5:
 			geo.box(wood, Vector3(0.135, 0.022, 1.2), Vector3(-0.332 + i * 0.166, 0.133, 0), Vector3.ZERO, 0.004)
@@ -45,12 +47,28 @@ static func wood_mesh() -> ArrayMesh:
 	return _wood_mesh
 
 
+static func film_mesh() -> BoxMesh:
+	if _film_mesh == null:
+		var film := ShaderMaterial.new()
+		film.shader = load("res://assets/shaders/film.gdshader")
+		film.set_shader_parameter("wrinkles", load("res://assets/textures/floor_stains.jpg"))
+		_film_mesh = BoxMesh.new()
+		_film_mesh.size = Vector3(0.815, MAX_CRATES / 4 * Goods.CRATE_SIZE.y + 0.04, 1.215)
+		_film_mesh.material = film
+	return _film_mesh
+
+
 func _ready() -> void:
 	add_to_group("pallets")
 	var wood := MeshInstance3D.new()
 	wood.mesh = wood_mesh()
 	add_child(wood)
 	_shape = Geo.collider(self, SIZE, Vector3.ZERO)
+	_film = MeshInstance3D.new()
+	_film.mesh = film_mesh()
+	_film.position.y = SIZE.y + _film_mesh.size.y / 2.0 - 0.02
+	_film.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_film)
 	_refresh()
 
 
@@ -119,6 +137,8 @@ func _refresh() -> void:
 			node.position = Vector3(-0.2 if i % 2 == 0 else 0.2, SIZE.y + (i / 4) * Goods.CRATE_SIZE.y,
 					-0.3 if i % 4 < 2 else 0.3)
 		_crate_nodes[i].mesh = Goods.crate_mesh(crates[i])
+	# Volle Paletten sind gewickelt; mit der ersten Kiste ist die Folie ab.
+	_film.visible = is_full()
 	var box := _shape.shape as BoxShape3D
 	box.size = Vector3(SIZE.x, height(), SIZE.z)
 	_shape.position.y = height() / 2.0

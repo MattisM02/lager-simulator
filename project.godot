@@ -65,6 +65,10 @@ toggle_plan={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":4194306)]
 }
+cycle_quality={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":4194334)]
+}
 fork_up={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":82)]
@@ -81,5 +85,6 @@ common/physics_interpolation=true
 [rendering]
 
 renderer/rendering_method="forward_plus"
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality=4
 anti_aliasing/quality/msaa_3d=2
 anti_aliasing/quality/use_debanding=true

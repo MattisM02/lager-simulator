@@ -78,6 +78,20 @@ func _run() -> void:
 	await _shot("09_uebergang")
 	await _wait(2.0)
 	await _shot("10_planung")
+	# Leistung in 1440p je Grafikstufe, Blick quer durch die Halle.
+	_player.rig.toggle_plan()
+	_player.global_position = Vector3(6, 0, 9)
+	_player.rig.yaw = 0.9
+	_player.rig.pitch = -0.1
+	root.size = Vector2i(2560, 1440)
+	for quality in Game.Quality.size():
+		_game.set_quality(quality)
+		await _wait(1.0)
+		var frames := Engine.get_frames_drawn()
+		await _wait(1.0)
+		if quality == Game.Quality.LOW:
+			await _shot("11_grafik_niedrig")
+		print("1440p Stufe %d: %d FPS" % [quality, Engine.get_frames_drawn() - frames])
 	quit()
 
 

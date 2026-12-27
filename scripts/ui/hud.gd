@@ -50,7 +50,7 @@ func _ready() -> void:
 	_help.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
 	_help.add_theme_constant_override("outline_size", 5)
 	_help.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_anchor(_help, Control.PRESET_BOTTOM_LEFT, Rect2(16, -156, 330, 140))
+	_anchor(_help, Control.PRESET_BOTTOM_LEFT, Rect2(16, -156, 420, 140))
 	_crosshair = ColorRect.new()
 	_crosshair.color = Color(1, 1, 1, 0.75)
 	_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -105,7 +105,7 @@ func _orders_text() -> String:
 
 
 func _help_text(vehicle: Vehicle) -> String:
-	var view := "V  Ich / dritte Person\nTab  Planung von oben   ·   Mausrad  Zoom"
+	var view := "V  Ich / dritte Person\nTab  Planung von oben   ·   Mausrad  Zoom   ·   F3  Grafik"
 	if vehicle == null:
 		return "WASD  Gehen   ·   E  Benutzen\n" + view
 	var text := "WASD  Fahren   ·   Leertaste  Bremse\n"

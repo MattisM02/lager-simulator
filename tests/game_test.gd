@@ -176,6 +176,24 @@ func test_building_rules() -> void:
 	check(_game.money == 325, "Geld nach Abriss: %d" % _game.money)
 
 
+func test_quality_levels_can_be_cycled() -> void:
+	await _start()
+	var lamps := get_tree().get_nodes_in_group("lamps")
+	check(not lamps.is_empty(), "keine Lampen in der Halle")
+	for expected: bool in [true, false, true]:
+		await _hold([KEY_F3], 2)
+		check(lamps.all(func(lamp: Light3D) -> bool: return lamp.visible == expected), "Lampen passen nicht zur Grafikstufe")
+
+
+func test_film_comes_off_with_the_first_crate() -> void:
+	await _start()
+	var pallet := Pallet.create(&"aepfel", Pallet.MAX_CRATES)
+	_game.add_child(pallet)
+	check(pallet._film.visible, "volle Palette ohne Folie")
+	pallet.take_crate()
+	check(not pallet._film.visible, "Folie bleibt nach dem Anbrechen")
+
+
 func test_hall_grows() -> void:
 	await _start()
 	_game.money = 3000

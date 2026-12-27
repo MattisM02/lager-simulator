@@ -28,6 +28,7 @@ Noch nicht dabei: Speichern, Mitarbeiter, LKW-Verkehr, Controller.
 | R / F | Gabel heben (aufnehmen) / senken (absetzen) |
 | 1 2 3 | Stapler: Gabel auf Regalebene |
 | Leertaste | springen, im Fahrzeug bremsen |
+| F3 | Grafik: Hoch, Mittel, Niedrig |
 | Esc | Maus freigeben |
 
 ## Entwicklung
@@ -43,6 +44,7 @@ Ein neuer Test ist eine Methode `test_*` in `tests/<name>_test.gd` (`extends Tes
 Engine-Fehler und Warnungen machen einen Test ebenfalls rot.
 
 ## Ordner
+- `assets/textures/HERKUNFT.md` nennt Quelle und Lizenz der Texturen
 - `scenes/` Szenen, `scripts/` Spiel-Code, `assets/` Modelle, Texturen, Töne
 - `tests/` Test-Runner und Tests, `tools/` Entwickler-Werkzeuge
 - `entwuerfe/` Screenshots und Entwürfe (wird von Godot nicht importiert)

@@ -16,13 +16,16 @@ static func title(good: StringName) -> String:
 	return CATALOG[good].name
 
 
-## Schwarze Klappkiste mit Ware darin.
+## Schwarze Klappkiste mit Ware darin; ohne Namen ist sie leer.
 static func crate_mesh(good: StringName) -> ArrayMesh:
 	if _meshes.has(good):
 		return _meshes[good]
 	var black := Geo.material(Color(0.035, 0.037, 0.042), 0.5)
-	var label := Geo.material(Color(0.9, 0.9, 0.88), 0.8)
-	var fruit := Geo.material(CATALOG[good].color, 0.35)
+	var label := Geo.paper(true)
+	var color: Color = CATALOG[good].color if good else Color.BLACK
+	# Zwei Reifegrade, damit die Ware nicht wie Plastik aussieht.
+	var fruits: Array[Material] = [Geo.material(color, 0.32), Geo.material(color.lerp(Color(0.85, 0.6, 0.12), 0.28), 0.38)]
+	var stem := Geo.material(Color(0.2, 0.13, 0.05), 0.9)
 	var s := CRATE_SIZE
 	var geo := Geo.new()
 	geo.box(black, Vector3(s.x, 0.03, s.z), Vector3(0, 0.015, 0))
@@ -34,16 +37,24 @@ static func crate_mesh(good: StringName) -> ArrayMesh:
 		geo.box(black, Vector3(s.x, 0.03, 0.036), Vector3(0, s.y - 0.015, side * (s.z / 2 - 0.018)))
 		for rib: float in [-0.2, 0.0, 0.2]:
 			geo.box(black, Vector3(0.018, s.y - 0.04, 0.02), Vector3(side * (s.x / 2 - 0.008), s.y / 2, rib))
-		geo.box(label, Vector3(0.11, 0.07, 0.004), Vector3(0.06, 0.1, side * (s.z / 2 - 0.006)))
-	if good == &"gurken":
+		# Griff, Rippen und Etikett an der Stirnseite
+		geo.box(Geo.material(Color(0.01, 0.01, 0.012), 0.9), Vector3(0.12, 0.03, 0.004), Vector3(0, s.y - 0.055, side * (s.z / 2 - 0.007)))
+		for rib: float in [-0.17, -0.1, 0.1, 0.17]:
+			geo.box(black, Vector3(0.012, s.y - 0.05, 0.014), Vector3(rib, s.y / 2, side * (s.z / 2 - 0.004)))
+		geo.sheet(label, Vector2(0.12, 0.09), Vector3(0.0, 0.09, side * (s.z / 2 - 0.0065)), Vector3(0, 0 if side > 0 else 180, 0))
+	if good == &"":
+		pass
+	elif good == &"gurken":
 		for i in 7:
-			geo.cylinder(fruit, 0.026, 0.44, Vector3(-0.144 + i * 0.048, 0.18 + 0.012 * (i % 2), 0),
+			geo.cylinder(fruits[i % 2] if i % 3 else fruits[0], 0.026, 0.44, Vector3(-0.144 + i * 0.048, 0.18 + 0.012 * (i % 2), 0),
 					Vector3(90, (i % 3 - 1) * 3.0, 0), -1.0, 8)
 	else:
 		var stretch := Vector3(1, 0.92, 1.25) if good == &"zitronen" else Vector3.ONE
 		for x in 4:
 			for z in 6:
-				geo.sphere(fruit, 0.046, Vector3(-0.129 + x * 0.086, 0.175 + 0.012 * ((x + z) % 2), -0.215 + z * 0.086),
-						stretch, 8)
+				var at := Vector3(-0.129 + x * 0.086, 0.175 + 0.012 * ((x + z) % 2), -0.215 + z * 0.086)
+				geo.sphere(fruits[(x * 3 + z * 5) % 7 / 5], 0.046, at, stretch, 10)
+				if good != &"zitronen":
+					geo.box(stem, Vector3(0.004, 0.016, 0.004), at + Vector3(0.004, 0.047, 0))
 	_meshes[good] = geo.mesh()
 	return _meshes[good]

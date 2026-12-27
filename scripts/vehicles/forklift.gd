@@ -28,9 +28,9 @@ func _build() -> void:
 	load_z = -1.5
 	hum_pitch = 0.85
 
-	var yellow := Geo.material(Color(0.96, 0.62, 0.02), 0.35)
+	var yellow := Geo.paint(Color(1.0, 0.64, 0.02))
 	var dark := Geo.material(Color(0.12, 0.13, 0.15), 0.6)
-	var steel := Geo.material(Color(0.4, 0.42, 0.44), 0.35, 0.7)
+	var steel := Geo.textured("paint", Color(0.5, 0.52, 0.54), 1.2, 0.7, 0.85)
 	var screen := Geo.material(Color(1.0, 0.6, 0.05), 0.4, 0.0, 1.4)
 	var red := Geo.material(Color(0.9, 0.08, 0.05), 0.4, 0.0, 1.0)
 	var hull := Geo.new()
@@ -52,6 +52,7 @@ func _build() -> void:
 	for i in 7:
 		hull.box(dark, Vector3(0.94, 0.03, 0.05), Vector3(0, 2.11, -0.28 + i * 0.165))
 	hull.cylinder(red, 0.05, 0.1, Vector3(0.3, 2.19, 0.6))
+	_details(hull, dark, steel)
 	hull.instance(body)
 
 	_wheel = Node3D.new()
@@ -78,6 +79,11 @@ func _build() -> void:
 		inner.box(steel, Vector3(0.06, 2.15, 0.09), Vector3(x * 0.8, 1.18, -0.72), Vector3.ZERO, 0.01)
 	outer.box(steel, Vector3(0.7, 0.08, 0.08), Vector3(0, 0.2, -0.68))
 	inner.box(steel, Vector3(0.56, 0.08, 0.06), Vector3(0, 2.2, -0.72))
+	# Hubzylinder mit blanker Stange, Ketten
+	for x: float in [-0.12, 0.12]:
+		outer.cylinder(dark, 0.035, 1.5, Vector3(x, 0.95, -0.67))
+		inner.cylinder(Geo.material(Color(0.8, 0.82, 0.85), 0.12, 1.0), 0.02, 1.3, Vector3(x, 1.5, -0.67))
+		inner.box(dark, Vector3(0.03, 1.5, 0.012), Vector3(x * 0.55, 1.4, -0.76))
 	outer.instance(self, "MastOuter")
 	inner.instance(_mast)
 	var forks := Geo.new()
@@ -91,6 +97,33 @@ func _build() -> void:
 	forks.box(dark, Vector3(0.83, 0.03, 0.03), Vector3(0, 1.1, -0.81))
 	forks.instance(fork)
 	Geo.collider(self, Vector3(1.06, 1.9, 1.96), Vector3(0, 1.05, 0.2))
+
+
+func _details(hull: Geo, dark: Material, steel: Material) -> void:
+	var seam := Geo.material(Color(0.03, 0.03, 0.03), 0.9)
+	var light := Geo.material(Color(1.0, 0.95, 0.85), 0.2, 0.0, 2.5)
+	var tail := Geo.material(Color(0.9, 0.05, 0.03), 0.3, 0.0, 0.8)
+	for side: float in [-1.0, 1.0]:
+		# Scheinwerfer am Schutzdach, Rücklichter, Kotflügel, Trittstufe, Spiegel
+		hull.box(dark, Vector3(0.13, 0.1, 0.08), Vector3(side * 0.47, 1.86, -0.38), Vector3.ZERO, 0.02)
+		hull.sphere(light, 0.045, Vector3(side * 0.47, 1.86, -0.42), Vector3(1, 0.8, 0.4))
+		hull.box(tail, Vector3(0.05, 0.13, 0.01), Vector3(side * 0.42, 0.72, 1.172), Vector3.ZERO, 0.003)
+		hull.box(dark, Vector3(0.22, 0.035, 0.62), Vector3(side * 0.47, 0.57, -0.45), Vector3.ZERO, 0.015)
+		hull.box(steel, Vector3(0.16, 0.03, 0.34), Vector3(side * 0.48, 0.3, 0.1), Vector3.ZERO, 0.008)
+		hull.box(seam, Vector3(0.004, 0.42, 0.006), Vector3(side * 0.521, 0.6, 0.7))
+		hull.box(dark, Vector3(0.12, 0.08, 0.02), Vector3(side * 0.56, 1.98, -0.28), Vector3(0, side * 20, 0), 0.008)
+	for i in 7:
+		hull.box(seam, Vector3(0.5, 0.014, 0.006), Vector3(0, 0.46 + i * 0.04, 1.171))
+	# Hebel, Gurt, Lehnenpolster
+	for i in 3:
+		hull.rod(steel, 0.008, Vector3(0.36 + i * 0.05, 0.85, 0.0), Vector3(0.36 + i * 0.05, 1.0, -0.05))
+		hull.sphere(dark, 0.022, Vector3(0.36 + i * 0.05, 1.01, -0.05))
+	hull.box(Geo.material(Color(0.85, 0.12, 0.04), 0.7), Vector3(0.05, 0.42, 0.01), Vector3(-0.15, 1.14, 0.545), Vector3(10, 0, 18))
+	for i in 5:
+		hull.box(seam, Vector3(0.4, 0.008, 0.01), Vector3(0, 0.95 + i * 0.09, 0.592 - i * -0.0159 - 0.045), Vector3(10, 0, 0))
+	for side: float in [-1.0, 1.0]:
+		Geo.sign_text(body, "14", Vector3(side * 0.524, 0.68, 0.95), 0.2, Color(0.03, 0.03, 0.03), side * 90.0)
+	Geo.sign_text(body, "NORDHUB", Vector3(0, 0.765, 1.176), 0.09, Color(0.05, 0.05, 0.05))
 
 
 func _tire(at: Vector3, radius: float) -> Node3D:

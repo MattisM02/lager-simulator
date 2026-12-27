@@ -17,14 +17,21 @@ var slots: Array[Pallet] = []
 
 static func model() -> ArrayMesh:
 	if _mesh == null:
-		var blue := Geo.material(Color(0.06, 0.14, 0.42), 0.45, 0.2)
-		var steel := Geo.material(Color(0.5, 0.53, 0.56), 0.4, 0.6)
-		var yellow := Geo.material(Color(0.95, 0.72, 0.05), 0.5)
+		var blue := Geo.paint(Color(0.08, 0.2, 0.56))
+		var steel := Geo.textured("paint", Color(0.62, 0.65, 0.68), 1.2, 0.8, 0.7)
+		var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
+		var slot := Geo.material(Color(0.015, 0.02, 0.04), 0.9)
+		var orange := Geo.paint(Color(0.95, 0.35, 0.04))
 		var geo := Geo.new()
 		for x: float in [-LENGTH / 2, LENGTH / 2]:
 			for z: float in [-0.5, 0.5]:
 				geo.box(blue, Vector3(0.08, 5.6, 0.08), Vector3(x, 2.8, z), Vector3.ZERO, 0.01)
 				geo.box(yellow, Vector3(0.11, 0.45, 0.11), Vector3(x, 0.225, z), Vector3.ZERO, 0.015)
+			for z: float in [-0.5, 0.5]:
+				# Fußplatte mit Ankern und Lochreihe der Ständer
+				geo.box(steel, Vector3(0.16, 0.012, 0.14), Vector3(x, 0.006, z))
+				for hole in 26:
+					geo.box(slot, Vector3(0.022, 0.045, 0.002), Vector3(x, 0.6 + hole * 0.19, z + signf(z) * 0.0405))
 			for i in 5:
 				var y := 0.5 + i * 1.0
 				var flip := 0.5 if i % 2 == 0 else -0.5
@@ -32,6 +39,8 @@ static func model() -> ArrayMesh:
 		for level in LEVELS.slice(1):
 			for z: float in [-0.5, 0.5]:
 				geo.box(blue, Vector3(LENGTH, 0.11, 0.05), Vector3(0, level - 0.055, z), Vector3.ZERO, 0.008)
+				for end: float in [-1.0, 1.0]:
+					geo.box(orange, Vector3(0.05, 0.2, 0.07), Vector3(end * (LENGTH / 2 - 0.06), level - 0.07, z), Vector3.ZERO, 0.006)
 			for i in 6:
 				geo.box(steel, Vector3(0.05, 0.03, 1.0), Vector3(-1.2 + i * 0.48, level - 0.016, 0))
 		_mesh = geo.mesh()

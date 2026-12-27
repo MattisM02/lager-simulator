@@ -25,9 +25,9 @@ func _build() -> void:
 	load_z = 0.86
 	hum_pitch = 1.25
 
-	var yellow := Geo.material(Color(0.96, 0.62, 0.02), 0.35)
+	var yellow := Geo.paint(Color(1.0, 0.64, 0.02))
 	var dark := Geo.material(Color(0.13, 0.15, 0.18), 0.6)
-	var steel := Geo.material(Color(0.55, 0.56, 0.58), 0.35, 0.7)
+	var steel := Geo.textured("paint", Color(0.7, 0.71, 0.73), 1.5, 0.7, 0.85)
 	var red := Geo.material(Color(0.75, 0.05, 0.04), 0.45)
 	var rubber := Geo.material(Color(0.04, 0.04, 0.045), 0.9)
 	var hull := Geo.new()
@@ -42,7 +42,9 @@ func _build() -> void:
 	# Klemmbrett mit Auftragszettel
 	hull.rod(steel, 0.018, Vector3(0.27, 0.8, -0.95), Vector3(0.27, 1.12, -0.95))
 	hull.box(dark, Vector3(0.26, 0.36, 0.02), Vector3(0.27, 1.2, -0.95), Vector3(-35, 0, 0), 0.005)
-	hull.box(Geo.material(Color(0.93, 0.93, 0.9), 0.9), Vector3(0.22, 0.3, 0.006), Vector3(0.27, 1.208, -0.937), Vector3(-35, 0, 0))
+	hull.sheet(Geo.paper(false), Vector2(0.23, 0.31), Vector3(0.27, 1.21, -0.936), Vector3(-35, 0, 0))
+	hull.box(steel, Vector3(0.14, 0.03, 0.03), Vector3(0.27, 1.335, -1.02), Vector3(-35, 0, 0), 0.006)
+	_details(hull, dark, steel, rubber)
 	hull.rod(dark, 0.045, Vector3(0, 0.78, -0.8), Vector3(0, 1.0, -0.62))
 	hull.cylinder(rubber, 0.13, 0.1, Vector3(0, 0.13, -0.8), Vector3(0, 0, 90))
 	hull.instance(body)
@@ -66,6 +68,27 @@ func _build() -> void:
 	forks.box(yellow, Vector3(0.6, 0.2, 0.06), Vector3(0, 0.15, 0.2), Vector3.ZERO, 0.015)
 	forks.instance(fork)
 	Geo.collider(self, Vector3(0.78, 1.0, 1.24), Vector3(0, 0.56, -0.44))
+
+
+func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> void:
+	var seam := Geo.material(Color(0.03, 0.03, 0.03), 0.9)
+	var light := Geo.material(Color(1.0, 0.95, 0.85), 0.2, 0.0, 2.0)
+	# Haubenfugen, Lüftungsschlitze, Rammschutz, Scheinwerfer
+	for side: float in [-1.0, 1.0]:
+		hull.box(seam, Vector3(0.004, 0.36, 0.006), Vector3(side * 0.379, 0.5, -0.62))
+		for i in 6:
+			hull.box(seam, Vector3(0.006, 0.012, 0.2), Vector3(side * 0.379, 0.36 + i * 0.035, -0.82))
+		hull.cylinder(rubber, 0.06, 0.05, Vector3(side * 0.33, 0.06, -0.95), Vector3(0, 0, 90))
+		hull.sphere(light, 0.035, Vector3(side * 0.24, 0.62, -1.07), Vector3(1.3, 0.8, 0.4))
+	hull.box(rubber, Vector3(0.82, 0.09, 0.05), Vector3(0, 0.2, -1.12), Vector3.ZERO, 0.02)
+	for i in 7:
+		hull.box(rubber, Vector3(0.68, 0.012, 0.02), Vector3(0, 0.164, -0.42 + i * 0.065))
+	hull.rod(steel, 0.014, Vector3(-0.3, 0.8, -0.98), Vector3(-0.3, 1.05, -0.98))
+	hull.box(dark, Vector3(0.13, 0.19, 0.03), Vector3(-0.3, 1.12, -0.97), Vector3(-25, 0, 0), 0.01)
+	hull.box(Geo.material(Color(0.25, 0.75, 1.0), 0.3, 0.0, 0.9), Vector3(0.105, 0.14, 0.004), Vector3(-0.3, 1.127, -0.953), Vector3(-25, 0, 0))
+	for side: float in [-1.0, 1.0]:
+		Geo.sign_text(body, "71", Vector3(side * 0.383, 0.62, -0.72), 0.16, Color(0.03, 0.03, 0.03), side * 90.0)
+	Geo.sign_text(body, "NORDHUB", Vector3(0, 0.5, 0.197), 0.1, Color(0.05, 0.05, 0.05))
 
 
 func _animate(_delta: float) -> void:

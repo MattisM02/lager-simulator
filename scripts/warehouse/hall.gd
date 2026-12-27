@@ -9,6 +9,7 @@ const NORTH := -18.0
 const HEIGHT := 7.0
 const CUT := 2.4
 const EXTENSION := 10.0
+const LAMP_ENERGY := 1.7
 const MAX_SOUTH := 52.0
 const DRIVE_GATE_WIDTH := 5.0
 ## Mitte der Tore in der Nordwand: Wareneingang links, Warenausgang rechts.
@@ -71,6 +72,8 @@ func rebuild() -> void:
 	_build_columns_and_roof()
 	_build_signs()
 	_build_outside()
+	_build_lights()
+	_build_props()
 	var probe := ReflectionProbe.new()
 	probe.size = Vector3(EAST - WEST + 1, HEIGHT + 1, south - NORTH + 1)
 	probe.position = Vector3(0, HEIGHT / 2, (south + NORTH) / 2)
@@ -86,10 +89,12 @@ func _build_floor() -> void:
 	var middle := (south + NORTH) / 2
 	var body := _body(Vector3(EAST - WEST + 0.6, 0.2, length + 0.6), Vector3(0, -0.1, middle))
 	var geo := Geo.new()
-	geo.box(_concrete(), Vector3(EAST - WEST + 0.6, 0.2, length + 0.6), Vector3.ZERO)
+	geo.box(_floor_material(), Vector3(EAST - WEST + 0.6, 0.2, length + 0.6), Vector3.ZERO)
 	geo.instance(body)
 
-	var yellow := Geo.material(Color(1.0, 0.72, 0.0), 0.5)
+	var yellow := ShaderMaterial.new()
+	yellow.shader = load("res://assets/shaders/floor_paint.gdshader")
+	yellow.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 	var lines := Geo.new()
 	for column in 7:
 		_line(lines, yellow, Vector2(-21 + column * 2, -17.2), Vector2(-21 + column * 2, -11.2))
@@ -129,11 +134,11 @@ func _build_walls() -> void:
 		_body(Vector3(part, HEIGHT, 0.3), Vector3(side * (gate + part / 2), HEIGHT / 2, NORTH - 0.15))
 	_body(Vector3(DRIVE_GATE_WIDTH, HEIGHT - 4.5, 0.3), Vector3(0, (HEIGHT + 4.5) / 2, NORTH - 0.15))
 
-	var panel := Geo.material(Color(0.8, 0.81, 0.8), 0.8)
-	var plinth := Geo.material(Color(0.36, 0.39, 0.42), 0.85)
+	var panel := Geo.textured("panel", Color(0.88, 0.89, 0.88), 0.5, 0.8, 0.0, true)
+	var plinth := Geo.textured("concrete", Color(0.42, 0.45, 0.48), 0.35, 1.0, 0.0, true)
 	var glass := Geo.material(Color(0.72, 0.86, 0.97), 0.1, 0.0, 1.1)
-	var frame := Geo.material(Color(0.95, 0.72, 0.05), 0.5)
-	var door := Geo.material(Color(0.62, 0.65, 0.68), 0.5, 0.2)
+	var frame := Geo.paint(Color(1.0, 0.72, 0.03))
+	var door := Geo.textured("shutter", Color(0.95, 0.97, 1.0), 0.5, 1.0, 0.1, true)
 	var dark := Geo.material(Color(0.05, 0.05, 0.06), 0.9)
 	var low := Geo.new()
 	var high := Geo.new()
@@ -169,8 +174,8 @@ func _build_walls() -> void:
 
 
 func _build_columns_and_roof() -> void:
-	var white := Geo.material(Color(0.86, 0.86, 0.83), 0.8)
-	var foot := Geo.material(Color(0.27, 0.29, 0.31), 0.85)
+	var white := Geo.textured("concrete", Color(0.95, 0.95, 0.92), 0.3, 1.0, 0.0, true)
+	var foot := Geo.textured("concrete", Color(0.3, 0.32, 0.34), 0.5, 1.0, 0.0, true)
 	var sheet := Geo.material(Color(0.58, 0.58, 0.56), 0.75)
 	var pipe := Geo.material(Color(0.68, 0.7, 0.7), 0.4, 0.3)
 	var black_pipe := Geo.material(Color(0.09, 0.09, 0.1), 0.5)
@@ -240,8 +245,8 @@ func _build_signs() -> void:
 
 
 func _build_outside() -> void:
-	var asphalt := Geo.material(Color(0.2, 0.2, 0.21), 0.95)
-	var trailer := Geo.material(Color(0.88, 0.89, 0.9), 0.4)
+	var asphalt := Geo.textured("asphalt", Color(0.85, 0.85, 0.87), 0.25, 1.0, 0.0, true)
+	var trailer := Geo.paint(Color(0.92, 0.93, 0.94))
 	var stripe := Geo.material(Color(0.1, 0.35, 0.5), 0.4)
 	var tire := Geo.material(Color(0.04, 0.04, 0.045), 0.9)
 	var geo := Geo.new()
@@ -256,27 +261,110 @@ func _build_outside() -> void:
 	geo.instance(_content, "Outside")
 
 
-func _concrete() -> StandardMaterial3D:
-	var noise := FastNoiseLite.new()
-	noise.frequency = 0.006
-	noise.fractal_octaves = 5
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(0.4, 0.395, 0.38))
-	ramp.set_color(1, Color(0.5, 0.495, 0.475))
-	var texture := NoiseTexture2D.new()
-	texture.width = 512
-	texture.height = 512
-	texture.seamless = true
-	texture.noise = noise
-	texture.color_ramp = ramp
-	var result := StandardMaterial3D.new()
-	result.albedo_texture = texture
-	result.uv1_triplanar = true
-	result.uv1_world_triplanar = true
-	result.uv1_scale = Vector3.ONE * 0.11
-	result.roughness = 0.24
-	result.metallic_specular = 0.45
+func _floor_material() -> ShaderMaterial:
+	var result := ShaderMaterial.new()
+	result.shader = load("res://assets/shaders/floor.gdshader")
+	result.set_shader_parameter("detail_diff", load("res://assets/textures/floor_diff.jpg"))
+	result.set_shader_parameter("detail_nor", load("res://assets/textures/floor_nor.jpg"))
+	result.set_shader_parameter("detail_arm", load("res://assets/textures/floor_arm.jpg"))
+	result.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 	return result
+
+
+## Echte Flächenlichter unter den Leuchtröhren. Sie bleiben an, wenn das Dach ausblendet:
+## Das Licht im Lager sieht in jeder Ansicht gleich aus.
+func _build_lights() -> void:
+	var z := NORTH + 4.5
+	while z < south:
+		for i in 6:
+			var light := AreaLight3D.new()
+			light.area_size = Vector2(0.25, 6.2)
+			light.area_range = 11.0
+			light.area_attenuation = 1.0
+			light.light_energy = LAMP_ENERGY
+			light.light_color = Color(1.0, 0.965, 0.9)
+			light.position = Vector3(-20.0 + i * 8.0, HEIGHT - 1.36, z)
+			light.rotation_degrees.x = -90
+			light.add_to_group("lamps")
+			_content.add_child(light)
+		z += 8.0
+
+
+## Was in jedem Lager herumsteht: Leergut, Palettenstapel, Feuerlöscher, Fluchtwegschilder.
+func _build_props() -> void:
+	var red := Geo.paint(Color(0.85, 0.05, 0.03))
+	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.6)
+	var white := Geo.material(Color(0.92, 0.92, 0.9), 0.6)
+	var exit := Geo.material(Color(0.02, 0.6, 0.28), 0.4, 0.0, 1.3)
+	var bin := Geo.paint(Color(0.1, 0.3, 0.55))
+	var geo := Geo.new()
+	var high := Geo.new()
+	# Leergut-Türme und Palettenstapel an der Südwand
+	for i in 5:
+		var at := Vector3(12.6 + i * 1.7, 0, south - 0.95)
+		_mesh(Pallet.wood_mesh(), at)
+		var layers := 7 - (i * 3) % 4
+		for n in layers * 4:
+			_mesh(Goods.crate_mesh(&""), at + Vector3(-0.2 if n % 2 else 0.2,
+					Pallet.SIZE.y + (n / 4) * Goods.CRATE_SIZE.y, -0.3 if n % 4 < 2 else 0.3))
+		var height := Pallet.SIZE.y + layers * Goods.CRATE_SIZE.y
+		_body(Vector3(0.82, height, 1.22), at + Vector3.UP * height / 2)
+	for i in 3:
+		var at := Vector3(-22.8, 0, south - 1.4 - i * 1.6)
+		for n in 9 - i * 2:
+			_mesh(Pallet.wood_mesh(), at + Vector3.UP * n * Pallet.SIZE.y, 90.0 + (n * 7 % 5 - 2) * 0.8)
+		var height := (9 - i * 2) * Pallet.SIZE.y
+		_body(Vector3(1.22, height, 0.84), at + Vector3.UP * height / 2)
+	# Feuerlöscher an den Stützen
+	var z := NORTH + 9.0
+	while z < south - 1.0:
+		for side: float in [-1.0, 1.0]:
+			var at := Vector3(side * 8.0, 0, z + 0.33)
+			geo.cylinder(red, 0.075, 0.42, at + Vector3(0, 1.05, 0))
+			geo.sphere(red, 0.075, at + Vector3(0, 1.26, 0), Vector3(1, 0.6, 1))
+			geo.cylinder(dark, 0.02, 0.1, at + Vector3(0, 1.34, 0))
+			geo.rod(dark, 0.01, at + Vector3(0.02, 1.36, 0), at + Vector3(0.1, 1.05, 0.02))
+			geo.box(red, Vector3(0.28, 0.28, 0.01), at + Vector3(0, 1.85, -0.09), Vector3.ZERO, 0.003)
+			geo.box(white, Vector3(0.05, 0.16, 0.012), at + Vector3(0, 1.84, -0.088))
+			# Gelb-schwarzer Anfahrschutz
+			for stripe in 5:
+				geo.box(dark if stripe % 2 else Geo.paint(Color(1.0, 0.72, 0.03)), Vector3(0.47, 0.12, 0.47),
+						Vector3(side * 8.0, 0.56 + stripe * 0.12, z), Vector3.ZERO, 0.02)
+		z += 9.0
+	# Fluchtwegschilder über dem Tor und an den Seiten
+	high.box(exit, Vector3(0.9, 0.34, 0.05), Vector3(0, 5.0, NORTH + 0.1), Vector3.ZERO, 0.01)
+	_fade(Geo.sign_text(_content, "AUSGANG", Vector3(0, 5.0, NORTH + 0.13), 0.17, Color.WHITE))
+	for side: float in [-1.0, 1.0]:
+		high.box(exit, Vector3(0.05, 0.34, 0.9), Vector3(side * 23.9, 3.3, -4), Vector3.ZERO, 0.01)
+		_fade(Geo.sign_text(_content, "AUSGANG", Vector3(side * 23.87, 3.3, -4), 0.17, Color.WHITE, -side * 90.0))
+	# Folien-Container und Folienrollen neben dem Leerpaletten-Platz
+	var corner := Vector3(22.7, 0, -7.5)
+	geo.box(bin, Vector3(1.5, 1.0, 1.1), corner + Vector3(0, 0.62, 0), Vector3.ZERO, 0.05)
+	geo.box(dark, Vector3(1.38, 0.02, 0.98), corner + Vector3(0, 1.12, 0))
+	var bag := Geo.material(Color(0.82, 0.85, 0.88), 0.25)
+	for i in 4:
+		geo.sphere(bag, 0.33, corner + Vector3(-0.45 + i * 0.3, 1.16 + 0.07 * (i % 2), 0.15 * (i % 2 * 2 - 1)), Vector3(1, 0.75, 1.1), 14)
+	for x: float in [-0.6, 0.6]:
+		for dz: float in [-0.4, 0.4]:
+			geo.cylinder(dark, 0.07, 0.05, corner + Vector3(x, 0.07, dz), Vector3(0, 0, 90))
+	_body(Vector3(1.5, 1.3, 1.1), corner + Vector3(0, 0.65, 0))
+	# Zettel, die immer irgendwo liegen
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	for i in 26:
+		geo.sheet(Geo.paper(i % 2 == 0), Vector2(0.1, 0.15) if i % 2 else Vector2(0.12, 0.08),
+				Vector3(rng.randf_range(WEST + 1, EAST - 1), 0.009, rng.randf_range(NORTH + 1, south - 1)),
+				Vector3(-90, rng.randf_range(0, 360), 0))
+	geo.instance(_content, "Props")
+	_fade(high.instance(_content, "PropsHigh"))
+
+
+func _mesh(mesh: Mesh, at: Vector3, turn_y := 0.0) -> void:
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.position = at
+	node.rotation_degrees.y = turn_y
+	_content.add_child(node)
 
 
 func _line(geo: Geo, mat: Material, from: Vector2, to: Vector2) -> void:

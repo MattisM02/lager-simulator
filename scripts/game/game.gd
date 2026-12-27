@@ -4,6 +4,8 @@ extends Node3D
 
 signal message(text: String)
 
+enum Quality { HIGH, MEDIUM, LOW }
+
 const START_MONEY := 1500
 const ORDER_INTERVAL := 45.0
 const MAX_ORDERS := 4
@@ -19,6 +21,8 @@ var rng := RandomNumberGenerator.new()
 var _order_count := 0
 var _order_timer := ORDER_INTERVAL
 var _reserved := {}
+
+var _quality := Quality.HIGH
 
 @onready var hall: Hall = $Warehouse
 @onready var player: Player = $Player
@@ -49,6 +53,26 @@ func _process(delta: float) -> void:
 		if orders.size() < MAX_ORDERS:
 			_new_order()
 			message.emit("Neuer Auftrag #%d" % orders.back().number)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("cycle_quality"):
+		set_quality((_quality + 1) % Quality.size() as Quality)
+		message.emit("Grafik: %s" % ["Hoch", "Mittel", "Niedrig"][_quality])
+
+
+## Mittel spart indirektes Licht, Niedrig zusätzlich Spiegelungen, Kantenglättung und die
+## Flächenlichter; dafür wird das Grundlicht heller.
+func set_quality(quality: Quality) -> void:
+	_quality = quality
+	var environment := ($WorldEnvironment as WorldEnvironment).environment
+	environment.ssil_enabled = quality == Quality.HIGH
+	environment.ssr_enabled = quality != Quality.LOW
+	environment.ssao_enabled = quality != Quality.LOW
+	environment.ambient_light_energy = 1.0 if quality == Quality.LOW else 0.42
+	for lamp: Light3D in get_tree().get_nodes_in_group("lamps"):
+		lamp.visible = quality != Quality.LOW
+	get_viewport().msaa_3d = [Viewport.MSAA_4X, Viewport.MSAA_2X, Viewport.MSAA_DISABLED][quality]
 
 
 func add_rack(at: Vector3, yaw: float) -> Rack:
@@ -96,6 +120,7 @@ func extend_hall() -> bool:
 	if not pay(EXTENSION_PRICE):
 		return false
 	hall.extend_south()
+	set_quality(_quality)
 	message.emit("Halle um 10 m erweitert.")
 	return true
 

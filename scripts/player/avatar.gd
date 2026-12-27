@@ -31,6 +31,16 @@ func _ready() -> void:
 	torso.sphere(skin, 0.115, Vector3(0, 0.75, 0), Vector3(0.88, 1.12, 1), 20)
 	torso.sphere(hair, 0.12, Vector3(0, 0.785, 0.018), Vector3(0.93, 1.02, 1), 18)
 	torso.sphere(skin, 0.02, Vector3(0, 0.74, -0.115))
+	for side: float in [-1.0, 1.0]:
+		torso.sphere(skin, 0.025, Vector3(side * 0.1, 0.745, 0.005), Vector3(0.5, 1.2, 0.9))
+		torso.sphere(shoe, 0.011, Vector3(side * 0.04, 0.77, -0.108))
+		torso.box(stripe, Vector3(0.05, 0.5, 0.262), Vector3(side * 0.11, 0.33, 0), Vector3.ZERO, 0.02)
+		# Kopfhörer für die Sprachkommissionierung
+		torso.cylinder(shoe, 0.042, 0.03, Vector3(side * 0.115, 0.745, 0.005), Vector3(0, 0, 90))
+	torso.ring(shoe, 0.125, 0.008, Vector3(0, 0.76, 0.005), Vector3(90, 0, 0))
+	torso.rod(shoe, 0.005, Vector3(-0.115, 0.735, -0.01), Vector3(-0.045, 0.69, -0.115))
+	torso.box(shirt, Vector3(0.2, 0.06, 0.17), Vector3(0, 0.585, 0), Vector3.ZERO, 0.025)
+	torso.box(shoe, Vector3(0.345, 0.035, 0.215), Vector3(0, 0.085, 0), Vector3.ZERO, 0.01)
 	torso.instance(_torso)
 	for side: float in [-1.0, 1.0]:
 		var arm := _joint(_torso, Vector3(side * 0.25, 0.52, 0))
