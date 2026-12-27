@@ -87,6 +87,8 @@ var level := 1
 ## Erfahrung seit der letzten Stufe.
 var xp := 0
 var owned := {}
+## Wie lange man sich zu Fuß und mit jedem Fahrzeug schon bewegt hat, in Sekunden bis zur ausgelernten Hilfe.
+var learned := {}
 var stats := {&"shipped": 0, &"crates": 0, &"earned": 0, &"best_streak": 0,
 		&"stored": 0, &"precise": 0, &"gripped": 0, &"driven": 0, &"bought": 0,
 		&"own": 0, &"rushed": 0, &"tours": 0}
@@ -393,7 +395,7 @@ func _is_tier_due(id: StringName) -> bool:
 
 func to_save() -> Dictionary:
 	return {"level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "task": _task, "task_from": _task_from,
-		"site": site, "stars": stars, "site_earned": site_earned}
+		"site": site, "stars": stars, "site_earned": site_earned, "learned": learned.duplicate()}
 
 
 func from_save(data: Dictionary) -> void:
@@ -411,6 +413,7 @@ func from_save(data: Dictionary) -> void:
 		if UPGRADES.has(id):
 			owned[id] = clampi(data.owned[id], 0, UPGRADES[id].max)
 	stats.merge(data.get("stats", {}), true)
+	learned = data.get("learned", {}).duplicate()
 	# Ältere Spielstände kennen diesen Zähler noch nicht.
 	stats[&"bought"] = maxi(stats[&"bought"], stat(&"upgrades"))
 	_tiers.clear()

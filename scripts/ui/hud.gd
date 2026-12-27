@@ -25,6 +25,8 @@ var _gauge: Gauge
 var _help: PanelContainer
 var _help_rows: GridContainer
 var _help_shown := []
+## So lange ist man unterwegs, bis die Tastenhilfe zu einer Zeile zusammenklappt.
+const LEARN_TIME := 75.0
 var _ring: GripRing
 var _crosshair: Panel
 var _slow := 0.0
@@ -152,6 +154,10 @@ func _input(event: InputEvent) -> void:
 		var muted := not AudioServer.is_bus_mute(0)
 		AudioServer.set_bus_mute(0, muted)
 		show_message("Ton aus" if muted else "Ton an")
+	elif event.is_action_pressed("toggle_help") and _help.visible:
+		var mode := _help_mode()
+		_game.progress.learned[mode] = 0.0 if _knows_keys() else LEARN_TIME
+		_show_help(_help_lines(_game.player.vehicle))
 	elif event.is_action_pressed("toggle_guide"):
 		_game.guide_on = not _game.guide_on
 		show_message("Wegweiser an" if _game.guide_on else "Wegweiser aus")
@@ -195,6 +201,8 @@ func _process(delta: float) -> void:
 		shown = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max > 1.0).front()
 	_gauge.show_vehicle(shown)
 	_help.visible = not planning
+	if not planning and not menu and not checking:
+		_learn(delta)
 	_waypoint.tick(delta, player, _game.guide_on and not planning and not menu and not checking, [_status, _orders, _help, _gauge])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")
@@ -324,8 +332,27 @@ func _show_prompt(text: String) -> void:
 
 
 ## [Tasten, was sie tun]
+func _help_mode() -> String:
+	return _game.player.vehicle.title if _game.player.vehicle else "Fuß"
+
+
+func _knows_keys() -> bool:
+	return _game.progress.learned.get(_help_mode(), 0.0) >= LEARN_TIME
+
+
+## Zählt nur, wenn man wirklich unterwegs ist.
+func _learn(delta: float) -> void:
+	var player := _game.player
+	var pace := absf(player.vehicle.speed) if player.vehicle else player.velocity.length()
+	if pace > 0.5 and not _knows_keys():
+		var learned := _game.progress.learned
+		learned[_help_mode()] = learned.get(_help_mode(), 0.0) + delta
+
+
 func _help_lines(vehicle: Vehicle) -> Array:
 	var lines := []
+	if _knows_keys():
+		return [["F1", "Tasten zeigen"]]
 	if vehicle == null:
 		lines = [["WASD", "Gehen"], ["E", "Benutzen"]]
 	else:
@@ -340,9 +367,9 @@ func _help_lines(vehicle: Vehicle) -> Array:
 			lines.append(["LT  RT", "Zurück / Gas"])
 		else:
 			lines.append(["Mausrad", "Zoom"])
-		lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["H", "Wegweiser"]])
+		lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["H", "Wegweiser"], ["F1", "Hilfe einklappen"]])
 		return lines
-	lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["H", "Wegweiser"], ["Mausrad", "Zoom"], ["F3  M", "Grafik / Ton"]])
+	lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["H", "Wegweiser"], ["Mausrad", "Zoom"], ["F3  M", "Grafik / Ton"], ["F1", "Hilfe einklappen"]])
 	return lines
 
 
