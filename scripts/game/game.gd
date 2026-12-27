@@ -1022,7 +1022,9 @@ func to_save() -> Dictionary:
 	var vehicles := []
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		vehicles.append([vehicle.title, vehicle.global_transform, vehicle.load_pallet.crates.duplicate() if vehicle.load_pallet else null,
-				vehicle.load_pallet != null and vehicle.load_pallet.fresh])
+				vehicle.load_pallet != null and vehicle.load_pallet.fresh,
+				# Nur der große BT trägt mehr als eine.
+				vehicle.loads().slice(0, -1).map(func(pallet: Pallet) -> Array: return [pallet.crates.duplicate(), pallet.fresh])])
 	return {
 		"version": SAVE_VERSION, "time": Time.get_unix_time_from_system(), "money": money,
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
@@ -1058,14 +1060,17 @@ func from_save(data: Dictionary) -> void:
 		# Ältere Spielstände kennen die Prämie noch nicht.
 		_add_pallet(entry[1], entry[0]).fresh = entry.size() > 2 and entry[2]
 	for entry: Array in data.vehicles:
-		var kinds := {"BT": PalletJack, "Gabelstapler": Forklift, "Fahrrad": Bicycle}
+		var kinds := {"BT": PalletJack, "Großer BT": LongJack, "Gabelstapler": Forklift, "Fahrrad": Bicycle}
 		if not kinds.has(entry[0]):
 			continue
 		var vehicle: Vehicle = add_vehicle(kinds[entry[0]].new(), entry[1].origin, entry[1].basis.get_euler().y)
+		var loads: Array = entry[4] if entry.size() > 4 else []
 		if entry[2] != null:
+			loads.append([entry[2], entry.size() > 3 and entry[3]])
+		for crates: Array in loads:
 			var held := Pallet.create()
-			held.crates.assign(entry[2])
-			held.fresh = entry.size() > 3 and entry[3]
+			held.crates.assign(crates[0])
+			held.fresh = crates[1]
 			vehicle.grab(held)
 	player.carry(data.carried)
 

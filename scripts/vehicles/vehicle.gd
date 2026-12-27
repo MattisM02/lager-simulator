@@ -37,6 +37,8 @@ var has_fork := false
 var fork_max := 0.0
 ## Z-Lage der Lastmitte auf der Gabel.
 var load_z := 0.0
+## Um so viel ist die Gabel länger als für eine Palette.
+var reach := 0.0
 var hum_pitch := 1.0
 var has_motor := true
 ## Ausbauten: schnellerer Antrieb und schnellere Gabel.
@@ -210,9 +212,26 @@ func set_fork_level(index: int) -> void:
 		_fork_target = clampf(Rack.LEVELS[index] + (0.2 if load_pallet else 0.03), 0.0, fork_max)
 
 
+## Alle Paletten auf der Gabel, die äußerste zuletzt.
+func loads() -> Array[Pallet]:
+	var result: Array[Pallet] = []
+	if load_pallet:
+		result.append(load_pallet)
+	return result
+
+
+func _has_room() -> bool:
+	return load_pallet == null
+
+
+## Z-Lage, an der die zuletzt aufgenommene Palette liegt.
+func _load_z() -> float:
+	return load_z
+
+
 ## Palette, die die Gabel gerade aufnehmen könnte (oder null).
 func pallet_in_reach() -> Pallet:
-	if not has_fork or load_pallet:
+	if not has_fork or not _has_room():
 		return null
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
 		if pallet.collision_layer != 0 and _reaches(pallet.global_position, pallet.global_rotation.y):
@@ -221,7 +240,7 @@ func pallet_in_reach() -> Pallet:
 
 
 func empty_stack_in_reach() -> bool:
-	return has_fork and load_pallet == null and _reaches(Hall.EMPTY_STACK, 0.0)
+	return has_fork and _has_room() and _reaches(Hall.EMPTY_STACK, 0.0)
 
 
 ## Freies Regalfach unter der Last: {rack, index} oder leer.
@@ -261,12 +280,12 @@ func grab(pallet: Pallet) -> void:
 		pallet.reparent(fork)
 	else:
 		fork.add_child(pallet)
-		pallet.position = Vector3(0, 0, load_z)
+		pallet.position = Vector3(0, 0, _load_z())
 	# Genau auf die Gabel ziehen, Ausrichtung auf die nächste halbe Drehung.
 	var turn := PI if absf(wrapf(pallet.rotation.y, -PI, PI)) > PI / 2 else 0.0
 	pallet.rotation.y = turn + wrapf(pallet.rotation.y - turn, -PI, PI)
 	var tween := create_tween().set_parallel().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	tween.tween_property(pallet, "position", Vector3(0, 0, load_z), 0.25).set_trans(Tween.TRANS_SINE)
+	tween.tween_property(pallet, "position", Vector3(0, 0, _load_z()), 0.25).set_trans(Tween.TRANS_SINE)
 	tween.tween_property(pallet, "rotation", Vector3(0, turn, 0), 0.25).set_trans(Tween.TRANS_SINE)
 	_place_load_shape()
 	_load_shape.set_deferred("disabled", false)
@@ -347,7 +366,7 @@ func _move_fork(lift: float, delta: float) -> void:
 		_fork_target = -1.0
 	if _fork_latched:
 		return
-	if lift > 0.0 and load_pallet == null and _fork_target < 0.0:
+	if lift > 0.0 and _has_room() and _fork_target < 0.0:
 		var pallet := pallet_in_reach()
 		if pallet == null and empty_stack_in_reach():
 			pallet = Pallet.create()

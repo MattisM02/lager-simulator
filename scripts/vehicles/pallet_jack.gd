@@ -3,6 +3,8 @@ extends Vehicle
 ## BT: Niederhubwagen mit Standplattform. Gelbe Haube auf grauer Schürze vorn, dahinter der Stand
 ## mit Lehne und Schutzbügel, Gabel hinter dem Fahrer.
 
+var fork_color := Color(0.36, 0.37, 0.39)
+var number := "71"
 var _wheel: Node3D
 var _list: Label3D
 var _display: Label3D
@@ -97,13 +99,14 @@ func _build() -> void:
 	hands = [_grip(_wheel, Vector3(-0.16, 0.02, 0)), _grip(_wheel, Vector3(0.16, 0.02, 0))]
 
 	var forks := Geo.new()
+	var paint := Geo.paint(fork_color)
 	for side: float in [-0.19, 0.19]:
-		forks.box(grey, Vector3(0.16, 0.05, 1.2), Vector3(side, 0.07, 0.8), Vector3.ZERO, 0.015)
+		forks.box(paint, Vector3(0.16, 0.05, 1.2 + reach), Vector3(side, 0.07, 0.8 + reach / 2), Vector3.ZERO, 0.015)
 		# Spitze läuft flach aus und ist blank gescheuert.
 		forks.hull(steel, [Vector2(1.38, 0.047), Vector2(1.38, 0.094), Vector2(1.43, 0.09), Vector2(1.5, 0.066), Vector2(1.5, 0.05)],
-				0.158, Vector3(side, 0, 0), 0.004, 0.004)
-		forks.box(steel, Vector3(0.05, 0.003, 1.0), Vector3(side, 0.0955, 0.86))
-	forks.box(grey, Vector3(0.6, 0.2, 0.06), Vector3(0, 0.15, 0.2), Vector3.ZERO, 0.015)
+				0.158, Vector3(side, 0, reach), 0.004, 0.004)
+		forks.box(steel, Vector3(0.05, 0.003, 1.0 + reach), Vector3(side, 0.0955, 0.86 + reach / 2))
+	forks.box(paint, Vector3(0.6, 0.2, 0.06), Vector3(0, 0.15, 0.2), Vector3.ZERO, 0.015)
 	forks.instance(fork)
 	Geo.collider(self, Vector3(0.78, 1.0, 1.24), Vector3(0, 0.56, -0.44))
 
@@ -121,11 +124,11 @@ func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> v
 			hull.box(seam, Vector3(0.006, 0.012, 0.2), Vector3(side * 0.379, 0.4 + i * 0.026, -0.82))
 		hull.cylinder(rubber, 0.06, 0.05, Vector3(side * 0.33, 0.06, -0.95), Vector3(0, 0, 90))
 		# Lastrollen unter den Gabeln: Sie bleiben am Boden, wenn die Gabel steigt.
-		for z: float in [1.12, 1.2]:
+		for z: float in [1.12 + reach, 1.2 + reach]:
 			hull.cylinder(roller, 0.035, 0.1, Vector3(side * 0.19, 0.035, z), Vector3(0, 0, 90), -1.0, 20)
 			hull.cylinder(steel, 0.012, 0.13, Vector3(side * 0.19, 0.035, z), Vector3(0, 0, 90))
 		for x: float in [-0.058, 0.058]:
-			hull.box(dark, Vector3(0.01, 0.03, 0.12), Vector3(side * 0.19 + x, 0.035, 1.16))
+			hull.box(dark, Vector3(0.01, 0.03, 0.12), Vector3(side * 0.19 + x, 0.035, 1.16 + reach))
 		# Warnstreifen an der Trittkante, Rücklichter
 		for i in 6:
 			hull.box(warning if i % 2 == 0 else seam, Vector3(0.006, 0.035, 0.077), Vector3(side * 0.381, 0.125, -0.41 + i * 0.077))
@@ -143,7 +146,7 @@ func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> v
 	hull.box(dark, Vector3(0.13, 0.19, 0.03), Vector3(-0.3, 1.12, -0.97), Vector3(-25, 0, 0), 0.01)
 	hull.box(Geo.material(Color(0.02, 0.09, 0.14), 0.25, 0.0, 0.6), Vector3(0.105, 0.14, 0.004), Vector3(-0.3, 1.127, -0.953), Vector3(-25, 0, 0))
 	for side: float in [-1.0, 1.0]:
-		Geo.sign_text(body, "71", Vector3(side * 0.383, 0.62, -0.72), 0.16, Color(0.03, 0.03, 0.03), side * 90.0)
+		Geo.sign_text(body, number, Vector3(side * 0.383, 0.62, -0.72), 0.16, Color(0.03, 0.03, 0.03), side * 90.0)
 	Geo.sign_text(body, "NORDHUB", Vector3(0, 0.5, 0.197), 0.1, Color(0.85, 0.86, 0.87))
 	Geo.sign_text(body, "max. 2.000 kg", Vector3(0, 0.4, 0.197), 0.045, Color(0.85, 0.86, 0.87))
 

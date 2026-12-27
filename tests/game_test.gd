@@ -258,6 +258,76 @@ func test_plan_mode_moves_camera_not_player() -> void:
 	check(_player.rig.plan_focus.distance_to(focus) > 1.0, "Planung lässt sich nicht verschieben")
 
 
+func test_delivery_long_jack_carries_three_pallets() -> void:
+	await _start()
+	var jack: LongJack = _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)
+	var goods: Array[StringName] = [&"aepfel", &"gurken", &"zitronen"]
+	var stood: Array[Pallet] = []
+	for i in 3:
+		var pallet := _game._add_pallet([goods[i], goods[i]], Transform3D(Basis.IDENTITY, Vector3(16, 0, 4 + jack.load_z + 1.22 * i)))
+		pallet.fresh = true
+		stood.append(pallet)
+	_player.enter(jack)
+	for i in 3:
+		check(_player.prompt().begins_with("R  Aufnehmen"), "Kein Angebot: %s" % _player.prompt())
+		await _hold([KEY_R], 12)
+		await physics_frames(20)
+		check(jack.loads().size() == i + 1, "Nach %d-mal R liegen %d Paletten auf" % [i + 1, jack.loads().size()])
+	check(jack.pallet_in_reach() == null and _player.prompt() == "F  Alle 3 Paletten absetzen", "Voll: %s" % _player.prompt())
+	for i in 3:
+		check(absf(jack.loads()[i].position.z - jack.load_z - 1.22 * i) < 0.02, "Palette %d liegt falsch" % i)
+	# Speichern behält alle drei.
+	var saved: Array = _game.to_save().vehicles.filter(func(entry: Array) -> bool: return entry[0] == "Großer BT")[0]
+	check(saved[4].size() == 2 and saved[4][0][0].size() == 2 and saved[4][0][1], "Spielstand: %s" % [saved])
+	# Zwei gehen einzeln ins Regal, die äußerste zuerst.
+	var rack: Rack = _racks()[0]
+	for index in 3:
+		if rack.slots[index]:
+			rack.slots[index].queue_free()
+			rack.slots[index] = null
+	await _frames(2)
+	var free := [0, 1]
+	var outer := jack.loads()[2]
+	for i in 2:
+		var slot := rack.slot_transform(free[i]).origin
+		_put(jack, Vector3(slot.x, 0, slot.z - jack.load_z - jack.reach), 0.0)
+		await physics_frames(3)
+		check(_player.prompt().begins_with("F  Ins Regalfach"), "Am Regal: %s" % _player.prompt())
+		await _hold([KEY_F], 10)
+		await physics_frames(30)
+		check(jack.loads().size() == 2 - i, "Es liegen noch %d auf" % jack.loads().size())
+		check(rack.slots[free[i]] and rack.slots[free[i]].global_position.distance_to(slot) < 0.05, "Palette kommt nicht im Fach an")
+	check(rack.slots[free[0]] == outer and not outer.fresh, "Falsche Palette zuerst oder keine Prämie")
+	# Der Rest geht auf den Boden.
+	_put(jack, Vector3(16, 0, 4), 0.0)
+	await _hold([KEY_F], 60)
+	check(jack.loads().is_empty() and jack._load_shape.disabled, "Gabel nicht leer")
+	await physics_frames(3)
+	await _hold([KEY_R], 12)
+	check(jack.loads().size() == 1, "Nimmt nicht wieder auf")
+
+
+func test_delivery_long_jack_sets_down_all_and_loads_its_save() -> void:
+	await _start()
+	var jack: LongJack = _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)
+	for i in 3:
+		jack.grab(Pallet.create())
+		jack.load_pallet.add_crate(&"aepfel")
+	await physics_frames(20)
+	var data := _game.to_save()
+	_player.enter(jack)
+	await _hold([KEY_F], 60)
+	var down := _pallets().filter(func(p: Pallet) -> bool: return p.crates.size() == 1 and p.rack == null and absf(p.global_position.x - 16) < 0.1)
+	check(jack.loads().is_empty() and down.size() == 3, "Abgesetzt: %d" % down.size())
+	var other: Game = load("res://scenes/main.tscn").instantiate()
+	other._saved = data
+	add_child(other)
+	await physics_frames(5)
+	var again := other.find_children("*", "LongJack", true, false)
+	check(again.size() == 1 and (again[0] as LongJack).loads().size() == 3, "Nach dem Laden fehlt Ladung")
+	other.free()
+
+
 func test_forklift_stores_delivery_in_top_level() -> void:
 	await _start()
 	var lift := _vehicle("Gabelstapler")
@@ -740,7 +810,7 @@ func test_plan_orders_can_be_taken_back() -> void:
 	check(not _game.take_back(&"aepfel"), "Ohne Bestellung gibt es Geld zurück")
 	check(_game.order_goods(&"aepfel") and _game.order_goods(&"aepfel"), "Bestellung abgelehnt")
 	await _frames(20)
-	check("Zurück" in _texts(tile) and "+ 40" in _texts(tile), "Kachel sagt nichts: %s" % _texts(tile))
+	check("Rechtsklick" in _texts(tile) and "+ 40" in _texts(tile), "Kachel sagt nichts: %s" % _texts(tile))
 	var font := tile._sub.get_theme_font("font")
 	check(font.get_string_size(tile._sub.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tile._sub.get_theme_font_size("font_size")).x <= tile._sub.size.x, "Text zu breit")
 	check(tile.get_global_rect() == place, "Kachel springt")
@@ -2106,9 +2176,9 @@ func test_plan_vehicle_comes_in_a_crate() -> void:
 	await _start()
 	var planner: Planner = _game.get_node("Planner")
 	_game.money = 100000
-	for item: StringName in [&"bt", &"stapler"]:
+	for item: StringName in [&"bt", &"stapler", &"langer_bt"]:
 		var before := get_tree().get_nodes_in_group("vehicles")
-		check(planner.place(item, Vector3(14, 0, 3 if item == &"bt" else -3), 0.7), "%s lässt sich nicht kaufen" % item)
+		check(planner.place(item, Vector3(14, 0, {&"bt": 3, &"stapler": -3, &"langer_bt": 8}[item]), 0.7), "%s lässt sich nicht kaufen" % item)
 		var fresh: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(each: Node) -> bool: return each not in before)[0]
 		check(not fresh.visible and _game.has_node("ShippingCrate"), "%s kommt ohne Kiste" % item)
 		await physics_frames(130)

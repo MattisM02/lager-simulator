@@ -18,6 +18,7 @@ Spielbarer Prototyp mit einem kompletten Ablauf:
 
 Rundherum:
 - Ausbauten im Laden (U), Lagerstufen, Ziele, Meilensteine und endlose Aufgaben
+- Großer BT: fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware
 - Personal, das Aufträge allein packt, und Verdienst auch in Abwesenheit
 - Umzug an fünf Standorte mit eigener Kulisse; Sterne erhöhen den Erlös dauerhaft
 - Spielstand speichert sich selbst, Lkw- und Straßenverkehr, Gamepad

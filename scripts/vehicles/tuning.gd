@@ -58,14 +58,14 @@ static func fit(vehicle: Vehicle, motor: int, lift: int) -> void:
 			if heavy:
 				fork.box(line, Vector3(0.006, 0.014, 1.0), Vector3(side * 0.268, 0.062, -1.38))
 			else:
-				fork.box(line, Vector3(0.006, 0.014, 1.1), Vector3(side * 0.273, 0.072, 0.83))
+				fork.box(line, Vector3(0.006, 0.014, 1.1 + vehicle.reach), Vector3(side * 0.273, 0.072, 0.83 + vehicle.reach / 2))
 	if lift >= 6:
 		for side: float in [-1.0, 1.0]:
 			if heavy:
 				fork.box(gold, Vector3(0.112, 0.004, 1.08), Vector3(side * 0.21, 0.085, -1.44))
 				fork.box(gold, Vector3(0.112, 0.46, 0.004), Vector3(side * 0.21, 0.33, -0.877))
 			else:
-				fork.box(gold, Vector3(0.155, 0.004, 1.12), Vector3(side * 0.19, 0.098, 0.8))
+				fork.box(gold, Vector3(0.155, 0.004, 1.12 + vehicle.reach), Vector3(side * 0.19, 0.098, 0.8 + vehicle.reach / 2))
 	if motor >= 1 or lift >= 2:
 		_add(vehicle, body, vehicle.body)
 	if lift >= (4 if heavy else 2):
@@ -87,7 +87,7 @@ static func _stripes(geo: Geo, heavy: bool) -> void:
 			geo.box(blue, Vector3(0.13, 0.006, 0.36), Vector3(side * 0.16, 0.972, 0.74), Vector3(-2.4, 0, 0))
 			geo.box(white, Vector3(0.02, 0.006, 0.36), Vector3(side * 0.255, 0.972, 0.74), Vector3(-2.4, 0, 0))
 		else:
-			geo.box(blue, Vector3(0.006, 0.035, 0.38), Vector3(side * 0.382, 0.315, -0.76))
+			geo.box(blue, Vector3(0.006, 0.035, 0.38), Vector3(side * 0.382, 0.76, -0.76))
 			geo.box(blue, Vector3(0.05, 0.62, 0.006), Vector3(side * 0.325, 0.45, 0.197))
 			geo.box(white, Vector3(0.012, 0.62, 0.006), Vector3(side * 0.288, 0.45, 0.197))
 
@@ -95,7 +95,7 @@ static func _stripes(geo: Geo, heavy: bool) -> void:
 static func _chrome(geo: Geo, vehicle: Vehicle, heavy: bool) -> void:
 	var chrome := Geo.material(Color(0.88, 0.9, 0.93), 0.1, 1.0)
 	if not heavy:
-		geo.box(chrome, Vector3(0.68, 0.035, 0.012), Vector3(0, 0.17, -1.124), Vector3.ZERO, 0.004)
+		geo.box(chrome, Vector3(0.68, 0.035, 0.012), Vector3(0, 0.17, -1.134), Vector3.ZERO, 0.004)
 		for side: float in [-1.0, 1.0]:
 			geo.box(chrome, Vector3(0.012, 0.035, 0.56), Vector3(side * 0.403, 0.17, -0.75), Vector3.ZERO, 0.004)
 			geo.rod(chrome, 0.016, Vector3(side * 0.36, 0.84, 0.15), Vector3(side * 0.36, 0.1, 0.205))
