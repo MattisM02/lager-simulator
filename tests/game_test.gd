@@ -2632,6 +2632,35 @@ func test_hud_orders_fit_their_panel() -> void:
 			"Aufträge zu hoch: bis %d" % hud._orders.get_global_rect().end.y)
 
 
+func test_hud_orders_are_single_lines_while_planning() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	while _game.orders.size() < 9:
+		_game.orders.append(Order.random(_game.orders.size() + 1, _game.rng))
+	for order: Order in _game.orders:
+		order.number += 90
+		for good: StringName in Goods.CATALOG:
+			order.lines[good] = 12
+	_game.orders[1].work = 0.5
+	await _frames(12)
+	var tall := hud._orders.cards()[0].size.y
+	_tap(KEY_TAB)
+	await _frames(12)
+	var cards := hud._orders.cards()
+	check(cards.size() == 9, "nur %d von 9 Aufträgen zu sehen" % cards.size())
+	check(cards[0].size.y < tall * 0.5, "Zeile zu hoch: %d statt %d" % [cards[0].size.y, tall])
+	_check_fits(hud._orders)
+	check(is_equal_approx(hud._orders.size.x, OrderCards.WIDTH), "Zeilen zu breit: %d" % hud._orders.size.x)
+	check(not cards[0]._number.visible and cards[0]._payout.visible, "zu lange Zeile lässt die Nummer nicht weg")
+	for good: StringName in Goods.CATALOG:
+		_game.orders[0].lines[good] = 5
+	await _frames(12)
+	check(cards[0]._number.visible, "größter echter Auftrag ohne Nummer")
+	_tap(KEY_TAB)
+	await _frames(120)
+	check(is_equal_approx(hud._orders.cards()[0].size.y, tall), "Karte bleibt nach der Planung klein")
+
+
 func test_hud_many_orders_end_in_a_count() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")

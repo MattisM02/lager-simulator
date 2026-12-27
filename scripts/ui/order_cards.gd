@@ -1,7 +1,8 @@
 class_name OrderCards
 extends VBoxContainer
 ## Rechts oben: die offenen Aufträge als Karten, die ältesten zuerst. Passen nicht alle
-## untereinander, zählt die letzte Zeile den Rest.
+## untereinander, zählt die letzte Zeile den Rest. In der Planung ist jeder Auftrag nur eine Zeile,
+## damit die Halle dahinter frei bleibt.
 
 const WIDTH := 284.0
 ## So viel bleibt unten für Tacho und Werkzeugleiste frei.
@@ -17,6 +18,12 @@ class Card extends PanelContainer:
 	var _lane: Label
 	var _payout: Label
 	var _cells: Array[HBoxContainer] = []
+	var _grid: GridContainer
+	## Die Waren in der einzeiligen Karte: nur Bild und Anzahl.
+	var _minis: Array[HBoxContainer] = []
+	var _slim := false
+	var _top: HBoxContainer
+	var _chip: StyleBoxFlat
 	var _work_row: HBoxContainer
 	var _worker: Label
 	var _work: Meter
@@ -26,15 +33,23 @@ class Card extends PanelContainer:
 		mouse_filter = MOUSE_FILTER_IGNORE
 		var lines := Ui.column(self, 6)
 		var top := Ui.row(lines)
+		_top = top
 		_number = Ui.label(top, Ui.BODY, Ui.ACCENT, Ui.BOLD)
 		_lane = Ui.label(top, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 		var chip := Ui.box(Ui.RAISED, 5, 0, Ui.EDGE)
 		chip.content_margin_left = 7
 		chip.content_margin_right = 7
 		_lane.add_theme_stylebox_override("normal", chip)
+		_chip = chip
+		for i in Goods.CATALOG.size():
+			var mini := Ui.row(top, 1)
+			mini.add_child(_picture(18))
+			Ui.label(mini, Ui.SMALL, Ui.TEXT, Ui.BOLD)
+			_minis.append(mini)
 		Ui.spring(top)
 		_payout = Ui.label(top, Ui.BODY, Ui.MONEY, Ui.BOLD)
 		var grid := GridContainer.new()
+		_grid = grid
 		grid.columns = 2
 		grid.add_theme_constant_override("h_separation", 8)
 		grid.add_theme_constant_override("v_separation", 3)
@@ -43,18 +58,7 @@ class Card extends PanelContainer:
 		for i in Goods.CATALOG.size():
 			var cell := Ui.row(grid, 5)
 			cell.custom_minimum_size.x = (WIDTH - 28.0) / 2
-			var picture := TextureRect.new()
-			picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-			picture.custom_minimum_size = Vector2(22, 22)
-			picture.mouse_filter = MOUSE_FILTER_IGNORE
-			cell.add_child(picture)
-			# Derselbe Farbstreifen wie auf den Kisten
-			var stripe := ColorRect.new()
-			stripe.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
-			stripe.offset_top = -3
-			stripe.mouse_filter = MOUSE_FILTER_IGNORE
-			picture.add_child(stripe)
+			cell.add_child(_picture(22))
 			var text := Ui.label(cell, Ui.SMALL)
 			text.size_flags_horizontal = SIZE_EXPAND_FILL
 			text.clip_text = true
@@ -64,24 +68,55 @@ class Card extends PanelContainer:
 		_work = Meter.new(5, Ui.MONEY)
 		_work_row.add_child(_work)
 
-	func show_order(order: Order, payout: int, pictures: Dictionary, own := {}) -> void:
+	func _picture(side: float) -> TextureRect:
+		var picture := TextureRect.new()
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.custom_minimum_size = Vector2(side, side)
+		picture.mouse_filter = MOUSE_FILTER_IGNORE
+		# Derselbe Farbstreifen wie auf den Kisten
+		var stripe := ColorRect.new()
+		stripe.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+		stripe.offset_top = -3
+		stripe.mouse_filter = MOUSE_FILTER_IGNORE
+		picture.add_child(stripe)
+		return picture
+
+	func show_order(order: Order, payout: int, pictures: Dictionary, own := {}, slim := false) -> void:
 		var mine: bool = own.get("order") == order
 		var rush := order.rush > 0.0
-		if mine != _mine or rush != _rush:
+		if mine != _mine or rush != _rush or slim != _slim:
+			_slim = slim
 			_mine = mine
 			_rush = rush
 			var style := Ui.glass(10, Color(Ui.ACCENT, 0.7)) if mine or rush else Ui.glass(10)
 			if rush:
 				style.bg_color = Color(0.2, 0.125, 0.01, 0.92)
+			# Vier Waren mit zweistelligen Mengen müssen in die eine Zeile passen.
+			_top.add_theme_constant_override("separation", 5 if slim else 8)
+			_chip.content_margin_left = 3 if slim else 7
+			_chip.content_margin_right = _chip.content_margin_left
+			if slim:
+				style.content_margin_left = 8
+				style.content_margin_right = 8
+				style.content_margin_top = 4
+				style.content_margin_bottom = 4
 			add_theme_stylebox_override("panel", style)
 			_work.color = Ui.ACCENT if rush else Ui.MONEY
 			_worker.add_theme_color_override("font_color", Ui.ACCENT if rush else Ui.MUTED)
 		number = order.number
 		_number.text = "#%d" % order.number
-		_lane.text = "WA 3 EXPRESS" if order.is_express() else "WA %d" % (order.lane + 1)
+		_lane.text = "WA 3 EXPRESS" if order.is_express() and not slim else "WA %d" % (order.lane + 1)
 		_lane.add_theme_color_override("font_color", Ui.ACCENT if order.is_express() else Ui.TEXT)
 		_payout.text = "+" + Ui.euro(payout)
 		var goods := order.lines.keys()
+		_grid.visible = not slim
+		for i in _minis.size():
+			_minis[i].visible = slim and i < goods.size()
+			if _minis[i].visible:
+				(_minis[i].get_child(0) as TextureRect).texture = pictures[goods[i]]
+				(_minis[i].get_child(0).get_child(0) as ColorRect).color = Goods.mark(goods[i])
+				(_minis[i].get_child(1) as Label).text = str(order.lines[goods[i]])
 		for i in _cells.size():
 			_cells[i].visible = i < goods.size()
 			if i < goods.size():
@@ -95,6 +130,11 @@ class Card extends PanelContainer:
 				text.text = "%d/%d %s" % [have, wanted, Goods.title(goods[i])] if mine else "%d× %s" % [wanted, Goods.title(goods[i])]
 				text.add_theme_color_override("font_color", Ui.TEXT if have < wanted else Ui.MONEY if have == wanted else Ui.BAD)
 		_work_row.visible = order.work > 0.0 or rush
+		_worker.visible = rush or not slim
+		# Hohe Nummern und Beträge: Tor, Ware und Lohn sind wichtiger als die Auftragsnummer.
+		_number.visible = true
+		if slim and get_combined_minimum_size().x > WIDTH:
+			_number.visible = false
 		var who := Crew.NAMES[order.helper % Crew.NAMES.size()] if order.helper >= 0 else "Personal"
 		_worker.text = ("%s packt" % who).to_upper()
 
@@ -149,12 +189,13 @@ func refresh() -> void:
 		orders.push_front(hurried)
 	var room := get_viewport_rect().size.y - Ui.MARGIN - below
 	var own := Guide.own_work(_game)
-	var now := [room, own.order.number if own else -1, own.get("have")]
+	var slim := _game.player.rig.is_plan()
+	var now := [slim, room, own.order.number if own else -1, own.get("have")]
 	for order in orders:
 		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.helper])
 	if now != _shown:
 		_shown = now
-		_lay_out(orders, room, own)
+		_lay_out(orders, room, own, slim)
 	for card in _cards:
 		if card.visible:
 			for order in orders:
@@ -162,7 +203,8 @@ func refresh() -> void:
 					card.show_work(order)
 
 
-func _lay_out(orders: Array[Order], room: float, own: Dictionary) -> void:
+func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool) -> void:
+	add_theme_constant_override("separation", 3 if slim else 6)
 	_count.text = "%d offen" % orders.size() if orders.size() > 0 else "alles verladen"
 	var gap := get_theme_constant("separation")
 	var left := room - (get_child(0) as Control).get_combined_minimum_size().y
@@ -175,7 +217,7 @@ func _lay_out(orders: Array[Order], room: float, own: Dictionary) -> void:
 			move_child(_more, -1)
 		var card := _cards[i]
 		card.visible = true
-		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own)
+		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own, slim)
 		var need := card.get_combined_minimum_size().y + gap
 		if need + (footer if i < orders.size() - 1 else 0.0) > left:
 			break
