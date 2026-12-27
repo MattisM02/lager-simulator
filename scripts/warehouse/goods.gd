@@ -8,6 +8,7 @@ const CATALOG := {
 	&"zitronen": {"name": "Zitronen", "color": Color(0.92, 0.72, 0.06), "ripe": Color(0.8, 0.76, 0.16), "buy": 7, "sell": 16},
 }
 const CRATE_SIZE := Vector3(0.39, 0.24, 0.59)
+const PLASTIC := Color(0.035, 0.037, 0.042)
 
 static var _meshes := {}
 static var _black: StandardMaterial3D
@@ -59,28 +60,33 @@ static func crate_mesh(good: StringName) -> ArrayMesh:
 	return _meshes[good]
 
 
-## Dieselbe Kiste für die Ferne: gleiche Maße und Farben, ein Bruchteil der Dreiecke.
-static func far_crate_mesh(good: StringName) -> ArrayMesh:
+## Kistenkörper für die Ferne: gleiche Maße und Farben, ein Bruchteil der Dreiecke.
+static func far_crate_mesh() -> ArrayMesh:
+	if not _meshes.has("fern"):
+		var black := _plastic()
+		var s := CRATE_SIZE
+		var geo := Geo.new()
+		for side: float in [-1.0, 1.0]:
+			geo.box(black, Vector3(0.03, s.y, s.z), Vector3(side * (s.x / 2 - 0.015), s.y / 2, 0))
+			geo.box(black, Vector3(s.x, s.y, 0.03), Vector3(0, s.y / 2, side * (s.z / 2 - 0.015)))
+		_meshes["fern"] = geo.mesh()
+	return _meshes["fern"]
+
+
+## Nur die Ware einer Kiste, für die Ferne.
+static func far_fruit_mesh(good: StringName) -> ArrayMesh:
 	var key := "fern_" + good
-	if _meshes.has(key):
-		return _meshes[key]
-	var black := _plastic()
-	var s := CRATE_SIZE
-	var geo := Geo.new()
-	for side: float in [-1.0, 1.0]:
-		geo.box(black, Vector3(0.03, s.y, s.z), Vector3(side * (s.x / 2 - 0.015), s.y / 2, 0))
-		geo.box(black, Vector3(s.x, s.y, 0.03), Vector3(0, s.y / 2, side * (s.z / 2 - 0.015)))
-		geo.sheet(Geo.paper(true), Vector2(0.12, 0.09), Vector3(0, 0.09, side * (s.z / 2 + 0.002)), Vector3(0, 0 if side > 0 else 180, 0))
-	if good == &"gurken":
+	if not _meshes.has(key):
 		var fruit := _fruit_material(good)
-		for i in 7:
-			geo.cylinder(fruit, 0.026, 0.44, Vector3(-0.144 + i * 0.048, 0.186, 0), Vector3(90, 0, 0), -1.0, 4)
-	elif good:
-		var fruit := _fruit_material(good)
-		for x in 4:
-			for z in 6:
-				geo.sphere(fruit, 0.046, Vector3(-0.129 + x * 0.086, 0.181, -0.215 + z * 0.086), Vector3.ONE, 5)
-	_meshes[key] = geo.mesh()
+		var geo := Geo.new()
+		if good == &"gurken":
+			for i in 7:
+				geo.cylinder(fruit, 0.026, 0.44, Vector3(-0.144 + i * 0.048, 0.186, 0), Vector3(90, 0, 0), -1.0, 4)
+		else:
+			for x in 4:
+				for z in 6:
+					geo.sphere(fruit, 0.046, Vector3(-0.129 + x * 0.086, 0.181, -0.215 + z * 0.086), Vector3.ONE, 5)
+		_meshes[key] = geo.mesh()
 	return _meshes[key]
 
 
@@ -88,7 +94,7 @@ static func far_crate_mesh(good: StringName) -> ArrayMesh:
 static func _plastic() -> StandardMaterial3D:
 	if _black == null:
 		_black = StandardMaterial3D.new()
-		_black.albedo_color = Color(0.035, 0.037, 0.042)
+		_black.albedo_color = PLASTIC
 		_black.roughness = 0.5
 		_black.vertex_color_use_as_albedo = true
 	return _black

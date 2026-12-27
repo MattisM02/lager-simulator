@@ -236,9 +236,11 @@ func test_pallet_draws_every_crate() -> void:
 	check(pallet.drawn_crates() == 5, "5 Kisten erwartet, %d gezeichnet" % pallet.drawn_crates())
 	pallet.add_crate(&"gurken")
 	check(pallet.drawn_crates() == 6, "6 Kisten erwartet, %d gezeichnet" % pallet.drawn_crates())
+	check(pallet._far_crates.mesh == Pallet.far_stack_mesh(pallet._variant, 6), "6 Kisten in der Ferne erwartet")
 	for i in 6:
 		pallet.take_crate()
 	check(pallet.drawn_crates() == 0, "0 Kisten erwartet, %d gezeichnet" % pallet.drawn_crates())
+	check(not pallet._far_crates.visible and not pallet._shadow.visible, "leere Palette: in der Ferne oder im Schatten noch Kisten")
 
 
 func test_hall_grows() -> void:
