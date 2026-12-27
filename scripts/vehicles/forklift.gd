@@ -29,6 +29,7 @@ func _build() -> void:
 	coasting = 1.3
 	wheelbase = 1.3
 	axle_z = -0.45
+	tracks = [Vector3(-0.47, -0.45, 0.15), Vector3(0.47, -0.45, 0.15), Vector3(-0.45, 0.85, 0.11), Vector3(0.45, 0.85, 0.11)]
 	shades = [Rect2(-1.0, -1.25, 2.0, 3.2), Rect2(-0.76, -0.88, 0.58, 0.86), Rect2(0.18, -0.88, 0.58, 0.86), Rect2(-0.73, 0.47, 0.56, 0.76), Rect2(0.17, 0.47, 0.56, 0.76)]
 	max_steer = deg_to_rad(70.0)
 	steer_speed = deg_to_rad(125.0)

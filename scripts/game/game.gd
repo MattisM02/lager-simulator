@@ -111,6 +111,7 @@ func _ready() -> void:
 	marks = PlanMarks.new(self)
 	add_child(marks)
 	add_child(_rush_sign)
+	add_child(SkidMarks.new())
 	add_child(Traffic.new())
 	add_child(Pad.new($Player))
 	add_child(Crew.new())
@@ -748,7 +749,7 @@ func _reward_storing(pallet: Pallet) -> void:
 	_rise_text(("Punktlandung!\n+%s" if precise else "Eingelagert\n+%s") % Ui.euro(amount),
 			pallet.global_position + Vector3.UP * (pallet.height() + 0.25), 0.12, Color(1.0, 0.8, 0.25) if precise else Color(0.98, 0.98, 0.95), 0.5)
 	if precise:
-		Pad.rumble(0.7, 0.16)
+		Pad.rumble.call_deferred(0.7, 0.16)
 	progress.stats[&"stored"] += 1
 	progress.stats[&"precise"] += int(precise)
 	stored.emit(precise)
@@ -771,6 +772,11 @@ func _reward_grip(order: Order, pallet: Pallet) -> int:
 
 
 func _on_pallet_dropped(pallet: Pallet) -> void:
+	# Schwere Paletten wirbeln Staub auf und sind am Gamepad zu spüren.
+	var weight := pallet.crates.size() / 20.0
+	if pallet.rack == null:
+		Dust.puff(self, pallet.global_position, Vector2(1.25, 1.65), pallet.global_rotation.y, 0.4 + 0.4 * weight)
+	Pad.rumble(0.25 + 0.35 * weight, 0.1)
 	if pallet.rack and pallet.fresh:
 		_reward_storing(pallet)
 	var at := Vector2(pallet.global_position.x, pallet.global_position.z)

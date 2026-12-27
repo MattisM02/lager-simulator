@@ -22,6 +22,7 @@ func _build() -> void:
 	wheelbase = 1.08
 	shades = [Rect2(-0.15, 0.13, 0.3, 0.74), Rect2(-0.15, -0.95, 0.3, 0.74), Rect2(-0.4, -0.95, 0.8, 1.9)]
 	axle_z = 0.5
+	tracks = [Vector3(0, 0.5, 0.032)]
 	max_steer = deg_to_rad(48.0)
 	steer_speed = deg_to_rad(130.0)
 	grip = 4.6

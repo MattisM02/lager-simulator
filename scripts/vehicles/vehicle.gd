@@ -54,6 +54,9 @@ signal pallet_dropped(pallet: Pallet)
 ## Neigt sich beim Beschleunigen und in Kurven.
 ## Kontaktschatten auf dem Boden (x/z), weich auslaufend.
 var shades: Array[Rect2] = []
+## Räder, die Spuren hinterlassen: x, z und Reifenbreite. Gebremst wird mit allen.
+var tracks: Array[Vector3] = []
+var _last_tracks: Array[Vector3] = []
 var body: Node3D
 var fork: Node3D
 var _load_shape: CollisionShape3D
@@ -167,6 +170,28 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 				speed = real
 	var lateral := speed * yaw_step / delta
 	_sway(Vector2((speed - old_speed) / delta, lateral), delta)
+	var hard := brake or speed * throttle < 0.0
+	# Erst ab Schritttempo; in Kurven nur, wenn die Reifen fast wegrutschen.
+	var slip := clampf(absf(speed) / 3.0, 0.0, 1.0) if hard and absf(speed) > 0.8 else clampf(absf(lateral) / grip * 4.0 - 3.3, 0.0, 0.6)
+	_leave_marks(slip)
+
+
+func _leave_marks(slip: float) -> void:
+	if slip <= 0.0:
+		_last_tracks.clear()
+		return
+	var marks := get_tree().get_first_node_in_group("skid_marks") as SkidMarks
+	if marks == null:
+		return
+	if _last_tracks.is_empty():
+		for track in tracks:
+			_last_tracks.append(to_global(Vector3(track.x, 0, track.y)))
+		return
+	for i in tracks.size():
+		var spot := to_global(Vector3(tracks[i].x, 0, tracks[i].y))
+		if spot.distance_to(_last_tracks[i]) >= SkidMarks.STEP:
+			marks.lay(_last_tracks[i], spot, tracks[i].z, slip)
+			_last_tracks[i] = spot
 
 
 func set_fork_level(index: int) -> void:

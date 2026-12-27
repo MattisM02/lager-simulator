@@ -19,6 +19,29 @@ func test_forklift_drives_steers_and_brakes() -> void:
 	check(is_zero_approx(lift.speed), "Bremse hält nicht an")
 
 
+func test_vehicle_hard_braking_leaves_marks() -> void:
+	await _start()
+	var marks: SkidMarks = _game.get_node("SkidMarks")
+	for title: String in ["Gabelstapler", "BT"]:
+		var vehicle := _vehicle(title)
+		_put(vehicle, Vector3(0, 0, 8), 0.0)
+		_player.enter(vehicle)
+		var before := marks.laid
+		await _hold([KEY_W], 150)
+		check(marks.laid == before, "%s: Spuren schon beim Anfahren" % title)
+		await _hold([KEY_SPACE], 90)
+		check(marks.laid > before + 5, "%s: Vollbremsung ohne Spur" % title)
+		var after := marks.laid
+		await _hold([KEY_W], 20)
+		await _hold([], 60)
+		check(marks.laid == after, "%s: Ausrollen macht Spuren" % title)
+		_player.leave()
+		_put(vehicle, Vector3(20, 0, 14), 0.0)
+	for i in SkidMarks.MOST + 5:
+		marks.lay(Vector3.ZERO, Vector3(0, 0, 0.1), 0.1, 1.0)
+	check(marks.multimesh.visible_instance_count == SkidMarks.MOST, "Vorrat läuft über")
+
+
 func test_fixed_axle_never_slides_sideways() -> void:
 	await _start()
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
