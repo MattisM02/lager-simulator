@@ -242,12 +242,15 @@ func prompt() -> String:
 			var slot := vehicle.slot_in_reach()
 			if not slot.is_empty():
 				return _storing_prompt(slot)
-			return "F  Absetzen   ·   %s" % vehicle.load_pallet.describe()
 		var pallet := vehicle.pallet_in_reach()
 		if pallet:
 			return "R  Aufnehmen   ·   %s" % pallet.describe()
 		if vehicle.empty_stack_in_reach():
 			return "R  Leere Palette aufnehmen"
+		if vehicle.loads().size() > 1:
+			return "F  Alle %d Paletten absetzen" % vehicle.loads().size()
+		if vehicle.load_pallet:
+			return "F  Absetzen   ·   %s" % vehicle.load_pallet.describe()
 		return ""
 	var checking := station.offer() if station else ""
 	if checking != "":
@@ -344,8 +347,7 @@ func _on_vehicle(pallet: Pallet) -> bool:
 func _carried_pallets() -> Array[Node]:
 	var result: Array[Node] = []
 	for other: Vehicle in get_tree().get_nodes_in_group("vehicles"):
-		if other.load_pallet:
-			result.append(other.load_pallet)
+		result.append_array(other.loads())
 	return result
 
 

@@ -17,6 +17,10 @@ const WHEEL_STEP := 0.03
 const SMOOTH_TIME := 0.34
 ## Der Flug zwischen Boden und Planung darf länger dauern, sonst kippt der Blick zu hastig.
 const FLIGHT_TIME := 0.6
+## Beim Rückwärtsfahren blickt die dritte Person steiler nach unten, damit man das Heck sieht.
+const BACKING_PITCH := deg_to_rad(-38.0)
+## Höher steigt sie dabei nicht, sonst hängt sie zwischen Rohren und Lampen.
+const BACKING_HEIGHT := 4.4
 const PLAN_PITCH := deg_to_rad(-64.0)
 
 var pitch := 0.0
@@ -36,6 +40,8 @@ var _vehicle_yaw := 0.0
 var _idle := 0.0
 ## Abstand, den Hindernisse gerade zulassen.
 var _held := 0.0
+## 0 = fährt vorwärts oder steht, 1 = rangiert rückwärts.
+var _backing := 0.0
 
 @onready var camera: Camera3D = $Camera
 
@@ -127,16 +133,27 @@ func follow(eye: Vector3, vehicle: Vehicle, exclude: Array[RID], delta: float) -
 		_idle += delta
 		if _idle > 1.6 and vehicle.speed > 1.0:
 			yaw = lerp_angle(yaw, 0.0, 1.0 - exp(-1.8 * third * delta))
+	# Wer selbst umherschaut, behält seinen Blick.
+	var backs := vehicle != null and vehicle.path != null and vehicle.path.visible and _idle > 0.5
+	_backing = lerpf(_backing, 1.0 if backs else 0.0, 1.0 - exp(-2.5 * delta))
+	var behind := _backing * third * (1.0 - plan)
 
 	# Erst kippen, dann wegfahren: So steigt die Kamera, statt weit nach hinten zu fahren.
-	var angle := Vector3(lerpf(lerpf(pitch, PLAN_PITCH, lift()), AERIAL_PITCH, aerial()), lerp_angle(facing, plan_yaw, plan), 0)
+	var angle := Vector3(lerpf(lerpf(lerpf(pitch, minf(pitch, BACKING_PITCH), behind), PLAN_PITCH, lift()), AERIAL_PITCH, aerial()), lerp_angle(facing, plan_yaw, plan), 0)
 	global_basis = Basis.from_euler(angle)
 	var near := remap(clampf(zoom, 0.0, THIRD_NEAR), 0.0, THIRD_NEAR, 0.0, 2.6)
 	var middle := remap(clampf(zoom, THIRD_NEAR, THIRD_FAR), THIRD_NEAR, THIRD_FAR, 0.0, 5.4)
 	var far := pow(maxf(minf(zoom, 1.0) - THIRD_FAR, 0.0) / (1.0 - THIRD_FAR), 2.0) * 48.0
 	far += (AERIAL_DISTANCE - far) * smoothstep(1.0, AERIAL, zoom)
 	var wanted := near + middle + far
+	if vehicle:
+		wanted += vehicle.reach * 0.7 * third * (1.0 - plan) + behind
 	var focus := eye.lerp(plan_focus.lerp(Vector3(0, 0, 26), 0.7 * aerial()), plan) + global_basis.x * 0.35 * third * (1.0 - plan) * (0.0 if vehicle else 1.0)
+	if behind > 0.001:
+		# Der Blickpunkt wandert zum Heck, aber nicht durch die Wand dahinter.
+		var way := vehicle.get_global_transform_interpolated().basis.z
+		focus += way * _free_distance(focus, (vehicle.path.tail * 0.7 + 1.5) * behind, exclude, way)
+		wanted = lerpf(wanted, minf(wanted, (BACKING_HEIGHT - focus.y) / maxf(-sin(angle.x), 0.05)), behind)
 	if plan < 0.3 and wanted > 0.05:
 		# Hindernis: sofort heran, danach weich zurück. Auf dem Weg nach oben verliert es
 		# nach und nach seine Wirkung, sonst spränge die Kamera hindurch.
@@ -198,13 +215,13 @@ func _beside_walls(at: Vector3, eye: Vector3) -> Vector3:
 	return at
 
 
-func _free_distance(from: Vector3, wanted: float, exclude: Array[RID]) -> float:
+func _free_distance(from: Vector3, wanted: float, exclude: Array[RID], way := global_basis.z) -> float:
 	var shape := SphereShape3D.new()
 	shape.radius = 0.18
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = shape
 	query.transform = Transform3D(Basis.IDENTITY, from)
-	query.motion = global_basis.z * wanted
+	query.motion = way * wanted
 	query.collision_mask = Layers.WORLD | Layers.GOODS
 	query.exclude = exclude
 	var result := get_world_3d().direct_space_state.cast_motion(query)

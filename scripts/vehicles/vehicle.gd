@@ -37,6 +37,8 @@ var has_fork := false
 var fork_max := 0.0
 ## Z-Lage der Lastmitte auf der Gabel.
 var load_z := 0.0
+## Um so viel ist die Gabel länger als für eine Palette.
+var reach := 0.0
 var hum_pitch := 1.0
 var has_motor := true
 ## Ausbauten: schnellerer Antrieb und schnellere Gabel.
@@ -65,6 +67,7 @@ var tracks: Array[Vector3] = []
 var _last_tracks: Array[Vector3] = []
 var body: Node3D
 var fork: Node3D
+var path: PathHint
 var _load_shape: CollisionShape3D
 var _shapes: Array[CollisionShape3D] = []
 var _fork_target := -1.0
@@ -103,6 +106,8 @@ func _ready() -> void:
 	if has_fork:
 		_load_shape = Geo.collider(self, Vector3(0.74, 1.0, 1.1), Vector3.ZERO, "LoadShape")
 		_load_shape.disabled = true
+		path = PathHint.new(self)
+		add_child(path)
 	for child in get_children():
 		if child is CollisionShape3D:
 			_shapes.append(child)
@@ -130,6 +135,11 @@ func _physics_process(delta: float) -> void:
 		brake = Input.is_action_pressed("jump")
 		lift = Input.get_axis("fork_down", "fork_up")
 	drive(throttle, turn, brake, delta)
+	if path:
+		var steers := driver != null and driver.has_control()
+		path.update(steers and (speed < -0.05 or throttle < 0.0), delta)
+		if not steers:
+			path.hide()
 	if has_fork:
 		_move_fork(lift, delta)
 	_animate(delta)
@@ -210,9 +220,26 @@ func set_fork_level(index: int) -> void:
 		_fork_target = clampf(Rack.LEVELS[index] + (0.2 if load_pallet else 0.03), 0.0, fork_max)
 
 
+## Alle Paletten auf der Gabel, die äußerste zuletzt.
+func loads() -> Array[Pallet]:
+	var result: Array[Pallet] = []
+	if load_pallet:
+		result.append(load_pallet)
+	return result
+
+
+func _has_room() -> bool:
+	return load_pallet == null
+
+
+## Z-Lage, an der die zuletzt aufgenommene Palette liegt.
+func _load_z() -> float:
+	return load_z
+
+
 ## Palette, die die Gabel gerade aufnehmen könnte (oder null).
 func pallet_in_reach() -> Pallet:
-	if not has_fork or load_pallet:
+	if not has_fork or not _has_room():
 		return null
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
 		if pallet.collision_layer != 0 and _reaches(pallet.global_position, pallet.global_rotation.y):
@@ -221,7 +248,7 @@ func pallet_in_reach() -> Pallet:
 
 
 func empty_stack_in_reach() -> bool:
-	return has_fork and load_pallet == null and _reaches(Hall.EMPTY_STACK, 0.0)
+	return has_fork and _has_room() and _reaches(Hall.EMPTY_STACK, 0.0)
 
 
 ## Freies Regalfach unter der Last: {rack, index} oder leer.
@@ -261,12 +288,12 @@ func grab(pallet: Pallet) -> void:
 		pallet.reparent(fork)
 	else:
 		fork.add_child(pallet)
-		pallet.position = Vector3(0, 0, load_z)
+		pallet.position = Vector3(0, 0, _load_z())
 	# Genau auf die Gabel ziehen, Ausrichtung auf die nächste halbe Drehung.
 	var turn := PI if absf(wrapf(pallet.rotation.y, -PI, PI)) > PI / 2 else 0.0
 	pallet.rotation.y = turn + wrapf(pallet.rotation.y - turn, -PI, PI)
 	var tween := create_tween().set_parallel().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	tween.tween_property(pallet, "position", Vector3(0, 0, load_z), 0.25).set_trans(Tween.TRANS_SINE)
+	tween.tween_property(pallet, "position", Vector3(0, 0, _load_z()), 0.25).set_trans(Tween.TRANS_SINE)
 	tween.tween_property(pallet, "rotation", Vector3(0, turn, 0), 0.25).set_trans(Tween.TRANS_SINE)
 	_place_load_shape()
 	_load_shape.set_deferred("disabled", false)
@@ -347,7 +374,7 @@ func _move_fork(lift: float, delta: float) -> void:
 		_fork_target = -1.0
 	if _fork_latched:
 		return
-	if lift > 0.0 and load_pallet == null and _fork_target < 0.0:
+	if lift > 0.0 and _has_room() and _fork_target < 0.0:
 		var pallet := pallet_in_reach()
 		if pallet == null and empty_stack_in_reach():
 			pallet = Pallet.create()
@@ -417,6 +444,16 @@ func _load_blocked(height: float) -> bool:
 	var at := _load_shape.global_transform
 	at.origin.y += height - fork_height
 	return _overlaps(_load_shape.shape, at)
+
+
+## Stünde das Fahrzeug irgendwo an, wenn die starre Achse um shift (eigener Raum) weiter und es um turn gedreht wäre?
+func would_hit(turn: float, shift: Vector3) -> bool:
+	var axle := Vector3(0, 0, axle_z)
+	var there := global_transform * Transform3D(Basis(Vector3.UP, turn), axle + shift - axle.rotated(Vector3.UP, turn))
+	for shape in _shapes:
+		if not shape.disabled and _overlaps(shape.shape, there * shape.transform):
+			return true
+	return false
 
 
 ## Dreht nur, wenn dabei nichts gestreift wird. Wer schon feststeckt, kommt frei.

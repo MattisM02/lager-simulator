@@ -6,6 +6,8 @@ const GRID := 0.5
 const ITEMS := {
 	&"regal": {"name": "Palettenregal", "price": Rack.PRICE, "size": Vector3(2.86, 5.4, 1.2)},
 	&"bt": {"name": "BT", "price": 1500, "size": Vector3(0.9, 1.6, 2.6)},
+	# middle: So weit liegt die Mitte hinter dem Ursprung des Fahrzeugs.
+	&"langer_bt": {"name": "Großer BT", "price": 6000, "size": Vector3(0.9, 1.6, 5.1), "middle": 1.4},
 	&"stapler": {"name": "Gabelstapler", "price": 4000, "size": Vector3(1.2, 2.0, 3.2)},
 }
 const GOOD := Color(0.2, 0.9, 0.4)
@@ -74,6 +76,7 @@ func select(item: StringName) -> void:
 			old.free()
 	for part in model(tool):
 		part.material_overlay = _hologram
+		part.position.z -= ITEMS[tool].get("middle", 0.0)
 		_ghost.add_child(part)
 	var size: Vector3 = ITEMS[tool].size
 	_marking.set_shader_parameter("footprint", Vector2(size.x, size.z))
@@ -149,7 +152,12 @@ func _part(mesh: Mesh, at: Transform3D) -> MeshInstance3D:
 
 
 func _new_vehicle(item: StringName) -> Vehicle:
-	return PalletJack.new() if item == &"bt" else Forklift.new()
+	match item:
+		&"bt":
+			return PalletJack.new()
+		&"langer_bt":
+			return LongJack.new()
+	return Forklift.new()
 
 
 func _process(delta: float) -> void:
@@ -301,7 +309,7 @@ func place(item: StringName, at: Vector3, yaw: float) -> bool:
 			rack.assemble()
 			Dust.puff(_game, at, Vector2(Rack.LENGTH, Rack.DEPTH), yaw)
 		_:
-			step.node = _game.add_vehicle(_new_vehicle(item), at, yaw)
+			step.node = _game.add_vehicle(_new_vehicle(item), at - Vector3(0, 0, ITEMS[item].get("middle", 0.0)).rotated(Vector3.UP, yaw), yaw)
 			var crate := ShippingCrate.new(step.node, ITEMS[item].size)
 			step.crate = crate
 			crate.position = at

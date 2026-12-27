@@ -258,6 +258,146 @@ func test_plan_mode_moves_camera_not_player() -> void:
 	check(_player.rig.plan_focus.distance_to(focus) > 1.0, "Planung lässt sich nicht verschieben")
 
 
+func test_whole_path_hint_shows_where_the_tail_goes() -> void:
+	await _start()
+	var jack: LongJack = _game.add_vehicle(LongJack.new(), Vector3(14, 0, 2), 0.0)
+	jack.grab(Pallet.create())
+	_player.enter(jack)
+	await physics_frames(20)
+	check(not jack.path.visible, "Rückfahrhilfe ohne Rückwärtsfahrt")
+	# Vorhersage: Wo steht das Fahrzeug nach einem Meter mit halbem Einschlag?
+	jack.steer = 0.5
+	var step := PathHint.STEPS / 3
+	var axle := Vector3(0, 0, jack.axle_z)
+	var expected := jack.global_transform * (axle + jack.path._shift(step))
+	var yaw := jack.global_rotation.y + jack.path._turn(step)
+	jack.set_physics_process(false)
+	var way := 0.0
+	while way < 1.0:
+		await physics_frames(1)
+		jack.steer = 0.5
+		jack.speed = -1.0
+		jack.drive(0.0, 0.5 / jack.max_steer, false, 1.0 / 60)
+		way -= jack.speed / 60
+	check(expected.distance_to(jack.to_global(axle)) < 0.06, "Achse landet %.2f m daneben" % expected.distance_to(jack.to_global(axle)))
+	check(absf(angle_difference(yaw, jack.global_rotation.y)) < 0.03, "Winkel falsch: %.2f statt %.2f" % [jack.global_rotation.y, yaw])
+	jack.set_physics_process(true)
+	# Freie Bahn, dann eine Palette zwei Meter hinter der Last.
+	_put(jack, Vector3(14, 0, 2), 0.0)
+	jack.steer = 0.0
+	await _hold([KEY_S], 6)
+	check(jack.path.visible and jack.path.blocked > PathHint.STEPS, "Freie Bahn ist rot: %d" % jack.path.blocked)
+	_put(jack, Vector3(14, 0, 2), 0.0)
+	_game._add_pallet([&"aepfel"], Transform3D(Basis.IDENTITY, Vector3(14, 0, 2 + jack.load_z + 1.2 + 2.0)))
+	await physics_frames(2)
+	await _hold([KEY_S], 6)
+	check(absf(jack.path.blocked * PathHint.LENGTH / PathHint.STEPS - 2.0) < 0.5, "Hindernis bei Schritt %d" % jack.path.blocked)
+	# Die dritte Person zeigt dabei das Heck: Der Punkt hinter der Gabel liegt im Bild.
+	_put(jack, Vector3(18, 0, -4), 0.0)
+	_player.rig.zoom_target = CameraRig.THIRD
+	_send_keys([KEY_S], true)
+	await _frames(110)
+	var view := _player.rig.camera
+	var spot := jack.to_global(Vector3(0, 0, jack.path.tail + 0.5))
+	check(not view.is_position_behind(spot) and view.get_viewport().get_visible_rect().has_point(view.unproject_position(spot)), "Heck nicht im Bild")
+	check(view.global_position.y < CameraRig.BACKING_HEIGHT + 0.3, "Kamera hängt auf %.1f m unter der Decke" % view.global_position.y)
+	# Dicht vor der Ostwand bleibt die Kamera in der Halle.
+	_put(jack, Vector3(Hall.EAST - jack.path.tail - 0.4, 0, 0), PI / 2)
+	await _frames(110)
+	check(view.global_position.x < Hall.EAST, "Kamera steht hinter der Wand: %.1f" % view.global_position.x)
+	_send_keys([KEY_S], false)
+	_player.rig.toggle_plan()
+	await physics_frames(3)
+	check(not jack.path.visible, "Rückfahrhilfe in der Planung")
+
+
+func test_plan_pad_pointer_shows_what_tiles_bring() -> void:
+	await _start()
+	_player.rig.toggle_plan()
+	await _frames(90)
+	var bar: PlanBar = (_game.get_node("Hud") as Hud)._plan
+	Pad.active = true
+	var tile: PlanBar.Tile = bar._tools[&"langer_bt"]
+	var event := InputEventMouseMotion.new()
+	event.position = bar.get_viewport().get_final_transform() * tile.get_global_rect().get_center()
+	Input.parse_input_event(event)
+	await _frames(4)
+	check(bar._pointed == tile and bar._info.visible and not bar._pad_hints.visible, "Kachel erklärt sich am Gamepad nicht")
+	check("3 Paletten" in bar._info_text.text, "Großer BT: %s" % bar._info_text.text)
+	Pad.active = false
+
+
+func test_delivery_long_jack_carries_three_pallets() -> void:
+	await _start()
+	var jack: LongJack = _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)
+	var goods: Array[StringName] = [&"aepfel", &"gurken", &"zitronen"]
+	var stood: Array[Pallet] = []
+	for i in 3:
+		var pallet := _game._add_pallet([goods[i], goods[i]], Transform3D(Basis.IDENTITY, Vector3(16, 0, 4 + jack.load_z + 1.22 * i)))
+		pallet.fresh = true
+		stood.append(pallet)
+	_player.enter(jack)
+	for i in 3:
+		check(_player.prompt().begins_with("R  Aufnehmen"), "Kein Angebot: %s" % _player.prompt())
+		await _hold([KEY_R], 12)
+		await physics_frames(20)
+		check(jack.loads().size() == i + 1, "Nach %d-mal R liegen %d Paletten auf" % [i + 1, jack.loads().size()])
+	check(jack.pallet_in_reach() == null and _player.prompt() == "F  Alle 3 Paletten absetzen", "Voll: %s" % _player.prompt())
+	for i in 3:
+		check(absf(jack.loads()[i].position.z - jack.load_z - 1.22 * i) < 0.02, "Palette %d liegt falsch" % i)
+	# Speichern behält alle drei.
+	var saved: Array = _game.to_save().vehicles.filter(func(entry: Array) -> bool: return entry[0] == "Großer BT")[0]
+	check(saved[4].size() == 2 and saved[4][0][0].size() == 2 and saved[4][0][1], "Spielstand: %s" % [saved])
+	# Zwei gehen einzeln ins Regal, die äußerste zuerst.
+	var rack: Rack = _racks()[0]
+	for index in 3:
+		if rack.slots[index]:
+			rack.slots[index].queue_free()
+			rack.slots[index] = null
+	await _frames(2)
+	var free := [0, 1]
+	var outer := jack.loads()[2]
+	for i in 2:
+		var slot := rack.slot_transform(free[i]).origin
+		_put(jack, Vector3(slot.x, 0, slot.z - jack.load_z - jack.reach), 0.0)
+		await physics_frames(3)
+		check(_player.prompt().begins_with("F  Ins Regalfach"), "Am Regal: %s" % _player.prompt())
+		await _hold([KEY_F], 10)
+		await physics_frames(30)
+		check(jack.loads().size() == 2 - i, "Es liegen noch %d auf" % jack.loads().size())
+		check(rack.slots[free[i]] and rack.slots[free[i]].global_position.distance_to(slot) < 0.05, "Palette kommt nicht im Fach an")
+		check(_player.prompt().begins_with("F"), "Bietet die eingelagerte Palette gleich wieder an: %s" % _player.prompt())
+	check(rack.slots[free[0]] == outer and not outer.fresh, "Falsche Palette zuerst oder keine Prämie")
+	# Der Rest geht auf den Boden.
+	_put(jack, Vector3(16, 0, 4), 0.0)
+	await _hold([KEY_F], 60)
+	check(jack.loads().is_empty() and jack._load_shape.disabled, "Gabel nicht leer")
+	await physics_frames(3)
+	await _hold([KEY_R], 12)
+	check(jack.loads().size() == 1, "Nimmt nicht wieder auf")
+
+
+func test_delivery_long_jack_sets_down_all_and_loads_its_save() -> void:
+	await _start()
+	var jack: LongJack = _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)
+	for i in 3:
+		jack.grab(Pallet.create())
+		jack.load_pallet.add_crate(&"aepfel")
+	await physics_frames(20)
+	var data := _game.to_save()
+	_player.enter(jack)
+	await _hold([KEY_F], 60)
+	var down := _pallets().filter(func(p: Pallet) -> bool: return p.crates.size() == 1 and p.rack == null and absf(p.global_position.x - 16) < 0.1)
+	check(jack.loads().is_empty() and down.size() == 3, "Abgesetzt: %d" % down.size())
+	var other: Game = load("res://scenes/main.tscn").instantiate()
+	other._saved = data
+	add_child(other)
+	await physics_frames(5)
+	var again := other.find_children("*", "LongJack", true, false)
+	check(again.size() == 1 and (again[0] as LongJack).loads().size() == 3, "Nach dem Laden fehlt Ladung")
+	other.free()
+
+
 func test_forklift_stores_delivery_in_top_level() -> void:
 	await _start()
 	var lift := _vehicle("Gabelstapler")
@@ -740,7 +880,7 @@ func test_plan_orders_can_be_taken_back() -> void:
 	check(not _game.take_back(&"aepfel"), "Ohne Bestellung gibt es Geld zurück")
 	check(_game.order_goods(&"aepfel") and _game.order_goods(&"aepfel"), "Bestellung abgelehnt")
 	await _frames(20)
-	check("Zurück" in _texts(tile) and "+ 40" in _texts(tile), "Kachel sagt nichts: %s" % _texts(tile))
+	check("Rechtsklick" in _texts(tile) and "+ 40" in _texts(tile), "Kachel sagt nichts: %s" % _texts(tile))
 	var font := tile._sub.get_theme_font("font")
 	check(font.get_string_size(tile._sub.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tile._sub.get_theme_font_size("font_size")).x <= tile._sub.size.x, "Text zu breit")
 	check(tile.get_global_rect() == place, "Kachel springt")
@@ -2074,6 +2214,21 @@ func test_vehicle_light_burns_while_driving() -> void:
 		_player.leave()
 
 
+func test_whole_forklift_warns_ahead_with_a_blue_spot() -> void:
+	await _start()
+	var lift: Forklift = _vehicle("Gabelstapler")
+	_put(lift, Vector3(4, 0, 2), 0.0)
+	await physics_frames(3)
+	check(not lift._warning.visible, "Punkt leuchtet am abgestellten Stapler")
+	_player.enter(lift)
+	for key: Key in [KEY_W, KEY_S]:
+		await _hold([key], 90)
+		var ahead := (-lift._warning.global_basis.z).dot(-lift.global_basis.z) * signf(lift.speed)
+		check(lift._warning.visible and ahead > 0.7, "Punkt eilt nicht voraus: %.2f bei %.1f m/s" % [ahead, lift.speed])
+	await physics_frames(150)
+	check(not lift._warning.visible, "Punkt bleibt im Stand an")
+
+
 func test_hands_precise_storing_pays_double_once() -> void:
 	await _start()
 	var rack: Rack = get_tree().get_nodes_in_group("racks")[0]
@@ -2083,11 +2238,38 @@ func test_hands_precise_storing_pays_double_once() -> void:
 		pallet.missed = missed
 		rack.put(pallet, rack.slots.find(null))
 		var before := _game.money
+		_game.tour = 0
 		_game._on_pallet_dropped(pallet)
 		got.append(_game.money - before)
 		_game._on_pallet_dropped(pallet)
 		check(_game.money - before == got[-1], "Das zweite Einlagern zahlt noch einmal")
 	check(got == [12, 24], "Einlagern bringt %s" % [got])
+
+
+func test_hands_storing_tour_pays_more_until_time_runs_out() -> void:
+	await _start()
+	var got := []
+	for i in 4:
+		var rack: Rack = _racks().filter(func(r: Rack) -> bool: return r.slots.has(null))[0]
+		var pallet := _game._spawn_inbound(&"aepfel", 3)
+		pallet.missed = 0.3
+		rack.put(pallet, rack.slots.find(null))
+		check(Pallet.bonus == "+" + Ui.euro(_game.storing_pay()), "Schild nennt %s" % Pallet.bonus)
+		var before := _game.money
+		_game._on_pallet_dropped(pallet)
+		got.append(_game.money - before)
+	check(got == [12, 18, 24, 24], "Tour bringt %s" % [got])
+	check(_game.progress.stats[&"tours"] == 1, "Volle Touren: %d" % _game.progress.stats[&"tours"])
+	# Der Ring zeigt im Fahrzeug die Tour, zu Fuß nicht.
+	var ring: GripRing = (_game.get_node("Hud") as Hud)._ring
+	await _frames(2)
+	check(ring._chain == 0, "Zu Fuß zeigt der Ring die Tour")
+	_player.enter(_vehicle("Gabelstapler"))
+	await _frames(2)
+	check(ring.visible and ring._chain == 4, "Im Stapler fehlt die Tour")
+	_game.tour_left = 0.01
+	await _frames(4)
+	check(_game.tour == 0 and Pallet.bonus == "+12 €", "Tour endet nicht: %s" % Pallet.bonus)
 
 
 func test_pallet_draws_a_mark_on_every_covered_crate() -> void:
@@ -2106,9 +2288,9 @@ func test_plan_vehicle_comes_in_a_crate() -> void:
 	await _start()
 	var planner: Planner = _game.get_node("Planner")
 	_game.money = 100000
-	for item: StringName in [&"bt", &"stapler"]:
+	for item: StringName in [&"bt", &"stapler", &"langer_bt"]:
 		var before := get_tree().get_nodes_in_group("vehicles")
-		check(planner.place(item, Vector3(14, 0, 3 if item == &"bt" else -3), 0.7), "%s lässt sich nicht kaufen" % item)
+		check(planner.place(item, Vector3(14, 0, {&"bt": 3, &"stapler": -3, &"langer_bt": 8}[item]), 0.7), "%s lässt sich nicht kaufen" % item)
 		var fresh: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(each: Node) -> bool: return each not in before)[0]
 		check(not fresh.visible and _game.has_node("ShippingCrate"), "%s kommt ohne Kiste" % item)
 		await physics_frames(130)

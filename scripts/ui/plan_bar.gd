@@ -5,7 +5,7 @@ extends PanelContainer
 
 ## Bleibt nach allen Aufträgen weniger als eine halbe Palette übrig, wird die Ware knapp.
 const SCARCE := Game.DELIVERY_CRATES / 2
-const TILE := Vector2(124, 90)
+const TILE := Vector2(114, 90)
 const UNDO := "Strg+Z"
 const HINTS := [["WASD", "Verschieben"], ["Q  E", "Drehen"], ["R", "Objekt drehen"], [UNDO, "Rückgängig"],
 		["Rechtsklick", "Abbrechen"], ["Mausrad", "Zoom bis Luftbild"], ["Tab", "Zurück ins Lager"]]
@@ -218,6 +218,8 @@ func _benefit() -> Array[String]:
 				"Es wird eng, das lohnt sich jetzt." if free < places else "Noch ist genug frei."]]
 	var title: String = Planner.ITEMS[_tools.find_key(_pointed)].name
 	var there := get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle.title == title).size()
+	if title == "Großer BT":
+		return ["+1 %s" % title, "Nimmt 3 Paletten auf einmal und ist schneller als der BT. Du hast %d." % there]
 	return ["+1 %s" % title, "Du hast %d. Einer mehr spart dir Wege, dein Personal braucht keinen." % there]
 
 
@@ -228,7 +230,7 @@ func _show_way_back(tile: Tile, good: StringName) -> void:
 		tile.show_sub(Ui.euro(tile.price))
 		tile.show_countdown(0.0)
 	else:
-		tile.show_sub("Zurück: B" if Pad.active else "Zurück: Rechtsklick")
+		tile.show_sub("Zurück: B" if Pad.active else "Rechtsklick: weg")
 		tile.show_countdown((delivery.timer as SceneTreeTimer).time_left / Game.DELIVERY_TIME)
 
 
