@@ -262,7 +262,7 @@ func _tire(at: Vector3, radius: float) -> Node3D:
 
 
 ## Gabelhöhe und Ladung; passt die Palette zu einem Auftrag, auch das Tor.
-func show_orders(orders: Array[Order]) -> void:
+func show_orders(orders: Array[Order], _pay := Callable()) -> void:
 	var lines := "GABEL %s m\n " % ("%.1f" % fork_height).replace(".", ",")
 	if load_pallet == null:
 		lines += "\nleer"

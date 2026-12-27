@@ -6,7 +6,7 @@ extends Vehicle
 var fork_color := Color(0.36, 0.37, 0.39)
 var number := "71"
 var _wheel: Node3D
-var _list: Label3D
+var _list := PickList.new()
 var _display: Label3D
 
 
@@ -77,7 +77,9 @@ func _build() -> void:
 	hull.rod(steel, 0.018, Vector3(0.27, 0.8, -0.95), Vector3(0.27, 1.12, -0.95))
 	hull.box(dark, Vector3(0.26, 0.36, 0.02), Vector3(0.27, 1.2, -0.95), Vector3(-35, 0, 0), 0.005)
 	hull.sheet(Geo.material(Color(0.93, 0.93, 0.9), 0.8), Vector2(0.23, 0.31), Vector3(0.27, 1.21, -0.936), Vector3(-35, 0, 0))
-	_list = _text(Vector3(0.166, 1.325, -1.011), -35.0, 0.026, Color(0.08, 0.08, 0.12))
+	_list.position = Vector3(0.27, 1.21, -0.936) + Vector3(0, 0, 0.0015).rotated(Vector3.RIGHT, deg_to_rad(-35.0))
+	_list.rotation_degrees.x = -35
+	body.add_child(_list)
 	_display = _text(Vector3(-0.345, 1.184, -0.974), -25.0, 0.0128, Color(0.75, 1.0, 0.85))
 	hull.box(steel, Vector3(0.14, 0.03, 0.03), Vector3(0.27, 1.335, -1.02), Vector3(-35, 0, 0), 0.006)
 	_details(hull, dark, steel, rubber)
@@ -152,16 +154,12 @@ func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> v
 
 
 ## Klemmbrett: der Auftrag, der am besten zur Palette passt. Display: was noch fehlt.
-func show_orders(orders: Array[Order]) -> void:
+func show_orders(orders: Array[Order], pay := Callable()) -> void:
 	var order := Order.best_for(orders, load_pallet)
-	var paper := "Kein Auftrag"
 	var screen := "NORDHUB\n \nAlles\nverladen"
 	if order:
 		var contents := load_pallet.contents() if load_pallet else {}
-		paper = "AUFTRAG %d\nTor WA %d\n " % [order.number, order.lane + 1]
 		screen = "AUFTRAG %d\n " % order.number
-		for good: StringName in order.lines:
-			paper += "\n%d × %s" % [order.lines[good], Goods.title(good)]
 		if load_pallet == null:
 			screen += "\nPalette\naufnehmen"
 		elif order.matches(load_pallet):
@@ -171,7 +169,7 @@ func show_orders(orders: Array[Order]) -> void:
 				var missing: int = order.lines.get(good, 0) - contents.get(good, 0)
 				if missing != 0:
 					screen += "\n%s%d %s" % ["+" if missing > 0 else "−", absi(missing), Goods.title(good)]
-	_list.text = paper
+	_list.show_order(order, load_pallet, "+" + Ui.euro(pay.call(order)) if order and pay.is_valid() else "")
 	_display.text = screen
 
 

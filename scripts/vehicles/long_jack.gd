@@ -53,8 +53,8 @@ func loads() -> Array[Pallet]:
 	return result
 
 
-func show_orders(orders: Array[Order]) -> void:
-	super.show_orders(orders)
+func show_orders(orders: Array[Order], pay := Callable()) -> void:
+	super.show_orders(orders, pay)
 	var on := loads()
 	_display.text = "LADUNG %d/%d" % [on.size(), PLACES]
 	for pallet in on:

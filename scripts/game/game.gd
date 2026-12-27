@@ -244,7 +244,8 @@ func _process(delta: float) -> void:
 	_display_timer -= delta
 	if _display_timer <= 0.0:
 		_display_timer = 0.25
-		get_tree().call_group("vehicles", "show_orders", orders)
+		# Was das Personal packt, steht auf keinem Zettel am Fahrzeug.
+		get_tree().call_group("vehicles", "show_orders", orders.filter(func(order: Order) -> bool: return order.helper < 0), reward_for.bind(true))
 	if DisplayServer.get_name() != "headless" and get_window().has_focus():
 		watch_speed(delta)
 	progress.tick(delta)

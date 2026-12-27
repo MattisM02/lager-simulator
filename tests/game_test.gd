@@ -1540,7 +1540,7 @@ func test_vehicle_display_follows_the_order() -> void:
 	second.lines = {&"zitronen": 1, &"gurken": 1}
 	var orders: Array[Order] = [first, second]
 	jack.show_orders(orders)
-	check("AUFTRAG 7" in jack._list.text and "3 × Nektarinen" in jack._list.text, "Zettel: %s" % jack._list.text)
+	check("AUFTRAG 7" in jack._list.text() and "3 × Nektarinen" in jack._list.text(), "Zettel: %s" % jack._list.text())
 	var pallet := Pallet.create(&"zitronen", 1)
 	_game.add_child(pallet)
 	jack.load_pallet = pallet
@@ -1561,9 +1561,26 @@ func test_vehicle_display_follows_the_order() -> void:
 	check("leer" in lift._display.text, "Stapler ohne Palette: %s" % lift._display.text)
 	lift._display.text = "20 × Nektarinen"
 	check(lift._display.get_aabb().size.x < 0.165, "Text breiter als das Display: %.3f" % lift._display.get_aabb().size.x)
-	for label: Label3D in [jack._list, jack._display]:
-		label.text = "Kein Auftrag\n12 × Nektarinen" if label == jack._list else "AUFTRAG 123\n+5 Nektarinen"
-		check(label.get_aabb().size.x < (0.23 if label == jack._list else 0.092), "Text breiter als das Blatt: %.3f" % label.get_aabb().size.x)
+	jack._display.text = "AUFTRAG 123\n+5 Nektarinen"
+	check(jack._display.get_aabb().size.x < 0.092, "Text breiter als das Display: %.3f" % jack._display.get_aabb().size.x)
+	# Pickzettel: abhaken, Falsches melden, und nichts ragt über das Blatt.
+	var long := Order.new()
+	long.number = 1234
+	long.rush = 50.0
+	long.lines = {&"nektarinen": 5, &"zitronen": 1, &"gurken": 5}
+	pallet = Pallet.create(&"zitronen", 1)
+	_game.add_child(pallet)
+	for i in 12:
+		pallet.add_crate(&"aepfel")
+	jack._list.show_order(long, pallet, "+999.999 €")
+	var paper := jack._list.text()
+	check("1/1 Zitronen" in paper and "0/5 Nektarinen" in paper and "−12 Äpfel" in paper and not "FERTIG" in paper, "Pickzettel: %s" % paper)
+	for label: Label3D in jack._list.find_children("*", "Label3D", true, false):
+		var box := label.transform * label.get_aabb()
+		check(label.text == "" or (box.position.x > -PickList.PAPER.x / 2 and box.end.x < PickList.PAPER.x / 2), "„%s“ ragt über das Blatt: %s" % [label.text, box])
+	long.lines = {&"zitronen": 1, &"aepfel": 12}
+	jack._list.show_order(long, pallet, "")
+	check("FERTIG" in jack._list.text(), "fertige Palette ohne Stempel")
 
 
 func test_vehicle_mirrors_only_run_for_the_driver() -> void:
