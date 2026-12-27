@@ -1349,6 +1349,28 @@ func test_whole_second_hall_grows_and_earns() -> void:
 	check(Wing.BRIDGE_LOW > 4.4, "Ein Lkw passt nicht unter die Brücke")
 
 
+func test_whole_traffic_keeps_its_distance_and_brakes_for_people() -> void:
+	await _start()
+	var traffic: Traffic = _game.get_children().filter(func(node: Node) -> bool: return node is Traffic)[0]
+	_player.global_position = Vector3(20, 0, Grounds.NORTH_ROAD + Traffic.LANE)
+	var closest := INF
+	var hit := false
+	for i in 900:
+		await physics_frames(1)
+		_player.global_position.z = Grounds.NORTH_ROAD + Traffic.LANE
+		for list in traffic.lanes:
+			for a: Traffic.Car in list:
+				for b: Traffic.Car in list:
+					if a != b and absf(a.position.x) < 200.0:
+						closest = minf(closest, absf(a.position.x - b.position.x) - (a.length + b.length) / 2)
+		for car: Traffic.Car in traffic.lanes[0]:
+			hit = hit or absf(car.position.x - _player.global_position.x) < car.length / 2
+	check(closest > 1.0, "Zwei Fahrzeuge kommen sich auf %.1f m nah" % closest)
+	check(not hit, "Der Verkehr fährt durch die Spielfigur")
+	check(traffic.lanes[0].any(func(car: Traffic.Car) -> bool: return car.speed < 0.2), "Niemand hält an")
+	check(traffic.lanes[1].all(func(car: Traffic.Car) -> bool: return car.speed > 5.0), "Die Gegenspur steht auch")
+
+
 func test_plan_vehicle_comes_in_a_crate() -> void:
 	await _start()
 	var planner: Planner = _game.get_node("Planner")

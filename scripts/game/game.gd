@@ -83,6 +83,7 @@ func _ready() -> void:
 		_set_up()
 	_saved = {}
 	add_child(_wing)
+	add_child(Traffic.new())
 	add_child(Pad.new($Player))
 	add_child(Crew.new())
 	set_quality(_quality)

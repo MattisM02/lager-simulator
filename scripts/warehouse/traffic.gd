@@ -1,0 +1,142 @@
+class_name Traffic
+extends Node3D
+## Verkehr auf der Landstraße und der Straße hinter dem Zaun. Alle halten Abstand, lassen
+## abbiegende Lkw durch und bremsen für Menschen.
+
+## Hier beginnt und endet die Fahrt, weit draußen im Dunst.
+const REACH := 240.0
+const LANE := 1.8
+const BRAKE := 5.0
+const ACCELERATION := 2.2
+const GAP := 3.0
+## [Straße, Richtung, Zahl der Fahrzeuge]
+const LANES := [
+	[Grounds.NORTH_ROAD, 1.0, 5], [Grounds.NORTH_ROAD, -1.0, 5],
+	[Grounds.PUBLIC_ROAD, 1.0, 3], [Grounds.PUBLIC_ROAD, -1.0, 3],
+]
+
+
+class Car extends AnimatableBody3D:
+	var speed := 0.0
+	var cruise := 14.0
+	var length := 4.4
+	var way := 1.0
+
+
+## Je Spur alle Fahrzeuge.
+var lanes: Array[Array] = []
+
+
+func _ready() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var colors: Array[Color] = [Color(0.75, 0.76, 0.77), Color(0.05, 0.06, 0.075), Color(0.09, 0.2, 0.42), Color(0.5, 0.05, 0.04), Color(0.3, 0.32, 0.34)]
+	var cars: Array[ArrayMesh] = []
+	for color in colors:
+		cars.append(Grounds.car(color))
+	var van := _van()
+	var lorry := _lorry()
+	for lane: Array in LANES:
+		var list := []
+		for i: int in lane[2]:
+			var kind := rng.randf()
+			var car := Car.new()
+			car.sync_to_physics = false
+			car.collision_layer = Layers.WORLD
+			car.collision_mask = 0
+			car.way = lane[1]
+			car.length = 17.0 if kind < 0.25 else 5.6 if kind < 0.5 else 4.4
+			car.cruise = rng.randf_range(10.5, 11.5) if kind < 0.25 else rng.randf_range(12.5, 15.5)
+			car.speed = car.cruise
+			car.rotation.y = -car.way * PI / 2
+			car.position = Vector3(-REACH + (i + rng.randf_range(0.1, 0.7)) * 2.0 * REACH / lane[2], 0, lane[0] + car.way * LANE)
+			var wide := 1.8 if car.length < 5.0 else 2.1 if car.length < 10.0 else 2.5
+			var high := 1.45 if car.length < 5.0 else 2.5 if car.length < 10.0 else 3.9
+			Geo.collider(car, Vector3(wide, high, car.length), Vector3(0, high / 2, 0))
+			var body := MeshInstance3D.new()
+			body.mesh = lorry if car.length > 10.0 else van if car.length > 5.0 else cars[(lanes.size() + i * 2) % cars.size()]
+			body.layers = Layers.OUTDOOR
+			car.add_child(body)
+			var shade := Geo.new()
+			shade.sheet(Geo.shade(), Vector2(wide + 1.2, car.length + 1.4), Vector3(0, 0.014, 0), Vector3(-90, 0, 0))
+			shade.instance(car, "Shade").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(car)
+			list.append(car)
+		lanes.append(list)
+
+
+func _physics_process(delta: float) -> void:
+	var player: Node3D = get_tree().get_first_node_in_group("player")
+	var trucks := get_tree().get_nodes_in_group("trucks")
+	for list in lanes:
+		for car: Car in list:
+			var free := INF
+			for other: Car in list:
+				if other != car:
+					free = minf(free, _ahead(car, other.position.x) - other.length / 2)
+			if player and absf(player.global_position.z - car.position.z) < 1.9:
+				free = minf(free, _ahead(car, player.global_position.x))
+			for truck: Node3D in trucks:
+				free = minf(free, _before_truck(car, truck))
+			var safe := sqrt(2.0 * BRAKE * maxf(free - GAP, 0.0)) if free < 1000.0 else car.cruise
+			car.speed = move_toward(car.speed, minf(car.cruise, safe), (BRAKE * 1.6 if safe < car.speed else ACCELERATION) * delta)
+			car.position.x += car.way * car.speed * delta
+			if car.position.x * car.way > REACH:
+				car.position.x = -REACH * car.way
+				car.reset_physics_interpolation()
+
+
+## Meter von der Stoßstange bis zu einem Punkt voraus, INF für alles dahinter.
+static func _ahead(car: Car, x: float) -> float:
+	var distance := (x - car.position.x) * car.way
+	return distance - car.length / 2 if distance > 0.0 else INF
+
+
+## Abbiegende Lkw brauchen beide Spuren. Wer entgegenkommt, stört nicht.
+static func _before_truck(car: Car, truck: Node3D) -> float:
+	var free := INF
+	var along := absf(truck.global_basis.z.x) > 0.97
+	for back: float in [0.0, -8.0, -16.0]:
+		var point := truck.global_transform * Vector3(0, 0, back)
+		if absf(point.z - car.position.z) < (2.2 if along else 6.0):
+			free = minf(free, _ahead(car, point.x) - 1.5)
+	return free
+
+
+static func _van() -> ArrayMesh:
+	var geo := Geo.new()
+	var paint := Geo.material(Color(0.84, 0.85, 0.86), 0.3, 0.1)
+	var glass := Geo.material(Color(0.02, 0.028, 0.035), 0.06, 0.2)
+	var dark := Geo.material(Color(0.03, 0.03, 0.035), 0.8)
+	geo.hull(paint, [Vector2(-2.75, 0.35), Vector2(-2.8, 0.85), Vector2(-2.1, 1.15), Vector2(-1.35, 2.2), Vector2(-1.0, 2.4),
+			Vector2(2.7, 2.45), Vector2(2.78, 0.35)], 2.0, Vector3.ZERO, 0.1, 0.08)
+	geo.hull(glass, [Vector2(-2.14, 1.18), Vector2(-1.42, 2.12), Vector2(-1.25, 2.12), Vector2(-1.25, 1.25)], 1.8, Vector3(0, 0.02, -0.05), 0.04, 0.04)
+	for side: float in [-1.0, 1.0]:
+		geo.box(glass, Vector3(0.03, 0.6, 0.85), Vector3(side * 1.0, 1.6, -0.75))
+		geo.box(Geo.material(Color(0.85, 0.4, 0.05), 0.3), Vector3(0.02, 0.4, 2.6), Vector3(side * 1.005, 1.2, 1.2))
+		geo.box(Geo.material(Color(0.9, 0.92, 0.95), 0.15), Vector3(0.4, 0.18, 0.08), Vector3(side * 0.72, 0.8, -2.74))
+		geo.box(Geo.material(Color(0.5, 0.02, 0.02), 0.25), Vector3(0.14, 0.4, 0.05), Vector3(side * 0.88, 1.0, 2.77))
+		for z: float in [-1.8, 1.7]:
+			geo.cylinder(dark, 0.36, 0.26, Vector3(side * 0.88, 0.36, z), Vector3(0, 0, 90))
+	return geo.mesh()
+
+
+static func _lorry() -> ArrayMesh:
+	var geo := Geo.new()
+	var paint := Geo.paint(Color(0.12, 0.3, 0.5))
+	var glass := Geo.material(Color(0.02, 0.028, 0.035), 0.06, 0.2)
+	var dark := Geo.material(Color(0.04, 0.04, 0.045), 0.7)
+	var trailer := Grounds.trailer()
+	for i in trailer.get_surface_count():
+		var where := Transform3D(Basis.IDENTITY, Vector3(0, 0, 1.7))
+		geo.append(trailer.surface_get_material(i), trailer.surface_get_arrays(i), where, Basis.IDENTITY)
+	geo.box(paint, Vector3(2.4, 2.75, 2.1), Vector3(0, 2.0, -7.2), Vector3.ZERO, 0.12)
+	geo.box(glass, Vector3(2.1, 0.95, 0.06), Vector3(0, 2.45, -8.25), Vector3.ZERO, 0.02)
+	geo.box(dark, Vector3(2.2, 0.8, 0.08), Vector3(0, 1.1, -8.25), Vector3.ZERO, 0.02)
+	geo.box(dark, Vector3(1.0, 0.25, 4.6), Vector3(0, 0.75, -5.9))
+	for side: float in [-1.0, 1.0]:
+		geo.box(glass, Vector3(0.04, 0.8, 0.9), Vector3(side * 1.2, 2.45, -7.5))
+		geo.box(Geo.material(Color(0.9, 0.92, 0.95), 0.15), Vector3(0.4, 0.2, 0.06), Vector3(side * 0.85, 0.95, -8.3))
+		for z: float in [-7.3, -4.2]:
+			geo.cylinder(dark, 0.5, 0.34, Vector3(side * 1.0, 0.5, z), Vector3(0, 0, 90))
+	return geo.mesh_with_lods()

@@ -8,6 +8,8 @@ const RING_X := 33.0
 const RING_SOUTH := 63.0
 const ROAD_WIDTH := 7.0
 const PUBLIC_ROAD := 92.0
+## Straße hinter dem Zaun, an der auch die Nachbarn im Norden liegen.
+const NORTH_ROAD := -75.0
 const PARKING := Rect2(-66.0, -4.0, 29.6, 34.0)
 const TREES := 260
 ## Abstellplatz für Auflieger im Osten.
@@ -85,11 +87,17 @@ func _build_roads() -> void:
 		geo.box(line, Vector3(2.6, 0.004, 0.12), Vector3(-24.0 + i * 6.0, 0.0, RING_SOUTH))
 	# Zufahrt und Landstraße
 	geo.box(asphalt, Vector3(8.0, 0.02, PUBLIC_ROAD - 4.0 - end), Vector3(0, -0.014, (PUBLIC_ROAD - 4.0 + end) / 2))
-	geo.box(asphalt, Vector3(700, 0.02, 8.0), Vector3(0, -0.014, PUBLIC_ROAD))
-	for side: float in [-1.0, 1.0]:
-		geo.box(line, Vector3(700, 0.004, 0.14), Vector3(0, 0.0, PUBLIC_ROAD + side * 3.7))
-	for i in 60:
-		geo.box(line, Vector3(4.0, 0.004, 0.14), Vector3(-236.0 + i * 8.0, 0.0, PUBLIC_ROAD))
+	for road: float in [PUBLIC_ROAD, NORTH_ROAD]:
+		geo.box(asphalt, Vector3(700, 0.02, 8.0), Vector3(0, -0.014, road))
+		for side: float in [-1.0, 1.0]:
+			geo.box(line, Vector3(700, 0.004, 0.14), Vector3(0, 0.0, road + side * 3.7))
+		for i in 60:
+			geo.box(line, Vector3(4.0, 0.004, 0.14), Vector3(-236.0 + i * 8.0, 0.0, road))
+	# Ladehöfe der beiden Nachbarn im Norden
+	for entry: Array in NEIGHBOURS.slice(0, 2):
+		var front: float = entry[0].y + entry[1].z / 2
+		var yard := NORTH_ROAD - 4.0 - front
+		geo.box(asphalt, Vector3(entry[1].x, 0.02, yard), Vector3(entry[0].x, -0.014, front + yard / 2))
 	# Parkplatz: zwei Reihen mit Fahrgasse
 	var middle := PARKING.get_center()
 	geo.box(asphalt, Vector3(PARKING.size.x, 0.02, PARKING.size.y), Vector3(middle.x, -0.015, middle.y))
@@ -310,7 +318,7 @@ static func _neighbour(size: Vector3, color: Color) -> Geo:
 func _build_cars() -> void:
 	var models: Array[ArrayMesh] = []
 	for color: Color in [Color(0.55, 0.57, 0.6), Color(0.05, 0.06, 0.075), Color(0.08, 0.17, 0.36), Color(0.8, 0.81, 0.8), Color(0.42, 0.05, 0.05)]:
-		models.append(_car(color))
+		models.append(car(color))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
 	var shade := Geo.shade()
@@ -319,14 +327,14 @@ func _build_cars() -> void:
 		for i in 10:
 			if rng.randf() < 0.35:
 				continue
-			var car := MeshInstance3D.new()
-			car.mesh = models[rng.randi() % models.size()]
-			car.position = Vector3(PARKING.position.x + 2.55 + i * 2.7 + rng.randf_range(-0.12, 0.12), 0,
+			var parked := MeshInstance3D.new()
+			parked.mesh = models[rng.randi() % models.size()]
+			parked.position = Vector3(PARKING.position.x + 2.55 + i * 2.7 + rng.randf_range(-0.12, 0.12), 0,
 					PARKING.get_center().y + side * 14.0 + rng.randf_range(-0.25, 0.25))
-			car.rotation.y = (PI if rng.randf() < 0.3 else 0.0) + rng.randf_range(-0.02, 0.02)
-			add_child(car)
-			_shade.sheet(shade, Vector2(3.0, 6.0), car.position + Vector3(0, 0.012, 0), Vector3(-90, 0, 0))
-			Geo.collider(body, Vector3(1.8, 1.4, 4.4), car.position + Vector3(0, 0.7, 0), "Car")
+			parked.rotation.y = (PI if rng.randf() < 0.3 else 0.0) + rng.randf_range(-0.02, 0.02)
+			add_child(parked)
+			_shade.sheet(shade, Vector2(3.0, 6.0), parked.position + Vector3(0, 0.012, 0), Vector3(-90, 0, 0))
+			Geo.collider(body, Vector3(1.8, 1.4, 4.4), parked.position + Vector3(0, 0.7, 0), "Car")
 
 
 func _body() -> StaticBody3D:
@@ -337,7 +345,7 @@ func _body() -> StaticBody3D:
 	return body
 
 
-static func _car(color: Color) -> ArrayMesh:
+static func car(color: Color) -> ArrayMesh:
 	var paint := Geo.material(color, 0.28, 0.25)
 	var glass := Geo.material(Color(0.02, 0.028, 0.035), 0.06, 0.2)
 	var tire := Geo.material(Color(0.03, 0.03, 0.034), 0.9)
@@ -365,7 +373,7 @@ static func _is_free(at: Vector2) -> bool:
 		return false
 	if FIELDS.any(func(field: Array) -> bool: return field[0].grow(3.0).has_point(at)):
 		return false
-	if absf(at.y - PUBLIC_ROAD) < 8.0 or (absf(at.x) < 8.0 and at.y > 60.0):
+	if absf(at.y - PUBLIC_ROAD) < 8.0 or absf(at.y - NORTH_ROAD) < 8.0 or (absf(at.x) < 8.0 and at.y > 60.0):
 		return false
 	return not NEIGHBOURS.any(func(entry: Array) -> bool:
 		var size: Vector3 = entry[1]
