@@ -1130,13 +1130,17 @@ func _build_sun_shield() -> void:
 	var top := HEIGHT + GAP
 	var outside := EAST + GAP
 	var part := outside - DRIVE_GATE_WIDTH / 2
-	var length := south - NORTH + GAP
-	var middle := (south + NORTH + GAP) / 2
 	for side: float in [-1.0, 1.0]:
 		geo.box(mat, Vector3(part, top, 0.3), Vector3(side * (outside + DRIVE_GATE_WIDTH / 2) / 2, top / 2, NORTH - 0.12))
-		geo.box(mat, Vector3(0.2, top, length), Vector3(side * outside, top / 2, middle))
 	geo.box(mat, Vector3(DRIVE_GATE_WIDTH, top - 4.5, 0.3), Vector3(0, (top + 4.5) / 2, NORTH - 0.12))
-	geo.box(mat, Vector3(outside * 2 + 0.2, 0.2, length + 0.3), Vector3(0, top, middle))
+	# Kurze Stücke: Bei langen Platten verrechnet sich die Schattentiefe, und die Sonne scheint durch.
+	var pieces := ceili((south + GAP - NORTH) / 5.0)
+	var length := (south + GAP - NORTH) / pieces
+	for i in pieces:
+		var z := NORTH + (i + 0.5) * length
+		for side: float in [-1.0, 1.0]:
+			geo.box(mat, Vector3(0.2, top, length + 0.02), Vector3(side * outside, top / 2, z))
+			geo.box(mat, Vector3(outside + 0.1, 0.2, length + 0.3), Vector3(side * (outside + 0.1) / 2, top, z))
 	var shield := geo.instance(_content, "SunShield")
 	shield.layers = Layers.SUN_SHIELD
 	shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
