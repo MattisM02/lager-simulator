@@ -5,6 +5,8 @@ extends Node3D
 signal message(text: String)
 
 enum Quality { HIGH, MEDIUM, LOW }
+## Voreinstellung der Kamera: alle 20 Sichtebenen.
+const EVERYTHING := 0xFFFFF
 const QUALITY_NAMES: Array[String] = ["Hoch", "Mittel", "Niedrig"]
 
 const START_MONEY := 1500
@@ -54,6 +56,14 @@ func _ready() -> void:
 		_new_order()
 
 
+func _enter_tree() -> void:
+	RenderingServer.frame_pre_draw.connect(_skip_outside)
+
+
+func _exit_tree() -> void:
+	RenderingServer.frame_pre_draw.disconnect(_skip_outside)
+
+
 func _process(delta: float) -> void:
 	# Auf dem Weg nach oben ist das Dach ganz weg, bevor die Kamera hindurchfährt.
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, player.rig.global_position.y)
@@ -71,6 +81,12 @@ func _process(delta: float) -> void:
 		if orders.size() < MAX_ORDERS:
 			_new_order()
 			message.emit("Neuer Auftrag #%d" % orders.back().number)
+
+
+## Unmittelbar vor dem Zeichnen, wenn die Kamera für dieses Bild schon steht.
+func _skip_outside() -> void:
+	var camera := player.rig.camera
+	camera.cull_mask = EVERYTHING if hall.sees_outside(camera) else EVERYTHING & ~Layers.OUTSIDE
 
 
 func _unhandled_input(event: InputEvent) -> void:

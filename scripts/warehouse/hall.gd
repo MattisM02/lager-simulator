@@ -33,11 +33,14 @@ var _warm_up := 0
 
 
 func _ready() -> void:
-	add_child(Grounds.new())
+	var grounds := Grounds.new()
+	add_child(grounds)
+	_outdoor(grounds)
 	# Hof und Ladestation ändern sich beim Ausbau nicht.
 	_content = Node3D.new()
 	add_child(_content)
 	_build_outside()
+	_outdoor(_content)
 	_build_charging()
 	_fixed_fading = _fading.duplicate()
 	_content = null
@@ -69,6 +72,24 @@ func set_open(amount: float) -> void:
 	for node in _fading:
 		node.transparency = amount
 		node.visible = amount < 0.99
+
+
+## Steht die Kamera in der geschlossenen Halle, sieht sie nur durch die Tore der Nordwand hinaus.
+func sees_outside(camera: Camera3D) -> bool:
+	var at := camera.global_position
+	if at.y > HEIGHT or not floor_rect().has_point(Vector2(at.x, at.z)) or _fading[0].transparency > 0.0:
+		return true
+	var gates := AABB(Vector3(INBOUND_GATES[0] - DOCK_WIDTH / 2, 0, NORTH - 0.5), Vector3(OUTBOUND_GATES[-1] - INBOUND_GATES[0] + DOCK_WIDTH, 4.8, 0.6))
+	# Eigener Kegel: get_frustum() hinkt bei bewegter Kamera ein Bild hinterher. Leicht erweitert.
+	var size := camera.get_viewport().get_visible_rect().size
+	var up := deg_to_rad(camera.fov / 2.0 + 2.0)
+	var side := atan(tan(up) * size.x / size.y)
+	var basis := camera.global_basis.orthonormalized()
+	for normal: Vector3 in [Vector3(cos(side), 0, sin(side)), Vector3(-cos(side), 0, sin(side)), Vector3(0, cos(up), sin(up)), Vector3(0, -cos(up), sin(up)), Vector3(0, 0, 1)]:
+		var out := basis * normal
+		if out.dot(gates.get_support(-out) - at) > 0.0:
+			return false
+	return true
 
 
 func rebuild() -> void:
@@ -110,6 +131,8 @@ func _build_floor() -> void:
 	var yellow := ShaderMaterial.new()
 	yellow.shader = load("res://assets/shaders/floor_paint.gdshader")
 	yellow.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+	# Die Farben sind leicht durchsichtig: Ohne feste Reihenfolge wechselt, welche oben liegt.
+	yellow.render_priority = -2
 	var lines := Geo.new()
 	for column in 7:
 		_line(lines, yellow, Vector2(-21 + column * 2, -17.2), Vector2(-21 + column * 2, -11.2))
@@ -130,6 +153,7 @@ func _build_floor() -> void:
 	# Pfeile auf dem Fahrweg: rechts fahren
 	var white := yellow.duplicate() as ShaderMaterial
 	white.set_shader_parameter("color", Color(0.9, 0.9, 0.88))
+	white.render_priority = -1
 	var arrow := NORTH + 6.0
 	while arrow < south - 3.0:
 		for side: float in [-1.0, 1.0]:
@@ -140,7 +164,8 @@ func _build_floor() -> void:
 	# Grüner Fußweg neben dem Fahrweg
 	var green := yellow.duplicate() as ShaderMaterial
 	green.set_shader_parameter("color", Color(0.06, 0.4, 0.17))
-	lines.box(green, Vector3(1.1, 0.008, length - 1.5), Vector3(3.35, 0.001, middle - 0.25))
+	green.render_priority = -3
+	lines.box(green, Vector3(1.04, 0.008, length - 1.5), Vector3(3.35, 0.001, middle - 0.25))
 	for x: float in [2.78, 3.92]:
 		lines.box(white, Vector3(0.08, 0.008, length - 1.5), Vector3(x, 0.003, middle - 0.25))
 	for z: float in [-12.0, 0.0, 9.0]:
@@ -338,7 +363,7 @@ func _build_facade() -> void:
 		low.box(gravel, Vector3(0.6, 0.06, length + 1.2), Vector3(wall + side * 0.3, 0.0, middle + 0.3))
 		low.box(curb, Vector3(0.08, 0.1, length + 1.3), Vector3(wall + side * 0.64, 0.01, middle + 0.35))
 		_exit_door(low, high, Vector3(wall, 0, -4.0), side * 90.0)
-		high.box(blue, Vector3(0.36, 0.3, 0.36), Vector3(side * (EAST + 0.15), HEIGHT - 0.1, south + 0.15))
+		high.box(blue, Vector3(0.36, 0.3, 0.36), Vector3(side * (EAST + 0.2), HEIGHT - 0.1, south + 0.2))
 	var back := south + 0.3
 	low.box(gravel, Vector3(width + 1.8, 0.06, 0.6), Vector3(0, 0.0, back + 0.3))
 	low.box(curb, Vector3(width + 1.9, 0.1, 0.08), Vector3(0, 0.01, back + 0.64))
@@ -377,8 +402,12 @@ func _build_facade() -> void:
 	for x: float in [-21.0, -4.0, 4.0, 21.0]:
 		high.box(dark, Vector3(0.34, 0.1, 0.3), Vector3(x, 3.6, back + 0.15), Vector3.ZERO, 0.02)
 		high.box(glow, Vector3(0.26, 0.012, 0.22), Vector3(x, 3.545, back + 0.15))
-	low.instance(_content, "FacadeLow").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_fade(high.instance(_content, "FacadeHigh"))
+	var near := low.instance(_content, "FacadeLow")
+	near.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	near.layers = Layers.OUTDOOR
+	var far := high.instance(_content, "FacadeHigh")
+	far.layers = Layers.OUTDOOR
+	_fade(far)
 
 
 ## Stahltür mit Vordach und Lampe. yaw 0 zeigt nach Süden, 90 nach Osten.
@@ -991,6 +1020,12 @@ func _body(size: Vector3, at: Vector3) -> StaticBody3D:
 	Geo.collider(body, size, Vector3.ZERO)
 	_content.add_child(body)
 	return body
+
+
+func _outdoor(root: Node) -> void:
+	for node: GeometryInstance3D in root.find_children("*", "GeometryInstance3D", true, false):
+		if node.layers == 1:
+			node.layers = Layers.OUTDOOR
 
 
 func _fade_model(model: Node3D) -> void:

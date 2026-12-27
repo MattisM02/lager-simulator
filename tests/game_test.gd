@@ -363,6 +363,30 @@ func test_plan_preview_shows_the_real_thing() -> void:
 	check(part.material_overlay == null, "Regal bleibt markiert")
 
 
+func test_hall_skips_the_outside_only_when_no_gate_shows() -> void:
+	await _start()
+	var camera := Camera3D.new()
+	add_child(camera)
+	var hall: Hall = _game.hall
+	await _hold([], 40)
+	for view: Array in [
+		[Vector3(0, 1.7, 0), PI, false, "mitten in der Halle nach Süden"],
+		[Vector3(0, 1.7, 0), 0.0, true, "zum Fahrtor"],
+		[Vector3(-18, 1.7, -8), 0.0, true, "in den Lkw"],
+		[Vector3(0, 1.7, 0), 1.0, true, "schräg zu den linken Toren"],
+		[Vector3(0, 1.7, -30), PI, true, "vom Hof"],
+		[Vector3(0, 9.0, 0), PI, true, "über dem Dach"],
+	]:
+		camera.global_position = view[0]
+		camera.rotation.y = view[1]
+		check(hall.sees_outside(camera) == view[2], "Außenwelt falsch beim Blick %s" % view[3])
+	camera.position = Vector3(0, 1.7, 0)
+	hall.set_open(0.3)
+	check(hall.sees_outside(camera), "Außenwelt fehlt, während das Dach ausblendet")
+	hall.set_open(0.0)
+	camera.queue_free()
+
+
 func test_hall_fades_without_popping() -> void:
 	await _start()
 	var rig := WorkerRig.new()
