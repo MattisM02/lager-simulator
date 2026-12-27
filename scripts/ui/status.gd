@@ -221,7 +221,7 @@ func refresh(offers: int) -> void:
 	var progress := _game.progress
 	var rate := progress.idle_income()
 	_rate.visible = rate > 0.0
-	_rate.text = "+%s €/s von allein" % (("%.1f" % rate).replace(".", ",") if rate < 100.0 else Ui.short(roundi(rate)))
+	_rate.text = Ui.rate(rate) + " von allein"
 	_level_title.text = "Lagerstufe %d" % progress.level
 	_badge.text = str(progress.level)
 	_xp_left.text = "noch %s XP" % Ui.short(progress.xp_needed() - progress.xp)

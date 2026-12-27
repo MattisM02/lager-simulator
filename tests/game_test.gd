@@ -3120,6 +3120,35 @@ func test_hud_shop_marks_the_best_buy() -> void:
 	check(hud._shop._best == &"", "Empfehlung ohne Grundlage: %s" % hud._shop._best)
 
 
+func test_hud_shop_shows_what_a_purchase_earns() -> void:
+	await _start()
+	var shop: Shop = _game.get_node("Hud")._shop
+	_game.progress.level = 9
+	_game.progress.owned = {&"personal": 1}
+	_game.money = 1000000
+	_tap(KEY_U)
+	await _frames(30)
+	check(shop._rate.text == Ui.rate(_game.progress.idle_income()), "Einkommen fehlt: %s" % shop._rate.text)
+	var card: UpgradeCard = shop._cards[&"vertraege"]
+	var before := _game.progress.idle_income()
+	var places := shop.cards().map(func(other: UpgradeCard) -> Rect2: return other._price.get_global_rect())
+	shop._buy(&"vertraege")
+	shop._buy(&"vertraege")
+	await _frames(30)
+	check(card._gain.visible and card._gain.text == Ui.rate(_game.progress.idle_income() - before), "Zuwachs fehlt: %s" % card._gain.text)
+	check(shop._rate.text == Ui.rate(_game.progress.idle_income()), "Einkommen bleibt alt: %s" % shop._rate.text)
+	_check_fits(shop)
+	# Die Kopfzeile darf das Fenster nicht breiter machen als die Karten.
+	var row := shop.cards().filter(func(other: UpgradeCard) -> bool: return other.is_visible_in_tree())
+	var cards_end: float = row.map(func(other: UpgradeCard) -> float: return other.get_global_rect().end.x).max()
+	check(shop._groups.get_global_rect().end.x - cards_end < 1.0, "Kopfzeile breiter als die Karten")
+	shop._buy(&"schuhe")
+	check(not (shop._cards[&"schuhe"] as UpgradeCard)._gain.visible, "Schuhe versprechen Einkommen")
+	await get_tree().create_timer(2.4).timeout
+	check(not card._gain.visible and card._flash.self_modulate.a == 0.0, "Zuwachs bleibt stehen")
+	check(places == shop.cards().map(func(other: UpgradeCard) -> Rect2: return other._price.get_global_rect()), "Knöpfe wandern")
+
+
 func test_hud_shop_opens_buys_and_closes() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")

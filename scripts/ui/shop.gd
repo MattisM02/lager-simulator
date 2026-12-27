@@ -23,6 +23,8 @@ var warm := false:
 var _game: Game
 var _window: PanelContainer
 var _money: Label
+## Was das Lager von allein einbringt: die Zahl, die jeder Kauf hier wachsen lässt.
+var _rate: Label
 var _level: Label
 var _cards := {}
 var _groups: HBoxContainer
@@ -77,8 +79,11 @@ func _init(game: Game) -> void:
 		pages.add_child(tab)
 		_tabs.append(tab)
 	Ui.key(pages, "R")
-	_level = Ui.label(head, Ui.BODY, Ui.MUTED)
-	_level.size_flags_vertical = SIZE_SHRINK_CENTER
+	var facts := Ui.column(head, 0)
+	facts.size_flags_vertical = SIZE_SHRINK_CENTER
+	facts.custom_minimum_size.x = 92
+	_rate = Ui.label(facts, Ui.BODY, Ui.MONEY, Ui.BOLD)
+	_level = Ui.label(facts, Ui.SMALL, Ui.MUTED)
 	Ui.spring(head)
 	var hint := Ui.row(head, 6)
 	_hint = hint
@@ -201,6 +206,8 @@ func refresh() -> void:
 	_shown = now
 	_money.text = Ui.euro(_game.money)
 	_level.text = "Lagerstufe %d" % progress.level
+	_rate.visible = progress.idle_income() > 0.0
+	_rate.text = Ui.rate(progress.idle_income())
 	for card: UpgradeCard in _cards.values():
 		card.refresh(progress, _game.money)
 	_weigh()
@@ -394,8 +401,9 @@ func _process(delta: float) -> void:
 
 
 func _buy(id: StringName) -> void:
+	var before := _game.progress.idle_income()
 	var done := _game.buy_upgrade(id)
 	bought.emit(done)
 	if done:
-		(_cards[id] as UpgradeCard).celebrate()
+		(_cards[id] as UpgradeCard).celebrate(_game.progress.idle_income() - before)
 		refresh()

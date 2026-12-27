@@ -225,6 +225,11 @@ static func euro(value: int) -> String:
 	return short(value) + " €"
 
 
+## Einkommen je Sekunde.
+static func rate(value: float) -> String:
+	return "+%s €/s" % (("%.1f" % value).replace(".", ",") if value < 100.0 else short(roundi(value)))
+
+
 ## "×2" oder "×1,5"
 static func times(factor: float) -> String:
 	return "×" + ("%.1f" % factor).trim_suffix(".0").replace(".", ",")
