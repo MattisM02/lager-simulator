@@ -1,6 +1,6 @@
 extends TestCase
 ## Prüft den Spieler in der echten Hauptszene mit echten Tastatur-Ereignissen.
-## Halle innen: x -15..15, z -10..10, Tor 5 m breit in der Nordwand (z = -10).
+## Halle innen: x -24..24, z -18..12, Tor 5 m breit in der Nordwand (z = -18).
 
 const RADIUS := 0.35
 
@@ -54,11 +54,11 @@ func test_walls_stop_player() -> void:
 	await _start()
 	# Startpunkt, Blickrichtung (Grad), Achse, erwartete Position an der Wand
 	var cases := [
-		[Vector3(-13, 0, 0), 90.0, "x", -15.0 + RADIUS],
-		[Vector3(13, 0, 0), -90.0, "x", 15.0 - RADIUS],
-		[Vector3(0, 0, 8), 180.0, "z", 10.0 - RADIUS],
-		[Vector3(-8, 0, -8), 0.0, "z", -10.0 + RADIUS],
-		[Vector3(8, 0, -8), 0.0, "z", -10.0 + RADIUS],
+		[Vector3(-22, 0, 0), 90.0, "x", Hall.WEST + RADIUS],
+		[Vector3(22, 0, 0), -90.0, "x", Hall.EAST - RADIUS],
+		[Vector3(0, 0, 10), 180.0, "z", 12.0 - RADIUS],
+		[Vector3(-6, 0, -16), 0.0, "z", Hall.NORTH + RADIUS],
+		[Vector3(6, 0, -16), 0.0, "z", Hall.NORTH + RADIUS],
 	]
 	for case: Array in cases:
 		await _place(case[0])
@@ -71,11 +71,11 @@ func test_walls_stop_player() -> void:
 
 func test_gate_can_be_passed_both_ways() -> void:
 	await _start()
-	await _place(Vector3(0, 0, -8))
+	await _place(Vector3(0, 0, -16))
 	await _hold([KEY_W], 90)
-	check(_player.global_position.z < -12.0, "kommt nicht durch das Tor: %s" % _player.global_position)
+	check(_player.global_position.z < -20.0, "kommt nicht durch das Tor: %s" % _player.global_position)
 	await _hold([KEY_S], 120)
-	check(_player.global_position.z > -8.0, "kommt nicht wieder hinein: %s" % _player.global_position)
+	check(_player.global_position.z > -16.0, "kommt nicht wieder hinein: %s" % _player.global_position)
 
 
 func test_jump_lands_again() -> void:

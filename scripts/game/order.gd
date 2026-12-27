@@ -1,0 +1,42 @@
+class_name Order
+extends RefCounted
+## Kundenauftrag: bestimmte Kisten auf einer Palette in die richtige WA-Bahn.
+
+var number := 0
+var lines := {}
+## Index der Warenausgangs-Bahn.
+var lane := 0
+var reward := 0
+
+
+static func random(order_number: int, rng: RandomNumberGenerator) -> Order:
+	var order := Order.new()
+	order.number = order_number
+	order.lane = rng.randi_range(0, Hall.OUTBOUND_GATES.size() - 1)
+	var goods := Goods.CATALOG.keys()
+	# Aufträge werden mit der Zeit größer.
+	var kinds := rng.randi_range(1, clampi(1 + order_number / 3, 2, goods.size()))
+	for i in kinds:
+		var good: StringName = goods.pop_at(rng.randi_range(0, goods.size() - 1))
+		var amount := rng.randi_range(1, clampi(2 + order_number / 4, 3, 5))
+		order.lines[good] = amount
+		order.reward += amount * int(Goods.CATALOG[good].sell)
+	order.reward += 60 + 25 * kinds
+	return order
+
+
+func matches(pallet: Pallet) -> bool:
+	return pallet.contents() == lines
+
+
+## Was auf der Palette noch fehlt oder zu viel ist.
+func difference(pallet: Pallet) -> String:
+	var parts: PackedStringArray = []
+	var contents := pallet.contents()
+	for good: StringName in Goods.CATALOG:
+		var missing: int = lines.get(good, 0) - contents.get(good, 0)
+		if missing > 0:
+			parts.append("%d× %s fehlt" % [missing, Goods.title(good)])
+		elif missing < 0:
+			parts.append("%d× %s zu viel" % [-missing, Goods.title(good)])
+	return ", ".join(parts)

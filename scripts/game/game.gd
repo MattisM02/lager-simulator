@@ -1,0 +1,181 @@
+class_name Game
+extends Node3D
+## Spielablauf: Geld, Wareneingang, Aufträge, Warenausgang. Baut die Startaufstellung.
+
+signal message(text: String)
+
+const START_MONEY := 1500
+const ORDER_INTERVAL := 45.0
+const MAX_ORDERS := 4
+const DELIVERY_TIME := 5.0
+const DELIVERY_CRATES := 20
+const EXTENSION_PRICE := 3000
+
+var money := START_MONEY
+var orders: Array[Order] = []
+var shipped := 0
+var rng := RandomNumberGenerator.new()
+
+var _order_count := 0
+var _order_timer := ORDER_INTERVAL
+var _reserved := {}
+
+@onready var hall: Hall = $Warehouse
+@onready var player: Player = $Player
+
+
+func _ready() -> void:
+	rng.randomize()
+	for at: Vector3 in [Vector3(-16, 0, 1), Vector3(-13.12, 0, 1), Vector3(-16, 0, 8), Vector3(-13.12, 0, 8)]:
+		add_rack(at, 0.0)
+	var racks := get_tree().get_nodes_in_group("racks").filter(func(rack: Node) -> bool: return is_ancestor_of(rack))
+	var goods := Goods.CATALOG.keys()
+	for i in goods.size():
+		_store(racks[i / 2], i % 2 * 2, goods[i], DELIVERY_CRATES)
+	_store(racks[1], 4, goods[0], DELIVERY_CRATES)
+	add_vehicle(PalletJack.new(), Vector3(5.5, 0, 7), 0.0)
+	add_vehicle(Forklift.new(), Vector3(10.5, 0, 7), 0.0)
+	add_vehicle(Bicycle.new(), Vector3(3.6, 0, 4.0), 0.25)
+	_spawn_inbound(goods[1])
+	for i in 2:
+		_new_order()
+
+
+func _process(delta: float) -> void:
+	hall.set_open(smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, player.rig.global_position.y))
+	_order_timer -= delta
+	if _order_timer <= 0.0:
+		_order_timer = ORDER_INTERVAL
+		if orders.size() < MAX_ORDERS:
+			_new_order()
+			message.emit("Neuer Auftrag #%d" % orders.back().number)
+
+
+func add_rack(at: Vector3, yaw: float) -> Rack:
+	var rack := Rack.new()
+	rack.position = at
+	rack.rotation.y = yaw
+	add_child(rack)
+	return rack
+
+
+func add_vehicle(vehicle: Vehicle, at: Vector3, yaw: float) -> Vehicle:
+	vehicle.position = at
+	vehicle.rotation.y = yaw
+	vehicle.pallet_dropped.connect(_on_pallet_dropped)
+	add_child(vehicle)
+	return vehicle
+
+
+func pay(amount: int) -> bool:
+	if money < amount:
+		message.emit("Dafür reicht das Geld nicht.")
+		return false
+	money -= amount
+	return true
+
+
+## Bestellt eine volle Palette. Sie kommt nach kurzer Zeit im Wareneingang an.
+func order_goods(good: StringName) -> bool:
+	if _free_inbound_slot() < 0:
+		message.emit("Wareneingang ist voll. Erst Paletten einlagern.")
+		return false
+	if not pay(delivery_price(good)):
+		return false
+	var slot := _free_inbound_slot()
+	_reserved[slot] = true
+	message.emit("%s bestellt, Lieferung kommt gleich." % Goods.title(good))
+	get_tree().create_timer(DELIVERY_TIME, false, true).timeout.connect(_deliver.bind(good, slot))
+	return true
+
+
+func extend_hall() -> bool:
+	if hall.south >= Hall.MAX_SOUTH:
+		message.emit("Größer geht die Halle nicht.")
+		return false
+	if not pay(EXTENSION_PRICE):
+		return false
+	hall.extend_south()
+	message.emit("Halle um 10 m erweitert.")
+	return true
+
+
+static func delivery_price(good: StringName) -> int:
+	return int(Goods.CATALOG[good].buy) * DELIVERY_CRATES
+
+
+func stock() -> Dictionary:
+	var result := {}
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		var contents := pallet.contents()
+		for good: StringName in contents:
+			result[good] = result.get(good, 0) + contents[good]
+	return result
+
+
+func _new_order() -> void:
+	_order_count += 1
+	orders.append(Order.random(_order_count, rng))
+
+
+func _store(rack: Rack, index: int, good: StringName, count: int) -> void:
+	var pallet := Pallet.create(good, count)
+	add_child(pallet)
+	pallet.global_transform = rack.slot_transform(index)
+	rack.put(pallet, index)
+
+
+func _deliver(good: StringName, slot: int) -> void:
+	_reserved.erase(slot)
+	_spawn_inbound(good, slot)
+	message.emit("Ware ist da: %s im Wareneingang." % Goods.title(good))
+
+
+func _spawn_inbound(good: StringName, slot := 0) -> void:
+	var pallet := Pallet.create(good, DELIVERY_CRATES)
+	pallet.position = Hall.inbound_slot(slot)
+	add_child(pallet)
+
+
+func _free_inbound_slot() -> int:
+	for slot in 12:
+		if _reserved.has(slot):
+			continue
+		var at := Hall.inbound_slot(slot)
+		var free := get_tree().get_nodes_in_group("pallets").all(func(pallet: Pallet) -> bool:
+			return pallet.global_position.distance_to(at) > 1.5)
+		if free:
+			return slot
+	return -1
+
+
+## Steht die Palette in einer WA-Bahn, wird sie gegen die offenen Aufträge geprüft.
+func _on_pallet_dropped(pallet: Pallet) -> void:
+	var at := Vector2(pallet.global_position.x, pallet.global_position.z)
+	for lane in Hall.OUTBOUND_GATES.size():
+		if not Hall.outbound_lane(lane).has_point(at):
+			continue
+		var here := orders.filter(func(order: Order) -> bool: return order.lane == lane)
+		for order: Order in here:
+			if order.matches(pallet):
+				_ship(order, pallet)
+				return
+		if here.is_empty():
+			message.emit("Für WA %d ist kein Auftrag offen." % (lane + 1))
+		else:
+			message.emit("Auftrag #%d: %s" % [here[0].number, here[0].difference(pallet)])
+
+
+func _ship(order: Order, pallet: Pallet) -> void:
+	orders.erase(order)
+	shipped += 1
+	money += order.reward
+	message.emit("Auftrag #%d verladen: +%d €" % [order.number, order.reward])
+	pallet.remove_from_group("pallets")
+	pallet.set_carried(true)
+	var tween := pallet.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tween.tween_interval(0.5)
+	tween.tween_property(pallet, "global_position:z", Hall.NORTH - 1.5, 1.6).set_trans(Tween.TRANS_SINE)
+	tween.tween_callback(pallet.queue_free)
+	if orders.is_empty():
+		_order_timer = minf(_order_timer, 3.0)

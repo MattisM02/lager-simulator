@@ -1,0 +1,75 @@
+class_name Rack
+extends StaticBody3D
+## Palettenregal: 3 Ebenen mit je 3 Plätzen. Von beiden Seiten (lokal ±Z) bedienbar.
+
+const LENGTH := 2.8
+const DEPTH := 1.1
+const LEVELS: Array[float] = [0.0, 2.0, 4.0]
+const PER_LEVEL := 3
+const PRICE := 450
+
+static var _mesh: ArrayMesh
+static var _counter := 0
+
+## Pro Platz die Palette oder null.
+var slots: Array[Pallet] = []
+
+
+static func model() -> ArrayMesh:
+	if _mesh == null:
+		var blue := Geo.material(Color(0.06, 0.14, 0.42), 0.45, 0.2)
+		var steel := Geo.material(Color(0.5, 0.53, 0.56), 0.4, 0.6)
+		var yellow := Geo.material(Color(0.95, 0.72, 0.05), 0.5)
+		var geo := Geo.new()
+		for x: float in [-LENGTH / 2, LENGTH / 2]:
+			for z: float in [-0.5, 0.5]:
+				geo.box(blue, Vector3(0.08, 5.6, 0.08), Vector3(x, 2.8, z), Vector3.ZERO, 0.01)
+				geo.box(yellow, Vector3(0.11, 0.45, 0.11), Vector3(x, 0.225, z), Vector3.ZERO, 0.015)
+			for i in 5:
+				var y := 0.5 + i * 1.0
+				var flip := 0.5 if i % 2 == 0 else -0.5
+				geo.rod(steel, 0.016, Vector3(x, y, -flip), Vector3(x, y + 1.0, flip))
+		for level in LEVELS.slice(1):
+			for z: float in [-0.5, 0.5]:
+				geo.box(blue, Vector3(LENGTH, 0.11, 0.05), Vector3(0, level - 0.055, z), Vector3.ZERO, 0.008)
+			for i in 6:
+				geo.box(steel, Vector3(0.05, 0.03, 1.0), Vector3(-1.2 + i * 0.48, level - 0.016, 0))
+		_mesh = geo.mesh()
+	return _mesh
+
+
+func _ready() -> void:
+	add_to_group("racks")
+	collision_layer = Layers.WORLD
+	collision_mask = 0
+	slots.resize(LEVELS.size() * PER_LEVEL)
+	var visual := MeshInstance3D.new()
+	visual.mesh = model()
+	add_child(visual)
+	for x: float in [-LENGTH / 2, LENGTH / 2]:
+		Geo.collider(self, Vector3(0.09, 5.6, DEPTH), Vector3(x, 2.8, 0))
+	for level in LEVELS.slice(1):
+		Geo.collider(self, Vector3(LENGTH, 0.11, DEPTH), Vector3(0, level - 0.055, 0))
+	_counter += 1
+	var plate := Geo.new()
+	for side: float in [-1.0, 1.0]:
+		plate.box(Geo.material(Color(0.95, 0.95, 0.93)), Vector3(0.62, 0.24, 0.01), Vector3(0, 1.94, side * 0.535))
+		Geo.sign_text(self, "09-%03d" % _counter, Vector3(0, 1.94, side * 0.545), 0.17, Color(0.08, 0.1, 0.16),
+				0.0 if side > 0 else 180.0)
+	plate.instance(self)
+
+
+func slot_transform(index: int) -> Transform3D:
+	var column := index % PER_LEVEL
+	var local := Vector3((column - 1) * 0.9, LEVELS[index / PER_LEVEL], 0)
+	return global_transform * Transform3D(Basis.IDENTITY, local)
+
+
+func put(pallet: Pallet, index: int) -> void:
+	slots[index] = pallet
+	pallet.rack = self
+	pallet.rack_slot = index
+
+
+func is_empty() -> bool:
+	return slots.all(func(pallet: Pallet) -> bool: return pallet == null)

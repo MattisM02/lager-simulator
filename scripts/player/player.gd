@@ -1,6 +1,6 @@
 class_name Player
 extends CharacterBody3D
-## First-Person-Spieler: Gehen (WASD), Umsehen (Maus), Springen (Leertaste).
+## Spielfigur: gehen, umsehen, Kisten tragen, in Fahrzeuge steigen.
 ## Esc gibt die Maus frei, ein Linksklick fängt sie wieder.
 
 const WALK_SPEED := 4.5
@@ -8,20 +8,33 @@ const ACCELERATION := 35.0
 const AIR_ACCELERATION := 8.0
 const JUMP_VELOCITY := 4.2
 const MOUSE_SENSITIVITY := 0.0022
-const MAX_PITCH := deg_to_rad(88.0)
+const MAX_PITCH := CameraRig.MAX_PITCH
+const EYE_HEIGHT := 1.65
+const REACH := 2.6
+const MAX_CARRIED := 2
 
 ## Aus für Werkzeuge, die die Szene zeigen, ohne die Maus zu übernehmen.
 @export var capture_mouse := true
 
-# Der Kopf ist top_level und dreht sich ohne Physik-Interpolation: Umsehen reagiert
+var vehicle: Vehicle
+var carried: Array[StringName] = []
+
+var _eye := EYE_HEIGHT
+var _carry_nodes: Array[MeshInstance3D] = []
+
+# Der Kamerakopf ist top_level und dreht sich ohne Physik-Interpolation: Umsehen reagiert
 # sofort, die Position folgt trotzdem weich zwischen zwei Physik-Schritten.
-@onready var _head: Node3D = $Head
-@onready var _eye_height := _head.position.y
+@onready var rig: CameraRig = $Head
+@onready var _shape: CollisionShape3D = $Shape
+@onready var _avatar: Avatar = $Avatar
 
 
 func _ready() -> void:
-	_head.rotation = Vector3(0.0, global_rotation.y, 0.0)
-	_head.global_position = global_position + Vector3.UP * _eye_height
+	collision_layer = Layers.PLAYER
+	collision_mask = Layers.SOLID
+	process_physics_priority = 10
+	rig.yaw = global_rotation.y
+	rig.follow(global_position + Vector3.UP * _eye, null, [], 0.0)
 	if capture_mouse:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -30,37 +43,221 @@ func _unhandled_input(event: InputEvent) -> void:
 	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if event is InputEventMouseMotion and captured:
 		look((event as InputEventMouseMotion).screen_relative)
+	elif event is InputEventMouseButton and event.is_pressed() and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		rig.wheel(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
+		_update_mouse()
+	elif event.is_action_pressed("toggle_plan"):
+		rig.toggle_plan()
+		_update_mouse()
+	elif event.is_action_pressed("toggle_view"):
+		rig.toggle_view()
 	elif event.is_action_pressed("ui_cancel"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif rig.is_plan():
+		return
+	elif event.is_action_pressed("interact"):
+		interact()
+	elif vehicle and event is InputEventKey and event.is_pressed() and event.physical_keycode in [KEY_1, KEY_2, KEY_3]:
+		vehicle.set_fork_level(event.physical_keycode - KEY_1)
 	elif event.is_action_pressed("capture_mouse") and capture_mouse and not captured:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
 
 
-func _process(_delta: float) -> void:
-	_head.global_position = get_global_transform_interpolated().origin + Vector3.UP * _eye_height
+func _process(delta: float) -> void:
+	_eye = lerpf(_eye, vehicle.eye_height if vehicle else EYE_HEIGHT, 1.0 - exp(-9.0 * delta))
+	var exclude: Array[RID] = [get_rid()]
+	if vehicle:
+		exclude.append(vehicle.get_rid())
+	rig.follow(get_global_transform_interpolated().origin + Vector3.UP * _eye, vehicle, exclude, delta)
+	_avatar.visible = not rig.is_first_person()
 
 
 func _physics_process(delta: float) -> void:
+	if vehicle:
+		global_transform = vehicle.body.global_transform * Transform3D(Basis.IDENTITY, vehicle.seat)
+		var pedal := (vehicle as Bicycle).pedal_angle if vehicle is Bicycle else 0.0
+		_avatar.rotation = Vector3.ZERO
+		_avatar.animate(vehicle.pose, 0.0, delta, pedal)
+		return
+
 	if not is_on_floor():
 		velocity += get_gravity() * delta
-	elif Input.is_action_just_pressed("jump"):
+	elif has_control() and Input.is_action_just_pressed("jump"):
 		velocity.y = JUMP_VELOCITY
-
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	var target := Basis(Vector3.UP, _head.rotation.y) * Vector3(input.x, 0.0, input.y) * WALK_SPEED
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if has_control() else Vector2.ZERO
+	var target := Basis(Vector3.UP, rig.yaw) * Vector3(input.x, 0.0, input.y) * WALK_SPEED
 	var acceleration := ACCELERATION if is_on_floor() else AIR_ACCELERATION
 	var walk := Vector3(velocity.x, 0.0, velocity.z).move_toward(target, acceleration * delta)
 	velocity = Vector3(walk.x, velocity.y, walk.z)
 	move_and_slide()
 
+	if walk.length() > 0.3 and not rig.is_first_person():
+		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-walk.x, -walk.z), 1.0 - exp(-12.0 * delta))
+	elif rig.is_first_person():
+		_avatar.rotation.y = rig.yaw
+	_avatar.animate(&"carry" if carried else &"walk", walk.length(), delta)
+	for i in _carry_nodes.size():
+		_carry_nodes[i].position = Vector3(0, 0.95 + i * Goods.CRATE_SIZE.y, 0) \
+				+ Vector3(0, 0, -0.52).rotated(Vector3.UP, _avatar.rotation.y)
+		_carry_nodes[i].rotation.y = _avatar.rotation.y + PI / 2
+
+
+## Steuert die Figur gerade (und nicht die Planung)?
+func has_control() -> bool:
+	return not rig.is_plan()
+
 
 ## Dreht den Blick um eine Mausbewegung in Pixeln.
 func look(mouse_delta: Vector2) -> void:
-	_head.rotation.y = wrapf(_head.rotation.y - mouse_delta.x * MOUSE_SENSITIVITY, -PI, PI)
-	_head.rotation.x = clampf(_head.rotation.x - mouse_delta.y * MOUSE_SENSITIVITY, -MAX_PITCH, MAX_PITCH)
+	rig.look(mouse_delta, MOUSE_SENSITIVITY)
 
 
 ## Blickrichtung als Drehung um X (Neigung) und Y (Richtung) in Radiant.
 func get_look_angles() -> Vector2:
-	return Vector2(_head.rotation.x, _head.rotation.y)
+	return Vector2(rig.pitch, rig.yaw)
+
+
+func enter(target: Vehicle) -> void:
+	vehicle = target
+	vehicle.driver = self
+	velocity = Vector3.ZERO
+	_shape.set_deferred("disabled", true)
+	rig.set_vehicle(vehicle)
+
+
+## Steigt links, rechts oder hinter dem Fahrzeug aus, wo Platz ist.
+func leave() -> void:
+	if absf(vehicle.speed) > 1.2:
+		return
+	for offset: Vector3 in [Vector3(-1.05, 0, 0), Vector3(1.05, 0, 0), Vector3(0, 0, 1.9), Vector3(0, 0, -1.9)]:
+		var spot := vehicle.to_global(offset + Vector3(0, 0, vehicle.seat.z))
+		if not _is_free(spot):
+			continue
+		var facing := vehicle.global_rotation.y + rig.yaw
+		vehicle.driver = null
+		vehicle.speed = 0.0
+		vehicle = null
+		_shape.set_deferred("disabled", false)
+		global_transform = Transform3D(Basis.IDENTITY, spot + Vector3.UP * 0.01)
+		rig.yaw = wrapf(facing, -PI, PI)
+		return
+
+
+## Taste E: aussteigen, einsteigen, Kiste nehmen oder abstellen.
+func interact() -> void:
+	if vehicle:
+		leave()
+		return
+	var target := find_target()
+	if target is Vehicle:
+		enter(target)
+	elif target is Pallet:
+		var pallet := target as Pallet
+		if _should_put(pallet):
+			pallet.add_crate(carried.pop_back())
+		else:
+			carried.append(pallet.take_crate())
+		_show_carried()
+
+
+## Text für den Hinweis unten in der Bildmitte.
+func prompt() -> String:
+	if vehicle:
+		if vehicle.load_pallet:
+			var slot := vehicle.slot_in_reach()
+			if not slot.is_empty():
+				return "F  Ins Regalfach stellen"
+			return "F  Absetzen   ·   %s" % vehicle.load_pallet.describe()
+		var pallet := vehicle.pallet_in_reach()
+		if pallet:
+			return "R  Aufnehmen: %s" % pallet.describe()
+		if vehicle.empty_stack_in_reach():
+			return "R  Leere Palette aufnehmen"
+		return ""
+	var target := find_target()
+	if target is Vehicle:
+		return "E  %s fahren" % (target as Vehicle).title
+	if target is Pallet:
+		var pallet := target as Pallet
+		if _should_put(pallet):
+			return "E  Kiste abstellen   ·   %s" % pallet.describe()
+		return "E  Kiste nehmen   ·   %s" % pallet.describe()
+	return ""
+
+
+## Fahrzeug oder Palette, auf die man schaut - sonst die nächste direkt vor einem.
+func find_target() -> Node3D:
+	var eye := global_position + Vector3.UP * EYE_HEIGHT
+	var forward := -Basis.from_euler(Vector3(rig.pitch, rig.yaw, 0)).z
+	var query := PhysicsRayQueryParameters3D.create(eye, eye + forward * REACH, Layers.SOLID, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit and _usable(hit.collider):
+		return hit.collider
+	var best: Node3D = null
+	var best_score := 1.9
+	var flat := Vector3(forward.x, 0, forward.z).normalized()
+	for node: Node3D in get_tree().get_nodes_in_group("vehicles") + get_tree().get_nodes_in_group("pallets") + _carried_pallets():
+		var offset := node.global_position - global_position
+		if absf(offset.y) > 0.6 or not _usable(node):
+			continue
+		offset.y = 0.0
+		var score := offset.length() - 0.7 * flat.dot(offset.normalized())
+		if score < best_score:
+			best_score = score
+			best = node
+	return best
+
+
+func _usable(node: Object) -> bool:
+	if node is Vehicle:
+		return carried.is_empty()
+	if node is Pallet:
+		var pallet := node as Pallet
+		return _should_put(pallet) or (not pallet.crates.is_empty() and carried.size() < MAX_CARRIED)
+	return false
+
+
+## Auf dieselbe Ware legt man nicht zurück, solange man noch eine Hand frei hat.
+func _should_put(pallet: Pallet) -> bool:
+	if carried.is_empty() or pallet.is_full():
+		return false
+	var pure := pallet.contents().size() == 1 and pallet.crates[0] == carried[0]
+	return carried.size() == MAX_CARRIED or not pure or _on_vehicle(pallet)
+
+
+func _on_vehicle(pallet: Pallet) -> bool:
+	return pallet.get_parent().get_parent() is Vehicle
+
+
+## Paletten auf abgestellten Fahrzeugen: Kisten legt man direkt auf den BT.
+func _carried_pallets() -> Array[Node]:
+	var result: Array[Node] = []
+	for other: Vehicle in get_tree().get_nodes_in_group("vehicles"):
+		if other.load_pallet:
+			result.append(other.load_pallet)
+	return result
+
+
+func _show_carried() -> void:
+	while _carry_nodes.size() > carried.size():
+		_carry_nodes.pop_back().queue_free()
+	for i in carried.size():
+		if i == _carry_nodes.size():
+			var node := MeshInstance3D.new()
+			add_child(node)
+			_carry_nodes.append(node)
+		_carry_nodes[i].mesh = Goods.crate_mesh(carried[i])
+
+
+func _is_free(at: Vector3) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = _shape.shape
+	query.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.95)
+	query.collision_mask = Layers.SOLID
+	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+func _update_mouse() -> void:
+	if capture_mouse:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if rig.is_plan() else Input.MOUSE_MODE_CAPTURED

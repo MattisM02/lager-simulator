@@ -2,6 +2,8 @@ extends SceneTree
 ## Headless Test-Runner:
 ##   godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tests/run_tests.gd
 ##
+## Nur ein Teil: hinten "-- <Text>" anhängen, dann laufen Tests, deren Name ihn enthält.
+##
 ## Führt in jeder Datei tests/*_test.gd alle Methoden test_* aus. Ein Test ist rot,
 ## wenn ein check() fehlschlägt, die Engine einen Fehler oder eine Warnung meldet
 ## oder er länger als TIMEOUT_SECONDS braucht.
@@ -70,6 +72,9 @@ func _run() -> void:
 			if not method.name.begins_with("test_"):
 				continue
 			_current = "%s :: %s" % [file, method.name]
+			var filters := OS.get_cmdline_user_args()
+			if not filters.is_empty() and not Array(filters).any(func(text: String) -> bool: return _current.contains(text)):
+				continue
 			_restart_timeout()
 			await suite.call(method.name)
 			await suite.clean_up()

@@ -1,0 +1,347 @@
+class_name Vehicle
+extends CharacterBody3D
+## Fahrzeug mit Einspur-Lenkmodell: Die starre Achse rollt immer geradeaus, die gelenkte
+## Achse dreht das Fahrzeug um sie. Dadurch schwenkt beim Stapler das Heck aus und der BT
+## zieht seine Gabel nach. Vorne ist -Z (Blickrichtung des Fahrers).
+
+const FORK_SPEED := 0.75
+const PICK_SIDE := 0.24
+const PICK_ALONG := 0.4
+const PICK_ANGLE := deg_to_rad(14.0)
+
+var title := "Fahrzeug"
+var price := 0
+var max_forward := 3.0
+var max_reverse := 2.0
+var acceleration := 1.8
+var braking := 4.5
+var coasting := 1.0
+var wheelbase := 1.4
+## Z-Lage der starren Achse.
+var axle_z := 0.6
+var max_steer := deg_to_rad(65.0)
+var steer_speed := deg_to_rad(110.0)
+## Höchste Querbeschleunigung (m/s²): begrenzt den Einschlag bei hohem Tempo.
+var grip := 3.2
+var seat := Vector3.ZERO
+var eye_height := 1.65
+var pose := &"stand"
+var has_fork := false
+var fork_max := 0.0
+## Z-Lage der Lastmitte auf der Gabel.
+var load_z := 0.0
+var hum_pitch := 1.0
+
+var speed := 0.0
+var steer := 0.0
+var fork_height := 0.0
+var load_pallet: Pallet
+var driver: Player
+## Wird beim Absetzen auf dem Boden oder im Regal gemeldet.
+signal pallet_dropped(pallet: Pallet)
+
+## Neigt sich beim Beschleunigen und in Kurven.
+var body: Node3D
+var fork: Node3D
+var _load_shape: CollisionShape3D
+var _shapes: Array[CollisionShape3D] = []
+var _fork_target := -1.0
+var _tilt := Vector2.ZERO
+var _tilt_velocity := Vector2.ZERO
+var _hum: AudioStreamPlayer3D
+## Taste erst wieder wirksam, wenn sie losgelassen wurde (sonst nimmt man sofort wieder auf).
+var _fork_latched := false
+
+
+func _ready() -> void:
+	add_to_group("vehicles")
+	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	collision_layer = Layers.VEHICLE
+	collision_mask = Layers.SOLID
+	body = Node3D.new()
+	add_child(body)
+	fork = Node3D.new()
+	add_child(fork)
+	_build()
+	if has_fork:
+		_load_shape = Geo.collider(self, Vector3(0.74, 1.0, 1.1), Vector3.ZERO, "LoadShape")
+		_load_shape.disabled = true
+	for child in get_children():
+		if child is CollisionShape3D:
+			_shapes.append(child)
+	_hum = AudioStreamPlayer3D.new()
+	_hum.stream = _hum_stream()
+	_hum.volume_db = -80.0
+	_hum.max_distance = 30.0
+	add_child(_hum)
+	_hum.play()
+
+
+func _physics_process(delta: float) -> void:
+	var throttle := 0.0
+	var turn := 0.0
+	var brake := false
+	var lift := 0.0
+	if driver and driver.has_control():
+		throttle = Input.get_axis("move_back", "move_forward")
+		turn = Input.get_axis("move_right", "move_left")
+		brake = Input.is_action_pressed("jump")
+		lift = Input.get_axis("fork_down", "fork_up")
+	drive(throttle, turn, brake, delta)
+	if has_fork:
+		_move_fork(lift, delta)
+	_animate(delta)
+
+
+## Ein Fahrschritt. throttle und turn von -1 bis 1, turn > 0 lenkt nach links.
+func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
+	var old_speed := speed
+	var loaded := 0.82 if load_pallet and not load_pallet.crates.is_empty() else 1.0
+	# Mit hoher Gabel fährt man langsam.
+	var lifted := remap(clampf(fork_height, 0.6, 2.5), 0.6, 2.5, 1.0, 0.45)
+	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted
+	if brake:
+		speed = move_toward(speed, 0.0, braking * 1.5 * delta)
+	elif is_zero_approx(throttle):
+		speed = move_toward(speed, 0.0, coasting * delta)
+	elif speed * throttle < 0.0:
+		speed = move_toward(speed, 0.0, braking * delta)
+	elif absf(speed) > absf(target):
+		speed = move_toward(speed, target, coasting * 1.5 * delta)
+	else:
+		# Kräftiger Antritt, der zum Höchsttempo hin sanft ausläuft.
+		var left := 1.0 - absf(speed / target)
+		speed = move_toward(speed, target, acceleration * loaded * lerpf(0.35, 1.25, left) * delta)
+
+	var limit := minf(max_steer, atan(grip * wheelbase / maxf(speed * speed, 0.01)))
+	var rate := steer_speed * (1.35 if is_zero_approx(turn) or turn * steer < 0.0 else 1.0)
+	steer = move_toward(steer, turn * limit, rate * delta)
+
+	var yaw_step := speed * tan(steer) / wheelbase * delta
+	if yaw_step != 0.0 and not _can_turn(yaw_step):
+		yaw_step = 0.0
+		speed = move_toward(speed, 0.0, braking * delta)
+	var axle := to_global(Vector3(0, 0, axle_z))
+	var forward := -global_basis.z.rotated(Vector3.UP, yaw_step / 2.0)
+	var new_axle := axle + forward * speed * delta
+	rotate_y(yaw_step)
+	var motion := new_axle - global_basis * Vector3(0, 0, axle_z) - global_position
+	velocity = Vector3(motion.x, 0, motion.z) / delta
+	if velocity.length_squared() > 0.000001:
+		move_and_slide()
+		global_position.y = 0.0
+		if get_slide_collision_count() > 0:
+			var real := get_real_velocity().dot(-global_basis.z)
+			if absf(real) < absf(speed):
+				# Aufprall: Tempo ist weg, der Aufbau nickt.
+				_tilt_velocity.x += (speed - real) * 0.25
+				speed = real
+	var lateral := speed * yaw_step / delta
+	_sway(Vector2((speed - old_speed) / delta, lateral), delta)
+
+
+func set_fork_level(index: int) -> void:
+	if has_fork and index < Rack.LEVELS.size():
+		_fork_target = clampf(Rack.LEVELS[index] + (0.2 if load_pallet else 0.03), 0.0, fork_max)
+
+
+## Palette, die die Gabel gerade aufnehmen könnte (oder null).
+func pallet_in_reach() -> Pallet:
+	if not has_fork or load_pallet:
+		return null
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.collision_layer != 0 and _reaches(pallet.global_position, pallet.global_rotation.y):
+			return pallet
+	return null
+
+
+func empty_stack_in_reach() -> bool:
+	return has_fork and load_pallet == null and _reaches(Hall.EMPTY_STACK, 0.0)
+
+
+## Freies Regalfach unter der Last: {rack, index} oder leer.
+func slot_in_reach() -> Dictionary:
+	if load_pallet == null:
+		return {}
+	var at := _load_point()
+	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+		if rack.global_position.distance_to(global_position) > 6.0:
+			continue
+		for index in rack.slots.size():
+			if rack.slots[index]:
+				continue
+			var slot := rack.slot_transform(index)
+			var offset := slot.affine_inverse() * at
+			var above := offset.y > -0.05 and offset.y < 0.5
+			if above and absf(offset.x) < 0.36 and absf(offset.z) < 0.45 and _aligned(slot.basis.get_euler().y):
+				return {"rack": rack, "index": index}
+	return {}
+
+
+func grab(pallet: Pallet) -> void:
+	load_pallet = pallet
+	if pallet.is_inside_tree():
+		fork_height = maxf(fork_height, pallet.global_position.y)
+	fork.position.y = fork_height
+	pallet.set_carried(true)
+	if pallet.is_inside_tree():
+		pallet.reparent(fork)
+	else:
+		fork.add_child(pallet)
+		pallet.position = Vector3(0, 0, load_z)
+	# Genau auf die Gabel ziehen, Ausrichtung auf die nächste halbe Drehung.
+	var turn := PI if absf(wrapf(pallet.rotation.y, -PI, PI)) > PI / 2 else 0.0
+	pallet.rotation.y = turn + wrapf(pallet.rotation.y - turn, -PI, PI)
+	var tween := create_tween().set_parallel().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tween.tween_property(pallet, "position", Vector3(0, 0, load_z), 0.25).set_trans(Tween.TRANS_SINE)
+	tween.tween_property(pallet, "rotation", Vector3(0, turn, 0), 0.25).set_trans(Tween.TRANS_SINE)
+	_place_load_shape()
+	_load_shape.set_deferred("disabled", false)
+
+
+## Vom Fahrzeug-Typ gebaut: Maße, Modell und Kollision.
+func _build() -> void:
+	pass
+
+
+## Bewegte Teile (Räder, Lenkrad).
+func _animate(_delta: float) -> void:
+	pass
+
+
+func _process(_delta: float) -> void:
+	var volume := clampf(absf(speed) / max_forward, 0.0, 1.0)
+	_hum.volume_db = linear_to_db(volume * 0.22 + 0.0001)
+	_hum.pitch_scale = hum_pitch * (0.6 + volume * 0.9)
+
+
+func _move_fork(lift: float, delta: float) -> void:
+	if is_zero_approx(lift):
+		_fork_latched = false
+		if _fork_target < 0.0:
+			return
+		lift = signf(_fork_target - fork_height)
+	else:
+		_fork_target = -1.0
+	if _fork_latched:
+		return
+	if lift > 0.0 and load_pallet == null and _fork_target < 0.0:
+		var pallet := pallet_in_reach()
+		if pallet == null and empty_stack_in_reach():
+			pallet = Pallet.create()
+		if pallet:
+			grab(pallet)
+	if lift < 0.0 and load_pallet and _fork_target < 0.0:
+		var slot := slot_in_reach()
+		if not slot.is_empty():
+			_drop(slot.rack.slot_transform(slot.index), slot)
+			return
+	var step := FORK_SPEED * delta
+	var next := clampf(fork_height + lift * step, 0.0, fork_max)
+	if _fork_target >= 0.0:
+		next = move_toward(fork_height, _fork_target, step)
+		if is_equal_approx(next, _fork_target):
+			_fork_target = -1.0
+	if next < fork_height and load_pallet and _load_blocked(next):
+		_fork_target = -1.0
+		return
+	fork_height = next
+	fork.position.y = fork_height
+	_place_load_shape()
+	if load_pallet and lift < 0.0 and fork_height <= 0.0:
+		_drop(Transform3D(Basis(Vector3.UP, load_pallet.global_rotation.y), _load_point()), {})
+
+
+func _drop(at: Transform3D, slot: Dictionary) -> void:
+	var pallet := load_pallet
+	load_pallet = null
+	_load_shape.disabled = true
+	_fork_latched = true
+	pallet.reparent(get_parent())
+	var turned := absf(wrapf(pallet.global_rotation.y - at.basis.get_euler().y, -PI, PI)) > PI / 2
+	pallet.global_transform = at.rotated_local(Vector3.UP, PI) if turned else at
+	pallet.reset_physics_interpolation()
+	pallet.set_carried(false)
+	if slot.is_empty():
+		pallet.global_position.y = 0.0
+	else:
+		(slot.rack as Rack).put(pallet, slot.index)
+	pallet_dropped.emit(pallet)
+
+
+func _load_point() -> Vector3:
+	return to_global(Vector3(0, fork_height, load_z))
+
+
+func _reaches(at: Vector3, yaw: float) -> bool:
+	var offset := to_local(at) - Vector3(0, fork_height, load_z)
+	return absf(offset.x) < PICK_SIDE and absf(offset.z) < PICK_ALONG and absf(offset.y) < 0.3 and _aligned(yaw)
+
+
+func _aligned(yaw: float) -> bool:
+	var angle := absf(wrapf(yaw - global_rotation.y, -PI, PI))
+	return minf(angle, PI - angle) < PICK_ANGLE
+
+
+func _place_load_shape() -> void:
+	var size := Vector3(0.74, (load_pallet.height() if load_pallet else 0.2) - 0.04, 1.1)
+	(_load_shape.shape as BoxShape3D).size = size
+	_load_shape.position = Vector3(0, fork_height + size.y / 2.0 + 0.04, load_z)
+
+
+func _load_blocked(height: float) -> bool:
+	var at := _load_shape.global_transform
+	at.origin.y += height - fork_height
+	return _overlaps(_load_shape.shape, at)
+
+
+## Dreht nur, wenn dabei nichts gestreift wird. Wer schon feststeckt, kommt frei.
+func _can_turn(yaw_step: float) -> bool:
+	var axle := to_global(Vector3(0, 0, axle_z))
+	for shape in _shapes:
+		if shape.disabled:
+			continue
+		var now := shape.global_transform
+		var turned := Transform3D(now.basis.rotated(Vector3.UP, yaw_step),
+				axle + (now.origin - axle).rotated(Vector3.UP, yaw_step))
+		if _overlaps(shape.shape, turned) and not _overlaps(shape.shape, now):
+			return false
+	return true
+
+
+func _overlaps(shape: Shape3D, at: Transform3D) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = at
+	query.collision_mask = Layers.SOLID
+	query.exclude = [get_rid()]
+	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+## Feder-Dämpfer für Nicken (x) und Wanken (y).
+func _sway(force: Vector2, delta: float) -> void:
+	var target := Vector2(clampf(force.x, -6, 6) * 0.006, clampf(force.y, -6, 6) * 0.009)
+	_tilt_velocity += ((target - _tilt) * 140.0 - _tilt_velocity * 13.0) * delta
+	_tilt += _tilt_velocity * delta
+	_tilt = _tilt.clampf(-0.12, 0.12)
+	body.rotation.x = _tilt.x
+	body.rotation.z = -_tilt.y
+
+
+static func _hum_stream() -> AudioStreamWAV:
+	const RATE := 22050
+	const LENGTH := 2205
+	var data := PackedByteArray()
+	data.resize(LENGTH * 2)
+	for i in LENGTH:
+		# Ganze Perioden (110/220/550 Hz), damit die Schleife nicht knackt.
+		var t := TAU * i / float(LENGTH)
+		var value := 0.5 * sin(t * 11) + 0.28 * sin(t * 22) + 0.12 * sin(t * 55)
+		data.encode_s16(i * 2, int(value * 20000))
+	var stream := AudioStreamWAV.new()
+	stream.format = AudioStreamWAV.FORMAT_16_BITS
+	stream.mix_rate = RATE
+	stream.data = data
+	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	stream.loop_end = LENGTH
+	return stream

@@ -1,0 +1,253 @@
+extends TestCase
+## Spielablauf in der echten Hauptszene, gesteuert über echte Tasten.
+
+var _game: Game
+var _player: Player
+
+
+func test_forklift_drives_steers_and_brakes() -> void:
+	await _start()
+	var lift := _vehicle("Gabelstapler")
+	_put(lift, Vector3(0, 0, 8), 0.0)
+	_player.enter(lift)
+	await _hold([KEY_W], 150)
+	check(lift.speed > 3.5, "nur %.2f m/s nach 2,5 s" % lift.speed)
+	check(absf(lift.global_position.x) < 0.01, "fährt nicht geradeaus")
+	await _hold([KEY_W, KEY_A], 40)
+	check(lift.global_rotation.y > 0.3, "A lenkt nicht nach links: %.2f" % lift.global_rotation.y)
+	await _hold([KEY_SPACE], 60)
+	check(is_zero_approx(lift.speed), "Bremse hält nicht an")
+
+
+func test_fixed_axle_never_slides_sideways() -> void:
+	await _start()
+	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
+		_put(vehicle, Vector3(0, 0, 0), 0.0)
+		vehicle.set_physics_process(false)
+		var worst := 0.0
+		for i in 60:
+			var before := vehicle.to_global(Vector3(0, 0, vehicle.axle_z))
+			vehicle.drive(0.6, 1.0, false, 1.0 / 60.0)
+			var moved := vehicle.to_global(Vector3(0, 0, vehicle.axle_z)) - before
+			worst = maxf(worst, absf(moved.dot(vehicle.global_basis.x)))
+		check(worst < 0.003, "%s rutscht seitlich um %.4f m" % [vehicle.title, worst])
+		_put(vehicle, Vector3(20, 0, -5 + 4 * vehicle.get_index() % 12), 0.0)
+		await physics_frames(2)
+
+
+func test_vehicles_stop_at_walls() -> void:
+	await _start()
+	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
+		_put(vehicle, Vector3(18, 0, 3), -PI / 2)
+		_player.enter(vehicle)
+		await _hold([KEY_W], 200)
+		check(vehicle.global_position.x < Hall.EAST, "%s fährt durch die Wand" % vehicle.title)
+		check(absf(vehicle.speed) < 0.1, "%s hat an der Wand noch %.2f m/s" % [vehicle.title, vehicle.speed])
+		await _hold([KEY_S], 60)
+		check(vehicle.speed < -0.5, "%s kommt nicht von der Wand weg" % vehicle.title)
+		_leave()
+		_put(vehicle, Vector3(20, 0, -8), 0.0)
+		await physics_frames(2)
+		vehicle.position.y = 50.0
+
+
+func test_camera_moves_without_a_cut() -> void:
+	await _start()
+	_player.global_position = Vector3(0, 0, 4)
+	_player.reset_physics_interpolation()
+	await physics_frames(3)
+	var camera := get_viewport().get_camera_3d()
+	for key: Key in [KEY_V, KEY_TAB, KEY_TAB, KEY_V]:
+		_send_keys([key], true)
+		_send_keys([key], false)
+		var last := camera.global_transform
+		for i in 150:
+			await get_tree().process_frame
+			var now := camera.global_transform
+			check(now.origin.distance_to(last.origin) < 3.0, "Kamera springt um %.1f m" % now.origin.distance_to(last.origin))
+			check(now.basis.get_rotation_quaternion().angle_to(last.basis.get_rotation_quaternion()) < 0.25, "Kamera dreht ruckartig")
+			last = now
+		if key == KEY_TAB and _player.rig.is_plan():
+			check(camera.global_position.y > 15.0, "Planung nur %.1f m hoch" % camera.global_position.y)
+	check(camera.global_position.distance_to(Vector3(0, 1.65, 4)) < 0.1, "nicht zurück im Kopf: %s" % camera.global_position)
+
+
+func test_plan_mode_moves_camera_not_player() -> void:
+	await _start()
+	_player.rig.toggle_plan()
+	await physics_frames(60)
+	var before := _player.global_position
+	var focus := _player.rig.plan_focus
+	await _hold([KEY_D], 30)
+	check(_player.global_position.distance_to(before) < 0.01, "Figur läuft in der Planung mit")
+	check(_player.rig.plan_focus.distance_to(focus) > 1.0, "Planung lässt sich nicht verschieben")
+
+
+func test_forklift_stores_delivery_in_top_level() -> void:
+	await _start()
+	var lift := _vehicle("Gabelstapler")
+	var pallet: Pallet = _pallets().filter(func(p: Pallet) -> bool: return p.rack == null)[0]
+	_put(lift, pallet.global_position + Vector3(0, 0, -lift.load_z), 0.0)
+	_player.enter(lift)
+	await _hold([KEY_R], 30)
+	check(lift.load_pallet == pallet, "Palette nicht aufgenommen")
+	var rack: Rack = _racks()[0]
+	var slot := rack.slot_transform(7).origin
+	# Vor das Regal stellen, Gabel hoch, hineinfahren, absetzen.
+	_put(lift, Vector3(slot.x, 0, slot.z - lift.load_z + 2.0), 0.0)
+	await _hold([KEY_3], 2)
+	await physics_frames(400)
+	check(lift.fork_height > 4.1, "Gabel nur auf %.2f m" % lift.fork_height)
+	_send_keys([KEY_W], true)
+	for i in 400:
+		await physics_frames(1)
+		if lift.global_position.z <= slot.z - lift.load_z + 0.1:
+			break
+	_send_keys([KEY_W], false)
+	await _hold([KEY_SPACE], 40)
+	check(_player.prompt().contains("Regalfach"), "kein Regalfach angeboten: '%s' bei %s" % [_player.prompt(), lift.global_position - slot])
+	await _hold([KEY_F], 10)
+	check(rack.slots[7] == pallet, "Palette steht nicht im Regal")
+	check(pallet.global_position.distance_to(slot) < 0.01, "Palette sitzt schief")
+
+
+func test_whole_order_from_empty_pallet_to_truck() -> void:
+	await _start()
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 2, &"gurken": 1}
+	order.lane = 1
+	_game.orders.assign([order])
+	var jack := _vehicle("BT")
+	_put(jack, Hall.EMPTY_STACK - Vector3(0, 0, jack.load_z), 0.0)
+	_player.enter(jack)
+	await _hold([KEY_R], 20)
+	check(jack.load_pallet != null, "keine leere Palette vom Stapel")
+	_put(jack, Vector3(-15, 0, 4.5), 0.0)
+	await physics_frames(3)
+	_player.interact()
+	check(_player.vehicle == null, "Absteigen klappt nicht")
+	for good: StringName in [&"aepfel", &"aepfel", &"gurken"]:
+		var source: Pallet = _pallets().filter(func(p: Pallet) -> bool:
+			return p.rack != null and not p.crates.is_empty() and p.crates[0] == good)[0]
+		await _look_at_from(source, Vector3(0, 0, 1.4))
+		check(_player.find_target() == source, "%s nicht anvisiert" % good)
+		_player.interact()
+		check(_player.carried == [good], "Kiste nicht in der Hand")
+		await _look_at_from(jack.load_pallet, Vector3(1.3, 0, 0))
+		_player.interact()
+		check(_player.carried.is_empty(), "Kiste nicht abgestellt")
+	check(order.matches(jack.load_pallet), "falscher Inhalt: %s" % jack.load_pallet.describe())
+	var money := _game.money
+	var lane := Hall.outbound_lane(1).get_center()
+	_put(jack, Vector3(lane.x, 0, lane.y - jack.load_z), 0.0)
+	_player.enter(jack)
+	await _hold([KEY_F], 40)
+	check(_game.money == money + order.reward, "Auftrag nicht bezahlt: Gabel %.2f, Last %s, Fahrzeug %s" % [jack.fork_height, jack.load_pallet, jack.global_position])
+	check(not _game.orders.has(order), "Auftrag noch offen")
+	await physics_frames(150)
+
+
+func test_wrong_pallet_is_not_paid() -> void:
+	await _start()
+	var order := _game.orders[0]
+	order.lane = 0
+	var money := _game.money
+	var pallet := Pallet.create()
+	pallet.position = Vector3(12, 0, -14)
+	_game.add_child(pallet)
+	_game._on_pallet_dropped(pallet)
+	check(_game.money == money and _game.orders.has(order), "leere Palette wurde bezahlt")
+
+
+func test_building_rules() -> void:
+	await _start()
+	var planner: Planner = _game.get_node("Planner")
+	_game.money = 1000
+	var count := _racks().size()
+	check(planner.place(&"regal", Vector3(16, 0, 0), 0.0), "freier Platz abgelehnt")
+	await physics_frames(2)
+	check(_game.money == 550 and _racks().size() == count + 1, "Regal nicht gekauft")
+	for blocked: Vector3 in [Vector3(16, 0, 0), Vector3(-15, 0, -14), Vector3(12, 0, -14), Vector3(0, 0, 0), Vector3(24, 0, 0)]:
+		check(not planner.can_place(&"regal", blocked, 0.0), "Regal bei %s erlaubt" % blocked)
+	_game.money = 100
+	check(not planner.place(&"regal", Vector3(16, 0, 5), 0.0), "Kauf ohne Geld")
+	check(planner.demolish(Vector3(16, 0, 0)), "leeres Regal nicht abgerissen")
+	check(not planner.demolish(Vector3(-16, 0, 1)), "volles Regal abgerissen")
+	check(_game.money == 325, "Geld nach Abriss: %d" % _game.money)
+
+
+func test_hall_grows() -> void:
+	await _start()
+	_game.money = 3000
+	check(_game.extend_hall(), "Erweiterung abgelehnt")
+	await physics_frames(3)
+	_player.global_position = Vector3(4, 0, 11)
+	_player.rig.yaw = PI
+	await _hold([KEY_W], 90)
+	check(_player.global_position.z > 14.0, "alte Südwand steht noch: %s" % _player.global_position)
+	check(not _game.extend_hall(), "Erweiterung ohne Geld")
+
+
+func test_delivery_arrives() -> void:
+	await _start()
+	var before := _pallets().size()
+	var money := _game.money
+	check(_game.order_goods(&"zitronen"), "Bestellung abgelehnt")
+	check(_game.money == money - 140, "falscher Preis")
+	await physics_frames(330)
+	check(_pallets().size() == before + 1, "Lieferung fehlt")
+
+
+func _start() -> void:
+	_game = add_scene("res://scenes/main.tscn")
+	_player = _game.get_node("Player")
+	await physics_frames(5)
+
+
+func _vehicle(title: String) -> Vehicle:
+	return get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.title == title)[0]
+
+
+func _pallets() -> Array:
+	return get_tree().get_nodes_in_group("pallets")
+
+
+func _racks() -> Array:
+	return get_tree().get_nodes_in_group("racks")
+
+
+func _put(vehicle: Vehicle, at: Vector3, yaw: float) -> void:
+	vehicle.speed = 0.0
+	vehicle.steer = 0.0
+	vehicle.global_transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	vehicle.reset_physics_interpolation()
+
+
+func _leave() -> void:
+	_player.vehicle.speed = 0.0
+	_player.leave()
+	check(_player.vehicle == null, "Absteigen klappt nicht")
+
+
+func _look_at_from(target: Node3D, offset: Vector3) -> void:
+	_player.global_position = target.global_position * Vector3(1, 0, 1) + offset
+	_player.velocity = Vector3.ZERO
+	var to := target.global_position + Vector3.UP * 0.5 - _player.global_position - Vector3.UP * Player.EYE_HEIGHT
+	_player.rig.yaw = atan2(-to.x, -to.z)
+	_player.rig.pitch = atan2(to.y, Vector2(to.x, to.z).length())
+	await physics_frames(3)
+
+
+func _hold(keys: Array, frames: int) -> void:
+	_send_keys(keys, true)
+	await physics_frames(frames)
+	_send_keys(keys, false)
+
+
+func _send_keys(keys: Array, pressed: bool) -> void:
+	for key: Key in keys:
+		var event := InputEventKey.new()
+		event.physical_keycode = key
+		event.pressed = pressed
+		Input.parse_input_event(event)
+	Input.flush_buffered_events()

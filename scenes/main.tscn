@@ -1,6 +1,9 @@
 [gd_scene format=3]
 
-[ext_resource type="PackedScene" path="res://scenes/warehouse/warehouse.tscn" id="Warehouse"]
+[ext_resource type="Script" path="res://scripts/warehouse/hall.gd" id="Hall"]
+[ext_resource type="Script" path="res://scripts/game/game.gd" id="Game"]
+[ext_resource type="Script" path="res://scripts/game/planner.gd" id="Planner"]
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="Hud"]
 [ext_resource type="PackedScene" path="res://scenes/player/player.tscn" id="Player"]
 
 [sub_resource type="ProceduralSkyMaterial" id="SkyMaterial"]
@@ -18,8 +21,18 @@ sky = SubResource("Sky")
 ambient_light_source = 3
 ambient_light_color = Color(0.86, 0.81, 0.74, 1)
 ambient_light_sky_contribution = 0.35
-tonemap_mode = 2
+ambient_light_energy = 0.8
+tonemap_mode = 4
+ssr_enabled = true
+ssr_max_steps = 48
 ssao_enabled = true
+ssao_radius = 1.4
+ssao_intensity = 2.4
+adjustment_enabled = true
+adjustment_contrast = 1.14
+adjustment_saturation = 1.25
+glow_enabled = true
+glow_intensity = 0.35
 fog_enabled = true
 fog_mode = 1
 fog_light_color = Color(0.9, 0.85, 0.76, 1)
@@ -38,14 +51,15 @@ material = SubResource("GroundMaterial")
 size = Vector2(400, 400)
 
 [node name="Main" type="Node3D"]
+script = ExtResource("Game")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-rotation_degrees = Vector3(-48, -35, 0)
+rotation_degrees = Vector3(-68, -35, 0)
 light_color = Color(1, 0.94, 0.84, 1)
-light_energy = 0.9
+light_energy = 1.35
 shadow_enabled = true
 directional_shadow_max_distance = 80.0
 
@@ -58,7 +72,14 @@ shape = SubResource("GroundShape")
 [node name="Mesh" type="MeshInstance3D" parent="Ground"]
 mesh = SubResource("GroundMesh")
 
-[node name="Warehouse" parent="." instance=ExtResource("Warehouse")]
+[node name="Warehouse" type="Node3D" parent="."]
+script = ExtResource("Hall")
 
 [node name="Player" parent="." instance=ExtResource("Player")]
 position = Vector3(0, 0, 7)
+
+[node name="Planner" type="Node3D" parent="."]
+script = ExtResource("Planner")
+
+[node name="Hud" type="CanvasLayer" parent="."]
+script = ExtResource("Hud")
