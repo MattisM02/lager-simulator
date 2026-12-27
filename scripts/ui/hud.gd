@@ -149,7 +149,7 @@ func _input(event: InputEvent) -> void:
 		var muted := not AudioServer.is_bus_mute(0)
 		AudioServer.set_bus_mute(0, muted)
 		show_message("Ton aus" if muted else "Ton an")
-	elif event.is_action_pressed("toggle_help") and _help.visible:
+	elif event.is_action_pressed("toggle_help") and not _shop.is_open:
 		var mode := _help_mode()
 		_game.progress.learned[mode] = 0.0 if _knows_keys() else LEARN_TIME
 		_show_help(_help_lines(_game.player.vehicle))
@@ -195,11 +195,12 @@ func _process(delta: float) -> void:
 		shown = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max > 1.0).front()
 	_gauge.show_vehicle(shown)
 	_help.visible = not planning
-	if not planning and not menu:
+	if not menu:
 		_learn(delta)
 	_waypoint.tick(delta, player, _game.guide_on and not planning and not menu, [_status, _orders, _help, _gauge])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")
+		_plan.known = _knows_keys() if planning else false
 		_plan.show_tool(planner.tool, planner.can_undo())
 	_slow -= delta
 	if _slow <= 0.0:
@@ -227,9 +228,9 @@ func _refresh() -> void:
 	_status.refresh(offers)
 	if _plan.visible:
 		_game.player.rig.covered = _plan.size.y / get_viewport().get_visible_rect().size.y
-	_orders.below = _plan.size.y + 2 * Ui.MARGIN if _plan.visible else OrderCards.BELOW
+	_orders.below = _plan.size.y + _plan.strip.size.y + Ui.GAP + 2 * Ui.MARGIN if _plan.visible else OrderCards.BELOW
 	_orders.refresh()
-	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _plan.get_global_rect()]
+	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _plan.get_global_rect(), _plan.strip.get_global_rect()]
 	_show_help(_help_lines(_game.player.vehicle))
 	if _shop.visible:
 		_shop.refresh()
@@ -327,6 +328,8 @@ func _show_prompt(text: String) -> void:
 
 ## [Tasten, was sie tun]
 func _help_mode() -> String:
+	if _game.player.rig.is_plan():
+		return "Planung"
 	return _game.player.vehicle.title if _game.player.vehicle else "Fuß"
 
 
@@ -337,7 +340,7 @@ func _knows_keys() -> bool:
 ## Zählt nur, wenn man wirklich unterwegs ist.
 func _learn(delta: float) -> void:
 	var player := _game.player
-	var pace := absf(player.vehicle.speed) if player.vehicle else player.velocity.length()
+	var pace := 1.0 if player.rig.is_plan() else absf(player.vehicle.speed) if player.vehicle else player.velocity.length()
 	if pace > 0.5 and not _knows_keys():
 		var learned := _game.progress.learned
 		learned[_help_mode()] = learned.get(_help_mode(), 0.0) + delta

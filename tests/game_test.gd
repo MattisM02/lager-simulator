@@ -2385,6 +2385,15 @@ func test_whole_second_hall_grows_and_earns() -> void:
 	await physics_frames(330)
 	check(absf(_game.money - before - rate * 5.0) < rate, "Verdient %d statt %.0f" % [_game.money - before, rate * 5.0])
 	check(Wing.BRIDGE_LOW > 4.4, "Ein Lkw passt nicht unter die Brücke")
+	# Nach dem Laden steht sie fertig da: mit Abschlusswand, ohne Bauschild.
+	var other: Game = load("res://scenes/main.tscn").instantiate()
+	other._saved = bytes_to_var(var_to_bytes(_game.to_save()))
+	other._saved.time = Time.get_unix_time_from_system()
+	add_child(other)
+	await _frames(3)
+	check(other._wing.built == 2 and other._wing._end != null and not other._wing._sign.visible, "Halle 2 nach dem Laden unfertig")
+	other.queue_free()
+	await _frames(2)
 
 
 func test_whole_traffic_keeps_its_distance_and_brakes_for_people() -> void:
@@ -2844,7 +2853,7 @@ func test_hud_orders_are_single_lines_while_planning() -> void:
 	_tap(KEY_TAB)
 	await _frames(12)
 	var cards := hud._orders.cards()
-	check(cards.size() == 9, "nur %d von 9 Aufträgen zu sehen" % cards.size())
+	check(cards.size() == OrderCards.SLIM_MOST and "+5 weitere" in _texts(hud._orders), "%d Zeilen, Rest nicht gezählt: %s" % [cards.size(), _texts(hud._orders)])
 	check(cards[0].size.y < tall * 0.5, "Zeile zu hoch: %d statt %d" % [cards[0].size.y, tall])
 	_check_fits(hud._orders)
 	check(is_equal_approx(hud._orders.size.x, OrderCards.WIDTH), "Zeilen zu breit: %d" % hud._orders.size.x)
@@ -3052,6 +3061,33 @@ func test_hud_shop_opens_buys_and_closes() -> void:
 	_tap(KEY_U)
 	await _frames(3)
 	check(not hud._shop.is_open, "U schließt den Laden nicht")
+
+
+func test_plan_keys_fold_when_known() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var bar := hud._plan
+	_game.progress.learned = {}
+	while _game.orders.size() < 7:
+		_game.orders.append(Order.random(_game.orders.size() + 1, _game.rng))
+	_player.rig.toggle_plan()
+	await _frames(100)
+	var place := bar.get_global_rect()
+	check(bar._hints.visible and not bar._short.visible, "Neue sehen die Tasten nicht")
+	check(not bar.strip.get_global_rect().intersects(place) and get_viewport().get_visible_rect().encloses(bar.strip.get_global_rect()), "Streifen liegt falsch: %s" % bar.strip.get_global_rect())
+	check(not bar.strip.get_global_rect().intersects(hud._status.get_global_rect()) and not bar.strip.get_global_rect().intersects(hud._orders.get_global_rect()), "Streifen verdeckt Karten")
+	check(hud._orders.cards().size() == 4 and "weitere" in _texts(hud._orders), "Auftragsliste: %s" % _texts(hud._orders))
+	_tap(KEY_F1)
+	await _frames(15)
+	check(bar._short.visible and not bar._hints.visible, "F1 klappt die Tasten nicht ein")
+	check(bar.get_global_rect() == place, "Leiste verrutscht: %s statt %s" % [bar.get_global_rect(), place])
+	_check_fits(bar)
+	_tap(KEY_F1)
+	await _frames(15)
+	check(bar._hints.visible, "F1 klappt die Tasten nicht aus")
+	_game.progress.learned["Planung"] = Hud.LEARN_TIME - 0.05
+	await _frames(20)
+	check(bar._short.visible, "Übung in der Planung zählt nicht")
 
 
 func test_hud_calms_down_in_first_person() -> void:

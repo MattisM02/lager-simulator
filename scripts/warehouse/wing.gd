@@ -40,6 +40,7 @@ func _ready() -> void:
 	board.instance(_sign, "Board").layers = Layers.OUTDOOR
 	Geo.sign_text(_sign, "HIER ENTSTEHT", Vector3(0.05, 2.25, 0), 0.4, Color.WHITE, 90.0).shaded = true
 	Geo.sign_text(_sign, "HALLE 2", Vector3(0.05, 1.65, 0), 0.62, Color.WHITE, 90.0).shaded = true
+	_finish()
 
 
 ## Baut bis zu dieser Zahl von Abschnitten. Mit `rise` wächst der neue aus dem Boden.
@@ -53,6 +54,12 @@ func grow(sections: int, rise := false) -> void:
 			part.create_tween().tween_property(part, "scale:y", 1.0, 1.8).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			for x: float in [EAST - 2.0, EAST - WIDTH + 2.0]:
 				Dust.puff(self, Vector3(x, 0, _middle(built - 1)), Vector2(2.0, SECTION))
+	# Beim Laden steht die Halle schon, bevor das Schild gebaut ist: Dann holt _ready das nach.
+	if _sign:
+		_finish()
+
+
+func _finish() -> void:
 	_sign.visible = built == 0
 	if built > 0:
 		_close_end()

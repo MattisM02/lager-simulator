@@ -12,6 +12,9 @@ const HINTS := [["WASD", "Verschieben"], ["Q  E", "Drehen"], ["R", "Objekt drehe
 const PAD_HINTS := [["LS", "Verschieben"], ["RS", "Zeiger"], ["A", "Klicken"], ["B", "Abbrechen"], ["←  →", "Drehen"],
 		["RB", "Objekt drehen"], ["X", "Rückgängig"], ["LT  RT", "Zoom"], ["View", "Zurück ins Lager"]]
 
+## Wer die Tasten kennt, sieht nur noch das Nötigste.
+const SHORT_HINTS := [["F1", "Tasten zeigen"], [UNDO, "Rückgängig"], ["Tab", "Zurück ins Lager"]]
+
 
 class Tile extends Button:
 	var price := 0
@@ -80,7 +83,12 @@ var _goods := {}
 var _hall: Tile
 var _row: HBoxContainer
 var _report: ReportRow
+## Schwebt über der Leiste: Tasten oder was die Kachel unter der Maus bringt. So bleibt die Leiste flach.
+var strip: PanelContainer
+## Kennt der Spieler die Tasten der Planung schon?
+var known := false
 var _hints: HBoxContainer
+var _short: HBoxContainer
 var _pad_hints: HBoxContainer
 var _undo_hints: Array[Control] = []
 ## Zeigt die Maus auf eine Kachel, steht hier statt der Tasten, was der Kauf bringt.
@@ -95,18 +103,30 @@ func _init(game: Game, pictures: Pictures) -> void:
 	var rows := Ui.column(self, 10)
 	_report = ReportRow.new(game)
 	rows.add_child(_report)
-	_hints = _hint_row(rows, HINTS)
-	_pad_hints = _hint_row(rows, PAD_HINTS)
-	# Nie beide zugleich, sonst wüchse die Leiste und die Kacheln verrutschten.
+	var over := Control.new()
+	over.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(over)
+	var look := Ui.glass(6)
+	look.content_margin_left = 14
+	look.content_margin_right = 14
+	strip = Ui.panel(over, look)
+	strip.mouse_filter = MOUSE_FILTER_IGNORE
+	var lines := Ui.column(strip, 0)
+	_hints = _hint_row(lines, HINTS)
+	_pad_hints = _hint_row(lines, PAD_HINTS)
+	_short = _hint_row(lines, SHORT_HINTS)
+	_short.hide()
 	_pad_hints.hide()
-	_info = Ui.row(rows, 10)
+	_info = Ui.row(lines, 10)
 	_info.alignment = BoxContainer.ALIGNMENT_CENTER
 	_info.hide()
 	_info_gain = Ui.label(_info, Ui.BODY, Ui.MONEY, Ui.BOLD)
 	_info_text = Ui.label(_info, Ui.BODY)
 	# Die drei Zeilen wechseln sich auf einem Platz ab und müssen deshalb gleich hoch sein.
-	for line: Control in [_hints, _pad_hints, _info]:
+	for line: Control in [_hints, _pad_hints, _short, _info]:
 		line.custom_minimum_size.y = 24
+	strip.minimum_size_changed.connect(_place_strip)
+	over.resized.connect(_place_strip)
 	_row = Ui.row(rows, 14)
 	var planner: Planner = game.get_node("Planner")
 	var blue := Color(0.08, 0.22, 0.85)
@@ -155,6 +175,12 @@ func _hint_row(rows: Node, list: Array) -> HBoxContainer:
 	return hints
 
 
+func _place_strip() -> void:
+	strip.reset_size()
+	var over := strip.get_parent() as Control
+	strip.position = Vector2(roundf((over.size.x - strip.size.x) / 2), -Ui.PAD - Ui.GAP - strip.size.y)
+
+
 func tiles() -> Array:
 	return _tools.values() + _goods.values() + [_hall]
 
@@ -165,8 +191,9 @@ func show_tool(tool: StringName, can_undo := false) -> void:
 	for part in _undo_hints:
 		part.modulate.a = 1.0 if can_undo else 0.35
 	_info.visible = _pointed != null
-	_hints.visible = not Pad.active and _pointed == null
-	_pad_hints.visible = Pad.active and _pointed == null
+	_hints.visible = not known and not Pad.active and _pointed == null
+	_pad_hints.visible = not known and Pad.active and _pointed == null
+	_short.visible = known and _pointed == null
 	for item: StringName in _tools:
 		(_tools[item] as Tile).set_pressed_no_signal(tool == item)
 

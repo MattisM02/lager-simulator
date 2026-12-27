@@ -2,12 +2,14 @@ class_name OrderCards
 extends VBoxContainer
 ## Rechts oben: die offenen Aufträge als Karten, die ältesten zuerst. Passen nicht alle
 ## untereinander, zählt die letzte Zeile den Rest. In der Planung ist jeder Auftrag nur eine Zeile,
-## damit die Halle dahinter frei bleibt.
+## und es sind höchstens vier, damit die Halle dahinter frei bleibt.
 
 const WIDTH := 284.0
 ## So viel bleibt unten für Tacho und Werkzeugleiste frei.
 const BELOW := 182.0
 const SLIM := 8.0
+## Mehr Zeilen zeigt die Planung nicht: Was an welchem Tor wartet, steht dort auf dem Boden.
+const SLIM_MOST := 4
 
 
 class Card extends PanelContainer:
@@ -219,7 +221,7 @@ func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool) ->
 		card.visible = true
 		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own, slim)
 		var need := card.get_combined_minimum_size().y + gap
-		if need + (footer if i < orders.size() - 1 else 0.0) > left:
+		if slim and fit == SLIM_MOST or need + (footer if i < orders.size() - 1 else 0.0) > left:
 			break
 		left -= need
 		fit += 1
