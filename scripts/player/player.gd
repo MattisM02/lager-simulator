@@ -94,7 +94,7 @@ func _physics_process(delta: float) -> void:
 		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-walk.x, -walk.z), 1.0 - exp(-12.0 * delta))
 	elif rig.is_first_person():
 		_avatar.rotation.y = rig.yaw
-	_avatar.update(null, walk.length(), not carried.is_empty(), rig.yaw - _avatar.rotation.y, rig.is_first_person())
+	_avatar.update(null, walk.length(), not carried.is_empty(), rig.yaw - _avatar.rotation.y, rig.is_first_person(), rig.pitch)
 	for i in _carry_nodes.size():
 		_carry_nodes[i].position = Vector3(0, 0.95 + i * Goods.CRATE_SIZE.y, 0) \
 				+ Vector3(0, 0, -0.52).rotated(Vector3.UP, _avatar.rotation.y)

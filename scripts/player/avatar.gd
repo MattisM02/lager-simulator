@@ -40,7 +40,7 @@ func _ready() -> void:
 
 
 ## look: Blickrichtung relativ zum Körper.
-func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_person: bool) -> void:
+func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_person: bool, pitch := 0.0) -> void:
 	var clip := "worker/idle"
 	var pace := 1.0
 	_rig.hip = Vector3.INF
@@ -67,4 +67,5 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	_rig.look = clampf(wrapf(look, -PI, PI), -1.1, 1.1)
 	_rig.hide_head = first_person
 	# Innen sitzt die Kamera in den Augen, also etwas vor dem Hals.
-	_model.position.z = 0.13 if first_person else 0.0
+	# Beim Blick nach unten rückt der Körper zurück, sonst sieht man in den Kragen.
+	_model.position.z = 0.13 + 0.2 * maxf(0.0, -pitch) if first_person else 0.0

@@ -73,7 +73,12 @@ func set_quality(quality: Quality) -> void:
 	for lamp: Light3D in get_tree().get_nodes_in_group("lamps"):
 		lamp.visible = quality != Quality.LOW
 		lamp.shadow_enabled = quality == Quality.HIGH
-	get_viewport().msaa_3d = [Viewport.MSAA_4X, Viewport.MSAA_2X, Viewport.MSAA_DISABLED][quality]
+	# FSR 2 glättet die Kanten selbst und rechnet dafür weniger Bildpunkte.
+	var viewport := get_viewport()
+	var upscale := quality != Quality.LOW
+	viewport.msaa_3d = Viewport.MSAA_DISABLED
+	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if upscale else Viewport.SCALING_3D_MODE_BILINEAR
+	viewport.scaling_3d_scale = [0.77, 0.67, 1.0][quality]
 
 
 func add_rack(at: Vector3, yaw: float) -> Rack:
