@@ -34,7 +34,7 @@ Rundherum:
 - Blauer Warnpunkt: Er eilt dem fahrenden Stapler auf dem Boden voraus, vorwärts wie rückwärts
 - Rückfahrhilfe: Eine leuchtende Spur am Boden zeigt beim Zurücksetzen den Weg und wird rot, wo man anstößt; der Bildschirm nennt den Platz hinter dem Heck
 - Ruhige Ich-Ansicht: Stufe, Ziel und Laden blenden aus und kommen wieder, sobald sich dort etwas tut (F1 holt sie zurück)
-- Luftbild: Hallendach mit Dachbahnen, Lichtkuppeln, Lüftungsgeräten und Laufsteg; Solarmodule lassen dafür Platz
+- Luftbild: Hallendach mit Dachbahnen, Lichtkuppeln, Lüftungsgeräten und Laufsteg; Solarmodule lassen dafür Platz; Schatten bis zum Horizont, Äcker mit Furchen, Saatreihen und Fahrgassen
 - Personal, das Aufträge allein packt, und Verdienst auch in Abwesenheit
 - Umzug an fünf Standorte mit eigener Kulisse; Sterne erhöhen den Erlös dauerhaft; je mehr man hat, desto mehr Umsatz braucht der nächste
 - Spielstand speichert sich selbst, Lkw- und Straßenverkehr, Gamepad

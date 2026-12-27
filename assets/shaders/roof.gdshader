@@ -1,4 +1,6 @@
 shader_type spatial;
+// Die Sonnenblende über der Halle würde das Dach sonst verschatten.
+render_mode shadows_disabled;
 // Flachdach von oben: helle Dachbahnen mit überlappenden Nähten, Staub in den Senken, Schatten unter den Geräten.
 
 uniform sampler2D stains : repeat_enable, filter_linear_mipmap_anisotropic;

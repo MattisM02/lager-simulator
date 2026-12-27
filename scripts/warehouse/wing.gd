@@ -25,8 +25,9 @@ var _trailer_mesh: ArrayMesh
 
 func _ready() -> void:
 	var geo := Geo.new()
-	geo.box(Geo.textured("concrete", Color(0.52, 0.43, 0.32), 0.4, 1.0, 0.0, true),
-			Vector3(WIDTH + 1.0, 0.02, SECTION * SECTIONS + 1.0), Vector3(EAST - WIDTH / 2, -0.013, SOUTH - SECTION * SECTIONS / 2))
+	var area := Rect2(EAST - WIDTH - 0.5, SOUTH - SECTION * SECTIONS - 0.5, WIDTH + 1.0, SECTION * SECTIONS + 1.0)
+	geo.sheet(Grounds.earth(area, Color(0.5, 0.42, 0.32), 0.0, 0.0), area.size,
+			Vector3(area.get_center().x, -0.003, area.get_center().y), Vector3(-90, 0, 0))
 	var plot := geo.instance(self, "Plot")
 	plot.layers = Layers.OUTDOOR
 	plot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

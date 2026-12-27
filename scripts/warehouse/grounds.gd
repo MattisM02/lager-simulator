@@ -18,8 +18,8 @@ const TRAILER_LOT := Rect2(36.6, -4.0, 25.0, 46.0)
 const TRAILER := Vector3(2.5, 2.75, 13.4)
 ## Äcker: Fläche, Farbe.
 const FIELDS := [
-	[Rect2(46, 50, 150, 36), Color(0.36, 0.5, 0.24)],
-	[Rect2(-190, -70, 108, 62), Color(0.42, 0.55, 0.26)],
+	[Rect2(46, 50, 150, 36), Color(0.25, 0.33, 0.14)],
+	[Rect2(-190, -70, 108, 62), Color(0.5, 0.42, 0.23)],
 	[Rect2(-190, 0, 108, 82), Color(0.36, 0.29, 0.21), "concrete"],
 ]
 ## Nachbarhallen: Mitte (x/z), Größe, Drehung in Grad (0 = Tore nach Süden), Farbe, Schriftzug.
@@ -230,24 +230,23 @@ static func trailer(wheels := true, stripe := Color(0.05, 0.13, 0.4)) -> ArrayMe
 func _build_fields() -> void:
 	var geo := Geo.new()
 	for field: Array in FIELDS:
-		var area: Rect2 = field[0]
-		var color: Color = field[1]
-		var middle := area.get_center()
-		var soil := Geo.textured("concrete" if field.size() > 2 else "grass", color, 0.12, 1.0, 0.0, true).duplicate() as StandardMaterial3D
-		# Ohne Glanz, sonst zeichnet sich die Grenze der Spiegelungen neben der Halle ab.
-		soil.metallic_specular = 0.0
-		geo.sheet(soil, area.size, Vector3(middle.x, 0.0, middle.y), Vector3(-90, 0, 0))
-		var lane := Geo.material(color.lightened(0.2).darkened(0.35), 1.0)
-		var rows := int(area.size.y / 14.0)
-		for i in rows:
-			for side: float in [-0.9, 0.9]:
-				geo.sheet(lane, Vector2(area.size.x - 12.0, 0.45), Vector3(middle.x, 0.012, area.position.y + (i + 0.5) * area.size.y / rows + side), Vector3(-90, 0, 0))
-		for end: float in [area.position.x + 6.0, area.end.x - 6.0]:
-			for side: float in [-0.9, 0.9]:
-				geo.sheet(lane, Vector2(0.45, area.size.y - 8.0), Vector3(end + side, 0.012, middle.y), Vector3(-90, 0, 0))
+		geo.sheet(earth(field[0], field[1], 0.0 if field.size() > 2 else 1.0), field[0].size,
+				Vector3(field[0].get_center().x, 0.0, field[0].get_center().y), Vector3(-90, 0, 0))
 	var fields := geo.instance(self, "Fields")
 	fields.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	fields.layers = Layers.OUTDOOR
+
+
+## Erde von oben. growth 1 = bewachsen, rows 0 = ohne Saatreihen und Fahrgassen.
+static func earth(area: Rect2, color: Color, growth: float, rows := 1.0) -> ShaderMaterial:
+	var look := ShaderMaterial.new()
+	look.shader = load("res://assets/shaders/field.gdshader")
+	look.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+	look.set_shader_parameter("ground", color)
+	look.set_shader_parameter("growth", growth)
+	look.set_shader_parameter("rows", rows)
+	look.set_shader_parameter("area", Vector4(area.position.x, area.position.y, area.size.x, area.size.y))
+	return look
 
 
 ## Drei Firmenfahnen hinter dem Hofzaun, in der Achse des großen Tors.
