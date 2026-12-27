@@ -54,6 +54,7 @@ func _ready() -> void:
 	slots.resize(LEVELS.size() * PER_LEVEL)
 	var visual := MeshInstance3D.new()
 	visual.mesh = model()
+	visual.layers = Layers.INDOOR
 	add_child(visual)
 	for x: float in [-LENGTH / 2, LENGTH / 2]:
 		Geo.collider(self, Vector3(0.09, 5.6, DEPTH), Vector3(x, 2.8, 0))
@@ -65,7 +66,7 @@ func _ready() -> void:
 		plate.box(Geo.material(Color(0.95, 0.95, 0.93)), Vector3(0.62, 0.24, 0.01), Vector3(0, 1.94, side * 0.535))
 		Geo.sign_text(self, "09-%03d" % _counter, Vector3(0, 1.94, side * 0.545), 0.17, Color(0.08, 0.1, 0.16),
 				0.0 if side > 0 else 180.0)
-	plate.instance(self)
+	plate.instance(self).layers = Layers.INDOOR
 
 
 func slot_transform(index: int) -> Transform3D:

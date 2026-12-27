@@ -82,6 +82,7 @@ func _ready() -> void:
 	for far: bool in [false, true]:
 		var wood := MeshInstance3D.new()
 		wood.mesh = far_wood_mesh() if far else wood_mesh()
+		wood.layers = Layers.INDOOR
 		_limit(wood, far)
 		add_child(wood)
 	if _shadow_mesh == null:
@@ -90,6 +91,7 @@ func _ready() -> void:
 	_shape = Geo.collider(self, SIZE, Vector3.ZERO)
 	_film = MeshInstance3D.new()
 	_film.mesh = film_mesh()
+	_film.layers = Layers.INDOOR
 	_film.position.y = SIZE.y + _film_mesh.size.y / 2.0 - 0.02
 	_film.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_film)
@@ -190,6 +192,7 @@ func _refresh() -> void:
 
 func _batch(mesh: Mesh) -> MultiMeshInstance3D:
 	var node := MultiMeshInstance3D.new()
+	node.layers = Layers.INDOOR
 	node.multimesh = MultiMesh.new()
 	node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	node.multimesh.mesh = mesh

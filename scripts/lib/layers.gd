@@ -6,3 +6,7 @@ const PLAYER := 2
 const VEHICLE := 4
 const GOODS := 8
 const SOLID := WORLD | VEHICLE | GOODS
+
+## Sichtebenen: Die Abendsonne lässt INDOOR aus, das Grundlicht wirft von SUN_SHIELD keinen Schatten.
+const SUN_SHIELD := 4
+const INDOOR := 16

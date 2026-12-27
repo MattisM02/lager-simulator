@@ -9,7 +9,7 @@ const NORTH := -18.0
 const HEIGHT := 7.0
 const CUT := 2.4
 const EXTENSION := 10.0
-const LAMP_ENERGY := 2.0
+const LAMP_ENERGY := 2.26
 const MAX_SOUTH := 52.0
 const DRIVE_GATE_WIDTH := 5.0
 ## Mitte der Tore in der Nordwand: Wareneingang links, Warenausgang rechts.
@@ -258,8 +258,8 @@ func _build_columns_and_roof() -> void:
 		for x: float in [-15.0, 1.5, 17.0]:
 			high.box(skylight, Vector3(1.6, 0.06, 2.2), Vector3(x, HEIGHT, z))
 		z += 9.0
-	low.instance(_content, "ColumnsLow")
-	_fade(high.instance(_content, "Roof"))
+	low.instance(_content, "ColumnsLow").layers = Layers.INDOOR
+	_fade(_indoor(high.instance(_content, "Roof")))
 
 
 func _build_signs() -> void:
@@ -300,7 +300,7 @@ func _build_signs() -> void:
 			var x := -21.0 + i * 3.0
 			plates.box(white, Vector3(0.55, 0.36, 0.01), Vector3(x, 4.8, z))
 			_fade(Geo.sign_text(_content, "09-%03d" % (row * 15 + i + 1), Vector3(x, 4.8, z + 0.01), 0.15))
-	_fade(plates.instance(_content, "Signs"))
+	_fade(_indoor(plates.instance(_content, "Signs")))
 	var empty := Geo.sign_text(_content, "LEERPALETTEN", EMPTY_STACK + Vector3(0, 0.012, 1.3), 0.28, Color(0.93, 0.7, 0.04))
 	empty.rotation_degrees.x = -90
 
@@ -500,7 +500,7 @@ func _build_lights() -> void:
 		for i in 6:
 			var light := AreaLight3D.new()
 			light.area_size = Vector2(0.25, rows * 8.0 - 1.8)
-			light.area_range = 11.0
+			light.area_range = 9.0
 			light.area_attenuation = 1.0
 			light.light_energy = LAMP_ENERGY * rows
 			light.light_color = Color(1.0, 0.975, 0.935)
@@ -516,6 +516,11 @@ func _build_lights() -> void:
 			light.add_to_group("lamps")
 			_content.add_child(light)
 		z += rows * 8.0
+
+
+func _indoor(mesh: MeshInstance3D) -> MeshInstance3D:
+	mesh.layers = Layers.INDOOR
+	return mesh
 
 
 ## Hält die Abendsonne draußen, auch wenn Dach und Wände ausgeblendet sind. Nur durch das
@@ -536,7 +541,7 @@ func _build_sun_shield() -> void:
 	geo.box(mat, Vector3(DRIVE_GATE_WIDTH, top - 4.5, 0.3), Vector3(0, (top + 4.5) / 2, NORTH - 0.12))
 	geo.box(mat, Vector3(outside * 2 + 0.2, 0.2, length + 0.3), Vector3(0, top, middle))
 	var shield := geo.instance(_content, "SunShield")
-	shield.layers = 4
+	shield.layers = Layers.SUN_SHIELD
 	shield.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 
@@ -624,7 +629,7 @@ func _build_props() -> void:
 				Vector3(rng.randf_range(WEST + 1, EAST - 1), 0.009, rng.randf_range(NORTH + 1, south - 1)),
 				Vector3(-90, rng.randf_range(0, 360), 0))
 	geo.instance(_content, "Props")
-	_fade(high.instance(_content, "PropsHigh"))
+	_fade(_indoor(high.instance(_content, "PropsHigh")))
 
 
 func _mesh(mesh: Mesh, at: Vector3, turn_y := 0.0) -> void:
