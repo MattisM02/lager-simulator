@@ -2,9 +2,9 @@ class_name Goods
 ## Warenkatalog. Preise gelten pro Kiste.
 
 const CATALOG := {
-	&"aepfel": {"name": "Äpfel", "color": Color(0.62, 0.05, 0.04), "ripe": Color(0.8, 0.5, 0.1), "buy": 6, "sell": 14},
+	&"aepfel": {"name": "Äpfel", "color": Color(0.5, 0.018, 0.025), "ripe": Color(0.66, 0.13, 0.04), "buy": 6, "sell": 14},
 	&"gurken": {"name": "Gurken", "color": Color(0.1, 0.27, 0.06), "ripe": Color(0.3, 0.45, 0.12), "buy": 5, "sell": 12},
-	&"nektarinen": {"name": "Nektarinen", "color": Color(0.78, 0.14, 0.05), "ripe": Color(0.95, 0.52, 0.12), "buy": 8, "sell": 18},
+	&"nektarinen": {"name": "Nektarinen", "color": Color(0.95, 0.4, 0.07), "ripe": Color(0.72, 0.13, 0.05), "buy": 8, "sell": 18},
 	&"zitronen": {"name": "Zitronen", "color": Color(0.92, 0.72, 0.06), "ripe": Color(0.8, 0.76, 0.16), "buy": 7, "sell": 16},
 }
 const CRATE_SIZE := Vector3(0.39, 0.24, 0.59)
@@ -54,7 +54,7 @@ static func crate_mesh(good: StringName) -> ArrayMesh:
 			for z in 6:
 				var at := Vector3(-0.129 + x * 0.086, 0.175 + 0.012 * ((x + z) % 2), -0.215 + z * 0.086)
 				geo.sphere(fruit, 0.046, at, stretch, 16)
-				if good != &"zitronen":
+				if good == &"aepfel":
 					geo.box(stem, Vector3(0.004, 0.016, 0.004), at + Vector3(0.004, 0.047, 0))
 	_meshes[good] = geo.mesh_with_lods()
 	return _meshes[good]
@@ -109,6 +109,8 @@ static func _fruit_material(good: StringName) -> ShaderMaterial:
 	if good == &"gurken":
 		result.set_shader_parameter("cell", Vector2(0.048, 2.0))
 		result.set_shader_parameter("origin", Vector2(0.168, 1.0))
+	elif good == &"aepfel":
+		result.set_shader_parameter("crown", 0.85)
 	elif good == &"nektarinen":
 		result.set_shader_parameter("shine", 0.5)
 	return result
