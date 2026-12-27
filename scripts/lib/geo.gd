@@ -258,10 +258,21 @@ func mesh() -> ArrayMesh:
 	return result
 
 
-func instance(parent: Node, node_name := "Mesh") -> MeshInstance3D:
+## Wie mesh(), dazu gröbere Fassungen für die Ferne, zwischen denen die Engine selbst wählt.
+## Kostet rund 1 ms je 1000 Dreiecke: nur für Netze, die einmal gebaut und oft gezeigt werden.
+func mesh_with_lods() -> ArrayMesh:
+	var fine := mesh()
+	var result := ImporterMesh.new()
+	for i in fine.get_surface_count():
+		result.add_surface(Mesh.PRIMITIVE_TRIANGLES, fine.surface_get_arrays(i), [], {}, fine.surface_get_material(i))
+	result.generate_lods(60.0, 25.0, [])
+	return result.get_mesh()
+
+
+func instance(parent: Node, node_name := "Mesh", with_lods := false) -> MeshInstance3D:
 	var result := MeshInstance3D.new()
 	result.name = node_name
-	result.mesh = mesh()
+	result.mesh = mesh_with_lods() if with_lods else mesh()
 	parent.add_child(result)
 	return result
 

@@ -56,7 +56,7 @@ static func crate_mesh(good: StringName) -> ArrayMesh:
 				geo.sphere(fruit, 0.046, at, stretch, 16)
 				if good != &"zitronen":
 					geo.box(stem, Vector3(0.004, 0.016, 0.004), at + Vector3(0.004, 0.047, 0))
-	_meshes[good] = geo.mesh()
+	_meshes[good] = geo.mesh_with_lods()
 	return _meshes[good]
 
 
@@ -69,7 +69,7 @@ static func far_crate_mesh() -> ArrayMesh:
 		for side: float in [-1.0, 1.0]:
 			geo.box(black, Vector3(0.03, s.y, s.z), Vector3(side * (s.x / 2 - 0.015), s.y / 2, 0))
 			geo.box(black, Vector3(s.x, s.y, 0.03), Vector3(0, s.y / 2, side * (s.z / 2 - 0.015)))
-		_meshes["fern"] = geo.mesh()
+		_meshes["fern"] = geo.mesh_with_lods()
 	return _meshes["fern"]
 
 
@@ -86,7 +86,7 @@ static func far_fruit_mesh(good: StringName) -> ArrayMesh:
 			for x in 4:
 				for z in 6:
 					geo.sphere(fruit, 0.046, Vector3(-0.129 + x * 0.086, 0.181, -0.215 + z * 0.086), Vector3.ONE, 5)
-		_meshes[key] = geo.mesh()
+		_meshes[key] = geo.mesh_with_lods()
 	return _meshes[key]
 
 

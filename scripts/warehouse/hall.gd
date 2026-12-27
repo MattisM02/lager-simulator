@@ -430,7 +430,7 @@ func _build_outside() -> void:
 			label.shaded = true
 		color += 1
 		_body(Vector3(2.6, 3.9, 17), Vector3(x, 1.95, NORTH - 9.0))
-	geo.instance(_content, "Outside")
+	geo.instance(_content, "Outside", true)
 	# Der Himmel spiegelt sich nur draußen; sonst scheint die Sonne durch die Wände auf den Boden.
 	var yard := ReflectionProbe.new()
 	yard.size = Vector3(150, 30, 100)

@@ -63,7 +63,7 @@ static func wood_mesh() -> ArrayMesh:
 				geo.box(dark, Vector3(0.12, 0.078, 0.14), Vector3(x, 0.061, z), Vector3.ZERO, 0.004)
 		for x: float in [-0.33, 0.0, 0.33]:
 			geo.box(wood, Vector3(0.12, 0.022, 1.2), Vector3(x, 0.011, 0))
-		_wood_mesh = geo.mesh()
+		_wood_mesh = geo.mesh_with_lods()
 	return _wood_mesh
 
 
@@ -76,7 +76,7 @@ static func far_wood_mesh() -> ArrayMesh:
 			geo.box(wood, Vector3(0.12, 0.022, 1.2), Vector3(x, 0.011, 0))
 			for z: float in [-0.53, 0.0, 0.53]:
 				geo.box(wood, Vector3(0.12, 0.078, 0.14), Vector3(x, 0.061, z))
-		_far_wood_mesh = geo.mesh()
+		_far_wood_mesh = geo.mesh_with_lods()
 	return _far_wood_mesh
 
 
@@ -99,7 +99,7 @@ static func slip_mesh(good: StringName) -> ArrayMesh:
 			var turn := Vector3(0, 0 if side > 0 else 180, 0)
 			geo.sheet(Geo.paper(true), Vector2(0.17, 0.17), Vector3(0, 0, side * 0.612), turn)
 			geo.sheet(Geo.material(Goods.CATALOG[good].color, 0.75), Vector2(0.17, 0.07), Vector3(0, 0.12, side * 0.612), turn)
-		_slip_meshes[good] = geo.mesh()
+		_slip_meshes[good] = geo.mesh_with_lods()
 	return _slip_meshes[good]
 
 
@@ -138,7 +138,7 @@ static func far_stack_mesh(variant: int, count: int) -> ArrayMesh:
 			for side: float in [-1.0, 1.0]:
 				geo.sheet(Geo.paper(true), Vector2(0.12, 0.09),
 						where.origin + Vector3(0, 0.09, side * (Goods.CRATE_SIZE.z / 2 + 0.004)), Vector3(0, 0 if side > 0 else 180, 0))
-		_stack_meshes[key] = geo.mesh()
+		_stack_meshes[key] = geo.mesh_with_lods()
 	return _stack_meshes[key]
 
 
@@ -153,7 +153,7 @@ static func shadow_mesh(count: int) -> ArrayMesh:
 			geo.box(mat, Vector3(0.79, layers * s.y, 1.19), Vector3(0, SIZE.y + layers * s.y / 2, 0))
 		for i in range(layers * 4, count):
 			geo.box(mat, s, _crate_place(0, i)[0].origin + Vector3(0, s.y / 2, 0))
-		_shadow_meshes[count] = geo.mesh()
+		_shadow_meshes[count] = geo.mesh_with_lods()
 	return _shadow_meshes[count]
 
 

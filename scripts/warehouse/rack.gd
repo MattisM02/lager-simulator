@@ -52,7 +52,7 @@ static func model() -> ArrayMesh:
 		for side: float in [-1.0, 1.0]:
 			geo.box(yellow, Vector3(0.012, 0.5, 0.36), Vector3(side * 1.45, 1.75, 0), Vector3.ZERO, 0.004)
 			geo.sheet(Geo.paper(false), Vector2(0.3, 0.42), Vector3(side * 1.458, 1.75, 0), Vector3(0, side * 90, 0))
-		_mesh = geo.mesh()
+		_mesh = geo.mesh_with_lods()
 	return _mesh
 
 
