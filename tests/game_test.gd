@@ -1293,6 +1293,27 @@ func test_film_comes_off_with_the_first_crate() -> void:
 	check(not pallet._slip.visible, "Palettenschein schwebt ohne Folie")
 
 
+func test_hands_driver_looks_back_when_reversing() -> void:
+	await _start()
+	_player.rig.zoom_target = CameraRig.THIRD
+	await _frames(60)
+	for title: String in ["Gabelstapler", "BT", "Fahrrad"]:
+		var vehicle := _vehicle(title)
+		_put(vehicle, Vector3(0, 0, 4), 0.0)
+		_player.enter(vehicle)
+		await _hold([KEY_S], 60)
+		check(vehicle.speed < -0.5, "%s rollt nicht zurück" % title)
+		var rig := _player._avatar._rig
+		check((rig._twist < -0.3) == vehicle.has_fork, "%s: Oberkörper dreht um %.2f" % [title, rig._twist])
+		await _hold([KEY_SPACE], 90)
+		check(absf(rig._twist) < 0.05, "%s: bleibt verdreht" % title)
+		# Gleich aufs nächste Fahrzeug: Die Kamera schwenkt noch vom Heck zurück.
+		await _hold([KEY_S], 30)
+		_player.leave()
+		_put(vehicle, Vector3(20, 0, -5), 0.0)
+		vehicle.position.y = 50.0
+
+
 func test_hands_and_feet_stay_on_the_controls() -> void:
 	await _start()
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):

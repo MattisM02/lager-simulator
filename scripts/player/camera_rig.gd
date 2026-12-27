@@ -151,7 +151,7 @@ func follow(eye: Vector3, vehicle: Vehicle, exclude: Array[RID], delta: float) -
 	if vehicle:
 		wanted += vehicle.reach * 0.7 * third * (1.0 - plan) + behind
 	var focus := eye.lerp(plan_focus.lerp(Vector3(0, 0, 26), 0.7 * aerial()), plan) + global_basis.x * 0.35 * third * (1.0 - plan) * (0.0 if vehicle else 1.0)
-	if behind > 0.001:
+	if behind > 0.001 and vehicle and vehicle.path:
 		# Der Blickpunkt wandert zum Heck, aber nicht durch die Wand dahinter.
 		var way := vehicle.get_global_transform_interpolated().basis.z
 		focus += way * _free_distance(focus, (vehicle.path.tail * 0.7 + 1.5) * behind, exclude, way)

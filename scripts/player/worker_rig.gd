@@ -20,10 +20,22 @@ var palms_inward := false
 ## Zu Fuß unterwegs, nicht auf einem Fahrzeug.
 var on_floor := true
 var look := 0.0
+## Neigung des Oberkörpers: x nach vorn, y zur Seite. Der Kopf gleicht sie halb aus.
+var sway := Vector2.ZERO
+## Drehung des Oberkörpers, etwa beim Blick nach hinten.
+var twist := 0.0
+## Kopf auf und ab.
+var nod := 0.0
 # Von Anfang an, sonst blickt die Ich-Ansicht im ersten Bild in den eigenen Kopf.
 var hide_head := true
 
 var _weight := 0.0
+var _look := 0.0
+var _sway := Vector2.ZERO
+var _twist := 0.0
+var _nod := 0.0
+## Je Hand die Fingerknochen und die Achse, um die sie sich krümmen.
+var _curls := {}
 var _shade: ShaderMaterial
 var _shade_plane: MeshInstance3D
 var _hand_points: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
@@ -67,8 +79,16 @@ func _process_modification_with_delta(delta: float) -> void:
 		_turn(skeleton, "Bip01 Spine", Basis(Vector3.RIGHT, lean * 0.6))
 		_turn(skeleton, "Bip01 Spine1", Basis(Vector3.RIGHT, lean * 0.4))
 		_turn(skeleton, "Bip01 Neck", Basis(Vector3.RIGHT, -lean * 0.8))
-	_turn(skeleton, "Bip01 Neck", Basis(Vector3.UP, look * 0.4))
-	_turn(skeleton, HEAD, Basis(Vector3.UP, look * 0.6))
+	var soft := 1.0 - exp(-9.0 * delta)
+	_look = lerpf(_look, look, soft)
+	_sway = _sway.lerp(sway, soft)
+	_twist = lerpf(_twist, twist, soft * 0.7)
+	_nod = lerpf(_nod, nod, soft)
+	var bend := Basis.from_euler(Vector3(_sway.x, _twist, _sway.y) * 0.5)
+	_turn(skeleton, "Bip01 Spine", bend)
+	_turn(skeleton, "Bip01 Spine1", bend)
+	_turn(skeleton, "Bip01 Neck", Basis.from_euler(Vector3(-_sway.x * 0.5, _look * 0.4, -_sway.y * 0.5)))
+	_turn(skeleton, HEAD, Basis(Vector3.UP, _look * 0.6) * Basis(Vector3.RIGHT, _nod))
 
 	_weight = move_toward(_weight, 1.0 if hands.size() == 2 else 0.0, delta * 5.0)
 	for i in 2:
@@ -77,6 +97,8 @@ func _process_modification_with_delta(delta: float) -> void:
 			_hand_points[i] = to_skeleton * hands[i].get_global_transform_interpolated().origin
 		if _weight > 0.0:
 			_grab(skeleton, side, _hand_points[i], smoothstep(0.0, 1.0, _weight))
+		if _weight < 1.0:
+			_loosen(skeleton, side, 0.45 * (1.0 - _weight))
 		if feet.size() == 2:
 			var foot := skeleton.find_bone("Bip01 %s Foot" % side)
 			var at := to_skeleton * feet[i].get_global_transform_interpolated().origin
@@ -122,6 +144,23 @@ func _grab(skeleton: Skeleton3D, side: String, point: Vector3, weight: float) ->
 			var open := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
 			skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(open, weight))
 			_turn(skeleton, bone_name, curl)
+
+
+## Freie Hände sind locker gekrümmt, nicht flach wie in der Aufnahme. Die Achsen gelten im Raum
+## des Knochens und werden nur einmal bestimmt, das spart viel Rechenzeit.
+func _loosen(skeleton: Skeleton3D, side: String, amount: float) -> void:
+	if not _curls.has(side):
+		var index := skeleton.get_bone_global_rest(skeleton.find_bone("Bip01 %s Finger1" % side)).origin
+		var little := skeleton.get_bone_global_rest(skeleton.find_bone("Bip01 %s Finger4" % side)).origin
+		var across := (little - index).normalized() * (1.0 if side == "L" else -1.0)
+		var found := []
+		for finger: String in FINGERS:
+			var bone := skeleton.find_bone("Bip01 %s Finger%s" % [side, finger])
+			if bone >= 0:
+				found.append([bone, (skeleton.get_bone_global_rest(bone).basis.inverse() * across).normalized()])
+		_curls[side] = found
+	for entry: Array in _curls[side]:
+		skeleton.set_bone_pose_rotation(entry[0], skeleton.get_bone_pose_rotation(entry[0]) * Quaternion(entry[1], amount))
 
 
 ## Dreht einen Knochen um Achsen des Skeletts.
