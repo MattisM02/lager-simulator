@@ -27,24 +27,24 @@ func _draw() -> void:
 		return
 	var font := get_theme_default_font()
 	var middle := Vector2(size.x - 72, size.y / 2 + 6)
-	draw_circle(middle, 66, Hud.PANEL)
+	draw_circle(middle, 66, Ui.GLASS)
 	draw_arc(middle, 55, START, START + SWEEP, 48, TRACK, 7, true)
 	var part := clampf(_shown.x / (_vehicle.max_forward * 3.6), 0.0, 1.0)
 	if part > 0.01:
-		draw_arc(middle, 55, START, START + SWEEP * part, 48, Hud.ACCENT, 7, true)
+		draw_arc(middle, 55, START, START + SWEEP * part, 48, Ui.ACCENT, 7, true)
 	draw_string(font, middle + Vector2(-50, 10), "%.0f" % _shown.x, HORIZONTAL_ALIGNMENT_CENTER, 100, 36)
-	draw_string(font, middle + Vector2(-50, 32), "km/h", HORIZONTAL_ALIGNMENT_CENTER, 100, 13, Color(1, 1, 1, 0.65))
+	draw_string(font, middle + Vector2(-50, 32), "km/h", HORIZONTAL_ALIGNMENT_CENTER, 100, 13, Ui.MUTED)
 	if _vehicle.fork_max <= 1.0:
 		return
 	var box := Rect2(size.x - 232, middle.y - 66, 84, 132)
-	draw_style_box(Hud.style(Hud.PANEL, 0), box)
-	draw_string(font, box.position + Vector2(0, 19), "Gabel", HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 13, Color(1, 1, 1, 0.65))
+	draw_style_box(Ui.box(Ui.GLASS, Ui.RADIUS, 0, Ui.EDGE), box)
+	draw_string(font, box.position + Vector2(0, 19), "Gabel", HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 13, Ui.MUTED)
 	draw_string(font, box.position + Vector2(0, 123), "%.1f m" % _shown.y, HORIZONTAL_ALIGNMENT_CENTER, box.size.x, 16)
 	var foot := box.position + Vector2(40, 102)
 	var tall := 74.0
 	draw_rect(Rect2(foot - Vector2(4, tall), Vector2(8, tall)), TRACK)
 	var filled := tall * _shown.y / _vehicle.fork_max
-	draw_rect(Rect2(foot - Vector2(4, filled), Vector2(8, filled)), Hud.ACCENT)
+	draw_rect(Rect2(foot - Vector2(4, filled), Vector2(8, filled)), Ui.ACCENT)
 	for i in Rack.LEVELS.size():
 		var y := foot.y - tall * Rack.LEVELS[i] / _vehicle.fork_max
 		draw_line(Vector2(foot.x + 7, y), Vector2(foot.x + 14, y), Color(1, 1, 1, 0.8), 2)

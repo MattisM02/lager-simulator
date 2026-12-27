@@ -1,0 +1,67 @@
+class_name MoveConfirm
+extends VBoxContainer
+## Rückfrage vor dem Umzug, im Laden selbst: was verloren geht und was bleibt.
+## Der Umzug lässt sich nicht zurücknehmen, deshalb steht "Abbrechen" vorn.
+
+signal confirmed
+signal cancelled
+
+const LOST: Array[String] = ["Dein ganzes Geld", "Halle, Regale, Fahrzeuge und Ware", "Alle Ausbauten", "Deine Lagerstufe"]
+
+var _title: Label
+var _kept: VBoxContainer
+
+
+func _init() -> void:
+	visible = false
+	alignment = ALIGNMENT_CENTER
+	add_theme_constant_override("separation", 14)
+	var caption := Ui.caption(self, "Das lässt sich nicht rückgängig machen", Ui.BAD)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_title = Ui.label(self, Ui.HEADLINE, Ui.TEXT, Ui.BOLD)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var sides := Ui.row(self, 16)
+	sides.alignment = BoxContainer.ALIGNMENT_CENTER
+	var lost := _side(sides, "Das geht verloren", Ui.BAD)
+	for line in LOST:
+		Ui.label(lost).text = line
+	_kept = _side(sides, "Das bleibt", Ui.MONEY)
+	var buttons := Ui.row(self, 16)
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	_button(buttons, "Abbrechen", false).pressed.connect(cancelled.emit)
+	_button(buttons, "Jetzt umziehen", true).pressed.connect(confirmed.emit)
+
+
+func show_move(progress: Progress) -> void:
+	_title.text = "Wirklich nach %s umziehen?" % Site.title(progress.site + 1)
+	for old in _kept.get_children().slice(1):
+		_kept.remove_child(old)
+		old.queue_free()
+	var ahead := progress.stars_ahead()
+	for line: String in [
+			"Deine Sterne: %d, dazu %d %s" % [progress.stars, ahead, "neuer" if ahead == 1 else "neue"],
+			"Je Stern +%d %% Erlös, für immer" % roundi(Progress.STAR_BONUS * 100.0),
+			"Erreichte Ziele"]:
+		Ui.label(_kept).text = line
+	visible = true
+
+
+func _side(parent: Control, title: String, color: Color) -> VBoxContainer:
+	var card := Ui.panel(parent, Ui.box(Color(color, 0.08), Ui.RADIUS, 16, Color(color, 0.5)))
+	card.custom_minimum_size = Vector2(330, 0)
+	var lines := Ui.column(card, 6)
+	Ui.caption(lines, title, color)
+	return lines
+
+
+func _button(parent: Control, text: String, strong: bool) -> Button:
+	var result := Button.new()
+	result.text = text
+	result.focus_mode = FOCUS_NONE
+	result.custom_minimum_size = Vector2(220, 46)
+	result.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	result.add_theme_font_size_override("font_size", Ui.TITLE)
+	if strong:
+		Ui.dress(result, true)
+	parent.add_child(result)
+	return result

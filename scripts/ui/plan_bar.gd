@@ -1,0 +1,137 @@
+class_name PlanBar
+extends PanelContainer
+## Werkzeugleiste der Planung: bauen, Fahrzeuge kaufen, Ware bestellen. Was zu teuer ist,
+## sieht gedämpft aus, lässt sich aber anklicken - dann sagt das Spiel, was fehlt.
+
+const TILE := Vector2(124, 90)
+const HINTS := [["WASD", "Verschieben"], ["Q  E", "Drehen"], ["R", "Objekt drehen"],
+		["Rechtsklick", "Abbrechen"], ["Mausrad", "Zoom"], ["Tab", "Zurück ins Lager"]]
+
+
+class Tile extends Button:
+	var price := 0
+	var _picture: TextureRect
+	var _title: Label
+	var _sub: Label
+	var _badge: Label
+	var _dear := false
+
+	func _init(title: String, picture: Texture2D, action: Callable, toggles := false) -> void:
+		toggle_mode = toggles
+		focus_mode = FOCUS_NONE
+		custom_minimum_size = TILE
+		mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		pressed.connect(action)
+		var lines := Ui.column(self, 0)
+		lines.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 6)
+		_picture = TextureRect.new()
+		_picture.texture = picture
+		_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_picture.size_flags_vertical = SIZE_EXPAND_FILL
+		_picture.mouse_filter = MOUSE_FILTER_IGNORE
+		lines.add_child(_picture)
+		_title = Ui.label(lines, Ui.SMALL, Ui.TEXT, Ui.BOLD)
+		_title.text = title
+		_sub = Ui.label(lines, Ui.SMALL - 1)
+		for line: Label in [_title, _sub]:
+			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			line.clip_text = true
+		_badge = Ui.label(self, Ui.TINY, Ui.MUTED, Ui.BOLD)
+		_badge.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 5)
+		_badge.grow_horizontal = GROW_DIRECTION_BEGIN
+
+	func show_sub(text: String) -> void:
+		_sub.text = text
+
+	func show_badge(text: String, empty: bool) -> void:
+		_badge.text = text
+		_badge.add_theme_color_override("font_color", Ui.BAD if empty else Ui.MUTED)
+
+	## Zu teuer: roter Preis, blasses Bild.
+	func show_dear(dear: bool) -> void:
+		if dear == _dear:
+			return
+		_dear = dear
+		_sub.add_theme_color_override("font_color", Ui.BAD if dear else Ui.TEXT)
+		_title.add_theme_color_override("font_color", Ui.MUTED if dear else Ui.TEXT)
+		_picture.modulate = Color(1, 1, 1, 0.45) if dear else Color.WHITE
+
+
+var _game: Game
+var _tools := {}
+var _goods := {}
+var _hall: Tile
+var _row: HBoxContainer
+
+
+func _init(game: Game, pictures: Pictures) -> void:
+	_game = game
+	var rows := Ui.column(self, 10)
+	var hints := Ui.row(rows, 6)
+	hints.alignment = BoxContainer.ALIGNMENT_CENTER
+	for hint: Array in HINTS:
+		for cap: String in (hint[0] as String).split("  "):
+			Ui.key(hints, cap, Ui.SMALL - 1)
+		Ui.label(hints, Ui.SMALL, Ui.MUTED).text = hint[1] + "   "
+	_row = Ui.row(rows, 14)
+	var planner: Planner = game.get_node("Planner")
+	var blue := Color(0.08, 0.22, 0.85)
+	var red := Color(0.9, 0.1, 0.06)
+	var side := Vector3(0.9, 0.5, -0.8)
+
+	var build := _group("Bauen")
+	_tool(build, &"regal", pictures.of(pictures.rack(blue, Color(1.0, 0.35, 0.05)), side), planner)
+	_tools[&"abriss"] = Tile.new("Regal abreißen", pictures.of(pictures.rack(red, red), side), planner.select.bind(&"abriss"), true)
+	_tools[&"abriss"].show_sub("½ Preis zurück")
+	build.add_child(_tools[&"abriss"])
+	_hall = Tile.new("Halle +10 m", pictures.of(pictures.hall(), Vector3(0.5, 0.9, 0.9)), game.extend_hall)
+	_hall.price = Game.EXTENSION_PRICE
+	_hall.show_sub(Ui.euro(_hall.price))
+	build.add_child(_hall)
+
+	var vehicles := _group("Fahrzeuge")
+	for item: StringName in Planner.ITEMS:
+		if item != &"regal":
+			_tool(vehicles, item, pictures.of(planner.model(item), side), planner)
+
+	var supply := _group("Ware bestellen · %d Kisten" % Game.DELIVERY_CRATES)
+	for good: StringName in Goods.CATALOG:
+		_goods[good] = Tile.new(Goods.title(good), pictures.goods[good], game.order_goods.bind(good))
+		supply.add_child(_goods[good])
+
+
+func tiles() -> Array:
+	return _tools.values() + _goods.values() + [_hall]
+
+
+## Jedes Bild: Welches Werkzeug ist gewählt?
+func show_tool(tool: StringName) -> void:
+	for item: StringName in _tools:
+		(_tools[item] as Tile).set_pressed_no_signal(tool == item)
+
+
+func refresh() -> void:
+	var stock := _game.stock()
+	for good: StringName in _goods:
+		var tile: Tile = _goods[good]
+		tile.price = _game.delivery_price(good)
+		tile.show_sub(Ui.euro(tile.price))
+		tile.show_badge("%d da" % stock.get(good, 0), stock.get(good, 0) == 0)
+	for tile: Tile in tiles():
+		tile.show_dear(_game.money < tile.price)
+
+
+func _group(title: String) -> HBoxContainer:
+	var lines := Ui.column(_row, 5)
+	Ui.caption(lines, title)
+	return Ui.row(lines, 6)
+
+
+func _tool(group: HBoxContainer, item: StringName, picture: Texture2D, planner: Planner) -> void:
+	var data: Dictionary = Planner.ITEMS[item]
+	var tile := Tile.new(data.name, picture, planner.select.bind(item), true)
+	tile.price = data.price
+	tile.show_sub(Ui.euro(tile.price))
+	group.add_child(tile)
+	_tools[item] = tile

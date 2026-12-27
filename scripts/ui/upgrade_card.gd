@@ -1,0 +1,165 @@
+class_name UpgradeCard
+extends PanelContainer
+## Ein Ausbau im Laden: was er heute bringt, was die nächste Stufe bringt und was sie kostet.
+## Der Preisknopf steht immer an derselben Stelle, auch gesperrt oder voll ausgebaut.
+
+signal wanted(id: StringName)
+
+enum State { NONE, OPEN, DEAR, LOCKED, MAXED }
+const GROUP_COLORS := {"Geschäft": Ui.ACCENT, "Selbst arbeiten": Color(0.45, 0.76, 1.0), "Personal": Color(0.78, 0.68, 1.0)}
+## Etwas höher als der Inhalt: Fremde Zeichen machen eine Zeile höher, der Knopf bleibt trotzdem unten.
+const SIZE := Vector2(316, 112)
+const PRICE_SIZE := Vector2(124, 30)
+
+
+## Stufen als Punkte; bei vielen Stufen ein durchgehender Balken.
+class Pips extends Control:
+	const MOST := 12
+	var count := 0
+	var most := 1
+	var color := Ui.ACCENT
+
+	func _init() -> void:
+		custom_minimum_size.y = 6
+		size_flags_horizontal = SIZE_EXPAND_FILL
+		size_flags_vertical = SIZE_SHRINK_CENTER
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func show_count(now: int, of: int) -> void:
+		if now != count or of != most:
+			count = now
+			most = of
+			queue_redraw()
+
+	func _draw() -> void:
+		var parts := mini(most, MOST)
+		var gap := 3.0 if most <= MOST else 0.0
+		var each := minf((size.x - gap * (parts - 1)) / parts, 22.0)
+		var done := float(count) if most <= MOST else float(count) * parts / most
+		for i in parts:
+			var full := clampf(done - i, 0.0, 1.0)
+			var at := Rect2(i * (each + gap), 0, each, size.y)
+			draw_rect(at, Color(1, 1, 1, 0.14))
+			if full > 0.0:
+				draw_rect(Rect2(at.position, Vector2(each * full, size.y)), color)
+
+
+var id: StringName
+var _state := State.NONE
+var _color: Color
+var _body: HBoxContainer
+var _icon: Glyph
+var _level: Label
+var _now: Label
+var _next: Label
+var _pips: Pips
+var _price: Button
+## Wie nah das Geld am Preis ist, hinter dem Knopf.
+var _saved: Panel
+var _flash: ColorRect
+
+
+func _init(upgrade: StringName) -> void:
+	id = upgrade
+	var data: Dictionary = Progress.UPGRADES[id]
+	_color = GROUP_COLORS.get(data.group, Ui.ACCENT)
+	custom_minimum_size = SIZE
+	add_theme_stylebox_override("panel", Ui.box(Ui.RAISED, Ui.RADIUS, 10, Ui.EDGE))
+	_body = Ui.row(self, 10)
+	var tile := Ui.panel(_body, Ui.box(Color(_color, 0.14), 10, 8))
+	tile.size_flags_vertical = SIZE_SHRINK_BEGIN
+	_icon = Glyph.new(id, 30, _color)
+	tile.add_child(_icon)
+	var lines := Ui.column(_body, 1)
+	lines.size_flags_horizontal = SIZE_EXPAND_FILL
+	var top := Ui.row(lines)
+	var title := Ui.label(top, Ui.BODY, Ui.TEXT, Ui.BOLD)
+	title.text = data.name
+	Ui.spring(top)
+	_level = Ui.label(top, Ui.SMALL, Ui.MUTED, Ui.BOLD)
+	_now = Ui.label(lines, Ui.SMALL, Ui.MUTED)
+	_next = Ui.label(lines, Ui.SMALL)
+	for line: Label in [_now, _next]:
+		line.clip_text = true
+	var bottom := Ui.row(lines, 10)
+	bottom.size_flags_vertical = SIZE_EXPAND | SIZE_SHRINK_END
+	_pips = Pips.new()
+	_pips.color = _color
+	bottom.add_child(_pips)
+	_price = Button.new()
+	_price.focus_mode = FOCUS_NONE
+	_price.custom_minimum_size = PRICE_SIZE
+	_price.clip_text = true
+	_price.add_theme_font_size_override("font_size", Ui.BODY)
+	_price.add_theme_font_override("font", Ui.font(Ui.BOLD))
+	_price.pressed.connect(func() -> void: wanted.emit(id))
+	bottom.add_child(_price)
+	_saved = Panel.new()
+	_saved.show_behind_parent = true
+	_saved.mouse_filter = MOUSE_FILTER_IGNORE
+	_saved.add_theme_stylebox_override("panel", Ui.box(Color(Ui.ACCENT, 0.17), Ui.RADIUS_SMALL))
+	_price.add_child(_saved)
+	_flash = ColorRect.new()
+	_flash.color = Color(1, 1, 1, 0)
+	_flash.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_flash)
+
+
+func state() -> State:
+	return _state
+
+
+func refresh(progress: Progress, money: int) -> void:
+	var count := progress.count(id)
+	var most: int = Progress.UPGRADES[id].max
+	var price := progress.price(id)
+	var now := State.OPEN if money >= price else State.DEAR
+	if not progress.is_unlocked(id):
+		now = State.LOCKED
+	elif progress.is_maxed(id):
+		now = State.MAXED
+	if now != _state:
+		_state = now
+		_dress()
+	_pips.show_count(count, most)
+	_level.text = "MAX" if now == State.MAXED else "%d/%d" % [count, most]
+	_saved.size = Vector2(PRICE_SIZE.x * clampf(float(money) / price, 0.0, 1.0), PRICE_SIZE.y)
+	match now:
+		State.LOCKED:
+			_now.text = "Ab Lagerstufe %d" % Progress.UPGRADES[id].level
+			_next.text = progress.effect(id, 1)
+			_price.text = "Gesperrt"
+		State.MAXED:
+			_now.text = "Voll ausgebaut"
+			_next.text = progress.effect(id, count)
+			_price.text = "MAX"
+		_:
+			_now.text = "Jetzt: " + progress.effect(id, count)
+			_next.text = "Danach: " + progress.effect(id, count + 1)
+			_price.text = Ui.euro(price)
+
+
+## Gekauft: Die Karte federt und blitzt kurz auf.
+func celebrate() -> void:
+	pivot_offset = size / 2
+	_icon.pivot_offset = _icon.size / 2
+	var tween := create_tween().set_parallel()
+	tween.tween_property(self, "scale", Vector2(1.045, 1.045), 0.07).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(self, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.07)
+	tween.tween_property(_icon, "scale", Vector2(1.4, 1.4), 0.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	tween.tween_property(_icon, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.1)
+	tween.tween_property(_flash, "color:a", 0.0, 0.35).from(0.32)
+
+
+func _dress() -> void:
+	var locked := _state == State.LOCKED
+	_body.modulate.a = 0.5 if locked else 1.0
+	_icon.id = &"schloss" if locked else id
+	_icon.color = Ui.TEXT if locked else _color
+	_level.add_theme_color_override("font_color", Ui.MONEY if _state == State.MAXED else Ui.MUTED)
+	_now.add_theme_color_override("font_color", Ui.MONEY if _state == State.MAXED else Ui.MUTED)
+	_saved.visible = _state == State.DEAR
+	_price.disabled = locked or _state == State.MAXED
+	_price.mouse_default_cursor_shape = CURSOR_ARROW if _price.disabled else CURSOR_POINTING_HAND
+	Ui.dress(_price, _state == State.OPEN)
+	_price.add_theme_color_override("font_disabled_color", Ui.MONEY if _state == State.MAXED else Ui.MUTED)
