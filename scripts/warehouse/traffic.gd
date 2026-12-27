@@ -9,6 +9,8 @@ const LANE := 1.8
 const BRAKE := 5.0
 const ACCELERATION := 2.2
 const GAP := 3.0
+## So weit vor der Mitte der Einmündung warten alle, wenn ein Lkw abbiegt.
+const JUNCTION := 15.0
 ## [Straße, Richtung, Zahl der Fahrzeuge]
 const LANES := [
 	[Grounds.NORTH_ROAD, 1.0, 5], [Grounds.NORTH_ROAD, -1.0, 5],
@@ -21,6 +23,17 @@ class Car extends AnimatableBody3D:
 	var cruise := 14.0
 	var length := 4.4
 	var way := 1.0
+	var radius := 0.33
+	var axles: Array[Node3D] = []
+	var lights: MeshInstance3D
+	var _lit := 0.0
+
+	func roll(before: float, delta: float) -> void:
+		for axle in axles:
+			axle.rotation.x = wrapf(axle.rotation.x - speed * delta / radius, -PI, PI)
+		# Kurz nachleuchten, sonst flackert es bei jedem Tippen auf die Bremse.
+		_lit = 0.25 if speed < before - 0.01 or speed < 0.1 else _lit - delta
+		lights.visible = _lit > 0.0
 
 
 ## Je Spur alle Fahrzeuge.
@@ -33,9 +46,12 @@ func _ready() -> void:
 	var colors: Array[Color] = [Color(0.75, 0.76, 0.77), Color(0.05, 0.06, 0.075), Color(0.09, 0.2, 0.42), Color(0.5, 0.05, 0.04), Color(0.3, 0.32, 0.34)]
 	var cars: Array[ArrayMesh] = []
 	for color in colors:
-		cars.append(Grounds.car(color))
+		cars.append(Grounds.car(color, false))
 	var van := _van()
 	var lorry := _lorry()
+	var wheels := [_axle(0.33, 0.8, 0.24), _axle(0.36, 0.88, 0.26), _axle(0.5, 1.0, 0.34)]
+	var lights := [_lights(Vector3(0.64, 0.76, 2.2), Vector2(0.34, 0.13)), _lights(Vector3(0.88, 1.0, 2.81), Vector2(0.14, 0.4)),
+			_lights(Vector3(0.95, 1.02, 1.74 + Grounds.TRAILER.z / 2), Vector2(0.4, 0.16))]
 	for lane: Array in LANES:
 		var list := []
 		for i: int in lane[2]:
@@ -60,6 +76,14 @@ func _ready() -> void:
 			var shade := Geo.new()
 			shade.sheet(Geo.shade(), Vector2(wide + 1.2, car.length + 1.4), Vector3(0, 0.014, 0), Vector3(-90, 0, 0))
 			shade.instance(car, "Shade").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var size := 0 if car.length < 5.0 else 1 if car.length < 10.0 else 2
+			car.radius = [0.33, 0.36, 0.5][size]
+			for z: float in [[-1.36, 1.34], [-1.8, 1.7], [-7.3, -4.2, 4.3, 5.6, 6.9]][size]:
+				var axle := _part(car, wheels[size])
+				axle.position = Vector3(0, car.radius, z)
+				car.axles.append(axle)
+			car.lights = _part(car, lights[size])
+			car.add_to_group("cars")
 			add_child(car)
 			list.append(car)
 		lanes.append(list)
@@ -78,12 +102,29 @@ func _physics_process(delta: float) -> void:
 				free = minf(free, _ahead(car, player.global_position.x))
 			for truck: Node3D in trucks:
 				free = minf(free, _before_truck(car, truck))
+				if turning_off(truck) and absf(car.position.z - Grounds.PUBLIC_ROAD) < 4.0 and not _follows(truck, car):
+					var line := _ahead(car, -car.way * JUNCTION)
+					# Schon über der Linie: weiterfahren und Platz machen.
+					if line > 0.0:
+						free = minf(free, line)
 			var safe := sqrt(2.0 * BRAKE * maxf(free - GAP, 0.0)) if free < 1000.0 else car.cruise
+			var before := car.speed
 			car.speed = move_toward(car.speed, minf(car.cruise, safe), (BRAKE * 1.6 if safe < car.speed else ACCELERATION) * delta)
 			car.position.x += car.way * car.speed * delta
-			if car.position.x * car.way > REACH:
+			car.roll(before, delta)
+			# Erst wieder losfahren, wenn am anderen Ende Platz ist.
+			if car.position.x * car.way > REACH and list.all(func(other: Car) -> bool: return other == car or (other.position.x * car.way + REACH) > 30.0):
 				car.position.x = -REACH * car.way
 				car.reset_physics_interpolation()
+
+
+## Fährt der Lkw auf derselben Spur hinter dem Auto? Dann muss es vor ihm weg statt zu warten.
+static func _follows(truck: Node3D, car: Car) -> bool:
+	return absf(truck.global_position.z - car.position.z) < 1.0 and (truck.global_position.x - car.position.x) * car.way < 0.0
+
+
+static func turning_off(truck: Node3D) -> bool:
+	return truck is Truck and (truck as Truck).in_junction()
 
 
 ## Meter von der Stoßstange bis zu einem Punkt voraus, INF für alles dahinter.
@@ -92,15 +133,47 @@ static func _ahead(car: Car, x: float) -> float:
 	return distance - car.length / 2 if distance > 0.0 else INF
 
 
-## Abbiegende Lkw brauchen beide Spuren. Wer entgegenkommt, stört nicht.
+## Abbiegende Lkw ragen aus ihrer Spur. Wer entgegenkommt, stört nicht.
 static func _before_truck(car: Car, truck: Node3D) -> float:
 	var free := INF
 	var along := absf(truck.global_basis.z.x) > 0.97
 	for back: float in [0.0, -8.0, -16.0]:
 		var point := truck.global_transform * Vector3(0, 0, back)
-		if absf(point.z - car.position.z) < (2.2 if along else 6.0):
+		if absf(point.z - car.position.z) < (2.2 if along else 3.0):
 			free = minf(free, _ahead(car, point.x) - 1.5)
 	return free
+
+
+func _part(car: Car, mesh: ArrayMesh) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.layers = Layers.OUTDOOR
+	part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	car.add_child(part)
+	return part
+
+
+## Räderpaar mit Speichen, an denen man das Drehen sieht.
+static func _axle(radius: float, out: float, width: float) -> ArrayMesh:
+	var geo := Geo.new()
+	var tire := Geo.material(Color(0.03, 0.03, 0.034), 0.9)
+	var rim := Geo.material(Color(0.6, 0.62, 0.64), 0.35, 0.8)
+	for side: float in [-1.0, 1.0]:
+		var face := side * (out + width / 2 + 0.006)
+		geo.cylinder(tire, radius, width, Vector3(side * out, 0, 0), Vector3(0, 0, 90), -1.0, 20)
+		geo.ring(rim, radius * 0.66, radius * 0.06, Vector3(face, 0, 0), Vector3(0, 0, 90))
+		for i in 5:
+			var angle := TAU * i / 5
+			geo.box(rim, Vector3(0.02, radius * 0.62, radius * 0.17), Vector3(face, cos(angle) * radius * 0.33, sin(angle) * radius * 0.33), Vector3(rad_to_deg(angle), 0, 0))
+	return geo.mesh()
+
+
+static func _lights(at: Vector3, size: Vector2) -> ArrayMesh:
+	var geo := Geo.new()
+	var glow := Geo.material(Color(1.0, 0.05, 0.03), 0.4, 0.0, 4.0)
+	for side: float in [-1.0, 1.0]:
+		geo.sheet(glow, size, Vector3(side * at.x, at.y, at.z))
+	return geo.mesh()
 
 
 static func _van() -> ArrayMesh:
@@ -116,8 +189,6 @@ static func _van() -> ArrayMesh:
 		geo.box(Geo.material(Color(0.85, 0.4, 0.05), 0.3), Vector3(0.02, 0.4, 2.6), Vector3(side * 1.005, 1.2, 1.2))
 		geo.box(Geo.material(Color(0.9, 0.92, 0.95), 0.15), Vector3(0.4, 0.18, 0.08), Vector3(side * 0.72, 0.8, -2.74))
 		geo.box(Geo.material(Color(0.5, 0.02, 0.02), 0.25), Vector3(0.14, 0.4, 0.05), Vector3(side * 0.88, 1.0, 2.77))
-		for z: float in [-1.8, 1.7]:
-			geo.cylinder(dark, 0.36, 0.26, Vector3(side * 0.88, 0.36, z), Vector3(0, 0, 90))
 	return geo.mesh()
 
 
@@ -126,7 +197,7 @@ static func _lorry() -> ArrayMesh:
 	var paint := Geo.paint(Color(0.12, 0.3, 0.5))
 	var glass := Geo.material(Color(0.02, 0.028, 0.035), 0.06, 0.2)
 	var dark := Geo.material(Color(0.04, 0.04, 0.045), 0.7)
-	var trailer := Grounds.trailer()
+	var trailer := Grounds.trailer(false)
 	for i in trailer.get_surface_count():
 		var where := Transform3D(Basis.IDENTITY, Vector3(0, 0, 1.7))
 		geo.append(trailer.surface_get_material(i), trailer.surface_get_arrays(i), where, Basis.IDENTITY)
@@ -137,6 +208,4 @@ static func _lorry() -> ArrayMesh:
 	for side: float in [-1.0, 1.0]:
 		geo.box(glass, Vector3(0.04, 0.8, 0.9), Vector3(side * 1.2, 2.45, -7.5))
 		geo.box(Geo.material(Color(0.9, 0.92, 0.95), 0.15), Vector3(0.4, 0.2, 0.06), Vector3(side * 0.85, 0.95, -8.3))
-		for z: float in [-7.3, -4.2]:
-			geo.cylinder(dark, 0.5, 0.34, Vector3(side * 1.0, 0.5, z), Vector3(0, 0, 90))
 	return geo.mesh_with_lods()

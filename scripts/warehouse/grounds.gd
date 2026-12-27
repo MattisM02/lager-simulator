@@ -141,7 +141,7 @@ func _build_trailers() -> void:
 	geo.instance(self, "TrailerLot").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-static func trailer() -> ArrayMesh:
+static func trailer(wheels := true) -> ArrayMesh:
 	var geo := Geo.new()
 	var white := Geo.paint(Color(0.9, 0.91, 0.9))
 	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.7)
@@ -153,7 +153,7 @@ static func trailer() -> ArrayMesh:
 		geo.box(dark, Vector3(0.14, 0.3, TRAILER.z - 0.4), Vector3(x, 1.0, 0))
 		geo.box(steel, Vector3(0.12, 1.0, 0.12), Vector3(x * 1.7, 0.5, -3.6))
 	geo.box(dark, Vector3(0.03, TRAILER.y - 0.2, 0.02), Vector3(0, top, TRAILER.z / 2 + 0.005))
-	for i in 3:
+	for i in 3 if wheels else 0:
 		for x: float in [-1.0, 1.0]:
 			geo.cylinder(dark, 0.5, 0.34, Vector3(x, 0.5, 2.6 + i * 1.3), Vector3(0, 0, 90), -1.0, 18)
 			geo.cylinder(steel, 0.27, 0.36, Vector3(x, 0.5, 2.6 + i * 1.3), Vector3(0, 0, 90), -1.0, 12)
@@ -345,7 +345,7 @@ func _body() -> StaticBody3D:
 	return body
 
 
-static func car(color: Color) -> ArrayMesh:
+static func car(color: Color, wheels := true) -> ArrayMesh:
 	var paint := Geo.material(color, 0.28, 0.25)
 	var glass := Geo.material(Color(0.02, 0.028, 0.035), 0.06, 0.2)
 	var tire := Geo.material(Color(0.03, 0.03, 0.034), 0.9)
@@ -358,7 +358,7 @@ static func car(color: Color) -> ArrayMesh:
 	geo.hull(paint, [Vector2(-0.5, 1.36), Vector2(-0.35, 1.45), Vector2(0.9, 1.48), Vector2(1.08, 1.38)], 1.42, Vector3.ZERO, 0.03, 0.05)
 	geo.box(dark, Vector3(1.6, 0.16, 4.1), Vector3(0, 0.28, 0))
 	for x: float in [-0.8, 0.8]:
-		for z: float in [-1.36, 1.34]:
+		for z: float in [-1.36, 1.34] if wheels else []:
 			geo.cylinder(tire, 0.33, 0.24, Vector3(x, 0.33, z), Vector3(0, 0, 90))
 			geo.cylinder(rim, 0.21, 0.25, Vector3(x, 0.33, z), Vector3(0, 0, 90))
 		geo.box(Geo.material(Color(0.9, 0.92, 0.95), 0.15), Vector3(0.36, 0.12, 0.08), Vector3(x * 0.78, 0.66, -2.14), Vector3.ZERO, 0.02)

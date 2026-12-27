@@ -24,6 +24,14 @@ const PUSH := 2.2
 const DOCK := Hall.NORTH - 0.55
 ## Auf der Ringstraße gleich vor dem Hof.
 const YARD_ENTRY := Hall.NORTH + 6.0
+## So weit draußen auf der Landstraße verschwindet er und kommt wieder.
+const FAR := 150.0
+## Haltelinien an der Einmündung, von der Halle her und auf der Landstraße.
+const GIVE_WAY := Grounds.PUBLIC_ROAD - 9.0
+const TURN_OFF := 20.0
+const MERGE := 12.0
+## So weit muss die Straße frei sein; wer weiter weg ist, kann noch bremsen.
+const CLEAR := 60.0
 
 enum State { DOCKED, LEAVING, RETURNING, REVERSING }
 
@@ -45,6 +53,10 @@ var _at := 0.0
 var _goal := 0.0
 var _speed := 0.0
 var _wait := 0.0
+## Reserviert: die Zufahrt zwischen Ring und Landstraße, die Einmündung, der Hof. Je nur einer.
+var _drive := false
+var _turning := false
+var _yard := false
 
 
 func _init(index: int, gate: float) -> void:
@@ -163,7 +175,7 @@ func _physics_process(delta: float) -> void:
 		if _wait > 0.0:
 			_wait -= delta
 			if _wait <= 0.0:
-				if get_tree().get_nodes_in_group("trucks").any(func(other: Truck) -> bool: return other._uses_yard(signf(_gate))):
+				if get_tree().get_nodes_in_group("trucks").any(func(other: Truck) -> bool: return other._uses_yard()):
 					_wait = 1.0
 				else:
 					_leave()
@@ -174,6 +186,7 @@ func _physics_process(delta: float) -> void:
 	var wanted := minf(top, sqrt(2.0 * PUSH * maxf(absf(left) - 0.05, 0.0)) + 0.12)
 	if state != State.REVERSING:
 		wanted = minf(wanted, lerpf(4.5, SPEED, clampf(1.0 - _bend() * 3.0, 0.0, 1.0)))
+	wanted = minf(wanted, _give_way())
 	if _is_blocked(signf(left)):
 		wanted = 0.0
 	_speed = move_toward(_speed, wanted, delta * (PUSH if wanted > _speed else PUSH * 2.5))
@@ -182,7 +195,7 @@ func _physics_process(delta: float) -> void:
 	# Rückwärts läuft er dieselbe Strecke zurück, also drehen auch die Räder andersherum.
 	_rolled = wrapf(_rolled + (_at - before) / 0.49, -PI, PI)
 	_place()
-	if is_equal_approx(_at, _goal):
+	if is_equal_approx(_at, _goal) and (state != State.LEAVING or _road_is_free(_road_lane(), signf(_gate) * FAR, 40.0, 32.0)):
 		_arrive()
 
 
@@ -194,7 +207,7 @@ func _leave() -> void:
 	var lane := side * Grounds.RING_X - 1.75
 	_draw_way([Vector2(_gate, DOCK + 4.0), Vector2(_gate, DOCK - 28.0), Vector2(lane, DOCK - 28.0),
 			Vector2(lane, Grounds.RING_SOUTH - 1.75 * side), Vector2(-1.75, Grounds.RING_SOUTH - 1.75 * side),
-			Vector2(-1.75, Grounds.PUBLIC_ROAD + 1.75 * side), Vector2(side * -150.0, Grounds.PUBLIC_ROAD + 1.75 * side)])
+			Vector2(-1.75, _road_lane()), Vector2(side * -FAR, _road_lane())])
 	_start(_way.get_closest_offset(Vector3(_gate, 0, DOCK - AXLES)), _way.get_baked_length() - LENGTH)
 
 
@@ -208,10 +221,12 @@ func _arrive() -> void:
 				pallet.queue_free()
 			_freight.clear()
 			var lane := side * Grounds.RING_X + 1.75
-			_draw_way([Vector2(side * 150.0, Grounds.PUBLIC_ROAD + 1.75 * side), Vector2(1.75, Grounds.PUBLIC_ROAD + 1.75 * side),
+			_draw_way([Vector2(side * FAR, _road_lane()), Vector2(1.75, _road_lane()),
 					Vector2(1.75, Grounds.RING_SOUTH + 1.75 * side), Vector2(lane, Grounds.RING_SOUTH + 1.75 * side),
 					Vector2(lane, DOCK - 28.0), Vector2(_gate - side * 50.0, DOCK - 28.0)])
 			_start(0.0, _way.get_closest_offset(Vector3(_gate - side * 13.0, 0, DOCK - 28.0)))
+			# Er kommt angefahren und steht nicht erst auf der Straße.
+			_speed = SPEED
 			reset_physics_interpolation.call_deferred()
 		State.RETURNING:
 			state = State.REVERSING
@@ -229,6 +244,9 @@ func _start(from: float, to: float) -> void:
 	_at = from
 	_goal = to
 	_speed = 0.0
+	_turning = false
+	_drive = false
+	_yard = false
 	_place()
 
 
@@ -287,18 +305,106 @@ func _is_blocked(direction: float) -> bool:
 		if other == self or other.is_docked():
 			continue
 		# Vor der Einfahrt zum Hof hält er, bis der andere fertig ist.
-		if state == State.RETURNING and other._uses_yard(signf(_gate)) and nose > YARD_ENTRY - 1.0 and nose < YARD_ENTRY + 15.0:
+		if state == State.RETURNING and not _yard and other._uses_yard() and nose > YARD_ENTRY - 1.0 and nose < YARD_ENTRY + 15.0:
 			return true
-		if direction > 0.0 and other.global_basis.z.dot(global_basis.z) > 0.3 \
-				and (room.has_point(end.to_local(other.global_position)) or room.has_point(end.to_local(other.to_global(Vector3(0, 0, -4))))):
+		# Mit demselben Ziel fährt er auch dann vor ihm, wenn er gerade um die Ecke steht.
+		if direction > 0.0 and other.global_basis.z.dot(global_basis.z) > (-0.3 if other.state == state else 0.3) \
+				and _drives_into(other, sight):
 			return true
+	_yard = _yard or (state == State.RETURNING and nose > YARD_ENTRY - 1.0 and nose < YARD_ENTRY + 15.0)
+	if nose > Grounds.RING_SOUTH and direction > 0.0:
+		for car: Traffic.Car in get_tree().get_nodes_in_group("cars"):
+			if car.global_basis.z.dot(_tractor_unit.global_basis.z) > 0.3 \
+					and (room.has_point(end.to_local(car.global_position)) or room.has_point(end.to_local(car.to_global(Vector3(0, 0, car.length / 2))))):
+				return true
 	return false
 
 
-## Ist auf dieser Seite des Hofs unterwegs.
-func _uses_yard(side: float) -> bool:
-	return not is_docked() and signf(_gate) == side \
-			and (global_position.z < YARD_ENTRY + 2.0 or _tractor_unit.global_position.z <= YARD_ENTRY - 1.0)
+## Auf der Landstraße immer rechts: Spur in Fahrtrichtung.
+func _road_lane() -> float:
+	return Grounds.PUBLIC_ROAD - signf(_gate) * Traffic.LANE
+
+
+## Ist diese Spur vor und hinter der Stelle frei? Wer steht und wartet, zählt nicht.
+func _road_is_free(lane: float, x: float, before: float, after: float) -> bool:
+	return get_tree().get_nodes_in_group("cars").all(func(car: Traffic.Car) -> bool:
+		if absf(car.global_position.z - lane) > 1.0:
+			return true
+		var past := (car.global_position.x - x) * car.way
+		return past < -before - car.length / 2 or past > after + car.length / 2 \
+				or (car.speed < 0.5 and past < -Traffic.JUNCTION - car.length / 2))
+
+
+## Kommt die eigene Strecke auf den nächsten Metern dem anderen zu nah? So sieht er auch um die Ecke.
+func _drives_into(other: Truck, sight: float) -> bool:
+	if other.global_position.distance_to(global_position) > 50.0:
+		return false
+	var hitch := other._tractor_unit.global_position
+	var ahead := 0.0
+	while ahead < sight + 1.5:
+		var spot := _way.sample_baked(_at + STEER - AXLES + 1.6 + ahead)
+		for part: Array in [[other.global_position, hitch], [hitch, other._bumper()]]:
+			if Geometry3D.get_closest_point_to_segment(spot, part[0], part[1]).distance_to(spot) < 2.8:
+				return true
+		ahead += 1.5
+	return false
+
+
+func _bumper() -> Vector3:
+	return _tractor_unit.to_global(Vector3(0, 0, -3.9))
+
+
+## Meter bis zur Haltelinie, negativ dahinter.
+func _to_line() -> float:
+	return GIVE_WAY - _bumper().z if state == State.LEAVING else absf(_bumper().x) - TURN_OFF
+
+
+## Tempo, mit dem er vor der Einmündung noch halten kann. Die Landstraße hat Vorfahrt.
+func _give_way() -> float:
+	if state != State.LEAVING and state != State.RETURNING:
+		return INF
+	if _turning:
+		_turning = (_to_line() > 0.0 or absf(global_position.x) < Traffic.JUNCTION) if state == State.LEAVING else global_position.z > GIVE_WAY
+		_drive = _turning or state == State.RETURNING
+		return INF
+	if _drive and state == State.RETURNING:
+		_drive = absf(global_position.x) < MERGE
+	# Von beiden Seiten der Ringstraße geht es in dieselbe Zufahrt: einer nach dem anderen.
+	var merge := absf(_bumper().x) - MERGE
+	if state == State.LEAVING and not _drive and absf(_bumper().z - Grounds.RING_SOUTH) < 6.0 and merge >= 0.0 and merge < 20.0:
+		_drive = _is_drive_free()
+		return INF if _drive else _stop_in(merge)
+	var left := _to_line()
+	if left < 0.0 or left > 20.0 or (state == State.RETURNING and _bumper().z < GIVE_WAY):
+		return INF
+	var free := _road_is_free(2.0 * Grounds.PUBLIC_ROAD - _road_lane(), 0.0, CLEAR, Traffic.JUNCTION)
+	if state == State.LEAVING:
+		free = free and _road_is_free(_road_lane(), 0.0, CLEAR, Traffic.JUNCTION)
+	else:
+		free = free and _is_drive_free()
+		_drive = free
+	_turning = free
+	return INF if free else _stop_in(left)
+
+
+func _is_drive_free() -> bool:
+	return not get_tree().get_nodes_in_group("trucks").any(func(other: Truck) -> bool: return other != self and other._drive)
+
+
+static func _stop_in(way: float) -> float:
+	return sqrt(2.0 * PUSH * 1.8 * maxf(way - 0.4, 0.0))
+
+
+
+## Biegt gerade ab und braucht die ganze Einmündung.
+func in_junction() -> bool:
+	return _turning
+
+
+## Ist auf dem Hof unterwegs. Beim Rangieren braucht er die ganze Breite, deshalb immer nur einer.
+func _uses_yard() -> bool:
+	return not is_docked() \
+			and (_yard or global_position.z < YARD_ENTRY + 2.0 or _tractor_unit.global_position.z <= YARD_ENTRY - 1.0)
 
 
 ## Offener Auflieger am Tor mit Zugmaschine davor. Hinten sieht man in den Laderaum.

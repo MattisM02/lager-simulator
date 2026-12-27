@@ -1402,6 +1402,41 @@ func test_whole_traffic_keeps_its_distance_and_brakes_for_people() -> void:
 	check(traffic.lanes[1].all(func(car: Traffic.Car) -> bool: return car.speed > 5.0), "Die Gegenspur steht auch")
 
 
+func test_whole_trucks_keep_right_and_touch_nobody() -> void:
+	await _start()
+	var trucks: Array[Truck] = []
+	trucks.assign(get_tree().get_nodes_in_group("trucks"))
+	for i in trucks.size():
+		trucks[i]._wait = 0.1 + i * 2.0
+	var cars := get_tree().get_nodes_in_group("cars")
+	var home := {}
+	var touched := {}
+	var wrong := 0
+	for frame in 60 * 110:
+		await physics_frames(1)
+		for truck in trucks:
+			if truck.is_docked():
+				if frame > 600:
+					home[truck] = true
+				continue
+			var way := -truck.global_basis.z
+			if absf(way.x) > 0.99 and absf(truck.global_position.z - Grounds.PUBLIC_ROAD) < 5.0 and absf(truck._bumper().x) > 25.0:
+				wrong += int((truck.global_position.z - Grounds.PUBLIC_ROAD) * way.x < 0.0)
+			for other: Node3D in cars + trucks:
+				if other == truck or other.global_position.distance_squared_to(truck.global_position) > 1100.0 or (other is Truck and other.is_docked()):
+					continue
+				# Autos sind um ihre Mitte gebaut, Lkw ab dem Heck.
+				var front := -16.0 if other is Truck else -(other as Traffic.Car).length / 2
+				var back := 0.0 if other is Truck else (other as Traffic.Car).length / 2
+				for at: float in [0.0, -4.0, -8.0, -12.0, -16.0]:
+					var spot := other.to_local(truck.to_global(Vector3(0, 0, at)))
+					if absf(spot.x) < 1.9 and spot.z > front and spot.z < back:
+						touched["%s z%.0f" % [other.get_class(), truck.global_position.z]] = true
+	check(wrong == 0, "Lkw fährt %d Bilder lang links" % wrong)
+	check(touched.is_empty(), "Lkw fährt durch andere: %s" % [touched.keys()])
+	check(home.size() == trucks.size(), "nur %d von %d Lkw sind wieder am Tor" % [home.size(), trucks.size()])
+
+
 func test_hands_quick_grips_pay_more_and_only_once() -> void:
 	await _start()
 	var jack := _vehicle("BT")
