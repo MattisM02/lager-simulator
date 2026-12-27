@@ -5,8 +5,9 @@ extends Vehicle
 const WHEEL_RADIUS := 0.33
 
 var pedal_angle := 0.0
-var _front: Node3D
-var _wheels: Array[Node3D] = []
+var front: Node3D
+## Tacho am Lenker, sobald der Motor ausgebaut ist; siehe Tuning.
+var display: Label3D
 var _cranks: Node3D
 var _stand: Node3D
 var _lean := 0.0
@@ -90,11 +91,11 @@ func _build() -> void:
 	stand.sphere(rubber, 0.014, Vector3(-0.13, -0.27, 0.02))
 	stand.instance(_stand)
 
-	_wheels.append(_spoked_wheel(body, rear))
-	_front = Node3D.new()
-	_front.position = Vector3(0, 0, -0.58)
-	body.add_child(_front)
-	_wheels.append(_spoked_wheel(_front, Vector3(0, WHEEL_RADIUS, 0)))
+	wheels.append(_spoked_wheel(body, rear))
+	front = Node3D.new()
+	front.position = Vector3(0, 0, -0.58)
+	body.add_child(front)
+	wheels.append(_spoked_wheel(front, Vector3(0, WHEEL_RADIUS, 0)))
 	var steering := Geo.new()
 	var top := Vector3(0, 1.05, 0.35)
 	for side: float in [-0.05, 0.05]:
@@ -118,8 +119,8 @@ func _build() -> void:
 	steering.cylinder(Geo.material(Color(1.0, 0.95, 0.85), 0.2, 0.0, 1.5), 0.036, 0.074, Vector3(0, 0.8, 0.067), Vector3(90, 0, 0))
 	steering.sphere(chrome, 0.026, top + Vector3(0.09, 0.05, -0.02), Vector3(1, 0.7, 1))
 	_mudguard(steering, black, Vector3(0, WHEEL_RADIUS, 0), -30, 110)
-	steering.instance(_front)
-	hands = [_grip(_front, top + Vector3(-0.275, 0.05, 0.025)), _grip(_front, top + Vector3(0.275, 0.05, 0.025))]
+	steering.instance(front)
+	hands = [_grip(front, top + Vector3(-0.275, 0.05, 0.025)), _grip(front, top + Vector3(0.275, 0.05, 0.025))]
 
 	_cranks = Node3D.new()
 	_cranks.position = crank
@@ -164,8 +165,10 @@ func _spoked_wheel(parent: Node3D, at: Vector3) -> Node3D:
 
 
 func _animate(delta: float) -> void:
-	_front.rotation.y = steer
-	for wheel in _wheels:
+	front.rotation.y = steer
+	if is_instance_valid(display):
+		display.text = str(roundi(absf(speed) * 3.6))
+	for wheel in wheels:
 		wheel.rotation.x = wrapf(wheel.rotation.x - speed / WHEEL_RADIUS * delta, -PI, PI)
 	if driver and driver.has_control() and Input.is_action_pressed("move_forward"):
 		pedal_angle = wrapf(pedal_angle - speed * 1.5 * delta, -PI, PI)

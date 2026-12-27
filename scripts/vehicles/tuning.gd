@@ -1,10 +1,10 @@
 class_name Tuning
-## Macht Ausbauten an Stapler und BT sichtbar: Motorstufen am Aufbau, Hydraulikstufen an der Gabel.
+## Macht Ausbauten an den Fahrzeugen sichtbar: Motorstufen am Aufbau, Hydraulikstufen an der Gabel.
 
 ## [Ausbau, Stufe, was dazukommt]
 const STEPS := [
-	[&"antrieb", 1, "Zierstreifen"], [&"antrieb", 3, "Chrom"], [&"antrieb", 5, "Unterbodenlicht"],
-	[&"hydraulik", 2, "goldene Hydraulik"], [&"hydraulik", 4, "Lichtkanten an der Gabel"], [&"hydraulik", 6, "eine goldene Gabel"],
+	[&"antrieb", 1, "Alle Fahrzeuge haben jetzt Zierstreifen."], [&"antrieb", 3, "Stapler und BT glänzen in Chrom, das Fahrrad ist jetzt ein E-Bike."], [&"antrieb", 5, "Alle Fahrzeuge haben jetzt Unterbodenlicht."],
+	[&"hydraulik", 2, "Stapler und BT haben jetzt goldene Hydraulik."], [&"hydraulik", 4, "Stapler und BT haben jetzt Lichtkanten an der Gabel."], [&"hydraulik", 6, "Stapler und BT haben jetzt eine goldene Gabel."],
 ]
 const ICE := Color(0.25, 0.65, 1.0)
 
@@ -15,19 +15,24 @@ static var _halo: StandardMaterial3D
 static func news(id: StringName, count: int) -> String:
 	for step: Array in STEPS:
 		if step[0] == id and step[1] == count:
-			return "Stapler und BT haben jetzt %s." % step[2]
+			return step[2]
 	var worn: String = Avatar.NEWS.get(id, {}).get(count, "")
 	return "Du trägst jetzt %s." % worn if worn != "" else ""
 
 
 ## Baut die Teile für diese Stufen an; bisherige verschwinden.
 static func fit(vehicle: Vehicle, motor: int, lift: int) -> void:
-	if not vehicle.has_fork or vehicle.tuned == Vector2i(motor, lift):
+	if not vehicle.has_fork:
+		lift = 0
+	if vehicle.tuned == Vector2i(motor, lift):
 		return
 	vehicle.tuned = Vector2i(motor, lift)
 	for part: Node in vehicle.extras:
 		part.queue_free()
 	vehicle.extras.clear()
+	if vehicle is Bicycle:
+		_bike(vehicle, motor)
+		return
 	var heavy := vehicle is Forklift
 	var body := Geo.new()
 	var fork := Geo.new()
@@ -113,13 +118,63 @@ static func _underglow(geo: Geo, vehicle: Vehicle, heavy: bool) -> void:
 			geo.box(tube, Vector3(0.02, 0.025, 0.66), Vector3(side * 0.49, 0.165, 0.22))
 		else:
 			geo.box(tube, Vector3(0.02, 0.02, 0.46), Vector3(side * 0.375, 0.055, -0.22))
-	# Schein auf dem Boden statt eines echten Lichts: kostet fast nichts.
+	_pool(vehicle, Vector2(2.3, 3.0) if heavy else Vector2(1.9, 2.3), 0.2 if heavy else -0.35)
+
+
+## Aus dem Lagerrad wird ein E-Bike: Mittelmotor, Akku am Rahmen und Tacho am Lenker.
+static func _bike(bike: Bicycle, motor: int) -> void:
+	if motor < 1:
+		return
+	var blue := Geo.material(Color(0.02, 0.14, 0.6), 0.3)
+	var white := Geo.material(Color(0.92, 0.92, 0.9), 0.4)
+	var body := Geo.new()
+	var head := Vector3(0, 0.82, -0.4)
+	var crank := Vector3(0, 0.29, 0.06)
+	var saddle := Vector3(0, 0.88, 0.27)
+	body.rod(blue, 0.0225, crank.lerp(saddle, 0.3), crank.lerp(saddle, 0.72))
+	for at: float in [0.3, 0.72]:
+		body.rod(white, 0.0235, crank.lerp(saddle, at - 0.012), crank.lerp(saddle, at + 0.012))
+	for side: float in [-1.0, 1.0]:
+		body.box(blue, Vector3(0.003, 0.04, 0.44), Vector3(side * 0.1905, 0.872, 0.64))
+		body.box(blue, Vector3(0.378, 0.04, 0.003), Vector3(0, 0.872, 0.64 + side * 0.2395))
+	if motor >= 3:
+		var dark := Geo.material(Color(0.03, 0.033, 0.04), 0.35, 0.3)
+		var chrome := Geo.material(Color(0.88, 0.9, 0.93), 0.1, 1.0)
+		var lamp := Geo.material(ICE, 0.4, 0.0, 2.4)
+		body.cylinder(dark, 0.078, 0.085, crank + Vector3(0, 0.01, 0), Vector3(0, 0, 90), -1.0, 28)
+		body.ring(chrome, 0.066, 0.006, crank + Vector3(-0.043, 0.01, 0), Vector3(0, 0, 90))
+		# Der Akku liegt oben auf dem Unterrohr, mit Ladeanzeige an beiden Seiten.
+		var slope := rad_to_deg(atan2(head.y - crank.y, crank.z - head.z))
+		var up := Vector3(0, cos(deg_to_rad(slope)), sin(deg_to_rad(slope)))
+		var middle := head.lerp(crank, 0.62) + up * 0.055
+		body.box(dark, Vector3(0.068, 0.075, 0.28), middle, Vector3(slope, 0, 0), 0.012)
+		for side: float in [-1.0, 1.0]:
+			body.box(lamp, Vector3(0.003, 0.012, 0.16), middle + Vector3(side * 0.035, 0, 0), Vector3(slope, 0, 0))
+		var steering := Geo.new()
+		var screen := Vector3(0, 1.115, 0.33)
+		steering.box(dark, Vector3(0.1, 0.062, 0.014), screen, Vector3(-50, 0, 0), 0.006)
+		steering.rod(dark, 0.009, Vector3(0, 1.05, 0.35), screen)
+		_add(bike, steering, bike.front)
+		bike.display = Geo.sign_text(bike.front, "0", screen + Vector3(0, 0.0065, 0.0055), 0.04, ICE * 1.6)
+		bike.display.rotation_degrees.x = -50
+		bike.extras.append(bike.display)
+	if motor >= 5:
+		for wheel in bike.wheels:
+			var rim := Geo.new()
+			rim.ring(Geo.material(ICE, 0.4, 0.0, 3.0), Bicycle.WHEEL_RADIUS - 0.06, 0.006, Vector3.ZERO, Vector3(0, 0, 90))
+			_add(bike, rim, wheel)
+		_pool(bike, Vector2(1.3, 2.4), 0.0)
+	_add(bike, body, bike.body)
+
+
+## Schein auf dem Boden statt eines echten Lichts: kostet fast nichts.
+static func _pool(vehicle: Vehicle, size: Vector2, z: float) -> void:
 	var pool := MeshInstance3D.new()
 	var quad := PlaneMesh.new()
-	quad.size = Vector2(2.3, 3.0) if heavy else Vector2(1.9, 2.3)
+	quad.size = size
 	quad.material = _glow()
 	pool.mesh = quad
-	pool.position = Vector3(0, 0.02, 0.2 if heavy else -0.35)
+	pool.position = Vector3(0, 0.02, z)
 	pool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	vehicle.add_child(pool)
 	vehicle.extras.append(pool)

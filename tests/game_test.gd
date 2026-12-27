@@ -93,7 +93,8 @@ func test_vehicle_shows_its_upgrades() -> void:
 	await _start()
 	var lift := _vehicle("Gabelstapler")
 	var jack := _vehicle("BT")
-	check(lift.extras.is_empty() and jack.extras.is_empty(), "Schon ohne Ausbau verziert")
+	var bike: Bicycle = _vehicle("Fahrrad")
+	check(lift.extras.is_empty() and jack.extras.is_empty() and bike.extras.is_empty(), "Schon ohne Ausbau verziert")
 	var said: Array[String] = []
 	_game.message.connect(func(text: String) -> void: said.append(text))
 	_game.progress.level = 10
@@ -102,13 +103,17 @@ func test_vehicle_shows_its_upgrades() -> void:
 		check(_game.buy_upgrade(&"antrieb") and _game.buy_upgrade(&"hydraulik"), "Kauf %d abgelehnt" % i)
 	check(said.size() == Tuning.STEPS.size(), "%d Meldungen statt %d" % [said.size(), Tuning.STEPS.size()])
 	await _frames(3)
-	for vehicle: Vehicle in [lift, jack]:
-		check(vehicle.tuned == Vector2i(6, 6) and vehicle.extras.size() >= 3, "%s zeigt nichts" % vehicle.title)
+	for vehicle: Vehicle in [lift, jack, bike]:
+		check(vehicle.tuned == Vector2i(6, 0 if vehicle == bike else 6) and vehicle.extras.size() >= 3, "%s zeigt nichts" % vehicle.title)
 		check(vehicle.find_children("Tuning*", "", true, false).size() <= vehicle.extras.size(), "%s: Alte Teile bleiben hängen" % vehicle.title)
 		# Nichts davon schleift am Boden oder steht über das Fahrzeug hinaus.
-		for part: MeshInstance3D in vehicle.extras:
+		for part: GeometryInstance3D in vehicle.extras:
 			var box := vehicle.global_transform.affine_inverse() * part.global_transform * part.get_aabb()
 			check(box.position.y > 0.01 and box.end.y < 2.0 and absf(box.position.x) < 1.2, "%s: Teil sitzt falsch: %s" % [vehicle.title, box])
+	bike.speed = 5.0
+	bike._animate(0.016)
+	check(bike.display.text == "18", "Tacho zeigt %s" % bike.display.text)
+	bike.speed = 0.0
 	# Auch ein neu gekauftes Fahrzeug kommt gleich so.
 	var fresh := _game.add_vehicle(PalletJack.new(), Vector3(15, 0, 6), 0.0)
 	check(fresh.tuned == Vector2i(6, 6), "Neuer BT kommt ohne Ausbauten")
