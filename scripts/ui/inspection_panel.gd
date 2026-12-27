@@ -9,6 +9,7 @@ signal menu_changed
 
 const WIDTH := 368.0
 const ROW := 46.0
+const DESK_WIDTH := 700.0
 const GOOD := Color(0.45, 0.93, 0.55)
 const LESSONS: Array[String] = [
 	"Vergleich Papier und Palette. Stimmt alles, gibt F die Lieferung frei.",
@@ -24,6 +25,8 @@ var _clock: Label
 var _points: Label
 var _count: Label
 var _streak: Label
+var _express: Label
+var _tempo: ProgressBar
 var _supplier: Label
 var _row_box: VBoxContainer
 ## Zeile -> {panel, key, mark, values: [[Quelle, Wert], [Quelle, Wert]]}
@@ -104,7 +107,8 @@ func help_lines() -> Array:
 
 
 func _process(_delta: float) -> void:
-	if not _waiting_report.is_empty() and is_visible_in_tree() and _open == &"":
+	# Der Bericht wartet, bis man zu Fuß und ohne anderes Menü dasteht.
+	if not _waiting_report.is_empty() and is_visible_in_tree() and _open == &"" and _game.player.vehicle == null:
 		_show_report(_waiting_report)
 		_waiting_report = {}
 	var busy := _bay.is_on_shift()
@@ -123,6 +127,7 @@ func _process(_delta: float) -> void:
 	_points.text = "%s P" % Ui.number(shift.points)
 	_count.text = "LIEFERUNG %d" % (shift.checked + int(_result.is_empty()))
 	_streak.text = "Serie ×%d" % shift.streak if shift.streak > 1 else ""
+	_tempo.value = Inspection.tempo(shift.clock, shift.rank) if _bay.state == InspectionBay.State.CHECKING else 0.0
 
 
 func _input(event: InputEvent) -> void:
@@ -144,7 +149,7 @@ func open_desk() -> void:
 		return
 	var career := _bay.career
 	var rank := _bay.rank()
-	var column := _fresh_window(&"desk")
+	var column := _fresh_window(&"desk", DESK_WIDTH)
 	var head := Ui.row(column, 12)
 	var badge := Glyph.new(&"stufe", 46)
 	badge.text = str(rank)
@@ -170,10 +175,25 @@ func open_desk() -> void:
 		title.text = ("NEU  " if rule[2] else "") + rule[0]
 		title.custom_minimum_size.x = 150
 		title.size_flags_vertical = SIZE_SHRINK_BEGIN
-		_wrapped(line, rule[1], 370, Ui.SMALL, Ui.MUTED)
-	Ui.caption(column, "So geht's")
-	_wrapped(column, "Zeilen mit ihrer Nummer anstreichen, schlechte Kisten ansehen und mit E sperren. Dann stempeln: "
-			+ "F gibt frei, R reklamiert. Jedes richtige Urteil zählt, schnelle und Serien zählen mehr.", 528, Ui.SMALL, Ui.MUTED)
+		_wrapped(line, rule[1], DESK_WIDTH - 158, Ui.SMALL, Ui.MUTED)
+	if rank >= Inspection.SCANNER_RANK:
+		Ui.caption(column, "Asservatenkammer · %d von %d" % [career.loot.size(), Inspection.LOOT.size()])
+		var shelf := GridContainer.new()
+		shelf.columns = 6
+		shelf.add_theme_constant_override("h_separation", 6)
+		shelf.add_theme_constant_override("v_separation", 6)
+		column.add_child(shelf)
+		for item: String in Inspection.LOOT:
+			var found := item in career.loot
+			var chip := Ui.panel(shelf, Ui.box(Color(Ui.ACCENT, 0.16) if found else Ui.RAISED, Ui.RADIUS_SMALL, 5, Ui.ACCENT if found else Ui.EDGE))
+			chip.custom_minimum_size.x = (DESK_WIDTH - 30) / 6.0
+			var name_tag := Ui.label(chip, Ui.TINY, Ui.TEXT if found else Ui.FAINT, Ui.BOLD)
+			name_tag.text = item.trim_prefix("ein ") if found else "?"
+			name_tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if career.shifts < 2:
+		Ui.caption(column, "So geht's")
+		_wrapped(column, "Zeilen mit ihrer Nummer anstreichen, schlechte Kisten ansehen und mit E sperren. Dann stempeln: "
+				+ "F gibt frei, R reklamiert. Jedes richtige Urteil zählt, schnelle und Serien zählen mehr.", DESK_WIDTH, Ui.SMALL, Ui.MUTED)
 	if _bay.is_on_shift():
 		_add_buttons(column, "Schicht beenden", _bay.end_shift, "Weiterprüfen")
 	else:
@@ -233,7 +253,7 @@ func _close() -> void:
 
 
 ## Leert das Fenster und öffnet es unter diesem Namen. Antwort: die Spalte für den Inhalt.
-func _fresh_window(id: StringName) -> VBoxContainer:
+func _fresh_window(id: StringName, width := 528.0) -> VBoxContainer:
 	for child in _window.get_children():
 		_window.remove_child(child)
 		child.queue_free()
@@ -242,7 +262,7 @@ func _fresh_window(id: StringName) -> VBoxContainer:
 	_window.visible = true
 	menu_changed.emit()
 	var column := Ui.column(_window, 12)
-	column.custom_minimum_size.x = 528
+	column.custom_minimum_size.x = width
 	return column
 
 
@@ -316,6 +336,10 @@ func _on_arrived(delivery: Delivery) -> void:
 			var shown: Array = _rows[id].values[i]
 			(shown[0] as Label).text = (wanted[i][0] as String).to_upper() if i < wanted.size() else ""
 			(shown[1] as Label).text = wanted[i][1] if i < wanted.size() else ""
+	_express.visible = delivery.express
+	_tempo.add_theme_stylebox_override("fill", Ui.box(Ui.BAD if delivery.express else Ui.ACCENT, 2))
+	if delivery.express:
+		_sounds.play(&"alarm")
 	_slip_title.text = Goods.title(delivery.main_good())
 	_slip_lines.text = CheckedPallet.slip_text(delivery)
 	_refresh_rows()
@@ -393,6 +417,8 @@ func _on_judged(result: Dictionary, gained: int) -> void:
 	if result.correct:
 		if result.found > 0:
 			lines.append("%s gefunden" % ("1 Fehler" if result.found == 1 else "%d Fehler" % result.found))
+		if result.get("express", false):
+			lines.append("Eilsendung: Tempo zählt dreifach")
 		if _bay.shift and _bay.shift.streak > 1:
 			lines.append("Serie ×%d" % _bay.shift.streak)
 	_verdict_title.text = "%s   %s%d P" % ["Richtig geprüft" if result.correct else "Daneben",
@@ -418,6 +444,9 @@ func _add_row(id: StringName, number: int) -> void:
 	panel.mouse_filter = MOUSE_FILTER_IGNORE
 	var line := Ui.row(panel, 8)
 	var key := Ui.key(line, str(number), Ui.SMALL)
+	# Die Nummer der Zeile, keine Taste: Auf dem Gamepad bleibt sie eine Zahl.
+	key.remove_from_group("keycaps")
+	key.text = str(number)
 	var title := Ui.label(line, Ui.BODY, Ui.TEXT, Ui.BOLD)
 	title.text = Inspection.CHECKS[id].title
 	title.custom_minimum_size.x = 84
@@ -454,10 +483,21 @@ func _build_side() -> void:
 	_points.custom_minimum_size.x = 110
 	var below := Ui.row(watch, 10)
 	_count = Ui.caption(below, "")
+	_express = Ui.caption(below, "· Eilt · Tempo ×%d" % Inspection.EXPRESS_SPEED, Ui.BAD)
+	_express.visible = false
 	Ui.spring(below)
 	_streak = Ui.label(below, Ui.SMALL, Ui.ACCENT, Ui.BOLD)
 	_streak.custom_minimum_size.x = 80
 	_streak.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	# Schmilzt, solange man prüft: Was beim Stempeln noch übrig ist, gibt es als Tempo-Bonus.
+	_tempo = ProgressBar.new()
+	_tempo.show_percentage = false
+	_tempo.custom_minimum_size.y = 4
+	_tempo.max_value = 1.0
+	_tempo.mouse_filter = MOUSE_FILTER_IGNORE
+	_tempo.add_theme_stylebox_override("background", Ui.box(Ui.RAISED, 2))
+	_tempo.add_theme_stylebox_override("fill", Ui.box(Ui.ACCENT, 2))
+	watch.add_child(_tempo)
 
 	var sheet := Ui.column(Ui.panel(_side), 6)
 	var head := Ui.row(sheet, 8)

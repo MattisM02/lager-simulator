@@ -50,8 +50,16 @@ const ORIGINS := {
 }
 const SUPPLIERS: Array[String] = ["Obsthof Sander", "Fruchtkontor Nord", "Hansen & Söhne", "Grünland eG",
 		"Sonnenhang", "Mertens Frischdienst", "Vita Verde", "Alte Mühle Obst", "Kiepenkerl Frucht", "Bio-Hof Lindner"]
-const LOOT: Array[String] = ["Goldbarren", "Zigarettenstangen", "Feuerwerk", "Gartenzwerge", "Uhren", "Parfüm",
+const LOOT: Array[String] = ["Goldbarren", "Zigaretten", "Feuerwerk", "Gartenzwerge", "Uhren", "Parfüm",
 		"Kaviar", "Spielkonsolen", "Trüffel", "Münzen", "Schnaps", "ein Leguan"]
+
+## Besonderheiten ohne eigene Zeile im Protokoll.
+const NOTES := {
+	&"eilt": {"title": "Eilsendung", "rank": 2, "rule": "Steht EILT über dem Protokoll, zählt das Tempo dreifach."},
+}
+const EXPRESS_RANK := 2
+const EXPRESS_CHANCE := 0.16
+const EXPRESS_SPEED := 3
 
 ## Punkte: ein richtiges Urteil, jeder gefundene Fehler, jeder übersehene oder erfundene.
 const RIGHT := 100
@@ -88,7 +96,7 @@ static func rows(rank: int) -> Array[StringName]:
 ## Was mit diesem Rang neu dazukommt, als Regeltexte.
 static func news(rank: int) -> PackedStringArray:
 	var result: PackedStringArray = []
-	for table: Dictionary in [CHECKS, CRATE_CHECKS]:
+	for table: Dictionary in [CHECKS, CRATE_CHECKS, NOTES]:
 		for id: StringName in table:
 			if int(table[id].rank) == rank:
 				result.append("%s: %s" % [table[id].title, table[id].rule])
@@ -98,7 +106,7 @@ static func news(rank: int) -> PackedStringArray:
 ## Alle Regeln, die für diesen Rang gelten: [[Titel, Text, neu]].
 static func rules(rank: int) -> Array:
 	var result := []
-	for table: Dictionary in [CHECKS, CRATE_CHECKS]:
+	for table: Dictionary in [CHECKS, CRATE_CHECKS, NOTES]:
 		for id: StringName in table:
 			if rank >= int(table[id].rank):
 				result.append([table[id].title, table[id].rule, int(table[id].rank) == rank and rank > 1])
@@ -180,13 +188,18 @@ static func par_time(rank: int) -> float:
 	return 16.0 + 5.0 * rows(rank).size() + (8.0 if rank >= SCANNER_RANK else 0.0)
 
 
+## Wie viel vom Tempo-Bonus nach so vielen Sekunden noch übrig ist: 1 bis 0.
+static func tempo(seconds: float, rank: int) -> float:
+	var par := par_time(rank)
+	return clampf((par - seconds) / (par * 0.6), 0.0, 1.0)
+
+
 ## Punkte für ein Urteil nach so vielen Sekunden, mit so vielen richtigen davor.
-static func points(result: Dictionary, seconds: float, rank: int, streak: int) -> int:
+static func points(result: Dictionary, seconds: float, rank: int, streak: int, express := false) -> int:
 	if not result.correct:
 		return FOUND * int(result.found) / 2 - ERROR * int(result.errors)
-	var par := par_time(rank)
-	var fast := clampf((par - seconds) / (par * 0.6), 0.0, 1.0)
-	return roundi((RIGHT + FOUND * int(result.found) + SPEED * fast) * (1.0 + STREAK * mini(streak, MAX_STREAK)))
+	var speed := SPEED * (EXPRESS_SPEED if express else 1) * tempo(seconds, rank)
+	return roundi((RIGHT + FOUND * int(result.found) + speed) * (1.0 + STREAK * mini(streak, MAX_STREAK)))
 
 
 ## Sagt in einem Satz, was an einer Zeile nicht stimmt. Für die Auflösung nach dem Stempel.
@@ -314,6 +327,7 @@ static func generate(rng: RandomNumberGenerator, rank: int, number: int, day: in
 	delivery.temperature = snappedf(rng.randf_range(allowed.x + 0.3, allowed.y - 0.3), 0.1)
 	if &"kuehlung" in chosen:
 		delivery.temperature = snappedf(allowed.y + rng.randf_range(0.6, 6.0), 0.1)
+	delivery.express = forced == null and rank >= EXPRESS_RANK and rng.randf() < EXPRESS_CHANCE
 	return delivery
 
 

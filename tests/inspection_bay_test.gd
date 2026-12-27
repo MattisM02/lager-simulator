@@ -90,7 +90,14 @@ func test_first_shift_from_desk_to_report() -> void:
 func test_protocol_grows_with_rank_and_fits() -> void:
 	await _start()
 	_game.career.points = int(Inspection.RANKS.back().points)
-	_bay.start_shift()
+	_game.career.loot.assign([Inspection.LOOT[1], Inspection.LOOT[11]])
+	# Das Pult des Meisters: alle Regeln und die Asservatenkammer passen ins Fenster.
+	_tap(KEY_E)
+	await _frames(3)
+	check(_panel.is_open() and get_tree().root.get_visible_rect().encloses(_panel._window.get_global_rect()),
+			"Pultfenster ragt aus dem Bild: %s" % _panel._window.get_global_rect())
+	_check_fits(_panel)
+	_tap(KEY_ENTER)
 	await _arrival()
 	check(_panel._rows.size() == Inspection.ROWS.size(), "Der Meister hat %d Zeilen" % _panel._rows.size())
 	var place: Rect2 = _panel._rows[&"ware"].panel.get_global_rect()
@@ -128,6 +135,31 @@ func test_scanner_finds_contraband() -> void:
 	_tap(KEY_R)
 	await _frames(2)
 	check(_bay.shift.right == 1 and _game.career.loot == [_bay.delivery.loot], "Fund zählt nicht: %s" % [_game.career.loot])
+
+
+## Eine Eilsendung meldet sich an und zahlt für ein schnelles Urteil mehr.
+func test_express_delivery_rewards_a_quick_stamp() -> void:
+	await _start()
+	_game.career.points = int(Inspection.RANKS[1].points)
+	_game.career.shifts = 2
+	var hurried := Inspection.generate(_bay.rng, 2, 1, 60, [])
+	hurried.express = true
+	_bay.next_delivery = hurried
+	_bay.start_shift()
+	await _arrival()
+	check(_bay.delivery == hurried and _panel._express.visible, "Eilsendung wird nicht angesagt")
+	check(_panel._tempo.value == 1.0, "Tempo-Balken beginnt bei %.2f" % _panel._tempo.value)
+	_check_fits(_panel)
+	_bay.shift.clock = Inspection.par_time(2) * 0.7
+	await _frames(2)
+	check(_panel._tempo.value > 0.2 and _panel._tempo.value < 0.8, "Tempo-Balken schmilzt nicht: %.2f" % _panel._tempo.value)
+	_bay.shift.clock = 1.0
+	_tap(KEY_F)
+	await _frames(2)
+	check(_bay.shift.points > Inspection.RIGHT + Inspection.SPEED, "Eilsendung brachte nur %d Punkte" % _bay.shift.points)
+	check(_panel._verdict_lines.text.contains("Eilsendung"), "Urteil erwähnt die Eilsendung nicht")
+	await _arrival()
+	check(not _bay.delivery.express or _panel._express.visible, "Anzeige passt nicht zur nächsten Lieferung")
 
 
 ## Wer danebenliegt, sieht, was er übersehen hat, und verliert die Serie.

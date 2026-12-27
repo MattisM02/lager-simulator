@@ -39,6 +39,8 @@ var weight := 0
 var temperature := 0.0
 ## Was der Lieferung absichtlich mitgegeben wurde; nur zum Nachsehen, geurteilt wird nach dem Stand.
 var anomalies: Array[StringName] = []
+## Eilsendung: Der Kunde wartet schon, Tempo zählt mehrfach.
+var express := false
 
 
 ## Die Ware, aus der die Palette überwiegend besteht. Bei Gleichstand die untere.

@@ -68,7 +68,7 @@ func test_rank_decides_what_counts() -> void:
 	for rank in range(1, Inspection.RANKS.size() + 1):
 		seen += Inspection.news(rank).size()
 		check(rank == 1 or Inspection.rank_for(int(Inspection.RANKS[rank - 1].points)) == rank, "Rang %d passt nicht zu seinen Punkten" % rank)
-	check(seen == Inspection.CHECKS.size() + Inspection.CRATE_CHECKS.size(), "Nicht jede Regel wird einmal angekündigt")
+	check(seen == Inspection.CHECKS.size() + Inspection.CRATE_CHECKS.size() + Inspection.NOTES.size(), "Nicht jede Regel wird einmal angekündigt")
 
 
 func test_judgement_counts_found_missed_and_invented() -> void:
@@ -99,6 +99,23 @@ func test_points_reward_speed_finds_and_streaks() -> void:
 	check(Inspection.points(right, 999.0, 3, 5) == 150 and Inspection.points(right, 999.0, 3, 99) == 200, "Serie verdoppelt höchstens")
 	check(Inspection.points({"correct": false, "found": 0, "errors": 2}, 1.0, 3, 9) == -2 * Inspection.ERROR, "Fehler kosten")
 	check(Inspection.par_time(6) > Inspection.par_time(1), "Mehr Zeilen brauchen mehr Zeit")
+
+
+func test_express_deliveries_pay_for_speed() -> void:
+	var right := {"correct": true, "found": 0, "errors": 0}
+	check(Inspection.tempo(0.0, 3) == 1.0 and Inspection.tempo(Inspection.par_time(3), 3) == 0.0, "Tempo läuft nicht von 1 nach 0")
+	check(Inspection.points(right, 1.0, 3, 0, true) == Inspection.RIGHT + Inspection.SPEED * Inspection.EXPRESS_SPEED, "Eilsendung zählt Tempo nicht dreifach")
+	check(Inspection.points(right, 999.0, 3, 0, true) == Inspection.RIGHT, "Langsame Eilsendung bringt mehr als eine gewöhnliche")
+	var rng := _rng(5)
+	var hurried := 0
+	for i in 400:
+		check(not Inspection.generate(rng, 1, i, 60).express, "Eilsendung schon im ersten Rang")
+		hurried += int(Inspection.generate(rng, 4, i, 60).express)
+		check(not Inspection.generate(rng, 4, i, 60, [&"faul"]).express, "Lehrlieferung eilt")
+	check(hurried > 30 and hurried < 110, "%d von 400 eilen" % hurried)
+	var told := Inspection.rules(2).filter(func(rule: Array) -> bool: return rule[0] == "Eilsendung")
+	check(told.size() == 1 and told[0][2] and Inspection.rules(1).all(func(rule: Array) -> bool: return rule[0] != "Eilsendung"),
+			"Dienstanweisung nennt die Eilsendung nicht ab Rang 2")
 
 
 func test_shift_keeps_score_and_never_goes_below_zero() -> void:

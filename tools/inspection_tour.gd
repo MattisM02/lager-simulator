@@ -33,6 +33,8 @@ func _run() -> void:
 	_game.career.shifts = 3
 	_game.career.best_points = 870
 	_game.career.best_streak = 4
+	if rank >= Inspection.SCANNER_RANK:
+		_game.career.loot.assign(["Goldbarren", "ein Leguan", "Trüffel", "Spielkonsolen"])
 	await _wait(1.5)
 
 	await _view(Vector3(-6.0, 0, -8.6), 0.05, -0.12, "01_pruefplatz")
@@ -66,7 +68,10 @@ func _run() -> void:
 	await _wait(0.5)
 	await _view(Vector3(-4.6, 0, -12.2), 0.75, -0.28, "07_urteil", 0.3)
 	await _arrival()
-	await _view(Vector3(-8.0, 0, -12.6), -0.75, -0.3, "08_fehlmenge")
+	_bay.delivery.express = true
+	_panel._on_arrived(_bay.delivery)
+	_bay.shift.clock = Inspection.par_time(rank) * 0.6
+	await _view(Vector3(-8.0, 0, -12.6), -0.75, -0.3, "08_fehlmenge_eilt")
 	_bay.toggle_flag(&"menge")
 	if rank >= 2:
 		_bay.toggle_flag(&"gewicht")

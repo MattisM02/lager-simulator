@@ -164,6 +164,8 @@ func end_shift() -> void:
 	var summary := career.add(ended)
 	summary.shift = ended
 	summary.pay = _game.pay_inspection(ended.pay(), SPOT) if ended.points > 0 else 0
+	if summary.rank > summary.rank_before or ended.stars() == Shift.STARS.size():
+		Confetti.rain(_game, SPOT + Vector3.UP * 4.5, 3.0, 90)
 	_light(Color(0.25, 0.9, 0.4))
 	Noises.play(self, &"horn", HATCH + Vector3.UP * 2.0, -14.0, 1.5)
 	shift_ended.emit(summary)
@@ -203,6 +205,7 @@ func stamp(release: bool) -> bool:
 		return false
 	var result := Inspection.judge(delivery, shift.rank, flags, pallet.marks)
 	result.seconds = shift.clock
+	result.express = delivery.express
 	var gained := shift.settle(result)
 	for index: int in result.missed_crates:
 		pallet.lit(index, Color(1.0, 0.2, 0.15, 0.4))

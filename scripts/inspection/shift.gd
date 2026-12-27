@@ -46,7 +46,7 @@ func is_over() -> bool:
 
 ## Verbucht ein Urteil und gibt die Punkte dafür zurück. Insgesamt fällt man nie unter null.
 func settle(result: Dictionary) -> int:
-	var gained := Inspection.points(result, clock, rank, streak)
+	var gained := Inspection.points(result, clock, rank, streak, bool(result.get("express", false)))
 	gained = maxi(gained, -points)
 	points += gained
 	checked += 1
