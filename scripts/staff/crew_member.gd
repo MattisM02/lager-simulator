@@ -20,7 +20,9 @@ var _home := PackedVector3Array()
 var _turn := 0.0
 var _avatar := Avatar.new()
 var _hands: Array[MeshInstance3D] = []
-var _tag: Label3D
+## Wohin man in der Pause schaut.
+var rest_look := Vector3.INF
+var tag: Label3D
 
 
 func _ready() -> void:
@@ -34,13 +36,7 @@ func _ready() -> void:
 		crate.visible = false
 		add_child(crate)
 		_hands.append(crate)
-	_tag = Geo.sign_text(self, nickname, Vector3(0, 2.35, 0), 0.42, Color.WHITE)
-	_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_tag.no_depth_test = true
-	_tag.outline_size = 30
-	_tag.outline_modulate = Color(0.05, 0.3, 0.16)
-	_tag.render_priority = 4
-	_tag.outline_render_priority = 3
+	tag = make_tag(self, Vector3(0, 2.35, 0))
 
 
 ## stops: [[Ort, Blickpunkt, Kisten danach in der Hand, Ware, Kisten danach auf der Palette], …]
@@ -118,6 +114,8 @@ func work(delta: float, seconds: float) -> void:
 	var speed := step.length() / maxf(delta, 0.001)
 	if speed > 0.2:
 		_turn = atan2(-step.x, -step.z)
+	elif is_resting() and rest_look.is_finite():
+		_turn = atan2(position.x - rest_look.x, position.z - rest_look.z)
 	elif target != null:
 		_turn = atan2(position.x - target.x, position.z - target.z)
 	rotation.y = lerp_angle(rotation.y, _turn, 1.0 - exp(-9.0 * delta))
@@ -128,9 +126,20 @@ func work(delta: float, seconds: float) -> void:
 	_avatar.update(null, minf(speed, 5.0), held > 0, 0.0, false)
 
 
+static func make_tag(parent: Node, at: Vector3) -> Label3D:
+	var label := Geo.sign_text(parent, "", at, 0.42, Color.WHITE)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.outline_size = 30
+	label.outline_modulate = Color(0.01, 0.05, 0.03)
+	label.render_priority = 4
+	label.outline_render_priority = 3
+	return label
+
+
 ## Name und Tätigkeit, nur von oben zu sehen: 0 = aus.
 func show_tag(amount: float) -> void:
-	_tag.visible = amount > 0.01
-	if _tag.visible:
-		_tag.transparency = 1.0 - amount
-		_tag.text = "%s\n#%d · %d %%" % [nickname, order.number, roundi(order.work * 100.0)] if order else "%s\nPause" % nickname
+	tag.visible = amount > 0.01 and not is_resting()
+	if tag.visible:
+		tag.transparency = 1.0 - amount
+		tag.text = "%s\n#%d · %d %%" % [nickname, order.number, roundi(order.work * 100.0)] if order else "%s\ngeht in Pause" % nickname

@@ -1075,6 +1075,42 @@ func test_whole_upgrade_wall_fills_when_someone_looks() -> void:
 		check(wide < UpgradeWall.WIDTH and (text.text == "AUSBAUTEN" or wide < 0.66), "%s ist zu breit: %.2f m" % [text.text, wide])
 
 
+func test_plan_staff_tags_do_not_overlap() -> void:
+	await _start()
+	var crew: Crew = _game.get_children().filter(func(node: Node) -> bool: return node is Crew)[0]
+	_game.progress.owned[&"personal"] = 8
+	_player.global_position = Vector3(-15, 0, -5)
+	_tap(KEY_TAB)
+	await physics_frames(90)
+	check(crew._break_tag.visible and crew._break_tag.text.begins_with("Pause: "), "kein Schild für die Pause")
+	# Alle dicht beieinander: Auch dann muss jedes Schild lesbar sein.
+	var tags: Array[Label3D] = [crew._break_tag]
+	for i in crew.members().size():
+		var member := crew.members()[i]
+		member.order = _game.orders[0]
+		member.position = Vector3(-14.0 + i * 0.3, 0, -5)
+		member.tag.show()
+		member.tag.text = "%s\n#1 · 50 %%" % member.nickname
+		tags.append(member.tag)
+	crew.set_process(false)
+	for i in 120:
+		crew._spread_tags(1.0 / 60.0)
+	var camera := _player.rig.camera
+	var rects: Array[Rect2] = []
+	for tag in tags:
+		if not tag.visible:
+			continue
+		var depth := -(camera.global_transform.affine_inverse() * tag.global_position).z
+		var px := camera.get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(camera.fov) / 2.0) * depth)
+		var size := Crew.tag_size(tag) * px
+		var middle := camera.unproject_position(tag.global_position) - Vector2(0, tag.offset.y * tag.pixel_size * px)
+		var rect := Rect2(middle - size / 2, size).grow(-1.0)
+		for other in rects:
+			check(not rect.intersects(other), "%s überlappt ein anderes Schild" % tag.text)
+		rects.append(rect)
+	check(rects.size() >= 8, "nur %d Schilder" % rects.size())
+
+
 func test_plan_vehicle_comes_in_a_crate() -> void:
 	await _start()
 	var planner: Planner = _game.get_node("Planner")

@@ -14,12 +14,13 @@ const LOOKS := [
 	[Color(1.0, 0.33, 0.05), Color(0.25, 0.2, 0.13), Color(0.1, 0.5, 0.2), Color(1.0, 1.0, 1.0), 1.01, "f101", "f170"],
 	[Color(0.72, 0.95, 0.08), Color(0.05, 0.2, 0.5), Color(0.1, 0.3, 0.75), Color(1.0, 1.0, 1.0), 1.02, "m108", "m102"],
 ]
-## Pausenplatz an der Westwand neben der Ladestation.
-const BREAK := Vector3(-21.5, 0, -6.5)
+## Stehtische der Pausenecke an der Westwand neben der Ladestation, je vier Leute.
+const TABLES: Array[Vector3] = [Vector3(-21.0, 0, -6.4), Vector3(-21.0, 0, -4.1)]
 
 var _members: Array[CrewMember] = []
 var _grid := WalkGrid.new()
 var _layout := []
+var _break_tag: Label3D
 ## Dateien, die gerade im Hintergrund laden, und die fertigen: Sonst ruckelt es beim Einstellen.
 var _loading: Array[String] = []
 var _loaded: Array[Resource] = []
@@ -29,6 +30,8 @@ var _loaded: Array[Resource] = []
 
 func _ready() -> void:
 	add_child(_grid)
+	_break_tag = CrewMember.make_tag(self, (TABLES[0] + TABLES[1]) / 2 + Vector3(0, 2.6, 0))
+	_break_tag.hide()
 	for i in LOOKS.size():
 		for file in Avatar.files(outfit(i)):
 			if file not in _loading and ResourceLoader.load_threaded_request(file) == OK:
@@ -58,6 +61,7 @@ func _process(delta: float) -> void:
 		fresh.outfit = outfit(_members.size())
 		fresh.scale = Vector3.ONE * LOOKS[_members.size() % LOOKS.size()][4]
 		fresh.position = _break_spot(_members.size())
+		fresh.rest_look = _table_of(_members.size())
 		add_child(fresh)
 		_members.append(fresh)
 	var seconds := _game.progress.work_time()
@@ -74,6 +78,8 @@ func _process(delta: float) -> void:
 				member.rest(_grid.path(member.position, _break_spot(i)))
 		member.work(delta, seconds)
 		member.show_tag(height)
+	_show_break(height)
+	_spread_tags(delta)
 
 
 ## Stellt die leere Palette für einen Auftrag an die Rampe.
@@ -167,4 +173,52 @@ func _beside(pallet: Pallet, aside: Vector3) -> Vector3:
 
 
 func _break_spot(index: int) -> Vector3:
-	return BREAK + Vector3(index / 4 * 1.1, 0, index % 4 * 1.1)
+	return _table_of(index) + Vector3(0, 0, 0.9).rotated(Vector3.UP, (index % 4 + 0.5) * PI / 2)
+
+
+static func _table_of(index: int) -> Vector3:
+	return TABLES[index / 4 % TABLES.size()]
+
+
+## Ein gemeinsames Schild für alle in der Pause, statt acht übereinander.
+func _show_break(amount: float) -> void:
+	var resting := _members.filter(func(member: CrewMember) -> bool: return member.is_resting()).size()
+	_break_tag.visible = amount > 0.01 and resting > 0
+	_break_tag.transparency = 1.0 - amount
+	_break_tag.text = "Pause: %d" % resting
+
+
+## Größe des Texts in Metern. get_aabb() taugt nicht: Es enthält bei mitdrehenden Schildern die Verschiebung.
+static func tag_size(tag: Label3D) -> Vector2:
+	var font := tag.font if tag.font else ThemeDB.get_project_theme().default_font if ThemeDB.get_project_theme() else ThemeDB.fallback_font
+	return font.get_multiline_string_size(tag.text, HORIZONTAL_ALIGNMENT_CENTER, -1, tag.font_size) * tag.pixel_size
+
+
+## Schilder, die sich im Bild überdecken, rücken nach oben, bis alle lesbar sind.
+func _spread_tags(delta: float) -> void:
+	var camera := _game.player.rig.camera
+	var tags: Array[Label3D] = [_break_tag]
+	for member in _members:
+		tags.append(member.tag)
+	var shown := []
+	for tag in tags:
+		if tag.visible and not camera.is_position_behind(tag.global_position):
+			var depth := -(camera.global_transform.affine_inverse() * tag.global_position).z
+			var scale_px := camera.get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(camera.fov) / 2.0) * depth)
+			# Auch von ganz oben noch lesbar: nie kleiner als ein Fünfundvierzigstel der Bildhöhe.
+			tag.pixel_size = maxf(0.42, camera.get_viewport().get_visible_rect().size.y / 45.0 / scale_px) / tag.font_size
+			shown.append({"tag": tag, "at": camera.unproject_position(tag.global_position), "size": tag_size(tag) * scale_px,
+					"scale": scale_px})
+	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.at.y > b.at.y)
+	var placed: Array[Rect2] = []
+	for item: Dictionary in shown:
+		var size: Vector2 = item.size
+		var rect := Rect2(item.at - size / 2, size)
+		# Die schon gesetzten liegen von unten nach oben, ein Durchgang reicht je Stapel.
+		for round in placed.size():
+			for other in placed:
+				if rect.intersects(other):
+					rect.position.y = other.position.y - size.y - 2.0
+		placed.append(rect)
+		var wanted: float = (item.at.y - size.y / 2 - rect.position.y) / item.scale / item.tag.pixel_size
+		item.tag.offset.y = lerpf(item.tag.offset.y, wanted, 1.0 - exp(-12.0 * delta))

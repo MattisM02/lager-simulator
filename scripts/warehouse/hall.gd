@@ -52,6 +52,7 @@ func _ready() -> void:
 	_outdoor(_content)
 	_build_charging()
 	_build_fixed_props()
+	_build_break_corner()
 	_fixed_fading = _fading.duplicate()
 	_content = null
 	rebuild()
@@ -1018,6 +1019,41 @@ func _film_heap(geo: Geo, at: Vector3, size: Vector2) -> void:
 	film.roughness = 0.16
 	film.metallic_specular = 0.8
 	geo.append(film, tool.commit_to_arrays(), Transform3D(Basis.IDENTITY, at), Basis.IDENTITY)
+
+
+## Pausenecke des Personals: Stehtische mit Bechern und ein Kaffeeautomat.
+func _build_break_corner() -> void:
+	var geo := Geo.new()
+	var steel := Geo.material(Color(0.7, 0.72, 0.75), 0.3, 0.8)
+	var top := Geo.textured("wood", Color(1.0, 0.86, 0.66), 1.3)
+	var dark := Geo.material(Color(0.05, 0.05, 0.06), 0.6)
+	var coffee := Geo.material(Color(0.12, 0.05, 0.02), 0.3)
+	var cups: Array[Color] = [Color(0.93, 0.93, 0.9), Color(0.8, 0.12, 0.08), Color(0.08, 0.25, 0.6), Color(0.95, 0.65, 0.05)]
+	for table: Vector3 in Crew.TABLES:
+		geo.cylinder(dark, 0.26, 0.03, table + Vector3(0, 0.015, 0), Vector3.ZERO, -1.0, 28)
+		geo.cylinder(steel, 0.035, 1.05, table + Vector3(0, 0.54, 0), Vector3.ZERO, -1.0, 16)
+		geo.cylinder(dark, 0.385, 0.02, table + Vector3(0, 1.065, 0), Vector3.ZERO, -1.0, 36)
+		geo.cylinder(top, 0.38, 0.03, table + Vector3(0, 1.09, 0), Vector3.ZERO, -1.0, 36)
+		for i in 4:
+			var at := table + Vector3(0.05, 1.105, 0.26).rotated(Vector3.UP, (i + 0.5) * PI / 2)
+			geo.cylinder(Geo.paint(cups[i]), 0.034, 0.09, at + Vector3(0, 0.045, 0), Vector3.ZERO, 0.04, 16)
+			geo.cylinder(coffee, 0.034, 0.002, at + Vector3(0, 0.0905, 0), Vector3.ZERO, -1.0, 16)
+		_body(Vector3(0.5, 1.1, 0.5), table + Vector3(0, 0.55, 0))
+	# Kaffeeautomat, Front nach Osten
+	var machine := Vector3(WEST + 0.36, 0, -6.2)
+	var red := Geo.paint(Color(0.45, 0.05, 0.04))
+	geo.box(dark, Vector3(0.6, 0.08, 0.7), machine + Vector3(0, 0.04, 0))
+	geo.box(red, Vector3(0.66, 1.75, 0.76), machine + Vector3(0, 0.955, 0), Vector3.ZERO, 0.03)
+	var front := machine + Vector3(0.332, 0, 0)
+	geo.box(Geo.material(Color(1.0, 0.85, 0.6), 0.4, 0.0, 1.1), Vector3(0.006, 0.42, 0.62), front + Vector3(0, 1.52, 0), Vector3.ZERO, 0.002)
+	Geo.sign_text(_content, "KAFFEE", front + Vector3(0.008, 1.52, 0), 0.15, Color(0.25, 0.08, 0.03), 90.0)
+	geo.box(dark, Vector3(0.006, 0.36, 0.3), front + Vector3(0, 0.95, 0.12))
+	geo.cylinder(Geo.paint(cups[0]), 0.03, 0.08, front + Vector3(0.02, 0.83, 0.12), Vector3.ZERO, 0.036, 14)
+	for i in 6:
+		geo.box(steel, Vector3(0.012, 0.035, 0.1), front + Vector3(0, 1.18 - i * 0.065, -0.22), Vector3.ZERO, 0.003)
+	geo.box(Geo.material(Color(0.3, 1.0, 0.5), 0.4, 0.0, 2.0), Vector3(0.008, 0.03, 0.12), front + Vector3(0, 1.24, -0.22))
+	_body(Vector3(0.66, 1.83, 0.76), machine + Vector3(0, 0.915, 0))
+	geo.instance(_content, "BreakCorner").layers = Layers.INDOOR
 
 
 ## Was beim Ausbau stehen bleibt: Werkstattecke, Container, Kartons, Uhr und Kameras.
