@@ -47,7 +47,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	hall.set_open(smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, player.rig.global_position.y))
+	# Auf dem Weg nach oben ist das Dach offen, bevor die Kamera hindurchfährt.
+	var lift := player.rig.lift()
+	hall.set_open(smoothstep(Hall.HEIGHT - lerpf(1.6, 3.6, lift), Hall.HEIGHT + lerpf(2.5, -0.8, lift), player.rig.global_position.y))
+	player.rig.room = hall.floor_rect()
 	_order_timer -= delta
 	if _order_timer <= 0.0:
 		_order_timer = ORDER_INTERVAL

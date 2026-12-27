@@ -11,6 +11,8 @@ const PLAN_NEAR := 0.7
 const PLAN := 0.82
 const WHEEL_STEP := 0.03
 const SMOOTH_TIME := 0.34
+## Der Flug zwischen Boden und Planung darf länger dauern, sonst kippt der Blick zu hastig.
+const FLIGHT_TIME := 0.6
 const PLAN_PITCH := deg_to_rad(-64.0)
 
 var pitch := 0.0
@@ -21,17 +23,26 @@ var zoom_target := 0.0
 var plan_focus := Vector3.ZERO
 var plan_yaw := 0.0
 var distance := 0.0
+## Grundriss der Halle (x/z). Beim Übergang bleibt die Kamera auf ihrer Seite der Wände.
+var room := Rect2()
 
 var _zoom_speed := 0.0
 var _before_plan := 0.0
 var _vehicle_yaw := 0.0
 var _idle := 0.0
+## Abstand, den Hindernisse gerade zulassen.
+var _held := 0.0
 
 @onready var camera: Camera3D = $Camera
 
 
 func is_plan() -> bool:
 	return zoom_target > THIRD_FAR
+
+
+## 0 am Boden, 1 sobald die Kamera klar auf dem Weg nach oben ist.
+func lift() -> float:
+	return smoothstep(THIRD_FAR, 0.56, zoom)
 
 
 func is_first_person() -> bool:
@@ -103,27 +114,40 @@ func follow(eye: Vector3, vehicle: Vehicle, exclude: Array[RID], delta: float) -
 		if _idle > 1.6 and vehicle.speed > 1.0:
 			yaw = lerp_angle(yaw, 0.0, 1.0 - exp(-1.8 * third * delta))
 
-	var angle := Vector3(lerpf(pitch, PLAN_PITCH, plan), lerp_angle(facing, plan_yaw, plan), 0)
+	# Erst kippen, dann wegfahren: So steigt die Kamera, statt weit nach hinten zu fahren.
+	var angle := Vector3(lerpf(pitch, PLAN_PITCH, lift()), lerp_angle(facing, plan_yaw, plan), 0)
 	global_basis = Basis.from_euler(angle)
 	var near := remap(clampf(zoom, 0.0, THIRD_NEAR), 0.0, THIRD_NEAR, 0.0, 2.6)
 	var middle := remap(clampf(zoom, THIRD_NEAR, THIRD_FAR), THIRD_NEAR, THIRD_FAR, 0.0, 5.4)
 	var far := pow(maxf(zoom - THIRD_FAR, 0.0) / (1.0 - THIRD_FAR), 2.0) * 48.0
 	var wanted := near + middle + far
 	var focus := eye.lerp(plan_focus, plan) + global_basis.x * 0.35 * third * (1.0 - plan) * (0.0 if vehicle else 1.0)
-	if plan <= 0.0 and wanted > 0.05:
-		wanted = _free_distance(focus, wanted, exclude)
-		# Hindernis: sofort heran, danach weich zurück.
-		distance = wanted if wanted < distance else lerpf(distance, wanted, 1.0 - exp(-10.0 * delta))
+	if plan < 0.3 and wanted > 0.05:
+		# Hindernis: sofort heran, danach weich zurück. Auf dem Weg nach oben verliert es
+		# nach und nach seine Wirkung, sonst spränge die Kamera hindurch.
+		var free := _free_distance(focus, wanted, exclude)
+		_held = free if free < _held else lerpf(_held, free, 1.0 - exp(-10.0 * delta))
+		distance = lerpf(_held, wanted, smoothstep(0.0, 0.3, plan))
 	else:
 		distance = wanted
-	global_position = focus + global_basis.z * distance
+		_held = wanted
+	var at := focus + global_basis.z * distance
+	if plan > 0.0 and room.has_area():
+		var hold := smoothstep(0.0, 0.1, plan) * (1.0 - smoothstep(5.0, 20.0, at.y))
+		at = at.lerp(_beside_walls(at, eye), hold)
+		# Näher dran heißt steiler: Der Blick folgt nach und nach der Figur.
+		var back := Vector3(sin(angle.y), 0, cos(angle.y))
+		var down := maxf(-atan2(at.y - focus.y, maxf((at - focus).dot(back), 0.01)), -MAX_PITCH)
+		angle.x = lerpf(angle.x, down, smoothstep(0.0, 0.55, plan))
+		global_basis = Basis.from_euler(angle)
+	global_position = at
 	var rush := clampf(absf(vehicle.speed) / 6.4, 0.0, 1.0) * 6.0 if vehicle else 0.0
 	camera.fov = lerpf(lerpf(75.0, 66.0, third) + rush, 50.0, plan)
 
 
 ## Gedämpfte Feder: fährt sanft an und kommt sanft an, egal wie weit der Weg ist.
 func _ease_zoom(delta: float) -> void:
-	var omega := 2.0 / SMOOTH_TIME
+	var omega := 2.0 / (FLIGHT_TIME if is_plan() or zoom > THIRD_FAR else SMOOTH_TIME)
 	var offset := zoom - zoom_target
 	var pull := (_zoom_speed + omega * offset) * delta
 	var decay := exp(-omega * delta)
@@ -139,6 +163,24 @@ func _enter_plan(target: float) -> void:
 	plan_focus = Vector3((get_parent() as Node3D).global_position.x, 0, (get_parent() as Node3D).global_position.z)
 	plan_yaw = snappedf(global_rotation.y, PI / 2)
 	zoom_target = target
+
+
+## Derselbe Ort, aber auf der Seite der Hallenwände, auf der die Figur steht.
+func _beside_walls(at: Vector3, eye: Vector3) -> Vector3:
+	const GAP := 0.4
+	if room.has_point(Vector2(eye.x, eye.z)):
+		at.x = clampf(at.x, room.position.x + GAP, room.end.x - GAP)
+		at.z = clampf(at.z, room.position.y + GAP, room.end.y - GAP)
+		return at
+	if eye.x < room.position.x:
+		at.x = minf(at.x, room.position.x - GAP)
+	elif eye.x > room.end.x:
+		at.x = maxf(at.x, room.end.x + GAP)
+	if eye.z < room.position.y:
+		at.z = minf(at.z, room.position.y - GAP)
+	elif eye.z > room.end.y:
+		at.z = maxf(at.z, room.end.y + GAP)
+	return at
 
 
 func _free_distance(from: Vector3, wanted: float, exclude: Array[RID]) -> float:

@@ -72,6 +72,32 @@ func test_camera_moves_without_a_cut() -> void:
 	check(camera.global_position.distance_to(Vector3(0, 1.65, 4)) < 0.1, "nicht zurück im Kopf: %s" % camera.global_position)
 
 
+## An jeder Wand mit dem Rücken zu ihr hinauf und wieder hinunter, dazu einmal vom Hof aus.
+func test_camera_never_flies_through_walls() -> void:
+	await _start()
+	var camera := get_viewport().get_camera_3d()
+	var room: Rect2 = _game.get_node("Warehouse").floor_rect()
+	for place: Array in [[Vector3(0, 0, 10.5), 0.0], [Vector3(-22.5, 0, 0.5), -PI / 2], [Vector3(22.5, 0, 0.5), PI / 2],
+			[Vector3(5, 0, -16.5), PI], [Vector3(0, 0, -26), 0.0]]:
+		_player.global_position = place[0]
+		_player.reset_physics_interpolation()
+		_player.rig.yaw = place[1]
+		await physics_frames(3)
+		var inside := room.has_point(Vector2(place[0].x, place[0].z))
+		for way in 2:
+			_player.rig.toggle_plan()
+			var last := camera.global_transform
+			for i in 120:
+				await get_tree().process_frame
+				var now := camera.global_transform
+				var at := now.origin
+				if at.y < 5.5:
+					check(room.has_point(Vector2(at.x, at.z)) == inside, "Kamera fliegt bei %s durch die Wand: %s" % [place[0], at])
+				check(at.distance_to(last.origin) < 1.7, "Kamera springt bei %s um %.1f m" % [place[0], at.distance_to(last.origin)])
+				check(now.basis.get_rotation_quaternion().angle_to(last.basis.get_rotation_quaternion()) < 0.2, "Kamera dreht bei %s ruckartig" % place[0])
+				last = now
+
+
 func test_plan_mode_moves_camera_not_player() -> void:
 	await _start()
 	_player.rig.toggle_plan()
