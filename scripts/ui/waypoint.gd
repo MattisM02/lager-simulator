@@ -10,6 +10,9 @@ const NEAR := 2.0
 
 var _sign: PanelContainer
 var _text: Label
+var _dot: Panel
+## Farbe des Ziels: die der gesuchten Ware, sonst die übliche.
+var color := Ui.ACCENT
 var _distance: Label
 var _arrow: Polygon2D
 var _ring := MeshInstance3D.new()
@@ -29,6 +32,12 @@ func _init() -> void:
 	_sign = Ui.panel(self, Ui.glass(7, Color(Ui.ACCENT, 0.55)))
 	_sign.mouse_filter = MOUSE_FILTER_IGNORE
 	var line := Ui.row(_sign, 8)
+	_dot = Panel.new()
+	_dot.custom_minimum_size = Vector2(12, 12)
+	_dot.size_flags_vertical = SIZE_SHRINK_CENTER
+	_dot.mouse_filter = MOUSE_FILTER_IGNORE
+	_dot.hide()
+	line.add_child(_dot)
 	_text = Ui.label(line, Ui.BODY, Ui.TEXT, Ui.BOLD)
 	_distance = Ui.label(line, Ui.SMALL, Ui.ACCENT, Ui.BOLD)
 	_material.shader = load("res://assets/shaders/beacon.gdshader")
@@ -49,12 +58,26 @@ func show_step(next: Dictionary) -> void:
 	if next.is_empty():
 		_step = {}
 		return
+	_paint(next.good)
 	if next.text != _step.get("text", ""):
 		_text.text = next.text
 		_sign.reset_size()
 		if _step.is_empty() or next.at != _step.at:
 			_shown = 0.0
 	_step = next
+
+
+func _paint(good: StringName) -> void:
+	var wanted := Goods.mark(good) if good else Ui.ACCENT
+	if wanted == color and _dot.visible == (good != &""):
+		return
+	color = wanted
+	_dot.visible = good != &""
+	_dot.add_theme_stylebox_override("panel", Ui.box(color, 6))
+	_sign.add_theme_stylebox_override("panel", Ui.glass(7, Color(color, 0.8 if good else 0.55)))
+	_sign.reset_size()
+	_arrow.color = color
+	_material.set_shader_parameter("tint", color)
 
 
 ## avoid: Anzeigen, die das Schild nicht verdecken darf.

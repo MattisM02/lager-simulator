@@ -2,10 +2,10 @@ class_name Goods
 ## Warenkatalog. Preise gelten pro Kiste.
 
 const CATALOG := {
-	&"aepfel": {"name": "Äpfel", "color": Color(0.5, 0.018, 0.025), "ripe": Color(0.66, 0.13, 0.04), "mark": Color(0.78, 0.05, 0.04), "buy": 6, "sell": 14},
-	&"gurken": {"name": "Gurken", "color": Color(0.1, 0.27, 0.06), "ripe": Color(0.3, 0.45, 0.12), "mark": Color(0.1, 0.5, 0.1), "buy": 5, "sell": 12},
-	&"nektarinen": {"name": "Nektarinen", "color": Color(0.95, 0.4, 0.07), "ripe": Color(0.72, 0.13, 0.05), "mark": Color(1.0, 0.36, 0.04), "buy": 8, "sell": 18},
-	&"zitronen": {"name": "Zitronen", "color": Color(0.92, 0.72, 0.06), "ripe": Color(0.8, 0.76, 0.16), "mark": Color(1.0, 0.8, 0.06), "buy": 7, "sell": 16},
+	&"aepfel": {"name": "Äpfel", "color": Color(0.5, 0.018, 0.025), "ripe": Color(0.66, 0.13, 0.04), "mark": Color(0.8, 0.0, 0.13), "buy": 6, "sell": 14},
+	&"gurken": {"name": "Gurken", "color": Color(0.1, 0.27, 0.06), "ripe": Color(0.3, 0.45, 0.12), "mark": Color(0.12, 0.6, 0.14), "buy": 5, "sell": 12},
+	&"nektarinen": {"name": "Nektarinen", "color": Color(0.95, 0.4, 0.07), "ripe": Color(0.72, 0.13, 0.05), "mark": Color(1.0, 0.5, 0.08), "buy": 8, "sell": 18},
+	&"zitronen": {"name": "Zitronen", "color": Color(0.92, 0.72, 0.06), "ripe": Color(0.8, 0.76, 0.16), "mark": Color(1.0, 0.9, 0.12), "buy": 7, "sell": 16},
 }
 const CRATE_SIZE := Vector3(0.39, 0.24, 0.59)
 const PLASTIC := Color(0.035, 0.037, 0.042)
@@ -16,6 +16,11 @@ static var _black: StandardMaterial3D
 
 static func title(good: StringName) -> String:
 	return CATALOG[good].name
+
+
+## Farbe des Streifens auf den Kisten, auch für Auftragsliste und Wegweiser.
+static func mark(good: StringName) -> Color:
+	return CATALOG[good].mark
 
 
 ## Schwarze Klappkiste mit Ware darin; ohne Namen ist sie leer.

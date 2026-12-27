@@ -48,6 +48,12 @@ class Card extends PanelContainer:
 			picture.custom_minimum_size = Vector2(22, 22)
 			picture.mouse_filter = MOUSE_FILTER_IGNORE
 			cell.add_child(picture)
+			# Derselbe Farbstreifen wie auf den Kisten
+			var stripe := ColorRect.new()
+			stripe.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+			stripe.offset_top = -3
+			stripe.mouse_filter = MOUSE_FILTER_IGNORE
+			picture.add_child(stripe)
 			var text := Ui.label(cell, Ui.SMALL)
 			text.size_flags_horizontal = SIZE_EXPAND_FILL
 			text.clip_text = true
@@ -72,9 +78,12 @@ class Card extends PanelContainer:
 			_cells[i].visible = i < goods.size()
 			if i < goods.size():
 				(_cells[i].get_child(0) as TextureRect).texture = pictures[goods[i]]
+				(_cells[i].get_child(0).get_child(0) as ColorRect).color = Goods.mark(goods[i])
 				var text := _cells[i].get_child(1) as Label
 				var wanted: int = order.lines[goods[i]]
 				var have: int = own.have.get(goods[i], 0) if mine else 0
+				# Fertiges tritt zurück, damit das Fehlende auffällt.
+				_cells[i].modulate.a = 0.55 if mine and have == wanted else 1.0
 				text.text = "%d/%d %s" % [have, wanted, Goods.title(goods[i])] if mine else "%d× %s" % [wanted, Goods.title(goods[i])]
 				text.add_theme_color_override("font_color", Ui.TEXT if have < wanted else Ui.MONEY if have == wanted else Ui.BAD)
 		_work_row.visible = order.work > 0.0

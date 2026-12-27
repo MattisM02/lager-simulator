@@ -312,6 +312,11 @@ func test_whole_guide_leads_through_an_order() -> void:
 	check(Guide.next_step(_game).at == Hall.EMPTY_STACK, "führt nicht zu den leeren Paletten")
 	jack.grab(Pallet.create())
 	check(Guide.next_step(_game).text == "3× Äpfel holen", "Ware: %s" % Guide.next_step(_game))
+	var waypoint: Waypoint = (_game.get_node("Hud") as Hud)._waypoint
+	waypoint.show_step(Guide.next_step(_game))
+	check(waypoint.color == Goods.mark(&"aepfel") and waypoint._dot.visible, "Wegweiser nicht in der Farbe der Ware")
+	waypoint.show_step(Guide._step("Zum Tor", Vector3.ZERO, 1.0))
+	check(waypoint.color == Ui.ACCENT and not waypoint._dot.visible, "Wegweiser behält die Farbe der Ware")
 	_player.leave()
 	_player.carry([&"aepfel", &"aepfel"])
 	check(Guide.next_step(_game).text == "Kisten auf den BT stellen", "Hände voll: %s" % Guide.next_step(_game))

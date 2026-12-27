@@ -24,7 +24,7 @@ static func own_work(game: Game) -> Dictionary:
 	return {"order": order, "have": have, "pallet": pallet}
 
 
-## {text, at, radius} oder leer, wenn man gerade etwas anderes macht.
+## {text, at, radius, good} oder leer, wenn man gerade etwas anderes macht.
 static func next_step(game: Game) -> Dictionary:
 	var player := game.player
 	# Was das Personal schon packt, muss man nicht selbst machen.
@@ -52,7 +52,7 @@ static func next_step(game: Game) -> Dictionary:
 	for good: StringName in contents:
 		var extra: int = contents[good] - order.lines.get(good, 0)
 		if extra > 0:
-			return _step("%d× %s zu viel" % [extra, Goods.title(good)], pallet.global_position, 1.0)
+			return _step("%d× %s zu viel" % [extra, Goods.title(good)], pallet.global_position, 1.0, good)
 	var in_hand := {}
 	for good in player.carried:
 		in_hand[good] = in_hand.get(good, 0) + 1
@@ -73,11 +73,11 @@ static func next_step(game: Game) -> Dictionary:
 	if not player.carried.is_empty() and (fetch == &"" or player.carried.size() >= player.max_carried):
 		return _step("Kisten auf den %s stellen" % carrier.title, pallet.global_position, 1.0)
 	if where:
-		return _step("%d× %s holen" % [missing, Goods.title(fetch)], where.global_position, 1.0)
+		return _step("%d× %s holen" % [missing, Goods.title(fetch)], where.global_position, 1.0, fetch)
 	var high := game.sources_of(fetch)
 	if not high.is_empty():
-		return _step("%s herunterholen (Gabelstapler)" % Goods.title(fetch), high[0].global_position, 1.0)
-	return {"text": "%s fehlen: in der Planung bestellen" % Goods.title(fetch), "at": Vector3.INF, "radius": 0.0}
+		return _step("%s herunterholen (Gabelstapler)" % Goods.title(fetch), high[0].global_position, 1.0, fetch)
+	return _step("%s fehlen: in der Planung bestellen" % Goods.title(fetch), Vector3.INF, 0.0, fetch)
 
 
 ## Das Fahrzeug mit der eigenen Palette: das, worauf man steht, sonst das nächste mit Last.
@@ -100,5 +100,5 @@ static func _far(player: Player, node: Node3D) -> float:
 	return player.global_position.distance_squared_to(node.global_position)
 
 
-static func _step(text: String, at: Vector3, radius: float) -> Dictionary:
-	return {"text": text, "at": at, "radius": radius}
+static func _step(text: String, at: Vector3, radius: float, good := &"") -> Dictionary:
+	return {"text": text, "at": at, "radius": radius, "good": good}
