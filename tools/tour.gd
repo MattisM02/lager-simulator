@@ -38,6 +38,7 @@ func _run() -> void:
 	_player._show_carried()
 	await _view(Vector3(17.2, 0, -12.5), 0.35, -0.04, 0.0, "02c_ladetor")
 	await _view(Vector3(3, 0, -40), PI + 0.5, 0.02, 0.0, "02d_hof")
+	await _view(Vector3(8.5, 0, -38.5), -2.45, -0.02, 0.0, "02e_lkw")
 	jack.grab(Pallet.create())
 	for good: StringName in [&"aepfel", &"aepfel", &"gurken", &"gurken", &"zitronen", &"nektarinen"]:
 		jack.load_pallet.add_crate(good)

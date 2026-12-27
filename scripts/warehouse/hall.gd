@@ -335,25 +335,80 @@ func _truck(geo: Geo, x: float, color: Color) -> void:
 			geo.cylinder(chrome, 0.24, 0.24, Vector3(x + side * 1.4, 0.48, back - 2.2 - i * 1.25), Vector3(0, 0, 90))
 		# Torabdichtung
 		geo.box(dark, Vector3(0.35, 3.3, 0.5), Vector3(x + side * 1.42, 1.65, back + 0.16), Vector3.ZERO, 0.08)
-		for z: float in [-1.0, -3.6]:
-			geo.cylinder(tire, 0.5, 0.32, Vector3(x + side * 1.05, 0.5, back - 11.4 + z), Vector3(0, 0, 90), -1.0, 24)
-			geo.cylinder(chrome, 0.25, 0.34, Vector3(x + side * 1.05, 0.5, back - 11.4 + z), Vector3(0, 0, 90))
-		geo.box(dark, Vector3(0.1, 0.6, 0.2), Vector3(x + side * 1.42, 2.3, back - 15.1), Vector3.ZERO, 0.03)
-		geo.box(light, Vector3(0.36, 0.2, 0.05), Vector3(x + side * 0.9, 0.85, back - 15.52), Vector3.ZERO, 0.02)
 	geo.box(dark, Vector3(3.1, 0.4, 0.5), Vector3(x, 3.1, back + 0.16), Vector3.ZERO, 0.08)
-	geo.box(tarp, Vector3(2.55, 0.05, 11), Vector3(x, 2.85, middle))
+	geo.box(tarp, Vector3(2.55, 0.05, 11.05), Vector3(x, 2.85, middle))
 	geo.box(inside, Vector3(2.46, 2.8, 0.05), Vector3(x, 1.4, back - 11))
 	geo.box(light, Vector3(0.08, 0.03, 5), Vector3(x, 2.8, middle))
-	# Zugmaschine
-	geo.box(dark, Vector3(1.0, 0.3, 4.6), Vector3(x, 0.72, back - 13.2), Vector3.ZERO, 0.04)
-	geo.box(cab, Vector3(2.44, 2.5, 2.1), Vector3(x, 2.05, back - 14.4), Vector3.ZERO, 0.16)
-	geo.box(cab, Vector3(2.2, 0.55, 1.7), Vector3(x, 3.45, back - 14.1), Vector3(-10, 0, 0), 0.16)
-	geo.box(glass, Vector3(2.16, 0.95, 0.06), Vector3(x, 2.45, back - 15.45), Vector3.ZERO, 0.03)
-	geo.box(glass, Vector3(2.47, 0.7, 0.9), Vector3(x, 2.45, back - 14.75), Vector3.ZERO, 0.03)
-	geo.box(dark, Vector3(1.7, 0.8, 0.05), Vector3(x, 1.45, back - 15.45), Vector3.ZERO, 0.02)
-	geo.box(dark, Vector3(2.5, 0.36, 0.4), Vector3(x, 0.6, back - 15.35), Vector3.ZERO, 0.06)
+	_trailer_details(geo, x, back, dark, chrome)
+	_tractor(geo, x, back - 11.4, cab, dark, tire, glass, chrome, light)
+
+
+func _trailer_details(geo: Geo, x: float, back: float, dark: Material, chrome: Material) -> void:
+	var red := Geo.material(Color(0.8, 0.03, 0.02), 0.3, 0.0, 0.5)
+	var amber := Geo.material(Color(1.0, 0.5, 0.05), 0.3, 0.0, 0.6)
+	for side: float in [-1.0, 1.0]:
+		# Unterfahrschutz, Planengurte, Seitenleuchten, Kotflügel über den Achsen
+		for y: float in [0.45, 0.7]:
+			geo.box(chrome, Vector3(0.04, 0.1, 4.2), Vector3(x + side * 1.3, y, back - 7.4))
+		for i in 13:
+			geo.box(dark, Vector3(0.012, 0.3, 0.035), Vector3(x + side * 1.285, 0.22, back - 0.5 - i * 0.83))
+		for i in 5:
+			geo.box(amber, Vector3(0.02, 0.05, 0.11), Vector3(x + side * 1.295, 0.1, back - 1.2 - i * 2.2))
+		geo.box(chrome, Vector3(0.05, 0.12, 11), Vector3(x + side * 1.275, 0.02, back - 5.5))
+		geo.box(chrome, Vector3(0.05, 0.09, 11), Vector3(x + side * 1.275, 2.82, back - 5.5))
+		geo.box(dark, Vector3(0.3, 0.05, 3.9), Vector3(x + side * 1.4, 1.03, back - 3.45), Vector3.ZERO, 0.02)
+		geo.box(red, Vector3(0.03, 0.12, 0.2), Vector3(x + side * 1.3, 0.9, back - 0.25))
+
+
+## Fernverkehrs-Zugmaschine, Front bei -Z. z ist ihr hinteres Ende.
+func _tractor(geo: Geo, x: float, z: float, cab: Material, dark: Material, tire: Material, glass: Material,
+		chrome: Material, light: Material) -> void:
+	var amber := Geo.material(Color(1.0, 0.5, 0.05), 0.3, 0.0, 0.8)
+	var plate := Geo.material(Color(0.9, 0.9, 0.88), 0.5)
+	var front := z - 4.35
+	geo.box(dark, Vector3(0.9, 0.26, 4.6), Vector3(x, 0.78, z - 1.8), Vector3.ZERO, 0.03)
+	geo.cylinder(dark, 0.55, 0.12, Vector3(x, 1.0, z - 0.75))
+	# Fahrerhaus: Unterteil, Kabine mit geneigter Scheibe, Hochdach
+	geo.box(cab, Vector3(2.46, 1.15, 2.15), Vector3(x, 1.5, front + 1.12), Vector3.ZERO, 0.14)
+	geo.box(cab, Vector3(2.42, 1.35, 1.95), Vector3(x, 2.55, front + 1.24), Vector3.ZERO, 0.16)
+	geo.box(cab, Vector3(2.36, 0.75, 1.75), Vector3(x, 3.4, front + 1.36), Vector3.ZERO, 0.24)
+	geo.box(glass, Vector3(2.2, 1.02, 0.08), Vector3(x, 2.52, front + 0.24), Vector3(7, 0, 0), 0.035)
+	geo.box(dark, Vector3(2.3, 0.1, 0.34), Vector3(x, 3.13, front + 0.1), Vector3(-12, 0, 0), 0.03)
 	for i in 5:
-		geo.box(chrome, Vector3(1.6, 0.025, 0.02), Vector3(x, 1.15 + i * 0.14, back - 15.485))
+		geo.box(amber, Vector3(0.12, 0.05, 0.05), Vector3(x + (i - 2) * 0.42, 3.62, front + 0.5), Vector3.ZERO, 0.015)
+	# Kühlergrill, Emblem, Stoßfänger, Kennzeichen
+	geo.box(dark, Vector3(1.62, 0.82, 0.06), Vector3(x, 1.52, front + 0.05), Vector3.ZERO, 0.03)
+	for i in 6:
+		geo.box(chrome, Vector3(1.52, 0.022, 0.03), Vector3(x, 1.2 + i * 0.13, front + 0.015))
+	geo.cylinder(chrome, 0.1, 0.03, Vector3(x, 1.98, front + 0.03), Vector3(90, 0, 0))
+	geo.box(cab, Vector3(2.5, 0.42, 0.5), Vector3(x, 0.72, front + 0.18), Vector3.ZERO, 0.1)
+	geo.box(dark, Vector3(1.5, 0.2, 0.06), Vector3(x, 0.66, front - 0.06), Vector3.ZERO, 0.02)
+	geo.box(plate, Vector3(0.52, 0.11, 0.02), Vector3(x, 0.84, front - 0.08))
+	for side: float in [-1.0, 1.0]:
+		geo.box(dark, Vector3(0.44, 0.24, 0.08), Vector3(x + side * 0.96, 0.98, front - 0.03), Vector3.ZERO, 0.03)
+		geo.box(light, Vector3(0.2, 0.13, 0.03), Vector3(x + side * 0.9, 0.98, front - 0.075), Vector3.ZERO, 0.012)
+		geo.box(amber, Vector3(0.09, 0.13, 0.03), Vector3(x + side * 1.09, 0.98, front - 0.075), Vector3.ZERO, 0.012)
+		# Türfuge, Seitenfenster, Griff, Stufen
+		geo.box(glass, Vector3(0.05, 0.72, 0.95), Vector3(x + side * 1.2, 2.5, front + 0.82), Vector3.ZERO, 0.02)
+		for edge: float in [0.3, 1.42]:
+			geo.box(dark, Vector3(0.012, 1.95, 0.014), Vector3(x + side * 1.232, 1.95, front + edge))
+		geo.box(dark, Vector3(0.04, 0.05, 0.2), Vector3(x + side * 1.24, 1.82, front + 1.25), Vector3.ZERO, 0.015)
+		for i in 2:
+			geo.box(dark, Vector3(0.2, 0.05, 0.5), Vector3(x + side * 1.16, 0.55 + i * 0.32, front + 0.3), Vector3.ZERO, 0.015)
+		# Spiegel am Arm
+		geo.rod(dark, 0.02, Vector3(x + side * 1.2, 2.95, front + 0.3), Vector3(x + side * 1.48, 2.9, front + 0.12))
+		geo.box(dark, Vector3(0.24, 0.62, 0.12), Vector3(x + side * 1.5, 2.55, front + 0.12), Vector3.ZERO, 0.04)
+		# Radkästen, Räder, Tank, Schmutzfänger
+		geo.box(dark, Vector3(0.36, 0.08, 1.25), Vector3(x + side * 1.08, 1.1, front + 1.3), Vector3.ZERO, 0.03)
+		geo.box(dark, Vector3(0.5, 0.06, 1.25), Vector3(x + side * 0.98, 1.12, z - 0.75), Vector3.ZERO, 0.025)
+		geo.box(dark, Vector3(0.48, 0.55, 0.03), Vector3(x + side * 0.98, 0.7, z - 0.1))
+		geo.cylinder(chrome, 0.31, 1.05, Vector3(x + side * 0.88, 0.68, z - 2.1), Vector3(90, 0, 0), -1.0, 24)
+		for wheel in [[front + 1.3, 1.08, 0.3], [z - 0.75, 0.98, 0.5]]:
+			var at := Vector3(x + side * float(wheel[1]), 0.5, float(wheel[0]))
+			geo.cylinder(tire, 0.5, float(wheel[2]), at, Vector3(0, 0, 90), -1.0, 32)
+			geo.cylinder(chrome, 0.29, float(wheel[2]) + 0.02, at, Vector3(0, 0, 90), -1.0, 24)
+			geo.cylinder(dark, 0.2, float(wheel[2]) + 0.03, at, Vector3(0, 0, 90), -1.0, 20)
+			geo.cylinder(chrome, 0.1, float(wheel[2]) + 0.09, at, Vector3(0, 0, 90), -1.0, 16)
 
 
 func _fence_material() -> StandardMaterial3D:
@@ -397,23 +452,25 @@ func _floor_material() -> ShaderMaterial:
 ## Echte Flächenlichter unter den Leuchtröhren. Sie bleiben an, wenn das Dach ausblendet:
 ## Das Licht im Lager sieht in jeder Ansicht gleich aus.
 func _build_lights() -> void:
+	# Eine Lichtfläche deckt zwei Leuchtenreihen ab: gleiches Bild, halb so viele teure Lichter.
 	var z := NORTH + 4.5
 	while z < south:
+		var rows := 2 if z + 8.0 < south else 1
 		for i in 6:
 			var light := AreaLight3D.new()
-			light.area_size = Vector2(0.25, 6.2)
+			light.area_size = Vector2(0.25, rows * 8.0 - 1.8)
 			light.area_range = 11.0
 			light.area_attenuation = 1.0
-			light.light_energy = LAMP_ENERGY
+			light.light_energy = LAMP_ENERGY * rows
 			light.light_color = Color(1.0, 0.965, 0.9)
-			light.position = Vector3(-20.0 + i * 8.0, HEIGHT - 1.36, z)
+			light.position = Vector3(-20.0 + i * 8.0, HEIGHT - 1.36, z + (rows - 1) * 4.0)
 			light.rotation_degrees.x = -90
 			light.shadow_enabled = true
 			light.shadow_blur = 1.5
 			light.shadow_bias = 0.06
 			light.add_to_group("lamps")
 			_content.add_child(light)
-		z += 8.0
+		z += rows * 8.0
 
 
 ## Was in jedem Lager herumsteht: Leergut, Palettenstapel, Feuerlöscher, Fluchtwegschilder.
