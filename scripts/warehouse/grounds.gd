@@ -10,6 +10,14 @@ const ROAD_WIDTH := 7.0
 const PUBLIC_ROAD := 92.0
 const PARKING := Rect2(-66.0, -4.0, 29.6, 34.0)
 const TREES := 260
+## Nachbarhallen: Mitte (x/z), Größe, Drehung in Grad (0 = Tore nach Süden), Farbe, Schriftzug.
+const NEIGHBOURS := [
+	[Vector2(-36, -98), Vector3(58, 10, 26), 0.0, Color(0.13, 0.3, 0.5), "KÜHLHAUS WEST"],
+	[Vector2(34, -101), Vector3(46, 8.5, 24), 0.0, Color(0.55, 0.16, 0.08), "MÖBEL-DEPOT"],
+	[Vector2(108, 14), Vector3(64, 11, 30), -90.0, Color(0.12, 0.36, 0.24), "PAKETZENTRUM"],
+	[Vector2(-52, 122), Vector3(52, 9, 26), 180.0, Color(0.5, 0.33, 0.06), "BAUSTOFFE"],
+	[Vector2(44, 124), Vector3(60, 10, 28), 180.0, Color(0.2, 0.24, 0.3), "GETRÄNKELOGISTIK"],
+]
 ## Bäume werden feldweise gezeichnet, damit nur die sichtbaren Felder Leistung kosten.
 const TREE_FIELD := 50.0
 
@@ -20,6 +28,7 @@ var _shade := Geo.new()
 
 func _ready() -> void:
 	_build_roads()
+	_build_neighbours()
 	_build_cars()
 	_build_trees()
 	_shade.instance(self, "Shade").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -96,6 +105,68 @@ func _build_roads() -> void:
 	geo.instance(self, "Roads").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+func _build_neighbours() -> void:
+	for entry: Array in NEIGHBOURS:
+		var at: Vector2 = entry[0]
+		var size: Vector3 = entry[1]
+		var hall := StaticBody3D.new()
+		hall.collision_layer = Layers.WORLD
+		hall.collision_mask = 0
+		hall.position = Vector3(at.x, 0, at.y)
+		hall.rotation_degrees.y = entry[2]
+		add_child(hall)
+		Geo.collider(hall, size, Vector3(0, size.y / 2, 0))
+		_neighbour(size, entry[3]).instance(hall).layers = Layers.TREES
+		var label := Geo.sign_text(hall, entry[4], Vector3(-size.x * 0.22, size.y - 1.75, size.z / 2 + 0.2), 1.7, Color(0.95, 0.95, 0.92))
+		label.shaded = true
+
+
+## Halle mit Blick nach +Z: Sockel, Fensterband, Laderampen, Dachkante und Lüftungsgeräte.
+static func _neighbour(size: Vector3, color: Color) -> Geo:
+	var wall := Geo.textured("panel", Color(0.68, 0.7, 0.72), 0.25)
+	var plinth := Geo.textured("concrete", Color(0.45, 0.46, 0.47), 0.3)
+	var stripe := Geo.paint(color)
+	var roof := Geo.material(Color(0.3, 0.31, 0.32), 0.95)
+	var pane := Geo.material(Color(0.09, 0.13, 0.17), 0.08, 0.55)
+	var steel := Geo.material(Color(0.55, 0.57, 0.59), 0.5, 0.5)
+	var door := Geo.textured("shutter", Color(0.8, 0.82, 0.84), 0.5)
+	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.9)
+	var front := size.z / 2
+	var geo := Geo.new()
+	geo.box(wall, Vector3(size.x, size.y - 0.3, size.z), Vector3(0, (size.y - 0.3) / 2, 0))
+	geo.box(plinth, Vector3(size.x + 0.1, 0.9, size.z + 0.1), Vector3(0, 0.45, 0))
+	geo.box(roof, Vector3(size.x - 0.6, 0.1, size.z - 0.6), Vector3(0, size.y - 0.27, 0))
+	# Farbige Dachkante mit Attika
+	for side: float in [-1.0, 1.0]:
+		geo.box(stripe, Vector3(size.x + 0.3, 2.6, 0.3), Vector3(0, size.y - 1.3, side * front))
+		geo.box(stripe, Vector3(0.3, 2.6, size.z), Vector3(side * size.x / 2, size.y - 1.3, 0))
+		geo.box(pane, Vector3(0.06, 1.0, size.z - 4), Vector3(side * (size.x / 2 + 0.02), size.y - 3.8, 0))
+		for i in int(size.z / 3.0):
+			geo.box(steel, Vector3(0.1, 1.0, 0.08), Vector3(side * (size.x / 2 + 0.02), size.y - 3.8, -size.z / 2 + 2.5 + i * 3.0))
+	# Laderampen links, Büroteil mit Fenstern und Eingang rechts
+	var docks := int(size.x * 0.6 / 5.5)
+	for i in docks:
+		var x := -size.x / 2 + 4.0 + i * 5.5
+		geo.box(dark, Vector3(3.5, 3.9, 0.5), Vector3(x, 2.2, front + 0.1))
+		geo.box(door, Vector3(2.7, 2.9, 0.1), Vector3(x, 2.35, front + 0.34))
+		geo.box(stripe, Vector3(0.8, 0.8, 0.08), Vector3(x, 4.7, front + 0.05))
+	var office := size.x * 0.32
+	var middle := size.x / 2 - office / 2 - 1.0
+	for y: float in [2.0, 5.0]:
+		if y + 1.6 < size.y - 2.6:
+			geo.box(pane, Vector3(office, 1.5, 0.1), Vector3(middle, y, front + 0.02))
+			for i in int(office / 2.0) + 1:
+				geo.box(steel, Vector3(0.09, 1.5, 0.16), Vector3(middle - office / 2 + i * 2.0, y, front + 0.02))
+	geo.box(dark, Vector3(1.8, 2.5, 0.2), Vector3(middle - office / 2 - 2.0, 1.25, front + 0.02))
+	geo.box(stripe, Vector3(2.8, 0.14, 1.6), Vector3(middle - office / 2 - 2.0, 2.75, front + 0.8))
+	for i in 4:
+		var x := size.x * (-0.36 + i * 0.24)
+		var z := size.z * (0.18 if i % 2 else -0.2)
+		geo.box(steel, Vector3(3.0, 1.3, 2.0), Vector3(x, size.y + 0.4, z), Vector3.ZERO, 0.06)
+		geo.cylinder(dark, 0.7, 0.1, Vector3(x, size.y + 1.08, z))
+	return geo
+
+
 func _build_cars() -> void:
 	var models: Array[ArrayMesh] = []
 	for color: Color in [Color(0.55, 0.57, 0.6), Color(0.05, 0.06, 0.075), Color(0.08, 0.17, 0.36), Color(0.8, 0.81, 0.8), Color(0.42, 0.05, 0.05)]:
@@ -154,7 +225,10 @@ static func _is_free(at: Vector2) -> bool:
 		return false
 	if absf(at.y - PUBLIC_ROAD) < 8.0 or (absf(at.x) < 8.0 and at.y > 60.0):
 		return false
-	return not Rect2(-70, -116, 136, 40).has_point(at)
+	return not NEIGHBOURS.any(func(entry: Array) -> bool:
+		var size: Vector3 = entry[1]
+		var half := (Vector2(size.z, size.x) if absf(entry[2]) == 90.0 else Vector2(size.x, size.z)) / 2 + Vector2(9, 9)
+		return Rect2(entry[0] - half, half * 2).has_point(at))
 
 
 func _build_trees() -> void:

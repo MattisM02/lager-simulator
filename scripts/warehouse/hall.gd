@@ -344,13 +344,6 @@ func _build_outside() -> void:
 	geo.box(concrete, Vector3(74.4, 0.16, 0.2), Vector3(0, 0.05, NORTH - 40.4))
 	for side: float in [-1.0, 1.0]:
 		geo.box(concrete, Vector3(0.2, 0.16, 40), Vector3(side * 37.1, 0.05, NORTH - 20.3))
-	# Nachbarhallen am Horizont
-	var gray := Geo.textured("panel", Color(0.6, 0.64, 0.68), 0.25, 1.0, 0.0, true)
-	var blue := Geo.textured("panel", Color(0.25, 0.36, 0.5), 0.25, 1.0, 0.0, true)
-	geo.box(gray, Vector3(60, 10, 26), Vector3(-34, 5, NORTH - 78))
-	geo.box(blue, Vector3(60.2, 1.6, 26.2), Vector3(-34, 9.4, NORTH - 78))
-	geo.box(gray, Vector3(44, 8, 24), Vector3(38, 4, NORTH - 84))
-	geo.box(concrete, Vector3(22, 9, 12), Vector3(6, 4.5, NORTH - 86))
 	var color := 0
 	for x: float in INBOUND_GATES + OUTBOUND_GATES:
 		_truck(geo, x, [Color(0.1, 0.3, 0.55), Color(0.75, 0.1, 0.06), Color(0.9, 0.9, 0.9), Color(0.1, 0.42, 0.25)][color])
