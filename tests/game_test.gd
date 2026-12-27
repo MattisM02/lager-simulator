@@ -1053,6 +1053,20 @@ func test_plan_tags_fit_their_rack() -> void:
 		check(width > 0.1 and width < view[1], "Schild ragt über das Regal: %.2f m" % width)
 
 
+func test_plan_vehicle_comes_in_a_crate() -> void:
+	await _start()
+	var planner: Planner = _game.get_node("Planner")
+	_game.money = 100000
+	for item: StringName in [&"bt", &"stapler"]:
+		var before := get_tree().get_nodes_in_group("vehicles")
+		check(planner.place(item, Vector3(14, 0, 3 if item == &"bt" else -3), 0.7), "%s lässt sich nicht kaufen" % item)
+		var fresh: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(each: Node) -> bool: return each not in before)[0]
+		check(not fresh.visible and _game.has_node("ShippingCrate"), "%s kommt ohne Kiste" % item)
+		await physics_frames(130)
+		check(fresh.visible, "%s bleibt unsichtbar" % item)
+		check(not _game.has_node("ShippingCrate"), "Kiste bleibt stehen")
+
+
 func test_plan_new_rack_settles_on_the_floor() -> void:
 	await _start()
 	var planner: Planner = _game.get_node("Planner")

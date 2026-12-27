@@ -617,7 +617,7 @@ func _truck_at(lane: int) -> Truck:
 
 ## Einnahmen und Ausgaben steigen dort auf, wo sie entstehen. In der Planung größer, sie ist weit weg.
 func show_amount(amount: int, at: Vector3) -> void:
-	_rise_text("%s%d €" % ["+" if amount > 0 else "−", absi(amount)], at + Vector3.UP * 2.0,
+	_rise_text(("+" if amount > 0 else "−") + Ui.euro(absi(amount)), at + Vector3.UP * 2.0,
 			0.9 if player.rig.is_plan() else 0.55, Color(1.0, 0.8, 0.25) if amount > 0 else Color(1.0, 0.45, 0.35))
 
 

@@ -249,8 +249,10 @@ func place(item: StringName, at: Vector3, yaw: float) -> bool:
 			rack.assemble()
 			Dust.puff(_game, at, Vector2(Rack.LENGTH, Rack.DEPTH), yaw)
 		_:
-			_settle(_game.add_vehicle(_new_vehicle(item), at, yaw))
-			Dust.puff(_game, at, Vector2(1.0, 2.0), yaw)
+			var crate := ShippingCrate.new(_game.add_vehicle(_new_vehicle(item), at, yaw), ITEMS[item].size)
+			crate.position = at
+			crate.rotation.y = yaw
+			_game.add_child(crate)
 	_game.show_amount(-ITEMS[item].price, at)
 	return true
 
