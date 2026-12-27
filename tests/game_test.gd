@@ -331,13 +331,22 @@ func test_vehicle_mirrors_only_run_for_the_driver() -> void:
 	await _start()
 	var lift: Forklift = _game.find_children("*", "Forklift", true, false)[0]
 	await physics_frames(3)
-	check(lift._rear_view == null, "Spiegelbild ohne Fahrer")
+	check(not lift._mirrors_on, "Spiegelbild ohne Fahrer")
+	lift.prepare_mirrors()
+	check(not await _mirrors_draw(lift), "Spiegel zeichnen ohne Fahrer")
 	_player.enter(lift)
-	await physics_frames(10)
-	check(lift._rear_view != null, "kein Spiegelbild für den Fahrer")
+	check(await _mirrors_draw(lift), "kein Spiegelbild für den Fahrer")
 	_player.rig.toggle_plan()
 	await physics_frames(60)
-	check(lift._rear_view == null, "Spiegelbild läuft in der Planung weiter")
+	check(not await _mirrors_draw(lift), "Spiegel zeichnen in der Planung weiter")
+	check(not lift._mirrors_on, "Spiegelbild bleibt in der Planung stehen")
+
+
+## Fordert der Stapler in den nächsten Bildern ein neues Spiegelbild an?
+func _mirrors_draw(lift: Forklift) -> bool:
+	lift._rear_view.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	await physics_frames(10)
+	return lift._rear_view.render_target_update_mode != SubViewport.UPDATE_DISABLED
 
 
 func test_plan_preview_shows_the_real_thing() -> void:

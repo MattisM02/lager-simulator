@@ -7,6 +7,10 @@ var _display: Label3D
 var _mirrors: Array[MeshInstance3D] = []
 ## Blick nach hinten für die Spiegel; es gibt ihn nur, solange jemand aus der Ich-Ansicht fährt.
 var _rear_view: SubViewport
+var _mirror_pictures: Array[StandardMaterial3D] = []
+var _mirrors_on := false
+## Spiegel auch ohne Fahrer zeichnen, für das Startbild.
+var warm_up := false
 var _rear: Array[Node3D] = []
 var _mast: Node3D
 
@@ -220,19 +224,22 @@ func _animate(_delta: float) -> void:
 
 
 func _update_mirrors() -> void:
-	var wanted := driver != null and driver.rig.is_first_person()
-	if wanted == (_rear_view != null):
-		if wanted:
-			# 30 Bilder pro Sekunde genügen für die kleinen Spiegel.
-			if Engine.get_physics_frames() % 2 == 0:
-				(_rear_view.get_child(0) as Camera3D).global_transform = body.global_transform * MIRROR_EYE
-				_rear_view.render_target_update_mode = SubViewport.UPDATE_ONCE
-		return
-	if not wanted:
-		_rear_view.queue_free()
-		_rear_view = null
-		for glass in _mirrors:
-			glass.material_override = Geo.material(Color(0.85, 0.88, 0.9), 0.03, 1.0)
+	var wanted := warm_up or (driver != null and driver.rig.is_first_person())
+	if wanted:
+		prepare_mirrors()
+		# 30 Bilder pro Sekunde genügen für die kleinen Spiegel.
+		if Engine.get_physics_frames() % 2 == 0 or not _mirrors_on:
+			(_rear_view.get_child(0) as Camera3D).global_transform = body.global_transform * MIRROR_EYE
+			_rear_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if wanted != _mirrors_on:
+		_mirrors_on = wanted
+		for i in _mirrors.size():
+			_mirrors[i].material_override = _mirror_pictures[i] if wanted else Geo.material(Color(0.85, 0.88, 0.9), 0.03, 1.0)
+
+
+## Legt die Rückspiegelkamera an. Sie bleibt danach bestehen: Sie jedes Mal neu zu bauen, hakt beim Einsteigen.
+func prepare_mirrors() -> void:
+	if _rear_view:
 		return
 	_rear_view = SubViewport.new()
 	_rear_view.size = Vector2i(512, 164)
@@ -259,4 +266,4 @@ func _update_mirrors() -> void:
 		picture.albedo_texture = _rear_view.get_texture()
 		picture.uv1_scale = Vector3(-0.5, 1, 1)
 		picture.uv1_offset = Vector3(1.0 - i * 0.5, 0, 0)
-		_mirrors[i].material_override = picture
+		_mirror_pictures.append(picture)

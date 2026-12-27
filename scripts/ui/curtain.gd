@@ -49,13 +49,23 @@ func _warm_up(back: Control) -> void:
 	var samples: Node3D = (_game.get_node("Planner") as Planner).samples()
 	eye.add_child(samples)
 	samples.position = Vector3(0, -1.5, -9)
-	for spot: Array in VIEWS:
+	var views := VIEWS.duplicate()
+	var lift: Forklift
+	for vehicle in get_tree().get_nodes_in_group("vehicles"):
+		if vehicle is Forklift:
+			lift = vehicle
+			lift.warm_up = true
+			var seat := lift.to_global(lift.seat + Vector3.UP * 0.8)
+			views.append([seat, seat - lift.global_basis.z * 5.0 + Vector3.DOWN])
+	for spot: Array in views:
 		eye.look_at_from_position(spot[0], spot[1])
 		for i in 2:
 			await RenderingServer.frame_post_draw
 	if eye.current and is_instance_valid(before):
 		before.make_current()
 	eye.queue_free()
+	if lift:
+		lift.warm_up = false
 	_game.warm_up = false
 	for i in 2:
 		await RenderingServer.frame_post_draw
