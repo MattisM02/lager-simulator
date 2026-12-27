@@ -37,13 +37,15 @@ void fragment() {
 	// Jede Palette ist etwas anders gewickelt.
 	vec2 at = uv + fract(NODE_POSITION_WORLD.xz * vec2(0.37, 0.61) + side.xz * 0.5) * 3.0;
 
-	const float STEP = 0.004;
-	// Weiter weg sind die Falten schmaler als ein Bildpunkt und würden flimmern.
-	float detail = 1.0 - smoothstep(0.008, 0.024, length(fwidth(uv)));
+	// Falten, die schmaler als ein Bildpunkt sind, würden beim Fahren flimmern: Die Steigung wird
+	// über mindestens zwei Bildpunkte gemessen, und weiter weg verschwinden die Falten ganz.
+	float pixel = length(fwidth(uv));
+	float span = max(0.004, pixel * 2.0);
+	float detail = 1.0 - smoothstep(0.005, 0.02, pixel);
 	vec2 slope = vec2(0.0);
 	if (detail > 0.0) {
 		float height = folds(at);
-		slope = vec2(folds(at + vec2(STEP, 0.0)) - height, folds(at + vec2(0.0, STEP)) - height) / STEP * detail;
+		slope = vec2(folds(at + vec2(span, 0.0)) - height, folds(at + vec2(0.0, span)) - height) / span * detail;
 	}
 	// Um die Kanten herum ist die Folie am straffsten und wirft die meisten Falten.
 	float half_width = side.x > 0.5 ? 0.607 : 0.407;
