@@ -82,6 +82,7 @@ func rest(way: PackedVector3Array) -> void:
 
 
 func show_rank(rank: int) -> void:
+	tag.modulate = Color(1.0, 0.8, 0.3) if rank >= Crew.RANK_NEWS.size() - 1 else Color.WHITE
 	_avatar.show_rank(rank)
 
 

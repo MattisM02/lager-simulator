@@ -68,6 +68,8 @@ var _rush_sign := RushSign.new()
 var _display_timer := 0.0
 ## Stellplatz im Wareneingang -> Ware, die dorthin unterwegs ist.
 var _reserved := {}
+## Bestellungen, die noch nicht aus dem Lkw sind: {good, slot, paid, timer, by_hand}.
+var _coming: Array[Dictionary] = []
 ## Je Bahn die verladefertigen Paletten, die auf den Lkw warten.
 var _waiting: Array[Array] = [[], [], []]
 var _save_timer := SAVE_INTERVAL
@@ -346,16 +348,40 @@ func look_at_spot(at: Vector3) -> void:
 	create_tween().tween_property(player.rig, "plan_focus", Vector3(at.x, 0, at.z + 2.0), 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
-func order_goods(good: StringName) -> bool:
+func order_goods(good: StringName, by_hand := true) -> bool:
 	if _free_inbound_slot() < 0:
 		message.emit("Wareneingang ist voll. Erst Paletten einlagern.")
 		return false
-	if not pay(delivery_price(good)):
+	var price := delivery_price(good)
+	if not pay(price):
 		return false
 	var slot := _free_inbound_slot()
 	_reserved[slot] = good
 	message.emit("%s bestellt, Lieferung kommt gleich." % Goods.title(good))
-	get_tree().create_timer(DELIVERY_TIME, false, true).timeout.connect(_deliver.bind(good, slot))
+	var timer := get_tree().create_timer(DELIVERY_TIME, false, true)
+	var delivery := {"good": good, "slot": slot, "paid": price, "timer": timer, "by_hand": by_hand}
+	_coming.append(delivery)
+	timer.timeout.connect(_deliver.bind(delivery))
+	return true
+
+
+## Die jüngste eigene Bestellung dieser Ware, die noch nicht ausgeladen wird, oder leer.
+func open_delivery(good: StringName) -> Dictionary:
+	for i in range(_coming.size() - 1, -1, -1):
+		if _coming[i].good == good and _coming[i].by_hand:
+			return _coming[i]
+	return {}
+
+
+## Nimmt sie zurück und zahlt den vollen Preis aus.
+func take_back(good: StringName) -> bool:
+	var delivery := open_delivery(good)
+	if delivery.is_empty():
+		return false
+	_coming.erase(delivery)
+	_reserved.erase(delivery.slot)
+	money += delivery.paid
+	message.emit("%s abbestellt: +%s" % [Goods.title(good), Ui.euro(delivery.paid)])
 	return true
 
 
@@ -596,7 +622,7 @@ func _restock(there: Dictionary) -> void:
 	for good: StringName in Goods.CATALOG:
 		if there.get(good, 0) < DELIVERY_CRATES / 2 and good not in _reserved.values() \
 				and money >= delivery_price(good) and _free_inbound_slot() >= 0:
-			order_goods(good)
+			order_goods(good, false)
 
 
 func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
@@ -682,12 +708,19 @@ func _store(rack: Rack, index: int, good: StringName, count: int) -> void:
 	rack.put(pallet, index)
 
 
-func _deliver(good: StringName, slot: int) -> void:
+func _deliver(delivery: Dictionary) -> void:
+	if delivery not in _coming:
+		return
+	var good: StringName = delivery.good
+	var slot: int = delivery.slot
 	var truck := hall.trucks[Hall.INBOUND_GATES.find(_inbound_gate(slot))]
 	if not truck.has_room():
 		message.emit("Der Lkw holt gerade neue Ware. %s kommen, sobald er zurück ist." % Goods.title(good))
 	while not truck.has_room():
 		await get_tree().physics_frame
+		if delivery not in _coming:
+			return
+	_coming.erase(delivery)
 	truck.unload()
 	_roll_in(_spawn_inbound(good, slot), slot)
 	message.emit("Ware ist da: %s im Wareneingang." % Goods.title(good))

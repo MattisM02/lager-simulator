@@ -83,6 +83,8 @@ func refresh(stock: Dictionary) -> void:
 	_show_use(_shelf, _shelf_meter, shelves)
 	_show_use(_inbound, _inbound_meter, arrivals)
 	var staff := _game.progress.count(&"personal")
+	var rank := Crew.rank_of(_game.progress.count(&"schulung"))
+	(_staff.get_parent().get_child(0) as Label).text = "PERSONAL · RANG %d" % rank if rank and staff else "PERSONAL"
 	_staff.text = "%d von %d packen" % [Report.packing(_game), staff] if staff else "Noch niemand"
 	advice = Report.advice(_game, stock, shelves, arrivals)
 	_advice.text = advice.text

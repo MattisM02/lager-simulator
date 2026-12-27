@@ -636,6 +636,42 @@ func test_hud_report_shows_income_and_bottleneck() -> void:
 	check("fehlen" not in Report.advice(_game, {}, room, room).text, "bestellte Ware wird noch einmal verlangt")
 
 
+func test_plan_orders_can_be_taken_back() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	_player.rig.toggle_plan()
+	await _frames(120)
+	var tile: PlanBar.Tile = hud._plan._goods[&"aepfel"]
+	var place := tile.get_global_rect()
+	_game.money = 1000
+	var pallets := _pallets().size()
+	check(not _game.take_back(&"aepfel"), "Ohne Bestellung gibt es Geld zurück")
+	check(_game.order_goods(&"aepfel") and _game.order_goods(&"aepfel"), "Bestellung abgelehnt")
+	await _frames(20)
+	check("Zurück" in _texts(tile) and "+ 40" in _texts(tile), "Kachel sagt nichts: %s" % _texts(tile))
+	var font := tile._sub.get_theme_font("font")
+	check(font.get_string_size(tile._sub.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tile._sub.get_theme_font_size("font_size")).x <= tile._sub.size.x, "Text zu breit")
+	check(tile.get_global_rect() == place, "Kachel springt")
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_RIGHT
+	event.pressed = true
+	event.position = place.get_center()
+	event.global_position = event.position
+	get_viewport().push_input(event, true)
+	await _frames(3)
+	check(_game.money == 1000 - _game.delivery_price(&"aepfel"), "Nur eine soll zurück: %d €" % _game.money)
+	# Die andere kommt an; danach gibt es nichts mehr zurück.
+	await physics_frames(330)
+	check(_pallets().size() == pallets + 1 and not _game.take_back(&"aepfel"), "%d Paletten kamen an" % (_pallets().size() - pallets))
+	# Was der Einkäufer bestellt, nimmt man ihm nicht aus der Hand.
+	_game.order_goods(&"gurken", false)
+	check(_game.open_delivery(&"gurken").is_empty(), "Bestellung des Einkäufers lässt sich zurücknehmen")
+	_game.progress.owned = {&"personal": 8, &"schulung": 12}
+	await _frames(20)
+	check("RANG 4" in _texts(hud._plan.report_row()), "Rang fehlt in der Planung")
+	_check_fits(hud._plan)
+
+
 func test_plan_names_the_bottleneck() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
@@ -1648,7 +1684,11 @@ func test_plan_shows_goods_by_colour_and_shortage() -> void:
 	check(tile._badge.text == "kommt", "bestellt: %s" % tile._badge.text)
 	_game.orders[0].lines = {&"gurken": 1}
 	bar.refresh()
-	check(tile._badge.text.ends_with(" da"), "genug: %s" % tile._badge.text)
+	var there: int = _game.stock()[&"gurken"]
+	check(tile._badge.text == "%d + %d" % [there, Game.DELIVERY_CRATES], "genug und unterwegs: %s" % tile._badge.text)
+	_game.take_back(&"gurken")
+	bar.refresh()
+	check(tile._badge.text == "%d da" % there, "genug: %s" % tile._badge.text)
 
 
 func test_hud_gamepad_walks_looks_and_drives() -> void:

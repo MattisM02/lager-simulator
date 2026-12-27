@@ -19,6 +19,8 @@ class Tile extends Button:
 	var _sub: Label
 	var _badge: Label
 	var _dear := false
+	## Läuft ab, solange man noch zurücknehmen kann.
+	var _countdown: ColorRect
 
 	func _init(title: String, picture: Texture2D, action: Callable, toggles := false) -> void:
 		toggle_mode = toggles
@@ -44,6 +46,15 @@ class Tile extends Button:
 		_badge = Ui.label(self, Ui.TINY, Ui.MUTED, Ui.BOLD)
 		_badge.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 5)
 		_badge.grow_horizontal = GROW_DIRECTION_BEGIN
+
+	func show_countdown(part: float) -> void:
+		if _countdown == null:
+			_countdown = ColorRect.new()
+			_countdown.color = Ui.ACCENT
+			_countdown.mouse_filter = MOUSE_FILTER_IGNORE
+			add_child(_countdown)
+		_countdown.position = Vector2(8, size.y - 5)
+		_countdown.size = Vector2((size.x - 16) * part, 3)
 
 	func show_sub(text: String) -> void:
 		_sub.text = text
@@ -106,6 +117,7 @@ func _init(game: Game, pictures: Pictures) -> void:
 	for good: StringName in Goods.CATALOG:
 		_goods[good] = Tile.new(Goods.title(good), pictures.goods[good], game.order_goods.bind(good))
 		supply.add_child(_goods[good])
+		(_goods[good] as Tile).gui_input.connect(_take_back.bind(good))
 
 
 func _hint_row(rows: Node, list: Array) -> HBoxContainer:
@@ -136,10 +148,26 @@ func refresh() -> void:
 	for good: StringName in _goods:
 		var tile: Tile = _goods[good]
 		tile.price = _game.delivery_price(good)
-		tile.show_sub(Ui.euro(tile.price))
+		_show_way_back(tile, good)
 		_show_supply(tile, good, stock.get(good, 0) + _game.player.carried.count(good))
 	for tile: Tile in tiles():
 		tile.show_dear(_game.money < tile.price)
+
+
+## Eben bestellt: Statt des Preises steht auf der Kachel, wie man es zurücknimmt.
+func _show_way_back(tile: Tile, good: StringName) -> void:
+	var delivery := _game.open_delivery(good)
+	if delivery.is_empty():
+		tile.show_sub(Ui.euro(tile.price))
+		tile.show_countdown(0.0)
+	else:
+		tile.show_sub("Zurück: B" if Pad.active else "Zurück: Rechtsklick")
+		tile.show_countdown((delivery.timer as SceneTreeTimer).time_left / Game.DELIVERY_TIME)
+
+
+func _take_back(event: InputEvent, good: StringName) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT and event.pressed and _game.take_back(good):
+		refresh()
 
 
 func report_row() -> ReportRow:
@@ -157,6 +185,8 @@ func _show_supply(tile: Tile, good: StringName, there: int) -> void:
 			tile.show_badge("kommt", Ui.ACCENT)
 		else:
 			tile.show_badge("%d fehlen" % -left, Ui.BAD)
+	elif _game.is_on_the_way(good):
+		tile.show_badge("%d + %d" % [there, Game.DELIVERY_CRATES * _game._reserved.values().count(good)], Ui.ACCENT)
 	else:
 		tile.show_badge("%d da" % there, Ui.BAD if there == 0 else Ui.ACCENT if left < SCARCE else Ui.MUTED)
 
