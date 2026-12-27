@@ -2462,6 +2462,34 @@ func test_hud_stays_inside_the_screen() -> void:
 			_player.leave()
 
 
+func test_hud_key_help_folds_once_learned() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var refresh := func() -> void: hud._show_help(hud._help_lines(_player.vehicle))
+	refresh.call()
+	var tall := hud._help.size.y
+	_game.progress.learned["Fuß"] = Hud.LEARN_TIME - 0.1
+	await _hold([KEY_W], 40)
+	refresh.call()
+	await _frames(3)
+	check("Tasten zeigen" in _texts(hud._help) and hud._help.size.y < tall / 3.0, "Hilfe klappt nicht ein: %s" % hud._help.size)
+	check(hud._help.get_viewport_rect().encloses(hud._help.get_global_rect()), "Eingeklappte Hilfe ragt aus dem Bild")
+	# Ein neues Fahrzeug hat neue Tasten.
+	_player.enter(_vehicle("Gabelstapler"))
+	refresh.call()
+	check("Bremse" in _texts(hud._help), "Stapler ohne Hilfe")
+	_player.leave()
+	_tap(KEY_F1)
+	await _frames(3)
+	check("Gehen" in _texts(hud._help), "F1 zeigt die Tasten nicht")
+	_tap(KEY_F1)
+	await _frames(3)
+	check(not "Gehen" in _texts(hud._help), "F1 klappt nicht ein")
+	var kept := Progress.new()
+	kept.from_save(_game.progress.to_save())
+	check(kept.learned == _game.progress.learned, "Gelerntes geht beim Speichern verloren")
+
+
 func test_hud_orders_fit_their_panel() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
