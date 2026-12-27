@@ -2,6 +2,7 @@ class_name UpgradeWall
 extends Node3D
 ## Wand mit einem Fach je Ausbau. Jede gekaufte Stufe steht dort als Gegenstand.
 ## Neues stellt sich erst auf, wenn man hinsieht: in der Nähe oder aus der Planung.
+## Wer davorsteht, kauft hier direkt; das Preisschild leuchtet, sobald das Geld reicht.
 
 const CELL := Vector2(0.92, 0.92)
 const COLUMNS := 5
@@ -10,6 +11,9 @@ const BOTTOM := 0.35
 ## Bleibt unter der Schnitthöhe der Wände, sonst schwebte sie in der Planung.
 const WIDTH := CELL.x * COLUMNS
 const NEAR := 11.0
+const AFFORDABLE := Color(0.45, 1.0, 0.5)
+const TOO_DEAR := Color(0.62, 0.66, 0.72)
+
 ## Je Ausbau: Plätze nebeneinander und übereinander.
 ## Das Express-Tor fehlt hier: Es ist selbst in der Halle zu sehen.
 const GRID := {
@@ -22,6 +26,11 @@ var _game: Game
 var _shown := {}
 var _items := {}
 var _counts := {}
+var _prices := {}
+var _header: Label3D
+var _frame: MeshInstance3D
+var _frame_look := Geo.material(Color.WHITE, 0.5, 0.0, 1.0).duplicate() as StandardMaterial3D
+var _body: StaticBody3D
 
 
 func _init(game: Game) -> void:
@@ -31,12 +40,21 @@ func _init(game: Game) -> void:
 
 func _ready() -> void:
 	_build_shelves()
+	_build_frame()
 	for id: StringName in GRID:
 		_show(id, _game.progress.count(id))
 
 
 func _process(_delta: float) -> void:
 	var player := _game.player
+	var aimed := &"" if player.in_menu or player.rig.is_plan() else player.aimed_upgrade()
+	_frame.visible = aimed != &""
+	if aimed != &"":
+		_frame.position = _corner(aimed)
+		var color := AFFORDABLE if can_buy(aimed) else TOO_DEAR
+		_frame_look.albedo_color = color
+		_frame_look.emission = color
+	_show_prices()
 	if player.in_menu or not (player.rig.is_plan() or player.global_position.distance_to(global_position) < NEAR):
 		return
 	for id: StringName in GRID:
@@ -46,6 +64,63 @@ func _process(_delta: float) -> void:
 			_show(id, owned)
 			if grown:
 				_pop(_items[id][1])
+
+
+## Ausbau, dessen Fach der Blick trifft, oder leer.
+func aimed_at(hit: Dictionary) -> StringName:
+	if hit.is_empty() or hit.collider != _body:
+		return &""
+	var at := to_local(hit.position)
+	var column := floori((at.x + WIDTH / 2) / CELL.x)
+	var row := floori((at.y - BOTTOM) / CELL.y)
+	if column < 0 or column >= COLUMNS or row < 0 or row > 1:
+		return &""
+	return GRID.keys()[(1 - row) * COLUMNS + column]
+
+
+func can_buy(id: StringName) -> bool:
+	var progress := _game.progress
+	return progress.is_unlocked(id) and not progress.is_maxed(id) and _game.money >= progress.price(id)
+
+
+## Hinweis zum anvisierten Fach. Nur wo ein Kauf möglich ist, steht die Taste davor.
+func offer(id: StringName) -> String:
+	var progress := _game.progress
+	var title: String = Progress.UPGRADES[id].name
+	if not progress.is_unlocked(id):
+		return "%s   ·   ab Lagerstufe %d" % [title, Progress.UPGRADES[id].level]
+	if progress.is_maxed(id):
+		return "%s   ·   voll ausgebaut" % title
+	var price := progress.price(id)
+	if _game.money < price:
+		return "%s   ·   es fehlen noch %s" % [title, Ui.euro(price - _game.money)]
+	return "E  %s kaufen   ·   %s   ·   %s" % [title, Ui.euro(price), progress.effect(id, progress.count(id) + 1)]
+
+
+func buy(id: StringName) -> void:
+	_game.wall_used.emit(_game.buy_upgrade(id))
+
+
+func _show_prices() -> void:
+	var ready := 0
+	var progress := _game.progress
+	for id: StringName in GRID:
+		var label: Label3D = _prices[id]
+		var open := can_buy(id)
+		ready += int(open)
+		var text := Ui.euro(progress.price(id))
+		if progress.is_maxed(id):
+			text = "voll"
+		elif not progress.is_unlocked(id):
+			text = "ab Stufe %d" % Progress.UPGRADES[id].level
+		if label.text != text:
+			label.text = text
+		var color := AFFORDABLE if open else TOO_DEAR
+		if label.modulate != color:
+			label.modulate = color
+	var note := "%d kaufbar" % ready if ready else ""
+	if _header.text != note:
+		_header.text = note
 
 
 ## Wie viele Gegenstände gerade im Fach stehen.
@@ -102,6 +177,7 @@ func _build_shelves() -> void:
 	var back := Geo.textured("concrete", Color(0.5, 0.54, 0.58), 0.6, 0.9)
 	var steel := Geo.textured("paint", Color(0.62, 0.65, 0.68), 1.2, 0.8, 0.7)
 	var blue := Geo.paint(Site.color("sign"))
+	var dark := Geo.material(Color(0.04, 0.05, 0.07), 0.6)
 	var geo := Geo.new()
 	var height := CELL.y * 2
 	geo.box(back, Vector3(WIDTH, height, 0.02), Vector3(0, BOTTOM + height / 2, 0.01))
@@ -125,12 +201,30 @@ func _build_shelves() -> void:
 		if id == &"tragen":
 			for i in grid.x:
 				geo.rod(steel, 0.008, _place(id, i) + Vector3(0, 0.62, -DEPTH / 2), _place(id, i) + Vector3(0, 0.64, -0.02))
+		# Preisschild an der Vorderkante des Fachbodens
+		geo.box(dark, Vector3(0.4, 0.09, 0.008), corner + Vector3(CELL.x / 2, 0.058, DEPTH + 0.004), Vector3.ZERO, 0.003)
+		_prices[id] = _text("", corner + Vector3(CELL.x / 2, 0.058, DEPTH + 0.012), 0.066, Color.WHITE)
+	_header = _text("", Vector3(WIDTH / 2 - 0.05, BOTTOM + height + 0.095, DEPTH + 0.014), 0.085, AFFORDABLE)
+	_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	geo.instance(self, "Shelves").layers = Layers.INDOOR
-	var body := StaticBody3D.new()
-	body.collision_layer = Layers.WORLD
-	body.collision_mask = 0
-	add_child(body)
-	Geo.collider(body, Vector3(WIDTH, height + 0.2, DEPTH), Vector3(0, BOTTOM + height / 2, DEPTH / 2))
+	_body = StaticBody3D.new()
+	_body.collision_layer = Layers.WORLD
+	_body.collision_mask = 0
+	add_child(_body)
+	Geo.collider(_body, Vector3(WIDTH, height + 0.2, DEPTH), Vector3(0, BOTTOM + height / 2, DEPTH / 2))
+
+
+## Leuchtender Rahmen um das Fach, auf das man schaut.
+func _build_frame() -> void:
+	var geo := Geo.new()
+	var front := DEPTH + 0.008
+	for side: float in [0.0, 1.0]:
+		geo.box(_frame_look, Vector3(0.022, CELL.y + 0.022, 0.014), Vector3(side * CELL.x, CELL.y / 2, front))
+		geo.box(_frame_look, Vector3(CELL.x + 0.022, 0.022, 0.014), Vector3(CELL.x / 2, side * CELL.y, front))
+	_frame = geo.instance(self, "Frame")
+	_frame.layers = Layers.INDOOR
+	_frame.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_frame.visible = false
 
 
 func _text(text: String, at: Vector3, height: float, color: Color) -> Label3D:

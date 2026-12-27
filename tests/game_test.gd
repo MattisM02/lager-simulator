@@ -1152,6 +1152,30 @@ func test_whole_upgrade_wall_fills_when_someone_looks() -> void:
 		check(wide < UpgradeWall.WIDTH and (text.text == "AUSBAUTEN" or wide < 0.66), "%s ist zu breit: %.2f m" % [text.text, wide])
 
 
+func test_whole_upgrade_wall_sells_what_you_look_at() -> void:
+	await _start()
+	var wall: UpgradeWall = _game.get_node("UpgradeWall")
+	_game.progress.level = 2
+	for id: StringName in UpgradeWall.GRID:
+		var spot := wall.to_global(UpgradeWall._corner(id) + Vector3(UpgradeWall.CELL.x / 2, UpgradeWall.CELL.y / 2, UpgradeWall.DEPTH))
+		_player.global_position = Vector3(spot.x + 1.5, 0, spot.z)
+		var way := spot - (_player.global_position + Vector3.UP * Player.EYE_HEIGHT)
+		_player.rig.yaw = atan2(-way.x, -way.z)
+		_player.rig.pitch = atan2(way.y, Vector2(way.x, way.z).length())
+		_game.money = 0
+		await physics_frames(2)
+		check(_player.aimed_upgrade() == id, "%s nicht anvisiert, sondern '%s'" % [id, _player.aimed_upgrade()])
+		check(not _player.prompt().begins_with("E "), "%s ohne Geld angeboten" % id)
+		_game.money = _game.progress.price(id)
+		var open := _game.progress.is_unlocked(id)
+		check(_player.prompt().begins_with("E ") == open, "%s: '%s'" % [id, _player.prompt()])
+		await _tap(KEY_E)
+		check(_game.progress.count(id) == int(open), "%s: Kauf falsch" % id)
+	_player.global_position = Vector3(15, 0, 5)
+	await physics_frames(2)
+	check(_player.aimed_upgrade() == &"", "Wand aus der Ferne bedient")
+
+
 func test_plan_staff_tags_do_not_overlap() -> void:
 	await _start()
 	var crew: Crew = _game.get_children().filter(func(node: Node) -> bool: return node is Crew)[0]
@@ -1965,7 +1989,10 @@ func test_delivery_rush_pays_double_by_hand() -> void:
 	check(hurried != null, "Kein Eilauftrag")
 	if hurried == null:
 		return
-	check(hurried == _game.orders.back() and _game.reward_for(hurried, true) == 2 * _game.reward_for(hurried), "Zahlt nicht doppelt")
+	check(hurried == _game.orders.back(), "Es eilt nicht der neueste Auftrag, sondern #%d" % hurried.number)
+	# Beide Beträge sind für sich auf ganze Euro gerundet.
+	var normal := _game.reward_for(hurried)
+	check(absi(_game.reward_for(hurried, true) - 2 * normal) <= 1, "Zahlt nicht doppelt: %d statt %d" % [_game.reward_for(hurried, true), 2 * normal])
 	check(_game._rush_sign.visible, "Tafel über dem Tor fehlt")
 	var card := hud._orders.cards()[0]
 	check(card.number == hurried.number and "EILT" in card._worker.text, "Karte steht nicht oben: %s" % card._worker.text)

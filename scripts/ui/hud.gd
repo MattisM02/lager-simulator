@@ -120,6 +120,7 @@ func _ready() -> void:
 	_game.rushed.connect(func(_order: Order) -> void: _sounds.play(&"rush"))
 	_shop.opened.connect(_sounds.play.bind(&"open"))
 	_shop.closed.connect(_sounds.play.bind(&"close"))
+	_game.wall_used.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
 	_shop.bought.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
 
 
@@ -295,9 +296,13 @@ func _show_prompt(text: String) -> void:
 		return
 	_prompt_shown = text
 	var parts := text.split("  ", false, 1)
-	if parts.size() == 2:
+	# Ohne Taste davor ist es nur eine Auskunft.
+	_prompt_key.visible = parts.size() == 2 and parts[0].length() == 1
+	if _prompt_key.visible:
 		Ui.set_key(_prompt_key, parts[0])
 		_prompt_text.text = parts[1].strip_edges()
+	else:
+		_prompt_text.text = text
 
 
 ## [Tasten, was sie tun]

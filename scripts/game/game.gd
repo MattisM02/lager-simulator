@@ -5,6 +5,8 @@ extends Node3D
 signal message(text: String)
 ## Eine richtige Kiste von Hand gepackt, die wievielte in Folge.
 signal gripped(chain: int)
+## Kaufversuch an der Ausbauwand.
+signal wall_used(bought: bool)
 ## Ein Auftrag wurde zum Eilauftrag.
 signal rushed(order: Order)
 ## Eine frische Palette von Hand eingelagert.
@@ -130,6 +132,7 @@ func _ready() -> void:
 	wall.position = Vector3(Hall.WEST + 0.01, 0, 6.05)
 	wall.rotation.y = PI / 2
 	add_child(wall)
+	player.upgrade_wall = wall
 	# Einmal unter dem Boden: So sind Staub und Regalteile übersetzt, bevor man sie braucht.
 	Rack.steps()
 	Dust.puff(self, Vector3(0, -30, 0), Vector2.ONE)

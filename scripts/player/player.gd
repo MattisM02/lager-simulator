@@ -25,6 +25,7 @@ const FORK_BUTTONS := [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD
 const STRIDE := 0.85
 
 var vehicle: Vehicle
+var upgrade_wall: UpgradeWall
 var carried: Array[StringName] = []
 ## Ausbauten: Gehtempo und Kisten auf einmal.
 var walk_factor := 1.0
@@ -202,6 +203,10 @@ func interact() -> void:
 	if vehicle:
 		leave()
 		return
+	var upgrade := aimed_upgrade()
+	if upgrade != &"":
+		upgrade_wall.buy(upgrade)
+		return
 	var target := find_target()
 	if target is Vehicle:
 		enter(target)
@@ -236,6 +241,9 @@ func prompt() -> String:
 		if vehicle.empty_stack_in_reach():
 			return "R  Leere Palette aufnehmen"
 		return ""
+	var upgrade := aimed_upgrade()
+	if upgrade != &"":
+		return upgrade_wall.offer(upgrade)
 	var target := find_target()
 	if target is Vehicle:
 		return "E  %s fahren" % (target as Vehicle).title
@@ -247,12 +255,27 @@ func prompt() -> String:
 	return ""
 
 
+## Fach der Ausbauwand, auf das man schaut, oder leer.
+func aimed_upgrade() -> StringName:
+	if vehicle or upgrade_wall == null or global_position.distance_to(upgrade_wall.global_position) > 5.0:
+		return &""
+	return upgrade_wall.aimed_at(_look(_gaze(), REACH))
+
+
+func _gaze() -> Vector3:
+	return -Basis.from_euler(Vector3(rig.pitch, rig.yaw, 0)).z
+
+
+func _look(forward: Vector3, reach: float) -> Dictionary:
+	var eye := global_position + Vector3.UP * EYE_HEIGHT
+	var query := PhysicsRayQueryParameters3D.create(eye, eye + forward * reach, Layers.SOLID, [get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(query)
+
+
 ## Fahrzeug oder Palette, auf die man schaut - sonst die nächste direkt vor einem.
 func find_target() -> Node3D:
-	var eye := global_position + Vector3.UP * EYE_HEIGHT
-	var forward := -Basis.from_euler(Vector3(rig.pitch, rig.yaw, 0)).z
-	var query := PhysicsRayQueryParameters3D.create(eye, eye + forward * REACH, Layers.SOLID, [get_rid()])
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var forward := _gaze()
+	var hit := _look(forward, REACH)
 	if hit and _usable(hit.collider):
 		return hit.collider
 	var best: Node3D = null
