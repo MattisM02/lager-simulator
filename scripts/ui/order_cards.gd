@@ -11,6 +11,7 @@ const SLIM := 8.0
 
 class Card extends PanelContainer:
 	var number := 0
+	var _mine := false
 	var _number: Label
 	var _lane: Label
 	var _payout: Label
@@ -56,7 +57,11 @@ class Card extends PanelContainer:
 		_work = Meter.new(5, Ui.MONEY)
 		_work_row.add_child(_work)
 
-	func show_order(order: Order, payout: int, pictures: Dictionary) -> void:
+	func show_order(order: Order, payout: int, pictures: Dictionary, own := {}) -> void:
+		var mine: bool = own.get("order") == order
+		if mine != _mine:
+			_mine = mine
+			add_theme_stylebox_override("panel", Ui.glass(10, Color(Ui.ACCENT, 0.7)) if mine else Ui.glass(10))
 		number = order.number
 		_number.text = "#%d" % order.number
 		_lane.text = "WA %d" % (order.lane + 1)
@@ -66,7 +71,11 @@ class Card extends PanelContainer:
 			_cells[i].visible = i < goods.size()
 			if i < goods.size():
 				(_cells[i].get_child(0) as TextureRect).texture = pictures[goods[i]]
-				(_cells[i].get_child(1) as Label).text = "%d× %s" % [order.lines[goods[i]], Goods.title(goods[i])]
+				var text := _cells[i].get_child(1) as Label
+				var wanted: int = order.lines[goods[i]]
+				var have: int = own.have.get(goods[i], 0) if mine else 0
+				text.text = "%d/%d %s" % [have, wanted, Goods.title(goods[i])] if mine else "%d× %s" % [wanted, Goods.title(goods[i])]
+				text.add_theme_color_override("font_color", Ui.TEXT if have < wanted else Ui.MONEY if have == wanted else Ui.BAD)
 		_work_row.visible = order.work > 0.0
 		var who := Crew.NAMES[order.helper % Crew.NAMES.size()] if order.helper >= 0 else "Personal"
 		_worker.text = ("%s packt" % who).to_upper()
@@ -111,12 +120,13 @@ func cards() -> Array[Card]:
 func refresh() -> void:
 	var orders := _game.orders
 	var room := get_viewport_rect().size.y - Ui.MARGIN - below
-	var now := [room]
+	var own := Guide.own_work(_game)
+	var now := [room, own.order.number if own else -1, own.get("have")]
 	for order in orders:
 		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate(), order.work > 0.0, order.helper])
 	if now != _shown:
 		_shown = now
-		_lay_out(orders, room)
+		_lay_out(orders, room, own)
 	for card in _cards:
 		if card.visible:
 			for order in orders:
@@ -124,7 +134,7 @@ func refresh() -> void:
 					card.show_work(order.work)
 
 
-func _lay_out(orders: Array[Order], room: float) -> void:
+func _lay_out(orders: Array[Order], room: float, own: Dictionary) -> void:
 	_count.text = "%d offen" % orders.size() if orders.size() > 0 else "alles verladen"
 	var gap := get_theme_constant("separation")
 	var left := room - (get_child(0) as Control).get_combined_minimum_size().y
@@ -137,7 +147,7 @@ func _lay_out(orders: Array[Order], room: float) -> void:
 			move_child(_more, -1)
 		var card := _cards[i]
 		card.visible = true
-		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures)
+		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own)
 		var need := card.get_combined_minimum_size().y + gap
 		if need + (footer if i < orders.size() - 1 else 0.0) > left:
 			break

@@ -533,6 +533,61 @@ func test_delivery_waits_for_the_truck() -> void:
 	check(truck.loads == 1, "Lieferung nicht gezählt")
 
 
+func test_hud_noises_are_clean() -> void:
+	var begin := Time.get_ticks_msec()
+	for id in Noises.ALL:
+		var stream := Noises.stream(id)
+		var peak := 0
+		var step := 0
+		var count := stream.data.size() / 2
+		for i in count:
+			var value := stream.data.decode_s16(i * 2)
+			peak = maxi(peak, absi(value))
+			if i > 0:
+				step = maxi(step, absi(value - stream.data.decode_s16(i * 2 - 2)))
+		check(peak > 5000 and peak < 31300, "%s: Spitze %d" % [id, peak])
+		if id in Noises.LOOPS:
+			var seam := absi(stream.data.decode_s16(0) - stream.data.decode_s16(count * 2 - 2))
+			check(seam <= step, "%s knackt an der Naht: %d, sonst höchstens %d" % [id, seam, step])
+		else:
+			check(absi(stream.data.decode_s16(count * 2 - 2)) < 80, "%s endet mit einem Knacks" % id)
+
+
+func test_vehicle_fork_is_heard_while_it_moves() -> void:
+	await _start()
+	var lift := _vehicle("Gabelstapler")
+	_player.enter(lift)
+	await physics_frames(5)
+	check(not lift._fork_noise.playing, "Gabel summt im Stand")
+	lift.set_fork_level(1)
+	await physics_frames(30)
+	check(lift._fork_noise.playing, "Gabel bleibt beim Heben stumm")
+	await physics_frames(600)
+	check(not lift._fork_noise.playing, "Gabel summt oben weiter")
+
+
+func test_hud_card_counts_own_crates() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 2, &"gurken": 1}
+	_game.orders.assign([order])
+	await _frames(12)
+	check("2× Äpfel" in _texts(hud._orders), "ohne Palette: %s" % _texts(hud._orders))
+	var jack := _vehicle("BT")
+	_player.enter(jack)
+	jack.grab(Pallet.create())
+	jack.load_pallet.add_crate(&"aepfel")
+	_player.leave()
+	_player.carry([&"gurken"])
+	await _frames(12)
+	check("1/2 Äpfel" in _texts(hud._orders) and "1/1 Gurken" in _texts(hud._orders), "gepackt: %s" % _texts(hud._orders))
+	_check_fits(hud._orders)
+	order.helper = 0
+	await _frames(12)
+	check("2× Äpfel" in _texts(hud._orders), "zählt beim Auftrag des Personals mit")
+
+
 func test_hud_sounds_are_clean() -> void:
 	for id: StringName in Sounds.VOICES:
 		var data := Sounds.stream(id).data

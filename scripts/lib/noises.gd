@@ -1,0 +1,164 @@
+class_name Noises
+extends RefCounted
+## Geräusche aus der Halle, beim ersten Gebrauch ausgerechnet und im Raum abgespielt.
+
+const RATE := 22050
+const LOOPS: Array[StringName] = [&"diesel", &"beep", &"fork", &"freewheel"]
+const ALL: Array[StringName] = [&"crate", &"wood", &"step", &"hiss", &"diesel", &"beep", &"fork", &"freewheel"]
+
+static var _streams := {}
+
+
+## Spielt ein Geräusch einmal an einem Ort. parent bestimmt nur, mit wem es verschwindet.
+static func play(parent: Node, id: StringName, at: Vector3, volume := 0.0, pitch := 1.0) -> void:
+	var player := AudioStreamPlayer3D.new()
+	player.stream = stream(id)
+	player.volume_db = volume
+	# Kein Griff klingt genau wie der vorige.
+	player.pitch_scale = pitch * randf_range(0.93, 1.07)
+	player.unit_size = 4.0
+	player.max_distance = 35.0
+	parent.add_child(player)
+	player.global_position = at
+	player.finished.connect(player.queue_free)
+	player.play()
+
+
+## Dauergeräusch an einem Gegenstand, stumm bis set_level.
+static func loop(parent: Node3D, id: StringName, reach := 30.0) -> AudioStreamPlayer3D:
+	var player := AudioStreamPlayer3D.new()
+	player.stream = stream(id)
+	player.volume_db = -80.0
+	player.max_distance = reach
+	player.unit_size = reach / 6.0
+	parent.add_child(player)
+	return player
+
+
+## Stärke von 0 bis 1. Was stumm ist, läuft nicht mit.
+static func set_level(player: AudioStreamPlayer3D, level: float) -> void:
+	if level < 0.003:
+		if player.playing:
+			player.stop()
+		return
+	player.volume_db = linear_to_db(level)
+	if not player.playing:
+		player.play()
+
+
+static func stream(id: StringName) -> AudioStreamWAV:
+	if not _streams.has(id):
+		var mix := _mix(id)
+		var data := PackedByteArray()
+		data.resize(mix.size() * 2)
+		for i in mix.size():
+			data.encode_s16(i * 2, int(clampf(mix[i], -0.98, 0.98) * 32000.0))
+		var result := AudioStreamWAV.new()
+		result.format = AudioStreamWAV.FORMAT_16_BITS
+		result.mix_rate = RATE
+		result.data = data
+		if id in LOOPS:
+			result.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			result.loop_end = mix.size()
+		_streams[id] = result
+	return _streams[id]
+
+
+static func _mix(id: StringName) -> PackedFloat32Array:
+	match id:
+		&"crate":
+			# Kunststoff auf Kunststoff: zwei kurze Schläge
+			var mix := _burst(0.2, 0.9, 55.0, 0.45)
+			_ring(mix, 0.0, 240.0, 0.5, 40.0)
+			_ring(mix, 0.045, 310.0, 0.35, 45.0)
+			return _faded(mix)
+		&"wood":
+			var mix := _burst(0.4, 0.65, 30.0, 0.22)
+			_ring(mix, 0.0, 88.0, 0.45, 14.0)
+			_ring(mix, 0.0, 205.0, 0.25, 24.0)
+			_ring(mix, 0.06, 150.0, 0.2, 26.0)
+			return _faded(mix)
+		&"step":
+			var mix := _burst(0.12, 0.9, 48.0, 0.14)
+			_ring(mix, 0.0, 95.0, 0.3, 45.0)
+			return _faded(mix)
+		&"hiss":
+			return _faded(_burst(0.7, 0.55, 6.0, 0.8))
+		&"diesel":
+			# Eine Sekunde, nur ganze Schwingungen: Dann schließt die Schleife ohne Knacks.
+			var mix := _looped_noise(RATE, 0.12, 0.35)
+			for tone: Array in [[32, 0.34], [64, 0.24], [96, 0.16], [128, 0.1], [16, 0.12], [224, 0.04]]:
+				_tone(mix, tone[0], tone[1])
+			for i in mix.size():
+				mix[i] *= 0.8 + 0.2 * sin(TAU * 16.0 * i / RATE)
+			return mix
+		&"beep":
+			var mix := PackedFloat32Array()
+			mix.resize(RATE)
+			var on := RATE / 2
+			for i in on:
+				var edge := minf(1.0, minf(i, on - i) / 220.0)
+				mix[i] = (0.42 * sin(TAU * 1180.0 * i / RATE) + 0.1 * sin(TAU * 3540.0 * i / RATE)) * edge
+			return mix
+		&"fork":
+			var mix := _looped_noise(RATE / 2, 0.06, 0.5)
+			for tone: Array in [[62, 0.3], [124, 0.2], [186, 0.1], [310, 0.07]]:
+				_tone(mix, tone[0], tone[1])
+			return mix
+		_:
+			# Freilauf: zwölf Klicks je halbe Sekunde
+			var mix := PackedFloat32Array()
+			mix.resize(RATE / 2)
+			for click in 12:
+				_ring(mix, click / 24.0, 2600.0, 0.4, 420.0)
+				_ring(mix, click / 24.0, 1150.0, 0.25, 260.0)
+			return mix
+
+
+## Rauschen, das abklingt. bright: 1 = hell, 0 = dumpf.
+static func _burst(length: float, strength: float, decay: float, bright: float) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	var mix := PackedFloat32Array()
+	mix.resize(int(length * RATE))
+	var last := 0.0
+	for i in mix.size():
+		last = lerpf(last, rng.randf_range(-1.0, 1.0), bright)
+		mix[i] = last * strength * exp(-decay * i / RATE) * minf(1.0, i / 40.0)
+	return mix
+
+
+## Rauschen ohne Naht: Das Ende geht in den Anfang über.
+static func _looped_noise(count: int, strength: float, bright: float) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var blend := 2000
+	var raw := PackedFloat32Array()
+	var last := 0.0
+	for i in count + blend:
+		last = lerpf(last, rng.randf_range(-1.0, 1.0), bright)
+		raw.append(last * strength)
+	for i in blend:
+		raw[i] = lerpf(raw[count + i], raw[i], float(i) / blend)
+	raw.resize(count)
+	return raw
+
+
+## Ganze Schwingungen über die Länge der Schleife.
+static func _tone(mix: PackedFloat32Array, cycles: int, strength: float) -> void:
+	for i in mix.size():
+		mix[i] += sin(TAU * cycles * i / mix.size()) * strength
+
+
+static func _ring(mix: PackedFloat32Array, from: float, pitch: float, strength: float, decay: float) -> void:
+	for i in range(int(from * RATE), mix.size()):
+		var age := i / float(RATE) - from
+		if age * decay > 7.0:
+			break
+		mix[i] += sin(TAU * pitch * age) * strength * exp(-decay * age)
+
+
+static func _faded(mix: PackedFloat32Array) -> PackedFloat32Array:
+	for i in mini(600, mix.size()):
+		mix[mix.size() - 1 - i] *= i / 600.0
+	return mix

@@ -35,6 +35,9 @@ var _tractor_unit := Node3D.new()
 var _axles: Array[Node3D] = []
 var _steered: Array[Node3D] = []
 var _rolled := 0.0
+var _engine: AudioStreamPlayer3D
+var _beeper: AudioStreamPlayer3D
+var _loud := 0.0
 var _gate := 0.0
 var _way := Curve3D.new()
 var _at := 0.0
@@ -74,6 +77,20 @@ func _init(index: int, gate: float) -> void:
 		text.visibility_range_end = 45.0
 	_add_body(self, Vector3(2.84, 3.9, 11.5), Vector3(0, 1.95, -5.75))
 	_add_body(_tractor_unit, Vector3(2.6, 3.9, 5.4), Vector3(0, 1.95, -14.3 + HITCH))
+
+
+func _ready() -> void:
+	_engine = Noises.loop(_tractor_unit, &"diesel", 70.0)
+	_beeper = Noises.loop(self, &"beep", 45.0)
+
+
+## Der Motor läuft vom Anlassen bis zum Abstellen am Tor, der Piepser nur rückwärts.
+func _process(delta: float) -> void:
+	var runs := not is_docked() or (_wait > 0.0 and _wait < 2.5)
+	_loud = move_toward(_loud, 0.45 + 0.35 * _speed / SPEED if runs else 0.0, delta * 0.7)
+	_engine.pitch_scale = 0.8 + 0.9 * _speed / SPEED
+	Noises.set_level(_engine, _loud)
+	Noises.set_level(_beeper, 0.16 if state == State.REVERSING and _speed > 0.1 else 0.0)
 
 
 func _add_body(parent: Node3D, box: Vector3, at: Vector3) -> void:
@@ -163,6 +180,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _leave() -> void:
+	Noises.play(self, &"hiss", global_position + Vector3.UP, -6.0)
 	state = State.LEAVING
 	# Auf der Seite des Tors vom Hof, rechts auf der Ringstraße nach Süden, dann hinaus.
 	var side := signf(_gate)
@@ -195,6 +213,8 @@ func _arrive() -> void:
 					_way.get_closest_offset(Vector3(_gate, 0, DOCK - AXLES)))
 		State.REVERSING:
 			state = State.DOCKED
+			_speed = 0.0
+			Noises.play(self, &"hiss", global_position + Vector3.UP, -6.0, 0.85)
 			transform = Transform3D(Basis.IDENTITY, Vector3(_gate, 0, DOCK))
 
 

@@ -6,6 +6,24 @@ extends RefCounted
 const HAND_HEIGHT := 0.6
 
 
+## Der Auftrag, den man gerade selbst packt: {order, have} oder leer. Kisten in der Hand zählen mit.
+static func own_work(game: Game) -> Dictionary:
+	var carrier := _carrier(game.player)
+	var open: Array[Order] = game.orders.filter(func(order: Order) -> bool: return order.helper < 0)
+	if carrier == null or open.is_empty():
+		return {}
+	var pallet := carrier.load_pallet
+	if pallet.crates.is_empty() and game.player.carried.is_empty():
+		return {}
+	var order := Order.best_for(open, pallet if not pallet.crates.is_empty() else null)
+	if pallet.crates.size() > order.crates() + 2:
+		return {}
+	var have := pallet.contents().duplicate()
+	for good in game.player.carried:
+		have[good] = have.get(good, 0) + 1
+	return {"order": order, "have": have}
+
+
 ## {text, at, radius} oder leer, wenn man gerade etwas anderes macht.
 static func next_step(game: Game) -> Dictionary:
 	var player := game.player

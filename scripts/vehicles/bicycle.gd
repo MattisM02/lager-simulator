@@ -29,7 +29,8 @@ func _build() -> void:
 	eye_height = 1.62
 	hip = Vector3(0, 1.03, 0.27)
 	lean = 0.45
-	hum_pitch = 2.2
+	has_motor = false
+	hum_pitch = 0.9
 
 	var black := Geo.material(Color(0.045, 0.05, 0.055), 0.3, 0.3)
 	var green := Geo.material(Color(0.35, 0.8, 0.12), 0.4)

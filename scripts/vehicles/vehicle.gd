@@ -38,6 +38,7 @@ var fork_max := 0.0
 ## Z-Lage der Lastmitte auf der Gabel.
 var load_z := 0.0
 var hum_pitch := 1.0
+var has_motor := true
 ## Ausbauten: schnellerer Antrieb und schnellere Gabel.
 var drive_factor := 1.0
 var fork_factor := 1.0
@@ -61,6 +62,10 @@ var _fork_target := -1.0
 var _tilt := Vector2.ZERO
 var _tilt_velocity := Vector2.ZERO
 var _hum: AudioStreamPlayer3D
+var _fork_noise: AudioStreamPlayer3D
+var _heard_fork := 0.0
+var _fork_moves := false
+var _fork_level := 0.0
 ## Taste erst wieder wirksam, wenn sie losgelassen wurde (sonst nimmt man sofort wieder auf).
 var _fork_latched := false
 
@@ -90,14 +95,18 @@ func _ready() -> void:
 		if child is CollisionShape3D:
 			_shapes.append(child)
 	_hum = AudioStreamPlayer3D.new()
-	_hum.stream = _hum_stream()
+	_hum.stream = _hum_stream() if has_motor else Noises.stream(&"freewheel")
 	_hum.volume_db = -80.0
 	_hum.max_distance = 30.0
 	add_child(_hum)
 	_hum.play()
+	if has_fork:
+		_fork_noise = Noises.loop(self, &"fork", 24.0)
 
 
 func _physics_process(delta: float) -> void:
+	_fork_moves = not is_equal_approx(_heard_fork, fork_height)
+	_heard_fork = fork_height
 	var throttle := 0.0
 	var turn := 0.0
 	var brake := false
@@ -199,6 +208,8 @@ func slot_in_reach() -> Dictionary:
 
 
 func grab(pallet: Pallet) -> void:
+	if is_inside_tree():
+		Noises.play(self, &"wood", _load_point(), -9.0, 1.35)
 	load_pallet = pallet
 	if pallet.is_inside_tree():
 		fork_height = maxf(fork_height, pallet.global_position.y)
@@ -251,7 +262,11 @@ func _animate(_delta: float) -> void:
 	pass
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _fork_noise:
+		_fork_level = move_toward(_fork_level, 0.3 if _fork_moves else 0.0, delta * 3.0)
+		_fork_noise.pitch_scale = 0.8 + _fork_level + (0.0 if load_pallet else 0.15)
+		Noises.set_level(_fork_noise, _fork_level)
 	var volume := clampf(absf(speed) / max_forward, 0.0, 1.0)
 	_hum.volume_db = linear_to_db(volume * 0.22 + 0.0001)
 	_hum.pitch_scale = hum_pitch * (0.6 + volume * 0.9)
@@ -308,6 +323,7 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 		pallet.global_position.y = 0.0
 	else:
 		(slot.rack as Rack).put(pallet, slot.index)
+	Noises.play(get_parent(), &"wood", pallet.global_position, -4.0, 1.0 - pallet.crates.size() * 0.01)
 	pallet_dropped.emit(pallet)
 
 
