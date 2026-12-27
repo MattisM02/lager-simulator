@@ -319,9 +319,14 @@ func add_vehicle(vehicle: Vehicle, at: Vector3, yaw: float) -> Vehicle:
 	vehicle.rotation.y = yaw
 	vehicle.pallet_dropped.connect(_on_pallet_dropped)
 	add_child(vehicle)
+	_tune(vehicle)
+	return vehicle
+
+
+func _tune(vehicle: Vehicle) -> void:
 	vehicle.drive_factor = progress.drive_factor()
 	vehicle.fork_factor = progress.fork_factor()
-	return vehicle
+	Tuning.fit(vehicle, progress.count(&"antrieb"), progress.count(&"hydraulik"))
 
 
 func pay(amount: int) -> bool:
@@ -432,6 +437,9 @@ func buy_upgrade(id: StringName) -> bool:
 	if not pay(progress.price(id)):
 		return false
 	progress.add(id)
+	var news := Tuning.news(id, progress.count(id))
+	if news != "":
+		message.emit(news)
 	return true
 
 
@@ -496,8 +504,7 @@ func _apply_upgrades() -> void:
 	player.walk_factor = progress.walk_factor()
 	player.max_carried = Player.MAX_CARRIED + progress.count(&"tragen")
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
-		vehicle.drive_factor = progress.drive_factor()
-		vehicle.fork_factor = progress.fork_factor()
+		_tune(vehicle)
 
 
 ## Jede Arbeitskraft bleibt an ihrem Auftrag, bis er fertig ist oder die Ware dafür fehlt.

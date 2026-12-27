@@ -19,6 +19,31 @@ func test_forklift_drives_steers_and_brakes() -> void:
 	check(is_zero_approx(lift.speed), "Bremse hält nicht an")
 
 
+func test_vehicle_shows_its_upgrades() -> void:
+	await _start()
+	var lift := _vehicle("Gabelstapler")
+	var jack := _vehicle("BT")
+	check(lift.extras.is_empty() and jack.extras.is_empty(), "Schon ohne Ausbau verziert")
+	var said: Array[String] = []
+	_game.message.connect(func(text: String) -> void: said.append(text))
+	_game.progress.level = 10
+	_game.money = 10000000
+	for i in 6:
+		check(_game.buy_upgrade(&"antrieb") and _game.buy_upgrade(&"hydraulik"), "Kauf %d abgelehnt" % i)
+	check(said.size() == Tuning.STEPS.size(), "%d Meldungen statt %d" % [said.size(), Tuning.STEPS.size()])
+	await _frames(3)
+	for vehicle: Vehicle in [lift, jack]:
+		check(vehicle.tuned == Vector2i(6, 6) and vehicle.extras.size() >= 3, "%s zeigt nichts" % vehicle.title)
+		check(vehicle.find_children("Tuning*", "", true, false).size() <= vehicle.extras.size(), "%s: Alte Teile bleiben hängen" % vehicle.title)
+		# Nichts davon schleift am Boden oder steht über das Fahrzeug hinaus.
+		for part: MeshInstance3D in vehicle.extras:
+			var box := vehicle.global_transform.affine_inverse() * part.global_transform * part.get_aabb()
+			check(box.position.y > 0.01 and box.end.y < 2.0 and absf(box.position.x) < 1.2, "%s: Teil sitzt falsch: %s" % [vehicle.title, box])
+	# Auch ein neu gekauftes Fahrzeug kommt gleich so.
+	var fresh := _game.add_vehicle(PalletJack.new(), Vector3(15, 0, 6), 0.0)
+	check(fresh.tuned == Vector2i(6, 6), "Neuer BT kommt ohne Ausbauten")
+
+
 func test_vehicle_hard_braking_leaves_marks() -> void:
 	await _start()
 	var marks: SkidMarks = _game.get_node("SkidMarks")

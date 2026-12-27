@@ -95,8 +95,9 @@ func _build() -> void:
 	feet = [_grip(body, Vector3(-0.17, 0.44, -0.22)), _grip(body, Vector3(0.17, 0.44, -0.24))]
 
 	for x: float in [-0.47, 0.47]:
-		_tire(Vector3(x, 0.26, axle_z), 0.26)
+		wheels.append(_tire(Vector3(x, 0.26, axle_z), 0.26))
 		_rear.append(_tire(Vector3(x * 0.95, 0.21, axle_z + wheelbase), 0.21))
+		wheels.append(_rear[-1])
 
 	# Freisichtmast: Schienen weit außen, Zylinder und Ketten dahinter.
 	# Äußerer Rahmen fest, innerer fährt halb so hoch mit.

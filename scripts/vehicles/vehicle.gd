@@ -42,6 +42,11 @@ var has_motor := true
 ## Ausbauten: schnellerer Antrieb und schnellere Gabel.
 var drive_factor := 1.0
 var fork_factor := 1.0
+## Sichtbare Stufen von Motor und Hydraulik und ihre Teile, siehe Tuning.
+var tuned := Vector2i.ZERO
+var extras: Array[Node3D] = []
+## Räder mit Felge, an die Radkappen passen.
+var wheels: Array[Node3D] = []
 
 var speed := 0.0
 var steer := 0.0
