@@ -10,6 +10,9 @@ const LOST: Array[String] = ["Dein ganzes Geld", "Halle, Regale, Fahrzeuge und W
 
 var _title: Label
 var _kept: VBoxContainer
+## Heller Rahmen um den angewählten Knopf: [Abbrechen, Umziehen].
+var _frames: Array[Panel] = []
+var _going := false
 
 
 func _init() -> void:
@@ -28,11 +31,30 @@ func _init() -> void:
 	_kept = _side(sides, "Das bleibt", Ui.MONEY)
 	var buttons := Ui.row(self, 16)
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	_button(buttons, "Abbrechen", false).pressed.connect(cancelled.emit)
-	_button(buttons, "Jetzt umziehen", true).pressed.connect(confirmed.emit)
+	var stay := _button(buttons, "Abbrechen", false)
+	stay.pressed.connect(cancelled.emit)
+	stay.mouse_entered.connect(choose.bind(false))
+	var go := _button(buttons, "Jetzt umziehen", true)
+	go.pressed.connect(confirmed.emit)
+	go.mouse_entered.connect(choose.bind(true))
+
+
+func choose(going: bool) -> void:
+	_going = going
+	_frames[0].visible = not going
+	_frames[1].visible = going
+
+
+func press() -> void:
+	if _going:
+		confirmed.emit()
+	else:
+		cancelled.emit()
 
 
 func show_move(progress: Progress) -> void:
+	# Wer nur weiterdrückt, zieht nicht aus Versehen um.
+	choose(false)
 	_title.text = "Wirklich nach %s umziehen?" % Site.title(progress.site + 1)
 	for old in _kept.get_children().slice(1):
 		_kept.remove_child(old)
@@ -64,4 +86,12 @@ func _button(parent: Control, text: String, strong: bool) -> Button:
 	if strong:
 		Ui.dress(result, true)
 	parent.add_child(result)
+	var frame := Panel.new()
+	var look := Ui.box(Color.TRANSPARENT, Ui.RADIUS_SMALL + 4, 0, Color.WHITE, 2)
+	look.set_expand_margin_all(5)
+	frame.add_theme_stylebox_override("panel", look)
+	frame.mouse_filter = MOUSE_FILTER_IGNORE
+	frame.set_anchors_preset(PRESET_FULL_RECT)
+	result.add_child(frame)
+	_frames.append(frame)
 	return result

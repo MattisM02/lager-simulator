@@ -1588,8 +1588,13 @@ func test_whole_racks_light_up_with_the_level() -> void:
 	check(not fresh._lamps.visible, "Licht hängt beim Aufbau in der Luft")
 	await _seconds(2.5)
 	check(fresh._lamps.visible, "Nach dem Aufbau bleibt es dunkel")
+	# Neustart mitten im Einschalten
 	_game.progress.level = 1
 	await _frames(3)
+	_game.progress.level = 5
+	await _frames(8)
+	_game.progress.level = 1
+	await _frames(30)
 	check(not Rack.lit and racks.all(func(rack: Rack) -> bool: return rack._lamps == null), "Neuer Standort beginnt mit Licht")
 
 
@@ -2322,6 +2327,67 @@ func test_hud_move_asks_before_it_happens() -> void:
 	await _frames(12)
 	check(hud._status._stars.is_visible_in_tree() and hud._status._stars.text == "3", "Sterne fehlen neben der Stufe")
 	_check_fits(hud._status)
+
+
+func test_hud_move_works_with_keys() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var progress := _game.progress
+	progress.level = Progress.MOVE_LEVEL
+	progress.stars = 1
+	hud.toggle_shop()
+	await _frames(20)
+	var shop := hud._shop
+	var card := shop.move_card()
+	var place := card.get_global_rect()
+	for i in 8:
+		_tap(KEY_S)
+	check(card.chosen and shop.cards().all(func(one: UpgradeCard) -> bool: return not one.chosen), "Nach unten kommt man nicht zum Umzug")
+	_tap(KEY_E)
+	check(not shop.confirm().visible, "Umzug ohne Umsatz angeboten")
+	_tap(KEY_W)
+	check(not card.chosen and shop._cards[shop.chosen()].chosen, "Zurück zu den Ausbauten geht nicht")
+	progress.site_earned = 600000
+	await _frames(12)
+	_tap(KEY_S)
+	await _frames(2)
+	check(card.get_global_rect().is_equal_approx(place), "Karte springt beim Anwählen")
+	var money := _game.money
+	_tap(KEY_E)
+	await _frames(2)
+	check(shop.confirm().visible and _game.money == money, "E öffnet die Rückfrage nicht")
+	_check_fits(shop)
+	_tap(KEY_E)
+	await _frames(2)
+	check(not shop.confirm().visible and progress.site == 0, "Zweimal E zieht schon um")
+	_tap(KEY_E)
+	_tap(KEY_D)
+	_tap(KEY_A)
+	_tap(KEY_D)
+	_tap(KEY_ENTER)
+	check(progress.site == 1 and not shop.is_open, "Umzug mit Tasten klappt nicht")
+
+
+func test_hud_move_works_with_the_gamepad() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	_game.progress.level = Progress.MOVE_LEVEL
+	_game.progress.site_earned = 600000
+	hud.toggle_shop()
+	await _frames(20)
+	for i in 8:
+		_press_pad(JOY_BUTTON_DPAD_DOWN)
+	_press_pad(JOY_BUTTON_A)
+	await _frames(2)
+	check(hud._shop.confirm().visible, "A öffnet die Rückfrage nicht")
+	_press_pad(JOY_BUTTON_DPAD_RIGHT)
+	_press_pad(JOY_BUTTON_X)
+	check(_game.progress.site == 1, "Umzug mit dem Gamepad klappt nicht")
+
+
+func _press_pad(button: JoyButton) -> void:
+	_pad(button, true)
+	_pad(button, false)
 
 
 func test_hud_big_numbers_fit() -> void:

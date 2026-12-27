@@ -8,6 +8,12 @@ signal wanted
 enum State { NONE, LOCKED, EARLY, READY }
 const BUTTON_SIZE := Vector2(210, 38)
 
+## Mit Tasten oder Maus angewählt, wie bei den Ausbaukarten.
+var chosen := false:
+	set(value):
+		if value != chosen:
+			chosen = value
+			_dress()
 var _state := State.NONE
 var _body: HBoxContainer
 var _glyph: Glyph
@@ -41,6 +47,12 @@ func _init() -> void:
 	_body.add_child(_go)
 
 
+## Tastatur und Gamepad: dasselbe wie ein Klick auf den Knopf.
+func press() -> void:
+	if _state == State.READY:
+		wanted.emit()
+
+
 func state() -> State:
 	return _state
 
@@ -72,7 +84,8 @@ func refresh(progress: Progress) -> void:
 
 func _dress() -> void:
 	var ready := _state == State.READY
-	add_theme_stylebox_override("panel", Ui.box(Color(Ui.ACCENT, 0.1) if ready else Ui.RAISED, Ui.RADIUS, 10, Ui.ACCENT if ready else Ui.EDGE))
+	add_theme_stylebox_override("panel", Ui.box(Color(Ui.ACCENT, 0.1) if ready else Ui.RAISED, Ui.RADIUS, 10,
+			Ui.ACCENT if ready or chosen else Ui.EDGE, 3 if chosen else 1))
 	_glyph.id = &"schloss" if _state == State.LOCKED else &"stern"
 	_glyph.color = Ui.ACCENT if ready else Ui.MUTED
 	_title.add_theme_color_override("font_color", Ui.MUTED if _state == State.LOCKED else Ui.TEXT)

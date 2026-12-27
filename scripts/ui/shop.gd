@@ -28,6 +28,7 @@ var _cards := {}
 var _groups: HBoxContainer
 var _move: MoveCard
 var _confirm: MoveConfirm
+var _hint_action: Label
 var _milestones: MilestonePage
 var _tabs: Array[Button] = []
 ## Wie man Karten wählt und kauft; auf der Seite der Meilensteine ausgeblendet, behält aber seinen Platz.
@@ -82,7 +83,8 @@ func _init(game: Game) -> void:
 	Ui.key(hint, "WASD")
 	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Wählen"
 	Ui.key(hint, "E")
-	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Kaufen / halten"
+	_hint_action = Ui.label(hint, Ui.SMALL, Ui.MUTED)
+	_hint_action.text = "Kaufen / halten"
 	Ui.spring(head)
 	var purse := Ui.row(Ui.panel(head, Ui.box(Ui.RAISED, 18, 7, Ui.EDGE)), 8)
 	purse.add_child(Glyph.new(&"muenze", 24))
@@ -204,7 +206,10 @@ func _ask_move(asking: bool) -> void:
 	if asking:
 		_confirm.custom_minimum_size = _groups.size + Vector2(0, _move.size.y + 14)
 		_confirm.show_move(_game.progress)
+		# Das kürzere Wort behält den Platz des längeren, sonst wandert die Kopfzeile.
+		_hint_action.custom_minimum_size.x = _hint_action.size.x
 	_confirm.visible = asking
+	_hint_action.text = "Bestätigen" if asking else "Kaufen / halten"
 	_groups.visible = not asking
 	_move.visible = not asking
 
@@ -248,14 +253,17 @@ func chosen() -> StringName:
 
 func choose(id: StringName) -> void:
 	_chosen = id
+	_move.chosen = false
 	for card: UpgradeCard in _cards.values():
 		card.chosen = card.id == id
 
 
 ## WASD oder Pfeile wählen eine Karte, E oder Enter kauft. Gibt zurück, ob die Taste gemeint war.
 func take_key(event: InputEvent) -> bool:
-	if not (event is InputEventKey or event is InputEventJoypadButton) or _confirm.visible:
+	if not (event is InputEventKey or event is InputEventJoypadButton):
 		return false
+	if _confirm.visible:
+		return _answer_by_key(event)
 	if event.is_action_pressed("fork_up"):
 		_show_page(not _milestones.visible)
 		return true
@@ -269,6 +277,9 @@ func take_key(event: InputEvent) -> bool:
 			return true
 	for action: String in ["interact", "ui_accept"]:
 		if event.is_action_pressed(action):
+			if _move.chosen:
+				_move.press()
+				return true
 			_buy(_chosen)
 			_hold(_chosen, true)
 			return true
@@ -277,7 +288,28 @@ func take_key(event: InputEvent) -> bool:
 	return false
 
 
+func _answer_by_key(event: InputEvent) -> bool:
+	for action: String in ["move_left", "ui_left"]:
+		if event.is_action_pressed(action):
+			_confirm.choose(false)
+			return true
+	for action: String in ["move_right", "ui_right"]:
+		if event.is_action_pressed(action):
+			_confirm.choose(true)
+			return true
+	for action: String in ["interact", "ui_accept"]:
+		if event.is_action_pressed(action):
+			_confirm.press()
+			return true
+	return false
+
+
 func _step(way: Vector2) -> void:
+	if _move.chosen:
+		# Von der Umzugskarte geht es nur zurück nach oben.
+		if way == Vector2.UP:
+			choose(_chosen)
+		return
 	var from: Vector2 = _cards[_chosen].get_global_rect().get_center()
 	var best := INF
 	var next := _chosen
@@ -293,6 +325,11 @@ func _step(way: Vector2) -> void:
 	if next != _chosen:
 		_let_go()
 		choose(next)
+	elif way == Vector2.DOWN:
+		_let_go()
+		for card: UpgradeCard in _cards.values():
+			card.chosen = false
+		_move.chosen = true
 
 
 func _hold(id: StringName, by_key: bool) -> void:

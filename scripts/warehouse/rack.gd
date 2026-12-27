@@ -160,6 +160,9 @@ func show_light(delay := 0.0) -> void:
 
 
 func _switch_on() -> void:
+	# Umzug oder Umbau mitten im Einschalten: Die Lampen sind schon weg.
+	if _lamps == null:
+		return
 	_lamps.visible = not _in_parts
 	Noises.play(self, &"wood", global_position + Vector3.UP * 2.0, -10.0, 2.2)
 
