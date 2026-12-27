@@ -108,6 +108,8 @@ var _opening := false
 var _started := false
 var _wing := Wing.new()
 var _wing_time := 0.0
+## Wie lange der Blick nach oben noch zuerst zu Halle 2 führt.
+var _worth_seeing := 0.0
 ## Richtige Griffe in Folge und die Zeit, die der nächste noch hat.
 var grips := 0
 var grip_left := 0.0
@@ -228,6 +230,11 @@ func _process(delta: float) -> void:
 			_show_storing_pay()
 	_load_waiting()
 	_grow_wing()
+	_worth_seeing = maxf(_worth_seeing - delta, 0.0)
+	if _worth_seeing > 0.0 and player.rig.is_plan():
+		# Zu Fuß gekauft: Der erste Blick von oben geht zu Halle 2.
+		_worth_seeing = 0.0
+		look_at_spot(Vector3(Wing.EAST - Wing.WIDTH / 2, 0, Wing._middle(_wing.built - 1) - 6.0))
 	# Auf dem Weg nach oben ist das Dach ganz weg, bevor die Kamera hindurchfährt.
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, player.rig.global_position.y)
 	hall.set_open(0.5 if warm_up else maxf(height, smoothstep(0.03, 0.5, player.rig.lift())) * (1.0 - player.rig.aerial()))
@@ -587,12 +594,13 @@ func _grow_wing() -> void:
 		return
 	_wing.grow(sections, _started)
 	if _started:
+		_worth_seeing = 0.0 if player.rig.is_plan() else 30.0
 		if player.rig.is_plan():
 			look_at_spot(Vector3(Wing.EAST - Wing.WIDTH / 2, 0, Wing._middle(_wing.built - 1) - 6.0))
 		var party := create_tween()
 		party.tween_interval(1.6)
 		party.tween_callback(_open_part.bind(Vector3(Wing.EAST - Wing.WIDTH / 2, Wing.HEIGHT, Wing._middle(_wing.built - 1)), "+%s/min" % Ui.euro(roundi(progress.wing_income() * 60.0 / _wing.built))))
-		message.emit("Halle 2 ist gewachsen: Abschnitt %d von %d arbeitet." % [_wing.built, Wing.SECTIONS])
+		message.emit(("Halle 2 ist gewachsen: Abschnitt %d von %d arbeitet." + (" Tab zeigt sie dir." if _worth_seeing > 0.0 else "")) % [_wing.built, Wing.SECTIONS])
 
 
 func _run_wing(delta: float) -> void:

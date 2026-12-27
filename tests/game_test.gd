@@ -2397,6 +2397,32 @@ func test_whole_solar_panels_keep_clear_of_the_roof_units() -> void:
 			z += Hall.ROOF_UNIT_STEP
 
 
+func test_whole_purchase_on_foot_shows_its_gain() -> void:
+	await _start()
+	var wall := _player.upgrade_wall
+	_game.progress.level = 9
+	_game.money = 100
+	wall.buy(&"schuhe")
+	check(not wall.has_node("Gain") and not wall._flash.visible, "Ohne Geld wird gefeiert")
+	_game.money = 100000
+	wall.buy(&"schuhe")
+	check(wall._gain.text == "+7 % Gehtempo" and wall._flash.visible, "Gewinn nicht gezeigt: %s" % wall._gain.text)
+	wall.buy(&"schuhe")
+	check(wall._gain.text == "+14 % Gehtempo", "Zweiter Kauf: %s" % wall._gain.text)
+	await get_tree().create_timer(2.2).timeout
+	check(not is_instance_valid(wall._gain) and not wall._flash.visible, "Gewinn bleibt stehen")
+	# Halle 2 wächst außer Sicht: Der nächste Blick von oben geht zu ihr, aber nur der eine.
+	check(_game.buy_upgrade(&"fluegel"), "Kauf abgelehnt")
+	_tap(KEY_TAB)
+	await _frames(110)
+	check(_player.rig.plan_focus.x < Wing.EAST, "Blick geht nicht zu Halle 2: %s" % _player.rig.plan_focus)
+	_tap(KEY_TAB)
+	await _frames(60)
+	_tap(KEY_TAB)
+	await _frames(110)
+	check(_player.rig.plan_focus.x > Hall.WEST, "Blick geht immer wieder zu Halle 2")
+
+
 func test_whole_building_waits_until_the_shop_closes() -> void:
 	await _start()
 	var wing: Wing = _game._wing

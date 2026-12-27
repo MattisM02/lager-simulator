@@ -31,6 +31,9 @@ var _header: Label3D
 var _frame: MeshInstance3D
 var _frame_look := Geo.material(Color.WHITE, 0.5, 0.0, 1.0).duplicate() as StandardMaterial3D
 var _body: StaticBody3D
+var _gain: Label3D
+var _flash := MeshInstance3D.new()
+var _glow: Tween
 ## Fach, für das die Taste noch gedrückt ist, wie im Menü.
 var _holding := &""
 var _repeats := 0
@@ -45,6 +48,7 @@ func _init(game: Game) -> void:
 func _ready() -> void:
 	_build_shelves()
 	_build_frame()
+	_build_lights()
 	for id: StringName in GRID:
 		_show(id, _game.progress.count(id))
 
@@ -106,7 +110,7 @@ func buy(id: StringName) -> void:
 	_holding = id
 	_repeats = 0
 	_wait = Shop.HOLD_DELAY
-	_game.wall_used.emit(_game.buy_upgrade(id))
+	_try(id)
 
 
 ## Gedrückt halten kauft weiter, bis das Geld nicht mehr reicht oder der Blick das Fach verlässt.
@@ -120,7 +124,42 @@ func _keep_buying(aimed: StringName, delta: float) -> void:
 	if _wait <= 0.0:
 		_repeats += 1
 		_wait = maxf(Shop.HOLD_SLOW * pow(0.85, _repeats), Shop.HOLD_FAST)
-		_game.wall_used.emit(_game.buy_upgrade(_holding))
+		_try(_holding)
+
+
+func _try(id: StringName) -> void:
+	var done := _game.buy_upgrade(id)
+	_game.wall_used.emit(done)
+	if done:
+		_cheer(id)
+
+
+## Das Fach leuchtet auf, und was der Kauf bringt, kommt groß heraus.
+func _cheer(id: StringName) -> void:
+	var middle := _corner(id) + Vector3(CELL.x / 2, CELL.y / 2 - 0.03, 0)
+	if _gain:
+		_gain.queue_free()
+	_gain = _text(_game.progress.effect(id, _game.progress.count(id)), middle + Vector3(0, 0.1, DEPTH + 0.05), 0.12, Color(1.0, 0.8, 0.25))
+	_gain.name = "Gain"
+	_gain.no_depth_test = true
+	_gain.outline_size = 26
+	_gain.outline_modulate = Color(0.04, 0.05, 0.08)
+	_gain.render_priority = 5
+	_gain.outline_render_priority = 4
+	# In der dritten Person steht man weiter weg und davor.
+	var big := 1.0 if _game.player.rig.is_first_person() else 2.0
+	var tween := _gain.create_tween().set_parallel()
+	tween.tween_property(_gain, "scale", Vector3.ONE * big, 0.35).from(Vector3.ONE * 0.2).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_property(_gain, "position", _gain.position + Vector3(0, 0.22 + 0.85 * (big - 1.0), 0.12), 1.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(_gain, "transparency", 1.0, 0.4).set_delay(1.4)
+	tween.chain().tween_callback(_gain.queue_free)
+	_flash.position = middle + Vector3(0, 0, 0.03)
+	_flash.show()
+	if _glow:
+		_glow.kill()
+	_glow = _flash.create_tween()
+	_glow.tween_property(_flash, "transparency", 1.0, 0.7).from(0.25).set_ease(Tween.EASE_OUT)
+	_glow.tween_callback(_flash.hide)
 
 
 func _show_prices() -> void:
@@ -193,6 +232,41 @@ static func _place(id: StringName, i: int) -> Vector3:
 	var step := Vector2((CELL.x - 0.08) / grid.x, 0.74 / grid.y)
 	var row := i / grid.x
 	return _corner(id) + Vector3(0.04 + (i % grid.x + 0.5) * step.x, 0.03 + (grid.y - 1 - row) * step.y, DEPTH / 2)
+
+
+## Lichtleisten in den Fächern: Was hier steht, soll man sehen wollen.
+func _build_lights() -> void:
+	var strip := Geo.material(Color(1.0, 0.93, 0.8), 0.4, 0.0, 2.6)
+	var geo := Geo.new()
+	for id: StringName in GRID:
+		geo.box(strip, Vector3(CELL.x - 0.09, 0.012, 0.018), _corner(id) + Vector3(CELL.x / 2, CELL.y - 0.115, DEPTH - 0.03))
+	var strips := geo.instance(self, "Strips")
+	strips.layers = Layers.INDOOR
+	strips.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for side: float in [-1.0, 1.0]:
+		var lamp := OmniLight3D.new()
+		lamp.position = Vector3(side * WIDTH / 4, BOTTOM + CELL.y, 0.95)
+		lamp.omni_range = 2.1
+		lamp.light_energy = 0.9
+		lamp.light_color = Color(1.0, 0.92, 0.8)
+		lamp.light_specular = 0.2
+		lamp.distance_fade_enabled = true
+		lamp.distance_fade_begin = 25.0
+		add_child(lamp)
+	var glow := QuadMesh.new()
+	glow.size = CELL - Vector2(0.05, 0.05)
+	_flash.mesh = glow
+	_flash.name = "Flash"
+	var look := StandardMaterial3D.new()
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	look.albedo_color = Color(1.0, 0.75, 0.3, 0.8)
+	_flash.material_override = look
+	_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_flash.layers = Layers.INDOOR
+	_flash.hide()
+	add_child(_flash)
 
 
 func _build_shelves() -> void:
