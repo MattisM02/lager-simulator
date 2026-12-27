@@ -659,6 +659,8 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 	if by_hand:
 		progress.extend_streak()
 	var amount := reward_for(order, by_hand)
+	# Vor der Zahlung: Die kann eine Stufe bringen, und die hebt den Lohn schon wieder.
+	var steps := receipt_steps(order, amount)
 	if by_hand and order.rush > 0.0:
 		progress.stats[&"rushed"] += 1
 		Confetti.rain(self, at + Vector3.UP * 4.5, 6.0, 140)
@@ -667,11 +669,69 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 	report.note(amount, order.lane)
 	progress.ship(order.crates(), amount, by_hand)
 	paid.emit(amount, at, by_hand)
-	show_amount(amount, at)
+	if by_hand:
+		_show_receipt(steps, at)
+	else:
+		show_amount(amount, at)
 	if by_hand:
 		message.emit(("Eilauftrag #%d geschafft, doppelter Lohn: +%s" if order.rush > 0.0 else "Auftrag #%d verladen: +%s") % [order.number, Ui.euro(amount)])
 	if orders.is_empty():
 		_order_timer = minf(_order_timer, 3.0)
+
+
+## Die Zeilen der Abrechnung: Grundlohn, dann alles, was ihn vervielfacht, zuletzt die Summe.
+func receipt_steps(order: Order, amount: int) -> Array[String]:
+	var steps: Array[String] = []
+	if progress.streak_factor() > 1.0:
+		steps.append("%d. in Serie  %s" % [progress.streak, Ui.times(progress.streak_factor())])
+	if order.rush > 0.0:
+		steps.append("Eilauftrag  %s" % Ui.times(RUSH_FACTOR))
+	if not steps.is_empty():
+		steps.push_front("Lohn  %s" % Ui.euro(reward_for(order)))
+	steps.append("+" + Ui.euro(amount))
+	return steps
+
+
+## Selbst verladen: Die Abrechnung baut sich über der Palette auf, die Summe springt heraus,
+## und eine grüne Welle läuft über die Ladebahn.
+func _show_receipt(steps: Array[String], at: Vector3) -> void:
+	var big := 1.6 if player.rig.is_plan() else 1.0
+	var beat := 0.32
+	var last := (steps.size() - 1) * beat
+	for i in steps.size():
+		var total := i == steps.size() - 1
+		var spot := at + Vector3.UP * (2.1 + (0.2 if not total else 0.0) + (steps.size() - 1 - i) * 0.4 * big)
+		var line := _rise_text(steps[i], spot, (0.62 if total else 0.3) * big,
+				Color(1.0, 0.8, 0.25) if total else Color(0.94, 0.96, 1.0), 0.5, i * beat, last + 2.6)
+		line.name = "Receipt"
+		var pop := line.create_tween()
+		line.scale = Vector3.ONE * 0.01
+		pop.tween_interval(i * beat)
+		pop.tween_property(line, "scale", Vector3.ONE, 0.32 if total else 0.18).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_run_wave(at, last)
+	if progress.streak % 5 == 0:
+		Confetti.rain(self, at + Vector3.UP * 4.5, 6.0, 180)
+
+
+func _run_wave(at: Vector3, wait: float) -> void:
+	var look := ShaderMaterial.new()
+	look.shader = load("res://assets/shaders/beacon.gdshader")
+	look.set_shader_parameter("tint", Color(0.25, 1.0, 0.45))
+	look.set_shader_parameter("strength", 0.0)
+	var wave := MeshInstance3D.new()
+	wave.name = "Wave"
+	wave.mesh = PlaneMesh.new()
+	(wave.mesh as PlaneMesh).size = Vector2.ONE
+	wave.material_override = look
+	wave.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	wave.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	wave.position = Vector3(at.x, 0.06, at.z)
+	add_child(wave)
+	var tween := wave.create_tween()
+	tween.tween_interval(wait)
+	tween.tween_property(wave, "scale", Vector3(11, 1, 11), 1.1).from(Vector3(1.5, 1, 1.5)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(look, "shader_parameter/strength", 0.0, 1.1).from(1.0)
+	tween.tween_callback(wave.queue_free)
 
 
 func rush_order() -> Order:
@@ -1013,7 +1073,7 @@ func _show_packed(pallet: Pallet) -> void:
 	_packed_text = _rise_text(text, pallet.global_position + Vector3.UP * (pallet.height() + 0.3), 0.14, color, 0.35)
 
 
-func _rise_text(text: String, at: Vector3, size: float, color: Color, rise := 1.6) -> Label3D:
+func _rise_text(text: String, at: Vector3, size: float, color: Color, rise := 1.6, wait := 0.0, stay := 2.4) -> Label3D:
 	var label := Geo.sign_text(self, text, at, size, color)
 	label.name = "Reward"
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -1024,8 +1084,8 @@ func _rise_text(text: String, at: Vector3, size: float, color: Color, rise := 1.
 	label.outline_render_priority = 4
 	label.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var tween := label.create_tween().set_parallel()
-	tween.tween_property(label, "position:y", at.y + rise, 2.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	tween.tween_property(label, "transparency", 1.0, 0.8).set_delay(1.6)
+	tween.tween_property(label, "position:y", at.y + rise, stay - wait).set_delay(wait).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(label, "transparency", 1.0, 0.8).set_delay(stay - 0.8)
 	tween.chain().tween_callback(label.queue_free)
 	return label
 

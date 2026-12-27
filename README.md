@@ -19,6 +19,7 @@ Spielbarer Prototyp mit einem kompletten Ablauf:
 Rundherum:
 - Ausbauten im Laden (U), Lagerstufen, Ziele, Meilensteine und endlose Aufgaben
 - Großer BT: fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware
+- Abrechnung am Tor: Beim eigenhändigen Verladen zählen Lohn, Serie und Eilauftrag sichtbar zur Summe hoch
 - Einlager-Tour: Die nächste Palette innerhalb von 35 Sekunden bringt das 1,5-Fache, jede weitere das Doppelte
 - Schilder in der Planung: Über jedem Ausgang steht, wie viele Aufträge dort warten und was sie bringen
 - Rücklicht, Bremslicht und weißes Licht beim Zurücksetzen an allen Fahrzeugen, nachts kräftige Scheinwerfer
