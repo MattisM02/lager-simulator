@@ -124,7 +124,8 @@ static func caption(parent: Node, text: String, color := MUTED) -> Label:
 ## Tastenkappe. `strong` für die Taste, die gerade etwas tut.
 static func key(parent: Node, text: String, size := SMALL, strong := false) -> Label:
 	var result := label(parent, size, INK if strong else TEXT, BOLD)
-	result.text = text
+	result.add_to_group("keycaps")
+	set_key(result, text)
 	result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	result.custom_minimum_size.x = size * 1.75
@@ -135,6 +136,12 @@ static func key(parent: Node, text: String, size := SMALL, strong := false) -> L
 	cap.border_width_bottom = 3
 	result.add_theme_stylebox_override("normal", cap)
 	return result
+
+
+## Beschriftet eine Tastenkappe; mit Gamepad steht dort dessen Taste.
+static func set_key(target: Label, text: String) -> void:
+	target.set_meta("key", text)
+	target.text = Pad.cap(text)
 
 
 static func row(parent: Node, gap := GAP) -> HBoxContainer:

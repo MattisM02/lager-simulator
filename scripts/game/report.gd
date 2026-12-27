@@ -71,7 +71,7 @@ static func advice(game: Game, stock: Dictionary, shelves: Vector2i, arrivals: V
 	var staff := progress.count(&"personal")
 	var waiting := game.orders.size() - packing(game)
 	if progress.is_unlocked(&"personal") and not progress.is_maxed(&"personal") and waiting > 0 and packing(game) >= staff:
-		return {"text": "Aufträge warten: Personal einstellen (U)", "urgent": false}
+		return {"text": "Aufträge warten: Personal einstellen (%s)" % Pad.cap("U"), "urgent": false}
 	if waiting > 0:
 		return {"text": "%d %s auf dich" % [waiting, "Auftrag wartet" if waiting == 1 else "Aufträge warten"], "urgent": false}
 	return {"text": "Alles läuft", "urgent": false}

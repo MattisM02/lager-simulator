@@ -134,7 +134,7 @@ func _input(event: InputEvent) -> void:
 		_game.guide_on = not _game.guide_on
 		show_message("Wegweiser an" if _game.guide_on else "Wegweiser aus")
 	elif _welcome.visible:
-		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_text_submit"):
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_text_submit") or event.is_action_pressed("ui_accept"):
 			_welcome.proceed()
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_shop"):
@@ -264,7 +264,7 @@ func _show_prompt(text: String) -> void:
 	_prompt_shown = text
 	var parts := text.split("  ", false, 1)
 	if parts.size() == 2:
-		_prompt_key.text = parts[0]
+		Ui.set_key(_prompt_key, parts[0])
 		_prompt_text.text = parts[1].strip_edges()
 
 
@@ -280,6 +280,13 @@ func _help_lines(vehicle: Vehicle) -> Array:
 		if vehicle.fork_max > 1.0:
 			lines.append(["1  2  3", "Gabel auf Regalebene"])
 		lines.append(["E", "Absteigen"])
+	if Pad.active:
+		if vehicle:
+			lines.append(["LT  RT", "Zurück / Gas"])
+		else:
+			lines.append(["Mausrad", "Zoom"])
+		lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["H", "Wegweiser"]])
+		return lines
 	lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["H", "Wegweiser"], ["Mausrad", "Zoom"], ["F3  M", "Grafik / Ton"]])
 	return lines
 

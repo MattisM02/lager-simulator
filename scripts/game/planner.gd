@@ -162,7 +162,8 @@ func _process(delta: float) -> void:
 		return
 	var rig := _game.player.rig
 	rig.pan(Input.get_vector("move_left", "move_right", "move_forward", "move_back"), delta, _game.hall.floor_rect())
-	rig.plan_yaw += Input.get_axis("rotate_right", "interact") * 1.8 * delta
+	if not Pad.active:
+		rig.plan_yaw += Input.get_axis("rotate_right", "interact") * 1.8 * delta
 	var was_visible := _ghost.visible
 	_ghost.visible = ITEMS.has(tool)
 	if _ghost.visible:

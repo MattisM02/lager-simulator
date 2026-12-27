@@ -1267,6 +1267,73 @@ func test_plan_staff_tags_avoid_rack_tags() -> void:
 	check(hits == 0, "%d Regalschilder verdeckt" % hits)
 
 
+func test_hud_gamepad_walks_looks_and_drives() -> void:
+	await _start()
+	var from := _player.global_position
+	var yaw := _player.rig.yaw
+	_axis(JOY_AXIS_LEFT_Y, -1.0)
+	await physics_frames(30)
+	_axis(JOY_AXIS_LEFT_Y, 0.0)
+	check(_player.global_position.distance_to(from) > 0.8, "Der linke Stick geht nicht")
+	_axis(JOY_AXIS_RIGHT_X, 1.0)
+	await physics_frames(20)
+	_axis(JOY_AXIS_RIGHT_X, 0.0)
+	check(angle_difference(yaw, _player.rig.yaw) < -0.3, "Der rechte Stick dreht den Blick nicht nach rechts")
+	var caps := get_tree().get_nodes_in_group("keycaps")
+	check(caps.any(func(label: Label) -> bool: return label.text == "≡"), "Die Tastenkappen zeigen nicht das Gamepad")
+	var bt := _vehicle("BT")
+	_player.enter(bt)
+	await physics_frames(3)
+	_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
+	await physics_frames(20)
+	check(bt.speed < -0.2, "LT fährt nicht rückwärts: %.2f" % bt.speed)
+	_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
+	_tap(KEY_H)
+	check(not Pad.active and caps.any(func(label: Label) -> bool: return is_instance_valid(label) and label.text == "U"), "Tastatur schaltet nicht zurück")
+
+
+func test_hud_gamepad_plans_and_shops() -> void:
+	await _start()
+	_pad(JOY_BUTTON_BACK, true)
+	_pad(JOY_BUTTON_BACK, false)
+	await physics_frames(90)
+	check(_player.rig.is_plan(), "View öffnet die Planung nicht")
+	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
+	var tile: Control = bar.tiles()[0]
+	var place := tile.global_position
+	_tap(KEY_F15)
+	await physics_frames(5)
+	check(not Pad.active and tile.global_position.is_equal_approx(place), "Die Kacheln verrutschen beim Gerätewechsel")
+	var before := get_viewport().get_mouse_position()
+	_axis(JOY_AXIS_RIGHT_X, 1.0)
+	await physics_frames(20)
+	_axis(JOY_AXIS_RIGHT_X, 0.0)
+	check(get_viewport().get_mouse_position().x > before.x + 50.0, "Der Zeiger folgt dem Stick nicht")
+	var planner: Planner = _game.get_node("Planner")
+	planner.select(&"regal")
+	_pad(JOY_BUTTON_B, true)
+	_pad(JOY_BUTTON_B, false)
+	await physics_frames(3)
+	check(planner.tool == &"", "B bricht das Bauen nicht ab")
+	var hud: Hud = _game.get_children().filter(func(node: Node) -> bool: return node is Hud)[0]
+	_pad(JOY_BUTTON_START, true)
+	_pad(JOY_BUTTON_START, false)
+	await physics_frames(3)
+	check(_player.in_menu, "Start öffnet den Laden nicht")
+	var chosen: StringName = hud._shop._chosen
+	_pad(JOY_BUTTON_DPAD_RIGHT, true)
+	_pad(JOY_BUTTON_DPAD_RIGHT, false)
+	check(hud._shop._chosen != chosen, "Das Steuerkreuz wählt keine Karte")
+	_axis(JOY_AXIS_LEFT_X, -1.0)
+	await physics_frames(6)
+	_axis(JOY_AXIS_LEFT_X, 0.0)
+	check(hud._shop._chosen == chosen, "Der linke Stick wählt keine Karte")
+	_pad(JOY_BUTTON_B, true)
+	_pad(JOY_BUTTON_B, false)
+	await physics_frames(3)
+	check(not _player.in_menu, "B schließt den Laden nicht")
+
+
 func test_plan_vehicle_comes_in_a_crate() -> void:
 	await _start()
 	var planner: Planner = _game.get_node("Planner")
@@ -1716,6 +1783,22 @@ func _click_at(target: Control, pressed: bool) -> void:
 	event.position = target.get_global_rect().get_center()
 	event.global_position = event.position
 	target.get_viewport().push_input(event, true)
+
+
+func _pad(button: JoyButton, pressed: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _axis(axis: JoyAxis, value: float) -> void:
+	var event := InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = value
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
 
 
 func _key(key: Key, pressed: bool) -> void:

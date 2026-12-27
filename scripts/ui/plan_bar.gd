@@ -6,6 +6,8 @@ extends PanelContainer
 const TILE := Vector2(124, 90)
 const HINTS := [["WASD", "Verschieben"], ["Q  E", "Drehen"], ["R", "Objekt drehen"],
 		["Rechtsklick", "Abbrechen"], ["Mausrad", "Zoom bis Luftbild"], ["Tab", "Zurück ins Lager"]]
+const PAD_HINTS := [["LS", "Verschieben"], ["RS", "Zeiger"], ["A", "Klicken"], ["B", "Abbrechen"], ["←  →", "Drehen"],
+		["RB", "Objekt drehen"], ["LT  RT", "Zoom"], ["View", "Zurück ins Lager"]]
 
 
 class Tile extends Button:
@@ -64,6 +66,8 @@ var _goods := {}
 var _hall: Tile
 var _row: HBoxContainer
 var _report: ReportRow
+var _hints: HBoxContainer
+var _pad_hints: HBoxContainer
 
 
 func _init(game: Game, pictures: Pictures) -> void:
@@ -71,12 +75,10 @@ func _init(game: Game, pictures: Pictures) -> void:
 	var rows := Ui.column(self, 10)
 	_report = ReportRow.new(game)
 	rows.add_child(_report)
-	var hints := Ui.row(rows, 6)
-	hints.alignment = BoxContainer.ALIGNMENT_CENTER
-	for hint: Array in HINTS:
-		for cap: String in (hint[0] as String).split("  "):
-			Ui.key(hints, cap, Ui.SMALL - 1)
-		Ui.label(hints, Ui.SMALL, Ui.MUTED).text = hint[1] + "   "
+	_hints = _hint_row(rows, HINTS)
+	_pad_hints = _hint_row(rows, PAD_HINTS)
+	# Nie beide zugleich, sonst wüchse die Leiste und die Kacheln verrutschten.
+	_pad_hints.hide()
 	_row = Ui.row(rows, 14)
 	var planner: Planner = game.get_node("Planner")
 	var blue := Color(0.08, 0.22, 0.85)
@@ -104,12 +106,24 @@ func _init(game: Game, pictures: Pictures) -> void:
 		supply.add_child(_goods[good])
 
 
+func _hint_row(rows: Node, list: Array) -> HBoxContainer:
+	var hints := Ui.row(rows, 6)
+	hints.alignment = BoxContainer.ALIGNMENT_CENTER
+	for hint: Array in list:
+		for cap: String in (hint[0] as String).split("  "):
+			Ui.key(hints, cap, Ui.SMALL - 1)
+		Ui.label(hints, Ui.SMALL, Ui.MUTED).text = hint[1] + "   "
+	return hints
+
+
 func tiles() -> Array:
 	return _tools.values() + _goods.values() + [_hall]
 
 
 ## Jedes Bild: Welches Werkzeug ist gewählt?
 func show_tool(tool: StringName) -> void:
+	_hints.visible = not Pad.active
+	_pad_hints.visible = Pad.active
 	for item: StringName in _tools:
 		(_tools[item] as Tile).set_pressed_no_signal(tool == item)
 

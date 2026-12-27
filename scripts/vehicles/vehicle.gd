@@ -112,7 +112,7 @@ func _physics_process(delta: float) -> void:
 	var brake := false
 	var lift := 0.0
 	if driver and driver.has_control():
-		throttle = Input.get_axis("move_back", "move_forward")
+		throttle = clampf(Input.get_axis("move_back", "move_forward") + Pad.triggers(), -1.0, 1.0)
 		turn = Input.get_axis("move_right", "move_left")
 		brake = Input.is_action_pressed("jump")
 		lift = Input.get_axis("fork_down", "fork_up")

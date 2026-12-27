@@ -194,7 +194,7 @@ func choose(id: StringName) -> void:
 
 ## WASD oder Pfeile wählen eine Karte, E oder Enter kauft. Gibt zurück, ob die Taste gemeint war.
 func take_key(event: InputEvent) -> bool:
-	if not event is InputEventKey or _confirm.visible:
+	if not (event is InputEventKey or event is InputEventJoypadButton) or _confirm.visible:
 		return false
 	var ways := {"move_left": Vector2.LEFT, "move_right": Vector2.RIGHT, "move_forward": Vector2.UP, "move_back": Vector2.DOWN,
 			"ui_left": Vector2.LEFT, "ui_right": Vector2.RIGHT, "ui_up": Vector2.UP, "ui_down": Vector2.DOWN}

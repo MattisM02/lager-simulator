@@ -77,6 +77,7 @@ func _ready() -> void:
 		progress.from_save(_saved.get("progress", {}))
 		_set_up()
 	_saved = {}
+	add_child(Pad.new($Player))
 	add_child(Crew.new())
 	set_quality(_quality)
 	_apply_upgrades()

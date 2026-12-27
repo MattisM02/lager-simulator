@@ -16,6 +16,7 @@ const BACK_REACH := 0.4
 const EYE_HEIGHT := 1.65
 const REACH := 2.6
 const MAX_CARRIED := 2
+const FORK_BUTTONS := [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT]
 
 ## Aus für Werkzeuge, die die Szene zeigen, ohne die Maus zu übernehmen.
 @export var capture_mouse := true
@@ -67,14 +68,13 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.is_pressed() and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		if in_menu:
 			return
-		rig.wheel(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
-		_update_mouse()
+		zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 	elif event.is_action_pressed("toggle_plan"):
 		rig.toggle_plan()
 		_update_mouse()
 	elif event.is_action_pressed("toggle_view") and not in_menu:
 		rig.toggle_view()
-	elif event.is_action_pressed("ui_cancel"):
+	elif event.is_action_pressed("ui_cancel") and event is InputEventKey:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif rig.is_plan() or in_menu:
 		return
@@ -82,6 +82,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		interact()
 	elif vehicle and event is InputEventKey and event.is_pressed() and event.physical_keycode in [KEY_1, KEY_2, KEY_3]:
 		vehicle.set_fork_level(event.physical_keycode - KEY_1)
+	elif vehicle and event is InputEventJoypadButton and event.is_pressed() and event.button_index in FORK_BUTTONS:
+		vehicle.set_fork_level(FORK_BUTTONS.find(event.button_index))
 	elif event.is_action_pressed("capture_mouse") and capture_mouse and not captured:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
@@ -153,6 +155,12 @@ func has_control() -> bool:
 	return not rig.is_plan() and not in_menu
 
 
+## Ein Schritt näher heran (-1) oder weiter weg (1).
+func zoom(steps: int) -> void:
+	rig.wheel(steps)
+	_update_mouse()
+
+
 ## Dreht den Blick um eine Mausbewegung in Pixeln.
 func look(mouse_delta: Vector2) -> void:
 	rig.look(mouse_delta, MOUSE_SENSITIVITY)
@@ -200,6 +208,7 @@ func interact() -> void:
 	elif target is Pallet:
 		var pallet := target as Pallet
 		var puts := _should_put(pallet)
+		Pad.rumble(0.35, 0.09)
 		Noises.play(get_parent(), &"crate", pallet.global_position + Vector3.UP * 0.6, -5.0, 0.85 if puts else 1.1)
 		if puts:
 			var from := _carry_nodes[-1].global_transform
