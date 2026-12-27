@@ -153,6 +153,7 @@ func start_shift() -> bool:
 		_game.message.emit("Der Prüfplatz ist zugestellt. Erst das Regal dort abreißen.")
 		return false
 	shift = Shift.new(career.rank(), career.shifts)
+	shift.grade = career.grade()
 	_lessons.clear()
 	if career.shifts == 0:
 		_lessons.assign(LESSONS)
@@ -182,7 +183,7 @@ func end_shift() -> void:
 	var summary := career.add(ended)
 	summary.shift = ended
 	summary.pay = _game.pay_inspection(ended.pay(), SPOT) if ended.points > 0 else 0
-	if summary.rank > summary.rank_before or ended.stars() == Shift.STARS.size():
+	if summary.rank > summary.rank_before or summary.grade > summary.grade_before or ended.stars() == Shift.STARS.size():
 		Confetti.rain(_game, SPOT + Vector3.UP * 4.5, 3.0, 90)
 	_light(Color(0.25, 0.9, 0.4))
 	Noises.play(self, &"horn", HATCH + Vector3.UP * 2.0, -14.0, 1.5)
@@ -313,7 +314,7 @@ func _next() -> void:
 		next_delivery = null
 	else:
 		var forced: Variant = _lessons.pop_front() if not _lessons.is_empty() else null
-		delivery = Inspection.generate(rng, shift.rank, shift.checked + 1, 60 + shift.day * 3, forced)
+		delivery = Inspection.generate(rng, shift.rank, shift.checked + 1, 60 + shift.day * 3, forced, shift.grade)
 	flags.clear()
 	cursor = 0
 	aimed = {}

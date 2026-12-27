@@ -140,5 +140,5 @@ func _wait(seconds: float) -> void:
 
 func _shot(file: String) -> void:
 	await RenderingServer.frame_post_draw
-	var error := root.get_texture().get_image().save_png(_folder.path_join(file + ".png"))
+	var error := root.get_texture().get_image().save_jpg(_folder.path_join(file + ".jpg"), 0.88)
 	print("%s %s  %d FPS" % [file, error_string(error), Engine.get_frames_per_second()])

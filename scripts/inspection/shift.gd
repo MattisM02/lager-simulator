@@ -21,6 +21,8 @@ const CHANGEOVER := 6.5
 const PAY := 0.2
 
 var rank := 1
+## Meistergrad des Prüfers: mehr Fehler je Lieferung, etwas mehr Lohn.
+var grade := 0
 var day := 0
 var time_left := LENGTH
 ## Sekunden an der laufenden Lieferung.
@@ -120,7 +122,7 @@ func is_flawless() -> bool:
 
 ## Lohn vor den Ausbauten des Lagers. Höhere Ränge und Sterne zahlen besser.
 func pay() -> float:
-	return points * PAY * (1.0 + 0.08 * (rank - 1)) * (1.0 + 0.1 * stars())
+	return points * PAY * (1.0 + 0.08 * (rank - 1) + 0.05 * mini(grade, 10)) * (1.0 + 0.1 * stars())
 
 
 func clock_text() -> String:

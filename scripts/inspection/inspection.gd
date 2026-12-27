@@ -282,7 +282,7 @@ static func wanted(delivery: Delivery, row: StringName) -> Array:
 
 ## Würfelt eine Lieferung für diesen Rang. `forced`: genau diese Abweichungen statt gewürfelter
 ## (leer = einwandfrei); ohne Angabe entscheidet der Zufall.
-static func generate(rng: RandomNumberGenerator, rank: int, number: int, day: int, forced: Variant = null) -> Delivery:
+static func generate(rng: RandomNumberGenerator, rank: int, number: int, day: int, forced: Variant = null, grade := 0) -> Delivery:
 	var delivery := Delivery.new()
 	delivery.number = number
 	delivery.supplier = SUPPLIERS[rng.randi_range(0, SUPPLIERS.size() - 1)]
@@ -306,7 +306,7 @@ static func generate(rng: RandomNumberGenerator, rank: int, number: int, day: in
 
 	var chosen: Array[StringName] = []
 	if forced == null:
-		chosen = _draw_anomalies(rng, rank)
+		chosen = _draw_anomalies(rng, rank, grade)
 	else:
 		chosen.assign(forced)
 	delivery.anomalies = chosen
@@ -341,9 +341,10 @@ static func generate(rng: RandomNumberGenerator, rank: int, number: int, day: in
 		var free := range(load_count).filter(func(index: int) -> bool: return delivery.flaws[index] == &"")
 		delivery.flaws[free[rng.randi_range(0, free.size() - 1)]] = &"schmuggel"
 		delivery.loot = LOOT[rng.randi_range(0, LOOT.size() - 1)]
-		extra += rng.randi_range(9, 16)
+		# Schwer genug, dass die Waage auch dann ausschlägt, wenn fremde Kisten etwas leichter sind.
+		extra += rng.randi_range(12, 20)
 	if &"leicht" in chosen:
-		extra -= rng.randi_range(9, 28)
+		extra -= rng.randi_range(12, 28)
 	if &"haltbar" in chosen:
 		delivery.best_before = delivery.needed - rng.randi_range(1, 9)
 	if &"charge" in chosen:
@@ -361,7 +362,7 @@ static func generate(rng: RandomNumberGenerator, rank: int, number: int, day: in
 
 
 ## Gut die Hälfte der Lieferungen hat etwas; mit dem Rang kommt öfter ein zweiter Fehler dazu.
-static func _draw_anomalies(rng: RandomNumberGenerator, rank: int) -> Array[StringName]:
+static func _draw_anomalies(rng: RandomNumberGenerator, rank: int, grade := 0) -> Array[StringName]:
 	var result: Array[StringName] = []
 	if rng.randf() > 0.58:
 		return result
@@ -370,8 +371,11 @@ static func _draw_anomalies(rng: RandomNumberGenerator, rank: int) -> Array[Stri
 		if rank >= int(ANOMALIES[id]):
 			pool.append(id)
 	var wanted_count := 1
-	if rank >= 3 and rng.randf() < 0.12 + 0.04 * rank:
+	if rank >= 3 and rng.randf() < minf(0.12 + 0.04 * rank + 0.06 * grade, 0.75):
 		wanted_count = 2
+		# Der Meister bekommt mit jedem Grad öfter drei Fehler auf einmal.
+		if rng.randf() < minf(0.08 * grade, 0.4):
+			wanted_count = 3
 	while result.size() < wanted_count and not pool.is_empty():
 		var id: StringName = pool.pop_at(rng.randi_range(0, pool.size() - 1))
 		if _fits(id, result):
@@ -382,7 +386,7 @@ static func _draw_anomalies(rng: RandomNumberGenerator, rank: int) -> Array[Stri
 ## Manche Fehler heben sich auf oder machen einander unlesbar.
 static func _fits(id: StringName, others: Array[StringName]) -> bool:
 	const CLASHES: Array[Array] = [[&"papiere_ware", &"falsche_ware"], [&"papiere_menge", &"fehlmenge"],
-			[&"leicht", &"schmuggel"], [&"fremd", &"falsche_ware"], [&"fremd", &"papiere_ware"]]
+			[&"leicht", &"schmuggel"], [&"fehlmenge", &"schmuggel"], [&"falsche_ware", &"schmuggel"], [&"fremd", &"falsche_ware"], [&"fremd", &"papiere_ware"]]
 	for pair in CLASHES:
 		if id in pair and others.any(func(other: StringName) -> bool: return other in pair):
 			return false

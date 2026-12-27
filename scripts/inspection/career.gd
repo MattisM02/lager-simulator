@@ -3,6 +3,9 @@ extends RefCounted
 ## Laufbahn als Prüfer: Punkte aus allen Schichten, der Rang daraus und die Bestwerte.
 ## Gehört zur Person, nicht zum Standort, und zieht deshalb mit um.
 
+## So viele Punkte liegen zwischen zwei Meistergraden.
+const GRADE_STEP := 4000
+
 var points := 0
 var shifts := 0
 var checked := 0
@@ -21,25 +24,43 @@ func rank() -> int:
 	return Inspection.rank_for(points)
 
 
-## Anteil des Wegs zum nächsten Rang, 0 bis 1. Ganz oben bleibt er bei 1.
+## Meistergrad: Nach dem höchsten Rang legt man die Latte alle GRADE_STEP Punkte selbst höher.
+func grade() -> int:
+	return maxi(points - int(Inspection.RANKS.back().points), 0) / GRADE_STEP
+
+
+## Titel mit Meistergrad, wenn es einen gibt.
+func title() -> String:
+	return Inspection.rank_title(rank()) + (" · Grad %d" % grade() if grade() > 0 else "")
+
+
+## Wie das heißt, worauf man gerade hinarbeitet.
+func next_title() -> String:
+	return Inspection.rank_title(rank() + 1) if rank() < Inspection.RANKS.size() else "Meistergrad %d" % (grade() + 1)
+
+
+## Anteil des Wegs zum nächsten Rang oder Meistergrad, 0 bis 1.
 func rank_progress() -> float:
 	var now := rank()
 	if now >= Inspection.RANKS.size():
-		return 1.0
+		return float((points - int(Inspection.RANKS.back().points)) % GRADE_STEP) / GRADE_STEP
 	var from := int(Inspection.RANKS[now - 1].points)
 	var to := int(Inspection.RANKS[now].points)
 	return clampf(float(points - from) / (to - from), 0.0, 1.0)
 
 
-## Punkte, die zum nächsten Rang noch fehlen; ganz oben 0.
+## Punkte, die zum nächsten Rang oder Meistergrad noch fehlen.
 func points_left() -> int:
 	var now := rank()
-	return 0 if now >= Inspection.RANKS.size() else int(Inspection.RANKS[now].points) - points
+	if now >= Inspection.RANKS.size():
+		return GRADE_STEP - (points - int(Inspection.RANKS.back().points)) % GRADE_STEP
+	return int(Inspection.RANKS[now].points) - points
 
 
 ## Trägt eine beendete Schicht ein. Antwort: {rank_before, rank, record, news}.
 func add(shift: Shift) -> Dictionary:
 	var before := rank()
+	var grade_before := grade()
 	var record := shift.points > best_points and shifts > 0
 	points += shift.points
 	shifts += 1
@@ -52,7 +73,7 @@ func add(shift: Shift) -> Dictionary:
 	var news: PackedStringArray = []
 	for reached in range(before + 1, rank() + 1):
 		news.append_array(Inspection.news(reached))
-	return {"rank_before": before, "rank": rank(), "record": record, "news": news}
+	return {"rank_before": before, "rank": rank(), "grade_before": grade_before, "grade": grade(), "record": record, "news": news}
 
 
 func to_save() -> Dictionary:

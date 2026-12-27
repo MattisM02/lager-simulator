@@ -162,11 +162,10 @@ func open_desk() -> void:
 	head.add_child(badge)
 	var names := Ui.column(head, 0)
 	Ui.caption(names, "Prüfplatz · Rang %d von %d" % [rank, Inspection.RANKS.size()], Ui.ACCENT)
-	Ui.label(names, Ui.HEADLINE, Ui.TEXT, Ui.BOLD).text = Inspection.rank_title(rank)
+	Ui.label(names, Ui.HEADLINE, Ui.TEXT, Ui.BOLD).text = career.title()
 	_bar(column, career.rank_progress())
 	var next := Ui.label(column, Ui.SMALL, Ui.MUTED)
-	next.text = "Noch %s Punkte bis %s" % [Ui.number(career.points_left()), Inspection.rank_title(rank + 1)] \
-			if career.points_left() > 0 else "Höchster Rang erreicht. Jetzt zählen nur noch Bestwerte."
+	next.text = "Noch %s Punkte bis %s" % [Ui.number(career.points_left()), career.next_title()]
 	if career.shifts > 0:
 		var best := Ui.row(column, 18)
 		for entry: Array in [["Schichten", Ui.number(career.shifts)], ["Beste Schicht", "%s P" % Ui.number(career.best_points)],
@@ -244,13 +243,16 @@ func _show_report(summary: Dictionary) -> void:
 		Ui.label(column, Ui.HEADLINE, Ui.TEXT, Ui.BOLD).text = Inspection.rank_title(summary.rank)
 		for line: String in summary.news:
 			_wrapped(column, "Neu: " + line, 528, Ui.SMALL, Ui.MUTED)
+	elif summary.grade > summary.grade_before:
+		Ui.caption(column, "Meistergrad erreicht", Ui.ACCENT)
+		Ui.label(column, Ui.HEADLINE, Ui.TEXT, Ui.BOLD).text = career.title()
+		_wrapped(column, "Ab jetzt stecken öfter mehrere Fehler in einer Lieferung. Dafür steigt der Lohn.", 528, Ui.SMALL, Ui.MUTED)
 	else:
 		_bar(column, career.rank_progress())
 		var next := Ui.label(column, Ui.SMALL, Ui.MUTED)
-		next.text = "Noch %s Punkte bis %s" % [Ui.number(career.points_left()), Inspection.rank_title(summary.rank + 1)] \
-				if career.points_left() > 0 else "%s · höchster Rang" % Inspection.rank_title(summary.rank)
+		next.text = "Noch %s Punkte bis %s" % [Ui.number(career.points_left()), career.next_title()]
 	_add_buttons(column, "Weiter", _close)
-	_sounds.play(&"level" if summary.rank > summary.rank_before else &"goal")
+	_sounds.play(&"level" if summary.rank > summary.rank_before or summary.grade > summary.grade_before else &"goal")
 
 
 func _close() -> void:
@@ -405,6 +407,8 @@ func _on_judged(result: Dictionary, gained: int) -> void:
 	_stamp.add_theme_color_override("font_color", ink)
 	_stamp.add_theme_stylebox_override("normal", Ui.box(Color(ink, 0.12), 8, 10, ink, 3))
 	_stamp.visible = true
+	# Unten auf das Blatt, über die Tasten: Dort verdeckt er keine Zeile der Auflösung.
+	_stamp.global_position.y = _locked.global_position.y - 12.0
 	_stamp.pivot_offset = _stamp.size / 2.0
 	_stamp.scale = Vector2.ONE * 2.4
 	_stamp.modulate.a = 0.0

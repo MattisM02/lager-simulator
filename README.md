@@ -65,6 +65,7 @@ Ab Rang 2 eilt manche Lieferung (Tempo zählt dreifach), und jede Schicht hat ei
 Zum Feierabend gibt es Sterne und Lohn. Punkte zählen für die Laufbahn: Sechs Ränge vom Prüfer in
 Ausbildung bis zum Prüfmeister schalten weitere Prüfungen frei, erst Gewicht und fremde Ware, dann
 Haltbarkeit, Charge und Herkunft, den Durchleuchter für Schmuggelware und die Kühlkette.
+Danach geht es mit Meistergraden weiter: mehr Fehler je Lieferung, mehr Lohn. Bilder: `entwuerfe/pruefplatz`.
 
 ## Entwicklung
 - Engine: Godot 4.8 (`forward_plus`).

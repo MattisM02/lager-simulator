@@ -186,28 +186,55 @@ func test_career_ranks_up_and_survives_saving() -> void:
 	var copy := Career.new()
 	copy.from_save(career.to_save())
 	check(copy.to_save() == career.to_save() and copy.rank() == career.rank(), "Spielstand: %s" % copy.to_save())
-	career.points = 999999
-	check(career.rank() == Inspection.RANKS.size() and career.rank_progress() == 1.0 and career.points_left() == 0, "Ganz oben")
+	# Ganz oben geht es mit Meistergraden weiter.
+	var top := int(Inspection.RANKS.back().points)
+	career.points = top
+	check(career.rank() == Inspection.RANKS.size() and career.grade() == 0 and career.title() == Inspection.rank_title(6), "Frischer Meister: %s" % career.title())
+	check(career.points_left() == Career.GRADE_STEP and career.rank_progress() == 0.0 and career.next_title() == "Meistergrad 1", "Weg zum ersten Grad")
+	career.points = top + Career.GRADE_STEP - 100
+	shift.points = 100
+	var raised := career.add(shift)
+	check(raised.grade_before == 0 and raised.grade == 1 and raised.rank == raised.rank_before, "Meistergrad: %s" % raised)
+	check(career.title().ends_with("Grad 1") and career.points_left() == Career.GRADE_STEP and career.next_title() == "Meistergrad 2", "Titel %s" % career.title())
+	career.points += Career.GRADE_STEP / 4
+	check(is_equal_approx(career.rank_progress(), 0.25), "Fortschritt im Grad %.2f" % career.rank_progress())
+	var plain := Shift.new(6, 0)
+	var graded := Shift.new(6, 0)
+	plain.points = 1000
+	graded.points = 1000
+	graded.grade = 3
+	check(graded.pay() > plain.pay(), "Meistergrad zahlt nicht mehr")
 
 
 ## Ein gewürfelter Tag: nie zu viele Kisten, nie leere Texte, und Fehler in vernünftigem Maß.
 func test_random_deliveries_are_sound() -> void:
 	var rng := _rng(7)
-	for rank in range(1, Inspection.RANKS.size() + 1):
+	var several := [0, 0]
+	for rank in range(1, Inspection.RANKS.size() + 2):
+		# Die letzte Runde prüft den Meister im achten Grad.
+		var grade := 8 if rank > Inspection.RANKS.size() else 0
+		rank = mini(rank, Inspection.RANKS.size())
 		var faulty := 0
 		for i in 300:
-			var delivery := Inspection.generate(rng, rank, i, 350 + i % 30)
+			var delivery := Inspection.generate(rng, rank, i, 350 + i % 30, null, grade)
+			if rank == Inspection.RANKS.size():
+				several[int(grade > 0)] += int(delivery.anomalies.size() > 1)
+			check(delivery.anomalies.size() <= (3 if grade > 0 else 2), "%d Fehler auf einmal" % delivery.anomalies.size())
+			var smuggled := delivery.flaws.has(&"schmuggel")
+			check(not smuggled or rank < Inspection.SCANNER_RANK or Inspection.row_fails(delivery, &"gewicht"),
+					"Schmuggel ohne Ausschlag der Waage: %s, %d statt %d kg" % [delivery.anomalies, delivery.weight, delivery.noted_weight])
 			var truth := Inspection.faults(delivery, rank)
 			faulty += int(not truth.rows.is_empty() or not truth.crates.is_empty())
 			check(delivery.crates.size() >= 4 and delivery.crates.size() <= Pallet.MAX_CRATES, "%d Kisten" % delivery.crates.size())
 			check(delivery.crates.size() == delivery.flaws.size(), "Kisten und Mängel laufen auseinander")
 			check(delivery.noted_count >= 4 and delivery.noted_count <= Pallet.MAX_CRATES, "Lieferschein: %d" % delivery.noted_count)
 			check(delivery.weight > 0 and delivery.supplier != "" and delivery.noted_lot.length() == 7, "Lücke im Papier")
-			check(truth.crates.size() <= 5, "%d Kisten zu sperren" % truth.crates.size())
+			check(truth.crates.size() <= 6, "%d Kisten zu sperren" % truth.crates.size())
 			for row in Inspection.rows(rank):
 				check(Inspection.wanted(delivery, row).size() in [1, 2], "Zeile %s ohne Vorgabe" % row)
 				check(not Inspection.row_fails(delivery, row) or Inspection.explain(delivery, row) != "", "Zeile %s ohne Erklärung" % row)
 		check(faulty > 120 and faulty < 220, "Rang %d: %d von 300 fehlerhaft" % [rank, faulty])
+	check(several[1] > several[0] * 1.3, "Meistergrad bringt nicht mehr Fehler je Lieferung: %s" % [several])
 
 
 func test_dates_wrap_around_the_year() -> void:
