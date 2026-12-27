@@ -99,16 +99,6 @@ func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> v
 	Geo.sign_text(body, "NORDHUB", Vector3(0, 0.5, 0.197), 0.1, Color(0.05, 0.05, 0.05))
 
 
-## Zeile für Zeile lesbarer Text, dessen linke obere Ecke bei at liegt.
-func _text(at: Vector3, tilt: float, height: float, color: Color) -> Label3D:
-	var label := Geo.sign_text(body, "", at, height, color)
-	label.rotation_degrees.x = tilt
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
-	label.visibility_range_end = 8.0
-	return label
-
-
 ## Klemmbrett: der Auftrag, der am besten zur Palette passt. Display: was noch fehlt.
 func show_orders(orders: Array[Order]) -> void:
 	var order := Order.best_for(orders, load_pallet)

@@ -293,9 +293,31 @@ func test_vehicle_display_follows_the_order() -> void:
 	jack.load_pallet = null
 	jack.show_orders([] as Array[Order])
 	check("verladen" in jack._display.text, "ohne Aufträge: %s" % jack._display.text)
+	var lift: Forklift = _game.find_children("*", "Forklift", true, false)[0]
+	lift.load_pallet = pallet
+	lift.show_orders(orders)
+	check("1 × Zitronen" in lift._display.text and "WA 2" in lift._display.text, "Stapler: %s" % lift._display.text)
+	lift.load_pallet = null
+	lift.show_orders(orders)
+	check("leer" in lift._display.text, "Stapler ohne Palette: %s" % lift._display.text)
+	lift._display.text = "20 × Nektarinen"
+	check(lift._display.get_aabb().size.x < 0.165, "Text breiter als das Display: %.3f" % lift._display.get_aabb().size.x)
 	for label: Label3D in [jack._list, jack._display]:
 		label.text = "Kein Auftrag\n12 × Nektarinen" if label == jack._list else "AUFTRAG 123\n+5 Nektarinen"
 		check(label.get_aabb().size.x < (0.23 if label == jack._list else 0.092), "Text breiter als das Blatt: %.3f" % label.get_aabb().size.x)
+
+
+func test_vehicle_mirrors_only_run_for_the_driver() -> void:
+	await _start()
+	var lift: Forklift = _game.find_children("*", "Forklift", true, false)[0]
+	await physics_frames(3)
+	check(lift._rear_view == null, "Spiegelbild ohne Fahrer")
+	_player.enter(lift)
+	await physics_frames(10)
+	check(lift._rear_view != null, "kein Spiegelbild für den Fahrer")
+	_player.rig.toggle_plan()
+	await physics_frames(60)
+	check(lift._rear_view == null, "Spiegelbild läuft in der Planung weiter")
 
 
 func test_plan_preview_shows_the_real_thing() -> void:

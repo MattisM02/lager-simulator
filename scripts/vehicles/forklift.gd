@@ -3,8 +3,16 @@ extends Vehicle
 ## Gegengewichtsstapler: starre Vorderachse, Hinterradlenkung, Hubmast vorn.
 
 var _wheel: Node3D
+var _display: Label3D
+var _mirrors: Array[MeshInstance3D] = []
+## Blick nach hinten für die Spiegel; es gibt ihn nur, solange jemand aus der Ich-Ansicht fährt.
+var _rear_view: SubViewport
 var _rear: Array[Node3D] = []
 var _mast: Node3D
+
+
+## Hinter dem Heck auf Höhe der Spiegel, Blick nach hinten und leicht nach unten.
+const MIRROR_EYE := Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 0.985, 0.174), Vector3(0, 0.174, -0.985)), Vector3(0, 1.75, 0.95))
 
 
 func _build() -> void:
@@ -32,7 +40,7 @@ func _build() -> void:
 	var yellow := Geo.paint(Color(1.0, 0.64, 0.02))
 	var dark := Geo.material(Color(0.12, 0.13, 0.15), 0.6)
 	var steel := Geo.textured("paint", Color(0.5, 0.52, 0.54), 1.2, 0.7, 0.85)
-	var screen := Geo.material(Color(1.0, 0.6, 0.05), 0.4, 0.0, 1.4)
+	var screen := Geo.material(Color(0.02, 0.09, 0.14), 0.25, 0.0, 0.6)
 	var red := Geo.material(Color(0.9, 0.08, 0.05), 0.4, 0.0, 1.0)
 	var hull := Geo.new()
 	# Heckgewicht, Sitzkasten, Frontverkleidung
@@ -44,7 +52,13 @@ func _build() -> void:
 	hull.hull(yellow, [Vector2(-0.57, 0.38), Vector2(-0.57, 0.72), Vector2(-0.51, 0.85), Vector2(-0.42, 0.85), Vector2(-0.38, 0.38)],
 			1.04, Vector3.ZERO, 0.04, 0.07)
 	hull.box(dark, Vector3(0.94, 0.12, 0.2), Vector3(0, 0.86, -0.47), Vector3(-20, 0, 0), 0.03)
-	hull.box(screen, Vector3(0.17, 0.09, 0.01), Vector3(0.3, 0.955, -0.42), Vector3(-35, 0, 0))
+	# Terminal am rechten Holm, zum Fahrer gedreht
+	hull.rod(dark, 0.012, Vector3(0.47, 1.36, -0.41), Vector3(0.38, 1.36, -0.4))
+	hull.box(dark, Vector3(0.2, 0.15, 0.025), Vector3(0.36, 1.36, -0.385), Vector3(-22, -18, 0), 0.01)
+	var face := Basis.from_euler(Vector3(deg_to_rad(-22), deg_to_rad(-18), 0))
+	hull.box(screen, Vector3(0.176, 0.126, 0.004), Vector3(0.36, 1.36, -0.385) + face.z * 0.0125, Vector3(-22, -18, 0))
+	_display = _text(Vector3(0.36, 1.36, -0.385) + face * Vector3(-0.08, 0.055, 0.0155), -22.0, 0.02, Color(0.75, 1.0, 0.85))
+	_display.rotation_degrees.y = -18.0
 	# Sitz
 	hull.hull(dark, [Vector2(0.11, 0.77), Vector2(0.11, 0.87), Vector2(0.2, 0.9), Vector2(0.58, 0.87), Vector2(0.6, 0.77)],
 			0.5, Vector3.ZERO, 0.035, 0.05)
@@ -112,17 +126,30 @@ func _build() -> void:
 func _details(hull: Geo, dark: Material, steel: Material) -> void:
 	var seam := Geo.material(Color(0.03, 0.03, 0.03), 0.9)
 	var light := Geo.material(Color(1.0, 0.95, 0.85), 0.2, 0.0, 2.5)
+	var mirror := Geo.material(Color(0.85, 0.88, 0.9), 0.03, 1.0)
 	var tail := Geo.material(Color(0.9, 0.05, 0.03), 0.3, 0.0, 0.8)
 	for side: float in [-1.0, 1.0]:
-		# Scheinwerfer am Schutzdach, Rücklichter, Kotflügel, Trittstufe, Spiegel
-		hull.box(dark, Vector3(0.13, 0.1, 0.08), Vector3(side * 0.47, 1.86, -0.38), Vector3.ZERO, 0.02)
-		hull.sphere(light, 0.045, Vector3(side * 0.47, 1.86, -0.42), Vector3(1, 0.8, 0.4))
+		# Scheinwerfer auf dem Schutzdach, aus dem Blick des Fahrers; Rücklichter, Kotflügel, Trittstufe, Spiegel
+		hull.box(dark, Vector3(0.13, 0.1, 0.08), Vector3(side * 0.38, 2.17, -0.26), Vector3.ZERO, 0.02)
+		hull.sphere(light, 0.045, Vector3(side * 0.38, 2.17, -0.3), Vector3(1, 0.8, 0.4))
 		hull.box(tail, Vector3(0.05, 0.13, 0.01), Vector3(side * 0.42, 0.72, 1.172), Vector3.ZERO, 0.003)
 		hull.hull(dark, [Vector2(-0.8, 0.46), Vector2(-0.68, 0.61), Vector2(-0.22, 0.61), Vector2(-0.1, 0.46), Vector2(-0.24, 0.55),
 				Vector2(-0.66, 0.55)], 0.23, Vector3(side * 0.47, 0, 0), 0.012, 0.012)
 		hull.box(steel, Vector3(0.16, 0.03, 0.34), Vector3(side * 0.48, 0.3, 0.1), Vector3.ZERO, 0.008)
 		hull.box(seam, Vector3(0.004, 0.42, 0.006), Vector3(side * 0.521, 0.6, 0.7))
-		hull.box(dark, Vector3(0.12, 0.08, 0.02), Vector3(side * 0.56, 1.98, -0.28), Vector3(0, side * 20, 0), 0.008)
+		hull.rod(dark, 0.009, Vector3(side * 0.47, 1.72, -0.43), Vector3(side * 0.65, 1.72, -0.45))
+		var turned := Basis(Vector3.UP, deg_to_rad(side * -25.0))
+		var spot := Vector3(side * 0.65, 1.72, -0.43)
+		hull.box(dark, Vector3(0.17, 0.115, 0.022), spot, Vector3(0, side * -25, 0), 0.01)
+		var glass := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(0.152, 0.097)
+		glass.mesh = quad
+		glass.transform = Transform3D(turned, spot + turned.z * 0.0125)
+		glass.material_override = mirror
+		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		body.add_child(glass)
+		_mirrors.append(glass)
 	for i in 7:
 		hull.box(seam, Vector3(0.5, 0.014, 0.006), Vector3(0, 0.46 + i * 0.04, 1.171))
 	# Hebel, Gurt, Lehnenpolster
@@ -166,8 +193,69 @@ func _tire(at: Vector3, radius: float) -> Node3D:
 	return node
 
 
+## Gabelhöhe und Ladung; passt die Palette zu einem Auftrag, auch das Tor.
+func show_orders(orders: Array[Order]) -> void:
+	var lines := "GABEL %s m\n " % ("%.1f" % fork_height).replace(".", ",")
+	if load_pallet == null:
+		lines += "\nleer"
+	else:
+		var contents := load_pallet.contents()
+		var crates := 0
+		for good: StringName in contents:
+			crates += contents[good]
+		lines += "\n%d × %s" % [crates, Goods.title(contents.keys()[0]) if contents.size() == 1 else "gemischt"]
+		var order := Order.best_for(orders, load_pallet)
+		if order and order.matches(load_pallet):
+			lines += "\nab zu WA %d" % (order.lane + 1)
+	_display.text = lines
+
+
 func _animate(_delta: float) -> void:
+	_update_mirrors()
 	_wheel.rotation.y = steer * 3.0
 	for wheel in _rear:
 		wheel.rotation.y = -steer
 	_mast.position.y = fork_height / 2.0
+
+
+func _update_mirrors() -> void:
+	var wanted := driver != null and driver.rig.is_first_person()
+	if wanted == (_rear_view != null):
+		if wanted:
+			# 30 Bilder pro Sekunde genügen für die kleinen Spiegel.
+			if Engine.get_physics_frames() % 2 == 0:
+				(_rear_view.get_child(0) as Camera3D).global_transform = body.global_transform * MIRROR_EYE
+				_rear_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		return
+	if not wanted:
+		_rear_view.queue_free()
+		_rear_view = null
+		for glass in _mirrors:
+			glass.material_override = Geo.material(Color(0.85, 0.88, 0.9), 0.03, 1.0)
+		return
+	_rear_view = SubViewport.new()
+	_rear_view.size = Vector2i(512, 164)
+	_rear_view.positional_shadow_atlas_size = 0
+	_rear_view.mesh_lod_threshold = 4.0
+	_rear_view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var eye := Camera3D.new()
+	eye.fov = 42
+	eye.far = 45
+	var look := Environment.new()
+	look.background_mode = Environment.BG_COLOR
+	look.background_color = Color(0.75, 0.72, 0.66)
+	look.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	look.ambient_light_color = Color(1.0, 0.98, 0.95)
+	look.ambient_light_energy = 0.5
+	eye.environment = look
+	_rear_view.add_child(eye)
+	add_child(_rear_view)
+	eye.make_current()
+	for i in 2:
+		# Spiegelverkehrt: linker Spiegel links hinten, rechter Spiegel rechts hinten
+		var picture := StandardMaterial3D.new()
+		picture.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		picture.albedo_texture = _rear_view.get_texture()
+		picture.uv1_scale = Vector3(-0.5, 1, 1)
+		picture.uv1_offset = Vector3(1.0 - i * 0.5, 0, 0)
+		_mirrors[i].material_override = picture

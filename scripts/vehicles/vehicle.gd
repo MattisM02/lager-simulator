@@ -217,6 +217,16 @@ func _build() -> void:
 
 
 ## Bewegte Teile (Räder, Lenkrad).
+## Zeile für Zeile lesbarer Text, dessen linke obere Ecke bei at liegt.
+func _text(at: Vector3, tilt: float, height: float, color: Color) -> Label3D:
+	var label := Geo.sign_text(body, "", at, height, color)
+	label.rotation_degrees.x = tilt
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	label.visibility_range_end = 8.0
+	return label
+
+
 ## Offene Aufträge für Displays am Fahrzeug.
 func show_orders(_orders: Array[Order]) -> void:
 	pass
