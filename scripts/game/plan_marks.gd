@@ -6,7 +6,15 @@ const EARNED := Color(0.55, 1.0, 0.65)
 const WAITING := Color(1.0, 0.8, 0.25)
 const URGENT := Color(1.0, 0.42, 0.2)
 
+## Abstand der Schilder zu Karten, Bildrand und voneinander.
+const GAP := 10.0
+
+## Flächen der Anzeige, hinter denen kein Schild liegen soll. Das HUD trägt sie ein.
+var panels: Array[Rect2] = []
 var _game: Game
+## Schild -> Platz im Lager, und wie weit es im Bild davon weggerückt ist.
+var _homes := {}
+var _shifts := {}
 var _signs: Array[Label3D] = []
 var _hall_sign: Label3D
 ## Prämien, die im Wareneingang noch auf dem Boden stehen.
@@ -46,7 +54,60 @@ func _sign(at: Vector3) -> Label3D:
 	result.render_priority = 3
 	result.outline_render_priority = 2
 	result.visible = false
+	result.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_homes[result] = at
+	_shifts[result] = Vector2.ZERO
 	return result
+
+
+## Rückt die Schilder, die sonst verdeckt oder angeschnitten wären, ins freie Bild.
+func _seat(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if not camera:
+		return
+	var screen := get_viewport().get_visible_rect()
+	var taken := panels.duplicate()
+	for sign: Label3D in _homes:
+		var home: Vector3 = _homes[sign]
+		if not sign.visible or camera.is_position_behind(home):
+			continue
+		var at := camera.unproject_position(home)
+		var wanted := Vector2.ZERO
+		# Was gar nicht im Bild ist, klebt auch nicht am Rand.
+		if screen.has_point(at):
+			var depth := -(camera.global_transform.affine_inverse() * home).z
+			var scaling := screen.size.y / (2.0 * depth * tan(deg_to_rad(camera.fov) / 2.0))
+			var size := Vector2(sign.get_aabb().size.x, sign.get_aabb().size.y) * scaling
+			var box := free_spot(Rect2(at - size / 2.0, size), screen.grow(-GAP), taken)
+			taken.append(box)
+			wanted = box.get_center() - at
+		var shift: Vector2 = (_shifts[sign] as Vector2).lerp(wanted, 1.0 - exp(-12.0 * delta))
+		_shifts[sign] = shift
+		sign.global_position = home if shift.length() < 0.5 else camera.project_position(at + shift,
+				-(camera.global_transform.affine_inverse() * home).z)
+
+
+## Der nächste freie Platz für box: im Bild und neben allen belegten Flächen.
+static func free_spot(box: Rect2, screen: Rect2, taken: Array[Rect2]) -> Rect2:
+	var start := Rect2(box.position.clamp(screen.position, (screen.end - box.size).max(screen.position)), box.size)
+	var blocked := func(spot: Rect2) -> bool: return taken.any(func(other: Rect2) -> bool: return other.intersects(spot))
+	if not blocked.call(start):
+		return start
+	var xs: Array[float] = [start.position.x]
+	var ys: Array[float] = [start.position.y]
+	for other in taken:
+		xs.append_array([other.position.x - GAP - box.size.x, other.end.x + GAP])
+		ys.append_array([other.position.y - GAP - box.size.y, other.end.y + GAP])
+	var best := start
+	var least := INF
+	for x in xs:
+		for y in ys:
+			var spot := Rect2(Vector2(x, y), box.size)
+			var way := spot.position.distance_to(box.position)
+			if way < least and screen.encloses(spot) and not blocked.call(spot):
+				best = spot
+				least = way
+	return best
 
 
 ## Zeigt auf die Stelle aus Report.advice; ohne Ort verschwindet der Ring.
@@ -69,6 +130,7 @@ func show_marks(amount: float, delta: float) -> void:
 	_look.set_shader_parameter("strength", _strength * amount)
 	for sign in _signs + [_hall_sign, _bonus_sign]:
 		sign.transparency = 1.0 - amount
+	_seat(delta)
 	_wait -= delta
 	if _wait > 0.0:
 		return

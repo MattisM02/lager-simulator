@@ -227,6 +227,7 @@ func _refresh() -> void:
 		_game.player.rig.covered = _plan.size.y / get_viewport().get_visible_rect().size.y
 	_orders.below = _plan.size.y + 2 * Ui.MARGIN if _plan.visible else OrderCards.BELOW
 	_orders.refresh()
+	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _plan.get_global_rect()]
 	_show_help(_help_lines(_game.player.vehicle))
 	if _shop.visible:
 		_shop.refresh()

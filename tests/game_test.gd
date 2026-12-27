@@ -247,6 +247,37 @@ func test_camera_never_flies_through_walls() -> void:
 				last = now
 
 
+func test_plan_signs_dodge_the_panels() -> void:
+	await _start()
+	_game.progress.owned = {&"tor": 1}
+	_game.money = 5000
+	_tap(KEY_TAB)
+	await _frames(150)
+	var hud: Hud = _game.get_node("Hud")
+	var camera := _player.rig.camera
+	var screen := get_viewport().get_visible_rect()
+	var seen := 0
+	for at: Vector3 in [_player.rig.plan_focus, Vector3(-10, 0, -8), Vector3(12, 0, -10), Vector3(4, 0, 2)]:
+		_player.rig.plan_focus = at
+		await _frames(90)
+		var boxes: Array[Rect2] = [hud._status.get_global_rect(), hud._orders.get_global_rect(), hud._plan.get_global_rect()]
+		check(boxes.all(func(box: Rect2) -> bool: return box.has_area()), "Flächen fehlen: %s" % [boxes])
+		for sign: Label3D in _game.marks._homes:
+			if not sign.visible or not screen.has_point(camera.unproject_position(_game.marks._homes[sign])):
+				continue
+			seen += 1
+			var middle := camera.unproject_position(sign.global_position)
+			var side := camera.unproject_position(sign.global_position + camera.global_basis.x * sign.get_aabb().size.x / 2.0)
+			var top := camera.unproject_position(sign.global_position + camera.global_basis.y * sign.get_aabb().size.y / 2.0)
+			var half := Vector2(absf(side.x - middle.x), absf(top.y - middle.y))
+			var box := Rect2(middle - half, half * 2.0)
+			check(screen.encloses(box), "%s ragt aus dem Bild: %s" % [sign.text, box])
+			for other in boxes:
+				check(not other.intersects(box), "%s liegt auf %s" % [sign.text, other])
+			boxes.append(box)
+	check(seen >= 4, "nur %d Schilder geprüft" % seen)
+
+
 func test_plan_mode_moves_camera_not_player() -> void:
 	await _start()
 	_player.rig.toggle_plan()
