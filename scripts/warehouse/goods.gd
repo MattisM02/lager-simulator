@@ -46,8 +46,11 @@ static func crate_mesh(good: StringName) -> ArrayMesh:
 		pass
 	elif good == &"gurken":
 		for i in 7:
-			geo.cylinder(fruit, 0.026, 0.44, Vector3(-0.144 + i * 0.048, 0.18 + 0.012 * (i % 2), 0),
-					Vector3(90, (i % 3 - 1) * 3.0, 0), -1.0, 14)
+			var at := Vector3(-0.144 + i * 0.048, 0.18 + 0.012 * (i % 2), (i * 5 % 7 - 3) * 0.005)
+			var turn := (i % 3 - 1) * 3.0
+			geo.cylinder(fruit, 0.026, 0.37, at, Vector3(90, turn, 0), -1.0, 14)
+			for end: float in [-1.0, 1.0]:
+				geo.sphere(fruit, 0.026, at + Vector3(0, 0, end * 0.185).rotated(Vector3.UP, deg_to_rad(turn)), Vector3(1, 1, 1.7), 14)
 	else:
 		var stretch := Vector3(1, 0.92, 1.25) if good == &"zitronen" else Vector3.ONE
 		for x in 4:
@@ -109,6 +112,7 @@ static func _fruit_material(good: StringName) -> ShaderMaterial:
 	if good == &"gurken":
 		result.set_shader_parameter("cell", Vector2(0.048, 2.0))
 		result.set_shader_parameter("origin", Vector2(0.168, 1.0))
+		result.set_shader_parameter("bumps", 1.0)
 	elif good == &"aepfel":
 		result.set_shader_parameter("crown", 0.85)
 	elif good == &"nektarinen":
