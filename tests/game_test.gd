@@ -258,6 +258,75 @@ func test_plan_mode_moves_camera_not_player() -> void:
 	check(_player.rig.plan_focus.distance_to(focus) > 1.0, "Planung lässt sich nicht verschieben")
 
 
+func test_whole_path_hint_shows_where_the_tail_goes() -> void:
+	await _start()
+	var jack: LongJack = _game.add_vehicle(LongJack.new(), Vector3(14, 0, 2), 0.0)
+	jack.grab(Pallet.create())
+	_player.enter(jack)
+	await physics_frames(20)
+	check(not jack.path.visible, "Rückfahrhilfe ohne Rückwärtsfahrt")
+	# Vorhersage: Wo steht das Fahrzeug nach einem Meter mit halbem Einschlag?
+	jack.steer = 0.5
+	var step := PathHint.STEPS / 3
+	var axle := Vector3(0, 0, jack.axle_z)
+	var expected := jack.global_transform * (axle + jack.path._shift(step))
+	var yaw := jack.global_rotation.y + jack.path._turn(step)
+	jack.set_physics_process(false)
+	var way := 0.0
+	while way < 1.0:
+		await physics_frames(1)
+		jack.steer = 0.5
+		jack.speed = -1.0
+		jack.drive(0.0, 0.5 / jack.max_steer, false, 1.0 / 60)
+		way -= jack.speed / 60
+	check(expected.distance_to(jack.to_global(axle)) < 0.06, "Achse landet %.2f m daneben" % expected.distance_to(jack.to_global(axle)))
+	check(absf(angle_difference(yaw, jack.global_rotation.y)) < 0.03, "Winkel falsch: %.2f statt %.2f" % [jack.global_rotation.y, yaw])
+	jack.set_physics_process(true)
+	# Freie Bahn, dann eine Palette zwei Meter hinter der Last.
+	_put(jack, Vector3(14, 0, 2), 0.0)
+	jack.steer = 0.0
+	await _hold([KEY_S], 6)
+	check(jack.path.visible and jack.path.blocked > PathHint.STEPS, "Freie Bahn ist rot: %d" % jack.path.blocked)
+	_put(jack, Vector3(14, 0, 2), 0.0)
+	_game._add_pallet([&"aepfel"], Transform3D(Basis.IDENTITY, Vector3(14, 0, 2 + jack.load_z + 1.2 + 2.0)))
+	await physics_frames(2)
+	await _hold([KEY_S], 6)
+	check(absf(jack.path.blocked * PathHint.LENGTH / PathHint.STEPS - 2.0) < 0.5, "Hindernis bei Schritt %d" % jack.path.blocked)
+	# Die dritte Person zeigt dabei das Heck: Der Punkt hinter der Gabel liegt im Bild.
+	_put(jack, Vector3(18, 0, -4), 0.0)
+	_player.rig.zoom_target = CameraRig.THIRD
+	_send_keys([KEY_S], true)
+	await _frames(110)
+	var view := _player.rig.camera
+	var spot := jack.to_global(Vector3(0, 0, jack.path.tail + 0.5))
+	check(not view.is_position_behind(spot) and view.get_viewport().get_visible_rect().has_point(view.unproject_position(spot)), "Heck nicht im Bild")
+	check(view.global_position.y < CameraRig.BACKING_HEIGHT + 0.3, "Kamera hängt auf %.1f m unter der Decke" % view.global_position.y)
+	# Dicht vor der Ostwand bleibt die Kamera in der Halle.
+	_put(jack, Vector3(Hall.EAST - jack.path.tail - 0.4, 0, 0), PI / 2)
+	await _frames(110)
+	check(view.global_position.x < Hall.EAST, "Kamera steht hinter der Wand: %.1f" % view.global_position.x)
+	_send_keys([KEY_S], false)
+	_player.rig.toggle_plan()
+	await physics_frames(3)
+	check(not jack.path.visible, "Rückfahrhilfe in der Planung")
+
+
+func test_plan_pad_pointer_shows_what_tiles_bring() -> void:
+	await _start()
+	_player.rig.toggle_plan()
+	await _frames(90)
+	var bar: PlanBar = (_game.get_node("Hud") as Hud)._plan
+	Pad.active = true
+	var tile: PlanBar.Tile = bar._tools[&"langer_bt"]
+	var event := InputEventMouseMotion.new()
+	event.position = bar.get_viewport().get_final_transform() * tile.get_global_rect().get_center()
+	Input.parse_input_event(event)
+	await _frames(4)
+	check(bar._pointed == tile and bar._info.visible and not bar._pad_hints.visible, "Kachel erklärt sich am Gamepad nicht")
+	check("3 Paletten" in bar._info_text.text, "Großer BT: %s" % bar._info_text.text)
+	Pad.active = false
+
+
 func test_delivery_long_jack_carries_three_pallets() -> void:
 	await _start()
 	var jack: LongJack = _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)

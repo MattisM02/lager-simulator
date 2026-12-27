@@ -67,6 +67,7 @@ var tracks: Array[Vector3] = []
 var _last_tracks: Array[Vector3] = []
 var body: Node3D
 var fork: Node3D
+var path: PathHint
 var _load_shape: CollisionShape3D
 var _shapes: Array[CollisionShape3D] = []
 var _fork_target := -1.0
@@ -105,6 +106,8 @@ func _ready() -> void:
 	if has_fork:
 		_load_shape = Geo.collider(self, Vector3(0.74, 1.0, 1.1), Vector3.ZERO, "LoadShape")
 		_load_shape.disabled = true
+		path = PathHint.new(self)
+		add_child(path)
 	for child in get_children():
 		if child is CollisionShape3D:
 			_shapes.append(child)
@@ -132,6 +135,11 @@ func _physics_process(delta: float) -> void:
 		brake = Input.is_action_pressed("jump")
 		lift = Input.get_axis("fork_down", "fork_up")
 	drive(throttle, turn, brake, delta)
+	if path:
+		var steers := driver != null and driver.has_control()
+		path.update(steers and (speed < -0.05 or throttle < 0.0), delta)
+		if not steers:
+			path.hide()
 	if has_fork:
 		_move_fork(lift, delta)
 	_animate(delta)
@@ -436,6 +444,16 @@ func _load_blocked(height: float) -> bool:
 	var at := _load_shape.global_transform
 	at.origin.y += height - fork_height
 	return _overlaps(_load_shape.shape, at)
+
+
+## Stünde das Fahrzeug irgendwo an, wenn die starre Achse um shift (eigener Raum) weiter und es um turn gedreht wäre?
+func would_hit(turn: float, shift: Vector3) -> bool:
+	var axle := Vector3(0, 0, axle_z)
+	var there := global_transform * Transform3D(Basis(Vector3.UP, turn), axle + shift - axle.rotated(Vector3.UP, turn))
+	for shape in _shapes:
+		if not shape.disabled and _overlaps(shape.shape, there * shape.transform):
+			return true
+	return false
 
 
 ## Dreht nur, wenn dabei nichts gestreift wird. Wer schon feststeckt, kommt frei.
