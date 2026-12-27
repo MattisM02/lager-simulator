@@ -900,7 +900,9 @@ func _build_outside() -> void:
 	for i in 9:
 		_model("shrub_03", Vector3(-34 + i * 8.5, 0, NORTH - 42.4), i * 77.0, 2.6 + (i % 3) * 0.5)
 	for i in 4:
-		_model("street_lamp_01", Vector3(-30 + i * 20.0, 0, NORTH - 39.6), 0.0, 1.7)
+		var lantern := _model("street_lamp_01", Vector3(-30 + i * 20.0, 0, NORTH - 39.6), 0.0, 1.7)
+		if Site.value("night"):
+			_light_lantern(lantern)
 	for i in 4:
 		_model("concrete_road_barrier", Vector3([-5.4, 3.7 if express else 5.4][i % 2], 0, NORTH - 3.0 - (i / 2) * 1.8), 90.0)
 	fence.instance(_content, "Fence")
@@ -955,6 +957,27 @@ func _model(model: String, at: Vector3, turn_y := 0.0, size := 1.0) -> Node3D:
 		mesh.lod_bias = 0.3
 	_content.add_child(node)
 	return node
+
+
+## Nachts brennt die Laterne: Glas und Birne glühen, darunter liegt ein warmer Lichtfleck.
+func _light_lantern(lantern: Node3D) -> void:
+	var glow := Geo.material(Color(1.0, 0.8, 0.5), 0.4, 0.0, 5.0)
+	for mesh: MeshInstance3D in lantern.find_children("*", "MeshInstance3D", true, false):
+		for i in mesh.mesh.get_surface_count():
+			var part := mesh.mesh.surface_get_material(i).resource_name
+			if part.ends_with("_glass") or part.ends_with("_bulb"):
+				mesh.set_surface_override_material(i, glow)
+	var light := OmniLight3D.new()
+	light.position = lantern.position + Vector3.UP * 5.3
+	light.light_color = Color(1.0, 0.8, 0.52)
+	light.light_energy = 4.0
+	light.omni_range = 11.0
+	light.light_cull_mask = ~Layers.INDOOR & 0xFFFFFFFF
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 90.0
+	light.distance_fade_length = 20.0
+	light.add_to_group("lanterns")
+	_content.add_child(light)
 
 
 ## Versiegelung des Bodens: 0 = stumpfer Beton, 1 = frisch poliert.

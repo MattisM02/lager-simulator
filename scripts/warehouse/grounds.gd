@@ -46,6 +46,7 @@ func _ready() -> void:
 	_build_neighbours()
 	_build_flags()
 	_build_street_lamps()
+	_build_masts()
 	_build_cars()
 	_build_trees()
 	add_child(Landmarks.new())
@@ -283,6 +284,58 @@ func _build_street_lamps() -> void:
 				_spot(Vector3(x + side, 4.4, Hall.NORTH - 0.75), -84, 50, 6.5, Color(1.0, 0.78, 0.5), 7.0)
 
 
+## Flutlichtmasten an Hof, Parkplatz und Aufliegerplatz: [Fuß, worauf sie zielen].
+const MASTS := [
+	[Vector3(-20, 0, Hall.NORTH - 40.4), Vector3(-9, 0, Hall.NORTH - 20)], [Vector3(20, 0, Hall.NORTH - 40.4), Vector3(9, 0, Hall.NORTH - 20)],
+	[Vector3(-51, 0, -5.5), Vector3(-51, 0, 12)], [Vector3(49, 0, -5.5), Vector3(48, 0, 13)],
+]
+
+
+func _build_masts() -> void:
+	const TALL := 12.0
+	var night: bool = Site.value("night")
+	var steel := Geo.material(Color(0.42, 0.44, 0.46), 0.5, 0.6)
+	var foot := Geo.textured("concrete", Color(0.62, 0.62, 0.6), 0.5)
+	var lens := Geo.material(Color(0.9, 0.95, 1.0), 0.3, 0.0, 9.0) if night else Geo.material(Color(0.85, 0.87, 0.88), 0.2)
+	var body := _body()
+	for mast: Array in MASTS:
+		var at: Vector3 = mast[0]
+		var top := at + Vector3.UP * TALL
+		var way: Vector3 = mast[1] - top
+		var geo := Geo.new()
+		geo.cylinder(foot, 0.38, 0.5, at + Vector3.UP * 0.2)
+		geo.cylinder(steel, 0.17, TALL, at + Vector3.UP * TALL / 2, Vector3.ZERO, 0.09)
+		geo.box(steel, Vector3(2.6, 0.12, 0.12), top)
+		# Drei Strahler, die nach unten auf den Platz blicken
+		var tilt := rad_to_deg(atan2(way.y, absf(way.z)))
+		var turn := 180.0 if way.z > 0.0 else 0.0
+		for x: float in [-0.95, 0.0, 0.95]:
+			var head := top + Vector3(x, 0.12, signf(way.z) * 0.16)
+			geo.box(steel, Vector3(0.72, 0.5, 0.16), head, Vector3(tilt, turn, 0), 0.03)
+			geo.box(lens, Vector3(0.62, 0.4, 0.02), head + way.normalized() * 0.09, Vector3(tilt, turn, 0))
+		geo.instance(self, "Mast")
+		Geo.collider(body, Vector3(0.5, 3.0, 0.5), at + Vector3.UP * 1.5)
+		if night:
+			_flood(self, top + way.normalized() * 0.3, way, 48.0, 46.0, Color(0.86, 0.92, 1.0), 30.0)
+
+
+## Strahler ohne Schatten in eine beliebige Richtung. Weit weg wird er ausgeblendet.
+static func _flood(parent: Node3D, at: Vector3, way: Vector3, angle: float, reach: float, color: Color, energy: float) -> void:
+	var light := SpotLight3D.new()
+	light.add_to_group("floods")
+	light.transform = Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.normalized().y) < 0.99 else Vector3.BACK), at)
+	light.light_color = color
+	light.light_energy = energy
+	light.light_cull_mask = ~Layers.INDOOR & 0xFFFFFFFF
+	light.spot_range = reach
+	light.spot_angle = angle
+	light.spot_attenuation = 0.9
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 130.0
+	light.distance_fade_length = 30.0
+	parent.add_child(light)
+
+
 ## Abblendlicht eines fahrenden Wagens. Nur nachts, sonst null.
 static func headlights(parent: Node3D, at: Vector3) -> SpotLight3D:
 	if not Site.value("night"):
@@ -357,6 +410,10 @@ func _build_neighbours() -> void:
 		_neighbour(size, entry[3]).instance(hall).layers = Layers.TREES
 		var label := Geo.sign_text(hall, entry[4], Vector3(-size.x * 0.22, size.y - 1.75, size.z / 2 + 0.2), 1.7, Color(0.95, 0.95, 0.92))
 		label.shaded = true
+		if Site.value("night"):
+			# Licht über den Rampen
+			for x: float in [-0.36, -0.02]:
+				_flood(hall, Vector3(size.x * x, 6.2, size.z / 2 + 1.0), Vector3(0, -1, 0.45), 66.0, 19.0, Color(1.0, 0.84, 0.6), 9.0)
 
 
 ## Halle mit Blick nach +Z: Sockel, Fensterband, Laderampen, Dachkante und Lüftungsgeräte.
@@ -383,11 +440,14 @@ static func _neighbour(size: Vector3, color: Color) -> Geo:
 			geo.box(steel, Vector3(0.1, 1.0, 0.08), Vector3(side * (size.x / 2 + 0.02), size.y - 3.8, -size.z / 2 + 2.5 + i * 3.0))
 	# Laderampen links, Büroteil mit Fenstern und Eingang rechts
 	var docks := int(size.x * 0.6 / 5.5)
+	var glow := Geo.material(Color(1.0, 0.84, 0.6), 0.3, 0.0, 6.0)
 	for i in docks:
 		var x := -size.x / 2 + 4.0 + i * 5.5
 		geo.box(dark, Vector3(3.5, 3.9, 0.5), Vector3(x, 2.2, front + 0.1))
 		geo.box(door, Vector3(2.7, 2.9, 0.1), Vector3(x, 2.35, front + 0.34))
 		geo.box(stripe, Vector3(0.8, 0.8, 0.08), Vector3(x, 4.7, front + 0.05))
+		if Site.value("night"):
+			geo.box(glow, Vector3(1.5, 0.12, 0.3), Vector3(x, 5.6, front + 0.25))
 	var office := size.x * 0.32
 	var middle := size.x / 2 - office / 2 - 1.0
 	for y: float in [2.0, 5.0]:

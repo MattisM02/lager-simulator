@@ -525,6 +525,10 @@ func test_building_lights_change_at_night() -> void:
 		check(Site.current == site, "Falscher Standort: %d" % Site.current)
 		var beams := game.find_children("Headlights*", "SpotLight3D", true, false)
 		check(beams.size() > 5 if site == 3 else beams.is_empty(), "Scheinwerfer am Standort %d: %d" % [site, beams.size()])
+		var floods := get_tree().get_node_count_in_group("floods")
+		var lanterns := get_tree().get_node_count_in_group("lanterns")
+		check(floods >= 4 and lanterns == 4 if site == 3 else floods + lanterns == 0,
+				"Außenlicht am Standort %d: %d Strahler, %d Laternen" % [site, floods, lanterns])
 		energy[site] = (get_tree().get_first_node_in_group("lamps") as Light3D).light_energy
 		if site == 3:
 			var truck: Truck = get_tree().get_first_node_in_group("trucks")
