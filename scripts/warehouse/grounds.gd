@@ -40,6 +40,7 @@ var _shade := Geo.new()
 func _ready() -> void:
 	_build_roads()
 	_build_trailers()
+	_build_road_signs()
 	_build_fields()
 	_build_neighbours()
 	_build_flags()
@@ -109,6 +110,59 @@ func _build_roads() -> void:
 	geo.instance(self, "Roads").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## Haltelinie, Stoppschild, Wegweiser und Leitpfosten an den Straßen.
+func _build_road_signs() -> void:
+	var geo := Geo.new()
+	var line := Geo.material(Color(0.8, 0.8, 0.77), 0.8)
+	var steel := Geo.material(Color(0.5, 0.52, 0.54), 0.45, 0.6)
+	var white := Geo.material(Color(0.88, 0.88, 0.86), 0.6)
+	var black := Geo.material(Color(0.02, 0.02, 0.022), 0.7)
+	var red := Geo.material(Color(0.6, 0.015, 0.02), 0.45)
+	var body := _body()
+	var stop := Truck.GIVE_WAY + 0.5
+	geo.box(line, Vector3(3.6, 0.004, 0.5), Vector3(-2.0, 0.0, stop))
+	for i in 4:
+		geo.box(line, Vector3(0.14, 0.004, 1.6), Vector3(0, 0.0, stop - 1.5 - i * 3.6))
+	var post := Vector3(-4.9, 0, stop)
+	geo.cylinder(steel, 0.035, 2.7, post + Vector3.UP * 1.35)
+	for ring: Array in [[white, 0.44, 0.0], [red, 0.41, 0.008]]:
+		# Achteck mit gerader Oberkante
+		var turned := Basis(Vector3.BACK, PI / 8) * Basis(Vector3.RIGHT, PI / 2)
+		geo.append(ring[0], Geo._cylinder(ring[1], ring[1], 0.02, 8), Transform3D(turned, post + Vector3(0, 2.4, -0.05 - ring[2])), turned)
+	Geo.sign_text(self, "STOP", post + Vector3(0, 2.4, -0.075), 0.27, Color(0.95, 0.95, 0.93), 180.0)
+	Geo.collider(body, Vector3(0.12, 2.8, 0.12), post + Vector3.UP * 1.4)
+	# Wegweiser für beide Richtungen, je am rechten Rand
+	var board := Geo.material(Color(0.95, 0.62, 0.02), 0.5)
+	for way: float in [-1.0, 1.0]:
+		var at := Vector3(-way * 34.0, 0, PUBLIC_ROAD + way * 5.6)
+		for x: float in [-0.9, 0.9]:
+			geo.cylinder(steel, 0.045, 2.6, at + Vector3(0, 1.3, x))
+			Geo.collider(body, Vector3(0.14, 2.6, 0.14), at + Vector3(0, 1.3, x))
+		geo.box(black, Vector3(0.04, 0.86, 2.86), at + Vector3(0, 2.2, 0), Vector3.ZERO, 0.01)
+		geo.box(board, Vector3(0.05, 0.8, 2.8), at + Vector3(0, 2.2, 0), Vector3.ZERO, 0.01)
+		var face := at + Vector3(-way * 0.03, 2.2, 0)
+		Geo.sign_text(self, "NORDHUB", face + Vector3(0, 0, 0.36), 0.36, Color(0.03, 0.03, 0.035), -way * 90.0)
+		# Pfeil zur Einfahrt: Sie liegt für die einen links, für die anderen rechts, beides Mal nach Norden.
+		var tip := face + Vector3(0, 0, -1.2)
+		geo.box(black, Vector3(0.012, 0.07, 0.42), tip + Vector3(0, 0, 0.22))
+		for up: float in [-1.0, 1.0]:
+			geo.box(black, Vector3(0.012, 0.07, 0.26), tip + Vector3(0, up * 0.075, 0.09), Vector3(up * -40, 0, 0))
+	# Leitpfosten mit schwarzem Band und Rückstrahler
+	for road: float in [PUBLIC_ROAD, NORTH_ROAD]:
+		for i in range(-9, 10):
+			for side: float in [-1.0, 1.0]:
+				var x := i * 25.0 + 12.5
+				var yard := road == NORTH_ROAD and side < 0.0 and NEIGHBOURS.slice(0, 2).any(func(entry: Array) -> bool:
+					return absf(x - entry[0].x) < entry[1].x / 2 + 1.0)
+				if yard or (road == PUBLIC_ROAD and absf(x) < 20.0):
+					continue
+				var at := Vector3(x, 0, road + side * 4.6)
+				geo.box(white, Vector3(0.12, 1.0, 0.1), at + Vector3.UP * 0.5, Vector3.ZERO, 0.02)
+				geo.box(black, Vector3(0.125, 0.2, 0.105), at + Vector3.UP * 0.8)
+				geo.box(Geo.material(Color(0.95, 0.8, 0.5), 0.2, 0.0, 0.6), Vector3(0.13, 0.12, 0.05), at + Vector3.UP * 0.8)
+	geo.instance(self, "RoadSigns", true)
+
+
 ## Weiße Auflieger schräg in einer Reihe, daneben leere Plätze.
 func _build_trailers() -> void:
 	const TURN := 62.0
@@ -141,18 +195,27 @@ func _build_trailers() -> void:
 	geo.instance(self, "TrailerLot").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-static func trailer(wheels := true) -> ArrayMesh:
+static func trailer(wheels := true, stripe := Color(0.05, 0.13, 0.4)) -> ArrayMesh:
 	var geo := Geo.new()
-	var white := Geo.paint(Color(0.9, 0.91, 0.9))
+	var white := Geo.material(Color(0.84, 0.85, 0.85), 0.42)
 	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.7)
 	var steel := Geo.material(Color(0.55, 0.57, 0.6), 0.4, 0.7)
 	var top := 1.15 + TRAILER.y / 2
 	geo.box(white, TRAILER, Vector3(0, top, 0), Vector3.ZERO, 0.04)
-	geo.box(Geo.paint(Color(0.05, 0.13, 0.4)), Vector3(TRAILER.x + 0.02, 0.35, TRAILER.z - 0.6), Vector3(0, 1.75, 0))
+	geo.box(Geo.material(stripe, 0.4), Vector3(TRAILER.x + 0.02, 0.35, TRAILER.z - 0.6), Vector3(0, 1.75, 0))
 	for x: float in [-0.5, 0.5]:
 		geo.box(dark, Vector3(0.14, 0.3, TRAILER.z - 0.4), Vector3(x, 1.0, 0))
 		geo.box(steel, Vector3(0.12, 1.0, 0.12), Vector3(x * 1.7, 0.5, -3.6))
 	geo.box(dark, Vector3(0.03, TRAILER.y - 0.2, 0.02), Vector3(0, top, TRAILER.z / 2 + 0.005))
+	# Rippen der Seitenwände, Hecktüren mit Stangen, Rückstrahler
+	var back := TRAILER.z / 2
+	for x: float in [-1.0, 1.0]:
+		for i in 10:
+			geo.box(white, Vector3(0.02, TRAILER.y - 0.3, 0.05), Vector3(x * (TRAILER.x / 2 + 0.005), top, -back + 0.7 + i * (TRAILER.z - 1.4) / 9))
+		for rod: float in [0.25, 0.8]:
+			geo.box(steel, Vector3(0.03, TRAILER.y - 0.25, 0.03), Vector3(x * rod, top, back + 0.025))
+		geo.box(Geo.material(Color(0.6, 0.03, 0.02), 0.3), Vector3(0.36, 0.12, 0.04), Vector3(x * 0.95, 1.02, back + 0.01))
+	geo.box(dark, Vector3(TRAILER.x - 0.1, 0.12, 0.1), Vector3(0, 0.62, back - 0.1))
 	for i in 3 if wheels else 0:
 		for x: float in [-1.0, 1.0]:
 			geo.cylinder(dark, 0.5, 0.34, Vector3(x, 0.5, 2.6 + i * 1.3), Vector3(0, 0, 90), -1.0, 18)
@@ -318,7 +381,7 @@ static func _neighbour(size: Vector3, color: Color) -> Geo:
 func _build_cars() -> void:
 	var models: Array[ArrayMesh] = []
 	for color: Color in [Color(0.55, 0.57, 0.6), Color(0.05, 0.06, 0.075), Color(0.08, 0.17, 0.36), Color(0.8, 0.81, 0.8), Color(0.42, 0.05, 0.05)]:
-		models.append(car(color))
+		models.append(car(color, true, models.size() % 3))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
 	var shade := Geo.shade()
@@ -345,26 +408,76 @@ func _body() -> StaticBody3D:
 	return body
 
 
-static func car(color: Color, wheels := true) -> ArrayMesh:
-	var paint := Geo.material(color, 0.28, 0.25)
+## Pkw mit Front nach -Z. shape: 0 = Limousine, 1 = Kombi, 2 = Geländewagen.
+static func car(color: Color, wheels := true, shape := 0) -> ArrayMesh:
+	var paint := Geo.material(color, 0.24, 0.25)
 	var glass := Geo.material(Color(0.02, 0.028, 0.035), 0.06, 0.2)
-	var tire := Geo.material(Color(0.03, 0.03, 0.034), 0.9)
-	var rim := Geo.material(Color(0.6, 0.62, 0.64), 0.35, 0.8)
 	var dark := Geo.material(Color(0.03, 0.03, 0.035), 0.7)
+	var chrome := Geo.material(Color(0.6, 0.62, 0.64), 0.3, 0.8)
+	# Wer fährt, hat Licht an.
+	var lamp := Geo.material(Color(0.95, 0.96, 1.0), 0.15, 0.0, 0.0 if wheels else 2.0)
+	var belt: float = [0.94, 0.95, 1.06][shape]
+	var roof: float = [1.44, 1.47, 1.68][shape]
+	var top_front: float = [-0.4, -0.45, -0.5][shape]
+	var top_back: float = [0.95, 1.62, 1.6][shape]
+	var foot_back: float = [1.75, 2.05, 2.0][shape]
+	var sill: float = [0.28, 0.28, 0.36][shape]
 	var geo := Geo.new()
-	geo.hull(paint, [Vector2(-2.14, 0.3), Vector2(-2.22, 0.56), Vector2(-2.08, 0.76), Vector2(-1.05, 0.93), Vector2(1.4, 0.96),
-			Vector2(2.12, 0.92), Vector2(2.2, 0.6), Vector2(2.14, 0.3)], 1.78, Vector3.ZERO, 0.08, 0.1)
-	geo.hull(glass, [Vector2(-1.15, 0.88), Vector2(-0.42, 1.4), Vector2(0.95, 1.43), Vector2(1.8, 0.9)], 1.56, Vector3.ZERO, 0.08, 0.14)
-	geo.hull(paint, [Vector2(-0.5, 1.36), Vector2(-0.35, 1.45), Vector2(0.9, 1.48), Vector2(1.08, 1.38)], 1.42, Vector3.ZERO, 0.03, 0.05)
-	geo.box(dark, Vector3(1.6, 0.16, 4.1), Vector3(0, 0.28, 0))
-	for x: float in [-0.8, 0.8]:
-		for z: float in [-1.36, 1.34] if wheels else []:
-			geo.cylinder(tire, 0.33, 0.24, Vector3(x, 0.33, z), Vector3(0, 0, 90))
-			geo.cylinder(rim, 0.21, 0.25, Vector3(x, 0.33, z), Vector3(0, 0, 90))
-		geo.box(Geo.material(Color(0.9, 0.92, 0.95), 0.15), Vector3(0.36, 0.12, 0.08), Vector3(x * 0.78, 0.66, -2.14), Vector3.ZERO, 0.02)
-		geo.box(Geo.material(Color(0.5, 0.02, 0.02), 0.25), Vector3(0.34, 0.13, 0.06), Vector3(x * 0.8, 0.76, 2.16), Vector3.ZERO, 0.02)
-		geo.box(paint, Vector3(0.18, 0.12, 0.1), Vector3(signf(x) * 0.93, 0.98, -0.75), Vector3.ZERO, 0.03)
+	var side := PackedVector2Array([Vector2(-2.12, sill), Vector2(-2.2, 0.56), Vector2(-2.08, belt - 0.18), Vector2(-1.1, belt),
+			Vector2(1.5, belt + 0.03), Vector2(2.12, belt - 0.01), Vector2(2.2, 0.62), Vector2(2.12, sill)])
+	for z: float in [1.34, -1.36]:
+		for i in range(0, 9):
+			var angle := PI * i / 8
+			side.append(Vector2(z + cos(angle) * 0.41, maxf(0.33 + sin(angle) * 0.41, sill)))
+		geo.cylinder(dark, 0.4, 1.42, Vector3(0, 0.34, z), Vector3(0, 0, 90))
+		if wheels:
+			wheel_pair(geo, 0.33, 0.8, 0.22, Vector3(0, 0.33, z))
+	geo.hull(paint, side, 1.8, Vector3.ZERO, 0.07, 0.09)
+	geo.hull(glass, [Vector2(-1.18, belt - 0.05), Vector2(top_front, roof - 0.04), Vector2(top_back, roof - 0.03), Vector2(foot_back, belt - 0.05)],
+			1.58, Vector3.ZERO, 0.08, 0.14)
+	geo.hull(paint, [Vector2(top_front - 0.06, roof - 0.07), Vector2(top_front + 0.1, roof), Vector2(top_back - 0.05, roof + 0.01),
+			Vector2(top_back + 0.1, roof - 0.09)], 1.46, Vector3.ZERO, 0.03, 0.06)
+	# Holme zwischen den Seitenscheiben
+	for z: float in [0.36] if shape == 0 else [0.36, 1.25]:
+		for x: float in [-1.0, 1.0]:
+			geo.box(paint, Vector3(0.02, roof - belt - 0.08, 0.09), Vector3(x * 0.787, (roof + belt) / 2 - 0.08, z))
+			# Oben folgt der Holm der Rundung zum Dach.
+			geo.box(paint, Vector3(0.02, 0.15, 0.09), Vector3(x * 0.752, roof - 0.085, z), Vector3(0, 0, x * 33))
+	geo.box(dark, Vector3(1.5, 0.14, 4.0), Vector3(0, sill + 0.02, 0))
+	geo.box(dark, Vector3(1.83, 0.1, 1.86), Vector3(0, sill + 0.03, 0), Vector3.ZERO, 0.02)
+	geo.box(dark, Vector3(1.0, 0.16, 0.05), Vector3(0, 0.42, -2.16), Vector3.ZERO, 0.02)
+	geo.box(dark, Vector3(0.62, 0.13, 0.05), Vector3(0, 0.64, -2.17), Vector3.ZERO, 0.02)
+	geo.box(dark, Vector3(1.3, 0.14, 0.05), Vector3(0, 0.38, 2.16), Vector3.ZERO, 0.02)
+	for z: float in [-2.215, 2.215]:
+		var high := 0.5 if z < 0.0 else 0.62
+		geo.box(Geo.material(Color(0.92, 0.92, 0.9), 0.5), Vector3(0.5, 0.11, 0.02), Vector3(0, high, z))
+		geo.box(Geo.material(Color(0.03, 0.12, 0.5), 0.5), Vector3(0.045, 0.11, 0.022), Vector3(signf(z) * -0.23, high, z))
+	for x: float in [-1.0, 1.0]:
+		geo.box(lamp, Vector3(0.42, 0.13, 0.12), Vector3(x * 0.63, 0.67, -2.11), Vector3(0, x * -8, 0), 0.03)
+		geo.box(Geo.material(Color(0.5, 0.02, 0.02), 0.25), Vector3(0.38, 0.13, 0.08), Vector3(x * 0.63, 0.76, 2.13), Vector3(0, x * 8, 0), 0.02)
+		geo.box(paint, Vector3(0.2, 0.13, 0.12), Vector3(x * 0.95, belt + 0.05, -0.78), Vector3.ZERO, 0.04)
+		# Türfugen und Griffe
+		for z: float in [-0.62, 0.36, 1.0]:
+			geo.box(dark, Vector3(0.004, belt - sill - 0.22, 0.012), Vector3(x * 0.9, (belt + sill) / 2 + 0.03, z))
+		for z: float in [0.18, 0.86]:
+			geo.box(chrome, Vector3(0.03, 0.025, 0.15), Vector3(x * 0.905, belt - 0.14, z), Vector3.ZERO, 0.008)
 	return geo.mesh()
+
+
+## Reifen mit Speichenfelgen links und rechts, um die Achsmitte gebaut.
+static func wheel_pair(geo: Geo, radius: float, out: float, width: float, at := Vector3.ZERO) -> void:
+	var tire := Geo.material(Color(0.03, 0.03, 0.034), 0.9)
+	var hub := Geo.material(Color(0.012, 0.012, 0.014), 0.8)
+	var rim := Geo.material(Color(0.6, 0.62, 0.64), 0.35, 0.8)
+	for side: float in [-1.0, 1.0]:
+		var face := side * (out + width / 2 + 0.006)
+		geo.cylinder(tire, radius, width, at + Vector3(side * out, 0, 0), Vector3(0, 0, 90), -1.0, 20)
+		geo.cylinder(hub, radius * 0.66, 0.006, at + Vector3(face, 0, 0), Vector3(0, 0, 90), -1.0, 18)
+		geo.ring(rim, radius * 0.66, radius * 0.06, at + Vector3(face, 0, 0), Vector3(0, 0, 90))
+		for i in 5:
+			var angle := TAU * i / 5
+			geo.box(rim, Vector3(0.02, radius * 0.62, radius * 0.17), at + Vector3(face, cos(angle) * radius * 0.33, sin(angle) * radius * 0.33),
+					Vector3(rad_to_deg(angle), 0, 0))
 
 
 ## Frei von Straßen, Parkplatz, Hof und Nachbarhallen?

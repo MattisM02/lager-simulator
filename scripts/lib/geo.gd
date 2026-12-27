@@ -203,6 +203,9 @@ func hull(mat: Material, profile: PackedVector2Array, width: float, at: Vector3,
 	var points := PackedVector2Array()
 	var normals := PackedVector2Array()
 	var count := profile.size()
+	var area := 0.0
+	for i in count:
+		area += profile[i].cross(profile[(i + 1) % count])
 	for i in count:
 		var corner := profile[i]
 		var before := (profile[(i - 1 + count) % count] - corner)
@@ -212,10 +215,12 @@ func hull(mat: Material, profile: PackedVector2Array, width: float, at: Vector3,
 		var center := corner + (before.normalized() + after.normalized()).normalized() * (cut / cos(half))
 		var from := (corner + before.normalized() * cut - center)
 		var to := (corner + after.normalized() * cut - center)
+		# In einer Kehle, etwa am Radkasten, zeigt die Fläche zum Mittelpunkt der Rundung.
+		var inward := -1.0 if (-before).cross(after) * area < 0.0 else 1.0
 		for step in ARC + 1:
 			var spoke := from.slerp(to, step / float(ARC))
 			points.append(center + spoke)
-			normals.append(spoke.normalized())
+			normals.append(spoke.normalized() * inward)
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Ringe quer zum Profil: Kante, Fläche, Kante. [x, Einzug, Anteil der Seite an der Normalen]

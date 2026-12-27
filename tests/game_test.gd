@@ -1437,6 +1437,26 @@ func test_whole_trucks_keep_right_and_touch_nobody() -> void:
 	check(home.size() == trucks.size(), "nur %d von %d Lkw sind wieder am Tor" % [home.size(), trucks.size()])
 
 
+func test_building_hull_lights_hollows_from_outside() -> void:
+	# U-Form: Die Flächen in der Kehle müssen in die Öffnung zeigen, sonst sind Radkästen verkehrt beleuchtet.
+	var geo := Geo.new()
+	geo.hull(Geo.material(Color.WHITE), [Vector2(-2, 0), Vector2(-2, 2), Vector2(2, 2), Vector2(2, 0), Vector2(1, 0), Vector2(1, 1), Vector2(-1, 1), Vector2(-1, 0)],
+			1.0, Vector3.ZERO, 0.1, 0.05)
+	var arrays := geo.mesh().surface_get_arrays(0)
+	var spots: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var seen := 0
+	for i in spots.size():
+		if absf(spots[i].z) < 0.85 and absf(spots[i].y - 1.0) < 0.06 and absf(normals[i].x) < 0.1:
+			seen += 1
+			check(normals[i].y < 0.0, "Kehle zeigt nach innen: %s" % normals[i])
+	for i in spots.size():
+		if absf(spots[i].z) < 1.95 and spots[i].y > 1.99 and absf(normals[i].x) < 0.1:
+			seen += 1
+			check(normals[i].y > 0.0, "Oberseite zeigt nach innen")
+	check(seen > 0, "keine Punkte geprüft")
+
+
 func test_hands_quick_grips_pay_more_and_only_once() -> void:
 	await _start()
 	var jack := _vehicle("BT")
