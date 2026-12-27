@@ -185,6 +185,15 @@ func test_quality_levels_can_be_cycled() -> void:
 		check(lamps.all(func(lamp: Light3D) -> bool: return lamp.visible == expected), "Lampen passen nicht zur Grafikstufe")
 
 
+func test_quality_applies_from_the_start() -> void:
+	# Erst verstellen, damit ein früherer Test das Ergebnis nicht vorwegnimmt.
+	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	get_viewport().scaling_3d_scale = 1.0
+	await _start()
+	check(get_viewport().scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR2, "FSR 2 ist beim Start aus")
+	check(get_viewport().scaling_3d_scale < 1.0, "Start rechnet in voller Auflösung")
+
+
 func test_film_comes_off_with_the_first_crate() -> void:
 	await _start()
 	var pallet := Pallet.create(&"aepfel", Pallet.MAX_CRATES)

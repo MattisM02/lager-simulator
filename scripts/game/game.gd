@@ -40,6 +40,7 @@ func _ready() -> void:
 	add_vehicle(PalletJack.new(), Vector3(5.5, 0, 7), 0.0)
 	add_vehicle(Forklift.new(), Vector3(10.5, 0, 7), 0.0)
 	add_vehicle(Bicycle.new(), Vector3(3.6, 0, 4.0), 0.25)
+	set_quality(_quality)
 	_spawn_inbound(goods[1])
 	for i in 2:
 		_new_order()
