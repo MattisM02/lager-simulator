@@ -24,6 +24,12 @@ static var counter := 0
 var slots: Array[Pallet] = []
 
 var _place := ""
+## Ware, auf die man in der Planung gerade zeigt: Nur Regale, in denen sie liegt, leuchten auf.
+static var sought := &""
+const FULL := Color(1.0, 0.76, 0.3)
+const FOUND := Color(0.55, 1.0, 0.65)
+const TAG_HEIGHT := 6.1
+
 var tag: Label3D
 var _bar := MeshInstance3D.new()
 var _bar_look := ShaderMaterial.new()
@@ -254,7 +260,7 @@ func _ready() -> void:
 			_finished.append(part)
 	show_light()
 	# Schwebt nur in der Planung über dem Regal und schaut immer zur Kamera.
-	tag = Geo.sign_text(self, "", Vector3(0, 6.1, 0), 0.53, Color.WHITE)
+	tag = Geo.sign_text(self, "", Vector3(0, TAG_HEIGHT, 0), 0.53, Color.WHITE)
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.no_depth_test = true
 	tag.name = "Tag"
@@ -263,6 +269,8 @@ func _ready() -> void:
 	tag.render_priority = 3
 	tag.outline_render_priority = 2
 	tag.visible = false
+	# Weicht in der Planung den Karten aus und darf dabei nicht nachziehen.
+	tag.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_bar_look.shader = load("res://assets/shaders/slot_bar.gdshader")
 	var quad := QuadMesh.new()
 	_bar.mesh = quad
@@ -280,10 +288,17 @@ func show_tag(amount: float, view_yaw: float) -> void:
 	tag.visible = amount > 0.01
 	if not tag.visible:
 		return
+	var found := amount_of(sought) if sought else 0
+	if sought and found == 0:
+		amount *= 0.2
 	tag.transparency = 1.0 - amount
 	var free := slots.count(null)
 	var sideways := absf(sin(view_yaw - global_rotation.y)) > 0.7
 	tag.text = "%s%s%d/%d" % [_place.right(3), "\n" if sideways else "  ", slots.size() - free, slots.size()]
+	tag.modulate = FULL if free == 0 else Color.WHITE
+	if found > 0:
+		tag.text = "%s%s%d×" % [_place.right(3), "\n" if sideways else "  ", found]
+		tag.modulate = FOUND
 	if hovered:
 		tag.text += "\n" + summary()
 	tag.render_priority = 6 if hovered else 3
@@ -315,9 +330,20 @@ func bar_colors() -> PackedColorArray:
 	there.sort()
 	var result := PackedColorArray()
 	for index: int in there:
-		result.append(Goods.mark(goods[index]) if index < goods.size() else Color(0.6, 0.6, 0.6))
+		var color := Goods.mark(goods[index]) if index < goods.size() else Color(0.6, 0.6, 0.6)
+		if sought and (index >= goods.size() or goods[index] != sought):
+			color.a = 0.15
+		result.append(color)
 	while result.size() < slots.size():
 		result.append(FREE)
+	return result
+
+
+func amount_of(good: StringName) -> int:
+	var result := 0
+	for pallet: Pallet in slots:
+		if pallet:
+			result += pallet.crates.count(good)
 	return result
 
 

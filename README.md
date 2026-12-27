@@ -18,6 +18,7 @@ Spielbarer Prototyp mit einem kompletten Ablauf:
 
 Rundherum:
 - Ausbauten im Laden (U), Lagerstufen, Ziele, Meilensteine und endlose Aufgaben
+- Ware suchen: Zeigt man in der Planung auf eine Ware, leuchten die Regale auf, in denen sie liegt, mit Stückzahl; volle Regale sind orange
 - Aufstieg in die nächste Lagerstufe: Konfettikanonen, eine goldene Welle durch die Halle, die Belegschaft jubelt, und das Banner nennt den neuen Bonus
 - Kaufberater im Laden: Jede Karte sagt, nach welcher Zeit sich der Ausbau geschätzt lohnt; der beste Kauf ist grün markiert und schon angewählt
 - Großer BT: fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware

@@ -1698,6 +1698,35 @@ func test_vehicle_and_worker_touch_the_floor() -> void:
 	_player.leave()
 
 
+func test_plan_pointing_at_goods_finds_them_in_the_racks() -> void:
+	await _start()
+	var bar: PlanBar = _game.get_node("Hud")._plan
+	_tap(KEY_TAB)
+	await _frames(120)
+	var racks := get_tree().get_nodes_in_group("racks")
+	var good := &"aepfel"
+	bar.point_at(bar._goods[good])
+	await _frames(3)
+	var found := 0
+	for rack: Rack in racks:
+		var there := rack.amount_of(good)
+		found += there
+		check((rack.tag.modulate == Rack.FOUND) == (there > 0), "%s: %d Äpfel, Schild %s" % [rack.name, there, rack.tag.text])
+		check((rack.tag.transparency > 0.5) == (there == 0), "%s: falsch ausgeblendet" % rack.name)
+		if there:
+			check("%d×" % there in rack.tag.text, "Menge fehlt: %s" % rack.tag.text)
+	check(found > 0, "im Startlager liegen keine Äpfel im Regal")
+	_tap(KEY_TAB)
+	await _frames(120)
+	check(Rack.sought == &"", "Suche läuft nach der Planung weiter")
+	# Halb verdeckte Schilder rücken ein Stück zur Seite, ganz verdeckte bleiben bei ihrem Regal.
+	var card: Array[Rect2] = [Rect2(0, 0, 300, 300)]
+	var screen := Rect2(0, 0, 1280, 720)
+	check(PlanMarks.beside(Rect2(280, 100, 60, 20), screen, card) == 30.0, "rückt nicht neben die Karte")
+	check(PlanMarks.beside(Rect2(100, 100, 60, 20), screen, card) == 0.0, "rückt zu weit weg")
+	check(PlanMarks.beside(Rect2(500, 100, 60, 20), screen, card) == 0.0, "rückt ohne Grund")
+
+
 func test_plan_tags_fit_their_rack() -> void:
 	await _start()
 	var rack: Rack = get_tree().get_first_node_in_group("racks")

@@ -8,6 +8,8 @@ const URGENT := Color(1.0, 0.42, 0.2)
 
 ## Abstand der Schilder zu Karten, Bildrand und voneinander.
 const GAP := 10.0
+## So weit (in Bildpunkten) weicht ein Regalschild höchstens aus, sonst gehört es sichtbar zu keinem Regal mehr.
+const RACK_REACH := 95.0
 
 ## Flächen der Anzeige, hinter denen kein Schild liegen soll. Das HUD trägt sie ein.
 var panels: Array[Rect2] = []
@@ -87,6 +89,47 @@ func _seat(delta: float) -> void:
 				-(camera.global_transform.affine_inverse() * home).z)
 
 
+## Die Schilder halb verdeckter Regale rutschen seitlich neben die Karte.
+func _seat_racks() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if not camera:
+		return
+	var screen := get_viewport().get_visible_rect()
+	# Größer als jedes Schild: Was weiter weg liegt, braucht keine genaue Rechnung.
+	var near := panels.map(func(card: Rect2) -> Rect2: return card.grow(110.0))
+	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+		if not rack.tag or not rack.tag.visible:
+			continue
+		var home := rack.to_global(Vector3(0, Rack.TAG_HEIGHT, 0))
+		rack.tag.global_position = home
+		if camera.is_position_behind(home):
+			continue
+		var at := camera.unproject_position(home)
+		var close := false
+		for card: Rect2 in near:
+			close = close or card.has_point(at)
+		if not close:
+			continue
+		var shift := beside(Crew.tag_rect(rack.tag, camera), screen, panels)
+		if shift != 0.0:
+			rack.tag.global_position = camera.project_position(at + Vector2(shift, 0),
+					-(camera.global_transform.affine_inverse() * home).z)
+
+
+## Wie weit box seitlich rücken muss, um von den Karten wegzukommen; 0, wenn es zu weit wäre.
+static func beside(box: Rect2, screen: Rect2, cards: Array[Rect2]) -> float:
+	for card in cards:
+		if card.intersects(box):
+			var left := card.position.x - GAP - box.end.x
+			var right := card.end.x + GAP - box.position.x
+			var shift := left if -left < right else right
+			var moved := Rect2(box.position + Vector2(shift, 0), box.size)
+			if absf(shift) > RACK_REACH or not screen.encloses(moved) or cards.any(func(other: Rect2) -> bool: return other.intersects(moved)):
+				return 0.0
+			return shift
+	return 0.0
+
+
 ## Der nächste freie Platz für box: im Bild und neben allen belegten Flächen.
 static func free_spot(box: Rect2, screen: Rect2, taken: Array[Rect2]) -> Rect2:
 	var start := Rect2(box.position.clamp(screen.position, (screen.end - box.size).max(screen.position)), box.size)
@@ -131,6 +174,7 @@ func show_marks(amount: float, delta: float) -> void:
 	for sign in _signs + [_hall_sign, _bonus_sign]:
 		sign.transparency = 1.0 - amount
 	_seat(delta)
+	_seat_racks()
 	_wait -= delta
 	if _wait > 0.0:
 		return

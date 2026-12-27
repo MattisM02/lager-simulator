@@ -133,6 +133,8 @@ func _init(game: Game, pictures: Pictures) -> void:
 		_goods[good] = Tile.new(Goods.title(good), pictures.goods[good], game.order_goods.bind(good))
 		supply.add_child(_goods[good])
 		(_goods[good] as Tile).gui_input.connect(_take_back.bind(good))
+	# Wer die Planung mit der Maus auf einer Ware verlässt, soll sie nicht weiter suchen.
+	visibility_changed.connect(point_at.bind(null))
 	for tile: Tile in tiles():
 		tile.mouse_entered.connect(point_at.bind(tile))
 		tile.mouse_exited.connect(func() -> void:
@@ -185,6 +187,8 @@ func refresh() -> void:
 
 func point_at(tile: Tile) -> void:
 	_pointed = tile
+	var good: Variant = _goods.find_key(tile) if tile else null
+	Rack.sought = good if good else &""
 	if tile:
 		_show_info()
 
