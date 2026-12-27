@@ -30,6 +30,7 @@ func _ready() -> void:
 	_build_roads()
 	_build_neighbours()
 	_build_flags()
+	_build_street_lamps()
 	_build_cars()
 	_build_trees()
 	_shade.instance(self, "Shade").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -88,6 +89,47 @@ func _build_roads() -> void:
 
 
 ## Drei Firmenfahnen hinter dem Hofzaun, in der Achse des großen Tors.
+## Laternen an der Ringstraße. Nachts leuchten sie.
+func _build_street_lamps() -> void:
+	const TALL := 7.2
+	var night: bool = Site.value("night")
+	var steel := Geo.material(Color(0.42, 0.44, 0.46), 0.5, 0.6)
+	var foot := Geo.textured("concrete", Color(0.62, 0.62, 0.6), 0.5)
+	var lens := Geo.material(Color(1.0, 0.86, 0.62), 0.3, 0.0, 6.0) if night else Geo.material(Color(0.85, 0.87, 0.88), 0.2)
+	var body := _body()
+	for side: float in [-1.0, 1.0]:
+		var geo := Geo.new()
+		for z: float in [-10.0, 12.0, 34.0, 56.0]:
+			var at := Vector3(side * (RING_X - ROAD_WIDTH / 2 - 0.8), 0, z)
+			var head := at + Vector3(side * 1.7, TALL + 0.25, 0)
+			geo.cylinder(foot, 0.2, 0.24, at + Vector3.UP * 0.1)
+			geo.cylinder(steel, 0.085, TALL, at + Vector3.UP * TALL / 2, Vector3.ZERO, 0.05)
+			geo.rod(steel, 0.035, at + Vector3.UP * (TALL - 0.05), head - Vector3(side * 0.3, 0.02, 0))
+			geo.box(steel, Vector3(0.72, 0.09, 0.26), head, Vector3.ZERO, 0.03)
+			geo.box(lens, Vector3(0.56, 0.02, 0.18), head + Vector3.DOWN * 0.05)
+			Geo.collider(body, Vector3(0.22, 3.0, 0.22), at + Vector3.UP * 1.5)
+			if night:
+				# Eng genug, dass der Kegel vor der Hallenwand endet: Er wirft keinen Schatten.
+				_spot(head + Vector3.DOWN * 0.1, -90, 44, 14, Color(1.0, 0.82, 0.56))
+		geo.instance(self, "StreetLamps")
+	if night:
+		# Flutlicht von der Hallenwand auf den Hof
+		for x: float in [-15.0, 0.0, 15.0]:
+			_spot(Vector3(x, 6.6, Hall.NORTH - 0.8), -42, 62, 30, Color(0.95, 0.96, 1.0))
+
+
+func _spot(at: Vector3, tilt: float, angle: float, reach: float, color: Color) -> void:
+	var light := SpotLight3D.new()
+	light.position = at
+	light.rotation_degrees.x = tilt
+	light.light_color = color
+	light.light_energy = 16.0
+	light.spot_range = reach
+	light.spot_angle = angle
+	light.spot_attenuation = 0.8
+	add_child(light)
+
+
 func _build_flags() -> void:
 	var metal := Geo.material(Color(0.8, 0.81, 0.82), 0.3, 0.8)
 	var concrete := Geo.textured("concrete", Color(0.7, 0.7, 0.68), 0.5, 1.0, 0.0, true)
@@ -137,7 +179,7 @@ static func _neighbour(size: Vector3, color: Color) -> Geo:
 	var plinth := Geo.textured("concrete", Color(0.45, 0.46, 0.47), 0.3)
 	var stripe := Geo.paint(color)
 	var roof := Geo.material(Color(0.3, 0.31, 0.32), 0.95)
-	var pane := Geo.material(Color(0.09, 0.13, 0.17), 0.08, 0.55)
+	var pane := Site.pane()
 	var steel := Geo.material(Color(0.55, 0.57, 0.59), 0.5, 0.5)
 	var door := Geo.textured("shutter", Color(0.8, 0.82, 0.84), 0.5)
 	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.9)

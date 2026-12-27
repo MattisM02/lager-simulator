@@ -56,6 +56,7 @@ var _watched_time := 0.0
 
 func _ready() -> void:
 	rng.randomize()
+	Site.light(($WorldEnvironment as WorldEnvironment).environment, $Sun, $EveningSun)
 	progress.changed.connect(_apply_upgrades)
 	progress.goal_reached.connect(func(goal: Dictionary) -> void: money += goal.reward)
 	if _saved.has("racks"):
