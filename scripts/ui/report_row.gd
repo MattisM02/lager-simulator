@@ -28,6 +28,12 @@ class Bars extends Control:
 			draw_rect(Rect2(i * step, size.y - tall, step - 2.0, tall), color)
 
 
+## Der Knopf neben der Lage wurde gedrückt.
+signal helped(advice: Dictionary)
+
+var advice := {}
+var _help: Button
+var _help_text: Label
 var _game: Game
 var _income: Label
 var _bars := Bars.new()
@@ -50,7 +56,23 @@ func _init(game: Game) -> void:
 	_shelf = _field(self, "Regalplätze", 110, _shelf_meter)
 	_inbound = _field(self, "Wareneingang", 110, _inbound_meter)
 	_staff = _field(self, "Personal", 120)
-	_advice = _field(self, "Lage", 330)
+	_advice = _field(self, "Lage", 274)
+	_advice.clip_text = true
+	_help = Button.new()
+	_help.focus_mode = FOCUS_NONE
+	_help.custom_minimum_size = Vector2(140, 36)
+	_help.size_flags_vertical = SIZE_SHRINK_CENTER
+	Ui.dress(_help, true)
+	_help.pressed.connect(help)
+	add_child(_help)
+	var line := Ui.row(_help, 7)
+	line.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	var cap := Ui.key(line, "F")
+	cap.add_theme_stylebox_override("normal", Ui.box(Ui.INK, 5, 0))
+	cap.custom_minimum_size = Vector2(22, 20)
+	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_help_text = Ui.label(line, Ui.BODY, Ui.INK, Ui.BOLD)
 
 
 func refresh(stock: Dictionary) -> void:
@@ -62,9 +84,20 @@ func refresh(stock: Dictionary) -> void:
 	_show_use(_inbound, _inbound_meter, arrivals)
 	var staff := _game.progress.count(&"personal")
 	_staff.text = "%d von %d packen" % [Report.packing(_game), staff] if staff else "Noch niemand"
-	var advice := Report.advice(_game, stock, shelves, arrivals)
+	advice = Report.advice(_game, stock, shelves, arrivals)
 	_advice.text = advice.text
 	_advice.add_theme_color_override("font_color", Ui.ACCENT if advice.urgent else Ui.TEXT)
+	_help_text.text = advice.button
+	# Behält seinen Platz, damit nichts wandert.
+	_help.modulate.a = 1.0 if advice.action != &"" else 0.0
+	_help.mouse_filter = MOUSE_FILTER_STOP if advice.action != &"" else MOUSE_FILTER_IGNORE
+	_game.marks.point(advice)
+
+
+## Löst, was unter "Lage" steht, oder zeigt, wo es klemmt.
+func help() -> void:
+	if advice.get("action", &"") != &"":
+		helped.emit(advice)
 
 
 func _show_use(label: Label, meter: Meter, use: Vector2i) -> void:

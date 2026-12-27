@@ -142,6 +142,10 @@ func refresh() -> void:
 		tile.show_dear(_game.money < tile.price)
 
 
+func report_row() -> ReportRow:
+	return _report
+
+
 ## Vorrat gegen alle offenen Aufträge gerechnet: Was fehlt, steht rot da, was knapp wird, gelb.
 func _show_supply(tile: Tile, good: StringName, there: int) -> void:
 	var wanted := 0

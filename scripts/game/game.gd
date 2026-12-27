@@ -42,6 +42,7 @@ var progress := Progress.new()
 var report := Report.new()
 ## Wegweiser zum nächsten Handgriff, Taste H.
 var guide_on := true
+var marks: PlanMarks
 ## Angefangener Meter am Steuer.
 var _driven := 0.0
 ## Nach dem Laden: {seconds, amount}, was das Personal inzwischen verdient hat. Sonst leer.
@@ -99,6 +100,8 @@ func _ready() -> void:
 		_set_up()
 	_saved = {}
 	add_child(_wing)
+	marks = PlanMarks.new(self)
+	add_child(marks)
 	add_child(Traffic.new())
 	add_child(Pad.new($Player))
 	add_child(Crew.new())
@@ -171,6 +174,7 @@ func _process(delta: float) -> void:
 	_environment.fog_depth_begin = lerpf(_fog_begin, 240.0, player.rig.aerial())
 	for rack: Rack in get_tree().get_nodes_in_group("racks"):
 		rack.show_tag(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), player.rig.camera.global_rotation.y)
+	marks.show_marks(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), delta)
 	player.rig.room = hall.floor_rect()
 	# Steil von oben gesehen spiegelt der Hallenboden sonst die hohe Sonne als weißen Fleck.
 	($Sun as Light3D).light_specular = lerpf(1.0, 0.1, height)
@@ -310,6 +314,12 @@ func pay(amount: int) -> bool:
 
 
 ## Bestellt eine volle Palette. Sie kommt nach kurzer Zeit im Wareneingang an.
+## Führt die Planungskamera sanft zu einer Stelle im Lager.
+func look_at_spot(at: Vector3) -> void:
+	player.rig.zoom_target = minf(player.rig.zoom_target, 1.0)
+	create_tween().tween_property(player.rig, "plan_focus", Vector3(at.x, 0, at.z + 2.0), 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
 func order_goods(good: StringName) -> bool:
 	if _free_inbound_slot() < 0:
 		message.emit("Wareneingang ist voll. Erst Paletten einlagern.")
@@ -558,7 +568,7 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 	var amount := reward_for(order, by_hand)
 	orders.erase(order)
 	money += amount
-	report.note(amount)
+	report.note(amount, order.lane)
 	progress.ship(order.crates(), amount, by_hand)
 	paid.emit(amount, at, by_hand)
 	show_amount(amount, at)

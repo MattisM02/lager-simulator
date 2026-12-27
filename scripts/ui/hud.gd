@@ -95,6 +95,7 @@ func _ready() -> void:
 	_shop = Shop.new(_game)
 	_root.add_child(_shop)
 	_shop.closed.connect(_update_menu)
+	_plan.report_row().helped.connect(_help_out)
 	_notices = Notices.new()
 	_root.add_child(_notices)
 	Ui.place(_notices, Control.PRESET_CENTER_TOP, Rect2(-Notices.WIDTH / 2, Ui.MARGIN, Notices.WIDTH, 0))
@@ -144,6 +145,9 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_text_submit") or event.is_action_pressed("ui_accept"):
 			_welcome.proceed()
 			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("fork_down") and _plan.visible and not _shop.is_open:
+		_plan.report_row().help()
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_shop"):
 		toggle_shop()
 		get_viewport().set_input_as_handled()
@@ -208,6 +212,23 @@ func _refresh() -> void:
 		_shop.refresh()
 	if _plan.visible:
 		_plan.refresh()
+
+
+## Der Knopf neben der Lage: bestellen, Regal in die Hand nehmen, einstellen oder hinschauen.
+func _help_out(advice: Dictionary) -> void:
+	match advice.action:
+		&"order":
+			_game.order_goods(advice.good)
+			_refresh()
+		&"rack":
+			var planner: Planner = _game.get_node("Planner")
+			if planner.tool != &"regal":
+				planner.select(&"regal")
+		&"staff":
+			toggle_shop()
+			_shop.choose(&"personal")
+		&"show":
+			_game.look_at_spot(advice.at)
 
 
 func _update_menu() -> void:

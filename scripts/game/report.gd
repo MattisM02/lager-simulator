@@ -9,6 +9,8 @@ const INBOUND_SLOTS := 12
 ## Verdienst je Zeitabschnitt, der laufende steht hinten.
 var bars := PackedInt32Array()
 
+## Dasselbe je Ausgang: WA-Bahn -> Betrag.
+var _lanes: Array[Dictionary] = [{}]
 var _time := 0.0
 
 
@@ -21,20 +23,25 @@ func tick(delta: float) -> void:
 	while _time >= SPAN:
 		_time -= SPAN
 		bars.append(0)
+		_lanes.append({})
 		if bars.size() > BARS:
 			bars.remove_at(0)
+			_lanes.remove_at(0)
 
 
-func note(amount: int) -> void:
+func note(amount: int, lane := -1) -> void:
 	bars[-1] += amount
+	if lane >= 0:
+		_lanes[-1][lane] = _lanes[-1].get(lane, 0) + amount
 
 
-## Schnitt der letzten zwei Minuten. Am Anfang zählt mindestens eine volle Minute.
-func per_minute() -> int:
+## Schnitt der letzten zwei Minuten, gesamt oder nur einer WA-Bahn. Am Anfang zählt mindestens eine volle Minute.
+func per_minute(lane := -1) -> int:
 	var sum := 0
 	var spans := mini(bars.size(), 13)
 	for i in spans:
-		sum += bars[bars.size() - 1 - i]
+		var at := bars.size() - 1 - i
+		sum += bars[at] if lane < 0 else int(_lanes[at].get(lane, 0))
 	return roundi(sum * 60.0 / maxf((spans - 1) * SPAN + _time, 60.0))
 
 
@@ -55,23 +62,30 @@ static func packing(game: Game) -> int:
 	return game.orders.filter(func(order: Order) -> bool: return order.helper >= 0).size()
 
 
-## Was das Lager gerade am meisten bremst: {text, urgent}.
+## Was das Lager gerade am meisten bremst: {text, urgent}. Dazu, was der Knopf daneben tut
+## ({action, button} und je nachdem good), und wo es klemmt ({at, wide}).
 static func advice(game: Game, stock: Dictionary, shelves: Vector2i, arrivals: Vector2i) -> Dictionary:
+	var inbound_spot := (Hall.inbound_slot(0) + Hall.inbound_slot(INBOUND_SLOTS - 1)) / 2.0
+	var crowded := {"urgent": true, "action": &"show", "button": "Zeigen", "at": inbound_spot, "wide": 14.0}
 	for order in game.orders:
 		for good: StringName in order.lines:
 			if stock.get(good, 0) < order.lines[good] and not game.is_on_the_way(good):
 				if arrivals.x >= arrivals.y:
-					return {"text": "Wareneingang voll: Paletten einlagern", "urgent": true}
-				return {"text": "%s fehlen für Auftrag #%d: bestellen" % [Goods.title(good), order.number], "urgent": true}
+					return crowded.merged({"text": "Wareneingang voll: einlagern"})
+				return {"text": "%s fehlen für Auftrag #%d" % [Goods.title(good), order.number], "urgent": true,
+						"action": &"order", "button": "Bestellen", "good": good}
 	if shelves.x >= shelves.y:
-		return {"text": "Kein Regalplatz frei: Regal bauen", "urgent": true}
+		return {"text": "Kein Regalplatz frei", "urgent": true, "action": &"rack", "button": "Regal bauen"}
 	if arrivals.x >= arrivals.y - 2:
-		return {"text": "Wareneingang fast voll: Paletten einlagern", "urgent": true}
+		return crowded.merged({"text": "Wareneingang fast voll: einlagern"})
 	var progress := game.progress
 	var staff := progress.count(&"personal")
-	var waiting := game.orders.size() - packing(game)
-	if progress.is_unlocked(&"personal") and not progress.is_maxed(&"personal") and waiting > 0 and packing(game) >= staff:
-		return {"text": "Aufträge warten: Personal einstellen (%s)" % Pad.cap("U"), "urgent": false}
-	if waiting > 0:
-		return {"text": "%d %s auf dich" % [waiting, "Auftrag wartet" if waiting == 1 else "Aufträge warten"], "urgent": false}
-	return {"text": "Alles läuft", "urgent": false}
+	var waiting := game.orders.filter(func(order: Order) -> bool: return order.helper < 0)
+	if waiting.is_empty():
+		return {"text": "Alles läuft", "urgent": false, "action": &"", "button": ""}
+	var lane := Hall.outbound_lane(waiting[0].lane).get_center()
+	var spot := {"urgent": false, "at": Vector3(lane.x, 0, lane.y), "wide": 8.0}
+	if progress.is_unlocked(&"personal") and not progress.is_maxed(&"personal") and packing(game) >= staff:
+		return spot.merged({"text": "Aufträge warten auf Personal", "action": &"staff", "button": "Einstellen"})
+	return spot.merged({"text": "%d %s auf dich" % [waiting.size(), "Auftrag wartet" if waiting.size() == 1 else "Aufträge warten"],
+			"action": &"show", "button": "Zeigen"})

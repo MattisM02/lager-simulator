@@ -478,13 +478,62 @@ func test_hud_report_shows_income_and_bottleneck() -> void:
 	var room := Vector2i(1, 12)
 	check("fehlen" in Report.advice(_game, {}, room, room).text, "fehlende Ware nicht gemeldet")
 	check("Wareneingang voll" in Report.advice(_game, {}, room, full).text, "voller Wareneingang nicht gemeldet")
-	check("Regal bauen" in Report.advice(_game, {&"aepfel": 5}, full, room).text, "volle Regale nicht gemeldet")
+	check("Kein Regalplatz" in Report.advice(_game, {&"aepfel": 5}, full, room).text, "volle Regale nicht gemeldet")
 	check(Report.advice(_game, {&"aepfel": 5}, room, room).text == "1 Auftrag wartet auf dich", "wartender Auftrag fehlt")
 	order.helper = 0
 	check(Report.advice(_game, {&"aepfel": 5}, room, room).text == "Alles läuft", "meldet einen Engpass, wo keiner ist")
 	_game.order_goods(&"aepfel")
 	order.lines = {&"aepfel": 500}
 	check("fehlen" not in Report.advice(_game, {}, room, room).text, "bestellte Ware wird noch einmal verlangt")
+
+
+func test_plan_help_button_solves_the_problem() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var row := hud._plan.report_row()
+	_player.rig.toggle_plan()
+	await _frames(120)
+	_game.money = 5000
+	var order := _game.orders[0]
+	_game.orders.assign([order])
+	order.lines = {&"nektarinen": 900}
+	await _frames(20)
+	check(row.advice.action == &"order" and row._help_text.text == "Bestellen", "Kein Bestellknopf: %s" % row.advice)
+	var place := row._help.get_global_rect()
+	check(get_viewport().get_visible_rect().encloses(place), "Knopf ragt aus dem Bild: %s" % place)
+	_tap(KEY_F)
+	await _frames(20)
+	check(_game.is_on_the_way(&"nektarinen") and _game.money < 5000, "F bestellt nicht")
+	order.lines = {&"aepfel": 1}
+	order.lane = 1
+	await _frames(20)
+	check(row.advice.action == &"show" and _game.marks._ring.visible, "Ring fehlt: %s" % row.advice)
+	check(row._help.get_global_rect() == place, "Knopf wandert: %s statt %s" % [row._help.get_global_rect(), place])
+	# Auch die längste Meldung passt und verschiebt nichts.
+	var bar := hud._plan.get_global_rect()
+	order.number = 999
+	order.lines = {&"nektarinen": 900}
+	_game._reserved.clear()
+	await _frames(20)
+	check(row._advice.get_theme_font("font").get_string_size(row._advice.text, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x <= row._advice.size.x,
+			"Lage ist abgeschnitten: %s" % row._advice.text)
+	check(row._help.get_global_rect() == place and hud._plan.get_global_rect() == bar, "Leiste verschiebt sich")
+	order.lines = {&"aepfel": 1}
+	await _frames(20)
+	var gate := Hall.outbound_lane(1).get_center()
+	row._help.pressed.emit()
+	await _frames(60)
+	check(absf(_player.rig.plan_focus.x - gate.x) < 0.5, "Kamera fliegt nicht zum Tor")
+	order.helper = 0
+	await _frames(40)
+	check(row._help.modulate.a == 0.0 and not _game.marks._ring.visible, "Zeigt ein Problem, wo keines ist")
+	_game.report.note(240, 1)
+	await _frames(20)
+	check(_game.marks._signs[1].visible and "240" in _game.marks._signs[1].text, "Tor zeigt seinen Verdienst nicht")
+	check("0 €" in _game.marks._signs[0].text and not _game.marks._signs[2].visible, "Falsches Tor")
+	_player.rig.toggle_plan()
+	await _frames(150)
+	check(not _game.marks.visible, "Schilder bleiben im Lager stehen")
 
 
 func test_hall_two_trucks_share_the_yard() -> void:
