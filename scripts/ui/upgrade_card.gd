@@ -64,6 +64,9 @@ var _level: Label
 var _now: Label
 var _next: Label
 var _pips: Pips
+## Wann der Kauf sein Geld wieder eingespielt hat; beim lohnendsten grün hinterlegt.
+var _worth: Label
+var _best := false
 var _price: Button
 ## Wie nah das Geld am Preis ist, hinter dem Knopf.
 var _saved: Panel
@@ -94,9 +97,15 @@ func _init(upgrade: StringName) -> void:
 		line.clip_text = true
 	var bottom := Ui.row(lines, 10)
 	bottom.size_flags_vertical = SIZE_EXPAND | SIZE_SHRINK_END
+	var left := Ui.column(bottom, 4)
+	left.size_flags_horizontal = SIZE_EXPAND_FILL
+	left.alignment = BoxContainer.ALIGNMENT_CENTER
+	_worth = Ui.label(left, 12, Ui.MUTED, Ui.BOLD)
+	_worth.clip_text = true
+	_worth.add_theme_stylebox_override("normal", Ui.box(Color.TRANSPARENT, 5))
 	_pips = Pips.new()
 	_pips.color = _color
-	bottom.add_child(_pips)
+	left.add_child(_pips)
 	_price = Button.new()
 	_price.focus_mode = FOCUS_NONE
 	_price.custom_minimum_size = PRICE_SIZE
@@ -151,6 +160,18 @@ func refresh(progress: Progress, money: int) -> void:
 			_now.text = "Jetzt: " + progress.effect(id, count)
 			_next.text = "Danach: " + progress.effect(id, count + 1)
 			_price.text = Ui.euro(price)
+
+
+## seconds: bis der Kauf sich bezahlt gemacht hat, INF = lässt sich nicht beziffern.
+func show_worth(seconds: float, best: bool) -> void:
+	var known := is_finite(seconds) and _state in [State.OPEN, State.DEAR]
+	_worth.text = "lohnt nach %s" % Ui.span(seconds) if known else ""
+	if best == _best:
+		return
+	_best = best
+	_worth.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if best else HORIZONTAL_ALIGNMENT_LEFT
+	_worth.add_theme_color_override("font_color", Ui.INK if best else Ui.MUTED)
+	_worth.add_theme_stylebox_override("normal", Ui.box(Ui.MONEY if best else Color.TRANSPARENT, 5))
 
 
 ## Gekauft: Die Karte federt und blitzt kurz auf.

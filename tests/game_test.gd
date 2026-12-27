@@ -1293,6 +1293,27 @@ func test_film_comes_off_with_the_first_crate() -> void:
 	check(not pallet._slip.visible, "Palettenschein schwebt ohne Folie")
 
 
+func test_hands_driver_looks_back_when_reversing() -> void:
+	await _start()
+	_player.rig.zoom_target = CameraRig.THIRD
+	await _frames(60)
+	for title: String in ["Gabelstapler", "BT", "Fahrrad"]:
+		var vehicle := _vehicle(title)
+		_put(vehicle, Vector3(0, 0, 4), 0.0)
+		_player.enter(vehicle)
+		await _hold([KEY_S], 60)
+		check(vehicle.speed < -0.5, "%s rollt nicht zurück" % title)
+		var rig := _player._avatar._rig
+		check((rig._twist < -0.3) == vehicle.has_fork, "%s: Oberkörper dreht um %.2f" % [title, rig._twist])
+		await _hold([KEY_SPACE], 90)
+		check(absf(rig._twist) < 0.05, "%s: bleibt verdreht" % title)
+		# Gleich aufs nächste Fahrzeug: Die Kamera schwenkt noch vom Heck zurück.
+		await _hold([KEY_S], 30)
+		_player.leave()
+		_put(vehicle, Vector3(20, 0, -5), 0.0)
+		vehicle.position.y = 50.0
+
+
 func test_hands_and_feet_stay_on_the_controls() -> void:
 	await _start()
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
@@ -2599,6 +2620,51 @@ func test_hud_shop_works_with_keys() -> void:
 	check(held >= before + 4, "Halten mit der Maus kauft nur %d" % (held - before - 1))
 	check(_game.progress.count(id) == held, "Loslassen kauft noch einmal")
 	hud.toggle_shop()
+
+
+func test_hud_shop_marks_the_best_buy() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var progress := _game.progress
+	progress.level = 12
+	progress.owned = {&"personal": 2, &"vertraege": 3, &"tor": 1}
+	var owned := progress.owned.duplicate()
+	# Die Schätzung ist der echte Unterschied im Verdienst und verändert nichts.
+	var before := progress.idle_income()
+	var gain := progress.gain(&"personal", 0.0)
+	check(progress.owned == owned, "Schätzen verändert den Besitz")
+	progress.add(&"personal")
+	check(absf(progress.idle_income() - before - gain) < 0.001, "Personal: %.2f statt %.2f €/s" % [gain, progress.idle_income() - before])
+	progress.owned = owned
+	check(progress.gain(&"schuhe", 5.0) == 0.0, "Schuhe behaupten einen Verdienst")
+	check(progress.gain(&"vertraege", 50.0) > progress.gain(&"vertraege", 0.0), "eigene Arbeit zählt nicht mit")
+	check(progress.gain(&"einkauf", 5.0) > 0.0, "Mengenrabatt ohne Gewinn")
+	for money: int in [100000, 0]:
+		_game.money = money
+		_game.report = Report.new()
+		hud.toggle_shop()
+		await _frames(20)
+		var best: StringName = hud._shop._best
+		check(best != &"" and hud._shop.chosen() == best, "Der beste Kauf ist nicht angewählt: %s" % best)
+		var marked := 0
+		for card: UpgradeCard in hud._shop.cards():
+			marked += int(card._best)
+			var payback := progress.payback(card.id, 0.0)
+			if card.visible and progress.is_unlocked(card.id) and not progress.is_maxed(card.id):
+				check((card._worth.text != "") == is_finite(payback), "%s: \"%s\"" % [card.id, card._worth.text])
+				check(payback >= progress.payback(best, 0.0), "%s lohnt sich eher als %s" % [card.id, best])
+			else:
+				check(card._worth.text == "", "%s zeigt eine Zeit" % card.id)
+		check(marked == 1, "%d Karten als beste markiert" % marked)
+		_check_fits(hud._shop)
+		hud.toggle_shop()
+		await _frames(5)
+	# Ohne Verdienst und ohne Zugang zum Personal gibt es nichts zu empfehlen.
+	progress.owned = {}
+	progress.level = 2
+	hud.toggle_shop()
+	await _frames(5)
+	check(hud._shop._best == &"", "Empfehlung ohne Grundlage: %s" % hud._shop._best)
 
 
 func test_hud_shop_opens_buys_and_closes() -> void:

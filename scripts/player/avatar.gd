@@ -23,6 +23,8 @@ var outfit := {}
 var _player: AnimationPlayer
 var _rig: WorkerRig
 var _model: Node3D
+var _pace := 0.0
+var _heading := 0.0
 var _carry_hands: Array[Node3D] = []
 ## Körper und Helm, an denen man Ausrüstung und Rang sieht.
 var _body_look: ShaderMaterial
@@ -170,6 +172,23 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_player.play(clip, 0.22)
 	_player.speed_scale = pace
 	_rig.look = clampf(wrapf(look, -PI, PI), -1.1, 1.1)
+	_rig.twist = 0.0
+	_rig.nod = clampf(-pitch, -0.35, 0.5) * 0.6
+	if vehicle:
+		# Gas, Bremse und Kurven spürt man im Sitz stärker als das Fahrzeug selbst.
+		# Auf dem Fahrrad neigt sich der Fahrer schon mit dem Rad.
+		_rig.sway = (Vector2(-vehicle.body.rotation.x, -vehicle.body.rotation.z) * 2.5).limit_length(0.2) if vehicle.has_fork else Vector2.ZERO
+		if vehicle.speed < -0.15 and not first_person and vehicle.has_fork:
+			# Schulterblick nach hinten
+			_rig.look = -1.1
+			_rig.twist = -0.55
+	else:
+		var delta := maxf(get_process_delta_time(), 0.001)
+		var push := clampf((speed - _pace) / delta, -8.0, 8.0)
+		var bank := clampf(angle_difference(_heading, rotation.y) / delta, -4.0, 4.0) * speed
+		_rig.sway = Vector2(0.02 * push + 0.018 * speed, clampf(-0.014 * bank, -0.16, 0.16))
+	_pace = speed
+	_heading = rotation.y
 	_rig.hide_head = first_person
 	# Innen sitzt die Kamera in den Augen, also etwas vor dem Hals.
 	# Beim Blick nach unten rückt der Körper zurück, sonst sieht man in den Kragen.
