@@ -75,6 +75,7 @@ func _build() -> void:
 	hull.box(screen, Vector3(0.176, 0.126, 0.004), Vector3(0.36, 1.36, -0.385) + face.z * 0.0125, Vector3(-22, -18, 0))
 	_display.transform = Transform3D(face, Vector3(0.36, 1.36, -0.385) + face.z * 0.0145)
 	body.add_child(_display)
+	panels = {_display: _display.size}
 	# Sitz
 	hull.hull(dark, [Vector2(0.11, 0.77), Vector2(0.11, 0.87), Vector2(0.2, 0.9), Vector2(0.58, 0.87), Vector2(0.6, 0.77)],
 			0.5, Vector3.ZERO, 0.035, 0.05)

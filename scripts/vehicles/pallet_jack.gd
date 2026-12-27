@@ -85,6 +85,7 @@ func _build() -> void:
 	_display.position = Vector3(-0.3, 1.127, -0.953) + Vector3(0, 0, 0.002).rotated(Vector3.RIGHT, deg_to_rad(-25.0))
 	_display.rotation_degrees.x = -25
 	body.add_child(_display)
+	panels = {_list: PickList.PAPER, _display: _display.size}
 	hull.box(steel, Vector3(0.14, 0.03, 0.03), Vector3(0.27, 1.335, -1.02), Vector3(-35, 0, 0), 0.006)
 	_details(hull, dark, steel, rubber)
 	# Lenksäule lehnt sich zum Fahrer.

@@ -746,17 +746,33 @@ func test_hud_waypoint_covers_nothing() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
 	var way := hud._waypoint
-	var jack := _vehicle("BT")
-	_player.enter(jack)
-	jack.grab(Pallet.create())
-	for turn in 24:
-		_player.rig.yaw = turn * TAU / 24.0
-		await physics_frames(3)
-		way.tick(1.0, _player, true, [hud._status, hud._orders, hud._help, hud._gauge])
-		var spot := way._sign.get_rect()
-		check(way.get_rect().encloses(spot), "Wegweiser ragt bei %d aus dem Bild: %s" % [turn, spot])
-		for other: Control in [hud._status, hud._orders, hud._help, hud._gauge]:
-			check(not other.visible or not other.get_rect().intersects(spot), "Wegweiser überdeckt %s bei %d" % [other, turn])
+	var met := 0
+	for title: String in ["BT", "Fahrrad", "Gabelstapler"]:
+		var vehicle := _vehicle(title)
+		_put(vehicle, Vector3(0, 0, 4), 0.0)
+		_player.enter(vehicle)
+		_player.rig.zoom_target = 0.0
+		await physics_frames(60)
+		for turn in 48:
+			_player.rig.yaw = turn % 24 * TAU / 24.0
+			_player.rig.pitch = -0.5 if turn < 24 else 0.0
+			await physics_frames(3)
+			var camera := get_viewport().get_camera_3d()
+			# Alle paar Blicke liegt das Ziel genau hinter einem Zettel.
+			var panel: Node3D = vehicle.panels.keys()[turn % vehicle.panels.size()]
+			way.show_step(Guide._step("Leere Palette aufnehmen", camera.global_position + (panel.global_position - camera.global_position) * 12.0 - Vector3.UP * Waypoint.LIFT, 1.0))
+			way.tick(1.0, _player, true, [hud._status, hud._orders, hud._help, hud._gauge])
+			var spot := way._sign.get_rect()
+			check(way.get_rect().encloses(spot), "Wegweiser ragt bei %d aus dem Bild: %s" % [turn, spot])
+			for other: Control in [hud._status, hud._orders, hud._help, hud._gauge]:
+				check(not other.visible or not other.get_rect().intersects(spot), "Wegweiser überdeckt %s bei %d" % [other, turn])
+			for box in vehicle.panel_rects(camera):
+				met += int(way.get_rect().intersects(box))
+				check(not box.grow(-6).intersects(spot), "%s: Wegweiser überdeckt Zettel oder Bildschirm bei %d" % [title, turn])
+		_leave()
+		_put(vehicle, Vector3(20, 0, -5), 0.0)
+		vehicle.position.y = 50.0
+	check(met > 20, "Zettel kaum im Bild: %d" % met)
 
 
 func test_hall_floor_mirrors_no_sun_through_the_roof() -> void:

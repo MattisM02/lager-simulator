@@ -71,6 +71,8 @@ var tracks: Array[Vector3] = []
 var _last_tracks: Array[Vector3] = []
 var body: Node3D
 var fork: Node3D
+## Zettel und Bildschirme für den Fahrer mit ihrer Größe; der Wegweiser verdeckt sie nicht.
+var panels: Dictionary[Node3D, Vector2] = {}
 var path: PathHint
 var _load_shape: CollisionShape3D
 var _shapes: Array[CollisionShape3D] = []
@@ -334,6 +336,23 @@ func show_orders(_orders: Array[Order], _pay := Callable()) -> void:
 
 func _animate(_delta: float) -> void:
 	pass
+
+
+## Wo Zettel und Bildschirme gerade im Bild stehen.
+func panel_rects(camera: Camera3D) -> Array[Rect2]:
+	var result: Array[Rect2] = []
+	for panel in panels:
+		var half := panels[panel] / 2
+		var corners: Array[Vector3] = []
+		for corner: Vector2 in [-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]:
+			corners.append(panel.global_transform * Vector3(corner.x, corner.y, 0))
+		if corners.any(camera.is_position_behind):
+			continue
+		var box := Rect2(camera.unproject_position(corners[0]), Vector2.ZERO)
+		for corner in corners:
+			box = box.expand(camera.unproject_position(corner))
+		result.append(box.grow(8))
+	return result
 
 
 ## Der nächste Schritt des Wegweisers, für Fahrzeuge mit Halterung am Lenker.

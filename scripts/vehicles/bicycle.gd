@@ -133,6 +133,7 @@ func _build() -> void:
 	_phone.position = phone + Vector3(0, 0, 0.0095).rotated(Vector3.RIGHT, deg_to_rad(-35))
 	_phone.rotation_degrees.x = -35
 	front.add_child(_phone)
+	panels = {_phone: _phone.size}
 	var arrow := Geo.new()
 	var lit := Geo.material(VehicleScreen.ORANGE, 0.4, 0.0, 0.5)
 	arrow.box(lit, Vector3(0.007, 0.036, 0.0006), Vector3(0, -0.001, 0))
