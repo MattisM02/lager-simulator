@@ -2,6 +2,8 @@ class_name Game
 extends Node3D
 ## Spielablauf: Geld, Wareneingang, Aufträge, Warenausgang. Baut die Startaufstellung.
 
+## Nach dem Umzug steht der Spieler zum ersten Mal in der neuen Halle.
+signal moved_in
 signal message(text: String)
 ## Eine richtige Kiste von Hand gepackt, die wievielte in Folge.
 signal gripped(chain: int)
@@ -98,6 +100,8 @@ var _wing_time := 0.0
 ## Richtige Griffe in Folge und die Zeit, die der nächste noch hat.
 var grips := 0
 var grip_left := 0.0
+## Gerade umgezogen, am neuen Standort ist noch nichts passiert.
+var arrived := false
 @onready var _environment: Environment = ($WorldEnvironment as WorldEnvironment).environment
 @onready var _fog_begin := _environment.fog_depth_begin
 
@@ -117,6 +121,7 @@ func _ready() -> void:
 	else:
 		progress.from_save(_saved.get("progress", {}))
 		_set_up()
+		arrived = progress.site > 0
 	_saved = {}
 	add_child(_wing)
 	marks = PlanMarks.new(self)
@@ -130,7 +135,11 @@ func _ready() -> void:
 	_apply_upgrades()
 	_started = true
 	if DisplayServer.get_name() != "headless":
-		add_child(Curtain.new())
+		var curtain := Curtain.new()
+		add_child(curtain)
+		curtain.lifted.connect(_greet)
+	else:
+		_greet()
 	player.packed.connect(_show_packed)
 	_board = ScoreBoard.new(self)
 	_board.position = Vector3(0, 5.93, Hall.NORTH + 0.1)
@@ -179,6 +188,13 @@ func _enter_tree() -> void:
 	Rack.counter = 0
 	Hall.express = _saved.get("progress", {}).get("owned", {}).get("tor", 0) > 0
 	Site.current = _saved.get("progress", {}).get("site", 0)
+
+
+## Der erste Augenblick nach einem Umzug.
+func _greet() -> void:
+	if arrived:
+		moved_in.emit()
+		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70)
 
 
 func _exit_tree() -> void:

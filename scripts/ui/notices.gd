@@ -87,6 +87,13 @@ func show_milestone(id: StringName, tier: int) -> void:
 			"detail": "", "reward": "+%d %% Erlös" % roundi(Progress.TIER_BONUS * 100.0)})
 
 
+func show_arrival(progress: Progress) -> void:
+	_queue({"glyph": &"stern", "number": "", "caption": "Willkommen am neuen Standort", "title": Site.title(progress.site),
+			"detail": "Deine %d Sterne zahlen sich ab jetzt bei jedem Auftrag aus." % progress.stars if progress.stars != 1
+			else "Dein Stern zahlt sich ab jetzt bei jedem Auftrag aus.",
+			"reward": Site.star_gain(progress.stars) + " Erlös"})
+
+
 func show_rush(order: Order) -> void:
 	_queue({"glyph": &"antrieb", "number": "", "caption": "Eilauftrag", "title": "Auftrag #%d zu WA %d" % [order.number, order.lane + 1],
 			"detail": "Verlade ihn selbst, bevor die Zeit abläuft.", "reward": "×2"})

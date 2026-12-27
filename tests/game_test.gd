@@ -2329,6 +2329,19 @@ func test_hud_move_asks_before_it_happens() -> void:
 	_check_fits(hud._status)
 
 
+func test_hud_greets_at_the_new_site() -> void:
+	_game = load("res://scenes/main.tscn").instantiate()
+	_game._saved = {"progress": {"site": 1, "stars": 3}}
+	add_child(_game)
+	await _frames(10)
+	var banner := (_game.get_node("Hud") as Hud)._notices.banner()
+	check(banner != null, "Keine Begrüßung am neuen Standort")
+	if banner:
+		var text := _texts(banner)
+		check(Site.title(1) in text and "+75 % Erlös" in text and "3 Sterne" in text, "Begrüßung sagt: %s" % text)
+		_check_fits(banner)
+
+
 func test_hud_move_works_with_keys() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")

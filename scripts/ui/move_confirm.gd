@@ -6,9 +6,13 @@ extends VBoxContainer
 signal confirmed
 signal cancelled
 
+const PICTURE_SIZE := Vector2(676, 190)
 const LOST: Array[String] = ["Dein ganzes Geld", "Halle, Regale, Fahrzeuge und Ware", "Alle Ausbauten", "Deine Lagerstufe"]
 
+var _picture: TextureRect
 var _title: Label
+var _before: Label
+var _after: Label
 var _kept: VBoxContainer
 ## Heller Rahmen um den angewählten Knopf: [Abbrechen, Umziehen].
 var _frames: Array[Panel] = []
@@ -19,16 +23,34 @@ func _init() -> void:
 	visible = false
 	alignment = ALIGNMENT_CENTER
 	add_theme_constant_override("separation", 14)
-	var caption := Ui.caption(self, "Das lässt sich nicht rückgängig machen", Ui.BAD)
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Die Karte schneidet dem Foto runde Ecken.
+	var mask := Panel.new()
+	mask.add_theme_stylebox_override("panel", Ui.box(Color.WHITE))
+	mask.clip_children = CLIP_CHILDREN_ONLY
+	mask.custom_minimum_size = PICTURE_SIZE
+	mask.size_flags_horizontal = SIZE_SHRINK_CENTER
+	add_child(mask)
+	_picture = TextureRect.new()
+	_picture.set_anchors_preset(PRESET_FULL_RECT)
+	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	mask.add_child(_picture)
 	_title = Ui.label(self, Ui.HEADLINE, Ui.TEXT, Ui.BOLD)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var gain := Ui.row(self, 12)
+	gain.alignment = BoxContainer.ALIGNMENT_CENTER
+	Ui.label(gain, Ui.TITLE, Ui.MUTED).text = "Erlös durch Sterne"
+	_before = Ui.label(gain, Ui.TITLE, Ui.TEXT, Ui.BOLD)
+	Ui.label(gain, Ui.TITLE, Ui.MUTED).text = "→"
+	_after = Ui.label(gain, Ui.TITLE, Ui.MONEY, Ui.BOLD)
 	var sides := Ui.row(self, 16)
 	sides.alignment = BoxContainer.ALIGNMENT_CENTER
 	var lost := _side(sides, "Das geht verloren", Ui.BAD)
 	for line in LOST:
 		Ui.label(lost).text = line
 	_kept = _side(sides, "Das bleibt", Ui.MONEY)
+	var caption := Ui.caption(self, "Das lässt sich nicht rückgängig machen", Ui.BAD)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var buttons := Ui.row(self, 16)
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	var stay := _button(buttons, "Abbrechen", false)
@@ -55,11 +77,14 @@ func press() -> void:
 func show_move(progress: Progress) -> void:
 	# Wer nur weiterdrückt, zieht nicht aus Versehen um.
 	choose(false)
-	_title.text = "Wirklich nach %s umziehen?" % Site.title(progress.site + 1)
+	_title.text = "Umziehen zum Standort %s?" % Site.title(progress.site + 1)
 	for old in _kept.get_children().slice(1):
 		_kept.remove_child(old)
 		old.queue_free()
 	var ahead := progress.stars_ahead()
+	_picture.texture = Site.picture(progress.site + 1)
+	_before.text = Site.star_gain(progress.stars)
+	_after.text = Site.star_gain(progress.stars + ahead)
 	for line: String in [
 			"Deine Sterne: %d, dazu %d %s" % [progress.stars, ahead, "neuer" if ahead == 1 else "neue"],
 			"Je Stern +%d %% Erlös, für immer" % roundi(Progress.STAR_BONUS * 100.0),

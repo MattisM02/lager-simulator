@@ -80,3 +80,12 @@ static func light(environment: Environment, day: Light3D, sun: Light3D) -> void:
 
 static func title(index := current) -> String:
 	return LIST[index % LIST.size()].name
+
+
+static func star_gain(stars: int) -> String:
+	return "+%d %%" % roundi(Progress.STAR_BONUS * stars * 100.0)
+
+
+## Foto des Standorts, aufgenommen mit tools/postcards.gd.
+static func picture(index := current) -> Texture2D:
+	return load("res://assets/sites/%d.jpg" % (index % LIST.size()))

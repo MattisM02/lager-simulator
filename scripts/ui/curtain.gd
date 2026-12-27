@@ -3,6 +3,9 @@ extends CanvasLayer
 ## Startbild. Dahinter wird alles einmal gezeichnet, was später plötzlich ins Bild kommt: Die
 ## Grafikkarte übersetzt ihre Programme dann jetzt und nicht als Ruckler mitten im Spiel.
 
+## Der Vorhang ist weg, das Spiel ist zu sehen.
+signal lifted
+
 const COLOR := Color(0.045, 0.06, 0.09)
 ## Blickpunkte: Planung, Regalgang, Tore, Hof, Straße. [von, nach]
 const VIEWS := [
@@ -20,9 +23,19 @@ func _ready() -> void:
 	back.color = COLOR
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(back)
+	var picture := TextureRect.new()
+	picture.texture = Site.picture()
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Abgedunkelt, damit die Schrift auf jedem Himmel zu lesen ist.
+	picture.modulate = Color(0.5, 0.5, 0.55)
+	back.add_child(picture)
 	var rows := VBoxContainer.new()
 	rows.alignment = BoxContainer.ALIGNMENT_CENTER
 	rows.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Im Himmel über der Halle, nicht auf den Lkw.
+	rows.anchor_bottom = 0.32
 	back.add_child(rows)
 	for line in [["NORDHUB", 64, Color.WHITE], ["Standort %d · %s" % [Site.current + 1, Site.title()], 18, Color(0.98, 0.7, 0.1)]]:
 		var label := Label.new()
@@ -69,6 +82,10 @@ func _warm_up(back: Control) -> void:
 	_game.warm_up = false
 	for i in 2:
 		await RenderingServer.frame_post_draw
+	# Die Ankunft an einem neuen Standort darf einen Moment wirken.
+	if _game.arrived:
+		await get_tree().create_timer(1.3).timeout
 	var fade := create_tween()
 	fade.tween_property(back, "modulate:a", 0.0, 0.35)
+	fade.tween_callback(lifted.emit)
 	fade.tween_callback(queue_free)
