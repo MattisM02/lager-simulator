@@ -649,6 +649,9 @@ func test_hud_stays_inside_the_screen() -> void:
 	var screen := hud._help.get_viewport_rect().grow(-8)
 	var riders: Array = [null]
 	riders.append_array(get_tree().get_nodes_in_group("vehicles"))
+	_game.progress.streak = 3
+	_game.progress.streak_left = 50.0
+	await _frames(8)
 	for vehicle: Vehicle in riders:
 		if vehicle:
 			_player.enter(vehicle)
@@ -656,14 +659,15 @@ func test_hud_stays_inside_the_screen() -> void:
 		hud._show_prompt("F  Absetzen   ·   12× Nektarinen, 11× Zitronen, 10× Gurken, 10× Äpfel")
 		hud._gauge.show_vehicle(vehicle)
 		hud.set_process(false)
-		await get_tree().process_frame
-		await get_tree().process_frame
-		var parts: Array[Control] = [hud._help, hud._prompt, hud._gauge]
+		await _frames(2)
+		var parts: Array[Control] = [hud._help, hud._prompt, hud._gauge, hud._status, hud._orders]
 		for i in parts.size():
 			var rect := parts[i].get_global_rect()
 			check(screen.encloses(rect), "%s ragt aus dem Bild: %s" % [parts[i], rect])
 			for other in parts.slice(i + 1):
 				check(not rect.intersects(other.get_global_rect()), "%s überdeckt %s" % [parts[i], other])
+		for part: Control in [hud._help, hud._prompt, hud._status]:
+			_check_fits(part)
 		if vehicle:
 			_player.leave()
 
@@ -676,14 +680,278 @@ func test_hud_orders_fit_their_panel() -> void:
 	for order: Order in _game.orders:
 		for good: StringName in Goods.CATALOG:
 			order.lines[good] = 5
-	for i in 3:
+	await _frames(12)
+	var cards := hud._orders.cards()
+	check(cards.size() == _game.orders.size(), "Aufträge unvollständig: %d Karten" % cards.size())
+	for card in cards:
+		var text := _texts(card)
+		for good: StringName in Goods.CATALOG:
+			check("5× %s" % Goods.title(good) in text, "Auftrag ohne %s: %s" % [good, text])
+	_check_fits(hud._orders)
+	check(is_equal_approx(hud._orders.size.x, OrderCards.WIDTH), "Aufträge zu breit: %d" % hud._orders.size.x)
+	check(hud._orders.get_global_rect().end.y < hud._gauge.get_global_rect().position.y,
+			"Aufträge zu hoch: bis %d" % hud._orders.get_global_rect().end.y)
+
+
+func test_hud_many_orders_end_in_a_count() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	while _game.orders.size() < 14:
+		_game.orders.append(Order.random(_game.orders.size() + 1, _game.rng))
+	for order: Order in _game.orders:
+		for good: StringName in Goods.CATALOG:
+			order.lines[good] = 5
+	_game.orders[0].work = 0.5
+	_player.enter(_vehicle("Gabelstapler"))
+	await _frames(12)
+	var cards := hud._orders.cards()
+	check(cards.size() >= 3 and cards.size() < 14, "%d Karten für 14 Aufträge" % cards.size())
+	check(hud._orders._more.visible and "+%d weitere" % (14 - cards.size()) in _texts(hud._orders),
+			"Rest nicht gezählt: %s" % hud._orders._more_text.text)
+	check(cards[0].number == _game.orders[0].number, "der älteste Auftrag steht nicht oben")
+	_check_fits(hud._orders)
+	check(not hud._orders.get_global_rect().intersects(hud._gauge.get_global_rect()), "Aufträge überdecken den Tacho")
+	_leave()
+	_tap(KEY_TAB)
+	await _frames(12)
+	check(hud._plan.is_visible_in_tree(), "Werkzeugleiste fehlt in der Planung")
+	check(not hud._orders.get_global_rect().intersects(hud._plan.get_global_rect()), "Aufträge überdecken die Werkzeugleiste")
+	# Wird wieder Platz, rücken die übrigen nach.
+	_game.orders.resize(2)
+	await _frames(12)
+	check(hud._orders.cards().size() == 2 and not hud._orders._more.visible, "Karten bleiben nach dem Verladen stehen")
+
+
+func test_hud_shop_opens_buys_and_closes() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	_game.progress.level = 2
+	_game.progress.owned = {&"tragen": 3}
+	_game.money = 300
+	_tap(KEY_U)
+	await _frames(30)
+	check(hud._shop.is_open and hud._shop.is_visible_in_tree(), "U öffnet den Laden nicht")
+	check(_player.in_menu and not _player.has_control(), "Im Laden läuft die Figur weiter")
+	_check_fits(hud._shop)
+	var cards := {}
+	var before := {}
+	for card: UpgradeCard in hud._shop.cards():
+		cards[card.id] = card
+		before[card.id] = card._price.get_global_rect()
+	check(cards.size() == Progress.UPGRADES.size(), "Im Laden fehlen Ausbauten")
+	for expected: Array in [[&"vertraege", UpgradeCard.State.OPEN], [&"auftraege", UpgradeCard.State.DEAR],
+			[&"tragen", UpgradeCard.State.MAXED], [&"personal", UpgradeCard.State.LOCKED]]:
+		var card: UpgradeCard = cards[expected[0]]
+		check(card.state() == expected[1], "%s: Zustand %d" % [expected[0], card.state()])
+	check("Ab Lagerstufe 3" in _texts(cards[&"personal"]), "gesperrt ohne Stufe: %s" % _texts(cards[&"personal"]))
+	check("Jetzt: +0 % Erlös" in _texts(cards[&"vertraege"]) and "Danach: +12 % Erlös" in _texts(cards[&"vertraege"]),
+			"Wirkung fehlt: %s" % _texts(cards[&"vertraege"]))
+	(cards[&"vertraege"] as UpgradeCard)._price.pressed.emit()
+	check(_game.progress.count(&"vertraege") == 1 and _game.money == 80, "Kauf klappt nicht")
+	check("1/30" in _texts(cards[&"vertraege"]), "Karte zeigt den Kauf nicht sofort")
+	(cards[&"auftraege"] as UpgradeCard)._price.pressed.emit()
+	check(_game.progress.count(&"auftraege") == 0, "zu teurer Ausbau gekauft")
+	check(hud._notices.toasts().size() == 1, "kein Hinweis, dass das Geld fehlt")
+	await _frames(40)
+	check((cards[&"vertraege"] as UpgradeCard).state() == UpgradeCard.State.DEAR, "nach dem Kauf noch bezahlbar")
+	for id: StringName in cards:
+		var rect: Rect2 = (cards[id] as UpgradeCard)._price.get_global_rect()
+		check(rect.is_equal_approx(before[id]), "Preisknopf von %s hat sich bewegt: %s -> %s" % [id, before[id], rect])
+	_check_fits(hud._shop)
+	_tap(KEY_ESCAPE)
+	await _frames(3)
+	check(not hud._shop.is_open and not hud._shop.visible and not _player.in_menu, "Esc schließt den Laden nicht")
+	_tap(KEY_TAB)
+	await _frames(3)
+	hud._status._shop.pressed.emit()
+	check(hud._shop.is_open, "Knopf öffnet den Laden in der Planung nicht")
+	_tap(KEY_U)
+	await _frames(3)
+	check(not hud._shop.is_open, "U schließt den Laden nicht")
+
+
+func test_hud_big_numbers_fit() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var progress := _game.progress
+	_game.money = 999999999
+	progress.level = 30
+	progress.xp = 1
+	progress.owned = {&"vertraege": 29, &"personal": 8, &"schulung": 12, &"auftraege": 10, &"einkauf": 10}
+	progress.goal = Progress.GOALS.size() - 1
+	progress.stats[&"earned"] = 999999
+	progress.streak = Progress.MAX_STREAK
+	progress.streak_left = Progress.STREAK_TIME
+	while _game.orders.size() < progress.max_orders():
+		_game.orders.append(Order.random(_game.orders.size() + 1, _game.rng))
+	for order: Order in _game.orders:
+		order.reward = 9999999
+		order.work = 0.3
+	hud._status.set_money(_game.money)
+	_tap(KEY_TAB)
+	check(Ui.euro(999999999) == "999 Mio. €" and Ui.euro(1250000) == "1,25 Mio. €" and Ui.euro(12500000) == "12,5 Mio. €"
+			and Ui.euro(999999) == "999.999 €" and Ui.euro(2000000000) == "2,00 Mrd. €", "Beträge falsch gekürzt: %s" % Ui.euro(1250000))
+	for size: Vector2i in [Vector2i(1280, 720), Vector2i(2560, 1440), Vector2i(1920, 1200), Vector2i(2560, 1080)]:
+		get_window().size = size
+		await _frames(12)
+		var screen := hud._status.get_viewport_rect()
+		check(is_equal_approx(hud._status.size.x, StatusColumn.WIDTH), "Geldspalte wächst auf %d bei %s" % [hud._status.size.x, size])
+		check("999 Mio. €" in _texts(hud._status), "Kontostand fehlt: %s" % _texts(hud._status))
+		var parts: Array[Control] = [hud._status, hud._orders, hud._plan]
+		for i in parts.size():
+			_check_fits(parts[i])
+			check(screen.encloses(parts[i].get_global_rect()), "%s ragt bei %s aus dem Bild" % [parts[i], size])
+			for other in parts.slice(i + 1):
+				check(not parts[i].get_global_rect().intersects(other.get_global_rect()), "%s überdeckt %s bei %s" % [parts[i], other, size])
+		hud.toggle_shop()
+		await _frames(20)
+		_check_fits(hud._shop)
+		check(screen.encloses(hud._shop._window.get_global_rect()), "Laden ragt bei %s aus dem Bild" % size)
+		hud.toggle_shop()
+	get_window().size = Vector2i(1280, 720)
+	await _frames(2)
+
+
+func test_hud_plan_bar_marks_what_is_too_expensive() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	_tap(KEY_TAB)
+	_game.money = 500
+	await _frames(12)
+	var planner: Planner = _game.get_node("Planner")
+	var lift: PlanBar.Tile = hud._plan._tools[&"stapler"]
+	var rack: PlanBar.Tile = hud._plan._tools[&"regal"]
+	check(lift._dear and not rack._dear, "zu teuer falsch markiert")
+	var before := lift.get_global_rect()
+	lift.pressed.emit()
+	await _frames(3)
+	check(planner.tool == &"stapler" and lift.button_pressed, "zu teures Werkzeug lässt sich nicht wählen")
+	hud._plan._hall.pressed.emit()
+	check(hud._notices.toasts().size() == 1 and _game.money == 500, "kein Hinweis beim zu teuren Anbau")
+	_game.money = 100000
+	await _frames(12)
+	check(not lift._dear, "bleibt als zu teuer markiert")
+	check(lift.get_global_rect().is_equal_approx(before), "Knopf hat sich bewegt")
+	_check_fits(hud._plan)
+
+
+func test_hud_celebrates_level_and_goal() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var screen := hud._notices.get_viewport_rect()
+	_game.progress.add_xp(_game.progress.xp_needed())
+	await _frames(30)
+	var banner := hud._notices.banner()
+	check(banner != null, "kein Banner zum Stufenaufstieg")
+	if banner == null:
+		return
+	var text := _texts(banner)
+	check("Lagerstufe 2" in text and "Tragegurt" in text and "Mehr Kunden" in text, "Banner nennt das Neue nicht: %s" % text)
+	_check_fits(banner)
+	# Oben, nicht mitten im Bild, wo man beim Fahren hinsieht.
+	check(banner.get_global_rect().end.y < screen.size.y * 0.25, "Banner verdeckt die Bildmitte: %s" % banner.get_global_rect())
+	_game.progress.stats[&"shipped"] = 1
+	var money := _game.money
+	await _frames(4)
+	check(_game.money == money + 150, "Ziel nicht ausgezahlt")
+	for i in 5:
+		hud.show_message("Meldung %d" % i)
+	hud.show_message("Meldung 0")
+	await _frames(4)
+	check(hud._notices.toasts().size() == Notices.MOST, "%d Meldungen gleichzeitig" % hud._notices.toasts().size())
+	check(screen.encloses(hud._notices.get_global_rect()) and hud._notices.get_global_rect().end.y < screen.size.y * 0.4,
+			"Meldungen verdecken die Bildmitte: %s" % hud._notices.get_global_rect())
+	await _frames(roundi((Notices.BANNER_TIME + 1.5) * 60))
+	check(hud._notices.banner() != null and "Ziel erreicht".to_upper() in _texts(hud._notices.banner()),
+			"Ziel wird nicht nach dem Aufstieg gefeiert")
+	check("Meldung 4" in _texts(hud._notices), "wartende Meldungen kommen nicht nach: %s" % _texts(hud._notices))
+
+
+func test_hud_welcomes_back_after_absence() -> void:
+	_game = add_scene("res://scenes/main.tscn")
+	_player = _game.get_node("Player")
+	_game.away = {"seconds": 8040.0, "amount": 12345}
+	_game.money += 12345
+	await _frames(8)
+	var hud: Hud = _game.get_node("Hud")
+	check(hud._welcome.is_visible_in_tree() and _player.in_menu, "keine Begrüßung nach der Abwesenheit")
+	var text := _texts(hud._welcome)
+	check("2 Std. 14 Min." in text and "+12.345 €" in text, "Begrüßung ohne Dauer und Betrag: %s" % text)
+	check("1.500 €" in _texts(hud._status), "Verdienst steht schon vor dem Abholen auf dem Konto: %s" % _texts(hud._status))
+	_check_fits(hud._welcome)
+	_tap(KEY_U)
+	await _frames(2)
+	check(not hud._shop.is_open, "Laden öffnet sich über der Begrüßung")
+	_tap(KEY_ENTER)
+	await _frames(240)
+	check(not hud._welcome.visible and not _player.in_menu, "Enter schließt die Begrüßung nicht")
+	check("13.845 €" in _texts(hud._status), "Verdienst zählt nicht aufs Konto: %s" % _texts(hud._status))
+
+
+func test_hud_costs_little_each_frame() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	while _game.orders.size() < 14:
+		_game.orders.append(Order.random(_game.orders.size() + 1, _game.rng))
+	_game.progress.owned[&"personal"] = 3
+	_game.progress.streak = 3
+	_game.progress.streak_left = 50.0
+	await _frames(20)
+	hud.set_process(false)
+	var start := Time.get_ticks_usec()
+	for i in 600:
+		hud._process(1.0 / 60.0)
+	var each := (Time.get_ticks_usec() - start) / 600.0 / 1000.0
+	check(each < 0.3, "Anzeige braucht %.3f ms je Bild" % each)
+
+
+## Kein Text läuft über seinen Rahmen, nichts ragt aus dem Bild.
+func _check_fits(part: Control) -> void:
+	var screen := part.get_viewport_rect().grow(1)
+	var labels := part.find_children("*", "Label", true, false)
+	check(not labels.is_empty(), "%s ohne Text" % part)
+	for label: Label in labels:
+		if not label.is_visible_in_tree() or label.text == "":
+			continue
+		var rect := label.get_global_rect()
+		var wide := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+		wide += label.get_theme_stylebox("normal").get_minimum_size().x
+		check(label.autowrap_mode != TextServer.AUTOWRAP_OFF or wide <= label.size.x + 1.0,
+				"„%s“ ist %d breit, hat aber nur %d" % [label.text, wide, label.size.x])
+		check(screen.encloses(rect), "„%s“ ragt aus dem Bild: %s" % [label.text, rect])
+		var frame := label.get_parent_control()
+		while frame and not (frame is PanelContainer or frame is Button):
+			frame = frame.get_parent_control()
+		if frame:
+			check(frame.get_global_rect().grow(1).encloses(rect), "„%s“ ragt aus seinem Rahmen: %s in %s" % [label.text, rect, frame.get_global_rect()])
+
+
+## Aller sichtbare Text eines Teils der Anzeige.
+func _texts(part: Control) -> String:
+	var result: PackedStringArray = []
+	for label: Label in part.find_children("*", "Label", true, false):
+		if label.is_visible_in_tree():
+			result.append(label.text)
+	for button: Button in part.find_children("*", "Button", true, false):
+		if button.is_visible_in_tree():
+			result.append(button.text)
+	return "\n".join(result)
+
+
+func _frames(count: int) -> void:
+	for i in count:
 		await get_tree().process_frame
-	var text := hud._orders.get_parsed_text()
-	check(text.count("Nektarinen") == _game.orders.size(), "Aufträge unvollständig: %s" % text)
-	check(hud._orders.get_content_width() <= hud._orders.size.x, "Aufträge zu breit: %d in %d" % [
-			hud._orders.get_content_width(), hud._orders.size.x])
-	check(hud._orders.get_line_count() > 0 and hud._orders.get_content_height() < 420,
-			"Aufträge zu hoch: %d" % hud._orders.get_content_height())
+
+
+## Ein Tastendruck, wie ihn auch die eingebauten Aktionen (Esc, Enter) erkennen.
+func _tap(key: Key) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = key
+		event.physical_keycode = key
+		event.pressed = pressed
+		Input.parse_input_event(event)
+	Input.flush_buffered_events()
 
 
 func _look_at_from(target: Node3D, offset: Vector3) -> void:

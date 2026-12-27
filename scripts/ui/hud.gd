@@ -1,230 +1,240 @@
 class_name Hud
 extends CanvasLayer
-## Anzeige: Geld, Aufträge, Hinweise, Fahrzeugwerte und die Werkzeugleiste der Planung.
+## Anzeige über dem Spiel. Setzt die Teile zusammen und sagt ihnen, wann sie sich auffrischen:
+## jedes Bild nur, was sich jedes Bild ändert; alles andere zehnmal in der Sekunde.
 
-const PANEL := Color(0.07, 0.085, 0.11, 0.86)
-const ACCENT := Color(0.98, 0.7, 0.1)
+const SLOW := 0.1
+const COINS := 7
 
-var _money: Label
-var _shown_money := 0.0
-var _orders: RichTextLabel
-var _orders_shown := []
-var _pictures := {}
+var _root: Control
+var _status: StatusColumn
+var _orders: OrderCards
+var _notices: Notices
+var _shop: Shop
+var _welcome: Welcome
+var _plan: PlanBar
+var _effects: Control
 var _prompt: PanelContainer
 var _prompt_key: Label
 var _prompt_text: Label
-var _toast: Label
-var _toast_time := 0.0
+var _prompt_shown := ""
 var _gauge: Gauge
 var _help: PanelContainer
 var _help_rows: GridContainer
 var _help_shown := []
-var _plan: Control
-var _goods := {}
-var _tools := {}
-var _crosshair: ColorRect
+var _crosshair: Panel
+var _slow := 0.0
+var _started := false
+## Verdienst aus der Abwesenheit: zählt erst nach "Weiter" sichtbar aufs Konto.
+var _held := 0
 
 @onready var _game: Game = get_parent()
 
 
 func _ready() -> void:
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(root)
+	_root = Control.new()
+	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.theme = Ui.theme()
+	add_child(_root)
+	var pictures := Pictures.new()
+	add_child(pictures)
 
-	for good: StringName in Goods.CATALOG:
-		var crate := MeshInstance3D.new()
-		crate.mesh = Goods.crate_mesh(good)
-		_pictures[good] = _picture([crate], Vector3(0.7, 1.1, 0.9))
-	_money = _label(_panel(root, Control.PRESET_TOP_LEFT, Rect2(16, 16, 200, 48)), 24)
-	_orders = RichTextLabel.new()
-	_orders.bbcode_enabled = true
-	_orders.scroll_active = false
-	_orders.fit_content = true
-	_orders.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_panel(root, Control.PRESET_TOP_RIGHT, Rect2(-296, 16, 280, 48)).add_child(_orders)
+	_status = StatusColumn.new(_game)
+	_root.add_child(_status)
+	_status.position = Vector2(Ui.MARGIN, Ui.MARGIN)
+	_status.shop_wanted.connect(toggle_shop)
+	_orders = OrderCards.new(_game, pictures.goods)
+	_root.add_child(_orders)
+	Ui.place(_orders, Control.PRESET_TOP_RIGHT, Rect2(-OrderCards.WIDTH - Ui.MARGIN, Ui.MARGIN, OrderCards.WIDTH, 0))
 
 	var middle := CenterContainer.new()
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(middle)
-	_anchor(middle, Control.PRESET_CENTER_BOTTOM, Rect2(-400, -60, 800, 44))
-	_prompt = PanelContainer.new()
-	_prompt.add_theme_stylebox_override("panel", style(PANEL, 7))
+	_root.add_child(middle)
+	Ui.place(middle, Control.PRESET_CENTER_BOTTOM, Rect2(-400, -62, 800, 46))
+	var pill := Ui.glass(8)
+	pill.content_margin_right = 14
+	_prompt = Ui.panel(middle, pill)
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	middle.add_child(_prompt)
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 10)
-	_prompt.add_child(line)
-	_prompt_key = _key(line, "E", 17)
-	_prompt_text = _label(line, 18)
+	var line := Ui.row(_prompt, 10)
+	_prompt_key = Ui.key(line, "E", Ui.BODY, true)
+	_prompt_text = Ui.label(line, Ui.BODY + 1)
 
-	_toast = _label(root, 21, HORIZONTAL_ALIGNMENT_CENTER)
-	_toast.add_theme_color_override("font_color", ACCENT)
-	_toast.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	_toast.add_theme_constant_override("outline_size", 7)
-	_anchor(_toast, Control.PRESET_CENTER_TOP, Rect2(-340, 22, 680, 32))
 	_gauge = Gauge.new()
 	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_gauge)
-	_anchor(_gauge, Control.PRESET_BOTTOM_RIGHT, Rect2(-256, -164, 240, 148))
-	_help = _panel(root, Control.PRESET_BOTTOM_LEFT, Rect2(16, -56, 40, 40))
+	_root.add_child(_gauge)
+	Ui.place(_gauge, Control.PRESET_BOTTOM_RIGHT, Rect2(-256, -164, 240, 148))
+	_help = Ui.panel(_root)
+	Ui.place(_help, Control.PRESET_BOTTOM_LEFT, Rect2(Ui.MARGIN, -56, 40, 40))
 	_help.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_help_rows = GridContainer.new()
 	_help_rows.columns = 2
 	_help_rows.add_theme_constant_override("h_separation", 10)
-	_help_rows.add_theme_constant_override("v_separation", 4)
+	_help_rows.add_theme_constant_override("v_separation", 5)
 	_help.add_child(_help_rows)
-	_crosshair = ColorRect.new()
-	_crosshair.color = Color(1, 1, 1, 0.75)
+	_crosshair = Panel.new()
+	_crosshair.add_theme_stylebox_override("panel", Ui.box(Color(1, 1, 1, 0.85), 3, 0, Color(0, 0, 0, 0.45)))
 	_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(_crosshair)
-	_anchor(_crosshair, Control.PRESET_CENTER, Rect2(-2, -2, 4, 4))
-	_build_plan(root)
+	_root.add_child(_crosshair)
+	Ui.place(_crosshair, Control.PRESET_CENTER, Rect2(-3, -3, 6, 6))
+
+	_plan = PlanBar.new(_game, pictures)
+	_root.add_child(_plan)
+	_plan.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(Ui.MARGIN))
+	_plan.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_plan.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_effects = Control.new()
+	_effects.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_effects)
+	_shop = Shop.new(_game)
+	_root.add_child(_shop)
+	_shop.closed.connect(_update_menu)
+	_notices = Notices.new()
+	_root.add_child(_notices)
+	Ui.place(_notices, Control.PRESET_CENTER_TOP, Rect2(-Notices.WIDTH / 2, Ui.MARGIN, Notices.WIDTH, 0))
+	_welcome = Welcome.new()
+	_root.add_child(_welcome)
+	_welcome.proceeded.connect(_collect_absence)
+
 	_game.message.connect(show_message)
-	_shown_money = _game.money
+	_game.paid.connect(_on_paid)
+	_game.progress.leveled.connect(_notices.show_level)
+	_game.progress.goal_reached.connect(_notices.show_goal)
 
 
 func show_message(text: String) -> void:
-	_toast.text = text
-	_toast_time = 4.0
+	_notices.show_message(text)
+
+
+func toggle_shop() -> void:
+	if _shop.is_open:
+		_shop.close()
+	elif not _welcome.visible:
+		_shop.open()
+		_update_menu()
+
+
+func _input(event: InputEvent) -> void:
+	if _welcome.visible:
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_text_submit"):
+			_welcome.proceed()
+			get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_shop") or (_shop.is_open and event.is_action_pressed("ui_cancel")):
+		toggle_shop()
+		get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:
+	if not _started:
+		_start()
 	var player := _game.player
 	var planning := player.rig.is_plan()
-	# Der Kontostand zählt sichtbar hoch oder herunter und färbt sich so lange.
-	var gap := _game.money - _shown_money
-	_shown_money = move_toward(_shown_money, _game.money, maxf(absf(gap) * 6.0, 40.0) * delta)
-	_money.text = "%s €" % _thousands(roundi(_shown_money))
-	_money.modulate = Color.WHITE if absf(gap) < 1.0 else (Color(0.55, 1.0, 0.6) if gap > 0.0 else Color(1.0, 0.7, 0.6))
-	_toast_time -= delta
-	_toast.modulate.a = clampf(_toast_time, 0.0, 1.0)
-	_show_prompt("" if planning else player.prompt())
+	var menu := _shop.is_open or _welcome.visible
+	if _shop.warm != _game.warm_up:
+		_shop.warm = _game.warm_up
+		_status.warm = _game.warm_up
+	_status.tick(delta, _game.money - _held)
+	_show_prompt("" if planning or menu else player.prompt())
 	_plan.visible = planning or _game.warm_up
-	_crosshair.visible = not planning and player.vehicle == null and player.rig.zoom < CameraRig.THIRD_FAR + 0.02
-	_show_orders()
+	_crosshair.visible = not planning and not menu and player.vehicle == null and player.rig.zoom < CameraRig.THIRD_FAR + 0.02
 	var shown: Vehicle = null if planning else player.vehicle
 	if _game.warm_up:
 		shown = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max > 1.0).front()
 	_gauge.show_vehicle(shown)
 	_help.visible = not planning
-	_show_help(_help_lines(player.vehicle))
-	if planning or _game.warm_up:
-		var stock := _game.stock()
-		for good: StringName in _goods:
-			(_goods[good] as Button).text = "%s · %d da\n20 Kisten: %d €" % [
-				Goods.title(good), stock.get(good, 0), _game.delivery_price(good)]
-		var planner: Planner = _game.get_node("Planner")
-		for item: StringName in _tools:
-			(_tools[item] as Button).set_pressed_no_signal(planner.tool == item)
+	if _plan.visible:
+		_plan.show_tool((_game.get_node("Planner") as Planner).tool)
+	_slow -= delta
+	if _slow <= 0.0:
+		_slow = SLOW
+		_refresh()
 
 
-func _show_orders() -> void:
-	var now := []
-	for order in _game.orders:
-		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate()])
-	if now == _orders_shown and _orders.get_parsed_text() != "":
+## Erst im ersten Bild: Dann hat das Spiel seinen Stand geladen.
+func _start() -> void:
+	_started = true
+	if not _game.away.is_empty():
+		_held = _game.away.amount
+		_welcome.open(_game.away)
+		_update_menu()
+	_status.set_money(_game.money - _held)
+
+
+func _refresh() -> void:
+	var progress := _game.progress
+	var offers := 0
+	for id: StringName in Progress.UPGRADES:
+		if progress.is_unlocked(id) and not progress.is_maxed(id) and _game.money >= progress.price(id):
+			offers += 1
+	_status.refresh(offers)
+	_orders.refresh()
+	_show_help(_help_lines(_game.player.vehicle))
+	if _shop.visible:
+		_shop.refresh()
+	if _plan.visible:
+		_plan.refresh()
+
+
+func _update_menu() -> void:
+	_game.player.in_menu = _shop.is_open or _welcome.visible
+
+
+func _collect_absence() -> void:
+	_held = 0
+	_update_menu()
+	_fly_coins(_root.size / 2)
+
+
+func _on_paid(amount: int, at: Vector3, by_hand: bool) -> void:
+	var note := Ui.label(_effects, Ui.TITLE, Ui.MONEY, Ui.BOLD)
+	note.text = "+" + Ui.euro(amount)
+	note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
+	note.add_theme_constant_override("outline_size", 6)
+	note.position = _status.position + Vector2(StatusColumn.WIDTH + 12, 24)
+	var rise := note.create_tween()
+	rise.tween_property(note, "position:y", note.position.y - 22, 1.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	rise.parallel().tween_property(note, "modulate:a", 0.0, 0.5).set_delay(0.8)
+	rise.tween_callback(note.queue_free)
+	if not by_hand:
+		_status.pop_money()
 		return
-	_orders_shown = now
-	_orders.clear()
-	_orders.append_text("[b]Aufträge[/b]")
-	for order in _game.orders:
-		_orders.append_text("\n[color=#fab31a]#%d  →  WA %d[/color]   %d €\n" % [order.number, order.lane + 1, _game.reward_for(order, true)])
-		_orders.push_table(2)
-		for good: StringName in order.lines:
-			_orders.push_cell()
-			_orders.push_font_size(14)
-			_orders.add_image(_pictures[good], 26, 26, Color.WHITE, INLINE_ALIGNMENT_CENTER)
-			_orders.add_text(" %d× %s  " % [order.lines[good], Goods.title(good)])
-			_orders.pop()
-			_orders.pop()
-		_orders.pop()
-	if _game.orders.is_empty():
-		_orders.append_text("\nAlles verladen.")
+	# Von der Palette aus, wenn sie im Bild ist; sonst vom unteren Rand.
+	var from := Vector2(_root.size.x / 2, _root.size.y - 130)
+	var camera := get_viewport().get_camera_3d()
+	if camera and not camera.is_position_behind(at):
+		var seen := camera.unproject_position(at)
+		if Rect2(Vector2.ZERO, _root.size).has_point(seen):
+			from = seen
+	_fly_coins(from)
 
 
-## Bild der echten Modelle für Knöpfe und Listen, einmal gerendert.
-func _picture(parts: Array[MeshInstance3D], from := Vector3(0.7, 1.0, 0.9)) -> Texture2D:
-	var studio := SubViewport.new()
-	studio.size = Vector2i(128, 128)
-	studio.own_world_3d = true
-	studio.transparent_bg = true
-	studio.msaa_3d = Viewport.MSAA_4X
-	studio.render_target_update_mode = SubViewport.UPDATE_ONCE
-	add_child(studio)
-	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-60, 30, 0)
-	light.light_energy = 1.6
-	studio.add_child(light)
-	var air := Environment.new()
-	air.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	air.ambient_light_color = Color.WHITE
-	air.ambient_light_energy = 0.7
-	var camera := Camera3D.new()
-	camera.environment = air
-	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	studio.add_child(camera)
-	# Die Kamera rückt so, dass das Modell das Bild gerade füllt.
-	var view := Basis.looking_at(-from)
-	var frame := AABB()
-	for part in parts:
-		studio.add_child(part)
-		var box := Transform3D(view.inverse(), Vector3.ZERO) * part.transform * part.get_aabb()
-		frame = box if part == parts[0] else frame.merge(box)
-	camera.size = maxf(frame.size.x, frame.size.y) * 1.04
-	camera.transform = Transform3D(view, view * (frame.get_center() + Vector3.BACK * (frame.size.z / 2 + 1.0)))
-	return studio.get_texture()
-
-
-## Regal mit kräftigen Balken: Die echten wären auf dem Knopf dünner als ein Bildpunkt.
-func _rack_model(posts: Color, beams: Color) -> Array[MeshInstance3D]:
-	var post := Geo.material(posts, 0.6)
-	var beam := Geo.material(beams, 0.6)
-	var geo := Geo.new()
-	for x: float in [-1.4, 1.4]:
-		for z: float in [-0.6, 0.6]:
-			geo.box(post, Vector3(0.24, 3.4, 0.24), Vector3(x, 1.7, z))
-		for y: float in [0.5, 1.7, 2.9]:
-			geo.box(post, Vector3(0.12, 0.12, 1.2), Vector3(x, y, 0))
-	for y: float in [1.1, 2.4]:
-		for z: float in [-0.6, 0.6]:
-			geo.box(beam, Vector3(2.8, 0.24, 0.16), Vector3(0, y, z))
-		geo.box(Geo.material(Color(0.6, 0.45, 0.28), 0.9), Vector3(2.6, 0.08, 1.1), Vector3(0, y + 0.12, 0))
-	var part := MeshInstance3D.new()
-	part.mesh = geo.mesh()
-	return [part]
-
-
-## Kleine Halle, an die ein neues Stück angebaut wird.
-func _hall_model() -> Array[MeshInstance3D]:
-	var wall := Geo.material(Color(0.85, 0.86, 0.87), 0.7)
-	var stripe := Geo.material(Color(0.02, 0.07, 0.4), 0.6)
-	var added := Geo.material(ACCENT, 0.6)
-	var geo := Geo.new()
-	geo.box(Geo.material(Color(0.45, 0.45, 0.45), 0.9), Vector3(4.8, 0.1, 3.0), Vector3(0, 0, -0.5))
-	geo.box(added, Vector3(4.8, 0.1, 1.5), Vector3(0, 0, 1.85))
-	for mat: Material in [wall, added]:
-		var length := 3.0 if mat == wall else 1.5
-		var middle := -0.5 if mat == wall else 1.85
-		for side: float in [-1.0, 1.0]:
-			geo.box(mat, Vector3(0.15, 1.3, length), Vector3(side * 2.4, 0.65, middle))
-	geo.box(wall, Vector3(4.95, 1.3, 0.15), Vector3(0, 0.65, -2.0))
-	geo.box(stripe, Vector3(4.6, 0.25, 0.02), Vector3(0, 0.45, -1.9))
-	var part := MeshInstance3D.new()
-	part.mesh = geo.mesh()
-	return [part]
-
-
-func _set_picture(button: Button, picture: Texture2D) -> void:
-	button.icon = picture
-	button.expand_icon = true
-	button.add_theme_constant_override("icon_max_width", 44)
+## Münzen fliegen im Bogen zum Kontostand.
+func _fly_coins(from: Vector2) -> void:
+	var to := _status.money_spot()
+	for i in COINS:
+		var coin := Glyph.new(&"muenze", 18)
+		coin.size = coin.custom_minimum_size
+		coin.visible = false
+		_effects.add_child(coin)
+		var start := from + Vector2(randf_range(-24, 24), randf_range(-16, 16))
+		var bend := (start + to) / 2 + Vector2(randf_range(-90, 90), randf_range(-110, -20))
+		var flight := coin.create_tween()
+		flight.tween_interval(i * 0.045)
+		flight.tween_callback(coin.show)
+		flight.tween_method(func(part: float) -> void:
+			coin.position = start.lerp(bend, part).lerp(bend.lerp(to, part), part) - coin.size / 2,
+			0.0, 1.0, 0.55).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		flight.tween_callback(coin.queue_free)
+		if i == 0:
+			flight.tween_callback(_status.pop_money)
 
 
 func _show_prompt(text: String) -> void:
 	_prompt.visible = text != ""
+	if text == _prompt_shown:
+		return
+	_prompt_shown = text
 	var parts := text.split("  ", false, 1)
 	if parts.size() == 2:
 		_prompt_key.text = parts[0]
@@ -255,121 +265,9 @@ func _show_help(lines: Array) -> void:
 		_help_rows.remove_child(child)
 		child.queue_free()
 	for entry: Array in lines:
-		var holder := HBoxContainer.new()
+		var holder := Ui.row(_help_rows, 4)
 		holder.alignment = BoxContainer.ALIGNMENT_END
-		_help_rows.add_child(holder)
 		for key: String in (entry[0] as String).split("  "):
-			_key(holder, key, 12)
-		_label(_help_rows, 13).text = entry[1]
+			Ui.key(holder, key, Ui.SMALL - 1)
+		Ui.label(_help_rows, Ui.SMALL, Ui.MUTED).text = entry[1]
 	_help.reset_size()
-
-
-## Tastenkappe
-func _key(parent: Control, text: String, size: int) -> Label:
-	var label := _label(parent, size, HORIZONTAL_ALIGNMENT_CENTER)
-	label.text = text
-	label.custom_minimum_size.x = size * 1.7
-	label.add_theme_color_override("font_color", Color(0.1, 0.11, 0.13))
-	var cap := style(Color(0.93, 0.93, 0.9), 0)
-	cap.set_corner_radius_all(4)
-	cap.content_margin_left = 5
-	cap.content_margin_right = 5
-	cap.border_width_bottom = 2
-	cap.border_color = Color(0.6, 0.6, 0.58)
-	label.add_theme_stylebox_override("normal", cap)
-	return label
-
-
-func _build_plan(root: Control) -> void:
-	_plan = Control.new()
-	_plan.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_plan.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(_plan)
-	var bar := _panel(_plan, Control.PRESET_CENTER_BOTTOM, Rect2(-610, -176, 1220, 160))
-	var rows := VBoxContainer.new()
-	rows.add_theme_constant_override("separation", 6)
-	bar.add_child(rows)
-	var hint := _label(rows, 14)
-	hint.text = "WASD verschieben · Q/E drehen · R Objekt drehen · Rechtsklick abbrechen · Mausrad Zoom · Tab zurück ins Lager"
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	rows.add_child(row)
-	var planner: Planner = _game.get_node("Planner")
-	for item: StringName in Planner.ITEMS:
-		var data: Dictionary = Planner.ITEMS[item]
-		_tools[item] = _button(row, "%s\n%s €" % [data.name, _thousands(data.price)], planner.select.bind(item), true)
-		_set_picture(_tools[item], _picture(
-				_rack_model(Color(0.08, 0.22, 0.85), Color(1.0, 0.35, 0.05)) if item == &"regal" else planner.model(item), Vector3(0.9, 0.5, -0.8)))
-	_tools[&"abriss"] = _button(row, "Regal abreißen\nhalber Preis zurück", planner.select.bind(&"abriss"), true)
-	_set_picture(_tools[&"abriss"], _picture(_rack_model(Color(0.9, 0.1, 0.06), Color(0.9, 0.1, 0.06)), Vector3(0.9, 0.5, -0.8)))
-	_set_picture(_button(row, "Halle +10 m\n%s €" % _thousands(Game.EXTENSION_PRICE), _game.extend_hall),
-			_picture(_hall_model(), Vector3(0.5, 0.9, 0.9)))
-	var order_row := HBoxContainer.new()
-	order_row.add_theme_constant_override("separation", 8)
-	rows.add_child(order_row)
-	var caption := _label(order_row, 16)
-	caption.text = "Ware bestellen"
-	caption.custom_minimum_size.x = 232
-	for good: StringName in Goods.CATALOG:
-		var button := _button(order_row, "", _game.order_goods.bind(good))
-		_set_picture(button, _pictures[good])
-		_goods[good] = button
-
-
-func _button(parent: Control, text: String, action: Callable, toggles := false) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.toggle_mode = toggles
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(232, 52)
-	button.clip_text = true
-	button.add_theme_font_size_override("font_size", 15)
-	var states := {
-		"normal": Color(0.17, 0.2, 0.25), "hover": Color(0.24, 0.28, 0.34),
-		"pressed": Color(0.62, 0.42, 0.04), "hover_pressed": Color(0.7, 0.48, 0.06),
-	}
-	for state: String in states:
-		button.add_theme_stylebox_override(state, style(states[state], 5))
-	button.pressed.connect(action)
-	parent.add_child(button)
-	return button
-
-
-func _panel(parent: Control, preset: Control.LayoutPreset, rect: Rect2) -> PanelContainer:
-	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", style(PANEL, 10))
-	parent.add_child(panel)
-	_anchor(panel, preset, rect)
-	return panel
-
-
-static func style(color: Color, margin: float) -> StyleBoxFlat:
-	var box := StyleBoxFlat.new()
-	box.bg_color = color
-	box.set_corner_radius_all(7)
-	box.set_content_margin_all(margin)
-	return box
-
-
-func _anchor(control: Control, preset: Control.LayoutPreset, rect: Rect2) -> void:
-	control.set_anchors_preset(preset)
-	control.offset_left = rect.position.x
-	control.offset_top = rect.position.y
-	control.offset_right = rect.end.x
-	control.offset_bottom = rect.end.y
-
-
-func _label(parent: Control, size: int, alignment := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
-	var label := Label.new()
-	label.add_theme_font_size_override("font_size", size)
-	label.horizontal_alignment = alignment
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(label)
-	return label
-
-
-static func _thousands(value: int) -> String:
-	var text := str(value)
-	for at in range(text.length() - 3, 0, -3):
-		text = text.insert(at, ".")
-	return text

@@ -1,0 +1,147 @@
+class_name OrderCards
+extends VBoxContainer
+## Rechts oben: die offenen Aufträge als Karten, die ältesten zuerst. Passen nicht alle
+## untereinander, zählt die letzte Zeile den Rest.
+
+const WIDTH := 284.0
+## So viel bleibt unten für Tacho und Werkzeugleiste frei.
+const BELOW := 182.0
+const SLIM := 8.0
+
+
+class Card extends PanelContainer:
+	var number := 0
+	var _number: Label
+	var _lane: Label
+	var _payout: Label
+	var _cells: Array[HBoxContainer] = []
+	var _work_row: HBoxContainer
+	var _work: Meter
+
+	func _init() -> void:
+		add_theme_stylebox_override("panel", Ui.glass(10))
+		mouse_filter = MOUSE_FILTER_IGNORE
+		var lines := Ui.column(self, 6)
+		var top := Ui.row(lines)
+		_number = Ui.label(top, Ui.BODY, Ui.ACCENT, Ui.BOLD)
+		_lane = Ui.label(top, Ui.SMALL, Ui.TEXT, Ui.BOLD)
+		var chip := Ui.box(Ui.RAISED, 5, 0, Ui.EDGE)
+		chip.content_margin_left = 7
+		chip.content_margin_right = 7
+		_lane.add_theme_stylebox_override("normal", chip)
+		Ui.spring(top)
+		_payout = Ui.label(top, Ui.BODY, Ui.MONEY, Ui.BOLD)
+		var grid := GridContainer.new()
+		grid.columns = 2
+		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("v_separation", 3)
+		grid.mouse_filter = MOUSE_FILTER_IGNORE
+		lines.add_child(grid)
+		for i in Goods.CATALOG.size():
+			var cell := Ui.row(grid, 5)
+			cell.custom_minimum_size.x = (WIDTH - 28.0) / 2
+			var picture := TextureRect.new()
+			picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			picture.custom_minimum_size = Vector2(22, 22)
+			picture.mouse_filter = MOUSE_FILTER_IGNORE
+			cell.add_child(picture)
+			var text := Ui.label(cell, Ui.SMALL)
+			text.size_flags_horizontal = SIZE_EXPAND_FILL
+			text.clip_text = true
+			_cells.append(cell)
+		_work_row = Ui.row(lines)
+		Ui.caption(_work_row, "Personal packt")
+		_work = Meter.new(5, Ui.MONEY)
+		_work_row.add_child(_work)
+
+	func show_order(order: Order, payout: int, pictures: Dictionary) -> void:
+		number = order.number
+		_number.text = "#%d" % order.number
+		_lane.text = "WA %d" % (order.lane + 1)
+		_payout.text = "+" + Ui.euro(payout)
+		var goods := order.lines.keys()
+		for i in _cells.size():
+			_cells[i].visible = i < goods.size()
+			if i < goods.size():
+				(_cells[i].get_child(0) as TextureRect).texture = pictures[goods[i]]
+				(_cells[i].get_child(1) as Label).text = "%d× %s" % [order.lines[goods[i]], Goods.title(goods[i])]
+		_work_row.visible = order.work > 0.0
+
+	func show_work(part: float) -> void:
+		_work.show_value(part, _work_row.visible)
+
+
+var _game: Game
+var _pictures: Dictionary
+var _count: Label
+var _cards: Array[Card] = []
+var _more: PanelContainer
+var _more_text: Label
+var _shown := []
+## Höchste Auftragsnummer, die schon zu sehen war: Neuere blenden ein.
+var _seen := 0
+
+
+func _init(game: Game, pictures: Dictionary) -> void:
+	_game = game
+	_pictures = pictures
+	custom_minimum_size.x = WIDTH
+	add_theme_constant_override("separation", 6)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	var head := Ui.row(Ui.panel(self, Ui.glass(SLIM)))
+	Ui.caption(head, "Aufträge", Ui.TEXT)
+	Ui.spring(head)
+	_count = Ui.label(head, Ui.SMALL, Ui.MUTED)
+	_more = Ui.panel(self, Ui.glass(SLIM))
+	_more_text = Ui.label(_more, Ui.SMALL, Ui.MUTED, Ui.BOLD)
+	_more_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+func cards() -> Array[Card]:
+	return _cards.filter(func(card: Card) -> bool: return card.visible)
+
+
+func refresh() -> void:
+	var orders := _game.orders
+	var room := get_viewport_rect().size.y - Ui.MARGIN - BELOW
+	var now := [room]
+	for order in orders:
+		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate(), order.work > 0.0])
+	if now != _shown:
+		_shown = now
+		_lay_out(orders, room)
+	for card in _cards:
+		if card.visible:
+			for order in orders:
+				if order.number == card.number:
+					card.show_work(order.work)
+
+
+func _lay_out(orders: Array[Order], room: float) -> void:
+	_count.text = "%d offen" % orders.size() if orders.size() > 0 else "alles verladen"
+	var gap := get_theme_constant("separation")
+	var left := room - (get_child(0) as Control).get_combined_minimum_size().y
+	var footer := _more.get_combined_minimum_size().y + gap
+	var fit := 0
+	for i in orders.size():
+		if i == _cards.size():
+			_cards.append(Card.new())
+			add_child(_cards[i])
+			move_child(_more, -1)
+		var card := _cards[i]
+		card.visible = true
+		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures)
+		var need := card.get_combined_minimum_size().y + gap
+		if need + (footer if i < orders.size() - 1 else 0.0) > left:
+			break
+		left -= need
+		fit += 1
+		if card.number > _seen:
+			_seen = card.number
+			card.modulate.a = 0.0
+			card.create_tween().tween_property(card, "modulate:a", 1.0, 0.3)
+	for i in _cards.size():
+		_cards[i].visible = i < fit
+	_more.visible = fit < orders.size()
+	_more_text.text = "+%d weitere" % (orders.size() - fit)
