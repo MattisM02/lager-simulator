@@ -64,7 +64,10 @@ void fragment() {
 	// Schräg gewickelte Bahnen: Wo sie überlappen, liegt die Folie doppelt.
 	float lap = fract(local.y * 2.4 + uv.x * 0.22);
 	float double_layer = top ? 0.0 : smoothstep(0.7, 0.72, lap) * 0.02 + smoothstep(0.98, 0.992, lap) * 0.09;
-	float shine = clamp(lamps * 0.5 + windows * 0.35, 0.0, 1.0);
+	// Liegt die ganze Fläche im Glanz (Paletten über Augenhöhe), soll sie matt schimmern statt
+	// hell zu leuchten, sonst schneiden die Falten schwarze Streifen hinein.
+	float flat_glance = smoothstep(0.1, 0.5, reflect(-eye, normalize((MODEL_MATRIX * vec4(flat_normal, 0.0)).xyz)).y);
+	float shine = clamp(lamps * 0.5 + windows * 0.35, 0.0, 1.0) * mix(1.0, 0.45, flat_glance);
 	ALBEDO = mix(vec3(0.42, 0.44, 0.46), vec3(0.95, 0.97, 1.0), clamp(shine * 1.5, 0.0, 1.0));
 	ALPHA = clamp(0.03 + (1.0 - detail) * 0.04 + double_layer + corner * 0.03 + shine * 0.36 + edge * 0.15, 0.0, 0.55);
 }
