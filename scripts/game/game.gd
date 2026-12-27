@@ -265,15 +265,38 @@ func _store(rack: Rack, index: int, good: StringName, count: int) -> void:
 
 
 func _deliver(good: StringName, slot: int) -> void:
-	_reserved.erase(slot)
-	_spawn_inbound(good, slot)
+	_roll_in(_spawn_inbound(good, slot), slot)
 	message.emit("Ware ist da: %s im Wareneingang." % Goods.title(good))
 
 
-func _spawn_inbound(good: StringName, slot := 0) -> void:
+func _spawn_inbound(good: StringName, slot := 0) -> Pallet:
 	var pallet := Pallet.create(good, DELIVERY_CRATES)
 	pallet.position = Hall.inbound_slot(slot)
 	add_child(pallet)
+	return pallet
+
+
+## Rollt eine Lieferung aus dem Lkw auf ihren Platz, durch die Lücken zwischen den Stellplätzen.
+func _roll_in(pallet: Pallet, slot: int) -> void:
+	const SPEED := 2.6
+	var goal := Hall.inbound_slot(slot)
+	var gate := Hall.INBOUND_GATES[0]
+	for x in Hall.INBOUND_GATES:
+		if absf(x - goal.x) < absf(gate - goal.x):
+			gate = x
+	var track := gate + signf(goal.x - gate)
+	if is_equal_approx(goal.x, gate) and slot >= 6:
+		track = gate + 1.0
+	pallet.set_carried(true)
+	pallet.position = Vector3(track, goal.y, Hall.NORTH - 6.0)
+	pallet.reset_physics_interpolation()
+	var tween := pallet.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tween.tween_property(pallet, "position:z", goal.z, (goal.z - pallet.position.z) / SPEED).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if track != goal.x:
+		tween.tween_property(pallet, "position:x", goal.x, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(func() -> void:
+		pallet.set_carried(false)
+		_reserved.erase(slot))
 
 
 func _free_inbound_slot() -> int:
@@ -310,6 +333,7 @@ func _ship(order: Order, pallet: Pallet) -> void:
 	shipped += 1
 	money += order.reward
 	message.emit("Auftrag #%d verladen: +%d €" % [order.number, order.reward])
+	_show_reward(order.reward, pallet.global_position)
 	pallet.remove_from_group("pallets")
 	pallet.set_carried(true)
 	var tween := pallet.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
@@ -318,3 +342,20 @@ func _ship(order: Order, pallet: Pallet) -> void:
 	tween.tween_callback(pallet.queue_free)
 	if orders.is_empty():
 		_order_timer = minf(_order_timer, 3.0)
+
+
+## Der Verdienst steigt über der verladenen Palette auf.
+func _show_reward(amount: int, at: Vector3) -> void:
+	var label := Geo.sign_text(self, "+%d €" % amount, at + Vector3.UP * 2.0, 0.55, Color(1.0, 0.8, 0.25))
+	label.name = "Reward"
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.outline_size = 30
+	label.outline_modulate = Color(0.04, 0.05, 0.08)
+	label.render_priority = 5
+	label.outline_render_priority = 4
+	label.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	var tween := label.create_tween().set_parallel()
+	tween.tween_property(label, "position:y", at.y + 3.6, 2.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(label, "transparency", 1.0, 0.8).set_delay(1.6)
+	tween.chain().tween_callback(label.queue_free)

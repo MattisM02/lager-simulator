@@ -424,6 +424,31 @@ func test_delivery_arrives() -> void:
 	check(_game.money == money - 140, "falscher Preis")
 	await physics_frames(330)
 	check(_pallets().size() == before + 1, "Lieferung fehlt")
+	var fresh: Pallet = _pallets()[-1]
+	check(fresh.global_position.z < Hall.NORTH, "Lieferung kommt nicht aus dem Lkw")
+	await physics_frames(330)
+	var slots := range(12).map(func(slot: int) -> Vector3: return Hall.inbound_slot(slot))
+	check(slots.any(func(at: Vector3) -> bool: return at.distance_to(fresh.global_position) < 0.01), "Lieferung steht nicht auf ihrem Platz")
+	check(fresh.collision_layer == Layers.GOODS, "Lieferung lässt sich nicht aufnehmen")
+
+
+## Beim Hereinrollen stößt eine Lieferung an keine, die schon steht.
+func test_delivery_rolls_between_full_slots() -> void:
+	await _start()
+	for slot in 12:
+		if slot not in [4, 7, 9]:
+			_game._spawn_inbound(&"gurken", slot)
+	for slot: int in [4, 7, 9]:
+		var fresh := _game._spawn_inbound(&"zitronen", slot)
+		var others := _pallets().filter(func(each: Pallet) -> bool: return each != fresh)
+		_game._roll_in(fresh, slot)
+		while fresh.collision_layer == 0:
+			await physics_frames(1)
+			for other: Pallet in others:
+				var away := (other.global_position - fresh.global_position).abs()
+				if away.x < 0.8 and away.z < 1.2 and away.y < 1.0:
+					check(false, "Lieferung auf Platz %d rollt durch eine Palette" % slot)
+					return
 
 
 func _start() -> void:

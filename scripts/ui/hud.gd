@@ -6,6 +6,7 @@ const PANEL := Color(0.07, 0.085, 0.11, 0.86)
 const ACCENT := Color(0.98, 0.7, 0.1)
 
 var _money: Label
+var _shown_money := 0.0
 var _orders: RichTextLabel
 var _prompt: PanelContainer
 var _prompt_key: Label
@@ -76,6 +77,7 @@ func _ready() -> void:
 	_anchor(_crosshair, Control.PRESET_CENTER, Rect2(-2, -2, 4, 4))
 	_build_plan(root)
 	_game.message.connect(show_message)
+	_shown_money = _game.money
 
 
 func show_message(text: String) -> void:
@@ -86,7 +88,11 @@ func show_message(text: String) -> void:
 func _process(delta: float) -> void:
 	var player := _game.player
 	var planning := player.rig.is_plan()
-	_money.text = "%s €" % _thousands(_game.money)
+	# Der Kontostand zählt sichtbar hoch oder herunter und färbt sich so lange.
+	var gap := _game.money - _shown_money
+	_shown_money = move_toward(_shown_money, _game.money, maxf(absf(gap) * 6.0, 40.0) * delta)
+	_money.text = "%s €" % _thousands(roundi(_shown_money))
+	_money.modulate = Color.WHITE if absf(gap) < 1.0 else (Color(0.55, 1.0, 0.6) if gap > 0.0 else Color(1.0, 0.7, 0.6))
 	_toast_time -= delta
 	_toast.modulate.a = clampf(_toast_time, 0.0, 1.0)
 	_show_prompt("" if planning else player.prompt())
