@@ -7,6 +7,8 @@ const URGENT := Color(1.0, 0.42, 0.2)
 var _game: Game
 var _signs: Array[Label3D] = []
 var _hall_sign: Label3D
+## Prämien, die im Wareneingang noch auf dem Boden stehen.
+var _bonus_sign: Label3D
 var _ring := MeshInstance3D.new()
 var _look := ShaderMaterial.new()
 var _wait := 0.0
@@ -21,6 +23,8 @@ func _init(game: Game) -> void:
 		var spot := Hall.outbound_lane(lane).get_center()
 		_signs.append(_sign(Vector3(spot.x, 3.4, spot.y)))
 	_hall_sign = _sign(Vector3(Wing.EAST - Wing.WIDTH / 2, Wing.HEIGHT + 2.0, Wing.SOUTH - 9.0))
+	_bonus_sign = _sign((Hall.inbound_slot(0) + Hall.inbound_slot(Report.INBOUND_SLOTS - 1)) / 2.0 + Vector3.UP * 3.4)
+	_bonus_sign.modulate = Color(1.0, 0.8, 0.25)
 	_look.shader = load("res://assets/shaders/beacon.gdshader")
 	var plane := PlaneMesh.new()
 	plane.size = Vector2.ONE
@@ -61,7 +65,7 @@ func show_marks(amount: float, delta: float) -> void:
 	_strength = move_toward(_strength, 1.0 if _pointing or _game.warm_up else 0.0, delta * 4.0)
 	_ring.visible = _strength > 0.0
 	_look.set_shader_parameter("strength", _strength * amount)
-	for sign in _signs + [_hall_sign]:
+	for sign in _signs + [_hall_sign, _bonus_sign]:
 		sign.transparency = 1.0 - amount
 	_wait -= delta
 	if _wait > 0.0:
@@ -70,6 +74,9 @@ func show_marks(amount: float, delta: float) -> void:
 	for lane in _signs.size():
 		_signs[lane].visible = lane < Hall.outbound_gates().size()
 		_signs[lane].text = "WA %d\n%s/min" % [lane + 1, Ui.euro(_game.report.per_minute(lane))]
+	var waiting := get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size()
+	_bonus_sign.visible = waiting > 0
+	_bonus_sign.text = "%d× einlagern\n+%s" % [waiting, Ui.euro(waiting * _game.storing_pay())]
 	var wing := _game.progress.wing_income()
 	_hall_sign.visible = wing > 0.0
 	_hall_sign.text = "Halle 2\n%s/min" % Ui.euro(roundi(wing * 60.0))

@@ -266,7 +266,9 @@ func _storing_prompt(slot: Dictionary) -> String:
 	var way := vehicle.offset_to(slot)
 	if way.length() <= Game.PRECISE:
 		return "F  Ins Regalfach   ·   Punktlandung! " + Pallet.precise_bonus
-	var where := "seitlich"
+	# Links und rechts so, wie man es gerade sieht: Am BT blickt man oft gegen die Gabel.
+	var aside := (vehicle.global_basis * way).dot(Basis(Vector3.UP, rig.yaw).x)
+	var where := "nach rechts" if aside > 0.0 else "nach links"
 	if absf(way.z) > absf(way.x):
 		where = "tiefer" if signf(way.z) == signf(vehicle.load_z) else "zurück"
 	return "F  Ins Regalfach   ·   %s   ·   Mitte: %d cm %s" % [Pallet.bonus, ceili(way.length() * 100.0), where]

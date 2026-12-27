@@ -797,9 +797,14 @@ func _tip(base: float) -> int:
 	return amount
 
 
+## Was eine frische Palette beim Einlagern bringt, factor 2 für eine Punktlandung.
+func storing_pay(factor := 1.0) -> int:
+	return maxi(roundi(STORE_PAY * factor * progress.income_factor()), 1)
+
+
 func _show_storing_pay() -> void:
-	var text := "+" + Ui.euro(maxi(roundi(STORE_PAY * progress.income_factor()), 1))
-	Pallet.precise_bonus = "+" + Ui.euro(maxi(roundi(STORE_PAY * 2.0 * progress.income_factor()), 1))
+	var text := "+" + Ui.euro(storing_pay())
+	Pallet.precise_bonus = "+" + Ui.euro(storing_pay(2.0))
 	if text == Pallet.bonus:
 		return
 	Pallet.bonus = text

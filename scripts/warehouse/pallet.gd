@@ -301,9 +301,13 @@ func set_carried(carried: bool) -> void:
 	show_bonus()
 
 
+func brings_bonus() -> bool:
+	return fresh and rack == null and collision_layer != 0
+
+
 ## Schild über Paletten, die noch eine Prämie bringen. Auf der Gabel stört es nur.
 func show_bonus() -> void:
-	var wanted := fresh and rack == null and collision_layer != 0 and bonus != ""
+	var wanted := brings_bonus() and bonus != ""
 	if _bonus_tag == null:
 		if not wanted:
 			return

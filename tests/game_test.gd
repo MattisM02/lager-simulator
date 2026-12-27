@@ -708,6 +708,22 @@ func test_plan_orders_can_be_taken_back() -> void:
 	_check_fits(hud._plan)
 
 
+func test_plan_sums_up_waiting_bonuses() -> void:
+	await _start()
+	_player.rig.toggle_plan()
+	await _frames(120)
+	var sign := _game.marks._bonus_sign
+	for pallet: Pallet in _pallets():
+		pallet.fresh = false
+	await _frames(20)
+	check(not sign.visible, "Schild ohne frische Ware")
+	_game._spawn_inbound(&"aepfel", 3)
+	_game._spawn_inbound(&"gurken", 4).set_carried(true)
+	_game._spawn_inbound(&"gurken", 5)
+	await _frames(20)
+	check(sign.visible and sign.text == "2× einlagern\n+24 €", "Schild: '%s'" % sign.text)
+
+
 func test_plan_names_the_bottleneck() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
@@ -1972,7 +1988,10 @@ func test_hands_storing_prompt_guides_to_the_middle() -> void:
 		lift.global_position.y = 0.0
 		var text := _player.prompt()
 		if aside > 0.0:
-			check(Pallet.bonus in text and "25 cm seitlich" in text, "Zielhilfe: '%s'" % text)
+			for turn: float in [0.0, PI]:
+				_player.rig.yaw = lift.global_rotation.y + turn
+				text = _player.prompt()
+				check(Pallet.bonus in text and "25 cm nach %s" % ("links" if turn else "rechts") in text, "Zielhilfe: '%s'" % text)
 		else:
 			check("Punktlandung" in text and Pallet.precise_bonus in text, "genau getroffen: '%s'" % text)
 	check(Pallet.bonus == "+12 €" and Pallet.precise_bonus == "+24 €", "Beträge: %s / %s" % [Pallet.bonus, Pallet.precise_bonus])
