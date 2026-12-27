@@ -56,11 +56,13 @@ func loads() -> Array[Pallet]:
 func show_orders(orders: Array[Order], pay := Callable()) -> void:
 	super.show_orders(orders, pay)
 	var on := loads()
-	_display.text = "LADUNG %d/%d" % [on.size(), PLACES]
-	for pallet in on:
+	var rows := on.map(func(pallet: Pallet) -> Array:
 		var goods := pallet.contents()
-		_display.text += "\n%s" % ("leer" if goods.is_empty() else "%d %s" % [goods.values()[0], Goods.title(goods.keys()[0])]
-				if goods.size() == 1 else "gemischt")
+		if goods.size() == 1:
+			return ["%d× %s" % [goods.values()[0], Goods.title(goods.keys()[0])], goods.keys()[0]]
+		return ["leer" if goods.is_empty() else "gemischt", &""])
+	_display.show_page({"head": "LADUNG", "big": "%d/%d" % [on.size(), PLACES], "bar": float(on.size()) / PLACES, "parts": PLACES,
+			"rows": rows})
 
 
 ## Mit Ware auf der Gabel geht es ums Einlagern: Was schon im Regal steht, bleibt dort.

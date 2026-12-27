@@ -1545,24 +1545,28 @@ func test_vehicle_display_follows_the_order() -> void:
 	_game.add_child(pallet)
 	jack.load_pallet = pallet
 	jack.show_orders(orders)
-	check("AUFTRAG 8" in jack._display.text and "+1 Gurken" in jack._display.text, "Display: %s" % jack._display.text)
+	check("AUFTRAG 8" in jack._display.text() and "+1 Gurken" in jack._display.text(), "Display: %s" % jack._display.text())
 	second.lines = {&"zitronen": 1}
 	jack.show_orders(orders)
-	check("WA 2" in jack._display.text, "fertige Palette: %s" % jack._display.text)
+	check("WA 2" in jack._display.text(), "fertige Palette: %s" % jack._display.text())
 	jack.load_pallet = null
 	jack.show_orders([] as Array[Order])
-	check("verladen" in jack._display.text, "ohne Aufträge: %s" % jack._display.text)
+	check("verladen" in jack._display.text(), "ohne Aufträge: %s" % jack._display.text())
 	var lift: Forklift = _game.find_children("*", "Forklift", true, false)[0]
 	lift.load_pallet = pallet
 	lift.show_orders(orders)
-	check("1 × Zitronen" in lift._display.text and "WA 2" in lift._display.text, "Stapler: %s" % lift._display.text)
+	check("1× Zitronen" in lift._display.text() and "WA 2" in lift._display.text(), "Stapler: %s" % lift._display.text())
 	lift.load_pallet = null
 	lift.show_orders(orders)
-	check("leer" in lift._display.text, "Stapler ohne Palette: %s" % lift._display.text)
-	lift._display.text = "20 × Nektarinen"
-	check(lift._display.get_aabb().size.x < 0.165, "Text breiter als das Display: %.3f" % lift._display.get_aabb().size.x)
-	jack._display.text = "AUFTRAG 123\n+5 Nektarinen"
-	check(jack._display.get_aabb().size.x < 0.092, "Text breiter als das Display: %.3f" % jack._display.get_aabb().size.x)
+	check("leer" in lift._display.text(), "Stapler ohne Palette: %s" % lift._display.text())
+	# Nichts ragt über die Scheibe, auch nicht bei den längsten Namen.
+	for screen: VehicleScreen in [lift._display, jack._display]:
+		screen.show_page({"head": "AUFTRAG 12345", "big": "100/120", "bar": 0.5, "gauge": 4.5, "top": 4.5,
+				"rows": [["−12 Nektarinen", &"nektarinen"], ["12× Nektarinen", &"nektarinen"], ["+20 Zitronen", &"zitronen"], ["20× Gurken", &"gurken"]]})
+		for label: Label3D in screen.find_children("*", "Label3D", true, false):
+			var box := label.transform * label.get_aabb()
+			check(absf(box.get_center().x) + box.size.x / 2 <= screen.size.x / 2 and absf(box.get_center().y) + box.size.y / 2 <= screen.size.y / 2 + 0.002,
+					"„%s“ ragt über den Bildschirm: %s" % [label.text, box])
 	# Pickzettel: abhaken, Falsches melden, und nichts ragt über das Blatt.
 	var long := Order.new()
 	long.number = 1234
