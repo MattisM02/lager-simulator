@@ -227,6 +227,7 @@ func _process(delta: float) -> void:
 			tour = 0
 			_show_storing_pay()
 	_load_waiting()
+	_grow_wing()
 	# Auf dem Weg nach oben ist das Dach ganz weg, bevor die Kamera hindurchfährt.
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, player.rig.global_position.y)
 	hall.set_open(0.5 if warm_up else maxf(height, smoothstep(0.03, 0.5, player.rig.lift())) * (1.0 - player.rig.aerial()))
@@ -387,13 +388,21 @@ func pay(amount: int) -> bool:
 	return true
 
 
-## Bestellt eine volle Palette. Sie kommt nach kurzer Zeit im Wareneingang an.
+## Wohin die Planungskamera darf: über die Halle, und sobald sie steht, bis zu Halle 2.
+func plan_area() -> Rect2:
+	var area := hall.floor_rect()
+	if _wing.built > 0:
+		area = area.expand(Vector2(Wing.EAST - Wing.WIDTH / 2, Wing._middle(_wing.built - 1)))
+	return area
+
+
 ## Führt die Planungskamera sanft zu einer Stelle im Lager.
 func look_at_spot(at: Vector3) -> void:
 	player.rig.zoom_target = minf(player.rig.zoom_target, 1.0)
 	create_tween().tween_property(player.rig, "plan_focus", Vector3(at.x, 0, at.z + 2.0), 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
+## Bestellt eine volle Palette. Sie kommt nach kurzer Zeit im Wareneingang an.
 func order_goods(good: StringName, by_hand := true) -> bool:
 	if _free_inbound_slot() < 0:
 		message.emit("Wareneingang ist voll. Erst Paletten einlagern.")
@@ -556,23 +565,30 @@ func _open_express_gate() -> void:
 	if Hall.express or _opening or progress.count(&"tor") == 0:
 		return
 	_opening = true
-	while hall.is_building:
+	# Hinter dem Laden sähe es niemand.
+	while hall.is_building or player.in_menu:
 		await get_tree().process_frame
 	Hall.express = true
+	if player.rig.is_plan():
+		look_at_spot(Vector3(Hall.EXPRESS_GATE, 0, Hall.NORTH + 4.0))
 	Dust.puff(self, Vector3(Hall.EXPRESS_GATE, 0, Hall.NORTH + 0.4), Vector2(3.4, 1.0))
 	await hall.rebuild(true)
 	set_quality(_quality)
 	_opening = false
 	message.emit("Express-Tor WA 3 ist offen, der Lkw ist unterwegs.")
+	_open_part(Vector3(Hall.EXPRESS_GATE, 0, Hall.NORTH + 6.0), "WA 3 offen")
 
 
 ## Die zweite Halle folgt dem Ausbau; ein neuer Abschnitt wächst vor den Augen des Spielers.
 func _grow_wing() -> void:
 	var sections := progress.count(&"fluegel")
-	if sections <= _wing.built:
+	# Gekauft wird im Laden: Gebaut wird erst, wenn er den Blick wieder freigibt.
+	if sections <= _wing.built or _started and player.in_menu:
 		return
 	_wing.grow(sections, _started)
 	if _started:
+		if player.rig.is_plan():
+			look_at_spot(Vector3(Wing.EAST - Wing.WIDTH / 2, 0, Wing._middle(_wing.built - 1) - 6.0))
 		var party := create_tween()
 		party.tween_interval(1.6)
 		party.tween_callback(_open_part.bind(Vector3(Wing.EAST - Wing.WIDTH / 2, Wing.HEIGHT, Wing._middle(_wing.built - 1)), "+%s/min" % Ui.euro(roundi(progress.wing_income() * 60.0 / _wing.built))))
@@ -1068,6 +1084,11 @@ func _pay_full_truck(lane: int) -> void:
 		message.emit("Lkw an WA %d ist voll: +%s Prämie" % [lane + 1, Ui.euro(bonus)])
 
 
+## Ausgänge mit Lkw. Während das Express-Tor entsteht, ist seiner noch nicht da.
+func served_lanes() -> int:
+	return mini(Hall.outbound_gates().size(), hall.trucks.size() - Hall.INBOUND_GATES.size())
+
+
 func truck_at(lane: int) -> Truck:
 	return hall.trucks[Hall.INBOUND_GATES.size() + lane]
 
@@ -1199,7 +1220,7 @@ func to_save() -> Dictionary:
 	# Je Ausgang die Ladung samt angesammeltem Lohn. Ist der Lkw voll oder unterwegs, zählt,
 	# was am Tor auf den nächsten wartet.
 	var trucks := []
-	for lane in Hall.outbound_gates().size():
+	for lane in served_lanes():
 		var truck := truck_at(lane)
 		var freight: Array = truck.freight() if truck.has_room() else _waiting[lane].map(func(entry: Dictionary) -> Pallet: return entry.pallet)
 		trucks.append([freight.map(func(pallet: Pallet) -> Array: return pallet.crates.duplicate()), _lane_pay[lane], _lane_own[lane]])

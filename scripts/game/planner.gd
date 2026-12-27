@@ -173,7 +173,7 @@ func _process(delta: float) -> void:
 		_mark_doomed(null)
 		return
 	var rig := _game.player.rig
-	rig.pan(Input.get_vector("move_left", "move_right", "move_forward", "move_back"), delta, _game.hall.floor_rect())
+	rig.pan(Input.get_vector("move_left", "move_right", "move_forward", "move_back"), delta, _game.plan_area())
 	if not Pad.active:
 		rig.plan_yaw += Input.get_axis("rotate_right", "interact") * 1.8 * delta
 	var was_visible := _ghost.visible

@@ -218,7 +218,7 @@ func show_marks(amount: float, delta: float) -> void:
 		return
 	_wait = 0.25
 	for lane in _signs.size():
-		_signs[lane].visible = lane < Hall.outbound_gates().size()
+		_signs[lane].visible = lane < _game.served_lanes()
 		var open := 0
 		var worth := 0
 		for order in _game.orders:

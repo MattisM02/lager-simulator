@@ -2397,6 +2397,30 @@ func test_whole_solar_panels_keep_clear_of_the_roof_units() -> void:
 			z += Hall.ROOF_UNIT_STEP
 
 
+func test_whole_building_waits_until_the_shop_closes() -> void:
+	await _start()
+	var wing: Wing = _game._wing
+	_game.progress.level = 8
+	_game.money = 100000
+	_player.rig.toggle_plan()
+	await _frames(90)
+	var hud: Hud = _game.get_node("Hud")
+	hud.toggle_shop()
+	await _frames(20)
+	check(_game.buy_upgrade(&"fluegel") and _game.buy_upgrade(&"tor"), "Kauf abgelehnt")
+	await _frames(60)
+	check(wing.built == 0 and not Hall.express, "Hinter dem Laden wird schon gebaut")
+	hud.toggle_shop()
+	# Auch mitten im Umbau lässt sich speichern.
+	for i in 100:
+		await _frames(1)
+		check(_game.to_save().get("money", -1) == _game.money, "Speichern bricht beim Bau des Tors ab")
+	check(wing.built == 1 and Hall.express, "Nach dem Schließen wird nicht gebaut")
+	_game.look_at_spot(Vector3(Wing.EAST - Wing.WIDTH / 2, 0, -13))
+	await _frames(90)
+	check(_player.rig.plan_focus.x < Wing.EAST, "Die Karte reicht nicht bis Halle 2: %s" % _player.rig.plan_focus)
+
+
 func test_whole_second_hall_grows_and_earns() -> void:
 	await _start()
 	var wing: Wing = _game.get_children().filter(func(node: Node) -> bool: return node is Wing)[0]
