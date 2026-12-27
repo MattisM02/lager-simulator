@@ -141,6 +141,7 @@ func _ready() -> void:
 	add_child(_rush_sign)
 	add_child(SkidMarks.new())
 	add_child(Traffic.new())
+	add_child(Weather.new(self))
 	add_child(Pad.new($Player))
 	add_child(Crew.new())
 	choose_quality(Settings.value(&"grafik"))

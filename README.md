@@ -35,6 +35,7 @@ Rundherum:
 - Personal, das Aufträge allein packt, und Verdienst auch in Abwesenheit
 - Umzug an fünf Standorte mit eigener Kulisse; Sterne erhöhen den Erlös dauerhaft
 - Spielstand speichert sich selbst, Lkw- und Straßenverkehr, Gamepad
+- Wetter: Schauer ziehen über den Hof, der Asphalt wird nass, auf dem Hallendach trommelt es
 
 ## Steuerung
 | | |

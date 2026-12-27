@@ -4,9 +4,9 @@ extends RefCounted
 
 const RATE := 22050
 const LOOPS: Array[StringName] = [&"diesel", &"beep", &"fork", &"freewheel", &"squeal", &"road", &"fan", &"whirr",
-		&"train", &"jet"]
+		&"train", &"jet", &"rain", &"roof"]
 const ALL: Array[StringName] = [&"crate", &"wood", &"step", &"hiss", &"diesel", &"beep", &"fork", &"freewheel",
-		&"squeal", &"road", &"shutter", &"fan", &"whirr", &"train", &"jet", &"horn"]
+		&"squeal", &"road", &"shutter", &"fan", &"whirr", &"train", &"jet", &"horn", &"rain", &"roof"]
 
 static var _streams := {}
 
@@ -124,6 +124,12 @@ static func _mix(id: StringName) -> PackedFloat32Array:
 			for tone: Array in [[74, 0.09], [111, 0.05], [148, 0.04]]:
 				_tone(mix, tone[0], tone[1])
 			return mix
+		&"rain":
+			# Gleichmäßiges Rauschen, darüber einzelne helle Tropfen
+			return _drops(_looped_noise(RATE * 3, 0.55, 0.4), 420, 1900.0, 0.1)
+		&"roof":
+			# Blech von innen: dumpf, mit vielen kleinen Schlägen
+			return _drops(_looped_noise(RATE * 3, 1.3, 0.07), 300, 620.0, 0.2)
 		&"fan":
 			# Zwei Flügel je Schleife schieben Luft vorbei, dazu brummt leise der Motor.
 			var count := roundi(RATE * 2.0 * Fittings.blade_time())
@@ -196,6 +202,19 @@ static func _burst(length: float, strength: float, decay: float, bright: float) 
 	for i in mix.size():
 		last = lerpf(last, rng.randf_range(-1.0, 1.0), bright)
 		mix[i] = last * strength * exp(-decay * i / RATE) * minf(1.0, i / 40.0)
+	return mix
+
+
+## Streut Tropfen über eine Schleife. Wer am Ende beginnt, klingt am Anfang aus.
+static func _drops(mix: PackedFloat32Array, count: int, pitch: float, strength: float) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	for i in count:
+		var from := rng.randi_range(0, mix.size() - 1)
+		var step := TAU * pitch * rng.randf_range(0.6, 1.5) / RATE
+		var loud := strength * pow(rng.randf(), 2.0)
+		for age in 260:
+			mix[(from + age) % mix.size()] += sin(age * step) * loud * exp(-age / 55.0)
 	return mix
 
 

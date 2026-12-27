@@ -8,6 +8,8 @@ uniform sampler2D arm : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D stains : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 tint : source_color = vec3(0.75, 0.75, 0.77);
 uniform float scale = 0.22;
+// 1 = es hat geregnet: alles dunkel und glänzend, die Pfützen sind größer.
+uniform float wet = 0.0;
 
 varying vec3 world;
 
@@ -56,15 +58,16 @@ void fragment() {
 	rough = mix(rough, 0.55, seam);
 
 	// Pfützen in den Senken: dunkel, glatt, mit feuchtem Rand
-	float low = textureLod(stains, at * 0.031 + 0.17, 5.0).r + (spots - 0.5) * 0.03;
+	float low = textureLod(stains, at * 0.031 + 0.17, 5.0).r + (spots - 0.5) * 0.03 + wet * 0.014;
 	float damp = smoothstep(0.490, 0.518, low);
 	float water = smoothstep(0.514, 0.522, low);
-	color *= mix(1.0, 0.55, damp);
-	rough = mix(mix(rough, 0.5, damp), 0.04, water);
+	float moist = max(damp, wet * 1.05);
+	color *= mix(1.0, 0.55, moist);
+	rough = mix(mix(mix(rough, 0.5, damp), 0.12 + 0.2 * rough, wet), 0.04, water);
 
 	ALBEDO = color;
 	ROUGHNESS = rough;
 	SPECULAR = 0.5;
 	NORMAL_MAP = bump;
-	NORMAL_MAP_DEPTH = 1.0 - water;
+	NORMAL_MAP_DEPTH = (1.0 - water) * (1.0 - 0.6 * wet);
 }
