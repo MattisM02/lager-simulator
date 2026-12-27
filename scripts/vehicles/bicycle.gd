@@ -8,6 +8,7 @@ var pedal_angle := 0.0
 var _front: Node3D
 var _wheels: Array[Node3D] = []
 var _cranks: Node3D
+var _stand: Node3D
 var _lean := 0.0
 
 
@@ -33,7 +34,9 @@ func _build() -> void:
 	var black := Geo.material(Color(0.045, 0.05, 0.055), 0.3, 0.3)
 	var green := Geo.material(Color(0.35, 0.8, 0.12), 0.4)
 	var chrome := Geo.material(Color(0.75, 0.76, 0.78), 0.2, 0.9)
-	var wood := Geo.textured("wood", Color(0.85, 0.62, 0.42), 1.6)
+	var wood := Geo.textured("wood", Color(1.0, 0.84, 0.62), 1.6)
+	var rubber := Geo.material(Color(0.04, 0.04, 0.045), 0.75)
+	var steel := Geo.material(Color(0.3, 0.3, 0.32), 0.4, 0.8)
 	var rear := Vector3(0, WHEEL_RADIUS, 0.5)
 	var crank := Vector3(0, 0.29, 0.06)
 	var head := Vector3(0, 0.82, -0.4)
@@ -45,14 +48,45 @@ func _build() -> void:
 	for side: float in [-0.05, 0.05]:
 		frame.rod(black, 0.011, crank + Vector3(side, 0, 0), rear + Vector3(side, 0, 0))
 		frame.rod(black, 0.011, saddle + Vector3(side * 0.4, -0.15, 0), rear + Vector3(side, 0, 0))
-	frame.box(black, Vector3(0.17, 0.06, 0.26), saddle + Vector3(0, 0.03, 0.02), Vector3.ZERO, 0.025)
+	# Sattel: hinten breit, vorn schmal, auf zwei Federn
+	frame.sphere(rubber, 0.1, saddle + Vector3(0, 0.03, 0.07), Vector3(0.9, 0.34, 0.85), 20)
+	frame.sphere(rubber, 0.1, saddle + Vector3(0, 0.032, -0.02), Vector3(0.36, 0.28, 1.35), 20)
+	for side: float in [-0.05, 0.05]:
+		frame.rod(chrome, 0.014, saddle + Vector3(side, -0.05, 0.1), saddle + Vector3(side, 0.02, 0.1))
+	frame.rod(chrome, 0.007, saddle + Vector3(-0.05, -0.045, 0.1), saddle + Vector3(0.05, -0.045, 0.1))
+	frame.rod(chrome, 0.007, saddle + Vector3(0, -0.045, 0.1), saddle + Vector3(0, -0.03, -0.01))
+	# Kette mit Schutz, hinteres Schutzblech
+	frame.rod(steel, 0.005, crank + Vector3(0.05, 0.072, 0), rear + Vector3(0.05, 0.03, 0))
+	frame.rod(steel, 0.005, crank + Vector3(0.05, -0.072, 0), rear + Vector3(0.05, -0.03, 0))
+	frame.box(black, Vector3(0.012, 0.06, 0.4), Vector3(0.063, 0.365, 0.26), Vector3.ZERO, 0.005)
+	_mudguard(frame, black, rear, -70, 100)
 	# Gepäckträger mit Holzkiste
 	frame.box(black, Vector3(0.14, 0.02, 0.4), Vector3(0, 0.72, 0.6))
 	frame.box(wood, Vector3(0.36, 0.02, 0.44), Vector3(0, 0.74, 0.64))
 	for side: float in [-1.0, 1.0]:
-		frame.box(wood, Vector3(0.02, 0.17, 0.44), Vector3(side * 0.18, 0.82, 0.64), Vector3.ZERO, 0.004)
-		frame.box(wood, Vector3(0.38, 0.17, 0.02), Vector3(0, 0.82, 0.64 + side * 0.22), Vector3.ZERO, 0.004)
+		frame.rod(black, 0.007, rear + Vector3(side * 0.06, 0, 0), Vector3(side * 0.06, 0.715, 0.76))
+		frame.rod(black, 0.007, rear + Vector3(side * 0.06, 0, 0), Vector3(side * 0.06, 0.715, 0.5))
+		# Zwei Bretter je Seite mit Fuge, innen Eckleisten
+		for y: float in [0.782, 0.872]:
+			frame.box(wood, Vector3(0.018, 0.082, 0.44), Vector3(side * 0.18, y, 0.64), Vector3.ZERO, 0.004)
+			frame.box(wood, Vector3(0.378, 0.082, 0.018), Vector3(0, y, 0.64 + side * 0.229), Vector3.ZERO, 0.004)
+			for end: float in [-1.0, 1.0]:
+				for x: float in [0.155, 0.12]:
+					frame.sphere(steel, 0.0045, Vector3(end * x, y, 0.64 + side * 0.238), Vector3.ONE, 6)
+		for end: float in [-1.0, 1.0]:
+			frame.box(wood, Vector3(0.024, 0.165, 0.024), Vector3(side * 0.159, 0.83, 0.64 + end * 0.208))
+	# Rücklicht
+	frame.box(black, Vector3(0.09, 0.045, 0.02), Vector3(0, 0.7, 0.81), Vector3.ZERO, 0.006)
+	frame.box(Geo.material(Color(0.9, 0.05, 0.03), 0.25, 0.0, 1.2), Vector3(0.078, 0.034, 0.012), Vector3(0, 0.7, 0.82), Vector3.ZERO, 0.004)
 	frame.instance(body)
+	# Seitenständer; klappt beim Fahren nach hinten.
+	_stand = Node3D.new()
+	_stand.position = Vector3(-0.06, 0.3, 0.3)
+	body.add_child(_stand)
+	var stand := Geo.new()
+	stand.rod(chrome, 0.009, Vector3.ZERO, Vector3(-0.13, -0.272, 0.02))
+	stand.sphere(rubber, 0.014, Vector3(-0.13, -0.27, 0.02))
+	stand.instance(_stand)
 
 	_wheels.append(_spoked_wheel(body, rear))
 	_front = Node3D.new()
@@ -60,25 +94,30 @@ func _build() -> void:
 	body.add_child(_front)
 	_wheels.append(_spoked_wheel(_front, Vector3(0, WHEEL_RADIUS, 0)))
 	var steering := Geo.new()
-	var top := Vector3(0, 1.06, 0.24)
+	var top := Vector3(0, 1.05, 0.35)
 	for side: float in [-0.05, 0.05]:
 		steering.rod(chrome, 0.012, Vector3(side, WHEEL_RADIUS, 0), Vector3(side, 0.72, 0.13))
 	steering.rod(black, 0.018, Vector3(0, 0.7, 0.13), top)
 	for side: float in [-1.0, 1.0]:
 		steering.rod(black, 0.013, top, top + Vector3(side * 0.18, 0.06, -0.05))
-		steering.rod(black, 0.013, top + Vector3(side * 0.18, 0.06, -0.05), top + Vector3(side * 0.29, 0.03, 0.14))
+		steering.rod(black, 0.013, top + Vector3(side * 0.18, 0.06, -0.05), top + Vector3(side * 0.32, 0.035, 0.06))
 		# Griffe, Bremshebel
-		steering.rod(Geo.material(Color(0.13, 0.08, 0.05), 0.8), 0.019, top + Vector3(side * 0.24, 0.044, 0.05), top + Vector3(side * 0.292, 0.03, 0.145))
-		steering.rod(chrome, 0.005, top + Vector3(side * 0.2, 0.05, -0.03), top + Vector3(side * 0.3, 0.02, 0.07))
+		steering.rod(Geo.material(Color(0.13, 0.08, 0.05), 0.8), 0.019, top + Vector3(side * 0.225, 0.052, -0.014), top + Vector3(side * 0.324, 0.0345, 0.063))
+		steering.rod(chrome, 0.005, top + Vector3(side * 0.2, 0.05, -0.06), top + Vector3(side * 0.31, 0.02, 0.0))
+		# Bremszug im Bogen zum Gabelkopf
+		var from := top + Vector3(side * 0.2, 0.05, -0.03)
+		var last := from
+		for i in range(1, 9):
+			var next := from.bezier_interpolate(top + Vector3(side * 0.16, 0.06, -0.2), Vector3(side * 0.03, 0.95, 0.0), Vector3(side * 0.02, 0.72, 0.1), i / 8.0)
+			steering.rod(rubber, 0.0035, last, next, 6)
+			last = next
 	# Scheinwerfer, Klingel, Schutzblech
 	steering.cylinder(black, 0.045, 0.07, Vector3(0, 0.8, 0.07), Vector3(90, 0, 0))
 	steering.cylinder(Geo.material(Color(1.0, 0.95, 0.85), 0.2, 0.0, 1.5), 0.036, 0.074, Vector3(0, 0.8, 0.067), Vector3(90, 0, 0))
 	steering.sphere(chrome, 0.026, top + Vector3(0.09, 0.05, -0.02), Vector3(1, 0.7, 1))
-	for i in 7:
-		var angle := deg_to_rad(-20.0 + i * 20.0)
-		steering.box(black, Vector3(0.055, 0.004, 0.13), Vector3(0, WHEEL_RADIUS + cos(angle) * 0.365, sin(angle) * 0.365), Vector3(rad_to_deg(angle), 0, 0))
+	_mudguard(steering, black, Vector3(0, WHEEL_RADIUS, 0), -30, 110)
 	steering.instance(_front)
-	hands = [_grip(_front, top + Vector3(-0.28, 0.05, 0.11)), _grip(_front, top + Vector3(0.28, 0.05, 0.11))]
+	hands = [_grip(_front, top + Vector3(-0.275, 0.05, 0.025)), _grip(_front, top + Vector3(0.275, 0.05, 0.025))]
 
 	_cranks = Node3D.new()
 	_cranks.position = crank
@@ -93,6 +132,16 @@ func _build() -> void:
 	Geo.collider(self, Vector3(0.44, 1.2, 1.7), Vector3(0, 0.72, 0))
 
 
+## Schutzblech als Bogen um die Nabe; 0 Grad ist oben, positiv geht es nach hinten hinunter.
+func _mudguard(geo: Geo, mat: Material, hub: Vector3, from: int, to: int) -> void:
+	for degrees in range(from, to + 1, 7):
+		var angle := deg_to_rad(degrees)
+		geo.box(mat, Vector3(0.056, 0.004, 0.048), hub + Vector3(0, cos(angle), sin(angle)) * 0.362, Vector3(degrees, 0, 0))
+	var end := deg_to_rad(to - 15)
+	for side: float in [-0.028, 0.028]:
+		geo.rod(Geo.material(Color(0.75, 0.76, 0.78), 0.2, 0.9), 0.0025, hub + Vector3(side * 1.5, 0, 0), hub + Vector3(side, cos(end) * 0.362, sin(end) * 0.362), 6)
+
+
 func _spoked_wheel(parent: Node3D, at: Vector3) -> Node3D:
 	var node := Node3D.new()
 	node.position = at
@@ -105,6 +154,9 @@ func _spoked_wheel(parent: Node3D, at: Vector3) -> Node3D:
 	for i in 9:
 		var spoke := Vector3(0, cos(i * PI / 9), sin(i * PI / 9)) * (WHEEL_RADIUS - 0.045)
 		geo.rod(chrome, 0.0025, -spoke, spoke)
+	# Speichenreflektoren
+	for side: float in [-1.0, 1.0]:
+		geo.box(Geo.material(Color(1.0, 0.45, 0.05), 0.25, 0.0, 0.4), Vector3(0.012, 0.03, 0.08), Vector3(0, side * 0.21, 0), Vector3.ZERO, 0.005)
 	geo.instance(node)
 	return node
 
@@ -119,6 +171,8 @@ func _animate(delta: float) -> void:
 	# Schräglage wie in echt: tan(Winkel) = v² / (r·g); abgestellt lehnt es auf dem Ständer.
 	# Bei großem Lenkeinschlag beugt sich der Fahrer vor, damit beide Hände am Griff bleiben.
 	lean = 0.45 + 0.4 * absf(steer) / max_steer
-	var tilt := atan(speed * speed * tan(steer) / wheelbase / 9.8) if driver else -0.09
+	eye_reach = 0.45 * sin(lean)
+	var tilt := atan(speed * speed * tan(steer) / wheelbase / 9.8) if driver else 0.09
+	_stand.rotation.x = lerpf(_stand.rotation.x, deg_to_rad(-85.0) if driver else 0.0, 1.0 - exp(-10.0 * delta))
 	_lean = lerpf(_lean, tilt, 1.0 - exp(-9.0 * delta))
 	body.rotation.z = _lean

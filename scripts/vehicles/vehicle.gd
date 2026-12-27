@@ -25,6 +25,8 @@ var steer_speed := deg_to_rad(110.0)
 var grip := 3.2
 var seat := Vector3.ZERO
 var eye_height := 1.65
+## So weit liegen die Augen vor dem Sitz, wenn sich der Fahrer vorbeugt.
+var eye_reach := 0.0
 ## Hüfte des Fahrers im Raum von body; INF = er steht.
 var hip := Vector3.INF
 var lean := 0.0

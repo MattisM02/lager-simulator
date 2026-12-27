@@ -20,6 +20,7 @@ var vehicle: Vehicle
 var carried: Array[StringName] = []
 
 var _eye := EYE_HEIGHT
+var _reach := 0.0
 var _carry_nodes: Array[MeshInstance3D] = []
 
 # Der Kamerakopf ist top_level und dreht sich ohne Physik-Interpolation: Umsehen reagiert
@@ -66,10 +67,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_eye = lerpf(_eye, vehicle.eye_height if vehicle else EYE_HEIGHT, 1.0 - exp(-9.0 * delta))
+	_reach = lerpf(_reach, vehicle.eye_reach if vehicle else 0.0, 1.0 - exp(-9.0 * delta))
 	var exclude: Array[RID] = [get_rid()]
 	if vehicle:
 		exclude.append(vehicle.get_rid())
-	rig.follow(get_global_transform_interpolated().origin + Vector3.UP * _eye, vehicle, exclude, delta)
+	var here := get_global_transform_interpolated()
+	rig.follow(here.origin + Vector3.UP * _eye - here.basis.z * _reach, vehicle, exclude, delta)
 
 
 func _physics_process(delta: float) -> void:

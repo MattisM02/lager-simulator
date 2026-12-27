@@ -108,7 +108,7 @@ func _grab(skeleton: Skeleton3D, side: String, point: Vector3, weight: float) ->
 	var along := ((index + little) / 2 - rest.origin).normalized()
 	var spread := little - index
 	spread = (spread - along * spread.dot(along)).normalized()
-	var across := palm.cross(fingers) * outward
+	var across := fingers.cross(palm) * outward
 	var from := Basis(along, spread, along.cross(spread))
 	var to := Basis(fingers, across, fingers.cross(across))
 	pose = skeleton.get_bone_global_pose(hand)
