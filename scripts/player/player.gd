@@ -3,6 +3,9 @@ extends CharacterBody3D
 ## Spielfigur: gehen, umsehen, Kisten tragen, in Fahrzeuge steigen.
 ## Esc gibt die Maus frei, ein Linksklick fängt sie wieder.
 
+## Eine Kiste wurde von Hand auf diese Palette gestellt.
+signal packed(pallet: Pallet)
+
 const WALK_SPEED := 4.5
 const ACCELERATION := 35.0
 const AIR_ACCELERATION := 8.0
@@ -35,6 +38,9 @@ var _eye := EYE_HEIGHT
 var _reach := 0.0
 var _stride := 0.0
 var _carry_nodes: Array[MeshInstance3D] = []
+## Woher die oberste Kiste gerade in die Hände wandert und wie weit sie ist (1 = da).
+var _grab_from := Transform3D.IDENTITY
+var _grab := 1.0
 
 # Der Kamerakopf ist top_level und dreht sich ohne Physik-Interpolation: Umsehen reagiert
 # sofort, die Position folgt trotzdem weich zwischen zwei Physik-Schritten.
@@ -135,7 +141,11 @@ func _physics_process(delta: float) -> void:
 	for i in _carry_nodes.size():
 		_carry_nodes[i].position = Vector3(0, 0.95 + i * Goods.CRATE_SIZE.y, 0) \
 				+ Vector3(0, 0, -0.52).rotated(Vector3.UP, _avatar.rotation.y)
-		_carry_nodes[i].rotation.y = _avatar.rotation.y + PI / 2
+		_carry_nodes[i].rotation = Vector3(0, _avatar.rotation.y + PI / 2, 0)
+	if _grab < 1.0 and not _carry_nodes.is_empty():
+		_grab = minf(_grab + delta / 0.2, 1.0)
+		var node := _carry_nodes[-1]
+		node.transform = (global_transform.affine_inverse() * _grab_from).interpolate_with(node.transform, smoothstep(0.0, 1.0, _grab))
 
 
 ## Steuert die Figur gerade (und nicht die Planung)?
@@ -192,8 +202,13 @@ func interact() -> void:
 		var puts := _should_put(pallet)
 		Noises.play(get_parent(), &"crate", pallet.global_position + Vector3.UP * 0.6, -5.0, 0.85 if puts else 1.1)
 		if puts:
-			pallet.add_crate(carried.pop_back())
+			var from := _carry_nodes[-1].global_transform
+			if pallet.add_crate(carried.pop_back()):
+				pallet.fly_in(from)
+				packed.emit(pallet)
 		else:
+			_grab_from = pallet.top_place()
+			_grab = 0.0
 			carried.append(pallet.take_crate())
 		_show_carried()
 

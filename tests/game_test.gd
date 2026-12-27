@@ -747,6 +747,37 @@ func test_vehicle_look_back_passes_the_collar() -> void:
 		vehicle.position.y = 50.0
 
 
+func test_pallet_draws_the_flying_crate_and_counts() -> void:
+	await _start()
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 2}
+	order.lane = 1
+	_game.orders.assign([order])
+	var jack := _vehicle("BT")
+	_put(jack, Vector3(-3, 0, 4.5), 0.0)
+	var pallet := Pallet.create(&"gurken", 0)
+	_game.add_child(pallet)
+	jack.grab(pallet)
+	await physics_frames(3)
+	var texts: Array[String] = []
+	for good: StringName in [&"aepfel", &"gurken", &"aepfel"]:
+		_player.carry([good])
+		await _look_at_from(pallet, Vector3(1.3, 0, 0))
+		var before := pallet.crates.size()
+		_player.interact()
+		check(pallet.crates.size() == before + 1, "Kiste nicht abgestellt")
+		texts.append(_game._packed_text.text)
+		check(pallet._flight.is_running(), "Kiste springt, statt zu fliegen")
+		await physics_frames(40)
+		check(not pallet._flight.is_running(), "Kiste landet nicht")
+		if good == &"gurken":
+			_player.interact()
+			check(_player.carried == [&"gurken"], "falsche Kiste nicht zurückgenommen")
+			await physics_frames(30)
+			check(_player._carry_nodes[0].position.distance_to(Vector3(0, 0.95, 0)) < 0.6, "Kiste bleibt unterwegs hängen")
+	check(", ".join(texts) == "1/2 Äpfel, Gurken: nicht bestellt, Komplett! Ab zu WA 2", "Packstand: %s" % ", ".join(texts))
+
+
 func test_pallet_draws_every_crate() -> void:
 	await _start()
 	var pallet := Pallet.create(&"aepfel", 5)

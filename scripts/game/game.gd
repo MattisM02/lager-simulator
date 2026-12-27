@@ -57,6 +57,7 @@ var _watched_time := 0.0
 
 @onready var hall: Hall = $Warehouse
 @onready var player: Player = $Player
+var _packed_text: Label3D
 
 
 func _ready() -> void:
@@ -76,6 +77,7 @@ func _ready() -> void:
 	_apply_upgrades()
 	if DisplayServer.get_name() != "headless":
 		add_child(Curtain.new())
+	player.packed.connect(_show_packed)
 	# Einmal unter dem Boden: So sind Staub und Regalteile übersetzt, bevor man sie braucht.
 	Rack.steps()
 	Dust.puff(self, Vector3(0, -30, 0), Vector2.ONE)
@@ -615,8 +617,39 @@ func _truck_at(lane: int) -> Truck:
 
 ## Einnahmen und Ausgaben steigen dort auf, wo sie entstehen. In der Planung größer, sie ist weit weg.
 func show_amount(amount: int, at: Vector3) -> void:
-	var label := Geo.sign_text(self, "%s%d €" % ["+" if amount > 0 else "−", absi(amount)], at + Vector3.UP * 2.0,
+	_rise_text("%s%d €" % ["+" if amount > 0 else "−", absi(amount)], at + Vector3.UP * 2.0,
 			0.9 if player.rig.is_plan() else 0.55, Color(1.0, 0.8, 0.25) if amount > 0 else Color(1.0, 0.45, 0.35))
+
+
+## Nach jeder Kiste zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
+func _show_packed(pallet: Pallet) -> void:
+	var work := Guide.own_work(self)
+	if work.is_empty() or work.pallet != pallet:
+		return
+	var order: Order = work.order
+	var good: StringName = pallet.crates.back()
+	var have: int = pallet.contents()[good]
+	var wanted: int = order.lines.get(good, 0)
+	var text := "%d/%d %s" % [have, wanted, Goods.title(good)]
+	var color := Color(0.98, 0.98, 0.95)
+	if order.matches(pallet):
+		text = "Komplett! Ab zu WA %d" % (order.lane + 1)
+		color = Color(0.45, 0.95, 0.55)
+	elif wanted == 0:
+		text = "%s: nicht bestellt" % Goods.title(good)
+		color = Color(1.0, 0.45, 0.35)
+	elif have > wanted:
+		text += " zu viel"
+		color = Color(1.0, 0.45, 0.35)
+	elif have == wanted:
+		color = Color(0.45, 0.95, 0.55)
+	if is_instance_valid(_packed_text):
+		_packed_text.queue_free()
+	_packed_text = _rise_text(text, pallet.global_position + Vector3.UP * (pallet.height() + 0.3), 0.14, color, 0.35)
+
+
+func _rise_text(text: String, at: Vector3, size: float, color: Color, rise := 1.6) -> Label3D:
+	var label := Geo.sign_text(self, text, at, size, color)
 	label.name = "Reward"
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
@@ -626,9 +659,10 @@ func show_amount(amount: int, at: Vector3) -> void:
 	label.outline_render_priority = 4
 	label.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var tween := label.create_tween().set_parallel()
-	tween.tween_property(label, "position:y", at.y + 3.6, 2.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tween.tween_property(label, "position:y", at.y + rise, 2.4).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tween.tween_property(label, "transparency", 1.0, 0.8).set_delay(1.6)
 	tween.chain().tween_callback(label.queue_free)
+	return label
 
 
 func to_save() -> Dictionary:

@@ -36,6 +36,9 @@ var _slip: MeshInstance3D
 var _variant := 0
 
 
+var _flight: Tween
+
+
 func _init() -> void:
 	collision_layer = Layers.GOODS
 	collision_mask = 0
@@ -206,6 +209,28 @@ func add_crate(good: StringName) -> bool:
 	return true
 
 
+## Wo die oberste Kiste steht, in der Welt.
+func top_place() -> Transform3D:
+	return global_transform * (crate_place(_variant, maxi(crates.size() - 1, 0))[0] as Transform3D)
+
+
+## Die eben abgestellte Kiste fliegt im Bogen von from (in der Welt) an ihren Platz.
+func fly_in(from: Transform3D) -> void:
+	const TIME := 0.24
+	var nodes: Array = _crate_nodes[crates.back()]
+	var last: int = (nodes[0] as MultiMeshInstance3D).multimesh.visible_instance_count - 1
+	var start := global_transform.affine_inverse() * from
+	var goal: Transform3D = crate_place(_variant, crates.size() - 1)[0]
+	_flight = create_tween()
+	_flight.tween_method(func(way: float) -> void:
+		var at := start.interpolate_with(goal, way)
+		at.origin.y += sin(way * PI) * 0.18
+		for node: MultiMeshInstance3D in nodes:
+			node.multimesh.set_instance_transform(last, at)
+			node.multimesh.reset_instances_physics_interpolation(), 0.0, 1.0, TIME) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
 ## Nimmt die oberste Kiste; leerer Name, wenn keine da ist.
 func take_crate() -> StringName:
 	if crates.is_empty():
@@ -263,6 +288,8 @@ func set_carried(carried: bool) -> void:
 func _refresh() -> void:
 	if not is_node_ready() and _shape == null:
 		return
+	if _flight:
+		_flight.kill()
 	# Nah: alle gleichen Kisten in einem Zeichenaufruf. In verdeckten sieht man die Ware nicht.
 	var places := {}
 	for i in crates.size():

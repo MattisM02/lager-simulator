@@ -30,8 +30,8 @@ static func puff(parent: Node, at: Vector3, size: Vector2, turn := 0.0) -> void:
 	grow.add_point(Vector2(1, 1))
 	cloud.scale_amount_curve = grow
 	var fade := Gradient.new()
-	fade.set_color(0, Color(0.72, 0.69, 0.64, 0.34))
-	fade.set_color(1, Color(0.72, 0.69, 0.64, 0.0))
+	fade.set_color(0, Color(0.7, 0.68, 0.65, 0.6))
+	fade.set_color(1, Color(0.7, 0.68, 0.65, 0.0))
 	cloud.color_ramp = fade
 	cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cloud.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -44,21 +44,29 @@ static func puff(parent: Node, at: Vector3, size: Vector2, turn := 0.0) -> void:
 
 static func _quad() -> QuadMesh:
 	if _mesh == null:
-		var soft := GradientTexture2D.new()
-		soft.width = 64
-		soft.height = 64
-		soft.fill = GradientTexture2D.FILL_RADIAL
-		soft.fill_from = Vector2(0.5, 0.5)
-		soft.fill_to = Vector2(1.0, 0.5)
-		soft.gradient = Gradient.new()
-		soft.gradient.set_color(0, Color.WHITE)
-		soft.gradient.set_color(1, Color(1, 1, 1, 0))
 		var look := StandardMaterial3D.new()
-		look.albedo_texture = soft
+		look.albedo_texture = _soft_cloud()
 		look.vertex_color_use_as_albedo = true
 		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		look.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+		# Ohne Licht: Die Abendsonne schiene sonst durch die Hallenwand auf den Staub.
+		look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		look.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 		_mesh = QuadMesh.new()
 		_mesh.material = look
 	return _mesh
+
+
+## Weicher Fleck mit zerfransten Rändern, damit man keine einzelnen Kugeln sieht.
+static func _soft_cloud() -> ImageTexture:
+	const SIZE := 64
+	var noise := FastNoiseLite.new()
+	noise.seed = 3
+	noise.frequency = 0.045
+	var image := Image.create(SIZE, SIZE, true, Image.FORMAT_RGBA8)
+	for y in SIZE:
+		for x in SIZE:
+			var out := Vector2(x + 0.5, y + 0.5).distance_to(Vector2.ONE * SIZE / 2.0) / (SIZE / 2.0)
+			var ragged := smoothstep(1.0, 0.0, out) * clampf(0.55 + noise.get_noise_2d(x, y) * 1.3, 0.0, 1.0)
+			image.set_pixel(x, y, Color(1, 1, 1, ragged))
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
