@@ -41,7 +41,7 @@ var _display_timer := 0.0
 ## Stellplatz im Wareneingang -> Ware, die dorthin unterwegs ist.
 var _reserved := {}
 ## Je Bahn die verladefertigen Paletten, die auf den Lkw warten.
-var _waiting: Array[Array] = [[], []]
+var _waiting: Array[Array] = [[], [], []]
 var _save_timer := SAVE_INTERVAL
 var _staff_time := 0.0
 ## Gelesener Spielstand, bis _ready ihn übernommen hat.
@@ -60,6 +60,7 @@ var _watched_time := 0.0
 var _packed_text: Label3D
 var _board: ScoreBoard
 var _celebrated := -10000
+var _opening := false
 @onready var _environment: Environment = ($WorldEnvironment as WorldEnvironment).environment
 @onready var _fog_begin := _environment.fog_depth_begin
 
@@ -124,6 +125,7 @@ func _enter_tree() -> void:
 	if _keeps_save():
 		_saved = read_save()
 	Rack.counter = 0
+	Hall.express = _saved.get("progress", {}).get("owned", {}).get("tor", 0) > 0
 	Site.current = _saved.get("progress", {}).get("site", 0)
 
 
@@ -359,6 +361,9 @@ func reward_for(order: Order, by_hand := false) -> int:
 func buy_upgrade(id: StringName) -> bool:
 	if not progress.is_unlocked(id) or progress.is_maxed(id):
 		return false
+	if id == &"tor" and _is_lane_blocked(Hall.EXPRESS_LANE):
+		message.emit("Vor WA 3 steht ein Regal. Erst abreißen.")
+		return false
 	if not pay(progress.price(id)):
 		return false
 	progress.add(id)
@@ -376,7 +381,29 @@ func move_on() -> bool:
 	return true
 
 
+func _is_lane_blocked(lane: int) -> bool:
+	var area := Hall.outbound_lane(lane).grow(1.4)
+	return get_tree().get_nodes_in_group("racks").any(func(rack: Rack) -> bool:
+		return area.has_point(Vector2(rack.global_position.x, rack.global_position.z)))
+
+
+## Bricht das dritte Tor in die Nordwand; sein Lkw kommt über die Landstraße.
+func _open_express_gate() -> void:
+	if Hall.express or _opening or progress.count(&"tor") == 0:
+		return
+	_opening = true
+	while hall.is_building:
+		await get_tree().process_frame
+	Hall.express = true
+	Dust.puff(self, Vector3(Hall.EXPRESS_GATE, 0, Hall.NORTH + 0.4), Vector2(3.4, 1.0))
+	await hall.rebuild(true)
+	set_quality(_quality)
+	_opening = false
+	message.emit("Express-Tor WA 3 ist offen, der Lkw ist unterwegs.")
+
+
 func _apply_upgrades() -> void:
+	_open_express_gate()
 	player.walk_factor = progress.walk_factor()
 	player.max_carried = Player.MAX_CARRIED + progress.count(&"tragen")
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
@@ -575,7 +602,7 @@ func free_inbound_slots() -> Array[int]:
 ## Steht die Palette in einer WA-Bahn, wird sie gegen die offenen Aufträge geprüft.
 func _on_pallet_dropped(pallet: Pallet) -> void:
 	var at := Vector2(pallet.global_position.x, pallet.global_position.z)
-	for lane in Hall.OUTBOUND_GATES.size():
+	for lane in Hall.outbound_gates().size():
 		if not Hall.outbound_lane(lane).has_point(at):
 			continue
 		var here := orders.filter(func(order: Order) -> bool: return order.lane == lane)
@@ -611,7 +638,7 @@ func send_off(pallet: Pallet, lane: int) -> void:
 	var top := 0.0
 	for i in range(side, line.size(), 2):
 		top += (line[i].pallet as Pallet).height()
-	var spot := Vector3(Hall.OUTBOUND_GATES[lane] + (side - 0.5) * 1.26, top, Hall.NORTH + 0.45)
+	var spot := Vector3(Hall.outbound_gates()[lane] + (side - 0.5) * 1.26, top, Hall.NORTH + 0.45)
 	var tween := pallet.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).set_trans(Tween.TRANS_SINE)
 	tween.tween_property(pallet, "global_position", Vector3(spot.x, top + 0.1, spot.z), 1.2)
 	tween.parallel().tween_property(pallet, "global_rotation", Vector3(0, PI / 2, 0), 1.2)

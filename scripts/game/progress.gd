@@ -16,6 +16,7 @@ const UPGRADES := {
 	&"personal": {"name": "Kommissionierer", "group": "Personal", "base": 900, "growth": 1.9, "max": 8, "level": 3},
 	&"einkauf": {"name": "Mengenrabatt", "group": "Geschäft", "base": 500, "growth": 1.6, "max": 10, "level": 3},
 	&"antrieb": {"name": "Stärkere Motoren", "group": "Selbst arbeiten", "base": 600, "growth": 1.8, "max": 6, "level": 4},
+	&"tor": {"name": "Express-Tor", "group": "Geschäft", "base": 2500, "growth": 1.0, "max": 1, "level": 4},
 	&"schulung": {"name": "Schulung", "group": "Personal", "base": 800, "growth": 1.65, "max": 12, "level": 4},
 	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
 	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
@@ -90,6 +91,7 @@ func effect(id: StringName, at: int) -> String:
 		&"antrieb": return "+%d %% Fahrtempo" % (at * 6)
 		&"schulung": return "%d s je Auftrag" % roundi(_work_time(at))
 		&"hydraulik": return "+%d %% Gabeltempo" % (at * 20)
+		&"tor": return "WA 3 offen, +50 % je Auftrag" if at else "zwei Ausgangstore"
 		&"einkaeufer": return "bestellt fehlende Ware" if at else "du bestellst selbst"
 	return ""
 
@@ -135,7 +137,9 @@ func work_time() -> float:
 ## Was das Personal ohne Zutun im Schnitt pro Sekunde einbringt, abzüglich Ware.
 func idle_income() -> float:
 	var rate := minf(count(&"personal") / work_time(), 1.0 / order_interval())
-	return rate * 85.0 * income_factor()
+	# Jeder dritte Auftrag geht über das Express-Tor.
+	var express := 1.0 + (Order.EXPRESS - 1.0) / 3.0 if count(&"tor") else 1.0
+	return rate * 85.0 * express * income_factor()
 
 
 func xp_needed(at := level) -> int:

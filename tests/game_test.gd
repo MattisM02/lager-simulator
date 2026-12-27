@@ -1056,9 +1056,9 @@ func test_plan_tags_fit_their_rack() -> void:
 func test_whole_upgrade_wall_fills_when_someone_looks() -> void:
 	await _start()
 	var wall: UpgradeWall = _game.get_node("UpgradeWall")
-	check(UpgradeWall.GRID.size() == Progress.UPGRADES.size(), "%d Fächer für %d Ausbauten" % [UpgradeWall.GRID.size(), Progress.UPGRADES.size()])
+	check(UpgradeWall.GRID.size() == Progress.UPGRADES.size() - 1, "%d Fächer für %d Ausbauten" % [UpgradeWall.GRID.size(), Progress.UPGRADES.size()])
 	_player.global_position = Vector3(15, 0, 5)
-	for id: StringName in Progress.UPGRADES:
+	for id: StringName in UpgradeWall.GRID:
 		var most: int = Progress.UPGRADES[id].max
 		check(UpgradeWall.GRID[id].x * UpgradeWall.GRID[id].y >= most, "%s hat zu wenig Platz" % id)
 		_game.progress.owned[id] = most
@@ -1066,7 +1066,7 @@ func test_whole_upgrade_wall_fills_when_someone_looks() -> void:
 	check(wall.shown(&"schuhe") == 0, "füllt sich, obwohl niemand hinsieht")
 	_player.global_position = Vector3(-18, 0, 6)
 	await physics_frames(60)
-	for id: StringName in Progress.UPGRADES:
+	for id: StringName in UpgradeWall.GRID:
 		check(wall.shown(id) == Progress.UPGRADES[id].max, "%s: %d im Fach" % [id, wall.shown(id)])
 		for piece: Node3D in wall._items[id]:
 			check(piece.scale.is_equal_approx(Vector3.ONE), "%s stellt sich nicht ganz auf" % id)
@@ -1174,6 +1174,51 @@ func test_building_site_shrinks_with_the_hall() -> void:
 		await hall.extend_south()
 		await physics_frames(2)
 	check(hall.find_children("*", "BuildingSite", true, false).is_empty(), "Baustelle bleibt, obwohl die Halle fertig ist")
+
+
+func test_whole_express_gate_opens_and_pays_more() -> void:
+	await _start()
+	check(Hall.outbound_gates().size() == 2 and _game.hall.trucks.size() == 4, "Express-Tor ist schon offen")
+	for i in 40:
+		check(not Order.random(i, _game.rng).is_express(), "Express-Auftrag ohne Tor")
+	_game.money = 1000000
+	_game.progress.level = 10
+	var lane := Hall.outbound_lane(Hall.EXPRESS_LANE)
+	var rack := _game.add_rack(Vector3(lane.get_center().x, 0, lane.get_center().y), 0.0)
+	check(not _game.buy_upgrade(&"tor"), "Tor öffnet sich hinter einem Regal")
+	rack.free()
+	check(_game.buy_upgrade(&"tor"), "Tor lässt sich nicht kaufen")
+	await physics_frames(60)
+	check(Hall.outbound_gates().size() == 3 and _game.hall.trucks.size() == 5, "Tor oder Lkw fehlt")
+	var truck := _game._truck_at(Hall.EXPRESS_LANE)
+	check(not truck.is_docked(), "Lkw steht sofort am Tor")
+	Engine.time_scale = 6.0
+	for i in 40:
+		await physics_frames(30)
+		if truck.is_docked():
+			break
+	Engine.time_scale = 1.0
+	check(truck.is_docked() and absf(truck.global_position.x - Hall.EXPRESS_GATE) < 0.01, "Lkw kommt nicht am Express-Tor an")
+	var order := Order.new()
+	while not order.is_express():
+		order = Order.random(1, _game.rng)
+	var plain := 0
+	for good: StringName in order.lines:
+		plain += order.lines[good] * int(Goods.CATALOG[good].sell)
+	check(order.reward == roundi((plain + 60 + 25 * order.lines.size()) * 1.5), "Express zahlt %d" % order.reward)
+	# Von Hand verladen
+	_game.orders.assign([order])
+	var goods: Array[StringName] = []
+	for good: StringName in order.lines:
+		for i in order.lines[good]:
+			goods.append(good)
+	var pallet := Pallet.new()
+	_game.add_child(pallet)
+	for good in goods:
+		pallet.add_crate(good)
+	pallet.global_position = Vector3(lane.get_center().x, 0, lane.get_center().y)
+	_game._on_pallet_dropped(pallet)
+	check(_game.orders.is_empty() and truck.loads == 1, "Auftrag am Express-Tor wird nicht verladen")
 
 
 func test_plan_vehicle_comes_in_a_crate() -> void:

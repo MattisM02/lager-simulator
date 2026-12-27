@@ -2,6 +2,9 @@ class_name Order
 extends RefCounted
 ## Kundenauftrag: bestimmte Kisten auf einer Palette in die richtige WA-Bahn.
 
+## So viel mehr zahlt der Kunde am Express-Tor.
+const EXPRESS := 1.5
+
 var number := 0
 var lines := {}
 ## Index der Warenausgangs-Bahn.
@@ -17,7 +20,7 @@ var helper := -1
 static func random(order_number: int, rng: RandomNumberGenerator) -> Order:
 	var order := Order.new()
 	order.number = order_number
-	order.lane = rng.randi_range(0, Hall.OUTBOUND_GATES.size() - 1)
+	order.lane = rng.randi_range(0, Hall.outbound_gates().size() - 1)
 	var goods := Goods.CATALOG.keys()
 	# Aufträge werden mit der Zeit größer.
 	var kinds := rng.randi_range(1, clampi(1 + order_number / 3, 2, goods.size()))
@@ -27,7 +30,13 @@ static func random(order_number: int, rng: RandomNumberGenerator) -> Order:
 		order.lines[good] = amount
 		order.reward += amount * int(Goods.CATALOG[good].sell)
 	order.reward += 60 + 25 * kinds
+	if order.is_express():
+		order.reward = roundi(order.reward * EXPRESS)
 	return order
+
+
+func is_express() -> bool:
+	return lane == Hall.EXPRESS_LANE
 
 
 func crates() -> int:

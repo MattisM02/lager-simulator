@@ -64,7 +64,8 @@ class Card extends PanelContainer:
 			add_theme_stylebox_override("panel", Ui.glass(10, Color(Ui.ACCENT, 0.7)) if mine else Ui.glass(10))
 		number = order.number
 		_number.text = "#%d" % order.number
-		_lane.text = "WA %d" % (order.lane + 1)
+		_lane.text = "WA 3 EXPRESS" if order.is_express() else "WA %d" % (order.lane + 1)
+		_lane.add_theme_color_override("font_color", Ui.ACCENT if order.is_express() else Ui.TEXT)
 		_payout.text = "+" + Ui.euro(payout)
 		var goods := order.lines.keys()
 		for i in _cells.size():

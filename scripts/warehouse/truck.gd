@@ -8,6 +8,7 @@ const LIVERY := [
 	["FRUCHTEXPRESS", "FX·P 2207", Color(0.75, 0.1, 0.06)],
 	["AGRARLINIE", "AL·T 418", Color(0.8, 0.8, 0.79)],
 	["GRÜNTAL", "GT·K 93", Color(0.07, 0.34, 0.19)],
+	["BLITZ-EXPRESS", "BX·E 300", Color(0.95, 0.62, 0.02)],
 ]
 ## So viele Aufträge passen hinein.
 const CAPACITY := 6
@@ -116,6 +117,12 @@ func _add_axle(parent: Node3D, wheels: Geo, at: Vector3) -> Node3D:
 	wheels.instance(axle, "Wheels", true).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_axles.append(axle)
 	return axle
+
+
+## Kommt zum ersten Mal: von der Landstraße her statt schon am Tor zu stehen.
+func come_in() -> void:
+	state = State.LEAVING
+	_arrive()
 
 
 func is_docked() -> bool:

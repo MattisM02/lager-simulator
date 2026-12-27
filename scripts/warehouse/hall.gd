@@ -17,6 +17,9 @@ const DRIVE_GATE_WIDTH := 5.0
 ## Mitte der Tore in der Nordwand: Wareneingang links, Warenausgang rechts.
 const INBOUND_GATES: Array[float] = [-18.0, -12.0]
 const OUTBOUND_GATES: Array[float] = [12.0, 18.0]
+## Drittes Ausgangstor, neben dem Fahrtor. Erst da, wenn es gekauft ist.
+const EXPRESS_GATE := 6.0
+const EXPRESS_LANE := 2
 const DOCK_WIDTH := 3.0
 ## Bodenflächen (x/z), auf denen nicht gebaut werden darf.
 const INBOUND_AREA := Rect2(-21.0, -17.2, 12.0, 6.0)
@@ -28,6 +31,7 @@ const EMPTY_STACK := Vector3(6.5, 0, -9.0)
 
 var south := 12.0
 ## Je Tor ein Lkw: erst Wareneingang, dann Warenausgang.
+static var express := false
 static var _solar: StandardMaterial3D
 var trucks: Array[Truck] = []
 
@@ -70,8 +74,15 @@ func extend_south(rise := false) -> void:
 		Dust.puff(self, Vector3(0, 0, before), Vector2(EAST - WEST, 1.0))
 
 
+static func outbound_gates() -> Array[float]:
+	var result := OUTBOUND_GATES.duplicate()
+	if express:
+		result.append(EXPRESS_GATE)
+	return result
+
+
 static func outbound_lane(index: int) -> Rect2:
-	return Rect2(OUTBOUND_GATES[index] - 1.5, -17.2, 3.0, 6.4)
+	return Rect2((OUTBOUND_GATES + [EXPRESS_GATE])[index] - 1.5, -17.2, 3.0, 6.4)
 
 
 static func inbound_slot(index: int) -> Vector3:
@@ -133,12 +144,15 @@ func rebuild(spread := false, rise := false) -> void:
 		await _rise(old)
 	if old:
 		old.queue_free()
-	if trucks.is_empty():
-		# Sie bleiben beim Ausbau der Halle stehen, sonst verschwände einer mitten in der Fahrt.
-		for x: float in INBOUND_GATES + OUTBOUND_GATES:
-			var truck := Truck.new(trucks.size(), x)
-			add_child(truck)
-			trucks.append(truck)
+	# Sie bleiben beim Ausbau der Halle stehen, sonst verschwände einer mitten in der Fahrt.
+	var gates := INBOUND_GATES + outbound_gates()
+	var started := not trucks.is_empty()
+	while trucks.size() < gates.size():
+		var truck := Truck.new(trucks.size(), gates[trucks.size()])
+		add_child(truck)
+		trucks.append(truck)
+		if started:
+			truck.come_in()
 	_shown_fading = _fading
 	_warm_up = 30
 	is_building = false
@@ -225,7 +239,7 @@ func _build_floor() -> void:
 		_line(lines, yellow, Vector2(-21 + column * 2, -17.2), Vector2(-21 + column * 2, -11.2))
 	for z: float in [-17.2, -14.2, -11.2]:
 		_line(lines, yellow, Vector2(-21, z), Vector2(-9, z))
-	for index in OUTBOUND_GATES.size():
+	for index in outbound_gates().size():
 		var lane := outbound_lane(index)
 		_line(lines, yellow, lane.position, Vector2(lane.position.x, lane.end.y))
 		_line(lines, yellow, Vector2(lane.end.x, lane.position.y), lane.end)
@@ -238,7 +252,7 @@ func _build_floor() -> void:
 		_line(lines, yellow, stack + Vector2(side, -0.9), stack + Vector2(side, 0.9))
 		_line(lines, yellow, stack + Vector2(-0.8, side * 1.125), stack + Vector2(0.8, side * 1.125))
 	# Farbfelder hinter der dunklen Bodenschrift
-	for x: float in INBOUND_GATES + OUTBOUND_GATES:
+	for x: float in INBOUND_GATES + outbound_gates():
 		lines.box(yellow, Vector3(2.5, 0.008, 1.0), Vector3(x, 0.003, -10.45))
 	lines.box(yellow, Vector3(1.68, 0.008, 0.34), EMPTY_STACK + Vector3(0, 0.003, 1.36))
 	# Pfeile auf dem Fahrweg: rechts fahren
@@ -322,7 +336,7 @@ func _build_walls() -> void:
 	high.box(panel, Vector3(width, HEIGHT - CUT, 0.3), Vector3(0, (HEIGHT + CUT) / 2, south + 0.15))
 	# Nordwand: Stücke zwischen den Öffnungen, darüber Stürze
 	var openings: Array[Vector2] = [Vector2(-gate, gate)]
-	for x: float in INBOUND_GATES + OUTBOUND_GATES:
+	for x: float in INBOUND_GATES + outbound_gates():
 		openings.append(Vector2(x - DOCK_WIDTH / 2, x + DOCK_WIDTH / 2))
 	openings.sort()
 	var from := WEST
@@ -340,7 +354,7 @@ func _build_walls() -> void:
 	high.box(panel, Vector3(DRIVE_GATE_WIDTH, HEIGHT - 4.5, 0.3), Vector3(0, (HEIGHT + 4.5) / 2, NORTH - 0.15))
 	high.box(frame, Vector3(DRIVE_GATE_WIDTH, 0.2, 0.44), Vector3(0, 4.5, NORTH - 0.15))
 	var steel := Geo.textured("paint", Color(0.55, 0.57, 0.6), 1.2, 0.8, 0.8)
-	for x: float in INBOUND_GATES + OUTBOUND_GATES:
+	for x: float in INBOUND_GATES + outbound_gates():
 		high.box(panel, Vector3(DOCK_WIDTH, HEIGHT - 3.2, 0.3), Vector3(x, (HEIGHT + 3.2) / 2, NORTH - 0.15))
 		# Hochgefahrenes Rolltor mit Kasten und Schienen, Überladeblech, Ampel
 		high.box(door, Vector3(DOCK_WIDTH, 0.5, 0.06), Vector3(x, 3.0, NORTH + 0.05))
@@ -463,7 +477,7 @@ func _outer_skin(low: Geo, high: Geo) -> void:
 	piece.call(EAST - WEST + 0.6, Vector3(0, 0, south + GAP), 0.0, 1.0)
 	# Nordseite: zwischen den Toren bis zum Sockel, darüber nur der Sturz
 	var gates: Array[Vector3] = [Vector3(0, DRIVE_GATE_WIDTH / 2, 4.5)]
-	for x: float in INBOUND_GATES + OUTBOUND_GATES:
+	for x: float in INBOUND_GATES + outbound_gates():
 		gates.append(Vector3(x, DOCK_WIDTH / 2, 3.2))
 	gates.sort()
 	var from := WEST - 0.3
@@ -709,8 +723,8 @@ func _build_signs() -> void:
 	var names := {}
 	for i in INBOUND_GATES.size():
 		names[INBOUND_GATES[i]] = "WE %d" % (i + 1)
-	for i in OUTBOUND_GATES.size():
-		names[OUTBOUND_GATES[i]] = "WA %d" % (i + 1)
+	for i in outbound_gates().size():
+		names[outbound_gates()[i]] = "WA %d" % (i + 1)
 	for x: float in names:
 		plates.box(white, Vector3(1.5, 0.7, 0.03), Vector3(x, 4.2, -11.0))
 		for face: float in [-1.0, 1.0]:
@@ -761,7 +775,7 @@ func _build_outside() -> void:
 	for side: float in [-1.0, 1.0]:
 		geo.box(concrete, Vector3(0.2, 0.16, 40), Vector3(side * 37.1, 0.05, NORTH - 20.3))
 	var seal := Geo.material(Color(0.05, 0.05, 0.055), 0.6)
-	for x: float in INBOUND_GATES + OUTBOUND_GATES:
+	for x: float in INBOUND_GATES + outbound_gates():
 		for side: float in [-1.0, 1.0]:
 			geo.box(seal, Vector3(0.35, 3.3, 0.5), Vector3(x + side * 1.42, 1.65, NORTH - 0.39), Vector3.ZERO, 0.08)
 		geo.box(seal, Vector3(3.1, 0.4, 0.5), Vector3(x, 3.1, NORTH - 0.39), Vector3.ZERO, 0.08)
@@ -787,7 +801,7 @@ func _build_outside() -> void:
 	for i in 4:
 		_model("street_lamp_01", Vector3(-30 + i * 20.0, 0, NORTH - 39.6), 0.0, 1.7)
 	for i in 4:
-		_model("concrete_road_barrier", Vector3(-5.4 + (i % 2) * 10.8, 0, NORTH - 3.0 - (i / 2) * 1.8), 90.0)
+		_model("concrete_road_barrier", Vector3([-5.4, 3.7 if express else 5.4][i % 2], 0, NORTH - 3.0 - (i / 2) * 1.8), 90.0)
 	fence.instance(_content, "Fence")
 
 
@@ -801,7 +815,7 @@ func _build_front_signs() -> void:
 	geo.box(blue, Vector3(8.4, 1.5, 0.12), Vector3(0, 5.75, wall), Vector3.ZERO, 0.03)
 	_fade(Geo.sign_text(_content, "NORDHUB", Vector3(0, 5.75, wall - 0.075), 1.25, Color.WHITE, 180.0))
 	var number := 1
-	for x: float in INBOUND_GATES + OUTBOUND_GATES:
+	for x: float in INBOUND_GATES + outbound_gates():
 		geo.box(blue, Vector3(1.0, 1.0, 0.08), Vector3(x, 4.35, wall), Vector3.ZERO, 0.02)
 		_fade(Geo.sign_text(_content, str(number), Vector3(x, 4.35, wall - 0.055), 0.85, Color.WHITE, 180.0))
 		for side: float in [-1.0, 1.0]:
@@ -1163,7 +1177,7 @@ func _build_fixed_props() -> void:
 	_body(Vector3(1.4, 1.1, 4.2), Vector3(-23.2, 0.55, -5.4))
 	for side: float in [-1.0, 1.0]:
 		_fade_model(_model("security_camera_01", Vector3(side * 7.7, 4.6, NORTH + 9.0), side * -90.0, 1.4))
-	_fade_model(_model("wall_clock", Vector3(5.0, 3.6, NORTH + 0.05), 0.0, 1.8))
+	_fade_model(_model("wall_clock", Vector3(9.1, 3.6, NORTH + 0.05), 0.0, 1.8))
 	geo.instance(_content, "FixedProps")
 	_fade(_indoor(high.instance(_content, "FixedPropsHigh")))
 

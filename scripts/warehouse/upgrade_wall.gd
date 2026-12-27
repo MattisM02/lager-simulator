@@ -11,6 +11,7 @@ const BOTTOM := 0.35
 const WIDTH := CELL.x * COLUMNS
 const NEAR := 11.0
 ## Je Ausbau: Plätze nebeneinander und übereinander.
+## Das Express-Tor fehlt hier: Es ist selbst in der Halle zu sehen.
 const GRID := {
 	&"vertraege": Vector2i(10, 3), &"schuhe": Vector2i(4, 2), &"tragen": Vector2i(3, 1), &"auftraege": Vector2i(5, 2),
 	&"personal": Vector2i(4, 2), &"einkauf": Vector2i(5, 2), &"antrieb": Vector2i(3, 2), &"schulung": Vector2i(6, 2),
