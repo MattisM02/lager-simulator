@@ -681,6 +681,10 @@ func _build_front_signs() -> void:
 ## Offener Auflieger am Tor mit Zugmaschine davor. Hinten sieht man in den Laderaum.
 func _truck(geo: Geo, x: float, color: Color) -> void:
 	var tarp := Geo.material(color, 0.42)
+	var side_tarp := ShaderMaterial.new()
+	side_tarp.shader = load("res://assets/shaders/tarp.gdshader")
+	side_tarp.set_shader_parameter("color", color)
+	side_tarp.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 	var strap := Geo.material(color.darkened(0.35), 0.7)
 	var cab := Geo.material(color.lerp(Color.WHITE, 0.06), 0.24, 0.12)
 	var inside := Geo.textured("panel", Color(0.75, 0.76, 0.76), 0.6, 1.0, 0.0, true)
@@ -698,7 +702,7 @@ func _truck(geo: Geo, x: float, color: Color) -> void:
 	geo.box(wood, Vector3(2.46, 0.04, 11), Vector3(x, 0.0, middle))
 	for side: float in [-1.0, 1.0]:
 		geo.box(inside, Vector3(0.03, 2.8, 11), Vector3(x + side * 1.22, 1.4, middle))
-		_tarp(geo, tarp, Vector3(x + side * 1.4, 1.12, back), side)
+		_tarp(geo, side_tarp, Vector3(x + side * 1.4, 1.12, back), side)
 		for i in 13:
 			geo.box(strap, Vector3(0.012, 1.66, 0.035), Vector3(x + side * 1.414, 1.97, back - 0.5 - i * 0.83))
 		for i in 3:
@@ -735,6 +739,7 @@ func _tarp(geo: Geo, mat: Material, at: Vector3, side: float) -> void:
 	const STEPS := 110
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
 	var indices := PackedInt32Array()
 	for i in STEPS + 1:
 		var along := 11.0 * i / STEPS
@@ -743,6 +748,7 @@ func _tarp(geo: Geo, mat: Material, at: Vector3, side: float) -> void:
 		var slope := 0.006 * 7.57 * cos(along * 7.57) + 0.003 * 17.3 * cos(along * 17.3 + 1.0)
 		for y: float in [0.0, 1.7]:
 			points.append(Vector3(side * fold, y, -along))
+			uvs.append(Vector2(along, y))
 			normals.append(Vector3(side, 0, slope).normalized())
 		if i < STEPS:
 			var a := i * 2
@@ -752,6 +758,7 @@ func _tarp(geo: Geo, mat: Material, at: Vector3, side: float) -> void:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
 	arrays[Mesh.ARRAY_INDEX] = indices
 	geo.append(mat, arrays, Transform3D(Basis.IDENTITY, at), Basis.IDENTITY)
 
@@ -781,6 +788,7 @@ func _wheel(geo: Geo, at: Vector3, radius: float, width: float, side: float, tir
 func _trailer_details(geo: Geo, x: float, back: float, dark: Material, chrome: Material) -> void:
 	var red := Geo.material(Color(0.8, 0.03, 0.02), 0.3, 0.0, 0.5)
 	var amber := Geo.material(Color(1.0, 0.5, 0.05), 0.3, 0.0, 0.6)
+	var tape := Geo.material(Color(0.95, 0.93, 0.85), 0.25, 0.0, 0.12)
 	# Der Laderaum reicht bis zum Hallenboden. Seine untere Hälfte liegt zurückgesetzt und fast
 	# schwarz hinter Rahmen und Rädern, so wirkt der Auflieger von außen hochbeinig.
 	var shadow := Geo.material(Color(0.008, 0.008, 0.01), 1.0)
@@ -793,7 +801,13 @@ func _trailer_details(geo: Geo, x: float, back: float, dark: Material, chrome: M
 		geo.box(chrome, Vector3(0.05, 0.09, 11), Vector3(x + side * 1.405, 1.13, back - 5.5))
 		geo.box(chrome, Vector3(0.05, 0.09, 11), Vector3(x + side * 1.405, 2.82, back - 5.5))
 		for i in 13:
-			geo.box(chrome, Vector3(0.016, 0.09, 0.05), Vector3(x + side * 1.42, 1.22, back - 0.5 - i * 0.83))
+			var strap := back - 0.5 - i * 0.83
+			geo.box(chrome, Vector3(0.016, 0.09, 0.05), Vector3(x + side * 1.42, 1.22, strap))
+			# Spannverschluss mit Hebel, dazwischen die reflektierende Konturmarkierung
+			geo.box(steel, Vector3(0.024, 0.11, 0.045), Vector3(x + side * 1.424, 1.36, strap), Vector3.ZERO, 0.006)
+			geo.box(chrome, Vector3(0.01, 0.085, 0.024), Vector3(x + side * 1.44, 1.35, strap), Vector3(0, 0, side * 7), 0.003)
+			if i < 12:
+				geo.box(tape, Vector3(0.004, 0.05, 0.62), Vector3(x + side * 1.4125, 1.235, strap - 0.415))
 		for i in 5:
 			geo.box(amber, Vector3(0.02, 0.05, 0.11), Vector3(x + side * 1.412, 1.03, back - 1.2 - i * 2.2))
 		# Seitlicher Anfahrschutz zwischen Achsen und Stützen
