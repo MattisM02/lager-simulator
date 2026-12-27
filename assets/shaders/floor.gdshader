@@ -5,7 +5,7 @@ uniform sampler2D detail_diff : source_color, repeat_enable, filter_linear_mipma
 uniform sampler2D detail_nor : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D detail_arm : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D stains : repeat_enable, filter_linear_mipmap_anisotropic;
-uniform vec3 tint : source_color = vec3(0.49, 0.475, 0.445);
+uniform vec3 tint : source_color = vec3(0.5, 0.49, 0.47);
 
 varying vec3 world;
 

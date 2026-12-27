@@ -72,21 +72,22 @@ func _build() -> void:
 		_tire(Vector3(x, 0.26, axle_z), 0.26)
 		_rear.append(_tire(Vector3(x * 0.95, 0.21, axle_z + wheelbase), 0.21))
 
-	# Mast: äußerer Rahmen fest, innerer fährt halb so hoch mit.
+	# Freisichtmast: Schienen weit außen, Zylinder und Ketten dahinter.
+	# Äußerer Rahmen fest, innerer fährt halb so hoch mit.
 	var outer := Geo.new()
 	_mast = Node3D.new()
 	add_child(_mast)
 	var inner := Geo.new()
-	for x: float in [-0.33, 0.33]:
-		outer.box(steel, Vector3(0.09, 2.2, 0.12), Vector3(x, 1.18, -0.7), Vector3.ZERO, 0.01)
-		inner.box(steel, Vector3(0.06, 2.15, 0.09), Vector3(x * 0.8, 1.18, -0.72), Vector3.ZERO, 0.01)
-	outer.box(steel, Vector3(0.7, 0.08, 0.08), Vector3(0, 0.2, -0.68))
-	inner.box(steel, Vector3(0.56, 0.08, 0.06), Vector3(0, 2.2, -0.72))
+	for x: float in [-0.415, 0.415]:
+		outer.box(steel, Vector3(0.06, 2.2, 0.13), Vector3(x, 1.18, -0.7), Vector3.ZERO, 0.01)
+		inner.box(steel, Vector3(0.04, 2.15, 0.09), Vector3(x * 0.88, 1.18, -0.72), Vector3.ZERO, 0.01)
+	outer.box(steel, Vector3(0.88, 0.08, 0.08), Vector3(0, 0.2, -0.68))
+	inner.box(steel, Vector3(0.74, 0.06, 0.06), Vector3(0, 2.2, -0.72))
 	# Hubzylinder mit blanker Stange, Ketten
-	for x: float in [-0.12, 0.12]:
-		outer.cylinder(dark, 0.035, 1.5, Vector3(x, 0.95, -0.67))
-		inner.cylinder(Geo.material(Color(0.8, 0.82, 0.85), 0.12, 1.0), 0.02, 1.3, Vector3(x, 1.5, -0.67))
-		inner.box(dark, Vector3(0.03, 1.5, 0.012), Vector3(x * 0.55, 1.4, -0.76))
+	for x: float in [-0.4, 0.4]:
+		outer.cylinder(dark, 0.03, 1.5, Vector3(x, 0.95, -0.61))
+		inner.cylinder(Geo.material(Color(0.8, 0.82, 0.85), 0.12, 1.0), 0.016, 1.3, Vector3(x, 1.5, -0.61))
+		inner.box(dark, Vector3(0.022, 1.5, 0.01), Vector3(x * 0.8, 1.4, -0.76))
 	outer.instance(self, "MastOuter")
 	inner.instance(_mast)
 	var forks := Geo.new()

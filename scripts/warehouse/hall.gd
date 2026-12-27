@@ -9,7 +9,7 @@ const NORTH := -18.0
 const HEIGHT := 7.0
 const CUT := 2.4
 const EXTENSION := 10.0
-const LAMP_ENERGY := 1.7
+const LAMP_ENERGY := 2.0
 const MAX_SOUTH := 52.0
 const DRIVE_GATE_WIDTH := 5.0
 ## Mitte der Tore in der Nordwand: Wareneingang links, Warenausgang rechts.
@@ -119,6 +119,24 @@ func _build_floor() -> void:
 	for side: float in [-0.8, 0.8]:
 		_line(lines, yellow, stack + Vector2(side, -0.9), stack + Vector2(side, 0.9))
 		_line(lines, yellow, stack + Vector2(-0.8, side * 1.125), stack + Vector2(0.8, side * 1.125))
+	# Pfeile auf dem Fahrweg: rechts fahren
+	var white := yellow.duplicate() as ShaderMaterial
+	white.set_shader_parameter("color", Color(0.9, 0.9, 0.88))
+	var arrow := NORTH + 6.0
+	while arrow < south - 3.0:
+		for side: float in [-1.0, 1.0]:
+			lines.box(white, Vector3(0.14, 0.008, 1.5), Vector3(side * 1.25, 0.003, arrow))
+			for wing: float in [-1.0, 1.0]:
+				lines.box(white, Vector3(0.14, 0.008, 0.7), Vector3(side * 1.25 + wing * 0.2, 0.003, arrow - side * 0.62), Vector3(0, wing * side * 40.0, 0))
+		arrow += 12.0
+	# Grüner Fußweg neben dem Fahrweg
+	var green := yellow.duplicate() as ShaderMaterial
+	green.set_shader_parameter("color", Color(0.06, 0.4, 0.17))
+	lines.box(green, Vector3(1.1, 0.008, length - 1.5), Vector3(3.35, 0.001, middle - 0.25))
+	for x: float in [2.78, 3.92]:
+		lines.box(white, Vector3(0.08, 0.008, length - 1.5), Vector3(x, 0.003, middle - 0.25))
+	for z: float in [-12.0, 0.0, 9.0]:
+		Geo.sign_text(_content, "FUSSWEG", Vector3(3.35, 0.014, z), 0.26, Color(0.93, 0.93, 0.9)).rotation_degrees.x = -90
 	var instance := lines.instance(_content, "Lines")
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in 3:
@@ -141,12 +159,13 @@ func _build_walls() -> void:
 		_body(Vector3(part, HEIGHT, 0.3), Vector3(side * (gate + part / 2), HEIGHT / 2, NORTH - 0.15))
 	_body(Vector3(DRIVE_GATE_WIDTH, HEIGHT - 4.5, 0.3), Vector3(0, (HEIGHT + 4.5) / 2, NORTH - 0.15))
 
-	var panel := Geo.textured("panel", Color(0.88, 0.89, 0.88), 0.5, 0.8, 0.0, true)
+	var panel := Geo.textured("panel", Color(0.95, 0.955, 0.95), 0.5, 0.8, 0.0, true)
 	var plinth := Geo.textured("concrete", Color(0.42, 0.45, 0.48), 0.35, 1.0, 0.0, true)
 	var glass := Geo.material(Color(0.72, 0.86, 0.97), 0.1, 0.0, 1.1)
 	var frame := Geo.paint(Color(1.0, 0.72, 0.03))
 	var door := Geo.textured("shutter", Color(0.95, 0.97, 1.0), 0.5, 1.0, 0.1, true)
 	var dark := Geo.material(Color(0.05, 0.05, 0.06), 0.9)
+	var blue := Geo.paint(Color(0.03, 0.16, 0.42))
 	var low := Geo.new()
 	var high := Geo.new()
 	for x: float in [WEST - 0.15, EAST + 0.15]:
@@ -154,7 +173,9 @@ func _build_walls() -> void:
 		low.box(panel, Vector3(0.3, CUT - 1.0, length + 0.6), Vector3(x, (CUT + 1.0) / 2, middle))
 		high.box(panel, Vector3(0.3, HEIGHT - CUT, length + 0.6), Vector3(x, (HEIGHT + CUT) / 2, middle))
 		high.box(glass, Vector3(0.34, 1.1, length - 2), Vector3(x, 5.0, middle))
+		low.box(blue, Vector3(0.33, 0.28, length + 0.6), Vector3(x, 1.14, middle))
 	low.box(plinth, Vector3(width, 1.0, 0.34), Vector3(0, 0.5, south + 0.15))
+	low.box(blue, Vector3(width, 0.28, 0.33), Vector3(0, 1.14, south + 0.15))
 	low.box(panel, Vector3(width, CUT - 1.0, 0.3), Vector3(0, (CUT + 1.0) / 2, south + 0.15))
 	high.box(panel, Vector3(width, HEIGHT - CUT, 0.3), Vector3(0, (HEIGHT + CUT) / 2, south + 0.15))
 	# Nordwand: Stücke zwischen den Öffnungen, darüber Stürze
@@ -167,6 +188,7 @@ func _build_walls() -> void:
 		var part := opening.x - from
 		var x := from + part / 2
 		low.box(plinth, Vector3(part, 1.0, 0.34), Vector3(x, 0.5, NORTH - 0.15))
+		low.box(blue, Vector3(part, 0.28, 0.33), Vector3(x, 1.14, NORTH - 0.15))
 		low.box(panel, Vector3(part, CUT - 1.0, 0.3), Vector3(x, (CUT + 1.0) / 2, NORTH - 0.15))
 		high.box(panel, Vector3(part, HEIGHT - CUT, 0.3), Vector3(x, (HEIGHT + CUT) / 2, NORTH - 0.15))
 		from = opening.y
@@ -254,6 +276,21 @@ func _build_signs() -> void:
 		plates.rod(wire, 0.008, Vector3(x, 4.5, -11), Vector3(x, HEIGHT, -11))
 		var on_floor := Geo.sign_text(_content, names[x], Vector3(x, 0.012, -10.3), 0.8, Color(0.93, 0.7, 0.04))
 		on_floor.rotation_degrees.x = -90
+	# Bereiche an den Stützen, Hallenschild an der Südwand
+	var blue := Geo.paint(Color(0.03, 0.2, 0.52))
+	var row_z := NORTH + 9.0
+	var number := 1
+	while row_z < south - 1.0:
+		for side: float in [-1.0, 1.0]:
+			plates.box(blue, Vector3(0.85, 0.85, 0.5), Vector3(side * 8.0, 3.5, row_z), Vector3.ZERO, 0.02)
+			for face: float in [-1.0, 1.0]:
+				_fade(Geo.sign_text(_content, "%s%d" % ["A" if side < 0 else "B", number],
+						Vector3(side * 8.0, 3.5, row_z + face * 0.262), 0.52, Color.WHITE, 0.0 if face > 0 else 180.0))
+		number += 1
+		row_z += 9.0
+	plates.box(blue, Vector3(9.0, 1.7, 0.06), Vector3(-6, 4.7, south - 0.04), Vector3.ZERO, 0.02)
+	_fade(Geo.sign_text(_content, "NORDHUB", Vector3(-7.6, 4.7, south - 0.08), 0.95, Color.WHITE, 180.0))
+	_fade(Geo.sign_text(_content, "HALLE 09", Vector3(-3.4, 4.7, south - 0.08), 0.5, Color(1.0, 0.75, 0.1), 180.0))
 	# Platznummern an der Leine wie im Vorbild
 	for row in 2:
 		var z := 0.5 + row * 6.0
@@ -465,7 +502,7 @@ func _build_lights() -> void:
 			light.area_range = 11.0
 			light.area_attenuation = 1.0
 			light.light_energy = LAMP_ENERGY * rows
-			light.light_color = Color(1.0, 0.965, 0.9)
+			light.light_color = Color(1.0, 0.975, 0.935)
 			light.position = Vector3(-20.0 + i * 8.0, HEIGHT - 1.36, z + (rows - 1) * 4.0)
 			light.rotation_degrees.x = -90
 			light.shadow_enabled = true
