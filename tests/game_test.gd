@@ -533,6 +533,27 @@ func test_delivery_waits_for_the_truck() -> void:
 	check(truck.loads == 1, "Lieferung nicht gezählt")
 
 
+func test_whole_crew_has_its_own_faces() -> void:
+	await _start()
+	var heads := {}
+	check(Crew.LOOKS.size() == Crew.NAMES.size(), "%d Aussehen für %d Namen" % [Crew.LOOKS.size(), Crew.NAMES.size()])
+	for i in Crew.LOOKS.size():
+		var avatar := Avatar.new()
+		avatar.outfit = Crew.outfit(i)
+		_game.add_child(avatar)
+		heads[avatar.outfit.head] = true
+		var pieces := avatar.find_children("*", "MeshInstance3D", true, false).filter(
+				func(piece: MeshInstance3D) -> bool: return piece.skin != null)
+		check(pieces.size() == 3, "%s hat %d Teile" % [Crew.NAMES[i], pieces.size()])
+		for piece: MeshInstance3D in pieces:
+			var skeleton := piece.get_node(piece.skeleton) as Skeleton3D
+			check(skeleton != null, "%s: Teil hängt an keinem Skelett" % Crew.NAMES[i])
+			for bind in piece.skin.get_bind_count():
+				check(skeleton.find_bone(piece.skin.get_bind_name(bind)) >= 0, "%s: Knochen %s fehlt" % [Crew.NAMES[i], piece.skin.get_bind_name(bind)])
+		avatar.update(null, 1.4, true, 0.0, false)
+	check(heads.size() == Crew.NAMES.size(), "nur %d verschiedene Gesichter" % heads.size())
+
+
 func test_hud_noises_are_clean() -> void:
 	var begin := Time.get_ticks_msec()
 	for id in Noises.ALL:

@@ -3,16 +3,16 @@ extends Node3D
 ## Das Personal: teilt Aufträge zu und zeigt jede Arbeitskraft bei ihrer Arbeit.
 
 const NAMES: Array[String] = ["Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami"]
-## [Weste, Stoff, Helm, Haut, Haar, Größe]
+## [Weste, Stoff, Helm, Hautton der Hände, Größe, Körper, Kopf], in der Reihenfolge der Namen
 const LOOKS := [
-	[Color(0.72, 0.95, 0.08), Color(0.09, 0.11, 0.17), Color(0.95, 0.95, 0.92), Color(0.62, 0.47, 0.4), Color(0.4, 0.35, 0.35), 0.96],
-	[Color(1.0, 0.33, 0.05), Color(0.2, 0.21, 0.23), Color(0.98, 0.75, 0.05), Color(1.0, 1.0, 1.0), Color(1.9, 1.5, 1.0), 1.03],
-	[Color(0.72, 0.95, 0.08), Color(0.05, 0.2, 0.5), Color(0.1, 0.3, 0.75), Color(0.36, 0.25, 0.2), Color(0.25, 0.25, 0.25), 0.98],
-	[Color(1.0, 0.33, 0.05), Color(0.16, 0.26, 0.13), Color(0.95, 0.95, 0.92), Color(0.85, 0.7, 0.6), Color(0.45, 0.4, 0.4), 1.0],
-	[Color(0.72, 0.95, 0.08), Color(0.3, 0.06, 0.07), Color(0.98, 0.75, 0.05), Color(1.05, 1.0, 0.98), Color(1.6, 0.85, 0.5), 0.97],
-	[Color(1.0, 0.33, 0.05), Color(0.09, 0.11, 0.17), Color(0.75, 0.06, 0.05), Color(0.5, 0.36, 0.3), Color(0.3, 0.3, 0.3), 1.04],
-	[Color(0.72, 0.95, 0.08), Color(0.25, 0.2, 0.13), Color(0.1, 0.5, 0.2), Color(1.0, 0.95, 0.9), Color(0.9, 0.8, 0.7), 0.95],
-	[Color(1.0, 0.33, 0.05), Color(0.05, 0.2, 0.5), Color(0.1, 0.3, 0.75), Color(0.72, 0.55, 0.46), Color(0.35, 0.33, 0.33), 1.01],
+	[Color(0.72, 0.95, 0.08), Color(0.09, 0.11, 0.17), Color(0.95, 0.95, 0.92), Color(1.0, 1.0, 1.0), 1.0, "f101", "sf004"],
+	[Color(1.0, 0.33, 0.05), Color(0.2, 0.21, 0.23), Color(0.98, 0.75, 0.05), Color(1.0, 1.0, 1.0), 1.03, "m107", "m105"],
+	[Color(1.0, 0.33, 0.05), Color(0.05, 0.2, 0.5), Color(0.1, 0.3, 0.75), Color(1.0, 1.0, 1.0), 1.02, "f101", "f101"],
+	[Color(0.72, 0.95, 0.08), Color(0.16, 0.26, 0.13), Color(0.95, 0.95, 0.92), Color(1.0, 1.0, 1.0), 1.0, "m108", "m108"],
+	[Color(0.72, 0.95, 0.08), Color(0.3, 0.06, 0.07), Color(0.98, 0.75, 0.05), Color(1.0, 1.0, 1.0), 0.98, "f101", "sf003"],
+	[Color(1.0, 0.33, 0.05), Color(0.09, 0.11, 0.17), Color(0.75, 0.06, 0.05), Color(1.0, 0.95, 0.92), 0.99, "m107", "m101"],
+	[Color(1.0, 0.33, 0.05), Color(0.25, 0.2, 0.13), Color(0.1, 0.5, 0.2), Color(1.0, 1.0, 1.0), 1.01, "f101", "f170"],
+	[Color(0.72, 0.95, 0.08), Color(0.05, 0.2, 0.5), Color(0.1, 0.3, 0.75), Color(1.0, 1.0, 1.0), 1.02, "m108", "m102"],
 ]
 ## Pausenplatz an der Westwand neben der Ladestation.
 const BREAK := Vector3(-21.5, 0, -6.5)
@@ -40,10 +40,8 @@ func _process(delta: float) -> void:
 	while _members.size() < wanted:
 		var fresh := CrewMember.new()
 		fresh.nickname = NAMES[_members.size() % NAMES.size()]
-		var look: Array = LOOKS[_members.size() % LOOKS.size()]
-		fresh.outfit = {"vest": look[0], "cloth": look[1], "helmet": look[2],
-			"skin": Vector3(look[3].r, look[3].g, look[3].b), "hair": Vector3(look[4].r, look[4].g, look[4].b)}
-		fresh.scale = Vector3.ONE * look[5]
+		fresh.outfit = outfit(_members.size())
+		fresh.scale = Vector3.ONE * LOOKS[_members.size() % LOOKS.size()][4]
 		fresh.position = _break_spot(_members.size())
 		add_child(fresh)
 		_members.append(fresh)
@@ -89,6 +87,12 @@ func _close(member: CrewMember) -> void:
 	while pallet.crates.size() < member.goods.size():
 		pallet.add_crate(member.goods[pallet.crates.size()])
 	_game.send_off(pallet, member.order.lane)
+
+
+static func outfit(index: int) -> Dictionary:
+	var look: Array = LOOKS[index % LOOKS.size()]
+	return {"vest": look[0], "cloth": look[1], "helmet": look[2], "skin": Vector3(look[3].r, look[3].g, look[3].b),
+		"body": look[5], "head": look[6]}
 
 
 ## Packplatz an der Rampe, hinten am Tor beginnend. Vorn bleibt Platz für eigene Paletten.

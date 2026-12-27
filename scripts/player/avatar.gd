@@ -6,7 +6,8 @@ const FOLDER := "res://assets/characters/worker/"
 ## Ab diesem Tempo wird aus Gehen Laufen.
 const RUN_FROM := 2.4
 
-## Farben dieser Person, siehe worker.gdshader. "helmet" färbt den Helm. Leer = Original.
+## Farben dieser Person, siehe worker.gdshader. "helmet" färbt den Helm, "body" und "head" wählen
+## Teile aus parts/. Leer = die Spielfigur.
 var outfit := {}
 
 var _player: AnimationPlayer
@@ -16,25 +17,23 @@ var _carry_hands: Array[Node3D] = []
 
 
 func _ready() -> void:
-	_model = (load(FOLDER + "worker.fbx") as PackedScene).instantiate()
+	var body: String = outfit.get("body", "m107")
+	var woman := body.begins_with("f")
+	_model = (load(FOLDER + ("woman.scn" if woman else "worker.fbx")) as PackedScene).instantiate()
 	_model.rotation.y = PI
 	add_child(_model)
-	var mesh: MeshInstance3D = _model.find_children("*", "MeshInstance3D", true, false)[0]
-	for i in mesh.mesh.get_surface_count():
-		var part: String = ["body", "head", "helmet"][i]
-		var material := ShaderMaterial.new()
-		material.shader = load("res://assets/shaders/worker.gdshader")
-		material.set_shader_parameter("colors", load(FOLDER + "m107_%s_color.jpg" % part))
-		material.set_shader_parameter("bumps", load(FOLDER + "m107_%s_normal.jpg" % part))
-		material.set_shader_parameter("rough", [0.82, 0.55, 0.35][i])
-		for key: String in outfit:
-			if key != "helmet":
-				material.set_shader_parameter(key, outfit[key])
-		if part == "helmet" and outfit.has("helmet"):
-			material.set_shader_parameter("vest", outfit.helmet)
-		mesh.set_surface_override_material(i, material)
-	# Der Körper reicht mit IK weit über die Ruhepose hinaus.
-	mesh.extra_cull_margin = 1.0
+	if outfit.is_empty():
+		var mesh: MeshInstance3D = _model.find_children("*", "MeshInstance3D", true, false)[0]
+		for i in 3:
+			mesh.set_surface_override_material(i, _material("m107", ["body", "head", "helmet"][i]))
+		# Der Körper reicht mit IK weit über die Ruhepose hinaus.
+		mesh.extra_cull_margin = 1.0
+	else:
+		for old: Node in _model.find_children("*", "MeshInstance3D", true, false):
+			old.free()
+		_wear(body, "body", body)
+		_wear(outfit.head, "head", outfit.head)
+		_wear("f101" if woman else "m107", "helmet", "m107")
 	_player = _model.find_children("*", "AnimationPlayer", true, false)[0]
 	_player.add_animation_library("worker", load(FOLDER + "worker_animations.res"))
 	_rig = WorkerRig.new()
@@ -45,6 +44,32 @@ func _ready() -> void:
 		add_child(hand)
 		_carry_hands.append(hand)
 	_player.play("worker/idle")
+
+
+## Alle Teile hängen am selben Skelett, darum passt jeder Kopf auf jeden Körper derselben Größe.
+func _wear(person: String, part: String, look: String) -> void:
+	var piece := MeshInstance3D.new()
+	piece.mesh = load(FOLDER + "parts/%s_%s.res" % [person, part])
+	piece.skin = piece.mesh.get_meta("skin")
+	piece.extra_cull_margin = 1.0
+	piece.material_override = _material(look, part)
+	_model.get_node("Skeleton3D").add_child(piece)
+	piece.skeleton = NodePath("..")
+
+
+func _material(look: String, part: String) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = load("res://assets/shaders/worker.gdshader")
+	material.set_shader_parameter("colors", load(FOLDER + "%s_%s_color.jpg" % [look, part]))
+	material.set_shader_parameter("bumps", load(FOLDER + "%s_%s_normal.jpg" % [look, part]))
+	material.set_shader_parameter("rough", {"body": 0.82, "head": 0.55, "helmet": 0.35}[part])
+	if outfit.is_empty() or part == "head":
+		return material
+	material.set_shader_parameter("vest", outfit.helmet if part == "helmet" else outfit.vest)
+	material.set_shader_parameter("shell", part == "helmet")
+	material.set_shader_parameter("cloth", outfit.cloth)
+	material.set_shader_parameter("skin", outfit.skin)
+	return material
 
 
 ## look: Blickrichtung relativ zum Körper.
