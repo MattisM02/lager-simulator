@@ -224,7 +224,7 @@ func _weigh() -> void:
 			shortest = worth[card]
 			affordable = open_now
 	for card: UpgradeCard in worth:
-		card.show_worth(worth[card], card.id == _best)
+		card.show_worth(worth[card], card.id == _best, _game.progress.partner(card.id, _earning))
 
 
 ## Die Rückfrage nimmt den Platz der Karten ein; das Fenster bleibt so groß, wie es ist.

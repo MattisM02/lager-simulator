@@ -2970,6 +2970,19 @@ func test_hud_shop_marks_the_best_buy() -> void:
 		_check_fits(hud._shop)
 		hud.toggle_shop()
 		await _frames(5)
+	# Leute und Aufträge brauchen einander: Einzeln wertlos, zusammen lohnend, und die Karte sagt es.
+	progress.owned = {&"personal": 3, &"tor": 1}
+	check(progress.gain(&"personal", 0.0) < 0.001, "drei Leute haben noch Luft")
+	check(progress.partner(&"personal", 0.0) == &"auftraege" and is_finite(progress.payback(&"personal", 0.0)), "Personal ohne Partner")
+	check(progress.owned == {&"personal": 3, &"tor": 1}, "Rechnen verändert den Besitz")
+	hud.toggle_shop()
+	await _frames(20)
+	var card: UpgradeCard = hud._shop.cards().filter(func(each: UpgradeCard) -> bool: return each.id == &"personal")[0]
+	check(card._worth.text.begins_with("+ Kunden: "), "Karte: %s" % card._worth.text)
+	var wide := card._worth.get_theme_font("font").get_string_size("+ Personal: 23 Std.", HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+	check(wide <= card._worth.size.x, "Text %.0f breiter als sein Feld %.0f" % [wide, card._worth.size.x])
+	hud.toggle_shop()
+	await _frames(5)
 	# Ohne Verdienst und ohne Zugang zum Personal gibt es nichts zu empfehlen.
 	progress.owned = {}
 	progress.level = 2
@@ -3326,6 +3339,20 @@ func test_hud_tasks_follow_the_last_goal() -> void:
 	progress.tick(Progress.TASK_PATIENCE + 1.0)
 	progress.tick(0.1)
 	check(progress.goal == stuck + 1 and _game.money == money, "Aufgabe hängt fest")
+	# Auch ein festes Ziel wird zurückgestellt, zahlt aber, sobald es geschafft ist.
+	progress.goal = 3
+	progress.stats[&"best_streak"] = 0
+	progress.tick(0.1)
+	progress.tick(Progress.TASK_PATIENCE + 1.0)
+	check(progress.goal == 4 and progress._postponed == [3], "3er-Serie hält alles auf: %d %s" % [progress.goal, progress._postponed])
+	var kept := Progress.new()
+	kept.from_save(bytes_to_var(var_to_bytes(progress.to_save())))
+	check(kept._postponed == [3], "zurückgestelltes Ziel nicht gespeichert")
+	progress.stats[&"crates"] = 0
+	progress.stats[&"best_streak"] = 3
+	money = _game.money
+	progress.check_goal()
+	check(_game.money == money + 300 and progress._postponed.is_empty() and progress.goal == 4, "zurückgestelltes Ziel nicht bezahlt")
 	# Jede passt auf die Karte, auch in späten Runden.
 	progress.level = 40
 	for i in Progress.TASKS.size() * 6:

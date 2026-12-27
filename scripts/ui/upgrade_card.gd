@@ -162,10 +162,14 @@ func refresh(progress: Progress, money: int) -> void:
 			_price.text = Ui.euro(price)
 
 
+const PARTNERS := {&"auftraege": "Kunden", &"personal": "Personal", &"schulung": "Schulung"}
+
+
 ## seconds: bis der Kauf sich bezahlt gemacht hat, INF = lässt sich nicht beziffern.
-func show_worth(seconds: float, best: bool) -> void:
+## partner: der Ausbau, mit dem zusammen das gilt.
+func show_worth(seconds: float, best: bool, partner := &"") -> void:
 	var known := is_finite(seconds) and _state in [State.OPEN, State.DEAR]
-	_worth.text = "lohnt nach %s" % Ui.span(seconds) if known else ""
+	_worth.text = ("+ %s: %s" % [PARTNERS[partner], Ui.span(seconds)] if partner else "lohnt nach %s" % Ui.span(seconds)) if known else ""
 	if best == _best:
 		return
 	_best = best

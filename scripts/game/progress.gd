@@ -104,6 +104,8 @@ var streak_left := 0.0
 ## Index des laufenden Ziels.
 var goal := 0
 ## Für welchen Index der Zählerstand am Beginn der Aufgabe gemerkt ist, und dieser Stand.
+## Ziele, bei denen lange nichts voranging. Sie zählen weiter und zahlen, sobald sie geschafft sind.
+var _postponed: Array[int] = []
 var _task := -1
 var _task_from := 0
 var _task_seen := 0
@@ -222,8 +224,37 @@ func gain(id: StringName, measured: float) -> float:
 
 ## Sekunden, bis die nächste Stufe ihren Preis wieder eingespielt hat; INF ohne messbaren Gewinn.
 func payback(id: StringName, measured: float) -> float:
+	var alone := _payback_alone(id, measured)
+	var partner := partner(id, measured)
+	return _payback_with(id, partner, measured) if partner else alone
+
+
+## Leute brauchen Aufträge und Aufträge Leute: Bringt der Ausbau erst mit einem anderen zusammen
+## richtig Geld, heißt der so, sonst leer.
+func partner(id: StringName, measured: float) -> StringName:
+	var best := &""
+	var least := _payback_alone(id, measured) * 0.9
+	for other: StringName in ([&"auftraege"] if id in [&"personal", &"schulung"] else [&"personal", &"schulung"] if id == &"auftraege" else []):
+		if is_unlocked(other) and not is_maxed(other):
+			var both := _payback_with(id, other, measured)
+			if both < least:
+				least = both
+				best = other
+	return best
+
+
+func _payback_alone(id: StringName, measured: float) -> float:
 	var more := gain(id, measured)
 	return price(id) / more if more > 0.001 else INF
+
+
+func _payback_with(id: StringName, other: StringName, measured: float) -> float:
+	var more := gain(id, measured)
+	var had := owned.duplicate()
+	owned[id] = count(id) + 1
+	more += gain(other, measured)
+	owned = had
+	return (price(id) + price(other)) / more if more > 0.001 else INF
 
 
 ## Die zweite Halle hat eigenes Personal und eigene Lkw, sie verdient ohne Aufträge.
@@ -344,8 +375,6 @@ func goal_value() -> int:
 
 ## Merkt sich den Stand beim Beginn einer Aufgabe und tauscht sie aus, wenn nichts vorangeht.
 func _watch_task(delta: float) -> void:
-	if not has_task():
-		return
 	if _task != goal:
 		_task = goal
 		_task_from = stat(current_goal().stat)
@@ -357,6 +386,8 @@ func _watch_task(delta: float) -> void:
 	else:
 		_task_idle += delta
 		if _task_idle >= TASK_PATIENCE:
+			if not has_task():
+				_postponed.append(goal)
 			goal += 1
 			changed.emit()
 
@@ -377,11 +408,17 @@ func stat(id: StringName) -> int:
 ## Hakt höchstens ein Ziel ab, damit jedes einzeln gefeiert wird.
 func check_goal() -> void:
 	var now := current_goal()
-	if goal_value() < int(now.target):
+	if goal_value() >= int(now.target):
+		goal += 1
+		goal_reached.emit(now)
+		changed.emit()
 		return
-	goal += 1
-	goal_reached.emit(now)
-	changed.emit()
+	for index in _postponed:
+		if stat(GOALS[index].stat) >= int(GOALS[index].target):
+			_postponed.erase(index)
+			goal_reached.emit(GOALS[index])
+			changed.emit()
+			return
 
 
 func tier(id: StringName) -> int:
@@ -429,7 +466,7 @@ func _is_tier_due(id: StringName) -> bool:
 
 
 func to_save() -> Dictionary:
-	return {"level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "task": _task, "task_from": _task_from,
+	return {"level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
 		"site": site, "stars": stars, "site_earned": site_earned, "learned": learned.duplicate()}
 
 
@@ -437,6 +474,7 @@ func from_save(data: Dictionary) -> void:
 	level = maxi(data.get("level", 1), 1)
 	xp = data.get("xp", 0)
 	goal = data.get("goal", 0)
+	_postponed.assign(data.get("postponed", []))
 	_task = data.get("task", -1)
 	_task_from = data.get("task_from", 0)
 	_task_idle = 0.0
