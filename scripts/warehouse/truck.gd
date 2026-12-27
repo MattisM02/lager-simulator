@@ -261,6 +261,27 @@ func has_room() -> bool:
 
 ## Rollt eine Palette auf den nächsten Platz, vorn beginnend. Mit der letzten fährt der Lkw ab.
 func load_up(pallet: Pallet) -> void:
+	var spot := _take(pallet)
+	var tween := pallet.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	tween.tween_interval(0.4)
+	tween.tween_property(pallet, "position:x", spot.x, 0.7).set_trans(Tween.TRANS_SINE)
+	tween.parallel().tween_property(pallet, "rotation:y", snappedf(pallet.rotation.y, PI), 0.7).set_trans(Tween.TRANS_SINE)
+	tween.tween_property(pallet, "position:z", spot.z, 3.6).set_trans(Tween.TRANS_SINE)
+	tween.parallel().tween_property(pallet, "position:y", spot.y, 0.5)
+
+
+## Aus dem Spielstand: Die Palette steht schon an ihrem Platz.
+func stow(pallet: Pallet) -> void:
+	pallet.transform = Transform3D(Basis.IDENTITY, _take(pallet))
+
+
+## Was geladen ist, für den Spielstand.
+func freight() -> Array[Pallet]:
+	return _freight
+
+
+## Nimmt die Palette auf und nennt ihren Platz im Lkw.
+func _take(pallet: Pallet) -> Vector3:
 	var spot := Vector3((loads % 2 - 0.5) * 1.1, 0.02, -10.2 + mini(loads / 2, 6) * 1.35)
 	loads += 1
 	if loads >= CAPACITY:
@@ -268,12 +289,7 @@ func load_up(pallet: Pallet) -> void:
 		_wait = 6.0
 	pallet.reparent(self)
 	_freight.append(pallet)
-	var tween := pallet.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	tween.tween_interval(0.4)
-	tween.tween_property(pallet, "position:x", spot.x, 0.7).set_trans(Tween.TRANS_SINE)
-	tween.parallel().tween_property(pallet, "rotation:y", snappedf(pallet.rotation.y, PI), 0.7).set_trans(Tween.TRANS_SINE)
-	tween.tween_property(pallet, "position:z", spot.z, 3.6).set_trans(Tween.TRANS_SINE)
-	tween.parallel().tween_property(pallet, "position:y", spot.y, 0.5)
+	return spot
 
 
 func _physics_process(delta: float) -> void:

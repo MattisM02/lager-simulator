@@ -793,6 +793,35 @@ func test_hall_full_truck_pays_a_bonus() -> void:
 	check(_game.money == money + 100, "Prämie zweimal bezahlt")
 
 
+func test_delivery_truck_load_survives_the_save() -> void:
+	await _start()
+	for i in 4:
+		var pallet := _game._add_pallet([&"aepfel", &"gurken"], Transform3D(Basis.IDENTITY, Vector3(_game.truck_at(0).global_position.x, 0, -14)))
+		pallet.remove_from_group("pallets")
+		_game.send_off(pallet, 0)
+	_game._lane_pay[0] = 800
+	_game._lane_own[0] = true
+	# Am zweiten Tor ist der Lkw voll, eine Palette wartet schon auf den nächsten.
+	_game.truck_at(1).loads = Truck.CAPACITY
+	_game.send_off(_game._add_pallet([&"zitronen"], Transform3D(Basis.IDENTITY, Vector3(_game.truck_at(1).global_position.x, 0, -14))), 1)
+	var data: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))
+	_game.free()
+	for old in [false, true]:
+		if old:
+			data.erase("trucks")
+		_game = load("res://scenes/main.tscn").instantiate()
+		_game._saved = data
+		add_child(_game)
+		await physics_frames(5)
+		var first := _game.truck_at(0)
+		check(first.loads == (0 if old else 4) and _game._lane_pay[0] == (0 if old else 800), "Ladung nach dem Laden: %d" % first.loads)
+		if not old:
+			check(first.freight()[3].crates == [&"aepfel", &"gurken"] and first.freight()[3].position.z < -8.0, "Palette steht nicht im Lkw")
+			check(first.freight().all(func(pallet: Pallet) -> bool: return not pallet.is_in_group("pallets")), "Ladung zählt als Bestand")
+			check(_game.truck_at(1).loads == 1, "wartende Palette fehlt: %d" % _game.truck_at(1).loads)
+			_game.free()
+
+
 func test_hall_truck_leaves_full_and_comes_back() -> void:
 	await _start()
 	var truck := _game.hall.trucks[2]

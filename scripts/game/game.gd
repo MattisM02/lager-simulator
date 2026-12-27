@@ -1150,11 +1150,18 @@ func to_save() -> Dictionary:
 				vehicle.load_pallet != null and vehicle.load_pallet.fresh,
 				# Nur der große BT trägt mehr als eine.
 				vehicle.loads().slice(0, -1).map(func(pallet: Pallet) -> Array: return [pallet.crates.duplicate(), pallet.fresh])])
+	# Je Ausgang die Ladung samt angesammeltem Lohn. Ist der Lkw voll oder unterwegs, zählt,
+	# was am Tor auf den nächsten wartet.
+	var trucks := []
+	for lane in Hall.outbound_gates().size():
+		var truck := truck_at(lane)
+		var freight: Array = truck.freight() if truck.has_room() else _waiting[lane].map(func(entry: Dictionary) -> Pallet: return entry.pallet)
+		trucks.append([freight.map(func(pallet: Pallet) -> Array: return pallet.crates.duplicate()), _lane_pay[lane], _lane_own[lane]])
 	return {
 		"version": SAVE_VERSION, "time": Time.get_unix_time_from_system(), "money": money,
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
-		"pallets": pallets, "racks": racks, "vehicles": vehicles, "carried": player.carried.duplicate(), "guide": guide_on,
+		"pallets": pallets, "racks": racks, "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "guide": guide_on,
 	}
 
 
@@ -1197,6 +1204,18 @@ func from_save(data: Dictionary) -> void:
 			held.crates.assign(crates[0])
 			held.fresh = crates[1]
 			vehicle.grab(held)
+	# Ältere Spielstände kennen die Ladung noch nicht: Dort sind die Lkw leer.
+	var trucks: Array = data.get("trucks", [])
+	for lane in mini(trucks.size(), Hall.outbound_gates().size()):
+		_lane_pay[lane] = trucks[lane][1]
+		_lane_own[lane] = trucks[lane][2]
+		for crates: Array in trucks[lane][0]:
+			var pallet := _add_pallet(crates, Transform3D.IDENTITY)
+			pallet.remove_from_group("pallets")
+			pallet.set_carried(true)
+			truck_at(lane).stow(pallet)
+		if not (trucks[lane][0] as Array).is_empty():
+			_pay_full_truck(lane)
 	player.carry(data.carried)
 
 
