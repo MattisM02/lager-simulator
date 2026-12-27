@@ -17,6 +17,7 @@ var tool := &""
 var _yaw := 0.0
 var _shown_yaw := 0.0
 var _ghost := Node3D.new()
+var _patterns := Node3D.new()
 var _floor := MeshInstance3D.new()
 var _hologram := ShaderMaterial.new()
 var _marking := ShaderMaterial.new()
@@ -31,6 +32,8 @@ func _ready() -> void:
 	_ghost.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_ghost.visible = false
 	add_child(_ghost)
+	_patterns.visible = false
+	add_child(_patterns)
 	_hologram.shader = load("res://assets/shaders/hologram.gdshader")
 	_hologram.set_shader_parameter("strength", 0.42)
 	_doom.shader = _hologram.shader
@@ -67,6 +70,21 @@ func select(item: StringName) -> void:
 
 ## Die Netze eines Dings aus ITEMS ohne alles, was daran lebt: für die Bauvorschau und die Knöpfe.
 func model(item: StringName) -> Array[MeshInstance3D]:
+	# Ein Fahrzeug zu bauen dauert rund 30 ms. Das Muster bleibt unsichtbar stehen und wird kopiert.
+	var pattern := _patterns.get_node_or_null(NodePath(item))
+	if pattern == null:
+		pattern = Node3D.new()
+		pattern.name = item
+		_patterns.add_child(pattern)
+		for part in _take_apart(item):
+			pattern.add_child(part)
+	var parts: Array[MeshInstance3D] = []
+	for part: MeshInstance3D in pattern.get_children():
+		parts.append(part.duplicate())
+	return parts
+
+
+func _take_apart(item: StringName) -> Array[MeshInstance3D]:
 	var parts: Array[MeshInstance3D] = []
 	if item == &"regal":
 		parts.append(_part(Rack.model(), Transform3D.IDENTITY))
@@ -87,6 +105,27 @@ func model(item: StringName) -> Array[MeshInstance3D]:
 	_ghost.visible = shown
 	vehicle.free()
 	return parts
+
+
+## Alles, was die Planung einblendet, nebeneinander: damit es schon beim Start einmal gezeichnet wird.
+func samples() -> Node3D:
+	var result := Node3D.new()
+	var x := -4.0
+	for item: StringName in ITEMS:
+		for overlay: Material in ([_hologram, _doom] if item == &"regal" else [_hologram]):
+			var holder := Node3D.new()
+			holder.position.x = x
+			x += 2.6
+			result.add_child(holder)
+			for part in model(item):
+				part.material_overlay = overlay
+				holder.add_child(part)
+	var ground := MeshInstance3D.new()
+	ground.mesh = _floor.mesh
+	ground.material_override = _marking
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	result.add_child(ground)
+	return result
 
 
 func _part(mesh: Mesh, at: Transform3D) -> MeshInstance3D:

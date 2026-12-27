@@ -20,6 +20,8 @@ var money := START_MONEY
 var orders: Array[Order] = []
 var shipped := 0
 var rng := RandomNumberGenerator.new()
+## Hinter dem Startbild: Alles zeigen, was sonst erst in der Planung oder im Fahrzeug erscheint.
+var warm_up := false
 
 var _order_count := 0
 var _order_timer := ORDER_INTERVAL
@@ -54,6 +56,8 @@ func _ready() -> void:
 	_spawn_inbound(goods[1])
 	for i in 2:
 		_new_order()
+	if DisplayServer.get_name() != "headless":
+		add_child(Curtain.new())
 
 
 func _enter_tree() -> void:
@@ -67,9 +71,9 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	# Auf dem Weg nach oben ist das Dach ganz weg, bevor die Kamera hindurchfährt.
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, player.rig.global_position.y)
-	hall.set_open(maxf(height, smoothstep(0.03, 0.5, player.rig.lift())))
+	hall.set_open(0.5 if warm_up else maxf(height, smoothstep(0.03, 0.5, player.rig.lift())))
 	for rack: Rack in get_tree().get_nodes_in_group("racks"):
-		rack.show_tag(smoothstep(0.6, 1.0, height), player.rig.camera.global_rotation.y)
+		rack.show_tag(1.0 if warm_up else smoothstep(0.6, 1.0, height), player.rig.camera.global_rotation.y)
 	player.rig.room = hall.floor_rect()
 	_display_timer -= delta
 	if _display_timer <= 0.0:

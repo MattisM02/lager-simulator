@@ -1,0 +1,64 @@
+class_name Curtain
+extends CanvasLayer
+## Startbild. Dahinter wird alles einmal gezeichnet, was später plötzlich ins Bild kommt: Die
+## Grafikkarte übersetzt ihre Programme dann jetzt und nicht als Ruckler mitten im Spiel.
+
+const COLOR := Color(0.045, 0.06, 0.09)
+## Blickpunkte: Planung, Regalgang, Tore, Hof, Straße. [von, nach]
+const VIEWS := [
+	[Vector3(0, 30, 24), Vector3(0, 0, 0)], [Vector3(6, 1.7, 9), Vector3(-14, 1.5, 4)],
+	[Vector3(-14, 1.7, 0), Vector3(-15, 1.5, -20)], [Vector3(-4, 1.7, -40), Vector3(-12, 2, -28)],
+	[Vector3(0, 1.7, -22), Vector3(12, 2, -60)],
+]
+
+@onready var _game: Game = get_parent()
+
+
+func _ready() -> void:
+	layer = 100
+	var back := ColorRect.new()
+	back.color = COLOR
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(back)
+	var rows := VBoxContainer.new()
+	rows.alignment = BoxContainer.ALIGNMENT_CENTER
+	rows.set_anchors_preset(Control.PRESET_FULL_RECT)
+	back.add_child(rows)
+	for line in [["NORDHUB", 64, Color.WHITE], ["Das Lager wird vorbereitet …", 18, Color(0.98, 0.7, 0.1)]]:
+		var label := Label.new()
+		label.text = line[0]
+		label.add_theme_font_size_override("font_size", line[1])
+		label.add_theme_color_override("font_color", line[2])
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rows.add_child(label)
+	_warm_up(back)
+
+
+func _warm_up(back: Control) -> void:
+	var view := get_viewport()
+	# Erst das Startbild allein zeigen: Das erste Bild der Halle kann Sekunden dauern.
+	view.disable_3d = true
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	view.disable_3d = false
+	_game.warm_up = true
+	var eye := Camera3D.new()
+	_game.add_child(eye)
+	var before := view.get_camera_3d()
+	eye.make_current()
+	var samples: Node3D = (_game.get_node("Planner") as Planner).samples()
+	eye.add_child(samples)
+	samples.position = Vector3(0, -1.5, -9)
+	for spot: Array in VIEWS:
+		eye.look_at_from_position(spot[0], spot[1])
+		for i in 2:
+			await RenderingServer.frame_post_draw
+	if eye.current and is_instance_valid(before):
+		before.make_current()
+	eye.queue_free()
+	_game.warm_up = false
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	var fade := create_tween()
+	fade.tween_property(back, "modulate:a", 0.0, 0.35)
+	fade.tween_callback(queue_free)

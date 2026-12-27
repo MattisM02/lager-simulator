@@ -102,13 +102,16 @@ func _process(delta: float) -> void:
 	_toast_time -= delta
 	_toast.modulate.a = clampf(_toast_time, 0.0, 1.0)
 	_show_prompt("" if planning else player.prompt())
-	_plan.visible = planning
+	_plan.visible = planning or _game.warm_up
 	_crosshair.visible = not planning and player.vehicle == null and player.rig.zoom < CameraRig.THIRD_FAR + 0.02
 	_show_orders()
-	_gauge.show_vehicle(null if planning else player.vehicle)
+	var shown: Vehicle = null if planning else player.vehicle
+	if _game.warm_up:
+		shown = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max > 1.0).front()
+	_gauge.show_vehicle(shown)
 	_help.visible = not planning
 	_show_help(_help_lines(player.vehicle))
-	if planning:
+	if planning or _game.warm_up:
 		var stock := _game.stock()
 		for good: StringName in _goods:
 			(_goods[good] as Button).text = "%s · %d da\n20 Kisten: %d €" % [
