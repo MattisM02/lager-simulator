@@ -3054,6 +3054,47 @@ func test_hud_shop_opens_buys_and_closes() -> void:
 	check(not hud._shop.is_open, "U schließt den Laden nicht")
 
 
+func test_hud_calms_down_in_first_person() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var status := hud._status
+	var cards: Array = status._awake.keys()
+	var alphas := func() -> Array: return cards.map(func(card: Control) -> float: return card.modulate.a)
+	_game.money = 5000
+	_game.progress.goal = 5
+	_player.rig.zoom_target = 0.0
+	await _frames(60)
+	check(_player.rig.is_first_person(), "nicht in der Ich-Ansicht")
+	var spots := cards.map(func(card: Control) -> Vector2: return card.global_position)
+	status.fade(true, StatusColumn.CALM)
+	status.fade(true, 1.0)
+	check(alphas.call() == [0.0, 0.0, 0.0], "Karten bleiben stehen: %s" % [alphas.call()])
+	check(status._money.is_visible_in_tree() and status._hint.modulate.a == 1.0 and status._hint_count.text.to_int() > 0, "kein Hinweis auf den Laden")
+	check(cards.map(func(card: Control) -> Vector2: return card.global_position) == spots, "Karten verrutschen")
+	# Wer etwas leistet, sieht nur die Karte, die es betrifft.
+	_game.progress.add_xp(10)
+	status.refresh(status._hint_count.text.to_int())
+	status.fade(true, 0.5)
+	check(alphas.call() == [1.0, 0.0, 0.0], "nach XP: %s" % [alphas.call()])
+	_tap(KEY_F1)
+	status.fade(true, 0.5)
+	check(alphas.call() == [1.0, 1.0, 1.0], "F1 holt die Karten nicht zurück: %s" % [alphas.call()])
+	status.fade(true, StatusColumn.CALM)
+	status.fade(true, 1.0)
+	_player.rig.zoom_target = CameraRig.THIRD
+	await _frames(60)
+	check(alphas.call() == [1.0, 1.0, 1.0] and status._hint.modulate.a == 0.0, "dritte Person ohne Karten: %s" % [alphas.call()])
+	# Der erste Auftrag bleibt für Neue immer sichtbar.
+	_game.progress.goal = 0
+	status.fade(true, StatusColumn.CALM * 2.0)
+	status.fade(true, 1.0)
+	check(alphas.call() == [1.0, 1.0, 1.0], "Neue sehen ihr Ziel nicht")
+	_game.money = 999999999
+	hud._status.set_money(_game.money)
+	await _frames(3)
+	_check_fits(status)
+
+
 func test_hud_move_asks_before_it_happens() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")

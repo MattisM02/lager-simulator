@@ -153,6 +153,7 @@ func _input(event: InputEvent) -> void:
 		var mode := _help_mode()
 		_game.progress.learned[mode] = 0.0 if _knows_keys() else LEARN_TIME
 		_show_help(_help_lines(_game.player.vehicle))
+		_status.wake()
 	elif event.is_action_pressed("toggle_guide"):
 		_game.guide_on = not _game.guide_on
 		show_message("Wegweiser an" if _game.guide_on else "Wegweiser aus")
@@ -184,6 +185,7 @@ func _process(delta: float) -> void:
 		_shop.warm = _game.warm_up
 		_status.warm = _game.warm_up
 	_status.tick(delta, _game.money - _held)
+	_status.fade(player.rig.is_first_person() and not menu, delta)
 	_show_prompt("" if planning or menu else player.prompt())
 	_plan.visible = planning or _game.warm_up
 	_ring.visible = not planning and not menu
