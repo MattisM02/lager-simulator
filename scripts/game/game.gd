@@ -479,6 +479,12 @@ func _store(rack: Rack, index: int, good: StringName, count: int) -> void:
 
 
 func _deliver(good: StringName, slot: int) -> void:
+	var truck := hall.trucks[Hall.INBOUND_GATES.find(_inbound_gate(slot))]
+	if not truck.has_room():
+		message.emit("Der Lkw holt gerade neue Ware. %s kommen, sobald er zurück ist." % Goods.title(good))
+	while not truck.has_room():
+		await get_tree().physics_frame
+	truck.unload()
 	_roll_in(_spawn_inbound(good, slot), slot)
 	message.emit("Ware ist da: %s im Wareneingang." % Goods.title(good))
 
@@ -490,14 +496,20 @@ func _spawn_inbound(good: StringName, slot := 0) -> Pallet:
 	return pallet
 
 
+func _inbound_gate(slot: int) -> float:
+	var goal := Hall.inbound_slot(slot).x
+	var gate := Hall.INBOUND_GATES[0]
+	for x in Hall.INBOUND_GATES:
+		if absf(x - goal) < absf(gate - goal):
+			gate = x
+	return gate
+
+
 ## Rollt eine Lieferung aus dem Lkw auf ihren Platz, durch die Lücken zwischen den Stellplätzen.
 func _roll_in(pallet: Pallet, slot: int) -> void:
 	const SPEED := 2.6
 	var goal := Hall.inbound_slot(slot)
-	var gate := Hall.INBOUND_GATES[0]
-	for x in Hall.INBOUND_GATES:
-		if absf(x - goal.x) < absf(gate - goal.x):
-			gate = x
+	var gate := _inbound_gate(slot)
 	var track := gate + signf(goal.x - gate)
 	if is_equal_approx(goal.x, gate) and slot >= 6:
 		track = gate + 1.0

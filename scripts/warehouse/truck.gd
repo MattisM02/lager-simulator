@@ -14,11 +14,15 @@ const CAPACITY := 6
 const LENGTH := 16.0
 ## Zwei Punkte des Lkw laufen auf der Strecke: Achsen des Aufliegers und Lenkachse.
 const AXLES := 3.4
-const STEER := 14.4
+const STEER := 14.45
+## Hier sitzt der Auflieger auf der Zugmaschine; darum knickt der Zug.
+const HITCH := 12.15
 const SPEED := 11.0
 const REVERSE_SPEED := 2.6
 const PUSH := 2.2
 const DOCK := Hall.NORTH - 0.55
+## Auf der Ringstraße gleich vor dem Hof.
+const YARD_ENTRY := Hall.NORTH + 6.0
 
 enum State { DOCKED, LEAVING, RETURNING, REVERSING }
 
@@ -26,6 +30,11 @@ var state := State.DOCKED
 var loads := 0
 
 var _freight: Array[Pallet] = []
+var _tractor_unit := Node3D.new()
+## Alles, was rollt: Achsen und Einzelräder. Gelenkt werden nur die vorderen.
+var _axles: Array[Node3D] = []
+var _steered: Array[Node3D] = []
+var _rolled := 0.0
 var _gate := 0.0
 var _way := Curve3D.new()
 var _at := 0.0
@@ -35,39 +44,75 @@ var _wait := 0.0
 
 
 func _init(index: int, gate: float) -> void:
+	add_to_group("trucks")
 	_gate = gate
 	position = Vector3(gate, 0, DOCK)
 	var name_and_color: Array = LIVERY[index % LIVERY.size()]
 	var color: Color = name_and_color[2]
 	var light := color.get_luminance() > 0.6
 	var ink := Color(0.12, 0.2, 0.32) if light else Color(0.95, 0.95, 0.93)
+	_tractor_unit.position.z = -HITCH
+	add_child(_tractor_unit)
 	var geo := Geo.new()
 	_build_model(geo, 0.0, color)
 	geo.instance(self, "Truck", true).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Schatten werfen einfache Formen: In den Schattenkarten kostet jedes Dreieck mehrfach.
 	var shade := Geo.new()
-	_build_shade(shade, 0.0)
+	var front_shade := Geo.new()
+	_build_shade(shade, front_shade, 0.0)
+	_on_tractor(front_shade.instance(_tractor_unit, "TractorShade")).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	shade.instance(self, "TruckShade").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	for side: float in [-1.0, 1.0]:
 		Geo.sign_text(self, name_and_color[0], Vector3(side * 1.43, 1.98, -5.45), 0.95, ink, side * 90.0).shaded = true
 	# Firmenname am Hochdach (es ist um 36 Grad geneigt) und Kennzeichen
-	var roof := Geo.sign_text(self, name_and_color[0], Vector3(0, 3.31, -15.365), 0.225, ink, 180.0)
+	var roof := Geo.sign_text(_tractor_unit, name_and_color[0], Vector3(0, 3.31, -15.365), 0.225, ink, 180.0)
 	roof.rotation_degrees.x = -36.0
-	var plate := Geo.sign_text(self, name_and_color[1], Vector3(0, 0.86, -15.887), 0.1, Color(0.05, 0.05, 0.06), 180.0)
+	var plate := Geo.sign_text(_tractor_unit, name_and_color[1], Vector3(0, 0.86, -15.887), 0.1, Color(0.05, 0.05, 0.06), 180.0)
 	for text: Label3D in [roof, plate]:
+		_on_tractor(text)
 		text.shaded = true
 		text.visibility_range_end = 45.0
+	_add_body(self, Vector3(2.84, 3.9, 11.5), Vector3(0, 1.95, -5.75))
+	_add_body(_tractor_unit, Vector3(2.6, 3.9, 5.4), Vector3(0, 1.95, -14.3 + HITCH))
+
+
+func _add_body(parent: Node3D, box: Vector3, at: Vector3) -> void:
 	var body := StaticBody3D.new()
 	body.collision_layer = Layers.WORLD
 	body.collision_mask = 0
-	Geo.collider(body, Vector3(2.84, 3.9, 17), Vector3(0, 1.95, -8.45))
-	add_child(body)
+	Geo.collider(body, box, at)
+	parent.add_child(body)
+
+
+## Die Zugmaschine ist in den Maßen des ganzen Zugs gebaut, dreht sich aber um die Kupplung.
+func _on_tractor(part: Node3D) -> Node3D:
+	part.position.z += HITCH
+	return part
+
+
+## Räder drehen sich als eigene Teile; das Netz liegt um die Achsmitte.
+func _add_axle(parent: Node3D, wheels: Geo, at: Vector3) -> Node3D:
+	var axle := Node3D.new()
+	axle.position = at
+	axle.rotation_order = EULER_ORDER_YXZ
+	parent.add_child(axle)
+	wheels.instance(axle, "Wheels", true).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_axles.append(axle)
+	return axle
 
 
 func is_docked() -> bool:
 	return state == State.DOCKED
 
 
+## Eine Lieferung rollt heraus. Nach der letzten holt der Lkw neue Ware.
+func unload() -> void:
+	loads += 1
+	if loads >= CAPACITY:
+		_wait = 8.0
+
+
+## Voll beladen im Ausgang oder leer im Eingang: Dann geht hier bis zur Rückkehr nichts.
 func has_room() -> bool:
 	return is_docked() and loads < CAPACITY
 
@@ -94,7 +139,10 @@ func _physics_process(delta: float) -> void:
 		if _wait > 0.0:
 			_wait -= delta
 			if _wait <= 0.0:
-				_leave()
+				if get_tree().get_nodes_in_group("trucks").any(func(other: Truck) -> bool: return other._uses_yard(signf(_gate))):
+					_wait = 1.0
+				else:
+					_leave()
 		return
 	var left := _goal - _at
 	var top := REVERSE_SPEED if state == State.REVERSING else SPEED
@@ -105,7 +153,10 @@ func _physics_process(delta: float) -> void:
 	if _is_blocked(signf(left)):
 		wanted = 0.0
 	_speed = move_toward(_speed, wanted, delta * (PUSH if wanted > _speed else PUSH * 2.5))
+	var before := _at
 	_at = move_toward(_at, _goal, _speed * delta)
+	# Rückwärts läuft er dieselbe Strecke zurück, also drehen auch die Räder andersherum.
+	_rolled = wrapf(_rolled + (_at - before) / 0.49, -PI, PI)
 	_place()
 	if is_equal_approx(_at, _goal):
 		_arrive()
@@ -175,11 +226,16 @@ func _draw_way(corners: Array) -> void:
 
 
 func _place() -> void:
-	var rear := _way.sample_baked(_at)
-	var front := _way.sample_baked(_at + STEER - AXLES)
-	var forward := (front - rear).normalized()
-	var turned := Basis.looking_at(forward)
-	transform = Transform3D(turned, rear - forward * AXLES)
+	var hitch := _way.sample_baked(_at + HITCH - AXLES)
+	var forward := (hitch - _way.sample_baked(_at)).normalized()
+	transform = Transform3D(Basis.looking_at(forward), hitch - forward * HITCH)
+	var steer := _way.sample_baked(_at + STEER - AXLES)
+	var heading := (steer - hitch).normalized()
+	_tractor_unit.rotation.y = forward.signed_angle_to(heading, Vector3.UP)
+	var ahead := (_way.sample_baked(_at + STEER - AXLES + 0.5) - steer).normalized()
+	var turn := clampf(heading.signed_angle_to(ahead, Vector3.UP), -0.7, 0.7)
+	for axle in _axles:
+		axle.rotation = Vector3(-_rolled, turn if axle in _steered else 0.0, 0)
 
 
 ## Wie stark die Strecke unter dem Lkw gebogen ist, 0 = gerade.
@@ -188,16 +244,34 @@ func _bend() -> float:
 	return 1.0 - _way.sample_baked(_at).distance_to(_way.sample_baked(_at + span)) / span
 
 
-## Steht jemand im Weg, wartet der Lkw.
+## Steht jemand im Weg oder rangiert ein anderer auf dem Hof, wartet der Lkw.
 func _is_blocked(direction: float) -> bool:
-	var room := AABB(Vector3(-1.9, -1, -LENGTH - 7.0), Vector3(3.8, 4, 7.5)) if direction > 0.0 \
+	# Vorwärts zählt, wohin die Zugmaschine zeigt.
+	var end: Node3D = _tractor_unit if direction > 0.0 else self
+	# Bremsweg und etwas Luft, gemessen ab der Stoßstange
+	var sight := 5.0 + _speed * _speed / (PUSH * 5.0)
+	var room := AABB(Vector3(-1.9, -1, -3.5 - sight), Vector3(3.8, 4, sight)) if direction > 0.0 \
 			else AABB(Vector3(-1.9, -1, -1.0), Vector3(3.8, 4, 6.0))
-	return get_tree().get_nodes_in_group("vehicles").any(_is_in.bind(room)) \
-			or get_tree().get_nodes_in_group("player").any(_is_in.bind(room))
+	for node: Node3D in get_tree().get_nodes_in_group("vehicles") + get_tree().get_nodes_in_group("player"):
+		if room.has_point(end.to_local(node.global_position)):
+			return true
+	var nose := _tractor_unit.global_position.z
+	for other: Truck in get_tree().get_nodes_in_group("trucks"):
+		if other == self or other.is_docked():
+			continue
+		# Vor der Einfahrt zum Hof hält er, bis der andere fertig ist.
+		if state == State.RETURNING and other._uses_yard(signf(_gate)) and nose > YARD_ENTRY - 1.0 and nose < YARD_ENTRY + 15.0:
+			return true
+		if direction > 0.0 and other.global_basis.z.dot(global_basis.z) > 0.3 \
+				and (room.has_point(end.to_local(other.global_position)) or room.has_point(end.to_local(other.to_global(Vector3(0, 0, -4))))):
+			return true
+	return false
 
 
-func _is_in(node: Node3D, room: AABB) -> bool:
-	return room.has_point(to_local(node.global_position))
+## Ist auf dieser Seite des Hofs unterwegs.
+func _uses_yard(side: float) -> bool:
+	return not is_docked() and signf(_gate) == side \
+			and (global_position.z < YARD_ENTRY + 2.0 or _tractor_unit.global_position.z <= YARD_ENTRY - 1.0)
 
 
 ## Offener Auflieger am Tor mit Zugmaschine davor. Hinten sieht man in den Laderaum.
@@ -229,8 +303,6 @@ func _build_model(geo: Geo, x: float, color: Color) -> void:
 		_tarp(geo, side_tarp, Vector3(x + side * 1.4, 1.12, back), side)
 		for i in 13:
 			geo.box(strap, Vector3(0.012, 1.66, 0.035), Vector3(x + side * 1.414, 1.97, back - 0.5 - i * 0.83))
-		for i in 3:
-			_wheel(geo, fine, Vector3(x + side * 1.33, 0.48, back - 2.2 - i * 1.25), 0.48, 0.2, side, tire, chrome, dark, true)
 	geo.box(tarp, Vector3(2.81, 0.05, 11.05), Vector3(x, 2.85, middle))
 	geo.box(inside, Vector3(2.46, 2.8, 0.05), Vector3(x, 1.4, back - 11))
 	geo.box(tarp, Vector3(2.81, 1.74, 0.03), Vector3(x, 1.98, back - 11.03))
@@ -244,6 +316,15 @@ func _build_model(geo: Geo, x: float, color: Color) -> void:
 	geo.box(Geo.material(Color(0.7, 0.71, 0.7), 0.7), Vector3(2.44, 0.012, 10.95), Vector3(x, 2.815, middle))
 	_cargo_space(fine, x, back, dark, chrome)
 	_trailer_details(geo, fine, x, back, dark, chrome)
+	for i in 3:
+		var wheels := Geo.new()
+		for side: float in [-1.0, 1.0]:
+			_wheel(wheels, wheels, Vector3(side * 1.33, 0, 0), 0.48, 0.2, side, tire, chrome, dark, true)
+		_add_axle(self, wheels, Vector3(x, 0.48, back - 2.2 - i * 1.25))
+	var parts := fine.instance(self, "TruckParts")
+	# Ab hier die Zugmaschine
+	geo = Geo.new()
+	fine = Geo.new()
 	_tractor(geo, fine, x, back - 11.4, cab, dark, tire, glass, chrome, light)
 	# Zierstreifen in der Firmenfarbe
 	var accent := Geo.material(Color(0.12, 0.2, 0.32) if color.s < 0.1 else Color(0.85, 0.85, 0.83), 0.3)
@@ -255,32 +336,35 @@ func _build_model(geo: Geo, x: float, color: Color) -> void:
 		# Seitenfenster-Rahmen und Dachkante
 		geo.box(dark, Vector3(0.03, 0.05, 1.02), Vector3(x + side * 1.232, 2.05, front + 0.84), Vector3.ZERO, 0.01)
 		geo.box(dark, Vector3(0.012, 0.014, 1.86), Vector3(x + side * 1.229, 3.1, front + 1.23))
-	var parts := fine.instance(self, "TruckParts")
-	parts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parts.visibility_range_end = 45.0
+	_on_tractor(geo.instance(_tractor_unit, "Tractor", true)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var cab_parts := fine.instance(_tractor_unit, "TractorParts")
+	_on_tractor(cab_parts)
+	for node: MeshInstance3D in [parts, cab_parts]:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visibility_range_end = 45.0
 
 
 ## Schattenform eines Lkw, knapp kleiner als er selbst. Der Laderaum bleibt hohl.
-func _build_shade(geo: Geo, x: float) -> void:
+func _build_shade(geo: Geo, tractor: Geo, x: float) -> void:
 	var mat := Geo.material(Color.BLACK)
 	var back := 0.0
 	var front := back - 15.75
 	geo.box(mat, Vector3(2.7, 0.03, 11), Vector3(x, 2.85, back - 5.5))
 	geo.box(mat, Vector3(2.7, 2.8, 0.03), Vector3(x, 1.44, back - 11.0))
 	geo.box(mat, Vector3(1.8, 1.4, 0.38), Vector3(x, 2.0, back - 11.23))
-	geo.box(mat, Vector3(0.85, 0.22, 4.5), Vector3(x, 0.78, back - 13.2))
-	geo.hull(mat, [Vector2(0.04, 0.4), Vector2(0.03, 1.98), Vector2(0.27, 3.06), Vector2(0.77, 3.74), Vector2(2.17, 3.86),
+	tractor.box(mat, Vector3(0.85, 0.22, 4.5), Vector3(x, 0.78, back - 13.2))
+	tractor.hull(mat, [Vector2(0.04, 0.4), Vector2(0.03, 1.98), Vector2(0.27, 3.06), Vector2(0.77, 3.74), Vector2(2.17, 3.86),
 			Vector2(2.17, 0.4)], 2.4, Vector3(x, 0, front), 0.1, 0.1)
 	for side: float in [-1.0, 1.0]:
 		geo.box(mat, Vector3(0.02, 2.8, 11), Vector3(x + side * 1.23, 1.42, back - 5.5))
 		geo.box(mat, Vector3(0.02, 1.8, 11), Vector3(x + side * 1.37, 1.94, back - 5.5))
-		geo.box(mat, Vector3(0.02, 2.6, 0.5), Vector3(x + side * 1.18, 2.3, front + 2.45))
+		tractor.box(mat, Vector3(0.02, 2.6, 0.5), Vector3(x + side * 1.18, 2.3, front + 2.45))
 		geo.box(mat, Vector3(0.12, 0.9, 0.12), Vector3(x + side * 1.32, 0.45, back - 9.6))
 		geo.box(mat, Vector3(0.02, 0.4, 3.7), Vector3(x + side * 1.375, 0.64, back - 7.4))
 		for i in 3:
 			geo.cylinder(mat, 0.46, 0.18, Vector3(x + side * 1.33, 0.48, back - 2.2 - i * 1.25), Vector3(0, 0, 90), -1.0, 20)
-		geo.cylinder(mat, 0.48, 0.3, Vector3(x + side * 1.1, 0.5, front + 1.3), Vector3(0, 0, 90), -1.0, 20)
-		geo.cylinder(mat, 0.48, 0.46, Vector3(x + side * 0.98, 0.5, back - 12.15), Vector3(0, 0, 90), -1.0, 20)
+		tractor.cylinder(mat, 0.48, 0.3, Vector3(x + side * 1.1, 0.5, front + 1.3), Vector3(0, 0, 90), -1.0, 20)
+		tractor.cylinder(mat, 0.48, 0.46, Vector3(x + side * 0.98, 0.5, back - 12.15), Vector3(0, 0, 90), -1.0, 20)
 
 
 ## Seitenplane mit leichten Falten, 11 m lang und 1,7 m hoch.
@@ -465,5 +549,9 @@ func _tractor(geo: Geo, fine: Geo, x: float, z: float, cab: Material, dark: Mate
 		geo.cylinder(chrome, 0.31, 1.05, Vector3(x + side * 0.88, 0.68, z - 2.1), Vector3(90, 0, 0), -1.0, 24)
 		for i in 2:
 			geo.cylinder(dark, 0.318, 0.05, Vector3(x + side * 0.88, 0.68, z - 2.4 + i * 0.6), Vector3(90, 0, 0), -1.0, 24)
-		_wheel(geo, fine, Vector3(x + side * 1.1, 0.5, front + 1.3), 0.5, 0.32, side, tire, chrome, dark, false)
-		_wheel(geo, fine, Vector3(x + side * 0.98, 0.5, z - 0.75), 0.5, 0.5, side, tire, chrome, dark, true)
+		var steered := Geo.new()
+		_wheel(steered, steered, Vector3.ZERO, 0.5, 0.32, side, tire, chrome, dark, false)
+		_steered.append(_add_axle(_tractor_unit, steered, Vector3(x + side * 1.1, 0.5, front + 1.3 + HITCH)))
+		var driven := Geo.new()
+		_wheel(driven, driven, Vector3.ZERO, 0.5, 0.5, side, tire, chrome, dark, true)
+		_add_axle(_tractor_unit, driven, Vector3(x + side * 0.98, 0.5, z - 0.75 + HITCH))

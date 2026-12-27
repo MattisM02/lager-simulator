@@ -411,6 +411,23 @@ func test_hall_truck_waits_for_people_in_the_way() -> void:
 	check(not truck.is_docked(), "ist nicht losgefahren")
 
 
+func test_hall_truck_stops_from_full_speed() -> void:
+	await _start()
+	var truck := _game.hall.trucks[2]
+	truck.loads = Truck.CAPACITY
+	truck._leave()
+	var ticks := 0
+	while ticks < 3600 and not (truck._speed > Truck.SPEED - 0.1 and truck._bend() < 0.0001):
+		await physics_frames(1)
+		ticks += 1
+	var cab := truck._tractor_unit
+	_player.global_position = cab.to_global(Vector3(0, 0, -3.6 - 17.0))
+	await physics_frames(300)
+	var gap := -cab.to_local(_player.global_position).z - 3.6
+	print("Lkw aus voller Fahrt: hält %.1f m vor dem Spieler" % gap)
+	check(truck._speed < 0.01 and gap > 1.0, "hält erst bei %.1f m, Tempo %.1f" % [gap, truck._speed])
+
+
 func test_hall_pallets_wait_stacked_at_the_gate() -> void:
 	await _start()
 	var truck := _game.hall.trucks[2]
@@ -463,6 +480,57 @@ func test_hud_report_shows_income_and_bottleneck() -> void:
 	_game.order_goods(&"aepfel")
 	order.lines = {&"aepfel": 500}
 	check("fehlen" not in Report.advice(_game, {}, room, room).text, "bestellte Ware wird noch einmal verlangt")
+
+
+func test_hall_two_trucks_share_the_yard() -> void:
+	await _start()
+	var pair: Array[Truck] = [_game.hall.trucks[2], _game.hall.trucks[3]]
+	for truck in pair:
+		truck.loads = Truck.CAPACITY
+		truck._wait = 0.1
+	var gone := {}
+	var close := INF
+	var where := ""
+	var bend := 0.0
+	var ticks := 0
+	while ticks < 60 * 260 and not (gone.size() == 2 and pair.all(func(truck: Truck) -> bool: return truck.is_docked())):
+		await physics_frames(1)
+		ticks += 1
+		for truck in pair:
+			if not truck.is_docked():
+				gone[truck] = true
+			bend = maxf(bend, absf(rad_to_deg(truck._tractor_unit.rotation.y)))
+		if ticks % 6:
+			continue
+		var was := close
+		for a: float in [0.0, -5.5, -11.0]:
+			for b: float in [0.0, -5.5, -11.0]:
+				close = minf(close, pair[0].to_global(Vector3(0, 0, a)).distance_to(pair[1].to_global(Vector3(0, 0, b))))
+			close = minf(close, pair[0]._tractor_unit.to_global(Vector3(0, 0, -3)).distance_to(pair[1].to_global(Vector3(0, 0, a))))
+			close = minf(close, pair[1]._tractor_unit.to_global(Vector3(0, 0, -3)).distance_to(pair[0].to_global(Vector3(0, 0, a))))
+		if close < was:
+			where = "%s" % [pair.map(func(t: Truck) -> String: return "%d bei %s" % [t.state, t.global_position])]
+	print("Lkw zu zweit: %.0f s, Abstand %.1f m, Knick %.0f Grad" % [ticks / 60.0, close, bend])
+	check(pair.all(func(truck: Truck) -> bool: return truck.is_docked()), "bleiben hängen: %s" % [pair.map(func(t: Truck) -> String: return "%d bei %s" % [t.state, t.global_position])])
+	check(close > 2.9, "kommen sich auf %.1f m nahe: %s" % [close, where])
+	check(bend > 15.0 and bend < 60.0, "knickt um %.0f Grad" % bend)
+	check(pair.all(func(truck: Truck) -> bool: return is_zero_approx(truck._tractor_unit.rotation.y)), "steht geknickt am Tor")
+
+
+func test_delivery_waits_for_the_truck() -> void:
+	await _start()
+	var truck := _game.hall.trucks[Hall.INBOUND_GATES.find(_game._inbound_gate(_game._free_inbound_slot()))]
+	truck.loads = Truck.CAPACITY
+	truck._leave()
+	var before := get_tree().get_node_count_in_group("pallets")
+	_game.order_goods(&"zitronen")
+	await physics_frames(int(Game.DELIVERY_TIME * 60) + 30)
+	check(get_tree().get_node_count_in_group("pallets") == before, "Ware kommt aus einem Lkw, der nicht da ist")
+	truck.state = Truck.State.DOCKED
+	truck.loads = 0
+	await physics_frames(5)
+	check(get_tree().get_node_count_in_group("pallets") == before + 1, "Ware fehlt nach der Rückkehr")
+	check(truck.loads == 1, "Lieferung nicht gezählt")
 
 
 func test_hud_sounds_are_clean() -> void:
