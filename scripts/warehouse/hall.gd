@@ -94,6 +94,7 @@ func rebuild() -> void:
 	probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 	probe.box_projection = true
 	probe.intensity = 0.8
+	probe.add_to_group("hall_probe")
 	_content.add_child(probe)
 
 

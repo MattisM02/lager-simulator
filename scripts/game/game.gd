@@ -5,6 +5,7 @@ extends Node3D
 signal message(text: String)
 
 enum Quality { HIGH, MEDIUM, LOW }
+const QUALITY_NAMES: Array[String] = ["Hoch", "Mittel", "Niedrig"]
 
 const START_MONEY := 1500
 const ORDER_INTERVAL := 45.0
@@ -24,6 +25,12 @@ var _display_timer := 0.0
 var _reserved := {}
 
 var _quality := Quality.HIGH
+## Schaltet bei dauerhaft ruckelndem Bild herunter, bis jemand die Stufe selbst wählt.
+var _auto_quality := true
+## Niedrig mit weniger Bildpunkten: der letzte Ausweg der Automatik.
+var _fewer_pixels := false
+var _slow_time := 0.0
+var _watched_time := 0.0
 
 @onready var hall: Hall = $Warehouse
 @onready var player: Player = $Player
@@ -56,6 +63,8 @@ func _process(delta: float) -> void:
 	if _display_timer <= 0.0:
 		_display_timer = 0.25
 		get_tree().call_group("vehicles", "show_orders", orders)
+	if DisplayServer.get_name() != "headless" and get_window().has_focus():
+		watch_speed(delta)
 	_order_timer -= delta
 	if _order_timer <= 0.0:
 		_order_timer = ORDER_INTERVAL
@@ -66,8 +75,34 @@ func _process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("cycle_quality"):
+		_auto_quality = false
+		_fewer_pixels = false
 		set_quality((_quality + 1) % Quality.size() as Quality)
-		message.emit("Grafik: %s" % ["Hoch", "Mittel", "Niedrig"][_quality])
+		message.emit("Grafik: %s" % QUALITY_NAMES[_quality])
+
+
+## Unter 40 Bildern pro Sekunde über fast die ganzen letzten vier Sekunden: eine Stufe herunter.
+## Einzelne Hänger (Laden, Ausbau) zählen nicht.
+func watch_speed(delta: float) -> void:
+	if not _auto_quality or delta > 0.5:
+		return
+	_watched_time += delta
+	# Ein Bildschirm mit 30 Hz zeigt nie mehr, das ist kein Ruckeln.
+	var rate := DisplayServer.screen_get_refresh_rate()
+	if delta > 1.0 / (minf(40.0, rate * 0.8) if rate > 0.0 else 40.0):
+		_slow_time += delta
+	if _watched_time < 4.0:
+		return
+	var slow := _slow_time > 0.8 * _watched_time
+	_watched_time = 0.0
+	_slow_time = 0.0
+	if not slow:
+		return
+	if _quality == Quality.LOW:
+		_fewer_pixels = true
+		_auto_quality = false
+	set_quality(mini(_quality + 1, Quality.LOW) as Quality)
+	message.emit("Grafik automatisch auf %s gestellt. F3 ändert sie." % QUALITY_NAMES[_quality])
 
 
 ## Mittel spart indirektes Licht, Niedrig zusätzlich Spiegelungen, Kantenglättung und die
@@ -89,6 +124,13 @@ func set_quality(quality: Quality) -> void:
 	viewport.msaa_3d = Viewport.MSAA_DISABLED
 	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if upscale else Viewport.SCALING_3D_MODE_BILINEAR
 	viewport.scaling_3d_scale = [0.77, 0.67, 1.0][quality]
+	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if upscale else Viewport.SCREEN_SPACE_AA_FXAA
+	if _fewer_pixels and not upscale:
+		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+		viewport.scaling_3d_scale = 0.67
+	# Ohne Lampen gäbe es nur gleichmäßiges Licht; die Aufnahme der Halle macht die Decke dunkler.
+	for probe: ReflectionProbe in get_tree().get_nodes_in_group("hall_probe"):
+		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED if upscale else ReflectionProbe.AMBIENT_ENVIRONMENT
 
 
 func add_rack(at: Vector3, yaw: float) -> Rack:

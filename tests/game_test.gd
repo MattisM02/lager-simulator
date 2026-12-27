@@ -211,6 +211,26 @@ func test_quality_levels_can_be_cycled() -> void:
 		check(lamps.all(func(lamp: Light3D) -> bool: return lamp.visible == expected), "Lampen passen nicht zur Grafikstufe")
 
 
+func test_quality_drops_only_when_it_stays_slow() -> void:
+	await _start()
+	var run := func(delta: float, seconds: float) -> void:
+		for i in ceili(seconds / delta):
+			_game.watch_speed(delta)
+	run.call(1.0 / 60.0, 20.0)
+	check(_game._quality == Game.Quality.HIGH, "schaltet bei 60 Bildern herunter")
+	for i in 40:
+		run.call(1.0 / 60.0, 0.5)
+		_game.watch_speed(0.1)
+	check(_game._quality == Game.Quality.HIGH, "schaltet wegen einzelner Hänger herunter")
+	run.call(1.0 / 25.0, 8.5)
+	check(_game._quality > Game.Quality.HIGH, "bleibt bei 25 Bildern auf Hoch")
+	run.call(1.0 / 25.0, 12.0)
+	check(_game._quality == Game.Quality.LOW and get_viewport().scaling_3d_scale < 1.0, "letzte Stufe rechnet in voller Auflösung")
+	await _hold([KEY_F3], 2)
+	run.call(1.0 / 25.0, 20.0)
+	check(_game._quality == Game.Quality.HIGH, "überstimmt die eigene Wahl")
+
+
 func test_quality_applies_from_the_start() -> void:
 	# Erst verstellen, damit ein früherer Test das Ergebnis nicht vorwegnimmt.
 	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
