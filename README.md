@@ -34,7 +34,7 @@ Rundherum:
 - Blauer Warnpunkt: Er eilt dem fahrenden Stapler auf dem Boden voraus, vorwärts wie rückwärts
 - Rückfahrhilfe: Linien am Boden zeigen beim Zurücksetzen den Weg und werden rot, wo man anstößt
 - Personal, das Aufträge allein packt, und Verdienst auch in Abwesenheit
-- Umzug an fünf Standorte mit eigener Kulisse; Sterne erhöhen den Erlös dauerhaft
+- Umzug an fünf Standorte mit eigener Kulisse; Sterne erhöhen den Erlös dauerhaft; je mehr man hat, desto mehr Umsatz braucht der nächste
 - Spielstand speichert sich selbst, Lkw- und Straßenverkehr, Gamepad
 
 ## Steuerung

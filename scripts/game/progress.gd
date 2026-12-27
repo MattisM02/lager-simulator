@@ -32,6 +32,8 @@ const MAX_STREAK := 10
 const MOVE_LEVEL := 15
 ## Jeder Stern erhöht alle Erlöse dauerhaft um diesen Anteil.
 const STAR_BONUS := 0.25
+## Umsatz für den ersten Stern.
+const STAR_PRICE := 120000.0
 ## Ein durchschnittlicher Auftrag hat so viele Kisten und Sorten.
 const USUAL_CRATES := 7
 const USUAL_KINDS := 2.5
@@ -324,9 +326,26 @@ func add_xp(amount: int) -> void:
 	changed.emit()
 
 
-## Sterne, die ein Umzug jetzt brächte.
+## Sterne, die ein Umzug jetzt brächte. Je mehr man schon hat, desto teurer wird der nächste:
+## Sonst zöge man bald alle paar Minuten um.
 func stars_ahead() -> int:
-	return floori(sqrt(site_earned / 120000.0))
+	return floori(sqrt(stars * stars + site_earned / STAR_PRICE) + 0.000001) - stars
+
+
+## Umsatz, der am jetzigen Ort noch bis zum nächsten Stern fehlt.
+func star_left() -> int:
+	return maxi(ceili(_star_cost(stars_ahead() + 1) - site_earned), 0)
+
+
+## Wie weit der nächste Stern schon verdient ist, 0 bis 1.
+func star_part() -> float:
+	var from := _star_cost(stars_ahead())
+	return clampf((site_earned - from) / (_star_cost(stars_ahead() + 1) - from), 0.0, 1.0)
+
+
+## Umsatz an diesem Ort, ab dem es so viele neue Sterne gibt.
+func _star_cost(more: int) -> float:
+	return ((stars + more) * (stars + more) - stars * stars) * STAR_PRICE
 
 
 func can_move() -> bool:
