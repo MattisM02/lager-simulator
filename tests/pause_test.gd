@@ -1,0 +1,202 @@
+extends TestCase
+## Pause und Einstellungen in der echten Hauptszene, gesteuert über echte Tasten.
+
+const FILE := "user://test_einstellungen.cfg"
+
+var _game: Game
+var _pause: PauseMenu
+
+
+func test_escape_stops_and_resumes_the_warehouse() -> void:
+	await _start()
+	var before := _game.player.global_position
+	_tap(KEY_ESCAPE)
+	await _frames(3)
+	check(_pause.is_open and get_tree().paused, "Esc hält das Spiel nicht an")
+	check(_game.player.in_menu, "Maus bleibt gefangen")
+	var left := _game._order_timer
+	_key(KEY_W, true)
+	await _frames(30)
+	_key(KEY_W, false)
+	check(_game._order_timer == left, "Zeit läuft in der Pause weiter")
+	check(_game.player.global_position.is_equal_approx(before), "Figur läuft in der Pause")
+	_tap(KEY_ESCAPE)
+	await _frames(3)
+	check(not _pause.is_open and not get_tree().paused and not _game.player.in_menu, "Esc setzt nicht fort")
+	check(_game._order_timer < left, "Zeit steht nach der Pause")
+
+
+func test_space_resumes_without_a_jump() -> void:
+	await _start()
+	_tap(KEY_ESCAPE)
+	await _frames(3)
+	_key(KEY_SPACE, true)
+	var highest := 0.0
+	for i in 20:
+		await get_tree().physics_frame
+		highest = maxf(highest, _game.player.velocity.y)
+	_key(KEY_SPACE, false)
+	check(not _pause.is_open, "Leertaste drückt nicht auf Weiter")
+	check(highest < 0.5, "Figur springt nach der Pause")
+
+
+func test_escape_puts_the_tool_away_first() -> void:
+	await _start()
+	_game.player.rig.toggle_plan()
+	await _frames(4)
+	var planner: Planner = _game.get_node("Planner")
+	planner.select(&"regal")
+	_tap(KEY_ESCAPE)
+	await _frames(2)
+	check(planner.tool == &"" and not _pause.is_open, "Esc legt das Werkzeug nicht weg")
+	_tap(KEY_ESCAPE)
+	await _frames(2)
+	check(_pause.is_open, "zweites Esc macht keine Pause")
+
+
+func test_escape_only_closes_the_shop() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	hud.toggle_shop()
+	await _frames(4)
+	_tap(KEY_ESCAPE)
+	await _frames(4)
+	check(not hud._shop.is_open and not _pause.is_open, "Esc im Laden öffnet die Pause")
+
+
+func test_keys_change_settings_and_the_game_follows() -> void:
+	await _start()
+	_tap(KEY_ESCAPE)
+	await _frames(3)
+	var places := _places()
+	_walk_to(&"gesamt")
+	for i in 10:
+		_tap(KEY_LEFT)
+	check(Settings.value(&"gesamt") == 50, "Gesamt steht auf %d" % Settings.value(&"gesamt"))
+	check(is_equal_approx(db_to_linear(AudioServer.get_bus_volume_db(0)), 0.25), "Lautstärke wirkt nicht")
+	_walk_to(&"sichtfeld")
+	for i in 10:
+		_tap(KEY_RIGHT)
+	await _frames(1)
+	check(is_equal_approx(_game.player.rig.camera.fov, 85.0), "Sichtfeld bleibt bei %.1f" % _game.player.rig.camera.fov)
+	_walk_to(&"umkehren")
+	_tap(KEY_RIGHT)
+	_walk_to(&"grafik")
+	for i in 3:
+		_tap(KEY_RIGHT)
+	check(_game._quality == Game.Quality.LOW and not _game._auto_quality, "Grafik wirkt nicht")
+	await _frames(2)
+	check(_places() == places, "beim Ändern verschiebt sich etwas")
+	_tap(KEY_ESCAPE)
+	await _frames(3)
+	var pitch := _game.player.rig.pitch
+	_game.player.look(Vector2(0, 100))
+	check(_game.player.rig.pitch > pitch, "Maus nach unten blickt trotz Umkehr nach unten")
+
+
+func test_mouse_drags_a_slider() -> void:
+	await _start()
+	_tap(KEY_ESCAPE)
+	await _frames(3)
+	var row := _pause._rows[&"maus"]
+	var part := row.part_rect()
+	for step: Array in [[true, 0.0], [false, 1.0]]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.pressed = step[0]
+		event.position = Vector2(part.position.x if step[0] else part.end.x, part.get_center().y)
+		row._gui_input(event)
+		if step[0]:
+			check(Settings.value(&"maus") == 20, "links am Regler sind %d %%" % Settings.value(&"maus"))
+			var motion := InputEventMouseMotion.new()
+			motion.position = Vector2(part.end.x, 0)
+			row._gui_input(motion)
+	check(Settings.value(&"maus") == 300, "rechts am Regler sind %d %%" % Settings.value(&"maus"))
+
+
+func test_menu_fits_into_the_window() -> void:
+	await _start()
+	_tap(KEY_ESCAPE)
+	await _frames(4)
+	var screen := _pause.get_global_rect()
+	var card: Control = _pause._buttons[0].get_parent().get_parent().get_parent()
+	check(screen.encloses(card.get_global_rect()), "Karte %s ragt aus %s" % [card.get_global_rect(), screen])
+	for id: StringName in _pause._rows:
+		var row := _pause._rows[id]
+		var room := row.size.x - SettingRow.PART - 2 * SettingRow.INSET
+		check(_width(row._title, 400) <= room, "„%s“ ist zu lang" % row._title)
+		for text in row._names:
+			check(_width(text, Ui.BOLD) <= SettingRow.PART / row._names.size() - 8, "„%s“ ist zu lang" % text)
+		if row._names.is_empty():
+			check(_width("%d%s" % [row._high, row._unit], Ui.BOLD) <= SettingRow.NUMBER - 12, "Zahl von „%s“ ist zu lang" % row._title)
+
+
+func test_settings_survive_a_restart() -> void:
+	Settings.open(FILE)
+	Settings.change(&"maus", 170)
+	Settings.change(&"welt", 999)
+	Settings.save()
+	Settings.close()
+	check(Settings.value(&"maus") == 100, "ohne Datei gilt nicht die Vorgabe")
+	Settings.open(FILE)
+	check(Settings.value(&"maus") == 170, "Maus wurde nicht gespeichert")
+	check(Settings.value(&"welt") == 100, "Wert außerhalb der Grenzen")
+	var broken := ConfigFile.new()
+	broken.set_value(Settings.SECTION, "maus", "schnell")
+	broken.set_value(Settings.SECTION, "sichtfeld", 5000)
+	broken.save(FILE)
+	Settings.open(FILE)
+	check(Settings.value(&"maus") == 100 and Settings.value(&"sichtfeld") == 100, "kaputte Datei wird übernommen")
+
+
+func test_tests_never_touch_the_players_file() -> void:
+	await _start()
+	check(Settings._path == "", "Einstellungen des Spielers sind geöffnet")
+
+
+func clean_up() -> void:
+	Settings.close()
+	if FileAccess.file_exists(FILE):
+		DirAccess.remove_absolute(FILE)
+	await super()
+	check(not get_tree().paused, "Pause bleibt nach dem Spiel hängen")
+
+
+func _start() -> void:
+	_game = add_scene("res://scenes/main.tscn")
+	_pause = (_game.get_node("Hud") as Hud)._pause
+	await _frames(5)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await get_tree().process_frame
+
+
+func _walk_to(id: StringName) -> void:
+	for i in 20:
+		_tap(KEY_UP)
+	for i in _pause._order.find(id):
+		_tap(KEY_DOWN)
+
+
+func _places() -> Array:
+	return (_pause._rows.values() + _pause._buttons).map(func(part: Control) -> Rect2: return part.get_global_rect())
+
+
+func _width(text: String, weight: int) -> float:
+	return Ui.font(weight).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x
+
+
+func _tap(key: Key) -> void:
+	_key(key, true)
+	_key(key, false)
+
+
+func _key(key: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()

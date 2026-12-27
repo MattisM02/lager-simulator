@@ -117,6 +117,7 @@ func _ready() -> void:
 			_shapes.append(child)
 	_squeal = Noises.loop(self, &"squeal")
 	_hum = AudioStreamPlayer3D.new()
+	_hum.bus = &"Welt"
 	_hum.stream = _hum_stream() if has_motor else Noises.stream(&"freewheel")
 	_hum.volume_db = -80.0
 	_hum.max_distance = 30.0

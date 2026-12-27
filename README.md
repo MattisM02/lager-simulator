@@ -49,7 +49,8 @@ Rundherum:
 | F1 | Tastenhilfe zeigen oder einklappen; sie klappt von selbst ein, wenn man eine Weile unterwegs war |
 | H / M | Wegweiser / Ton an und aus |
 | F3 | Grafik: Hoch, Mittel, Niedrig |
-| Esc | Maus freigeben |
+| Esc | Pause mit Einstellungen: Ton, Maus, Sichtfeld, Grafik, Vollbild (Gamepad: B). In der Planung legt es zuerst das Werkzeug weg |
+| F11 | Vollbild an und aus |
 
 ## Entwicklung
 - Engine: Godot 4.8 (`forward_plus`).

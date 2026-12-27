@@ -31,8 +31,11 @@ var _players := {}
 
 
 func _ready() -> void:
+	# Der Ton zum Öffnen der Pause klingt noch zu Ende.
+	process_mode = PROCESS_MODE_ALWAYS
 	for id: StringName in VOICES:
 		var player := AudioStreamPlayer.new()
+		player.bus = &"Oberflaeche"
 		player.stream = stream(id)
 		player.volume_db = VOICES[id].volume
 		player.max_polyphony = 4

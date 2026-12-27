@@ -1,7 +1,7 @@
 class_name Player
 extends CharacterBody3D
 ## Spielfigur: gehen, umsehen, Kisten tragen, in Fahrzeuge steigen.
-## Esc gibt die Maus frei, ein Linksklick fängt sie wieder.
+## Ohne Hud gibt Esc nur die Maus frei, ein Linksklick fängt sie wieder; sonst öffnet es die Pause.
 
 ## Eine Kiste wurde von Hand auf diese Palette gestellt.
 signal packed(pallet: Pallet)

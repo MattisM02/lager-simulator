@@ -45,6 +45,8 @@ func _init(player: Player) -> void:
 
 func _ready() -> void:
 	active = false
+	# Auch das Pausenmenü lässt sich damit bedienen.
+	process_mode = PROCESS_MODE_ALWAYS
 	for action: StringName in BUTTONS:
 		var event := InputEventJoypadButton.new()
 		event.button_index = BUTTONS[action]
