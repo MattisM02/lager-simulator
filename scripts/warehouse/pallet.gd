@@ -11,7 +11,7 @@ const SLIP_RANGE := 30.0
 const MARK_RANGE := 40.0
 ## So viele Stapelmuster gibt es: Versatz und Abnutzung der Kisten.
 const VARIANTS := 6
-const WORN := Color(14.0, 13.0, 11.5)
+const WORN := Color(2.4, 2.3, 2.15)
 
 static var _wood_mesh: ArrayMesh
 static var _far_wood_mesh: ArrayMesh
