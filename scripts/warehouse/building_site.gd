@@ -14,8 +14,8 @@ var _south: float
 var _noise := FastNoiseLite.new()
 
 
-static func sand() -> StandardMaterial3D:
-	return Geo.textured("concrete", Color(0.6, 0.52, 0.41), 0.22, 1.0, 0.0, true)
+static func sand() -> ShaderMaterial:
+	return Grounds.earth(Rect2(-HALF, -40.0, HALF * 2, END + 40.0), Color(0.6, 0.5, 0.38), 0.0, 0.0)
 
 
 func _init(south: float) -> void:
@@ -67,8 +67,8 @@ func _build_ground() -> void:
 			for corner: int in [i, i + 1, i + columns + 1, i + 1, i + columns + 2, i + columns + 1]:
 				tool.add_index(corner)
 	tool.generate_normals()
-	var look := sand().duplicate() as StandardMaterial3D
-	look.vertex_color_use_as_albedo = true
+	var look := sand()
+	look.set_shader_parameter("dug", 1.0)
 	var ground := MeshInstance3D.new()
 	ground.name = "Sand"
 	ground.mesh = tool.commit()
@@ -78,7 +78,7 @@ func _build_ground() -> void:
 
 func height(at: Vector2) -> float:
 	var edge := minf(minf(at.x + HALF, HALF - at.x), END - at.y) + _noise.get_noise_2dv(at * 3.0) * 2.5
-	var result := lerpf(-0.12, 0.035, smoothstep(0.2, 1.6, edge)) + 0.018 * _noise.get_noise_2dv(at * 2.0)
+	var result := lerpf(0.01, 0.035, smoothstep(0.2, 1.6, edge)) + 0.018 * _noise.get_noise_2dv(at * 2.0)
 	for mound in MOUNDS:
 		if _has_mound(mound):
 			var far := at.distance_to(Vector2(mound.x, mound.y)) / mound.z + _noise.get_noise_2dv(at * 4.0) * 0.35
@@ -103,13 +103,11 @@ func _color(at: Vector2) -> Color:
 ## Genau dort, wo später Stützen und Wände der Halle stehen.
 func _build_foundations(geo: Geo, body: StaticBody3D) -> void:
 	var fresh := Geo.textured("concrete", Color(0.8, 0.8, 0.77), 0.4, 1.0, 0.0, true)
-	var pit := Geo.textured("concrete", Color(0.3, 0.22, 0.15), 0.4, 1.0, 0.0, true)
 	var rust := Geo.material(Color(0.32, 0.15, 0.08), 0.8, 0.3)
 	var z := Hall.NORTH + 9.0
 	while z < Hall.MAX_SOUTH:
 		if z > _south + 1.5:
 			for x: float in [-8.0, 8.0]:
-				geo.box(pit, Vector3(3.0, 0.03, 3.0), Vector3(x, 0.055, z))
 				geo.box(fresh, Vector3(1.8, 0.3, 1.8), Vector3(x, 0.18, z), Vector3.ZERO, 0.03)
 				for i in 4:
 					var corner := Vector3(0.2, 0, 0.2).rotated(Vector3.UP, i * PI / 2)
@@ -118,9 +116,7 @@ func _build_foundations(geo: Geo, body: StaticBody3D) -> void:
 		z += 9.0
 	var length := Hall.MAX_SOUTH - _south - 1.0
 	for x: float in [Hall.WEST, Hall.EAST]:
-		geo.box(pit, Vector3(1.6, 0.03, length), Vector3(x, 0.055, _south + 1.0 + length / 2))
 		geo.box(fresh, Vector3(0.6, 0.16, length), Vector3(x, 0.11, _south + 1.0 + length / 2))
-	geo.box(pit, Vector3(Hall.EAST - Hall.WEST, 0.028, 1.6), Vector3(0, 0.054, Hall.MAX_SOUTH))
 	geo.box(fresh, Vector3(Hall.EAST - Hall.WEST, 0.158, 0.6), Vector3(0, 0.11, Hall.MAX_SOUTH))
 	for mound in MOUNDS:
 		if _has_mound(mound):

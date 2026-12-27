@@ -242,6 +242,9 @@ static func earth(area: Rect2, color: Color, growth: float, rows := 1.0) -> Shad
 	var look := ShaderMaterial.new()
 	look.shader = load("res://assets/shaders/field.gdshader")
 	look.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+	var kind := "grass" if growth > 0.0 else "soil"
+	look.set_shader_parameter("grain", load("res://assets/textures/%s_diff.jpg" % kind))
+	look.set_shader_parameter("bumps", load("res://assets/textures/%s_nor.jpg" % kind))
 	look.set_shader_parameter("ground", color)
 	look.set_shader_parameter("growth", growth)
 	look.set_shader_parameter("rows", rows)

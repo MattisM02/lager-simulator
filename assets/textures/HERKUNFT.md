@@ -13,4 +13,5 @@ Einige Farbtexturen sind entfärbt oder aufgehellt, damit sie sich einfärben la
 | shutter | painted_metal_shutter |
 | asphalt | asphalt_02 |
 | grass | leafy_grass |
+| soil | brown_mud_02 |
 | sky | freight_station |
