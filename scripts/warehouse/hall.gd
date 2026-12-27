@@ -646,8 +646,11 @@ func _build_outside() -> void:
 	geo.box(concrete, Vector3(74.4, 0.16, 0.2), Vector3(0, 0.05, NORTH - 40.4))
 	for side: float in [-1.0, 1.0]:
 		geo.box(concrete, Vector3(0.2, 0.16, 40), Vector3(side * 37.1, 0.05, NORTH - 20.3))
+	# Schatten werfen einfache Formen: In den Schattenkarten kostet jedes Dreieck mehrfach.
+	var shade := Geo.new()
 	var color := 0
 	for x: float in INBOUND_GATES + OUTBOUND_GATES:
+		_truck_shade(shade, x)
 		_truck(geo, x, [Color(0.1, 0.3, 0.55), Color(0.75, 0.1, 0.06), Color(0.8, 0.8, 0.79), Color(0.07, 0.34, 0.19)][color])
 		for side: float in [-1.0, 1.0]:
 			var label := Geo.sign_text(_content, ["NORDHUB", "FRUCHTEXPRESS", "AGRARLINIE", "GRÜNTAL"][color],
@@ -665,7 +668,8 @@ func _build_outside() -> void:
 			text.visibility_range_end = 45.0
 		color += 1
 		_body(Vector3(2.84, 3.9, 17), Vector3(x, 1.95, NORTH - 9.0))
-	geo.instance(_content, "Outside", true)
+	geo.instance(_content, "Outside", true).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shade.instance(_content, "OutsideShade").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	# Der Himmel spiegelt sich nur draußen; sonst scheint die Sonne durch die Wände auf den Boden.
 	var yard := ReflectionProbe.new()
 	yard.size = Vector3(150, 30, 100)
@@ -772,6 +776,29 @@ func _truck(geo: Geo, x: float, color: Color) -> void:
 	var parts := fine.instance(_content, "TruckParts")
 	parts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parts.visibility_range_end = 45.0
+
+
+## Schattenform eines Lkw, knapp kleiner als er selbst. Der Laderaum bleibt hohl.
+func _truck_shade(geo: Geo, x: float) -> void:
+	var mat := Geo.material(Color.BLACK)
+	var back := NORTH - 0.55
+	var front := back - 15.75
+	geo.box(mat, Vector3(2.7, 0.03, 11), Vector3(x, 2.85, back - 5.5))
+	geo.box(mat, Vector3(2.7, 2.8, 0.03), Vector3(x, 1.44, back - 11.0))
+	geo.box(mat, Vector3(1.8, 1.4, 0.38), Vector3(x, 2.0, back - 11.23))
+	geo.box(mat, Vector3(0.85, 0.22, 4.5), Vector3(x, 0.78, back - 13.2))
+	geo.hull(mat, [Vector2(0.04, 0.4), Vector2(0.03, 1.98), Vector2(0.27, 3.06), Vector2(0.77, 3.74), Vector2(2.17, 3.86),
+			Vector2(2.17, 0.4)], 2.4, Vector3(x, 0, front), 0.1, 0.1)
+	for side: float in [-1.0, 1.0]:
+		geo.box(mat, Vector3(0.02, 2.8, 11), Vector3(x + side * 1.23, 1.42, back - 5.5))
+		geo.box(mat, Vector3(0.02, 1.8, 11), Vector3(x + side * 1.37, 1.94, back - 5.5))
+		geo.box(mat, Vector3(0.02, 2.6, 0.5), Vector3(x + side * 1.18, 2.3, front + 2.45))
+		geo.box(mat, Vector3(0.12, 0.9, 0.12), Vector3(x + side * 1.32, 0.45, back - 9.6))
+		geo.box(mat, Vector3(0.02, 0.4, 3.7), Vector3(x + side * 1.375, 0.64, back - 7.4))
+		for i in 3:
+			geo.cylinder(mat, 0.46, 0.18, Vector3(x + side * 1.33, 0.48, back - 2.2 - i * 1.25), Vector3(0, 0, 90), -1.0, 20)
+		geo.cylinder(mat, 0.48, 0.3, Vector3(x + side * 1.1, 0.5, front + 1.3), Vector3(0, 0, 90), -1.0, 20)
+		geo.cylinder(mat, 0.48, 0.46, Vector3(x + side * 0.98, 0.5, back - 12.15), Vector3(0, 0, 90), -1.0, 20)
 
 
 ## Seitenplane mit leichten Falten, 11 m lang und 1,7 m hoch.
