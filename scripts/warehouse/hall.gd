@@ -613,7 +613,7 @@ func _build_outside() -> void:
 			label.shaded = true
 		# Firmenname am Hochdach (es ist um 36 Grad geneigt) und Kennzeichen
 		var front := NORTH - 16.3
-		var roof := Geo.sign_text(_content, ["NORDHUB", "FRUCHTEXPRESS", "AGRARLINIE", "GRÜNTAL"][color], Vector3(x, 3.31, front + 0.385), 0.27,
+		var roof := Geo.sign_text(_content, ["NORDHUB", "FRUCHTEXPRESS", "AGRARLINIE", "GRÜNTAL"][color], Vector3(x, 3.31, front + 0.385), 0.225,
 				Color(0.12, 0.2, 0.32) if color == 2 else Color(0.95, 0.95, 0.93), 180.0)
 		roof.rotation_degrees.x = -36.0
 		roof.shaded = true
@@ -678,7 +678,10 @@ func _truck(geo: Geo, x: float, color: Color) -> void:
 	var wood := Geo.textured("wood", Color(0.62, 0.5, 0.38), 0.7)
 	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.6)
 	var tire := Geo.material(Color(0.075, 0.075, 0.08), 0.85)
-	var glass := Geo.material(Color(0.07, 0.1, 0.13), 0.05, 0.55)
+	var glass := ShaderMaterial.new()
+	glass.shader = load("res://assets/shaders/cab_glass.gdshader")
+	glass.set_shader_parameter("cab", Vector3(x, 0, NORTH - 16.3))
+	glass.set_shader_parameter("fabric", Color(0.1, 0.16, 0.3) if color.s < 0.1 else color.lerp(Color(0.2, 0.2, 0.2), 0.35))
 	var chrome := Geo.material(Color(0.66, 0.67, 0.69), 0.32, 0.85)
 	var light := Geo.material(Color(1.0, 0.96, 0.88), 0.2, 0.0, 0.8)
 	var back := NORTH - 0.55
@@ -809,8 +812,8 @@ func _tractor(geo: Geo, x: float, z: float, cab: Material, dark: Material, tire:
 	geo.cylinder(dark, 0.55, 0.12, Vector3(x, 1.0, z - 0.75))
 	# Fahrerhaus: Unterteil, Kabine mit geneigter Scheibe, Hochdach
 	geo.hull(cab, [Vector2(0.02, 0.92), Vector2(0.0, 1.98), Vector2(0.24, 3.08), Vector2(0.75, 3.78), Vector2(2.2, 3.9),
-			Vector2(2.2, 0.92)], 2.46, Vector3(x, 0, front), 0.14, 0.16)
-	geo.box(glass, Vector3(2.16, 0.98, 0.08), Vector3(x, 2.53, front + 0.1), Vector3(12.3, 0, 0), 0.035)
+			Vector2(2.2, 0.92)], 2.46, Vector3(x, 0, front), 0.16, 0.22)
+	geo.box(glass, Vector3(2.06, 0.98, 0.08), Vector3(x, 2.53, front + 0.1), Vector3(12.3, 0, 0), 0.035)
 	geo.box(dark, Vector3(2.26, 0.07, 0.26), Vector3(x, 3.1, front + 0.14), Vector3(14, 0, 0), 0.03)
 	# Dunkle Schürze unten, Trittkante und Nebelscheinwerfer
 	geo.box(dark, Vector3(2.3, 0.14, 0.5), Vector3(x, 0.36, front + 0.2), Vector3.ZERO, 0.05)
@@ -829,7 +832,10 @@ func _tractor(geo: Geo, x: float, z: float, cab: Material, dark: Material, tire:
 	geo.box(plate, Vector3(0.52, 0.11, 0.02), Vector3(x, 0.86, front - 0.125))
 	for side: float in [-1.0, 1.0]:
 		geo.box(dark, Vector3(0.44, 0.24, 0.08), Vector3(x + side * 0.94, 0.94, front - 0.08), Vector3.ZERO, 0.03)
-		geo.box(light, Vector3(0.2, 0.13, 0.03), Vector3(x + side * 0.88, 0.94, front - 0.125), Vector3.ZERO, 0.012)
+		for lamp: float in [0.81, 0.95]:
+			geo.cylinder(chrome, 0.066, 0.02, Vector3(x + side * lamp, 0.95, front - 0.118), Vector3(90, 0, 0), -1.0, 20)
+			geo.cylinder(light, 0.052, 0.02, Vector3(x + side * lamp, 0.95, front - 0.126), Vector3(90, 0, 0), -1.0, 20)
+		geo.box(light, Vector3(0.36, 0.018, 0.02), Vector3(x + side * 0.93, 0.85, front - 0.122))
 		geo.box(amber, Vector3(0.09, 0.13, 0.03), Vector3(x + side * 1.07, 0.94, front - 0.125), Vector3.ZERO, 0.012)
 		# Türfuge, Seitenfenster, Griff, Stufen
 		geo.hull(glass, [Vector2(0.36, 2.08), Vector2(0.55, 2.96), Vector2(1.32, 2.96), Vector2(1.32, 2.08)], 0.05,
