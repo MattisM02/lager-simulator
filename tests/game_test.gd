@@ -1053,6 +1053,28 @@ func test_plan_tags_fit_their_rack() -> void:
 		check(width > 0.1 and width < view[1], "Schild ragt über das Regal: %.2f m" % width)
 
 
+func test_whole_upgrade_wall_fills_when_someone_looks() -> void:
+	await _start()
+	var wall: UpgradeWall = _game.get_node("UpgradeWall")
+	check(UpgradeWall.GRID.size() == Progress.UPGRADES.size(), "%d Fächer für %d Ausbauten" % [UpgradeWall.GRID.size(), Progress.UPGRADES.size()])
+	_player.global_position = Vector3(15, 0, 5)
+	for id: StringName in Progress.UPGRADES:
+		var most: int = Progress.UPGRADES[id].max
+		check(UpgradeWall.GRID[id].x * UpgradeWall.GRID[id].y >= most, "%s hat zu wenig Platz" % id)
+		_game.progress.owned[id] = most
+	await physics_frames(5)
+	check(wall.shown(&"schuhe") == 0, "füllt sich, obwohl niemand hinsieht")
+	_player.global_position = Vector3(-18, 0, 6)
+	await physics_frames(60)
+	for id: StringName in Progress.UPGRADES:
+		check(wall.shown(id) == Progress.UPGRADES[id].max, "%s: %d im Fach" % [id, wall.shown(id)])
+		for piece: Node3D in wall._items[id]:
+			check(piece.scale.is_equal_approx(Vector3.ONE), "%s stellt sich nicht ganz auf" % id)
+	for text: Label3D in wall.find_children("*", "Label3D", true, false):
+		var wide := text.get_aabb().size.x
+		check(wide < UpgradeWall.WIDTH and (text.text == "AUSBAUTEN" or wide < 0.66), "%s ist zu breit: %.2f m" % [text.text, wide])
+
+
 func test_plan_vehicle_comes_in_a_crate() -> void:
 	await _start()
 	var planner: Planner = _game.get_node("Planner")

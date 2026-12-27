@@ -78,6 +78,11 @@ func _ready() -> void:
 	if DisplayServer.get_name() != "headless":
 		add_child(Curtain.new())
 	player.packed.connect(_show_packed)
+	# An der Westwand neben der Infotafel
+	var wall := UpgradeWall.new(self)
+	wall.position = Vector3(Hall.WEST + 0.01, 0, 6.05)
+	wall.rotation.y = PI / 2
+	add_child(wall)
 	# Einmal unter dem Boden: So sind Staub und Regalteile übersetzt, bevor man sie braucht.
 	Rack.steps()
 	Dust.puff(self, Vector3(0, -30, 0), Vector2.ONE)

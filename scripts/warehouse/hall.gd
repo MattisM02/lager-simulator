@@ -394,7 +394,7 @@ func _build_wall_fittings() -> void:
 			_fade(label)
 			letter += 14.0
 		# Leitung mit Schaltkasten
-		for z: float in ([-9.5, 6.0] if side < 0 else [-7.0, 10.9]) + [20.5, 30.5, 40.5, 50.5]:
+		for z: float in ([-9.5, 3.5] if side < 0 else [-7.0, 10.9]) + [20.5, 30.5, 40.5, 50.5]:
 			if z < south - 0.5:
 				high.rod(gray, 0.018, at.call(0.02, CUT, z), at.call(0.02, 4.1, z), 6)
 				low.rod(gray, 0.018, at.call(0.02, 1.5, z), at.call(0.02, CUT, z), 6)
@@ -943,7 +943,8 @@ func _build_props() -> void:
 	_crowd(pallets, Pallet.wood_mesh())
 	pallets.clear()
 	for i in 3:
-		var at := Vector3(-22.8, 0, south - 1.4 - i * 1.6)
+		# Nicht vor die Ausbauwand
+		var at := Vector3(-22.8 if i < 2 else -21.2, 0, south - 1.4 - (i % 2) * 1.6)
 		for n in 9 - i * 2:
 			pallets.append(Transform3D(Basis(Vector3.UP, deg_to_rad(90.0 + (n * 7 % 5 - 2) * 0.8)), at + Vector3.UP * n * Pallet.SIZE.y))
 		var height := (9 - i * 2) * Pallet.SIZE.y
