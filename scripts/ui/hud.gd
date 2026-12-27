@@ -128,6 +128,7 @@ func _ready() -> void:
 	_game.rushed.connect(func(_order: Order) -> void: _sounds.play(&"rush"))
 	_shop.opened.connect(_sounds.play.bind(&"open"))
 	_shop.closed.connect(_sounds.play.bind(&"close"))
+	_game.built.connect(func() -> void: _sounds.play(&"goal"))
 	_game.wall_used.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
 	_shop.bought.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
 

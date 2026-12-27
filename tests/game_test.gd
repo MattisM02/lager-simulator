@@ -1766,10 +1766,14 @@ func test_hall_rises_in_plan_and_settles() -> void:
 	await physics_frames(60)
 	check(_player.rig.is_plan(), "nicht in der Planung")
 	_game.money = 3000
+	var seen: Array[String] = []
+	_game.built.connect(func() -> void: seen.append_array(_game.get_children().filter(func(n: Node) -> bool:
+		return n is Label3D and n.text.ends_with("m²")).map(func(n: Label3D) -> String: return n.text)))
 	check(_game.extend_hall(), "Erweiterung abgelehnt")
 	await physics_frames(20)
-	check(_game.hall.is_building, "Ausbau schon fertig, ohne zu wachsen")
-	await physics_frames(220)
+	check(_game.hall.is_building and seen.is_empty(), "Ausbau schon fertig, ohne zu wachsen")
+	await physics_frames(260)
+	check(seen == (["+480 m²"] as Array[String]), "Kein Abschluss gefeiert: %s" % [seen])
 	check(not _game.hall.is_building, "Ausbau wird nicht fertig")
 	check(not _game.has_node("Lawn") and not _game.hall.has_node("OldWall"), "Reste vom Ausbau bleiben stehen")
 	# Dieselbe Halle ohne Bewegung gebaut: Alles muss an derselben Stelle stehen.

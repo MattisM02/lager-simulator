@@ -4,6 +4,8 @@ extends Node3D
 
 ## Nach dem Umzug steht der Spieler zum ersten Mal in der neuen Halle.
 signal moved_in
+## Ein Hallenteil steht.
+signal built
 signal message(text: String)
 ## Eine richtige Kiste von Hand gepackt, die wievielte in Folge.
 signal gripped(chain: int)
@@ -455,6 +457,23 @@ func _grow_hall() -> void:
 	await hall.extend_south(watched)
 	set_quality(_quality)
 	uncover.call()
+	# Staub dort, wo die neuen Wände aufsetzen, und gefeiert wird, wenn der Boden frei ist.
+	var middle := (from + to) / 2
+	for x: float in [Hall.WEST + 0.6, Hall.EAST - 0.6]:
+		Dust.puff(self, Vector3(x, 0, middle), Vector2(1.2, to - from))
+	Dust.puff(self, Vector3(0, 0, to - 0.6), Vector2(Hall.EAST - Hall.WEST, 1.2))
+	var party := create_tween()
+	party.tween_interval(1.1)
+	party.tween_callback(_open_part.bind(Vector3(player.rig.plan_focus.x if watched else 0.0, 0, middle), "+%d m²" % roundi((to - from) * (Hall.EAST - Hall.WEST))))
+
+
+## Ein neuer Hallenteil ist fertig: goldene Welle, Konfetti, und was er bringt, steigt darüber auf.
+func _open_part(at: Vector3, gain: String) -> void:
+	_run_wave(at, 0.0, Color(1.0, 0.72, 0.15), 30.0, 1.6)
+	Confetti.rain(self, at + Vector3.UP * 6.0, 16.0, 320, 2.2)
+	_rise_text(gain, at + Vector3.UP * 1.5, 1.7 if player.rig.is_plan() else 0.8, Color(1.0, 0.8, 0.25), 1.2, 0.0, 3.0)
+	built.emit()
+	get_tree().call_group("avatars", "cheer")
 
 
 ## Auf dem neuen Hallenteil liegt zuerst noch Sand. Der Rückgabewert startet eine helle Kante,
@@ -554,6 +573,9 @@ func _grow_wing() -> void:
 		return
 	_wing.grow(sections, _started)
 	if _started:
+		var party := create_tween()
+		party.tween_interval(1.6)
+		party.tween_callback(_open_part.bind(Vector3(Wing.EAST - Wing.WIDTH / 2, Wing.HEIGHT, Wing._middle(_wing.built - 1)), "+%s/min" % Ui.euro(roundi(progress.wing_income() * 60.0 / _wing.built))))
 		message.emit("Halle 2 ist gewachsen: Abschnitt %d von %d arbeitet." % [_wing.built, Wing.SECTIONS])
 
 
