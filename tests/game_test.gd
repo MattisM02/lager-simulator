@@ -2372,6 +2372,27 @@ func test_hud_gamepad_plans_and_shops() -> void:
 	check(not _player.in_menu, "B schließt den Laden nicht")
 
 
+func test_whole_solar_panels_keep_clear_of_the_roof_units() -> void:
+	await _start()
+	var hall := _game.hall
+	hall.south = Hall.MAX_SOUTH
+	hall.rebuild()
+	var fields := hall._solar_fields()
+	check(fields.size() > 100, "nur %d Solarfelder auf dem großen Dach" % fields.size())
+	for at: Vector3 in fields:
+		var field := Rect2(at.x - 3.3, at.z - 0.65, 6.6, 1.3)
+		var z := Hall.NORTH + 5.0
+		while z < hall.south - 2.0:
+			for x in Hall.SKYLIGHTS:
+				check(not field.intersects(Rect2(x - 0.9, z - 1.2, 1.8, 2.4)), "Solarfeld auf der Lichtkuppel bei %s" % at)
+			z += 9.0
+		z = Hall.NORTH + Hall.ROOF_UNIT_Z
+		while z < hall.south - 2.5:
+			for x: float in [-Hall.ROOF_UNIT_X, Hall.ROOF_UNIT_X]:
+				check(not field.intersects(Rect2(x - 1.5, z - 0.85, 3.0, 1.7)), "Solarfeld auf der Lüftung bei %s" % at)
+			z += Hall.ROOF_UNIT_STEP
+
+
 func test_whole_second_hall_grows_and_earns() -> void:
 	await _start()
 	var wing: Wing = _game.get_children().filter(func(node: Node) -> bool: return node is Wing)[0]

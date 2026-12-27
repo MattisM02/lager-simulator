@@ -13,6 +13,10 @@ const LAMP_ENERGY := 2.26
 ## So viele Leuchtenreihen fasst eine Lichtfläche höchstens zusammen.
 const LAMP_ROWS := 5
 const SOLAR_STEPS := 10
+## Lüftungsgeräte auf dem Dach: links und rechts der Mitte, in den Reihen, die Solarmodule frei lassen.
+const ROOF_UNIT_X := 12.0
+const ROOF_UNIT_Z := 15.6
+const ROOF_UNIT_STEP := 15.75
 const SKYLIGHTS: Array[float] = [-15.0, 1.5, 17.0]
 const MAX_SOUTH := 52.0
 const DRIVE_GATE_WIDTH := 5.0
@@ -675,6 +679,66 @@ func _build_columns_and_roof() -> void:
 	low.instance(_content, "ColumnsLow").layers = Layers.INDOOR
 	_fade(_indoor(high.instance(_content, "Roof")))
 	_build_shafts()
+	_build_roof_top()
+
+
+## Das Dach von oben, für Luftbild und Übergang: Dachbahnen, Attika, Lichtkuppeln, Lüftung und Laufsteg.
+func _build_roof_top() -> void:
+	const TOP := HEIGHT + 0.14
+	var length := south - NORTH
+	var middle := (south + NORTH) / 2
+	var skin := ShaderMaterial.new()
+	skin.shader = load("res://assets/shaders/roof.gdshader")
+	skin.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+	skin.set_shader_parameter("area", Vector4(WEST, NORTH, EAST, south))
+	skin.set_shader_parameter("units", Vector3(ROOF_UNIT_X, NORTH + ROOF_UNIT_Z, ROOF_UNIT_STEP))
+	var trim := Geo.paint(Site.color("wall"))
+	var metal := Geo.material(Color(0.62, 0.64, 0.65), 0.45, 0.35)
+	var pale := Geo.material(Color(0.74, 0.75, 0.75), 0.6)
+	var dark := Geo.material(Color(0.07, 0.075, 0.08), 0.8)
+	var dome := Geo.material(Color(0.5, 0.62, 0.7), 0.15)
+	var geo := Geo.new()
+	geo.sheet(skin, Vector2(EAST - WEST, length), Vector3(0, TOP, middle), Vector3(-90, 0, 0))
+	for side: float in [-1.0, 1.0]:
+		geo.box(trim, Vector3(0.34, 0.42, length + 0.68), Vector3(side * (EAST + 0.17), HEIGHT + 0.2, middle))
+		geo.box(metal, Vector3(0.42, 0.04, length + 0.76), Vector3(side * (EAST + 0.17), HEIGHT + 0.42, middle))
+	for edge: float in [NORTH - 0.17, south + 0.17]:
+		geo.box(trim, Vector3(EAST - WEST, 0.42, 0.34), Vector3(0, HEIGHT + 0.2, edge))
+		geo.box(metal, Vector3(EAST - WEST, 0.04, 0.42), Vector3(0, HEIGHT + 0.42, edge))
+	var z := NORTH + 5.0
+	while z < south - 2.0:
+		for x: float in SKYLIGHTS:
+			geo.box(pale, Vector3(1.8, 0.22, 2.4), Vector3(x, TOP + 0.11, z))
+			geo.box(dome, Vector3(1.56, 0.2, 2.16), Vector3(x, TOP + 0.28, z), Vector3.ZERO, 0.09)
+		z += 9.0
+	z = NORTH + ROOF_UNIT_Z
+	while z < south - 2.5:
+		for side: float in [-1.0, 1.0]:
+			var at := Vector3(side * ROOF_UNIT_X, TOP, z)
+			geo.box(dark, Vector3(2.8, 0.2, 1.5), at + Vector3(0, 0.1, 0))
+			geo.box(pale, Vector3(3.0, 1.0, 1.7), at + Vector3(0, 0.7, 0), Vector3.ZERO, 0.04)
+			geo.box(dark, Vector3(2.4, 0.6, 0.03), at + Vector3(0, 0.72, 0.86))
+			for fan: float in [-0.72, 0.72]:
+				geo.cylinder(dark, 0.55, 0.03, at + Vector3(fan, 1.21, 0), Vector3.ZERO, -1.0, 24)
+				geo.ring(metal, 0.56, 0.04, at + Vector3(fan, 1.23, 0))
+				for blade in 3:
+					geo.box(metal, Vector3(1.04, 0.015, 0.12), at + Vector3(fan, 1.235, 0), Vector3(0, blade * 60.0 + 15.0, 0))
+			# Rohr zum Laufsteg hin, dort geht es durch das Dach.
+			geo.rod(metal, 0.16, at + Vector3(-side * 1.5, 0.5, 0), at + Vector3(-side * 3.2, 0.5, 0), 12)
+			geo.box(pale, Vector3(0.6, 0.75, 0.6), at + Vector3(-side * 3.4, 0.375, 0), Vector3.ZERO, 0.03)
+		z += ROOF_UNIT_STEP
+	z = NORTH + 6.5
+	while z < south - 2.0:
+		for x: float in [-16.0, 8.0]:
+			geo.cylinder(metal, 0.16, 0.5, Vector3(x, TOP + 0.25, z), Vector3.ZERO, -1.0, 12)
+			geo.cylinder(pale, 0.34, 0.12, Vector3(x, TOP + 0.52, z), Vector3.ZERO, 0.22, 16)
+		z += 7.0
+	# Laufsteg für die Wartung, mit Kabelbahn daneben
+	geo.box(Geo.material(Color(0.33, 0.35, 0.36), 0.8), Vector3(0.8, 0.05, length - 2.0), Vector3(0, TOP + 0.06, middle))
+	geo.box(metal, Vector3(0.14, 0.1, length - 2.0), Vector3(-0.56, TOP + 0.08, middle))
+	var top := geo.instance(_content, "RoofTop")
+	top.layers = Layers.OUTDOOR
+	_fade(top)
 
 
 ## Solarfelder in langen Reihen, mit Lücken für Wartungswege. Nur aus der Luft zu sehen.
@@ -781,7 +845,11 @@ func _solar_fields() -> Array[Vector3]:
 			# Hier und da fehlt ein Feld, wie bei Lüftern und Dachluken.
 			if (row * 7 + i * 5) % 17 == 0 or row % 9 == 8:
 				continue
-			fields.append(Vector3(WEST + 4.0 + i * 8.0, HEIGHT + 0.3, z))
+			var at := Vector3(WEST + 4.0 + i * 8.0, HEIGHT + 0.42, z)
+			var light := fposmod(z - NORTH - 5.0 + 4.5, 9.0) - 4.5
+			if absf(light) < 1.9 and SKYLIGHTS.any(func(x: float) -> bool: return absf(x - at.x) < 4.2):
+				continue
+			fields.append(at)
 		row += 1
 		z += 1.75
 	return fields
