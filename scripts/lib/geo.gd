@@ -4,9 +4,21 @@ extends RefCounted
 ## daraus ein einziges Mesh. Quader sind gefast, damit Kanten Licht fangen.
 
 static var _materials := {}
-static var _bevel_cache := {}
+## Grundkörper als Punktlisten, je Maß einmal berechnet.
+static var _shapes := {}
 
+## Material -> Part
 var _surfaces := {}
+
+
+## Punkte eines Materials. Direkt gesammelt statt über SurfaceTool: Das liest jeden Körper
+## von der Grafikkarte zurück und braucht dafür rund hundertmal so lange.
+class Part:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
 
 
 static func material(color: Color, roughness := 0.6, metallic := 0.0, glow := 0.0) -> StandardMaterial3D:
@@ -94,62 +106,57 @@ static func paper(barcode: bool) -> StandardMaterial3D:
 
 ## Bedruckte Fläche, zeigt ohne Drehung nach +Z.
 func sheet(mat: Material, size: Vector2, at: Vector3, turn := Vector3.ZERO) -> Geo:
-	var mesh := QuadMesh.new()
-	mesh.size = size
-	return add(mat, mesh, at, turn)
+	if not _shapes.has("sheet"):
+		_shapes["sheet"] = QuadMesh.new().get_mesh_arrays()
+	var basis := _turned(turn)
+	return append(mat, _shapes["sheet"], Transform3D(basis * Basis.from_scale(Vector3(size.x, size.y, 1)), at), basis)
 
 
 func box(mat: Material, size: Vector3, at: Vector3, turn := Vector3.ZERO, bevel := 0.0) -> Geo:
-	var mesh: Mesh
+	var basis := _turned(turn)
 	if bevel > 0.0:
-		mesh = _bevelled(size, bevel)
-	else:
-		mesh = BoxMesh.new()
-		(mesh as BoxMesh).size = size
-	return add(mat, mesh, at, turn)
+		return append(mat, _bevelled(size, bevel), Transform3D(basis, at), basis)
+	if not _shapes.has("box"):
+		_shapes["box"] = BoxMesh.new().get_mesh_arrays()
+	return append(mat, _shapes["box"], Transform3D(basis * Basis.from_scale(size), at), basis)
 
 
 func cylinder(mat: Material, radius: float, height: float, at: Vector3, turn := Vector3.ZERO,
 		top := -1.0, segments := 16) -> Geo:
-	var mesh := CylinderMesh.new()
-	mesh.bottom_radius = radius
-	mesh.top_radius = radius if top < 0.0 else top
-	mesh.height = height
-	mesh.radial_segments = segments
-	mesh.rings = 1
-	return add(mat, mesh, at, turn)
+	var basis := _turned(turn)
+	return append(mat, _cylinder(radius, radius if top < 0.0 else top, height, segments), Transform3D(basis, at), basis)
 
 
 func sphere(mat: Material, radius: float, at: Vector3, stretch := Vector3.ONE, segments := 12) -> Geo:
-	var mesh := SphereMesh.new()
-	mesh.radius = radius
-	mesh.height = radius * 2.0
-	mesh.radial_segments = segments
-	mesh.rings = maxi(segments / 2, 3)
-	_tool(mat).append_from(mesh, 0, Transform3D(Basis.from_scale(stretch), at))
-	return self
+	var key := ["sphere", segments]
+	if not _shapes.has(key):
+		var mesh := SphereMesh.new()
+		mesh.radius = 1.0
+		mesh.height = 2.0
+		mesh.radial_segments = segments
+		mesh.rings = maxi(segments / 2, 3)
+		_shapes[key] = mesh.get_mesh_arrays()
+	return append(mat, _shapes[key], Transform3D(Basis.from_scale(stretch * radius), at), Basis.from_scale(Vector3.ONE / stretch))
 
 
 func ring(mat: Material, radius: float, thickness: float, at: Vector3, turn := Vector3.ZERO) -> Geo:
-	var mesh := TorusMesh.new()
-	mesh.inner_radius = radius - thickness
-	mesh.outer_radius = radius + thickness
-	mesh.rings = 28
-	mesh.ring_segments = 8
-	return add(mat, mesh, at, turn)
+	var key := ["ring", radius, thickness]
+	if not _shapes.has(key):
+		var mesh := TorusMesh.new()
+		mesh.inner_radius = radius - thickness
+		mesh.outer_radius = radius + thickness
+		mesh.rings = 28
+		mesh.ring_segments = 8
+		_shapes[key] = mesh.get_mesh_arrays()
+	var basis := _turned(turn)
+	return append(mat, _shapes[key], Transform3D(basis, at), basis)
 
 
 ## Rohr zwischen zwei Punkten.
 func rod(mat: Material, radius: float, from: Vector3, to: Vector3, segments := 10) -> Geo:
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = radius
-	mesh.bottom_radius = radius
-	mesh.height = from.distance_to(to)
-	mesh.radial_segments = segments
-	mesh.rings = 1
 	var basis := Basis(Quaternion(Vector3.UP, (to - from).normalized()))
-	_tool(mat).append_from(mesh, 0, Transform3D(basis, (from + to) / 2.0))
-	return self
+	return append(mat, _cylinder(1.0, 1.0, 1.0, segments),
+			Transform3D(basis * Basis.from_scale(Vector3(radius, from.distance_to(to), radius)), (from + to) / 2.0), basis)
 
 
 ## Körper aus einem Seitenprofil (x = Tiefe, y = Höhe), quer über width gezogen.
@@ -207,20 +214,46 @@ func hull(mat: Material, profile: PackedVector2Array, width: float, at: Vector3,
 			tool.add_index(index)
 		for index: int in [flat[i], flat[i + 1], flat[i + 2]]:
 			tool.add_index(last + index)
-	return add(mat, tool.commit(), at)
+	return append(mat, tool.commit_to_arrays(), Transform3D(Basis.IDENTITY, at), Basis.IDENTITY)
 
 
 ## turn in Grad.
-func add(mat: Material, mesh: Mesh, at: Vector3, turn := Vector3.ZERO) -> Geo:
-	var radians := Vector3(deg_to_rad(turn.x), deg_to_rad(turn.y), deg_to_rad(turn.z))
-	_tool(mat).append_from(mesh, 0, Transform3D(Basis.from_euler(radians), at))
+static func _turned(turn: Vector3) -> Basis:
+	return Basis.from_euler(Vector3(deg_to_rad(turn.x), deg_to_rad(turn.y), deg_to_rad(turn.z)))
+
+
+## Hängt einen Körper an. turned dreht die Normalen und enthält im Gegensatz zu where keine Größe.
+func append(mat: Material, arrays: Array, where: Transform3D, turned: Basis) -> Geo:
+	if not _surfaces.has(mat):
+		_surfaces[mat] = Part.new()
+	var part: Part = _surfaces[mat]
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var base := part.points.size()
+	part.points.append_array(where * points)
+	part.normals.append_array(Transform3D(turned, Vector3.ZERO) * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array))
+	if arrays[Mesh.ARRAY_TEX_UV] != null:
+		part.uvs.append_array(arrays[Mesh.ARRAY_TEX_UV])
+	part.uvs.resize(part.points.size())
+	if arrays[Mesh.ARRAY_COLOR] != null:
+		part.colors.append_array(arrays[Mesh.ARRAY_COLOR])
+	for index: int in arrays[Mesh.ARRAY_INDEX]:
+		part.indices.append(base + index)
 	return self
 
 
 func mesh() -> ArrayMesh:
 	var result := ArrayMesh.new()
 	for mat: Material in _surfaces:
-		(_surfaces[mat] as SurfaceTool).commit(result)
+		var part: Part = _surfaces[mat]
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = part.points
+		arrays[Mesh.ARRAY_NORMAL] = part.normals
+		arrays[Mesh.ARRAY_TEX_UV] = part.uvs
+		if not part.colors.is_empty():
+			arrays[Mesh.ARRAY_COLOR] = part.colors
+		arrays[Mesh.ARRAY_INDEX] = part.indices
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		result.surface_set_material(result.get_surface_count() - 1, mat)
 	return result
 
@@ -259,18 +292,23 @@ static func sign_text(parent: Node, text: String, at: Vector3, height: float, co
 	return label
 
 
-func _tool(mat: Material) -> SurfaceTool:
-	if not _surfaces.has(mat):
-		var tool := SurfaceTool.new()
-		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_surfaces[mat] = tool
-	return _surfaces[mat]
+static func _cylinder(bottom: float, top: float, height: float, segments: int) -> Array:
+	var key := ["cylinder", bottom, top, height, segments]
+	if not _shapes.has(key):
+		var mesh := CylinderMesh.new()
+		mesh.bottom_radius = bottom
+		mesh.top_radius = top
+		mesh.height = height
+		mesh.radial_segments = segments
+		mesh.rings = 1
+		_shapes[key] = mesh.get_mesh_arrays()
+	return _shapes[key]
 
 
-static func _bevelled(size: Vector3, bevel: float) -> ArrayMesh:
+static func _bevelled(size: Vector3, bevel: float) -> Array:
 	var key := [size, bevel]
-	if _bevel_cache.has(key):
-		return _bevel_cache[key]
+	if _shapes.has(key):
+		return _shapes[key]
 	var half := size / 2.0
 	var inner := half - Vector3.ONE * minf(bevel, half[half.min_axis_index()] * 0.9)
 	var points := PackedVector3Array()
@@ -318,9 +356,6 @@ static func _bevelled(size: Vector3, bevel: float) -> ArrayMesh:
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = points
 	arrays[Mesh.ARRAY_NORMAL] = normals
-	# Mit Index wie die eingebauten Körper: SurfaceTool verliert sonst beim Mischen Teile.
 	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(range(points.size()))
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	_bevel_cache[key] = mesh
-	return mesh
+	_shapes[key] = arrays
+	return arrays

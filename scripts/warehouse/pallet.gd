@@ -134,9 +134,7 @@ static func far_stack_mesh(variant: int, count: int) -> ArrayMesh:
 			tint.a = 1.0
 			colors.fill(tint)
 			arrays[Mesh.ARRAY_COLOR] = colors
-			var crate := ArrayMesh.new()
-			crate.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			geo.add(_far_plastic, crate, where.origin, Vector3(0, rad_to_deg(where.basis.get_euler().y), 0))
+			geo.append(_far_plastic, arrays, where, where.basis)
 			for side: float in [-1.0, 1.0]:
 				geo.sheet(Geo.paper(true), Vector2(0.12, 0.09),
 						where.origin + Vector3(0, 0.09, side * (Goods.CRATE_SIZE.z / 2 + 0.004)), Vector3(0, 0 if side > 0 else 180, 0))

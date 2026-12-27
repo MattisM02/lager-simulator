@@ -26,6 +26,7 @@ var south := 12.0
 
 var _content: Node3D
 var _fading: Array[GeometryInstance3D] = []
+var _fixed_fading: Array[GeometryInstance3D] = []
 ## Bilder nach dem Bau, in denen das Dach kaum merklich durchscheint. So sind die Shader
 ## dafür schon übersetzt und der erste Wechsel in die Planung ruckelt nicht.
 var _warm_up := 0
@@ -33,6 +34,13 @@ var _warm_up := 0
 
 func _ready() -> void:
 	add_child(Grounds.new())
+	# Hof und Ladestation ändern sich beim Ausbau nicht.
+	_content = Node3D.new()
+	add_child(_content)
+	_build_outside()
+	_build_charging()
+	_fixed_fading = _fading.duplicate()
+	_content = null
 	rebuild()
 
 
@@ -66,7 +74,7 @@ func set_open(amount: float) -> void:
 func rebuild() -> void:
 	if _content:
 		_content.queue_free()
-	_fading.clear()
+	_fading = _fixed_fading.duplicate()
 	_warm_up = 30
 	_content = Node3D.new()
 	add_child(_content)
@@ -74,11 +82,9 @@ func rebuild() -> void:
 	_build_walls()
 	_build_columns_and_roof()
 	_build_signs()
-	_build_outside()
 	_build_lights()
 	_build_sun_shield()
 	_build_props()
-	_build_charging()
 	var probe := ReflectionProbe.new()
 	probe.size = Vector3(EAST - WEST + 1, HEIGHT + 1, south - NORTH + 1)
 	probe.position = Vector3(0, HEIGHT / 2, (south + NORTH) / 2)
@@ -88,13 +94,6 @@ func rebuild() -> void:
 	probe.box_projection = true
 	probe.intensity = 0.8
 	_content.add_child(probe)
-	# Der Himmel spiegelt sich nur draußen; sonst scheint die Sonne durch die Wände auf den Boden.
-	var yard := ReflectionProbe.new()
-	yard.size = Vector3(150, 30, 100)
-	yard.position = Vector3(0, 10, NORTH - 50.5)
-	yard.origin_offset = Vector3(0, -6, 30)
-	yard.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
-	_content.add_child(yard)
 
 
 func _build_floor() -> void:
@@ -354,6 +353,13 @@ func _build_outside() -> void:
 		color += 1
 		_body(Vector3(2.6, 3.9, 17), Vector3(x, 1.95, NORTH - 9.0))
 	geo.instance(_content, "Outside")
+	# Der Himmel spiegelt sich nur draußen; sonst scheint die Sonne durch die Wände auf den Boden.
+	var yard := ReflectionProbe.new()
+	yard.size = Vector3(150, 30, 100)
+	yard.position = Vector3(0, 10, NORTH - 50.5)
+	yard.origin_offset = Vector3(0, -6, 30)
+	yard.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+	_content.add_child(yard)
 	_build_front_signs()
 
 	# Zaun mit alpha-gestanzten Gitterfeldern
