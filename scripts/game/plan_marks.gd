@@ -1,6 +1,6 @@
 class_name PlanMarks
 extends Node3D
-## Was die Planung im Lager selbst zeigt: über jedem Ausgang, was dort wartet oder verdient wird, und einen Ring dort, wo es klemmt.
+## Was die Planung im Lager selbst zeigt: über einem Ausgang, was dort wartet oder geladen ist, und einen Ring dort, wo es klemmt.
 
 const EARNED := Color(0.55, 1.0, 0.65)
 const WAITING := Color(1.0, 0.8, 0.25)
@@ -12,11 +12,17 @@ const GAP := 10.0
 const RACK_REACH := 95.0
 
 const LOAD_BAR := 0.36
+## Die Schilder liegen über den Namen des Personals, das darunter durchgeht.
+const ON_TOP := 8
 ## Luft zwischen Text und Rand der Karte, in Metern.
 const CARD_PAD := Vector2(0.7, 0.3)
 
 ## Flächen der Anzeige, hinter denen kein Schild liegen soll. Das HUD trägt sie ein.
 var panels: Array[Rect2] = []
+## Meldungen oben in der Mitte: Auch ihnen weichen die Schilder hier aus.
+var messages: Array[Rect2] = []
+## F1: auch Schilder ohne Neuigkeit, dazu Verdienst je Ausgang und Zahlen an den Regalen.
+var full := false
 var _game: Game
 ## Schild -> Platz im Lager, und wie weit es im Bild davon weggerückt ist.
 var _homes := {}
@@ -65,7 +71,7 @@ func _load_bar(sign: Label3D) -> ShaderMaterial:
 	look.shader = load("res://assets/shaders/slot_bar.gdshader")
 	look.set_shader_parameter("count", Truck.CAPACITY)
 	look.set_shader_parameter("size", Vector2(2.3, LOAD_BAR))
-	look.render_priority = 3
+	look.render_priority = ON_TOP + 2
 	var bar := MeshInstance3D.new()
 	bar.name = "Loads"
 	bar.mesh = QuadMesh.new()
@@ -90,13 +96,15 @@ func _sign(at: Vector3) -> Label3D:
 	result.no_depth_test = true
 	result.outline_size = 10
 	result.outline_modulate = Color(0.01, 0.015, 0.02)
-	result.render_priority = 3
-	result.outline_render_priority = 2
+	result.render_priority = ON_TOP + 2
+	result.outline_render_priority = ON_TOP + 1
 	result.visible = false
 	result.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_homes[result] = at
 	_shifts[result] = Vector2.ZERO
 	_cards[result] = card_behind(result)
+	_cards[result].render_priority = ON_TOP
+	_cards[result].set_shader_parameter("dense", 0.97)
 	return result
 
 
@@ -144,7 +152,7 @@ func _seat(delta: float) -> void:
 	if not camera:
 		return
 	var screen := get_viewport().get_visible_rect()
-	var taken := panels.duplicate()
+	var taken := panels + messages
 	for sign: Label3D in _homes:
 		var home: Vector3 = _homes[sign]
 		if not sign.visible or camera.is_position_behind(home):
@@ -266,8 +274,8 @@ func show_marks(amount: float, delta: float) -> void:
 		return
 	_wait = 0.25
 	for lane in _signs.size():
-		_signs[lane].visible = lane < _game.served_lanes()
-		if not _signs[lane].visible:
+		_signs[lane].visible = false
+		if lane >= _game.served_lanes():
 			continue
 		var open := 0
 		var worth := 0
@@ -275,10 +283,17 @@ func show_marks(amount: float, delta: float) -> void:
 			if order.lane == lane and order.helper < 0:
 				open += 1
 				worth += _game.reward_for(order, true)
-		_signs[lane].modulate = WAITING if open else EARNED
-		_signs[lane].text = ("WA %d: %d offen\n+%s" % [lane + 1, open, Ui.euro(worth)] if open
-				else "WA %d\n%s/min" % [lane + 1, Ui.euro(_game.report.per_minute(lane))])
 		var truck := _game.truck_at(lane)
+		# Der Name des Ausgangs steht schon am Boden: Ein Schild braucht nur, wo etwas los ist.
+		if not (full or open or truck.loads > 0 or not truck.is_docked()):
+			continue
+		_signs[lane].visible = true
+		_signs[lane].modulate = WAITING if open else EARNED
+		_signs[lane].text = "WA %d" % (lane + 1)
+		if open:
+			_signs[lane].text += ": %d offen\n+%s" % [open, Ui.euro(worth)]
+		elif full:
+			_signs[lane].text += "\n%s/min" % Ui.euro(_game.report.per_minute(lane))
 		if not truck.is_docked():
 			_signs[lane].text += "\nLkw unterwegs"
 		elif truck.loads > 0 and truck.has_room():

@@ -43,6 +43,15 @@ func banner() -> PanelContainer:
 	return _banner
 
 
+## Wo gerade Meldungen stehen. Schilder im Lager weichen ihnen aus.
+func areas() -> Array[Rect2]:
+	var result: Array[Rect2] = []
+	for card in _toasts + [_banner]:
+		if is_instance_valid(card) and card.is_visible_in_tree():
+			result.append(card.get_global_rect())
+	return result
+
+
 func show_message(text: String) -> void:
 	for toast in _toasts:
 		if (toast.get_meta(&"text") as String) == text:

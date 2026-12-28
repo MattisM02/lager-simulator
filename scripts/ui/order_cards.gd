@@ -1,9 +1,8 @@
 class_name OrderCards
 extends VBoxContainer
-## Rechts oben: die offenen Aufträge als Karten, die ältesten zuerst. Passen nicht alle
-## untereinander, zählt die letzte Zeile den Rest. In der Planung ist jeder Auftrag nur eine Zeile,
-## in der Halle nur die, die schon das Personal packt: Sie stehen unter denen, die auf dich warten.
-## Es sind höchstens vier Zeilen, damit die Halle dahinter frei bleibt.
+## Rechts oben: die offenen Aufträge. Groß ist nur der, an dem du gerade packst, und der nächste, der auf
+## dich wartet. Alle anderen sind eine Zeile, die vom Personal stehen unten. In der Planung ist jeder eine Zeile.
+## Es sind höchstens vier Zeilen, in der Halle drei, damit sie frei bleibt; die letzte zählt den Rest.
 
 const WIDTH := 284.0
 const RAIN := Color(0.5, 0.78, 1.0)
@@ -12,6 +11,7 @@ const BELOW := 182.0
 const SLIM := 8.0
 ## Mehr Zeilen gibt es nicht: Was an welchem Tor wartet, steht in der Planung dort auf dem Boden.
 const SLIM_MOST := 4
+const SLIM_HALL := 3
 
 
 class Card extends PanelContainer:
@@ -175,7 +175,8 @@ class Card extends PanelContainer:
 
 var _game: Game
 var _pictures: Dictionary
-var _count: Label
+## Zuschlag bei Regen oder für gefragte Ware; steht nur da, solange er gilt.
+var _bonus: PanelContainer
 var _rain: Control
 var _rain_text: Label
 var _rain_drop: Glyph
@@ -201,10 +202,10 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	custom_minimum_size.x = WIDTH
 	add_theme_constant_override("separation", 6)
 	mouse_filter = MOUSE_FILTER_IGNORE
-	var head := Ui.row(Ui.panel(self, Ui.glass(SLIM)))
-	Ui.caption(head, "Aufträge", Ui.TEXT)
-	Ui.spring(head)
-	_rain = Ui.row(head, 4)
+	_bonus = Ui.panel(self, Ui.glass(SLIM))
+	_bonus.visible = false
+	_bonus.size_flags_horizontal = SIZE_SHRINK_END
+	_rain = Ui.row(_bonus, 5)
 	_rain_drop = Glyph.new(&"tropfen", 15, RAIN)
 	_rain.add_child(_rain_drop)
 	_hot = TextureRect.new()
@@ -214,16 +215,13 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	_hot.mouse_filter = MOUSE_FILTER_IGNORE
 	_rain.add_child(_hot)
 	_rain_text = Ui.label(_rain, Ui.SMALL, RAIN, Ui.BOLD)
-	_rain.modulate.a = 0.0
-	Ui.spring(head)
-	_count = Ui.label(head, Ui.SMALL, Ui.MUTED)
 	_more = Ui.panel(self, Ui.glass(SLIM))
 	_more_text = Ui.label(_more, Ui.SMALL, Ui.MUTED, Ui.BOLD)
 	_more_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sort_children.connect(_glide)
 
 
-## Der Platz dafür bleibt immer frei, damit nichts rückt.
+## Kommt der Zuschlag, gleiten die Aufträge ein Stück nach unten.
 func _show_rain() -> void:
 	var left := _game.weather.pay_left()
 	var hot := _game.demand
@@ -238,7 +236,7 @@ func _show_rain() -> void:
 		_rain_text.text = "%s · %s" % [Ui.times(Game.DEMAND_FACTOR), Order.clock(_game.demand_left)]
 	elif left > 0.0:
 		_rain_text.text = "+%d %% · %d s" % [roundi((Weather.PAY - 1.0) * 100.0), ceili(left)]
-	_rain.modulate.a = move_toward(_rain.modulate.a, 1.0 if left > 0.0 or hot else 0.0, 0.25)
+	_bonus.visible = left > 0.0 or hot != &""
 
 
 ## Nach dem Anordnen: Jede Karte startet, wo ihr Auftrag eben noch zu sehen war. Nur gezeichnet, nicht verschoben.
@@ -279,7 +277,7 @@ func refresh() -> void:
 		orders = orders.duplicate()
 		orders.erase(hurried)
 		orders.push_front(hurried)
-	var now := [_game.demand, slim, room, own.order.number if own else -1, own.get("have")]
+	var now := [_game.demand, _bonus.visible, slim, room, own.order.number if own else -1, own.get("have")]
 	for order in orders:
 		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper])
 	if now != _shown:
@@ -297,11 +295,14 @@ func _is_open(order: Order, own: Dictionary) -> bool:
 	return order.helper < 0 or order.rush > 0.0 or own.get("order") == order
 
 
+func _is_big(order: Order, own: Dictionary, place: int) -> bool:
+	return own.get("order") == order or place == 0 and _is_open(order, own)
+
+
 func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool) -> void:
 	add_theme_constant_override("separation", 3 if slim else 6)
-	_count.text = "%d offen" % orders.size() if orders.size() > 0 else "alles verladen"
 	var gap := get_theme_constant("separation")
-	var left := room - (get_child(0) as Control).get_combined_minimum_size().y
+	var left := room - (_bonus.get_combined_minimum_size().y if _bonus.visible else 0.0)
 	var footer := _more.get_combined_minimum_size().y + gap
 	var fit := 0
 	var rows := 0
@@ -312,9 +313,9 @@ func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool) ->
 			move_child(_more, -1)
 		var card := _cards[i]
 		card.visible = true
-		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own, slim or not _is_open(orders[i], own), _game.demand)
+		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own, slim or not _is_big(orders[i], own, i), _game.demand)
 		var need := card.get_combined_minimum_size().y + gap
-		if card._slim and rows == SLIM_MOST or need + (footer if i < orders.size() - 1 else 0.0) > left:
+		if card._slim and rows == (SLIM_MOST if slim else SLIM_HALL) or need + (footer if i < orders.size() - 1 else 0.0) > left:
 			break
 		left -= need
 		fit += 1

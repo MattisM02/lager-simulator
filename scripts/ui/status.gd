@@ -1,13 +1,14 @@
 class_name StatusColumn
 extends VBoxContainer
-## Links oben: Kontostand, Lagerstufe, Ziel, der Weg zu den Ausbauten und die laufende Serie.
+## Links oben: Kontostand mit Lagerstufe, der Weg zu den Ausbauten, das Ziel und die laufende Serie.
+## Je Karte nur eine Aussage; was ein Balken zeigt, steht nicht noch einmal daneben.
 ## Die Serie steht zuunterst, damit ihr Kommen und Gehen nichts verschiebt.
 
 signal shop_wanted
 ## Ein Schritt zum ersten Auftrag ist geschafft.
 signal stepped
 
-const WIDTH := 300.0
+const WIDTH := 284.0
 ## So lange steht eine Karte in der Ich-Ansicht noch da, nachdem sich auf ihr etwas getan hat.
 const CALM := 6.0
 
@@ -25,19 +26,16 @@ var _coin: Glyph
 var _rate: Label
 var _level := 0
 var _badge: Glyph
-var _level_title: Label
-var _xp_left: Label
 var _xp: Meter
-## Sterne aus Umzügen, neben dem Balken; ohne Sterne nicht da.
+## Sterne aus Umzügen, neben dem Einkommen; ohne Sterne nicht da.
 var _star: Glyph
 var _stars: Label
-var _goal_caption: Label
 var _step := 0
 var _goal_text: Label
-var _goal_reward: Label
 var _goal_value: Label
 var _goal: Meter
 var _shop: Button
+var _goal_card: PanelContainer
 var _offers: Label
 var quick: QuickBuy
 var _offers_tween: Tween
@@ -46,13 +44,12 @@ var _streak_factor: Label
 var _streak_text: Label
 var _streak_time: Meter
 var _streak_seconds := -1
-## Stufe, Ziel und Laden: restliche Sekunden, bis sie in der Ich-Ansicht ausblenden.
+## Ziel und Laden: restliche Sekunden, bis sie in der Ich-Ansicht ausblenden.
 var _awake: Dictionary[Control, float] = {}
 ## Was auf der Karte zuletzt stand; ändert es sich, taucht sie wieder auf.
 var _news: Dictionary[Control, int] = {}
-## Steht für die ausgeblendete Ladenkarte auf dem Kontostand: Taste und Zahl der Angebote.
-var _hint: HBoxContainer
-var _hint_count: Label
+## Was auf der Ladenkarte steht, solange B nichts kauft.
+var _shop_line: HBoxContainer
 
 
 func _init(game: Game) -> void:
@@ -61,69 +58,43 @@ func _init(game: Game) -> void:
 	add_theme_constant_override("separation", Ui.GAP)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_build_money()
-	_build_level()
-	_build_goal()
 	_build_shop()
+	_build_goal()
 	_build_streak()
 
 
 func _build_money() -> void:
 	var card := Ui.panel(self)
-	card.custom_minimum_size.y = 78
-	var line := Ui.row(card, 10)
-	_coin = Glyph.new(&"muenze", 38)
+	var rows := Ui.column(card, 7)
+	var line := Ui.row(rows, 10)
+	line.custom_minimum_size.y = 52
+	_coin = Glyph.new(&"muenze", 32)
 	line.add_child(_coin)
 	var lines := Ui.column(line, -3)
-	lines.alignment = BoxContainer.ALIGNMENT_CENTER
-	_money = Ui.label(lines, Ui.HERO, Ui.TEXT, Ui.BOLD)
-	_rate = Ui.label(lines, Ui.SMALL, Ui.MONEY)
-	var over := Control.new()
-	over.mouse_filter = MOUSE_FILTER_IGNORE
-	card.add_child(over)
-	_hint = Ui.row(over, 5)
-	Ui.key(_hint, "U")
-	_hint_count = Ui.label(_hint, Ui.SMALL, Ui.ACCENT, Ui.BOLD)
-	_hint.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE)
-	_hint.grow_horizontal = GROW_DIRECTION_BEGIN
-	_hint.grow_vertical = GROW_DIRECTION_BEGIN
-	_hint.modulate.a = 0.0
-
-
-func _build_level() -> void:
-	var card := Ui.panel(self)
-	_awake[card] = CALM
-	var line := Ui.row(card, 10)
-	_badge = Glyph.new(&"stufe", 34)
-	line.add_child(_badge)
-	var lines := Ui.column(line, 5)
 	lines.size_flags_horizontal = SIZE_EXPAND_FILL
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
-	var top := Ui.row(lines)
-	_level_title = Ui.label(top, Ui.BODY, Ui.TEXT, Ui.BOLD)
-	Ui.spring(top)
-	_xp_left = Ui.label(top, Ui.SMALL, Ui.MUTED)
-	var bottom := Ui.row(lines, 4)
-	_xp = Meter.new(6)
-	bottom.add_child(_xp)
+	_money = Ui.label(lines, Ui.HEADLINE, Ui.TEXT, Ui.BOLD)
+	var below := Ui.row(lines, 4)
+	_rate = Ui.label(below, Ui.SMALL, Ui.MONEY)
 	_star = Glyph.new(&"stern", 13)
-	bottom.add_child(_star)
-	_stars = Ui.label(bottom, Ui.SMALL, Ui.ACCENT, Ui.BOLD)
+	below.add_child(_star)
+	_stars = Ui.label(below, Ui.SMALL, Ui.ACCENT, Ui.BOLD)
+	_badge = Glyph.new(&"stufe", 34)
+	line.add_child(_badge)
+	_xp = Meter.new(4)
+	rows.add_child(_xp)
 
 
 func _build_goal() -> void:
-	var card := Ui.panel(self)
-	_awake[card] = CALM
-	var lines := Ui.column(card, 4)
-	var top := Ui.row(lines, 6)
-	top.add_child(Glyph.new(&"ziel", 14))
-	_goal_caption = Ui.caption(top, "Ziel", Ui.ACCENT)
-	Ui.spring(top)
-	_goal_reward = Ui.label(top, Ui.SMALL, Ui.MONEY, Ui.BOLD)
+	_goal_card = Ui.panel(self)
+	_awake[_goal_card] = CALM
+	var lines := Ui.column(_goal_card, 6)
 	_goal_text = Ui.label(lines, Ui.BODY)
 	_goal_text.clip_text = true
 	_goal_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var bottom := Ui.row(lines, 10)
-	_goal = Meter.new(6, Ui.MONEY)
+	var bottom := Ui.row(lines, 8)
+	bottom.add_child(Glyph.new(&"ziel", 14))
+	_goal = Meter.new(4, Ui.MONEY)
 	bottom.add_child(_goal)
 	_goal_value = Ui.label(bottom, Ui.SMALL, Ui.MUTED)
 
@@ -139,23 +110,23 @@ func _build_shop() -> void:
 	add_child(_shop)
 	_awake[_shop] = CALM
 	var line := Ui.row(_shop, 10)
-	line.set_anchors_and_offsets_preset(PRESET_TOP_WIDE, PRESET_MODE_MINSIZE, 12)
-	line.offset_bottom = 34
+	_shop_line = line
+	line.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 8)
 	Ui.key(line, "U")
-	var title := Ui.label(line, Ui.BODY, Ui.TEXT, Ui.BOLD)
+	var title := Ui.label(line, Ui.BODY)
 	title.text = "Ausbauten"
 	Ui.spring(line)
 	_offers = Ui.label(line, Ui.SMALL, Ui.INK, Ui.BOLD)
 	_offers.add_theme_stylebox_override("normal", Ui.box(Ui.ACCENT, 10, 0))
 	_offers.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_offers.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_offers.custom_minimum_size = Vector2(96, 22)
+	_offers.custom_minimum_size = Vector2(30, 22)
 	_offers.size_flags_vertical = SIZE_SHRINK_CENTER
 	_offers.visible = false
 	quick = QuickBuy.new(_game)
 	_shop.add_child(quick)
-	quick.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE, PRESET_MODE_MINSIZE, 6)
-	_shop.custom_minimum_size.y = 104
+	quick.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_shop.custom_minimum_size.y = 40
 
 
 func _build_streak() -> void:
@@ -179,17 +150,17 @@ func wake() -> void:
 		_awake[card] = CALM
 
 
-## Beim Laufen und Fahren blenden Stufe, Ziel und Laden aus, solange sich dort nichts tut. Nichts rückt nach.
+## Beim Laufen und Fahren blenden Ziel und Laden aus, solange sich dort nichts tut. Nichts rückt nach.
+## Reicht das Geld für einen Ausbau, bleibt der Laden stehen.
 func fade(playing: bool, delta: float) -> void:
 	# Wer neu ist, behält sein erstes Ziel vor Augen.
 	if not playing or warm or _game.progress.goal == 0:
 		wake()
-	if quick.is_holding():
+	if quick.is_holding() or _offers.visible:
 		_awake[_shop] = CALM
 	for card in _awake:
 		_awake[card] = maxf(_awake[card] - delta, 0.0)
 		card.modulate.a = move_toward(card.modulate.a, 1.0 if _awake[card] > 0.0 else 0.0, delta * (5.0 if _awake[card] > 0.0 else 1.2))
-	_hint.modulate.a = 1.0 - _shop.modulate.a if _offers.visible else 0.0
 
 
 ## Mehr Angebote, XP oder Fortschritt am Ziel: Die Karte zeigt sich wieder.
@@ -212,6 +183,7 @@ func tick(delta: float, money: int) -> void:
 		_shown_money = move_toward(_shown_money, money, maxf(absf(gap) * 6.0, 40.0) * delta)
 		_write_money()
 	_show_trend(0 if absf(gap) < 1.0 else signi(roundi(gap)))
+	_shop_line.modulate.a = 1.0 - quick.modulate.a
 	var progress := _game.progress
 	var running := progress.streak > 0
 	if _streak.visible != (running or warm):
@@ -229,9 +201,8 @@ func tick(delta: float, money: int) -> void:
 ## Am Anfang ist "0 / 1" keine Hilfe: Die Karte führt durch den ersten Auftrag.
 func _show_first_order() -> int:
 	var now := Guide.first_order(_game)
-	_goal_caption.text = "ERSTER AUFTRAG"
 	_goal_text.text = now[0]
-	_goal_value.text = "Schritt %d / %d" % [now[1] + 1, Guide.FIRST_STEPS]
+	_goal_value.text = "%d / %d" % [now[1] + 1, Guide.FIRST_STEPS]
 	_goal.show_value((now[1] + now[2]) / Guide.FIRST_STEPS)
 	if now[1] > _step:
 		_pop(_goal_text, 1.12)
@@ -245,10 +216,8 @@ func refresh(offers: int) -> void:
 	var progress := _game.progress
 	var rate := progress.idle_income()
 	_rate.visible = rate > 0.0
-	_rate.text = Ui.rate(rate) + " von allein"
-	_level_title.text = "Lagerstufe %d" % progress.level
+	_rate.text = Ui.rate(rate)
 	_badge.text = str(progress.level)
-	_xp_left.text = "noch %s XP" % Ui.short(progress.xp_needed() - progress.xp)
 	var part := float(progress.xp) / progress.xp_needed()
 	if progress.level > _level and _level > 0:
 		_xp.wrap_to(part)
@@ -260,21 +229,16 @@ func refresh(offers: int) -> void:
 	_stars.visible = progress.stars > 0
 	_stars.text = str(progress.stars)
 	var goal := progress.current_goal()
-	_goal_caption.text = "NEUSTART %d / %d" % [progress.fresh + 1, Progress.FRESH.size()] if progress.is_fresh() else "AUFGABE" if progress.has_task() else "ZIEL"
 	_goal_text.text = goal.text
-	_goal_reward.text = "+" + Ui.euro(goal.reward)
 	var value := mini(progress.goal_value(), goal.target)
 	_goal_value.text = "%s / %s" % [Ui.short(value), Ui.short(goal.target)]
 	if progress.goal == 0:
 		value = _show_first_order()
 	else:
 		_goal.show_value(float(value) / goal.target)
-	_tell(_awake.keys()[0], progress.level * 1000000 + progress.xp)
-	_tell(_awake.keys()[1], hash([progress.goal, progress.fresh, value]))
+	_tell(_goal_card, hash([progress.goal, progress.fresh, value]))
 	_tell(_shop, hash([offers, quick.id if quick.affordable() else &""]))
 	quick.refresh()
-	_shop.custom_minimum_size.y = 104 if quick.visible else 44
-	_hint_count.text = str(offers)
 	if _offers.visible != (offers > 0):
 		_offers.visible = offers > 0
 		if _offers_tween:
@@ -284,7 +248,7 @@ func refresh(offers: int) -> void:
 			_offers_tween = _offers.create_tween().set_loops()
 			_offers_tween.tween_property(_offers, "modulate:a", 0.55, 0.7).set_trans(Tween.TRANS_SINE)
 			_offers_tween.tween_property(_offers, "modulate:a", 1.0, 0.7).set_trans(Tween.TRANS_SINE)
-	_offers.text = "%d kaufbar" % offers
+	_offers.text = str(offers)
 
 
 ## Wohin Münzen fliegen.

@@ -12,6 +12,8 @@ var _waypoint: Waypoint
 var _status: StatusColumn
 var _orders: OrderCards
 var _notices: Notices
+## Was die Pause aus dem Bild genommen hat.
+var _put_away: Array[CanvasItem] = []
 var _shop: Shop
 var _welcome: Welcome
 var _pause: PauseMenu
@@ -27,6 +29,8 @@ var _fork_view := ForkView.new()
 var _help: PanelContainer
 var _help_rows: GridContainer
 var _help_shown := []
+## F1: alle Tasten statt nur der wichtigsten.
+var _help_full := false
 ## So lange ist man unterwegs, bis die Tastenhilfe zu einer Zeile zusammenklappt.
 const LEARN_TIME := 75.0
 var _ring: GripRing
@@ -74,7 +78,7 @@ func _ready() -> void:
 	_gauge = Gauge.new()
 	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_gauge)
-	Ui.place(_gauge, Control.PRESET_BOTTOM_RIGHT, Rect2(-256, -164, 240, 148))
+	Ui.place(_gauge, Control.PRESET_BOTTOM_RIGHT, Rect2(Vector2(-Ui.MARGIN, -Ui.MARGIN) - Gauge.SIZE, Gauge.SIZE))
 	_root.add_child(_fork_view)
 	_game.storing_paid.connect(_fork_view.show_pay)
 	var wide := ForkView.SIZE + Vector2i(8, 8)
@@ -117,8 +121,8 @@ func _ready() -> void:
 	var photo := Photo.new(self)
 	add_child(photo)
 	photo.taken.connect(show_message)
-	_pause.opened.connect(_update_menu)
-	_pause.closed.connect(_update_menu)
+	_pause.opened.connect(_clear_for_pause)
+	_pause.closed.connect(_back_from_pause)
 	_pause.opened.connect(_sounds.play.bind(&"open"))
 	_pause.closed.connect(_sounds.play.bind(&"close"))
 
@@ -179,8 +183,7 @@ func _input(event: InputEvent) -> void:
 		AudioServer.set_bus_mute(0, muted)
 		show_message("Ton aus" if muted else "Ton an")
 	elif event.is_action_pressed("toggle_help") and not _shop.is_open:
-		var mode := _help_mode()
-		_game.progress.learned[mode] = 0.0 if _knows_keys() else LEARN_TIME
+		_help_full = not _help_full
 		_show_help(_help_lines(_game.player.vehicle))
 		_status.wake()
 	elif event.is_action_pressed("toggle_guide"):
@@ -256,13 +259,16 @@ func _process(delta: float) -> void:
 	_fork_view.tick(delta, null if menu else shown, player.rig.zoom < lerpf(CameraRig.THIRD_NEAR, CameraRig.THIRD, 0.6))
 	# Der Flug zur Ankunft gehört dem neuen Standort.
 	var arriving := player.rig.is_arriving()
-	_help.visible = not planning and not arriving
+	_help.visible = not planning and not arriving and not menu
+	# Unter dem Laden steht dasselbe noch einmal: Halb verdeckt wäre es nur Unruhe.
+	_status.visible = not _shop.is_open
+	_orders.visible = not _shop.is_open
 	if not menu:
 		_learn(delta)
 	_waypoint.tick(delta, player, _game.guide_on and not planning and not menu and not arriving, [_status, _orders, _help, _gauge, _fork_view])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")
-		_plan.known = _knows_keys() if planning else false
+		_plan.full = _help_full
 		_plan.show_tool(planner.tool, planner.can_undo())
 	_slow -= delta
 	if _slow <= 0.0:
@@ -288,7 +294,9 @@ func _refresh() -> void:
 		_game.player.rig.covered = _plan.size.y / get_viewport().get_visible_rect().size.y
 	_orders.below = _plan.size.y + _plan.strip.size.y + Ui.GAP + 2 * Ui.MARGIN if _plan.visible else 180.0 + _fork_view.size.y + Ui.GAP if _fork_view.visible else OrderCards.BELOW
 	_orders.refresh()
+	_game.marks.full = _help_full
 	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _plan.get_global_rect(), _plan.strip.get_global_rect()]
+	_game.marks.messages = _notices.areas()
 	_show_help(_help_lines(_game.player.vehicle))
 	if _shop.visible:
 		_shop.refresh()
@@ -318,6 +326,22 @@ func _help_out(advice: Dictionary) -> void:
 			_shop.choose(advice.id)
 		&"show":
 			_game.look_at_spot(advice.at)
+
+
+## In der Pause steht nur ihr Fenster im Bild. Das Spiel steht still, also muss sich niemand sonst darum kümmern.
+func _clear_for_pause() -> void:
+	for part: CanvasItem in _root.get_children():
+		if part != _pause and part.visible:
+			part.hide()
+			_put_away.append(part)
+	_update_menu()
+
+
+func _back_from_pause() -> void:
+	for part in _put_away:
+		part.show()
+	_put_away.clear()
+	_update_menu()
 
 
 func _update_menu() -> void:
@@ -397,8 +421,6 @@ func _show_prompt(text: String) -> void:
 
 ## [Tasten, was sie tun]
 func _help_mode() -> String:
-	if _game.player.rig.is_plan():
-		return "Planung"
 	return _game.player.vehicle.title if _game.player.vehicle else "Fuß"
 
 
@@ -410,7 +432,9 @@ func _knows_keys() -> bool:
 func _learn(delta: float) -> void:
 	var player := _game.player
 	_tell_of_sprint(delta)
-	var pace := 1.0 if player.rig.is_plan() else absf(player.vehicle.speed) if player.vehicle else player.velocity.length()
+	if player.rig.is_plan():
+		return
+	var pace := absf(player.vehicle.speed) if player.vehicle else player.velocity.length()
 	if pace > 0.5 and not _knows_keys():
 		var learned := _game.progress.learned
 		learned[_help_mode()] = learned.get(_help_mode(), 0.0) + delta
@@ -430,27 +454,31 @@ func _tell_of_sprint(delta: float) -> void:
 			show_message("%s halten: rennen" % ("RB" if Pad.active else "Umschalt"))
 
 
+## Zuerst nur, was man gerade braucht; wer die Tasten kann, sieht eine Zeile. F1 zeigt alle.
 func _help_lines(vehicle: Vehicle) -> Array:
 	var lines := []
-	if _knows_keys():
-		return [["F1", "Tasten zeigen"]]
+	if not _help_full and _knows_keys():
+		return [["F1", "Tasten"]]
 	if vehicle == null:
-		lines = [["WASD", "Gehen"], ["Umschalt", "Rennen"], ["E", "Benutzen, halten für mehr"]]
+		lines = [["WASD", "Gehen"], ["E", "Benutzen"]]
+		if _help_full:
+			lines.insert(1, ["Umschalt", "Rennen"])
 	else:
 		lines = [["WASD", "Fahren"], ["Leertaste", "Bremse"]]
+		if Pad.active and _help_full:
+			lines.append(["LT  RT", "Zurück / Gas"])
 		if vehicle.has_fork:
 			lines.append(["R  F", "Gabel heben / senken"])
-		if vehicle.fork_max > 1.0:
+		if vehicle.fork_max > 1.0 and _help_full:
 			lines.append(["1  2  3", "Gabel auf Regalebene"])
 		lines.append(["E", "Absteigen"])
-	if Pad.active:
-		if vehicle:
-			lines.append(["LT  RT", "Zurück / Gas"])
-		else:
-			lines.append(["Mausrad", "Zoom"])
-		lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["H", "Wegweiser"], ["Esc", "Pause"], ["F1", "Hilfe einklappen"]])
+	if not _help_full:
+		lines.append(["F1", "Alle Tasten"])
 		return lines
-	lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["H", "Wegweiser"], ["Mausrad", "Zoom"], ["F3  M", "Grafik / Ton"], ["Esc", "Pause"], ["F1", "Hilfe einklappen"]])
+	lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["U", "Ausbauten"], ["B", "Besten Ausbau kaufen, halten"], ["H", "Wegweiser"]])
+	if not Pad.active:
+		lines.append_array([["Mausrad", "Zoom"], ["F3  M", "Grafik / Ton"], ["F12", "Foto"]])
+	lines.append_array([["Esc", "Pause"], ["F1", "Einklappen"]])
 	return lines
 
 

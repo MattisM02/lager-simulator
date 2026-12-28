@@ -25,7 +25,7 @@ var _going := false
 func _init() -> void:
 	visible = false
 	alignment = ALIGNMENT_CENTER
-	add_theme_constant_override("separation", 14)
+	add_theme_constant_override("separation", 11)
 	# Die Karte schneidet dem Foto runde Ecken.
 	var mask := Panel.new()
 	mask.add_theme_stylebox_override("panel", Ui.box(Color.WHITE))

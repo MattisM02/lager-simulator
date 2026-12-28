@@ -296,7 +296,8 @@ func show_tag(amount: float) -> void:
 	tag.visible = amount > 0.01 and not is_resting()
 	if tag.visible:
 		tag.transparency = 1.0 - amount
-		tag.text = "%s %d %%" % [nickname, roundi(order.work * 100.0)] if order else "%s: Pause" % nickname
+		# Wie weit die Arbeit ist, zeigt der Balken der Karte.
+		tag.text = nickname if order else "%s: Pause" % nickname
 		if boost > 0.0:
 			tag.text += "  ×2"
 		elif pointed and can_be_cheered():

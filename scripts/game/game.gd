@@ -57,8 +57,6 @@ const GRIP_PAY := 1.0
 ## Prämie fürs Einlagern. Wer die Fachmitte auf eine Handbreit trifft, bekommt das Doppelte.
 const STORE_PAY := 12.0
 const PRECISE := 0.12
-## Ab so vielen Regalen zeigt die Übersicht nur noch Balken statt Zahlen.
-const MANY_RACKS := 16
 ## So nah an einem Platz im Wareneingang belegt eine Palette ihn.
 const SLOT_REACH := 1.5
 ## Tour: Wer die nächste Palette rasch einlagert, bekommt mehr, ab der dritten das Doppelte.
@@ -125,6 +123,8 @@ var _clock := 0.0
 var _staff_time := 0.0
 ## Gelesener Spielstand, bis _ready ihn übernommen hat.
 var _saved := {}
+## Beim Start lag ein Spielstand vor.
+var loaded := false
 
 var _quality := Quality.HIGH
 ## Schaltet bei dauerhaft ruckelndem Bild herunter, bis jemand die Stufe selbst wählt.
@@ -258,6 +258,7 @@ func _enter_tree() -> void:
 	# Vor der Halle, die gleich in den Farben des Standorts gebaut wird.
 	if _keeps_save():
 		_saved = read_save()
+		loaded = not _saved.is_empty()
 		Settings.open()
 	Rack.counter = 0
 	Hall.express = _saved.get("progress", {}).get("owned", {}).get("tor", 0) > 0
@@ -308,8 +309,8 @@ func _process(delta: float) -> void:
 	($Sun as DirectionalLight3D).directional_shadow_max_distance = lerpf(80.0, 230.0, player.rig.aerial())
 	($EveningSun as DirectionalLight3D).directional_shadow_max_distance = lerpf(70.0, 230.0, player.rig.aerial())
 	var racks := get_tree().get_nodes_in_group("racks")
-	# Bei vielen Regalen liefen die Schilder ineinander. Näher dran ist wieder Platz für Text.
-	var brief := racks.size() > MANY_RACKS and player.rig.zoom > 0.76
+	# Der Balken sagt, wie voll ein Regal ist. Zahlen gibt es näher dran, unter der Maus und mit F1.
+	var brief := player.rig.zoom > 0.76 and not marks.full
 	for rack: Rack in racks:
 		rack.show_tag(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), player.rig.camera.global_rotation.y, brief)
 	marks.show_marks(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), delta)
@@ -1718,6 +1719,16 @@ func from_save(data: Dictionary) -> void:
 
 func save_game() -> void:
 	_write_save(to_save())
+
+
+## Neu anfangen. Der alte Stand bleibt neben dem neuen liegen, falls es ein Versehen war.
+func start_over() -> void:
+	if not _keeps_save():
+		return
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.rename_absolute(SAVE_PATH, SAVE_PATH + ".vorher")
+	get_tree().paused = false
+	get_tree().reload_current_scene()
 
 
 ## Erst daneben schreiben, dann umbenennen: Bricht das Schreiben ab, bleibt der alte Stand heil.

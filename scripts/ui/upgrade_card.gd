@@ -1,6 +1,7 @@
 class_name UpgradeCard
 extends PanelContainer
-## Ein Ausbau im Laden: was er heute bringt, was die nächste Stufe bringt und was sie kostet.
+## Ein Ausbau im Laden: Name, was die nächste Stufe ändert, und was sie kostet.
+## Wann er sich lohnt, steht nur auf der angewählten Karte.
 ## Der Preisknopf steht immer an derselben Stelle, auch gesperrt oder voll ausgebaut.
 
 signal wanted(id: StringName)
@@ -12,7 +13,7 @@ signal hovered(id: StringName)
 enum State { NONE, OPEN, DEAR, LOCKED, MAXED }
 const GROUP_COLORS := {"Geschäft": Ui.ACCENT, "Selbst arbeiten": Color(0.45, 0.76, 1.0), "Personal": Color(0.78, 0.68, 1.0)}
 ## Etwas höher als der Inhalt: Fremde Zeichen machen eine Zeile höher, der Knopf bleibt trotzdem unten.
-const SIZE := Vector2(316, 112)
+const SIZE := Vector2(316, 96)
 const PRICE_SIZE := Vector2(124, 30)
 
 
@@ -54,7 +55,8 @@ var chosen := false:
 	set(value):
 		if value != chosen:
 			chosen = value
-			add_theme_stylebox_override("panel", Ui.box(Ui.RAISED, Ui.RADIUS, 10, Ui.ACCENT if chosen else Ui.EDGE, 2 if chosen else 1))
+			add_theme_stylebox_override("panel", Ui.box(Ui.RAISED, Ui.RADIUS, 10, Ui.ACCENT if chosen else Color.TRANSPARENT, 2 if chosen else 1))
+			_show_worth()
 ## Hebt die gedämpfte Schrift kurz auf ein kräftiges Gold.
 const GOLDEN := Color(1.6, 1.12, 0.16, 1.6)
 
@@ -63,12 +65,11 @@ var _state := State.NONE
 var _color: Color
 var _body: HBoxContainer
 var _icon: Glyph
-var _level: Label
 var _now: Label
-var _next: Label
 var _pips: Pips
 ## Wann der Kauf sein Geld wieder eingespielt hat; beim lohnendsten grün hinterlegt.
 var _worth: Label
+var _worth_text := ""
 var _best := false
 var _price: Button
 ## Wie nah das Geld am Preis ist, hinter dem Knopf.
@@ -85,7 +86,7 @@ func _init(upgrade: StringName) -> void:
 	var data: Dictionary = Progress.UPGRADES[id]
 	_color = GROUP_COLORS.get(data.group, Ui.ACCENT)
 	custom_minimum_size = SIZE
-	add_theme_stylebox_override("panel", Ui.box(Ui.RAISED, Ui.RADIUS, 10, Ui.EDGE))
+	add_theme_stylebox_override("panel", Ui.box(Ui.RAISED, Ui.RADIUS, 10))
 	_body = Ui.row(self, 10)
 	var tile := Ui.panel(_body, Ui.box(Color(_color, 0.14), 10, 8))
 	tile.size_flags_vertical = SIZE_SHRINK_BEGIN
@@ -96,12 +97,8 @@ func _init(upgrade: StringName) -> void:
 	var top := Ui.row(lines)
 	var title := Ui.label(top, Ui.BODY, Ui.TEXT, Ui.BOLD)
 	title.text = data.name
-	Ui.spring(top)
-	_level = Ui.label(top, Ui.SMALL, Ui.MUTED, Ui.BOLD)
 	_now = Ui.label(lines, Ui.SMALL, Ui.MUTED)
-	_next = Ui.label(lines, Ui.SMALL)
-	for line: Label in [_now, _next]:
-		line.clip_text = true
+	_now.clip_text = true
 	var bottom := Ui.row(lines, 10)
 	bottom.size_flags_vertical = SIZE_EXPAND | SIZE_SHRINK_END
 	var left := Ui.column(bottom, 4)
@@ -161,21 +158,30 @@ func refresh(progress: Progress, money: int) -> void:
 		_state = now
 		_dress()
 	_pips.show_count(count, most)
-	_level.text = "MAX" if now == State.MAXED else "%d/%d" % [count, most]
 	_saved.size = Vector2(PRICE_SIZE.x * clampf(float(money) / price, 0.0, 1.0), PRICE_SIZE.y)
 	match now:
 		State.LOCKED:
 			_now.text = "Ab Lagerstufe %d" % Progress.UPGRADES[id].level
-			_next.text = progress.effect(id, 1)
-			_price.text = "Gesperrt"
 		State.MAXED:
-			_now.text = "Voll ausgebaut"
-			_next.text = progress.effect(id, count)
+			_now.text = progress.effect(id, count)
 			_price.text = "MAX"
 		_:
-			_now.text = "Jetzt: " + progress.effect(id, count)
-			_next.text = "Danach: " + progress.effect(id, count + 1)
+			_now.text = change(progress.effect(id, count) if count > 0 else "", progress.effect(id, count + 1))
 			_price.text = Ui.euro(price)
+
+
+## "+7 % Gehtempo" und "+14 % Gehtempo" wird "+7 % → +14 % Gehtempo". Ändert sich mehr als eine Zahl, zählt nur das Neue.
+static func change(before: String, after: String) -> String:
+	var old := before.split(" ")
+	var new := after.split(" ")
+	if before == "" or old.size() != new.size():
+		return after
+	var differ := range(new.size()).filter(func(i: int) -> bool: return old[i] != new[i])
+	if differ.size() != 1:
+		return after
+	var at: int = differ[0]
+	var end := at + 2 if at + 1 < new.size() and new[at + 1] in ["%", "€/s"] else at + 1
+	return " ".join(old.slice(0, end)) + " → " + " ".join(new.slice(at))
 
 
 const PARTNERS := {&"auftraege": "Kunden", &"personal": "Personal", &"schulung": "Schulung"}
@@ -185,13 +191,18 @@ const PARTNERS := {&"auftraege": "Kunden", &"personal": "Personal", &"schulung":
 ## partner: der Ausbau, mit dem zusammen das gilt.
 func show_worth(seconds: float, best: bool, partner := &"") -> void:
 	var known := is_finite(seconds) and _state in [State.OPEN, State.DEAR]
-	_worth.text = ("+ %s: %s" % [PARTNERS[partner], Ui.span(seconds)] if partner else "lohnt nach %s" % Ui.span(seconds)) if known else ""
-	if best == _best:
-		return
-	_best = best
-	_worth.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if best else HORIZONTAL_ALIGNMENT_LEFT
-	_worth.add_theme_color_override("font_color", Ui.INK if best else Ui.MUTED)
-	_worth.add_theme_stylebox_override("normal", Ui.box(Ui.MONEY if best else Color.TRANSPARENT, 5))
+	_worth_text = ("+ %s: %s" % [PARTNERS[partner], Ui.span(seconds)] if partner else "lohnt nach %s" % Ui.span(seconds)) if known else ""
+	if best != _best:
+		_best = best
+		_dress_price()
+		_worth.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if best else HORIZONTAL_ALIGNMENT_LEFT
+		_worth.add_theme_color_override("font_color", Ui.INK if best else Ui.MUTED)
+		_worth.add_theme_stylebox_override("normal", Ui.box(Ui.MONEY if best else Color.TRANSPARENT, 5))
+	_show_worth()
+
+
+func _show_worth() -> void:
+	_worth.text = _worth_text if chosen else "Empfohlen" if _best else ""
 
 
 ## Gekauft: Die Karte federt und leuchtet, die neue Wirkung wird golden,
@@ -241,10 +252,20 @@ func _dress() -> void:
 	_body.modulate.a = 0.5 if locked else 1.0
 	_icon.id = &"schloss" if locked else id
 	_icon.color = Ui.TEXT if locked else _color
-	_level.add_theme_color_override("font_color", Ui.MONEY if _state == State.MAXED else Ui.MUTED)
 	_now.add_theme_color_override("font_color", Ui.MONEY if _state == State.MAXED else Ui.MUTED)
 	_saved.visible = _state == State.DEAR
+	_pips.visible = not locked
+	_price.modulate.a = 0.0 if locked else 1.0
 	_price.disabled = locked or _state == State.MAXED
 	_price.mouse_default_cursor_shape = CURSOR_ARROW if _price.disabled else CURSOR_POINTING_HAND
-	Ui.dress(_price, _state == State.OPEN)
+	_dress_price()
+
+
+## Kräftig ist nur der Knopf des empfohlenen Ausbaus. Bezahlbare haben gelbe Schrift, zu teure graue.
+func _dress_price() -> void:
+	var strong := _best and _state == State.OPEN
+	Ui.dress(_price, strong)
+	if not strong:
+		for color in Ui.FONT_COLORS:
+			_price.add_theme_color_override(color, Ui.ACCENT if _state == State.OPEN else Ui.MUTED)
 	_price.add_theme_color_override("font_disabled_color", Ui.MONEY if _state == State.MAXED else Ui.MUTED)

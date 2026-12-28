@@ -11,6 +11,8 @@ const WIDTH := 588.0
 var is_open := false
 
 var _game: Game
+## Vom Titelbild aus: nur die Einstellungen. Das Lager steht dort ohnehin und hat nichts zu sichern.
+var _plain := false
 var _rows: Dictionary[StringName, SettingRow] = {}
 var _order: Array[StringName] = []
 var _buttons: Array[Button] = []
@@ -20,15 +22,16 @@ var _at := 0
 var _sample := AudioStreamPlayer.new()
 
 
-func _init(game: Game) -> void:
+func _init(game: Game, plain := false) -> void:
 	_game = game
+	_plain = plain
 	visible = false
 	process_mode = PROCESS_MODE_ALWAYS
 	set_anchors_preset(PRESET_FULL_RECT)
 	mouse_filter = MOUSE_FILTER_STOP
 	var shade := ColorRect.new()
 	# Nur leicht abgedunkelt: Das Sichtfeld ändert sich beim Ziehen sichtbar mit.
-	shade.color = Color(0.02, 0.03, 0.05, 0.42)
+	shade.color = Color(0.02, 0.03, 0.05, 0.6 if plain else 0.42)
 	shade.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(shade)
 	shade.set_anchors_preset(PRESET_FULL_RECT)
@@ -40,7 +43,7 @@ func _init(game: Game) -> void:
 	card.custom_minimum_size.x = WIDTH
 	var lines := Ui.column(card, 2)
 	var head := Ui.row(lines)
-	Ui.label(head, Ui.HEADLINE, Ui.TEXT, Ui.BOLD).text = "Pause"
+	Ui.label(head, Ui.HEADLINE, Ui.TEXT, Ui.BOLD).text = "Einstellungen" if plain else "Pause"
 	Ui.spring(head)
 	var hint := Ui.label(head, Ui.SMALL, Ui.MUTED)
 	hint.text = "F11 Vollbild   ·   F12 Foto ohne Anzeigen"
@@ -63,14 +66,15 @@ func _init(game: Game) -> void:
 	lines.add_child(space)
 	var foot := Ui.row(lines, 16)
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
-	_button(foot, "Weiter", close)
-	_button(foot, "Speichern und beenden", _quit)
+	_button(foot, "Zurück" if plain else "Weiter", close)
+	if not plain:
+		_button(foot, "Speichern und beenden", _quit)
 	Ui.dress(_buttons[0], true)
 	add_child(_sample)
 
 
 func _exit_tree() -> void:
-	if is_open:
+	if is_open and not _plain:
 		get_tree().paused = false
 
 
@@ -82,8 +86,9 @@ func open() -> void:
 	for id in _order:
 		_rows[id].value = Settings.value(id)
 	_choose(_order.size())
-	_game.store_now()
-	get_tree().paused = true
+	if not _plain:
+		_game.store_now()
+		get_tree().paused = true
 	opened.emit()
 
 
@@ -93,7 +98,8 @@ func close() -> void:
 	is_open = false
 	visible = false
 	Settings.save()
-	get_tree().paused = false
+	if not _plain:
+		get_tree().paused = false
 	closed.emit()
 
 
@@ -202,11 +208,4 @@ func _button(parent: Control, text: String, action: Callable) -> void:
 	var at := _buttons.size()
 	result.mouse_entered.connect(func() -> void: _choose(_order.size() + at))
 	_buttons.append(result)
-	var frame := Panel.new()
-	var look := Ui.box(Color.TRANSPARENT, Ui.RADIUS_SMALL + 4, 0, Color.WHITE, 2)
-	look.set_expand_margin_all(5)
-	frame.add_theme_stylebox_override("panel", look)
-	frame.mouse_filter = MOUSE_FILTER_IGNORE
-	frame.set_anchors_preset(PRESET_FULL_RECT)
-	result.add_child(frame)
-	_frames.append(frame)
+	_frames.append(Ui.ring(result))
