@@ -16,6 +16,7 @@ const FREE := Color(0.42, 0.52, 0.72, 0.35)
 ## Ab der passenden Lagerstufe leuchten alle Regale, auch neu gebaute.
 static var lit := false
 static var _strips: ArrayMesh
+static var _paints := {}
 static var _mesh: ArrayMesh
 static var _mesh_site := -1
 static var _steps: Array[ArrayMesh] = []
@@ -31,6 +32,8 @@ static var sought := &""
 const FULL := Color(1.0, 0.76, 0.3)
 const FOUND := Color(0.55, 1.0, 0.65)
 const TAG_HEIGHT := 6.1
+## Mitte des Nummernschilds am unteren Holm.
+const PLATE_Y := 1.882
 
 var tag: Label3D
 var _bar := MeshInstance3D.new()
@@ -75,10 +78,23 @@ static func steps() -> Array[ArrayMesh]:
 	return _steps
 
 
+## Lack mit Schrammen. beams = 0 für Teile, an denen keine Paletten schleifen.
+static func _worn(color: Color, beams := 1.0) -> ShaderMaterial:
+	var key := [color, beams]
+	if not _paints.has(key):
+		var result := ShaderMaterial.new()
+		result.shader = load("res://assets/shaders/rack_paint.gdshader")
+		result.set_shader_parameter("chips", load("res://assets/textures/floor_stains.jpg"))
+		result.set_shader_parameter("color", color)
+		result.set_shader_parameter("beams", beams)
+		_paints[key] = result
+	return _paints[key]
+
+
 static func _add_frames(geo: Geo) -> void:
-	var blue := Geo.paint(Site.color("rack"))
+	var blue := _worn(Site.color("rack"))
 	var steel := Geo.textured("paint", Color(0.62, 0.65, 0.68), 1.2, 0.8, 0.7)
-	var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
+	var yellow := _worn(Color(1.0, 0.72, 0.03), 0.0)
 	var slot := Geo.material(Color(0.015, 0.02, 0.04), 0.9)
 	for x: float in [-LENGTH / 2, LENGTH / 2]:
 		for z: float in [-0.5, 0.5]:
@@ -104,7 +120,7 @@ static func _add_frames(geo: Geo) -> void:
 
 
 static func _add_level(geo: Geo, level: float) -> void:
-	var blue := Geo.paint(Site.color("rack"))
+	var blue := _worn(Site.color("rack"))
 	var steel := Geo.textured("paint", Color(0.62, 0.65, 0.68), 1.2, 0.8, 0.7)
 	var orange := Geo.paint(Color(0.95, 0.35, 0.04))
 	for z: float in [-0.5, 0.5]:
@@ -113,7 +129,7 @@ static func _add_level(geo: Geo, level: float) -> void:
 			geo.box(orange, Vector3(0.05, 0.2, 0.07), Vector3(end * (LENGTH / 2 - 0.06), level - 0.07, z), Vector3.ZERO, 0.006)
 	# Platzetiketten auf dem Holm; das mittlere weicht unten dem Regalschild aus.
 	for side: float in [-1.0, 1.0]:
-		for x: float in [-0.9, 0.4, 0.9]:
+		for x: float in [-0.9, 0.46, 0.9]:
 			geo.sheet(Geo.paper(true), Vector2(0.11, 0.075), Vector3(x, level - 0.055, side * 0.527),
 					Vector3(0, 0 if side > 0 else 180, 0))
 	for i in 6:
@@ -256,9 +272,12 @@ func _ready() -> void:
 	_place = "09-%03d" % counter
 	var plate := Geo.new()
 	for side: float in [-1.0, 1.0]:
-		plate.box(Geo.material(Color(0.95, 0.95, 0.93)), Vector3(0.62, 0.24, 0.01), Vector3(0, 1.94, side * 0.535))
-		Geo.sign_text(self, _place, Vector3(0, 1.94, side * 0.545), 0.17, Color(0.08, 0.1, 0.16),
-				0.0 if side > 0 else 180.0)
+		# Unter der Auflage: Höher stünden die Füße der Paletten davor.
+		var turn := 0.0 if side > 0 else 180.0
+		plate.box(Geo.material(Color(0.95, 0.95, 0.93)), Vector3(0.74, 0.22, 0.008), Vector3(0, PLATE_Y, side * 0.534), Vector3.ZERO, 0.003)
+		plate.box(Geo.material(Color(1.0, 0.72, 0.03)), Vector3(0.05, 0.22, 0.002), Vector3(side * -0.345, PLATE_Y, side * 0.539))
+		plate.sheet(Geo.paper(true), Vector2(0.15, 0.17), Vector3(side * 0.275, PLATE_Y, side * 0.5395), Vector3(0, turn, 0))
+		Geo.sign_text(self, _place, Vector3(side * -0.06, PLATE_Y, side * 0.5405), 0.145, Color(0.08, 0.1, 0.16), turn)
 		# Gangmarkierung: Stehen Regale nebeneinander, wird daraus eine durchgehende Linie.
 		plate.box(Geo.paint(Color(1.0, 0.72, 0.03)), Vector3(LENGTH + 0.1, 0.004, 0.07), Vector3(0, 0.004, side * 0.74))
 	plate.instance(self).layers = Layers.INDOOR

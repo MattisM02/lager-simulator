@@ -1122,6 +1122,18 @@ func test_hall_roof_shows_its_name() -> void:
 		check(absf(at.z - Hall.ROOF_NAME_Z) > 3.5, "Solarmodul auf dem Namen bei %s" % at)
 
 
+func test_hall_rack_plates_stay_below_the_pallets() -> void:
+	await _start()
+	var rack: Rack = _racks()[0]
+	check(Rack.PLATE_Y + 0.11 < Rack.LEVELS[1], "Das Nummernschild steht hinter den Paletten")
+	var plates := rack.get_children().filter(func(node: Node) -> bool: return node is Label3D and node.text.begins_with("09-"))
+	check(plates.size() == 2, "Schilder: %d" % plates.size())
+	for plate: Label3D in plates:
+		plate.text = "09-888"
+		# Zwischen dem gelben Streifen und dem Strichcode ist ein halber Meter frei.
+		check(plate.get_aabb().size.x < 0.5, "Nummer ist %.2f m breit" % plate.get_aabb().size.x)
+
+
 func test_hall_floor_is_coated_where_goods_stand() -> void:
 	await _start()
 	var look := Hall._floor_look
