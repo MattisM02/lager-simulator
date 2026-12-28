@@ -17,7 +17,9 @@ const SHOUT := 0.8
 var _folder := ""
 var _studio: SubViewport
 var _root: Control
-## [Name, Fläche, Motiv ausblenden, Motiv auf Versalien stellen, ist Zeichen]
+## Womit ein Motiv gemessen wird: Schrift, Zeichen oder nur, ob es auf der senkrechten Achse seiner Fläche steht.
+enum {LETTERS, SIGN, AXIS}
+## [Name, Fläche, Motiv ausblenden, Motiv auf Versalien stellen, Art]
 var _pieces: Array[Array] = []
 
 
@@ -49,7 +51,7 @@ func _proof(scale: float) -> void:
 	_studio.size_2d_override = Vector2i(room)
 	_studio.size_2d_override_stretch = true
 	_root.size = room
-	for i in 4:
+	for i in 12:
 		await process_frame
 	var shown := await _photo()
 	var places := _pieces.map(func(piece: Array) -> Rect2: return (piece[1] as Callable).call())
@@ -65,13 +67,15 @@ func _proof(scale: float) -> void:
 	for i in _pieces.size():
 		var cell := Rect2(Vector2(i % ACROSS, i / ACROSS) * CELL, CELL)
 		var middle: Vector2 = places[i].get_center()
-		var across := _ink(shown, bare, cell, scale)
+		var across := _ink(shown, bare, cell, scale, 0.25 if _pieces[i][4] == AXIS else 0.5)
 		var along := _ink(capital, bare, cell, scale)
 		var off := Vector2(INF, INF)
 		if not across.is_empty() and not along.is_empty():
-			var is_sign: bool = _pieces[i][4]
+			var kind: int = _pieces[i][4]
 			# Zeichen: auf halbem Weg zwischen Umriss und Schwerpunkt, wie in Glyph beschrieben.
-			off = ((across.mass + across.box.get_center()) / 2 if is_sign else Vector2(across.box.get_center().x, along.box.get_center().y)) - middle
+			off = ((across.mass + across.box.get_center()) / 2 if kind != LETTERS else Vector2(across.box.get_center().x, along.box.get_center().y)) - middle
+			if kind == AXIS:
+				off.y = 0.0
 		lines.append("%s%-34s  x %+.2f  y %+.2f" % ["! " if maxf(absf(off.x), absf(off.y)) > maxf(SHOUT, 1.01 / scale) else "  ", _pieces[i][0], off.x, off.y])
 		_cross(sheet, middle * scale * ZOOM, places[i].size * scale * ZOOM)
 	var name := "x%d" % roundi(scale * 100)
@@ -89,7 +93,7 @@ func _photo() -> Image:
 
 
 ## Umriss und Schwerpunkt dessen, was sich zwischen zwei Bildern unterscheidet, in Oberflächenpunkten.
-func _ink(with: Image, without: Image, cell: Rect2, scale: float) -> Dictionary:
+func _ink(with: Image, without: Image, cell: Rect2, scale: float, edge := 0.5) -> Dictionary:
 	var low := Vector2(INF, INF)
 	var high := Vector2(-INF, -INF)
 	var sum := Vector2.ZERO
@@ -106,7 +110,7 @@ func _ink(with: Image, without: Image, cell: Rect2, scale: float) -> Dictionary:
 			sum += (Vector2(x, y) + Vector2(0.5, 0.5)) * change
 			weight += change
 			# Halb getroffene Randpunkte zählen nicht als ganzer Rand.
-			if change > 0.5:
+			if change > edge:
 				low = low.min(Vector2(x, y))
 				high = high.max(Vector2(x + 1, y + 1))
 	if weight == 0.0 or low.x == INF:
@@ -150,8 +154,8 @@ func _build() -> void:
 				cap.text = ""
 				cap.custom_minimum_size = plain, func() -> void:
 				cap.text = text if text.unicode_at(0) >= Ui.ARROWS else "H"
-				cap.custom_minimum_size = plain, false])
-	for text: String in ["Weiter", "Einstellungen gj", "1.234 €", "Übergänge"]:
+				cap.custom_minimum_size = plain, LETTERS])
+	for text: String in ["Weiter", "Einstellungen gj", "1.234.567 €", "3 → 4"]:
 		for state: String in ["normal", "hover", "pressed", "disabled"]:
 			_button("Knopf %s %s" % [text, state], text, state, -1)
 	for state: String in ["normal", "hover", "pressed"]:
@@ -162,12 +166,16 @@ func _build() -> void:
 			var badge := Glyph.new(id, 34)
 			badge.text = number
 			_slot().add_child(badge)
-			_pieces.append(["Abzeichen " + number, badge.get_global_rect, func() -> void: badge.text = "", func() -> void: badge.text = "H" if number.length() < 3 else "HHH", false])
+			_pieces.append(["Abzeichen " + number, badge.get_global_rect, func() -> void: badge.text = "", func() -> void: badge.text = "H" if number.length() < 3 else "HHH", LETTERS])
 	for title: String in ["Neuer Auftrag #9", "Ton an", "1/3"]:
 		var pill := Ui.panel(_slot(), Ui.glass(8))
 		var words := Ui.label(pill, Ui.BODY)
 		words.text = title
 		_label("Fläche " + title, words, pill.get_global_rect)
+	var tip := Ui.panel(_slot(), _root.theme.get_stylebox("panel", "TooltipPanel"))
+	var told := Ui.label(tip, Ui.BODY)
+	told.text = "Warenkunde"
+	_label("Tooltip", told, tip.get_global_rect)
 	var headed := Ui.panel(_slot(), Ui.box(Ui.RAISED, 6, 8))
 	_label("Überschrift", Ui.caption(headed, "Packen"), headed.get_global_rect)
 	for size: int in [Ui.TINY, Ui.SMALL, Ui.BODY, Ui.TITLE, Ui.HERO]:
@@ -182,12 +190,38 @@ func _build() -> void:
 			shown[0] = ""
 			board.queue_redraw(), func() -> void:
 			shown[0] = "H"
-			board.queue_redraw(), false])
+			board.queue_redraw(), LETTERS])
+	_screens()
 	for id in _signs():
 		var plate := Ui.panel(_slot(), Ui.box(Ui.RAISED, 6, 8, Ui.EDGE))
 		var glyph := Glyph.new(id, 32)
 		plate.add_child(glyph)
-		_pieces.append(["Zeichen " + id, plate.get_global_rect, func() -> void: glyph.self_modulate.a = 0.0, func() -> void: glyph.self_modulate.a = 1.0, true])
+		_pieces.append(["Zeichen " + id, plate.get_global_rect, func() -> void: glyph.self_modulate.a = 0.0, func() -> void: glyph.self_modulate.a = 1.0, SIGN])
+
+
+## Bildschirm am Fahrrad mit Zeichen über der Zahl, einmal ganz und einmal ohne das Zeichen.
+func _screens() -> void:
+	for words: String in ["8 m", "128 m"]:
+		for part in 2:
+			var phone := VehicleScreen.create(Vector2(0.15, 0.085), 0.06)
+			var holder := SubViewportContainer.new()
+			var stage := SubViewport.new()
+			stage.own_world_3d = true
+			stage.transparent_bg = true
+			stage.size = Vector2i(180, 60)
+			var camera := Camera3D.new()
+			camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+			camera.size = 0.09
+			camera.position.z = 0.2
+			stage.add_child(camera)
+			stage.add_child(phone)
+			holder.add_child(stage)
+			_slot().add_child(holder)
+			phone.show_page({"sign": &"bt", "big": words})
+			var shown: Node3D = phone._big if part == 1 else phone._sign
+			var axis := (phone._left + 0.075 - VehicleScreen.MARGIN) / 2 * 60 / 0.09
+			_pieces.append(["Bildschirm %s %s" % [words, "Zahl" if part == 1 else "Zeichen"], func() -> Rect2:
+				return Rect2(holder.global_position + Vector2(axis, 0), holder.size), shown.hide, shown.show, AXIS])
 
 
 func _signs() -> Array:
@@ -206,7 +240,7 @@ func _label(name: String, label: Label, area: Callable) -> void:
 		label.add_theme_color_override("font_color", Color.TRANSPARENT),
 		func() -> void:
 			label.text = "H"
-			label.add_theme_color_override("font_color", color), false])
+			label.add_theme_color_override("font_color", color), LETTERS])
 
 
 func _button(name: String, text: String, state: String, strong: int) -> void:
@@ -219,4 +253,4 @@ func _button(name: String, text: String, state: String, strong: int) -> void:
 		Ui.dress(button, strong == 1)
 	button.add_theme_stylebox_override("normal", button.get_theme_stylebox(state))
 	button.disabled = state == "disabled"
-	_pieces.append([name, button.get_global_rect, func() -> void: button.text = "", func() -> void: button.text = "H", false])
+	_pieces.append([name, button.get_global_rect, func() -> void: button.text = "", func() -> void: button.text = "H", LETTERS])
