@@ -377,7 +377,7 @@ func _help_lines(vehicle: Vehicle) -> Array:
 	if _knows_keys():
 		return [["F1", "Tasten zeigen"]]
 	if vehicle == null:
-		lines = [["WASD", "Gehen"], ["E", "Benutzen"]]
+		lines = [["WASD", "Gehen"], ["E", "Benutzen, halten für mehr"]]
 	else:
 		lines = [["WASD", "Fahren"], ["Leertaste", "Bremse"]]
 		if vehicle.has_fork:

@@ -176,6 +176,8 @@ func _ready() -> void:
 	parcels = Parcels.new(self)
 	add_child(parcels)
 	player.packed.connect(_show_packed)
+	player.knows_series = progress.learned.has(&"folge")
+	player.series_learned.connect(func() -> void: progress.learned[&"folge"] = 0.0)
 	player.crate_hint = crate_hint
 	player.drop_hint = drop_hint
 	_board = ScoreBoard.new(self)

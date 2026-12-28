@@ -1876,6 +1876,33 @@ func test_hands_follow_the_crate() -> void:
 	check(_player._avatar._rig.hands.is_empty(), "leere Hände halten noch fest")
 
 
+func test_hands_holding_the_key_keeps_packing() -> void:
+	await _start()
+	_game.orders.clear()
+	var full: Pallet = _game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(0, 0, 3)))
+	_player.global_position = Vector3(0, 0, 4.5)
+	_player.rig.yaw = 0.0
+	_player.max_carried = 4
+	await physics_frames(5)
+	await _hold([KEY_E], 10)
+	await physics_frames(60)
+	check(_player.prompt().contains("halten"), "Kein Hinweis aufs Halten: " + _player.prompt())
+	check(_player.carried.size() == 1, "Kurzer Druck nimmt %d Kisten" % _player.carried.size())
+	await _hold([KEY_E], 150)
+	check(_player.carried.size() == 4, "Gehalten sind %d Kisten in der Hand" % _player.carried.size())
+	check(_game.progress.learned.has(&"folge") and not _player.prompt().contains("halten"), "Hinweis bleibt nach dem Lernen")
+	check(full.crates.size() == 2, "Die Folge legt wieder zurück: %d auf der Palette" % full.crates.size())
+	# Beim eigenen Auftrag hört sie bei der bestellten Menge auf.
+	_player.crate_hint = func(_pallet: Pallet, _puts: bool) -> Dictionary:
+		return {"text": "", "tone": 1 if _player.carried.size() < 2 else -1, "back": false}
+	_player.carry([])
+	full.add_crate(&"aepfel")
+	full.add_crate(&"aepfel")
+	await physics_frames(2)
+	await _hold([KEY_E], 150)
+	check(_player.carried.size() == 2, "Folge stoppt nicht bei der bestellten Menge: %d" % _player.carried.size())
+
+
 func test_hands_driver_looks_back_when_reversing() -> void:
 	await _start()
 	_player.rig.zoom_target = CameraRig.THIRD

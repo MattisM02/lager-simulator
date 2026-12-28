@@ -5,6 +5,7 @@ extends CharacterBody3D
 
 ## Eine Kiste wurde von Hand auf diese Palette gestellt.
 signal packed(pallet: Pallet)
+signal series_learned
 
 const WALK_SPEED := 4.5
 const ACCELERATION := 35.0
@@ -23,6 +24,9 @@ const FORK_BUTTONS := [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD
 
 ## So weit ist ein Schritt.
 const STRIDE := 0.85
+## Taste gedrückt halten: Nach HOLD Sekunden geht es weiter, dann alle NEXT Sekunden eine Kiste.
+const HOLD := 0.4
+const NEXT := 0.27
 
 var vehicle: Vehicle
 var upgrade_wall: UpgradeWall
@@ -54,6 +58,12 @@ var _grab := 1.0
 var _put_from := Vector3.ZERO
 var _put_to := Vector3.ZERO
 var _put := 1.0
+## Palette, an der die gehaltene Taste weiterarbeitet, in welche Richtung und wann die nächste Kiste dran ist.
+var _series: Pallet
+var _series_puts := false
+var _series_wait := 0.0
+## Wer die Taste schon gehalten hat, braucht den Hinweis darauf nicht mehr.
+var knows_series := false
 ## Die getragene Kiste hat Gewicht: Sie wippt beim Gehen, hängt beim Drehen nach und sackt beim Greifen ab.
 var _heft := Vector3.ZERO
 var _last_yaw := 0.0
@@ -135,6 +145,7 @@ func _over_shoulder(basis_now: Basis) -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
+	_go_on(delta)
 	_show_mark()
 	if vehicle:
 		global_transform = vehicle.body.global_transform * Transform3D(Basis.IDENTITY, vehicle.seat)
@@ -258,23 +269,53 @@ func interact() -> void:
 	elif target is Vehicle:
 		enter(target)
 	elif target is Pallet:
-		var pallet := target as Pallet
-		var puts := _should_put(pallet)
-		Pad.rumble(0.35, 0.09)
-		Noises.play(get_parent(), &"crate", pallet.global_position + Vector3.UP * 0.6, -5.0, 0.85 if puts else 1.1)
-		if puts:
-			var from := _carry_nodes[-1].global_transform
-			if pallet.add_crate(carried.pop_back()):
-				pallet.fly_in(from)
-				_put_from = from.origin
-				_put_to = pallet.top_place().origin
-				_put = 0.0
-				packed.emit(pallet)
-		else:
-			_grab_from = pallet.top_place()
-			_grab = 0.0
-			carried.append(pallet.take_crate())
-		_show_carried()
+		_series = target
+		_series_puts = _should_put(_series)
+		_series_wait = HOLD
+		_move_crate(_series, _series_puts)
+
+
+func _move_crate(pallet: Pallet, puts: bool) -> void:
+	Pad.rumble(0.35, 0.09)
+	Noises.play(get_parent(), &"crate", pallet.global_position + Vector3.UP * 0.6, -5.0, 0.85 if puts else 1.1)
+	if puts:
+		var from := _carry_nodes[-1].global_transform
+		if pallet.add_crate(carried.pop_back()):
+			pallet.fly_in(from)
+			_put_from = from.origin
+			_put_to = pallet.top_place().origin
+			_put = 0.0
+			packed.emit(pallet)
+	else:
+		_grab_from = pallet.top_place()
+		_grab = 0.0
+		carried.append(pallet.take_crate())
+	_show_carried()
+
+
+## Solange die Taste gehalten wird, wandert Kiste um Kiste. Schluss ist, wenn die Hände voll oder leer
+## sind, der Blick woanders liegt oder die nächste Kiste für den Auftrag falsch wäre.
+func _go_on(delta: float) -> void:
+	if not is_instance_valid(_series) or not has_control() or not Input.is_action_pressed("interact"):
+		_series = null
+		return
+	_series_wait -= delta
+	if _series_wait > 0.0:
+		return
+	if find_target() != _series or _should_put(_series) != _series_puts or not _fits_on(_series, _series_puts):
+		_series = null
+		return
+	_series_wait = NEXT
+	if not knows_series:
+		knows_series = true
+		series_learned.emit()
+	_move_crate(_series, _series_puts)
+
+
+## Darf die nächste Kiste ohne neuen Tastendruck folgen? Fertig Gepacktes nimmt die Folge nicht zurück.
+func _fits_on(pallet: Pallet, puts: bool) -> bool:
+	var hint: Dictionary = crate_hint.call(pallet, puts)
+	return hint.tone >= 0 and not (hint.back and hint.tone == 0)
 
 
 ## Text für den Hinweis unten in der Bildmitte.
@@ -304,10 +345,15 @@ func prompt() -> String:
 	if target is Pallet:
 		var pallet := target as Pallet
 		if _should_put(pallet):
-			return "E  %s abstellen   ·   %s" % [Goods.title(carried.back()), crate_hint.call(pallet, true).text]
+			return "E  %s abstellen   ·   %s%s" % [Goods.title(carried.back()), crate_hint.call(pallet, true).text, _series_hint(carried.size())]
 		var hint: Dictionary = crate_hint.call(pallet, false)
-		return "E  %s %s   ·   %s" % [Goods.title(pallet.crates.back()), "zurücknehmen" if hint.back else "nehmen", hint.text]
+		return "E  %s %s   ·   %s%s" % [Goods.title(pallet.crates.back()), "zurücknehmen" if hint.back else "nehmen", hint.text,
+				"" if hint.back or hint.tone < 0 else _series_hint(mini(pallet.crates.size(), max_carried - carried.size()))]
 	return ""
+
+
+func _series_hint(left: int) -> String:
+	return "   ·   halten für mehr" if left > 1 and not knows_series else ""
 
 
 func helper_in_reach() -> CrewMember:
