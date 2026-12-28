@@ -1,0 +1,155 @@
+extends SceneTree
+## Fotografiert ein volles Lager aus festen Blickwinkeln und misst dabei Draw Calls, Dreiecke und
+## Grafikzeit. Ohne Oberfläche und mit fester Grafikstufe, also vorher/nachher vergleichbar:
+##   godot --path . --audio-driver Dummy --screen 1 --resolution 1920x1080
+##         -s res://tools/gallery.gd -- <Ordner> [stufe=0] [standort=0] [regen=0] [mittel=0.333] [kleinteile=0.25] [alter=1000] [runden=3]
+##         [nur=halle,hof]
+
+## Name -> [Auge, Ziel, Öffnungswinkel]
+const VIEWS := {
+	"halle": [Vector3(8, 1.7, 10.5), Vector3(-6, 1.8, -5), 70.0],
+	"gang": [Vector3(-9.5, 1.7, 12), Vector3(-14, 1.8, -4), 70.0],
+	"regal_nah": [Vector3(-15.2, 1.6, 3.4), Vector3(-13.6, 1.4, 1.0), 60.0],
+	"palette_nah": [Vector3(6.6, 1.5, 3.1), Vector3(5, 0.5, 1.6), 50.0],
+	"stapler": [Vector3(7.6, 1.6, 3.6), Vector3(10.5, 1.1, 6.6), 50.0],
+	"bt": [Vector3(3.6, 1.6, 9.6), Vector3(5.5, 0.7, 7.2), 50.0],
+	"fahrrad": [Vector3(1.4, 1.2, 2.6), Vector3(3.6, 0.6, 4.0), 45.0],
+	"figur": [Vector3(0.9, 1.6, 9.6), Vector3(0, 1.1, 8), 45.0],
+	"figur_vorn": [Vector3(0.55, 1.65, 6.6), Vector3(0, 1.35, 8), 40.0],
+	"tore": [Vector3(9, 1.7, -7), Vector3(16, 1.8, -18), 70.0],
+	"leitstand": [Vector3(-7, 1.7, -11), Vector3(-7, 1.4, -18), 70.0],
+	"decke": [Vector3(0, 1.7, 10), Vector3(6, 6.5, 0), 70.0],
+	"hof": [Vector3(3, 1.7, -40), Vector3(-6, 3.0, -18), 70.0],
+	"lkw": [Vector3(8.5, 1.8, -40), Vector3(14, 1.8, -32), 60.0],
+	"lkw_seite": [Vector3(3.5, 1.9, -36.5), Vector3(11, 1.7, -33.5), 60.0],
+	"lkw_front": [Vector3(9.8, 1.7, -37.4), Vector3(11.8, 1.9, -33.6), 60.0],
+	"lkw_heck": [Vector3(8.2, 2.5, -29.0), Vector3(11.6, 2.2, -32.6), 55.0],
+	"dock": [Vector3(13.4, 1.7, -13), Vector3(12, 1.6, -18), 60.0],
+	"spur": [Vector3(-1.5, 1.7, 4), Vector3(0.5, 0.0, -2), 70.0],
+	"loescher": [Vector3(8.4, 1.6, 11.2), Vector3(8.0, 1.5, 9.0), 50.0],
+	"strasse": [Vector3(0, 1.7, -30), Vector3(-30, 3.0, -70), 70.0],
+	"wiese": [Vector3(-30, 1.7, 5), Vector3(-60, 2.0, 25), 70.0],
+	"auto": [Vector3(-49, 1.5, 4.6), Vector3(-53, 0.7, -1), 50.0],
+	"nachbar": [Vector3(-24, 2.2, -68), Vector3(-40, 4.0, -85), 65.0],
+	"kuehler": [Vector3(7.4, 2.6, -32.0), Vector3(11.4, 2.1, -29.8), 60.0],
+	"wand": [Vector3(0, 1.7, 5), Vector3(7, 3.4, 15), 70.0],
+	"aussenwand": [Vector3(34, 1.7, -14), Vector3(24, 3.0, 2), 70.0],
+	"regalfuss": [Vector3(-10.6, 0.95, 3.4), Vector3(-13.6, 0.5, 0.6), 50.0],
+	"regalende": [Vector3(-4.1, 1.05, 2.9), Vector3(-6.1, 0.55, 1.1), 50.0],
+	"bt_nah": [Vector3(4.2, 1.15, 8.7), Vector3(5.5, 0.45, 7.3), 50.0],
+	"bt_vorn": [Vector3(7.2, 1.2, 5.2), Vector3(5.6, 0.45, 6.6), 50.0],
+	"stapler_nah": [Vector3(8.7, 1.1, 5.2), Vector3(10.5, 0.6, 6.6), 50.0],
+	"boden": [Vector3(15, 1.6, -6.5), Vector3(15, 0.0, -13), 65.0],
+	"ecke": [Vector3(18.6, 1.6, -11.5), Vector3(24, 0.4, -17), 60.0],
+	"grosser_bt": [Vector3(0.4, 1.5, 9.6), Vector3(2.4, 0.6, 6.4), 60.0],
+	"planung": [Vector3(-2, 22, 15), Vector3(-2, 0, -2), 50.0],
+	"luftbild": [Vector3(-55, 45, -75), Vector3(0, 0, 0), 55.0],
+}
+## Blicke von oben in die offene Halle
+const OPEN: Array[String] = ["planung"]
+const ROWS: Array[float] = [1.0, 8.0]
+const COLUMNS: Array[float] = [-10.24, -7.36]
+const WARMUP := 50
+const MEASURED := 60
+
+var _game: Game
+var _options := {"stufe": "0", "standort": "0", "regen": "0", "runden": "3", "mittel": str(Wear.MEDIUM_SHARE), "kleinteile": str(Wear.litter), "nur": "", "alter": str(RackWear.USED)}
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	await process_frame
+	create_timer(280.0).timeout.connect(quit.bind(1))
+	seed(1)
+	var folder := OS.get_cmdline_user_args()[0]
+	for option in OS.get_cmdline_user_args().slice(1):
+		_options[option.get_slice("=", 0)] = option.get_slice("=", 1)
+	DirAccess.make_dir_recursive_absolute(folder)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Wear.MEDIUM_SHARE = float(_options.mittel)
+	Wear.litter = float(_options.kleinteile)
+	var site := int(_options.standort)
+	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_game._saved = {"progress": {"site": site}} if site > 0 else {}
+	Site.current = site
+	(_game.get_node("Player") as Player).capture_mouse = false
+	root.add_child(_game)
+	(_game.get_node("Hud") as CanvasLayer).hide()
+	_game.player.rig.zoom_target = 0.3
+	_game.player.position = Vector3(0, 0, 8)
+	_fill()
+	_game.choose_quality(int(_options.stufe))
+	if int(_options.regen) > 0:
+		_game.weather.pour()
+	await create_timer(22.0 if int(_options.regen) > 0 else 4.0).timeout
+	# Ab hier steht alles still, damit zwei Läufe dasselbe zeigen.
+	_game.process_mode = Node.PROCESS_MODE_DISABLED
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.make_current()
+	RenderingServer.frame_pre_draw.connect(func() -> void:
+		camera.cull_mask = Game.EVERYTHING if _game.hall.sees_outside(camera) else Game.EVERYTHING & ~Layers.OUTSIDE)
+	var viewport := root.get_viewport_rid()
+	RenderingServer.viewport_set_measure_render_time(viewport, true)
+	var wanted: PackedStringArray = _options.nur.split(",", false)
+	var times := {}
+	var counts := {}
+	for lap in int(_options.runden):
+		for view: String in VIEWS:
+			if not wanted.is_empty() and view not in wanted:
+				continue
+			camera.fov = VIEWS[view][2]
+			camera.look_at_from_position(VIEWS[view][0], VIEWS[view][1])
+			_game.hall.set_open(1.0 if view in OPEN else 0.0)
+			for i in WARMUP:
+				await process_frame
+			var gpu: Array[float] = []
+			var cpu: Array[float] = []
+			for i in MEASURED:
+				await process_frame
+				gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(viewport))
+				cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(viewport) + RenderingServer.get_frame_setup_time_cpu())
+			gpu.sort()
+			cpu.sort()
+			times.get_or_add(view, []).append([gpu[MEASURED / 4], cpu[MEASURED / 4]])
+			if lap == 0:
+				counts[view] = [Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),
+						Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)]
+				await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png(folder.path_join(view + ".png"))
+	# Andere Programme können ein Bild nur langsamer machen: Die schnellste Runde stört am wenigsten.
+	for view: String in times:
+		var laps: Array = times[view]
+		var gpu: Array = laps.map(func(lap: Array) -> float: return lap[0])
+		var cpu: Array = laps.map(func(lap: Array) -> float: return lap[1])
+		print("%-12s %5d Draw Calls  %5d Tsd. Dreiecke  GPU %5.2f ms  CPU %5.2f ms" % [view, counts[view][0], counts[view][1] / 1000, gpu.min(), cpu.min()])
+	print("Bildspeicher Texturen %.0f MB, Netze %.0f MB" % [Performance.get_monitor(Performance.RENDER_TEXTURE_MEM_USED) / 1048576.0,
+			Performance.get_monitor(Performance.RENDER_BUFFER_MEM_USED) / 1048576.0])
+	quit()
+
+
+## Ein eingerichtetes Lager: zwei Regalreihen mit Ware, Personal und ein paar Paletten am Boden.
+func _fill() -> void:
+	var goods := Goods.CATALOG.keys()
+	var racks: Array[Rack] = []
+	for z in ROWS:
+		for x in COLUMNS:
+			racks.append(_game.add_rack(Vector3(x, 0, z), 0.0, int(_options.alter)))
+	var place := 0
+	for rack: Rack in get_nodes_in_group("racks"):
+		for slot in rack.slots.size():
+			place += 1
+			if rack.slots[slot] == null and place % 4 != 0:
+				_game._store(rack, slot, goods[place % goods.size()], 20 if place % 3 else 9)
+	var mixed := Pallet.create()
+	for i in 12:
+		mixed.crates.append(goods[i * 7 % goods.size()])
+	mixed.position = Vector3(5, 0, 1.6)
+	_game.add_child(mixed)
+	if "grosser_bt" in _options.nur:
+		_game.add_vehicle(LongJack.new(), Vector3(2.4, 0, 6.4), 0.6)
+	_game.progress.owned[&"personal"] = 3
+	_game._apply_upgrades()

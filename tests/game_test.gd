@@ -2316,6 +2316,31 @@ func test_pallet_draws_the_flying_crate_and_counts() -> void:
 	check(", ".join(texts) == "1/2 Äpfel\n+1 €, Gurken: nicht bestellt, Komplett! Ab zu WA 2\n+2 €", "Packstand: %s" % ", ".join(texts))
 
 
+func test_full_pallets_share_their_model() -> void:
+	await _start()
+	var full := Pallet.create(&"aepfel", Pallet.MAX_CRATES)
+	var other := Pallet.create(&"aepfel", Pallet.MAX_CRATES)
+	other._variant = full._variant
+	_game.add_child(full)
+	_game.add_child(other)
+	check(full.drawn_crates() == 20, "voll: %d Kisten gezeichnet" % full.drawn_crates())
+	var shown := func(pallet: Pallet) -> Array:
+		return pallet.find_children("*", "MeshInstance3D", true, false).filter(func(node: Node3D) -> bool: return node.visible) \
+				.map(func(node: MeshInstance3D) -> Mesh: return node.mesh)
+	check(shown.call(full) == shown.call(other), "gleiche volle Paletten teilen sich nicht alle Netze")
+	check(full.find_children("*", "MultiMeshInstance3D", true, false).is_empty(), "volle Palette zeichnet ihre Kisten einzeln")
+	full.take_crate()
+	check(full.drawn_crates() == 19 and full._near_crates.mesh != other._near_crates.mesh, "angebrochen: %d Kisten gezeichnet" % full.drawn_crates())
+	full.add_crate(&"aepfel")
+	full.fly_in(Transform3D.IDENTITY)
+	check(full._flying.visible and full.drawn_crates() == 20, "die letzte Kiste fliegt nicht")
+	await physics_frames(30)
+	check(not full._flying.visible and full._near_crates.mesh == other._near_crates.mesh, "nach dem Flug nicht wieder am Stück")
+	full.take_crate()
+	full.add_crate(&"gurken")
+	check(full.drawn_crates() == 20 and full._near_loads[3].mesh == Goods.load_mesh(&"gurken") and full._near_loads[2].mesh == Goods.load_mesh(&"aepfel"), "gemischte Palette zeigt nur eine Ware")
+
+
 func test_pallet_draws_every_crate() -> void:
 	await _start()
 	var pallet := Pallet.create(&"aepfel", 5)

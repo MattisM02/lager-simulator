@@ -33,6 +33,18 @@ const OUTBOUND_GATES: Array[float] = [12.0, 18.0]
 const EXPRESS_GATE := 6.0
 const EXPRESS_LANE := 2
 const DOCK_WIDTH := 3.0
+## Gelbe Einweisstreifen an den Torpfosten: Höhe, bis zu der sie reichen, und Länge eines Felds.
+const DOCK_MARK := 1.5
+const DOCK_MARK_STEP := 0.25
+## Blech außen (linear) und an der Decke.
+const FACADE := Color(0.66, 0.665, 0.66)
+const PLINTH := Color(0.42, 0.45, 0.48)
+const CEILING := Color(0.86, 0.87, 0.86)
+## Wie viel Licht Hof und Wiese auf die Wände werfen.
+const BOUNCE := 0.16
+## Stahlgerüst an der Südwand: Abstand der Stützen, Höhe des Riegels.
+const POST_STEP := 6.0
+const RAIL := 4.1
 ## Bodenflächen (x/z), auf denen nicht gebaut werden darf.
 const INBOUND_AREA := Rect2(-21.0, -17.2, 12.0, 6.0)
 ## Notausgänge: z in der West- und Ostwand, x in der Südwand. Innen und außen dieselbe Stelle.
@@ -70,6 +82,7 @@ var _warm_up := 0
 
 
 func _ready() -> void:
+	Wear.apply()
 	var grounds := Grounds.new()
 	add_child(grounds)
 	_outdoor(grounds)
@@ -172,7 +185,7 @@ func rebuild(spread := false, rise := false) -> void:
 	_content.visible = not spread
 	add_child(_content)
 	for step: Callable in [_build_floor, _build_walls, _build_wall_fittings, _build_office, _build_facade, _build_columns_and_roof, _build_solar, _build_site.bind(spread),
-			_build_signs, _build_lights, _build_sun_shield, _build_props, _build_probe]:
+			_build_signs, _build_lights, _build_sun_shield, _build_props, _build_litter, _build_probe]:
 		if spread:
 			await get_tree().process_frame
 		await step.call()
@@ -206,6 +219,20 @@ func rebuild(spread := false, rise := false) -> void:
 	_shown_fading = _fading
 	_warm_up = 30
 	is_building = false
+	_join_shadows(_content, spread)
+
+
+## Fasst die Schatten zusammen, beim Ausbau erst hinterher und höchstens ein neues Netz je Bild:
+## Bis dahin stimmt der Schatten schon, er kostet nur etwas mehr.
+func _join_shadows(content: Node3D, spread: bool) -> void:
+	for node in content.get_children():
+		if spread:
+			await get_tree().process_frame
+			if not is_instance_valid(content) or content != _content:
+				return
+		# Was beim Öffnen des Dachs ausblendet, behält seinen eigenen Schatten.
+		if is_instance_valid(node) and node is MeshInstance3D and node not in _fading:
+			Geo.join_shadow(node, not spread)
 
 
 ## Die neue Halle steigt um die Höhe der offenen Wände auf, während die alte noch steht. Innen
@@ -247,9 +274,9 @@ func _rise(old: Node3D) -> void:
 func _sink_wall(at: float) -> void:
 	var geo := Geo.new()
 	var width := EAST - WEST
-	geo.box(Geo.textured("concrete", Color(0.42, 0.45, 0.48), 0.35, 1.0, 0.0, true), Vector3(width, 1.0, 0.34), Vector3(0, 0.5, 0))
+	geo.box(Wear.concrete(PLINTH, 0.35), Vector3(width, 1.0, 0.34), Vector3(0, 0.5, 0))
 	geo.box(Geo.paint(Site.color("wall")), Vector3(width, 0.28, 0.33), Vector3(0, 1.14, 0))
-	geo.box(Geo.textured("panel", Color(0.95, 0.955, 0.95), 0.5, 0.8, 0.0, true), Vector3(width, CUT - 1.0, 0.3), Vector3(0, (CUT + 1.0) / 2, 0))
+	geo.box(_lining(), Vector3(width, CUT - 1.0, 0.3), Vector3(0, (CUT + 1.0) / 2, 0))
 	var wall := geo.instance(self, "OldWall")
 	wall.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	wall.position = Vector3(0, 0, at + 0.15)
@@ -351,8 +378,8 @@ func _build_walls() -> void:
 		_body(Vector3(part, HEIGHT, 0.3), Vector3(side * (gate + part / 2), HEIGHT / 2, NORTH - 0.15))
 	_body(Vector3(DRIVE_GATE_WIDTH, HEIGHT - 4.5, 0.3), Vector3(0, (HEIGHT + 4.5) / 2, NORTH - 0.15))
 
-	var panel := Geo.textured("panel", Color(0.95, 0.955, 0.95), 0.5, 0.8, 0.0, true)
-	var plinth := Geo.textured("concrete", Color(0.42, 0.45, 0.48), 0.35, 1.0, 0.0, true)
+	var panel := _lining()
+	var plinth := Wear.concrete(PLINTH, 0.35)
 	var glass := Site.glass(1.0, 1.1)
 	pane = ShaderMaterial.new()
 	pane.shader = load("res://assets/shaders/hall_window.gdshader")
@@ -365,6 +392,7 @@ func _build_walls() -> void:
 	var frame := Geo.paint(Color(1.0, 0.72, 0.03))
 	var door := Geo.textured("shutter", Color(0.95, 0.97, 1.0), 0.5, 1.0, 0.1, true)
 	var dark := Geo.material(Color(0.05, 0.05, 0.06), 0.9)
+	var case := Wear.lacquer(Color(0.3, 0.32, 0.35), 0.4)
 	var blue := Geo.paint(Site.color("wall"))
 	var low := Geo.new()
 	var high := Geo.new()
@@ -391,6 +419,12 @@ func _build_walls() -> void:
 	low.box(blue, Vector3(width, 0.28, 0.33), Vector3(0, 1.14, south + 0.15))
 	low.box(panel, Vector3(width, CUT - 1.0, 0.3), Vector3(0, (CUT + 1.0) / 2, south + 0.15))
 	high.box(panel, Vector3(width, HEIGHT - CUT, 0.3), Vector3(0, (HEIGHT + CUT) / 2, south + 0.15))
+	# Stahlgerüst vor der großen Fläche
+	for i in int(width / POST_STEP) + 1:
+		var x := -floorf(width / POST_STEP) * POST_STEP / 2 + i * POST_STEP
+		high.box(bar, Vector3(0.16, HEIGHT - RAIL, 0.02), Vector3(x, (HEIGHT + RAIL) / 2, south - 0.13))
+		high.box(bar, Vector3(0.02, HEIGHT - RAIL, 0.13), Vector3(x, (HEIGHT + RAIL) / 2, south - 0.065))
+	high.box(bar, Vector3(width, 0.14, 0.05), Vector3(0, RAIL, south - 0.025))
 	# Nordwand: Stücke zwischen den Öffnungen, darüber Stürze
 	var openings: Array[Vector2] = [Vector2(-gate, gate)]
 	for x: float in INBOUND_GATES + outbound_gates():
@@ -410,18 +444,26 @@ func _build_walls() -> void:
 		high.box(frame, Vector3(0.2, 4.6 - CUT, 0.44), Vector3(side * gate, (4.6 + CUT) / 2, NORTH - 0.15))
 	high.box(panel, Vector3(DRIVE_GATE_WIDTH, HEIGHT - 4.5, 0.3), Vector3(0, (HEIGHT + 4.5) / 2, NORTH - 0.15))
 	high.box(frame, Vector3(DRIVE_GATE_WIDTH, 0.2, 0.44), Vector3(0, 4.5, NORTH - 0.15))
-	var steel := Geo.textured("paint", Color(0.55, 0.57, 0.6), 1.2, 0.8, 0.8)
+	var steel := Wear.lacquer(Color(0.55, 0.57, 0.6), 0.8, {"coat": 0.0})
 	for x: float in INBOUND_GATES + outbound_gates():
 		high.box(panel, Vector3(DOCK_WIDTH, HEIGHT - 3.2, 0.3), Vector3(x, (HEIGHT + 3.2) / 2, NORTH - 0.15))
 		# Hochgefahrenes Rolltor mit Kasten und Schienen, Überladeblech, Kasten der Ampel
 		high.box(door, Vector3(DOCK_WIDTH, 0.5, 0.06), Vector3(x, 3.0, NORTH + 0.05))
-		high.box(dark, Vector3(DOCK_WIDTH + 0.6, 0.45, 0.42), Vector3(x, 3.5, NORTH + 0.22), Vector3.ZERO, 0.05)
+		high.box(case, Vector3(DOCK_WIDTH + 0.6, 0.45, 0.42), Vector3(x, 3.5, NORTH + 0.22), Vector3.ZERO, 0.05)
+		high.box(dark, Vector3(DOCK_WIDTH + 0.1, 0.3, 0.02), Vector3(x, 3.5, NORTH + 0.425), Vector3.ZERO, 0.008)
+		high.box(case, Vector3(DOCK_WIDTH, 0.07, 0.08), Vector3(x, 2.73, NORTH + 0.06), Vector3.ZERO, 0.015)
 		low.box(steel, Vector3(2.2, 0.03, 1.9), Vector3(x, 0.012, NORTH - 0.1))
 		for i in 2:
 			low.box(frame, Vector3(0.12, 0.034, 1.9), Vector3(x + (i * 2 - 1) * 1.04, 0.012, NORTH - 0.1))
 		for side: float in [-1.0, 1.0]:
-			low.box(dark, Vector3(0.14, CUT, 0.14), Vector3(x + side * 1.57, CUT / 2, NORTH + 0.07))
-			high.box(dark, Vector3(0.14, 3.3 - CUT, 0.14), Vector3(x + side * 1.57, (3.3 + CUT) / 2, NORTH + 0.07))
+			# Laufschiene aus Stahl, innen die Bürstendichtung, unten gelb-schwarz
+			low.box(case, Vector3(0.14, CUT, 0.14), Vector3(x + side * 1.57, CUT / 2, NORTH + 0.07), Vector3.ZERO, 0.012)
+			high.box(case, Vector3(0.14, 3.3 - CUT, 0.14), Vector3(x + side * 1.57, (3.3 + CUT) / 2, NORTH + 0.07), Vector3.ZERO, 0.012)
+			low.box(dark, Vector3(0.06, CUT, 0.05), Vector3(x + side * 1.48, CUT / 2, NORTH + 0.09))
+			high.box(dark, Vector3(0.06, 3.3 - CUT, 0.05), Vector3(x + side * 1.48, (3.3 + CUT) / 2, NORTH + 0.09))
+			for i in roundi(DOCK_MARK / DOCK_MARK_STEP):
+				low.box(dark if i % 2 else frame, Vector3(0.146, DOCK_MARK_STEP, 0.146),
+						Vector3(x + side * 1.57, (i + 0.5) * DOCK_MARK_STEP, NORTH + 0.071), Vector3.ZERO, 0.012)
 			low.cylinder(frame, 0.09, 1.0, Vector3(x + side * 1.85, 0.5, NORTH + 0.5))
 			low.cylinder(dark, 0.092, 0.14, Vector3(x + side * 1.85, 0.72, NORTH + 0.5))
 		low.box(dark, Vector3(0.16, 0.36, 0.1), Vector3(x + 1.95, 1.75, NORTH + 0.05), Vector3.ZERO, 0.02)
@@ -433,7 +475,7 @@ func _build_walls() -> void:
 ## Verbandskästen, Schaltkästen und die gemalten Bereichsbuchstaben.
 func _build_wall_fittings() -> void:
 	var steel := Geo.material(Color(0.6, 0.62, 0.64), 0.4, 0.7)
-	var gray := Geo.material(Color(0.7, 0.71, 0.71), 0.5)
+	var gray := Wear.plastic(Color(0.7, 0.71, 0.71), 0.5)
 	var dark := Geo.material(Color(0.07, 0.07, 0.08), 0.7)
 	var red := Geo.paint(Color(0.75, 0.04, 0.03))
 	var green := Geo.paint(Color(0.02, 0.45, 0.22))
@@ -534,10 +576,10 @@ func _ram_guard(geo: Geo, side: float) -> void:
 ## Schwarzes Brett: Rahmen, Kork und angepinnte Zettel, jedes Brett anders belegt.
 ## Leitstand an der Nordwand: Steharbeitsplatz mit Bildschirmen, Etikettendrucker und Regal, daneben die Sicherheitstafel.
 func _build_office() -> void:
-	var gray := Geo.material(Color(0.68, 0.7, 0.71), 0.45)
+	var gray := Wear.plastic(Color(0.68, 0.7, 0.71), 0.45)
 	var steel := Geo.material(Color(0.6, 0.62, 0.64), 0.4, 0.7)
 	var dark := Geo.material(Color(0.04, 0.042, 0.046), 0.55)
-	var top := Geo.textured("paint", Color(0.62, 0.5, 0.36), 1.0, 0.6)
+	var top := Wear.plastic(Color(0.62, 0.5, 0.36), 0.6, {"tender": 1.0, "reach": 2.4})
 	var white := Geo.material(Color(0.92, 0.92, 0.9), 0.6)
 	var card := Geo.material(Color(0.5, 0.35, 0.2), 0.9)
 	var blue := Geo.paint(Site.color("wall"))
@@ -644,17 +686,42 @@ func _notice_board(geo: Geo, side: float, z: float) -> void:
 		geo.sphere(Geo.paint(Color(0.75, 0.04, 0.03)), 0.011, at.call(0.062, y + tall / 2 - 0.012, u))
 
 
+## Verwittertes Blech für Außenwände bis zur Höhe top, auch für die Nachbarhallen.
+## coat: Farbe des Blechs, linear.
+static func facade(top: float, coat := FACADE) -> ShaderMaterial:
+	var result := _tin("facade", top)
+	result.set_shader_parameter("coat", coat)
+	result.set_shader_parameter("bounce", 0.0 if Site.value("night") else BOUNCE)
+	return result
+
+
+## Innenhaut: Wand mit Rillen oder das glatte Blech unter dem Dach.
+static func _lining(ceiling := false) -> ShaderMaterial:
+	var result := _tin("wall", HEIGHT)
+	if ceiling:
+		result.set_shader_parameter("ribbed", 0.0)
+		result.set_shader_parameter("tint", CEILING)
+		result.set_shader_parameter("sheet", Vector2(1.0, 9.0))
+	return result
+
+
+static func _tin(shader: String, top: float) -> ShaderMaterial:
+	var result := ShaderMaterial.new()
+	result.shader = load("res://assets/shaders/%s.gdshader" % shader)
+	for part: String in ["diff", "nor"]:
+		result.set_shader_parameter("panel_" + part, load("res://assets/textures/panel_%s.jpg" % part))
+	result.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+	result.set_shader_parameter("top", top)
+	return result
+
+
+
 ## Außenseite der Längswände und der Südwand: Kiesstreifen, Fassadenfugen, Notausgänge,
 ## Klimageräte, Steigleiter und das Firmenschild.
 ## Verwitterte Außenhaut, knapp vor den Wandquadern, damit die Halle innen hell bleibt.
 func _outer_skin(low: Geo, high: Geo) -> void:
 	const GAP := 0.306
-	var skin := ShaderMaterial.new()
-	skin.shader = load("res://assets/shaders/facade.gdshader")
-	skin.set_shader_parameter("panel_diff", load("res://assets/textures/panel_diff.jpg"))
-	skin.set_shader_parameter("panel_nor", load("res://assets/textures/panel_nor.jpg"))
-	skin.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
-	skin.set_shader_parameter("top", HEIGHT)
+	var skin := facade(HEIGHT)
 	var piece := func(size: float, at: Vector3, turn: float, bottom: float) -> void:
 		if bottom < CUT:
 			low.sheet(skin, Vector2(size, CUT - bottom), at + Vector3(0, (CUT + bottom) / 2, 0), Vector3(0, turn, 0))
@@ -746,7 +813,7 @@ func _build_facade() -> void:
 
 ## Innenseite eines Notausgangs mit Querstange und gelb schraffierter Freifläche davor.
 func _inner_door(low: Geo, at: Vector3, yaw: float) -> void:
-	var leaf := Geo.material(Color(0.8, 0.81, 0.8), 0.5)
+	var leaf := Wear.plastic(Color(0.8, 0.81, 0.8), 0.5)
 	var frame := Geo.material(Color(0.36, 0.38, 0.4), 0.5, 0.4)
 	var dark := Geo.material(Color(0.06, 0.06, 0.07), 0.6)
 	var green := Geo.paint(Color(0.02, 0.5, 0.24))
@@ -792,12 +859,12 @@ func _exit_door(low: Geo, high: Geo, at: Vector3, yaw: float) -> void:
 
 
 func _build_columns_and_roof() -> void:
-	var white := Geo.textured("concrete", Color(0.95, 0.95, 0.92), 0.3, 1.0, 0.0, true)
-	var foot := Geo.textured("concrete", Color(0.3, 0.32, 0.34), 0.5, 1.0, 0.0, true)
-	var sheet := Geo.material(Color(0.86, 0.87, 0.86), 0.75)
+	var white := Wear.concrete(Color(0.95, 0.95, 0.92), 0.3, {"reach": 2.6, "tender": 0.55, "soil": 0.8})
+	var foot := Wear.concrete(Color(0.3, 0.32, 0.34), 0.5)
+	var sheet := _lining(true)
 	var pipe := Geo.material(Color(0.68, 0.7, 0.7), 0.4, 0.3)
 	var black_pipe := Geo.material(Color(0.09, 0.09, 0.1), 0.5)
-	var lamp := Geo.material(Color(1.0, 0.97, 0.9), 0.5, 0.0, 3.0)
+	var lamp := Wear.plastic(Color(1.0, 0.97, 0.9), 0.5, {"glow": 3.4, "grain": 0.05})
 	var skylight := Site.glass(0.45, 1.8)
 	var low := Geo.new()
 	var high := Geo.new()
@@ -1113,7 +1180,7 @@ func _walker(geo: Geo, paint: Material, at: Vector3) -> void:
 
 
 func _build_signs() -> void:
-	var white := Geo.material(Color(0.95, 0.95, 0.93), 0.8)
+	var white := Wear.plastic(Color(0.95, 0.95, 0.93), 0.8, {"tender": 0.3})
 	var wire := Geo.material(Color(0.75, 0.75, 0.75), 0.6)
 	var plates := Geo.new()
 	var names := {}
@@ -1292,6 +1359,7 @@ func _coat_floor() -> void:
 		fields.append(Vector4.ZERO)
 	_floor_look.set_shader_parameter("inbound", _field(INBOUND_AREA))
 	_floor_look.set_shader_parameter("outbound", fields)
+	_floor_look.set_shader_parameter("south", south)
 
 
 static func _field(area: Rect2) -> Vector4:
@@ -1475,8 +1543,7 @@ func _build_props() -> void:
 			geo.sphere(red, 0.075, at + Vector3(0, 1.26, 0), Vector3(1, 0.6, 1))
 			geo.cylinder(dark, 0.02, 0.1, at + Vector3(0, 1.34, 0))
 			geo.rod(dark, 0.01, at + Vector3(0.02, 1.36, 0), at + Vector3(0.1, 1.05, 0.02))
-			geo.box(red, Vector3(0.28, 0.28, 0.01), at + Vector3(0, 1.85, -0.09), Vector3.ZERO, 0.003)
-			geo.box(white, Vector3(0.05, 0.16, 0.012), at + Vector3(0, 1.84, -0.088))
+			_extinguisher_sign(geo, red, white, at + Vector3(0, 1.85, -0.09))
 			# Gelb-schwarzer Anfahrschutz
 			for stripe in 5:
 				geo.box(dark if stripe % 2 else Geo.paint(Color(1.0, 0.72, 0.03)), Vector3(0.47, 0.12, 0.47),
@@ -1486,15 +1553,30 @@ func _build_props() -> void:
 	for x: float in SOUTH_EXITS:
 		high.box(exit, Vector3(0.9, 0.34, 0.05), Vector3(x, 2.75, south - 0.05), Vector3.ZERO, 0.01)
 		_fade(Geo.sign_text(_content, "AUSGANG", Vector3(x, 2.75, south - 0.08), 0.17, Color.WHITE, 180.0))
-	# Zettel, die immer irgendwo liegen
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 4
-	for i in 26:
-		geo.sheet(Geo.paper(i % 2 == 0), Vector2(0.1, 0.15) if i % 2 else Vector2(0.12, 0.08),
-				Vector3(rng.randf_range(WEST + 1, EAST - 1), 0.009, rng.randf_range(NORTH + 1, south - 1)),
-				Vector3(-90, rng.randf_range(0, 360), 0))
 	geo.instance(_content, "Props")
 	_fade(_indoor(high.instance(_content, "PropsHigh")))
+
+
+func _build_litter() -> void:
+	var busy: Array[Rect2] = [INBOUND_AREA]
+	for index in outbound_gates().size():
+		busy.append(outbound_lane(index))
+	_content.add_child(Litter.new(floor_rect(), busy))
+
+
+## Brandschutzzeichen „Feuerlöscher“ mit weißem Rand, zeigt nach +Z. Nur flache Körper: Es hängt an jeder Stütze.
+func _extinguisher_sign(geo: Geo, red: Material, white: Material, at: Vector3) -> void:
+	geo.box(white, Vector3(0.3, 0.3, 0.008), at)
+	geo.box(red, Vector3(0.28, 0.28, 0.01), at + Vector3(0, 0, 0.001))
+	# Flasche mit Schulter, Hals, Griff und Schlauch, daneben die Flamme
+	var on := at + Vector3(0.035, -0.02, 0.006)
+	var face := Vector3(90, 0, 0)
+	for part: Array in [[Vector2(0.075, 0.15), Vector2(0, -0.015), 0.0], [Vector2(0.02, 0.03), Vector2(0, 0.105), 0.0],
+			[Vector2(0.06, 0.012), Vector2(-0.012, 0.122), 14.0], [Vector2(0.008, 0.07), Vector2(-0.056, 0.085), -14.0],
+			[Vector2(0.036, 0.036), Vector2(-0.113, -0.028), 45.0], [Vector2(0.024, 0.024), Vector2(-0.077, -0.046), 45.0]]:
+		geo.box(white, Vector3(part[0].x, part[0].y, 0.002), on + Vector3(part[1].x, part[1].y, 0), Vector3(0, 0, part[2]))
+	for spot: Vector3 in [Vector3(0, 0.06, 0.0375), Vector3(-0.113, -0.052, 0.027), Vector3(-0.077, -0.064, 0.018)]:
+		geo.cylinder(white, spot.z, 0.002, on + Vector3(spot.x, spot.y, 0), face, -1.0, 12)
 
 
 ## Zerknüllte Stretchfolie: ein flacher Haufen mit scharfen Graten und dunklen Tälern.

@@ -7,6 +7,11 @@ uniform vec3 tint = vec3(0.9);
 uniform float warmth = 1.0;
 uniform float stars = 0.0;
 global uniform float rain;
+// Farbe des Dunstes (linear), siehe Site.set_haze.
+global uniform vec4 haze;
+// Höhe über dem Horizont, ab der die Aufnahme ganz zu sehen ist, und Tiefe, ab der nur noch Dunst liegt.
+uniform float haze_top = 0.06;
+uniform float haze_bottom = -0.03;
 
 float hash(vec3 p) {
 	p = fract(p * 0.3183 + 0.1);
@@ -31,4 +36,9 @@ void sky() {
 	// Von der Sonne bleibt nur ein heller Schimmer.
 	color = mix(color, min(color, vec3(1.3)), smoothstep(0.0, 0.6, rain));
 	COLOR = mix(color, cloud, rain * 0.88);
+	// Unter dem Horizont liegt in der Aufnahme fremder Boden. Vom Luftbild aus schaut man dorthin,
+	// darum geht er in denselben Dunst über wie die Wiese an ihrem Rand.
+	if (!AT_CUBEMAP_PASS) {
+		COLOR = mix(COLOR, haze.rgb, 1.0 - smoothstep(haze_bottom, haze_top, EYEDIR.y));
+	}
 }

@@ -30,8 +30,6 @@ static func crate_mesh(good: StringName) -> ArrayMesh:
 		return _meshes[good]
 	var black := _plastic()
 	var label := Geo.paper(true)
-	var fruit := _fruit_material(good) if good else null
-	var stem := Geo.material(Color(0.2, 0.13, 0.05), 0.9)
 	var hole := Geo.material(Color(0.01, 0.01, 0.012), 0.9)
 	var s := CRATE_SIZE
 	var geo := Geo.new()
@@ -59,10 +57,27 @@ static func crate_mesh(good: StringName) -> ArrayMesh:
 			for x: float in [-0.135, 0.135]:
 				geo.sheet(hole, Vector2(0.046, 0.024), Vector3(x, y, side * (s.z / 2 - 0.0072)), Vector3(0, 0 if side > 0 else 180, 0))
 	if good:
-		_mark(geo, good)
-	if good == &"":
-		pass
-	elif good == &"gurken":
+		_fill(geo, good)
+	_meshes[good] = geo.mesh_with_lods()
+	return _meshes[good]
+
+
+## Nur was in der Kiste liegt, dazu ihr Farbstreifen: Die Kisten selbst stecken im Netz des Stapels.
+static func load_mesh(good: StringName) -> ArrayMesh:
+	var key := "inhalt_" + good
+	if not _meshes.has(key):
+		var geo := Geo.new()
+		_fill(geo, good)
+		_meshes[key] = geo.mesh_with_lods()
+	return _meshes[key]
+
+
+static func _fill(geo: Geo, good: StringName) -> void:
+	var s := CRATE_SIZE
+	var fruit := _fruit_material(good)
+	var stem := Geo.material(Color(0.2, 0.13, 0.05), 0.9)
+	_mark(geo, good)
+	if good == &"gurken":
 		for i in 7:
 			var at := Vector3(-0.144 + i * 0.048, 0.18 + 0.012 * (i % 2), (i * 5 % 7 - 3) * 0.005)
 			var turn := (i % 3 - 1) * 3.0
@@ -86,8 +101,6 @@ static func crate_mesh(good: StringName) -> ArrayMesh:
 				geo.append(fruit, _fruit(good), Transform3D(turned.scaled(Vector3.ONE * size), at), turned)
 				if good == &"aepfel":
 					geo.append(stem, _stalk(), Transform3D(turned, at + turned.y * size * 0.78), turned)
-	_meshes[good] = geo.mesh_with_lods()
-	return _meshes[good]
 
 
 ## Eine Frucht mit Radius 1, Stiel nach oben. UV: rundum und vom Stiel zur Blüte, wie bei Kugeln.
@@ -150,15 +163,22 @@ static func _stalk() -> Array:
 	return _meshes["stiel"]
 
 
-## Nur die Farbstreifen, für Kisten an diesen Stellen, deren Ware verdeckt ist. key: Name der Anordnung.
-static func mark_mesh(good: StringName, key: Array, places: Array[Transform3D]) -> ArrayMesh:
-	key = ["streifen", good] + key
-	if not _meshes.has(key):
+## Nur die Farbstreifen, für Kisten an diesen Stellen, deren Ware verdeckt ist. key: Bit je Kiste.
+static func mark_mesh(good: StringName, key: int, places: Array[Transform3D]) -> ArrayMesh:
+	var name := ["streifen", good, key]
+	if not _meshes.has(name):
 		var geo := Geo.new()
 		for place in places:
 			_mark(geo, good, place)
-		_meshes[key] = geo.mesh()
-	return _meshes[key]
+		_meshes[name] = geo.mesh()
+	return _meshes[name]
+
+
+## Der Kunststoff einer einzelnen Kiste mit dieser Abnutzung.
+static func worn_plastic(tint: Color) -> StandardMaterial3D:
+	var result: StandardMaterial3D = _plastic().duplicate()
+	result.albedo_color = (PLASTIC.srgb_to_linear() * tint).linear_to_srgb()
+	return result
 
 
 ## Farbstreifen rundum: So erkennt man die Ware auch von der Seite und hoch oben im Regal.
@@ -213,6 +233,7 @@ static func far_load_mesh(good: StringName, first: int, filled: int) -> ArrayMes
 ## Baut beim Laden, was sonst mitten im Spiel entstünde, sobald jemand von einer vollen Palette nimmt.
 static func warm_up() -> void:
 	for good: StringName in CATALOG:
+		load_mesh(good)
 		for first in 4:
 			far_load_mesh(good, first, 15)
 

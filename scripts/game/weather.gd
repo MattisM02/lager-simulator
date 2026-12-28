@@ -166,7 +166,7 @@ func _show() -> void:
 	sun.light_energy = Site.value("sun_light") * (1.0 - 0.93 * smoothstep(0.0, 0.8, rain))
 	sun.light_color = Site.color("sun").lerp(Color(0.8, 0.88, 1.0), smoothstep(0.0, 0.8, rain))
 	var fog := Site.color("fog")
-	_game.environment().fog_light_color = fog.lerp(GREY * clampf(fog.get_luminance() * 2.0, 0.0, 1.0), rain * 0.8)
+	Site.set_haze(_game.environment(), fog.lerp(GREY * clampf(fog.get_luminance() * 2.0, 0.0, 1.0), rain * 0.8))
 	# Die Spiegelbilder vom Hof entstehen nur einmal, es sei denn, ihre Kamera bewegt sich.
 	# Sie folgen in groben Schritten, denn jedes neue Bild kostet.
 	if is_inside_tree() and (absf(rain - _mirrored) >= 0.25 or (rain != _mirrored and rain in [0.0, 1.0])):
