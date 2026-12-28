@@ -36,6 +36,7 @@ var _legs := []
 var _shown := 0.0
 var _home := PackedVector3Array()
 var _turn := 0.0
+var _walked := 0.0
 ## So weit weicht sie anderen gerade aus, schon in position enthalten.
 var _aside := Vector3.ZERO
 var _avatar := Avatar.new()
@@ -223,6 +224,8 @@ func work(delta: float, seconds: float) -> void:
 				held = leg[3]
 				good = leg[4]
 				target = leg[5]
+				if pallet and pallet.crates.size() < leg[6]:
+					Noises.play(self, &"crate_put", pallet.global_position + Vector3.UP * 0.6, -3.0)
 				while pallet and pallet.crates.size() < leg[6]:
 					pallet.add_crate(goods[pallet.crates.size()])
 				break
@@ -235,6 +238,10 @@ func work(delta: float, seconds: float) -> void:
 	# Der Seitschritt gehört wieder dazu, siehe track().
 	position += _aside
 	var speed := step.length() / maxf(delta, 0.001)
+	_walked += minf(step.length(), 0.5)
+	if _walked > 0.75:
+		_walked = 0.0
+		Noises.play(self, &"step", global_position, -6.0, 0.96)
 	if speed > 0.2:
 		_turn = atan2(-step.x, -step.z)
 	elif is_resting() and rest_look.is_finite():

@@ -209,7 +209,7 @@ func _switch_on() -> void:
 	if _lamps == null:
 		return
 	_lamps.visible = not _in_parts
-	Noises.play(self, &"wood", global_position + Vector3.UP * 2.0, -10.0, 2.2)
+	Noises.play(self, &"brake", global_position + Vector3.UP * 2.0)
 
 
 ## Aufbau vor den Augen des Spielers: Die Ständer wachsen, dann setzen die Holme Ebene für Ebene auf.
@@ -223,7 +223,7 @@ func assemble() -> void:
 		tween.tween_callback(parts[i].show).set_delay(start)
 		tween.tween_property(parts[i], "position:y", 0.0, 0.32).set_delay(start) \
 				.set_trans(Tween.TRANS_CUBIC if i == 0 else Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-		tween.tween_callback(Noises.play.bind(self, &"crate", global_position + Vector3.UP * i * 2.0, 2.0, 0.7 + 0.12 * i)) \
+		tween.tween_callback(Noises.play.bind(self, &"clank", global_position + Vector3.UP * i * 2.0, 6.0, 0.85 + 0.1 * i)) \
 				.set_delay(start + 0.12)
 	await tween.finished
 	for part in parts:

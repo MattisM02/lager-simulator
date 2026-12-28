@@ -231,7 +231,7 @@ func _animate(delta: float) -> void:
 	_push = move_toward(_push, 1.0 if pedals and is_instance_valid(display) else 0.0, delta * 2.5)
 	var pace := clampf(absf(speed) / max_forward, 0.0, 1.2)
 	_whirr.pitch_scale = 0.55 + 0.75 * pace
-	Noises.set_level(_whirr, 0.13 * _push * (0.3 + 0.7 * minf(pace, 1.0)))
+	Noises.set_level(_whirr, _push * (0.3 + 0.7 * minf(pace, 1.0)))
 	if pedals:
 		pedal_angle = wrapf(pedal_angle - speed * 1.5 * delta, -PI, PI)
 	_cranks.rotation.x = pedal_angle
