@@ -2733,6 +2733,72 @@ func test_hud_gamepad_plans_and_shops() -> void:
 	check(not _player.in_menu, "B schließt den Laden nicht")
 
 
+func test_hud_gamepad_reaches_tiles_and_staff() -> void:
+	await _start()
+	_game.progress.owned[&"personal"] = 1
+	_pad(JOY_BUTTON_BACK, true)
+	_pad(JOY_BUTTON_BACK, false)
+	await physics_frames(120)
+	var press := func(button: JoyButton) -> void:
+		_pad(button, true)
+		_pad(button, false)
+	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
+	var planner: Planner = _game.get_node("Planner")
+	var row := bar.tiles()
+	row.sort_custom(func(a: Control, b: Control) -> bool: return a.global_position.x < b.global_position.x)
+	var at := func() -> int:
+		for i in row.size():
+			if row[i].get_global_rect().has_point(get_viewport().get_mouse_position()):
+				return i
+		return -1
+	check(at.call() == -1, "Der Zeiger steht schon auf einer Kachel")
+	press.call(JOY_BUTTON_DPAD_DOWN)
+	await physics_frames(2)
+	check(at.call() == 0, "Steuerkreuz runter: Kachel %d" % at.call())
+	var yaw := _player.rig.plan_yaw
+	_pad(JOY_BUTTON_DPAD_RIGHT, true)
+	await physics_frames(10)
+	_pad(JOY_BUTTON_DPAD_RIGHT, false)
+	check(at.call() == 1 and _player.rig.plan_yaw == yaw, "rechts: Kachel %d, Karte dreht um %.2f" % [at.call(), _player.rig.plan_yaw - yaw])
+	press.call(JOY_BUTTON_DPAD_LEFT)
+	press.call(JOY_BUTTON_DPAD_LEFT)
+	await physics_frames(2)
+	check(at.call() == 0, "links: Kachel %d" % at.call())
+	press.call(JOY_BUTTON_A)
+	await physics_frames(3)
+	check(planner.tool == &"regal" and at.call() == -1, "A wählt '%s', der Zeiger steht auf Kachel %d" % [planner.tool, at.call()])
+	press.call(JOY_BUTTON_B)
+	# Dieselbe Kachel wie vorher, und hoch geht es zurück.
+	press.call(JOY_BUTTON_DPAD_DOWN)
+	await physics_frames(2)
+	check(at.call() == 0, "merkt sich die Kachel nicht")
+	press.call(JOY_BUTTON_DPAD_UP)
+	await physics_frames(2)
+	check(at.call() == -1, "hoch führt nicht zurück")
+	# Auf einer Person haftet der Zeiger, auch wenn sie weiterläuft; A spornt sie an.
+	var member: CrewMember = null
+	for i in 1200:
+		await physics_frames(1)
+		if _game.crew.members().size() > 0 and _game.crew.members()[0].can_be_cheered():
+			member = _game.crew.members()[0]
+			break
+	check(member != null, "Niemand arbeitet")
+	if member == null:
+		return
+	var camera := _player.rig.camera
+	(_game.get_children().filter(func(node: Node) -> bool: return node is Pad)[0] as Pad)._point(camera.unproject_position(member.global_position + Vector3.UP))
+	var from := member.global_position
+	for i in 240:
+		await physics_frames(1)
+		if member.global_position.distance_to(from) > 1.5:
+			break
+	check(member.global_position.distance_to(from) > 1.5, "Die Person steht nur")
+	check(planner.helper() == member, "Der Zeiger verliert die Person")
+	press.call(JOY_BUTTON_A)
+	await physics_frames(2)
+	check(member.boost > 0.0, "A spornt nicht an")
+
+
 func test_whole_solar_panels_keep_clear_of_the_roof_units() -> void:
 	await _start()
 	var hall := _game.hall

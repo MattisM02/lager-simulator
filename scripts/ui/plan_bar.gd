@@ -9,7 +9,7 @@ const TILE := Vector2(114, 90)
 const UNDO := "Strg+Z"
 const HINTS := [["WASD", "Verschieben"], ["Q  E", "Drehen"], ["R", "Objekt drehen"], [UNDO, "Rückgängig"],
 		["Rechtsklick", "Abbrechen"], ["Mausrad", "Zoom bis Luftbild"], ["Tab", "Zurück ins Lager"]]
-const PAD_HINTS := [["LS", "Verschieben"], ["RS", "Zeiger"], ["A", "Klicken"], ["B", "Abbrechen"], ["←  →", "Drehen"],
+const PAD_HINTS := [["LS", "Verschieben"], ["RS", "Zeiger"], ["A", "Klicken"], ["B", "Abbrechen"], ["←  →", "Drehen"], ["↓  ↑", "Kacheln"],
 		["RB", "Objekt drehen"], ["X", "Rückgängig"], ["LT  RT", "Zoom"], ["View", "Zurück ins Lager"]]
 
 ## Wer die Tasten kennt, sieht nur noch das Nötigste.
@@ -32,6 +32,7 @@ class Tile extends Button:
 		custom_minimum_size = TILE
 		mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		pressed.connect(action)
+		add_theme_stylebox_override("hover", Ui.box(Color(1, 1, 1, 0.13), Ui.RADIUS_SMALL, 4, Color(Ui.ACCENT, 0.8)))
 		var lines := Ui.column(self, 0)
 		lines.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 6)
 		_picture = TextureRect.new()
@@ -99,6 +100,7 @@ var _pointed: Tile
 
 
 func _init(game: Game, pictures: Pictures) -> void:
+	add_to_group("plan_bar")
 	_game = game
 	var rows := Ui.column(self, 10)
 	_report = ReportRow.new(game)

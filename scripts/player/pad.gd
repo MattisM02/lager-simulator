@@ -2,7 +2,8 @@ class_name Pad
 extends Node
 ## Steuerung mit dem Gamepad (Beschriftung wie bei Xbox). Laufen und Fahren gehen direkt über
 ## die Sticks. In der Planung und im Laden führt der rechte Stick den Mauszeiger und A klickt:
-## So ist alles erreichbar, was die Maus erreicht.
+## So ist alles erreichbar, was die Maus erreicht. Das Steuerkreuz springt in der Planung in die
+## Kachelleiste und zurück.
 
 const BUTTONS := {
 	&"jump": JOY_BUTTON_A, &"interact": JOY_BUTTON_X, &"toggle_view": JOY_BUTTON_Y,
@@ -23,6 +24,8 @@ const LOOK_SPEED := Vector2(3.0, 2.0)
 ## Zeigertempo in Bildhöhen je Sekunde.
 const POINTER_SPEED := 1.3
 const ZOOM_STEP := 0.16
+## Über Knöpfen und Leuten wird der Zeiger langsamer, damit man sie trifft.
+const STICKY := 0.45
 ## Kennzeichnet Mausereignisse, die von hier stammen.
 const OWN := 77
 
@@ -34,6 +37,9 @@ var _player: Player
 var _pointer := Vector2.ZERO
 var _warped := -1000
 var _zoom_wait := 0.0
+## In der Planung: zuletzt gewählte Kachel, und wo der Zeiger vorher über der Halle stand.
+var _tile: Control
+var _from := Vector2(-1, -1)
 ## Im Laden: Richtung, in die der linke Stick gerade zeigt, und wann er weiterspringt.
 var _way := -1
 var _way_wait := 0.0
@@ -94,8 +100,17 @@ func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton and _player.rig.is_plan() and not _player.in_menu:
 		if event.button_index == JOY_BUTTON_A:
 			_click(MOUSE_BUTTON_LEFT, event.pressed)
+			if not event.pressed and _on_tile():
+				# Werkzeug gewählt: gleich wieder über die Halle. Bestellt wird oft mehrmals.
+				_back_with_tool.call_deferred()
 		elif event.button_index == JOY_BUTTON_B:
 			_click(MOUSE_BUTTON_RIGHT, event.pressed)
+		elif event.pressed and event.button_index == JOY_BUTTON_DPAD_DOWN:
+			_to_tiles(0)
+		elif event.pressed and event.button_index == JOY_BUTTON_DPAD_UP:
+			_to_hall()
+		elif event.pressed and _on_tile() and event.button_index in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+			_to_tiles(1 if event.button_index == JOY_BUTTON_DPAD_RIGHT else -1)
 
 
 func _process(delta: float) -> void:
@@ -111,7 +126,9 @@ func _process(delta: float) -> void:
 	if _player.in_menu:
 		_step_menu(delta)
 		return
-	if rig.is_plan():
+	if rig.is_plan() and stick == Vector2.ZERO:
+		_stay_on_helper()
+	if rig.is_plan() and not _on_tile():
 		var turn := int(Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_RIGHT)) - int(Input.is_joy_button_pressed(device, JOY_BUTTON_DPAD_LEFT))
 		rig.plan_yaw += turn * 1.8 * delta
 	_zoom_wait -= delta
@@ -147,9 +164,59 @@ func _step_menu(delta: float) -> void:
 func _move_pointer(stick: Vector2, delta: float) -> void:
 	var view := get_viewport()
 	var size := view.get_visible_rect().size
+	if view.gui_get_hovered_control() is BaseButton or (_player.rig.is_plan() and _planner().helper()):
+		stick *= STICKY
 	if view.get_mouse_position().distance_to(_pointer) > 3.0:
 		_pointer = view.get_mouse_position()
-	_pointer = (_pointer + stick * size.y * POINTER_SPEED * delta).clamp(Vector2.ZERO, size - Vector2.ONE)
+	_point((_pointer + stick * size.y * POINTER_SPEED * delta).clamp(Vector2.ZERO, size - Vector2.ONE))
+
+
+func _planner() -> Planner:
+	return get_parent().get_node("Planner")
+
+
+func _bar() -> PlanBar:
+	return get_tree().get_first_node_in_group("plan_bar")
+
+
+func _on_tile() -> bool:
+	return _tile != null and _tile.get_global_rect().has_point(get_viewport().get_mouse_position())
+
+
+## Zur zuletzt gewählten Kachel oder von dort way Kacheln weiter.
+func _to_tiles(way: int) -> void:
+	var row := _bar().tiles()
+	row.sort_custom(func(a: Control, b: Control) -> bool: return a.global_position.x < b.global_position.x)
+	if not _on_tile():
+		_from = get_viewport().get_mouse_position()
+	_tile = row[clampi(row.find(_tile) + way, 0, row.size() - 1)]
+	_point(_tile.get_global_rect().get_center())
+
+
+func _to_hall() -> void:
+	if _on_tile():
+		var size := get_viewport().get_visible_rect().size
+		_point(_from if _from.x >= 0.0 and _from.y < _bar().global_position.y else Vector2(size.x / 2, size.y * 0.42))
+
+
+func _back_with_tool() -> void:
+	if _planner().tool != &"":
+		_to_hall()
+
+
+## Leute laufen weiter: Wer unter dem Zeiger ist, bleibt es, solange niemand die Karte schiebt.
+func _stay_on_helper() -> void:
+	var helper := _planner().helper()
+	if helper == null or _stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y) != Vector2.ZERO:
+		return
+	var at := _player.rig.camera.unproject_position(helper.global_position + Vector3.UP)
+	if at.distance_to(get_viewport().get_mouse_position()) > 1.0:
+		_point(at)
+
+
+func _point(at: Vector2) -> void:
+	var view := get_viewport()
+	_pointer = at
 	_warped = Time.get_ticks_msec()
 	var event := InputEventMouseMotion.new()
 	event.device = OWN

@@ -91,6 +91,11 @@ func is_active() -> bool:
 	return _game.player.rig.is_plan()
 
 
+## Wen man gerade anspornen könnte, oder null.
+func helper() -> CrewMember:
+	return _helper if is_active() and is_instance_valid(_helper) else null
+
+
 func select(item: StringName) -> void:
 	tool = &"" if tool == item else item
 	# Im Luftbild ist das Dach zu: zum Bauen wieder heran.
