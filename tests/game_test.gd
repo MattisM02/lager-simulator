@@ -2191,6 +2191,10 @@ func _start() -> void:
 	_player = _game.get_node("Player")
 	# Kein Schauer mitten in einem Test, der Löhne nachrechnet.
 	_game.weather._left = INF
+	# Der Zeiger bleibt sonst da, wo ihn der vorige Test gelassen hat.
+	var home := InputEventMouseMotion.new()
+	Input.parse_input_event(home)
+	Input.flush_buffered_events()
 	await physics_frames(5)
 
 
