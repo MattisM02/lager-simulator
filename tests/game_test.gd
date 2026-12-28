@@ -1322,7 +1322,7 @@ func test_hall_desk_call_brings_a_better_order() -> void:
 	await _tap(KEY_E)
 	check(_game.orders.size() == before + 1, "Kein neuer Auftrag: %d" % _game.orders.size())
 	var order: Order = _game.orders[-1]
-	var plain := Balance.ORDER_FEE + Balance.KIND_FEE * order.lines.size()
+	var plain := Balance.ORDER_FEE + Balance.KIND_FEE * order.lines.size() + Balance.FEE_GROWTH * mini(order.number - 1, Balance.GROWTH_ORDERS)
 	for good: StringName in order.lines:
 		plain += roundi(order.lines[good] * Goods.CATALOG[good].sell)
 	if order.is_express():

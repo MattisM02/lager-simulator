@@ -288,7 +288,7 @@ func gain(id: StringName, measured: float) -> float:
 		for good: Dictionary in Goods.CATALOG.values():
 			buy += float(good.buy) / Goods.CATALOG.size()
 			sell += float(good.sell) / Goods.CATALOG.size()
-		var pay := (sell * USUAL_CRATES + Balance.ORDER_FEE + Balance.KIND_FEE * USUAL_KINDS) * income_factor()
+		var pay := (sell * USUAL_CRATES + Balance.ORDER_FEE + Balance.KIND_FEE * USUAL_KINDS + Balance.FEE_GROWTH * Balance.GROWTH_ORDERS) * income_factor()
 		return (before + own - passive_income()) / pay * buy * USUAL_CRATES * Balance.DISCOUNT_STEP
 	var had := owned.duplicate()
 	owned[id] = count(id) + 1

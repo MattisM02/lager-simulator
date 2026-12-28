@@ -43,7 +43,7 @@ static func random(order_number: int, rng: RandomNumberGenerator, sure := &"") -
 	var chosen := order.lines.keys()
 	for layer in Balance.PALLET_LAYERS - kinds:
 		order.lines[chosen[rng.randi_range(0, kinds - 1)]] += Balance.GRIP_CRATES
-	order.reward = Balance.ORDER_FEE + Balance.KIND_FEE * kinds
+	order.reward = Balance.ORDER_FEE + Balance.KIND_FEE * kinds + Balance.FEE_GROWTH * clampi(order_number - 1, 0, Balance.GROWTH_ORDERS)
 	for good: StringName in order.lines:
 		order.reward += roundi(order.lines[good] * Goods.CATALOG[good].sell)
 	if order.is_express():

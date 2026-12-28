@@ -36,7 +36,10 @@ const MAX_ORDERS := 4
 const ORDER_INTERVAL := 45.0
 ## Grundgebühr je Auftrag und je Sorte darin; dazu kommt der Verkaufspreis der Kisten.
 const ORDER_FEE := 5
-const KIND_FEE := 18
+const KIND_FEE := 14
+## Mit jedem Auftrag zahlen die Kunden so viel mehr Grundgebühr, bis so viele geschafft sind.
+const FEE_GROWTH := 5
+const GROWTH_ORDERS := 15
 ## Jeder Auftrag füllt eine ganze Palette, in vollen Lagen. So viele Sorten sind darin, zuerst und später;
 ## je Auftragsnummer rückt die Obergrenze alle drei, die Untergrenze ab MORE_KINDS_FROM nach.
 const ORDER_KINDS := Vector2i(2, 4)
