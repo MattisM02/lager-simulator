@@ -76,7 +76,7 @@ func _ready() -> void:
 	_gauge = Gauge.new()
 	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_gauge)
-	Ui.place(_gauge, Control.PRESET_BOTTOM_RIGHT, Rect2(-256, -164, 240, 148))
+	Ui.place(_gauge, Control.PRESET_BOTTOM_RIGHT, Rect2(Vector2(-Ui.MARGIN, -Ui.MARGIN) - Gauge.SIZE, Gauge.SIZE))
 	_root.add_child(_fork_view)
 	_game.storing_paid.connect(_fork_view.show_pay)
 	var wide := ForkView.SIZE + Vector2i(8, 8)

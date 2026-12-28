@@ -15,12 +15,14 @@ const VIEWS := [
 ]
 
 @onready var _game: Game = get_parent()
+var _loading: Label
 
 
 func _ready() -> void:
 	layer = 100
 	var back := ColorRect.new()
 	back.color = COLOR
+	back.theme = Ui.theme()
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(back)
 	var picture := TextureRect.new()
@@ -45,6 +47,13 @@ func _ready() -> void:
 		label.add_theme_color_override("font_color", line[2])
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		rows.add_child(label)
+	# Der erste Start dauert am längsten; ohne ein Wort sähe das Bild eingefroren aus.
+	_loading = Ui.label(back, Ui.BODY, Ui.TEXT)
+	_loading.text = "Lädt …"
+	_loading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_loading.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_loading.anchor_top = 0.4
+	_loading.anchor_bottom = 0.4
 	_warm_up(back)
 
 
@@ -83,6 +92,7 @@ func _warm_up(back: Control) -> void:
 	_game.warm_up = false
 	for i in 2:
 		await RenderingServer.frame_post_draw
+	_loading.hide()
 	# Die Ankunft an einem neuen Standort darf einen Moment wirken.
 	if _game.arrived:
 		await get_tree().create_timer(1.3).timeout
