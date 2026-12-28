@@ -97,6 +97,8 @@ const FULL_TRUCK := 0.1
 var _lane_pay: Array[int] = [0, 0, 0]
 var _lane_own: Array[bool] = [false, false, false]
 var _save_timer := SAVE_INTERVAL
+## Gespielte Sekunden seit dem Laden, Pausen zählen nicht.
+var _clock := 0.0
 var _staff_time := 0.0
 ## Gelesener Spielstand, bis _ready ihn übernommen hat.
 var _saved := {}
@@ -297,6 +299,7 @@ func _process(delta: float) -> void:
 		get_tree().call_group("vehicles", "show_orders", orders.filter(func(order: Order) -> bool: return order.helper < 0), reward_for.bind(true))
 		if player.vehicle is Bicycle:
 			player.vehicle.show_way(Guide.next_step(self) if guide_on else {})
+	_clock += delta
 	if DisplayServer.get_name() != "headless" and get_window().has_focus():
 		watch_speed(delta)
 	progress.tick(delta)
@@ -310,6 +313,7 @@ func _process(delta: float) -> void:
 	_staff_time += delta
 	if _staff_time >= 0.25:
 		_let_staff_work(_staff_time)
+		_time_own_work()
 		_staff_time = 0.0
 	_save_timer -= delta
 	if _save_timer <= 0.0:
@@ -595,7 +599,7 @@ func delivery_price(good: StringName) -> int:
 ## Was dieser Auftrag jetzt einbringt. Mit Serie, wenn man ihn selbst verlädt.
 func reward_for(order: Order, by_hand := false) -> int:
 	return roundi(order.reward * progress.income_factor() * weather.factor() * (progress.streak_factor() if by_hand else 1.0)
-			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0))
+			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0) * (order.haste if by_hand else 1.0))
 
 
 func buy_upgrade(id: StringName) -> bool:
@@ -814,6 +818,8 @@ func receipt_steps(order: Order, amount: int) -> Array[String]:
 		steps.append("%d. in Serie  %s" % [progress.streak, Ui.times(progress.streak_factor())])
 	if order.rush > 0.0:
 		steps.append("Eilauftrag  %s" % Ui.times(RUSH_FACTOR))
+	if order.haste > 1.0:
+		steps.append("%s  %s" % [progress.haste(order.crates(), order.seconds).get("name", ""), Ui.times(order.haste)])
 	if weather.factor() > 1.0:
 		steps.append("Regen  %s" % Ui.times(weather.factor()))
 	if not steps.is_empty():
@@ -1193,10 +1199,35 @@ func drop_hint(vehicle: Vehicle) -> String:
 
 
 func _ship(order: Order, pallet: Pallet) -> void:
+	_time(order, pallet)
+	var first := progress.pace == 0.0 and order.seconds >= 0.0
+	var record: bool = progress.haste(order.crates(), order.seconds) == Progress.HASTE[0]
 	_settle_order(order, pallet.global_position, true)
+	progress.note_time(order.crates(), order.seconds)
+	if record:
+		Confetti.rain(self, pallet.global_position + Vector3.UP * 4.5, 6.0, 140)
+		message.emit("Neue Bestzeit: Auftrag #%d in %s verladen" % [order.number, Order.clock(order.seconds)])
+	elif first:
+		message.emit("Auftrag #%d in %s verladen. Wer schneller packt, bekommt mehr Lohn." % [order.number, Order.clock(order.seconds)])
 	pallet.remove_from_group("pallets")
 	pallet.set_carried(true)
 	send_off(pallet, order.lane)
+
+
+## Die Uhr des Auftrags läuft seit der ersten Kiste, die man selbst auf die Palette gestellt hat.
+func _time(order: Order, pallet: Pallet) -> void:
+	order.seconds = _clock - pallet.begun if pallet.begun >= 0.0 else -1.0
+	order.haste = progress.haste(order.crates(), order.seconds).get("factor", 1.0)
+
+
+func _time_own_work() -> void:
+	var work := Guide.own_work(self)
+	for order in orders:
+		if work.get("order") == order and work.pallet:
+			_time(order, work.pallet)
+		else:
+			order.seconds = -1.0
+			order.haste = 1.0
 
 
 ## Verlädt eine bezahlte Palette. Ist der Lkw gerade unterwegs, wartet sie gestapelt direkt am Tor.
@@ -1356,6 +1387,8 @@ func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
 
 ## Nach jeder Kiste zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
 func _show_packed(pallet: Pallet) -> void:
+	if pallet.crates.size() == 1:
+		pallet.begun = _clock
 	var work := Guide.own_work(self)
 	if work.is_empty() or work.pallet != pallet:
 		return

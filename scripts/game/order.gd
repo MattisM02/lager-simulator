@@ -19,6 +19,10 @@ var helper := -1
 var gripped := 0
 ## Eilauftrag: So viele Sekunden zahlt der Kunde noch doppelt, wenn man selbst verlädt. 0 = normal.
 var rush := 0.0
+## So lange packt man schon an der Palette dafür, −1 = keine Uhr. Steht nicht im Spielstand.
+var seconds := -1.0
+## Zuschlag für schnelles Packen, wenn man jetzt verlädt.
+var haste := 1.0
 
 
 static func random(order_number: int, rng: RandomNumberGenerator) -> Order:
@@ -44,7 +48,11 @@ func is_express() -> bool:
 
 
 func rush_clock() -> String:
-	var left := ceili(rush)
+	return clock(rush)
+
+
+static func clock(time: float) -> String:
+	var left := ceili(time)
 	return "%d:%02d" % [left / 60, left % 60]
 
 

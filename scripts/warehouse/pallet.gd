@@ -222,6 +222,10 @@ func is_full() -> bool:
 	return crates.size() >= MAX_CRATES
 
 
+## Spielzeit, zu der die erste Kiste von Hand daraufkam, −1 = nicht von Hand begonnen.
+var begun := -1.0
+
+
 func add_crate(good: StringName) -> bool:
 	if is_full():
 		return false

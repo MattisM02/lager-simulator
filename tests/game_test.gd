@@ -4917,6 +4917,51 @@ func test_delivery_receipt_leaves_the_sign_readable() -> void:
 			line.free()
 
 
+func test_delivery_fast_packing_beats_the_own_record() -> void:
+	await _start()
+	var jack := _vehicle("BT")
+	_player.enter(jack)
+	var pallet := Pallet.create()
+	jack.grab(pallet)
+	_player.leave()
+	_game.orders.resize(1)
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 6}
+	_game._clock = 1000.0
+	var plain := _game.reward_for(order, true)
+	pallet.add_crate(&"aepfel")
+	_game._show_packed(pallet)
+	await physics_frames(20)
+	check(order.seconds >= 0.0 and order.haste == 1.0, "Ohne Bestzeit: Uhr %s, Zuschlag %s" % [order.seconds, order.haste])
+	# 6 Kisten und der Weg bei 3 Sekunden je Kiste: 30 Sekunden.
+	_game.progress.pace = 3.0
+	await physics_frames(20)
+	check(_game.reward_for(order, true) == roundi(plain * 1.5), "Unter der Bestzeit: %d statt %d" % [_game.reward_for(order, true), roundi(plain * 1.5)])
+	check(_game.receipt_steps(order, 1).any(func(t: String) -> bool: return t == "Neue Bestzeit  ×1,5"), "Abrechnung: %s" % [_game.receipt_steps(order, 1)])
+	_game.orders.append(Order.random(99, RandomNumberGenerator.new()))
+	_game.orders[1].lines = {&"gurken": 5}
+	pallet.begun = _game._clock - 33.0
+	await physics_frames(20)
+	check(order.haste == 1.2 and _game.orders[1].haste == 1.0, "Knapp darüber: %s, fremder Auftrag %s" % [order.haste, _game.orders[1].haste])
+	pallet.begun = _game._clock - 60.0
+	await physics_frames(20)
+	check(order.haste == 1.0, "Viel zu langsam und trotzdem Zuschlag")
+	pallet.begun = _game._clock - 20.0
+	for i in 5:
+		pallet.add_crate(&"aepfel")
+	_game._ship(order, pallet)
+	check(absf(_game.progress.pace - 2.0) < 0.1, "Neue Bestzeit nicht gemerkt: %s" % _game.progress.pace)
+	var copy := Progress.new()
+	copy.from_save(_game.progress.to_save())
+	check(copy.pace == _game.progress.pace, "Bestzeit fehlt im Spielstand")
+	copy.note_time(6, 50.0)
+	check(copy.pace == _game.progress.pace, "Langsamer verdirbt die Bestzeit")
+	copy.note_time(6, -1.0)
+	check(copy.pace == _game.progress.pace, "Ohne Uhr zählt eine Zeit")
+	copy.move()
+	check(copy.pace == 0.0, "Nach dem Umzug gilt die alte Bestzeit")
+
+
 func test_delivery_receipt_lists_what_adds_up() -> void:
 	await _start()
 	var order := _game.orders[0]

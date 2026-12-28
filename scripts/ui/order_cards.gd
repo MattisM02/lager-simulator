@@ -20,6 +20,7 @@ class Card extends PanelContainer:
 	var slid := 0
 	var _mine := false
 	var _rush := false
+	var _timed := false
 	var _number: Label
 	var _lane: Label
 	var _payout: Label
@@ -136,7 +137,8 @@ class Card extends PanelContainer:
 				_cells[i].modulate.a = 0.55 if mine and have == wanted else 1.0
 				text.text = "%d/%d %s" % [have, wanted, Goods.title(goods[i])] if mine else "%d× %s" % [wanted, Goods.title(goods[i])]
 				Ui.tint(text, Ui.TEXT if have < wanted else Ui.MONEY if have == wanted else Ui.BAD)
-		_work_row.visible = order.work > 0.0 or rush
+		_timed = mine and order.seconds >= 0.0 and not rush and not slim
+		_work_row.visible = order.work > 0.0 or rush or _timed
 		_worker.visible = rush or not slim
 		# Hohe Nummern und Beträge: Tor, Ware und Lohn sind wichtiger als die Auftragsnummer.
 		_number.visible = true
@@ -146,14 +148,28 @@ class Card extends PanelContainer:
 		_who = ("%s packt" % who).to_upper()
 		_worker.text = _who
 
-	func show_work(order: Order, pace := 1.0) -> void:
+	func show_work(order: Order, progress: Progress, pace := 1.0) -> void:
 		if order.rush > 0.0:
 			_worker.text = "EILT · ×2 · %s" % order.rush_clock()
 			_work.show_value(order.rush / Game.RUSH_TIME, false)
+		elif _timed:
+			_show_time(order, progress)
 		else:
 			_worker.text = _who + ("  ×2" if pace > 1.0 else "")
 			Ui.tint(_worker, Ui.ACCENT if pace > 1.0 else Ui.MUTED)
 			_work.show_value(order.work, _work_row.visible)
+
+	## Wie lange es für den nächsten Zuschlag noch reicht. Danach läuft die Uhr nur noch mit.
+	func _show_time(order: Order, progress: Progress) -> void:
+		var step := progress.haste(order.crates(), order.seconds)
+		Ui.tint(_worker, Ui.MUTED if step.is_empty() else Ui.ACCENT)
+		if step.is_empty():
+			_worker.text = "ZEIT · " + Order.clock(order.seconds)
+			_work.show_value(0.0, false)
+			return
+		var end := progress.time_for(order.crates(), step.within)
+		_worker.text = "%s · %s · %s" % [step.short.to_upper(), Ui.times(step.factor), Order.clock(end - order.seconds)]
+		_work.show_value((end - order.seconds) / end, false)
 
 
 var _game: Game
@@ -244,7 +260,7 @@ func refresh() -> void:
 		orders.push_front(hurried)
 	var now := [slim, room, own.order.number if own else -1, own.get("have")]
 	for order in orders:
-		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.helper])
+		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper])
 	if now != _shown:
 		_shown = now
 		_lay_out(orders, room, own, slim)
@@ -252,7 +268,7 @@ func refresh() -> void:
 		if card.visible:
 			for order in orders:
 				if order.number == card.number:
-					card.show_work(order, _game.crew.pace(order.helper) if order.helper >= 0 else 1.0)
+					card.show_work(order, _game.progress, _game.crew.pace(order.helper) if order.helper >= 0 else 1.0)
 
 
 ## Braucht der Auftrag dich noch? Den Rest packt das Personal allein.

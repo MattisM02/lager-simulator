@@ -28,6 +28,13 @@ const UPGRADES := {
 }
 ## So lange nach einer Verladung zählt die nächste noch zur Serie.
 const STREAK_TIME := 100.0
+## Zuschlag für schnelles Packen: bis zu welchem Vielfachen der Bestzeit es wie viel mehr gibt.
+const HASTE: Array[Dictionary] = [
+	{"name": "Neue Bestzeit", "short": "Bestzeit", "within": 1.0, "factor": 1.5},
+	{"name": "Flott gepackt", "short": "Flott", "within": 1.3, "factor": 1.2},
+]
+## Der Weg zählt wie so viele Kisten, damit kleine und große Aufträge vergleichbar sind.
+const WAY_CRATES := 4
 const MAX_STREAK := 10
 ## Ab dieser Lagerstufe lohnt der Umzug an einen neuen Standort.
 const MOVE_LEVEL := 15
@@ -123,6 +130,8 @@ var stats := {&"shipped": 0, &"crates": 0, &"earned": 0, &"best_streak": 0,
 var site := 0
 var stars := 0
 var site_earned := 0
+## Bestes eigenes Tempo in Sekunden je Kiste, 0 = noch keine Zeit gemessen. Gilt bis zum Umzug.
+var pace := 0.0
 var streak := 0
 var streak_left := 0.0
 ## Index des laufenden Ziels.
@@ -361,6 +370,28 @@ func ship(crates: int, earned: int, by_hand: bool) -> void:
 	add_xp(earned)
 
 
+## So lange darf ein Auftrag dieser Größe dauern, um so weit an der Bestzeit zu bleiben.
+func time_for(crates: int, within := 1.0) -> float:
+	return pace * (crates + WAY_CRATES) * within
+
+
+## Welchen Zuschlag es nach dieser Zeit noch gibt, oder leer.
+func haste(crates: int, seconds: float) -> Dictionary:
+	if seconds < 0.0:
+		return {}
+	for step in HASTE:
+		if seconds < time_for(crates, step.within):
+			return step
+	return {}
+
+
+## Merkt sich die Zeit, wenn sie die beste ist.
+func note_time(crates: int, seconds: float) -> void:
+	var now := seconds / (crates + WAY_CRATES)
+	if seconds >= 0.0 and (pace == 0.0 or now < pace):
+		pace = now
+
+
 ## Vor dem Auszahlen: verlängert die Serie, damit ihr Zuschlag schon für diesen Auftrag gilt.
 func extend_streak() -> void:
 	streak += 1
@@ -420,6 +451,8 @@ func move() -> void:
 	site_earned = 0
 	level = 1
 	xp = 0
+	# Ohne die Ausbauten wäre die alte Bestzeit nicht zu schlagen.
+	pace = 0.0
 	owned.clear()
 	for item in luggage(stars):
 		owned[item.id] = item.count
@@ -598,7 +631,7 @@ func _is_tier_due(id: StringName) -> bool:
 
 func to_save() -> Dictionary:
 	return {"level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
-		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "site_earned": site_earned, "learned": learned.duplicate()}
+		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "site_earned": site_earned, "learned": learned.duplicate()}
 
 
 func from_save(data: Dictionary) -> void:
@@ -613,6 +646,7 @@ func from_save(data: Dictionary) -> void:
 	_fresh_from = data.get("fresh_from", {}).duplicate()
 	site = data.get("site", 0)
 	stars = data.get("stars", 0)
+	pace = data.get("pace", 0.0)
 	site_earned = data.get("site_earned", 0)
 	owned.clear()
 	for id: StringName in data.get("owned", {}):
