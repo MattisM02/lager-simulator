@@ -77,7 +77,7 @@ Rundherum:
 | F1 | Hinweise in Worten statt in Zeichen, in der Planung dazu Ziffern auf den Kacheln und Zahlen je Ausgang |
 | H / M | Wegweiser / Ton an und aus |
 | F3 | Grafik: Hoch, Mittel, Niedrig |
-| Esc | Pause: Weiter, Einstellungen (Ton, Maus, Sichtfeld, Grafik, Vollbild), Beenden; in den Einstellungen geht es damit zurück (Gamepad: B). In der Planung legt es zuerst das Werkzeug weg |
+| Esc | Pause: Weiter, Einstellungen (Reiter Ton, Bild, Spielen; wechseln mit Tab, am Gamepad LB und RB), Beenden; in den Einstellungen geht es damit zurück (Gamepad: B). In der Planung legt es zuerst das Werkzeug weg |
 | F11 / F12 | Vollbild / Foto ohne Anzeigen, landet im Bilderordner unter „Pick’n Pack“ |
 
 Das ist die Vorgabe. Im Spiel steht keine Tastenliste: Unter Pause → Einstellungen → Steuerung sind Tastatur, Maus und Gamepad gezeichnet, und dort lässt sich jede Aktion umbelegen (anwählen, neue Taste drücken; was dort schon lag, tauscht). Gespeichert wird bei den Einstellungen.
@@ -85,6 +85,14 @@ Das ist die Vorgabe. Im Spiel steht keine Tastenliste: Unter Pause → Einstellu
 Eine neue Aktion gehört in `project.godot`, ihr Knopf in `Pad.BUTTONS`, Gruppe, Name, Zeichen und Ort in `Keymap.ACTIONS`. Ohne den letzten Eintrag erscheint sie unter „Anzeige“. Hinweise nennen Tasten über `Ui.key`, dann stimmt die Beschriftung immer.
 
 ## Entwicklung
+### Mitte ist, was man sieht
+Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt statt eigene Pixel zu verschieben:
+- **Text und Zahlen** sitzen senkrecht nach Versalien und Ziffern, nie nach der Zeile oder nach g und Ü. In Labels und Knöpfen macht das `Ui.font`, beim Zeichnen `Ui.write`. So hüpft nichts, wenn sich eine Zahl ändert.
+- **Einzelne Zeichen** auf Tasten und Abzeichen: `Ui.key` und `Ui.write_sign`, waagerecht nach der sichtbaren Form.
+- **Gezeichnete Zeichen**: `Glyph` und `GlyphSprite` rücken jedes Motiv selbst in die optische Mitte. Neue Zeichen dort eintragen, nicht von Hand ausgleichen; was davon zu sehen ist, sagt `seen()`.
+- **Gruppen** aus Zeichen, Text und Balken stehen als Ganzes in der Mitte, mit gleichem Abstand dazwischen.
+- Danach den Prüfbogen laufen lassen und die vergrößerten Bilder ansehen. Die Messung ersetzt das Hinsehen nicht.
+
 - Engine: Godot 4.8 (`forward_plus`).
 - Einmalig nach dem Klonen importieren: `godot --headless --path . --import`
 - Tests: `godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tests/run_tests.gd`
@@ -92,6 +100,7 @@ Eine neue Aktion gehört in `project.godot`, ihr Knopf in `Pad.BUTTONS`, Gruppe,
 - Screenshots: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/screenshot.gd -- entwuerfe/<ordner>`
 - Der erste Auftrag in Bildern: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/first_steps.gd -- <ordner>`
 - Seltene Anzeigen in Bildern (Wegweiser, Stapler, Planung, Laden, Pause, Steuerung): dasselbe mit `res://tools/ui_scenes.gd`, kleines Fenster mit `--resolution 960x540`
+- Prüfbogen der Oberfläche: misst jeden Baustein in allen Zuständen und vier Auflösungen gegen seine optische Mitte und vergrößert ihn mit Fadenkreuz: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/ui_proof.gd -- <ordner>`
 - Den ersten Auftrag nur nach den Anzeigen spielen lassen, mit Protokoll jeder Anzeige: `godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <ordner> [pad]`
 - Bedienhilfen messen (Sekunden und Tastendrücke mit und ohne): `godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/measure_handling.gd`
 - Einzelne Tests: hinten `-- <Teil des Namens>` anhängen

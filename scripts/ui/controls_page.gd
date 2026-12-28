@@ -110,12 +110,16 @@ class Cap extends Control:
 		var radius := int(size.y / 2) if round_shape else 6
 		var area := Rect2(Vector2.ZERO, size)
 		var strong := not actions.is_empty()
+		var high := size.y
 		if strong:
 			var groups: Array[StringName] = []
 			for action in actions:
 				if not Keymap.group(action) in groups:
 					groups.append(Keymap.group(action))
 			draw_style_box(Ui.box(COLORS[groups[0]].lightened(0.25 if _over else 0.0), radius), area)
+			# Auf flachen Tasten rückt die Schrift über den Streifen, auf hohen ist Platz genug.
+			if groups.size() > 1 and size.y < 34.0:
+				high -= 7.0
 			# Was die Taste anderswo noch tut, steht als Streifen in dessen Farbe am Fuß.
 			for i in range(1, groups.size()):
 				var part := (size.x - 12.0) / (groups.size() - 1)
@@ -127,15 +131,24 @@ class Cap extends Control:
 		# Beschriftung und Zeichen stehen als eine Gruppe in der Mitte.
 		var tint := Ui.INK if strong else Ui.MUTED if fixed else Ui.FAINT
 		var letters := Ui.SMALL if text.length() > 2 else Ui.BODY + 1
-		var wide := Ui.width(text, letters, Ui.BOLD)
-		var gap := 4.0 if size.x > 46.0 else 3.0
-		var whole := wide + _signs.size() * (SIGN + gap)
-		var at := (size.x - whole) / 2
-		Ui.write(self, text, Rect2(at, 0, wide, size.y), HORIZONTAL_ALIGNMENT_LEFT, letters, tint, Ui.BOLD)
-		at += wide + gap
+		var wide := Ui.ink(text).size.x * letters
+		const GAP := 5.5
+		# Gerechnet wird mit dem, was man vom Zeichen sieht. Reicht der Platz nicht, werden die Zeichen kleiner, nicht der Rand.
+		var seen := 0.0
 		for glyph in _signs:
-			glyph.position = Vector2(at, (size.y - SIGN) / 2)
-			at += SIGN + gap
+			seen += glyph.seen().size.x
+		var side := SIGN
+		if not _signs.is_empty():
+			side = minf(SIGN, (size.x - 8.0 - wide - GAP * _signs.size()) / seen)
+		var at := (size.x - wide - seen * side - GAP * _signs.size()) / 2
+		Ui.write_sign(self, text, Rect2(at, 0, wide, high), letters, tint)
+		at += wide + GAP
+		for glyph in _signs:
+			var part := glyph.seen()
+			glyph.custom_minimum_size = Vector2(side, side)
+			glyph.size = Vector2(side, side)
+			glyph.position = Vector2(at - part.position.x * side, (high - side) / 2)
+			at += part.size.x * side + GAP
 
 
 ## Eine Aktion in der Liste.
@@ -159,7 +172,7 @@ class Line extends Control:
 			draw_style_box(Ui.box(Color(1, 1, 1, 0.1), Ui.RADIUS_SMALL, 0, Color(1, 1, 1, 0.5)), Rect2(Vector2.ZERO, size))
 		var color: Color = COLORS[Keymap.group(action)]
 		var text := "…" if waits else key_text
-		var wide := maxf(Ui.width(text, Ui.SMALL, Ui.BOLD) + 12.0, 27.0)
+		var wide := maxf(Ui.width(text, Ui.SMALL, Ui.sign_font()) + 12.0, 27.0)
 		var cap := Rect2(4 + (CAP - 6 - wide) / 2, 3, wide, size.y - 6)
 		var look := Ui.box(Color(color, 0.16), 5, 0, Color(color, 0.55))
 		if waits or fresh:
@@ -167,7 +180,7 @@ class Line extends Control:
 		elif clash:
 			look = Ui.box(Color(Ui.BAD, 0.25), 5, 0, Ui.BAD, 2)
 		draw_style_box(look, cap)
-		Ui.write(self, text, cap, HORIZONTAL_ALIGNMENT_CENTER, Ui.SMALL, Ui.INK if waits or fresh else Ui.TEXT, Ui.BOLD)
+		Ui.write_sign(self, text, cap, Ui.SMALL, Ui.INK if waits or fresh else Ui.TEXT)
 		Ui.write(self, Keymap.title(action), Rect2(CAP + 4, 0, size.x - CAP - 6, size.y), HORIZONTAL_ALIGNMENT_LEFT, Ui.SMALL, Ui.TEXT if chosen else Color(Ui.TEXT, 0.82))
 
 
@@ -317,7 +330,7 @@ func _draw_body() -> void:
 	for side: float in [-1.0, 1.0]:
 		var trigger := Rect2(middle + Vector2(side * 150 - 42, -130), Vector2(84, 26))
 		_picture.draw_style_box(Ui.box(Color(1, 1, 1, 0.12), 6, 0, line), trigger)
-		Ui.write(_picture, "LT" if side < 0 else "RT", trigger, HORIZONTAL_ALIGNMENT_CENTER, Ui.SMALL, Ui.MUTED, Ui.BOLD)
+		Ui.write_sign(_picture, "LT" if side < 0 else "RT", trigger, Ui.SMALL, Ui.MUTED)
 	# Was fest ist, steht außen mit einem Strich zum Knopf.
 	var notes := [[Vector2(-196, -117), -1, -117, "Zurück, bremsen", "Zoom"], [Vector2(-184, -22), -1, -22, "Gehen, lenken", "linker Stick"],
 			[Vector2(196, -117), 1, -117, "Gas", "Zoom"], [Vector2(207, -6), 1, -6, "Pause, zurück", "immer"], [Vector2(106, 54), 1, 54, "Umsehen, Zeiger", "rechter Stick"]]
@@ -329,7 +342,7 @@ func _draw_body() -> void:
 
 
 func _note(small: String, big: String, box: Rect2, side: HorizontalAlignment) -> void:
-	Ui.write(_picture, big, Rect2(box.position, Vector2(box.size.x, box.size.y / 2)), side, Ui.SMALL, Ui.TEXT, Ui.BOLD)
+	Ui.write(_picture, big, Rect2(box.position, Vector2(box.size.x, box.size.y / 2)), side, Ui.SMALL, Ui.TEXT, Ui.font(Ui.BOLD))
 	Ui.write(_picture, small, Rect2(box.position + Vector2(0, box.size.y / 2 - 2), Vector2(box.size.x, box.size.y / 2)), side, Ui.TINY, Ui.MUTED)
 
 

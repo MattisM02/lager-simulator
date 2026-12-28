@@ -1145,13 +1145,13 @@ func test_hud_idle_drop_steps_back() -> void:
 	jack.grab(Pallet.create())
 	await physics_frames(30)
 	check(_player.prompt() == Player.IDLE_DROP and hud._prompt.visible, "Absetzen fehlt im Stand: %s" % _player.prompt())
-	check(hud._prompt_key.get_theme_color("font_color") == Ui.TEXT, "Absetzen drängt sich auf")
+	check(not hud._prompt_key.strong, "Absetzen drängt sich auf")
 	_send_keys([KEY_W], true)
 	await physics_frames(60)
 	check(absf(jack.speed) > Hud.STANDING and not hud._prompt.visible, "Absetzen steht beim Fahren im Bild")
 	_send_keys([KEY_W], false)
 	hud._show_prompt("F  Verladen   ·   +5 €")
-	check(hud._prompt_key.get_theme_color("font_color") == Ui.INK, "Verladen leuchtet nicht")
+	check(hud._prompt_key.strong, "Verladen leuchtet nicht")
 	# Vor der Ware ist Absteigen dran, nicht Absetzen.
 	jack.speed = 0.0
 	var ware: Vector3 = Guide.next_step(_game).at
@@ -2204,7 +2204,7 @@ func test_hands_hint_lights_only_for_wanted_crates() -> void:
 		await _frames(3)
 		var text := _player.prompt()
 		check(text.begins_with("E  Äpfel nehmen") and ("halten" in text) == case[2], "%s: %s" % [case[0], text])
-		check((hud._prompt_key.get_theme_color("font_color") == Ui.INK) == case[1], "%s: Taste leuchtet falsch" % [case[0]])
+		check(hud._prompt_key.strong == case[1], "%s: Taste leuchtet falsch" % [case[0]])
 
 
 func test_small_window_keeps_the_signs_readable() -> void:
@@ -3406,7 +3406,7 @@ func test_hud_gamepad_walks_looks_and_drives() -> void:
 	_axis(JOY_AXIS_RIGHT_X, 0.0)
 	check(angle_difference(yaw, _player.rig.yaw) < -0.3, "Der rechte Stick dreht den Blick nicht nach rechts")
 	var caps := get_tree().get_nodes_in_group("keycaps")
-	check(caps.any(func(label: Label) -> bool: return label.text == "≡"), "Die Tastenkappen zeigen nicht das Gamepad")
+	check(caps.any(func(label: KeyCap) -> bool: return label.text == "≡"), "Die Tastenkappen zeigen nicht das Gamepad")
 	var bt := _vehicle("BT")
 	_player.enter(bt)
 	await physics_frames(3)
@@ -3415,7 +3415,7 @@ func test_hud_gamepad_walks_looks_and_drives() -> void:
 	check(bt.speed < -0.2, "LT fährt nicht rückwärts: %.2f" % bt.speed)
 	_axis(JOY_AXIS_TRIGGER_LEFT, 0.0)
 	_tap(KEY_H)
-	check(not Pad.active and caps.any(func(label: Label) -> bool: return is_instance_valid(label) and label.text == "U"), "Tastatur schaltet nicht zurück")
+	check(not Pad.active and caps.any(func(label: KeyCap) -> bool: return is_instance_valid(label) and label.text == "U"), "Tastatur schaltet nicht zurück")
 
 
 func test_hud_gamepad_plans_and_shops() -> void:
@@ -6249,6 +6249,9 @@ func _texts(part: Control) -> String:
 	for button: Button in part.find_children("*", "Button", true, false):
 		if button.is_visible_in_tree():
 			result.append(button.text)
+	for cap: KeyCap in part.find_children("*", "KeyCap", true, false):
+		if cap.is_visible_in_tree():
+			result.append(cap.text)
 	return "\n".join(result)
 
 

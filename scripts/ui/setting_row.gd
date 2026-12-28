@@ -118,4 +118,4 @@ func _draw() -> void:
 
 
 func _write(text: String, into: Rect2, side: HorizontalAlignment, color: Color, weight: int) -> void:
-	Ui.write(self, text, into, side, Ui.BODY, color, weight)
+	Ui.write(self, text, into, side, Ui.BODY, color, Ui.font(weight))

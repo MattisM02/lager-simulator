@@ -8,6 +8,7 @@ signal shop_wanted
 ## Ein Schritt zum ersten Auftrag ist geschafft.
 signal stepped
 
+const MONEY_HEIGHT := 63.0
 const WIDTH := 284.0
 ## So lange steht eine Karte in der Ich-Ansicht noch da, nachdem sich auf ihr etwas getan hat.
 const CALM := 6.0
@@ -31,6 +32,8 @@ var _badge: Glyph
 var _xp: Meter
 ## Sterne aus Umzügen, neben dem Einkommen; ohne Sterne nicht da.
 var _star: Glyph
+## Hält Einkommen und Sterne als zwei Angaben auseinander.
+var _between: Control
 var _stars: Label
 var _step := 0
 var _goal_text: Label
@@ -74,7 +77,9 @@ func _build_money() -> void:
 	var card := Ui.panel(self)
 	var rows := Ui.column(card, 7)
 	var line := Ui.row(rows, 10)
-	line.custom_minimum_size.y = 52
+	# Die Karte bleibt gleich hoch. Solange nur der Betrag dasteht, sitzt er mit dem Balken zusammen in der Mitte.
+	rows.custom_minimum_size.y = MONEY_HEIGHT
+	rows.alignment = BoxContainer.ALIGNMENT_CENTER
 	_coin = Glyph.new(&"muenze", 32)
 	line.add_child(_coin)
 	var lines := Ui.column(line, -3)
@@ -83,6 +88,9 @@ func _build_money() -> void:
 	_money = Ui.label(lines, Ui.HEADLINE, Ui.TEXT, Ui.BOLD)
 	var below := Ui.row(lines, 4)
 	_rate = Ui.label(below, Ui.SMALL, Ui.MONEY)
+	_between = Control.new()
+	_between.custom_minimum_size.x = 2
+	below.add_child(_between)
 	_star = Glyph.new(&"stern", 13)
 	below.add_child(_star)
 	_stars = Ui.label(below, Ui.SMALL, Ui.ACCENT, Ui.BOLD)
@@ -154,6 +162,8 @@ func _build_streak() -> void:
 	_streak_text = Ui.label(lines, Ui.SMALL, Ui.MUTED)
 	_streak_time = Meter.new(5)
 	lines.add_child(_streak_time)
+	# Über den Buchstaben ist Luft in der Zeile, unter dem Balken nicht: Der leere Abstand gleicht das aus.
+	lines.add_child(Control.new())
 
 
 ## Holt alle Karten zurück.
@@ -245,6 +255,7 @@ func refresh(offers: int) -> void:
 		_xp.show_value(part)
 	_level = progress.level
 	_star.visible = progress.stars > 0
+	_between.visible = _rate.visible and _star.visible
 	_stars.visible = progress.stars > 0
 	_stars.text = str(progress.stars)
 	var goal := progress.current_goal()

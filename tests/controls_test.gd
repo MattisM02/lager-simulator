@@ -219,7 +219,7 @@ func test_page_fits_and_nothing_moves() -> void:
 			for line: ControlsPage.Line in lines:
 				check(card.encloses(line.get_global_rect()), "%s ragt heraus" % line.action)
 				check(Ui.width(Keymap.title(line.action), Ui.SMALL) <= line.size.x - ControlsPage.Line.CAP - 6, "„%s“ ist zu lang" % Keymap.title(line.action))
-				check(Ui.width(line.key_text, Ui.SMALL, Ui.BOLD) + 12 <= ControlsPage.Line.CAP, "„%s“ passt nicht auf die Kappe" % line.key_text)
+				check(Ui.width(line.key_text, Ui.SMALL, Ui.sign_font()) + 12 <= ControlsPage.Line.CAP, "„%s“ passt nicht auf die Kappe" % line.key_text)
 		for cap in _page._caps:
 			check(Rect2(Vector2(-10, 0), _page._picture.size + Vector2(10, 1)).encloses(Rect2(cap.position, cap.size)), "Taste %s außerhalb des Bildes" % cap.text)
 			for other in _page._caps:

@@ -27,7 +27,7 @@ class Tile extends Button:
 	## Läuft ab, solange man noch zurücknehmen kann.
 	var _countdown: ColorRect
 	## Zifferntaste, die dasselbe tut wie ein Klick.
-	var _cap: Label
+	var _cap: KeyCap
 	var _flash: Tween
 
 	func _init(title: String, picture: Texture2D, action: Callable, toggles := false) -> void:
