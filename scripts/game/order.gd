@@ -25,6 +25,8 @@ var seconds := -1.0
 var haste := 1.0
 ## Zuschlag, wenn die Palette ohne Anstoßen gefahren wurde.
 var clean := 1.0
+## Zuschlag durch deine Fahrpraxis mit dem Fahrzeug, das die Palette trägt.
+var practice := 1.0
 
 
 ## sure: Diese Ware ist auf jeden Fall dabei.

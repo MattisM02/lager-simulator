@@ -132,6 +132,8 @@ func _ready() -> void:
 	_game.progress.milestone_reached.connect(func(_id: StringName, _tier: int) -> void: _sounds.play(&"goal"))
 	_game.rushed.connect(_notices.show_rush)
 	_game.demanded.connect(_notices.show_demand)
+	_game.progress.practice_leveled.connect(_notices.show_practice)
+	_game.progress.practice_leveled.connect(func(_title: String, _level: int) -> void: _sounds.play(&"goal"))
 	_game.progress.good_leveled.connect(_notices.show_good)
 	_game.progress.good_leveled.connect(func(_good: StringName, _level: int) -> void: _sounds.play(&"goal"))
 	_game.demanded.connect(func(_good: StringName) -> void: _sounds.play(&"rush"))
@@ -221,7 +223,7 @@ func _process(delta: float) -> void:
 	var shown: Vehicle = null if planning else player.vehicle
 	if _game.warm_up:
 		shown = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max > 1.0).front()
-	_gauge.show_vehicle(shown)
+	_gauge.show_vehicle(shown, _game.progress)
 	_fork_view.warm = _game.warm_up
 	_fork_view.tick(delta, null if menu else shown, player.rig.zoom < lerpf(CameraRig.THIRD_NEAR, CameraRig.THIRD, 0.6))
 	# Der Flug zur Ankunft gehört dem neuen Standort.
