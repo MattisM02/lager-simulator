@@ -43,6 +43,8 @@ const GRIP_PAY := 1.0
 ## Prämie fürs Einlagern. Wer die Fachmitte auf eine Handbreit trifft, bekommt das Doppelte.
 const STORE_PAY := 12.0
 const PRECISE := 0.12
+## Ab so vielen Regalen zeigt die Übersicht nur noch Balken statt Zahlen.
+const MANY_RACKS := 16
 ## Tour: Wer die nächste Palette rasch einlagert, bekommt mehr, ab der dritten das Doppelte.
 const TOUR_TIME := 35.0
 const TOUR_STEP := 0.5
@@ -260,8 +262,11 @@ func _process(delta: float) -> void:
 	# Aus der Luft liegt alles weiter weg, als die Schatten am Boden reichen müssen.
 	($Sun as DirectionalLight3D).directional_shadow_max_distance = lerpf(80.0, 230.0, player.rig.aerial())
 	($EveningSun as DirectionalLight3D).directional_shadow_max_distance = lerpf(70.0, 230.0, player.rig.aerial())
-	for rack: Rack in get_tree().get_nodes_in_group("racks"):
-		rack.show_tag(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), player.rig.camera.global_rotation.y)
+	var racks := get_tree().get_nodes_in_group("racks")
+	# Bei vielen Regalen liefen die Schilder ineinander. Näher dran ist wieder Platz für Text.
+	var brief := racks.size() > MANY_RACKS and player.rig.zoom > 0.76
+	for rack: Rack in racks:
+		rack.show_tag(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), player.rig.camera.global_rotation.y, brief)
 	marks.show_marks(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), delta)
 	player.rig.room = hall.floor_rect()
 	# Steil von oben gesehen spiegelt der Hallenboden sonst die hohe Sonne als weißen Fleck.

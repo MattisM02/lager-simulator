@@ -273,10 +273,15 @@ static func tag_size(tag: Label3D) -> Vector2:
 	return font.get_multiline_string_size(tag.text, HORIZONTAL_ALIGNMENT_CENTER, -1, tag.font_size) * tag.pixel_size
 
 
+## Bildpunkte je Meter an dieser Stelle.
+static func scale_at(at: Vector3, camera: Camera3D) -> float:
+	var depth := -(camera.global_transform.affine_inverse() * at).z
+	return camera.get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(camera.fov) / 2.0) * depth)
+
+
 ## Wo ein Schild ohne Verschiebung im Bild steht.
 static func tag_rect(tag: Label3D, camera: Camera3D) -> Rect2:
-	var depth := -(camera.global_transform.affine_inverse() * tag.global_position).z
-	var size := tag_size(tag) * camera.get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(camera.fov) / 2.0) * depth)
+	var size := tag_size(tag) * scale_at(tag.global_position, camera)
 	return Rect2(camera.unproject_position(tag.global_position) - size / 2, size)
 
 
@@ -302,8 +307,7 @@ func _spread_tags(delta: float) -> void:
 	var shown := []
 	for tag in tags:
 		if tag.visible and not camera.is_position_behind(tag.global_position):
-			var depth := -(camera.global_transform.affine_inverse() * tag.global_position).z
-			var scale_px := camera.get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(camera.fov) / 2.0) * depth)
+			var scale_px := scale_at(tag.global_position, camera)
 			# Auch von ganz oben noch lesbar: nie kleiner als ein Fünfundvierzigstel der Bildhöhe.
 			tag.pixel_size = maxf(0.42, camera.get_viewport().get_visible_rect().size.y / 45.0 / scale_px) / tag.font_size
 			shown.append({"tag": tag, "at": camera.unproject_position(tag.global_position), "size": tag_size(tag) * scale_px,
@@ -315,10 +319,12 @@ func _spread_tags(delta: float) -> void:
 	var placed: Array[Rect2] = []
 	var fixed: Array[Rect2] = []
 	for rack: Rack in get_tree().get_nodes_in_group("racks"):
-		if rack.tag.visible and not camera.is_position_behind(rack.tag.global_position):
-			var rect := tag_rect(rack.tag, camera)
-			rect.size.y *= 1.0 + Rack.BAR / tag_size(rack.tag).y
-			fixed.append(rect)
+		if not rack.tag.visible or camera.is_position_behind(rack.tag.global_position):
+			continue
+		# Weiter weg stehende Regale können keinem Schild im Weg sein.
+		if not shown.any(func(item: Dictionary) -> bool: return item.tag.global_position.distance_squared_to(rack.tag.global_position) < 144.0):
+			continue
+		fixed.append(rack.tag_rect(camera))
 	for item: Dictionary in shown:
 		var size: Vector2 = item.size
 		var home := Rect2(item.at - size / 2, size).grow_individual(4, 0, 4, 3)

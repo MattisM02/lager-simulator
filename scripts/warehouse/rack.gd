@@ -9,6 +9,8 @@ const PER_LEVEL := 3
 const PRICE := 450
 ## Höhe des Farbbalkens unter dem Schild, mit Abstand.
 const BAR := 0.4
+## Breite des Balkens, wenn er ohne Text allein steht.
+const BARE := 2.4
 const FREE := Color(0.42, 0.52, 0.72, 0.35)
 
 ## Ab der passenden Lagerstufe leuchten alle Regale, auch neu gebaute.
@@ -32,6 +34,7 @@ const TAG_HEIGHT := 6.1
 
 var tag: Label3D
 var _bar := MeshInstance3D.new()
+var _view := []
 var _bar_look := ShaderMaterial.new()
 var _bar_shown := []
 ## In der Planung unter dem Mauszeiger: Das Schild zeigt dann den Inhalt.
@@ -284,18 +287,26 @@ func _ready() -> void:
 
 ## Platznummer und Belegung über dem Regal: 0 = aus, 1 = voll zu sehen.
 ## Von der schmalen Seite gesehen zweizeilig, sonst liefen Regale Rücken an Rücken ineinander.
-func show_tag(amount: float, view_yaw: float) -> void:
+## brief: nur der Balken, sonst wird eine volle Halle unleserlich. Gesuchtes und Gezeigtes behält seinen Text.
+func show_tag(amount: float, view_yaw: float, brief := false) -> void:
 	tag.visible = amount > 0.01
 	if not tag.visible:
 		return
+	# Der Inhalt darf ein paar Bilder nachhängen, sonst rechnet eine volle Halle ständig alle Schilder neu.
+	var view := [amount, absf(sin(view_yaw - global_rotation.y)) > 0.7, brief, hovered, sought]
+	if view == _view and (Engine.get_process_frames() + number()) % 6 != 0:
+		return
+	_view = view
 	var found := amount_of(sought) if sought else 0
 	if sought and found == 0:
 		amount *= 0.2
 	tag.transparency = 1.0 - amount
 	var free := slots.count(null)
-	var sideways := absf(sin(view_yaw - global_rotation.y)) > 0.7
+	var sideways: bool = view[1]
 	tag.text = "%s%s%d/%d" % [_place.right(3), "\n" if sideways else "  ", slots.size() - free, slots.size()]
 	tag.modulate = FULL if free == 0 else Color.WHITE
+	if brief and not hovered:
+		tag.text = ""
 	if found > 0:
 		tag.text = "%s%s%d×" % [_place.right(3), "\n" if sideways else "  ", found]
 		tag.modulate = FOUND
@@ -304,6 +315,16 @@ func show_tag(amount: float, view_yaw: float) -> void:
 	tag.render_priority = 6 if hovered else 3
 	tag.outline_render_priority = 5 if hovered else 2
 	_show_bar(amount)
+
+
+## Wo Text und Balken im Bild stehen.
+func tag_rect(camera: Camera3D) -> Rect2:
+	if tag.text != "":
+		var rect := Crew.tag_rect(tag, camera)
+		rect.size.y *= 1.0 + BAR / Crew.tag_size(tag).y
+		return rect
+	var size := Vector2(BARE, BAR) * Crew.scale_at(tag.global_position, camera)
+	return Rect2(camera.unproject_position(tag.global_position) - Vector2(size.x / 2, 0), size)
 
 
 ## Je Platz ein Feld in der Farbe der Ware, gleiche nebeneinander, freie dunkel.
@@ -317,7 +338,7 @@ func _show_bar(amount: float) -> void:
 	var size := Crew.tag_size(tag)
 	_bar_look.render_priority = tag.render_priority
 	_bar_look.set_shader_parameter("fields", colors)
-	_bar_look.set_shader_parameter("size", Vector2(maxf(size.x, 1.5), BAR - 0.06))
+	_bar_look.set_shader_parameter("size", Vector2(maxf(size.x, BARE if tag.text == "" else 1.5), BAR - 0.06))
 	_bar_look.set_shader_parameter("drop", size.y / 2 + BAR / 2 - 0.06)
 
 

@@ -490,9 +490,11 @@ func _settle(built: Node3D) -> void:
 	for part: MeshInstance3D in built.find_children("*", "MeshInstance3D", true, false):
 		if part.name != &"Shade":
 			part.material_overlay = glow
-			tween.tween_callback(func() -> void:
-				if part.material_overlay == glow:
-					part.material_overlay = null).set_delay(0.56)
+	# Erst am Ende nachsehen, was noch da ist: Eine Palette kann inzwischen weg sein.
+	tween.tween_callback(func() -> void:
+		for part: MeshInstance3D in built.find_children("*", "MeshInstance3D", true, false):
+			if part.material_overlay == glow:
+				part.material_overlay = null).set_delay(0.56)
 
 
 func rack_at(at: Vector3) -> Rack:

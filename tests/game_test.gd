@@ -2348,6 +2348,51 @@ func test_plan_tags_fit_their_rack() -> void:
 		check(width > 0.1 and width < view[1], "Schild ragt über das Regal: %.2f m" % width)
 
 
+func test_plan_full_hall_shows_bars_instead_of_numbers() -> void:
+	await _start()
+	_tap(KEY_TAB)
+	await physics_frames(90)
+	var rack: Rack = _racks()[0]
+	check("/9" in rack.tag.text, "Wenige Regale ohne Zahl: '%s'" % rack.tag.text)
+	var x := 0
+	while _racks().size() <= Game.MANY_RACKS:
+		_game.add_rack(Vector3(-20 + 3 * (x % 12), 0, 14 + 3 * (x / 12)), 0.0)
+		x += 1
+	await physics_frames(10)
+	check(rack.tag.visible and rack.tag.text == "" and rack._bar.is_visible_in_tree(), "Volle Halle zeigt '%s'" % rack.tag.text)
+	var spot := rack.tag_rect(_player.rig.camera)
+	check(spot.size.is_finite() and spot.size.y > 1.0 and spot.size.x > spot.size.y, "Platz des Balkens: %s" % spot)
+	rack.hovered = true
+	await physics_frames(2)
+	check("/9" in rack.tag.text, "Gezeigtes Regal ohne Text: '%s'" % rack.tag.text)
+	rack.hovered = false
+	Rack.sought = &"aepfel"
+	await physics_frames(2)
+	for one: Rack in _racks():
+		check((one.tag.text != "") == (one.amount_of(&"aepfel") > 0), "Suche nach Äpfeln: '%s'" % one.tag.text)
+	Rack.sought = &""
+	_player.rig.zoom_target = CameraRig.PLAN_NEAR
+	await physics_frames(90)
+	check("/9" in rack.tag.text, "Nah dran fehlt der Text")
+
+
+func test_plan_built_rack_glows_even_if_its_goods_vanish() -> void:
+	await _start()
+	_tap(KEY_TAB)
+	await physics_frames(30)
+	var rack := _game.add_rack(Vector3(16, 0, 14), 0.0)
+	var pallet := _game._add_pallet([&"aepfel"], Transform3D())
+	rack.put(pallet, 0)
+	pallet.reparent(rack)
+	(_game.get_node("Planner") as Planner)._settle(rack)
+	await physics_frames(5)
+	pallet.free()
+	rack.slots[0] = null
+	# Ein Skriptfehler dabei macht den Test von selbst rot.
+	await physics_frames(60)
+	check(rack.find_children("*", "MeshInstance3D", true, false).all(func(part: MeshInstance3D) -> bool: return part.material_overlay == null), "Regal leuchtet weiter")
+
+
 func test_whole_upgrade_wall_fills_when_someone_looks() -> void:
 	await _start()
 	var wall: UpgradeWall = _game.get_node("UpgradeWall")

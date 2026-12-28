@@ -52,6 +52,9 @@ var _variant := 0
 
 var _flight: Tween
 var _bonus_tag: Label3D
+var _counted := {}
+var _counted_state := [].hash()
+var _far_wood: MeshInstance3D
 
 
 func _init() -> void:
@@ -168,6 +171,8 @@ static func shadow_mesh(count: int) -> ArrayMesh:
 		var s := Goods.CRATE_SIZE
 		var layers := count / 4
 		if layers:
+			# Steckt im Holz und wirft in der Ferne dessen Schatten mit.
+			geo.box(mat, Vector3(0.7, SIZE.y - 0.02, 1.1), Vector3(0, SIZE.y / 2 + 0.01, 0))
 			geo.box(mat, Vector3(0.79, layers * s.y, 1.19), Vector3(0, SIZE.y + layers * s.y / 2, 0))
 		for i in range(layers * 4, count):
 			geo.box(mat, s, crate_place(0, i)[0].origin + Vector3(0, s.y / 2, 0))
@@ -183,6 +188,7 @@ func _ready() -> void:
 		wood.layers = Layers.INDOOR
 		_limit(wood, far)
 		add_child(wood)
+		_far_wood = wood
 	_far_crates = MeshInstance3D.new()
 	_far_crates.layers = Layers.INDOOR
 	_far_crates.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -270,12 +276,17 @@ func remove_crate(good: StringName) -> bool:
 	return true
 
 
-## Ware -> Anzahl Kisten.
+## Ware -> Anzahl Kisten, nur zum Lesen. Neu gezählt wird erst, wenn sich an den Kisten etwas ändert:
+## In einer vollen Halle fragen Anzeigen und Personal ständig Hunderte Paletten ab.
 func contents() -> Dictionary:
-	var result := {}
-	for good in crates:
-		result[good] = result.get(good, 0) + 1
-	return result
+	var state := crates.hash()
+	if state != _counted_state:
+		_counted_state = state
+		_counted = {}
+		for good in crates:
+			_counted[good] = _counted.get(good, 0) + 1
+		_counted.make_read_only()
+	return _counted
 
 
 func describe() -> String:
@@ -360,6 +371,7 @@ func _refresh() -> void:
 	# Fern und als Schatten: Modelle, die sich alle Paletten teilen. Die fasst der Renderer zusammen.
 	_far_crates.visible = not crates.is_empty()
 	_shadow.visible = not crates.is_empty()
+	_far_wood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if crates.size() >= 4 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if not crates.is_empty():
 		_far_crates.mesh = far_stack_mesh(_variant, crates.size())
 		_shadow.mesh = shadow_mesh(crates.size())
