@@ -16,6 +16,8 @@ const VIEWS := {
 	"fahrrad": [Vector3(1.4, 1.2, 2.6), Vector3(3.6, 0.6, 4.0), 45.0],
 	"figur": [Vector3(0.9, 1.6, 9.6), Vector3(0, 1.1, 8), 45.0],
 	"figur_vorn": [Vector3(0.55, 1.65, 6.6), Vector3(0, 1.35, 8), 40.0],
+	"maschine_fern": [Vector3(-4, 1.7, 5), Vector3(21.5, 0.6, 0.9), 16.0],
+	"maschine_nah": [Vector3(0, 1.7, 3), Vector3(21.5, 0.6, 0.9), 18.0],
 	"hof_west": [Vector3(-27, 1.7, -46), Vector3(-42, 3.6, -28), 70.0],
 	"tore": [Vector3(9, 1.7, -7), Vector3(16, 1.8, -18), 70.0],
 	"leitstand": [Vector3(-7, 1.7, -11), Vector3(-7, 1.4, -18), 70.0],
@@ -59,6 +61,7 @@ const VIEWS := {
 	"packungen": [Vector3(-1.9, 1.65, -2.6), Vector3(-1.4, 0.85, -5.2), 58.0],
 	"packungen_nah": [Vector3(-1.75, 1.35, -3.6), Vector3(-1.35, 0.95, -4.8), 50.0],
 	"lache": [Vector3(3.6, 1.62, -1.2), Vector3(4.6, 0.0, -3.2), 60.0],
+	"scherben": [Vector3(4.45, 0.42, -2.62), Vector3(4.6, 0.0, -3.1), 50.0],
 	"lache_nah": [Vector3(4.4, 0.55, -2.2), Vector3(5.0, 0.0, -3.2), 50.0],
 	"lachen": [Vector3(-3.0, 1.7, -7.5), Vector3(4.0, 0.0, -2.5), 70.0],
 	"planung": [Vector3(-2, 22, 15), Vector3(-2, 0, -2), 50.0],
@@ -72,7 +75,7 @@ const WARMUP := 50
 const MEASURED := 60
 
 var _game: Game
-var _options := {"fluegel": "0", "sorte": "", "lachen": "0", "wischen": "0", "stufe": "0", "standort": "0", "regen": "0", "runden": "3", "mittel": str(Wear.MEDIUM_SHARE), "kleinteile": str(Wear.litter), "nur": "", "alter": str(RackWear.USED)}
+var _options := {"warten": "4", "fluegel": "0", "sorte": "", "lachen": "0", "wischen": "0", "stufe": "0", "standort": "0", "regen": "0", "runden": "3", "mittel": str(Wear.MEDIUM_SHARE), "kleinteile": str(Wear.litter), "nur": "", "alter": str(RackWear.USED)}
 
 
 func _initialize() -> void:
@@ -107,11 +110,13 @@ func _run() -> void:
 		_game._wing.grow(int(_options.fluegel))
 	if int(_options.lachen) > 0:
 		await process_frame
+		if float(_options.warten) < 4.0:
+			await create_timer(4.0).timeout
 		_spill(int(_options.lachen))
 	if int(_options.wischen) > 0:
 		await create_timer(5.0).timeout
 		await _wipe()
-	await create_timer(22.0 if int(_options.regen) > 0 else 4.0).timeout
+	await create_timer(22.0 if int(_options.regen) > 0 else float(_options.warten)).timeout
 	# Ab hier steht alles still, damit zwei Läufe dasselbe zeigen.
 	_game.process_mode = Node.PROCESS_MODE_DISABLED
 	var camera := Camera3D.new()
