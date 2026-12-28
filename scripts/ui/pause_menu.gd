@@ -21,6 +21,7 @@ var _rows: Dictionary[StringName, SettingRow] = {}
 var _order: Array[StringName] = []
 ## Seite 0 sind die drei Knöpfe, Seite 1 die Einstellungen, Seite 2 die Steuerung.
 var _page := 0
+var _middle: CenterContainer
 var _cards: Array[PanelContainer] = []
 var _page_buttons: Array[Array] = [[], [], []]
 var controls := ControlsPage.new()
@@ -58,6 +59,10 @@ func _init(game: Game, plain := false) -> void:
 	add_child(shade)
 	shade.set_anchors_preset(PRESET_FULL_RECT)
 	var middle := CenterContainer.new()
+	_middle = middle
+	middle.grow_horizontal = GROW_DIRECTION_BOTH
+	middle.grow_vertical = GROW_DIRECTION_BOTH
+	middle.resized.connect(_fit)
 	middle.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(middle)
 	middle.set_anchors_preset(PRESET_FULL_RECT)
@@ -88,6 +93,7 @@ func _init(game: Game, plain := false) -> void:
 	_add(lines, &"sichtfeld", SettingRow.slider("Sichtfeld", 60, 100, 1, "°"))
 	_add(lines, &"grafik", SettingRow.choice("Grafik", ["Auto", "Hoch", "Mittel", "Niedrig"], Settings.AUTO))
 	_add(lines, &"vollbild", SettingRow.choice("Anzeige", ["Fenster", "Vollbild"]))
+	_add(lines, &"groesse", SettingRow.choice("Größe", ["Auto", "Klein", "Normal", "Groß"], Settings.AUTO))
 	_add(lines, &"sprache", SettingRow.choice("Sprache", LANGUAGE_NAMES))
 	lines = _tab("Spielen")
 	_section(lines, "Umsehen")
@@ -106,6 +112,12 @@ func _init(game: Game, plain := false) -> void:
 	_cards[2].add_child(controls)
 	controls.left.connect(_back)
 	add_child(_sample)
+
+
+## Die Seite mit den Tasten hat ein festes Bild; ist es zu groß, wird sie als Ganzes kleiner.
+func _fit() -> void:
+	_middle.pivot_offset = _middle.size / 2
+	Ui.shrink(_middle, _cards[_page].get_combined_minimum_size(), size - Vector2(16, 16))
 
 
 func _exit_tree() -> void:
@@ -138,6 +150,7 @@ func _turn(page: int) -> void:
 		controls.open()
 	for i in _cards.size():
 		_cards[i].visible = i == page
+	_fit()
 	_choose(_lines.size() + at)
 
 

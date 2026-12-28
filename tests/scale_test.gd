@@ -1,0 +1,172 @@
+extends TestCase
+## Die Größe der Oberfläche: nie zu klein zum Lesen, nie größer als das Fenster, auch mit breiterer Schrift.
+
+const WINDOWS: Array[Vector2i] = [Vector2i(960, 540), Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440)]
+const WIDER := 1.2
+
+var _game: Game
+var _hud: Hud
+
+
+func test_scale_never_falls_below_the_smallest_readable_size() -> void:
+	for window in WINDOWS:
+		var fit := window.y / UiScale.DRAWN_FOR.y
+		for choice: int in [Settings.AUTO, 0, 1, 2]:
+			var points := Ui.TINY * fit * UiScale.factor(window, choice)
+			check(points >= UiScale.LEAST - 0.01, "Kleinste Schrift nur %.1f Punkte bei %s, Wahl %d" % [points, window, choice])
+	check(Ui.TINY * 1.5 * UiScale.factor(Vector2(1920, 1080), 2) >= 26.0, "Groß ist auf dem Fernseher zu klein")
+	check(Ui.TINY * 1.5 * UiScale.factor(Vector2(1920, 1080), 0) >= 18.0, "Klein ist am Rechner zu klein")
+	check(is_equal_approx(UiScale.factor(Vector2(1920, 1080), Settings.AUTO), 1.0), "Automatik ändert ein gewöhnliches Fenster")
+	check(is_equal_approx(UiScale.factor(Vector2(1920, 1080), Settings.AUTO, true), 1.25), "Automatik lässt den Fernseher klein")
+
+
+func test_scale_follows_the_setting_and_the_window() -> void:
+	await _start()
+	var window := get_window()
+	Settings.change(&"groesse", 2)
+	check(is_equal_approx(window.content_scale_factor, 1.25), "Groß wirkt nicht: %s" % window.content_scale_factor)
+	Settings.change(&"groesse", 1)
+	check(is_equal_approx(window.content_scale_factor, 1.0), "Normal wirkt nicht")
+	window.size = Vector2i(960, 540)
+	await _frames(2)
+	check(window.content_scale_factor > 1.1, "Kleines Fenster bekommt keine größere Schrift")
+	window.size = Vector2i(1280, 720)
+	await _frames(2)
+	check(is_equal_approx(window.content_scale_factor, 1.0), "Bleibt groß, wenn das Fenster wieder größer ist")
+
+
+## Startet das Spiel gleich im kleinen Fenster, passt es ebenso.
+func test_scale_fits_from_the_first_frame() -> void:
+	get_window().size = Vector2i(960, 540)
+	await _start()
+	_game.player.rig.toggle_plan()
+	await _frames(5)
+	var screen := _hud._root.get_viewport_rect().grow(1)
+	check(screen.encloses(_hud._plan.get_global_rect()), "Leiste ragt hinaus: %s in %s" % [_hud._plan.get_global_rect(), screen])
+
+
+func test_scale_everything_fits_in_german() -> void:
+	await _everything_fits(0)
+
+
+func test_scale_everything_fits_in_english() -> void:
+	await _everything_fits(1)
+
+
+## „lohnt nach 12 min“ und Verwandte: immer Luft an beiden Seiten, notfalls mit kürzerem Text.
+func test_scale_payback_never_gets_cut_off() -> void:
+	var usual := _widen()
+	for language in 2:
+		Settings.change(&"sprache", language)
+		for wide: float in [Shop.NARROWEST, UpgradeCard.SIZE.x]:
+			var card := UpgradeCard.new(&"personal")
+			card.custom_minimum_size.x = wide
+			add_child(card)
+			card._state = UpgradeCard.State.OPEN
+			card.chosen = true
+			for seconds: float in [5.0, 720.0, 5400.0 * 7, 86400.0 * 200]:
+				for partner: StringName in [&"", &"schulung", &"auftraege"]:
+					card.show_worth(seconds, true, partner)
+					await _frames(2)
+					var words := Ui.width(seen(card._worth), Ui.TINY, Ui.font(Ui.BOLD))
+					check(words + 2 * UpgradeCard.WORTH_AIR <= card._worth.size.x + 0.5,
+							"„%s“ hat keine Luft: %d in %d" % [seen(card._worth), words, card._worth.size.x])
+			card.free()
+	Ui._fonts = usual
+
+
+func clean_up() -> void:
+	Settings.close()
+	get_window().size = Vector2i(1280, 720)
+	get_window().content_scale_factor = 1.0
+	await super()
+
+
+func _everything_fits(language: int) -> void:
+	Settings.change(&"sprache", language)
+	await _start()
+	_late()
+	for window in WINDOWS:
+		for choice: int in [0, 2]:
+			Settings.change(&"groesse", choice)
+			get_window().size = window
+			await _frames(12)
+			var where := "%s %s" % [window, "Klein" if choice == 0 else "Groß"]
+			var screen := _hud._root.get_viewport_rect().grow(1)
+			_apart([_hud._status, _hud._orders], screen, where)
+			_hud.toggle_shop()
+			for page in 3:
+				_hud._shop._show_page(page)
+				await _frames(4)
+				check(screen.encloses(_hud._shop._window.get_global_rect()),
+						"Laden ragt hinaus, Seite %d bei %s: %s in %s" % [page, where, _hud._shop._window.get_global_rect(), screen])
+			_hud.toggle_shop()
+			_game.player.rig.toggle_plan()
+			await _frames(30)
+			_apart([_hud._status, _hud._orders, _hud._plan], screen, where + " Planung")
+			check_fits(_hud._plan)
+			_game.player.rig.toggle_plan()
+			await _frames(30)
+			_hud._pause.open()
+			for page in 3:
+				_hud._pause._turn(page)
+				await _frames(3)
+				for card: Control in _hud._pause._cards:
+					check(not card.visible or screen.encloses(card.get_global_rect()),
+							"Pause %d ragt hinaus bei %s: %s in %s" % [page, where, card.get_global_rect(), screen])
+			_hud._pause.close()
+
+
+func _apart(parts: Array[Control], screen: Rect2, where: String) -> void:
+	for i in parts.size():
+		var mine := parts[i].get_global_rect()
+		check(screen.encloses(mine), "%s ragt hinaus bei %s: %s in %s" % [parts[i], where, mine, screen])
+		for other: Control in parts.slice(i + 1):
+			check(not mine.intersects(other.get_global_rect()), "%s überdeckt %s bei %s: %s %s" % [parts[i], other, where, mine, other.get_global_rect()])
+
+
+## Macht die Schriften der Oberfläche um ein Fünftel breiter und gibt die alten zurück.
+func _widen() -> Dictionary:
+	Ui.font()
+	Ui.font(Ui.BOLD)
+	Ui.body_font()
+	Ui.body_font(Ui.BOLD)
+	var usual := Ui._fonts.duplicate()
+	for id: StringName in [&"text", &"bold", &"body", &"body_bold"]:
+		var face := (Ui._fonts[id] as FontVariation).duplicate() as FontVariation
+		var axes := face.variation_opentype.duplicate()
+		axes[TextServerManager.get_primary_interface().name_to_tag("wdth")] = 125
+		face.variation_opentype = axes
+		Ui._fonts[id] = face
+	var part: float = Ui.width("lohnt nach 12 min", 100, Ui.font(Ui.BOLD)) / (usual[&"bold"] as Font).get_string_size("lohnt nach 12 min", HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x
+	check(part >= WIDER - 0.01, "Die Schrift ist nur %.2f mal so breit" % part)
+	return usual
+
+
+## Später Spielstand: lange Beträge, alle Karten offen.
+func _late() -> void:
+	var progress := _game.progress
+	_game.money = 123456789
+	progress.level = 48
+	progress.stars = 12
+	progress.streak = 7
+	progress.streak_left = 400.0
+	for id: StringName in progress.stats:
+		progress.stats[id] = 1234567
+	for id: StringName in Progress.UPGRADES:
+		progress.owned[id] = int(Progress.UPGRADES[id].max) / 2
+	while _game.orders.size() < 8:
+		_game.orders.append(Order.random(_game.orders.size() + 1, _game.rng))
+	_hud._status.set_money(_game.money)
+
+
+func _start() -> void:
+	_game = add_scene("res://scenes/main.tscn")
+	(_game.get_node("Player") as Player).capture_mouse = false
+	_hud = _game.get_node("Hud")
+	await _frames(3)
+
+
+func _frames(count: int) -> void:
+	for i in count:
+		await get_tree().process_frame

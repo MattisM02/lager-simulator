@@ -1,8 +1,6 @@
 # Schriftkonzept für Pick’n Pack
 
-Noch nichts im Spiel umgestellt. Zuerst `0_auswahl.jpg` ansehen, dann die drei Richtungen.
-
-**Empfehlung: A Schilderwerk.** Passt zum Logo, kostet keinen Platz und behebt die verwechselbaren Zeichen.
+**Gewählt und umgesetzt: A Schilderwerk.** Vorher und nachher: `7_vorher_nachher.jpg`. Passt zum Logo, kostet keinen Platz und behebt die verwechselbaren Zeichen.
 
 ## Drei Richtungen
 
@@ -59,21 +57,18 @@ Noch nichts im Spiel umgestellt. Zuerst `0_auswahl.jpg` ansehen, dann die drei R
 `6_zeichenvergleich.png`. Alle Schriften können ä ö ü ß € ×. Ziffern gleicher Breite haben Asap, Atkinson, Chivo und Barlow.
 Bungee hat sie nicht und bleibt deshalb Titeln und Schildern vorbehalten. Pfeil → nur in Asap und Bungee; in B und C käme er wie heute aus einer Ersatzschrift.
 
-## Umstellung
+## Stand der Umstellung
 
-1. `scripts/ui/ui.gd`: Dateien in `font()`, Versalhöhe `CAPS`, Größen, neue Titelschrift. Deckt Oberfläche und Klemmbrett ab.
-2. `scripts/lib/geo.gd`, `sign_text()`: eine Zeile setzt die Hallenschrift für alle 64 Aufrufe in 29 Dateien.
-   `vehicle_screen.gd` bekommt dort die Oberflächenschrift.
-3. Nacharbeit: 13 und 15 auf 14 und 16 heben und Karten nachmessen, `plan_marks.gd` und `crew.gd` messen Text selbst,
-   49 Höhen auf sechs Stufen bringen, Faktor für kleines Fenster und Fernseher als Einstellung.
-4. Kistenaufdrucke, Logo und Trailer bleiben bei A unverändert. Bei B und C müssten Kisten und Trailer neu erzeugt werden.
-
-Schritte 1 und 2 sind bei A klein; die meiste Arbeit steckt in Schritt 3. B und C brauchen zusätzlich breitere Karten.
+- Erledigt: Schriften und fünf Größen an einer Stelle (`scripts/ui/ui.gd`), Hallenschrift in `sign_text()` (`scripts/lib/geo.gd`),
+  Einstellung „Größe“ (`scripts/ui/ui_scale.gd`), Schild „lohnt nach …“ mit fester Luft. Stellplatznummern haben nur Ziffern.
+- Offen: die 49 Höhen in der Halle auf sechs Stufen bringen.
+- Kistenaufdrucke, Logo und Trailer bleiben unverändert.
+- Bestand oben beschreibt den Zustand vor der Umstellung.
 
 ## Herkunft
 
 Alle Schriften aus [google/fonts](https://github.com/google/fonts/tree/main/ofl), SIL Open Font License 1.1, Lizenzen neben den Dateien in `schriften/`.
 Mitliefern erlaubt, Lizenztext muss dabei sein. Keine davon ist uns als Hausschrift einer Logistikmarke bekannt; rechtlich geprüft ist das nicht.
 
-Bilder: echte Spielbilder aus der Testversion (ec1ffa5), Schrift nur für die Aufnahme getauscht mit `tools/type_trial.gd`.
+Bilder: echte Spielbilder aus der Testversion (ec1ffa5), Schrift nur für die Aufnahme getauscht.
 Zu breite Schilder wurden dabei verkleinert (B bis zu 28 %, C bis zu 17 %), Text in der Oberfläche nicht.

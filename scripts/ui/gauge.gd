@@ -39,8 +39,8 @@ func _draw() -> void:
 	draw_style_box(Ui.box(Ui.GLASS, Ui.RADIUS, 0, Ui.EDGE), box)
 	# Zahl über Einheit: So steht beides immer in der Mitte, ob ein- oder zweistellig, und nichts rutscht hin und her.
 	var middle := size.y - SPEED / 2 - (4.0 if _practice.x > 0.0 else 0.0)
-	Ui.write(self, "%.0f" % _shown.x, Rect2(0, middle - 16, size.x, 20), HORIZONTAL_ALIGNMENT_CENTER, 24, Ui.TEXT)
-	Ui.write(self, "km/h", Rect2(0, middle + 3, size.x, 15), HORIZONTAL_ALIGNMENT_CENTER, 13, Ui.MUTED)
+	Ui.write(self, "%.0f" % _shown.x, Rect2(0, middle - 16, size.x, 20), HORIZONTAL_ALIGNMENT_CENTER, Ui.HEADLINE, Ui.TEXT)
+	Ui.write(self, "km/h", Rect2(0, middle + 3, size.x, 15), HORIZONTAL_ALIGNMENT_CENTER, Ui.TINY, Ui.MUTED)
 	if _practice.x > 0.0:
 		# Fahrpraxis: Die Linie füllt sich bis zur nächsten Stufe. Welche das ist, sagen Meldung und Boni-Seite.
 		var way := Rect2(12, size.y - 9, size.x - 24, 3)
@@ -59,4 +59,4 @@ func _draw() -> void:
 		var y := foot.y - tall * Rack.LEVELS[i] / _vehicle.fork_max
 		var color := Ui.ACCENT if absf(_shown.y - Rack.LEVELS[i]) < NEAR else Ui.MUTED
 		draw_line(Vector2(foot.x + 7, y), Vector2(foot.x + 13, y), color, 2)
-		Ui.write_sign(self, str(i + 1), Rect2(foot.x + 14, y - 10, 16, 20), 14, color)
+		Ui.write_sign(self, str(i + 1), Rect2(foot.x + 14, y - 10, 16, 20), Ui.SMALL, color)

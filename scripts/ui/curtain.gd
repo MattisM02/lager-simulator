@@ -49,10 +49,10 @@ func _ready() -> void:
 	# Im Himmel über der Halle, nicht auf den Lkw.
 	rows.anchor_bottom = 0.32
 	back.add_child(rows)
-	for line in [["NORDHUB", 64, Color.WHITE], [_place_text(), 18, Color(0.98, 0.7, 0.1)]]:
+	for line in [["NORDHUB", Ui.BANNER, Color.WHITE], [_place_text(), Ui.TITLE, Color(0.98, 0.7, 0.1)]]:
 		var label := Label.new()
 		label.text = line[0]
-		label.add_theme_font_override("font", Ui.font(Ui.BOLD))
+		label.add_theme_font_override("font", Ui.title_font())
 		label.add_theme_font_size_override("font_size", line[1])
 		label.add_theme_color_override("font_color", line[2])
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
