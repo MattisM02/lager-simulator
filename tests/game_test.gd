@@ -3310,6 +3310,21 @@ func test_whole_trailers_stand_on_asphalt_with_their_name() -> void:
 		check(absf(label.position.x) > Grounds.TRAILER.x / 2, "%s steckt in der Wand" % label.text)
 
 
+func test_whole_lorries_on_the_road_keep_their_legs_up() -> void:
+	await _start()
+	var seen := {}
+	for car: Node3D in get_tree().get_nodes_in_group("cars"):
+		if car.length < 10.0:
+			continue
+		var names := car.find_children("*", "Label3D", true, false).map(func(label: Label3D) -> String: return label.text)
+		check(names.size() == 2 and names[0] == names[1], "Schrift am Lkw: %s" % [names])
+		seen[names[0]] = true
+	check(seen.size() >= 3, "Zu wenig verschiedene Speditionen: %s" % [seen.keys()])
+	# Unter dem Auflieger ohne Räder bleibt Luft, abgestellt steht er auf dem Boden.
+	check(Grounds.trailer(false).get_aabb().position.y > 0.25, "Stützen schleifen: %.2f" % Grounds.trailer(false).get_aabb().position.y)
+	check(Grounds.trailer().get_aabb().position.y < 0.05, "Abgestellt ohne Stützen")
+
+
 func test_whole_windows_show_the_sky_outside() -> void:
 	await _start()
 	var glass := Site.glass(1.0, 1.0)

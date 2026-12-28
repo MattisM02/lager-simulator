@@ -205,16 +205,21 @@ func _build_trailers() -> void:
 		trailer.rotation.y = turn
 		trailer.layers = Layers.OUTDOOR
 		add_child(trailer)
-		for face: float in [-1.0, 1.0]:
-			var label := Geo.sign_text(trailer, firm[0], Vector3(face * (TRAILER.x / 2 + 0.03), 2.95, 0), 1.0, firm[2], face * 90.0)
-			label.shaded = true
-			label.layers = Layers.OUTDOOR
+		letter(trailer, firm, 0.0)
 		_shade.sheet(shade, Vector2(TRAILER.x + 1.4, TRAILER.z + 1.2), at + Vector3(0, 0.012, 0), Vector3(-90, TURN, 0))
 		Geo.collider(body, Vector3(TRAILER.x, 4.0, TRAILER.z), at + Vector3(0, 2.0, 0), "Trailer").rotation.y = turn
 	geo.instance(self, "TrailerLot").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-## Auflieger, Heck nach +Z. Mit Plane und Gurten oder als Kühlkoffer mit Aggregat an der Stirn.
+## Firmenname auf beiden Längsseiten, z = Mitte des Aufliegers.
+static func letter(parent: Node3D, firm: Array, z: float) -> void:
+	for face: float in [-1.0, 1.0]:
+		var label := Geo.sign_text(parent, firm[0], Vector3(face * (TRAILER.x / 2 + 0.03), 2.95, z), 1.0, firm[2], face * 90.0)
+		label.shaded = true
+		label.layers = Layers.OUTDOOR
+
+
+## Auflieger, Heck nach +Z. Ohne Räder ist er für einen fahrenden Lkw. Mit Plane und Gurten oder als Kühlkoffer mit Aggregat an der Stirn.
 static func trailer(wheels := true, stripe := Color(0.05, 0.13, 0.4), color := Color(0.84, 0.85, 0.85), tarp := false) -> ArrayMesh:
 	var geo := Geo.new()
 	var skin := ShaderMaterial.new()
@@ -239,9 +244,10 @@ static func trailer(wheels := true, stripe := Color(0.05, 0.13, 0.4), color := C
 		for z: float in [-back, back]:
 			geo.box(steel, Vector3(0.07, TRAILER.y, 0.1), Vector3(x * (half - 0.015), top, z * 0.997), Vector3.ZERO, 0.012)
 		geo.box(dark, Vector3(0.14, 0.3, TRAILER.z - 0.4), Vector3(x * 0.5, 1.0, 0))
-		# Stützen mit Teller und Kurbel
-		geo.box(steel, Vector3(0.12, 0.95, 0.12), Vector3(x * 0.85, 0.55, -3.6))
-		geo.box(steel, Vector3(0.26, 0.05, 0.26), Vector3(x * 0.85, 0.03, -3.6))
+		# Stützen mit Teller, während der Fahrt hochgekurbelt
+		var foot := 0.0 if wheels else 0.45
+		geo.box(steel, Vector3(0.12, 1.0 - foot, 0.12), Vector3(x * 0.85, (1.05 + foot) / 2, -3.6))
+		geo.box(steel, Vector3(0.26, 0.05, 0.26), Vector3(x * 0.85, 0.03 + foot, -3.6))
 		# Seitlicher Unterfahrschutz, Palettenkasten, Begrenzungsleuchten
 		for y: float in [0.62, 0.92]:
 			geo.box(steel, Vector3(0.03, 0.11, 4.5), Vector3(x * (half - 0.05), y, -0.6), Vector3.ZERO, 0.01)

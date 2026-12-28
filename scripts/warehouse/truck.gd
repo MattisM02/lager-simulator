@@ -578,7 +578,7 @@ func _build_model(geo: Geo, x: float, color: Color) -> void:
 	for i in 3:
 		var wheels := Geo.new()
 		for side: float in [-1.0, 1.0]:
-			_wheel(wheels, wheels, Vector3(side * 1.33, 0, 0), 0.48, 0.2, side, tire, chrome, dark, true)
+			wheel(wheels, wheels, Vector3(side * 1.33, 0, 0), 0.48, 0.2, side, tire, chrome, dark, true)
 		_add_axle(self, wheels, Vector3(x, 0.48, back - 2.2 - i * 1.25))
 	var parts := fine.instance(self, "TruckParts")
 	# Ab hier die Zugmaschine
@@ -656,7 +656,7 @@ func _tarp(geo: Geo, mat: Material, at: Vector3, side: float) -> void:
 
 
 ## LKW-Rad mit runder Reifenschulter. Angetriebene Achsen haben eine tiefe Felge, gelenkte eine gewölbte.
-func _wheel(geo: Geo, fine: Geo, at: Vector3, radius: float, width: float, side: float, tire: Material, chrome: Material,
+static func wheel(geo: Geo, fine: Geo, at: Vector3, radius: float, width: float, side: float, tire: Material, chrome: Material,
 		dark: Material, deep: bool) -> void:
 	var across := Vector3(0, 0, -90 * side)
 	var face := width / 2
@@ -814,8 +814,8 @@ func _tractor(geo: Geo, fine: Geo, x: float, z: float, cab: Material, dark: Mate
 		for i in 2:
 			geo.cylinder(dark, 0.318, 0.05, Vector3(x + side * 0.88, 0.68, z - 2.4 + i * 0.6), Vector3(90, 0, 0), -1.0, 24)
 		var steered := Geo.new()
-		_wheel(steered, steered, Vector3.ZERO, 0.5, 0.32, side, tire, chrome, dark, false)
+		wheel(steered, steered, Vector3.ZERO, 0.5, 0.32, side, tire, chrome, dark, false)
 		_steered.append(_add_axle(_tractor_unit, steered, Vector3(x + side * 1.1, 0.5, front + 1.3 + HITCH)))
 		var driven := Geo.new()
-		_wheel(driven, driven, Vector3.ZERO, 0.5, 0.5, side, tire, chrome, dark, true)
+		wheel(driven, driven, Vector3.ZERO, 0.5, 0.5, side, tire, chrome, dark, true)
 		_add_axle(_tractor_unit, driven, Vector3(x + side * 0.98, 0.5, z - 0.75 + HITCH))
