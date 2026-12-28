@@ -5187,6 +5187,58 @@ func test_delivery_clean_ride_pays_more() -> void:
 	check(order.clean == 1.0, "Trotz Anstoßen Zuschlag")
 
 
+func test_plan_full_rack_rows_raise_the_pay() -> void:
+	await _start()
+	var step := Planner.ROW_STEP
+	# Rechnen: sieben in einer Reihe sind eine volle Gruppe, ein gedrehter Nachbar zählt mit, eine Lücke trennt.
+	var places: Array[Transform3D] = []
+	for i in [3, 0, 6, 1, 5, 2, 4]:
+		places.append(Transform3D(Basis(Vector3.UP, PI if i == 2 else 0.0), Vector3(i * step, 0, 5)))
+	places.append(Transform3D(Basis.IDENTITY, Vector3(9 * step, 0, 5)))
+	places.append(Transform3D(Basis(Vector3.UP, PI / 2), Vector3(7 * step, 0, 5)))
+	var sizes: Array = RackRows.rows(places).map(func(row: Array) -> int: return row.size())
+	sizes.sort()
+	check(sizes == [1, 1, 7], "Reihen: %s" % [sizes])
+	# Im Spiel: zwei Regale stehen schon nebeneinander, zwei kommen dazu.
+	_game.money = 50000
+	_game.rack_rows.count()
+	check(_game.progress.rows == 0, "Der erste Tag beginnt mit %d vollen Reihen" % _game.progress.rows)
+	var planner: Planner = _game.get_node("Planner")
+	var base := _game.progress.income_factor()
+	var third := Vector3(-13.12 + step, 0, 8)
+	var fourth := Vector3(-13.12 + 2 * step, 0, 8)
+	check(_game.rack_rows.length_with(third, 0.0) == 3, "Vorschau zählt %d" % _game.rack_rows.length_with(third, 0.0))
+	check(not _game.rack_rows.visible, "Schilder sind auch zu Fuß zu sehen")
+	# Nur was in der laufenden Planung gebaut ist, lässt sich zurücknehmen.
+	_player.rig.toggle_plan()
+	await _frames(90)
+	check(_game.rack_rows.visible, "Schilder fehlen in der Planung")
+	check(planner.place(&"regal", third, 0.0), "Drittes Regal passt nicht: %s" % planner.problem(&"regal", third, 0.0))
+	check(planner._row_note(fourth, 0.0).contains("Reihe voll"), "Vorschau: %s" % planner._row_note(fourth, 0.0))
+	check(planner.place(&"regal", fourth, 0.0), "Viertes Regal passt nicht: %s" % planner.problem(&"regal", fourth, 0.0))
+	await _frames(30)
+	check(_game.progress.rows == 1, "Volle Reihen: %d" % _game.progress.rows)
+	check(is_equal_approx(_game.progress.income_factor(), base * (1.0 + RackRows.BONUS)), "Erlös ×%.3f statt ×%.3f" % [_game.progress.income_factor(), base * (1.0 + RackRows.BONUS)])
+	check(_game.rack_rows.find_children("RowBonus*", "Label3D", true, false).size() == 1, "Schild am Boden fehlt")
+	# Zurückgenommen ist der Zuschlag wieder weg.
+	check(planner.undo(), "Rückgängig geht nicht")
+	await _frames(60)
+	check(_game.progress.rows == 0 and is_equal_approx(_game.progress.income_factor(), base), "Zuschlag bleibt nach dem Rückgängigmachen")
+
+
+func test_plan_rack_rows_count_right_after_loading() -> void:
+	await _start()
+	for i in 2:
+		_game.add_rack(Vector3(-13.12 + (i + 1) * Planner.ROW_STEP, 0, 8), 0.0)
+	var data := _game.to_save()
+	var game: Game = load("res://scenes/main.tscn").instantiate()
+	game._saved = data
+	add_child(game)
+	check(game.progress.rows == 1, "Nach dem Laden zählen %d Reihen" % game.progress.rows)
+	game.free()
+	await _frames(2)
+
+
 func test_plan_hall_asks_before_building() -> void:
 	await _start()
 	_game.money = 9000
