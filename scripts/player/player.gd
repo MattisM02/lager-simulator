@@ -63,8 +63,6 @@ var mark := CrateMark.new()
 var stacker := Stacker.new()
 ## Eingedrückte Packungen auf dem Arm, je Ware.
 var hurt := {}
-## Bruch in den Händen; er muss in den Müllbehälter.
-var scraps: Array[StringName] = []
 ## Wer die Vorschau schon gedreht hat, braucht den Hinweis darauf nicht mehr.
 var knows_turn := false
 ## Ausbauten: Gehtempo und Kisten auf einmal.
@@ -255,7 +253,7 @@ func _physics_process(delta: float) -> void:
 	if not _carry_nodes.is_empty() or _put < 1.0:
 		# Die rechte Hand greift nach der bewegten Kiste und geht dann zurück an die unterste.
 		var put_at := seat * _put_from.lerp(_put_to, smoothstep(0.0, 1.0, _put))
-		var lowest := put_at if _carry_nodes.is_empty() else seat * (_carry_nodes[0].global_position if not (scraps or Goods.is_pack(carried[0])) \
+		var lowest := put_at if _carry_nodes.is_empty() else seat * (_carry_nodes[0].global_position if not Goods.is_pack(carried[0]) \
 				else to_global(Vector3(0, 0.95, 0) + (Vector3(0, 0, -0.52) + _heft).rotated(Vector3.UP, _avatar.rotation.y)))
 		var goal := put_at if _put < 1.0 else seat * _carry_nodes[-1].global_position if _grab < 1.0 else lowest
 		_right_at = goal if _carry_nodes.size() < 2 else _right_at.lerp(goal, 1.0 - exp(-20.0 * delta))
@@ -561,8 +559,6 @@ func grip(pallet: Pallet, puts: bool, most := INF) -> int:
 
 ## So viele von dieser Ware passen noch auf den Arm. Regalware trägt man griffweise und nicht zusammen mit Kisten.
 func room_for(good: StringName) -> int:
-	if scraps:
-		return 0
 	if not Goods.is_pack(good):
 		return 0 if carried and Goods.is_pack(carried[0]) else max_carried - carried.size()
 	if carried and not Goods.is_pack(carried[0]):
@@ -664,36 +660,7 @@ func _room_whole(piece: Stack.Piece) -> int:
 	return piece.count if carried.is_empty() else room_for(piece.good)
 
 
-## Der Müllbehälter in Reichweite, wenn man Bruch trägt, sonst null.
-func bin_in_reach() -> Node3D:
-	if scraps:
-		for bin: Node3D in get_tree().get_nodes_in_group("bins"):
-			if bin.global_position.distance_to(global_position) < NEAR + 0.4:
-				return bin
-	return null
-
-
-func _throw_away(bin: Node3D) -> void:
-	scraps.clear()
-	_put_to = bin.global_position + Vector3.UP
-	_put_from = _carry_nodes[0].global_position if _carry_nodes else _put_to
-	_put = 0.0
-	PackSounds.play(get_parent(), &"glass", _put_to)
-	_show_carried()
-
-
 func _pick_up_heap(heap: Fallen) -> void:
-	if heap.broken:
-		for i in heap.count:
-			scraps.append(heap.good)
-		_grab_from.clear()
-		for i in heap.count:
-			_grab_from.append(Transform3D(Basis.IDENTITY, heap.grip_point()))
-		_grab = 0.0
-		PackSounds.play(get_parent(), &"glass", heap.global_position)
-		heap.take_some(heap.count)
-		_show_carried()
-		return
 	var count := mini(room_for(heap.good), heap.count)
 	var from: Array[Transform3D] = []
 	for i in count:
@@ -1053,14 +1020,14 @@ func find_target() -> Node3D:
 
 func _usable(node: Object) -> bool:
 	if node is Vehicle:
-		return carried.is_empty() and scraps.is_empty()
+		return carried.is_empty()
 	if node is Shards:
 		return true
 	if node is Pallet:
 		var pallet := node as Pallet
 		return _should_put(pallet) or (not pallet.crates.is_empty() and room_for(pallet.crates.back()) > 0 and (pallet.stack == null or carried.is_empty() and not _on_vehicle(pallet)))
 	if node is Fallen and (node as Fallen).broken:
-		return carried.is_empty() and scraps.is_empty()
+		return carried.is_empty()
 	return node is Node and (node as Node).is_in_group("lying") and room_for(node.get("good")) > 0
 
 
@@ -1103,7 +1070,7 @@ func carry(crates: Array) -> void:
 
 
 func _show_carried() -> void:
-	var shown := scraps if scraps else carried
+	var shown := carried
 	while _carry_nodes.size() > shown.size():
 		_carry_nodes.pop_back().queue_free()
 	for i in shown.size():
@@ -1111,7 +1078,7 @@ func _show_carried() -> void:
 			var node := MeshInstance3D.new()
 			add_child(node)
 			_carry_nodes.append(node)
-		_carry_nodes[i].mesh = Packs.mesh(shown[i], true) if scraps else Goods.crate_mesh(shown[i])
+		_carry_nodes[i].mesh = Goods.crate_mesh(shown[i])
 	_carry_places = _places_in_hand(shown)
 
 
