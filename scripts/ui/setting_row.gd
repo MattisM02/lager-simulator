@@ -58,7 +58,7 @@ func nudge(way: int) -> void:
 
 
 func value_text() -> String:
-	return _names[value - _low] if not _names.is_empty() else "%d%s" % [value, _unit]
+	return _names[value - _low] if not _names.is_empty() else "%d%s" % [value, tr(_unit)]
 
 
 ## Die Fläche rechts, auf der man zieht oder wählt.
@@ -118,4 +118,4 @@ func _draw() -> void:
 
 
 func _write(text: String, into: Rect2, side: HorizontalAlignment, color: Color, weight: int) -> void:
-	Ui.write(self, text, into, side, Ui.BODY, color, weight)
+	Ui.write(self, text, into, side, Ui.BODY, color, Ui.font(weight))

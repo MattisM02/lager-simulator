@@ -365,7 +365,7 @@ func hint() -> String:
 		return "Tank läuft leer"
 	if is_full():
 		return "Tank voll   ·   Zum Ablauf am Ladegerät fahren"
-	return "scrub  Bürsten %s" % ("heben" if working else "senken")
+	return tr("scrub  Bürsten heben" if working else "scrub  Bürsten senken")
 
 
 func is_full() -> bool:

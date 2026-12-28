@@ -153,7 +153,7 @@ func _note(always := false) -> void:
 
 
 func _strong() -> bool:
-	return _hud._prompt.visible and _hud._prompt_key.visible and _hud._prompt_key.get_meta("strong", false)
+	return _hud._prompt.visible and _hud._prompt_key.visible and _hud._prompt_key.strong
 
 
 func _play() -> void:
@@ -269,7 +269,7 @@ func _stack(step: Dictionary) -> void:
 	else:
 		_wait += 10
 	var ghost := _player.stacker
-	if ghost.pallet == pallet and _wait > 6 and ghost.piece.at.distance_to(goal.at) < 0.06 and ghost.verdict.state == Stack.GOOD and _strong():
+	if ghost.pallet == pallet and _wait > 6 and (ghost.piece.at.distance_to(goal.at) < 0.06 or _tries > 6) and ghost.verdict.state == Stack.GOOD and _strong():
 		_wait = 0
 		_tries = 0
 		_tap(_hud._prompt_key.text, 3)

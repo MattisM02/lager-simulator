@@ -44,13 +44,13 @@ func count() -> void:
 	if _counted and groups.size() != before:
 		_game.progress.changed.emit()
 		_game.row_done.emit(groups.size() > before)
-		_game.message.emit(("Reihe voll: jetzt +%s Erlös durch volle Reihen." if groups.size() > before
+		_game.message.emit(tr("Reihe voll: jetzt +%s Erlös durch volle Reihen." if groups.size() > before
 				else "Reihe unterbrochen: noch +%s Erlös durch volle Reihen.") % percent(groups.size()))
 	_counted = true
 
 
 static func percent(groups: int) -> String:
-	return "%d %%" % roundi(groups * BONUS * 100.0)
+	return Words.of("%d %%") % roundi(groups * BONUS * 100.0)
 
 
 ## Wie lang die Reihe mit einem Regal an dieser Stelle wäre. without zählt nicht mit.

@@ -28,7 +28,7 @@ class Tile extends Button:
 	## Läuft ab, solange man noch zurücknehmen kann.
 	var _countdown: ColorRect
 	## Zifferntaste, die dasselbe tut wie ein Klick.
-	var _cap: Label
+	var _cap: KeyCap
 	var _flash: Tween
 
 	func _init(title: String, picture: Texture2D, action: Callable, toggles := false) -> void:
@@ -110,7 +110,7 @@ class Tile extends Button:
 		if label.text == text:
 			return
 		label.text = text
-		while size > Ui.TINY - 3 and label.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > TILE.x - 12.0:
+		while size > Ui.TINY - 3 and label.get_theme_font("font").get_string_size(tr(text), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > TILE.x - 12.0:
 			size -= 1
 		label.add_theme_font_size_override("font_size", size)
 
@@ -132,12 +132,19 @@ class Tile extends Button:
 		if hot == _hot:
 			return
 		_hot = hot
-		_write(_title, "%s %s" % [_name, Ui.times(Game.DEMAND_FACTOR)] if hot else _name, Ui.SMALL)
+		_tell()
 		_tint_title()
 		if hot:
 			add_theme_stylebox_override("normal", Ui.box(Color(Ui.ACCENT, 0.16), Ui.RADIUS_SMALL, 4, Ui.ACCENT))
 		else:
 			remove_theme_stylebox_override("normal")
+
+	func _tell() -> void:
+		_write(_title, "%s %s" % [tr(_name), Ui.times(Game.DEMAND_FACTOR)] if _hot else _name, Ui.SMALL)
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_TRANSLATION_CHANGED and _title:
+			_tell()
 
 	func _tint_title() -> void:
 		Ui.tint(_title, Ui.ACCENT if _hot else Ui.MUTED if _dear else Ui.TEXT)
@@ -283,7 +290,7 @@ func _add_goods() -> void:
 	for good in Goods.listed():
 		if _goods.has(good) or not _pictures.goods.has(good):
 			continue
-		var tile := Tile.new(Goods.title(good), _pictures.goods[good], _game.order_goods.bind(good))
+		var tile := Tile.new(Goods.all()[good].name, _pictures.goods[good], _game.order_goods.bind(good))
 		tile.gui_input.connect(_take_back.bind(good))
 		_goods[good] = tile
 		_supply.add_child(tile)
@@ -335,7 +342,10 @@ func _hint_row(rows: Node, list: Array) -> HBoxContainer:
 		for cap: String in (hint[0] as String).split("  "):
 			Ui.key(hints, cap, Ui.SMALL - 1)
 		var text := Ui.label(hints, Ui.SMALL, Ui.MUTED)
-		text.text = hint[1] + "   "
+		text.text = hint[1]
+		var apart := StyleBoxEmpty.new()
+		apart.content_margin_right = 11
+		text.add_theme_stylebox_override("normal", apart)
 		if hint[1] == "Rückgängig":
 			_undo_hints.append_array([text, hints.get_child(-2)])
 	return hints
@@ -462,17 +472,17 @@ func _benefit() -> Array[String]:
 			var worth: float = Goods.sell(good) * Goods.per_pallet(good) * _game.progress.income_factor() * _game.progress.good_factor(good)
 			if good == _game.demand:
 				worth *= Game.DEMAND_FACTOR
-			var gain := "+%s je Palette" % Ui.euro(roundi(worth - cost))
+			var gain := tr("+%s je Palette") % Ui.euro(roundi(worth - cost))
 			if good == _game.demand:
-				return [gain, "noch " + Order.clock(_game.demand_left),
-						"Gefragt: Sie zahlt noch %s lang vierfach, und jeder neue Auftrag enthält sie." % Order.clock(_game.demand_left)]
+				return [gain, tr("noch %s") % Order.clock(_game.demand_left),
+						tr("Gefragt: Sie zahlt noch %s lang vierfach, und jeder neue Auftrag enthält sie.") % Order.clock(_game.demand_left)]
 			return [gain, "%s → %s" % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth))],
-					"Einkauf %s, Verkauf %s je Palette. %s" % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth)), _rank_text(good)]]
+					tr("Einkauf %s, Verkauf %s je Palette. %s") % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth)), _rank_text(good)]]
 	if _pointed == _hall:
 		var left := roundi((Hall.MAX_SOUTH - _game.hall.south) / Hall.EXTENSION)
 		if left <= 0:
 			return ["", "volle Größe", "Die Halle ist schon so groß, wie es geht."]
-		return ["+10 m Halle", "noch %d×" % left, "Mehr Platz für Ware. Noch %d-mal möglich." % left]
+		return ["+10 m Halle", tr("noch %d×") % left, tr("Mehr Platz für Ware. Noch %d-mal möglich.") % left]
 	if _pointed == _tools[&"abriss"]:
 		return ["+½ Preis", "nur leere", "je Lagerplatz zurück. Er muss leer sein."]
 	var kind: Variant = _tools.find_key(_pointed)
@@ -480,13 +490,13 @@ func _benefit() -> Array[String]:
 		var shelves := Report.shelf(_game, kind)
 		var free := shelves.y - shelves.x
 		var places := Planner.places(kind)
-		return ["+%d Plätze" % places, "%d frei" % free, "%d von %d belegt%s. Je %d in einer Reihe +%s Erlös, jetzt +%s." % [shelves.x, shelves.y,
-				", es wird eng" if free < places else "", RackRows.GROUP, RackRows.percent(1), RackRows.percent(_game.progress.rows)]]
+		return [tr("+%d Plätze") % places, tr("%d frei") % free, tr("%d von %d belegt%s. Je %d in einer Reihe +%s Erlös, jetzt +%s.") % [shelves.x, shelves.y,
+				tr(", es wird eng") if free < places else "", RackRows.GROUP, RackRows.percent(1), RackRows.percent(_game.progress.rows)]]
 	var title: String = Planner.ITEMS[_tools.find_key(_pointed)].name
 	var there := get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle.title == title).size()
 	if title == "Großer BT":
-		return ["+1 %s" % title, "3 Paletten", "Nimmt 3 Paletten auf einmal und ist schneller als der BT. Du hast %d." % there]
-	return ["+1 %s" % title, "%d da" % there, "Du hast %d. Einer mehr spart dir Wege, dein Personal braucht keinen." % there]
+		return ["+1 %s" % tr(title), "3 Paletten", tr("Nimmt 3 Paletten auf einmal und ist schneller als der BT. Du hast %d.") % there]
+	return ["+1 %s" % tr(title), tr("%d da") % there, tr("Du hast %d. Einer mehr spart dir Wege, dein Personal braucht keinen.") % there]
 
 
 func _rank_text(good: StringName) -> String:
@@ -494,10 +504,14 @@ func _rank_text(good: StringName) -> String:
 	if left == 0:
 		return "Warenkunde: höchste Stufe erreicht."
 	if _game.progress.good_level(good) == 1:
-		return "Nach %s zahlt sie %d %% mehr." % ["1 weiteren Kiste" if left == 1 else "%d weiteren Kisten" % left, roundi(Progress.GOOD_BONUS * 100.0)]
+		return tr("Nach %s zahlt sie %d %% mehr.") % [_more_crates(left), roundi(Progress.GOOD_BONUS * 100.0)]
 	var next := roundi(Progress.GOOD_BONUS * _game.progress.good_level(good) * 100.0)
-	return "Warenkunde +%d %%, nach %s +%d %%." % [next - roundi(Progress.GOOD_BONUS * 100.0),
-			"1 weiteren Kiste" if left == 1 else Ui.short(left) + " weiteren Kisten", next]
+	return tr("Warenkunde +%d %%, nach %s +%d %%.") % [next - roundi(Progress.GOOD_BONUS * 100.0),
+			_more_crates(left), next]
+
+
+func _more_crates(count: int) -> String:
+	return tr_n("%s weiteren Kiste", "%s weiteren Kisten", count) % Ui.short(count)
 
 
 ## Eben bestellt: Statt des Preises steht auf der Kachel, wie man es zurücknimmt.

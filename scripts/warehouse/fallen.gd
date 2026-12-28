@@ -43,7 +43,7 @@ func _init() -> void:
 
 func title() -> String:
 	if broken:
-		return "Bruch"
+		return Words.of("Bruch")
 	return "%d× %s" % [count, Goods.title(good)] if count > 1 else Goods.title(good)
 
 

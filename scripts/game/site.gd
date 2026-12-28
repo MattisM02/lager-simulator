@@ -115,11 +115,11 @@ static func light(environment: Environment, day: Light3D, sun: Light3D) -> void:
 
 
 static func title(index := current) -> String:
-	return LIST[index % LIST.size()].name
+	return Words.of(LIST[index % LIST.size()].name)
 
 
 static func star_gain(stars: int) -> String:
-	return "+%d %%" % roundi(Progress.STAR_BONUS * stars * 100.0)
+	return Words.of("+%d %%") % roundi(Progress.STAR_BONUS * stars * 100.0)
 
 
 ## Foto des Standorts, aufgenommen mit tools/postcards.gd.

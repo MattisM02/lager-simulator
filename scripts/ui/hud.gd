@@ -20,12 +20,12 @@ var _pause: PauseMenu
 var _plan: PlanBar
 var _effects: Control
 var _prompt: PanelContainer
-var _prompt_key: Label
+var _prompt_key: KeyCap
 var _prompt_text: Label
 ## Bei der Gabel sagt ein Pfeil statt eines Satzes, wohin.
 var _prompt_arrow: Glyph
 var _aim: ForkAim
-var _pays := RegEx.create_from_string("\\+[\\d.]+ €")
+var _pays := RegEx.create_from_string("\\+(€[\\d.,]+|[\\d.,]+( Mio\\.)? €)")
 var _prompt_shown := ""
 var _gauge: Gauge
 var _fork_view := ForkView.new()
@@ -87,7 +87,7 @@ func _ready() -> void:
 	_root.add_child(_fork_view)
 	_game.storing_paid.connect(_fork_view.show_pay)
 	var wide := ForkView.SIZE + Vector2i(8, 8)
-	Ui.place(_fork_view, Control.PRESET_BOTTOM_RIGHT, Rect2(-Ui.MARGIN - wide.x, -172 - wide.y, wide.x, wide.y))
+	Ui.place(_fork_view, Control.PRESET_BOTTOM_RIGHT, Rect2(-Ui.MARGIN - wide.x, -182 - wide.y, wide.x, wide.y))
 	_crosshair = Panel.new()
 	_crosshair.add_theme_stylebox_override("panel", Ui.box(Color(1, 1, 1, 0.85), 3, 0, Color(0, 0, 0, 0.45)))
 	_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -420,9 +420,9 @@ func _show_prompt(text: String, aim := {}) -> void:
 	# Ohne Taste davor ist es nur eine Auskunft.
 	_prompt_key.visible = parts.size() == 2 and (parts[0].length() == 1 or Keymap.ACTIONS.has(StringName(parts[0])))
 	if _prompt_key.visible:
-		Ui.set_key(_prompt_key, parts[0])
+		_prompt_key.key = parts[0]
 		# Bernstein heißt: jetzt. Grau heißt: geht, bringt hier aber nichts.
-		Ui.dress_key(_prompt_key, text != Player.IDLE_DROP and not _game.player.unwanted)
+		_prompt_key.strong = text != Player.IDLE_DROP and not _game.player.unwanted
 		_prompt_text.text = parts[1].strip_edges()
 	else:
 		_prompt_text.text = text
@@ -442,4 +442,4 @@ func _tell_of_sprint(delta: float) -> void:
 	elif player.vehicle == null and player.has_control() and player.velocity.length() > 3.0:
 		learned["rennen"] = learned.get("rennen", 0.0) + delta
 		if learned["rennen"] >= 4.0:
-			show_message("%s halten: rennen" % Pad.cap("Umschalt"))
+			show_message(tr("%s halten: rennen") % Pad.cap("Umschalt"))

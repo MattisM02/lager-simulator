@@ -69,7 +69,7 @@ static func of(kind: StringName) -> Array[StringName]:
 
 
 static func title(good: StringName) -> String:
-	return all()[good].name
+	return Words.of(all()[good].name)
 
 
 static func buy(good: StringName) -> float:

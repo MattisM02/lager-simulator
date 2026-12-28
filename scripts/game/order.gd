@@ -231,7 +231,7 @@ func difference(pallet: Pallet) -> String:
 	for good: StringName in goods:
 		var missing: int = lines.get(good, 0) - contents.get(good, 0)
 		if missing > 0:
-			parts.append("%d× %s fehlt" % [missing, Goods.title(good)])
+			parts.append(tr("%d× %s fehlt") % [missing, Goods.title(good)])
 		elif missing < 0:
-			parts.append("%d× %s zu viel" % [-missing, Goods.title(good)])
+			parts.append(tr("%d× %s zu viel") % [-missing, Goods.title(good)])
 	return ", ".join(parts)

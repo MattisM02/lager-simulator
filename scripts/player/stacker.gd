@@ -117,7 +117,7 @@ func can_put() -> bool:
 func text() -> String:
 	if piece == null:
 		return ""
-	return {Stack.GOOD: "", Stack.SHAKY: "wackelt: ", Stack.BAD: "geht nicht: "}[verdict.state] + WHY[verdict.why]
+	return "" if verdict.state == Stack.GOOD else tr("wackelt: %s" if verdict.state == Stack.SHAKY else "geht nicht: %s") % tr(WHY[verdict.why])
 
 
 ## Setzt den Block. Danach gehört er der Palette.
