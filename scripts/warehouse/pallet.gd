@@ -26,7 +26,13 @@ static var _far_plastic: StandardMaterial3D
 
 var crates: Array[StringName] = []
 ## Regalfach, in dem die Palette steht (oder null).
-var rack: Rack
+var rack: Rack:
+	set(value):
+		rack = value
+		if rack:
+			remove_from_group("loose")
+		else:
+			add_to_group("loose")
 var rack_slot := -1
 ## Frisch geliefert: Das erste Einlagern von Hand bringt eine Prämie.
 var fresh := false:
@@ -66,6 +72,7 @@ func _init() -> void:
 	collision_mask = 0
 	_count += 1
 	_variant = _count % VARIANTS
+	add_to_group("loose")
 
 
 static func create(good := &"", count := 0) -> Pallet:
@@ -73,6 +80,22 @@ static func create(good := &"", count := 0) -> Pallet:
 	for i in count:
 		pallet.crates.append(good)
 	return pallet
+
+
+## Alle Paletten im Umkreis und dazu ein paar weiter weg: Regale fallen als Ganzes heraus, denn in
+## einer vollen Halle wären Hunderte Paletten einzeln zu prüfen.
+static func near(tree: SceneTree, at: Vector3, reach: float) -> Array[Pallet]:
+	var result: Array[Pallet] = []
+	for pallet: Pallet in tree.get_nodes_in_group("loose"):
+		if pallet.is_in_group("pallets"):
+			result.append(pallet)
+	for each: Rack in tree.get_nodes_in_group("racks"):
+		var gap := each.global_position - at
+		if Vector2(gap.x, gap.z).length() < reach + Rack.LENGTH:
+			for pallet in each.slots:
+				if pallet:
+					result.append(pallet)
+	return result
 
 
 static func wood_mesh() -> ArrayMesh:

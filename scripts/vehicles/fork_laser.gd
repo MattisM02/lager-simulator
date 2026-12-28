@@ -86,7 +86,7 @@ func _find() -> Dictionary:
 					least = score
 					best = {"at": at, "high": 1.3}
 	else:
-		for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		for pallet in Pallet.near(get_tree(), _vehicle.load_point(), AHEAD + 1.0):
 			if pallet.collision_layer == 0:
 				continue
 			var score := _score(pallet.global_transform)

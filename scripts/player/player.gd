@@ -17,6 +17,8 @@ const MAX_PITCH := CameraRig.MAX_PITCH
 const BACK_REACH := 0.4
 const EYE_HEIGHT := 1.65
 const REACH := 2.6
+## Was man nicht ansieht, ist bis hier gemeint; genau voraus reicht es 0,7 m weiter.
+const NEAR := 1.9
 const MAX_CARRIED := 2
 const FORK_BUTTONS := [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT]
 
@@ -468,9 +470,12 @@ func find_target() -> Node3D:
 	if hit and _usable(hit.collider):
 		return hit.collider
 	var best: Node3D = null
-	var best_score := 1.9
+	var best_score := NEAR
 	var flat := Vector3(forward.x, 0, forward.z).normalized()
-	for node: Node3D in get_tree().get_nodes_in_group("vehicles") + get_tree().get_nodes_in_group("pallets") + _carried_pallets():
+	var around := get_tree().get_nodes_in_group("vehicles")
+	around.append_array(Pallet.near(get_tree(), global_position, NEAR + 1.0))
+	around.append_array(_carried_pallets())
+	for node: Node3D in around:
 		var offset := node.global_position - global_position
 		if absf(offset.y) > 0.6 or not _usable(node):
 			continue

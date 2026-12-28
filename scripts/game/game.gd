@@ -815,10 +815,15 @@ func _take(order: Order, left: Dictionary) -> bool:
 
 ## Woher das Personal eine Ware holt: zuerst von unten, angebrochene Paletten vor vollen.
 func sources_of(good: StringName) -> Array[Pallet]:
-	var result := _open_pallets().filter(func(pallet: Pallet) -> bool: return good in pallet.crates)
-	result.sort_custom(func(a: Pallet, b: Pallet) -> bool:
-		var high := roundi(a.global_position.y) - roundi(b.global_position.y)
-		return high < 0 if high != 0 else a.crates.size() < b.crates.size())
+	var found := _open_pallets().filter(func(pallet: Pallet) -> bool: return good in pallet.crates)
+	# Zahlen statt eines Vergleichs in GDScript: Höhe, dann Kisten, dann die Stelle in found.
+	var order := PackedInt64Array()
+	for i in found.size():
+		order.append((roundi(found[i].global_position.y) * 100 + found[i].crates.size()) * 100000 + i)
+	order.sort()
+	var result: Array[Pallet] = []
+	for key in order:
+		result.append(found[posmod(key, 100000)])
 	return result
 
 
@@ -1178,9 +1183,8 @@ func free_inbound_slots() -> Array[int]:
 	for slot in Report.INBOUND_SLOTS:
 		area = area.expand(Hall.inbound_slot(slot))
 	area = area.grow(SLOT_REACH)
-	# Fast alle Paletten stehen in den Regalen: Die fallen hier auf einen Schlag heraus.
 	var near: Array[Vector3] = []
-	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+	for pallet in Pallet.near(get_tree(), area.get_center(), area.size.length() / 2):
 		var at := pallet.global_position
 		if area.has_point(at):
 			near.append(at)

@@ -10,6 +10,8 @@ const HEAD_ROOM := Vector3(0.7, 1.2, 0.7)
 var _grid := AStarGrid2D.new()
 var _next := 0
 var _ready_once := false
+## Felder unter Regalen, für das laufende Abtasten.
+var _racked := {}
 var _body := BoxShape3D.new()
 
 
@@ -32,6 +34,16 @@ func scan(area: Rect2) -> void:
 		_grid.offset = Vector2.ZERO
 		_grid.update()
 	_next = 0
+	_racked.clear()
+	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+		var middle := _cell(rack.global_position)
+		var most := ceili((Rack.LENGTH / 2 + 0.3) / CELL)
+		for x in range(-most, most + 1):
+			for y in range(-most, most + 1):
+				var cell := middle + Vector2i(x, y)
+				var local := rack.to_local(_place(cell)).abs()
+				if local.x < Rack.LENGTH / 2 + 0.3 and local.z < Rack.DEPTH / 2 + 0.3:
+					_racked[cell] = true
 
 
 func _physics_process(_delta: float) -> void:
@@ -42,15 +54,11 @@ func _physics_process(_delta: float) -> void:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = _body
 	query.collision_mask = Layers.WORLD
-	# Unten stößt man nur an die Pfosten, zwischen den Paletten geht trotzdem niemand durch.
-	var racks := get_tree().get_nodes_in_group("racks")
 	for i in mini(PER_FRAME, count - _next):
 		var cell := _grid.region.position + Vector2i(_next % _grid.region.size.x, _next / _grid.region.size.x)
 		query.transform.origin = _place(cell) + Vector3.UP * (0.15 + HEAD_ROOM.y / 2.0)
-		var in_rack := racks.any(func(rack: Rack) -> bool:
-			var local := (rack.to_local(_place(cell))).abs()
-			return local.x < Rack.LENGTH / 2 + 0.3 and local.z < Rack.DEPTH / 2 + 0.3)
-		_grid.set_point_solid(cell, in_rack or not space.intersect_shape(query, 1).is_empty())
+		# Unten stößt man nur an die Pfosten, zwischen den Paletten geht trotzdem niemand durch.
+		_grid.set_point_solid(cell, _racked.has(cell) or not space.intersect_shape(query, 1).is_empty())
 		_next += 1
 	if _next >= count:
 		_ready_once = true
@@ -83,6 +91,8 @@ func is_free(at: Vector3) -> bool:
 
 func _free_cell(at: Vector3) -> Vector2i:
 	var cell := _cell(at).clamp(_grid.region.position, _grid.region.end - Vector2i.ONE)
+	if not _grid.is_point_solid(cell):
+		return cell
 	var best := cell
 	var least := INF
 	for x in range(-4, 5):

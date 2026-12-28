@@ -351,7 +351,7 @@ func _load_z() -> float:
 func pallet_in_reach() -> Pallet:
 	if not has_fork or not _has_room():
 		return null
-	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+	for pallet in Pallet.near(get_tree(), load_point(), 4.0):
 		if pallet.collision_layer != 0 and _reaches(pallet.global_position, pallet.global_rotation.y):
 			return pallet
 	return null

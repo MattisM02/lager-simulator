@@ -134,6 +134,9 @@ func _physics_process(delta: float) -> void:
 			if player and absf(player.global_position.z - car.position.z) < 1.9:
 				free = minf(free, _ahead(car, player.global_position.x))
 			for truck: Node3D in trucks:
+				# Am Tor oder auf einer anderen Straße, auch mit dem Auflieger weit weg.
+				if absf(truck.global_position.z - car.position.z) > 20.0 and not turning_off(truck):
+					continue
 				free = minf(free, _before_truck(car, truck))
 				if turning_off(truck) and absf(car.position.z - Grounds.PUBLIC_ROAD) < 4.0 and not _follows(truck, car):
 					var line := _ahead(car, -car.way * JUNCTION)
