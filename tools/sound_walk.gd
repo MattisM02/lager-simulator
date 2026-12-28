@@ -54,6 +54,16 @@ func _run() -> void:
 		tones.play(step[0])
 		await _wait(step[1])
 
+	_mark("Nah und trocken: Schritte, Kiste, Palette knallt auf den Boden; dann dieselbe aus 27 m, dazu ein Einsturz")
+	_place(Vector3(0, 0, Hall.NORTH + 2.0), PI)
+	await _walk(1.2)
+	await _each([[&"crate", 0.5], [&"crate_put", 0.7], [&"pallet_down", 1.2]])
+	_place(Vector3(0, 0, Hall.NORTH + 2.0), PI)
+	Noises.play(_game, &"pallet_down", Vector3(0, 0, _game.hall.south - 1.0))
+	await _wait(2.0)
+	Noises.play(_game, &"collapse", Vector3(0, 0, _game.hall.south - 1.0))
+	await _wait(2.6)
+
 	_mark("BT leer, dann mit voller Palette: die Ladung klappert")
 	_put(_jack, Vector3(0, 0, 8))
 	_player.enter(_jack)
@@ -91,9 +101,9 @@ func _run() -> void:
 	_place(Vector3(0, 0, Hall.NORTH - 9.0), 0.0)
 	Site.current = 1
 	_near(&"gull", 0.1, 24.0)
-	await _wait(2.4)
+	await _wait(2.0)
 	Site.current = 3
-	await _wait(2.4)
+	await _wait(1.6)
 	Site.current = 0
 
 	_mark("Fürs Ankommen: Autotür, Schlüssel, Haustür auf und zu, Glastür")
@@ -104,8 +114,8 @@ func _run() -> void:
 	_mark("Metalltreppe, Büro, Kaffeemaschine, Kantine, Motorstart")
 	await _each([[&"stair", 0.42], [&"stair", 0.42], [&"stair", 0.42], [&"stair", 0.6]])
 	await _room(&"office", 2.4)
-	await _each([[&"coffee", 5.6]])
-	await _room(&"canteen", 3.0)
+	await _each([[&"coffee", 2.8]])
+	await _room(&"canteen", 2.2)
 	await _each([[&"car_start", 3.2]])
 	_mark("Ende")
 	_record.set_recording_active(false)
