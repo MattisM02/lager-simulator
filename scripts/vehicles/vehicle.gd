@@ -69,6 +69,8 @@ var _brakes := false
 const JOLT := 1.0
 
 signal pallet_dropped(pallet: Pallet)
+## Ein Griff mit der Gabel, für den Mehrspieler: &"fork" [Palette], &"lower" [Palette, Fach].
+signal did(what: StringName, args: Array)
 ## Angestoßen, mit so viel Tempo.
 signal jolted(force: float)
 
@@ -142,6 +144,12 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if driver is RemotePlayer:
+		(driver as RemotePlayer).move_vehicle(self)
+		if path:
+			path.hide()
+		_animate(delta)
+		return
 	var throttle := 0.0
 	var turn := 0.0
 	var brake := false
@@ -587,12 +595,14 @@ func _move_fork(lift: float, delta: float) -> void:
 		if pallet == null and empty_stack_in_reach():
 			pallet = Pallet.create()
 		if pallet:
+			did.emit(&"fork", [pallet])
 			grab(pallet)
 			_press = 0.0
 			_pressed_for = TAP
 	if lift < 0.0 and load_pallet and _fork_target < 0.0:
 		var slot := slot_in_reach()
 		if not slot.is_empty():
+			did.emit(&"lower", [load_pallet, slot])
 			_drop(slot.rack.slot_transform(slot.index), slot)
 			return
 	var step := FORK_SPEED * fork_factor * delta
@@ -608,6 +618,7 @@ func _move_fork(lift: float, delta: float) -> void:
 	fork.position.y = fork_height
 	_place_load_shape()
 	if load_pallet and lift < 0.0 and fork_height <= 0.0:
+		did.emit(&"lower", [load_pallet, {}])
 		_drop(Transform3D(Basis(Vector3.UP, load_pallet.global_rotation.y), load_point()), {})
 
 
@@ -630,6 +641,26 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 	Noises.play(get_parent(), &"pallet_down" if slot.is_empty() or slot.rack is FloorBlock else &"pallet_rack", pallet.global_position,
 			pallet.crates.size() * 0.15 - 3.0, 1.06 - pallet.crates.size() * 0.008)
 	pallet_dropped.emit(pallet)
+
+
+## Nimmt eine Palette ohne Klang und Lohn von der Gabel, für den Mehrspieler.
+func release(pallet: Pallet) -> void:
+	if pallet == load_pallet:
+		load_pallet = null
+	if load_pallet == null:
+		_load_shape.set_deferred("disabled", true)
+	pallet.reparent(get_parent())
+
+
+func can_take_more() -> bool:
+	return _has_room()
+
+
+## Stellt die Gabel sofort auf diese Höhe.
+func set_fork_height(height: float) -> void:
+	fork_height = clampf(height, 0.0, fork_max)
+	fork.position.y = fork_height
+	_place_load_shape()
 
 
 func load_point() -> Vector3:

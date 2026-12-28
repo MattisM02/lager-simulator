@@ -167,7 +167,7 @@ func _drift() -> void:
 
 
 func _skip(delta: float) -> void:
-	var can: bool = phase in [Phase.MORNING, Phase.EVENING] and _game.player.has_control() and not _game.curtained and _busy == 0.0 \
+	var can: bool = phase in [Phase.MORNING, Phase.EVENING] and not NetSession.is_guest() and _game.player.has_control() and not _game.curtained and _busy == 0.0 \
 			and not _game.player.rig.is_arriving()
 	if not can or not Input.is_action_pressed(&"skip_way"):
 		skipping = 0.0
@@ -235,7 +235,7 @@ func _go_home() -> void:
 
 ## Von der Tagesbilanz in den nächsten Morgen.
 func go_on() -> void:
-	if phase == Phase.HOME:
+	if phase == Phase.HOME and not NetSession.is_guest():
 		_next()
 		_game.store_now()
 
@@ -259,6 +259,9 @@ func _at_hand() -> Array:
 		for spot: Vector3 in [Entrance.MEN_LOCKER, Entrance.WOMEN_LOCKER]:
 			if _near(spot, REACH):
 				return ["E  Umziehen", _change.bind(spot)]
+	if NetSession.is_guest():
+		# Einer stempelt für alle.
+		return [GuestWorld.BLOCKED, Callable()] if phase != Phase.HOME and _near(Entrance.CLOCK, REACH) else []
 	if _near(Entrance.CLOCK, REACH):
 		if phase == Phase.MORNING:
 			return ["E  Einstempeln", _stamp] if changed else ["Erst umziehen", Callable()]

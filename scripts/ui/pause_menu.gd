@@ -24,6 +24,10 @@ var _page := 0
 var _cards: Array[PanelContainer] = []
 var _page_buttons: Array[Array] = [[], [], []]
 var controls := ControlsPage.new()
+## Mehrspieler: Code und wer dabei ist.
+var _round: VBoxContainer
+var _code: Label
+var _people: VBoxContainer
 ## Reiter der Einstellungen: Name -> ihre Zeilen.
 var _tabs: Dictionary[String, Array] = {}
 var _tab_buttons: Array[Button] = []
@@ -37,7 +41,7 @@ var _lines: Array:
 		return _tabs.values()[_open_tab] if _page == 1 else []
 var _buttons: Array:
 	get:
-		return _page_buttons[_page]
+		return _page_buttons[_page].filter(func(button: Button) -> bool: return button.visible)
 ## Erst die Zeilen, dann die Knöpfe. TABS steht für die Reiter darüber.
 const TABS := -1
 var _at := 0
@@ -65,9 +69,15 @@ func _init(game: Game, plain := false) -> void:
 		_cards.append(Ui.panel(middle, Ui.box(Ui.SOLID, Ui.RADIUS, 24, Ui.EDGE)))
 	var main := Ui.column(_cards[0], 12)
 	Ui.label(main, Ui.HEADLINE, Ui.TEXT, Ui.BOLD).text = "Pause"
+	_round = Ui.column(main, 6)
+	_code = Ui.label(_round, Ui.HERO, Ui.ACCENT, Ui.BOLD)
+	_code.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_people = Ui.column(_round, 4)
 	_button(main, 0, "Weiter", close)
 	_button(main, 0, "Einstellungen", _turn.bind(1))
+	_button(main, 0, "Runde verlassen", _leave_round)
 	_button(main, 0, "Beenden", _quit)
+	_page_buttons[0][2].hide()
 	_cards[1].custom_minimum_size.x = WIDTH
 	var lines := Ui.column(_cards[1], 2)
 	var head := Ui.row(lines, 8)
@@ -128,11 +138,32 @@ func open() -> void:
 	for page in _tab_pages:
 		_tab_room.custom_minimum_size.y = maxf(_tab_room.custom_minimum_size.y, page.get_combined_minimum_size().y)
 	show_tab(0)
+	_show_round()
 	_turn(1 if _plain else 0)
 	if not _plain:
 		_game.store_now()
-		get_tree().paused = true
+		# Im Mehrspieler läuft die Welt für die anderen weiter.
+		get_tree().paused = NetSession.current == null
 	opened.emit()
+
+
+func _show_round() -> void:
+	var session := NetSession.current
+	_round.visible = session != null and not _plain
+	_page_buttons[0][2].visible = _round.visible
+	if session:
+		_code.text = TogetherMenu.grouped(session.code)
+		TogetherMenu.show_people(_people, session)
+		if not session.changed.is_connected(_show_round):
+			session.changed.connect(_show_round)
+
+
+## Der Host schließt die Runde und spielt allein weiter, ein Gast kommt zum Titelbild.
+func _leave_round() -> void:
+	var session := NetSession.current
+	close()
+	if session:
+		session.leave()
 
 
 func _turn(page: int) -> void:
@@ -322,7 +353,6 @@ func _button(parent: Control, page: int, text: String, action: Callable) -> void
 	result.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	result.pressed.connect(action)
 	parent.add_child(result)
-	var at := _page_buttons[page].size()
-	result.mouse_entered.connect(func() -> void: _choose(_lines.size() + at))
+	result.mouse_entered.connect(func() -> void: _choose(_lines.size() + _buttons.find(result)))
 	_page_buttons[page].append(result)
 	result.set_meta(&"ring", Ui.ring(result))

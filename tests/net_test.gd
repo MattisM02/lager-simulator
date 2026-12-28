@@ -1,0 +1,519 @@
+extends TestCase
+## Mehrspieler, Seite des Gastgebers: Ein nachgebauter Gast schickt rohe Nachrichten über eine Leitung mit Verzögerung und Verlust.
+## Zwei echte Spiele gegeneinander prüft together_test.gd in eigenen Programmen.
+
+var _game: Game
+var _host: NetSession
+var _line: LoopTransport
+
+
+## Ein Gast ohne Spiel: merkt sich, was der Gastgeber schickt.
+class Guest:
+	var line: LoopTransport
+	var truth := {}
+	var heard: Array[Array] = []
+	var number := -1
+	var refused := &""
+	var gone := false
+	var ack := 0
+	var snapshot := {}
+	var clock := 0.0
+	var _asked := 0
+
+	func _init(host: LoopTransport) -> void:
+		line = LoopTransport.pair(host)
+		line.left.connect(func(_peer: int) -> void: gone = true)
+		line.received.connect(_hear)
+
+	func say(message: Array, lane := Transport.SURE) -> void:
+		line.send(0, NetPack.pack(message), lane)
+
+	func hello(code: String, title := "Ada", version := "") -> void:
+		say([NetSession.HELLO, version if version else NetSession.current._version, code, title])
+
+	func pose(at: Vector3) -> void:
+		clock += 0.05
+		say([NetSession.POSE, clock, false, PackedFloat32Array([at.x, at.y, at.z, 0, 0])])
+
+	func seat(at: Vector3, yaw: float, fork: float) -> void:
+		clock += 0.05
+		say([NetSession.POSE, clock, true, PackedFloat32Array([at.x, at.z, yaw, 0, 0, fork, 0, 0])])
+
+	func wish(what: StringName, args: Array) -> void:
+		_asked += 1
+		say([NetSession.WISH, _asked, what, args])
+
+	func is_answered() -> bool:
+		return ack >= _asked
+
+	func _hear(_peer: int, data: PackedByteArray, _lane: int) -> void:
+		var message: Array = NetPack.unpack(data)[1]
+		heard.append(message)
+		match message[0]:
+			NetSession.NO:
+				refused = message[1]
+			NetSession.WELCOME:
+				number = message[1]
+				snapshot = message[2]
+				say([NetSession.READY])
+			NetSession.WORLD:
+				ack = message[1]
+				var news: Dictionary = NetPack.unpack(message[2])[1] if message[2] else {}
+				for kind: StringName in news:
+					truth.get_or_add(kind, {}).merge(news[kind], true)
+
+	func id_of(kind: StringName, fits: Callable) -> int:
+		for id: int in truth[kind]:
+			if truth[kind][id] is Array and fits.call(truth[kind][id]):
+				return id
+		return 0
+
+
+func _open(delay := 0.0, loss := 0.0) -> void:
+	_game = add_scene("res://scenes/main.tscn")
+	_game.player.capture_mouse = false
+	_line = LoopTransport.new()
+	_line.delay = delay
+	_line.jitter = delay * 0.5
+	_line.loss = loss
+	_host = NetSession.open(get_tree(), "Host", _line)
+	_host.attach(_game)
+	await physics_frames(3)
+
+
+func _join(title := "Ada") -> Guest:
+	var guest := Guest.new(_line)
+	guest.hello(_host.code, title)
+	await _until(guest, func() -> bool: return not guest.truth.is_empty() or guest.refused != &"")
+	return guest
+
+
+## Lässt die Leitung laufen, bis es so weit ist, höchstens 5 Sekunden Spielzeit.
+func _until(guest: Guest, done: Callable) -> bool:
+	for i in 300:
+		guest.line.poll()
+		if done.call():
+			return true
+		await get_tree().physics_frame
+	return false
+
+
+func _ask(guest: Guest, what: StringName, args: Array) -> void:
+	guest.wish(what, args)
+	check(await _until(guest, guest.is_answered), "Keine Antwort auf %s" % what)
+
+
+func clean_up() -> void:
+	if NetSession.current:
+		NetSession.current.close()
+	NetSession.notice = ""
+	await super()
+
+
+# --- Bausteine ------------------------------------------------------------------------------------
+
+
+func test_net_values_survive_the_wire() -> void:
+	var value := {&"a": [1, -1, 0, 127, 128, -70000, 1 << 62, -(1 << 62)], "b": Vector3(1, 2, 3), 3: [true, false, null, 0.1, 0.5, INF],
+			&"c": Transform3D(Basis(Vector3.UP, 1.0), Vector3(4, 5, 6)), "d": PackedByteArray([1, 2]), "e": Vector2(1, 2),
+			"f": PackedFloat32Array([1.5]), "g": PackedInt32Array([-5]), "h": "Grüße €🙂", "i": {}, "j": [], "k": Color.RED, "l": Vector2i(-3, 4)}
+	var back := NetPack.unpack(NetPack.pack(value))
+	check(back[0] and back[1] == value, "Kommt anders an: %s" % [back[1]])
+	check(back[1][&"a"][0] is int and back[1].keys()[0] is StringName, "Typen gehen verloren")
+
+
+func test_net_broken_bytes_are_refused_quietly() -> void:
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 7
+	var good := NetPack.pack([1, "abc", {&"x": [Vector3.ONE, 2.5]}, PackedFloat32Array([1, 2])])
+	for i in good.size():
+		check(not NetPack.unpack(good.slice(0, i))[0], "Abgeschnitten nach %d Bytes gilt noch" % i)
+	for i in 3000:
+		var junk := PackedByteArray()
+		if i % 2:
+			junk = good.duplicate()
+			junk[dice.randi() % junk.size()] = dice.randi() & 255
+		else:
+			for k in dice.randi_range(0, 40):
+				junk.append(dice.randi() & 255)
+		NetPack.unpack(junk)
+	# Eine Liste mit einer Milliarde Einträgen und eine, die endlos verschachtelt ist.
+	check(not NetPack.unpack(PackedByteArray([NetPack.LIST, 255, 255, 255, 127]))[0], "Erfundene Länge")
+	var deep := PackedByteArray()
+	for i in 100:
+		deep.append_array([NetPack.LIST, 1])
+	check(not NetPack.unpack(deep)[0], "Zu tief verschachtelt")
+	check(not NetPack.fits([NAN], [TYPE_FLOAT]) and not NetPack.fits([1], [TYPE_FLOAT]) and NetPack.fits([1.0], [TYPE_FLOAT]), "Prüfung der Typen")
+
+
+func test_net_motion_is_smooth_despite_jitter() -> void:
+	var buffer := MotionBuffer.new([1])
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 3
+	var mail := []
+	# 2 m/s geradeaus, 20 Pakete je Sekunde, 60 bis 100 ms unterwegs, jedes zehnte fehlt.
+	for i in 100:
+		if dice.randf() > 0.1:
+			mail.append([i * 0.05 + 0.06 + dice.randf() * 0.04, i * 0.05])
+	var last := NAN
+	var worst := 0.0
+	for frame in 300:
+		var now := frame / 60.0
+		while mail and mail[0][0] <= now:
+			var sent: float = mail.pop_front()[1]
+			buffer.push(sent, PackedFloat32Array([sent * 2.0, 0.0]), now)
+		if buffer.is_empty() or now < 0.5:
+			continue
+		var at := buffer.sample(now)[0]
+		if not is_nan(last):
+			worst = maxf(worst, absf(at - last - 2.0 / 60.0))
+		last = at
+	check(worst < 0.025, "Ruckt um bis zu %.3f m" % worst)
+	buffer.jump(PackedFloat32Array([0, 3.1]))
+	buffer.push(10.0, PackedFloat32Array([0, 3.1]), 10.0)
+	buffer.push(10.1, PackedFloat32Array([0, -3.1]), 10.1)
+	check(absf(absf(buffer.sample(10.15)[1]) - PI) < 0.05, "Dreht sich außen herum: %s" % buffer.sample(10.15)[1])
+
+
+func test_net_codes_and_names() -> void:
+	var codes := {}
+	for i in 200:
+		var code := NetSession.new_code()
+		check(NetSession.is_code(code), "Kein Code: %s" % code)
+		codes[code] = true
+	check(codes.size() > 195, "Codes wiederholen sich")
+	check(not NetSession.is_code("12345") and not NetSession.is_code("12a456") and not NetSession.is_code("1234567"), "Falscher Code gilt")
+	check(NetSession.clean_name("  A\nb\u0007  ") == "Ab" and NetSession.clean_name("x".repeat(99)).length() == NetRules.NAME_LENGTH, "Name bleibt schmutzig")
+	check(NetSession.clean_name(" ") != "", "Leerer Name")
+
+
+func test_net_lan_search_finds_only_the_right_code() -> void:
+	var host := LanFinder.new()
+	host.local = true
+	host.announce("123456", null, 4711, func() -> int: return 2)
+	var results := []
+	for code: String in ["123456", "654321"]:
+		var seeker := LanFinder.new()
+		seeker.local = true
+		seeker.found.connect(func(address: String, port: int) -> void: results.append([code, address, port]))
+		seeker.seek(code, null)
+		for i in 40:
+			seeker.poll(0.05)
+			host.poll(0.05)
+			OS.delay_msec(1)
+		seeker.stop()
+	host.stop()
+	check(results == [["123456", "127.0.0.1", 4711]], "Gefunden: %s" % [results])
+
+
+## Vermittlung, Gastgeber und Gast auf diesem Rechner: Der Code führt zum richtigen Anschluss.
+func test_net_matchmaker_brings_two_together() -> void:
+	var maker := Matchmaker.new()
+	check(maker.open(0, true), "Kein Anschluss")
+	var host_line := EnetTransport.new()
+	var port := host_line.host(0, 3, true)
+	var host := NetFinder.new("127.0.0.1", maker.port)
+	var codes := []
+	host.named.connect(func(code: String) -> void: codes.append(code))
+	host.announce("", host_line, port, Callable())
+	var run := func(finders: Array, rounds: int) -> void:
+		for i in rounds:
+			for finder: Finder in finders:
+				finder.poll(0.05)
+			maker.poll(0.05)
+			OS.delay_msec(1)
+	run.call([host], 20)
+	check(codes.size() == 1 and NetSession.is_code(codes[0]), "Code: %s" % [codes])
+	if codes.is_empty():
+		return
+	var guest_line := EnetTransport.new()
+	var guest := NetFinder.new("127.0.0.1", maker.port)
+	var results := []
+	guest.found.connect(func(address: String, at: int) -> void: results.append([address, at]))
+	guest.seek(codes[0], guest_line)
+	run.call([host, guest], 40)
+	check(results == [["127.0.0.1", port]], "Gefunden: %s, erwartet %d" % [results, port])
+	# Und die Leitung kommt über genau diese Anschlüsse zustande.
+	var joined := []
+	host_line.joined.connect(func(peer: int) -> void: joined.append(peer))
+	guest_line.join("127.0.0.1", port)
+	for i in 200:
+		host_line.poll()
+		guest_line.poll()
+		OS.delay_msec(1)
+	check(joined.size() == 1, "Keine Leitung: %s" % [joined])
+	# Meldet sich der Gastgeber nicht mehr, verfällt der Code.
+	host.stop()
+	maker.poll(NetRules.CODE_LIFE + 1.0)
+	check(maker._codes.is_empty() and maker._hosts.is_empty() and maker._knocks.is_empty(), "Vermittlung vergisst nicht")
+	guest.stop()
+	host_line.close()
+	guest_line.close()
+	maker.close()
+
+
+func test_net_matchmaker_stops_guessing_and_garbage() -> void:
+	var maker := Matchmaker.new()
+	maker.open(0, true)
+	var mark := PackedByteArray()
+	mark.resize(NetRules.MARK_LENGTH)
+	maker._hear([Matchmaker.HOST, mark, NetRules.PROTOCOL], "127.0.0.1", 9)
+	maker._hear([Matchmaker.KNOCK, mark], "127.0.0.1", 9)
+	var code: String = maker._codes.keys()[0]
+	for i in NetRules.WRONG_CODES + 5:
+		maker._hear([Matchmaker.ASK, mark, "x%d" % i, NetRules.PROTOCOL], "127.0.0.2", 9)
+	check(maker._wrong["127.0.0.2"][0].size() == NetRules.WRONG_CODES, "Rateversuche: %s" % [maker._wrong])
+	for i in 20:
+		var other := mark.duplicate()
+		other[0] = i + 1
+		maker._hear([Matchmaker.HOST, other, NetRules.PROTOCOL], "127.0.0.1", 9)
+	check(maker._hosts.size() == NetRules.ROUNDS_PER_ADDRESS, "%d Runden von einer Adresse" % maker._hosts.size())
+	for junk: Array in [[Matchmaker.HOST], [Matchmaker.ASK, 1, 2, 3], [Matchmaker.HOST, mark, "x"], [77, mark], [Matchmaker.ASK, mark, code]]:
+		maker._hear(junk, "127.0.0.3", 9)
+	check(maker._codes.has(code), "Unfug wirft Runden hinaus")
+	maker.close()
+
+
+# --- Beitreten ------------------------------------------------------------------------------------
+
+
+func test_net_joining_shows_everyone_the_world() -> void:
+	await _open()
+	var ada := await _join()
+	check(ada.number > 0 and _host.people[ada.number] == "Ada", "Nicht dabei: %s" % [_host.people])
+	check(ada.truth[&"pallets"].size() == get_tree().get_nodes_in_group("pallets").size(), "Paletten fehlen")
+	check(ada.truth[&"vehicles"].size() == get_tree().get_nodes_in_group("vehicles").size(), "Fahrzeuge fehlen")
+	check(ada.truth[&"game"][&"money"] == _game.money, "Geld stimmt nicht")
+	check(ada.truth[&"people"][0][0] == "Host", "Der Host fehlt")
+	_game.money += 5
+	await _until(ada, func() -> bool: return ada.truth[&"game"][&"money"] == _game.money)
+	check(ada.truth[&"game"][&"money"] == _game.money, "Neues Geld kommt nicht an")
+	var twin := await _join()
+	check(_host.people[twin.number] == "Ada 2", "Zwei gleiche Namen: %s" % [_host.people])
+
+
+func test_net_wrong_code_version_and_full_round_are_refused() -> void:
+	await _open()
+	for case: Array in [["000000" if _host.code != "000000" else "111111", "", &"code"], [_host.code, "0 alt", &"version"]]:
+		var guest := Guest.new(_line)
+		guest.hello(case[0], "Eva", case[1])
+		await _until(guest, func() -> bool: return guest.gone)
+		check(guest.refused == case[2] and guest.gone, "%s statt %s" % [guest.refused, case[2]])
+	for i in NetRules.MAX_PLAYERS - 1:
+		await _join("Gast")
+	var late := await _join()
+	check(late.refused == &"voll" and _host.people.size() == NetRules.MAX_PLAYERS, "Einer zu viel: %s" % late.refused)
+
+
+func test_net_guessing_codes_is_limited() -> void:
+	await _open()
+	var guest := Guest.new(_line)
+	await physics_frames(2)
+	# Alle über dieselbe Adresse, auch über mehrere Leitungen hinweg.
+	_host._wrong[_line.origin(1)] = [NetRules.WRONG_CODES, 60.0]
+	guest.hello(_host.code)
+	await _until(guest, func() -> bool: return guest.gone)
+	check(guest.refused == &"code", "Nach zu vielen Versuchen kommt man trotzdem hinein")
+
+
+# --- Handgriffe -----------------------------------------------------------------------------------
+
+
+## Eine Palette im Fach und ein Platz davor.
+func _stocked() -> Pallet:
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.rack and pallet.crates.size() >= 8 and pallet.global_position.y < 0.5:
+			return pallet
+	return null
+
+
+func _stand_at(guest: Guest, at: Vector3) -> void:
+	var person: RemotePlayer = (_host.world as HostWorld).people[guest.number]
+	person.claimed = Vector3(at.x, 0, at.z)
+	guest.pose(Vector3(at.x, 0, at.z))
+	await _until(guest, func() -> bool: return person.has_meta(&"pose"))
+
+
+func test_net_two_hands_on_the_same_crate() -> void:
+	await _open()
+	var ada := await _join("Ada")
+	var bob := await _join("Bob")
+	var pallet := _stocked()
+	var id: int = pallet.get_meta(&"net")
+	var good: StringName = pallet.crates.back()
+	pallet.crates.resize(1)
+	good = pallet.crates[0]
+	pallet._refresh()
+	await _stand_at(ada, pallet.global_position)
+	await _stand_at(bob, pallet.global_position)
+	ada.wish(&"take", [id, 1, good])
+	bob.wish(&"take", [id, 1, good])
+	for guest: Guest in [ada, bob]:
+		await _until(guest, guest.is_answered)
+	var world := _host.world as HostWorld
+	var held: int = world.people[ada.number].carried.size() + world.people[bob.number].carried.size()
+	check(held == 1 and pallet.crates.is_empty(), "%d Kisten aus einer" % held)
+	check(ada.truth[&"people"][ada.number][1].size() + bob.truth[&"people"][bob.number][1].size() == 1, "Die Gäste sehen es anders")
+
+
+func test_net_host_checks_reach_and_amount() -> void:
+	await _open()
+	var ada := await _join()
+	var pallet := _stocked()
+	var id: int = pallet.get_meta(&"net")
+	var before := pallet.crates.size()
+	var good: StringName = pallet.crates.back()
+	var person: RemotePlayer = (_host.world as HostWorld).people[ada.number]
+	await _stand_at(ada, pallet.global_position + Vector3(12, 0, 0))
+	await _ask(ada, &"take", [id, 1, good])
+	check(person.carried.is_empty(), "Greift über zwölf Meter")
+	await _stand_at(ada, pallet.global_position)
+	for count: int in [0, -3, 999]:
+		await _ask(ada, &"take", [id, count, good])
+	await _ask(ada, &"take", [id, 1, &"gibt es nicht"])
+	await _ask(ada, &"take", [987654, 1, good])
+	await _ask(ada, &"put", [id, 1, good])
+	await _ask(ada, &"lower", [0, 0])
+	await _ask(ada, &"fork", [id])
+	check(person.carried.is_empty() and pallet.crates.size() == before, "Unmögliches ging: %s" % [person.carried])
+	await _ask(ada, &"take", [id, 1, good])
+	check(person.carried == [good] and pallet.crates.size() == before - 1, "Erlaubtes geht nicht")
+	check(_host.people.has(ada.number), "Wegen Wünschen hinausgeworfen, die nur nicht gingen")
+
+
+func test_net_nobody_runs_faster_than_allowed() -> void:
+	await _open()
+	var ada := await _join()
+	var person: RemotePlayer = (_host.world as HostWorld).people[ada.number]
+	var start := person.claimed
+	ada.pose(start + Vector3(0, 0, 30))
+	await _until(ada, func() -> bool: return ada.heard.any(func(message: Array) -> bool: return message[0] == NetSession.PLACE))
+	check(person.claimed == start, "Gesprungen nach %s" % person.claimed)
+	check(ada.heard.any(func(message: Array) -> bool: return message[0] == NetSession.PLACE), "Wird nicht zurückgestellt")
+
+
+func test_net_a_vehicle_has_one_driver() -> void:
+	await _open()
+	var ada := await _join("Ada")
+	var bob := await _join("Bob")
+	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0]
+	var id: int = jack.get_meta(&"net")
+	for guest: Guest in [ada, bob]:
+		await _stand_at(guest, jack.global_position + Vector3(1, 0, 0))
+		await _ask(guest, &"enter", [id])
+	check((jack.driver as RemotePlayer).shown_name == "Ada", "Am Steuer: %s" % jack.driver)
+	check((_host.world as HostWorld).people[bob.number].vehicle == null, "Zwei am Steuer")
+	check(not _game.player._usable(jack), "Der Host kann in ein besetztes Fahrzeug steigen")
+	# Ada verschwindet, während sie fährt: Es ist wieder frei.
+	ada.line.close()
+	await _until(bob, func() -> bool: return jack.driver == null)
+	check(jack.driver == null and _game.player._usable(jack), "Bleibt besetzt")
+	await _until(bob, func() -> bool: return bob.truth[&"vehicles"][id][2] == -1)
+	check(bob.truth[&"vehicles"][id][2] == -1 and bob.truth[&"people"][ada.number] == null, "Bob sieht Ada noch")
+
+
+func test_net_leaving_sets_everything_free() -> void:
+	await _open()
+	var ada := await _join()
+	var pallet := _stocked()
+	await _stand_at(ada, pallet.global_position)
+	var good: StringName = pallet.crates.back()
+	await _ask(ada, &"take", [pallet.get_meta(&"net"), 1, good])
+	var crates := func() -> int:
+		return get_tree().get_nodes_in_group("lying").size() + get_tree().get_nodes_in_group("pallets").reduce(
+				func(sum: int, each: Pallet) -> int: return sum + each.crates.size(), 0)
+	var before: int = crates.call()
+	ada.line.close()
+	await physics_frames(5)
+	check(crates.call() == before + 1, "Die Kiste des Gegangenen ist weg")
+	check(_host.people.size() == 1 and get_tree().get_nodes_in_group("player").size() == 1, "Seine Figur steht noch da")
+
+
+## Ein Gast packt, fährt und verlädt einen ganzen Auftrag, über eine schlechte Leitung.
+func test_net_a_guest_ships_an_order_over_a_bad_line() -> void:
+	await _open(0.09, 0.1)
+	var ada := await _join()
+	var world := _host.world as HostWorld
+	var person: RemotePlayer = world.people[ada.number]
+	var pallet := _stocked()
+	var good: StringName = pallet.crates.back()
+	_game.orders.resize(1)
+	_game.orders[0].lines = {good: 2}
+	_game.orders[0].quirks.clear()
+	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0]
+	var jack_id: int = jack.get_meta(&"net")
+	await _stand_at(ada, jack.global_position + Vector3(1, 0, 0))
+	await _ask(ada, &"enter", [jack_id])
+	# An den Stapel der leeren Paletten.
+	jack.global_position = Hall.EMPTY_STACK - Vector3(0, 0, jack.load_z)
+	person.enter(jack)
+	person.claimed = jack.global_position
+	world._guests[ada.number].way = 5.0
+	ada.seat(jack.global_position, 0.0, 0.0)
+	await _ask(ada, &"fork", [0])
+	check(jack.load_pallet != null, "Keine leere Palette aufgenommen")
+	await _ask(ada, &"leave", [jack.global_position + Vector3(-1.05, 0, 0)])
+	await _stand_at(ada, pallet.global_position)
+	await _ask(ada, &"take", [pallet.get_meta(&"net"), 2, good])
+	check(person.carried.size() == 2, "Trägt %s" % [person.carried])
+	await _stand_at(ada, jack.global_position + Vector3(1, 0, 0))
+	await _ask(ada, &"put", [jack.load_pallet.get_meta(&"net"), 2, good])
+	check(jack.load_pallet.crates == [good, good], "Auf der Palette: %s" % [jack.load_pallet.crates])
+	await _ask(ada, &"enter", [jack_id])
+	var lane := Hall.outbound_lane(_game.orders[0].lane).get_center()
+	jack.global_position = Vector3(lane.x, 0, lane.y) - Vector3(0, 0, jack.load_z)
+	person.enter(jack)
+	person.claimed = jack.global_position
+	ada.seat(jack.global_position, 0.0, 0.0)
+	var money := _game.money
+	await _ask(ada, &"lower", [0, 0])
+	check(_game.progress.stat(&"shipped") == 1 and _game.money > money, "Nicht bezahlt")
+	await _until(ada, func() -> bool: return ada.truth[&"game"][&"money"] == _game.money)
+	check(ada.truth[&"game"][&"money"] == _game.money, "Der Gast sieht den Lohn nicht")
+	check(ada.heard.any(func(message: Array) -> bool: return message[0] == NetSession.EVENT and message[1] == &"paid"), "Keine Meldung vom Lohn")
+
+
+# --- Unfug ----------------------------------------------------------------------------------------
+
+
+func test_net_garbage_ends_the_line_but_not_the_game() -> void:
+	await _open()
+	var ada := await _join("Ada")
+	var eve := await _join("Eve")
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 11
+	var shapes := [[], [99], ["x"], [NetSession.POSE], [NetSession.POSE, 1.0, false, PackedFloat32Array([NAN, 0, 0, 0, 0])], [NetSession.POSE, 1.0, true, PackedFloat32Array()],
+			[NetSession.WISH, 1], [NetSession.WISH, 1, &"take", [1]], [NetSession.WISH, 1, &"kaputt", []], [NetSession.WISH, 1, &"drop", [Transform3D(), Vector3(INF, 0, 0)]],
+			[NetSession.WELCOME, 1, {}], [NetSession.WORLD, 1, PackedByteArray()], [NetSession.HELLO, "", "", ""]]
+	for i in 40:
+		eve.say(shapes[i % shapes.size()])
+		var junk := PackedByteArray()
+		for k in dice.randi_range(1, 60):
+			junk.append(dice.randi() & 255)
+		eve.line.send(0, junk)
+	eve.line.send(0, NetPack.pack([NetSession.WISH, 1, &"take", ["x".repeat(2000)]]))
+	await _until(eve, func() -> bool: return eve.gone)
+	await physics_frames(3)
+	check(eve.gone and not _host.people.has(eve.number), "Darf ewig Unfug schicken")
+	check(_host.people.has(ada.number), "Ada ist mit hinausgeflogen")
+	_game.money += 1
+	check(await _until(ada, func() -> bool: return ada.truth[&"game"][&"money"] == _game.money), "Danach geht nichts mehr")
+
+
+func test_net_flooding_ends_the_line() -> void:
+	await _open()
+	var eve := await _join("Eve")
+	for i in 400:
+		eve.pose(Vector3.ZERO)
+	await _until(eve, func() -> bool: return eve.gone)
+	check(eve.gone, "Überschüttet den Host ungestraft")
+
+
+func test_net_closing_tells_the_guests_and_keeps_the_hall() -> void:
+	await _open()
+	var ada := await _join()
+	var pallets := get_tree().get_nodes_in_group("pallets").size()
+	_host.close()
+	await _until(ada, func() -> bool: return ada.gone)
+	check(ada.refused == &"ende" and ada.gone, "Kein Abschied: %s" % ada.refused)
+	check(NetSession.current == null and get_tree().get_nodes_in_group("pallets").size() == pallets, "Das Lager des Hosts hat gelitten")

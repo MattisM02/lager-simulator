@@ -105,11 +105,17 @@ func open(from: Vector3) -> void:
 func _physics_process(delta: float) -> void:
 	if locked:
 		return
-	var player := get_tree().get_first_node_in_group("player") as Player
-	var here := to_local(player.global_position) if player else Vector3.INF
-	var away := Vector2(maxf(absf(here.x) - width / 2, 0.0), here.z).length() if absf(here.y) < 1.0 else INF
-	if player and player.vehicle:
-		away = INF
+	# Im Mehrspieler sind es mehrere: Es zählt, wer am nächsten steht.
+	var player: Player = null
+	var here := Vector3.INF
+	var away := INF
+	for each: Player in get_tree().get_nodes_in_group("player"):
+		var at := to_local(each.global_position)
+		var gap := Vector2(maxf(absf(at.x) - width / 2, 0.0), at.z).length() if absf(at.y) < 1.0 and not each.vehicle else INF
+		if player == null or gap < away:
+			player = each
+			here = at
+			away = gap
 	if is_open():
 		if away > FAR:
 			_wanted = 0.0

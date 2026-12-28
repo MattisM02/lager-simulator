@@ -266,6 +266,8 @@ func _ready() -> void:
 	add_child(fittings)
 	add_child(Conveyor.new(self))
 	add_child(WindowView.new(self))
+	if NetSession.current:
+		NetSession.current.attach(self)
 	# Einmal unter dem Boden: So sind Staub und Regalteile übersetzt, bevor man sie braucht.
 	Rack.steps()
 	Pallet.warm_up()
@@ -314,6 +316,10 @@ func _enter_tree() -> void:
 		_saved = read_save()
 		loaded = not _saved.is_empty()
 		Settings.open()
+	elif NetSession.is_guest():
+		_saved = NetSession.current.snapshot
+		loaded = true
+		Settings.open()
 	Store.counters.clear()
 	Hall.express = _saved.get("progress", {}).get("owned", {}).get("tor", 0) > 0
 	Site.current = _saved.get("progress", {}).get("site", 0)
@@ -339,10 +345,13 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	if day.is_working():
+	# Im Mehrspieler rechnet nur der Gastgeber.
+	var guest := NetSession.is_guest()
+	if day.is_working() and not guest:
 		_run_shift(delta)
 	report.tick(delta, maxi(progress.count(&"personal") - Report.packing(self), 0))
-	_run_wing(delta)
+	if not guest:
+		_run_wing(delta)
 	grip_left = maxf(grip_left - delta, 0.0)
 	if grip_left == 0.0:
 		grips = 0
@@ -394,8 +403,9 @@ func _process(delta: float) -> void:
 	_clock += delta
 	if DisplayServer.get_name() != "headless" and get_window().has_focus():
 		watch_speed(delta, _own_work())
-	progress.check_goal()
-	progress.check_milestones()
+	if not guest:
+		progress.check_goal()
+		progress.check_milestones()
 	if player.vehicle != _seat:
 		# Die Prämie an den Paletten hängt davon ab, womit man sie holt.
 		_seat = player.vehicle
@@ -467,7 +477,7 @@ func pause_note() -> Dictionary:
 
 ## Nur das laufende Spiel hat einen Spielstand, nicht Tests und Werkzeuge, die die Szene einbauen.
 func _keeps_save() -> bool:
-	return get_tree().current_scene == self
+	return get_tree().current_scene == self and not NetSession.is_guest()
 
 
 func environment() -> Environment:
@@ -631,6 +641,8 @@ func _tune(vehicle: Vehicle) -> void:
 
 
 func pay(amount: int) -> bool:
+	if NetSession.refuses():
+		return false
 	if money < amount:
 		message.emit("Zu teuer")
 		return false
@@ -680,6 +692,8 @@ func open_delivery(good: StringName) -> Dictionary:
 
 ## Nimmt sie zurück und zahlt den vollen Preis aus.
 func take_back(good: StringName) -> bool:
+	if NetSession.refuses():
+		return false
 	var delivery := open_delivery(good)
 	if delivery.is_empty():
 		return false
@@ -1187,7 +1201,7 @@ func call_hint() -> String:
 
 
 func can_call() -> bool:
-	return progress.stat(&"shipped") >= CALL_AFTER and call_left <= 0.0 and orders.size() <= progress.max_orders()
+	return not NetSession.is_guest() and progress.stat(&"shipped") >= CALL_AFTER and call_left <= 0.0 and orders.size() <= progress.max_orders()
 
 
 ## Ein Stammkunde bestellt sofort und zahlt mehr. Er nimmt möglichst nur, was auf Lager ist,
@@ -1379,6 +1393,8 @@ func free_inbound_slots() -> Array[int]:
 ## Kleine Prämien für eigene Arbeit, unabhängig vom Auftrag.
 func _tip(base: float) -> int:
 	var amount := tip_amount(base)
+	if NetSession.is_guest():
+		return amount
 	money += amount
 	report.note(amount)
 	progress.earn(amount)
@@ -1509,6 +1525,8 @@ func _on_pallet_dropped(pallet: Pallet) -> void:
 	if pallet.rack == null:
 		Dust.puff(self, pallet.global_position, Vector2(1.25, 1.65), pallet.global_rotation.y, 0.4 + 0.4 * weight)
 	Pad.rumble(0.25 + 0.35 * weight, 0.1)
+	if NetSession.is_guest():
+		return
 	if pallet.rack and pallet.fresh:
 		_reward_storing(pallet)
 	var lane := lane_at(pallet.global_position)
@@ -1649,7 +1667,7 @@ func full_truck_bonus(lane: int) -> int:
 
 ## Prämie, sobald die letzte Palette in den Lkw rollt.
 func _pay_full_truck(lane: int) -> void:
-	if truck_at(lane).loads < Truck.CAPACITY:
+	if truck_at(lane).loads < Truck.CAPACITY or NetSession.is_guest():
 		return
 	var bonus := full_truck_bonus(lane)
 	var own := _lane_own[lane]
@@ -1814,10 +1832,11 @@ func is_spare(good: StringName) -> bool:
 
 
 ## Nach jedem Griff zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
-func _show_packed(pallet: Pallet) -> void:
+## who: wer die Kiste gestellt hat, sonst die eigene Figur.
+func _show_packed(pallet: Pallet, who: Player = null) -> void:
 	if pallet.begun < 0.0 and pallet.crates.size() <= Balance.GRIP_CRATES:
 		pallet.begun = _clock
-	var work := Guide.own_work(self)
+	var work := Guide.own_work(self, who)
 	if work.is_empty() or work.pallet != pallet:
 		return
 	var order: Order = work.order

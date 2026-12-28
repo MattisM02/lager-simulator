@@ -45,6 +45,8 @@ func _process(delta: float) -> void:
 	_time += delta
 	var planning := _game.player.rig.is_plan()
 	_show(planning)
+	if NetSession.is_guest():
+		return
 	# Von oben kann man nichts aufheben, also wartet die Uhr.
 	if planning or _game.warm_up or not _game.day.is_working():
 		return

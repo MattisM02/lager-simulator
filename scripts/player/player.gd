@@ -7,6 +7,8 @@ extends CharacterBody3D
 signal packed(pallet: Pallet)
 signal series_learned
 signal desk_used
+## Ein Handgriff ist getan, für den Mehrspieler (GuestWorld): was, und woran.
+signal did(what: StringName, args: Array)
 
 const WALK_SPEED := Balance.WALK_SPEED
 const ACCELERATION := 35.0
@@ -131,6 +133,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 	elif event.is_action_pressed("toggle_plan"):
+		if NetSession.refuses():
+			return
 		rig.toggle_plan()
 		_update_mouse()
 	elif event.is_action_pressed("toggle_view") and not in_menu:
@@ -282,6 +286,7 @@ func get_look_angles() -> Vector2:
 
 
 func enter(target: Vehicle) -> void:
+	did.emit(&"enter", [target])
 	vehicle = target
 	vehicle.driver = self
 	getting_off = false
@@ -301,6 +306,7 @@ func leave() -> void:
 		if not _is_free(spot) or offset not in usual and _wall_between(spot):
 			continue
 		var facing := vehicle.global_rotation.y + rig.yaw
+		did.emit(&"leave", [vehicle, spot])
 		vehicle.driver = null
 		vehicle.speed = 0.0
 		vehicle = null
@@ -378,6 +384,8 @@ func interact() -> void:
 	if day and day.use():
 		return
 	var upgrade := aimed_upgrade()
+	if (upgrade != &"" or at_desk() or helper_in_reach()) and NetSession.refuses():
+		return
 	if upgrade != &"":
 		upgrade_wall.buy(upgrade)
 		return
@@ -417,6 +425,7 @@ func _pick_up(thing: Node3D) -> void:
 	var from: Transform3D = thing.frame()
 	Noises.play(get_parent(), &"crate", from.origin, -5.0, 1.1)
 	var good: StringName = thing.take()
+	did.emit(&"pick", [thing])
 	if vehicle:
 		var pallet := vehicle.load_pallet
 		if pallet.add_crate(good):
@@ -441,7 +450,8 @@ func put_down() -> void:
 		# Vor der Wand oder einem Regal: genau dort, wo man selbst steht.
 		at.origin = Vector3(global_position.x, at.origin.y, global_position.z)
 	var facing := Basis(Vector3.UP, rig.yaw) * Vector3.FORWARD
-	LooseCrate.drop(get_parent(), carried.pop_back(), at, Vector3(velocity.x, 0, velocity.z) * 0.5 + facing * 0.5)
+	var push := Vector3(velocity.x, 0, velocity.z) * 0.5 + facing * 0.5
+	did.emit(&"drop", [LooseCrate.drop(get_parent(), carried.pop_back(), at, push), at, push])
 	Noises.play(get_parent(), &"crate", at.origin, -6.0, 0.8)
 	_grab = 1.0
 	_show_carried()
@@ -518,6 +528,7 @@ func _move_crate(pallet: Pallet, puts: bool) -> void:
 		for i in count:
 			from.append(_carry_nodes[-1 - i].global_transform)
 		if pallet.add_crates(carried[-1], count):
+			did.emit(&"put", [pallet, count, carried[-1]])
 			carried.resize(carried.size() - count)
 			pallet.fly_in(from)
 			_put_from = from[0].origin
@@ -530,6 +541,7 @@ func _move_crate(pallet: Pallet, puts: bool) -> void:
 		for i in count:
 			_grab_from.append(pallet.top_place())
 			carried.append(pallet.take_crate())
+		did.emit(&"take", [pallet, count, carried[-1]])
 	_show_carried()
 
 
@@ -783,9 +795,10 @@ func find_target() -> Node3D:
 
 func _usable(node: Object) -> bool:
 	if node is Vehicle:
-		return carried.is_empty()
+		# Am Steuer sitzt immer nur eine Person.
+		return carried.is_empty() and (node as Vehicle).driver == null and not (node is Scrubber and NetSession.is_guest())
 	if node is Shards:
-		return true
+		return not NetSession.is_guest()
 	if node is Pallet:
 		var pallet := node as Pallet
 		return _should_put(pallet) or (not pallet.crates.is_empty() and carried.size() < max_carried)

@@ -14,19 +14,21 @@ static var _aimed := Vector3.INF
 
 
 ## Der Auftrag, den man gerade selbst packt: {order, have, pallet} oder leer. Kisten in der Hand zählen mit.
-static func own_work(game: Game) -> Dictionary:
-	var carrier := _carrier(game.player)
+## who: für wen, sonst für die eigene Figur.
+static func own_work(game: Game, who: Player = null) -> Dictionary:
+	who = who if who else game.player
+	var carrier := _carrier(who)
 	var open: Array[Order] = game.orders.filter(func(order: Order) -> bool: return order.helper < 0)
 	if carrier == null or open.is_empty():
 		return {}
 	var pallet := carrier.load_pallet
-	if pallet.crates.is_empty() and game.player.carried.is_empty():
+	if pallet.crates.is_empty() and who.carried.is_empty():
 		return {}
-	var order := Order.best_for(open, pallet, game.player.carried)
+	var order := Order.best_for(open, pallet, who.carried)
 	if is_stock(pallet, order):
 		return {}
 	var have := pallet.contents().duplicate()
-	for good in game.player.carried:
+	for good in who.carried:
 		have[good] = have.get(good, 0) + 1
 	return {"order": order, "have": have, "pallet": pallet}
 
@@ -73,7 +75,7 @@ static func next_step(game: Game) -> Dictionary:
 		if player.vehicle and player.vehicle.has_fork:
 			return _step("Leere Palette aufnehmen", Hall.EMPTY_STACK, 1.0, &"", &"palette")
 		var jack := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
-				func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and vehicle != player.vehicle))
+				func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and vehicle != player.vehicle and vehicle.driver == null))
 		return _step("BT holen", jack.global_position, 1.2, &"", &"bt") if jack else {}
 	var pallet := carrier.load_pallet
 	var order := Order.best_for(open, pallet, player.carried)
@@ -188,7 +190,7 @@ static func _store(game: Game) -> Dictionary:
 			return {}
 		return _step("Palette aufnehmen", pallet.global_position, 1.0, &"", &"palette")
 	var truck := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
-			func(vehicle: Vehicle) -> bool: return vehicle.has_fork and _free_place(vehicle) != Vector3.INF))
+			func(vehicle: Vehicle) -> bool: return vehicle.has_fork and vehicle.driver == null and _free_place(vehicle) != Vector3.INF))
 	return _step(Words.of("Einlagern: %s holen") % Words.inside((truck as Vehicle).title), truck.global_position, 1.2, &"", _sign_of(truck)) if truck else {}
 
 
@@ -237,7 +239,7 @@ static func _carrier(player: Player) -> Vehicle:
 	if player.vehicle:
 		return player.vehicle if player.vehicle.load_pallet else null
 	return _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
-			func(vehicle: Vehicle) -> bool: return vehicle.load_pallet != null)) as Vehicle
+			func(vehicle: Vehicle) -> bool: return vehicle.load_pallet != null and vehicle.driver == null)) as Vehicle
 
 
 static func _nearest(player: Player, nodes: Array) -> Node3D:

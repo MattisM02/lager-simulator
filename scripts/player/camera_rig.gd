@@ -57,6 +57,8 @@ var _held := 0.0
 var _backing := 0.0
 
 @onready var camera: Camera3D = $Camera
+## Gäste im Mehrspieler planen nicht: Die Kamera bleibt unten.
+var earthbound := false
 
 
 func is_plan() -> bool:
@@ -118,6 +120,8 @@ func wheel(steps: int) -> void:
 		if zoom_target < 0.01:
 			next = THIRD_NEAR
 		elif not is_plan() and next > THIRD_FAR:
+			if earthbound:
+				return
 			_enter_plan(PLAN_NEAR)
 			return
 	else:

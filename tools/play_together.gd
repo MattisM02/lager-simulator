@@ -1,0 +1,273 @@
+extends "res://tools/play_first_order.gd"
+## Zwei echte Spiele auf diesem Rechner spielen zusammen einen Auftrag: Beide Bots richten sich nur nach ihren Anzeigen.
+##   godot --headless --path . -s res://tools/play_together.gd -- paar <Ordner> [verzug=80] [verlust=5] [kurz] [bild]
+## verzug in Millisekunden je Richtung, verlust in Prozent. „kurz“ probt nur Beitreten, Tragen, Fahren und Abbruch,
+## „bild“ öffnet zwei Fenster und legt Bilder ab. Endet mit 0, wenn alles klappte.
+## Jedes Spiel bekommt einen eigenen Ordner für Spielstand und Einstellungen; ohne den startet es nicht.
+
+const HOME := "mehrspieler_probe"
+
+var _net_folder := ""
+var _role := ""
+var _short := false
+var _pictures := false
+var _problems: PackedStringArray = []
+
+
+func _run() -> void:
+	await process_frame
+	var args := OS.get_cmdline_user_args()
+	_role = args[0]
+	_net_folder = args[1]
+	_short = "kurz" in args
+	_pictures = "bild" in args
+	_most = 0
+	for arg in args:
+		if arg.begins_with("verzug="):
+			EnetTransport.lag = int(arg.get_slice("=", 1)) / 1000.0
+		elif arg.begins_with("verlust="):
+			EnetTransport.loss = int(arg.get_slice("=", 1)) / 100.0
+	if _role == "paar":
+		await _start_both(args)
+		return
+	if HOME not in OS.get_user_data_dir():
+		printerr("Kein eigener Ordner: %s" % OS.get_user_data_dir())
+		quit(2)
+		return
+	NetSession.local = true
+	NetSession.name_path = ""
+	TitleMenu.skip = true
+	if _role == "host":
+		await _play_host()
+	else:
+		await _play_guest()
+	for problem in _problems:
+		print("FEHLER %s" % problem)
+	if current_scene is Game and is_instance_valid(_player) and not _short:
+		var where: Node3D = _player.vehicle if _player.vehicle else _player
+		print("steht bei %s, Ziel %s, Weg %s" % [where.global_position, _goal, _path])
+	print("FERTIG %s" % ("gut" if _problems.is_empty() else "schlecht"))
+	quit(0 if _problems.is_empty() else 1)
+
+
+func _start_both(args: PackedStringArray) -> void:
+	DirAccess.make_dir_recursive_absolute(_net_folder)
+	DirAccess.remove_absolute(_net_folder.path_join("code.txt"))
+	var pids := {}
+	for role: String in ["host", "gast"]:
+		var home := _net_folder.path_join(HOME).path_join(role)
+		DirAccess.make_dir_recursive_absolute(home)
+		for each: String in ["APPDATA", "XDG_DATA_HOME", "HOME"]:
+			OS.set_environment(each, home)
+		var call: PackedStringArray = ["--path", ProjectSettings.globalize_path("res://"), "--audio-driver", "Dummy",
+				"--log-file", _net_folder.path_join(role + ".log")]
+		call.append_array(["--screen", "1", "--resolution", "1280x720"] if _pictures else ["--headless"])
+		call.append_array(["-s", "res://tools/play_together.gd", "--", role])
+		call.append_array(args.slice(1))
+		pids[role] = OS.create_process(OS.get_executable_path(), call)
+	var bad := false
+	var limit := Time.get_ticks_msec() + (120000 if _short else 600000)
+	for role: String in pids:
+		while OS.is_process_running(pids[role]) and Time.get_ticks_msec() < limit:
+			OS.delay_msec(50)
+		if OS.is_process_running(pids[role]):
+			OS.kill(pids[role])
+			print("%s: hängt" % role)
+			bad = true
+		elif OS.get_process_exit_code(pids[role]) != 0:
+			bad = true
+		print("--- %s" % role)
+		print(FileAccess.get_file_as_string(_net_folder.path_join(role + ".log")))
+	print("PAAR %s" % ("schlecht" if bad else "gut"))
+	quit(1 if bad else 0)
+
+
+func _expect(fine: bool, text: String) -> void:
+	print("%s %s" % ["ok  " if fine else "ROT ", text])
+	if not fine:
+		_problems.append(text)
+
+
+func _wait_for(done: Callable, seconds := 30.0) -> bool:
+	var until := Time.get_ticks_msec() + seconds * 1000.0
+	while Time.get_ticks_msec() < until:
+		if done.call():
+			return true
+		await physics_frame
+	return false
+
+
+func _take_over() -> void:
+	# Der Bot liest deutsche Hinweise.
+	TranslationServer.set_locale("de")
+	_game = current_scene
+	_player = _game.player
+	_player.capture_mouse = false
+	_hud = _game.get_node("Hud")
+
+
+func _snap(title: String) -> void:
+	if _pictures:
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(_net_folder.path_join("%s_%s.png" % [_role, title]))
+
+
+func _play_host() -> void:
+	change_scene_to_file(NetSession.MAIN)
+	await _wait_for(func() -> bool: return current_scene is Game and current_scene.is_node_ready() and not current_scene.curtained, 60)
+	_take_over()
+	_game.day.changed = true
+	_player.dress(true)
+	_game.day._stamp()
+	_game.day._put(Vector3(7.5, 0, 9.5), 0.0)
+	_game.orders.resize(1)
+	_game.orders[0].lines = {&"aepfel": 6, &"zitronen": 6}
+	_game.orders[0].quirks.clear()
+	_game.orders[0].lane = 1
+	_game._order_timer = 100000.0
+	_game.crew._grid.scan(_game.hall.floor_rect())
+	var session := NetSession.open(self, "Bo")
+	session.attach(_game)
+	var file := FileAccess.open(_net_folder.path_join("code.txt"), FileAccess.WRITE)
+	file.store_string(session.code)
+	file.close()
+	_expect(await _wait_for(func() -> bool: return session.people.size() == 2, 40), "Gast ist da")
+	var world := session.world as HostWorld
+	var guest: RemotePlayer = world.people[world.people.keys()[0]]
+	_expect(await _wait_for(func() -> bool: return guest.has_meta(&"pose"), 40), "Gast bewegt sich")
+	if _short:
+		_expect(await _wait_for(func() -> bool: return guest.carried.size() > 0), "Gast trägt eine Kiste")
+		_expect(await _wait_for(func() -> bool: return guest.vehicle != null), "Gast sitzt am Steuer")
+		var jack := guest.vehicle
+		var from := jack.global_position if jack else Vector3.ZERO
+		_expect(await _wait_for(func() -> bool: return jack and jack.global_position.distance_to(from) > 1.0), "Fahrzeug des Gasts fährt auch hier")
+		# Der Gast stürzt mitten in der Fahrt ab.
+		_expect(await _wait_for(func() -> bool: return session.people.size() == 1, 15), "Abbruch bemerkt")
+		_expect(jack and jack.driver == null and root.find_children("Mitspieler*", "", true, false).filter(func(node: Node) -> bool: return not node.is_queued_for_deletion()).is_empty(), "Fahrzeug frei, Figur weg")
+		_game.save_game()
+		_expect(FileAccess.file_exists(Game.SAVE_PATH), "Spielstand des Hosts geschrieben")
+		return
+	var began := Time.get_ticks_msec()
+	var walked := 0.0
+	var last := guest.global_position
+	while Time.get_ticks_msec() - began < 360000 and _game.progress.stat(&"shipped") < 1:
+		_frame += 1
+		_play()
+		await _note()
+		walked += guest.global_position.distance_to(last)
+		last = guest.global_position
+		if _frame % 600 == 0:
+			await _snap("%02d" % (_frame / 600))
+		await physics_frame
+	_release()
+	_expect(_game.progress.stat(&"shipped") == 1, "Auftrag zusammen verladen nach %d s, Konto %d" % [(Time.get_ticks_msec() - began) / 1000, _game.money])
+	_expect(walked > 5.0, "Gast war unterwegs: %.0f m" % walked)
+	_expect(not guest.has_meta(&"packed") or guest.get_meta(&"packed") > 0, "Gast hat mitgepackt")
+	var seconds := (Time.get_ticks_msec() - began) / 1000.0
+	print("Leitung: %.1f kB/s hinaus, %.1f kB/s herein, Laufzeit %.0f ms" % [session.transport.sent / seconds / 1000.0, session.transport.got / seconds / 1000.0, session.transport.ping(1) * 1000.0])
+	await create_timer(2.0).timeout
+	print("STAND %s" % _state())
+	var out := FileAccess.open(_net_folder.path_join("stand.txt"), FileAccess.WRITE)
+	out.store_string(_state())
+	out.close()
+	await create_timer(3.0).timeout
+	session.leave()
+	await create_timer(1.0).timeout
+
+
+func _play_guest() -> void:
+	var path := _net_folder.path_join("code.txt")
+	await _wait_for(func() -> bool: return FileAccess.file_exists(path) and FileAccess.get_file_as_string(path).length() == 6, 60)
+	var session := NetSession.join(self, FileAccess.get_file_as_string(path), "Ada")
+	session.failed.connect(func(text: String) -> void: print("Gescheitert: %s" % text))
+	_expect(await _wait_for(func() -> bool: return is_instance_valid(session) and session.stage == NetSession.Stage.PLAY and current_scene is Game and not (current_scene as Game).curtained, 60), "Beigetreten")
+	if _problems:
+		return
+	_take_over()
+	_expect(await _wait_for(func() -> bool: return (session.world as GuestWorld)._started), "Welt ist da")
+	_expect(not _game._keeps_save(), "Gast schreibt keinen Spielstand")
+	_game.crew._grid.scan(_game.hall.floor_rect())
+	if _short:
+		await _short_guest()
+		return
+	var began := Time.get_ticks_msec()
+	var most := 0
+	while Time.get_ticks_msec() - began < 370000 and is_instance_valid(session) and is_instance_valid(_game) and _game.progress.stat(&"shipped") < 1:
+		_frame += 1
+		_play()
+		await _note()
+		most = maxi(most, _player.carried.size())
+		if _frame % 600 == 0:
+			await _snap("%02d" % (_frame / 600))
+		await physics_frame
+	_release()
+	if not is_instance_valid(_game):
+		_expect(false, "Runde zu früh zu Ende: %s" % NetSession.notice)
+		return
+	_expect(_game.progress.stat(&"shipped") == 1, "Auftrag kommt auch hier als verladen an")
+	_expect(most > 0, "Hat Kisten getragen, bis zu %d" % most)
+	var file := _net_folder.path_join("stand.txt")
+	await _wait_for(func() -> bool: return FileAccess.file_exists(file))
+	await create_timer(0.3).timeout
+	print("STAND %s" % _state())
+	_expect(FileAccess.get_file_as_string(file) == _state(), "Beide Welten sind gleich")
+	_expect(await _wait_for(func() -> bool: return NetSession.current == null, 15), "Ende der Runde bemerkt")
+	_expect(NetSession.notice == NetSession.REASONS[&"ende"], "Meldung: %s" % NetSession.notice)
+	_expect(not FileAccess.file_exists(Game.SAVE_PATH), "Kein Spielstand beim Gast")
+	await create_timer(1.0).timeout
+
+
+## Kiste nehmen, ablegen, aufsteigen, losfahren und mitten in der Fahrt verschwinden.
+func _short_guest() -> void:
+	var pallet: Pallet = get_nodes_in_group("pallets").filter(func(each: Pallet) -> bool: return each.rack != null and each.crates.size() > 4 and each.global_position.y < 0.5).reduce(func(best: Pallet, each: Pallet) -> Pallet:
+			return each if each.global_position.distance_to(_player.global_position) < best.global_position.distance_to(_player.global_position) else best)
+	var id: int = pallet.get_meta(&"net")
+	print("Weg von %s zu %s" % [_player.global_position, pallet.global_position])
+	await _go_to(pallet.global_position)
+	print("Angekommen bei %s, %.1f Bilder/s" % [_player.global_position, Engine.get_frames_per_second()])
+	var before := pallet.crates.size()
+	_player._move_crate(pallet, false)
+	_expect(not _player.carried.is_empty(), "Kiste sofort in der Hand")
+	await create_timer(0.8).timeout
+	_expect(not _player.carried.is_empty() and pallet.crates.size() < before, "Kiste bleibt nach der Antwort des Hosts")
+	while not _player.carried.is_empty():
+		_player.put_down()
+	await create_timer(0.8).timeout
+	_expect(get_nodes_in_group("lying").size() > 0, "Kisten liegen am Boden")
+	var jack: Vehicle = get_nodes_in_group("vehicles").filter(func(each: Vehicle) -> bool: return each is PalletJack)[0]
+	await _go_to(jack.global_position + Vector3(1.0, 0, 0))
+	_player.enter(jack)
+	await create_timer(0.6).timeout
+	_expect(_player.vehicle == jack, "Sitzt auf dem BT")
+	_move(&"forward")
+	await create_timer(2.0).timeout
+	_expect(jack.speed > 0.5, "Fährt")
+	_expect(id > 0, "Palette hat eine Nummer")
+	print("FERTIG %s" % ("gut" if _problems.is_empty() else "schlecht"))
+	# Weg ohne Abschied, wie bei einem Absturz.
+	OS.kill(OS.get_process_id())
+
+
+## Auf dem Wegeplan hinüber, in erlaubtem Tempo, bis man danebensteht.
+func _go_to(at: Vector3) -> void:
+	_path = PackedVector3Array()
+	for i in 900:
+		_frame += 1
+		var here := _player.global_position
+		if Vector2(here.x - at.x, here.z - at.z).length() < 1.3:
+			return
+		var next := _next_point(at)
+		_player.global_position = here.move_toward(Vector3(next.x, here.y, next.z), 0.06)
+		await physics_frame
+
+
+## Woran sich vergleichen lässt, ob beide dasselbe sehen.
+func _state() -> String:
+	var pallets := get_nodes_in_group("pallets").map(func(pallet: Pallet) -> String:
+		return "%s@%.1f,%.1f" % [pallet.crates.size(), pallet.global_position.x, pallet.global_position.z])
+	pallets.sort()
+	var vehicles := get_nodes_in_group("vehicles").map(func(vehicle: Vehicle) -> String:
+		return "%s@%.1f,%.1f" % [vehicle.title, vehicle.global_position.x, vehicle.global_position.z])
+	vehicles.sort()
+	return "Geld %d, Aufträge %d, Kisten am Boden %d, Paletten %d (%d), %s" % [_game.money, _game.orders.size(), get_nodes_in_group("lying").size(),
+			pallets.size(), hash(pallets), vehicles]
