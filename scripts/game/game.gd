@@ -235,6 +235,7 @@ func _ready() -> void:
 	add_child(Arrivals.new(self))
 	add_child(GateBoards.new(self))
 	add_child(weather)
+	add_child(HallSounds.new(self))
 	parcels = Parcels.new(self)
 	add_child(parcels)
 	player.packed.connect(_show_packed)
@@ -1479,7 +1480,7 @@ func _is_wanted(pallet: Pallet) -> bool:
 
 
 func _on_jolted(force: float, vehicle: Vehicle) -> void:
-	Noises.play(self, &"wood", vehicle.global_position, clampf(-10.0 + force * 3.0, -8.0, 3.0), 0.6)
+	Noises.play(self, &"impact", vehicle.global_position, clampf(-13.0 + force * 3.0, -11.0, 0.0))
 	Pad.rumble(clampf(force / 4.0, 0.2, 1.0), 0.18)
 	var lost := false
 	for pallet: Pallet in vehicle.loads():

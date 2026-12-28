@@ -72,6 +72,7 @@ Rundherum:
 | R / F | Gabel heben (aufnehmen) / senken (absetzen); zu Fuß stellt F die Kiste auf den Boden |
 | 1 2 3 | Stapler: Gabel auf Regalebene |
 | Leertaste | springen, im Fahrzeug bremsen |
+| G | Hupe von BT und Stapler (Gamepad: LB und RB zusammen) |
 | U | Laden mit Ausbauten, Meilensteinen und Umzug |
 | Strg+Z | in der Planung: letzten Kauf oder Abriss zurücknehmen |
 | F1 | Hinweise in Worten statt in Zeichen, in der Planung dazu Ziffern auf den Kacheln und Zahlen je Ausgang |
@@ -79,7 +80,11 @@ Rundherum:
 | F3 | Grafik: Hoch, Mittel, Niedrig |
 | Esc | Pause: Weiter, Einstellungen (Ton, Maus, Sichtfeld, Grafik, Vollbild), Beenden; in den Einstellungen geht es damit zurück (Gamepad: B). In der Planung legt es zuerst das Werkzeug weg |
 | F11 / F12 | Vollbild / Foto ohne Anzeigen, landet im Bilderordner unter „Pick’n Pack“ |
-o
+
+Das ist die Vorgabe. Im Spiel steht keine Tastenliste: Unter Pause → Einstellungen → Steuerung sind Tastatur, Maus und Gamepad gezeichnet, und dort lässt sich jede Aktion umbelegen (anwählen, neue Taste drücken; was dort schon lag, tauscht). Gespeichert wird bei den Einstellungen.
+
+Eine neue Aktion gehört in `project.godot`, ihr Knopf in `Pad.BUTTONS`, Gruppe, Name, Zeichen und Ort in `Keymap.ACTIONS`. Ohne den letzten Eintrag erscheint sie unter „Anzeige“. Hinweise nennen Tasten über `Ui.key`, dann stimmt die Beschriftung immer.
+
 ## Entwicklung
 ### Mitte ist, was man sieht
 Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt statt eigene Pixel zu verschieben:
@@ -107,6 +112,11 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 - Leistung messen: `godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/benchmark.gd` – ohne VSync durch die anspruchsvollsten Szenen eines vollen Lagers. Hinten `-- halle regen` nur einzelne Szenen, `-- mittel 1080p` andere Einstellungen. „Eigen“ ist die Rechenzeit des Spiels selbst (Skript, Physik, Zeichnen), ohne fremde Last
 - Zwei Fassungen vergleichen: abwechselnd je mehrere Läufe mit `-- werte=alt1.csv` schreiben, dann `godot --headless --path . -s res://tools/benchmark_compare.gd -- alt=alt1.csv,alt2.csv neu=neu1.csv,neu2.csv`. Mit festem Bildschritt zeigt jeder Lauf dieselben Bilder; je Bild zählt der schnellste, so fallen Störungen anderer Programme heraus; daneben steht der Median der einzelnen Läufe ohne diese Bereinigung
 - Eigene Szene messen: eine Datei in `tools/benchmark_scenes/` genügt, siehe `tools/benchmark_scene.gd`
+- Geräusche: Lautstärke, Reichweite und Streuung stehen in den zwei Tabellen oben in `scripts/lib/noises.gd`. Ein Geräusch austauschen: Datei in `assets/sounds` ersetzen; eine Variante mehr: die nächste Nummer dazulegen. Neu bauen mit `python tools/make_sounds.py <Ordner>`
+- Mischung: `scripts/lib/sound_mix.gd`. `GROUPS` sagt, wie schnell etwas mit der Entfernung leiser wird, `WALL_DB` und `RACK_SHARE`, was Wand und Regal wegnehmen, `VITAL` und `DUCK`, was die Umgebung kurz zurückdrängt. Neue Geräusche in `MEMBERS` eintragen, sonst gelten sie als „arbeit“.
+- 5.1 und 7.1: Godot folgt der Lautsprecher-Einstellung von Windows. Den Basskanal speist es immer mit dem vollen, ungefilterten Signal; deshalb senkt ein Filter auf dem Gesamtbus dort den Bass. Kanäle nachmessen: `tools/speaker_check.gd`.
+- Fertig, aber noch nicht eingebaut: Bruch und Pfützen (`bottle_break`, `bottles_break`, `shards`, `spill`, `drip`, `fizz`, `step_spill`, `wheel_spill`, `sweep`, `bin_throw`, `bin_glass`), Scheuersaugmaschine (`scrub_*`, `squeegee`, `tank_drain`), Stapeln (`put_carton`, `put_shrink`, `put_box`, `put_sack`, `put_cans`, `put_rolls`, `layer_full`, `wobble`). Aufprall beim Einsturz: dasselbe `put_*` lauter und tiefer, dazu einmal `collapse`; die Zahl der Stimmen begrenzt `Noises` selbst.
+- Hörprobe aus dem laufenden Spiel aufnehmen, ohne dass etwas zu hören ist: `godot --headless --audio-driver Dummy --path . -s res://tools/sound_walk.gd -- <Datei.wav>`
 - Haupt-Branch: `main` (PR + Squash-Merge, grüne CI „tests").
 - Das Spiel hieß früher „Lager Simulator“. Spielstand und Einstellungen liegen weiter in dessen Ordner (`custom_user_dir_name` in `project.godot`); nicht umbenennen, sonst sind sie weg
 - Logo neu zeichnen: `python tools/logo.py assets/fonts/Barlow-Bold.ttf <Ordner>` (SVG, braucht `fonttools`)
@@ -133,7 +143,7 @@ Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung 
 - Konzept für die Zeit danach: `entwuerfe/langzeit.md`
 
 ## Ordner
-- `assets/textures/HERKUNFT.md` nennt Quelle und Lizenz der Texturen
+- `assets/textures/HERKUNFT.md` nennt Quelle und Lizenz der Texturen, `assets/sounds/HERKUNFT.md` die der Geräusche
 - `scenes/` Szenen, `scripts/` Spiel-Code, `assets/` Modelle, Texturen, Töne
 - `tests/` Test-Runner und Tests, `tools/` Entwickler-Werkzeuge
 - `entwuerfe/` Screenshots und Entwürfe (wird von Godot nicht importiert)

@@ -36,6 +36,7 @@ var _legs := []
 var _shown := 0.0
 var _home := PackedVector3Array()
 var _turn := 0.0
+var _walked := 0.0
 ## So weit weicht sie anderen gerade aus, schon in position enthalten.
 var _aside := Vector3.ZERO
 var _avatar := Avatar.new()
@@ -50,6 +51,9 @@ var rest_look := Vector3.INF
 var tag: Label3D
 ## Zu Fuß: kleines Namensschild mit Balken, nur in der Nähe und nicht durch Regale hindurch.
 var badge: Label3D
+## Hierher schaut, wer gerade angehupt wurde, und wie lange noch.
+var _alarm := Vector3.ZERO
+var _alarmed := 0.0
 var _bar := MeshInstance3D.new()
 static var _bar_material: ShaderMaterial
 ## Restzeit des Ansporns und bis zum nächsten.
@@ -143,6 +147,12 @@ func show_rank(rank: int) -> void:
 	_avatar.show_rank(rank)
 
 
+## Wer steht, dreht sich kurz nach der Hupe um.
+func hear_horn(at: Vector3) -> void:
+	_alarm = at
+	_alarmed = 1.6
+
+
 func is_resting() -> bool:
 	return order == null and _home.size() <= 1
 
@@ -215,6 +225,7 @@ func work(delta: float, seconds: float) -> void:
 	seconds /= pace()
 	boost = maxf(boost - delta, 0.0)
 	_boost_rest = maxf(_boost_rest - delta, 0.0)
+	_alarmed = maxf(_alarmed - delta, 0.0)
 	position = track()
 	var before := position
 	var held := 0
@@ -235,6 +246,7 @@ func work(delta: float, seconds: float) -> void:
 				# Im ganzen Team höchstens eine Palette je Bild, denn jedes Mal entsteht ihr Aussehen neu.
 				if pallet and pallet.crates.size() < leg[6] and not hands_off:
 					pack(leg[6])
+					Noises.play(self, &"crate_put", pallet.global_position + Vector3.UP * 0.6, -3.0)
 				break
 			from = leg[0]
 	elif _home.size() > 1:
@@ -245,8 +257,14 @@ func work(delta: float, seconds: float) -> void:
 	# Der Seitschritt gehört wieder dazu, siehe track().
 	position += _aside
 	var speed := step.length() / maxf(delta, 0.001)
+	_walked += minf(step.length(), 0.5)
+	if _walked > 0.75:
+		_walked = 0.0
+		Noises.play(self, Noises.step_at(global_position), global_position, -6.0, 0.96)
 	if speed > 0.2:
 		_turn = atan2(-step.x, -step.z)
+	elif _alarmed > 0.0:
+		_turn = atan2(position.x - _alarm.x, position.z - _alarm.z)
 	elif is_resting() and rest_look.is_finite():
 		_turn = atan2(position.x - rest_look.x, position.z - rest_look.z)
 	elif target != null:

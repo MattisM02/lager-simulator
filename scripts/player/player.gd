@@ -212,7 +212,8 @@ func _physics_process(delta: float) -> void:
 		_stride += Vector2(velocity.x, velocity.z).length() * delta
 		if _stride > STRIDE * (1.25 if sprinting else 1.0):
 			_stride = 0.0
-			Noises.play(self, &"step", global_position, -15.0, 0.9 if carried else 1.0)
+			Noises.play(self, Noises.step_at(global_position), global_position,
+					(3.0 if sprinting else 0.0) + carried.size() * 0.5, 0.93 if carried else 1.0)
 
 	if walk.length() > 0.3 and not rig.is_first_person():
 		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-walk.x, -walk.z), 1.0 - exp(-12.0 * delta))
@@ -508,7 +509,8 @@ func _grip_now(pallet: Pallet, puts: bool, hint: Dictionary) -> int:
 func _move_crate(pallet: Pallet, puts: bool) -> void:
 	var count := _grip_now(pallet, puts, crate_hint.call(pallet, puts))
 	Pad.rumble(0.35, 0.09)
-	Noises.play(get_parent(), &"crate", pallet.global_position + Vector3.UP * 0.6, -5.0, 0.85 if puts else 1.1)
+	Noises.play(get_parent(), &"crate" if not puts else &"crate_wood" if pallet.crates.is_empty() else &"crate_put",
+			pallet.global_position + Vector3.UP * 0.6)
 	if puts:
 		var from: Array[Transform3D] = []
 		for i in count:
