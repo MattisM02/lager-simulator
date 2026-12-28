@@ -486,10 +486,10 @@ func test_whole_packing_marks_the_crate_that_counts() -> void:
 	var number := order.number
 	var apples := Pallet.create(&"aepfel", 3)
 	var lemons := Pallet.create(&"zitronen", 3)
-	check(_game.crate_hint(apples, false) == {"text": "noch 1 für Auftrag #%d" % number, "tone": 1, "back": false}, "Äpfel: %s" % _game.crate_hint(apples, false))
+	check(_game.crate_hint(apples, false) == {"text": "noch 1", "tone": 1, "back": false}, "Äpfel: %s" % _game.crate_hint(apples, false))
 	check(_game.crate_hint(lemons, false).tone == -1, "Zitronen gelten als gebraucht")
 	_player.carry([&"aepfel"])
-	check(_game.crate_hint(own, true).text == "1/1 für Auftrag #%d" % number and _game.crate_hint(own, true).tone == 1, "Abstellen: %s" % _game.crate_hint(own, true))
+	check(_game.crate_hint(own, true).text == "1/1" and _game.crate_hint(own, true).tone == 1, "Abstellen: %s" % _game.crate_hint(own, true))
 	check(_game.crate_hint(apples, false).tone == -1, "Kiste in der Hand zählt nicht mit")
 	# Vor der eigenen Palette rahmt er den Platz ein, auf dem die Kiste landet.
 	_player.global_position = own.global_position + Vector3(0, 0, 1.5)
@@ -588,7 +588,7 @@ func test_whole_order_from_empty_pallet_to_truck() -> void:
 	check(_player.prompt().begins_with("F  Absetzen") and Guide.next_step(_game).text == "Auftrag #%d zu WA 2" % order.number, "unterwegs: %s" % _player.prompt())
 	_put(jack, Vector3(lane.x, 0, lane.y - jack.load_z), 0.0)
 	await physics_frames(3)
-	check(_player.prompt() == "F  Verladen   ·   Auftrag #%d   ·   +%s" % [order.number, Ui.euro(order.reward)], "am Tor: %s" % _player.prompt())
+	check(_player.prompt() == "F  Verladen   ·   +%s" % Ui.euro(order.reward), "am Tor: %s" % _player.prompt())
 	check(Guide.next_step(_game).ready, "Ring am Tor bleibt gelb")
 	await _hold([KEY_F], 40)
 	var goal: int = Progress.GOALS[0].reward
@@ -668,7 +668,7 @@ func test_whole_drop_hint_says_what_happens_at_the_gate() -> void:
 	jack.grab(Pallet.create(&"zitronen", 1))
 	await physics_frames(30)
 	var pay := _game.reward_for(second, true)
-	check(_player.prompt() == "F  Verladen   ·   Auftrag #8   ·   +%s" % Ui.euro(pay), "zweiter Auftrag: %s" % _player.prompt())
+	check(_player.prompt() == "F  Verladen   ·   +%s" % Ui.euro(pay), "zweiter Auftrag: %s" % _player.prompt())
 	hud._show_prompt(_player.prompt())
 	check(hud._prompt_text.get_theme_color("font_color") == Ui.MONEY, "Lohn steht nicht in Grün")
 	_game.orders.clear()
@@ -1004,29 +1004,38 @@ func test_hud_goal_card_leads_through_the_first_order() -> void:
 	_game.orders.assign([order])
 	var jack := _vehicle("BT")
 	var steps := []
-	status.stepped.connect(func() -> void: steps.append(status._goal_text.text))
-	var see := func(text: String, count: String) -> void:
+	status.stepped.connect(func() -> void: steps.append(int(Guide.first_order(_game).x)))
+	var row := status._first
+	# Geschafftes grün, genau ein Schritt leuchtet, der Rest wartet.
+	var see := func(step: int, part: float) -> void:
 		status.refresh(0)
-		var label := status._goal_text
-		check(label.text == text and status._goal_value.text == count, "Karte: %s, %s" % [label.text, status._goal_value.text])
-		var wide := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
-		check(wide <= label.size.x, "Passt nicht: %s" % label.text)
+		for i in row.glyphs.size():
+			var color := Ui.MONEY if i < step else Ui.ACCENT if i == step else Ui.FAINT
+			check(row.glyphs[i].color == color, "Schritt %d, Zeichen %d: %s" % [step, i, row.glyphs[i].color])
+		for i in row._bars.size():
+			check(is_equal_approx(row._bars[i]._target, 1.0 if i < step else part if i == step else 0.0), "Schritt %d, Balken %d: %s" % [step, i, row._bars[i]._target])
 	await _frames(3)
-	see.call("Steig auf den BT", "1 / 4")
+	see.call(0, 0.0)
+	check(row.is_visible_in_tree() and not status._goal_text.is_visible_in_tree(), "Ablauf fehlt oder Text steht daneben")
+	_check_fits(status)
+	var shop_at := status._shop.global_position
 	_player.enter(jack)
-	see.call("Hol eine leere Palette", "2 / 4")
+	see.call(1, 0.0)
 	jack.grab(Pallet.create())
-	see.call("Pack Kisten: 0 von 20", "3 / 4")
+	see.call(2, 0.0)
 	for i in 10:
 		jack.load_pallet.add_crate(&"aepfel")
-	see.call("Pack Kisten: 10 von 20", "3 / 4")
+	see.call(2, 0.5)
 	for i in 10:
 		jack.load_pallet.add_crate(&"nektarinen")
-	see.call("Fahr zu WA %d, setz ab" % (order.lane + 1), "4 / 4")
-	check(steps.size() == 3, "Rückmeldungen: %s" % [steps])
+	see.call(3, 0.0)
+	check(steps == [1, 2, 3], "Rückmeldungen: %s" % [steps])
 	_game.progress.goal = 1
 	status.refresh(0)
 	check(status._goal_text.text == _game.progress.current_goal().text, "nach dem ersten Auftrag: %s" % status._goal_text.text)
+	await _frames(3)
+	check(not row.visible and status._goal_text.is_visible_in_tree(), "Ablauf bleibt nach dem ersten Auftrag stehen")
+	check(status._shop.global_position == shop_at, "Der Laden rückt, wenn das Ziel wechselt")
 
 
 func test_whole_first_crate_picks_the_right_order() -> void:
@@ -1064,9 +1073,17 @@ func test_whole_guide_leads_through_an_order() -> void:
 	check(Guide.next_step(_game).text == "3× Äpfel holen", "Ware: %s" % Guide.next_step(_game))
 	var waypoint: Waypoint = (_game.get_node("Hud") as Hud)._waypoint
 	waypoint.show_step(Guide.next_step(_game))
-	check(waypoint.color == Goods.mark(&"aepfel") and waypoint._dot.visible, "Wegweiser nicht in der Farbe der Ware")
+	check(waypoint.color == Goods.mark(&"aepfel") and waypoint._picture.visible and waypoint._text.text == "3×", "Wegweiser zeigt die Ware nicht: %s" % waypoint._text.text)
+	waypoint.show_step(Guide.next_step(_game), true)
+	check(waypoint._text.text == "3× Äpfel holen", "F1 nennt den Schritt nicht")
+	_put(jack, Guide.next_step(_game).at + Vector3(0, 0, Guide.GET_OFF - 1.0), 0.0)
+	await physics_frames(2)
+	check(Guide.next_step(_game).get("key") == "E", "Vor der Ware fehlt die Taste zum Absteigen")
+	_put(jack, Guide.next_step(_game).at + Vector3(0, 0, Guide.GET_OFF + 2.0), 0.0)
+	await physics_frames(2)
+	check(not Guide.next_step(_game).has("key"), "Absteigen schon weit vor der Ware")
 	waypoint.show_step(Guide._step("Zum Tor", Vector3.ZERO, 1.0))
-	check(waypoint.color == Ui.ACCENT and not waypoint._dot.visible, "Wegweiser behält die Farbe der Ware")
+	check(waypoint.color == Ui.ACCENT and not waypoint._picture.visible and waypoint._text.text == "Zum Tor", "Wegweiser behält die Ware")
 	_player.leave()
 	_player.carry([&"aepfel", &"aepfel"])
 	check(Guide.next_step(_game).text == "Kisten auf den BT stellen", "Hände voll: %s" % Guide.next_step(_game))
@@ -1078,6 +1095,33 @@ func test_whole_guide_leads_through_an_order() -> void:
 	check(Guide.next_step(_game).text == "Auftrag #%d zu WA %d" % [order.number, order.lane + 1], "Tor: %s" % Guide.next_step(_game))
 	order.helper = 0
 	check(Guide.next_step(_game).is_empty(), "führt zu einem Auftrag des Personals")
+
+
+func test_hud_idle_drop_steps_back() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 3}
+	_game.orders.assign([order])
+	var jack := _vehicle("BT")
+	_put(jack, Vector3(0, 0, 4), 0.0)
+	_player.enter(jack)
+	jack.grab(Pallet.create())
+	await physics_frames(30)
+	check(_player.prompt() == Player.IDLE_DROP and hud._prompt.visible, "Absetzen fehlt im Stand: %s" % _player.prompt())
+	check(hud._prompt_key.get_theme_color("font_color") == Ui.TEXT, "Absetzen drängt sich auf")
+	_send_keys([KEY_W], true)
+	await physics_frames(60)
+	check(absf(jack.speed) > Hud.STANDING and not hud._prompt.visible, "Absetzen steht beim Fahren im Bild")
+	_send_keys([KEY_W], false)
+	hud._show_prompt("F  Verladen   ·   +5 €")
+	check(hud._prompt_key.get_theme_color("font_color") == Ui.INK, "Verladen leuchtet nicht")
+	# Vor der Ware ist Absteigen dran, nicht Absetzen.
+	jack.speed = 0.0
+	var ware: Vector3 = Guide.next_step(_game).at
+	_put(jack, ware + Vector3(0, 0, Guide.GET_OFF - 1.0), 0.0)
+	await physics_frames(30)
+	check(hud._waypoint._key.is_visible_in_tree() and not hud._prompt.visible, "Zwei Tasten auf einmal: %s" % _player.prompt())
 
 
 func test_hud_waypoint_covers_nothing() -> void:
@@ -4405,12 +4449,12 @@ func test_hud_key_help_folds_once_learned() -> void:
 	await _hold([KEY_W], 40)
 	refresh.call()
 	await _frames(3)
-	check("Tasten" in _texts(hud._help) and hud._help.size.y < tall / 2.0, "Hilfe klappt nicht ein: %s" % hud._help.size)
+	check("Tasten" in _texts(hud._help) and hud._help.size.y < tall and not "Gehen" in _texts(hud._help), "Hilfe klappt nicht ein: %s" % hud._help.size)
 	check(hud._help.get_viewport_rect().encloses(hud._help.get_global_rect()), "Eingeklappte Hilfe ragt aus dem Bild")
 	# Ein neues Fahrzeug hat neue Tasten.
 	_player.enter(_vehicle("Gabelstapler"))
 	refresh.call()
-	check("Bremse" in _texts(hud._help), "Stapler ohne Hilfe")
+	check("Gabel heben / senken" in _texts(hud._help), "Stapler ohne Hilfe")
 	_player.leave()
 	_tap(KEY_F1)
 	await _frames(3)
@@ -4828,7 +4872,11 @@ func test_hud_calms_down_while_playing() -> void:
 	_game.progress.goal = 0
 	status.fade(true, StatusColumn.CALM * 2.0)
 	status.fade(true, 1.0)
-	check(alphas.call() == [1.0, 1.0], "Neue sehen ihr Ziel nicht")
+	check(status._goal_card.modulate.a == 1.0, "Neue sehen ihr Ziel nicht")
+	status.refresh(2)
+	status.fade(true, StatusColumn.CALM * 2.0)
+	status.fade(true, 1.0)
+	check(status._shop.modulate.a == 0.0, "Der Laden lenkt vom ersten Auftrag ab")
 	_game.money = 999999999
 	hud._status.set_money(_game.money)
 	await _frames(3)

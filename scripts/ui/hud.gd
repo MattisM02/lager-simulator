@@ -33,6 +33,8 @@ var _help_shown := []
 var _help_full := false
 ## So lange ist man unterwegs, bis die Tastenhilfe zu einer Zeile zusammenklappt.
 const LEARN_TIME := 75.0
+## Langsamer als so viele Meter je Sekunde steht ein Fahrzeug.
+const STANDING := 0.5
 var _ring: GripRing
 var _crosshair: Panel
 var _slow := 0.0
@@ -52,7 +54,7 @@ func _ready() -> void:
 	var pictures := Pictures.new()
 	add_child(pictures)
 
-	_waypoint = Waypoint.new()
+	_waypoint = Waypoint.new(pictures.goods)
 	_root.add_child(_waypoint)
 	_status = StatusColumn.new(_game)
 	_root.add_child(_status)
@@ -247,7 +249,11 @@ func _process(delta: float) -> void:
 	# In der Planung springt das Steuerkreuz in die Kachelleiste, dort kauft der Zeiger.
 	_status.quick.tick(delta, not menu and not _game.curtained and not (planning and Pad.active))
 	_status.fade(not planning and not menu, delta)
-	_show_prompt("" if planning or menu else player.prompt())
+	var prompt := "" if planning or menu else player.prompt()
+	# Unterwegs ist Absetzen immer möglich, aber nie dran: Es steht nur da, wenn man hält und keine andere Taste dran ist.
+	if prompt == Player.IDLE_DROP and (absf(player.vehicle.speed) > STANDING or _waypoint.step().has("key")):
+		prompt = ""
+	_show_prompt(prompt)
 	_plan.visible = planning or _game.warm_up
 	_ring.visible = not planning and not menu
 	_crosshair.visible = not planning and not menu and player.vehicle == null and player.rig.zoom < CameraRig.THIRD_FAR + 0.02
@@ -287,7 +293,7 @@ func _start() -> void:
 
 
 func _refresh() -> void:
-	_waypoint.show_step(Guide.next_step(_game) if _game.guide_on else {})
+	_waypoint.show_step(Guide.next_step(_game) if _game.guide_on else {}, _help_full)
 	var progress := _game.progress
 	_status.refresh(_offers())
 	if _plan.visible:
@@ -412,6 +418,8 @@ func _show_prompt(text: String) -> void:
 	_prompt_key.visible = parts.size() == 2 and parts[0].length() == 1
 	if _prompt_key.visible:
 		Ui.set_key(_prompt_key, parts[0])
+		# Bernstein heißt: jetzt. Grau heißt: geht, bringt hier aber nichts.
+		Ui.dress_key(_prompt_key, text != Player.IDLE_DROP)
 		_prompt_text.text = parts[1].strip_edges()
 	else:
 		_prompt_text.text = text
@@ -460,14 +468,18 @@ func _help_lines(vehicle: Vehicle) -> Array:
 	if not _help_full and _knows_keys():
 		return [["F1", "Tasten"]]
 	if vehicle == null:
-		lines = [["WASD", "Gehen"], ["E", "Benutzen"]]
+		# E steht an jedem Ding, mit dem man etwas tun kann.
+		lines = [["WASD", "Gehen"]]
 		if _help_full:
-			lines.insert(1, ["Umschalt", "Rennen"])
+			lines.append_array([["Umschalt", "Rennen"], ["E", "Benutzen"]])
 	else:
-		lines = [["WASD", "Fahren"], ["Leertaste", "Bremse"]]
+		lines = [["WASD", "Fahren"]]
+		if _help_full:
+			lines.append(["Leertaste", "Bremse"])
 		if Pad.active and _help_full:
 			lines.append(["LT  RT", "Zurück / Gas"])
-		if vehicle.has_fork:
+		# Am BT nennt der Hinweis unten R und F, sobald sie etwas tun. Der Stapler braucht sie ständig.
+		if vehicle.fork_max > 1.0 or vehicle.has_fork and _help_full:
 			lines.append(["R  F", "Gabel heben / senken"])
 		if vehicle.fork_max > 1.0 and _help_full:
 			lines.append(["1  2  3", "Gabel auf Regalebene"])
