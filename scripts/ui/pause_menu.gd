@@ -1,12 +1,13 @@
 class_name PauseMenu
 extends Control
-## Pause mit den Einstellungen. Das Lager steht still, der Spielstand ist beim Öffnen gesichert.
-## Maus, Tastatur und Gamepad bedienen dieselbe Liste: Zeilen, darunter die beiden Knöpfe.
+## Pause: drei Knöpfe, die Regler erst hinter „Einstellungen“. Das Lager steht still, der Spielstand ist beim Öffnen gesichert.
+## Maus, Tastatur und Gamepad bedienen dieselbe Liste: erst die Zeilen der Seite, darunter ihre Knöpfe.
 
 signal opened
 signal closed
 
 const WIDTH := 588.0
+const BUTTON := 250.0
 
 var is_open := false
 
@@ -15,8 +16,17 @@ var _game: Game
 var _plain := false
 var _rows: Dictionary[StringName, SettingRow] = {}
 var _order: Array[StringName] = []
-var _buttons: Array[Button] = []
-var _frames: Array[Panel] = []
+## Seite 0 sind die drei Knöpfe, Seite 1 die Einstellungen.
+var _page := 0
+var _cards: Array[PanelContainer] = []
+var _page_buttons: Array[Array] = [[], []]
+## Zeilen und Knöpfe der offenen Seite.
+var _lines: Array[StringName]:
+	get:
+		return _order if _page == 1 else [] as Array[StringName]
+var _buttons: Array:
+	get:
+		return _page_buttons[_page]
 ## Erst die Zeilen, dann die Knöpfe.
 var _at := 0
 var _sample := AudioStreamPlayer.new()
@@ -39,16 +49,16 @@ func _init(game: Game, plain := false) -> void:
 	middle.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(middle)
 	middle.set_anchors_preset(PRESET_FULL_RECT)
-	var card := Ui.panel(middle, Ui.box(Ui.SOLID, Ui.RADIUS, 24, Ui.EDGE))
-	card.custom_minimum_size.x = WIDTH
-	var lines := Ui.column(card, 2)
-	var head := Ui.row(lines)
-	Ui.label(head, Ui.HEADLINE, Ui.TEXT, Ui.BOLD).text = "Einstellungen" if plain else "Pause"
-	Ui.spring(head)
-	var hint := Ui.label(head, Ui.SMALL, Ui.MUTED)
-	hint.text = "F11 Vollbild   ·   F12 Foto ohne Anzeigen"
-	hint.size_flags_vertical = SIZE_SHRINK_CENTER
-
+	for i in 2:
+		_cards.append(Ui.panel(middle, Ui.box(Ui.SOLID, Ui.RADIUS, 24, Ui.EDGE)))
+	var main := Ui.column(_cards[0], 12)
+	Ui.label(main, Ui.HEADLINE, Ui.TEXT, Ui.BOLD).text = "Pause"
+	_button(main, 0, "Weiter", close)
+	_button(main, 0, "Einstellungen", _turn.bind(1))
+	_button(main, 0, "Beenden", _quit)
+	_cards[1].custom_minimum_size.x = WIDTH
+	var lines := Ui.column(_cards[1], 2)
+	Ui.label(lines, Ui.HEADLINE, Ui.TEXT, Ui.BOLD).text = "Einstellungen"
 	_section(lines, "Ton")
 	_add(lines, &"gesamt", SettingRow.slider("Gesamt", 0, 100, 5, " %"))
 	_add(lines, &"welt", SettingRow.slider("Lager und Fahrzeuge", 0, 100, 5, " %"))
@@ -66,10 +76,9 @@ func _init(game: Game, plain := false) -> void:
 	lines.add_child(space)
 	var foot := Ui.row(lines, 16)
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
-	_button(foot, "Zurück" if plain else "Weiter", close)
-	if not plain:
-		_button(foot, "Speichern und beenden", _quit)
-	Ui.dress(_buttons[0], true)
+	_button(foot, 1, "Zurück", _back)
+	for buttons in _page_buttons:
+		Ui.dress(buttons[0], true)
 	add_child(_sample)
 
 
@@ -85,11 +94,29 @@ func open() -> void:
 	visible = true
 	for id in _order:
 		_rows[id].value = Settings.value(id)
-	_choose(_order.size())
+	_turn(1 if _plain else 0)
 	if not _plain:
 		_game.store_now()
 		get_tree().paused = true
 	opened.emit()
+
+
+func _turn(page: int) -> void:
+	# Zurück aus den Einstellungen steht man wieder auf dem Knopf, der dorthin führt.
+	var at := 1 if page == 0 and _page == 1 and visible and not _plain else 0
+	_page = page
+	for i in _cards.size():
+		_cards[i].visible = i == page
+	_choose(_lines.size() + at)
+
+
+## Eine Seite zurück; von der ersten aus geht das Spiel weiter.
+func _back() -> void:
+	if _page == 1 and not _plain:
+		Settings.save()
+		_turn(0)
+	else:
+		close()
 
 
 func close() -> void:
@@ -113,14 +140,13 @@ func _input(event: InputEvent) -> void:
 	if not is_open:
 		return
 	if event.is_action_pressed("ui_cancel"):
-		close()
+		_back()
 	elif event.is_action_pressed("ui_accept"):
 		_press()
 	elif event.is_action_pressed("ui_up", true):
-		# Von beiden Knöpfen aus geht es zur letzten Zeile.
-		_choose(mini(_at, _order.size()) - 1)
+		_choose(_at - 1)
 	elif event.is_action_pressed("ui_down", true):
-		_choose(_at + 1 if _at < _order.size() else _at)
+		_choose(_at + 1)
 	elif event.is_action_pressed("ui_left", true):
 		_step(-1)
 	elif event.is_action_pressed("ui_right", true):
@@ -131,25 +157,23 @@ func _input(event: InputEvent) -> void:
 
 
 func _choose(at: int) -> void:
-	_at = clampi(at, 0, _order.size() + _buttons.size() - 1)
+	_at = clampi(at, 0, _lines.size() + _buttons.size() - 1)
 	for i in _order.size():
-		_rows[_order[i]].chosen = i == _at
+		_rows[_order[i]].chosen = _page == 1 and i == _at
 	for i in _buttons.size():
-		_frames[i].visible = i == _at - _order.size()
+		(_buttons[i].get_meta(&"ring") as Panel).visible = i == _at - _lines.size()
 
 
 func _step(way: int) -> void:
-	if _at < _order.size():
-		_rows[_order[_at]].nudge(way)
-	else:
-		_choose(maxi(_at + way, _order.size()))
+	if _at < _lines.size():
+		_rows[_lines[_at]].nudge(way)
 
 
 func _press() -> void:
-	if _at < _order.size():
+	if _at < _lines.size():
 		return
 	# Die Leertaste springt auch. Erst wenn dieser Druck verarbeitet ist, läuft das Spiel weiter.
-	var button := _buttons[_at - _order.size()]
+	var button: Button = _buttons[_at - _lines.size()]
 	for i in 2:
 		await get_tree().physics_frame
 	# Mitten im Physikschritt darf die Pause nicht enden, das verträgt die Physik nicht.
@@ -197,15 +221,15 @@ func _add(parent: Control, id: StringName, row: SettingRow) -> void:
 	row.pointed.connect(func() -> void: _choose(at))
 
 
-func _button(parent: Control, text: String, action: Callable) -> void:
+func _button(parent: Control, page: int, text: String, action: Callable) -> void:
 	var result := Button.new()
 	result.text = text
 	result.focus_mode = FOCUS_NONE
-	result.custom_minimum_size = Vector2(250, 44)
+	result.custom_minimum_size = Vector2(BUTTON, 44)
 	result.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	result.pressed.connect(action)
 	parent.add_child(result)
-	var at := _buttons.size()
-	result.mouse_entered.connect(func() -> void: _choose(_order.size() + at))
-	_buttons.append(result)
-	_frames.append(Ui.ring(result))
+	var at := _page_buttons[page].size()
+	result.mouse_entered.connect(func() -> void: _choose(_lines.size() + at))
+	_page_buttons[page].append(result)
+	result.set_meta(&"ring", Ui.ring(result))
