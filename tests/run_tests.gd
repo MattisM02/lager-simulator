@@ -3,6 +3,7 @@ extends SceneTree
 ##   godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tests/run_tests.gd
 ##
 ## Nur ein Teil: hinten "-- <Text>" anhängen, dann laufen Tests, deren Name ihn enthält.
+## In Teilen, z. B. gleichzeitig: "-- teil=1/4" bis "-- teil=4/4", zusammen genau alle Tests.
 ##
 ## Führt in jeder Datei tests/*_test.gd alle Methoden test_* aus. Ein Test ist rot,
 ## wenn ein check() fehlschlägt, die Engine einen Fehler oder eine Warnung meldet
@@ -53,6 +54,20 @@ func _run() -> void:
 	# Ein Frame warten, damit root im Baum ist und Tests Szenen einhängen können.
 	await process_frame
 
+	var filters := Array(OS.get_cmdline_user_args())
+	var part := 0
+	var parts := 1
+	for text: String in filters.duplicate():
+		if text.begins_with("teil="):
+			filters.erase(text)
+			part = text.get_slice("=", 1).get_slice("/", 0).to_int() - 1
+			parts = text.get_slice("/", 1).to_int()
+			if parts < 1 or part < 0 or part >= parts:
+				print("Ungültig: %s" % text)
+				quit(1)
+				return
+
+	var found := 0
 	var passed := 0
 	var failed := 0
 	for file in DirAccess.get_files_at(TEST_DIR):
@@ -72,8 +87,10 @@ func _run() -> void:
 			if not method.name.begins_with("test_"):
 				continue
 			_current = "%s :: %s" % [file, method.name]
-			var filters := OS.get_cmdline_user_args()
-			if not filters.is_empty() and not Array(filters).any(func(text: String) -> bool: return _current.contains(text)):
+			if not filters.is_empty() and not filters.any(func(text: String) -> bool: return _current.contains(text)):
+				continue
+			found += 1
+			if (found - 1) % parts != part:
 				continue
 			_restart_timeout()
 			await suite.call(method.name)
@@ -86,7 +103,7 @@ func _run() -> void:
 				failed += 1
 		suite.queue_free()
 
-	print("\n%d bestanden, %d fehlgeschlagen" % [passed, failed])
+	print("\n%d bestanden, %d fehlgeschlagen (Teil %d von %d, insgesamt %d Tests)" % [passed, failed, part + 1, parts, found])
 	if passed + failed == 0:
 		print("Keine Tests gefunden.")
 	quit(0 if failed == 0 and passed > 0 else 1)
