@@ -92,6 +92,7 @@ func _build() -> void:
 	body.add_child(_display)
 	panels = {_list: PickList.PAPER, _display: _display.size}
 	screen = _display
+	board = _list
 	hull.box(steel, Vector3(0.14, 0.03, 0.03), Vector3(0.27, 1.335, -1.02), Vector3(-35, 0, 0), 0.006)
 	_details(hull, dark, steel, rubber)
 	# Lenksäule lehnt sich zum Fahrer.
@@ -173,26 +174,20 @@ func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> v
 	Geo.sign_text(body, "max. 2.000 kg", Vector3(0, 0.4, 0.197), 0.045, Color(0.85, 0.86, 0.87))
 
 
-## Klemmbrett: der Auftrag, der am besten zur Palette passt. Display: was noch fehlt.
+## Klemmbrett: der Auftrag, der am besten zur Palette passt. Das Display wiederholt ihn nicht, es zeigt nur den laufenden
+## Schritt und wie weit er ist.
 func show_orders(orders: Array[Order], pay := Callable()) -> void:
 	var order := Order.best_for(orders, load_pallet)
 	var next: Dictionary = pause_note.page
 	if order:
 		var contents := load_pallet.contents() if load_pallet else {}
 		var packed := 0
-		var rows := []
-		for good: StringName in Goods.CATALOG:
-			var wanted: int = order.lines.get(good, 0)
-			var there: int = contents.get(good, 0)
-			packed += mini(wanted, there)
-			if wanted != there:
-				rows.append(["%s%d %s" % ["+" if wanted > there else "−", absi(wanted - there), Goods.title(good)], good])
-		next = {"head": "AUFTRAG %d" % order.number, "big": "%d/%d" % [packed, order.crates()], "rows": rows,
-				"bar": float(packed) / maxi(order.crates(), 1)}
-		if load_pallet == null:
-			next.rows = [["Palette", &""], ["aufnehmen", &""]]
-		elif order.matches(load_pallet):
-			next.merge({"done": true, "big": "WA %d" % (order.lane + 1), "rows": [["Fertig, ab", &""], ["zum Tor", &""]]}, true)
+		for good: StringName in order.lines:
+			packed += mini(order.lines[good], contents.get(good, 0))
+		next = {"sign": &"kiste" if load_pallet else &"palette", "bar": float(packed) / maxi(order.crates(), 1)}
+		if load_pallet and order.matches(load_pallet):
+			next.merge({"sign": &"verladen", "done": true}, true)
+	board_order = order
 	_list.show_order(order, load_pallet, "+" + Ui.euro(pay.call(order)) if order and pay.is_valid() else "", pause_note.team)
 	page = next
 

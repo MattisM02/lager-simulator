@@ -26,7 +26,7 @@ var hold := false:
 			_next_banner()
 var _banner: PanelContainer
 var _banner_tween: Tween
-## Feiern, die noch warten: {glyph, number, caption, title, detail, reward}
+## Feiern, die noch warten: {glyph, number, caption, title, signs, reward}. signs: Zeichen dessen, was neu ist, wie im Laden.
 var _banners: Array[Dictionary] = []
 
 
@@ -64,69 +64,62 @@ func show_message(text: String) -> void:
 
 
 func show_level(level: int, progress: Progress) -> void:
-	var fresh: PackedStringArray = []
+	var fresh: Array[StringName] = []
 	var steps := 1
 	for id: StringName in Progress.UPGRADES:
 		# Mitgebrachtes ist nicht neu, Nachfolger zählen erst, wenn ihr Platz im Laden frei ist.
 		if Progress.UPGRADES[id].level == level and progress.is_unlocked(id) and progress.count(id) == 0:
-			fresh.append(Progress.UPGRADES[id].name)
+			fresh.append(id)
 	# Mehrere Stufen auf einmal: eine Feier für alle.
-	if not _banners.is_empty() and _banners.front().glyph == &"stufe":
+	if not _banners.is_empty() and _banners.front().has("steps"):
 		var before: Dictionary = _banners.pop_front()
-		fresh = PackedStringArray(before.fresh) + fresh
+		fresh.assign(before.signs + fresh)
 		steps += before.steps
 	_queue({
-		"glyph": &"stufe", "number": str(level), "caption": "Aufgestiegen", "title": "Lagerstufe %d" % level,
-		"detail": "Neu im Laden: %s" % ", ".join(fresh) if not fresh.is_empty() else "Jeder Auftrag bringt jetzt mehr ein.",
-		"reward": "+%d %% Erlös" % (steps * 5), "fresh": fresh, "steps": steps,
+		"glyph": &"stufe", "number": str(level), "caption": "Neu im Laden" if fresh else "Aufgestiegen", "title": "Lagerstufe %d" % level,
+		"signs": fresh, "reward": "+%d %% Erlös" % (steps * 5), "steps": steps,
 	}, true)
 
 
 func show_fitting(fitting: Dictionary) -> void:
-	var next := Fittings.after(fitting.level)
-	_queue({"glyph": &"stern", "number": "", "caption": "Neu in der Halle", "title": fitting.name,
-			"detail": "Die nächste Ausstattung kommt auf Stufe %d." % next.level if not next.is_empty() else "Deine Halle ist komplett.",
-			"reward": ""})
+	_queue({"glyph": &"stern", "number": "", "caption": "Neu in der Halle", "title": fitting.name, "reward": ""})
 
 
 func show_goal(goal: Dictionary) -> void:
-	_queue({"glyph": &"haken", "number": "", "caption": "Schritt am neuen Standort geschafft" if goal.has("fresh") else "Aufgabe geschafft" if goal.has("task") else "Ziel erreicht", "title": goal.text,
-			"detail": "", "reward": "+" + Ui.euro(goal.reward)})
+	_queue({"glyph": &"haken", "number": "", "caption": "Ziel erreicht", "title": goal.text,
+			"reward": "+" + Ui.euro(goal.reward)})
 
 
 func show_milestone(id: StringName, tier: int) -> void:
 	_queue({"glyph": &"stern", "number": "", "caption": "Meilenstein · Stufe %d" % tier,
 			"title": "%s: %s" % [Progress.MILESTONES[id].name, Ui.short(Progress.tier_target(id, tier - 1))],
-			"detail": "", "reward": "+%d %% Erlös" % roundi(Progress.TIER_BONUS * 100.0)})
+			"reward": "+%d %% Erlös" % roundi(Progress.TIER_BONUS * 100.0)})
 
 
 func show_arrival(progress: Progress) -> void:
-	_queue({"glyph": &"stern", "number": "", "caption": "Willkommen am neuen Standort", "title": Site.title(progress.site),
-			"detail": "%d %s. Mitgebracht: %s." % [progress.stars, "Stern" if progress.stars == 1 else "Sterne", Progress.luggage_text(progress.stars)]
-			if progress.stars else "",
+	_queue({"glyph": &"stern", "number": "", "caption": "Neuer Standort", "title": Site.title(progress.site),
+			"detail": "Mitgebracht: %s" % Progress.luggage_text(progress.stars) if progress.stars else "",
 			"reward": Site.star_gain(progress.stars) + " Erlös"})
 
 
 func show_rush(order: Order) -> void:
-	_queue({"glyph": &"antrieb", "number": "", "caption": "Eilauftrag", "title": "Auftrag #%d zu WA %d" % [order.number, order.lane + 1],
-			"detail": "Verlade ihn selbst, bevor die Zeit abläuft.", "reward": "×2"})
+	_queue({"glyph": &"antrieb", "number": "", "caption": "Eilauftrag", "title": "#%d zu WA %d" % [order.number, order.lane + 1],
+			"reward": "×2"})
 
 
 func show_practice(title: String, level: int) -> void:
 	_queue({"glyph": &"stufe", "number": str(level), "caption": "Fahrpraxis", "title": "%s: Stufe %d" % [title, level],
-			"detail": "Was du damit fährst, zahlt ab jetzt dauerhaft mehr.",
 			"reward": "+%d %% Lohn" % roundi(Progress.PRACTICE_BONUS * (level - 1) * 100.0)})
 
 
 func show_good(good: StringName, level: int) -> void:
 	_queue({"glyph": &"stufe", "number": str(level), "caption": "Warenkunde", "title": "%s: Stufe %d" % [Goods.title(good), level],
-			"detail": "Jede Kiste davon zahlt ab jetzt dauerhaft mehr.",
 			"reward": "+%d %% Preis" % roundi(Progress.GOOD_BONUS * (level - 1) * 100.0)})
 
 
 func show_demand(good: StringName) -> void:
 	_queue({"glyph": &"serie", "number": "", "caption": "Gefragt", "title": Goods.title(good),
-			"detail": "Jede Kiste zahlt vierfach. Pack Aufträge damit zuerst.", "reward": Ui.times(Game.DEMAND_FACTOR)})
+			"reward": Ui.times(Game.DEMAND_FACTOR)})
 
 
 func _add_toast(text: String) -> void:
@@ -198,7 +191,12 @@ func _next_banner() -> void:
 	Ui.caption(lines, entry.caption, Ui.ACCENT)
 	var big: bool = entry.glyph == &"stufe"
 	Ui.label(lines, Ui.HEADLINE if big else Ui.TITLE, Ui.TEXT, Ui.BOLD).text = entry.title
-	if entry.detail != "":
+	var signs: Array = entry.get("signs", [])
+	if not signs.is_empty():
+		var row := Ui.row(lines, 8)
+		for id: StringName in signs:
+			row.add_child(Glyph.new(id, 24, Ui.TEXT))
+	if entry.get("detail", "") != "":
 		var detail := Ui.label(lines, Ui.SMALL, Ui.MUTED)
 		detail.text = entry.detail
 		if detail.get_minimum_size().x > 380.0:

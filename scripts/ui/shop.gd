@@ -27,6 +27,8 @@ var _money: Label
 var _rate: Label
 var _cards := {}
 var _groups: HBoxContainer
+## Hält den Platz des ganzen Fensters frei: So bleibt der Kopf stehen, auch wenn erst wenige Karten da sind.
+var _place: VBoxContainer
 var _move: MoveCard
 var _confirm: MoveConfirm
 var _hint_action: Label
@@ -69,7 +71,8 @@ func _init(game: Game) -> void:
 	var style := Ui.glass(20)
 	style.bg_color = Ui.SOLID
 	style.shadow_size = 28
-	_window = Ui.panel(middle, style)
+	_place = Ui.column(middle)
+	_window = Ui.panel(_place, style)
 	var rows := Ui.column(_window, 14)
 
 	var head := Ui.row(rows, 12)
@@ -130,7 +133,6 @@ func _init(game: Game) -> void:
 		card.hovered.connect(choose)
 		columns[group].add_child(card)
 		_cards[id] = card
-		card.visible = not Progress.UPGRADES[id].has("after")
 	_confirm = MoveConfirm.new()
 	rows.add_child(_confirm)
 	_confirm.cancelled.connect(_ask_move.bind(false))
@@ -163,7 +165,7 @@ func open() -> void:
 	visible = true
 	_earning = _game.report.per_minute() / 60.0
 	_shown = []
-	_seat_followers()
+	_seat()
 	_show_hint()
 	_move.visible = _knows_move()
 	refresh()
@@ -171,19 +173,53 @@ func open() -> void:
 		choose(_best)
 	elif _chosen == &"" or not _cards[_chosen].visible:
 		choose(_cards.keys()[0])
+	# Kopfzeile, Abstand und Rand dazu: das Fenster, wenn alles da ist.
+	_place.custom_minimum_size.y = _room().y + _window.get_combined_minimum_size().y - _groups.get_combined_minimum_size().y \
+			- (_move.get_combined_minimum_size().y + 14 if _knows_move() else 0.0)
 	_window.pivot_offset = _window.size / 2
 	var tween := _window.create_tween().set_parallel()
 	tween.tween_property(_window, "scale", Vector2.ONE, 0.16).from(Vector2(0.96, 0.96)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(_window, "modulate:a", 1.0, 0.12).from(0.0)
 
 
-## Ist ein einmaliger Ausbau gekauft, liegt beim nächsten Öffnen sein Nachfolger auf demselben Platz.
-func _seat_followers() -> void:
+## Je Spalte liegt da, was freigeschaltet ist, und darunter die nächste gesperrte Karte. Der Rest kommt mit der Lagerstufe
+## unten dazu, ohne dass sich etwas verschiebt. Ist ein einmaliger Ausbau gekauft, liegt beim nächsten Öffnen sein
+## Nachfolger auf demselben Platz.
+func _seat() -> void:
+	_followed.clear()
 	for id: StringName in Progress.UPGRADES:
 		var before: StringName = Progress.UPGRADES[id].get("after", &"")
-		if before != &"":
-			_cards[id].visible = _game.progress.count(before) > 0
-			_cards[before].visible = not _cards[id].visible
+		if before != &"" and _game.progress.count(before) > 0:
+			_followed[before] = id
+	_reveal()
+
+
+## Der gekaufte einmalige Ausbau und wer jetzt auf seinem Platz liegt.
+var _followed: Dictionary[StringName, StringName] = {}
+
+
+func _reveal() -> void:
+	var teased := {}
+	for id: StringName in Progress.UPGRADES:
+		var data: Dictionary = Progress.UPGRADES[id]
+		var seated: bool = id in _followed.values() if data.has("after") else not _followed.has(id)
+		var open := _game.progress.is_unlocked(id)
+		_cards[id].visible = seated and (open or not teased.has(data.group))
+		if seated and not open:
+			teased[data.group] = true
+
+
+## Platz für alle Karten: So groß sind auch die anderen Seiten und die Rückfrage zum Umzug.
+func _room() -> Vector2:
+	var rows := {}
+	for id: StringName in Progress.UPGRADES:
+		if not Progress.UPGRADES[id].has("after"):
+			var group: String = Progress.UPGRADES[id].group
+			rows[group] = rows.get(group, 0) + 1
+	var most: int = rows.values().max()
+	var caption: float = _groups.get_child(0).get_child(0).get_combined_minimum_size().y
+	return Vector2(_groups.get_combined_minimum_size().x, caption + most * (UpgradeCard.SIZE.y + Ui.GAP)) \
+			+ Vector2(0, _move.get_combined_minimum_size().y + 14 if _knows_move() else 0.0)
 
 
 ## Esc: aus der Rückfrage zurück zu den Karten, sonst hinaus.
@@ -216,6 +252,7 @@ func refresh() -> void:
 	_money.text = Ui.euro(_game.money)
 	_rate.visible = progress.idle_income() > 0.0
 	_rate.text = Ui.rate(progress.idle_income())
+	_reveal()
 	for card: UpgradeCard in _cards.values():
 		card.refresh(progress, _game.money)
 	_weigh()
@@ -239,7 +276,7 @@ func _ask_move(asking: bool) -> void:
 	_bonuses.visible = false
 	_dress_tabs()
 	if asking:
-		_confirm.custom_minimum_size = _groups.size + Vector2(0, (_move.size.y + 14 if _knows_move() else 0.0))
+		_confirm.custom_minimum_size = _room()
 		_confirm.show_move(_game.progress)
 		# Das kürzere Wort behält den Platz des längeren, sonst wandert die Kopfzeile.
 		_hint_action.custom_minimum_size.x = _hint_action.size.x
@@ -253,7 +290,7 @@ func _ask_move(asking: bool) -> void:
 ## Auch diese Seite nimmt genau den Platz der Karten ein.
 func _show_page(page: int) -> void:
 	if page > 0 and _page == 0:
-		var room := _groups.size + Vector2(0, (_move.size.y + 14 if _knows_move() else 0.0)) if _groups.visible else _confirm.custom_minimum_size
+		var room := _room()
 		_milestones.custom_minimum_size = room
 		_bonuses.custom_minimum_size = room
 	_let_go()

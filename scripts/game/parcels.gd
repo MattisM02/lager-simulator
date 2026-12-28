@@ -56,7 +56,7 @@ func _process(delta: float) -> void:
 		return
 	left -= delta
 	if left <= 0.0:
-		_game.message.emit("Die übrigen Päckchen hat jemand anderes gefunden.")
+		_game.message.emit("Die übrigen Päckchen sind weg")
 		_finish()
 		return
 	var at := _collector().global_position
@@ -78,8 +78,8 @@ func start() -> void:
 	_rounds += 1
 	left = YARD_TIME if outside else TIME
 	_show_in_basket()
-	_game.message.emit(("Hofrunde: %d Päckchen liegen draußen und bringen mehr. Nimm das Fahrrad!" if outside
-			else "%d Päckchen liegen in der Halle. Mit dem Fahrrad zählen sie doppelt.") % COUNT)
+	_game.message.emit(("Hofrunde: %d Päckchen draußen, ab aufs Fahrrad" if outside
+			else "%d Päckchen in der Halle, mit dem Fahrrad doppelt") % COUNT)
 
 
 ## Weg zum nächsten Päckchen, sonst leer.
@@ -91,7 +91,8 @@ func way() -> Dictionary:
 	for parcel in _parcels:
 		if parcel.position.distance_squared_to(at) < nearest.position.distance_squared_to(at):
 			nearest = parcel
-	return Guide._step("Päckchen %d/%d · %d s" % [found + 1, COUNT, ceili(left)], nearest.position, 0.9)
+	var count := "%d/%d · %d s" % [found + 1, COUNT, ceili(left)]
+	return Guide._step("Päckchen " + count, nearest.position, 0.9, &"", &"kiste", count)
 
 
 func _collector() -> Node3D:

@@ -34,6 +34,8 @@ const EVERYTHING := 0xFFFFF
 const QUALITY_NAMES: Array[String] = ["Hoch", "Mittel", "Niedrig"]
 
 const START_MONEY := Balance.START_MONEY
+## So viele Zeilen rechnet das 3D-Bild mindestens; bei 720 Zeilen ändert das nichts.
+const LEAST_LINES := 480.0
 const RUSH_TIME := Balance.RUSH_TIME
 const RUSH_FACTOR := Balance.RUSH_FACTOR
 const DEMAND_TIME := Balance.DEMAND_TIME
@@ -127,6 +129,8 @@ var _quality := Quality.HIGH
 var _auto_quality := true
 ## Niedrig mit weniger Bildpunkten: der letzte Ausweg der Automatik.
 var _fewer_pixels := false
+## Auflösung des 3D-Bilds nach Grafikstufe, ehe das Fenster mitredet.
+var _lines_scale := 1.0
 var _quality_watch := QualityWatch.new()
 ## Wann das Bild begann und wie lange die Skripte daran rechneten, für die Automatik der Grafikstufe.
 var _frame_begun := 0
@@ -161,6 +165,7 @@ var arrived := false
 
 func _ready() -> void:
 	rng.randomize()
+	get_window().size_changed.connect(_fit_lines)
 	Site.light(($WorldEnvironment as WorldEnvironment).environment, $Sun, $EveningSun)
 	progress.changed.connect(_apply_upgrades)
 	progress.changed.connect(_show_storing_pay)
@@ -207,6 +212,7 @@ func _ready() -> void:
 	player.knows_series = progress.learned.has(&"folge")
 	player.series_learned.connect(func() -> void: progress.learned[&"folge"] = 0.0)
 	player.crate_hint = crate_hint
+	player.spare_hint = is_spare
 	player.drop_hint = drop_hint
 	player.desk_hint = call_hint
 	player.desk_used.connect(call_customer)
@@ -477,7 +483,7 @@ func watch_speed(delta: float, work := 0.0) -> void:
 		return
 	_fewer_pixels = level > Quality.LOW
 	set_quality(mini(level, Quality.LOW) as Quality)
-	message.emit("Grafik automatisch auf %s gestellt. F3 ändert sie." % QUALITY_NAMES[_quality])
+	message.emit("Grafik: %s (automatisch)" % QUALITY_NAMES[_quality])
 
 
 ## Wie lange Prozessor und Grafikkarte am letzten Bild gearbeitet haben, ohne Warten; die längere Zeit zählt.
@@ -511,9 +517,16 @@ func set_quality(quality: Quality) -> void:
 	if _fewer_pixels and not upscale:
 		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 		viewport.scaling_3d_scale = 0.67
+	_lines_scale = viewport.scaling_3d_scale
+	_fit_lines()
 	# Ohne Lampen gäbe es nur gleichmäßiges Licht; die Aufnahme der Halle macht die Decke dunkler.
 	for probe: ReflectionProbe in get_tree().get_nodes_in_group("hall_probe"):
 		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED if upscale else ReflectionProbe.AMBIENT_ENVIRONMENT
+
+
+## Ein kleines Fenster hat ohnehin wenig Bildpunkte: Dort bleiben Schilder und Klemmbrett lesbar.
+func _fit_lines() -> void:
+	get_viewport().scaling_3d_scale = clampf(LEAST_LINES / maxf(get_window().size.y, 1.0), _lines_scale, 1.0)
 
 
 ## use: wie viel das Regal schon mitgemacht hat, 0 = fabrikneu.
@@ -544,7 +557,7 @@ func _tune(vehicle: Vehicle) -> void:
 
 func pay(amount: int) -> bool:
 	if money < amount:
-		message.emit("Dafür reicht das Geld nicht.")
+		message.emit("Zu teuer")
 		return false
 	money -= amount
 	return true
@@ -567,14 +580,14 @@ func look_at_spot(at: Vector3) -> void:
 ## Bestellt eine volle Palette. Sie kommt nach kurzer Zeit im Wareneingang an.
 func order_goods(good: StringName, by_hand := true) -> bool:
 	if _free_inbound_slot() < 0:
-		message.emit("Wareneingang ist voll. Erst Paletten einlagern.")
+		message.emit("Wareneingang voll: erst einlagern")
 		return false
 	var price := delivery_price(good)
 	if not pay(price):
 		return false
 	var slot := _free_inbound_slot()
 	_reserved[slot] = good
-	message.emit("%s bestellt, Lieferung kommt gleich." % Goods.title(good))
+	message.emit("%s bestellt" % Goods.title(good))
 	var timer := get_tree().create_timer(DELIVERY_TIME, false, true)
 	var delivery := {"good": good, "slot": slot, "paid": price, "timer": timer, "by_hand": by_hand}
 	_coming.append(delivery)
@@ -706,7 +719,7 @@ func buy_upgrade(id: StringName) -> bool:
 	if not progress.is_unlocked(id) or progress.is_maxed(id):
 		return false
 	if id == &"tor" and _is_lane_blocked(Hall.EXPRESS_LANE):
-		message.emit("Vor WA 3 steht ein Regal. Erst abreißen.")
+		message.emit("Vor WA 3 steht ein Regal")
 		return false
 	if not pay(progress.price(id)):
 		return false
@@ -751,7 +764,7 @@ func _open_express_gate() -> void:
 	await hall.rebuild(true)
 	set_quality(_quality)
 	_opening = false
-	message.emit("Express-Tor WA 3 ist offen, der Lkw ist unterwegs.")
+	message.emit("Express-Tor WA 3 ist offen")
 	_open_part(Vector3(Hall.EXPRESS_GATE, 0, Hall.NORTH + 6.0), "WA 3 offen")
 
 
@@ -769,7 +782,7 @@ func _grow_wing() -> void:
 		var party := create_tween()
 		party.tween_interval(1.6)
 		party.tween_callback(_open_part.bind(Vector3(Wing.EAST - Wing.WIDTH / 2, Wing.HEIGHT, Wing._middle(_wing.built - 1)), "+%s/min" % Ui.euro(roundi(progress.wing_income() * 60.0 / _wing.built))))
-		message.emit(("Halle 2 ist gewachsen: Abschnitt %d von %d arbeitet." + (" Tab zeigt sie dir." if _worth_seeing > 0.0 else "")) % [_wing.built, Wing.SECTIONS])
+		message.emit("Halle 2: Abschnitt %d von %d arbeitet" % [_wing.built, Wing.SECTIONS])
 
 
 func _run_wing(delta: float) -> void:
@@ -1018,7 +1031,7 @@ func _run_rush(delta: float) -> void:
 	if order:
 		order.rush = maxf(order.rush - delta, 0.0)
 		if order.rush == 0.0:
-			message.emit("Auftrag #%d eilt nicht mehr, er zahlt wieder normal." % order.number)
+			message.emit("Auftrag #%d eilt nicht mehr" % order.number)
 			order = null
 	else:
 		_rush_timer -= delta
@@ -1040,7 +1053,7 @@ func _run_demand(delta: float) -> void:
 	if demand:
 		demand_left -= delta
 		if demand_left <= 0.0:
-			message.emit("%s: Die Nachfrage ist wieder normal." % Goods.title(demand))
+			message.emit("%s: nicht mehr gefragt" % Goods.title(demand))
 			demand = &""
 		return
 	_demand_timer -= delta
@@ -1112,7 +1125,7 @@ func call_customer() -> bool:
 	var order := orders[-1]
 	order.reward = roundi(order.reward * CALL_FACTOR)
 	call_left = CALL_PAUSE
-	message.emit("Auftrag #%d vom Stammkunden: zahlt %s%s" % [order.number, Ui.times(CALL_FACTOR), ", alles ist auf Lager." if in_stock.call(order) else "."])
+	message.emit("Stammkunde: Auftrag #%d zahlt %s" % [order.number, Ui.times(CALL_FACTOR)])
 	called.emit(true)
 	return true
 
@@ -1136,7 +1149,7 @@ func _deliver(delivery: Dictionary) -> void:
 	var slot: int = delivery.slot
 	var truck := hall.trucks[Hall.INBOUND_GATES.find(_inbound_gate(slot))]
 	if not truck.has_room():
-		message.emit("Der Lkw holt gerade neue Ware. %s kommen, sobald er zurück ist." % Goods.title(good))
+		message.emit("%s kommen mit dem nächsten Lkw" % Goods.title(good))
 	while not truck.has_room():
 		await get_tree().physics_frame
 		if delivery not in _coming:
@@ -1144,7 +1157,7 @@ func _deliver(delivery: Dictionary) -> void:
 	_coming.erase(delivery)
 	truck.unload()
 	_roll_in(_spawn_inbound(good, slot), slot)
-	message.emit("Ware ist da: %s im Wareneingang." % Goods.title(good))
+	message.emit("%s sind da" % Goods.title(good))
 
 
 func _spawn_inbound(good: StringName, slot := 0) -> Pallet:
@@ -1269,7 +1282,7 @@ func show_cheer(member: CrewMember) -> void:
 func show_promotion(member: CrewMember, level: int) -> void:
 	member.level = level
 	var faster := roundi(Progress.SKILL_PACE * (level - 1) * 100.0)
-	message.emit("%s ist jetzt Stufe %d und packt %d %% schneller" % [member.nickname, level, faster])
+	message.emit("%s, Stufe %d: packt %d %% schneller" % [member.nickname, level, faster])
 	var big := 2.4 if player.rig.is_plan() else 1.0
 	_rise_text("Stufe %d!" % level, member.global_position + Vector3.UP * 2.7, 0.24 * big, CrewMember.GOLD)
 	Confetti.rain(self, member.global_position + Vector3.UP * 3.0, 1.2, 50)
@@ -1366,7 +1379,7 @@ func _on_jolted(force: float, vehicle: Vehicle) -> void:
 		lost = lost or (not pallet.jolted and _is_wanted(pallet))
 		pallet.jolted = true
 	if lost:
-		message.emit("Angestoßen: Für diese Palette gibt es keinen Zuschlag für saubere Fahrt.")
+		message.emit("Angestoßen: kein Zuschlag für saubere Fahrt")
 
 
 func _on_pallet_dropped(pallet: Pallet) -> void:
@@ -1410,7 +1423,7 @@ func _orders_at(lane: int) -> Array[Order]:
 func drop_hint(vehicle: Vehicle) -> String:
 	var loads := vehicle.loads()
 	var many := loads.size() > 1
-	var what := "Alle %d Paletten absetzen" % loads.size() if many else "Absetzen   ·   %s" % vehicle.load_pallet.describe()
+	var what := "Alle %d Paletten absetzen" % loads.size() if many else Player.DROP
 	var done: Array[Order] = []
 	for pallet: Pallet in loads:
 		var lane := lane_at(pallet.global_position)
@@ -1428,7 +1441,7 @@ func drop_hint(vehicle: Vehicle) -> String:
 	# Bei mehreren steigt der Lohn mit der Serie von Palette zu Palette, also ohne Betrag.
 	if many:
 		return "%s   ·   %d davon verladen" % [what, done.size()]
-	return "Verladen   ·   Auftrag #%d   ·   +%s" % [done[0].number, Ui.euro(reward_for(done[0], true))]
+	return "Verladen   ·   +%s" % Ui.euro(reward_for(done[0], true))
 
 
 func _ship(order: Order, pallet: Pallet) -> void:
@@ -1441,7 +1454,7 @@ func _ship(order: Order, pallet: Pallet) -> void:
 		Confetti.rain(self, pallet.global_position + Vector3.UP * 4.5, 6.0, 140)
 		message.emit("Neue Bestzeit: Auftrag #%d in %s verladen" % [order.number, Order.clock(order.seconds)])
 	elif first:
-		message.emit("Auftrag #%d in %s verladen. Wer schneller packt, bekommt mehr Lohn." % [order.number, Order.clock(order.seconds)])
+		message.emit("Auftrag #%d in %s verladen: schneller zahlt mehr" % [order.number, Order.clock(order.seconds)])
 	pallet.remove_from_group("pallets")
 	pallet.set_carried(true)
 	send_off(pallet, order.lane)
@@ -1591,7 +1604,7 @@ func _celebrate(level: int) -> void:
 
 
 ## Was die nächste Kiste für den eigenen Auftrag bedeutet: {text, tone, back}.
-## tone: 1 gebraucht, 0 egal, -1 falsch. back: Man nähme sie von der eigenen Palette zurück.
+## tone: 1 gebraucht, 0 egal, -1 falsch. left: so viele fehlen noch. back: Man nähme sie von der eigenen Palette zurück.
 func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
 	var work := Guide.own_work(self)
 	if work.is_empty():
@@ -1604,22 +1617,34 @@ func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
 	var there: int = (work.pallet as Pallet).contents().get(good, 0)
 	if pallet == work.pallet:
 		var over := there + int(puts) > wanted
-		var text := "%d/%d für Auftrag #%d" % [there + int(puts), wanted, order.number]
+		var text := "%d/%d" % [there + int(puts), wanted]
 		if wanted == 0:
 			text = "nicht bestellt"
 		elif over:
 			text = "zu viel"
 		return {"text": text, "tone": (-1 if puts else 1) if over else int(puts), "back": not puts}
 	if puts:
-		return {"text": pallet.describe(), "tone": 0, "back": false}
+		# Was der Auftrag noch braucht, gehört auf den BT und nicht zurück auf den Vorrat.
+		if wanted > 0 and work.get("have", {}).get(good, 0) <= wanted:
+			return {"text": pallet.describe(), "tone": -1, "back": false}
+		# Fremde Ware auf einer Vorratspalette wäre ein Durcheinander.
+		return {"text": pallet.describe(), "tone": 0 if pallet.crates.is_empty() or good in pallet.crates else -1, "back": false}
 	var missing: int = wanted - work.have.get(good, 0)
 	if missing > 0:
-		return {"text": "noch %d für Auftrag #%d" % [missing, order.number], "tone": 1, "back": false}
+		return {"text": "noch %d" % missing, "tone": 1, "back": false, "left": missing}
 	for other in orders:
 		# Mit leerer Palette ist noch alles offen.
 		if work.has("fresh") and other.helper < 0 and other.lines.has(good):
 			return {"text": "für Auftrag #%d" % other.number, "tone": 0, "back": false}
-	return {"text": "genug für Auftrag #%d" % order.number if wanted else "nicht bestellt", "tone": -1, "back": false}
+	return {"text": "genug" if wanted else "nicht bestellt", "tone": -1, "back": false}
+
+
+## Hat man von dieser Ware mehr gegriffen, als dem angefangenen Auftrag fehlt?
+func is_spare(good: StringName) -> bool:
+	var work := Guide.own_work(self)
+	if work.is_empty() or (work.pallet as Pallet).crates.is_empty():
+		return false
+	return work.have.get(good, 0) > (work.order as Order).lines.get(good, 0)
 
 
 ## Nach jeder Kiste zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
