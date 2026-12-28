@@ -1,4 +1,4 @@
-# Lager Simulator — Spezifikation & Regeln
+# Pick’n Pack (früher „Lager Simulator“) — Spezifikation & Regeln
 
 ## Projekt
 3D-Spiel (Godot 4.8, GDScript), Repo `MattisM02/lager-simulator` (öffentlich). Kernsäulen:
