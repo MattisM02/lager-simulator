@@ -587,6 +587,35 @@ func test_whole_order_from_empty_pallet_to_truck() -> void:
 	await physics_frames(150)
 
 
+func test_whole_guide_leads_to_storing_when_staff_packs_everything() -> void:
+	await _start()
+	for order in _game.orders:
+		order.helper = 0
+	for pallet in _pallets():
+		pallet.fresh = false
+	check(Guide.next_step(_game).is_empty(), "nichts zu tun, trotzdem: %s" % Guide.next_step(_game))
+	var fresh := _game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(4, 0, 12)))
+	fresh.fresh = true
+	var step := Guide.next_step(_game)
+	check(step.text.begins_with("Einlagern: ") and step.text.ends_with(" holen"), "zu Fuß: %s" % step)
+	var jack := _vehicle("BT")
+	_player.enter(jack)
+	step = Guide.next_step(_game)
+	check(step.text == "Palette aufnehmen" and step.at == fresh.global_position, "auf dem BT: %s" % step)
+	jack.grab(fresh)
+	await physics_frames(2)
+	step = Guide.next_step(_game)
+	check(step.text == "Ins Regalfach stellen · +%s" % Ui.euro(_game.storing_pay()) and not step.ready, "mit Last: %s" % step)
+	check(absf(step.at.y) < 0.3, "Der BT kommt nicht in dieses Fach: %s" % step.at)
+	# Unten alles voll: Der BT hat kein Ziel, der Stapler schon.
+	for rack: Rack in _racks():
+		for index in Rack.PER_LEVEL:
+			if rack.slots[index] == null:
+				rack.put(_game._add_pallet([&"aepfel"], rack.slot_transform(index)), index)
+	check(Guide.next_step(_game).is_empty(), "BT soll in ein volles Regal: %s" % Guide.next_step(_game))
+	check(Guide._free_place(_vehicle("Gabelstapler")).y > 1.0, "Der Stapler findet oben kein Fach")
+
+
 func test_whole_drop_hint_says_what_happens_at_the_gate() -> void:
 	await _start()
 	var first := Order.new()
