@@ -7,6 +7,11 @@ const COUNT := 5
 const TIME := 70.0
 const PAUSE := Vector2(110.0, 190.0)
 const PAY := 15.0
+## Jede dritte Runde liegt draußen auf dem Hof: weitere Wege, mehr Zeit, mehr Lohn.
+const YARD_EVERY := 3
+const YARD_TIME := 95.0
+const YARD_PAY := 1.5
+const YARD := Rect2(-24.0, Hall.NORTH - 30.0, 48.0, 25.0)
 const BIKE := 2.0
 ## Prämie für die ganze Runde, in Päckchen gerechnet.
 const FULL := 5.0
@@ -19,10 +24,12 @@ const GLOW := Color(1.0, 0.72, 0.2)
 
 var left := 0.0
 var found := 0
+var outside := false
 
 var _game: Game
 var _rng := RandomNumberGenerator.new()
 var _pause := PAUSE.x
+var _rounds := 0
 var _parcels: Array[Node3D] = []
 var _time := 0.0
 
@@ -63,15 +70,18 @@ func _process(delta: float) -> void:
 func start() -> void:
 	_pause = _rng.randf_range(PAUSE.x, PAUSE.y)
 	found = 0
+	outside = _rounds % YARD_EVERY == YARD_EVERY - 1
 	for at in _free_places():
 		_parcels.append(_create(at))
 	if _parcels.size() < COUNT:
 		# So voll steht die Halle selten: später noch einmal.
 		_finish()
 		return
-	left = TIME
+	_rounds += 1
+	left = YARD_TIME if outside else TIME
 	_show_in_basket()
-	_game.message.emit("%d Päckchen liegen in der Halle. Mit dem Fahrrad zählen sie doppelt." % COUNT)
+	_game.message.emit(("Hofrunde: %d Päckchen liegen draußen und bringen mehr. Nimm das Fahrrad!" if outside
+			else "%d Päckchen liegen in der Halle. Mit dem Fahrrad zählen sie doppelt.") % COUNT)
 
 
 ## Weg zum nächsten Päckchen, sonst leer.
@@ -91,7 +101,7 @@ func _collector() -> Node3D:
 
 
 func _factor() -> float:
-	return BIKE if _game.player.vehicle is Bicycle else 1.0
+	return (BIKE if _game.player.vehicle is Bicycle else 1.0) * (YARD_PAY if outside else 1.0)
 
 
 func _collect(parcel: Node3D) -> void:
@@ -125,7 +135,7 @@ func _show_in_basket() -> void:
 
 func _free_places() -> Array[Vector3]:
 	var result: Array[Vector3] = []
-	var floor_area := _game.hall.floor_rect().grow(-2.0)
+	var floor_area := YARD if outside else _game.hall.floor_rect().grow(-2.0)
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(1.6, 1.6, 1.6)
 	var query := PhysicsShapeQueryParameters3D.new()

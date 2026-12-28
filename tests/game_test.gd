@@ -1438,6 +1438,20 @@ func test_vehicle_bicycle_collects_lost_parcels() -> void:
 	parcels.left = 0.01
 	await _frames(3)
 	check(not parcels.is_running(), "Runde endet nicht")
+	# Die dritte Runde liegt auf dem Hof und bringt mehr.
+	parcels.start()
+	check(parcels.outside and parcels._parcels.size() == Parcels.COUNT, "keine Hofrunde")
+	for parcel in parcels._parcels:
+		check(Parcels.YARD.has_point(Vector2(parcel.position.x, parcel.position.z)) and parcel.position.z < Hall.NORTH - 4.0,
+				"Päckchen nicht auf dem Hof: %s" % parcel.position)
+	money = _game.money
+	expected = _game.tip_amount(Parcels.PAY * Parcels.BIKE * Parcels.YARD_PAY)
+	_put(bike, parcels._parcels[0].position, 0.0)
+	await _frames(3)
+	check(_game.money == money + expected, "Hof: %d statt %d" % [_game.money - money, expected])
+	parcels._finish()
+	parcels.start()
+	check(not parcels.outside, "auch die nächste Runde liegt draußen")
 
 
 func test_vehicle_e_bike_whirrs_only_while_pedalling() -> void:
