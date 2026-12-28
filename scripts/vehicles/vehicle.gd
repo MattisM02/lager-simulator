@@ -109,6 +109,10 @@ var _fork_level := 0.0
 var _fork_latched := false
 
 
+## Abnutzung: 0 leicht, 1 mittel, -1 noch nicht gewürfelt. Bleibt für immer.
+var worn := -1
+
+
 func _ready() -> void:
 	add_to_group("vehicles")
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
@@ -118,7 +122,9 @@ func _ready() -> void:
 	add_child(body)
 	fork = Node3D.new()
 	add_child(fork)
-	_build()
+	if worn < 0:
+		worn = int(Wear.is_medium(Vector2(position.x, position.z), hash(title)))
+	Wear.build(worn == 1, _build)
 	Geo.join_shadows(self)
 	if not shades.is_empty():
 		var spots := Geo.new()
@@ -225,6 +231,9 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 				_tilt_velocity.x += (speed - real) * 0.25
 				if absf(speed - real) > JOLT:
 					jolted.emit(absf(speed - real))
+					var rack := get_last_slide_collision().get_collider() as Rack
+					if rack:
+						rack.strain(roundi(absf(speed - real) * RackWear.BUMP))
 				speed = real
 	var lateral := speed * yaw_step / delta
 	_sway(Vector2((speed - old_speed) / delta, lateral), delta)
@@ -609,6 +618,8 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 		pallet.global_position.y = 0.0
 	else:
 		(slot.rack as Store).put(pallet, slot.index)
+		if slot.rack is Rack:
+			(slot.rack as Rack).strain(RackWear.STORE)
 	Noises.play(get_parent(), &"wood", pallet.global_position, -4.0, 1.0 - pallet.crates.size() * 0.01)
 	pallet_dropped.emit(pallet)
 

@@ -1,0 +1,78 @@
+class_name Packs
+## Regalware in ihrer Handelsverpackung. Eine Zeile je Packung:
+##   size   Breite (vorn), Höhe, Tiefe in Metern; Ursprung ist die Mitte der Unterseite, vorn ist +z
+##   weight Gewicht in kg
+##   bears  so viele kg dürfen oben drauf stehen
+##   buy, sell  je Packung, auf derselben Skala wie bei Goods
+## Das Aussehen steht unter derselben Kennung in PackModels.LOOKS; ohne Eintrag wird es ein schlichter Karton.
+
+const CATALOG := {
+	&"spaghetti": {"title": "Spaghetti", "group": "Nudeln und Reis", "size": Vector3(0.3, 0.16, 0.27), "weight": 10.4, "bears": 60.0, "buy": 1.3, "sell": 2.9},
+	&"penne": {"title": "Penne", "group": "Nudeln und Reis", "size": Vector3(0.4, 0.22, 0.3), "weight": 6.4, "bears": 40.0, "buy": 1.2, "sell": 2.7},
+	&"spiralnudeln": {"title": "Spiralnudeln", "group": "Nudeln und Reis", "size": Vector3(0.4, 0.25, 0.3), "weight": 6.6, "bears": 45.0, "buy": 1.2, "sell": 2.7},
+	&"reis": {"title": "Reis", "group": "Nudeln und Reis", "size": Vector3(0.26, 0.19, 0.28), "weight": 10.2, "bears": 80.0, "buy": 1.4, "sell": 3.0},
+	&"mehl": {"title": "Mehl", "group": "Backen", "size": Vector3(0.4, 0.16, 0.2), "weight": 12.3, "bears": 90.0, "buy": 0.9, "sell": 2.2},
+	&"zucker": {"title": "Zucker", "group": "Backen", "size": Vector3(0.35, 0.14, 0.18), "weight": 10.2, "bears": 100.0, "buy": 1.0, "sell": 2.3},
+	&"salz": {"title": "Salz", "group": "Backen", "size": Vector3(0.27, 0.14, 0.2), "weight": 9.4, "bears": 90.0, "buy": 0.7, "sell": 1.8},
+	&"haferflocken": {"title": "Haferflocken", "group": "Frühstück", "size": Vector3(0.4, 0.22, 0.2), "weight": 5.4, "bears": 30.0, "buy": 1.0, "sell": 2.3},
+	&"muesli": {"title": "Müsli", "group": "Frühstück", "size": Vector3(0.4, 0.29, 0.2), "weight": 5.7, "bears": 25.0, "buy": 1.6, "sell": 3.5},
+	&"cornflakes": {"title": "Cornflakes", "group": "Frühstück", "size": Vector3(0.6, 0.32, 0.3), "weight": 5.6, "bears": 15.0, "buy": 1.7, "sell": 3.7},
+	&"marmelade": {"title": "Marmelade", "group": "Frühstück", "size": Vector3(0.32, 0.21, 0.16), "weight": 11.0, "bears": 60.0, "buy": 1.7, "sell": 3.8},
+	&"nusscreme": {"title": "Nusscreme", "group": "Frühstück", "size": Vector3(0.36, 0.12, 0.27), "weight": 6.4, "bears": 50.0, "buy": 1.9, "sell": 4.1},
+	&"tomaten": {"title": "Tomaten in Stücken", "group": "Konserven", "size": Vector3(0.3, 0.115, 0.225), "weight": 5.8, "bears": 120.0, "buy": 0.9, "sell": 2.2},
+	&"mais": {"title": "Mais", "group": "Konserven", "size": Vector3(0.3, 0.22, 0.225), "weight": 9.6, "bears": 120.0, "buy": 1.3, "sell": 2.9},
+	&"erbsen": {"title": "Erbsen und Möhren", "group": "Konserven", "size": Vector3(0.3, 0.125, 0.2), "weight": 5.5, "bears": 110.0, "buy": 0.9, "sell": 2.2},
+	&"ravioli": {"title": "Ravioli", "group": "Konserven", "size": Vector3(0.3, 0.25, 0.2), "weight": 10.9, "bears": 110.0, "buy": 1.5, "sell": 3.3},
+	&"thunfisch": {"title": "Thunfisch", "group": "Konserven", "size": Vector3(0.34, 0.13, 0.255), "weight": 7.2, "bears": 100.0, "buy": 2.0, "sell": 4.3},
+	&"gurkenglas": {"title": "Gewürzgurken", "group": "Gläser", "size": Vector3(0.3, 0.175, 0.2), "weight": 7.4, "bears": 60.0, "buy": 1.1, "sell": 2.6},
+	&"nudelsosse": {"title": "Nudelsoße", "group": "Gläser", "size": Vector3(0.3, 0.15, 0.225), "weight": 8.3, "bears": 60.0, "buy": 1.4, "sell": 3.1},
+	&"ketchup": {"title": "Ketchup", "group": "Gläser", "size": Vector3(0.3, 0.21, 0.2), "weight": 6.8, "bears": 30.0, "buy": 1.2, "sell": 2.7},
+	&"oel": {"title": "Sonnenblumenöl", "group": "Öl und Essig", "size": Vector3(0.4, 0.28, 0.24), "weight": 14.3, "bears": 70.0, "buy": 2.1, "sell": 4.5},
+	&"essig": {"title": "Essig", "group": "Öl und Essig", "size": Vector3(0.24, 0.27, 0.16), "weight": 5.3, "bears": 50.0, "buy": 0.7, "sell": 1.8},
+	&"wasser": {"title": "Mineralwasser", "group": "Getränke", "size": Vector3(0.27, 0.32, 0.18), "weight": 9.2, "bears": 75.0, "buy": 0.8, "sell": 2.0},
+	&"orangenlimo": {"title": "Orangenlimo", "group": "Getränke", "size": Vector3(0.27, 0.33, 0.18), "weight": 9.3, "bears": 75.0, "buy": 0.9, "sell": 2.2},
+	&"cola": {"title": "Cola", "group": "Getränke", "size": Vector3(0.285, 0.34, 0.19), "weight": 9.4, "bears": 75.0, "buy": 1.0, "sell": 2.3},
+	&"energydrink": {"title": "Energydrink", "group": "Getränke", "size": Vector3(0.32, 0.135, 0.213), "weight": 6.7, "bears": 90.0, "buy": 1.4, "sell": 3.2},
+	&"wasserkasten": {"title": "Wasser im Kasten", "group": "Getränke", "size": Vector3(0.36, 0.33, 0.27), "weight": 17.0, "bears": 90.0, "buy": 1.0, "sell": 2.4},
+	&"orangensaft": {"title": "Orangensaft", "group": "Getränke", "size": Vector3(0.28, 0.2, 0.18), "weight": 8.5, "bears": 60.0, "buy": 1.4, "sell": 3.1},
+	&"apfelsaft": {"title": "Apfelsaft", "group": "Getränke", "size": Vector3(0.28, 0.2, 0.18), "weight": 8.5, "bears": 60.0, "buy": 1.3, "sell": 2.9},
+	&"milch": {"title": "H-Milch", "group": "Milch und Eier", "size": Vector3(0.285, 0.2, 0.27), "weight": 12.7, "bears": 90.0, "buy": 1.4, "sell": 3.0},
+	&"eier": {"title": "Eier", "group": "Milch und Eier", "size": Vector3(0.5, 0.21, 0.3), "weight": 11.3, "bears": 2.0, "buy": 2.4, "sell": 5.2},
+	&"bierkasten": {"title": "Bier im Kasten", "group": "Bier, Wein und Sekt", "size": Vector3(0.4, 0.29, 0.3), "weight": 17.5, "bears": 90.0, "buy": 1.8, "sell": 3.9},
+	&"bierdosen": {"title": "Dosenbier", "group": "Bier, Wein und Sekt", "size": Vector3(0.4, 0.17, 0.267), "weight": 12.9, "bears": 100.0, "buy": 1.7, "sell": 3.7},
+	&"rotwein": {"title": "Rotwein", "group": "Bier, Wein und Sekt", "size": Vector3(0.24, 0.32, 0.16), "weight": 7.9, "bears": 60.0, "buy": 2.3, "sell": 5.0},
+	&"weisswein": {"title": "Weißwein", "group": "Bier, Wein und Sekt", "size": Vector3(0.24, 0.32, 0.16), "weight": 7.9, "bears": 60.0, "buy": 2.2, "sell": 4.8},
+	&"rosewein": {"title": "Roséwein", "group": "Bier, Wein und Sekt", "size": Vector3(0.24, 0.32, 0.16), "weight": 7.9, "bears": 60.0, "buy": 2.2, "sell": 4.8},
+	&"sekt": {"title": "Sekt", "group": "Bier, Wein und Sekt", "size": Vector3(0.285, 0.33, 0.19), "weight": 9.7, "bears": 70.0, "buy": 2.5, "sell": 5.4},
+	&"kaffee": {"title": "Gemahlener Kaffee", "group": "Kaffee und Tee", "size": Vector3(0.38, 0.15, 0.18), "weight": 6.3, "bears": 60.0, "buy": 2.6, "sell": 5.6},
+	&"kaffeebohnen": {"title": "Kaffeebohnen", "group": "Kaffee und Tee", "size": Vector3(0.4, 0.31, 0.27), "weight": 8.5, "bears": 35.0, "buy": 3.0, "sell": 6.3},
+	&"tee": {"title": "Kräutertee", "group": "Kaffee und Tee", "size": Vector3(0.3, 0.16, 0.2), "weight": 1.6, "bears": 20.0, "buy": 1.0, "sell": 2.4},
+	&"kekse": {"title": "Butterkekse", "group": "Süßes und Salziges", "size": Vector3(0.3, 0.19, 0.2), "weight": 3.6, "bears": 20.0, "buy": 1.1, "sell": 2.6},
+	&"schokolade": {"title": "Schokolade", "group": "Süßes und Salziges", "size": Vector3(0.27, 0.12, 0.18), "weight": 4.3, "bears": 35.0, "buy": 1.7, "sell": 3.8},
+	&"fruchtgummi": {"title": "Fruchtgummi", "group": "Süßes und Salziges", "size": Vector3(0.4, 0.2, 0.3), "weight": 5.1, "bears": 25.0, "buy": 1.4, "sell": 3.2},
+	&"chips": {"title": "Chips", "group": "Süßes und Salziges", "size": Vector3(0.6, 0.39, 0.4), "weight": 2.7, "bears": 8.0, "buy": 1.6, "sell": 3.6},
+	&"salzstangen": {"title": "Salzstangen", "group": "Süßes und Salziges", "size": Vector3(0.4, 0.27, 0.2), "weight": 2.9, "bears": 12.0, "buy": 0.9, "sell": 2.2},
+	&"toastbrot": {"title": "Toastbrot", "group": "Brot", "size": Vector3(0.6, 0.23, 0.4), "weight": 7.6, "bears": 40.0, "buy": 1.2, "sell": 2.8},
+	&"knaeckebrot": {"title": "Knäckebrot", "group": "Brot", "size": Vector3(0.33, 0.17, 0.26), "weight": 3.4, "bears": 18.0, "buy": 1.0, "sell": 2.4},
+	&"toilettenpapier": {"title": "Toilettenpapier", "group": "Papier", "size": Vector3(0.6, 0.5, 0.4), "weight": 6.6, "bears": 25.0, "buy": 1.9, "sell": 4.2},
+	&"kuechenrolle": {"title": "Küchenrolle", "group": "Papier", "size": Vector3(0.48, 0.5, 0.36), "weight": 4.7, "bears": 15.0, "buy": 1.6, "sell": 3.6},
+	&"taschentuecher": {"title": "Taschentücher", "group": "Papier", "size": Vector3(0.4, 0.28, 0.3), "weight": 4.3, "bears": 30.0, "buy": 1.2, "sell": 2.7},
+	&"waschpulver": {"title": "Waschpulver", "group": "Waschen und Putzen", "size": Vector3(0.4, 0.3, 0.27), "weight": 14.6, "bears": 70.0, "buy": 2.4, "sell": 5.1},
+	&"fluessigwaschmittel": {"title": "Flüssigwaschmittel", "group": "Waschen und Putzen", "size": Vector3(0.4, 0.31, 0.25), "weight": 12.5, "bears": 45.0, "buy": 2.3, "sell": 5.0},
+	&"spuelmittel": {"title": "Spülmittel", "group": "Waschen und Putzen", "size": Vector3(0.35, 0.25, 0.19), "weight": 8.6, "bears": 35.0, "buy": 1.1, "sell": 2.6},
+	&"muellbeutel": {"title": "Müllbeutel", "group": "Waschen und Putzen", "size": Vector3(0.36, 0.2, 0.24), "weight": 7.5, "bears": 60.0, "buy": 1.3, "sell": 2.9},
+	&"windeln": {"title": "Windeln", "group": "Hygiene", "size": Vector3(0.6, 0.36, 0.29), "weight": 8.2, "bears": 30.0, "buy": 2.7, "sell": 5.8},
+	&"shampoo": {"title": "Shampoo", "group": "Hygiene", "size": Vector3(0.28, 0.2, 0.16), "weight": 4.9, "bears": 25.0, "buy": 1.4, "sell": 3.2},
+	&"zahnpasta": {"title": "Zahnpasta", "group": "Hygiene", "size": Vector3(0.22, 0.15, 0.19), "weight": 2.2, "bears": 30.0, "buy": 1.2, "sell": 2.8},
+	&"hundefutter": {"title": "Hundefutter", "group": "Tierbedarf", "size": Vector3(0.4, 0.14, 0.6), "weight": 10.1, "bears": 50.0, "buy": 1.9, "sell": 4.1},
+	&"katzenfutter": {"title": "Katzenfutter", "group": "Tierbedarf", "size": Vector3(0.3, 0.22, 0.225), "weight": 11.2, "bears": 110.0, "buy": 1.5, "sell": 3.3},
+	&"katzenstreu": {"title": "Katzenstreu", "group": "Tierbedarf", "size": Vector3(0.36, 0.15, 0.5), "weight": 10.2, "bears": 60.0, "buy": 0.9, "sell": 2.2},
+	&"akkuschrauber": {"title": "Akkuschrauber", "group": "Aktionsware", "size": Vector3(0.47, 0.33, 0.36), "weight": 9.8, "bears": 50.0, "buy": 3.4, "sell": 7.0},
+	&"pfannen": {"title": "Pfannen", "group": "Aktionsware", "size": Vector3(0.53, 0.16, 0.33), "weight": 7.1, "bears": 70.0, "buy": 2.9, "sell": 6.1},
+	&"gummistiefel": {"title": "Gummistiefel", "group": "Aktionsware", "size": Vector3(0.58, 0.37, 0.44), "weight": 9.4, "bears": 40.0, "buy": 2.8, "sell": 6.0},
+}
+
+
+## Alle Packungen teilen sich ein Material. crushed: eingedrückt, wenn zu viel darauf steht.
+static func mesh(id: StringName, crushed := false) -> ArrayMesh:
+	return PackModels.mesh(id, CATALOG[id].size, crushed)

@@ -639,7 +639,7 @@ func place(item: StringName, at: Vector3, yaw: float, quiet := false) -> bool:
 	var step := {"item": item, "at": at, "yaw": yaw}
 	match item:
 		&"regal", &"boden":
-			var rack := _game.add_store(item, at, yaw)
+			var rack := _game.add_store(item, at, yaw, 0)
 			step.node = rack
 			_settle(rack)
 			rack.assemble()
@@ -750,7 +750,7 @@ func _rebuild(step: Dictionary) -> bool:
 	# Der Lagerplatz bekommt seine alte Nummer wieder.
 	var last: int = Store.counters[step.kind]
 	Store.counters[step.kind] = step.number - 1
-	var rack := _game.add_store(step.kind, step.at, step.yaw)
+	var rack := _game.add_store(step.kind, step.at, step.yaw, step.use)
 	Store.counters[step.kind] = last
 	_settle(rack)
 	rack.assemble()
@@ -788,7 +788,7 @@ func rack_at(at: Vector3) -> Store:
 ## damit als erledigt: Sonst gäbe es den vollen Preis nach dem halben noch einmal.
 func _forget(rack: Store) -> void:
 	_steps = _steps.filter(func(step: Dictionary) -> bool: return step.get("node") != rack)
-	_steps.append({"item": &"abriss", "kind": rack.kind(), "at": rack.position, "yaw": rack.rotation.y, "number": rack.number()})
+	_steps.append({"item": &"abriss", "kind": rack.kind(), "at": rack.position, "yaw": rack.rotation.y, "number": rack.number(), "use": rack.wear()})
 
 
 func demolish(at: Vector3) -> bool:

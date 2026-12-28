@@ -53,6 +53,11 @@ func levels() -> Array[float]:
 	return [0.0]
 
 
+## Wie viel der Lagerplatz schon mitgemacht hat; nur Regale altern, siehe RackWear.
+func wear() -> int:
+	return 0
+
+
 ## Tiefe der Grundfläche.
 func depth() -> float:
 	return 1.1

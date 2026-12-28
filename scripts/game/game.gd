@@ -521,13 +521,15 @@ func _fit_lines() -> void:
 	get_viewport().scaling_3d_scale = clampf(LEAST_LINES / maxf(get_window().size.y, 1.0), _lines_scale, 1.0)
 
 
-func add_rack(at: Vector3, yaw: float) -> Rack:
-	return add_store(&"regal", at, yaw)
+func add_rack(at: Vector3, yaw: float, use := RackWear.USED) -> Rack:
+	return add_store(&"regal", at, yaw, use)
 
 
-## Neuer Lagerplatz: &"regal" oder &"boden".
-func add_store(kind: StringName, at: Vector3, yaw: float) -> Store:
+## Neuer Lagerplatz: &"regal" oder &"boden". use: wie viel ein Regal schon mitgemacht hat, 0 = fabrikneu.
+func add_store(kind: StringName, at: Vector3, yaw: float, use := RackWear.USED) -> Store:
 	var store: Store = Rack.new() if kind == &"regal" else FloorBlock.new()
+	if store is Rack:
+		(store as Rack).use = use
 	store.position = at
 	store.rotation.y = yaw
 	add_child(store)
@@ -1732,13 +1734,13 @@ func to_save() -> Dictionary:
 	var stores := {&"regal": [], &"boden": []}
 	for rack: Store in get_tree().get_nodes_in_group("stores"):
 		stores[rack.kind()].append([rack.global_transform, rack.slots.map(func(pallet: Pallet) -> Variant:
-			return pallet.crates.duplicate() if pallet else null)])
+			return pallet.crates.duplicate() if pallet else null), rack.wear()])
 	var vehicles := []
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		vehicles.append([vehicle.title, vehicle.global_transform, vehicle.load_pallet.crates.duplicate() if vehicle.load_pallet else null,
 				vehicle.load_pallet != null and vehicle.load_pallet.fresh,
 				# Nur der große BT trägt mehr als eine.
-				vehicle.loads().slice(0, -1).map(func(pallet: Pallet) -> Array: return [pallet.crates.duplicate(), pallet.fresh])])
+				vehicle.loads().slice(0, -1).map(func(pallet: Pallet) -> Array: return [pallet.crates.duplicate(), pallet.fresh]), vehicle.worn])
 	# Je Ausgang die Ladung samt angesammeltem Lohn. Ist der Lkw voll oder unterwegs, zählt,
 	# was am Tor auf den nächsten wartet.
 	var trucks := []
@@ -1781,7 +1783,8 @@ func from_save(data: Dictionary) -> void:
 		order.rush = entry[4] if entry.size() > 4 else 0.0
 		orders.append(order)
 	for entry: Array in data.racks:
-		_fill_store(add_store(&"regal", entry[0].origin, entry[0].basis.get_euler().y), entry[1])
+		# Ältere Spielstände kennen das Alter der Regale nicht, dort sind alle gebraucht.
+		_fill_store(add_store(&"regal", entry[0].origin, entry[0].basis.get_euler().y, entry[2] if entry.size() > 2 else RackWear.USED), entry[1])
 	for entry: Array in data.get("floors", []):
 		_fill_store(add_store(&"boden", entry[0].origin, entry[0].basis.get_euler().y), entry[1])
 	for entry: Array in data.pallets:
@@ -1791,7 +1794,9 @@ func from_save(data: Dictionary) -> void:
 		var kinds := {"BT": PalletJack, "Großer BT": LongJack, "Gabelstapler": Forklift, "Fahrrad": Bicycle}
 		if not kinds.has(entry[0]):
 			continue
-		var vehicle: Vehicle = add_vehicle(kinds[entry[0]].new(), entry[1].origin, entry[1].basis.get_euler().y)
+		var built: Vehicle = kinds[entry[0]].new()
+		built.worn = entry[5] if entry.size() > 5 else -1
+		var vehicle := add_vehicle(built, entry[1].origin, entry[1].basis.get_euler().y)
 		var loads: Array = entry[4] if entry.size() > 4 else []
 		if entry[2] != null:
 			loads.append([entry[2], entry.size() > 3 and entry[3]])
