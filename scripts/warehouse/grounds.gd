@@ -47,6 +47,7 @@ func _ready() -> void:
 	_build_flags()
 	_build_street_lamps()
 	_build_masts()
+	_build_road_lamps()
 	_build_cars()
 	_build_trees()
 	add_child(Landmarks.new())
@@ -356,6 +357,45 @@ const MASTS := [
 ]
 
 
+## Laternen an der Landstraße, der Ausfahrt und den Plätzen: Fuß (x, z) und Richtung des Auslegers in Grad.
+const ROAD_LAMPS := [
+	[Vector2(-100, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-70, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-40, PUBLIC_ROAD - 5.6), 180.0],
+	[Vector2(-11, PUBLIC_ROAD - 5.6), 180.0], [Vector2(20, PUBLIC_ROAD - 5.6), 180.0], [Vector2(50, PUBLIC_ROAD - 5.6), 180.0],
+	[Vector2(80, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-5.6, 76), -90.0],
+	[Vector2(-59, 30.9), 0.0], [Vector2(-44, 30.9), 0.0], [Vector2(49, 42.9), 0.0],
+]
+
+
+func _build_road_lamps() -> void:
+	const TALL := 7.6
+	const REACH := 1.7
+	var night: bool = Site.value("night")
+	var steel := Geo.material(Color(0.4, 0.42, 0.44), 0.5, 0.6)
+	var head := Geo.material(Color(0.2, 0.21, 0.23), 0.5, 0.4)
+	var lens := Geo.material(Color(1.0, 0.88, 0.68), 0.3, 0.0, 10.0) if night else Geo.material(Color(0.85, 0.87, 0.88), 0.2)
+	# Der Ausleger zeigt nach -Z
+	var geo := Geo.new()
+	geo.cylinder(steel, 0.13, 1.1, Vector3(0, 0.55, 0), Vector3.ZERO, 0.12, 14)
+	geo.cylinder(steel, 0.085, TALL - 1.0, Vector3(0, 1.0 + (TALL - 1.0) / 2, 0), Vector3.ZERO, 0.055, 14)
+	geo.box(head, Vector3(0.09, 0.34, 0.02), Vector3(0, 0.75, 0.125))
+	geo.rod(steel, 0.045, Vector3(0, TALL - 0.03, 0.03), Vector3(0, TALL + 0.22, -REACH + 0.3), 10)
+	geo.box(head, Vector3(0.3, 0.09, 0.78), Vector3(0, TALL + 0.24, -REACH), Vector3(-4, 0, 0), 0.03)
+	geo.box(lens, Vector3(0.22, 0.02, 0.58), Vector3(0, TALL + 0.19, -REACH), Vector3(-4, 0, 0))
+	var mesh := geo.mesh_with_lods()
+	var body := _body()
+	for spot: Array in ROAD_LAMPS:
+		var lamp := MeshInstance3D.new()
+		lamp.name = "RoadLamp"
+		lamp.mesh = mesh
+		lamp.layers = Layers.OUTDOOR
+		lamp.position = Vector3(spot[0].x, 0, spot[0].y)
+		lamp.rotation_degrees.y = spot[1]
+		add_child(lamp, true)
+		Geo.collider(body, Vector3(0.3, 3.0, 0.3), lamp.position + Vector3.UP * 1.5)
+		if night:
+			flood(lamp, Vector3(0, TALL + 0.1, -REACH), Vector3(0, -1, -0.12), 68.0, 20.0, Color(1.0, 0.84, 0.6), 13.0)
+
+
 func _build_masts() -> void:
 	const TALL := 12.0
 	var night: bool = Site.value("night")
@@ -474,11 +514,12 @@ func _build_neighbours() -> void:
 		Geo.collider(hall, size, Vector3(0, size.y / 2, 0))
 		_neighbour(size, entry[3]).instance(hall).layers = Layers.TREES
 		var label := Geo.sign_text(hall, entry[4], Vector3(-size.x * 0.22, size.y - 1.75, size.z / 2 + 0.2), 1.7, Color(0.95, 0.95, 0.92))
-		label.shaded = true
+		# Nachts leuchtet der Schriftzug
+		label.shaded = not Site.value("night")
 		if Site.value("night"):
 			# Licht über den Rampen
 			for x: float in [-0.36, -0.02]:
-				flood(hall, Vector3(size.x * x, 6.2, size.z / 2 + 1.0), Vector3(0, -1, 0.45), 66.0, 19.0, Color(1.0, 0.84, 0.6), 9.0)
+				flood(hall, Vector3(size.x * x, 6.6, size.z / 2 + 2.2), Vector3(0, -1, 0.1), 74.0, 22.0, Color(1.0, 0.84, 0.6), 14.0)
 
 
 ## Halle mit Blick nach +Z: Sockel, Fensterband, Laderampen, Dachkante und Lüftungsgeräte.
@@ -487,7 +528,7 @@ static func _neighbour(size: Vector3, color: Color) -> Geo:
 	var plinth := Geo.textured("concrete", Color(0.45, 0.46, 0.47), 0.3)
 	var stripe := Geo.paint(color)
 	var roof := Geo.material(Color(0.3, 0.31, 0.32), 0.95)
-	var pane := Site.pane()
+	var pane := Site.lit_pane(size.y - 0.6)
 	var steel := Geo.material(Color(0.55, 0.57, 0.59), 0.5, 0.5)
 	var door := Geo.textured("shutter", Color(0.8, 0.82, 0.84), 0.5)
 	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.9)
@@ -517,7 +558,7 @@ static func _neighbour(size: Vector3, color: Color) -> Geo:
 	var middle := size.x / 2 - office / 2 - 1.0
 	for y: float in [2.0, 5.0]:
 		if y + 1.6 < size.y - 2.6:
-			geo.box(pane, Vector3(office, 1.5, 0.1), Vector3(middle, y, front + 0.02))
+			geo.box(Site.lit_pane(y + 1.25, y - 1.5, 5.0, false), Vector3(office, 1.5, 0.1), Vector3(middle, y, front + 0.02))
 			for i in int(office / 2.0) + 1:
 				geo.box(steel, Vector3(0.09, 1.5, 0.16), Vector3(middle - office / 2 + i * 2.0, y, front + 0.02))
 	geo.box(dark, Vector3(1.8, 2.5, 0.2), Vector3(middle - office / 2 - 2.0, 1.25, front + 0.02))

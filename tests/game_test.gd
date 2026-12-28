@@ -3369,6 +3369,22 @@ func test_whole_pictures_are_not_smoothed() -> void:
 			check(not camera.is_physics_interpolated(), "Bildkamera wird geglättet: %s" % camera.get_path())
 
 
+func test_building_road_lamps_stand_beside_the_road() -> void:
+	await _start()
+	var lamps := _game.find_children("RoadLamp*", "MeshInstance3D", true, false)
+	check(lamps.size() == Grounds.ROAD_LAMPS.size(), "Laternen: %d" % lamps.size())
+	for lamp: MeshInstance3D in lamps:
+		var at := lamp.global_position
+		check(absf(at.z - Grounds.PUBLIC_ROAD) > 4.3 and not (absf(at.x) < 4.3 and at.z > Grounds.RING_SOUTH), "Laterne auf der Straße: %s" % at)
+		var spot := Vector2(at.x, at.z)
+		check(not Grounds.PARKING.has_point(spot) and not Grounds.TRAILER_LOT.has_point(spot), "Laterne auf dem Stellplatz: %s" % at)
+		# Der Ausleger reicht über den Asphalt
+		var head := lamp.global_transform * Vector3(0, 0, -1.7)
+		var over := Vector2(head.x, head.z)
+		check(absf(head.z - Grounds.PUBLIC_ROAD) < 4.2 or absf(head.x) < 4.2 or Grounds.PARKING.has_point(over) or Grounds.TRAILER_LOT.has_point(over),
+				"Laterne leuchtet neben die Straße: %s" % head)
+
+
 func test_building_second_hall_is_lit_at_night() -> void:
 	for site: int in [0, 3]:
 		var game: Game = load("res://scenes/main.tscn").instantiate()
