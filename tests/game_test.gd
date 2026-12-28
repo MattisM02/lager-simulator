@@ -1173,6 +1173,65 @@ func test_hall_desk_screens_show_the_real_figures() -> void:
 			check(number.position.x + number.get_aabb().end.x < (row.lane as Label3D).position.x, "Nummer stößt an das Tor")
 
 
+func test_hall_desk_call_brings_a_better_order() -> void:
+	await _start()
+	var before := _game.orders.size()
+	_player.global_position = Vector3(Hall.OFFICE_X - 0.7, 0.05, Hall.NORTH + 1.6)
+	_player.rig.yaw = 0.0
+	_player.rig.pitch = -0.2
+	await physics_frames(3)
+	check(_player.at_desk(), "Am Tisch wird der Leitstand nicht erkannt")
+	_game.progress.stats[&"shipped"] = 0
+	await _tap(KEY_E)
+	check(_game.orders.size() == before, "Anruf geht schon vor dem ersten Verladen")
+	check(not _player.prompt().begins_with("E "), "Hinweis verspricht einen Anruf: %s" % _player.prompt())
+	_game.progress.stats[&"shipped"] = 5
+	check(_player.prompt().begins_with("E  Kunden anrufen"), "Hinweis: %s" % _player.prompt())
+	await _tap(KEY_E)
+	check(_game.orders.size() == before + 1, "Kein neuer Auftrag: %d" % _game.orders.size())
+	var order: Order = _game.orders[-1]
+	var plain := 60 + 25 * order.lines.size()
+	for good: StringName in order.lines:
+		plain += order.lines[good] * int(Goods.CATALOG[good].sell)
+	if order.is_express():
+		plain = roundi(plain * Order.EXPRESS)
+	check(order.reward == roundi(plain * Game.CALL_FACTOR), "Lohn %d statt %d" % [order.reward, roundi(plain * Game.CALL_FACTOR)])
+	# Danach ist die Leitung besetzt, auch nach dem Laden.
+	check(_player.prompt().begins_with("Leitung besetzt"), "Hinweis: %s" % _player.prompt())
+	await _tap(KEY_E)
+	check(_game.orders.size() == before + 1, "Zweiter Anruf trotz besetzter Leitung")
+	check(_game.to_save().call_left > Game.CALL_PAUSE - 5.0, "Pause fehlt im Spielstand")
+	# Die Liste lässt sich nur um einen Platz überziehen.
+	_game.call_left = 0.0
+	while _game.orders.size() < _game.progress.max_orders():
+		_game._new_order()
+	check(_game.call_customer(), "Bei voller Liste geht kein Anruf")
+	_game.call_left = 0.0
+	check(not _game.call_customer() and _game.orders.size() == _game.progress.max_orders() + 1, "Liste läuft über: %d" % _game.orders.size())
+	# Vom Tisch abgewandt oder weiter weg gilt die Taste wieder anderem.
+	_player.rig.yaw = PI
+	check(not _player.at_desk(), "Leitstand reagiert im Rücken")
+	_player.rig.yaw = 0.0
+	_player.global_position.z = Hall.NORTH + 4.0
+	check(not _player.at_desk(), "Leitstand reagiert aus der Ferne")
+
+
+func test_hall_desk_call_asks_for_goods_in_stock() -> void:
+	await _start()
+	_game.progress.stats[&"shipped"] = 5
+	var fits := 0
+	for i in 12:
+		_game.orders.clear()
+		_game.call_left = 0.0
+		_game._order_count = 40
+		check(_game.call_customer(), "Anruf %d geht nicht" % i)
+		var there := _game.stock()
+		var order: Order = _game.orders[-1]
+		if order.lines.keys().all(func(good: StringName) -> bool: return there.get(good, 0) >= order.lines[good]):
+			fits += 1
+	check(fits >= 10, "Nur %d von 12 Aufträgen sind auf Lager: %s" % [fits, _game.stock()])
+
+
 func test_hall_ram_guard_leaves_the_doors_free() -> void:
 	await _start()
 	var fittings: MeshInstance3D = _game.hall.find_child("FittingsLow", true, false)

@@ -25,6 +25,8 @@ const DRIVE_GATE_WIDTH := 5.0
 ## Mitte der Tore in der Nordwand: Wareneingang links, Warenausgang rechts.
 ## Mitte des Leitstands an der Nordwand, zwischen Wareneingang und Fahrtor.
 const OFFICE_X := -6.9
+## Hier steht man, um am Leitstand zu telefonieren (x, z).
+const DESK_SPOT := Rect2(OFFICE_X - 2.7, NORTH + 0.8, 3.9, 1.7)
 const INBOUND_GATES: Array[float] = [-18.0, -12.0]
 const OUTBOUND_GATES: Array[float] = [12.0, 18.0]
 ## Drittes Ausgangstor, neben dem Fahrtor. Erst da, wenn es gekauft ist.

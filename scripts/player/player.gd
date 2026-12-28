@@ -6,6 +6,7 @@ extends CharacterBody3D
 ## Eine Kiste wurde von Hand auf diese Palette gestellt.
 signal packed(pallet: Pallet)
 signal series_learned
+signal desk_used
 
 const WALK_SPEED := 4.5
 const ACCELERATION := 35.0
@@ -47,6 +48,8 @@ var crew: Crew
 ## Was das Absetzen der Ladung hier bringt.
 var drop_hint := func(on: Vehicle) -> String: return "Absetzen   ·   %s" % on.load_pallet.describe()
 ## (Palette, abstellen?) -> {text, tone, back}: was die nächste Kiste für den eigenen Auftrag bedeutet.
+## Text für die Taste am Leitstand.
+var desk_hint := func() -> String: return ""
 var crate_hint := func(pallet: Pallet, _puts: bool) -> Dictionary: return {"text": pallet.describe(), "tone": 0, "back": false}
 var mark := CrateMark.new()
 ## Ausbauten: Gehtempo und Kisten auf einmal.
@@ -283,6 +286,9 @@ func interact() -> void:
 	if upgrade != &"":
 		upgrade_wall.buy(upgrade)
 		return
+	if at_desk():
+		desk_used.emit()
+		return
 	var target := find_target()
 	var helper := helper_in_reach()
 	if helper:
@@ -365,6 +371,8 @@ func prompt() -> String:
 	var upgrade := aimed_upgrade()
 	if upgrade != &"":
 		return upgrade_wall.offer(upgrade)
+	if at_desk():
+		return desk_hint.call()
 	var helper := helper_in_reach()
 	if helper:
 		return "E  %s anspornen   ·   %d s doppelt schnell, lernt doppelt" % [helper.title(), CrewMember.BOOST]
@@ -433,6 +441,14 @@ func aimed_upgrade() -> StringName:
 	if vehicle or upgrade_wall == null or global_position.distance_to(upgrade_wall.global_position) > 5.0:
 		return &""
 	return upgrade_wall.aimed_at(_look(_gaze(), REACH))
+
+
+## Steht man am Tisch des Leitstands und blickt darauf? Was man direkt anschaut, geht vor.
+func at_desk() -> bool:
+	if vehicle or not Hall.DESK_SPOT.has_point(Vector2(global_position.x, global_position.z)) or _gaze().z > -0.5:
+		return false
+	var hit := _look(_gaze(), REACH)
+	return hit.is_empty() or not _usable(hit.collider)
 
 
 func _gaze() -> Vector3:

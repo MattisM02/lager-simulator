@@ -11,6 +11,7 @@ const TILT := -6.0
 const SCALE := 1.45
 const EDGE := 0.35
 const ROWS := 5
+const PHONE := Vector3(-0.42, 1.11, 0.5)
 ## Weiter weg ist nichts mehr zu lesen.
 const SIGHT := 22.0
 const TRACK := 0.22
@@ -30,6 +31,8 @@ var _rows: Array[Dictionary] = []
 var _timer := 0.0
 var _mesh := QuadMesh.new()
 var _paints := {}
+var _lamp: MeshInstance3D
+var _phone_text: Label3D
 
 
 func _init(game: Game) -> void:
@@ -61,6 +64,7 @@ func _ready() -> void:
 			"bar": _bar(row, Vector2(-0.09, y - 0.011), Vector2(TRACK, 0.022), GREEN),
 			"pay": _text(row, "", Vector2(EDGE, y), 0.044, GREEN, HORIZONTAL_ALIGNMENT_RIGHT),
 		})
+	_build_phone()
 	refresh()
 
 
@@ -70,9 +74,47 @@ func _process(delta: float) -> void:
 	if visible and _timer <= 0.0:
 		_timer = 0.25
 		refresh()
+		_point_out()
+
+
+## Telefon rechts neben der Tastatur. Die Leuchte sagt schon von Weitem, ob die Leitung frei ist.
+func _build_phone() -> void:
+	var dark := Geo.material(Color(0.035, 0.037, 0.042), 0.45)
+	var gray := Geo.material(Color(0.62, 0.64, 0.66), 0.5)
+	var geo := Geo.new()
+	var slope := Vector3(14, 0, 0)
+	geo.box(dark, Vector3(0.24, 0.05, 0.24), Vector3.ZERO, slope, 0.015)
+	geo.box(dark, Vector3(0.055, 0.035, 0.23), Vector3(-0.08, 0.055, 0), slope, 0.015)
+	for z: float in [-0.085, 0.085]:
+		geo.box(dark, Vector3(0.06, 0.05, 0.06), Vector3(-0.08, 0.04 - z * 0.25, z), slope, 0.015)
+	for i in 12:
+		geo.box(gray, Vector3(0.026, 0.01, 0.022), Vector3(0.0 + (i % 3) * 0.038, 0.026 - (i / 3 * 0.034 - 0.02) * 0.25, i / 3 * 0.034 - 0.02), slope, 0.003)
+	var phone := geo.instance(self, "Phone")
+	phone.position = PHONE
+	phone.layers = Layers.INDOOR
+	var board := Node3D.new()
+	board.position = PHONE + Vector3(0, 0.02, 0)
+	add_child(board)
+	_lamp = _bar(board, Vector2(-0.005, 0.045), Vector2(0.09, 0.02), GREEN, -0.085)
+	_phone_text = _text(board, "", Vector2(0.0, 0.1), 0.045, WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	_phone_text.position.z = -0.1
+
+
+## Einmal darauf hinweisen, dass man hier telefonieren kann.
+func _point_out() -> void:
+	var player := _game.player
+	if _game.progress.learned.has(&"anruf") or not _game.can_call() or player.rig.is_plan() or player.vehicle:
+		return
+	if player.global_position.distance_to(global_position) < 14.0:
+		_game.progress.learned[&"anruf"] = 0.0
+		_game.message.emit("Tipp: Am Leitstand kannst du einen Kunden anrufen.")
 
 
 func refresh() -> void:
+	var ready := _game.can_call()
+	_lamp.material_override = _paint(GREEN if ready else RED)
+	_phone_text.text = "Frei" if ready else (Order.clock(_game.call_left) if _game.call_left > 0.0 else "")
+	_phone_text.modulate = GREEN if ready else PALE
 	var report := _game.report
 	_income.text = Ui.euro(report.per_minute())
 	var most := 1
