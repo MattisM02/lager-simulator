@@ -44,11 +44,11 @@ func test_words_mean_the_same_in_every_file() -> void:
 
 func test_words_numbers_follow_the_language() -> void:
 	check(Ui.euro(1500) == "1.500 €" and Ui.euro(-1500) == "−1.500 €" and Ui.euro(1234567) == "1,23 Mio. €", "Deutsch: %s, %s" % [Ui.euro(1500), Ui.euro(1234567)])
-	check(Ui.times(1.5) == "×1,5" and Ui.times(2.0) == "×2" and Ui.rate(3) == "+3,0 €/s", "Deutsch: %s %s" % [Ui.times(1.5), Ui.rate(3)])
+	check(Ui.times(1.5) == "×1,5" and Ui.times(2.0) == "×2" and Ui.rate(3) == "+3 €/s" and Ui.rate(3.08) == "+3,08 €/s" and Ui.rate(375.5) == "+376 €/s" and Ui.euro(12500000) == "12,50 Mio. €", "Deutsch: %s %s" % [Ui.times(1.5), Ui.rate(3)])
 	Settings.change(&"sprache", 1)
 	check(Ui.euro(1500) == "€1,500" and Ui.euro(-1500) == "−€1,500" and Ui.euro(1234567) == "€1.23M" and Ui.euro(2000000000) == "€2.00B",
 			"Englisch: %s, %s, %s" % [Ui.euro(1500), Ui.euro(-1500), Ui.euro(1234567)])
-	check(Ui.times(1.5) == "×1.5" and Ui.times(2.0) == "×2" and Ui.rate(3) == "+€3.0/s", "Englisch: %s %s" % [Ui.times(1.5), Ui.rate(3)])
+	check(Ui.times(1.5) == "×1.5" and Ui.times(2.0) == "×2" and Ui.rate(3) == "+€3/s" and Ui.rate(3.5) == "+€3.50/s", "Englisch: %s %s" % [Ui.times(1.5), Ui.rate(3)])
 	check(Ui.duration(24 * 3600.0) == "1 day 0 h" and Ui.duration(100 * 3600.0) == "4 days 4 h", "Dauer: %s" % Ui.duration(100 * 3600.0))
 	check(Words.many("%d Regal", "%d Regale", 1) % 1 == "1 rack" and Words.many("%d Regal", "%d Regale", 3) % 3 == "3 racks", "Mehrzahl falsch")
 
@@ -84,6 +84,50 @@ func test_words_title_offers_both_languages() -> void:
 	title._languages[0].pressed.emit()
 	await _frames(3)
 	check("Weiterspielen" in texts_of(title), "Zurück auf Deutsch geht nicht: %s" % texts_of(title))
+
+
+func test_words_standing_messages_move_along() -> void:
+	await _start()
+	var notices := _hud._notices
+	for toast in notices._toasts:
+		toast.free()
+	notices._toasts.clear()
+	var german: Array[String] = [tr("Auftrag #%d verladen: +%s") % [7, Ui.euro(1500)], "Zu teuer",
+			"%s: %s" % [tr("Leichte Schuhe"), tr("+%d %% Gehtempo") % 14], tr("%s kommen mit dem nächsten Lkw") % Goods.title(&"aepfel")]
+	for text in german:
+		_game.message.emit(text)
+	notices.show_goal({"text": "Kaufe einen Ausbau", "reward": 2500000})
+	await _frames(2)
+	Settings.change(&"sprache", 1)
+	var shown := texts_of(notices)
+	for text: String in ["Order #7 loaded: +€1,500", "Too expensive", "Light shoes: +14% walking speed", "Buy an upgrade", "+€2.50M"]:
+		check(text in shown, "„%s“ fehlt nach dem Umschalten: %s" % [text, shown])
+	check(notices._waiting == ["Apples arrive with the next truck"], "Was wartet, bleibt deutsch: %s" % [notices._waiting])
+	Settings.change(&"sprache", 0)
+	shown = texts_of(notices)
+	for text: String in german.slice(0, 3) + ["Kaufe einen Ausbau", "+2,50 Mio. €"]:
+		check(text in shown, "„%s“ kommt nicht zurück: %s" % [text, shown])
+
+
+func test_pack_signs_keep_their_size() -> void:
+	var gauge := PackSigns.Height.new()
+	add_child(gauge)
+	var stand := PackSigns.Stand.new()
+	add_child(stand)
+	await _frames(2)
+	var before := [gauge.size, stand.size]
+	for language in 2:
+		Settings.change(&"sprache", language)
+		for height: float in [0.0, 1.11, 1.8, 2.0, 2.3]:
+			gauge.show_height(height)
+			await _frames(1)
+			check(gauge.color() == (Ui.TEXT if height < 1.8 else Ui.MONEY if height <= 2.0 else Ui.BAD), "Falsche Farbe bei %.2f m" % height)
+			check(Ui.width(Words.decimal(height, 2) + " m", Ui.SMALL, Ui.font(Ui.BOLD)) <= gauge._board.size.x, "Zahl breiter als die Säule")
+	for state in 3:
+		stand.show_state(state)
+		await _frames(1)
+		check(stand.glyph.id == [&"stabil", &"wackelig", &"kippt"][state], "Falsches Zeichen für Stand %d" % state)
+	check([gauge.size, stand.size] == before, "Anzeigen ändern ihre Größe")
 
 
 ## Jeder Eintrag wird zu ‹Eintrag›. Was danach außerhalb der Klammern Buchstaben hat, kam an der Übersetzung vorbei.
@@ -212,6 +256,8 @@ func _mark_all() -> void:
 		marked.add_plural_message(pair[0], ["‹%s›" % pair[0], "‹%s›" % pair[1]])
 	TranslationServer.clear()
 	TranslationServer.add_translation(marked)
+	for pair in Words._pairs:
+		pair[1] = "‹%s›" % pair[0]
 	Settings.change(&"sprache", 1)
 
 
