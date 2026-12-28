@@ -76,7 +76,9 @@ func test_walls_stop_player() -> void:
 		[Vector3(-22, 0, 0), 90.0, "x", Hall.WEST + RADIUS],
 		[Vector3(22, 0, 0), -90.0, "x", Hall.EAST - RADIUS],
 		[Vector3(0, 0, 10), 180.0, "z", 12.0 - RADIUS],
-		[Vector3(-6, 0, -16), 0.0, "z", Hall.NORTH + RADIUS],
+		[Vector3(-4, 0, -16), 0.0, "z", Hall.NORTH + RADIUS],
+		# Der Tisch des Leitstands ist 0,86 m tief.
+		[Vector3(-7, 0, -15), 0.0, "z", Hall.NORTH + 0.86 + RADIUS],
 		[Vector3(6, 0, -16), 0.0, "z", Hall.NORTH + RADIUS],
 	]
 	for case: Array in cases:

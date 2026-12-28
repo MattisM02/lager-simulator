@@ -136,10 +136,15 @@ class Tile extends Button:
 		Ui.tint(_title, Ui.ACCENT if _hot else Ui.MUTED if _dear else Ui.TEXT)
 
 
+## So lange wartet die Halle auf den zweiten Druck.
+const ASK_TIME := 3.0
+
 var _game: Game
 var _tools := {}
 var _goods := {}
 var _hall: Tile
+## Läuft nach dem ersten Druck auf die Halle: Erst der zweite baut.
+var _hall_ask: SceneTreeTimer
 var _row: HBoxContainer
 var _report: ReportRow
 ## Schwebt über der Leiste: Tasten oder was die Kachel unter der Maus bringt. So bleibt die Leiste flach.
@@ -198,7 +203,7 @@ func _init(game: Game, pictures: Pictures) -> void:
 	_tools[&"abriss"] = Tile.new("Regal abreißen", pictures.of(pictures.rack(red, red), side), planner.select.bind(&"abriss"), true)
 	_tools[&"abriss"].show_sub("½ Preis zurück")
 	build.add_child(_tools[&"abriss"])
-	_hall = Tile.new("Halle +10 m", pictures.of(pictures.hall(), Vector3(0.5, 0.9, 0.9)), game.extend_hall)
+	_hall = Tile.new("Halle +10 m", pictures.of(pictures.hall(), Vector3(0.5, 0.9, 0.9)), _ask_hall)
 	_hall.price = Game.EXTENSION_PRICE
 	_hall.show_sub(Ui.euro(_hall.price))
 	build.add_child(_hall)
@@ -285,6 +290,23 @@ func show_tool(tool: StringName, can_undo := false) -> void:
 		(_tools[item] as Tile).set_pressed_no_signal(tool == item)
 
 
+## Die Halle lässt sich nicht zurücknehmen, darum fragt die Kachel einmal nach.
+func _ask_hall() -> void:
+	var asked := _hall_ask != null and _hall_ask.time_left > 0.0
+	_hall_ask = null
+	if asked or _game.money < Game.EXTENSION_PRICE or _game.hall.is_building or _game.hall.south >= Hall.MAX_SOUTH:
+		_game.extend_hall()
+	else:
+		_hall_ask = get_tree().create_timer(ASK_TIME, true, false, true)
+	_show_ask()
+
+
+func _show_ask() -> void:
+	var left := _hall_ask.time_left if _hall_ask else 0.0
+	_hall.show_sub("Nochmal: bauen" if left > 0.0 else Ui.euro(_hall.price))
+	_hall.show_countdown(left / ASK_TIME)
+
+
 func refresh() -> void:
 	var stock := _game.stock()
 	_report.refresh(stock)
@@ -295,6 +317,7 @@ func refresh() -> void:
 		_show_way_back(tile, good)
 		tile.show_rank(_game.progress.good_level(good), _game.progress.good_part(good))
 		_show_supply(tile, good, stock.get(good, 0) + _game.player.carried.count(good))
+	_show_ask()
 	for tile: Tile in tiles():
 		tile.show_dear(_game.money < tile.price)
 	if _pointed:
@@ -350,6 +373,8 @@ func _rank_text(good: StringName) -> String:
 	var left := _game.progress.good_left(good)
 	if left == 0:
 		return "Warenkunde: höchste Stufe erreicht."
+	if _game.progress.good_level(good) == 1:
+		return "Nach %s zahlt sie %d %% mehr." % ["1 weiteren Kiste" if left == 1 else "%d weiteren Kisten" % left, roundi(Progress.GOOD_BONUS * 100.0)]
 	var next := roundi(Progress.GOOD_BONUS * _game.progress.good_level(good) * 100.0)
 	return "Warenkunde +%d %%, nach %s +%d %%." % [next - roundi(Progress.GOOD_BONUS * 100.0),
 			"1 weiteren Kiste" if left == 1 else Ui.short(left) + " weiteren Kisten", next]
