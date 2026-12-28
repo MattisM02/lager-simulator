@@ -1,0 +1,117 @@
+class_name BonusPage
+extends VBoxContainer
+## Die dritte Seite im Laden: woraus der Verdienst besteht und wie man mehr davon bekommt.
+
+
+class Line extends PanelContainer:
+	var value: Label
+	var how: Label
+	var meter: Meter
+
+	func _init(icon: StringName, title: String, color: Color) -> void:
+		size_flags_horizontal = SIZE_EXPAND_FILL
+		size_flags_vertical = SIZE_EXPAND_FILL
+		add_theme_stylebox_override("panel", Ui.box(Ui.RAISED, Ui.RADIUS, 9, Ui.EDGE))
+		var body := Ui.row(self, 12)
+		var tile := Ui.panel(body, Ui.box(Color(Ui.ACCENT, 0.14), 10, 7))
+		tile.size_flags_vertical = SIZE_SHRINK_CENTER
+		tile.add_child(Glyph.new(icon, 28))
+		var lines := Ui.column(body, 4)
+		lines.size_flags_horizontal = SIZE_EXPAND_FILL
+		lines.alignment = BoxContainer.ALIGNMENT_CENTER
+		var top := Ui.row(lines)
+		Ui.label(top, Ui.BODY, Ui.TEXT, Ui.BOLD).text = title
+		Ui.spring(top)
+		value = Ui.label(top, Ui.BODY, color, Ui.BOLD)
+		meter = Meter.new(5)
+		lines.add_child(meter)
+		how = Ui.label(lines, Ui.SMALL, Ui.MUTED)
+
+
+	func show_bonus(factor: String, text: String, part: float) -> void:
+		value.text = factor
+		how.text = text
+		meter.show_value(part)
+
+
+var _total: Label
+var _lines := {}
+var _shown := []
+
+
+func _init() -> void:
+	add_theme_constant_override("separation", 12)
+	visible = false
+	var top := Ui.row(self, 10)
+	_total = Ui.label(top, Ui.TITLE, Ui.MONEY, Ui.BOLD)
+	Ui.label(top, Ui.BODY, Ui.MUTED).text = "auf den Grundlohn, bei jedem Auftrag. Alle Boni nehmen sich gegenseitig mal."
+	var sides := Ui.row(self, 12)
+	sides.size_flags_vertical = SIZE_EXPAND_FILL
+	var always := _side(sides, "Immer, auch fürs Personal")
+	_add(always, &"level", &"stufe", "Lagerstufe", Ui.MONEY)
+	_add(always, &"deals", &"vertraege", "Bessere Verträge", Ui.MONEY)
+	_add(always, &"tiers", &"ziel", "Meilensteine", Ui.MONEY)
+	_add(always, &"rows", &"hydraulik", "Regalreihen", Ui.MONEY)
+	_add(always, &"stars", &"stern", "Umzugssterne", Ui.MONEY)
+	var more := _side(sides, "Obendrauf, je nach Auftrag")
+	_add(more, &"goods", &"auftraege", "Warenkunde", Ui.ACCENT)
+	_add(more, &"practice", &"antrieb", "Fahrpraxis", Ui.ACCENT)
+	_add(more, &"streak", &"serie", "Serie", Ui.ACCENT)
+	_add(more, &"haste", &"schuhe", "Schnell gepackt", Ui.ACCENT)
+	_add(more, &"clean", &"haken", "Saubere Fahrt", Ui.ACCENT)
+
+
+func _side(parent: Node, title: String) -> VBoxContainer:
+	var side := Ui.column(parent, 8)
+	side.size_flags_horizontal = SIZE_EXPAND_FILL
+	Ui.caption(side, title)
+	return side
+
+
+func _add(side: Node, id: StringName, icon: StringName, title: String, color: Color) -> void:
+	var line := Line.new(icon, title, color)
+	side.add_child(line)
+	_lines[id] = line
+
+
+static func times(factor: float) -> String:
+	return "×" + (Ui.number(roundi(factor)) if factor >= 100.0 else ("%.2f" % factor).replace(".", ","))
+
+
+func refresh(progress: Progress) -> void:
+	var parts := progress.income_parts()
+	var now := [parts.hash(), progress.sold.hash(), progress.practice.hash(), progress.streak]
+	if now == _shown:
+		return
+	_shown = now
+	var total := progress.income_factor()
+	_total.text = times(total)
+	var left := int(Progress.UPGRADES[&"vertraege"].max) - progress.count(&"vertraege")
+	var hints := {
+		&"level": "Mit jeder Stufe +%d %%" % roundi(Progress.LEVEL_BONUS * 100.0),
+		&"deals": "Unter Ausbauten, noch %d-mal" % left if left > 0 else "Voll ausgebaut",
+		&"tiers": "Jede geschaffte Stufe +%d %%" % roundi(Progress.TIER_BONUS * 100.0),
+		&"rows": "Je %d Regale Seite an Seite +%s" % [RackRows.GROUP, RackRows.percent(1)],
+		&"stars": "Jeder Stern +%d %%, ab Lagerstufe %d umziehen" % [roundi(Progress.STAR_BONUS * 100.0), Progress.MOVE_LEVEL],
+	}
+	for id: StringName in parts:
+		# Der Balken zeigt, welchen Teil des Ganzen dieser Bonus trägt.
+		(_lines[id] as Line).show_bonus(times(parts[id]), hints[id], log(parts[id]) / log(total) if total > 1.001 else 0.0)
+	var good: StringName = Goods.CATALOG.keys()[0]
+	for each: StringName in Goods.CATALOG:
+		if progress.sold.get(each, 0) > progress.sold.get(good, 0):
+			good = each
+	_lines[&"goods"].show_bonus(times(progress.good_factor(good)), "%s Stufe %d. Jede verkaufte Kiste zählt" % [Goods.title(good), progress.good_level(good)],
+			progress.good_part(good))
+	var title := "BT"
+	for each: String in progress.practice:
+		if progress.practice[each] > progress.practice.get(title, 0.0):
+			title = each
+	_lines[&"practice"].show_bonus(times(progress.practice_factor(title)), "%s Stufe %d. Mit Palette fahren" % [title, progress.practice_level(title)],
+			progress.practice_part(title))
+	_lines[&"streak"].show_bonus(times(progress.streak_factor()), "Selbst verladen, bis ×2 ohne lange Pause",
+			progress.streak_factor() - 1.0)
+	_lines[&"haste"].show_bonus("bis " + times(Progress.HASTE[0].factor), "Nah an deiner Bestzeit bleiben", 0.0)
+	_lines[&"clean"].show_bonus(times(Progress.CLEAN_FACTOR), "%d m fahren, ohne anzustoßen" % roundi(Progress.CLEAN_WAY), 0.0)
+	for id: StringName in [&"haste", &"clean"]:
+		_lines[id].meter.modulate.a = 0.0

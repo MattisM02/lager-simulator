@@ -121,6 +121,7 @@ const MILESTONES := {
 	&"bought": {"name": "Ausbauten gekauft", "first": 5},
 }
 const TIER_BONUS := 0.02
+const LEVEL_BONUS := 0.05
 ## Was ab so vielen Sternen bei jedem Umzug mitkommt. So beginnt jeder Standort ein Stück weiter vorn.
 const LUGGAGE: Array[Dictionary] = [
 	{"stars": 1, "id": &"personal", "count": 1, "name": "ein Kommissionierer"},
@@ -244,7 +245,16 @@ func effect(id: StringName, at: int) -> String:
 
 ## Verdienst gegenüber dem Grundpreis eines Auftrags, ohne Serie.
 func income_factor() -> float:
-	return _contracts(count(&"vertraege")) * (1.0 + 0.05 * (level - 1)) * (1.0 + STAR_BONUS * stars) * (1.0 + milestone_bonus()) * (1.0 + RackRows.BONUS * rows)
+	var total := 1.0
+	for part: float in income_parts().values():
+		total *= part
+	return total
+
+
+## Die einzelnen Boni, die auf jeden Auftrag wirken.
+func income_parts() -> Dictionary:
+	return {&"level": 1.0 + LEVEL_BONUS * (level - 1), &"deals": _contracts(count(&"vertraege")), &"tiers": 1.0 + milestone_bonus(),
+			&"rows": 1.0 + RackRows.BONUS * rows, &"stars": 1.0 + STAR_BONUS * stars}
 
 
 func streak_factor() -> float:

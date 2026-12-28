@@ -5633,6 +5633,33 @@ func test_hud_shop_shows_milestones_in_place() -> void:
 	_tap(KEY_E)
 	await _frames(4)
 	check(_game.money == money, "E kauft auf der Seite der Meilensteine")
+	# Dritte Seite: die Boni, mit den längsten Zahlen.
+	var progress := _game.progress
+	progress.level = 60
+	progress.stars = 240
+	progress.rows = 24
+	progress.owned[&"vertraege"] = 29
+	progress.sold[&"nektarinen"] = 9000
+	progress.practice["Gabelstapler"] = 23000.0
+	progress.streak = 30
+	_tap(KEY_R)
+	await _frames(20)
+	var bonuses := hud._shop._bonuses
+	check(bonuses.visible and not hud._shop._milestones.visible, "R öffnet die Boni nicht")
+	check(hud._shop._window.get_global_rect().is_equal_approx(window), "Fenster springt bei den Boni: %s statt %s" % [hud._shop._window.get_global_rect(), window])
+	check(hud._shop._tabs.map(func(tab: Button) -> Rect2: return tab.get_global_rect()) == tabs, "Reiter wandern bei den Boni")
+	_check_fits(bonuses)
+	# Mit so hohen Zahlen steigen in jedem Bild Meilensteine auf.
+	bonuses.refresh(progress)
+	var product := 1.0
+	for part: float in progress.income_parts().values():
+		product *= part
+	check(is_equal_approx(product, progress.income_factor()) and bonuses._total.text == BonusPage.times(product), "Summe: %s" % bonuses._total.text)
+	check("Gabelstapler Stufe 9" in bonuses._lines[&"practice"].how.text, "Fahrpraxis: %s" % bonuses._lines[&"practice"].how.text)
+	var owned := progress.owned.duplicate()
+	_tap(KEY_E)
+	await _frames(4)
+	check(progress.owned == owned, "E kauft auf der Seite der Boni")
 	_tap(KEY_R)
 	await _frames(4)
 	check(not hud._shop._milestones.visible and hud._shop._groups.visible, "R führt nicht zurück")
