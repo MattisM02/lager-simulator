@@ -23,6 +23,7 @@ const UPGRADES := {
 	&"schulung": {"name": "Schulung", "group": "Personal", "base": 800, "growth": 1.65, "max": 12, "level": 4},
 	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
 	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
+	&"bahn": {"name": "Förderbahn", "group": "Personal", "base": 60000, "growth": 1.25, "max": 20, "level": 14, "after": &"einkaeufer"},
 	&"fluegel": {"name": "Zweite Halle", "group": "Personal", "base": 12000, "growth": 1.9, "max": 5, "level": 8},
 }
 ## So lange nach einer Verladung zählt die nächste noch zur Serie.
@@ -160,6 +161,7 @@ func effect(id: StringName, at: int) -> String:
 		&"tor": return "WA 3 offen, +50 % je Auftrag" if at else "zwei Ausgangstore"
 		&"fluegel": return "+%s €/s von allein" % ("%.1f" % _wing_income(at)).replace(".", ",") if at else "noch ein Bauplatz"
 		&"solar": return "+%s €/s aus Strom" % ("%.1f" % _solar_income(at)).replace(".", ",") if at else "leeres Dach"
+		&"bahn": return "+%s €/s von der Bahn" % ("%.1f" % _belt_income(at)).replace(".", ",") if at else "freie Hallendecke"
 		&"einkaeufer": return "bestellt fehlende Ware" if at else "du bestellst selbst"
 	return ""
 
@@ -284,9 +286,13 @@ func _solar_income(at: int) -> float:
 	return 1.5 * at * income_factor()
 
 
-## Zweite Halle und Solarstrom zusammen: Geld ohne Aufträge.
+func _belt_income(at: int) -> float:
+	return 2.0 * at * income_factor()
+
+
+## Zweite Halle, Solarstrom und Förderbahn zusammen: Geld ohne Aufträge.
 func passive_income() -> float:
-	return wing_income() + _solar_income(count(&"solar"))
+	return wing_income() + _solar_income(count(&"solar")) + _belt_income(count(&"bahn"))
 
 
 ## Einnahmen, hinter denen kein einzelner Auftrag steht.

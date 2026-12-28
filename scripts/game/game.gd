@@ -190,6 +190,7 @@ func _ready() -> void:
 	player.upgrade_wall = wall
 	fittings = Fittings.new(self)
 	add_child(fittings)
+	add_child(Conveyor.new(self))
 	# Einmal unter dem Boden: So sind Staub und Regalteile übersetzt, bevor man sie braucht.
 	Rack.steps()
 	Dust.puff(self, Vector3(0, -30, 0), Vector2.ONE)
@@ -600,6 +601,8 @@ func buy_upgrade(id: StringName) -> bool:
 	var news := Tuning.news(id, progress.count(id))
 	if news != "":
 		message.emit(news)
+	if id == &"bahn" and progress.count(id) == 1:
+		_open_part(Vector3(0, 0, player.global_position.z), "Förderbahn läuft")
 	return true
 
 

@@ -124,7 +124,8 @@ func test_vehicle_shows_its_upgrades() -> void:
 	_game.money = 10000000
 	for i in 6:
 		check(_game.buy_upgrade(&"antrieb") and _game.buy_upgrade(&"hydraulik"), "Kauf %d abgelehnt" % i)
-	check(said.size() == Tuning.STEPS.size(), "%d Meldungen statt %d" % [said.size(), Tuning.STEPS.size()])
+	var steps := Tuning.STEPS.filter(func(step: Array) -> bool: return step[0] in [&"antrieb", &"hydraulik"]).size()
+	check(said.size() == steps, "%d Meldungen statt %d" % [said.size(), steps])
 	await _frames(3)
 	for vehicle: Vehicle in [lift, jack, bike]:
 		check(vehicle.tuned == Vector2i(6, 0 if vehicle == bike else 6) and vehicle.extras.size() >= 3, "%s zeigt nichts" % vehicle.title)
@@ -2481,7 +2482,7 @@ func test_delivery_contents_follow_every_change_of_the_crates() -> void:
 func test_whole_upgrade_wall_fills_when_someone_looks() -> void:
 	await _start()
 	var wall: UpgradeWall = _game.get_node("UpgradeWall")
-	check(UpgradeWall.GRID.size() == Progress.UPGRADES.size() - 3, "%d Fächer für %d Ausbauten" % [UpgradeWall.GRID.size(), Progress.UPGRADES.size()])
+	check(UpgradeWall.GRID.size() == Progress.UPGRADES.size() - 4, "%d Fächer für %d Ausbauten" % [UpgradeWall.GRID.size(), Progress.UPGRADES.size()])
 	_player.global_position = Vector3(15, 0, 5)
 	for id: StringName in UpgradeWall.GRID:
 		var most: int = Progress.UPGRADES[id].max
@@ -3078,6 +3079,43 @@ func test_vehicle_displays_show_what_the_team_packs() -> void:
 		order.helper = -1
 	jack.show_orders(_game.orders)
 	check("AUFTRAG" in jack._list.text() and not "Team" in jack._list.text(), "eigener Auftrag: %s" % jack._list.text())
+
+
+func test_whole_conveyor_carries_more_crates_with_every_step() -> void:
+	await _start()
+	var belt: Conveyor = _game.get_node("Conveyor")
+	_game.progress.level = 14
+	_game.money = 1000000
+	check(not _game.buy_upgrade(&"bahn"), "Förderbahn ohne Einkäufer")
+	check(belt.find_children("*", "GeometryInstance3D", true, false).is_empty(), "Bahn hängt schon")
+	_game.progress.add(&"einkaeufer")
+	check(_game.buy_upgrade(&"bahn") and _game.buy_upgrade(&"bahn"), "Förderbahn abgelehnt")
+	await _frames(3)
+	var count := func() -> int:
+		return belt.find_children("*", "MultiMeshInstance3D", true, false).filter(func(node: Node) -> bool: return not node.is_queued_for_deletion()).reduce(
+				func(sum: int, node: MultiMeshInstance3D) -> int: return sum + node.multimesh.instance_count, 0) / 2
+	# Jede Kiste hängt in einem Bügel, gezählt wird deshalb das Paar.
+	check(count.call() == 2 * Conveyor.CRATES_PER_STEP, "%d Kisten auf der Bahn" % count.call())
+	check(_game.progress.passive_income() > 0.0 and _game.progress.gain(&"bahn", 0.0) > 0.0, "Förderbahn bringt nichts")
+	# Der Rundkurs ist geschlossen, bleibt in der Halle, und die Kisten schauen in Fahrtrichtung.
+	for south: float in [_game.hall.south, Hall.MAX_SOUTH]:
+		_game.hall.south = south
+		await _frames(2)
+		var way := 0.0
+		while way < belt.length():
+			var here := belt.place(way)
+			var ahead := belt.place(way + 0.05).origin - here.origin
+			if absf(ahead.length() - 0.05) > 0.002 or here.basis.z.dot(ahead.normalized()) < 0.99 or here.origin.z > south - 1.5:
+				check(false, "Sprung nach %.1f m: %s" % [way, here])
+				break
+			way += 0.5
+	_game.progress.owned[&"bahn"] = Progress.UPGRADES[&"bahn"].max
+	await _frames(3)
+	check(count.call() == 20 * Conveyor.CRATES_PER_STEP, "voll: %d Kisten" % count.call())
+	check(belt.length() / count.call() > Goods.CRATE_SIZE.z + 0.2, "Kisten stecken ineinander")
+	_game.progress.owned.clear()
+	await _frames(3)
+	check(count.call() == 0, "Bahn bleibt nach dem Umzug hängen")
 
 
 func test_whole_solar_panels_keep_clear_of_the_roof_units() -> void:
@@ -3787,7 +3825,7 @@ func test_hud_shop_works_with_keys() -> void:
 				seen[now] = true
 				queue.append(now)
 	# Der Nachfolger des Express-Tors liegt noch darunter.
-	check(seen.size() == Progress.UPGRADES.size() - 1, "nur %d Karten mit Tasten erreichbar" % seen.size())
+	check(seen.size() == Progress.UPGRADES.size() - 2, "nur %d Karten mit Tasten erreichbar" % seen.size())
 	var id := &"auftraege"
 	hud._shop.choose(id)
 	var before := _game.progress.count(id)
