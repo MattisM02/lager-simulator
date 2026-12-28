@@ -5,6 +5,7 @@ extends SceneTree
 ## bilder (speichert je Szene ein Foto unter user://benchmark), sonst Teile von Szenennamen.
 ## regal: Regalware in ihren Verpackungen statt Obst in Bodenreihen, das sind doppelt so viele Paletten.
 ## skripte: statt der Szenen, was jedes Skript je Bild und je Physikschritt kostet.
+## zaehlen: Zeichenaufrufe, Dreiecke, Körper und Grafikspeicher statt Zeiten; hängt nicht davon ab, was nebenher läuft.
 ## werte=<Datei>: schreibt alle Bilder einzeln heraus, für benchmark_compare.gd.
 ##
 ## Alle Zeiten in Millisekunden. Bild: Abstand zweier Bilder. Skript: alles zwischen Bildbeginn und
@@ -46,6 +47,7 @@ var _small := false
 var _shelves := false
 var _photos := false
 var _scripts := false
+var _count := false
 var _values: FileAccess
 var _wanted: Array[String] = []
 var _size := Vector2i(2560, 1440)
@@ -75,6 +77,7 @@ func _initialize() -> void:
 			"regal": _shelves = true
 			"bilder": _photos = true
 			"skripte": _scripts = true
+			"zaehlen": _count = true
 			_:
 				if word.begins_with("werte="):
 					_values = FileAccess.open(word.trim_prefix("werte="), FileAccess.WRITE)
@@ -127,11 +130,28 @@ func _run() -> void:
 			print(spot[0])
 			_cost_of(&"_process")
 			_cost_of(&"_physics_process")
+	elif _count:
+		await _count_load()
 	else:
 		_print_load()
 		await _scenes()
 		_print_load()
 	quit()
+
+
+## Was der Rechner zu tun bekommt, statt wie lange er braucht: gleich auch dann, wenn nebenher viel läuft.
+func _count_load() -> void:
+	var places := {"gasse": [Vector3(4, 0, 4), 0.0, 0.0], "halle": [Vector3(0, 0, 2), PI, 0.0], "planung": [Vector3(0, 0, 18), 0.0, 0.82], "luftbild": [Vector3(0, 0, 18), 0.0, CameraRig.AERIAL]}
+	print("%d Paletten, %d ruhende und %d wache Körper" % [get_nodes_in_group("pallets").size(), root.find_children("*", "RigidBody3D", true, false).size(),
+			Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)])
+	for title: String in places:
+		_stand(places[title][0], places[title][1], places[title][2])
+		await _wait(1.5)
+		await RenderingServer.frame_post_draw
+		print("%-10s %6d Zeichenaufrufe %9d Dreiecke" % [title, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)])
+	print("Grafikspeicher %d MB, davon Texturen %d MB, Netze %d MB" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576,
+			RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED) / 1048576, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED) / 1048576])
 
 
 func _print_load() -> void:

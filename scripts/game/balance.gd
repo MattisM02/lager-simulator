@@ -63,6 +63,8 @@ const CARRIED_GRIPS := 2
 ## Höher als das (m, ab Holzfläche) lässt sich nichts stellen, und so hoch (m, ab Boden) sind Aufträge geplant.
 const STACK_TOP := 1.856
 const STACK_PLAN := Vector2(1.8, 1.95)
+## So viel tiefer (m) darf die oberste Lage stellenweise enden: Oben muss nicht alles eben sein.
+const STACK_STEP := 0.3
 ## Stürzt etwas herunter, ist jede Packung mit dieser Wahrscheinlichkeit eingedrückt.
 const CRUSH_CHANCE := 0.15
 ## Bruch nach Tempo beim Aufprall (m/s), für jede lose Packung, ob gestürzt oder geworfen: Bis x hält sie immer, ab y nie,
@@ -103,10 +105,16 @@ const MORE_KINDS_FROM := 9
 const FRUIT_FIRST := 2
 const SHELF_SHARE := 0.4
 ## So viele Verpackungen gibt es am ersten Tag, und so viele kommen je Lagerstufe dazu.
-const FIRST_PACKS := 8
+const FIRST_PACKS := 10
 const PACKS_PER_LEVEL := 4
-## Sorten in einem Auftrag mit Regalware, zuerst und ab MORE_KINDS_FROM.
-const SHELF_KINDS: Array[Vector2i] = [Vector2i(3, 4), Vector2i(3, 5)]
+## So knifflig ist ein Auftrag mit Regalware ab dieser Lagerstufe: wie viele Sorten, wie viele verschiedene Formen
+## (Viertel, halbes Viertel, langer Riegel) mindestens, und wie viele gleiche Griffe höchstens.
+const SHELF_STAGES: Array[Dictionary] = [
+	{"level": 1, "kinds": Vector2i(3, 4), "shapes": 2, "same": 6},
+	{"level": 3, "kinds": Vector2i(4, 4), "shapes": 2, "same": 5},
+	{"level": 6, "kinds": Vector2i(4, 5), "shapes": 3, "same": 5},
+	{"level": 10, "kinds": Vector2i(5, 5), "shapes": 3, "same": 4},
+]
 ## Regalware packt sich langsamer als Obst: so viel mehr Zeit rechnet die Bestzeit, und so viel mehr zahlt der Kunde.
 const SHELF_EFFORT := 1.5
 const SHELF_FACTOR := 1.3

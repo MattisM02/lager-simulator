@@ -345,7 +345,7 @@ func test_a_failing_stack_warns_before_it_falls() -> void:
 
 func test_rough_driving_topples_only_a_bad_stack() -> void:
 	await _start()
-	var order_lines := Stack.invent(_packs(), Vector2i(3, 4), _game.rng)
+	var order_lines := Stack.invent(_packs(), Balance.SHELF_STAGES[0], _game.rng)
 	var good := Pallet.create()
 	_game.add_child(good)
 	good.global_position = Vector3(6, 0, 9)
@@ -618,7 +618,7 @@ func test_older_saves_get_a_first_load_of_packs() -> void:
 	await physics_frames(20)
 	var stock := _game.stock()
 	var packs := stock.keys().filter(Goods.is_pack)
-	check(packs.size() >= Balance.SHELF_KINDS[0].x, "Nur %d Sorten Regalware" % packs.size())
+	check(packs.size() >= Balance.SHELF_STAGES[0].kinds.x, "Nur %d Sorten Regalware" % packs.size())
 	check(_game.money == data.money, "Das Geschenk kostet Geld")
 	var after := 0
 	for good: StringName in Goods.CATALOG:
@@ -851,3 +851,54 @@ func test_signs_show_height_and_what_comes_next() -> void:
 	await physics_frames(3)
 	await get_tree().process_frame
 	check(not signs.visible, "Anzeige bleibt beim Fahren stehen")
+
+
+# --- Knifflige Aufträge ---
+
+func test_orders_mix_shapes_and_grow_harder() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var kept := 0
+	var all := 0
+	for stage: Dictionary in Balance.SHELF_STAGES:
+		var listed: Array[StringName] = []
+		listed.assign(Packs.listing().slice(0, Balance.FIRST_PACKS + (stage.level - 1) * Balance.PACKS_PER_LEVEL))
+		check(Order.stage_for(listed.size()) == stage, "Lagerstufe %d bekommt eine andere Schwierigkeit" % stage.level)
+		for i in 8:
+			var lines := Order.mix(20, rng, &"", listed, listed)
+			var shapes := {}
+			var same := 0
+			for good: StringName in lines:
+				shapes[Stack.shape(good).tile] = 1
+				same = maxi(same, ceili(float(lines[good]) / Stack.grip(good)))
+			check(lines.size() >= 2 and lines.size() <= Order.MOST_KINDS, "%d Sorten" % lines.size())
+			all += 1
+			kept += int(shapes.size() >= stage.shapes and same <= stage.same)
+			check(Stack.new().takes_rest(lines), "Auftrag geht nicht auf: %s" % lines)
+	check(kept >= all * 0.9, "Nur %d von %d Aufträgen halten Formen und Wiederholungen ein" % [kept, all])
+	check(Balance.SHELF_STAGES[-1].shapes > Balance.SHELF_STAGES[0].shapes and Balance.SHELF_STAGES[-1].same < Balance.SHELF_STAGES[0].same, "Es wird nicht kniffliger")
+
+
+func test_next_mix_is_thought_out_in_the_background() -> void:
+	var ahead := MixAhead.new()
+	var goods := _packs()
+	ahead.start(5, goods, goods, 3)
+	ahead.finish()
+	var lines := ahead.take(goods)
+	check(lines.size() >= 2 and Stack.new().takes_rest(lines), "Keine brauchbare Mischung: %s" % lines)
+	check(ahead.take(goods).is_empty(), "Dieselbe Mischung kommt zweimal")
+	ahead.start(5, goods, goods, 3)
+	ahead.finish()
+	check(ahead.take([]).is_empty(), "Bestellt, was es nicht mehr gibt")
+
+
+func test_a_bonded_stack_is_recognised() -> void:
+	var loose := Stack.new()
+	var bonded := Stack.new()
+	for stack: Stack in [loose, bonded]:
+		for x: float in [-0.2, 0.2]:
+			for z: float in [-0.3, 0.3]:
+				stack.add(_piece(&"mehl", x, z))
+	loose.add(_piece(&"mehl", 0.2, 0.3))
+	bonded.add(_piece(&"rotwein", 0.0, 0.15))
+	check(loose.bond() == 0.0 and bonded.bond() == 1.0, "Verband falsch erkannt: %.1f und %.1f" % [loose.bond(), bonded.bond()])

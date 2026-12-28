@@ -90,6 +90,10 @@ const PLAIN := {"form": "karton", "board": KRAFT, "accent": Color(0.2, 0.2, 0.2)
 
 ## Bild mit allen Aufdrucken: je Packung ein Feld aus CELL Punkten, das letzte Feld ist weiß.
 const PRINTS := "res://assets/textures/packs.png"
+## Ansichten für die Ferne aus tools/pack_faces.gd: je Packung vorn, hinten, Seite, oben.
+const FACES := "res://assets/textures/pack_faces.png"
+const FACE_COLUMNS := 16
+const FACE_CELL := 128
 const CELL := 512
 const COLUMNS := 8
 ## Bereiche eines Feldes: Vorderseite, Schmalseite, Etikett und Oberseite des einzelnen Produkts.
@@ -105,6 +109,8 @@ const INSET := 3.0
 const SOFT := 0.004
 const TAPE := Color(0.7, 0.58, 0.38)
 
+static var _far := {}
+static var _far_material: StandardMaterial3D
 static var _meshes := {}
 static var _material: ShaderMaterial
 
@@ -130,6 +136,46 @@ static func material() -> ShaderMaterial:
 		_material.set_shader_parameter("prints", load(PRINTS))
 		_material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 	return _material
+
+
+## Die Packung als Kasten aus fünf Bildern, für die Ferne.
+static func far_mesh(id: StringName, size: Vector3) -> ArrayMesh:
+	if _far.has(id):
+		return _far[id]
+	if _far_material == null:
+		_far_material = StandardMaterial3D.new()
+		_far_material.albedo_texture = load(FACES)
+		_far_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_far_material.roughness = 0.8
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var index := PackedInt32Array()
+	var first := LOOKS.keys().find(id) * 4
+	# Bild, Blickrichtung aus dem Bild heraus, rechts im Bild
+	for face: Array in [[0, Vector3.BACK, Vector3.RIGHT], [1, Vector3.FORWARD, Vector3.LEFT], [2, Vector3.RIGHT, Vector3.FORWARD],
+			[2, Vector3.LEFT, Vector3.BACK], [3, Vector3.UP, Vector3.RIGHT]]:
+		var out: Vector3 = face[1]
+		var right: Vector3 = face[2]
+		var up := out.cross(right)
+		var cell: int = first + face[0]
+		var base := points.size()
+		for corner: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			points.append((out + right * corner.x + up * corner.y) * size / 2 + Vector3.UP * size.y / 2)
+			normals.append(out)
+			uvs.append((Vector2(cell % FACE_COLUMNS, cell / FACE_COLUMNS) + Vector2(0.5, 0.5) + Vector2(corner.x, -corner.y) * 0.48) / FACE_COLUMNS)
+		index.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = index
+	var result := ArrayMesh.new()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	result.surface_set_material(0, _far_material)
+	_far[id] = result
+	return result
 
 
 static func rows() -> int:

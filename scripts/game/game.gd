@@ -84,6 +84,9 @@ const BIN := Vector3(-23.1, 0, -0.8)
 const MOST_FALLEN := 24
 const MAX_AWAY := Balance.MAX_AWAY
 
+## Tests ohne Fenster brauchen bei gleichem Zufall immer dieselben Aufträge.
+var mixes_ahead := DisplayServer.get_name() != "headless"
+var _ahead := MixAhead.new()
 var money := START_MONEY
 var orders: Array[Order] = []
 var progress := Progress.new()
@@ -329,6 +332,7 @@ func _greet() -> void:
 
 
 func _exit_tree() -> void:
+	_ahead.finish()
 	_finish_saving()
 	RenderingServer.frame_pre_draw.disconnect(_skip_outside)
 
@@ -1187,7 +1191,10 @@ func call_customer() -> bool:
 
 func _new_order() -> void:
 	_order_count += 1
-	orders.append(Order.random(_order_count, rng, demand, _packs_there(stock())))
+	var there := _packs_there(stock())
+	orders.append(Order.random(_order_count, rng, demand, there, _ahead.take(there)))
+	if mixes_ahead:
+		_ahead.start(_order_count + 1, Goods.of(&"regal").filter(Goods.is_pack), there, rng.randi())
 
 
 ## Regalware, von der genug für einen Auftrag da ist.
@@ -2128,7 +2135,7 @@ func _move_in(old: bool, knows_packs: bool) -> void:
 ## den Wareneingang.
 func _welcome_packs() -> void:
 	var there := stock()
-	for good: StringName in Goods.of(&"regal").filter(Goods.is_pack).slice(0, Balance.SHELF_KINDS[0].y):
+	for good: StringName in Goods.of(&"regal").filter(Goods.is_pack).slice(0, Balance.SHELF_STAGES[0].kinds.y):
 		if there.get(good, 0) > 0:
 			continue
 		var crates: Array[StringName] = []

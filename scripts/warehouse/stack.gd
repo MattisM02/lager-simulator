@@ -15,9 +15,16 @@ enum {GOOD, SHAKY, BAD}
 const DECK := Vector2(0.8, 1.2)
 ## So viel darf sich zweierlei berühren, ohne dass es als Überschneidung gilt.
 const TOUCH := 0.004
+## So viel zählt eine einseitige Last auf einem Block, der ringsum aufliegt.
+const FIRM := 0.7
 ## Gedachtes Raster der Palette: zwei Felder breit, vier tief. Die Steine belegen davon so viele.
 const FIELD := Vector2(0.4, 0.3)
 const FIELDS := Vector2i(2, 4)
+## Ein Auftrag wird ausprobiert: aus so vielen Waren je Form und so oft von vorn. MIX_GRIPS: so viele Griffe hat er ungefähr.
+const INVENT_GOODS := 5
+const INVENT_TRIES := 60
+const MIX_RETRIES := 14
+const MIX_GRIPS := 15
 const TILES: Array[Vector2i] = [Vector2i(1, 2), Vector2i(1, 1), Vector2i(2, 1)]
 
 
@@ -255,7 +262,8 @@ func weigh() -> Piece:
 		var share := carried / area.get_area()
 		var risks := {
 			&"auflage": (1.0 - share) / (1.0 - limits.least_support) if share < 0.99 else 0.0,
-			&"schwerpunkt": 1.0 - _margin(middle, ground, area) if parts else 1.0,
+			# Liegt er ringsum auf, hält er auch eine einseitige Last aus.
+			&"schwerpunkt": (1.0 - _margin(middle, ground, area)) * (FIRM if share > 0.99 else 1.0) if parts else 1.0,
 			&"last": _load_risk(piece.load / bears(piece.good)),
 		}
 		piece.risk = 0.0
@@ -515,80 +523,154 @@ static func _tiled(grips: Array) -> Stack:
 	tops.fill(0.0)
 	for each: Array in grips:
 		var tile: Vector2i = shape(each[0]).tile
-		var best := Vector2i(-1, -1)
-		var lowest := INF
-		for z in FIELDS.y - tile.y + 1:
-			for x in FIELDS.x - tile.x + 1:
-				var low := INF
-				var high := 0.0
-				for i in tile.x * tile.y:
-					var top := tops[(z + i / tile.x) * FIELDS.x + x + i % tile.x]
-					low = minf(low, top)
-					high = maxf(high, top)
-				if high - low < rules().level_gap and high < lowest - 0.005:
-					lowest = high
-					best = Vector2i(x, z)
+		var spot := _flat_spot(tops, tile)
+		var best := Vector2i(int(spot.x), int(spot.y))
+		var lowest := spot.z
 		if best.x < 0:
 			return null
 		var piece := Piece.new(each[0], each[1])
 		piece.turned = shape(each[0]).turned
 		var middle := (Vector2(best) + Vector2(tile) / 2) * FIELD - DECK / 2
 		piece.at = Vector3(middle.x, lowest, middle.y)
-		for i in tile.x * tile.y:
-			tops[(best.y + i / tile.x) * FIELDS.x + best.x + i % tile.x] = lowest + piece.size().y
+		_raise(tops, best, tile, lowest + piece.size().y)
 		result.pieces.append(piece)
 	result.settle()
 	return result
 
 
-## Denkt sich einen Auftrag aus, der aufgeht: volle Lagen aus Steinen gleicher Höhe, zusammen so hoch wie geplant.
-## kinds: wenigste und meiste Sorten. sure: Diese Ware ist dabei. Leer, wenn sich nichts findet.
-static func invent(pool: Array[StringName], kinds: Vector2i, rng: RandomNumberGenerator, sure := &"") -> Dictionary:
-	var tall_of := {}
-	for good in pool + ([sure] if sure else []):
-		tall_of[good] = block(good, grip(good)).y
-	for attempt in 900:
-		var lines := {}
-		var height := Pallet.SIZE.y
-		while height < Balance.STACK_PLAN.x:
-			# Lieber etwas, das schon dabei ist: Sonst werden es zu viele Sorten.
-			var first: StringName = sure if sure and lines.is_empty() else pool[rng.randi_range(0, pool.size() - 1)]
-			if lines.size() >= kinds.x and rng.randf() < 0.6 or lines.size() >= kinds.y:
-				first = lines.keys()[rng.randi_range(0, lines.size() - 1)]
-			height += _layer(lines, first, tall_of, rng)
-		if height > Balance.STACK_PLAN.y or grips_of(lines).size() > Balance.MOST_GRIPS or lines.size() < kinds.x or lines.size() > (kinds.y if attempt < 600 else maxi(kinds.y, Order.MOST_KINDS)):
+## Denkt sich einen Auftrag aus, der aufgeht: verschiedene Formen und Höhen, Schweres zuerst, zusammen so hoch wie
+## geplant. stage: Zeile aus Balance.SHELF_STAGES. sure: Diese Ware ist dabei. Leer, wenn sich nichts findet.
+static func invent(pool: Array[StringName], stage: Dictionary, rng: RandomNumberGenerator, sure := &"") -> Dictionary:
+	# Aus jeder Form gleich viele, sonst sind es fast nur Viertel.
+	var by_shape := TILES.map(func(tile: Vector2i) -> Array: return pool.filter(func(good: StringName) -> bool: return shape(good).tile == tile))
+	for attempt in INVENT_TRIES:
+		var some := {}
+		for each: Array in by_shape:
+			for i in mini(INVENT_GOODS, each.size() * 2):
+				some[each[rng.randi_range(0, each.size() - 1)]] = 1
+		if sure:
+			some[sure] = 1
+		var lines := _mix(in_order(some), stage, rng, sure)
+		if lines.is_empty():
 			continue
 		var tried := _tiled(grips_of(lines))
-		if tried and tried.risk() < 0.5 and tried.height() <= Balance.STACK_PLAN.y - Pallet.SIZE.y + TOUCH and tried.height() >= Balance.STACK_PLAN.x - Pallet.SIZE.y - TOUCH:
-			var sorted := {}
-			for good in in_order(lines):
-				sorted[good] = lines[good]
-			# Es muss auch aufgehen, wenn man einfach immer die tiefste Lücke füllt: Kein Auftrag ist eine Falle.
-			if Stack.new().takes_rest(sorted):
-				return sorted
+		if tried == null or tried.risk() >= 0.5:
+			continue
+		# Es muss auch aufgehen, wenn man einfach immer die tiefste Lücke füllt: Kein Auftrag ist eine Falle.
+		if Stack.new().takes_rest(lines):
+			return lines
 	return {}
 
 
-## Füllt eine Lage mit first und, wo es passt, mit Steinen gleicher Höhe, und gibt ihre Höhe zurück.
-static func _layer(lines: Dictionary, first: StringName, tall_of: Dictionary, rng: RandomNumberGenerator) -> float:
-	var high: float = tall_of[first]
-	var others := tall_of.keys().filter(func(good: StringName) -> bool: return good != first and absf(tall_of[good] - high) < 0.03)
-	var left := FIELDS.x * FIELDS.y
-	var goods := [first]
-	if others and rng.randf() < 0.75:
-		goods.append(others[rng.randi_range(0, others.size() - 1)])
-	while left > 0:
-		var good: StringName = goods[rng.randi_range(0, goods.size() - 1)]
+## Baut eine Palette so auf, wie _tiled sie später hinstellt: Griffe von schwer nach leicht, jeder auf den tiefsten
+## ebenen Platz. Geht es mit einer Sorte nicht weiter, probiert er an ihrer Stelle eine andere. Leer, wenn sie nicht
+## aufgeht. goods: Auswahl, Schweres zuerst.
+static func _mix(goods: Array[StringName], stage: Dictionary, rng: RandomNumberGenerator, sure: StringName) -> Dictionary:
+	var kinds := rng.randi_range(stage.kinds.x, stage.kinds.y)
+	var tops: Array[float] = []
+	tops.resize(FIELDS.x * FIELDS.y)
+	tops.fill(0.0)
+	# Je Feld die Griffe darin als [Last, Tragkraft je Feld]: Was unten steht, muss den Rest aushalten.
+	var now := {"tops": tops, "lines": {}, "columns": range(tops.size()).map(func(_i: int) -> Array: return []), "at": -1, "many": 0, "grips": 0}
+	var before := []
+	var retries := MIX_RETRIES
+	while true:
+		var kinds_left: int = kinds - now.lines.size()
+		# Neue Ware, wenn es genug von der alten gibt, und so oft, dass am Ende alle Sorten dabei sind.
+		var fresh: bool = now.at < 0 or now.many >= stage.same or rng.randf() * maxi(MIX_GRIPS - now.grips, 1) < kinds_left
+		if fresh and kinds_left == 0 or now.grips >= Balance.MOST_GRIPS or not _mix_step(now, goods, fresh, kinds, before, rng, sure):
+			if before.is_empty() or retries == 0:
+				return {}
+			retries -= 1
+			now = before.pop_back()
+			# Bleibt der Stand stehen, darf der nächste Versuch ihn wieder nehmen.
+			if not _mix_step(now, goods, true, kinds, before, rng, sure):
+				continue
+		if now.tops.max() + Pallet.SIZE.y >= Balance.STACK_PLAN.x and now.tops.min() + Pallet.SIZE.y >= Balance.STACK_PLAN.x - Balance.STACK_STEP:
+			var shapes := {}
+			for good: StringName in now.lines:
+				shapes[shape(good).tile] = 1
+			return now.lines if now.lines.size() == kinds and shapes.size() >= stage.shapes else {}
+	return {}
+
+
+static func _mix_step(now: Dictionary, goods: Array[StringName], fresh: bool, kinds: int, before: Array, rng: RandomNumberGenerator, sure: StringName) -> bool:
+	for trying in 5:
+		var index: int = now.at
+		if fresh or trying > 0:
+			if now.lines.size() >= kinds or now.at + 1 >= goods.size():
+				return false
+			index = rng.randi_range(now.at + 1, mini(now.at + 1 + goods.size() / kinds, goods.size() - 1))
+			if sure and not now.lines.has(sure):
+				index = mini(index, goods.find(sure))
+		var good := goods[index]
+		var many := cells(good)
+		var size: Vector3 = Packs.CATALOG[good].size
 		var tile: Vector2i = shape(good).tile
-		# Riegel und Viertel gibt es nur paarweise je Reihe, das halbe Viertel füllt den Rest.
-		var many := mini(2 if tile == Vector2i(1, 2) or tile == Vector2i(1, 1) and rng.randf() < 0.7 else 1, left / (tile.x * tile.y))
-		if many == 0:
-			good = goods.filter(func(each: StringName) -> bool: return shape(each).tile.x * shape(each).tile.y <= left).front() if goods.any(func(each: StringName) -> bool: return shape(each).tile.x * shape(each).tile.y <= left) else &""
-			if good == &"":
-				break
-			many = 1
-			tile = shape(good).tile
-		lines[good] = lines.get(good, 0) + many * grip(good)
-		left -= many * tile.x * tile.y
-		high = minf(high, tall_of[good])
-	return high
+		var spot := _flat_spot(now.tops, tile)
+		var layers := mini(many.y, int((Balance.STACK_PLAN.y - Pallet.SIZE.y - spot.z) / size.y)) if spot.x >= 0 else 0
+		if layers < 1 or not _bears_more(now.columns, spot, good, layers):
+			continue
+		if index != now.at:
+			before.append(now.duplicate(true))
+		var count := layers * many.x * many.z
+		_raise(now.tops, Vector2i(int(spot.x), int(spot.y)), tile, spot.z + layers * size.y)
+		for field: int in _fields(spot, tile):
+			for below: Array in now.columns[field]:
+				below[0] += Packs.CATALOG[good].weight * count / (tile.x * tile.y)
+			now.columns[field].append([0.0, bears(good) / (tile.x * tile.y)])
+		now.lines[good] = now.lines.get(good, 0) + count
+		# Ein angebrochener Griff ist immer der letzte seiner Ware.
+		now.many = 1000 if layers < many.y else now.many + 1 if index == now.at else 1
+		now.at = index
+		now.grips += 1
+		return true
+	return false
+
+
+static func _fields(spot: Vector3, tile: Vector2i) -> Array:
+	return range(tile.x * tile.y).map(func(i: int) -> int: return (int(spot.y) + i / tile.x) * FIELDS.x + int(spot.x) + i % tile.x)
+
+
+static func _bears_more(columns: Array, spot: Vector3, good: StringName, layers: int) -> bool:
+	var tile: Vector2i = shape(good).tile
+	var more: float = Packs.CATALOG[good].weight * layers * cells(good).x * cells(good).z / (tile.x * tile.y)
+	for field: int in _fields(spot, tile):
+		for below: Array in columns[field]:
+			if below[0] + more > below[1] * Balance.STACK_RULES[&"normal"].load_warning * 0.8:
+				return false
+	return true
+
+
+## Tiefster ebener Platz im Raster für einen Stein: (Spalte, Reihe, Höhe), Spalte -1 heißt keiner.
+static func _flat_spot(tops: Array[float], tile: Vector2i) -> Vector3:
+	var best := Vector3(-1, -1, INF)
+	for z in FIELDS.y - tile.y + 1:
+		for x in FIELDS.x - tile.x + 1:
+			var low := INF
+			var high := 0.0
+			for i in tile.x * tile.y:
+				var top := tops[(z + i / tile.x) * FIELDS.x + x + i % tile.x]
+				low = minf(low, top)
+				high = maxf(high, top)
+			if high - low < rules().level_gap and high < best.z - 0.005:
+				best = Vector3(x, z, high)
+	return best
+
+
+static func _raise(tops: Array[float], at: Vector2i, tile: Vector2i, top: float) -> void:
+	for i in tile.x * tile.y:
+		tops[(at.y + i / tile.x) * FIELDS.x + at.x + i % tile.x] = top
+
+
+## Anteil der Griffe über der ersten Lage, die auf mindestens zweien stehen: So hält ein Verband zusammen.
+func bond() -> float:
+	var high := 0
+	var tied := 0
+	for piece in pieces:
+		if piece.at.y < TOUCH:
+			continue
+		high += 1
+		# Nur wer deutlich übergreift, zählt.
+		tied += int(_supports(piece).filter(func(part: Array) -> bool: return part[0] and part[1].get_area() > piece.rect().get_area() * 0.2).size() > 1)
+	return float(tied) / high if high else 0.0
