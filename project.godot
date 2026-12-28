@@ -124,6 +124,10 @@ anti_aliasing/quality/use_debanding=true
 
 [shader_globals]
 
+haze={
+"type": "color",
+"value": Color(0.214, 0.196, 0.119, 1)
+}
 rain={
 "type": "float",
 "value": 0.0
