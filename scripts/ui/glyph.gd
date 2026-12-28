@@ -17,6 +17,12 @@ var text := "":
 		text = value
 		queue_redraw()
 
+## Drehung gestrichelter Zeichen um ihre Mitte, für den Pfeil.
+var turn := 0.0:
+	set(value):
+		turn = value
+		queue_redraw()
+
 var _side := 1.0
 var _origin := Vector2.ZERO
 var _width := 2.0
@@ -131,6 +137,9 @@ func _draw() -> void:
 			_stroke([0.42, 0.54, 0.48, 0.18, 0.78, 0.18, 0.84, 0.5])
 			_dot(0.5, 0.86, 0.1, color)
 			_dot(0.82, 0.86, 0.1, color)
+		&"pfeil":
+			_stroke([0.5, 0.92, 0.5, 0.14])
+			_stroke([0.2, 0.44, 0.5, 0.12, 0.8, 0.44])
 		&"palette":
 			_fill([0.02, 0.28, 0.98, 0.28, 0.98, 0.42, 0.02, 0.42])
 			for left: float in [0.02, 0.42, 0.82]:
@@ -165,7 +174,10 @@ func _draw() -> void:
 func _points(flat: Array) -> PackedVector2Array:
 	var result := PackedVector2Array()
 	for i in range(0, flat.size(), 2):
-		result.append(_origin + Vector2(flat[i], flat[i + 1]) * _side)
+		var at := Vector2(flat[i], flat[i + 1])
+		if turn != 0.0:
+			at = (at - Vector2(0.5, 0.5)).rotated(turn) + Vector2(0.5, 0.5)
+		result.append(_origin + at * _side)
 	return result
 
 
