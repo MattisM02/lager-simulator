@@ -25,7 +25,7 @@ var _prompt_text: Label
 ## Bei der Gabel sagt ein Pfeil statt eines Satzes, wohin.
 var _prompt_arrow: Glyph
 var _aim: ForkAim
-var _pays := RegEx.create_from_string("\\+[\\d.]+ €")
+var _pays := RegEx.create_from_string("\\+(€[\\d.,]+|[\\d.,]+( Mio\\.)? €)")
 var _prompt_shown := ""
 var _gauge: Gauge
 var _fork_view := ForkView.new()
@@ -442,4 +442,4 @@ func _tell_of_sprint(delta: float) -> void:
 	elif player.vehicle == null and player.has_control() and player.velocity.length() > 3.0:
 		learned["rennen"] = learned.get("rennen", 0.0) + delta
 		if learned["rennen"] >= 4.0:
-			show_message("%s halten: rennen" % Pad.cap("Umschalt"))
+			show_message(tr("%s halten: rennen") % Pad.cap("Umschalt"))

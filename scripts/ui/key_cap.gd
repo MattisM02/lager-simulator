@@ -45,6 +45,11 @@ func rename() -> void:
 	text = Pad.cap(key)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		rename()
+
+
 func _measure() -> void:
 	custom_minimum_size = Vector2(maxf(roundf(_letters * 1.75), ceilf(Ui.width(text, _letters, Ui.sign_font())) + SIDE * 2), roundf(_letters * 1.2) + _foot())
 	queue_redraw()

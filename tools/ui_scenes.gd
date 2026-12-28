@@ -1,6 +1,6 @@
 extends SceneTree
 ## Fotografiert Anzeigen, die man selten sieht: Sonderfälle des Wegweisers, Zielhilfe am Stapler, Planung und Laden.
-##   godot --path . --audio-driver Dummy --screen 1 [--resolution 960x540] -s res://tools/ui_scenes.gd -- <Ordner>
+##   godot --path . --audio-driver Dummy --screen 1 [--resolution 960x540] -s res://tools/ui_scenes.gd -- <Ordner> [en]
 
 var _game: Game
 var _player: Player
@@ -17,6 +17,8 @@ func _run() -> void:
 	# Bricht ein Schritt ab, soll das Fenster trotzdem zugehen.
 	create_timer(160.0).timeout.connect(quit.bind(1))
 	_folder = OS.get_cmdline_user_args()[0]
+	if "en" in OS.get_cmdline_user_args():
+		Settings.change(&"sprache", 1)
 	DirAccess.make_dir_recursive_absolute(_folder)
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_player = _game.get_node("Player")
@@ -59,7 +61,7 @@ func _run() -> void:
 		_hud._notices._banner.free()
 		_hud._notices._banner = null
 	_hud._notices.show_level(5, _game.progress)
-	_game.message.emit("Neuer Auftrag #9")
+	_game.message.emit(tr("Neuer Auftrag #%d") % 9)
 	await _wait(1.0)
 	await _shot("g_aufstieg")
 	_hud._welcome.open({"gone": 8040.0, "seconds": 8040.0, "amount": 12345}, 2)
