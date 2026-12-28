@@ -10,6 +10,10 @@ const DONE := Color(0.03, 0.45, 0.14)
 const WRONG := Color(0.75, 0.05, 0.03)
 const LEFT := -0.102
 const ROW := 0.033
+## Fünf Sorten; Falsches findet Platz, solange der Auftrag weniger hat.
+const ROWS := 5
+## So breit darf eine Zeile werden, sonst wird ihre Schrift schmaler.
+const WIDE := 0.168
 ## Ab hier sind die Zeilen zu klein zum Lesen.
 const READABLE := 8.0
 
@@ -23,7 +27,7 @@ var _shown := []
 
 
 func _init() -> void:
-	for i in Goods.CATALOG.size() + 1:
+	for i in ROWS:
 		_rows.append(_line(Vector2(LEFT + 0.042, 0.043 - i * ROW), 0.02, INK))
 	_stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stamp.rotation_degrees.z = 9
@@ -89,6 +93,9 @@ func show_order(order: Order, on_pallet: Pallet, pay := "", team := []) -> void:
 func _row(geo: Geo, index: int, words: String, color: Color, good: StringName) -> void:
 	_rows[index].text = words
 	_rows[index].modulate = color
+	var font: Font = _rows[index].font if _rows[index].font else ThemeDB.fallback_font
+	var wide := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, _rows[index].font_size).x * _rows[index].pixel_size
+	_rows[index].scale.x = minf(1.0, WIDE / maxf(wide, 0.001))
 	var y := _rows[index].position.y
 	geo.box(Geo.material(INK, 0.9), Vector3(0.017, 0.017, 0.0004), Vector3(LEFT + 0.009, y, 0.0008))
 	geo.box(Geo.material(Color(0.93, 0.93, 0.9), 0.8), Vector3(0.0145, 0.0145, 0.0004), Vector3(LEFT + 0.009, y, 0.0012))

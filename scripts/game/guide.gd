@@ -8,6 +8,8 @@ const HAND_HEIGHT := 0.6
 const LOYALTY := 5.0
 ## So nah an der Ware lohnt es, vom Fahrzeug abzusteigen.
 const GET_OFF := 5.0
+## Wer so nah an der Palette noch etwas trägt, stapelt es erst ab.
+const AT_PALLET := 2.2
 
 ## Das zuletzt gezeigte Fach. Sonst spränge das Ziel beim Fahren ständig zwischen gleich nahen hin und her.
 static var _aimed := Vector3.INF
@@ -37,7 +39,7 @@ static func is_stock(pallet: Pallet, order: Order) -> bool:
 	if pallet.fresh:
 		return true
 	var contents := pallet.contents()
-	return contents.size() == 1 and pallet.crates.size() > order.lines.get(pallet.crates[0], 0) + Balance.GRIP_CRATES
+	return contents.size() == 1 and pallet.crates.size() > order.lines.get(pallet.crates[0], 0) + Goods.grip(pallet.crates[0])
 
 
 ## Wie own_work, bevor die erste Kiste genommen ist: Die leere Palette steht bereit.
@@ -76,6 +78,10 @@ static func next_step(game: Game) -> Dictionary:
 	if is_stock(pallet, order):
 		# Volle Ware auf der Gabel: Hier wird eingelagert, nicht kommissioniert.
 		return _store(game)
+	if player.scraps:
+		var bin := _nearest(player, player.get_tree().get_nodes_in_group("bins"))
+		if bin:
+			return _step("Bruch in den Müllbehälter", bin.global_position, 1.2, &"", &"abstellen")
 	# Mit einer Kiste in der Hand steigt man nicht auf: Was niemand braucht, muss erst zurück.
 	var spare := player.spare_crate()
 	if spare != &"":
@@ -101,6 +107,11 @@ static func next_step(game: Game) -> Dictionary:
 			var back := _step("%d× %s zu viel" % [extra, Goods.title(good)], pallet.global_position, 1.0, good, &"", "−%d" % extra)
 			back["wrong"] = true
 			return _on_foot(back, player)
+	# Was heruntergefallen ist, liegt näher als das Regal.
+	for heap: Node3D in player.get_tree().get_nodes_in_group("lying"):
+		if heap is Fallen and not heap.broken and player.room_for(heap.good) > 0 and contents.get(heap.good, 0) + player.carried.count(heap.good) < order.lines.get(heap.good, 0) \
+				and heap.global_position.distance_to(pallet.global_position) < 6.0:
+			return _on_foot(_step("%s aufheben" % heap.title(), heap.global_position, 0.8, heap.good, &"", "%d×" % heap.count), player)
 	var in_hand := {}
 	for good in player.carried:
 		in_hand[good] = in_hand.get(good, 0) + 1
@@ -114,14 +125,18 @@ static func next_step(game: Game) -> Dictionary:
 			continue
 		var source := _on_way(player, game.sources_of(good))
 		var way := Route.way(source) if source else INF
+		if order.is_stacked():
+			# Beim Stapeln bestimmt das Gewicht die Reihenfolge, nicht der Weg.
+			way = order.lines.keys().find(good) if source else INF
 		if fetch == &"" or way < first:
 			fetch = good
 			missing = open_amount
 			where = source
 			first = way
 	# Hände voll oder nichts mehr zu holen: erst abstellen.
-	if not player.carried.is_empty() and (fetch == &"" or player.carried.size() >= player.max_carried):
-		return _step("Kisten auf den %s stellen" % carrier.title, pallet.global_position, 1.0, &"", &"abstellen")
+	var at_work := order.is_stacked() and not player.vehicle and sqrt(_far(player, pallet)) < AT_PALLET
+	if not player.carried.is_empty() and (fetch == &"" or player.room_for(fetch) <= 0 or at_work):
+		return _step(("Packungen" if order.is_stacked() else "Kisten") + " auf den %s stellen" % carrier.title, pallet.global_position, 1.0, &"", &"abstellen")
 	if where:
 		return _on_foot(_step("%d× %s holen" % [missing, Goods.title(fetch)], where.global_position, 1.0, fetch, &"", "%d×" % missing), player)
 	var high := game.sources_of(fetch)
@@ -155,7 +170,7 @@ static func _store(game: Game) -> Dictionary:
 	var carrier := _carrier(player)
 	if carrier and not carrier.load_pallet.crates.is_empty():
 		# Selbst gepackt und wenig drauf: wartet auf den nächsten Auftrag, nicht auf ein Fach.
-		if not carrier.load_pallet.fresh and carrier.load_pallet.crates.size() < Game.DELIVERY_CRATES / 2:
+		if not carrier.load_pallet.fresh and carrier.load_pallet.crates.size() < Goods.per_pallet(carrier.load_pallet.crates[0]) / 2:
 			return {}
 		if player.vehicle != carrier:
 			return _step("Palette einlagern: auf den %s" % carrier.title, carrier.global_position, 1.2, &"", _sign_of(carrier))

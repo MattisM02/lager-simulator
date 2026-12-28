@@ -114,7 +114,7 @@ var owned := {}
 var learned := {}
 ## Volle Vierergruppen von Regalen, zählt RackRows. Steht nicht im Spielstand.
 var rows := 0
-var stats := {&"shipped": 0, &"crates": 0, &"earned": 0, &"best_streak": 0,
+var stats := {&"shipped": 0, &"stacked": 0, &"crates": 0, &"earned": 0, &"best_streak": 0,
 		&"stored": 0, &"precise": 0, &"gripped": 0, &"driven": 0, &"bought": 0,
 		&"own": 0, &"rushed": 0, &"tours": 0, &"parcels": 0}
 ## Wie oft man schon umgezogen ist, die dabei gesammelten Sterne und der Umsatz am jetzigen Ort.
@@ -285,9 +285,9 @@ func gain(id: StringName, measured: float) -> float:
 	if id == &"einkauf":
 		var buy := 0.0
 		var sell := 0.0
-		for good: Dictionary in Goods.CATALOG.values():
-			buy += float(good.buy) / Goods.CATALOG.size()
-			sell += float(good.sell) / Goods.CATALOG.size()
+		for good: StringName in Goods.CATALOG:
+			buy += Goods.buy(good) / Goods.CATALOG.size()
+			sell += Goods.sell(good) / Goods.CATALOG.size()
 		var pay := (sell * USUAL_CRATES + Balance.ORDER_FEE + Balance.KIND_FEE * USUAL_KINDS + Balance.FEE_GROWTH * Balance.GROWTH_ORDERS) * income_factor()
 		return (before + own - passive_income()) / pay * buy * USUAL_CRATES * Balance.DISCOUNT_STEP
 	var had := owned.duplicate()
@@ -459,9 +459,10 @@ func sell(good: StringName, crates: int) -> void:
 ## Was die Warenkunde im Schnitt auf einen Auftrag bringt.
 func _known() -> float:
 	var sum := 0.0
-	for good: StringName in Goods.CATALOG:
+	var goods := Goods.listed()
+	for good in goods:
 		sum += good_factor(good) - 1.0
-	return 1.0 + CRATE_SHARE * sum / Goods.CATALOG.size()
+	return 1.0 + CRATE_SHARE * sum / goods.size()
 
 
 func skill_pace(index: int) -> float:

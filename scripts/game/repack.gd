@@ -51,7 +51,7 @@ static func _grow(crates: Array) -> float:
 			crates.append(crates[0])
 	var after := 0.0
 	for good: StringName in crates:
-		after += Goods.CATALOG[good].buy
+		after += Goods.buy(good)
 	return maxf(before - after, 0.0)
 
 

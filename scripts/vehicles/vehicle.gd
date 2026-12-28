@@ -72,6 +72,9 @@ signal pallet_dropped(pallet: Pallet)
 ## Angestoßen, mit so viel Tempo.
 signal jolted(force: float)
 
+## Beschleunigung, die gerade auf die Ladung wirkt, in m/s².
+var force := 0.0
+
 ## Neigt sich beim Beschleunigen und in Kurven.
 ## Kontaktschatten auf dem Boden (x/z), weich auslaufend.
 var shades: Array[Rect2] = []
@@ -236,6 +239,7 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 						rack.strain(roundi(absf(speed - real) * RackWear.BUMP))
 				speed = real
 	var lateral := speed * yaw_step / delta
+	force = Vector2((speed - old_speed) / delta, lateral).length()
 	_sway(Vector2((speed - old_speed) / delta, lateral), delta)
 	var hard := brake or speed * throttle < 0.0
 	# Erst ab Schritttempo; in Kurven nur, wenn die Reifen fast wegrutschen.

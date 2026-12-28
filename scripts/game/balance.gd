@@ -29,6 +29,50 @@ const PALLET_LAYERS := 7
 ## So viele Kisten nimmt oder stellt ein Griff, wenn man so viele tragen kann.
 const GRIP_CRATES := 4
 
+# --- Stapeln von Regalware ---
+
+## &"normal" oder &"leicht": welche der beiden Spalten in STACK_RULES gilt.
+const STACK_MODE := &"normal"
+## snap: So nah (m) zieht ein Rand oder Nachbar die Packung an.
+## overhang: So weit (m) darf sie über die Palette ragen.
+## least_support: So viel der Unterseite muss mindestens aufliegen, sonst geht es dort nicht.
+## level_gap: Höhenunterschied (m), den zwei Packungen darunter haben dürfen und trotzdem beide tragen.
+## bears: Vielfaches der Belastbarkeit aus dem Katalog. load_warning: Ab diesem Anteil davon wackelt es.
+## delay: Sekunden vom ersten Knarzen bis zum Einsturz. ride: So schnell schaukelt sich ein wackeliger Stapel beim Fahren auf.
+## topple: Schwerpunkthöhe (m), ab der einseitiges Beladen gefährlich wird; größer verzeiht mehr.
+## assist: Passt es am angesehenen Platz nicht, springt die Vorschau auf den nächsten guten.
+const STACK_RULES := {
+	&"normal": {"snap": 0.1, "overhang": 0.03, "least_support": 0.3, "level_gap": 0.035, "bears": 1.0, "load_warning": 0.8, "delay": 3.0, "ride": 1.0, "topple": 0.5},
+	&"leicht": {"snap": 0.16, "overhang": 0.06, "least_support": 0.2, "level_gap": 0.06, "bears": 1.6, "load_warning": 0.9, "delay": 5.0, "ride": 0.4, "topple": 0.8, "assist": true},
+}
+## Ein Griff Regalware: höchstens so hoch (m) und so viele Packungen.
+const GRIP_HEIGHT := 0.62
+const GRIP_PACKS := 12
+## So viele Griffe hat ein Auftrag höchstens.
+const MOST_GRIPS := 18
+## So viele der ersten Paletten mit Regalware gelten die leichten Regeln.
+const EASY_STACKS := 3
+## Eine volle, ebene Lage bringt sofort so viel Trinkgeld (€, wächst mit dem Lohn).
+const LAYER_PAY := 4.0
+## So viele Griffe trägt man ohne Tragegurt; er bringt je zwei Kisten einen dazu.
+const CARRIED_GRIPS := 2
+## Höher als das (m, ab Holzfläche) lässt sich nichts stellen, und so hoch (m, ab Boden) sind Aufträge geplant.
+const STACK_TOP := 1.856
+const STACK_PLAN := Vector2(1.8, 1.95)
+## Stürzt etwas herunter, ist jede Packung mit dieser Wahrscheinlichkeit eingedrückt.
+const CRUSH_CHANCE := 0.15
+## Glas, Flaschen und Tüten gehen dabei mit dieser Wahrscheinlichkeit kaputt und laufen aus.
+const BREAK_CHANCE := 0.3
+## Abzug je eingedrückter Packung als Vielfaches ihres Verkaufspreises, höchstens dieser Anteil am Lohn.
+const CRUSH_COST := 2.0
+const CRUSH_MOST := 0.3
+## Prämie für einen Stapel, der fest steht, dicht ist (Anteil am Raum) und nichts Eingedrücktes enthält.
+const NEAT_FACTOR := 1.15
+const NEAT_DENSITY := 0.55
+## Ruppig ist Fahren ab dieser Beschleunigung (m/s²), quer oder beim Bremsen; ein Anstoß zählt so viel je m/s.
+const ROUGH_RIDE := 4.0
+const ROUGH_BUMP := 0.35
+
 # --- Aufträge ---
 
 ## So viele Aufträge liegen höchstens an, und so oft kommt ein neuer (jeweils ohne Ausbau).
@@ -46,7 +90,15 @@ const ORDER_KINDS := Vector2i(2, 4)
 const MORE_KINDS_FROM := 9
 ## Die ersten Aufträge sind Obst, dann kommt sicher einer mit Regalware, danach ist es dieser Anteil.
 const FRUIT_FIRST := 2
-const SHELF_SHARE := 0.35
+const SHELF_SHARE := 0.4
+## So viele Verpackungen gibt es am ersten Tag, und so viele kommen je Lagerstufe dazu.
+const FIRST_PACKS := 8
+const PACKS_PER_LEVEL := 4
+## Sorten in einem Auftrag mit Regalware, zuerst und ab MORE_KINDS_FROM.
+const SHELF_KINDS: Array[Vector2i] = [Vector2i(3, 4), Vector2i(3, 5)]
+## Regalware packt sich langsamer als Obst: so viel mehr Zeit rechnet die Bestzeit, und so viel mehr zahlt der Kunde.
+const SHELF_EFFORT := 1.5
+const SHELF_FACTOR := 1.4
 ## So viel mehr zahlt der Kunde am Express-Tor.
 const EXPRESS := 1.5
 ## Fährt ein Lkw voll ab, gibt es diesen Anteil vom Lohn seiner Aufträge obendrauf.
