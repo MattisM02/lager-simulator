@@ -154,13 +154,17 @@ anti_aliasing/quality/use_debanding=true
 
 [shader_globals]
 
-wear_level={
-"type": "float",
-"value": 0.6
+wear_stages={
+"type": "vec2",
+"value": Vector2(0.05, 0.6)
 }
-dirt_level={
+dirt_stages={
+"type": "vec2",
+"value": Vector2(0.12, 0.45)
+}
+medium_share={
 "type": "float",
-"value": 0.55
+"value": 0.333
 }
 haze={
 "type": "color",

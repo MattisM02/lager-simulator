@@ -3,8 +3,7 @@ render_mode depth_draw_always;
 // Innenhaut der Halle: Wandblech und Trapezdach. Jede Tafel hat ihren eigenen Ton, dazu Stöße,
 // Staub unter der Decke und Abrieb über dem Sockel. Eine Ebene statt drei wie bei Geo.textured.
 
-global uniform float wear_level;
-global uniform float dirt_level;
+#include "res://assets/shaders/wear.gdshaderinc"
 
 uniform sampler2D panel_diff : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D panel_nor : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -28,6 +27,9 @@ void vertex() {
 }
 
 void fragment() {
+	float worn = wear_at(at.xz, 6.0);
+	float wear_level = mix(wear_stages.x, wear_stages.y, worn);
+	float dirt_level = mix(dirt_stages.x, dirt_stages.y, worn);
 	bool wall = abs(out_normal.y) < 0.5;
 	vec3 along = wall ? cross(vec3(0.0, 1.0, 0.0), out_normal) : vec3(1.0, 0.0, 0.0);
 	vec2 uv = wall ? vec2(dot(at, along), at.y) : at.xz;

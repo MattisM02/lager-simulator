@@ -1,0 +1,53 @@
+shader_type spatial;
+// Alle Handelsverpackungen (siehe PackModels): ein Bild mit allen Aufdrucken, mal Punktfarbe.
+// Der Stoff steht in der Deckkraft der Punktfarbe: Pappe, Papier, Folie, Glas oder Blech.
+
+#include "res://assets/shaders/wear.gdshaderinc"
+
+uniform sampler2D prints : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
+uniform sampler2D stains : repeat_enable, filter_linear_mipmap_anisotropic;
+
+varying vec3 spot;
+varying vec3 shape;
+
+void vertex() {
+	spot = VERTEX;
+	shape = NORMAL;
+}
+
+void fragment() {
+	// Nur am Karton selbst festgemacht, sonst wandern die Spuren beim Tragen.
+	float worn = wear_at(spot.xz + spot.y, 0.3);
+	float wear_level = mix(wear_stages.x, wear_stages.y, worn);
+	float dirt_level = mix(dirt_stages.x, dirt_stages.y, worn);
+	vec3 side = abs(shape);
+	vec2 uv = side.y > max(side.x, side.z) ? spot.xz : vec2(side.x > side.z ? spot.z : spot.x, spot.y);
+	float board = step(0.9, COLOR.a);
+	float film = step(0.5, COLOR.a) * step(COLOR.a, 0.7);
+	float glass = step(0.3, COLOR.a) * step(COLOR.a, 0.5);
+	float metal = step(COLOR.a, 0.3);
+
+	float cloud = texture(stains, uv * 0.9).r;
+	float fine = texture(stains, uv * vec2(3.1, 2.3)).r;
+	vec3 base = texture(prints, UV).rgb * COLOR.rgb;
+	base *= mix(1.0, mix(0.86, 1.08, fine), board);
+
+	// Kanten sind abgestoßen, dort scheint die helle Pappe durch. Aus der Ferne verschwimmt das.
+	float pixel = max(length(fwidth(spot)), 0.00001);
+	float edge = smoothstep(20.0, 90.0, length(fwidth(normalize(shape))) / pixel) * (1.0 - smoothstep(0.002, 0.01, pixel));
+	float scar = cloud * 0.4 + fine * 0.6;
+	float open = smoothstep(0.64, 0.68, scar + edge * 0.34 * wear_level) * wear_level * (board + 0.4 * film);
+	base = mix(base, mix(vec3(0.42, 0.3, 0.19), base + 0.12, 0.4), open * 0.8);
+	float grime = smoothstep(0.44, 0.66, cloud) * dirt_level * 0.3 * (1.0 - glass);
+	base = mix(base, base * vec3(0.55, 0.5, 0.44), grime);
+	float dust = smoothstep(0.7, 0.95, shape.y) * dirt_level * smoothstep(0.35, 0.6, cloud) * 0.18;
+	base = mix(base, vec3(0.3, 0.28, 0.25), dust);
+
+	ALBEDO = base;
+	METALLIC = metal * 0.85;
+	ROUGHNESS = clamp(0.88 * board + mix(0.22, 0.4, fine) * film + 0.08 * glass + 0.34 * metal
+			+ 0.6 * (1.0 - board - film - glass - metal) + grime * 0.4 + dust, 0.05, 1.0);
+	// Folie knittert und spiegelt in Streifen.
+	CLEARCOAT = film * smoothstep(0.4, 0.6, texture(stains, uv * vec2(6.0, 1.2)).r);
+	CLEARCOAT_ROUGHNESS = 0.12;
+}

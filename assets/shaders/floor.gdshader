@@ -2,8 +2,10 @@ shader_type spatial;
 // Geschliffener Hallenbeton: Kratzer nah, Flecken und Reifenspuren weit, Fugen alle 6 m.
 // Jede Platte ist an einem anderen Tag gegossen, hat also ihren eigenen Ton und Glanz.
 
-global uniform float wear_level;
-global uniform float dirt_level;
+#include "res://assets/shaders/wear.gdshaderinc"
+
+/** Bodenabschnitte in Metern */
+const float PATCH = 4.0;
 
 uniform sampler2D detail_diff : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D detail_nor : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -58,6 +60,7 @@ float skids(vec2 spot, float side, float share) {
 	// Vor den Toren wird am meisten gedreht.
 	vec2 middle = (cell + 0.5) * side - 2.1;
 	float dock = 1.0 - smoothstep(0.0, 7.0, middle.y + 10.0);
+	float wear_level = mix(wear_stages.x, wear_stages.y, wear_at(middle, PATCH));
 	if (plate(cell + 4.0) > share * (0.4 + wear_level) * (1.0 + dock)) {
 		return 0.0;
 	}
@@ -78,7 +81,7 @@ float skids(vec2 spot, float side, float share) {
 /** Tropfen und Pfützenränder: je Feld höchstens ein Fleck mit ausgefranstem Rand. */
 float spill(vec2 spot, float side, float ragged) {
 	vec2 cell = floor(spot / side);
-	if (plate(cell + 21.0) > 0.45 * dirt_level) {
+	if (plate(cell + 21.0) > 0.45 * mix(dirt_stages.x, dirt_stages.y, wear_at((cell + 0.5) * side, PATCH))) {
 		return 0.0;
 	}
 	vec2 at = (fract(spot / side) - 0.5) * side + (vec2(plate(cell + 31.0), plate(cell + 47.0)) - 0.5) * side * 0.5;
@@ -90,7 +93,7 @@ float spill(vec2 spot, float side, float ragged) {
 float drags(vec2 spot, float side) {
 	vec2 cell = floor(spot / side);
 	float dice = plate(cell + 71.0);
-	if (dice > 0.6 * wear_level) {
+	if (dice > 0.6 * mix(wear_stages.x, wear_stages.y, wear_at((cell + 0.5) * side, PATCH))) {
 		return 0.0;
 	}
 	float turn = plate(cell + 83.0) * 6.2832;
@@ -110,6 +113,9 @@ float field(vec4 area) {
 }
 
 void fragment() {
+	float worn = wear_at(world.xz, PATCH);
+	float wear_level = mix(wear_stages.x, wear_stages.y, worn);
+	float dirt_level = mix(dirt_stages.x, dirt_stages.y, worn);
 	vec2 uv = world.xz * 0.3;
 	float scratches = dot(texture(detail_diff, uv).rgb, vec3(0.333)) / 0.095;
 	float spots = texture(stains, world.xz * 0.07).r;

@@ -24,6 +24,10 @@ static var _plate: ArrayMesh
 ## Letzte vergebene Regalnummer. Jedes Lager zählt von vorn.
 static var counter := 0
 
+## Wie viel das Regal schon mitgemacht hat, siehe RackWear. Gekaufte fangen bei 0 an.
+var use := RackWear.USED
+var _visual := MeshInstance3D.new()
+
 ## Pro Platz die Palette oder null.
 var slots: Array[Pallet] = []
 
@@ -77,10 +81,12 @@ static func steps() -> Array[ArrayMesh]:
 	if _steps.is_empty():
 		var frames := Geo.new()
 		_add_frames(frames)
+		Wear.grade(frames, 0.0)
 		_steps.append(frames.mesh())
 		for level in LEVELS.slice(1):
 			var beams := Geo.new()
 			_add_level(beams, level)
+			Wear.grade(beams, 0.0)
 			_steps.append(beams.mesh())
 	return _steps
 
@@ -282,10 +288,9 @@ func _ready() -> void:
 	collision_layer = Layers.WORLD
 	collision_mask = 0
 	slots.resize(LEVELS.size() * PER_LEVEL)
-	var visual := MeshInstance3D.new()
-	RackWear.dress(self, visual)
-	visual.layers = Layers.INDOOR
-	add_child(visual)
+	RackWear.dress(self, _visual)
+	_visual.layers = Layers.INDOOR
+	add_child(_visual)
 	for x: float in [-LENGTH / 2, LENGTH / 2]:
 		Geo.collider(self, Vector3(0.09, 5.6, DEPTH), Vector3(x, 2.8, 0))
 	for level in LEVELS.slice(1):
@@ -474,6 +479,13 @@ func put(pallet: Pallet, index: int) -> void:
 	slots[index] = pallet
 	pallet.rack = self
 	pallet.rack_slot = index
+
+
+## Benutzung oder Rempler hinterlassen mit der Zeit Spuren.
+func strain(amount: int) -> void:
+	if use < RackWear.USED:
+		use = mini(use + amount, RackWear.USED - 1)
+		RackWear.dress(self, _visual)
 
 
 func is_empty() -> bool:

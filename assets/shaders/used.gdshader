@@ -3,8 +3,7 @@ render_mode depth_draw_always;
 // Gebrauchte Oberfläche für Lack, Kunststoff, Beton und Holz (siehe Wear): Kanten sind blank, unten sitzen
 // Schrammen und Gummiabrieb, oben liegt Staub. Ein Blick von vorn je Seite statt drei wie bei Geo.textured.
 
-global uniform float wear_level;
-global uniform float dirt_level;
+#include "res://assets/shaders/wear.gdshaderinc"
 
 uniform sampler2D skin : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D stains : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -31,11 +30,16 @@ uniform vec2 rubbed = vec2(0.0);
 /** Damit gleiche Teile verschieden aussehen. */
 uniform float salt = 0.0;
 
+/** Abnutzung: 0 leicht, 1 mittel, -1 je nach Ort in der Halle, -2 von Stelle zu Stelle am Ding selbst. */
+uniform float level = -1.0;
+
 varying vec3 spot;
+varying vec2 place;
 varying vec3 shape;
 
 void vertex() {
 	spot = VERTEX;
+	place = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz;
 	shape = NORMAL;
 }
 
@@ -61,6 +65,9 @@ float scratch(vec2 uv, float size, float share, float pixel) {
 }
 
 void fragment() {
+	float worn = level >= 0.0 ? level : level > -1.5 ? wear_at(place, 2.2) : wear_at(spot.xz, 0.35);
+	float wear_level = mix(wear_stages.x, wear_stages.y, worn);
+	float dirt_level = mix(dirt_stages.x, dirt_stages.y, worn);
 	vec3 side = abs(shape);
 	vec2 uv = side.y > max(side.x, side.z) ? spot.xz : vec2(side.x > side.z ? spot.z : spot.x, spot.y);
 	float pixel = max(length(fwidth(spot)), 0.00001);

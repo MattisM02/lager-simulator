@@ -686,7 +686,7 @@ static func wheel(geo: Geo, fine: Geo, at: Vector3, radius: float, width: float,
 ## Laderaum innen: heller Himmel mit Spriegeln, Ankerschienen, Scheuerleisten, Zurrösen, Sperrbalken.
 func _cargo_space(geo: Geo, x: float, back: float, dark: Material, chrome: Material) -> void:
 	var kick := Geo.textured("paint", Color(0.5, 0.51, 0.53), 1.2, 0.8, 0.7)
-	var orange := Geo.paint(Color(0.95, 0.3, 0.03))
+	var orange := Wear.lacquer(Color(0.95, 0.3, 0.03), 0.0, {"level": 0.0})
 	var middle := back - 5.5
 	for i in 10:
 		var z := back - 0.6 - i * 1.08
