@@ -459,6 +459,10 @@ func instance(parent: Node, node_name := "Mesh", with_lods := false) -> MeshInst
 	return result
 
 
+## Kennzeichen am Material: klebt flach auf anderem und wirft selbst keinen Schatten.
+const FLAT := &"flat"
+
+
 ## Schatten aller Netze unter root in je einem Zeichenaufruf statt einem je Material. Die Sonnen zeichnen
 ## jedes Material in mehrere Schattenkarten, dabei sieht man dem Schatten den Lack nicht an.
 static func join_shadows(root: Node) -> void:
@@ -487,11 +491,13 @@ static func _joined(source: ArrayMesh, with_lods: bool) -> ArrayMesh:
 	if source.has_meta("joined"):
 		return source.get_meta("joined")
 	var result: ArrayMesh = null
-	if range(source.get_surface_count()).all(func(i: int) -> bool: return _is_solid(source.surface_get_material(i))):
+	var casting := range(source.get_surface_count()).filter(func(i: int) -> bool: return not source.surface_get_material(i).has_meta(FLAT))
+	if casting.all(func(i: int) -> bool: return _is_solid(source.surface_get_material(i))):
 		var geo := Geo.new()
 		var black := material(Color.BLACK)
-		for arrays: Array in parts(source):
-			arrays = arrays.duplicate()
+		var all := parts(source)
+		for i: int in casting:
+			var arrays: Array = all[i].duplicate()
 			arrays[Mesh.ARRAY_TEX_UV] = null
 			arrays[Mesh.ARRAY_COLOR] = null
 			geo.append(black, arrays, Transform3D.IDENTITY, Basis.IDENTITY)

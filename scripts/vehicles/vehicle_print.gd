@@ -45,6 +45,8 @@ static func material() -> StandardMaterial3D:
 		_look.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		_look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_look.roughness = 0.55
+		# Ohne das Kennzeichen bekäme das ganze Fahrzeug je Material einen eigenen Schatten.
+		_look.set_meta(Geo.FLAT, true)
 	return _look
 
 
