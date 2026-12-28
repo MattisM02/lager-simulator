@@ -16,6 +16,8 @@ const SLIM_MOST := 4
 
 class Card extends PanelContainer:
 	var number := 0
+	var slide: Tween
+	var slid := 0
 	var _mine := false
 	var _rush := false
 	var _number: Label
@@ -168,6 +170,9 @@ var _more_text: Label
 var _shown := []
 ## Höchste Auftragsnummer, die schon zu sehen war: Neuere blenden ein.
 var _seen := 0
+## Wo jeder Auftrag zuletzt stand (Nummer zu Höhe): Rückt er, gleitet seine Karte von dort.
+var _places := {}
+const GLIDE := 0.28
 
 
 func _init(game: Game, pictures: Dictionary) -> void:
@@ -188,6 +193,7 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	_more = Ui.panel(self, Ui.glass(SLIM))
 	_more_text = Ui.label(_more, Ui.SMALL, Ui.MUTED, Ui.BOLD)
 	_more_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sort_children.connect(_glide)
 
 
 ## Der Platz dafür bleibt immer frei, damit nichts rückt.
@@ -196,6 +202,26 @@ func _show_rain() -> void:
 	if left > 0.0:
 		_rain_text.text = "+%d %% · %d s" % [roundi((Weather.PAY - 1.0) * 100.0), ceili(left)]
 	_rain.modulate.a = move_toward(_rain.modulate.a, 1.0 if left > 0.0 else 0.0, 0.25)
+
+
+## Nach dem Anordnen: Jede Karte startet, wo ihr Auftrag eben noch zu sehen war. Nur gezeichnet, nicht verschoben.
+func _glide() -> void:
+	var now := {}
+	for card in cards():
+		now[card.number] = card.position.y
+		var from: float = _places.get(card.number, card.position.y)
+		if card.slide:
+			# Mitten im Gleiten zählt, wo sie gerade zu sehen ist.
+			if card.slide.is_running() and is_equal_approx(from, card.position.y) and card.slid == card.number:
+				continue
+			card.slide.kill()
+		card.slid = card.number
+		card.offset_transform_enabled = true
+		card.offset_transform_position = Vector2(0, from - card.position.y)
+		if from != card.position.y:
+			card.slide = card.create_tween()
+			card.slide.tween_property(card, "offset_transform_position", Vector2.ZERO, GLIDE).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_places = now
 
 
 func cards() -> Array[Card]:

@@ -3151,6 +3151,15 @@ func test_whole_conveyor_waits_for_a_raised_mast() -> void:
 	check(is_equal_approx(belt._speed, Conveyor.SPEED), "Bahn läuft nicht wieder an")
 
 
+func test_whole_player_stands_on_the_asphalt() -> void:
+	await _start()
+	_player.global_position = Vector3(-34, 0.1, 12)
+	_player.reset_physics_interpolation()
+	await physics_frames(40)
+	# Der Asphalt liegt bei -4 mm; tiefer verschwänden Sohlen und Bodenschatten darin.
+	check(_player.is_on_floor() and _player.global_position.y > -0.008, "Spieler steckt %.1f cm im Hof" % (_player.global_position.y * -100.0))
+
+
 func test_whole_windows_show_the_real_stock() -> void:
 	await _start()
 	var view: WindowView = _game.get_node("WindowView")
@@ -3937,6 +3946,22 @@ func test_hud_staff_orders_shrink_to_lines() -> void:
 	check(cards[0].number == _game.orders[6].number and cards[1].number == _game.orders[7].number, "Offene Aufträge stehen nicht oben")
 	check(cards[0]._grid.visible and not cards[2]._grid.visible and cards[2].number == _game.orders[0].number, "Zeilen und Karten vertauscht")
 	check(cards[2].get_combined_minimum_size().y < cards[0].get_combined_minimum_size().y * 0.7, "Zeile zu hoch")
+	# Übernimmt das Personal einen Auftrag, gleitet er nach unten statt zu springen.
+	await _frames(40)
+	var number := _game.orders[6].number
+	var before := cards[0].get_global_transform_with_canvas().origin.y
+	_game.orders[6].helper = 6
+	hud._orders.refresh()
+	await _frames(1)
+	var now := hud._orders.cards()
+	var moved: OrderCards.Card = null
+	for card in now:
+		if card.number == _game.orders[7].number:
+			moved = card
+	check(moved == now[0] and moved.offset_transform_position.y > 20.0, "Karte springt: %s" % moved.offset_transform_position)
+	check(now.all(func(card: OrderCards.Card) -> bool: return card.number != number), "Fünfte Zeile")
+	await _frames(40)
+	check(is_zero_approx(moved.offset_transform_position.y) and absf(moved.global_position.y - before) < 1.0, "Karte kommt nicht an")
 	# Wird ein Auftrag eilig, braucht er dich wieder.
 	_game.orders[3].rush = 60.0
 	hud._orders.refresh()
