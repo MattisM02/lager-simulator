@@ -315,7 +315,7 @@ func _build_floor() -> void:
 	yellow.shader = load("res://assets/shaders/floor_paint.gdshader")
 	yellow.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 	# Die Farben sind leicht durchsichtig: Ohne feste Reihenfolge wechselt, welche oben liegt.
-	yellow.render_priority = -2
+	yellow.render_priority = -5
 	var lines := Geo.new()
 	for column in 7:
 		_line(lines, yellow, Vector2(-21 + column * 2, -17.2), Vector2(-21 + column * 2, -11.2))
@@ -340,7 +340,7 @@ func _build_floor() -> void:
 	# Pfeile auf dem Fahrweg: rechts fahren
 	var white := yellow.duplicate() as ShaderMaterial
 	white.set_shader_parameter("color", Color(0.9, 0.9, 0.88))
-	white.render_priority = -1
+	white.render_priority = -4
 	var arrow := NORTH + 6.0
 	while arrow < south - 3.0:
 		for side: float in [-1.0, 1.0]:
@@ -351,7 +351,7 @@ func _build_floor() -> void:
 	# Grüner Fußweg neben dem Fahrweg
 	var green := yellow.duplicate() as ShaderMaterial
 	green.set_shader_parameter("color", Color(0.06, 0.4, 0.17))
-	green.render_priority = -3
+	green.render_priority = -6
 	lines.box(green, Vector3(1.04, 0.008, length - 1.5), Vector3(3.35, 0.001, middle - 0.25))
 	for x: float in [2.78, 3.92]:
 		lines.box(white, Vector3(0.08, 0.008, length - 1.5), Vector3(x, 0.003, middle - 0.25))
@@ -369,6 +369,22 @@ func _build_floor() -> void:
 		_content.add_child(pallet)
 
 
+## Was hinter geschlossener Wand liegt, muss vom Hof aus nicht gezeichnet werden, siehe hides_inside().
+func _blind(size: Vector3, at: Vector3) -> void:
+	var box := BoxOccluder3D.new()
+	box.size = size
+	var blind := OccluderInstance3D.new()
+	blind.occluder = box
+	blind.position = at
+	_content.add_child(blind)
+
+
+## Steht die Kamera draußen unter Dachhöhe, verdecken die Wände das Innere bis auf den Blick durch die Tore.
+func hides_inside(camera: Camera3D) -> bool:
+	var at := camera.global_position
+	return at.y < HEIGHT - 0.5 and _shown_fading[0].transparency == 0.0 and not floor_rect().grow(1.0).has_point(Vector2(at.x, at.z))
+
+
 func _build_walls() -> void:
 	var length := south - NORTH
 	var middle := (south + NORTH) / 2
@@ -382,6 +398,9 @@ func _build_walls() -> void:
 		_body(Vector3(part, HEIGHT, 0.3), Vector3(side * (gate + part / 2), HEIGHT / 2, NORTH - 0.15))
 	_body(Vector3(DRIVE_GATE_WIDTH, HEIGHT - 4.5, 0.3), Vector3(0, (HEIGHT + 4.5) / 2, NORTH - 0.15))
 
+	_blind(Vector3(0.02, HEIGHT, length), Vector3(WEST - 0.15, HEIGHT / 2, middle))
+	_blind(Vector3(0.02, HEIGHT, length), Vector3(EAST + 0.15, HEIGHT / 2, middle))
+	_blind(Vector3(width, HEIGHT, 0.02), Vector3(0, HEIGHT / 2, south + 0.15))
 	var panel := _lining()
 	var plinth := Wear.concrete(PLINTH, 0.35)
 	var glass := Site.glass(1.0, 1.1)
@@ -442,6 +461,7 @@ func _build_walls() -> void:
 		low.box(blue, Vector3(part, 0.28, 0.33), Vector3(x, 1.14, NORTH - 0.15))
 		low.box(panel, Vector3(part, CUT - 1.0, 0.3), Vector3(x, (CUT + 1.0) / 2, NORTH - 0.15))
 		high.box(panel, Vector3(part, HEIGHT - CUT, 0.3), Vector3(x, (HEIGHT + CUT) / 2, NORTH - 0.15))
+		_blind(Vector3(part, HEIGHT, 0.02), Vector3(x, HEIGHT / 2, NORTH - 0.15))
 		from = opening.y
 	for side: float in [-1.0, 1.0]:
 		low.box(frame, Vector3(0.2, CUT, 0.44), Vector3(side * gate, CUT / 2, NORTH - 0.15))
@@ -1056,6 +1076,8 @@ func _build_shafts() -> void:
 		z += 9.0
 	var light := ShaderMaterial.new()
 	light.shader = load("res://assets/shaders/shaft.gdshader")
+	# Nach den Markierungen, aber vor den Lachen: Sonst läge der Lichtfleck wie Milch auf dunklem Wein.
+	light.render_priority = -3
 	light.set_shader_parameter("tint", Color(0.6, 0.7, 1.0) if Site.value("night") else Color(1.0, 0.94, 0.82))
 	light.set_shader_parameter("strength", Site.value("glass_light"))
 	tool.set_material(light)

@@ -468,6 +468,19 @@ func _grip(parent: Node3D, at: Vector3) -> Node3D:
 	return node
 
 
+## So weit führen die Hände ein Lenkrad mit, dann greifen sie nach und bleiben dort (Bogenmaß).
+const WHEEL_FOLLOW := 0.35
+
+
+## Beide Hände auf den Kranz: tilt ist die Neigung des Lenkrads in Grad, up die Höhe über dem Kranz,
+## ahead wie weit vor der Mitte sie greifen (Bogenmaß).
+func _hold_wheel(wheel: Node3D, tilt: float, turned: float, radius: float, up: float, ahead: float) -> void:
+	turned = clampf(turned, -WHEEL_FOLLOW, WHEEL_FOLLOW)
+	for i in 2:
+		var angle := turned + (ahead if i else PI - ahead)
+		hands[i].position = wheel.position + Basis(Vector3.RIGHT, deg_to_rad(tilt)) * Vector3(cos(angle) * radius, up, -sin(angle) * radius)
+
+
 ## Vom Fahrzeug-Typ gebaut: Maße, Modell und Kollision.
 func _build() -> void:
 	pass

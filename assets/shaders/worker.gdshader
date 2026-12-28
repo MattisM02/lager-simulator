@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode cull_disabled;
 // Arbeiter: dieselben Texturen, aber jede Person mit eigener Weste, Hose, Helm- und Hautfarbe.
 // Welche Stelle was ist, verrät ihre Farbe: Weste und Helm sind kräftig orange, Stoff ist blau.
 
@@ -25,6 +26,12 @@ uniform int rank = 0;
 uniform float raise = 0.0;
 // Aus den eigenen Augen über dem Lenker: Rumpf und Hals fehlen, Arme und Beine bleiben.
 uniform bool hollow = false;
+// Kopf: Poren, Röte, fettiger Glanz auf Stirn und Nase, feuchte Augen.
+uniform bool face = false;
+/** Wie stark Poren und feine Fältchen die Haut aufrauen. */
+uniform float pores = 0.55;
+/** Durchblutung an Wangen, Nase und Ohren, 0 bis 1 */
+uniform float flush = 0.22;
 // Körper statt Kopf oder Helm: Falten, Schmutz und Handschuhe gelten nur hier.
 uniform bool fabric = false;
 // Arbeitsschmutz an Knien, Bauch und Ärmeln, 0 bis 1.
@@ -66,6 +73,13 @@ void fragment() {
 	// Der Schatten bleibt ganz.
 	if (hollow && !IN_SHADOW_PASS && rest.z > 0.92 && abs(rest.x) < 0.19) {
 		discard;
+	}
+	// Nur im offenen Ärmel ist die Rückseite zu sehen, sonst klafft dort ein Loch.
+	if (!FRONT_FACING) {
+		if (!hollow) {
+			discard;
+		}
+		NORMAL = VIEW;
 	}
 	vec3 color = texture(colors, UV).rgb;
 	float high = max(color.r, max(color.g, color.b));
@@ -109,6 +123,36 @@ void fragment() {
 		float hem = 1.0 - smoothstep(0.1, 0.3, rest.z);
 		float grime = soil * smoothstep(0.24, 0.74, patches + 0.24 * (knees + cuffs + hem) + 0.14 * belly - 0.05);
 		color = mix(color, vec3(0.075, 0.065, 0.052), grime * 0.62 * (1.0 - hand * 0.5));
+	}
+	if (face) {
+		// Höhen in der Ruhepose: Mund 1.61, Augen 1.686, Stirn ab 1.70; y ist vorn negativ.
+		vec2 mid = vec2(abs(rest.x), rest.z);
+		float front = smoothstep(0.0, -0.06, rest.y);
+		float skin_only = smoothstep(0.1, 0.22, strong) * step(color.b, color.r);
+		float eyes = 1.0 - smoothstep(0.7, 1.0, length((mid - vec2(0.0325, 1.6855)) / vec2(0.0165, 0.0075)));
+		eyes *= front;
+		float lips = (1.0 - smoothstep(0.7, 1.0, length((mid - vec2(0.0, 1.612)) / vec2(0.03, 0.013)))) * front;
+		float cheek = (1.0 - smoothstep(0.0, 0.036, length(mid - vec2(0.045, 1.648)))) * front;
+		float nose = (1.0 - smoothstep(0.0, 0.02, length(mid - vec2(0.0, 1.65)))) * front;
+		float ears = smoothstep(0.066, 0.078, mid.x) * smoothstep(1.625, 1.64, rest.z) * smoothstep(1.71, 1.695, rest.z);
+		float brow = smoothstep(1.7, 1.715, rest.z) * smoothstep(0.05, 0.02, mid.x) * front;
+		float blotch = texture(stains, rest.xz * 5.0 + rest.y * 3.0).r;
+		vec3 blood = mix(vec3(1.0), vec3(1.1, 0.86, 0.82), flush * clamp(0.75 * cheek + 0.8 * nose + 0.8 * ears + 0.25 * (blotch - 0.4), 0.0, 1.0));
+		color *= mix(vec3(1.0), blood * mix(0.94, 1.05, blotch), skin_only * (1.0 - eyes));
+		// Poren: Neigung aus zwei benachbarten Proben, verschwindet mit der Entfernung.
+		vec2 grain = vec2(atan(rest.x, -rest.y) * 0.09, rest.z) * 13.0;
+		float close = (1.0 - smoothstep(0.0004, 0.0016, fwidth(rest.z))) * pores * (1.0 - eyes) * mix(1.0, 0.35, lips);
+		float tip = texture(stains, grain).r;
+		vec2 dent = vec2(texture(stains, grain + vec2(0.004, 0.0)).r, texture(stains, grain + vec2(0.0, 0.004)).r) - tip;
+		NORMAL_MAP.xy += dent * close * 0.9;
+		color *= mix(1.0, mix(0.9, 1.06, tip), close * skin_only);
+		float oily = clamp(0.8 * nose + 0.7 * brow + 0.3 * cheek, 0.0, 1.0);
+		ROUGHNESS = mix(mix(0.62, 0.42, oily), 0.85, 1.0 - skin_only) + 0.12 * (0.5 - tip) * close;
+		ROUGHNESS = mix(ROUGHNESS, 0.38, lips);
+		ROUGHNESS = mix(ROUGHNESS, 0.07, eyes);
+		SPECULAR = mix(0.42, 0.6, eyes);
+		// Licht dringt in die Haut: Schattenkanten werden warm statt grau.
+		BACKLIGHT = color * vec3(0.12, 0.05, 0.035) * skin_only * (1.0 - eyes);
 	}
 	if (beard > 0.0) {
 		float jaw = smoothstep(1.632, 1.605, rest.z) * smoothstep(1.52, 1.545, rest.z) * smoothstep(0.0, -0.03, rest.y);
