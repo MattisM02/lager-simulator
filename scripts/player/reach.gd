@@ -9,7 +9,7 @@ static func looked_at(tree: SceneTree, eye: Vector3, gaze: Vector3, width: float
 	for node: Node3D in tree.get_nodes_in_group("lying"):
 		var way: Vector3 = node.grip_point() - eye
 		var along := way.dot(gaze)
-		if along <= 0.0 or way.length() > reach:
+		if along <= 0.0 or way.length() > reach or fits.is_valid() and not fits.call(node):
 			continue
 		var beside := (way - gaze * along).length()
 		# Je weiter weg, desto kleiner sieht man es: Erst zählt der Blick, dann die Nähe.

@@ -8,9 +8,21 @@ var goods := {}
 
 func _init() -> void:
 	for good: StringName in Goods.CATALOG:
-		var crate := MeshInstance3D.new()
-		crate.mesh = Goods.crate_mesh(good)
-		goods[good] = of([crate], Vector3(0.7, 1.1, 0.9))
+		_take(good)
+
+
+## Neu ins Sortiment Gekommenes bekommt sein Bild, eines je Bild, damit nichts stockt.
+func _process(_delta: float) -> void:
+	for good in Goods.listed():
+		if not goods.has(good):
+			_take(good)
+			return
+
+
+func _take(good: StringName) -> void:
+	var crate := MeshInstance3D.new()
+	crate.mesh = Goods.crate_mesh(good)
+	goods[good] = of([crate], Vector3(0.5, 0.45, 0.9) if Goods.is_pack(good) else Vector3(0.7, 1.1, 0.9))
 
 
 func of(parts: Array[MeshInstance3D], from := Vector3(0.7, 1.0, 0.9)) -> Texture2D:

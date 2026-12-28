@@ -15,6 +15,9 @@ var _ready_once := false
 var _racked := {}
 var _racks: Array[Node] = []
 var _body := BoxShape3D.new()
+## Felder mit einer Lache und der Stand, von dem sie sind.
+var _wet := {}
+var _spills_seen := 0
 
 
 ## Was als Hindernis gilt, und wer dabei nicht zählt.
@@ -48,6 +51,7 @@ func scan(area: Rect2) -> void:
 		_grid.region = region
 		_grid.offset = Vector2.ZERO
 		_grid.update()
+		_spills_seen = -1
 	_next = 0
 	_racked.clear()
 	_racks = get_tree().get_nodes_in_group("stores")
@@ -97,6 +101,7 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var start := _free_cell(from)
 	var goal := _free_cell(to)
 	var result := PackedVector3Array([from])
+	_note_spills()
 	if _ready_once and start != goal:
 		var cells := _grid.get_id_path(start, goal, true)
 		# Geradeaus, wo nichts im Weg steht, statt im Zickzack von Feld zu Feld.
@@ -110,6 +115,22 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	if result[-1].distance_to(to) > 0.05:
 		result.append(to)
 	return result
+
+
+## Um eine Lache geht man herum, wenn es geht.
+func _note_spills() -> void:
+	if _spills_seen == Spills.changes():
+		return
+	_spills_seen = Spills.changes()
+	for cell: Vector2i in _wet:
+		if _grid.is_in_boundsv(cell):
+			_grid.set_point_weight_scale(cell, 1.0)
+	_wet.clear()
+	for place in Spills.wet_places(CELL):
+		var cell := _cell(place)
+		if _grid.is_in_boundsv(cell):
+			_wet[cell] = true
+			_grid.set_point_weight_scale(cell, Balance.SPILL_DETOUR)
 
 
 func is_free(at: Vector3) -> bool:
@@ -160,7 +181,8 @@ func _sees(from: Vector2i, to: Vector2i) -> bool:
 	var steps := maxi(absi(to.x - from.x), absi(to.y - from.y)) * 2
 	for i in range(1, steps):
 		var at := Vector2(from).lerp(Vector2(to), i / float(steps))
-		if _grid.is_point_solid(Vector2i(at.round())):
+		var cell := Vector2i(at.round())
+		if _grid.is_point_solid(cell) or (_wet.has(cell) and not _wet.has(from)):
 			return false
 	return true
 

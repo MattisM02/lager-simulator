@@ -8,6 +8,8 @@ const FINGERS := ["1", "11", "12", "2", "21", "22", "3", "31", "32", "4", "41", 
 ## Vom Griff zum Handgelenk: entlang der Finger und auf der Handrückenseite.
 const WRIST_BACK := 0.085
 const WRIST_UP := 0.035
+## So weit (m) geht die Schulter höchstens mit, wenn der Arm nicht reicht.
+const SHOULDER_GIVES := 0.1
 
 ## Hüfte im Raum der Figur oder INF, wenn die Aufnahme gilt.
 var hip := Vector3.INF
@@ -120,6 +122,15 @@ func _grab(skeleton: Skeleton3D, side: String, point: Vector3, weight: float) ->
 	fingers = (fingers - palm * fingers.dot(palm)).normalized()
 	var wrist := point - fingers * WRIST_BACK - palm * WRIST_UP
 	var pose := skeleton.get_bone_global_pose(hand)
+	# Reicht der Arm nicht, geht die Schulter mit, wie bei jedem, der sich nach etwas streckt.
+	var upper := skeleton.find_bone("Bip01 %s UpperArm" % side)
+	var elbow := skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Forearm" % side)).origin
+	var short_by := shoulder.distance_to(wrist) - shoulder.distance_to(elbow) - elbow.distance_to(pose.origin) + 0.01
+	if short_by > 0.0:
+		var arm := skeleton.get_bone_global_pose(upper)
+		arm.origin += shoulder.direction_to(wrist) * minf(short_by, SHOULDER_GIVES) * weight
+		skeleton.set_bone_global_pose(upper, arm)
+		pose = skeleton.get_bone_global_pose(hand)
 	_reach(skeleton, "Bip01 %s UpperArm" % side, "Bip01 %s Forearm" % side, hand, pose.origin.lerp(wrist, weight),
 			Vector3(0.55 * outward, -1.0, -0.35))
 

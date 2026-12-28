@@ -29,6 +29,10 @@ Rundherum:
 - Der Laden zeigt je Spalte, was frei ist, und die nächste gesperrte Karte; der Rest kommt mit der Lagerstufe
 - Obst und Gemüse stehen auf Paletten in Reihen am Boden, nie im Regal. Darüber hängen die Platznummern, dazwischen fährt der BT hindurch
 - Jeder Auftrag füllt eine ganze Palette: sieben Lagen, samt Holz 1,82 m hoch
+- Regalware: 63 Artikel, jeder in seiner eigenen Verpackung, liegt im Regal und kommt mit der Lagerstufe ins Sortiment (`scripts/warehouse/packs.gd`). Ein Auftrag ist entweder Obst oder Regalware, das Zeichen auf der Karte sagt es
+- Regalware stapelt man selbst: Vorschau in Grün, Gelb oder Rot mit eigener Form, Q dreht, E setzt, mit leeren Händen nimmt E sie wieder. Es zählen Auflage, Belastbarkeit, Schwerpunkt und Überstand; die ersten drei Paletten sind nachsichtig
+- Schlechte Stapel neigen sich und knarzen, dann fällt nur, was betroffen ist. Heiles hebt man auf, Bruch und Scherben kommen in den Müllbehälter, die Lache saugt die Scheuersaugmaschine auf. Der Auftrag bleibt immer erfüllbar
+- Volle, ebene Lagen bringen Trinkgeld, ein dichter, heiler Stapel eine Prämie; Eingedrücktes kostet
 - Lagerart je Ware: `"store"` in `scripts/warehouse/goods.gd` steht auf `&"boden"` oder `&"regal"`. Regale gibt es zu kaufen, sobald eine Ware hineingehört
 - Lagen, Kisten je Griff, Gangbreite, Sorten und Löhne: benannte Werte in `scripts/game/balance.gd`
 - Die Planung beginnt mit Bodenreihe, BT und Ware; nach dem ersten Auftrag kommen die übrigen Kacheln dazu
@@ -70,6 +74,7 @@ Rundherum:
 | V / Tab | Ich ↔ dritte Person / Planung von oben |
 | E | einsteigen, absteigen, Kiste nehmen, Kiste abstellen |
 | R / F | Gabel heben (aufnehmen) / senken (absetzen); zu Fuß stellt F die Kiste auf den Boden |
+| Q | Packung drehen, beim Fahrzeug die oberste wieder nehmen |
 | C | BT rufen und wieder anhalten (Ausbau) |
 | Rechte Maustaste | Oberste Kiste werfen: kurz legt sie vor die Füße, länger halten wirft weiter (Gamepad: Steuerkreuz rechts) |
 | 1 2 3 | Stapler: Gabel auf Regalebene |
@@ -108,6 +113,7 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 - Einzelne Tests: hinten `-- <Teil des Namens>` anhängen
 - Spielszenen fotografieren: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/tour.gd -- entwuerfe/<ordner>`
 - Grafik vergleichen: `godot --path . --audio-driver Dummy --screen 1 --resolution 1920x1080 -s res://tools/gallery.gd -- entwuerfe/<ordner>` zeigt ein volles Lager aus festen Blickwinkeln und misst je Bild Draw Calls, Dreiecke und Grafikzeit (`stufe=0..2`, `standort=0..4`, `regen=1`, `nur=halle,hof`)
+- Neue Verpackung: Zeile in `Packs.CATALOG`, Zeile in `PackModels.LOOKS`, dann `godot --path . --audio-driver Dummy --screen 1 -s res://tools/pack_prints.gd` und einmal `--headless --import`; `tools/pack_show.gd` fotografiert das Sortiment
 - Fotos der Standorte für Umzug und Startbild: `godot --path . --audio-driver Dummy --screen 1 --resolution 1280x720 -s res://tools/postcards.gd -- assets/sites`
 - Leistung messen: `godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/benchmark.gd` – ohne VSync durch die anspruchsvollsten Szenen eines vollen Lagers. Hinten `-- halle regen` nur einzelne Szenen, `-- mittel 1080p` andere Einstellungen. „Eigen“ ist die Rechenzeit des Spiels selbst (Skript, Physik, Zeichnen), ohne fremde Last
 - Zwei Fassungen vergleichen: abwechselnd je mehrere Läufe mit `-- werte=alt1.csv` schreiben, dann `godot --headless --path . -s res://tools/benchmark_compare.gd -- alt=alt1.csv,alt2.csv neu=neu1.csv,neu2.csv`. Mit festem Bildschritt zeigt jeder Lauf dieselben Bilder; je Bild zählt der schnellste, so fallen Störungen anderer Programme heraus
@@ -117,6 +123,13 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 
 Ein neuer Test ist eine Methode `test_*` in `tests/<name>_test.gd` (`extends TestCase`).
 Engine-Fehler und Warnungen machen einen Test ebenfalls rot.
+
+## Gameplay einstellen
+Tempo, Preise, Löhne, Auftragsraten und Ausbauten stehen alle in `scripts/game/balance.gd`: Zahl ändern, Spiel neu starten.
+Stapelregeln (leicht und normal), Einrasten, Bruch, Prämien und die Mischung der Aufträge stehen dort unter „Regalware“.
+Reichweite, Zielkegel, Puffer und Lenkhilfe stehen in `scripts/player/assist.gd`.
+Ziele und Aufgaben stehen oben in `scripts/game/progress.gd`, Ein- und Verkaufspreise der Waren in `scripts/warehouse/goods.gd`.
+Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung andere Zahlen erwarten.
 
 ### Deutsch und Englisch
 
@@ -142,12 +155,6 @@ Begriffe, damit alles gleich heißt:
 | Ausbauten | upgrades | Umzug | move |
 
 „WE 1“ und „WA 2“ bleiben in beiden Sprachen, denn so steht es an den Toren.
-
-## Gameplay einstellen
-Tempo, Preise, Löhne, Auftragsraten und Ausbauten stehen alle in `scripts/game/balance.gd`: Zahl ändern, Spiel neu starten.
-Reichweite, Zielkegel, Puffer und Lenkhilfe stehen in `scripts/player/assist.gd`.
-Ziele und Aufgaben stehen oben in `scripts/game/progress.gd`, Ein- und Verkaufspreise der Waren in `scripts/warehouse/goods.gd`.
-Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung andere Zahlen erwarten.
 
 ## Ordner
 - `assets/textures/HERKUNFT.md` nennt Quelle und Lizenz der Texturen

@@ -396,7 +396,7 @@ func _show_move(delta: float) -> void:
 func move_rack(rack: Store, at: Vector3, yaw: float) -> bool:
 	var trouble := problem(rack.kind(), at, yaw, rack)
 	if trouble != "":
-		_game.message.emit(trouble + ".")
+		_game.message.emit(tr(trouble) + ".")
 		return false
 	var from := rack.global_transform
 	_put_rack(rack, Transform3D(Basis(Vector3.UP, yaw), at))
@@ -544,7 +544,7 @@ func can_place(item: StringName, at: Vector3, yaw: float) -> bool:
 ## [Fläche, was sie frei hält]: Hier stehen keine Regale.
 func _kept_free() -> Array[Array]:
 	var stack := Rect2(Hall.EMPTY_STACK.x - 0.9, Hall.EMPTY_STACK.z - 1.0, 1.8, 2.0)
-	var result: Array[Array] = [[Hall.INBOUND_AREA, "Wareneingang freihalten"], [stack, "Leere Paletten freihalten"],
+	var result: Array[Array] = [[Hall.INBOUND_AREA, "Wareneingang freihalten"], [stack, "Leere Paletten freihalten"], [Hall.CLEANING_AREA, "Reinigungsplatz freihalten"],
 			[Rect2(-2.5, Hall.NORTH, 5.0, 100.0), "Fahrweg freihalten"]]
 	for lane in Hall.EXPRESS_LANE + 1:
 		result.append([Hall.outbound_lane(lane), "Ladebahn freihalten"])
@@ -632,14 +632,14 @@ static func places(item: StringName) -> int:
 func place(item: StringName, at: Vector3, yaw: float, quiet := false) -> bool:
 	var trouble := problem(item, at, yaw)
 	if trouble != "":
-		_game.message.emit(trouble + ".")
+		_game.message.emit(tr(trouble) + ".")
 		return false
 	if not _game.pay(ITEMS[item].price):
 		return false
 	var step := {"item": item, "at": at, "yaw": yaw}
 	match item:
 		&"regal", &"boden":
-			var rack := _game.add_store(item, at, yaw)
+			var rack := _game.add_store(item, at, yaw, 0)
 			step.node = rack
 			_settle(rack)
 			rack.assemble()
@@ -750,7 +750,7 @@ func _rebuild(step: Dictionary) -> bool:
 	# Der Lagerplatz bekommt seine alte Nummer wieder.
 	var last: int = Store.counters[step.kind]
 	Store.counters[step.kind] = step.number - 1
-	var rack := _game.add_store(step.kind, step.at, step.yaw)
+	var rack := _game.add_store(step.kind, step.at, step.yaw, step.use)
 	Store.counters[step.kind] = last
 	_settle(rack)
 	rack.assemble()
@@ -788,7 +788,7 @@ func rack_at(at: Vector3) -> Store:
 ## damit als erledigt: Sonst gäbe es den vollen Preis nach dem halben noch einmal.
 func _forget(rack: Store) -> void:
 	_steps = _steps.filter(func(step: Dictionary) -> bool: return step.get("node") != rack)
-	_steps.append({"item": &"abriss", "kind": rack.kind(), "at": rack.position, "yaw": rack.rotation.y, "number": rack.number()})
+	_steps.append({"item": &"abriss", "kind": rack.kind(), "at": rack.position, "yaw": rack.rotation.y, "number": rack.number(), "use": rack.wear()})
 
 
 func demolish(at: Vector3) -> bool:

@@ -143,24 +143,46 @@ func _build() -> void:
 	for x: float in [-0.415, 0.415]:
 		outer.box(steel, Vector3(0.06, 2.2, 0.13), Vector3(x, 1.18, -0.7), Vector3.ZERO, 0.01)
 		inner.box(steel, Vector3(0.04, 2.15, 0.09), Vector3(x * 0.88, 1.18, -0.72), Vector3.ZERO, 0.01)
+	var rubber := Geo.material(Color(0.03, 0.03, 0.03), 0.9)
 	outer.box(steel, Vector3(0.88, 0.08, 0.08), Vector3(0, 0.2, -0.68))
 	inner.box(steel, Vector3(0.74, 0.06, 0.06), Vector3(0, 2.2, -0.72))
 	# Hubzylinder mit blanker Stange, Ketten
 	for x: float in [-0.4, 0.4]:
 		outer.cylinder(dark, 0.03, 1.5, Vector3(x, 0.95, -0.61))
 		inner.cylinder(Geo.material(Color(0.8, 0.82, 0.85), 0.12, 1.0), 0.016, 1.3, Vector3(x, 1.5, -0.61))
-		inner.box(dark, Vector3(0.022, 1.5, 0.01), Vector3(x * 0.8, 1.4, -0.76))
+		# Kette aus einzelnen Laschen über der Umlenkrolle
+		for i in 38:
+			inner.box(steel, Vector3(0.026 if i % 2 else 0.017, 0.046, 0.013 if i % 2 else 0.009), Vector3(x * 0.8, 0.68 + i * 0.039, -0.76), Vector3.ZERO, 0.003)
+		inner.cylinder(dark, 0.045, 0.03, Vector3(x * 0.8, 2.13, -0.72), Vector3(0, 0, 90), -1.0, 20)
+		inner.cylinder(steel, 0.016, 0.044, Vector3(x * 0.8, 2.13, -0.72), Vector3(0, 0, 90), -1.0, 12)
+		# Schläuche zum Seitenschieber laufen vorn und hinten am inneren Rahmen
+		var row := x * 0.22
+		inner.hose(rubber, 0.011, [Vector3(row, 0.5, -0.66), Vector3(row, 1.3, -0.665), Vector3(row, 2.08, -0.67), Vector3(row, 2.235, -0.72), Vector3(row, 2.08, -0.77), Vector3(row, 1.2, -0.775), Vector3(row, 0.62, -0.775)], 5)
+		outer.box(dark, Vector3(0.075, 0.05, 0.14), Vector3(signf(x) * 0.415, 1.9, -0.7), Vector3.ZERO, 0.006)
+		VehiclePrint.put(outer, "warnung_hand", 0.05, Vector3(signf(x) * 0.4465, 1.6, -0.7), Vector3(0, signf(x) * 90, 0))
 	outer.instance(self, "MastOuter")
 	inner.instance(_mast)
 	var forks := Geo.new()
 	for x: float in [-0.21, 0.21]:
 		forks.box(blade, Vector3(0.11, 0.045, 1.15), Vector3(x, 0.06, -1.42), Vector3.ZERO, 0.012)
 		forks.box(blade, Vector3(0.11, 0.55, 0.05), Vector3(x, 0.3, -0.85), Vector3.ZERO, 0.012)
+		# Kehle zwischen Zinke und Schenkel, Haken und Raste oben
+		forks.hull(blade, [Vector2(-0.872, 0.078), Vector2(-0.872, 0.13), Vector2(-0.94, 0.078)], 0.108, Vector3(x, 0, 0), 0.004, 0.004)
+		forks.box(blade, Vector3(0.11, 0.05, 0.075), Vector3(x, 0.565, -0.835), Vector3.ZERO, 0.01)
+		forks.cylinder(steel, 0.014, 0.05, Vector3(x, 0.61, -0.83), Vector3.ZERO, -1.0, 12)
+		forks.sphere(steel, 0.018, Vector3(x, 0.64, -0.83))
 	for y: float in [0.16, 0.5]:
 		forks.box(dark, Vector3(0.86, 0.08, 0.05), Vector3(0, y, -0.81), Vector3.ZERO, 0.01)
 	for x: float in [-0.4, -0.2, 0.2, 0.4]:
 		forks.box(dark, Vector3(0.03, 0.6, 0.03), Vector3(x, 0.8, -0.81))
 	forks.box(dark, Vector3(0.83, 0.03, 0.03), Vector3(0, 1.1, -0.81))
+	# Seitenschieber: Zylinder mit blanker Stange zwischen den Trägern
+	forks.cylinder(dark, 0.027, 0.34, Vector3(0.05, 0.33, -0.79), Vector3(0, 0, 90), -1.0, 16)
+	forks.cylinder(Geo.material(Color(0.8, 0.82, 0.85), 0.12, 1.0), 0.014, 0.76, Vector3(0, 0.33, -0.79), Vector3(0, 0, 90), -1.0, 12)
+	for side: float in [-1.0, 1.0]:
+		forks.box(steel, Vector3(0.03, 0.07, 0.05), Vector3(side * 0.385, 0.33, -0.79), Vector3.ZERO, 0.006)
+	for i in 9:
+		forks.box(steel, Vector3(0.012, 0.012, 0.052), Vector3(-0.32 + i * 0.08, 0.535, -0.81))
 	forks.instance(fork)
 	Geo.collider(self, Vector3(1.06, 1.9, 1.96), Vector3(0, 1.05, 0.2))
 
@@ -208,7 +230,7 @@ func _details(hull: Geo, dark: Material, steel: Material) -> void:
 		hull.box(_tail_look, Vector3(0.022, 0.22, 0.012), Vector3(side * 0.41, 0.655, 1.173), Vector3.ZERO, 0.004)
 		# Plakette für den Akku unter dem Sitz
 		hull.cylinder(Geo.material(Color(0.86, 0.87, 0.88), 0.5), 0.07, 0.006, Vector3(side * 0.401, 0.62, 0.4), Vector3(0, 0, 90), -1.0, 32)
-		Geo.sign_text(body, "Li-Ion", Vector3(side * 0.4065, 0.62, 0.4), 0.05, Color(0.05, 0.05, 0.05), side * 90.0)
+		VehiclePrint.put(hull, "liion", 0.135, Vector3(side * 0.405, 0.62, 0.4), Vector3(0, side * 90, 0))
 		hull.hull(grey, [Vector2(-0.8, 0.46), Vector2(-0.68, 0.61), Vector2(-0.22, 0.61), Vector2(-0.1, 0.46), Vector2(-0.24, 0.55),
 				Vector2(-0.66, 0.55)], 0.23, Vector3(side * 0.47, 0, 0), 0.012, 0.012)
 		hull.box(steel, Vector3(0.16, 0.03, 0.34), Vector3(side * 0.48, 0.3, 0.1), Vector3.ZERO, 0.008)
@@ -226,7 +248,7 @@ func _details(hull: Geo, dark: Material, steel: Material) -> void:
 		glass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		body.add_child(glass)
 		_mirrors.append(glass)
-		Geo.sign_text(body, "max. 1.600 kg", Vector3(side * 0.524, 0.565, 0.9), 0.045, Color(0.03, 0.03, 0.03), side * 90.0)
+		VehiclePrint.put(hull, "max_1600", 0.05, Vector3(side * 0.524, 0.565, 0.9), Vector3(0, side * 90, 0))
 	# Fußraum: Gummimatte mit Rippen, Bremse und Fahrpedal
 	hull.box(seam, Vector3(0.84, 0.01, 0.44), Vector3(0, 0.433, -0.13), Vector3.ZERO, 0.004)
 	for i in 13:
@@ -248,8 +270,48 @@ func _details(hull: Geo, dark: Material, steel: Material) -> void:
 	for i in 5:
 		hull.box(seam, Vector3(0.4, 0.008, 0.01), Vector3(0, 0.95 + i * 0.09, 0.592 - i * -0.0159 - 0.045), Vector3(10, 0, 0))
 	for side: float in [-1.0, 1.0]:
-		Geo.sign_text(body, "14", Vector3(side * 0.524, 0.69, 0.9), 0.17, Color(0.03, 0.03, 0.03), side * 90.0)
-	Geo.sign_text(body, "NORDHUB", Vector3(0, 0.765, 1.176), 0.09, Color(0.05, 0.05, 0.05))
+		VehiclePrint.number(hull, "14", 0.15, Vector3(side * 0.524, 0.69, 0.9), Vector3(0, side * 90, 0))
+	VehiclePrint.put(hull, "nordhub_dunkel", 0.1, Vector3(0, 0.71, 1.174))
+	_fittings(hull, dark, steel, seam)
+
+
+## Schilder, Schläuche, Bedienfeld und was der Fahrer sonst um sich hat.
+func _fittings(hull: Geo, dark: Material, steel: Material, rubber: Material) -> void:
+	var chrome := Geo.material(Color(0.8, 0.82, 0.85), 0.12, 1.0)
+	var red := Geo.material(Color(0.75, 0.05, 0.04), 0.45)
+	# Neigezylinder vom Rahmen zum Mast
+	for side: float in [-1.0, 1.0]:
+		hull.rod(dark, 0.034, Vector3(side * 0.3, 0.46, -0.2), Vector3(side * 0.3, 0.52, -0.5), 14)
+		hull.rod(chrome, 0.018, Vector3(side * 0.3, 0.52, -0.5), Vector3(side * 0.3, 0.55, -0.66), 12)
+		VehiclePrint.put(hull, "warnung_hand", 0.07, Vector3(side * 0.521, 0.64, -0.475), Vector3(0, side * 90, 0))
+		VehiclePrint.put(hull, "pruefung", 0.06, Vector3(side * 0.524, 0.86, 0.62), Vector3(0, side * 90, 0))
+		# Kabel der Scheinwerfer an den Dachholmen
+		hull.hose(rubber, 0.005, [Vector3(side * 0.33, 2.15, -0.24), Vector3(side * 0.4, 2.1, -0.25), Vector3(side * 0.448, 2.02, -0.268), Vector3(side * 0.448, 1.45, -0.36), Vector3(side * 0.448, 0.84, -0.465)], 4)
+		for y: float in [1.05, 1.5, 1.95]:
+			hull.cylinder(dark, 0.033, 0.014, Vector3(side * 0.47, y, -0.5 + 0.22 * (y - 0.75) / 1.33))
+	# Armaturenbrett: Tasten, Zündschloss, Not-Halt
+	VehiclePrint.put(hull, "tasten", 0.07, Vector3(0.24, 0.894, -0.374), Vector3(-20, 0, 0))
+	VehiclePrint.put(hull, "typenschild", 0.07, Vector3(-0.08, 0.894, -0.374), Vector3(-20, 0, 0))
+	hull.cylinder(steel, 0.016, 0.012, Vector3(0.4, 0.896, -0.372), Vector3(70, 0, 0), -1.0, 12)
+	hull.box(steel, Vector3(0.005, 0.02, 0.035), Vector3(0.4, 0.904, -0.352), Vector3(-20, 0, 0))
+	hull.cylinder(red, 0.028, 0.024, Vector3(-0.38, 0.896, -0.368), Vector3(70, 0, 0), 0.022, 20)
+	# Traglastschild am linken Holm
+	hull.box(steel, Vector3(0.2, 0.14, 0.006), Vector3(-0.36, 1.3, -0.42), Vector3(-10, 12, 0), 0.002)
+	var tilt := Basis.from_euler(Vector3(deg_to_rad(-10), deg_to_rad(12), 0))
+	VehiclePrint.put(hull, "traglast", 0.13, Vector3(-0.36, 1.3, -0.42) + tilt.z * 0.0045, Vector3(-10, 12, 0))
+	# Feuerlöscher am hinteren Holm
+	hull.cylinder(red, 0.05, 0.3, Vector3(-0.4, 1.17, 0.83), Vector3.ZERO, -1.0, 20)
+	hull.sphere(red, 0.05, Vector3(-0.4, 1.32, 0.83), Vector3(1, 0.6, 1))
+	hull.box(dark, Vector3(0.03, 0.05, 0.07), Vector3(-0.4, 1.37, 0.82), Vector3.ZERO, 0.008)
+	hull.hose(rubber, 0.008, [Vector3(-0.4, 1.36, 0.79), Vector3(-0.38, 1.33, 0.75), Vector3(-0.36, 1.2, 0.77), Vector3(-0.37, 1.08, 0.78)])
+	for y: float in [1.09, 1.25]:
+		hull.cylinder(steel, 0.0525, 0.014, Vector3(-0.4, y, 0.83), Vector3.ZERO, -1.0, 20)
+	# Heck: Anhängebolzen, Warnstreifen, Verbotsschild
+	hull.box(dark, Vector3(0.16, 0.09, 0.03), Vector3(0, 0.42, 1.21), Vector3.ZERO, 0.01)
+	hull.cylinder(steel, 0.014, 0.14, Vector3(0, 0.44, 1.235), Vector3.ZERO, -1.0, 12)
+	hull.sphere(steel, 0.02, Vector3(0, 0.52, 1.235))
+	VehiclePrint.put(hull, "verbot_mitfahren", 0.075, Vector3(-0.4, 0.71, 1.174))
+	VehiclePrint.put(hull, "inventar", 0.06, Vector3(0.36, 0.71, 1.174))
 
 
 func _tire(at: Vector3, radius: float) -> Node3D:

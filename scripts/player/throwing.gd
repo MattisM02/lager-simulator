@@ -40,13 +40,15 @@ func _physics_process(delta: float) -> void:
 		_player.throw_crate(swing)
 
 
-## Eine Obstkiste prallt mit diesem Schwung auf. Sie poltert, und hart geworfen geht sie kaputt.
+## Poltern nach Tempo und Gewicht.
+static func thud(game: Game, crate: LooseCrate, velocity: Vector3) -> void:
+	var loud := lerpf(-16.0, 0.0, clampf(velocity.length() / Assist.THROW_SPEED.y, 0.0, 1.0))
+	Noises.play(game, &"crate", crate.global_position, loud, lerpf(1.15, 0.75, clampf(crate.mass / 20.0, 0.0, 1.0)))
+
+
+## Eine Obstkiste prallt mit diesem Schwung auf: Hart geworfen geht sie kaputt. Regalware behandelt Game.land.
 static func land(game: Game, crate: LooseCrate, velocity: Vector3) -> void:
-	if not is_instance_valid(crate) or crate.is_queued_for_deletion():
-		return
-	var hit := velocity.length()
-	Noises.play(game, &"crate", crate.global_position, lerpf(-16.0, 0.0, clampf(hit / Assist.THROW_SPEED.y, 0.0, 1.0)), lerpf(1.0, 0.75, clampf(crate.mass / 20.0, 0.0, 1.0)))
-	if not crate.broken and game.rng.randf() < chance(hit):
+	if not crate.broken and game.rng.randf() < chance(velocity.length()):
 		crate.crush()
 		_replace(game, crate)
 
@@ -58,7 +60,7 @@ static func chance(hit: float) -> float:
 
 ## Geworfen und zur Ruhe gekommen: Steht sie aufrecht genau dort, wo die nächste Kiste hinkommt, ist sie gepackt.
 static func settle(game: Game, crate: LooseCrate) -> void:
-	if not is_instance_valid(crate) or crate.is_queued_for_deletion() or crate.broken:
+	if not is_instance_valid(crate) or crate.is_queued_for_deletion() or crate.broken or Goods.is_pack(crate.good):
 		return
 	var foot := crate.frame()
 	if foot.basis.y.angle_to(Vector3.UP) > Balance.LAND_TILT:

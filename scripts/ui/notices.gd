@@ -52,6 +52,34 @@ func areas() -> Array[Rect2]:
 	return result
 
 
+## Sprache gewechselt: Was schon dasteht oder wartet, zieht mit um.
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_TRANSLATION_CHANGED or _toasts.is_empty() and _banner == null and _banners.is_empty():
+		return
+	for toast in _toasts:
+		toast.set_meta(&"text", Words.turn(toast.get_meta(&"text")))
+	for i in _waiting.size():
+		_waiting[i] = Words.turn(_waiting[i])
+	for entry in _banners:
+		for part: String in ["caption", "title", "detail", "reward"]:
+			if entry.has(part):
+				entry[part] = Words.turn(entry[part])
+	for label: Label in find_children("*", "Label", true, false):
+		label.text = Words.turn(label.text)
+		if label.has_meta(&"wide"):
+			_wrap(label, label.get_meta(&"wide"))
+
+
+## Zu lange Zeilen brechen um. Die Breite bleibt gemerkt, in der anderen Sprache kann es anders ausgehen.
+func _wrap(label: Label, wide: float) -> void:
+	label.set_meta(&"wide", wide)
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.custom_minimum_size.x = 0.0
+	if label.get_minimum_size().x > wide:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = wide
+
+
 func show_message(text: String) -> void:
 	for toast in _toasts:
 		if (toast.get_meta(&"text") as String) == text:
@@ -137,9 +165,7 @@ func _add_toast(text: String) -> void:
 	var label := Ui.label(line, Ui.BODY)
 	label.text = text
 	# Lange Meldungen brechen um, statt über den Rand zu laufen.
-	if label.get_minimum_size().x > WIDTH - 60.0:
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size.x = WIDTH - 60.0
+	_wrap(label, WIDTH - 60.0)
 	_toasts.append(toast)
 	toast.modulate.a = 0.0
 	_run(toast)
@@ -199,9 +225,7 @@ func _next_banner() -> void:
 	if entry.get("detail", "") != "":
 		var detail := Ui.label(lines, Ui.SMALL, Ui.MUTED)
 		detail.text = entry.detail
-		if detail.get_minimum_size().x > 380.0:
-			detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			detail.custom_minimum_size.x = 380.0
+		_wrap(detail, 380.0)
 	if entry.reward != "":
 		Ui.label(line, Ui.HEADLINE, Ui.MONEY, Ui.BOLD).text = entry.reward
 	_banner.pivot_offset = _banner.get_combined_minimum_size() / 2

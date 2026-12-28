@@ -18,8 +18,15 @@ static var _mesh_site := -1
 static var _steps: Array[ArrayMesh] = []
 static var _plate: ArrayMesh
 
+## Wie viel das Regal schon mitgemacht hat, siehe RackWear. Gekaufte fangen bei 0 an.
+var use := RackWear.USED
+var _visual := MeshInstance3D.new()
 ## Das fertige Regal mit Schild, verborgen solange es auf- oder abgebaut wird.
 var _finished: Array[VisualInstance3D] = []
+
+
+func wear() -> int:
+	return use
 
 
 func kind() -> StringName:
@@ -60,10 +67,12 @@ static func steps() -> Array[ArrayMesh]:
 	if _steps.is_empty():
 		var frames := Geo.new()
 		_add_frames(frames)
+		Wear.grade(frames, 0.0)
 		_steps.append(frames.mesh())
 		for level in LEVELS.slice(1):
 			var beams := Geo.new()
 			_add_level(beams, level)
+			Wear.grade(beams, 0.0)
 			_steps.append(beams.mesh())
 	return _steps
 
@@ -218,10 +227,9 @@ func _show_parts() -> Array[MeshInstance3D]:
 func _ready() -> void:
 	_sign_on("09")
 	add_to_group("racks")
-	var visual := MeshInstance3D.new()
-	RackWear.dress(self, visual)
-	visual.layers = Layers.INDOOR
-	add_child(visual)
+	RackWear.dress(self, _visual)
+	_visual.layers = Layers.INDOOR
+	add_child(_visual)
 	for x: float in [-LENGTH / 2, LENGTH / 2]:
 		Geo.collider(self, Vector3(0.09, POST, DEPTH), Vector3(x, POST / 2, 0))
 	for level in LEVELS.slice(1):
@@ -237,3 +245,10 @@ func _ready() -> void:
 			_finished.append(part)
 	show_light()
 	_build_tag()
+
+
+## Benutzung oder Rempler hinterlassen mit der Zeit Spuren.
+func strain(amount: int) -> void:
+	if use < RackWear.USED:
+		use = mini(use + amount, RackWear.USED - 1)
+		RackWear.dress(self, _visual)

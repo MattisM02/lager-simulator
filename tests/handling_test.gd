@@ -470,6 +470,43 @@ func test_handling_throw_never_leaves_through_a_wall() -> void:
 		check(crate.global_position.x > Hall.WEST and crate.global_position.y > 0.0 and crate.global_position.y < LooseCrate.HIGHEST, "liegt bei %s" % crate.global_position)
 
 
+## Regalware: Wein bricht bei hartem Wurf, die Lache bleibt, die Scherben kommen in den Sack und in die Tonne.
+func test_handling_thrown_wine_breaks_and_gets_cleaned_up() -> void:
+	await _start()
+	var heavy := LooseCrate.drop(_game, &"rotwein", Transform3D(Basis.IDENTITY, FREE))
+	check(heavy.size == Packs.CATALOG[&"rotwein"].size and is_equal_approx(heavy.mass, Packs.CATALOG[&"rotwein"].weight), "Maß und Gewicht der Packung fehlen")
+	heavy.free()
+	await _stand(FREE)
+	Breakage.last = []
+	var throws := 0
+	while Breakage.last.is_empty() and throws < 25:
+		_player.global_position = FREE
+		_player.carry([&"rotwein"] as Array[StringName])
+		await _throw(false, 55)
+		check(_player.carried.is_empty(), "wirft keine Regalware")
+		await _seconds(1.5)
+		throws += 1
+	check(not Breakage.last.is_empty(), "Wein bricht nie")
+	var broken := _lying().filter(Tidy.is_broken)
+	check(broken.size() == 1, "%d Reste liegen" % broken.size())
+	if broken.is_empty():
+		return
+	_player.global_position = Vector3(broken[0].global_position.x, 0, broken[0].global_position.z + 1.4)
+	await physics_frames(2)
+	_look_at(broken[0].grip_point())
+	await _tap(KEY_E)
+	check(_player.tidy.scraps == ([&"rotwein"] as Array[StringName]), "im Sack: %s" % [_player.tidy.scraps])
+	var bin: Node3D = get_tree().get_nodes_in_group("bins").filter(func(node: Node) -> bool: return is_ancestor_of(node))[0]
+	for i in 8:
+		_player.global_position = bin.global_position * Vector3(1, 0, 1) + Vector3(0, 0, 1.7).rotated(Vector3.UP, i * TAU / 8)
+		await physics_frames(2)
+		_look_at(bin.global_position + Vector3.UP * 0.6)
+		if _player.tidy.bin_in_reach():
+			break
+	await _tap(KEY_E)
+	check(_player.tidy.scraps.is_empty(), "Tonne nimmt den Bruch nicht")
+
+
 func test_handling_staff_steps_aside_for_a_thrown_crate() -> void:
 	await _start()
 	var member := CrewMember.new()

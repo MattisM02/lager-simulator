@@ -32,8 +32,9 @@ const STAR_PRICE := Balance.STAR_PRICE
 ## Ein durchschnittlicher Auftrag hat so viele Kisten und Sorten.
 const USUAL_CRATES := Balance.PALLET_LAYERS * 4
 const USUAL_KINDS := 3.0
-## So viel bringt ein Auftrag dem Personal im Schnitt, abzüglich Ware. Nur für Schätzungen.
-const USUAL_PROFIT := 85.0
+## So viel bringt ein Auftrag dem Personal im Schnitt, abzüglich Ware und auf die Arbeit einer Palette Obst gerechnet.
+## Nur für Schätzungen; ein Test hält es an den wirklichen Löhnen.
+const USUAL_PROFIT := 145.0
 const GOALS: Array[Dictionary] = [
 	{"text": "Verlade deinen ersten Auftrag", "stat": &"shipped", "target": 1, "reward": 150},
 	{"text": "Kaufe einen Ausbau", "stat": &"upgrades", "target": 1, "reward": 150},
@@ -114,7 +115,7 @@ var owned := {}
 var learned := {}
 ## Volle Vierergruppen von Regalen, zählt RackRows. Steht nicht im Spielstand.
 var rows := 0
-var stats := {&"shipped": 0, &"crates": 0, &"earned": 0, &"best_streak": 0,
+var stats := {&"shipped": 0, &"stacked": 0, &"crates": 0, &"earned": 0, &"best_streak": 0,
 		&"stored": 0, &"precise": 0, &"gripped": 0, &"driven": 0, &"bought": 0,
 		&"own": 0, &"rushed": 0, &"tours": 0, &"parcels": 0}
 ## Wie oft man schon umgezogen ist, die dabei gesammelten Sterne und der Umsatz am jetzigen Ort.
@@ -218,9 +219,9 @@ func effect(id: StringName, at: int) -> String:
 		&"hydraulik": return tr("+%d %% Gabeltempo") % _percent(Balance.FORK_STEP * at)
 		&"ruf": return tr(["du holst ihn selbst", "BT kommt auf Tastendruck", "schneller, von überall", "fährt beim Packen mit"][at])
 		&"tor": return tr("WA 3 offen, +%d %% je Auftrag") % _percent(Order.EXPRESS - 1.0) if at else tr("zwei Ausgangstore")
-		&"fluegel": return tr("+%s €/s von allein") % Words.decimal(_wing_income(at)) if at else tr("noch ein Bauplatz")
-		&"solar": return tr("+%s €/s aus Strom") % Words.decimal(_solar_income(at)) if at else tr("leeres Dach")
-		&"bahn": return tr("+%s €/s von der Bahn") % Words.decimal(_belt_income(at)) if at else tr("freie Hallendecke")
+		&"fluegel": return tr("+%s €/s von allein") % Ui.amount(_wing_income(at)) if at else tr("noch ein Bauplatz")
+		&"solar": return tr("+%s €/s aus Strom") % Ui.amount(_solar_income(at)) if at else tr("leeres Dach")
+		&"bahn": return tr("+%s €/s von der Bahn") % Ui.amount(_belt_income(at)) if at else tr("freie Hallendecke")
 		&"einkaeufer": return tr("bestellt fehlende Ware") if at else tr("du bestellst selbst")
 	return ""
 
@@ -295,9 +296,9 @@ func gain(id: StringName, measured: float) -> float:
 	if id == &"einkauf":
 		var buy := 0.0
 		var sell := 0.0
-		for good: Dictionary in Goods.CATALOG.values():
-			buy += float(good.buy) / Goods.CATALOG.size()
-			sell += float(good.sell) / Goods.CATALOG.size()
+		for good: StringName in Goods.CATALOG:
+			buy += Goods.buy(good) / Goods.CATALOG.size()
+			sell += Goods.sell(good) / Goods.CATALOG.size()
 		var pay := (sell * USUAL_CRATES + Balance.ORDER_FEE + Balance.KIND_FEE * USUAL_KINDS + Balance.FEE_GROWTH * Balance.GROWTH_ORDERS) * income_factor()
 		return (before + own - passive_income()) / pay * buy * USUAL_CRATES * Balance.DISCOUNT_STEP
 	var had := owned.duplicate()
@@ -469,9 +470,10 @@ func sell(good: StringName, crates: int) -> void:
 ## Was die Warenkunde im Schnitt auf einen Auftrag bringt.
 func _known() -> float:
 	var sum := 0.0
-	for good: StringName in Goods.CATALOG:
+	var goods := Goods.listed()
+	for good in goods:
 		sum += good_factor(good) - 1.0
-	return 1.0 + CRATE_SHARE * sum / Goods.CATALOG.size()
+	return 1.0 + CRATE_SHARE * sum / goods.size()
 
 
 func skill_pace(index: int) -> float:

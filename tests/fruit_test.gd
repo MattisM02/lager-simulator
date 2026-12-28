@@ -6,6 +6,7 @@ var _game: Game
 
 func _start() -> void:
 	Goods.moved = {}
+	Goods.only_fruit = true
 	_game = add_scene("res://scenes/main.tscn")
 	_game.weather._left = INF
 	await physics_frames(5)
@@ -13,6 +14,7 @@ func _start() -> void:
 
 func clean_up() -> void:
 	Goods.moved = {}
+	Goods.only_fruit = false
 	await super()
 
 
@@ -179,6 +181,7 @@ func _key(key: Key, pressed: bool) -> void:
 
 func test_one_word_in_the_catalogue_moves_goods_to_the_shelves() -> void:
 	Goods.moved = {&"gurken": &"regal"}
+	Goods.only_fruit = true
 	_game = add_scene("res://scenes/main.tscn")
 	await physics_frames(5)
 	check(_group("racks").size() > 0 and _group("floors").size() > 0, "Es fehlt eine der beiden Arten")
