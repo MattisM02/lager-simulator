@@ -1,4 +1,4 @@
-# Lager Simulator
+# Pick’n Pack
 
 Ein 3D-Spiel mit **Lagerbau** und **First-Person-Modus**, gebaut mit **Godot 4.8** (GDScript).
 
@@ -67,7 +67,7 @@ Rundherum:
 | H / M | Wegweiser / Ton an und aus |
 | F3 | Grafik: Hoch, Mittel, Niedrig |
 | Esc | Pause mit Einstellungen: Ton, Maus, Sichtfeld, Grafik, Vollbild (Gamepad: B). In der Planung legt es zuerst das Werkzeug weg |
-| F11 / F12 | Vollbild / Foto ohne Anzeigen, landet im Bilderordner unter „Lager Simulator“ |
+| F11 / F12 | Vollbild / Foto ohne Anzeigen, landet im Bilderordner unter „Pick’n Pack“ |
 
 ## Entwicklung
 - Engine: Godot 4.8 (`forward_plus`).
@@ -83,6 +83,8 @@ Rundherum:
 - Fotos der Standorte für Umzug und Startbild: `godot --path . --audio-driver Dummy --screen 1 --resolution 1280x720 -s res://tools/postcards.gd -- assets/sites`
 - Leistung messen: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/benchmark.gd` – ohne VSync durch die anspruchsvollsten Szenen eines vollen Lagers. Hinten `-- halle regen` nur einzelne Szenen, `-- mittel 1080p` andere Einstellungen. Vorher und nachher direkt hintereinander messen, andere Programme verfälschen das Ergebnis
 - Haupt-Branch: `main` (PR + Squash-Merge, grüne CI „tests").
+- Das Spiel hieß früher „Lager Simulator“. Spielstand und Einstellungen liegen weiter in dessen Ordner (`custom_user_dir_name` in `project.godot`); nicht umbenennen, sonst sind sie weg
+- Logo neu zeichnen: `python tools/logo.py assets/fonts/Barlow-Bold.ttf <Ordner>` (SVG, braucht `fonttools`)
 
 Ein neuer Test ist eine Methode `test_*` in `tests/<name>_test.gd` (`extends TestCase`).
 Engine-Fehler und Warnungen machen einen Test ebenfalls rot.
