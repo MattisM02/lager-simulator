@@ -23,8 +23,8 @@ signal day_began(id: StringName)
 const QUIRKS := {
 	&"folge": {"name": "Stapelfolge", "sign": &"folge", "after": 5, "only": &"boden", "steps": [1, 2, 3], "pay": [1.2, 1.4, 1.6], "hint": "von unten nach oben"},
 	&"ruhig": {"name": "Zerbrechlich", "sign": &"ruhig", "after": 14, "steps": [3.2, 2.9, 2.6, 2.3, 2.0], "pay": [1.2, 1.3, 1.5, 1.7, 2.0], "hint": "sanft bremsen, weite Kurven"},
-	&"paar": {"name": "Doppelfuhre", "sign": &"paar", "after": 35, "steps": [75.0, 50.0, 30.0, 18.0, 8.0], "pay": [1.2, 1.3, 1.5, 1.7, 2.0], "hint": "beide kurz nacheinander verladen"},
-	&"fenster": {"name": "Abholfenster", "sign": &"fenster", "after": 70, "steps": [90.0, 60.0, 40.0, 25.0, 15.0], "pay": [1.2, 1.3, 1.5, 1.7, 2.0], "hint": "verladen, solange der Abholer da ist"},
+	&"paar": {"name": "Doppelfuhre", "sign": &"paar", "after": 35, "steps": Balance.PAIR_TIMES, "pay": [1.2, 1.3, 1.5, 1.7, 2.0], "hint": "beide kurz nacheinander verladen"},
+	&"fenster": {"name": "Abholfenster", "sign": &"fenster", "after": 70, "steps": Balance.WINDOW_TIMES, "pay": [1.2, 1.3, 1.5, 1.7, 2.0], "hint": "verladen, solange der Abholer da ist"},
 }
 ## Was zusammen auf einem Auftrag vorkommen kann, und ab wie vielen erfüllten Besonderheiten.
 const PAIRS: Array[Dictionary] = [
@@ -60,14 +60,15 @@ const DAYS := {
 
 ## Eigenheiten der Standorte, in der Reihenfolge von Site.LIST. effects wie bei den Tagen, beides malt sich mal.
 ## motto: steht beim Umzug und bei der Ankunft. shelf: Anteil der Aufträge mit Regalware, der Rest ist Obst.
+## Wirkt erst, wenn es Regalware gibt. kinds: so viele Sorten mehr auf jeder Palette.
 ## quirk: Diese Besonderheit kommt hier oft (Balance.PLACE_SHARE), auch wenn man sie noch nicht kennt.
 ## wave: So viele Aufträge kommen auf einmal, alle zum selben Tor, dafür entsprechend seltener.
 const PLACES: Array[Dictionary] = [
 	{"motto": "", "effects": {}},
-	{"motto": "Viel Obst, feste Stapelfolge", "effects": {&"quirks": 1.25}, "shelf": 0.1, "quirk": &"folge"},
+	{"motto": "Bunte Paletten, feste Stapelfolge", "effects": {&"quirks": 1.25}, "shelf": 0.1, "kinds": 1, "quirk": &"folge"},
 	{"motto": "Aufträge kommen im Dreierpack", "effects": {&"truck": 2.0}, "wave": 3, "quirk": &"paar"},
 	{"motto": "Der Abholer wartet nicht", "effects": {&"rush": 2.0, &"quirks": 1.25}, "quirk": &"fenster"},
-	{"motto": "Empfindliche Regalware", "effects": {&"clean": 1.15, &"quirks": 1.25}, "shelf": 0.75, "quirk": &"ruhig"},
+	{"motto": "Empfindliche Ware", "effects": {&"clean": 1.15, &"quirks": 1.25}, "shelf": 0.75, "quirk": &"ruhig"},
 ]
 
 var seed_value := 0

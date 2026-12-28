@@ -243,7 +243,7 @@ func test_double_load_pays_with_the_second_pallet() -> void:
 	first.quirks = [Quirk.new(&"paar", 0)]
 	_game.progress.variety.join(first, second)
 	_ship(first, _pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel"]))
-	_game.quirk_watch._run_clocks(second.quirks[0].step() + 0.1)
+	_game.quirk_watch.run_clocks(second.quirks[0].step() + 0.1)
 	check(second.quirks.is_empty() and second in _game.orders, "Nach der Frist: %s" % [second.quirks])
 
 
@@ -267,9 +267,9 @@ func test_pickup_window_opens_and_closes() -> void:
 	order.quirks = [quirk]
 	var pallet := _pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel"])
 	check(QuirkWatch.factor(order, pallet) == 1.0, "Vor der Zeit zahlt es mehr")
-	_game.quirk_watch._run_clocks(10.0)
+	_game.quirk_watch.run_clocks(10.0)
 	check(is_equal_approx(QuirkWatch.factor(order, pallet), quirk.pay()), "Im Fenster zahlt es nicht mehr")
-	_game.quirk_watch._run_clocks(quirk.step())
+	_game.quirk_watch.run_clocks(quirk.step())
 	check(QuirkWatch.factor(order, pallet) == 1.0 and order in _game.orders, "Danach zahlt es noch mehr")
 
 
@@ -281,7 +281,7 @@ func test_staff_leaves_special_orders_for_a_while() -> void:
 	_game._let_staff_work(0.1)
 	check(order.helper < 0, "Das Personal nimmt ihn sofort")
 	order.held = Balance.QUIRK_HOLD
-	_game.quirk_watch._run_clocks(0.1)
+	_game.quirk_watch.run_clocks(0.1)
 	_game._let_staff_work(0.1)
 	check(order.quirks.is_empty() and order.helper == 0, "Er bleibt für immer liegen")
 
@@ -427,6 +427,7 @@ func test_older_stars_keep_their_worth() -> void:
 ## Jeder Standort ändert, was man tut, nicht nur, was es bringt.
 func test_places_have_their_own_rules() -> void:
 	check(Variety.PLACES.size() == Site.LIST.size(), "Tabelle und Standorte passen nicht zusammen")
+	Goods.moved = {&"gurken": &"regal", &"zitronen": &"regal"}
 	var share := func(site: int) -> float:
 		Site.current = site
 		var rng := RandomNumberGenerator.new()
@@ -434,6 +435,13 @@ func test_places_have_their_own_rules() -> void:
 		return range(400).filter(func(i: int) -> bool: return Order.random(i + 10, rng).kind() == &"regal").size() / 400.0
 	var shelf: Array = range(5).map(share)
 	check(shelf[1] < 0.2 and shelf[0] > 0.25 and shelf[0] < 0.45 and shelf[4] > 0.65, "Anteil Regalware: %s" % [shelf])
+	Goods.moved = {}
+	var sorts := func(site: int) -> int:
+		Site.current = site
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		return range(100).reduce(func(sum: int, i: int) -> int: return sum + Order.random(i + 10, rng).lines.size(), 0)
+	check(sorts.call(1) > sorts.call(0) + 30, "Paletten am Hafen: %d statt %d Sorten" % [sorts.call(1), sorts.call(0)])
 	for site in range(1, Variety.PLACES.size()):
 		Site.current = site
 		var local: StringName = Variety.PLACES[site].quirk
@@ -504,6 +512,9 @@ func test_deadlines_fit_the_players() -> void:
 	var pair: Array = Variety.QUIRKS[&"paar"].steps
 	check(pair[0] >= Model.PLAYERS[&"normal"].order * Balance.DEADLINE_EASY, "Doppelfuhre beginnt zu knapp: %s" % [pair])
 	check(pair[-1] <= Model.PLAYERS[&"geuebt"].order * Balance.DEADLINE_HARD, "Doppelfuhre bleibt zu leicht: %s" % [pair])
+	var window: Array = Variety.QUIRKS[&"fenster"].steps
+	check(window[0] >= Model.PLAYERS[&"normal"].order * Balance.DEADLINE_EASY, "Abholfenster beginnt zu knapp: %s" % [window])
+	check(window[-1] <= Model.PLAYERS[&"geuebt"].order * Balance.DEADLINE_HARD, "Abholfenster bleibt zu leicht: %s" % [window])
 
 
 ## Ein Arbeitstag von außen gibt den Takt vor: Die eigene Uhr bleibt auch nach dem Laden aus, gezählt wird weiter.
@@ -523,3 +534,16 @@ func test_outer_days_keep_the_count() -> void:
 	copy.from_save(old)
 	copy.tick(Balance.VARIETY_DAY + 1.0)
 	check(copy.day == 42, "Ohne Arbeitstag vergeht kein Tag")
+
+
+## Wer umzieht, erfährt vorher und bei der Ankunft, was dort anders ist.
+func test_moving_tells_the_place() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	_game.progress.site = 2
+	hud._notices.show_arrival(_game.progress)
+	await physics_frames(30)
+	var said := hud._notices.banner().find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+	check((Variety.PLACES[2].motto as String).to_upper() in said and Site.title(2) in said, "Ankunft sagt: %s" % [said])
+	hud._shop.confirm().show_move(_game.progress)
+	check(hud._shop.confirm()._motto.text == Variety.PLACES[3].motto, "Umzug sagt: %s" % hud._shop.confirm()._motto.text)

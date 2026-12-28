@@ -1,6 +1,6 @@
 # Langzeit: warum man nach 15 und nach 150 Stunden noch spielt
 
-Stand Runde 1. **Gerechnet** heißt: `tools/curve.gd` mit den echten Preisen und Löhnen und angenommenen Spielertypen. **Bot** heißt: im echten Spiel gefahren. Ob es Spaß macht, weiß erst ein Mensch.
+Stand Runde 2. **Gerechnet** heißt: `tools/curve.gd` mit den echten Preisen und Löhnen und angenommenen Spielertypen. **Bot** heißt: im echten Spiel gefahren. Ob es Spaß macht, weiß erst ein Mensch.
 
 ## Wo das Spiel stand (gerechnet)
 | | ruhig | normal | geübt |
@@ -11,7 +11,7 @@ Stand Runde 1. **Gerechnet** heißt: `tools/curve.gd` mit den echten Preisen und
 
 Danach wuchsen nur Zahlen. Die Arbeit am BT war in Stunde 100 dieselbe wie in Stunde 1.
 
-Mit Runde 1 sind es noch 68, 64 und 63 Minuten; die fünf Standorte reichen bis Stunde 8, 6 und 4. Nach etwa Stunde 15 bis 20 kommt aber auch jetzt kaum noch Neues: Dafür ist der Vorschlag unten.
+Jetzt sind es noch 67, 64 und 63 Minuten; die fünf Standorte reichen bis Stunde 8, 6 und 4. Nach etwa Stunde 15 bis 20 kommt aber auch jetzt kaum noch Neues: Dafür ist der Vorschlag unten.
 
 ## Was andere Spiele lehren
 - Zuwachsspiele halten, solange sie nach und nach neue *Möglichkeiten* zeigen. Ein Neuanfang muss sich sofort schneller anfühlen ([Tutsplus](https://code.tutsplus.com/numbers-getting-bigger-what-are-incremental-games-and-why-are-they-fun--cms-23925a), [Wikipedia](https://en.wikipedia.org/wiki/Incremental_game)).
@@ -33,7 +33,7 @@ Gelesen wurden Suchauszüge, nicht die ganzen Texte. Belastbare Zahlen zur Spiel
 |---|---|---|---|
 | Endlosmodus mit schweren Zielen | billig, klar | dieselbe Arbeit mit größeren Zahlen | nur als Schluss eines Laufs |
 | **Sonderschichten** (Runs) | jede anders, Können entscheidet, Ende absehbar | neue Regeln, neue Anzeige | **Kern ab Stunde 15** |
-| Neuanfang am neuen Standort | gibt es schon | Abwechslung nur, wenn der Ort andere Regeln hat | bleibt; Orte bekommen Eigenheiten |
+| Neuanfang am neuen Standort | gibt es schon | Abwechslung nur, wenn der Ort andere Regeln hat | bleibt; Orte haben jetzt Eigenheiten |
 | Variabilität im Alltag | wirkt ab Minute 15, nützt allen anderen | trägt allein nicht hundert Stunden | **zuerst gebaut** |
 
 ## Der Kern: Sonderschicht
@@ -53,7 +53,7 @@ Kein Warten als Inhalt. Keine Käufe mit echtem Geld. Keine Strafe fürs Aufhör
 
 ## Nächste Schritte
 1. Eine Sonderschicht zum Ausprobieren: eine Run-Art, acht Gegenstände, fünf Runden. Erst wenn die Spaß macht, die übrigen.
-2. Standorte mit Eigenheiten (Hafen: große Lieferungen in Wellen, Flughafen: enge Abholfenster).
+2. Standorte mit Eigenheiten: erste Fassung ist da (`Variety.PLACES`); nach dem fünften Standort zwei Eigenheiten zugleich.
 3. Mehr Besonderheiten: kurze Wege, punktgenau absetzen, bruchfrei.
 
 ## Anhang: die Sonderschicht im Einzelnen (Papier, noch nicht gebaut)

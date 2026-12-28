@@ -224,6 +224,16 @@ const QUIRK_PAIRS := 0.35
 const QUIRK_GRADES: Array[int] = [3, 7, 13, 22]
 ## So lange lässt das Personal einen besonderen Auftrag für dich liegen.
 const QUIRK_HOLD := 240.0
+## Fristen je Stufe in Sekunden, aus Läufen von tools/play_first_order.gd mit typ= abgeleitet.
+## Doppelfuhre, Abstand der beiden Paletten: ruhig 125–141, normal 82–100, geübt 59–65; steht die zweite fertig
+## neben dem Tor, 21–23. Darunter geht es nur mit beiden zugleich auf dem großen BT.
+const PAIR_TIMES: Array[float] = [140.0, 100.0, 65.0, 35.0, 15.0]
+## Abholfenster, so lange nach dem Abholer war man da: ruhig 65–154, normal 0–85, geübt meist unter 30.
+const WINDOW_TIMES: Array[float] = [120.0, 75.0, 45.0, 25.0, 12.0]
+## Das Ziel dahinter, als Anteil der Zeit, die der angenommene Spielertyp für einen Auftrag braucht (siehe
+## CurveModel.PLAYERS): Die erste Stufe lässt Normalen Luft, die letzte verlangt von Geübten Vorbereitung.
+const DEADLINE_EASY := 1.25
+const DEADLINE_HARD := 0.25
 ## Nach so vielen Sekunden kommt der Abholer.
 const WINDOW_WAIT := Vector2(100.0, 170.0)
 ## So lange vorher schlägt der Wegweiser den Auftrag vor: etwa so lange, wie man zum Packen braucht.

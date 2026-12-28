@@ -43,7 +43,7 @@ static func random(order_number: int, rng: RandomNumberGenerator, sure := &"") -
 	var goods := Goods.of(_kind_for(order_number, rng, sure))
 	# Mit der Zeit kommen mehr Sorten auf eine Palette.
 	var span := Balance.ORDER_KINDS
-	var kinds := mini(rng.randi_range(span.x + int(order_number >= Balance.MORE_KINDS_FROM), clampi(span.x + order_number / 3, span.x, span.y)), goods.size())
+	var kinds := mini(rng.randi_range(span.x + int(order_number >= Balance.MORE_KINDS_FROM), clampi(span.x + order_number / 3, span.x, span.y)) + int(Variety.place(&"kinds", 0)), goods.size())
 	for i in kinds:
 		order.lines[goods.pop_at(goods.find(sure) if i == 0 and sure else rng.randi_range(0, goods.size() - 1))] = Balance.GRIP_CRATES
 	# Immer eine ganze Palette: Die übrigen Lagen verteilen sich auf die Sorten.
