@@ -123,6 +123,8 @@ static func duck(strength: float) -> void:
 func _ready() -> void:
 	_wish = 0.0
 	_hold = 0.0
+	for bus: StringName in DUCK:
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(bus), 0.0)
 	_set_speakers()
 
 
