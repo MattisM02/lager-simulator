@@ -96,11 +96,12 @@ func _sign(at: Vector3) -> Label3D:
 	result.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_homes[result] = at
 	_shifts[result] = Vector2.ZERO
-	_cards[result] = _card(result)
+	_cards[result] = card_behind(result)
 	return result
 
 
-func _card(sign: Label3D) -> ShaderMaterial:
+## Dunkle Karte hinter einem Schild. Größe und Farbe trägt ein, wer das Schild bewegt.
+static func card_behind(sign: Label3D) -> ShaderMaterial:
 	var look := ShaderMaterial.new()
 	look.shader = load("res://assets/shaders/sign_card.gdshader")
 	look.render_priority = 1

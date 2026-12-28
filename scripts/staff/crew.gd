@@ -2,6 +2,8 @@ class_name Crew
 extends Node3D
 ## Das Personal: teilt Aufträge zu und zeigt jede Arbeitskraft bei ihrer Arbeit.
 
+## Luft um den Namen auf seiner Karte, in Buchstabenhöhen.
+const CARD_PAD := Vector2(0.9, 0.62)
 const NAMES: Array[String] = ["Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami"]
 ## [Weste, Stoff, Helm, Hautton der Hände, Größe, Körper, Kopf], in der Reihenfolge der Namen
 const LOOKS := [
@@ -28,6 +30,8 @@ var _rank := 0
 var _grid := WalkGrid.new()
 var _layout := []
 var _break_tag: Label3D
+## Schild -> die dunkle Karte dahinter.
+var _cards := {}
 ## Dateien, die gerade im Hintergrund laden, und die fertigen: Sonst ruckelt es beim Einstellen.
 var _loading: Array[String] = []
 var _loaded: Array[Resource] = []
@@ -305,7 +309,11 @@ func _spread_tags(delta: float) -> void:
 	for member in _members:
 		tags.append(member.tag)
 	var shown := []
+	var panels := _game.marks.panels
 	for tag in tags:
+		# Wer selbst unter einer Anzeige steht, braucht dort kein Schild, das halb durchscheint.
+		if tag.visible and _is_covered(tag, camera, panels):
+			tag.hide()
 		if tag.visible and not camera.is_position_behind(tag.global_position):
 			var scale_px := scale_at(tag.global_position, camera)
 			# Auch von ganz oben noch lesbar: nie kleiner als ein Fünfundvierzigstel der Bildhöhe.
@@ -327,11 +335,52 @@ func _spread_tags(delta: float) -> void:
 		fixed.append(rack.tag_rect(camera))
 	for item: Dictionary in shown:
 		var size: Vector2 = item.size
-		var home := Rect2(item.at - size / 2, size).grow_individual(4, 0, 4, 3)
+		var tag: Label3D = item.tag
+		var letter: float = tag.font_size * tag.pixel_size
+		var room: Vector2 = CARD_PAD * letter * item.scale
+		var home := Rect2(item.at - (size + room) / 2, size + room).grow_individual(2, 1, 2, 1)
+		var aside := PlanMarks.beside(home, camera.get_viewport().get_visible_rect(), panels)
+		home.position.x += aside
 		var rect := _free_place(home, placed + fixed)
 		# Zwischen vielen Regalen fände man das Schild weit oben nicht wieder: dann lieber darüber.
 		if home.position.y - rect.position.y > size.y * 7.0:
 			rect = _free_place(home, placed)
+		if _hits(rect, panels):
+			rect = _free_place(home, placed)
+		if _hits(rect, panels):
+			tag.hide()
+			continue
 		placed.append(rect)
 		var wanted: float = (home.position.y - rect.position.y) / item.scale / item.tag.pixel_size
-		item.tag.offset.y = lerpf(item.tag.offset.y, wanted, 1.0 - exp(-12.0 * delta))
+		var soft := 1.0 - exp(-12.0 * delta)
+		tag.offset = tag.offset.lerp(Vector2(aside / item.scale / tag.pixel_size, wanted), soft)
+		_fit_card(tag, size / item.scale + CARD_PAD * letter)
+
+
+static func _hits(rect: Rect2, panels: Array[Rect2]) -> bool:
+	return panels.any(func(panel: Rect2) -> bool: return panel.intersects(rect))
+
+
+func _is_covered(tag: Label3D, camera: Camera3D, panels: Array[Rect2]) -> bool:
+	var feet := tag.global_position - Vector3(0, tag.position.y, 0)
+	if camera.is_position_behind(feet):
+		return false
+	var at := camera.unproject_position(feet)
+	return panels.any(func(panel: Rect2) -> bool: return panel.has_point(at))
+
+
+func _fit_card(tag: Label3D, size: Vector2) -> void:
+	if not tag in _cards:
+		tag.outline_size = 10
+		_cards[tag] = PlanMarks.card_behind(tag)
+	var look: ShaderMaterial = _cards[tag]
+	var member := tag.get_parent() as CrewMember
+	var busy := member and member.order
+	look.set_shader_parameter("size", size)
+	look.set_shader_parameter("radius", size.y * 0.2)
+	look.set_shader_parameter("drop", -tag.offset.y * tag.pixel_size)
+	look.set_shader_parameter("side", tag.offset.x * tag.pixel_size)
+	look.set_shader_parameter("amount", 1.0 - tag.transparency)
+	look.set_shader_parameter("tint", Ui.ACCENT if member and (member.boost > 0.0 or member.pointed) else Color(0.35, 0.38, 0.42))
+	look.set_shader_parameter("share", member.order.work if busy else -1.0)
+	look.set_shader_parameter("done", Ui.ACCENT if member and member.boost > 0.0 else Ui.MONEY)

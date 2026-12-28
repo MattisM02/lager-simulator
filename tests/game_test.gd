@@ -2633,6 +2633,41 @@ func test_plan_staff_tags_do_not_overlap() -> void:
 	check(rects.size() >= 8, "nur %d Schilder" % rects.size())
 
 
+func test_plan_staff_tags_keep_clear_of_the_panels() -> void:
+	await _start()
+	var crew := _game.crew
+	_game.progress.owned[&"personal"] = 8
+	_player.rig.toggle_plan()
+	await _frames(150)
+	crew.set_process(false)
+	var camera := _player.rig.camera
+	var shown := 0
+	var hidden := 0
+	# Einmal quer durch die Halle, also auch unter den Anzeigen hindurch.
+	for step in 12:
+		for i in crew.members().size():
+			var member := crew.members()[i]
+			member.order = _game.orders[0]
+			member.position = Vector3(-22.0 + step * 4.0, 0, -15.0 + i * 4.0)
+			member.tag.text = "%s 50 %%" % member.nickname
+		for n in 60:
+			for member in crew.members():
+				member.tag.show()
+			crew._spread_tags(1.0 / 20.0)
+		for member in crew.members():
+			if not member.tag.visible:
+				hidden += 1
+				continue
+			shown += 1
+			var tag := member.tag
+			var px := Crew.scale_at(tag.global_position, camera)
+			var size := Crew.tag_size(tag) * px
+			var middle := camera.unproject_position(tag.global_position) + tag.offset * Vector2(1, -1) * tag.pixel_size * px
+			for panel in _game.marks.panels:
+				check(not panel.intersects(Rect2(middle - size / 2, size)), "%s liegt unter einer Anzeige" % tag.text)
+	check(shown > 20 and hidden > 5, "%d gezeigt, %d ausgeblendet" % [shown, hidden])
+
+
 func test_whole_racks_light_up_with_the_level() -> void:
 	await _start()
 	var racks := get_tree().get_nodes_in_group("racks")
