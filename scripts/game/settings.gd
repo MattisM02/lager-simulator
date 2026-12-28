@@ -9,10 +9,12 @@ const SECTION := "spiel"
 const AUTO := -1
 ## Lautstärken und Maus in Prozent, Sichtfeld in Grad.
 const DEFAULTS := {&"gesamt": 100, &"welt": 100, &"oberflaeche": 100, &"maus": 100, &"umkehren": 0,
-		&"sichtfeld": 75, &"vollbild": 0, &"grafik": AUTO}
+		&"sichtfeld": 75, &"vollbild": 0, &"grafik": AUTO,
+		&"zielhilfe": 1, &"einfahren": 1, &"tasten": 0, &"bewegung": 1}
 ## Kleinster und größter Wert.
 const LIMITS := {&"gesamt": [0, 100], &"welt": [0, 100], &"oberflaeche": [0, 100], &"maus": [20, 300],
-		&"umkehren": [0, 1], &"sichtfeld": [60, 100], &"vollbild": [0, 1], &"grafik": [AUTO, 2]}
+		&"umkehren": [0, 1], &"sichtfeld": [60, 100], &"vollbild": [0, 1], &"grafik": [AUTO, 2],
+		&"zielhilfe": [0, 1], &"einfahren": [0, 1], &"tasten": [0, 1], &"bewegung": [0, 1]}
 const BUSES := {&"gesamt": &"Master", &"welt": &"Welt", &"oberflaeche": &"Oberflaeche"}
 
 static var _values := DEFAULTS.duplicate()
@@ -29,6 +31,7 @@ static func open(path := PATH) -> void:
 			var value: Variant = file.get_value(SECTION, id, DEFAULTS[id])
 			if value is int or value is float:
 				_values[id] = clampi(int(value), LIMITS[id][0], LIMITS[id][1])
+	Keymap.read(file)
 	for id: StringName in BUSES:
 		_apply(id)
 	if _values[&"vollbild"]:
@@ -39,6 +42,7 @@ static func open(path := PATH) -> void:
 static func close() -> void:
 	_path = ""
 	_values = DEFAULTS.duplicate()
+	Keymap.reset_all()
 	for id: StringName in BUSES:
 		_apply(id)
 
@@ -60,6 +64,10 @@ static func save() -> void:
 	if _path == "":
 		return
 	var file := ConfigFile.new()
+	# Was eine andere Fassung des Spiels dort abgelegt hat, bleibt stehen.
+	if FileAccess.file_exists(_path):
+		file.load(_path)
+	Keymap.write(file)
 	for id: StringName in _values:
 		file.set_value(SECTION, id, _values[id])
 	file.save(_path)

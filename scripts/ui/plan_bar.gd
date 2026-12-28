@@ -8,16 +8,9 @@ extends PanelContainer
 const PER_PAGE := 4
 const TILE := Vector2(114, 90)
 const UNDO := "Strg+Z"
-const HINTS := [["WASD", "Verschieben"], ["Q  E", "Drehen"], ["R", "Objekt drehen"], [UNDO, "Rückgängig"],
-		["Rechtsklick", "Abbrechen"], ["Mausrad", "Zoom bis Luftbild"], ["Tab", "Zurück ins Lager"], ["F1", "Weniger"]]
-const PAD_HINTS := [["LS", "Verschieben"], ["RS", "Zeiger"], ["A", "Klicken"], ["B", "Abbrechen"], ["←  →", "Drehen"], ["↓  ↑", "Kacheln"],
-		["RB", "Objekt drehen"], ["X", "Rückgängig"], ["LT  RT", "Zoom"], ["View", "Zurück ins Lager"]]
-
-## Ohne F1 stehen nur die Tasten da, die gerade nützen: beim Umschauen oder mit einem Werkzeug.
-const LOOK_HINTS := [["WASD", "Verschieben"], [UNDO, "Rückgängig"], ["Tab", "Zurück"], ["F1", "Mehr"]]
-const TOOL_HINTS := [["R", "Drehen"], [UNDO, "Rückgängig"], ["Rechtsklick", "Weglegen"]]
-const PAD_LOOK_HINTS := [["LS", "Verschieben"], ["RS", "Zeiger"], ["View", "Zurück"]]
-const PAD_TOOL_HINTS := [["A", "Setzen"], ["RB", "Drehen"], ["B", "Weglegen"]]
+## Tasten stehen nur da, solange man etwas in der Hand hat.
+const TOOL_HINTS := [["turn_object", "Drehen"], [UNDO, "Rückgängig"], ["Rechtsklick", "Weglegen"]]
+const PAD_TOOL_HINTS := [["A", "Setzen"], ["turn_object", "Drehen"], ["B", "Weglegen"]]
 
 
 class Tile extends Button:
@@ -159,18 +152,14 @@ var _hall: Tile
 var _hall_ask: SceneTreeTimer
 var _row: HBoxContainer
 var _report: ReportRow
-## Schwebt über der Leiste: Tasten oder was die Kachel unter der Maus bringt. So bleibt die Leiste flach.
+## Schwebt über der Leiste: die Tasten zum Werkzeug oder was die Kachel unter der Maus bringt. So bleibt die Leiste flach.
 var strip: PanelContainer
-## F1: alle Tasten, dazu die Ziffern auf den Kacheln.
+## F1: Worte statt Zeichen, dazu die Ziffern auf den Kacheln.
 var full := false
-var _hints: HBoxContainer
-var _look: HBoxContainer
 var _work: HBoxContainer
-var _pad_look: HBoxContainer
 var _pad_work: HBoxContainer
-var _pad_hints: HBoxContainer
 var _undo_hints: Array[Control] = []
-## Zeigt die Maus auf eine Kachel, steht hier statt der Tasten, was der Kauf bringt.
+## Zeigt die Maus auf eine Kachel, steht hier, was der Kauf bringt.
 var _info: HBoxContainer
 var _info_gain: Label
 var _info_text: Label
@@ -192,11 +181,7 @@ func _init(game: Game, pictures: Pictures) -> void:
 	strip = Ui.panel(over, look)
 	strip.mouse_filter = MOUSE_FILTER_IGNORE
 	var lines := Ui.column(strip, 0)
-	_hints = _hint_row(lines, HINTS)
-	_pad_hints = _hint_row(lines, PAD_HINTS)
-	_look = _hint_row(lines, LOOK_HINTS)
 	_work = _hint_row(lines, TOOL_HINTS)
-	_pad_look = _hint_row(lines, PAD_LOOK_HINTS)
 	_pad_work = _hint_row(lines, PAD_TOOL_HINTS)
 	_info = Ui.row(lines, 10)
 	_info.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -348,7 +333,7 @@ func _hint_row(rows: Node, list: Array) -> HBoxContainer:
 
 
 func _lines() -> Array:
-	return [_hints, _pad_hints, _look, _work, _pad_look, _pad_work]
+	return [_work, _pad_work]
 
 
 func _place_strip() -> void:
@@ -392,9 +377,8 @@ func show_tool(tool: StringName, can_undo := false) -> void:
 	_info.visible = _pointed != null
 	for tile: Tile in tiles():
 		tile.show_cap(full and not Pad.active)
-	var pad := Pad.active
-	var now: Control = null if _pointed else (_pad_hints if pad else _hints) if full \
-			else (_pad_work if pad else _work) if tool else _pad_look if pad else _look
+	var now: Control = null if _pointed or not tool else _pad_work if Pad.active else _work
+	strip.visible = now != null or _pointed != null
 	for line: Control in _lines():
 		line.visible = line == now
 	for item: StringName in _tools:

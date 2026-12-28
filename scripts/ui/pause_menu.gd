@@ -16,10 +16,11 @@ var _game: Game
 var _plain := false
 var _rows: Dictionary[StringName, SettingRow] = {}
 var _order: Array[StringName] = []
-## Seite 0 sind die drei Knöpfe, Seite 1 die Einstellungen.
+## Seite 0 sind die drei Knöpfe, Seite 1 die Einstellungen, Seite 2 die Steuerung.
 var _page := 0
 var _cards: Array[PanelContainer] = []
-var _page_buttons: Array[Array] = [[], []]
+var _page_buttons: Array[Array] = [[], [], []]
+var controls := ControlsPage.new()
 ## Zeilen und Knöpfe der offenen Seite.
 var _lines: Array[StringName]:
 	get:
@@ -49,7 +50,7 @@ func _init(game: Game, plain := false) -> void:
 	middle.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(middle)
 	middle.set_anchors_preset(PRESET_FULL_RECT)
-	for i in 2:
+	for i in 3:
 		_cards.append(Ui.panel(middle, Ui.box(Ui.SOLID, Ui.RADIUS, 24, Ui.EDGE)))
 	var main := Ui.column(_cards[0], 12)
 	Ui.label(main, Ui.HEADLINE, Ui.TEXT, Ui.BOLD).text = "Pause"
@@ -70,15 +71,23 @@ func _init(game: Game, plain := false) -> void:
 	_add(lines, &"sichtfeld", SettingRow.slider("Sichtfeld", 60, 100, 1, "°"))
 	_add(lines, &"grafik", SettingRow.choice("Grafik", ["Auto", "Hoch", "Mittel", "Niedrig"], Settings.AUTO))
 	_add(lines, &"vollbild", SettingRow.choice("Anzeige", ["Fenster", "Vollbild"]))
+	_section(lines, "Hilfen")
+	_add(lines, &"zielhilfe", SettingRow.choice("Greifen", ["Genau zielen", "Großzügig"]))
+	_add(lines, &"einfahren", SettingRow.choice("In Paletten einfahren", ["Allein", "Lenkhilfe"]))
+	_add(lines, &"tasten", SettingRow.choice("Rennen, mehr Kisten", ["Halten", "Antippen"]))
+	_add(lines, &"bewegung", SettingRow.choice("Bild beim Bewegen", ["Ruhig", "Lebendig"]))
 
 	var space := Control.new()
 	space.custom_minimum_size.y = 14
 	lines.add_child(space)
 	var foot := Ui.row(lines, 16)
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
+	_button(foot, 1, "Steuerung", _turn.bind(2))
 	_button(foot, 1, "Zurück", _back)
-	for buttons in _page_buttons:
-		Ui.dress(buttons[0], true)
+	Ui.dress(_page_buttons[0][0], true)
+	Ui.dress(_page_buttons[1][1], true)
+	_cards[2].add_child(controls)
+	controls.left.connect(_back)
 	add_child(_sample)
 
 
@@ -102,9 +111,11 @@ func open() -> void:
 
 
 func _turn(page: int) -> void:
-	# Zurück aus den Einstellungen steht man wieder auf dem Knopf, der dorthin führt.
-	var at := 1 if page == 0 and _page == 1 and visible and not _plain else 0
+	# Zurück steht man wieder auf dem Knopf, der dorthin führte. Vorn liegt Weiter, in den Einstellungen Zurück.
+	var at := 1 if page == 0 and _page == 1 and visible and not _plain or page == 1 and _page != 2 else 0
 	_page = page
+	if page == 2:
+		controls.open()
 	for i in _cards.size():
 		_cards[i].visible = i == page
 	_choose(_lines.size() + at)
@@ -112,7 +123,9 @@ func _turn(page: int) -> void:
 
 ## Eine Seite zurück; von der ersten aus geht das Spiel weiter.
 func _back() -> void:
-	if _page == 1 and not _plain:
+	if _page == 2:
+		_turn(1)
+	elif _page == 1 and not _plain:
 		Settings.save()
 		_turn(0)
 	else:
@@ -124,6 +137,7 @@ func close() -> void:
 		return
 	is_open = false
 	visible = false
+	controls.stop()
 	Settings.save()
 	if not _plain:
 		get_tree().paused = false
@@ -131,6 +145,10 @@ func close() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if is_open and _page == 2:
+		if controls.take(event):
+			get_viewport().set_input_as_handled()
+		return
 	if event is InputEventKey and event.is_pressed() and not event.is_echo() and event.keycode == KEY_F11:
 		_set_value(&"vollbild", 1 - Settings.value(&"vollbild"))
 		if not is_open:
@@ -167,6 +185,8 @@ func _choose(at: int) -> void:
 func _step(way: int) -> void:
 	if _at < _lines.size():
 		_rows[_lines[_at]].nudge(way)
+	elif _page == 1:
+		_choose(maxi(_at + way, _lines.size()))
 
 
 func _press() -> void:

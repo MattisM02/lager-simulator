@@ -412,6 +412,38 @@ func place(good: StringName, count: int, hurt_packs := 0) -> Piece:
 	return best
 
 
+func copy() -> Stack:
+	var result := Stack.new()
+	for piece in pieces:
+		result.pieces.append(Piece.from_data(piece.to_data()))
+	result.weigh()
+	return result
+
+
+## Findet ein Griff dieser Ware noch irgendwo guten Halt?
+func has_room(good: StringName, count: int) -> bool:
+	return pieces.any(func(piece: Piece) -> bool: return piece.good == good and piece.count + count <= grip(good) and is_free(piece)) \
+			or copy().place(good, count) != null
+
+
+## Passt alles, was vom Auftrag noch fehlt, darauf, wenn man es ordentlich weiterpackt?
+func takes_rest(lines: Dictionary) -> bool:
+	var plan := copy()
+	var rest := lines.duplicate()
+	for piece in plan.pieces:
+		rest[piece.good] = rest.get(piece.good, 0) - piece.count
+	for piece in plan.pieces:
+		# Angebrochene Griffe füllen sich zuerst.
+		var more := clampi(rest[piece.good], 0, grip(piece.good) - piece.count)
+		if more and plan.is_free(piece):
+			piece.count += more
+			rest[piece.good] -= more
+	for good: StringName in rest.keys():
+		if rest[good] <= 0:
+			rest.erase(good)
+	return grips_of(rest).all(func(each: Array) -> bool: return plan.place(each[0], each[1]) != null)
+
+
 ## Mitten aller Plätze, die ein Stein im Raster haben kann.
 static func _spots(tile: Vector2i) -> Array[Vector2]:
 	var result: Array[Vector2] = []
@@ -523,7 +555,9 @@ static func invent(pool: Array[StringName], kinds: Vector2i, rng: RandomNumberGe
 			var sorted := {}
 			for good in in_order(lines):
 				sorted[good] = lines[good]
-			return sorted
+			# Es muss auch aufgehen, wenn man einfach immer die tiefste Lücke füllt: Kein Auftrag ist eine Falle.
+			if Stack.new().takes_rest(sorted):
+				return sorted
 	return {}
 
 

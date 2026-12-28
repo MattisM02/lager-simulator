@@ -12,6 +12,8 @@ var count := 0
 var hurt := 0
 ## Zerbrochen: gehört in den Müllbehälter und nicht mehr auf eine Palette.
 var broken := false
+## Von Hand abgestellt: steht ordentlich gestapelt da.
+var neat := false
 var _from: Array[Transform3D] = []
 var _to: Array[Transform3D] = []
 var _nodes: Array[MultiMeshInstance3D] = []
@@ -19,12 +21,13 @@ var _way := 1.0
 
 
 ## from: wo die Packungen eben noch standen, in der Welt. Leer: Sie liegen schon.
-static func drop(parent: Node, what: StringName, many: int, crushed: int, at: Vector3, from: Array[Transform3D] = [], scrap := false) -> Fallen:
+static func drop(parent: Node, what: StringName, many: int, crushed: int, at: Vector3, from: Array[Transform3D] = [], scrap := false, tidy := false) -> Fallen:
 	var heap := Fallen.new()
 	heap.good = what
 	heap.count = many
 	heap.hurt = many if scrap else crushed
 	heap.broken = scrap
+	heap.neat = tidy
 	heap._from = from
 	parent.add_child(heap)
 	heap.global_position = Vector3(at.x, 0, at.z)
@@ -50,6 +53,9 @@ func grip_point() -> Vector3:
 
 ## Umriss am Boden, für den Rahmen.
 func frame() -> Transform3D:
+	if neat:
+		var box := Stack.block(good, count)
+		return global_transform * Transform3D(Basis.from_scale(box / Goods.CRATE_SIZE), Vector3.ZERO)
 	var high: float = Packs.CATALOG[good].size.y
 	return global_transform * Transform3D(Basis.from_scale(Vector3(SPREAD * 2, high * 1.2, SPREAD * 2) / Goods.CRATE_SIZE), Vector3.UP * high * 0.6)
 
@@ -81,7 +87,9 @@ func _scatter() -> void:
 	rng.seed = hash([good, snappedf(position.x, 0.01), snappedf(position.z, 0.01)])
 	var size: Vector3 = Packs.CATALOG[good].size
 	_to.clear()
-	for i in count:
+	for i in count if neat else 0:
+		_to.append(Transform3D(Basis.IDENTITY, Stack.cell(good, i)))
+	for i in 0 if neat else count:
 		# Eine Spirale nach außen; was sich dabei überdeckt, liegt übereinander.
 		var angle := i * 2.4 + rng.randf() * 0.5
 		var far := SPREAD * sqrt((i + 0.3) / maxf(count, 4.0))

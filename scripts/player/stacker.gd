@@ -65,8 +65,8 @@ func turn(good: StringName) -> void:
 	_key = []
 
 
-## Zielt mit count Packungen auf diese Palette.
-func aim(on: Pallet, good: StringName, count: int, eye: Vector3, gaze: Vector3) -> void:
+## Zielt mit count Packungen auf diese Palette. lines: der Auftrag, für den gepackt wird.
+func aim(on: Pallet, good: StringName, count: int, eye: Vector3, gaze: Vector3, lines := {}) -> void:
 	pallet = on
 	var stack := on.stack if on.stack else Stack.new()
 	var spot := looked_at(on, eye, gaze)
@@ -80,11 +80,11 @@ func aim(on: Pallet, good: StringName, count: int, eye: Vector3, gaze: Vector3) 
 		next.count = fills.count + count
 	else:
 		next.at = _snapped(stack, next, spot)
-		if Stack.rules().get("assist", false):
-			_assist(stack, next)
 	var key := [on, good, count, next.at.snapped(Vector3.ONE * 0.001), next.turned, stack.pieces.size(), fills]
 	if key != _key:
 		_key = key
+		if fills == null and Stack.rules().get("assist", false):
+			_assist(stack, next, lines)
 		if fills:
 			stack.pieces.erase(fills)
 		verdict = stack.check(next)
@@ -229,20 +229,31 @@ static func _snapped(stack: Stack, next: Stack.Piece, spot: Vector2) -> Vector3:
 	return Vector3(at.x, 0, at.y)
 
 
-## Leichte Regeln: Geht es dort nicht gut, wandert die Vorschau auf den nächsten guten Platz.
-func _assist(stack: Stack, next: Stack.Piece) -> void:
-	if stack.check(next).state == Stack.GOOD:
-		return
+## Leichte Regeln: Geht es dort nicht gut oder passte danach der Rest des Auftrags nicht mehr, wandert die Vorschau
+## auf den nächsten Platz, bei dem beides stimmt.
+func _assist(stack: Stack, next: Stack.Piece, lines: Dictionary) -> void:
 	var wish := next.at
-	var least := INF
-	var goal := wish
+	var places: Array[Vector3] = []
 	for spot in Stack._spots(Stack.shape(next.good).tile):
-		next.at = Vector3(spot.x, 0, spot.y)
-		var away := Vector2(spot.x - wish.x, spot.y - wish.z).length()
-		if away < least and stack.check(next).state == Stack.GOOD:
-			least = away
-			goal = next.at
-	next.at = goal
+		places.append(Vector3(spot.x, 0, spot.y))
+	places.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(wish) < b.distance_squared_to(wish))
+	places.push_front(wish)
+	var ahead := not lines.is_empty() and stack.takes_rest(lines)
+	var good := Vector3.INF
+	for place in places:
+		next.at = place
+		if stack.check(next).state != Stack.GOOD:
+			continue
+		if not good.is_finite():
+			good = place
+		if ahead:
+			stack.pieces.append(next)
+			var fits := stack.takes_rest(lines)
+			stack.pieces.pop_back()
+			if not fits:
+				continue
+		return
+	next.at = good if good.is_finite() else wish
 
 
 func _draw() -> void:

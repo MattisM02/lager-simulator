@@ -1,0 +1,447 @@
+extends TestCase
+## Spielgefühl: aufheben, abstellen, absteigen, einfahren, weiterspielen. Alles über echte Tasten.
+
+## Freier Platz in der Halle, weit weg von Regalen und Fahrzeugen.
+const FREE := Vector3(0, 0, -6)
+
+var _game: Game
+var _player: Player
+
+
+func test_handling_puts_a_crate_down_and_picks_it_up_again() -> void:
+	await _start()
+	for pad: bool in [false, true]:
+		await _stand(FREE)
+		_player.carry([&"aepfel"])
+		await _press(pad, KEY_F, JOY_BUTTON_LEFT_SHOULDER)
+		check(_player.carried.is_empty() and _lying().size() == 1, "Kiste steht nicht am Boden (Gamepad %s)" % pad)
+		await _seconds(1.5)
+		var crate: LooseCrate = _lying()[0]
+		check(crate.global_position.distance_to(FREE) < 1.7 and crate.global_position.y < 0.2, "liegt bei %s" % crate.global_position)
+		check(_player.find_target() == crate and _player.mark.visible, "ohne hinzusehen nicht gemeint")
+		check(_player.prompt() == "E  Äpfel nehmen", _player.prompt())
+		await _press(pad, KEY_E, JOY_BUTTON_X)
+		check(_player.carried.size() == 1 and _player.carried[0] == &"aepfel" and _lying().is_empty(), "nicht aufgehoben (Gamepad %s)" % pad)
+		_player.carry([])
+	check(_player.vehicle == null, "sitzt plötzlich im Fahrzeug")
+
+
+func test_handling_holding_puts_everything_down() -> void:
+	await _start()
+	await _stand(FREE)
+	_player.max_carried = 4
+	_player.carry([&"aepfel", &"aepfel", &"zitronen", &"zitronen"])
+	await _hold([KEY_F], 100)
+	check(_player.carried.is_empty() and _lying().size() == 4, "%d Kisten am Boden" % _lying().size())
+
+
+func test_handling_aims_generously_and_the_nearest_wins() -> void:
+	await _start()
+	await _stand(FREE)
+	var near := await _lay(FREE + Vector3(0.5, 0, -1.5))
+	var far := await _lay(FREE + Vector3(-0.2, 0, -2.6), &"zitronen")
+	# Geradeaus geschaut, am Boden vorbei.
+	check(_player.find_target() == near, "die nächste Kiste ist nicht gemeint")
+	_look_at(far.global_position + Vector3(0.25, 0, 0))
+	check(_player.find_target() == far, "angesehen und trotzdem nicht gemeint")
+	Settings.change(&"zielhilfe", 0)
+	check(_player.find_target() == null, "ohne Zielhilfe reicht ein ungenauer Blick")
+	_look_at(far.global_position)
+	check(_player.find_target() == far, "genau angesehen und nicht gemeint")
+	_player.rig.yaw = PI
+	check(_player.find_target() == null, "ohne Zielhilfe nimmt man, was hinter einem liegt")
+
+
+func test_handling_holding_collects_while_walking() -> void:
+	await _start()
+	_player.max_carried = 5
+	for pad: bool in [false, true]:
+		_player.carry([])
+		await _stand(FREE)
+		for i in 5:
+			await _lay(FREE + Vector3(-0.8 + i % 3 * 0.8, 0, -1.2 - i * 1.0))
+		if pad:
+			_pad(JOY_BUTTON_X, true)
+			await _hold([KEY_W], 110)
+			_pad(JOY_BUTTON_X, false)
+		else:
+			await _hold([KEY_E, KEY_W], 110)
+		check(_player.carried.size() == 5 and _lying().is_empty(), "nur %d von 5 (Gamepad %s)" % [_player.carried.size(), pad])
+
+
+func test_handling_full_hands_leave_the_rest() -> void:
+	await _start()
+	await _stand(FREE)
+	for i in Player.MAX_CARRIED + 1:
+		await _lay(FREE + Vector3(-0.6 + i % 3 * 0.6, 0, -1.0 - i / 3 * 0.8))
+	await _hold([KEY_E], 110)
+	check(_player.carried.size() == Player.MAX_CARRIED and _lying().size() == 1, "%d in der Hand, %d am Boden" % [_player.carried.size(), _lying().size()])
+	check(_player.find_target() == null and not _player.prompt().begins_with("E"), "bietet an, was nicht geht")
+
+
+func test_handling_aimed_goods_beat_crates_on_the_floor() -> void:
+	await _start()
+	await _stand(FREE)
+	var pallet := _pallet(FREE + Vector3(0, 0, -1.7), &"zitronen", 8)
+	await _lay(FREE + Vector3(0.3, 0, -0.8))
+	await physics_frames(3)
+	_look_at(pallet.top_place().origin)
+	check(_player.find_target() == pallet, "Kiste am Boden drängt sich vor")
+
+
+func test_handling_reaches_crates_on_top_of_goods() -> void:
+	await _start()
+	await _stand(FREE)
+	_pallet(FREE + Vector3(0.9, 0, -1.6), &"zitronen", 16)
+	await physics_frames(3)
+	var crate := await _lay(FREE + Vector3(0.7, 1.15, -1.3))
+	await _seconds(1.0)
+	check(crate.global_position.y > 1.0, "liegt nicht oben: %s" % crate.global_position)
+	check(_player.find_target() == crate, "oben auf der Ware nicht zu greifen")
+
+
+func test_handling_full_hands_only_say_so_where_it_helps() -> void:
+	await _start()
+	var jack := _vehicle("BT")
+	_put(jack, FREE, 0.0)
+	await _stand(FREE + Vector3(-1.4, 0, 0))
+	_player.rig.yaw = -PI / 2
+	_player.carry([&"aepfel"])
+	await physics_frames(3)
+	check(_player.prompt() == "put_down  Äpfel abstellen", "vor dem leeren BT: %s" % _player.prompt())
+	jack.grab(Pallet.create())
+	await physics_frames(20)
+	check(not _player.prompt().begins_with("F"), "schickt die Kiste auf den Boden statt auf die Palette: %s" % _player.prompt())
+
+
+func test_handling_loads_from_the_floor_onto_the_own_pallet() -> void:
+	await _start()
+	var jack := _vehicle("BT")
+	_put(jack, FREE, 0.0)
+	var pallet := Pallet.create()
+	jack.grab(pallet)
+	_player.enter(jack)
+	await physics_frames(5)
+	var order: Order = _game.orders[0]
+	_game.orders.assign([order])
+	order.helper = -1
+	order.lines = {&"aepfel": 2}
+	var wrong := await _lay(_player.global_position + Vector3(-1.6, 0, -0.4), &"zitronen")
+	_look_at(wrong.global_position)
+	check(_player.crate_beside() == null, "lädt auf, was niemand bestellt hat")
+	wrong.free()
+	for i in 2:
+		await _lay(_player.global_position + Vector3(-1.6, 0, -0.3 + i * 0.7))
+	_look_at(_lying()[0].global_position.lerp(_lying()[1].global_position, 0.5))
+	await _seconds(0.3)
+	check(_player.prompt().begins_with("E  Äpfel aufladen"), _player.prompt())
+	await _hold([KEY_E], 60)
+	check(pallet.crates.size() == 2 and _player.vehicle == jack, "%d Kisten auf der Palette, sitzt noch: %s" % [pallet.crates.size(), _player.vehicle == jack])
+	await _tap(KEY_E)
+	check(_player.vehicle == null, "E steigt nicht mehr ab")
+
+
+func test_handling_crates_never_block_and_never_get_lost() -> void:
+	await _start()
+	var jack := _vehicle("BT")
+	_put(jack, FREE, 0.0)
+	_player.enter(jack)
+	var crate := await _lay(FREE + Vector3(0, 0, -3.0))
+	var hits := [0]
+	jack.jolted.connect(func(_force: float) -> void: hits[0] += 1)
+	await _hold([KEY_W], 120)
+	check(jack.global_position.z < FREE.z - 4.0 and hits[0] == 0, "Kiste hält den BT auf: %s" % jack.global_position)
+	check(crate.global_position.y > 0.0 and crate.global_position.y < 0.6, "Kiste nach dem Anstoß bei %s" % crate.global_position)
+	for lost: Vector3 in [Vector3(2, -5, 0), Vector3(2, 9, 0)]:
+		crate.sleeping = false
+		crate.global_position = lost
+		await _seconds(4.0)
+		check(crate.global_position.y > 0.0 and crate.global_position.y < Player.EYE_HEIGHT, "von %s nicht zurück: %s" % [lost, crate.global_position])
+
+
+func test_handling_drops_in_front_of_a_wall_stay_inside() -> void:
+	await _start()
+	await _stand(Vector3(Hall.WEST + Player.NEAR * 0.2, 0, -4))
+	_player.rig.yaw = PI / 2
+	await physics_frames(20)
+	_player.carry([&"aepfel"])
+	await _tap(KEY_F)
+	await _seconds(1.2)
+	check(_lying()[0].global_position.x > Hall.WEST, "Kiste steckt in der Wand: %s" % _lying()[0].global_position)
+	await _tap(KEY_E)
+	check(_player.carried.size() == 1, "vor der Wand nicht mehr aufzuheben")
+
+
+func test_handling_early_press_still_counts() -> void:
+	await _start()
+	for aid: int in [1, 0]:
+		Settings.change(&"zielhilfe", aid)
+		_player.carry([])
+		await _stand(FREE)
+		var pallet := _pallet(FREE + Vector3(0, 0, -4.5), &"zitronen", 8)
+		await physics_frames(3)
+		# Ein halber Schritt fehlt noch.
+		while _player.find_target() == null:
+			_player.global_position.z -= 0.05
+			_look_at(pallet.top_place().origin)
+		_player.global_position.z += 0.4
+		_look_at(pallet.top_place().origin)
+		_send(KEY_W, true)
+		check(_player.find_target() == null, "schon in Reichweite")
+		await _tap(KEY_E)
+		await _hold([KEY_W], 14)
+		_send(KEY_W, false)
+		check((_player.carried.size() > 0) == (aid == 1), "Zielhilfe %d: %d Kisten nach zu frühem Druck" % [aid, _player.carried.size()])
+		pallet.free()
+
+
+func test_handling_gets_off_at_full_speed() -> void:
+	await _start()
+	for pad: bool in [false, true]:
+		var jack := _vehicle("BT")
+		_put(jack, FREE + Vector3(0, 0, 8), 0.0)
+		_player.enter(jack)
+		await _hold([KEY_W], 120)
+		check(jack.speed > 3.0, "nur %.1f m/s" % jack.speed)
+		await _press(pad, KEY_E, JOY_BUTTON_X)
+		await _seconds(0.7)
+		check(_player.vehicle == null and is_zero_approx(jack.speed), "steigt nicht ab, %.1f m/s (Gamepad %s)" % [jack.speed, pad])
+
+
+func test_handling_nobody_gets_locked_in() -> void:
+	await _start()
+	var jack := _vehicle("BT")
+	_put(jack, FREE, 0.0)
+	_player.enter(jack)
+	for x: float in [-1.5, -0.65, 0.65, 1.5]:
+		for z: float in [-3.4, -2.2, -1.0, 0.2, 1.4, 2.6, 3.8]:
+			if absf(x) > 1.0 or absf(z) > 2.0:
+				_pallet(FREE + Vector3(x, 0, z), &"zitronen", 20)
+	for z: float in [-1.2, 0.0, 1.2]:
+		for x: float in [-1.3, 1.3]:
+			_pallet(FREE + Vector3(x, 0, z), &"zitronen", 20)
+	await physics_frames(5)
+	await _tap(KEY_E)
+	check(_player.vehicle == null, "eingesperrt")
+	await physics_frames(3)
+	check(_player._is_free(_player.global_position + Vector3.UP * 0.02), "steht in der Ware: %s" % _player.global_position)
+
+
+func test_handling_docking_help_finds_the_pallet() -> void:
+	await _start()
+	for title: String in ["BT", "Gabelstapler"]:
+		var vehicle := _vehicle(title)
+		var way := signf(vehicle.load_z)
+		var pallet := _pallet(FREE, &"zitronen", 4)
+		for aid: int in [1, 0]:
+			Settings.change(&"einfahren", aid)
+			await _approach(vehicle, 0.35, 0.0)
+			check((vehicle.pallet_in_reach() == pallet) == (aid == 1), "%s, Hilfe %d: %s neben der Palette" % [title, aid, vehicle.to_local(pallet.global_position)])
+		Settings.change(&"einfahren", 1)
+		for case: Vector2 in [Vector2(-0.3, 6.0), Vector2(0.3, 6.0), Vector2(0.3, -4.0)]:
+			await _approach(vehicle, case.x, case.y)
+			check(vehicle.pallet_in_reach() == pallet, "%s verfehlt sie von %s: %s" % [title, case, vehicle.to_local(pallet.global_position)])
+		# Wer selbst lenkt, lenkt.
+		check(Docking.steer(vehicle, -way, 0.4) == 0.4, "übersteuert den Fahrer")
+		check(Docking.steer(vehicle, way, 0.0) == 0.0, "lenkt beim Wegfahren")
+		vehicle.grab(Pallet.create(&"aepfel", 2))
+		check(Docking.steer(vehicle, -way, 0.0) == 0.0, "lenkt mit Last")
+		_player.leave()
+		pallet.free()
+		_put(vehicle, Vector3(18, 0, 6), 0.0)
+
+
+func test_handling_continues_where_you_stopped() -> void:
+	await _start()
+	await _stand(FREE)
+	await _lay(FREE + Vector3(3, 0, 0), &"zitronen")
+	await _seconds(1.0)
+	_player.rig.yaw = 1.2
+	_player.rig.pitch = -0.3
+	var saved := _game.to_save()
+	await _restart(saved)
+	check(_player.global_position.distance_to(FREE) < 0.1 and is_equal_approx(_player.rig.yaw, 1.2) and is_equal_approx(_player.rig.pitch, -0.3),
+			"steht bei %s, Blick %.2f %.2f" % [_player.global_position, _player.rig.yaw, _player.rig.pitch])
+	check(_lying().size() == 1 and _lying()[0].good == &"zitronen", "Kiste am Boden vergessen")
+	check(_lying()[0].global_position.distance_to(FREE + Vector3(3, 0, 0)) < 0.5, "Kiste liegt bei %s" % _lying()[0].global_position)
+	var lift := _vehicle("Gabelstapler")
+	_player.enter(lift)
+	saved = _game.to_save()
+	await _restart(saved)
+	check(_player.vehicle == _vehicle("Gabelstapler"), "sitzt nicht mehr im Stapler")
+	# Ältere Spielstände kennen beides nicht.
+	saved.erase("player")
+	saved.erase("lying")
+	await _restart(saved)
+	check(_player.vehicle == null and _lying().is_empty(), "alter Spielstand lädt nicht richtig")
+
+
+func test_handling_never_continues_inside_goods() -> void:
+	await _start()
+	await _stand(FREE)
+	var saved := _game.to_save()
+	var crates := []
+	crates.resize(Pallet.MAX_CRATES)
+	crates.fill(&"aepfel")
+	saved.pallets.append([Transform3D(Basis.IDENTITY, FREE), crates, false])
+	await _restart(saved)
+	check(_player._is_free(_player.global_position + Vector3.UP * 0.02), "steckt in der Palette: %s" % _player.global_position)
+
+
+func test_handling_keys_can_be_tapped_instead_of_held() -> void:
+	await _start()
+	Settings.change(&"tasten", 1)
+	await _stand(FREE)
+	_send(KEY_W, true)
+	await _tap(KEY_SHIFT)
+	await physics_frames(20)
+	check(_player.sprinting, "Antippen rennt nicht")
+	await _tap(KEY_SHIFT)
+	await physics_frames(5)
+	check(not _player.sprinting, "zweites Antippen hält nicht an")
+	await _tap(KEY_SHIFT)
+	_send(KEY_W, false)
+	await physics_frames(5)
+	await _hold([KEY_W], 5)
+	check(not _player.sprinting, "rennt nach dem Stehenbleiben von selbst weiter")
+	_player.max_carried = 4
+	await _stand(FREE)
+	for i in 3:
+		await _lay(FREE + Vector3(-0.6 + i * 0.6, 0, -1.2))
+	await _tap(KEY_E)
+	await _seconds(1.6)
+	check(_player.carried.size() == 3 and not _player._latched, "%d von 3 nach einem Antippen" % _player.carried.size())
+
+
+func test_handling_calm_picture_keeps_the_view() -> void:
+	await _start()
+	Settings.change(&"bewegung", 0)
+	var bike := _vehicle("Fahrrad")
+	_put(bike, FREE + Vector3(0, 0, 8), 0.0)
+	_player.enter(bike)
+	await _hold([KEY_W], 120)
+	await get_tree().process_frame
+	check(bike.speed > 3.0 and is_equal_approx(_player.rig.camera.fov, float(Settings.value(&"sichtfeld"))), "Sichtfeld %.1f" % _player.rig.camera.fov)
+
+
+func _start() -> void:
+	_game = add_scene("res://scenes/main.tscn")
+	_player = _game.get_node("Player")
+	await physics_frames(10)
+	_game._order_timer = 1000.0
+	_player.crew = null
+
+
+func _restart(saved: Dictionary) -> void:
+	_game.free()
+	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_game._saved = saved
+	add_child(_game)
+	_player = _game.get_node("Player")
+	await physics_frames(10)
+
+
+func _stand(at: Vector3) -> void:
+	for crate in _lying():
+		crate.free()
+	_player.global_position = at
+	_player.velocity = Vector3.ZERO
+	_player.rig.yaw = 0.0
+	_player.rig.pitch = 0.0
+	_player.reset_physics_interpolation()
+	await physics_frames(2)
+
+
+func _lay(at: Vector3, good := &"aepfel") -> LooseCrate:
+	var crate := LooseCrate.drop(_game, good, Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.01))
+	await physics_frames(2)
+	return crate
+
+
+func _lying() -> Array:
+	return get_tree().get_nodes_in_group("lying").filter(func(node: Node) -> bool: return is_ancestor_of(node))
+
+
+func _pallet(at: Vector3, good: StringName, count: int) -> Pallet:
+	var crates := []
+	crates.resize(count)
+	crates.fill(good)
+	return _game._add_pallet(crates, Transform3D(Basis.IDENTITY, at))
+
+
+func _vehicle(title: String) -> Vehicle:
+	return get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return is_ancestor_of(v) and v.title == title)[0]
+
+
+func _put(vehicle: Vehicle, at: Vector3, yaw: float) -> void:
+	vehicle.global_transform = Transform3D(Basis(Vector3.UP, yaw), at)
+	vehicle.speed = 0.0
+	vehicle.steer = 0.0
+	vehicle.reset_physics_interpolation()
+
+
+## Fährt mit der Gabel voran auf die Palette bei FREE zu, um side versetzt und um tilt Grad schräg, nur mit Gas und Bremse.
+func _approach(vehicle: Vehicle, side: float, tilt: float) -> void:
+	var way := signf(vehicle.load_z)
+	_put(vehicle, FREE + Vector3(side, 0, -way * (absf(vehicle.load_z) + 2.4)), deg_to_rad(tilt))
+	if _player.vehicle != vehicle:
+		_player.enter(vehicle)
+	await physics_frames(3)
+	var gas := KEY_S if way > 0.0 else KEY_W
+	_send(gas, true)
+	for i in 400:
+		await physics_frames(1)
+		if (vehicle.to_local(FREE).z - vehicle.load_z) * way < 0.12:
+			break
+	_send(gas, false)
+	await _hold([KEY_SPACE], 30)
+
+
+func _look_at(at: Vector3) -> void:
+	var eye := _player.global_position + Vector3.UP * (_player.vehicle.eye_height if _player.vehicle else Player.EYE_HEIGHT)
+	var way := at - eye
+	_player.rig.yaw = wrapf(atan2(-way.x, -way.z) - (_player.vehicle.global_rotation.y if _player.vehicle else 0.0), -PI, PI)
+	_player.rig.pitch = atan2(way.y, Vector2(way.x, way.z).length())
+
+
+func _press(pad: bool, key: Key, button: JoyButton) -> void:
+	if not pad:
+		await _tap(key)
+		return
+	_pad(button, true)
+	await physics_frames(2)
+	_pad(button, false)
+	await physics_frames(2)
+
+
+func _tap(key: Key) -> void:
+	await _hold([key], 2)
+	await physics_frames(2)
+
+
+func _hold(keys: Array, frames: int) -> void:
+	for key: Key in keys:
+		_send(key, true)
+	await physics_frames(frames)
+	for key: Key in keys:
+		_send(key, false)
+
+
+func _seconds(time: float) -> void:
+	await physics_frames(roundi(time * 60))
+
+
+func _send(key: Key, pressed: bool) -> void:
+	var event := InputEventKey.new()
+	event.physical_keycode = key
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _pad(button: JoyButton, pressed: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()

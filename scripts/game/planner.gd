@@ -243,7 +243,7 @@ func _process(delta: float) -> void:
 	var rig := _game.player.rig
 	rig.pan(Input.get_vector("move_left", "move_right", "move_forward", "move_back"), delta, _game.plan_area())
 	if not Pad.active:
-		rig.plan_yaw += Input.get_axis("rotate_right", "interact") * 1.8 * delta
+		rig.plan_yaw += Input.get_axis("rotate_right", "rotate_left") * 1.8 * delta
 	var was_visible := _ghost.visible
 	_ghost.visible = ITEMS.has(tool)
 	if _ghost.visible:
@@ -493,7 +493,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			_game.crew.cheer(_helper)
 			get_viewport().set_input_as_handled()
 		elif _held:
-			if event.is_action_pressed("fork_up"):
+			if event.is_action_pressed("turn_object"):
 				_yaw = wrapf(_yaw + PI / 2, -PI, PI)
 			elif event is InputEventMouseButton and event.is_pressed() and event.button_index == MOUSE_BUTTON_RIGHT:
 				_let_go()
@@ -501,7 +501,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			grab(_hovered, mouse_on_floor(2.0))
 			get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("fork_up"):
+	if event.is_action_pressed("turn_object"):
 		_yaw = wrapf(_yaw + PI / 2, -PI, PI)
 	elif event is InputEventMouseButton and event.is_pressed():
 		if event.button_index == MOUSE_BUTTON_LEFT:

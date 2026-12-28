@@ -174,6 +174,7 @@ var arrived := false
 
 
 func _ready() -> void:
+	add_to_group("game")
 	rng.randomize()
 	get_window().size_changed.connect(_fit_lines)
 	Site.light(($WorldEnvironment as WorldEnvironment).environment, $Sun, $EveningSun)
@@ -226,6 +227,7 @@ func _ready() -> void:
 	player.series_learned.connect(func() -> void: progress.learned[&"folge"] = 0.0)
 	player.crate_hint = crate_hint
 	player.spare_hint = is_spare
+	player.good_hint = good_hint
 	player.drop_hint = drop_hint
 	player.desk_hint = call_hint
 	player.desk_used.connect(call_customer)
@@ -1771,16 +1773,32 @@ func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
 			text = "nicht bestellt"
 		elif over:
 			text = "zu viel"
-		return {"text": text, "tone": (-1 if puts else 1) if over else int(puts), "back": not puts, "count": count}
+		return {"text": text, "tone": (-1 if puts else 1) if over else int(puts), "back": not puts, "count": count, "lines": order.lines if order.is_stacked() else {}}
 	if puts:
 		# Was der Auftrag noch braucht, gehört auf den BT und nicht zurück auf den Vorrat.
 		if wanted > 0 and work.get("have", {}).get(good, 0) <= wanted:
 			return {"text": pallet.describe(), "tone": -1, "back": false}
 		# Fremde Ware auf einer Vorratspalette wäre ein Durcheinander.
 		return {"text": pallet.describe(), "tone": 0 if pallet.crates.is_empty() or good in pallet.crates else -1, "back": false}
+	var hint := _fetch_hint(work, good)
+	if hint.has("left"):
+		hint["count"] = player.grip(pallet, false, hint.left)
+	return hint
+
+
+## Dasselbe für eine Kiste, die irgendwo am Boden liegt.
+func good_hint(good: StringName) -> Dictionary:
+	var work := Guide.own_work(self)
+	if work.is_empty():
+		work = Guide.first_grip(self)
+	return _fetch_hint(work, good) if work else {"text": "", "tone": 0, "back": false}
+
+
+func _fetch_hint(work: Dictionary, good: StringName) -> Dictionary:
+	var wanted: int = (work.order as Order).lines.get(good, 0)
 	var missing: int = wanted - work.have.get(good, 0)
 	if missing > 0:
-		return {"text": "noch %d" % missing, "tone": 1, "back": false, "left": missing, "count": player.grip(pallet, false, missing)}
+		return {"text": "noch %d" % missing, "tone": 1, "back": false, "left": missing}
 	for other in orders:
 		# Mit leerer Palette ist noch alles offen.
 		if work.has("fresh") and other.helper < 0 and other.lines.has(good):
@@ -1853,6 +1871,11 @@ func _rise_text(text: String, at: Vector3, size: float, color: Color, rise := 1.
 	return label
 
 
+## Was am Boden liegt: Regalware in Haufen oder einzelne Kisten.
+func _lying(heaps: bool) -> Array:
+	return get_tree().get_nodes_in_group("lying").filter(func(node: Node) -> bool: return node is Fallen == heaps)
+
+
 func to_save() -> Dictionary:
 	var pallets := []
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
@@ -1885,8 +1908,11 @@ func to_save() -> Dictionary:
 		"version": SAVE_VERSION, "pack": Repack.NOW, "time": Time.get_unix_time_from_system(), "money": money,
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
-		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "hurt": player.hurt.duplicate(), "scraps": player.scraps.duplicate(),
-		"fallen": get_tree().get_nodes_in_group("lying").filter(func(node: Node) -> bool: return node is Fallen).map(func(heap: Fallen) -> Array: return [heap.good, heap.count, heap.hurt, heap.position, heap.broken]), "guide": guide_on,
+		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "hurt": player.hurt.duplicate(), "scraps": player.scraps.duplicate(), "guide": guide_on,
+		"lying": _lying(false).map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good]),
+		"fallen": _lying(true).map(func(heap: Fallen) -> Array: return [heap.good, heap.count, heap.hurt, heap.position, heap.broken, heap.neat]),
+		# Wo man steht oder sitzt und wohin man blickt.
+		"player": [player.global_position, player.rig.yaw, player.rig.pitch, get_tree().get_nodes_in_group("vehicles").find(player.vehicle)],
 		"demand": demand, "demand_left": demand_left, "call_left": call_left,
 	}
 
@@ -1926,10 +1952,14 @@ func from_save(data: Dictionary) -> void:
 		# Ältere Spielstände kennen die Prämie noch nicht.
 		_add_pallet(entry[1], entry[0]).fresh = entry.size() > 2 and entry[2]
 	for entry: Array in data.get("fallen", []):
-		Fallen.drop(self, entry[0], entry[1], entry[2], entry[3], [], entry[4])
+		Fallen.drop(self, entry[0], entry[1], entry[2], entry[3], [], entry[4], entry[5])
+	for entry: Array in data.get("lying", []):
+		LooseCrate.drop(self, entry[1], entry[0])
+	var seats: Array[Vehicle] = []
 	for entry: Array in data.vehicles:
 		var kinds := {"BT": PalletJack, "Großer BT": LongJack, "Gabelstapler": Forklift, "Fahrrad": Bicycle}
 		if not kinds.has(entry[0]):
+			seats.append(null)
 			continue
 		var built: Vehicle = kinds[entry[0]].new()
 		built.worn = entry[5] if entry.size() > 5 else -1
@@ -1942,6 +1972,7 @@ func from_save(data: Dictionary) -> void:
 			held.fill(crates[0])
 			held.fresh = crates[1]
 			vehicle.grab(held)
+		seats.append(vehicle)
 	# Ältere Spielstände kennen die Ladung noch nicht: Dort sind die Lkw leer.
 	var trucks: Array = data.get("trucks", [])
 	for lane in mini(trucks.size(), Hall.outbound_gates().size()):
@@ -1958,6 +1989,10 @@ func from_save(data: Dictionary) -> void:
 	player.hurt = data.get("hurt", {})
 	player.scraps.assign(data.get("scraps", []))
 	player._show_carried()
+	# Ältere Spielstände beginnen am Tor.
+	if data.has("player"):
+		var seat: int = data.player[3]
+		player.resume(data.player[0], data.player[1], data.player[2], seats[seat] if seat >= 0 and seat < seats.size() else null)
 
 
 func _fill_store(store: Store, slots: Array) -> void:

@@ -101,6 +101,32 @@ func _pause() -> void:
 		_hud._pause.call("_turn", 1)
 		await _wait(0.3)
 		await _shot("f_einstellungen")
+	if "controls" in _hud._pause:
+		var page: ControlsPage = _hud._pause.controls
+		_hud._pause.call("_turn", 2)
+		await _wait(0.3)
+		await _shot("h_steuerung_tastatur")
+		page.wait_for(&"fork_up")
+		await _wait(0.2)
+		await _shot("h_steuerung_wartet")
+		page._put(KEY_V)
+		await _wait(0.2)
+		await _shot("h_steuerung_getauscht")
+		page.wait_for(&"interact")
+		page._put(-MOUSE_BUTTON_LEFT)
+		page.wait_for(&"jump")
+		page._put(-MOUSE_BUTTON_XBUTTON1)
+		# So etwas kommt nur aus einer alten Datei oder von einer neuen Aktion.
+		Keymap._changed[Keymap.BOARD][&"toggle_sound"] = KEY_H
+		page._say("")
+		page._fresh.clear()
+		page.refresh()
+		await _wait(0.2)
+		await _shot("h_steuerung_doppelt")
+		Keymap.reset_all()
+		page.show_device(Keymap.PAD)
+		await _wait(0.3)
+		await _shot("h_steuerung_gamepad")
 	_hud._pause.close()
 
 

@@ -2,7 +2,8 @@ extends SceneTree
 ## Spielt den ersten Auftrag eines neuen Lagers ganz durch und richtet sich dabei nur nach den Anzeigen: Es läuft und fährt dorthin,
 ## wohin der Wegweiser zeigt, und drückt die Taste, die im Bild steht. Kommt es nicht an, stimmt ein Hinweis nicht.
 ## Alles geht über Eingabeereignisse, nur der Mausblick der Tastatur ruft Player.look auf, damit die Maus frei bleibt.
-##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad]
+##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad] [ohne] [fest] [regal]
+## „ohne“ schaltet die Bedienhilfen ab, „fest“ nimmt immer denselben Auftrag, damit sich Zeiten vergleichen lassen.
 ## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge, regal beginnt mit Regalware.
 ## Mit --headless ohne Bilder, nur das Protokoll. Endet mit 0, wenn der Auftrag verladen ist.
 
@@ -55,6 +56,9 @@ func _run() -> void:
 			_seed = int(arg.get_slice("=", 1))
 	_folder = args[0]
 	_pad = "pad" in args
+	if "ohne" in args:
+		Settings.change(&"zielhilfe", 0)
+		Settings.change(&"einfahren", 0)
 	DirAccess.make_dir_recursive_absolute(_folder)
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_player = _game.get_node("Player")
@@ -67,6 +71,10 @@ func _run() -> void:
 		for i in 2:
 			_game._new_order()
 	_hud = _game.get_node("Hud")
+	if "fest" in args:
+		_game.orders.resize(1)
+		_game.orders[0].lines = {&"aepfel": 2, &"zitronen": 2}
+		_game.orders[0].lane = 1
 	# Ohne Personal kennt noch niemand die Wege zu Fuß.
 	_game.crew._grid.scan(_game.hall.floor_rect())
 	if "regal" in args:
@@ -237,21 +245,9 @@ func _stack(step: Dictionary) -> void:
 		_tries += 1
 
 
-## Wohin der nächste Griff dieser Ware gehört, wenn man den ganzen Auftrag vorausdenkt.
+## Wohin der nächste Griff gehört: in die tiefste Lücke, die ihn gut trägt.
 func _next_place(pallet: Pallet, good: StringName) -> Stack.Piece:
-	var order: Order = Guide.own_work(_game).get("order")
-	if order and order.lines.has(good):
-		for piece in Stack.pack(order.lines).pieces:
-			var there := pallet.stack != null and pallet.stack.pieces.any(func(other: Stack.Piece) -> bool: return other.at.distance_to(piece.at) < 0.08)
-			var under := pallet.stack.rest_height(piece.rect()) if pallet.stack else 0.0
-			if piece.good == good and not there and absf(under - piece.at.y) < 0.04:
-				return piece
-	# Es steht anders da als gedacht: der beste freie Platz.
-	var plan := Stack.new()
-	for piece in pallet.stack.pieces if pallet.stack else []:
-		plan.pieces.append(Stack.Piece.from_data(piece.to_data()))
-	plan.weigh()
-	return plan.place(good, mini(_player.carried.count(good), Stack.grip(good)))
+	return (pallet.stack.copy() if pallet.stack else Stack.new()).place(good, mini(_player.carried.count(good), Stack.grip(good)))
 
 
 ## Sucht mit dem Blick, bis die Vorschau dort läge, wie man es mit der Maus täte. INF, wenn der Platz verdeckt ist.
