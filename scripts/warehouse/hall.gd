@@ -31,6 +31,8 @@ const DOCK_WIDTH := 3.0
 const INBOUND_AREA := Rect2(-21.0, -17.2, 12.0, 6.0)
 ## Notausgänge: z in der West- und Ostwand, x in der Südwand. Innen und außen dieselbe Stelle.
 const SIDE_EXITS: Array[float] = [-8.6, -4.0]
+## Schwarze Bretter an beiden Längswänden.
+const NOTICES: Array[float] = [22.6, 33.2, 44.0, 53.0]
 const SOUTH_EXITS: Array[float] = [-12.5, 10.0]
 const FLOOR_INK := Color(0.05, 0.05, 0.06)
 const EMPTY_STACK := Vector3(6.5, 0, -9.0)
@@ -480,6 +482,10 @@ func _build_wall_fittings() -> void:
 			for spot in [[0.162, 1.52, 0.2], [0.014, 2.14, 0.17]]:
 				low.box(white, Vector3(0.006, spot[2], spot[2] * 0.32), at.call(spot[0], spot[1], z + 1.3))
 				low.box(white, Vector3(0.006, spot[2] * 0.32, spot[2]), at.call(spot[0], spot[1], z + 1.3))
+		_ram_guard(low, side)
+		for z: float in NOTICES:
+			if z < south - 1.5:
+				_notice_board(low, side, z)
 		# Schaltschrank in der Nordecke
 		low.box(gray, Vector3(0.28, 1.9, 0.9), at.call(0.14, 1.0, NORTH + 1.4), Vector3.ZERO, 0.02)
 		low.box(dark, Vector3(0.006, 1.8, 0.01), at.call(0.283, 1.0, NORTH + 1.4))
@@ -491,6 +497,52 @@ func _build_wall_fittings() -> void:
 		_inner_door(low, Vector3(x, 0, south - 0.02), 180.0)
 	_indoor(low.instance(_content, "FittingsLow")).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_fade(_indoor(high.instance(_content, "FittingsHigh")))
+
+
+## Gelbes Rohr auf Pfosten am Fuß der Längswand, mit Lücke an der Tür.
+func _ram_guard(geo: Geo, side: float) -> void:
+	var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
+	var black := Geo.paint(Color(0.05, 0.05, 0.055))
+	var door := SIDE_EXITS[0 if side < 0 else 1]
+	for part: Vector2 in [Vector2(NORTH + 2.2, door - 1.0), Vector2(door + 1.0, south - 0.4)]:
+		var x := side * (EAST - 0.13)
+		for y: float in [0.24, 0.48]:
+			geo.rod(yellow, 0.045, Vector3(x, y, part.x), Vector3(x, y, part.y), 10)
+		var count := maxi(roundi((part.y - part.x) / 2.4), 1)
+		for i in count + 1:
+			var z := lerpf(part.x + 0.06, part.y - 0.06, float(i) / count)
+			geo.box(yellow, Vector3(0.1, 0.62, 0.12), Vector3(side * (EAST - 0.07), 0.31, z), Vector3.ZERO, 0.015)
+			geo.box(black, Vector3(0.104, 0.1, 0.124), Vector3(side * (EAST - 0.07), 0.36, z), Vector3.ZERO, 0.015)
+			geo.box(black, Vector3(0.2, 0.015, 0.2), Vector3(side * (EAST - 0.1), 0.008, z))
+
+
+## Schwarzes Brett: Rahmen, Kork und angepinnte Zettel, jedes Brett anders belegt.
+func _notice_board(geo: Geo, side: float, z: float) -> void:
+	var frame := Geo.material(Color(0.6, 0.62, 0.64), 0.4, 0.7)
+	var cork := Geo.material(Color(0.42, 0.27, 0.14), 0.95)
+	var paper := Geo.material(Color(0.93, 0.93, 0.9), 0.8)
+	var ink := Geo.material(Color(0.25, 0.26, 0.3), 0.8)
+	var heads: Array[Color] = [Site.color("wall"), Color(0.75, 0.04, 0.03), Color(0.02, 0.45, 0.22), Color(1.0, 0.72, 0.03)]
+	# u läuft an der Wand entlang, depth von ihr weg
+	var at := func(depth: float, y: float, u: float) -> Vector3: return Vector3(side * (EAST - depth), 1.78 + y, z + u)
+	geo.box(frame, Vector3(0.05, 1.0, 1.7), at.call(0.025, 0, 0), Vector3.ZERO, 0.01)
+	geo.box(cork, Vector3(0.012, 0.92, 1.62), at.call(0.048, 0, 0))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = roundi(z * 10.0 + side)
+	for i in 8:
+		if rng.randf() < 0.15:
+			continue
+		var y := 0.23 if i < 4 else -0.23
+		var u := -0.6 + (i % 4) * 0.4
+		var tall := rng.randf_range(0.3, 0.38)
+		var tilt := Vector3(rng.randf_range(-3.0, 3.0), 0, 0)
+		var head := Geo.paint(heads[rng.randi_range(0, heads.size() - 1)])
+		geo.box(paper, Vector3(0.004, tall, 0.27), at.call(0.056, y, u), tilt)
+		geo.box(head, Vector3(0.004, 0.06, 0.23), at.call(0.058, y + tall / 2 - 0.05, u), tilt)
+		for line in 5:
+			var width := rng.randf_range(0.1, 0.22)
+			geo.box(ink, Vector3(0.004, 0.009, width), at.call(0.058, y + tall / 2 - 0.12 - line * 0.036, u), tilt)
+		geo.sphere(Geo.paint(Color(0.75, 0.04, 0.03)), 0.011, at.call(0.062, y + tall / 2 - 0.012, u))
 
 
 ## Außenseite der Längswände und der Südwand: Kiesstreifen, Fassadenfugen, Notausgänge,

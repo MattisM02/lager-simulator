@@ -1108,6 +1108,25 @@ func test_hud_waypoint_covers_nothing() -> void:
 	check(met > 20, "Zettel kaum im Bild: %d" % met)
 
 
+func test_hall_ram_guard_leaves_the_doors_free() -> void:
+	await _start()
+	var fittings: MeshInstance3D = _game.hall.find_child("FittingsLow", true, false)
+	var guard := Geo.paint(Color(1.0, 0.72, 0.03))
+	# Die Streifen auf dem Boden vor der Tür haben dieselbe Farbe.
+	var seen := 0
+	for surface in fittings.mesh.get_surface_count():
+		if fittings.mesh.surface_get_material(surface) != guard:
+			continue
+		for spot: Vector3 in fittings.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+			if spot.y > 0.7 or spot.y < 0.02 or absf(spot.x) < Hall.EAST - 0.3:
+				continue
+			seen += 1
+			check(absf(spot.x) < Hall.EAST and spot.z < _game.hall.south, "Rammschutz steckt in der Wand: %s" % spot)
+			var door: float = Hall.SIDE_EXITS[0 if spot.x < 0 else 1]
+			check(absf(spot.z - door) > 0.9, "Rammschutz versperrt die Tür: %s" % spot)
+	check(seen > 100, "Kein Rammschutz gefunden")
+
+
 func test_hall_floor_mirrors_no_sun_through_the_roof() -> void:
 	await _start()
 	var sun: Light3D = _game.get_node("Sun")

@@ -58,7 +58,7 @@ void fragment() {
 	float gap = max(joint(world.x + 3.0), joint(world.z));
 	vec3 color = tint * mix(1.0, scratches, 0.55);
 	color *= mix(0.72, 1.18, spots) * mix(0.7, 1.22, clouds);
-	float skid = max(skids(world.xz, 5.3, 1.0), skids(world.xz + 2.1, 7.1, 20.0)) * mix(0.45, 1.0, smoothstep(0.2, 0.5, spots)) * mix(1.0, 0.4, polish);
+	float skid = max(skids(world.xz, 5.3, 1.0), skids(world.xz + 2.1, 7.1, 20.0)) * mix(0.45, 1.0, smoothstep(0.2, 0.5, spots)) * mix(1.0, 0.25, polish);
 	rubber = max(rubber, skid * 0.62);
 	color *= 1.0 - rubber;
 	// An den Wänden kommt keine Kehrmaschine hin.
@@ -72,9 +72,9 @@ void fragment() {
 	ALBEDO = color * (1.0 - 0.65 * gap);
 	float grain = texture(detail_arm, uv).g;
 	ROUGHNESS = clamp(0.155 + grain * 0.17 + (spots - 0.45) * 0.34 + rubber * 0.4 + gap * 0.4 - shine, 0.09, 0.8);
-	ROUGHNESS = mix(ROUGHNESS, 0.13 + grain * 0.1 + (spots - 0.45) * 0.08 + rubber * 0.3 + gap * 0.4, polish);
-	ALBEDO *= mix(1.0, 0.8, polish);
-	SPECULAR = mix(0.42, 0.6, polish);
+	ROUGHNESS = mix(ROUGHNESS, 0.05 + grain * 0.07 + (spots - 0.45) * 0.08 + rubber * 0.3 + gap * 0.4, polish);
+	ALBEDO *= mix(1.0, 0.68, polish);
+	SPECULAR = mix(0.42, 0.8, polish);
 	NORMAL_MAP = texture(detail_nor, uv).rgb;
-	NORMAL_MAP_DEPTH = 0.26;
+	NORMAL_MAP_DEPTH = mix(0.26, 0.1, polish);
 }
