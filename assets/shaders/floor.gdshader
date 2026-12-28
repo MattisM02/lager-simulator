@@ -16,6 +16,11 @@ uniform vec3 inbound_color : source_color = vec3(0.17, 0.33, 0.52);
 uniform vec3 outbound_color : source_color = vec3(0.56, 0.27, 0.16);
 uniform vec3 lane_color : source_color = vec3(0.24, 0.26, 0.29);
 uniform vec3 tint : source_color = vec3(0.5, 0.49, 0.47);
+/** Wie weit die Beschichtung abgefahren ist: 0 = neu, 1 = in den Fahrspuren bis auf den Beton. */
+uniform float coat_wear : hint_range(0.0, 1.0) = 0.6;
+/** Anteil der Felder mit Reifenspur und wie dunkel die kräftigste ist. */
+uniform float skid_share : hint_range(0.0, 1.0) = 0.42;
+uniform float skid_strength : hint_range(0.0, 1.0) = 0.42;
 
 varying vec3 world;
 
@@ -40,22 +45,25 @@ float seam(float at) {
 	return 1.0 - smoothstep(0.0, 0.3, abs(fract(at / 6.0 + 0.5) - 0.5) * 6.0);
 }
 
-/** Schwarze Bögen, wo Stapler auf der Stelle eindrehen: je Feld ein Stück Kreis, zwei Räder breit. */
-float skids(vec2 spot, float side, float salt) {
+/** Schwarze Bögen, wo Stapler eindrehen: je Feld höchstens einer, zwei Räder breit, mal kräftig, mal fast weg. */
+float skids(vec2 spot, float side) {
 	vec2 cell = floor(spot / side);
+	float dice = plate(cell + 1.0);
+	if (plate(cell + 4.0) > skid_share) {
+		return 0.0;
+	}
 	vec2 inside = (fract(spot / side) - 0.5) * side;
-	float dice = plate(cell + salt);
-	float turn = dice * 6.2832;
-	float bend = mix(1.4, 3.4, plate(cell + salt + 7.0));
-	float away = length(inside - vec2(cos(turn), sin(turn)) * bend * 0.8);
-	float soft = max(fwidth(away), 0.02);
+	float bend = mix(2.2, 6.5, plate(cell + 8.0));
+	vec2 out_way = vec2(cos(dice * 6.2832), sin(dice * 6.2832));
+	vec2 from = inside - out_way * (bend - 0.4);
+	float away = length(from);
+	float soft = max(fwidth(inside.x) + fwidth(inside.y), 0.03);
 	float near = abs(abs(away - bend) - 0.42);
-	float wheel = (1.0 - smoothstep(0.05, 0.05 + soft, near)) * min(1.0, 0.1 / soft);
-	// Nur ein Viertelkreis: So weit dreht ein Stapler beim Einbiegen, dann fährt er geradeaus weiter.
-	vec2 from = inside - vec2(cos(turn), sin(turn)) * bend * 0.8;
-	float along = dot(normalize(from + vec2(0.0001)), vec2(-cos(turn), -sin(turn)));
-	wheel *= smoothstep(0.62, 0.95, along);
-	return wheel * smoothstep(side * 0.48, side * 0.2, length(inside)) * step(plate(cell + salt + 3.0), 0.5);
+	float wheel = (1.0 - smoothstep(0.04, 0.06 + soft, near)) * min(1.0, 0.1 / soft);
+	// Das kurveninnere Rad radiert schwächer.
+	wheel *= away > bend ? 1.0 : 0.45;
+	wheel *= smoothstep(side * 0.5, side * 0.12, length(inside));
+	return wheel * mix(0.35, 1.0, fract(dice * 7.0));
 }
 
 /** 1 innerhalb der Fläche, am Rand so weich wie ein Bildpunkt. */
@@ -76,19 +84,20 @@ void fragment() {
 	float rubber = smoothstep(0.42, 0.62, tracks) * lane * 0.22;
 	float gap = max(joint(world.x + 3.0), joint(world.z));
 	// Die Beschichtung ist dort ab, wo viele Räder rollen und wo der Beton ohnehin fleckig ist.
-	float wear = smoothstep(0.5, 0.8, spots * 0.65 + clouds * 0.2 + min(scratches, 2.0) * 0.12);
-	float ruts = 1.0 - smoothstep(0.12, 0.5, abs(abs(world.x) - 1.25));
-	float to_lane = field(vec4(0.0, 0.0, lane_half, 500.0)) * (1.0 - 0.75 * wear) * (1.0 - 0.3 * ruts);
+	// Weicher Übergang: Lack reibt sich dünn, er blättert nicht in Flocken ab.
+	float wear = coat_wear * smoothstep(0.38, 0.95, spots * 0.5 + clouds * 0.4 + min(scratches, 2.0) * 0.12);
+	float ruts = 1.0 - smoothstep(0.12, 0.55, abs(abs(world.x) - 1.25));
+	float to_lane = field(vec4(0.0, 0.0, lane_half, 500.0)) * (1.0 - wear * mix(0.55, 1.0, ruts)) * (1.0 - 0.3 * coat_wear * ruts);
 	float to_in = field(inbound) * (1.0 - 0.8 * wear);
 	float to_out = max(field(outbound[0]), max(field(outbound[1]), field(outbound[2]))) * (1.0 - 0.8 * wear);
 	float coat = max(to_lane, max(to_in, to_out));
 	vec3 base = mix(mix(mix(tint, lane_color, to_lane * 0.85), inbound_color, to_in * 0.85), outbound_color, to_out * 0.85);
 	vec3 color = base * mix(1.0, scratches, mix(0.55, 0.3, coat));
 	color *= mix(0.72, 1.18, spots) * mix(0.7, 1.22, clouds);
-	float skid = max(skids(world.xz, 5.3, 1.0), skids(world.xz + 2.1, 7.1, 20.0)) * mix(0.45, 1.0, smoothstep(0.2, 0.5, spots)) * mix(1.0, 0.25, polish);
+	float skid = skids(world.xz + 2.1, 7.3) * mix(0.45, 1.0, smoothstep(0.2, 0.5, spots)) * mix(1.0, 0.25, polish);
 	// Auf dem Fahrweg dreht niemand auf der Stelle.
 	skid *= 1.0 - 0.85 * field(vec4(0.0, 0.0, lane_half, 500.0));
-	rubber = max(rubber, skid * 0.45);
+	rubber = max(rubber, skid * skid_strength);
 	color *= 1.0 - rubber;
 	// An den Wänden kommt keine Kehrmaschine hin.
 	float wall = min(24.0 - abs(world.x), world.z + 18.0);
