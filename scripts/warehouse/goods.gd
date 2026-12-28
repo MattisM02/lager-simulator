@@ -1,11 +1,13 @@
 class_name Goods
 ## Warenkatalog. Preise gelten pro Kiste.
+## "store" sagt, wo die Ware lagert, und damit auch, welche Art Auftrag sie braucht: &"boden" für Obst in
+## Bodenreihen, &"regal" für Regalware. Ein Auftrag hat immer nur eine Art. Umstellen heißt: dieses Wort ändern.
 
 const CATALOG := {
-	&"aepfel": {"name": "Äpfel", "color": Color(0.5, 0.018, 0.025), "ripe": Color(0.66, 0.13, 0.04), "mark": Color(0.8, 0.0, 0.13), "buy": 6, "sell": 14},
-	&"gurken": {"name": "Gurken", "color": Color(0.1, 0.27, 0.06), "ripe": Color(0.3, 0.45, 0.12), "mark": Color(0.12, 0.6, 0.14), "buy": 5, "sell": 12},
-	&"nektarinen": {"name": "Nektarinen", "color": Color(0.95, 0.4, 0.07), "ripe": Color(0.72, 0.13, 0.05), "mark": Color(1.0, 0.5, 0.08), "buy": 8, "sell": 18},
-	&"zitronen": {"name": "Zitronen", "color": Color(0.92, 0.72, 0.06), "ripe": Color(0.8, 0.76, 0.16), "mark": Color(1.0, 0.9, 0.12), "buy": 7, "sell": 16},
+	&"aepfel": {"name": "Äpfel", "color": Color(0.5, 0.018, 0.025), "ripe": Color(0.66, 0.13, 0.04), "mark": Color(0.8, 0.0, 0.13), "buy": 1.1, "sell": 2.6, "store": &"boden"},
+	&"gurken": {"name": "Gurken", "color": Color(0.1, 0.27, 0.06), "ripe": Color(0.3, 0.45, 0.12), "mark": Color(0.12, 0.6, 0.14), "buy": 0.9, "sell": 2.2, "store": &"boden"},
+	&"nektarinen": {"name": "Nektarinen", "color": Color(0.95, 0.4, 0.07), "ripe": Color(0.72, 0.13, 0.05), "mark": Color(1.0, 0.5, 0.08), "buy": 1.4, "sell": 3.3, "store": &"boden"},
+	&"zitronen": {"name": "Zitronen", "color": Color(0.92, 0.72, 0.06), "ripe": Color(0.8, 0.76, 0.16), "mark": Color(1.0, 0.9, 0.12), "buy": 1.2, "sell": 2.9, "store": &"boden"},
 }
 const CRATE_SIZE := Vector3(0.39, 0.24, 0.59)
 const PLASTIC := Color(0.21, 0.215, 0.225)
@@ -13,6 +15,24 @@ const PLASTIC := Color(0.21, 0.215, 0.225)
 static var _meshes := {}
 static var _fruits := {}
 static var _black: StandardMaterial3D
+
+
+## Andere Lagerart als im Katalog, für Tests: Ware -> &"boden" oder &"regal".
+static var moved := {}
+
+
+## Wo die Ware lagert: &"boden" oder &"regal".
+static func store(good: StringName) -> StringName:
+	return moved.get(good, CATALOG[good].store)
+
+
+## Alle Waren dieser Lagerart, in der Reihenfolge des Katalogs.
+static func of(kind: StringName) -> Array[StringName]:
+	var result: Array[StringName] = []
+	for good: StringName in CATALOG:
+		if store(good) == kind:
+			result.append(good)
+	return result
 
 
 static func title(good: StringName) -> String:

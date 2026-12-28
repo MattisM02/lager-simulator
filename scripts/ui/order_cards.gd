@@ -66,10 +66,11 @@ class Card extends PanelContainer:
 		grid.mouse_filter = MOUSE_FILTER_IGNORE
 		lines.add_child(grid)
 		for i in Goods.CATALOG.size():
-			var cell := Ui.row(grid, 5)
+			var cell := Ui.row(grid, 4)
 			cell.custom_minimum_size.x = (WIDTH - 28.0) / 2
-			cell.add_child(_picture(22))
-			var text := Ui.label(cell, Ui.SMALL)
+			cell.add_child(_picture(20))
+			# Zweistellige Mengen und der längste Name müssen in die halbe Karte passen.
+			var text := Ui.label(cell, Ui.SMALL - 1)
 			text.size_flags_horizontal = SIZE_EXPAND_FILL
 			text.clip_text = true
 			_cells.append(cell)

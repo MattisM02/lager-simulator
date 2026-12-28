@@ -39,6 +39,8 @@ var _turn := 0.0
 ## So weit weicht sie anderen gerade aus, schon in position enthalten.
 var _aside := Vector3.ZERO
 var _avatar := Avatar.new()
+## So viele Kisten trägt man vom Personal zu sehen.
+const HANDFUL := Balance.GRIP_CRATES
 var _hands: Array[MeshInstance3D] = []
 ## Wohin man in der Pause schaut.
 var rest_look := Vector3.INF
@@ -59,9 +61,9 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_avatar.outfit = outfit
 	add_child(_avatar)
-	for i in 2:
+	for i in HANDFUL:
 		var crate := MeshInstance3D.new()
-		crate.position = Vector3(0, 0.95 + i * Goods.CRATE_SIZE.y, -0.52)
+		crate.position = Vector3(0, 0.95 + i / 2 * Goods.CRATE_SIZE.y, -0.52 - i % 2 * (Goods.CRATE_SIZE.x + 0.01))
 		crate.rotation.y = PI / 2
 		crate.visible = false
 		add_child(crate)
@@ -223,8 +225,8 @@ func work(delta: float, seconds: float) -> void:
 				held = leg[3]
 				good = leg[4]
 				target = leg[5]
-				while pallet and pallet.crates.size() < leg[6]:
-					pallet.add_crate(goods[pallet.crates.size()])
+				if pallet:
+					pallet.fill_up(goods, leg[6])
 				break
 			from = leg[0]
 	elif _home.size() > 1:

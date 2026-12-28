@@ -336,8 +336,8 @@ func _help_out(advice: Dictionary) -> void:
 			_refresh()
 		&"rack":
 			var planner: Planner = _game.get_node("Planner")
-			if planner.tool != &"regal":
-				planner.select(&"regal")
+			if planner.tool != &"boden":
+				planner.select(&"boden")
 		&"upgrade":
 			toggle_shop()
 			_shop.choose(advice.id)

@@ -11,7 +11,7 @@ const LIST: Array[Dictionary] = [
 	{"id": &"banners", "level": 12, "name": "Firmenbanner"},
 	{"id": &"trophy", "level": 15, "name": "Die goldene Palette"},
 ]
-const FAN_HEIGHT := 5.72
+const FAN_HEIGHT := 6.72
 const FAN_RADIUS := 2.3
 ## Umdrehung in Bogenmaß je Sekunde.
 const FAN_SPEED := 2.2

@@ -22,16 +22,16 @@ const GOOD_BONUS := Balance.GOOD_BONUS
 const PRACTICE_STEPS := Balance.PRACTICE_STEPS
 const PRACTICE_BONUS := Balance.PRACTICE_BONUS
 ## So viel vom üblichen Lohn hängt an den Kisten, der Rest ist die Grundgebühr.
-const CRATE_SHARE := 0.45
+const CRATE_SHARE := 0.4
 ## Der Weg zählt wie so viele Kisten, damit kleine und große Aufträge vergleichbar sind.
-const WAY_CRATES := 4
+const WAY_CRATES := 16
 const MAX_STREAK := Balance.MAX_STREAK
 const MOVE_LEVEL := Balance.MOVE_LEVEL
 const STAR_BONUS := Balance.STAR_BONUS
 const STAR_PRICE := Balance.STAR_PRICE
 ## Ein durchschnittlicher Auftrag hat so viele Kisten und Sorten.
-const USUAL_CRATES := 7
-const USUAL_KINDS := 2.5
+const USUAL_CRATES := Balance.PALLET_LAYERS * 4
+const USUAL_KINDS := 3.0
 ## So viel bringt ein Auftrag dem Personal im Schnitt, abzüglich Ware. Nur für Schätzungen.
 const USUAL_PROFIT := 85.0
 const GOALS: Array[Dictionary] = [
@@ -39,14 +39,14 @@ const GOALS: Array[Dictionary] = [
 	{"text": "Kaufe einen Ausbau", "stat": &"upgrades", "target": 1, "reward": 150},
 	{"text": "Verlade 3 Aufträge", "stat": &"shipped", "target": 3, "reward": 250},
 	{"text": "Schaffe eine 3er-Serie", "stat": &"best_streak", "target": 3, "reward": 300},
-	{"text": "Verlade 50 Kisten", "stat": &"crates", "target": 50, "reward": 400},
+	{"text": "Verlade 200 Kisten", "stat": &"crates", "target": 200, "reward": 400},
 	{"text": "Stelle jemanden ein", "stat": &"staff", "target": 1, "reward": 500},
 	{"text": "Verdiene 5.000 €", "stat": &"earned", "target": 5000, "reward": 600},
 	{"text": "Verlade 25 Aufträge", "stat": &"shipped", "target": 25, "reward": 1000},
 	{"text": "Erreiche Lagerstufe 8", "stat": &"level", "target": 8, "reward": 1500},
 	{"text": "Beschäftige 4 Leute", "stat": &"staff", "target": 4, "reward": 2500},
 	{"text": "Verdiene 50.000 €", "stat": &"earned", "target": 50000, "reward": 5000},
-	{"text": "Verlade 1.000 Kisten", "stat": &"crates", "target": 1000, "reward": 8000},
+	{"text": "Verlade 4.000 Kisten", "stat": &"crates", "target": 4000, "reward": 8000},
 	{"text": "Eröffne einen zweiten Standort", "stat": &"site", "target": 1, "reward": 10000},
 	{"text": "Schaffe eine 10er-Serie", "stat": &"best_streak", "target": 10, "reward": 10000},
 	{"text": "Verlade 250 Aufträge", "stat": &"shipped", "target": 250, "reward": 20000},
@@ -58,10 +58,10 @@ const GOALS: Array[Dictionary] = [
 const TASKS: Array[Dictionary] = [
 	{"text": "Verlade %d Aufträge von Hand", "stat": &"own", "target": 3, "worth": 2.0},
 	{"text": "Lagere %d Paletten ein", "stat": &"stored", "target": 4, "worth": 2.5},
-	{"text": "Greife %d richtige Kisten", "stat": &"gripped", "target": 20, "worth": 2.0},
+	{"text": "Greife %d richtige Kisten", "stat": &"gripped", "target": 80, "worth": 2.0},
 	{"text": "Fahre %d Meter", "stat": &"driven", "target": 500, "worth": 2.0},
 	{"text": "Schaffe %d Punktlandungen", "stat": &"precise", "target": 2, "worth": 3.0},
-	{"text": "Verschicke %d Kisten", "stat": &"crates", "target": 60, "worth": 2.0},
+	{"text": "Verschicke %d Kisten", "stat": &"crates", "target": 240, "worth": 2.0},
 	{"text": "Verlade %d Eilaufträge selbst", "stat": &"rushed", "target": 2, "worth": 4.0},
 	{"text": "Lagere %d-mal 3 rasch nacheinander ein", "stat": &"tours", "target": 2, "worth": 3.0},
 	{"text": "Sammle %d Päckchen ein", "stat": &"parcels", "target": 5, "worth": 2.0},
@@ -84,10 +84,10 @@ const TASK_PATIENCE := 600.0
 ## Meilensteine hören nicht auf: Jede Stufe verlangt etwa das Doppelte und hebt alle Erlöse dauerhaft.
 const MILESTONES := {
 	&"shipped": {"name": "Aufträge verladen", "first": 10},
-	&"crates": {"name": "Kisten verschickt", "first": 50},
+	&"crates": {"name": "Kisten verschickt", "first": 200},
 	&"stored": {"name": "Paletten eingelagert", "first": 10},
 	&"precise": {"name": "Punktlandungen", "first": 5},
-	&"gripped": {"name": "Richtig gegriffen", "first": 50},
+	&"gripped": {"name": "Richtig gegriffen", "first": 200},
 	&"driven": {"name": "Meter gefahren", "first": 1000},
 	&"earned": {"name": "Euro verdient", "first": 5000},
 	&"bought": {"name": "Ausbauten gekauft", "first": 5},
@@ -200,7 +200,7 @@ func effect(id: StringName, at: int) -> String:
 	match id:
 		&"vertraege": return "+%d %% Erlös" % _percent(_contracts(at) - 1.0)
 		&"schuhe": return "+%d %% Gehtempo" % _percent(Balance.WALK_STEP * at)
-		&"tragen": return "%d Kisten tragen" % (Player.MAX_CARRIED + at)
+		&"tragen": return "%d Kisten tragen" % (Player.MAX_CARRIED + Balance.CARRY_STEP * at)
 		&"auftraege": return "%d Aufträge, alle %d s" % [Game.MAX_ORDERS + at, roundi(_interval(at))]
 		&"personal": return "%d eingestellt" % at
 		&"einkauf": return "–%d %% Einkaufspreis" % _percent(Balance.DISCOUNT_STEP * at) if at else "voller Einkaufspreis"
@@ -732,7 +732,7 @@ func _is_tier_due(id: StringName) -> bool:
 
 
 func to_save() -> Dictionary:
-	return {"level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
+	return {"pack": Repack.NOW, "level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
 		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "skill": skill.duplicate(), "practice": practice.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "learned": learned.duplicate()}
 
 
@@ -758,6 +758,8 @@ func from_save(data: Dictionary) -> void:
 		if UPGRADES.has(id):
 			owned[id] = clampi(data.owned[id], 0, UPGRADES[id].max)
 	stats.merge(data.get("stats", {}), true)
+	if Repack.is_old(data):
+		_repack()
 	learned = data.get("learned", {}).duplicate()
 	# Ältere Spielstände kennen diesen Zähler noch nicht.
 	stats[&"bought"] = maxi(stats[&"bought"], stat(&"upgrades"))
@@ -766,6 +768,17 @@ func from_save(data: Dictionary) -> void:
 		while _is_tier_due(id):
 			_tiers[id] = tier(id) + 1
 	changed.emit()
+
+
+## Kisten zählen heute zu viert, was früher eine war.
+func _repack() -> void:
+	for id: StringName in [&"crates", &"gripped"]:
+		stats[id] *= Repack.MORE
+	for good: StringName in sold:
+		sold[good] *= Repack.MORE
+	pace /= Repack.MORE
+	if goal >= GOALS.size() and TASKS[(goal - GOALS.size()) % TASKS.size()].stat in [&"crates", &"gripped"]:
+		_task_from *= Repack.MORE
 
 
 func _contracts(at: int) -> float:

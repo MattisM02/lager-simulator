@@ -186,8 +186,7 @@ func _close(member: CrewMember) -> void:
 	if member.order.work < 1.0:
 		pallet.queue_free()
 		return
-	while pallet.crates.size() < member.goods.size():
-		pallet.add_crate(member.goods[pallet.crates.size()])
+	pallet.fill_up(member.goods, member.goods.size())
 	_game.send_off(pallet, member.order.lane)
 
 
@@ -221,7 +220,7 @@ func find_new_ways() -> void:
 
 ## Neue Wege, sobald sich Halle oder Regale ändern.
 func _watch_layout() -> void:
-	var now := [_game.hall.south, get_tree().get_node_count_in_group("racks")]
+	var now := [_game.hall.south, get_tree().get_node_count_in_group("stores")]
 	if now != _layout and not _game.hall.is_building:
 		_layout = now
 		_grid.scan(_game.hall.floor_rect())
@@ -234,8 +233,8 @@ func _order_of(index: int) -> Order:
 	return null
 
 
-## Immer zwei Kisten auf einmal zur Laderampe. Bei großen Aufträgen sieht man nur einen Teil der
-## Wege, sonst müssten alle rennen.
+## Von jeder Sorte ein Griff zur Laderampe, in der Reihenfolge des Wegs durch die Reihen. Man sieht nur
+## einen Teil der Wege, sonst müssten alle rennen.
 func _stops(order: Order, index: int) -> Array:
 	const TRIPS := 3
 	var goods := _members[index].goods
@@ -244,16 +243,19 @@ func _stops(order: Order, index: int) -> Array:
 	var aside := Vector3((index % 4 - 1.5) * 0.6, 0, 0)
 	var ramp := place + Vector3(0, 0, 1.0)
 	var result := []
-	var trips := mini(ceili(goods.size() / 2.0), TRIPS)
+	var trips := mini(order.lines.size(), TRIPS)
+	var there := 0
 	for trip in trips:
-		var good := goods[trip * 2]
+		var good: StringName = order.lines.keys()[trip]
+		var before := there
+		there += order.lines[good]
 		var sources := _game.sources_of(good)
 		if sources.is_empty():
 			continue
 		var pallet := sources[0].global_position
 		pallet.y = 0.0
-		result.append([_beside(sources[0], aside), pallet, mini(goods.size() - trip * 2, 2), good, trip * 2])
-		result.append([ramp, place, 0, &"", goods.size() if trip == trips - 1 else trip * 2 + 2])
+		result.append([_beside(sources[0], aside), pallet, mini(order.lines[good], CrewMember.HANDFUL), good, before])
+		result.append([ramp, place, 0, &"", goods.size() if trip == trips - 1 else there])
 	if result.is_empty():
 		result.append([ramp, place, 0, &"", goods.size()])
 	return result
@@ -343,7 +345,7 @@ func _spread_tags(delta: float) -> void:
 	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank > b.rank)
 	var placed: Array[Rect2] = []
 	var fixed: Array[Rect2] = []
-	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+	for rack: Store in get_tree().get_nodes_in_group("stores"):
 		if not rack.tag.visible or camera.is_position_behind(rack.tag.global_position):
 			continue
 		# Weiter weg stehende Regale können keinem Schild im Weg sein.
