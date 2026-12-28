@@ -36,6 +36,14 @@ const DOCK_WIDTH := 3.0
 ## Gelbe Einweisstreifen an den Torpfosten: Höhe, bis zu der sie reichen, und Länge eines Felds.
 const DOCK_MARK := 1.5
 const DOCK_MARK_STEP := 0.25
+## Blech außen (linear) und an der Decke.
+const FACADE := Color(0.66, 0.665, 0.66)
+const CEILING := Color(0.86, 0.87, 0.86)
+## Wie viel Licht Hof und Wiese auf die Wände werfen.
+const BOUNCE := 0.16
+## Stahlgerüst an der Südwand: Abstand der Stützen, Höhe des Riegels.
+const POST_STEP := 6.0
+const RAIL := 4.1
 ## Bodenflächen (x/z), auf denen nicht gebaut werden darf.
 const INBOUND_AREA := Rect2(-21.0, -17.2, 12.0, 6.0)
 ## Notausgänge: z in der West- und Ostwand, x in der Südwand. Innen und außen dieselbe Stelle.
@@ -266,7 +274,7 @@ func _sink_wall(at: float) -> void:
 	var width := EAST - WEST
 	geo.box(Geo.textured("concrete", Color(0.42, 0.45, 0.48), 0.35, 1.0, 0.0, true), Vector3(width, 1.0, 0.34), Vector3(0, 0.5, 0))
 	geo.box(Geo.paint(Site.color("wall")), Vector3(width, 0.28, 0.33), Vector3(0, 1.14, 0))
-	geo.box(Geo.textured("panel", Color(0.95, 0.955, 0.95), 0.5, 0.8, 0.0, true), Vector3(width, CUT - 1.0, 0.3), Vector3(0, (CUT + 1.0) / 2, 0))
+	geo.box(_lining(), Vector3(width, CUT - 1.0, 0.3), Vector3(0, (CUT + 1.0) / 2, 0))
 	var wall := geo.instance(self, "OldWall")
 	wall.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	wall.position = Vector3(0, 0, at + 0.15)
@@ -368,7 +376,7 @@ func _build_walls() -> void:
 		_body(Vector3(part, HEIGHT, 0.3), Vector3(side * (gate + part / 2), HEIGHT / 2, NORTH - 0.15))
 	_body(Vector3(DRIVE_GATE_WIDTH, HEIGHT - 4.5, 0.3), Vector3(0, (HEIGHT + 4.5) / 2, NORTH - 0.15))
 
-	var panel := Geo.textured("panel", Color(0.95, 0.955, 0.95), 0.5, 0.8, 0.0, true)
+	var panel := _lining()
 	var plinth := Geo.textured("concrete", Color(0.42, 0.45, 0.48), 0.35, 1.0, 0.0, true)
 	var glass := Site.glass(1.0, 1.1)
 	pane = ShaderMaterial.new()
@@ -409,6 +417,12 @@ func _build_walls() -> void:
 	low.box(blue, Vector3(width, 0.28, 0.33), Vector3(0, 1.14, south + 0.15))
 	low.box(panel, Vector3(width, CUT - 1.0, 0.3), Vector3(0, (CUT + 1.0) / 2, south + 0.15))
 	high.box(panel, Vector3(width, HEIGHT - CUT, 0.3), Vector3(0, (HEIGHT + CUT) / 2, south + 0.15))
+	# Stahlgerüst vor der großen Fläche
+	for i in int(width / POST_STEP) + 1:
+		var x := -floorf(width / POST_STEP) * POST_STEP / 2 + i * POST_STEP
+		high.box(bar, Vector3(0.16, HEIGHT - RAIL, 0.02), Vector3(x, (HEIGHT + RAIL) / 2, south - 0.13))
+		high.box(bar, Vector3(0.02, HEIGHT - RAIL, 0.13), Vector3(x, (HEIGHT + RAIL) / 2, south - 0.065))
+	high.box(bar, Vector3(width, 0.14, 0.05), Vector3(0, RAIL, south - 0.025))
 	# Nordwand: Stücke zwischen den Öffnungen, darüber Stürze
 	var openings: Array[Vector2] = [Vector2(-gate, gate)]
 	for x: float in INBOUND_GATES + outbound_gates():
@@ -670,17 +684,42 @@ func _notice_board(geo: Geo, side: float, z: float) -> void:
 		geo.sphere(Geo.paint(Color(0.75, 0.04, 0.03)), 0.011, at.call(0.062, y + tall / 2 - 0.012, u))
 
 
+## Verwittertes Blech für Außenwände bis zur Höhe top, auch für die Nachbarhallen.
+## coat: Farbe des Blechs, linear.
+static func facade(top: float, coat := FACADE) -> ShaderMaterial:
+	var result := _tin("facade", top)
+	result.set_shader_parameter("coat", coat)
+	result.set_shader_parameter("bounce", 0.0 if Site.value("night") else BOUNCE)
+	return result
+
+
+## Innenhaut: Wand mit Rillen oder das glatte Blech unter dem Dach.
+static func _lining(ceiling := false) -> ShaderMaterial:
+	var result := _tin("wall", HEIGHT)
+	if ceiling:
+		result.set_shader_parameter("ribbed", 0.0)
+		result.set_shader_parameter("tint", CEILING)
+		result.set_shader_parameter("sheet", Vector2(1.0, 9.0))
+	return result
+
+
+static func _tin(shader: String, top: float) -> ShaderMaterial:
+	var result := ShaderMaterial.new()
+	result.shader = load("res://assets/shaders/%s.gdshader" % shader)
+	for part: String in ["diff", "nor"]:
+		result.set_shader_parameter("panel_" + part, load("res://assets/textures/panel_%s.jpg" % part))
+	result.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+	result.set_shader_parameter("top", top)
+	return result
+
+
+
 ## Außenseite der Längswände und der Südwand: Kiesstreifen, Fassadenfugen, Notausgänge,
 ## Klimageräte, Steigleiter und das Firmenschild.
 ## Verwitterte Außenhaut, knapp vor den Wandquadern, damit die Halle innen hell bleibt.
 func _outer_skin(low: Geo, high: Geo) -> void:
 	const GAP := 0.306
-	var skin := ShaderMaterial.new()
-	skin.shader = load("res://assets/shaders/facade.gdshader")
-	skin.set_shader_parameter("panel_diff", load("res://assets/textures/panel_diff.jpg"))
-	skin.set_shader_parameter("panel_nor", load("res://assets/textures/panel_nor.jpg"))
-	skin.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
-	skin.set_shader_parameter("top", HEIGHT)
+	var skin := facade(HEIGHT)
 	var piece := func(size: float, at: Vector3, turn: float, bottom: float) -> void:
 		if bottom < CUT:
 			low.sheet(skin, Vector2(size, CUT - bottom), at + Vector3(0, (CUT + bottom) / 2, 0), Vector3(0, turn, 0))
@@ -820,7 +859,7 @@ func _exit_door(low: Geo, high: Geo, at: Vector3, yaw: float) -> void:
 func _build_columns_and_roof() -> void:
 	var white := Geo.textured("concrete", Color(0.95, 0.95, 0.92), 0.3, 1.0, 0.0, true)
 	var foot := Geo.textured("concrete", Color(0.3, 0.32, 0.34), 0.5, 1.0, 0.0, true)
-	var sheet := Geo.material(Color(0.86, 0.87, 0.86), 0.75)
+	var sheet := _lining(true)
 	var pipe := Geo.material(Color(0.68, 0.7, 0.7), 0.4, 0.3)
 	var black_pipe := Geo.material(Color(0.09, 0.09, 0.1), 0.5)
 	var lamp := Geo.material(Color(1.0, 0.97, 0.9), 0.5, 0.0, 3.0)
