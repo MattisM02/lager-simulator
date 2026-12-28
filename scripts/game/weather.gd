@@ -36,7 +36,6 @@ var _sound := AudioStreamPlayer.new()
 ## Regenstärke, bei der die Spiegelbilder aufgenommen sind.
 var _mirrored := 0.0
 var _shown := Vector2(-1, -1)
-var _glass: Array[StandardMaterial3D] = []
 
 
 func _init(game: Game) -> void:
@@ -44,8 +43,6 @@ func _init(game: Game) -> void:
 
 
 func _ready() -> void:
-	for part: Array in [[0.1, 1.1], [0.3, 1.8]]:
-		_glass.append(Geo.material(Site.color("glass"), part[0], 0.0, Site.value("glass_light") * part[1]))
 	_look.shader = load("res://assets/shaders/rain.gdshader")
 	if Site.value("night"):
 		_look.set_shader_parameter("tint", Color(0.36, 0.42, 0.52))
@@ -170,8 +167,6 @@ func _show() -> void:
 	sun.light_color = Site.color("sun").lerp(Color(0.8, 0.88, 1.0), smoothstep(0.0, 0.8, rain))
 	var fog := Site.color("fog")
 	_game.environment().fog_light_color = fog.lerp(GREY * clampf(fog.get_luminance() * 2.0, 0.0, 1.0), rain * 0.8)
-	for i in _glass.size():
-		_glass[i].emission_energy_multiplier = Site.value("glass_light") * [1.1, 1.8][i] * (1.0 - 0.45 * rain)
 	# Die Spiegelbilder vom Hof entstehen nur einmal, es sei denn, ihre Kamera bewegt sich.
 	# Sie folgen in groben Schritten, denn jedes neue Bild kostet.
 	if is_inside_tree() and (absf(rain - _mirrored) >= 0.25 or (rain != _mirrored and rain in [0.0, 1.0])):

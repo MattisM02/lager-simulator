@@ -3245,6 +3245,16 @@ func test_whole_grass_grows_only_on_the_lawn() -> void:
 	check(not tufts.visible, "Halme werden auch in der Planung gezeichnet")
 
 
+func test_whole_windows_show_the_sky_outside() -> void:
+	await _start()
+	var glass := Site.glass(1.0, 1.0)
+	var sky: ShaderMaterial = _game.environment().sky.sky_material
+	check(glass.get_shader_parameter("panorama") == sky.get_shader_parameter("panorama"), "Im Fenster steht ein anderer Himmel")
+	check(glass.get_shader_parameter("tint") == sky.get_shader_parameter("tint"), "Der Himmel im Fenster hat eine andere Farbe")
+	var turned: float = glass.get_shader_parameter("turned")
+	check(absf(turned + _game.environment().sky_rotation.y) < 0.001, "Der Himmel im Fenster ist verdreht: %s" % turned)
+
+
 func test_whole_leaves_are_cut_out_cleanly() -> void:
 	await _frames(1)
 	var texture: Texture2D = Grounds._leaf_material().get_shader_parameter("leaves")

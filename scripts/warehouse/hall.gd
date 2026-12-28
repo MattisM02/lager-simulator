@@ -336,7 +336,7 @@ func _build_walls() -> void:
 
 	var panel := Geo.textured("panel", Color(0.95, 0.955, 0.95), 0.5, 0.8, 0.0, true)
 	var plinth := Geo.textured("concrete", Color(0.42, 0.45, 0.48), 0.35, 1.0, 0.0, true)
-	var glass := Geo.material(Site.color("glass"), 0.1, 0.0, Site.value("glass_light") * 1.1)
+	var glass := Site.glass(1.0, 1.1)
 	pane = ShaderMaterial.new()
 	pane.shader = load("res://assets/shaders/hall_window.gdshader")
 	pane.set_shader_parameter("north", NORTH)
@@ -647,7 +647,7 @@ func _build_columns_and_roof() -> void:
 	var pipe := Geo.material(Color(0.68, 0.7, 0.7), 0.4, 0.3)
 	var black_pipe := Geo.material(Color(0.09, 0.09, 0.1), 0.5)
 	var lamp := Geo.material(Color(1.0, 0.97, 0.9), 0.5, 0.0, 3.0)
-	var skylight := Geo.material(Site.color("glass"), 0.3, 0.0, Site.value("glass_light") * 1.8)
+	var skylight := Site.glass(0.45, 1.8)
 	var low := Geo.new()
 	var high := Geo.new()
 	var length := south - NORTH
