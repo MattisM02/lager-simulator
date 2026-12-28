@@ -172,9 +172,6 @@ msgstr "On top, depending on the order"
 msgid "Lagerstufe"
 msgstr "Warehouse level"
 
-msgid "Regalreihen"
-msgstr "Rack rows"
-
 msgid "Umzugssterne"
 msgstr "Moving stars"
 
@@ -204,9 +201,6 @@ msgstr "Fully upgraded"
 
 msgid "Jede geschaffte Stufe +%d %%"
 msgstr "+%d%% for every tier reached"
-
-msgid "Je %d Regale Seite an Seite +%s"
-msgstr "Every %d racks side by side: +%s"
 
 msgid "Jeder Stern +%d %%, ab Lagerstufe %d umziehen"
 msgstr "+%d%% per star, move from level %d"
@@ -268,9 +262,6 @@ msgstr "Move …"
 
 msgid "Dein ganzes Geld"
 msgstr "All your money"
-
-msgid "Halle, Regale, Fahrzeuge und Ware"
-msgstr "Hall, racks, vehicles and goods"
 
 msgid "Alle übrigen Ausbauten"
 msgstr "All other upgrades"
@@ -391,9 +382,6 @@ msgstr "Place"
 msgid "Bauen"
 msgstr "Build"
 
-msgid "Regal abreißen"
-msgstr "Remove rack"
-
 msgid "½ Preis zurück"
 msgstr "½ price back"
 
@@ -409,17 +397,11 @@ msgstr "Order goods · %d crates"
 msgid "Nochmal: bauen"
 msgstr "Again: build"
 
-msgid "+%s je Kiste"
-msgstr "+%s per crate"
-
 msgid "noch %s"
 msgstr "%s left"
 
 msgid "Gefragt: Sie zahlt noch %s lang vierfach, und jeder neue Auftrag enthält sie."
 msgstr "In demand: pays four times as much for another %s, and every new order includes it."
-
-msgid "Einkauf %s, Verkauf %s je Kiste. %s"
-msgstr "Buy at %s, sell at %s per crate. %s"
 
 msgid "volle Größe"
 msgstr "full size"
@@ -433,14 +415,8 @@ msgstr "+10 m hall"
 msgid "noch %d×"
 msgstr "%d× left"
 
-msgid "Mehr Platz für Regale. Noch %d-mal möglich."
-msgstr "More room for racks. Possible %d more times."
-
 msgid "nur leere"
 msgstr "empty only"
-
-msgid "je Regal zurück. Es muss leer sein."
-msgstr "back per rack. It has to be empty."
 
 msgid "%d frei"
 msgstr "%d free"
@@ -491,9 +467,6 @@ msgstr "“%s” needs %s more."
 
 msgid "Verdienst je Minute"
 msgstr "Earnings per minute"
-
-msgid "Belegte Regalplätze"
-msgstr "Rack slots in use"
 
 msgid "Belegter Wareneingang"
 msgstr "Goods in, space used"

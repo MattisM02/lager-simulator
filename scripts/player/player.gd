@@ -83,14 +83,11 @@ var _put_to := Vector3.ZERO
 var _put := 1.0
 ## E bei voller Fahrt: Das Fahrzeug bremst, und sobald es langsam genug ist, steigt man ab.
 var getting_off := false
-## Die gehaltene Taste sammelt auf, was am Boden liegt.
-var _sweeps := false
-## Schon so viele Griffe in dieser Folge, und wie falsch die Ware sein darf: Wer mit Unbestelltem anfängt, meint auch das nächste.
-var _swept := 0
-var _sweep_tone := 0
 ## Angetippt statt gehalten (Einstellung „tasten“): Die Folge läuft ohne Taste weiter.
 var _latched := false
 var _runs := false
+## Eben vom Steuer aus aufgeladen: So lange steigt E nicht ab, sonst sitzt man nach dem letzten Teil plötzlich nicht mehr.
+var _loaded := 0.0
 ## Zu früh gedrückt: So lange zählt E noch.
 var _early := 0.0
 ## Zeit bis zur nächsten Kiste, die auf den Boden kommt.
@@ -365,13 +362,17 @@ func equip(shoes: int, harness: int, level: int) -> void:
 
 ## Taste E: aussteigen, einsteigen, Kiste nehmen oder abstellen.
 func interact() -> void:
+	_early = 0.0
 	if _latched:
 		_stop_series()
 		return
 	if vehicle:
 		var beside := crate_beside()
 		if beside:
-			_sweep(beside)
+			_pick_up(beside)
+			_loaded = Assist.STAY_SEATED
+		elif _loaded > 0.0:
+			return
 		elif absf(vehicle.speed) > Assist.STEP_OFF:
 			getting_off = true
 		else:
@@ -400,36 +401,21 @@ func interact() -> void:
 		_stop_series()
 		tidy.empty_into(tidy.bin_in_reach())
 	elif target:
-		_sweep(target)
+		_pick_up(target)
 	elif Assist.aims():
 		_early = Assist.BUFFER
 
 
-func _sweep(first: Node3D) -> void:
-	_sweeps = true
-	_swept = 0
-	_sweep_tone = mini(good_hint.call(first.good).tone, 0)
-	_latched = Assist.taps()
-	_series_wait = Assist.SWEEP_HOLD
-	_pick_up(first)
-
-
-## Nimmt eine Kiste vom Boden: zu Fuß in die Hände, am Steuer gleich auf die eigene Palette.
+## Nimmt das eine angesehene Teil vom Boden, je Druck eines: zu Fuß in die Hände, am Steuer gleich auf die eigene Palette.
 func _pick_up(thing: Node3D) -> void:
 	Pad.rumble(0.35, 0.09)
 	var from: Transform3D = thing.frame()
 	Noises.play(get_parent(), &"crate", from.origin, -5.0, 1.1)
 	var broken := Tidy.is_broken(thing)
-	# Von einem Haufen nimmt man wie von der Palette einen ganzen Griff.
-	var room := Assist.SACK - tidy.scraps.size() if broken else 1 if vehicle else max_carried - carried.size()
-	var many := clampi(mini(Balance.GRIP_CRATES, room), 1, maxi(Tidy.many(thing), 1))
-	var good := &""
-	for i in many:
-		good = thing.take()
-		if broken:
-			tidy.collect(good)
 	if broken:
+		tidy.toss_in(thing)
 		return
+	var good: StringName = thing.take()
 	if vehicle:
 		var pallet := vehicle.load_pallet
 		if pallet.add_crate(good):
@@ -439,9 +425,8 @@ func _pick_up(thing: Node3D) -> void:
 		return
 	_grab_from.clear()
 	_grab = 0.0
-	for i in many:
-		_grab_from.append(from)
-		carried.append(good)
+	_grab_from.append(from)
+	carried.append(good)
 	_show_carried()
 
 
@@ -502,7 +487,6 @@ func _look_width() -> float:
 
 func _stop_series() -> void:
 	_series = null
-	_sweeps = false
 	_latched = false
 
 
@@ -565,20 +549,18 @@ func _go_on(delta: float) -> void:
 	if getting_off and absf(vehicle.speed) <= Assist.STEP_OFF:
 		getting_off = false
 		leave()
+	_loaded = maxf(_loaded - delta, 0.0)
 	if _early > 0.0:
 		_early -= delta
 		# Ein Fach der Ausbauwand kostet Geld: Das kauft nur ein Druck, der ihm gilt.
 		if not vehicle and aimed_upgrade() == &"" and find_target():
 			_early = 0.0
 			interact()
-	if not (is_instance_valid(_series) or _sweeps) or not has_control() or not (_latched or Input.is_action_pressed("interact")):
+	if not is_instance_valid(_series) or not has_control() or not (_latched or Input.is_action_pressed("interact")):
 		_stop_series()
 		return
 	_series_wait -= delta
 	if _series_wait > 0.0:
-		return
-	if _sweeps:
-		_go_on_sweeping()
 		return
 	if find_target() != _series or _should_put(_series) != _series_puts or not _fits_on(_series, _series_puts):
 		_stop_series()
@@ -588,19 +570,6 @@ func _go_on(delta: float) -> void:
 		knows_series = true
 		series_learned.emit()
 	_move_crate(_series, _series_puts)
-
-
-## Gehalten nimmt man im Vorbeigehen mit, was in Reichweite kommt und nicht falsch wäre.
-func _go_on_sweeping() -> void:
-	var next := crate_beside() if vehicle else find_target()
-	if next and next.is_in_group("lying") and (Tidy.is_broken(next) or good_hint.call(next.good).tone >= _sweep_tone):
-		_swept += 1
-		_series_wait = maxf(Assist.SWEEP_NEXT * pow(1.0 - Assist.SWEEP_FASTER, _swept), Assist.SWEEP_LEAST)
-		_pick_up(next)
-	elif tidy.bin_in_reach():
-		tidy.empty_into(tidy.bin_in_reach())
-	elif _latched:
-		_stop_series()
 
 
 ## Darf die nächste Kiste ohne neuen Tastendruck folgen? Fertig Gepacktes nimmt die Folge nicht zurück.
@@ -774,7 +743,7 @@ func _look(forward: Vector3, reach: float) -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(query)
 
 
-## Kiste am Boden, Fahrzeug oder Palette, auf die man schaut - sonst das nächste direkt vor einem.
+## Kiste am Boden, Fahrzeug oder Palette, auf die man schaut - sonst das nächste Fahrzeug oder die nächste Palette vor einem.
 func find_target() -> Node3D:
 	var forward := _gaze()
 	var hit := _look(forward, REACH)
@@ -795,12 +764,9 @@ func find_target() -> Node3D:
 	var around := get_tree().get_nodes_in_group("vehicles")
 	around.append_array(Pallet.near(get_tree(), global_position, NEAR + 1.0))
 	around.append_array(_carried_pallets())
-	if Assist.aims():
-		around.append_array(get_tree().get_nodes_in_group("lying"))
 	for node: Node3D in around:
 		var offset := node.global_position - global_position
-		# Eine Kiste kann auch oben auf anderer Ware gelandet sein.
-		if absf(offset.y) > (LooseCrate.HIGHEST if node.is_in_group("lying") else 0.6) or not _usable(node):
+		if absf(offset.y) > 0.6 or not _usable(node):
 			continue
 		offset.y = 0.0
 		var score := Reach.score(offset, flat)

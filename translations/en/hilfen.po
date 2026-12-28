@@ -22,17 +22,11 @@ msgstr "Put it on the spot"
 msgid "Bodenreihe"
 msgstr "Floor row"
 
-msgid "Bodenreihen"
-msgstr "Floor rows"
-
 msgid "die Bodenreihe"
 msgstr "the floor row"
 
 msgid "Hier ist eine Bodenreihe"
 msgstr "There is a floor row here"
-
-msgid "Regale"
-msgstr "Racks"
 
 msgid "das Regal"
 msgstr "the rack"
@@ -198,3 +192,13 @@ msgstr "E  Take %s"
 
 msgid "%s aufheben"
 msgstr "Pick up %s"
+
+msgid "%d Bodenreihe"
+msgid_plural "%d Bodenreihen"
+msgstr[0] "%d floor row"
+msgstr[1] "%d floor rows"
+
+msgid "%d Regal"
+msgid_plural "%d Regale"
+msgstr[0] "%d rack"
+msgstr[1] "%d racks"
