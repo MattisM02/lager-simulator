@@ -237,6 +237,7 @@ func _ready() -> void:
 	player.series_learned.connect(func() -> void: progress.learned[&"folge"] = 0.0)
 	player.crate_hint = crate_hint
 	player.spare_hint = is_spare
+	player.good_hint = good_hint
 	player.drop_hint = drop_hint
 	player.desk_hint = call_hint
 	player.desk_used.connect(call_customer)
@@ -405,6 +406,7 @@ func _process(delta: float) -> void:
 
 ## Was nur in der Schicht läuft: Aufträge, Fristen, Personal. Vor dem Stempeln und danach ruht es, nichts verfällt.
 func _run_shift(delta: float) -> void:
+	quirk_watch.run_clocks(delta)
 	progress.tick(delta)
 	_staff_time += delta
 	if _staff_time >= 0.25:
@@ -418,10 +420,9 @@ func _run_shift(delta: float) -> void:
 		return
 	_order_timer -= delta
 	if _order_timer <= 0.0:
-		_order_timer = progress.order_interval() * progress.variety.effect(&"interval")
-		if orders.size() < progress.max_orders():
-			_new_order()
-			message.emit(tr("Neuer Auftrag #%d") % orders.back().number)
+		var wave: int = Variety.place(&"wave", 1)
+		_order_timer = progress.order_interval() * progress.variety.effect(&"interval") * wave
+		_new_wave(wave)
 
 
 ## Eingestempelt: Der erste neue Auftrag des Tages lässt nicht lange auf sich warten.
@@ -737,9 +738,14 @@ func _demand_extra(order: Order) -> int:
 	return roundi(order.extra_for(demand, DEMAND_FACTOR) * progress.good_factor(demand))
 
 
-## Was dieser Auftrag jetzt einbringt. Mit Serie, wenn man ihn selbst verlädt.
-func reward_for(order: Order, by_hand := false) -> int:
-	return roundi((order.reward + _known_extra(order) + _demand_extra(order)) * progress.income_factor() * weather.factor() * (order.special * progress.variety.effect(&"own") if by_hand else 1.0) * (progress.streak_factor() if by_hand else 1.0)
+## Was auf jeden Auftrag gleich wirkt. Mit Serie, wenn man ihn selbst verlädt.
+func reward_factor(by_hand := false) -> float:
+	return progress.income_factor() * weather.factor() * (progress.variety.effect(&"own") * progress.streak_factor() if by_hand else 1.0)
+
+
+## Was dieser Auftrag jetzt einbringt. factor: reward_factor(), wenn man es für viele Aufträge auf einmal braucht.
+func reward_for(order: Order, by_hand := false, factor := 0.0) -> int:
+	return roundi((order.reward + _known_extra(order) + _demand_extra(order)) * (factor if factor > 0.0 else reward_factor(by_hand)) * (order.special if by_hand else 1.0)
 			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0) * (order.haste * order.clean * order.practice if by_hand else 1.0))
 
 
@@ -1166,6 +1172,22 @@ func call_customer() -> bool:
 	message.emit(tr("Stammkunde: Auftrag #%d zahlt %s") % [order.number, Ui.times(CALL_FACTOR)])
 	called.emit(true)
 	return true
+
+
+## Neue Aufträge, soweit Platz ist. Mehrere auf einmal gehen alle zum selben Tor.
+func _new_wave(count: int) -> void:
+	var had := orders.size()
+	for i in count:
+		if orders.size() >= progress.max_orders():
+			break
+		_new_order()
+	if orders.size() == had:
+		return
+	var lead := orders[had]
+	for order: Order in orders.slice(had + 1) if count > 1 else []:
+		if order.is_express() == lead.is_express():
+			order.lane = lead.lane
+	message.emit(tr("Neuer Auftrag #%d") % lead.number if orders.size() == had + 1 else tr("%d neue Aufträge") % (orders.size() - had))
 
 
 ## quirky: vielleicht mit Besonderheit. Zu einer Doppelfuhre kommt der zweite Auftrag gleich mit.
@@ -1741,11 +1763,27 @@ func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
 			return {"text": pallet.describe(), "tone": -1, "back": false}
 		# Fremde Ware auf einer Vorratspalette wäre ein Durcheinander.
 		return {"text": pallet.describe(), "tone": 0 if pallet.crates.is_empty() or good in pallet.crates else -1, "back": false}
+	var hint := _fetch_hint(work, good)
+	if hint.has("left"):
+		hint["count"] = player.grip(pallet, false, hint.left)
+	return hint
+
+
+## Dasselbe für eine Kiste, die irgendwo am Boden liegt.
+func good_hint(good: StringName) -> Dictionary:
+	var work := Guide.own_work(self)
+	if work.is_empty():
+		work = Guide.first_grip(self)
+	return _fetch_hint(work, good) if work else {"text": "", "tone": 0, "back": false}
+
+
+func _fetch_hint(work: Dictionary, good: StringName) -> Dictionary:
+	var wanted: int = (work.order as Order).lines.get(good, 0)
 	var missing: int = wanted - work.have.get(good, 0)
 	if missing > 0 and _comes_early(work, good):
 		return {"text": "später", "tone": -1, "back": false}
 	if missing > 0:
-		return {"text": tr("noch %d") % missing, "tone": 1, "back": false, "left": missing, "count": player.grip(pallet, false, missing)}
+		return {"text": tr("noch %d") % missing, "tone": 1, "back": false, "left": missing}
 	for other in orders:
 		# Mit leerer Palette ist noch alles offen.
 		if work.has("fresh") and other.helper < 0 and other.lines.has(good):
@@ -1858,6 +1896,9 @@ func to_save() -> Dictionary:
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush,
 				order.quirks.map(func(quirk: Quirk) -> Array: return quirk.to_save()), order.held]),
 		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "guide": guide_on,
+		"lying": get_tree().get_nodes_in_group("lying").map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good]),
+		# Wo man steht oder sitzt und wohin man blickt.
+		"player": [player.global_position, player.rig.yaw, player.rig.pitch, get_tree().get_nodes_in_group("vehicles").find(player.vehicle)],
 		"demand": demand, "demand_left": demand_left, "call_left": call_left, "day": day.to_save(),
 	}
 
@@ -1899,9 +1940,13 @@ func from_save(data: Dictionary) -> void:
 	for entry: Array in data.pallets:
 		# Ältere Spielstände kennen die Prämie noch nicht.
 		_add_pallet(entry[1], entry[0]).fresh = entry.size() > 2 and entry[2]
+	for entry: Array in data.get("lying", []):
+		LooseCrate.drop(self, entry[1], entry[0])
+	var seats: Array[Vehicle] = []
 	for entry: Array in data.vehicles:
 		var kinds := {"BT": PalletJack, "Großer BT": LongJack, "Gabelstapler": Forklift, "Fahrrad": Bicycle}
 		if not kinds.has(entry[0]):
+			seats.append(null)
 			continue
 		var vehicle: Vehicle = add_vehicle(kinds[entry[0]].new(), entry[1].origin, entry[1].basis.get_euler().y)
 		var loads: Array = entry[4] if entry.size() > 4 else []
@@ -1912,6 +1957,7 @@ func from_save(data: Dictionary) -> void:
 			held.crates.assign(crates[0])
 			held.fresh = crates[1]
 			vehicle.grab(held)
+		seats.append(vehicle)
 	# Ältere Spielstände kennen die Ladung noch nicht: Dort sind die Lkw leer.
 	var trucks: Array = data.get("trucks", [])
 	for lane in mini(trucks.size(), Hall.outbound_gates().size()):
@@ -1925,6 +1971,10 @@ func from_save(data: Dictionary) -> void:
 		if not (trucks[lane][0] as Array).is_empty():
 			_pay_full_truck(lane)
 	player.carry(data.carried)
+	# Ältere Spielstände beginnen am Tor.
+	if data.has("player"):
+		var seat: int = data.player[3]
+		player.resume(data.player[0], data.player[1], data.player[2], seats[seat] if seat >= 0 and seat < seats.size() else null)
 
 
 func _fill_store(store: Store, slots: Array) -> void:

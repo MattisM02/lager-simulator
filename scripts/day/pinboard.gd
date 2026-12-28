@@ -98,7 +98,7 @@ func refresh() -> void:
 	_write(&"essen", food)
 	_write(&"sicher", [tr("SICHERHEIT GEHT VOR"), "", tr("Tage ohne Unfall: %d") % (number - 1), tr("Schuhe an, Augen auf,"), tr("Gabeln runter.")])
 
-	var days := Briefing.days(progress.variety, number).map(func(id: StringName) -> String: return "• " + tr(Variety.DAYS[id].name))
+	var days := Briefing.days(progress.variety, _game.day.season()).map(func(id: StringName) -> String: return "• " + tr(Variety.DAYS[id].name))
 	_write(&"heute", PackedStringArray([tr("HEUTE MÖGLICH"), ""]) + PackedStringArray(days) + PackedStringArray(["", tr("Ansage nach dem Stempeln")]))
 	var best := PackedStringArray([tr("BESTZEITEN"), ""])
 	if progress.pace > 0.0:

@@ -19,6 +19,7 @@ func _start() -> void:
 
 func clean_up() -> void:
 	Hall.express = false
+	Site.current = 0
 	await super()
 
 
@@ -242,7 +243,7 @@ func test_double_load_pays_with_the_second_pallet() -> void:
 	first.quirks = [Quirk.new(&"paar", 0)]
 	_game.progress.variety.join(first, second)
 	_ship(first, _pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel"]))
-	_game.quirk_watch._run_clocks(second.quirks[0].step() + 0.1)
+	_game.quirk_watch.run_clocks(second.quirks[0].step() + 0.1)
 	check(second.quirks.is_empty() and second in _game.orders, "Nach der Frist: %s" % [second.quirks])
 
 
@@ -266,9 +267,9 @@ func test_pickup_window_opens_and_closes() -> void:
 	order.quirks = [quirk]
 	var pallet := _pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel"])
 	check(QuirkWatch.factor(order, pallet) == 1.0, "Vor der Zeit zahlt es mehr")
-	_game.quirk_watch._run_clocks(10.0)
+	_game.quirk_watch.run_clocks(10.0)
 	check(is_equal_approx(QuirkWatch.factor(order, pallet), quirk.pay()), "Im Fenster zahlt es nicht mehr")
-	_game.quirk_watch._run_clocks(quirk.step())
+	_game.quirk_watch.run_clocks(quirk.step())
 	check(QuirkWatch.factor(order, pallet) == 1.0 and order in _game.orders, "Danach zahlt es noch mehr")
 
 
@@ -280,7 +281,7 @@ func test_staff_leaves_special_orders_for_a_while() -> void:
 	_game._let_staff_work(0.1)
 	check(order.helper < 0, "Das Personal nimmt ihn sofort")
 	order.held = Balance.QUIRK_HOLD
-	_game.quirk_watch._run_clocks(0.1)
+	_game.quirk_watch.run_clocks(0.1)
 	_game._let_staff_work(0.1)
 	check(order.quirks.is_empty() and order.helper == 0, "Er bleibt für immer liegen")
 
@@ -421,3 +422,128 @@ func test_older_stars_keep_their_worth() -> void:
 	check(progress.stars_ahead() == 1 and progress.can_move(), "Umsatz reicht nicht für den nächsten Stern")
 	progress.move()
 	check(progress.stars == 11 and progress.stars_ahead() == 0 and is_equal_approx(progress.star_part(), 0.0), "Nach dem Umzug: %d Sterne, %.2f" % [progress.stars, progress.star_part()])
+
+
+## Jeder Standort ändert, was man tut, nicht nur, was es bringt.
+func test_places_have_their_own_rules() -> void:
+	check(Variety.PLACES.size() == Site.LIST.size(), "Tabelle und Standorte passen nicht zusammen")
+	Goods.moved = {&"gurken": &"regal", &"zitronen": &"regal"}
+	var share := func(site: int) -> float:
+		Site.current = site
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		return range(400).filter(func(i: int) -> bool: return Order.random(i + 10, rng).kind() == &"regal").size() / 400.0
+	var shelf: Array = range(5).map(share)
+	check(shelf[1] < 0.2 and shelf[0] > 0.25 and shelf[0] < 0.45 and shelf[4] > 0.65, "Anteil Regalware: %s" % [shelf])
+	Goods.moved = {}
+	var sorts := func(site: int) -> int:
+		Site.current = site
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 5
+		return range(100).reduce(func(sum: int, i: int) -> int: return sum + Order.random(i + 10, rng).lines.size(), 0)
+	check(sorts.call(1) > sorts.call(0) + 30, "Paletten am Hafen: %d statt %d Sorten" % [sorts.call(1), sorts.call(0)])
+	for site in range(1, Variety.PLACES.size()):
+		Site.current = site
+		var local: StringName = Variety.PLACES[site].quirk
+		check(Variety.PLACES[site].motto != "" and Variety.QUIRKS.has(local), "Standort %d ohne Eigenheit" % site)
+		var variety := Variety.new()
+		variety.start(3)
+		var rng := RandomNumberGenerator.new()
+		var kinds := {}
+		for i in range(10, 210):
+			var order := Order.random(i, rng)
+			variety.dress(order, 200)
+			for quirk in order.quirks:
+				kinds[quirk.id] = kinds.get(quirk.id, 0) + 1
+		check(kinds.values().max() == kinds[local] and kinds.size() == 4, "Am Standort %d kommt %s" % [site, kinds])
+		var early := Variety.new()
+		early.start(3)
+		check(range(10, 60).any(func(i: int) -> bool:
+				var order := Order.random(i, rng)
+				early.dress(order, 0)
+				return order.quirk(local) != null), "%s kommt am Standort %d nicht von selbst" % [local, site])
+	Site.current = 7
+	check(Variety.place(&"wave", 1) == 3, "Nach dem letzten Standort geht es nicht von vorn los")
+
+
+## Dreierpack: Alles kommt zusammen und geht zum selben Tor, aber nie mehr, als Platz hat.
+func test_waves_share_a_gate() -> void:
+	await _start()
+	Site.current = 2
+	_game.progress.owned[&"auftraege"] = 3
+	for attempt in 6:
+		_game.orders.clear()
+		_game._new_wave(3)
+		check(_game.orders.size() >= 3 and _game.orders.all(func(order: Order) -> bool: return order.lane == _game.orders[0].lane),
+				"Nicht zum selben Tor: %s" % [_game.orders.map(func(order: Order) -> int: return order.lane)])
+	_game.progress.owned.clear()
+	_game.orders.resize(_game.progress.max_orders() - 1)
+	_game._new_wave(3)
+	check(_game.orders.size() <= _game.progress.max_orders() + 1, "Zu viele Aufträge: %d" % _game.orders.size())
+
+
+## Was drängt, schlägt der Wegweiser zuerst vor. Eine angefangene Palette bleibt trotzdem beim eigenen Auftrag.
+func test_urgent_orders_come_first() -> void:
+	await _start()
+	var plain := _order(1, {&"aepfel": 28})
+	var hurried := _order(2, {&"gurken": 28})
+	hurried.rush = 60.0
+	var window := _order(3, {&"tomaten": 28})
+	window.quirks = [Quirk.new(&"fenster")]
+	window.quirks[0].wait = Balance.WINDOW_LEAD + 20.0
+	window.quirks[0].left = 60.0
+	check(Order.best_for(_game.orders, null) == hurried, "Der Eilauftrag kommt nicht zuerst")
+	window.quirks[0].wait = Balance.WINDOW_LEAD - 1.0
+	check(Order.best_for(_game.orders, null) == window, "Für den Abholer fährt niemand los")
+	var second := _order(4, {&"zitronen": 28})
+	second.quirks = [Quirk.new(&"paar")]
+	check(Order.best_for(_game.orders, null) == window, "Eine Doppelfuhre drängt schon vor der ersten Palette")
+	second.quirks[0].left = 40.0
+	check(Order.best_for(_game.orders, null) == second, "Die zweite Palette kommt nicht gleich nach der ersten")
+	check(Order.best_for(_game.orders, _pallet([&"aepfel"])) == plain, "Angefangenes wird umgedeutet")
+
+
+## Anfangs für die meisten zu schaffen, am Ende nur mit Vorpacken: gemessen an den angenommenen Zeiten je Auftrag.
+func test_deadlines_fit_the_players() -> void:
+	for id: StringName in [&"paar", &"fenster"]:
+		var steps: Array = Variety.QUIRKS[id].steps
+		for i in range(1, steps.size()):
+			check(steps[i] < steps[i - 1], "%s wird nicht schwerer" % id)
+	var pair: Array = Variety.QUIRKS[&"paar"].steps
+	check(pair[0] >= Model.PLAYERS[&"normal"].order * Balance.DEADLINE_EASY, "Doppelfuhre beginnt zu knapp: %s" % [pair])
+	check(pair[-1] <= Model.PLAYERS[&"geuebt"].order * Balance.DEADLINE_HARD, "Doppelfuhre bleibt zu leicht: %s" % [pair])
+	var window: Array = Variety.QUIRKS[&"fenster"].steps
+	check(window[0] >= Model.PLAYERS[&"normal"].order * Balance.DEADLINE_EASY, "Abholfenster beginnt zu knapp: %s" % [window])
+	check(window[-1] <= Model.PLAYERS[&"geuebt"].order * Balance.DEADLINE_HARD, "Abholfenster bleibt zu leicht: %s" % [window])
+
+
+## Ein Arbeitstag von außen gibt den Takt vor: Die eigene Uhr bleibt auch nach dem Laden aus, gezählt wird weiter.
+func test_outer_days_keep_the_count() -> void:
+	var variety := Variety.new()
+	variety.start(4)
+	variety.begin_day(40, &"", true)
+	var choice: StringName = variety.offers(41)[1]
+	variety.next_day(choice)
+	check(variety.day == 41 and variety.today == choice, "Tag %d, %s" % [variety.day, variety.today])
+	var copy := Variety.new()
+	copy.from_save(variety.to_save())
+	copy.tick(Balance.VARIETY_DAY * 3.0)
+	check(copy.day == 41 and copy.today == choice, "Nach dem Laden läuft die eigene Uhr wieder")
+	var old := variety.to_save()
+	old.erase("clocked")
+	copy.from_save(old)
+	copy.tick(Balance.VARIETY_DAY + 1.0)
+	check(copy.day == 42, "Ohne Arbeitstag vergeht kein Tag")
+
+
+## Wer umzieht, erfährt vorher und bei der Ankunft, was dort anders ist.
+func test_moving_tells_the_place() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	_game.progress.site = 2
+	hud._notices.show_arrival(_game.progress)
+	await physics_frames(30)
+	var said := hud._notices.banner().find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+	check(Variety.PLACES[2].motto in said and Site.title(2) in said, "Ankunft sagt: %s" % [said])
+	hud._shop.confirm().show_move(_game.progress)
+	check(hud._shop.confirm()._motto.text == Variety.PLACES[3].motto, "Umzug sagt: %s" % hud._shop.confirm()._motto.text)

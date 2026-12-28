@@ -316,14 +316,6 @@ msgstr "\nRow %d of %d"
 msgid "Das Geld ist alle"
 msgstr "Out of money"
 
-msgid "%d Regal"
-msgid_plural "%d Regale"
-msgstr[0] "%d rack"
-msgstr[1] "%d racks"
-
-msgid "%d Regale"
-msgstr "%d racks"
-
 msgid "Regal"
 msgstr "Rack"
 

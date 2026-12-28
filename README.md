@@ -52,6 +52,9 @@ Rundherum:
 - Bestellte Ware zeigt am Boden ihren Platz und zählt herunter, bis der Lkw sie bringt
 - Beim Bauen steht an der Vorschau, warum etwas nicht passt; Flächen, die frei bleiben müssen, sind schraffiert
 - Ein Rahmen zeigt beim Packen die Kiste, um die es geht: grün, wenn der Auftrag sie braucht, rot, wenn nicht
+- Kisten am Boden: überall abstellen und großzügig wieder aufheben, gehalten sammelt E mehrere ein; vom Fahrzeug aus kommt Bestelltes gleich auf die eigene Palette
+- Bedienhilfen, einzeln abschaltbar: großzügiges Greifen, Lenkhilfe beim Einfahren mit leerer Gabel, Antippen statt Halten, ruhiges Bild. E bremst das Fahrzeug und steigt ab
+- Weiterspielen genau dort, wo man stand oder saß
 - Titelbild mit Weiterspielen, Neu anfangen (der alte Stand bleibt als `spielstand.dat.vorher` liegen), Einstellungen und Beenden
 - Ruhiges Bild beim Laufen und Fahren (Ich-Ansicht und dritte Person): Ziel und Laden blenden aus und kommen wieder, sobald sich dort etwas tut (F1 holt sie zurück)
 - Luftbild: Hallendach mit Dachbahnen, Lichtkuppeln, Lüftungsgeräten und Laufsteg; Solarmodule lassen dafür Platz; Schatten bis zum Horizont, Äcker mit Furchen, Saatreihen und Fahrgassen
@@ -66,7 +69,7 @@ Rundherum:
 | Mausrad | stufenlos von Ich-Perspektive bis Vogelperspektive |
 | V / Tab | Ich ↔ dritte Person / Planung von oben |
 | E | einsteigen, absteigen, Kiste nehmen, Kiste abstellen |
-| R / F | Gabel heben (aufnehmen) / senken (absetzen) |
+| R / F | Gabel heben (aufnehmen) / senken (absetzen); zu Fuß stellt F die Kiste auf den Boden |
 | 1 2 3 | Stapler: Gabel auf Regalebene |
 | Leertaste | springen, im Fahrzeug bremsen |
 | U | Laden mit Ausbauten, Meilensteinen und Umzug |
@@ -99,6 +102,7 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 - Seltene Anzeigen in Bildern (Wegweiser, Stapler, Planung, Laden, Pause, Steuerung): dasselbe mit `res://tools/ui_scenes.gd`, kleines Fenster mit `--resolution 960x540`, `en` hinter dem Ordner macht sie auf Englisch
 - Prüfbogen der Oberfläche: misst jeden Baustein in allen Zuständen und vier Auflösungen gegen seine optische Mitte und vergrößert ihn mit Fadenkreuz: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/ui_proof.gd -- <ordner>`
 - Den ersten Auftrag nur nach den Anzeigen spielen lassen, mit Protokoll jeder Anzeige: `godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <ordner> [pad]`
+- Bedienhilfen messen (Sekunden und Tastendrücke mit und ohne): `godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/measure_handling.gd`
 - Einzelne Tests: hinten `-- <Teil des Namens>` anhängen
 - Spielszenen fotografieren: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/tour.gd -- entwuerfe/<ordner>`
 - Grafik vergleichen: `godot --path . --audio-driver Dummy --screen 1 --resolution 1920x1080 -s res://tools/gallery.gd -- entwuerfe/<ordner>` zeigt ein volles Lager aus festen Blickwinkeln und misst je Bild Draw Calls, Dreiecke und Grafikzeit (`stufe=0..2`, `standort=0..4`, `regen=1`, `nur=halle,hof`)
@@ -118,6 +122,7 @@ Zeiten in `balance.gd` unter „Arbeitstag". Ganze Tage spielt `tools/play_day.g
 
 ## Gameplay einstellen
 Tempo, Preise, Löhne, Auftragsraten und Ausbauten stehen alle in `scripts/game/balance.gd`: Zahl ändern, Spiel neu starten.
+Reichweite, Zielkegel, Puffer und Lenkhilfe stehen in `scripts/player/assist.gd`.
 Ziele und Aufgaben stehen oben in `scripts/game/progress.gd`, Ein- und Verkaufspreise der Waren in `scripts/warehouse/goods.gd`.
 Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung andere Zahlen erwarten.
 
@@ -125,9 +130,11 @@ Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung 
 - Aufträge haben manchmal eine Besonderheit (Zeichen auf der Auftragskarte): **Stapelfolge** (Reihenfolge von unten), **Zerbrechlich** (sanft bremsen, weite Kurven), **Doppelfuhre** (zwei Paletten kurz nacheinander), **Abholfenster** (verladen, solange der Abholer da ist). Gelingt sie, zahlt der Auftrag mehr; sonst gibt es den normalen Lohn. Wer sie oft schafft, bekommt sie schwerer, später mehrere zugleich.
 - Jeder Tag kann eine eigene Regel haben (Zeichen oben rechts), etwa Erntetag, Großkunde oder Betriebsausflug.
 - Alles steht als Tabelle in `scripts/game/variety.gd`: `QUIRKS`, `PAIRS`, `DAYS`. Eine neue Zeile ist neuer Inhalt; nur eine ganz neue Art Besonderheit braucht dazu eine Prüfung in `quirk.gd`. Häufigkeit, Tageslänge und Schwellen: Abschnitt „Abwechslung“ in `balance.gd`
-- Schnittstelle für die Morgenbesprechung: `progress.variety.offers(tag)` nennt bis zu drei Tage zur Wahl, `begin_day(tag, wahl)` beginnt ihn und schaltet die eigene Uhr ab
+- Jeder Standort arbeitet anders (`PLACES` in derselben Datei): Hafen mit vielen Sorten und Stapelfolge, Güterbahnhof mit drei Aufträgen auf einmal zum selben Tor, Flughafen mit Abholfenstern und mehr Eile, Autobahnkreuz mit empfindlicher Ware
+- Fristen von Doppelfuhre und Abholfenster: `PAIR_TIMES` und `WINDOW_TIMES` in `balance.gd`, dahinter das Ziel `DEADLINE_EASY`/`DEADLINE_HARD`
+- Anschluss an den Arbeitstag, in `Game._ready` nach `_announce_variety()`: `progress.variety.clocked = false` und bei `day.began` einmal `progress.variety.next_day(wahl)`. Zur Wahl steht `progress.variety.offers(progress.variety.day + 1)`; ohne Wahl gilt der erste Vorschlag. Fällt die Wahl erst in der Besprechung: `begin_day(progress.variety.day, wahl)`. `quirk_watch.run_clocks(delta)` gehört in `_run_shift`, dann ruhen alle Fristen vor und nach der Schicht
 - Kurve ausrechnen, ohne zu spielen: `godot --headless --path . -s res://tools/curve.gd -- stunden=50 liste`. Zeigt je Spielertyp Einkommen, Käufe, Neues und die längste Strecke ohne Neues; Annahmen oben in `tools/curve_model.gd`
-- Den Bot mit Besonderheiten spielen lassen: `tools/play_first_order.gd -- <ordner> auftraege=10 saat=1 besonders`; Bilder der Anzeige: `tools/quirk_pictures.gd -- <ordner>`
+- Den Bot mit Besonderheiten spielen lassen: `tools/play_first_order.gd -- <ordner> auftraege=10 saat=1 besonders typ=normal tag=zwilling`; Bilder der Anzeige: `tools/quirk_pictures.gd -- <ordner>`
 - Konzept für die Zeit danach: `entwuerfe/langzeit.md`
 
 ### Deutsch und Englisch
@@ -151,6 +158,8 @@ Begriffe, damit alles gleich heißt:
 | Warenausgang (WA) | dispatch | einlagern | store |
 | Pickzettel | pick list | Punktlandung | spot on |
 | Lagerstufe | warehouse level | Serie | streak |
+| Bodenreihe / volle Reihen | floor row / full rows | Stapelfolge / Zerbrechlich | stacking order / fragile |
+| Doppelfuhre / Abholfenster | double load / pickup window | Abholer | driver |
 | Ausbauten | upgrades | Umzug | move |
 
 „WE 1“ und „WA 2“ bleiben in beiden Sprachen, denn so steht es an den Toren.

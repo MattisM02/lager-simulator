@@ -330,3 +330,6 @@ msgstr "Business as usual"
 
 msgid "%s%d %%"
 msgstr "%s%d %%"
+
+msgid "Eingang freihalten"
+msgstr "Keep the entrance clear"

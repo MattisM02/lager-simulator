@@ -50,7 +50,7 @@ func test_words_numbers_follow_the_language() -> void:
 			"Englisch: %s, %s, %s" % [Ui.euro(1500), Ui.euro(-1500), Ui.euro(1234567)])
 	check(Ui.times(1.5) == "×1.5" and Ui.times(2.0) == "×2" and Ui.rate(3) == "+€3.0/s", "Englisch: %s %s" % [Ui.times(1.5), Ui.rate(3)])
 	check(Ui.duration(24 * 3600.0) == "1 day 0 h" and Ui.duration(100 * 3600.0) == "4 days 4 h", "Dauer: %s" % Ui.duration(100 * 3600.0))
-	check(Words.many("%d Regal", "%d Regale", 1) % 1 == "1 rack" and Words.many("%d Regal", "%d Regale", 3) % 3 == "3 racks", "Mehrzahl falsch")
+	check(Words.many("Du hast %d Stern", "Du hast %d Sterne", 1) % 1 == "You have 1 star" and Words.many("Du hast %d Stern", "Du hast %d Sterne", 3) % 3 == "You have 3 stars", "Mehrzahl falsch")
 
 
 func test_words_first_start_follows_the_computer_then_the_choice() -> void:

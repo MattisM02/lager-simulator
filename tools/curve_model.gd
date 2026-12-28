@@ -93,7 +93,9 @@ func _init(player: StringName, seed_value := 1) -> void:
 ## Rechnet bis zu so vielen Stunden.
 func run(until: float) -> void:
 	while time < until * 3600.0:
+		Site.current = progress.site
 		_cycle()
+	Site.current = 0
 
 
 ## Der längste Abstand zwischen zwei Neuigkeiten dieser Arten bis zur Stunde, in Minuten, und wann er beginnt.

@@ -23,8 +23,8 @@ signal day_began(id: StringName)
 const QUIRKS := {
 	&"folge": {"name": "Stapelfolge", "sign": &"folge", "after": 5, "only": &"boden", "steps": [1, 2, 3], "pay": [1.2, 1.4, 1.6], "hint": "von unten nach oben"},
 	&"ruhig": {"name": "Zerbrechlich", "sign": &"ruhig", "after": 14, "steps": [3.2, 2.9, 2.6, 2.3, 2.0], "pay": [1.2, 1.3, 1.5, 1.7, 2.0], "hint": "sanft bremsen, weite Kurven"},
-	&"paar": {"name": "Doppelfuhre", "sign": &"paar", "after": 35, "steps": [75.0, 50.0, 30.0, 18.0, 8.0], "pay": [1.2, 1.3, 1.5, 1.7, 2.0], "hint": "beide kurz nacheinander verladen"},
-	&"fenster": {"name": "Abholfenster", "sign": &"fenster", "after": 70, "steps": [90.0, 60.0, 40.0, 25.0, 15.0], "pay": [1.2, 1.3, 1.5, 1.7, 2.0], "hint": "verladen, solange der Abholer da ist"},
+	&"paar": {"name": "Doppelfuhre", "sign": &"paar", "after": 35, "steps": Balance.PAIR_TIMES, "pay": [1.2, 1.3, 1.5, 1.7, 2.0], "hint": "beide kurz nacheinander verladen"},
+	&"fenster": {"name": "Abholfenster", "sign": &"fenster", "after": 70, "steps": Balance.WINDOW_TIMES, "pay": [1.2, 1.3, 1.5, 1.7, 2.0], "hint": "verladen, solange der Abholer da ist"},
 }
 ## Was zusammen auf einem Auftrag vorkommen kann, und ab wie vielen erfüllten Besonderheiten.
 const PAIRS: Array[Dictionary] = [
@@ -57,6 +57,19 @@ const DAYS := {
 	&"meister": {"name": "Meisterprüfung", "sign": &"ziel", "after": 75, "effects": {&"quirks": 2.5, &"own": 1.2}, "top": true},
 	&"raeumung": {"name": "Räumungsverkauf", "sign": &"einkauf", "after": 81, "effects": {&"buy": 0.4, &"store": 1.5}},
 }
+
+## Eigenheiten der Standorte, in der Reihenfolge von Site.LIST. effects wie bei den Tagen, beides malt sich mal.
+## motto: steht beim Umzug und bei der Ankunft. shelf: Anteil der Aufträge mit Regalware, der Rest ist Obst.
+## Wirkt erst, wenn es Regalware gibt. kinds: so viele Sorten mehr auf jeder Palette.
+## quirk: Diese Besonderheit kommt hier oft (Balance.PLACE_SHARE), auch wenn man sie noch nicht kennt.
+## wave: So viele Aufträge kommen auf einmal, alle zum selben Tor, dafür entsprechend seltener.
+const PLACES: Array[Dictionary] = [
+	{"motto": "", "effects": {}},
+	{"motto": "Bunte Paletten, feste Stapelfolge", "effects": {&"quirks": 1.25}, "shelf": 0.1, "kinds": 1, "quirk": &"folge"},
+	{"motto": "Aufträge kommen im Dreierpack", "effects": {&"truck": 2.0}, "wave": 3, "quirk": &"paar"},
+	{"motto": "Der Abholer wartet nicht", "effects": {&"rush": 2.0, &"quirks": 1.25}, "quirk": &"fenster"},
+	{"motto": "Empfindliche Ware", "effects": {&"clean": 1.15, &"quirks": 1.25}, "shelf": 0.75, "quirk": &"ruhig"},
+]
 
 var seed_value := 0
 ## Erfüllt je Besonderheit, je Schwierigkeit gezählt: id -> [Anzahl, …].
@@ -114,6 +127,12 @@ func begin_day(number: int, choice := &"", by_clock := false) -> void:
 	day_began.emit(today)
 
 
+## Der nächste Morgen, wenn ein Arbeitstag von außen den Takt vorgibt. Zählt selbst weiter: Ältere Spielstände
+## haben hier schon mehr Tage hinter sich als der neue Arbeitstag. choice: die Wahl aus offers(day + 1).
+func next_day(choice := &"") -> void:
+	begin_day(day + 1, choice)
+
+
 func tick(delta: float) -> void:
 	if not clocked:
 		return
@@ -126,9 +145,14 @@ func tick(delta: float) -> void:
 var focus := {}
 
 
-## Womit der heutige Tag diesen Wert malnimmt.
+## Womit der heutige Tag, der Schwerpunkt und der Standort diesen Wert malnehmen.
 func effect(key: StringName) -> float:
-	return DAYS[today].effects.get(key, 1.0) * focus.get(key, 1.0)
+	return DAYS[today].effects.get(key, 1.0) * place(&"effects", {}).get(key, 1.0) * focus.get(key, 1.0)
+
+
+## Eine Angabe zum Standort aus PLACES, hier oder für Site.LIST[index].
+static func place(key: StringName, otherwise: Variant, index := Site.current) -> Variant:
+	return PLACES[index % PLACES.size()].get(key, otherwise)
 
 
 ## Das Tor, zu dem heute alles geht, oder −1.
@@ -147,11 +171,14 @@ func dress(order: Order, own: int, taken := 0) -> bool:
 	var dice := _dice("auftrag", order.number)
 	# Erst würfeln, dann prüfen: So hängt das Ergebnis nicht davon ab, was gerade offen ist.
 	var lucky := dice.randf() < Balance.QUIRK_SHARE * effect(&"quirks")
-	var open := QUIRKS.keys().filter(func(id: StringName) -> bool: return own >= int(QUIRKS[id].after) and _suits(id, order))
+	var local: StringName = place(&"quirk", &"")
+	var open := QUIRKS.keys().filter(func(id: StringName) -> bool: return (own >= int(QUIRKS[id].after) or id == local) and _suits(id, order))
 	if taken >= Balance.QUIRK_MOST or open.is_empty():
 		return false
 	if DAYS[today].get("quirk", &"") in open:
 		open = [DAYS[today].quirk]
+	elif local in open and dice.randf() < Balance.PLACE_SHARE:
+		open = [local]
 	var fresh := open.filter(func(id: StringName) -> bool: return not seen.has(id))
 	if not lucky and fresh.is_empty():
 		return false
@@ -242,7 +269,7 @@ func succeed(id: StringName, at: int) -> void:
 
 
 func to_save() -> Dictionary:
-	return {"seed": seed_value, "done": done.duplicate(true), "seen": seen.keys(), "day": day, "today": today, "day_left": day_left}
+	return {"seed": seed_value, "done": done.duplicate(true), "seen": seen.keys(), "day": day, "today": today, "day_left": day_left, "clocked": clocked}
 
 
 ## Leer bei älteren Spielständen: Dann beginnt es mit einem neuen Startwert am ersten Tag.
@@ -257,3 +284,4 @@ func from_save(data: Dictionary) -> void:
 	if not DAYS.has(today):
 		today = &"normal"
 	day_left = data.get("day_left", Balance.VARIETY_DAY)
+	clocked = data.get("clocked", true)

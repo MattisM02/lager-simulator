@@ -98,6 +98,14 @@ func is_lunch() -> bool:
 	return running and is_working() and minutes >= Balance.DAY_LUNCH.x and minutes < Balance.DAY_LUNCH.y
 
 
+## Der wievielte Tag der Langzeitkurve heute ist. Ältere Spielstände haben dort schon mehr Tage hinter sich als hier.
+func season() -> int:
+	var variety := _game.progress.variety
+	if not phase in [Phase.MORNING, Phase.MEETING]:
+		return variety.day
+	return maxi(number, variety.day + (1 if number > 1 else 0))
+
+
 func is_over() -> bool:
 	return minutes >= Balance.DAY_END
 
@@ -251,7 +259,7 @@ func open_shift(day: StringName, on: StringName) -> void:
 	focus = on
 	goal = Briefing.target(focus, _last)
 	_apply_focus()
-	_game.progress.variety.begin_day(number, day)
+	_game.progress.variety.begin_day(season(), day)
 	phase = Phase.WORK
 	_game.start_shift()
 	stepped.emit(&"ansage")

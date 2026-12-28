@@ -4,8 +4,14 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "%d neue Aufträge"
+msgstr "%d new orders"
+
 msgid "%s, Stufe %d: zahlt %s"
 msgstr "%s, level %d: pays %s"
+
+msgid "später"
+msgstr "later"
 
 msgid "Stapelfolge"
 msgstr "Stacking order"
@@ -17,19 +23,19 @@ msgid "Zerbrechlich"
 msgstr "Fragile"
 
 msgid "sanft bremsen, weite Kurven"
-msgstr "brake gently, wide turns"
+msgstr "brake gently, take wide turns"
 
 msgid "Doppelfuhre"
 msgstr "Double load"
 
 msgid "beide kurz nacheinander verladen"
-msgstr "load both shortly after each other"
+msgstr "load both in quick succession"
 
 msgid "Abholfenster"
 msgstr "Pickup window"
 
 msgid "verladen, solange der Abholer da ist"
-msgstr "load while the driver is here"
+msgstr "load while the driver is there"
 
 msgid "Normaler Tag"
 msgstr "Normal day"
@@ -38,16 +44,16 @@ msgid "Erntetag"
 msgstr "Harvest day"
 
 msgid "Andrang"
-msgstr "Big rush"
+msgstr "Busy day"
 
 msgid "Schontag"
-msgstr "Easy day"
+msgstr "Careful day"
 
 msgid "Großkunde"
-msgstr "Major client"
+msgstr "Key account"
 
 msgid "Chefsache"
-msgstr "Boss's business"
+msgstr "Boss's orders"
 
 msgid "Rekordtag"
 msgstr "Record day"
@@ -62,22 +68,34 @@ msgid "Stapeltag"
 msgstr "Stacking day"
 
 msgid "Porzellantag"
-msgstr "China day"
+msgstr "Porcelain day"
 
 msgid "Zwillingstag"
 msgstr "Twin day"
 
 msgid "Termintag"
-msgstr "Deadline day"
+msgstr "Appointment day"
 
 msgid "Betriebsausflug"
-msgstr "Company outing"
+msgstr "Staff outing"
 
 msgid "Hochsaison"
-msgstr "High season"
+msgstr "Peak season"
 
 msgid "Meisterprüfung"
 msgstr "Master's exam"
 
 msgid "Räumungsverkauf"
 msgstr "Clearance sale"
+
+msgid "Bunte Paletten, feste Stapelfolge"
+msgstr "Mixed pallets, fixed stacking order"
+
+msgid "Aufträge kommen im Dreierpack"
+msgstr "Orders come in threes"
+
+msgid "Der Abholer wartet nicht"
+msgstr "The driver won't wait"
+
+msgid "Empfindliche Ware"
+msgstr "Fragile goods"

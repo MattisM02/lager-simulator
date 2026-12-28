@@ -531,6 +531,22 @@ func test_a_finished_pallet_is_not_asked_into_storage() -> void:
 	pallet.queue_free()
 
 
+## Ein Spielstand von vor dem Arbeitstag: Die besonderen Tage zählen dort weiter, wo sie standen.
+func test_an_older_save_keeps_its_special_days() -> void:
+	await _start()
+	var variety := _game.progress.variety
+	variety.day = 15
+	_day.number = 1
+	_day.arrive()
+	check(_day.season() == 15, "Tag %d statt 15" % _day.season())
+	_day.open_shift(&"ernte", &"tempo")
+	check(variety.day == 15 and _day.season() == 15, "Die Ansage setzt die Tage zurück: %d" % variety.day)
+	_day.number = 2
+	_day.arrive()
+	_day.arrive()
+	check(_day.season() == 16, "Neues Laden am Morgen zählt weiter: %d" % _day.season())
+
+
 # --- Hilfen -------------------------------------------------------------------------------------
 
 

@@ -52,7 +52,7 @@ func _init(game: Game) -> void:
 func open() -> void:
 	is_open = true
 	_second = false
-	ids = Briefing.days(_game.progress.variety, _game.day.number)
+	ids = Briefing.days(_game.progress.variety, _game.day.season())
 	_title.text = "Was steht heute an?"
 	_fill()
 	show()
