@@ -497,12 +497,15 @@ func _refresh() -> void:
 		_share(_mark_nodes, good, Goods.mark_mesh(good, marks[good], under)).visibility_range_end = MARK_RANGE
 	for good: StringName in _mark_nodes:
 		_mark_nodes[good].visible = marks.has(good)
-	for good: StringName in tops:
-		var far := _share(_far_loads, good, Goods.far_load_mesh(good, open % 4, tops[good]))
-		far.position.y = SIZE.y + open / 4 * Goods.CRATE_SIZE.y
+	# Oben überall dasselbe: ein Netz. Sonst je offener Kiste eines, auch das teilen sich alle Paletten.
+	var whole := tops.size() == 1 and crates.size() >= 4
+	var shown := 0 if crates.is_empty() else 1 if whole else crates.size() - open
+	for i in shown:
+		var far := _share(_far_loads, i, Goods.far_load_mesh(crates[open + i], open % 4 if whole else Goods.SINGLE))
+		far.position = Vector3.UP * (SIZE.y + open / 4 * Goods.CRATE_SIZE.y) + (Vector3.ZERO if whole else Goods.crate_spot(open % 4 + i))
 		_limit(far, true)
-	for good: StringName in _far_loads:
-		_far_loads[good].visible = tops.has(good)
+	for i: int in _far_loads:
+		_far_loads[i].visible = i < shown
 	_far_crates.visible = not crates.is_empty()
 	_shadow.visible = not crates.is_empty()
 	_far_wood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if crates.size() >= 4 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -544,7 +547,7 @@ func _show_near() -> void:
 
 
 ## Knoten für diese Ware mit einem gemeinsamen Netz.
-func _share(nodes: Dictionary, good: StringName, mesh: Mesh) -> MeshInstance3D:
+func _share(nodes: Dictionary, good: Variant, mesh: Mesh) -> MeshInstance3D:
 	if not nodes.has(good):
 		var node := MeshInstance3D.new()
 		node.layers = Layers.INDOOR

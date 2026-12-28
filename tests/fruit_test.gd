@@ -40,6 +40,25 @@ func test_full_pallets_are_as_high_as_a_man() -> void:
 	check(Game.DELIVERY_CRATES == Pallet.MAX_CRATES, "Es kommen angebrochene Paletten")
 
 
+## Kein eigenes Fernnetz je Mischung: Das kostete mitten im Spiel bis zu 23 ms.
+func test_mixed_pallets_need_no_new_far_meshes() -> void:
+	await _start()
+	var far := func() -> Array: return Goods._meshes.keys().filter(func(key: Variant) -> bool: return key is Array and key[0] == "fern")
+	var before: int = far.call().size()
+	var goods := Goods.CATALOG.keys()
+	var pallet := Pallet.create()
+	_game.add_child(pallet)
+	for i in Pallet.MAX_CRATES:
+		pallet.add_crate(goods[i * 7 % 3 + i % 2])
+		var shown := pallet._far_loads.values().filter(func(node: Node3D) -> bool: return node.visible)
+		check(shown.size() in [1, mini(i + 1, 4)], "%d Kisten: %d Netze" % [i + 1, shown.size()])
+		if shown.size() == mini(i + 1, 4):
+			# Jede offene Kiste zeigt ihre Ware auch aus der Ferne an ihrem Platz.
+			for k in shown.size():
+				check(shown[k].position.distance_to(pallet._near_loads[k].position) < 0.05, "Ware schwebt neben Kiste %d" % (i - k))
+	check(far.call().size() == before, "%d neue Netze beim Packen" % (far.call().size() - before))
+
+
 func test_every_order_fills_a_whole_pallet() -> void:
 	await _start()
 	var rng := RandomNumberGenerator.new()

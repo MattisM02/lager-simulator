@@ -219,14 +219,12 @@ func _open(member: CrewMember, order: Order, index: int) -> void:
 ## Fertig gepackt rollt sie in den Lkw. Hat sich der Auftrag erledigt, verschwindet sie.
 func _close(member: CrewMember) -> void:
 	var pallet := member.pallet
-	member.pallet = null
-	if pallet == null:
-		return
-	if member.order.work < 1.0:
+	if pallet and member.order.work < 1.0:
 		pallet.queue_free()
-		return
-	pallet.fill_up(member.goods, member.goods.size())
-	_game.send_off(pallet, member.order.lane)
+	elif pallet:
+		member.pack(member.goods.size())
+		_game.send_off(pallet, member.order.lane)
+	member.pallet = null
 
 
 static func rank_of(training: int) -> int:

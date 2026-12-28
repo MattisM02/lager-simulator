@@ -75,7 +75,7 @@ func floor_row(paint: Material = null) -> Array[MeshInstance3D]:
 		var layers := Balance.PALLET_LAYERS - i * 2
 		var meshes: Array[Mesh] = [Pallet.far_wood_mesh(), Pallet.stack_mesh(0, layers * 4, true)]
 		if goods_there:
-			meshes.append(Goods.far_load_mesh(goods_there[i % goods_there.size()], 0, 15))
+			meshes.append(Goods.far_load_mesh(goods_there[i % goods_there.size()], 0))
 		for mesh in meshes:
 			var part := MeshInstance3D.new()
 			part.mesh = mesh

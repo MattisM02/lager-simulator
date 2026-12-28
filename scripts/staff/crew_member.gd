@@ -41,7 +41,7 @@ var _aside := Vector3.ZERO
 var _avatar := Avatar.new()
 ## So viele Kisten trägt man vom Personal zu sehen.
 const HANDFUL := Balance.GRIP_CRATES
-## In diesem Bild hat schon jemand anders eine Kiste abgelegt.
+## In diesem Bild hat schon jemand anders Kisten abgelegt.
 var hands_off := false
 var _far_shadow := FarShadow.new(self)
 var _hands: Array[MeshInstance3D] = []
@@ -203,6 +203,14 @@ func pace() -> float:
 	return BOOST_PACE if boost > 0.0 else 1.0
 
 
+## Füllt die eigene Palette bis zu so vielen Kisten auf.
+func pack(count: int) -> void:
+	while pallet.crates.size() < count - 1:
+		pallet.crates.append(goods[pallet.crates.size()])
+	if pallet.crates.size() < count:
+		pallet.add_crate(goods[pallet.crates.size()])
+
+
 func work(delta: float, seconds: float) -> void:
 	seconds /= pace()
 	boost = maxf(boost - delta, 0.0)
@@ -224,9 +232,9 @@ func work(delta: float, seconds: float) -> void:
 				held = leg[3]
 				good = leg[4]
 				target = leg[5]
-				# Im ganzen Team höchstens ein Griff je Bild: Jeder baut das Aussehen der Palette neu.
+				# Im ganzen Team höchstens eine Palette je Bild, denn jedes Mal entsteht ihr Aussehen neu.
 				if pallet and pallet.crates.size() < leg[6] and not hands_off:
-					pallet.fill_up(goods, leg[6])
+					pack(leg[6])
 				break
 			from = leg[0]
 	elif _home.size() > 1:

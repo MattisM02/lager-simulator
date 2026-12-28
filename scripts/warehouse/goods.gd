@@ -20,6 +20,9 @@ static var _black: StandardMaterial3D
 ## Andere Lagerart als im Katalog, für Tests: Ware -> &"boden" oder &"regal".
 static var moved := {}
 
+## Statt einer Ecke: eine einzelne offene Kiste, siehe far_load_mesh().
+const SINGLE := -1
+
 
 ## Wo die Ware lagert: &"boden" oder &"regal".
 static func store(good: StringName) -> StringName:
@@ -226,17 +229,16 @@ static func far_crate_mesh() -> ArrayMesh:
 
 
 ## Die offene Ware oben auf dem Stapel für die Ferne, ohne die Kisten: ein Netz für alle Paletten, damit
-## der Renderer sie zusammenfasst. first: Ecke, in der die unterste der höchstens vier offenen Kisten
-## steht (0 bis 3), filled: Bit je Kiste von dort an, in der diese Ware liegt.
-static func far_load_mesh(good: StringName, first: int, filled: int) -> ArrayMesh:
-	var key := ["fern", good, first, filled]
+## der Renderer sie zusammenfasst. first: Ecke, in der die unterste der vier offenen Kisten steht (0 bis 3).
+## Mit SINGLE ist es nur eine Kiste ohne Platz: Aus ihr setzen sich gemischte und angebrochene Lagen zusammen,
+## damit nicht jede neue Mischung mitten im Spiel ein eigenes Netz braucht.
+static func far_load_mesh(good: StringName, first: int) -> ArrayMesh:
+	var key := ["fern", good, first]
 	if not _meshes.has(key):
 		var fruit := _fruit_material(good, true)
 		var geo := Geo.new()
-		for i in 4:
-			if not filled & 1 << i:
-				continue
-			var at := crate_spot(first + i)
+		for i in 1 if first == SINGLE else 4:
+			var at := Vector3.ZERO if first == SINGLE else crate_spot(first + i)
 			# Die Kisten darunter stehen je Palette etwas anders, der Streifen muss vor jeder liegen.
 			_mark(geo, good, Transform3D(Basis.IDENTITY, at), 0.006)
 			if good == &"gurken":
@@ -254,8 +256,8 @@ static func far_load_mesh(good: StringName, first: int, filled: int) -> ArrayMes
 static func warm_up() -> void:
 	for good: StringName in CATALOG:
 		load_mesh(good)
-		for first in 4:
-			far_load_mesh(good, first, 15)
+		for first in range(SINGLE, 4):
+			far_load_mesh(good, first)
 
 
 ## Wo die Kiste i in einem gerade gestapelten Stapel steht: vier je Lage.
