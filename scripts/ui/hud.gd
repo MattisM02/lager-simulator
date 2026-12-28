@@ -508,7 +508,7 @@ func _help_lines(vehicle: Vehicle) -> Array:
 		return lines
 	lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["U", "Ausbauten"], ["B", "Besten Ausbau kaufen, halten"], ["H", "Wegweiser"]])
 	if not Pad.active:
-		lines.append_array([["Mausrad", "Zoom"], ["F3  M", "Grafik / Ton"], ["F12", "Foto"]])
+		lines.append_array([["Mausrad", "Zoom"], ["F3  M", "Grafik / Ton"], ["F11  F12", "Vollbild / Foto"]])
 	lines.append_array([["Esc", "Pause"], ["F1", "Einklappen"]])
 	return lines
 

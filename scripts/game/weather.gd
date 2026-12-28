@@ -85,7 +85,7 @@ func _process(delta: float) -> void:
 	_hear()
 	if _paying != (factor() > 1.0):
 		_paying = not _paying
-		_game.message.emit("Regen: Alle bestellen von zu Hause. +25 % auf jeden Auftrag" if _paying else "Der Regen hat aufgehört")
+		_game.message.emit("Regen: +25 % auf jeden Auftrag" if _paying else "Der Regen hat aufgehört")
 
 
 func _physics_process(_delta: float) -> void:

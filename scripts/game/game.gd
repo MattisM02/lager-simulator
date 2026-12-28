@@ -456,7 +456,7 @@ func watch_speed(delta: float) -> void:
 		_fewer_pixels = true
 		_auto_quality = false
 	set_quality(mini(_quality + 1, Quality.LOW) as Quality)
-	message.emit("Grafik automatisch auf %s gestellt. F3 ändert sie." % QUALITY_NAMES[_quality])
+	message.emit("Grafik: %s (automatisch)" % QUALITY_NAMES[_quality])
 
 
 ## Mittel spart indirektes Licht, Niedrig zusätzlich Spiegelungen, Kantenglättung und die
@@ -512,7 +512,7 @@ func _tune(vehicle: Vehicle) -> void:
 
 func pay(amount: int) -> bool:
 	if money < amount:
-		message.emit("Dafür reicht das Geld nicht.")
+		message.emit("Zu teuer")
 		return false
 	money -= amount
 	return true
@@ -535,14 +535,14 @@ func look_at_spot(at: Vector3) -> void:
 ## Bestellt eine volle Palette. Sie kommt nach kurzer Zeit im Wareneingang an.
 func order_goods(good: StringName, by_hand := true) -> bool:
 	if _free_inbound_slot() < 0:
-		message.emit("Wareneingang ist voll. Erst Paletten einlagern.")
+		message.emit("Wareneingang voll: erst einlagern")
 		return false
 	var price := delivery_price(good)
 	if not pay(price):
 		return false
 	var slot := _free_inbound_slot()
 	_reserved[slot] = good
-	message.emit("%s bestellt, Lieferung kommt gleich." % Goods.title(good))
+	message.emit("%s bestellt" % Goods.title(good))
 	var timer := get_tree().create_timer(DELIVERY_TIME, false, true)
 	var delivery := {"good": good, "slot": slot, "paid": price, "timer": timer, "by_hand": by_hand}
 	_coming.append(delivery)
@@ -674,7 +674,7 @@ func buy_upgrade(id: StringName) -> bool:
 	if not progress.is_unlocked(id) or progress.is_maxed(id):
 		return false
 	if id == &"tor" and _is_lane_blocked(Hall.EXPRESS_LANE):
-		message.emit("Vor WA 3 steht ein Regal. Erst abreißen.")
+		message.emit("Vor WA 3 steht ein Regal")
 		return false
 	if not pay(progress.price(id)):
 		return false
@@ -719,7 +719,7 @@ func _open_express_gate() -> void:
 	await hall.rebuild(true)
 	set_quality(_quality)
 	_opening = false
-	message.emit("Express-Tor WA 3 ist offen, der Lkw ist unterwegs.")
+	message.emit("Express-Tor WA 3 ist offen")
 	_open_part(Vector3(Hall.EXPRESS_GATE, 0, Hall.NORTH + 6.0), "WA 3 offen")
 
 
@@ -737,7 +737,7 @@ func _grow_wing() -> void:
 		var party := create_tween()
 		party.tween_interval(1.6)
 		party.tween_callback(_open_part.bind(Vector3(Wing.EAST - Wing.WIDTH / 2, Wing.HEIGHT, Wing._middle(_wing.built - 1)), "+%s/min" % Ui.euro(roundi(progress.wing_income() * 60.0 / _wing.built))))
-		message.emit(("Halle 2 ist gewachsen: Abschnitt %d von %d arbeitet." + (" Tab zeigt sie dir." if _worth_seeing > 0.0 else "")) % [_wing.built, Wing.SECTIONS])
+		message.emit("Halle 2: Abschnitt %d von %d arbeitet" % [_wing.built, Wing.SECTIONS])
 
 
 func _run_wing(delta: float) -> void:
@@ -967,7 +967,7 @@ func _run_rush(delta: float) -> void:
 	if order:
 		order.rush = maxf(order.rush - delta, 0.0)
 		if order.rush == 0.0:
-			message.emit("Auftrag #%d eilt nicht mehr, er zahlt wieder normal." % order.number)
+			message.emit("Auftrag #%d eilt nicht mehr" % order.number)
 			order = null
 	else:
 		_rush_timer -= delta
@@ -989,7 +989,7 @@ func _run_demand(delta: float) -> void:
 	if demand:
 		demand_left -= delta
 		if demand_left <= 0.0:
-			message.emit("%s: Die Nachfrage ist wieder normal." % Goods.title(demand))
+			message.emit("%s: nicht mehr gefragt" % Goods.title(demand))
 			demand = &""
 		return
 	_demand_timer -= delta
@@ -1061,7 +1061,7 @@ func call_customer() -> bool:
 	var order := orders[-1]
 	order.reward = roundi(order.reward * CALL_FACTOR)
 	call_left = CALL_PAUSE
-	message.emit("Auftrag #%d vom Stammkunden: zahlt %s%s" % [order.number, Ui.times(CALL_FACTOR), ", alles ist auf Lager." if in_stock.call(order) else "."])
+	message.emit("Stammkunde: Auftrag #%d zahlt %s" % [order.number, Ui.times(CALL_FACTOR)])
 	called.emit(true)
 	return true
 
@@ -1085,7 +1085,7 @@ func _deliver(delivery: Dictionary) -> void:
 	var slot: int = delivery.slot
 	var truck := hall.trucks[Hall.INBOUND_GATES.find(_inbound_gate(slot))]
 	if not truck.has_room():
-		message.emit("Der Lkw holt gerade neue Ware. %s kommen, sobald er zurück ist." % Goods.title(good))
+		message.emit("%s kommen mit dem nächsten Lkw" % Goods.title(good))
 	while not truck.has_room():
 		await get_tree().physics_frame
 		if delivery not in _coming:
@@ -1093,7 +1093,7 @@ func _deliver(delivery: Dictionary) -> void:
 	_coming.erase(delivery)
 	truck.unload()
 	_roll_in(_spawn_inbound(good, slot), slot)
-	message.emit("Ware ist da: %s im Wareneingang." % Goods.title(good))
+	message.emit("%s sind da" % Goods.title(good))
 
 
 func _spawn_inbound(good: StringName, slot := 0) -> Pallet:
@@ -1219,7 +1219,7 @@ func show_cheer(member: CrewMember) -> void:
 func show_promotion(member: CrewMember, level: int) -> void:
 	member.level = level
 	var faster := roundi(Progress.SKILL_PACE * (level - 1) * 100.0)
-	message.emit("%s ist jetzt Stufe %d und packt %d %% schneller" % [member.nickname, level, faster])
+	message.emit("%s, Stufe %d: packt %d %% schneller" % [member.nickname, level, faster])
 	var big := 2.4 if player.rig.is_plan() else 1.0
 	_rise_text("Stufe %d!" % level, member.global_position + Vector3.UP * 2.7, 0.24 * big, CrewMember.GOLD)
 	Confetti.rain(self, member.global_position + Vector3.UP * 3.0, 1.2, 50)
@@ -1316,7 +1316,7 @@ func _on_jolted(force: float, vehicle: Vehicle) -> void:
 		lost = lost or (not pallet.jolted and _is_wanted(pallet))
 		pallet.jolted = true
 	if lost:
-		message.emit("Angestoßen: Für diese Palette gibt es keinen Zuschlag für saubere Fahrt.")
+		message.emit("Angestoßen: kein Zuschlag für saubere Fahrt")
 
 
 func _on_pallet_dropped(pallet: Pallet) -> void:
@@ -1391,7 +1391,7 @@ func _ship(order: Order, pallet: Pallet) -> void:
 		Confetti.rain(self, pallet.global_position + Vector3.UP * 4.5, 6.0, 140)
 		message.emit("Neue Bestzeit: Auftrag #%d in %s verladen" % [order.number, Order.clock(order.seconds)])
 	elif first:
-		message.emit("Auftrag #%d in %s verladen. Wer schneller packt, bekommt mehr Lohn." % [order.number, Order.clock(order.seconds)])
+		message.emit("Auftrag #%d in %s verladen: schneller zahlt mehr" % [order.number, Order.clock(order.seconds)])
 	pallet.remove_from_group("pallets")
 	pallet.set_carried(true)
 	send_off(pallet, order.lane)

@@ -175,7 +175,7 @@ func _init(game: Game, pictures: Pictures) -> void:
 	add_to_group("plan_bar")
 	_game = game
 	var rows := Ui.column(self, 10)
-	_report = ReportRow.new(game)
+	_report = ReportRow.new(game, pictures.goods)
 	rows.add_child(_report)
 	var over := Control.new()
 	over.mouse_filter = MOUSE_FILTER_IGNORE
@@ -327,7 +327,7 @@ func _show_ask() -> void:
 
 func refresh() -> void:
 	var stock := _game.stock()
-	_report.refresh(stock)
+	_report.refresh(stock, full)
 	_show_first_tools()
 	for good: StringName in _goods:
 		var tile: Tile = _goods[good]

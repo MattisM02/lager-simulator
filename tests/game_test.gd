@@ -1571,6 +1571,10 @@ func test_hud_report_shows_income_and_bottleneck() -> void:
 	var room := Vector2i(1, 12)
 	check("fehlen" in Report.advice(_game, {}, room, room).text, "fehlende Ware nicht gemeldet")
 	check("Wareneingang voll" in Report.advice(_game, {}, room, full).text, "voller Wareneingang nicht gemeldet")
+	for case: Array in [[{}, room, room], [{}, room, full], [{&"aepfel": 5}, full, room], [{&"aepfel": 5}, room, room]]:
+		var hint := Report.advice(_game, case[0], case[1], case[2])
+		check(hint.has("sign") != hint.has("good") and hint.get("note", "") != "", "Rat ohne Zeichen: %s" % hint)
+	check(Report.advice(_game, {&"aepfel": 0}, room, room).note == "−1", "Rat nennt nicht, wie viel fehlt")
 	check("Kein Regalplatz" in Report.advice(_game, {&"aepfel": 5}, full, room).text, "volle Regale nicht gemeldet")
 	check(Report.advice(_game, {&"aepfel": 5}, room, room).text == "1 Auftrag wartet auf dich", "wartender Auftrag fehlt")
 	order.helper = 0
@@ -1648,7 +1652,10 @@ func test_plan_sums_up_waiting_bonuses() -> void:
 	_game._spawn_inbound(&"gurken", 4).set_carried(true)
 	_game._spawn_inbound(&"gurken", 5)
 	await _frames(20)
-	check(sign.visible and sign.text == "2× einlagern\n+24 €", "Schild: '%s'" % sign.text)
+	check(sign.visible and sign.text.strip_edges() == "2×\n+24 €" and _icons(sign) == [&"fach", &""], "Schild: '%s' %s" % [sign.text, _icons(sign)])
+	_tap(KEY_F1)
+	await _frames(20)
+	check(sign.text == "2× einlagern\n+24 €" and _icons(sign) == [&"", &""], "Schild mit F1: '%s'" % sign.text)
 
 
 func test_plan_signs_show_what_waits_at_the_gates() -> void:
@@ -1661,7 +1668,16 @@ func test_plan_signs_show_what_waits_at_the_gates() -> void:
 	order.helper = -1
 	await _frames(20)
 	var sign := _game.marks._signs[0]
-	check(sign.text == "WA 1: 1 offen\n+%s" % Ui.euro(_game.reward_for(order, true)), "Schild: '%s'" % sign.text)
+	var worth := "+" + Ui.euro(_game.reward_for(order, true))
+	check(sign.text.strip_edges() == "1×\n" + worth and _icons(sign) == [&"vertraege", &""], "Schild: '%s' %s" % [sign.text, _icons(sign)])
+	# Das Zeichen steht links neben der Zahl, nicht darauf und nicht außerhalb der Karte.
+	var icon: GlyphSprite = _game.marks._icons[sign][0]
+	var left := icon.offset.x * icon.pixel_size - PlanMarks.ICON / 2
+	check(left > -_game.marks.card_size(sign).x / 2 and left < 0.0, "Zeichen steht bei %.2f" % left)
+	_tap(KEY_F1)
+	await _frames(20)
+	check(sign.text == "WA 1: 1 offen\n" + worth, "Schild mit F1: '%s'" % sign.text)
+	_tap(KEY_F1)
 	order.helper = 0
 	await _frames(20)
 	check(not sign.visible, "Schild ohne Neuigkeit: '%s'" % sign.text)
@@ -1735,6 +1751,12 @@ func test_plan_help_button_solves_the_problem() -> void:
 	order.lines = {&"nektarinen": 900}
 	await _frames(20)
 	check(row.advice.action == &"order" and row._help_text.text == "Bestellen", "Kein Bestellknopf: %s" % row.advice)
+	check(row._picture.is_visible_in_tree() and row._note.text.begins_with("−") and not row._advice.visible, "Rat steht nicht als Bild da: %s" % row._note.text)
+	_tap(KEY_F1)
+	await _frames(20)
+	check(row._advice.is_visible_in_tree() and not row._brief.visible, "F1 zeigt den Rat nicht als Satz")
+	_tap(KEY_F1)
+	await _frames(20)
 	var place := row._help.get_global_rect()
 	check(get_viewport().get_visible_rect().encloses(place), "Knopf ragt aus dem Bild: %s" % place)
 	_tap(KEY_F)
@@ -2308,11 +2330,13 @@ func test_vehicle_display_follows_the_order() -> void:
 	jack.load_pallet = pallet
 	jack.show_orders(orders)
 	jack.refresh_screen()
-	check("AUFTRAG 8" in jack._display.text() and "+1 Gurken" in jack._display.text(), "Display: %s" % jack._display.text())
+	check("AUFTRAG 8" in jack._list.text() and "0/1 Gurken" in jack._list.text(), "Zettel: %s" % jack._list.text())
+	# Das Display wiederholt den Auftrag nicht: nur Zeichen und Balken.
+	check(jack._display.text().strip_edges() == "" and jack._display._sign.id == &"kiste" and is_equal_approx(jack.page.bar, 0.5), "Display: %s" % jack.page)
 	second.lines = {&"zitronen": 1}
 	jack.show_orders(orders)
 	jack.refresh_screen()
-	check("WA 2" in jack._display.text(), "fertige Palette: %s" % jack._display.text())
+	check(jack._display._sign.id == &"verladen" and jack.page.done and "WA 2" in jack._list.text(), "fertige Palette: %s" % jack.page)
 	jack.load_pallet = null
 	jack.show_orders([] as Array[Order])
 	jack.refresh_screen()
@@ -2364,6 +2388,13 @@ func test_vehicle_bike_shows_the_way() -> void:
 	_player.rig.pitch = 0.0
 	await physics_frames(90)
 	check(bike._arrow.visible and " m" in bike._phone.text(), "kein Wegweiser am Lenker: %s" % bike._phone.text())
+	check(bike._phone._sign.visible and not Guide.next_step(_game).text in bike._phone.text(), "Am Lenker steht ein Satz: %s" % bike._phone.text())
+	for step: Dictionary in [Guide._step("", Vector3.ZERO, 1.0, &"nektarinen", &"", "12×"), Guide._step("", Vector3.ZERO, 1.0, &"", &"kiste", "5/5 · 120 s")]:
+		bike.show_way(step)
+		for label: Label3D in bike._phone.find_children("*", "Label3D", true, false):
+			var box := label.transform * label.get_aabb()
+			check(label.text == "" or box.position.x > -bike._phone.size.x / 2 and box.end.x <= bike._phone.size.x / 2 and box.position.y > -bike._phone.size.y / 2 - 0.002,
+					"„%s“ ragt über das Handy: %s" % [label.text, box])
 	var camera := _player.rig.camera
 	check(camera.is_position_in_frustum(bike._phone.global_position), "Halterung liegt außerhalb des Bilds")
 	for way: Array in [[Vector3(0, 0, -5), 0.0], [Vector3(-9, 0, 8.58), PI / 2], [Vector3(9, 0, 8.58), -PI / 2]]:
@@ -4498,7 +4529,7 @@ func test_hud_key_help_folds_once_learned() -> void:
 			result.append_array((line[0] as String).split("  "))
 		return result
 	# Für Neue nur das Nötigste, ausgeklappt jede Taste, die in dieser Lage etwas tut.
-	var always := ["WASD", "E", "V", "Tab", "U", "B", "H", "Mausrad", "F3", "M", "F12", "Esc", "F1"]
+	var always := ["WASD", "E", "V", "Tab", "U", "B", "H", "Mausrad", "F3", "M", "F11", "F12", "Esc", "F1"]
 	for expected: Array in [[null, ["WASD", "F1"], ["Umschalt"]],
 			[_vehicle("BT"), ["WASD", "E", "F1"], ["Leertaste", "R", "F"]],
 			[_vehicle("Fahrrad"), ["WASD", "E", "F1"], ["Leertaste"]],
@@ -4532,6 +4563,49 @@ func test_hud_key_help_folds_once_learned() -> void:
 	var kept := Progress.new()
 	kept.from_save(_game.progress.to_save())
 	check(kept.learned == _game.progress.learned, "Gelerntes geht beim Speichern verloren")
+
+
+func test_hud_clipboard_replaces_the_own_card() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	while _game.orders.size() < 2:
+		_game._new_order()
+	_game.orders.resize(2)
+	_game.crew.hide()
+	for order in _game.orders:
+		order.helper = -1
+		order.lane = 0
+	_game.orders[0].lines = {&"aepfel": 2}
+	_game.orders[1].lines = {&"gurken": 3}
+	var jack := _vehicle("BT")
+	jack.grab(Pallet.create(&"aepfel", 1))
+	_put(jack, Vector3(0, 0, 4), 0.0)
+	var numbers := func() -> Array: return hud._orders.cards().map(func(card: OrderCards.Card) -> int: return card.number)
+	var own := _game.orders[0].number
+	var other := _game.orders[1].number
+	# Drittperson: Den Zettel kann man nicht lesen, also steht die Karte da.
+	_player.enter(jack)
+	_player.rig.zoom_target = CameraRig.THIRD
+	await _seconds(2.0)
+	check(own in numbers.call(), "Karte fehlt in der dritten Person: %s" % [numbers.call()])
+	_player.rig.zoom_target = 0.0
+	_player.rig.yaw = 0.0
+	_player.rig.pitch = -0.2
+	await _seconds(2.0)
+	check(jack.board_order.number == own and numbers.call() == [other], "Auftrag steht doppelt da: %s" % [numbers.call()])
+	check(hud._orders.cards()[0]._slim, "Der nächste Auftrag drängt sich auf")
+	# Ein kurzer Blick zurück lässt nichts springen, ein längerer holt die Karte.
+	_player.rig.yaw = PI
+	await _seconds(0.3)
+	check(own not in numbers.call(), "Karte springt bei jedem Blick")
+	await _seconds(1.5)
+	check(own in numbers.call(), "Beim Blick nach hinten steht der Auftrag nirgends")
+	# Die Uhr eines Eilauftrags hat der Zettel nicht: Sie bleibt, allein.
+	_player.rig.yaw = 0.0
+	_game.orders[0].rush = 50.0
+	await _seconds(1.0)
+	var card: OrderCards.Card = hud._orders.cards()[0]
+	check(card.number == own and "EILT" in _texts(card) and not "Äpfel" in _texts(card) and not "WA" in _texts(card), "Uhr: %s" % _texts(card))
 
 
 func test_hud_orders_fit_their_panel() -> void:
@@ -5082,7 +5156,7 @@ func test_hud_greets_at_the_new_site() -> void:
 	check(banner != null, "Keine Begrüßung am neuen Standort")
 	if banner:
 		var text := _texts(banner)
-		check(Site.title(1) in text and "+75 % Erlös" in text and "3 Sterne" in text, "Begrüßung sagt: %s" % text)
+		check(Site.title(1) in text and "+75 % Erlös" in text and "Mitgebracht" in text, "Begrüßung sagt: %s" % text)
 		_check_fits(banner)
 
 
@@ -5725,11 +5799,12 @@ func test_hud_level_banner_names_only_what_is_new() -> void:
 	notices.show_level(3, progress)
 	await _frames(3)
 	var text := _texts(notices.banner())
-	check("Mengenrabatt" in text and "Kommissionierer" not in text, "Mitgebrachtes gilt als neu: %s" % text)
+	var signs := _glyphs(notices.banner())
+	check(&"einkauf" in signs and &"personal" not in signs, "Mitgebrachtes gilt als neu: %s %s" % [text, signs])
 	progress.level = 14
 	notices.show_level(14, progress)
 	await _seconds(6.5)
-	check(notices.banner() != null and "Förderbahn" in _texts(notices.banner()), "Förderbahn wird nicht angekündigt")
+	check(notices.banner() != null and &"bahn" in _glyphs(notices.banner()), "Förderbahn wird nicht angekündigt")
 
 
 func test_hud_tasks_follow_the_last_goal() -> void:
@@ -5881,6 +5956,23 @@ func test_hud_level_comes_before_what_it_brings() -> void:
 	check(notices._banners.any(func(entry: Dictionary) -> bool: return entry.caption == "Neu in der Halle"), "Ausstattung fehlt in der Reihe")
 
 
+func test_hud_level_waits_with_other_step_banners() -> void:
+	# Warenkunde und Fahrpraxis tragen dasselbe Abzeichen wie der Aufstieg, sind aber keiner.
+	for kind in 2:
+		await _start()
+		var notices: Notices = _game.get_node("Hud")._notices
+		if kind == 0:
+			notices.show_good(&"aepfel", 2)
+		else:
+			notices.show_practice("BT", 2)
+		var waiting: String = notices._banners[0].title
+		_game.progress.level = 2
+		notices.show_level(2, _game.progress)
+		check(notices._banners.size() == 2 and notices._banners[0].title == "Lagerstufe 2" and notices._banners[1].title == waiting,
+				"In der Reihe stehen: %s" % [notices._banners.map(func(entry: Dictionary) -> String: return entry.title)])
+		await clean_up()
+
+
 func test_hud_celebrates_level_and_goal() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
@@ -5893,7 +5985,7 @@ func test_hud_celebrates_level_and_goal() -> void:
 		return
 	var text := _texts(banner)
 	check("+5 % Erlös" in text, "Banner nennt den Bonus nicht: %s" % text)
-	check("Lagerstufe 2" in text and "Tragegurt" in text and "Mehr Kunden" in text, "Banner nennt das Neue nicht: %s" % text)
+	check("Lagerstufe 2" in text and "NEU IM LADEN" in text and &"tragen" in _glyphs(banner) and &"auftraege" in _glyphs(banner), "Banner zeigt das Neue nicht: %s %s" % [text, _glyphs(banner)])
 	_check_fits(banner)
 	# Oben, nicht mitten im Bild, wo man beim Fahren hinsieht.
 	check(banner.get_global_rect().end.y < screen.size.y * 0.25, "Banner verdeckt die Bildmitte: %s" % banner.get_global_rect())
@@ -6014,6 +6106,17 @@ func _texts(part: Control) -> String:
 		if button.is_visible_in_tree():
 			result.append(button.text)
 	return "\n".join(result)
+
+
+## Zeichen vor den Zeilen eines Schilds in der Planung.
+func _icons(sign: Label3D) -> Array:
+	return _game.marks._icons[sign].map(func(icon: GlyphSprite) -> StringName: return icon.id)
+
+
+## Alle sichtbaren Zeichen eines Teils der Anzeige.
+func _glyphs(part: Control) -> Array:
+	return part.find_children("*", "Control", true, false).filter(func(node: Control) -> bool: return node is Glyph and node.is_visible_in_tree()).map(
+			func(node: Glyph) -> StringName: return node.id)
 
 
 ## Was die Zielhilfe an der Gabel gerade zeigt.
