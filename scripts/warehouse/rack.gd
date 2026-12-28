@@ -337,16 +337,16 @@ func show_tag(amount: float, view_yaw: float, brief := false) -> void:
 	tag.transparency = 1.0 - amount
 	var free := slots.count(null)
 	var sideways: bool = view[1]
-	tag.text = "%s%s%d/%d" % [_place.right(3), "\n" if sideways else "  ", slots.size() - free, slots.size()]
+	# Den Text nur einmal setzen: Jede Änderung baut das Schild neu, auch wenn am Ende dasselbe dasteht.
+	var text := "" if brief and not hovered else "%s%s%d/%d" % [_place.right(3), "\n" if sideways else "  ", slots.size() - free, slots.size()]
 	tag.modulate = FULL if free == 0 else Color.WHITE
-	if brief and not hovered:
-		tag.text = ""
 	if found > 0:
 		# Nur die Menge, sonst laufen die Schilder nebeneinander stehender Regale ineinander.
-		tag.text = "%d×" % found
+		text = "%d×" % found
 		tag.modulate = FOUND
 	if hovered:
-		tag.text += "\n" + summary()
+		text += "\n" + summary()
+	tag.text = text
 	_lift = _lift_now()
 	tag.offset.y = _lift / tag.pixel_size
 	_show_card(amount)
