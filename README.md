@@ -99,7 +99,8 @@ Rundherum:
 Ein neuer Test ist eine Methode `test_*` in `tests/<name>_test.gd` (`extends TestCase`).
 Engine-Fehler und Warnungen machen einen Test ebenfalls rot.
 
-Arbeitstag: `scripts/day/` (`day.gd` Ablauf, `entrance.gd` Gebäude, `rooms.gd` Einrichtung, `swing_door.gd` Türen), Anzeige in `scripts/ui/day_view.gd`,
+Arbeitstag: `scripts/day/` (`day.gd` Ablauf, `entrance.gd` Gebäude, `rooms.gd` Einrichtung, `office.gd` Chefbüro, `pinboard.gd` Pinnwand, `meeting.gd` Stehkreis, `day_sounds.gd` Geräusche, `swing_door.gd` Türen),
+Anzeige in `scripts/ui/day_view.gd` und `meeting_view.gd`. Eine neue Ansage ist eine Zeile in `briefing.gd` (FOCUS), ein neuer Tag eine in `variety.gd` (DAYS), ein neuer Aushang eine in `pinboard.gd` (NOTES);
 Zeiten in `balance.gd` unter „Arbeitstag". Ganze Tage spielt `tools/play_day.gd`, Bilder der Räume macht `tools/day_pictures.gd`.
 
 ## Gameplay einstellen

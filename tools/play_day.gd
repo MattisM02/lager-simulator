@@ -1,7 +1,7 @@
 extends "res://tools/play_first_order.gd"
 ## Spielt ganze Arbeitstage durch: vom Auto zur Tür, umziehen, stempeln, Aufträge packen, ausstempeln, heimfahren.
 ## Folgt wie play_first_order.gd nur den Anzeigen und drückt echte Tasten. Misst, wie lange Morgen und Tag dauern.
-##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_day.gd -- <Ordner> [pad] [skip] [kurz] [bilder]
+##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_day.gd -- <Ordner> [pad] [skip] [kurz] [bilder] [saat=3]
 ## skip: Wege am Morgen und Abend überspringen. kurz: Die Uhr springt nach zwei Minuten Arbeit auf kurz vor Feierabend.
 ## bilder: Sie springt schon nach fünf Sekunden, für schnelle Bilder von Morgen und Abend.
 
@@ -22,6 +22,10 @@ func _run() -> void:
 	_player.capture_mouse = false
 	root.add_child(_game)
 	_hud = _game.get_node("Hud")
+	for arg in args:
+		if arg.begins_with("saat="):
+			_game.rng.seed = int(arg.get_slice("=", 1))
+			_game.progress.variety.start(int(arg.get_slice("=", 1)))
 	var day := _game.day
 	day.arrive()
 	var marks := {}
@@ -102,7 +106,7 @@ func _choose() -> void:
 			click.pressed = 60 * 25 - _wait_order == 120
 			click.position = tile.get_global_rect().get_center()
 			click.global_position = click.position
-			root.push_input(click)
+			root.push_input(click, true)
 	if _wait_order > 60 * 25 - 260:
 		return
 	_wait_order = 0
@@ -122,6 +126,8 @@ func _watch_still() -> void:
 		return
 	var step := _hud._waypoint.step()
 	print("!!! %.0f s auf der Stelle: %s auf %s, Ziel %s, Schritt %s, Hinweis '%s', Hand %s" % [_frame / 60.0, at, _player.vehicle, step.get("at"), step, _hud._prompt_text.text, _player.carried])
+	print("    Tasten %s, Taste vor %s, Weg %s, Drehung %.2f, Menü %s, Planung %s, Steuerung %s, seitlich %d %s" % [_held, Input.is_action_pressed("move_forward"), _path,
+			_player.rig.yaw, _player.in_menu, _player.rig.is_plan(), _player.has_control(), _aside, _side])
 	for order in _game.orders:
 		print("    Auftrag %d WA %d %s Helfer %d Besonderes %s" % [order.number, order.lane + 1, order.lines, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id)])
 	for vehicle: Vehicle in get_nodes_in_group("vehicles"):

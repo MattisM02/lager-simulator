@@ -26,6 +26,9 @@ var _axes := {}
 var _frame := 0
 var _seen := ""
 var _shots := 0
+var _tries := 0
+var _stuck_at := Vector3.INF
+var _back_off := 0
 var _most := 60
 ## Zurücksetzen auf die Gabelseite: erst Anlauf nehmen, dann rückwärts.
 var _lined_up := false
@@ -175,11 +178,16 @@ func _walk(step: Dictionary) -> void:
 	_stuck = _stuck + 1 if _player.global_position.distance_to(_last) < 0.01 else maxi(_stuck - 1, 0)
 	_last = _player.global_position
 	if _stuck > 40:
-		_aside = 60
+		# Jedes Mal ein Stück weiter ausholen: Quer vor einem steht oft das eigene Fahrzeug.
+		_tries = 0 if _player.global_position.distance_to(_stuck_at) > 4.0 else mini(_tries + 1, 6)
+		_stuck_at = _player.global_position
+		_aside = 60 + 30 * _tries
+		_back_off = 20 * _tries
 		_stuck = 0
 		_side = &"left" if _side == &"right" else &"right"
 	_aside -= 1
-	_move(&"forward" if absf(off) < 0.5 else &"", _side if _aside > 0 else &"")
+	_back_off -= 1
+	_move(&"back" if _back_off > 0 else &"forward" if absf(off) < 0.5 else &"", _side if _aside > 0 else &"")
 
 
 ## Gilt der Hinweis unten dem Ding, zu dem der Wegweiser schickt? Wer daneben steht, sieht den der Nachbarpalette.

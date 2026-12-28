@@ -63,7 +63,7 @@ func _card(geo: Geo, id: StringName, at: Vector2, size: Vector2, turn: float, to
 	geo.sphere(Geo.material(pins[_texts.size() % 3], 0.35), 0.013, Vector3(at.x, at.y + size.y / 2 - 0.025, 0.034), Vector3.ONE, 10)
 	var label := Geo.sign_text(self, "", Vector3(at.x, at.y - 0.012, 0.0265 + _texts.size() * 0.0006), 0.03, Color(0.1, 0.12, 0.16))
 	label.font_size = 40
-	label.pixel_size = 1.0 / PER_METER / 1.32
+	label.pixel_size = 1.0 / PER_METER / (1.7 if id.begins_with("zettel") else 1.32)
 	label.width = (size.x - 0.06) / label.pixel_size
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.rotation_degrees.z = turn

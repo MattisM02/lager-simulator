@@ -465,6 +465,61 @@ func test_office_desk_and_board_open_planning_and_shop() -> void:
 	check((_game.get_node("Hud") as Hud)._shop.is_open, "Die Ausbauten gehen nicht auf")
 
 
+func test_a_finished_pallet_at_the_wrong_gate_says_where_it_belongs() -> void:
+	await _start()
+	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0]
+	var right := _game.orders[0]
+	var other := _game.orders[1]
+	right.lane = 1
+	other.lane = 0
+	other.lines = {&"zitronen": 4}
+	right.lines = {&"aepfel": 8}
+	var pallet := Pallet.create()
+	_game.add_child(pallet)
+	for i in 8:
+		pallet.add_crate(&"aepfel")
+	var lane := Hall.outbound_lane(0).get_center()
+	pallet.global_position = Vector3(lane.x, 0.0, lane.y)
+	jack.load_pallet = pallet
+	var text := _game.drop_hint(jack)
+	check("#%d gehört an WA 2" % right.number in text, "Am falschen Tor steht: %s" % text)
+	check(_player.unwanted, "Die Taste leuchtet, obwohl Absetzen hier nichts bringt")
+
+
+## Neben dem Regal leuchtete F mit Haken: Wer dem folgte, setzte die fertige Palette ab und nahm sie wieder auf, ohne Ende.
+func test_a_finished_pallet_is_not_asked_into_storage() -> void:
+	await _start()
+	_game.day.phase = Day.Phase.WORK
+	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0]
+	var pallet := Pallet.create(&"aepfel", 8)
+	_game.add_child(pallet)
+	_player.enter(jack)
+	jack.load_pallet = pallet
+	# Genau vor einen freien Lagerplatz stellen.
+	for store: Store in get_tree().get_nodes_in_group("stores"):
+		var index := store.slots.find(null)
+		if index < 0 or not store.takes(pallet):
+			continue
+		var slot := store.slot_transform(index)
+		jack.global_basis = slot.basis.orthonormalized()
+		jack.global_position += slot.origin - jack.load_point()
+		jack.global_position.y = 0.0
+		if jack.fork_task().do == &"store":
+			break
+	check(jack.fork_task().do == &"store", "Kein freier Lagerplatz in Reichweite")
+	_game.set_physics_process(false)
+	jack.set_physics_process(false)
+	var hud: Hud = _game.get_node("Hud")
+	for finished: bool in [false, true]:
+		for order in _game.orders:
+			order.lines = {&"aepfel": 8} if finished and order == _game.orders[0] else {&"zitronen": 4}
+		hud._process(1.0 / 60.0)
+		var lit: bool = hud._prompt.visible and hud._prompt_key.visible and hud._prompt_key.get_meta("strong", false)
+		check(lit != finished, "Fertig %s, F leuchtet %s" % [finished, lit])
+	jack.load_pallet = null
+	pallet.queue_free()
+
+
 # --- Hilfen -------------------------------------------------------------------------------------
 
 

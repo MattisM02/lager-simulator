@@ -283,6 +283,10 @@ func _process(delta: float) -> void:
 	_status.fade(not planning and not menu, delta)
 	var task := player.vehicle.fork_task() if player.vehicle and not planning and not menu else {}
 	var prompt := "" if planning or menu else player.prompt(task)
+	# Eine fertige Palette gehört ans Tor. Ein freier Lagerplatz daneben ist nicht dran, auch wenn sie hineinpasst.
+	if prompt != "" and task.get("do") == &"store" and _game.finished_order(player.vehicle.load_pallet):
+		prompt = Player.IDLE_DROP
+		task = {}
 	# Unterwegs ist Absetzen immer möglich, aber nie dran: Es steht nur da, wenn man hält und keine andere Taste dran ist.
 	if prompt == Player.IDLE_DROP and (absf(player.vehicle.speed) > STANDING or _waypoint.step().has("key")):
 		prompt = ""

@@ -1504,6 +1504,14 @@ func _orders_at(lane: int) -> Array[Order]:
 	return here
 
 
+## Der eigene Auftrag, für den diese Palette fertig gepackt ist, sonst null.
+func finished_order(pallet: Pallet) -> Order:
+	for order in orders:
+		if order.helper < 0 and order.matches(pallet):
+			return order
+	return null
+
+
 ## Was das Absetzen der ganzen Ladung hier bringt, für den Hinweis am Bildrand.
 func drop_hint(vehicle: Vehicle) -> String:
 	var loads := vehicle.loads()
@@ -1519,6 +1527,11 @@ func drop_hint(vehicle: Vehicle) -> String:
 		if fitting:
 			_time(fitting[0], pallet)
 			done.append(fitting[0])
+		elif not many and finished_order(pallet):
+			# Fertig gepackt, nur am falschen Tor: nicht mit dem Auftrag vergleichen, der hier gerade wartet.
+			var right := finished_order(pallet)
+			what = "Absetzen   ·   " + tr("Auftrag #%d gehört an WA %d") % [right.number, right.lane + 1]
+			player.unwanted = true
 		elif not many:
 			what = "Absetzen   ·   " + ("Auftrag #%d: %s" % [here[0].number, here[0].difference(pallet)] if here else "kein Auftrag für WA %d" % (lane + 1))
 	if done.is_empty():

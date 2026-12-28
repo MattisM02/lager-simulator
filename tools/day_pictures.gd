@@ -40,6 +40,7 @@ const VIEWS := {
 	"treppe_ab": [Vector3(25.2, 5.6, -1.9), -22.0, -90.0, 75.0, false],
 	"hallenblick": [Vector3(12.0, 1.65, 6.0), 10.0, -90.0, 75.0, false],
 	"besprechung": [Vector3(0, 1.65, 0), -6.0, 90.0, 75.0, false],
+	"mittag": [Vector3(34.4, 2.65, 15.6), -8.0, -45.0, 80.0, false],
 	"zufahrt": [Vector3(27.4, 3.0, 58.0), -5.0, 0.0, 60.0, false],
 }
 
@@ -91,6 +92,19 @@ func _run() -> void:
 		if name == "besprechung":
 			await _meet(game, args[0])
 			continue
+		if name == "mittag":
+			game.progress.owned[&"personal"] = 7
+			game.orders.clear()
+			game._order_timer = INF
+			game.day.running = true
+			game.day.phase = Day.Phase.WORK
+			game.day.minutes = Balance.DAY_LUNCH.x + 1
+			for i in 60:
+				await process_frame
+			for i in game.crew.members().size():
+				var member := game.crew.members()[i]
+				member._home = PackedVector3Array([game.crew.canteen_spot(i)])
+				member.position = game.crew.canteen_spot(i)
 		camera.position = view[0]
 		camera.rotation_degrees = Vector3(view[1], view[2], 0)
 		camera.fov = view[3]
