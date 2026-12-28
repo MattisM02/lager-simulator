@@ -36,6 +36,9 @@ class Card extends PanelContainer:
 	var _work_row: HBoxContainer
 	var _worker: Label
 	var _who := ""
+	var _quirks: Array[QuirkRow] = []
+	## Dieselben Zeichen in der einzeiligen Karte.
+	var _signs: Array[Glyph] = []
 	var _work: Meter
 
 	func _init() -> void:
@@ -51,6 +54,9 @@ class Card extends PanelContainer:
 		chip.content_margin_right = 7
 		_lane.add_theme_stylebox_override("normal", chip)
 		_chip = chip
+		for i in Variety.QUIRKS.size():
+			_signs.append(Glyph.new(&"folge", 15, Ui.ACCENT))
+			top.add_child(_signs[i])
 		for i in Goods.CATALOG.size():
 			var mini := Ui.row(top, 1)
 			mini.add_child(_picture(18))
@@ -74,6 +80,9 @@ class Card extends PanelContainer:
 			text.size_flags_horizontal = SIZE_EXPAND_FILL
 			text.clip_text = true
 			_cells.append(cell)
+		for i in Variety.QUIRKS.size():
+			_quirks.append(QuirkRow.new())
+			lines.add_child(_quirks[i])
 		_work_row = Ui.row(lines)
 		_worker = Ui.caption(_work_row, "")
 		_work = Meter.new(5, Ui.MONEY)
@@ -143,6 +152,11 @@ class Card extends PanelContainer:
 				_cells[i].modulate.a = 0.55 if mine and have == wanted else 1.0
 				text.text = "%d/%d %s" % [have, wanted, Goods.title(goods[i])] if mine else "%d× %s" % [wanted, Goods.title(goods[i])]
 				Ui.tint(text, (Ui.ACCENT if goods[i] == hot else Ui.TEXT) if have < wanted else Ui.MONEY if have == wanted else Ui.BAD)
+		for i in _signs.size():
+			_signs[i].visible = slim and i < order.quirks.size()
+			if _signs[i].visible:
+				_signs[i].id = order.quirks[i].sign_id()
+			_quirks[i].visible = not slim and i < order.quirks.size()
 		_timed = mine and order.seconds >= 0.0 and not rush and not slim
 		_work_row.visible = order.work > 0.0 or rush or _timed
 		_worker.visible = rush or not slim
@@ -153,6 +167,12 @@ class Card extends PanelContainer:
 		var who := Crew.NAMES[order.helper % Crew.NAMES.size()] if order.helper >= 0 else "Personal"
 		_who = ("%s packt" % who).to_upper()
 		_worker.text = _who
+
+	## pallet: woran man für diesen Auftrag gerade packt, oder null.
+	func show_quirks(order: Order, pallet: Pallet, pictures: Dictionary) -> void:
+		for i in mini(order.quirks.size(), _quirks.size()):
+			if _quirks[i].visible:
+				_quirks[i].show_quirk(order.quirks[i], order, pallet, pictures)
 
 	func show_work(order: Order, progress: Progress, pace := 1.0) -> void:
 		if order.rush > 0.0:
@@ -194,6 +214,8 @@ var below := BELOW
 ## Seit so vielen Auffrischungen ist das Klemmbrett nicht im Blick.
 var _unseen := GLANCE
 var _more: PanelContainer
+## Zeichen des heutigen Tages, links neben dem Zuschlag.
+var _day: Glyph
 var _more_text: Label
 var _shown := []
 ## Höchste Auftragsnummer, die schon zu sehen war: Neuere blenden ein.
@@ -213,6 +235,8 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	_bonus.visible = false
 	_bonus.size_flags_horizontal = SIZE_SHRINK_END
 	_rain = Ui.row(_bonus, 5)
+	_day = Glyph.new(&"stern", 16, Ui.ACCENT)
+	_rain.add_child(_day)
 	_rain_drop = Glyph.new(&"tropfen", 15, RAIN)
 	_rain.add_child(_rain_drop)
 	_hot = TextureRect.new()
@@ -236,14 +260,17 @@ func _show_rain() -> void:
 	if hot and left > 0.0 and int(_game.demand_left) % 8 < 3:
 		hot = &""
 	_hot.visible = hot != &""
-	_rain_drop.visible = not _hot.visible
+	_rain_drop.visible = not _hot.visible and left > 0.0
+	_day.visible = Variety.DAYS[_game.progress.variety.today].sign != &""
+	_day.id = Variety.DAYS[_game.progress.variety.today].sign
+	_rain_text.visible = left > 0.0 or hot != &""
 	Ui.tint(_rain_text, Ui.ACCENT if hot else RAIN)
 	if hot:
 		_hot.texture = _pictures[hot]
 		_rain_text.text = "%s · %s" % [Ui.times(Game.DEMAND_FACTOR), Order.clock(_game.demand_left)]
 	elif left > 0.0:
 		_rain_text.text = "+%d %% · %d s" % [roundi((Weather.PAY - 1.0) * 100.0), ceili(left)]
-	_bonus.visible = left > 0.0 or hot != &""
+	_bonus.visible = left > 0.0 or hot != &"" or _day.visible
 
 
 ## Nach dem Anordnen: Jede Karte startet, wo ihr Auftrag eben noch zu sehen war. Nur gezeichnet, nicht verschoben.
@@ -301,11 +328,11 @@ func refresh() -> void:
 		orders.push_front(hurried)
 	var board := null if slim else _on_board()
 	# Eine Uhr hat das Klemmbrett nicht: Läuft eine, bleibt sie als schmale Karte stehen.
-	if board and board.rush <= 0.0 and (board.seconds < 0.0 or own.get("order") != board):
+	if board and board.rush <= 0.0 and board.quirks.is_empty() and (board.seconds < 0.0 or own.get("order") != board):
 		orders = orders.filter(func(order: Order) -> bool: return order != board)
 	var now := [_game.demand, _bonus.visible, slim, room, board.number if board else -1, own.order.number if own else -1, own.get("have")]
 	for order in orders:
-		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper])
+		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id)])
 	if now != _shown:
 		_shown = now
 		_lay_out(orders, room, own, slim, board)
@@ -313,6 +340,7 @@ func refresh() -> void:
 		if card.visible:
 			for order in orders:
 				if order.number == card.number:
+					card.show_quirks(order, own.pallet if own.get("order") == order else null, _pictures)
 					card.show_work(order, _game.progress, _game.crew.pace(order.helper) if order.helper >= 0 else 1.0)
 
 

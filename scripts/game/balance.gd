@@ -142,12 +142,12 @@ const UPGRADES := {
 	&"einkauf": {"name": "Mengenrabatt", "group": "Geschäft", "base": 500, "growth": 1.6, "max": 10, "level": 3},
 	&"antrieb": {"name": "Stärkere Motoren", "group": "Selbst arbeiten", "base": 600, "growth": 1.8, "max": 6, "level": 4},
 	&"tor": {"name": "Express-Tor", "group": "Geschäft", "base": 2500, "growth": 1.0, "max": 1, "level": 4},
-	&"solar": {"name": "Solardach", "group": "Geschäft", "base": 20000, "growth": 1.9, "max": 10, "level": 10, "after": &"tor"},
+	&"solar": {"name": "Solardach", "group": "Geschäft", "base": 20000, "growth": 1.9, "max": 10, "level": 16, "after": &"tor"},
 	&"schulung": {"name": "Schulung", "group": "Personal", "base": 800, "growth": 1.65, "max": 12, "level": 4},
 	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
 	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
-	&"bahn": {"name": "Förderbahn", "group": "Personal", "base": 60000, "growth": 1.25, "max": 20, "level": 14, "after": &"einkaeufer"},
-	&"fluegel": {"name": "Zweite Halle", "group": "Personal", "base": 12000, "growth": 1.9, "max": 5, "level": 8},
+	&"bahn": {"name": "Förderbahn", "group": "Personal", "base": 60000, "growth": 1.25, "max": 20, "level": 20, "after": &"einkaeufer"},
+	&"fluegel": {"name": "Zweite Halle", "group": "Personal", "base": 12000, "growth": 1.9, "max": 5, "level": 12},
 }
 ## Was jede Stufe eines Ausbaus bringt. Die ersten drei wirken mit jeder Stufe als Faktor auf das
 ## Ergebnis der vorigen, die übrigen zählen einfach zusammen.
@@ -182,13 +182,17 @@ const AWAY_SHARE := 0.5
 
 ## Erfahrung für die zweite Lagerstufe; jede weitere braucht so viel mal mehr.
 const XP_FIRST := 200.0
-const XP_GROWTH := 1.42
+const XP_GROWTH := 1.6
 ## Aufschlag auf alle Erlöse je Lagerstufe, je Meilensteinstufe und je Stern.
 const LEVEL_BONUS := 0.05
 const TIER_BONUS := 0.02
 const STAR_BONUS := 0.25
-## Umsatz für den ersten Stern, und ab welcher Lagerstufe man umziehen kann.
-const STAR_PRICE := 120000.0
+## Umsatz für den ersten Stern. Für n Sterne braucht es über alle Standorte n hoch STAR_POWER mal so viel.
+const STAR_PRICE := 1500000.0
+const STAR_POWER := 3.0
+## Früher kosteten n Sterne n² mal so viel. Damit rechnen ältere Spielstände um, was ihre Sterne wert sind.
+const OLD_STAR_PRICE := 120000.0
+## Ab welcher Lagerstufe man umziehen kann.
 const MOVE_LEVEL := 15
 ## Warenkunde: ab so vielen verkauften Kisten steigt eine Sorte auf. Jede Stufe hebt ihren Preis.
 const GOOD_STEPS: Array[int] = [80, 240, 560, 1200, 2400, 4800, 9600, 19200, 38400]
@@ -215,6 +219,23 @@ const PARCEL_FULL := 5.0
 const PARCEL_YARD_EVERY := 3
 const PARCEL_YARD_TIME := 95.0
 const PARCEL_YARD_PAY := 1.5
+
+# --- Abwechslung: Besonderheiten von Aufträgen und Tagen (die Tabellen stehen in variety.gd) ---
+
+## So viele Sekunden dauert ein Tag nach eigener Uhr, solange kein Arbeitstag ihn vorgibt.
+const VARIETY_DAY := 600.0
+## Anteil der neuen Aufträge mit einer Besonderheit, und wie viele davon höchstens zugleich offen sind.
+const QUIRK_SHARE := 0.4
+const QUIRK_MOST := 2
+## So oft kommt die schwerste Fassung, die man schon kann, und so oft zwei Besonderheiten auf einmal.
+const QUIRK_TOP := 0.65
+const QUIRK_PAIRS := 0.35
+## So oft muss eine Fassung gelingen, bis die nächstschwerere dazukommt.
+const QUIRK_GRADES: Array[int] = [3, 7, 13, 22]
+## So lange lässt das Personal einen besonderen Auftrag für dich liegen.
+const QUIRK_HOLD := 240.0
+## Nach so vielen Sekunden kommt der Abholer.
+const WINDOW_WAIT := Vector2(100.0, 170.0)
 
 # --- Regen ---
 

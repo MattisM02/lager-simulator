@@ -118,7 +118,7 @@ static func next_step(game: Game) -> Dictionary:
 			continue
 		var source := _on_way(player, game.sources_of(good))
 		var way := Route.way(source) if source else INF
-		if fetch == &"" or way < first:
+		if fetch == &"" or way < first and fetch not in order.fixed_goods():
 			fetch = good
 			missing = open_amount
 			where = source
@@ -129,7 +129,7 @@ static func next_step(game: Game) -> Dictionary:
 	if lying and player.carried.size() < player.max_carried and (where == null or _far(player, lying) < _far(player, where)):
 		return _on_foot(_step("%s aufheben" % Goods.title(lying.good), lying.global_position, 0.6, lying.good), player)
 	# Hände voll oder nichts mehr zu holen: erst abstellen.
-	if not player.carried.is_empty() and (fetch == &"" or player.carried.size() >= player.max_carried):
+	if not player.carried.is_empty() and (fetch == &"" or player.carried.size() >= player.max_carried or order.fixed_goods() and fetch not in player.carried):
 		return _step("Kisten auf den %s stellen" % carrier.title, pallet.global_position, 1.0, &"", &"abstellen")
 	if where:
 		return _on_foot(_step("%d× %s holen" % [missing, Goods.title(fetch)], where.global_position, 1.0, fetch, &"", "%d×" % missing), player)

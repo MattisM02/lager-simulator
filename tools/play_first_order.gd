@@ -4,7 +4,9 @@ extends SceneTree
 ## Alles geht über Eingabeereignisse, nur der Mausblick der Tastatur ruft Player.look auf, damit die Maus frei bleibt.
 ##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad] [ohne] [fest]
 ## „ohne“ schaltet die Bedienhilfen ab, „fest“ nimmt immer denselben Auftrag, damit sich Zeiten vergleichen lassen.
-## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge.
+## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge,
+## besonders lässt alle Besonderheiten aus variety.gd vorkommen und nennt, was davon gelang,
+## sanft fährt langsamer und lässt ausrollen, wie mit zerbrechlicher Ladung.
 ## Mit --headless ohne Bilder, nur das Protokoll. Endet mit 0, wenn der Auftrag verladen ist.
 
 const TRIES := [[&"forward", &""], [&"forward", &"left"], [&"forward", &"right"], [&"back", &""], [&"back", &"left"], [&"back", &"right"]]
@@ -19,6 +21,7 @@ var _player: Player
 var _hud: Hud
 var _folder := ""
 var _pad := false
+var _gentle := false
 var _held := {}
 var _axes := {}
 var _frame := 0
@@ -57,6 +60,7 @@ func _run() -> void:
 	if "ohne" in args:
 		Settings.change(&"zielhilfe", 0)
 		Settings.change(&"einfahren", 0)
+	_gentle = "sanft" in args
 	DirAccess.make_dir_recursive_absolute(_folder)
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_player = _game.get_node("Player")
@@ -68,6 +72,13 @@ func _run() -> void:
 		_game._order_count = 0
 		for i in 2:
 			_game._new_order()
+	if "besonders" in args:
+		# Wie nach vielen Aufträgen: Alle Besonderheiten kommen vor. Der Startwert hält den Lauf wiederholbar.
+		_game.progress.stats[&"own"] = 100
+		_game.progress.variety.start(_seed)
+		_game.quirk_watch.settled.connect(func(order: Order, pallet: Pallet, met: Array[StringName]) -> void:
+			print("BESONDERS #%d %s, gelungen %s, Ladung gedrückt mit %.2f m/s², angestoßen: %s" % [order.number,
+					order.quirks.map(func(quirk: Quirk) -> String: return "%s %d" % [quirk.id, quirk.grade + 1]), met, pallet.strain, pallet.jolted]))
 	_hud = _game.get_node("Hud")
 	if "fest" in args:
 		_game.orders.resize(1)
@@ -255,7 +266,7 @@ func _steer_to(point: Vector3, back: bool) -> void:
 	var turn := &"left" if off > 0.0 else &"right"
 	if back != other:
 		turn = &"right" if off > 0.0 else &"left"
-	var fast := absf(vehicle.speed) > (1.3 if back or absf(off) > 0.5 else 3.0)
+	var fast := absf(vehicle.speed) > ((0.9 if back or absf(off) > 0.3 else 1.8) if _gentle else 1.3 if back or absf(off) > 0.5 else 3.0)
 	_move(&"" if fast else &"back" if back != other else &"forward", turn if absf(off) > 0.06 else &"")
 	_look_to(vehicle.global_position + vehicle.global_basis.z * (5.0 if back else -5.0) + Vector3.UP * 0.8)
 
@@ -276,6 +287,9 @@ func _stick(off: float) -> float:
 
 
 func _move(way: StringName, turn := &"") -> void:
+	# Mit zerbrechlicher Ladung rollt man aus, statt zu bremsen.
+	if _gentle and way == &"brake" and absf(_player.vehicle.speed) > 0.5:
+		way = &""
 	if _pad:
 		var drives := _player.vehicle != null
 		_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0 if drives and way == &"forward" else 0.0)
