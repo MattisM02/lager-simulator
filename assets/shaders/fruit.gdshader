@@ -8,6 +8,12 @@ uniform vec2 origin = vec2(0.172, 0.258);
 uniform float shine = 0.35;
 // Wie weit die Frucht um den Stiel herum grüngelb bleibt.
 uniform float crown = 0.0;
+// Äpfel: Streifen vom Stiel abwärts und helle Punkte.
+uniform float streaks = 0.0;
+// Nektarinen: rote Backe auf der Sonnenseite.
+uniform float blush = 0.0;
+// Zitronen: feine Poren.
+uniform float pores = 0.0;
 // Noppen und helle Längsstreifen der Gurken.
 uniform float bumps = 0.0;
 uniform sampler2D spots : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -31,8 +37,23 @@ void fragment() {
 	float own = random(id);
 	float spot = texture(spots, at.xz * 5.0 + vec2(own * 7.0, at.y * 5.0)).r;
 	vec3 skin = mix(color, ripe, smoothstep(0.45, 1.05, own * 0.7 + spot * 0.55));
-	float from_stem = length(fract((at.xz + origin) / cell) - 0.5) + (spot - 0.5) * 0.25;
-	skin = mix(skin, vec3(0.5, 0.45, 0.07), crown * (1.0 - smoothstep(0.06, 0.2 + 0.2 * own, from_stem)));
+	// UV.x läuft um die Frucht, UV.y vom Stiel zur Blüte.
+	float streak = texture(spots, vec2(UV.x * 3.0 + own * 5.0, UV.y * 0.35 + own)).r;
+	skin = mix(skin, ripe * 1.15, streaks * 0.75 * smoothstep(0.45, 0.8, streak));
+	skin = mix(skin, ripe * (0.55 + 0.6 * streak), blush * 0.92 * smoothstep(-0.75, 0.35, cos((UV.x - own) * 6.2832) + (streak - 0.5) * 1.6));
+	skin = mix(skin, vec3(0.5, 0.45, 0.07), crown * (1.0 - smoothstep(0.08, 0.2 + 0.16 * own, UV.y + (streak - 0.5) * 0.12)));
+	float speck = 0.0;
+	if (streaks + pores > 0.0) {
+		vec2 grid = vec2(UV.x * 40.0, UV.y * 26.0);
+		vec2 dot_id = floor(grid);
+		vec2 off = fract(grid) - 0.5 - 0.5 * (vec2(random(dot_id), random(dot_id + 7.0)) - 0.5);
+		float near = 1.0 - smoothstep(0.2, 0.6, max(fwidth(UV.x) * 40.0, fwidth(UV.y) * 26.0));
+		speck = near * (1.0 - smoothstep(0.08, 0.2, length(off))) * step(0.35, random(dot_id + 3.0));
+	}
+	skin = mix(skin, vec3(0.8, 0.6, 0.3), speck * 0.4 * streaks);
+	skin *= 1.0 - 0.22 * speck * pores;
+	// In der Mulde am Stiel liegt Schatten.
+	skin *= mix(1.0, smoothstep(-0.05, 0.1, UV.y), max(streaks, blush));
 	skin *= 0.82 + 0.3 * random(id + 3.0);
 	if (bumps > 0.0) {
 		vec2 grid = at.xz / vec2(0.009, 0.014);

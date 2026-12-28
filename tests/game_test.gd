@@ -1903,6 +1903,33 @@ func test_hands_holding_the_key_keeps_packing() -> void:
 	check(_player.carried.size() == 2, "Folge stoppt nicht bei der bestellten Menge: %d" % _player.carried.size())
 
 
+func test_hands_holding_the_key_puts_down_what_is_needed() -> void:
+	await _start()
+	var jack := _vehicle("BT")
+	_player.enter(jack)
+	var pallet := Pallet.create()
+	jack.grab(pallet)
+	_player.leave()
+	_game.orders.resize(1)
+	_game.orders[0].lines = {&"aepfel": 3}
+	_player.max_carried = 5
+	_player.carry([&"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel"])
+	_look_at_from(pallet, Vector3(1.4, 0, 0))
+	_player.rig.yaw = PI / 2
+	await physics_frames(5)
+	check(_player.find_target() == pallet, "Palette nicht in Reichweite")
+	var button := InputEventJoypadButton.new()
+	button.button_index = JOY_BUTTON_X
+	button.pressed = true
+	Input.parse_input_event(button.duplicate())
+	await physics_frames(150)
+	button.pressed = false
+	Input.parse_input_event(button)
+	await physics_frames(3)
+	check(pallet.crates.size() == 3, "%d statt 3 Kisten abgestellt" % pallet.crates.size())
+	check(_player.carried.size() == 2, "%d Kisten übrig" % _player.carried.size())
+
+
 func test_hands_driver_looks_back_when_reversing() -> void:
 	await _start()
 	_player.rig.zoom_target = CameraRig.THIRD
@@ -3176,6 +3203,24 @@ func test_whole_conveyor_waits_for_a_raised_mast() -> void:
 	lift.fork_height = 0.0
 	await _frames(40)
 	check(is_equal_approx(belt._speed, Conveyor.SPEED), "Bahn läuft nicht wieder an")
+
+
+func test_whole_fruit_shows_its_outside() -> void:
+	for good: StringName in [&"aepfel", &"nektarinen", &"zitronen"]:
+		var arrays := Goods._fruit(good)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		var wrong := 0
+		for i in range(0, indices.size(), 3):
+			var a := points[indices[i]]
+			# Vorderseiten laufen in Godot im Uhrzeigersinn.
+			var face := (points[indices[i + 2]] - a).cross(points[indices[i + 1]] - a)
+			if face.length() > 0.0001 and face.dot(normals[indices[i]]) < 0.0:
+				wrong += 1
+			if absf(a.y) < 0.5 and normals[indices[i]].dot(a) < 0.0:
+				wrong += 1
+		check(wrong == 0, "%s: %d Flächen zeigen nach innen" % [good, wrong])
 
 
 func test_whole_cars_are_rounded() -> void:
