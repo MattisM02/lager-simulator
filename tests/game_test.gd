@@ -3226,6 +3226,25 @@ func test_whole_pictures_are_not_smoothed() -> void:
 			check(not camera.is_physics_interpolated(), "Bildkamera wird geglättet: %s" % camera.get_path())
 
 
+func test_whole_grass_grows_only_on_the_lawn() -> void:
+	await _start()
+	var bare := Tufts.bare_ground()
+	check(bare.size() <= 32, "Der Shader kennt nur 32 Flächen, es sind %d" % bare.size())
+	var covered := func(at: Vector2) -> bool: return bare.any(func(area: Rect2) -> bool: return area.has_point(at))
+	for at: Vector2 in [Vector2(0, 0), Vector2(20, 50), Vector2(0, -30), Vector2(33, 10), Vector2(-33, 60), Vector2(0, 63), Vector2(0, 80), Vector2(-50, 10), Vector2(50, 20), Vector2(100, 92)]:
+		check(covered.call(at), "Gras wächst auf %s" % at)
+	for at: Vector2 in [Vector2(-27, 20), Vector2(-45, 45), Vector2(42, -25)]:
+		check(not covered.call(at), "Kein Gras auf %s" % at)
+	var tufts: Tufts = _game.find_children("Tufts", "", true, false)[0]
+	_player.global_position = Vector3(-45, 0.1, 45)
+	_player.rig.zoom_target = 0.0
+	await _frames(40)
+	check(tufts.visible, "Auf der Wiese fehlt das Gras")
+	_player.rig.toggle_plan()
+	await _frames(150)
+	check(not tufts.visible, "Halme werden auch in der Planung gezeichnet")
+
+
 func test_whole_fruit_shows_its_outside() -> void:
 	for good: StringName in [&"aepfel", &"nektarinen", &"zitronen"]:
 		var arrays := Goods._fruit(good)

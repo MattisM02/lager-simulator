@@ -50,6 +50,7 @@ func _ready() -> void:
 	_build_cars()
 	_build_trees()
 	add_child(Landmarks.new())
+	add_child(Tufts.new())
 	_shade.instance(self, "Shade").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Himmel in Fenstern und Autoscheiben, links und rechts der Halle. Drinnen spiegelt er nicht.
 	for side: float in [-1.0, 1.0]:

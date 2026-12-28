@@ -252,8 +252,8 @@ func fly_in(from: Transform3D) -> void:
 		var at := start.interpolate_with(goal, way)
 		at.origin.y += sin(way * PI) * 0.18
 		for node: MultiMeshInstance3D in nodes:
-			node.multimesh.set_instance_transform(last, at)
-			node.multimesh.reset_instances_physics_interpolation(), 0.0, 1.0, TIME) \
+			_hold_still(node)
+			node.multimesh.set_instance_transform(last, at), 0.0, 1.0, TIME) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
@@ -400,14 +400,20 @@ func _batch(mesh: Mesh, far: bool) -> MultiMeshInstance3D:
 	return node
 
 
+## Kisten stehen auf der Palette still, geglättet wird nur die Palette selbst. Jedes Umhängen im Baum
+## schaltet das wieder ein, deshalb vor jeder Änderung.
+static func _hold_still(node: MultiMeshInstance3D) -> void:
+	RenderingServer.multimesh_set_physics_interpolated(node.multimesh.get_rid(), false)
+
+
 ## places: je Kiste [Lage, Farbe].
 func _place(node: MultiMeshInstance3D, places: Array) -> void:
+	_hold_still(node)
 	node.visible = not places.is_empty()
 	node.multimesh.visible_instance_count = places.size()
 	for i in places.size():
 		node.multimesh.set_instance_transform(i, places[i][0])
 		node.multimesh.set_instance_color(i, places[i][1])
-	node.multimesh.reset_instances_physics_interpolation()
 
 
 static func _limit(node: GeometryInstance3D, far: bool) -> void:
