@@ -4093,8 +4093,9 @@ func test_pallet_draws_a_mark_on_every_covered_crate() -> void:
 	pallet.add_crate(&"gurken")
 	await physics_frames(2)
 	var marks := 0
-	for node: MultiMeshInstance3D in pallet._mark_nodes.values():
-		marks += node.multimesh.visible_instance_count
+	for node: MeshInstance3D in pallet._mark_nodes.values():
+		# Vier Rechtecke je Kiste, je zwei Dreiecke.
+		marks += node.mesh.surface_get_array_index_len(0) / 24 if node.visible else 0
 	check(marks == 3, "%d Farbstreifen auf 3 verdeckten Kisten" % marks)
 
 

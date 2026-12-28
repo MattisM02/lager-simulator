@@ -228,6 +228,7 @@ func _ready() -> void:
 	add_child(WindowView.new(self))
 	# Einmal unter dem Boden: So sind Staub und Regalteile übersetzt, bevor man sie braucht.
 	Rack.steps()
+	Goods.warm_up()
 	Dust.puff(self, Vector3(0, -30, 0), Vector2.ONE)
 	Confetti.rain(self, Vector3(0, -30, 0), 1.0, 4).name = "WarmUp"
 
