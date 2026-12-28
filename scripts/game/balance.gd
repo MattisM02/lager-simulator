@@ -55,6 +55,9 @@ const MOST_GRIPS := 18
 const EASY_STACKS := 3
 ## Eine volle, ebene Lage bringt sofort so viel Trinkgeld (€, wächst mit dem Lohn).
 const LAYER_PAY := 4.0
+## Beim Setzen hält man den Griff so, dass er nur bis hier reicht (m), aber höchstens so viel tiefer als sonst.
+const SET_VIEW := 1.0
+const SET_LOWEST := 0.38
 ## So viele Griffe trägt man ohne Tragegurt; er bringt je zwei Kisten einen dazu.
 const CARRIED_GRIPS := 2
 ## Höher als das (m, ab Holzfläche) lässt sich nichts stellen, und so hoch (m, ab Boden) sind Aufträge geplant.

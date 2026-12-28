@@ -239,7 +239,7 @@ func _physics_process(delta: float) -> void:
 	var turn := angle_difference(_last_yaw, rig.yaw) / delta
 	_last_yaw = rig.yaw
 	var bob := 0.0 if Assist.calm() else sin(_stride / STRIDE * PI) * 0.022 * minf(walk.length() / WALK_SPEED, 1.0)
-	_heft = _heft.lerp(Vector3(clampf(turn * 0.012, -0.05, 0.05), bob, 0), 1.0 - exp(-9.0 * delta))
+	_heft = _heft.lerp(Vector3(clampf(turn * 0.012, -0.05, 0.05), bob - _lowered(), 0), 1.0 - exp(-9.0 * delta))
 	for i in _carry_nodes.size():
 		_carry_nodes[i].transform = Transform3D(Basis(Vector3.UP, _avatar.rotation.y), Vector3.UP * 0.95).translated_local(_heft) * _carry_places[i]
 	if _grab < 1.0 and not _carry_nodes.is_empty():
@@ -260,6 +260,16 @@ func _physics_process(delta: float) -> void:
 		var goal := put_at if _put < 1.0 else seat * _carry_nodes[-1].global_position if _grab < 1.0 else lowest
 		_right_at = goal if _carry_nodes.size() < 2 else _right_at.lerp(goal, 1.0 - exp(-20.0 * delta))
 		_avatar.hold(lowest, _right_at)
+
+
+## So weit (m) sinkt ein hoher Griff beim Setzen, damit Palette und Vorschau frei zu sehen sind.
+func _lowered() -> float:
+	if not stacker.visible or carried.is_empty() or not Goods.is_pack(carried[0]) or not rig.is_first_person():
+		return 0.0
+	var top := 0.95
+	for i in _carry_places.size():
+		top = maxf(top, 0.95 + _carry_places[i].origin.y + Packs.CATALOG[carried[mini(i, carried.size() - 1)]].size.y)
+	return clampf(top - Balance.SET_VIEW, 0.0, Balance.SET_LOWEST)
 
 
 ## Umschalt halten: rennen, bis die Puste ausgeht. Mit Kisten auf dem Arm geht sie doppelt so schnell aus.
