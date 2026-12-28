@@ -381,11 +381,11 @@ func _build_masts() -> void:
 		geo.instance(self, "Mast")
 		Geo.collider(body, Vector3(0.5, 3.0, 0.5), at + Vector3.UP * 1.5)
 		if night:
-			_flood(self, top + way.normalized() * 0.3, way, 48.0, 46.0, Color(0.86, 0.92, 1.0), 30.0)
+			flood(self, top + way.normalized() * 0.3, way, 48.0, 46.0, Color(0.86, 0.92, 1.0), 30.0)
 
 
 ## Strahler ohne Schatten in eine beliebige Richtung. Weit weg wird er ausgeblendet.
-static func _flood(parent: Node3D, at: Vector3, way: Vector3, angle: float, reach: float, color: Color, energy: float) -> void:
+static func flood(parent: Node3D, at: Vector3, way: Vector3, angle: float, reach: float, color: Color, energy: float) -> void:
 	var light := SpotLight3D.new()
 	light.add_to_group("floods")
 	light.transform = Transform3D(Basis.looking_at(way, Vector3.UP if absf(way.normalized().y) < 0.99 else Vector3.BACK), at)
@@ -478,7 +478,7 @@ func _build_neighbours() -> void:
 		if Site.value("night"):
 			# Licht über den Rampen
 			for x: float in [-0.36, -0.02]:
-				_flood(hall, Vector3(size.x * x, 6.2, size.z / 2 + 1.0), Vector3(0, -1, 0.45), 66.0, 19.0, Color(1.0, 0.84, 0.6), 9.0)
+				flood(hall, Vector3(size.x * x, 6.2, size.z / 2 + 1.0), Vector3(0, -1, 0.45), 66.0, 19.0, Color(1.0, 0.84, 0.6), 9.0)
 
 
 ## Halle mit Blick nach +Z: Sockel, Fensterband, Laderampen, Dachkante und Lüftungsgeräte.

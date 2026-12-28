@@ -11,10 +11,15 @@ const SOUTH := -8.0
 const SECTION := 10.4
 const SECTIONS := 5
 const HEIGHT := 8.4
+## Wandleuchten zum Hof, je Abschnitt.
+const LAMPS: Array[float] = [-3.1, 2.1]
 const BRIDGE_Z := -13.2
 const BRIDGE_LOW := 4.75
 ## Hier bleibt alles frei: Bauplatz, Halle, Rampen und Auflieger.
 const PLOT := Rect2(EAST - WIDTH - 17.0, SOUTH - SECTION * SECTIONS - 1.0, WIDTH + 18.0, SECTION * SECTIONS + 2.0)
+
+## Zufahrt vom Parkplatz zu den Rampen.
+const APPROACH := Rect2(EAST - WIDTH - 3.6, SOUTH, 4.6, 4.0)
 
 var built := 0
 
@@ -78,7 +83,7 @@ func _section(index: int) -> Node3D:
 	var plinth := Geo.textured("concrete", Color(0.45, 0.46, 0.47), 0.3)
 	var blue := Geo.paint(Site.color("wall"))
 	var roof := Geo.material(Color(0.8, 0.81, 0.82), 0.95)
-	var pane := Site.pane()
+	var pane := Site.lit_pane(HEIGHT - 0.4)
 	var steel := Geo.material(Color(0.55, 0.57, 0.59), 0.5, 0.5)
 	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.9)
 	var door := Geo.textured("shutter", Color(0.8, 0.82, 0.84), 0.5)
@@ -96,6 +101,8 @@ func _section(index: int) -> Node3D:
 		geo.box(steel, Vector3(0.14, 1.5, 0.08), Vector3(half + 0.02, 5.4, (i - 2) * 2.2))
 	geo.box(blue, Vector3(0.05, 0.35, SECTION), Vector3(half + 0.02, 1.4, 0))
 	_dress_front(geo, half, index)
+	if Site.value("night"):
+		_light_up(part, geo, half)
 	# Solar und eine Lichtkuppel
 	var shade := Geo.material(Color(0.5, 0.52, 0.55), 0.9)
 	for row in 5:
@@ -136,7 +143,7 @@ func _section(index: int) -> Node3D:
 		var gap := Grounds.PARKING.position.y - SOUTH
 		geo.box(Geo.asphalt(), Vector3(4.6, 0.02, gap), Vector3(-half - 1.3, -0.012, SECTION / 2 + gap / 2))
 		geo.box(plinth, Vector3(4.6, 0.15, 0.5), Vector3(-half - 1.3, 0.045, SECTION / 2 + gap))
-		_bridge(geo, half, wall, blue, pane, steel)
+		_bridge(geo, half, wall, blue, Site.lit_pane(Hall.HEIGHT - 0.3, BRIDGE_LOW, 2.5, false), steel)
 		geo.box(blue, Vector3(WIDTH + 0.3, 0.5, 0.3), Vector3(0, HEIGHT - 0.2, SECTION / 2))
 		geo.box(plinth, Vector3(WIDTH, 0.9, 0.1), Vector3(0, 0.45, SECTION / 2))
 		Geo.sign_text(part, "HALLE 2", Vector3(0, 5.2, SECTION / 2 + 0.04), 1.5, Site.color("wall")).shaded = true
@@ -144,12 +151,25 @@ func _section(index: int) -> Node3D:
 	return part
 
 
+## Nachts: Lichtkegel unter den Wandleuchten und Strahler über den beiden Rampen.
+func _light_up(part: Node3D, geo: Geo, face: float) -> void:
+	for z: float in LAMPS:
+		Grounds.flood(part, Vector3(face + 0.45, 3.65, z), Vector3(0.16, -1, 0), 62.0, 9.0, Color(1.0, 0.82, 0.56), 7.0)
+	var steel := Geo.material(Color(0.42, 0.44, 0.46), 0.5, 0.6)
+	var lens := Geo.material(Color(0.9, 0.95, 1.0), 0.3, 0.0, 9.0)
+	geo.box(steel, Vector3(0.9, 0.08, 0.08), Vector3(-face - 0.45, 6.5, 0))
+	geo.box(steel, Vector3(0.34, 0.12, 0.7), Vector3(-face - 0.95, 6.45, 0), Vector3(0, 0, 18), 0.02)
+	geo.box(lens, Vector3(0.26, 0.02, 0.6), Vector3(-face - 0.97, 6.385, 0), Vector3(0, 0, 18))
+	Grounds.flood(part, Vector3(-face - 1.0, 6.3, 0), Vector3(-0.75, -1, 0), 64.0, 24.0, Color(0.86, 0.92, 1.0), 12.0)
+
+
 ## Hofseite: Fallrohre, Lüftungsgitter, Wandleuchten, Nottür mit Vordach und ein Kiesstreifen.
 func _dress_front(geo: Geo, face: float, index: int) -> void:
 	var zinc := Geo.material(Color(0.5, 0.52, 0.54), 0.45, 0.55)
 	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.8)
 	var pale := Geo.material(Color(0.72, 0.73, 0.73), 0.6)
-	var lamp := Geo.material(Color(1.0, 0.93, 0.8), 0.4, 0.0, 1.2)
+	var night: bool = Site.value("night")
+	var lamp := Geo.material(Color(1.0, 0.86, 0.62), 0.4, 0.0, 9.0) if night else Geo.material(Color(0.85, 0.87, 0.88), 0.2)
 	var gravel := Geo.textured("concrete", Color(0.36, 0.35, 0.33), 1.4)
 	geo.box(gravel, Vector3(0.6, 0.05, SECTION), Vector3(face + 0.35, 0.0, 0))
 	geo.box(pale, Vector3(0.08, 0.12, SECTION), Vector3(face + 0.68, 0.02, 0))
@@ -160,7 +180,7 @@ func _dress_front(geo: Geo, face: float, index: int) -> void:
 	geo.rod(zinc, 0.07, Vector3(face + 0.17, 0.27, pipe), Vector3(face + 0.42, 0.08, pipe), 12)
 	for i in 4:
 		geo.box(dark, Vector3(0.18, 0.05, 0.2), Vector3(face + 0.1, 1.2 + i * 1.9, pipe))
-	for z: float in [-3.1, 2.1]:
+	for z: float in LAMPS:
 		geo.box(dark, Vector3(0.12, 0.1, 0.36), Vector3(face + 0.1, 3.75, z), Vector3.ZERO, 0.02)
 		geo.box(lamp, Vector3(0.09, 0.02, 0.3), Vector3(face + 0.1, 3.69, z))
 	geo.box(zinc, Vector3(0.08, 0.95, 1.5), Vector3(face + 0.05, 2.75, 3.6), Vector3.ZERO, 0.015)
@@ -172,7 +192,7 @@ func _dress_front(geo: Geo, face: float, index: int) -> void:
 		geo.box(dark, Vector3(0.05, 2.2, 1.12), Vector3(face + 0.03, 1.15, -0.5))
 		geo.box(pale, Vector3(0.07, 2.1, 1.0), Vector3(face + 0.05, 1.13, -0.5), Vector3.ZERO, 0.01)
 		geo.box(dark, Vector3(0.05, 0.04, 0.2), Vector3(face + 0.11, 1.1, -0.15), Vector3.ZERO, 0.01)
-		geo.box(Geo.paint(Color(0.02, 0.45, 0.22)), Vector3(0.02, 0.2, 0.42), Vector3(face + 0.04, 2.42, -0.5))
+		geo.box(Geo.material(Color(0.05, 0.75, 0.32), 0.4, 0.0, 2.2) if night else Geo.paint(Color(0.02, 0.45, 0.22)), Vector3(0.02, 0.2, 0.42), Vector3(face + 0.04, 2.42, -0.5))
 		geo.box(zinc, Vector3(0.85, 0.05, 1.5), Vector3(face + 0.42, 2.72, -0.5), Vector3(0, 0, -6), 0.01)
 		geo.box(gravel, Vector3(0.9, 0.12, 1.4), Vector3(face + 0.45, 0.05, -0.5))
 	else:

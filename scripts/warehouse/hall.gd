@@ -25,6 +25,8 @@ const DRIVE_GATE_WIDTH := 5.0
 ## Mitte der Tore in der Nordwand: Wareneingang links, Warenausgang rechts.
 ## Mitte des Leitstands an der Nordwand, zwischen Wareneingang und Fahrtor.
 const OFFICE_X := -6.9
+## Hier steht man, um am Leitstand zu telefonieren (x, z).
+const DESK_SPOT := Rect2(OFFICE_X - 2.7, NORTH + 0.8, 3.9, 1.7)
 const INBOUND_GATES: Array[float] = [-18.0, -12.0]
 const OUTBOUND_GATES: Array[float] = [12.0, 18.0]
 ## Drittes Ausgangstor, neben dem Fahrtor. Erst da, wenn es gekauft ist.
@@ -534,8 +536,6 @@ func _build_office() -> void:
 	var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
 	var night := Geo.material(Color(0.02, 0.045, 0.09), 0.3, 0.0, 0.5)
 	var glow := Geo.material(Color(0.15, 0.85, 0.4), 0.4, 0.0, 1.0)
-	var amber := Geo.material(Color(1.0, 0.6, 0.08), 0.4, 0.0, 1.0)
-	var sky := Geo.material(Color(0.3, 0.6, 1.0), 0.4, 0.0, 1.0)
 	var geo := Geo.new()
 	# u läuft an der Wand entlang, depth von ihr weg
 	var at := func(u: float, y: float, depth: float) -> Vector3: return Vector3(OFFICE_X + u, y, NORTH + depth)
@@ -552,20 +552,12 @@ func _build_office() -> void:
 		geo.box(steel, Vector3(0.2, 0.02, 0.03), at.call(0.68, 0.88 - i * 0.2, 0.795), Vector3.ZERO, 0.006)
 	for i in 3:
 		geo.box(card, Vector3(0.42, 0.24 + i * 0.07, 0.5), at.call(-2.15 + i * 0.52, 0.435 + i * 0.035, 0.42), Vector3(0, i * 5 - 5, 0), 0.006)
-	# Zwei Bildschirme an Armen: links Säulen je Tor, rechts die Auftragsliste
+	# Zwei Bildschirme an Armen, den Inhalt zeichnet DeskScreens
 	for i in 2:
-		var u := -1.55 + i * 0.86
+		var u := DeskScreens.AT.x + i * DeskScreens.PITCH
 		geo.rod(steel, 0.022, at.call(u, 1.08, 0.2), at.call(u, 1.5, 0.2), 8)
-		geo.box(dark, Vector3(0.8, 0.48, 0.035), at.call(u, 1.56, 0.26), Vector3(-6, 0, 0), 0.01)
-		geo.box(night, Vector3(0.76, 0.44, 0.004), at.call(u, 1.561, 0.28), Vector3(-6, 0, 0))
-		for bar in 6:
-			if i == 0:
-				var tall: float = [0.12, 0.2, 0.16, 0.27, 0.22, 0.3][bar]
-				geo.box(amber if bar == 5 else sky, Vector3(0.07, tall, 0.004), at.call(u - 0.28 + bar * 0.11, 1.38 + tall / 2, 0.301 - (tall / 2 - 0.18) * 0.1), Vector3(-6, 0, 0))
-			else:
-				var y := 1.72 - bar * 0.06
-				geo.box(white, Vector3(0.1, 0.02, 0.004), at.call(u - 0.3, y, 0.284 + (1.56 - y) * 0.105), Vector3(-6, 0, 0))
-				geo.box([glow, glow, amber, sky, sky, sky][bar], Vector3(0.44 - (bar * 7 % 4) * 0.07, 0.02, 0.004), at.call(u + 0.02 - (bar * 7 % 4) * 0.035, y, 0.284 + (1.56 - y) * 0.105), Vector3(-6, 0, 0))
+		geo.box(dark, Vector3(1.16, 0.69, 0.035), at.call(u, 1.64, 0.26), Vector3(-6, 0, 0), 0.01)
+		geo.box(night, Vector3(1.11, 0.64, 0.004), at.call(u, 1.641, 0.28), Vector3(-6, 0, 0))
 	geo.box(dark, Vector3(0.44, 0.02, 0.15), at.call(-1.1, 1.085, 0.6), Vector3(2, 0, 0), 0.006)
 	geo.box(dark, Vector3(0.06, 0.025, 0.1), at.call(-0.76, 1.085, 0.6), Vector3.ZERO, 0.01)
 	# Etikettendrucker mit herausschauendem Streifen, Handscanner in der Schale
@@ -589,24 +581,24 @@ func _build_office() -> void:
 	# Matte gegen kalte Füße
 	geo.box(dark, Vector3(2.2, 0.014, 0.75), at.call(-0.5, 0.007, 1.35), Vector3.ZERO, 0.005)
 	# Tafel daneben: Gebotszeichen, darunter der Hinweis auf den Zuschlag
-	geo.box(white, Vector3(1.5, 1.5, 0.02), at.call(2.65, 1.5, 0.01), Vector3.ZERO, 0.004)
-	geo.box(blue, Vector3(1.5, 0.3, 0.022), at.call(2.65, 2.1, 0.012), Vector3.ZERO, 0.004)
+	geo.box(white, Vector3(1.5, 1.5, 0.02), at.call(2.65, 1.5, 0.055), Vector3.ZERO, 0.004)
+	geo.box(blue, Vector3(1.5, 0.3, 0.022), at.call(2.65, 2.1, 0.057), Vector3.ZERO, 0.004)
 	for i in 3:
 		var u := 2.17 + i * 0.48
-		geo.cylinder(blue, 0.19, 0.012, at.call(u, 1.7, 0.024), Vector3(90, 0, 0), -1.0, 28)
+		geo.cylinder(blue, 0.19, 0.012, at.call(u, 1.7, 0.069), Vector3(90, 0, 0), -1.0, 28)
 	# Weste, Schuh, Helm
-	geo.box(white, Vector3(0.15, 0.19, 0.006), at.call(2.17, 1.69, 0.033), Vector3.ZERO, 0.002)
-	geo.box(blue, Vector3(0.035, 0.19, 0.008), at.call(2.17, 1.69, 0.034))
-	geo.box(blue, Vector3(0.16, 0.02, 0.008), at.call(2.17, 1.66, 0.034))
-	geo.box(white, Vector3(0.09, 0.14, 0.006), at.call(2.62, 1.73, 0.033))
-	geo.box(white, Vector3(0.18, 0.07, 0.006), at.call(2.665, 1.64, 0.033))
-	geo.cylinder(white, 0.09, 0.006, at.call(3.13, 1.71, 0.033), Vector3(90, 0, 0), -1.0, 20)
-	geo.box(blue, Vector3(0.2, 0.1, 0.01), at.call(3.13, 1.645, 0.034))
-	geo.box(white, Vector3(0.22, 0.025, 0.006), at.call(3.13, 1.69, 0.035))
+	geo.box(white, Vector3(0.15, 0.19, 0.006), at.call(2.17, 1.69, 0.078), Vector3.ZERO, 0.002)
+	geo.box(blue, Vector3(0.035, 0.19, 0.008), at.call(2.17, 1.69, 0.079))
+	geo.box(blue, Vector3(0.16, 0.02, 0.008), at.call(2.17, 1.66, 0.079))
+	geo.box(white, Vector3(0.09, 0.14, 0.006), at.call(2.62, 1.73, 0.078))
+	geo.box(white, Vector3(0.18, 0.07, 0.006), at.call(2.665, 1.64, 0.078))
+	geo.cylinder(white, 0.09, 0.006, at.call(3.13, 1.71, 0.078), Vector3(90, 0, 0), -1.0, 20)
+	geo.box(blue, Vector3(0.2, 0.1, 0.01), at.call(3.13, 1.645, 0.079))
+	geo.box(white, Vector3(0.22, 0.025, 0.006), at.call(3.13, 1.69, 0.080))
 	geo.instance(_content, "Office").layers = Layers.INDOOR
-	for line: Array in [["LEITSTAND", -0.75, 2.62, 0.46, Site.color("wall"), 0.012], ["SICHERHEIT", 2.65, 2.1, 0.23, Color.WHITE, 0.028],
-			["Sauber fahren zahlt %s" % Ui.times(Progress.CLEAN_FACTOR), 2.65, 1.3, 0.115, Color(0.08, 0.1, 0.16), 0.026],
-			["%d m ohne Anstoßen" % roundi(Progress.CLEAN_WAY), 2.65, 1.12, 0.1, Color(0.3, 0.32, 0.36), 0.026]]:
+	for line: Array in [["LEITSTAND", -0.75, 2.62, 0.46, Site.color("wall"), 0.012], ["SICHERHEIT", 2.65, 2.1, 0.23, Color.WHITE, 0.073],
+			["Sauber fahren zahlt %s" % Ui.times(Progress.CLEAN_FACTOR), 2.65, 1.3, 0.115, Color(0.08, 0.1, 0.16), 0.071],
+			["%d m ohne Anstoßen" % roundi(Progress.CLEAN_WAY), 2.65, 1.12, 0.1, Color(0.3, 0.32, 0.36), 0.071]]:
 		var label := Geo.sign_text(_content, line[0], at.call(line[1], line[2], line[5]), line[3], line[4])
 		label.name = "OfficeText"
 		label.shaded = true
