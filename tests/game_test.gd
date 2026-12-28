@@ -805,6 +805,53 @@ func test_building_rain_comes_and_goes() -> void:
 	check(not weather._drops.visible and not weather._sound.playing, "Es regnet weiter")
 
 
+func test_building_rain_pays_more_and_leaves_tracks() -> void:
+	await _start()
+	var weather := _game.weather
+	var order := _game.orders[0]
+	var normal := _game.reward_for(order)
+	var cards := (_game.get_node("Hud") as Hud)._orders
+	await _frames(10)
+	check(cards._rain.modulate.a == 0.0, "Zuschlag steht da, obwohl es trocken ist")
+	var place := cards._count.get_global_rect()
+	weather._raining = true
+	weather._left = 40.0
+	weather.rain = 1.0
+	weather.wet = 1.0
+	await _frames(60)
+	check(absi(_game.reward_for(order) - roundi(normal * Weather.PAY)) <= 1, "Zuschlag: %d statt %d" % [_game.reward_for(order), normal])
+	check("+25 % · " in cards._rain_text.text and cards._rain.modulate.a == 1.0, "Kopf der Liste: %s" % cards._rain_text.text)
+	check(cards._count.get_global_rect().end == place.end, "Die Anzeige der offenen Aufträge rückt")
+	_check_fits(cards)
+	var steps := _game.receipt_steps(order, 500)
+	check("Regen" in " ".join(steps) and steps[0].begins_with("Lohn"), "Abrechnung: %s" % [steps])
+	# Vom nassen Hof in die Halle: Räder und Sohlen ziehen eine Spur, die nach ein paar Metern endet.
+	var marks: SkidMarks = _game.get_node("SkidMarks")
+	var bike := _vehicle("Fahrrad")
+	_put(bike, Vector3(0, 0, Hall.NORTH - 5), PI)
+	_player.enter(bike)
+	var before := marks.laid
+	await _hold([KEY_W], 60)
+	while bike.global_position.z < 8.0 and absf(bike.speed) > 0.1:
+		await _hold([KEY_W], 10)
+	var laid := marks.laid - before
+	check(laid > 20 and laid < Weather.WET_WAY / Weather.WET_STEP + 5, "Nasse Reifen: %d Stücke" % laid)
+	await _hold([KEY_SPACE], 90)
+	_player.leave()
+	check(_player.vehicle == null, "Kommt nicht vom Rad")
+	await physics_frames(5)
+	before = marks.laid
+	_player.global_position = Vector3(0, 0.05, Hall.NORTH - 2)
+	await physics_frames(3)
+	for i in 100:
+		_player.global_position.z += 0.1
+		await physics_frames(1)
+	check(marks.laid - before in range(8, 16), "Nasse Sohlen: %d Abdrücke" % (marks.laid - before))
+	weather._left = 0.01
+	await _frames(int(Weather.GATHER * 60) + 60)
+	check(_game.reward_for(order) == normal and cards._rain.modulate.a == 0.0, "Zuschlag bleibt nach dem Regen")
+
+
 func test_building_lights_change_at_night() -> void:
 	var energy := {}
 	for site: int in [0, 3]:
@@ -2142,6 +2189,8 @@ func test_delivery_rolls_between_full_slots() -> void:
 func _start() -> void:
 	_game = add_scene("res://scenes/main.tscn")
 	_player = _game.get_node("Player")
+	# Kein Schauer mitten in einem Test, der Löhne nachrechnet.
+	_game.weather._left = INF
 	await physics_frames(5)
 
 

@@ -10,6 +10,12 @@ const LENGTH := Vector2(75, 125)
 const GATHER := 14.0
 const SOAK := 20.0
 const DRY := 100.0
+## Solange es richtig regnet, zahlt jeder Auftrag mehr.
+const PAY := 1.25
+## So viele Meter weit tragen Räder und Sohlen das Wasser in die Halle.
+const WET_WAY := 16.0
+const WET_STEP := 0.3
+const FOOT_STEP := 0.68
 const DROPS := 11000
 const GREY := Color(0.4, 0.44, 0.49)
 
@@ -18,6 +24,10 @@ var rain := 0.0
 var wet := 0.0
 
 var _game: Game
+## Fahrzeug oder Spieler -> [Meter, die noch nass sind, letzte Punkte je Rad]
+var _soaked := {}
+var _left_foot := false
+var _paying := false
 var _raining := false
 var _left := randf_range(FIRST.x, FIRST.y)
 var _drops := MeshInstance3D.new()
@@ -75,6 +85,69 @@ func _process(delta: float) -> void:
 	if rain > 0.0:
 		_cover()
 	_hear()
+	if _paying != (factor() > 1.0):
+		_paying = not _paying
+		_game.message.emit("Regen: Alle bestellen von zu Hause. +25 % auf jeden Auftrag" if _paying else "Der Regen hat aufgehört")
+
+
+func _physics_process(_delta: float) -> void:
+	if wet <= 0.0 and _soaked.is_empty():
+		return
+	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
+		var wheels: Array[Vector3] = []
+		for track in vehicle.tracks:
+			wheels.append(vehicle.to_global(Vector3(track.x, 0, track.y)))
+		_carry_in(vehicle, vehicle.global_position, wheels)
+	var player := _game.player
+	if player.vehicle:
+		_soaked.erase(player)
+	elif player.is_on_floor():
+		_carry_in(player, player.global_position, [player.global_position])
+
+
+## Was auf dem nassen Hof war, zieht drinnen eine Spur, bis es trocken gelaufen ist.
+func _carry_in(who: Node3D, at: Vector3, points: Array[Vector3]) -> void:
+	if not _game.hall.floor_rect().has_point(Vector2(at.x, at.z)):
+		if wet > 0.3:
+			_soaked[who] = [WET_WAY, points]
+		else:
+			_soaked.erase(who)
+		return
+	if not _soaked.has(who):
+		return
+	var state: Array = _soaked[who]
+	var last: Array[Vector3] = state[1]
+	var step := FOOT_STEP if who is Player else WET_STEP
+	var way := points[0].distance_to(last[0])
+	if way < step:
+		return
+	state[0] -= way
+	state[1] = points
+	if state[0] <= 0.0 or way > step * 4.0:
+		_soaked.erase(who)
+		return
+	var marks: SkidMarks = _game.get_node("SkidMarks")
+	var strength := clampf(state[0] / WET_WAY, 0.0, 1.0)
+	if who is Vehicle:
+		for i in points.size():
+			marks.lay(last[i], points[i], (who as Vehicle).tracks[i].z, strength, SkidMarks.Kind.WATER)
+		return
+	_left_foot = not _left_foot
+	var ahead := (points[0] - last[0]).normalized() * 0.15
+	var beside := ahead.cross(Vector3.UP) * (0.6 if _left_foot else -0.6)
+	marks.lay(points[0] + beside - ahead, points[0] + beside + ahead, 0.11, strength, SkidMarks.Kind.FOOT)
+
+
+## Womit sich jeder Lohn gerade malnimmt.
+func factor() -> float:
+	return PAY if rain >= 0.5 else 1.0
+
+
+## Sekunden, bis der Zuschlag endet.
+func pay_left() -> float:
+	if factor() == 1.0:
+		return 0.0
+	return _left + GATHER * 0.5 if _raining else (rain - 0.5) * GATHER
 
 
 func pour() -> void:

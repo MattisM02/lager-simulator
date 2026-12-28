@@ -70,7 +70,7 @@ var away := {}
 var rng := RandomNumberGenerator.new()
 ## Hinter dem Startbild: Alles zeigen, was sonst erst in der Planung oder im Fahrzeug erscheint.
 var warm_up := false
-var weather: Weather
+var weather := Weather.new(self)
 ## Solange der Startvorhang alles verdeckt.
 var curtained := false
 var parcels: Parcels
@@ -168,7 +168,6 @@ func _ready() -> void:
 		_greet()
 	add_child(Arrivals.new(self))
 	add_child(GateBoards.new(self))
-	weather = Weather.new(self)
 	add_child(weather)
 	parcels = Parcels.new(self)
 	add_child(parcels)
@@ -562,7 +561,7 @@ func delivery_price(good: StringName) -> int:
 
 ## Was dieser Auftrag jetzt einbringt. Mit Serie, wenn man ihn selbst verlädt.
 func reward_for(order: Order, by_hand := false) -> int:
-	return roundi(order.reward * progress.income_factor() * (progress.streak_factor() if by_hand else 1.0)
+	return roundi(order.reward * progress.income_factor() * weather.factor() * (progress.streak_factor() if by_hand else 1.0)
 			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0))
 
 
@@ -779,8 +778,10 @@ func receipt_steps(order: Order, amount: int) -> Array[String]:
 		steps.append("%d. in Serie  %s" % [progress.streak, Ui.times(progress.streak_factor())])
 	if order.rush > 0.0:
 		steps.append("Eilauftrag  %s" % Ui.times(RUSH_FACTOR))
+	if weather.factor() > 1.0:
+		steps.append("Regen  %s" % Ui.times(weather.factor()))
 	if not steps.is_empty():
-		steps.push_front("Lohn  %s" % Ui.euro(reward_for(order)))
+		steps.push_front("Lohn  %s" % Ui.euro(roundi(order.reward * progress.income_factor())))
 	steps.append("+" + Ui.euro(amount))
 	return steps
 

@@ -5,6 +5,7 @@ extends VBoxContainer
 ## und es sind höchstens vier, damit die Halle dahinter frei bleibt.
 
 const WIDTH := 284.0
+const RAIN := Color(0.5, 0.78, 1.0)
 ## So viel bleibt unten für Tacho und Werkzeugleiste frei.
 const BELOW := 182.0
 const SLIM := 8.0
@@ -155,6 +156,8 @@ class Card extends PanelContainer:
 var _game: Game
 var _pictures: Dictionary
 var _count: Label
+var _rain: Control
+var _rain_text: Label
 var _cards: Array[Card] = []
 ## Platz, der unten frei bleibt: für den Tacho oder die höhere Werkzeugleiste.
 var below := BELOW
@@ -175,10 +178,23 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	var head := Ui.row(Ui.panel(self, Ui.glass(SLIM)))
 	Ui.caption(head, "Aufträge", Ui.TEXT)
 	Ui.spring(head)
+	_rain = Ui.row(head, 4)
+	_rain.add_child(Glyph.new(&"tropfen", 15, RAIN))
+	_rain_text = Ui.label(_rain, Ui.SMALL, RAIN, Ui.BOLD)
+	_rain.modulate.a = 0.0
+	Ui.spring(head)
 	_count = Ui.label(head, Ui.SMALL, Ui.MUTED)
 	_more = Ui.panel(self, Ui.glass(SLIM))
 	_more_text = Ui.label(_more, Ui.SMALL, Ui.MUTED, Ui.BOLD)
 	_more_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+
+## Der Platz dafür bleibt immer frei, damit nichts rückt.
+func _show_rain() -> void:
+	var left := _game.weather.pay_left()
+	if left > 0.0:
+		_rain_text.text = "+%d %% · %d s" % [roundi((Weather.PAY - 1.0) * 100.0), ceili(left)]
+	_rain.modulate.a = move_toward(_rain.modulate.a, 1.0 if left > 0.0 else 0.0, 0.25)
 
 
 func cards() -> Array[Card]:
@@ -186,6 +202,7 @@ func cards() -> Array[Card]:
 
 
 func refresh() -> void:
+	_show_rain()
 	var orders := _game.orders
 	var hurried := _game.rush_order()
 	if hurried:
