@@ -4,9 +4,9 @@ extends RefCounted
 
 const RATE := 22050
 const LOOPS: Array[StringName] = [&"diesel", &"beep", &"fork", &"freewheel", &"squeal", &"road", &"fan", &"whirr",
-		&"train", &"jet"]
+		&"train", &"jet", &"rain"]
 const ALL: Array[StringName] = [&"crate", &"wood", &"step", &"hiss", &"diesel", &"beep", &"fork", &"freewheel",
-		&"squeal", &"road", &"shutter", &"fan", &"whirr", &"train", &"jet", &"horn"]
+		&"squeal", &"road", &"shutter", &"fan", &"whirr", &"train", &"jet", &"horn", &"rain"]
 
 static var _streams := {}
 
@@ -115,6 +115,15 @@ static func _mix(id: StringName) -> PackedFloat32Array:
 				var sway := 1.6 * sin(turn * 4.0) + 0.9 * sin(turn * 11.0 + 1.0)
 				var tone := 0.3 * sin(turn * 430.0 + sway) + 0.14 * sin(turn * 645.0 + sway * 1.5) + 0.08 * sin(turn * 860.0 + sway * 2.0)
 				mix[i] += tone * (0.75 + 0.25 * sin(turn * 23.0))
+			return mix
+		&"rain":
+			# Rauschen, darin einzelne Tropfen
+			var mix := _looped_noise(RATE * 2, 0.7, 0.3)
+			for i in 260:
+				var start := randi() % (mix.size() - 400)
+				var loud := randf_range(0.05, 0.3)
+				for k in 220:
+					mix[start + k] += loud * exp(-k / 38.0) * randf_range(-1.0, 1.0)
 			return mix
 		&"road":
 			# Vorbeifahrendes Auto: Reifen rauschen, der Motor brummt leise darunter.

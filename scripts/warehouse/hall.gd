@@ -955,6 +955,7 @@ func _build_outside() -> void:
 	yard.position = Vector3(0, 10, NORTH - 50.5)
 	yard.origin_offset = Vector3(0, -6, 30)
 	yard.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+	yard.add_to_group("sky_probes")
 	_content.add_child(yard)
 	_build_front_signs()
 

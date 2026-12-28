@@ -70,6 +70,7 @@ var away := {}
 var rng := RandomNumberGenerator.new()
 ## Hinter dem Startbild: Alles zeigen, was sonst erst in der Planung oder im Fahrzeug erscheint.
 var warm_up := false
+var weather: Weather
 ## Solange der Startvorhang alles verdeckt.
 var curtained := false
 var parcels: Parcels
@@ -167,6 +168,8 @@ func _ready() -> void:
 		_greet()
 	add_child(Arrivals.new(self))
 	add_child(GateBoards.new(self))
+	weather = Weather.new(self)
+	add_child(weather)
 	parcels = Parcels.new(self)
 	add_child(parcels)
 	player.packed.connect(_show_packed)
@@ -312,6 +315,19 @@ func _notification(what: int) -> void:
 ## Nur das laufende Spiel hat einen Spielstand, nicht Tests und Werkzeuge, die die Szene einbauen.
 func _keeps_save() -> bool:
 	return get_tree().current_scene == self
+
+
+func environment() -> Environment:
+	return ($WorldEnvironment as WorldEnvironment).environment
+
+
+func sun() -> Light3D:
+	return $EveningSun
+
+
+## Halle 2 von oben, leer, solange nichts steht.
+func wing_rect() -> Rect2:
+	return Rect2(Wing.EAST - Wing.WIDTH, Wing.SOUTH - Wing.SECTION * _wing.built, Wing.WIDTH, Wing.SECTION * _wing.built)
 
 
 ## Unmittelbar vor dem Zeichnen, wenn die Kamera für dieses Bild schon steht.

@@ -59,6 +59,7 @@ func _ready() -> void:
 		probe.origin_offset = Vector3(side * -28.0, -10, -30)
 		probe.blend_distance = 0.05
 		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+		probe.add_to_group("sky_probes")
 		add_child(probe)
 
 

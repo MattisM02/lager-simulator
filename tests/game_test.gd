@@ -776,6 +776,35 @@ func test_building_every_site_has_its_own_view() -> void:
 	Site.current = 0
 
 
+func test_building_rain_comes_and_goes() -> void:
+	await _start()
+	var weather := _game.weather
+	var sun := _game.sun().light_energy
+	var fog := _game.environment().fog_light_color
+	check(weather.rain == 0.0 and not weather._drops.visible and not weather._sound.playing, "Es regnet schon beim Start")
+	weather._left = 0.01
+	await _frames(int((Weather.GATHER + Weather.SOAK) * 60) + 60)
+	check(weather.rain == 1.0 and weather.wet == 1.0, "Schauer: Regen %.2f, Nässe %.2f" % [weather.rain, weather.wet])
+	check(weather._drops.visible and weather._sound.playing, "Schauer ohne Tropfen oder ohne Rauschen")
+	check(_game.sun().light_energy < sun * 0.2, "Die Sonne scheint durch den Regen: %.2f" % _game.sun().light_energy)
+	# Halle und Lkw am Tor halten trocken, der Hof dazwischen nicht.
+	var roofs: PackedVector4Array = weather._look.get_shader_parameter("roofs")
+	var dry := func(at: Vector3) -> bool:
+		for i: int in weather._look.get_shader_parameter("roof_count"):
+			if at.x > roofs[i].x and at.x < roofs[i].z and at.z > roofs[i].y and at.z < roofs[i].w:
+				return true
+		return false
+	var truck := _game.truck_at(0)
+	check(dry.call(_player.global_position), "Es regnet in die Halle")
+	check(dry.call(truck.global_position + Vector3(0, 0, -6)), "Es regnet in den Lkw")
+	check(not dry.call(Vector3(0, 0, Hall.NORTH - 6)), "Der Hof bleibt trocken")
+	weather._left = 0.01
+	await _frames(int(Weather.GATHER * 60) + 60)
+	check(weather.rain == 0.0 and weather.wet > 0.5, "Nach dem Schauer ist der Hof sofort trocken: %.2f" % weather.wet)
+	check(is_equal_approx(_game.sun().light_energy, sun) and _game.environment().fog_light_color.is_equal_approx(fog), "Das Licht kommt nicht zurück")
+	check(not weather._drops.visible and not weather._sound.playing, "Es regnet weiter")
+
+
 func test_building_lights_change_at_night() -> void:
 	var energy := {}
 	for site: int in [0, 3]:
