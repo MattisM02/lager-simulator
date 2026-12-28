@@ -103,6 +103,12 @@ func show_rush(order: Order) -> void:
 			"detail": "Verlade ihn selbst, bevor die Zeit abläuft.", "reward": "×2"})
 
 
+func show_good(good: StringName, level: int) -> void:
+	_queue({"glyph": &"stufe", "number": str(level), "caption": "Warenkunde", "title": "%s: Stufe %d" % [Goods.title(good), level],
+			"detail": "Jede Kiste davon zahlt ab jetzt dauerhaft mehr.",
+			"reward": "+%d %% Preis" % roundi(Progress.GOOD_BONUS * (level - 1) * 100.0)})
+
+
 func show_demand(good: StringName) -> void:
 	_queue({"glyph": &"serie", "number": "", "caption": "Gefragt", "title": Goods.title(good),
 			"detail": "Jede Kiste zahlt vierfach. Pack Aufträge damit zuerst.", "reward": Ui.times(Game.DEMAND_FACTOR)})

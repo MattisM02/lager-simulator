@@ -132,6 +132,8 @@ func _ready() -> void:
 	_game.progress.milestone_reached.connect(func(_id: StringName, _tier: int) -> void: _sounds.play(&"goal"))
 	_game.rushed.connect(_notices.show_rush)
 	_game.demanded.connect(_notices.show_demand)
+	_game.progress.good_leveled.connect(_notices.show_good)
+	_game.progress.good_leveled.connect(func(_good: StringName, _level: int) -> void: _sounds.play(&"goal"))
 	_game.demanded.connect(func(_good: StringName) -> void: _sounds.play(&"rush"))
 	_game.moved_in.connect(func() -> void: _notices.show_arrival(_game.progress))
 	_game.furnished.connect(_notices.show_fitting)

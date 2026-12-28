@@ -4997,6 +4997,37 @@ func test_delivery_receipt_leaves_the_sign_readable() -> void:
 			line.free()
 
 
+func test_delivery_sold_goods_level_up() -> void:
+	await _start()
+	var progress := _game.progress
+	var order := _game.orders[0]
+	order.lane = 0
+	order.lines = {&"aepfel": 5}
+	order.reward = 155
+	var before := _game.reward_for(order)
+	var idle := progress.idle_income()
+	progress.sold[&"aepfel"] = 19
+	check(progress.good_level(&"aepfel") == 1 and progress.good_left(&"aepfel") == 1, "19 Kisten sind noch Stufe 1")
+	var seen := []
+	progress.good_leveled.connect(func(good: StringName, level: int) -> void: seen.append([good, level]))
+	_game._settle_order(order, Vector3.ZERO, false)
+	check(seen == [[&"aepfel", 2]], "Aufstieg: %s" % [seen])
+	check(progress.sold[&"aepfel"] == 24 and progress.good_part(&"aepfel") > 0.0, "Kisten: %s" % progress.sold)
+	check(_game.reward_for(order) - before >= 7, "Stufe 2 bringt nichts: %d statt %d" % [_game.reward_for(order), before])
+	check(_game.receipt_steps(order, 1).any(func(t: String) -> bool: return t.begins_with("Warenkunde")), "Fehlt in der Abrechnung")
+	check(progress.idle_income() >= idle, "Personal hat nichts davon")
+	progress.sold[&"gurken"] = 99999
+	check(progress.good_level(&"gurken") == 10 and progress.good_left(&"gurken") == 0 and progress.good_part(&"gurken") == 1.0, "Höchste Stufe")
+	_game.start_demand(&"gurken")
+	var copy := Progress.new()
+	copy.from_save(progress.to_save())
+	check(copy.sold == progress.sold, "Warenkunde nicht gespeichert")
+	var data := _game.to_save()
+	check(data.demand == &"gurken" and data.demand_left > 100.0, "Nachfrage nicht gespeichert")
+	progress.move()
+	check(progress.good_level(&"gurken") == 10, "Beim Umzug vergessen")
+
+
 func test_delivery_wanted_goods_pay_more() -> void:
 	await _start()
 	_game.orders.resize(2)

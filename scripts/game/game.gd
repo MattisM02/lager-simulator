@@ -608,9 +608,21 @@ func delivery_price(good: StringName) -> int:
 	return roundi(int(Goods.CATALOG[good].buy) * DELIVERY_CRATES * progress.buy_factor())
 
 
+## Was die Stufen der Sorten auf den Grundlohn legen.
+func _known_extra(order: Order) -> int:
+	var sum := 0
+	for good: StringName in order.lines:
+		sum += order.extra_for(good, progress.good_factor(good))
+	return sum
+
+
+func _demand_extra(order: Order) -> int:
+	return roundi(order.extra_for(demand, DEMAND_FACTOR) * progress.good_factor(demand))
+
+
 ## Was dieser Auftrag jetzt einbringt. Mit Serie, wenn man ihn selbst verlädt.
 func reward_for(order: Order, by_hand := false) -> int:
-	return roundi((order.reward + order.extra_for(demand, DEMAND_FACTOR)) * progress.income_factor() * weather.factor() * (progress.streak_factor() if by_hand else 1.0)
+	return roundi((order.reward + _known_extra(order) + _demand_extra(order)) * progress.income_factor() * weather.factor() * (progress.streak_factor() if by_hand else 1.0)
 			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0) * (order.haste if by_hand else 1.0))
 
 
@@ -813,6 +825,8 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 	_lane_own[order.lane] = _lane_own[order.lane] or by_hand
 	report.note(amount, order.lane)
 	progress.ship(order.crates(), amount, by_hand)
+	for good: StringName in order.lines:
+		progress.sell(good, order.lines[good])
 	paid.emit(amount, at, by_hand)
 	if by_hand:
 		_show_receipt(steps, at)
@@ -827,7 +841,10 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 ## Die Zeilen der Abrechnung: Grundlohn, dann alles, was ihn vervielfacht, zuletzt die Summe.
 func receipt_steps(order: Order, amount: int) -> Array[String]:
 	var steps: Array[String] = []
-	var extra := order.extra_for(demand, DEMAND_FACTOR)
+	var known := _known_extra(order)
+	if known > 0:
+		steps.append("Warenkunde  +%s" % Ui.euro(roundi(known * progress.income_factor())))
+	var extra := _demand_extra(order)
 	if extra > 0:
 		steps.append("%s gefragt  +%s" % [Goods.title(demand), Ui.euro(roundi(extra * progress.income_factor()))])
 	if progress.streak_factor() > 1.0:
@@ -1518,12 +1535,16 @@ func to_save() -> Dictionary:
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
 		"pallets": pallets, "racks": racks, "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "guide": guide_on,
+		"demand": demand, "demand_left": demand_left,
 	}
 
 
 func from_save(data: Dictionary) -> void:
 	money = data.money
 	guide_on = data.get("guide", true)
+	demand = data.get("demand", &"")
+	_last_demand = demand
+	demand_left = data.get("demand_left", 0.0)
 	progress.from_save(data.progress)
 	if data.south > hall.south:
 		hall.south = minf(data.south, Hall.MAX_SOUTH)

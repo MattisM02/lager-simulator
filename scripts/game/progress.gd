@@ -7,6 +7,7 @@ signal changed
 signal leveled(level: int)
 signal goal_reached(goal: Dictionary)
 signal milestone_reached(id: StringName, tier: int)
+signal good_leveled(good: StringName, level: int)
 
 ## Ein Ausbau kostet base * growth^Stufe und wird ab der Lagerstufe `level` angeboten.
 ## Mit `after` erst, wenn jener andere gekauft ist; er übernimmt dann dessen Platz im Laden.
@@ -36,6 +37,11 @@ const HASTE: Array[Dictionary] = [
 ## Ab wie viel Erfahrung eine Arbeitskraft Stufe 2, 3, 4 … hat, und wie viel schneller jede Stufe macht.
 const SKILL_STEPS: Array[int] = [3, 8, 16, 28, 45, 70, 105, 155, 230]
 const SKILL_PACE := 0.08
+## Warenkunde: ab so vielen verkauften Kisten steigt eine Sorte auf. Jede Stufe hebt ihren Preis.
+const GOOD_STEPS: Array[int] = [20, 60, 140, 300, 600, 1200, 2400, 4800, 9600]
+const GOOD_BONUS := 0.1
+## So viel vom üblichen Lohn hängt an den Kisten, der Rest ist die Grundgebühr.
+const CRATE_SHARE := 0.45
 ## Der Weg zählt wie so viele Kisten, damit kleine und große Aufträge vergleichbar sind.
 const WAY_CRATES := 4
 const MAX_STREAK := 10
@@ -135,6 +141,8 @@ var stars := 0
 var site_earned := 0
 ## Erfahrung jeder Arbeitskraft: verladene Aufträge, angespornt zählen sie doppelt.
 var skill: Array[int] = []
+## Verkaufte Kisten je Sorte.
+var sold := {}
 ## Bestes eigenes Tempo in Sekunden je Kiste, 0 = noch keine Zeit gemessen. Gilt bis zum Umzug.
 var pace := 0.0
 var streak := 0
@@ -266,7 +274,7 @@ func idle_income() -> float:
 	var rate := minf(_crew_pace(count(&"personal")) / work_time(), 1.0 / order_interval())
 	# Jeder dritte Auftrag geht über das Express-Tor.
 	var express := 1.0 + (Order.EXPRESS - 1.0) / 3.0 if count(&"tor") else 1.0
-	return rate * 85.0 * express * income_factor() + passive_income()
+	return rate * 85.0 * express * income_factor() * _known() + passive_income()
 
 
 ## Was die nächste Stufe geschätzt pro Sekunde mehr einbringt. measured ist der gemessene Verdienst
@@ -395,6 +403,44 @@ func skill_level(index: int) -> int:
 	return 1 + SKILL_STEPS.filter(func(step: int) -> bool: return had >= step).size()
 
 
+func good_level(good: StringName) -> int:
+	return 1 + GOOD_STEPS.filter(func(step: int) -> bool: return sold.get(good, 0) >= step).size()
+
+
+func good_factor(good: StringName) -> float:
+	return 1.0 + GOOD_BONUS * (good_level(good) - 1)
+
+
+## Kisten bis zur nächsten Stufe, 0 = höchste erreicht.
+func good_left(good: StringName) -> int:
+	var at := good_level(good) - 1
+	return GOOD_STEPS[at] - int(sold.get(good, 0)) if at < GOOD_STEPS.size() else 0
+
+
+## Weg zur nächsten Stufe, 0 bis 1.
+func good_part(good: StringName) -> float:
+	var at := good_level(good) - 1
+	if at >= GOOD_STEPS.size():
+		return 1.0
+	var from := GOOD_STEPS[at - 1] if at else 0
+	return float(sold.get(good, 0) - from) / (GOOD_STEPS[at] - from)
+
+
+func sell(good: StringName, crates: int) -> void:
+	var before := good_level(good)
+	sold[good] = sold.get(good, 0) + crates
+	if good_level(good) > before:
+		good_leveled.emit(good, good_level(good))
+
+
+## Was die Warenkunde im Schnitt auf einen Auftrag bringt.
+func _known() -> float:
+	var sum := 0.0
+	for good: StringName in Goods.CATALOG:
+		sum += good_factor(good) - 1.0
+	return 1.0 + CRATE_SHARE * sum / Goods.CATALOG.size()
+
+
 func skill_pace(index: int) -> float:
 	return 1.0 + SKILL_PACE * (skill_level(index) - 1)
 
@@ -487,7 +533,7 @@ func move() -> void:
 	owned.clear()
 	for item in luggage(stars):
 		owned[item.id] = item.count
-	# Wer mit umzieht, vergisst nichts.
+	# Wer mit umzieht, vergisst nichts. Auch die Warenkunde bleibt.
 	skill.resize(mini(skill.size(), count(&"personal")))
 	streak = 0
 	fresh = 0
@@ -664,7 +710,7 @@ func _is_tier_due(id: StringName) -> bool:
 
 func to_save() -> Dictionary:
 	return {"level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
-		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "skill": skill.duplicate(), "site_earned": site_earned, "learned": learned.duplicate()}
+		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "skill": skill.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "learned": learned.duplicate()}
 
 
 func from_save(data: Dictionary) -> void:
@@ -681,6 +727,7 @@ func from_save(data: Dictionary) -> void:
 	stars = data.get("stars", 0)
 	pace = data.get("pace", 0.0)
 	skill.assign(data.get("skill", []))
+	sold = data.get("sold", {}).duplicate()
 	site_earned = data.get("site_earned", 0)
 	owned.clear()
 	for id: StringName in data.get("owned", {}):

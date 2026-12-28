@@ -24,6 +24,9 @@ class Tile extends Button:
 	var _badge: Label
 	var _dear := false
 	var _hot := false
+	## Warenkunde: Stufe der Sorte und Weg zur nächsten.
+	var _rank: Glyph
+	var _way: ColorRect
 	var _name := ""
 	## Läuft ab, solange man noch zurücknehmen kann.
 	var _countdown: ColorRect
@@ -83,6 +86,23 @@ class Tile extends Button:
 			add_child(_countdown)
 		_countdown.position = Vector2(8, size.y - 5)
 		_countdown.size = Vector2((size.x - 16) * part, 3)
+
+	func show_rank(level: int, part: float) -> void:
+		if _rank == null:
+			_rank = Glyph.new(&"stufe", 19)
+			_rank.position = Vector2(6, 29)
+			_rank.size = Vector2(19, 19)
+			_rank.tooltip_text = "Warenkunde"
+			add_child(_rank)
+			_way = ColorRect.new()
+			_way.color = Color(Ui.MONEY, 0.8)
+			_way.mouse_filter = MOUSE_FILTER_IGNORE
+			add_child(_way)
+		_rank.text = str(level)
+		_way.position = Vector2(8, size.y - 5)
+		_way.size = Vector2((size.x - 16) * part, 3)
+		# Beim Zurücknehmen läuft hier die Uhr.
+		_way.visible = _countdown == null or _countdown.size.x < 1.0
 
 	func show_sub(text: String) -> void:
 		_sub.text = text
@@ -273,6 +293,7 @@ func refresh() -> void:
 		tile.price = _game.delivery_price(good)
 		tile.show_hot(good == _game.demand)
 		_show_way_back(tile, good)
+		tile.show_rank(_game.progress.good_level(good), _game.progress.good_part(good))
 		_show_supply(tile, good, stock.get(good, 0) + _game.player.carried.count(good))
 	for tile: Tile in tiles():
 		tile.show_dear(_game.money < tile.price)
@@ -299,12 +320,12 @@ func _benefit() -> Array[String]:
 	for good: StringName in _goods:
 		if _goods[good] == _pointed:
 			var cost := float(_game.delivery_price(good)) / Game.DELIVERY_CRATES
-			var worth: float = Goods.CATALOG[good].sell * _game.progress.income_factor()
+			var worth: float = Goods.CATALOG[good].sell * _game.progress.income_factor() * _game.progress.good_factor(good)
 			if good == _game.demand:
 				worth *= Game.DEMAND_FACTOR
 				return ["+%s je Kiste" % Ui.euro(roundi(worth - cost)), "Gefragt: Sie zahlt noch %s lang vierfach, und jeder neue Auftrag enthält sie." % Order.clock(_game.demand_left)]
 			return ["+%s je Kiste" % Ui.euro(roundi(worth - cost)),
-					"Einkauf %s, Verkauf %s je Kiste. Dazu zahlt der Kunde je Auftrag eine Grundgebühr." % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth))]]
+					"Einkauf %s, Verkauf %s je Kiste. %s" % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth)), _rank_text(good)]]
 	if _pointed == _hall:
 		var left := roundi((Hall.MAX_SOUTH - _game.hall.south) / Hall.EXTENSION)
 		if left <= 0:
@@ -323,6 +344,15 @@ func _benefit() -> Array[String]:
 	if title == "Großer BT":
 		return ["+1 %s" % title, "Nimmt 3 Paletten auf einmal und ist schneller als der BT. Du hast %d." % there]
 	return ["+1 %s" % title, "Du hast %d. Einer mehr spart dir Wege, dein Personal braucht keinen." % there]
+
+
+func _rank_text(good: StringName) -> String:
+	var left := _game.progress.good_left(good)
+	if left == 0:
+		return "Warenkunde: höchste Stufe erreicht."
+	var next := roundi(Progress.GOOD_BONUS * _game.progress.good_level(good) * 100.0)
+	return "Warenkunde +%d %%, nach %s +%d %%." % [next - roundi(Progress.GOOD_BONUS * 100.0),
+			"1 weiteren Kiste" if left == 1 else Ui.short(left) + " weiteren Kisten", next]
 
 
 ## Eben bestellt: Statt des Preises steht auf der Kachel, wie man es zurücknimmt.
