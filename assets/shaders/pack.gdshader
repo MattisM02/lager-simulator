@@ -55,6 +55,16 @@ void fragment() {
 	float crease = smoothstep(0.012, 0.0, abs(here - 0.47)) * smoothstep(0.52, 0.6, cloud) * board * wear_level;
 	base *= 1.0 - 0.22 * crease;
 
+	// Aufgerissen: UV2.x steigt zum Riss hin auf 1, UV2.y sagt, ob dunkles Inneres oder heller Inhalt herausschaut.
+	float gash = UV2.x + (cloud - 0.5) * 0.35 + (fine - 0.5) * 0.3;
+	float hole = smoothstep(0.66, 0.69, gash) * step(0.01, UV2.x);
+	float frayed = smoothstep(0.5, 0.6, gash) * (1.0 - hole) * step(0.01, UV2.x);
+	base = mix(base, mix(vec3(0.46, 0.35, 0.23) * (0.75 + 0.5 * fine), vec3(0.75), film), frayed * 0.85);
+	vec3 bulk = mix(vec3(0.028, 0.02, 0.014), vec3(0.5, 0.43, 0.32) * (0.5 + fine), UV2.y);
+	base = mix(base, bulk, hole);
+	board *= 1.0 - hole;
+	film *= 1.0 - hole;
+
 	ALBEDO = base;
 	METALLIC = metal * 0.85;
 	ROUGHNESS = clamp(0.88 * board + mix(0.22, 0.4, fine) * film + 0.08 * glass + 0.34 * metal
