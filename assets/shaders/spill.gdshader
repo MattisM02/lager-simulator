@@ -7,7 +7,7 @@ render_mode blend_premul_alpha, depth_draw_never, shadows_disabled;
 /** Heller als das wird kein Glanzlicht einer Leuchte, sonst überstrahlt die nasse Kante. */
 uniform float glare = 0.2;
 /** Wie stark sich die Halle spiegelt. */
-uniform float mirror = 0.4;
+uniform float mirror = 0.22;
 /** So viel vom Spiegelbild der Halle bleibt auf klarer Flüssigkeit übrig. */
 uniform float haze = 0.35;
 varying vec2 spot;
@@ -50,20 +50,20 @@ void fragment() {
 	float foam = 0.0;
 	vec2 near = vec2(1.0);
 	if (here.g > 0.02) {
-		near = bubble(spot * 90.0);
-		vec2 tiny = bubble(spot * 210.0 + 9.0);
+		near = bubble(spot * 170.0);
+		vec2 tiny = bubble(spot * 380.0 + 9.0);
 		float isles = soft_noise(at * 9.0) * 0.6 + soft_noise(at * 26.0 + 13.0) * 0.4;
 		float reach = isles + 0.42 * here.g - 0.6;
 		foam = smoothstep(-0.03, 0.1, reach - 0.3 * near.x * near.x - 0.12 * tiny.x);
 		// Von nahem hat jede Blase einen dunkleren Rand, von weitem ist es eine helle Haut.
 		float fine = 1.0 - smoothstep(0.002, 0.008, fwidth(spot.x) + fwidth(spot.y));
-		color = mix(color, mix(vec3(0.5, 0.43, 0.29), tone.rgb, here.a) * mix(0.9, 1.12 - 0.5 * near.x * near.x - 0.25 * tiny.x, fine), foam);
+		color = mix(color, mix(vec3(0.5, 0.43, 0.29), tone.rgb, here.a) * mix(0.9, 1.08 - 0.36 * near.x * near.x - 0.16 * tiny.x, fine), foam);
 		solid = mix(solid, mix(0.7, 0.95, smoothstep(0.0, 0.3, reach)), foam);
 	}
 	ALBEDO = color * solid;
 	// Dünner Film liegt auf rauem Beton und spiegelt matter als die tiefe Mitte.
 	float shallow = 1.0 - smoothstep(EDGE, 2.2, here.r);
-	ROUGHNESS = mix(here.b + 0.05 + 0.2 * shallow, 0.55, foam);
+	ROUGHNESS = mix(here.b + 0.14 + 0.2 * shallow, 0.55, foam);
 	SPECULAR = mirror * mix(1.0, 0.5, max(foam, 0.6 * shallow));
 	ALPHA = all * solid;
 	// Helle Tore und Fenster spiegeln sich sonst so stark, dass dunkler Wein milchig wirkt.
@@ -76,5 +76,7 @@ void light() {
 	DIFFUSE_LIGHT += clamp(dot(NORMAL, LIGHT), 0.0, 1.0) * ATTENUATION * LIGHT_COLOR / PI;
 	float facing = clamp(dot(NORMAL, normalize(VIEW + LIGHT)), 0.0, 1.0);
 	float narrow = 2.0 / max(pow(ROUGHNESS, 4.0), 0.0005) - 2.0;
-	SPECULAR_LIGHT += min(pow(facing, max(narrow, 1.0)) * 0.6, 1.0) * glare * ATTENUATION * min(LIGHT_COLOR, vec3(PI)) / PI;
+	// Der hellste Glanz zählt, nicht die Summe aller Lampen, und er läuft weich gegen seine Grenze.
+	float shine = pow(facing, max(narrow, 1.0)) * 0.6;
+	SPECULAR_LIGHT = max(SPECULAR_LIGHT, shine / (1.0 + shine) * glare * ATTENUATION * min(LIGHT_COLOR, vec3(PI)) / PI);
 }
