@@ -27,6 +27,8 @@ var _fork_view := ForkView.new()
 var _help: PanelContainer
 var _help_rows: GridContainer
 var _help_shown := []
+## F1: alle Tasten statt nur der wichtigsten.
+var _help_full := false
 ## So lange ist man unterwegs, bis die Tastenhilfe zu einer Zeile zusammenklappt.
 const LEARN_TIME := 75.0
 var _ring: GripRing
@@ -173,8 +175,10 @@ func _input(event: InputEvent) -> void:
 		AudioServer.set_bus_mute(0, muted)
 		show_message("Ton aus" if muted else "Ton an")
 	elif event.is_action_pressed("toggle_help") and not _shop.is_open:
-		var mode := _help_mode()
-		_game.progress.learned[mode] = 0.0 if _knows_keys() else LEARN_TIME
+		if _game.player.rig.is_plan():
+			_game.progress.learned[_help_mode()] = 0.0 if _knows_keys() else LEARN_TIME
+		else:
+			_help_full = not _help_full
 		_show_help(_help_lines(_game.player.vehicle))
 		_status.wake()
 	elif event.is_action_pressed("toggle_guide"):
@@ -250,7 +254,10 @@ func _process(delta: float) -> void:
 	_fork_view.tick(delta, null if menu else shown, player.rig.zoom < lerpf(CameraRig.THIRD_NEAR, CameraRig.THIRD, 0.6))
 	# Der Flug zur Ankunft gehört dem neuen Standort.
 	var arriving := player.rig.is_arriving()
-	_help.visible = not planning and not arriving
+	_help.visible = not planning and not arriving and not menu
+	# Unter dem Laden steht dasselbe noch einmal: Halb verdeckt wäre es nur Unruhe.
+	_status.visible = not _shop.is_open
+	_orders.visible = not _shop.is_open
 	if not menu:
 		_learn(delta)
 	_waypoint.tick(delta, player, _game.guide_on and not planning and not menu and not arriving, [_status, _orders, _help, _gauge, _fork_view])
@@ -424,27 +431,31 @@ func _tell_of_sprint(delta: float) -> void:
 			show_message("%s halten: rennen" % ("RB" if Pad.active else "Umschalt"))
 
 
+## Zuerst nur, was man gerade braucht; wer die Tasten kann, sieht eine Zeile. F1 zeigt alle.
 func _help_lines(vehicle: Vehicle) -> Array:
 	var lines := []
-	if _knows_keys():
-		return [["F1", "Tasten zeigen"]]
+	if not _help_full and _knows_keys():
+		return [["F1", "Tasten"]]
 	if vehicle == null:
-		lines = [["WASD", "Gehen"], ["Umschalt", "Rennen"], ["E", "Benutzen, halten für mehr"]]
+		lines = [["WASD", "Gehen"], ["E", "Benutzen"]]
+		if _help_full:
+			lines.insert(1, ["Umschalt", "Rennen"])
 	else:
 		lines = [["WASD", "Fahren"], ["Leertaste", "Bremse"]]
+		if Pad.active and _help_full:
+			lines.append(["LT  RT", "Zurück / Gas"])
 		if vehicle.has_fork:
 			lines.append(["R  F", "Gabel heben / senken"])
-		if vehicle.fork_max > 1.0:
+		if vehicle.fork_max > 1.0 and _help_full:
 			lines.append(["1  2  3", "Gabel auf Regalebene"])
 		lines.append(["E", "Absteigen"])
-	if Pad.active:
-		if vehicle:
-			lines.append(["LT  RT", "Zurück / Gas"])
-		else:
-			lines.append(["Mausrad", "Zoom"])
-		lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["H", "Wegweiser"], ["Esc", "Pause"], ["F1", "Hilfe einklappen"]])
+	if not _help_full:
+		lines.append(["F1", "Alle Tasten"])
 		return lines
-	lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["H", "Wegweiser"], ["Mausrad", "Zoom"], ["F3  M", "Grafik / Ton"], ["Esc", "Pause"], ["F1", "Hilfe einklappen"]])
+	lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["U", "Ausbauten"], ["B", "Besten Ausbau kaufen, halten"], ["H", "Wegweiser"]])
+	if not Pad.active:
+		lines.append_array([["Mausrad", "Zoom"], ["F3  M", "Grafik / Ton"], ["F12", "Foto"]])
+	lines.append_array([["Esc", "Pause"], ["F1", "Einklappen"]])
 	return lines
 
 

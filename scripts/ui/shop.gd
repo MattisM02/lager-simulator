@@ -25,7 +25,6 @@ var _window: PanelContainer
 var _money: Label
 ## Was das Lager von allein einbringt: die Zahl, die jeder Kauf hier wachsen lässt.
 var _rate: Label
-var _level: Label
 var _cards := {}
 var _groups: HBoxContainer
 var _move: MoveCard
@@ -35,6 +34,8 @@ var _milestones: MilestonePage
 var _tabs: Array[Button] = []
 ## Wie man Karten wählt und kauft; auf der Seite der Meilensteine ausgeblendet, behält aber seinen Platz.
 var _hint: Control
+## Der Umzug ist erst ein Thema, wenn er in Reichweite kommt.
+const MOVE_FROM := 10
 var _shown := []
 var _chosen: StringName
 ## Verdienst pro Sekunde beim Öffnen: So springen die Zahlen nicht, während man vergleicht.
@@ -79,11 +80,6 @@ func _init(game: Game) -> void:
 		pages.add_child(tab)
 		_tabs.append(tab)
 	Ui.key(pages, "R")
-	var facts := Ui.column(head, 0)
-	facts.size_flags_vertical = SIZE_SHRINK_CENTER
-	facts.custom_minimum_size.x = 92
-	_rate = Ui.label(facts, Ui.BODY, Ui.MONEY, Ui.BOLD)
-	_level = Ui.label(facts, Ui.SMALL, Ui.MUTED)
 	Ui.spring(head)
 	var hint := Ui.row(head, 6)
 	_hint = hint
@@ -94,6 +90,10 @@ func _init(game: Game) -> void:
 	_hint_action = Ui.label(hint, Ui.SMALL, Ui.MUTED)
 	_hint_action.text = "Kaufen / halten"
 	Ui.spring(head)
+	_rate = Ui.label(head, Ui.SMALL, Ui.MUTED)
+	_rate.size_flags_vertical = SIZE_SHRINK_CENTER
+	_rate.custom_minimum_size.x = 92
+	_rate.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var purse := Ui.row(Ui.panel(head, Ui.box(Ui.RAISED, 18, 7, Ui.EDGE)), 8)
 	purse.add_child(Glyph.new(&"muenze", 24))
 	_money = Ui.label(purse, Ui.TITLE, Ui.MONEY, Ui.BOLD)
@@ -102,14 +102,13 @@ func _init(game: Game) -> void:
 	_money.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var leave := Button.new()
 	leave.focus_mode = FOCUS_NONE
-	leave.custom_minimum_size = Vector2(148, 38)
+	leave.custom_minimum_size = Vector2(124, 38)
 	leave.pressed.connect(close)
 	head.add_child(leave)
 	var keys := Ui.row(leave, 6)
 	keys.set_anchors_and_offsets_preset(PRESET_CENTER)
 	keys.grow_horizontal = GROW_DIRECTION_BOTH
 	keys.grow_vertical = GROW_DIRECTION_BOTH
-	Ui.key(keys, "U")
 	Ui.key(keys, "Esc")
 	Ui.label(keys, Ui.BODY).text = "Schließen"
 
@@ -159,6 +158,8 @@ func open() -> void:
 	_earning = _game.report.per_minute() / 60.0
 	_shown = []
 	_seat_followers()
+	_show_hint()
+	_move.visible = _knows_move()
 	refresh()
 	if _best != &"":
 		choose(_best)
@@ -205,13 +206,16 @@ func refresh() -> void:
 		return
 	_shown = now
 	_money.text = Ui.euro(_game.money)
-	_level.text = "Lagerstufe %d" % progress.level
 	_rate.visible = progress.idle_income() > 0.0
 	_rate.text = Ui.rate(progress.idle_income())
 	for card: UpgradeCard in _cards.values():
 		card.refresh(progress, _game.money)
 	_weigh()
 	_move.refresh(progress)
+
+
+func _knows_move() -> bool:
+	return _game.progress.level >= MOVE_FROM or _game.progress.site > 0
 
 
 func _weigh() -> void:
@@ -225,28 +229,29 @@ func _ask_move(asking: bool) -> void:
 	_milestones.visible = false
 	_dress_tabs()
 	if asking:
-		_confirm.custom_minimum_size = _groups.size + Vector2(0, _move.size.y + 14)
+		_confirm.custom_minimum_size = _groups.size + Vector2(0, (_move.size.y + 14 if _knows_move() else 0.0))
 		_confirm.show_move(_game.progress)
 		# Das kürzere Wort behält den Platz des längeren, sonst wandert die Kopfzeile.
 		_hint_action.custom_minimum_size.x = _hint_action.size.x
 	_confirm.visible = asking
+	_show_hint()
 	_hint_action.text = "Bestätigen" if asking else "Kaufen / halten"
 	_groups.visible = not asking
-	_move.visible = not asking
+	_move.visible = not asking and _knows_move()
 
 
 ## Auch diese Seite nimmt genau den Platz der Karten ein.
 func _show_page(milestones: bool) -> void:
 	if milestones and not _milestones.visible:
 		if _groups.visible:
-			_milestones.custom_minimum_size = _groups.size + Vector2(0, _move.size.y + 14)
+			_milestones.custom_minimum_size = _groups.size + Vector2(0, (_move.size.y + 14 if _knows_move() else 0.0))
 		else:
 			_milestones.custom_minimum_size = _confirm.custom_minimum_size
 	_let_go()
 	_ask_move(false)
 	_milestones.visible = milestones
 	_groups.visible = not milestones
-	_move.visible = not milestones
+	_move.visible = not milestones and _knows_move()
 	_dress_tabs()
 	if milestones:
 		_milestones.refresh(_game.progress)
@@ -258,7 +263,12 @@ func _dress_tabs() -> void:
 		if _milestones.visible != (i == 1):
 			for color in Ui.FONT_COLORS:
 				_tabs[i].add_theme_color_override(color, Ui.TEXT)
-	_hint.modulate.a = 0.0 if _milestones.visible else 1.0
+	_show_hint()
+
+
+## Mit der Maus erklärt sich der Laden selbst. Die Tasten stehen nur da, wo man sie braucht.
+func _show_hint() -> void:
+	_hint.modulate.a = 1.0 if (_confirm.visible or Pad.active) and not _milestones.visible else 0.0
 
 
 func _move_on() -> void:

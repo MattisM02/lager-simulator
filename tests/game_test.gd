@@ -924,16 +924,14 @@ func test_building_rain_pays_more_and_leaves_tracks() -> void:
 	var normal := _game.reward_for(order)
 	var cards := (_game.get_node("Hud") as Hud)._orders
 	await _frames(10)
-	check(cards._rain.modulate.a == 0.0, "Zuschlag steht da, obwohl es trocken ist")
-	var place := cards._count.get_global_rect()
+	check(not cards._bonus.visible, "Zuschlag steht da, obwohl es trocken ist")
 	weather._raining = true
 	weather._left = 40.0
 	weather.rain = 1.0
 	weather.wet = 1.0
 	await _frames(60)
 	check(absi(_game.reward_for(order) - roundi(normal * Weather.PAY)) <= 1, "Zuschlag: %d statt %d" % [_game.reward_for(order), normal])
-	check("+25 % · " in cards._rain_text.text and cards._rain.modulate.a == 1.0, "Kopf der Liste: %s" % cards._rain_text.text)
-	check(cards._count.get_global_rect().end == place.end, "Die Anzeige der offenen Aufträge rückt")
+	check("+25 % · " in cards._rain_text.text and cards._bonus.visible, "Kopf der Liste: %s" % cards._rain_text.text)
 	_check_fits(cards)
 	var steps := _game.receipt_steps(order, 500)
 	check("Regen" in " ".join(steps) and steps[0].begins_with("Lohn"), "Abrechnung: %s" % [steps])
@@ -961,7 +959,7 @@ func test_building_rain_pays_more_and_leaves_tracks() -> void:
 	check(marks.laid - before in range(8, 16), "Nasse Sohlen: %d Abdrücke" % (marks.laid - before))
 	weather._left = 0.01
 	await _frames(int(Weather.GATHER * 60) + 60)
-	check(_game.reward_for(order) == normal and cards._rain.modulate.a == 0.0, "Zuschlag bleibt nach dem Regen")
+	check(_game.reward_for(order) == normal and not cards._bonus.visible, "Zuschlag bleibt nach dem Regen")
 
 
 func test_building_lights_change_at_night() -> void:
@@ -1007,21 +1005,21 @@ func test_hud_goal_card_leads_through_the_first_order() -> void:
 		var wide := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
 		check(wide <= label.size.x, "Passt nicht: %s" % label.text)
 	await _frames(3)
-	see.call("Steig auf den BT", "Schritt 1 / 4")
+	see.call("Steig auf den BT", "1 / 4")
 	_player.enter(jack)
-	see.call("Hol eine leere Palette", "Schritt 2 / 4")
+	see.call("Hol eine leere Palette", "2 / 4")
 	jack.grab(Pallet.create())
-	see.call("Pack Kisten: 0 von 20", "Schritt 3 / 4")
+	see.call("Pack Kisten: 0 von 20", "3 / 4")
 	for i in 10:
 		jack.load_pallet.add_crate(&"aepfel")
-	see.call("Pack Kisten: 10 von 20", "Schritt 3 / 4")
+	see.call("Pack Kisten: 10 von 20", "3 / 4")
 	for i in 10:
 		jack.load_pallet.add_crate(&"nektarinen")
-	see.call("Fahr zu WA %d, setz ab" % (order.lane + 1), "Schritt 4 / 4")
+	see.call("Fahr zu WA %d, setz ab" % (order.lane + 1), "4 / 4")
 	check(steps.size() == 3, "Rückmeldungen: %s" % [steps])
 	_game.progress.goal = 1
 	status.refresh(0)
-	check(status._goal_caption.text == "ZIEL", "nach dem ersten Auftrag: %s" % status._goal_caption.text)
+	check(status._goal_text.text == _game.progress.current_goal().text, "nach dem ersten Auftrag: %s" % status._goal_text.text)
 
 
 func test_whole_first_crate_picks_the_right_order() -> void:
@@ -4195,7 +4193,7 @@ func test_hud_key_help_folds_once_learned() -> void:
 	await _hold([KEY_W], 40)
 	refresh.call()
 	await _frames(3)
-	check("Tasten zeigen" in _texts(hud._help) and hud._help.size.y < tall / 3.0, "Hilfe klappt nicht ein: %s" % hud._help.size)
+	check("Tasten" in _texts(hud._help) and hud._help.size.y < tall / 2.0, "Hilfe klappt nicht ein: %s" % hud._help.size)
 	check(hud._help.get_viewport_rect().encloses(hud._help.get_global_rect()), "Eingeklappte Hilfe ragt aus dem Bild")
 	# Ein neues Fahrzeug hat neue Tasten.
 	_player.enter(_vehicle("Gabelstapler"))
@@ -4226,8 +4224,11 @@ func test_hud_orders_fit_their_panel() -> void:
 	check(cards.size() == _game.orders.size(), "Aufträge unvollständig: %d Karten" % cards.size())
 	for card in cards:
 		var text := _texts(card)
+		# Nur der nächste ist groß, die übrigen sind Zeilen mit Bild und Zahl.
+		check(card._slim == (card != cards[0]), "Auftrag #%d hat die falsche Größe" % card.number)
 		for good: StringName in Goods.CATALOG:
-			check("5× %s" % Goods.title(good) in text, "Auftrag ohne %s: %s" % [good, text])
+			check(("5× %s" % Goods.title(good) if card == cards[0] else "5") in text, "Auftrag ohne %s: %s" % [good, text])
+		check(card._slim == false or card._minis.filter(func(mini: Control) -> bool: return mini.visible).size() == Goods.CATALOG.size(), "Zeile ohne alle Waren")
 	_check_fits(hud._orders)
 	check(is_equal_approx(hud._orders.size.x, OrderCards.WIDTH), "Aufträge zu breit: %d" % hud._orders.size.x)
 	check(hud._orders.get_global_rect().end.y < hud._gauge.get_global_rect().position.y,
@@ -4273,9 +4274,9 @@ func test_hud_staff_orders_shrink_to_lines() -> void:
 		_game.orders[i].work = 0.3
 	hud._orders.refresh()
 	var cards := hud._orders.cards()
-	check(cards.size() == 2 + OrderCards.SLIM_MOST and "+2 weitere" in _texts(hud._orders), "%d Karten: %s" % [cards.size(), _texts(hud._orders)])
+	check(cards.size() == 1 + OrderCards.SLIM_HALL and "+4 weitere" in _texts(hud._orders), "%d Karten: %s" % [cards.size(), _texts(hud._orders)])
 	check(cards[0].number == _game.orders[6].number and cards[1].number == _game.orders[7].number, "Offene Aufträge stehen nicht oben")
-	check(cards[0]._grid.visible and not cards[2]._grid.visible and cards[2].number == _game.orders[0].number, "Zeilen und Karten vertauscht")
+	check(cards[0]._grid.visible and not cards[1]._grid.visible and not cards[2]._grid.visible and cards[2].number == _game.orders[0].number, "Zeilen und Karten vertauscht")
 	check(cards[2].get_combined_minimum_size().y < cards[0].get_combined_minimum_size().y * 0.7, "Zeile zu hoch")
 	# Übernimmt das Personal einen Auftrag, gleitet er nach unten statt zu springen.
 	await _frames(40)
@@ -4416,6 +4417,9 @@ func test_hud_shop_marks_the_best_buy() -> void:
 		var marked := 0
 		for card: UpgradeCard in hud._shop.cards():
 			marked += int(card._best)
+			if card.id != best:
+				check(card._worth.text == "", "%s redet, ohne angewählt zu sein" % card.id)
+			hud._shop.choose(card.id)
 			var payback := progress.payback(card.id, 0.0)
 			if card.visible and progress.is_unlocked(card.id) and not progress.is_maxed(card.id):
 				check((card._worth.text != "") == is_finite(payback), "%s: \"%s\"" % [card.id, card._worth.text])
@@ -4434,6 +4438,7 @@ func test_hud_shop_marks_the_best_buy() -> void:
 	hud.toggle_shop()
 	await _frames(20)
 	var card: UpgradeCard = hud._shop.cards().filter(func(each: UpgradeCard) -> bool: return each.id == &"personal")[0]
+	hud._shop.choose(&"personal")
 	check(card._worth.text.begins_with("+ Kunden: "), "Karte: %s" % card._worth.text)
 	var wide := card._worth.get_theme_font("font").get_string_size("+ Personal: 23 Std.", HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 	check(wide <= card._worth.size.x, "Text %.0f breiter als sein Feld %.0f" % [wide, card._worth.size.x])
@@ -4498,11 +4503,11 @@ func test_hud_shop_opens_buys_and_closes() -> void:
 		var card: UpgradeCard = cards[expected[0]]
 		check(card.state() == expected[1], "%s: Zustand %d" % [expected[0], card.state()])
 	check("Ab Lagerstufe 3" in _texts(cards[&"personal"]), "gesperrt ohne Stufe: %s" % _texts(cards[&"personal"]))
-	check("Jetzt: +0 % Erlös" in _texts(cards[&"vertraege"]) and "Danach: +12 % Erlös" in _texts(cards[&"vertraege"]),
+	check("+12 % Erlös" in _texts(cards[&"vertraege"]),
 			"Wirkung fehlt: %s" % _texts(cards[&"vertraege"]))
 	(cards[&"vertraege"] as UpgradeCard)._price.pressed.emit()
 	check(_game.progress.count(&"vertraege") == 1 and _game.money == 80, "Kauf klappt nicht")
-	check("1/30" in _texts(cards[&"vertraege"]), "Karte zeigt den Kauf nicht sofort")
+	check("+12 % → +25 % Erlös" in _texts(cards[&"vertraege"]) and cards[&"vertraege"]._pips.count == 1, "Karte zeigt den Kauf nicht sofort")
 	(cards[&"auftraege"] as UpgradeCard)._price.pressed.emit()
 	check(_game.progress.count(&"auftraege") == 0, "zu teurer Ausbau gekauft")
 	check(hud._notices.toasts().size() == 1, "kein Hinweis, dass das Geld fehlt")
@@ -4551,13 +4556,35 @@ func test_plan_keys_fold_when_known() -> void:
 	check(bar._short.visible, "Übung in der Planung zählt nicht")
 
 
+func test_hud_upgrade_card_shows_only_what_changes() -> void:
+	for each: Array in [["", "+7 % Gehtempo", "+7 % Gehtempo"], ["+7 % Gehtempo", "+14 % Gehtempo", "+7 % → +14 % Gehtempo"],
+			["1 eingestellt", "2 eingestellt", "1 → 2 eingestellt"], ["+3,1 €/s von allein", "+6 €/s von allein", "+3,1 €/s → +6 €/s von allein"],
+			["5 Aufträge, alle 38 s", "6 Aufträge, alle 32 s", "6 Aufträge, alle 32 s"], ["Ohne Dach", "Mit Dach und Tor", "Mit Dach und Tor"]]:
+		check(UpgradeCard.change(each[0], each[1]) == each[2], "%s statt %s" % [UpgradeCard.change(each[0], each[1]), each[2]])
+	# Was auch immer ein Ausbau bringt, die Zeile muss auf die Karte passen.
+	await _start()
+	var progress := _game.progress
+	progress.level = 60
+	progress.stars = 40
+	_game.money = 999999999
+	var hud: Hud = _game.get_node("Hud")
+	for part: float in [0.0, 0.5, 0.99, 1.0]:
+		for id: StringName in Progress.UPGRADES:
+			progress.owned[id] = int(Progress.UPGRADES[id].max * part)
+		hud.toggle_shop()
+		await _frames(3)
+		_check_fits(hud._shop)
+		hud.toggle_shop()
+
+
 func test_hud_calms_down_while_playing() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
 	var status := hud._status
 	var cards: Array = status._awake.keys()
 	var alphas := func() -> Array: return cards.map(func(card: Control) -> float: return card.modulate.a)
-	_game.money = 5000
+	# Zu wenig für jeden Ausbau: Sonst bleibt der Hinweis auf den Laden stehen.
+	_game.money = 20
 	_game.progress.goal = 5
 	_player.rig.zoom_target = 0.0
 	await _frames(60)
@@ -4565,30 +4592,31 @@ func test_hud_calms_down_while_playing() -> void:
 	var spots := cards.map(func(card: Control) -> Vector2: return card.global_position)
 	status.fade(true, StatusColumn.CALM)
 	status.fade(true, 1.0)
-	check(alphas.call() == [0.0, 0.0, 0.0], "Karten bleiben stehen: %s" % [alphas.call()])
-	check(status._money.is_visible_in_tree() and status._hint.modulate.a == 1.0 and status._hint_count.text.to_int() > 0, "kein Hinweis auf den Laden")
+	check(alphas.call() == [0.0, 0.0], "Karten bleiben stehen: %s" % [alphas.call()])
+	check(status._money.is_visible_in_tree() and status._badge.is_visible_in_tree(), "Geld oder Stufe fehlt")
 	check(cards.map(func(card: Control) -> Vector2: return card.global_position) == spots, "Karten verrutschen")
 	# Wer etwas leistet, sieht nur die Karte, die es betrifft.
-	_game.progress.add_xp(10)
-	status.refresh(status._hint_count.text.to_int())
-	status.fade(true, 0.5)
-	check(alphas.call() == [1.0, 0.0, 0.0], "nach XP: %s" % [alphas.call()])
+	status.refresh(2)
+	status.fade(true, StatusColumn.CALM * 2.0)
+	status.fade(true, 1.0)
+	check(status._shop.modulate.a == 1.0 and status._goal_card.modulate.a == 0.0 and status._offers.text == "2", "Angebote nicht zu sehen: %s" % [alphas.call()])
+	status.refresh(0)
 	_tap(KEY_F1)
 	status.fade(true, 0.5)
-	check(alphas.call() == [1.0, 1.0, 1.0], "F1 holt die Karten nicht zurück: %s" % [alphas.call()])
+	check(alphas.call() == [1.0, 1.0], "F1 holt die Karten nicht zurück: %s" % [alphas.call()])
 	status.fade(true, StatusColumn.CALM)
 	status.fade(true, 1.0)
 	_player.rig.zoom_target = CameraRig.THIRD
 	await _frames(60)
-	check(not _player.rig.is_first_person() and alphas.call() == [0.0, 0.0, 0.0], "dritte Person unruhig: %s" % [alphas.call()])
+	check(not _player.rig.is_first_person() and alphas.call() == [0.0, 0.0], "dritte Person unruhig: %s" % [alphas.call()])
 	_player.rig.zoom_target = CameraRig.PLAN
 	await _frames(60)
-	check(alphas.call() == [1.0, 1.0, 1.0] and status._hint.modulate.a == 0.0, "Planung ohne Karten: %s" % [alphas.call()])
+	check(alphas.call() == [1.0, 1.0], "Planung ohne Karten: %s" % [alphas.call()])
 	# Der erste Auftrag bleibt für Neue immer sichtbar.
 	_game.progress.goal = 0
 	status.fade(true, StatusColumn.CALM * 2.0)
 	status.fade(true, 1.0)
-	check(alphas.call() == [1.0, 1.0, 1.0], "Neue sehen ihr Ziel nicht")
+	check(alphas.call() == [1.0, 1.0], "Neue sehen ihr Ziel nicht")
 	_game.money = 999999999
 	hud._status.set_money(_game.money)
 	await _frames(3)
@@ -4602,6 +4630,11 @@ func test_hud_move_asks_before_it_happens() -> void:
 	hud.toggle_shop()
 	await _frames(20)
 	var card := hud._shop.move_card()
+	check(not card.is_visible_in_tree(), "Der Umzug steht schon am ersten Tag im Laden")
+	hud.toggle_shop()
+	progress.level = Shop.MOVE_FROM
+	hud.toggle_shop()
+	await _frames(20)
 	check(card.state() == MoveCard.State.LOCKED and "Ab Lagerstufe %d" % Progress.MOVE_LEVEL in _texts(card),
 			"Umzug nicht gesperrt: %s" % _texts(card))
 	progress.level = Progress.MOVE_LEVEL
@@ -5135,7 +5168,7 @@ func test_hud_new_site_starts_with_small_steps() -> void:
 	progress.level = Progress.MOVE_LEVEL
 	progress.move()
 	await _frames(12)
-	check("NEUSTART 1 / 6" in _texts(hud._status) and "0 / 5" in _texts(hud._status), "Kein kleiner Schritt: %s" % _texts(hud._status))
+	check("0 / 5" in _texts(hud._status), "Kein kleiner Schritt: %s" % _texts(hud._status))
 	_check_fits(hud._status)
 	# Was früh geschafft ist, zählt trotzdem ab dem Umzug.
 	progress.stats[&"bought"] = 65
@@ -5158,7 +5191,7 @@ func test_hud_new_site_starts_with_small_steps() -> void:
 	progress.level = 15
 	progress.owned[&"personal"] = progress.count(&"personal") + 2
 	await _frames(20)
-	check(not progress.is_fresh() and "NEUSTART" not in _texts(hud._status) and progress.goal_value() == progress.stat(&"earned"), "Neustart hört nicht auf: %s" % _texts(hud._status))
+	check(not progress.is_fresh() and progress.current_goal().text in _texts(hud._status) and progress.goal_value() == progress.stat(&"earned"), "Neustart hört nicht auf: %s" % _texts(hud._status))
 
 
 func test_hud_level_banner_names_only_what_is_new() -> void:
@@ -5184,7 +5217,7 @@ func test_hud_tasks_follow_the_last_goal() -> void:
 	progress.stats[&"own"] = 40
 	progress.goal = Progress.GOALS.size()
 	await _frames(20)
-	check("AUFGABE" in _texts(hud._status) and "0 / 3" in _texts(hud._status), "Aufgabe fehlt: %s" % _texts(hud._status))
+	check(progress.current_goal().text in _texts(hud._status) and "0 / 3" in _texts(hud._status), "Aufgabe fehlt: %s" % _texts(hud._status))
 	progress.stats[&"own"] = 42
 	# Angefangenes übersteht das Speichern.
 	var copy := Progress.new()
