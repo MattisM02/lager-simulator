@@ -4,9 +4,9 @@ extends RefCounted
 
 const RATE := 22050
 const LOOPS: Array[StringName] = [&"diesel", &"beep", &"fork", &"freewheel", &"squeal", &"road", &"fan", &"whirr",
-		&"train", &"jet", &"rain"]
+		&"train", &"jet", &"rain", &"belt"]
 const ALL: Array[StringName] = [&"crate", &"wood", &"step", &"hiss", &"diesel", &"beep", &"fork", &"freewheel",
-		&"squeal", &"road", &"shutter", &"fan", &"whirr", &"train", &"jet", &"horn", &"rain"]
+		&"squeal", &"road", &"shutter", &"fan", &"whirr", &"train", &"jet", &"horn", &"rain", &"belt"]
 
 static var _streams := {}
 
@@ -130,6 +130,19 @@ static func _mix(id: StringName) -> PackedFloat32Array:
 			var mix := _looped_noise(RATE, 1.5, 0.12)
 			for tone: Array in [[74, 0.09], [111, 0.05], [148, 0.04]]:
 				_tone(mix, tone[0], tone[1])
+			return mix
+		&"belt":
+			# Kettensurren, darüber klicken die Rollen über die Schienenstöße.
+			var mix := _looped_noise(RATE, 0.5, 0.1)
+			for tone: Array in [[92, 0.08], [184, 0.05], [276, 0.02]]:
+				_tone(mix, tone[0], tone[1])
+			for i in 4:
+				var click := PackedFloat32Array()
+				click.resize(RATE / 4)
+				_ring(click, 0.02, 620.0 if i % 2 == 0 else 540.0, 0.16, 60.0)
+				_ring(click, 0.06, 410.0, 0.1, 55.0)
+				for k in click.size():
+					mix[i * (RATE / 4) + k] += click[k]
 			return mix
 		&"fan":
 			# Zwei Flügel je Schleife schieben Luft vorbei, dazu brummt leise der Motor.

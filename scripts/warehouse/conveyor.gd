@@ -11,6 +11,11 @@ const TOP := 5.22
 const DROP := 0.46
 const SPEED := 0.7
 const CRATES_PER_STEP := 3
+## So hoch ragt das Schutzgitter über die Gabel.
+const GRILLE := 1.1
+## Freier Raum um einen Hubmast, der bis an die Kisten reicht, und wie weit die Bahn vorausschaut.
+const CLEARANCE := 0.85
+const LOOKAHEAD := 0.3
 const TURN_PARTS := 14
 const FIRST := Hall.NORTH + 9.0
 
@@ -22,6 +27,8 @@ var _hangers: MeshInstance3D
 var _crates: Array[MultiMeshInstance3D] = []
 var _hooks: MultiMeshInstance3D
 var _way := 0.0
+var _speed := SPEED
+var _noise: AudioStreamPlayer3D
 
 
 func _init(game: Game) -> void:
@@ -48,8 +55,42 @@ func _process(delta: float) -> void:
 	_hangers.visible = open < 0.99
 	# Von oben sind die Bügel kaum einen Bildpunkt breit.
 	_hooks.visible = _hangers.visible
-	_way = fposmod(_way + delta * SPEED, length())
+	_speed = move_toward(_speed, 0.0 if is_blocked() else SPEED, delta * 2.0)
+	_way = fposmod(_way + delta * _speed, length())
 	_move()
+	# Das Surren kommt von der nächsten Stelle der Schiene.
+	var ear := get_viewport().get_camera_3d().global_position
+	_noise.position = Vector3(signf(ear.x) * SIDE, TOP, clampf(ear.z, FIRST + SIDE, _south - 4.0 - SIDE))
+	_noise.pitch_scale = 0.6 + 0.4 * _speed / SPEED
+	Noises.set_level(_noise, 0.16 * (1.0 - open) * _speed / SPEED)
+
+
+## Eine Lichtschranke: Führe die nächste Kiste gleich in einen gehobenen Mast, wartet die Bahn.
+func is_blocked() -> bool:
+	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
+		if vehicle.fork_max < 1.0:
+			continue
+		var top := vehicle.fork_height + GRILLE
+		if vehicle.load_pallet:
+			top = maxf(top, vehicle.fork_height + vehicle.load_pallet.height())
+		var mast := vehicle.fork.global_position
+		if top < TOP - DROP - 0.05 or absf(absf(mast.x) - SIDE) > CLEARANCE + 1.5:
+			continue
+		var forward := -vehicle.global_basis.z
+		# Vom Mast bis zur Gabelspitze.
+		var from := Vector2(mast.x + forward.x * 0.8, mast.z + forward.z * 0.8)
+		var to := Vector2(mast.x + forward.x * 1.9, mast.z + forward.z * 1.9)
+		for n in crates():
+			var way := _way + length() / crates() * n
+			if _gap(way, from, to) >= CLEARANCE and _gap(way + LOOKAHEAD, from, to) < CLEARANCE:
+				return true
+	return false
+
+
+func _gap(way: float, from: Vector2, to: Vector2) -> float:
+	var at := place(way).origin
+	var flat := Vector2(at.x, at.z)
+	return flat.distance_to(Geometry2D.get_closest_point_to_segment(flat, from, to))
 
 
 func crates() -> int:
@@ -91,6 +132,7 @@ func _build() -> void:
 		_track.queue_free()
 		_track = null
 		_hooks = null
+		_noise = null
 	_crates.clear()
 	if _steps == 0:
 		return
@@ -122,6 +164,7 @@ func _build() -> void:
 	for good: StringName in Goods.CATALOG:
 		_crates.append(_batch(Goods.crate_mesh(good)))
 	_hooks = _batch(_hook(steel))
+	_noise = Noises.loop(_track, &"belt", 16.0)
 
 
 ## Rolle an der Schiene und Bügel um die Kiste.

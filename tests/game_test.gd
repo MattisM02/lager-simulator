@@ -3118,6 +3118,37 @@ func test_whole_conveyor_carries_more_crates_with_every_step() -> void:
 	check(count.call() == 0, "Bahn bleibt nach dem Umzug hängen")
 
 
+func test_whole_conveyor_waits_for_a_raised_mast() -> void:
+	await _start()
+	var belt: Conveyor = _game.get_node("Conveyor")
+	_game.progress.owned = {&"einkaeufer": 1, &"bahn": 4}
+	var lift := _vehicle("Gabelstapler")
+	# Der Mast steht genau unter der östlichen Schiene.
+	_put(lift, Vector3(Conveyor.SIDE - 1.2, 0, 2.0), -PI / 2)
+	await _frames(5)
+	check(belt._noise.playing, "Bahn läuft stumm")
+	# Bei gesenkter Gabel fährt alles durch, bei gehobener keine Kiste mehr in den Mast.
+	for high: bool in [false, true]:
+		lift.fork_height = 4.4 if high else 0.0
+		lift._fork_target = -1.0
+		# Der Raum unter der Schiene ist frei, wenn der Mast hochfährt.
+		belt._way = 0.0
+		var came := 0
+		var stood := false
+		for i in 500:
+			await _frames(1)
+			for n in belt.crates():
+				var at := belt.place(belt._way + belt.length() / belt.crates() * n).origin
+				if absf(at.z - 2.0) < 0.5 and at.x > 0.0:
+					came += 1
+			stood = stood or belt._speed == 0.0
+		check(stood == high and (came == 0) == high, "Mast %s: %d Bilder im Mast, gewartet %s" % ["oben" if high else "unten", came, stood])
+	check(not belt._noise.playing, "Stehende Bahn surrt")
+	lift.fork_height = 0.0
+	await _frames(40)
+	check(is_equal_approx(belt._speed, Conveyor.SPEED), "Bahn läuft nicht wieder an")
+
+
 func test_whole_solar_panels_keep_clear_of_the_roof_units() -> void:
 	await _start()
 	var hall := _game.hall
