@@ -161,7 +161,8 @@ func test_handling_crates_never_block_and_never_get_lost() -> void:
 
 func test_handling_drops_in_front_of_a_wall_stay_inside() -> void:
 	await _start()
-	await _stand(Vector3(Hall.WEST + Player.NEAR * 0.2, 0, -4))
+	# Weiter südlich steht Einrichtung an der Wand.
+	await _stand(Vector3(Hall.WEST + Player.NEAR * 0.2, 0, -12))
 	_player.rig.yaw = PI / 2
 	await physics_frames(20)
 	_player.carry([&"aepfel"])
