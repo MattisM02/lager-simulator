@@ -26,6 +26,21 @@ func test_escape_stops_and_resumes_the_warehouse() -> void:
 	check(_game._order_timer < left, "Zeit steht nach der Pause")
 
 
+func test_pause_stands_alone_and_brings_everything_back() -> void:
+	await _start()
+	await _frames(10)
+	var hud: Hud = _game.get_node("Hud")
+	var before := hud._root.get_children().filter(func(part: CanvasItem) -> bool: return part.visible)
+	check(hud._status in before and hud._orders in before, "Anzeigen fehlen schon vorher")
+	_tap(KEY_ESCAPE)
+	await _frames(3)
+	var during := hud._root.get_children().filter(func(part: CanvasItem) -> bool: return part.visible)
+	check(during == [_pause], "In der Pause noch zu sehen: %s" % [during])
+	_tap(KEY_ESCAPE)
+	await _frames(3)
+	check(before.filter(func(part: CanvasItem) -> bool: return part != _pause).all(func(part: CanvasItem) -> bool: return part.visible), "Nach der Pause fehlt etwas")
+
+
 func test_space_resumes_without_a_jump() -> void:
 	await _start()
 	_tap(KEY_ESCAPE)

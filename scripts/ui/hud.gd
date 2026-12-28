@@ -12,6 +12,8 @@ var _waypoint: Waypoint
 var _status: StatusColumn
 var _orders: OrderCards
 var _notices: Notices
+## Was die Pause aus dem Bild genommen hat.
+var _put_away: Array[CanvasItem] = []
 var _shop: Shop
 var _welcome: Welcome
 var _pause: PauseMenu
@@ -119,8 +121,8 @@ func _ready() -> void:
 	var photo := Photo.new(self)
 	add_child(photo)
 	photo.taken.connect(show_message)
-	_pause.opened.connect(_update_menu)
-	_pause.closed.connect(_update_menu)
+	_pause.opened.connect(_clear_for_pause)
+	_pause.closed.connect(_back_from_pause)
 	_pause.opened.connect(_sounds.play.bind(&"open"))
 	_pause.closed.connect(_sounds.play.bind(&"close"))
 
@@ -324,6 +326,22 @@ func _help_out(advice: Dictionary) -> void:
 			_shop.choose(advice.id)
 		&"show":
 			_game.look_at_spot(advice.at)
+
+
+## In der Pause steht nur ihr Fenster im Bild. Das Spiel steht still, also muss sich niemand sonst darum kümmern.
+func _clear_for_pause() -> void:
+	for part: CanvasItem in _root.get_children():
+		if part != _pause and part.visible:
+			part.hide()
+			_put_away.append(part)
+	_update_menu()
+
+
+func _back_from_pause() -> void:
+	for part in _put_away:
+		part.show()
+	_put_away.clear()
+	_update_menu()
 
 
 func _update_menu() -> void:
