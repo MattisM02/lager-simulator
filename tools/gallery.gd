@@ -28,6 +28,11 @@ const VIEWS := {
 	"loescher": [Vector3(8.4, 1.6, 11.2), Vector3(8.0, 1.5, 9.0), 50.0],
 	"strasse": [Vector3(0, 1.7, -30), Vector3(-30, 3.0, -70), 70.0],
 	"wiese": [Vector3(-30, 1.7, 5), Vector3(-60, 2.0, 25), 70.0],
+	"auto": [Vector3(-49, 1.5, 4.6), Vector3(-53, 0.7, -1), 50.0],
+	"nachbar": [Vector3(-24, 2.2, -68), Vector3(-40, 4.0, -85), 65.0],
+	"kuehler": [Vector3(7.4, 2.6, -32.0), Vector3(11.4, 2.1, -29.8), 60.0],
+	"wand": [Vector3(0, 1.7, 5), Vector3(7, 3.4, 15), 70.0],
+	"aussenwand": [Vector3(34, 1.7, -14), Vector3(24, 3.0, 2), 70.0],
 	"planung": [Vector3(-2, 22, 15), Vector3(-2, 0, -2), 50.0],
 	"luftbild": [Vector3(-55, 45, -75), Vector3(0, 0, 0), 55.0],
 }
