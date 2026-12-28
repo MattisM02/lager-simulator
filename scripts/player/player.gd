@@ -61,6 +61,7 @@ var good_hint := func(_good: StringName) -> Dictionary: return {"text": "", "ton
 var mark := CrateMark.new()
 ## Sack für Kaputtes und Zeichen beim Aufräumen.
 var tidy := Tidy.new(self)
+var throwing := Throwing.new(self)
 ## Ausbauten: Gehtempo und Kisten auf einmal.
 var walk_factor := 1.0
 var max_carried := MAX_CARRIED
@@ -116,6 +117,7 @@ func _ready() -> void:
 	add_to_group("player")
 	add_child(mark)
 	add_child(tidy)
+	add_child(throwing)
 	collision_layer = Layers.PLAYER
 	collision_mask = Layers.SOLID
 	process_physics_priority = 10
@@ -149,6 +151,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		interact()
 	elif event.is_action_pressed("call_jack") and not vehicle:
 		called.emit()
+	elif event.is_action_pressed("throw") and not vehicle:
+		throwing.begin()
 	elif event.is_action_pressed("put_down") and not vehicle:
 		_drop_wait = HOLD
 		put_down()
@@ -233,6 +237,9 @@ func _physics_process(delta: float) -> void:
 		_carry_nodes[i].position = Vector3(0, 0.95 + i / 2 * Goods.CRATE_SIZE.y, 0) \
 				+ (Vector3(0, 0, -0.52 - i % 2 * (Goods.CRATE_SIZE.x + 0.01)) + _heft).rotated(Vector3.UP, _avatar.rotation.y)
 		_carry_nodes[i].rotation = Vector3(0, _avatar.rotation.y + PI / 2, 0)
+	if not _carry_nodes.is_empty():
+		# Zum Wurf ausgeholt: die oberste kommt hoch und zurück.
+		_carry_nodes[-1].position += Vector3(0, 0.14, 0.16).rotated(Vector3.UP, _avatar.rotation.y) * throwing.power()
 	if _grab < 1.0 and not _carry_nodes.is_empty():
 		_grab = minf(_grab + delta / 0.26, 1.0)
 		for i in mini(_grab_from.size(), _carry_nodes.size()):
@@ -434,17 +441,32 @@ func _pick_up(thing: Node3D) -> void:
 func put_down() -> void:
 	if carried.is_empty() or vehicle:
 		return
-	_stop_series()
 	Pad.rumble(0.25, 0.07)
+	_let_go(Basis(Vector3.UP, rig.yaw) * Vector3.FORWARD * 0.5)
+	Noises.play(get_parent(), &"crate", global_position, -6.0, 0.8)
+
+
+## Wirft die oberste Kiste dorthin, wohin man blickt; swing von 0 (fallen lassen) bis 1 (voll ausgeholt).
+func throw_crate(swing: float) -> void:
+	if carried.is_empty() or vehicle:
+		return
+	Pad.rumble(lerpf(0.25, 0.7, swing), lerpf(0.07, 0.14, swing))
+	var way := Basis.from_euler(Vector3(minf(rig.pitch + Assist.THROW_LIFT, Assist.THROW_STEEP), rig.yaw, 0))
+	var crate := _let_go(Vector3.ZERO)
+	crate.launch(way * Vector3.FORWARD * Throwing.speed(swing, crate.mass), way.x * -Assist.THROW_SPIN * swing * randf_range(0.3, 1.0))
+	Noises.play(get_parent(), &"crate", crate.global_position, -10.0, 1.2)
+
+
+func _let_go(push: Vector3) -> LooseCrate:
+	_stop_series()
 	var at := _carry_nodes[-1].global_transform.orthonormalized()
 	if not _has_room(at):
 		# Vor der Wand oder einem Regal: genau dort, wo man selbst steht.
 		at.origin = Vector3(global_position.x, maxf(at.origin.y, global_position.y + 0.1), global_position.z)
-	var facing := Basis(Vector3.UP, rig.yaw) * Vector3.FORWARD
-	LooseCrate.drop(get_parent(), carried.pop_back(), at, Vector3(velocity.x, 0, velocity.z) * 0.5 + facing * 0.5)
-	Noises.play(get_parent(), &"crate", at.origin, -6.0, 0.8)
+	var crate := LooseCrate.drop(get_parent(), carried.pop_back(), at, Vector3(velocity.x, 0, velocity.z) * 0.5 + push)
 	_grab = 1.0
 	_show_carried()
+	return crate
 
 
 func _keep_dropping(delta: float) -> void:

@@ -152,8 +152,14 @@ func count(id: StringName) -> int:
 
 
 func is_unlocked(id: StringName) -> bool:
-	# Mitgebrachtes lässt sich gleich weiter ausbauen.
-	return (level >= int(UPGRADES[id].level) or count(id) > 0) and (not UPGRADES[id].has("after") or is_maxed(UPGRADES[id].after))
+	# Mitgebrachtes lässt sich gleich weiter ausbauen, außer jede Stufe hat ihre eigene Lagerstufe.
+	return (level >= needed(id) or count(id) > 0 and (is_maxed(id) or not UPGRADES[id].has("levels"))) and (not UPGRADES[id].has("after") or is_maxed(UPGRADES[id].after))
+
+
+## Ab welcher Lagerstufe es den nächsten Schritt gibt.
+func needed(id: StringName) -> int:
+	var levels: Array = UPGRADES[id].get("levels", [UPGRADES[id].level])
+	return levels[mini(count(id), levels.size() - 1)]
 
 
 func is_maxed(id: StringName) -> bool:
@@ -191,6 +197,9 @@ func cheapest() -> StringName:
 
 
 func price(id: StringName) -> int:
+	if UPGRADES[id].has("prices"):
+		var prices: Array = UPGRADES[id].prices
+		return prices[mini(count(id), prices.size() - 1)]
 	var exact := float(UPGRADES[id].base) * pow(UPGRADES[id].growth, count(id))
 	return roundi(exact / 10.0) * 10
 

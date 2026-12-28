@@ -35,6 +35,22 @@ const STUCK_LOOK := 0.2
 ## Was erreichbar war und noch dort liegt, wird erst nach dieser Zeit wieder geprüft.
 const STUCK_AGAIN := 6.0
 
+# --- Werfen ---
+
+## So lange holt man bis zum weitesten Wurf aus; länger halten bringt nichts mehr.
+const THROW_HOLD := 0.8
+## Tempo (m/s) bei kurzem Druck und voll ausgeholt, für eine Packung von THROW_KILO (kg).
+const THROW_SPEED := Vector2(1.2, 6.5)
+const THROW_KILO := 4.0
+## Einfluss des Gewichts (0 = keiner), und dieser Anteil am Tempo bleibt mindestens.
+const THROW_HEAVY := 0.3
+const THROW_LEAST := 0.5
+## Der Arm wirft so viel höher, als man blickt (rad), höchstens bis hierher.
+const THROW_LIFT := 0.35
+const THROW_STEEP := 1.0
+## Überschlag bei vollem Schwung (rad/s).
+const THROW_SPIN := 2.5
+
 # --- Andocken der leeren Gabel (Einstellung „Einfahrhilfe“) ---
 
 ## Ab diesem Abstand zwischen Gabel und Palette lenkt sie mit, bei höchstens so viel Versatz und Schräglage.

@@ -171,6 +171,7 @@ var arrived := false
 
 
 func _ready() -> void:
+	add_to_group("game")
 	rng.randomize()
 	get_window().size_changed.connect(_fit_lines)
 	Site.light(($WorldEnvironment as WorldEnvironment).environment, $Sun, $EveningSun)
@@ -1699,6 +1700,15 @@ func is_spare(good: StringName) -> bool:
 
 
 ## Nach jedem Griff zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
+## Eine lose Kiste prallt auf oder kommt nach einem Wurf zur Ruhe, siehe Throwing.
+func land(crate: LooseCrate, velocity: Vector3) -> void:
+	Throwing.land(self, crate, velocity)
+
+
+func settle(crate: LooseCrate) -> void:
+	Throwing.settle(self, crate)
+
+
 func _show_packed(pallet: Pallet) -> void:
 	if pallet.begun < 0.0 and pallet.crates.size() <= Balance.GRIP_CRATES:
 		pallet.begun = _clock
@@ -1781,7 +1791,7 @@ func to_save() -> Dictionary:
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
 		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "guide": guide_on,
-		"lying": get_tree().get_nodes_in_group("lying").map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good]),
+		"lying": get_tree().get_nodes_in_group("lying").map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good, Tidy.is_broken(crate)]),
 		"call": summon.to_save(),
 		"scraps": player.tidy.scraps.duplicate(),
 		# Wo man steht oder sitzt und wohin man blickt.
@@ -1823,7 +1833,9 @@ func from_save(data: Dictionary) -> void:
 		# Ältere Spielstände kennen die Prämie noch nicht.
 		_add_pallet(entry[1], entry[0]).fresh = entry.size() > 2 and entry[2]
 	for entry: Array in data.get("lying", []):
-		LooseCrate.drop(self, entry[1], entry[0])
+		var crate := LooseCrate.drop(self, entry[1], entry[0])
+		if entry.size() > 2 and entry[2]:
+			crate.crush()
 	player.tidy.fill(data.get("scraps", []))
 	var seats: Array[Vehicle] = []
 	for entry: Array in data.vehicles:

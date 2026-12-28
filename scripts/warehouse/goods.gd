@@ -126,6 +126,19 @@ static func _fill(geo: Geo, good: StringName) -> void:
 					geo.append(stem, _stalk(), Transform3D(turned, at + turned.y * size * 0.78), turned)
 
 
+## Eine einzelne Frucht, die herumliegt.
+static func fruit_mesh(good: StringName) -> ArrayMesh:
+	var key := "einzeln_" + good
+	if not _meshes.has(key):
+		var geo := Geo.new()
+		if good == &"gurken":
+			geo.cylinder(_fruit_material(good), 0.026, 0.37, Vector3.ZERO, Vector3(90, 0, 0), -1.0, 14)
+		else:
+			geo.append(_fruit_material(good), _fruit(good), Transform3D(Basis.from_scale(Vector3.ONE * 0.046), Vector3.ZERO), Basis.IDENTITY)
+		_meshes[key] = geo.mesh()
+	return _meshes[key]
+
+
 ## Eine Frucht mit Radius 1, Stiel nach oben. UV: rundum und vom Stiel zur Blüte, wie bei Kugeln.
 static func _fruit(good: StringName) -> Array:
 	const RINGS := 11

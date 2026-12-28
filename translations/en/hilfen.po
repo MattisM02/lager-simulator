@@ -202,3 +202,6 @@ msgid "%d Regal"
 msgid_plural "%d Regale"
 msgstr[0] "%d rack"
 msgstr[1] "%d racks"
+
+msgid "Kiste werfen"
+msgstr "Throw crate"

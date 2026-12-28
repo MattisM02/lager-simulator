@@ -348,6 +348,157 @@ func test_handling_keys_can_be_tapped_instead_of_held() -> void:
 	check(_player.carried.size() == 8 and not _player._latched, "%d von 8 nach einem Antippen" % _player.carried.size())
 
 
+func test_handling_throw_goes_further_the_longer_you_hold() -> void:
+	await _start()
+	Settings.change(&"zielhilfe", 1)
+	for pad: bool in [false, true]:
+		var reached := []
+		for held: int in [2, 25, 50, 150]:
+			var far := 0.0
+			for i in 3:
+				await _stand(FREE)
+				_player.rig.pitch = 0.0
+				_player.carry([&"aepfel"] as Array[StringName])
+				await _throw(pad, held)
+				var crate: LooseCrate = _lying()[0]
+				await _until(func() -> bool: return not crate.flying)
+				far += FREE.distance_to(crate.global_position) / 3.0
+				crate.free()
+			reached.append(far)
+		check(reached[0] < 1.6, "kurz gedrückt fliegt %.1f m (Gamepad %s)" % [reached[0], pad])
+		check(reached[1] > reached[0] + 0.3 and reached[2] > reached[1] + 0.3, "länger halten hilft nicht: %s" % [reached])
+		check(absf(reached[3] - reached[2]) < 0.6 and reached[3] < 6.0, "keine Obergrenze: %s" % [reached])
+	check(Throwing.speed(1.0, 14.0) < Throwing.speed(1.0, 6.0), "Schweres fliegt so weit wie Leichtes")
+
+
+func test_handling_throw_can_be_called_off() -> void:
+	await _start()
+	await _stand(FREE)
+	_player.carry([&"aepfel"] as Array[StringName])
+	_click(true)
+	await physics_frames(20)
+	check(_player.throwing.power() > 0.2, "holt nicht aus")
+	_player.in_menu = true
+	await physics_frames(2)
+	_player.in_menu = false
+	_click(false)
+	await physics_frames(3)
+	check(_player.carried.size() == 1 and _lying().is_empty(), "wirft nach dem Menü")
+	_player.carry([])
+	await _throw(false, 5)
+	check(_lying().is_empty(), "wirft mit leeren Händen")
+
+
+func test_handling_throw_hard_can_break() -> void:
+	await _start()
+	check(Throwing.chance(4.2) == 0.0 and Throwing.chance(7.0) > 0.1 and Throwing.chance(20.0) == 1.0, "Bruchregel")
+	await _stand(FREE)
+	for i in 8:
+		_player.rig.yaw = i * TAU / 8
+		_player.carry([&"aepfel"] as Array[StringName])
+		if i % 2 == 0:
+			_player.put_down()
+		else:
+			await _throw(false, 2)
+		await _seconds(1.2)
+	check(_lying().size() == 8 and not _lying().any(Tidy.is_broken), "sanft abgelegt und kaputt")
+	for thing in _lying():
+		thing.free()
+	var broken := 0
+	for i in 40:
+		var crate := LooseCrate.drop(_game, &"zitronen", Transform3D(Basis.IDENTITY, FREE + Vector3(0, 1.0, 0)))
+		crate.launch(Vector3(0, 1.6, -4.4), Vector3.ZERO)
+		await _until(func() -> bool: return crate.broken or not crate.flying)
+		broken += int(crate.broken)
+		crate.free()
+	check(broken > 0 and broken < 25, "%d von 40 kaputt" % broken)
+
+
+func test_handling_broken_crate_goes_into_the_sack() -> void:
+	await _start()
+	await _stand(FREE)
+	var crate := await _lay(FREE + Vector3(0, 0, -1.2))
+	crate.crush()
+	await _restart(_game.to_save())
+	check(_lying().size() == 1 and Tidy.is_broken(_lying()[0]), "kaputt nicht gespeichert")
+	_player.global_position = FREE
+	await physics_frames(2)
+	_look_at(_lying()[0].global_position)
+	await _tap(KEY_E)
+	check(_player.carried.is_empty() and _player.tidy.scraps.size() == 1, "Kaputtes in der Hand")
+
+
+func test_handling_thrown_onto_a_pallet_counts_when_it_lies_well() -> void:
+	await _start()
+	await _stand(FREE + Vector3(6, 0, 0))
+	for case: Array in [[0.05, 0.0, 9], [0.35, 0.0, 8], [0.0, 0.6, 8]]:
+		var pallet := _pallet(FREE, &"zitronen", 8)
+		await physics_frames(2)
+		var place := pallet.next_place()
+		var crate := LooseCrate.drop(_game, &"zitronen", place.translated(Vector3(case[0], 0.05, 0)))
+		crate.launch(Vector3.ZERO, Vector3.ZERO)
+		if case[1]:
+			# Verkantet liegen geblieben.
+			crate.freeze = true
+			crate.rotate_z(case[1])
+			_game.settle(crate)
+			crate.freeze = false
+			crate.flying = false
+		await _seconds(1.5)
+		check(pallet.crates.size() == case[2], "%s: %d auf der Palette" % [case, pallet.crates.size()])
+		if is_instance_valid(crate):
+			crate.free()
+		pallet.free()
+
+
+## Aus jeder Richtung dicht vor der Wand, voll ausgeholt: Alles bleibt drin und lässt sich holen.
+func test_handling_throw_never_leaves_through_a_wall() -> void:
+	await _start()
+	# Bis an die Wand gelaufen.
+	await _stand(Vector3(-22.6, 0, -10))
+	_player.rig.yaw = PI / 2
+	await _hold([KEY_W], 60)
+	for i in 10:
+		_player.rig.yaw = PI / 2 + (i - 5) * 0.25
+		_player.rig.pitch = -0.6 + i % 4 * 0.4
+		_player.carry([&"gurken"] as Array[StringName])
+		_player.throw_crate(1.0)
+		await physics_frames(20)
+	await _seconds(5.0)
+	check(_lying().size() == 10, "%d von 10 noch da" % _lying().size())
+	for crate: Node3D in _lying():
+		check(crate.global_position.x > Hall.WEST and crate.global_position.y > 0.0 and crate.global_position.y < LooseCrate.HIGHEST, "liegt bei %s" % crate.global_position)
+
+
+func test_handling_staff_steps_aside_for_a_thrown_crate() -> void:
+	await _start()
+	var member := CrewMember.new()
+	_game.crew.add_child(member)
+	member.position = _game.crew.to_local(FREE)
+	await physics_frames(1)
+	var grid: WalkGrid = _game.crew._grid
+	for i in 20:
+		member.dodge([[member.position + Vector3(0.2, 1.0, 0.1), member.heading(), false]], grid, 1.0 / 60)
+	var stepped := member.position.distance_to(_game.crew.to_local(FREE))
+	check(stepped > 0.15, "weicht nur %.2f m aus" % stepped)
+	member.free()
+
+
+func test_handling_call_upgrade_waits_for_its_level() -> void:
+	await _start()
+	var progress := _game.progress
+	progress.owned[&"tragen"] = Progress.UPGRADES[&"tragen"].max
+	_game.money = 200000
+	for step in 3:
+		progress.level = [7, 12, 17][step] - 1
+		check(not progress.is_open(&"ruf") and not _game.buy_upgrade(&"ruf"), "Stufe %d zu früh zu kaufen" % (step + 1))
+		check(progress.needed(&"ruf") == [7, 12, 17][step], "falsche Lagerstufe für Stufe %d" % (step + 1))
+		progress.level += 1
+		var before := _game.money
+		check(_game.buy_upgrade(&"ruf") and before - _game.money == [6000, 25000, 90000][step], "Stufe %d kostet %d" % [step + 1, before - _game.money])
+	check(progress.is_maxed(&"ruf") and progress.is_unlocked(&"ruf"), "voll und gesperrt")
+
+
 func test_handling_calm_picture_keeps_the_view() -> void:
 	await _start()
 	Settings.change(&"bewegung", 0)
@@ -912,3 +1063,25 @@ func _pad(button: JoyButton, pressed: bool) -> void:
 	event.pressed = pressed
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
+
+
+func _throw(pad: bool, frames: int) -> void:
+	_pad(JOY_BUTTON_DPAD_RIGHT, true) if pad else _click(true)
+	await physics_frames(frames)
+	_pad(JOY_BUTTON_DPAD_RIGHT, false) if pad else _click(false)
+	await physics_frames(2)
+
+
+func _click(pressed: bool) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_RIGHT
+	event.pressed = pressed
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _until(done: Callable, most := 300) -> void:
+	for i in most:
+		if done.call():
+			return
+		await physics_frames(1)
