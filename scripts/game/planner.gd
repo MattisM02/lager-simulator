@@ -1,0 +1,767 @@
+class_name Planner
+extends Node3D
+## Planung von oben: Regale und Fahrzeuge platzieren, Regale versetzen und abreißen.
+
+const GRID := 0.5
+const ITEMS := {
+	&"regal": {"name": "Palettenregal", "price": Rack.PRICE, "size": Vector3(2.86, 5.4, 1.2)},
+	&"bt": {"name": "BT", "price": 1500, "size": Vector3(0.9, 1.6, 2.6)},
+	# middle: So weit liegt die Mitte hinter dem Ursprung des Fahrzeugs.
+	&"langer_bt": {"name": "Großer BT", "price": 6000, "size": Vector3(0.9, 1.6, 5.1), "middle": 1.4},
+	&"stapler": {"name": "Gabelstapler", "price": 4000, "size": Vector3(1.2, 2.0, 3.2)},
+}
+const GOOD := Color(0.2, 0.9, 0.4)
+const BAD := Color(0.95, 0.16, 0.1)
+## Abstand der Regale in einer Reihe und die Pause, in der beim Ziehen das nächste entsteht.
+const ROW_STEP := Rack.LENGTH + 0.08
+const ROW_PAUSE := 0.07
+
+## Name aus ITEMS, &"abriss" oder leer.
+var tool := &""
+## Wer vom Personal gerade unter der Maus ist und sich anspornen lässt.
+var _helper: CrewMember
+## Was sich noch zurücknehmen lässt, das Neueste zuletzt: {item, at, yaw, node, crate} für Gekauftes,
+## {item = "abriss", at, yaw, number} für Abgerissenes, {item = "versetzt", node, from} für Umgestelltes. Gilt, bis man die Planung verlässt.
+var _steps: Array[Dictionary] = []
+## Die Reihe, die gerade mit gehaltener Maustaste entsteht: ihre Schritte, das erste Regal voran.
+var _row: Array[Dictionary] = []
+## Auf welcher Seite des ersten Regals sie wächst.
+var _row_side := 1.0
+var _row_wait := 0.0
+## Das Regal, das ohne Werkzeug mit der Maus gepackt ist, und wo es gepackt wurde.
+var _held: Rack
+var _held_at := Vector3.ZERO
+## Erst wenn die Maus damit ein Stück gezogen hat, ist es ein Versetzen und kein Klick.
+var _moving := false
+
+var _yaw := 0.0
+var _shown_yaw := 0.0
+var _ghost := Node3D.new()
+var _patterns := Node3D.new()
+var _floor := MeshInstance3D.new()
+var _hologram := ShaderMaterial.new()
+var _marking := ShaderMaterial.new()
+var _doom := ShaderMaterial.new()
+## Regal unter der Maus, ohne Werkzeug.
+var _glow := ShaderMaterial.new()
+var _hovered: Rack
+var _look: Material
+## Regal, das gerade eingefärbt ist: ein Klick risse es ab, oder die Maus zeigt darauf.
+var _doomed: Rack
+## Neben der Vorschau: was der Kauf bringt, oder warum es hier nicht geht.
+var _note: Label3D
+var _note_card: ShaderMaterial
+## Wo keine Regale stehen dürfen.
+var _zones: Array[MeshInstance3D] = []
+var _zones_shown := 0.0
+
+@onready var _game: Game = get_parent()
+
+
+func _ready() -> void:
+	_ghost.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_ghost.visible = false
+	add_child(_ghost)
+	_patterns.visible = false
+	add_child(_patterns)
+	_hologram.shader = load("res://assets/shaders/hologram.gdshader")
+	_hologram.set_shader_parameter("strength", 0.42)
+	_doom.shader = _hologram.shader
+	_doom.set_shader_parameter("tint", BAD)
+	_glow.shader = _hologram.shader
+	_glow.set_shader_parameter("tint", Color(0.3, 0.65, 1.0))
+	_marking.shader = load("res://assets/shaders/placement.gdshader")
+	_marking.set_shader_parameter("grid", GRID)
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(10, 10)
+	_floor.mesh = plane
+	_floor.material_override = _marking
+	_floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_floor.top_level = true
+	_ghost.add_child(_floor)
+	_note = Geo.sign_text(self, "", Vector3.ZERO, 0.85, Color.WHITE)
+	_note.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_note.no_depth_test = true
+	_note.outline_size = 30
+	_note.outline_modulate = Color(0.04, 0.05, 0.08)
+	_note.render_priority = 9
+	_note.outline_render_priority = 8
+	_note.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_note.visible = false
+	_note_card = PlanMarks.card_behind(_note)
+	_note_card.render_priority = 7
+	_note_card.set_shader_parameter("dense", 0.93)
+	for i in _kept_free().size():
+		var zone := MeshInstance3D.new()
+		zone.name = "Zone%d" % i
+		zone.mesh = PlaneMesh.new()
+		var look := ShaderMaterial.new()
+		look.shader = load("res://assets/shaders/blocked.gdshader")
+		zone.material_override = look
+		zone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		zone.visible = false
+		add_child(zone)
+		_zones.append(zone)
+
+
+func is_active() -> bool:
+	return _game.player.rig.is_plan()
+
+
+## Wen man gerade anspornen könnte, oder null.
+func helper() -> CrewMember:
+	return _helper if is_active() and is_instance_valid(_helper) else null
+
+
+func select(item: StringName) -> void:
+	tool = &"" if tool == item else item
+	# Im Luftbild ist das Dach zu: zum Bauen wieder heran.
+	var rig := _game.player.rig
+	rig.zoom_target = minf(rig.zoom_target, 1.0)
+	if ITEMS.has(tool):
+		_dress_ghost(tool)
+
+
+func _dress_ghost(item: StringName) -> void:
+	for old in _ghost.get_children():
+		if old != _floor:
+			old.free()
+	for part in model(item):
+		part.material_overlay = _hologram
+		part.position.z -= ITEMS[item].get("middle", 0.0)
+		_ghost.add_child(part)
+	var size: Vector3 = ITEMS[item].size
+	_marking.set_shader_parameter("footprint", Vector2(size.x, size.z))
+	_marking.set_shader_parameter("arrow", item != &"regal")
+
+
+## Die Netze eines Dings aus ITEMS ohne alles, was daran lebt: für die Bauvorschau und die Knöpfe.
+func model(item: StringName) -> Array[MeshInstance3D]:
+	# Ein Fahrzeug zu bauen dauert rund 30 ms. Das Muster bleibt unsichtbar stehen und wird kopiert.
+	var pattern := _patterns.get_node_or_null(NodePath(item))
+	if pattern == null:
+		pattern = Node3D.new()
+		pattern.name = item
+		_patterns.add_child(pattern)
+		for part in _take_apart(item):
+			pattern.add_child(part)
+	var parts: Array[MeshInstance3D] = []
+	for part: MeshInstance3D in pattern.get_children():
+		parts.append(part.duplicate())
+	return parts
+
+
+func _take_apart(item: StringName) -> Array[MeshInstance3D]:
+	var parts: Array[MeshInstance3D] = []
+	if item == &"regal":
+		parts.append(_part(Rack.model(), Transform3D.IDENTITY))
+		return parts
+	# Fahrzeug nur kurz bauen und seine Netze übernehmen, damit nichts davon mitfährt.
+	var vehicle := _new_vehicle(item)
+	vehicle.process_mode = Node.PROCESS_MODE_DISABLED
+	_ghost.add_child(vehicle)
+	var back := vehicle.global_transform.affine_inverse()
+	var shown := _ghost.visible
+	_ghost.visible = true
+	for source: MeshInstance3D in vehicle.find_children("*", "MeshInstance3D", true, false):
+		if source.is_visible_in_tree() and source.name != &"Shade":
+			var part := _part(source.mesh, back * source.global_transform)
+			for i in source.mesh.get_surface_count():
+				part.set_surface_override_material(i, source.get_active_material(i))
+			parts.append(part)
+	_ghost.visible = shown
+	vehicle.free()
+	return parts
+
+
+## Alles, was die Planung einblendet, nebeneinander: damit es schon beim Start einmal gezeichnet wird.
+func samples() -> Node3D:
+	var result := Node3D.new()
+	var x := -4.0
+	for item: StringName in ITEMS:
+		for overlay: Material in ([_hologram, _doom] if item == &"regal" else [_hologram]):
+			var holder := Node3D.new()
+			holder.position.x = x
+			x += 2.6
+			result.add_child(holder)
+			for part in model(item):
+				part.material_overlay = overlay
+				holder.add_child(part)
+	var ground := MeshInstance3D.new()
+	ground.mesh = _floor.mesh
+	ground.material_override = _marking
+	ground.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	result.add_child(ground)
+	return result
+
+
+func _part(mesh: Mesh, at: Transform3D) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.transform = at
+	part.layers = Layers.INDOOR
+	return part
+
+
+func _new_vehicle(item: StringName) -> Vehicle:
+	match item:
+		&"bt":
+			return PalletJack.new()
+		&"langer_bt":
+			return LongJack.new()
+	return Forklift.new()
+
+
+func _process(delta: float) -> void:
+	_show_zones(delta)
+	_note.visible = false
+	if not is_active():
+		tool = &""
+		_steps.clear()
+		_row.clear()
+		_let_go()
+		_ghost.visible = false
+		_mark_doomed(null)
+		return
+	# Im Laden gehören die Tasten dem Laden; das gewählte Werkzeug bleibt.
+	if _game.player.in_menu:
+		_row.clear()
+		_let_go()
+		_ghost.visible = false
+		_mark_doomed(null)
+		return
+	var rig := _game.player.rig
+	rig.pan(Input.get_vector("move_left", "move_right", "move_forward", "move_back"), delta, _game.plan_area())
+	if not Pad.active:
+		rig.plan_yaw += Input.get_axis("rotate_right", "interact") * 1.8 * delta
+	var was_visible := _ghost.visible
+	_ghost.visible = ITEMS.has(tool)
+	if _ghost.visible:
+		var at := snapped_position(mouse_on_floor())
+		# Gleitet von Rasterpunkt zu Rasterpunkt; frisch gewählt oder weit weg springt sie hin.
+		var glide := 1.0 - exp(-22.0 * delta)
+		if not was_visible or _ghost.global_position.distance_to(at) > 6.0:
+			glide = 1.0
+		_shown_yaw = lerp_angle(_shown_yaw, _yaw, glide)
+		_ghost.global_transform = Transform3D(Basis(Vector3.UP, _shown_yaw), _ghost.global_position.lerp(at, glide))
+		_floor.global_transform = Transform3D(Basis.IDENTITY, _ghost.global_position + Vector3.UP * 0.03)
+		var price: int = ITEMS[tool].price
+		var trouble := problem(tool, at, _yaw)
+		if trouble == "" and _game.money < price:
+			trouble = "Es fehlen %s" % Ui.euro(price - _game.money)
+		var tint := GOOD if trouble == "" else BAD
+		# Auf dem eben Gebauten stört die Vorschau, bis die Maus weiterzieht.
+		if trouble and _steps and _steps[-1].item == tool and at.distance_to(_steps[-1].at) < 0.6:
+			_ghost.visible = false
+		_note.visible = _ghost.visible
+		_note.text = trouble if trouble else ("+%d Plätze" % (Rack.LEVELS.size() * Rack.PER_LEVEL) if tool == &"regal" else Ui.euro(price))
+		_note.modulate = Color(0.45, 0.95, 0.55) if trouble == "" else Color(1.0, 0.86, 0.82)
+		# Im Bild unter der Vorschau, egal wie die Karte gedreht ist.
+		_note.global_position = _ghost.global_position - rig.camera.global_basis.y * 2.3
+		if trouble == "" and tool == &"regal" and not _game.progress.learned.has(&"reihe"):
+			_note.text += "\nZiehen baut eine Reihe"
+		if trouble == "" and tool == &"regal":
+			_note.text += _row_note(at, _yaw)
+		_fit_note()
+		_hologram.set_shader_parameter("tint", tint)
+		_marking.set_shader_parameter("tint", tint)
+		_marking.set_shader_parameter("turn", _shown_yaw)
+	if _row:
+		_pull_row(mouse_on_floor(), delta)
+	if _held:
+		_show_move(delta)
+		return
+	var free := tool == &"" and get_viewport().gui_get_hovered_control() == null
+	_helper = _game.crew.under(get_viewport().get_mouse_position() if free else Vector2(-999, -999), rig.camera)
+	if tool == &"" and rig.aerial() < 0.1:
+		# In Augenhöhe der Regale gemessen, sonst träfe man von schräg oben das Regal dahinter.
+		hover(rack_at(mouse_on_floor(2.0)) if free and _helper == null else null)
+		if _hovered and not _game.progress.learned.has(&"versetzen"):
+			_note.visible = true
+			_note.text = "Ziehen versetzt das Regal"
+			_note.modulate = Color.WHITE
+			_note.global_position = _hovered.global_position - rig.camera.global_basis.y * 2.3
+			_fit_note()
+	else:
+		_mark_doomed(rack_at(mouse_on_floor()) if tool == &"abriss" else null)
+
+
+## Was die Stelle für den Bonus der Regalreihen bedeutet.
+func _row_note(at: Vector3, yaw: float, without: Rack = null) -> String:
+	var length := _game.rack_rows.length_with(at, yaw, without)
+	if length % RackRows.GROUP == 0:
+		return "\nReihe voll: +%s Erlös" % RackRows.percent(1)
+	return "\nReihe %d von %d" % [length % RackRows.GROUP, RackRows.GROUP]
+
+
+## Zieht die Reihe bis unter die Maus: Regal für Regal hinzu oder wieder weg.
+func _pull_row(to: Vector3, delta: float) -> void:
+	if tool != &"regal" or not is_instance_valid(_row[0].node):
+		_row.clear()
+		return
+	var first: Rack = _row[0].node
+	var along := first.to_local(to).x / ROW_STEP
+	var wanted := absi(roundi(along)) if _row.size() == 1 or signf(along) == _row_side else 0
+	_row_wait -= delta
+	var trouble := ""
+	if wanted > _row.size() - 1:
+		if _row.size() == 1:
+			_row_side = signf(along)
+		var spot := first.to_global(Vector3(_row_side * _row.size() * ROW_STEP, 0, 0))
+		trouble = problem(&"regal", spot, _row[0].yaw)
+		if trouble == "" and _game.money < Rack.PRICE:
+			trouble = "Das Geld ist alle"
+		if trouble == "" and _row_wait <= 0.0 and place(&"regal", spot, _row[0].yaw, true):
+			_row_wait = ROW_PAUSE
+			_row.append(_steps[-1])
+			# Alle Schritte einer Reihe tragen dasselbe Kennzeichen.
+			for step in _row:
+				step.row = first.get_instance_id()
+			_game.progress.learned[&"reihe"] = 0.0
+	elif wanted < _row.size() - 1 and _row_wait <= 0.0:
+		_row_wait = ROW_PAUSE
+		if (_row[-1].node as Rack).is_empty() and _take_back(_row[-1], true):
+			_steps.erase(_row.pop_back())
+	if _row.size() == 1 and wanted == 0:
+		return
+	_ghost.visible = false
+	_note.visible = true
+	_note.text = "%d %s  ·  %s" % [_row.size(), "Regal" if _row.size() == 1 else "Regale", Ui.euro(_row.size() * Rack.PRICE)]
+	if trouble:
+		_note.text += "\n" + trouble
+	_note.modulate = Color(1.0, 0.86, 0.82) if trouble else Color(0.45, 0.95, 0.55)
+	_note.global_position = first.to_global(Vector3(_row_side * (_row.size() - 1) * ROW_STEP, 0, 0)) - _game.player.rig.camera.global_basis.y * 2.3
+	_fit_note()
+
+
+## Packt ein Regal mit allem, was darin liegt. at: Punkt unter der Maus in Greifhöhe.
+func grab(rack: Rack, at: Vector3) -> void:
+	_held = rack
+	_held_at = at
+	_moving = false
+	_yaw = rack.global_rotation.y
+	_shown_yaw = _yaw
+
+
+func _let_go() -> void:
+	_held = null
+	_moving = false
+
+
+## Wohin das gepackte Regal käme, wenn die Maus bei to ist.
+func _move_target(to: Vector3) -> Vector3:
+	return snapped_position(_held.global_position + to - _held_at)
+
+
+func _show_move(delta: float) -> void:
+	if not _held.is_in_group("racks"):
+		_let_go()
+		return
+	var to := mouse_on_floor(2.0)
+	if not _moving:
+		if to.distance_to(_held_at) < 0.5:
+			return
+		_moving = true
+		_dress_ghost(&"regal")
+		_ghost.global_position = _held.global_position
+	var at := _move_target(to)
+	var trouble := problem(&"regal", at, _yaw, _held)
+	var glide := 1.0 - exp(-22.0 * delta)
+	_shown_yaw = lerp_angle(_shown_yaw, _yaw, glide)
+	_ghost.global_transform = Transform3D(Basis(Vector3.UP, _shown_yaw), _ghost.global_position.lerp(at, glide))
+	_ghost.visible = true
+	_floor.global_transform = Transform3D(Basis.IDENTITY, _ghost.global_position + Vector3.UP * 0.03)
+	var tint := GOOD if trouble == "" else BAD
+	_hologram.set_shader_parameter("tint", tint)
+	_marking.set_shader_parameter("tint", tint)
+	_marking.set_shader_parameter("turn", _shown_yaw)
+	_note.visible = true
+	_note.text = trouble if trouble else "Hierher versetzen" + _row_note(at, _yaw, _held)
+	_note.modulate = Color(0.45, 0.95, 0.55) if trouble == "" else Color(1.0, 0.86, 0.82)
+	_note.global_position = _ghost.global_position - _game.player.rig.camera.global_basis.y * 2.3
+	_fit_note()
+
+
+## Setzt ein Regal samt Ware um. Das kostet nichts.
+func move_rack(rack: Rack, at: Vector3, yaw: float) -> bool:
+	var trouble := problem(&"regal", at, yaw, rack)
+	if trouble != "":
+		_game.message.emit(trouble + ".")
+		return false
+	var from := rack.global_transform
+	_put_rack(rack, Transform3D(Basis(Vector3.UP, yaw), at))
+	_steps.append({"item": &"versetzt", "node": rack, "from": from})
+	_game.progress.learned[&"versetzen"] = 0.0
+	return true
+
+
+func _put_rack(rack: Rack, to: Transform3D) -> void:
+	var shift := to * rack.global_transform.affine_inverse()
+	Dust.puff(_game, rack.global_position, Vector2(Rack.LENGTH, Rack.DEPTH), rack.global_rotation.y)
+	rack.global_transform = to
+	rack.reset_physics_interpolation()
+	for pallet in rack.slots:
+		if pallet:
+			pallet.global_transform = shift * pallet.global_transform
+			pallet.reset_physics_interpolation()
+	_game.crew.find_new_ways()
+	_mark_doomed(null)
+	_settle(rack)
+	Dust.puff(_game, to.origin, Vector2(Rack.LENGTH, Rack.DEPTH), to.basis.get_euler().y)
+	Noises.play(_game, &"wood", to.origin, 2.0, 0.7)
+
+
+## Ohne Werkzeug zeigt das Regal unter der Maus, was darin liegt.
+func hover(rack: Rack) -> void:
+	_set_hovered(rack)
+	_mark(rack, _glow)
+
+
+func _set_hovered(rack: Rack) -> void:
+	if is_instance_valid(_hovered):
+		_hovered.hovered = false
+	_hovered = rack
+	if rack:
+		rack.hovered = true
+
+
+func _mark_doomed(rack: Rack) -> void:
+	_set_hovered(null)
+	_mark(rack, _doom)
+
+
+func _mark(rack: Rack, look: Material) -> void:
+	if rack == _doomed and look == _look:
+		return
+	_look = look
+	for each: Variant in [_doomed, rack]:
+		if is_instance_valid(each):
+			for part: MeshInstance3D in (each as Rack).find_children("*", "MeshInstance3D", true, false):
+				part.material_overlay = look if each == rack else null
+	_doomed = rack
+
+
+func _input(event: InputEvent) -> void:
+	# Hier und nicht unten: Losgelassen wird auch über einer Tafel.
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_row.clear()
+		if _held and _moving and get_viewport().gui_get_hovered_control() == null:
+			var at := _move_target(mouse_on_floor(2.0))
+			if at.distance_to(_held.global_position) > 0.05 or absf(angle_difference(_yaw, _held.global_rotation.y)) > 0.01:
+				move_rack(_held, at, _yaw)
+		_let_go()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_row.clear()
+		_let_go()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_active() or _game.player.in_menu:
+		return
+	if (event is InputEventKey and event.keycode == KEY_Z and event.is_command_or_control_pressed() and event.is_pressed() and not event.is_echo()) \
+			or (event is InputEventJoypadButton and event.button_index == JOY_BUTTON_X and event.is_pressed()):
+		undo()
+		get_viewport().set_input_as_handled()
+		return
+	if tool == &"":
+		if _helper and event is InputEventMouseButton and event.is_pressed() and event.button_index == MOUSE_BUTTON_LEFT:
+			_game.crew.cheer(_helper)
+			get_viewport().set_input_as_handled()
+		elif _held:
+			if event.is_action_pressed("fork_up"):
+				_yaw = wrapf(_yaw + PI / 2, -PI, PI)
+			elif event is InputEventMouseButton and event.is_pressed() and event.button_index == MOUSE_BUTTON_RIGHT:
+				_let_go()
+		elif is_instance_valid(_hovered) and event is InputEventMouseButton and event.is_pressed() and event.button_index == MOUSE_BUTTON_LEFT:
+			grab(_hovered, mouse_on_floor(2.0))
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("fork_up"):
+		_yaw = wrapf(_yaw + PI / 2, -PI, PI)
+	elif event is InputEventMouseButton and event.is_pressed():
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			if tool == &"abriss":
+				demolish(mouse_on_floor())
+			else:
+				if place(tool, snapped_position(mouse_on_floor()), _yaw) and tool == &"regal":
+					_row = [_steps[-1]]
+					_row_wait = ROW_PAUSE
+			get_viewport().set_input_as_handled()
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			tool = &""
+			_row.clear()
+
+
+func mouse_on_floor(height := 0.0) -> Vector3:
+	var camera := get_viewport().get_camera_3d()
+	var mouse := get_viewport().get_mouse_position()
+	var hit: Variant = Plane(Vector3.UP, height).intersects_ray(camera.project_ray_origin(mouse), camera.project_ray_normal(mouse))
+	return hit if hit != null else Vector3(1000, 0, 0)
+
+
+## Rastet ein; Regale docken bündig an ein Nachbarregal an.
+func snapped_position(at: Vector3) -> Vector3:
+	if tool == &"regal" or _held:
+		for rack: Rack in get_tree().get_nodes_in_group("racks"):
+			if rack == _held or absf(angle_difference(rack.global_rotation.y, _yaw)) > 0.01:
+				continue
+			for side: float in [-1.0, 1.0]:
+				var spot := rack.to_global(Vector3(side * ROW_STEP, 0, 0))
+				if spot.distance_to(at) < 0.8:
+					return spot
+	return Vector3(snappedf(at.x, GRID), 0, snappedf(at.z, GRID))
+
+
+func can_place(item: StringName, at: Vector3, yaw: float) -> bool:
+	return problem(item, at, yaw) == ""
+
+
+## [Fläche, was sie frei hält]: Hier stehen keine Regale.
+func _kept_free() -> Array[Array]:
+	var stack := Rect2(Hall.EMPTY_STACK.x - 0.9, Hall.EMPTY_STACK.z - 1.0, 1.8, 2.0)
+	var result: Array[Array] = [[Hall.INBOUND_AREA, "Wareneingang freihalten"], [stack, "Leere Paletten freihalten"],
+			[Rect2(-2.5, Hall.NORTH, 5.0, 100.0), "Fahrweg freihalten"]]
+	for lane in Hall.EXPRESS_LANE + 1:
+		result.append([Hall.outbound_lane(lane), "Ladebahn freihalten"])
+	return result
+
+
+func _show_zones(delta: float) -> void:
+	var wanted := is_active() and (tool == &"regal" or _moving) and not _game.player.in_menu
+	_zones_shown = move_toward(_zones_shown, float(wanted), delta * 5.0)
+	var areas := _kept_free()
+	for i in _zones.size():
+		var zone := _zones[i]
+		zone.visible = _zones_shown > 0.0
+		if not zone.visible:
+			continue
+		var area: Rect2 = (areas[i][0] as Rect2).intersection(_game.hall.floor_rect())
+		(zone.mesh as PlaneMesh).size = area.size
+		zone.global_position = Vector3(area.get_center().x, 0.035, area.get_center().y)
+		var look := zone.material_override as ShaderMaterial
+		look.set_shader_parameter("size", area.size)
+		look.set_shader_parameter("strength", _zones_shown)
+
+
+## Warum hier nichts stehen kann, oder leer. moved: Regal, das hierher soll und sich nicht selbst im Weg ist.
+func problem(item: StringName, at: Vector3, yaw: float, moved: Rack = null) -> String:
+	var size: Vector3 = ITEMS[item].size
+	var sideways := absf(sin(yaw)) > 0.5
+	var flat := Vector2(size.z, size.x) if sideways else Vector2(size.x, size.z)
+	var footprint := Rect2(Vector2(at.x, at.z) - flat / 2, flat)
+	if not _game.hall.floor_rect().encloses(footprint):
+		return "Nur in der Halle"
+	if item == &"regal":
+		for kept in _kept_free():
+			if (kept[0] as Rect2).intersects(footprint):
+				return kept[1]
+	var shape := BoxShape3D.new()
+	shape.size = size - Vector3(0.0, 0.2, 0.0)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = shape
+	query.transform = Transform3D(Basis(Vector3.UP, yaw), at + Vector3.UP * (size.y / 2 + 0.1))
+	query.collision_mask = Layers.SOLID | Layers.PLAYER
+	if moved:
+		var own: Array[RID] = [moved.get_rid()]
+		for pallet in moved.slots:
+			if pallet:
+				own.append(pallet.get_rid())
+		query.exclude = own
+	var hits := get_world_3d().direct_space_state.intersect_shape(query, 1)
+	if hits.is_empty():
+		return ""
+	var there: Object = hits[0].collider
+	if there is Rack:
+		return "Hier steht ein Regal"
+	if there is Vehicle:
+		return "Hier steht ein Fahrzeug"
+	if there is Pallet:
+		return "Hier steht Ware"
+	if there is Player:
+		return "Hier stehst du"
+	return "Hier steht etwas im Weg"
+
+
+## quiet: ohne schwebenden Betrag, weil ein Schild schon die Summe nennt.
+func place(item: StringName, at: Vector3, yaw: float, quiet := false) -> bool:
+	var trouble := problem(item, at, yaw)
+	if trouble != "":
+		_game.message.emit(trouble + ".")
+		return false
+	if not _game.pay(ITEMS[item].price):
+		return false
+	var step := {"item": item, "at": at, "yaw": yaw}
+	match item:
+		&"regal":
+			var rack := _game.add_rack(at, yaw)
+			step.node = rack
+			_settle(rack)
+			rack.assemble()
+			Dust.puff(_game, at, Vector2(Rack.LENGTH, Rack.DEPTH), yaw)
+		_:
+			step.node = _game.add_vehicle(_new_vehicle(item), at - Vector3(0, 0, ITEMS[item].get("middle", 0.0)).rotated(Vector3.UP, yaw), yaw)
+			var crate := ShippingCrate.new(step.node, ITEMS[item].size)
+			step.crate = crate
+			crate.position = at
+			crate.rotation.y = yaw
+			_game.add_child(crate)
+	_steps.append(step)
+	if not quiet:
+		_game.show_amount(-ITEMS[item].price, at)
+	return true
+
+
+func can_undo() -> bool:
+	return not _steps.is_empty()
+
+
+## Nimmt den letzten Kauf zum vollen Preis zurück, eine gezogene Reihe auf einmal, oder stellt das zuletzt
+## abgerissene Regal wieder hin.
+func undo() -> bool:
+	_row.clear()
+	_let_go()
+	if _steps.is_empty():
+		_game.message.emit("Es gibt nichts rückgängig zu machen.")
+		return false
+	var step: Dictionary = _steps.back()
+	if step.item == &"abriss":
+		if not _rebuild(step):
+			return false
+	elif step.item == &"versetzt" and is_instance_valid(step.node):
+		var from: Transform3D = step.from
+		if problem(&"regal", from.origin, from.basis.get_euler().y, step.node) != "":
+			_game.message.emit("Dort steht jetzt etwas anderes.")
+			return false
+		_put_rack(step.node, from)
+		_game.message.emit("Regal steht wieder am alten Platz.")
+	elif not is_instance_valid(step.node):
+		_steps.pop_back()
+		return undo()
+	elif step.has("row"):
+		return _undo_row(step.row)
+	elif not _take_back(step):
+		return false
+	_steps.pop_back()
+	return true
+
+
+func _undo_row(row: int) -> bool:
+	var count := 0
+	var at := Vector3.ZERO
+	var blocked := false
+	while _steps and _steps.back().get("row", 0) == row and not blocked:
+		blocked = not _take_back(_steps.back(), true)
+		if not blocked:
+			at += _steps.pop_back().at
+			count += 1
+	if count == 0:
+		return false
+	_game.show_amount(count * Rack.PRICE, at / count)
+	if blocked:
+		# Warum der Rest bleibt, steht schon da.
+		return true
+	_game.message.emit("%s zurückgenommen: +%s" % ["Regal" if count == 1 else "%d Regale" % count, Ui.euro(count * Rack.PRICE)])
+	return true
+
+
+func _take_back(step: Dictionary, quiet := false) -> bool:
+	var price: int = ITEMS[step.item].price
+	var size: Vector3 = ITEMS[step.item].size
+	if step.item == &"regal":
+		var rack: Rack = step.node
+		if not rack.is_empty():
+			_game.message.emit("Im Regal liegt schon Ware, es bleibt stehen.")
+			return false
+		if rack.number() == Rack.counter:
+			Rack.counter -= 1
+		rack.dismantle()
+	else:
+		var vehicle: Vehicle = step.node
+		if vehicle.load_pallet:
+			_game.message.emit("Das Fahrzeug hat schon Ware geladen, es bleibt hier.")
+			return false
+		if is_instance_valid(step.crate):
+			step.crate.queue_free()
+		vehicle.remove_from_group("vehicles")
+		vehicle.queue_free()
+	Dust.puff(_game, step.at, Vector2(size.x, size.z), step.yaw)
+	_game.money += price
+	if not quiet:
+		_game.show_amount(price, step.at)
+		_game.message.emit("%s zurückgenommen: +%s" % [ITEMS[step.item].name, Ui.euro(price)])
+	return true
+
+
+func _rebuild(step: Dictionary) -> bool:
+	if not can_place(&"regal", step.at, step.yaw):
+		_game.message.emit("Dort steht jetzt etwas anderes.")
+		return false
+	if not _game.pay(Rack.PRICE / 2):
+		return false
+	# Das Regal bekommt seine alte Nummer wieder.
+	var last := Rack.counter
+	Rack.counter = step.number - 1
+	var rack := _game.add_rack(step.at, step.yaw)
+	Rack.counter = last
+	_settle(rack)
+	rack.assemble()
+	_game.show_amount(-Rack.PRICE / 2, step.at)
+	_game.message.emit("Regal steht wieder.")
+	return true
+
+
+## Frisch Gebautes leuchtet kurz auf.
+func _settle(built: Node3D) -> void:
+	var glow := ShaderMaterial.new()
+	glow.shader = _hologram.shader
+	glow.set_shader_parameter("tint", GOOD)
+	var tween := built.create_tween().set_parallel()
+	tween.tween_method(func(fade: float) -> void: glow.set_shader_parameter("fade", fade), 1.0, 0.0, 0.55)
+	for part: MeshInstance3D in built.find_children("*", "MeshInstance3D", true, false):
+		if part.name != &"Shade":
+			part.material_overlay = glow
+	# Erst am Ende nachsehen, was noch da ist: Eine Palette kann inzwischen weg sein.
+	tween.tween_callback(func() -> void:
+		for part: MeshInstance3D in built.find_children("*", "MeshInstance3D", true, false):
+			if part.material_overlay == glow:
+				part.material_overlay = null).set_delay(0.56)
+
+
+func rack_at(at: Vector3) -> Rack:
+	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+		var local := rack.to_local(at)
+		if absf(local.x) <= Rack.LENGTH / 2 and absf(local.z) <= 0.7:
+			return rack
+	return null
+
+
+## Merkt sich ein Regal, das gleich abgerissen wird. War es eben erst gekauft, gilt der Kauf
+## damit als erledigt: Sonst gäbe es den vollen Preis nach dem halben noch einmal.
+func _forget(rack: Rack) -> void:
+	_steps = _steps.filter(func(step: Dictionary) -> bool: return step.get("node") != rack)
+	_steps.append({"item": &"abriss", "at": rack.position, "yaw": rack.rotation.y, "number": rack.number()})
+
+
+func demolish(at: Vector3) -> bool:
+	var rack := rack_at(at)
+	if rack == null:
+		return false
+	if not rack.is_empty():
+		_game.message.emit("Erst das Regal leer räumen.")
+		return false
+	_forget(rack)
+	rack.dismantle()
+	Dust.puff(_game, rack.position, Vector2(Rack.LENGTH, Rack.DEPTH), rack.rotation.y)
+	_game.show_amount(Rack.PRICE / 2, rack.position)
+	_game.money += Rack.PRICE / 2
+	_game.message.emit("Regal verkauft: +%d €" % (Rack.PRICE / 2))
+	return true
+
+
+## Karte hinter dem Hinweis, sonst läuft er in die Schilder der Regale darunter.
+func _fit_note() -> void:
+	_note_card.set_shader_parameter("size", Crew.tag_size(_note) + Vector2(0.8, 0.4))
+	_note_card.set_shader_parameter("tint", _note.modulate)

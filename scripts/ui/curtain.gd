@@ -1,0 +1,91 @@
+class_name Curtain
+extends CanvasLayer
+## Startbild. Dahinter wird alles einmal gezeichnet, was später plötzlich ins Bild kommt: Die
+## Grafikkarte übersetzt ihre Programme dann jetzt und nicht als Ruckler mitten im Spiel.
+
+## Der Vorhang ist weg, das Spiel ist zu sehen.
+signal lifted
+
+const COLOR := Color(0.045, 0.06, 0.09)
+## Blickpunkte: Planung, Regalgang, Tore, Hof, Straße. [von, nach]
+const VIEWS := [
+	[Vector3(0, 30, 24), Vector3(0, 0, 0)], [Vector3(6, 1.7, 9), Vector3(-14, 1.5, 4)],
+	[Vector3(-14, 1.7, 0), Vector3(-15, 1.5, -20)], [Vector3(-4, 1.7, -40), Vector3(-12, 2, -28)],
+	[Vector3(0, 1.7, -22), Vector3(12, 2, -60)],
+]
+
+@onready var _game: Game = get_parent()
+
+
+func _ready() -> void:
+	layer = 100
+	var back := ColorRect.new()
+	back.color = COLOR
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(back)
+	var picture := TextureRect.new()
+	picture.texture = Site.picture()
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	picture.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Abgedunkelt, damit die Schrift auf jedem Himmel zu lesen ist.
+	picture.modulate = Color(0.5, 0.5, 0.55)
+	back.add_child(picture)
+	var rows := VBoxContainer.new()
+	rows.alignment = BoxContainer.ALIGNMENT_CENTER
+	rows.set_anchors_preset(Control.PRESET_FULL_RECT)
+	# Im Himmel über der Halle, nicht auf den Lkw.
+	rows.anchor_bottom = 0.32
+	back.add_child(rows)
+	for line in [["NORDHUB", 64, Color.WHITE], ["Standort %d · %s" % [Site.current + 1, Site.title()], 18, Color(0.98, 0.7, 0.1)]]:
+		var label := Label.new()
+		label.text = line[0]
+		label.add_theme_font_size_override("font_size", line[1])
+		label.add_theme_color_override("font_color", line[2])
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		rows.add_child(label)
+	_warm_up(back)
+
+
+func _warm_up(back: Control) -> void:
+	var view := get_viewport()
+	# Erst das Startbild allein zeigen: Das erste Bild der Halle kann Sekunden dauern.
+	view.disable_3d = true
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	view.disable_3d = false
+	_game.warm_up = true
+	var eye := Camera3D.new()
+	_game.add_child(eye)
+	var before := view.get_camera_3d()
+	eye.make_current()
+	var samples: Node3D = (_game.get_node("Planner") as Planner).samples()
+	eye.add_child(samples)
+	samples.position = Vector3(0, -1.5, -9)
+	var views := VIEWS.duplicate()
+	var lift: Forklift
+	for vehicle in get_tree().get_nodes_in_group("vehicles"):
+		if vehicle is Forklift:
+			lift = vehicle
+			lift.warm_up = true
+			var seat := lift.to_global(lift.seat + Vector3.UP * 0.8)
+			views.append([seat, seat - lift.global_basis.z * 5.0 + Vector3.DOWN])
+	for spot: Array in views:
+		eye.look_at_from_position(spot[0], spot[1])
+		for i in 2:
+			await RenderingServer.frame_post_draw
+	if eye.current and is_instance_valid(before):
+		before.make_current()
+	eye.queue_free()
+	if lift:
+		lift.warm_up = false
+	_game.warm_up = false
+	for i in 2:
+		await RenderingServer.frame_post_draw
+	# Die Ankunft an einem neuen Standort darf einen Moment wirken.
+	if _game.arrived:
+		await get_tree().create_timer(1.3).timeout
+	var fade := create_tween()
+	fade.tween_property(back, "modulate:a", 0.0, 0.35)
+	fade.tween_callback(lifted.emit)
+	fade.tween_callback(queue_free)

@@ -1,0 +1,267 @@
+class_name Avatar
+extends Node3D
+## Lagerarbeiter: Modell und Bewegungsaufnahmen aus Microsoft Rocketbox (MIT-Lizenz).
+
+const FOLDER := "res://assets/characters/worker/"
+## Ab diesem Tempo wird aus Gehen Laufen.
+const RUN_FROM := 2.4
+## [ab Stufe von „Leichte Schuhe“, Farbe]
+const SHOES := [[1, Color(0.04, 0.2, 0.75)], [4, Color(0.75, 0.04, 0.03)], [7, Color(0.95, 0.6, 0.08)]]
+const GLOW_FROM := 6
+const GLOW_SOLE := Color(0.25, 0.65, 1.0)
+const GOLD_HELMET := 10
+const CHEER_TIME := 1.8
+## Was man an der Spielfigur neu sieht: Ausbau -> Stufe -> Text.
+const NEWS := {
+	&"schuhe": {1: "blaue Schuhe", 4: "rote Schuhe", 6: "Schuhe mit leuchtender Sohle", 7: "goldene Schuhe"},
+	&"tragen": {1: "einen Tragegurt", 2: "Schultergurte", 3: "goldene Schnallen am Gurt"},
+}
+
+## Farben dieser Person, siehe worker.gdshader. "helmet" färbt den Helm, "body" und "head" wählen
+## Teile aus parts/. Leer = die Spielfigur.
+var outfit := {}
+
+var _player: AnimationPlayer
+var _rig: WorkerRig
+var _model: Node3D
+var _pace := 0.0
+var _heading := 0.0
+var _carry_hands: Array[Node3D] = []
+## Hände über dem Kopf, und wie lange noch gejubelt wird.
+var _cheer_hands: Array[Node3D] = []
+var _cheer := 0.0
+## Kaffeepause: beide Hände um den Becher, alle paar Sekunden ein Schluck.
+var has_break := false
+const SIP_EVERY := 8.0
+const SIP_TIME := 2.4
+var _cup: Node3D
+var _cup_hands: Array[Node3D] = []
+var _sip := randf() * SIP_EVERY
+## Körper und Helm, an denen man Ausrüstung und Rang sieht.
+var _hollow_looks: Array[ShaderMaterial] = []
+var _hollow := false
+var _body_look: ShaderMaterial
+var _helmet_look: ShaderMaterial
+## Netze mit Ruhepose, je Teil einmal für alle.
+static var _posed := {}
+
+
+func _ready() -> void:
+	var body: String = outfit.get("body", "m107")
+	var woman := body.begins_with("f")
+	_model = (load(FOLDER + ("woman.scn" if woman else "worker.fbx")) as PackedScene).instantiate()
+	_model.rotation.y = PI
+	add_child(_model)
+	if outfit.is_empty():
+		var mesh: MeshInstance3D = _model.find_children("*", "MeshInstance3D", true, false)[0]
+		mesh.mesh = _with_rest_pose(mesh.mesh)
+		for i in 3:
+			mesh.set_surface_override_material(i, _material("m107", ["body", "head", "helmet"][i]))
+		_body_look = mesh.get_surface_override_material(0)
+		_hollow_looks = [_body_look, mesh.get_surface_override_material(1)]
+		_helmet_look = mesh.get_surface_override_material(2)
+		_helmet_look.set_shader_parameter("shell", true)
+		# Der Körper reicht mit IK weit über die Ruhepose hinaus.
+		mesh.extra_cull_margin = 1.0
+	else:
+		for old: Node in _model.find_children("*", "MeshInstance3D", true, false):
+			old.free()
+		_wear(body, "body", body)
+		_wear(outfit.head, "head", outfit.head)
+		_wear("f101" if woman else "m107", "helmet", "m107")
+	_player = _model.find_children("*", "AnimationPlayer", true, false)[0]
+	_player.add_animation_library("worker", load(FOLDER + "worker_animations.res"))
+	_rig = WorkerRig.new()
+	_model.get_node("Skeleton3D").add_child(_rig)
+	for side: float in [-1.0, 1.0]:
+		var hand := Node3D.new()
+		hand.position = Vector3(side * 0.29, 1.03, -0.46)
+		add_child(hand)
+		_carry_hands.append(hand)
+		var high := Node3D.new()
+		add_child(high)
+		_cheer_hands.append(high)
+	add_to_group("avatars")
+	_player.play("worker/idle")
+
+
+## Zeigt die Ausbauten an der Spielfigur: Schuhe, Tragegurt und ab Lagerstufe 10 den goldenen Helm.
+func equip(shoes: int, harness: int, level: int) -> void:
+	var color := Color(0, 0, 0, 0)
+	for step: Array in SHOES:
+		if shoes >= step[0]:
+			color = step[1]
+	_body_look.set_shader_parameter("shoes", color)
+	_body_look.set_shader_parameter("sole", GLOW_SOLE if shoes >= GLOW_FROM else Color(0.88, 0.88, 0.86))
+	_body_look.set_shader_parameter("sole_glow", 1.6 if shoes >= GLOW_FROM else 0.0)
+	_body_look.set_shader_parameter("harness", harness)
+	_helmet_look.set_shader_parameter("vest", Color(1.0, 0.68, 0.12) if level >= GOLD_HELMET else Color(0, 0, 0, 0))
+	_helmet_look.set_shader_parameter("rough", 0.18 if level >= GOLD_HELMET else 0.35)
+
+
+## Wo die Kisten gerade sind, im Raum der Figur: Die linke Hand hält die untere,
+## die rechte ist an der Kiste bei right.
+func hold(lowest: Vector3, right: Vector3) -> void:
+	_carry_hands[0].position = lowest + Vector3(-0.29, 0.08, 0.06)
+	_carry_hands[1].position = right + Vector3(0.29, 0.08, 0.06)
+
+
+func _hold_cup() -> void:
+	if not _cup:
+		var geo := Geo.new()
+		var tint: Color = [Color(0.93, 0.93, 0.9), Color(0.8, 0.12, 0.08), Color(0.08, 0.25, 0.6), Color(0.95, 0.65, 0.05)].pick_random()
+		geo.cylinder(Geo.paint(tint), 0.034, 0.09, Vector3.ZERO, Vector3.ZERO, 0.04, 16)
+		geo.cylinder(Geo.material(Color(0.12, 0.05, 0.02), 0.3), 0.034, 0.002, Vector3(0, 0.0455, 0))
+		_cup = geo.instance(self)
+		for i in 2:
+			var hand := Node3D.new()
+			add_child(hand)
+			_cup_hands.append(hand)
+	_sip = fmod(_sip + get_process_delta_time(), SIP_EVERY)
+	var up := sin(clampf(_sip / SIP_TIME, 0.0, 1.0) * PI)
+	up = smoothstep(0.0, 0.8, up)
+	var at := Vector3(0, 1.16, -0.33).lerp(Vector3(0, 1.545, -0.2), up)
+	_cup.transform = Transform3D(Basis(Vector3.RIGHT, 0.75 * up), at)
+	_cup.show()
+	for i in 2:
+		_cup_hands[i].position = at + Vector3(-0.045 + 0.09 * i, 0, 0.01)
+	_rig.hands = _cup_hands
+
+
+## Reißt kurz die Arme hoch. Wer trägt oder fährt, behält die Hände, wo sie sind.
+func cheer() -> void:
+	_cheer = CHEER_TIME
+
+
+## Rang des Personals, 0 bis 4.
+func show_rank(rank: int) -> void:
+	for look: ShaderMaterial in [_body_look, _helmet_look]:
+		look.set_shader_parameter("rank", rank)
+
+
+## Dasselbe Netz, jeder Punkt kennt zusätzlich seine Lage in der Ruhepose.
+static func _with_rest_pose(source: Mesh) -> ArrayMesh:
+	var result := ArrayMesh.new()
+	for i in source.get_surface_count():
+		var arrays := source.surface_get_arrays(i)
+		arrays[Mesh.ARRAY_CUSTOM0] = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).to_byte_array().to_float32_array()
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
+				Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	return result
+
+
+## Alle Dateien, die eine Person mit diesem Aussehen braucht, zum Vorladen.
+static func files(look: Dictionary) -> Array[String]:
+	var woman: bool = look.body.begins_with("f")
+	var found: Array[String] = [FOLDER + ("woman.scn" if woman else "worker.fbx"),
+		FOLDER + "parts/%s_body.res" % look.body, FOLDER + "parts/%s_head.res" % look.head,
+		FOLDER + "parts/%s_helmet.res" % ("f101" if woman else "m107")]
+	for part: String in [look.body + "_body", look.head + "_head", "m107_helmet"]:
+		found.append(FOLDER + part + "_color.jpg")
+		found.append(FOLDER + part + "_normal.jpg")
+	return found
+
+
+## Alle Teile hängen am selben Skelett, darum passt jeder Kopf auf jeden Körper derselben Größe.
+func _wear(person: String, part: String, look: String) -> void:
+	var piece := MeshInstance3D.new()
+	var source: Mesh = load(FOLDER + "parts/%s_%s.res" % [person, part])
+	if not _posed.has(source.resource_path):
+		_posed[source.resource_path] = _with_rest_pose(source)
+	piece.mesh = _posed[source.resource_path]
+	piece.skin = source.get_meta("skin")
+	piece.extra_cull_margin = 1.0
+	var material := _material(look, part)
+	material.set_shader_parameter("raise", 0.068 if person.begins_with("f") else 0.0)
+	piece.material_override = material
+	if part == "body":
+		_body_look = material
+	elif part == "helmet":
+		_helmet_look = material
+	_model.get_node("Skeleton3D").add_child(piece)
+	piece.skeleton = NodePath("..")
+
+
+func _material(look: String, part: String) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = load("res://assets/shaders/worker.gdshader")
+	material.set_shader_parameter("colors", load(FOLDER + "%s_%s_color.jpg" % [look, part]))
+	material.set_shader_parameter("bumps", load(FOLDER + "%s_%s_normal.jpg" % [look, part]))
+	material.set_shader_parameter("rough", {"body": 0.82, "head": 0.55, "helmet": 0.35}[part])
+	material.set_shader_parameter("pressed", part == "head" and not outfit.is_empty())
+	if outfit.is_empty() or part == "head":
+		return material
+	material.set_shader_parameter("vest", outfit.helmet if part == "helmet" else outfit.vest)
+	material.set_shader_parameter("shell", part == "helmet")
+	material.set_shader_parameter("cloth", outfit.cloth)
+	material.set_shader_parameter("skin", outfit.skin)
+	return material
+
+
+## look: Blickrichtung relativ zum Körper.
+func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_person: bool, pitch := 0.0) -> void:
+	_cheer = maxf(_cheer - get_process_delta_time(), 0.0)
+	var clip := "worker/idle"
+	var pace := 1.0
+	_rig.hip = Vector3.INF
+	_rig.lean = 0.0
+	_rig.feet = []
+	_rig.hands = []
+	_rig.palms_inward = vehicle == null
+	if _cup:
+		_cup.hide()
+	_rig.on_floor = vehicle == null
+	if vehicle:
+		_rig.hands = vehicle.hands
+		_rig.feet = vehicle.feet
+		_rig.lean = vehicle.lean
+		if vehicle.hip.is_finite():
+			clip = "worker/sit"
+			_rig.hip = vehicle.hip - vehicle.seat
+	else:
+		if carrying:
+			_rig.hands = _carry_hands
+		elif _cheer > 0.0:
+			for i in 2:
+				# Die Fäuste pumpen zweimal nach oben.
+				_cheer_hands[i].position = Vector3(-0.34 + 0.68 * i, 1.93 + 0.1 * absf(sin(_cheer * 5.0)), -0.12)
+			_rig.hands = _cheer_hands
+		elif has_break and speed < 0.2:
+			_hold_cup()
+		if speed > 0.2:
+			clip = "worker/run" if speed > RUN_FROM else "worker/walk"
+			pace = speed / float(_player.get_animation(clip).get_meta("speed"))
+	if _player.current_animation != clip:
+		_player.play(clip, 0.22)
+	_player.speed_scale = pace
+	_rig.look = clampf(wrapf(look, -PI, PI), -1.1, 1.1)
+	_rig.twist = 0.0
+	_rig.nod = clampf(-pitch, -0.35, 0.5) * 0.6
+	if vehicle:
+		# Gas, Bremse und Kurven spürt man im Sitz stärker als das Fahrzeug selbst.
+		# Auf dem Fahrrad neigt sich der Fahrer schon mit dem Rad.
+		_rig.sway = (Vector2(-vehicle.body.rotation.x, -vehicle.body.rotation.z) * 2.5).limit_length(0.2) if vehicle.has_fork else Vector2.ZERO
+		if vehicle.speed < -0.15 and not first_person and vehicle.has_fork:
+			# Schulterblick nach hinten
+			_rig.look = -1.1
+			_rig.twist = -0.55
+	else:
+		var delta := maxf(get_process_delta_time(), 0.001)
+		var push := clampf((speed - _pace) / delta, -8.0, 8.0)
+		var bank := clampf(angle_difference(_heading, rotation.y) / delta, -4.0, 4.0) * speed
+		_rig.sway = Vector2(0.02 * push + 0.018 * speed, clampf(-0.014 * bank, -0.16, 0.16))
+	_pace = speed
+	_heading = rotation.y
+	_rig.hide_head = first_person
+	# Auf dem Rad sitzt der Rücken fast in der Kamera.
+	var hollow := first_person and vehicle is Bicycle
+	if hollow != _hollow:
+		_hollow = hollow
+		for part in _hollow_looks:
+			part.set_shader_parameter("hollow", hollow)
+	# Innen sitzt die Kamera in den Augen, also etwas vor dem Hals.
+	# Beim Blick nach unten rückt der Körper zurück, sonst sieht man in den Kragen.
+	_model.position.z = 0.13 + 0.2 * maxf(0.0, -pitch) if first_person else 0.0
+	# Lehnt sich das Auge zurück, geht der Körper halb mit; weiter reichen die Arme nicht.
+	if first_person and vehicle:
+		_model.position.z += maxf(0.0, -vehicle.eye_reach) / 2.0

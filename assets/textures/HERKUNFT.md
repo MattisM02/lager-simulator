@@ -1,0 +1,19 @@
+# Herkunft
+Alle Texturen und der Himmel stammen von [Poly Haven](https://polyhaven.com) (Lizenz CC0, frei nutzbar).
+Einige Farbtexturen sind entfärbt oder aufgehellt, damit sie sich einfärben lassen.
+
+| Datei | Original |
+|---|---|
+| floor | concrete_floor_worn_001 |
+| floor_stains | concrete_floor_02 |
+| wood | rough_wood |
+| paint | green_metal_rust |
+| concrete | concrete_wall_008 |
+| panel | box_profile_metal_sheet |
+| shutter | painted_metal_shutter |
+| asphalt | asphalt_02 |
+| grass | leafy_grass |
+| soil | brown_mud_02 |
+| sky | freight_station |
+
+`leaves.png` ist selbst gezeichnet, mit `tools/make_leaves.py`.

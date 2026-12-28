@@ -1,6 +1,8 @@
 [gd_scene format=3]
 
 [ext_resource type="Script" path="res://scripts/player/player.gd" id="Script"]
+[ext_resource type="Script" path="res://scripts/player/camera_rig.gd" id="Rig"]
+[ext_resource type="Script" path="res://scripts/player/avatar.gd" id="Avatar"]
 
 [sub_resource type="CapsuleShape3D" id="Shape"]
 radius = 0.35
@@ -13,10 +15,14 @@ script = ExtResource("Script")
 position = Vector3(0, 0.9, 0)
 shape = SubResource("Shape")
 
+[node name="Avatar" type="Node3D" parent="."]
+script = ExtResource("Avatar")
+
 [node name="Head" type="Node3D" parent="."]
 physics_interpolation_mode = 2
 position = Vector3(0, 1.65, 0)
 top_level = true
+script = ExtResource("Rig")
 
 [node name="Camera" type="Camera3D" parent="Head"]
 current = true

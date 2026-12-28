@@ -1,0 +1,230 @@
+class_name Goods
+## Warenkatalog. Preise gelten pro Kiste.
+
+const CATALOG := {
+	&"aepfel": {"name": "Äpfel", "color": Color(0.5, 0.018, 0.025), "ripe": Color(0.66, 0.13, 0.04), "mark": Color(0.8, 0.0, 0.13), "buy": 6, "sell": 14},
+	&"gurken": {"name": "Gurken", "color": Color(0.1, 0.27, 0.06), "ripe": Color(0.3, 0.45, 0.12), "mark": Color(0.12, 0.6, 0.14), "buy": 5, "sell": 12},
+	&"nektarinen": {"name": "Nektarinen", "color": Color(0.95, 0.4, 0.07), "ripe": Color(0.72, 0.13, 0.05), "mark": Color(1.0, 0.5, 0.08), "buy": 8, "sell": 18},
+	&"zitronen": {"name": "Zitronen", "color": Color(0.92, 0.72, 0.06), "ripe": Color(0.8, 0.76, 0.16), "mark": Color(1.0, 0.9, 0.12), "buy": 7, "sell": 16},
+}
+const CRATE_SIZE := Vector3(0.39, 0.24, 0.59)
+const PLASTIC := Color(0.21, 0.215, 0.225)
+
+static var _meshes := {}
+static var _black: StandardMaterial3D
+
+
+static func title(good: StringName) -> String:
+	return CATALOG[good].name
+
+
+## Farbe des Streifens auf den Kisten, auch für Auftragsliste und Wegweiser.
+static func mark(good: StringName) -> Color:
+	return CATALOG[good].mark
+
+
+## Schwarze Klappkiste mit Ware darin; ohne Namen ist sie leer.
+static func crate_mesh(good: StringName) -> ArrayMesh:
+	if _meshes.has(good):
+		return _meshes[good]
+	var black := _plastic()
+	var label := Geo.paper(true)
+	var fruit := _fruit_material(good) if good else null
+	var stem := Geo.material(Color(0.2, 0.13, 0.05), 0.9)
+	var hole := Geo.material(Color(0.01, 0.01, 0.012), 0.9)
+	var s := CRATE_SIZE
+	var geo := Geo.new()
+	geo.box(black, Vector3(s.x, 0.03, s.z), Vector3(0, 0.015, 0))
+	for side: float in [-1.0, 1.0]:
+		geo.box(black, Vector3(0.02, s.y - 0.05, s.z), Vector3(side * (s.x / 2 - 0.018), s.y / 2, 0))
+		geo.box(black, Vector3(s.x, s.y - 0.05, 0.02), Vector3(0, s.y / 2, side * (s.z / 2 - 0.018)))
+		# Rand und Rippen
+		geo.box(black, Vector3(0.036, 0.03, s.z), Vector3(side * (s.x / 2 - 0.018), s.y - 0.015, 0))
+		geo.box(black, Vector3(s.x, 0.03, 0.036), Vector3(0, s.y - 0.015, side * (s.z / 2 - 0.018)))
+		for rib: float in [-0.2, 0.0, 0.2]:
+			geo.box(black, Vector3(0.018, s.y - 0.04, 0.02), Vector3(side * (s.x / 2 - 0.008), s.y / 2, rib))
+		# Griff, Rippen und Etikett an der Stirnseite
+		geo.box(hole, Vector3(0.12, 0.03, 0.004), Vector3(0, s.y - 0.055, side * (s.z / 2 - 0.007)))
+		for rib: float in [-0.17, -0.1, 0.1, 0.17]:
+			geo.box(black, Vector3(0.012, s.y - 0.05, 0.014), Vector3(rib, s.y / 2, side * (s.z / 2 - 0.004)))
+		geo.sheet(label, Vector2(0.12, 0.09), Vector3(0.0, 0.08, side * (s.z / 2 - 0.0065)), Vector3(0, 0 if side > 0 else 180, 0))
+		# Luftschlitze: zwei Reihen an den Längsseiten, je zwei Felder neben dem Etikett
+		for y: float in [0.055, 0.098]:
+			for i in 8:
+				var z := (i - 3.5) * 0.066
+				if absf(absf(z) - 0.2) < 0.02:
+					continue
+				geo.sheet(hole, Vector2(0.046, 0.024), Vector3(side * (s.x / 2 - 0.0072), y, z), Vector3(0, side * 90, 0))
+			for x: float in [-0.135, 0.135]:
+				geo.sheet(hole, Vector2(0.046, 0.024), Vector3(x, y, side * (s.z / 2 - 0.0072)), Vector3(0, 0 if side > 0 else 180, 0))
+	if good:
+		_mark(geo, good)
+	if good == &"":
+		pass
+	elif good == &"gurken":
+		for i in 7:
+			var at := Vector3(-0.144 + i * 0.048, 0.18 + 0.012 * (i % 2), (i * 5 % 7 - 3) * 0.005)
+			var turn := (i % 3 - 1) * 3.0
+			geo.cylinder(fruit, 0.026, 0.37, at, Vector3(90, turn, 0), -1.0, 14)
+			for end: float in [-1.0, 1.0]:
+				geo.sphere(fruit, 0.026, at + Vector3(0, 0, end * 0.185).rotated(Vector3.UP, deg_to_rad(turn)), Vector3(1, 1, 1.7), 14)
+	else:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(good)
+		# Einlage unter dem Obst, sonst scheint der helle Kistenboden durch.
+		geo.sheet(Geo.material(Color(0.035, 0.025, 0.04), 0.8), Vector2(s.x - 0.05, s.z - 0.05), Vector3(0, 0.15, 0), Vector3(-90, 0, 0))
+		for x in 4:
+			for z in 6:
+				var at := Vector3(-0.129 + x * 0.086, 0.175 + 0.012 * ((x + z) % 2), -0.215 + z * 0.086)
+				at += Vector3(rng.randf_range(-0.005, 0.005), rng.randf_range(-0.005, 0.005), rng.randf_range(-0.005, 0.005))
+				# Zitronen liegen auf der Seite, alle anderen stehen schief.
+				var lean := Vector3(PI / 2 + rng.randf_range(-0.3, 0.3), rng.randf_range(-0.7, 0.7) + PI * rng.randi_range(0, 1), 0) \
+						if good == &"zitronen" else Vector3(rng.randf_range(-0.6, 0.6), rng.randf() * TAU, rng.randf_range(-0.6, 0.6))
+				var turned := Basis.from_euler(lean)
+				var size := rng.randf_range(0.044, 0.048)
+				geo.append(fruit, _fruit(good), Transform3D(turned.scaled(Vector3.ONE * size), at), turned)
+				if good == &"aepfel":
+					geo.append(stem, _stalk(), Transform3D(turned, at + turned.y * size * 0.78), turned)
+	_meshes[good] = geo.mesh_with_lods()
+	return _meshes[good]
+
+
+## Eine Frucht mit Radius 1, Stiel nach oben. UV: rundum und vom Stiel zur Blüte, wie bei Kugeln.
+static func _fruit(good: StringName) -> Array:
+	const RINGS := 11
+	const AROUND := 16
+	var key := "frucht_" + good
+	if _meshes.has(key):
+		return _meshes[key]
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring in RINGS + 1:
+		# An der Stielmulde liegen die Ringe dichter.
+		var down := pow(ring / float(RINGS), 1.25)
+		for step in AROUND + 1:
+			var round_at := step / float(AROUND)
+			var along := _skin(good, round_at + 0.01, down) - _skin(good, round_at - 0.01, down)
+			var below := _skin(good, round_at, minf(down + 0.01, 1.0)) - _skin(good, round_at, maxf(down - 0.01, 0.0))
+			var out := along.cross(below)
+			tool.set_uv(Vector2(round_at, down))
+			tool.set_normal(out.normalized() if out.length() > 0.0001 else Vector3.UP if ring == 0 else Vector3.DOWN)
+			tool.add_vertex(_skin(good, round_at, down))
+	for ring in RINGS:
+		for step in AROUND:
+			var a := ring * (AROUND + 1) + step
+			var b := a + AROUND + 1
+			for index: int in [a, b, a + 1, a + 1, b, b + 1]:
+				tool.add_index(index)
+	_meshes[key] = tool.commit_to_arrays()
+	return _meshes[key]
+
+
+## Punkt auf der Schale: round_at einmal herum, down vom Stiel (0) bis zur Blüte (1).
+static func _skin(good: StringName, round_at: float, down: float) -> Vector3:
+	var angle := down * PI
+	var wide := sin(angle)
+	var high := cos(angle)
+	if good == &"aepfel":
+		wide *= 1.0 + 0.07 * high
+		high = high * 0.93 - 0.34 * exp(-pow(angle / 0.36, 2)) + 0.16 * exp(-pow((PI - angle) / 0.3, 2))
+	elif good == &"nektarinen":
+		# Die Naht läuft auf einer Seite vom Stiel zur Blüte.
+		wide *= 1.0 - 0.08 * exp(-pow((fposmod(round_at + 0.5, 1.0) - 0.5) / 0.035, 2))
+		high = high * 0.97 - 0.22 * exp(-pow(angle / 0.3, 2))
+	else:
+		wide = 0.94 * pow(wide, 1.15)
+		high = high * 1.12 + 0.2 * (exp(-pow(angle / 0.3, 2)) - exp(-pow((PI - angle) / 0.34, 2)))
+	return Vector3(cos(round_at * TAU) * wide, high, sin(round_at * TAU) * wide)
+
+
+static func _stalk() -> Array:
+	if not _meshes.has("stiel"):
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = 0.0022
+		mesh.bottom_radius = 0.0014
+		mesh.height = 0.022
+		mesh.radial_segments = 5
+		mesh.rings = 0
+		_meshes["stiel"] = mesh.get_mesh_arrays()
+	return _meshes["stiel"]
+
+
+## Nur der Farbstreifen, für Kisten, deren Ware verdeckt ist.
+static func mark_mesh(good: StringName) -> ArrayMesh:
+	var key := "streifen_" + good
+	if not _meshes.has(key):
+		var geo := Geo.new()
+		_mark(geo, good)
+		_meshes[key] = geo.mesh()
+	return _meshes[key]
+
+
+## Farbstreifen rundum: So erkennt man die Ware auch von der Seite und hoch oben im Regal.
+static func _mark(geo: Geo, good: StringName) -> void:
+	var color := Geo.material(CATALOG[good].mark, 0.55)
+	var s := CRATE_SIZE
+	for side: float in [-1.0, 1.0]:
+		geo.sheet(color, Vector2(0.33, 0.04), Vector3(0, 0.148, side * (s.z / 2 + 0.0045)), Vector3(0, 0 if side > 0 else 180, 0))
+		geo.sheet(color, Vector2(0.52, 0.04), Vector3(side * (s.x / 2 + 0.003), 0.148, 0), Vector3(0, side * 90, 0))
+
+
+## Kistenkörper für die Ferne: gleiche Maße und Farben, ein Bruchteil der Dreiecke.
+static func far_crate_mesh() -> ArrayMesh:
+	if not _meshes.has("fern"):
+		var black := _plastic()
+		var s := CRATE_SIZE
+		var geo := Geo.new()
+		for side: float in [-1.0, 1.0]:
+			geo.box(black, Vector3(0.03, s.y, s.z), Vector3(side * (s.x / 2 - 0.015), s.y / 2, 0))
+			geo.box(black, Vector3(s.x, s.y, 0.03), Vector3(0, s.y / 2, side * (s.z / 2 - 0.015)))
+		_meshes["fern"] = geo.mesh_with_lods()
+	return _meshes["fern"]
+
+
+## Nur die Ware einer Kiste, für die Ferne.
+static func far_fruit_mesh(good: StringName) -> ArrayMesh:
+	var key := "fern_" + good
+	if not _meshes.has(key):
+		var fruit := _fruit_material(good)
+		var geo := Geo.new()
+		_mark(geo, good)
+		if good == &"gurken":
+			for i in 7:
+				geo.cylinder(fruit, 0.026, 0.44, Vector3(-0.144 + i * 0.048, 0.186, 0), Vector3(90, 0, 0), -1.0, 4)
+		else:
+			for x in 4:
+				for z in 6:
+					geo.sphere(fruit, 0.046, Vector3(-0.129 + x * 0.086, 0.181, -0.215 + z * 0.086), Vector3.ONE, 5)
+		_meshes[key] = geo.mesh_with_lods()
+	return _meshes[key]
+
+
+## Kistenkunststoff; die Farbe der einzelnen Kiste kommt aus dem MultiMesh dazu.
+static func _plastic() -> StandardMaterial3D:
+	if _black == null:
+		_black = StandardMaterial3D.new()
+		_black.albedo_color = PLASTIC
+		_black.roughness = 0.5
+		_black.vertex_color_use_as_albedo = true
+	return _black
+
+
+static func _fruit_material(good: StringName) -> ShaderMaterial:
+	var result := ShaderMaterial.new()
+	result.shader = load("res://assets/shaders/fruit.gdshader")
+	result.set_shader_parameter("color", CATALOG[good].color)
+	result.set_shader_parameter("ripe", CATALOG[good].ripe)
+	result.set_shader_parameter("spots", load("res://assets/textures/floor_stains.jpg"))
+	if good == &"gurken":
+		result.set_shader_parameter("cell", Vector2(0.048, 2.0))
+		result.set_shader_parameter("origin", Vector2(0.168, 1.0))
+		result.set_shader_parameter("bumps", 1.0)
+	elif good == &"aepfel":
+		result.set_shader_parameter("crown", 0.85)
+		result.set_shader_parameter("streaks", 1.0)
+	elif good == &"nektarinen":
+		result.set_shader_parameter("shine", 0.42)
+		result.set_shader_parameter("blush", 1.0)
+	elif good == &"zitronen":
+		result.set_shader_parameter("pores", 1.0)
+	return result

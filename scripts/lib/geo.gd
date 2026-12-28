@@ -1,0 +1,457 @@
+class_name Geo
+extends RefCounted
+## Baukasten für Modelle aus Code: sammelt Grundkörper nach Material und macht
+## daraus ein einziges Mesh. Quader sind gefast, damit Kanten Licht fangen.
+
+static var _materials := {}
+## Grundkörper als Punktlisten, je Maß einmal berechnet.
+static var _shapes := {}
+
+## Material -> Part
+var _surfaces := {}
+
+
+## Punkte eines Materials. Direkt gesammelt statt über SurfaceTool: Das liest jeden Körper
+## von der Grafikkarte zurück und braucht dafür rund hundertmal so lange.
+class Part:
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+
+
+static func material(color: Color, roughness := 0.6, metallic := 0.0, glow := 0.0) -> StandardMaterial3D:
+	var key := [color, roughness, metallic, glow]
+	if not _materials.has(key):
+		var result := StandardMaterial3D.new()
+		result.albedo_color = color
+		result.roughness = roughness
+		result.metallic = metallic
+		if glow > 0.0:
+			result.emission_enabled = true
+			result.emission = color
+			result.emission_energy_multiplier = glow
+		_materials[key] = result
+	return _materials[key]
+
+
+## Oberfläche aus assets/textures, dreiseitig aufgetragen (braucht keine UVs).
+## scale: Wiederholungen pro Meter. roughness multipliziert die Rauheit der Textur.
+static func textured(texture: String, tint: Color, scale: float, roughness := 1.0, metallic := 0.0,
+		world := false) -> StandardMaterial3D:
+	var key := [texture, tint, scale, roughness, metallic, world]
+	if not _materials.has(key):
+		var path := "res://assets/textures/%s_%s.jpg"
+		var result := StandardMaterial3D.new()
+		result.albedo_color = tint
+		result.albedo_texture = load(path % [texture, "diff"])
+		result.normal_enabled = true
+		result.normal_texture = load(path % [texture, "nor"])
+		result.roughness = roughness
+		result.roughness_texture = load(path % [texture, "arm"])
+		result.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
+		result.metallic = metallic
+		result.uv1_triplanar = true
+		result.uv1_world_triplanar = world
+		result.uv1_scale = Vector3.ONE * scale
+		result.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_materials[key] = result
+	return _materials[key]
+
+
+## Straßenbelag für waagerechte Flächen.
+static func asphalt() -> ShaderMaterial:
+	if not _materials.has("asphalt"):
+		var result := ShaderMaterial.new()
+		result.shader = load("res://assets/shaders/asphalt.gdshader")
+		for part: String in ["diff", "nor", "arm"]:
+			result.set_shader_parameter(part, load("res://assets/textures/asphalt_%s.jpg" % part))
+		result.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+		_materials["asphalt"] = result
+	return _materials["asphalt"]
+
+
+## Weicher dunkler Fleck für den Kontaktschatten unter Dingen, die auf dem Boden stehen.
+static func shade() -> StandardMaterial3D:
+	if not _materials.has("shade"):
+		var fade := Gradient.new()
+		fade.offsets = [0.0, 0.35, 1.0]
+		fade.colors = [Color(1, 1, 1, 0.62), Color(1, 1, 1, 0.5), Color(1, 1, 1, 0)]
+		var spot := GradientTexture2D.new()
+		spot.gradient = fade
+		spot.fill = GradientTexture2D.FILL_RADIAL
+		spot.fill_from = Vector2(0.5, 0.5)
+		spot.fill_to = Vector2(1.0, 0.5)
+		spot.width = 64
+		spot.height = 64
+		var result := StandardMaterial3D.new()
+		result.albedo_color = Color(0.02, 0.025, 0.02)
+		result.albedo_texture = spot
+		result.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		result.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_materials["shade"] = result
+	return _materials["shade"]
+
+
+## Maschinenlack mit Kratzern und Klarlack-Glanz.
+static func paint(color: Color, metallic := 0.0) -> StandardMaterial3D:
+	var result := textured("paint", color, 0.9, 0.75, metallic)
+	result.normal_scale = 0.5
+	result.clearcoat_enabled = true
+	result.clearcoat = 0.45
+	result.clearcoat_roughness = 0.25
+	return result
+
+
+## Bedrucktes Papier: Zeilen, dazu bei Etiketten ein Strichcode.
+static func paper(barcode: bool) -> StandardMaterial3D:
+	var key := ["paper", barcode]
+	if not _materials.has(key):
+		var image := Image.create(128, 128, true, Image.FORMAT_RGB8)
+		image.fill(Color(0.93, 0.93, 0.9))
+		var ink := Color(0.12, 0.12, 0.14)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		if barcode:
+			var x := 10
+			while x < 116:
+				var width := rng.randi_range(1, 4)
+				image.fill_rect(Rect2i(x, 62, width, 48), ink)
+				x += width + rng.randi_range(2, 4)
+			image.fill_rect(Rect2i(10, 12, 70, 14), ink)
+			image.fill_rect(Rect2i(10, 36, 100, 5), ink)
+			image.fill_rect(Rect2i(10, 46, 82, 5), ink)
+		else:
+			image.fill_rect(Rect2i(10, 8, 62, 7), ink)
+			image.fill_rect(Rect2i(8, 22, 112, 12), Color(0.55, 0.68, 0.86))
+			for row in 11:
+				image.fill_rect(Rect2i(8, 40 + row * 8, 112, 1), Color(0.6, 0.6, 0.62))
+				image.fill_rect(Rect2i(12, 43 + row * 8, rng.randi_range(20, 60), 3), ink)
+				image.fill_rect(Rect2i(94, 43 + row * 8, rng.randi_range(8, 20), 3), ink)
+		image.generate_mipmaps()
+		var result := StandardMaterial3D.new()
+		result.albedo_texture = ImageTexture.create_from_image(image)
+		result.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		result.roughness = 0.75
+		_materials[key] = result
+	return _materials[key]
+
+
+## Bedruckte Fläche, zeigt ohne Drehung nach +Z.
+func sheet(mat: Material, size: Vector2, at: Vector3, turn := Vector3.ZERO) -> Geo:
+	if not _shapes.has("sheet"):
+		_shapes["sheet"] = QuadMesh.new().get_mesh_arrays()
+	var basis := _turned(turn)
+	return append(mat, _shapes["sheet"], Transform3D(basis * Basis.from_scale(Vector3(size.x, size.y, 1)), at), basis)
+
+
+func box(mat: Material, size: Vector3, at: Vector3, turn := Vector3.ZERO, bevel := 0.0) -> Geo:
+	var basis := _turned(turn)
+	if bevel > 0.0:
+		return append(mat, _bevelled(size, bevel), Transform3D(basis, at), basis)
+	if not _shapes.has("box"):
+		_shapes["box"] = BoxMesh.new().get_mesh_arrays()
+	return append(mat, _shapes["box"], Transform3D(basis * Basis.from_scale(size), at), basis)
+
+
+func cylinder(mat: Material, radius: float, height: float, at: Vector3, turn := Vector3.ZERO,
+		top := -1.0, segments := 16) -> Geo:
+	var basis := _turned(turn)
+	return append(mat, _cylinder(radius, radius if top < 0.0 else top, height, segments), Transform3D(basis, at), basis)
+
+
+func sphere(mat: Material, radius: float, at: Vector3, stretch := Vector3.ONE, segments := 12) -> Geo:
+	var key := ["sphere", segments]
+	if not _shapes.has(key):
+		var mesh := SphereMesh.new()
+		mesh.radius = 1.0
+		mesh.height = 2.0
+		mesh.radial_segments = segments
+		mesh.rings = maxi(segments / 2, 3)
+		_shapes[key] = mesh.get_mesh_arrays()
+	return append(mat, _shapes[key], Transform3D(Basis.from_scale(stretch * radius), at), Basis.from_scale(Vector3.ONE / stretch))
+
+
+func ring(mat: Material, radius: float, thickness: float, at: Vector3, turn := Vector3.ZERO) -> Geo:
+	var key := ["ring", radius, thickness]
+	if not _shapes.has(key):
+		var mesh := TorusMesh.new()
+		mesh.inner_radius = radius - thickness
+		mesh.outer_radius = radius + thickness
+		mesh.rings = 48 if radius > 0.2 else 28 if radius > 0.05 else 14
+		mesh.ring_segments = 8 if radius > 0.05 else 5
+		_shapes[key] = mesh.get_mesh_arrays()
+	var basis := _turned(turn)
+	return append(mat, _shapes[key], Transform3D(basis, at), basis)
+
+
+## Rohr zwischen zwei Punkten.
+func rod(mat: Material, radius: float, from: Vector3, to: Vector3, segments := 10) -> Geo:
+	var basis := Basis(Quaternion(Vector3.UP, (to - from).normalized()))
+	return append(mat, _cylinder(1.0, 1.0, 1.0, segments),
+			Transform3D(basis * Basis.from_scale(Vector3(radius, from.distance_to(to), radius)), (from + to) / 2.0), basis)
+
+
+## Körper aus einem Seitenprofil (x = Tiefe, y = Höhe), quer über width gezogen.
+## Ecken des Profils werden mit radius gerundet, die Seitenkanten mit edge.
+func hull(mat: Material, profile: PackedVector2Array, width: float, at: Vector3, radius := 0.1, edge := 0.08) -> Geo:
+	const ARC := 5
+	if Geometry2D.is_polygon_clockwise(profile):
+		profile = profile.duplicate()
+		profile.reverse()
+	var points := PackedVector2Array()
+	var normals := PackedVector2Array()
+	var count := profile.size()
+	var area := 0.0
+	for i in count:
+		area += profile[i].cross(profile[(i + 1) % count])
+	for i in count:
+		var corner := profile[i]
+		var before := (profile[(i - 1 + count) % count] - corner)
+		var after := (profile[(i + 1) % count] - corner)
+		var half := absf(before.angle_to(after)) / 2.0
+		var cut := minf(radius / tan(half), minf(before.length(), after.length()) * 0.48)
+		var center := corner + (before.normalized() + after.normalized()).normalized() * (cut / cos(half))
+		var from := (corner + before.normalized() * cut - center)
+		var to := (corner + after.normalized() * cut - center)
+		# In einer Kehle, etwa am Radkasten, zeigt die Fläche zum Mittelpunkt der Rundung.
+		var inward := -1.0 if (-before).cross(after) * area < 0.0 else 1.0
+		for step in ARC + 1:
+			var spoke := from.slerp(to, step / float(ARC))
+			points.append(center + spoke)
+			normals.append(spoke.normalized() * inward)
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Ringe quer zum Profil: Kante, Fläche, Kante. [x, Einzug, Anteil der Seite an der Normalen]
+	var rings := []
+	for step in 4:
+		var angle := PI / 2 * step / 3.0
+		rings.append([-width / 2 + edge * (1.0 - sin(angle)), edge * (1.0 - cos(angle)), angle])
+	rings.reverse()
+	for i in range(3, -1, -1):
+		rings.append([-rings[i][0], rings[i][1], -rings[i][2]])
+	var total := points.size()
+	# rings[0] liegt nach dem Umdrehen ganz außen; Winkel dort 90 Grad = Normale zeigt zur Seite.
+	for ring: Array in rings:
+		for i in total:
+			var spot := points[i] - normals[i] * float(ring[1])
+			var out := cos(float(ring[2]))
+			tool.set_normal(Vector3(-sin(float(ring[2])), normals[i].y * out, normals[i].x * out).normalized())
+			tool.add_vertex(Vector3(ring[0], spot.y, spot.x))
+	for r in rings.size() - 1:
+		for i in total:
+			var next := (i + 1) % total
+			var a := r * total + i
+			var b := r * total + next
+			for index: int in [a, b, a + total, b, b + total, a + total]:
+				tool.add_index(index)
+	var last := (rings.size() - 1) * total
+	var flat := Geometry2D.triangulate_polygon(points)
+	for i in range(0, flat.size(), 3):
+		for index: int in [flat[i], flat[i + 2], flat[i + 1]]:
+			tool.add_index(index)
+		for index: int in [flat[i], flat[i + 1], flat[i + 2]]:
+			tool.add_index(last + index)
+	return append(mat, tool.commit_to_arrays(), Transform3D(Basis.IDENTITY, at), Basis.IDENTITY)
+
+
+## turn in Grad.
+static func _turned(turn: Vector3) -> Basis:
+	return Basis.from_euler(Vector3(deg_to_rad(turn.x), deg_to_rad(turn.y), deg_to_rad(turn.z)))
+
+
+## Hängt einen Körper an. turned dreht die Normalen und enthält im Gegensatz zu where keine Größe.
+func append(mat: Material, arrays: Array, where: Transform3D, turned: Basis) -> Geo:
+	if not _surfaces.has(mat):
+		_surfaces[mat] = Part.new()
+	var part: Part = _surfaces[mat]
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var base := part.points.size()
+	part.points.append_array(where * points)
+	part.normals.append_array(Transform3D(turned, Vector3.ZERO) * (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array))
+	if arrays[Mesh.ARRAY_TEX_UV] != null:
+		part.uvs.append_array(arrays[Mesh.ARRAY_TEX_UV])
+	part.uvs.resize(part.points.size())
+	if arrays[Mesh.ARRAY_COLOR] != null:
+		part.colors.append_array(arrays[Mesh.ARRAY_COLOR])
+	for index: int in arrays[Mesh.ARRAY_INDEX]:
+		part.indices.append(base + index)
+	return self
+
+
+func mesh() -> ArrayMesh:
+	var result := ArrayMesh.new()
+	for mat: Material in _surfaces:
+		var part: Part = _surfaces[mat]
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = part.points
+		arrays[Mesh.ARRAY_NORMAL] = part.normals
+		arrays[Mesh.ARRAY_TEX_UV] = part.uvs
+		if not part.colors.is_empty():
+			arrays[Mesh.ARRAY_COLOR] = part.colors
+		arrays[Mesh.ARRAY_INDEX] = part.indices
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		result.surface_set_material(result.get_surface_count() - 1, mat)
+	return result
+
+
+## Wie mesh(), dazu gröbere Fassungen für die Ferne, zwischen denen die Engine selbst wählt.
+## Kostet rund 1 ms je 1000 Dreiecke: nur für Netze, die einmal gebaut und oft gezeigt werden.
+func mesh_with_lods() -> ArrayMesh:
+	var fine := mesh()
+	var result := ImporterMesh.new()
+	for i in fine.get_surface_count():
+		result.add_surface(Mesh.PRIMITIVE_TRIANGLES, fine.surface_get_arrays(i), [], {}, fine.surface_get_material(i))
+	result.generate_lods(60.0, 25.0, [])
+	return result.get_mesh()
+
+
+## Verbiegt alles bisher Gebaute: warp bildet einen Punkt auf seinen neuen Ort ab. Kanten über longest
+## Meter werden vorher geteilt, sonst blieben große Flächen eben.
+func bend(warp: Callable, longest := 0.7) -> Geo:
+	const STEP := 0.01
+	for mat: Material in _surfaces:
+		var part: Part = _surfaces[mat]
+		if part.colors.is_empty():
+			_split(part, longest)
+		for i in part.points.size():
+			var at := part.points[i]
+			var to: Vector3 = warp.call(at)
+			var bent := Basis(warp.call(at + Vector3(STEP, 0, 0)) - to, warp.call(at + Vector3(0, STEP, 0)) - to, warp.call(at + Vector3(0, 0, STEP)) - to)
+			part.points[i] = to
+			part.normals[i] = (bent.inverse().transposed() * part.normals[i]).normalized()
+	return self
+
+
+## Halbiert Dreiecke an ihrer längsten Kante, bis keine mehr über longest liegt.
+static func _split(part: Part, longest: float) -> void:
+	var middles := {}
+	var open := Array(part.indices)
+	var done := PackedInt32Array()
+	while not open.is_empty():
+		var c: int = open.pop_back()
+		var b: int = open.pop_back()
+		var a: int = open.pop_back()
+		var ab := part.points[a].distance_squared_to(part.points[b])
+		var bc := part.points[b].distance_squared_to(part.points[c])
+		var ca := part.points[c].distance_squared_to(part.points[a])
+		var most := maxf(ab, maxf(bc, ca))
+		if most <= longest * longest:
+			done.append_array([a, b, c])
+			continue
+		# Die längste Kante nach vorn drehen
+		var tri := [a, b, c] if most == ab else [b, c, a] if most == bc else [c, a, b]
+		var key := Vector2i(mini(tri[0], tri[1]), maxi(tri[0], tri[1]))
+		if not middles.has(key):
+			middles[key] = part.points.size()
+			part.points.append((part.points[key.x] + part.points[key.y]) / 2.0)
+			part.normals.append((part.normals[key.x] + part.normals[key.y]).normalized())
+			part.uvs.append((part.uvs[key.x] + part.uvs[key.y]) / 2.0)
+		var middle: int = middles[key]
+		open.append_array([tri[0], middle, tri[2], middle, tri[1], tri[2]])
+	part.indices = done
+
+
+func instance(parent: Node, node_name := "Mesh", with_lods := false) -> MeshInstance3D:
+	var result := MeshInstance3D.new()
+	result.name = node_name
+	result.mesh = mesh_with_lods() if with_lods else mesh()
+	parent.add_child(result)
+	return result
+
+
+static func collider(parent: Node, size: Vector3, at: Vector3, node_name := "Shape") -> CollisionShape3D:
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var result := CollisionShape3D.new()
+	result.name = node_name
+	result.shape = shape
+	result.position = at
+	parent.add_child(result)
+	return result
+
+
+static func sign_text(parent: Node, text: String, at: Vector3, height: float, color := Color(0.08, 0.1, 0.16),
+		turn_y := 0.0) -> Label3D:
+	var label := Label3D.new()
+	label.text = text
+	label.font_size = 96
+	label.pixel_size = height / 96.0
+	label.modulate = color
+	label.outline_size = 0
+	label.double_sided = false
+	label.position = at
+	label.rotation_degrees.y = turn_y
+	parent.add_child(label)
+	return label
+
+
+static func _cylinder(bottom: float, top: float, height: float, segments: int) -> Array:
+	var key := ["cylinder", bottom, top, height, segments]
+	if not _shapes.has(key):
+		var mesh := CylinderMesh.new()
+		mesh.bottom_radius = bottom
+		mesh.top_radius = top
+		mesh.height = height
+		mesh.radial_segments = segments
+		mesh.rings = 1
+		_shapes[key] = mesh.get_mesh_arrays()
+	return _shapes[key]
+
+
+static func _bevelled(size: Vector3, bevel: float) -> Array:
+	var key := [size, bevel]
+	if _shapes.has(key):
+		return _shapes[key]
+	var half := size / 2.0
+	var inner := half - Vector3.ONE * minf(bevel, half[half.min_axis_index()] * 0.9)
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	# Eckpunkt der Fläche "axis" an der Ecke mit den Vorzeichen "corner". Jeder Punkt behält
+	# die Normale seiner Hauptfläche, dadurch wirkt die Fase wie eine weiche Rundung.
+	var point := func(axis: int, corner: Vector3) -> Array:
+		var result := inner * corner
+		result[axis] = half[axis] * corner[axis]
+		return [result, Vector3(float(axis == 0), float(axis == 1), float(axis == 2)) * corner[axis]]
+	var face := func(corners: Array) -> void:
+		var normal: Vector3 = (corners[1][0] - corners[0][0]).cross(corners[2][0] - corners[0][0])
+		if normal.dot(corners[0][0] + corners[1][0] + corners[2][0]) > 0.0:
+			corners.reverse()
+		for i in range(1, corners.size() - 1):
+			for vertex: Array in [corners[0], corners[i], corners[i + 1]]:
+				points.append(vertex[0])
+				normals.append(vertex[1])
+	for axis in 3:
+		var u := (axis + 1) % 3
+		var v := (axis + 2) % 3
+		for side: float in [-1.0, 1.0]:
+			var corners := []
+			for signs: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+				var corner := Vector3.ZERO
+				corner[axis] = side
+				corner[u] = signs.x
+				corner[v] = signs.y
+				corners.append(point.call(axis, corner))
+			face.call(corners)
+			for other: float in [-1.0, 1.0]:
+				var a := Vector3.ZERO
+				a[u] = side
+				a[v] = other
+				a[axis] = -1.0
+				var b := a
+				b[axis] = 1.0
+				face.call([point.call(u, a), point.call(u, b), point.call(v, b), point.call(v, a)])
+	for x: float in [-1.0, 1.0]:
+		for y: float in [-1.0, 1.0]:
+			for z: float in [-1.0, 1.0]:
+				var corner := Vector3(x, y, z)
+				face.call([point.call(0, corner), point.call(1, corner), point.call(2, corner)])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(range(points.size()))
+	_shapes[key] = arrays
+	return arrays

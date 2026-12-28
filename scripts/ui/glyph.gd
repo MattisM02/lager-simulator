@@ -1,0 +1,158 @@
+class_name Glyph
+extends Control
+## Kleine gezeichnete Zeichen: je Ausbau eines, dazu Münze, Stufe, Stern, Ziel, Serie und Schloss.
+## Punkte stehen als x, y im Einheitsquadrat.
+
+var id: StringName:
+	set(value):
+		id = value
+		queue_redraw()
+var color := Ui.ACCENT:
+	set(value):
+		color = value
+		queue_redraw()
+## Zahl im Stufenabzeichen.
+var text := "":
+	set(value):
+		text = value
+		queue_redraw()
+
+var _side := 1.0
+var _origin := Vector2.ZERO
+var _width := 2.0
+
+
+func _init(what: StringName, side := 24.0, tint := Ui.ACCENT) -> void:
+	id = what
+	color = tint
+	custom_minimum_size = Vector2(side, side)
+	size_flags_vertical = SIZE_SHRINK_CENTER
+	mouse_filter = MOUSE_FILTER_IGNORE
+
+
+func _draw() -> void:
+	_side = minf(size.x, size.y)
+	_origin = (size - Vector2(_side, _side)) / 2
+	_width = maxf(_side * 0.075, 1.5)
+	match id:
+		&"muenze":
+			_dot(0.5, 0.5, 0.48, color.darkened(0.35))
+			_dot(0.5, 0.5, 0.4, color)
+			_write("€", 0.6, Ui.INK)
+		&"stufe":
+			var hexagon := []
+			for i in 6:
+				var corner := Vector2(0.5, 0.5) + Vector2.UP.rotated(i * TAU / 6) * 0.5
+				hexagon.append_array([corner.x, corner.y])
+			_fill(hexagon)
+			_write(text, 0.5 if text.length() < 3 else 0.38, Ui.INK)
+		&"ziel":
+			_ring(0.5, 0.5, 0.4)
+			_ring(0.5, 0.5, 0.21)
+			_dot(0.5, 0.5, 0.07, color)
+		&"serie":
+			_fill([0.52, 0.04, 0.7, 0.3, 0.82, 0.56, 0.72, 0.82, 0.5, 0.96, 0.28, 0.82, 0.18, 0.58, 0.3, 0.36, 0.42, 0.5])
+		&"schloss":
+			_ring(0.5, 0.46, 0.17, PI, TAU)
+			_fill([0.26, 0.46, 0.74, 0.46, 0.74, 0.86, 0.26, 0.86])
+		&"tropfen":
+			_fill([0.5, 0.06, 0.66, 0.34, 0.78, 0.56, 0.8, 0.7, 0.72, 0.85, 0.6, 0.93, 0.5, 0.95, 0.4, 0.93, 0.28, 0.85, 0.2, 0.7, 0.22, 0.56, 0.34, 0.34])
+		&"stern":
+			var star := []
+			for i in 10:
+				var corner := Vector2(0.5, 0.52) + Vector2.UP.rotated(i * TAU / 10) * (0.5 if i % 2 == 0 else 0.21)
+				star.append_array([corner.x, corner.y])
+			_fill(star)
+		&"haken":
+			_stroke([0.2, 0.52, 0.42, 0.74, 0.8, 0.28])
+		&"vertraege":
+			_stroke([0.26, 0.1, 0.6, 0.1, 0.76, 0.26, 0.76, 0.9, 0.26, 0.9], true)
+			_stroke([0.36, 0.36, 0.64, 0.36])
+			_stroke([0.36, 0.5, 0.64, 0.5])
+			_stroke([0.36, 0.7, 0.45, 0.79, 0.64, 0.62])
+		&"schuhe":
+			_stroke([0.12, 0.34, 0.34, 0.34, 0.46, 0.52, 0.74, 0.58, 0.88, 0.68, 0.88, 0.8, 0.12, 0.8], true)
+			_stroke([0.12, 0.68, 0.88, 0.68])
+		&"tragen":
+			_ring(0.5, 0.42, 0.19, PI, TAU)
+			_stroke([0.2, 0.42, 0.8, 0.42, 0.8, 0.86, 0.2, 0.86], true)
+			_stroke([0.2, 0.64, 0.8, 0.64])
+		&"auftraege":
+			_dot(0.36, 0.34, 0.13, color)
+			_ring(0.36, 0.86, 0.24, PI, TAU)
+			_dot(0.72, 0.42, 0.1, color)
+			_ring(0.72, 0.86, 0.17, PI, TAU)
+		&"personal":
+			_ring(0.5, 0.4, 0.2, PI, TAU)
+			_stroke([0.22, 0.4, 0.78, 0.4])
+			_ring(0.5, 0.42, 0.13, 0, PI)
+			_ring(0.5, 0.94, 0.3, PI * 1.1, PI * 1.9)
+		&"einkauf":
+			_ring(0.3, 0.3, 0.11)
+			_ring(0.7, 0.7, 0.11)
+			_stroke([0.74, 0.2, 0.26, 0.8])
+		&"antrieb":
+			_fill([0.58, 0.06, 0.24, 0.54, 0.46, 0.54, 0.4, 0.94, 0.76, 0.44, 0.54, 0.44])
+		&"schulung":
+			_stroke([0.5, 0.2, 0.9, 0.4, 0.5, 0.6, 0.1, 0.4], true)
+			_stroke([0.28, 0.52, 0.28, 0.72, 0.5, 0.82, 0.72, 0.72, 0.72, 0.52])
+			_stroke([0.9, 0.4, 0.9, 0.66])
+		&"hydraulik":
+			_stroke([0.26, 0.48, 0.5, 0.24, 0.74, 0.48])
+			_stroke([0.26, 0.72, 0.5, 0.48, 0.74, 0.72])
+			_stroke([0.22, 0.88, 0.78, 0.88])
+		&"tor":
+			_stroke([0.12, 0.88, 0.12, 0.3, 0.5, 0.1, 0.88, 0.3, 0.88, 0.88])
+			_stroke([0.56, 0.32, 0.38, 0.6, 0.62, 0.6, 0.44, 0.88])
+		&"solar":
+			_stroke([0.24, 0.42, 0.94, 0.42, 0.76, 0.88, 0.06, 0.88], true)
+			_stroke([0.15, 0.65, 0.85, 0.65])
+			_stroke([0.59, 0.42, 0.41, 0.88])
+			_dot(0.5, 0.18, 0.1, color)
+		&"fluegel":
+			_stroke([0.1, 0.88, 0.1, 0.12, 0.42, 0.12, 0.42, 0.52, 0.9, 0.52, 0.9, 0.88], true)
+			_stroke([0.26, 0.28, 0.26, 0.7, 0.74, 0.7])
+		&"bahn":
+			_stroke([0.06, 0.66, 0.94, 0.66])
+			_ring(0.2, 0.8, 0.1)
+			_ring(0.5, 0.8, 0.1)
+			_ring(0.8, 0.8, 0.1)
+			_stroke([0.32, 0.6, 0.32, 0.2, 0.7, 0.2, 0.7, 0.6], true)
+			_stroke([0.32, 0.36, 0.7, 0.36])
+		&"einkaeufer":
+			_stroke([0.08, 0.2, 0.24, 0.2, 0.36, 0.64, 0.78, 0.64, 0.88, 0.32, 0.28, 0.32])
+			_dot(0.42, 0.8, 0.065, color)
+			_dot(0.72, 0.8, 0.065, color)
+
+
+func _points(flat: Array) -> PackedVector2Array:
+	var result := PackedVector2Array()
+	for i in range(0, flat.size(), 2):
+		result.append(_origin + Vector2(flat[i], flat[i + 1]) * _side)
+	return result
+
+
+func _stroke(flat: Array, closed := false) -> void:
+	var line := _points(flat)
+	if closed:
+		line.append(line[0])
+	draw_polyline(line, color, _width, true)
+
+
+func _fill(flat: Array) -> void:
+	draw_colored_polygon(_points(flat), color)
+
+
+func _ring(x: float, y: float, radius: float, from := 0.0, to := TAU) -> void:
+	draw_arc(_origin + Vector2(x, y) * _side, radius * _side, from, to, 28, color, _width, true)
+
+
+func _dot(x: float, y: float, radius: float, tint: Color) -> void:
+	draw_circle(_origin + Vector2(x, y) * _side, radius * _side, tint, true, -1.0, true)
+
+
+func _write(what: String, height: float, tint: Color) -> void:
+	var font := Ui.font(Ui.BOLD)
+	var size_px := roundi(_side * height)
+	var middle := _origin + Vector2(0, _side / 2 + (font.get_ascent(size_px) - font.get_descent(size_px)) / 2)
+	draw_string(font, middle, what, HORIZONTAL_ALIGNMENT_CENTER, _side, size_px, tint)

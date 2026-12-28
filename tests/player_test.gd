@@ -1,6 +1,6 @@
 extends TestCase
 ## Prüft den Spieler in der echten Hauptszene mit echten Tastatur-Ereignissen.
-## Halle innen: x -15..15, z -10..10, Tor 5 m breit in der Nordwand (z = -10).
+## Halle innen: x -24..24, z -18..12, Tor 5 m breit in der Nordwand (z = -18).
 
 const RADIUS := 0.35
 
@@ -29,6 +29,25 @@ func test_walks_with_wasd() -> void:
 		check(_player.velocity.length() < 0.01, "Spieler hält nach dem Loslassen nicht an")
 
 
+func test_shift_sprints_until_out_of_breath() -> void:
+	await _start()
+	await _place(Vector3.ZERO)
+	await _hold([KEY_W, KEY_SHIFT], 60)
+	var far := -_player.global_position.z
+	check(far > Player.WALK_SPEED * 1.25, "Rennen schafft nur %.1f m in einer Sekunde" % far)
+	check(_player.breath < 0.95, "Rennen kostet keine Puste")
+	_player.breath = 0.01
+	await _place(Vector3.ZERO)
+	await _hold([KEY_W, KEY_SHIFT], 60)
+	check(not _player.sprinting, "Rennt ohne Puste weiter")
+	far = -_player.global_position.z
+	check(far < Player.WALK_SPEED * 1.12, "Außer Puste und trotzdem %.1f m weit" % far)
+	await physics_frames(330)
+	check(_player.breath == 1.0, "Die Puste kommt nicht zurück: %.2f" % _player.breath)
+	await _hold([KEY_SHIFT], 10)
+	check(_player.breath == 1.0, "Umschalt im Stehen kostet Puste")
+
+
 func test_diagonal_is_not_faster() -> void:
 	await _start()
 	await _place(Vector3.ZERO)
@@ -54,11 +73,13 @@ func test_walls_stop_player() -> void:
 	await _start()
 	# Startpunkt, Blickrichtung (Grad), Achse, erwartete Position an der Wand
 	var cases := [
-		[Vector3(-13, 0, 0), 90.0, "x", -15.0 + RADIUS],
-		[Vector3(13, 0, 0), -90.0, "x", 15.0 - RADIUS],
-		[Vector3(0, 0, 8), 180.0, "z", 10.0 - RADIUS],
-		[Vector3(-8, 0, -8), 0.0, "z", -10.0 + RADIUS],
-		[Vector3(8, 0, -8), 0.0, "z", -10.0 + RADIUS],
+		[Vector3(-22, 0, 0), 90.0, "x", Hall.WEST + RADIUS],
+		[Vector3(22, 0, 0), -90.0, "x", Hall.EAST - RADIUS],
+		[Vector3(0, 0, 10), 180.0, "z", 12.0 - RADIUS],
+		[Vector3(-4, 0, -16), 0.0, "z", Hall.NORTH + RADIUS],
+		# Der Tisch des Leitstands ist 0,86 m tief.
+		[Vector3(-7, 0, -15), 0.0, "z", Hall.NORTH + 0.86 + RADIUS],
+		[Vector3(6, 0, -16), 0.0, "z", Hall.NORTH + RADIUS],
 	]
 	for case: Array in cases:
 		await _place(case[0])
@@ -71,11 +92,11 @@ func test_walls_stop_player() -> void:
 
 func test_gate_can_be_passed_both_ways() -> void:
 	await _start()
-	await _place(Vector3(0, 0, -8))
+	await _place(Vector3(0, 0, -16))
 	await _hold([KEY_W], 90)
-	check(_player.global_position.z < -12.0, "kommt nicht durch das Tor: %s" % _player.global_position)
+	check(_player.global_position.z < -20.0, "kommt nicht durch das Tor: %s" % _player.global_position)
 	await _hold([KEY_S], 120)
-	check(_player.global_position.z > -8.0, "kommt nicht wieder hinein: %s" % _player.global_position)
+	check(_player.global_position.z > -16.0, "kommt nicht wieder hinein: %s" % _player.global_position)
 
 
 func test_jump_lands_again() -> void:

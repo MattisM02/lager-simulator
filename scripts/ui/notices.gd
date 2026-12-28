@@ -1,0 +1,213 @@
+class_name Notices
+extends VBoxContainer
+## Oben in der Bildmitte: Meldungen als Stapel, der sich abarbeitet, und darüber die
+## Feiern für Stufenaufstieg und erreichtes Ziel. Immer nur eine Feier auf einmal.
+
+const WIDTH := 600.0
+const MOST := 3
+const TOAST_TIME := 3.4
+const BANNER_TIME := 4.2
+
+var _toasts: Array[PanelContainer] = []
+var _waiting: Array[String] = []
+## Der Laden ist offen: Feiern warten, statt seine Kopfzeile zu verdecken.
+var hold := false:
+	set(value):
+		if value == hold:
+			return
+		hold = value
+		if _banner:
+			_banner.visible = not hold
+			if hold:
+				_banner_tween.pause()
+			else:
+				_banner_tween.play()
+		elif not hold:
+			_next_banner()
+var _banner: PanelContainer
+var _banner_tween: Tween
+## Feiern, die noch warten: {glyph, number, caption, title, detail, reward}
+var _banners: Array[Dictionary] = []
+
+
+func _init() -> void:
+	add_theme_constant_override("separation", 6)
+	mouse_filter = MOUSE_FILTER_IGNORE
+
+
+func toasts() -> Array[PanelContainer]:
+	return _toasts
+
+
+func banner() -> PanelContainer:
+	return _banner
+
+
+func show_message(text: String) -> void:
+	for toast in _toasts:
+		if (toast.get_meta(&"text") as String) == text:
+			_run(toast)
+			return
+	if _toasts.size() < MOST:
+		_add_toast(text)
+	elif text not in _waiting:
+		_waiting.append(text)
+
+
+func show_level(level: int, progress: Progress) -> void:
+	var fresh: PackedStringArray = []
+	var steps := 1
+	for id: StringName in Progress.UPGRADES:
+		# Mitgebrachtes ist nicht neu, Nachfolger zählen erst, wenn ihr Platz im Laden frei ist.
+		if Progress.UPGRADES[id].level == level and progress.is_unlocked(id) and progress.count(id) == 0:
+			fresh.append(Progress.UPGRADES[id].name)
+	# Mehrere Stufen auf einmal: eine Feier für alle.
+	if not _banners.is_empty() and _banners.front().glyph == &"stufe":
+		var before: Dictionary = _banners.pop_front()
+		fresh = PackedStringArray(before.fresh) + fresh
+		steps += before.steps
+	_queue({
+		"glyph": &"stufe", "number": str(level), "caption": "Aufgestiegen", "title": "Lagerstufe %d" % level,
+		"detail": "Neu im Laden: %s" % ", ".join(fresh) if not fresh.is_empty() else "Jeder Auftrag bringt jetzt mehr ein.",
+		"reward": "+%d %% Erlös" % (steps * 5), "fresh": fresh, "steps": steps,
+	}, true)
+
+
+func show_fitting(fitting: Dictionary) -> void:
+	var next := Fittings.after(fitting.level)
+	_queue({"glyph": &"stern", "number": "", "caption": "Neu in der Halle", "title": fitting.name,
+			"detail": "Die nächste Ausstattung kommt auf Stufe %d." % next.level if not next.is_empty() else "Deine Halle ist komplett.",
+			"reward": ""})
+
+
+func show_goal(goal: Dictionary) -> void:
+	_queue({"glyph": &"haken", "number": "", "caption": "Schritt am neuen Standort geschafft" if goal.has("fresh") else "Aufgabe geschafft" if goal.has("task") else "Ziel erreicht", "title": goal.text,
+			"detail": "", "reward": "+" + Ui.euro(goal.reward)})
+
+
+func show_milestone(id: StringName, tier: int) -> void:
+	_queue({"glyph": &"stern", "number": "", "caption": "Meilenstein · Stufe %d" % tier,
+			"title": "%s: %s" % [Progress.MILESTONES[id].name, Ui.short(Progress.tier_target(id, tier - 1))],
+			"detail": "", "reward": "+%d %% Erlös" % roundi(Progress.TIER_BONUS * 100.0)})
+
+
+func show_arrival(progress: Progress) -> void:
+	_queue({"glyph": &"stern", "number": "", "caption": "Willkommen am neuen Standort", "title": Site.title(progress.site),
+			"detail": "%d %s. Mitgebracht: %s." % [progress.stars, "Stern" if progress.stars == 1 else "Sterne", Progress.luggage_text(progress.stars)]
+			if progress.stars else "",
+			"reward": Site.star_gain(progress.stars) + " Erlös"})
+
+
+func show_rush(order: Order) -> void:
+	_queue({"glyph": &"antrieb", "number": "", "caption": "Eilauftrag", "title": "Auftrag #%d zu WA %d" % [order.number, order.lane + 1],
+			"detail": "Verlade ihn selbst, bevor die Zeit abläuft.", "reward": "×2"})
+
+
+func show_practice(title: String, level: int) -> void:
+	_queue({"glyph": &"stufe", "number": str(level), "caption": "Fahrpraxis", "title": "%s: Stufe %d" % [title, level],
+			"detail": "Was du damit fährst, zahlt ab jetzt dauerhaft mehr.",
+			"reward": "+%d %% Lohn" % roundi(Progress.PRACTICE_BONUS * (level - 1) * 100.0)})
+
+
+func show_good(good: StringName, level: int) -> void:
+	_queue({"glyph": &"stufe", "number": str(level), "caption": "Warenkunde", "title": "%s: Stufe %d" % [Goods.title(good), level],
+			"detail": "Jede Kiste davon zahlt ab jetzt dauerhaft mehr.",
+			"reward": "+%d %% Preis" % roundi(Progress.GOOD_BONUS * (level - 1) * 100.0)})
+
+
+func show_demand(good: StringName) -> void:
+	_queue({"glyph": &"serie", "number": "", "caption": "Gefragt", "title": Goods.title(good),
+			"detail": "Jede Kiste zahlt vierfach. Pack Aufträge damit zuerst.", "reward": Ui.times(Game.DEMAND_FACTOR)})
+
+
+func _add_toast(text: String) -> void:
+	var toast := Ui.panel(self, Ui.glass(9))
+	toast.size_flags_horizontal = SIZE_SHRINK_CENTER
+	toast.mouse_filter = MOUSE_FILTER_IGNORE
+	toast.set_meta(&"text", text)
+	var line := Ui.row(toast, 9)
+	var dot := Panel.new()
+	dot.add_theme_stylebox_override("panel", Ui.box(Ui.ACCENT, 3))
+	dot.custom_minimum_size = Vector2(5, 18)
+	dot.size_flags_vertical = SIZE_SHRINK_CENTER
+	dot.mouse_filter = MOUSE_FILTER_IGNORE
+	line.add_child(dot)
+	var label := Ui.label(line, Ui.BODY)
+	label.text = text
+	# Lange Meldungen brechen um, statt über den Rand zu laufen.
+	if label.get_minimum_size().x > WIDTH - 60.0:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = WIDTH - 60.0
+	_toasts.append(toast)
+	toast.modulate.a = 0.0
+	_run(toast)
+
+
+## Blendet ein, wartet und räumt ab. Kommt dieselbe Meldung noch einmal, beginnt die Zeit von vorn.
+func _run(toast: PanelContainer) -> void:
+	if toast.has_meta(&"tween"):
+		(toast.get_meta(&"tween") as Tween).kill()
+	var tween := toast.create_tween()
+	toast.set_meta(&"tween", tween)
+	tween.tween_property(toast, "modulate:a", 1.0, 0.15)
+	tween.tween_interval(TOAST_TIME)
+	tween.tween_property(toast, "modulate:a", 0.0, 0.3)
+	tween.tween_callback(func() -> void:
+		_toasts.erase(toast)
+		toast.queue_free()
+		if not _waiting.is_empty():
+			_add_toast(_waiting.pop_front()))
+
+
+## first: vor alles, was noch wartet. Das erste Banner kommt erst am Ende des Bildes,
+## damit der Aufstieg vor dem steht, was er mitbringt.
+func _queue(entry: Dictionary, first := false) -> void:
+	if first:
+		_banners.push_front(entry)
+	else:
+		_banners.append(entry)
+	(func() -> void:
+		if _banner == null:
+			_next_banner()).call_deferred()
+
+
+func _next_banner() -> void:
+	_banner = null
+	if _banners.is_empty() or hold:
+		return
+	var entry: Dictionary = _banners.pop_front()
+	_banner = Ui.panel(self, Ui.glass(14, Ui.ACCENT))
+	_banner.size_flags_horizontal = SIZE_SHRINK_CENTER
+	_banner.mouse_filter = MOUSE_FILTER_IGNORE
+	move_child(_banner, 0)
+	var line := Ui.row(_banner, 14)
+	var glyph := Glyph.new(entry.glyph, 60 if entry.glyph == &"stufe" else 34)
+	glyph.text = entry.number
+	line.add_child(glyph)
+	var lines := Ui.column(line, 0)
+	lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	Ui.caption(lines, entry.caption, Ui.ACCENT)
+	var big: bool = entry.glyph == &"stufe"
+	Ui.label(lines, Ui.HEADLINE if big else Ui.TITLE, Ui.TEXT, Ui.BOLD).text = entry.title
+	if entry.detail != "":
+		var detail := Ui.label(lines, Ui.SMALL, Ui.MUTED)
+		detail.text = entry.detail
+		if detail.get_minimum_size().x > 380.0:
+			detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			detail.custom_minimum_size.x = 380.0
+	if entry.reward != "":
+		Ui.label(line, Ui.HEADLINE, Ui.MONEY, Ui.BOLD).text = entry.reward
+	_banner.pivot_offset = _banner.get_combined_minimum_size() / 2
+	var tween := _banner.create_tween()
+	_banner_tween = tween
+	tween.tween_property(_banner, "scale", Vector2.ONE, 0.28).from(Vector2(0.7, 0.7)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(_banner, "modulate:a", 1.0, 0.15).from(0.0)
+	if big:
+		# Das Abzeichen springt nach, sobald das Banner steht.
+		glyph.pivot_offset = Vector2.ONE * 30.0
+		tween.tween_property(glyph, "scale", Vector2.ONE * 1.3, 0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+		tween.tween_property(glyph, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	tween.tween_interval(BANNER_TIME)
+	tween.tween_property(_banner, "modulate:a", 0.0, 0.35)
+	tween.tween_callback(_banner.queue_free)
+	tween.tween_callback(_next_banner)

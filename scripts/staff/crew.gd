@@ -1,0 +1,400 @@
+class_name Crew
+extends Node3D
+## Das Personal: teilt Aufträge zu und zeigt jede Arbeitskraft bei ihrer Arbeit.
+
+## Luft um den Namen auf seiner Karte, in Buchstabenhöhen.
+const CARD_PAD := Vector2(0.9, 0.62)
+const NAMES: Array[String] = ["Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami"]
+## [Weste, Stoff, Helm, Hautton der Hände, Größe, Körper, Kopf], in der Reihenfolge der Namen
+const LOOKS := [
+	[Color(0.72, 0.95, 0.08), Color(0.09, 0.11, 0.17), Color(0.95, 0.95, 0.92), Color(1.0, 1.0, 1.0), 1.0, "f101", "sf004"],
+	[Color(1.0, 0.33, 0.05), Color(0.2, 0.21, 0.23), Color(0.98, 0.75, 0.05), Color(1.0, 1.0, 1.0), 1.03, "m107", "m105"],
+	[Color(1.0, 0.33, 0.05), Color(0.05, 0.2, 0.5), Color(0.1, 0.3, 0.75), Color(1.0, 1.0, 1.0), 1.02, "f101", "f101"],
+	[Color(0.72, 0.95, 0.08), Color(0.16, 0.26, 0.13), Color(0.95, 0.95, 0.92), Color(1.0, 1.0, 1.0), 1.0, "m108", "m108"],
+	[Color(0.72, 0.95, 0.08), Color(0.3, 0.06, 0.07), Color(0.98, 0.75, 0.05), Color(1.0, 1.0, 1.0), 0.98, "f101", "sf003"],
+	[Color(1.0, 0.33, 0.05), Color(0.09, 0.11, 0.17), Color(0.75, 0.06, 0.05), Color(1.0, 0.95, 0.92), 0.99, "m107", "m101"],
+	[Color(1.0, 0.33, 0.05), Color(0.25, 0.2, 0.13), Color(0.1, 0.5, 0.2), Color(1.0, 1.0, 1.0), 1.01, "f101", "f170"],
+	[Color(0.72, 0.95, 0.08), Color(0.05, 0.2, 0.5), Color(0.1, 0.3, 0.75), Color(1.0, 1.0, 1.0), 1.02, "m108", "m102"],
+]
+## Stehtische der Pausenecke an der Westwand neben der Ladestation, je vier Leute.
+const TABLES: Array[Vector3] = [Vector3(-21.0, 0, -6.4), Vector3(-21.0, 0, -4.1)]
+
+## So viele Stufen Schulung bringen einen Rang, den man an Weste und Helm sieht.
+const RANK_STEP := 3
+## So nah muss man stehen, um jemanden anzuspornen.
+const TALK := 2.8
+const RANK_NEWS: Array[String] = ["", "einen Winkel", "zwei Winkel", "drei Winkel", "goldene Winkel"]
+
+var _members: Array[CrewMember] = []
+var _rank := 0
+var _grid := WalkGrid.new()
+var _layout := []
+var _break_tag: Label3D
+## Schild -> die dunkle Karte dahinter.
+var _cards := {}
+## Dateien, die gerade im Hintergrund laden, und die fertigen: Sonst ruckelt es beim Einstellen.
+var _loading: Array[String] = []
+var _loaded: Array[Resource] = []
+
+@onready var _game: Game = get_parent()
+
+
+func _ready() -> void:
+	add_child(_grid)
+	_break_tag = CrewMember.make_tag(self, (TABLES[0] + TABLES[1]) / 2 + Vector3(0, 2.6, 0))
+	_break_tag.hide()
+	for i in LOOKS.size():
+		for file in Avatar.files(outfit(i)):
+			if file not in _loading and ResourceLoader.load_threaded_request(file) == OK:
+				_loading.append(file)
+
+
+func _collect_loaded() -> void:
+	for i in range(_loading.size() - 1, -1, -1):
+		if ResourceLoader.load_threaded_get_status(_loading[i]) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			_loaded.append(ResourceLoader.load_threaded_get(_loading[i]))
+			_loading.remove_at(i)
+
+
+func members() -> Array[CrewMember]:
+	return _members
+
+
+## Wie schnell diese Kraft gerade arbeitet.
+func pace(index: int) -> float:
+	return (_members[index].pace() if index < _members.size() else 1.0) * _game.progress.skill_pace(index)
+
+
+## Auftrag fertig: Das bringt Erfahrung, angespornt doppelt so viel.
+func learn(index: int) -> void:
+	var spurred := index < _members.size() and _members[index].boost > 0.0
+	if _game.progress.train(index, 2 if spurred else 1) and index < _members.size():
+		_game.show_promotion(_members[index], _game.progress.skill_level(index))
+
+
+## Wen man vom Platz des Spielers aus ansprechen kann, sonst null.
+func in_reach(from: Vector3, looking: Vector3, straight := 0.6) -> CrewMember:
+	var best: CrewMember = null
+	var least := TALK
+	for member in _members:
+		var gap := member.global_position - from
+		gap.y = 0.0
+		if member.can_be_cheered() and gap.length() < least and gap.normalized().dot(looking) > straight:
+			best = member
+			least = gap.length()
+	return best
+
+
+## Wer in der Planung unter der Maus ist.
+func under(mouse: Vector2, camera: Camera3D) -> CrewMember:
+	var best: CrewMember = null
+	var least := 44.0
+	for member in _members:
+		member.pointed = false
+		var gap := camera.unproject_position(member.global_position + Vector3.UP).distance_to(mouse)
+		if member.can_be_cheered() and gap < least:
+			best = member
+			least = gap
+	if best:
+		best.pointed = true
+	return best
+
+
+func cheer(member: CrewMember) -> void:
+	member.cheer()
+	_game.show_cheer(member)
+
+
+func _process(delta: float) -> void:
+	_collect_loaded()
+	var wanted := _game.progress.count(&"personal")
+	if wanted == 0:
+		return
+	_watch_layout()
+	while _members.size() < wanted:
+		var fresh := CrewMember.new()
+		fresh.nickname = NAMES[_members.size() % NAMES.size()]
+		fresh.outfit = outfit(_members.size())
+		fresh.scale = Vector3.ONE * LOOKS[_members.size() % LOOKS.size()][4]
+		fresh.position = _break_spot(_members.size())
+		fresh.rest_look = _table_of(_members.size())
+		add_child(fresh)
+		fresh.show_rank(_rank)
+		_members.append(fresh)
+	var rank := rank_of(_game.progress.count(&"schulung"))
+	if rank != _rank:
+		_rank = rank
+		for member in _members:
+			member.show_rank(rank)
+	var seconds := _game.progress.work_time()
+	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, _game.player.rig.global_position.y) * (1.0 - _game.player.rig.aerial())
+	for i in _members.size():
+		var member := _members[i]
+		var order := _order_of(i)
+		var needs := seconds / _game.progress.skill_pace(i)
+		member.level = _game.progress.skill_level(i)
+		if order != member.order and _grid.is_usable():
+			_close(member)
+			if order:
+				_open(member, order, i)
+				member.start(order, _stops(order, i), _grid, needs)
+			else:
+				member.rest(_grid.path(member.position, _break_spot(i)))
+		member.work(delta, needs)
+		member.show_tag(height)
+	_make_room(delta)
+	_show_break(height)
+	_spread_tags(delta)
+
+
+## Wer unterwegs ist, weicht den anderen und der Spielfigur aus.
+func _make_room(delta: float) -> void:
+	var places := _members.map(func(member: CrewMember) -> Vector3: return member.position)
+	for i in _members.size():
+		var member := _members[i]
+		if member.is_resting():
+			continue
+		var others := []
+		for k in _members.size():
+			if k != i:
+				others.append([places[k], _members[k].heading(), i < k])
+		if _game.player.vehicle == null:
+			others.append([to_local(_game.player.global_position), _game.player.rig.yaw, true])
+		member.dodge(others, _grid, delta)
+
+
+## Stellt die leere Palette für einen Auftrag an die Rampe.
+func _open(member: CrewMember, order: Order, index: int) -> void:
+	member.goods.clear()
+	for good: StringName in order.lines:
+		for i in order.lines[good]:
+			member.goods.append(good)
+	member.pallet = Pallet.create()
+	member.pallet.position = bay(order.lane, index)
+	add_child(member.pallet)
+	# Sie gehört dem Personal: nicht greifbar, nicht im Bestand.
+	member.pallet.remove_from_group("pallets")
+	member.pallet.set_carried(true)
+
+
+## Fertig gepackt rollt sie in den Lkw. Hat sich der Auftrag erledigt, verschwindet sie.
+func _close(member: CrewMember) -> void:
+	var pallet := member.pallet
+	member.pallet = null
+	if pallet == null:
+		return
+	if member.order.work < 1.0:
+		pallet.queue_free()
+		return
+	while pallet.crates.size() < member.goods.size():
+		pallet.add_crate(member.goods[pallet.crates.size()])
+	_game.send_off(pallet, member.order.lane)
+
+
+static func rank_of(training: int) -> int:
+	return mini(training / RANK_STEP, RANK_NEWS.size() - 1)
+
+
+## Meldung, wenn die gerade gekaufte Schulung einen neuen Rang bringt.
+static func news(training: int) -> String:
+	if training == 0 or training % RANK_STEP != 0:
+		return ""
+	return "Dein Personal ist besser geschult und trägt jetzt %s." % RANK_NEWS[rank_of(training)]
+
+
+static func outfit(index: int) -> Dictionary:
+	var look: Array = LOOKS[index % LOOKS.size()]
+	return {"vest": look[0], "cloth": look[1], "helmet": look[2], "skin": Vector3(look[3].r, look[3].g, look[3].b),
+		"body": look[5], "head": look[6]}
+
+
+## Packplatz an der Rampe, hinten am Tor beginnend. Vorn bleibt Platz für eigene Paletten.
+static func bay(lane: int, index: int) -> Vector3:
+	var area := Hall.outbound_lane(lane)
+	return Vector3(area.get_center().x + (index % 3 - 1) * 0.95, 0, area.position.y + 0.75 + index / 3 * 1.8)
+
+
+## Ein Regal steht woanders: Die Wege stimmen nicht mehr.
+func find_new_ways() -> void:
+	_layout.clear()
+
+
+## Neue Wege, sobald sich Halle oder Regale ändern.
+func _watch_layout() -> void:
+	var now := [_game.hall.south, get_tree().get_node_count_in_group("racks")]
+	if now != _layout and not _game.hall.is_building:
+		_layout = now
+		_grid.scan(_game.hall.floor_rect())
+
+
+func _order_of(index: int) -> Order:
+	for order in _game.orders:
+		if order.helper == index:
+			return order
+	return null
+
+
+## Immer zwei Kisten auf einmal zur Laderampe. Bei großen Aufträgen sieht man nur einen Teil der
+## Wege, sonst müssten alle rennen.
+func _stops(order: Order, index: int) -> Array:
+	const TRIPS := 3
+	var goods := _members[index].goods
+	var place := bay(order.lane, index)
+	# Nebeneinander statt ineinander, wenn mehrere dasselbe Ziel haben.
+	var aside := Vector3((index % 4 - 1.5) * 0.6, 0, 0)
+	var ramp := place + Vector3(0, 0, 1.0)
+	var result := []
+	var trips := mini(ceili(goods.size() / 2.0), TRIPS)
+	for trip in trips:
+		var good := goods[trip * 2]
+		var sources := _game.sources_of(good)
+		if sources.is_empty():
+			continue
+		var pallet := sources[0].global_position
+		pallet.y = 0.0
+		result.append([_beside(sources[0], aside), pallet, mini(goods.size() - trip * 2, 2), good, trip * 2])
+		result.append([ramp, place, 0, &"", goods.size() if trip == trips - 1 else trip * 2 + 2])
+	if result.is_empty():
+		result.append([ramp, place, 0, &"", goods.size()])
+	return result
+
+
+## Freier Platz vor einer Palette.
+func _beside(pallet: Pallet, aside: Vector3) -> Vector3:
+	var turn := pallet.global_rotation.y
+	for spot: Vector3 in [Vector3(0, 0, 1.2) + aside * 0.7, Vector3(0, 0, -1.2) + aside * 0.7, Vector3(1.0, 0, 0), Vector3(-1.0, 0, 0)]:
+		var at := pallet.global_position + spot.rotated(Vector3.UP, turn)
+		if _grid.is_free(at):
+			return Vector3(at.x, 0, at.z)
+	return Vector3(pallet.global_position.x, 0, pallet.global_position.z)
+
+
+func _break_spot(index: int) -> Vector3:
+	return _table_of(index) + Vector3(0, 0, 0.9).rotated(Vector3.UP, (index % 4 + 0.5) * PI / 2)
+
+
+static func _table_of(index: int) -> Vector3:
+	return TABLES[index / 4 % TABLES.size()]
+
+
+## Ein gemeinsames Schild für alle in der Pause, statt acht übereinander.
+func _show_break(amount: float) -> void:
+	var resting := _members.filter(func(member: CrewMember) -> bool: return member.is_resting()).size()
+	_break_tag.visible = amount > 0.01 and resting > 0
+	_break_tag.transparency = 1.0 - amount
+	_break_tag.text = "Pause: %d" % resting
+
+
+## Größe des Texts in Metern. get_aabb() taugt nicht: Es enthält bei mitdrehenden Schildern die Verschiebung.
+static func tag_size(tag: Label3D) -> Vector2:
+	var font := tag.font if tag.font else ThemeDB.get_project_theme().default_font if ThemeDB.get_project_theme() else ThemeDB.fallback_font
+	return font.get_multiline_string_size(tag.text, HORIZONTAL_ALIGNMENT_CENTER, -1, tag.font_size) * tag.pixel_size
+
+
+## Bildpunkte je Meter an dieser Stelle.
+static func scale_at(at: Vector3, camera: Camera3D) -> float:
+	var depth := -(camera.global_transform.affine_inverse() * at).z
+	return camera.get_viewport().get_visible_rect().size.y / (2.0 * tan(deg_to_rad(camera.fov) / 2.0) * depth)
+
+
+## Wo ein Schild ohne Verschiebung im Bild steht.
+static func tag_rect(tag: Label3D, camera: Camera3D) -> Rect2:
+	var size := tag_size(tag) * scale_at(tag.global_position, camera)
+	return Rect2(camera.unproject_position(tag.global_position) - size / 2, size)
+
+
+## Rückt so weit nach oben, bis nichts mehr im Weg ist.
+static func _free_place(from: Rect2, taken: Array[Rect2]) -> Rect2:
+	var rect := from
+	for round in taken.size():
+		var before := rect.position.y
+		for other in taken:
+			if rect.intersects(other):
+				rect.position.y = other.position.y - rect.size.y - 1.0
+		if rect.position.y == before:
+			break
+	return rect
+
+
+## Schilder, die sich im Bild überdecken, rücken nach oben, bis alle lesbar sind.
+func _spread_tags(delta: float) -> void:
+	var camera := _game.player.rig.camera
+	var tags: Array[Label3D] = [_break_tag]
+	for member in _members:
+		tags.append(member.tag)
+	var shown := []
+	var panels := _game.marks.panels
+	for tag in tags:
+		# Wer selbst unter einer Anzeige steht, braucht dort kein Schild, das halb durchscheint.
+		if tag.visible and _is_covered(tag, camera, panels):
+			tag.hide()
+		if tag.visible and not camera.is_position_behind(tag.global_position):
+			var scale_px := scale_at(tag.global_position, camera)
+			# Auch von ganz oben noch lesbar: nie kleiner als ein Fünfundvierzigstel der Bildhöhe.
+			tag.pixel_size = maxf(0.42, camera.get_viewport().get_visible_rect().size.y / 45.0 / scale_px) / tag.font_size
+			shown.append({"tag": tag, "at": camera.unproject_position(tag.global_position), "size": tag_size(tag) * scale_px,
+					"scale": scale_px})
+	# Wessen Schild schon oben hängt, bleibt oben: Sonst tauschten zwei, die gleichauf gehen, ständig.
+	for item: Dictionary in shown:
+		item.rank = item.at.y - item.tag.offset.y * item.tag.pixel_size * item.scale
+	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank > b.rank)
+	var placed: Array[Rect2] = []
+	var fixed: Array[Rect2] = []
+	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+		if not rack.tag.visible or camera.is_position_behind(rack.tag.global_position):
+			continue
+		# Weiter weg stehende Regale können keinem Schild im Weg sein.
+		if not shown.any(func(item: Dictionary) -> bool: return item.tag.global_position.distance_squared_to(rack.tag.global_position) < 144.0):
+			continue
+		fixed.append(rack.tag_rect(camera))
+	for item: Dictionary in shown:
+		var size: Vector2 = item.size
+		var tag: Label3D = item.tag
+		var letter: float = tag.font_size * tag.pixel_size
+		var room: Vector2 = CARD_PAD * letter * item.scale
+		var home := Rect2(item.at - (size + room) / 2, size + room).grow_individual(2, 1, 2, 1)
+		var aside := PlanMarks.beside(home, camera.get_viewport().get_visible_rect(), panels)
+		home.position.x += aside
+		var rect := _free_place(home, placed + fixed)
+		# Zwischen vielen Regalen fände man das Schild weit oben nicht wieder: dann lieber darüber.
+		if home.position.y - rect.position.y > size.y * 7.0:
+			rect = _free_place(home, placed)
+		if _hits(rect, panels):
+			rect = _free_place(home, placed)
+		if _hits(rect, panels):
+			tag.hide()
+			continue
+		placed.append(rect)
+		var wanted: float = (home.position.y - rect.position.y) / item.scale / item.tag.pixel_size
+		var soft := 1.0 - exp(-12.0 * delta)
+		tag.offset = tag.offset.lerp(Vector2(aside / item.scale / tag.pixel_size, wanted), soft)
+		_fit_card(tag, size / item.scale + CARD_PAD * letter)
+
+
+static func _hits(rect: Rect2, panels: Array[Rect2]) -> bool:
+	return panels.any(func(panel: Rect2) -> bool: return panel.intersects(rect))
+
+
+func _is_covered(tag: Label3D, camera: Camera3D, panels: Array[Rect2]) -> bool:
+	var feet := tag.global_position - Vector3(0, tag.position.y, 0)
+	if camera.is_position_behind(feet):
+		return false
+	var at := camera.unproject_position(feet)
+	return panels.any(func(panel: Rect2) -> bool: return panel.has_point(at))
+
+
+func _fit_card(tag: Label3D, size: Vector2) -> void:
+	if not tag in _cards:
+		tag.outline_size = 10
+		_cards[tag] = PlanMarks.card_behind(tag)
+	var look: ShaderMaterial = _cards[tag]
+	var member := tag.get_parent() as CrewMember
+	var busy := member and member.order
+	look.set_shader_parameter("size", size)
+	look.set_shader_parameter("radius", size.y * 0.2)
+	look.set_shader_parameter("drop", -tag.offset.y * tag.pixel_size)
+	look.set_shader_parameter("side", tag.offset.x * tag.pixel_size)
+	look.set_shader_parameter("amount", 1.0 - tag.transparency)
+	look.set_shader_parameter("tint", Ui.ACCENT if member and (member.boost > 0.0 or member.pointed) else Color(0.35, 0.38, 0.42))
+	look.set_shader_parameter("share", member.order.work if busy else -1.0)
+	look.set_shader_parameter("done", Ui.ACCENT if member and member.boost > 0.0 else Ui.MONEY)

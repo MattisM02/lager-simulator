@@ -1,0 +1,306 @@
+class_name CrewMember
+extends Node3D
+## Eine Arbeitskraft. Wo sie gerade ist, folgt allein aus dem Fortschritt ihres Auftrags:
+## So passt der Weg immer zur Rechnung, auch wenn das Bild stockt.
+
+const BAR_LOOK := preload("res://assets/shaders/work_bar.gdshader")
+## Bis hierhin ist das Namensschild voll zu sehen, ab dort gar nicht mehr (Meter).
+const BADGE_NEAR := 7.0
+const BADGE_FAR := 11.0
+## Ab hier heran bleibt das Schild im Bild gleich groß, statt weiter zu wachsen.
+const BADGE_FULL := 4.0
+const BADGE_SIZE := 0.13
+const STROLL := 1.4
+## So viel Abstand halten zwei Leute, Mitte zu Mitte.
+const ROOM := 0.85
+## Schnellster Seitschritt in m/s.
+const SIDESTEP := 1.6
+
+## Angespornt arbeitet man so lange mit doppeltem Tempo; danach braucht es eine Weile, bis es wieder zieht.
+const BOOST := 25.0
+const BOOST_REST := 35.0
+const BOOST_PACE := 2.0
+const GOLD := Color(1.0, 0.8, 0.25)
+
+var order: Order
+var nickname := ""
+## Steigt mit jedem Auftrag, siehe Progress.train.
+var level := 1
+var outfit := {}
+## Die Palette, die gerade an der Rampe gepackt wird, und was am Ende darauf stehen soll.
+var pallet: Pallet
+var goods: Array[StringName] = []
+
+## Abschnitte des Wegs: [Ende als Anteil am Auftrag, von, nach, Kisten in der Hand, Ware, Blickpunkt,
+## Kisten auf der Palette]
+var _legs := []
+var _shown := 0.0
+var _home := PackedVector3Array()
+var _turn := 0.0
+## So weit weicht sie anderen gerade aus, schon in position enthalten.
+var _aside := Vector3.ZERO
+var _avatar := Avatar.new()
+var _hands: Array[MeshInstance3D] = []
+## Wohin man in der Pause schaut.
+var rest_look := Vector3.INF
+var tag: Label3D
+## Zu Fuß: kleines Namensschild mit Balken, nur in der Nähe und nicht durch Regale hindurch.
+var badge: Label3D
+var _bar := MeshInstance3D.new()
+static var _bar_material: ShaderMaterial
+## Restzeit des Ansporns und bis zum nächsten.
+var boost := 0.0
+var _boost_rest := 0.0
+## Über dem Kopf: angespornt, oder in der Planung unter der Maus.
+var _spur: Label3D
+var pointed := false
+
+
+func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_avatar.outfit = outfit
+	add_child(_avatar)
+	for i in 2:
+		var crate := MeshInstance3D.new()
+		crate.position = Vector3(0, 0.95 + i * Goods.CRATE_SIZE.y, -0.52)
+		crate.rotation.y = PI / 2
+		crate.visible = false
+		add_child(crate)
+		_hands.append(crate)
+	tag = make_tag(self, Vector3(0, 2.35, 0))
+	_spur = make_tag(self, Vector3(0, 2.12, 0))
+	badge = make_tag(self, Vector3(0, 2.14, 0))
+	badge.pixel_size = BADGE_SIZE / badge.font_size
+	badge.outline_size = 22
+	badge.no_depth_test = false
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.6, 0.06)
+	if _bar_material == null:
+		_bar_material = ShaderMaterial.new()
+		_bar_material.shader = BAR_LOOK
+	quad.material = _bar_material
+	_bar.mesh = quad
+	_bar.position.y = 2.01
+	_bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_bar)
+	_spur.pixel_size *= 0.42
+	_spur.modulate = GOLD
+	_spur.no_depth_test = false
+	_spur.hide()
+
+
+## stops: [[Ort, Blickpunkt, Kisten danach in der Hand, Ware, Kisten danach auf der Palette], …]
+func start(task: Order, stops: Array, grid: WalkGrid, seconds: float) -> void:
+	order = task
+	_aside = Vector3.ZERO
+	_shown = task.work
+	_home.clear()
+	var trips := []
+	var length := 0.0
+	var at := position
+	for stop: Array in stops:
+		var way := grid.path(at, stop[0])
+		for i in way.size() - 1:
+			length += way[i].distance_to(way[i + 1])
+		trips.append(way)
+		at = way[-1]
+	# Gehen in natürlichem Tempo, den Rest der Zeit wird gepackt. Reicht sie nicht, geht es schneller.
+	var walking := minf(length / 1.6 / seconds, 0.8) if length > 0.0 else 0.0
+	var packing := (1.0 - walking) / trips.size()
+	_legs.clear()
+	var share := 0.0
+	var held := 0
+	var packed := 0
+	var good := &""
+	for i in trips.size():
+		var way: PackedVector3Array = trips[i]
+		for k in way.size() - 1:
+			share += way[k].distance_to(way[k + 1]) / maxf(length, 0.01) * walking
+			_legs.append([share, way[k], way[k + 1], held, good, null, packed])
+		# Erst hinstellen, in der Mitte der Zeit greifen oder ablegen, dann weiter.
+		_legs.append([share + packing * 0.5, way[-1], way[-1], held, good, stops[i][1], packed])
+		share += packing
+		held = stops[i][2]
+		good = stops[i][3]
+		packed = stops[i][4]
+		_legs.append([share, way[-1], way[-1], held, good, stops[i][1], packed])
+
+
+## Blickrichtung um die Hochachse.
+func heading() -> float:
+	return _turn
+
+
+func rest(way: PackedVector3Array) -> void:
+	order = null
+	_aside = Vector3.ZERO
+	_legs.clear()
+	_home = way
+
+
+func show_rank(rank: int) -> void:
+	tag.modulate = Color(1.0, 0.8, 0.3) if rank >= Crew.RANK_NEWS.size() - 1 else Color.WHITE
+	_avatar.show_rank(rank)
+
+
+func is_resting() -> bool:
+	return order == null and _home.size() <= 1
+
+
+## Der Platz auf dem Weg, ohne Ausweichen.
+func track() -> Vector3:
+	return position - _aside
+
+
+## Tritt zur Seite, statt durch andere hindurchzugehen: Wer zu nah ist, schiebt weg, danach geht es
+## zurück auf den Weg. others: [Ort, Blickrichtung, eigene Nummer kleiner?]
+func dodge(others: Array, grid: WalkGrid, delta: float) -> void:
+	var at := track()
+	var right := Vector3.RIGHT.rotated(Vector3.UP, _turn)
+	var ahead := Vector3.FORWARD.rotated(Vector3.UP, _turn)
+	var push := Vector3.ZERO
+	for other: Array in others:
+		var gap: Vector3 = position - other[0]
+		gap.y = 0.0
+		var oncoming := cos(angle_difference(_turn, other[1])) < -0.3
+		var lateral := gap.dot(right)
+		if oncoming:
+			# Entgegenkommende sieht man früh, und beide gehen rechts vorbei.
+			var close := ROOM - Vector2(lateral, gap.dot(ahead) * 0.35).length()
+			if close > 0.0:
+				push += right * close * (1.0 if lateral > -0.25 else -1.0)
+		elif gap.length() < ROOM:
+			var away := gap.normalized() if gap.length() > 0.05 else right * (1.0 if other[2] else -1.0)
+			push += away * (ROOM - gap.length())
+	var goal := (_aside + push * minf(10.0 * delta, 0.5)).limit_length(ROOM) * exp(-1.5 * delta)
+	# In Regale und Wände weicht niemand aus.
+	if grid.is_free(at) and not grid.is_free(at + goal):
+		goal = Vector3.ZERO
+	_aside = _aside.move_toward(goal, SIDESTEP * delta)
+	position = at + _aside
+
+
+func can_be_cheered() -> bool:
+	return order != null and order.work < 0.97 and boost <= 0.0 and _boost_rest <= 0.0
+
+
+## Aufgestiegen: Arme hoch.
+func celebrate() -> void:
+	_avatar.cheer()
+
+
+func cheer() -> void:
+	boost = BOOST
+	_boost_rest = BOOST + BOOST_REST
+
+
+## Name, ab Stufe 2 mit Stufe.
+func title() -> String:
+	return "%s · Stufe %d" % [nickname, level] if level > 1 else nickname
+
+
+func pace() -> float:
+	return BOOST_PACE if boost > 0.0 else 1.0
+
+
+func work(delta: float, seconds: float) -> void:
+	seconds /= pace()
+	boost = maxf(boost - delta, 0.0)
+	_boost_rest = maxf(_boost_rest - delta, 0.0)
+	position = track()
+	var before := position
+	var held := 0
+	var good := &""
+	var target: Variant = null
+	if order:
+		_shown += delta / seconds
+		if absf(_shown - order.work) > 0.03:
+			_shown = lerpf(_shown, order.work, 1.0 - exp(-4.0 * delta))
+		var from := 0.0
+		for leg: Array in _legs:
+			if _shown <= leg[0] or leg == _legs[-1]:
+				var part := clampf((_shown - from) / maxf(leg[0] - from, 0.0001), 0.0, 1.0)
+				position = (leg[1] as Vector3).lerp(leg[2], part)
+				held = leg[3]
+				good = leg[4]
+				target = leg[5]
+				while pallet and pallet.crates.size() < leg[6]:
+					pallet.add_crate(goods[pallet.crates.size()])
+				break
+			from = leg[0]
+	elif _home.size() > 1:
+		position = position.move_toward(_home[1], STROLL * delta)
+		if position.is_equal_approx(_home[1]):
+			_home.remove_at(0)
+	var step := position - before
+	# Der Seitschritt gehört wieder dazu, siehe track().
+	position += _aside
+	var speed := step.length() / maxf(delta, 0.001)
+	if speed > 0.2:
+		_turn = atan2(-step.x, -step.z)
+	elif is_resting() and rest_look.is_finite():
+		_turn = atan2(position.x - rest_look.x, position.z - rest_look.z)
+	elif target != null:
+		_turn = atan2(position.x - target.x, position.z - target.z)
+	rotation.y = lerp_angle(rotation.y, _turn, 1.0 - exp(-9.0 * delta))
+	for i in _hands.size():
+		_hands[i].visible = i < held
+		if i < held:
+			_hands[i].mesh = Goods.crate_mesh(good)
+	_avatar.has_break = is_resting()
+	_avatar.update(null, minf(speed, 5.0), held > 0, 0.0, false)
+
+
+static func make_tag(parent: Node, at: Vector3) -> Label3D:
+	var label := Geo.sign_text(parent, "", at, 0.42, Color.WHITE)
+	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	label.no_depth_test = true
+	label.outline_size = 30
+	label.outline_modulate = Color(0.01, 0.05, 0.03)
+	label.render_priority = 4
+	label.outline_render_priority = 3
+	return label
+
+
+## Wer hier woran packt und wie weit er ist.
+func _show_badge(from_above: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	var near := smoothstep(BADGE_FAR, BADGE_NEAR, camera.global_position.distance_to(global_position)) if camera and order else 0.0
+	near *= 1.0 - smoothstep(0.0, 0.5, from_above)
+	if camera:
+		_size_badge(camera.global_position.distance_to(to_global(Vector3(0, 2.0, 0))))
+	_bar.visible = near > 0.01
+	# Angespornt steht dort schon die Restzeit.
+	badge.visible = _bar.visible and boost <= 0.0
+	if not _bar.visible:
+		return
+	badge.transparency = 1.0 - near
+	badge.text = "%s  #%d" % [nickname, order.number]
+	_bar.set_instance_shader_parameter("share", order.work)
+	_bar.set_instance_shader_parameter("strength", near)
+	_bar.set_instance_shader_parameter("tint", Ui.ACCENT if boost > 0.0 else Ui.MONEY)
+
+
+func _size_badge(distance: float) -> void:
+	var zoom := clampf(distance / BADGE_FULL, 0.15, 1.0)
+	badge.pixel_size = BADGE_SIZE * zoom / badge.font_size
+	_spur.pixel_size = 0.42 * 0.42 * zoom / _spur.font_size
+	_bar.position.y = 1.98 + 0.03 * zoom
+	badge.position.y = _bar.position.y + BADGE_SIZE * zoom
+	_spur.position.y = _bar.position.y + 0.11 * zoom
+	_bar.set_instance_shader_parameter("zoom", zoom)
+
+
+## Name und Tätigkeit, nur von oben zu sehen: 0 = aus.
+func show_tag(amount: float) -> void:
+	tag.visible = amount > 0.01 and not is_resting()
+	if tag.visible:
+		tag.transparency = 1.0 - amount
+		tag.text = "%s %d %%" % [nickname, roundi(order.work * 100.0)] if order else "%s: Pause" % nickname
+		if boost > 0.0:
+			tag.text += "  ×2"
+		elif pointed and can_be_cheered():
+			tag.text = "%s anspornen" % title()
+	_show_badge(amount)
+	_spur.visible = boost > 0.0 and amount < 0.5
+	_spur.text = "×2  %d s" % ceili(boost)

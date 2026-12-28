@@ -3,27 +3,82 @@
 Ein 3D-Spiel mit **Lagerbau** und **First-Person-Modus**, gebaut mit **Godot 4.8** (GDScript).
 
 ## Vision
-- Baue und erweitere ein Lager/Warehouse: Regale, Lagerflächen, Förderwege, Tore, Verladung.
-- **First-Person-Modus**: das eigene Lager zu Fuß begehen.
-- Low-Poly-3D-Stil, klar und lesbar.
+Simulator eines Zentrallagers: Ware kommt rein, wird gepackt und geht wieder raus. Man baut das
+Lager nach und nach aus und erledigt die Aufträge selbst - kommissionieren, Stapler, BT und
+Fahrrad fahren. Das Besondere: ein nahtloser Übergang von der Planung aus der Vogelperspektive
+in die dritte Person und die Ich-Perspektive.
 
 ## Stand
-M1: Leere Lagerhalle, in der man in der Ich-Perspektive herumläuft. Bau-System folgt.
+Spielbarer Prototyp mit einem kompletten Ablauf:
+1. Leere Palette mit dem BT vom Stapel „Leerpaletten" holen (rückwärts einfahren, R).
+2. Absteigen, Kisten laut Auftrag aus den Regalen auf die Palette packen (E).
+3. In der Bahn des Auftrags (WA 1 oder WA 2) absetzen (F) - es gibt Geld.
+4. In der Planung (Tab) Ware nachbestellen, Regale und Fahrzeuge kaufen, die Halle erweitern.
+5. Lieferungen aus dem Wareneingang mit dem Stapler ins Regal stellen (1/2/3 fährt die Ebene an).
+
+Rundherum:
+- Ausbauten im Laden (U), Lagerstufen, Ziele, Meilensteine und endlose Aufgaben
+- Ladeanzeige über jedem Ausgangstor: je Palette im Lkw ein Feld. Ist er voll, gibt es 10 % Prämie auf den Lohn der Ladung
+- Pickzettel am Klemmbrett des BT: hakt gepackte Ware ab, zeigt Falsches in Rot, dazu Tor und Lohn
+- Bildschirme an den Fahrzeugen: Packfortschritt am BT, Ladung am Großen BT, Gabelhöhe mit Regalebenen am Stapler
+- Fahrrad aus der Ich-Ansicht: Lenker und Hände im Bild, am Lenker ein Wegweiser mit Pfeil und Entfernung
+- Personal: weicht einander und dir aus und trinkt in der Pause Kaffee
+- Ware suchen: Zeigt man in der Planung auf eine Ware, leuchten die Regale auf, in denen sie liegt, mit Stückzahl; volle Regale sind orange
+- Aufstieg in die nächste Lagerstufe: Konfettikanonen, eine goldene Welle durch die Halle, die Belegschaft jubelt, und das Banner nennt den neuen Bonus
+- Kaufberater im Laden: Jede Karte sagt, nach welcher Zeit sich der Ausbau geschätzt lohnt; der beste Kauf ist grün markiert und schon angewählt
+- Großer BT: fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware
+- Abrechnung am Tor: Beim eigenhändigen Verladen zählen Lohn, Serie und Eilauftrag sichtbar zur Summe hoch
+- Einlager-Tour: Die nächste Palette innerhalb von 35 Sekunden bringt das 1,5-Fache, jede weitere das Doppelte
+- Schilder in der Planung: Über jedem Ausgang steht, wie viele Aufträge dort warten und was sie bringen
+- Rücklicht, Bremslicht und weißes Licht beim Zurücksetzen an allen Fahrzeugen, nachts kräftige Scheinwerfer
+- Blauer Warnpunkt: Er eilt dem fahrenden Stapler auf dem Boden voraus, vorwärts wie rückwärts
+- Rückfahrhilfe: Eine leuchtende Spur am Boden zeigt beim Zurücksetzen den Weg und wird rot, wo man anstößt; der Bildschirm nennt den Platz hinter dem Heck
+- Regenschauer ziehen durch: nasser Hof mit Tropfenringen, graues Licht, danach trocknet es ab; solange es schüttet, zahlt jeder Auftrag 25 % mehr, und Räder und Sohlen tragen das Wasser in die Halle
+- Die Zielkarte führt in vier Schritten durch den ersten Auftrag
+- Personal lässt sich anspornen: hingehen und E, oder in der Planung anklicken; es arbeitet dann 25 s doppelt so schnell
+- Ab und zu liegen verlorene Päckchen in der Halle: einsammeln bringt Finderlohn, mit dem Fahrrad doppelt; jede dritte Runde liegt auf dem Hof
+- Tafeln über den Toren sagen, wie viele Paletten bis zur Prämie für den vollen Lkw fehlen und wann er unterwegs ist
+- Bestellte Ware zeigt am Boden ihren Platz und zählt herunter, bis der Lkw sie bringt
+- Beim Bauen steht an der Vorschau, warum etwas nicht passt; Flächen, die frei bleiben müssen, sind schraffiert
+- Ein Rahmen zeigt beim Packen die Kiste, um die es geht: grün, wenn der Auftrag sie braucht, rot, wenn nicht
+- Ruhiges Bild beim Laufen und Fahren (Ich-Ansicht und dritte Person): Stufe, Ziel und Laden blenden aus und kommen wieder, sobald sich dort etwas tut (F1 holt sie zurück)
+- Luftbild: Hallendach mit Dachbahnen, Lichtkuppeln, Lüftungsgeräten und Laufsteg; Solarmodule lassen dafür Platz; Schatten bis zum Horizont, Äcker mit Furchen, Saatreihen und Fahrgassen
+- Personal, das Aufträge allein packt, und Verdienst auch in Abwesenheit (bis zu 8 Stunden, mit halber Kraft)
+- Umzug an fünf Standorte mit eigener Kulisse; Sterne erhöhen den Erlös dauerhaft; je mehr man hat, desto mehr Umsatz braucht der nächste
+- Spielstand speichert sich selbst, Lkw- und Straßenverkehr, Gamepad
 
 ## Steuerung
-WASD gehen, Maus umsehen, Leertaste springen, Esc Maus freigeben, Linksklick Maus wieder fangen.
+| | |
+|---|---|
+| WASD, Maus | gehen / fahren, umsehen |
+| Mausrad | stufenlos von Ich-Perspektive bis Vogelperspektive |
+| V / Tab | Ich ↔ dritte Person / Planung von oben |
+| E | einsteigen, absteigen, Kiste nehmen, Kiste abstellen |
+| R / F | Gabel heben (aufnehmen) / senken (absetzen) |
+| 1 2 3 | Stapler: Gabel auf Regalebene |
+| Leertaste | springen, im Fahrzeug bremsen |
+| U | Laden mit Ausbauten, Meilensteinen und Umzug |
+| Strg+Z | in der Planung: letzten Kauf oder Abriss zurücknehmen |
+| F1 | Tastenhilfe zeigen oder einklappen; sie klappt von selbst ein, wenn man eine Weile unterwegs war |
+| H / M | Wegweiser / Ton an und aus |
+| F3 | Grafik: Hoch, Mittel, Niedrig |
+| Esc | Maus freigeben |
 
 ## Entwicklung
 - Engine: Godot 4.8 (`forward_plus`).
 - Einmalig nach dem Klonen importieren: `godot --headless --path . --import`
 - Tests: `godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tests/run_tests.gd`
 - Screenshots: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/screenshot.gd -- entwuerfe/<ordner>`
+- Einzelne Tests: hinten `-- <Teil des Namens>` anhängen
+- Spielszenen fotografieren: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/tour.gd -- entwuerfe/<ordner>`
+- Fotos der Standorte für Umzug und Startbild: `godot --path . --audio-driver Dummy --screen 1 --resolution 1280x720 -s res://tools/postcards.gd -- assets/sites`
 - Haupt-Branch: `main` (PR + Squash-Merge, grüne CI „tests").
 
 Ein neuer Test ist eine Methode `test_*` in `tests/<name>_test.gd` (`extends TestCase`).
 Engine-Fehler und Warnungen machen einen Test ebenfalls rot.
 
 ## Ordner
+- `assets/textures/HERKUNFT.md` nennt Quelle und Lizenz der Texturen
 - `scenes/` Szenen, `scripts/` Spiel-Code, `assets/` Modelle, Texturen, Töne
 - `tests/` Test-Runner und Tests, `tools/` Entwickler-Werkzeuge
 - `entwuerfe/` Screenshots und Entwürfe (wird von Godot nicht importiert)

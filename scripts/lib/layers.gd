@@ -1,0 +1,20 @@
+class_name Layers
+## Kollisionsebenen (Bitmasken).
+
+const WORLD := 1
+const PLAYER := 2
+const VEHICLE := 4
+const GOODS := 8
+const SOLID := WORLD | VEHICLE | GOODS
+
+## Sichtebenen: Die Abendsonne lässt INDOOR aus, das Grundlicht wirft von SUN_SHIELD
+## und TREES keinen Schatten.
+const SUN_SHIELD := 4
+const INDOOR := 16
+const TREES := 32
+## Hof, Straßen und Fassade. Die Kamera lässt OUTSIDE weg, wenn sie in der Halle steht und
+## kein Tor im Bild ist. Schatten und Spiegelungen bleiben davon unberührt.
+const OUTDOOR := 64
+## Schwebende Beträge.
+const FLOATING := 128
+const OUTSIDE := OUTDOOR | TREES
