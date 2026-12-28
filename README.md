@@ -26,6 +26,9 @@ Rundherum:
 - Ware suchen: Zeigt man in der Planung auf eine Ware, leuchten die Regale auf, in denen sie liegt, mit Stückzahl; volle Regale sind orange
 - Aufstieg in die nächste Lagerstufe: Konfettikanonen, eine goldene Welle durch die Halle, die Belegschaft jubelt, und das Banner nennt den neuen Bonus
 - Kaufberater im Laden: Jede Karte sagt, nach welcher Zeit sich der Ausbau geschätzt lohnt; der beste Kauf ist grün markiert und schon angewählt
+- Der Laden zeigt je Spalte, was frei ist, und die nächste gesperrte Karte; der Rest kommt mit der Lagerstufe
+- Die Planung beginnt mit Regal, BT und Ware; nach dem ersten Auftrag kommen die übrigen Kacheln dazu
+- Zielhilfe am Stapler: Pfeile an der Gabel zeigen, wohin die Last muss; ein Haken heißt Punktlandung
 - Großer BT: fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware
 - Abrechnung am Tor: Beim eigenhändigen Verladen zählen Lohn, Serie und Eilauftrag sichtbar zur Summe hoch
 - Einlager-Tour: Die nächste Palette innerhalb von 35 Sekunden bringt das 1,5-Fache, jede weitere das Doppelte
@@ -34,7 +37,7 @@ Rundherum:
 - Blauer Warnpunkt: Er eilt dem fahrenden Stapler auf dem Boden voraus, vorwärts wie rückwärts
 - Rückfahrhilfe: Eine leuchtende Spur am Boden zeigt beim Zurücksetzen den Weg und wird rot, wo man anstößt; der Bildschirm nennt den Platz hinter dem Heck
 - Regenschauer ziehen durch: nasser Hof mit Tropfenringen, graues Licht, danach trocknet es ab; solange es schüttet, zahlt jeder Auftrag 25 % mehr, und Räder und Sohlen tragen das Wasser in die Halle
-- Die Zielkarte führt in vier Schritten durch den ersten Auftrag
+- Vier Zeichen führen durch den ersten Auftrag: BT, Palette, Kiste, Lkw. Der Wegweiser zeigt dieselben Zeichen, dazu Bild und Zahl der Ware, und die Taste, wenn sie dran ist
 - Personal lässt sich anspornen: hingehen und E, oder in der Planung anklicken; es arbeitet dann 25 s doppelt so schnell
 - Ab und zu liegen verlorene Päckchen in der Halle: einsammeln bringt Finderlohn, mit dem Fahrrad doppelt; jede dritte Runde liegt auf dem Hof
 - Tafeln über den Toren sagen, wie viele Paletten bis zur Prämie für den vollen Lkw fehlen und wann er unterwegs ist
@@ -60,7 +63,7 @@ Rundherum:
 | Leertaste | springen, im Fahrzeug bremsen |
 | U | Laden mit Ausbauten, Meilensteinen und Umzug |
 | Strg+Z | in der Planung: letzten Kauf oder Abriss zurücknehmen |
-| F1 | Alle Tasten zeigen oder einklappen; sonst stehen nur die da, die man gerade braucht |
+| F1 | Alle Tasten zeigen oder einklappen, dazu die Hinweise in ganzen Sätzen; sonst stehen nur die da, die man gerade braucht |
 | H / M | Wegweiser / Ton an und aus |
 | F3 | Grafik: Hoch, Mittel, Niedrig |
 | Esc | Pause mit Einstellungen: Ton, Maus, Sichtfeld, Grafik, Vollbild (Gamepad: B). In der Planung legt es zuerst das Werkzeug weg |
@@ -72,6 +75,8 @@ Rundherum:
 - Tests: `godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tests/run_tests.gd`
 - Windows-Fassung (braucht die Exportvorlagen von Godot 4.8): Ordner `builds/windows` anlegen, dann `godot --headless --path . --export-release Windows`
 - Screenshots: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/screenshot.gd -- entwuerfe/<ordner>`
+- Der erste Auftrag in Bildern: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/first_steps.gd -- <ordner>`
+- Seltene Anzeigen in Bildern (Wegweiser, Stapler, Planung, Laden): dasselbe mit `res://tools/ui_scenes.gd`, kleines Fenster mit `--resolution 960x540`
 - Einzelne Tests: hinten `-- <Teil des Namens>` anhängen
 - Spielszenen fotografieren: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/tour.gd -- entwuerfe/<ordner>`
 - Grafik vergleichen: `godot --path . --audio-driver Dummy --screen 1 --resolution 1920x1080 -s res://tools/gallery.gd -- entwuerfe/<ordner>` zeigt ein volles Lager aus festen Blickwinkeln und misst je Bild Draw Calls, Dreiecke und Grafikzeit (`stufe=0..2`, `standort=0..4`, `regen=1`, `nur=halle,hof`)

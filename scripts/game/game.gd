@@ -1357,7 +1357,7 @@ func _orders_at(lane: int) -> Array[Order]:
 func drop_hint(vehicle: Vehicle) -> String:
 	var loads := vehicle.loads()
 	var many := loads.size() > 1
-	var what := "Alle %d Paletten absetzen" % loads.size() if many else "Absetzen   ·   %s" % vehicle.load_pallet.describe()
+	var what := "Alle %d Paletten absetzen" % loads.size() if many else Player.DROP
 	var done: Array[Order] = []
 	for pallet: Pallet in loads:
 		var lane := lane_at(pallet.global_position)
@@ -1375,7 +1375,7 @@ func drop_hint(vehicle: Vehicle) -> String:
 	# Bei mehreren steigt der Lohn mit der Serie von Palette zu Palette, also ohne Betrag.
 	if many:
 		return "%s   ·   %d davon verladen" % [what, done.size()]
-	return "Verladen   ·   Auftrag #%d   ·   +%s" % [done[0].number, Ui.euro(reward_for(done[0], true))]
+	return "Verladen   ·   +%s" % Ui.euro(reward_for(done[0], true))
 
 
 func _ship(order: Order, pallet: Pallet) -> void:
@@ -1551,7 +1551,7 @@ func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
 	var there: int = (work.pallet as Pallet).contents().get(good, 0)
 	if pallet == work.pallet:
 		var over := there + int(puts) > wanted
-		var text := "%d/%d für Auftrag #%d" % [there + int(puts), wanted, order.number]
+		var text := "%d/%d" % [there + int(puts), wanted]
 		if wanted == 0:
 			text = "nicht bestellt"
 		elif over:
@@ -1561,12 +1561,12 @@ func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
 		return {"text": pallet.describe(), "tone": 0, "back": false}
 	var missing: int = wanted - work.have.get(good, 0)
 	if missing > 0:
-		return {"text": "noch %d für Auftrag #%d" % [missing, order.number], "tone": 1, "back": false}
+		return {"text": "noch %d" % missing, "tone": 1, "back": false}
 	for other in orders:
 		# Mit leerer Palette ist noch alles offen.
 		if work.has("fresh") and other.helper < 0 and other.lines.has(good):
 			return {"text": "für Auftrag #%d" % other.number, "tone": 0, "back": false}
-	return {"text": "genug für Auftrag #%d" % order.number if wanted else "nicht bestellt", "tone": -1, "back": false}
+	return {"text": "genug" if wanted else "nicht bestellt", "tone": -1, "back": false}
 
 
 ## Nach jeder Kiste zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.

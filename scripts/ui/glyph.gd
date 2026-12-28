@@ -17,6 +17,12 @@ var text := "":
 		text = value
 		queue_redraw()
 
+## Drehung gestrichelter Zeichen um ihre Mitte, für den Pfeil.
+var turn := 0.0:
+	set(value):
+		turn = value
+		queue_redraw()
+
 var _side := 1.0
 var _origin := Vector2.ZERO
 var _width := 2.0
@@ -119,6 +125,46 @@ func _draw() -> void:
 			_ring(0.8, 0.8, 0.1)
 			_stroke([0.32, 0.6, 0.32, 0.2, 0.7, 0.2, 0.7, 0.6], true)
 			_stroke([0.32, 0.36, 0.7, 0.36])
+		&"bt":
+			_stroke([0.06, 0.8, 0.52, 0.8])
+			_fill([0.52, 0.84, 0.52, 0.5, 0.92, 0.5, 0.92, 0.84])
+			_stroke([0.66, 0.5, 0.58, 0.2, 0.76, 0.2])
+			_dot(0.66, 0.86, 0.09, color)
+			_dot(0.84, 0.86, 0.07, color)
+		&"stapler":
+			_stroke([0.04, 0.8, 0.3, 0.8, 0.3, 0.08])
+			_fill([0.38, 0.84, 0.38, 0.54, 0.94, 0.5, 0.94, 0.84])
+			_stroke([0.42, 0.54, 0.48, 0.18, 0.78, 0.18, 0.84, 0.5])
+			_dot(0.5, 0.86, 0.1, color)
+			_dot(0.82, 0.86, 0.1, color)
+		&"pfeil":
+			_stroke([0.5, 0.92, 0.5, 0.14])
+			_stroke([0.2, 0.44, 0.5, 0.12, 0.8, 0.44])
+		&"palette":
+			_fill([0.02, 0.28, 0.98, 0.28, 0.98, 0.42, 0.02, 0.42])
+			for left: float in [0.02, 0.42, 0.82]:
+				_fill([left, 0.42, left + 0.16, 0.42, left + 0.16, 0.74, left, 0.74])
+			_fill([0.02, 0.72, 0.98, 0.72, 0.98, 0.82, 0.02, 0.82])
+		&"kiste":
+			_stroke([0.1, 0.24, 0.9, 0.24, 0.82, 0.84, 0.18, 0.84], true)
+			_stroke([0.36, 0.44, 0.64, 0.44])
+		&"abstellen":
+			_stroke([0.5, 0.06, 0.5, 0.5])
+			_stroke([0.3, 0.32, 0.5, 0.52, 0.7, 0.32])
+			_fill([0.06, 0.68, 0.94, 0.68, 0.94, 0.8, 0.06, 0.8])
+			_fill([0.12, 0.8, 0.26, 0.8, 0.26, 0.94, 0.12, 0.94])
+			_fill([0.74, 0.8, 0.88, 0.8, 0.88, 0.94, 0.74, 0.94])
+		&"verladen":
+			_stroke([0.06, 0.24, 0.62, 0.24, 0.62, 0.76, 0.06, 0.76], true)
+			_fill([0.68, 0.4, 0.84, 0.4, 0.96, 0.58, 0.96, 0.8, 0.68, 0.8])
+			_dot(0.24, 0.82, 0.1, color)
+			_dot(0.8, 0.82, 0.1, color)
+		&"fach":
+			_stroke([0.12, 0.06, 0.12, 0.94])
+			_stroke([0.88, 0.06, 0.88, 0.94])
+			_stroke([0.12, 0.42, 0.88, 0.42])
+			_stroke([0.12, 0.86, 0.88, 0.86])
+			_fill([0.3, 0.56, 0.7, 0.56, 0.7, 0.82, 0.3, 0.82])
 		&"einkaeufer":
 			_stroke([0.08, 0.2, 0.24, 0.2, 0.36, 0.64, 0.78, 0.64, 0.88, 0.32, 0.28, 0.32])
 			_dot(0.42, 0.8, 0.065, color)
@@ -128,7 +174,10 @@ func _draw() -> void:
 func _points(flat: Array) -> PackedVector2Array:
 	var result := PackedVector2Array()
 	for i in range(0, flat.size(), 2):
-		result.append(_origin + Vector2(flat[i], flat[i + 1]) * _side)
+		var at := Vector2(flat[i], flat[i + 1])
+		if turn != 0.0:
+			at = (at - Vector2(0.5, 0.5)).rotated(turn) + Vector2(0.5, 0.5)
+		result.append(_origin + at * _side)
 	return result
 
 

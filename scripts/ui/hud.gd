@@ -22,6 +22,9 @@ var _effects: Control
 var _prompt: PanelContainer
 var _prompt_key: Label
 var _prompt_text: Label
+## Bei der Gabel sagt ein Pfeil statt eines Satzes, wohin.
+var _prompt_arrow: Glyph
+var _aim: ForkAim
 var _pays := RegEx.create_from_string("\\+[\\d.]+ €")
 var _prompt_shown := ""
 var _gauge: Gauge
@@ -33,6 +36,8 @@ var _help_shown := []
 var _help_full := false
 ## So lange ist man unterwegs, bis die Tastenhilfe zu einer Zeile zusammenklappt.
 const LEARN_TIME := 75.0
+## Langsamer als so viele Meter je Sekunde steht ein Fahrzeug.
+const STANDING := 0.5
 var _ring: GripRing
 var _crosshair: Panel
 var _slow := 0.0
@@ -52,7 +57,9 @@ func _ready() -> void:
 	var pictures := Pictures.new()
 	add_child(pictures)
 
-	_waypoint = Waypoint.new()
+	_aim = ForkAim.new()
+	_root.add_child(_aim)
+	_waypoint = Waypoint.new(pictures.goods)
 	_root.add_child(_waypoint)
 	_status = StatusColumn.new(_game)
 	_root.add_child(_status)
@@ -73,6 +80,9 @@ func _ready() -> void:
 	_prompt.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var line := Ui.row(_prompt, 10)
 	_prompt_key = Ui.key(line, "E", Ui.BODY, true)
+	_prompt_arrow = Glyph.new(&"pfeil", 22)
+	_prompt_arrow.hide()
+	line.add_child(_prompt_arrow)
 	_prompt_text = Ui.label(line, Ui.BODY + 1)
 
 	_gauge = Gauge.new()
@@ -247,7 +257,13 @@ func _process(delta: float) -> void:
 	# In der Planung springt das Steuerkreuz in die Kachelleiste, dort kauft der Zeiger.
 	_status.quick.tick(delta, not menu and not _game.curtained and not (planning and Pad.active))
 	_status.fade(not planning and not menu, delta)
-	_show_prompt("" if planning or menu else player.prompt())
+	var prompt := "" if planning or menu else player.prompt()
+	# Unterwegs ist Absetzen immer möglich, aber nie dran: Es steht nur da, wenn man hält und keine andere Taste dran ist.
+	if prompt == Player.IDLE_DROP and (absf(player.vehicle.speed) > STANDING or _waypoint.step().has("key")):
+		prompt = ""
+	var aim := {} if prompt == "" or _help_full else ForkAim.read(player)
+	_show_prompt(prompt, aim)
+	_aim.show_aim(aim, player)
 	_plan.visible = planning or _game.warm_up
 	_ring.visible = not planning and not menu
 	_crosshair.visible = not planning and not menu and player.vehicle == null and player.rig.zoom < CameraRig.THIRD_FAR + 0.02
@@ -265,7 +281,7 @@ func _process(delta: float) -> void:
 	_orders.visible = not _shop.is_open
 	if not menu:
 		_learn(delta)
-	_waypoint.tick(delta, player, _game.guide_on and not planning and not menu and not arriving, [_status, _orders, _help, _gauge, _fork_view])
+	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _help, _gauge, _fork_view])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")
 		_plan.full = _help_full
@@ -287,7 +303,7 @@ func _start() -> void:
 
 
 func _refresh() -> void:
-	_waypoint.show_step(Guide.next_step(_game) if _game.guide_on else {})
+	_waypoint.show_step(Guide.next_step(_game) if _game.guide_on else {}, _help_full)
 	var progress := _game.progress
 	_status.refresh(_offers())
 	if _plan.visible:
@@ -402,19 +418,29 @@ func _fly_coins(from: Vector2) -> void:
 			flight.tween_callback(_status.pop_money)
 
 
-func _show_prompt(text: String) -> void:
+## aim: Zielhilfe der Gabel, dann stehen nur Taste, Pfeil und Lohn da.
+func _show_prompt(text: String, aim := {}) -> void:
 	_prompt.visible = text != ""
+	_prompt_arrow.visible = not aim.is_empty()
+	if aim:
+		text = "%s  %s" % [aim.key, aim.pay]
+		_prompt_arrow.id = &"haken" if aim.fits else &"hydraulik" if ForkAim.lifts(aim) else &"pfeil"
+		_prompt_arrow.color = Ui.MONEY if aim.fits else Ui.ACCENT
+		_prompt_arrow.turn = 0.0 if aim.fits else ForkAim.turn(aim, _game.player.rig.yaw)
 	if text == _prompt_shown:
 		return
 	_prompt_shown = text
-	var parts := text.split("  ", false, 1)
+	var parts := text.split("  ", not aim.is_empty(), 1)
 	# Ohne Taste davor ist es nur eine Auskunft.
 	_prompt_key.visible = parts.size() == 2 and parts[0].length() == 1
 	if _prompt_key.visible:
 		Ui.set_key(_prompt_key, parts[0])
+		# Bernstein heißt: jetzt. Grau heißt: geht, bringt hier aber nichts.
+		Ui.dress_key(_prompt_key, text != Player.IDLE_DROP)
 		_prompt_text.text = parts[1].strip_edges()
 	else:
 		_prompt_text.text = text
+	_prompt_text.visible = _prompt_text.text != ""
 	# Grün, wenn der Handgriff Geld bringt.
 	Ui.tint(_prompt_text, Ui.MONEY if _pays.search(text) else Ui.TEXT)
 
@@ -460,14 +486,18 @@ func _help_lines(vehicle: Vehicle) -> Array:
 	if not _help_full and _knows_keys():
 		return [["F1", "Tasten"]]
 	if vehicle == null:
-		lines = [["WASD", "Gehen"], ["E", "Benutzen"]]
+		# E steht an jedem Ding, mit dem man etwas tun kann.
+		lines = [["WASD", "Gehen"]]
 		if _help_full:
-			lines.insert(1, ["Umschalt", "Rennen"])
+			lines.append_array([["Umschalt", "Rennen"], ["E", "Benutzen"]])
 	else:
-		lines = [["WASD", "Fahren"], ["Leertaste", "Bremse"]]
+		lines = [["WASD", "Fahren"]]
+		if _help_full:
+			lines.append(["Leertaste", "Bremse"])
 		if Pad.active and _help_full:
 			lines.append(["LT  RT", "Zurück / Gas"])
-		if vehicle.has_fork:
+		# Am BT nennt der Hinweis unten R und F, sobald sie etwas tun. Der Stapler braucht sie ständig.
+		if vehicle.fork_max > 1.0 or vehicle.has_fork and _help_full:
 			lines.append(["R  F", "Gabel heben / senken"])
 		if vehicle.fork_max > 1.0 and _help_full:
 			lines.append(["1  2  3", "Gabel auf Regalebene"])

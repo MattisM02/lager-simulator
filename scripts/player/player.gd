@@ -346,6 +346,12 @@ func _fits_on(pallet: Pallet, puts: bool) -> bool:
 	return hint.tone >= 0 and not (hint.back and hint.tone == 0)
 
 
+const DROP_KEY := "F  "
+## So lautet der Hinweis, wenn Absetzen möglich ist, an dieser Stelle aber nichts bringt.
+const DROP := "Absetzen"
+const IDLE_DROP := DROP_KEY + DROP
+
+
 ## Text für den Hinweis unten in der Bildmitte.
 func prompt() -> String:
 	if vehicle:
@@ -367,7 +373,7 @@ func prompt() -> String:
 			if vehicle.can_sink() and not vehicle.level_suits():
 				return "F  Antippen senkt die Gabel"
 		if vehicle.load_pallet:
-			return "F  " + drop_hint.call(vehicle)
+			return DROP_KEY + drop_hint.call(vehicle)
 		return ""
 	var upgrade := aimed_upgrade()
 	if upgrade != &"":

@@ -123,19 +123,27 @@ static func caption(parent: Node, text: String, color := MUTED) -> Label:
 
 ## Tastenkappe. `strong` für die Taste, die gerade etwas tut.
 static func key(parent: Node, text: String, size := SMALL, strong := false) -> Label:
-	var result := label(parent, size, INK if strong else TEXT, BOLD)
+	var result := label(parent, size, TEXT, BOLD)
 	result.add_to_group("keycaps")
 	set_key(result, text)
 	result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	result.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	result.custom_minimum_size.x = size * 1.75
+	dress_key(result, strong)
+	return result
+
+
+static func dress_key(target: Label, strong: bool) -> void:
+	if target.get_meta("strong", not strong) == strong:
+		return
+	target.set_meta("strong", strong)
+	tint(target, INK if strong else TEXT)
 	var cap := box(ACCENT if strong else Color(1, 1, 1, 0.13), 5, 0, ACCENT.darkened(0.35) if strong else Color(1, 1, 1, 0.34))
 	cap.content_margin_left = 5
 	cap.content_margin_right = 5
 	cap.content_margin_top = 1
 	cap.border_width_bottom = 3
-	result.add_theme_stylebox_override("normal", cap)
-	return result
+	target.add_theme_stylebox_override("normal", cap)
 
 
 ## Beschriftet eine Tastenkappe; mit Gamepad steht dort dessen Taste.

@@ -11,6 +11,8 @@ signal stepped
 const WIDTH := 284.0
 ## So lange steht eine Karte in der Ich-Ansicht noch da, nachdem sich auf ihr etwas getan hat.
 const CALM := 6.0
+## Beide Gesichter der Zielkarte sind gleich hoch, damit darunter nichts rückt.
+const GOAL_HEIGHT := 42.0
 
 ## Hinter dem Startbild auch zeigen, was sonst erst mit einer Serie erscheint.
 var warm := false
@@ -34,6 +36,11 @@ var _step := 0
 var _goal_text: Label
 var _goal_value: Label
 var _goal: Meter
+var _goal_lines: VBoxContainer
+## Beim ersten Auftrag steht hier statt des Ziels sein Ablauf in Zeichen.
+var _first: StepRow
+## Der Laden ist für den ersten Auftrag einmal weggeräumt.
+var _led := false
 var _shop: Button
 var _goal_card: PanelContainer
 var _offers: Label
@@ -58,8 +65,8 @@ func _init(game: Game) -> void:
 	add_theme_constant_override("separation", Ui.GAP)
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_build_money()
-	_build_shop()
 	_build_goal()
+	_build_shop()
 	_build_streak()
 
 
@@ -89,6 +96,11 @@ func _build_goal() -> void:
 	_goal_card = Ui.panel(self)
 	_awake[_goal_card] = CALM
 	var lines := Ui.column(_goal_card, 6)
+	_goal_lines = lines
+	lines.custom_minimum_size.y = GOAL_HEIGHT
+	_first = StepRow.new(Guide.FIRST_STEPS)
+	_first.custom_minimum_size.y = GOAL_HEIGHT
+	_goal_card.add_child(_first)
 	_goal_text = Ui.label(lines, Ui.BODY)
 	_goal_text.clip_text = true
 	_goal_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -151,12 +163,20 @@ func wake() -> void:
 
 
 ## Beim Laufen und Fahren blenden Ziel und Laden aus, solange sich dort nichts tut. Nichts rückt nach.
-## Reicht das Geld für einen Ausbau, bleibt der Laden stehen.
+## Reicht das Geld für einen Ausbau, bleibt der Laden stehen; beim allerersten Auftrag lenkt er noch nicht ab.
 func fade(playing: bool, delta: float) -> void:
 	# Wer neu ist, behält sein erstes Ziel vor Augen.
-	if not playing or warm or _game.progress.goal == 0:
+	if not playing or warm:
 		wake()
-	if quick.is_holding() or _offers.visible:
+		# Hinter dem Startbild war kurz alles zu sehen.
+		_led = _led and not warm
+	elif _game.progress.goal == 0:
+		_awake[_goal_card] = CALM
+		if not _led:
+			_led = true
+			_awake[_shop] = 0.0
+			_shop.modulate.a = 0.0
+	if quick.is_holding() or _offers.visible and _game.progress.goal > 0:
 		_awake[_shop] = CALM
 	for card in _awake:
 		_awake[card] = maxf(_awake[card] - delta, 0.0)
@@ -201,13 +221,12 @@ func tick(delta: float, money: int) -> void:
 ## Am Anfang ist "0 / 1" keine Hilfe: Die Karte führt durch den ersten Auftrag.
 func _show_first_order() -> int:
 	var now := Guide.first_order(_game)
-	_goal_text.text = now[0]
-	_goal_value.text = "%d / %d" % [now[1] + 1, Guide.FIRST_STEPS]
-	_goal.show_value((now[1] + now[2]) / Guide.FIRST_STEPS)
-	if now[1] > _step:
-		_pop(_goal_text, 1.12)
+	var step := int(now.x)
+	_first.show_step(step, now.y)
+	if step > _step:
+		_pop(_first.glyphs[step], 1.4)
 		stepped.emit()
-	_step = maxi(_step, now[1])
+	_step = maxi(_step, step)
 	return hash(now)
 
 
@@ -232,12 +251,15 @@ func refresh(offers: int) -> void:
 	_goal_text.text = goal.text
 	var value := mini(progress.goal_value(), goal.target)
 	_goal_value.text = "%s / %s" % [Ui.short(value), Ui.short(goal.target)]
-	if progress.goal == 0:
+	_first.visible = progress.goal == 0
+	_goal_lines.visible = not _first.visible
+	if _first.visible:
 		value = _show_first_order()
 	else:
 		_goal.show_value(float(value) / goal.target)
 	_tell(_goal_card, hash([progress.goal, progress.fresh, value]))
-	_tell(_shop, hash([offers, quick.id if quick.affordable() else &""]))
+	if progress.goal > 0:
+		_tell(_shop, hash([offers, quick.id if quick.affordable() else &""]))
 	quick.refresh()
 	if _offers.visible != (offers > 0):
 		_offers.visible = offers > 0

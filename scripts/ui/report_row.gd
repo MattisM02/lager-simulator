@@ -1,6 +1,7 @@
 class_name ReportRow
 extends HBoxContainer
 ## Eine Zeile über der Werkzeugleiste: Verdienst, Platz und was als Nächstes hilft.
+## Verdienst und Platz stehen als Zeichen mit Zahl da; was sie heißen, sagt die Maus.
 ## Alle Felder haben feste Breiten, damit nichts wandert.
 
 ## Der Knopf neben der Lage wurde gedrückt.
@@ -12,19 +13,17 @@ var _help_text: Label
 var _game: Game
 var _income: Label
 var _shelf: Label
-var _shelf_meter := Meter.new(5.0)
 var _inbound: Label
-var _inbound_meter := Meter.new(5.0)
 var _advice: Label
 
 
 func _init(game: Game) -> void:
 	_game = game
 	add_theme_constant_override("separation", 26)
-	_income = _field("Je Minute", 84)
+	_income = _field(&"muenze", "Verdienst je Minute", 96)
 	Ui.tint(_income, Ui.MONEY)
-	_shelf = _field("Regale", 54, _shelf_meter)
-	_inbound = _field("Wareneingang", 54, _inbound_meter)
+	_shelf = _field(&"fach", "Belegte Regalplätze", 62)
+	_inbound = _field(&"abstellen", "Belegter Wareneingang", 62)
 	_advice = Ui.label(self, Ui.BODY, Ui.TEXT, Ui.BOLD)
 	_advice.size_flags_horizontal = SIZE_EXPAND_FILL
 	_advice.custom_minimum_size.x = 274
@@ -48,11 +47,11 @@ func _init(game: Game) -> void:
 
 
 func refresh(stock: Dictionary) -> void:
-	_income.text = Ui.euro(_game.report.per_minute())
+	_income.text = Ui.euro(_game.report.per_minute()) + "/min"
 	var shelves := Report.shelf(_game)
 	var arrivals := Report.inbound(_game)
-	_show_use(_shelf, _shelf_meter, shelves)
-	_show_use(_inbound, _inbound_meter, arrivals)
+	_show_use(_shelf, shelves)
+	_show_use(_inbound, arrivals)
 	advice = Report.advice(_game, stock, shelves, arrivals)
 	_advice.text = advice.text
 	Ui.tint(_advice, Ui.ACCENT if advice.urgent else Ui.TEXT)
@@ -69,24 +68,22 @@ func help() -> void:
 		helped.emit(advice)
 
 
-func _show_use(label: Label, meter: Meter, use: Vector2i) -> void:
+## Ab so viel Belegung wird die Zahl gelb und rot.
+const TIGHT := 0.7
+const FULL := 0.9
+
+
+func _show_use(label: Label, use: Vector2i) -> void:
 	label.text = "%d / %d" % [use.x, use.y]
 	var share := float(use.x) / maxi(use.y, 1)
-	var color := Ui.BAD if share > 0.9 else Ui.ACCENT
-	if meter.color != color:
-		meter.color = color
-	meter.show_value(share)
+	Ui.tint(label, Ui.BAD if share > FULL else Ui.ACCENT if share > TIGHT else Ui.TEXT)
 
 
-## Name, Wert und Balken nebeneinander.
-func _field(title: String, width: float, meter: Meter = null) -> Label:
-	var line := Ui.row(self, 8)
-	Ui.label(line, Ui.SMALL, Ui.MUTED).text = title
+func _field(sign: StringName, title: String, width: float) -> Label:
+	var line := Ui.row(self, 7)
+	line.mouse_filter = MOUSE_FILTER_STOP
+	line.tooltip_text = title
+	line.add_child(Glyph.new(sign, 22))
 	var value := Ui.label(line, Ui.BODY, Ui.TEXT, Ui.BOLD)
 	value.custom_minimum_size.x = width
-	if meter:
-		meter.custom_minimum_size.x = 64
-		meter.size_flags_horizontal = SIZE_SHRINK_BEGIN
-		meter.size_flags_vertical = SIZE_SHRINK_CENTER
-		line.add_child(meter)
 	return value
