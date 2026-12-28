@@ -3,13 +3,13 @@ extends Node3D
 ## Klang der Halle: Grundton und entferntes Arbeiten; dazu Regen, Wind und Tiere auf dem Hof.
 
 ## Sekunden zwischen zwei Geräuschen aus der Tiefe der Halle.
-const PAUSE := Vector2(7.0, 24.0)
+const PAUSE := Vector2(12.0, 38.0)
 const FAR := Vector2(14.0, 34.0)
 ## Jedes wievielte davon ein Rückfahrwarner ist.
 const BEEPS := 0.22
 ## Sekunden zwischen zwei Tierstimmen am Tag, je Standort; wo nichts steht, gilt der ruhige Abend.
-const CALLS := {"Hafen": Vector2(3.0, 9.0), "Autobahnkreuz": Vector2(12.0, 30.0)}
-const EVENING_CALLS := Vector2(5.0, 16.0)
+const CALLS := {"Hafen": Vector2(5.0, 18.0), "Autobahnkreuz": Vector2(15.0, 40.0)}
+const EVENING_CALLS := Vector2(7.0, 26.0)
 
 var _game: Game
 var _air := _flat(&"hall")
@@ -19,6 +19,10 @@ var _wind := _flat(&"wind")
 var _crickets := _flat(&"crickets")
 var _wait := 6.0
 var _call_wait := 3.0
+## Wie weit man draußen ist, 0 bis 1; blendet auch beim Sprung der Kamera weich über.
+var _outside := -1.0
+## Bei 5.1 und 7.1 je Fläche eine zweite Stimme von hinten, an anderer Stelle der Aufnahme: So umgibt sie einen.
+var _behind := {}
 
 
 func _init(game: Game) -> void:
@@ -30,6 +34,7 @@ func _ready() -> void:
 	Noises.warm_up()
 	for player: AudioStreamPlayer in [_air, _rain, _rain_roof, _wind, _crickets]:
 		add_child(player)
+	add_child(SoundMix.new())
 
 
 func _process(delta: float) -> void:
@@ -39,7 +44,11 @@ func _process(delta: float) -> void:
 	var near := hall.grow(-1.0)
 	var beside := Vector2(clampf(eye.x, near.position.x, near.end.x), clampf(eye.z, near.position.y, near.end.y))
 	# Am Tor geht es fließend von drinnen nach draußen über, und hoch oben in der Planung wird es still.
-	var outside := smoothstep(0.0, 3.0, beside.distance_to(Vector2(eye.x, eye.z)))
+	var there := smoothstep(0.0, 3.0, beside.distance_to(Vector2(eye.x, eye.z)))
+	_outside = move_toward(_outside, there, delta * 1.6) if _outside >= 0.0 else there
+	var outside := _outside
+	for player: AudioStreamPlayer3D in _behind.values():
+		player.global_position = eye + _game.player.rig.camera.global_basis.x.cross(Vector3.UP)
 	var above := lerpf(1.0, 0.35, smoothstep(8.0, 40.0, eye.y))
 	var rain := _game.weather.rain
 	_set_level(_air, &"hall", (1.0 - outside) * above)
@@ -82,12 +91,22 @@ func _call(eye: Vector3) -> void:
 static func _flat(id: StringName) -> AudioStreamPlayer:
 	var player := AudioStreamPlayer.new()
 	player.name = String(id).to_pascal_case()
-	player.bus = &"Welt"
+	player.bus = &"Umgebung"
 	player.stream = Noises.stream(id)
 	return player
 
 
 func _set_level(player: AudioStreamPlayer, id: StringName, level: float) -> void:
+	var behind: AudioStreamPlayer3D = _behind.get(id)
+	if SoundMix.surround and behind == null:
+		behind = _from_behind(id)
+	if behind:
+		_sound(behind, id, level if SoundMix.surround else 0.0)
+	_sound(player, id, level)
+
+
+## player: AudioStreamPlayer oder AudioStreamPlayer3D
+func _sound(player: Node, id: StringName, level: float) -> void:
 	if level < 0.003:
 		if player.playing:
 			player.stop()
@@ -95,3 +114,18 @@ func _set_level(player: AudioStreamPlayer, id: StringName, level: float) -> void
 	player.volume_db = Noises.LOOPS[id].volume + linear_to_db(level)
 	if not player.playing:
 		player.play(randf() * player.stream.get_length())
+
+
+func _from_behind(id: StringName) -> AudioStreamPlayer3D:
+	var player := AudioStreamPlayer3D.new()
+	player.stream = Noises.stream(id)
+	player.bus = &"Umgebung"
+	player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_DISABLED
+	player.attenuation_filter_db = 0.0
+	# Nicht gebündelt, damit auch die seitlichen Lautsprecher mitklingen.
+	player.panning_strength = 1.0
+	player.area_mask = 0
+	player.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_child(player)
+	_behind[id] = player
+	return player

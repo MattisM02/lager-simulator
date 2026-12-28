@@ -17,6 +17,8 @@ const VOLUMES := {
 }
 ## Halbtöne, um die eine längere Serie den Münzton hebt. Alle passen zueinander.
 const STEPS: Array[int] = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
+## Nachrichten drängen Umgebung und Fahrgeräusche kurz zurück, siehe SoundMix.duck.
+const NEWS := {&"denied": 0.4, &"rush": 0.7, &"goal": 0.6, &"level": 0.8}
 
 var _players := {}
 
@@ -35,6 +37,7 @@ func _ready() -> void:
 
 
 func play(id: StringName) -> void:
+	SoundMix.duck(NEWS.get(id, 0.0))
 	var player: AudioStreamPlayer = _players[id]
 	player.volume_db = VOLUMES[id]
 	player.pitch_scale = 1.0

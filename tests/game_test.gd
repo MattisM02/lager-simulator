@@ -1982,6 +1982,7 @@ func test_whole_only_loud_and_far_noises_echo() -> void:
 	check(far.distance_to(eye) > 25.0, "Halle zu kurz für die Probe: %.1f m" % far.distance_to(eye))
 	for probe: Array in [[&"pallet_down", near, false], [&"pallet_down", far, true], [&"collapse", far, true], [&"crate", near, false], [&"step", near, false]]:
 		Noises._playing.clear()
+		Noises._last.clear()
 		Noises.play(_game, probe[0], probe[1])
 		var echoes := Noises._playing.any(func(player: AudioStreamPlayer3D) -> bool: return player.bus == &"Halle")
 		check(not Noises._playing.is_empty() and echoes == probe[2], "%s bei %s: Hall %s" % [probe[0], probe[1], echoes])
@@ -1993,7 +1994,61 @@ func test_whole_only_loud_and_far_noises_echo() -> void:
 	check(Noises.echo_share(&"collapse", Vector3(0, 0, Hall.NORTH - 12.0), 40.0) == 0.0, "Auf dem Hof hallt es")
 	for id: StringName in [&"crate", &"crate_put", &"step", &"brake", &"film", &"joint", &"pallet_up", &"rattle_hit"]:
 		check(Noises.echo_share(id, near, 40.0) == 0.0, "%s hallt" % id)
-	check(_vehicle("BT").sounds.motor.bus == &"Welt", "Der Motor hallt")
+	check(_vehicle("BT").sounds.motor.bus == &"Betrieb", "Der Motor hallt")
+
+
+func test_whole_far_noises_fade_and_walls_muffle() -> void:
+	await _start()
+	_player.global_position = Vector3(0, 0, Hall.NORTH + 2.0)
+	await physics_frames(3)
+	var camera := _player.rig.camera
+	for group: StringName in SoundMix.GROUPS:
+		var last := 0.0
+		for metres: float in [1.0, 2.0, 5.0, 10.0, 20.0, 40.0, 80.0]:
+			var loss := SoundMix.far_db(group, metres)
+			check(loss <= last and loss > -40.0, "%s bei %d m: %.1f dB nach %.1f" % [group, metres, loss, last])
+			last = loss
+		check(SoundMix.far_db(group, 2.0) == 0.0 and last < -1.5, "%s: nah leiser oder fern nicht" % group)
+	# Vom Tor weg zur Seite steht die Hallenwand dazwischen, nach vorn ist frei.
+	check(SoundMix.wall_between(camera, camera.global_position + Vector3(0, 0, 6)) == 0.0, "Freie Sicht dämpft")
+	check(SoundMix.wall_between(camera, Vector3(Hall.EAST + 8.0, 1.0, Hall.NORTH + 4.0)) == 1.0, "Die Hallenwand dämpft nicht")
+	check(SoundMix.cutoff(20.0, 1.0) < SoundMix.cutoff(20.0, 0.0) and SoundMix.cutoff(20.0, 0.0) < SoundMix.cutoff(2.0, 0.0), "Fernes klingt nicht dumpfer")
+
+
+func test_whole_important_noises_duck_the_rest() -> void:
+	await _start()
+	await physics_frames(3)
+	var air := AudioServer.get_bus_index(&"Umgebung")
+	check(AudioServer.get_bus_volume_db(air) == 0.0, "Die Umgebung ist schon vorher gedämpft")
+	Noises.play(_game, &"collapse", _player.rig.camera.global_position + Vector3(2, 0, 0))
+	await _frames(15)
+	check(AudioServer.get_bus_volume_db(air) < -5.0, "Beim Einsturz tritt nichts zurück: %.1f dB" % AudioServer.get_bus_volume_db(air))
+	await _frames(120)
+	check(AudioServer.get_bus_volume_db(air) == 0.0, "Danach kommt die Umgebung nicht wieder: %.1f dB" % AudioServer.get_bus_volume_db(air))
+
+
+func test_whole_collapse_of_thirty_packs_stays_within_limits() -> void:
+	await _start()
+	await physics_frames(3)
+	Noises._playing.clear()
+	var ear := _player.rig.camera.global_position
+	Noises.play(_game, &"collapse", ear + Vector3(2, 0, 0))
+	for i in 30:
+		Noises.play(_game, [&"put_carton", &"put_cans", &"put_box"][i % 3], ear + Vector3(2, 0, 0.1 * (i % 5)), 3.0, 0.7)
+		if i % 3 == 2:
+			await physics_frames(3)
+	var count := func(id: StringName) -> int: return Noises._playing.filter(func(player: Variant) -> bool:
+			return is_instance_valid(player) and player.stream == Noises.stream(id) and not player.is_queued_for_deletion()).size()
+	check(count.call(&"put_carton") in range(2, Noises.SAME + 1), "%d Kartons zugleich" % count.call(&"put_carton"))
+	check(Noises._playing.size() <= Noises.VOICES, "%d Stimmen" % Noises._playing.size())
+	# Ferne gleiche Geräusche dürfen das eigene nicht verdrängen.
+	Noises._playing.clear()
+	for i in Noises.SAME:
+		Noises.play(_game, &"step", ear + Vector3(9.0 + 0.1 * i, 0, 0))
+		await physics_frames(3)
+	Noises.play(_game, &"step", ear + Vector3.DOWN * 1.6)
+	var steps := Noises._playing.filter(func(player: Variant) -> bool: return is_instance_valid(player) and player.global_position.distance_to(ear) < 2.0)
+	check(steps.size() == 1, "Der eigene Schritt fehlt neben fünf fernen")
 
 
 func test_vehicle_rolls_over_floor_joints_and_brakes_with_a_clack() -> void:
@@ -2024,8 +2079,8 @@ func test_whole_noises_have_a_limited_number_of_voices() -> void:
 	await _start()
 	await physics_frames(2)
 	var ear := get_viewport().get_camera_3d().global_position
-	for i in Noises.VOICES * 2:
-		Noises.play(_game, &"crate", ear)
+	for id: StringName in Noises.SHOTS:
+		Noises.play(_game, id, ear)
 	check(Noises._playing.size() == Noises.VOICES, "%d Stimmen zugleich" % Noises._playing.size())
 	Noises._playing.clear()
 	Noises.play(_game, &"crate", ear + Vector3.RIGHT * 200.0)
