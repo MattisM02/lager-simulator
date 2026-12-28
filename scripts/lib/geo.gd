@@ -308,6 +308,52 @@ func mesh_with_lods() -> ArrayMesh:
 	return result.get_mesh()
 
 
+## Verbiegt alles bisher Gebaute: warp bildet einen Punkt auf seinen neuen Ort ab. Kanten über longest
+## Meter werden vorher geteilt, sonst blieben große Flächen eben.
+func bend(warp: Callable, longest := 0.7) -> Geo:
+	const STEP := 0.01
+	for mat: Material in _surfaces:
+		var part: Part = _surfaces[mat]
+		if part.colors.is_empty():
+			_split(part, longest)
+		for i in part.points.size():
+			var at := part.points[i]
+			var to: Vector3 = warp.call(at)
+			var bent := Basis(warp.call(at + Vector3(STEP, 0, 0)) - to, warp.call(at + Vector3(0, STEP, 0)) - to, warp.call(at + Vector3(0, 0, STEP)) - to)
+			part.points[i] = to
+			part.normals[i] = (bent.inverse().transposed() * part.normals[i]).normalized()
+	return self
+
+
+## Halbiert Dreiecke an ihrer längsten Kante, bis keine mehr über longest liegt.
+static func _split(part: Part, longest: float) -> void:
+	var middles := {}
+	var open := Array(part.indices)
+	var done := PackedInt32Array()
+	while not open.is_empty():
+		var c: int = open.pop_back()
+		var b: int = open.pop_back()
+		var a: int = open.pop_back()
+		var ab := part.points[a].distance_squared_to(part.points[b])
+		var bc := part.points[b].distance_squared_to(part.points[c])
+		var ca := part.points[c].distance_squared_to(part.points[a])
+		var most := maxf(ab, maxf(bc, ca))
+		if most <= longest * longest:
+			done.append_array([a, b, c])
+			continue
+		# Die längste Kante nach vorn drehen
+		var tri := [a, b, c] if most == ab else [b, c, a] if most == bc else [c, a, b]
+		var key := Vector2i(mini(tri[0], tri[1]), maxi(tri[0], tri[1]))
+		if not middles.has(key):
+			middles[key] = part.points.size()
+			part.points.append((part.points[key.x] + part.points[key.y]) / 2.0)
+			part.normals.append((part.normals[key.x] + part.normals[key.y]).normalized())
+			part.uvs.append((part.uvs[key.x] + part.uvs[key.y]) / 2.0)
+		var middle: int = middles[key]
+		open.append_array([tri[0], middle, tri[2], middle, tri[1], tri[2]])
+	part.indices = done
+
+
 func instance(parent: Node, node_name := "Mesh", with_lods := false) -> MeshInstance3D:
 	var result := MeshInstance3D.new()
 	result.name = node_name

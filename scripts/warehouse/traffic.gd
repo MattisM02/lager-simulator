@@ -58,7 +58,7 @@ func _ready() -> void:
 		cars.append(Grounds.car(color, false, cars.size() % 3))
 	var vans := [_van(Color(0.84, 0.85, 0.86), Color(0.85, 0.4, 0.05)), _van(Color(0.1, 0.2, 0.34), Color(0.85, 0.86, 0.88))]
 	var lorries := [_lorry(Color(0.12, 0.3, 0.5), Color(0.05, 0.13, 0.4)), _lorry(Color(0.55, 0.09, 0.05), Color(0.5, 0.06, 0.04))]
-	var wheels := [_axle(0.33, 0.8, 0.24), _axle(0.36, 0.88, 0.26), _axle(0.5, 1.0, 0.34)]
+	var wheels := [_axle(0.33, 0.76, 0.24), _axle(0.36, 0.88, 0.26), _axle(0.5, 1.0, 0.34)]
 	var lights := [_lights(Vector3(0.64, 0.76, 2.2), Vector2(0.34, 0.13)), _lights(Vector3(0.88, 1.0, 2.81), Vector2(0.14, 0.4)),
 			_lights(Vector3(0.95, 1.02, 1.74 + Grounds.TRAILER.z / 2), Vector2(0.4, 0.16))]
 	for lane: Array in LANES:

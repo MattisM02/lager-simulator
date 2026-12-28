@@ -3151,6 +3151,29 @@ func test_whole_conveyor_waits_for_a_raised_mast() -> void:
 	check(is_equal_approx(belt._speed, Conveyor.SPEED), "Bahn läuft nicht wieder an")
 
 
+func test_whole_cars_are_rounded() -> void:
+	for shape in 3:
+		var car := Grounds.car(Color.RED, false, shape)
+		var nose := 0.0
+		var waist := 0.0
+		var count := 0
+		for i in car.get_surface_count():
+			var arrays := car.surface_get_arrays(i)
+			count += (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			for j in points.size():
+				if points[j].z < -2.05:
+					nose = maxf(nose, absf(points[j].x))
+				elif absf(points[j].z) < 0.3 and points[j].y < 0.9:
+					waist = maxf(waist, absf(points[j].x))
+				if not is_equal_approx(normals[j].length(), 1.0):
+					check(false, "Kaputte Normale in Modell %d: %s" % [shape, normals[j]])
+					return
+		check(nose < waist - 0.08, "Nase %d so breit wie die Türen: %.2f, %.2f" % [shape, nose, waist])
+		check(count < 13000, "%d Dreiecke für ein Auto" % count)
+
+
 func test_whole_player_stands_on_the_asphalt() -> void:
 	await _start()
 	_player.global_position = Vector3(-34, 0.1, 12)

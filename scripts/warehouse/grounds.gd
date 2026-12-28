@@ -520,8 +520,6 @@ static func car(color: Color, wheels := true, shape := 0) -> ArrayMesh:
 			var angle := PI * i / 8
 			side.append(Vector2(z + cos(angle) * 0.41, maxf(0.33 + sin(angle) * 0.41, sill)))
 		geo.cylinder(dark, 0.4, 1.42, Vector3(0, 0.34, z), Vector3(0, 0, 90))
-		if wheels:
-			wheel_pair(geo, 0.33, 0.8, 0.22, Vector3(0, 0.33, z))
 	geo.hull(paint, side, 1.8, Vector3.ZERO, 0.07, 0.09)
 	geo.hull(glass, [Vector2(-1.18, belt - 0.05), Vector2(top_front, roof - 0.04), Vector2(top_back, roof - 0.03), Vector2(foot_back, belt - 0.05)],
 			1.58, Vector3.ZERO, 0.08, 0.14)
@@ -551,7 +549,22 @@ static func car(color: Color, wheels := true, shape := 0) -> ArrayMesh:
 			geo.box(dark, Vector3(0.004, belt - sill - 0.22, 0.012), Vector3(x * 0.9, (belt + sill) / 2 + 0.03, z))
 		for z: float in [0.18, 0.86]:
 			geo.box(chrome, Vector3(0.03, 0.025, 0.15), Vector3(x * 0.905, belt - 0.14, z), Vector3.ZERO, 0.008)
-	return geo.mesh()
+	geo.bend(_curve.bind(belt, roof))
+	if wheels:
+		for z: float in [1.34, -1.36]:
+			wheel_pair(geo, 0.33, 0.76, 0.22, Vector3(0, 0.33, z))
+	return geo.mesh_with_lods()
+
+
+## Wölbt den kantigen Wagen: bauchige Seiten, runder Bug, gebogenes Dach, nach oben schmaler.
+static func _curve(at: Vector3, belt: float, roof: float) -> Vector3:
+	var across := at.x / 0.9
+	var end := maxf(0.0, absf(at.z) - 1.2)
+	var bulge := (at.y - 0.62) / 0.5
+	var cabin := maxf(0.0, (at.y - belt) / (roof - belt))
+	var side := 1.0 - end * end * (0.13 if at.z < 0.0 else 0.09) - (0.03 * bulge * bulge if at.y < belt else 0.012 + 0.13 * cabin)
+	return Vector3(at.x * side, at.y - 0.055 * across * across * smoothstep(0.66, belt, at.y),
+			at.z - signf(at.z) * 0.17 * across * across * smoothstep(1.6, 2.2, absf(at.z)))
 
 
 ## Reifen mit Speichenfelgen links und rechts, um die Achsmitte gebaut.
