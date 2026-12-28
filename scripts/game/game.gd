@@ -208,6 +208,7 @@ func _ready() -> void:
 	player.series_learned.connect(func() -> void: progress.learned[&"folge"] = 0.0)
 	player.crate_hint = crate_hint
 	player.spare_hint = is_spare
+	player.good_hint = good_hint
 	player.drop_hint = drop_hint
 	player.desk_hint = call_hint
 	player.desk_used.connect(call_customer)
@@ -1596,6 +1597,19 @@ func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
 			return {"text": pallet.describe(), "tone": -1, "back": false}
 		# Fremde Ware auf einer Vorratspalette wäre ein Durcheinander.
 		return {"text": pallet.describe(), "tone": 0 if pallet.crates.is_empty() or good in pallet.crates else -1, "back": false}
+	return _fetch_hint(work, good)
+
+
+## Dasselbe für eine Kiste, die irgendwo am Boden liegt.
+func good_hint(good: StringName) -> Dictionary:
+	var work := Guide.own_work(self)
+	if work.is_empty():
+		work = Guide.first_grip(self)
+	return _fetch_hint(work, good) if work else {"text": "", "tone": 0, "back": false}
+
+
+func _fetch_hint(work: Dictionary, good: StringName) -> Dictionary:
+	var wanted: int = (work.order as Order).lines.get(good, 0)
 	var missing: int = wanted - work.have.get(good, 0)
 	if missing > 0:
 		return {"text": "noch %d" % missing, "tone": 1, "back": false, "left": missing}
@@ -1697,6 +1711,9 @@ func to_save() -> Dictionary:
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
 		"pallets": pallets, "racks": racks, "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "guide": guide_on,
+		"lying": get_tree().get_nodes_in_group("lying").map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good]),
+		# Wo man steht oder sitzt und wohin man blickt.
+		"player": [player.global_position, player.rig.yaw, player.rig.pitch, get_tree().get_nodes_in_group("vehicles").find(player.vehicle)],
 		"demand": demand, "demand_left": demand_left, "call_left": call_left,
 	}
 
@@ -1731,9 +1748,13 @@ func from_save(data: Dictionary) -> void:
 	for entry: Array in data.pallets:
 		# Ältere Spielstände kennen die Prämie noch nicht.
 		_add_pallet(entry[1], entry[0]).fresh = entry.size() > 2 and entry[2]
+	for entry: Array in data.get("lying", []):
+		LooseCrate.drop(self, entry[1], entry[0])
+	var seats: Array[Vehicle] = []
 	for entry: Array in data.vehicles:
 		var kinds := {"BT": PalletJack, "Großer BT": LongJack, "Gabelstapler": Forklift, "Fahrrad": Bicycle}
 		if not kinds.has(entry[0]):
+			seats.append(null)
 			continue
 		var vehicle: Vehicle = add_vehicle(kinds[entry[0]].new(), entry[1].origin, entry[1].basis.get_euler().y)
 		var loads: Array = entry[4] if entry.size() > 4 else []
@@ -1744,6 +1765,7 @@ func from_save(data: Dictionary) -> void:
 			held.crates.assign(crates[0])
 			held.fresh = crates[1]
 			vehicle.grab(held)
+		seats.append(vehicle)
 	# Ältere Spielstände kennen die Ladung noch nicht: Dort sind die Lkw leer.
 	var trucks: Array = data.get("trucks", [])
 	for lane in mini(trucks.size(), Hall.outbound_gates().size()):
@@ -1757,6 +1779,10 @@ func from_save(data: Dictionary) -> void:
 		if not (trucks[lane][0] as Array).is_empty():
 			_pay_full_truck(lane)
 	player.carry(data.carried)
+	# Ältere Spielstände beginnen am Tor.
+	if data.has("player"):
+		var seat: int = data.player[3]
+		player.resume(data.player[0], data.player[1], data.player[2], seats[seat] if seat >= 0 and seat < seats.size() else null)
 
 
 func save_game() -> void:

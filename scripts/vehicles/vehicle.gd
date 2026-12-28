@@ -158,7 +158,9 @@ func _physics_process(delta: float) -> void:
 	if driver and driver.has_control():
 		throttle = clampf(Input.get_axis("move_back", "move_forward") + Pad.triggers(), -1.0, 1.0)
 		turn = Input.get_axis("move_right", "move_left")
-		brake = Input.is_action_pressed("jump")
+		brake = Input.is_action_pressed("jump") or driver.getting_off
+		if Assist.docks():
+			turn = Docking.steer(self, throttle, turn)
 		lift = Input.get_axis("fork_down", "fork_up")
 	drive(throttle, turn, brake, delta)
 	if path:
