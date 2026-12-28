@@ -131,6 +131,9 @@ var _quality_watch := QualityWatch.new()
 ## Wann das Bild begann und wie lange die Skripte daran rechneten, für die Automatik der Grafikstufe.
 var _frame_begun := 0
 var _script_time := 0.0
+## Was die Regalschilder zeigen sollen, und wie viele Bilder es noch dauert, bis alle es tun.
+var _tags_shown := []
+var _tags_left := 0
 
 @onready var hall: Hall = $Warehouse
 @onready var player: Player = $Player
@@ -313,8 +316,7 @@ func _process(delta: float) -> void:
 	var racks := get_tree().get_nodes_in_group("racks")
 	# Der Balken sagt, wie voll ein Regal ist. Zahlen gibt es näher dran, unter der Maus und mit F1.
 	var brief := player.rig.zoom > 0.76 and not marks.full
-	for rack: Rack in racks:
-		rack.show_tag(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), player.rig.camera.global_rotation.y, brief)
+	_show_rack_tags(racks, 1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), brief)
 	marks.show_marks(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), delta)
 	player.rig.room = hall.floor_rect()
 	# Steil von oben gesehen spiegelt der Hallenboden sonst die hohe Sonne als weißen Fleck.
@@ -412,6 +414,22 @@ func sun() -> Light3D:
 ## Halle 2 von oben, leer, solange nichts steht.
 func wing_rect() -> Rect2:
 	return Rect2(Wing.EAST - Wing.WIDTH, Wing.SOUTH - Wing.SECTION * _wing.built, Wing.WIDTH, Wing.SECTION * _wing.built)
+
+
+## Ein- und Ausblenden, Drehen und Zoomen ändern alle Schilder zugleich. Jedes neu zu setzen, kostet:
+## Darum ist je Bild nur jedes vierte dran, bis alle so weit sind.
+func _show_rack_tags(racks: Array[Node], amount: float, brief: bool) -> void:
+	const PARTS := 4
+	var yaw := player.rig.camera.global_rotation.y
+	var now := [amount, brief, absf(sin(yaw)) > 0.7, racks.size()]
+	if now != _tags_shown:
+		_tags_shown = now
+		_tags_left = PARTS
+	var part := Engine.get_process_frames() % PARTS
+	for i in racks.size():
+		if _tags_left <= 0 or warm_up or i % PARTS == part:
+			(racks[i] as Rack).show_tag(amount, yaw, brief)
+	_tags_left -= 1
 
 
 ## Unmittelbar vor dem Zeichnen, wenn die Kamera für dieses Bild schon steht und alle Skripte fertig sind.
