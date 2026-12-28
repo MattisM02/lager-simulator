@@ -607,6 +607,20 @@ func test_whole_guide_leads_to_storing_when_staff_packs_everything() -> void:
 	step = Guide.next_step(_game)
 	check(step.text == "Ins Regalfach stellen · +%s" % Ui.euro(_game.storing_pay()) and not step.ready, "mit Last: %s" % step)
 	check(absf(step.at.y) < 0.3, "Der BT kommt nicht in dieses Fach: %s" % step.at)
+	# Beim Vorbeifahren springt das Ziel nicht zwischen den Fächern hin und her.
+	_game.add_rack(Vector3(4, 0, 1), 0.0)
+	jack.set_physics_process(false)
+	var seen: Array[Vector3] = []
+	var back := 0
+	for n in 200:
+		jack.global_position = Vector3(-19.0 + n * 0.14 + sin(n * 0.6) * 1.2, 0, 4.5)
+		var at: Vector3 = Guide.next_step(_game).at
+		if at in seen and at != seen[-1]:
+			back += 1
+		elif not at in seen:
+			seen.append(at)
+	check(seen.size() > 1 and back == 0, "%d Fächer gezeigt, %d-mal zurückgesprungen" % [seen.size(), back])
+	jack.set_physics_process(true)
 	# Unten alles voll: Der BT hat kein Ziel, der Stapler schon.
 	for rack: Rack in _racks():
 		for index in Rack.PER_LEVEL:

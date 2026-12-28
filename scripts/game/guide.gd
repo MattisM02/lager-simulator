@@ -4,6 +4,11 @@ extends RefCounted
 
 ## So weit oben greift man eine Kiste noch von Hand.
 const HAND_HEIGHT := 0.6
+## Um so viele Meter muss ein anderes Fach näher sein, damit der Wegweiser umschwenkt.
+const LOYALTY := 5.0
+
+## Das zuletzt gezeigte Fach. Sonst spränge das Ziel beim Fahren ständig zwischen gleich nahen hin und her.
+static var _aimed := Vector3.INF
 
 
 ## Der Auftrag, den man gerade selbst packt: {order, have, pallet} oder leer. Kisten in der Hand zählen mit.
@@ -110,7 +115,8 @@ static func _store(game: Game) -> Dictionary:
 			return {}
 		if player.vehicle != carrier:
 			return _step("Palette einlagern: auf den %s" % carrier.title, carrier.global_position, 1.2)
-		var place := _free_place(carrier)
+		var place := _free_place(carrier, _aimed)
+		_aimed = place
 		if place == Vector3.INF:
 			return {}
 		var ready := not carrier.slot_in_reach().is_empty()
@@ -134,13 +140,17 @@ static func _store(game: Game) -> Dictionary:
 
 
 ## Das nächste freie Fach, das dieses Fahrzeug erreicht, oder INF. Nur der Stapler hebt über den Boden.
-static func _free_place(vehicle: Vehicle) -> Vector3:
+## An kept hält es fest, solange dort frei ist und kein anderes deutlich näher liegt.
+static func _free_place(vehicle: Vehicle, kept := Vector3.INF) -> Vector3:
 	var best := Vector3.INF
+	var least := INF
 	for rack: Rack in vehicle.get_tree().get_nodes_in_group("racks"):
 		for index in rack.slots.size() if vehicle is Forklift else Rack.PER_LEVEL:
 			if rack.slots[index] == null:
 				var at := rack.slot_transform(index).origin
-				if best == Vector3.INF or vehicle.global_position.distance_squared_to(at) < vehicle.global_position.distance_squared_to(best):
+				var away := vehicle.global_position.distance_to(at) - (LOYALTY if at == kept else 0.0)
+				if away < least:
+					least = away
 					best = at
 	return best
 
