@@ -48,12 +48,12 @@ class Tile extends Button:
 		_picture.mouse_filter = MOUSE_FILTER_IGNORE
 		lines.add_child(_picture)
 		_title = Ui.label(lines, Ui.SMALL, Ui.TEXT, Ui.BOLD)
-		_title.text = title
 		_name = title
 		_sub = Ui.label(lines, Ui.SMALL - 1)
 		for line: Label in [_title, _sub]:
 			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			line.clip_text = true
+		_write(_title, title, Ui.SMALL)
 		_badge = Ui.label(self, Ui.TINY, Ui.MUTED, Ui.BOLD)
 		_badge.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 5)
 		_badge.grow_horizontal = GROW_DIRECTION_BEGIN
@@ -103,7 +103,16 @@ class Tile extends Button:
 		_way.visible = shown and (_countdown == null or _countdown.size.x < 1.0)
 
 	func show_sub(text: String) -> void:
-		_sub.text = text
+		_write(_sub, text, Ui.SMALL - 1)
+
+	## Lange Namen werden eine Spur kleiner statt abgeschnitten; die Kachel bleibt, wie sie ist.
+	func _write(label: Label, text: String, size: int) -> void:
+		if label.text == text:
+			return
+		label.text = text
+		while size > Ui.TINY - 3 and label.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > TILE.x - 12.0:
+			size -= 1
+		label.add_theme_font_size_override("font_size", size)
 
 	func show_badge(text: String, color: Color) -> void:
 		_badge.text = text
@@ -123,7 +132,7 @@ class Tile extends Button:
 		if hot == _hot:
 			return
 		_hot = hot
-		_title.text = "%s %s" % [_name, Ui.times(Game.DEMAND_FACTOR)] if hot else _name
+		_write(_title, "%s %s" % [_name, Ui.times(Game.DEMAND_FACTOR)] if hot else _name, Ui.SMALL)
 		_tint_title()
 		if hot:
 			add_theme_stylebox_override("normal", Ui.box(Color(Ui.ACCENT, 0.16), Ui.RADIUS_SMALL, 4, Ui.ACCENT))

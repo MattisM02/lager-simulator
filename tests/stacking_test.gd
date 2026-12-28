@@ -159,6 +159,7 @@ func test_heavy_on_weak_wobbles_and_light_on_strong_holds() -> void:
 
 
 func test_tall_and_one_sided_tips_over() -> void:
+	Stack.easy = false
 	var stack := Stack.new()
 	for i in 6:
 		for z: float in [-0.3, 0.3]:

@@ -40,10 +40,11 @@ const STACK_MODE := &"normal"
 ## bears: Vielfaches der Belastbarkeit aus dem Katalog. load_warning: Ab diesem Anteil davon wackelt es.
 ## delay: Sekunden vom ersten Knarzen bis zum Einsturz. ride: So schnell schaukelt sich ein wackeliger Stapel beim Fahren auf.
 ## topple: Schwerpunkthöhe (m), ab der einseitiges Beladen gefährlich wird; größer verzeiht mehr.
-## assist: Passt es am angesehenen Platz nicht, springt die Vorschau auf den nächsten guten.
+## assist: Passt es am angesehenen Platz nicht gut, springt die Vorschau so weit (m) auf den nächsten guten.
+## ahead: Dabei meidet sie Plätze, nach denen der Rest des Auftrags nicht mehr passte.
 const STACK_RULES := {
-	&"normal": {"snap": 0.1, "overhang": 0.03, "least_support": 0.3, "level_gap": 0.035, "bears": 1.0, "load_warning": 0.8, "delay": 3.0, "ride": 1.0, "topple": 0.5},
-	&"leicht": {"snap": 0.16, "overhang": 0.06, "least_support": 0.2, "level_gap": 0.06, "bears": 1.6, "load_warning": 0.9, "delay": 5.0, "ride": 0.4, "topple": 0.8, "assist": true},
+	&"normal": {"snap": 0.1, "overhang": 0.03, "least_support": 0.3, "level_gap": 0.035, "bears": 1.0, "load_warning": 0.8, "delay": 3.0, "ride": 1.0, "topple": 0.5, "assist": 0.25, "ahead": false},
+	&"leicht": {"snap": 0.16, "overhang": 0.06, "least_support": 0.2, "level_gap": 0.06, "bears": 1.6, "load_warning": 0.9, "delay": 5.0, "ride": 0.4, "topple": 0.8, "assist": 9.0, "ahead": true},
 }
 ## Ein Griff Regalware: höchstens so hoch (m) und so viele Packungen.
 const GRIP_HEIGHT := 0.62
@@ -101,7 +102,7 @@ const PACKS_PER_LEVEL := 4
 const SHELF_KINDS: Array[Vector2i] = [Vector2i(3, 4), Vector2i(3, 5)]
 ## Regalware packt sich langsamer als Obst: so viel mehr Zeit rechnet die Bestzeit, und so viel mehr zahlt der Kunde.
 const SHELF_EFFORT := 1.5
-const SHELF_FACTOR := 1.4
+const SHELF_FACTOR := 1.3
 ## So viel mehr zahlt der Kunde am Express-Tor.
 const EXPRESS := 1.5
 ## Fährt ein Lkw voll ab, gibt es diesen Anteil vom Lohn seiner Aufträge obendrauf.

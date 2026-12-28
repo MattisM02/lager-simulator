@@ -167,6 +167,10 @@ func _play() -> void:
 		# Bestellt wird sonst mit einem Klick in der Planung.
 		print("%5.1f s      bestellt %s" % [_frame / 60.0, step.good])
 		_game.order_goods(step.good)
+	if step.get("note", "") == "umstapeln" and "wieder nehmen" in _player.prompt():
+		print("%5.1f s      stapelt um" % [_frame / 60.0])
+		_tap("Q", 3)
+		return
 	if step.is_empty() or not (step.at as Vector3).is_finite():
 		_move(&"")
 		return

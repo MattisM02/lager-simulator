@@ -83,7 +83,7 @@ func aim(on: Pallet, good: StringName, count: int, eye: Vector3, gaze: Vector3, 
 	var key := [on, good, count, next.at.snapped(Vector3.ONE * 0.001), next.turned, stack.pieces.size(), fills]
 	if key != _key:
 		_key = key
-		if fills == null and Stack.rules().get("assist", false):
+		if fills == null and Stack.rules().assist > 0.0:
 			_assist(stack, next, lines)
 		if fills:
 			stack.pieces.erase(fills)
@@ -229,16 +229,17 @@ static func _snapped(stack: Stack, next: Stack.Piece, spot: Vector2) -> Vector3:
 	return Vector3(at.x, 0, at.y)
 
 
-## Leichte Regeln: Geht es dort nicht gut oder passte danach der Rest des Auftrags nicht mehr, wandert die Vorschau
-## auf den nächsten Platz, bei dem beides stimmt.
+## Geht es dort nicht gut, wandert die Vorschau auf den nächsten guten Platz in der Nähe. Nach leichten Regeln sucht sie
+## überall und meidet auch Plätze, nach denen der Rest des Auftrags nicht mehr passte.
 func _assist(stack: Stack, next: Stack.Piece, lines: Dictionary) -> void:
 	var wish := next.at
 	var places: Array[Vector3] = []
 	for spot in Stack._spots(Stack.shape(next.good).tile):
-		places.append(Vector3(spot.x, 0, spot.y))
+		if spot.distance_to(Vector2(wish.x, wish.z)) <= Stack.rules().assist:
+			places.append(Vector3(spot.x, 0, spot.y))
 	places.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(wish) < b.distance_squared_to(wish))
 	places.push_front(wish)
-	var ahead := not lines.is_empty() and stack.takes_rest(lines)
+	var ahead: bool = Stack.rules().ahead and not lines.is_empty() and stack.takes_rest(lines)
 	var good := Vector3.INF
 	for place in places:
 		next.at = place
