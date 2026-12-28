@@ -92,6 +92,8 @@ func _run() -> void:
 	var begun := 0
 	var earned: int = _game.progress.stat(&"earned")
 	for number in range(1, wanted + 1):
+		if "regal" in args or "obst" in args:
+			_only("regal" in args)
 		while _frame < begun + LIMIT and _game.progress.stat(&"shipped") < number:
 			_frame += 1
 			_play()
@@ -108,8 +110,26 @@ func _run() -> void:
 	print("%s nach %d s, Konto %s" % ["VERLADEN" if done else "NICHT GESCHAFFT", _frame / 60, Ui.euro(_game.money)])
 	if not done:
 		var where: Node3D = _player.vehicle if _player.vehicle else _player
+		for way: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
+			var hit := KinematicCollision3D.new()
+			if _player.test_move(_player.global_transform, way * 0.3, hit):
+				print("  %s versperrt: %s bei %s, Berührung %s, Richtung %s, Tiefe %.4f, %s" % [way, hit.get_collider(), (hit.get_collider() as Node3D).global_position, hit.get_position(), hit.get_normal(), hit.get_depth(), hit.get_travel()])
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = _player._shape.shape
+		query.transform = _player._shape.global_transform
+		query.collision_mask = _player.collision_mask
+		for hit: Dictionary in _player.get_world_3d().direct_space_state.intersect_shape(query, 8):
+			print("  steckt in %s bei %s, Form %s" % [hit.collider, hit.collider.global_position, hit.shape])
+		print("  Tasten %s, Versuche %d, blockiert %d, warten %d, trägt %s, Griff %s" % [_held, _tries, _blocked, _wait, _player.carried.size(), _player.has_control()])
 		print("steht bei %s, Drehung %.2f, Ziel %s, Weg %s, Anlauf fertig: %s" % [where.global_position, where.global_rotation.y, _goal, _path, _lined_up])
 	quit(0 if done else 1)
+
+
+## Ersetzt offene Aufträge der anderen Art, damit sich Obst und Regalware vergleichen lassen.
+func _only(shelves: bool) -> void:
+	for i in _game.orders.size():
+		while _game.orders[i].is_stacked() != shelves:
+			_game.orders[i] = Order.random(_game.orders[i].number + Balance.FRUIT_FIRST, _game.rng, &"", _game._packs_there(_game.stock()))
 
 
 ## Was gerade angezeigt wird, in einer Zeile; neue Zeilen kommen ins Protokoll und ins Bild.

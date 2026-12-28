@@ -220,7 +220,11 @@ func _physics_process(delta: float) -> void:
 	var acceleration := ACCELERATION if is_on_floor() else AIR_ACCELERATION
 	var walk := Vector3(velocity.x, 0.0, velocity.z).move_toward(target, acceleration * delta)
 	velocity = Vector3(walk.x, velocity.y, walk.z)
+	var from := global_position
 	move_and_slide()
+	if is_on_floor() and not is_on_wall() and walk.length() > 1.0 and global_position.distance_to(from) < 0.001:
+		# Die Physik rechnet sich selten an einer Stelle des ebenen Bodens fest: ein Haar anheben, und es geht weiter.
+		global_position.y += 0.005
 	if is_on_floor():
 		_stride += Vector2(velocity.x, velocity.z).length() * delta
 		if _stride > STRIDE * (1.25 if sprinting else 1.0):

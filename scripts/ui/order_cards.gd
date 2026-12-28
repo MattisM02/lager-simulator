@@ -152,6 +152,8 @@ class Card extends PanelContainer:
 				# Fertiges tritt zurück, damit das Fehlende auffällt.
 				_cells[i].modulate.a = 0.55 if mine and have == wanted else 1.0
 				text.text = "%d/%d %s" % [have, wanted, Goods.title(goods[i])] if mine else "%d× %s" % [wanted, Goods.title(goods[i])]
+				# Lange Namen in der halben Karte: eine Spur kleiner statt abgeschnitten.
+				text.add_theme_font_size_override("font_size", Ui.SMALL - (2 if not mine and Goods.title(goods[i]).length() > 12 else 1))
 				Ui.tint(text, (Ui.ACCENT if goods[i] == hot else Ui.TEXT) if have < wanted else Ui.MONEY if have == wanted else Ui.BAD)
 		_timed = mine and order.seconds >= 0.0 and not rush and not slim
 		_work_row.visible = order.work > 0.0 or rush or _timed

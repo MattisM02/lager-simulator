@@ -626,3 +626,61 @@ func test_older_saves_get_a_first_load_of_packs() -> void:
 	var places := _group("pallets").map(func(pallet: Pallet) -> Vector3: return pallet.global_position.snapped(Vector3.ONE * 0.01))
 	for i in places.size():
 		check(places.find(places[i]) == i or places[i].x > 100.0, "Zwei Paletten stehen ineinander bei %s" % places[i])
+
+
+# --- Anzeige ---
+
+## Kein Text läuft über seinen Rahmen, nichts ragt aus dem Bild.
+func _check_fits(part: Control, what: String) -> void:
+	var screen := part.get_viewport_rect().grow(1)
+	for control: Control in part.find_children("*", "Control", true, false):
+		if not control.is_visible_in_tree() or control.size.x < 1.0:
+			continue
+		check(screen.encloses(control.get_global_rect()), "%s: %s ragt aus dem Bild: %s" % [what, control.name, control.get_global_rect()])
+		if control is Label and (control as Label).autowrap_mode == TextServer.AUTOWRAP_OFF and control.text:
+			var label := control as Label
+			var wide := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+			check(wide <= label.size.x + 1.0, "%s: „%s“ ist %.0f breit, Platz ist %.0f" % [what, label.text, wide, label.size.x])
+
+
+## Fünf Sorten mit langen Namen, groß und als schmale Zeile, bei jeder Lagerstufe.
+func test_shelf_orders_fit_their_cards() -> void:
+	await _start()
+	var cards: OrderCards = _game.find_children("*", "OrderCards", true, false)[0]
+	Goods.level = 20
+	var long := _packs()
+	long.sort_custom(func(a: StringName, b: StringName) -> bool: return Goods.title(a).length() > Goods.title(b).length())
+	for many: int in [1, 2, 4, 9]:
+		_game.orders.clear()
+		for i in many:
+			var order := Order.random(20 + i, _game.rng, &"", _packs())
+			order.lines = {}
+			for k in Order.MOST_KINDS:
+				order.lines[long[(i * 3 + k) % long.size()]] = 88
+			order.reward = 4820
+			_game.orders.append(order)
+		await physics_frames(40)
+		_check_fits(cards, "%d Aufträge" % many)
+	for part: Label in cards.find_children("*", "Label", true, false):
+		check("&" not in part.text, "Rohname auf der Karte: %s" % part.text)
+
+
+func test_plan_bar_pages_through_the_whole_assortment() -> void:
+	await _start()
+	Goods.level = 20
+	_game.progress.changed.emit()
+	_player.rig.toggle_plan()
+	await physics_frames(60)
+	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
+	var seen := {}
+	for page in ceili(Goods.listed().size() / float(PlanBar.PER_PAGE)):
+		await physics_frames(3)
+		_check_fits(bar, "Seite %d" % (page + 1))
+		var shown := 0
+		for good: StringName in bar._goods:
+			if (bar._goods[good] as Control).is_visible_in_tree():
+				seen[good] = true
+				shown += 1
+		check(shown in range(1, PlanBar.PER_PAGE + 1), "%d Waren auf Seite %d" % [shown, page + 1])
+		bar.turn_page(1)
+	check(seen.size() == Goods.listed().size(), "Nur %d von %d Waren sind bestellbar" % [seen.size(), Goods.listed().size()])
