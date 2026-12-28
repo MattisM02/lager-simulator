@@ -2792,8 +2792,10 @@ func test_delivery_rolls_between_full_slots() -> void:
 
 
 ## shelves: Alle Waren gehören ins Regal, für die Tests rund um Regale, Hubmast und Fachanzeige.
+## Die Szenen hier stellen Obstaufträge nach; Regalware in eigenen Verpackungen prüft pack_order_test.
 func _start(shelves := false) -> void:
 	Goods.moved = {}
+	Goods.only_fruit = true
 	if shelves:
 		for good: StringName in Goods.CATALOG:
 			Goods.moved[good] = &"regal"
@@ -2818,6 +2820,7 @@ func _pallets() -> Array:
 
 func clean_up() -> void:
 	Goods.moved = {}
+	Goods.only_fruit = false
 	await super()
 
 

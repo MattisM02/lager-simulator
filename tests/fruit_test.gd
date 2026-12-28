@@ -6,6 +6,7 @@ var _game: Game
 
 func _start() -> void:
 	Goods.moved = {}
+	Goods.only_fruit = true
 	_game = add_scene("res://scenes/main.tscn")
 	_game.weather._left = INF
 	await physics_frames(5)
@@ -13,6 +14,7 @@ func _start() -> void:
 
 func clean_up() -> void:
 	Goods.moved = {}
+	Goods.only_fruit = false
 	await super()
 
 

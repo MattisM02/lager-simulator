@@ -3,12 +3,12 @@ extends SceneTree
 ## wohin der Wegweiser zeigt, und drückt die Taste, die im Bild steht. Kommt es nicht an, stimmt ein Hinweis nicht.
 ## Alles geht über Eingabeereignisse, nur der Mausblick der Tastatur ruft Player.look auf, damit die Maus frei bleibt.
 ##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad]
-## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge.
+## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge, regal beginnt mit Regalware.
 ## Mit --headless ohne Bilder, nur das Protokoll. Endet mit 0, wenn der Auftrag verladen ist.
 
 const TRIES := [[&"forward", &""], [&"forward", &"left"], [&"forward", &"right"], [&"back", &""], [&"back", &"left"], [&"back", &"right"]]
 ## So viele Bilder je Auftrag höchstens.
-const LIMIT := 60 * 60 * 6
+const LIMIT := 60 * 60 * 4
 const PAD_KEYS := {"X": JOY_BUTTON_X, "RB": JOY_BUTTON_RIGHT_SHOULDER, "LB": JOY_BUTTON_LEFT_SHOULDER, "A": JOY_BUTTON_A}
 const WAYS := {&"forward": KEY_W, &"back": KEY_S, &"left": KEY_A, &"right": KEY_D, &"brake": KEY_SPACE}
 
@@ -35,6 +35,9 @@ var _aside := 0
 var _try := -1
 var _idle := 0
 var _side := &"right"
+var _tries := 0
+var _wait := 0
+var _from_side := 1.0
 
 
 func _initialize() -> void:
@@ -66,6 +69,13 @@ func _run() -> void:
 	_hud = _game.get_node("Hud")
 	# Ohne Personal kennt noch niemand die Wege zu Fuß.
 	_game.crew._grid.scan(_game.hall.floor_rect())
+	if "regal" in args:
+		# Gleich mit Regalware anfangen, statt erst das Obst zu verladen.
+		_game.orders.clear()
+		_game._order_count = Balance.FRUIT_FIRST
+		while _game.orders.is_empty() or not _game.orders[0].is_stacked():
+			_game.orders.clear()
+			_game._new_order()
 	for i in 60:
 		await physics_frame
 	print("Auftrag: %s" % [_game.orders.map(func(order: Order) -> String: return "#%d WA %d %s" % [order.number, order.lane + 1, order.lines])])
@@ -138,6 +148,10 @@ func _play() -> void:
 
 
 func _walk(step: Dictionary) -> void:
+	if step.sign == &"abstellen" and not step.has("wrong") and _player.carried and Goods.is_pack(_player.carried.back()):
+		_stack(step)
+		return
+	_tries = 0
 	var to: Vector3 = step.at - _player.global_position
 	to.y = 0.0
 	# Greifen, sobald man davor steht, hinsieht und eine Taste leuchtet.
@@ -168,6 +182,90 @@ func _walk(step: Dictionary) -> void:
 		_side = &"left" if _side == &"right" else &"right"
 	_aside -= 1
 	_move(&"forward" if absf(off) < 0.5 else &"", _side if _aside > 0 else &"")
+
+
+## Regalware setzen: Der Plan sagt, wohin der nächste Griff gehört. Hinsehen, warten, bis die Vorschau dort gut steht,
+## drücken. Verdeckt etwas den Platz, geht es auf eine andere Seite der Palette.
+func _stack(step: Dictionary) -> void:
+	var pallet: Pallet = null
+	for vehicle: Vehicle in get_nodes_in_group("vehicles"):
+		if vehicle.load_pallet and vehicle.load_pallet.global_position.distance_to(step.at) < 0.5:
+			pallet = vehicle.load_pallet
+	if pallet == null:
+		return
+	var good: StringName = _player.carried.back()
+	var goal := _next_place(pallet, good)
+	if goal == null:
+		print("KEIN PLATZ für %s" % good)
+		_move(&"")
+		return
+	# Erst da, wo man steht, dann von der anderen Seite.
+	var here := (pallet.global_transform.affine_inverse() * _player.global_position).x
+	if _tries == 0 and _wait == 0:
+		_from_side = signf(here)
+	var side := _from_side * (1.0 if _tries % 2 == 0 else -1.0)
+	var stand := pallet.global_transform * Vector3(side * 1.2, 0, [0.0, 0.5, -0.5][_tries / 2 % 3])
+	var away := stand - _player.global_position
+	away.y = 0.0
+	if away.length() > 0.35 and _wait <= 0:
+		_look_to(_next_point(stand) + Vector3.UP * 1.2)
+		var next := _next_point(stand) - _player.global_position
+		var off := wrapf(atan2(-next.x, -next.z) - _player.rig.yaw, -PI, PI)
+		_stuck = _stuck + 1 if _player.global_position.distance_to(_last) < 0.01 else maxi(_stuck - 1, 0)
+		_last = _player.global_position
+		if _stuck > 40:
+			_stuck = 0
+			_tries += 1
+		_move(&"forward" if absf(off) < 0.5 else &"")
+		return
+	_wait += 1
+	_move(&"")
+	var aim := _gaze_at(pallet, goal)
+	if aim.is_finite():
+		_look_to(aim, _player.eye())
+	else:
+		_wait += 10
+	var ghost := _player.stacker
+	if ghost.pallet == pallet and _wait > 6 and ghost.piece.at.distance_to(goal.at) < 0.06 and ghost.verdict.state == Stack.GOOD and _strong():
+		_wait = 0
+		_tries = 0
+		_tap(_hud._prompt_key.text, 3)
+	elif _wait > 30:
+		if ghost.piece:
+			print("%5.1f s      sieht %s bei %s statt %s, Blick %s von %s: %s" % [_frame / 60.0, good, ghost.piece.at, goal.at, aim, pallet.to_local(_player.eye()), ghost.verdict])
+		_wait = 0
+		_tries += 1
+
+
+## Wohin der nächste Griff dieser Ware gehört, wenn man den ganzen Auftrag vorausdenkt.
+func _next_place(pallet: Pallet, good: StringName) -> Stack.Piece:
+	var order: Order = Guide.own_work(_game).get("order")
+	if order and order.lines.has(good):
+		for piece in Stack.pack(order.lines).pieces:
+			var there := pallet.stack != null and pallet.stack.pieces.any(func(other: Stack.Piece) -> bool: return other.at.distance_to(piece.at) < 0.08)
+			var under := pallet.stack.rest_height(piece.rect()) if pallet.stack else 0.0
+			if piece.good == good and not there and absf(under - piece.at.y) < 0.04:
+				return piece
+	# Es steht anders da als gedacht: der beste freie Platz.
+	var plan := Stack.new()
+	for piece in pallet.stack.pieces if pallet.stack else []:
+		plan.pieces.append(Stack.Piece.from_data(piece.to_data()))
+	plan.weigh()
+	return plan.place(good, mini(_player.carried.count(good), Stack.grip(good)))
+
+
+## Sucht mit dem Blick, bis die Vorschau dort läge, wie man es mit der Maus täte. INF, wenn der Platz verdeckt ist.
+func _gaze_at(pallet: Pallet, goal: Stack.Piece) -> Vector3:
+	var stack := pallet.stack if pallet.stack else Stack.new()
+	var middle := pallet.global_transform * (goal.at + Vector3.UP * Pallet.SIZE.y)
+	for up: float in [0.0, 0.15, 0.3, 0.45, 0.6, 0.8, 1.0, -0.2, -0.4]:
+		for aside: float in [0.0, -0.15, 0.15, -0.3, 0.3]:
+			var at := middle + Vector3(0, up, 0) + pallet.global_basis.z * aside
+			var spot := Stacker.looked_at(pallet, _player.eye(), (at - _player.eye()).normalized())
+			var there := Stacker._snapped(stack, goal, spot)
+			if Vector2(there.x - goal.at.x, there.z - goal.at.z).length() < 0.03:
+				return at
+	return Vector3.INF
 
 
 ## Gilt der Hinweis unten dem Ding, zu dem der Wegweiser schickt? Wer daneben steht, sieht den der Nachbarpalette.
@@ -251,8 +349,8 @@ func _steer_to(point: Vector3, back: bool) -> void:
 	_look_to(vehicle.global_position + vehicle.global_basis.z * (5.0 if back else -5.0) + Vector3.UP * 0.8)
 
 
-func _look_to(at: Vector3) -> void:
-	var way := at - _player.rig.camera.global_position
+func _look_to(at: Vector3, from := _player.rig.camera.global_position) -> void:
+	var way := at - from
 	var yaw := wrapf(atan2(-way.x, -way.z) - _player.rig.yaw, -PI, PI)
 	var pitch := atan2(way.y, Vector2(way.x, way.z).length()) - _player.rig.pitch
 	if _pad:
