@@ -868,11 +868,14 @@ def shards():
 
 
 def spill():
-    """Es läuft aus: gluckert aus dem Hals und breitet sich aus."""
-    for at, begin in [(8.2, 0.0), (1.2, 0.6), (9.6, 0.3)]:
-        glug = fade(band(clip(411761, at, 2.6), 150, 4000), 0.03, 1.2)
-        flow = fade(band(clip(417752, 0.3 + begin, 2.4), 300, 6000), 0.05, 1.8)
-        yield mix(3.0, (0.0, 0.7, unit(glug)), (0.05, 0.5, unit(flow)))
+    """Der Rest läuft auf den Beton: kurzer Schwall, dann rieselt es gleichmäßig und versiegt. Nichts gluckert."""
+    for i, (begin, k) in enumerate([(2.0, 1.0), (7.5, 0.9), (13.0, 1.1)]):
+        t = np.arange(int(2.6 * SR)) / SR
+        run = band(speed(clip(202529, begin, 3.2), k), 450, 9000)[:len(t)]
+        run = unit(run) * np.minimum(t / 0.05, 1) * (np.exp(-t * 2.4) * 0.9 + 0.12 * np.exp(-t * 0.9))
+        gush = band(noise(0.7) * wander(int(0.7 * SR), 30, 0.7), 300 * k, 4200) * np.exp(-np.arange(int(0.7 * SR)) / SR * 7)
+        drops = [(0.4 + 1.9 * rng.random()**1.4, rng.uniform(0.04, 0.14), band(noise(0.03), 1200, 7000) * np.exp(-np.arange(int(0.03 * SR)) / SR * 160)) for _ in range(14)]
+        yield fade(mix(2.6, (0.0, 0.55, unit(gush)), (0.03, 0.8, run), *[(at, level, unit(drop)) for at, level, drop in drops]), 0.004, 0.5)
 
 
 def drip():
@@ -882,13 +885,12 @@ def drip():
 
 
 def fizz():
-    """Sprudel: Druck entweicht, dann perlt es aus."""
+    """Sprudel: Druck entweicht, dann perlt es fein aus."""
     for i, k in enumerate([1.0, 1.12, 0.9]):
         t = np.arange(int(3.0 * SR)) / SR
         gas = band(noise(3.0), 2600 * k, 14000) * (0.9 * np.exp(-t * 7) + 0.12 * np.exp(-t * 1.1)) * np.minimum(t / 0.01, 1)
         pearls = np.where(rng.random(len(t)) < 0.004 * np.exp(-t * 0.8), rng.uniform(-1, 1, len(t)), 0)
-        water = fade(band(clip(386438, 4.0 + i, 2.9), 1500, 12000), 0.3, 1.5)
-        yield mix(3.0, (0, 0.7, unit(gas)), (0, 0.35, unit(band(pearls, 2500, 13000))), (0, 0.2, unit(water)))
+        yield mix(3.0, (0, 0.7, unit(gas)), (0, 0.35, unit(band(pearls, 2500, 13000))))
 
 
 def step_spill():
@@ -941,17 +943,37 @@ def squeegee():
                   (0.31, 0.3, hit(*KNOCKS[i + 1], 0.15, 0.8 * k, 80, 2000)))
 
 
+def vacuum(at, length):
+    """Echter Staubsauger, etwas tiefer als aufgenommen: ein großes Gerät. Der eine Pfeifton trägt sonst alles andere."""
+    x = speed(clip(146200, at, length), 0.92)
+    return x - 0.6 * band(x, 440, 600)
+
+
+def rush(length):
+    """Luftrauschen eines zweiten echten Saugers, das breite Zischen über dem Motorton."""
+    x = band(grains(length, [clip(386774, 1.7, 3.6)], 1.2, (0.94, 0.96)), 700, 11000)
+    # Aus dem Gehäuse kommen die Höhen leicht gedämpft.
+    return x - 0.35 * band(x, 4500, 11000)
+
+
 def scrub_stop():
-    """Der Sauger läuft aus."""
-    yield fade(band(clip(317444, 2.9, 3.0), 60, 9000), 0.02, 1.4)
-    yield fade(speed(band(clip(317444, 2.9, 3.0), 60, 9000), 0.92), 0.02, 1.5)
+    """Der Sauger läuft aus: dieselbe Aufnahme wie die Schleife, zweimal abgeschaltet."""
+    for at in (11.55, 23.1):
+        x = vacuum(at, 2.6)
+        air = rush(len(x) / SR + 0.1)[:len(x)]
+        yield fade(x / rms(x[:SR // 4]) + AIR * air / rms(air) * np.exp(-np.arange(len(x)) / SR * 2.2), 0.03, 0.8)
+
+
+# So laut ist das Luftrauschen gegen den Motor.
+AIR = 0.9
 
 
 def tank_drain():
-    """Schmutzwasser läuft aus dem Schlauch in den Abfluss und gluckert."""
-    flow = band(grains(6.0, [clip(399137, 0.5, 9.0), clip(417992, 0.5, 2.0)], 0.4), 200, 5000)
-    glug = band(grains(6.0, [clip(411761, 8.0, 4.0)], 0.9), 120, 2500)
-    return flow / rms(flow) + 0.9 * glug / rms(glug)
+    """Schmutzwasser läuft aus dem Schlauch in den Abfluss, nur ab und zu ein Gluckser."""
+    flow = band(grains(6.0, [clip(202529, 1.0, 14.0)], 0.8), 350, 6500)
+    pipe = band(grains(6.0, [clip(417992, 0.5, 2.0)], 0.6), 250, 2500)
+    glug = band(grains(6.0, [clip(411761, 8.0, 4.0)], 0.9), 150, 1800) * np.maximum(wander(6 * SR, 5, 1.2) - 0.8, 0)
+    return flow / rms(flow) + 0.5 * pipe / rms(pipe) + 0.25 * glug / rms(glug)
 
 
 def thump(k, soft=1.0):
@@ -1035,14 +1057,11 @@ def wobble():
 # ---- Schleifen der Scheuersaugmaschine ----
 
 def scrub_motor():
-    """Alter Fahrmotor: Getriebe heult, die Bürstenkohlen kratzen, im Takt eiert ein Lager."""
-    n = int(6.0 * SR)
-    turn = np.arange(n) / n * 2 * np.pi
-    howl = tones(6.0, 148, [[1, 0.7], [2, 0.6], [3, 0.45], [5.5, 0.35], [7, 0.2], [11, 0.12]], 0.006)
-    real = grains(6.0, [clip(329611)], 0.5)
-    grit = band(noise(6.0) * (0.6 + 0.4 * np.sign(np.sin(turn * 6 * 37))), 1500, 7000)
-    x = howl / rms(howl) + 0.7 * real / rms(real) + 0.22 * grit / rms(grit)
-    return x * (1 + 0.16 * np.sin(turn * 6 * 4) + 0.07 * np.sin(turn * 6 * 8 + 1))
+    """Alter Fahrmotor, fast nur Getriebe und Rollen; er steht hinter dem Sauger zurück."""
+    real = band(grains(6.0, [clip(329611, 2.65, 2.7)], 0.5, (0.8, 0.82), 0.9), 90, 2600)
+    howl = tones(6.0, 148, [[1, 0.7], [2, 0.5], [3, 0.2]], 0.006)
+    x = real / rms(real) + 0.35 * howl / rms(howl)
+    return x * (1 + 0.1 * np.sin(np.arange(len(x)) / len(x) * 2 * np.pi * 24))
 
 
 def scrub_brush():
@@ -1056,16 +1075,21 @@ def scrub_brush():
 
 
 def scrub_vac():
-    """Sauger, trocken: Turbine und Luft."""
-    return band(circle(clip(317444, 0.9, 2.1), 1.5, 0.35), 60, 9000)
+    """Sauger: Motor zehn Sekunden am Stück aus einer echten Aufnahme, darüber die Luft."""
+    x = vacuum(1.5, 10.2)
+    x = circle(x, len(x) / SR - 0.9, 0.8)
+    air = rush(len(x) / SR + 1e-6)
+    return x / rms(x) + AIR * np.resize(air, len(x)) / rms(air)
 
 
 def scrub_vac_wet():
-    """Sauger zieht Wasser: es schlürft und röchelt im Rohr."""
-    air = band(grains(8.0, [clip(317444, 1.0, 1.9)], 0.5, (0.93, 0.98)), 60, 6000)
-    slurp = grains(8.0, [clip(411761, 7.8, 4.4), clip(411761, 0.5, 4.2)], 0.45, (1.2, 1.7), 0.4)
-    spray = band(grains(8.0, [clip(417752, 0.6, 1.8)], 0.4), 900, 7000)
-    return air / rms(air) + 1.1 * slurp / rms(slurp) + 0.5 * spray / rms(spray) * wander(8 * SR, 31, 0.8)
+    """Die Lippe zieht Wasser: derselbe Sauger unter Last, im Rohr reißt die Luft ab und spritzt."""
+    x = scrub_vac()
+    n = len(x)
+    torn = np.maximum(wander(n, int(n / SR * 13), 0.9), 0)
+    spray = band(noise(n / SR + 0.1)[:n], 500, 5500) * torn**2
+    slurp = band(np.concatenate([x[SR:], x[:SR]]), 250, 1600) * np.maximum(wander(n, int(n / SR * 9), 0.9), 0)
+    return x / rms(x) + 0.5 * spray / rms(spray) + 0.6 * slurp / rms(slurp)
 
 
 # ---- Runde 4: Tagesablauf, Besprechung, Büro, Heimfahrt, gerufene Ameise ----

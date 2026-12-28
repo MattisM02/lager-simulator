@@ -59,7 +59,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | far_1 … _6.ogg | 153362, 215476, 386172, 386173, 386222, 386223, 386224, 386226, 414820, 415333 | dazu ausschwingender Körper oder Körnung |
 | far_beep_1 … _2.ogg | 340707 | – |
 | film_1 … _4.ogg | 431211, 431213 | – |
-| fizz_1 … _3.ogg | 386438 | Zischen und Perlen synthetisch, darunter Wasser |
+| fizz_1 … _3.ogg | – | Zischen und Perlen synthetisch, darunter Wasser |
 | fork.ogg | 327900 | – |
 | freewheel.ogg | 433861 | – |
 | glass_1 … _5.wav | 215476, 253337, 377987 | – |
@@ -105,14 +105,14 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | scrub_brush.ogg | 396489, 409608 | nur Schnitt und Drehtakt |
 | scrub_key_1 … _2.ogg | 386402, 433669 | dazu brummendes Schütz |
 | scrub_motor.ogg | 329611 | Heulen des Getriebes und Bürstenkohlen synthetisch |
-| scrub_stop_1 … _2.ogg | 317444 | – |
-| scrub_vac.ogg | 317444 | – |
-| scrub_vac_wet.ogg | 317444, 411761, 417752 | – |
+| scrub_stop_1 … _2.ogg | 146200, 386774 | – |
+| scrub_vac.ogg | 146200, 386774 | – |
+| scrub_vac_wet.ogg | 146200, 386774 | – |
 | shards_1 … _5.ogg | 164539, 194698, 331925, 331927, 378321 | aus einzelnen Splittern zufällig gesetzt |
 | shift_bell_1 … _2.ogg | – | ganz synthetisch |
 | shutter_1 … _2.ogg | 153362, 334683, 340494, 383828, 403546 | – |
 | sink.ogg | – | nur Synthese: gefiltertes Rauschen |
-| spill_1 … _3.ogg | 411761, 417752 | – |
+| spill_1 … _3.ogg | 202529 | – |
 | squeal.ogg | 128317, 128331 | – |
 | squeegee_1 … _3.ogg | 249911, 340494, 386222, 386223, 386224, 386226 | – |
 | stair_1 … _4.wav | 32635, 32638, 32639, 32642, 32643, 32644, 32646, 166509, 421134, 421141, 421147 | dazu nachklingendes Geländer |
@@ -121,7 +121,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | step_spill_1 … _6.wav | 249911, 335760 | – |
 | step_wet_1 … _6.wav | 335760 | dazu synthetischer Spritzer |
 | sweep_1 … _5.ogg | 164539, 194698, 331925, 331927, 378321, 409608 | Besenstrich aus Pinselstrichen, dazu Splitter |
-| tank_drain.ogg | 399137, 411761, 417992 | – |
+| tank_drain.ogg | 202529, 411761, 417992 | – |
 | train.ogg | 434714 | – |
 | typing_1 … _3.ogg | 389512, 423648 | nur Schnitt |
 | ui_buy_1.wav | 215476, 386226, 400115 | – |
@@ -164,6 +164,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [128317](https://freesound.org/s/128317/) | Yogamat.16.wav | Plexant | CC0 1.0 | dev |
 | [128331](https://freesound.org/s/128331/) | Yogamat.7.wav | Plexant | CC0 1.0 | dev |
 | [136251](https://freesound.org/s/136251/) | Office Air-Con unit (Wind) | JaimeLopes | CC0 1.0 | dev |
+| [146200](https://freesound.org/s/146200/) | Vacuum Cleaner.wav | brumbar | CC0 1.0 | dev |
 | [153290](https://freesound.org/s/153290/) | Coffee machine steam | gerardcatala | CC0 1.0 | dev |
 | [153362](https://freesound.org/s/153362/) | 020_emergency_gate_closing.wav | Lau7 | CC0 1.0 | dev |
 | [157257](https://freesound.org/s/157257/) | autotuer1.wav | baujahr66 | CC0 1.0 | dev |
@@ -175,6 +176,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [189446](https://freesound.org/s/189446/) | Jet Plane Flyby.flac | qubodup | CC0 1.0 | dev |
 | [194698](https://freesound.org/s/194698/) | PieceofWoodonGlass01.wav | kingsrow | CC0 1.0 | dev |
 | [196567](https://freesound.org/s/196567/) | truck backup beeps | tambascot | CC0 1.0 | dev |
+| [202529](https://freesound.org/s/202529/) | Tap running | peridactyloptrix | CC0 1.0 | dev |
 | [209656](https://freesound.org/s/209656/) | 20131203_Closing Locker _ZoomH2nXY.wav | Soundscape_Leuphana | CC0 1.0 | eval |
 | [214850](https://freesound.org/s/214850/) | coffeeCupAndSpoon_01.wav | kikuchiyo | CC0 1.0 | dev |
 | [215472](https://freesound.org/s/215472/) | CardboardBoxes_04.wav | JoeNovice | CC0 1.0 | dev |
@@ -187,7 +189,6 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [260123](https://freesound.org/s/260123/) | Indoor adult murmur, large group.wav | SpliceSound | CC0 1.0 | dev |
 | [262603](https://freesound.org/s/262603/) | Bike Tire on Cement.wav | EricTuten | CC0 1.0 | dev |
 | [264154](https://freesound.org/s/264154/) | creak8.wav | Reitanna | CC0 1.0 | dev |
-| [317444](https://freesound.org/s/317444/) | Shop Vac.aif | rauliphone | CC0 1.0 | dev |
 | [327900](https://freesound.org/s/327900/) | Animation Rostrum 001.WAV | cartoonrob | CC0 1.0 | eval |
 | [329611](https://freesound.org/s/329611/) | Driver widow up - Suzuki.wav | LOVEBURD | CC0 1.0 | dev |
 | [330276](https://freesound.org/s/330276/) | Door office slam 1.wav | Adam_N | CC0 1.0 | dev |
@@ -217,7 +218,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [386224](https://freesound.org/s/386224/) | Wood - Chopping 1 snappy | ldezem | CC0 1.0 | dev |
 | [386226](https://freesound.org/s/386226/) | Wood - Steel on Wood 1 | ldezem | CC0 1.0 | dev |
 | [386402](https://freesound.org/s/386402/) | Tool-case - Close | ldezem | CC0 1.0 | dev |
-| [386438](https://freesound.org/s/386438/) | Water, carbonated, pouring into glass | giddster | CC0 1.0 | dev |
+| [386774](https://freesound.org/s/386774/) | Hoover.wav | ken788 | CC0 1.0 | eval |
 | [387983](https://freesound.org/s/387983/) | Car Door Open and Close 01.wav | DCPoke | CC0 1.0 | dev |
 | [388477](https://freesound.org/s/388477/) | Zip Unzip.wav | bbrocer | CC0 1.0 | dev |
 | [388572](https://freesound.org/s/388572/) | Crinkly Bag.wav | totalcult | CC0 1.0 | dev |
@@ -231,7 +232,6 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [396489](https://freesound.org/s/396489/) | Cars driving on a wet road (2).MP3 | macdaddyno1 | CC0 1.0 | eval |
 | [398077](https://freesound.org/s/398077/) | Steam.wav | SukritSen | CC0 1.0 | dev |
 | [398981](https://freesound.org/s/398981/) | soda - can - crunch 04.wav | Anthousai | CC0 1.0 | dev |
-| [399137](https://freesound.org/s/399137/) | pool-2.mp3 | derpmuffin | CC0 1.0 | dev |
 | [400112](https://freesound.org/s/400112/) | Natural Metal Coin Sound 4.wav | shnur_ | CC0 1.0 | dev |
 | [400115](https://freesound.org/s/400115/) | Natural Metal Coin Sound 1.wav | shnur_ | CC0 1.0 | dev |
 | [400385](https://freesound.org/s/400385/) | Squeaking | ziglover | CC0 1.0 | dev |
@@ -248,7 +248,6 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [414820](https://freesound.org/s/414820/) | Opening Garage.mp3 | bokal | CC0 1.0 | dev |
 | [415333](https://freesound.org/s/415333/) | bang.wav | harleto | CC0 1.0 | dev |
 | [416288](https://freesound.org/s/416288/) | Empty Beer Bottles Clinking, Clanking.wav | Fugeni | CC0 1.0 | dev |
-| [417752](https://freesound.org/s/417752/) | Water splash, emptying a bucket 6 | wormer2 | CC0 1.0 | dev |
 | [417992](https://freesound.org/s/417992/) | Water splash, emptying a bucket 8 | wormer2 | CC0 1.0 | dev |
 | [418009](https://freesound.org/s/418009/) | Dripping Faucet 2 | derjuli | CC0 1.0 | dev |
 | [418010](https://freesound.org/s/418010/) | Dripping Faucet 1 | derjuli | CC0 1.0 | dev |

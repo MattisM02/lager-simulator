@@ -36,11 +36,30 @@ func _run() -> void:
 	var machine: Scrubber = get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is Scrubber)[0]
 	machine.global_position = Vector3(0, 0, 8.6)
 	machine.rotation = Vector3.ZERO
-	_mark("Eine Flasche Rotwein bricht, zwei Meter vor einem, dann ein Bier")
+	_mark("EINZELN: Auslaufen, dreimal")
+	for i in 3:
+		Noises.play(_game, &"spill", _player.global_position + Vector3(0, 0, -1.5))
+		await _wait(2.1)
+	await _wait(0.7)
+	_mark("EINZELN: Scheuersaugmaschine am Steuer, an, fahren, aus")
+	_player.enter(machine)
+	await _wait(0.9)
+	await _hold(&"scrub", 0.1)
+	await _wait(2.0)
+	await _hold(&"move_forward", 1.6)
+	await _wait(0.8)
+	await _hold(&"scrub", 0.1)
+	await _wait(2.6)
+	_player.leave()
+	machine.speed = 0.0
+	machine.global_position = Vector3(0, 0, 8.6)
+	_place(Vector3(0, 0, 6.2), 0.0)
+	await _wait(0.8)
+	_mark("ABLAUF: Eine Flasche Rotwein bricht, zwei Meter vor einem, dann ein Bier")
 	Spills.smash(SPOT, &"rotwein", 0.75)
 	await _wait(1.6)
 	Spills.smash(SPOT + Vector3(0.5, 0, -0.4), &"bier", 0.5)
-	await _wait(2.6)
+	await _wait(2.0)
 	_mark("Hin zu den Scherben, durch die Lache, Scherben aufheben")
 	await _hold(&"move_forward", 0.75)
 	for shards: Shards in get_nodes_in_group("shards"):
@@ -56,7 +75,7 @@ func _run() -> void:
 	await _wait(1.6)
 	_mark("Durch die Lache: erst trocken, dann schlürft es")
 	var before := Spills.total()
-	await _hold(&"move_forward", 6.5)
+	await _hold(&"move_forward", 6.0)
 	print("       Aufgesaugt: %.2f von %.2f l, Tank %.2f l" % [before - Spills.total(), before, machine.dirty])
 	_mark("Bürsten hoch, Sauger läuft aus")
 	await _hold(&"scrub", 0.1)
@@ -65,9 +84,8 @@ func _run() -> void:
 	machine.speed = 0.0
 	machine.global_position = Scrubber.HOME
 	machine.dirty = 50.0
-	await _wait(3.2)
+	await _wait(2.8)
 	_player.leave()
-	await _wait(0.6)
 	_mark("Ende")
 	_recorder.finish()
 	quit()

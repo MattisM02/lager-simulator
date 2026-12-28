@@ -216,7 +216,7 @@ func test_it_slurps_only_in_a_puddle() -> void:
 		slurped = slurped or _scrubber._slurp.playing
 	check(slurped, "Schlürft in der Lache nicht")
 	_scrubber.set_working(false)
-	await _drive(0.1, 0.0)
+	await _drive(0.4, 0.0)
 	check(not _scrubber._suction.playing and not _scrubber._slurp.playing, "Sauger läuft weiter")
 
 

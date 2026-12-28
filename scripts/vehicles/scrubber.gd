@@ -51,6 +51,8 @@ var _draining := false
 ## Wie nass es im Saugrohr ist: 0 = nur Luft, 1 = es schlürft.
 var _wet := 0.0
 var _flow := 0.0
+## Drehzahl des Saugers. Hoch geht es in gut einer Sekunde; das Auslaufen spielt SOUNDS.stop.
+var _spin := 0.0
 var _had_driver := false
 ## Auf dem Gamepad liegen Bürsten und die Hälfte der Hupe auf RB: Es zählt erst das Loslassen ohne LB.
 var _pad_asks := false
@@ -497,10 +499,12 @@ func _animate(delta: float) -> void:
 	var runs := _lowered if working else 0.0
 	if before < 1.0 and _lowered >= 1.0:
 		Noises.play(self, SOUNDS.lip, to_global(Vector3(0, 0, LIP_Z)))
-	# Der Sauger läuft hoch; zieht er Wasser, schlürft es statt zu rauschen.
-	_suction.pitch_scale = lerpf(0.6, 1.0, runs)
-	Noises.set_level(_suction, runs * sqrt(1.0 - 0.7 * _wet))
-	Noises.set_level(_slurp, runs * sqrt(_wet))
+	_spin = move_toward(_spin, float(working), delta / (1.2 if working else 0.15))
+	# Mit Wasser in der Lippe arbeitet er schwerer: etwas tiefer, dazu schlürft es.
+	var turns := lerpf(0.45, 1.0, sin(_spin * PI / 2)) if working else 1.0
+	_suction.pitch_scale = turns * lerpf(1.0, 0.95, _wet) * lerpf(1.0, 0.98, minf(absf(speed), 1.0))
+	Noises.set_level(_suction, _spin * sqrt(1.0 - 0.7 * _wet))
+	Noises.set_level(_slurp, _spin * sqrt(_wet))
 	var pace := clampf(absf(speed) / max_forward, 0.0, 1.0)
 	_scrub.pitch_scale = lerpf(0.9, 1.05, pace)
 	Noises.set_level(_scrub, runs * lerpf(0.45, 1.0, pace))
