@@ -3958,7 +3958,7 @@ func test_hands_storing_prompt_guides_to_the_middle() -> void:
 				check(Pallet.bonus in text and "25 cm nach %s" % ("links" if turn else "rechts") in text, "Zielhilfe: '%s'" % text)
 		else:
 			check("Punktlandung" in text and Pallet.precise_bonus in text, "genau getroffen: '%s'" % text)
-		var aim := ForkAim.read(_player)
+		var aim := _aim()
 		check(aim.key == "F" and aim.fits == (aside == 0.0) and aim.pay == (Pallet.bonus if aside else Pallet.precise_bonus), "Zeichen: %s" % aim)
 		if aside > 0.0:
 			for look: float in [0.0, PI]:
@@ -3989,7 +3989,7 @@ func test_forklift_tap_lifts_to_the_next_useful_level() -> void:
 	check(_player.prompt().begins_with("R  Antippen hebt auf Ebene 3"), "Hinweis: " + _player.prompt())
 	var hud: Hud = _game.get_node("Hud")
 	await _frames(3)
-	check(ForkAim.read(_player).key == "R" and hud._prompt_arrow.is_visible_in_tree() and not hud._prompt_text.visible, "Kein Pfeil nach oben: %s" % ForkAim.read(_player))
+	check(_aim().key == "R" and hud._prompt_arrow.is_visible_in_tree() and not hud._prompt_text.visible, "Kein Pfeil nach oben: %s" % _aim())
 	hud._help_full = true
 	await _frames(3)
 	check("Antippen hebt" in hud._prompt_text.text and not hud._prompt_arrow.visible, "F1 nennt den Handgriff nicht: %s" % hud._prompt_text.text)
@@ -3998,7 +3998,7 @@ func test_forklift_tap_lifts_to_the_next_useful_level() -> void:
 	await physics_frames(500)
 	check(absf(truck.fork_height - 4.2) < 0.02, "Gabel steht auf %.2f m" % truck.fork_height)
 	check(truck.load_pallet != null, "Antippen hat die Palette abgesetzt")
-	check(_player.prompt().begins_with("W  Hineinfahren") and ForkAim.read(_player).key == "W", "Hinweis oben: " + _player.prompt())
+	check(_player.prompt().begins_with("W  Hineinfahren") and _aim().key == "W", "Hinweis oben: " + _player.prompt())
 	# Halten bleibt Handbetrieb: Beim Loslassen steht die Gabel.
 	truck.fork_height = 0.2
 	await _hold([KEY_R], 40)
@@ -4011,7 +4011,14 @@ func test_forklift_tap_lifts_to_the_next_useful_level() -> void:
 	await physics_frames(2)
 	check(truck.next_level() == 1, "Ware liegt auf %d statt 1" % truck.next_level())
 	truck.fork_height = 3.0
+	await _frames(3)
+	check(_player.prompt() == "F  Antippen senkt die Gabel", "Hinweis zum Senken: " + _player.prompt())
+	check(_aim().key == "F" and ForkAim.lifts(_aim()) and is_equal_approx(ForkAim.turn(_aim(), 0.0), PI), "Zeichen zum Senken: %s" % _aim())
+	check(hud._prompt.visible and hud._prompt_key.text == "F" and not hud._prompt_text.visible and hud._prompt_arrow.id == &"hydraulik"
+			and is_equal_approx(hud._prompt_arrow.turn, PI), "Kein Pfeil nach unten: %s %.2f" % [hud._prompt_arrow.id, hud._prompt_arrow.turn])
 	await _hold([KEY_F], 5)
+	await physics_frames(2)
+	check(truck.fork_travels() and _aim().is_empty(), "Unterwegs steht noch ein Pfeil: %s" % _aim())
 	await physics_frames(400)
 	check(truck.fork_height < 0.01 and _pallets().size() > 0, "Leere Gabel hängt auf %.2f m" % truck.fork_height)
 
@@ -6007,6 +6014,11 @@ func _texts(part: Control) -> String:
 		if button.is_visible_in_tree():
 			result.append(button.text)
 	return "\n".join(result)
+
+
+## Was die Zielhilfe an der Gabel gerade zeigt.
+func _aim() -> Dictionary:
+	return ForkAim.read(_player, _player.vehicle.fork_task())
 
 
 func _frames(count: int) -> void:

@@ -351,25 +351,23 @@ const DROP := "Absetzen"
 const IDLE_DROP := DROP_KEY + DROP
 
 
-## Text für den Hinweis unten in der Bildmitte.
-func prompt() -> String:
+## Text für den Hinweis unten in der Bildmitte. task: was an der Gabel dran ist, falls schon bekannt.
+func prompt(task := {}) -> String:
 	if vehicle:
-		if vehicle.load_pallet:
-			var slot := vehicle.slot_in_reach()
-			if not slot.is_empty():
-				return _storing_prompt(slot)
-		var pallet := vehicle.pallet_in_reach()
-		if pallet:
-			return "R  Aufnehmen   ·   %s" % pallet.describe()
-		if vehicle.empty_stack_in_reach():
-			return "R  Leere Palette aufnehmen"
-		if vehicle.has_fork and not vehicle.fork_travels():
-			var level := -1 if vehicle.level_suits() else vehicle.next_level()
-			if level >= 0:
-				return "R  Antippen hebt auf Ebene %d   ·   %s" % [level + 1, "Platz frei" if vehicle.load_pallet else "Ware da"]
-			if level < 0 and vehicle.fork_height > 1.0 and vehicle.level_suits():
+		if task.is_empty():
+			task = vehicle.fork_task()
+		match task.do:
+			&"store":
+				return _storing_prompt(task.slot)
+			&"pick":
+				return "R  Aufnehmen   ·   %s" % (task.pallet as Pallet).describe()
+			&"pick_empty":
+				return "R  Leere Palette aufnehmen"
+			&"lift":
+				return "R  Antippen hebt auf Ebene %d   ·   %s" % [task.level + 1, "Platz frei" if vehicle.load_pallet else "Ware da"]
+			&"enter":
 				return "W  Hineinfahren   ·   %s" % ("Fach ist frei" if vehicle.load_pallet else "Palette liegt vor dir")
-			if vehicle.can_sink() and not vehicle.level_suits():
+			&"sink":
 				return "F  Antippen senkt die Gabel"
 		if vehicle.load_pallet:
 			return DROP_KEY + drop_hint.call(vehicle)

@@ -1,7 +1,7 @@
 class_name ForkAim
 extends Control
 ## Zielhilfe an der Gabel in Zeichen: Pfeile laufen von der Last dorthin, wo sie hin muss. Ist es genau, steht dort ein Haken.
-## Sagt dasselbe wie Player.prompt(), nur ohne Worte; die stehen mit F1 da.
+## Sagt dasselbe wie Player.prompt(), nur ohne Worte; die stehen mit F1 da. Beide lesen Vehicle.fork_task().
 
 ## So weit neben der Mitte zeigt kein Pfeil mehr die Richtung, in Bildpunkten.
 const TOO_SHORT := 3.0
@@ -22,28 +22,23 @@ func _init() -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 
 
-## {key, way, fits, pay} oder leer, wenn die Gabel gerade nichts zu zielen hat.
+## {key, way, fits, pay} oder leer, wenn es an der Gabel gerade nichts zu zielen gibt. task: Vehicle.fork_task().
 ## way ist die Richtung in der Welt, fits heißt: genau hier. Die Werte kommen vom Fahrzeug und vom Spiel.
-static func read(player: Player) -> Dictionary:
+static func read(player: Player, task: Dictionary) -> Dictionary:
 	var vehicle := player.vehicle
-	if vehicle == null or not vehicle.has_fork:
-		return {}
-	if vehicle.load_pallet:
-		var slot := vehicle.slot_in_reach()
-		if not slot.is_empty():
-			var way := vehicle.offset_to(slot)
+	match task.get("do"):
+		&"store":
+			var way := vehicle.offset_to(task.slot)
 			var fresh := vehicle.load_pallet.fresh
 			var fits := not fresh or way.length() <= Game.PRECISE
 			return _step("F", vehicle.global_basis * way, fits, (Pallet.precise_bonus if fits else Pallet.bonus) if fresh else "")
-	elif vehicle.pallet_in_reach() or vehicle.empty_stack_in_reach():
-		return {}
-	if vehicle.fork_travels():
-		return {}
-	if vehicle.level_suits():
-		return _step("W", vehicle.global_basis * Vector3(0, 0, signf(vehicle.load_z))) if vehicle.fork_height > 1.0 else {}
-	if vehicle.next_level() >= 0:
-		return _step("R", Vector3.UP)
-	return _step("F", Vector3.DOWN) if vehicle.can_sink() else {}
+		&"enter":
+			return _step("W", vehicle.global_basis * Vector3(0, 0, signf(vehicle.load_z)))
+		&"lift":
+			return _step("R", Vector3.UP)
+		&"sink":
+			return _step("F", Vector3.DOWN)
+	return {}
 
 
 static func _step(key: String, way: Vector3, fits := false, pay := "") -> Dictionary:

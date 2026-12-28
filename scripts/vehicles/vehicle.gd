@@ -278,6 +278,27 @@ func can_sink() -> bool:
 	return has_fork and load_pallet == null and fork_height > 0.4 and pallet_in_reach() == null
 
 
+## Was an der Gabel gerade dran ist. Hinweis (Player.prompt) und Zielhilfe (ForkAim) lesen beide hier, damit sie nie Verschiedenes sagen.
+## do: store (slot), pick (pallet), pick_empty, lift (level), enter, sink oder idle.
+func fork_task() -> Dictionary:
+	var slot := slot_in_reach() if load_pallet else {}
+	if not slot.is_empty():
+		return {"do": &"store", "slot": slot}
+	var pallet := pallet_in_reach()
+	if pallet:
+		return {"do": &"pick", "pallet": pallet}
+	if empty_stack_in_reach():
+		return {"do": &"pick_empty"}
+	if not has_fork or fork_travels():
+		return {"do": &"idle"}
+	if level_suits():
+		return {"do": &"enter" if fork_height > 1.0 else &"idle"}
+	var level := next_level()
+	if level >= 0:
+		return {"do": &"lift", "level": level}
+	return {"do": &"sink" if can_sink() else &"idle"}
+
+
 ## Fährt die Gabel gerade von selbst?
 func fork_travels() -> bool:
 	return _fork_target >= 0.0

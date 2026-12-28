@@ -257,11 +257,12 @@ func _process(delta: float) -> void:
 	# In der Planung springt das Steuerkreuz in die Kachelleiste, dort kauft der Zeiger.
 	_status.quick.tick(delta, not menu and not _game.curtained and not (planning and Pad.active))
 	_status.fade(not planning and not menu, delta)
-	var prompt := "" if planning or menu else player.prompt()
+	var task := player.vehicle.fork_task() if player.vehicle and not planning and not menu else {}
+	var prompt := "" if planning or menu else player.prompt(task)
 	# Unterwegs ist Absetzen immer möglich, aber nie dran: Es steht nur da, wenn man hält und keine andere Taste dran ist.
 	if prompt == Player.IDLE_DROP and (absf(player.vehicle.speed) > STANDING or _waypoint.step().has("key")):
 		prompt = ""
-	var aim := {} if prompt == "" or _help_full else ForkAim.read(player)
+	var aim := {} if prompt == "" or _help_full else ForkAim.read(player, task)
 	_show_prompt(prompt, aim)
 	_aim.show_aim(aim, player)
 	_plan.visible = planning or _game.warm_up
