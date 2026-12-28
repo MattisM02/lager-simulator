@@ -5194,6 +5194,8 @@ func _bought() -> int:
 
 func test_plan_number_keys_press_the_tiles() -> void:
 	await _start()
+	# Alle Kacheln gibt es ab dem zweiten Auftrag.
+	_game.progress.goal = 1
 	var hud: Hud = _game.get_node("Hud")
 	var bar: PlanBar = get_tree().get_first_node_in_group("plan_bar")
 	var planner: Planner = _game.get_node("Planner")
