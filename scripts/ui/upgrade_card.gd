@@ -104,7 +104,7 @@ func _init(upgrade: StringName) -> void:
 	var left := Ui.column(bottom, 4)
 	left.size_flags_horizontal = SIZE_EXPAND_FILL
 	left.alignment = BoxContainer.ALIGNMENT_CENTER
-	_worth = Ui.label(left, 12, Ui.MUTED, Ui.BOLD)
+	_worth = Ui.label(left, Ui.TINY, Ui.MUTED, Ui.BOLD)
 	_worth.clip_text = true
 	_worth.add_theme_stylebox_override("normal", Ui.box(Color.TRANSPARENT, 5))
 	_pips = Pips.new()

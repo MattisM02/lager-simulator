@@ -15,7 +15,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	# Bricht ein Schritt ab, soll das Fenster trotzdem zugehen.
-	create_timer(80.0).timeout.connect(quit.bind(1))
+	create_timer(110.0).timeout.connect(quit.bind(1))
 	_folder = OS.get_cmdline_user_args()[0]
 	DirAccess.make_dir_recursive_absolute(_folder)
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
@@ -30,6 +30,8 @@ func _run() -> void:
 	await _wait(2.0)
 	await _guide()
 	await _fork()
+	await _vehicles()
+	await _pause()
 	_game.progress.goal = 5
 	_game.progress.level = 5
 	_game.money = 5000
@@ -43,7 +45,63 @@ func _run() -> void:
 	await _shot("a_zeigt_ware")
 	_hud._plan.point_at(null)
 	await _shop("b_laden_stufe_5")
+	_player.rig.toggle_plan()
+	await _wait(2.0)
+	# Ohne die Feiern, die sich bis hier angestaut haben.
+	_hud._notices._banners.clear()
+	if _hud._notices._banner:
+		_hud._notices._banner_tween.kill()
+		_hud._notices._banner.free()
+		_hud._notices._banner = null
+	_hud._notices.show_level(5, _game.progress)
+	_game.message.emit("Neuer Auftrag #9")
+	await _wait(1.0)
+	await _shot("g_aufstieg")
 	quit()
+
+
+## Was im BT und auf dem Fahrrad vom Auftrag zu sehen ist.
+func _vehicles() -> void:
+	var jack: Vehicle = get_nodes_in_group("vehicles")[0]
+	var order := Order.random(1, _game.rng)
+	order.lane = 0
+	order.lines = {&"zitronen": 3, &"aepfel": 1}
+	var next := Order.random(2, _game.rng)
+	next.lines = {&"gurken": 2}
+	_game.orders.assign([order, next])
+	for i in 6:
+		_game._add_pallet([&"zitronen", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(-6 + i, 0, -4)))
+	jack.grab(Pallet.create(&"zitronen", 2))
+	_put(jack, Vector3.ZERO, 0.0)
+	_player.enter(jack)
+	_player.rig.pitch = -0.25
+	await _wait(1.5)
+	await _shot("e_bt_packen")
+	jack.load_pallet.add_crate(&"zitronen")
+	jack.load_pallet.add_crate(&"aepfel")
+	await _wait(1.5)
+	await _shot("e_bt_fertig")
+	_player.leave()
+	jack.load_pallet.free()
+	jack.load_pallet = null
+	var bike: Vehicle = get_nodes_in_group("vehicles").filter(func(one: Vehicle) -> bool: return one is Bicycle)[0]
+	_player.enter(bike)
+	_put(bike, Vector3(0, 0, 8), 0.0)
+	_player.rig.pitch = -0.2
+	await _wait(1.5)
+	await _shot("e_fahrrad")
+	_player.leave()
+
+
+func _pause() -> void:
+	_hud._pause.open()
+	await _wait(0.5)
+	await _shot("f_pause")
+	if _hud._pause.has_method("_turn"):
+		_hud._pause.call("_turn", 1)
+		await _wait(0.3)
+		await _shot("f_einstellungen")
+	_hud._pause.close()
 
 
 ## Zu viel gepackt, Ware nur noch oben, Ware ganz aus.
