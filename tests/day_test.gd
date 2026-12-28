@@ -435,6 +435,17 @@ func test_the_team_stands_in_a_circle_and_goes_to_work() -> void:
 	for i in members.size():
 		for k in i:
 			check(members[i].position.distance_to(members[k].position) > 0.7, "Zwei stehen ineinander")
+	# Die Ansage endet mit einem Nicken, ohne Klatschen und Jubel.
+	circle.is_open = true
+	circle.choose_focus(&"tempo")
+	var nodded := {}
+	for i in 60:
+		await physics_frames(1)
+		for member in members:
+			check(member._avatar._cheer <= 0.0, "%s jubelt" % member.nickname)
+			if member._avatar._rig.nod > 0.2:
+				nodded[member] = true
+	check(nodded.size() == members.size(), "Nur %d von %d nicken" % [nodded.size(), members.size()])
 	_day.open_shift(&"normal", &"tempo")
 	for order in _game.orders:
 		order.helper = -1

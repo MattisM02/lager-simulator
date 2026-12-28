@@ -62,7 +62,7 @@ func _meet(game: Game, folder: String) -> void:
 	game.player.dress(true)
 	game.day._stamp()
 	game.day._put(game.day.meeting.spot(), PI / 2)
-	for view: Array in [["1", 50, -1], ["2", 50, 0], ["3", 35, 1]]:
+	for view: Array in [["1", 50, -1], ["2", 50, 0], ["3", 8, 1]]:
 		if view[2] >= 0:
 			(game.get_node("Hud") as Hud)._meeting.choose(view[2])
 		for i: int in view[1]:

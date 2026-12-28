@@ -223,6 +223,10 @@ func can_be_cheered() -> bool:
 
 
 ## Aufgestiegen: Arme hoch.
+func agree() -> void:
+	_avatar.agree()
+
+
 func celebrate() -> void:
 	_avatar.cheer()
 

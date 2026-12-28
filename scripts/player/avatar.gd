@@ -11,6 +11,7 @@ const GLOW_FROM := 6
 const GLOW_SOLE := Color(0.25, 0.65, 1.0)
 const GOLD_HELMET := 10
 const CHEER_TIME := 1.8
+const NOD_TIME := 1.1
 ## Was man an der Spielfigur neu sieht: Ausbau -> Stufe -> Text.
 const NEWS := {
 	&"schuhe": {1: "blaue Schuhe", 4: "rote Schuhe", 6: "Schuhe mit leuchtender Sohle", 7: "goldene Schuhe"},
@@ -23,6 +24,7 @@ var outfit := {}
 
 var _player: AnimationPlayer
 var _rig: WorkerRig
+var _agree := 0.0
 var _model: Node3D
 var _pace := 0.0
 var _heading := 0.0
@@ -150,6 +152,11 @@ func _hold_cup() -> void:
 	_rig.hands = _cup_hands
 
 
+## Nickt zweimal kurz.
+func agree() -> void:
+	_agree = NOD_TIME
+
+
 ## Reißt kurz die Arme hoch. Wer trägt oder fährt, behält die Hände, wo sie sind.
 func cheer() -> void:
 	_cheer = CHEER_TIME
@@ -259,6 +266,9 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	_rig.look = clampf(wrapf(look, -PI, PI), -1.1, 1.1)
 	_rig.twist = 0.0
 	_rig.nod = clampf(-pitch, -0.35, 0.5) * 0.6
+	if _agree > 0.0:
+		_agree = maxf(_agree - get_process_delta_time(), 0.0)
+		_rig.nod += 0.5 * absf(sin(_agree / NOD_TIME * TAU))
 	if vehicle:
 		# Gas, Bremse und Kurven spürt man im Sitz stärker als das Fahrzeug selbst.
 		# Auf dem Fahrrad neigt sich der Fahrer schon mit dem Rad.

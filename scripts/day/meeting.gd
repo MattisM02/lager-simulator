@@ -100,14 +100,15 @@ func dismiss() -> void:
 	_chart.hide()
 
 
-func _react(texts: Array, cheer: bool) -> void:
+## Ein paar sagen etwas, zum Schluss nicken alle, dann geht jeder an seine Arbeit.
+func _react(texts: Array, nod: bool) -> void:
 	var members := _game.crew.members()
 	for i in members.size():
 		# Nicht alle reden durcheinander: höchstens drei, über den Kreis verteilt.
 		if members.size() <= 3 or i % ceili(members.size() / 3.0) == 0:
 			members[i].say(tr(texts[i % texts.size()]), i * 0.12)
-		if cheer:
-			get_tree().create_timer(0.08 * i + 0.1).timeout.connect(members[i].celebrate)
+		if nod:
+			get_tree().create_timer(0.08 * i + 0.1).timeout.connect(members[i].agree)
 
 
 ## Platz im Kreis. Gegenüber der Tür bleibt die Tafel frei, zur Tür hin die Lücke für den Chef.

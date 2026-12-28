@@ -43,7 +43,7 @@ var skipping := 0.0
 var _before := {}
 var _last := {}
 var _said_end := false
-var _cheering := false
+var _nodding := false
 var _busy := 0.0
 var _sun_shown := -100.0
 
@@ -90,7 +90,7 @@ func takes_orders() -> bool:
 
 ## Vom Auto bis zur Ansage, und danach noch, bis der Kreis sich auflöst.
 func is_before_work() -> bool:
-	return running and (phase in [Phase.MORNING, Phase.MEETING] or _cheering)
+	return running and (phase in [Phase.MORNING, Phase.MEETING] or _nodding)
 
 
 ## Zeit für die Pause in der Kantine?
@@ -255,10 +255,10 @@ func open_shift(day: StringName, on: StringName) -> void:
 	phase = Phase.WORK
 	_game.start_shift()
 	stepped.emit(&"ansage")
-	_cheering = true
-	# Erst jubeln, dann verteilen sich alle.
+	_nodding = true
+	# Erst nicken, dann verteilen sich alle.
 	await get_tree().create_timer(1.4, false).timeout
-	_cheering = false
+	_nodding = false
 	meeting.dismiss()
 	_game.crew.dismiss()
 
