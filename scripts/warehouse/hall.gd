@@ -171,11 +171,11 @@ func rebuild(spread := false, rise := false) -> void:
 	# Auf einen Schlag eingehängt, kostete die ganze Halle ein langes Bild.
 	_content.visible = not spread
 	add_child(_content)
-	for step: Callable in [_build_floor, _build_walls, _build_wall_fittings, _build_office, _build_facade, _build_columns_and_roof, _build_solar, _build_site,
+	for step: Callable in [_build_floor, _build_walls, _build_wall_fittings, _build_office, _build_facade, _build_columns_and_roof, _build_solar, _build_site.bind(spread),
 			_build_signs, _build_lights, _build_sun_shield, _build_props, _build_probe]:
 		if spread:
 			await get_tree().process_frame
-		step.call()
+		await step.call()
 	if spread:
 		await get_tree().process_frame
 	_content.show()
@@ -1079,9 +1079,12 @@ func _solar_fields() -> Array[Vector3]:
 	return fields
 
 
-func _build_site() -> void:
+func _build_site(spread: bool) -> void:
 	if south < MAX_SOUTH:
-		_content.add_child(BuildingSite.new(south))
+		var site := BuildingSite.new(south)
+		if spread:
+			await site.prepare(get_tree())
+		_content.add_child(site)
 
 
 ## Schrift auf dem Boden, von Süden lesbar.
