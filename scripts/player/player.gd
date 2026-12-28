@@ -131,6 +131,7 @@ func _ready() -> void:
 	add_child(stacker)
 	add_child(tidy)
 	add_child(throwing)
+	add_child(WayOut.new(self))
 	collision_layer = Layers.PLAYER
 	collision_mask = Layers.SOLID
 	process_physics_priority = 10
@@ -490,6 +491,7 @@ func put_down() -> void:
 	if carried.is_empty() or vehicle:
 		return
 	Pad.rumble(0.25, 0.07)
+	_stop_series()
 	if Goods.is_pack(carried.back()):
 		_put_down_grip()
 		return
@@ -515,6 +517,7 @@ func _let_go(push: Vector3) -> LooseCrate:
 		# Vor der Wand oder einem Regal: genau dort, wo man selbst steht.
 		at.origin = Vector3(global_position.x, maxf(at.origin.y, global_position.y + 0.1), global_position.z)
 	var crate := LooseCrate.drop(get_parent(), carried.pop_back(), at, Vector3(velocity.x, 0, velocity.z) * 0.5 + push)
+	hurt[crate.good] = mini(hurt.get(crate.good, 0), carried.count(crate.good))
 	_grab = 1.0
 	_show_carried()
 	return crate

@@ -423,7 +423,11 @@ func test_handling_broken_crate_goes_into_the_sack() -> void:
 	await _start()
 	await _stand(FREE)
 	var crate := await _lay(FREE + Vector3(0, 0, -1.2))
+	crate.global_position.y = 1.2
 	crate.crush()
+	for fruit: MeshInstance3D in crate.get_children().slice(2):
+		check(fruit.global_position.y + Goods.FRUIT_HIGH < 0.1, "Obst schwebt bei %.2f m" % (fruit.global_position.y + Goods.FRUIT_HIGH))
+	crate.global_position.y = 0.13
 	await _restart(_game.to_save())
 	check(_lying().size() == 1 and Tidy.is_broken(_lying()[0]), "kaputt nicht gespeichert")
 	_player.global_position = FREE
@@ -473,6 +477,67 @@ func test_handling_throw_never_leaves_through_a_wall() -> void:
 	check(_lying().size() == 10, "%d von 10 noch da" % _lying().size())
 	for crate: Node3D in _lying():
 		check(crate.global_position.x > Hall.WEST and crate.global_position.y > 0.0 and crate.global_position.y < LooseCrate.HIGHEST, "liegt bei %s" % crate.global_position)
+
+
+## Regalware: Wein bricht bei hartem Wurf, die Lache bleibt, die Scherben kommen in den Sack und in die Tonne.
+func test_handling_thrown_wine_breaks_and_gets_cleaned_up() -> void:
+	await _start()
+	var heavy := LooseCrate.drop(_game, &"rotwein", Transform3D(Basis.IDENTITY, FREE))
+	check(heavy.size == Packs.CATALOG[&"rotwein"].size and is_equal_approx(heavy.mass, Packs.CATALOG[&"rotwein"].weight), "Maß und Gewicht der Packung fehlen")
+	var saved := _game.to_save()
+	heavy.free()
+	await _restart(saved)
+	var back: LooseCrate = _lying()[0]
+	check(back.scale.is_equal_approx(Vector3.ONE) and back.size == Packs.CATALOG[&"rotwein"].size, "Packung nach dem Laden verzerrt")
+	await _stand(FREE)
+	Spills.clear()
+	Breakage.last = []
+	var throws := 0
+	while Breakage.last.is_empty() and throws < 25:
+		_player.global_position = FREE
+		_player.carry([&"rotwein"] as Array[StringName])
+		await _throw(false, 55)
+		check(_player.carried.is_empty(), "wirft keine Regalware")
+		await _seconds(1.5)
+		throws += 1
+	check(not Breakage.last.is_empty(), "Wein bricht nie")
+	var broken := _lying().filter(Tidy.is_broken)
+	check(broken.size() == 1, "%d Reste liegen" % broken.size())
+	if broken.is_empty():
+		return
+	for i in 900:
+		await get_tree().physics_frame
+		if Spills.is_calm():
+			break
+	var spilled := Spills.total()
+	check(spilled > 0.1, "keine Lache nach dem Bruch")
+	_player.global_position = Vector3(broken[0].global_position.x, 0, broken[0].global_position.z + 1.4)
+	await physics_frames(2)
+	_look_at(broken[0].grip_point())
+	await _tap(KEY_E)
+	check(_player.tidy.scraps == ([&"rotwein"] as Array[StringName]), "im Sack: %s" % [_player.tidy.scraps])
+	var bin: Node3D = get_tree().get_nodes_in_group("bins").filter(func(node: Node) -> bool: return is_ancestor_of(node))[0]
+	for i in 8:
+		_player.global_position = bin.global_position * Vector3(1, 0, 1) + Vector3(0, 0, 1.7).rotated(Vector3.UP, i * TAU / 8)
+		await physics_frames(2)
+		_look_at(bin.global_position + Vector3.UP * 0.6)
+		if _player.tidy.bin_in_reach():
+			break
+	await _tap(KEY_E)
+	check(_player.tidy.scraps.is_empty(), "Tonne nimmt den Bruch nicht")
+	check(Spills.total() > spilled * 0.7, "die Lache verschwindet von selbst")
+	# Eine Bahn mit der Scheuersaugmaschine von Hand gefahren.
+	var scrubber: Scrubber = _game.find_children("*", "Scrubber", true, false)[0]
+	scrubber.global_transform = Transform3D(Basis.IDENTITY, Breakage.last[0] * Vector3(1, 0, 1) + Vector3(0, 0, 3))
+	scrubber.set_physics_process(false)
+	scrubber.set_working(true)
+	for i in 360:
+		await get_tree().physics_frame
+		scrubber.drive(1.0, 0.0, false, 1.0 / 60)
+		scrubber._animate(1.0 / 60)
+		if scrubber.wipes():
+			scrubber._clean()
+	check(Spills.total() < spilled * 0.7 and scrubber.dirty > 0.0, "Maschine wischt nicht: %.2f von %.2f l" % [Spills.total(), spilled])
 
 
 func test_handling_staff_steps_aside_for_a_thrown_crate() -> void:
@@ -856,6 +921,7 @@ func test_handling_jack_follows_while_packing() -> void:
 	var jack := _far_jack(Vector3(0, 0, 2), 0.0)
 	_order({&"aepfel": 20})
 	await _stand(FREE + Vector3(0, 0, 3))
+	_player.carry([&"aepfel"] as Array[StringName])
 	await _seconds(2.0)
 	check(jack.pilot == null, "fährt ohne Ausbau mit")
 	_game.progress.owned[&"ruf"] = 3
@@ -878,6 +944,46 @@ func test_handling_jack_follows_while_packing() -> void:
 	saved.erase("call")
 	await _restart(saved)
 	check(_game.summon.follows, "alter Spielstand lädt nicht")
+
+
+## Mit leeren Händen steht er schon bei der nächsten Ware, bevor man dort ist.
+func test_handling_jack_drives_ahead_to_the_next_good() -> void:
+	await _start()
+	var jack := _far_jack(Vector3(0, 0, 2), 0.0)
+	_order({&"aepfel": 6, &"gurken": 8})
+	_game.progress.owned[&"ruf"] = 3
+	await _stand(Vector3(1.5, 0, 2))
+	var step := Guide.next_step(_game)
+	check(step.good == &"gurken" and jack.load_point().distance_to(step.at) > 6.0, "Aufbau: %s" % step)
+	await _seconds(1.5)
+	await _until_it_stands(1800)
+	check(jack.load_point().distance_to(step.at) < Balance.CALL_FOLLOW, "steht %.1f m daneben" % jack.load_point().distance_to(step.at))
+	check(_player.global_position.distance_to(Vector3(1.5, 0, 2)) < 0.1, "schiebt den Spieler")
+
+
+## Zwischen Regalwand und abgestelltem BT eingeklemmt: Wer laufen will, kommt heraus. Wer herumgehen kann, geht nicht hindurch.
+func test_handling_nobody_stays_shut_in() -> void:
+	await _start()
+	var jack := _vehicle("BT")
+	_put(jack, FREE, 0.0)
+	await _stand(FREE + Vector3(1.6, 0, 0))
+	_player.rig.yaw = PI / 2
+	await _hold([KEY_W], 90)
+	check(_player.global_position.x > FREE.x + 0.3, "läuft durch den BT: %s" % _player.global_position)
+	var walls: Array[StaticBody3D] = []
+	for side: Array in [[Vector3(1.7, 1, 0), Vector3(0.2, 2, 5)], [Vector3(0.9, 1, 0.5), Vector3(1.8, 2, 0.2)], [Vector3(0.9, 1, -1.0), Vector3(1.8, 2, 0.2)]]:
+		var wall := StaticBody3D.new()
+		wall.collision_layer = Layers.WORLD
+		_game.add_child(wall)
+		Geo.collider(wall, side[1], Vector3.ZERO)
+		wall.global_position = FREE + side[0]
+		walls.append(wall)
+	await _stand(FREE + Vector3(1.0, 0, -0.25))
+	_player.rig.yaw = PI / 2
+	await _hold([KEY_W], 150)
+	check(_player.global_position.x < FREE.x - 0.5, "bleibt eingeklemmt: %s" % _player.global_position)
+	await physics_frames(5)
+	check(_player.get_collision_exceptions().is_empty(), "geht weiter durch Fahrzeuge")
 
 
 ## Ein BT mit angefangener Palette, zuletzt gefahren.

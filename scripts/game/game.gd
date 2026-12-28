@@ -1863,6 +1863,7 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 func land(crate: LooseCrate, velocity: Vector3) -> void:
 	if not is_instance_valid(crate) or crate.is_queued_for_deletion():
 		return
+	Throwing.thud(self, crate, velocity)
 	if not Goods.is_pack(crate.good):
 		Throwing.land(self, crate, velocity)
 		return
@@ -2067,6 +2068,8 @@ func is_spare(good: StringName) -> bool:
 		return false
 	return work.have.get(good, 0) > (work.order as Order).lines.get(good, 0)
 
+
+## Eine geworfene Kiste ist zur Ruhe gekommen, siehe Throwing.
 func settle(crate: LooseCrate) -> void:
 	Throwing.settle(self, crate)
 
