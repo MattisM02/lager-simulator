@@ -29,6 +29,10 @@ Rundherum:
 - Der Laden zeigt je Spalte, was frei ist, und die nächste gesperrte Karte; der Rest kommt mit der Lagerstufe
 - Obst und Gemüse stehen auf Paletten in Reihen am Boden, nie im Regal. Darüber hängen die Platznummern, dazwischen fährt der BT hindurch
 - Jeder Auftrag füllt eine ganze Palette: sieben Lagen, samt Holz 1,82 m hoch
+- Regalware: 63 Artikel, jeder in seiner eigenen Verpackung, liegt im Regal und kommt mit der Lagerstufe ins Sortiment (`scripts/warehouse/packs.gd`). Ein Auftrag ist entweder Obst oder Regalware, das Zeichen auf der Karte sagt es
+- Regalware stapelt man selbst: Vorschau in Grün, Gelb oder Rot mit eigener Form, Q dreht, E setzt, mit leeren Händen nimmt E sie wieder. Es zählen Auflage, Belastbarkeit, Schwerpunkt und Überstand; die ersten drei Paletten sind nachsichtig
+- Schlechte Stapel neigen sich und knarzen, dann fällt nur, was betroffen ist. Heiles hebt man auf, Bruch und Scherben kommen in den Müllbehälter, die Lache saugt die Scheuersaugmaschine auf. Der Auftrag bleibt immer erfüllbar
+- Volle, ebene Lagen bringen Trinkgeld, ein dichter, heiler Stapel eine Prämie; Eingedrücktes kostet
 - Lagerart je Ware: `"store"` in `scripts/warehouse/goods.gd` steht auf `&"boden"` oder `&"regal"`. Regale gibt es zu kaufen, sobald eine Ware hineingehört
 - Lagen, Kisten je Griff, Gangbreite, Sorten und Löhne: benannte Werte in `scripts/game/balance.gd`
 - Die Planung beginnt mit Bodenreihe, BT und Ware; nach dem ersten Auftrag kommen die übrigen Kacheln dazu
@@ -66,6 +70,7 @@ Rundherum:
 | V / Tab | Ich ↔ dritte Person / Planung von oben |
 | E | einsteigen, absteigen, Kiste nehmen, Kiste abstellen |
 | R / F | Gabel heben (aufnehmen) / senken (absetzen); zu Fuß stellt F die Kiste auf den Boden |
+| Q | Packung drehen, beim Fahrzeug die oberste wieder nehmen |
 | 1 2 3 | Stapler: Gabel auf Regalebene |
 | Leertaste | springen, im Fahrzeug bremsen |
 | U | Laden mit Ausbauten, Meilensteinen und Umzug |
@@ -115,6 +120,7 @@ Engine-Fehler und Warnungen machen einen Test ebenfalls rot.
 
 ## Gameplay einstellen
 Tempo, Preise, Löhne, Auftragsraten und Ausbauten stehen alle in `scripts/game/balance.gd`: Zahl ändern, Spiel neu starten.
+Stapelregeln (leicht und normal), Einrasten, Bruch, Prämien und die Mischung der Aufträge stehen dort unter „Regalware“.
 Reichweite, Zielkegel, Puffer und Lenkhilfe stehen in `scripts/player/assist.gd`.
 Ziele und Aufgaben stehen oben in `scripts/game/progress.gd`, Ein- und Verkaufspreise der Waren in `scripts/warehouse/goods.gd`.
 Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung andere Zahlen erwarten.

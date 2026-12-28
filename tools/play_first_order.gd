@@ -10,7 +10,7 @@ extends SceneTree
 const TRIES := [[&"forward", &""], [&"forward", &"left"], [&"forward", &"right"], [&"back", &""], [&"back", &"left"], [&"back", &"right"]]
 ## So viele Bilder je Auftrag höchstens.
 const LIMIT := 60 * 60 * 4
-const PAD_KEYS := {"X": JOY_BUTTON_X, "RB": JOY_BUTTON_RIGHT_SHOULDER, "LB": JOY_BUTTON_LEFT_SHOULDER, "A": JOY_BUTTON_A}
+const PAD_KEYS := {"X": JOY_BUTTON_X, "RB": JOY_BUTTON_RIGHT_SHOULDER, "LB": JOY_BUTTON_LEFT_SHOULDER, "A": JOY_BUTTON_A, "Q": JOY_BUTTON_DPAD_LEFT}
 const WAYS := {&"forward": KEY_W, &"back": KEY_S, &"left": KEY_A, &"right": KEY_D, &"brake": KEY_SPACE}
 
 var _game: Game
