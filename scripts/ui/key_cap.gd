@@ -23,6 +23,11 @@ var strong := false:
 			return
 		strong = value
 		queue_redraw()
+## Auf hellen Knöpfen: eine glatte Fläche in dieser Farbe statt der Taste mit Fuß.
+var flat := Color.TRANSPARENT:
+	set(value):
+		flat = value
+		_measure()
 var _letters: int
 
 
@@ -41,11 +46,19 @@ func rename() -> void:
 
 
 func _measure() -> void:
-	custom_minimum_size = Vector2(maxf(roundf(_letters * 1.75), ceilf(Ui.width(text, _letters, Ui.sign_font())) + SIDE * 2), roundf(_letters * 1.2) + FOOT)
+	custom_minimum_size = Vector2(maxf(roundf(_letters * 1.75), ceilf(Ui.width(text, _letters, Ui.sign_font())) + SIDE * 2), roundf(_letters * 1.2) + _foot())
 	queue_redraw()
 
 
+func _foot() -> int:
+	return FOOT if flat.a == 0.0 else 0
+
+
 func _draw() -> void:
+	if flat.a > 0.0:
+		draw_style_box(Ui.box(flat, 5), face())
+		Ui.write_sign(self, text, face(), _letters, Ui.TEXT)
+		return
 	var look := Ui.box(Ui.ACCENT if strong else Color(1, 1, 1, 0.13), 5, 0, Ui.ACCENT.darkened(0.35) if strong else Color(1, 1, 1, 0.34))
 	look.border_width_bottom = FOOT
 	draw_style_box(look, Rect2(Vector2.ZERO, size))
@@ -54,4 +67,4 @@ func _draw() -> void:
 
 ## Die Fläche, auf der das Zeichen steht.
 func face() -> Rect2:
-	return Rect2(0, 0, size.x, size.y - FOOT)
+	return Rect2(0, 0, size.x, size.y - _foot())
