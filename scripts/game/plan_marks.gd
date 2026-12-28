@@ -91,7 +91,7 @@ static func load_colors(truck: Truck) -> PackedColorArray:
 	var result := PackedColorArray()
 	var there := truck.loads if truck.is_docked() else 0
 	for i in 9:
-		result.append(Rack.FREE if i >= there else EARNED if truck.loads >= Truck.CAPACITY else WAITING)
+		result.append(Store.FREE if i >= there else EARNED if truck.loads >= Truck.CAPACITY else WAITING)
 	return result
 
 
@@ -213,17 +213,17 @@ func _seat_racks() -> void:
 	var screen := get_viewport().get_visible_rect()
 	# Größer als jedes Schild: Was weiter weg liegt, braucht keine genaue Rechnung.
 	var near := panels.map(func(card: Rect2) -> Rect2: return card.grow(110.0))
-	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+	for rack: Store in get_tree().get_nodes_in_group("stores"):
 		if not rack.tag or not rack.tag.visible:
 			continue
-		var home := rack.to_global(Vector3(0, Rack.TAG_HEIGHT, 0))
-		rack.tag.global_position = home
-		if camera.is_position_behind(home):
-			continue
-		var at := camera.unproject_position(home)
+		var home := rack.to_global(Vector3(0, rack.tag_height(), 0))
+		var at := Vector2.INF if camera.is_position_behind(home) else camera.unproject_position(home)
 		var close := false
 		for card: Rect2 in near:
 			close = close or card.has_point(at)
+		# Nur bewegen, was sich bewegt: Jedes Setzen meldet Schild und Balken neu an den Renderer.
+		if not rack.tag.global_position.is_equal_approx(home):
+			rack.tag.global_position = home
 		if not close:
 			continue
 		var shift := beside(Crew.tag_rect(rack.tag, camera), screen, panels)

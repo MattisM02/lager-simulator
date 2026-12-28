@@ -1,0 +1,423 @@
+extends TestCase
+## Abwechslung: Besonderheiten von Aufträgen und Tagen, und die Kurve bis Stunde 15.
+
+const Model := preload("res://tools/curve_model.gd")
+
+var _game: Game
+
+
+func _start() -> void:
+	Goods.moved = {}
+	_game = add_scene("res://scenes/main.tscn")
+	_game.weather._left = INF
+	_game.orders.clear()
+	_game._order_timer = INF
+	_game._rush_timer = INF
+	_game._demand_timer = INF
+	await physics_frames(3)
+
+
+func clean_up() -> void:
+	Hall.express = false
+	await super()
+
+
+func _order(number: int, lines: Dictionary, lane := 0) -> Order:
+	var order := Order.new()
+	order.number = number
+	order.lane = lane
+	order.lines = lines
+	order.reward = 100
+	_game.orders.append(order)
+	return order
+
+
+func _pallet(goods: Array) -> Pallet:
+	var pallet := Pallet.create()
+	for good: StringName in goods:
+		for i in 4:
+			pallet.crates.append(good)
+	_game.add_child(pallet)
+	return pallet
+
+
+## Verlädt die Palette von Hand und nennt den Lohn.
+func _ship(order: Order, pallet: Pallet) -> int:
+	var before := _game.money
+	_game.progress.streak = 0
+	_game._ship(order, pallet)
+	return _game.money - before
+
+
+func test_tables_are_complete() -> void:
+	var game := Glyph.new(&"folge")
+	game.free()
+	var signs := FileAccess.get_file_as_string("res://scripts/ui/glyph.gd")
+	for id: StringName in Variety.QUIRKS:
+		var row: Dictionary = Variety.QUIRKS[id]
+		check(row.steps.size() == row.pay.size(), "%s: nicht je Schwierigkeit ein Lohn" % id)
+		check(row.steps.size() <= Balance.QUIRK_GRADES.size() + 1, "%s: unerreichbare Schwierigkeit" % id)
+		for i in range(1, row.pay.size()):
+			check(row.pay[i] > row.pay[i - 1], "%s zahlt für Schwereres nicht mehr" % id)
+		check(signs.contains("&\"%s\":" % row.sign), "%s hat kein Zeichen" % id)
+	for id: StringName in Variety.DAYS:
+		var day: Dictionary = Variety.DAYS[id]
+		check(id == &"normal" or signs.contains("&\"%s\":" % day.sign), "%s hat kein Zeichen" % id)
+	for pair in Variety.PAIRS:
+		check(pair.ids.all(func(id: StringName) -> bool: return Variety.QUIRKS.has(id)), "%s gibt es nicht" % [pair.ids])
+
+
+func _dressed(variety: Variety) -> Array:
+	var result := []
+	for number in range(1, 60):
+		var rng := RandomNumberGenerator.new()
+		rng.seed = number
+		var order := Order.random(number, rng)
+		variety.dress(order, 100)
+		result.append([order.lane, order.quirks.map(func(quirk: Quirk) -> Array: return quirk.to_save())])
+	for number in range(1, 80):
+		result.append(variety.offers(number))
+	return result
+
+
+## Der Startwert steht im Spielstand: Nach dem Laden kommt dasselbe wie ohne.
+func test_same_seed_brings_the_same() -> void:
+	var first := Variety.new()
+	first.start(77)
+	first.day = 20
+	first.seen = {&"folge": true, &"ruhig": true, &"paar": true, &"fenster": true}
+	first.done = {&"ruhig": [3, 1]}
+	var second := Variety.new()
+	second.from_save(bytes_to_var(var_to_bytes(first.to_save())))
+	var other := Variety.new()
+	other.from_save(first.to_save())
+	other.seed_value = 78
+	var here := _dressed(first)
+	check(here == _dressed(second), "Nach dem Laden kommt anderes")
+	check(here != _dressed(other), "Der Startwert ändert nichts")
+
+
+func test_quirks_come_one_after_the_other() -> void:
+	var variety := Variety.new()
+	variety.start(5)
+	var came: Array[StringName] = []
+	variety.appeared.connect(func(id: StringName) -> void: came.append(id))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for number in range(1, 80):
+		var order := Order.random(number, rng)
+		variety.dress(order, number - 1)
+		if number <= int(Variety.QUIRKS[&"folge"].after):
+			check(order.quirks.is_empty(), "Auftrag %d ist schon besonders" % number)
+	check(came == [&"folge", &"ruhig", &"paar", &"fenster"], "Reihenfolge: %s" % [came])
+	var order := Order.random(90, rng)
+	variety.dress(order, 90, Balance.QUIRK_MOST)
+	check(order.quirks.is_empty(), "Mehr besondere zugleich als erlaubt")
+
+
+## Wer etwas oft genug schafft, bekommt es schwerer; leichter wird es nie, verlieren kann man nichts.
+func test_success_raises_the_grade() -> void:
+	var variety := Variety.new()
+	var reached: Array[int] = []
+	variety.grade_reached.connect(func(_id: StringName, grade: int) -> void: reached.append(grade))
+	for grade in Balance.QUIRK_GRADES.size():
+		for i in Balance.QUIRK_GRADES[grade]:
+			check(variety.grade(&"ruhig") == grade, "Zu früh auf Stufe %d" % variety.grade(&"ruhig"))
+			variety.succeed(&"ruhig", grade)
+	check(reached == [1, 2, 3, 4], "Stufen: %s" % [reached])
+	for i in 50:
+		variety.succeed(&"ruhig", 4)
+	check(variety.grade(&"ruhig") == 4, "Es geht über die letzte Stufe hinaus")
+
+
+func test_stacking_in_order_pays_more() -> void:
+	await _start()
+	var order := _order(50, {&"aepfel": 16, &"gurken": 12})
+	var quirk := Quirk.new(&"folge", 0)
+	quirk.goods.assign([&"gurken"])
+	order.quirks = [quirk]
+	order.sort_lines({&"aepfel": 1.0, &"gurken": 2.0})
+	check(order.lines.keys()[0] == &"gurken", "Was nach unten gehört, steht nicht zuerst")
+	check(order.is_early(&"aepfel", {&"gurken": 8}) and not order.is_early(&"aepfel", {&"gurken": 12}) and not order.is_early(&"gurken", {}), "Falsche Ware gilt als dran")
+	var right := _pallet([&"gurken", &"gurken", &"gurken", &"aepfel", &"aepfel", &"aepfel", &"aepfel"])
+	var wrong := _pallet([&"aepfel", &"gurken", &"gurken", &"gurken", &"aepfel", &"aepfel", &"aepfel"])
+	check(is_equal_approx(QuirkWatch.factor(order, right), quirk.pay()), "Richtig gestapelt zahlt nicht mehr")
+	check(QuirkWatch.factor(order, wrong) == 1.0 and quirk.is_lost(order, wrong), "Falsch gestapelt zahlt mehr")
+	check(order.matches(wrong), "Falsch gestapelt wird nicht mehr angenommen")
+	var pay := _ship(order, right)
+	check(pay == roundi(100 * quirk.pay()), "Lohn %d" % pay)
+	check(_game.progress.variety.total() == 1, "Der Erfolg zählt nicht")
+
+
+## Der Wegweiser führt zuerst zu dem, was unten liegen muss, auch wenn anderes näher am Anfang des Wegs steht.
+func test_guide_follows_the_stack() -> void:
+	await _start()
+	var jack: PalletJack = get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0]
+	jack.grab(Pallet.create())
+	var order := _order(50, {&"zitronen": 12, &"nektarinen": 16})
+	var ways := _game.ways()
+	var goods := order.lines.keys()
+	goods.sort_custom(func(a: StringName, b: StringName) -> bool: return ways[a] < ways[b])
+	check(Guide.next_step(_game).good == goods[0], "Ohne Vorgabe kommt nicht das Erste am Weg")
+	var quirk := Quirk.new(&"folge", 0)
+	quirk.goods.assign([goods[1]])
+	order.quirks = [quirk]
+	_game._sort_orders()
+	check(Guide.next_step(_game).good == goods[1], "Der Wegweiser führt nicht zur untersten Ware")
+	# Zu früh gegriffen: Hinweis und Wegweiser sagen dasselbe, nämlich zurückstellen.
+	_game.player.carry([goods[0], goods[0]])
+	var step := Guide.next_step(_game)
+	check(_game.is_spare(goods[0]) and step.get("wrong", false) and step.sign == &"abstellen", "Zu früh Gegriffenes soll nicht zurück: %s" % [step])
+	check(_game.crate_hint(jack.load_pallet, true).tone < 0, "Auf der Palette leuchtet es trotzdem grün")
+	_game.player.carry([goods[1], goods[1]])
+	check(not _game.is_spare(goods[1]) and _game.crate_hint(jack.load_pallet, true).tone > 0, "Das Richtige gilt als zu früh")
+	# Ist die Folge verspielt, wird normal weitergepackt.
+	jack.load_pallet.crates.assign([goods[0], goods[0], goods[0], goods[0]])
+	_game.player.carry([goods[0]])
+	check(not _game.is_spare(goods[0]), "Nach dem Fehler darf man nicht weiterpacken")
+
+
+## Hart bremsen drückt auf die Ladung, ausrollen nicht.
+func test_gentle_driving_is_measured() -> void:
+	await _start()
+	var jack: PalletJack = get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0]
+	var strains := []
+	for hard: bool in [false, true]:
+		jack.global_transform = Transform3D(Basis.IDENTITY, Vector3(5.5, 0, 9))
+		jack.speed = 0.0
+		var pallet := _pallet([&"aepfel", &"aepfel"])
+		jack.grab(pallet)
+		_game.player.enter(jack)
+		await physics_frames(3)
+		_game.quirk_watch.strain = 0.0
+		pallet.strain = 0.0
+
+		Input.action_press("move_forward")
+		await physics_frames(70)
+		Input.action_release("move_forward")
+		check(pallet.strain < 0.5, "Anfahren zählt: %.2f" % pallet.strain)
+		if hard:
+			Input.action_press("move_back")
+		await physics_frames(30)
+		Input.action_release("move_back")
+		strains.append(pallet.strain)
+		jack.load_pallet = null
+		pallet.queue_free()
+		await physics_frames(2)
+	var steps: Array = Variety.QUIRKS[&"ruhig"].steps
+	check(strains[0] < steps[-1], "Ausrollen zählt %.2f" % strains[0])
+	check(strains[1] > steps[0], "Hart bremsen zählt nur %.2f" % strains[1])
+
+
+func test_fragile_load_forgives_nothing_but_the_bonus() -> void:
+	await _start()
+	var order := _order(50, {&"aepfel": 28})
+	order.quirks = [Quirk.new(&"ruhig", 1)]
+	var pallet := _pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel"])
+	pallet.strain = order.quirks[0].step()
+	check(is_equal_approx(QuirkWatch.factor(order, pallet), order.quirks[0].pay()), "Ruhig gefahren zahlt nicht mehr")
+	pallet.jolted = true
+	check(QuirkWatch.factor(order, pallet) == 1.0, "Angestoßen zahlt mehr")
+	pallet.jolted = false
+	pallet.strain += 0.1
+	check(_ship(order, pallet) == 100, "Zu ruppig: nicht der normale Lohn")
+	check(_game.progress.variety.total() == 0, "Zu ruppig zählt als geschafft")
+
+
+func test_double_load_pays_with_the_second_pallet() -> void:
+	await _start()
+	var first := _order(50, {&"aepfel": 28}, 0)
+	var second := _order(51, {&"gurken": 28}, 1)
+	first.quirks = [Quirk.new(&"paar", 0)]
+	_game.progress.variety.join(first, second)
+	check(first.lane == second.lane, "Verschiedene Tore")
+	check(first.quirk(&"paar").twin == 51 and second.quirk(&"paar").twin == 50, "Sie kennen sich nicht")
+	check(_ship(first, _pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel"])) == 100, "Schon die erste zahlt mehr")
+	check(second.quirk(&"paar").left > 0.0, "Die Frist läuft nicht")
+	var pay := roundi(100 * second.quirk(&"paar").pay())
+	check(_ship(second, _pallet([&"gurken", &"gurken", &"gurken", &"gurken", &"gurken", &"gurken", &"gurken"])) == pay, "Die zweite zahlt nicht %d" % pay)
+	# Zu spät: Die Besonderheit verschwindet, der Auftrag bleibt.
+	first = _order(52, {&"aepfel": 28})
+	second = _order(53, {&"aepfel": 28})
+	first.quirks = [Quirk.new(&"paar", 0)]
+	_game.progress.variety.join(first, second)
+	_ship(first, _pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel"]))
+	_game.quirk_watch._run_clocks(second.quirks[0].step() + 0.1)
+	check(second.quirks.is_empty() and second in _game.orders, "Nach der Frist: %s" % [second.quirks])
+
+
+func test_express_twin_keeps_its_price() -> void:
+	await _start()
+	Hall.express = true
+	var first := _order(50, {&"aepfel": 28}, Hall.EXPRESS_LANE)
+	first.reward = 150
+	var second := _order(51, {&"gurken": 28}, 1)
+	first.quirks = [Quirk.new(&"paar", 0)]
+	_game.progress.variety.join(first, second)
+	check(first.lane == 1 and second.lane == 1 and first.reward == 100 and second.reward == 100, "Tor %d, Löhne %d und %d" % [first.lane, first.reward, second.reward])
+
+
+func test_pickup_window_opens_and_closes() -> void:
+	await _start()
+	var order := _order(50, {&"aepfel": 28})
+	var quirk := Quirk.new(&"fenster", 0)
+	quirk.wait = 10.0
+	quirk.left = quirk.step()
+	order.quirks = [quirk]
+	var pallet := _pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel"])
+	check(QuirkWatch.factor(order, pallet) == 1.0, "Vor der Zeit zahlt es mehr")
+	_game.quirk_watch._run_clocks(10.0)
+	check(is_equal_approx(QuirkWatch.factor(order, pallet), quirk.pay()), "Im Fenster zahlt es nicht mehr")
+	_game.quirk_watch._run_clocks(quirk.step())
+	check(QuirkWatch.factor(order, pallet) == 1.0 and order in _game.orders, "Danach zahlt es noch mehr")
+
+
+func test_staff_leaves_special_orders_for_a_while() -> void:
+	await _start()
+	_game.progress.owned[&"personal"] = 1
+	var order := _order(50, {&"aepfel": 4})
+	order.quirks = [Quirk.new(&"ruhig", 0)]
+	_game._let_staff_work(0.1)
+	check(order.helper < 0, "Das Personal nimmt ihn sofort")
+	order.held = Balance.QUIRK_HOLD
+	_game.quirk_watch._run_clocks(0.1)
+	_game._let_staff_work(0.1)
+	check(order.quirks.is_empty() and order.helper == 0, "Er bleibt für immer liegen")
+
+
+func test_days_change_the_rules() -> void:
+	await _start()
+	var variety := _game.progress.variety
+	variety.begin_day(3, &"ernte")
+	check(not variety.clocked, "Von außen begonnen läuft die eigene Uhr weiter")
+	variety.tick(Balance.VARIETY_DAY * 2.0)
+	check(variety.day == 3, "Der Tag endet trotzdem von selbst")
+	var pay := _game.storing_pay()
+	var price := _game.delivery_price(&"aepfel")
+	variety.begin_day(4, &"normal")
+	check(pay == _game.storing_pay() * 2, "Erntetag: Einlagern bringt %d statt %d" % [pay, _game.storing_pay() * 2])
+	check(price < _game.delivery_price(&"aepfel"), "Erntetag: Ware ist nicht billiger")
+	var order := _order(50, {&"aepfel": 28})
+	var usual := _game.reward_for(order, true)
+	variety.begin_day(5, &"chefsache")
+	check(_game.reward_for(order, true) == roundi(usual * 1.3) and _game.reward_for(order) == 100, "Chefsache: %d und %d" % [_game.reward_for(order, true), _game.reward_for(order)])
+	variety.begin_day(20, &"grosskunde")
+	var rng := RandomNumberGenerator.new()
+	var lanes := {}
+	for number in range(100, 130):
+		var next := Order.random(number, rng)
+		variety.dress(next, 0)
+		lanes[next.lane] = true
+	check(lanes.size() == 1, "Großkunde an %d Toren" % lanes.size())
+
+
+## Schnittstelle für die Besprechung am Morgen: lauter Verschiedenes, und Neues ist an seinem ersten Tag dabei.
+func test_day_offers() -> void:
+	var variety := Variety.new()
+	variety.start(9)
+	for number in range(1, 100):
+		var offers := variety.offers(number, 3)
+		var known := Variety.DAYS.keys().filter(func(id: StringName) -> bool: return number >= int(Variety.DAYS[id].after))
+		check(offers.size() == mini(known.size(), 3), "Tag %d bietet %d" % [number, offers.size()])
+		for id in offers:
+			check(id in known and offers.count(id) == 1, "Tag %d bietet %s" % [number, offers])
+		for id: StringName in known:
+			check(int(Variety.DAYS[id].after) != number or offers[0] == id, "Tag %d: %s fehlt" % [number, id])
+
+
+func test_quirks_survive_saving() -> void:
+	await _start()
+	var order := _order(50, {&"aepfel": 16, &"gurken": 12})
+	var stack := Quirk.new(&"folge", 0)
+	stack.goods.assign([&"gurken"])
+	var window := Quirk.new(&"fenster", 2)
+	window.wait = 12.0
+	window.left = 40.0
+	order.quirks = [stack, window]
+	order.held = 7.0
+	_game.progress.variety.done = {&"ruhig": [3, 2]}
+	var data: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))
+	var seed_value := _game.progress.variety.seed_value
+	_game.orders.clear()
+	_game.progress.variety.done = {}
+	_game.from_save(data)
+	var loaded: Order = _game.orders[0]
+	check(loaded.quirks.size() == 2 and loaded.fixed_goods() == [&"gurken"], "Geladen: %s" % [loaded.quirks])
+	check(loaded.quirks[1].grade == 2 and is_equal_approx(loaded.quirks[1].wait, 12.0) and is_equal_approx(loaded.held, 7.0), "Frist und Stufe fehlen")
+	check(_game.progress.variety.grade(&"ruhig") == 1 and _game.progress.variety.seed_value == seed_value, "Können oder Startwert fehlen")
+
+
+func test_older_saves_start_with_variety() -> void:
+	var progress := Progress.new()
+	var data := progress.to_save()
+	data.erase("variety")
+	var loaded := Progress.new()
+	loaded.from_save(data)
+	check(loaded.variety.seed_value != 0 and loaded.variety.today == &"normal" and loaded.variety.done.is_empty(), "Alter Stand: %s" % [loaded.variety.to_save()])
+
+
+## Zeichen und Stand passen in die Karte, auch bei zwei Besonderheiten.
+func test_card_shows_what_is_special() -> void:
+	await _start()
+	var order := _order(150, {&"aepfel": 8, &"gurken": 8, &"nektarinen": 8, &"zitronen": 4})
+	var stack := Quirk.new(&"folge", 2)
+	stack.goods.assign([&"gurken", &"nektarinen", &"zitronen"])
+	order.quirks = [stack, Quirk.new(&"ruhig", 0), Quirk.new(&"fenster", 0)]
+	order.quirks[2].wait = 100.0
+	var cards: OrderCards = _game.find_children("*", "OrderCards", true, false)[0]
+	for i in 20:
+		await get_tree().process_frame
+	cards.refresh()
+	var card := cards.cards()[0]
+	check(card._quirks.filter(func(row: QuirkRow) -> bool: return row.visible).size() == 3, "Nicht jede Besonderheit hat eine Zeile")
+	check(card.get_combined_minimum_size().x <= OrderCards.WIDTH, "Karte ist %.0f breit" % card.get_combined_minimum_size().x)
+
+
+## So viele Minuten dürfen bis Stunde 15 höchstens vergehen, ohne dass etwas Neues oder Schwereres kommt.
+const LONGEST_PAUSE := 75.0
+
+
+## Ausgerechnet mit den echten Preisen und Löhnen, siehe tools/curve_model.gd. Zählt nur, was sich anders spielt
+## oder zum ersten Mal da ist, keine weitere Stufe von Bekanntem und nichts, was erst geplant ist.
+func _check_curve(type: StringName) -> void:
+	for start in 2:
+		var model := Model.new(type, start + 1)
+		model.run(15.0)
+		var gap := model.longest_gap([&"gross", &"koennen"], 15.0)
+		check(gap.minutes <= LONGEST_PAUSE, "%s, Startwert %d: %.0f Minuten nichts Neues ab Stunde %.1f" % [type, start + 1, gap.minutes, gap.from])
+		var first := model.news.filter(func(entry: Dictionary) -> bool: return entry.id == "standort " + Site.LIST[1].name)
+		check(first.size() == 1 and first[0].time > 1800.0 and first[0].time < 3.0 * 3600.0, "%s: zweiter Standort zur falschen Zeit, %s" % [type, first])
+		check(model.money > 0.0, "%s ist pleite" % type)
+
+
+func test_curve_has_no_dead_stretch_when_calm() -> void:
+	_check_curve(&"ruhig")
+
+
+func test_curve_has_no_dead_stretch_for_most() -> void:
+	_check_curve(&"normal")
+
+
+func test_curve_has_no_dead_stretch_when_skilled() -> void:
+	_check_curve(&"geuebt")
+
+
+## Wer vor der neuen Rechnung Sterne gesammelt hat, behält sie, und der nächste bleibt erreichbar.
+func test_older_stars_keep_their_worth() -> void:
+	var old := Progress.new()
+	old.stars = 10
+	old.level = Balance.MOVE_LEVEL
+	var data := old.to_save()
+	data.erase("star_earned")
+	var progress := Progress.new()
+	progress.from_save(data)
+	check(progress.stars == 10 and progress.stars_ahead() == 0, "%d Sterne, %d dazu" % [progress.stars, progress.stars_ahead()])
+	check(progress.star_left() > 0 and progress.star_left() <= Balance.STAR_PRICE * 27.0, "Bis zum nächsten fehlen %d" % progress.star_left())
+	data.site_earned = 21 * roundi(Balance.OLD_STAR_PRICE)
+	var ready := Progress.new()
+	ready.from_save(data)
+	check(ready.stars_ahead() == 1, "Ein schon verdienter Stern ist weg")
+	progress.site_earned = progress.star_left()
+	check(progress.stars_ahead() == 1 and progress.can_move(), "Umsatz reicht nicht für den nächsten Stern")
+	progress.move()
+	check(progress.stars == 11 and progress.stars_ahead() == 0 and is_equal_approx(progress.star_part(), 0.0), "Nach dem Umzug: %d Sterne, %.2f" % [progress.stars, progress.star_part()])

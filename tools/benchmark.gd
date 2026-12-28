@@ -1,14 +1,20 @@
 extends SceneTree
 ## Misst Bildzeiten in einem vollen, ausgebauten Lager (braucht ein Fenster, ohne VSync):
-##   godot --path . --audio-driver Dummy --screen 1 -s res://tools/benchmark.gd -- [Angaben]
+##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/benchmark.gd -- [Angaben]
 ## Angaben: 1440p oder 1080p, hoch, mittel oder niedrig, klein (Lager vom ersten Tag),
 ## bilder (speichert je Szene ein Foto unter user://benchmark), sonst Teile von Szenennamen.
+## regal: Alle Ware liegt in Regalen statt in Bodenreihen, das sind doppelt so viele Paletten.
 ## skripte: statt der Szenen, was jedes Skript je Bild und je Physikschritt kostet.
+## werte=<Datei>: schreibt alle Bilder einzeln heraus, für benchmark_compare.gd.
 ##
 ## Alle Zeiten in Millisekunden. Bild: Abstand zweier Bilder. Skript: alles zwischen Bildbeginn und
 ## Zeichnen auf dem Hauptthread, Physik: die Skripte der Physikschritte. Zeichnen: der Renderer auf
 ## der CPU samt Warten auf die Grafikkarte, 3D: der Teil davon für die 3D-Ansicht. GPU: Zeit der
 ## Grafikkarte für die 3D-Ansicht, parallel zur CPU. >16,7: Bilder über dem Ziel von 60 fps.
+## Eigen: Skript, Physik und Zeichnen zusammen. Was ein Bild darüber hinaus dauert, kam meist von außen.
+##
+## Mit --fixed-fps 60 rückt das Spiel je Bild genau eine Sechzigstelsekunde vor: Bild 100 ist in jedem
+## Lauf dasselbe Bild. Über mehrere Läufe trennt benchmark_compare.gd so eigene Spitzen von fremden.
 ##
 ## „Rechner“ ist eine immer gleiche Rechenaufgabe vor und nach dem Lauf. Weichen ihre Zeiten von
 ## denen eines anderen Laufs ab, bremsten andere Programme, und die Läufe sind nicht vergleichbar.
@@ -17,6 +23,8 @@ const GOAL := 1000.0 / 60.0
 const SECONDS := 8.0
 ## Regalreihen quer zur Fahrgasse in der Mitte.
 const ROWS: Array[float] = [1.0, 8.0, 15.0, 22.0, 29.0, 36.0, 43.0]
+## Bodenreihen, mit den Gängen, die auch im Spiel dazwischen bleiben.
+const FLOOR_ROWS: Array[float] = [-5.0, 0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0]
 const COLUMNS: Array[float] = [-21.76, -18.88, -16.0, -13.12, -10.24, -7.36, 7.36, 10.24, 13.12, 16.0, 18.88, 21.76]
 
 
@@ -35,8 +43,10 @@ class Edge extends Node:
 var _game: Game
 var _player: Player
 var _small := false
+var _shelves := false
 var _photos := false
 var _scripts := false
+var _values: FileAccess
 var _wanted: Array[String] = []
 var _size := Vector2i(2560, 1440)
 var _quality := Game.Quality.HIGH
@@ -62,9 +72,14 @@ func _initialize() -> void:
 			"mittel": _quality = Game.Quality.MEDIUM
 			"niedrig": _quality = Game.Quality.LOW
 			"klein": _small = true
+			"regal": _shelves = true
 			"bilder": _photos = true
 			"skripte": _scripts = true
-			_: _wanted.append(word)
+			_:
+				if word.begins_with("werte="):
+					_values = FileAccess.open(word.trim_prefix("werte="), FileAccess.WRITE)
+				else:
+					_wanted.append(word)
 	_run()
 
 
@@ -101,8 +116,9 @@ func _run() -> void:
 	print("%s, %dx%d, Stufe %s, %s, %d Regale, %d Paletten, %d Knoten" % [RenderingServer.get_video_adapter_name(), root.size.x, root.size.y,
 			Game.QUALITY_NAMES[_quality], "Lager vom ersten Tag" if _small else "volles Lager",
 			get_nodes_in_group("racks").size(), get_nodes_in_group("pallets").size(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
-	print("%-12s %6s | %7s %7s %7s %7s | %6s %6s | %6s %6s | %6s %6s | %6s | %6s %6s | %6s" % ["Szene", "Bilder", "Schnitt", "99 %",
-			"längst.", ">16,7", "Skript", "längst", "Physik", "längst", "Zeichn", "längst", "3D", "GPU", "längst", "Draws"])
+	print("%-12s %6s | %-31s | %-31s | %6s | %6s | %6s | %6s | %-13s | %6s" % ["", "", "Bild", "Eigen", "", "", "", "", "GPU", ""])
+	print("%-12s %6s | %7s %7s %7s %7s | %7s %7s %7s %7s | %6s | %6s | %6s | %6s | %6s %6s | %6s" % ["Szene", "Bilder", "Schnitt", "99 %",
+			"längst.", ">16,7", "Schnitt", "99 %", "längst.", ">16,7", "Skript", "Physik", "Zeichn", "3D", "Schn.", "längst", "Draws"])
 	await _wait(3.0)
 	if _scripts:
 		for spot: Array in [["In der Halle", 0.2], ["In der Planung", 0.82]]:
@@ -234,12 +250,11 @@ func _scene(title: String, set_up: Callable, move: Callable, seconds := SECONDS)
 	_frames.clear()
 	_begun = 0
 	_measuring = true
-	var from := Time.get_ticks_usec()
 	var at := 0.0
 	while at < seconds:
 		move.call(at)
 		await process_frame
-		at = (Time.get_ticks_usec() - from) / 1000000.0
+		at += root.get_process_delta_time()
 	_measuring = false
 	for action in ["move_forward", "move_left"]:
 		Input.action_release(action)
@@ -272,40 +287,48 @@ func end_physics() -> void:
 
 
 func _print_result(title: String) -> void:
+	for i in _frames.size():
+		# Als Letztes die eigene Zeit auf der CPU.
+		_frames[i].append(_frames[i][1] + _frames[i][2] + _frames[i][3])
+		if _values:
+			_values.store_line("%s;%d;%s" % [title, i, ";".join(Array(_frames[i]).map(func(value: float) -> String: return "%.3f" % value))])
 	var columns: Array[Array] = []
-	for column in 7:
+	for column in 8:
 		var values := _frames.map(func(frame: PackedFloat32Array) -> float: return frame[column])
 		values.sort()
 		var total := 0.0
 		for value: float in values:
 			total += value
 		columns.append([total / values.size(), values[int(values.size() * 0.99)], values[-1]])
-	var late := _frames.filter(func(frame: PackedFloat32Array) -> bool: return frame[0] > GOAL).size()
-	print("%-12s %6d | %7.2f %7.2f %7.2f %7d | %6.2f %6.2f | %6.2f %6.2f | %6.2f %6.2f | %6.2f | %6.2f %6.2f | %6d" % [title, _frames.size(),
-			columns[0][0], columns[0][1], columns[0][2], late, columns[1][0], columns[1][2], columns[2][0], columns[2][2],
-			columns[3][0], columns[3][2], columns[4][0], columns[5][0], columns[5][2], columns[6][0]])
+	var late := [0, 7].map(func(column: int) -> int: return _frames.filter(func(frame: PackedFloat32Array) -> bool: return frame[column] > GOAL).size())
+	print("%-12s %6d | %7.2f %7.2f %7.2f %7d | %7.2f %7.2f %7.2f %7d | %6.2f | %6.2f | %6.2f | %6.2f | %6.2f %6.2f | %6d" % ([title, _frames.size()]
+			+ columns[0] + [late[0]] + columns[7] + [late[1], columns[1][0], columns[2][0], columns[3][0], columns[4][0], columns[5][0], columns[5][2], columns[6][0]]))
 	# Die drei längsten Bilder einzeln: Wer hat sie aufgehalten?
 	var order := range(_frames.size())
 	order.sort_custom(func(a: int, b: int) -> bool: return _frames[a][0] > _frames[b][0])
 	for index: int in order.slice(0, 3):
 		var frame := _frames[index]
-		print("    Bild %5d: %6.2f  Skript %.2f, Physik %.2f, Zeichnen %.2f, GPU %.2f" % [index, frame[0], frame[1], frame[2], frame[3], frame[5]])
+		print("    Bild %5d: %6.2f, eigen %.2f = Skript %.2f + Physik %.2f + Zeichnen %.2f, GPU %.2f" % [index, frame[0], frame[7], frame[1],
+				frame[2], frame[3], frame[5]])
 
 
-## Spielstand mit allen Ausbauten: größte Halle, alle Regalplätze belegt, Personal und Fahrzeuge.
+## Spielstand mit allen Ausbauten: größte Halle, alle Lagerplätze belegt, Personal und Fahrzeuge.
 func _full_warehouse() -> Dictionary:
 	var owned := {}
 	for id: StringName in Progress.UPGRADES:
 		owned[id] = Progress.UPGRADES[id].max
 	var goods := Goods.CATALOG.keys()
+	if _shelves:
+		for good: StringName in goods:
+			Goods.moved[good] = &"regal"
 	var racks := []
-	for z in ROWS:
+	for z in ROWS if _shelves else FLOOR_ROWS:
 		for x in COLUMNS:
 			var slots := []
-			for i in 9:
+			for i in 9 if _shelves else Store.PER_LEVEL:
 				# Volle, angebrochene und einige leere Plätze.
 				var crates: Array[StringName] = []
-				crates.resize([20, 20, 14, 20, 7][(racks.size() + i) % 5])
+				crates.resize([28, 28, 20, 28, 10][(racks.size() + i) % 5])
 				crates.fill(goods[(racks.size() + i / 3) % goods.size()])
 				slots.append(null if (racks.size() * 9 + i) % 8 == 0 else crates)
 			racks.append([Transform3D(Basis.IDENTITY, Vector3(x, 0, z)), slots])
@@ -317,9 +340,9 @@ func _full_warehouse() -> Dictionary:
 	for i in 14:
 		orders.append([i + 1, i % 3, 200, {goods[i % goods.size()]: 4, goods[(i + 1) % goods.size()]: 3}, 0.0])
 	return {
-		"version": Game.SAVE_VERSION, "time": Time.get_unix_time_from_system(), "money": 1000000, "south": Hall.MAX_SOUTH,
-		"order_count": orders.size(), "orders": orders, "pallets": [], "racks": racks, "vehicles": vehicles, "carried": [] as Array[StringName],
-		"progress": {"level": 20, "owned": owned, "goal": Progress.GOALS.size(), "learned": {&"folge": 0.0},
+		"version": Game.SAVE_VERSION, "pack": Repack.NOW, "time": Time.get_unix_time_from_system(), "money": 1000000, "south": Hall.MAX_SOUTH,
+		"order_count": orders.size(), "orders": orders, "pallets": [], "racks": racks if _shelves else [], "floors": [] if _shelves else racks, "vehicles": vehicles, "carried": [] as Array[StringName],
+		"progress": {"pack": Repack.NOW, "level": 20, "owned": owned, "goal": Progress.GOALS.size(), "learned": {&"folge": 0.0},
 				"stats": {&"shipped": 260, &"crates": 1500, &"earned": 1200000, &"own": 60, &"stored": 80, &"bought": 100}},
 	}
 

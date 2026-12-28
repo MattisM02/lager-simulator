@@ -11,10 +11,10 @@ in die dritte Person und die Ich-Perspektive.
 ## Stand
 Spielbarer Prototyp mit einem kompletten Ablauf:
 1. Leere Palette mit dem BT vom Stapel „Leerpaletten" holen (rückwärts einfahren, R).
-2. Absteigen, Kisten laut Auftrag aus den Regalen auf die Palette packen (E).
+2. Mit dem BT die Obstreihen in Schlangenlinie abfahren, absteigen und Kisten laut Auftrag auf die Palette packen (E, bis zu vier auf einen Griff). Zettel und Wegweiser folgen dem Weg.
 3. In der Bahn des Auftrags (WA 1 oder WA 2) absetzen (F) - es gibt Geld.
-4. In der Planung (Tab) Ware nachbestellen, Regale und Fahrzeuge kaufen, die Halle erweitern.
-5. Lieferungen aus dem Wareneingang mit dem Stapler ins Regal stellen (1/2/3 fährt die Ebene an).
+4. In der Planung (Tab) Ware nachbestellen, Bodenreihen und Fahrzeuge kaufen, die Halle erweitern.
+5. Lieferungen aus dem Wareneingang mit BT oder Stapler auf freie Plätze in den Reihen stellen.
 
 Ein Tag im Lager: Um kurz vor sechs steht man am Auto, geht über die Außentreppe hinein, zieht sich um (E am gelben Spind) und
 stempelt ein. Erst dann laufen Aufträge, Fristen und Personal. Um 15 Uhr ist Feierabend: Angefangenes fertig machen, ausstempeln,
@@ -27,16 +27,20 @@ Rundherum:
 - Bildschirme an den Fahrzeugen: Packfortschritt am BT, Ladung am Großen BT, Gabelhöhe mit Regalebenen am Stapler
 - Fahrrad aus der Ich-Ansicht: Lenker und Hände im Bild, am Lenker ein Wegweiser mit Pfeil und Entfernung
 - Personal: weicht einander und dir aus und trinkt in der Pause Kaffee
-- Ware suchen: Zeigt man in der Planung auf eine Ware, leuchten die Regale auf, in denen sie liegt, mit Stückzahl; volle Regale sind orange
+- Ware suchen: Zeigt man in der Planung auf eine Ware, leuchten die Reihen auf, in denen sie liegt, mit Stückzahl; volle sind orange
 - Aufstieg in die nächste Lagerstufe: Konfettikanonen, eine goldene Welle durch die Halle, die Belegschaft jubelt, und das Banner nennt den neuen Bonus
 - Kaufberater im Laden: Jede Karte sagt, nach welcher Zeit sich der Ausbau geschätzt lohnt; der beste Kauf ist grün markiert und schon angewählt
 - Der Laden zeigt je Spalte, was frei ist, und die nächste gesperrte Karte; der Rest kommt mit der Lagerstufe
-- Die Planung beginnt mit Regal, BT und Ware; nach dem ersten Auftrag kommen die übrigen Kacheln dazu
+- Obst und Gemüse stehen auf Paletten in Reihen am Boden, nie im Regal. Darüber hängen die Platznummern, dazwischen fährt der BT hindurch
+- Jeder Auftrag füllt eine ganze Palette: sieben Lagen, samt Holz 1,82 m hoch
+- Lagerart je Ware: `"store"` in `scripts/warehouse/goods.gd` steht auf `&"boden"` oder `&"regal"`. Regale gibt es zu kaufen, sobald eine Ware hineingehört
+- Lagen, Kisten je Griff, Gangbreite, Sorten und Löhne: benannte Werte in `scripts/game/balance.gd`
+- Die Planung beginnt mit Bodenreihe, BT und Ware; nach dem ersten Auftrag kommen die übrigen Kacheln dazu
 - Zielhilfe am Stapler: Pfeile an der Gabel zeigen, wohin die Last muss; ein Haken heißt Punktlandung
 - Großer BT: fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware
 - Abrechnung am Tor: Beim eigenhändigen Verladen zählen Lohn, Serie und Eilauftrag sichtbar zur Summe hoch
 - Einlager-Tour: Die nächste Palette innerhalb von 35 Sekunden bringt das 1,5-Fache, jede weitere das Doppelte
-- Schilder in der Planung: Wo an einem Ausgang Aufträge warten oder ein Lkw lädt, stehen Zeichen und Betrag. Regale zeigen einen Balken je Platz; Worte, Zahlen und Verdienst je Ausgang kommen mit F1
+- Schilder in der Planung: Wo an einem Ausgang Aufträge warten oder ein Lkw lädt, stehen Zeichen und Betrag. Reihen und Regale zeigen einen Balken je Platz; Worte, Zahlen und Verdienst je Ausgang kommen mit F1
 - Rücklicht, Bremslicht und weißes Licht beim Zurücksetzen an allen Fahrzeugen, nachts kräftige Scheinwerfer
 - Blauer Warnpunkt: Er eilt dem fahrenden Stapler auf dem Boden voraus, vorwärts wie rückwärts
 - Rückfahrhilfe: Eine leuchtende Spur am Boden zeigt beim Zurücksetzen den Weg und wird rot, wo man anstößt; der Bildschirm nennt den Platz hinter dem Heck
@@ -86,7 +90,8 @@ Rundherum:
 - Spielszenen fotografieren: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/tour.gd -- entwuerfe/<ordner>`
 - Grafik vergleichen: `godot --path . --audio-driver Dummy --screen 1 --resolution 1920x1080 -s res://tools/gallery.gd -- entwuerfe/<ordner>` zeigt ein volles Lager aus festen Blickwinkeln und misst je Bild Draw Calls, Dreiecke und Grafikzeit (`stufe=0..2`, `standort=0..4`, `regen=1`, `nur=halle,hof`)
 - Fotos der Standorte für Umzug und Startbild: `godot --path . --audio-driver Dummy --screen 1 --resolution 1280x720 -s res://tools/postcards.gd -- assets/sites`
-- Leistung messen: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/benchmark.gd` – ohne VSync durch die anspruchsvollsten Szenen eines vollen Lagers. Hinten `-- halle regen` nur einzelne Szenen, `-- mittel 1080p` andere Einstellungen. Vorher und nachher direkt hintereinander messen, andere Programme verfälschen das Ergebnis
+- Leistung messen: `godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/benchmark.gd` – ohne VSync durch die anspruchsvollsten Szenen eines vollen Lagers. Hinten `-- halle regen` nur einzelne Szenen, `-- mittel 1080p` andere Einstellungen. „Eigen“ ist die Rechenzeit des Spiels selbst (Skript, Physik, Zeichnen), ohne fremde Last
+- Zwei Fassungen vergleichen: abwechselnd je mehrere Läufe mit `-- werte=alt1.csv` schreiben, dann `godot --headless --path . -s res://tools/benchmark_compare.gd -- alt=alt1.csv,alt2.csv neu=neu1.csv,neu2.csv`. Mit festem Bildschritt zeigt jeder Lauf dieselben Bilder; je Bild zählt der schnellste, so fallen Störungen anderer Programme heraus
 - Haupt-Branch: `main` (PR + Squash-Merge, grüne CI „tests").
 - Das Spiel hieß früher „Lager Simulator“. Spielstand und Einstellungen liegen weiter in dessen Ordner (`custom_user_dir_name` in `project.godot`); nicht umbenennen, sonst sind sie weg
 - Logo neu zeichnen: `python tools/logo.py assets/fonts/Barlow-Bold.ttf <Ordner>` (SVG, braucht `fonttools`)
@@ -101,6 +106,15 @@ Zeiten in `balance.gd` unter „Arbeitstag". Ganze Tage spielt `tools/play_day.g
 Tempo, Preise, Löhne, Auftragsraten und Ausbauten stehen alle in `scripts/game/balance.gd`: Zahl ändern, Spiel neu starten.
 Ziele und Aufgaben stehen oben in `scripts/game/progress.gd`, Ein- und Verkaufspreise der Waren in `scripts/warehouse/goods.gd`.
 Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung andere Zahlen erwarten.
+
+## Abwechslung und Langzeitkurve
+- Aufträge haben manchmal eine Besonderheit (Zeichen auf der Auftragskarte): **Stapelfolge** (Reihenfolge von unten), **Zerbrechlich** (sanft bremsen, weite Kurven), **Doppelfuhre** (zwei Paletten kurz nacheinander), **Abholfenster** (verladen, solange der Abholer da ist). Gelingt sie, zahlt der Auftrag mehr; sonst gibt es den normalen Lohn. Wer sie oft schafft, bekommt sie schwerer, später mehrere zugleich.
+- Jeder Tag kann eine eigene Regel haben (Zeichen oben rechts), etwa Erntetag, Großkunde oder Betriebsausflug.
+- Alles steht als Tabelle in `scripts/game/variety.gd`: `QUIRKS`, `PAIRS`, `DAYS`. Eine neue Zeile ist neuer Inhalt; nur eine ganz neue Art Besonderheit braucht dazu eine Prüfung in `quirk.gd`. Häufigkeit, Tageslänge und Schwellen: Abschnitt „Abwechslung“ in `balance.gd`
+- Schnittstelle für die Morgenbesprechung: `progress.variety.offers(tag)` nennt bis zu drei Tage zur Wahl, `begin_day(tag, wahl)` beginnt ihn und schaltet die eigene Uhr ab
+- Kurve ausrechnen, ohne zu spielen: `godot --headless --path . -s res://tools/curve.gd -- stunden=50 liste`. Zeigt je Spielertyp Einkommen, Käufe, Neues und die längste Strecke ohne Neues; Annahmen oben in `tools/curve_model.gd`
+- Den Bot mit Besonderheiten spielen lassen: `tools/play_first_order.gd -- <ordner> auftraege=10 saat=1 besonders`; Bilder der Anzeige: `tools/quirk_pictures.gd -- <ordner>`
+- Konzept für die Zeit danach: `entwuerfe/langzeit.md`
 
 ## Ordner
 - `assets/textures/HERKUNFT.md` nennt Quelle und Lizenz der Texturen

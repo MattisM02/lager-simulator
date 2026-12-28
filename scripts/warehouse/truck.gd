@@ -35,6 +35,11 @@ const MERGE := 12.0
 ## So weit muss die Straße frei sein; wer weiter weg ist, kann noch bremsen.
 const CLEAR := 60.0
 
+## Kühlergrill: Breite und Höhe, Mitte über dem Boden, Lamellen; jede dritte ist eine Strebe in Wagenfarbe.
+const GRILLE := Vector2(1.6, 0.94)
+const GRILLE_Y := 1.6
+const GRILLE_SLATS := 11
+const EMBLEM_Y := 1.98
 ## Windleitblech hinter der Kabine als Seitenprofil: Tiefe ab der Front, Höhe.
 const FAIRING: Array[Vector2] = [Vector2(2.0, 1.0), Vector2(2.0, 3.84), Vector2(2.36, 3.8), Vector2(2.8, 3.4), Vector2(2.8, 1.0)]
 ## Druckluft rot und gelb, Strom blau.
@@ -571,11 +576,7 @@ func _build_model(geo: Geo, x: float, color: Color) -> void:
 	geo.box(inside, Vector3(2.46, 2.8, 0.05), Vector3(x, 1.4, back - 11))
 	geo.box(tarp, Vector3(2.81, 1.74, 0.03), Vector3(x, 1.98, back - 11.03))
 	# Kühlaggregat an der Stirnwand
-	var unit := Geo.material(Color(0.82, 0.83, 0.84), 0.4)
-	geo.box(unit, Vector3(1.9, 1.45, 0.42), Vector3(x, 2.0, back - 11.25), Vector3.ZERO, 0.08)
-	for i in 6:
-		geo.box(dark, Vector3(1.5, 0.05, 0.02), Vector3(x, 2.2 + i * 0.075, back - 11.465))
-	geo.box(dark, Vector3(1.7, 0.02, 0.02), Vector3(x, 1.95, back - 11.46))
+	Grounds.cooler(geo, Vector3(x, 1.95, back - 11.045))
 	geo.box(light, Vector3(0.08, 0.03, 5), Vector3(x, 2.8, middle))
 	geo.box(Geo.material(Color(0.7, 0.71, 0.7), 0.7), Vector3(2.44, 0.012, 10.95), Vector3(x, 2.815, middle))
 	_cargo_space(fine, x, back, dark, chrome)
@@ -791,6 +792,7 @@ func _tractor(geo: Geo, fine: Geo, x: float, z: float, cab: Material, dark: Mate
 		chrome: Material, light: Material) -> void:
 	var amber := Geo.material(Color(1.0, 0.5, 0.05), 0.3, 0.0, 0.8)
 	var plate := Geo.material(Color(0.9, 0.9, 0.88), 0.5)
+	var slat := Geo.material(Color(0.2, 0.205, 0.215), 0.35, 0.5)
 	var front := z - 4.35
 	geo.box(dark, Vector3(0.9, 0.26, 4.6), Vector3(x, 0.78, z - 1.8), Vector3.ZERO, 0.03)
 	geo.cylinder(dark, 0.55, 0.12, Vector3(x, 1.0, z - 0.75))
@@ -807,21 +809,31 @@ func _tractor(geo: Geo, fine: Geo, x: float, z: float, cab: Material, dark: Mate
 	for i in 5:
 		geo.box(amber, Vector3(0.12, 0.05, 0.05), Vector3(x + (i - 2) * 0.42, 3.69, front + 0.67), Vector3.ZERO, 0.015)
 	# Kühlergrill, Emblem, Stoßfänger, Kennzeichen
-	geo.box(dark, Vector3(1.62, 0.82, 0.06), Vector3(x, 1.52, front), Vector3.ZERO, 0.03)
-	for i in 6:
-		geo.box(chrome, Vector3(1.52, 0.014, 0.03), Vector3(x, 1.2 + i * 0.13, front - 0.03))
-	geo.box(cab, Vector3(1.66, 0.12, 0.08), Vector3(x, 1.785, front - 0.01), Vector3.ZERO, 0.025)
-	geo.cylinder(chrome, 0.1, 0.03, Vector3(x, 1.96, front - 0.01), Vector3(90, 0, 0))
+	# Der Grill sitzt in einem Chromrahmen, zwei Streben in Wagenfarbe teilen ihn, dahinter Lamellen.
+	geo.box(chrome, Vector3(GRILLE.x + 0.06, GRILLE.y + 0.06, 0.05), Vector3(x, GRILLE_Y, front), Vector3.ZERO, 0.02)
+	geo.box(dark, Vector3(GRILLE.x, GRILLE.y, 0.06), Vector3(x, GRILLE_Y, front - 0.005), Vector3.ZERO, 0.02)
+	for i in GRILLE_SLATS:
+		var y := GRILLE_Y + GRILLE.y * ((i + 0.5) / GRILLE_SLATS - 0.5)
+		if i % 3 == 2:
+			geo.box(cab, Vector3(GRILLE.x - 0.02, 0.075, 0.07), Vector3(x, y, front - 0.035), Vector3(-14, 0, 0), 0.02)
+		else:
+			geo.box(slat, Vector3(GRILLE.x - 0.08, 0.045, 0.012), Vector3(x, y, front - 0.045), Vector3(32, 0, 0))
+	geo.cylinder(dark, 0.125, 0.04, Vector3(x, EMBLEM_Y, front - 0.02), Vector3(90, 0, 0), -1.0, 28)
+	geo.ring(chrome, 0.115, 0.014, Vector3(x, EMBLEM_Y, front - 0.045), Vector3(90, 0, 0))
+	geo.box(chrome, Vector3(0.035, 0.15, 0.02), Vector3(x, EMBLEM_Y, front - 0.045), Vector3(0, 0, 35))
 	geo.hull(cab, [Vector2(-0.02, 0.36), Vector2(-0.12, 0.6), Vector2(-0.1, 1.0), Vector2(0.06, 1.14), Vector2(0.72, 1.14),
 			Vector2(0.72, 0.36)], 2.5, Vector3(x, 0, front), 0.06, 0.16)
 	geo.box(dark, Vector3(1.5, 0.2, 0.06), Vector3(x, 0.66, front - 0.1), Vector3.ZERO, 0.02)
 	geo.box(plate, Vector3(0.52, 0.11, 0.02), Vector3(x, 0.86, front - 0.125))
 	for side: float in [-1.0, 1.0]:
-		geo.box(dark, Vector3(0.44, 0.24, 0.08), Vector3(x + side * 0.94, 0.94, front - 0.08), Vector3.ZERO, 0.03)
-		for lamp: float in [0.81, 0.95]:
-			geo.cylinder(chrome, 0.066, 0.02, Vector3(x + side * lamp, 0.95, front - 0.118), Vector3(90, 0, 0), -1.0, 20)
-			geo.cylinder(light, 0.052, 0.02, Vector3(x + side * lamp, 0.95, front - 0.126), Vector3(90, 0, 0), -1.0, 20)
-		geo.box(light, Vector3(0.36, 0.018, 0.02), Vector3(x + side * 0.93, 0.85, front - 0.122))
+		# Scheinwerfer: schräges Gehäuse, zwei Linsen in dunklen Töpfen, Tagfahrlicht als Winkel, Braue
+		geo.box(dark, Vector3(0.52, 0.27, 0.1), Vector3(x + side * 0.94, 0.94, front - 0.07), Vector3(0, 0, side * 4), 0.045)
+		for lamp: float in [0.8, 0.95]:
+			geo.ring(chrome, 0.06, 0.009, Vector3(x + side * lamp, 0.955, front - 0.122), Vector3(90, 0, 0))
+			geo.cylinder(light, 0.043, 0.02, Vector3(x + side * lamp, 0.955, front - 0.116), Vector3(90, 0, 0), -1.0, 20)
+		geo.box(light, Vector3(0.4, 0.02, 0.02), Vector3(x + side * 0.92, 0.848, front - 0.122), Vector3(0, 0, side * 4))
+		geo.box(light, Vector3(0.02, 0.17, 0.02), Vector3(x + side * 0.715, 0.93, front - 0.122))
+		geo.box(cab, Vector3(0.5, 0.035, 0.08), Vector3(x + side * 0.94, 1.085, front - 0.075), Vector3(0, 0, side * 4), 0.02)
 		geo.box(amber, Vector3(0.09, 0.13, 0.03), Vector3(x + side * 1.07, 0.94, front - 0.125), Vector3.ZERO, 0.012)
 		# Türfuge, Seitenfenster, Griff, Stufen
 		geo.hull(glass, [Vector2(0.36, 2.08), Vector2(0.55, 2.96), Vector2(1.32, 2.96), Vector2(1.32, 2.08)], 0.05,

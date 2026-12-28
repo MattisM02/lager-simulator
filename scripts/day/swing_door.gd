@@ -60,7 +60,7 @@ func _build_leaf() -> void:
 		for i in 2:
 			geo.box(Geo.material(Color(0.9, 0.93, 0.95), 0.9), Vector3(wide - 0.14, 0.03, 0.016), Vector3(width / 2, 1.38 + i * 0.08, 0))
 	else:
-		var skin := Geo.paint(Color(0.2, 0.26, 0.33)) if kind == Kind.STEEL else Geo.textured("wood", Color(0.86, 0.75, 0.6), 0.9)
+		var skin: Material = Geo.paint(Color(0.2, 0.26, 0.33)) if kind == Kind.STEEL else Geo.textured("wood", Color(0.86, 0.75, 0.6), 0.9)
 		geo.box(skin, Vector3(wide, height - 0.02, THICK), middle, Vector3.ZERO, 0.006)
 		# Trittblech mit Schrammen vom vielen Aufstoßen
 		for side: float in [-1.0, 1.0]:

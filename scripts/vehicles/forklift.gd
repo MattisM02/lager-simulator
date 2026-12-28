@@ -2,6 +2,15 @@ class_name Forklift
 extends Vehicle
 ## Gegengewichtsstapler: starre Vorderachse, Hinterradlenkung, Hubmast vorn.
 
+## Lage der Schrammen
+const SALT := 14.0
+## Dellen am Heckgewicht und am Kotflügel.
+const DENTS := [
+	[Vector3(0.45, 0.5, 1.15), 0.24, Vector3(-0.07, 0.0, -0.1)],
+	[Vector3(-0.52, 0.72, 0.95), 0.2, Vector3(0.05, 0.0, 0.0)],
+	[Vector3(-0.5, 0.5, -0.76), 0.18, Vector3(0.05, -0.03, 0.08)],
+]
+
 var _wheel: Node3D
 var _display := VehicleScreen.create(Vector2(0.176, 0.126), 0.034)
 var _mirrors: Array[MeshInstance3D] = []
@@ -44,17 +53,19 @@ func _build() -> void:
 	hip = Vector3(0, 0.99, 0.36)
 	lean = 0.1
 	has_fork = true
-	fork_max = 4.5
+	fork_max = 4.9
 	load_z = -1.5
 	_add_beam(self, Vector3(0, 2.17, -0.85), -16.0)
 	_add_tail(Vector3(0, 0.66, 1.2))
 	hum_pitch = 0.85
 	_build_warning()
 
-	var yellow := Geo.paint(Color(1.0, 0.64, 0.02))
-	var dark := Geo.material(Color(0.12, 0.13, 0.15), 0.6)
-	var grey := Geo.paint(Color(0.36, 0.37, 0.39))
-	var steel := Geo.textured("paint", Color(0.5, 0.52, 0.54), 1.2, 0.7, 0.85)
+	var yellow := Wear.lacquer(Color(1.0, 0.64, 0.02), 0.0, {"reach": 1.1, "salt": SALT})
+	var dark := Wear.plastic(Color(0.12, 0.13, 0.15), 0.6, {"reach": 0.6, "salt": SALT})
+	var grey := Wear.lacquer(Color(0.36, 0.37, 0.39), 0.0, {"reach": 0.7, "tender": 1.2, "soil": 0.8, "rubber": 0.45, "bare": PalletJack.SCRAPED, "salt": SALT})
+	var steel := Wear.lacquer(Color(0.5, 0.52, 0.54), 0.85, {"reach": 0.6, "coat": 0.0})
+	# Die Gabeln schleifen am Boden und in den Paletten, zur Spitze hin sind sie blank.
+	var blade := Wear.lacquer(Color(0.3, 0.31, 0.33), 0.6, {"reach": 0.5, "tender": 1.3, "coat": 0.0, "rubbed": Vector2(-1.1, -1.95)})
 	var screen := Geo.material(Color(0.02, 0.09, 0.14), 0.25, 0.0, 0.6)
 	var red := Geo.material(Color(1.0, 0.36, 0.02), 0.25, 0.0, 0.5)
 	var hull := Geo.new()
@@ -101,6 +112,9 @@ func _build() -> void:
 	hull.cylinder(red, 0.045, 0.07, Vector3(0.3, 2.195, 0.6), Vector3.ZERO, 0.04, 20)
 	hull.sphere(red, 0.04, Vector3(0.3, 2.23, 0.6), Vector3(1, 0.6, 1))
 	_details(hull, dark, steel)
+	Wear.sticker(hull, Geo.paper(true), Vector2(0.14, 0.09), Vector3(-0.523, 0.86, 0.8), Vector3(0, -90, 0), 0.45)
+	Wear.sticker(hull, Geo.material(Color(0.95, 0.75, 0.05), 0.6), Vector2(0.1, 0.1), Vector3(0.3, 0.87, 1.152), Vector3(-20, 0, -8), 0.35)
+	Wear.dent(hull, DENTS)
 	hull.instance(body)
 
 	_wheel = Node3D.new()
@@ -140,8 +154,8 @@ func _build() -> void:
 	inner.instance(_mast)
 	var forks := Geo.new()
 	for x: float in [-0.21, 0.21]:
-		forks.box(steel, Vector3(0.11, 0.045, 1.15), Vector3(x, 0.06, -1.42), Vector3.ZERO, 0.012)
-		forks.box(steel, Vector3(0.11, 0.55, 0.05), Vector3(x, 0.3, -0.85), Vector3.ZERO, 0.012)
+		forks.box(blade, Vector3(0.11, 0.045, 1.15), Vector3(x, 0.06, -1.42), Vector3.ZERO, 0.012)
+		forks.box(blade, Vector3(0.11, 0.55, 0.05), Vector3(x, 0.3, -0.85), Vector3.ZERO, 0.012)
 	for y: float in [0.16, 0.5]:
 		forks.box(dark, Vector3(0.86, 0.08, 0.05), Vector3(0, y, -0.81), Vector3.ZERO, 0.01)
 	for x: float in [-0.4, -0.2, 0.2, 0.4]:
@@ -181,7 +195,7 @@ func _warn(delta: float) -> void:
 
 
 func _details(hull: Geo, dark: Material, steel: Material) -> void:
-	var grey := Geo.paint(Color(0.36, 0.37, 0.39))
+	var grey := Wear.lacquer(Color(0.36, 0.37, 0.39), 0.0, {"reach": 0.7, "tender": 1.2, "soil": 0.8, "rubber": 0.45, "bare": PalletJack.SCRAPED, "salt": SALT})
 	var teal := Geo.material(Color(0.0, 0.4, 0.42), 0.4)
 	var seam := Geo.material(Color(0.03, 0.03, 0.03), 0.9)
 	var light := Geo.material(Color(1.0, 0.95, 0.85), 0.2, 0.0, 2.5)
@@ -243,8 +257,8 @@ func _tire(at: Vector3, radius: float) -> Node3D:
 	node.position = at
 	add_child(node)
 	var geo := Geo.new()
-	var rubber := Geo.material(Color(0.04, 0.04, 0.045), 0.9)
-	var rim := Geo.paint(Color(0.82, 0.8, 0.74))
+	var rubber := Wear.plastic(Color(0.04, 0.04, 0.045), 0.9, {"reach": 0.6, "soil": 1.6})
+	var rim := Wear.lacquer(Color(0.82, 0.8, 0.74), 0.0, {"reach": 0.6, "soil": 2.0})
 	var dark := Geo.material(Color(0.1, 0.1, 0.11), 0.6)
 	var steel := Geo.material(Color(0.6, 0.6, 0.62), 0.35, 0.9)
 	var across := Vector3(0, 0, 90)

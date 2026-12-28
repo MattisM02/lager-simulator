@@ -6,6 +6,8 @@ extends "res://tools/play_first_order.gd"
 ## bilder: Sie springt schon nach fünf Sekunden, für schnelle Bilder von Morgen und Abend.
 
 const DAYS := 2
+## Kommt man so lange nicht vom Fleck, steht im Protokoll, was im Weg ist.
+const STILL := 60 * 20
 const DAY_SIGNS := [&"tuer", &"spind", &"uhr", &"auto"]
 
 
@@ -34,6 +36,7 @@ func _run() -> void:
 		var from := _frame
 		while results.size() == number and _frame - from < 60 * 60 * 20:
 			_frame += 1
+			_watch_still()
 			if ("kurz" in args or "bilder" in args) and day.is_working() and _frame / 60.0 - marks.get(&"stempeln", INF) > (5.0 if "bilder" in args else 120.0):
 				day.minutes = maxf(day.minutes, Balance.DAY_END - 2.0)
 			if "skip" in args and not day.is_working():
@@ -66,6 +69,28 @@ func _run() -> void:
 			await physics_frame
 		await _note(true)
 	quit()
+
+
+var _spot := Vector3.INF
+var _still := 0
+
+
+func _watch_still() -> void:
+	var at := _player.global_position
+	_still = _still + 1 if at.distance_to(_spot) < 1.5 else 0
+	if _still == 0:
+		_spot = at
+	if _still != STILL or not _game.day.is_working():
+		return
+	var step := _hud._waypoint.step()
+	print("!!! %.0f s auf der Stelle: %s auf %s, Ziel %s, Schritt %s, Hinweis '%s', Hand %s" % [_frame / 60.0, at, _player.vehicle, step.get("at"), step, _hud._prompt_text.text, _player.carried])
+	for order in _game.orders:
+		print("    Auftrag %d WA %d %s Helfer %d Besonderes %s" % [order.number, order.lane + 1, order.lines, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id)])
+	for vehicle: Vehicle in get_nodes_in_group("vehicles"):
+		print("    %s bei %s, %.0f°, Paletten %s" % [vehicle.title, vehicle.global_position, vehicle.global_rotation_degrees.y, vehicle.loads().map(func(pallet: Pallet) -> Dictionary: return pallet.contents())])
+	for pallet: Pallet in get_nodes_in_group("pallets"):
+		if pallet.global_position.distance_to(at) < 4.0:
+			print("    Palette %s bei %s" % [pallet.contents(), pallet.global_position])
 
 
 ## Bei den Handgriffen des Tages zählt jeder Hinweis, sie liegen nie neben Paletten.

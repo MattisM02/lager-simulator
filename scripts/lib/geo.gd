@@ -97,13 +97,8 @@ static func shade() -> StandardMaterial3D:
 
 
 ## Maschinenlack mit Kratzern und Klarlack-Glanz.
-static func paint(color: Color, metallic := 0.0) -> StandardMaterial3D:
-	var result := textured("paint", color, 0.9, 0.75, metallic)
-	result.normal_scale = 0.5
-	result.clearcoat_enabled = true
-	result.clearcoat = 0.45
-	result.clearcoat_roughness = 0.25
-	return result
+static func paint(color: Color, metallic := 0.0) -> ShaderMaterial:
+	return Wear.lacquer(color, metallic)
 
 
 ## Bedrucktes Papier: Zeilen, dazu bei Etiketten ein Strichcode.
@@ -385,8 +380,35 @@ func bend(warp: Callable, longest := 0.7) -> Geo:
 	return self
 
 
-## Halbiert Dreiecke an ihrer längsten Kante, bis keine mehr über longest liegt.
-static func _split(part: Part, longest: float) -> void:
+## Beult alles bisher Gebaute im Umkreis ein. Die Punktfarbe merkt sich, wie stark (Rot: 1 = heil), damit der Lack dort abplatzt.
+## Danach nichts mehr anhängen.
+func dent(at: Vector3, radius: float, push: Vector3) -> Geo:
+	const STEP := 0.004
+	var near := AABB(at - Vector3.ONE * radius, Vector3.ONE * radius * 2.0)
+	var give := func(spot: Vector3) -> float:
+		return pow(maxf(1.0 - spot.distance_squared_to(at) / (radius * radius), 0.0), 2.0)
+	for part: Part in _surfaces.values():
+		_split(part, radius / 3.0, near)
+		if part.colors.is_empty():
+			part.colors.resize(part.points.size())
+			part.colors.fill(Color.WHITE)
+		for i in part.points.size():
+			var spot := part.points[i]
+			var amount: float = give.call(spot)
+			if amount == 0.0:
+				continue
+			var slope := Vector3(give.call(spot + Vector3(STEP, 0, 0)), give.call(spot + Vector3(0, STEP, 0)), give.call(spot + Vector3(0, 0, STEP))) - Vector3.ONE * amount
+			slope /= STEP
+			var bent := Basis(Vector3.RIGHT + push * slope.x, Vector3.UP + push * slope.y, Vector3.BACK + push * slope.z)
+			part.points[i] = spot + push * amount
+			part.normals[i] = (bent.inverse().transposed() * part.normals[i]).normalized()
+			part.colors[i].r = minf(part.colors[i].r, 1.0 - amount)
+	return self
+
+
+## Halbiert Dreiecke an ihrer längsten Kante, bis keine mehr über longest liegt. near: nur in diesem Bereich.
+static func _split(part: Part, longest: float, near := AABB()) -> void:
+	var everywhere := not near.has_volume()
 	var middles := {}
 	var open := Array(part.indices)
 	var done := PackedInt32Array()
@@ -398,7 +420,8 @@ static func _split(part: Part, longest: float) -> void:
 		var bc := part.points[b].distance_squared_to(part.points[c])
 		var ca := part.points[c].distance_squared_to(part.points[a])
 		var most := maxf(ab, maxf(bc, ca))
-		if most <= longest * longest:
+		if most <= longest * longest or not everywhere \
+				and not near.intersects(AABB(part.points[a], Vector3.ZERO).expand(part.points[b]).expand(part.points[c]).grow(0.001)):
 			done.append_array([a, b, c])
 			continue
 		# Die längste Kante nach vorn drehen
@@ -409,6 +432,8 @@ static func _split(part: Part, longest: float) -> void:
 			part.points.append((part.points[key.x] + part.points[key.y]) / 2.0)
 			part.normals.append((part.normals[key.x] + part.normals[key.y]).normalized())
 			part.uvs.append((part.uvs[key.x] + part.uvs[key.y]) / 2.0)
+			if not part.colors.is_empty():
+				part.colors.append(part.colors[key.x].lerp(part.colors[key.y], 0.5))
 		var middle: int = middles[key]
 		open.append_array([tri[0], middle, tri[2], middle, tri[1], tri[2]])
 	part.indices = done

@@ -1,0 +1,338 @@
+extends RefCounted
+## Rechnet Spielstunden ohne Grafik durch: echter Fortschritt (Progress), echte Aufträge (Order), echte Preise
+## und Löhne (Balance). Nur wie schnell und wie sauber jemand arbeitet, ist angenommen, siehe PLAYERS.
+## Aufruf mit Bericht: tools/curve.gd. Ein Test hält damit die Kurve bis Stunde 15 fest.
+
+## Angenommene Spielertypen.
+## order: Sekunden je eigenem Auftrag ohne Ausbau, vom Holen der Palette bis zum Tor. Der Bot misst 54 s im
+## eingerichteten Lager ohne Umwege; Menschen schauen, planen und verfahren sich.
+## store: Sekunden je selbst eingelagerter Palette. idle: Anteil der Zeit für Planung, Laden und Umsehen.
+## haste, clean, precise, rush, call: Anteil der Gelegenheiten, die gelingen. keep: Anteil der Aufträge, bei
+## denen die Serie hält. quirk: Anteil der Besonderheiten, die auf der leichtesten Stufe gelingen.
+const PLAYERS := {
+	&"ruhig": {"order": 150.0, "store": 60.0, "idle": 0.35, "haste": 0.15, "clean": 0.5, "precise": 0.1, "rush": 0.4, "call": 0.2, "keep": 0.3, "quirk": 0.5, "save": 1.6},
+	&"normal": {"order": 95.0, "store": 40.0, "idle": 0.25, "haste": 0.35, "clean": 0.7, "precise": 0.25, "rush": 0.7, "call": 0.5, "keep": 0.65, "quirk": 0.7, "save": 1.3},
+	&"geuebt": {"order": 62.0, "store": 28.0, "idle": 0.12, "haste": 0.6, "clean": 0.9, "precise": 0.5, "rush": 0.9, "call": 0.8, "keep": 0.9, "quirk": 0.85, "save": 1.1},
+	# Nur zum Abgleich mit tools/play_first_order.gd: Der packt und fährt, kauft aber nichts und lagert nichts ein.
+	&"bot": {"order": 54.0, "store": 0.0, "idle": 0.0, "haste": 0.75, "clean": 1.0, "precise": 0.0, "rush": 1.0, "call": 0.0, "keep": 1.0, "quirk": 0.0, "save": INF},
+}
+## Woraus die Zeit für einen Auftrag besteht. Fahren wird mit Motoren kürzer, Gehen mit Schuhen, Greifen mit dem Tragegurt.
+const DRIVING := 0.45
+const WALKING := 0.3
+## So viel der gemessenen Arbeit an der ersten Palette entfällt auf den Weg: Mit jeder Halle wird er länger.
+const LONGER_WAY := 0.04
+## Was man sich neben den Ausbauten einmal anschafft: Preis und ab welcher Lagerstufe der Spieler daran denkt.
+## planned: beschlossen, aber noch nicht im Spiel. Es kostet hier schon Geld, zählt aber nicht als Neues.
+const EXTRAS: Array[Dictionary] = [
+	{"id": &"halle_1", "price": Balance.EXTENSION_PRICE, "level": 4},
+	{"id": &"grosser_bt", "price": Balance.LONG_JACK.price, "level": 6},
+	{"id": &"ameise_rufen_1", "price": 6000, "level": 7, "planned": true},
+	{"id": &"halle_2", "price": Balance.EXTENSION_PRICE, "level": 8},
+	{"id": &"halle_3", "price": Balance.EXTENSION_PRICE, "level": 11},
+	{"id": &"ameise_rufen_2", "price": 25000, "level": 12, "planned": true},
+	{"id": &"halle_4", "price": Balance.EXTENSION_PRICE, "level": 14},
+	{"id": &"ameise_rufen_3", "price": 90000, "level": 17, "planned": true},
+]
+## Ausbauten, die nur beim Selberarbeiten helfen: Der Kaufberater kann sie nicht bewerten. Gekauft wird,
+## was höchstens diesen Anteil des Geldes kostet.
+const HANDY := 0.3
+## Jede schwerere Fassung einer Besonderheit gelingt so viel seltener.
+const HARDER := 0.85
+
+var progress := Progress.new()
+var rng := RandomNumberGenerator.new()
+var money := float(Balance.START_MONEY)
+## Gespielte Sekunden.
+var time := 0.0
+## Neues: {time, id, kind}. "gross" sieht oder spielt sich anders und kommt zum ersten Mal, "koennen" verlangt mehr
+## vom Spieler, "zahl" ist nur eine Stufe mehr von Bekanntem.
+var news: Array[Dictionary] = []
+## Je volle Stunde: {money, income, level, stars, bought}.
+var hours: Array[Dictionary] = []
+var own_orders := 0
+var own_pay := 0.0
+var staff_orders := 0
+
+var _type: Dictionary
+var _seen := {}
+var _extras := 0
+var _halls := 0
+var _number := 0
+var _due := 0.0
+var _earned_hour := 0.0
+var _rates: Array[float] = []
+var _hot := &""
+var _rush_left := Balance.RUSH_PAUSE.x
+## Aufträge mit gemessener Zeit an diesem Standort.
+var _timed := 0
+
+
+func _init(player: StringName, seed_value := 1) -> void:
+	_type = PLAYERS[player]
+	rng.seed = seed_value
+	Hall.express = false
+	progress.goal_reached.connect(func(goal: Dictionary) -> void:
+		money += goal.reward
+		if not goal.has("task") and not goal.has("fresh"):
+			_note("ziel " + goal.text, &"gross"))
+	progress.leveled.connect(func(level: int) -> void:
+		_note("stufe %d" % level, &"zahl")
+		for fitting: Dictionary in Fittings.LIST:
+			if fitting.level == level:
+				_note("halle " + fitting.name, &"gross"))
+	progress.milestone_reached.connect(func(id: StringName, tier: int) -> void: _note("meilenstein %s %d" % [id, tier], &"zahl"))
+	progress.variety.start(seed_value)
+	progress.variety.appeared.connect(func(id: StringName) -> void: _note("besonders %s" % id, &"koennen"))
+	progress.variety.grade_reached.connect(func(id: StringName, grade: int) -> void: _note("besonders %s Stufe %d" % [id, grade + 1], &"koennen"))
+	progress.variety.day_began.connect(func(id: StringName) -> void:
+		if id != &"normal":
+			_note("tag %s" % id, &"koennen"))
+	progress.good_leveled.connect(func(good: StringName, level: int) -> void: _note("ware %s %d" % [good, level], &"zahl"))
+
+
+## Rechnet bis zu so vielen Stunden.
+func run(until: float) -> void:
+	while time < until * 3600.0:
+		_cycle()
+
+
+## Der längste Abstand zwischen zwei Neuigkeiten dieser Arten bis zur Stunde, in Minuten, und wann er beginnt.
+func longest_gap(kinds: Array, until: float) -> Dictionary:
+	var last := 0.0
+	var result := {"minutes": 0.0, "from": 0.0}
+	var marks := news.filter(func(entry: Dictionary) -> bool: return entry.kind in kinds and entry.time <= until * 3600.0).map(func(entry: Dictionary) -> float: return entry.time)
+	marks.append(until * 3600.0)
+	for at: float in marks:
+		if (at - last) / 60.0 > result.minutes:
+			result = {"minutes": (at - last) / 60.0, "from": last / 3600.0}
+		last = at
+	return result
+
+
+func count_news(kinds: Array, from: float, to: float) -> int:
+	return news.filter(func(entry: Dictionary) -> bool: return entry.kind in kinds and entry.time >= from * 3600.0 and entry.time < to * 3600.0).size()
+
+
+## Wann das letzte Mal etwas dieser Art kam, in Stunden.
+func last_news(kinds: Array) -> float:
+	var result := 0.0
+	for entry in news:
+		if entry.kind in kinds:
+			result = entry.time / 3600.0
+	return result
+
+
+func income_per_minute() -> float:
+	var sum := 0.0
+	for rate in _rates:
+		sum += rate
+	return sum / maxi(_rates.size(), 1) * 60.0
+
+
+## Ein eigener Auftrag samt allem, was währenddessen nebenher läuft.
+func _cycle() -> void:
+	var packing: float = _type.order * (DRIVING / progress.drive_factor() + WALKING / progress.walk_factor()
+			+ (1.0 - DRIVING - WALKING) / (1.0 + 0.25 * progress.count(&"tragen"))) * (1.0 + LONGER_WAY * _halls)
+	var storing: float = float(_type.store) / lerpf(1.0, progress.drive_factor() * progress.fork_factor(), 0.5)
+	var span := (packing + storing) / (1.0 - float(_type.idle))
+	# Mehr als hereinkommt, kann niemand verladen.
+	span = maxf(span, progress.order_interval() if progress.count(&"personal") == 0 else 0.0)
+	if _type.store == 0.0:
+		span = packing
+	var before := money
+	time += span
+	progress.variety.tick(span)
+	_own_order(span)
+	if _type.store > 0.0:
+		_store_pallet()
+	_staff(span)
+	var passive := progress.passive_income() * span
+	if passive > 0.0:
+		money += passive
+		progress.earn(roundi(passive))
+	for i in 4:
+		progress.check_goal()
+		progress.check_milestones()
+	_rates.append((money - before) / span)
+	if _rates.size() > 30:
+		_rates.pop_front()
+	_earned_hour += money - before
+	_shop()
+	_maybe_move()
+	if time >= (hours.size() + 1) * 3600.0:
+		hours.append({"money": money, "income": _earned_hour, "level": progress.level, "stars": progress.stars, "bought": progress.stats[&"bought"]})
+		_earned_hour = 0.0
+
+
+func _order() -> Order:
+	_number += 1
+	# Gefragte Ware: So lange sie es ist, steckt sie in jedem neuen Auftrag.
+	_hot = &""
+	if progress.stat(&"shipped") >= 3 and rng.randf() < Balance.DEMAND_TIME / (Balance.DEMAND_TIME + _middle(Balance.DEMAND_PAUSE)):
+		_hot = Goods.CATALOG.keys()[rng.randi_range(0, Goods.CATALOG.size() - 1)]
+	return Order.random(_number, rng, _hot)
+
+
+func _middle(span: Vector2) -> float:
+	return (span.x + span.y) / 2.0
+
+
+## Grundlohn mit Warenkunde, Regen und Boni, wie Game.reward_for.
+func _base(order: Order) -> float:
+	var known := 0
+	for good: StringName in order.lines:
+		known += order.extra_for(good, progress.good_factor(good))
+	var hot := order.extra_for(_hot, Balance.DEMAND_FACTOR) * progress.good_factor(_hot) if _hot else 0.0
+	var rain := _middle(Balance.RAIN_LENGTH) / (_middle(Balance.RAIN_LENGTH) + _middle(Balance.RAIN_PAUSE))
+	return (order.reward + known + hot) * progress.income_factor() * (1.0 + rain * (Balance.RAIN_PAY - 1.0))
+
+
+func _buy_goods(order: Order) -> void:
+	for good: StringName in order.lines:
+		money -= Goods.CATALOG[good].buy * order.lines[good] * progress.buy_factor() * progress.variety.effect(&"buy")
+		progress.sell(good, order.lines[good])
+
+
+func _own_order(seconds: float) -> void:
+	var order := _order()
+	var quirk := _quirk_pay(order)
+	progress.streak = progress.streak + 1 if rng.randf() < float(_type.keep) else 1
+	progress.streak_left = Balance.STREAK_TIME
+	var pay := _base(order) * progress.streak_factor() * quirk * progress.variety.effect(&"own")
+	# Die Pausen dazwischen laufen nach der Uhr: Wer langsamer packt, trifft öfter auf einen eiligen.
+	_rush_left -= seconds * progress.variety.effect(&"rush")
+	var rush := _rush_left <= 0.0 and progress.stat(&"shipped") >= 2
+	if rush:
+		_rush_left = rng.randf_range(Balance.RUSH_PAUSE.x, Balance.RUSH_PAUSE.y)
+	if rush and rng.randf() < float(_type.rush):
+		pay *= Balance.RUSH_FACTOR
+		progress.stats[&"rushed"] += 1
+	elif rng.randf() < minf(seconds / Balance.CALL_PAUSE, 1.0) * float(_type.call):
+		pay *= Balance.CALL_FACTOR
+	# Neue Bestzeiten werden selten, je öfter man schon gemessen hat; nach einem Umzug beginnt das von vorn.
+	_timed += 1
+	if _timed > 1 and rng.randf() < 1.0 / _timed:
+		pay *= Balance.HASTE[0].factor * progress.variety.effect(&"haste")
+	elif _timed > 1 and rng.randf() < float(_type.haste):
+		pay *= Balance.HASTE[1].factor * progress.variety.effect(&"haste")
+	if rng.randf() < float(_type.clean):
+		pay *= Balance.CLEAN_FACTOR * progress.variety.effect(&"clean")
+	pay *= progress.practice_factor("BT")
+	progress.drive("BT", 45.0)
+	progress.stats[&"driven"] += 90
+	# Sieben Griffe, jeder in der Folge zahlt einen Euro mehr.
+	pay += Balance.GRIP_PAY * 28.0 * progress.income_factor()
+	progress.stats[&"gripped"] += order.crates()
+	_buy_goods(order)
+	money += pay
+	own_orders += 1
+	own_pay += pay
+	progress.ship(order.crates(), roundi(pay * (1.0 + _truck())), true)
+	money += pay * _truck()
+
+
+func _truck() -> float:
+	return Balance.FULL_TRUCK * progress.variety.effect(&"truck")
+
+
+## Kommt eine Besonderheit, und gelingt sie? Je schwerer, desto seltener.
+func _quirk_pay(order: Order) -> float:
+	var result := 1.0
+	var known := progress.variety.seen.keys()
+	progress.variety.dress(order, progress.stats[&"own"])
+	for id: StringName in progress.variety.seen.keys():
+		if id not in known and "+" in String(id):
+			_note("verbunden %s" % id, &"koennen")
+	for quirk in order.quirks:
+		if rng.randf() < float(_type.quirk) * pow(HARDER, quirk.grade):
+			result *= quirk.pay()
+			progress.variety.succeed(quirk.id, quirk.grade)
+	return result
+
+
+func _store_pallet() -> void:
+	var precise := rng.randf() < float(_type.precise)
+	var pay := roundi(Balance.STORE_PAY * progress.variety.effect(&"store") * (2.0 if precise else 1.0) * progress.practice_factor("Gabelstapler") * progress.income_factor())
+	progress.drive("Gabelstapler", 25.0)
+	progress.stats[&"stored"] += 1
+	progress.stats[&"precise"] += int(precise)
+	money += pay
+	progress.earn(pay)
+
+
+## Was das Personal in dieser Zeit schafft: höchstens, was es packen kann, und höchstens, was hereinkommt.
+func _staff(span: float) -> void:
+	var people := progress.count(&"personal")
+	if people == 0:
+		return
+	var pace := 0.0
+	for i in people:
+		pace += progress.skill_pace(i)
+	_due += maxf(minf(span * pace * progress.variety.effect(&"staff") / progress.work_time(),
+			span / (progress.order_interval() * progress.variety.effect(&"interval")) - 1.0), 0.0)
+	while _due >= 1.0:
+		_due -= 1.0
+		var order := _order()
+		_buy_goods(order)
+		var pay := _base(order) * (1.0 + _truck())
+		money += pay
+		progress.ship(order.crates(), roundi(pay), false)
+		progress.train(rng.randi_range(0, people - 1), 1)
+		staff_orders += 1
+
+
+func _shop() -> void:
+	if is_inf(_type.save):
+		return
+	if _extras < EXTRAS.size() and progress.level >= EXTRAS[_extras].level and money >= EXTRAS[_extras].price * 2.0:
+		money -= EXTRAS[_extras].price
+		_note("anschaffung %s" % EXTRAS[_extras].id, &"geplant" if EXTRAS[_extras].has("planned") else &"gross")
+		_halls += int(String(EXTRAS[_extras].id).begins_with("halle"))
+		_extras += 1
+	for i in 5:
+		var id := _wish()
+		if id == &"" or money < progress.price(id) * float(_type.save):
+			return
+		money -= progress.price(id)
+		progress.add(id)
+		if id == &"tor":
+			Hall.express = true
+		_note("ausbau %s" % id, &"gross")
+		_note("ausbau %s %d" % [id, progress.count(id)], &"zahl")
+
+
+## Neues zuerst, sonst der Rat des Kaufberaters, dazwischen Handliches.
+func _wish() -> StringName:
+	for id: StringName in Progress.UPGRADES:
+		if progress.is_open(id) and not _seen.has("ausbau %s" % id) and progress.price(id) * float(_type.save) <= money:
+			return id
+	for id: StringName in [&"tragen", &"antrieb", &"schuhe", &"hydraulik"]:
+		if progress.is_open(id) and progress.price(id) <= money * HANDY:
+			return id
+	return progress.best_buy(roundi(money), income_per_minute() / 60.0)
+
+
+func _maybe_move() -> void:
+	if not progress.can_move() or progress.stars_ahead() < maxi(1, ceili(progress.stars * 0.25)):
+		return
+	var had := Progress.luggage(progress.stars)
+	progress.move()
+	for item in Progress.luggage(progress.stars):
+		if item not in had:
+			_note("gepäck %s" % item.name, &"gross")
+	money = Balance.START_MONEY + Balance.STAR_MONEY * progress.stars
+	Hall.express = progress.count(&"tor") > 0
+	_extras = 0
+	_halls = 0
+	_number = 0
+	_timed = 0
+	_note("umzug %d" % progress.site, &"zahl")
+	if progress.site < Site.LIST.size():
+		_note("standort %s" % Site.LIST[progress.site].name, &"gross")
+
+
+## Jede Neuigkeit zählt einmal.
+func _note(id: String, kind: StringName) -> void:
+	if not _seen.has(id):
+		_seen[id] = true
+		news.append({"time": time, "id": id, "kind": kind})

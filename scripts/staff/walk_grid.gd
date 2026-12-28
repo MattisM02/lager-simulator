@@ -5,13 +5,15 @@ extends Node3D
 const CELL := 0.5
 ## So viele Felder je Bild, damit das Abtasten nicht ruckelt.
 const PER_FRAME := 500
+const RACKS_PER_FRAME := 12
 const HEAD_ROOM := Vector3(0.7, 1.2, 0.7)
 
 var _grid := AStarGrid2D.new()
 var _next := 0
 var _ready_once := false
-## Felder unter Regalen, für das laufende Abtasten.
+## Felder unter Regalen und Bodenreihen, für das laufende Abtasten, und Lagerplätze, die dafür noch fehlen.
 var _racked := {}
+var _racks: Array[Node] = []
 var _body := BoxShape3D.new()
 
 
@@ -35,20 +37,32 @@ func scan(area: Rect2) -> void:
 		_grid.update()
 	_next = 0
 	_racked.clear()
-	for rack: Rack in get_tree().get_nodes_in_group("racks"):
-		var middle := _cell(rack.global_position)
-		var most := ceili((Rack.LENGTH / 2 + 0.3) / CELL)
-		for x in range(-most, most + 1):
-			for y in range(-most, most + 1):
-				var cell := middle + Vector2i(x, y)
-				var local := rack.to_local(_place(cell)).abs()
-				if local.x < Rack.LENGTH / 2 + 0.3 and local.z < Rack.DEPTH / 2 + 0.3:
-					_racked[cell] = true
+	_racks = get_tree().get_nodes_in_group("stores")
+
+
+func _note_rack() -> void:
+	# Seit dem Umbau kann ein Lagerplatz wieder weg sein.
+	var found: Variant = _racks.pop_back()
+	if not is_instance_valid(found) or not found.is_inside_tree():
+		return
+	var rack: Store = found
+	var middle := _cell(rack.global_position)
+	var most := ceili((Store.LENGTH / 2 + 0.3) / CELL)
+	for x in range(-most, most + 1):
+		for y in range(-most, most + 1):
+			var cell := middle + Vector2i(x, y)
+			var local := rack.to_local(_place(cell)).abs()
+			if local.x < Store.LENGTH / 2 + 0.3 and local.z < rack.depth() / 2 + 0.3:
+				_racked[cell] = true
 
 
 func _physics_process(_delta: float) -> void:
 	var count := _grid.region.get_area()
 	if _next >= count:
+		return
+	if _racks:
+		for i in mini(RACKS_PER_FRAME, _racks.size()):
+			_note_rack()
 		return
 	var space := get_world_3d().direct_space_state
 	var query := PhysicsShapeQueryParameters3D.new()

@@ -14,6 +14,8 @@ const MOUNDS: Array[Vector4] = [Vector4(-16, 20, 4.2, 1.7), Vector4(-1, 26, 5.0,
 
 var _south: float
 var _noise := FastNoiseLite.new()
+## Die Sandfläche als Netzdaten, sobald sie gerechnet ist.
+var _ground := []
 
 
 static func sand() -> ShaderMaterial:
@@ -25,6 +27,17 @@ func _init(south: float) -> void:
 	_south = south
 	_noise.seed = 4
 	_noise.frequency = 0.09
+
+
+## Rechnet die Sandfläche nebenher, bevor die Baustelle ins Bild kommt: In einem Zug hielt sie es an.
+func prepare(tree: SceneTree) -> void:
+	var task := WorkerThreadPool.add_task(_shape_ground, false, "Baustelle")
+	# Spätestens nach ein paar Bildern geht es weiter, auch wenn der Rechner gerade überlastet ist.
+	for i in 6:
+		if WorkerThreadPool.is_task_completed(task):
+			break
+		await tree.process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
 
 
 func _ready() -> void:
@@ -51,7 +64,7 @@ func _ready() -> void:
 
 
 ## Sandfläche als Höhenfeld mit ausgefranstem Rand; Farbe je Punkt: feucht, trocken, Fahrspuren.
-func _build_ground() -> void:
+func _shape_ground() -> void:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var from := _south + 0.4
@@ -69,11 +82,20 @@ func _build_ground() -> void:
 			for corner: int in [i, i + 1, i + columns + 1, i + 1, i + columns + 2, i + columns + 1]:
 				tool.add_index(corner)
 	tool.generate_normals()
+	_ground = tool.commit_to_arrays()
+
+
+func _build_ground() -> void:
+	if _ground.is_empty():
+		_shape_ground()
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _ground)
+	_ground = []
 	var look := sand()
 	look.set_shader_parameter("dug", 1.0)
 	var ground := MeshInstance3D.new()
 	ground.name = "Sand"
-	ground.mesh = tool.commit()
+	ground.mesh = mesh
 	ground.material_override = look
 	add_child(ground)
 
