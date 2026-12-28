@@ -3,8 +3,8 @@ extends Node3D
 ## Regale, die Seite an Seite stehen, bilden eine Reihe. Je vier davon bringen mehr Erlös.
 ## In der Planung trägt jede volle Vierergruppe ein Schild am Boden.
 
-const GROUP := 4
-const BONUS := 0.02
+const GROUP := Balance.ROW_GROUP
+const BONUS := Balance.ROW_BONUS
 ## So genau müssen die Regale aneinander stehen.
 const SLACK := 0.2
 const GOLD := Color(1.0, 0.76, 0.3)

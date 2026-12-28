@@ -16,10 +16,9 @@ const ROOM := 0.85
 ## Schnellster Seitschritt in m/s.
 const SIDESTEP := 1.6
 
-## Angespornt arbeitet man so lange mit doppeltem Tempo; danach braucht es eine Weile, bis es wieder zieht.
-const BOOST := 25.0
-const BOOST_REST := 35.0
-const BOOST_PACE := 2.0
+const BOOST := Balance.BOOST
+const BOOST_REST := Balance.BOOST_REST
+const BOOST_PACE := Balance.BOOST_PACE
 const GOLD := Color(1.0, 0.8, 0.25)
 
 var order: Order

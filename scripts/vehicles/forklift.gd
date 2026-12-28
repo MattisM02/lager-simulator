@@ -24,11 +24,11 @@ const MIRROR_EYE := Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 0.985, 0.174
 func _build() -> void:
 	add_child(laser)
 	title = "Gabelstapler"
-	price = 4000
-	max_forward = 4.4
-	max_reverse = 3.4
-	acceleration = 1.9
-	braking = 4.6
+	price = Balance.FORKLIFT.price
+	max_forward = Balance.FORKLIFT.forward
+	max_reverse = Balance.FORKLIFT.reverse
+	acceleration = Balance.FORKLIFT.acceleration
+	braking = Balance.FORKLIFT.braking
 	coasting = 1.3
 	wheelbase = 1.3
 	axle_z = -0.45

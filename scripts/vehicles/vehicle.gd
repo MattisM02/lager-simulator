@@ -4,7 +4,7 @@ extends CharacterBody3D
 ## Achse dreht das Fahrzeug um sie. Dadurch schwenkt beim Stapler das Heck aus und der BT
 ## zieht seine Gabel nach. Vorne ist -Z (Blickrichtung des Fahrers).
 
-const FORK_SPEED := 0.75
+const FORK_SPEED := Balance.FORK_SPEED
 const PICK_SIDE := 0.24
 ## Kürzer gedrückt ist es ein Antippen: Dann fährt die Gabel von selbst bis zur passenden Höhe.
 const TAP := 0.22

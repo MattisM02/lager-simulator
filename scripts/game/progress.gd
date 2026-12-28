@@ -10,57 +10,30 @@ signal milestone_reached(id: StringName, tier: int)
 signal good_leveled(good: StringName, level: int)
 signal practice_leveled(title: String, level: int)
 
-## Ein Ausbau kostet base * growth^Stufe und wird ab der Lagerstufe `level` angeboten.
-## Mit `after` erst, wenn jener andere gekauft ist; er übernimmt dann dessen Platz im Laden.
-const UPGRADES := {
-	&"vertraege": {"name": "Bessere Verträge", "group": "Geschäft", "base": 220, "growth": 1.5, "max": 30, "level": 1},
-	&"schuhe": {"name": "Leichte Schuhe", "group": "Selbst arbeiten", "base": 180, "growth": 1.55, "max": 8, "level": 1},
-	&"tragen": {"name": "Tragegurt", "group": "Selbst arbeiten", "base": 400, "growth": 2.6, "max": 3, "level": 2},
-	&"auftraege": {"name": "Mehr Kunden", "group": "Geschäft", "base": 450, "growth": 1.75, "max": 10, "level": 2},
-	&"personal": {"name": "Kommissionierer", "group": "Personal", "base": 900, "growth": 1.9, "max": 8, "level": 3},
-	&"einkauf": {"name": "Mengenrabatt", "group": "Geschäft", "base": 500, "growth": 1.6, "max": 10, "level": 3},
-	&"antrieb": {"name": "Stärkere Motoren", "group": "Selbst arbeiten", "base": 600, "growth": 1.8, "max": 6, "level": 4},
-	&"tor": {"name": "Express-Tor", "group": "Geschäft", "base": 2500, "growth": 1.0, "max": 1, "level": 4},
-	&"solar": {"name": "Solardach", "group": "Geschäft", "base": 20000, "growth": 1.9, "max": 10, "level": 10, "after": &"tor"},
-	&"schulung": {"name": "Schulung", "group": "Personal", "base": 800, "growth": 1.65, "max": 12, "level": 4},
-	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
-	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
-	&"bahn": {"name": "Förderbahn", "group": "Personal", "base": 60000, "growth": 1.25, "max": 20, "level": 14, "after": &"einkaeufer"},
-	&"fluegel": {"name": "Zweite Halle", "group": "Personal", "base": 12000, "growth": 1.9, "max": 5, "level": 8},
-}
-## So lange nach einer Verladung zählt die nächste noch zur Serie.
-const STREAK_TIME := 100.0
-## Zuschlag für schnelles Packen: bis zu welchem Vielfachen der Bestzeit es wie viel mehr gibt.
-const HASTE: Array[Dictionary] = [
-	{"name": "Neue Bestzeit", "short": "Bestzeit", "within": 1.0, "factor": 1.5},
-	{"name": "Flott gepackt", "short": "Flott", "within": 1.3, "factor": 1.2},
-]
-## Ab wie viel Erfahrung eine Arbeitskraft Stufe 2, 3, 4 … hat, und wie viel schneller jede Stufe macht.
-const SKILL_STEPS: Array[int] = [3, 8, 16, 28, 45, 70, 105, 155, 230]
-const SKILL_PACE := 0.08
-## Saubere Fahrt: so viele Meter ohne Anstoßen, dann zahlt der Auftrag das Mehrfache.
-const CLEAN_WAY := 10.0
-const CLEAN_FACTOR := 1.2
-## Warenkunde: ab so vielen verkauften Kisten steigt eine Sorte auf. Jede Stufe hebt ihren Preis.
-const GOOD_STEPS: Array[int] = [20, 60, 140, 300, 600, 1200, 2400, 4800, 9600]
-const GOOD_BONUS := 0.1
-## Fahrpraxis: Meter mit Palette auf der Gabel, je Fahrzeug gezählt.
-const PRACTICE_STEPS: Array[int] = [60, 160, 360, 750, 1500, 3000, 6000, 12000, 24000]
-const PRACTICE_BONUS := 0.05
+const UPGRADES := Balance.UPGRADES
+const STREAK_TIME := Balance.STREAK_TIME
+const HASTE := Balance.HASTE
+const SKILL_STEPS := Balance.SKILL_STEPS
+const SKILL_PACE := Balance.SKILL_PACE
+const CLEAN_WAY := Balance.CLEAN_WAY
+const CLEAN_FACTOR := Balance.CLEAN_FACTOR
+const GOOD_STEPS := Balance.GOOD_STEPS
+const GOOD_BONUS := Balance.GOOD_BONUS
+const PRACTICE_STEPS := Balance.PRACTICE_STEPS
+const PRACTICE_BONUS := Balance.PRACTICE_BONUS
 ## So viel vom üblichen Lohn hängt an den Kisten, der Rest ist die Grundgebühr.
 const CRATE_SHARE := 0.45
 ## Der Weg zählt wie so viele Kisten, damit kleine und große Aufträge vergleichbar sind.
 const WAY_CRATES := 4
-const MAX_STREAK := 10
-## Ab dieser Lagerstufe lohnt der Umzug an einen neuen Standort.
-const MOVE_LEVEL := 15
-## Jeder Stern erhöht alle Erlöse dauerhaft um diesen Anteil.
-const STAR_BONUS := 0.25
-## Umsatz für den ersten Stern.
-const STAR_PRICE := 120000.0
+const MAX_STREAK := Balance.MAX_STREAK
+const MOVE_LEVEL := Balance.MOVE_LEVEL
+const STAR_BONUS := Balance.STAR_BONUS
+const STAR_PRICE := Balance.STAR_PRICE
 ## Ein durchschnittlicher Auftrag hat so viele Kisten und Sorten.
 const USUAL_CRATES := 7
 const USUAL_KINDS := 2.5
+## So viel bringt ein Auftrag dem Personal im Schnitt, abzüglich Ware. Nur für Schätzungen.
+const USUAL_PROFIT := 85.0
 const GOALS: Array[Dictionary] = [
 	{"text": "Verlade deinen ersten Auftrag", "stat": &"shipped", "target": 1, "reward": 150},
 	{"text": "Kaufe einen Ausbau", "stat": &"upgrades", "target": 1, "reward": 150},
@@ -93,7 +66,7 @@ const TASKS: Array[Dictionary] = [
 	{"text": "Lagere %d-mal 3 rasch nacheinander ein", "stat": &"tours", "target": 2, "worth": 3.0},
 	{"text": "Sammle %d Päckchen ein", "stat": &"parcels", "target": 5, "worth": 2.0},
 ]
-const TASK_ORDER := 150.0
+const TASK_ORDER := Balance.TASK_ORDER
 ## Die ersten Schritte an jedem neuen Standort, gezählt ab dem Umzug. Danach geht es mit den
 ## großen Zielen weiter.
 const FRESH: Array[Dictionary] = [
@@ -104,8 +77,7 @@ const FRESH: Array[Dictionary] = [
 	{"text": "Erreiche Lagerstufe 10", "stat": &"level", "target": 10, "worth": 6.0},
 	{"text": "Erreiche Lagerstufe 15", "stat": &"level", "target": 15, "worth": 10.0},
 ]
-## Mit jeder Runde durch die Liste wird das Pensum größer, bis zum Doppelten.
-const TASK_GROWTH := 0.25
+const TASK_GROWTH := Balance.TASK_GROWTH
 ## So lange ohne Fortschritt, dann kommt eine andere Aufgabe.
 const TASK_PATIENCE := 600.0
 
@@ -120,8 +92,8 @@ const MILESTONES := {
 	&"earned": {"name": "Euro verdient", "first": 5000},
 	&"bought": {"name": "Ausbauten gekauft", "first": 5},
 }
-const TIER_BONUS := 0.02
-const LEVEL_BONUS := 0.05
+const TIER_BONUS := Balance.TIER_BONUS
+const LEVEL_BONUS := Balance.LEVEL_BONUS
 ## Was ab so vielen Sternen bei jedem Umzug mitkommt. So beginnt jeder Standort ein Stück weiter vorn.
 const LUGGAGE: Array[Dictionary] = [
 	{"stars": 1, "id": &"personal", "count": 1, "name": "ein Kommissionierer"},
@@ -226,21 +198,25 @@ func price(id: StringName) -> int:
 ## Was ein Ausbau auf einer Stufe bewirkt, für die Karte: "heute" und "danach".
 func effect(id: StringName, at: int) -> String:
 	match id:
-		&"vertraege": return "+%d %% Erlös" % roundi((_contracts(at) - 1.0) * 100.0)
-		&"schuhe": return "+%d %% Gehtempo" % (at * 7)
+		&"vertraege": return "+%d %% Erlös" % _percent(_contracts(at) - 1.0)
+		&"schuhe": return "+%d %% Gehtempo" % _percent(Balance.WALK_STEP * at)
 		&"tragen": return "%d Kisten tragen" % (Player.MAX_CARRIED + at)
 		&"auftraege": return "%d Aufträge, alle %d s" % [Game.MAX_ORDERS + at, roundi(_interval(at))]
 		&"personal": return "%d eingestellt" % at
-		&"einkauf": return "–%d %% Einkaufspreis" % (at * 4) if at else "voller Einkaufspreis"
-		&"antrieb": return "+%d %% Fahrtempo" % (at * 6)
+		&"einkauf": return "–%d %% Einkaufspreis" % _percent(Balance.DISCOUNT_STEP * at) if at else "voller Einkaufspreis"
+		&"antrieb": return "+%d %% Fahrtempo" % _percent(Balance.DRIVE_STEP * at)
 		&"schulung": return "%d s je Auftrag" % roundi(_work_time(at))
-		&"hydraulik": return "+%d %% Gabeltempo" % (at * 20)
-		&"tor": return "WA 3 offen, +50 % je Auftrag" if at else "zwei Ausgangstore"
+		&"hydraulik": return "+%d %% Gabeltempo" % _percent(Balance.FORK_STEP * at)
+		&"tor": return "WA 3 offen, +%d %% je Auftrag" % _percent(Order.EXPRESS - 1.0) if at else "zwei Ausgangstore"
 		&"fluegel": return "+%s €/s von allein" % ("%.1f" % _wing_income(at)).replace(".", ",") if at else "noch ein Bauplatz"
 		&"solar": return "+%s €/s aus Strom" % ("%.1f" % _solar_income(at)).replace(".", ",") if at else "leeres Dach"
 		&"bahn": return "+%s €/s von der Bahn" % ("%.1f" % _belt_income(at)).replace(".", ",") if at else "freie Hallendecke"
 		&"einkaeufer": return "bestellt fehlende Ware" if at else "du bestellst selbst"
 	return ""
+
+
+static func _percent(share: float) -> int:
+	return roundi(share * 100.0)
 
 
 ## Verdienst gegenüber dem Grundpreis eines Auftrags, ohne Serie.
@@ -258,23 +234,23 @@ func income_parts() -> Dictionary:
 
 
 func streak_factor() -> float:
-	return 1.0 + 0.1 * clampi(streak - 1, 0, MAX_STREAK)
+	return 1.0 + Balance.STREAK_STEP * clampi(streak - 1, 0, MAX_STREAK)
 
 
 func walk_factor() -> float:
-	return 1.0 + 0.07 * count(&"schuhe")
+	return 1.0 + Balance.WALK_STEP * count(&"schuhe")
 
 
 func drive_factor() -> float:
-	return 1.0 + 0.06 * count(&"antrieb")
+	return 1.0 + Balance.DRIVE_STEP * count(&"antrieb")
 
 
 func fork_factor() -> float:
-	return 1.0 + 0.2 * count(&"hydraulik")
+	return 1.0 + Balance.FORK_STEP * count(&"hydraulik")
 
 
 func buy_factor() -> float:
-	return 1.0 - 0.04 * count(&"einkauf")
+	return 1.0 - Balance.DISCOUNT_STEP * count(&"einkauf")
 
 
 func max_orders() -> int:
@@ -295,7 +271,7 @@ func idle_income() -> float:
 	var rate := minf(_crew_pace(count(&"personal")) / work_time(), 1.0 / order_interval())
 	# Jeder dritte Auftrag geht über das Express-Tor.
 	var express := 1.0 + (Order.EXPRESS - 1.0) / 3.0 if count(&"tor") else 1.0
-	return rate * 85.0 * express * income_factor() * _known() + passive_income()
+	return rate * USUAL_PROFIT * express * income_factor() * _known() + passive_income()
 
 
 ## Was die nächste Stufe geschätzt pro Sekunde mehr einbringt. measured ist der gemessene Verdienst
@@ -312,14 +288,14 @@ func gain(id: StringName, measured: float) -> float:
 		for good: Dictionary in Goods.CATALOG.values():
 			buy += float(good.buy) / Goods.CATALOG.size()
 			sell += float(good.sell) / Goods.CATALOG.size()
-		var pay := (sell * USUAL_CRATES + 60.0 + 25.0 * USUAL_KINDS) * income_factor()
-		return (before + own - passive_income()) / pay * buy * USUAL_CRATES * 0.04
+		var pay := (sell * USUAL_CRATES + Balance.ORDER_FEE + Balance.KIND_FEE * USUAL_KINDS) * income_factor()
+		return (before + own - passive_income()) / pay * buy * USUAL_CRATES * Balance.DISCOUNT_STEP
 	var had := owned.duplicate()
 	owned[id] = count(id) + 1
 	var after := idle_income()
 	owned = had
 	match id:
-		&"vertraege": after += own * 0.12
+		&"vertraege": after += own * (Balance.CONTRACT_STEP - 1.0)
 		&"tor": after += own * (Order.EXPRESS - 1.0) / 3.0
 	return maxf(after - before, 0.0)
 
@@ -365,15 +341,15 @@ func wing_income() -> float:
 
 
 func _wing_income(at: int) -> float:
-	return 2.0 * at * income_factor()
+	return Balance.WING_INCOME * at * income_factor()
 
 
 func _solar_income(at: int) -> float:
-	return 1.5 * at * income_factor()
+	return Balance.SOLAR_INCOME * at * income_factor()
 
 
 func _belt_income(at: int) -> float:
-	return 2.0 * at * income_factor()
+	return Balance.BELT_INCOME * at * income_factor()
 
 
 ## Zweite Halle, Solarstrom und Förderbahn zusammen: Geld ohne Aufträge.
@@ -389,7 +365,7 @@ func earn(amount: int) -> void:
 
 
 func xp_needed(at := level) -> int:
-	return roundi(200.0 * pow(1.42, at - 1) / 10.0) * 10
+	return roundi(Balance.XP_FIRST * pow(Balance.XP_GROWTH, at - 1) / 10.0) * 10
 
 
 ## Ein Auftrag ging hinaus. Von Hand Verladenes zählt für die Serie.
@@ -793,12 +769,12 @@ func from_save(data: Dictionary) -> void:
 
 
 func _contracts(at: int) -> float:
-	return pow(1.12, at)
+	return pow(Balance.CONTRACT_STEP, at)
 
 
 func _interval(at: int) -> float:
-	return Game.ORDER_INTERVAL * pow(0.84, at)
+	return Game.ORDER_INTERVAL * pow(Balance.INTERVAL_STEP, at)
 
 
 func _work_time(at: int) -> float:
-	return 80.0 * pow(0.9, at)
+	return Balance.WORK_TIME * pow(Balance.TRAINING_STEP, at)

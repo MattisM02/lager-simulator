@@ -12,11 +12,11 @@ var _display := VehicleScreen.create(Vector2(0.105, 0.14))
 
 func _build() -> void:
 	title = "BT"
-	price = 1500
-	max_forward = 3.6
-	max_reverse = 2.2
-	acceleration = 2.4
-	braking = 5.0
+	price = Balance.PALLET_JACK.price
+	max_forward = Balance.PALLET_JACK.forward
+	max_reverse = Balance.PALLET_JACK.reverse
+	acceleration = Balance.PALLET_JACK.acceleration
+	braking = Balance.PALLET_JACK.braking
 	coasting = 1.6
 	wheelbase = 1.75
 	axle_z = 1.05

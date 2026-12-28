@@ -33,44 +33,37 @@ enum Quality { HIGH, MEDIUM, LOW }
 const EVERYTHING := 0xFFFFF
 const QUALITY_NAMES: Array[String] = ["Hoch", "Mittel", "Niedrig"]
 
-const START_MONEY := 1500
-## Eilaufträge: Dauer, Lohn und wie viele Sekunden dazwischen liegen (mindestens, höchstens).
-const RUSH_TIME := 150.0
-const RUSH_FACTOR := 2.0
-## Eine gefragte Ware zahlt so lange ein Mehrfaches.
-const DEMAND_TIME := 120.0
-const DEMAND_FACTOR := 4.0
-const DEMAND_PAUSE := Vector2(140.0, 240.0)
-const RUSH_PAUSE := Vector2(90.0, 170.0)
-const ORDER_INTERVAL := 45.0
-## Anruf am Leitstand: Pause danach, Zuschlag und wie viele Aufträge verladen sein müssen.
-const CALL_PAUSE := 120.0
-const CALL_FACTOR := 1.5
-const CALL_AFTER := 2
-const MAX_ORDERS := 4
+const START_MONEY := Balance.START_MONEY
+const RUSH_TIME := Balance.RUSH_TIME
+const RUSH_FACTOR := Balance.RUSH_FACTOR
+const DEMAND_TIME := Balance.DEMAND_TIME
+const DEMAND_FACTOR := Balance.DEMAND_FACTOR
+const DEMAND_PAUSE := Balance.DEMAND_PAUSE
+const RUSH_PAUSE := Balance.RUSH_PAUSE
+const ORDER_INTERVAL := Balance.ORDER_INTERVAL
+const CALL_PAUSE := Balance.CALL_PAUSE
+const CALL_FACTOR := Balance.CALL_FACTOR
+const CALL_AFTER := Balance.CALL_AFTER
+const MAX_ORDERS := Balance.MAX_ORDERS
 ## Alle so viele Sekunden rechnet die zweite Halle ab.
 const WING_PAYOUT := 5.0
-## So lange zählt der nächste Griff noch zur Folge; je Griff gibt es so viele Euro mehr.
-const GRIP_TIME := 9.0
-const MAX_GRIPS := 10
-const GRIP_PAY := 1.0
-## Prämie fürs Einlagern. Wer die Fachmitte auf eine Handbreit trifft, bekommt das Doppelte.
-const STORE_PAY := 12.0
-const PRECISE := 0.12
+const GRIP_TIME := Balance.GRIP_TIME
+const MAX_GRIPS := Balance.MAX_GRIPS
+const GRIP_PAY := Balance.GRIP_PAY
+const STORE_PAY := Balance.STORE_PAY
+const PRECISE := Balance.PRECISE
 ## So nah an einem Platz im Wareneingang belegt eine Palette ihn.
 const SLOT_REACH := 1.5
-## Tour: Wer die nächste Palette rasch einlagert, bekommt mehr, ab der dritten das Doppelte.
-const TOUR_TIME := 35.0
-const TOUR_STEP := 0.5
-const TOUR_FULL := 3
-const DELIVERY_TIME := 5.0
-const DELIVERY_CRATES := 20
-const EXTENSION_PRICE := 3000
+const TOUR_TIME := Balance.TOUR_TIME
+const TOUR_STEP := Balance.TOUR_STEP
+const TOUR_FULL := Balance.TOUR_FULL
+const DELIVERY_TIME := Balance.DELIVERY_TIME
+const DELIVERY_CRATES := Balance.DELIVERY_CRATES
+const EXTENSION_PRICE := Balance.EXTENSION_PRICE
 const SAVE_PATH := "user://spielstand.dat"
 const SAVE_VERSION := 1
 const SAVE_INTERVAL := 20.0
-## Länger als so viele Sekunden arbeitet das Personal nicht allein weiter.
-const MAX_AWAY := 8 * 3600
+const MAX_AWAY := Balance.MAX_AWAY
 
 var money := START_MONEY
 var orders: Array[Order] = []
@@ -112,8 +105,7 @@ var _reserved := {}
 var _coming: Array[Dictionary] = []
 ## Je Bahn die verladefertigen Paletten, die auf den Lkw warten.
 var _waiting: Array[Array] = [[], [], []]
-## Fährt ein Lkw voll ab, gibt es diesen Anteil vom Lohn seiner Aufträge obendrauf.
-const FULL_TRUCK := 0.1
+const FULL_TRUCK := Balance.FULL_TRUCK
 ## Lohn, der sich je Tor seit der letzten Abfahrt angesammelt hat, und ob man selbst mitgeladen hat.
 var _lane_pay: Array[int] = [0, 0, 0]
 var _lane_own: Array[bool] = [false, false, false]
@@ -235,7 +227,7 @@ func _ready() -> void:
 
 ## Das Lager am ersten Tag.
 func _set_up() -> void:
-	money = START_MONEY + 1000 * progress.stars
+	money = START_MONEY + Balance.STAR_MONEY * progress.stars
 	if progress.site > 0:
 		hall.south += Hall.EXTENSION * mini(progress.site, 3)
 		hall.rebuild()
@@ -1765,7 +1757,7 @@ func read_save() -> Dictionary:
 ## In Abwesenheit arbeitet das Personal mit halber Kraft weiter, höchstens MAX_AWAY lang.
 func _pay_absence(seconds: float) -> void:
 	var counted := clampf(seconds, 0.0, MAX_AWAY)
-	var amount := roundi(progress.idle_income() * 0.5 * counted)
+	var amount := roundi(progress.idle_income() * Balance.AWAY_SHARE * counted)
 	if counted < 60.0 or amount <= 0:
 		return
 	money += amount

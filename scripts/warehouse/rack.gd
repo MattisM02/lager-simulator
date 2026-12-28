@@ -6,7 +6,7 @@ const LENGTH := 2.8
 const DEPTH := 1.1
 const LEVELS: Array[float] = [0.0, 2.0, 4.0]
 const PER_LEVEL := 3
-const PRICE := 450
+const PRICE := Balance.RACK_PRICE
 ## Höhe des Farbbalkens unter dem Schild, mit Abstand.
 const BAR := 0.4
 ## Breite des Balkens, wenn er ohne Text allein steht.

@@ -8,10 +8,10 @@ signal packed(pallet: Pallet)
 signal series_learned
 signal desk_used
 
-const WALK_SPEED := 4.5
+const WALK_SPEED := Balance.WALK_SPEED
 const ACCELERATION := 35.0
 const AIR_ACCELERATION := 8.0
-const JUMP_VELOCITY := 4.2
+const JUMP_VELOCITY := Balance.JUMP_VELOCITY
 const MOUSE_SENSITIVITY := 0.0022
 const MAX_PITCH := CameraRig.MAX_PITCH
 const BACK_REACH := 0.4
@@ -19,7 +19,7 @@ const EYE_HEIGHT := 1.65
 const REACH := 2.6
 ## Was man nicht ansieht, ist bis hier gemeint; genau voraus reicht es 0,7 m weiter.
 const NEAR := 1.9
-const MAX_CARRIED := 2
+const MAX_CARRIED := Balance.MAX_CARRIED
 const FORK_BUTTONS := [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT]
 
 ## Aus für Werkzeuge, die die Szene zeigen, ohne die Maus zu übernehmen.
@@ -31,10 +31,9 @@ const STRIDE := 0.85
 const HOLD := 0.4
 const NEXT := 0.27
 
-## Rennen: so viel schneller, so viele Sekunden am Stück, so lange zum Verschnaufen.
-const SPRINT := 1.4
-const BREATH := 6.0
-const RECOVER := 5.0
+const SPRINT := Balance.SPRINT
+const BREATH := Balance.BREATH
+const RECOVER := Balance.RECOVER
 ## Wer ganz außer Puste war, rennt erst ab diesem Rest wieder. Sonst stottert es.
 const SECOND_WIND := 0.3
 

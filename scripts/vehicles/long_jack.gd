@@ -18,11 +18,11 @@ func _build() -> void:
 	number = "85"
 	super._build()
 	title = "Großer BT"
-	price = 6000
-	max_forward = 5.0
-	max_reverse = 3.0
-	acceleration = 2.8
-	braking = 5.5
+	price = Balance.LONG_JACK.price
+	max_forward = Balance.LONG_JACK.forward
+	max_reverse = Balance.LONG_JACK.reverse
+	acceleration = Balance.LONG_JACK.acceleration
+	braking = Balance.LONG_JACK.braking
 	wheelbase = 2.5
 	axle_z = 1.8
 	grip = 3.8
