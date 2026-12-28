@@ -32,6 +32,8 @@ func _init() -> void:
 	_eye.far = 40.0
 	# Schwebende Beträge wären hier winzig, der Lohn steht groß im Bild.
 	_eye.cull_mask &= ~Layers.FLOATING
+	# Wird je Bild gesetzt, nicht im Physiktakt.
+	_eye.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_view.add_child(_eye)
 	add_child(_view)
 	var picture := TextureRect.new()

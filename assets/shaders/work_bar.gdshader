@@ -5,10 +5,13 @@ render_mode unshaded, shadows_disabled, cull_disabled, depth_draw_never, fog_dis
 instance uniform float share : hint_range(0.0, 1.0) = 0.0;
 instance uniform float strength : hint_range(0.0, 1.0) = 1.0;
 instance uniform vec4 tint : source_color = vec4(0.45, 0.9, 0.5, 1.0);
+/** Kleiner, wenn die Kamera nah dran ist. */
+instance uniform float zoom = 1.0;
 const vec2 SIZE = vec2(0.6, 0.06);
 
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
+	VERTEX *= zoom;
 }
 
 void fragment() {

@@ -20,6 +20,8 @@ func of(parts: Array[MeshInstance3D], from := Vector3(0.7, 1.0, 0.9)) -> Texture
 	studio.transparent_bg = true
 	studio.msaa_3d = Viewport.MSAA_4X
 	studio.render_target_update_mode = SubViewport.UPDATE_ONCE
+	# Ein Standbild: Geglättet würde die Kamera beim Aufbau eine Warnung auslösen.
+	studio.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	add_child(studio)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-60, 30, 0)

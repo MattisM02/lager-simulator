@@ -326,6 +326,8 @@ func prepare_mirrors() -> void:
 	look.ambient_light_color = Color(1.0, 0.98, 0.95)
 	look.ambient_light_energy = 0.5
 	eye.environment = look
+	# Wird je Bild gesetzt, nicht im Physiktakt.
+	eye.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_rear_view.add_child(eye)
 	add_child(_rear_view)
 	eye.make_current()

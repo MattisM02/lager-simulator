@@ -3205,6 +3205,27 @@ func test_whole_conveyor_waits_for_a_raised_mast() -> void:
 	check(is_equal_approx(belt._speed, Conveyor.SPEED), "Bahn läuft nicht wieder an")
 
 
+func test_whole_name_badges_stay_small_up_close() -> void:
+	await _start()
+	_game.progress.owned[&"personal"] = 1
+	await _frames(20)
+	var member: CrewMember = _game.crew._members[0]
+	member._size_badge(8.0)
+	var full := member.badge.pixel_size
+	member._size_badge(4.0)
+	check(is_equal_approx(member.badge.pixel_size, full), "Aus vier Metern schon kleiner")
+	member._size_badge(1.0)
+	check(is_equal_approx(member.badge.pixel_size, full / 4.0), "Aus einem Meter wächst das Schild im Bild")
+	check(member.badge.position.y > member._bar.position.y and member._bar.position.y > 1.95, "Schild rutscht in den Helm")
+
+
+func test_whole_pictures_are_not_smoothed() -> void:
+	await _start()
+	for camera: Camera3D in _game.find_children("*", "Camera3D", true, false):
+		if camera.get_parent() is SubViewport:
+			check(not camera.is_physics_interpolated(), "Bildkamera wird geglättet: %s" % camera.get_path())
+
+
 func test_whole_fruit_shows_its_outside() -> void:
 	for good: StringName in [&"aepfel", &"nektarinen", &"zitronen"]:
 		var arrays := Goods._fruit(good)

@@ -7,6 +7,9 @@ const BAR_LOOK := preload("res://assets/shaders/work_bar.gdshader")
 ## Bis hierhin ist das Namensschild voll zu sehen, ab dort gar nicht mehr (Meter).
 const BADGE_NEAR := 7.0
 const BADGE_FAR := 11.0
+## Ab hier heran bleibt das Schild im Bild gleich groß, statt weiter zu wachsen.
+const BADGE_FULL := 4.0
+const BADGE_SIZE := 0.13
 const STROLL := 1.4
 ## So viel Abstand halten zwei Leute, Mitte zu Mitte.
 const ROOM := 0.85
@@ -65,7 +68,7 @@ func _ready() -> void:
 	tag = make_tag(self, Vector3(0, 2.35, 0))
 	_spur = make_tag(self, Vector3(0, 2.12, 0))
 	badge = make_tag(self, Vector3(0, 2.14, 0))
-	badge.pixel_size = 0.13 / badge.font_size
+	badge.pixel_size = BADGE_SIZE / badge.font_size
 	badge.outline_size = 22
 	badge.no_depth_test = false
 	var quad := QuadMesh.new()
@@ -252,6 +255,8 @@ func _show_badge(from_above: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	var near := smoothstep(BADGE_FAR, BADGE_NEAR, camera.global_position.distance_to(global_position)) if camera and order else 0.0
 	near *= 1.0 - smoothstep(0.0, 0.5, from_above)
+	if camera:
+		_size_badge(camera.global_position.distance_to(to_global(Vector3(0, 2.0, 0))))
 	_bar.visible = near > 0.01
 	# Angespornt steht dort schon die Restzeit.
 	badge.visible = _bar.visible and boost <= 0.0
@@ -262,6 +267,16 @@ func _show_badge(from_above: float) -> void:
 	_bar.set_instance_shader_parameter("share", order.work)
 	_bar.set_instance_shader_parameter("strength", near)
 	_bar.set_instance_shader_parameter("tint", Ui.ACCENT if boost > 0.0 else Ui.MONEY)
+
+
+func _size_badge(distance: float) -> void:
+	var zoom := clampf(distance / BADGE_FULL, 0.15, 1.0)
+	badge.pixel_size = BADGE_SIZE * zoom / badge.font_size
+	_spur.pixel_size = 0.42 * 0.42 * zoom / _spur.font_size
+	_bar.position.y = 1.98 + 0.03 * zoom
+	badge.position.y = _bar.position.y + BADGE_SIZE * zoom
+	_spur.position.y = _bar.position.y + 0.11 * zoom
+	_bar.set_instance_shader_parameter("zoom", zoom)
 
 
 ## Name und Tätigkeit, nur von oben zu sehen: 0 = aus.
