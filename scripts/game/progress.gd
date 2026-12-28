@@ -404,7 +404,12 @@ func skill_level(index: int) -> int:
 
 
 func good_level(good: StringName) -> int:
-	return 1 + GOOD_STEPS.filter(func(step: int) -> bool: return sold.get(good, 0) >= step).size()
+	# Läuft für jede Zeile jeder Auftragskarte, deshalb ohne Zwischenliste.
+	var count_sold: int = sold.get(good, 0)
+	var level_now := 1
+	for step: int in GOOD_STEPS:
+		level_now += int(count_sold >= step)
+	return level_now
 
 
 func good_factor(good: StringName) -> float:

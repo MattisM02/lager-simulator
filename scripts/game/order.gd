@@ -68,7 +68,7 @@ static func _kind_for(order_number: int, rng: RandomNumberGenerator, sure: Strin
 		return &"regal"
 	if order_number <= Balance.FRUIT_FIRST:
 		return &"boden"
-	return &"regal" if order_number == Balance.FRUIT_FIRST + 1 or rng.randf() < Balance.SHELF_SHARE else &"boden"
+	return &"regal" if order_number == Balance.FRUIT_FIRST + 1 or rng.randf() < Variety.place(&"shelf", Balance.SHELF_SHARE) else &"boden"
 
 
 ## Obst (&"boden") oder Regalware (&"regal").

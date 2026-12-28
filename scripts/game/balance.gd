@@ -215,6 +215,8 @@ const VARIETY_DAY := 600.0
 ## Anteil der neuen Aufträge mit einer Besonderheit, und wie viele davon höchstens zugleich offen sind.
 const QUIRK_SHARE := 0.4
 const QUIRK_MOST := 2
+## So viele der besonderen Aufträge haben die Eigenheit des Standorts (siehe Variety.PLACES).
+const PLACE_SHARE := 0.5
 ## So oft kommt die schwerste Fassung, die man schon kann, und so oft zwei Besonderheiten auf einmal.
 const QUIRK_TOP := 0.65
 const QUIRK_PAIRS := 0.35

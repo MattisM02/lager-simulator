@@ -93,7 +93,8 @@ func show_move(progress: Progress) -> void:
 	_picture.texture = Site.picture(progress.site + 1)
 	_before.text = Site.star_gain(progress.stars)
 	_after.text = Site.star_gain(progress.stars + ahead)
-	_luggage.text = "Kommt mit: " + Progress.luggage_text(progress.stars + ahead)
+	var motto: String = Variety.place(&"motto", "", progress.site + 1)
+	_luggage.text = (motto + "\n" if motto else "") + "Kommt mit: " + Progress.luggage_text(progress.stars + ahead)
 	_later.text = Progress.next_luggage(progress.stars + ahead)
 	for line: String in [
 			"Deine Sterne: %d, dazu %d %s" % [progress.stars, ahead, "neuer" if ahead == 1 else "neue"],

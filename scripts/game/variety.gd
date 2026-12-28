@@ -58,6 +58,18 @@ const DAYS := {
 	&"raeumung": {"name": "Räumungsverkauf", "sign": &"einkauf", "after": 81, "effects": {&"buy": 0.4, &"store": 1.5}},
 }
 
+## Eigenheiten der Standorte, in der Reihenfolge von Site.LIST. effects wie bei den Tagen, beides malt sich mal.
+## motto: steht beim Umzug und bei der Ankunft. shelf: Anteil der Aufträge mit Regalware, der Rest ist Obst.
+## quirk: Diese Besonderheit kommt hier oft (Balance.PLACE_SHARE), auch wenn man sie noch nicht kennt.
+## wave: So viele Aufträge kommen auf einmal, alle zum selben Tor, dafür entsprechend seltener.
+const PLACES: Array[Dictionary] = [
+	{"motto": "", "effects": {}},
+	{"motto": "Viel Obst, feste Stapelfolge", "effects": {&"quirks": 1.25}, "shelf": 0.1, "quirk": &"folge"},
+	{"motto": "Aufträge kommen im Dreierpack", "effects": {&"truck": 2.0}, "wave": 3, "quirk": &"paar"},
+	{"motto": "Der Abholer wartet nicht", "effects": {&"rush": 2.0, &"quirks": 1.25}, "quirk": &"fenster"},
+	{"motto": "Empfindliche Regalware", "effects": {&"clean": 1.15, &"quirks": 1.25}, "shelf": 0.75, "quirk": &"ruhig"},
+]
+
 var seed_value := 0
 ## Erfüllt je Besonderheit, je Schwierigkeit gezählt: id -> [Anzahl, …].
 var done := {}
@@ -128,9 +140,14 @@ func tick(delta: float) -> void:
 		begin_day(day + 1, &"", true)
 
 
-## Womit der heutige Tag diesen Wert malnimmt.
+## Womit der heutige Tag und der Standort diesen Wert malnehmen.
 func effect(key: StringName) -> float:
-	return DAYS[today].effects.get(key, 1.0)
+	return DAYS[today].effects.get(key, 1.0) * place(&"effects", {}).get(key, 1.0)
+
+
+## Eine Angabe zum Standort aus PLACES, hier oder für Site.LIST[index].
+static func place(key: StringName, otherwise: Variant, index := Site.current) -> Variant:
+	return PLACES[index % PLACES.size()].get(key, otherwise)
 
 
 ## Das Tor, zu dem heute alles geht, oder −1.
@@ -149,11 +166,14 @@ func dress(order: Order, own: int, taken := 0) -> bool:
 	var dice := _dice("auftrag", order.number)
 	# Erst würfeln, dann prüfen: So hängt das Ergebnis nicht davon ab, was gerade offen ist.
 	var lucky := dice.randf() < Balance.QUIRK_SHARE * effect(&"quirks")
-	var open := QUIRKS.keys().filter(func(id: StringName) -> bool: return own >= int(QUIRKS[id].after) and _suits(id, order))
+	var local: StringName = place(&"quirk", &"")
+	var open := QUIRKS.keys().filter(func(id: StringName) -> bool: return (own >= int(QUIRKS[id].after) or id == local) and _suits(id, order))
 	if taken >= Balance.QUIRK_MOST or open.is_empty():
 		return false
 	if DAYS[today].get("quirk", &"") in open:
 		open = [DAYS[today].quirk]
+	elif local in open and dice.randf() < Balance.PLACE_SHARE:
+		open = [local]
 	var fresh := open.filter(func(id: StringName) -> bool: return not seen.has(id))
 	if not lucky and fresh.is_empty():
 		return false

@@ -397,10 +397,9 @@ func _process(delta: float) -> void:
 	call_left = maxf(call_left - delta, 0.0)
 	_order_timer -= delta
 	if _order_timer <= 0.0:
-		_order_timer = progress.order_interval() * progress.variety.effect(&"interval")
-		if orders.size() < progress.max_orders():
-			_new_order()
-			message.emit("Neuer Auftrag #%d" % orders.back().number)
+		var wave: int = Variety.place(&"wave", 1)
+		_order_timer = progress.order_interval() * progress.variety.effect(&"interval") * wave
+		_new_wave(wave)
 
 
 func _notification(what: int) -> void:
@@ -711,9 +710,14 @@ func _demand_extra(order: Order) -> int:
 	return roundi(order.extra_for(demand, DEMAND_FACTOR) * progress.good_factor(demand))
 
 
-## Was dieser Auftrag jetzt einbringt. Mit Serie, wenn man ihn selbst verlädt.
-func reward_for(order: Order, by_hand := false) -> int:
-	return roundi((order.reward + _known_extra(order) + _demand_extra(order)) * progress.income_factor() * weather.factor() * (order.special * progress.variety.effect(&"own") if by_hand else 1.0) * (progress.streak_factor() if by_hand else 1.0)
+## Was auf jeden Auftrag gleich wirkt. Mit Serie, wenn man ihn selbst verlädt.
+func reward_factor(by_hand := false) -> float:
+	return progress.income_factor() * weather.factor() * (progress.variety.effect(&"own") * progress.streak_factor() if by_hand else 1.0)
+
+
+## Was dieser Auftrag jetzt einbringt. factor: reward_factor(), wenn man es für viele Aufträge auf einmal braucht.
+func reward_for(order: Order, by_hand := false, factor := 0.0) -> int:
+	return roundi((order.reward + _known_extra(order) + _demand_extra(order)) * (factor if factor > 0.0 else reward_factor(by_hand)) * (order.special if by_hand else 1.0)
 			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0) * (order.haste * order.clean * order.practice if by_hand else 1.0))
 
 
@@ -1136,6 +1140,22 @@ func call_customer() -> bool:
 	message.emit("Stammkunde: Auftrag #%d zahlt %s" % [order.number, Ui.times(CALL_FACTOR)])
 	called.emit(true)
 	return true
+
+
+## Neue Aufträge, soweit Platz ist. Mehrere auf einmal gehen alle zum selben Tor.
+func _new_wave(count: int) -> void:
+	var had := orders.size()
+	for i in count:
+		if orders.size() >= progress.max_orders():
+			break
+		_new_order()
+	if orders.size() == had:
+		return
+	var lead := orders[had]
+	for order: Order in orders.slice(had + 1) if count > 1 else []:
+		if order.is_express() == lead.is_express():
+			order.lane = lead.lane
+	message.emit("Neuer Auftrag #%d" % lead.number if orders.size() == had + 1 else "%d neue Aufträge" % (orders.size() - had))
 
 
 ## quirky: vielleicht mit Besonderheit. Zu einer Doppelfuhre kommt der zweite Auftrag gleich mit.
