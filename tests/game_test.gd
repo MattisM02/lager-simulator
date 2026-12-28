@@ -1120,6 +1120,41 @@ func test_hall_roof_shows_its_name() -> void:
 		check(absf(at.z - Hall.ROOF_NAME_Z) > 3.5, "Solarmodul auf dem Namen bei %s" % at)
 
 
+func test_hall_floor_is_coated_where_goods_stand() -> void:
+	await _start()
+	var look := Hall._floor_look
+	var fields: Array = look.get_shader_parameter("outbound")
+	check(fields.size() == 3 and fields[2] == Vector4.ZERO, "Vor dem Express-Tor liegt Farbe, obwohl es fehlt: %s" % [fields])
+	check(is_equal_approx(fields[0].x, Hall.OUTBOUND_GATES[0]) and is_equal_approx(fields[1].x, Hall.OUTBOUND_GATES[1]), "Farbe neben den Toren: %s" % [fields])
+	_game.progress.owned[&"tor"] = 1
+	_game.progress.changed.emit()
+	for i in 600:
+		await _frames(1)
+		fields = look.get_shader_parameter("outbound")
+		if fields[2] != Vector4.ZERO:
+			break
+	check(is_equal_approx(fields[2].x, Hall.EXPRESS_GATE), "Das gekaufte Express-Tor bekommt keine Farbe")
+
+
+func test_hall_lamps_stop_glaring_without_the_roof() -> void:
+	await _start()
+	# Direkt nach dem Start ist das Dach zum Vorwärmen kurz halb durchsichtig.
+	await _frames(60)
+	var lamps := _game.hall._lamps
+	check(not lamps.is_empty() and is_equal_approx(lamps[0].light_specular, 1.0), "Zu Fuß spiegeln die Leuchten nicht")
+	_player.rig.toggle_plan()
+	await _frames(120)
+	check(lamps.all(func(lamp: Light3D) -> bool: return lamp.light_specular < 0.2), "Von oben blenden die Leuchten")
+	# Nach einem Ausbau in der Planung sind die neuen Leuchten genauso ruhig.
+	_game.hall.south += Hall.EXTENSION
+	await _game.hall.rebuild()
+	await _frames(5)
+	check(_game.hall._lamps.all(func(lamp: Light3D) -> bool: return lamp.light_specular < 0.2), "Neue Leuchten blenden von oben")
+	_player.rig.toggle_plan()
+	await _frames(120)
+	check(is_equal_approx(_game.hall._lamps[0].light_specular, 1.0), "Zurück im Lager fehlt der Glanz")
+
+
 func test_hall_office_fits_beside_the_gates() -> void:
 	await _start()
 	var hall := _game.hall
@@ -3364,6 +3399,22 @@ func test_whole_pictures_are_not_smoothed() -> void:
 			check(not camera.is_physics_interpolated(), "Bildkamera wird geglättet: %s" % camera.get_path())
 
 
+func test_building_road_lamps_stand_beside_the_road() -> void:
+	await _start()
+	var lamps := _game.find_children("RoadLamp*", "MeshInstance3D", true, false)
+	check(lamps.size() == Grounds.ROAD_LAMPS.size(), "Laternen: %d" % lamps.size())
+	for lamp: MeshInstance3D in lamps:
+		var at := lamp.global_position
+		check(absf(at.z - Grounds.PUBLIC_ROAD) > 4.3 and not (absf(at.x) < 4.3 and at.z > Grounds.RING_SOUTH), "Laterne auf der Straße: %s" % at)
+		var spot := Vector2(at.x, at.z)
+		check(not Grounds.PARKING.has_point(spot) and not Grounds.TRAILER_LOT.has_point(spot), "Laterne auf dem Stellplatz: %s" % at)
+		# Der Ausleger reicht über den Asphalt
+		var head := lamp.global_transform * Vector3(0, 0, -1.7)
+		var over := Vector2(head.x, head.z)
+		check(absf(head.z - Grounds.PUBLIC_ROAD) < 4.2 or absf(head.x) < 4.2 or Grounds.PARKING.has_point(over) or Grounds.TRAILER_LOT.has_point(over),
+				"Laterne leuchtet neben die Straße: %s" % head)
+
+
 func test_building_second_hall_is_lit_at_night() -> void:
 	for site: int in [0, 3]:
 		var game: Game = load("res://scenes/main.tscn").instantiate()
@@ -5199,6 +5250,58 @@ func test_delivery_clean_ride_pays_more() -> void:
 	check(pallet.jolted, "Wand zählt nicht als Anstoßen, x = %.1f" % jack.global_position.x)
 	_game._time(order, pallet)
 	check(order.clean == 1.0, "Trotz Anstoßen Zuschlag")
+
+
+func test_plan_full_rack_rows_raise_the_pay() -> void:
+	await _start()
+	var step := Planner.ROW_STEP
+	# Rechnen: sieben in einer Reihe sind eine volle Gruppe, ein gedrehter Nachbar zählt mit, eine Lücke trennt.
+	var places: Array[Transform3D] = []
+	for i in [3, 0, 6, 1, 5, 2, 4]:
+		places.append(Transform3D(Basis(Vector3.UP, PI if i == 2 else 0.0), Vector3(i * step, 0, 5)))
+	places.append(Transform3D(Basis.IDENTITY, Vector3(9 * step, 0, 5)))
+	places.append(Transform3D(Basis(Vector3.UP, PI / 2), Vector3(7 * step, 0, 5)))
+	var sizes: Array = RackRows.rows(places).map(func(row: Array) -> int: return row.size())
+	sizes.sort()
+	check(sizes == [1, 1, 7], "Reihen: %s" % [sizes])
+	# Im Spiel: zwei Regale stehen schon nebeneinander, zwei kommen dazu.
+	_game.money = 50000
+	_game.rack_rows.count()
+	check(_game.progress.rows == 0, "Der erste Tag beginnt mit %d vollen Reihen" % _game.progress.rows)
+	var planner: Planner = _game.get_node("Planner")
+	var base := _game.progress.income_factor()
+	var third := Vector3(-13.12 + step, 0, 8)
+	var fourth := Vector3(-13.12 + 2 * step, 0, 8)
+	check(_game.rack_rows.length_with(third, 0.0) == 3, "Vorschau zählt %d" % _game.rack_rows.length_with(third, 0.0))
+	check(not _game.rack_rows.visible, "Schilder sind auch zu Fuß zu sehen")
+	# Nur was in der laufenden Planung gebaut ist, lässt sich zurücknehmen.
+	_player.rig.toggle_plan()
+	await _frames(90)
+	check(_game.rack_rows.visible, "Schilder fehlen in der Planung")
+	check(planner.place(&"regal", third, 0.0), "Drittes Regal passt nicht: %s" % planner.problem(&"regal", third, 0.0))
+	check(planner._row_note(fourth, 0.0).contains("Reihe voll"), "Vorschau: %s" % planner._row_note(fourth, 0.0))
+	check(planner.place(&"regal", fourth, 0.0), "Viertes Regal passt nicht: %s" % planner.problem(&"regal", fourth, 0.0))
+	await _frames(30)
+	check(_game.progress.rows == 1, "Volle Reihen: %d" % _game.progress.rows)
+	check(is_equal_approx(_game.progress.income_factor(), base * (1.0 + RackRows.BONUS)), "Erlös ×%.3f statt ×%.3f" % [_game.progress.income_factor(), base * (1.0 + RackRows.BONUS)])
+	check(_game.rack_rows.find_children("RowBonus*", "Label3D", true, false).size() == 1, "Schild am Boden fehlt")
+	# Zurückgenommen ist der Zuschlag wieder weg.
+	check(planner.undo(), "Rückgängig geht nicht")
+	await _frames(60)
+	check(_game.progress.rows == 0 and is_equal_approx(_game.progress.income_factor(), base), "Zuschlag bleibt nach dem Rückgängigmachen")
+
+
+func test_plan_rack_rows_count_right_after_loading() -> void:
+	await _start()
+	for i in 2:
+		_game.add_rack(Vector3(-13.12 + (i + 1) * Planner.ROW_STEP, 0, 8), 0.0)
+	var data := _game.to_save()
+	var game: Game = load("res://scenes/main.tscn").instantiate()
+	game._saved = data
+	add_child(game)
+	check(game.progress.rows == 1, "Nach dem Laden zählen %d Reihen" % game.progress.rows)
+	game.free()
+	await _frames(2)
 
 
 func test_plan_hall_asks_before_building() -> void:

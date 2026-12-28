@@ -47,6 +47,8 @@ var south := 12.0
 ## Je Tor ein Lkw: erst Wareneingang, dann Warenausgang.
 static var express := false
 static var _floor_look: ShaderMaterial
+var _lamps: Array[Light3D] = []
+var _gleam := 1.0
 static var _polish := 0.0
 static var _solar: StandardMaterial3D
 var trucks: Array[Truck] = []
@@ -122,6 +124,12 @@ func set_open(amount: float) -> void:
 	for node in _shown_fading:
 		node.transparency = amount
 		node.visible = amount < 0.99
+	# Ohne Dach stehen die Leuchten nicht mehr im Bild, dann stört auch ihr greller Streifen auf dem Boden.
+	var gleam := lerpf(1.0, 0.12, amount)
+	if not is_equal_approx(gleam, _gleam):
+		_gleam = gleam
+		for lamp: Light3D in _lamps:
+			lamp.light_specular = gleam
 
 
 ## Wie weit Dach und Wände gerade ausgeblendet sind: 0 = geschlossen, 1 = offen.
@@ -270,6 +278,7 @@ func _build_floor() -> void:
 	var geo := Geo.new()
 	geo.box(_floor_material(), Vector3(EAST - WEST + 0.6, 0.2, length + 0.6), Vector3.ZERO)
 	geo.instance(body)
+	_coat_floor()
 
 	var yellow := ShaderMaterial.new()
 	yellow.shader = load("res://assets/shaders/floor_paint.gdshader")
@@ -1271,6 +1280,21 @@ static func polish(amount: float) -> void:
 		_floor_look.set_shader_parameter("polish", amount)
 
 
+## Farbige Beschichtung im Wareneingang und vor jedem Ausgang, den es schon gibt.
+func _coat_floor() -> void:
+	var fields: Array[Vector4] = []
+	for index in outbound_gates().size():
+		fields.append(_field(outbound_lane(index)))
+	while fields.size() < OUTBOUND_GATES.size() + 1:
+		fields.append(Vector4.ZERO)
+	_floor_look.set_shader_parameter("inbound", _field(INBOUND_AREA))
+	_floor_look.set_shader_parameter("outbound", fields)
+
+
+static func _field(area: Rect2) -> Vector4:
+	return Vector4(area.get_center().x, area.get_center().y, area.size.x / 2, area.size.y / 2)
+
+
 func _floor_material() -> ShaderMaterial:
 	if _floor_look:
 		return _floor_look
@@ -1290,6 +1314,7 @@ func _floor_material() -> ShaderMaterial:
 func _build_lights() -> void:
 	# Eine Lichtfläche deckt mehrere Leuchtenreihen ab: fast gleiches Bild, viel weniger teure
 	# Lichter. Noch längere Flächen verziehen an ihren Enden die Schatten.
+	_lamps.clear()
 	var total := ceili((south - NORTH - 4.5) / 8.0)
 	var parts := ceili(total / float(LAMP_ROWS))
 	for part in parts:
@@ -1312,6 +1337,8 @@ func _build_lights() -> void:
 			light.distance_fade_begin = 400.0
 			light.distance_fade_shadow = 38.0
 			light.add_to_group("lamps")
+			light.light_specular = _gleam
+			_lamps.append(light)
 			_content.add_child(light)
 
 

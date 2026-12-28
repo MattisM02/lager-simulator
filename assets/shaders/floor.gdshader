@@ -8,6 +8,13 @@ uniform sampler2D detail_arm : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D stains : repeat_enable, filter_linear_mipmap_anisotropic;
 /** 0 = stumpfer Beton, 1 = frisch versiegelt: dunkler, glatter, ohne Staub in den Kratzern. */
 uniform float polish = 0.0;
+/** Beschichtete Flächen (Mitte x, Mitte z, halbe Breite, halbe Länge), Breite 0 = keine. */
+uniform vec4 inbound = vec4(0.0);
+uniform vec4 outbound[3];
+uniform float lane_half = 2.5;
+uniform vec3 inbound_color : source_color = vec3(0.17, 0.33, 0.52);
+uniform vec3 outbound_color : source_color = vec3(0.56, 0.27, 0.16);
+uniform vec3 lane_color : source_color = vec3(0.24, 0.26, 0.29);
 uniform vec3 tint : source_color = vec3(0.5, 0.49, 0.47);
 
 varying vec3 world;
@@ -47,6 +54,14 @@ float skids(vec2 spot, float side, float salt) {
 	return wheel * smoothstep(side * 0.48, side * 0.2, length(inside)) * step(plate(cell + salt + 3.0), 0.6);
 }
 
+/** 1 innerhalb der Fläche, am Rand so weich wie ein Bildpunkt. */
+float field(vec4 area) {
+	vec2 away = abs(world.xz - area.xy) - area.zw;
+	float edge = max(away.x, away.y);
+	float soft = max(fwidth(edge), 0.01);
+	return (1.0 - smoothstep(-soft, soft, edge)) * step(0.001, area.z);
+}
+
 void fragment() {
 	vec2 uv = world.xz * 0.3;
 	float scratches = dot(texture(detail_diff, uv).rgb, vec3(0.333)) / 0.095;
@@ -56,9 +71,19 @@ void fragment() {
 	float lane = 1.0 - smoothstep(1.6, 3.2, abs(world.x));
 	float rubber = smoothstep(0.42, 0.62, tracks) * lane * 0.22;
 	float gap = max(joint(world.x + 3.0), joint(world.z));
-	vec3 color = tint * mix(1.0, scratches, 0.55);
+	// Die Beschichtung ist dort ab, wo viele Räder rollen und wo der Beton ohnehin fleckig ist.
+	float wear = smoothstep(0.5, 0.8, spots * 0.65 + clouds * 0.2 + min(scratches, 2.0) * 0.12);
+	float ruts = 1.0 - smoothstep(0.12, 0.5, abs(abs(world.x) - 1.25));
+	float to_lane = field(vec4(0.0, 0.0, lane_half, 500.0)) * (1.0 - 0.75 * wear) * (1.0 - 0.3 * ruts);
+	float to_in = field(inbound) * (1.0 - 0.8 * wear);
+	float to_out = max(field(outbound[0]), max(field(outbound[1]), field(outbound[2]))) * (1.0 - 0.8 * wear);
+	float coat = max(to_lane, max(to_in, to_out));
+	vec3 base = mix(mix(mix(tint, lane_color, to_lane * 0.85), inbound_color, to_in * 0.85), outbound_color, to_out * 0.85);
+	vec3 color = base * mix(1.0, scratches, mix(0.55, 0.3, coat));
 	color *= mix(0.72, 1.18, spots) * mix(0.7, 1.22, clouds);
 	float skid = max(skids(world.xz, 5.3, 1.0), skids(world.xz + 2.1, 7.1, 20.0)) * mix(0.45, 1.0, smoothstep(0.2, 0.5, spots)) * mix(1.0, 0.25, polish);
+	// Auf dem Fahrweg dreht niemand auf der Stelle.
+	skid *= 1.0 - 0.85 * field(vec4(0.0, 0.0, lane_half, 500.0));
 	rubber = max(rubber, skid * 0.62);
 	color *= 1.0 - rubber;
 	// An den Wänden kommt keine Kehrmaschine hin.

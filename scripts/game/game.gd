@@ -17,6 +17,8 @@ signal furnished(fitting: Dictionary)
 signal wall_used(bought: bool)
 ## Anruf am Leitstand, done: Ein Auftrag kam zustande.
 signal called(done: bool)
+## Eine Regalreihe ist voll geworden (true) oder unterbrochen.
+signal row_done(gained: bool)
 ## Ein Auftrag wurde zum Eilauftrag.
 signal rushed(order: Order)
 ## Diese Ware ist jetzt gefragt.
@@ -79,6 +81,7 @@ var report := Report.new()
 ## Wegweiser zum nächsten Handgriff, Taste H.
 var guide_on := true
 var marks: PlanMarks
+var rack_rows := RackRows.new(self)
 ## Angefangener Meter am Steuer.
 var _driven := 0.0
 ## Nach dem Laden: {seconds, amount}, was das Personal inzwischen verdient hat. Sonst leer.
@@ -162,11 +165,13 @@ func _ready() -> void:
 	progress.changed.connect(_apply_upgrades)
 	progress.changed.connect(_show_storing_pay)
 	_show_storing_pay()
+	add_child(rack_rows)
 	progress.goal_reached.connect(func(goal: Dictionary) -> void:
 		money += goal.reward
 		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70))
 	if _saved.has("racks"):
 		from_save(_saved)
+		rack_rows.count()
 		_pay_absence(Time.get_unix_time_from_system() - float(_saved.time))
 	else:
 		progress.from_save(_saved.get("progress", {}))

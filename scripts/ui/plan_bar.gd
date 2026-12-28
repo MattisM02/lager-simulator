@@ -373,8 +373,8 @@ func _benefit() -> Array[String]:
 		var shelves := Report.shelf(_game)
 		var free := shelves.y - shelves.x
 		var places := Rack.LEVELS.size() * Rack.PER_LEVEL
-		return ["+%d Plätze" % places, "%d von %d belegt. %s" % [shelves.x, shelves.y,
-				"Es wird eng, das lohnt sich jetzt." if free < places else "Noch ist genug frei."]]
+		return ["+%d Plätze" % places, "%d von %d belegt%s. Je %d in einer Reihe +%s Erlös, jetzt +%s." % [shelves.x, shelves.y,
+				", es wird eng" if free < places else "", RackRows.GROUP, RackRows.percent(1), RackRows.percent(_game.progress.rows)]]
 	var title: String = Planner.ITEMS[_tools.find_key(_pointed)].name
 	var there := get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle.title == title).size()
 	if title == "Großer BT":

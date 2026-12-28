@@ -135,6 +135,8 @@ var xp := 0
 var owned := {}
 ## Wie lange man sich zu Fuß und mit jedem Fahrzeug schon bewegt hat, in Sekunden bis zur ausgelernten Hilfe.
 var learned := {}
+## Volle Vierergruppen von Regalen, zählt RackRows. Steht nicht im Spielstand.
+var rows := 0
 var stats := {&"shipped": 0, &"crates": 0, &"earned": 0, &"best_streak": 0,
 		&"stored": 0, &"precise": 0, &"gripped": 0, &"driven": 0, &"bought": 0,
 		&"own": 0, &"rushed": 0, &"tours": 0, &"parcels": 0}
@@ -236,7 +238,7 @@ func effect(id: StringName, at: int) -> String:
 
 ## Verdienst gegenüber dem Grundpreis eines Auftrags, ohne Serie.
 func income_factor() -> float:
-	return _contracts(count(&"vertraege")) * (1.0 + 0.05 * (level - 1)) * (1.0 + STAR_BONUS * stars) * (1.0 + milestone_bonus())
+	return _contracts(count(&"vertraege")) * (1.0 + 0.05 * (level - 1)) * (1.0 + STAR_BONUS * stars) * (1.0 + milestone_bonus()) * (1.0 + RackRows.BONUS * rows)
 
 
 func streak_factor() -> float:
