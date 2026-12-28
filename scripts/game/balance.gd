@@ -205,7 +205,7 @@ const UPGRADES := {
 	&"solar": {"name": "Solardach", "group": "Geschäft", "base": 20000, "growth": 1.9, "max": 10, "level": 10, "after": &"tor"},
 	&"schulung": {"name": "Schulung", "group": "Personal", "base": 800, "growth": 1.65, "max": 12, "level": 4},
 	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
-	&"ruf": {"name": "BT auf Ruf", "group": "Selbst arbeiten", "base": 1800, "growth": 1.9, "max": 3, "level": 5, "after": &"tragen"},
+	&"ruf": {"name": "BT auf Ruf", "group": "Selbst arbeiten", "base": 6000, "growth": 1.0, "max": 3, "level": 7, "after": &"tragen", "prices": [6000, 25000, 90000], "levels": [7, 12, 17]},
 	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
 	&"bahn": {"name": "Förderbahn", "group": "Personal", "base": 60000, "growth": 1.25, "max": 20, "level": 14, "after": &"einkaeufer"},
 	&"fluegel": {"name": "Zweite Halle", "group": "Personal", "base": 12000, "growth": 1.9, "max": 5, "level": 8},
@@ -301,3 +301,11 @@ const RAIN_PAUSE := Vector2(280, 520)
 const RAIN_LENGTH := Vector2(75, 125)
 ## Solange es richtig regnet, zahlt jeder Auftrag mehr.
 const RAIN_PAY := 1.25
+
+## Werfen: Bis x (m/s) übersteht eine Obstkiste jeden Aufprall, ab y keinen, dazwischen steigt die Gefahr gleichmäßig.
+const CRATE_BREAK := Vector2(4.5, 8.5)
+## Auf der Palette zählt sie, wenn sie so nah (m) am nächsten Platz und so aufrecht liegen bleibt.
+const LAND_SIDE := 0.2
+const LAND_TILT := deg_to_rad(12.0)
+## Kommt eine Kiste geflogen, tritt das Personal ihr aus dem Weg: So weit (s) sieht es voraus.
+const DODGE_AHEAD := 0.35

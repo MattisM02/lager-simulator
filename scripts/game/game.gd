@@ -1707,7 +1707,10 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 ## Eine lose Packung prallt mit diesem Schwung auf, geworfen oder gefallen. Sie zerbricht, bleibt nach den normalen
 ## Stapelregeln auf einer Palette stehen oder liegt einfach da. Ein harter Treffer wirft den Stapel um.
 func land(crate: LooseCrate, velocity: Vector3) -> void:
-	if not is_instance_valid(crate) or crate.is_queued_for_deletion() or not Goods.is_pack(crate.good):
+	if not is_instance_valid(crate) or crate.is_queued_for_deletion():
+		return
+	if not Goods.is_pack(crate.good):
+		Throwing.land(self, crate, velocity)
 		return
 	var good := crate.good
 	var foot := crate.frame().origin
@@ -1895,6 +1898,11 @@ func is_spare(good: StringName) -> bool:
 
 
 ## Nach jedem Griff zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
+## Eine lose Kiste prallt auf oder kommt nach einem Wurf zur Ruhe, siehe Throwing.
+func settle(crate: LooseCrate) -> void:
+	Throwing.settle(self, crate)
+
+
 func _show_packed(pallet: Pallet) -> void:
 	if pallet.begun < 0.0 and pallet.crates and pallet.crates.size() <= Goods.grip(pallet.crates.back()):
 		pallet.begun = _clock
@@ -1989,7 +1997,7 @@ func to_save() -> Dictionary:
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
 		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "hurt": player.hurt.duplicate(), "scraps": player.tidy.scraps.duplicate(), "guide": guide_on,
-		"lying": _lying(false).map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good]),
+		"lying": _lying(false).map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good, Tidy.is_broken(crate)]),
 		"fallen": _lying(true).map(func(heap: Fallen) -> Array: return [heap.good, heap.count, heap.hurt, heap.position, heap.broken, heap.neat]),
 		"call": summon.to_save(),
 		# Wo man steht oder sitzt und wohin man blickt.
@@ -2035,7 +2043,9 @@ func from_save(data: Dictionary) -> void:
 	for entry: Array in data.get("fallen", []):
 		Fallen.drop(self, entry[0], entry[1], entry[2], entry[3], [], entry[4], entry[5])
 	for entry: Array in data.get("lying", []):
-		LooseCrate.drop(self, entry[1], entry[0])
+		var crate := LooseCrate.drop(self, entry[1], entry[0])
+		if entry.size() > 2 and entry[2]:
+			crate.crush()
 	player.tidy.fill(data.get("scraps", []))
 	var seats: Array[Vehicle] = []
 	var has_scrubber := false

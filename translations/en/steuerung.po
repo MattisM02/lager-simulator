@@ -172,11 +172,11 @@ msgstr "Scroll"
 msgid "Druck"
 msgstr "PrtSc"
 
-msgid "Maus links"
-msgstr "Left mouse"
+msgid "Maus L"
+msgstr "Mouse L"
 
-msgid "Maus rechts"
-msgstr "Right mouse"
+msgid "Maus R"
+msgstr "Mouse R"
 
 msgid "Mausrad"
 msgstr "Mouse wheel"
