@@ -57,6 +57,8 @@ var spare_hint := func(_good: StringName) -> bool: return false
 ## Dasselbe wie crate_hint für eine Kiste, die am Boden liegt.
 var good_hint := func(_good: StringName) -> Dictionary: return {"text": "", "tone": 0, "back": false}
 var mark := CrateMark.new()
+## Sack für Kaputtes und Zeichen beim Aufräumen.
+var tidy := Tidy.new(self)
 ## Ausbauten: Gehtempo und Kisten auf einmal.
 var walk_factor := 1.0
 var max_carried := MAX_CARRIED
@@ -81,6 +83,9 @@ var _put := 1.0
 var getting_off := false
 ## Die gehaltene Taste sammelt auf, was am Boden liegt.
 var _sweeps := false
+## Schon so viele Griffe in dieser Folge, und wie falsch die Ware sein darf: Wer mit Unbestelltem anfängt, meint auch das nächste.
+var _swept := 0
+var _sweep_tone := 0
 ## Angetippt statt gehalten (Einstellung „tasten“): Die Folge läuft ohne Taste weiter.
 var _latched := false
 var _runs := false
@@ -111,6 +116,7 @@ var _right_at := Vector3.ZERO
 func _ready() -> void:
 	add_to_group("player")
 	add_child(mark)
+	add_child(tidy)
 	collision_layer = Layers.PLAYER
 	collision_mask = Layers.SOLID
 	process_physics_priority = 10
@@ -386,6 +392,9 @@ func interact() -> void:
 		_series_wait = HOLD
 		_latched = Assist.taps()
 		_move_crate(_series, _series_puts)
+	elif tidy.bin_in_reach() and (target == null or tidy.is_full()):
+		_stop_series()
+		tidy.empty_into(tidy.bin_in_reach())
 	elif target:
 		_sweep(target)
 	elif Assist.aims():
@@ -394,6 +403,8 @@ func interact() -> void:
 
 func _sweep(first: Node3D) -> void:
 	_sweeps = true
+	_swept = 0
+	_sweep_tone = mini(good_hint.call(first.good).tone, 0)
 	_latched = Assist.taps()
 	_series_wait = Assist.SWEEP_HOLD
 	_pick_up(first)
@@ -404,7 +415,17 @@ func _pick_up(thing: Node3D) -> void:
 	Pad.rumble(0.35, 0.09)
 	var from: Transform3D = thing.frame()
 	Noises.play(get_parent(), &"crate", from.origin, -5.0, 1.1)
-	var good: StringName = thing.take()
+	var broken := Tidy.is_broken(thing)
+	# Von einem Haufen nimmt man wie von der Palette einen ganzen Griff.
+	var room := Assist.SACK - tidy.scraps.size() if broken else 1 if vehicle else max_carried - carried.size()
+	var many := clampi(mini(Balance.GRIP_CRATES, room), 1, maxi(Tidy.many(thing), 1))
+	var good := &""
+	for i in many:
+		good = thing.take()
+		if broken:
+			tidy.collect(good)
+	if broken:
+		return
 	if vehicle:
 		var pallet := vehicle.load_pallet
 		if pallet.add_crate(good):
@@ -412,9 +433,11 @@ func _pick_up(thing: Node3D) -> void:
 			pallet.fly_in(way)
 			packed.emit(pallet)
 		return
-	_grab_from.assign([from])
+	_grab_from.clear()
 	_grab = 0.0
-	carried.append(good)
+	for i in many:
+		_grab_from.append(from)
+		carried.append(good)
 	_show_carried()
 
 
@@ -461,7 +484,8 @@ func crate_beside() -> Node3D:
 		return null
 	var gaze := -Basis.from_euler(Vector3(rig.pitch, vehicle.global_rotation.y + rig.yaw, 0)).z
 	var eye := global_position + Vector3.UP * vehicle.eye_height
-	var crate := Reach.looked_at(get_tree(), eye, gaze, Assist.VEHICLE_WIDTH if Assist.aims() else Assist.LOOK_WIDTH_EXACT, Assist.VEHICLE_REACH)
+	var crate := Reach.looked_at(get_tree(), eye, gaze, Assist.VEHICLE_WIDTH if Assist.aims() else Assist.LOOK_WIDTH_EXACT, Assist.VEHICLE_REACH,
+			func(thing: Node3D) -> bool: return not Tidy.is_broken(thing))
 	if crate == null:
 		return null
 	var tone: int = good_hint.call(crate.good).tone
@@ -497,7 +521,8 @@ func _grip_now(pallet: Pallet, puts: bool, hint: Dictionary) -> int:
 
 
 func _move_crate(pallet: Pallet, puts: bool) -> void:
-	var count := _grip_now(pallet, puts, crate_hint.call(pallet, puts))
+	var hint: Dictionary = crate_hint.call(pallet, puts)
+	var count := _grip_now(pallet, puts, hint)
 	Pad.rumble(0.35, 0.09)
 	Noises.play(get_parent(), &"crate", pallet.global_position + Vector3.UP * 0.6, -5.0, 0.85 if puts else 1.1)
 	if puts:
@@ -514,7 +539,14 @@ func _move_crate(pallet: Pallet, puts: bool) -> void:
 	else:
 		_grab_from.clear()
 		_grab = 0.0
+		var wrong: StringName = hint.get("good", &"")
 		for i in count:
+			if wrong:
+				# Falsches kommt heraus, wo auch immer es steckt; was darüber steht, rutscht nach.
+				_grab_from.append(pallet.place_of(wrong))
+				pallet.remove_crate(wrong)
+				carried.append(wrong)
+				continue
 			_grab_from.append(pallet.top_place())
 			carried.append(pallet.take_crate())
 	_show_carried()
@@ -557,9 +589,12 @@ func _go_on(delta: float) -> void:
 ## Gehalten nimmt man im Vorbeigehen mit, was in Reichweite kommt und nicht falsch wäre.
 func _go_on_sweeping() -> void:
 	var next := crate_beside() if vehicle else find_target()
-	if next and next.is_in_group("lying") and good_hint.call(next.good).tone >= 0:
-		_series_wait = Assist.SWEEP_NEXT
+	if next and next.is_in_group("lying") and (Tidy.is_broken(next) or good_hint.call(next.good).tone >= _sweep_tone):
+		_swept += 1
+		_series_wait = maxf(Assist.SWEEP_NEXT * pow(1.0 - Assist.SWEEP_FASTER, _swept), Assist.SWEEP_LEAST)
 		_pick_up(next)
+	elif tidy.bin_in_reach():
+		tidy.empty_into(tidy.bin_in_reach())
 	elif _latched:
 		_stop_series()
 
@@ -624,8 +659,10 @@ func prompt(task := {}) -> String:
 			return "E  %s abstellen   ·   %s%s" % [Goods.title(carried.back()), there.text, "" if unwanted else _series_hint(carried.size() - Balance.GRIP_CRATES + 1)]
 		var hint: Dictionary = crate_hint.call(pallet, false)
 		unwanted = hint.tone < 0
-		return "E  %s %s   ·   %s%s" % [Goods.title(pallet.crates.back()), "zurücknehmen" if hint.back else "nehmen", hint.text,
+		return "E  %s %s   ·   %s%s" % [Goods.title(hint.get("good", pallet.crates.back())), "zurücknehmen" if hint.back else "nehmen", hint.text,
 				"" if hint.back or hint.tone < 0 else _series_hint(mini(mini(pallet.crates.size(), max_carried - carried.size()), hint.get("left", max_carried)) - Balance.GRIP_CRATES + 1)]
+	if tidy.bin_in_reach() and (target == null or tidy.is_full()):
+		return "E  Wegwerfen"
 	if target:
 		return _lying_prompt(target, "nehmen")
 	if _hands_block():
@@ -634,6 +671,8 @@ func prompt(task := {}) -> String:
 
 
 func _lying_prompt(thing: Node3D, verb: String) -> String:
+	if Tidy.is_broken(thing):
+		return "E  Bruch einsammeln"
 	var hint: Dictionary = good_hint.call(thing.good)
 	unwanted = hint.tone < 0
 	return "E  %s %s%s" % [Goods.title(thing.good), verb, "   ·   " + hint.text if hint.text else ""]
@@ -673,7 +712,7 @@ func _show_mark() -> void:
 	if not (in_menu or rig.is_plan() or aimed_upgrade() != &"" or helper_in_reach()):
 		target = crate_beside() if vehicle else find_target()
 	if target and target.is_in_group("lying"):
-		mark.show_at(target.frame(), good_hint.call(target.good).tone)
+		mark.show_at(target.frame(), -1 if Tidy.is_broken(target) else good_hint.call(target.good).tone)
 		return
 	var pallet := target as Pallet
 	if pallet == null:
@@ -684,6 +723,9 @@ func _show_mark() -> void:
 	# Was richtig auf der eigenen Palette steht, soll niemand wieder wegnehmen.
 	if hint.back and hint.tone == 0:
 		mark.fade()
+		return
+	if hint.has("good"):
+		mark.show_at(pallet.place_of(hint.good).translated_local(Vector3.UP * Goods.CRATE_SIZE.y / 2), -1)
 		return
 	mark.show_at(pallet.grip_frame(_grip_now(pallet, puts, hint), puts), hint.tone)
 
@@ -732,11 +774,13 @@ func _look(forward: Vector3, reach: float) -> Dictionary:
 func find_target() -> Node3D:
 	var forward := _gaze()
 	var hit := _look(forward, REACH)
+	if not hit.is_empty() and hit.collider is Vehicle and carried.is_empty():
+		hit.collider = _wrong_load(hit)
 	var clear := hit.is_empty() or not _usable(hit.collider)
-	if carried.size() < max_carried:
+	if carried.size() < max_carried or not tidy.is_full():
 		# Vor Ware, die man ansieht, muss die Kiste am Boden schon genau gemeint sein.
 		var eye := global_position + Vector3.UP * EYE_HEIGHT
-		var seen := Reach.looked_at(get_tree(), eye, forward, _look_width() if clear else Assist.LOOK_WIDTH_EXACT, Assist.FLOOR_REACH)
+		var seen := Reach.looked_at(get_tree(), eye, forward, _look_width() if clear else Assist.LOOK_WIDTH_EXACT, Assist.FLOOR_REACH, _usable)
 		if seen and (clear or eye.distance_to(seen.grip_point()) < eye.distance_to(hit.position) + 0.3):
 			return seen
 	if not clear:
@@ -762,13 +806,25 @@ func find_target() -> Node3D:
 	return best
 
 
+## Blickt man auf die Ladung eines Fahrzeugs und gehört davon etwas nicht dorthin, meint man die Ware, sonst das Fahrzeug.
+func _wrong_load(hit: Dictionary) -> Object:
+	var on: Vehicle = hit.collider
+	if on.load_pallet and not on.load_pallet.crates.is_empty() and on.shape_owner_get_owner(on.shape_find_owner(hit.shape)) == on._load_shape:
+		var hint: Dictionary = crate_hint.call(on.load_pallet, false)
+		if hint.back and hint.tone > 0:
+			return on.load_pallet
+	return on
+
+
 func _usable(node: Object) -> bool:
 	if node is Vehicle:
 		return carried.is_empty()
 	if node is Pallet:
 		var pallet := node as Pallet
 		return _should_put(pallet) or (not pallet.crates.is_empty() and carried.size() < max_carried)
-	return node is Node and (node as Node).is_in_group("lying") and carried.size() < max_carried
+	if not (node is Node and (node as Node).is_in_group("lying")):
+		return false
+	return not tidy.is_full() if Tidy.is_broken(node) else carried.size() < max_carried
 
 
 ## Die oberste Kiste in der Hand, wenn der eigene Auftrag sie nicht mehr braucht, sonst leer.

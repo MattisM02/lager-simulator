@@ -1635,6 +1635,14 @@ func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
 	var wanted: int = order.lines.get(good, 0)
 	var there: int = (work.pallet as Pallet).contents().get(good, 0)
 	if pallet == work.pallet:
+		if not puts:
+			# Was zu viel ist, geht vor, auch wenn es unter Richtigem steckt.
+			var contents := pallet.contents()
+			for wrong: StringName in contents:
+				var extra: int = contents[wrong] - order.lines.get(wrong, 0)
+				if extra > 0 and wrong != good:
+					return {"text": "zu viel" if order.lines.has(wrong) else "nicht bestellt", "tone": 1, "back": true, "good": wrong,
+							"left": extra, "count": mini(mini(extra, Balance.GRIP_CRATES), player.max_carried - player.carried.size())}
 		var over := there + int(puts) > wanted
 		# Ein Griff füllt nur auf, was fehlt, und nimmt nur, was zu viel ist.
 		var most := wanted - there if puts else there - wanted
@@ -1769,6 +1777,7 @@ func to_save() -> Dictionary:
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
 		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "guide": guide_on,
 		"lying": get_tree().get_nodes_in_group("lying").map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good]),
+		"scraps": player.tidy.scraps.duplicate(),
 		# Wo man steht oder sitzt und wohin man blickt.
 		"player": [player.global_position, player.rig.yaw, player.rig.pitch, get_tree().get_nodes_in_group("vehicles").find(player.vehicle)],
 		"demand": demand, "demand_left": demand_left, "call_left": call_left,
@@ -1809,6 +1818,7 @@ func from_save(data: Dictionary) -> void:
 		_add_pallet(entry[1], entry[0]).fresh = entry.size() > 2 and entry[2]
 	for entry: Array in data.get("lying", []):
 		LooseCrate.drop(self, entry[1], entry[0])
+	player.tidy.fill(data.get("scraps", []))
 	var seats: Array[Vehicle] = []
 	for entry: Array in data.vehicles:
 		var kinds := {"BT": PalletJack, "Großer BT": LongJack, "Gabelstapler": Forklift, "Fahrrad": Bicycle}

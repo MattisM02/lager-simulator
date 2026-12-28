@@ -107,6 +107,11 @@ var _fork_moves := false
 var _fork_level := 0.0
 ## Taste erst wieder wirksam, wenn sie losgelassen wurde (sonst nimmt man sofort wieder auf).
 var _fork_latched := false
+## Zu früh angetippt: So lange wartet die leere Gabel noch auf eine Palette.
+var _pick_wait := 0.0
+## Sitzt die leere Gabel richtig unter einer Palette?
+var _seated := false
+var _freeing := Freeing.new()
 
 
 func _ready() -> void:
@@ -162,6 +167,7 @@ func _physics_process(delta: float) -> void:
 		if Assist.docks():
 			turn = Docking.steer(self, throttle, turn)
 		lift = Input.get_axis("fork_down", "fork_up")
+		_freeing.watch(self, throttle, delta)
 	drive(throttle, turn, brake, delta)
 	if path:
 		var steers := driver != null and driver.has_control()
@@ -172,6 +178,7 @@ func _physics_process(delta: float) -> void:
 	if has_fork:
 		_move_fork(lift, delta)
 		_notice_tap(lift, delta)
+		_feel_seat(delta)
 	_animate(delta)
 
 
@@ -275,8 +282,25 @@ func _notice_tap(lift: float, delta: float) -> void:
 		var level := next_level()
 		if level >= 0:
 			set_fork_level(level)
+		elif _has_room() and Assist.docks():
+			_pick_wait = Assist.PICK_WAIT
 	elif tapped < 0.0 and can_sink():
 		_fork_target = 0.0
+
+
+## Sitzt die Gabel unter der Palette, ruckt es kurz, klackt und das Gamepad zittert: Jetzt R. Wer R schon angetippt hat, hat sie damit.
+func _feel_seat(delta: float) -> void:
+	_pick_wait = maxf(_pick_wait - delta, 0.0)
+	var pallet := pallet_in_reach() if driver and driver.has_control() else null
+	var now := pallet != null or driver != null and driver.has_control() and empty_stack_in_reach()
+	if now and not _seated and Assist.docks():
+		_tilt_velocity.x += 0.12
+		Pad.rumble(0.55, 0.09)
+		Noises.play(self, &"wood", load_point(), -13.0, 1.7)
+	_seated = now
+	if now and _pick_wait > 0.0:
+		_pick_wait = 0.0
+		grab(pallet if pallet else Pallet.create())
 
 
 ## Leere Gabel weit oben, unter der nichts zu greifen ist: Antippen senkt sie ganz.
@@ -565,6 +589,8 @@ func _move_fork(lift: float, delta: float) -> void:
 		lift = signf(_fork_target - fork_height)
 	else:
 		_fork_target = -1.0
+		if lift < 0.0:
+			_pick_wait = 0.0
 	if _fork_latched:
 		return
 	if lift > 0.0 and _has_room() and _fork_target < 0.0:
