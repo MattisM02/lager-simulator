@@ -1,0 +1,164 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Vor WA 3 ist ein Lagerplatz"
+msgstr "There is a storage spot in front of WA 3"
+
+msgid "Obst steht jetzt in Bodenreihen"
+msgstr "Fruit is now kept in floor rows"
+
+msgid "Spielstand"
+msgstr "Saved game"
+
+msgid "Auf den Platz stellen"
+msgstr "Put it in its place"
+
+msgid "Bodenreihe"
+msgstr "Floor row"
+
+msgid "Bodenreihen"
+msgstr "Floor rows"
+
+msgid "die Bodenreihe"
+msgstr "the floor row"
+
+msgid "Hier ist eine Bodenreihe"
+msgstr "There is a floor row here"
+
+msgid "Regale"
+msgstr "Racks"
+
+msgid "das Regal"
+msgstr "the rack"
+
+msgid "Ziehen versetzt %s"
+msgstr "Drag to move %s"
+
+msgid "%s steht wieder am alten Platz."
+msgstr "%s is back in its old place."
+
+msgid "Hier liegt schon Ware, %s bleibt."
+msgstr "There are goods here already, %s stays."
+
+msgid "%s steht wieder."
+msgstr "%s is back."
+
+msgid "Erst %s leer räumen."
+msgstr "Empty %s first."
+
+msgid "%s verkauft: +%s"
+msgstr "%s sold: +%s"
+
+msgid "Verlade 200 Kisten"
+msgstr "Load 200 crates"
+
+msgid "Verlade 4.000 Kisten"
+msgstr "Load 4,000 crates"
+
+msgid "WA 3 offen, +%d %% je Auftrag"
+msgstr "WA 3 open, +%d%% per order"
+
+msgid "Reihe voll: jetzt +%s Erlös durch volle Reihen."
+msgstr "Row complete: now +%s revenue from full rows."
+
+msgid "Reihe unterbrochen: noch +%s Erlös durch volle Reihen."
+msgstr "Row broken: still +%s revenue from full rows."
+
+msgid "Kein Lagerplatz frei"
+msgstr "No storage spot free"
+
+msgid "Reihe bauen"
+msgstr "Build a row"
+
+msgid "Kiste abstellen"
+msgstr "Put down crate"
+
+msgid "put_down  %s abstellen"
+msgstr "put_down  Put down %s"
+
+msgid "F  Einlagern"
+msgstr "F  Store"
+
+msgid "F  Einlagern   ·   Punktlandung! %s"
+msgstr "F  Store   ·   Spot on! %s"
+
+msgid "F  Einlagern   ·   %s   ·   Mitte: %d cm %s"
+msgstr "F  Store   ·   %s   ·   Centre: %d cm %s"
+
+msgid "Volle Reihen"
+msgstr "Full rows"
+
+msgid "Je %d Stück Seite an Seite +%s"
+msgstr "Every %d side by side: +%s"
+
+msgid "Halle, Lagerplätze, Fahrzeuge und Ware"
+msgstr "Hall, storage, vehicles and goods"
+
+msgid "Hilfen"
+msgstr "Assists"
+
+msgid "Greifen"
+msgstr "Grabbing"
+
+msgid "Genau zielen"
+msgstr "Aim precisely"
+
+msgid "Großzügig"
+msgstr "Generous"
+
+msgid "In Paletten einfahren"
+msgstr "Entering pallets"
+
+msgid "Allein"
+msgstr "On your own"
+
+msgid "Lenkhilfe"
+msgstr "Steering assist"
+
+msgid "Rennen, mehr Kisten"
+msgstr "Run, more crates"
+
+msgid "Halten"
+msgstr "Hold"
+
+msgid "Antippen"
+msgstr "Tap"
+
+msgid "Bild beim Bewegen"
+msgstr "Camera motion"
+
+msgid "Ruhig"
+msgstr "Calm"
+
+msgid "Lebendig"
+msgstr "Lively"
+
+msgid "Abreißen"
+msgstr "Demolish"
+
+msgid "+%s je Palette"
+msgstr "+%s per pallet"
+
+msgid "Einkauf %s, Verkauf %s je Palette. %s"
+msgstr "Buy at %s, sell at %s per pallet. %s"
+
+msgid "Mehr Platz für Ware. Noch %d-mal möglich."
+msgstr "More room for goods. Possible %d more times."
+
+msgid "+½ Preis"
+msgstr "+½ price"
+
+msgid "je Lagerplatz zurück. Er muss leer sein."
+msgstr "back per storage spot. It must be empty."
+
+msgid "Belegte Lagerplätze"
+msgstr "Occupied storage"
+
+msgid "Baustelle"
+msgstr "Building site"
+
+msgid "Licht über den Reihen"
+msgstr "Lights above the rows"

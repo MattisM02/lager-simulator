@@ -1,6 +1,6 @@
 extends SceneTree
 ## Fotografiert, wie Besonderheiten von Aufträgen und Tagen angezeigt werden:
-##   godot --path . --audio-driver Dummy --screen 1 -s res://tools/quirk_pictures.gd -- <Ordner>
+##   godot --path . --audio-driver Dummy --screen 1 -s res://tools/quirk_pictures.gd -- <Ordner> [en]
 
 var _game: Game
 var _folder := ""
@@ -18,6 +18,7 @@ func _run() -> void:
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	(_game.get_node("Player") as Player).capture_mouse = false
 	root.add_child(_game)
+	Words.use(1 if "en" in OS.get_cmdline_user_args() else 0)
 	await _wait(1.5)
 	var first := _order(41, 0, {&"gurken": 8, &"aepfel": 12, &"zitronen": 8}, [[&"folge", 1], [&"ruhig", 0]])
 	first.quirk(&"folge").goods.assign([&"gurken", &"aepfel"])

@@ -544,6 +544,6 @@ func test_moving_tells_the_place() -> void:
 	hud._notices.show_arrival(_game.progress)
 	await physics_frames(30)
 	var said := hud._notices.banner().find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
-	check((Variety.PLACES[2].motto as String).to_upper() in said and Site.title(2) in said, "Ankunft sagt: %s" % [said])
+	check(Variety.PLACES[2].motto in said and Site.title(2) in said, "Ankunft sagt: %s" % [said])
 	hud._shop.confirm().show_move(_game.progress)
 	check(hud._shop.confirm()._motto.text == Variety.PLACES[3].motto, "Umzug sagt: %s" % hud._shop.confirm()._motto.text)

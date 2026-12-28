@@ -99,5 +99,5 @@ static func lines(order: Order, pallet: Pallet) -> Array[String]:
 	var result: Array[String] = []
 	for quirk: Quirk in order.quirks:
 		if pallet and quirk.is_met(order, pallet):
-			result.append("%s  %s" % [Variety.QUIRKS[quirk.id].name, Ui.times(quirk.pay())])
+			result.append("%s  %s" % [Words.of(Variety.QUIRKS[quirk.id].name), Ui.times(quirk.pay())])
 	return result

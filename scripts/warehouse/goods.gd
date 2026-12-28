@@ -39,7 +39,7 @@ static func of(kind: StringName) -> Array[StringName]:
 
 
 static func title(good: StringName) -> String:
-	return CATALOG[good].name
+	return Words.of(CATALOG[good].name)
 
 
 ## Farbe des Streifens auf den Kisten, auch für Auftragsliste und Wegweiser.

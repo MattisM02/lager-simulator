@@ -64,9 +64,7 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	line.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	line.alignment = BoxContainer.ALIGNMENT_CENTER
 	var cap := Ui.key(line, "take_advice")
-	cap.add_theme_stylebox_override("normal", Ui.box(Ui.INK, 5, 0))
-	cap.custom_minimum_size = Vector2(22, 20)
-	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cap.flat = Ui.INK
 	_help_text = Ui.label(line, Ui.BODY, Ui.INK, Ui.BOLD)
 
 

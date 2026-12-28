@@ -76,8 +76,8 @@ func show_level(level: int, progress: Progress) -> void:
 		fresh.assign(before.signs + fresh)
 		steps += before.steps
 	_queue({
-		"glyph": &"stufe", "number": str(level), "caption": "Neu im Laden" if fresh else "Aufgestiegen", "title": "Lagerstufe %d" % level,
-		"signs": fresh, "reward": "+%d %% Erlös" % (steps * 5), "steps": steps,
+		"glyph": &"stufe", "number": str(level), "caption": "Neu im Laden" if fresh else "Aufgestiegen", "title": tr("Lagerstufe %d") % level,
+		"signs": fresh, "reward": tr("+%d %% Erlös") % (steps * 5), "steps": steps,
 	}, true)
 
 
@@ -91,30 +91,30 @@ func show_goal(goal: Dictionary) -> void:
 
 
 func show_milestone(id: StringName, tier: int) -> void:
-	_queue({"glyph": &"stern", "number": "", "caption": "Meilenstein · Stufe %d" % tier,
-			"title": "%s: %s" % [Progress.MILESTONES[id].name, Ui.short(Progress.tier_target(id, tier - 1))],
-			"reward": "+%d %% Erlös" % roundi(Progress.TIER_BONUS * 100.0)})
+	_queue({"glyph": &"stern", "number": "", "caption": tr("Meilenstein · Stufe %d") % tier,
+			"title": "%s: %s" % [tr(Progress.MILESTONES[id].name), Ui.short(Progress.tier_target(id, tier - 1))],
+			"reward": tr("+%d %% Erlös") % roundi(Progress.TIER_BONUS * 100.0)})
 
 
 func show_arrival(progress: Progress) -> void:
 	_queue({"glyph": &"stern", "number": "", "caption": Variety.place(&"motto", "", progress.site) if Variety.place(&"motto", "", progress.site) else "Neuer Standort",
-			"title": Site.title(progress.site), "detail": "Mitgebracht: %s" % Progress.luggage_text(progress.stars) if progress.stars else "",
-			"reward": Site.star_gain(progress.stars) + " Erlös"})
+			"title": Site.title(progress.site), "detail": tr("Mitgebracht: %s") % Progress.luggage_text(progress.stars) if progress.stars else "",
+			"reward": tr("%s Erlös") % Site.star_gain(progress.stars)})
 
 
 func show_rush(order: Order) -> void:
-	_queue({"glyph": &"antrieb", "number": "", "caption": "Eilauftrag", "title": "#%d zu WA %d" % [order.number, order.lane + 1],
+	_queue({"glyph": &"antrieb", "number": "", "caption": "Eilauftrag", "title": tr("#%d zu WA %d") % [order.number, order.lane + 1],
 			"reward": "×2"})
 
 
 func show_practice(title: String, level: int) -> void:
-	_queue({"glyph": &"stufe", "number": str(level), "caption": "Fahrpraxis", "title": "%s: Stufe %d" % [title, level],
-			"reward": "+%d %% Lohn" % roundi(Progress.PRACTICE_BONUS * (level - 1) * 100.0)})
+	_queue({"glyph": &"stufe", "number": str(level), "caption": "Fahrpraxis", "title": tr("%s: Stufe %d") % [tr(title), level],
+			"reward": tr("+%d %% Lohn") % roundi(Progress.PRACTICE_BONUS * (level - 1) * 100.0)})
 
 
 func show_good(good: StringName, level: int) -> void:
-	_queue({"glyph": &"stufe", "number": str(level), "caption": "Warenkunde", "title": "%s: Stufe %d" % [Goods.title(good), level],
-			"reward": "+%d %% Preis" % roundi(Progress.GOOD_BONUS * (level - 1) * 100.0)})
+	_queue({"glyph": &"stufe", "number": str(level), "caption": "Warenkunde", "title": tr("%s: Stufe %d") % [Goods.title(good), level],
+			"reward": tr("+%d %% Preis") % roundi(Progress.GOOD_BONUS * (level - 1) * 100.0)})
 
 
 func show_demand(good: StringName) -> void:

@@ -89,7 +89,7 @@ func press() -> void:
 func show_move(progress: Progress) -> void:
 	# Wer nur weiterdrückt, zieht nicht aus Versehen um.
 	choose(false)
-	_title.text = "Umziehen zum Standort %s?" % Site.title(progress.site + 1)
+	_title.text = tr("Umziehen zum Standort %s?") % Site.title(progress.site + 1)
 	for old in _kept.get_children().slice(1):
 		_kept.remove_child(old)
 		old.queue_free()
@@ -99,11 +99,11 @@ func show_move(progress: Progress) -> void:
 	_after.text = Site.star_gain(progress.stars + ahead)
 	_motto.text = Variety.place(&"motto", "", progress.site + 1)
 	_motto.visible = _motto.text != ""
-	_luggage.text = "Kommt mit: " + Progress.luggage_text(progress.stars + ahead)
+	_luggage.text = tr("Kommt mit: %s") % Progress.luggage_text(progress.stars + ahead)
 	_later.text = Progress.next_luggage(progress.stars + ahead)
 	for line: String in [
-			"Deine Sterne: %d, dazu %d %s" % [progress.stars, ahead, "neuer" if ahead == 1 else "neue"],
-			"Je Stern +%d %% Erlös, für immer" % roundi(Progress.STAR_BONUS * 100.0),
+			tr_n("Deine Sterne: %d, dazu %d neuer", "Deine Sterne: %d, dazu %d neue", ahead) % [progress.stars, ahead],
+			tr("Je Stern +%d %% Erlös, für immer") % roundi(Progress.STAR_BONUS * 100.0),
 			"Erreichte Ziele"]:
 		Ui.label(_kept).text = line
 	visible = true

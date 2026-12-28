@@ -85,16 +85,16 @@ static func cap(key: String) -> String:
 	if Keymap.ACTIONS.has(action):
 		return Keymap.key_name(Keymap.PAD if active else Keymap.BOARD, Keymap.key_of(Keymap.PAD if active else Keymap.BOARD, action))
 	if active:
-		return CAPS.get(key, key)
+		return CAPS.get(key, Words.of(key))
 	if key == "WASD":
 		return "".join(WALK.map(func(way: StringName) -> String: return Keymap.key_name(Keymap.BOARD, Keymap.key_of(Keymap.BOARD, way))))
-	return key
+	return Words.of(key)
 
 
 ## Beschriftet alle Tastenkappen neu.
 static func name_caps(tree: SceneTree) -> void:
-	for label: Label in tree.get_nodes_in_group("keycaps"):
-		label.text = cap(label.get_meta("key"))
+	for shown: KeyCap in tree.get_nodes_in_group("keycaps"):
+		shown.rename()
 
 
 ## Gas und Bremse über die Schultertasten, -1 bis 1.

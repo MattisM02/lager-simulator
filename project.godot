@@ -135,6 +135,10 @@ fork_level_3={
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":51)]
 }
 
+[internationalization]
+
+locale/fallback="de"
+
 [physics]
 
 common/physics_interpolation=true

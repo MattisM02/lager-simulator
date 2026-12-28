@@ -20,7 +20,7 @@ static func news(id: StringName, count: int) -> String:
 	if id == &"schulung":
 		return Crew.news(count)
 	var worn: String = Avatar.NEWS.get(id, {}).get(count, "")
-	return "Du trägst jetzt %s." % worn if worn != "" else ""
+	return Words.of("Du trägst jetzt %s.") % worn if worn != "" else ""
 
 
 ## Baut die Teile für diese Stufen an; bisherige verschwinden.

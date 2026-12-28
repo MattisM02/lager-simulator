@@ -73,7 +73,7 @@ Rundherum:
 | F1 | Hinweise in Worten statt in Zeichen, in der Planung dazu Ziffern auf den Kacheln und Zahlen je Ausgang |
 | H / M | Wegweiser / Ton an und aus |
 | F3 | Grafik: Hoch, Mittel, Niedrig |
-| Esc | Pause: Weiter, Einstellungen (Ton, Maus, Sichtfeld, Grafik, Vollbild), Beenden; in den Einstellungen geht es damit zurück (Gamepad: B). In der Planung legt es zuerst das Werkzeug weg |
+| Esc | Pause: Weiter, Einstellungen (Reiter Ton, Bild, Spielen; wechseln mit Tab, am Gamepad LB und RB), Beenden; in den Einstellungen geht es damit zurück (Gamepad: B). In der Planung legt es zuerst das Werkzeug weg |
 | F11 / F12 | Vollbild / Foto ohne Anzeigen, landet im Bilderordner unter „Pick’n Pack“ |
 
 Das ist die Vorgabe. Im Spiel steht keine Tastenliste: Unter Pause → Einstellungen → Steuerung sind Tastatur, Maus und Gamepad gezeichnet, und dort lässt sich jede Aktion umbelegen (anwählen, neue Taste drücken; was dort schon lag, tauscht). Gespeichert wird bei den Einstellungen.
@@ -81,13 +81,22 @@ Das ist die Vorgabe. Im Spiel steht keine Tastenliste: Unter Pause → Einstellu
 Eine neue Aktion gehört in `project.godot`, ihr Knopf in `Pad.BUTTONS`, Gruppe, Name, Zeichen und Ort in `Keymap.ACTIONS`. Ohne den letzten Eintrag erscheint sie unter „Anzeige“. Hinweise nennen Tasten über `Ui.key`, dann stimmt die Beschriftung immer.
 
 ## Entwicklung
+### Mitte ist, was man sieht
+Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt statt eigene Pixel zu verschieben:
+- **Text und Zahlen** sitzen senkrecht nach Versalien und Ziffern, nie nach der Zeile oder nach g und Ü. In Labels und Knöpfen macht das `Ui.font`, beim Zeichnen `Ui.write`. So hüpft nichts, wenn sich eine Zahl ändert.
+- **Einzelne Zeichen** auf Tasten und Abzeichen: `Ui.key` und `Ui.write_sign`, waagerecht nach der sichtbaren Form.
+- **Gezeichnete Zeichen**: `Glyph` und `GlyphSprite` rücken jedes Motiv selbst in die optische Mitte. Neue Zeichen dort eintragen, nicht von Hand ausgleichen; was davon zu sehen ist, sagt `seen()`.
+- **Gruppen** aus Zeichen, Text und Balken stehen als Ganzes in der Mitte, mit gleichem Abstand dazwischen.
+- Danach den Prüfbogen laufen lassen und die vergrößerten Bilder ansehen. Die Messung ersetzt das Hinsehen nicht.
+
 - Engine: Godot 4.8 (`forward_plus`).
 - Einmalig nach dem Klonen importieren: `godot --headless --path . --import`
 - Tests: `godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tests/run_tests.gd`
 - Windows-Fassung (braucht die Exportvorlagen von Godot 4.8): Ordner `builds/windows` anlegen, dann `godot --headless --path . --export-release Windows`
 - Screenshots: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/screenshot.gd -- entwuerfe/<ordner>`
 - Der erste Auftrag in Bildern: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/first_steps.gd -- <ordner>`
-- Seltene Anzeigen in Bildern (Wegweiser, Stapler, Planung, Laden, Pause, Steuerung): dasselbe mit `res://tools/ui_scenes.gd`, kleines Fenster mit `--resolution 960x540`
+- Seltene Anzeigen in Bildern (Wegweiser, Stapler, Planung, Laden, Pause, Steuerung): dasselbe mit `res://tools/ui_scenes.gd`, kleines Fenster mit `--resolution 960x540`, `en` hinter dem Ordner macht sie auf Englisch
+- Prüfbogen der Oberfläche: misst jeden Baustein in allen Zuständen und vier Auflösungen gegen seine optische Mitte und vergrößert ihn mit Fadenkreuz: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/ui_proof.gd -- <ordner>`
 - Den ersten Auftrag nur nach den Anzeigen spielen lassen, mit Protokoll jeder Anzeige: `godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <ordner> [pad]`
 - Bedienhilfen messen (Sekunden und Tastendrücke mit und ohne): `godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/measure_handling.gd`
 - Einzelne Tests: hinten `-- <Teil des Namens>` anhängen
@@ -119,6 +128,33 @@ Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung 
 - Kurve ausrechnen, ohne zu spielen: `godot --headless --path . -s res://tools/curve.gd -- stunden=50 liste`. Zeigt je Spielertyp Einkommen, Käufe, Neues und die längste Strecke ohne Neues; Annahmen oben in `tools/curve_model.gd`
 - Den Bot mit Besonderheiten spielen lassen: `tools/play_first_order.gd -- <ordner> auftraege=10 saat=1 besonders typ=normal tag=zwilling`; Bilder der Anzeige: `tools/quirk_pictures.gd -- <ordner>`
 - Konzept für die Zeit danach: `entwuerfe/langzeit.md`
+
+### Deutsch und Englisch
+
+- Im Code steht Deutsch, der deutsche Text ist der Schlüssel. `label.text = "Regal bauen"` übersetzt sich selbst, mehr ist nicht zu tun.
+- Zusammengesetztes: `tr("Auftrag #%d verladen: +%s") % [nummer, Ui.euro(lohn)]`, Mehrzahl `tr_n("%d Kiste", "%d Kisten", n) % n`; in statischen Funktionen `Words.of(…)` und `Words.many(…)`. Sätze nie mit `+` zusammenstecken.
+- Geld, Zahlen und Dauer immer über `Ui.euro`, `Ui.number`, `Ui.times`, `Ui.duration` oder `Words.decimal`. Gemalte Schilder in der Halle bleiben deutsch.
+- Das Englische steht in `translations/en/`, je Bereich eine Datei. Wer etwas Neues baut, legt `translations/en/<bereich>.po` an, geladen wird sie von selbst.
+- `godot --headless --path . -s res://tools/words.gd` listet, was noch fehlt, fertig zum Einfügen. Fehlt etwas, sind die Tests rot.
+
+Begriffe, damit alles gleich heißt:
+
+| Deutsch | Englisch | Deutsch | Englisch |
+| --- | --- | --- | --- |
+| BT / Großer BT | pallet jack / long pallet jack | Auftrag / Eilauftrag | order / rush order |
+| Gabelstapler | forklift | Kommissionierer | order picker |
+| Regal / Fach | rack / slot | Personal | staff |
+| Gang | aisle | Erlös / Lohn | revenue / pay |
+| Kiste / Ware | crate / goods | Umsatz | sales |
+| Wareneingang (WE) | goods in | verladen | load |
+| Warenausgang (WA) | dispatch | einlagern | store |
+| Pickzettel | pick list | Punktlandung | spot on |
+| Lagerstufe | warehouse level | Serie | streak |
+| Bodenreihe / volle Reihen | floor row / full rows | Stapelfolge / Zerbrechlich | stacking order / fragile |
+| Doppelfuhre / Abholfenster | double load / pickup window | Abholer | driver |
+| Ausbauten | upgrades | Umzug | move |
+
+„WE 1“ und „WA 2“ bleiben in beiden Sprachen, denn so steht es an den Toren.
 
 ## Ordner
 - `assets/textures/HERKUNFT.md` nennt Quelle und Lizenz der Texturen

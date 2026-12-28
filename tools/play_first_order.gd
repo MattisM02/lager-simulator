@@ -193,7 +193,7 @@ func _park(number: int) -> void:
 
 
 func _strong() -> bool:
-	return _hud._prompt.visible and _hud._prompt_key.visible and _hud._prompt_key.get_meta("strong", false)
+	return _hud._prompt.visible and _hud._prompt_key.visible and _hud._prompt_key.strong
 
 
 func _play() -> void:
