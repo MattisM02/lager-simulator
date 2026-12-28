@@ -70,6 +70,8 @@ var away := {}
 var rng := RandomNumberGenerator.new()
 ## Hinter dem Startbild: Alles zeigen, was sonst erst in der Planung oder im Fahrzeug erscheint.
 var warm_up := false
+## Solange der Startvorhang alles verdeckt.
+var curtained := false
 var parcels: Parcels
 var crew: Crew
 
@@ -158,6 +160,7 @@ func _ready() -> void:
 	_started = true
 	if DisplayServer.get_name() != "headless":
 		var curtain := Curtain.new()
+		curtained = true
 		add_child(curtain)
 		curtain.lifted.connect(_greet)
 	else:
@@ -219,6 +222,7 @@ func _enter_tree() -> void:
 
 ## Der erste Augenblick nach einem Umzug.
 func _greet() -> void:
+	curtained = false
 	if arrived:
 		moved_in.emit()
 		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70)
@@ -1422,14 +1426,14 @@ func read_save() -> Dictionary:
 	return data
 
 
-## In Abwesenheit arbeitet das Personal mit halber Kraft weiter.
+## In Abwesenheit arbeitet das Personal mit halber Kraft weiter, höchstens MAX_AWAY lang.
 func _pay_absence(seconds: float) -> void:
 	var counted := clampf(seconds, 0.0, MAX_AWAY)
 	var amount := roundi(progress.idle_income() * 0.5 * counted)
 	if counted < 60.0 or amount <= 0:
 		return
 	money += amount
-	away = {"seconds": counted, "amount": amount}
+	away = {"gone": seconds, "seconds": counted, "amount": amount}
 
 
 func _add_pallet(crates: Array, at: Transform3D) -> Pallet:

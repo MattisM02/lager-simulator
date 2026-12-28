@@ -42,7 +42,7 @@ Rundherum:
 - Ein Rahmen zeigt beim Packen die Kiste, um die es geht: grün, wenn der Auftrag sie braucht, rot, wenn nicht
 - Ruhiges Bild beim Laufen und Fahren (Ich-Ansicht und dritte Person): Stufe, Ziel und Laden blenden aus und kommen wieder, sobald sich dort etwas tut (F1 holt sie zurück)
 - Luftbild: Hallendach mit Dachbahnen, Lichtkuppeln, Lüftungsgeräten und Laufsteg; Solarmodule lassen dafür Platz; Schatten bis zum Horizont, Äcker mit Furchen, Saatreihen und Fahrgassen
-- Personal, das Aufträge allein packt, und Verdienst auch in Abwesenheit
+- Personal, das Aufträge allein packt, und Verdienst auch in Abwesenheit (bis zu 8 Stunden, mit halber Kraft)
 - Umzug an fünf Standorte mit eigener Kulisse; Sterne erhöhen den Erlös dauerhaft; je mehr man hat, desto mehr Umsatz braucht der nächste
 - Spielstand speichert sich selbst, Lkw- und Straßenverkehr, Gamepad
 

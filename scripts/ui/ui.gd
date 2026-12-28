@@ -237,6 +237,9 @@ static func times(factor: float) -> String:
 
 static func duration(seconds: float) -> String:
 	var minutes := int(seconds / 60.0)
+	if minutes >= 24 * 60:
+		var days := minutes / (24 * 60)
+		return "%d %s %d Std." % [days, "Tag" if days == 1 else "Tage", minutes / 60 % 24]
 	if minutes >= 60:
 		return "%d Std. %d Min." % [minutes / 60, minutes % 60]
 	return "%d Min." % minutes

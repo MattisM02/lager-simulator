@@ -165,8 +165,13 @@ func _input(event: InputEvent) -> void:
 		_game.guide_on = not _game.guide_on
 		show_message("Wegweiser an" if _game.guide_on else "Wegweiser aus")
 	elif _welcome.visible:
+		if _game.curtained:
+			return
 		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_text_submit") or event.is_action_pressed("ui_accept"):
 			_welcome.proceed()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("toggle_shop"):
+			_welcome.proceed(true)
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("fork_down") and _plan.visible and not _shop.is_open:
 		_plan.report_row().help()
@@ -187,6 +192,8 @@ func _process(delta: float) -> void:
 	var player := _game.player
 	var planning := player.rig.is_plan()
 	var menu := _shop.is_open or _welcome.visible
+	if _welcome.visible and not _game.curtained:
+		_welcome.count_up()
 	_notices.hold = _shop.is_open
 	if _shop.warm != _game.warm_up:
 		_shop.warm = _game.warm_up
@@ -222,7 +229,7 @@ func _start() -> void:
 	_started = true
 	if not _game.away.is_empty():
 		_held = _game.away.amount
-		_welcome.open(_game.away)
+		_welcome.open(_game.away, _offers())
 		_update_menu()
 	_status.set_money(_game.money - _held)
 
@@ -230,11 +237,7 @@ func _start() -> void:
 func _refresh() -> void:
 	_waypoint.show_step(Guide.next_step(_game) if _game.guide_on else {})
 	var progress := _game.progress
-	var offers := 0
-	for id: StringName in Progress.UPGRADES:
-		if progress.is_unlocked(id) and not progress.is_maxed(id) and _game.money >= progress.price(id):
-			offers += 1
-	_status.refresh(offers)
+	_status.refresh(_offers())
 	if _plan.visible:
 		_game.player.rig.covered = _plan.size.y / get_viewport().get_visible_rect().size.y
 	_orders.below = _plan.size.y + _plan.strip.size.y + Ui.GAP + 2 * Ui.MARGIN if _plan.visible else 180.0 + _fork_view.size.y + Ui.GAP if _fork_view.visible else OrderCards.BELOW
@@ -245,6 +248,13 @@ func _refresh() -> void:
 		_shop.refresh()
 	if _plan.visible:
 		_plan.refresh()
+
+
+## Wie viele Ausbauten das Geld gerade hergibt.
+func _offers() -> int:
+	var progress := _game.progress
+	return Progress.UPGRADES.keys().filter(func(id: StringName) -> bool:
+			return progress.is_unlocked(id) and not progress.is_maxed(id) and _game.money >= progress.price(id)).size()
 
 
 ## Der Knopf neben der Lage: bestellen, Regal in die Hand nehmen, einstellen oder hinschauen.
@@ -268,11 +278,13 @@ func _update_menu() -> void:
 	_game.player.in_menu = _shop.is_open or _welcome.visible
 
 
-func _collect_absence() -> void:
+func _collect_absence(spend: bool) -> void:
 	_sounds.coin(3, true)
 	_held = 0
 	_update_menu()
 	_fly_coins(_root.size / 2)
+	if spend:
+		toggle_shop()
 
 
 func _on_paid(amount: int, at: Vector3, by_hand: bool) -> void:
