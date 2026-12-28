@@ -11,8 +11,6 @@ const POST := 5.6
 ## Mitte des Nummernschilds am unteren Holm.
 const PLATE_Y := LEVELS[1] - 0.118
 
-## Ab der passenden Lagerstufe leuchten alle Regale, auch neu gebaute.
-static var lit := false
 static var _strips: ArrayMesh
 static var _paints := {}
 static var _mesh: ArrayMesh
@@ -22,8 +20,6 @@ static var _plate: ArrayMesh
 
 ## Das fertige Regal mit Schild, verborgen solange es auf- oder abgebaut wird.
 var _finished: Array[VisualInstance3D] = []
-var _lamps: Node3D
-var _in_parts := false
 
 
 func kind() -> StringName:
@@ -47,11 +43,15 @@ static func model() -> ArrayMesh:
 		_mesh_site = Site.current
 		_steps.clear()
 		var geo := Geo.new()
-		_add_frames(geo)
-		for level in LEVELS.slice(1):
-			_add_level(geo, level)
+		add_all(geo)
 		_mesh = geo.mesh_with_lods()
 	return _mesh
+
+
+static func add_all(geo: Geo) -> void:
+	_add_frames(geo)
+	for level in LEVELS.slice(1):
+		_add_level(geo, level)
 
 
 ## Dasselbe Regal in Teilen, in der Reihenfolge des Aufbaus: Ständer, dann je Ebene die Holme.
@@ -146,6 +146,10 @@ static func _plate_mesh() -> ArrayMesh:
 	return _plate
 
 
+func strips() -> ArrayMesh:
+	return _strip_mesh()
+
+
 ## Leuchtstreifen unter den Holmen, zu beiden Gassen hin.
 static func _strip_mesh() -> ArrayMesh:
 	if _strips == null:
@@ -156,49 +160,6 @@ static func _strip_mesh() -> ArrayMesh:
 				geo.box(glow, Vector3(LENGTH - 0.24, 0.018, 0.03), Vector3(0, level - 0.12, side * 0.505))
 		_strips = geo.mesh()
 	return _strips
-
-
-## Schaltet das Licht nach dem Stand von lit, beim Einbau mit Verzögerung.
-func show_light(delay := 0.0) -> void:
-	if not lit:
-		if _lamps:
-			_lamps.queue_free()
-			_lamps = null
-		return
-	if _lamps:
-		return
-	_lamps = Node3D.new()
-	_lamps.name = "Lamps"
-	_lamps.visible = false
-	add_child(_lamps)
-	var strips := MeshInstance3D.new()
-	strips.mesh = _strip_mesh()
-	strips.layers = Layers.INDOOR
-	strips.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_lamps.add_child(strips)
-	for side: float in [-1.0, 1.0]:
-		var lamp := OmniLight3D.new()
-		lamp.position = Vector3(0, 1.75, side * 1.35)
-		lamp.light_color = Color(1.0, 0.86, 0.66)
-		lamp.light_energy = Site.value("rack_light")
-		lamp.light_specular = 0.0
-		lamp.omni_range = 3.2
-		lamp.distance_fade_enabled = true
-		lamp.distance_fade_begin = 26.0
-		lamp.distance_fade_length = 8.0
-		_lamps.add_child(lamp)
-	if delay > 0.0:
-		_lamps.create_tween().tween_callback(_switch_on).set_delay(delay)
-	else:
-		_lamps.visible = not _in_parts
-
-
-func _switch_on() -> void:
-	# Umzug oder Umbau mitten im Einschalten: Die Lampen sind schon weg.
-	if _lamps == null:
-		return
-	_lamps.visible = not _in_parts
-	Noises.play(self, &"wood", global_position + Vector3.UP * 2.0, -10.0, 2.2)
 
 
 ## Aufbau vor den Augen des Spielers: Die Ständer wachsen, dann setzen die Holme Ebene für Ebene auf.
@@ -254,12 +215,11 @@ func _show_parts() -> Array[MeshInstance3D]:
 	return parts
 
 
-
 func _ready() -> void:
 	_sign_on("09")
 	add_to_group("racks")
 	var visual := MeshInstance3D.new()
-	visual.mesh = model()
+	RackWear.dress(self, visual)
 	visual.layers = Layers.INDOOR
 	add_child(visual)
 	for x: float in [-LENGTH / 2, LENGTH / 2]:

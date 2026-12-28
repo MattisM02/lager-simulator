@@ -8,6 +8,8 @@ const PRICE := Balance.FLOOR_PRICE
 const TAG_HEIGHT := 2.6
 ## Mitte der hängenden Schilder: über der vollen Palette, unter den Leuchten.
 const SIGN_Y := 2.62
+## Leuchte über den Schildern, siehe strips().
+const LAMP_Y := 2.95
 const SIGN_SIZE := Vector2(0.62, 0.27)
 ## Bis hier sind Schilder und Nummern zu lesen.
 const SIGN_RANGE := 34.0
@@ -15,6 +17,7 @@ const SIGN_RANGE := 34.0
 static var _mesh: ArrayMesh
 static var _sign: ArrayMesh
 static var _sign_site := -1
+static var _strips: ArrayMesh
 
 var _signs := Node3D.new()
 
@@ -57,6 +60,20 @@ static func _sign_mesh() -> ArrayMesh:
 	return _sign
 
 
+## Eine schmale Leuchte über der Reihe, an denselben Drähten wie die Schilder.
+func strips() -> ArrayMesh:
+	if _strips == null:
+		var geo := Geo.new()
+		geo.box(Geo.material(Color(0.2, 0.21, 0.23), 0.6), Vector3(LENGTH, 0.05, 0.09), Vector3(0, LAMP_Y + 0.03, 0))
+		geo.box(Geo.material(Color(1.0, 0.9, 0.72), 0.4, 0.0, 2.4), Vector3(LENGTH - 0.1, 0.02, 0.06), Vector3(0, LAMP_Y, 0))
+		_strips = geo.mesh()
+	return _strips
+
+
+func lamp_height() -> float:
+	return LAMP_Y - 0.1
+
+
 func _ready() -> void:
 	_sign_on("B")
 	add_to_group("floors")
@@ -80,6 +97,7 @@ func _ready() -> void:
 			var label := Geo.sign_text(_signs, place_name(place), at + Vector3(side * 0.0085, SIGN_Y, 0), 0.19, Color.WHITE, side * 90.0)
 			label.visibility_range_end = SIGN_RANGE
 	_build_tag()
+	show_light()
 
 
 ## Wie der Platz auf seinem Schild heißt, etwa „04-2“.
@@ -98,3 +116,5 @@ func assemble() -> void:
 func show_tag(amount: float, view_yaw: float, brief := false) -> void:
 	super(amount, view_yaw, brief)
 	_signs.visible = amount < 0.5
+	if _lamps:
+		_lamps.visible = _signs.visible

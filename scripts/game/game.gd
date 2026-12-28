@@ -123,6 +123,10 @@ const FULL_TRUCK := Balance.FULL_TRUCK
 var _lane_pay: Array[int] = [0, 0, 0]
 var _lane_own: Array[bool] = [false, false, false]
 var _save_timer := SAVE_INTERVAL
+## Paletten, denen das Personal etwas entnommen hat, was man ihnen noch nicht ansieht.
+var _emptied: Array[Pallet] = []
+## Laufende Aufgabe, die den Spielstand schreibt, −1 = keine.
+var _saving := -1
 ## Gespielte Sekunden seit dem Laden, Pausen zählen nicht.
 var _clock := 0.0
 var _staff_time := 0.0
@@ -301,6 +305,7 @@ func _greet() -> void:
 
 
 func _exit_tree() -> void:
+	_finish_saving()
 	RenderingServer.frame_pre_draw.disconnect(_skip_outside)
 
 
@@ -316,6 +321,7 @@ func _process(delta: float) -> void:
 			tour = 0
 			_show_storing_pay()
 	_load_waiting()
+	_show_emptied()
 	_grow_wing()
 	_worth_seeing = maxf(_worth_seeing - delta, 0.0)
 	if _worth_seeing > 0.0 and player.rig.is_plan():
@@ -378,7 +384,7 @@ func _process(delta: float) -> void:
 	if _save_timer <= 0.0:
 		_save_timer = SAVE_INTERVAL
 		if _keeps_save():
-			save_game()
+			_save_aside(to_save())
 	_run_rush(delta)
 	_run_demand(delta)
 	call_left = maxf(call_left - delta, 0.0)
@@ -869,20 +875,34 @@ func _open_pallets() -> Array[Pallet]:
 	return result
 
 
+## Gebucht wird alles sofort. Nur das Aussehen der Paletten folgt nach und nach, siehe _show_emptied().
 func _ship_by_staff(order: Order) -> void:
 	for good: StringName in order.lines:
 		var missing: int = order.lines[good]
 		for pallet in sources_of(good):
 			while missing > 0 and good in pallet.crates:
-				pallet.remove_crate(good)
+				pallet.crates.remove_at(pallet.crates.rfind(good))
 				missing -= 1
+			if pallet not in _emptied:
+				_emptied.append(pallet)
 			if pallet.crates.is_empty():
 				# Leere Paletten räumt das Personal weg, sonst wäre der Platz verloren.
 				pallet.remove_from_group("pallets")
 				pallet.set_carried(true)
 				pallet.queue_free()
+			if missing == 0:
+				break
 	_settle_order(order, Crew.bay(order.lane, order.helper), false)
 	crew.learn(order.helper)
+
+
+## Zeigt je Bild auf einer Palette, was das Personal ihr entnommen hat: Alle in einem Zug hielten das Bild an.
+func _show_emptied() -> void:
+	while not _emptied.is_empty():
+		var pallet: Variant = _emptied.pop_back()
+		if is_instance_valid(pallet) and not pallet.is_queued_for_deletion():
+			pallet._refresh()
+			return
 
 
 ## Der Einkäufer bestellt, bis alle offenen Aufträge gedeckt sind und noch eine halbe Palette übrig bleibt.
@@ -1831,25 +1851,44 @@ func save_game() -> void:
 	_write_save(to_save())
 
 
+## Sichert, ohne das Bild anzuhalten. Der Stand ist eine Kopie, das Spiel darf weiterlaufen.
+func _save_aside(data: Dictionary, path := SAVE_PATH) -> void:
+	_finish_saving()
+	_saving = WorkerThreadPool.add_task(_write_file.bind(data.duplicate(true), path), false, "Spielstand")
+
+
+## Wartet, bis nichts mehr geschrieben wird. Vor allem, was die Datei anfasst, und vor dem Ende.
+func _finish_saving() -> void:
+	if _saving >= 0:
+		WorkerThreadPool.wait_for_task_completion(_saving)
+		_saving = -1
+
+
 ## Neu anfangen. Der alte Stand bleibt neben dem neuen liegen, falls es ein Versehen war.
 func start_over() -> void:
 	if not _keeps_save():
 		return
+	_finish_saving()
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.rename_absolute(SAVE_PATH, SAVE_PATH + ".vorher")
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
 
-## Erst daneben schreiben, dann umbenennen: Bricht das Schreiben ab, bleibt der alte Stand heil.
 func _write_save(data: Dictionary) -> void:
-	var fresh := SAVE_PATH + ".neu"
+	_finish_saving()
+	_write_file(data, SAVE_PATH)
+
+
+## Erst daneben schreiben, dann umbenennen: Bricht das Schreiben ab, bleibt der alte Stand heil.
+static func _write_file(data: Dictionary, path: String) -> void:
+	var fresh := path + ".neu"
 	var file := FileAccess.open(fresh, FileAccess.WRITE)
 	if file == null or not file.store_var(data):
 		push_warning("Spielstand nicht geschrieben: %s" % error_string(FileAccess.get_open_error()))
 		return
 	file.close()
-	DirAccess.rename_absolute(fresh, SAVE_PATH)
+	DirAccess.rename_absolute(fresh, path)
 
 
 ## Der letzte Spielstand oder leer.

@@ -2,6 +2,9 @@ shader_type spatial;
 // Geschliffener Hallenbeton: Kratzer nah, Flecken und Reifenspuren weit, Fugen alle 6 m.
 // Jede Platte ist an einem anderen Tag gegossen, hat also ihren eigenen Ton und Glanz.
 
+global uniform float wear_level;
+global uniform float dirt_level;
+
 uniform sampler2D detail_diff : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D detail_nor : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D detail_arm : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -12,6 +15,9 @@ uniform float polish = 0.0;
 uniform vec4 inbound = vec4(0.0);
 uniform vec4 outbound[3];
 uniform float lane_half = 2.5;
+/** Südwand; Stützen stehen beiderseits alle column.y Meter ab column.z im Abstand column.x von der Mitte. */
+uniform float south = 100.0;
+uniform vec3 columns = vec3(8.0, 9.0, -18.0);
 uniform vec3 inbound_color : source_color = vec3(0.17, 0.33, 0.52);
 uniform vec3 outbound_color : source_color = vec3(0.56, 0.27, 0.16);
 uniform vec3 lane_color : source_color = vec3(0.24, 0.26, 0.29);
@@ -46,10 +52,13 @@ float seam(float at) {
 }
 
 /** Schwarze Bögen, wo Stapler eindrehen: je Feld höchstens einer, zwei Räder breit, mal kräftig, mal fast weg. */
-float skids(vec2 spot, float side) {
+float skids(vec2 spot, float side, float share) {
 	vec2 cell = floor(spot / side);
 	float dice = plate(cell + 1.0);
-	if (plate(cell + 4.0) > skid_share) {
+	// Vor den Toren wird am meisten gedreht.
+	vec2 middle = (cell + 0.5) * side - 2.1;
+	float dock = 1.0 - smoothstep(0.0, 7.0, middle.y + 10.0);
+	if (plate(cell + 4.0) > share * (0.4 + wear_level) * (1.0 + dock)) {
 		return 0.0;
 	}
 	vec2 inside = (fract(spot / side) - 0.5) * side;
@@ -64,6 +73,32 @@ float skids(vec2 spot, float side) {
 	wheel *= away > bend ? 1.0 : 0.45;
 	wheel *= smoothstep(side * 0.5, side * 0.12, length(inside));
 	return wheel * mix(0.35, 1.0, fract(dice * 7.0));
+}
+
+/** Tropfen und Pfützenränder: je Feld höchstens ein Fleck mit ausgefranstem Rand. */
+float spill(vec2 spot, float side, float ragged) {
+	vec2 cell = floor(spot / side);
+	if (plate(cell + 21.0) > 0.45 * dirt_level) {
+		return 0.0;
+	}
+	vec2 at = (fract(spot / side) - 0.5) * side + (vec2(plate(cell + 31.0), plate(cell + 47.0)) - 0.5) * side * 0.5;
+	float size = mix(0.05, 0.22, pow(plate(cell + 53.0), 2.0)) * side;
+	return 1.0 - smoothstep(0.55, 1.0, length(at * vec2(1.0, mix(0.7, 1.5, plate(cell + 61.0)))) / size + (ragged - 0.43) * 3.0);
+}
+
+/** Paarige helle Schleifspuren abgesetzter Paletten. */
+float drags(vec2 spot, float side) {
+	vec2 cell = floor(spot / side);
+	float dice = plate(cell + 71.0);
+	if (dice > 0.6 * wear_level) {
+		return 0.0;
+	}
+	float turn = plate(cell + 83.0) * 6.2832;
+	vec2 at = (fract(spot / side) - 0.5) * side;
+	vec2 way = vec2(cos(turn), sin(turn));
+	float off = abs(abs(dot(at, vec2(-way.y, way.x))) - 0.33);
+	float soft = max(fwidth(spot.x) + fwidth(spot.y), 0.01);
+	return (1.0 - smoothstep(0.012, 0.012 + soft, off)) * min(1.0, 0.03 / soft) * (1.0 - smoothstep(side * 0.12, side * 0.42, abs(dot(at, way))));
 }
 
 /** 1 innerhalb der Fläche, am Rand so weich wie ein Bildpunkt. */
@@ -94,14 +129,34 @@ void fragment() {
 	vec3 base = mix(mix(mix(tint, lane_color, to_lane * 0.85), inbound_color, to_in * 0.85), outbound_color, to_out * 0.85);
 	vec3 color = base * mix(1.0, scratches, mix(0.55, 0.3, coat));
 	color *= mix(0.72, 1.18, spots) * mix(0.7, 1.22, clouds);
-	float skid = skids(world.xz + 2.1, 7.3) * mix(0.45, 1.0, smoothstep(0.2, 0.5, spots)) * mix(1.0, 0.25, polish);
+	// Vor den Toren kommen kürzere, kräftigere Bögen und die Spur aus dem Tor heraus dazu.
+	float dock = 1.0 - smoothstep(-9.0, -3.0, world.z + 3.0 * (spots - 0.45));
+	float skid = skids(world.xz + 2.1, 7.3, skid_share);
+	skid = max(skid, max(skids(world.zx + 1.3, 3.9, 0.5), skids(world.xz + 4.0, 5.1, 0.5)) * dock);
+	float away = min(min(abs(world.x - outbound[0].x), abs(world.x - outbound[1].x)), min(abs(world.x - inbound.x - 3.0), abs(world.x - inbound.x + 3.0)));
+	skid = max(skid, (1.0 - smoothstep(0.06, 0.3, abs(away - 0.42 - 0.2 * (clouds - 0.4)))) * dock * smoothstep(0.36, 0.55, tracks) * 0.75);
+	skid *= mix(0.45, 1.0, smoothstep(0.2, 0.5, spots)) * mix(1.0, 0.25, polish);
 	// Auf dem Fahrweg dreht niemand auf der Stelle.
 	skid *= 1.0 - 0.85 * field(vec4(0.0, 0.0, lane_half, 500.0));
-	rubber = max(rubber, skid * skid_strength);
+	rubber = max(rubber, skid * min(skid_strength * (0.4 + 1.5 * wear_level), 0.9));
 	color *= 1.0 - rubber;
 	// An den Wänden kommt keine Kehrmaschine hin.
-	float wall = min(24.0 - abs(world.x), world.z + 18.0);
+	float wall = min(min(24.0 - abs(world.x), world.z + 18.0), south - world.z);
 	color *= 1.0 - (0.35 - 0.2 * polish) * (1.0 - smoothstep(0.0, 0.25 + 0.7 * spots, wall));
+	// Dort liegt der Staub hell und dick, ebenso rund um die Stützen.
+	vec2 post = vec2(abs(abs(world.x) - columns.x), abs(fract((world.z - columns.z) / columns.y + 0.5) - 0.5) * columns.y);
+	float foot = length(max(post - 0.27, 0.0));
+	float corner = min(wall, foot * 2.2);
+	float ragged = texture(stains, world.xz * 0.6).r;
+	float dust = dirt_level * (1.0 - smoothstep(0.0, 0.35 + 1.5 * spots, corner)) * smoothstep(0.3, 0.52, ragged + 0.12 * (1.0 - smoothstep(0.0, 0.2, corner)));
+	color *= 1.0 - dirt_level * 0.55 * (1.0 - smoothstep(0.0, 0.3 + 1.6 * spots, corner)) * (1.0 - 0.6 * polish);
+	color = mix(color, vec3(0.26, 0.235, 0.2), dust * 0.85 * (1.0 - polish));
+	float oil = spill(world.xz, 3.7, ragged);
+	color *= 1.0 - oil * 0.5;
+	color = mix(color, color * 1.45, drags(world.xz + 0.9, 4.3) * smoothstep(0.38, 0.5, ragged) * 0.8 * (1.0 - polish));
+	// Trittschmutz: verwischte dunklere Schleier
+	float trodden = smoothstep(0.4, 0.56, spots * 0.6 + clouds * 0.4);
+	color *= 1.0 - dirt_level * trodden * (0.28 + 0.5 * smoothstep(0.42, 0.56, ragged));
 	float cast = plate(floor(vec2(world.x + 3.0, world.z) / 6.0));
 	color *= mix(0.84, 1.1, cast);
 	color *= 1.0 - 0.2 * max(seam(world.x + 3.0), seam(world.z)) * spots * 1.6;
@@ -111,6 +166,7 @@ void fragment() {
 	float grain = texture(detail_arm, uv).g;
 	ROUGHNESS = clamp(0.155 + grain * 0.17 + (spots - 0.45) * 0.34 + rubber * 0.4 + gap * 0.4 - shine, 0.09, 0.8);
 	ROUGHNESS = mix(ROUGHNESS, 0.05 + grain * 0.07 + (spots - 0.45) * 0.08 + rubber * 0.3 + gap * 0.4, polish);
+	ROUGHNESS = mix(mix(ROUGHNESS, 0.85, dust), 0.14, oil * 0.5);
 	ALBEDO *= mix(1.0, 0.68, polish);
 	SPECULAR = mix(0.42, 0.8, polish);
 	NORMAL_MAP = texture(detail_nor, uv).rgb;

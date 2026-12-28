@@ -22,6 +22,10 @@ static var sought := &""
 
 ## Pro Platz die Palette oder null.
 var slots: Array[Pallet] = []
+## Ab der passenden Lagerstufe leuchten alle Regale, auch neu gebaute.
+static var lit := false
+var _lamps: Node3D
+var _in_parts := false
 var tag: Label3D
 ## In der Planung unter dem Mauszeiger: Das Schild zeigt dann den Inhalt.
 var hovered := false
@@ -29,6 +33,8 @@ var hovered := false
 var _place := ""
 var _bar := MeshInstance3D.new()
 var _view := []
+## Was beim letzten Mal hier lag, siehe _contents().
+var _seen := 0
 var _bar_look := ShaderMaterial.new()
 var _bar_shown := []
 ## Dunkle Karte unter dem Schild des gezeigten Lagerplatzes; gibt es erst, wenn jemand darauf zeigt.
@@ -126,8 +132,13 @@ func show_tag(amount: float, view_yaw: float, brief := false) -> void:
 		return
 	# Der Inhalt darf ein paar Bilder nachhängen, sonst rechnet eine volle Halle ständig alle Schilder neu.
 	var view := [amount, absf(sin(view_yaw - global_rotation.y)) > 0.7, brief, hovered, sought]
-	if view == _view and (Engine.get_process_frames() + number()) % 6 != 0:
-		return
+	if view == _view:
+		if (Engine.get_process_frames() + get_index()) % 6 != 0:
+			return
+		var now := _contents()
+		if now == _seen:
+			return
+		_seen = now
 	_view = view
 	var found := amount_of(sought) if sought else 0
 	if sought and found == 0:
@@ -151,6 +162,66 @@ func show_tag(amount: float, view_yaw: float, brief := false) -> void:
 	tag.render_priority = 6 if hovered else 3
 	tag.outline_render_priority = 5 if hovered else 2
 	_show_bar(amount)
+
+
+## Leuchtstreifen, sobald es Licht in den Gassen gibt.
+func strips() -> ArrayMesh:
+	return null
+
+
+func lamp_height() -> float:
+	return 1.75
+
+
+## Schaltet das Licht nach dem Stand von lit, beim Einbau mit Verzögerung.
+func show_light(delay := 0.0) -> void:
+	if not lit:
+		if _lamps:
+			_lamps.queue_free()
+			_lamps = null
+		return
+	if _lamps:
+		return
+	_lamps = Node3D.new()
+	_lamps.name = "Lamps"
+	_lamps.visible = false
+	add_child(_lamps)
+	var bar := MeshInstance3D.new()
+	bar.mesh = strips()
+	bar.layers = Layers.INDOOR
+	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_lamps.add_child(bar)
+	for side: float in [-1.0, 1.0]:
+		var lamp := OmniLight3D.new()
+		lamp.position = Vector3(0, lamp_height(), side * 1.35)
+		lamp.light_color = Color(1.0, 0.86, 0.66)
+		lamp.light_energy = Site.value("rack_light")
+		lamp.light_specular = 0.0
+		lamp.omni_range = 3.2
+		lamp.distance_fade_enabled = true
+		lamp.distance_fade_begin = 26.0
+		lamp.distance_fade_length = 8.0
+		_lamps.add_child(lamp)
+	if delay > 0.0:
+		_lamps.create_tween().tween_callback(_switch_on).set_delay(delay)
+	else:
+		_lamps.visible = not _in_parts
+
+
+func _switch_on() -> void:
+	# Umzug oder Umbau mitten im Einschalten: Die Lampen sind schon weg.
+	if _lamps == null:
+		return
+	_lamps.visible = not _in_parts
+	Noises.play(self, &"wood", global_position + Vector3.UP * lamp_height(), -10.0, 2.2)
+
+
+## Kennzahl für das, was hier liegt: ändert sich mit jeder Palette und jeder Kiste.
+func _contents() -> int:
+	var result := 0
+	for pallet in slots:
+		result = result * 31 + (pallet.get_instance_id() + pallet.crates.size() if pallet else 0)
+	return result
 
 
 ## Das gezeigte Schild liegt auf einer Karte über denen der Nachbarn, sonst liefen die Texte ineinander.

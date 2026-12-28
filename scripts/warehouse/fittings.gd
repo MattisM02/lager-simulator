@@ -5,7 +5,7 @@ extends Node3D
 ## Der Reihe nach, je eine auf ihrer Lagerstufe.
 const LIST: Array[Dictionary] = [
 	{"id": &"fans", "level": 3, "name": "Deckenventilatoren"},
-	{"id": &"racks", "level": 5, "name": "Licht in den Regalgassen"},
+	{"id": &"racks", "level": 5, "name": "Licht über den Reihen"},
 	{"id": &"floor", "level": 6, "name": "Frisch versiegelter Boden"},
 	{"id": &"strips", "level": 9, "name": "Lichtbänder an den Säulen"},
 	{"id": &"banners", "level": 12, "name": "Firmenbanner"},
@@ -34,7 +34,7 @@ var _time := 0.0
 
 func _init(game: Game) -> void:
 	name = "Fittings"
-	Rack.lit = false
+	Store.lit = false
 	_game = game
 
 
@@ -119,13 +119,13 @@ func _furnish(level: int) -> void:
 
 
 func _light_racks(on: bool, pause := 0.0) -> void:
-	Rack.lit = on
-	var racks := get_tree().get_nodes_in_group("racks")
+	Store.lit = on
+	var racks := get_tree().get_nodes_in_group("stores")
 	var from := _game.player.global_position if _game.player else Vector3.ZERO
-	racks.sort_custom(func(a: Rack, b: Rack) -> bool:
+	racks.sort_custom(func(a: Store, b: Store) -> bool:
 		return a.global_position.distance_squared_to(from) < b.global_position.distance_squared_to(from))
 	for i in racks.size():
-		(racks[i] as Rack).show_light(pause * (i + 1))
+		(racks[i] as Store).show_light(pause * (i + 1))
 
 
 ## Neues stellt sich mit etwas Schwung auf.
