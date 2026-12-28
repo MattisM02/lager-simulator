@@ -53,6 +53,8 @@ const VIEWS := {
 	"scheuer_heck": [Vector3(6.6, 1.5, -3.2), Vector3(5.0, 0.55, -5.0), 50.0],
 	"wischen": [Vector3(3.2, 1.75, -0.2), Vector3(4.8, 0.1, -4.2), 62.0],
 	"fahrersitz": [Vector3(4.6, 1.57, -1.5), Vector3(4.6, 0.95, -2.35), 70.0],
+	"packungen": [Vector3(-1.9, 1.65, -2.6), Vector3(-1.4, 0.85, -5.2), 58.0],
+	"packungen_nah": [Vector3(-1.75, 1.35, -3.6), Vector3(-1.35, 0.95, -4.8), 50.0],
 	"lache": [Vector3(3.6, 1.62, -1.2), Vector3(4.6, 0.0, -3.2), 60.0],
 	"lache_nah": [Vector3(4.4, 0.55, -2.2), Vector3(5.0, 0.0, -3.2), 50.0],
 	"lachen": [Vector3(-3.0, 1.7, -7.5), Vector3(4.0, 0.0, -2.5), 70.0],
@@ -124,8 +126,8 @@ func _run() -> void:
 			camera.fov = VIEWS[view][2]
 			camera.look_at_from_position(VIEWS[view][0], VIEWS[view][1])
 			if view == "fahrersitz":
-				var ridden := _game.player.vehicle
-				camera.look_at_from_position(ridden.to_global(ridden.seat + Vector3(0, ridden.eye_height, 0)), ridden.to_global(Vector3(0, 0.62, -0.62)))
+				camera.global_transform = _game.player.rig.camera.global_transform
+				camera.fov = _game.player.rig.camera.fov
 			_game.hall.set_open(1.0 if view in OPEN else 0.0)
 			for i in WARMUP:
 				await process_frame
@@ -172,6 +174,8 @@ func _wipe() -> void:
 	_game.player.carry([] as Array[StringName])
 	_game.player.enter(scrubber)
 	_game.player.rig.pitch = -0.6
+	if "fahrersitz" in _options.nur:
+		_game.player.rig.zoom_target = 0.0
 	scrubber.set_physics_process(false)
 	scrubber.set_working(true)
 	while scrubber.global_position.z > (-6.3 if _options.wischen == "2" else -3.9):
@@ -183,8 +187,31 @@ func _wipe() -> void:
 	if "fahrersitz" in _options.nur:
 		scrubber.steer = 0.0
 		scrubber._animate(1.0 / 60)
+		await create_timer(1.5).timeout
 	else:
 		_game.player.leave()
+
+
+## Palette aus Handelspackungen: je Eintrag Ware und Zahl der Lagen.
+func _stack(at: Vector3, layers: Array) -> void:
+	var pallet := Node3D.new()
+	pallet.position = at
+	pallet.rotation.y = randf_range(-0.08, 0.08)
+	_game.add_child(pallet)
+	Geo.new().box(Geo.textured("wood", Color(0.85, 0.7, 0.5), 1.6), Pallet.SIZE, Pallet.SIZE * Vector3(0, 0.5, 0)).instance(pallet)
+	var y := Pallet.SIZE.y
+	for layer: Array in layers:
+		var size: Vector3 = Packs.CATALOG[layer[0]].size
+		var columns := int(0.801 / size.x)
+		var lines := int(1.201 / size.z)
+		for level: int in layer[1]:
+			for i in columns * lines:
+				var pack := MeshInstance3D.new()
+				pack.mesh = PackModels.mesh(layer[0], size)
+				pack.position = Vector3((i % columns - (columns - 1) / 2.0) * size.x + randf_range(-0.004, 0.004), y, (i / columns - (lines - 1) / 2.0) * size.z)
+				pack.rotation.y = randf_range(-0.012, 0.012)
+				pallet.add_child(pack)
+			y += size.y
 
 
 ## Ein eingerichtetes Lager: zwei Regalreihen mit Ware, Personal und ein paar Paletten am Boden.
@@ -214,6 +241,9 @@ func _fill() -> void:
 			avatar.scale = Vector3.ONE * float(Crew.LOOKS[i][4])
 			_game.add_child(avatar)
 			avatar.update(null, 0.0, false, 0.0, false)
+	if "packungen" in _options.nur:
+		_stack(Vector3(-2.2, 0, -5.4), [[&"bierkasten", 2], [&"spiralnudeln", 1], [&"rotwein", 1], [&"cornflakes", 1]])
+		_stack(Vector3(-0.8, 0, -5.4), [[&"wasser", 1], [&"rotwein", 2], [&"spiralnudeln", 2], [&"cornflakes", 1]])
 	if "grosser_bt" in _options.nur:
 		_game.add_vehicle(LongJack.new(), Vector3(2.4, 0, 6.4), 0.6)
 	_game.progress.owned[&"personal"] = 3

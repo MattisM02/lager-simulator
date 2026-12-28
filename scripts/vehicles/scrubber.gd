@@ -18,6 +18,8 @@ const LOWERING := 0.6
 const BRUSH_SPIN := 9.0
 ## Klänge; der Klang-Agent kann hier eigene eintragen.
 const SOUNDS := {"suction": &"fan", "brushes": &"belt", "drain": &"rain", "switch": &"wood"}
+## So weit sitzt das Armaturenbrett hinter dem Bug zum Fahrer hin.
+const DASH_BACK := 0.23
 const RED := Color(0.68, 0.2, 0.09)
 const DENTS := [[Vector3(-0.47, 0.5, 0.75), 0.2, Vector3(0.022, 0, 0)], [Vector3(0.3, 0.42, -0.98), 0.18, Vector3(0, 0, 0.02)]]
 
@@ -59,10 +61,11 @@ func _build() -> void:
 	steer_speed = deg_to_rad(42.0)
 	tracks = [Vector3(-0.36, 0.5, 0.09), Vector3(0.36, 0.5, 0.09)]
 	shades = [Rect2(-0.75, -1.2, 1.5, 2.5), Rect2(-0.52, -0.5, 1.04, 0.8), Rect2(-0.48, 0.25, 0.3, 0.5), Rect2(0.18, 0.25, 0.3, 0.5)]
-	seat = Vector3(0, 0.3, 0.36)
-	eye_height = 1.27
-	hip = Vector3(0, 0.88, 0.38)
-	lean = 0.02
+	seat = Vector3(0, 0.3, 0.1)
+	eye_height = 1.29
+	eye_reach = -0.13
+	hip = Vector3(0, 0.88, 0.17)
+	lean = 0.15
 	hum_pitch = 0.7
 	_add_beam(self, Vector3(0, 0.62, -1.02), -14.0)
 	_add_tail(Vector3(0, 0.72, 0.98))
@@ -97,12 +100,12 @@ func _shell(hull: Geo, red: Material, dark: Material, rubber: Material, steel: M
 	hull.hull(rubber, [Vector2(-1.0, 0.13), Vector2(-1.07, 0.17), Vector2(-1.07, 0.26), Vector2(-1.0, 0.3), Vector2(-0.7, 0.3), Vector2(-0.7, 0.13)], 0.95, Vector3.ZERO, 0.02, 0.05)
 	# Sitzkasten: unten Frischwasser, hinten hoch der Schmutzwassertank
 	hull.hull(red, [Vector2(0.02, 0.24), Vector2(-0.015, 0.58), Vector2(0.03, 0.66), Vector2(0.62, 0.68), Vector2(0.62, 0.24)], 0.9, Vector3.ZERO, 0.03, 0.045)
-	hull.hull(red, [Vector2(0.58, 0.24), Vector2(0.58, 1.0), Vector2(0.64, 1.07), Vector2(0.84, 1.05), Vector2(0.95, 0.92), Vector2(0.97, 0.24)], 0.88, Vector3.ZERO, 0.05, 0.07)
+	hull.hull(red, [Vector2(0.48, 0.24), Vector2(0.48, 1.0), Vector2(0.54, 1.07), Vector2(0.84, 1.05), Vector2(0.95, 0.92), Vector2(0.97, 0.24)], 0.88, Vector3.ZERO, 0.05, 0.07)
 	# Dunkle Kante, über die man beim Aufsteigen rutscht
 	hull.box(rubber, Vector3(0.84, 0.014, 0.03), Vector3(0, 0.652, 0.008), Vector3(38, 0, 0), 0.006)
 	hull.box(rubber, Vector3(0.94, 0.09, 1.0), Vector3(0, 0.23, 0.48), Vector3.ZERO, 0.02)
 	# Tankdeckel mit Scharnier und Verschluss
-	hull.hull(dark, [Vector2(0.62, 1.05), Vector2(0.65, 1.11), Vector2(0.83, 1.09), Vector2(0.87, 1.03)], 0.72, Vector3.ZERO, 0.02, 0.05)
+	hull.hull(dark, [Vector2(0.54, 1.05), Vector2(0.57, 1.11), Vector2(0.83, 1.09), Vector2(0.87, 1.03)], 0.72, Vector3.ZERO, 0.02, 0.05)
 	hull.cylinder(rubber, 0.075, 0.035, Vector3(-0.2, 1.115, 0.74), Vector3(-6, 0, 0), 0.068, 24)
 	hull.box(steel, Vector3(0.05, 0.02, 0.05), Vector3(0.24, 1.112, 0.67), Vector3.ZERO, 0.004)
 	# Fugen, Schrauben und Griffmulde an den Seiten
@@ -150,44 +153,44 @@ func _cab(hull: Geo, grey: Material, dark: Material, rubber: Material, steel: Ma
 	var hole := Geo.material(Color(0.02, 0.02, 0.02), 0.9)
 	for side: float in [-1.0, 1.0]:
 		var tilt := Vector3(48, 0, 0)
-		var at := Vector3(side * 0.27, 0.385, -0.6)
+		var at := Vector3(side * 0.27, 0.385, -0.56)
 		var face := Basis.from_euler(Vector3(deg_to_rad(48), 0, 0))
 		hull.box(steel, Vector3(0.085, 0.012, 0.15), at, tilt, 0.005)
-		hull.rod(dark, 0.011, at + face * Vector3(0, -0.01, -0.02), Vector3(side * 0.27, 0.3, -0.69))
+		hull.rod(dark, 0.011, at + face * Vector3(0, -0.01, -0.02), Vector3(side * 0.27, 0.3, -0.65))
 		for row in 4:
 			for column in 2:
 				hull.cylinder(hole, 0.0095, 0.0135, at + face * Vector3(-0.019 + column * 0.038, 0, -0.051 + row * 0.034), tilt, -1.0, 10)
 	# Lenksäule zwischen zwei Wangen, unten im dunklen U-Profil
 	for side: float in [-1.0, 1.0]:
-		hull.hull(grey, [Vector2(-0.72, 0.3), Vector2(-0.72, 0.84), Vector2(-0.52, 0.86), Vector2(-0.6, 0.3)], 0.045, Vector3(side * 0.105, 0, 0), 0.01, 0.008)
-	hull.box(dark, Vector3(0.15, 0.56, 0.03), Vector3(0, 0.57, -0.68), Vector3(6, 0, 0), 0.004)
-	hull.rod(steel, 0.017, Vector3(0, 0.32, -0.66), Vector3(0, 0.86, -0.56))
-	hull.box(dark, Vector3(0.1, 0.1, 0.06), Vector3(0, 0.72, -0.585), Vector3(-10, 0, 0), 0.006)
-	Wear.sticker(hull, Geo.paper(true), Vector2(0.06, 0.035), Vector3(0, 0.735, -0.553), Vector3(-10, 0, 0), 0.3)
+		hull.hull(grey, [Vector2(-0.72, 0.3), Vector2(-0.72, 0.84), Vector2(-0.52, 0.86), Vector2(-0.6, 0.3)], 0.045, Vector3(side * 0.105, 0, DASH_BACK), 0.01, 0.008)
+	hull.box(dark, Vector3(0.15, 0.56, 0.03), Vector3(0, 0.57, -0.68 + DASH_BACK), Vector3(6, 0, 0), 0.004)
+	hull.rod(steel, 0.017, Vector3(0, 0.32, -0.66 + DASH_BACK), Vector3(0, 0.86, -0.56 + DASH_BACK))
+	hull.box(dark, Vector3(0.1, 0.1, 0.06), Vector3(0, 0.72, -0.585 + DASH_BACK), Vector3(-10, 0, 0), 0.006)
+	Wear.sticker(hull, Geo.paper(true), Vector2(0.06, 0.035), Vector3(0, 0.735, -0.553 + DASH_BACK), Vector3(-10, 0, 0), 0.3)
 	# Rückseite des Bugs
-	hull.box(dark, Vector3(0.86, 0.44, 0.02), Vector3(0, 0.52, -0.715))
+	hull.box(dark, Vector3(0.84, 0.4, 0.02), Vector3(0, 0.5, -0.712))
 	# Rissiger Ledersitz: Kissen, Lehne, Keder und ein Flicken aus Klebeband
 	var skin := _skin()
-	hull.hull(skin, [Vector2(0.08, 0.68), Vector2(0.07, 0.755), Vector2(0.13, 0.8), Vector2(0.5, 0.775), Vector2(0.54, 0.7), Vector2(0.54, 0.68)], 0.52, Vector3.ZERO, 0.035, 0.05)
-	hull.hull(skin, [Vector2(0.46, 0.76), Vector2(0.5, 1.02), Vector2(0.545, 1.18), Vector2(0.6, 1.18), Vector2(0.585, 0.98), Vector2(0.56, 0.76)], 0.48, Vector3.ZERO, 0.03, 0.05)
-	hull.box(Geo.material(Color(0.2, 0.21, 0.22), 0.42), Vector3(0.12, 0.003, 0.09), Vector3(0.12, 0.7975, 0.2), Vector3(-3, 14, 0), 0.001)
-	hull.box(dark, Vector3(0.4, 0.03, 0.36), Vector3(0, 0.675, 0.3))
+	hull.hull(skin, [Vector2(0.03, 0.68), Vector2(0.02, 0.755), Vector2(0.08, 0.8), Vector2(0.4, 0.775), Vector2(0.44, 0.7), Vector2(0.44, 0.68)], 0.52, Vector3.ZERO, 0.035, 0.05)
+	hull.hull(skin, [Vector2(0.33, 0.76), Vector2(0.37, 1.02), Vector2(0.415, 1.18), Vector2(0.47, 1.18), Vector2(0.455, 0.98), Vector2(0.43, 0.76)], 0.48, Vector3.ZERO, 0.03, 0.05)
+	hull.box(Geo.material(Color(0.2, 0.21, 0.22), 0.42), Vector3(0.12, 0.003, 0.09), Vector3(0.12, 0.7985, 0.15), Vector3(-3, 14, 0), 0.001)
+	hull.box(dark, Vector3(0.4, 0.03, 0.36), Vector3(0, 0.675, 0.24))
 	for side: float in [-1.0, 1.0]:
-		hull.rod(dark, 0.014, Vector3(side * 0.29, 0.7, 0.54), Vector3(side * 0.29, 0.96, 0.5))
-		hull.box(rubber, Vector3(0.05, 0.035, 0.26), Vector3(side * 0.29, 0.965, 0.4), Vector3.ZERO, 0.014)
+		hull.rod(dark, 0.014, Vector3(side * 0.29, 0.68, 0.42), Vector3(side * 0.29, 0.96, 0.4))
+		hull.box(rubber, Vector3(0.05, 0.035, 0.26), Vector3(side * 0.29, 0.965, 0.3), Vector3.ZERO, 0.014)
 
 
 ## Breites graues Armaturenbrett mit zwei Bedienfeldern, Hebel und Zündschlüssel.
 func _dash(hull: Geo, grey: Material, dark: Material, steel: Material) -> void:
 	# In drei Stücken leicht um den Fahrer gebogen
-	hull.hull(grey, [Vector2(-0.86, 0.8), Vector2(-0.885, 0.87), Vector2(-0.84, 0.935), Vector2(-0.6, 0.86), Vector2(-0.5, 0.8), Vector2(-0.52, 0.765)], 0.4, Vector3.ZERO, 0.02, 0.012)
+	hull.hull(grey, [Vector2(-0.86, 0.8), Vector2(-0.885, 0.87), Vector2(-0.84, 0.935), Vector2(-0.6, 0.86), Vector2(-0.5, 0.8), Vector2(-0.52, 0.765)], 0.4, Vector3(0, 0, DASH_BACK), 0.02, 0.012)
 	for side: float in [-1.0, 1.0]:
 		var wing := Geo.new()
 		wing.hull(grey, [Vector2(-0.17, 0.79), Vector2(-0.195, 0.86), Vector2(-0.16, 0.925), Vector2(0.06, 0.862), Vector2(0.14, 0.81), Vector2(0.12, 0.765)], 0.34, Vector3.ZERO, 0.025, 0.045)
-		_graft(hull, grey, wing, Transform3D(Basis(Vector3.UP, side * -0.2), Vector3(side * 0.31, 0, -0.655)))
+		_graft(hull, grey, wing, Transform3D(Basis(Vector3.UP, side * -0.2), Vector3(side * 0.31, 0, -0.655 + DASH_BACK)))
 		var face := Basis(Vector3.UP, side * -0.2) * Basis(Vector3.RIGHT, deg_to_rad(-74))
 		var turn := face.get_euler() * (180.0 / PI)
-		var at := Vector3(side * 0.328, 0.9, -0.682) + face.y * -0.012
+		var at := Vector3(side * 0.328, 0.9, -0.682 + DASH_BACK) + face.y * -0.012
 		VehiclePrint.put(hull, "pult_links" if side < 0 else "pult_rechts", 0.155, at + face.z * 0.0085, turn)
 		if side < 0:
 			_digits = Geo.sign_text(body, "0", Vector3.ZERO, 0.02, Color(1.0, 0.1, 0.06))
@@ -210,7 +213,7 @@ func _dash(hull: Geo, grey: Material, dark: Material, steel: Material) -> void:
 			hull.box(Geo.material(Color(0.7, 0.04, 0.03), 0.5), Vector3(0.02, 0.042, 0.005), lock + face.z * 0.034 + face * Vector3(0.008, -0.036, 0), turn + Vector3(0, 0, 14), 0.002)
 			hull.box(Geo.material(Color(0.04, 0.16, 0.6), 0.5), Vector3(0.017, 0.036, 0.005), lock + face.z * 0.03 + face * Vector3(-0.012, -0.034, 0), turn + Vector3(0, 0, -18), 0.002)
 	# Hebel rechts neben der Nabe mit Faltenbalg
-	var foot := Vector3(0.1, 0.885, -0.64)
+	var foot := Vector3(0.1, 0.885, -0.64 + DASH_BACK)
 	var way := Vector3(0.42, 0.75, 0.05).normalized()
 	for i in 5:
 		var at := foot + way * (0.006 + i * 0.011)
@@ -218,9 +221,9 @@ func _dash(hull: Geo, grey: Material, dark: Material, steel: Material) -> void:
 	hull.rod(steel, 0.0045, foot, foot + way * 0.09)
 	hull.rod(dark, 0.011, foot + way * 0.07, foot + way * 0.135)
 	# Bügel unter der Nabe mit zwei Sechskantschrauben
-	hull.box(dark, Vector3(0.15, 0.05, 0.05), Vector3(0, 0.895, -0.555), Vector3(28, 0, 0), 0.012)
+	hull.box(dark, Vector3(0.15, 0.05, 0.05), Vector3(0, 0.895, -0.555 + DASH_BACK), Vector3(28, 0, 0), 0.012)
 	for side: float in [-1.0, 1.0]:
-		hull.cylinder(steel, 0.0085, 0.006, Vector3(side * 0.045, 0.886, -0.5315), Vector3(118, 0, 0), -1.0, 6)
+		hull.cylinder(steel, 0.0085, 0.006, Vector3(side * 0.045, 0.886, -0.5315 + DASH_BACK), Vector3(118, 0, 0), -1.0, 6)
 
 
 ## Übernimmt ein gedrehtes Teil in ein anderes Netz.
@@ -243,7 +246,7 @@ func _hoses(hull: Geo, hose: Material, dark: Material, steel: Material) -> void:
 ## Großes, dünnes Lenkrad mit drei Speichen und runder Nabe.
 func _steering(dark: Material) -> void:
 	_wheel = Node3D.new()
-	_wheel.position = Vector3(0, 0.965, -0.5)
+	_wheel.position = Vector3(0, 0.985, -0.5 + DASH_BACK)
 	_wheel.rotation_degrees.x = 32
 	body.add_child(_wheel)
 	var worn_rim := Wear.plastic(Color(0.05, 0.05, 0.055), 0.4, {"reach": 0.3, "tender": 1.6, "salt": SALT})
@@ -258,7 +261,7 @@ func _steering(dark: Material) -> void:
 	ring.cylinder(dark, 0.022, 0.1, Vector3(0, -0.06, 0), Vector3.ZERO, 0.026, 16)
 	ring.instance(_wheel)
 	hands = [_grip(body, Vector3.ZERO), _grip(body, Vector3.ZERO)]
-	feet = [_grip(body, Vector3(-0.25, 0.345, -0.5)), _grip(body, Vector3(0.27, 0.395, -0.52))]
+	feet = [_grip(body, Vector3(-0.22, 0.38, -0.38)), _grip(body, Vector3(0.25, 0.42, -0.44))]
 
 
 ## Räder, Bürstenkopf und Sauglippe.
@@ -453,10 +456,10 @@ func _animate(delta: float) -> void:
 	_wheel.rotation = Vector3(deg_to_rad(32), 0, 0)
 	_wheel.rotate_object_local(Vector3.UP, steer * 4.0)
 	# Die Hände führen das Rad ein Stück mit und greifen dann nach.
-	var turned := clampf(steer * 4.0, -0.5, 0.5)
+	var turned := clampf(steer * 4.0, -0.3, 0.3)
 	for i in 2:
-		var angle := turned + (0.35 if i else PI - 0.35)
-		var place := Vector3(cos(angle), 0, -sin(angle)) * 0.132 + Vector3(0, 0.035, 0)
+		var angle := turned + (0.02 if i else PI - 0.02)
+		var place := Vector3(cos(angle), 0, -sin(angle)) * 0.165 + Vector3(0, 0.035, 0)
 		hands[i].position = _wheel.position + Basis(Vector3.RIGHT, deg_to_rad(32)) * place
 	var runs := _lowered if working else 0.0
 	Noises.set_level(_suction, runs * 0.7)

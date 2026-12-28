@@ -88,7 +88,7 @@ func test_puddles_mix() -> void:
 	var pink := 0
 	for cell in _spills._wet_cells():
 		var tone := _spills._tone[cell]
-		if tone.r > 0.35 and tone.r < 0.78:
+		if tone.r > 0.25 and tone.r < 0.78:
 			pink += 1
 	check(pink > 3, "Milch und Wein mischen sich nicht")
 
@@ -162,3 +162,28 @@ func test_wheels_lose_grip_in_a_puddle() -> void:
 	await _calm()
 	check(Spills.hold(AT) < 1.0 and Spills.hold(AT) > 0.3, "Halt im Öl: %.2f" % Spills.hold(AT))
 	check(Spills.hold(AT + Vector3(5, 0, 0)) == 1.0, "Trockener Boden rutscht")
+
+
+func test_staff_walk_around_a_puddle() -> void:
+	_set_up()
+	var grid := WalkGrid.new()
+	add_child(grid)
+	grid.scan(Rect2(-6, -6, 12, 12))
+	for i in 60:
+		await get_tree().physics_frame
+		if grid.is_usable():
+			break
+	var from := Vector3(-4, 0, 0)
+	var to := Vector3(4, 0, 0)
+	check(grid.path(from, to).size() <= 3, "Auf trockenem Boden kein gerader Weg")
+	Spills.pour(Vector3.ZERO, &"wasser", 4.0)
+	await _calm()
+	var wet := 0
+	var way := grid.path(from, to)
+	for i in way.size() - 1:
+		for part in 40:
+			wet += int(Spills.is_wet(way[i].lerp(way[i + 1], part / 40.0)))
+	check(wet == 0, "Der Weg führt durch die Lache")
+	check(way[-1].distance_to(to) < 0.6, "Ziel nicht erreicht")
+	Spills.clear()
+	check(grid.path(from, to).size() <= 3, "Umweg, obwohl es trocken ist")

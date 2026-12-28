@@ -48,7 +48,7 @@ void vertex() {
 void fragment() {
 	ALBEDO = tint;
 	// Zu den Rändern und nach oben läuft der Faden aus; unten sitzt der Tropfen.
-	float across = 1.0 - corner.x * corner.x;
-	float along = smoothstep(0.0, 0.08, corner.y) * pow(1.0 - corner.y, 1.4);
+	float across = max(1.0 - corner.x * corner.x, 0.0);
+	float along = smoothstep(0.0, 0.08, corner.y) * pow(max(1.0 - corner.y, 0.0), 1.4);
 	ALPHA = fade * across * along * 1.5;
 }
