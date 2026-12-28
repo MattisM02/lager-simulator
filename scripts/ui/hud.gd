@@ -347,7 +347,7 @@ func _show_prompt(text: String) -> void:
 	else:
 		_prompt_text.text = text
 	# Grün, wenn der Handgriff Geld bringt.
-	_prompt_text.add_theme_color_override("font_color", Ui.MONEY if _pays.search(text) else Ui.TEXT)
+	Ui.tint(_prompt_text, Ui.MONEY if _pays.search(text) else Ui.TEXT)
 
 
 ## [Tasten, was sie tun]

@@ -66,15 +66,15 @@ class Tile extends Button:
 
 	func show_badge(text: String, color: Color) -> void:
 		_badge.text = text
-		_badge.add_theme_color_override("font_color", color)
+		Ui.tint(_badge, color)
 
 	## Zu teuer: roter Preis, blasses Bild.
 	func show_dear(dear: bool) -> void:
 		if dear == _dear:
 			return
 		_dear = dear
-		_sub.add_theme_color_override("font_color", Ui.BAD if dear else Ui.TEXT)
-		_title.add_theme_color_override("font_color", Ui.MUTED if dear else Ui.TEXT)
+		Ui.tint(_sub, Ui.BAD if dear else Ui.TEXT)
+		Ui.tint(_title, Ui.MUTED if dear else Ui.TEXT)
 		_picture.modulate = Color(1, 1, 1, 0.45) if dear else Color.WHITE
 
 

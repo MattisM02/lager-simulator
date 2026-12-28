@@ -2393,6 +2393,35 @@ func test_plan_built_rack_glows_even_if_its_goods_vanish() -> void:
 	check(rack.find_children("*", "MeshInstance3D", true, false).all(func(part: MeshInstance3D) -> bool: return part.material_overlay == null), "Regal leuchtet weiter")
 
 
+func test_delivery_free_slots_match_the_pallets_on_the_floor() -> void:
+	await _start()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7
+	for round in 12:
+		var pallet := _game._add_pallet([&"aepfel"], Transform3D())
+		var spot := Hall.inbound_slot(rng.randi_range(0, Report.INBOUND_SLOTS - 1))
+		pallet.global_position = spot + Vector3(rng.randf_range(-2.2, 2.2), rng.randf_range(0.0, 2.0), rng.randf_range(-2.2, 2.2))
+		var expected: Array[int] = []
+		for slot in Report.INBOUND_SLOTS:
+			if not _game.is_reserved(slot) and _pallets().all(func(one: Pallet) -> bool: return one.global_position.distance_to(Hall.inbound_slot(slot)) > 1.5):
+				expected.append(slot)
+		check(_game.free_inbound_slots() == expected, "frei: %s statt %s" % [_game.free_inbound_slots(), expected])
+
+
+func test_delivery_contents_follow_every_change_of_the_crates() -> void:
+	await _start()
+	var pallet := _game._add_pallet([&"aepfel", &"gurken"], Transform3D(Basis.IDENTITY, Vector3(0, 0, 8)))
+	check(pallet.contents() == {&"aepfel": 1, &"gurken": 1}, "am Anfang: %s" % pallet.contents())
+	pallet.add_crate(&"gurken")
+	check(pallet.contents() == {&"aepfel": 1, &"gurken": 2}, "nach dem Packen: %s" % pallet.contents())
+	pallet.remove_crate(&"aepfel")
+	check(pallet.contents() == {&"gurken": 2}, "nach dem Nehmen: %s" % pallet.contents())
+	pallet.crates.assign([&"zitronen"])
+	check(pallet.contents() == {&"zitronen": 1}, "nach dem Laden: %s" % pallet.contents())
+	pallet.crates.clear()
+	check(pallet.contents().is_empty(), "leer: %s" % pallet.contents())
+
+
 func test_whole_upgrade_wall_fills_when_someone_looks() -> void:
 	await _start()
 	var wall: UpgradeWall = _game.get_node("UpgradeWall")

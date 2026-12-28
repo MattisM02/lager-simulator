@@ -107,11 +107,11 @@ class Card extends PanelContainer:
 				style.content_margin_bottom = 4
 			add_theme_stylebox_override("panel", style)
 			_work.color = Ui.ACCENT if rush else Ui.MONEY
-			_worker.add_theme_color_override("font_color", Ui.ACCENT if rush else Ui.MUTED)
+			Ui.tint(_worker, Ui.ACCENT if rush else Ui.MUTED)
 		number = order.number
 		_number.text = "#%d" % order.number
 		_lane.text = "WA 3 EXPRESS" if order.is_express() and not slim else "WA %d" % (order.lane + 1)
-		_lane.add_theme_color_override("font_color", Ui.ACCENT if order.is_express() else Ui.TEXT)
+		Ui.tint(_lane, Ui.ACCENT if order.is_express() else Ui.TEXT)
 		_payout.text = "+" + Ui.euro(payout)
 		var goods := order.lines.keys()
 		_grid.visible = not slim
@@ -132,7 +132,7 @@ class Card extends PanelContainer:
 				# Fertiges tritt zurück, damit das Fehlende auffällt.
 				_cells[i].modulate.a = 0.55 if mine and have == wanted else 1.0
 				text.text = "%d/%d %s" % [have, wanted, Goods.title(goods[i])] if mine else "%d× %s" % [wanted, Goods.title(goods[i])]
-				text.add_theme_color_override("font_color", Ui.TEXT if have < wanted else Ui.MONEY if have == wanted else Ui.BAD)
+				Ui.tint(text, Ui.TEXT if have < wanted else Ui.MONEY if have == wanted else Ui.BAD)
 		_work_row.visible = order.work > 0.0 or rush
 		_worker.visible = rush or not slim
 		# Hohe Nummern und Beträge: Tor, Ware und Lohn sind wichtiger als die Auftragsnummer.
@@ -149,7 +149,7 @@ class Card extends PanelContainer:
 			_work.show_value(order.rush / Game.RUSH_TIME, false)
 		else:
 			_worker.text = _who + ("  ×2" if pace > 1.0 else "")
-			_worker.add_theme_color_override("font_color", Ui.ACCENT if pace > 1.0 else Ui.MUTED)
+			Ui.tint(_worker, Ui.ACCENT if pace > 1.0 else Ui.MUTED)
 			_work.show_value(order.work, _work_row.visible)
 
 

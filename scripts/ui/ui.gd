@@ -190,6 +190,12 @@ static func dress(button: Button, strong: bool) -> void:
 	button.add_theme_font_override("font", font(BOLD))
 
 
+## Schriftfarbe, nur wenn sie sich ändert: Jedes Setzen ordnet die Anzeige sonst neu an.
+static func tint(control: Control, color: Color) -> void:
+	if not control.has_theme_color_override("font_color") or control.get_theme_color("font_color") != color:
+		control.add_theme_color_override("font_color", color)
+
+
 static func place(control: Control, preset: Control.LayoutPreset, rect: Rect2) -> void:
 	control.set_anchors_preset(preset)
 	control.offset_left = rect.position.x

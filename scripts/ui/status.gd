@@ -306,7 +306,7 @@ func _show_trend(trend: int) -> void:
 		_money_tween = _money.create_tween()
 		_money_tween.tween_property(_money, "theme_override_colors/font_color", Ui.TEXT, 0.5)
 	else:
-		_money.add_theme_color_override("font_color", Ui.MONEY if trend > 0 else Ui.BAD)
+		Ui.tint(_money, Ui.MONEY if trend > 0 else Ui.BAD)
 
 
 func _pop(control: Control, peak: float) -> void:

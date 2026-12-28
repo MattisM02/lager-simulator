@@ -50,7 +50,7 @@ func _init(game: Game) -> void:
 	add_theme_constant_override("separation", 26)
 	var money := Ui.row(self, 12)
 	_income = _field(money, "Verdienst je Minute", 140)
-	_income.add_theme_color_override("font_color", Ui.MONEY)
+	Ui.tint(_income, Ui.MONEY)
 	_bars.size_flags_vertical = SIZE_SHRINK_END
 	money.add_child(_bars)
 	_shelf = _field(self, "Regalplätze", 110, _shelf_meter)
@@ -88,7 +88,7 @@ func refresh(stock: Dictionary) -> void:
 	_staff.text = "%d von %d packen" % [Report.packing(_game), staff] if staff else "Noch niemand"
 	advice = Report.advice(_game, stock, shelves, arrivals)
 	_advice.text = advice.text
-	_advice.add_theme_color_override("font_color", Ui.ACCENT if advice.urgent else Ui.TEXT)
+	Ui.tint(_advice, Ui.ACCENT if advice.urgent else Ui.TEXT)
 	_help_text.text = advice.button
 	# Behält seinen Platz, damit nichts wandert.
 	_help.modulate.a = 1.0 if advice.action != &"" else 0.0

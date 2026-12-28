@@ -45,6 +45,8 @@ const STORE_PAY := 12.0
 const PRECISE := 0.12
 ## Ab so vielen Regalen zeigt die Übersicht nur noch Balken statt Zahlen.
 const MANY_RACKS := 16
+## So nah an einem Platz im Wareneingang belegt eine Palette ihn.
+const SLOT_REACH := 1.5
 ## Tour: Wer die nächste Palette rasch einlagert, bekommt mehr, ab der dritten das Doppelte.
 const TOUR_TIME := 35.0
 const TOUR_STEP := 0.5
@@ -686,8 +688,9 @@ func _let_staff_work(delta: float) -> void:
 		return
 	var left := {}
 	for pallet in _open_pallets():
-		for good in pallet.crates:
-			left[good] = left.get(good, 0) + 1
+		var there := pallet.contents()
+		for good: StringName in there:
+			left[good] = left.get(good, 0) + there[good]
 	if progress.count(&"einkaeufer"):
 		_restock(left)
 	var free := range(staff)
@@ -1011,14 +1014,20 @@ func seconds_until(slot: int) -> float:
 
 
 func free_inbound_slots() -> Array[int]:
+	var area := AABB(Hall.inbound_slot(0), Vector3.ZERO)
+	for slot in Report.INBOUND_SLOTS:
+		area = area.expand(Hall.inbound_slot(slot))
+	area = area.grow(SLOT_REACH)
+	# Fast alle Paletten stehen in den Regalen: Die fallen hier auf einen Schlag heraus.
+	var near: Array[Vector3] = []
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		var at := pallet.global_position
+		if area.has_point(at):
+			near.append(at)
 	var result: Array[int] = []
 	for slot in Report.INBOUND_SLOTS:
-		if _reserved.has(slot):
-			continue
-		var at := Hall.inbound_slot(slot)
-		var free := get_tree().get_nodes_in_group("pallets").all(func(pallet: Pallet) -> bool:
-			return pallet.global_position.distance_to(at) > 1.5)
-		if free:
+		var spot := Hall.inbound_slot(slot)
+		if not _reserved.has(slot) and near.all(func(at: Vector3) -> bool: return at.distance_to(spot) > SLOT_REACH):
 			result.append(slot)
 	return result
 
