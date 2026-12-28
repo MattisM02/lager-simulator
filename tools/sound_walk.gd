@@ -29,7 +29,7 @@ func _run() -> void:
 	AudioServer.set_bus_mute(0, false)
 	_place(Vector3(0, 0, Hall.NORTH + 2.0), PI)
 	await _wait(1.5)
-	_recorder = (load("res://tools/channel_recorder.gd") as GDScript).new()
+	_recorder = (load("res://tools/channel_recorder.gd") as GDScript).new(OS.get_cmdline_user_args()[0])
 	root.add_child(_recorder)
 
 	_mark("Dieselbe Kiste nah (1,5 m), mittel (9 m), weit (22 m)")
@@ -86,7 +86,7 @@ func _run() -> void:
 	Noises.play(_game, &"bottles_break", _front(3.0))
 	await _wait(2.4)
 	_mark("Ende")
-	_recorder.save(OS.get_cmdline_user_args()[0])
+	_recorder.finish()
 	quit()
 
 

@@ -30,7 +30,7 @@ func _run() -> void:
 	hall._call_wait = INF
 	game.weather._left = INF
 	await create_timer(1.5).timeout
-	_recorder = (load("res://tools/channel_recorder.gd") as GDScript).new()
+	_recorder = (load("res://tools/channel_recorder.gd") as GDScript).new(OS.get_cmdline_user_args()[0])
 	root.add_child(_recorder)
 	print("Lautsprecher: %d" % AudioServer.get_speaker_mode())
 	hall.process_mode = Node.PROCESS_MODE_DISABLED
@@ -62,7 +62,7 @@ func _run() -> void:
 	Noises._start(game, &"collapse", camera.global_position + Vector3(0, 0, 5), 0.0, 1.0, &"Halle")
 	await create_timer(3.0).timeout
 	await _at("Ende")
-	_recorder.save(OS.get_cmdline_user_args()[0])
+	_recorder.finish()
 	quit()
 
 
