@@ -73,6 +73,8 @@ func show_page(page: Dictionary) -> void:
 	var right := size.x / 2 - MARGIN
 	var sign: StringName = page.get("sign", &"")
 	_sign.id = sign
+	# Steht sonst nichts da, sitzt das Zeichen in der Mitte.
+	_sign.position.x = 0.0 if page.get("big", "") == "" else _left + _sign.side() / 2
 	_sign.modulate = GREEN if done else page.get("tint", ORANGE)
 	_write(_head, page.get("head", ""), right, DARK if done else TEXT)
 	_big.position.y = size.y / 2 - (0.04 if sign == &"" else MARGIN + _sign.side() + SIGN_BIG * 0.6)
