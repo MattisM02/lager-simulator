@@ -1089,7 +1089,10 @@ def scrub_vac_wet():
     torn = np.maximum(wander(n, int(n / SR * 13), 0.9), 0)
     spray = band(noise(n / SR + 0.1)[:n], 500, 5500) * torn**2
     slurp = band(np.concatenate([x[SR:], x[:SR]]), 250, 1600) * np.maximum(wander(n, int(n / SR * 9), 0.9), 0)
-    return x / rms(x) + 0.5 * spray / rms(spray) + 0.6 * slurp / rms(slurp)
+    y = x / rms(x) + 0.5 * spray / rms(spray) + 0.6 * slurp / rms(slurp)
+    # Die Naht an eine Stelle ohne Spritzer legen.
+    calm = int(np.argmin(np.convolve(torn[SR:-SR], np.ones(SR // 5), "valid"))) + SR + SR // 10
+    return np.concatenate([y[calm:], y[:calm]])
 
 
 # ---- Runde 4: Tagesablauf, Besprechung, Büro, Heimfahrt, gerufene Ameise ----
