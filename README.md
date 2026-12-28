@@ -41,7 +41,8 @@ Rundherum:
 - Bestellte Ware zeigt am Boden ihren Platz und zählt herunter, bis der Lkw sie bringt
 - Beim Bauen steht an der Vorschau, warum etwas nicht passt; Flächen, die frei bleiben müssen, sind schraffiert
 - Ein Rahmen zeigt beim Packen die Kiste, um die es geht: grün, wenn der Auftrag sie braucht, rot, wenn nicht
-- Ruhiges Bild beim Laufen und Fahren (Ich-Ansicht und dritte Person): Stufe, Ziel und Laden blenden aus und kommen wieder, sobald sich dort etwas tut (F1 holt sie zurück)
+- Titelbild mit Weiterspielen, Neu anfangen (der alte Stand bleibt als `spielstand.dat.vorher` liegen), Einstellungen und Beenden
+- Ruhiges Bild beim Laufen und Fahren (Ich-Ansicht und dritte Person): Ziel und Laden blenden aus und kommen wieder, sobald sich dort etwas tut (F1 holt sie zurück)
 - Luftbild: Hallendach mit Dachbahnen, Lichtkuppeln, Lüftungsgeräten und Laufsteg; Solarmodule lassen dafür Platz; Schatten bis zum Horizont, Äcker mit Furchen, Saatreihen und Fahrgassen
 - Personal, das Aufträge allein packt, und Verdienst auch in Abwesenheit (bis zu 8 Stunden, mit halber Kraft)
 - Umzug an fünf Standorte mit eigener Kulisse; Sterne erhöhen den Erlös dauerhaft; je mehr man hat, desto mehr Umsatz braucht der nächste
@@ -59,7 +60,7 @@ Rundherum:
 | Leertaste | springen, im Fahrzeug bremsen |
 | U | Laden mit Ausbauten, Meilensteinen und Umzug |
 | Strg+Z | in der Planung: letzten Kauf oder Abriss zurücknehmen |
-| F1 | Tastenhilfe zeigen oder einklappen; sie klappt von selbst ein, wenn man eine Weile unterwegs war |
+| F1 | Alle Tasten zeigen oder einklappen; sonst stehen nur die da, die man gerade braucht |
 | H / M | Wegweiser / Ton an und aus |
 | F3 | Grafik: Hoch, Mittel, Niedrig |
 | Esc | Pause mit Einstellungen: Ton, Maus, Sichtfeld, Grafik, Vollbild (Gamepad: B). In der Planung legt es zuerst das Werkzeug weg |

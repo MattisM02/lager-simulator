@@ -190,6 +190,18 @@ static func dress(button: Button, strong: bool) -> void:
 	button.add_theme_font_override("font", font(BOLD))
 
 
+## Heller Rahmen um den Knopf, den Tastatur oder Gamepad angewählt haben.
+static func ring(button: Button) -> Panel:
+	var result := Panel.new()
+	var look := box(Color.TRANSPARENT, RADIUS_SMALL + 4, 0, Color.WHITE, 2)
+	look.set_expand_margin_all(5)
+	result.add_theme_stylebox_override("panel", look)
+	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	result.set_anchors_preset(Control.PRESET_FULL_RECT)
+	button.add_child(result)
+	return result
+
+
 ## Schriftfarbe, nur wenn sie sich ändert: Jedes Setzen ordnet die Anzeige sonst neu an.
 static func tint(control: Control, color: Color) -> void:
 	if not control.has_theme_color_override("font_color") or control.get_theme_color("font_color") != color:

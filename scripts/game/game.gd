@@ -113,6 +113,8 @@ var _clock := 0.0
 var _staff_time := 0.0
 ## Gelesener Spielstand, bis _ready ihn übernommen hat.
 var _saved := {}
+## Beim Start lag ein Spielstand vor.
+var loaded := false
 
 var _quality := Quality.HIGH
 ## Schaltet bei dauerhaft ruckelndem Bild herunter, bis jemand die Stufe selbst wählt.
@@ -239,6 +241,7 @@ func _enter_tree() -> void:
 	# Vor der Halle, die gleich in den Farben des Standorts gebaut wird.
 	if _keeps_save():
 		_saved = read_save()
+		loaded = not _saved.is_empty()
 		Settings.open()
 	Rack.counter = 0
 	Hall.express = _saved.get("progress", {}).get("owned", {}).get("tor", 0) > 0
@@ -1647,6 +1650,16 @@ func from_save(data: Dictionary) -> void:
 
 func save_game() -> void:
 	_write_save(to_save())
+
+
+## Neu anfangen. Der alte Stand bleibt neben dem neuen liegen, falls es ein Versehen war.
+func start_over() -> void:
+	if not _keeps_save():
+		return
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.rename_absolute(SAVE_PATH, SAVE_PATH + ".vorher")
+	get_tree().paused = false
+	get_tree().reload_current_scene()
 
 
 ## Erst daneben schreiben, dann umbenennen: Bricht das Schreiben ab, bleibt der alte Stand heil.

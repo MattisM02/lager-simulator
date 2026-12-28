@@ -40,6 +40,7 @@ func _ready() -> void:
 	for line in [["NORDHUB", 64, Color.WHITE], ["Standort %d · %s" % [Site.current + 1, Site.title()], 18, Color(0.98, 0.7, 0.1)]]:
 		var label := Label.new()
 		label.text = line[0]
+		label.add_theme_font_override("font", Ui.font(Ui.BOLD))
 		label.add_theme_font_size_override("font_size", line[1])
 		label.add_theme_color_override("font_color", line[2])
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -85,7 +86,32 @@ func _warm_up(back: Control) -> void:
 	# Die Ankunft an einem neuen Standort darf einen Moment wirken.
 	if _game.arrived:
 		await get_tree().create_timer(1.3).timeout
+	elif _game._keeps_save() and not TitleMenu.skip:
+		await _show_title(back)
+	TitleMenu.skip = false
 	var fade := create_tween()
 	fade.tween_property(back, "modulate:a", 0.0, 0.35)
 	fade.tween_callback(lifted.emit)
 	fade.tween_callback(queue_free)
+
+
+## Das Lager wartet hinter dem Titelbild und wird so lange auch nicht gezeichnet.
+func _show_title(back: Control) -> void:
+	process_mode = PROCESS_MODE_ALWAYS
+	var view := get_viewport()
+	var busy := _game.player.in_menu
+	_game.player.in_menu = true
+	get_tree().paused = true
+	view.disable_3d = true
+	var menu := TitleMenu.new(_game, _game.loaded)
+	back.add_child(menu)
+	menu.create_tween().tween_property(menu, "modulate:a", 1.0, 0.25).from(0.0)
+	await menu.entered
+	menu.queue_free()
+	view.disable_3d = false
+	# Der Druck, der hierher führte, soll im Lager nichts mehr auslösen.
+	for i in 2:
+		await get_tree().physics_frame
+	await RenderingServer.frame_post_draw
+	get_tree().paused = false
+	_game.player.in_menu = busy

@@ -175,10 +175,7 @@ func _input(event: InputEvent) -> void:
 		AudioServer.set_bus_mute(0, muted)
 		show_message("Ton aus" if muted else "Ton an")
 	elif event.is_action_pressed("toggle_help") and not _shop.is_open:
-		if _game.player.rig.is_plan():
-			_game.progress.learned[_help_mode()] = 0.0 if _knows_keys() else LEARN_TIME
-		else:
-			_help_full = not _help_full
+		_help_full = not _help_full
 		_show_help(_help_lines(_game.player.vehicle))
 		_status.wake()
 	elif event.is_action_pressed("toggle_guide"):
@@ -263,7 +260,7 @@ func _process(delta: float) -> void:
 	_waypoint.tick(delta, player, _game.guide_on and not planning and not menu and not arriving, [_status, _orders, _help, _gauge, _fork_view])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")
-		_plan.known = _knows_keys() if planning else false
+		_plan.full = _help_full
 		_plan.show_tool(planner.tool, planner.can_undo())
 	_slow -= delta
 	if _slow <= 0.0:
@@ -398,8 +395,6 @@ func _show_prompt(text: String) -> void:
 
 ## [Tasten, was sie tun]
 func _help_mode() -> String:
-	if _game.player.rig.is_plan():
-		return "Planung"
 	return _game.player.vehicle.title if _game.player.vehicle else "Fuß"
 
 
@@ -411,7 +406,9 @@ func _knows_keys() -> bool:
 func _learn(delta: float) -> void:
 	var player := _game.player
 	_tell_of_sprint(delta)
-	var pace := 1.0 if player.rig.is_plan() else absf(player.vehicle.speed) if player.vehicle else player.velocity.length()
+	if player.rig.is_plan():
+		return
+	var pace := absf(player.vehicle.speed) if player.vehicle else player.velocity.length()
 	if pace > 0.5 and not _knows_keys():
 		var learned := _game.progress.learned
 		learned[_help_mode()] = learned.get(_help_mode(), 0.0) + delta

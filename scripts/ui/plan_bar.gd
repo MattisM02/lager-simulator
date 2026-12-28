@@ -12,8 +12,11 @@ const HINTS := [["WASD", "Verschieben"], ["Q  E", "Drehen"], ["R", "Objekt drehe
 const PAD_HINTS := [["LS", "Verschieben"], ["RS", "Zeiger"], ["A", "Klicken"], ["B", "Abbrechen"], ["←  →", "Drehen"], ["↓  ↑", "Kacheln"],
 		["RB", "Objekt drehen"], ["X", "Rückgängig"], ["LT  RT", "Zoom"], ["View", "Zurück ins Lager"]]
 
-## Wer die Tasten kennt, sieht nur noch das Nötigste.
-const SHORT_HINTS := [["F1", "Tasten zeigen"], [UNDO, "Rückgängig"], ["Tab", "Zurück ins Lager"]]
+## Ohne F1 stehen nur die Tasten da, die gerade nützen: beim Umschauen oder mit einem Werkzeug.
+const LOOK_HINTS := [["WASD", "Verschieben"], ["Mausrad", "Zoom"], [UNDO, "Rückgängig"], ["Tab", "Zurück ins Lager"], ["F1", "Alle Tasten"]]
+const TOOL_HINTS := [["R", "Drehen"], [UNDO, "Rückgängig"], ["Rechtsklick", "Weglegen"]]
+const PAD_LOOK_HINTS := [["LS", "Verschieben"], ["RS", "Zeiger"], ["LT  RT", "Zoom"], ["View", "Zurück ins Lager"]]
+const PAD_TOOL_HINTS := [["A", "Setzen"], ["RB", "Drehen"], ["B", "Weglegen"]]
 
 
 class Tile extends Button:
@@ -24,7 +27,7 @@ class Tile extends Button:
 	var _badge: Label
 	var _dear := false
 	var _hot := false
-	## Warenkunde: Stufe der Sorte und Weg zur nächsten.
+	## Warenkunde: Stufe der Sorte und Weg zur nächsten, nur unter der Maus.
 	var _rank: Glyph
 	var _way: ColorRect
 	var _name := ""
@@ -87,10 +90,10 @@ class Tile extends Button:
 		_countdown.position = Vector2(8, size.y - 5)
 		_countdown.size = Vector2((size.x - 16) * part, 3)
 
-	func show_rank(level: int, part: float) -> void:
+	func show_rank(shown: bool, level: int, part: float) -> void:
 		if _rank == null:
 			_rank = Glyph.new(&"stufe", 19)
-			_rank.position = Vector2(6, 29)
+			_rank.position = Vector2(6, 6)
 			_rank.size = Vector2(19, 19)
 			_rank.tooltip_text = "Warenkunde"
 			add_child(_rank)
@@ -99,10 +102,11 @@ class Tile extends Button:
 			_way.mouse_filter = MOUSE_FILTER_IGNORE
 			add_child(_way)
 		_rank.text = str(level)
+		_rank.visible = shown
 		_way.position = Vector2(8, size.y - 5)
 		_way.size = Vector2((size.x - 16) * part, 3)
 		# Beim Zurücknehmen läuft hier die Uhr.
-		_way.visible = _countdown == null or _countdown.size.x < 1.0
+		_way.visible = shown and (_countdown == null or _countdown.size.x < 1.0)
 
 	func show_sub(text: String) -> void:
 		_sub.text = text
@@ -149,10 +153,13 @@ var _row: HBoxContainer
 var _report: ReportRow
 ## Schwebt über der Leiste: Tasten oder was die Kachel unter der Maus bringt. So bleibt die Leiste flach.
 var strip: PanelContainer
-## Kennt der Spieler die Tasten der Planung schon?
-var known := false
+## F1: alle Tasten, dazu die Ziffern auf den Kacheln.
+var full := false
 var _hints: HBoxContainer
-var _short: HBoxContainer
+var _look: HBoxContainer
+var _work: HBoxContainer
+var _pad_look: HBoxContainer
+var _pad_work: HBoxContainer
 var _pad_hints: HBoxContainer
 var _undo_hints: Array[Control] = []
 ## Zeigt die Maus auf eine Kachel, steht hier statt der Tasten, was der Kauf bringt.
@@ -179,16 +186,17 @@ func _init(game: Game, pictures: Pictures) -> void:
 	var lines := Ui.column(strip, 0)
 	_hints = _hint_row(lines, HINTS)
 	_pad_hints = _hint_row(lines, PAD_HINTS)
-	_short = _hint_row(lines, SHORT_HINTS)
-	_short.hide()
-	_pad_hints.hide()
+	_look = _hint_row(lines, LOOK_HINTS)
+	_work = _hint_row(lines, TOOL_HINTS)
+	_pad_look = _hint_row(lines, PAD_LOOK_HINTS)
+	_pad_work = _hint_row(lines, PAD_TOOL_HINTS)
 	_info = Ui.row(lines, 10)
 	_info.alignment = BoxContainer.ALIGNMENT_CENTER
 	_info.hide()
 	_info_gain = Ui.label(_info, Ui.BODY, Ui.MONEY, Ui.BOLD)
 	_info_text = Ui.label(_info, Ui.BODY)
-	# Die drei Zeilen wechseln sich auf einem Platz ab und müssen deshalb gleich hoch sein.
-	for line: Control in [_hints, _pad_hints, _short, _info]:
+	# Die Zeilen wechseln sich auf einem Platz ab und müssen deshalb gleich hoch sein.
+	for line: Control in _lines() + [_info]:
 		line.custom_minimum_size.y = 24
 	strip.minimum_size_changed.connect(_place_strip)
 	over.resized.connect(_place_strip)
@@ -243,6 +251,10 @@ func _hint_row(rows: Node, list: Array) -> HBoxContainer:
 	return hints
 
 
+func _lines() -> Array:
+	return [_hints, _pad_hints, _look, _work, _pad_look, _pad_work]
+
+
 func _place_strip() -> void:
 	strip.reset_size()
 	var over := strip.get_parent() as Control
@@ -277,15 +289,16 @@ func take_key(event: InputEvent) -> bool:
 
 ## Jedes Bild: Welches Werkzeug ist gewählt?
 func show_tool(tool: StringName, can_undo := false) -> void:
-	# Blass, solange es nichts zurückzunehmen gibt.
 	for part in _undo_hints:
-		part.modulate.a = 1.0 if can_undo else 0.35
+		part.visible = can_undo
 	_info.visible = _pointed != null
 	for tile: Tile in tiles():
-		tile.show_cap(not Pad.active)
-	_hints.visible = not known and not Pad.active and _pointed == null
-	_pad_hints.visible = not known and Pad.active and _pointed == null
-	_short.visible = known and _pointed == null
+		tile.show_cap(full and not Pad.active)
+	var pad := Pad.active
+	var now: Control = null if _pointed else (_pad_hints if pad else _hints) if full \
+			else (_pad_work if pad else _work) if tool else _pad_look if pad else _look
+	for line: Control in _lines():
+		line.visible = line == now
 	for item: StringName in _tools:
 		(_tools[item] as Tile).set_pressed_no_signal(tool == item)
 
@@ -315,7 +328,7 @@ func refresh() -> void:
 		tile.price = _game.delivery_price(good)
 		tile.show_hot(good == _game.demand)
 		_show_way_back(tile, good)
-		tile.show_rank(_game.progress.good_level(good), _game.progress.good_part(good))
+		tile.show_rank(tile == _pointed, _game.progress.good_level(good), _game.progress.good_part(good))
 		_show_supply(tile, good, stock.get(good, 0) + _game.player.carried.count(good))
 	_show_ask()
 	for tile: Tile in tiles():

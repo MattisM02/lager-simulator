@@ -1434,9 +1434,6 @@ func test_plan_orders_can_be_taken_back() -> void:
 	# Was der Einkäufer bestellt, nimmt man ihm nicht aus der Hand.
 	_game.order_goods(&"gurken", false)
 	check(_game.open_delivery(&"gurken").is_empty(), "Bestellung des Einkäufers lässt sich zurücknehmen")
-	_game.progress.owned = {&"personal": 8, &"schulung": 12}
-	await _frames(20)
-	check("RANG 4" in _texts(hud._plan.report_row()), "Rang fehlt in der Planung")
 	_check_fits(hud._plan)
 
 
@@ -3935,8 +3932,8 @@ func test_plan_tiles_say_what_they_bring() -> void:
 	for tile: PlanBar.Tile in bar.tiles():
 		tile.mouse_entered.emit()
 		await _frames(2)
-		check(bar._info.visible and not bar._hints.visible and bar._info_gain.text.begins_with("+"), "%s erklärt sich nicht" % tile._title.text)
-		check(bar._hints.get_combined_minimum_size().y <= 24.0 and bar._info.get_combined_minimum_size().y <= 24.0, "Zeilen sind höher als ihr Platz")
+		check(bar._info.visible and not bar._look.visible and bar._info_gain.text.begins_with("+"), "%s erklärt sich nicht" % tile._title.text)
+		check(bar._look.get_combined_minimum_size().y <= 24.0 and bar._info.get_combined_minimum_size().y <= 24.0, "Zeilen sind höher als ihr Platz")
 		_check_fits(bar._info)
 		check(bar.get_global_rect().is_equal_approx(place) and first.is_equal_approx(bar._tools[&"regal"].get_global_rect()),
 				"Bei %s wandert die Leiste" % tile._title.text)
@@ -3947,7 +3944,7 @@ func test_plan_tiles_say_what_they_bring() -> void:
 	check(bar._info_gain.text == "+%s je Kiste" % Ui.euro(int(apple.sell) - int(apple.buy)), "Äpfel: %s" % bar._info_gain.text)
 	bar._goods[&"aepfel"].mouse_exited.emit()
 	await _frames(2)
-	check(bar._hints.visible and not bar._info.visible, "Tasten kommen nicht zurück")
+	check(bar._look.visible and not bar._info.visible, "Tasten kommen nicht zurück")
 
 
 func test_plan_says_why_something_does_not_fit() -> void:
@@ -4554,31 +4551,31 @@ func test_hud_shop_opens_buys_and_closes() -> void:
 	check(not hud._shop.is_open, "U schließt den Laden nicht")
 
 
-func test_plan_keys_fold_when_known() -> void:
+func test_plan_shows_only_the_keys_that_help() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
 	var bar := hud._plan
-	_game.progress.learned = {}
 	while _game.orders.size() < 7:
 		_game.orders.append(Order.random(_game.orders.size() + 1, _game.rng))
 	_player.rig.toggle_plan()
 	await _frames(100)
 	var place := bar.get_global_rect()
-	check(bar._hints.visible and not bar._short.visible, "Neue sehen die Tasten nicht")
+	check(bar._look.visible and not bar._hints.visible and not "Rückgängig" in _texts(bar._look), "Umschauen zeigt: %s" % _texts(bar.strip))
 	check(not bar.strip.get_global_rect().intersects(place) and get_viewport().get_visible_rect().encloses(bar.strip.get_global_rect()), "Streifen liegt falsch: %s" % bar.strip.get_global_rect())
 	check(not bar.strip.get_global_rect().intersects(hud._status.get_global_rect()) and not bar.strip.get_global_rect().intersects(hud._orders.get_global_rect()), "Streifen verdeckt Karten")
 	check(hud._orders.cards().size() == 4 and "weitere" in _texts(hud._orders), "Auftragsliste: %s" % _texts(hud._orders))
 	_tap(KEY_F1)
 	await _frames(15)
-	check(bar._short.visible and not bar._hints.visible, "F1 klappt die Tasten nicht ein")
+	check(bar._hints.visible and not bar._look.visible and bar.in_order()[0]._cap.visible, "F1 zeigt nicht alle Tasten")
 	check(bar.get_global_rect() == place, "Leiste verrutscht: %s statt %s" % [bar.get_global_rect(), place])
 	_check_fits(bar)
 	_tap(KEY_F1)
 	await _frames(15)
-	check(bar._hints.visible, "F1 klappt die Tasten nicht aus")
-	_game.progress.learned["Planung"] = Hud.LEARN_TIME - 0.05
-	await _frames(20)
-	check(bar._short.visible, "Übung in der Planung zählt nicht")
+	check(bar._look.visible and not bar._hints.visible and not bar.in_order()[0]._cap.visible, "F1 klappt die Tasten nicht ein")
+	(_game.get_node("Planner") as Planner).select(&"regal")
+	await _frames(3)
+	check(bar._work.visible and "Weglegen" in _texts(bar._work) and not bar._look.visible, "Mit Werkzeug: %s" % _texts(bar.strip))
+	_check_fits(bar)
 
 
 func test_hud_upgrade_card_shows_only_what_changes() -> void:
