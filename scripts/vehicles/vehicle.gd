@@ -6,6 +6,8 @@ extends CharacterBody3D
 
 const FORK_SPEED := 0.75
 const PICK_SIDE := 0.24
+## Kürzer gedrückt ist es ein Antippen: Dann fährt die Gabel von selbst bis zur passenden Höhe.
+const TAP := 0.22
 const PICK_ALONG := 0.4
 const PICK_ANGLE := deg_to_rad(14.0)
 
@@ -82,6 +84,9 @@ var page := {}
 var _load_shape: CollisionShape3D
 var _shapes: Array[CollisionShape3D] = []
 var _fork_target := -1.0
+## Richtung und Dauer des laufenden Tastendrucks an der Gabel; 0, wenn er schon etwas bewirkt hat.
+var _press := 0.0
+var _pressed_for := 0.0
 var _tilt := Vector2.ZERO
 var _tilt_velocity := Vector2.ZERO
 var _hum: AudioStreamPlayer3D
@@ -154,6 +159,7 @@ func _physics_process(delta: float) -> void:
 	refresh_screen()
 	if has_fork:
 		_move_fork(lift, delta)
+		_notice_tap(lift, delta)
 	_animate(delta)
 
 
@@ -238,6 +244,82 @@ func _leave_marks(slip: float) -> void:
 func set_fork_level(index: int) -> void:
 	if has_fork and index < Rack.LEVELS.size():
 		_fork_target = clampf(Rack.LEVELS[index] + (0.2 if load_pallet else 0.03), 0.0, fork_max)
+
+
+func _notice_tap(lift: float, delta: float) -> void:
+	if not is_zero_approx(lift):
+		if _pressed_for == 0.0 and not _fork_latched:
+			_press = signf(lift)
+		_pressed_for += delta
+		if _fork_latched:
+			_press = 0.0
+		return
+	var tapped := _press if _pressed_for > 0.0 and _pressed_for < TAP else 0.0
+	_press = 0.0
+	_pressed_for = 0.0
+	if tapped > 0.0:
+		var level := next_level()
+		if level >= 0:
+			set_fork_level(level)
+	elif tapped < 0.0 and can_sink():
+		_fork_target = 0.0
+
+
+## Leere Gabel weit oben, unter der nichts zu greifen ist: Antippen senkt sie ganz.
+func can_sink() -> bool:
+	return has_fork and load_pallet == null and fork_height > 0.4 and pallet_in_reach() == null
+
+
+## Fährt die Gabel gerade von selbst?
+func fork_travels() -> bool:
+	return _fork_target >= 0.0
+
+
+## Nächste Ebene über der Gabel, die im Regal davor passt: mit Last ein freies Fach, ohne Last eine Palette.
+## -1, wenn keine da ist.
+func next_level() -> int:
+	if fork_max < 1.0 or (load_pallet == null and not _has_room()):
+		return -1
+	var column := _column_ahead()
+	if column.is_empty():
+		return -1
+	var gap := 0.2 if load_pallet else 0.03
+	for level in Rack.LEVELS.size():
+		var height: float = Rack.LEVELS[level] + gap
+		if height > fork_height + 0.3 and height <= fork_max + 0.01 and _suits(column, level):
+			return level
+	return -1
+
+
+## Steht die Gabel schon auf einer Ebene, an der es etwas zu tun gibt?
+func level_suits() -> bool:
+	var column := _column_ahead()
+	if column.is_empty():
+		return false
+	for level in Rack.LEVELS.size():
+		if absf(fork_height - Rack.LEVELS[level]) < 0.35 and _suits(column, level):
+			return true
+	return false
+
+
+func _suits(column: Dictionary, level: int) -> bool:
+	return ((column.rack as Rack).slots[level * Rack.PER_LEVEL + column.column] == null) == (load_pallet != null)
+
+
+## Regalsäule, auf die die Gabel zeigt: {rack, column} oder leer.
+func _column_ahead() -> Dictionary:
+	var result := {}
+	var nearest := 3.0
+	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+		if rack.global_position.distance_to(global_position) > 7.0 or not _aligned(rack.global_rotation.y):
+			continue
+		for column in Rack.PER_LEVEL:
+			var at := to_local(rack.slot_transform(column).origin)
+			var ahead := at.z * signf(load_z) - absf(load_z)
+			if absf(at.x) < 0.45 and ahead > -0.6 and ahead < nearest:
+				nearest = ahead
+				result = {"rack": rack, "column": column}
+	return result
 
 
 ## Alle Paletten auf der Gabel, die äußerste zuletzt.
@@ -451,6 +533,8 @@ func _move_fork(lift: float, delta: float) -> void:
 			pallet = Pallet.create()
 		if pallet:
 			grab(pallet)
+			_press = 0.0
+			_pressed_for = TAP
 	if lift < 0.0 and load_pallet and _fork_target < 0.0:
 		var slot := slot_in_reach()
 		if not slot.is_empty():

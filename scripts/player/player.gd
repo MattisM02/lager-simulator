@@ -330,6 +330,14 @@ func prompt() -> String:
 			return "R  Aufnehmen   ·   %s" % pallet.describe()
 		if vehicle.empty_stack_in_reach():
 			return "R  Leere Palette aufnehmen"
+		if vehicle.has_fork and not vehicle.fork_travels():
+			var level := -1 if vehicle.level_suits() else vehicle.next_level()
+			if level >= 0:
+				return "R  Antippen hebt auf Ebene %d   ·   %s" % [level + 1, "Platz frei" if vehicle.load_pallet else "Ware da"]
+			if level < 0 and vehicle.fork_height > 1.0 and vehicle.level_suits():
+				return "W  Hineinfahren   ·   %s" % ("Fach ist frei" if vehicle.load_pallet else "Palette liegt vor dir")
+			if vehicle.can_sink() and not vehicle.level_suits():
+				return "F  Antippen senkt die Gabel"
 		if vehicle.load_pallet:
 			return "F  " + drop_hint.call(vehicle)
 		return ""

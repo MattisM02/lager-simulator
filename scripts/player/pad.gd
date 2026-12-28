@@ -17,7 +17,7 @@ const STICK := {
 	&"move_forward": [JOY_AXIS_LEFT_Y, -1.0], &"move_back": [JOY_AXIS_LEFT_Y, 1.0],
 }
 ## Wie eine Taste auf dem Gamepad heißt.
-const CAPS := {"WASD": "LS", "E": "X", "U": "≡", "Esc": "B", "Enter": "A", "Leertaste": "A", "R": "RB", "F": "LB",
+const CAPS := {"WASD": "LS", "W": "RT", "E": "X", "U": "≡", "Esc": "B", "Enter": "A", "Leertaste": "A", "R": "RB", "F": "LB",
 		"1": "←", "2": "↑", "3": "→", "V": "Y", "Tab": "View", "H": "L3", "F1": "R3", "Mausrad": "LT RT"}
 const DEADZONE := 0.18
 const LOOK_SPEED := Vector2(3.0, 2.0)

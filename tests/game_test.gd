@@ -3533,6 +3533,46 @@ func test_hands_storing_prompt_guides_to_the_middle() -> void:
 	check(not "€" in _player.prompt(), "Verspricht Geld für alte Ware")
 
 
+func test_forklift_tap_lifts_to_the_next_useful_level() -> void:
+	await _start()
+	var truck := _vehicle("Gabelstapler")
+	var rack: Rack = _racks()[0]
+	for i in rack.slots.size():
+		if rack.slots[i]:
+			(rack.slots[i] as Pallet).free()
+			rack.slots[i] = null
+	for i in [1, 4]:
+		rack.put(_game._add_pallet([&"aepfel"], rack.slot_transform(i)), i)
+	# Mit der Gabel zum Regal, zwei Meter davor
+	var spot := rack.slot_transform(1).origin + rack.global_basis.z * 3.6
+	_put(truck, Vector3(spot.x, 0, spot.z), rack.global_rotation.y)
+	_player.enter(truck)
+	truck.grab(Pallet.create(&"gurken", 5))
+	await physics_frames(5)
+	check(truck.next_level() == 2, "Freie Ebene ist %d statt 2" % truck.next_level())
+	check(_player.prompt().begins_with("R  Antippen hebt auf Ebene 3"), "Hinweis: " + _player.prompt())
+	await _hold([KEY_R], 5)
+	await physics_frames(500)
+	check(absf(truck.fork_height - 4.2) < 0.02, "Gabel steht auf %.2f m" % truck.fork_height)
+	check(truck.load_pallet != null, "Antippen hat die Palette abgesetzt")
+	check(_player.prompt().begins_with("W  Hineinfahren"), "Hinweis oben: " + _player.prompt())
+	# Halten bleibt Handbetrieb: Beim Loslassen steht die Gabel.
+	truck.fork_height = 0.2
+	await _hold([KEY_R], 40)
+	await physics_frames(60)
+	check(truck.fork_height < 1.0, "Gehalten fährt sie weiter: %.2f m" % truck.fork_height)
+	# Leer geht es zur Ware und wieder ganz nach unten.
+	truck.load_pallet.free()
+	truck.load_pallet = null
+	truck.fork_height = 0.0
+	await physics_frames(2)
+	check(truck.next_level() == 1, "Ware liegt auf %d statt 1" % truck.next_level())
+	truck.fork_height = 3.0
+	await _hold([KEY_F], 5)
+	await physics_frames(400)
+	check(truck.fork_height < 0.01 and _pallets().size() > 0, "Leere Gabel hängt auf %.2f m" % truck.fork_height)
+
+
 func test_forklift_laser_marks_slot_and_pallet() -> void:
 	await _start()
 	var lift: Forklift = _vehicle("Gabelstapler")
