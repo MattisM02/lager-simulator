@@ -46,6 +46,8 @@ var upgrade_wall: UpgradeWall
 var carried: Array[StringName] = []
 ## Wer vom Personal gerade ansprechbar ist und wie man die Person anspornt.
 var crew: Crew
+## Handgriffe des Arbeitstags: Tür, Spind, Stempeluhr, Auto. offer() nennt ihn, use() macht ihn.
+var day: Day
 ## Was das Absetzen der Ladung hier bringt.
 var drop_hint := func(on: Vehicle) -> String: return "Absetzen   ·   %s" % on.load_pallet.describe()
 ## (Palette, abstellen?) -> {text, tone, back}: was die nächste Kiste für den eigenen Auftrag bedeutet.
@@ -353,6 +355,11 @@ func equip(shoes: int, harness: int, level: int) -> void:
 	_avatar.equip(shoes, harness, level)
 
 
+## Arbeitskleidung an oder noch in eigenen Sachen.
+func dress(for_work: bool) -> void:
+	_avatar.dress(for_work)
+
+
 ## Taste E: aussteigen, einsteigen, Kiste nehmen oder abstellen.
 func interact() -> void:
 	if _latched:
@@ -366,6 +373,8 @@ func interact() -> void:
 			getting_off = true
 		else:
 			leave()
+		return
+	if day and day.use():
 		return
 	var upgrade := aimed_upgrade()
 	if upgrade != &"":
@@ -605,6 +614,9 @@ func prompt(task := {}) -> String:
 		if vehicle.load_pallet:
 			return DROP_KEY + drop_hint.call(vehicle)
 		return ""
+	var step := day.offer() if day else ""
+	if step != "":
+		return step
 	var upgrade := aimed_upgrade()
 	if upgrade != &"":
 		return upgrade_wall.offer(upgrade)

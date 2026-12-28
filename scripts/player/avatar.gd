@@ -85,9 +85,31 @@ func _ready() -> void:
 	_player.play("worker/idle")
 
 
+## Eigene Sachen: Jacke, Hose und Straßenschuhe statt Weste, Helm und Sicherheitsschuhen.
+const HOME_JACKET := Color(0.13, 0.17, 0.25)
+const HOME_CLOTH := Color(0.2, 0.21, 0.24)
+const HOME_SHOES := Color(0.75, 0.75, 0.72)
+var _works := true
+var _gear := [0, 0, 1]
+
+
+func dress(for_work: bool) -> void:
+	if for_work != _works:
+		_works = for_work
+		equip.callv(_gear)
+
+
 ## Zeigt die Ausbauten an der Spielfigur: Schuhe, Tragegurt und ab Lagerstufe 10 den goldenen Helm.
 func equip(shoes: int, harness: int, level: int) -> void:
-	var color := Color(0, 0, 0, 0)
+	_gear = [shoes, harness, level]
+	_body_look.set_shader_parameter("vest", Color(0, 0, 0, 0) if _works else HOME_JACKET)
+	_body_look.set_shader_parameter("plain", not _works)
+	_body_look.set_shader_parameter("cloth", Color(0, 0, 0, 0) if _works else HOME_CLOTH)
+	_helmet_look.set_shader_parameter("stowed", not _works)
+	if not _works:
+		shoes = 0
+		harness = 0
+	var color := Color(0, 0, 0, 0) if _works else HOME_SHOES
 	for step: Array in SHOES:
 		if shoes >= step[0]:
 			color = step[1]

@@ -24,6 +24,7 @@ var _axes := {}
 var _frame := 0
 var _seen := ""
 var _shots := 0
+var _most := 60
 ## Zurücksetzen auf die Gabelseite: erst Anlauf nehmen, dann rückwärts.
 var _lined_up := false
 var _at_gate := false
@@ -113,7 +114,7 @@ func _note(always := false) -> void:
 		return
 	_seen = line
 	print("%5.1f s  %s" % [_frame / 60.0, line])
-	if DisplayServer.get_name() == "headless" or _shots > 60:
+	if DisplayServer.get_name() == "headless" or _shots >= _most:
 		return
 	await RenderingServer.frame_post_draw
 	_shots += 1

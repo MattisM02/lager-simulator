@@ -99,6 +99,9 @@ var weather := Weather.new(self)
 var curtained := false
 var parcels: Parcels
 var crew: Crew
+## Eingang mit Räumen und Parkbuchten, und der Tageslauf vom Auto bis zur Heimfahrt.
+var entrance := Entrance.new(self)
+var day := Day.new(self)
 
 var _order_count := 0
 var _order_timer := ORDER_INTERVAL
@@ -182,10 +185,14 @@ func _ready() -> void:
 	progress.changed.connect(_show_storing_pay)
 	_show_storing_pay()
 	add_child(rack_rows)
+	add_child(entrance)
+	add_child(day)
+	player.day = day
 	progress.goal_reached.connect(func(goal: Dictionary) -> void:
 		money += goal.reward
 		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70))
-	if _saved.has("racks"):
+	var fresh_start := not _saved.has("racks")
+	if not fresh_start:
 		from_save(_saved)
 		rack_rows.count()
 		_pay_absence(Time.get_unix_time_from_system() - float(_saved.time))
@@ -193,6 +200,7 @@ func _ready() -> void:
 		progress.from_save(_saved.get("progress", {}))
 		_set_up()
 		arrived = progress.site > 0
+		day.from_save(_saved.get("day", {}))
 	_saved = {}
 	add_child(_wing)
 	marks = PlanMarks.new(self)
@@ -201,6 +209,11 @@ func _ready() -> void:
 	add_child(SkidMarks.new())
 	add_child(Traffic.new())
 	add_child(Pad.new($Player))
+	if _keeps_save():
+		if fresh_start:
+			day.arrive()
+		else:
+			day.resume()
 	crew = Crew.new()
 	add_child(crew)
 	($Player as Player).crew = crew
@@ -317,6 +330,8 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	if day.is_working():
+		_run_shift(delta)
 	report.tick(delta, maxi(progress.count(&"personal") - Report.packing(self), 0))
 	_run_wing(delta)
 	grip_left = maxf(grip_left - delta, 0.0)
@@ -352,6 +367,8 @@ func _process(delta: float) -> void:
 	# Unter dem Dach spiegelt sich die Sonne nicht im Boden, auf dem Hof schon.
 	var at := player.rig.camera.global_position
 	var outside := maxf(maxf(absf(at.x) - Hall.EAST, Hall.NORTH - at.z), at.z - hall.south)
+	if Entrance.covers(at):
+		outside = -1.0
 	($Sun as Light3D).light_specular = lerpf(0.0, lerpf(1.0, 0.1, height), smoothstep(-0.5, 3.0, outside))
 	# Drinnen spiegelt der glatte Boden die tiefe Sonne grell, im Hof lässt sie den Asphalt leuchten.
 	($EveningSun as Light3D).light_specular = lerpf(0.3, 0.0,
@@ -368,7 +385,6 @@ func _process(delta: float) -> void:
 	_clock += delta
 	if DisplayServer.get_name() != "headless" and get_window().has_focus():
 		watch_speed(delta, _own_work())
-	progress.tick(delta)
 	progress.check_goal()
 	progress.check_milestones()
 	if player.vehicle != _seat:
@@ -381,25 +397,37 @@ func _process(delta: float) -> void:
 		if _driven >= 1.0:
 			progress.stats[&"driven"] += int(_driven)
 			_driven = fmod(_driven, 1.0)
-	_staff_time += delta
-	if _staff_time >= 0.25:
-		_let_staff_work(_staff_time)
-		_time_own_work()
-		_staff_time = 0.0
 	_save_timer -= delta
 	if _save_timer <= 0.0:
 		_save_timer = SAVE_INTERVAL
 		if _keeps_save():
 			_save_aside(to_save())
+
+
+## Was nur in der Schicht läuft: Aufträge, Fristen, Personal. Vor dem Stempeln und danach ruht es, nichts verfällt.
+func _run_shift(delta: float) -> void:
+	progress.tick(delta)
+	_staff_time += delta
+	if _staff_time >= 0.25:
+		_let_staff_work(_staff_time)
+		_time_own_work()
+		_staff_time = 0.0
 	_run_rush(delta)
 	_run_demand(delta)
 	call_left = maxf(call_left - delta, 0.0)
+	if not day.takes_orders():
+		return
 	_order_timer -= delta
 	if _order_timer <= 0.0:
 		_order_timer = progress.order_interval()
 		if orders.size() < progress.max_orders():
 			_new_order()
 			message.emit("Neuer Auftrag #%d" % orders.back().number)
+
+
+## Eingestempelt: Der erste neue Auftrag des Tages lässt nicht lange auf sich warten.
+func start_shift() -> void:
+	_order_timer = minf(_order_timer, Balance.DAY_FIRST_ORDER)
 
 
 func _notification(what: int) -> void:
@@ -766,7 +794,8 @@ func move_on() -> bool:
 		return false
 	progress.move()
 	if _keeps_save():
-		_write_save({"version": SAVE_VERSION, "time": Time.get_unix_time_from_system(), "progress": progress.to_save()})
+		_write_save({"version": SAVE_VERSION, "time": Time.get_unix_time_from_system(), "progress": progress.to_save(),
+				"day": {"number": day.number + 1}})
 		get_tree().reload_current_scene()
 	return true
 
@@ -863,7 +892,7 @@ func _let_staff_work(delta: float) -> void:
 		else:
 			order.helper = -1
 	for order in orders:
-		if order != hurried and order.helper < 0 and not free.is_empty() and _take(order, left):
+		if day.takes_orders() and order != hurried and order.helper < 0 and not free.is_empty() and _take(order, left):
 			order.helper = free.pop_front()
 	var finished: Array[Order] = []
 	for order in orders:
@@ -1803,7 +1832,7 @@ func to_save() -> Dictionary:
 		"lying": get_tree().get_nodes_in_group("lying").map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good]),
 		# Wo man steht oder sitzt und wohin man blickt.
 		"player": [player.global_position, player.rig.yaw, player.rig.pitch, get_tree().get_nodes_in_group("vehicles").find(player.vehicle)],
-		"demand": demand, "demand_left": demand_left, "call_left": call_left,
+		"demand": demand, "demand_left": demand_left, "call_left": call_left, "day": day.to_save(),
 	}
 
 
@@ -1819,6 +1848,7 @@ func from_save(data: Dictionary) -> void:
 	demand_left = data.get("demand_left", 0.0)
 	call_left = data.get("call_left", 0.0)
 	progress.from_save(data.progress)
+	day.from_save(data.get("day", {}))
 	if data.south > hall.south:
 		hall.south = minf(data.south, Hall.MAX_SOUTH)
 		hall.rebuild()

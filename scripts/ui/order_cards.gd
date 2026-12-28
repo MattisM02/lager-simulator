@@ -248,6 +248,10 @@ func _show_rain() -> void:
 
 ## Nach dem Anordnen: Jede Karte startet, wo ihr Auftrag eben noch zu sehen war. Nur gezeichnet, nicht verschoben.
 func _glide() -> void:
+	# Ausgeblendet liegen alle übereinander, davon soll beim Einblenden nichts herausgleiten.
+	if not is_visible_in_tree():
+		_places = {}
+		return
 	var now := {}
 	for card in cards():
 		now[card.number] = card.position.y
@@ -285,7 +289,7 @@ func refresh() -> void:
 	_show_rain()
 	var orders := _game.orders
 	var hurried := _game.rush_order()
-	var room := get_viewport_rect().size.y - Ui.MARGIN - below
+	var room := get_viewport_rect().size.y - DayView.BELOW - below
 	var own := Guide.own_work(_game)
 	var slim := _game.player.rig.is_plan()
 	if not slim:
