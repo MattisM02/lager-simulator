@@ -50,6 +50,7 @@ var _look: Material
 var _doomed: Rack
 ## Neben der Vorschau: was der Kauf bringt, oder warum es hier nicht geht.
 var _note: Label3D
+var _note_card: ShaderMaterial
 ## Wo keine Regale stehen dürfen.
 var _zones: Array[MeshInstance3D] = []
 var _zones_shown := 0.0
@@ -83,10 +84,13 @@ func _ready() -> void:
 	_note.no_depth_test = true
 	_note.outline_size = 30
 	_note.outline_modulate = Color(0.04, 0.05, 0.08)
-	_note.render_priority = 5
-	_note.outline_render_priority = 4
+	_note.render_priority = 9
+	_note.outline_render_priority = 8
 	_note.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_note.visible = false
+	_note_card = PlanMarks.card_behind(_note)
+	_note_card.render_priority = 7
+	_note_card.set_shader_parameter("dense", 0.93)
 	for i in _kept_free().size():
 		var zone := MeshInstance3D.new()
 		zone.name = "Zone%d" % i
@@ -256,6 +260,7 @@ func _process(delta: float) -> void:
 		_note.global_position = _ghost.global_position - rig.camera.global_basis.y * 2.3
 		if trouble == "" and tool == &"regal" and not _game.progress.learned.has(&"reihe"):
 			_note.text += "\nZiehen baut eine Reihe"
+		_fit_note()
 		_hologram.set_shader_parameter("tint", tint)
 		_marking.set_shader_parameter("tint", tint)
 		_marking.set_shader_parameter("turn", _shown_yaw)
@@ -274,6 +279,7 @@ func _process(delta: float) -> void:
 			_note.text = "Ziehen versetzt das Regal"
 			_note.modulate = Color.WHITE
 			_note.global_position = _hovered.global_position - rig.camera.global_basis.y * 2.3
+			_fit_note()
 	else:
 		_mark_doomed(rack_at(mouse_on_floor()) if tool == &"abriss" else null)
 
@@ -315,6 +321,7 @@ func _pull_row(to: Vector3, delta: float) -> void:
 		_note.text += "\n" + trouble
 	_note.modulate = Color(1.0, 0.86, 0.82) if trouble else Color(0.45, 0.95, 0.55)
 	_note.global_position = first.to_global(Vector3(_row_side * (_row.size() - 1) * ROW_STEP, 0, 0)) - _game.player.rig.camera.global_basis.y * 2.3
+	_fit_note()
 
 
 ## Packt ein Regal mit allem, was darin liegt. at: Punkt unter der Maus in Greifhöhe.
@@ -362,6 +369,7 @@ func _show_move(delta: float) -> void:
 	_note.text = trouble if trouble else "Hierher versetzen"
 	_note.modulate = Color(0.45, 0.95, 0.55) if trouble == "" else Color(1.0, 0.86, 0.82)
 	_note.global_position = _ghost.global_position - _game.player.rig.camera.global_basis.y * 2.3
+	_fit_note()
 
 
 ## Setzt ein Regal samt Ware um. Das kostet nichts.
@@ -741,3 +749,9 @@ func demolish(at: Vector3) -> bool:
 	_game.money += Rack.PRICE / 2
 	_game.message.emit("Regal verkauft: +%d €" % (Rack.PRICE / 2))
 	return true
+
+
+## Karte hinter dem Hinweis, sonst läuft er in die Schilder der Regale darunter.
+func _fit_note() -> void:
+	_note_card.set_shader_parameter("size", Crew.tag_size(_note) + Vector2(0.8, 0.4))
+	_note_card.set_shader_parameter("tint", _note.modulate)

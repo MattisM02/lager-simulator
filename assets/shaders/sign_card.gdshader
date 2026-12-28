@@ -13,6 +13,8 @@ uniform vec4 done : source_color = vec4(0.45, 0.9, 0.5, 1.0);
 uniform float radius = 0.2;
 uniform vec4 tint : source_color = vec4(1.0, 0.8, 0.25, 1.0);
 uniform float amount = 1.0;
+/** Deckkraft der Fläche. */
+uniform float dense = 0.84;
 
 void vertex() {
 	MODELVIEW_MATRIX = VIEW_MATRIX * mat4(INV_VIEW_MATRIX[0], INV_VIEW_MATRIX[1], INV_VIEW_MATRIX[2], MODEL_MATRIX[3]);
@@ -27,7 +29,7 @@ void fragment() {
 	// Haarlinie in der Farbe des Schilds, nie dünner als ein Bildpunkt
 	float line = smoothstep(-0.03 - soft * 1.5, -0.03 - soft * 0.5, gap);
 	ALBEDO = mix(vec3(0.006, 0.01, 0.016), tint.rgb, line * 0.7);
-	ALPHA = inside * mix(0.84, 0.9, line) * amount;
+	ALPHA = inside * mix(dense, max(dense, 0.9), line) * amount;
 	if (share >= 0.0) {
 		float row = smoothstep(0.86 - fwidth(UV.y), 0.86, UV.y) * inside;
 		ALBEDO = mix(ALBEDO, mix(vec3(0.08, 0.09, 0.1), done.rgb, step(UV.x, share)), row);

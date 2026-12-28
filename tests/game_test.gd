@@ -3794,6 +3794,27 @@ func test_plan_undo_takes_back_the_last_steps() -> void:
 	check(not planner.can_undo(), "Rückgängig gilt noch nach der Planung")
 
 
+func test_plan_pointed_rack_shows_a_card_above_itself() -> void:
+	await _start()
+	var rack: Rack = _racks()[0]
+	for i in 3:
+		rack.put(Pallet.create([&"aepfel", &"gurken", &"zitronen"][i], 20), i)
+	rack.show_tag(1.0, 0.0)
+	check(not rack.tag.has_node("Card"), "Karte ohne Zeigen")
+	rack.hovered = true
+	rack.show_tag(1.0, 0.0)
+	var card := rack.tag.get_node("Card") as MeshInstance3D
+	var look := card.material_override as ShaderMaterial
+	check(card.visible and look.render_priority > 3, "Karte liegt nicht über den Nachbarschildern")
+	var size: Vector2 = look.get_shader_parameter("size")
+	var drop: float = look.get_shader_parameter("drop")
+	check(size.y > 2.0, "Karte zu klein: %s" % size)
+	check(-drop - size.y / 2 > -1.0, "Karte hängt %.2f m unter dem Schildplatz" % (drop + size.y / 2))
+	rack.hovered = false
+	rack.show_tag(1.0, 0.0)
+	check(not card.visible and rack.tag.offset.y == 0.0, "Karte bleibt stehen")
+
+
 func test_plan_racks_move_with_their_goods() -> void:
 	await _start()
 	var planner: Planner = _game.get_node("Planner")

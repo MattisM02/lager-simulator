@@ -37,6 +37,10 @@ var _bar := MeshInstance3D.new()
 var _view := []
 var _bar_look := ShaderMaterial.new()
 var _bar_shown := []
+## Dunkle Karte unter dem Schild des gezeigten Regals; gibt es erst, wenn jemand darauf zeigt.
+var _card: ShaderMaterial
+## Um so viele Meter wächst das gezeigte Schild nach oben, damit es sein Regal nicht verdeckt.
+var _lift := 0.0
 ## In der Planung unter dem Mauszeiger: Das Schild zeigt dann den Inhalt.
 var hovered := false
 ## Das fertige Regal mit Schild, verborgen solange es auf- oder abgebaut wird.
@@ -312,15 +316,42 @@ func show_tag(amount: float, view_yaw: float, brief := false) -> void:
 		tag.modulate = FOUND
 	if hovered:
 		tag.text += "\n" + summary()
+	_lift = _lift_now()
+	tag.offset.y = _lift / tag.pixel_size
+	_show_card(amount)
 	tag.render_priority = 6 if hovered else 3
 	tag.outline_render_priority = 5 if hovered else 2
 	_show_bar(amount)
+
+
+## Das gezeigte Schild liegt auf einer Karte über denen der Nachbarn, sonst liefen die Texte ineinander.
+func _show_card(amount: float) -> void:
+	if not hovered:
+		if _card:
+			(tag.get_node("Card") as Node3D).hide()
+		return
+	if not _card:
+		_card = PlanMarks.card_behind(tag)
+		_card.render_priority = 4
+		_card.set_shader_parameter("dense", 0.97)
+		_card.set_shader_parameter("tint", Color(0.55, 0.75, 1.0))
+	(tag.get_node("Card") as Node3D).show()
+	_card.set_shader_parameter("size", Crew.tag_size(tag) + Vector2(0.5, BAR + 0.4))
+	_card.set_shader_parameter("drop", BAR / 2 - _lift)
+	_card.set_shader_parameter("amount", amount)
+
+
+func _lift_now() -> float:
+	if not hovered:
+		return 0.0
+	return Crew.tag_size(tag).y * 0.5 * (1.0 - 1.0 / (tag.text.count("\n") + 1))
 
 
 ## Wo Text und Balken im Bild stehen.
 func tag_rect(camera: Camera3D) -> Rect2:
 	if tag.text != "":
 		var rect := Crew.tag_rect(tag, camera)
+		rect.position.y -= _lift * rect.size.y / Crew.tag_size(tag).y
 		rect.size.y *= 1.0 + BAR / Crew.tag_size(tag).y
 		return rect
 	var size := Vector2(BARE, BAR) * Crew.scale_at(tag.global_position, camera)
@@ -331,7 +362,7 @@ func tag_rect(camera: Camera3D) -> Rect2:
 func _show_bar(amount: float) -> void:
 	_bar_look.set_shader_parameter("amount", amount)
 	var colors := bar_colors()
-	var now := [colors, tag.text]
+	var now := [colors, tag.text, _lift]
 	if now == _bar_shown:
 		return
 	_bar_shown = now
@@ -339,7 +370,7 @@ func _show_bar(amount: float) -> void:
 	_bar_look.render_priority = tag.render_priority
 	_bar_look.set_shader_parameter("fields", colors)
 	_bar_look.set_shader_parameter("size", Vector2(maxf(size.x, BARE if tag.text == "" else 1.5), BAR - 0.06))
-	_bar_look.set_shader_parameter("drop", size.y / 2 + BAR / 2 - 0.06)
+	_bar_look.set_shader_parameter("drop", size.y / 2 + BAR / 2 - 0.06 - _lift)
 
 
 func bar_colors() -> PackedColorArray:
