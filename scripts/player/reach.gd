@@ -9,6 +9,9 @@ static func looked_at(tree: SceneTree, eye: Vector3, gaze: Vector3, width: float
 	for node: Node3D in tree.get_nodes_in_group("lying"):
 		var way: Vector3 = node.grip_point() - eye
 		var along := way.dot(gaze)
+		# Was noch fliegt, greift man nicht aus der Luft.
+		if node is LooseCrate and node.flying:
+			continue
 		if along <= 0.0 or way.length() > reach or fits.is_valid() and not fits.call(node):
 			continue
 		var beside := (way - gaze * along).length()

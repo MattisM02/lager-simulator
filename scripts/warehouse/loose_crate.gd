@@ -35,7 +35,7 @@ static func drop(parent: Node, kind: StringName, at: Transform3D, push := Vector
 		crate.size = Packs.CATALOG[kind].size
 		crate.mass = Packs.CATALOG[kind].weight
 	parent.add_child(crate)
-	crate.global_transform = at.translated_local(Vector3.UP * crate.size.y / 2)
+	crate.global_transform = at.orthonormalized().translated_local(Vector3.UP * crate.size.y / 2)
 	crate.linear_velocity = push
 	crate.reset_physics_interpolation()
 	crate._safe = Vector3(at.origin.x, crate.size.y / 2, at.origin.z)
@@ -59,8 +59,14 @@ func crush() -> void:
 		fruit.mesh = Goods.fruit_mesh(good)
 		fruit.layers = Layers.INDOOR
 		var out := Vector3(rng.randf_range(0.3, 0.55), 0, 0).rotated(Vector3.UP, rng.randf() * TAU)
-		fruit.position = global_transform.affine_inverse() * Vector3(global_position.x + out.x, maxf(global_position.y - size.y / 2, 0.0) + 0.045, global_position.z + out.z)
+		# Bleibt liegen, wo es hinfällt, auch wenn die Kiste weiterrollt.
+		fruit.top_level = true
 		add_child(fruit)
+		var at := global_position + out
+		var ray := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 4.0, Layers.SOLID)
+		var ground: Dictionary = get_world_3d().direct_space_state.intersect_ray(ray)
+		at.y = ground.position.y if ground else 0.0
+		fruit.global_transform = Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at + Vector3.UP * (0.045 - Goods.FRUIT_HIGH))
 
 
 func _init() -> void:
@@ -125,7 +131,7 @@ func grip_point() -> Vector3:
 
 ## Fuß der Kiste, für den Rahmen und den Flug in die Hände.
 func frame() -> Transform3D:
-	return global_transform.translated_local(Vector3.DOWN * size.y / 2)
+	return global_transform.translated_local(Vector3.DOWN * size.y / 2) * Transform3D(Basis.from_scale(size / Goods.CRATE_SIZE), Vector3.ZERO)
 
 
 func take() -> StringName:

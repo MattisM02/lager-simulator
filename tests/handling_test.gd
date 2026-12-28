@@ -418,7 +418,11 @@ func test_handling_broken_crate_goes_into_the_sack() -> void:
 	await _start()
 	await _stand(FREE)
 	var crate := await _lay(FREE + Vector3(0, 0, -1.2))
+	crate.global_position.y = 1.2
 	crate.crush()
+	for fruit: MeshInstance3D in crate.get_children().slice(2):
+		check(fruit.global_position.y + Goods.FRUIT_HIGH < 0.1, "Obst schwebt bei %.2f m" % (fruit.global_position.y + Goods.FRUIT_HIGH))
+	crate.global_position.y = 0.13
 	await _restart(_game.to_save())
 	check(_lying().size() == 1 and Tidy.is_broken(_lying()[0]), "kaputt nicht gespeichert")
 	_player.global_position = FREE
@@ -475,7 +479,11 @@ func test_handling_thrown_wine_breaks_and_gets_cleaned_up() -> void:
 	await _start()
 	var heavy := LooseCrate.drop(_game, &"rotwein", Transform3D(Basis.IDENTITY, FREE))
 	check(heavy.size == Packs.CATALOG[&"rotwein"].size and is_equal_approx(heavy.mass, Packs.CATALOG[&"rotwein"].weight), "Maß und Gewicht der Packung fehlen")
+	var saved := _game.to_save()
 	heavy.free()
+	await _restart(saved)
+	var back: LooseCrate = _lying()[0]
+	check(back.scale.is_equal_approx(Vector3.ONE) and back.size == Packs.CATALOG[&"rotwein"].size, "Packung nach dem Laden verzerrt")
 	await _stand(FREE)
 	Breakage.last = []
 	var throws := 0
