@@ -29,6 +29,25 @@ func test_walks_with_wasd() -> void:
 		check(_player.velocity.length() < 0.01, "Spieler hält nach dem Loslassen nicht an")
 
 
+func test_shift_sprints_until_out_of_breath() -> void:
+	await _start()
+	await _place(Vector3.ZERO)
+	await _hold([KEY_W, KEY_SHIFT], 60)
+	var far := -_player.global_position.z
+	check(far > Player.WALK_SPEED * 1.25, "Rennen schafft nur %.1f m in einer Sekunde" % far)
+	check(_player.breath < 0.95, "Rennen kostet keine Puste")
+	_player.breath = 0.01
+	await _place(Vector3.ZERO)
+	await _hold([KEY_W, KEY_SHIFT], 60)
+	check(not _player.sprinting, "Rennt ohne Puste weiter")
+	far = -_player.global_position.z
+	check(far < Player.WALK_SPEED * 1.12, "Außer Puste und trotzdem %.1f m weit" % far)
+	await physics_frames(330)
+	check(_player.breath == 1.0, "Die Puste kommt nicht zurück: %.2f" % _player.breath)
+	await _hold([KEY_SHIFT], 10)
+	check(_player.breath == 1.0, "Umschalt im Stehen kostet Puste")
+
+
 func test_diagonal_is_not_faster() -> void:
 	await _start()
 	await _place(Vector3.ZERO)

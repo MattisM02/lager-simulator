@@ -28,6 +28,8 @@ const BACKING_HEIGHT := 4.4
 const MOUNT_PITCH := -0.24
 const PLAN_PITCH := deg_to_rad(-64.0)
 
+## 0 bis 1: Beim Rennen weitet sich der Blick etwas.
+var sprint := 0.0
 var pitch := 0.0
 ## Zu Fuß die Blickrichtung, im Fahrzeug relativ zu dessen Vorderseite.
 var yaw := 0.0
@@ -210,7 +212,7 @@ func follow(eye: Vector3, vehicle: Vehicle, exclude: Array[RID], delta: float) -
 		global_basis = Basis.from_euler(angle)
 	# Erst über dem Dach, damit der Weg nach oben ruhig bleibt.
 	global_position = at + _above_bar(angle.x, distance) * plan * (1.0 - 0.7 * aerial()) * smoothstep(9.0, 22.0, at.y)
-	var rush := clampf(absf(vehicle.speed) / 6.4, 0.0, 1.0) * 6.0 if vehicle else 0.0
+	var rush := clampf(absf(vehicle.speed) / 6.4, 0.0, 1.0) * 6.0 if vehicle else sprint * 6.0
 	camera.fov = lerpf(lerpf(75.0, 66.0, third) + rush, 50.0, plan)
 
 

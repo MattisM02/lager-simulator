@@ -28,7 +28,18 @@ const STRIDE := 0.85
 const HOLD := 0.4
 const NEXT := 0.27
 
+## Rennen: so viel schneller, so viele Sekunden am Stück, so lange zum Verschnaufen.
+const SPRINT := 1.4
+const BREATH := 6.0
+const RECOVER := 5.0
+## Wer ganz außer Puste war, rennt erst ab diesem Rest wieder. Sonst stottert es.
+const SECOND_WIND := 0.3
+
 var vehicle: Vehicle
+## Puste zum Rennen, 0 bis 1.
+var breath := 1.0
+var sprinting := false
+var _winded := false
 var upgrade_wall: UpgradeWall
 var carried: Array[StringName] = []
 ## Wer vom Personal gerade ansprechbar ist und wie man die Person anspornt.
@@ -148,6 +159,7 @@ func _physics_process(delta: float) -> void:
 	_go_on(delta)
 	_show_mark()
 	if vehicle:
+		_breathe(delta, false)
 		global_transform = vehicle.body.global_transform * Transform3D(Basis.IDENTITY, vehicle.seat)
 		_avatar.rotation = Vector3.ZERO
 		_avatar.update(vehicle, 0.0, false, rig.yaw, rig.is_first_person())
@@ -160,14 +172,15 @@ func _physics_process(delta: float) -> void:
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if has_control() else Vector2.ZERO
 	if input != Vector2.ZERO:
 		rig.hurry()
-	var target := Basis(Vector3.UP, rig.yaw) * Vector3(input.x, 0.0, input.y) * WALK_SPEED * walk_factor
+	_breathe(delta, input != Vector2.ZERO)
+	var target := Basis(Vector3.UP, rig.yaw) * Vector3(input.x, 0.0, input.y) * WALK_SPEED * walk_factor * (SPRINT if sprinting else 1.0)
 	var acceleration := ACCELERATION if is_on_floor() else AIR_ACCELERATION
 	var walk := Vector3(velocity.x, 0.0, velocity.z).move_toward(target, acceleration * delta)
 	velocity = Vector3(walk.x, velocity.y, walk.z)
 	move_and_slide()
 	if is_on_floor():
 		_stride += Vector2(velocity.x, velocity.z).length() * delta
-		if _stride > STRIDE:
+		if _stride > STRIDE * (1.25 if sprinting else 1.0):
 			_stride = 0.0
 			Noises.play(self, &"step", global_position, -15.0, 0.9 if carried else 1.0)
 
@@ -200,6 +213,14 @@ func _physics_process(delta: float) -> void:
 		var goal := put_at if _put < 1.0 else seat * _carry_nodes[-1].global_position if _grab < 1.0 else lowest
 		_right_at = goal if _carry_nodes.size() < 2 else _right_at.lerp(goal, 1.0 - exp(-20.0 * delta))
 		_avatar.hold(lowest, _right_at)
+
+
+## Umschalt halten: rennen, bis die Puste ausgeht. Mit Kisten auf dem Arm geht sie doppelt so schnell aus.
+func _breathe(delta: float, moving: bool) -> void:
+	_winded = breath <= 0.0 or _winded and breath < SECOND_WIND
+	sprinting = moving and not _winded and Input.is_action_pressed("sprint")
+	breath = clampf(breath + (-delta / BREATH * (2.0 if carried else 1.0) if sprinting else delta / RECOVER), 0.0, 1.0)
+	rig.sprint = move_toward(rig.sprint, 1.0 if sprinting else 0.0, delta * 4.0)
 
 
 ## Steuert die Figur gerade (und nicht die Planung)?

@@ -371,10 +371,25 @@ func _knows_keys() -> bool:
 ## Zählt nur, wenn man wirklich unterwegs ist.
 func _learn(delta: float) -> void:
 	var player := _game.player
+	_tell_of_sprint(delta)
 	var pace := 1.0 if player.rig.is_plan() else absf(player.vehicle.speed) if player.vehicle else player.velocity.length()
 	if pace > 0.5 and not _knows_keys():
 		var learned := _game.progress.learned
 		learned[_help_mode()] = learned.get(_help_mode(), 0.0) + delta
+
+
+## Wer schon länger spielt, hat die Tastenliste eingeklappt und erfährt es einmal so.
+func _tell_of_sprint(delta: float) -> void:
+	var learned := _game.progress.learned
+	var player := _game.player
+	if learned.get("rennen", 0.0) >= 4.0 or _game.progress.goal == 0:
+		return
+	if player.sprinting:
+		learned["rennen"] = 4.0
+	elif player.vehicle == null and player.has_control() and player.velocity.length() > 3.0:
+		learned["rennen"] = learned.get("rennen", 0.0) + delta
+		if learned["rennen"] >= 4.0:
+			show_message("%s halten: rennen" % ("RB" if Pad.active else "Umschalt"))
 
 
 func _help_lines(vehicle: Vehicle) -> Array:
@@ -382,7 +397,7 @@ func _help_lines(vehicle: Vehicle) -> Array:
 	if _knows_keys():
 		return [["F1", "Tasten zeigen"]]
 	if vehicle == null:
-		lines = [["WASD", "Gehen"], ["E", "Benutzen, halten für mehr"]]
+		lines = [["WASD", "Gehen"], ["Umschalt", "Rennen"], ["E", "Benutzen, halten für mehr"]]
 	else:
 		lines = [["WASD", "Fahren"], ["Leertaste", "Bremse"]]
 		if vehicle.has_fork:
