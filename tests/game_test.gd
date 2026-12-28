@@ -1108,6 +1108,20 @@ func test_hud_waypoint_covers_nothing() -> void:
 	check(met > 20, "Zettel kaum im Bild: %d" % met)
 
 
+func test_hall_roof_shows_its_name() -> void:
+	await _start()
+	var hall := _game.hall
+	var names := hall.find_children("RoofName*", "Label3D", true, false)
+	check(names.size() == 2, "Schriftzug auf dem Dach: %d Teile" % names.size())
+	for label: Label3D in names:
+		var size := label.get_aabb().size
+		check(absf(label.position.x) + size.x / 2 < Hall.EAST - 0.5 and absf(label.position.x) - size.x / 2 > 0.6, "%s ragt über Rand oder Laufsteg: %.1f" % [label.text, size.x])
+	var fields := hall._solar_fields()
+	check(fields.size() >= Hall.SOLAR_STEPS, "Zu wenig Platz für Solar: %d" % fields.size())
+	for at in fields:
+		check(absf(at.z - Hall.ROOF_NAME_Z) > 3.5, "Solarmodul auf dem Namen bei %s" % at)
+
+
 func test_hall_ram_guard_leaves_the_doors_free() -> void:
 	await _start()
 	var fittings: MeshInstance3D = _game.hall.find_child("FittingsLow", true, false)

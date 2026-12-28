@@ -35,9 +35,18 @@ void fragment() {
 	float fine = texture(stains, p * 0.13 + 0.3).r;
 	float puddle = smoothstep(0.52, 0.66, texture(stains, p * 0.047 + 0.6).r);
 
-	vec3 color = vec3(0.4, 0.405, 0.4) * (0.94 + 0.1 * hash(lane));
+	vec3 color = vec3(0.27, 0.28, 0.285) * (0.92 + 0.14 * hash(lane));
 	color *= 1.0 - 0.7 * (cloud - 0.35) - 0.3 * (fine - 0.4);
-	color = mix(color, vec3(0.22, 0.205, 0.175), puddle * 0.5);
+	color = mix(color, vec3(0.13, 0.12, 0.1), puddle * 0.6);
+	// Einzelne Bahnen sind geflickt: heller und sauberer als der Rest.
+	float tile = hash(lane * 3.1 + floor(p.y / 10.0 + hash(lane)) * 7.7);
+	color = mix(color, vec3(0.42, 0.43, 0.43) * (0.95 + 0.1 * fine), step(0.92, tile) * 0.5);
+	color = mix(color, vec3(0.12, 0.125, 0.13), step(tile, 0.05) * 0.35);
+	// Regenläufer zu den Rinnen an den Längsseiten, dazwischen Moos im Norden
+	float run = texture(stains, vec2(p.y * 0.33, abs(p.x) * 0.018)).r;
+	color *= 1.0 - 0.45 * smoothstep(0.45, 0.75, run) * smoothstep(3.0, 22.0, abs(p.x));
+	float moss = smoothstep(0.5, 0.75, cloud + 0.25 * (1.0 - smoothstep(0.0, 14.0, p.y - area.y)) + 0.12 * (fine - 0.5));
+	color = mix(color, vec3(0.13, 0.16, 0.07), moss * 0.4);
 	// Längsnaht alle 1,5 m, Querstoß je Bahn alle 10 m versetzt
 	float seam = line(abs(across) - LANE * 0.5, 0.05, pixel.x);
 	float butt = line((fract(p.y / 10.0 + hash(lane)) - 0.5) * 10.0, 0.05, pixel.y);
@@ -45,7 +54,10 @@ void fragment() {
 	// An der Attika sammelt sich Schmutz.
 	vec2 rim = min(p - area.xy, area.zw - p);
 	float corner = 1.0 - smoothstep(0.2, 1.4 + cloud, min(rim.x, rim.y));
-	color = mix(color, vec3(0.27, 0.26, 0.23), corner * 0.5);
+	color = mix(color, vec3(0.12, 0.115, 0.1), corner * 0.6);
+	// Rund um die Abläufe steht das Wasser länger.
+	vec2 drain = vec2(abs(p.x) - 22.6, (fract((p.y - area.y) / 12.0) - 0.5) * 12.0);
+	color *= 1.0 - 0.5 * (1.0 - smoothstep(0.2, 1.5 + cloud, length(drain * vec2(1.0, 0.7))));
 	// Weicher Schatten um die Lüftungsgeräte, vom Licht weggezogen
 	float row = clamp(round((p.y - units.y) / units.z), 0.0, floor((area.w - 2.5 - units.y) / units.z));
 	vec2 off = abs(vec2(abs(p.x - 0.25) - units.x, p.y - units.y - row * units.z - 0.35)) - vec2(1.5, 0.85);

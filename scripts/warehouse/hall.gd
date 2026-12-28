@@ -15,6 +15,8 @@ const LAMP_ROWS := 5
 const SOLAR_STEPS := 10
 ## Lüftungsgeräte auf dem Dach: links und rechts der Mitte, in den Reihen, die Solarmodule frei lassen.
 const ROOF_UNIT_X := 12.0
+## Mitte des Schriftzugs auf dem Dach. Drumherum liegen keine Solarmodule.
+const ROOF_NAME_Z := NORTH + 9.5
 const ROOF_UNIT_Z := 15.6
 const ROOF_UNIT_STEP := 15.75
 const SKYLIGHTS: Array[float] = [-15.0, 1.5, 17.0]
@@ -796,9 +798,72 @@ func _build_roof_top() -> void:
 	# Laufsteg für die Wartung, mit Kabelbahn daneben
 	geo.box(Geo.material(Color(0.33, 0.35, 0.36), 0.8), Vector3(0.8, 0.05, length - 2.0), Vector3(0, TOP + 0.06, middle))
 	geo.box(metal, Vector3(0.14, 0.1, length - 2.0), Vector3(-0.56, TOP + 0.08, middle))
+	_build_roof_details(geo, TOP, metal, pale, dark)
 	var top := geo.instance(_content, "RoofTop")
 	top.layers = Layers.OUTDOOR
 	_fade(top)
+	# Groß aufs Dach gemalt, links und rechts vom Laufsteg
+	for part: Array in [["NORD", -12.0], ["HUB", 12.0]]:
+		var paint := Geo.sign_text(_content, part[0], Vector3(part[1], TOP + 0.02, ROOF_NAME_Z), 7.5, Color(0.86, 0.88, 0.9, 0.9))
+		paint.name = "RoofName"
+		paint.rotation_degrees.x = -90.0
+		paint.shaded = true
+		paint.layers = Layers.OUTDOOR
+		_fade(paint)
+
+
+## Was auf einem Industriedach sonst noch steht: Luftkanäle, Blitzschutz, Abläufe, Ausstieg und Antennen.
+func _build_roof_details(geo: Geo, top: float, metal: Material, pale: Material, dark: Material) -> void:
+	var bright := Geo.material(Color(0.72, 0.74, 0.76), 0.3, 0.7)
+	var warn := Geo.material(Color(0.85, 0.6, 0.05), 0.5)
+	var length := south - NORTH
+	var middle := (south + NORTH) / 2
+	for side: float in [-1.0, 1.0]:
+		# Fangleitung auf Betonfüßen, an den Ecken eine Fangstange
+		geo.rod(metal, 0.02, Vector3(side * 23.2, top + 0.14, NORTH + 0.8), Vector3(side * 23.2, top + 0.14, south - 0.8), 5)
+		var z := NORTH + 1.5
+		while z < south - 1.0:
+			geo.box(pale, Vector3(0.22, 0.12, 0.22), Vector3(side * 23.2, top + 0.06, z))
+			z += 3.0
+		for edge: float in [NORTH + 1.0, south - 1.0]:
+			geo.cylinder(pale, 0.3, 0.14, Vector3(side * 22.8, top + 0.07, edge), Vector3.ZERO, -1.0, 14)
+			geo.rod(metal, 0.025, Vector3(side * 22.8, top + 0.1, edge), Vector3(side * 22.8, top + 3.2, edge), 6)
+		# Abläufe mit Laubkorb
+		z = NORTH + 6.0
+		while z < south - 1.0:
+			geo.cylinder(dark, 0.3, 0.05, Vector3(side * 22.6, top + 0.025, z), Vector3.ZERO, -1.0, 16)
+			geo.cylinder(metal, 0.16, 0.16, Vector3(side * 22.6, top + 0.1, z), Vector3.ZERO, 0.08, 12)
+			z += 12.0
+		# Luftkanal vom Gerät nach außen, mit Flanschen
+		z = NORTH + ROOF_UNIT_Z
+		while z < south - 2.5:
+			geo.box(bright, Vector3(5.2, 0.6, 0.75), Vector3(side * (ROOF_UNIT_X + 4.1), top + 0.62, z), Vector3.ZERO, 0.02)
+			geo.box(bright, Vector3(0.95, 0.95, 0.95), Vector3(side * (ROOF_UNIT_X + 7.0), top + 0.47, z), Vector3.ZERO, 0.03)
+			for i in 4:
+				geo.box(metal, Vector3(0.05, 0.7, 0.85), Vector3(side * (ROOF_UNIT_X + 2.4 + i * 1.3), top + 0.62, z))
+				geo.box(dark, Vector3(0.1, 0.32, 0.6), Vector3(side * (ROOF_UNIT_X + 2.4 + i * 1.3), top + 0.16, z))
+			# Stromkabel zur Kabelbahn
+			geo.box(metal, Vector3(ROOF_UNIT_X - 4.2, 0.06, 0.1), Vector3(side * (ROOF_UNIT_X - 4.2) / 2.0 + side * 0.5, top + 0.05, z + 0.5))
+			z += ROOF_UNIT_STEP
+		# Geländer am Laufsteg
+		for height: float in [0.55, 1.05]:
+			geo.rod(warn, 0.022, Vector3(side * 0.43, top + height, NORTH + 1.0), Vector3(side * 0.43, top + height, south - 1.0), 6)
+		z = NORTH + 1.0
+		while z < south - 0.9:
+			geo.rod(warn, 0.022, Vector3(side * 0.43, top, z), Vector3(side * 0.43, top + 1.05, z), 6)
+			z += 2.0
+	# Ausstieg neben dem Laufsteg, Klappe steht offen
+	var hatch := Vector3(2.4, top, NORTH + 3.4)
+	geo.box(pale, Vector3(1.5, 0.45, 1.5), hatch + Vector3(0, 0.22, 0), Vector3.ZERO, 0.03)
+	geo.box(dark, Vector3(1.2, 0.02, 1.2), hatch + Vector3(0, 0.455, 0))
+	geo.box(bright, Vector3(1.5, 0.06, 1.5), hatch + Vector3(0, 1.08, -0.98), Vector3(68, 0, 0), 0.02)
+	# Funkmast mit Schüssel
+	var mast := Vector3(-3.6, top, NORTH + 3.2)
+	geo.box(pale, Vector3(1.2, 0.16, 1.2), mast + Vector3(0, 0.08, 0))
+	geo.rod(metal, 0.06, mast, mast + Vector3(0, 4.2, 0), 10)
+	for i in 3:
+		geo.box(pale, Vector3(0.18, 1.1, 0.12), mast + Vector3(0, 3.5, 0) + Vector3(0.3, 0, 0).rotated(Vector3.UP, i * TAU / 3), Vector3(0, i * 120.0 + 90.0, 0), 0.03)
+	geo.cylinder(pale, 0.55, 0.22, mast + Vector3(0, 1.7, 0.3), Vector3(55, 0, 0), 0.12, 20)
 
 
 ## Solarfelder in langen Reihen, mit Lücken für Wartungswege. Nur aus der Luft zu sehen.
@@ -904,6 +969,8 @@ func _solar_fields() -> Array[Vector3]:
 		for i in 6:
 			# Hier und da fehlt ein Feld, wie bei Lüftern und Dachluken.
 			if (row * 7 + i * 5) % 17 == 0 or row % 9 == 8:
+				continue
+			if absf(z - ROOF_NAME_Z) < 3.6:
 				continue
 			var at := Vector3(WEST + 4.0 + i * 8.0, HEIGHT + 0.42, z)
 			var light := fposmod(z - NORTH - 5.0 + 4.5, 9.0) - 4.5

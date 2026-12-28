@@ -312,7 +312,8 @@ func show_tag(amount: float, view_yaw: float, brief := false) -> void:
 	if brief and not hovered:
 		tag.text = ""
 	if found > 0:
-		tag.text = "%s%s%d×" % [_place.right(3), "\n" if sideways else "  ", found]
+		# Nur die Menge, sonst laufen die Schilder nebeneinander stehender Regale ineinander.
+		tag.text = "%d×" % found
 		tag.modulate = FOUND
 	if hovered:
 		tag.text += "\n" + summary()

@@ -350,6 +350,8 @@ func _rank_text(good: StringName) -> String:
 	var left := _game.progress.good_left(good)
 	if left == 0:
 		return "Warenkunde: höchste Stufe erreicht."
+	if _game.progress.good_level(good) == 1:
+		return "Nach %s zahlt sie %d %% mehr." % ["1 weiteren Kiste" if left == 1 else "%d weiteren Kisten" % left, roundi(Progress.GOOD_BONUS * 100.0)]
 	var next := roundi(Progress.GOOD_BONUS * _game.progress.good_level(good) * 100.0)
 	return "Warenkunde +%d %%, nach %s +%d %%." % [next - roundi(Progress.GOOD_BONUS * 100.0),
 			"1 weiteren Kiste" if left == 1 else Ui.short(left) + " weiteren Kisten", next]
