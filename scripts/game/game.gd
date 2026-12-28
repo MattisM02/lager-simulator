@@ -1818,7 +1818,11 @@ func _grow_listing(level: int) -> void:
 ## Ein Stapel hat nachgegeben: Die Packungen landen neben der Palette, einzelne sind eingedrückt.
 func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 	var from := pallet.global_transform * Transform3D(Basis.IDENTITY, Vector3.UP * Pallet.SIZE.y)
-	PackSounds.play(self, &"collapse", pallet.global_position)
+	var falling: Array[StringName] = []
+	for piece in pieces:
+		for n in piece.count:
+			falling.append(piece.good)
+	PackNoises.collapse(self, pallet.global_position, falling)
 	Pad.rumble(0.8, 0.35)
 	var out := Vector3.ZERO
 	for piece in pieces:

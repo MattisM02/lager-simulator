@@ -5,7 +5,6 @@ extends Node
 
 const LEAN := 0.03
 const FALLING := 0.1
-const CREAK := 0.9
 
 ## So weit hat sich der Stapel beim Fahren aufgeschaukelt, ab 1 fällt etwas.
 var swing := 0.0
@@ -13,7 +12,6 @@ var _pallet: Pallet
 var _left := INF
 var _lean := 0.0
 var _time := 0.0
-var _creak := 0.0
 
 
 func _init(pallet: Pallet) -> void:
@@ -78,10 +76,8 @@ func _process(delta: float) -> void:
 	var goal := LEAN * risk + FALLING * maxf(swing, 1.0 - _left / Stack.rules().delay if _left < INF else 0.0)
 	_lean = lerpf(_lean, goal, 1.0 - exp(-6.0 * delta))
 	var moving := is_warning()
-	_creak -= delta
-	if moving and _creak <= 0.0:
-		_creak = CREAK * (1.4 - clampf(maxf(swing, 1.0 - _left / Stack.rules().delay if _left < INF else 0.0), 0.0, 1.0))
-		PackSounds.play(_pallet.get_parent(), &"creak", _pallet.global_position + Vector3.UP)
+	if moving:
+		PackNoises.wobble(_pallet.get_parent(), _pallet.global_position + Vector3.UP, clampf(maxf(swing, 1.0 - _left / Stack.rules().delay if _left < INF else 0.0), 0.2, 1.0))
 	_pallet.bend(_bent(null if whole else worst, _lean * (1.0 + (0.45 * sin(_time * 7.0) if moving else 0.0))))
 	if not moving and absf(_lean - goal) < 0.0005:
 		set_process(false)

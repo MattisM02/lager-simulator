@@ -86,7 +86,7 @@ func call_jack() -> void:
 		return
 	follows = true
 	_along = false
-	_answer(1.6)
+	_answer(1.0)
 	_set_off()
 
 
@@ -110,7 +110,7 @@ func _find() -> PalletJack:
 
 func _answer(pitch: float) -> void:
 	if jack:
-		Noises.play(_game, &"honk", jack.global_position, -13.0, pitch)
+		Noises.play(_game, &"jack_answer", jack.global_position, 0.0, pitch)
 
 
 func _set_off() -> void:

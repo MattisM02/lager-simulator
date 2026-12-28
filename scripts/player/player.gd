@@ -185,7 +185,7 @@ func _process(delta: float) -> void:
 		# Wer im Stehen steil nach unten schaut, beugt sich vor, sonst sieht er in den eigenen Kragen.
 		reach += 0.3 * smoothstep(0.25, 0.85, -rig.pitch)
 	_reach = lerpf(_reach, reach, 1.0 - exp(-9.0 * delta))
-	_avatar.eye_lag = 0.0 * Vector3(0, _eye - (vehicle.eye_height if vehicle else EYE_HEIGHT), reach - _reach)
+	_avatar.eye_lag = Vector3(0, _eye - (vehicle.eye_height if vehicle else EYE_HEIGHT), reach - _reach)
 	var exclude: Array[RID] = [get_rid()]
 	if vehicle:
 		exclude.append(vehicle.get_rid())
@@ -539,7 +539,7 @@ func _put_down_grip() -> void:
 	hurt[good] = hurt.get(good, 0) - broken
 	carried.resize(carried.size() - count)
 	Fallen.drop(get_parent(), good, count, broken, at, from, false, true)
-	PackSounds.play(get_parent(), PackSounds.of(good), at)
+	PackNoises.hit(get_parent(), good, at, 0.5)
 	_grab = 1.0
 	_show_carried()
 
@@ -685,7 +685,7 @@ func _put_piece() -> void:
 	if not filled:
 		pallet.fly_in(from)
 	Pad.rumble(0.35, 0.09)
-	PackSounds.play(get_parent(), PackSounds.of(good), _put_to)
+	PackNoises.hit(get_parent(), good, _put_to, 0.8)
 	packed.emit(pallet)
 	_show_carried()
 
@@ -726,7 +726,7 @@ func _receive(good: StringName, count: int, broken: int, from: Array[Transform3D
 	_grab_from = from
 	_grab = 0.0
 	Pad.rumble(0.35, 0.09)
-	PackSounds.play(get_parent(), PackSounds.of(good), from[0].origin)
+	PackNoises.hit(get_parent(), good, from[0].origin, 0.4)
 	_sort_carried()
 	_show_carried()
 
@@ -757,7 +757,7 @@ func _move_crate(pallet: Pallet, puts: bool) -> void:
 	Pad.rumble(0.35, 0.09)
 	var good: StringName = carried[-1] if puts else pallet.crates[-1]
 	if Goods.is_pack(good):
-		PackSounds.play(get_parent(), PackSounds.of(good), pallet.global_position + Vector3.UP * 0.6)
+		PackNoises.hit(get_parent(), good, pallet.global_position + Vector3.UP * 0.6, 0.6)
 	else:
 		Noises.play(get_parent(), &"crate" if not puts else &"crate_wood" if pallet.crates.is_empty() else &"crate_put",
 				pallet.global_position + Vector3.UP * 0.6)

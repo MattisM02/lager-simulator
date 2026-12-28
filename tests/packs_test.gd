@@ -58,3 +58,59 @@ func test_prints_belong_to_the_catalog() -> void:
 	check(FileAccess.get_file_as_string("res://assets/textures/packs.key") == PackModels.print_key(), "Aufdrucke veraltet: tools/pack_prints.gd laufen lassen")
 	var sheet: Texture2D = load(PackModels.PRINTS)
 	check(sheet.get_size() == Vector2(PackModels.COLUMNS, PackModels.rows()) * PackModels.CELL, "Bild ist %s groß" % sheet.get_size())
+
+
+func test_every_pack_has_a_voice_and_harder_is_louder() -> void:
+	var camera := Camera3D.new()
+	add_child(camera)
+	camera.make_current()
+	for good: StringName in Packs.CATALOG:
+		check(PackNoises.MATERIALS.has(PackNoises.material(good)), "%s hat kein Material" % good)
+	check(PackNoises.material(&"apfel") == &"kiste" and PackNoises.material(&"rotwein") == &"glas" and PackNoises.material(&"mais") == &"dosen", "Falsches Material")
+	check(PackNoises.material(&"wasserkasten") == &"kasten" and PackNoises.material(&"toastbrot") == &"kiste", "Toastbrot klirrt")
+	check(PackNoises.material(&"rotwein", true) == &"leer", "Leerer Karton klirrt")
+	var loud := -INF
+	for speed: float in [0.3, 0.8, 1.5, 4.0, 6.0]:
+		Noises._playing.clear()
+		await physics_frames(4)
+		PackNoises.hit(self, &"chips", Vector3(0, 0, -2), speed)
+		check(Noises._playing.size() == 1, "Bei %.1f m/s stumm" % speed)
+		var player: AudioStreamPlayer3D = Noises._playing.back()
+		check(player.stream == Noises.stream(&"put_carton" if speed < PackNoises.HARD else &"drop_carton"), "Falscher Klang bei %.1f m/s" % speed)
+		check(player.volume_db > loud, "%.1f m/s ist nicht lauter: %.1f nach %.1f dB" % [speed, player.volume_db, loud])
+		loud = player.volume_db
+	Noises._playing.clear()
+	PackNoises.hit(self, &"chips", Vector3(0, 0, -2), 0.05)
+	check(Noises._playing.is_empty(), "Stillstand macht Lärm")
+
+
+func test_collapse_stays_within_its_voices_and_tidies_up() -> void:
+	var camera := Camera3D.new()
+	add_child(camera)
+	camera.make_current()
+	Noises._playing.clear()
+	var goods: Array[StringName] = []
+	for i in 60:
+		goods.append([&"chips", &"rotwein", &"mais", &"wasserkasten"][i % 4])
+	PackNoises.collapse(self, Vector3(0, 0, -3), goods)
+	var most := 0
+	var banged := false
+	for i in 120:
+		await physics_frames(1)
+		most = maxi(most, Noises._playing.size())
+		banged = banged or Noises._playing.any(func(player: Variant) -> bool: return is_instance_valid(player) and player.stream == Noises.stream(&"collapse"))
+	check(banged and most > 6 and most <= Noises.VOICES, "%d Stimmen" % most)
+	check(find_children("*", "Node", true, false).filter(func(node: Node) -> bool: return node is PackNoises.Crash).is_empty(), "Einsturz räumt sich nicht weg")
+
+
+func test_sliding_and_wobbling_may_be_called_every_frame() -> void:
+	var camera := Camera3D.new()
+	add_child(camera)
+	camera.make_current()
+	Noises._playing.clear()
+	await physics_frames(200)
+	for i in 60:
+		PackNoises.slide(self, &"chips", Vector3(0, 0, -2), 1.5)
+		PackNoises.wobble(self, Vector3(0, 0, -2), 0.9)
+		await physics_frames(1)
+	check(Noises._playing.size() in range(3, 7), "%d Geräusche in einer Sekunde" % Noises._playing.size())
