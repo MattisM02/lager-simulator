@@ -3,8 +3,9 @@ extends Node3D
 ## Gelände um die Halle: Ringstraße, Landstraße, Parkplatz und Bäume.
 ## Hält Abstand zur größten Ausbaustufe und muss deshalb nur einmal gebaut werden.
 
-## Ringstraße: Mitte links/rechts und im Süden.
+## Ringstraße: Mitte links, rechts (dahinter liegen Eingang und Bürohaus) und im Süden.
 const RING_X := 33.0
+const RING_EAST := 49.0
 const RING_SOUTH := 63.0
 const ROAD_WIDTH := 7.0
 const PUBLIC_ROAD := 92.0
@@ -14,11 +15,11 @@ const BRAKE_RED := Color(0.85, 0.012, 0.006)
 const PARKING := Rect2(-66.0, -4.0, 29.6, 34.0)
 const TREES := 260
 ## Abstellplatz für Auflieger im Osten.
-const TRAILER_LOT := Rect2(36.4, -4.0, 25.2, 46.0)
+const TRAILER_LOT := Rect2(52.4, -4.0, 25.2, 46.0)
 const TRAILER := Vector3(2.5, 2.75, 13.4)
 ## Äcker: Fläche, Farbe.
 const FIELDS := [
-	[Rect2(46, 50, 150, 36), Color(0.25, 0.33, 0.14)],
+	[Rect2(62, 50, 134, 36), Color(0.25, 0.33, 0.14)],
 	[Rect2(-190, -70, 108, 62), Color(0.5, 0.42, 0.23)],
 	[Rect2(-190, 0, 108, 82), Color(0.36, 0.29, 0.21), "concrete"],
 ]
@@ -36,6 +37,11 @@ const TREE_FIELD := 50.0
 
 ## Weiche Schatten direkt unter Bäumen und Autos, alle in einem Modell.
 var _shade := Geo.new()
+
+
+## Mitte der Ringstraße auf einer Seite der Halle: -1 = Westen, 1 = Osten.
+static func ring_x(side: float) -> float:
+	return RING_EAST if side > 0.0 else -RING_X
 
 
 func _ready() -> void:
@@ -72,11 +78,11 @@ func _build_roads() -> void:
 	var line := Geo.material(Color(0.8, 0.8, 0.77), 0.8)
 	var geo := Geo.new()
 	var north := Hall.NORTH - 0.3
-	var inner := RING_X - ROAD_WIDTH / 2
-	var outer := RING_X + ROAD_WIDTH / 2
 	var end := RING_SOUTH + ROAD_WIDTH / 2
 	for side: float in [-1.0, 1.0]:
-		geo.box(asphalt, Vector3(ROAD_WIDTH, 0.02, end - north), Vector3(side * RING_X, -0.014, (end + north) / 2))
+		var inner := absf(ring_x(side)) - ROAD_WIDTH / 2
+		var outer := inner + ROAD_WIDTH
+		geo.box(asphalt, Vector3(ROAD_WIDTH, 0.02, end - north), Vector3(ring_x(side), -0.014, (end + north) / 2))
 		geo.box(concrete, Vector3(0.2, 0.14, end - ROAD_WIDTH - north), Vector3(side * inner, 0.04, (end - ROAD_WIDTH + north) / 2))
 		if side > 0:
 			# Lücke für den Abstellplatz
@@ -88,10 +94,14 @@ func _build_roads() -> void:
 			geo.box(concrete, Vector3(0.2, 0.14, end - PARKING.end.y), Vector3(-outer, 0.04, (end + PARKING.end.y) / 2))
 		geo.box(concrete, Vector3(outer - 4.0, 0.14, 0.2), Vector3(side * (outer + 4.0) / 2, 0.04, end))
 		for i in 13:
-			geo.box(line, Vector3(0.12, 0.004, 2.6), Vector3(side * RING_X, 0.0, north + 4.0 + i * 6.0))
-	geo.box(asphalt, Vector3(inner * 2, 0.02, ROAD_WIDTH), Vector3(0, -0.014, RING_SOUTH))
-	geo.box(concrete, Vector3(inner * 2, 0.14, 0.2), Vector3(0, 0.04, RING_SOUTH - ROAD_WIDTH / 2))
-	for i in 9:
+			geo.box(line, Vector3(0.12, 0.004, 2.6), Vector3(ring_x(side), 0.0, north + 4.0 + i * 6.0))
+	var across := RING_EAST + RING_X - ROAD_WIDTH
+	geo.box(asphalt, Vector3(across, 0.02, ROAD_WIDTH), Vector3((RING_EAST - RING_X) / 2, -0.014, RING_SOUTH))
+	# Innerer Bordstein mit Lücke für die Zufahrt zum Eingang
+	var from := ROAD_WIDTH / 2 - RING_X
+	for part: Vector2 in [Vector2(from, Entrance.LANE.x), Vector2(Entrance.LANE.y, from + across)]:
+		geo.box(concrete, Vector3(part.y - part.x, 0.14, 0.2), Vector3((part.x + part.y) / 2, 0.04, RING_SOUTH - ROAD_WIDTH / 2))
+	for i in 11:
 		geo.box(line, Vector3(2.6, 0.004, 0.12), Vector3(-24.0 + i * 6.0, 0.0, RING_SOUTH))
 	# Zufahrt und Landstraße
 	geo.box(asphalt, Vector3(8.0, 0.02, PUBLIC_ROAD - 4.0 - end), Vector3(0, -0.014, (PUBLIC_ROAD - 4.0 + end) / 2))
@@ -329,7 +339,7 @@ func _build_street_lamps() -> void:
 	for side: float in [-1.0, 1.0]:
 		var geo := Geo.new()
 		for z: float in [-10.0, 12.0, 34.0, 56.0]:
-			var at := Vector3(side * (RING_X - ROAD_WIDTH / 2 - 0.8), 0, z)
+			var at := Vector3(ring_x(side) - side * (ROAD_WIDTH / 2 + 0.8), 0, z)
 			var head := at + Vector3(side * 1.7, TALL + 0.25, 0)
 			geo.cylinder(foot, 0.2, 0.24, at + Vector3.UP * 0.1)
 			geo.cylinder(steel, 0.085, TALL, at + Vector3.UP * TALL / 2, Vector3.ZERO, 0.05)
@@ -354,7 +364,7 @@ func _build_street_lamps() -> void:
 ## Flutlichtmasten an Hof, Parkplatz und Aufliegerplatz: [Fuß, worauf sie zielen].
 const MASTS := [
 	[Vector3(-20, 0, Hall.NORTH - 40.4), Vector3(-9, 0, Hall.NORTH - 20)], [Vector3(20, 0, Hall.NORTH - 40.4), Vector3(9, 0, Hall.NORTH - 20)],
-	[Vector3(-51, 0, -5.5), Vector3(-51, 0, 12)], [Vector3(49, 0, -5.5), Vector3(48, 0, 13)],
+	[Vector3(-51, 0, -5.5), Vector3(-51, 0, 12)], [Vector3(65, 0, -5.5), Vector3(64, 0, 13)],
 ]
 
 
@@ -363,7 +373,7 @@ const ROAD_LAMPS := [
 	[Vector2(-100, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-70, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-40, PUBLIC_ROAD - 5.6), 180.0],
 	[Vector2(-11, PUBLIC_ROAD - 5.6), 180.0], [Vector2(20, PUBLIC_ROAD - 5.6), 180.0], [Vector2(50, PUBLIC_ROAD - 5.6), 180.0],
 	[Vector2(80, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-5.6, 76), -90.0],
-	[Vector2(-59, 30.9), 0.0], [Vector2(-44, 30.9), 0.0], [Vector2(49, 42.9), 0.0],
+	[Vector2(-59, 30.9), 0.0], [Vector2(-44, 30.9), 0.0], [Vector2(65, 42.9), 0.0],
 ]
 
 
@@ -689,7 +699,7 @@ static func wheel_pair(geo: Geo, radius: float, out: float, width: float, at := 
 
 ## Frei von Straßen, Parkplatz, Hof und Nachbarhallen?
 static func _is_free(at: Vector2) -> bool:
-	if Rect2(-42, -64, 84, 136).has_point(at) or PARKING.grow(4.0).has_point(at) or TRAILER_LOT.grow(4.0).has_point(at) or Wing.PLOT.grow(4.0).has_point(at):
+	if Rect2(-42, -64, 100, 136).has_point(at) or PARKING.grow(4.0).has_point(at) or TRAILER_LOT.grow(4.0).has_point(at) or Wing.PLOT.grow(4.0).has_point(at):
 		return false
 	if FIELDS.any(func(field: Array) -> bool: return field[0].grow(3.0).has_point(at)):
 		return false

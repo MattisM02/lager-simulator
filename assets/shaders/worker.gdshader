@@ -25,6 +25,10 @@ uniform int rank = 0;
 uniform float raise = 0.0;
 // Aus den eigenen Augen über dem Lenker: Rumpf und Hals fehlen, Arme und Beine bleiben.
 uniform bool hollow = false;
+// Der Helm hängt noch im Spind.
+uniform bool stowed = false;
+// Eigene Jacke statt Weste: ohne Reflexstreifen.
+uniform bool plain = false;
 varying vec3 rest;
 
 void vertex() {
@@ -41,6 +45,9 @@ float band(float away, float half_width) {
 }
 
 void fragment() {
+	if (stowed) {
+		discard;
+	}
 	// Der Schatten bleibt ganz.
 	if (hollow && !IN_SHADOW_PASS && rest.z > 0.92 && abs(rest.x) < 0.19) {
 		discard;
@@ -58,6 +65,9 @@ void fragment() {
 	color *= mix(vec3(1.0), skin, warm);
 	color = mix(color, vest.rgb * color.r * 1.15, orange * vest.a);
 	color = mix(color, cloth.rgb * color.b * 2.6, blue * cloth.a);
+	if (plain && rest.z > 0.86 && rest.z < 1.42 && abs(rest.x) < 0.22) {
+		color = mix(color, vest.rgb * 0.62, (1.0 - blue) * (1.0 - orange) * smoothstep(0.1, 0.25, high));
+	}
 	ROUGHNESS = rough;
 	if (shoes.a > 0.0) {
 		float shoe = 1.0 - smoothstep(0.1, 0.108, rest.z);

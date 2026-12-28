@@ -4,6 +4,8 @@ extends Node3D
 ## Jede Erweiterung lässt weniger davon übrig.
 
 const HALF := 27.4
+## Im Osten endet der Sand an der Zufahrt zum Eingang.
+const RIGHT := 25.3
 const END := 57.0
 const STEP := 0.8
 ## Erdhügel: x, z, Halbmesser, Höhe.
@@ -37,7 +39,7 @@ func _ready() -> void:
 	var rust := Geo.material(Color(0.32, 0.15, 0.08), 0.8, 0.3)
 	for i in 9:
 		geo.rod(rust, 0.05, Vector3(-9.5 + (i % 5) * 0.14, 0.15 + (i / 5) * 0.12, 47.0), Vector3(-9.5 + (i % 5) * 0.14, 0.15 + (i / 5) * 0.12, 51.0), 6)
-	var cabin := Vector3(25.8, 0, 54.0)
+	var cabin := Vector3(22.4, 0, 54.4)
 	geo.box(Geo.paint(Color(0.85, 0.86, 0.84)), Vector3(2.5, 2.6, 5.4), cabin + Vector3(0, 1.35, 0), Vector3.ZERO, 0.04)
 	geo.box(Geo.paint(Color(0.1, 0.25, 0.5)), Vector3(2.54, 0.3, 5.44), cabin + Vector3(0, 2.45, 0))
 	geo.box(Geo.material(Color(0.05, 0.07, 0.09), 0.1), Vector3(0.04, 0.9, 1.4), cabin + Vector3(-1.26, 1.5, 1.2))
@@ -53,11 +55,11 @@ func _build_ground() -> void:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var from := _south + 0.4
-	var columns := int(HALF * 2 / STEP)
+	var columns := ceili((HALF + RIGHT) / STEP)
 	var rows := ceili((END - from) / STEP)
 	for row in rows + 1:
 		for column in columns + 1:
-			var at := Vector2(-HALF + column * STEP, minf(from + row * STEP, END))
+			var at := Vector2(minf(-HALF + column * STEP, RIGHT), minf(from + row * STEP, END))
 			tool.set_color(_color(at))
 			tool.set_uv(at * 0.2)
 			tool.add_vertex(Vector3(at.x, height(at), at.y))
@@ -77,7 +79,7 @@ func _build_ground() -> void:
 
 
 func height(at: Vector2) -> float:
-	var edge := minf(minf(at.x + HALF, HALF - at.x), END - at.y) + _noise.get_noise_2dv(at * 3.0) * 2.5
+	var edge := minf(minf(at.x + HALF, RIGHT - at.x), END - at.y) + _noise.get_noise_2dv(at * 3.0) * 2.5
 	var result := lerpf(0.01, 0.035, smoothstep(0.2, 1.6, edge)) + 0.018 * _noise.get_noise_2dv(at * 2.0)
 	for mound in MOUNDS:
 		if _has_mound(mound):

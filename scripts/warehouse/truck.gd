@@ -335,7 +335,7 @@ func _leave() -> void:
 	state = State.LEAVING
 	# Auf der Seite des Tors vom Hof, rechts auf der Ringstraße nach Süden, dann hinaus.
 	var side := signf(_gate)
-	var lane := side * Grounds.RING_X - 1.75
+	var lane := Grounds.ring_x(side) - 1.75
 	_draw_way([Vector2(_gate, DOCK + 4.0), Vector2(_gate, DOCK - 28.0), Vector2(lane, DOCK - 28.0),
 			Vector2(lane, Grounds.RING_SOUTH - 1.75 * side), Vector2(-1.75, Grounds.RING_SOUTH - 1.75 * side),
 			Vector2(-1.75, _road_lane()), Vector2(side * -FAR, _road_lane())])
@@ -351,7 +351,7 @@ func _arrive() -> void:
 			for pallet in _freight:
 				pallet.queue_free()
 			_freight.clear()
-			var lane := side * Grounds.RING_X + 1.75
+			var lane := Grounds.ring_x(side) + 1.75
 			_draw_way([Vector2(side * FAR, _road_lane()), Vector2(1.75, _road_lane()),
 					Vector2(1.75, Grounds.RING_SOUTH + 1.75 * side), Vector2(lane, Grounds.RING_SOUTH + 1.75 * side),
 					Vector2(lane, DOCK - 28.0), Vector2(_gate - side * 50.0, DOCK - 28.0)])
