@@ -190,7 +190,7 @@ func _physics_process(delta: float) -> void:
 		_stride += Vector2(velocity.x, velocity.z).length() * delta
 		if _stride > STRIDE * (1.25 if sprinting else 1.0):
 			_stride = 0.0
-			Noises.play(self, &"step" if Noises.indoors(global_position) else &"step_out", global_position,
+			Noises.play(self, Noises.step_at(global_position), global_position,
 					(3.0 if sprinting else 0.0) + carried.size() * 0.5, 0.93 if carried else 1.0)
 
 	if walk.length() > 0.3 and not rig.is_first_person():

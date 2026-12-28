@@ -1,20 +1,25 @@
 class_name VehicleSounds
 extends Node3D
-## Was man von einem Fahrzeug hört: Motor, Rollen, Bodenfugen, Bremse, Hydraulik und Hupe.
+## Was man von einem Fahrzeug hört: Motor, Rollen, Bodenfugen, Bremse, Hydraulik, Ladung, Warner und Hupe.
 ## Alles folgt Tempo, Last und Untergrund.
 
 ## Die Bodenplatten der Halle sind 6 m groß, wie im Shader des Bodens.
 const PLATE := 6.0
+## So weit dreht sich das Personal nach der Hupe um.
+const HORN_REACH := 12.0
 
 var motor: AudioStreamPlayer3D
 var freewheel: AudioStreamPlayer3D
 var squeal: AudioStreamPlayer3D
 var pump: AudioStreamPlayer3D
 var sink: AudioStreamPlayer3D
+var rattle: AudioStreamPlayer3D
+var beeper: AudioStreamPlayer3D
 
 var _vehicle: Vehicle
 var _roll: AudioStreamPlayer3D
 var _roll_out: AudioStreamPlayer3D
+var _roll_wet: AudioStreamPlayer3D
 var _squeal_level := 0.0
 var _effort := 0.0
 ## 0 = Hallenboden, 1 = Asphalt
@@ -37,6 +42,7 @@ func _ready() -> void:
 	squeal = Noises.loop(self, &"squeal")
 	_roll = Noises.loop(self, &"roll")
 	_roll_out = Noises.loop(self, &"roll_out")
+	_roll_wet = Noises.loop(self, &"roll_wet")
 	if _vehicle.has_motor:
 		motor = Noises.loop(self, &"motor")
 	else:
@@ -44,6 +50,11 @@ func _ready() -> void:
 	if _vehicle.has_fork:
 		pump = Noises.loop(self, &"fork")
 		sink = Noises.loop(self, &"sink")
+		rattle = Noises.loop(self, &"rattle")
+	# Nur der Stapler warnt beim Zurücksetzen, heller und leiser als ein Lkw.
+	if _vehicle.fork_max > 1.0:
+		beeper = Noises.loop(self, &"beep", 35.0)
+		beeper.pitch_scale = 1.22
 
 
 func _physics_process(delta: float) -> void:
@@ -79,6 +90,7 @@ func _process(delta: float) -> void:
 	_roll_out.pitch_scale = pitch
 	Noises.set_level(_roll, loud * sqrt(1.0 - _rough))
 	Noises.set_level(_roll_out, loud * sqrt(_rough))
+	Noises.set_level(_roll_wet, minf(pow(pace, 1.4), 1.0) * _rough * Noises.wet)
 	if motor:
 		# Der Ton folgt der Drehzahl, die Lautstärke vor allem der Kraft.
 		motor.pitch_scale = _vehicle.hum_pitch * lerpf(0.35, 0.85, pace)
@@ -97,11 +109,29 @@ func _process(delta: float) -> void:
 		Noises.set_level(pump, _lifting)
 		sink.pitch_scale = 0.9 + 0.2 * weight
 		Noises.set_level(sink, _sinking)
+		# Kisten klappern mit dem Tempo, auf Asphalt mehr. Eine volle Palette sitzt fester als eine halbe.
+		var loose := sqrt(weight) * lerpf(1.0, 0.7, weight)
+		rattle.pitch_scale = lerpf(0.85, 1.1, minf(pace, 1.0))
+		Noises.set_level(rattle, minf(pow(pace, 1.5), 1.0) * loose * lerpf(0.45, 1.0, _rough))
+	if beeper:
+		Noises.set_level(beeper, 0.4 if _vehicle.speed < -0.15 else 0.0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("horn") and _vehicle.has_motor and _vehicle.driver and _vehicle.driver.has_control():
+	if _asks_for_horn(event) and _vehicle.has_motor and _vehicle.driver and _vehicle.driver.has_control():
+		if _vehicle.driver.crew:
+			for member in _vehicle.driver.crew.members():
+				if member.global_position.distance_to(global_position) < HORN_REACH:
+					member.hear_horn(global_position)
 		Noises.play(self, &"honk", global_position + Vector3.UP, 0.0, lerpf(1.0, _vehicle.hum_pitch, 0.4))
+
+
+## Auf dem Gamepad ist jede Taste belegt; Gabel hoch und runter zugleich ergibt sonst nichts, also hupt das.
+static func _asks_for_horn(event: InputEvent) -> bool:
+	if event is InputEventJoypadButton:
+		return (event.is_action_pressed("fork_up") or event.is_action_pressed("fork_down")) \
+				and Input.is_action_pressed("fork_up") and Input.is_action_pressed("fork_down")
+	return event.is_action_pressed("horn")
 
 
 ## 0 = leer, 1 = volle Palette
@@ -141,3 +171,5 @@ func _cross_joints(speed: float) -> void:
 		Noises.play(self, &"joint", at, lerpf(-9.0, 0.0, pace) + 2.0 * _weight() + soft, lerpf(0.9, 1.08, pace))
 		if i == 0 and _vehicle.has_fork and _vehicle.load_pallet == null:
 			Noises.play(self, &"clank", _vehicle.load_point(), lerpf(-20.0, -8.0, pace), 1.4)
+		elif i == 0 and _weight() > 0.0:
+			Noises.play(self, &"rattle_hit", _vehicle.load_point(), lerpf(-14.0, 0.0, pace) + 4.0 * (_weight() - 1.0))

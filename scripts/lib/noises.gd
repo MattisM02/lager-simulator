@@ -27,12 +27,29 @@ const SHOTS := {
 	&"shutter": {"volume": 3.0, "reach": 45.0, "pitch": 0.5, "sway": 1.0},
 	&"far": {"volume": -1.0, "reach": 70.0, "pitch": 1.5, "sway": 3.0},
 	&"far_beep": {"volume": -16.0, "reach": 70.0, "pitch": 0.6, "sway": 2.0},
+	&"rattle_hit": {"volume": -4.0, "reach": 26.0, "pitch": 1.2, "sway": 2.0},
+	&"step_wet": {"volume": -13.0, "reach": 14.0, "pitch": 1.0, "sway": 2.0},
+	&"bird": {"volume": -10.0, "reach": 60.0, "pitch": 1.5, "sway": 4.0},
+	&"gull": {"volume": -5.0, "reach": 90.0, "pitch": 1.0, "sway": 4.0},
 	# Fürs Packen vorgesehen
 	&"carton": {"volume": -3.0, "reach": 25.0, "pitch": 1.2, "sway": 1.5},
 	&"glass": {"volume": -5.0, "reach": 28.0, "pitch": 0.8, "sway": 1.5},
 	&"film": {"volume": -9.0, "reach": 18.0, "pitch": 1.0, "sway": 1.5},
 	&"creak": {"volume": -5.0, "reach": 25.0, "pitch": 1.0, "sway": 1.5},
 	&"collapse": {"volume": 5.0, "reach": 60.0, "pitch": 0.6, "sway": 0.5},
+	# Fürs Ankommen und den Arbeitstag vorgesehen
+	&"door_open": {"volume": -8.0, "reach": 20.0, "pitch": 0.4, "sway": 1.0},
+	&"door_close": {"volume": -3.0, "reach": 30.0, "pitch": 0.4, "sway": 1.0},
+	&"glass_door": {"volume": -5.0, "reach": 25.0, "pitch": 0.4, "sway": 1.0},
+	&"locker_open": {"volume": -7.0, "reach": 22.0, "pitch": 0.5, "sway": 1.0},
+	&"locker_close": {"volume": -4.0, "reach": 28.0, "pitch": 0.5, "sway": 1.0},
+	&"clothes": {"volume": -12.0, "reach": 12.0, "pitch": 0.6, "sway": 1.0},
+	&"punch_clock": {"volume": -6.0, "reach": 18.0, "pitch": 0.2, "sway": 0.5},
+	&"coffee": {"volume": -12.0, "reach": 15.0, "pitch": 0.2, "sway": 0.5},
+	&"car_door": {"volume": -2.0, "reach": 45.0, "pitch": 0.5, "sway": 1.0},
+	&"car_start": {"volume": -9.0, "reach": 50.0, "pitch": 0.2, "sway": 0.5},
+	&"keys": {"volume": -14.0, "reach": 10.0, "pitch": 0.8, "sway": 1.5},
+	&"stair": {"volume": -9.0, "reach": 25.0, "pitch": 0.9, "sway": 2.0},
 }
 ## Dauergeräusche. volume gilt bei voller Stärke, siehe set_level.
 const LOOPS := {
@@ -54,6 +71,12 @@ const LOOPS := {
 	&"horn": {"volume": 3.0, "reach": 380.0},
 	&"rain": {"volume": -10.0},
 	&"rain_roof": {"volume": -14.0},
+	&"wind": {"volume": -20.0},
+	&"crickets": {"volume": -26.0},
+	&"canteen": {"volume": -14.0, "reach": 20.0},
+	&"office": {"volume": -22.0, "reach": 20.0},
+	&"rattle": {"volume": -9.0, "reach": 26.0},
+	&"roll_wet": {"volume": -17.0, "reach": 34.0},
 	&"hall": {"volume": -26.0},
 }
 ## Klingt aus, statt von vorn zu beginnen.
@@ -63,6 +86,8 @@ const VOICES := 20
 
 ## Grundflächen unter Dach, von HallSounds gemeldet. Drinnen hallt es und der Boden ist glatt.
 static var rooms: Array[Rect2] = []
+## Nässe unter freiem Himmel von 0 bis 1, von HallSounds gemeldet.
+static var wet := 0.0
 static var _streams := {}
 static var _playing: Array[AudioStreamPlayer3D] = []
 
@@ -119,6 +144,11 @@ static func indoors(at: Vector3) -> bool:
 		if room.has_point(Vector2(at.x, at.z)):
 			return true
 	return false
+
+
+## Der passende Schritt für einen Ort: Halle, Hof oder nasser Hof.
+static func step_at(at: Vector3) -> StringName:
+	return &"step" if indoors(at) else &"step_wet" if wet > 0.35 else &"step_out"
 
 
 ## In der Halle kommt der Hall dazu, draußen klingt es trocken.

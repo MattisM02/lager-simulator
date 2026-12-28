@@ -2163,13 +2163,79 @@ func test_hud_card_counts_own_crates() -> void:
 
 
 func test_hud_sounds_are_clean() -> void:
-	for id: StringName in Sounds.VOICES:
-		var data := Sounds.stream(id).data
-		var peak := 0
-		for i in range(0, data.size(), 2):
-			peak = maxi(peak, absi(data.decode_s16(i)))
-		check(peak > 6000 and peak < 31000, "%s: Spitze %d" % [id, peak])
-		check(absi(data.decode_s16(data.size() - 2)) < 60, "%s endet mit einem Knacks" % id)
+	for id: StringName in Sounds.VOLUMES:
+		var sound := Sounds.stream(id)
+		var data := _heard(sound, sound.get_length())
+		var peak := _peak(data)
+		check(peak > 0.18 and peak < 0.95, "%s: Spitze %.2f" % [id, peak])
+		check(_peak(data.slice(-2)) < 0.002, "%s endet mit einem Knacks" % id)
+
+
+func test_vehicle_load_rattles_and_only_the_forklift_beeps() -> void:
+	await _start()
+	var jack := _vehicle("BT")
+	var lift := _vehicle("Gabelstapler")
+	check(jack.sounds.beeper == null, "Der BT piept beim Zurücksetzen")
+	_put(lift, Vector3(0, 0, 0), 0.0)
+	lift.speed = -1.0
+	lift.sounds._process(0.1)
+	check(lift.sounds.beeper.playing, "Der Stapler setzt stumm zurück")
+	lift.speed = 1.0
+	lift.sounds._process(0.1)
+	check(not lift.sounds.beeper.playing, "Der Stapler piept vorwärts")
+	_put(jack, Vector3(4, 0, 0), 0.0)
+	jack.speed = 2.0
+	jack.sounds._process(0.1)
+	check(not jack.sounds.rattle.playing, "Leere Gabel klappert wie eine Ladung")
+	var pallet := Pallet.create()
+	for i in 10:
+		pallet.crates.append(&"aepfel")
+	jack.grab(pallet)
+	jack.speed = 1.0
+	jack.sounds._process(0.1)
+	var slow := jack.sounds.rattle.volume_db
+	check(jack.sounds.rattle.playing, "Ladung klappert nicht")
+	jack.speed = 2.5
+	jack.sounds._process(0.1)
+	check(jack.sounds.rattle.volume_db > slow + 3.0, "Schnelle Fahrt klappert nicht lauter")
+
+
+func test_vehicle_horn_on_the_pad_and_heads_turn() -> void:
+	await _start()
+	var lift := _vehicle("Gabelstapler")
+	_player.enter(lift)
+	await physics_frames(2)
+	for action: StringName in [&"fork_up", &"fork_down"]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = Pad.BUTTONS[action]
+		event.pressed = true
+		Noises._playing.clear()
+		Input.parse_input_event(event)
+		await _frames(2)
+		var honks := Noises._playing.any(func(player: AudioStreamPlayer3D) -> bool: return player.stream == Noises.stream(&"honk"))
+		check(honks == (action == &"fork_down"), "Hupe bei %s: %s" % [action, honks])
+	for action: StringName in [&"fork_up", &"fork_down"]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = Pad.BUTTONS[action]
+		Input.parse_input_event(event)
+	await _frames(2)
+	var member := CrewMember.new()
+	_game.add_child(member)
+	member.hear_horn(member.position + Vector3(0, 0, 6))
+	member.work(0.1, 1.0)
+	check(is_equal_approx(absf(member.heading()), PI), "Schaut nicht zur Hupe: %.2f" % member.heading())
+
+
+func test_whole_yard_is_wet_after_rain() -> void:
+	await _start()
+	var yard := Vector3(0, 0, Hall.NORTH - 12.0)
+	_game.weather.wet = 0.0
+	await _frames(2)
+	check(Noises.step_at(yard) == &"step_out" and Noises.step_at(Vector3.ZERO) == &"step", "Trockene Schritte falsch")
+	Noises.wet = 1.0
+	check(Noises.step_at(yard) == &"step_wet" and Noises.step_at(Vector3.ZERO) == &"step", "Nasse Schritte falsch")
+	var sounds: HallSounds = _game.get_node("HallSounds")
+	check(sounds._wind.playing and not sounds._crickets.playing, "Abends weht kein Wind oder es zirpt schon")
 
 
 func test_wrong_pallet_is_not_paid() -> void:
@@ -4764,9 +4830,9 @@ func test_hud_key_help_folds_once_learned() -> void:
 	# Für Neue nur das Nötigste, ausgeklappt jede Taste, die in dieser Lage etwas tut.
 	var always := ["WASD", "E", "V", "Tab", "U", "B", "H", "Mausrad", "F3", "M", "F11", "F12", "Esc", "F1"]
 	for expected: Array in [[null, ["WASD", "F1"], ["Umschalt"]],
-			[_vehicle("BT"), ["WASD", "E", "F1"], ["Leertaste", "R", "F"]],
+			[_vehicle("BT"), ["WASD", "E", "F1"], ["Leertaste", "G", "R", "F"]],
 			[_vehicle("Fahrrad"), ["WASD", "E", "F1"], ["Leertaste"]],
-			[_vehicle("Gabelstapler"), ["WASD", "R", "F", "E", "F1"], ["Leertaste", "R", "F", "1", "2", "3"]]]:
+			[_vehicle("Gabelstapler"), ["WASD", "R", "F", "E", "F1"], ["Leertaste", "G", "R", "F", "1", "2", "3"]]]:
 		hud._help_full = false
 		check(caps.call(expected[0]) == expected[1], "%s, kurz: %s" % [expected[0], caps.call(expected[0])])
 		hud._help_full = true

@@ -61,7 +61,7 @@ Rundherum:
 | R / F | Gabel heben (aufnehmen) / senken (absetzen) |
 | 1 2 3 | Stapler: Gabel auf Regalebene |
 | Leertaste | springen, im Fahrzeug bremsen |
-| G | Hupe von BT und Stapler |
+| G | Hupe von BT und Stapler (Gamepad: LB und RB zusammen) |
 | U | Laden mit Ausbauten, Meilensteinen und Umzug |
 | Strg+Z | in der Planung: letzten Kauf oder Abriss zurücknehmen |
 | F1 | Alle Tasten zeigen oder einklappen, dazu die Hinweise in ganzen Sätzen; sonst stehen nur die da, die man gerade braucht |

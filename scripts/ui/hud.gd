@@ -495,6 +495,8 @@ func _help_lines(vehicle: Vehicle) -> Array:
 		lines = [["WASD", "Fahren"]]
 		if _help_full:
 			lines.append(["Leertaste", "Bremse"])
+			if vehicle.has_motor:
+				lines.append(["LB  RB", "Zusammen: Hupe"] if Pad.active else ["G", "Hupe"])
 		if Pad.active and _help_full:
 			lines.append(["LT  RT", "Zurück / Gas"])
 		# Am BT nennt der Hinweis unten R und F, sobald sie etwas tun. Der Stapler braucht sie ständig.
