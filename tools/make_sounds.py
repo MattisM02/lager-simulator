@@ -150,7 +150,12 @@ def rms(x):
 HIGHER = {"gull": 5, "ui_rush": 5}
 
 
+# Lange Einzelgeräusche als OGG, sonst werden die Dateien zu groß.
+LONG = {"far", "far_beep", "coffee", "bird", "gull", "car_start", "clothes"}
+
+
 def save(name, x, loop):
+    ogg = loop or name.rsplit("_", 1)[0] in LONG
     # Stille davor und dahinter, sonst läuft der Filter am Ende in den Anfang.
     x = band(x, 25.0) if loop else band(np.pad(x, SR // 4), 25.0)[SR // 4:-SR // 4]
     heard = ear(x)
@@ -166,8 +171,8 @@ def save(name, x, loop):
     loudest = 20 * np.log10(np.abs(x).max())
     x[over] = np.sign(x[over]) * (knee + (top - knee) * np.tanh((np.abs(x[over]) - knee) / (top - knee)))
     data = (np.clip(x, -1, 1) * 32767).astype("<i2").tobytes()
-    path = os.path.join(OUT, name + (".ogg" if loop else ".wav"))
-    how = ["-c:a", "libvorbis", "-q:a", "5"] if loop else ["-c:a", "pcm_s16le"]
+    path = os.path.join(OUT, name + (".ogg" if ogg else ".wav"))
+    how = ["-c:a", "libvorbis", "-q:a", "5"] if ogg else ["-c:a", "pcm_s16le"]
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact",
                     "-flags:a", "+bitexact", *how, path], input=data, check=True)
     print(f"{name:14} {len(x) / SR:6.2f} s  Spitze {20 * np.log10(np.abs(x).max()):5.1f} dB, vor dem Begrenzen {loudest:5.1f} dB")

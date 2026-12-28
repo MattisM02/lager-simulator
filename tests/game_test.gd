@@ -1972,18 +1972,28 @@ func _step(data: PackedVector2Array, from: int, to: int) -> float:
 	return step
 
 
-func test_whole_hall_echoes_and_the_yard_does_not() -> void:
+func test_whole_only_loud_and_far_noises_echo() -> void:
 	await _start()
-	var jack := _vehicle("BT")
-	for spot: Array in [[Vector3(0, 0, 0), &"Halle"], [Vector3(0, 0, Hall.NORTH - 12.0), &"Welt"]]:
-		_put(jack, spot[0], 0.0)
-		_player.global_position = spot[0] + Vector3(2, 0, 0)
-		await physics_frames(3)
-		Noises.set_level(jack.sounds.motor, 0.5)
-		check(jack.sounds.motor.bus == spot[1], "Motor klingt bei %s über %s" % [spot[0], jack.sounds.motor.bus])
+	_player.global_position = Vector3(0, 0, Hall.NORTH + 2.0)
+	await physics_frames(3)
+	var eye := _player.rig.camera.global_position
+	var near := Vector3(0, 0, Hall.NORTH + 5.0)
+	var far := Vector3(0, 0, _game.hall.south - 1.0)
+	check(far.distance_to(eye) > 25.0, "Halle zu kurz für die Probe: %.1f m" % far.distance_to(eye))
+	for probe: Array in [[&"pallet_down", near, false], [&"pallet_down", far, true], [&"collapse", far, true], [&"crate", near, false], [&"step", near, false]]:
 		Noises._playing.clear()
-		Noises.play(_game, &"crate", spot[0])
-		check(Noises._playing[0].bus == spot[1], "Kiste klingt bei %s über %s" % [spot[0], Noises._playing[0].bus])
+		Noises.play(_game, probe[0], probe[1])
+		var echoes := Noises._playing.any(func(player: AudioStreamPlayer3D) -> bool: return player.bus == &"Halle")
+		check(not Noises._playing.is_empty() and echoes == probe[2], "%s bei %s: Hall %s" % [probe[0], probe[1], echoes])
+	var share := 0.0
+	for metres in range(0, 45, 5):
+		var next := Noises.echo_share(&"collapse", near, metres)
+		check(next >= share and next - share < 0.4, "Hall springt bei %d m: %.2f nach %.2f" % [metres, share, next])
+		share = next
+	check(Noises.echo_share(&"collapse", Vector3(0, 0, Hall.NORTH - 12.0), 40.0) == 0.0, "Auf dem Hof hallt es")
+	for id: StringName in [&"crate", &"crate_put", &"step", &"brake", &"film", &"joint", &"pallet_up", &"rattle_hit"]:
+		check(Noises.echo_share(id, near, 40.0) == 0.0, "%s hallt" % id)
+	check(_vehicle("BT").sounds.motor.bus == &"Welt", "Der Motor hallt")
 
 
 func test_vehicle_rolls_over_floor_joints_and_brakes_with_a_clack() -> void:

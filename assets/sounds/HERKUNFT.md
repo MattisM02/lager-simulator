@@ -27,15 +27,15 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 |---|---|---|
 | beep.ogg | 196567 | – |
 | belt.ogg | 232882 | – |
-| bird_1 … _6.wav | 394851, 427040 | – |
+| bird_1 … _6.ogg | 394851, 427040 | – |
 | brake_1 … _3.wav | 386402 | Synthese mit etwas Aufnahme |
 | canteen.ogg | 105053, 105059, 214850, 260122, 260123 | – |
 | car_door_1 … _3.wav | 157257, 387983, 404300 | – |
-| car_start_1 … _2.wav | 401558, 404299 | – |
+| car_start_1 … _2.ogg | 401558, 404299 | – |
 | carton_1 … _6.wav | 215472, 215473, 215476, 334214 | dazu ausschwingender Körper oder Körnung |
 | clank_1 … _3.wav | 340494, 386402 | dazu ausschwingender Körper oder Körnung |
-| clothes_1 … _3.wav | 388477 | Rascheln synthetisch |
-| coffee_1 … _2.wav | 153290, 432775 | Pumpe synthetisch |
+| clothes_1 … _3.ogg | 388477 | Rascheln synthetisch |
+| coffee_1 … _2.ogg | 153290, 432775 | Pumpe synthetisch |
 | collapse_1 … _2.wav | 159645, 215472, 215476, 253337, 386222, 386223, 386224, 386226, 401619, 426266 | dazu ausschwingender Körper oder Körnung |
 | crate_1 … _5.wav | 215476, 426266 | dazu ausschwingender Körper oder Körnung |
 | crate_put_1 … _6.wav | 215476, 426266 | dazu ausschwingender Körper oder Körnung |
@@ -46,14 +46,14 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | door_close_1 … _3.wav | 394946, 424160, 428347 | – |
 | door_open_1 … _3.wav | 394946, 428347 | dazu synthetisches Dichtungsgeräusch |
 | fan.ogg | 362431 | Aufnahme im Takt der Flügel moduliert |
-| far_1 … _6.wav | 153362, 215476, 386172, 386173, 386222, 386223, 386224, 386226, 414820, 415333 | dazu ausschwingender Körper oder Körnung |
-| far_beep_1 … _2.wav | 340707 | – |
+| far_1 … _6.ogg | 153362, 215476, 386172, 386173, 386222, 386223, 386224, 386226, 414820, 415333 | dazu ausschwingender Körper oder Körnung |
+| far_beep_1 … _2.ogg | 340707 | – |
 | film_1 … _4.wav | 431211, 431213 | – |
 | fork.ogg | 327900 | – |
 | freewheel.ogg | 433861 | – |
 | glass_1 … _5.wav | 215476, 253337, 377987 | – |
 | glass_door_1 … _3.wav | 330276, 340494, 360497 | dazu schwingende Scheibe |
-| gull_1 … _5.wav | 174905, 331685 | – |
+| gull_1 … _5.ogg | 174905, 331685 | – |
 | hall.ogg | 362431, 413566 | Aufnahmen, Netzbrummen synthetisch |
 | hiss_1 … _2.wav | 386402, 398077 | Synthese (Luftstoß) mit Aufnahme |
 | honk_1 … _2.wav | 164626 | Synthese (Zweiklang) mit etwas Aufnahme |

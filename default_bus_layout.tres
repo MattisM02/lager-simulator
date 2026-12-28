@@ -11,8 +11,8 @@ predelay_feedback = 0.2
 room_size = 0.8
 damping = 0.62
 hipass = 0.12
-dry = 1.0
-wet = 0.22
+dry = 0.0
+wet = 1.0
 
 [resource]
 bus/0/name = &"Master"

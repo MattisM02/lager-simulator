@@ -1,6 +1,6 @@
 class_name Noises
 extends RefCounted
-## Geräusche der Welt, aus Dateien in assets/sounds. Kurze gibt es in Varianten (crate_1.wav, crate_2.wav …),
+## Geräusche der Welt, aus Dateien in assets/sounds. Kurze gibt es in Varianten (crate_1.wav, crate_2.wav …; lange als .ogg),
 ## Schleifen als eine Datei (motor.ogg). Austauschen heißt: Datei ersetzen; eine Variante mehr: die nächste Nummer dazulegen.
 ## Alle Dateien sind gleich laut eingepegelt, das Verhältnis zueinander steht nur in den beiden Tabellen hier.
 ## Woher sie stammen: assets/sounds/HERKUNFT.md, gebaut mit tools/make_sounds.py.
@@ -8,23 +8,24 @@ extends RefCounted
 const FOLDER := "res://assets/sounds/"
 ## volume: Lautstärke in dB. reach: so viele Meter weit zu hören. pitch und sway: zufällige Spanne
 ## je Abspielen, in Halbtönen und dB. Kein Griff klingt genau wie der vorige.
+## echo: Hallanteil von 0 bis 1 aus der Ferne, siehe ECHO_FROM. Nur für Lautes; ohne Angabe bleibt es immer trocken.
 const SHOTS := {
 	&"crate": {"volume": -4.0, "reach": 25.0, "pitch": 1.0, "sway": 1.5},
 	&"crate_put": {"volume": -2.0, "reach": 28.0, "pitch": 0.9, "sway": 1.5},
 	&"crate_wood": {"volume": -1.0, "reach": 28.0, "pitch": 0.9, "sway": 1.5},
 	&"wood": {"volume": 0.0, "reach": 35.0, "pitch": 0.8, "sway": 1.0},
 	&"pallet_up": {"volume": -4.0, "reach": 30.0, "pitch": 0.8, "sway": 1.0},
-	&"pallet_down": {"volume": 2.0, "reach": 40.0, "pitch": 0.7, "sway": 1.0},
-	&"pallet_rack": {"volume": 1.0, "reach": 40.0, "pitch": 0.6, "sway": 1.0},
+	&"pallet_down": {"volume": 2.0, "reach": 40.0, "pitch": 0.7, "sway": 1.0, "echo": 0.8},
+	&"pallet_rack": {"volume": 1.0, "reach": 40.0, "pitch": 0.6, "sway": 1.0, "echo": 0.7},
 	&"step": {"volume": -15.0, "reach": 14.0, "pitch": 1.0, "sway": 2.0},
 	&"step_out": {"volume": -14.0, "reach": 14.0, "pitch": 1.0, "sway": 2.0},
 	&"joint": {"volume": -9.0, "reach": 22.0, "pitch": 1.2, "sway": 2.0},
 	&"brake": {"volume": -9.0, "reach": 18.0, "pitch": 0.5, "sway": 1.0},
-	&"impact": {"volume": 4.0, "reach": 45.0, "pitch": 0.8, "sway": 1.0},
+	&"impact": {"volume": 4.0, "reach": 45.0, "pitch": 0.8, "sway": 1.0, "echo": 0.9},
 	&"clank": {"volume": -8.0, "reach": 25.0, "pitch": 0.8, "sway": 1.5},
-	&"honk": {"volume": 3.0, "reach": 60.0, "pitch": 0.0, "sway": 0.0},
-	&"hiss": {"volume": 5.0, "reach": 55.0, "pitch": 0.8, "sway": 1.0},
-	&"shutter": {"volume": 3.0, "reach": 45.0, "pitch": 0.5, "sway": 1.0},
+	&"honk": {"volume": 3.0, "reach": 60.0, "pitch": 0.0, "sway": 0.0, "echo": 0.6},
+	&"hiss": {"volume": 5.0, "reach": 55.0, "pitch": 0.8, "sway": 1.0, "echo": 0.6},
+	&"shutter": {"volume": 3.0, "reach": 45.0, "pitch": 0.5, "sway": 1.0, "echo": 0.6},
 	&"far": {"volume": -1.0, "reach": 70.0, "pitch": 1.5, "sway": 3.0},
 	&"far_beep": {"volume": -16.0, "reach": 70.0, "pitch": 0.6, "sway": 2.0},
 	&"rattle_hit": {"volume": -4.0, "reach": 26.0, "pitch": 1.2, "sway": 2.0},
@@ -36,7 +37,7 @@ const SHOTS := {
 	&"glass": {"volume": -5.0, "reach": 28.0, "pitch": 0.8, "sway": 1.5},
 	&"film": {"volume": -9.0, "reach": 18.0, "pitch": 1.0, "sway": 1.5},
 	&"creak": {"volume": -5.0, "reach": 25.0, "pitch": 1.0, "sway": 1.5},
-	&"collapse": {"volume": 5.0, "reach": 60.0, "pitch": 0.6, "sway": 0.5},
+	&"collapse": {"volume": 5.0, "reach": 60.0, "pitch": 0.6, "sway": 0.5, "echo": 1.0},
 	# Fürs Ankommen und den Arbeitstag vorgesehen
 	&"door_open": {"volume": -8.0, "reach": 20.0, "pitch": 0.4, "sway": 1.0},
 	&"door_close": {"volume": -3.0, "reach": 30.0, "pitch": 0.4, "sway": 1.0},
@@ -79,12 +80,17 @@ const LOOPS := {
 	&"roll_wet": {"volume": -17.0, "reach": 34.0},
 	&"hall": {"volume": -26.0},
 }
+## Bis so viele Meter klingt auch Lautes ganz trocken, ab ECHO_FULL hallt es mit dem vollen Anteil aus der Tabelle.
+const ECHO_FROM := 8.0
+const ECHO_FULL := 28.0
+## Der Hall füllt den Raum und wird deshalb mit der Entfernung viel weniger leise als das Geräusch selbst (sonst 4 m).
+const ECHO_SIZE := 14.0
 ## Klingt aus, statt von vorn zu beginnen.
 const ONCE: Array[StringName] = [&"horn"]
 ## So viele kurze Geräusche klingen höchstens zugleich; das älteste macht Platz.
 const VOICES := 20
 
-## Grundflächen unter Dach, von HallSounds gemeldet. Drinnen hallt es und der Boden ist glatt.
+## Grundflächen unter Dach, von HallSounds gemeldet. Nur dort kann es hallen, und der Boden ist glatt.
 static var rooms: Array[Rect2] = []
 ## Nässe unter freiem Himmel von 0 bis 1, von HallSounds gemeldet.
 static var wet := 0.0
@@ -96,16 +102,30 @@ static var _playing: Array[AudioStreamPlayer3D] = []
 static func play(parent: Node, id: StringName, at: Vector3, volume := 0.0, pitch := 1.0) -> void:
 	var sound: Dictionary = SHOTS[id]
 	var camera := parent.get_viewport().get_camera_3d()
-	if camera and camera.global_position.distance_to(at) > sound.reach:
+	var distance := camera.global_position.distance_to(at) if camera else 0.0
+	if distance > sound.reach:
 		return
+	_start(parent, id, at, sound.volume + volume, pitch, &"Welt")
+	var echo := echo_share(id, at, distance)
+	if echo > 0.01:
+		_start(parent, id, at, sound.volume + volume + linear_to_db(echo), pitch, &"Halle")
+
+
+## Wie viel Hall ein Geräusch aus dieser Entfernung bekommt: draußen, nah oder leise gar keinen.
+static func echo_share(id: StringName, at: Vector3, distance: float) -> float:
+	var share: float = SHOTS[id].get("echo", 0.0)
+	return share * smoothstep(ECHO_FROM, ECHO_FULL, distance) if share > 0.0 and indoors(at) else 0.0
+
+
+static func _start(parent: Node, id: StringName, at: Vector3, volume: float, pitch: float, bus: StringName) -> void:
 	_playing = _playing.filter(is_instance_valid)
 	if _playing.size() >= VOICES:
 		_playing.pop_front().queue_free()
-	var player := _player(id, sound.reach)
-	player.unit_size = 4.0
-	player.volume_db = sound.volume + volume
+	var player := _player(id, SHOTS[id].reach)
+	player.unit_size = ECHO_SIZE if bus == &"Halle" else 4.0
+	player.volume_db = volume
 	player.pitch_scale = pitch
-	player.bus = _bus(at)
+	player.bus = bus
 	parent.add_child(player)
 	player.global_position = at
 	player.finished.connect(player.queue_free)
@@ -130,9 +150,6 @@ static func set_level(player: AudioStreamPlayer3D, level: float) -> void:
 			player.stop()
 		return
 	player.volume_db = player.get_meta(&"volume") + linear_to_db(level)
-	var bus := _bus(player.global_position)
-	if player.bus != bus:
-		player.bus = bus
 	if not player.playing:
 		# Irgendwo in der Schleife, sonst laufen zwei gleiche im Gleichschritt.
 		var stream := player.stream as AudioStreamOggVorbis
@@ -149,11 +166,6 @@ static func indoors(at: Vector3) -> bool:
 ## Der passende Schritt für einen Ort: Halle, Hof oder nasser Hof.
 static func step_at(at: Vector3) -> StringName:
 	return &"step" if indoors(at) else &"step_wet" if wet > 0.35 else &"step_out"
-
-
-## In der Halle kommt der Hall dazu, draußen klingt es trocken.
-static func _bus(at: Vector3) -> StringName:
-	return &"Halle" if indoors(at) else &"Welt"
 
 
 ## Lädt alles, damit beim ersten Abspielen nichts stockt.
@@ -182,8 +194,13 @@ static func _shot_stream(id: StringName) -> AudioStream:
 	result.playback_mode = AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS
 	result.random_pitch_semitones = SHOTS[id].pitch
 	result.random_volume_offset_db = SHOTS[id].sway
-	while ResourceLoader.exists("%s%s_%d.wav" % [FOLDER, id, result.streams_count + 1]):
-		result.add_stream(-1, load("%s%s_%d.wav" % [FOLDER, id, result.streams_count + 1]))
+	while true:
+		var file := "%s%s_%d" % [FOLDER, id, result.streams_count + 1]
+		# Lange liegen als OGG vor, das spart Platz.
+		var ending := ".wav" if ResourceLoader.exists(file + ".wav") else ".ogg"
+		if not ResourceLoader.exists(file + ending):
+			return result
+		result.add_stream(-1, load(file + ending))
 	return result
 
 
@@ -191,6 +208,7 @@ static func _player(id: StringName, reach: float) -> AudioStreamPlayer3D:
 	var player := AudioStreamPlayer3D.new()
 	player.stream = stream(id)
 	player.max_distance = reach
+	player.bus = &"Welt"
 	# Keine Schallräume im Spiel, also auch nicht danach suchen.
 	player.area_mask = 0
 	return player
