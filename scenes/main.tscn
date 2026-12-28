@@ -79,6 +79,7 @@ directional_shadow_max_distance = 80.0
 shadow_caster_mask = 4294967259
 
 [node name="EveningSun" type="DirectionalLight3D" parent="."]
+layers = 512
 rotation_degrees = Vector3(-14, 200, 0)
 light_color = Color(1, 0.74, 0.48, 1)
 light_energy = 2.4

@@ -81,6 +81,7 @@ Rundherum:
 | C | BT rufen und wieder anhalten (Ausbau) |
 | 1 2 3 | Stapler: Gabel auf Regalebene |
 | Leertaste | springen, im Fahrzeug bremsen |
+| G | Hupe von BT und Stapler (Gamepad: LB und RB zusammen) |
 | U | Laden mit Ausbauten, Meilensteinen und Umzug |
 | Strg+Z | in der Planung: letzten Kauf oder Abriss zurücknehmen |
 | F1 | Hinweise in Worten statt in Zeichen, in der Planung dazu Ziffern auf den Kacheln und Zahlen je Ausgang |
@@ -118,7 +119,48 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 - Neue Verpackung: Zeile in `Packs.CATALOG`, Zeile in `PackModels.LOOKS`, dann `godot --path . --audio-driver Dummy --screen 1 -s res://tools/pack_prints.gd` und einmal `--headless --import`; `tools/pack_show.gd` fotografiert das Sortiment
 - Fotos der Standorte für Umzug und Startbild: `godot --path . --audio-driver Dummy --screen 1 --resolution 1280x720 -s res://tools/postcards.gd -- assets/sites`
 - Leistung messen: `godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/benchmark.gd` – ohne VSync durch die anspruchsvollsten Szenen eines vollen Lagers. Hinten `-- halle regen` nur einzelne Szenen, `-- mittel 1080p` andere Einstellungen. „Eigen“ ist die Rechenzeit des Spiels selbst (Skript, Physik, Zeichnen), ohne fremde Last
-- Zwei Fassungen vergleichen: abwechselnd je mehrere Läufe mit `-- werte=alt1.csv` schreiben, dann `godot --headless --path . -s res://tools/benchmark_compare.gd -- alt=alt1.csv,alt2.csv neu=neu1.csv,neu2.csv`. Mit festem Bildschritt zeigt jeder Lauf dieselben Bilder; je Bild zählt der schnellste, so fallen Störungen anderer Programme heraus
+- Zwei Fassungen vergleichen: abwechselnd je mehrere Läufe mit `-- werte=alt1.csv` schreiben, dann `godot --headless --path . -s res://tools/benchmark_compare.gd -- alt=alt1.csv,alt2.csv neu=neu1.csv,neu2.csv`. Mit festem Bildschritt zeigt jeder Lauf dieselben Bilder; je Bild zählt der schnellste, so fallen Störungen anderer Programme heraus; daneben steht der Median der einzelnen Läufe ohne diese Bereinigung
+- Eigene Szene messen: eine Datei in `tools/benchmark_scenes/` genügt, siehe `tools/benchmark_scene.gd`
+- Geräusche: Lautstärke, Reichweite und Streuung stehen in den zwei Tabellen oben in `scripts/lib/noises.gd`. Ein Geräusch austauschen: Datei in `assets/sounds` ersetzen; eine Variante mehr: die nächste Nummer dazulegen. Neu bauen mit `python tools/make_sounds.py <Ordner>`
+- Mischung: `scripts/lib/sound_mix.gd`. `GROUPS` sagt, wie schnell etwas mit der Entfernung leiser wird, `WALL_DB` und `RACK_SHARE`, was Wand und Regal wegnehmen, `VITAL` und `DUCK`, was die Umgebung kurz zurückdrängt. Neue Geräusche in `MEMBERS` eintragen, sonst gelten sie als „arbeit“.
+- 5.1 und 7.1: Godot folgt der Lautsprecher-Einstellung von Windows. Den Basskanal speist es immer mit dem vollen, ungefilterten Signal; deshalb senkt ein Filter auf dem Gesamtbus dort den Bass. Kanäle nachmessen: `tools/speaker_check.gd`.
+- Fertig, aber noch nicht eingebaut. Kurzes mit `Noises.play(Knoten, &"name", Ort, dB, Tonhöhe)`, Schleifen mit `Noises.loop` und `Noises.set_level`; ohne Angabe bleiben dB und Tonhöhe weg:
+
+| Geräusch | Wohin damit |
+| --- | --- |
+| `bottles_break` | mehrere Flaschen auf einmal, statt vieler `Spills.smash` beim Einsturz |
+| `collapse` | Stapel stürzt ein: einmal in der Mitte, dazu je Packung ihr `put_*` mit +3 dB und Tonhöhe 0,7 |
+| `wobble` | Stapel schwankt, höchstens alle 2 s |
+| `put_carton`, `put_shrink`, `put_box`, `put_sack`, `put_cans`, `put_rolls` | Packung abgesetzt, je Bauform; statt `crate_put` |
+| `layer_full` | eine Lage ist voll |
+| `sweep` | Besenstrich beim Zusammenkehren |
+| `bin_throw`, `bin_glass` | Karton oder Scherben in die Tonne |
+| `jack_answer` | `Summon._answer`, statt `horn`; ohne −13 dB, Absage mit Tonhöhe 0,7 |
+| `jack_drive` | Schleife am BT, solange `vehicle.pilot` gesetzt ist, statt `motor`; Tonhöhe und Pegel mit dem Tempo |
+| `jack_stop` | der gerufene BT ist da und hält |
+| `clank` | Gabelklick unter der Palette in `Vehicle` (Einrasten), statt `wood`: −14 dB, Tonhöhe 1,4 |
+| `pallet_up` | `Vehicle.grab`, statt `wood`: −4 dB |
+| `door_open`, `door_close` | `SwingDoor` geht auf, fällt zu (Holz, Stahl mit Tonhöhe 0,85) |
+| `glass_door` | `SwingDoor` mit `Kind.GLASS` |
+| `locker_open`, `locker_close`, `clothes` | `Day._change`: Spind auf, Umziehen, am Ende zu |
+| `punch_clock` | `Entrance.punch`, beim Kommen und Gehen |
+| `stair` | Schritte auf der Metalltreppe, statt `step` |
+| `coffee` | Automat in der Kantine |
+| `canteen` | Schleife in der Kantine |
+| `lights_on` | morgens vor dem ersten Schritt in die Halle, unter der Decke |
+| `meeting` | Schleife in der Mitte des Kreises, solange das Team wartet und redet; während der Ansage aus |
+| `agree` | nach der Ansage einmal, nach 0,6 s noch einmal leiser. Danach `meeting` 4 s lang ausblenden und alle losgehen lassen, ihre Schritte kommen von selbst. Kein Klatschen, kein Ruf |
+| `shift_bell` | Beginn und Ende der Pause, hoch an der Hallenwand |
+| `office` | Schleife im Büro oben; der Hallenklang ist darin schon gedämpft enthalten |
+| `typing`, `chair` | am Schreibtisch, ab und zu; `chair` beim Hinsetzen und Aufstehen |
+| `keys`, `car_door`, `car_start` | Feierabend am Auto, in dieser Reihenfolge |
+| `car_inside` | Heimfahrt, ohne Ort (`HallSounds._flat`) |
+| `blinker` | Heimfahrt, 3 s vor dem Abbiegen |
+| `rain_car`, `wipers` | Heimfahrt bei Regen |
+
+- Tageszeit: `HallSounds.daytime` auf `morgen`, `betrieb`, `pause` oder `feierabend` setzen, der Klang läuft weich nach. Wie viel Betrieb zu hören ist, folgt der Zahl der Leute.
+- Geräusche ohne Ohren prüfen: `python tools/check_sounds.py` findet Knackser, Gleichanteil, Übersteuern, schlechte Schleifennähte, falsche Lautheit und überflüssige Varianten.
+- Hörprobe aus dem laufenden Spiel aufnehmen, ohne dass etwas zu hören ist: `godot --headless --audio-driver Dummy --path . -s res://tools/sound_walk.gd -- <Datei.wav>`
 - Haupt-Branch: `main` (PR + Squash-Merge, grüne CI „tests").
 - Das Spiel hieß früher „Lager Simulator“. Spielstand und Einstellungen liegen weiter in dessen Ordner (`custom_user_dir_name` in `project.godot`); nicht umbenennen, sonst sind sie weg
 - Logo neu zeichnen: `python tools/logo.py assets/fonts/Barlow-Bold.ttf <Ordner>` (SVG, braucht `fonttools`)
@@ -126,7 +168,7 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 Ein neuer Test ist eine Methode `test_*` in `tests/<name>_test.gd` (`extends TestCase`).
 Engine-Fehler und Warnungen machen einen Test ebenfalls rot.
 
-Arbeitstag: `scripts/day/` (`day.gd` Ablauf, `entrance.gd` Gebäude, `rooms.gd` Einrichtung, `office.gd` Chefbüro, `pinboard.gd` Pinnwand, `meeting.gd` Stehkreis, `day_sounds.gd` Geräusche, `swing_door.gd` Türen),
+Arbeitstag: `scripts/day/` (`day.gd` Ablauf, `entrance.gd` Gebäude, `rooms.gd` Einrichtung, `office.gd` Chefbüro, `pinboard.gd` Pinnwand, `meeting.gd` Stehkreis, `swing_door.gd` Türen),
 Anzeige in `scripts/ui/day_view.gd` und `meeting_view.gd`. Eine neue Ansage ist eine Zeile in `briefing.gd` (FOCUS), ein neuer Tag eine in `variety.gd` (DAYS), ein neuer Aushang eine in `pinboard.gd` (NOTES);
 Zeiten in `balance.gd` unter „Arbeitstag". Ganze Tage spielt `tools/play_day.gd`, Bilder der Räume macht `tools/day_pictures.gd`.
 
@@ -176,7 +218,7 @@ Begriffe, damit alles gleich heißt:
 „WE 1“ und „WA 2“ bleiben in beiden Sprachen, denn so steht es an den Toren.
 
 ## Ordner
-- `assets/textures/HERKUNFT.md` nennt Quelle und Lizenz der Texturen
+- `assets/textures/HERKUNFT.md` nennt Quelle und Lizenz der Texturen, `assets/sounds/HERKUNFT.md` die der Geräusche
 - `scenes/` Szenen, `scripts/` Spiel-Code, `assets/` Modelle, Texturen, Töne
 - `tests/` Test-Runner und Tests, `tools/` Entwickler-Werkzeuge
 - `entwuerfe/` Screenshots und Entwürfe (wird von Godot nicht importiert)

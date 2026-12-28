@@ -218,7 +218,7 @@ func _switch_on() -> void:
 	if _lamps == null:
 		return
 	_lamps.visible = not _in_parts
-	Noises.play(self, &"wood", global_position + Vector3.UP * lamp_height(), -10.0, 2.2)
+	Noises.play(self, &"brake", global_position + Vector3.UP * lamp_height())
 
 
 ## Kennzahl für das, was hier liegt: ändert sich mit jeder Palette und jeder Kiste.

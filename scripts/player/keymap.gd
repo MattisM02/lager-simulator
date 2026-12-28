@@ -9,45 +9,46 @@ enum {BOARD, PAD}
 
 ## Wo eine Aktion gilt. Dieselbe Taste darf zweimal vorkommen, wenn sich die Orte nicht überschneiden.
 const FOOT := 1
-const RIDE := 2
-const PLAN := 4
-## Auf der Scheuersaugmaschine: Ihre Bürsten liegen auf der Taste der Gabel, die sie nicht hat.
+## Fahrzeuge mit Gabel und die Scheuersaugmaschine; RIDE ist beides.
+const LIFT := 2
 const SCRUB := 8
-const PLACES := {FOOT: "zu Fuß", RIDE: "im Fahrzeug", PLAN: "in der Planung", SCRUB: "auf der Scheuersaugmaschine"}
+const RIDE := LIFT | SCRUB
+const PLAN := 4
+const PLACES := {FOOT: "zu Fuß", RIDE: "im Fahrzeug", LIFT: "mit Gabel", SCRUB: "auf der Scheuersaugmaschine", PLAN: "in der Planung"}
 
 const GROUPS := [&"gehen", &"packen", &"gabel", &"planung", &"anzeige"]
 const GROUP_NAMES := {&"gehen": "Gehen und fahren", &"packen": "Packen", &"gabel": "Gabel", &"planung": "Planung", &"anzeige": "Anzeige"}
 ## Aktion -> [Gruppe, Name, Zeichen, wo sie gilt]
 const ACTIONS := {
-	&"move_forward": [&"gehen", "Vorwärts", &"hoch", 15],
-	&"move_left": [&"gehen", "Links", &"links", 15],
-	&"move_back": [&"gehen", "Rückwärts", &"runter", 15],
-	&"move_right": [&"gehen", "Rechts", &"rechts", 15],
+	&"move_forward": [&"gehen", "Vorwärts", &"hoch", FOOT | RIDE | PLAN],
+	&"move_left": [&"gehen", "Links", &"links", FOOT | RIDE | PLAN],
+	&"move_back": [&"gehen", "Rückwärts", &"runter", FOOT | RIDE | PLAN],
+	&"move_right": [&"gehen", "Rechts", &"rechts", FOOT | RIDE | PLAN],
 	&"sprint": [&"gehen", "Rennen", &"schuhe", FOOT],
-	&"jump": [&"gehen", "Springen / Bremse", &"bremse", FOOT | RIDE | SCRUB],
-	&"horn": [&"gehen", "Hupe", &"hupe", RIDE | SCRUB],
-	&"interact": [&"packen", "Greifen, einsteigen", &"hand", FOOT | RIDE | SCRUB],
+	&"jump": [&"gehen", "Springen / Bremse", &"bremse", FOOT | RIDE],
+	&"horn": [&"gehen", "Hupe", &"hupe", RIDE],
+	&"interact": [&"packen", "Greifen, einsteigen", &"hand", FOOT | RIDE],
 	&"put_down": [&"packen", "Kiste abstellen", &"abstellen", FOOT],
 	&"call_jack": [&"packen", "BT rufen", &"ruf", FOOT],
 	&"turn_pack": [&"packen", "Packung drehen", &"drehen", FOOT],
-	&"toggle_guide": [&"packen", "Wegweiser", &"ziel", 15],
-	&"toggle_shop": [&"packen", "Ausbauten", &"einkaeufer", 15],
-	&"quick_buy": [&"packen", "Schnell kaufen", &"antrieb", 15],
-	&"fork_up": [&"gabel", "Heben", &"hydraulik", RIDE],
-	&"fork_down": [&"gabel", "Senken", &"senken", RIDE],
-	&"scrub": [&"gabel", "Bürsten senken", &"senken", SCRUB],
-	&"fork_level_1": [&"gabel", "Ebene 1", &"ebene1", RIDE],
-	&"fork_level_2": [&"gabel", "Ebene 2", &"ebene2", RIDE],
-	&"fork_level_3": [&"gabel", "Ebene 3", &"ebene3", RIDE],
-	&"toggle_plan": [&"planung", "Planung", &"fach", 15],
+	&"toggle_guide": [&"packen", "Wegweiser", &"ziel", FOOT | RIDE | PLAN],
+	&"toggle_shop": [&"packen", "Ausbauten", &"einkaeufer", FOOT | RIDE | PLAN],
+	&"quick_buy": [&"packen", "Schnell kaufen", &"antrieb", FOOT | RIDE | PLAN],
+	&"fork_up": [&"gabel", "Heben", &"hydraulik", LIFT],
+	&"fork_down": [&"gabel", "Senken", &"senken", LIFT],
+	&"fork_level_1": [&"gabel", "Ebene 1", &"ebene1", LIFT],
+	&"fork_level_2": [&"gabel", "Ebene 2", &"ebene2", LIFT],
+	&"fork_level_3": [&"gabel", "Ebene 3", &"ebene3", LIFT],
+	&"scrub": [&"gabel", "Bürsten", &"buersten", SCRUB],
+	&"toggle_plan": [&"planung", "Planung", &"fach", FOOT | RIDE | PLAN],
 	&"turn_object": [&"planung", "Objekt drehen", &"drehen", PLAN],
 	&"rotate_right": [&"planung", "Blick rechtsrum", &"rechtsrum", PLAN],
 	&"rotate_left": [&"planung", "Blick linksrum", &"linksrum", PLAN],
 	&"take_advice": [&"planung", "Rat annehmen", &"haken", PLAN],
-	&"toggle_view": [&"anzeige", "Ansicht", &"auge", FOOT | RIDE | SCRUB],
-	&"toggle_help": [&"anzeige", "Hinweise in Worten", &"worte", 15],
-	&"toggle_sound": [&"anzeige", "Ton", &"ton", 15],
-	&"cycle_quality": [&"anzeige", "Grafik", &"stern", 15],
+	&"toggle_view": [&"anzeige", "Ansicht", &"auge", FOOT | RIDE],
+	&"toggle_help": [&"anzeige", "Hinweise in Worten", &"worte", FOOT | RIDE | PLAN],
+	&"toggle_sound": [&"anzeige", "Ton", &"ton", FOOT | RIDE | PLAN],
+	&"cycle_quality": [&"anzeige", "Grafik", &"stern", FOOT | RIDE | PLAN],
 }
 ## Kein Knopf zum Umbelegen: Der Klick holt die Maus zurück ins Spiel.
 const HIDDEN := [&"capture_mouse"]

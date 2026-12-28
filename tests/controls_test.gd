@@ -175,7 +175,7 @@ func test_reset_asks_once_and_touches_one_device() -> void:
 
 func test_keys_survive_a_restart_and_strangers_are_ignored() -> void:
 	Settings.open(FILE)
-	Keymap.assign(Keymap.BOARD, &"interact", KEY_G)
+	Keymap.assign(Keymap.BOARD, &"interact", KEY_J)
 	Keymap.assign(Keymap.PAD, &"jump", JOY_BUTTON_PADDLE1 + 1)
 	Settings.save()
 	Settings.close()
@@ -188,7 +188,7 @@ func test_keys_survive_a_restart_and_strangers_are_ignored() -> void:
 	file.set_value(Keymap.SECTIONS[0], "toggle_plan", KEY_ESCAPE)
 	file.save(FILE)
 	Settings.open(FILE)
-	check(_key(&"interact") == KEY_G and _key(&"jump", Keymap.PAD) == JOY_BUTTON_PADDLE1 + 1, "Belegung wurde nicht gemerkt")
+	check(_key(&"interact") == KEY_J and _key(&"jump", Keymap.PAD) == JOY_BUTTON_PADDLE1 + 1, "Belegung wurde nicht gemerkt")
 	check(_key(&"jump") == KEY_SPACE and _key(&"toggle_plan") == KEY_TAB, "Unsinn aus der Datei gilt")
 	Settings.save()
 	file.load(FILE)

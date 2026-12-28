@@ -154,8 +154,13 @@ var _auto_quality := true
 var _fewer_pixels := false
 ## Auflösung des 3D-Bilds nach Grafikstufe, ehe das Fenster mitredet.
 var _lines_scale := 1.0
-var _slow_time := 0.0
-var _watched_time := 0.0
+var _quality_watch := QualityWatch.new()
+## Wann das Bild begann und wie lange die Skripte daran rechneten, für die Automatik der Grafikstufe.
+var _frame_begun := 0
+var _script_time := 0.0
+## Was die Regalschilder zeigen sollen, und wie viele Bilder es noch dauert, bis alle es tun.
+var _tags_shown := []
+var _tags_left := 0
 
 @onready var hall: Hall = $Warehouse
 @onready var player: Player = $Player
@@ -247,6 +252,7 @@ func _ready() -> void:
 	add_child(Arrivals.new(self))
 	add_child(GateBoards.new(self))
 	add_child(weather)
+	add_child(HallSounds.new(self))
 	parcels = Parcels.new(self)
 	add_child(parcels)
 	player.packed.connect(_show_packed)
@@ -322,6 +328,7 @@ func _set_up() -> void:
 
 func _enter_tree() -> void:
 	RenderingServer.frame_pre_draw.connect(_skip_outside)
+	get_tree().process_frame.connect(func() -> void: _frame_begun = Time.get_ticks_usec())
 	# Vor der Halle, die gleich in den Farben des Standorts gebaut wird.
 	if _keeps_save():
 		_saved = read_save()
@@ -382,8 +389,7 @@ func _process(delta: float) -> void:
 	var racks := get_tree().get_nodes_in_group("stores")
 	# Der Balken sagt, wie voll ein Lagerplatz ist. Zahlen gibt es näher dran, unter der Maus und mit F1.
 	var brief := player.rig.zoom > 0.76 and not marks.full
-	for rack: Store in racks:
-		rack.show_tag(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), player.rig.camera.global_rotation.y, brief)
+	_show_rack_tags(racks, 1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), brief)
 	marks.show_marks(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), delta)
 	player.rig.room = hall.floor_rect()
 	# Steil von oben gesehen spiegelt der Hallenboden sonst die hohe Sonne als weißen Fleck.
@@ -407,7 +413,7 @@ func _process(delta: float) -> void:
 			player.vehicle.show_way(Guide.next_step(self) if guide_on else {})
 	_clock += delta
 	if DisplayServer.get_name() != "headless" and get_window().has_focus():
-		watch_speed(delta)
+		watch_speed(delta, _own_work())
 	progress.check_goal()
 	progress.check_milestones()
 	if player.vehicle != _seat:
@@ -497,11 +503,33 @@ func wing_rect() -> Rect2:
 	return Rect2(Wing.EAST - Wing.WIDTH, Wing.SOUTH - Wing.SECTION * _wing.built, Wing.WIDTH, Wing.SECTION * _wing.built)
 
 
-## Unmittelbar vor dem Zeichnen, wenn die Kamera für dieses Bild schon steht.
+## Ein- und Ausblenden, Drehen und Zoomen ändern alle Schilder zugleich. Jedes neu zu setzen, kostet:
+## Darum ist je Bild nur jedes vierte dran, bis alle so weit sind.
+func _show_rack_tags(racks: Array[Node], amount: float, brief: bool) -> void:
+	const PARTS := 4
+	var yaw := player.rig.camera.global_rotation.y
+	var now := [amount, brief, absf(sin(yaw)) > 0.7, racks.size()]
+	if now != _tags_shown:
+		_tags_shown = now
+		_tags_left = PARTS
+	var part := Engine.get_process_frames() % PARTS
+	for i in racks.size():
+		if _tags_left <= 0 or warm_up or i % PARTS == part:
+			(racks[i] as Store).show_tag(amount, yaw, brief)
+	_tags_left -= 1
+
+
+## Unmittelbar vor dem Zeichnen, wenn die Kamera für dieses Bild schon steht und alle Skripte fertig sind.
 func _skip_outside() -> void:
+	_script_time = (Time.get_ticks_usec() - _frame_begun) / 1000.0
 	var camera := player.rig.camera
 	camera.cull_mask = EVERYTHING if hall.sees_outside(camera) else EVERYTHING & ~Layers.OUTSIDE
 	spare_inside(hall.hides_inside(camera))
+	var lift := player.vehicle as Forklift
+	var eye := lift.rear_eye() if lift else null
+	if eye:
+		var at := Vector2(eye.global_position.x, eye.global_position.z)
+		eye.cull_mask = (EVERYTHING if hall.sees_outside(eye) else EVERYTHING & ~Layers.OUTSIDE) & (~Layers.EVENING if hall.floor_rect().has_point(at) else EVERYTHING)
 
 
 ## Vom Hof aus: Was die Hallenwand verdeckt, wird nicht gezeichnet, und Einrichtung wirft im Grundlicht keinen Schatten.
@@ -524,33 +552,37 @@ func _unhandled_input(event: InputEvent) -> void:
 func choose_quality(choice: int) -> void:
 	_auto_quality = choice == Settings.AUTO
 	_fewer_pixels = false
-	_watched_time = 0.0
-	_slow_time = 0.0
+	_quality_watch.reset()
+	if _auto_quality:
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	set_quality(Quality.HIGH if _auto_quality else choice as Quality)
 
 
-## Unter 40 Bildern pro Sekunde über fast die ganzen letzten vier Sekunden: eine Stufe herunter.
-## Einzelne Hänger (Laden, Ausbau) zählen nicht.
-func watch_speed(delta: float) -> void:
-	if not _auto_quality or delta > 0.5:
+## Schaltet die Grafikstufe herunter, wenn das Spiel selbst auf Dauer zu langsam ist, und wieder hinauf,
+## wenn reichlich Luft ist. work: eigene Arbeit am letzten Bild in Sekunden, 0 = unbekannt.
+func watch_speed(delta: float, work := 0.0) -> void:
+	if not _auto_quality:
 		return
-	_watched_time += delta
 	# Ein Bildschirm mit 30 Hz zeigt nie mehr, das ist kein Ruckeln.
 	var rate := DisplayServer.screen_get_refresh_rate()
-	if delta > 1.0 / (minf(40.0, rate * 0.8) if rate > 0.0 else 40.0):
-		_slow_time += delta
-	if _watched_time < 4.0:
+	var goal := 1.0 / (minf(60.0, rate) if rate > 0.0 else 60.0)
+	var change := _quality_watch.feed(delta, work, goal, _quality == Quality.MEDIUM)
+	# Unter Niedrig gibt es noch eine Stufe: weniger Bildpunkte.
+	var level := clampi(_quality + int(_fewer_pixels) + change, 0, Quality.LOW + 1)
+	if level == _quality + int(_fewer_pixels):
 		return
-	var slow := _slow_time > 0.8 * _watched_time
-	_watched_time = 0.0
-	_slow_time = 0.0
-	if not slow:
-		return
-	if _quality == Quality.LOW:
-		_fewer_pixels = true
-		_auto_quality = false
-	set_quality(mini(_quality + 1, Quality.LOW) as Quality)
+	_fewer_pixels = level > Quality.LOW
+	set_quality(mini(level, Quality.LOW) as Quality)
 	message.emit(tr("Grafik: %s (automatisch)") % tr(QUALITY_NAMES[_quality]))
+
+
+## Wie lange Prozessor und Grafikkarte am letzten Bild gearbeitet haben, ohne Warten; die längere Zeit zählt.
+func _own_work() -> float:
+	var view := get_viewport().get_viewport_rid()
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(view)
+	if gpu <= 0.0:
+		return 0.0
+	return maxf(gpu, _script_time + RenderingServer.get_frame_setup_time_cpu() + RenderingServer.viewport_get_measured_render_time_cpu(view)) / 1000.0
 
 
 ## Mittel spart indirektes Licht, Niedrig zusätzlich Spiegelungen, Kantenglättung und die
@@ -1546,7 +1578,7 @@ func _is_wanted(pallet: Pallet) -> bool:
 
 
 func _on_jolted(force: float, vehicle: Vehicle) -> void:
-	Noises.play(self, &"wood", vehicle.global_position, clampf(-10.0 + force * 3.0, -8.0, 3.0), 0.6)
+	Noises.play(self, &"impact", vehicle.global_position, clampf(-13.0 + force * 3.0, -11.0, 0.0))
 	Pad.rumble(clampf(force / 4.0, 0.2, 1.0), 0.18)
 	var lost := false
 	for pallet: Pallet in vehicle.loads():

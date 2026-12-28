@@ -145,7 +145,7 @@ func arrive() -> void:
 	meeting.call_in()
 	_game.player.dress(false)
 	_put(Entrance.CAR_SPOT, Entrance.CAR_YAW)
-	DaySounds.play(_place, &"car_door", Entrance.CAR + Vector3.UP)
+	Noises.play(_place, &"car_door", Entrance.CAR + Vector3.UP)
 	began.emit(number)
 
 
@@ -245,7 +245,7 @@ func _stamp() -> void:
 	phase = Phase.MEETING
 	minutes = Balance.DAY_START
 	_place.punch()
-	DaySounds.play(_place, &"punch_clock", Entrance.CLOCK + Vector3.UP * 1.3)
+	Noises.play(_place, &"punch_clock", Entrance.CLOCK + Vector3.UP * 1.3)
 	stepped.emit(&"stempeln")
 
 
@@ -305,7 +305,7 @@ func _stamp_out() -> void:
 	_put_back()
 	phase = Phase.EVENING
 	_place.punch()
-	DaySounds.play(_place, &"punch_clock", Entrance.CLOCK + Vector3.UP * 1.3)
+	Noises.play(_place, &"punch_clock", Entrance.CLOCK + Vector3.UP * 1.3)
 	stepped.emit(&"ausstempeln")
 
 
@@ -313,7 +313,7 @@ func _stamp_out() -> void:
 func _go_home() -> void:
 	phase = Phase.HOME
 	for id: StringName in [&"keys", &"car_door", &"car_start"]:
-		DaySounds.play(_place, id, Entrance.CAR + Vector3.UP)
+		Noises.play(_place, id, Entrance.CAR + Vector3.UP)
 	var result := {"number": number, "before": _last}
 	if focus != &"":
 		var done := reached_goal()
@@ -394,13 +394,13 @@ func use() -> bool:
 func _change(spot: Vector3) -> void:
 	_busy = CHANGE_TIME
 	_place.swing_locker(spot)
-	DaySounds.play(_place, &"locker_open", spot + Vector3.UP)
-	DaySounds.play(_place, &"clothes", spot + Vector3.UP)
+	Noises.play(_place, &"locker_open", spot + Vector3.UP)
+	Noises.play(_place, &"clothes", spot + Vector3.UP)
 	stepped.emit(&"umziehen")
 	await get_tree().create_timer(CHANGE_TIME * 0.6).timeout
 	changed = true
 	_game.player.dress(true)
-	DaySounds.play(_place, &"locker_close", spot + Vector3.UP)
+	Noises.play(_place, &"locker_close", spot + Vector3.UP)
 
 
 ## Nächster Schritt des Tages für den Wegweiser, leer während der Arbeit.

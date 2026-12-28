@@ -53,6 +53,9 @@ const BAYS := 6
 const BAY := 2.7
 const BAYS_NORTH := 20.6
 const BAYS_EAST := 34.2
+## Die begehbaren Räume von oben, für Schritte und Klang: Flur mit Umkleiden und Kantine, Büroseite, Foyer.
+const AREAS: Array[Rect2] = [Rect2(HALLWAY_WEST, NORTH, EAST - HALLWAY_WEST, SOUTH - NORTH), Rect2(WEST, NORTH, HALLWAY_WEST - WEST, BLOCK_SOUTH - NORTH),
+		Rect2(HALLWAY_WEST, SOUTH, 4.9, 3.4)]
 ## Bürotrakt, gleiche Flucht und Höhe wie der Rest.
 const HOUSE := Rect2(34.4, SOUTH, EAST - 34.4, 26.2)
 ## Foyer oben an der Treppe: links geht es in den Flur, rechts durch die Glastür in den Bürotrakt.
@@ -121,8 +124,15 @@ func _ready() -> void:
 	upper.name = "Upper"
 	add_child(upper)
 	Office.new(self).build()
-	DaySounds.room(self, &"canteen", Vector3(37.0, FLOOR + 1.5, 13.0))
-	DaySounds.room(self, &"office", Vector3(28.0, Office.FLOOR + 1.5, 5.0))
+	_hum(&"canteen", Vector3(37.0, FLOOR + 1.5, 13.0))
+	_hum(&"office", Vector3(28.0, Office.FLOOR + 1.5, 5.0))
+
+
+## Gleichmäßiges Geräusch eines Raums.
+func _hum(id: StringName, at: Vector3) -> void:
+	var player := Noises.loop(self, id)
+	player.position = at
+	Noises.set_level(player, 1.0)
 
 
 ## Ist man hier unter Dach? Der Bürotrakt zählt nicht, dort kommt man nicht hinein.

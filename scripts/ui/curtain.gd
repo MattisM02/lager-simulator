@@ -92,10 +92,11 @@ func _warm_up(back: Control) -> void:
 	eye.add_child(samples)
 	samples.position = Vector3(0, -1.5, -9)
 	var views := VIEWS.duplicate()
-	var lift: Forklift
+	var lifts: Array[Forklift] = []
 	for vehicle in get_tree().get_nodes_in_group("vehicles"):
 		if vehicle is Forklift:
-			lift = vehicle
+			var lift: Forklift = vehicle
+			lifts.append(lift)
 			lift.warm_up = true
 			var seat := lift.to_global(lift.seat + Vector3.UP * 0.8)
 			views.append([seat, seat - lift.global_basis.z * 5.0 + Vector3.DOWN])
@@ -106,7 +107,8 @@ func _warm_up(back: Control) -> void:
 	if eye.current and is_instance_valid(before):
 		before.make_current()
 	eye.queue_free()
-	if lift:
+	# Bliebe einer an, zeichnete er seine Spiegel das ganze Spiel über, auch ohne Fahrer.
+	for lift in lifts:
 		lift.warm_up = false
 	_game.warm_up = false
 	for i in 2:
