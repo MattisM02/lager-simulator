@@ -194,17 +194,21 @@ func test_handling_crates_never_block_and_never_get_lost() -> void:
 
 func test_handling_drops_in_front_of_a_wall_stay_inside() -> void:
 	await _start()
-	# Weiter südlich steht Einrichtung an der Wand.
-	await _stand(Vector3(Hall.WEST + Player.NEAR * 0.2, 0, -12))
-	_player.rig.yaw = PI / 2
-	await physics_frames(20)
-	_player.carry([&"aepfel"])
-	await _tap(KEY_F)
-	await _seconds(1.2)
-	check(_lying()[0].global_position.x > Hall.WEST, "Kiste steckt in der Wand: %s" % _lying()[0].global_position)
-	_look_at(_lying()[0].global_position)
-	await _tap(KEY_E)
-	check(_player.carried.size() == 1, "vor der Wand nicht mehr aufzuheben: %s, Spieler %s, Ziel %s" % [_lying().map(func(it: Node3D) -> Vector3: return it.global_position), _player.global_position, _player.find_target()])
+	# Freie Stücke der Westwand; dazwischen stehen Ladestation und Geräte.
+	for z: float in [-12.0, -9.5, 2.0]:
+		_player.carry([])
+		var stand := Vector3(Hall.WEST + Player.NEAR * 0.2, 0, z)
+		await _stand(stand)
+		_player.rig.yaw = PI / 2
+		await physics_frames(20)
+		check(_player.global_position.distance_to(stand) < 0.1, "Kein freier Platz an der Wand: %s" % _player.global_position)
+		_player.carry([&"aepfel"])
+		await _tap(KEY_F)
+		await _seconds(1.2)
+		check(_lying()[0].global_position.x > Hall.WEST, "Kiste steckt in der Wand: %s" % _lying()[0].global_position)
+		_look_at(_lying()[0].global_position)
+		await _tap(KEY_E)
+		check(_player.carried.size() == 1, "vor der Wand nicht mehr aufzuheben")
 
 
 func test_handling_early_press_still_counts() -> void:

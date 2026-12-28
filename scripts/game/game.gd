@@ -433,6 +433,7 @@ func _process(delta: float) -> void:
 
 ## Was nur in der Schicht läuft: Aufträge, Fristen, Personal. Vor dem Stempeln und danach ruht es, nichts verfällt.
 func _run_shift(delta: float) -> void:
+	quirk_watch.run_clocks(delta)
 	progress.tick(delta)
 	_staff_time += delta
 	if _staff_time >= 0.25:
@@ -446,10 +447,9 @@ func _run_shift(delta: float) -> void:
 		return
 	_order_timer -= delta
 	if _order_timer <= 0.0:
-		_order_timer = progress.order_interval() * progress.variety.effect(&"interval")
-		if orders.size() < progress.max_orders():
-			_new_order()
-			message.emit(tr("Neuer Auftrag #%d") % orders.back().number)
+		var wave: int = Variety.place(&"wave", 1)
+		_order_timer = progress.order_interval() * progress.variety.effect(&"interval") * wave
+		_new_wave(wave)
 
 
 ## Eingestempelt: Der erste neue Auftrag des Tages lässt nicht lange auf sich warten.
@@ -803,9 +803,14 @@ func _demand_extra(order: Order) -> int:
 	return roundi(order.extra_for(demand, DEMAND_FACTOR) * progress.good_factor(demand))
 
 
-## Was dieser Auftrag jetzt einbringt. Mit Serie, wenn man ihn selbst verlädt.
-func reward_for(order: Order, by_hand := false) -> int:
-	return roundi((order.reward + _known_extra(order) + _demand_extra(order)) * progress.income_factor() * weather.factor() * (order.special * progress.variety.effect(&"own") if by_hand else 1.0) * (progress.streak_factor() if by_hand else 1.0)
+## Was auf jeden Auftrag gleich wirkt. Mit Serie, wenn man ihn selbst verlädt.
+func reward_factor(by_hand := false) -> float:
+	return progress.income_factor() * weather.factor() * (progress.variety.effect(&"own") * progress.streak_factor() if by_hand else 1.0)
+
+
+## Was dieser Auftrag jetzt einbringt. factor: reward_factor(), wenn man es für viele Aufträge auf einmal braucht.
+func reward_for(order: Order, by_hand := false, factor := 0.0) -> int:
+	return roundi((order.reward + _known_extra(order) + _demand_extra(order)) * (factor if factor > 0.0 else reward_factor(by_hand)) * (order.special if by_hand else 1.0)
 			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0) * (order.haste * order.clean * order.practice * order.neat * (1.0 - order.damage) if by_hand else 1.0))
 
 
@@ -1038,6 +1043,9 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 	_lane_own[order.lane] = _lane_own[order.lane] or by_hand
 	report.note(amount, order.lane)
 	progress.ship(order.sold(), amount, by_hand)
+	if by_hand:
+		progress.stats[&"swift"] += int(order.haste > 1.0)
+		progress.stats[&"clean"] += int(order.clean > 1.0)
 	for good: StringName in order.lines:
 		progress.sell(good, roundi(Goods.in_crates(good, order.lines[good])))
 	paid.emit(amount, at, by_hand)
@@ -1243,6 +1251,22 @@ func call_customer() -> bool:
 	return true
 
 
+## Neue Aufträge, soweit Platz ist. Mehrere auf einmal gehen alle zum selben Tor.
+func _new_wave(count: int) -> void:
+	var had := orders.size()
+	for i in count:
+		if orders.size() >= progress.max_orders():
+			break
+		_new_order()
+	if orders.size() == had:
+		return
+	var lead := orders[had]
+	for order: Order in orders.slice(had + 1) if count > 1 else []:
+		if order.is_express() == lead.is_express():
+			order.lane = lead.lane
+	message.emit(tr("Neuer Auftrag #%d") % lead.number if orders.size() == had + 1 else tr("%d neue Aufträge") % (orders.size() - had))
+
+
 ## quirky: vielleicht mit Besonderheit. Zu einer Doppelfuhre kommt der zweite Auftrag gleich mit.
 func _new_order(quirky := true) -> void:
 	_order_count += 1
@@ -1267,7 +1291,8 @@ func _announce_variety() -> void:
 		message.emit(tr("%s, Stufe %d: zahlt %s") % [tr(Variety.QUIRKS[id].name), grade + 1, Ui.times(Variety.QUIRKS[id].pay[grade])]))
 	variety.day_began.connect(func(id: StringName) -> void:
 		_show_storing_pay()
-		if id != &"normal":
+		# In der Besprechung hat man ihn gerade selbst gewählt.
+		if id != &"normal" and not day.running:
 			message.emit(Variety.DAYS[id].name))
 
 
@@ -1418,6 +1443,13 @@ func free_inbound_slots() -> Array[int]:
 
 ## Steht die Palette in einer WA-Bahn, wird sie gegen die offenen Aufträge geprüft.
 ## Kleine Prämien für eigene Arbeit, unabhängig vom Auftrag.
+## Zuschlag für das erreichte Tagesziel.
+func pay_goal(amount: int) -> void:
+	money += amount
+	report.note(amount)
+	progress.earn(amount)
+
+
 func _tip(base: float) -> int:
 	var amount := tip_amount(base)
 	money += amount
@@ -1584,6 +1616,14 @@ func _orders_at(lane: int) -> Array[Order]:
 	return here
 
 
+## Der eigene Auftrag, für den diese Palette fertig gepackt ist, sonst null.
+func finished_order(pallet: Pallet) -> Order:
+	for order in orders:
+		if order.helper < 0 and order.matches(pallet):
+			return order
+	return null
+
+
 ## Was das Absetzen der ganzen Ladung hier bringt, für den Hinweis am Bildrand.
 func drop_hint(vehicle: Vehicle) -> String:
 	var loads := vehicle.loads()
@@ -1599,6 +1639,11 @@ func drop_hint(vehicle: Vehicle) -> String:
 		if fitting:
 			_time(fitting[0], pallet)
 			done.append(fitting[0])
+		elif not many and finished_order(pallet):
+			# Fertig gepackt, nur am falschen Tor: nicht mit dem Auftrag vergleichen, der hier gerade wartet.
+			var right := finished_order(pallet)
+			what = tr("Absetzen   ·   Auftrag #%d gehört an WA %d") % [right.number, right.lane + 1]
+			player.unwanted = true
 		elif not many:
 			what = tr(Player.DROP) + "   ·   " + (tr("Auftrag #%d: %s") % [here[0].number, here[0].difference(pallet)] if here else tr("kein Auftrag für WA %d") % (lane + 1))
 	if done.is_empty():
@@ -2203,8 +2248,6 @@ func from_save(data: Dictionary) -> void:
 	if data.has("player"):
 		var seat: int = data.player[3]
 		player.resume(data.player[0], data.player[1], data.player[2], seats[seat] if seat >= 0 and seat < seats.size() else null)
-	spills.from_save(data.get("spills", {}))
-	FloorCare.from_save(data.get("floor_care", PackedByteArray()))
 	get_tree().call_group("litter", "tidy")
 	if old or not data.has("fallen"):
 		_move_in(old, data.has("fallen"))

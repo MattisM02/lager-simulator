@@ -133,12 +133,27 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 Ein neuer Test ist eine Methode `test_*` in `tests/<name>_test.gd` (`extends TestCase`).
 Engine-Fehler und Warnungen machen einen Test ebenfalls rot.
 
+Arbeitstag: `scripts/day/` (`day.gd` Ablauf, `entrance.gd` Gebäude, `rooms.gd` Einrichtung, `office.gd` Chefbüro, `pinboard.gd` Pinnwand, `meeting.gd` Stehkreis, `day_sounds.gd` Geräusche, `swing_door.gd` Türen),
+Anzeige in `scripts/ui/day_view.gd` und `meeting_view.gd`. Eine neue Ansage ist eine Zeile in `briefing.gd` (FOCUS), ein neuer Tag eine in `variety.gd` (DAYS), ein neuer Aushang eine in `pinboard.gd` (NOTES);
+Zeiten in `balance.gd` unter „Arbeitstag". Ganze Tage spielt `tools/play_day.gd`, Bilder der Räume macht `tools/day_pictures.gd`.
+
 ## Gameplay einstellen
 Tempo, Preise, Löhne, Auftragsraten und Ausbauten stehen alle in `scripts/game/balance.gd`: Zahl ändern, Spiel neu starten.
 Stapelregeln (leicht und normal), Einrasten, Bruch, Prämien und die Mischung der Aufträge stehen dort unter „Regalware“.
 Reichweite, Zielkegel, Puffer und Lenkhilfe stehen in `scripts/player/assist.gd`.
 Ziele und Aufgaben stehen oben in `scripts/game/progress.gd`, Ein- und Verkaufspreise der Waren in `scripts/warehouse/goods.gd`.
 Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung andere Zahlen erwarten.
+
+## Abwechslung und Langzeitkurve
+- Aufträge haben manchmal eine Besonderheit (Zeichen auf der Auftragskarte): **Stapelfolge** (Reihenfolge von unten), **Zerbrechlich** (sanft bremsen, weite Kurven), **Doppelfuhre** (zwei Paletten kurz nacheinander), **Abholfenster** (verladen, solange der Abholer da ist). Gelingt sie, zahlt der Auftrag mehr; sonst gibt es den normalen Lohn. Wer sie oft schafft, bekommt sie schwerer, später mehrere zugleich.
+- Jeder Tag kann eine eigene Regel haben (Zeichen oben rechts), etwa Erntetag, Großkunde oder Betriebsausflug.
+- Alles steht als Tabelle in `scripts/game/variety.gd`: `QUIRKS`, `PAIRS`, `DAYS`. Eine neue Zeile ist neuer Inhalt; nur eine ganz neue Art Besonderheit braucht dazu eine Prüfung in `quirk.gd`. Häufigkeit, Tageslänge und Schwellen: Abschnitt „Abwechslung“ in `balance.gd`
+- Jeder Standort arbeitet anders (`PLACES` in derselben Datei): Hafen mit vielen Sorten und Stapelfolge, Güterbahnhof mit drei Aufträgen auf einmal zum selben Tor, Flughafen mit Abholfenstern und mehr Eile, Autobahnkreuz mit empfindlicher Ware
+- Fristen von Doppelfuhre und Abholfenster: `PAIR_TIMES` und `WINDOW_TIMES` in `balance.gd`, dahinter das Ziel `DEADLINE_EASY`/`DEADLINE_HARD`
+- Der Arbeitstag gibt den Takt vor: `Day.season()` ist der Tag der Langzeitkurve, `Day.open_shift(tag, schwerpunkt)` beginnt ihn nach der Ansage. Alle Fristen laufen nur in der Schicht (`Game._run_shift`).
+- Kurve ausrechnen, ohne zu spielen: `godot --headless --path . -s res://tools/curve.gd -- stunden=50 liste`. Zeigt je Spielertyp Einkommen, Käufe, Neues und die längste Strecke ohne Neues; Annahmen oben in `tools/curve_model.gd`
+- Den Bot mit Besonderheiten spielen lassen: `tools/play_first_order.gd -- <ordner> auftraege=10 saat=1 besonders typ=normal tag=zwilling`; Bilder der Anzeige: `tools/quirk_pictures.gd -- <ordner>`
+- Konzept für die Zeit danach: `entwuerfe/langzeit.md`
 
 ### Deutsch und Englisch
 
@@ -161,21 +176,12 @@ Begriffe, damit alles gleich heißt:
 | Warenausgang (WA) | dispatch | einlagern | store |
 | Pickzettel | pick list | Punktlandung | spot on |
 | Lagerstufe | warehouse level | Serie | streak |
+| Bodenreihe / volle Reihen | floor row / full rows | Stapelfolge / Zerbrechlich | stacking order / fragile |
+| Doppelfuhre / Abholfenster | double load / pickup window | Abholer | driver |
 | Ausbauten | upgrades | Umzug | move |
 
 „WE 1“ und „WA 2“ bleiben in beiden Sprachen, denn so steht es an den Toren.
 
-Arbeitstag: `scripts/day/` (`day.gd` Ablauf, `entrance.gd` Gebäude, `rooms.gd` Einrichtung, `swing_door.gd` Türen), Anzeige in `scripts/ui/day_view.gd`,
-Zeiten in `balance.gd` unter „Arbeitstag". Ganze Tage spielt `tools/play_day.gd`, Bilder der Räume macht `tools/day_pictures.gd`.
-
-## Abwechslung und Langzeitkurve
-- Aufträge haben manchmal eine Besonderheit (Zeichen auf der Auftragskarte): **Stapelfolge** (Reihenfolge von unten), **Zerbrechlich** (sanft bremsen, weite Kurven), **Doppelfuhre** (zwei Paletten kurz nacheinander), **Abholfenster** (verladen, solange der Abholer da ist). Gelingt sie, zahlt der Auftrag mehr; sonst gibt es den normalen Lohn. Wer sie oft schafft, bekommt sie schwerer, später mehrere zugleich.
-- Jeder Tag kann eine eigene Regel haben (Zeichen oben rechts), etwa Erntetag, Großkunde oder Betriebsausflug.
-- Alles steht als Tabelle in `scripts/game/variety.gd`: `QUIRKS`, `PAIRS`, `DAYS`. Eine neue Zeile ist neuer Inhalt; nur eine ganz neue Art Besonderheit braucht dazu eine Prüfung in `quirk.gd`. Häufigkeit, Tageslänge und Schwellen: Abschnitt „Abwechslung“ in `balance.gd`
-- Schnittstelle für die Morgenbesprechung: `progress.variety.offers(tag)` nennt bis zu drei Tage zur Wahl, `begin_day(tag, wahl)` beginnt ihn und schaltet die eigene Uhr ab
-- Kurve ausrechnen, ohne zu spielen: `godot --headless --path . -s res://tools/curve.gd -- stunden=50 liste`. Zeigt je Spielertyp Einkommen, Käufe, Neues und die längste Strecke ohne Neues; Annahmen oben in `tools/curve_model.gd`
-- Den Bot mit Besonderheiten spielen lassen: `tools/play_first_order.gd -- <ordner> auftraege=10 saat=1 besonders`; Bilder der Anzeige: `tools/quirk_pictures.gd -- <ordner>`
-- Konzept für die Zeit danach: `entwuerfe/langzeit.md`
 
 ## Ordner
 - `assets/textures/HERKUNFT.md` nennt Quelle und Lizenz der Texturen, `assets/sounds/HERKUNFT.md` die der Geräusche

@@ -316,6 +316,8 @@ const VARIETY_DAY := 600.0
 ## Anteil der neuen Aufträge mit einer Besonderheit, und wie viele davon höchstens zugleich offen sind.
 const QUIRK_SHARE := 0.4
 const QUIRK_MOST := 2
+## So viele der besonderen Aufträge haben die Eigenheit des Standorts (siehe Variety.PLACES).
+const PLACE_SHARE := 0.5
 ## So oft kommt die schwerste Fassung, die man schon kann, und so oft zwei Besonderheiten auf einmal.
 const QUIRK_TOP := 0.65
 const QUIRK_PAIRS := 0.35
@@ -323,8 +325,20 @@ const QUIRK_PAIRS := 0.35
 const QUIRK_GRADES: Array[int] = [3, 7, 13, 22]
 ## So lange lässt das Personal einen besonderen Auftrag für dich liegen.
 const QUIRK_HOLD := 240.0
+## Fristen je Stufe in Sekunden, aus Läufen von tools/play_first_order.gd mit typ= abgeleitet.
+## Doppelfuhre, Abstand der beiden Paletten: ruhig 125–141, normal 82–100, geübt 59–65; steht die zweite fertig
+## neben dem Tor, 21–23. Darunter geht es nur mit beiden zugleich auf dem großen BT.
+const PAIR_TIMES: Array[float] = [140.0, 100.0, 65.0, 35.0, 15.0]
+## Abholfenster, so lange nach dem Abholer war man da: ruhig 65–154, normal 0–85, geübt meist unter 30.
+const WINDOW_TIMES: Array[float] = [120.0, 75.0, 45.0, 25.0, 12.0]
+## Das Ziel dahinter, als Anteil der Zeit, die der angenommene Spielertyp für einen Auftrag braucht (siehe
+## CurveModel.PLAYERS): Die erste Stufe lässt Normalen Luft, die letzte verlangt von Geübten Vorbereitung.
+const DEADLINE_EASY := 1.25
+const DEADLINE_HARD := 0.25
 ## Nach so vielen Sekunden kommt der Abholer.
 const WINDOW_WAIT := Vector2(100.0, 170.0)
+## So lange vorher schlägt der Wegweiser den Auftrag vor: etwa so lange, wie man zum Packen braucht.
+const WINDOW_LEAD := 60.0
 
 # --- Regen ---
 
@@ -354,3 +368,8 @@ const DAY_MORNING := 45.0
 const DAY_FIRST_ORDER := 4.0
 ## Taste so lange halten, um den Weg am Morgen oder zum Auto zu überspringen.
 const DAY_SKIP := 0.7
+## Tagesziel zur Ansage: so viel vom Vortag muss es werden, und so viel vom Verdienst des Tages gibt es dafür dazu.
+const DAY_GOAL_SHARE := 0.9
+const DAY_GOAL_BONUS := 0.1
+## Zwischen diesen Uhrzeiten geht in die Kantine, wer gerade nichts zu tun hat.
+const DAY_LUNCH := Vector2(11 * 60 + 30, 12 * 60 + 15)

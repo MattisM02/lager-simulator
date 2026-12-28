@@ -118,7 +118,7 @@ var learned := {}
 var rows := 0
 var stats := {&"shipped": 0, &"stacked": 0, &"crates": 0, &"earned": 0, &"best_streak": 0,
 		&"stored": 0, &"precise": 0, &"gripped": 0, &"driven": 0, &"bought": 0,
-		&"own": 0, &"rushed": 0, &"tours": 0, &"parcels": 0}
+		&"own": 0, &"rushed": 0, &"tours": 0, &"parcels": 0, &"swift": 0, &"clean": 0}
 ## Wie oft man schon umgezogen ist, die dabei gesammelten Sterne und der Umsatz am jetzigen Ort.
 var site := 0
 var stars := 0
@@ -406,7 +406,12 @@ func skill_level(index: int) -> int:
 
 
 func good_level(good: StringName) -> int:
-	return 1 + GOOD_STEPS.filter(func(step: int) -> bool: return sold.get(good, 0) >= step).size()
+	# Läuft für jede Zeile jeder Auftragskarte, deshalb ohne Zwischenliste.
+	var count_sold: int = sold.get(good, 0)
+	var level_now := 1
+	for step: int in GOOD_STEPS:
+		level_now += int(count_sold >= step)
+	return level_now
 
 
 func good_factor(good: StringName) -> float:

@@ -336,7 +336,7 @@ func _pull_row(to: Vector3, delta: float) -> void:
 		return
 	_ghost.visible = false
 	_note.visible = true
-	_note.text = "%s  ·  %s" % [_count(tool, _row.size()), Ui.euro(_row.size() * ITEMS[tool].price)]
+	_note.text = "%s  ·  %s" % [Planner.count_of(tool, _row.size()), Ui.euro(_row.size() * ITEMS[tool].price)]
 	if trouble:
 		_note.text += "\n" + tr(trouble)
 	_note.modulate = Color(1.0, 0.86, 0.82) if trouble else Color(0.45, 0.95, 0.55)
@@ -624,6 +624,11 @@ func _footprint(store: Store) -> Rect2:
 	return Rect2(Vector2(store.global_position.x, store.global_position.z) - flat / 2, flat)
 
 
+## „3 Regale“, „1 Bodenreihe“
+static func count_of(kind: StringName, count: int) -> String:
+	return Words.many("%d Regal", "%d Regale", count) % count if kind == &"regal" else Words.many("%d Bodenreihe", "%d Bodenreihen", count) % count
+
+
 ## So viele Palettenplätze bringt ein Lagerplatz dieser Art.
 static func places(item: StringName) -> int:
 	return (Rack.LEVELS.size() if item == &"regal" else 1) * Store.PER_LEVEL
@@ -709,7 +714,7 @@ func _undo_row(row: int) -> bool:
 	if blocked:
 		# Warum der Rest bleibt, steht schon da.
 		return true
-	_game.message.emit(tr("%s zurückgenommen: +%s") % [tr(STORES[kind].one) if count == 1 else _count(kind, count), Ui.euro(count * price)])
+	_game.message.emit(tr("%s zurückgenommen: +%s") % [tr(STORES[kind].one) if count == 1 else Planner.count_of(kind, count), Ui.euro(count * price)])
 	return true
 
 
@@ -813,7 +818,3 @@ func demolish(at: Vector3) -> bool:
 func _fit_note() -> void:
 	_note_card.set_shader_parameter("size", Crew.tag_size(_note) + Vector2(0.8, 0.4))
 	_note_card.set_shader_parameter("tint", _note.modulate)
-
-
-static func _count(kind: StringName, count: int) -> String:
-	return (Words.many("%d Regal", "%d Regale", count) if kind == &"regal" else Words.many("%d Bodenreihe", "%d Bodenreihen", count)) % count

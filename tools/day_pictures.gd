@@ -23,9 +23,24 @@ const VIEWS := {
 	"stempeluhr": [Vector3(32.7, 2.65, -2.6), -5.0, 0.0, 75.0, false],
 	"abgang": [Vector3(32.3, 2.65, -3.8), -10.0, 90.0, 75.0, false],
 	"lagerraum": [Vector3(31.0, 2.65, 2.9), -8.0, 60.0, 80.0, false],
-	"buerohaus": [Vector3(32.7, 2.65, 15.4), -2.0, 200.0, 75.0, false],
+	"foyer": [Vector3(32.0, 2.65, 13.6), -4.0, 205.0, 80.0, false],
+	"foyer_flur": [Vector3(35.6, 2.65, 19.3), -4.0, 40.0, 80.0, false],
+	"buerotrakt": [Vector3(35.4, 2.65, 18.6), -4.0, 185.0, 75.0, false],
+	"ausgabe": [Vector3(37.2, 2.65, 13.2), -6.0, 0.0, 85.0, false],
+	"pinnwand": [Vector3(31.75, 2.55, 9.4), 0.0, -90.0, 80.0, false],
+	"pinnwand_nah": [Vector3(32.75, 2.6, 8.9), 0.0, -90.0, 65.0, false],
+	"parkplatz": [Vector3(27.0, 1.65, 37.0), 2.0, -35.0, 75.0, false],
 	"tuer_innen": [Vector3(19.5, 1.65, -3.0), 0.0, -100.0, 75.0, false],
 	"luft": [Vector3(-10, 45, 75), -30.0, -30.0, 60.0, false],
+	"buero": [Vector3(30.9, 5.6, 8.3), -7.0, 60.0, 80.0, false],
+	"buero_ost": [Vector3(25.0, 5.6, 8.2), -8.0, -65.0, 80.0, false],
+	"ausblick": [Vector3(26.5, 5.6, 3.6), -8.0, 90.0, 75.0, false],
+	"bueroscheibe": [Vector3(24.9, 5.6, 5.6), -18.0, 90.0, 80.0, false],
+	"buerotreppe": [Vector3(32.4, 2.65, -1.9), 12.0, 90.0, 75.0, false],
+	"treppe_ab": [Vector3(25.2, 5.6, -1.9), -22.0, -90.0, 75.0, false],
+	"hallenblick": [Vector3(12.0, 1.65, 6.0), 10.0, -90.0, 75.0, false],
+	"besprechung": [Vector3(0, 1.65, 0), -6.0, 90.0, 75.0, false],
+	"mittag": [Vector3(34.4, 2.65, 15.6), -8.0, -45.0, 80.0, false],
 	"zufahrt": [Vector3(27.4, 3.0, 58.0), -5.0, 0.0, 60.0, false],
 }
 
@@ -34,9 +49,33 @@ func _initialize() -> void:
 	_run()
 
 
+## Vom Stempeln bis zur Ansage, mit sieben Leuten: der Kreis, beide Wahlen und die Antworten.
+func _meet(game: Game, folder: String) -> void:
+	game.player.rig.camera.make_current()
+	game.get_node("Hud").show()
+	game.progress.owned[&"personal"] = 7
+	game.day.number = 24
+	game.day.arrive()
+	for i in 90:
+		await process_frame
+	game.day.changed = true
+	game.player.dress(true)
+	game.day._stamp()
+	game.day._put(game.day.meeting.spot(), PI / 2)
+	for view: Array in [["1", 50, -1], ["2", 50, 0], ["3", 8, 1]]:
+		if view[2] >= 0:
+			(game.get_node("Hud") as Hud)._meeting.choose(view[2])
+		for i: int in view[1]:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(folder.path_join("besprechung_%s.png" % view[0]))
+
+
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var main: Node = (load(ProjectSettings.get_setting("application/run/main_scene")) as PackedScene).instantiate()
+	if "en" in args:
+		Settings.change(&"sprache", 1)
 	(main.get_node("Player") as Player).capture_mouse = false
 	root.add_child(main)
 	var game := main as Game
@@ -52,6 +91,22 @@ func _run() -> void:
 		if args.size() > 1 and name not in args.slice(1):
 			continue
 		var view: Array = VIEWS[name]
+		if name == "besprechung":
+			await _meet(game, args[0])
+			continue
+		if name == "mittag":
+			game.progress.owned[&"personal"] = 7
+			game.orders.clear()
+			game._order_timer = INF
+			game.day.running = true
+			game.day.phase = Day.Phase.WORK
+			game.day.minutes = Balance.DAY_LUNCH.x + 1
+			for i in 60:
+				await process_frame
+			for i in game.crew.members().size():
+				var member := game.crew.members()[i]
+				member._home = PackedVector3Array([game.crew.canteen_spot(i)])
+				member.position = game.crew.canteen_spot(i)
 		camera.position = view[0]
 		camera.rotation_degrees = Vector3(view[1], view[2], 0)
 		camera.fov = view[3]

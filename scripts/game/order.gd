@@ -76,7 +76,7 @@ static func _crates(order_number: int, rng: RandomNumberGenerator, sure: StringN
 	var lines := {}
 	# Mit der Zeit kommen mehr Sorten auf eine Palette.
 	var span := Balance.ORDER_KINDS
-	var kinds := mini(rng.randi_range(span.x + int(order_number >= Balance.MORE_KINDS_FROM), clampi(span.x + order_number / 3, span.x, span.y)), goods.size())
+	var kinds := mini(rng.randi_range(span.x + int(order_number >= Balance.MORE_KINDS_FROM), clampi(span.x + order_number / 3, span.x, span.y)) + int(Variety.place(&"kinds", 0)), goods.size())
 	for i in kinds:
 		lines[goods.pop_at(goods.find(sure) if i == 0 and sure else rng.randi_range(0, goods.size() - 1))] = Balance.GRIP_CRATES
 	# Die übrigen Lagen verteilen sich auf die Sorten.
@@ -96,7 +96,7 @@ static func _kind_for(order_number: int, rng: RandomNumberGenerator, sure: Strin
 		return &"regal"
 	if order_number <= Balance.FRUIT_FIRST:
 		return &"boden"
-	return &"regal" if order_number == Balance.FRUIT_FIRST + 1 or rng.randf() < Balance.SHELF_SHARE else &"boden"
+	return &"regal" if order_number == Balance.FRUIT_FIRST + 1 or rng.randf() < Variety.place(&"shelf", Balance.SHELF_SHARE) else &"boden"
 
 
 ## Obst (&"boden") oder Regalware (&"regal").
@@ -192,12 +192,24 @@ static func best_for(orders: Array[Order], pallet: Pallet, hand: Array = []) -> 
 	var least := INF
 	var started := pallet != null and not pallet.crates.is_empty()
 	for order in orders:
-		# Bei Gleichstand gewinnt der eilige.
-		var wrong := (order.misfit(pallet, hand) if started else 0) - (0.5 if order.rush > 0.0 else 0.0)
+		# Bei Gleichstand gewinnt, was drängt.
+		var wrong := (order.misfit(pallet, hand) if started else 0) - order.pull()
 		if wrong < least:
 			least = wrong
 			best = order
 	return best
+
+
+## Wie sehr der Auftrag drängt, unter 1: die zweite Palette einer begonnenen Doppelfuhre zuerst, dann ein
+## Abholer, für den man jetzt losfahren muss, dann der Eilauftrag.
+func pull() -> float:
+	var pair := quirk(&"paar")
+	if pair and pair.left > 0.0:
+		return 0.8
+	var window := quirk(&"fenster")
+	if window and window.wait <= Balance.WINDOW_LEAD:
+		return 0.6
+	return 0.5 if rush > 0.0 else 0.0
 
 
 ## Wie schlecht die Palette passt. Fehlendes legt man noch dazu, was nicht hineingehört, wiegt schwer:

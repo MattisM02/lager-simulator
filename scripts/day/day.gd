@@ -9,13 +9,18 @@ signal stepped(what: StringName)
 signal ended(result: Dictionary)
 ## Ein neuer Morgen am Auto.
 signal began(number: int)
+## An der Tafel im Büro: die Ausbauten zeigen.
+signal board_used
 
 ## MORNING: vom Auto bis zur Stempeluhr. WORK: eingestempelt. EVENING: ausgestempelt, auf dem Weg
 ## zum Auto. HOME: Der Tag ist abgerechnet, bis es weitergeht.
-enum Phase { MORNING, WORK, EVENING, HOME }
+## MEETING: gestempelt, aber die Ansage im Lager steht noch aus.
+enum Phase { MORNING, WORK, EVENING, HOME, MEETING }
 
 ## Welche Zahlen aus der Statistik abends in der Bilanz stehen.
 const COUNTED: Array[StringName] = [&"earned", &"shipped", &"own", &"crates"]
+## Dazu, woran sich die Tagesziele messen (Briefing.FOCUS).
+const MEASURED: Array[StringName] = [&"swift", &"clean", &"stored", &"trained"]
 ## So nah muss man an Spind, Uhr und Auto stehen.
 const REACH := 1.7
 const CHANGE_TIME := 1.1
@@ -28,12 +33,17 @@ var minutes := float(Balance.DAY_START)
 var changed := true
 ## Läuft die Uhr? Tests und Werkzeuge, die nur die Szene einbauen, arbeiten in einer Schicht ohne Ende.
 var running := false
+## Schwerpunkt aus der Ansage und wie viel davon heute das Ziel ist. Leer an Tagen ohne Ansage.
+var focus := &""
+var goal := 0
+var meeting: Meeting
 ## Wie lange die Taste zum Überspringen schon gehalten wird, 0 bis 1.
 var skipping := 0.0
 ## Zahlen vom Morgen und die Bilanz des Vortags.
 var _before := {}
 var _last := {}
 var _said_end := false
+var _nodding := false
 var _busy := 0.0
 var _sun_shown := -100.0
 
@@ -44,10 +54,12 @@ var _place: Entrance
 func _init(game: Game) -> void:
 	name = "Day"
 	_game = game
+	meeting = Meeting.new(game)
 
 
 func _ready() -> void:
 	_place = _game.entrance
+	add_child(meeting)
 	_place.hall_door.allowed = func() -> bool: return phase != Phase.MORNING
 	if _before.is_empty():
 		_count()
@@ -64,6 +76,24 @@ func is_working() -> bool:
 ## Kommen noch neue Aufträge, und fängt das Personal noch etwas an?
 func takes_orders() -> bool:
 	return is_working() and minutes < Balance.DAY_LAST_ORDER
+
+
+## Vom Auto bis zur Ansage, und danach noch, bis der Kreis sich auflöst.
+func is_before_work() -> bool:
+	return running and (phase in [Phase.MORNING, Phase.MEETING] or _nodding)
+
+
+## Zeit für die Pause in der Kantine?
+func is_lunch() -> bool:
+	return running and is_working() and minutes >= Balance.DAY_LUNCH.x and minutes < Balance.DAY_LUNCH.y
+
+
+## Der wievielte Tag der Langzeitkurve heute ist. Ältere Spielstände haben dort schon mehr Tage hinter sich als hier.
+func season() -> int:
+	var variety := _game.progress.variety
+	if not phase in [Phase.MORNING, Phase.MEETING]:
+		return variety.day
+	return maxi(number, variety.day + (1 if number > 1 else 0))
 
 
 func is_over() -> bool:
@@ -99,18 +129,26 @@ func arrive() -> void:
 	minutes = Balance.DAY_ARRIVE
 	changed = false
 	_said_end = false
+	focus = &""
+	goal = 0
+	_game.progress.variety.clocked = false
 	_count()
+	meeting.call_in()
 	_game.player.dress(false)
 	_put(Entrance.CAR_SPOT, Entrance.CAR_YAW)
-	Noises.play(_game, &"car_door", Entrance.CAR_SPOT + Vector3.UP)
+	DaySounds.play(_place, &"car_door", Entrance.CAR + Vector3.UP)
 	began.emit(number)
 
 
 ## Ein geladener Stand mitten am Tag, oder ein älterer ohne Tag: gleich in der Schicht.
 func resume() -> void:
 	running = true
+	# Der Tag gibt die besonderen Tage vor, nicht deren eigene Uhr.
 	_game.progress.variety.clocked = false
+	_apply_focus()
 	match phase:
+		Phase.MEETING:
+			_put(Entrance.CLOCK, 0.0)
 		Phase.MORNING:
 			_game.player.dress(changed)
 			_put(Entrance.CAR_SPOT, Entrance.CAR_YAW)
@@ -121,8 +159,8 @@ func resume() -> void:
 
 
 func _count() -> void:
-	for id in COUNTED:
-		_before[id] = _game.progress.stat(id)
+	for id in COUNTED + MEASURED:
+		_before[id] = Briefing.count(_game.progress, id)
 
 
 func _put(at: Vector3, yaw: float) -> void:
@@ -147,6 +185,11 @@ func _process(delta: float) -> void:
 	match phase:
 		Phase.MORNING:
 			minutes = minf(minutes + delta * (Balance.DAY_START - Balance.DAY_ARRIVE) / Balance.DAY_MORNING, Balance.DAY_START - 1.0)
+			meeting.tick()
+		Phase.MEETING:
+			meeting.tick()
+			if not meeting.is_open and _game.player.has_control() and meeting.reached():
+				_open_meeting()
 		Phase.WORK:
 			minutes = minf(minutes + delta * (Balance.DAY_END - Balance.DAY_START) / Balance.DAY_LENGTH, Balance.DAY_LATEST)
 			if is_over() and not _said_end:
@@ -167,7 +210,7 @@ func _drift() -> void:
 
 
 func _skip(delta: float) -> void:
-	var can: bool = phase in [Phase.MORNING, Phase.EVENING] and _game.player.has_control() and not _game.curtained and _busy == 0.0 \
+	var can: bool = phase in [Phase.MORNING, Phase.MEETING, Phase.EVENING] and not meeting.is_open and _game.player.has_control() and not _game.curtained and _busy == 0.0 \
 			and not _game.player.rig.is_arriving()
 	if not can or not Input.is_action_pressed(&"skip_way"):
 		skipping = 0.0
@@ -176,23 +219,56 @@ func _skip(delta: float) -> void:
 	if skipping < 1.0:
 		return
 	skipping = 0.0
+	if phase == Phase.EVENING:
+		_go_home()
+		return
+	# Die Ansage selbst macht man immer; mit zweimal Bestätigen ist sie fertig.
 	if phase == Phase.MORNING:
 		changed = true
 		_game.player.dress(true)
-		_put(Entrance.HALL_SPOT, PI / 2)
 		_stamp()
-	else:
-		_go_home()
+	_put(meeting.spot(), PI / 2)
 
 
 func _stamp() -> void:
-	phase = Phase.WORK
-	minutes = maxf(minutes, Balance.DAY_START)
+	phase = Phase.MEETING
+	minutes = Balance.DAY_START
 	_place.punch()
-	# Was heute besonders ist, gilt ab dem Stempeln.
-	_game.progress.variety.begin_day(number)
-	_game.start_shift()
+	DaySounds.play(_place, &"punch_clock", Entrance.CLOCK + Vector3.UP * 1.3)
 	stepped.emit(&"stempeln")
+
+
+func _open_meeting() -> void:
+	var rig := _game.player.rig
+	create_tween().tween_method(func(yaw: float) -> void: rig.yaw = yaw, rig.yaw, rig.yaw + angle_difference(rig.yaw, PI / 2), 0.35).set_trans(Tween.TRANS_SINE)
+	rig.pitch = 0.0
+	meeting.open()
+
+
+## Die Ansage ist gemacht: Der gewählte Tag beginnt, siehe Variety und Briefing.
+func open_shift(day: StringName, on: StringName) -> void:
+	focus = on
+	goal = Briefing.target(focus, _last)
+	_apply_focus()
+	_game.progress.variety.begin_day(season(), day)
+	phase = Phase.WORK
+	_game.start_shift()
+	stepped.emit(&"ansage")
+	_nodding = true
+	# Erst nicken, dann verteilen sich alle.
+	await get_tree().create_timer(1.4, false).timeout
+	_nodding = false
+	meeting.dismiss()
+	_game.crew.dismiss()
+
+
+func _apply_focus() -> void:
+	_game.progress.variety.focus = Briefing.FOCUS[focus].effects if Briefing.FOCUS.has(focus) else {}
+
+
+## So viel ist vom Tagesziel geschafft.
+func reached_goal() -> int:
+	return Briefing.count(_game.progress, Briefing.FOCUS[focus].goal) - int(_before.get(Briefing.FOCUS[focus].goal, 0)) if focus != &"" else 0
 
 
 ## Kisten in der Hand kommen zurück zu ihrer Ware ins Regal. Wo kein Platz ist, bleiben sie in der Hand: Verloren geht nichts.
@@ -218,17 +294,27 @@ func _stamp_out() -> void:
 	_put_back()
 	phase = Phase.EVENING
 	_place.punch()
+	DaySounds.play(_place, &"punch_clock", Entrance.CLOCK + Vector3.UP * 1.3)
 	stepped.emit(&"ausstempeln")
 
 
 ## Der Tag wird abgerechnet. Weiter geht es mit go_on().
 func _go_home() -> void:
 	phase = Phase.HOME
+	for id: StringName in [&"keys", &"car_door", &"car_start"]:
+		DaySounds.play(_place, id, Entrance.CAR + Vector3.UP)
 	var result := {"number": number, "before": _last}
+	if focus != &"":
+		var done := reached_goal()
+		var bonus := roundi((_game.progress.stat(&"earned") - int(_before.get(&"earned", 0))) * Balance.DAY_GOAL_BONUS) if done >= goal else 0
+		if bonus > 0:
+			_game.pay_goal(bonus)
+		result["goal"] = {"focus": focus, "done": done, "target": goal, "bonus": bonus}
+	_last = {}
+	for id in COUNTED + MEASURED:
+		_last[id] = Briefing.count(_game.progress, id) - int(_before.get(id, 0))
 	for id in COUNTED:
-		result[id] = _game.progress.stat(id) - int(_before.get(id, 0))
-	_last = {"earned": result.earned, "shipped": result.shipped, "own": result.own, "crates": result.crates}
-	Noises.play(_game, &"car_start", Entrance.CAR_SPOT + Vector3.UP)
+		result[id] = _last[id]
 	stepped.emit(&"heimfahrt")
 	ended.emit(result)
 
@@ -259,6 +345,10 @@ func _at_hand() -> Array:
 		for spot: Vector3 in [Entrance.MEN_LOCKER, Entrance.WOMEN_LOCKER]:
 			if _near(spot, REACH):
 				return ["E  Umziehen", _change.bind(spot)]
+	if phase == Phase.WORK and _near(Office.DESK, REACH):
+		return ["E  Planen", player.rig.toggle_plan]
+	if phase == Phase.WORK and _near(Office.BOARD - Vector3(0, 0, 1.4), REACH):
+		return ["E  Ausbauen", board_used.emit]
 	if _near(Entrance.CLOCK, REACH):
 		if phase == Phase.MORNING:
 			return ["E  Einstempeln", _stamp] if changed else ["Erst umziehen", Callable()]
@@ -293,11 +383,13 @@ func use() -> bool:
 func _change(spot: Vector3) -> void:
 	_busy = CHANGE_TIME
 	_place.swing_locker(spot)
-	Noises.play(_game, &"clothes", spot + Vector3.UP)
+	DaySounds.play(_place, &"locker_open", spot + Vector3.UP)
+	DaySounds.play(_place, &"clothes", spot + Vector3.UP)
 	stepped.emit(&"umziehen")
 	await get_tree().create_timer(CHANGE_TIME * 0.6).timeout
 	changed = true
 	_game.player.dress(true)
+	DaySounds.play(_place, &"locker_close", spot + Vector3.UP)
 
 
 ## Nächster Schritt des Tages für den Wegweiser, leer während der Arbeit.
@@ -318,6 +410,8 @@ func way() -> Dictionary:
 				return _step("Ausstempeln", Entrance.CLOCK, &"uhr")
 			if Entrance.covers(here):
 				return _step("Ins Lager", Entrance.HALL_SPOT, &"tuer")
+		Phase.MEETING:
+			return _step("Besprechung", meeting.spot(), &"personal") if not meeting.is_open else {}
 		Phase.EVENING:
 			return _step("Nach Hause", Entrance.CAR_SPOT, &"auto")
 	return {}
@@ -343,7 +437,7 @@ func _step(text: String, at: Vector3, sign: StringName) -> Dictionary:
 
 
 func to_save() -> Dictionary:
-	return {"number": number, "phase": phase, "minutes": minutes, "changed": changed, "before": _before.duplicate(), "last": _last.duplicate()}
+	return {"number": number, "phase": phase, "minutes": minutes, "changed": changed, "before": _before.duplicate(), "last": _last.duplicate(), "focus": focus, "goal": goal}
 
 
 ## Ältere Spielstände kennen keinen Tag: Sie beginnen mit einer Schicht am ersten.
@@ -354,6 +448,10 @@ func from_save(data: Dictionary) -> void:
 	changed = data.get("changed", true)
 	_before = data.get("before", {})
 	_last = data.get("last", {})
+	focus = data.get("focus", &"")
+	if not Briefing.FOCUS.has(focus):
+		focus = &""
+	goal = data.get("goal", 0)
 	if _before.is_empty():
 		_count()
 	_said_end = minutes >= Balance.DAY_END
