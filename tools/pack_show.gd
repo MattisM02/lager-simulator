@@ -185,5 +185,5 @@ func _damage(file: String, ids: Array) -> void:
 				print("%s Stufe %d: %d Dreiecke statt %d" % [ids[i], stage, node.mesh.surface_get_array_index_len(0) / 3, Packs.mesh(ids[i]).surface_get_array_index_len(0) / 3])
 	_camera.position = Vector3(0, 2.6, 5.4)
 	_camera.look_at(Vector3(0, 0.05, 0.9))
-	_camera.fov = 34.0
+	_camera.fov = 39.0
 	await _shoot(file)
