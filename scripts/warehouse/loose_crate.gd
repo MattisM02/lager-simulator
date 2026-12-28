@@ -9,9 +9,12 @@ const FASTEST := 4.0
 ## Höher oder tiefer kommt keine Hand hin: Dann liegt sie wieder, wo man sie zuletzt greifen konnte.
 const HIGHEST := 1.7
 const LOWEST := -0.4
+## Verliert sie auf einmal so viel Tempo (m/s), ist sie aufgeprallt. Regalware kann dabei zerbrechen, siehe Game.land.
+const IMPACT := 1.0
 
 var good := &""
 var _safe := Vector3.INF
+var _was := Vector3.ZERO
 
 
 ## Legt eine Kiste in die Welt: at ist ihr Fuß, push ihr Schwung.
@@ -51,6 +54,9 @@ func _ready() -> void:
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	state.linear_velocity = state.linear_velocity.limit_length(FASTEST)
+	if Goods.is_pack(good) and _was.length() - state.linear_velocity.length() > IMPACT:
+		get_tree().call_group_flags(SceneTree.GROUP_CALL_DEFERRED, "game", "land", self, _was)
+	_was = state.linear_velocity
 	var at := state.transform.origin
 	if at.y < LOWEST or at.y > HIGHEST and state.linear_velocity.length() < 0.05:
 		state.transform = Transform3D(Basis.IDENTITY, _safe)

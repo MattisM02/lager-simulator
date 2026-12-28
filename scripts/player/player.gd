@@ -621,6 +621,11 @@ func turn_pack() -> void:
 
 
 ## Der angefangene Stapel, vor dem man steht, auch auf einem Fahrzeug.
+## Die Palette, an der man gerade stapelt: die mit der Vorschau, sonst der nächste Stapel in Reichweite.
+func stack_at_hand() -> Pallet:
+	return stacker.pallet if stacker.visible and is_instance_valid(stacker.pallet) else _stack_in_reach()
+
+
 func _stack_in_reach() -> Pallet:
 	var best: Pallet = null
 	for pallet: Pallet in Pallet.near(get_tree(), global_position, NEAR + 0.6) + _carried_pallets():

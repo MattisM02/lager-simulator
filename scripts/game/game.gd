@@ -1670,6 +1670,7 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 	for piece in pieces:
 		out += Vector3(piece.at.x, 0, piece.at.z)
 	var angle := atan2(out.x, out.z) if out.length() > 0.05 else PI / 2
+	var shards := false
 	for i in pieces.size():
 		var piece := pieces[i]
 		for n in piece.count:
@@ -1679,15 +1680,17 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 		for n in piece.count:
 			places.append(from * PackView.spot(piece, n))
 		var broken := 0
-		if Breakage.can_break(piece.good):
-			for n in piece.count:
-				broken += int(rng.randf() < Balance.BREAK_CHANCE)
+		var chance := Breakage.chance(piece.good, Breakage.fall_speed(places[-1].origin.y + Packs.CATALOG[piece.good].size.y))
+		for n in piece.count:
+			broken += int(rng.randf() < chance)
 		var at := _free_floor(pallet, angle, i)
 		if broken < piece.count:
 			Fallen.drop(self, piece.good, piece.count - broken, mini(piece.hurt, piece.count - broken), at, places.slice(broken))
 		if broken > 0:
-			Fallen.drop(self, piece.good, broken, broken, at + Vector3(0.25, 0, 0.2), places.slice(0, broken), true)
-			Breakage.pour(at, piece.good, broken, (at - pallet.global_position).normalized())
+			# Ein Rest je Griff ist gut zu greifen, der Inhalt läuft aus.
+			Fallen.drop(self, piece.good, 1, 1, at + Vector3(0.3, 0, 0.25), places.slice(0, 1), true)
+			Breakage.pour(at, piece.good, broken, (at - pallet.global_position).normalized(), not shards and Breakage.is_glass(piece.good))
+			shards = shards or Breakage.is_glass(piece.good)
 			_replace(piece.good)
 	Dust.puff(self, pallet.global_position, Vector2(1.6, 2.0), pallet.global_rotation.y, 0.7)
 	var lying := get_tree().get_nodes_in_group("lying").filter(func(node: Node) -> bool: return node is Fallen)
@@ -1699,6 +1702,50 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 		if not lying[i].broken:
 			_replace(lying[i].good)
 	message.emit("Der Stapel ist gekippt: aufheben und neu setzen")
+
+
+## Eine lose Packung prallt mit diesem Schwung auf, geworfen oder gefallen. Sie zerbricht, bleibt nach den normalen
+## Stapelregeln auf einer Palette stehen oder liegt einfach da. Ein harter Treffer wirft den Stapel um.
+func land(crate: LooseCrate, velocity: Vector3) -> void:
+	if not is_instance_valid(crate) or crate.is_queued_for_deletion() or not Goods.is_pack(crate.good):
+		return
+	var good := crate.good
+	var foot := crate.frame().origin
+	var pallet := _pallet_below(foot)
+	if pallet and pallet.stack:
+		if velocity.length() >= Balance.HIT_STACK.y:
+			pallet.collapse(null)
+			pallet = null
+		elif velocity.length() >= Balance.HIT_STACK.x:
+			pallet.shake(inverse_lerp(Balance.HIT_STACK.x, Balance.HIT_STACK.y, velocity.length()))
+	if rng.randf() < Breakage.chance(good, velocity.length()):
+		crate.take()
+		Fallen.drop(self, good, 1, 1, foot, [], true)
+		Breakage.pour(foot * Vector3(1, 0, 1), good, 1, Vector3(velocity.x, 0, velocity.z).normalized())
+		_replace(good)
+		return
+	if pallet == null or not pallet.accepts(good):
+		return
+	var into := pallet.to_local(foot)
+	var piece := Stack.Piece.new(good, 1)
+	piece.turned = Stack.shape(good).turned
+	var stack := pallet.stack if pallet.stack else Stack.new()
+	piece.at = Stacker._snapped(stack, piece, Vector2(into.x, into.z))
+	if stack.check(piece).state == Stack.BAD:
+		return
+	crate.take()
+	pallet.put_piece(piece)
+	player.packed.emit(pallet)
+
+
+## Die Palette, auf deren Fläche oder Stapel diese Stelle liegt, oder null. In Regal und Bodenreihe wird nicht gepackt.
+func _pallet_below(at: Vector3) -> Pallet:
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		var into := pallet.to_local(at)
+		var top := Pallet.SIZE.y + (pallet.stack.height() if pallet.stack else 0.0)
+		if pallet.rack == null and absf(into.x) < Stack.DECK.x / 2 and absf(into.z) < Stack.DECK.y / 2 and into.y > -0.05 and into.y < top + 0.25:
+			return pallet
+	return null
 
 
 ## Nie eine Sackgasse: Reicht der Vorrat für die offenen Aufträge nicht mehr und das Geld auch nicht für

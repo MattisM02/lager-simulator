@@ -14,12 +14,26 @@ static func is_glass(good: StringName) -> bool:
 	return can_break(good) and Packs.BREAKS[good][2]
 
 
-static func pour(at: Vector3, good: StringName, packs: int, way: Vector3) -> void:
+## Die eine Bruchregel: Wie wahrscheinlich geht diese Packung bei diesem Aufprall (m/s) kaputt?
+static func chance(good: StringName, speed: float) -> float:
+	if not can_break(good):
+		return 0.0
+	var limits := Balance.BREAK_GLASS if is_glass(good) else Balance.BREAK_SOFT
+	return clampf(inverse_lerp(limits.x, limits.y, speed), 0.0, 1.0)
+
+
+## Tempo nach freiem Fall aus dieser Höhe (m).
+static func fall_speed(height: float) -> float:
+	return sqrt(2.0 * 9.8 * maxf(height, 0.0))
+
+
+## shards false: nur Flüssigkeit. Bei einem Sturz genügt ein Haufen Scherben.
+static func pour(at: Vector3, good: StringName, packs: int, way: Vector3, shards := true) -> void:
 	var inside: Array = Packs.BREAKS[good]
 	# Nie ist gleich alles kaputt, was in einer Packung steckt.
 	var liters: float = minf(inside[1] * packs * Balance.SPILL_SHARE, Balance.SPILL_MOST)
 	last = [at, inside[0], liters, way]
-	if inside[2]:
+	if inside[2] and shards:
 		Spills.smash(at, inside[0], liters, way)
 	else:
 		Spills.pour(at, inside[0], liters, way)

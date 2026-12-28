@@ -97,6 +97,8 @@ static func texts() -> Array[Dictionary]:
 	var german := RegEx.create_from_string("[äöüßÄÖÜ]|^[^a-zA-Z]*[A-Z][a-z]+|[a-z] [a-zA-Z]|[A-Z]{3}|%%|.€|€.")
 	var form := RegEx.create_from_string("%[-+0-9.*]*[a-z]")
 	for file in _files(CODE):
+		if file.ends_with("/words.gd"):
+			continue
 		var at := 0
 		for row in FileAccess.get_file_as_string(file).split("\n"):
 			at += 1

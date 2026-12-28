@@ -210,9 +210,9 @@ func effect(id: StringName, at: int) -> String:
 		&"hydraulik": return tr("+%d %% Gabeltempo") % _percent(Balance.FORK_STEP * at)
 		&"ruf": return tr(["du holst ihn selbst", "BT kommt auf Tastendruck", "schneller, von überall", "fährt beim Packen mit"][at])
 		&"tor": return tr("WA 3 offen, +%d %% je Auftrag") % _percent(Order.EXPRESS - 1.0) if at else tr("zwei Ausgangstore")
-		&"fluegel": return tr("+%s €/s von allein") % Words.decimal(_wing_income(at)) if at else tr("noch ein Bauplatz")
-		&"solar": return tr("+%s €/s aus Strom") % Words.decimal(_solar_income(at)) if at else tr("leeres Dach")
-		&"bahn": return tr("+%s €/s von der Bahn") % Words.decimal(_belt_income(at)) if at else tr("freie Hallendecke")
+		&"fluegel": return tr("+%s €/s von allein") % Ui.amount(_wing_income(at)) if at else tr("noch ein Bauplatz")
+		&"solar": return tr("+%s €/s aus Strom") % Ui.amount(_solar_income(at)) if at else tr("leeres Dach")
+		&"bahn": return tr("+%s €/s von der Bahn") % Ui.amount(_belt_income(at)) if at else tr("freie Hallendecke")
 		&"einkaeufer": return tr("bestellt fehlende Ware") if at else tr("du bestellst selbst")
 	return ""
 

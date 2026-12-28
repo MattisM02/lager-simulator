@@ -1,10 +1,12 @@
 class_name Fallen
 extends Node3D
-## Heruntergefallene Regalware: ein Griff Packungen, der verstreut am Boden liegt. Sie fliegt einmal kurz und ruht
-## dann ohne Physik. Alles in der Gruppe „lying“ lässt sich aufheben: good, count, grip_point(), frame() und take().
+## Heruntergefallene Regalware: ein Griff Packungen, der als ein Bündel am Boden liegt, ein Druck hebt ihn auf. Er fliegt
+## einmal kurz und ruht dann ohne Physik. Von Zerbrochenem bleibt je Griff ein Rest. Alles in der Gruppe „lying“ lässt sich aufheben: good, count, grip_point(), frame() und take().
 
 const FLIGHT := 0.55
-const SPREAD := 0.62
+## So weit (m, rad) sind die Packungen im Bündel verrutscht.
+const SLIP := 0.025
+const TWIST := 0.09
 
 var good := &""
 var count := 0
@@ -53,11 +55,7 @@ func grip_point() -> Vector3:
 
 ## Umriss am Boden, für den Rahmen.
 func frame() -> Transform3D:
-	if neat:
-		var box := Stack.block(good, count)
-		return global_transform * Transform3D(Basis.from_scale(box / Goods.CRATE_SIZE), Vector3.ZERO)
-	var high: float = Packs.CATALOG[good].size.y
-	return global_transform * Transform3D(Basis.from_scale(Vector3(SPREAD * 2, high * 1.2, SPREAD * 2) / Goods.CRATE_SIZE), Vector3.UP * high * 0.6)
+	return global_transform * Transform3D(Basis.from_scale(Stack.block(good, count) / Goods.CRATE_SIZE), Vector3.ZERO)
 
 
 ## Nimmt eine Packung weg, heile zuerst.
@@ -85,25 +83,15 @@ func _scatter() -> void:
 	var rng := RandomNumberGenerator.new()
 	# Aus dem Ort gewürfelt: Nach dem Laden liegt alles wie vorher.
 	rng.seed = hash([good, snappedf(position.x, 0.01), snappedf(position.z, 0.01)])
-	var size: Vector3 = Packs.CATALOG[good].size
+	if not neat:
+		rotation.y = rng.randf() * TAU
 	_to.clear()
-	for i in count if neat else 0:
-		_to.append(Transform3D(Basis.IDENTITY, Stack.cell(good, i)))
-	for i in 0 if neat else count:
-		# Eine Spirale nach außen; was sich dabei überdeckt, liegt übereinander.
-		var angle := i * 2.4 + rng.randf() * 0.5
-		var far := SPREAD * sqrt((i + 0.3) / maxf(count, 4.0))
-		var at := Vector3(cos(angle) * far, 0, sin(angle) * far)
-		var turn := Basis(Vector3.UP, rng.randf() * TAU)
-		if rng.randf() < 0.45:
-			# Auf die Seite gekippt.
-			turn = turn * Basis(Vector3.BACK, PI / 2)
-			at += turn * Vector3(0, -size.y / 2, 0) + Vector3.UP * size.x / 2
-		for other in _to:
-			if Vector2(other.origin.x - at.x, other.origin.z - at.z).length() < minf(size.x, size.z) * 0.5:
-				at.y += size.y * 0.5
-				break
-		_to.append(Transform3D(turn, at))
+	for i in count:
+		var place := Transform3D(Basis.IDENTITY, Stack.cell(good, i))
+		if not neat:
+			place.basis = Basis(Vector3.UP, rng.randf_range(-TWIST, TWIST))
+			place.origin += Vector3(rng.randf_range(-SLIP, SLIP), 0, rng.randf_range(-SLIP, SLIP))
+		_to.append(place)
 	for node in _nodes:
 		node.queue_free()
 	_nodes.clear()

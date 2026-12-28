@@ -65,8 +65,12 @@ const STACK_TOP := 1.856
 const STACK_PLAN := Vector2(1.8, 1.95)
 ## Stürzt etwas herunter, ist jede Packung mit dieser Wahrscheinlichkeit eingedrückt.
 const CRUSH_CHANCE := 0.15
-## Glas, Flaschen und Tüten gehen dabei mit dieser Wahrscheinlichkeit kaputt und laufen aus.
-const BREAK_CHANCE := 0.3
+## Bruch nach Tempo beim Aufprall (m/s), für jede lose Packung, ob gestürzt oder geworfen: Bis x hält sie immer, ab y nie,
+## dazwischen steigt die Gefahr gleichmäßig. Was überhaupt bricht, steht in Packs.BREAKS.
+const BREAK_GLASS := Vector2(2.0, 7.0)
+const BREAK_SOFT := Vector2(4.0, 12.0)
+## Trifft eine Packung schneller als x (m/s) einen Stapel, wackelt er, ab y kippt er um.
+const HIT_STACK := Vector2(2.5, 6.0)
 ## Davon läuft dieser Anteil des Inhalts aus, je Haufen höchstens so viele Liter.
 const SPILL_SHARE := 0.25
 const SPILL_MOST := 4.0

@@ -775,3 +775,79 @@ func test_estimated_profit_matches_the_wages() -> void:
 		for good: StringName in order.lines:
 			profit -= Goods.buy(good) * order.lines[good]
 	check(absf(profit / work / Progress.USUAL_PROFIT - 1.0) < 0.12, "Wirklich %.0f € je Palette, geschätzt %.0f €" % [profit / work, Progress.USUAL_PROFIT])
+
+
+# --- Lose und geworfene Packungen ---
+
+func test_one_rule_breaks_every_loose_pack() -> void:
+	check(Breakage.chance(&"rotwein", Balance.BREAK_GLASS.x) == 0.0 and Breakage.chance(&"rotwein", Balance.BREAK_GLASS.y) == 1.0, "Glas hält sich nicht an seine Grenzen")
+	check(Breakage.chance(&"rotwein", 5.0) > Breakage.chance(&"milch", 5.0), "Glas hält mehr aus als Karton")
+	check(Breakage.chance(&"mehl", 50.0) == 0.0, "Mehl zerbricht wie Glas")
+	await _start()
+	var wine := LooseCrate.drop(_game, &"rotwein", Transform3D(Basis.IDENTITY, Vector3(6, 0.1, 9)))
+	_game.land(wine, Vector3(0, -Balance.BREAK_GLASS.x, 0))
+	check(_group("lying").has(wine), "Bricht schon bei sanftem Aufsetzen")
+	_game.land(wine, Vector3(3, -Balance.BREAK_GLASS.y, 0))
+	await physics_frames(3)
+	check(_group("lying").size() == 1 and _group("lying")[0] is Fallen and _group("lying")[0].broken and Spills.total() > 0.0, "Harter Aufprall lässt die Flaschen heil")
+
+
+func test_a_pack_that_lands_well_counts_as_packed() -> void:
+	await _start()
+	var pallet := _shelf_order({&"mehl": 36})
+	LooseCrate.drop(_game, &"mehl", pallet.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.2, 0.75, 0.3)))
+	await physics_frames(60)
+	check(pallet.contents().get(&"mehl", 0) == 1 and _group("lying").is_empty(), "Sauber gelandet zählt nicht: %s, %d liegen" % [pallet.contents(), _group("lying").size()])
+	# Daneben bleibt daneben.
+	LooseCrate.drop(_game, &"mehl", pallet.global_transform * Transform3D(Basis.IDENTITY, Vector3(1.6, 0.75, 0.3)))
+	await physics_frames(60)
+	check(pallet.crates.size() == 1 and _group("lying").size() == 1, "Neben der Palette zählt auch")
+
+
+func test_a_hard_throw_topples_the_stack() -> void:
+	await _start()
+	var pallet := _shelf_order({&"mehl": 36})
+	for z: float in [-0.3, 0.3]:
+		pallet.put_piece(_piece(&"mehl", 0.2, z))
+	var high := pallet.stack.height() + Pallet.SIZE.y
+	var thrown := LooseCrate.drop(_game, &"mehl", pallet.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.2, high, 0.3)))
+	_game.land(thrown, Vector3(0, -1, 0))
+	check(pallet.stack != null, "Sanft gelandet und doch umgefallen")
+	thrown = LooseCrate.drop(_game, &"mehl", pallet.global_transform * Transform3D(Basis.IDENTITY, Vector3(0.2, high + 0.1, 0.3)))
+	_game.land(thrown, Vector3(Balance.HIT_STACK.y, -1, 0))
+	await physics_frames(3)
+	check(pallet.stack == null, "Harter Treffer wirft nichts um")
+
+
+func test_a_fallen_grip_is_one_part_and_one_press() -> void:
+	await _start()
+	var pallet := _shelf_order({&"mehl": 36})
+	for z: float in [-0.3, 0.3]:
+		pallet.put_piece(_piece(&"mehl", 0.2, z))
+	pallet.collapse(null)
+	await physics_frames(60)
+	check(_group("lying").size() == 2, "%d Teile statt eines je Griff" % _group("lying").size())
+	var heap: Fallen = _group("lying")[0]
+	_stand_at(heap.global_position + Vector3(0, 0, 1.0), heap.global_position)
+	await physics_frames(3)
+	_key(KEY_E)
+	await physics_frames(3)
+	check(_group("lying").size() == 1 and _player.carried.size() == Stack.grip(&"mehl"), "Ein Druck nimmt %d Packungen, %d Teile liegen noch" % [_player.carried.size(), _group("lying").size()])
+
+
+func test_signs_show_height_and_what_comes_next() -> void:
+	await _start()
+	var signs: StackSigns = (_game.get_node("Hud") as Hud)._signs
+	var pallet := _shelf_order({&"mehl": 36, &"rotwein": 10})
+	pallet.put_piece(_piece(&"mehl", 0.2, 0.3))
+	_stand_at(pallet.global_position + pallet.global_basis.x * 1.3, pallet.global_position + Vector3.UP * 0.6)
+	await physics_frames(5)
+	await get_tree().process_frame
+	check(signs.visible and absf(signs._height._height - pallet.stack.height() - Pallet.SIZE.y) < 0.02, "Höhe fehlt oder stimmt nicht: %.2f" % signs._height._height)
+	check(StackSigns.state_of(pallet) == Stack.GOOD and signs._next.visible, "Nächste Packungen fehlen")
+	var room := get_viewport().get_visible_rect()
+	check(room.encloses(signs.get_global_rect()), "Anzeige ragt aus dem Bild: %s" % signs.get_global_rect())
+	_player.enter(_group("vehicles")[0])
+	await physics_frames(3)
+	await get_tree().process_frame
+	check(not signs.visible, "Anzeige bleibt beim Fahren stehen")
