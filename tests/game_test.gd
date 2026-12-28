@@ -2113,6 +2113,7 @@ func test_quality_levels_can_be_cycled() -> void:
 
 func test_quality_drops_only_when_it_stays_slow() -> void:
 	# Kopflos ist das Fenster winzig, dort rechnet das Spiel immer voll.
+	var before := get_window().size
 	get_window().size = Vector2i(1280, 720)
 	await _start()
 	var run := func(delta: float, seconds: float) -> void:
@@ -2131,10 +2132,12 @@ func test_quality_drops_only_when_it_stays_slow() -> void:
 	await _hold([KEY_F3], 2)
 	run.call(1.0 / 25.0, 20.0)
 	check(_game._quality == Game.Quality.HIGH, "überstimmt die eigene Wahl")
+	get_window().size = before
 
 
 func test_quality_applies_from_the_start() -> void:
 	# Kopflos ist das Fenster winzig, dort rechnet das Spiel immer voll.
+	var before := get_window().size
 	get_window().size = Vector2i(1280, 720)
 	# Erst verstellen, damit ein früherer Test das Ergebnis nicht vorwegnimmt.
 	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
@@ -2142,6 +2145,7 @@ func test_quality_applies_from_the_start() -> void:
 	await _start()
 	check(get_viewport().scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR2, "FSR 2 ist beim Start aus")
 	check(get_viewport().scaling_3d_scale < 1.0, "Start rechnet in voller Auflösung")
+	get_window().size = before
 
 
 func test_film_comes_off_with_the_first_crate() -> void:
