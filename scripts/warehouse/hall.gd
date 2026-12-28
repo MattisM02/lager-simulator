@@ -178,7 +178,12 @@ func rebuild(spread := false, rise := false) -> void:
 			_build_signs, _build_lights, _build_sun_shield, _build_props, _build_probe]:
 		if spread:
 			await get_tree().process_frame
+		var built := _content.get_child_count()
 		step.call()
+		# Was beim Öffnen des Dachs ausblendet, behält seinen eigenen Schatten.
+		for node in _content.get_children().slice(built):
+			if node is MeshInstance3D and node not in _fading:
+				Geo.join_shadow(node)
 	if spread:
 		await get_tree().process_frame
 	_content.show()
@@ -1505,20 +1510,19 @@ func _build_props() -> void:
 	_fade(_indoor(high.instance(_content, "PropsHigh")))
 
 
-## Brandschutzzeichen „Feuerlöscher“ mit weißem Rand, zeigt nach +Z.
+## Brandschutzzeichen „Feuerlöscher“ mit weißem Rand, zeigt nach +Z. Nur flache Körper: Es hängt an jeder Stütze.
 func _extinguisher_sign(geo: Geo, red: Material, white: Material, at: Vector3) -> void:
-	geo.box(white, Vector3(0.3, 0.3, 0.008), at, Vector3.ZERO, 0.003)
-	geo.box(red, Vector3(0.28, 0.28, 0.01), at + Vector3(0, 0, 0.001), Vector3.ZERO, 0.003)
+	geo.box(white, Vector3(0.3, 0.3, 0.008), at)
+	geo.box(red, Vector3(0.28, 0.28, 0.01), at + Vector3(0, 0, 0.001))
 	# Flasche mit Schulter, Hals, Griff und Schlauch, daneben die Flamme
 	var on := at + Vector3(0.035, -0.02, 0.006)
-	geo.hull(white, [Vector2(0.0, -0.09), Vector2(0.0, 0.06), Vector2(0.002, 0.06), Vector2(0.002, -0.09)], 0.075, on, 0.0005, 0.0005)
-	geo.cylinder(white, 0.0375, 0.002, on + Vector3(0, 0.06, 0.001), Vector3(90, 0, 0), -1.0, 20)
-	geo.box(white, Vector3(0.02, 0.03, 0.002), on + Vector3(0, 0.105, 0.001))
-	geo.box(white, Vector3(0.06, 0.012, 0.002), on + Vector3(-0.012, 0.122, 0.001), Vector3(0, 0, 14))
-	geo.box(white, Vector3(0.008, 0.07, 0.002), on + Vector3(-0.056, 0.085, 0.001), Vector3(0, 0, -14))
-	for tongue: Vector3 in [Vector3(-0.115, -0.05, 0.026), Vector3(-0.09, -0.062, 0.018)]:
-		geo.cylinder(white, tongue.z, 0.002, on + Vector3(tongue.x, tongue.y, 0.001), Vector3(90, 0, 0), -1.0, 14)
-		geo.sphere(white, tongue.z * 0.78, on + Vector3(tongue.x + 0.004, tongue.y + tongue.z, 0.0), Vector3(0.7, 1.9, 0.05), 10)
+	var face := Vector3(90, 0, 0)
+	for part: Array in [[Vector2(0.075, 0.15), Vector2(0, -0.015), 0.0], [Vector2(0.02, 0.03), Vector2(0, 0.105), 0.0],
+			[Vector2(0.06, 0.012), Vector2(-0.012, 0.122), 14.0], [Vector2(0.008, 0.07), Vector2(-0.056, 0.085), -14.0],
+			[Vector2(0.036, 0.036), Vector2(-0.113, -0.028), 45.0], [Vector2(0.024, 0.024), Vector2(-0.077, -0.046), 45.0]]:
+		geo.box(white, Vector3(part[0].x, part[0].y, 0.002), on + Vector3(part[1].x, part[1].y, 0), Vector3(0, 0, part[2]))
+	for spot: Vector3 in [Vector3(0, 0.06, 0.0375), Vector3(-0.113, -0.052, 0.027), Vector3(-0.077, -0.064, 0.018)]:
+		geo.cylinder(white, spot.z, 0.002, on + Vector3(spot.x, spot.y, 0), face, -1.0, 12)
 
 
 ## Zerknüllte Stretchfolie: ein flacher Haufen mit scharfen Graten und dunklen Tälern.

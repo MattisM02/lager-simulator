@@ -116,6 +116,7 @@ func _ready() -> void:
 	fork = Node3D.new()
 	add_child(fork)
 	_build()
+	Geo.join_shadows(self)
 	if not shades.is_empty():
 		var spots := Geo.new()
 		for i in shades.size():

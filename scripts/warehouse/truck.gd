@@ -773,8 +773,8 @@ func _cab_back(geo: Geo, fine: Geo, x: float, front: float, dark: Material, chro
 	fine.box(steel, Vector3(0.62, 0.08, 0.1), Vector3(x, 1.98, wall + 0.1), Vector3.ZERO, 0.015)
 	for i in HOSES.size():
 		var hose := Geo.material(HOSES[i], 0.5)
-		for turn in 9:
-			fine.ring(hose, 0.05, 0.011, Vector3(x - 0.2 + i * 0.2, 1.88 - turn * 0.05, wall + 0.13), Vector3(8, 0, 0))
+		for turn in 6:
+			fine.ring(hose, 0.05, 0.011, Vector3(x - 0.2 + i * 0.2, 1.88 - turn * 0.06, wall + 0.13), Vector3(8, 0, 0))
 	# Trittblech, dahinter die Luftkessel quer im Rahmen
 	geo.box(chrome, Vector3(1.0, 0.03, 0.62), Vector3(x, 0.94, wall + 0.42), Vector3.ZERO, 0.008)
 	for i in 7:

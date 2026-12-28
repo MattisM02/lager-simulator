@@ -91,6 +91,7 @@ func _ready() -> void:
 			body.mesh = lorries[firm] if car.length > 10.0 else vans[i % 2] if car.length > 5.0 else cars[(lanes.size() + i * 2) % cars.size()]
 			body.layers = Layers.OUTDOOR
 			car.add_child(body)
+			Geo.join_shadow(body)
 			var shade := Geo.new()
 			shade.sheet(Geo.shade(), Vector2(wide + 1.2, car.length + 1.4), Vector3(0, 0.014, 0), Vector3(-90, 0, 0))
 			shade.instance(car, "Shade").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

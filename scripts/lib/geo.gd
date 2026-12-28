@@ -362,6 +362,58 @@ func instance(parent: Node, node_name := "Mesh", with_lods := false) -> MeshInst
 	return result
 
 
+## Schatten aller Netze unter root in je einem Zeichenaufruf statt einem je Material. Die Sonnen zeichnen
+## jedes Material in mehrere Schattenkarten, dabei sieht man dem Schatten den Lack nicht an.
+static func join_shadows(root: Node) -> void:
+	for node: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		join_shadow(node)
+
+
+static func join_shadow(node: MeshInstance3D) -> void:
+	if node.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON or node.mesh is not ArrayMesh or node.mesh.get_surface_count() < 2:
+		return
+	var joined := _joined(node.mesh)
+	if joined == null:
+		return
+	var shadow := MeshInstance3D.new()
+	shadow.name = "Shadow"
+	shadow.mesh = joined
+	shadow.layers = node.layers
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(shadow)
+
+
+## Dasselbe Netz mit nur einem Material, null wenn ein Teil durchscheint oder sich im Wind bewegt.
+static func _joined(source: ArrayMesh) -> ArrayMesh:
+	if source.has_meta("joined"):
+		return source.get_meta("joined")
+	var result: ArrayMesh = null
+	if range(source.get_surface_count()).all(func(i: int) -> bool: return _is_solid(source.surface_get_material(i))):
+		var geo := Geo.new()
+		var black := material(Color.BLACK)
+		for i in source.get_surface_count():
+			var arrays := source.surface_get_arrays(i)
+			arrays[Mesh.ARRAY_TEX_UV] = null
+			arrays[Mesh.ARRAY_COLOR] = null
+			geo.append(black, arrays, Transform3D.IDENTITY, Basis.IDENTITY)
+		# Autos gleicher Form in anderer Farbe teilen sich den Schatten.
+		var key := ["joined", hash((geo._surfaces[black] as Part).points)]
+		if not _shapes.has(key):
+			_shapes[key] = geo.mesh_with_lods()
+		result = _shapes[key]
+	source.set_meta("joined", result)
+	return result
+
+
+static func _is_solid(mat: Material) -> bool:
+	if mat is ShaderMaterial:
+		var code := (mat as ShaderMaterial).shader.code
+		return not (code.contains("ALPHA") or code.contains("VERTEX +=") or code.contains("VERTEX.") or code.contains("cull_disabled"))
+	var plain := mat as BaseMaterial3D
+	return plain != null and plain.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and plain.cull_mode == BaseMaterial3D.CULL_BACK
+
+
 static func collider(parent: Node, size: Vector3, at: Vector3, node_name := "Shape") -> CollisionShape3D:
 	var shape := BoxShape3D.new()
 	shape.size = size
