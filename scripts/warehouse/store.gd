@@ -279,7 +279,7 @@ func _show_bar(amount: float) -> void:
 
 
 func bar_colors() -> PackedColorArray:
-	var goods := Goods.CATALOG.keys()
+	var goods := Goods.all().keys()
 	var there := []
 	for pallet: Pallet in slots:
 		if pallet:
@@ -313,7 +313,7 @@ func summary() -> String:
 			for good: StringName in contents:
 				there[good] = there.get(good, 0) + contents[good]
 	var lines: PackedStringArray = []
-	for good: StringName in Goods.CATALOG:
+	for good: StringName in Goods.all():
 		if there.has(good):
 			lines.append("%d× %s" % [there[good], Goods.title(good)])
 	return "\n".join(lines) if lines else "leer"
