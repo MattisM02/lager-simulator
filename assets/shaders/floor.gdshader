@@ -34,6 +34,10 @@ uniform float coat_wear : hint_range(0.0, 1.0) = 0.6;
 uniform float skid_share : hint_range(0.0, 1.0) = 0.42;
 uniform float skid_strength : hint_range(0.0, 1.0) = 0.42;
 
+/** Gewischte Bahnen aus FloorCare: r sauber, g noch feucht. Das Feld beginnt bei (-24, -18). */
+uniform sampler2D care : filter_linear, repeat_disable, hint_default_black;
+uniform vec2 care_size = vec2(48.0, 70.0);
+
 varying vec3 world;
 
 void vertex() {
@@ -119,7 +123,10 @@ float field(vec4 area) {
 void fragment() {
 	float worn = wear_at(world.xz, PATCH);
 	float wear_level = mix(wear_stages.x, wear_stages.y, worn);
-	float dirt_level = mix(dirt_stages.x, dirt_stages.y, worn);
+	vec2 wiped = texture(care, (world.xz + vec2(24.0, 18.0)) / care_size).rg;
+	float clean = smoothstep(0.2, 0.7, wiped.r) * wiped.r;
+	float damp = smoothstep(0.0, 0.5, wiped.g);
+	float dirt_level = mix(dirt_stages.x, dirt_stages.y, worn) * (1.0 - 0.85 * clean);
 	vec2 uv = world.xz * 0.3;
 	float scratches = dot(texture(detail_diff, uv).rgb, vec3(0.333)) / 0.095;
 	float spots = texture(stains, world.xz * 0.07).r;
@@ -149,7 +156,9 @@ void fragment() {
 	// Auf dem Fahrweg dreht niemand auf der Stelle.
 	skid *= 1.0 - 0.85 * field(vec4(0.0, 0.0, lane_half, 500.0));
 	rubber = max(rubber, skid * min(skid_strength * (0.4 + 1.5 * wear_level), 0.9));
-	color *= 1.0 - rubber;
+	// Gummiabrieb geht unter den Bürsten nur zum Teil ab.
+	rubber *= 1.0 - 0.6 * clean;
+	color *= (1.0 - rubber) * mix(1.0, 1.1, clean);
 	// An den Wänden kommt keine Kehrmaschine hin.
 	float wall = min(min(24.0 - abs(world.x), world.z + 18.0), south - world.z);
 	color *= 1.0 - (0.35 - 0.2 * polish) * (1.0 - smoothstep(0.0, 0.25 + 0.7 * spots, wall));
@@ -161,7 +170,7 @@ void fragment() {
 	float dust = dirt_level * (1.0 - smoothstep(0.0, 0.35 + 1.5 * spots, corner)) * smoothstep(0.3, 0.52, ragged + 0.12 * (1.0 - smoothstep(0.0, 0.2, corner)));
 	color *= 1.0 - dirt_level * 0.55 * (1.0 - smoothstep(0.0, 0.3 + 1.6 * spots, corner)) * (1.0 - 0.6 * polish);
 	color = mix(color, vec3(0.26, 0.235, 0.2), dust * 0.85 * (1.0 - polish));
-	float oil = spill(world.xz, 3.7, ragged);
+	float oil = spill(world.xz, 3.7, ragged) * (1.0 - 0.8 * clean);
 	color *= 1.0 - oil * 0.5;
 	color = mix(color, color * 1.45, drags(world.xz + 0.9, 4.3) * smoothstep(0.38, 0.5, ragged) * 0.8 * (1.0 - polish));
 	// Trittschmutz: verwischte dunklere Schleier
@@ -185,6 +194,10 @@ void fragment() {
 	float run = abs(fract((world.x + 0.1 * sin(world.z * 0.35) + 0.12 * spots) / 0.85) - 0.5);
 	float rim = smoothstep(0.455, 0.495, run) * smoothstep(0.36, 0.5, ragged);
 	ROUGHNESS = clamp(ROUGHNESS + (swirl * gloss_swirl + rim * gloss_rims) * (1.0 - 0.6 * polish), 0.05, 0.9);
+	// Feuchter Film: dunkler und spiegelnd, er trocknet fleckig weg.
+	float film = smoothstep(0.0, 0.35, damp - 0.8 * spots * (1.0 - damp));
+	ALBEDO *= 1.0 - 0.3 * film;
+	ROUGHNESS = mix(ROUGHNESS, 0.06, film * 0.9);
 	SPECULAR = mix(0.42, 0.8, polish);
 	// Die Platte ist nicht eben: Spiegelungen der Leuchten verziehen sich über weite, flache Wellen.
 	vec3 bumps = texture(detail_nor, uv).rgb;

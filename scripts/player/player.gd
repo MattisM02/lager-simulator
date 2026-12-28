@@ -298,6 +298,8 @@ func interact() -> void:
 		crew.cheer(helper)
 	elif target is Vehicle:
 		enter(target)
+	elif target is Shards:
+		(target as Shards).pick_up()
 	elif target is Pallet:
 		_series = target
 		_series_puts = _should_put(_series)
@@ -370,7 +372,7 @@ func prompt() -> String:
 				return "F  Antippen senkt die Gabel"
 		if vehicle.load_pallet:
 			return "F  " + drop_hint.call(vehicle)
-		return ""
+		return vehicle.hint()
 	var upgrade := aimed_upgrade()
 	if upgrade != &"":
 		return upgrade_wall.offer(upgrade)
@@ -382,6 +384,8 @@ func prompt() -> String:
 	var target := find_target()
 	if target is Vehicle:
 		return "E  %s fahren" % (target as Vehicle).title
+	if target is Shards:
+		return "E  Scherben aufheben"
 	if target is Pallet:
 		var pallet := target as Pallet
 		if _should_put(pallet):
@@ -476,6 +480,7 @@ func find_target() -> Node3D:
 	var around := get_tree().get_nodes_in_group("vehicles")
 	around.append_array(Pallet.near(get_tree(), global_position, NEAR + 1.0))
 	around.append_array(_carried_pallets())
+	around.append_array(get_tree().get_nodes_in_group("shards"))
 	for node: Node3D in around:
 		var offset := node.global_position - global_position
 		if absf(offset.y) > 0.6 or not _usable(node):
@@ -491,6 +496,8 @@ func find_target() -> Node3D:
 func _usable(node: Object) -> bool:
 	if node is Vehicle:
 		return carried.is_empty()
+	if node is Shards:
+		return true
 	if node is Pallet:
 		var pallet := node as Pallet
 		return _should_put(pallet) or (not pallet.crates.is_empty() and carried.size() < max_carried)

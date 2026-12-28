@@ -538,7 +538,7 @@ func can_place(item: StringName, at: Vector3, yaw: float) -> bool:
 ## [Fläche, was sie frei hält]: Hier stehen keine Regale.
 func _kept_free() -> Array[Array]:
 	var stack := Rect2(Hall.EMPTY_STACK.x - 0.9, Hall.EMPTY_STACK.z - 1.0, 1.8, 2.0)
-	var result: Array[Array] = [[Hall.INBOUND_AREA, "Wareneingang freihalten"], [stack, "Leere Paletten freihalten"],
+	var result: Array[Array] = [[Hall.INBOUND_AREA, "Wareneingang freihalten"], [stack, "Leere Paletten freihalten"], [Hall.CLEANING_AREA, "Reinigungsplatz freihalten"],
 			[Rect2(-2.5, Hall.NORTH, 5.0, 100.0), "Fahrweg freihalten"]]
 	for lane in Hall.EXPRESS_LANE + 1:
 		result.append([Hall.outbound_lane(lane), "Ladebahn freihalten"])

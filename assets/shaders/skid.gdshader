@@ -30,9 +30,9 @@ void fragment() {
 	float dark = 0.62 * tread * rough;
 	if (mark.z > 2.5) {
 		// Feuchter Film mit feinen Schlieren der Sauglippe, von den Rändern her trocknend
-		float lines = 0.8 + 0.2 * sin(UV.x * 210.0 + 3.0 * sin(UV.x * 37.0));
+		float lines = 0.75 + 0.25 * sin(UV.x * 210.0 + 3.0 * sin(UV.x * 37.0));
 		float dry = 1.0 - mark.x;
-		dark = 0.3 * smoothstep(1.0, 0.94, side) * lines * smoothstep(dry * 1.2, dry * 1.2 - 0.25, side * 0.8 + 0.2 * grain(spot.xz * 9.0));
+		dark = 0.16 * smoothstep(1.0, 0.96, side) * lines * smoothstep(dry * 1.2, dry * 1.2 - 0.25, side * 0.8);
 	} else if (mark.z > 1.5) {
 		// Ballen und Absatz, dazwischen eine Lücke
 		vec2 at = UV - vec2(0.5);

@@ -247,6 +247,11 @@ func wipes() -> bool:
 	return false
 
 
+## Tastenhinweis für den Fahrer, wenn es nichts zu laden gibt.
+func hint() -> String:
+	return ""
+
+
 ## Was ein Fahrzeug außer seiner Ladung noch zu speichern hat.
 func to_save() -> Dictionary:
 	return {}

@@ -48,6 +48,11 @@ const VIEWS := {
 	"boden": [Vector3(15, 1.6, -6.5), Vector3(15, 0.0, -13), 65.0],
 	"ecke": [Vector3(18.6, 1.6, -11.5), Vector3(24, 0.4, -17), 60.0],
 	"grosser_bt": [Vector3(0.4, 1.5, 9.6), Vector3(2.4, 0.6, 6.4), 60.0],
+	"scheuer_vorn": [Vector3(19.4, 1.55, 2.9), Vector3(21.5, 0.6, 1.0), 50.0],
+	"scheuer_seite": [Vector3(21.3, 1.3, 3.5), Vector3(21.6, 0.65, 0.9), 50.0],
+	"scheuer_heck": [Vector3(6.6, 1.5, -3.2), Vector3(5.0, 0.55, -5.0), 50.0],
+	"wischen": [Vector3(3.2, 1.75, -0.2), Vector3(4.8, 0.1, -4.2), 62.0],
+	"fahrersitz": [Vector3(4.6, 1.57, -1.5), Vector3(4.6, 0.95, -2.35), 70.0],
 	"lache": [Vector3(3.6, 1.62, -1.2), Vector3(4.6, 0.0, -3.2), 60.0],
 	"lache_nah": [Vector3(4.4, 0.55, -2.2), Vector3(5.0, 0.0, -3.2), 50.0],
 	"lachen": [Vector3(-3.0, 1.7, -7.5), Vector3(4.0, 0.0, -2.5), 70.0],
@@ -62,7 +67,7 @@ const WARMUP := 50
 const MEASURED := 60
 
 var _game: Game
-var _options := {"lachen": "0", "stufe": "0", "standort": "0", "regen": "0", "runden": "3", "mittel": str(Wear.MEDIUM_SHARE), "kleinteile": str(Wear.litter), "nur": "", "alter": str(RackWear.USED)}
+var _options := {"lachen": "0", "wischen": "0", "stufe": "0", "standort": "0", "regen": "0", "runden": "3", "mittel": str(Wear.MEDIUM_SHARE), "kleinteile": str(Wear.litter), "nur": "", "alter": str(RackWear.USED)}
 
 
 func _initialize() -> void:
@@ -96,6 +101,9 @@ func _run() -> void:
 	if int(_options.lachen) > 0:
 		await process_frame
 		_spill(int(_options.lachen))
+	if int(_options.wischen) > 0:
+		await create_timer(5.0).timeout
+		await _wipe()
 	await create_timer(22.0 if int(_options.regen) > 0 else 4.0).timeout
 	# Ab hier steht alles still, damit zwei Läufe dasselbe zeigen.
 	_game.process_mode = Node.PROCESS_MODE_DISABLED
@@ -115,6 +123,9 @@ func _run() -> void:
 				continue
 			camera.fov = VIEWS[view][2]
 			camera.look_at_from_position(VIEWS[view][0], VIEWS[view][1])
+			if view == "fahrersitz":
+				var ridden := _game.player.vehicle
+				camera.look_at_from_position(ridden.to_global(ridden.seat + Vector3(0, ridden.eye_height, 0)), ridden.to_global(Vector3(0, 0.62, -0.62)))
 			_game.hall.set_open(1.0 if view in OPEN else 0.0)
 			for i in WARMUP:
 				await process_frame
@@ -148,7 +159,32 @@ func _spill(count: int) -> void:
 	var kinds := Spills.KINDS.keys()
 	for i in count:
 		var at := Vector3(4.6 - i % 5 * 1.9, 0, -3.1 + i / 5 * 2.4)
-		Spills.smash(at, kinds[i % kinds.size()], 1.0 if i else 1.5, Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)))
+		Spills.smash(at, kinds[i % kinds.size()], 1.0 if i else 4.0 if _options.wischen == "2" else 1.5, Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)))
+
+
+## Die Scheuersaugmaschine fährt mit gesenkten Bürsten halb durch die erste Lache; jemand sitzt darauf.
+func _wipe() -> void:
+	var scrubber: Scrubber = get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is Scrubber)[0]
+	for shards: Shards in get_nodes_in_group("shards"):
+		if shards.global_position.distance_to(Vector3(4.6, 0, -3.1)) < 1.0:
+			shards.pick_up()
+	scrubber.global_transform = Transform3D(Basis.IDENTITY, Vector3(4.6 if _options.wischen == "1" else 5.05, 0, 1.4))
+	_game.player.carry([] as Array[StringName])
+	_game.player.enter(scrubber)
+	_game.player.rig.pitch = -0.6
+	scrubber.set_physics_process(false)
+	scrubber.set_working(true)
+	while scrubber.global_position.z > (-6.3 if _options.wischen == "2" else -3.9):
+		await physics_frame
+		scrubber.drive(1.0, 0.0, false, 1.0 / 60)
+		scrubber._animate(1.0 / 60)
+		if scrubber.wipes():
+			scrubber._clean()
+	if "fahrersitz" in _options.nur:
+		scrubber.steer = 0.0
+		scrubber._animate(1.0 / 60)
+	else:
+		_game.player.leave()
 
 
 ## Ein eingerichtetes Lager: zwei Regalreihen mit Ware, Personal und ein paar Paletten am Boden.

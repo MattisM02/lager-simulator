@@ -247,6 +247,7 @@ func _set_up() -> void:
 	add_vehicle(PalletJack.new(), Vector3(5.5, 0, 7), 0.0)
 	add_vehicle(Forklift.new(), Vector3(10.5, 0, 7), 0.0)
 	add_vehicle(Bicycle.new(), Vector3(3.6, 0, 4.0), 0.25)
+	_add_scrubber()
 	_spawn_inbound(goods[1])
 	for i in 2:
 		_new_order()
@@ -505,6 +506,16 @@ func add_vehicle(vehicle: Vehicle, at: Vector3, yaw: float) -> Vehicle:
 	add_child(vehicle)
 	_tune(vehicle)
 	return vehicle
+
+
+## Sie gehört von Anfang an zur Halle. Steht in einem älteren Spielstand etwas auf ihrem Platz,
+## kommt sie davor zu stehen.
+func _add_scrubber() -> void:
+	var at := Scrubber.HOME
+	var things := get_tree().get_nodes_in_group("racks") + get_tree().get_nodes_in_group("pallets") + get_tree().get_nodes_in_group("vehicles")
+	while at.x > 4.0 and things.any(func(thing: Node3D) -> bool: return is_ancestor_of(thing) and thing.global_position.distance_to(at) < 2.3):
+		at.x -= 1.0
+	add_vehicle(Scrubber.new(), at, Scrubber.HOME_YAW)
 
 
 func _tune(vehicle: Vehicle) -> void:
@@ -1663,7 +1674,7 @@ func to_save() -> Dictionary:
 		vehicles.append([vehicle.title, vehicle.global_transform, vehicle.load_pallet.crates.duplicate() if vehicle.load_pallet else null,
 				vehicle.load_pallet != null and vehicle.load_pallet.fresh,
 				# Nur der große BT trägt mehr als eine.
-				vehicle.loads().slice(0, -1).map(func(pallet: Pallet) -> Array: return [pallet.crates.duplicate(), pallet.fresh]), vehicle.worn])
+				vehicle.loads().slice(0, -1).map(func(pallet: Pallet) -> Array: return [pallet.crates.duplicate(), pallet.fresh]), vehicle.worn, vehicle.to_save()])
 	# Je Ausgang die Ladung samt angesammeltem Lohn. Ist der Lkw voll oder unterwegs, zählt,
 	# was am Tor auf den nächsten wartet.
 	var trucks := []
@@ -1677,6 +1688,7 @@ func to_save() -> Dictionary:
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
 		"pallets": pallets, "racks": racks, "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "guide": guide_on,
 		"demand": demand, "demand_left": demand_left, "call_left": call_left, "spills": spills.to_save(),
+		"floor_care": FloorCare.to_save(),
 	}
 
 
@@ -1711,13 +1723,16 @@ func from_save(data: Dictionary) -> void:
 	for entry: Array in data.pallets:
 		# Ältere Spielstände kennen die Prämie noch nicht.
 		_add_pallet(entry[1], entry[0]).fresh = entry.size() > 2 and entry[2]
+	var has_scrubber := false
 	for entry: Array in data.vehicles:
-		var kinds := {"BT": PalletJack, "Großer BT": LongJack, "Gabelstapler": Forklift, "Fahrrad": Bicycle}
+		var kinds := {"BT": PalletJack, "Großer BT": LongJack, "Gabelstapler": Forklift, "Fahrrad": Bicycle, "Scheuersaugmaschine": Scrubber}
 		if not kinds.has(entry[0]):
 			continue
 		var built: Vehicle = kinds[entry[0]].new()
 		built.worn = entry[5] if entry.size() > 5 else -1
 		var vehicle := add_vehicle(built, entry[1].origin, entry[1].basis.get_euler().y)
+		vehicle.from_save(entry[6] if entry.size() > 6 else {})
+		has_scrubber = has_scrubber or vehicle is Scrubber
 		var loads: Array = entry[4] if entry.size() > 4 else []
 		if entry[2] != null:
 			loads.append([entry[2], entry.size() > 3 and entry[3]])
@@ -1726,6 +1741,8 @@ func from_save(data: Dictionary) -> void:
 			held.crates.assign(crates[0])
 			held.fresh = crates[1]
 			vehicle.grab(held)
+	if not has_scrubber:
+		_add_scrubber()
 	# Ältere Spielstände kennen die Ladung noch nicht: Dort sind die Lkw leer.
 	var trucks: Array = data.get("trucks", [])
 	for lane in mini(trucks.size(), Hall.outbound_gates().size()):
@@ -1740,6 +1757,8 @@ func from_save(data: Dictionary) -> void:
 			_pay_full_truck(lane)
 	player.carry(data.carried)
 	spills.from_save(data.get("spills", {}))
+	FloorCare.from_save(data.get("floor_care", PackedByteArray()))
+	get_tree().call_group("litter", "tidy")
 
 
 func save_game() -> void:

@@ -802,7 +802,7 @@ func test_building_survives_saving() -> void:
 	check(_racks().size() == 5, "Regale: %d" % _racks().size())
 	check(other.stock() == stock, "Bestand %s statt %s" % [other.stock(), stock])
 	check(other.orders.size() == data.orders.size(), "Aufträge verloren")
-	check(get_tree().get_nodes_in_group("vehicles").size() == 3, "Fahrzeuge verloren")
+	check(get_tree().get_nodes_in_group("vehicles").size() == 4, "Fahrzeuge verloren")
 	check(other.player.carried == [&"aepfel"], "Kiste aus der Hand verloren")
 	# Die bestellte, die gelieferte und die auf der Gabel bringen ihre Prämie noch.
 	var fresh := _pallets().filter(func(pallet: Pallet) -> bool: return pallet.fresh)

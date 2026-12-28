@@ -154,6 +154,75 @@ class Sheet extends Node2D:
 				draw_polyline([Vector2(19, 64 + i * 32), Vector2(25, 71 + i * 32), Vector2(38, 52 + i * 32)], Color(0.05, 0.2, 0.6), 3.0, true)
 			draw_string(medium, Vector2(46, 70 + i * 32), ["Bremse", "Hupe", "Gabel", "Akku", "Räder"][i], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, INK)
 
+	const PANEL := Color(0.43, 0.435, 0.42)
+
+	func _panel(size: Vector2) -> void:
+		var rim := StyleBoxFlat.new()
+		rim.bg_color = PANEL
+		rim.border_color = Color(0.7, 0.7, 0.68)
+		rim.set_border_width_all(5)
+		rim.set_corner_radius_all(22)
+		draw_style_box(rim, Rect2(Vector2(2, 2), size - Vector2(4, 4)))
+
+	## Folientaste mit einem schlichten Zeichen; worn = abgegriffen
+	func _foil(at: Vector2, sign: int, color := Color(0.34, 0.345, 0.345), worn := 0.0) -> void:
+		draw_rect(Rect2(at, Vector2(36, 30)), color)
+		draw_rect(Rect2(at, Vector2(36, 30)), Color(0.3, 0.31, 0.32), false, 1.5)
+		var ink := INK.lerp(color, worn)
+		var middle := at + Vector2(18, 15)
+		match sign:
+			0:
+				for i in 3:
+					draw_line(middle + Vector2(-8 + i * 8, -6), middle + Vector2(-11 + i * 8, 7), ink, 2.5, true)
+			1:
+				draw_arc(middle, 8, 0.4, TAU - 0.4, 20, ink, 2.5, true)
+			2:
+				draw_line(middle - Vector2(9, 0), middle + Vector2(9, 0), ink, 3.0, true)
+			3:
+				draw_line(middle - Vector2(9, 0), middle + Vector2(9, 0), ink, 3.0, true)
+				draw_line(middle - Vector2(0, 9), middle + Vector2(0, 9), ink, 3.0, true)
+			4:
+				draw_colored_polygon([middle + Vector2(0, -10), middle + Vector2(7, 3), middle + Vector2(0, 9), middle + Vector2(-7, 3)], ink)
+
+	func _pult_links(size: Vector2) -> void:
+		_panel(size)
+		_text("NORDHUB  Modell 7", Rect2(24, 18, 200, 24), INK)
+		# Fenster der roten Anzeige und der grünen Lämpchen
+		draw_rect(Rect2(176, 58, 78, 34), Color(0.08, 0.01, 0.01))
+		for i in 3:
+			draw_circle(Vector2(272 + i * 14, 75), 5, Color(0.05, 0.2, 0.07))
+		draw_string(medium, Vector2(24, 82), "Tank %", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, INK)
+		for i in 5:
+			_foil(Vector2(20 + i * 45, 122), [0, 2, 1, 3, 4][i], Color(0.34, 0.345, 0.345), [0.0, 0.3, 0.1, 0.55, 0.0][i])
+		_foil(Vector2(258, 122), 1, Color(0.1, 0.62, 0.36))
+		for i in 6:
+			draw_line(Vector2(24 + i * 45, 164), Vector2(48 + i * 45, 164), Color(0.32, 0.33, 0.34), 2.0)
+
+	func _pult_rechts(size: Vector2) -> void:
+		_panel(size)
+		for i in 3:
+			_foil(Vector2(22 + i * 45, 40), [4, 1, 0][i])
+			_foil(Vector2(22 + i * 45, 104), [2, 3, 1][i], Color(0.34, 0.345, 0.345), 0.3 * i)
+		draw_circle(Vector2(192, 62), 25, Color(0.36, 0.37, 0.38))
+		draw_circle(Vector2(192, 62), 19, Color(0.66, 0.67, 0.68))
+		draw_line(Vector2(192, 50), Vector2(192, 74), INK, 5.0)
+		draw_string(medium, Vector2(168, 112), "0    I", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, INK)
+
+	func _reinigung(size: Vector2) -> void:
+		_text("REINIGUNG", Rect2(4, 4, size.x - 8, size.y - 8), LIGHT)
+
+	func _schmutzwasser(size: Vector2) -> void:
+		_plate(size, YELLOW)
+		_text("SCHMUTZWASSER", Rect2(14, 12, size.x - 28, size.y - 24), INK)
+
+	func _frischwasser(size: Vector2) -> void:
+		_plate(size, Color(0.1, 0.35, 0.7), LIGHT)
+		_text("FRISCHWASSER", Rect2(14, 12, size.x - 28, size.y - 24), LIGHT)
+
+	func _rutschgefahr(size: Vector2) -> void:
+		_plate(size, YELLOW)
+		_text("ACHTUNG RUTSCHGEFAHR", Rect2(16, 10, size.x - 32, size.y - 20), INK)
+
 	func _key(area: Rect2, color: Color) -> void:
 		draw_rect(area, Color(0.02, 0.02, 0.025))
 		draw_rect(area.grow(-3), color)
