@@ -3688,6 +3688,44 @@ func test_plan_undo_takes_back_the_last_steps() -> void:
 	check(not planner.can_undo(), "Rückgängig gilt noch nach der Planung")
 
 
+func test_plan_racks_move_with_their_goods() -> void:
+	await _start()
+	var planner: Planner = _game.get_node("Planner")
+	_player.rig.toggle_plan()
+	await _frames(5)
+	var money := _game.money
+	var from := Vector3.INF
+	for z in range(-12, 18):
+		for x in range(-20, 20):
+			if from == Vector3.INF and planner.can_place(&"regal", Vector3(x, 0, z), 0.0) \
+					and planner.can_place(&"regal", Vector3(x + 0.5, 0, z), 0.0) and planner.can_place(&"regal", Vector3(x + 6, 0, z), PI / 2):
+				from = Vector3(x, 0, z)
+	check(from != Vector3.INF, "Kein Platz für den Test")
+	var rack := _game.add_rack(from, 0.0)
+	var goods := _game._add_pallet([&"aepfel"], rack.slot_transform(4))
+	rack.put(goods, 4)
+	await physics_frames(2)
+	var number := rack.number()
+	# Um einen halben Meter: Das alte Regal ist sich nicht selbst im Weg.
+	check(planner.move_rack(rack, from + Vector3(0.5, 0, 0), 0.0), "Kleines Stück geht nicht")
+	check(planner.move_rack(rack, from + Vector3(6, 0, 0), PI / 2), "Versetzen geht nicht")
+	await physics_frames(2)
+	check(goods.global_position.distance_to(rack.slot_transform(4).origin) < 0.01 and rack.slots[4] == goods, "Ware bleibt zurück: %s" % goods.global_position)
+	check(rack.number() == number and _game.money == money, "Versetzen kostet oder ändert die Nummer")
+	check(planner.can_place(&"regal", from, 0.0) and not planner.can_place(&"regal", from + Vector3(6, 0, 0), PI / 2), "Der alte Platz ist noch belegt")
+	check(_game.crew._layout.is_empty() or _game.crew._layout[1] == _racks().size(), "Wege bleiben die alten")
+	# Auf ein anderes Regal darf es nicht.
+	var other: Rack = _racks().filter(func(each: Rack) -> bool: return each != rack)[0]
+	check(not planner.move_rack(rack, other.global_position, other.global_rotation.y), "Zwei Regale ineinander")
+	check(planner.undo() and planner.undo(), "Versetzen lässt sich nicht zurücknehmen")
+	check(rack.global_position.distance_to(from) < 0.01 and goods.global_position.distance_to(rack.slot_transform(4).origin) < 0.01, "Nicht am alten Platz: %s" % rack.global_position)
+	# Mit der Maus: Beim Klicken rührt sich nichts, erst beim Ziehen.
+	planner.grab(rack, from + Vector3.UP * 2.0)
+	check(planner._move_target(from + Vector3(3.2, 2.0, 0)).is_equal_approx(from + Vector3(3.0, 0, 0)), "Ziel: %s" % planner._move_target(from + Vector3(3.2, 2.0, 0)))
+	planner._let_go()
+	check(not planner.can_undo(), "Klick hinterlässt einen Schritt")
+
+
 func test_plan_dragging_builds_a_row_of_racks() -> void:
 	await _start()
 	var planner: Planner = _game.get_node("Planner")

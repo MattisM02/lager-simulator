@@ -205,6 +205,11 @@ static func bay(lane: int, index: int) -> Vector3:
 	return Vector3(area.get_center().x + (index % 3 - 1) * 0.95, 0, area.position.y + 0.75 + index / 3 * 1.8)
 
 
+## Ein Regal steht woanders: Die Wege stimmen nicht mehr.
+func find_new_ways() -> void:
+	_layout.clear()
+
+
 ## Neue Wege, sobald sich Halle oder Regale ändern.
 func _watch_layout() -> void:
 	var now := [_game.hall.south, get_tree().get_node_count_in_group("racks")]
