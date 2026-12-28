@@ -15,11 +15,13 @@ const GROUPS := {
 }
 ## Was hier fehlt, gehört zu "arbeit".
 const MEMBERS := {
-	&"leise": [&"step", &"step_out", &"step_wet", &"step_spill", &"drip", &"clothes", &"keys", &"coffee", &"film", &"office", &"fan", &"belt"],
-	&"laut": [&"pallet_down", &"pallet_rack", &"impact", &"collapse", &"honk", &"hiss", &"shutter", &"bottle_break", &"bottles_break", &"bin_glass", &"beep"],
+	&"leise": [&"step", &"step_out", &"step_wet", &"step_spill", &"drip", &"clothes", &"keys", &"coffee", &"film", &"office", &"fan", &"belt",
+			&"agree", &"meeting", &"typing", &"chair", &"jack_stop"],
+	&"laut": [&"pallet_down", &"pallet_rack", &"impact", &"collapse", &"honk", &"hiss", &"shutter", &"bottle_break", &"bottles_break", &"bin_glass", &"beep", &"lights_on", &"shift_bell"],
 	&"fahren": [&"motor", &"roll", &"roll_out", &"roll_wet", &"fork", &"sink", &"freewheel", &"whirr", &"rattle", &"rattle_hit", &"joint", &"diesel",
-			&"wheel_spill", &"scrub_motor", &"scrub_brush", &"scrub_vac", &"scrub_vac_wet"],
-	&"umgebung": [&"far", &"far_beep", &"bird", &"gull", &"canteen", &"hall", &"rain", &"rain_roof", &"wind", &"crickets"],
+			&"wheel_spill", &"scrub_motor", &"scrub_brush", &"scrub_vac", &"scrub_vac_wet", &"jack_drive"],
+	&"umgebung": [&"far", &"far_beep", &"bird", &"gull", &"canteen", &"hall", &"rain", &"rain_roof", &"wind", &"crickets", &"bustle",
+			&"car_inside", &"rain_car", &"wipers", &"blinker"],
 	&"ferne": [&"road", &"train", &"jet", &"horn"],
 }
 

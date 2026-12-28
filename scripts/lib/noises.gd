@@ -78,6 +78,16 @@ const SHOTS := {
 	&"put_rolls": {"volume": -8.0, "reach": 18.0, "pitch": 1.2, "sway": 1.5},
 	&"layer_full": {"volume": -3.0, "reach": 24.0, "pitch": 0.6, "sway": 1.0},
 	&"wobble": {"volume": -5.0, "reach": 22.0, "pitch": 0.8, "sway": 1.0},
+	# Tagesablauf, Besprechung und Büro
+	&"agree": {"volume": -11.0, "reach": 20.0, "pitch": 0.6, "sway": 1.5},
+	&"clap_team": {"volume": -4.0, "reach": 30.0, "pitch": 0.5, "sway": 1.0},
+	&"typing": {"volume": -14.0, "reach": 12.0, "pitch": 0.4, "sway": 1.5},
+	&"chair": {"volume": -12.0, "reach": 12.0, "pitch": 0.6, "sway": 1.5},
+	&"lights_on": {"volume": -1.0, "reach": 50.0, "pitch": 0.2, "sway": 0.5, "echo": 0.4},
+	&"shift_bell": {"volume": 3.0, "reach": 60.0, "pitch": 0.0, "sway": 0.5, "echo": 0.6},
+	# Ameise, die auf Ruf allein kommt; unterwegs jack_drive statt motor
+	&"jack_answer": {"volume": -4.0, "reach": 45.0, "pitch": 0.0, "sway": 0.5},
+	&"jack_stop": {"volume": -13.0, "reach": 20.0, "pitch": 0.0, "sway": 0.5},
 }
 ## Dauergeräusche. volume gilt bei voller Stärke, siehe set_level.
 const LOOPS := {
@@ -110,6 +120,14 @@ const LOOPS := {
 	&"scrub_brush": {"volume": -14.0, "reach": 26.0},
 	&"scrub_vac": {"volume": -11.0, "reach": 36.0},
 	&"scrub_vac_wet": {"volume": -11.0, "reach": 32.0},
+	&"bustle": {"volume": -30.0},
+	&"meeting": {"volume": -14.0, "reach": 16.0},
+	&"jack_drive": {"volume": -21.0, "reach": 22.0},
+	# Im Auto, rings um den Hörer
+	&"car_inside": {"volume": -12.0},
+	&"rain_car": {"volume": -14.0},
+	&"wipers": {"volume": -21.0},
+	&"blinker": {"volume": -20.0},
 }
 ## Bis so viele Meter klingt auch Lautes ganz trocken, ab ECHO_FULL hallt es mit dem vollen Anteil aus der Tabelle.
 const ECHO_FROM := 8.0
