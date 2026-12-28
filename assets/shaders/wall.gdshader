@@ -1,6 +1,10 @@
 shader_type spatial;
+render_mode depth_draw_always;
 // Innenhaut der Halle: Wandblech und Trapezdach. Jede Tafel hat ihren eigenen Ton, dazu Stöße,
 // Staub unter der Decke und Abrieb über dem Sockel. Eine Ebene statt drei wie bei Geo.textured.
+
+global uniform float wear_level;
+global uniform float dirt_level;
 
 uniform sampler2D panel_diff : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D panel_nor : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -45,7 +49,16 @@ void fragment() {
 	} else {
 		dirt += (fine - 0.45) * 0.8;
 	}
-	dirt = clamp(dirt, 0.0, 1.0) * grime;
+	dirt = clamp(dirt, 0.0, 1.0) * grime * (0.3 + 1.3 * dirt_level);
+	if (wall) {
+		// Läufer von der Traufe herab, unterschiedlich lang; Schrammen auf Gabel- und Palettenhöhe.
+		float run = texture(stains, vec2(uv.x * 1.3, uv.y * 0.05 + 0.2)).r;
+		dirt += smoothstep(0.47, 0.66, run) * smoothstep(1.0, top, at.y + cloud * 3.0) * dirt_level * 1.1;
+		float wipe = texture(stains, uv * vec2(0.22, 3.4) + 0.3).r;
+		float height = smoothstep(2.9, 1.9, at.y + cloud);
+		color *= 1.0 - smoothstep(0.52, 0.62, wipe) * height * wear_level * 1.2;
+		dirt = min(dirt, 0.85);
+	}
 	color = mix(color, color * vec3(0.55, 0.52, 0.47), dirt);
 	ROUGHNESS = mix(0.52, 0.85, clamp(fine * 0.7 + dirt, 0.0, 1.0));
 	SPECULAR = 0.4;

@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode depth_draw_always;
 // Außenhaut der Halle: Trapezblech, vom Wetter gezeichnet. Innen gilt weiter der helle Wandanstrich.
 
 uniform sampler2D panel_diff : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
