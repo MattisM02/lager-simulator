@@ -99,7 +99,7 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 - Windows-Fassung (braucht die Exportvorlagen von Godot 4.8): Ordner `builds/windows` anlegen, dann `godot --headless --path . --export-release Windows`
 - Screenshots: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/screenshot.gd -- entwuerfe/<ordner>`
 - Der erste Auftrag in Bildern: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/first_steps.gd -- <ordner>`
-- Seltene Anzeigen in Bildern (Wegweiser, Stapler, Planung, Laden, Pause, Steuerung): dasselbe mit `res://tools/ui_scenes.gd`, kleines Fenster mit `--resolution 960x540`
+- Seltene Anzeigen in Bildern (Wegweiser, Stapler, Planung, Laden, Pause, Steuerung): dasselbe mit `res://tools/ui_scenes.gd`, kleines Fenster mit `--resolution 960x540`, `en` hinter dem Ordner macht sie auf Englisch
 - Prüfbogen der Oberfläche: misst jeden Baustein in allen Zuständen und vier Auflösungen gegen seine optische Mitte und vergrößert ihn mit Fadenkreuz: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/ui_proof.gd -- <ordner>`
 - Den ersten Auftrag nur nach den Anzeigen spielen lassen, mit Protokoll jeder Anzeige: `godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <ordner> [pad]`
 - Bedienhilfen messen (Sekunden und Tastendrücke mit und ohne): `godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/measure_handling.gd`
@@ -115,6 +115,31 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 
 Ein neuer Test ist eine Methode `test_*` in `tests/<name>_test.gd` (`extends TestCase`).
 Engine-Fehler und Warnungen machen einen Test ebenfalls rot.
+
+### Deutsch und Englisch
+
+- Im Code steht Deutsch, der deutsche Text ist der Schlüssel. `label.text = "Regal bauen"` übersetzt sich selbst, mehr ist nicht zu tun.
+- Zusammengesetztes: `tr("Auftrag #%d verladen: +%s") % [nummer, Ui.euro(lohn)]`, Mehrzahl `tr_n("%d Kiste", "%d Kisten", n) % n`; in statischen Funktionen `Words.of(…)` und `Words.many(…)`. Sätze nie mit `+` zusammenstecken.
+- Geld, Zahlen und Dauer immer über `Ui.euro`, `Ui.number`, `Ui.times`, `Ui.duration` oder `Words.decimal`. Gemalte Schilder in der Halle bleiben deutsch.
+- Das Englische steht in `translations/en/`, je Bereich eine Datei. Wer etwas Neues baut, legt `translations/en/<bereich>.po` an, geladen wird sie von selbst.
+- `godot --headless --path . -s res://tools/words.gd` listet, was noch fehlt, fertig zum Einfügen. Fehlt etwas, sind die Tests rot.
+
+Begriffe, damit alles gleich heißt:
+
+| Deutsch | Englisch | Deutsch | Englisch |
+| --- | --- | --- | --- |
+| BT / Großer BT | pallet jack / long pallet jack | Auftrag / Eilauftrag | order / rush order |
+| Gabelstapler | forklift | Kommissionierer | order picker |
+| Regal / Fach | rack / slot | Personal | staff |
+| Gang | aisle | Erlös / Lohn | revenue / pay |
+| Kiste / Ware | crate / goods | Umsatz | sales |
+| Wareneingang (WE) | goods in | verladen | load |
+| Warenausgang (WA) | dispatch | einlagern | store |
+| Pickzettel | pick list | Punktlandung | spot on |
+| Lagerstufe | warehouse level | Serie | streak |
+| Ausbauten | upgrades | Umzug | move |
+
+„WE 1“ und „WA 2“ bleiben in beiden Sprachen, denn so steht es an den Toren.
 
 ## Gameplay einstellen
 Tempo, Preise, Löhne, Auftragsraten und Ausbauten stehen alle in `scripts/game/balance.gd`: Zahl ändern, Spiel neu starten.

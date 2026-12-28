@@ -49,7 +49,7 @@ var carried: Array[StringName] = []
 ## Wer vom Personal gerade ansprechbar ist und wie man die Person anspornt.
 var crew: Crew
 ## Was das Absetzen der Ladung hier bringt.
-var drop_hint := func(on: Vehicle) -> String: return "Absetzen   ·   %s" % on.load_pallet.describe()
+var drop_hint := func(on: Vehicle) -> String: return tr("Absetzen   ·   %s") % on.load_pallet.describe()
 ## (Palette, abstellen?) -> {text, tone, back}: was die nächste Kiste für den eigenen Auftrag bedeutet.
 ## Text für die Taste am Leitstand.
 var desk_hint := func() -> String: return ""
@@ -625,22 +625,22 @@ func prompt(task := {}) -> String:
 	if vehicle:
 		var beside := crate_beside()
 		if beside:
-			return _lying_prompt(beside, "aufladen")
+			return _lying_prompt(beside, "E  %s aufladen")
 		if task.is_empty():
 			task = vehicle.fork_task()
 		match task.do:
 			&"store":
 				return _storing_prompt(task.slot)
 			&"pick":
-				return "R  Aufnehmen   ·   %s" % (task.pallet as Pallet).describe()
+				return tr("R  Aufnehmen   ·   %s") % (task.pallet as Pallet).describe()
 			&"pick_empty":
-				return "R  Leere Palette aufnehmen"
+				return tr("R  Leere Palette aufnehmen")
 			&"lift":
-				return "R  Antippen hebt auf Ebene %d   ·   %s" % [task.level + 1, "Platz frei" if vehicle.load_pallet else "Ware da"]
+				return tr("R  Antippen hebt auf Ebene %d   ·   %s") % [task.level + 1, tr("Platz frei" if vehicle.load_pallet else "Ware da")]
 			&"enter":
-				return "W  Hineinfahren   ·   %s" % ("Fach ist frei" if vehicle.load_pallet else "Palette liegt vor dir")
+				return tr("W  Hineinfahren   ·   %s") % tr("Fach ist frei" if vehicle.load_pallet else "Palette liegt vor dir")
 			&"sink":
-				return "F  Antippen senkt die Gabel"
+				return tr("F  Antippen senkt die Gabel")
 		if vehicle.load_pallet:
 			return DROP_KEY + drop_hint.call(vehicle)
 		return ""
@@ -651,35 +651,35 @@ func prompt(task := {}) -> String:
 		return desk_hint.call()
 	var helper := helper_in_reach()
 	if helper:
-		return "E  %s anspornen   ·   %d s doppelt schnell, lernt doppelt" % [helper.title(), CrewMember.BOOST]
+		return tr("E  %s anspornen   ·   %d s doppelt schnell, lernt doppelt") % [helper.title(), CrewMember.BOOST]
 	var target := find_target()
 	if target is Vehicle:
-		return "E  %s fahren" % (target as Vehicle).title
+		return tr("E  %s fahren") % Words.inside((target as Vehicle).title)
 	if target is Pallet:
 		var pallet := target as Pallet
 		if _should_put(pallet):
 			var there: Dictionary = crate_hint.call(pallet, true)
 			unwanted = there.tone < 0
-			return "E  %s abstellen   ·   %s%s" % [Goods.title(carried.back()), there.text, "" if unwanted else _series_hint(carried.size() - Balance.GRIP_CRATES + 1)]
+			return tr("E  %s abstellen   ·   %s%s") % [Goods.title(carried.back()), tr(there.text), "" if unwanted else _series_hint(carried.size() - Balance.GRIP_CRATES + 1)]
 		var hint: Dictionary = crate_hint.call(pallet, false)
 		unwanted = hint.tone < 0
-		return "E  %s %s   ·   %s%s" % [Goods.title(hint.get("good", pallet.crates.back())), "zurücknehmen" if hint.back else "nehmen", hint.text,
+		return tr("E  %s zurücknehmen   ·   %s%s" if hint.back else "E  %s nehmen   ·   %s%s") % [Goods.title(hint.get("good", pallet.crates.back())), tr(hint.text),
 				"" if hint.back or hint.tone < 0 else _series_hint(mini(mini(pallet.crates.size(), max_carried - carried.size()), hint.get("left", max_carried)) - Balance.GRIP_CRATES + 1)]
 	if tidy.bin_in_reach() and (target == null or tidy.is_full()):
-		return "E  Wegwerfen"
+		return tr("E  Wegwerfen")
 	if target:
-		return _lying_prompt(target, "nehmen")
+		return _lying_prompt(target, "E  %s nehmen")
 	if _hands_block():
-		return "put_down  %s abstellen" % Goods.title(carried.back())
+		return tr("put_down  %s abstellen") % Goods.title(carried.back())
 	return ""
 
 
 func _lying_prompt(thing: Node3D, verb: String) -> String:
 	if Tidy.is_broken(thing):
-		return "E  Bruch einsammeln"
+		return tr("E  Bruch einsammeln")
 	var hint: Dictionary = good_hint.call(thing.good)
 	unwanted = hint.tone < 0
-	return "E  %s %s%s" % [Goods.title(thing.good), verb, "   ·   " + hint.text if hint.text else ""]
+	return tr(verb) % Goods.title(thing.good) + ("   ·   " + tr(hint.text) if hint.text else "")
 
 
 ## Steht man mit vollen Händen vor einem Fahrzeug, auf das man so nicht kann?
@@ -696,7 +696,7 @@ func _hands_block() -> bool:
 
 
 func _series_hint(left: int) -> String:
-	return "   ·   halten für mehr" if left > 1 and not knows_series else ""
+	return "   ·   " + tr("halten für mehr") if left > 1 and not knows_series else ""
 
 
 func helper_in_reach() -> CrewMember:
@@ -737,16 +737,16 @@ func _show_mark() -> void:
 ## Zielhilfe beim Einlagern: was es gerade bringt und wohin noch.
 func _storing_prompt(slot: Dictionary) -> String:
 	if not vehicle.load_pallet.fresh:
-		return "F  Einlagern"
+		return tr("F  Einlagern")
 	var way := vehicle.offset_to(slot)
 	if way.length() <= Game.PRECISE:
-		return "F  Einlagern   ·   Punktlandung! " + Pallet.precise_bonus
+		return tr("F  Einlagern   ·   Punktlandung! %s") % Pallet.precise_bonus
 	# Links und rechts so, wie man es gerade sieht: Am BT blickt man oft gegen die Gabel.
 	var aside := (vehicle.global_basis * way).dot(Basis(Vector3.UP, rig.yaw).x)
 	var where := "nach rechts" if aside > 0.0 else "nach links"
 	if absf(way.z) > absf(way.x):
 		where = "tiefer" if signf(way.z) == signf(vehicle.load_z) else "zurück"
-	return "F  Einlagern   ·   %s   ·   Mitte: %d cm %s" % [Pallet.bonus, ceili(way.length() * 100.0), where]
+	return tr("F  Einlagern   ·   %s   ·   Mitte: %d cm %s") % [Pallet.bonus, ceili(way.length() * 100.0), tr(where)]
 
 
 ## Fach der Ausbauwand, auf das man schaut, oder leer.

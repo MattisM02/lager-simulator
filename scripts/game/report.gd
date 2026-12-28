@@ -78,14 +78,14 @@ static func advice(game: Game, stock: Dictionary, shelves: Vector2i, arrivals: V
 	var hurried := game.rush_order()
 	if hurried:
 		var gate := Hall.outbound_lane(hurried.lane).get_center()
-		return {"text": "Auftrag #%d eilt: doppelter Lohn" % hurried.number, "urgent": true, "action": &"show", "button": "Zeigen",
+		return {"text": Words.of("Auftrag #%d eilt: doppelter Lohn") % hurried.number, "urgent": true, "action": &"show", "button": "Zeigen",
 				"at": Vector3(gate.x, 0, gate.y), "wide": 8.0, "sign": &"antrieb", "note": "#%d  ×2" % hurried.number}
 	for order in game.orders:
 		for good: StringName in order.lines:
 			if stock.get(good, 0) < order.lines[good] and not game.is_on_the_way(good):
 				if arrivals.x >= arrivals.y:
 					return crowded.merged({"text": "Wareneingang voll: einlagern", "note": "voll"})
-				return {"text": "%s fehlen für Auftrag #%d" % [Goods.title(good), order.number], "urgent": true,
+				return {"text": Words.of("%s fehlen für Auftrag #%d") % [Goods.title(good), order.number], "urgent": true,
 						"action": &"order", "button": "Bestellen", "good": good, "note": "−%d" % (order.lines[good] - stock.get(good, 0))}
 	if shelves.x >= shelves.y:
 		return {"text": "Kein Lagerplatz frei", "urgent": true, "action": &"rack", "button": "Reihe bauen", "sign": &"fach", "note": "voll"}
@@ -105,7 +105,7 @@ static func advice(game: Game, stock: Dictionary, shelves: Vector2i, arrivals: V
 		return spot.merged({"text": "Aufträge warten auf Personal", "action": &"upgrade", "id": &"personal", "button": "Einstellen"})
 	if staff > 0 and packing(game) >= staff and _can_grow(progress, &"schulung"):
 		return spot.merged({"text": "Personal kommt nicht hinterher", "action": &"upgrade", "id": &"schulung", "button": "Schulen"})
-	return spot.merged({"text": "%d %s auf dich" % [waiting.size(), "Auftrag wartet" if waiting.size() == 1 else "Aufträge warten"],
+	return spot.merged({"text": Words.many("%d Auftrag wartet auf dich", "%d Aufträge warten auf dich", waiting.size()) % waiting.size(),
 			"action": &"show", "button": "Zeigen"})
 
 

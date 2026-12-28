@@ -25,7 +25,7 @@ var _horn_wait := 25.0
 
 func _ready() -> void:
 	_rng.seed = 5
-	match Site.title():
+	match Site.value("name"):
 		"Hafen":
 			_build_harbour()
 		"Güterbahnhof":

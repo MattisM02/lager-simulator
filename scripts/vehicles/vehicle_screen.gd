@@ -121,6 +121,16 @@ func show_page(page: Dictionary) -> void:
 	_look.visibility_range_end = READABLE
 
 
+## Andere Sprache, andere Breiten.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and not _shown.is_empty():
+		# Erst nach dem Umschalten, vorher nimmt der Baum keine neuen Teile an.
+		(func() -> void:
+			var page := _shown
+			_shown = {}
+			show_page(page)).call_deferred()
+
+
 ## Um so viel rückt eine Seite mit Zeichen nach unten, damit alles darauf als Gruppe in der Mitte der Scheibe steht.
 func _drop(page: Dictionary, rows: Array) -> float:
 	var seen := _sign.seen()
@@ -155,7 +165,7 @@ func _field(geo: Geo, corner: Vector2, extent: Vector2, color: Color, lift := 0.
 
 ## Zu lange Texte werden kleiner, nie breiter als die Scheibe.
 func _write(label: Label3D, words: String, right: float, color: Color) -> void:
-	label.text = words
+	label.text = tr(words)
 	label.modulate = color
 	label.pixel_size = label.get_meta("high")
 	var wide := label.get_aabb().size.x
