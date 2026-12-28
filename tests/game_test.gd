@@ -3298,6 +3298,18 @@ func test_whole_staff_learns_with_every_order() -> void:
 	check(copy.skill.size() == copy.count(&"personal"), "Nach dem Umzug: %s" % [copy.skill])
 
 
+func test_whole_trailers_stand_on_asphalt_with_their_name() -> void:
+	await _start()
+	check(Grounds.TRAILER_LOT.position.x <= Grounds.RING_X + Grounds.ROAD_WIDTH / 2, "Zwischen Straße und Stellplatz wächst Gras")
+	var firms := Grounds.TRAILERS.map(func(firm: Array) -> String: return firm[0])
+	var labels := _game.find_children("*", "Label3D", true, false).filter(func(label: Label3D) -> bool:
+		return label.text in firms and Grounds.TRAILER_LOT.has_point(Vector2(label.global_position.x, label.global_position.z)))
+	check(labels.size() == 14, "Schriftzüge auf 7 Aufliegern: %d" % labels.size())
+	for label: Label3D in labels:
+		check(label.get_aabb().size.x < Grounds.TRAILER.z - 1.0, "%s ragt über den Auflieger" % label.text)
+		check(absf(label.position.x) > Grounds.TRAILER.x / 2, "%s steckt in der Wand" % label.text)
+
+
 func test_whole_windows_show_the_sky_outside() -> void:
 	await _start()
 	var glass := Site.glass(1.0, 1.0)

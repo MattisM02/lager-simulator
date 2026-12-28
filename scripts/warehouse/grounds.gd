@@ -14,7 +14,7 @@ const BRAKE_RED := Color(0.85, 0.012, 0.006)
 const PARKING := Rect2(-66.0, -4.0, 29.6, 34.0)
 const TREES := 260
 ## Abstellplatz für Auflieger im Osten.
-const TRAILER_LOT := Rect2(36.6, -4.0, 25.0, 46.0)
+const TRAILER_LOT := Rect2(36.4, -4.0, 25.2, 46.0)
 const TRAILER := Vector3(2.5, 2.75, 13.4)
 ## Äcker: Fläche, Farbe.
 const FIELDS := [
@@ -168,7 +168,16 @@ func _build_road_signs() -> void:
 	geo.instance(self, "RoadSigns", true)
 
 
-## Weiße Auflieger schräg in einer Reihe, daneben leere Plätze.
+## Wem die abgestellten Auflieger gehören: Name, Farbe des Aufbaus, Schrift, Plane oder Kühlkoffer.
+const TRAILERS: Array[Array] = [
+	["NORDHUB", Color(0.84, 0.85, 0.85), Color(0.05, 0.13, 0.4), false],
+	["RAPSFELD", Color(0.83, 0.6, 0.06), Color(0.12, 0.14, 0.1), true],
+	["KALTFRISCH", Color(0.86, 0.88, 0.9), Color(0.0, 0.36, 0.5), false],
+	["WALDWEG", Color(0.05, 0.22, 0.12), Color(0.9, 0.92, 0.86), true],
+]
+
+
+## Abgestellte Auflieger schräg in einer Reihe, daneben leere Plätze.
 func _build_trailers() -> void:
 	const TURN := 62.0
 	var geo := Geo.new()
@@ -181,7 +190,7 @@ func _build_trailers() -> void:
 	geo.box(concrete, Vector3(0.2, 0.14, TRAILER_LOT.size.y), Vector3(TRAILER_LOT.end.x, 0.04, middle.y))
 	var body := _body()
 	var shade := Geo.shade()
-	var mesh := trailer()
+	var meshes := TRAILERS.map(func(firm: Array) -> ArrayMesh: return trailer(true, firm[2], firm[1], firm[3]))
 	for i in 9:
 		var at := Vector3(middle.x + 3.5, 0, TRAILER_LOT.position.y + 5.5 + i * 4.3)
 		var turn := deg_to_rad(TURN)
@@ -190,37 +199,83 @@ func _build_trailers() -> void:
 		if i in [2, 6]:
 			continue
 		var trailer := MeshInstance3D.new()
-		trailer.mesh = mesh
+		var firm: Array = TRAILERS[[0, 1, 0, 2, 3, 0, 0, 1, 2][i]]
+		trailer.mesh = meshes[TRAILERS.find(firm)]
 		trailer.position = at
 		trailer.rotation.y = turn
 		trailer.layers = Layers.OUTDOOR
 		add_child(trailer)
+		for face: float in [-1.0, 1.0]:
+			var label := Geo.sign_text(trailer, firm[0], Vector3(face * (TRAILER.x / 2 + 0.03), 2.95, 0), 1.0, firm[2], face * 90.0)
+			label.shaded = true
+			label.layers = Layers.OUTDOOR
 		_shade.sheet(shade, Vector2(TRAILER.x + 1.4, TRAILER.z + 1.2), at + Vector3(0, 0.012, 0), Vector3(-90, TURN, 0))
 		Geo.collider(body, Vector3(TRAILER.x, 4.0, TRAILER.z), at + Vector3(0, 2.0, 0), "Trailer").rotation.y = turn
 	geo.instance(self, "TrailerLot").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-static func trailer(wheels := true, stripe := Color(0.05, 0.13, 0.4)) -> ArrayMesh:
+## Auflieger, Heck nach +Z. Mit Plane und Gurten oder als Kühlkoffer mit Aggregat an der Stirn.
+static func trailer(wheels := true, stripe := Color(0.05, 0.13, 0.4), color := Color(0.84, 0.85, 0.85), tarp := false) -> ArrayMesh:
 	var geo := Geo.new()
-	var white := Geo.material(Color(0.84, 0.85, 0.85), 0.42)
+	var skin := ShaderMaterial.new()
+	skin.shader = load("res://assets/shaders/trailer_skin.gdshader")
+	skin.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+	skin.set_shader_parameter("color", color)
+	skin.set_shader_parameter("folds", 1.0 if tarp else 0.0)
 	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.7)
 	var steel := Geo.material(Color(0.55, 0.57, 0.6), 0.4, 0.7)
+	var red := Geo.material(Color(0.6, 0.03, 0.02), 0.3)
+	var amber := Geo.material(Color(1.0, 0.45, 0.03), 0.3, 0.0, 0.25)
 	var top := 1.15 + TRAILER.y / 2
-	geo.box(white, TRAILER, Vector3(0, top, 0), Vector3.ZERO, 0.04)
-	geo.box(Geo.material(stripe, 0.4), Vector3(TRAILER.x + 0.02, 0.35, TRAILER.z - 0.6), Vector3(0, 1.75, 0))
-	for x: float in [-0.5, 0.5]:
-		geo.box(dark, Vector3(0.14, 0.3, TRAILER.z - 0.4), Vector3(x, 1.0, 0))
-		geo.box(steel, Vector3(0.12, 1.0, 0.12), Vector3(x * 1.7, 0.5, -3.6))
-	geo.box(dark, Vector3(0.03, TRAILER.y - 0.2, 0.02), Vector3(0, top, TRAILER.z / 2 + 0.005))
-	# Rippen der Seitenwände, Hecktüren mit Stangen, Rückstrahler
+	var half := TRAILER.x / 2
 	var back := TRAILER.z / 2
+	geo.box(skin, TRAILER, Vector3(0, top, 0), Vector3.ZERO, 0.04)
+	if not tarp:
+		geo.box(Geo.material(stripe, 0.4), Vector3(TRAILER.x + 0.012, 0.35, TRAILER.z - 0.6), Vector3(0, 1.85, 0))
 	for x: float in [-1.0, 1.0]:
-		for i in 10:
-			geo.box(white, Vector3(0.02, TRAILER.y - 0.3, 0.05), Vector3(x * (TRAILER.x / 2 + 0.005), top, -back + 0.7 + i * (TRAILER.z - 1.4) / 9))
+		# Rahmen: Boden- und Dachholm, Eckpfosten
+		for y: float in [1.2, 1.1 + TRAILER.y]:
+			geo.box(steel, Vector3(0.05, 0.13, TRAILER.z + 0.02), Vector3(x * half, y, 0), Vector3.ZERO, 0.012)
+		for z: float in [-back, back]:
+			geo.box(steel, Vector3(0.07, TRAILER.y, 0.1), Vector3(x * (half - 0.015), top, z * 0.997), Vector3.ZERO, 0.012)
+		geo.box(dark, Vector3(0.14, 0.3, TRAILER.z - 0.4), Vector3(x * 0.5, 1.0, 0))
+		# Stützen mit Teller und Kurbel
+		geo.box(steel, Vector3(0.12, 0.95, 0.12), Vector3(x * 0.85, 0.55, -3.6))
+		geo.box(steel, Vector3(0.26, 0.05, 0.26), Vector3(x * 0.85, 0.03, -3.6))
+		# Seitlicher Unterfahrschutz, Palettenkasten, Begrenzungsleuchten
+		for y: float in [0.62, 0.92]:
+			geo.box(steel, Vector3(0.03, 0.11, 4.5), Vector3(x * (half - 0.05), y, -0.6), Vector3.ZERO, 0.01)
+		for z: float in [-2.6, -0.6, 1.4]:
+			geo.box(dark, Vector3(0.05, 0.6, 0.06), Vector3(x * (half - 0.1), 0.87, z))
+		for i in 5:
+			geo.box(amber, Vector3(0.025, 0.05, 0.11), Vector3(x * (half + 0.025), 1.2, -5.4 + i * 2.6), Vector3.ZERO, 0.006)
+		# Kotflügel und Schmutzfänger
+		geo.box(dark, Vector3(0.4, 0.04, 3.95), Vector3(x, 1.07, 3.9))
+		geo.box(dark, Vector3(0.38, 0.55, 0.02), Vector3(x, 0.6, 5.95))
+		if tarp:
+			for i in 15:
+				var z := -back + 0.45 + i * (TRAILER.z - 0.9) / 14
+				geo.box(dark, Vector3(0.012, 0.75, 0.045), Vector3(x * (half + 0.006), 1.5, z))
+				geo.box(steel, Vector3(0.025, 0.09, 0.06), Vector3(x * (half + 0.016), 1.36, z), Vector3.ZERO, 0.008)
+		# Hecktür: Stangen, Hebel, Scharniere, Rückleuchten, Warntafel
 		for rod: float in [0.25, 0.8]:
-			geo.box(steel, Vector3(0.03, TRAILER.y - 0.25, 0.03), Vector3(x * rod, top, back + 0.025))
-		geo.box(Geo.material(Color(0.6, 0.03, 0.02), 0.3), Vector3(0.36, 0.12, 0.04), Vector3(x * 0.95, 1.02, back + 0.01))
+			geo.rod(steel, 0.018, Vector3(x * rod, 1.22, back + 0.035), Vector3(x * rod, 1.05 + TRAILER.y, back + 0.035), 6)
+			geo.box(steel, Vector3(0.24, 0.035, 0.03), Vector3(x * (rod + 0.1), 1.75, back + 0.045), Vector3.ZERO, 0.008)
+		for i in 4:
+			geo.box(steel, Vector3(0.14, 0.07, 0.03), Vector3(x * (half - 0.1), 1.45 + i * 0.7, back + 0.015), Vector3.ZERO, 0.008)
+		geo.box(red, Vector3(0.36, 0.12, 0.04), Vector3(x * 0.95, 1.02, back + 0.01))
+		geo.box(amber, Vector3(0.1, 0.12, 0.042), Vector3(x * 1.16, 1.02, back + 0.01))
+	geo.box(dark, Vector3(0.03, TRAILER.y - 0.2, 0.02), Vector3(0, top, back + 0.005))
 	geo.box(dark, Vector3(TRAILER.x - 0.1, 0.12, 0.1), Vector3(0, 0.62, back - 0.1))
+	if not tarp:
+		# Kühlaggregat
+		geo.box(Geo.material(Color(0.78, 0.79, 0.8), 0.4), Vector3(2.0, 1.75, 0.42), Vector3(0, 2.75, -back - 0.2), Vector3.ZERO, 0.08)
+		geo.box(dark, Vector3(1.6, 0.62, 0.02), Vector3(0, 2.4, -back - 0.415))
+		for i in 7:
+			geo.box(steel, Vector3(1.56, 0.018, 0.02), Vector3(0, 2.15 + i * 0.083, -back - 0.425))
+		for x: float in [-0.45, 0.45]:
+			geo.cylinder(dark, 0.3, 0.02, Vector3(x, 3.2, -back - 0.415), Vector3(90, 0, 0), -1.0, 20)
+			geo.ring(steel, 0.3, 0.018, Vector3(x, 3.2, -back - 0.425), Vector3(90, 0, 0))
 	for i in 3 if wheels else 0:
 		for x: float in [-1.0, 1.0]:
 			geo.cylinder(dark, 0.5, 0.34, Vector3(x, 0.5, 2.6 + i * 1.3), Vector3(0, 0, 90), -1.0, 18)
