@@ -39,12 +39,13 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var hall := _game.hall.floor_rect()
-	Noises.rooms = [hall, _game.wing_rect()]
+	Noises.rooms = [hall, _game.wing_rect(),
+			Rect2(Entrance.WEST, Entrance.NORTH, Entrance.EAST - Entrance.WEST, Entrance.SOUTH - Entrance.NORTH)]
 	var eye := _game.player.rig.camera.global_position
 	var near := hall.grow(-1.0)
 	var beside := Vector2(clampf(eye.x, near.position.x, near.end.x), clampf(eye.z, near.position.y, near.end.y))
 	# Am Tor geht es fließend von drinnen nach draußen über, und hoch oben in der Planung wird es still.
-	var there := smoothstep(0.0, 3.0, beside.distance_to(Vector2(eye.x, eye.z)))
+	var there := 0.0 if Entrance.covers(eye) else smoothstep(0.0, 3.0, beside.distance_to(Vector2(eye.x, eye.z)))
 	_outside = move_toward(_outside, there, delta * 1.6) if _outside >= 0.0 else there
 	var outside := _outside
 	for player: AudioStreamPlayer3D in _behind.values():

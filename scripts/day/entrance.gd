@@ -743,10 +743,12 @@ func add_locker(leaf: Node3D) -> void:
 func swing_locker(near: Vector3) -> void:
 	for leaf in _lockers:
 		if leaf.global_position.distance_to(near) < 3.0:
+			Noises.play(self, &"locker_open", leaf.global_position)
 			var tween := leaf.create_tween()
 			tween.tween_property(leaf, "rotation:y", leaf.get_meta("open"), 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			tween.tween_interval(0.8)
 			tween.tween_property(leaf, "rotation:y", 0.0, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+			tween.tween_callback(func() -> void: Noises.play(self, &"locker_close", leaf.global_position))
 
 
 ## Zeiger der großen Uhr über der Stempeluhr.
@@ -766,6 +768,7 @@ func set_clock_hand(hand: Node3D) -> void:
 
 ## Die Karte rutscht in die Stempeluhr und springt zurück, die Lampe blinkt grün.
 func punch() -> void:
+	Noises.play(self, &"punch_clock", CLOCK + Vector3.UP)
 	if not _hand:
 		return
 	var tween := _hand.create_tween()

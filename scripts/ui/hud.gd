@@ -172,7 +172,9 @@ func show_message(text: String) -> void:
 
 ## Klang zu den Schritten des Tages.
 func _hear_day(what: StringName) -> void:
-	_sounds.play({&"umziehen": &"open", &"stempeln": &"precise", &"ausstempeln": &"precise", &"feierabend": &"goal", &"heimfahrt": &"close"}[what])
+	# Spind, Stempeluhr und Auto klingen selbst, von dort, wo sie stehen.
+	if what == &"feierabend":
+		_sounds.play(&"goal")
 
 
 func toggle_shop() -> void:

@@ -11,7 +11,9 @@ enum {BOARD, PAD}
 const FOOT := 1
 const RIDE := 2
 const PLAN := 4
-const PLACES := {FOOT: "zu Fuß", RIDE: "im Fahrzeug", PLAN: "in der Planung"}
+## Morgens bis zur Stempeluhr und abends zum Auto. Halten kürzt ab, Antippen bleibt beim Springen.
+const WAY := 8
+const PLACES := {FOOT: "zu Fuß", RIDE: "im Fahrzeug", PLAN: "in der Planung", WAY: "auf dem Weg zur Schicht"}
 
 const GROUPS := [&"gehen", &"packen", &"gabel", &"planung", &"anzeige"]
 const GROUP_NAMES := {&"gehen": "Gehen und fahren", &"packen": "Packen", &"gabel": "Gabel", &"planung": "Planung", &"anzeige": "Anzeige"}
@@ -23,6 +25,7 @@ const ACTIONS := {
 	&"move_right": [&"gehen", "Rechts", &"rechts", 7],
 	&"sprint": [&"gehen", "Rennen", &"schuhe", FOOT],
 	&"jump": [&"gehen", "Springen / Bremse", &"bremse", FOOT | RIDE],
+	&"skip_way": [&"gehen", "Abkürzen", &"antrieb", WAY],
 	&"horn": [&"gehen", "Hupe", &"hupe", RIDE],
 	&"interact": [&"packen", "Greifen, einsteigen", &"hand", FOOT | RIDE],
 	&"put_down": [&"packen", "Kiste abstellen", &"abstellen", FOOT],

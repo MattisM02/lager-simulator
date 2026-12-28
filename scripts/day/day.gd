@@ -47,16 +47,6 @@ func _init(game: Game) -> void:
 
 
 func _ready() -> void:
-	if not InputMap.has_action(&"skip_way"):
-		InputMap.add_action(&"skip_way")
-		for code: Key in [KEY_ENTER, KEY_KP_ENTER]:
-			var key := InputEventKey.new()
-			key.physical_keycode = code
-			InputMap.action_add_event(&"skip_way", key)
-		var button := InputEventJoypadButton.new()
-		button.button_index = JOY_BUTTON_A
-		button.device = -1
-		InputMap.action_add_event(&"skip_way", button)
 	_place = _game.entrance
 	_place.hall_door.allowed = func() -> bool: return phase != Phase.MORNING
 	if _before.is_empty():
@@ -104,6 +94,7 @@ func sun_tint() -> Color:
 ## Neuer Tag am Auto.
 func arrive() -> void:
 	running = true
+	_game.progress.variety.clocked = false
 	phase = Phase.MORNING
 	minutes = Balance.DAY_ARRIVE
 	changed = false
@@ -111,12 +102,14 @@ func arrive() -> void:
 	_count()
 	_game.player.dress(false)
 	_put(Entrance.CAR_SPOT, Entrance.CAR_YAW)
+	Noises.play(_game, &"car_door", Entrance.CAR_SPOT + Vector3.UP)
 	began.emit(number)
 
 
 ## Ein geladener Stand mitten am Tag, oder ein älterer ohne Tag: gleich in der Schicht.
 func resume() -> void:
 	running = true
+	_game.progress.variety.clocked = false
 	match phase:
 		Phase.MORNING:
 			_game.player.dress(changed)
@@ -196,6 +189,8 @@ func _stamp() -> void:
 	phase = Phase.WORK
 	minutes = maxf(minutes, Balance.DAY_START)
 	_place.punch()
+	# Was heute besonders ist, gilt ab dem Stempeln.
+	_game.progress.variety.begin_day(number)
 	_game.start_shift()
 	stepped.emit(&"stempeln")
 
@@ -207,7 +202,7 @@ func _put_back() -> void:
 		var home := func(pallet: Pallet) -> bool: return pallet != null and not pallet.crates.is_empty() and not pallet.is_full() \
 				and pallet.crates.all(func(crate: StringName) -> bool: return crate == good)
 		var found := false
-		for rack: Rack in _game.get_tree().get_nodes_in_group("racks"):
+		for rack: Store in _game.get_tree().get_nodes_in_group("stores"):
 			var fitting := rack.slots.filter(home)
 			if fitting:
 				found = (fitting[0] as Pallet).add_crate(good)
@@ -233,6 +228,7 @@ func _go_home() -> void:
 	for id in COUNTED:
 		result[id] = _game.progress.stat(id) - int(_before.get(id, 0))
 	_last = {"earned": result.earned, "shipped": result.shipped, "own": result.own, "crates": result.crates}
+	Noises.play(_game, &"car_start", Entrance.CAR_SPOT + Vector3.UP)
 	stepped.emit(&"heimfahrt")
 	ended.emit(result)
 
@@ -297,6 +293,7 @@ func use() -> bool:
 func _change(spot: Vector3) -> void:
 	_busy = CHANGE_TIME
 	_place.swing_locker(spot)
+	Noises.play(_game, &"clothes", spot + Vector3.UP)
 	stepped.emit(&"umziehen")
 	await get_tree().create_timer(CHANGE_TIME * 0.6).timeout
 	changed = true

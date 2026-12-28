@@ -200,19 +200,19 @@ func test_crates_in_hand_go_back_to_the_rack_after_work() -> void:
 	await _start()
 	var stock := func() -> int:
 		var sum := 0
-		for rack: Rack in get_tree().get_nodes_in_group("racks"):
+		for rack: Store in get_tree().get_nodes_in_group("stores"):
 			for pallet: Pallet in rack.slots:
 				sum += pallet.crates.count(&"gurken") if pallet else 0
 		return sum
 	# Zwei Kisten aus dem Regal in die Hand, dazu eine Ware, für die nirgends Platz ist.
-	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+	for rack: Store in get_tree().get_nodes_in_group("stores"):
 		for pallet: Pallet in rack.slots:
 			if pallet and _player.carried.is_empty() and pallet.crates.count(&"gurken") > 3:
 				_player.carry([pallet.take_crate(), pallet.take_crate()])
 	check(_player.carried.size() == 2, "Keine Gurken im Regal")
 	var before: int = stock.call()
 	var strange := &"zitronen"
-	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+	for rack: Store in get_tree().get_nodes_in_group("stores"):
 		for pallet: Pallet in rack.slots:
 			while pallet and strange in pallet.crates and pallet.add_crate(strange):
 				pass
@@ -311,6 +311,20 @@ func test_the_guide_leads_out_when_the_shift_is_over() -> void:
 
 
 # --- Hilfen -------------------------------------------------------------------------------------
+
+
+## Was am Tag besonders ist, wechselt mit dem Arbeitstag und nicht mehr nach eigener Uhr.
+func test_special_days_follow_the_working_day() -> void:
+	await _start()
+	_day.number = 4
+	_day.arrive()
+	var variety := _game.progress.variety
+	var before := variety.day
+	variety.tick(Balance.VARIETY_DAY * 2.0)
+	check(variety.day == before, "Die eigene Uhr läuft neben dem Arbeitstag weiter")
+	_day.changed = true
+	_day._stamp()
+	check(variety.day == 4, "Nach dem Stempeln gilt Tag %d statt 4" % variety.day)
 
 
 func _start() -> void:
