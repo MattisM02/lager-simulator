@@ -29,6 +29,14 @@ var nod := 0.0
 # Von Anfang an, sonst blickt die Ich-Ansicht im ersten Bild in den eigenen Kopf.
 var hide_head := true
 
+## Haltung im Stehen und Leben im Gesicht; null bei der Spielfigur.
+var stance: WorkerStance
+var face: WorkerFace
+## Ruhig stehen: Dann gilt die Haltung.
+var at_ease := false
+## So viel kleiner ist das Skelett (Frauen).
+var smaller := 0.0
+
 var _weight := 0.0
 var _look := 0.0
 var _sway := Vector2.ZERO
@@ -79,8 +87,11 @@ func _process_modification_with_delta(delta: float) -> void:
 		_turn(skeleton, "Bip01 Spine", Basis(Vector3.RIGHT, lean * 0.6))
 		_turn(skeleton, "Bip01 Spine1", Basis(Vector3.RIGHT, lean * 0.4))
 		_turn(skeleton, "Bip01 Neck", Basis(Vector3.RIGHT, -lean * 0.8))
+	if stance:
+		stance.update(delta, at_ease and hands.is_empty())
+		_shift_weight(skeleton, smoothstep(0.0, 1.0, stance.weight))
 	var soft := 1.0 - exp(-9.0 * delta)
-	_look = lerpf(_look, look, soft)
+	_look = lerpf(_look, look if absf(look) > 0.05 else _toward_watcher(to_skeleton), soft if absf(look) > 0.05 else soft * 0.35)
 	_sway = _sway.lerp(sway, soft)
 	_twist = lerpf(_twist, twist, soft * 0.7)
 	_nod = lerpf(_nod, nod, soft)
@@ -99,6 +110,8 @@ func _process_modification_with_delta(delta: float) -> void:
 			_grab(skeleton, side, _hand_points[i], smoothstep(0.0, 1.0, _weight))
 		if _weight < 1.0:
 			_loosen(skeleton, side, 0.45 * (1.0 - _weight))
+		if stance and stance.weight > 0.0 and _weight < 1.0:
+			_rest_hand(skeleton, side, stance.hand(i), smoothstep(0.0, 1.0, stance.weight) * (1.0 - _weight))
 		if feet.size() == 2:
 			var foot := skeleton.find_bone("Bip01 %s Foot" % side)
 			var at := to_skeleton * feet[i].get_global_transform_interpolated().origin
@@ -107,7 +120,77 @@ func _process_modification_with_delta(delta: float) -> void:
 			var flat := skeleton.get_bone_global_rest(foot).basis
 			skeleton.set_bone_global_pose(foot, Transform3D(flat, skeleton.get_bone_global_pose(foot).origin))
 	_shade_feet(skeleton)
+	if face and not hide_head:
+		_animate_face(skeleton, to_skeleton, delta)
 	skeleton.set_bone_pose_scale(skeleton.find_bone(HEAD), Vector3.ONE * (0.001 if hide_head else 1.0))
+
+
+## Gewicht auf ein Bein: Die Hüfte wandert darüber und kippt, die Füße bleiben stehen, der freie etwas vor und außen.
+func _shift_weight(skeleton: Skeleton3D, weight: float) -> void:
+	if weight <= 0.0 or not on_floor:
+		return
+	var side := stance.side()
+	var soles: Array[Transform3D] = []
+	for name: String in ["L", "R"]:
+		soles.append(skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Foot" % name)))
+	var root := skeleton.get_bone_global_pose(0)
+	root.origin += Vector3(WorkerStance.SHIFT * side, -0.012, 0) * weight
+	root.basis = Basis(Vector3.BACK, WorkerStance.TILT * side * weight) * root.basis
+	skeleton.set_bone_global_pose(0, root)
+	# Der Oberkörper richtet sich wieder auf.
+	_turn(skeleton, "Bip01 Spine", Basis(Vector3.BACK, -WorkerStance.TILT * 1.5 * side * weight))
+	for i in 2:
+		var name := "L" if i == 0 else "R"
+		var out := 1.0 if i == 0 else -1.0
+		var free := maxf(-side * out, 0.0) * weight
+		var foot := skeleton.find_bone("Bip01 %s Foot" % name)
+		var sole := soles[i]
+		sole.origin += Vector3(out * WorkerStance.FOOT_OUT, 0, WorkerStance.FOOT_FORWARD) * free
+		_reach(skeleton, "Bip01 %s Thigh" % name, "Bip01 %s Calf" % name, foot, sole.origin, Vector3(out * (0.12 + 0.35 * free), 0.0, 1.0))
+		sole.basis = Basis(Vector3.UP, out * 0.28 * free) * sole.basis
+		skeleton.set_bone_global_pose(foot, Transform3D(sole.basis, skeleton.get_bone_global_pose(foot).origin))
+
+
+## Legt eine Hand dorthin, wo die Haltung sie haben will, siehe WorkerStance.HANDS.
+func _rest_hand(skeleton: Skeleton3D, side: String, goal: Array, weight: float) -> void:
+	if goal.is_empty():
+		return
+	var hand := skeleton.find_bone("Bip01 %s Hand" % side)
+	# Die Hand liegt am Körper, also macht sie dessen Bewegung mit.
+	var chest := skeleton.find_bone("Bip01 Spine1")
+	var carried := skeleton.get_bone_global_pose(chest) * skeleton.get_bone_global_rest(chest).affine_inverse()
+	var small := Vector3(0, -smaller, 0)
+	var at := carried * ((goal[0] as Vector3) + small)
+	var pose := skeleton.get_bone_global_pose(hand)
+	_reach(skeleton, "Bip01 %s UpperArm" % side, "Bip01 %s Forearm" % side, hand, pose.origin.lerp(at, weight), carried.basis * (goal[3] as Vector3))
+	var fingers := (carried.basis * (goal[1] as Vector3)).normalized()
+	var palm := carried.basis * (goal[2] as Vector3)
+	palm = (palm - fingers * palm.dot(fingers)).normalized()
+	_aim_hand(skeleton, side, fingers, palm, weight)
+	_loosen(skeleton, side, float(goal[4]) * weight)
+
+
+## Wer ruhig dasteht, wendet den Kopf ein Stück zu dem, der vor ihm steht.
+func _toward_watcher(to_skeleton: Transform3D) -> float:
+	var camera := get_viewport().get_camera_3d()
+	if face == null or not at_ease or camera == null:
+		return 0.0
+	var eye := to_skeleton * camera.global_position
+	var away := Vector2(eye.x, eye.z).length()
+	return clampf(atan2(eye.x, eye.z), -0.6, 0.6) * 0.8 if away < WorkerFace.NOTICE and eye.z > 0.25 * away else 0.0
+
+
+func _animate_face(skeleton: Skeleton3D, to_skeleton: Transform3D, delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	var eye := to_skeleton * camera.global_position
+	var away := eye.distance_to(Vector3(0, 1.6, 0))
+	if away > WorkerFace.RANGE:
+		return
+	# Wer nah vor einem steht, wird angesehen.
+	var notice := away < WorkerFace.NOTICE and eye.z > 0.25 * away
+	face.update(delta, eye if notice else Vector3.INF)
 
 
 ## Führt eine Hand an den Griff, richtet sie aus und schließt die Finger.
@@ -123,6 +206,21 @@ func _grab(skeleton: Skeleton3D, side: String, point: Vector3, weight: float) ->
 	_reach(skeleton, "Bip01 %s UpperArm" % side, "Bip01 %s Forearm" % side, hand, pose.origin.lerp(wrist, weight),
 			Vector3(0.55 * outward, -1.0, -0.35))
 
+	_aim_hand(skeleton, side, fingers, palm, weight)
+	var curl := Basis(fingers.cross(palm).normalized(), 0.8 * weight)
+	for finger: String in FINGERS:
+		var bone_name := "Bip01 %s Finger%s" % [side, finger]
+		var bone := skeleton.find_bone(bone_name)
+		if bone >= 0:
+			var open := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
+			skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(open, weight))
+			_turn(skeleton, bone_name, curl)
+
+
+## Dreht die Hand so, dass die Finger und die Handfläche in die gewünschte Richtung zeigen.
+func _aim_hand(skeleton: Skeleton3D, side: String, fingers: Vector3, palm: Vector3, weight: float) -> void:
+	var outward := 1.0 if side == "L" else -1.0
+	var hand := skeleton.find_bone("Bip01 %s Hand" % side)
 	# Handrahmen in der Ruhepose: Fingerrichtung, Zeige- zu Kleinfinger
 	var rest := skeleton.get_bone_global_rest(hand)
 	var index := skeleton.get_bone_global_rest(skeleton.find_bone("Bip01 %s Finger1" % side)).origin
@@ -133,17 +231,9 @@ func _grab(skeleton: Skeleton3D, side: String, point: Vector3, weight: float) ->
 	var across := fingers.cross(palm) * outward
 	var from := Basis(along, spread, along.cross(spread))
 	var to := Basis(fingers, across, fingers.cross(across))
-	pose = skeleton.get_bone_global_pose(hand)
+	var pose := skeleton.get_bone_global_pose(hand)
 	var basis := (to * from.transposed() * rest.basis).orthonormalized()
 	skeleton.set_bone_global_pose(hand, Transform3D(pose.basis.orthonormalized().slerp(basis, weight), pose.origin))
-	var curl := Basis(fingers.cross(palm).normalized(), 0.8 * weight)
-	for finger: String in FINGERS:
-		var bone_name := "Bip01 %s Finger%s" % [side, finger]
-		var bone := skeleton.find_bone(bone_name)
-		if bone >= 0:
-			var open := skeleton.get_bone_rest(bone).basis.get_rotation_quaternion()
-			skeleton.set_bone_pose_rotation(bone, skeleton.get_bone_pose_rotation(bone).slerp(open, weight))
-			_turn(skeleton, bone_name, curl)
 
 
 ## Freie Hände sind locker gekrümmt, nicht flach wie in der Aufnahme. Die Achsen gelten im Raum
