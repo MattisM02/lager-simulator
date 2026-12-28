@@ -1133,6 +1133,46 @@ func test_hall_office_fits_beside_the_gates() -> void:
 		check(label.get_aabb().size.x < room, "'%s' ist %.2f m breit" % [label.text, label.get_aabb().size.x])
 
 
+func test_hall_desk_screens_show_the_real_figures() -> void:
+	await _start()
+	var screens := _game.find_child("DeskScreens", true, false) as DeskScreens
+	while _game.orders.size() < 3:
+		_game._new_order()
+	_game.report.note(1234)
+	_game.orders[0].helper = 0
+	_game.orders[0].work = 0.5
+	_game.orders[2].rush = 30.0
+	screens.refresh()
+	var texts: Array = screens.find_children("*", "Label3D", true, false).map(func(label: Label3D) -> String: return label.text)
+	check(Ui.euro(_game.report.per_minute()) in texts, "Verdienst fehlt: %s" % [texts])
+	check(str(_game.orders.size()) in texts, "Zahl der Aufträge fehlt: %s" % [texts])
+	var listed := DeskScreens.listed(_game.orders, _game.orders[1])
+	check(listed.size() == _game.orders.size() and listed[0] == _game.orders[2] and listed[1] == _game.orders[1],
+			"Reihenfolge: %s" % [listed.map(func(order: Order) -> int: return order.number)])
+	check(listed[-1] == _game.orders[0], "Auftrag des Personals steht nicht hinten")
+	check(is_equal_approx(DeskScreens.done_part(_game.orders[0], {}), 0.5), "Personal: %.2f" % DeskScreens.done_part(_game.orders[0], {}))
+	check(is_equal_approx(DeskScreens.done_part(_game.orders[1], _game.orders[1].lines), 1.0), "gepackter Auftrag ist nicht voll")
+	check(DeskScreens.done_part(_game.orders[1], {}) == 0.0, "leerer Auftrag ist nicht leer")
+	# Auch große Beträge bleiben auf dem Bildschirm und neben dem Balken.
+	for order in _game.orders:
+		order.number = 9999
+		order.reward = 987654321
+	_game.report.note(2000000000)
+	screens.refresh()
+	for label: Label3D in screens.find_children("*", "Label3D", true, false):
+		if not label.is_visible_in_tree() or label.text.is_empty():
+			continue
+		var box := label.get_aabb()
+		var from := label.position.x + box.position.x
+		check(from > -0.38 and from + box.size.x < 0.38, "'%s' ragt über den Bildschirm: %.2f bis %.2f" % [label.text, from, from + box.size.x])
+	for row in screens._rows:
+		var pay: Label3D = row.pay
+		if (row.node as Node3D).visible:
+			check(pay.position.x + pay.get_aabb().position.x > -0.09 + DeskScreens.TRACK, "Betrag '%s' liegt auf dem Balken" % pay.text)
+			var number: Label3D = row.number
+			check(number.position.x + number.get_aabb().end.x < (row.lane as Label3D).position.x, "Nummer stößt an das Tor")
+
+
 func test_hall_ram_guard_leaves_the_doors_free() -> void:
 	await _start()
 	var fittings: MeshInstance3D = _game.hall.find_child("FittingsLow", true, false)

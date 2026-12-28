@@ -196,6 +196,9 @@ func _ready() -> void:
 	_board = ScoreBoard.new(self)
 	_board.position = Vector3(0, 5.93, Hall.NORTH + 0.1)
 	add_child(_board)
+	var screens := DeskScreens.new(self)
+	screens.position = Vector3(Hall.OFFICE_X, 0, Hall.NORTH)
+	add_child(screens)
 	progress.leveled.connect(_celebrate)
 	# An der Westwand neben der Infotafel
 	var wall := UpgradeWall.new(self)
