@@ -35,6 +35,11 @@ const MERGE := 12.0
 ## So weit muss die Straße frei sein; wer weiter weg ist, kann noch bremsen.
 const CLEAR := 60.0
 
+## Windleitblech hinter der Kabine als Seitenprofil: Tiefe ab der Front, Höhe.
+const FAIRING: Array[Vector2] = [Vector2(2.0, 1.0), Vector2(2.0, 3.84), Vector2(2.36, 3.8), Vector2(2.8, 3.4), Vector2(2.8, 1.0)]
+## Druckluft rot und gelb, Strom blau.
+const HOSES: Array[Color] = [Color(0.7, 0.04, 0.03), Color(0.95, 0.7, 0.05), Color(0.05, 0.2, 0.6)]
+
 enum State { DOCKED, LEAVING, RETURNING, REVERSING }
 
 var state := State.DOCKED
@@ -94,7 +99,7 @@ func _init(index: int, gate: float) -> void:
 	for side: float in [-1.0, 1.0]:
 		Geo.sign_text(self, name_and_color[0], Vector3(side * 1.43, 1.98, -5.45), 0.95, ink, side * 90.0).shaded = true
 	# Firmenname am Hochdach (es ist um 36 Grad geneigt) und Kennzeichen
-	var roof := Geo.sign_text(_tractor_unit, name_and_color[0], Vector3(0, 3.31, -15.365), 0.225, ink, 180.0)
+	var roof := Geo.sign_text(_tractor_unit, name_and_color[0], Vector3(0, 3.46, -15.255), 0.225, ink, 180.0)
 	roof.rotation_degrees.x = -36.0
 	var plate := Geo.sign_text(_tractor_unit, name_and_color[1], Vector3(0, 0.86, -15.887), 0.1, Color(0.05, 0.05, 0.06), 180.0)
 	for text: Label3D in [roof, plate]:
@@ -591,7 +596,7 @@ func _build_model(geo: Geo, x: float, color: Color) -> void:
 	for side: float in [-1.0, 1.0]:
 		for stripe in [[1.6, 0.13], [1.43, 0.05]]:
 			geo.box(accent, Vector3(0.012, stripe[1], 1.86), Vector3(x + side * 1.229, stripe[0], front + 1.23))
-			geo.box(accent, Vector3(0.012, stripe[1], 0.5), Vector3(x + side * 1.214, stripe[0], front + 2.45))
+			geo.box(accent, Vector3(0.012, stripe[1], 0.56), Vector3(x + side * 1.226, stripe[0], front + 2.47))
 		# Seitenfenster-Rahmen und Dachkante
 		geo.box(dark, Vector3(0.03, 0.05, 1.02), Vector3(x + side * 1.232, 2.05, front + 0.84), Vector3.ZERO, 0.01)
 		geo.box(dark, Vector3(0.012, 0.014, 1.86), Vector3(x + side * 1.229, 3.1, front + 1.23))
@@ -751,6 +756,36 @@ func _trailer_details(geo: Geo, fine: Geo, x: float, back: float, dark: Material
 		geo.box(Geo.material(Color(0.6, 0.62, 0.65), 0.2), Vector3(0.11, 0.12, 0.012), Vector3(x + side * 1.33, 1.2, back + 0.026))
 
 
+## Was man hinter der Kabine sieht: Rückwand mit Auspuff, Ansaugrohr und Schläuchen, darunter Trittblech und Kessel.
+func _cab_back(geo: Geo, fine: Geo, x: float, front: float, dark: Material, chrome: Material) -> void:
+	var steel := Geo.material(Color(0.11, 0.115, 0.125), 0.6, 0.3)
+	var wall := front + 2.2
+	geo.box(dark, Vector3(2.02, 1.3, 0.05), Vector3(x, 1.72, wall + 0.01), Vector3.ZERO, 0.02)
+	for i in 4:
+		fine.box(steel, Vector3(0.05, 1.18, 0.02), Vector3(x - 0.6 + i * 0.4, 1.72, wall + 0.045), Vector3.ZERO, 0.008)
+	# Auspuff mit Hitzeschutz, gegenüber das Ansaugrohr
+	geo.cylinder(chrome, 0.075, 2.5, Vector3(x + 0.86, 2.25, wall + 0.17), Vector3.ZERO, -1.0, 16)
+	geo.cylinder(steel, 0.12, 1.25, Vector3(x + 0.86, 1.75, wall + 0.17), Vector3.ZERO, -1.0, 16)
+	geo.cylinder(chrome, 0.075, 0.24, Vector3(x + 0.86, 3.58, wall + 0.22), Vector3(28, 0, 0), -1.0, 16)
+	geo.box(dark, Vector3(0.3, 2.1, 0.2), Vector3(x - 0.84, 2.1, wall + 0.12), Vector3.ZERO, 0.04)
+	geo.box(dark, Vector3(0.36, 0.42, 0.26), Vector3(x - 0.84, 3.3, wall + 0.13), Vector3.ZERO, 0.05)
+	# Gewendelte Druckluft- und Stromleitungen am Halter
+	fine.box(steel, Vector3(0.62, 0.08, 0.1), Vector3(x, 1.98, wall + 0.1), Vector3.ZERO, 0.015)
+	for i in HOSES.size():
+		var hose := Geo.material(HOSES[i], 0.5)
+		for turn in 9:
+			fine.ring(hose, 0.05, 0.011, Vector3(x - 0.2 + i * 0.2, 1.88 - turn * 0.05, wall + 0.13), Vector3(8, 0, 0))
+	# Trittblech, dahinter die Luftkessel quer im Rahmen
+	geo.box(chrome, Vector3(1.0, 0.03, 0.62), Vector3(x, 0.94, wall + 0.42), Vector3.ZERO, 0.008)
+	for i in 7:
+		fine.box(steel, Vector3(0.94, 0.008, 0.02), Vector3(x, 0.957, wall + 0.16 + i * 0.085))
+	for side: float in [-1.0, 1.0]:
+		geo.box(steel, Vector3(0.26, 0.03, 0.42), Vector3(x + side * 1.04, 0.985, wall + 0.05), Vector3.ZERO, 0.01)
+		geo.cylinder(steel, 0.12, 0.5, Vector3(x + side * 0.62, 0.62, wall + 0.72), Vector3(0, 0, 90), -1.0, 14)
+		# Rückleuchten am Rahmenende
+		geo.box(Geo.material(Color(0.42, 0.015, 0.012), 0.2), Vector3(0.34, 0.12, 0.03), Vector3(x + side * 0.72, 0.8, front + 4.86), Vector3.ZERO, 0.01)
+
+
 ## Fernverkehrs-Zugmaschine, Front bei -Z. z ist ihr hinteres Ende.
 func _tractor(geo: Geo, fine: Geo, x: float, z: float, cab: Material, dark: Material, tire: Material, glass: Material,
 		chrome: Material, light: Material) -> void:
@@ -763,17 +798,19 @@ func _tractor(geo: Geo, fine: Geo, x: float, z: float, cab: Material, dark: Mate
 	geo.hull(cab, [Vector2(0.02, 0.92), Vector2(0.0, 1.98), Vector2(0.24, 3.08), Vector2(0.75, 3.78), Vector2(2.2, 3.9),
 			Vector2(2.2, 0.92)], 2.46, Vector3(x, 0, front), 0.16, 0.22)
 	geo.box(glass, Vector3(2.06, 0.98, 0.08), Vector3(x, 2.53, front + 0.1), Vector3(12.3, 0, 0), 0.035)
-	geo.box(dark, Vector3(2.26, 0.07, 0.26), Vector3(x, 3.1, front + 0.14), Vector3(14, 0, 0), 0.03)
+	geo.box(dark, Vector3(2.26, 0.06, 0.24), Vector3(x, 3.06, front + 0.12), Vector3(14, 0, 0), 0.025)
+	_cab_back(geo, fine, x, front, dark, chrome)
 	# Dunkle Schürze unten, Trittkante und Nebelscheinwerfer
 	geo.box(dark, Vector3(2.3, 0.14, 0.5), Vector3(x, 0.36, front + 0.2), Vector3.ZERO, 0.05)
 	for i: float in [-0.5, 0.42]:
 		geo.rod(dark, 0.012, Vector3(x + i, 2.06, front - 0.03), Vector3(x + i + 0.55, 2.3, front + 0.02))
 	for i in 5:
-		geo.box(amber, Vector3(0.12, 0.05, 0.05), Vector3(x + (i - 2) * 0.42, 3.55, front + 0.56), Vector3.ZERO, 0.015)
+		geo.box(amber, Vector3(0.12, 0.05, 0.05), Vector3(x + (i - 2) * 0.42, 3.69, front + 0.67), Vector3.ZERO, 0.015)
 	# Kühlergrill, Emblem, Stoßfänger, Kennzeichen
 	geo.box(dark, Vector3(1.62, 0.82, 0.06), Vector3(x, 1.52, front), Vector3.ZERO, 0.03)
 	for i in 6:
-		geo.box(chrome, Vector3(1.52, 0.022, 0.03), Vector3(x, 1.2 + i * 0.13, front - 0.03))
+		geo.box(chrome, Vector3(1.52, 0.014, 0.03), Vector3(x, 1.2 + i * 0.13, front - 0.03))
+	geo.box(cab, Vector3(1.66, 0.12, 0.08), Vector3(x, 1.785, front - 0.01), Vector3.ZERO, 0.025)
 	geo.cylinder(chrome, 0.1, 0.03, Vector3(x, 1.96, front - 0.01), Vector3(90, 0, 0))
 	geo.hull(cab, [Vector2(-0.02, 0.36), Vector2(-0.12, 0.6), Vector2(-0.1, 1.0), Vector2(0.06, 1.14), Vector2(0.72, 1.14),
 			Vector2(0.72, 0.36)], 2.5, Vector3(x, 0, front), 0.06, 0.16)
@@ -790,7 +827,8 @@ func _tractor(geo: Geo, fine: Geo, x: float, z: float, cab: Material, dark: Mate
 		geo.hull(glass, [Vector2(0.36, 2.08), Vector2(0.55, 2.96), Vector2(1.32, 2.96), Vector2(1.32, 2.08)], 0.05,
 				Vector3(x + side * 1.215, 0, front), 0.07, 0.015)
 		# Windleitblech zum Auflieger, dunkler Radlauf
-		geo.box(cab, Vector3(0.05, 2.5, 0.62), Vector3(x + side * 1.19, 2.45, front + 2.42), Vector3.ZERO, 0.02)
+		geo.hull(cab, FAIRING, 0.07, Vector3(x + side * 1.194, 0, front), 0.12, 0.02)
+		geo.box(dark, Vector3(0.05, 2.2, 0.05), Vector3(x + side * 1.194, 2.18, front + 2.8), Vector3.ZERO, 0.015)
 		geo.cylinder(dark, 0.62, 0.3, Vector3(x + side * 1.095, 0.52, front + 1.3), Vector3(0, 0, 90), -1.0, 32)
 		for i in 13:
 			var turn := PI * i / 12

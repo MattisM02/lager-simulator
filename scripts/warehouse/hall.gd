@@ -33,6 +33,9 @@ const OUTBOUND_GATES: Array[float] = [12.0, 18.0]
 const EXPRESS_GATE := 6.0
 const EXPRESS_LANE := 2
 const DOCK_WIDTH := 3.0
+## Gelbe Einweisstreifen an den Torpfosten: Höhe, bis zu der sie reichen, und Länge eines Felds.
+const DOCK_MARK := 1.5
+const DOCK_MARK_STEP := 0.25
 ## Bodenflächen (x/z), auf denen nicht gebaut werden darf.
 const INBOUND_AREA := Rect2(-21.0, -17.2, 12.0, 6.0)
 ## Notausgänge: z in der West- und Ostwand, x in der Südwand. Innen und außen dieselbe Stelle.
@@ -365,6 +368,7 @@ func _build_walls() -> void:
 	var frame := Geo.paint(Color(1.0, 0.72, 0.03))
 	var door := Geo.textured("shutter", Color(0.95, 0.97, 1.0), 0.5, 1.0, 0.1, true)
 	var dark := Geo.material(Color(0.05, 0.05, 0.06), 0.9)
+	var case := Geo.textured("paint", Color(0.3, 0.32, 0.35), 0.9, 0.75, 0.4)
 	var blue := Geo.paint(Site.color("wall"))
 	var low := Geo.new()
 	var high := Geo.new()
@@ -415,13 +419,21 @@ func _build_walls() -> void:
 		high.box(panel, Vector3(DOCK_WIDTH, HEIGHT - 3.2, 0.3), Vector3(x, (HEIGHT + 3.2) / 2, NORTH - 0.15))
 		# Hochgefahrenes Rolltor mit Kasten und Schienen, Überladeblech, Kasten der Ampel
 		high.box(door, Vector3(DOCK_WIDTH, 0.5, 0.06), Vector3(x, 3.0, NORTH + 0.05))
-		high.box(dark, Vector3(DOCK_WIDTH + 0.6, 0.45, 0.42), Vector3(x, 3.5, NORTH + 0.22), Vector3.ZERO, 0.05)
+		high.box(case, Vector3(DOCK_WIDTH + 0.6, 0.45, 0.42), Vector3(x, 3.5, NORTH + 0.22), Vector3.ZERO, 0.05)
+		high.box(dark, Vector3(DOCK_WIDTH + 0.1, 0.3, 0.02), Vector3(x, 3.5, NORTH + 0.425), Vector3.ZERO, 0.008)
+		high.box(case, Vector3(DOCK_WIDTH, 0.07, 0.08), Vector3(x, 2.73, NORTH + 0.06), Vector3.ZERO, 0.015)
 		low.box(steel, Vector3(2.2, 0.03, 1.9), Vector3(x, 0.012, NORTH - 0.1))
 		for i in 2:
 			low.box(frame, Vector3(0.12, 0.034, 1.9), Vector3(x + (i * 2 - 1) * 1.04, 0.012, NORTH - 0.1))
 		for side: float in [-1.0, 1.0]:
-			low.box(dark, Vector3(0.14, CUT, 0.14), Vector3(x + side * 1.57, CUT / 2, NORTH + 0.07))
-			high.box(dark, Vector3(0.14, 3.3 - CUT, 0.14), Vector3(x + side * 1.57, (3.3 + CUT) / 2, NORTH + 0.07))
+			# Laufschiene aus Stahl, innen die Bürstendichtung, unten gelb-schwarz
+			low.box(case, Vector3(0.14, CUT, 0.14), Vector3(x + side * 1.57, CUT / 2, NORTH + 0.07), Vector3.ZERO, 0.012)
+			high.box(case, Vector3(0.14, 3.3 - CUT, 0.14), Vector3(x + side * 1.57, (3.3 + CUT) / 2, NORTH + 0.07), Vector3.ZERO, 0.012)
+			low.box(dark, Vector3(0.06, CUT, 0.05), Vector3(x + side * 1.48, CUT / 2, NORTH + 0.09))
+			high.box(dark, Vector3(0.06, 3.3 - CUT, 0.05), Vector3(x + side * 1.48, (3.3 + CUT) / 2, NORTH + 0.09))
+			for i in roundi(DOCK_MARK / DOCK_MARK_STEP):
+				low.box(dark if i % 2 else frame, Vector3(0.146, DOCK_MARK_STEP, 0.146),
+						Vector3(x + side * 1.57, (i + 0.5) * DOCK_MARK_STEP, NORTH + 0.071), Vector3.ZERO, 0.012)
 			low.cylinder(frame, 0.09, 1.0, Vector3(x + side * 1.85, 0.5, NORTH + 0.5))
 			low.cylinder(dark, 0.092, 0.14, Vector3(x + side * 1.85, 0.72, NORTH + 0.5))
 		low.box(dark, Vector3(0.16, 0.36, 0.1), Vector3(x + 1.95, 1.75, NORTH + 0.05), Vector3.ZERO, 0.02)
@@ -1472,8 +1484,7 @@ func _build_props() -> void:
 			geo.sphere(red, 0.075, at + Vector3(0, 1.26, 0), Vector3(1, 0.6, 1))
 			geo.cylinder(dark, 0.02, 0.1, at + Vector3(0, 1.34, 0))
 			geo.rod(dark, 0.01, at + Vector3(0.02, 1.36, 0), at + Vector3(0.1, 1.05, 0.02))
-			geo.box(red, Vector3(0.28, 0.28, 0.01), at + Vector3(0, 1.85, -0.09), Vector3.ZERO, 0.003)
-			geo.box(white, Vector3(0.05, 0.16, 0.012), at + Vector3(0, 1.84, -0.088))
+			_extinguisher_sign(geo, red, white, at + Vector3(0, 1.85, -0.09))
 			# Gelb-schwarzer Anfahrschutz
 			for stripe in 5:
 				geo.box(dark if stripe % 2 else Geo.paint(Color(1.0, 0.72, 0.03)), Vector3(0.47, 0.12, 0.47),
@@ -1492,6 +1503,22 @@ func _build_props() -> void:
 				Vector3(-90, rng.randf_range(0, 360), 0))
 	geo.instance(_content, "Props")
 	_fade(_indoor(high.instance(_content, "PropsHigh")))
+
+
+## Brandschutzzeichen „Feuerlöscher“ mit weißem Rand, zeigt nach +Z.
+func _extinguisher_sign(geo: Geo, red: Material, white: Material, at: Vector3) -> void:
+	geo.box(white, Vector3(0.3, 0.3, 0.008), at, Vector3.ZERO, 0.003)
+	geo.box(red, Vector3(0.28, 0.28, 0.01), at + Vector3(0, 0, 0.001), Vector3.ZERO, 0.003)
+	# Flasche mit Schulter, Hals, Griff und Schlauch, daneben die Flamme
+	var on := at + Vector3(0.035, -0.02, 0.006)
+	geo.hull(white, [Vector2(0.0, -0.09), Vector2(0.0, 0.06), Vector2(0.002, 0.06), Vector2(0.002, -0.09)], 0.075, on, 0.0005, 0.0005)
+	geo.cylinder(white, 0.0375, 0.002, on + Vector3(0, 0.06, 0.001), Vector3(90, 0, 0), -1.0, 20)
+	geo.box(white, Vector3(0.02, 0.03, 0.002), on + Vector3(0, 0.105, 0.001))
+	geo.box(white, Vector3(0.06, 0.012, 0.002), on + Vector3(-0.012, 0.122, 0.001), Vector3(0, 0, 14))
+	geo.box(white, Vector3(0.008, 0.07, 0.002), on + Vector3(-0.056, 0.085, 0.001), Vector3(0, 0, -14))
+	for tongue: Vector3 in [Vector3(-0.115, -0.05, 0.026), Vector3(-0.09, -0.062, 0.018)]:
+		geo.cylinder(white, tongue.z, 0.002, on + Vector3(tongue.x, tongue.y, 0.001), Vector3(90, 0, 0), -1.0, 14)
+		geo.sphere(white, tongue.z * 0.78, on + Vector3(tongue.x + 0.004, tongue.y + tongue.z, 0.0), Vector3(0.7, 1.9, 0.05), 10)
 
 
 ## Zerknüllte Stretchfolie: ein flacher Haufen mit scharfen Graten und dunklen Tälern.
