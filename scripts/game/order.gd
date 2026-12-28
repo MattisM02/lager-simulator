@@ -26,6 +26,13 @@ var haste := 1.0
 var clean := 1.0
 ## Zuschlag durch deine Fahrpraxis mit dem Fahrzeug, das die Palette trägt.
 var practice := 1.0
+## Zuschlag für erfüllte Besonderheiten.
+var special := 1.0
+## Ihre Zeilen in der Abrechnung.
+var special_lines: Array[String] = []
+var quirks: Array[Quirk] = []
+## So lange wartet ein besonderer Auftrag schon auf dich, statt ans Personal zu gehen.
+var held := 0.0
 
 
 ## sure: Diese Ware ist auf jeden Fall dabei.
@@ -73,7 +80,11 @@ func kind() -> StringName:
 ## ways: Ware -> Stelle auf dem Weg.
 func sort_lines(ways: Dictionary) -> void:
 	var goods := lines.keys()
+	var fixed := fixed_goods()
 	goods.sort_custom(func(a: StringName, b: StringName) -> bool:
+		# Was unten liegen muss, kommt zuerst, auch wenn der Weg länger wird.
+		if a in fixed or b in fixed:
+			return a in fixed and (b not in fixed or fixed.find(a) < fixed.find(b))
 		var first: float = ways.get(a, INF)
 		var second: float = ways.get(b, INF)
 		return first < second if first != second else Goods.CATALOG.keys().find(a) < Goods.CATALOG.keys().find(b))
@@ -149,6 +160,43 @@ func _off(contents: Dictionary) -> int:
 	for good: StringName in Goods.CATALOG:
 		result += absi(lines.get(good, 0) - contents.get(good, 0))
 	return result
+
+
+## Die Besonderheit dieser Art oder null.
+func quirk(id: StringName) -> Quirk:
+	for each in quirks:
+		if each.id == id:
+			return each
+	return null
+
+
+## Sorten, deren Reihenfolge auf der Palette festliegt, von unten nach oben.
+func fixed_goods() -> Array[StringName]:
+	var stacked := quirk(&"folge")
+	return stacked.goods if stacked else ([] as Array[StringName])
+
+
+## Liegt alles bisher Gepackte in der verlangten Reihenfolge?
+func is_stacked(pallet: Pallet) -> bool:
+	var at := 0
+	for good in fixed_goods():
+		for i in int(lines[good]):
+			if at >= pallet.crates.size():
+				return true
+			if pallet.crates[at] != good:
+				return false
+			at += 1
+	return true
+
+
+## Käme diese Ware jetzt zu früh, weil darunter noch etwas fehlt?
+func is_early(good: StringName, contents: Dictionary) -> bool:
+	for below in fixed_goods():
+		if below == good:
+			return false
+		if contents.get(below, 0) < lines[below]:
+			return true
+	return false
 
 
 func matches(pallet: Pallet) -> bool:

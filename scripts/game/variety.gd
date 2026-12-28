@@ -1,0 +1,255 @@
+class_name Variety
+extends RefCounted
+## Abwechslung als Tabellen: Besonderheiten einzelner Aufträge und ganzer Tage. Rechnet nur; was auf der Palette
+## und am Steuer geschieht, misst QuirkWatch. Grundwerte (Häufigkeit, Zeiten) stehen in balance.gd.
+##
+## Neuer Inhalt ist eine neue Zeile. Der Zufall hängt nur am Startwert und an der Nummer von Auftrag oder Tag:
+## Nach dem Laden kommt dasselbe, und jeder Fall lässt sich mit denselben Zahlen wiederholen.
+
+## Diese Besonderheit gibt es zum ersten Mal.
+signal appeared(id: StringName)
+## Ab jetzt kommt sie auch in der schwereren Fassung `grade` (ab 0).
+signal grade_reached(id: StringName, grade: int)
+signal day_began(id: StringName)
+
+## Besonderheiten von Aufträgen. Wer sie erfüllt, bekommt mehr; sonst zahlt der Auftrag einfach normal.
+## after: ab so vielen selbst verladenen Aufträgen. steps: was verlangt wird, je Schwierigkeit ein Wert.
+## pay: Faktor auf den Lohn, je Schwierigkeit. hint: steht nur beim allerersten Mal da.
+## only: nur für diese Art Ware (&"boden" oder &"regal").
+## folge:   So viele Sorten liegen in fester Reihenfolge, von unten gezählt.
+## ruhig:   So stark darf die Ladung beim Bremsen und in Kurven höchstens gedrückt werden, in m/s².
+## paar:    So viele Sekunden dürfen zwischen den beiden Paletten liegen. Den Zuschlag für beide zahlt die zweite.
+## fenster: So viele Sekunden steht der Abholer am Tor. Vorher und nachher gibt es den normalen Lohn.
+const QUIRKS := {
+	&"folge": {"name": "Stapelfolge", "sign": &"folge", "after": 5, "only": &"boden", "steps": [1, 2, 3], "pay": [1.2, 1.4, 1.6], "hint": "von unten nach oben"},
+	&"ruhig": {"name": "Zerbrechlich", "sign": &"ruhig", "after": 14, "steps": [3.2, 2.9, 2.6, 2.3, 2.0], "pay": [1.2, 1.3, 1.5, 1.7, 2.0], "hint": "sanft bremsen, weite Kurven"},
+	&"paar": {"name": "Doppelfuhre", "sign": &"paar", "after": 35, "steps": [75.0, 50.0, 30.0, 18.0, 8.0], "pay": [1.2, 1.3, 1.5, 1.7, 2.0], "hint": "beide kurz nacheinander verladen"},
+	&"fenster": {"name": "Abholfenster", "sign": &"fenster", "after": 70, "steps": [90.0, 60.0, 40.0, 25.0, 15.0], "pay": [1.2, 1.3, 1.5, 1.7, 2.0], "hint": "verladen, solange der Abholer da ist"},
+}
+## Was zusammen auf einem Auftrag vorkommen kann, und ab wie vielen erfüllten Besonderheiten.
+const PAIRS: Array[Dictionary] = [
+	{"ids": [&"folge", &"ruhig"], "after": 30},
+	{"ids": [&"folge", &"fenster"], "after": 55},
+	{"ids": [&"ruhig", &"fenster"], "after": 85},
+	{"ids": [&"folge", &"ruhig", &"fenster"], "after": 130},
+]
+## Besonderheiten ganzer Tage. after: ab diesem Tag. effects: Faktoren, siehe effect().
+## interval: Zeit bis zum nächsten Auftrag. pay: jeder Lohn. own: selbst Verladenes. staff: Tempo des Personals.
+## store: Prämie fürs Einlagern. buy: Einkaufspreis. clean, haste: was zum Zuschlag für saubere Fahrt und Tempo
+## hinzukommt. truck: Prämie für den vollen Lkw. rush: wie viel öfter es eilt. quirks: wie viel öfter Besonderes kommt.
+## one_gate: Alles geht zum selben Tor. quirk: Besonders ist heute nur das. top: immer die schwerste Fassung.
+const DAYS := {
+	&"normal": {"name": "Normaler Tag", "sign": &"", "after": 1, "effects": {}},
+	&"ernte": {"name": "Erntetag", "sign": &"palette", "after": 2, "effects": {&"store": 2.0, &"buy": 0.7}},
+	&"andrang": {"name": "Andrang", "sign": &"auftraege", "after": 5, "effects": {&"interval": 0.6, &"rush": 1.5}},
+	&"glas": {"name": "Schontag", "sign": &"haken", "after": 9, "effects": {&"clean": 1.25}},
+	&"grosskunde": {"name": "Großkunde", "sign": &"verladen", "after": 14, "effects": {&"truck": 4.0}, "one_gate": true},
+	&"chefsache": {"name": "Chefsache", "sign": &"stufe", "after": 19, "effects": {&"own": 1.3, &"staff": 0.5}},
+	&"rekord": {"name": "Rekordtag", "sign": &"antrieb", "after": 24, "effects": {&"haste": 1.25}},
+	&"eiltag": {"name": "Eiltag", "sign": &"tor", "after": 30, "effects": {&"rush": 3.0}},
+	&"sonder": {"name": "Sonderwünsche", "sign": &"stern", "after": 35, "effects": {&"quirks": 2.0}},
+	&"stapeltag": {"name": "Stapeltag", "sign": &"folge", "after": 41, "effects": {&"quirks": 2.5}, "quirk": &"folge"},
+	&"porzellan": {"name": "Porzellantag", "sign": &"ruhig", "after": 46, "effects": {&"quirks": 2.5}, "quirk": &"ruhig"},
+	&"zwilling": {"name": "Zwillingstag", "sign": &"paar", "after": 52, "effects": {&"quirks": 2.5}, "quirk": &"paar"},
+	&"termine": {"name": "Termintag", "sign": &"fenster", "after": 57, "effects": {&"quirks": 2.5}, "quirk": &"fenster"},
+	&"allein": {"name": "Betriebsausflug", "sign": &"personal", "after": 63, "effects": {&"staff": 0.0, &"own": 2.0}},
+	&"saison": {"name": "Hochsaison", "sign": &"serie", "after": 69, "effects": {&"interval": 0.5, &"rush": 2.0, &"truck": 3.0}},
+	&"meister": {"name": "Meisterprüfung", "sign": &"ziel", "after": 75, "effects": {&"quirks": 2.5, &"own": 1.2}, "top": true},
+	&"raeumung": {"name": "Räumungsverkauf", "sign": &"einkauf", "after": 81, "effects": {&"buy": 0.4, &"store": 1.5}},
+}
+
+var seed_value := 0
+## Erfüllt je Besonderheit, je Schwierigkeit gezählt: id -> [Anzahl, …].
+var done := {}
+## Was es schon einmal gab: Besonderheiten, Verbindungen und Tage.
+var seen := {}
+var day := 1
+var today := &"normal"
+var day_left := Balance.VARIETY_DAY
+## Läuft der Tag nach eigener Uhr? Sobald jemand von außen begin_day() ruft, nicht mehr.
+var clocked := true
+
+
+func start(value: int) -> void:
+	seed_value = value
+
+
+## Der Zufall für genau diesen Zweck und diese Nummer.
+func _dice(what: String, number: int) -> RandomNumberGenerator:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, what, number])
+	return rng
+
+
+# --- Tage --------------------------------------------------------------------------------------
+
+
+## Was an diesem Tag zur Wahl stünde, lauter Verschiedenes; das Erste gilt, wenn niemand wählt.
+## Dafür gedacht, dass eine Besprechung am Morgen es anbietet und die Wahl an begin_day() gibt.
+func offers(number: int, count := 3) -> Array[StringName]:
+	var open: Array[StringName] = []
+	for id: StringName in DAYS:
+		if number >= int(DAYS[id].after):
+			open.append(id)
+	var result: Array[StringName] = []
+	# Neues kommt an seinem ersten Tag sicher dran.
+	for id in open:
+		if int(DAYS[id].after) == number:
+			result.append(id)
+	var dice := _dice("tag", number)
+	while result.size() < count and result.size() < open.size():
+		var id := open[dice.randi_range(0, open.size() - 1)]
+		if id not in result:
+			result.append(id)
+	return result.slice(0, count)
+
+
+## choice: die Wahl aus offers(). by_clock: nur für die eigene Uhr.
+func begin_day(number: int, choice := &"", by_clock := false) -> void:
+	clocked = by_clock
+	day = number
+	day_left = Balance.VARIETY_DAY
+	today = choice if DAYS.has(choice) else offers(number, 1)[0]
+	seen[today] = true
+	day_began.emit(today)
+
+
+func tick(delta: float) -> void:
+	if not clocked:
+		return
+	day_left -= delta
+	if day_left <= 0.0:
+		begin_day(day + 1, &"", true)
+
+
+## Womit der heutige Tag diesen Wert malnimmt.
+func effect(key: StringName) -> float:
+	return DAYS[today].effects.get(key, 1.0)
+
+
+## Das Tor, zu dem heute alles geht, oder −1.
+func one_gate() -> int:
+	return _dice("tor", day).randi_range(0, Hall.OUTBOUND_GATES.size() - 1) if DAYS[today].has("one_gate") else -1
+
+
+# --- Aufträge ----------------------------------------------------------------------------------
+
+
+## Gibt einem neuen Auftrag vielleicht etwas Besonderes. own: so viele hat man selbst schon verladen.
+## taken: so viele besondere sind noch offen. Wahr, wenn ein zweiter Auftrag dazugehört, siehe join().
+func dress(order: Order, own: int, taken := 0) -> bool:
+	if one_gate() >= 0 and not order.is_express():
+		order.lane = one_gate()
+	var dice := _dice("auftrag", order.number)
+	# Erst würfeln, dann prüfen: So hängt das Ergebnis nicht davon ab, was gerade offen ist.
+	var lucky := dice.randf() < Balance.QUIRK_SHARE * effect(&"quirks")
+	var open := QUIRKS.keys().filter(func(id: StringName) -> bool: return own >= int(QUIRKS[id].after) and _suits(id, order))
+	if taken >= Balance.QUIRK_MOST or open.is_empty():
+		return false
+	if DAYS[today].get("quirk", &"") in open:
+		open = [DAYS[today].quirk]
+	var fresh := open.filter(func(id: StringName) -> bool: return not seen.has(id))
+	if not lucky and fresh.is_empty():
+		return false
+	var ids: Array = [fresh[0] if fresh else open[dice.randi_range(0, open.size() - 1)]]
+	var pairs := PAIRS.filter(func(pair: Dictionary) -> bool: return total() >= int(pair.after) and (pair.ids as Array).all(_suits.bind(order)))
+	if fresh.is_empty() and pairs and not DAYS[today].has("quirk"):
+		var new_pairs := pairs.filter(func(pair: Dictionary) -> bool: return not seen.has(_pair_name(pair.ids)))
+		if new_pairs or dice.randf() < Balance.QUIRK_PAIRS:
+			ids = (new_pairs[0] if new_pairs else pairs[dice.randi_range(0, pairs.size() - 1)]).ids
+			seen[_pair_name(ids)] = true
+	for id: StringName in ids:
+		_add(order, id, dice)
+	return order.quirk(&"paar") != null
+
+
+func _suits(id: StringName, order: Order) -> bool:
+	return QUIRKS[id].get("only", order.kind()) == order.kind()
+
+
+func _pair_name(ids: Array) -> StringName:
+	return StringName("+".join(ids))
+
+
+func _add(order: Order, id: StringName, dice: RandomNumberGenerator) -> void:
+	var top := grade(id)
+	# Meist das Schwerste, was man schon kann; dazwischen etwas zum Durchatmen.
+	var at := top if DAYS[today].has("top") or dice.randf() < Balance.QUIRK_TOP else dice.randi_range(0, top)
+	var quirk := Quirk.new(id, at)
+	match id:
+		&"folge":
+			var goods := order.lines.keys()
+			for i in mini(int(quirk.step()), goods.size() - 1):
+				quirk.goods.append(goods.pop_at(dice.randi_range(0, goods.size() - 1)))
+		&"fenster":
+			quirk.wait = dice.randf_range(Balance.WINDOW_WAIT.x, Balance.WINDOW_WAIT.y)
+			quirk.left = quirk.step()
+	order.quirks.append(quirk)
+	order.sort_lines({})
+	if not seen.has(id):
+		seen[id] = true
+		appeared.emit(id)
+
+
+## Macht zwei Aufträge zur Doppelfuhre: dasselbe Tor, dieselbe Frist.
+func join(first: Order, second: Order) -> void:
+	var quirk := first.quirk(&"paar")
+	quirk.twin = second.number
+	second.quirks = [Quirk.new(&"paar", quirk.grade)]
+	second.quirks[0].twin = first.number
+	# Ein Tor mit Aufpreis zählt schon im Grundlohn, also wechselt nur, wer dort nicht liegt.
+	if first.is_express() == second.is_express():
+		second.lane = first.lane
+	elif first.is_express():
+		first.lane = second.lane
+		first.reward = roundi(first.reward / Order.EXPRESS)
+	else:
+		second.lane = first.lane
+		second.reward = roundi(second.reward / Order.EXPRESS)
+
+
+## Die schwerste Fassung, die schon vorkommt, ab 0.
+func grade(id: StringName) -> int:
+	var counts: Array = done.get(id, [])
+	var result := 0
+	while result < (QUIRKS[id].steps as Array).size() - 1 and result < counts.size() and counts[result] >= Balance.QUIRK_GRADES[result]:
+		result += 1
+	return result
+
+
+## So viele Besonderheiten hat man insgesamt schon erfüllt.
+func total() -> int:
+	var result := 0
+	for counts: Array in done.values():
+		for count: int in counts:
+			result += count
+	return result
+
+
+## Eine Besonderheit ist geschafft. Zählt für ihre Schwierigkeit und alle leichteren, die noch fehlen.
+func succeed(id: StringName, at: int) -> void:
+	var before := grade(id)
+	var counts: Array = done.get_or_add(id, [])
+	while counts.size() <= at:
+		counts.append(0)
+	counts[at] += 1
+	if grade(id) > before:
+		grade_reached.emit(id, grade(id))
+
+
+func to_save() -> Dictionary:
+	return {"seed": seed_value, "done": done.duplicate(true), "seen": seen.keys(), "day": day, "today": today, "day_left": day_left}
+
+
+## Leer bei älteren Spielständen: Dann beginnt es mit einem neuen Startwert am ersten Tag.
+func from_save(data: Dictionary) -> void:
+	seed_value = data.get("seed", seed_value if seed_value else randi())
+	done = data.get("done", {}).duplicate(true)
+	seen.clear()
+	for id: StringName in data.get("seen", []):
+		seen[id] = true
+	day = maxi(data.get("day", 1), 1)
+	today = data.get("today", &"normal")
+	if not DAYS.has(today):
+		today = &"normal"
+	day_left = data.get("day_left", Balance.VARIETY_DAY)

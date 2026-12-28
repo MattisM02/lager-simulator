@@ -99,6 +99,7 @@ var weather := Weather.new(self)
 var curtained := false
 var parcels: Parcels
 var crew: Crew
+var quirk_watch: QuirkWatch
 
 var _order_count := 0
 var _order_timer := ORDER_INTERVAL
@@ -185,6 +186,7 @@ func _ready() -> void:
 		rack_rows.count()
 		_pay_absence(Time.get_unix_time_from_system() - float(_saved.time))
 	else:
+		progress.variety.start(rng.randi())
 		progress.from_save(_saved.get("progress", {}))
 		_set_up()
 		arrived = progress.site > 0
@@ -198,6 +200,9 @@ func _ready() -> void:
 	add_child(Pad.new($Player))
 	crew = Crew.new()
 	add_child(crew)
+	quirk_watch = QuirkWatch.new(self)
+	add_child(quirk_watch)
+	_announce_variety()
 	($Player as Player).crew = crew
 	choose_quality(Settings.value(&"grafik"))
 	_apply_upgrades()
@@ -390,7 +395,7 @@ func _process(delta: float) -> void:
 	call_left = maxf(call_left - delta, 0.0)
 	_order_timer -= delta
 	if _order_timer <= 0.0:
-		_order_timer = progress.order_interval()
+		_order_timer = progress.order_interval() * progress.variety.effect(&"interval")
 		if orders.size() < progress.max_orders():
 			_new_order()
 			message.emit("Neuer Auftrag #%d" % orders.back().number)
@@ -689,7 +694,7 @@ func _cover_floor(from: float, to: float) -> Callable:
 
 
 func delivery_price(good: StringName) -> int:
-	return roundi(Goods.CATALOG[good].buy * DELIVERY_CRATES * progress.buy_factor())
+	return roundi(Goods.CATALOG[good].buy * DELIVERY_CRATES * progress.buy_factor() * progress.variety.effect(&"buy"))
 
 
 ## Was die Stufen der Sorten auf den Grundlohn legen.
@@ -706,7 +711,7 @@ func _demand_extra(order: Order) -> int:
 
 ## Was dieser Auftrag jetzt einbringt. Mit Serie, wenn man ihn selbst verlädt.
 func reward_for(order: Order, by_hand := false) -> int:
-	return roundi((order.reward + _known_extra(order) + _demand_extra(order)) * progress.income_factor() * weather.factor() * (progress.streak_factor() if by_hand else 1.0)
+	return roundi((order.reward + _known_extra(order) + _demand_extra(order)) * progress.income_factor() * weather.factor() * (order.special * progress.variety.effect(&"own") if by_hand else 1.0) * (progress.streak_factor() if by_hand else 1.0)
 			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0) * (order.haste * order.clean * order.practice if by_hand else 1.0))
 
 
@@ -830,12 +835,12 @@ func _let_staff_work(delta: float) -> void:
 		else:
 			order.helper = -1
 	for order in orders:
-		if order != hurried and order.helper < 0 and not free.is_empty() and _take(order, left):
+		if order != hurried and order.quirks.is_empty() and order.helper < 0 and not free.is_empty() and _take(order, left):
 			order.helper = free.pop_front()
 	var finished: Array[Order] = []
 	for order in orders:
 		if order.helper >= 0:
-			order.work += delta * crew.pace(order.helper) / progress.work_time()
+			order.work += delta * crew.pace(order.helper) * progress.variety.effect(&"staff") / progress.work_time()
 			if order.work >= 1.0:
 				finished.append(order)
 	for order in finished:
@@ -963,6 +968,9 @@ func receipt_steps(order: Order, amount: int) -> Array[String]:
 		steps.append("Saubere Fahrt  %s" % Ui.times(order.clean))
 	if order.practice > 1.0:
 		steps.append("Fahrpraxis  +%d %%" % roundi((order.practice - 1.0) * 100.0))
+	steps.append_array(order.special_lines)
+	if progress.variety.effect(&"own") > 1.0:
+		steps.append("%s  %s" % [Variety.DAYS[progress.variety.today].name, Ui.times(progress.variety.effect(&"own"))])
 	if weather.factor() > 1.0:
 		steps.append("Regen  %s" % Ui.times(weather.factor()))
 	if not steps.is_empty():
@@ -1032,7 +1040,7 @@ func _run_rush(delta: float) -> void:
 			message.emit("Auftrag #%d eilt nicht mehr" % order.number)
 			order = null
 	else:
-		_rush_timer -= delta
+		_rush_timer -= delta * progress.variety.effect(&"rush")
 		if _rush_timer <= 0.0:
 			_rush_timer = rng.randf_range(RUSH_PAUSE.x, RUSH_PAUSE.y)
 			order = _rushable()
@@ -1112,7 +1120,7 @@ func call_customer() -> bool:
 	if not can_call():
 		called.emit(false)
 		return false
-	_new_order()
+	_new_order(false)
 	var there := stock()
 	var in_stock := func(order: Order) -> bool:
 		return order.lines.keys().all(func(good: StringName) -> bool: return there.get(good, 0) >= order.lines[good])
@@ -1128,9 +1136,31 @@ func call_customer() -> bool:
 	return true
 
 
-func _new_order() -> void:
+## quirky: vielleicht mit Besonderheit. Zu einer Doppelfuhre kommt der zweite Auftrag gleich mit.
+func _new_order(quirky := true) -> void:
 	_order_count += 1
-	orders.append(Order.random(_order_count, rng, demand))
+	var order := Order.random(_order_count, rng, demand)
+	orders.append(order)
+	if not quirky:
+		return
+	var open := orders.filter(func(other: Order) -> bool: return not other.quirks.is_empty()).size()
+	if progress.variety.dress(order, progress.stat(&"own"), open):
+		_order_count += 1
+		orders.append(Order.random(_order_count, rng, demand))
+		progress.variety.join(order, orders[-1])
+
+
+## Neues und Schwereres sagt sich einmal an, jeder Tag am Anfang.
+func _announce_variety() -> void:
+	var variety := progress.variety
+	variety.appeared.connect(func(id: StringName) -> void:
+		message.emit("%s: %s" % [Variety.QUIRKS[id].name, Variety.QUIRKS[id].hint]))
+	variety.grade_reached.connect(func(id: StringName, grade: int) -> void:
+		message.emit("%s, Stufe %d: zahlt %s" % [Variety.QUIRKS[id].name, grade + 1, Ui.times(Variety.QUIRKS[id].pay[grade])]))
+	variety.day_began.connect(func(id: StringName) -> void:
+		_show_storing_pay()
+		if id != &"normal":
+			message.emit(Variety.DAYS[id].name))
 
 
 ## Je Ware die Stelle auf dem Weg durch die Reihen, an der man sie zuerst von Hand greifen kann.
@@ -1316,7 +1346,7 @@ func tour_factor() -> float:
 ## Was eine frische Palette beim Einlagern bringt, factor 2 für eine Punktlandung.
 func storing_pay(factor := 1.0) -> int:
 	var skill := progress.practice_factor(player.vehicle.title) if player.vehicle else 1.0
-	return maxi(roundi(STORE_PAY * factor * tour_factor() * skill * progress.income_factor()), 1)
+	return maxi(roundi(STORE_PAY * factor * tour_factor() * skill * progress.variety.effect(&"store") * progress.income_factor()), 1)
 
 
 func _show_storing_pay() -> void:
@@ -1333,7 +1363,7 @@ func _reward_storing(pallet: Pallet) -> void:
 	pallet.fresh = false
 	var precise := pallet.missed <= PRECISE
 	var factor := tour_factor()
-	var amount := _tip(STORE_PAY * factor * (2.0 if precise else 1.0) * progress.practice_factor(pallet.carrier))
+	var amount := _tip(STORE_PAY * factor * (2.0 if precise else 1.0) * progress.variety.effect(&"store") * progress.practice_factor(pallet.carrier))
 	tour += 1
 	tour_left = TOUR_TIME
 	if tour % TOUR_FULL == 0:
@@ -1378,7 +1408,7 @@ func _ride(vehicle: Vehicle, delta: float) -> void:
 		pallet.driven += absf(vehicle.speed) * delta
 		pallet.carrier = vehicle.title
 		if pallet.rides_clean() and not before and _is_wanted(pallet):
-			_rise_text("Saubere Fahrt  %s" % Ui.times(Progress.CLEAN_FACTOR), pallet.global_position + Vector3.UP * 1.9, 0.2, CrewMember.GOLD)
+			_rise_text("Saubere Fahrt  %s" % Ui.times(Progress.CLEAN_FACTOR * progress.variety.effect(&"clean")), pallet.global_position + Vector3.UP * 1.9, 0.2, CrewMember.GOLD)
 
 
 ## Passt sie zu einem offenen Auftrag?
@@ -1464,6 +1494,7 @@ func _ship(order: Order, pallet: Pallet) -> void:
 	var first := progress.pace == 0.0 and order.seconds >= 0.0
 	var record: bool = progress.haste(order.crates(), order.seconds) == Progress.HASTE[0]
 	_settle_order(order, pallet.global_position, true)
+	quirk_watch.settle(order, pallet)
 	progress.note_time(order.crates(), order.seconds)
 	if record:
 		Confetti.rain(self, pallet.global_position + Vector3.UP * 4.5, 6.0, 140)
@@ -1479,7 +1510,11 @@ func _ship(order: Order, pallet: Pallet) -> void:
 func _time(order: Order, pallet: Pallet) -> void:
 	order.seconds = _clock - pallet.begun if pallet.begun >= 0.0 else -1.0
 	order.haste = progress.haste(order.crates(), order.seconds).get("factor", 1.0)
-	order.clean = Progress.CLEAN_FACTOR if pallet.rides_clean() else 1.0
+	if order.haste > 1.0:
+		order.haste *= progress.variety.effect(&"haste")
+	order.clean = Progress.CLEAN_FACTOR * progress.variety.effect(&"clean") if pallet.rides_clean() else 1.0
+	order.special = QuirkWatch.factor(order, pallet)
+	order.special_lines = QuirkWatch.lines(order, pallet)
 	order.practice = progress.practice_factor(pallet.carrier)
 
 
@@ -1493,6 +1528,7 @@ func _time_own_work() -> void:
 			order.haste = 1.0
 			order.clean = 1.0
 			order.practice = 1.0
+			order.special = 1.0
 
 
 ## Verlädt eine bezahlte Palette. Ist der Lkw gerade unterwegs, wartet sie gestapelt direkt am Tor.
@@ -1532,7 +1568,7 @@ func _load_waiting() -> void:
 
 ## So viel bringt der Lkw an diesem Tor nach jetzigem Stand, wenn er voll abfährt.
 func full_truck_bonus(lane: int) -> int:
-	return roundi(_lane_pay[lane] * FULL_TRUCK)
+	return roundi(_lane_pay[lane] * FULL_TRUCK * progress.variety.effect(&"truck"))
 
 
 ## Prämie, sobald die letzte Palette in den Lkw rollt.
@@ -1639,6 +1675,8 @@ func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
 		var most := wanted - there if puts else there - wanted
 		var count := player.grip(pallet, puts, most if most > 0 else INF)
 		var text := "%d/%d" % [there + count * int(puts), wanted]
+		if puts and wanted > 0 and not over and _comes_early(work, good):
+			return {"text": "später", "tone": -1, "back": false, "count": count}
 		if wanted == 0:
 			text = "nicht bestellt"
 		elif over:
@@ -1651,6 +1689,8 @@ func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
 		# Fremde Ware auf einer Vorratspalette wäre ein Durcheinander.
 		return {"text": pallet.describe(), "tone": 0 if pallet.crates.is_empty() or good in pallet.crates else -1, "back": false}
 	var missing: int = wanted - work.have.get(good, 0)
+	if missing > 0 and _comes_early(work, good):
+		return {"text": "später", "tone": -1, "back": false}
 	if missing > 0:
 		return {"text": "noch %d" % missing, "tone": 1, "back": false, "left": missing, "count": player.grip(pallet, false, missing)}
 	for other in orders:
@@ -1660,9 +1700,22 @@ func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
 	return {"text": "genug" if wanted else "nicht bestellt", "tone": -1, "back": false}
 
 
+## Stapelfolge: Müsste vorher noch anderes auf die Palette? Ist die Folge schon verspielt, ist es egal, und vor
+## der ersten Kiste auch, wenn ein anderer Auftrag mit dieser Ware anfangen darf.
+func _comes_early(work: Dictionary, good: StringName) -> bool:
+	var order: Order = work.order
+	var pallet: Pallet = work.pallet
+	if not order.is_early(good, pallet.contents()) or not order.is_stacked(pallet):
+		return false
+	return not pallet.crates.is_empty() or not orders.any(func(other: Order) -> bool:
+		return other != order and other.helper < 0 and other.lines.has(good) and not other.is_early(good, {}))
+
+
 ## Hat man von dieser Ware mehr gegriffen, als dem angefangenen Auftrag fehlt?
 func is_spare(good: StringName) -> bool:
 	var work := Guide.own_work(self)
+	if not work.is_empty() and _comes_early(work, good):
+		return true
 	if work.is_empty() or (work.pallet as Pallet).crates.is_empty():
 		return false
 	return work.have.get(good, 0) > (work.order as Order).lines.get(good, 0)
@@ -1749,7 +1802,8 @@ func to_save() -> Dictionary:
 	return {
 		"version": SAVE_VERSION, "pack": Repack.NOW, "time": Time.get_unix_time_from_system(), "money": money,
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
-		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
+		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush,
+				order.quirks.map(func(quirk: Quirk) -> Array: return quirk.to_save()), order.held]),
 		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "guide": guide_on,
 		"demand": demand, "demand_left": demand_left, "call_left": call_left,
 	}
@@ -1779,6 +1833,10 @@ func from_save(data: Dictionary) -> void:
 		order.lines = entry[3]
 		# Ältere Spielstände kennen den Eilauftrag noch nicht.
 		order.rush = entry[4] if entry.size() > 4 else 0.0
+		for quirk: Array in entry[5] if entry.size() > 5 else []:
+			if Quirk.from_save(quirk):
+				order.quirks.append(Quirk.from_save(quirk))
+		order.held = entry[6] if entry.size() > 6 else 0.0
 		orders.append(order)
 	for entry: Array in data.racks:
 		_fill_store(add_store(&"regal", entry[0].origin, entry[0].basis.get_euler().y), entry[1])

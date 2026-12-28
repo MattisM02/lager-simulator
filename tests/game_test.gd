@@ -841,7 +841,7 @@ func test_building_a_second_site_keeps_the_stars() -> void:
 	var progress := _game.progress
 	check(not _game.move_on(), "Umzug am ersten Tag")
 	progress.level = Progress.MOVE_LEVEL
-	progress.site_earned = 500000
+	progress.site_earned = roundi(Balance.STAR_PRICE * 8.0)
 	progress.owned[&"schuhe"] = 3
 	progress.goal = 4
 	check(_game.move_on(), "Umzug nicht möglich")
@@ -855,11 +855,11 @@ func test_building_a_second_site_keeps_the_stars() -> void:
 	check(Progress.luggage(18).size() == 5 and Progress.luggage(18).any(func(item: Dictionary) -> bool: return item.id == &"personal" and item.count == 4),
 			"Mit 18 Sternen: %s" % Progress.luggage_text(18))
 	check(Progress.next_luggage(18) == "" and Progress.luggage(0).is_empty(), "Gepäck hört nicht auf oder beginnt zu früh")
-	# Mit zwei Sternen kostet der nächste mehr: 3² − 2² = 5-mal der erste.
-	progress.site_earned = 599000
+	# Mit zwei Sternen kostet der nächste mehr: 3³ − 2³ = 19-mal der erste.
+	progress.site_earned = roundi(Balance.STAR_PRICE * 19.0) - 1000
 	check(progress.stars_ahead() == 0 and progress.star_left() == 1000 and progress.star_part() > 0.99, "dritter Stern: %d fehlen" % progress.star_left())
-	progress.site_earned = 600000
-	check(progress.stars_ahead() == 1 and progress.star_left() == 7 * 120000 and progress.star_part() < 0.01, "danach fehlen %d" % progress.star_left())
+	progress.site_earned = roundi(Balance.STAR_PRICE * 19.0)
+	check(progress.stars_ahead() == 1 and progress.star_left() == roundi(37 * Balance.STAR_PRICE) and progress.star_part() < 0.01, "danach fehlen %d" % progress.star_left())
 	progress.site_earned = 0
 	var copy := Progress.new()
 	copy.from_save(progress.to_save())
@@ -3586,7 +3586,7 @@ func test_vehicle_displays_show_what_the_team_packs() -> void:
 func test_whole_conveyor_carries_more_crates_with_every_step() -> void:
 	await _start()
 	var belt: Conveyor = _game.get_node("Conveyor")
-	_game.progress.level = 14
+	_game.progress.level = Balance.UPGRADES[&"bahn"].level
 	_game.money = 1000000
 	check(not _game.buy_upgrade(&"bahn"), "Förderbahn ohne Einkäufer")
 	check(belt.find_children("*", "GeometryInstance3D", true, false).is_empty(), "Bahn hängt schon")
@@ -3942,7 +3942,7 @@ func test_whole_solar_panels_keep_clear_of_the_roof_units() -> void:
 func test_whole_purchase_on_foot_shows_its_gain() -> void:
 	await _start()
 	var wall := _player.upgrade_wall
-	_game.progress.level = 9
+	_game.progress.level = Balance.UPGRADES[&"fluegel"].level
 	_game.money = 100
 	wall.buy(&"schuhe")
 	check(not wall.has_node("Gain") and not wall._flash.visible, "Ohne Geld wird gefeiert")
@@ -3968,7 +3968,7 @@ func test_whole_purchase_on_foot_shows_its_gain() -> void:
 func test_whole_building_waits_until_the_shop_closes() -> void:
 	await _start()
 	var wing: Wing = _game._wing
-	_game.progress.level = 8
+	_game.progress.level = Balance.UPGRADES[&"fluegel"].level
 	_game.money = 100000
 	_player.rig.toggle_plan()
 	await _frames(90)
@@ -3993,7 +3993,7 @@ func test_whole_second_hall_grows_and_earns() -> void:
 	await _start()
 	var wing: Wing = _game.get_children().filter(func(node: Node) -> bool: return node is Wing)[0]
 	check(wing.built == 0, "Die zweite Halle steht schon am Anfang")
-	_game.progress.level = 8
+	_game.progress.level = Balance.UPGRADES[&"fluegel"].level
 	_game.money = 100000
 	check(_game.buy_upgrade(&"fluegel") and _game.buy_upgrade(&"fluegel"), "Kauf abgelehnt")
 	check(wing.built == 2, "%d Abschnitte statt 2" % wing.built)
@@ -5256,9 +5256,10 @@ func test_hud_move_asks_before_it_happens() -> void:
 	await _frames(12)
 	check(card.state() == MoveCard.State.EARLY and "Mehr Umsatz nötig" in _texts(card), "Umzug ohne Umsatz: %s" % _texts(card))
 	progress.stars = 1
-	progress.site_earned = 960000
+	progress.star_earned = Balance.STAR_PRICE
+	progress.site_earned = roundi(Balance.STAR_PRICE * 26.0)
 	await _frames(12)
-	check(card.state() == MoveCard.State.READY and "jetzt 2 Sterne" in _texts(card) and "840.000 €" in _texts(card), "Umzug nicht angeboten: %s" % _texts(card))
+	check(card.state() == MoveCard.State.READY and "jetzt 2 Sterne" in _texts(card) and Ui.euro(roundi(37 * Balance.STAR_PRICE)) in _texts(card), "Umzug nicht angeboten: %s" % _texts(card))
 	check(Site.title(1) in _texts(card), "Umzug nennt das Ziel nicht")
 	_check_fits(hud._shop)
 	var window := hud._shop._window.get_global_rect()
@@ -5352,7 +5353,7 @@ func test_hud_move_works_with_keys() -> void:
 	check(not shop.confirm().visible, "Umzug ohne Umsatz angeboten")
 	_tap(KEY_W)
 	check(not card.chosen and shop._cards[shop.chosen()].chosen, "Zurück zu den Ausbauten geht nicht")
-	progress.site_earned = 600000
+	progress.site_earned = roundi(Balance.STAR_PRICE)
 	await _frames(12)
 	_tap(KEY_S)
 	await _frames(2)
@@ -5377,7 +5378,7 @@ func test_hud_move_works_with_the_gamepad() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
 	_game.progress.level = Progress.MOVE_LEVEL
-	_game.progress.site_earned = 600000
+	_game.progress.site_earned = roundi(Balance.STAR_PRICE)
 	hud.toggle_shop()
 	await _frames(20)
 	for i in 8:
@@ -5933,7 +5934,7 @@ func test_hud_new_site_starts_with_small_steps() -> void:
 	progress.goal = 14
 	progress.stats[&"shipped"] = 100
 	progress.stats[&"bought"] = 60
-	progress.site_earned = 700000
+	progress.site_earned = roundi(Balance.STAR_PRICE)
 	progress.level = Progress.MOVE_LEVEL
 	progress.move()
 	await _frames(12)
@@ -5974,8 +5975,9 @@ func test_hud_level_banner_names_only_what_is_new() -> void:
 	var text := _texts(notices.banner())
 	var signs := _glyphs(notices.banner())
 	check(&"einkauf" in signs and &"personal" not in signs, "Mitgebrachtes gilt als neu: %s %s" % [text, signs])
-	progress.level = 14
-	notices.show_level(14, progress)
+	var late: int = Balance.UPGRADES[&"bahn"].level
+	progress.level = late
+	notices.show_level(late, progress)
 	await _seconds(6.5)
 	check(notices.banner() != null and &"bahn" in _glyphs(notices.banner()), "Förderbahn wird nicht angekündigt")
 
@@ -6050,7 +6052,7 @@ func test_hud_milestones_pay_and_never_end() -> void:
 	copy.from_save(progress.to_save())
 	copy.check_milestones()
 	check(copy.tier(&"shipped") == 1 and cheers[0] == 0, "Spielstand verliert oder wiederholt Meilensteine")
-	progress.site_earned = 200000
+	progress.site_earned = roundi(Balance.STAR_PRICE)
 	progress.level = Progress.MOVE_LEVEL
 	progress.move()
 	check(progress.tier(&"shipped") == 1, "Umzug nimmt Meilensteine weg")
