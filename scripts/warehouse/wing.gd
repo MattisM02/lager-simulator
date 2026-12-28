@@ -95,6 +95,7 @@ func _section(index: int) -> Node3D:
 	for i in 5:
 		geo.box(steel, Vector3(0.14, 1.5, 0.08), Vector3(half + 0.02, 5.4, (i - 2) * 2.2))
 	geo.box(blue, Vector3(0.05, 0.35, SECTION), Vector3(half + 0.02, 1.4, 0))
+	_dress_front(geo, half, index)
 	# Solar und eine Lichtkuppel
 	var shade := Geo.material(Color(0.5, 0.52, 0.55), 0.9)
 	for row in 5:
@@ -141,6 +142,47 @@ func _section(index: int) -> Node3D:
 		Geo.sign_text(part, "HALLE 2", Vector3(0, 5.2, SECTION / 2 + 0.04), 1.5, Site.color("wall")).shaded = true
 	geo.instance(part, "Mesh", true).layers = Layers.OUTDOOR
 	return part
+
+
+## Hofseite: Fallrohre, Lüftungsgitter, Wandleuchten, Nottür mit Vordach und ein Kiesstreifen.
+func _dress_front(geo: Geo, face: float, index: int) -> void:
+	var zinc := Geo.material(Color(0.5, 0.52, 0.54), 0.45, 0.55)
+	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.8)
+	var pale := Geo.material(Color(0.72, 0.73, 0.73), 0.6)
+	var lamp := Geo.material(Color(1.0, 0.93, 0.8), 0.4, 0.0, 1.2)
+	var gravel := Geo.textured("concrete", Color(0.36, 0.35, 0.33), 1.4)
+	geo.box(gravel, Vector3(0.6, 0.05, SECTION), Vector3(face + 0.35, 0.0, 0))
+	geo.box(pale, Vector3(0.08, 0.12, SECTION), Vector3(face + 0.68, 0.02, 0))
+	# Dachrinne mit Fallrohr am Rand des Abschnitts
+	geo.box(zinc, Vector3(0.16, 0.14, SECTION), Vector3(face + 0.22, HEIGHT - 0.5, 0), Vector3.ZERO, 0.03)
+	var pipe := SECTION / 2 - 0.35
+	geo.rod(zinc, 0.07, Vector3(face + 0.17, 0.25, pipe), Vector3(face + 0.17, HEIGHT - 0.5, pipe), 12)
+	geo.rod(zinc, 0.07, Vector3(face + 0.17, 0.27, pipe), Vector3(face + 0.42, 0.08, pipe), 12)
+	for i in 4:
+		geo.box(dark, Vector3(0.18, 0.05, 0.2), Vector3(face + 0.1, 1.2 + i * 1.9, pipe))
+	for z: float in [-3.1, 2.1]:
+		geo.box(dark, Vector3(0.12, 0.1, 0.36), Vector3(face + 0.1, 3.75, z), Vector3.ZERO, 0.02)
+		geo.box(lamp, Vector3(0.09, 0.02, 0.3), Vector3(face + 0.1, 3.69, z))
+	geo.box(zinc, Vector3(0.08, 0.95, 1.5), Vector3(face + 0.05, 2.75, 3.6), Vector3.ZERO, 0.015)
+	geo.box(dark, Vector3(0.02, 0.8, 1.35), Vector3(face + 0.085, 2.75, 3.6))
+	for i in 8:
+		geo.box(zinc, Vector3(0.05, 0.02, 1.35), Vector3(face + 0.1, 2.42 + i * 0.095, 3.6), Vector3(0, 0, -30))
+	if index % 2 == 0:
+		# Nottür mit Vordach und Trittstufe
+		geo.box(dark, Vector3(0.05, 2.2, 1.12), Vector3(face + 0.03, 1.15, -0.5))
+		geo.box(pale, Vector3(0.07, 2.1, 1.0), Vector3(face + 0.05, 1.13, -0.5), Vector3.ZERO, 0.01)
+		geo.box(dark, Vector3(0.05, 0.04, 0.2), Vector3(face + 0.11, 1.1, -0.15), Vector3.ZERO, 0.01)
+		geo.box(Geo.paint(Color(0.02, 0.45, 0.22)), Vector3(0.02, 0.2, 0.42), Vector3(face + 0.04, 2.42, -0.5))
+		geo.box(zinc, Vector3(0.85, 0.05, 1.5), Vector3(face + 0.42, 2.72, -0.5), Vector3(0, 0, -6), 0.01)
+		geo.box(gravel, Vector3(0.9, 0.12, 1.4), Vector3(face + 0.45, 0.05, -0.5))
+	else:
+		# Klimagerät auf Konsolen
+		geo.box(pale, Vector3(0.42, 0.85, 1.05), Vector3(face + 0.36, 2.55, -0.5), Vector3.ZERO, 0.03)
+		geo.cylinder(dark, 0.33, 0.02, Vector3(face + 0.575, 2.55, -0.5), Vector3(0, 0, 90), -1.0, 24)
+		geo.ring(zinc, 0.33, 0.02, Vector3(face + 0.585, 2.55, -0.5), Vector3(0, 0, 90))
+		for z: float in [-0.9, -0.1]:
+			geo.box(zinc, Vector3(0.6, 0.05, 0.05), Vector3(face + 0.3, 2.1, z))
+		geo.rod(zinc, 0.03, Vector3(face + 0.1, 2.9, -0.5), Vector3(face + 0.1, 4.6, -0.5), 8)
 
 
 ## Geschlossene Brücke bis an die Westwand der Haupthalle, hoch genug für die Lkw darunter.

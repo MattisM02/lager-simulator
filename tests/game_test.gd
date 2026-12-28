@@ -1122,6 +1122,17 @@ func test_hall_roof_shows_its_name() -> void:
 		check(absf(at.z - Hall.ROOF_NAME_Z) > 3.5, "Solarmodul auf dem Namen bei %s" % at)
 
 
+func test_hall_office_fits_beside_the_gates() -> void:
+	await _start()
+	var hall := _game.hall
+	var desk := (hall.find_child("Office", true, false) as MeshInstance3D).get_aabb()
+	check(desk.end.x < -Hall.DRIVE_GATE_WIDTH / 2 - 0.3, "Leitstand steht im Fahrtor: x bis %.1f" % desk.end.x)
+	check(desk.position.x > Hall.INBOUND_GATES[1] + 1.8, "Leitstand steht vor dem Wareneingang: x ab %.1f" % desk.position.x)
+	for label: Label3D in hall.find_children("OfficeText*", "Label3D", true, false):
+		var room := 3.6 if label.text == "LEITSTAND" else 1.4
+		check(label.get_aabb().size.x < room, "'%s' ist %.2f m breit" % [label.text, label.get_aabb().size.x])
+
+
 func test_hall_ram_guard_leaves_the_doors_free() -> void:
 	await _start()
 	var fittings: MeshInstance3D = _game.hall.find_child("FittingsLow", true, false)
