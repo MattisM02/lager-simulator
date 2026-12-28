@@ -10,7 +10,7 @@ const BUTTONS := {
 	&"toggle_plan": JOY_BUTTON_BACK, &"toggle_shop": JOY_BUTTON_START, &"sprint": JOY_BUTTON_RIGHT_SHOULDER, &"quick_buy": JOY_BUTTON_DPAD_DOWN, &"turn_pack": JOY_BUTTON_DPAD_LEFT, &"toggle_guide": JOY_BUTTON_LEFT_STICK, &"toggle_help": JOY_BUTTON_RIGHT_STICK,
 	&"fork_up": JOY_BUTTON_RIGHT_SHOULDER, &"fork_down": JOY_BUTTON_LEFT_SHOULDER, &"put_down": JOY_BUTTON_LEFT_SHOULDER,
 	&"fork_level_1": JOY_BUTTON_DPAD_LEFT, &"fork_level_2": JOY_BUTTON_DPAD_UP, &"fork_level_3": JOY_BUTTON_DPAD_RIGHT,
-	&"turn_object": JOY_BUTTON_RIGHT_SHOULDER, &"take_advice": JOY_BUTTON_LEFT_SHOULDER,
+	&"scrub": JOY_BUTTON_RIGHT_SHOULDER, &"turn_object": JOY_BUTTON_RIGHT_SHOULDER, &"take_advice": JOY_BUTTON_LEFT_SHOULDER,
 	&"ui_accept": JOY_BUTTON_A, &"ui_cancel": JOY_BUTTON_B,
 	&"ui_left": JOY_BUTTON_DPAD_LEFT, &"ui_right": JOY_BUTTON_DPAD_RIGHT, &"ui_up": JOY_BUTTON_DPAD_UP, &"ui_down": JOY_BUTTON_DPAD_DOWN,
 }

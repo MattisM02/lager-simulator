@@ -79,13 +79,13 @@ const FIRST: Array[StringName] = [&"mehl", &"rotwein", &"wasser", &"penne", &"mi
 ## Diese greift man nur als halbes Viertel: die kleinen Steine, mit denen man Lücken füllt.
 const SMALL: Array[StringName] = [&"tee", &"schokolade", &"salz", &"nusscreme", &"sekt", &"gurkenglas", &"zahnpasta", &"zucker", &"kaffee", &"erbsen"]
 
-## Was beim Sturz zerbrechen oder platzen kann: Inhalt und Liter je Packung.
+## Was beim Sturz zerbrechen oder platzen kann: Inhalt (Spills.KINDS), Liter je Packung und ob es Glas ist.
 const BREAKS := {
-	&"marmelade": [&"fruechte", 3.0], &"gurkenglas": [&"lake", 4.0], &"nudelsosse": [&"tomate", 4.0], &"tomaten": [&"tomate", 4.0], &"ketchup": [&"tomate", 4.0],
-	&"oel": [&"oel", 8.0], &"essig": [&"essig", 6.0], &"wasser": [&"wasser", 9.0], &"wasserkasten": [&"wasser", 9.0], &"orangenlimo": [&"saft", 9.0], &"cola": [&"cola", 9.0],
-	&"energydrink": [&"saft", 6.0], &"orangensaft": [&"saft", 8.0], &"apfelsaft": [&"saft", 8.0], &"milch": [&"milch", 10.0], &"eier": [&"ei", 2.0],
-	&"bierkasten": [&"bier", 10.0], &"bierdosen": [&"bier", 8.0], &"rotwein": [&"rotwein", 4.5], &"weisswein": [&"weisswein", 4.5], &"rosewein": [&"rosewein", 4.5],
-	&"sekt": [&"weisswein", 4.5], &"fluessigwaschmittel": [&"seife", 6.0], &"spuelmittel": [&"seife", 6.0], &"shampoo": [&"seife", 3.0],
+	&"marmelade": [&"saft", 3.0, true], &"gurkenglas": [&"wasser", 4.0, true], &"nudelsosse": [&"saft", 4.0, true], &"tomaten": [&"saft", 4.0, false], &"ketchup": [&"saft", 4.0, false],
+	&"oel": [&"oel", 8.0, true], &"essig": [&"weisswein", 6.0, true], &"wasser": [&"wasser", 9.0, false], &"wasserkasten": [&"wasser", 9.0, false], &"orangenlimo": [&"limo", 9.0, false], &"cola": [&"limo", 9.0, false],
+	&"energydrink": [&"saft", 6.0, false], &"orangensaft": [&"saft", 8.0, false], &"apfelsaft": [&"saft", 8.0, false], &"milch": [&"milch", 10.0, false], &"eier": [&"milch", 2.0, false],
+	&"bierkasten": [&"bier", 10.0, true], &"bierdosen": [&"bier", 8.0, false], &"rotwein": [&"rotwein", 4.5, true], &"weisswein": [&"weisswein", 4.5, true], &"rosewein": [&"weisswein", 4.5, true],
+	&"sekt": [&"weisswein", 4.5, true], &"fluessigwaschmittel": [&"wasser", 6.0, false], &"spuelmittel": [&"wasser", 6.0, false], &"shampoo": [&"wasser", 3.0, false],
 }
 
 static var _listing: Array[StringName] = []

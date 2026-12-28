@@ -63,6 +63,9 @@ const STACK_PLAN := Vector2(1.8, 1.95)
 const CRUSH_CHANCE := 0.15
 ## Glas, Flaschen und Tüten gehen dabei mit dieser Wahrscheinlichkeit kaputt und laufen aus.
 const BREAK_CHANCE := 0.3
+## Davon läuft dieser Anteil des Inhalts aus, je Haufen höchstens so viele Liter.
+const SPILL_SHARE := 0.25
+const SPILL_MOST := 4.0
 ## Abzug je eingedrückter Packung als Vielfaches ihres Verkaufspreises, höchstens dieser Anteil am Lohn.
 const CRUSH_COST := 2.0
 const CRUSH_MOST := 0.3
@@ -166,6 +169,15 @@ const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking"
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0}
 const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 2.8, "braking": 5.5}
 const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6}
+## Scheuersaugmaschine: schwerfällig. Wendekreis über den Einschlag (Grad), Saugbreite und Tank in m und l.
+const SCRUBBER := {"forward": 1.7, "reverse": 0.9, "acceleration": 0.7, "braking": 2.6, "steer": 34.0, "breadth": 0.82, "tank": 60.0,
+		"use": 0.03, "drain": 25.0}
+## So viel Halt nimmt die rutschigste Flüssigkeit Fahrzeugen beim Bremsen und Lenken; 0 schaltet es ab.
+const SPILL_SLIP := 0.45
+## Umweg, den das Personal um eine Lache in Kauf nimmt: ein nasses Feld zählt so viel wie so viele trockene.
+const SPILL_DETOUR := 8.0
+## So viel Hallenschmutz kommt in einer Minute zurück (Anteil), nachdem gewischt wurde.
+const DIRT_RETURNS := 0.02
 ## So schnell heben und senken die Gabeln.
 const FORK_SPEED := 0.75
 

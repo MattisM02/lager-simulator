@@ -91,6 +91,7 @@ var guide_on := true
 var marks: PlanMarks
 var _seat: Vehicle
 var rack_rows := RackRows.new(self)
+var spills := Spills.new()
 ## Angefangener Meter am Steuer.
 var _driven := 0.0
 ## Nach dem Laden: {seconds, amount}, was das Personal inzwischen verdient hat. Sonst leer.
@@ -186,6 +187,7 @@ func _ready() -> void:
 		money += goal.reward
 		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70))
 	Goods.level = 1
+	add_child(spills)
 	if _saved.has("racks"):
 		from_save(_saved)
 		rack_rows.count()
@@ -287,6 +289,7 @@ func _set_up() -> void:
 	add_vehicle(PalletJack.new(), Vector3(5.5, 0, 7), 0.0)
 	add_vehicle(Forklift.new(), Vector3(10.5, 0, 7), 0.0)
 	add_vehicle(Bicycle.new(), Vector3(3.6, 0, 4.0), 0.25)
+	_add_scrubber()
 	_spawn_inbound(fruit[1] if fruit.size() > 1 else Goods.listed()[1])
 	for i in 2:
 		_new_order()
@@ -558,6 +561,16 @@ func add_vehicle(vehicle: Vehicle, at: Vector3, yaw: float) -> Vehicle:
 	add_child(vehicle)
 	_tune(vehicle)
 	return vehicle
+
+
+## Sie gehört von Anfang an zur Halle. Steht in einem älteren Spielstand etwas auf ihrem Platz,
+## kommt sie davor zu stehen.
+func _add_scrubber() -> void:
+	var at := Scrubber.HOME
+	var things := get_tree().get_nodes_in_group("racks") + get_tree().get_nodes_in_group("pallets") + get_tree().get_nodes_in_group("vehicles")
+	while at.x > 4.0 and things.any(func(thing: Node3D) -> bool: return is_ancestor_of(thing) and thing.global_position.distance_to(at) < 2.3):
+		at.x -= 1.0
+	add_vehicle(Scrubber.new(), at, Scrubber.HOME_YAW)
 
 
 func _tune(vehicle: Vehicle) -> void:
@@ -1669,7 +1682,6 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 			Fallen.drop(self, piece.good, piece.count - broken, mini(piece.hurt, piece.count - broken), at, places.slice(broken))
 		if broken > 0:
 			Fallen.drop(self, piece.good, broken, broken, at + Vector3(0.25, 0, 0.2), places.slice(0, broken), true)
-			PackSounds.play(self, &"glass", at)
 			Breakage.pour(at, piece.good, broken, (at - pallet.global_position).normalized())
 			_replace(piece.good)
 	Dust.puff(self, pallet.global_position, Vector2(1.6, 2.0), pallet.global_rotation.y, 0.7)
@@ -1904,7 +1916,7 @@ func to_save() -> Dictionary:
 		vehicles.append([vehicle.title, vehicle.global_transform, vehicle.load_pallet.data() if vehicle.load_pallet else null,
 				vehicle.load_pallet != null and vehicle.load_pallet.fresh,
 				# Nur der große BT trägt mehr als eine.
-				vehicle.loads().slice(0, -1).map(func(pallet: Pallet) -> Array: return [pallet.data(), pallet.fresh]), vehicle.worn])
+				vehicle.loads().slice(0, -1).map(func(pallet: Pallet) -> Array: return [pallet.data(), pallet.fresh]), vehicle.worn, vehicle.to_save()])
 	# Je Ausgang die Ladung samt angesammeltem Lohn. Ist der Lkw voll oder unterwegs, zählt,
 	# was am Tor auf den nächsten wartet.
 	var trucks := []
@@ -1922,6 +1934,7 @@ func to_save() -> Dictionary:
 		# Wo man steht oder sitzt und wohin man blickt.
 		"player": [player.global_position, player.rig.yaw, player.rig.pitch, get_tree().get_nodes_in_group("vehicles").find(player.vehicle)],
 		"demand": demand, "demand_left": demand_left, "call_left": call_left,
+		"spills": spills.to_save(), "floor_care": FloorCare.to_save(),
 	}
 
 
@@ -1963,14 +1976,17 @@ func from_save(data: Dictionary) -> void:
 	for entry: Array in data.get("lying", []):
 		LooseCrate.drop(self, entry[1], entry[0])
 	var seats: Array[Vehicle] = []
+	var has_scrubber := false
 	for entry: Array in data.vehicles:
-		var kinds := {"BT": PalletJack, "Großer BT": LongJack, "Gabelstapler": Forklift, "Fahrrad": Bicycle}
+		var kinds := {"BT": PalletJack, "Großer BT": LongJack, "Gabelstapler": Forklift, "Fahrrad": Bicycle, "Scheuersaugmaschine": Scrubber}
 		if not kinds.has(entry[0]):
 			seats.append(null)
 			continue
 		var built: Vehicle = kinds[entry[0]].new()
 		built.worn = entry[5] if entry.size() > 5 else -1
 		var vehicle := add_vehicle(built, entry[1].origin, entry[1].basis.get_euler().y)
+		vehicle.from_save(entry[6] if entry.size() > 6 else {})
+		has_scrubber = has_scrubber or vehicle is Scrubber
 		var loads: Array = entry[4] if entry.size() > 4 else []
 		if entry[2] != null:
 			loads.append([entry[2], entry.size() > 3 and entry[3]])
@@ -1980,6 +1996,8 @@ func from_save(data: Dictionary) -> void:
 			held.fresh = crates[1]
 			vehicle.grab(held)
 		seats.append(vehicle)
+	if not has_scrubber:
+		_add_scrubber()
 	# Ältere Spielstände kennen die Ladung noch nicht: Dort sind die Lkw leer.
 	var trucks: Array = data.get("trucks", [])
 	for lane in mini(trucks.size(), Hall.outbound_gates().size()):
@@ -2000,6 +2018,9 @@ func from_save(data: Dictionary) -> void:
 	if data.has("player"):
 		var seat: int = data.player[3]
 		player.resume(data.player[0], data.player[1], data.player[2], seats[seat] if seat >= 0 and seat < seats.size() else null)
+	spills.from_save(data.get("spills", {}))
+	FloorCare.from_save(data.get("floor_care", PackedByteArray()))
+	get_tree().call_group("litter", "tidy")
 	if old or not data.has("fallen"):
 		_move_in(old, data.has("fallen"))
 

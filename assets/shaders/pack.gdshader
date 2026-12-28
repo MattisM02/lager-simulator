@@ -6,6 +6,8 @@ shader_type spatial;
 
 uniform sampler2D prints : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D stains : repeat_enable, filter_linear_mipmap_anisotropic;
+/** Wie stark Pappe beult und Folie knittert; 0 = glatt wie aus dem Katalog. */
+uniform float buckle = 0.03;
 
 varying vec3 spot;
 varying vec3 shape;
@@ -42,6 +44,16 @@ void fragment() {
 	base = mix(base, base * vec3(0.55, 0.5, 0.44), grime);
 	float dust = smoothstep(0.7, 0.95, shape.y) * dirt_level * smoothstep(0.35, 0.6, cloud) * 0.18;
 	base = mix(base, vec3(0.3, 0.28, 0.25), dust);
+
+	// Pappe ist nie eben: flache Beulen und einzelne Knicke, Folie wirft engere Falten.
+	vec2 way = uv * mix(0.6, 2.2, film) + 0.17;
+	float here = textureLod(stains, way, 5.0).r;
+	vec2 slope = vec2(textureLod(stains, way + vec2(0.03, 0.0), 5.0).r, textureLod(stains, way + vec2(0.0, 0.03), 5.0).r) - here;
+	float strength = buckle * (board + 1.6 * film) * (0.6 + wear_level) * (1.0 - smoothstep(0.003, 0.02, pixel));
+	vec3 lean = side.y > max(side.x, side.z) ? vec3(slope.x, 0.0, slope.y) : (side.x > side.z ? vec3(0.0, slope.y, slope.x) : vec3(slope.x, slope.y, 0.0));
+	NORMAL = normalize(NORMAL - (VIEW_MATRIX * MODEL_MATRIX * vec4(lean, 0.0)).xyz * strength * 12.0);
+	float crease = smoothstep(0.012, 0.0, abs(here - 0.47)) * smoothstep(0.52, 0.6, cloud) * board * wear_level;
+	base *= 1.0 - 0.22 * crease;
 
 	ALBEDO = base;
 	METALLIC = metal * 0.85;

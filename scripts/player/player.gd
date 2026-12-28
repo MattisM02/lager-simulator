@@ -406,6 +406,8 @@ func interact() -> void:
 		_put_piece()
 	elif target is Pallet and (target as Pallet).stack:
 		_take_piece(target)
+	elif target is Shards:
+		(target as Shards).pick_up()
 	elif target is Pallet:
 		_series = target
 		_series_puts = _should_put(_series)
@@ -839,7 +841,7 @@ func prompt(task := {}) -> String:
 				return "F  Antippen senkt die Gabel"
 		if vehicle.load_pallet:
 			return DROP_KEY + drop_hint.call(vehicle)
-		return ""
+		return vehicle.hint()
 	var upgrade := aimed_upgrade()
 	if upgrade != &"":
 		return upgrade_wall.offer(upgrade)
@@ -853,6 +855,8 @@ func prompt(task := {}) -> String:
 	var target := find_target()
 	if target is Fallen and (target as Fallen).broken:
 		return "E  Bruch aufheben"
+	if target is Shards:
+		return "E  Scherben aufheben"
 	if carried.is_empty() and (target is Vehicle or target == null or target is Pallet and (target as Pallet).stack):
 		var result := "E  %s fahren" % (target as Vehicle).title if target is Vehicle else ""
 		var stacked := target as Pallet if target is Pallet else _stack_in_reach()
@@ -1023,6 +1027,7 @@ func find_target() -> Node3D:
 	around.append_array(_carried_pallets())
 	if Assist.aims():
 		around.append_array(get_tree().get_nodes_in_group("lying"))
+	around.append_array(get_tree().get_nodes_in_group("shards"))
 	for node: Node3D in around:
 		var offset := node.global_position - global_position
 		# Eine Kiste kann auch oben auf anderer Ware gelandet sein.
@@ -1039,6 +1044,8 @@ func find_target() -> Node3D:
 func _usable(node: Object) -> bool:
 	if node is Vehicle:
 		return carried.is_empty() and scraps.is_empty()
+	if node is Shards:
+		return true
 	if node is Pallet:
 		var pallet := node as Pallet
 		return _should_put(pallet) or (not pallet.crates.is_empty() and room_for(pallet.crates.back()) > 0 and (pallet.stack == null or carried.is_empty() and not _on_vehicle(pallet)))
