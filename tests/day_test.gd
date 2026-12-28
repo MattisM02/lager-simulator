@@ -74,6 +74,23 @@ func test_every_room_can_be_entered() -> void:
 		check(absf(_player.global_position.x - 32.7) < 1.2, "Aus %s nicht wieder heraus, steht bei %s" % [room, _player.global_position])
 
 
+func test_the_guide_never_leads_into_a_door_frame() -> void:
+	await _start()
+	_day.changed = true
+	for from: Vector3 in [Vector3(23.65, 0.02, -4.9), Vector3(23.6, 0.02, -3.0), Vector3(21.0, 0.02, 2.0)]:
+		await _stand(from)
+		await _walk_to(Entrance.CLOCK, 0.7)
+		check(_player.global_position.distance_to(Entrance.CLOCK) < 1.0, "Von %s nicht zur Uhr, steht bei %s" % [from, _player.global_position])
+	for from: Vector3 in [Vector3(25.0, 0.02, -4.7), Vector3(25.0, 0.02, -2.95)]:
+		await _stand(from)
+		await _walk_to(Entrance.HALL_SPOT, 0.5)
+		check(_player.global_position.distance_to(Entrance.HALL_SPOT) < 0.8, "Von %s nicht ins Lager, steht bei %s" % [from, _player.global_position])
+	await _stand(Vector3(31.0, Entrance.FLOOR + 0.02, 12.6))
+	await _walk_to(Vector3(32.7, Entrance.FLOOR, 6.0), 0.7)
+	check(_player.global_position.y < 1.2 and Vector2(_player.global_position.x, _player.global_position.z).distance_to(Vector2(31.0, 12.6)) < 2.0,
+			"Die geschlossene Eingangstür hält nicht auf")
+
+
 func test_the_office_building_stays_shut_behind_glass() -> void:
 	await _start()
 	await _stand(Vector3(32.7, Entrance.FLOOR + 0.02, 14.5))
@@ -127,6 +144,19 @@ func test_no_new_orders_near_the_end_of_the_day() -> void:
 	check(_day.is_working() and _game.orders.size() == orders, "Kurz vor Feierabend kommt noch ein Auftrag")
 
 
+func test_no_parcel_round_starts_after_work() -> void:
+	await _start()
+	_day.running = true
+	_game.progress.stats[&"shipped"] = 5
+	_game.parcels._pause = 0.1
+	_day.minutes = Balance.DAY_END
+	await physics_frames(30)
+	check(not _game.parcels.is_running(), "Nach Feierabend beginnt eine Paketrunde")
+	_day.minutes = Balance.DAY_START
+	await physics_frames(30)
+	check(_game.parcels.is_running(), "In der Schicht beginnt keine Paketrunde")
+
+
 func test_the_day_length_follows_the_balance() -> void:
 	await _start()
 	_day.running = true
@@ -150,11 +180,6 @@ func test_the_day_ends_with_a_balance_and_the_next_morning() -> void:
 	_day.minutes = Balance.DAY_END
 	await physics_frames(3)
 	check(_day.offer() == "E  Ausstempeln", "Nach Feierabend: %s" % _day.offer())
-	_player.carried.append(&"gurken")
-	check(_day.offer() == "Erst Kisten abstellen", "Mit vollen Händen: %s" % _day.offer())
-	_tap(KEY_E)
-	check(_day.is_working(), "Mit Kisten in der Hand ausgestempelt")
-	_player.carried.clear()
 	_tap(KEY_E)
 	await physics_frames(3)
 	check(_day.phase == Day.Phase.EVENING, "Nicht ausgestempelt")
@@ -169,6 +194,37 @@ func test_the_day_ends_with_a_balance_and_the_next_morning() -> void:
 	check(not _view.is_open and not _player.in_menu, "Bilanz bleibt stehen")
 	check(_day.number == 2 and _day.phase == Day.Phase.MORNING and not _day.changed, "Kein neuer Morgen")
 	check(not _view._veil.visible, "Es bleibt dunkel")
+
+
+func test_crates_in_hand_go_back_to_the_rack_after_work() -> void:
+	await _start()
+	var stock := func() -> int:
+		var sum := 0
+		for rack: Rack in get_tree().get_nodes_in_group("racks"):
+			for pallet: Pallet in rack.slots:
+				sum += pallet.crates.count(&"gurken") if pallet else 0
+		return sum
+	# Zwei Kisten aus dem Regal in die Hand, dazu eine Ware, für die nirgends Platz ist.
+	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+		for pallet: Pallet in rack.slots:
+			if pallet and _player.carried.is_empty() and pallet.crates.count(&"gurken") > 3:
+				_player.carry([pallet.take_crate(), pallet.take_crate()])
+	check(_player.carried.size() == 2, "Keine Gurken im Regal")
+	var before: int = stock.call()
+	var strange := &"zitronen"
+	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+		for pallet: Pallet in rack.slots:
+			while pallet and strange in pallet.crates and pallet.add_crate(strange):
+				pass
+	_player.carry(_player.carried + ([strange] as Array[StringName]))
+	_day.running = true
+	_day.minutes = Balance.DAY_END
+	await _stand(Entrance.CLOCK)
+	check(_day.offer() == "E  Ausstempeln", "Mit vollen Händen kein Feierabend: %s" % _day.offer())
+	_tap(KEY_E)
+	await physics_frames(3)
+	check(_day.phase == Day.Phase.EVENING, "Nicht ausgestempelt")
+	check(stock.call() == before + 2 and _player.carried == ([strange] as Array[StringName]), "Kisten verloren: Regal %d statt %d, Hand %s" % [stock.call(), before + 2, _player.carried])
 
 
 func test_holding_enter_skips_the_way() -> void:

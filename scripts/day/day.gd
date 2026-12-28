@@ -200,7 +200,27 @@ func _stamp() -> void:
 	stepped.emit(&"stempeln")
 
 
+## Kisten in der Hand kommen zurück zu ihrer Ware ins Regal. Wo kein Platz ist, bleiben sie in der Hand: Verloren geht nichts.
+func _put_back() -> void:
+	var left: Array[StringName] = []
+	for good: StringName in _game.player.carried:
+		var home := func(pallet: Pallet) -> bool: return pallet != null and not pallet.crates.is_empty() and not pallet.is_full() \
+				and pallet.crates.all(func(crate: StringName) -> bool: return crate == good)
+		var found := false
+		for rack: Rack in _game.get_tree().get_nodes_in_group("racks"):
+			var fitting := rack.slots.filter(home)
+			if fitting:
+				found = (fitting[0] as Pallet).add_crate(good)
+				break
+		if not found:
+			left.append(good)
+	if left.size() < _game.player.carried.size():
+		_game.message.emit("Kisten zurück ins Regal gestellt")
+	_game.player.carry(left)
+
+
 func _stamp_out() -> void:
+	_put_back()
 	phase = Phase.EVENING
 	_place.punch()
 	stepped.emit(&"ausstempeln")
@@ -247,7 +267,7 @@ func _at_hand() -> Array:
 		if phase == Phase.MORNING:
 			return ["E  Einstempeln", _stamp] if changed else ["Erst umziehen", Callable()]
 		if phase == Phase.WORK and is_over():
-			return ["E  Ausstempeln", _stamp_out] if player.carried.is_empty() else ["Erst Kisten abstellen", Callable()]
+			return ["E  Ausstempeln", _stamp_out]
 		if phase == Phase.WORK:
 			return ["Ausstempeln ab %s" % clock_text(Balance.DAY_END), Callable()]
 	if phase == Phase.EVENING and _near(Entrance.CAR_SPOT, 2.4):

@@ -121,7 +121,7 @@ static func route(from: Vector3, to: Vector3) -> Vector3:
 		if here == there:
 			return foot if from.y > 0.3 else to
 		if LANDING.has_point(Vector2(from.x, from.z)):
-			return Vector3(HALLWAY_WEST + 0.7, FLOOR, FRONT_DOOR)
+			return Vector3(HALLWAY_WEST + 0.7 if absf(from.z - FRONT_DOOR) < 0.35 else LANDING.get_center().x, FLOOR, FRONT_DOOR)
 		if from.y > 0.05 or Vector2(from.x - foot.x, from.z - foot.z).length() < 1.0:
 			return Vector3(foot.x, FLOOR, FRONT_DOOR)
 		return foot
@@ -129,9 +129,12 @@ static func route(from: Vector3, to: Vector3) -> Vector3:
 		return to
 	# Alles hängt am Flur, nur das Lager liegt hinter dem Abgang.
 	if here == &"lager":
-		return Vector3(WEST + 0.9, 0, HALL_DOOR)
+		# Wer schräg davor steht, geht erst gerade vor die Tür, sonst endet er am Rahmen.
+		return Vector3(WEST + 0.9, 0, HALL_DOOR) if absf(from.z - HALL_DOOR) < 0.35 else HALL_SPOT
 	if here == &"abgang":
-		return Vector3(WEST - 1.2, 0, HALL_DOOR) if there == &"lager" else Vector3(HALLWAY_WEST + 0.6, FLOOR, HALL_DOOR)
+		if there == &"lager":
+			return Vector3(WEST - 1.2 if absf(from.z - HALL_DOOR) < 0.35 or from.x > STAIR_FOOT else WEST + 1.4, 0, HALL_DOOR)
+		return Vector3(HALLWAY_WEST + 0.6, FLOOR, HALL_DOOR)
 	if here != &"flur":
 		var before := _threshold(here, 0.7)
 		return before if absf(from.z - before.z) > 0.3 else _threshold(here, -0.7)

@@ -46,9 +46,12 @@ func _process(delta: float) -> void:
 	var planning := _game.player.rig.is_plan()
 	_show(planning)
 	# Von oben kann man nichts aufheben, also wartet die Uhr.
-	if planning or _game.warm_up:
+	if planning or _game.warm_up or not _game.day.is_working():
 		return
 	if not is_running():
+		# Kurz vor Feierabend beginnt keine Runde mehr.
+		if not _game.day.takes_orders():
+			return
 		# Erst wenn man weiß, wie das Verladen geht.
 		_pause -= delta if _game.progress.stat(&"shipped") >= 2 else 0.0
 		if _pause <= 0.0:
