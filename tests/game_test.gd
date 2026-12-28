@@ -367,7 +367,7 @@ func test_plan_pad_pointer_shows_what_tiles_bring() -> void:
 	event.position = bar.get_viewport().get_final_transform() * tile.get_global_rect().get_center()
 	Input.parse_input_event(event)
 	await _frames(4)
-	check(bar._pointed == tile and bar._info.visible and not bar._pad_hints.visible, "Kachel erklärt sich am Gamepad nicht")
+	check(bar._pointed == tile and bar._info.visible and not bar._pad_work.visible, "Kachel erklärt sich am Gamepad nicht")
 	check("3 Paletten" in bar._info_text.text, "Großer BT: %s" % bar._info_text.text)
 	Pad.active = false
 
@@ -1179,10 +1179,10 @@ func test_hud_waypoint_covers_nothing() -> void:
 			# Alle paar Blicke liegt das Ziel genau hinter einem Zettel.
 			var panel: Node3D = vehicle.panels.keys()[turn % vehicle.panels.size()]
 			way.show_step(Guide._step("Leere Palette aufnehmen", camera.global_position + (panel.global_position - camera.global_position) * 12.0 - Vector3.UP * Waypoint.LIFT, 1.0))
-			way.tick(1.0, _player, true, [hud._status, hud._orders, hud._help, hud._gauge])
+			way.tick(1.0, _player, true, [hud._status, hud._orders, hud._gauge])
 			var spot := way._sign.get_rect()
 			check(way.get_rect().encloses(spot), "Wegweiser ragt bei %d aus dem Bild: %s" % [turn, spot])
-			for other: Control in [hud._status, hud._orders, hud._help, hud._gauge]:
+			for other: Control in [hud._status, hud._orders, hud._gauge]:
 				check(not other.visible or not other.get_rect().intersects(spot), "Wegweiser überdeckt %s bei %d" % [other, turn])
 			for box in vehicle.panel_rects(camera):
 				met += int(way.get_rect().intersects(box))
@@ -4417,8 +4417,8 @@ func test_plan_tiles_say_what_they_bring() -> void:
 	for tile: PlanBar.Tile in bar.tiles():
 		tile.mouse_entered.emit()
 		await _frames(2)
-		check(bar._info.visible and not bar._look.visible and bar._info_text.text.length() < 16 and bar._info_gain.text.begins_with("+"), "%s erklärt sich nicht" % tile._title.text)
-		check(bar._look.get_combined_minimum_size().y <= 24.0 and bar._info.get_combined_minimum_size().y <= 24.0, "Zeilen sind höher als ihr Platz")
+		check(bar._info.visible and not bar._work.visible and bar._info_text.text.length() < 16 and bar._info_gain.text.begins_with("+"), "%s erklärt sich nicht" % tile._title.text)
+		check(bar._work.get_combined_minimum_size().y <= 24.0 and bar._info.get_combined_minimum_size().y <= 24.0, "Zeilen sind höher als ihr Platz")
 		_check_fits(bar._info)
 		check(bar.get_global_rect().is_equal_approx(place) and first.is_equal_approx(bar._tools[&"regal"].get_global_rect()),
 				"Bei %s wandert die Leiste" % tile._title.text)
@@ -4432,7 +4432,7 @@ func test_plan_tiles_say_what_they_bring() -> void:
 	check(bar._info_gain.text == "+%s je Palette" % Ui.euro(roundi((apple.sell - apple.buy) * Pallet.MAX_CRATES)), "Äpfel: %s" % bar._info_gain.text)
 	bar._goods[&"aepfel"].mouse_exited.emit()
 	await _frames(2)
-	check(bar._look.visible and not bar._info.visible, "Tasten kommen nicht zurück")
+	check(not bar.strip.visible and not bar._info.visible, "Der Streifen bleibt ohne Kachel stehen")
 
 
 func test_plan_says_why_something_does_not_fit() -> void:
@@ -4667,7 +4667,7 @@ func test_plan_new_rack_settles_on_the_floor() -> void:
 func test_hud_stays_inside_the_screen() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
-	var screen := hud._help.get_viewport_rect().grow(-8)
+	var screen := hud._gauge.get_viewport_rect().grow(-8)
 	var riders: Array = [null]
 	riders.append_array(get_tree().get_nodes_in_group("vehicles"))
 	_game.progress.streak = 3
@@ -4676,67 +4676,38 @@ func test_hud_stays_inside_the_screen() -> void:
 	for vehicle: Vehicle in riders:
 		if vehicle:
 			_player.enter(vehicle)
-		hud._show_help(hud._help_lines(vehicle))
 		hud._show_prompt("F  Absetzen   ·   12× Nektarinen, 11× Zitronen, 10× Gurken, 10× Äpfel")
 		hud._gauge.show_vehicle(vehicle)
 		hud.set_process(false)
 		await _frames(2)
-		var parts: Array[Control] = [hud._help, hud._prompt, hud._gauge, hud._status, hud._orders]
+		var parts: Array[Control] = [hud._prompt, hud._gauge, hud._status, hud._orders]
 		for i in parts.size():
 			var rect := parts[i].get_global_rect()
 			check(screen.encloses(rect), "%s ragt aus dem Bild: %s" % [parts[i], rect])
 			for other in parts.slice(i + 1):
 				check(not rect.intersects(other.get_global_rect()), "%s überdeckt %s" % [parts[i], other])
-		for part: Control in [hud._help, hud._prompt, hud._status]:
+		for part: Control in [hud._prompt, hud._status]:
 			_check_fits(part)
 		if vehicle:
 			_player.leave()
 
 
-func test_hud_key_help_folds_once_learned() -> void:
+func test_hud_has_no_list_of_keys() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
-	var refresh := func() -> void: hud._show_help(hud._help_lines(_player.vehicle))
-	var caps := func(vehicle: Vehicle) -> Array:
-		var result := []
-		for line: Array in hud._help_lines(vehicle):
-			result.append_array((line[0] as String).split("  "))
-		return result
-	# Für Neue nur das Nötigste, ausgeklappt jede Taste, die in dieser Lage etwas tut.
-	var always := ["WASD", "E", "V", "Tab", "U", "B", "H", "Mausrad", "F3", "M", "F11", "F12", "Esc", "F1"]
-	for expected: Array in [[null, ["WASD", "F1"], ["Umschalt"]],
-			[_vehicle("BT"), ["WASD", "E", "F1"], ["Leertaste", "R", "F"]],
-			[_vehicle("Fahrrad"), ["WASD", "E", "F1"], ["Leertaste"]],
-			[_vehicle("Gabelstapler"), ["WASD", "R", "F", "E", "F1"], ["Leertaste", "R", "F", "1", "2", "3"]]]:
-		hud._help_full = false
-		check(caps.call(expected[0]) == expected[1], "%s, kurz: %s" % [expected[0], caps.call(expected[0])])
-		hud._help_full = true
-		var full: Array = caps.call(expected[0])
-		var missing: Array = (always + expected[2]).filter(func(key: String) -> bool: return key not in full)
-		check(missing.is_empty() and full.size() == always.size() + expected[2].size(), "%s, ausgeklappt fehlt %s: %s" % [expected[0], missing, full])
-	hud._help_full = false
-	refresh.call()
-	var tall := hud._help.size.y
-	_game.progress.learned["Fuß"] = Hud.LEARN_TIME - 0.1
-	await _hold([KEY_W], 40)
-	refresh.call()
-	await _frames(3)
-	check(hud._help_lines(null) == [["F1", "Tasten"]] and hud._help.size.y < tall, "Wer die Tasten kann, sieht mehr als eine Zeile: %s" % [hud._help_lines(null)])
-	check(hud._help.get_viewport_rect().encloses(hud._help.get_global_rect()), "Eingeklappte Hilfe ragt aus dem Bild")
-	# Ein neues Fahrzeug hat neue Tasten.
-	_player.enter(_vehicle("Gabelstapler"))
-	refresh.call()
-	check("Gabel heben / senken" in _texts(hud._help), "Stapler ohne Hilfe")
-	_player.leave()
-	_tap(KEY_F1)
-	await _frames(3)
-	check("Gehen" in _texts(hud._help), "F1 zeigt die Tasten nicht")
-	_tap(KEY_F1)
-	await _frames(3)
-	check(not "Gehen" in _texts(hud._help), "F1 klappt nicht ein")
-	var kept := Progress.new()
-	kept.from_save(_game.progress.to_save())
-	check(kept.learned == _game.progress.learned, "Gelerntes geht beim Speichern verloren")
+	for vehicle: Vehicle in [null] + get_tree().get_nodes_in_group("vehicles"):
+		if vehicle:
+			_player.enter(vehicle)
+		for i in 2:
+			await _frames(15)
+			for word: String in ["Gehen", "Fahren", "Alle Tasten", "Absteigen", "WASD", "Gabel heben / senken"]:
+				check(not word in _texts(hud._root), "%s: „%s“ steht im Bild" % [vehicle, word])
+			_tap(KEY_F1)
+		if vehicle:
+			_player.leave()
+	_player.rig.toggle_plan()
+	await _frames(60)
+	check(not "WASD" in _texts(hud._root) and not hud._plan.strip.visible, "Tastenzeile in der Planung: %s" % _texts(hud._plan))
 
 
 func test_hud_clipboard_replaces_the_own_card() -> void:
@@ -5140,7 +5111,7 @@ func test_hud_shop_opens_buys_and_closes() -> void:
 	check(not hud._shop.is_open, "U schließt den Laden nicht")
 
 
-func test_plan_shows_only_the_keys_that_help() -> void:
+func test_plan_names_keys_only_with_a_tool() -> void:
 	await _start(true)
 	var hud: Hud = _game.get_node("Hud")
 	var bar := hud._plan
@@ -5149,21 +5120,21 @@ func test_plan_shows_only_the_keys_that_help() -> void:
 	_player.rig.toggle_plan()
 	await _frames(100)
 	var place := bar.get_global_rect()
-	check(bar._look.visible and not bar._hints.visible and not "Rückgängig" in _texts(bar._look), "Umschauen zeigt: %s" % _texts(bar.strip))
+	check(not bar.strip.visible, "Umschauen zeigt: %s" % _texts(bar.strip))
 	check(not bar.strip.get_global_rect().intersects(place) and get_viewport().get_visible_rect().encloses(bar.strip.get_global_rect()), "Streifen liegt falsch: %s" % bar.strip.get_global_rect())
 	check(not bar.strip.get_global_rect().intersects(hud._status.get_global_rect()) and not bar.strip.get_global_rect().intersects(hud._orders.get_global_rect()), "Streifen verdeckt Karten")
 	check(hud._orders.cards().size() == 4 and "weitere" in _texts(hud._orders), "Auftragsliste: %s" % _texts(hud._orders))
 	_tap(KEY_F1)
 	await _frames(15)
-	check(bar._hints.visible and not bar._look.visible and bar.in_order()[0]._cap.visible, "F1 zeigt nicht alle Tasten")
+	check(not bar.strip.visible and bar.in_order()[0]._cap.visible, "F1 zeigt keine Ziffern oder bringt die Tastenzeile zurück")
 	check(bar.get_global_rect() == place, "Leiste verrutscht: %s statt %s" % [bar.get_global_rect(), place])
 	_check_fits(bar)
 	_tap(KEY_F1)
 	await _frames(15)
-	check(bar._look.visible and not bar._hints.visible and not bar.in_order()[0]._cap.visible, "F1 klappt die Tasten nicht ein")
+	check(not bar.in_order()[0]._cap.visible, "Ziffern bleiben stehen")
 	(_game.get_node("Planner") as Planner).select(&"regal")
 	await _frames(3)
-	check(bar._work.visible and "Weglegen" in _texts(bar._work) and not bar._look.visible, "Mit Werkzeug: %s" % _texts(bar.strip))
+	check(bar._work.visible and "Weglegen" in _texts(bar._work), "Mit Werkzeug: %s" % _texts(bar.strip))
 	_check_fits(bar)
 
 
@@ -5295,7 +5266,7 @@ func test_camera_glides_down_at_the_new_site() -> void:
 	await _frames(20)
 	check(rig.zoom == CameraRig.AERIAL and not rig.is_plan() and rig.global_position.y > 60.0, "Kein Luftbild bei der Ankunft: %s" % rig.global_position)
 	var hud: Hud = _game.get_node("Hud")
-	check(not hud._help.visible and not hud._waypoint.visible, "Tastenhilfe oder Wegweiser im Luftbild")
+	check(not hud._waypoint.visible, "Wegweiser im Luftbild")
 	var last := rig.zoom
 	var frames := 0
 	while rig.zoom > 0.0 and frames < 900:

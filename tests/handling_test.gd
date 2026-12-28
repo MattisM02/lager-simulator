@@ -108,7 +108,7 @@ func test_handling_full_hands_only_say_so_where_it_helps() -> void:
 	_player.rig.yaw = -PI / 2
 	_player.carry([&"aepfel"])
 	await physics_frames(3)
-	check(_player.prompt() == "F  Äpfel abstellen", "vor dem leeren BT: %s" % _player.prompt())
+	check(_player.prompt() == "put_down  Äpfel abstellen", "vor dem leeren BT: %s" % _player.prompt())
 	jack.grab(Pallet.create())
 	await physics_frames(20)
 	check(not _player.prompt().begins_with("F"), "schickt die Kiste auf den Boden statt auf die Palette: %s" % _player.prompt())

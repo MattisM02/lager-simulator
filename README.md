@@ -70,11 +70,15 @@ Rundherum:
 | Leertaste | springen, im Fahrzeug bremsen |
 | U | Laden mit Ausbauten, Meilensteinen und Umzug |
 | Strg+Z | in der Planung: letzten Kauf oder Abriss zurücknehmen |
-| F1 | Alle Tasten zeigen oder einklappen, dazu die Hinweise in ganzen Sätzen; sonst stehen nur die da, die man gerade braucht |
+| F1 | Hinweise in Worten statt in Zeichen, in der Planung dazu Ziffern auf den Kacheln und Zahlen je Ausgang |
 | H / M | Wegweiser / Ton an und aus |
 | F3 | Grafik: Hoch, Mittel, Niedrig |
 | Esc | Pause: Weiter, Einstellungen (Ton, Maus, Sichtfeld, Grafik, Vollbild), Beenden; in den Einstellungen geht es damit zurück (Gamepad: B). In der Planung legt es zuerst das Werkzeug weg |
 | F11 / F12 | Vollbild / Foto ohne Anzeigen, landet im Bilderordner unter „Pick’n Pack“ |
+
+Das ist die Vorgabe. Im Spiel steht keine Tastenliste: Unter Pause → Einstellungen → Steuerung sind Tastatur, Maus und Gamepad gezeichnet, und dort lässt sich jede Aktion umbelegen (anwählen, neue Taste drücken; was dort schon lag, tauscht). Gespeichert wird bei den Einstellungen.
+
+Eine neue Aktion gehört in `project.godot`, ihr Knopf in `Pad.BUTTONS`, Gruppe, Name, Zeichen und Ort in `Keymap.ACTIONS`. Ohne den letzten Eintrag erscheint sie unter „Anzeige“. Hinweise nennen Tasten über `Ui.key`, dann stimmt die Beschriftung immer.
 
 ## Entwicklung
 - Engine: Godot 4.8 (`forward_plus`).
@@ -83,7 +87,7 @@ Rundherum:
 - Windows-Fassung (braucht die Exportvorlagen von Godot 4.8): Ordner `builds/windows` anlegen, dann `godot --headless --path . --export-release Windows`
 - Screenshots: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/screenshot.gd -- entwuerfe/<ordner>`
 - Der erste Auftrag in Bildern: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/first_steps.gd -- <ordner>`
-- Seltene Anzeigen in Bildern (Wegweiser, Stapler, Planung, Laden): dasselbe mit `res://tools/ui_scenes.gd`, kleines Fenster mit `--resolution 960x540`
+- Seltene Anzeigen in Bildern (Wegweiser, Stapler, Planung, Laden, Pause, Steuerung): dasselbe mit `res://tools/ui_scenes.gd`, kleines Fenster mit `--resolution 960x540`
 - Den ersten Auftrag nur nach den Anzeigen spielen lassen, mit Protokoll jeder Anzeige: `godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <ordner> [pad]`
 - Bedienhilfen messen (Sekunden und Tastendrücke mit und ohne): `godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/measure_handling.gd`
 - Einzelne Tests: hinten `-- <Teil des Namens>` anhängen

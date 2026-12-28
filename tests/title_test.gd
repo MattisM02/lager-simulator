@@ -33,7 +33,7 @@ func test_title_opens_the_settings_without_touching_the_game() -> void:
 		_tap(KEY_DOWN)
 	_tap(KEY_ENTER)
 	await get_tree().process_frame
-	check(_menu._settings.is_open and _menu._settings._buttons.size() == 1, "Einstellungen gehen nicht auf")
+	check(_menu._settings.is_open and _menu._settings._buttons.size() == 2, "Einstellungen gehen nicht auf")
 	check(not get_tree().paused, "Einstellungen fassen die Pause an")
 	_tap(KEY_ESCAPE)
 	check(not _menu._settings.is_open and _menu._at == 2, "Esc führt nicht zurück aufs Titelbild")
