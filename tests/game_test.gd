@@ -3310,12 +3310,28 @@ func test_whole_pictures_are_not_smoothed() -> void:
 			check(not camera.is_physics_interpolated(), "Bildkamera wird geglättet: %s" % camera.get_path())
 
 
+func test_building_second_hall_is_lit_at_night() -> void:
+	for site: int in [0, 3]:
+		var game: Game = load("res://scenes/main.tscn").instantiate()
+		game._saved = {"progress": {"site": site, "level": 16, "owned": {&"fluegel": 2}}}
+		add_child(game)
+		await physics_frames(3)
+		check(game._wing.built == 2, "Abschnitte: %d" % game._wing.built)
+		# Je Abschnitt zwei Wandleuchten zum Hof und ein Strahler über den Rampen
+		var lights := game._wing.find_children("*", "SpotLight3D", true, false)
+		check(lights.size() == (6 if site == 3 else 0), "Lichter an Halle 2 am Standort %d: %d" % [site, lights.size()])
+		check(Site.lit_pane(8.0) is ShaderMaterial == (site == 3), "Fenster am Standort %d falsch" % site)
+		game.free()
+		await _frames(2)
+	Site.current = 0
+
+
 func test_whole_grass_grows_only_on_the_lawn() -> void:
 	await _start()
 	var bare := Tufts.bare_ground()
 	check(bare.size() <= 32, "Der Shader kennt nur 32 Flächen, es sind %d" % bare.size())
 	var covered := func(at: Vector2) -> bool: return bare.any(func(area: Rect2) -> bool: return area.has_point(at))
-	for at: Vector2 in [Vector2(0, 0), Vector2(20, 50), Vector2(0, -30), Vector2(33, 10), Vector2(-33, 60), Vector2(0, 63), Vector2(0, 80), Vector2(-50, 10), Vector2(50, 20), Vector2(100, 92)]:
+	for at: Vector2 in [Vector2(0, 0), Vector2(20, 50), Vector2(0, -30), Vector2(33, 10), Wing.APPROACH.get_center(), Vector2(-33, 60), Vector2(0, 63), Vector2(0, 80), Vector2(-50, 10), Vector2(50, 20), Vector2(100, 92)]:
 		check(covered.call(at), "Gras wächst auf %s" % at)
 	for at: Vector2 in [Vector2(-27, 20), Vector2(-45, 45), Vector2(42, -25)]:
 		check(not covered.call(at), "Kein Gras auf %s" % at)
