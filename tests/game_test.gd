@@ -4612,6 +4612,58 @@ func _press_pad(button: JoyButton) -> void:
 	_pad(button, false)
 
 
+func test_hud_holding_b_buys_the_best_upgrade() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var quick: QuickBuy = hud.find_children("*", "QuickBuy", true, false)[0]
+	_game.progress.goal = 3
+	_game.money = 20
+	await _frames(80)
+	check(quick.visible and not quick.affordable(), "Ohne Geld fehlt das Sparziel")
+	var had := _game.progress.owned.hash()
+	await _hold([KEY_B], 60)
+	check(_game.progress.owned.hash() == had and _game.money >= 0, "Ohne Geld gekauft")
+	_game.money = _game.progress.price(quick.id) + 5
+	await _frames(20)
+	var id := quick.id
+	await _hold([KEY_B], 8)
+	await _frames(10)
+	check(_game.progress.count(id) == 0, "Antippen kauft schon")
+	await _hold([KEY_B], 45)
+	check(_game.progress.count(id) == 1, "Halten kauft %s nicht" % id)
+	check(_game.money < 200, "Nicht bezahlt: %d" % _game.money)
+	# Weiter halten kauft weiter, auch von oben.
+	_player.rig.toggle_plan()
+	await _frames(150)
+	_game.money = 5000
+	var before := _bought()
+	await _hold([KEY_B], 110)
+	check(_bought() >= before + 3, "In der Planung kauft Halten nur %d" % (_bought() - before))
+	check(_game.money >= 0, "Konto im Minus")
+	# Im offenen Laden gehört die Taste nicht dem Schnellkauf.
+	_player.rig.toggle_plan()
+	await _frames(150)
+	_game.money = 5000
+	hud.toggle_shop()
+	before = _bought()
+	await _hold([KEY_B], 60)
+	check(_bought() == before, "Schnellkauf hinter dem offenen Laden")
+	hud.toggle_shop()
+	await _frames(5)
+	_pad(JOY_BUTTON_DPAD_DOWN, true)
+	await _frames(45)
+	_pad(JOY_BUTTON_DPAD_DOWN, false)
+	check(_bought() > before, "Steuerkreuz nach unten kauft nicht")
+	for key: StringName in Progress.UPGRADES:
+		_game.progress.owned[key] = Progress.UPGRADES[key].max
+	await _frames(20)
+	check(not quick.visible, "Alles ausgebaut und trotzdem ein Angebot")
+
+
+func _bought() -> int:
+	return _game.progress.owned.values().reduce(func(sum: int, n: int) -> int: return sum + n, 0)
+
+
 func test_hud_big_numbers_fit() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")

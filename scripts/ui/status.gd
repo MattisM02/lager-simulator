@@ -39,6 +39,7 @@ var _goal_value: Label
 var _goal: Meter
 var _shop: Button
 var _offers: Label
+var quick: QuickBuy
 var _offers_tween: Tween
 var _streak: PanelContainer
 var _streak_factor: Label
@@ -130,7 +131,6 @@ func _build_goal() -> void:
 func _build_shop() -> void:
 	_shop = Button.new()
 	_shop.focus_mode = FOCUS_NONE
-	_shop.custom_minimum_size.y = 44
 	_shop.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	_shop.add_theme_stylebox_override("normal", Ui.glass())
 	_shop.add_theme_stylebox_override("pressed", Ui.glass())
@@ -139,7 +139,8 @@ func _build_shop() -> void:
 	add_child(_shop)
 	_awake[_shop] = CALM
 	var line := Ui.row(_shop, 10)
-	line.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 12)
+	line.set_anchors_and_offsets_preset(PRESET_TOP_WIDE, PRESET_MODE_MINSIZE, 12)
+	line.offset_bottom = 34
 	Ui.key(line, "U")
 	var title := Ui.label(line, Ui.BODY, Ui.TEXT, Ui.BOLD)
 	title.text = "Ausbauten"
@@ -151,6 +152,10 @@ func _build_shop() -> void:
 	_offers.custom_minimum_size = Vector2(96, 22)
 	_offers.size_flags_vertical = SIZE_SHRINK_CENTER
 	_offers.visible = false
+	quick = QuickBuy.new(_game)
+	_shop.add_child(quick)
+	quick.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE, PRESET_MODE_MINSIZE, 6)
+	_shop.custom_minimum_size.y = 104
 
 
 func _build_streak() -> void:
@@ -179,6 +184,8 @@ func fade(playing: bool, delta: float) -> void:
 	# Wer neu ist, behält sein erstes Ziel vor Augen.
 	if not playing or warm or _game.progress.goal == 0:
 		wake()
+	if quick.is_holding():
+		_awake[_shop] = CALM
 	for card in _awake:
 		_awake[card] = maxf(_awake[card] - delta, 0.0)
 		card.modulate.a = move_toward(card.modulate.a, 1.0 if _awake[card] > 0.0 else 0.0, delta * (5.0 if _awake[card] > 0.0 else 1.2))
@@ -264,7 +271,9 @@ func refresh(offers: int) -> void:
 		_goal.show_value(float(value) / goal.target)
 	_tell(_awake.keys()[0], progress.level * 1000000 + progress.xp)
 	_tell(_awake.keys()[1], hash([progress.goal, progress.fresh, value]))
-	_tell(_shop, offers)
+	_tell(_shop, hash([offers, quick.id if quick.affordable() else &""]))
+	quick.refresh()
+	_shop.custom_minimum_size.y = 104 if quick.visible else 44
 	_hint_count.text = str(offers)
 	if _offers.visible != (offers > 0):
 		_offers.visible = offers > 0

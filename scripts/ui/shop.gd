@@ -214,24 +214,10 @@ func refresh() -> void:
 	_move.refresh(progress)
 
 
-## Der lohnendste Kauf ist der, der sein Geld am schnellsten zurückbringt. Was schon bezahlbar ist, geht vor.
 func _weigh() -> void:
-	_best = &""
-	var shortest := INF
-	var affordable := false
-	var worth := {}
+	_best = _game.progress.best_buy(_game.money, _earning)
 	for card: UpgradeCard in _cards.values():
-		worth[card] = _game.progress.payback(card.id, _earning)
-		var state := card.state()
-		if not card.visible or not is_finite(worth[card]) or not state in [UpgradeCard.State.OPEN, UpgradeCard.State.DEAR]:
-			continue
-		var open_now := state == UpgradeCard.State.OPEN
-		if (open_now and not affordable) or (open_now == affordable and worth[card] < shortest):
-			_best = card.id
-			shortest = worth[card]
-			affordable = open_now
-	for card: UpgradeCard in worth:
-		card.show_worth(worth[card], card.id == _best, _game.progress.partner(card.id, _earning))
+		card.show_worth(_game.progress.payback(card.id, _earning), card.id == _best, _game.progress.partner(card.id, _earning))
 
 
 ## Die Rückfrage nimmt den Platz der Karten ein; das Fenster bleibt so groß, wie es ist.

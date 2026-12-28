@@ -154,6 +154,36 @@ func is_maxed(id: StringName) -> bool:
 	return count(id) >= int(UPGRADES[id].max)
 
 
+## Freigeschaltet und noch nicht voll ausgebaut.
+func is_open(id: StringName) -> bool:
+	return is_unlocked(id) and not is_maxed(id)
+
+
+## Der lohnendste Kauf ist der, der sein Geld am schnellsten zurückbringt. Was schon bezahlbar ist, geht vor.
+func best_buy(money: int, measured: float) -> StringName:
+	var best := &""
+	var shortest := INF
+	var affordable := false
+	for id: StringName in UPGRADES:
+		var time := payback(id, measured) if is_open(id) else INF
+		if not is_finite(time):
+			continue
+		var open_now := money >= price(id)
+		if (open_now and not affordable) or (open_now == affordable and time < shortest):
+			best = id
+			shortest = time
+			affordable = open_now
+	return best
+
+
+func cheapest() -> StringName:
+	var best := &""
+	for id: StringName in UPGRADES:
+		if is_open(id) and (best == &"" or price(id) < price(best)):
+			best = id
+	return best
+
+
 func price(id: StringName) -> int:
 	var exact := float(UPGRADES[id].base) * pow(UPGRADES[id].growth, count(id))
 	return roundi(exact / 10.0) * 10

@@ -7,7 +7,7 @@ extends Node
 
 const BUTTONS := {
 	&"jump": JOY_BUTTON_A, &"interact": JOY_BUTTON_X, &"toggle_view": JOY_BUTTON_Y,
-	&"toggle_plan": JOY_BUTTON_BACK, &"toggle_shop": JOY_BUTTON_START, &"toggle_guide": JOY_BUTTON_LEFT_STICK, &"toggle_help": JOY_BUTTON_RIGHT_STICK,
+	&"toggle_plan": JOY_BUTTON_BACK, &"toggle_shop": JOY_BUTTON_START, &"quick_buy": JOY_BUTTON_DPAD_DOWN, &"toggle_guide": JOY_BUTTON_LEFT_STICK, &"toggle_help": JOY_BUTTON_RIGHT_STICK,
 	&"fork_up": JOY_BUTTON_RIGHT_SHOULDER, &"fork_down": JOY_BUTTON_LEFT_SHOULDER,
 	&"ui_accept": JOY_BUTTON_A, &"ui_cancel": JOY_BUTTON_B,
 	&"ui_left": JOY_BUTTON_DPAD_LEFT, &"ui_right": JOY_BUTTON_DPAD_RIGHT, &"ui_up": JOY_BUTTON_DPAD_UP, &"ui_down": JOY_BUTTON_DPAD_DOWN,
@@ -17,7 +17,7 @@ const STICK := {
 	&"move_forward": [JOY_AXIS_LEFT_Y, -1.0], &"move_back": [JOY_AXIS_LEFT_Y, 1.0],
 }
 ## Wie eine Taste auf dem Gamepad heißt.
-const CAPS := {"WASD": "LS", "W": "RT", "E": "X", "U": "≡", "Esc": "B", "Enter": "A", "Leertaste": "A", "R": "RB", "F": "LB",
+const CAPS := {"WASD": "LS", "W": "RT", "E": "X", "U": "≡", "B": "↓", "Esc": "B", "Enter": "A", "Leertaste": "A", "R": "RB", "F": "LB",
 		"1": "←", "2": "↑", "3": "→", "V": "Y", "Tab": "View", "H": "L3", "F1": "R3", "Mausrad": "LT RT"}
 const DEADZONE := 0.18
 const LOOK_SPEED := Vector2(3.0, 2.0)

@@ -53,6 +53,7 @@ func _ready() -> void:
 	_root.add_child(_status)
 	_status.position = Vector2(Ui.MARGIN, Ui.MARGIN)
 	_status.shop_wanted.connect(toggle_shop)
+	_status.quick.bought.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
 	_orders = OrderCards.new(_game, pictures.goods)
 	_root.add_child(_orders)
 	Ui.place(_orders, Control.PRESET_TOP_RIGHT, Rect2(-OrderCards.WIDTH - Ui.MARGIN, Ui.MARGIN, OrderCards.WIDTH, 0))
@@ -200,6 +201,8 @@ func _process(delta: float) -> void:
 		_shop.warm = _game.warm_up
 		_status.warm = _game.warm_up
 	_status.tick(delta, _game.money - _held)
+	# In der Planung springt das Steuerkreuz in die Kachelleiste, dort kauft der Zeiger.
+	_status.quick.tick(delta, not menu and not _game.curtained and not (planning and Pad.active))
 	_status.fade(not planning and not menu, delta)
 	_show_prompt("" if planning or menu else player.prompt())
 	_plan.visible = planning or _game.warm_up
