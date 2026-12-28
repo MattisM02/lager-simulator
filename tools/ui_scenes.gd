@@ -114,6 +114,11 @@ func _pause() -> void:
 		_hud._pause.call("_turn", 1)
 		await _wait(0.3)
 		await _shot("f_einstellungen")
+		if _hud._pause.has_method("show_tab"):
+			for i in [1, 2]:
+				_hud._pause.call("show_tab", i)
+				await _wait(0.2)
+				await _shot("f_einstellungen_%d" % (i + 1))
 	if "controls" in _hud._pause:
 		var page: ControlsPage = _hud._pause.controls
 		_hud._pause.call("_turn", 2)

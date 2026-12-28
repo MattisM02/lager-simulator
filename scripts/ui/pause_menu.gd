@@ -1,6 +1,8 @@
 class_name PauseMenu
 extends Control
-## Pause: drei Knöpfe, die Regler erst hinter „Einstellungen“. Das Lager steht still, der Spielstand ist beim Öffnen gesichert.
+## Pause: drei Knöpfe, die Regler erst hinter „Einstellungen“, dort nach Reitern. Das Lager steht still, der Spielstand ist beim
+## Öffnen gesichert. Eine neue Einstellung kommt in _init unter den passenden _tab, eine neue Gruppe über _section. Die Karte ist
+## immer so hoch wie der längste Reiter, damit beim Wechseln nichts springt.
 ## Maus, Tastatur und Gamepad bedienen dieselbe Liste: erst die Zeilen der Seite, darunter ihre Knöpfe.
 
 signal opened
@@ -21,14 +23,22 @@ var _page := 0
 var _cards: Array[PanelContainer] = []
 var _page_buttons: Array[Array] = [[], [], []]
 var controls := ControlsPage.new()
+## Reiter der Einstellungen: Name -> ihre Zeilen.
+var _tabs: Dictionary[String, Array] = {}
+var _tab_buttons: Array[Button] = []
+var _tab_pages: Array[VBoxContainer] = []
+var _tab_row: HBoxContainer
+var _tab_room: MarginContainer
+var _open_tab := 0
 ## Zeilen und Knöpfe der offenen Seite.
-var _lines: Array[StringName]:
+var _lines: Array:
 	get:
-		return _order if _page == 1 else [] as Array[StringName]
+		return _tabs.values()[_open_tab] if _page == 1 else []
 var _buttons: Array:
 	get:
 		return _page_buttons[_page]
-## Erst die Zeilen, dann die Knöpfe.
+## Erst die Zeilen, dann die Knöpfe. TABS steht für die Reiter darüber.
+const TABS := -1
 var _at := 0
 var _sample := AudioStreamPlayer.new()
 
@@ -59,23 +69,33 @@ func _init(game: Game, plain := false) -> void:
 	_button(main, 0, "Beenden", _quit)
 	_cards[1].custom_minimum_size.x = WIDTH
 	var lines := Ui.column(_cards[1], 2)
-	Ui.label(lines, Ui.HEADLINE, Ui.TEXT, Ui.BOLD).text = "Einstellungen"
-	_section(lines, "Ton")
+	var head := Ui.row(lines, 8)
+	Ui.label(head, Ui.HEADLINE, Ui.TEXT, Ui.BOLD).text = "Einstellungen"
+	Ui.spring(head)
+	_tab_row = Ui.row(head, 8)
+	var space := Control.new()
+	space.custom_minimum_size.y = 6
+	lines.add_child(space)
+	_tab_room = MarginContainer.new()
+	_tab_room.mouse_filter = MOUSE_FILTER_IGNORE
+	lines.add_child(_tab_room)
+	lines = _tab("Ton")
 	_add(lines, &"gesamt", SettingRow.slider("Gesamt", 0, 100, 5, " %"))
 	_add(lines, &"welt", SettingRow.slider("Lager und Fahrzeuge", 0, 100, 5, " %"))
 	_add(lines, &"oberflaeche", SettingRow.slider("Münzen und Menüs", 0, 100, 5, " %"))
-	_section(lines, "Umsehen")
-	_add(lines, &"maus", SettingRow.slider("Empfindlichkeit", 20, 300, 10, " %"))
-	_add(lines, &"umkehren", SettingRow.choice("Hoch und runter", ["Normal", "Umgekehrt"]))
-	_section(lines, "Bild")
+	lines = _tab("Bild")
 	_add(lines, &"sichtfeld", SettingRow.slider("Sichtfeld", 60, 100, 1, "°"))
 	_add(lines, &"grafik", SettingRow.choice("Grafik", ["Auto", "Hoch", "Mittel", "Niedrig"], Settings.AUTO))
 	_add(lines, &"vollbild", SettingRow.choice("Anzeige", ["Fenster", "Vollbild"]))
+	lines = _tab("Spielen")
+	_section(lines, "Umsehen")
+	_add(lines, &"maus", SettingRow.slider("Empfindlichkeit", 20, 300, 10, " %"))
+	_add(lines, &"umkehren", SettingRow.choice("Hoch und runter", ["Normal", "Umgekehrt"]))
 
-	var space := Control.new()
+	space = Control.new()
 	space.custom_minimum_size.y = 14
-	lines.add_child(space)
-	var foot := Ui.row(lines, 16)
+	_cards[1].get_child(0).add_child(space)
+	var foot := Ui.row(_cards[1].get_child(0), 16)
 	foot.alignment = BoxContainer.ALIGNMENT_CENTER
 	_button(foot, 1, "Steuerung", _turn.bind(2))
 	_button(foot, 1, "Zurück", _back)
@@ -98,6 +118,9 @@ func open() -> void:
 	visible = true
 	for id in _order:
 		_rows[id].value = Settings.value(id)
+	for page in _tab_pages:
+		_tab_room.custom_minimum_size.y = maxf(_tab_room.custom_minimum_size.y, page.get_combined_minimum_size().y)
+	show_tab(0)
 	_turn(1 if _plain else 0)
 	if not _plain:
 		_game.store_now()
@@ -114,6 +137,27 @@ func _turn(page: int) -> void:
 	for i in _cards.size():
 		_cards[i].visible = i == page
 	_choose(_lines.size() + at)
+
+
+## Der Fuß bleibt stehen, nur die Zeilen darüber wechseln.
+func show_tab(tab: int) -> void:
+	tab = clampi(tab, 0, _tab_pages.size() - 1)
+	var on_button := _at - _lines.size()
+	_open_tab = tab
+	for i in _tab_pages.size():
+		_tab_pages[i].visible = i == tab
+		Ui.dress(_tab_buttons[i], i == tab)
+		for color in Ui.FONT_COLORS:
+			_tab_buttons[i].add_theme_color_override(color, Ui.INK if i == tab else Ui.TEXT)
+	_choose(TABS if _at == TABS else _lines.size() + on_button if on_button >= 0 else 0)
+
+
+## Der Reiter, in dem eine Einstellung steht.
+func tab_of(id: StringName) -> int:
+	for i in _tabs.size():
+		if id in _tabs.values()[i]:
+			return i
+	return -1
 
 
 ## Eine Seite zurück; von der ersten aus geht das Spiel weiter.
@@ -160,6 +204,10 @@ func _input(event: InputEvent) -> void:
 		_choose(_at - 1)
 	elif event.is_action_pressed("ui_down", true):
 		_choose(_at + 1)
+	elif _page == 1 and (event.is_action_pressed("ui_focus_next") or event is InputEventJoypadButton and event.pressed
+			and event.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]):
+		var back: bool = event is InputEventJoypadButton and event.button_index == JOY_BUTTON_LEFT_SHOULDER
+		show_tab(posmod(_open_tab + (-1 if back else 1), _tabs.size()))
 	elif event.is_action_pressed("ui_left", true):
 		_step(-1)
 	elif event.is_action_pressed("ui_right", true):
@@ -170,15 +218,19 @@ func _input(event: InputEvent) -> void:
 
 
 func _choose(at: int) -> void:
-	_at = clampi(at, 0, _lines.size() + _buttons.size() - 1)
-	for i in _order.size():
-		_rows[_order[i]].chosen = _page == 1 and i == _at
+	_at = clampi(at, TABS if _page == 1 else 0, _lines.size() + _buttons.size() - 1)
+	for id in _order:
+		_rows[id].chosen = _at >= 0 and _lines.find(id) == _at
+	for i in _tab_buttons.size():
+		(_tab_buttons[i].get_meta(&"ring") as Panel).visible = _at == TABS and i == _open_tab
 	for i in _buttons.size():
 		(_buttons[i].get_meta(&"ring") as Panel).visible = i == _at - _lines.size()
 
 
 func _step(way: int) -> void:
-	if _at < _lines.size():
+	if _at == TABS:
+		show_tab(_open_tab + way)
+	elif _at < _lines.size():
 		_rows[_lines[_at]].nudge(way)
 	elif _page == 1:
 		_choose(maxi(_at + way, _lines.size()))
@@ -220,9 +272,28 @@ func _set_value(id: StringName, to: int) -> void:
 			_sample.play()
 
 
+func _tab(title: String) -> VBoxContainer:
+	var page := Ui.column(_tab_room, 2)
+	page.size_flags_vertical = SIZE_SHRINK_BEGIN
+	var at := _tab_pages.size()
+	_tab_pages.append(page)
+	_tabs[title] = []
+	var button := Button.new()
+	button.text = title
+	button.focus_mode = FOCUS_NONE
+	button.custom_minimum_size = Vector2(96, 34)
+	button.size_flags_vertical = SIZE_SHRINK_CENTER
+	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	button.pressed.connect(show_tab.bind(at))
+	_tab_row.add_child(button)
+	button.set_meta(&"ring", Ui.ring(button))
+	_tab_buttons.append(button)
+	return page
+
+
 func _section(parent: Control, title: String) -> void:
 	var space := Control.new()
-	space.custom_minimum_size.y = 8
+	space.custom_minimum_size.y = 8 if parent.get_child_count() > 0 else 0
 	parent.add_child(space)
 	Ui.caption(parent, title)
 
@@ -230,10 +301,10 @@ func _section(parent: Control, title: String) -> void:
 func _add(parent: Control, id: StringName, row: SettingRow) -> void:
 	parent.add_child(row)
 	_rows[id] = row
-	var at := _order.size()
 	_order.append(id)
+	_tabs.values()[-1].append(id)
 	row.changed.connect(func(to: int) -> void: _set_value(id, to))
-	row.pointed.connect(func() -> void: _choose(at))
+	row.pointed.connect(func() -> void: _choose(_lines.find(id)))
 
 
 func _button(parent: Control, page: int, text: String, action: Callable) -> void:
