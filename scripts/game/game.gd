@@ -274,6 +274,7 @@ func _process(delta: float) -> void:
 	_display_timer -= delta
 	if _display_timer <= 0.0:
 		_display_timer = 0.25
+		get_tree().set_group("vehicles", "pause_note", pause_note())
 		# Was das Personal packt, steht auf keinem Zettel am Fahrzeug.
 		get_tree().call_group("vehicles", "show_orders", orders.filter(func(order: Order) -> bool: return order.helper < 0), reward_for.bind(true))
 		if player.vehicle is Bicycle:
@@ -309,6 +310,20 @@ func _process(delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready() and _keeps_save():
 		save_game()
+
+
+## Für Displays und Klemmbrett ohne eigenen Auftrag: wann der nächste kommt und was das Team packt.
+func pause_note() -> Dictionary:
+	var team := []
+	for order in orders:
+		if order.helper >= 0 and order.helper < crew.members().size():
+			team.append("#%d WA %d, %s" % [order.number, order.lane + 1, crew.members()[order.helper].nickname])
+	var page := {"head": "NÄCHSTER AUFTRAG", "big": "%d s" % ceili(maxf(_order_timer, 0.0)),
+			"bar": 1.0 - ceilf(maxf(_order_timer, 0.0)) / progress.order_interval(),
+			"rows": [["Team packt %d" % team.size() if team else "Alles verladen", &""]]}
+	if orders.size() >= progress.max_orders():
+		page = {"head": "LISTE VOLL", "big": "%d/%d" % [orders.size(), progress.max_orders()], "rows": [["Das Team packt", &""], ["alle Aufträge", &""]]}
+	return {"page": page, "team": team, "free": orders.all(func(order: Order) -> bool: return order.helper >= 0)}
 
 
 ## Nur das laufende Spiel hat einen Spielstand, nicht Tests und Werkzeuge, die die Szene einbauen.

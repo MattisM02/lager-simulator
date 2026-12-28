@@ -34,6 +34,8 @@ var lean := 0.0
 var hands: Array[Node3D] = []
 var feet: Array[Node3D] = []
 var has_fork := false
+## Was Displays und Klemmbrett zeigen, wenn für einen selbst nichts zu packen ist (Game.pause_note).
+var pause_note := {"page": {"head": "NORDHUB", "big": "Pause", "rows": [["Alles verladen", &""]]}, "team": [], "free": false}
 var fork_max := 0.0
 ## Z-Lage der Lastmitte auf der Gabel.
 var load_z := 0.0

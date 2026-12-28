@@ -41,10 +41,10 @@ func text() -> String:
 	return "\n".join(find_children("*", "Label3D", true, false).map(func(label: Label3D) -> String: return label.text))
 
 
-## pay: der Lohn als Text, leer lassen, wenn er nicht bekannt ist.
-func show_order(order: Order, on_pallet: Pallet, pay := "") -> void:
+## pay: der Lohn als Text, leer lassen, wenn er nicht bekannt ist. team: was ohne eigenen Auftrag da steht.
+func show_order(order: Order, on_pallet: Pallet, pay := "", team := []) -> void:
 	var have := on_pallet.contents() if on_pallet else {}
-	var now := [order.number if order else -1, order.lane if order else 0, order.lines.duplicate() if order else {}, have, pay, order != null and order.rush > 0.0]
+	var now := [order.number if order else -1, order.lane if order else 0, order.lines.duplicate() if order else {}, have, pay, order != null and order.rush > 0.0, [] if order else team]
 	if now == _shown:
 		return
 	_shown = now
@@ -55,10 +55,13 @@ func show_order(order: Order, on_pallet: Pallet, pay := "") -> void:
 		row.text = ""
 	_head.text = "" if order == null else "EILAUFTRAG %d" % order.number if order.rush > 0.0 else "AUFTRAG %d" % order.number
 	_head.modulate = WRONG if order and order.rush > 0.0 else PALE
-	_gate.text = "Tor WA %d" % (order.lane + 1) if order else "Kein Auftrag"
+	_gate.text = "Tor WA %d" % (order.lane + 1) if order else "Kein Auftrag" if team.is_empty() else "Team packt"
 	_pay.text = pay if order else ""
 	_stamp.text = "FERTIG" if order and on_pallet and order.matches(on_pallet) else ""
 	if order == null:
+		for i in mini(team.size(), _rows.size()):
+			_rows[i].text = team[i]
+			_rows[i].modulate = INK
 		return
 	var geo := Geo.new()
 	var ink := Geo.material(INK, 0.9)

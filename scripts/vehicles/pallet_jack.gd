@@ -162,7 +162,7 @@ func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> v
 ## Klemmbrett: der Auftrag, der am besten zur Palette passt. Display: was noch fehlt.
 func show_orders(orders: Array[Order], pay := Callable()) -> void:
 	var order := Order.best_for(orders, load_pallet)
-	var next := {"head": "NORDHUB", "big": "Pause", "rows": [["Alles verladen", &""]]}
+	var next: Dictionary = pause_note.page
 	if order:
 		var contents := load_pallet.contents() if load_pallet else {}
 		var packed := 0
@@ -179,7 +179,7 @@ func show_orders(orders: Array[Order], pay := Callable()) -> void:
 			next.rows = [["Palette", &""], ["aufnehmen", &""]]
 		elif order.matches(load_pallet):
 			next.merge({"done": true, "big": "WA %d" % (order.lane + 1), "rows": [["Fertig, ab", &""], ["zum Tor", &""]]}, true)
-	_list.show_order(order, load_pallet, "+" + Ui.euro(pay.call(order)) if order and pay.is_valid() else "")
+	_list.show_order(order, load_pallet, "+" + Ui.euro(pay.call(order)) if order and pay.is_valid() else "", pause_note.team)
 	page = next
 
 

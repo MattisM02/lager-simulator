@@ -209,7 +209,7 @@ func show_parcels(count: int) -> void:
 func show_way(step: Dictionary) -> void:
 	_arrow.visible = not step.is_empty()
 	if step.is_empty():
-		_phone.show_page({"head": "NORDHUB", "big": "Frei", "rows": [["kein Ziel", &""]]})
+		_phone.show_page(pause_note.page if pause_note.free else {"head": "NORDHUB", "big": "Frei", "rows": [["kein Ziel", &""]]})
 		return
 	_goal = step.at
 	var far := Vector2(_goal.x - global_position.x, _goal.z - global_position.z).length()

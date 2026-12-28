@@ -524,7 +524,8 @@ func test_whole_staff_can_be_cheered_on() -> void:
 	_player.interact()
 	check(member.boost > 0.0 and _game.crew.pace(0) == CrewMember.BOOST_PACE and _game.crew.pace(1) == 1.0, "nicht angespornt")
 	await _frames(2)
-	check(not "anspornen" in _player.prompt(), "bietet es gleich wieder an")
+	# Die andere Person kann zufällig auch in Reichweite stehen.
+	check(not "%s anspornen" % member.nickname in _player.prompt(), "bietet es gleich wieder an: %s" % _player.prompt())
 	var order := member.order
 	var before := order.work
 	_game._let_staff_work(1.0)
@@ -2801,6 +2802,63 @@ func test_hud_gamepad_reaches_tiles_and_staff() -> void:
 	press.call(JOY_BUTTON_A)
 	await physics_frames(2)
 	check(member.boost > 0.0, "A spornt nicht an")
+
+
+func test_camera_glances_at_the_handlebar_when_mounting() -> void:
+	await _start()
+	var rig := _player.rig
+	_player.enter(_vehicle("Fahrrad"))
+	check(rig.pitch > -0.1, "Der Blick springt")
+	await physics_frames(90)
+	check(absf(rig.pitch - CameraRig.MOUNT_PITCH) < 0.02, "Blick auf den Lenker: %.2f" % rig.pitch)
+	await _leave()
+	rig.pitch = 0.0
+	_player.enter(_vehicle("Gabelstapler"))
+	await physics_frames(60)
+	check(rig.pitch > -0.1, "Im Stapler senkt sich der Blick: %.2f" % rig.pitch)
+	await _leave()
+	# Wer selbst schaut, behält seinen Blick.
+	_player.enter(_vehicle("Fahrrad"))
+	rig.look(Vector2(0, -100), 0.002)
+	var own := rig.pitch
+	await physics_frames(60)
+	check(is_equal_approx(rig.pitch, own), "Der Blick zieht gegen die Maus")
+
+
+func test_vehicle_displays_show_what_the_team_packs() -> void:
+	await _start()
+	var jack: PalletJack = _vehicle("BT")
+	var bike: Bicycle = _vehicle("Fahrrad")
+	_game.progress.owned[&"personal"] = 2
+	_game.orders.clear()
+	_game._new_order()
+	_game._order_timer = 20.0
+	await physics_frames(60)
+	check(_game.orders.size() == 1 and _game.orders[0].helper >= 0, "Das Personal packt nicht")
+	jack.refresh_screen()
+	var text := jack._display.text()
+	check("20 s" in text or "19 s" in text, "Display zählt nicht: %s" % text)
+	await physics_frames(240)
+	jack.refresh_screen()
+	check("16 s" in jack._display.text() or "15 s" in jack._display.text(), "Display bleibt stehen: %s" % jack._display.text())
+	check("Team packt 1" in text, "Display nennt das Team nicht: %s" % text)
+	var who := _game.crew.members()[_game.orders[0].helper].nickname
+	check("Team packt" in jack._list.text() and who in jack._list.text(), "Klemmbrett: %s" % jack._list.text())
+	for label: Label3D in jack._list.find_children("*", "Label3D", true, false):
+		var box := label.transform * label.get_aabb()
+		check(box.end.x <= PickList.PAPER.x / 2, "„%s“ ragt über das Blatt" % label.text)
+	bike.pause_note = _game.pause_note()
+	bike.show_way({})
+	check("Team packt 1" in bike._phone.text(), "Handy am Rad: %s" % bike._phone.text())
+	# Volle Liste: Da kommt nichts nach, also zählt auch nichts herunter.
+	while _game.orders.size() < _game.progress.max_orders():
+		_game._new_order()
+	check(_game.pause_note().page.head == "LISTE VOLL", "volle Liste: %s" % _game.pause_note())
+	# Mit eigenem Auftrag steht wieder der auf dem Brett.
+	for order in _game.orders:
+		order.helper = -1
+	jack.show_orders(_game.orders)
+	check("AUFTRAG" in jack._list.text() and not "Team" in jack._list.text(), "eigener Auftrag: %s" % jack._list.text())
 
 
 func test_whole_solar_panels_keep_clear_of_the_roof_units() -> void:

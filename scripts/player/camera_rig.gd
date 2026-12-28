@@ -21,6 +21,8 @@ const FLIGHT_TIME := 0.6
 const BACKING_PITCH := deg_to_rad(-38.0)
 ## Höher steigt sie dabei nicht, sonst hängt sie zwischen Rohren und Lampen.
 const BACKING_HEIGHT := 4.4
+## So weit senkt sich der Blick beim Aufsteigen, damit man Lenker und Hände sieht.
+const MOUNT_PITCH := -0.24
 const PLAN_PITCH := deg_to_rad(-64.0)
 
 var pitch := 0.0
@@ -37,6 +39,8 @@ var distance := 0.0
 var room := Rect2()
 
 var _zoom_speed := 0.0
+## Was vom Blick auf den Lenker noch fehlt.
+var _nod := 0.0
 var _before_plan := 0.0
 var _vehicle_yaw := 0.0
 var _idle := 0.0
@@ -104,6 +108,7 @@ func look(mouse_delta: Vector2, sensitivity: float) -> void:
 	yaw = wrapf(yaw - mouse_delta.x * sensitivity, -PI, PI)
 	pitch = clampf(pitch - mouse_delta.y * sensitivity, -MAX_PITCH, MAX_PITCH)
 	_idle = 0.0
+	_nod = 0.0
 
 
 func pan(input: Vector2, delta: float, bounds: Rect2) -> void:
@@ -118,11 +123,16 @@ func set_vehicle(vehicle: Vehicle) -> void:
 		_vehicle_yaw = vehicle.global_rotation.y
 		yaw = 0.0
 		pitch = minf(pitch, -0.08)
+		# Im Stapler sitzt man hoch und braucht die Gabel im Blick.
+		_nod = minf(MOUNT_PITCH - pitch, 0.0) if is_first_person() and not vehicle is Forklift else 0.0
 
 
 ## Pro Bild: eye ist der Augpunkt der Figur.
 func follow(eye: Vector3, vehicle: Vehicle, exclude: Array[RID], delta: float) -> void:
 	_ease_zoom(delta)
+	var nod := _nod * (1.0 - exp(-6.0 * delta))
+	pitch += nod
+	_nod -= nod
 	var plan := smoothstep(THIRD_FAR, PLAN_NEAR, zoom)
 	var third := smoothstep(0.0, THIRD_NEAR, zoom)
 
