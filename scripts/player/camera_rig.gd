@@ -15,6 +15,9 @@ const AERIAL_DISTANCE := 145.0
 const AERIAL_PITCH := deg_to_rad(-76.0)
 const WHEEL_STEP := 0.03
 const SMOOTH_TIME := 0.34
+## Ankunft am neuen Standort: so lange steht das Luftbild, so gemächlich geht es hinunter.
+const ARRIVAL_PAUSE := 1.1
+const ARRIVAL_TIME := 1.5
 ## Der Flug zwischen Boden und Planung darf länger dauern, sonst kippt der Blick zu hastig.
 const FLIGHT_TIME := 0.6
 ## Beim Rückwärtsfahren blickt die dritte Person steiler nach unten, damit man das Heck sieht.
@@ -39,6 +42,8 @@ var distance := 0.0
 var room := Rect2()
 
 var _zoom_speed := 0.0
+var _arriving := false
+var _pause := 0.0
 ## Was vom Blick auf den Lenker noch fehlt.
 var _nod := 0.0
 var _before_plan := 0.0
@@ -68,6 +73,25 @@ func aerial() -> float:
 
 func is_first_person() -> bool:
 	return distance < 0.55
+
+
+## Vom Luftbild in einem Zug bis zur Figur. Wer steuert, ist sofort unten.
+func arrive() -> void:
+	var goal := zoom_target
+	_enter_plan(AERIAL)
+	zoom_target = goal
+	zoom = AERIAL
+	_zoom_speed = 0.0
+	_arriving = true
+	_pause = ARRIVAL_PAUSE
+
+
+func is_arriving() -> bool:
+	return _arriving
+
+
+func hurry() -> void:
+	_arriving = false
 
 
 func toggle_plan() -> void:
@@ -201,7 +225,11 @@ func _above_bar(down: float, away: float) -> Vector3:
 
 ## Gedämpfte Feder: fährt sanft an und kommt sanft an, egal wie weit der Weg ist.
 func _ease_zoom(delta: float) -> void:
-	var omega := 2.0 / (FLIGHT_TIME if is_plan() or zoom > THIRD_FAR else SMOOTH_TIME)
+	_arriving = _arriving and not is_plan() and zoom > THIRD_FAR
+	if _arriving and _pause > 0.0:
+		_pause -= delta
+		return
+	var omega := 2.0 / (ARRIVAL_TIME if _arriving else FLIGHT_TIME if is_plan() or zoom > THIRD_FAR else SMOOTH_TIME)
 	var offset := zoom - zoom_target
 	var pull := (_zoom_speed + omega * offset) * delta
 	var decay := exp(-omega * delta)

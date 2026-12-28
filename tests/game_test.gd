@@ -4140,6 +4140,41 @@ func test_hud_move_asks_before_it_happens() -> void:
 	_check_fits(hud._status)
 
 
+func test_camera_glides_down_at_the_new_site() -> void:
+	_game = load("res://scenes/main.tscn").instantiate()
+	_game._saved = {"progress": {"site": 1, "stars": 1}}
+	add_child(_game)
+	_player = _game.player
+	var rig := _player.rig
+	await _frames(20)
+	check(rig.zoom == CameraRig.AERIAL and not rig.is_plan() and rig.global_position.y > 60.0, "Kein Luftbild bei der Ankunft: %s" % rig.global_position)
+	var hud: Hud = _game.get_node("Hud")
+	check(not hud._help.visible and not hud._waypoint.visible, "Tastenhilfe oder Wegweiser im Luftbild")
+	var last := rig.zoom
+	var frames := 0
+	while rig.zoom > 0.0 and frames < 900:
+		await _frames(1)
+		frames += 1
+		check(rig.zoom <= last, "Kamera steigt wieder")
+		last = rig.zoom
+	check(frames > 150 and frames < 420, "Flug dauert %d Bilder" % frames)
+	check(rig.is_first_person() and rig.global_position.distance_to(_player.global_position) < 2.5, "Kamera nicht bei der Figur")
+	# Wer losläuft, will nicht zusehen.
+	rig.arrive()
+	_send_keys([KEY_W], true)
+	await physics_frames(4)
+	await _frames(2)
+	check(not rig.is_arriving(), "Steuern kürzt den Flug nicht ab")
+	await _frames(110)
+	_send_keys([KEY_W], false)
+	check(rig.zoom < CameraRig.THIRD_FAR, "Kamera noch oben: %.2f" % rig.zoom)
+	# Beim gewöhnlichen Start bleibt die Kamera, wo sie ist.
+	_game.queue_free()
+	await _frames(3)
+	await _start()
+	check(_player.rig.zoom < CameraRig.THIRD_FAR, "Flug auch ohne Umzug")
+
+
 func test_hud_greets_at_the_new_site() -> void:
 	_game = load("res://scenes/main.tscn").instantiate()
 	_game._saved = {"progress": {"site": 1, "stars": 3}}

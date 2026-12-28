@@ -276,8 +276,10 @@ func _dress_tabs() -> void:
 
 
 func _move_on() -> void:
-	if _game.move_on():
+	if _game.progress.can_move():
+		# Erst schließen: Nach dem Umzug hängt der Laden nicht mehr im Baum.
 		close()
+		_game.move_on()
 	else:
 		_ask_move(false)
 

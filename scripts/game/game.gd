@@ -233,6 +233,12 @@ func _greet() -> void:
 	curtained = false
 	if arrived:
 		moved_in.emit()
+		player.rig.arrive()
+		while player.rig.is_arriving():
+			await get_tree().process_frame
+			# Mitten im Flug kann das Spiel schon neu laden.
+			if not is_inside_tree():
+				return
 		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70)
 
 

@@ -211,10 +211,12 @@ func _process(delta: float) -> void:
 	_gauge.show_vehicle(shown)
 	_fork_view.warm = _game.warm_up
 	_fork_view.tick(delta, null if menu else shown, player.rig.zoom < lerpf(CameraRig.THIRD_NEAR, CameraRig.THIRD, 0.6))
-	_help.visible = not planning
+	# Der Flug zur Ankunft gehört dem neuen Standort.
+	var arriving := player.rig.is_arriving()
+	_help.visible = not planning and not arriving
 	if not menu:
 		_learn(delta)
-	_waypoint.tick(delta, player, _game.guide_on and not planning and not menu, [_status, _orders, _help, _gauge, _fork_view])
+	_waypoint.tick(delta, player, _game.guide_on and not planning and not menu and not arriving, [_status, _orders, _help, _gauge, _fork_view])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")
 		_plan.known = _knows_keys() if planning else false
