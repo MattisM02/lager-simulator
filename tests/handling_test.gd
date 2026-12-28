@@ -18,7 +18,9 @@ func test_handling_puts_a_crate_down_and_picks_it_up_again() -> void:
 		await _seconds(1.5)
 		var crate: LooseCrate = _lying()[0]
 		check(crate.global_position.distance_to(FREE) < 1.7 and crate.global_position.y < 0.2, "liegt bei %s" % crate.global_position)
-		check(_player.find_target() == crate and _player.mark.visible, "ohne hinzusehen nicht gemeint")
+		_look_at(crate.global_position)
+		await physics_frames(2)
+		check(_player.find_target() == crate and _player.mark.visible, "angesehen und nicht markiert")
 		check(_player.prompt() == "E  Äpfel nehmen", _player.prompt())
 		await _press(pad, KEY_E, JOY_BUTTON_X)
 		check(_player.carried.size() == 1 and _player.carried[0] == &"aepfel" and _lying().is_empty(), "nicht aufgehoben (Gamepad %s)" % pad)
@@ -35,13 +37,14 @@ func test_handling_holding_puts_everything_down() -> void:
 	check(_player.carried.is_empty() and _lying().size() == 4, "%d Kisten am Boden" % _lying().size())
 
 
-func test_handling_aims_generously_and_the_nearest_wins() -> void:
+func test_handling_aims_generously_at_what_you_look_at() -> void:
 	await _start()
 	await _stand(FREE)
 	var near := await _lay(FREE + Vector3(0.5, 0, -1.5))
 	var far := await _lay(FREE + Vector3(-0.2, 0, -2.6), &"zitronen")
-	# Geradeaus geschaut, am Boden vorbei.
-	check(_player.find_target() == near, "die nächste Kiste ist nicht gemeint")
+	check(_player.find_target() == null, "nimmt, was man gar nicht ansieht")
+	_look_at(near.global_position + Vector3(0.2, 0, 0))
+	check(_player.find_target() == near, "ungefähr angesehen und nicht gemeint")
 	_look_at(far.global_position + Vector3(0.25, 0, 0))
 	check(_player.find_target() == far, "angesehen und trotzdem nicht gemeint")
 	Settings.change(&"zielhilfe", 0)
@@ -52,31 +55,53 @@ func test_handling_aims_generously_and_the_nearest_wins() -> void:
 	check(_player.find_target() == null, "ohne Zielhilfe nimmt man, was hinter einem liegt")
 
 
-func test_handling_holding_collects_while_walking() -> void:
+## Ein Druck, ein Teil, und zwar das angesehene. Gehalten passiert nichts weiter.
+func test_handling_one_press_takes_one_thing() -> void:
 	await _start()
 	_player.max_carried = 5
-	for pad: bool in [false, true]:
-		_player.carry([])
-		await _stand(FREE)
-		for i in 5:
-			await _lay(FREE + Vector3(-0.8 + i % 3 * 0.8, 0, -1.2 - i * 1.0))
-		if pad:
-			_pad(JOY_BUTTON_X, true)
+	for taps: int in [0, 1]:
+		Settings.change(&"tasten", taps)
+		for pad: bool in [false, true]:
+			for thing in _lying():
+				thing.free()
+			_player.carry([])
+			await _stand(FREE)
+			for i in 6:
+				await _lay(FREE + Vector3(-0.8 + i % 3 * 0.8, 0, -1.2 - i / 3 * 0.7))
+			var meant: Node3D = _lying()[1]
+			_look_at(meant.global_position)
+			_pad(JOY_BUTTON_X, true) if pad else _send(KEY_E, true)
 			await _hold([KEY_W], 110)
-			_pad(JOY_BUTTON_X, false)
-		else:
-			await _hold([KEY_E, KEY_W], 110)
-		check(_player.carried.size() == 5 and _lying().is_empty(), "nur %d von 5 (Gamepad %s)" % [_player.carried.size(), pad])
+			_pad(JOY_BUTTON_X, false) if pad else _send(KEY_E, false)
+			check(_player.carried.size() == 1 and _lying().size() == 5, "%d nach einem langen Druck (Gamepad %s, Antippen %d)" % [_player.carried.size(), pad, taps])
+			check(not is_instance_valid(meant), "nicht das angesehene Teil")
 
 
-func test_handling_full_hands_leave_the_rest() -> void:
+## Ohne Wartezeit: So schnell man drückt, so schnell greift er.
+func test_handling_every_press_counts() -> void:
 	await _start()
 	await _stand(FREE)
-	for i in Player.MAX_CARRIED + 1:
+	_player.max_carried = 5
+	for i in 6:
 		await _lay(FREE + Vector3(-0.6 + i % 3 * 0.6, 0, -1.0 - i / 3 * 0.8))
-	await _hold([KEY_E], 110)
-	check(_player.carried.size() == Player.MAX_CARRIED and _lying().size() == 1, "%d in der Hand, %d am Boden" % [_player.carried.size(), _lying().size()])
+	for i in 5:
+		_look_at(_lying()[0].global_position)
+		await _tap(KEY_E)
+		check(_player.carried.size() == i + 1, "Druck %d geht verloren" % (i + 1))
+	_look_at(_lying()[0].global_position)
 	check(_player.find_target() == null and not _player.prompt().begins_with("E"), "bietet an, was nicht geht")
+
+
+func test_handling_hits_small_scraps_reliably() -> void:
+	await _start()
+	await _stand(FREE)
+	var scraps: Array[Node3D] = []
+	for i in 9:
+		scraps.append(_scrap(FREE + Vector3(-0.5 + i % 3 * 0.5, 0, -1.0 - i / 3 * 0.5), 1))
+	for scrap in scraps:
+		# Etwas daneben geschaut gilt noch, aber nie das Teil daneben.
+		_look_at(scrap.grip_point() + Vector3(0.1, 0, 0.08))
+		check(_player.find_target() == scrap, "bei %s ein anderes gemeint" % scrap.global_position)
 
 
 func test_handling_aimed_goods_beat_crates_on_the_floor() -> void:
@@ -97,6 +122,7 @@ func test_handling_reaches_crates_on_top_of_goods() -> void:
 	var crate := await _lay(FREE + Vector3(0.7, 1.15, -1.3))
 	await _seconds(1.0)
 	check(crate.global_position.y > 1.0, "liegt nicht oben: %s" % crate.global_position)
+	_look_at(crate.global_position)
 	check(_player.find_target() == crate, "oben auf der Ware nicht zu greifen")
 
 
@@ -136,7 +162,14 @@ func test_handling_loads_from_the_floor_onto_the_own_pallet() -> void:
 	await _seconds(0.3)
 	check(_player.prompt().begins_with("E  Äpfel aufladen"), _player.prompt())
 	await _hold([KEY_E], 60)
+	check(pallet.crates.size() == 1, "gehalten lädt %d auf" % pallet.crates.size())
+	_look_at(_lying()[0].global_position)
+	await physics_frames(2)
+	await _tap(KEY_E)
+	# Einmal zu viel gedrückt: Dafür fliegt man nicht vom Fahrzeug.
+	await _tap(KEY_E)
 	check(pallet.crates.size() == 2 and _player.vehicle == jack, "%d Kisten auf der Palette, sitzt noch: %s" % [pallet.crates.size(), _player.vehicle == jack])
+	await _seconds(Assist.STAY_SEATED)
 	await _tap(KEY_E)
 	check(_player.vehicle == null, "E steigt nicht mehr ab")
 
@@ -168,6 +201,7 @@ func test_handling_drops_in_front_of_a_wall_stay_inside() -> void:
 	await _tap(KEY_F)
 	await _seconds(1.2)
 	check(_lying()[0].global_position.x > Hall.WEST, "Kiste steckt in der Wand: %s" % _lying()[0].global_position)
+	_look_at(_lying()[0].global_position)
 	await _tap(KEY_E)
 	check(_player.carried.size() == 1, "vor der Wand nicht mehr aufzuheben: %s, Spieler %s, Ziel %s" % [_lying().map(func(it: Node3D) -> Vector3: return it.global_position), _player.global_position, _player.find_target()])
 
@@ -304,13 +338,14 @@ func test_handling_keys_can_be_tapped_instead_of_held() -> void:
 	await physics_frames(5)
 	await _hold([KEY_W], 5)
 	check(not _player.sprinting, "rennt nach dem Stehenbleiben von selbst weiter")
-	_player.max_carried = 4
+	_player.max_carried = 8
 	await _stand(FREE)
-	for i in 3:
-		await _lay(FREE + Vector3(-0.6 + i * 0.6, 0, -1.2))
+	var pallet := _pallet(FREE + Vector3(0, 0, -1.6), &"zitronen", 8)
+	await physics_frames(3)
+	_look_at(pallet.top_place().origin)
 	await _tap(KEY_E)
 	await _seconds(1.6)
-	check(_player.carried.size() == 3 and not _player._latched, "%d von 3 nach einem Antippen" % _player.carried.size())
+	check(_player.carried.size() == 8 and not _player._latched, "%d von 8 nach einem Antippen" % _player.carried.size())
 
 
 func test_handling_calm_picture_keeps_the_view() -> void:
@@ -324,7 +359,7 @@ func test_handling_calm_picture_keeps_the_view() -> void:
 	check(bike.speed > 3.0 and is_equal_approx(_player.rig.camera.fov, float(Settings.value(&"sichtfeld"))), "Sichtfeld %.1f" % _player.rig.camera.fov)
 
 
-func test_handling_sorts_a_mess_with_one_long_press() -> void:
+func test_handling_sorts_a_mess_piece_by_piece() -> void:
 	await _start()
 	_order({&"aepfel": 4})
 	_put(_vehicle("BT"), FREE + Vector3(7, 0, 0), 0.0)
@@ -332,29 +367,28 @@ func test_handling_sorts_a_mess_with_one_long_press() -> void:
 	for pad: bool in [false, true]:
 		_player.carry([])
 		await _stand(FREE)
-		var bin := _bin(FREE + Vector3(0, 0, -6.2))
+		var bin := _bin(FREE + Vector3(0, 0, -3.0))
 		for i in 9:
-			var at := FREE + Vector3(-0.7 + i % 3 * 0.7, 0, -1.2 - i / 3 * 1.0)
+			var at := FREE + Vector3(-0.7 + i % 3 * 0.7, 0, -0.9 - i / 3 * 0.6)
 			if i % 2 == 0:
-				_scrap(at, 2)
-			elif i < 8:
+				_scrap(at, 1)
+			else:
 				await _lay(at)
 		await get_tree().process_frame
 		await get_tree().process_frame
 		var signs := _player.tidy._signs.filter(func(it: GlyphSprite) -> bool: return it.visible)
 		var broken := signs.filter(func(it: GlyphSprite) -> bool: return it.id == &"tonne" and it.modulate == Tidy.BROKEN)
 		check(signs.size() == 9 and broken.size() == 5, "%d Zeichen, %d davon für Kaputtes" % [signs.size(), broken.size()])
-		if pad:
-			_pad(JOY_BUTTON_X, true)
-			await _seconds(0.5)
-			await _hold([KEY_W], 130)
-			_pad(JOY_BUTTON_X, false)
-		else:
-			_send(KEY_E, true)
-			await _seconds(0.5)
-			await _hold([KEY_E, KEY_W], 130)
+		var presses := 0
+		while not _lying().is_empty() and presses < 20:
+			_look_at(_lying()[0].grip_point())
+			await _press(pad, KEY_E, JOY_BUTTON_X)
+			await physics_frames(2)
+			presses += 1
+		check(presses == 9, "%d Griffe für 9 Teile (Gamepad %s)" % [presses, pad])
 		check(_player.carried.size() == 4 and not &"gurken" in _player.carried, "in der Hand: %s (Gamepad %s)" % [_player.carried, pad])
-		check(_lying().is_empty(), "%d liegen noch (Gamepad %s)" % [_lying().size(), pad])
+		_look_at(bin.global_position)
+		await _press(pad, KEY_E, JOY_BUTTON_X)
 		check(_player.tidy.scraps.is_empty(), "noch %d Bruch im Sack (Gamepad %s)" % [_player.tidy.scraps.size(), pad])
 		bin.free()
 
@@ -363,9 +397,13 @@ func test_handling_broken_things_need_a_bin() -> void:
 	await _start()
 	await _stand(FREE)
 	_scrap(FREE + Vector3(0, 0, -1.2), Assist.SACK + 3)
+	_look_at(_lying()[0].grip_point())
 	await physics_frames(2)
 	check(_player.prompt() == "E  Bruch einsammeln", _player.prompt())
-	await _hold([KEY_E], 200)
+	await _hold([KEY_E], 60)
+	check(_player.tidy.scraps.size() == 1, "gehalten: %d im Sack" % _player.tidy.scraps.size())
+	for i in Assist.SACK + 1:
+		await _tap(KEY_E)
 	check(_player.tidy.scraps.size() == Assist.SACK and _player.tidy._sack.visible, "%d im Sack" % _player.tidy.scraps.size())
 	check(_player.find_target() == null and _player.prompt() == "", "voller Sack, trotzdem: %s" % _player.prompt())
 	var saved := _game.to_save()

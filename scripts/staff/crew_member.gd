@@ -330,7 +330,6 @@ func show_tag(amount: float) -> void:
 		# Wie weit die Arbeit ist, zeigt der Balken der Karte.
 		tag.text = tr("%s anspornen") % title() if boost <= 0.0 and pointed and can_be_cheered() \
 				else (nickname if order else tr("%s: Pause") % nickname) + ("  ×2" if boost > 0.0 else "")
-	_show_badge(amount)
 	_spur.visible = boost > 0.0 and amount < 0.5
 	_show_badge(amount)
 	_spur.text = "×2  %d s" % ceili(boost)

@@ -4,8 +4,7 @@ extends Node3D
 ## über dem, was herumliegt, sagen auf einen Blick, was heil und gebraucht und was kaputt ist, und nichts bleibt
 ## unerreichbar hinter Regalen liegen.
 ##
-## Gilt für alles in der Gruppe „lying“ (siehe LooseCrate). Freiwillig sind dort broken (kaputt) und count (mehrere auf
-## einem Haufen). Behälter sind Node3D in der Gruppe „bins“.
+## Gilt für alles in der Gruppe „lying“ (siehe LooseCrate). Freiwillig ist dort broken (kaputt). Behälter sind Node3D in der Gruppe „bins“.
 
 signal emptied(count: int)
 
@@ -46,17 +45,32 @@ static func is_broken(thing: Object) -> bool:
 	return thing != null and thing.get(&"broken") == true
 
 
-static func many(thing: Object) -> int:
-	var count: Variant = thing.get(&"count")
-	return count if count is int else 1
-
-
 func is_full() -> bool:
 	return scraps.size() >= Assist.SACK
 
 
-func collect(good: StringName) -> void:
-	fill(scraps + [good])
+## Nimmt ein Teil vom Boden: Es fliegt sichtbar in den Sack, gezählt ist es sofort.
+func toss_in(thing: Node3D) -> void:
+	var from: Transform3D = thing.frame()
+	var shape: MeshInstance3D = thing.find_children("*", "MeshInstance3D", true, false).pop_front()
+	var copy: MeshInstance3D = null
+	if shape:
+		copy = MeshInstance3D.new()
+		copy.mesh = shape.mesh
+		copy.material_override = shape.material_override
+		copy.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		from = shape.global_transform
+	fill(scraps + [thing.take()])
+	if copy == null:
+		return
+	copy.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	_player.get_parent().add_child(copy)
+	copy.global_transform = from
+	var tween := copy.create_tween()
+	tween.tween_method(func(way: float) -> void:
+		copy.global_position = from.origin.lerp(_sack.global_position, way) + Vector3.UP * sin(way * PI) * 0.25
+		copy.global_basis = from.basis.scaled(Vector3.ONE * lerpf(1.0, 0.25, way)), 0.0, 1.0, Assist.TOSS)
+	tween.tween_callback(copy.queue_free)
 
 
 ## Der Behälter, in den man von hier aus trifft, wenn man etwas zum Wegwerfen hat.

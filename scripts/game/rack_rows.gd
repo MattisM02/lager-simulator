@@ -44,8 +44,8 @@ func count() -> void:
 	if _counted and groups.size() != before:
 		_game.progress.changed.emit()
 		_game.row_done.emit(groups.size() > before)
-		_game.message.emit(tr("Reihe voll: jetzt +%s Erlös durch volle Reihen." if groups.size() > before
-				else "Reihe unterbrochen: noch +%s Erlös durch volle Reihen.") % percent(groups.size()))
+		_game.message.emit((tr("Reihe voll: jetzt +%s Erlös durch volle Reihen.") if groups.size() > before
+				else tr("Reihe unterbrochen: noch +%s Erlös durch volle Reihen.")) % percent(groups.size()))
 	_counted = true
 
 

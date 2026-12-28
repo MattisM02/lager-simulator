@@ -11,10 +11,10 @@ const ITEMS := {
 	&"langer_bt": {"name": "Großer BT", "price": Balance.LONG_JACK.price, "size": Vector3(0.9, 1.6, 5.1), "middle": 1.4},
 	&"stapler": {"name": "Gabelstapler", "price": Balance.FORKLIFT.price, "size": Vector3(1.2, 2.0, 3.2)},
 }
-## Wie die Lagerplätze in den Hinweisen heißen: einer, viele, mit Artikel, und was im Weg steht.
+## Wie die Lagerplätze in den Hinweisen heißen: einer, mit Artikel, und was im Weg steht.
 const STORES := {
-	&"boden": {"one": "Bodenreihe", "many": "Bodenreihen", "the": "die Bodenreihe", "there": "Hier ist eine Bodenreihe"},
-	&"regal": {"one": "Regal", "many": "Regale", "the": "das Regal", "there": "Hier steht ein Regal"},
+	&"boden": {"one": "Bodenreihe", "the": "die Bodenreihe", "there": "Hier ist eine Bodenreihe"},
+	&"regal": {"one": "Regal", "the": "das Regal", "there": "Hier steht ein Regal"},
 }
 const GOOD := Color(0.2, 0.9, 0.4)
 const BAD := Color(0.95, 0.16, 0.1)
@@ -336,7 +336,7 @@ func _pull_row(to: Vector3, delta: float) -> void:
 		return
 	_ghost.visible = false
 	_note.visible = true
-	_note.text = "%d %s  ·  %s" % [_row.size(), tr(STORES[tool].one if _row.size() == 1 else STORES[tool].many), Ui.euro(_row.size() * ITEMS[tool].price)]
+	_note.text = "%s  ·  %s" % [_count(tool, _row.size()), Ui.euro(_row.size() * ITEMS[tool].price)]
 	if trouble:
 		_note.text += "\n" + tr(trouble)
 	_note.modulate = Color(1.0, 0.86, 0.82) if trouble else Color(0.45, 0.95, 0.55)
@@ -708,7 +708,7 @@ func _undo_row(row: int) -> bool:
 	if blocked:
 		# Warum der Rest bleibt, steht schon da.
 		return true
-	_game.message.emit(tr("%s zurückgenommen: +%s") % [tr(STORES[kind].one) if count == 1 else "%d %s" % [count, tr(STORES[kind].many)], Ui.euro(count * price)])
+	_game.message.emit(tr("%s zurückgenommen: +%s") % [tr(STORES[kind].one) if count == 1 else _count(kind, count), Ui.euro(count * price)])
 	return true
 
 
@@ -812,3 +812,7 @@ func demolish(at: Vector3) -> bool:
 func _fit_note() -> void:
 	_note_card.set_shader_parameter("size", Crew.tag_size(_note) + Vector2(0.8, 0.4))
 	_note_card.set_shader_parameter("tint", _note.modulate)
+
+
+static func _count(kind: StringName, count: int) -> String:
+	return (Words.many("%d Regal", "%d Regale", count) if kind == &"regal" else Words.many("%d Bodenreihe", "%d Bodenreihen", count)) % count

@@ -56,15 +56,11 @@ func _collect(aid: int) -> void:
 		var goal: Node3D = left[0]
 		var way := goal.global_position - (_player.global_position + Vector3.UP * Player.EYE_HEIGHT)
 		var yaw := atan2(-way.x, -way.z)
-		# Mit Hilfe schaut man geradeaus, ohne muss man jede Kiste ansehen.
-		var pitch := 0.0 if aid else atan2(way.y, Vector2(way.x, way.z).length())
+		var pitch := atan2(way.y, Vector2(way.x, way.z).length())
 		_player.rig.yaw = rotate_toward(_player.rig.yaw, yaw, TURN / 60)
 		_player.rig.pitch = move_toward(_player.rig.pitch, pitch, TURN / 60)
 		_key(KEY_W, absf(angle_difference(_player.rig.yaw, yaw)) < 0.5 and _far(goal) > 0.7)
-		if aid:
-			_key(KEY_E, true)
-		else:
-			_key(KEY_E, _player.find_target() == goal and frames % 12 < 3)
+		_key(KEY_E, _player.find_target() == goal and frames % 12 < 3)
 		await _wait(1)
 	_release()
 	print("Fünf Kisten aufheben, Hilfe %s: %.1f s, E %d-mal gedrückt, %d aufgehoben" % [_state(aid), frames / 60.0, _presses, _player.carried.size()])
@@ -91,11 +87,16 @@ class Scrap extends Node3D:
 		return good
 
 
-## Eine umgekippte Palette: Heiles und Kaputtes durcheinander, sechs verschiedene Haufen.
+## Eine umgekippte Palette: Heiles und Kaputtes durcheinander, sechs verschiedene Haufen. Ist der Sack voll, geht es erst
+## zum Behälter vier Meter weiter; fertig ist, wer auch den Rest weggeworfen hat.
 func _tidy_up(aid: int) -> void:
 	Settings.change(&"zielhilfe", aid)
 	var times: Array[float] = []
 	var taps := 0
+	var bin := Node3D.new()
+	bin.add_to_group("bins")
+	_game.add_child(bin)
+	bin.global_position = FREE + Vector3(0, 0, -8.2)
 	for number in 6:
 		var rng := RandomNumberGenerator.new()
 		rng.seed = number + 1
@@ -119,19 +120,22 @@ func _tidy_up(aid: int) -> void:
 		var frames := 0
 		while frames < 5400:
 			var left := get_nodes_in_group("lying")
-			if left.is_empty():
+			var full := _player.tidy.is_full() or left.is_empty()
+			if left.is_empty() and _player.tidy.scraps.is_empty():
 				break
 			frames += 1
+			# Mit vollem Sack nimmt man unterwegs noch Heiles, dann geht es zum Behälter.
+			left = left.filter(func(thing: Node3D) -> bool: return not (full and Tidy.is_broken(thing)))
 			left.sort_custom(func(a: Node3D, b: Node3D) -> bool: return _far(a) < _far(b))
-			var goal: Node3D = left[0]
-			var way: Vector3 = goal.grip_point() - (_player.global_position + Vector3.UP * Player.EYE_HEIGHT)
+			var goal: Node3D = bin if left.is_empty() else left[0]
+			var way: Vector3 = (goal.global_position if goal == bin else goal.grip_point()) - (_player.global_position + Vector3.UP * Player.EYE_HEIGHT)
 			var yaw := atan2(-way.x, -way.z)
-			var pitch := 0.0 if aid else atan2(way.y, Vector2(way.x, way.z).length())
+			var pitch := atan2(way.y, Vector2(way.x, way.z).length())
 			_player.rig.yaw = rotate_toward(_player.rig.yaw, yaw, TURN / 60)
 			_player.rig.pitch = move_toward(_player.rig.pitch, pitch, TURN / 60)
+			var meant := _player.tidy.bin_in_reach() == bin and _player.find_target() == null if goal == bin else _player.find_target() == goal
 			_key(KEY_W, absf(angle_difference(_player.rig.yaw, yaw)) < 0.5 and _far(goal) > 0.7)
-			# Mit Hilfe bleibt E unten; fasst sie gerade nichts, drückt man neu.
-			_key(KEY_E, frames % 90 != 0 if aid else _player.find_target() == goal and frames % 12 < 3)
+			_key(KEY_E, meant and frames % 12 < 3)
 			await _wait(1)
 		_release()
 		times.append(frames / 60.0)
@@ -140,6 +144,7 @@ func _tidy_up(aid: int) -> void:
 			thing.free()
 	_player.carry([])
 	_player.tidy.fill([])
+	bin.free()
 	print("Haufen aus 5 heilen und 8 kaputten Teilen, Hilfe %s: im Schnitt %.1f s (%.1f bis %.1f), E %.0f-mal gedrückt" % [
 		_state(aid), times.reduce(func(sum: float, one: float) -> float: return sum + one) / times.size(), times.min(), times.max(), taps / 6.0])
 
