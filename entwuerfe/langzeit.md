@@ -1,6 +1,6 @@
 # Langzeit: warum man nach 15 und nach 150 Stunden noch spielt
 
-Stand Runde 2. **Gerechnet** heißt: `tools/curve.gd` mit den echten Preisen und Löhnen und angenommenen Spielertypen. **Bot** heißt: im echten Spiel gefahren. Ob es Spaß macht, weiß erst ein Mensch.
+Stand Runde 3. **Gerechnet** heißt: `tools/curve.gd` mit den echten Preisen und Löhnen und angenommenen Spielertypen. **Bot** heißt: im echten Spiel gefahren. Ob es Spaß macht, weiß erst ein Mensch.
 
 ## Wo das Spiel stand (gerechnet)
 | | ruhig | normal | geübt |
@@ -24,7 +24,7 @@ Gelesen wurden Suchauszüge, nicht die ganzen Texte. Belastbare Zahlen zur Spiel
 | Stunden | Was zieht | Womit |
 |---|---|---|
 | 0–2 | Entdecken | Fahrzeuge, Ausbauten, zweiter Standort, erste Besonderheiten *(da)* |
-| 2–15 | Dazulernen | Besonderheiten in Stufen, 16 besondere Tage, fünf Standorte *(da)* |
+| 2–15 | Dazulernen | Besonderheiten in Stufen, 27 besondere Tage (vier davon „Zu Gast“ mit der Regel eines anderen Standorts), Kür über Stufe 3, fünf Standorte *(da)* |
 | 15–50 | Beherrschen | **Sonderschichten**: Läufe mit Zufall und Gegenständen *(Vorschlag)* |
 | 50+ | Sich messen | Erschwernisse je Lauf, Wochenschicht mit festem Startwert, Meisterbrief je Run-Art *(Vorschlag)* |
 
@@ -57,6 +57,8 @@ Kein Warten als Inhalt. Keine Käufe mit echtem Geld. Keine Strafe fürs Aufhör
 3. Mehr Besonderheiten: kurze Wege, punktgenau absetzen, bruchfrei.
 
 ## Anhang: die Sonderschicht im Einzelnen (Papier, noch nicht gebaut)
+*Vom Nutzer am 28.12. erst einmal zurückgestellt: nicht bauen, bis ein neues Ja kommt.*
+
 **Ein Lauf.** Am Schreibtisch „Sonderschicht“ wählen, das eigene Lager wird gesichert und steht still. Start im fremden Lager mit BT, Stapler und Schuhen auf Grundstufe. Runde: Tafel mit drei Aufträgen, vier Minuten Uhr, Ziel in Paletten (2, 2, 3, 3, zuletzt eine Meisterpalette mit allem zugleich). Ziel erreicht: überzählige Zeit wird zu Punkten, dann ein Gegenstand aus dreien und einer von zwei Wegen (leichter: Punkte ×1; schwerer: eine Besonderheit auf jedem Auftrag, Punkte ×1,5 und ein seltener Gegenstand). Ziel verfehlt: der Lauf endet mit den Punkten bis dahin, ohne Verlust. Nach Runde 5: Wertung oder „weiter, solange es geht“. Dauer 20 bis 25 Minuten, Abbruch jederzeit, Zwischenstand nach jeder Runde gesichert.
 
 | Gegenstand | Ändert das Vorgehen so |

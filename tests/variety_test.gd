@@ -621,3 +621,27 @@ func test_a_guest_day_borrows_the_rules() -> void:
 		for number in range(100, 160):
 			check(id not in loaded.offers(number), "Bei sich selbst zu Gast: %s" % id)
 		Site.current = 0
+
+
+## Der Bot blieb hier stehen: Zu viel auf der Palette, aber beide Hände voll.
+func test_guide_never_asks_full_hands_to_take_back() -> void:
+	await _start()
+	var jack: PalletJack = get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0]
+	jack.grab(Pallet.create())
+	_order(50, {&"aepfel": 24, &"gurken": 4})
+	for i in 6:
+		jack.load_pallet.crates.append(&"gurken")
+	check(Guide.next_step(_game).get("wrong", false), "Zu viel Ware bleibt unbemerkt")
+	_game.player.carry([&"aepfel", &"aepfel", &"aepfel", &"aepfel"])
+	check(Guide.next_step(_game).sign == &"abstellen", "Mit vollen Händen: %s" % [Guide.next_step(_game)])
+	# Dasselbe, wenn vom Rest nichts mehr da ist: erst abstellen, dann bestellen.
+	jack.load_pallet.crates.clear()
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet != jack.load_pallet and &"gurken" in pallet.crates:
+			pallet.crates.assign(pallet.crates.filter(func(good: StringName) -> bool: return good != &"gurken"))
+	_game.orders[0].lines = {&"aepfel": 1, &"gurken": 27}
+	_game.player.carry([&"aepfel"])
+	check(Guide.next_step(_game).sign == &"abstellen", "Ausverkauft mit einer Kiste in der Hand: %s" % [Guide.next_step(_game)])
+	_game.player.carry([])
+	jack.load_pallet.crates.append(&"aepfel")
+	check(Guide.next_step(_game).get("key", "") == "Tab", "Niemand sagt, dass Ware fehlt")

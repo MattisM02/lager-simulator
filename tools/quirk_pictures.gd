@@ -37,6 +37,9 @@ func _run() -> void:
 	await _show("f_doppelfuhre", pair, &"zwilling", [])
 	pair[1].quirk(&"paar").left = 60.0
 	await _show("g_doppelfuhre_laeuft", [pair[1], pair[0]], &"grosskunde", [])
+	second.quirks = [Quirk.new(&"fenster", 4), Quirk.new(&"ruhig", 4)]
+	second.quirks[0].left = second.quirks[0].step()
+	await _show("g_kuer", [second, first], &"gast_hafen", [&"nektarinen"], 2.1)
 	_game.player.rig.toggle_plan()
 	await _wait(2.5)
 	await _show("h_planung", [first, second, pair[0], pair[1]], &"chefsache", [])

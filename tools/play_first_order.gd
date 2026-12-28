@@ -121,6 +121,8 @@ func _run() -> void:
 		while _frame < begun + LIMIT and _game.progress.stat(&"shipped") < number:
 			_frame += 1
 			_watch_times()
+			if _frame % 60 == 0:
+				_order_goods()
 			_play()
 			await _note()
 			await physics_frame
@@ -142,17 +144,19 @@ func _run() -> void:
 
 ## Woran die Figur anstößt, damit man sieht, ob das Spiel sie einsperrt oder nur der Bot nicht weiterweiß.
 func _tell_around() -> void:
-	if _player.vehicle:
-		return
 	print("  Blick %.2f, Versuche %s" % [_player.rig.yaw, [_stuck, _aside, _tight, _idle, _held]])
+	print("  Bedenkzeit %d, Taste %s, Hinweis %s %s" % [_think, _hud._waypoint._key.text if _hud._waypoint._key.visible else "-", _hud._prompt_text.text if _hud._prompt.visible else "-", _strong()])
+	var mover: PhysicsBody3D = _player.vehicle if _player.vehicle else _player
 	# Knapp über dem Boden, sonst stößt jede Richtung an ihn.
-	var from := _player.global_transform.translated(Vector3.UP * 0.05)
+	var from := mover.global_transform.translated(Vector3.UP * 0.05)
 	for i in 8:
 		var way := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8)
 		var hit := KinematicCollision3D.new()
-		var blocked := _player.test_move(from, way, hit)
-		var body := hit.get_collider() as Node3D if blocked else null
-		print("  Richtung %s: %s" % [way.snappedf(0.1), "frei" if not blocked else "nach %.2f m %s %s" % [hit.get_travel().length(), body.name if body else &"?", body.global_position if body else Vector3.INF]])
+		if mover.test_move(from, way, hit):
+			var body := hit.get_collider() as Node3D
+			print("  Richtung %s: nach %.2f m %s" % [way.snappedf(0.1), hit.get_travel().length(), "%s (%s) %s" % [body.name, body.get_class(), body.global_position] if body else "?"])
+		else:
+			print("  Richtung %s: frei" % way.snappedf(0.1))
 
 
 ## Was gerade angezeigt wird, in einer Zeile; neue Zeilen kommen ins Protokoll und ins Bild.
@@ -210,6 +214,19 @@ func _park(number: int) -> void:
 					_parked.add_crate(good)
 
 
+## Wie der Einkäufer im Spiel, nur von Hand: was die offenen Aufträge brauchen und eine halbe Palette dazu.
+func _order_goods() -> void:
+	if _game.progress.count(&"einkaeufer"):
+		return
+	var there := _game.stock()
+	for good: StringName in Goods.CATALOG:
+		var wanted := Game.DELIVERY_CRATES / 2
+		for order in _game.orders:
+			wanted += order.lines.get(good, 0)
+		if there.get(good, 0) + _game.crates_coming(good) < wanted and _game.money >= _game.delivery_price(good) and _game._free_inbound_slot() >= 0:
+			_game.order_goods(good)
+
+
 func _strong() -> bool:
 	return _hud._prompt.visible and _hud._prompt_key.visible and _hud._prompt_key.strong
 
@@ -253,7 +270,8 @@ func _walk(step: Dictionary) -> void:
 	to.y = 0.0
 	# Greifen, sobald man davor steht, hinsieht und eine Taste leuchtet.
 	if to.length() < 2.7:
-		_look_to(step.at + Vector3.UP * 0.4)
+		# Zeigt das Bild etwas anderes als gesucht, hebt und senkt er den Blick: Die Kisten liegen über dem BT.
+		_look_to(step.at + Vector3.UP * (0.4 if _means(step) else 0.4 + 0.2 * (_frame / 30 % 6)))
 		if _strong() and _means(step) and _frame % 20 == 0:
 			_move(&"")
 			_tap(_hud._prompt_key.text, 3)
@@ -291,7 +309,7 @@ func _walk(step: Dictionary) -> void:
 ## Gilt der Hinweis unten dem Ding, zu dem der Wegweiser schickt? Wer daneben steht, sieht den der Nachbarpalette.
 func _means(step: Dictionary) -> bool:
 	var text := _hud._prompt_text.text
-	var wanted := "E  %s abstellen   ·   %s%s" if step.sign == &"abstellen" else "E  %s nehmen   ·   %s%s" if step.good != &"" else "E  %s fahren"
+	var wanted := "E  %s abstellen   ·   %s%s" if step.sign == &"abstellen" else "E  %s zurücknehmen   ·   %s%s" if step.get("wrong", false) else "E  %s nehmen   ·   %s%s" if step.good != &"" else "E  %s fahren"
 	# Derselbe Satz, den das Spiel schreibt, in der eingestellten Sprache; ohne Taste und ohne das, was dahinter steht.
 	var words := tr(wanted).trim_prefix("E  ").get_slice("   ·   ", 0)
 	if step.good != &"":
@@ -315,7 +333,8 @@ func _drive(step: Dictionary) -> void:
 		else:
 			_tap(_hud._waypoint._key.text, 3)
 		return
-	if _strong():
+	# Fertig gepackt und unterwegs zum Tor: An der Palettenausgabe nichts mehr auf- oder absetzen.
+	if _strong() and (step.sign != &"verladen" or step.get("ready", false)):
 		if absf(vehicle.speed) > 0.05 or step.sign == &"verladen" and _is_early():
 			_move(&"brake")
 		else:

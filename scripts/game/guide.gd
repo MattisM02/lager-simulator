@@ -97,7 +97,8 @@ static func next_step(game: Game) -> Dictionary:
 	var contents := pallet.contents()
 	for good: StringName in contents:
 		var extra: int = contents[good] - order.lines.get(good, 0)
-		if extra > 0:
+		# Mit vollen Händen kann man nichts herunternehmen: Dann kommt erst das Abstellen.
+		if extra > 0 and player.carried.is_empty():
 			var back := _step(Words.of("%d× %s zu viel") % [extra, Goods.title(good)], pallet.global_position, 1.0, good, &"", "−%d" % extra)
 			back["wrong"] = true
 			return _on_foot(back, player)
@@ -125,7 +126,7 @@ static func next_step(game: Game) -> Dictionary:
 	if lying and player.carried.size() < player.max_carried and (where == null or _far(player, lying) < _far(player, where)):
 		return _on_foot(_step("%s aufheben" % Goods.title(lying.good), lying.global_position, 0.6, lying.good), player)
 	# Hände voll oder nichts mehr zu holen: erst abstellen.
-	if not player.carried.is_empty() and (fetch == &"" or player.carried.size() >= player.max_carried or order.fixed_goods() and fetch not in player.carried):
+	if not player.carried.is_empty() and (fetch == &"" or where == null or player.carried.size() >= player.max_carried or order.fixed_goods() and fetch not in player.carried):
 		return _step(Words.of("Kisten auf den %s stellen") % Words.inside(carrier.title), pallet.global_position, 1.0, &"", &"abstellen")
 	if where:
 		return _on_foot(_step(Words.of("%d× %s holen") % [missing, Goods.title(fetch)], where.global_position, 1.0, fetch, &"", "%d×" % missing), player)
