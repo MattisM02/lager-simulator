@@ -1122,6 +1122,41 @@ func test_hall_roof_shows_its_name() -> void:
 		check(absf(at.z - Hall.ROOF_NAME_Z) > 3.5, "Solarmodul auf dem Namen bei %s" % at)
 
 
+func test_hall_floor_is_coated_where_goods_stand() -> void:
+	await _start()
+	var look := Hall._floor_look
+	var fields: Array = look.get_shader_parameter("outbound")
+	check(fields.size() == 3 and fields[2] == Vector4.ZERO, "Vor dem Express-Tor liegt Farbe, obwohl es fehlt: %s" % [fields])
+	check(is_equal_approx(fields[0].x, Hall.OUTBOUND_GATES[0]) and is_equal_approx(fields[1].x, Hall.OUTBOUND_GATES[1]), "Farbe neben den Toren: %s" % [fields])
+	_game.progress.owned[&"tor"] = 1
+	_game.progress.changed.emit()
+	for i in 600:
+		await _frames(1)
+		fields = look.get_shader_parameter("outbound")
+		if fields[2] != Vector4.ZERO:
+			break
+	check(is_equal_approx(fields[2].x, Hall.EXPRESS_GATE), "Das gekaufte Express-Tor bekommt keine Farbe")
+
+
+func test_hall_lamps_stop_glaring_without_the_roof() -> void:
+	await _start()
+	# Direkt nach dem Start ist das Dach zum Vorwärmen kurz halb durchsichtig.
+	await _frames(60)
+	var lamps := _game.hall._lamps
+	check(not lamps.is_empty() and is_equal_approx(lamps[0].light_specular, 1.0), "Zu Fuß spiegeln die Leuchten nicht")
+	_player.rig.toggle_plan()
+	await _frames(120)
+	check(lamps.all(func(lamp: Light3D) -> bool: return lamp.light_specular < 0.2), "Von oben blenden die Leuchten")
+	# Nach einem Ausbau in der Planung sind die neuen Leuchten genauso ruhig.
+	_game.hall.south += Hall.EXTENSION
+	await _game.hall.rebuild()
+	await _frames(5)
+	check(_game.hall._lamps.all(func(lamp: Light3D) -> bool: return lamp.light_specular < 0.2), "Neue Leuchten blenden von oben")
+	_player.rig.toggle_plan()
+	await _frames(120)
+	check(is_equal_approx(_game.hall._lamps[0].light_specular, 1.0), "Zurück im Lager fehlt der Glanz")
+
+
 func test_hall_office_fits_beside_the_gates() -> void:
 	await _start()
 	var hall := _game.hall
