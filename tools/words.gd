@@ -9,10 +9,10 @@ const CALLS := "(\\btr|\\btr_n|Words\\.of|Words\\.many)\\($"
 ## Nach diesen Anfängen steht kein Text für den Spieler: Namen von Knoten, Dateien, Gruppen, Schilder an der Wand.
 const SILENT := "(&|\\^|\\$|%|@\\w+\\(|\\b(instance|collider|get_node\\w*|has_node|find_child\\w*|load|set_shader_parameter|is_action\\w*" \
 		+ "|get_action\\w*|assert|push_\\w+|print\\w*|get_setting|has_section_key|set_meta|get_meta|has_meta|add_theme_\\w+|get_theme_\\w+" \
-		+ "|_?sign_text|_?floor_text|_?wall_text|name :?=|compile|connect|emit_signal)\\(?[^\"]*)$"
+		+ "|_?sign_text|_?floor_text|_?wall_text|name :?=|compile|create_from_string|connect|emit_signal)\\(?[^\"]*)$"
 ## Was in der Halle steht, bleibt deutsch: Das Lager steht in Deutschland. Auch Namen von Leuten, Firmen und Tasten im Code.
 const STAYS: Array[String] = ["Sauber fahren zahlt %s", "%d m ohne Anstoßen", "NORDHUB", "WA 3 EXPRESS", "Lager Simulator", "Lager ", "Version %s",
-	"Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami", "Deutsch", "English", "WASD", "Bold", "Medium", "TooltipPanel", "TooltipLabel"]
+	"Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami", "Deutsch", "English", "WASD", "€/s", "Bold", "Medium", "TooltipPanel", "TooltipLabel"]
 ## Gemalte Schilder, Gebäude und Lkw stehen in Großbuchstaben unter warehouse/.
 const PAINTED := "res://scripts/warehouse"
 
@@ -91,7 +91,7 @@ static func texts() -> Array[Dictionary]:
 	var literal := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"|#.*$")
 	var call := RegEx.create_from_string(CALLS)
 	var silent := RegEx.create_from_string(SILENT)
-	var german := RegEx.create_from_string("[äöüßÄÖÜ]|^[^a-zA-Z]*[A-Z][a-z]+|[a-z] [a-zA-Z]|[A-Z]{3}")
+	var german := RegEx.create_from_string("[äöüßÄÖÜ]|^[^a-zA-Z]*[A-Z][a-z]+|[a-z] [a-zA-Z]|[A-Z]{3}|%%|.€|€.")
 	var form := RegEx.create_from_string("%[-+0-9.*]*[a-z]")
 	for file in _files(CODE):
 		var at := 0

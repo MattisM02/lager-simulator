@@ -107,6 +107,8 @@ func _tell() -> void:
 	_lost.text = tr("Dein Lager auf Stufe %d mit %s ist dann weg.") % now
 	for i in _languages.size():
 		Ui.dress(_languages[i], i == Settings.value(&"sprache"))
+		if i != Settings.value(&"sprache"):
+			_darken(_languages[i])
 		for color in Ui.FONT_COLORS:
 			_languages[i].add_theme_color_override(color, Ui.INK if i == Settings.value(&"sprache") else Ui.TEXT)
 
@@ -164,8 +166,7 @@ func _button(page: int, text: String, action: Callable, strong := false) -> void
 	Ui.dress(result, strong)
 	if not strong:
 		# Das Foto dahinter ist unruhig, ohne dunkle Fläche verschwimmt die Schrift.
-		result.add_theme_stylebox_override("normal", Ui.box(Ui.GLASS, Ui.RADIUS_SMALL, 4, Ui.EDGE))
-		result.add_theme_stylebox_override("hover", Ui.box(Ui.SOLID.lightened(0.12), Ui.RADIUS_SMALL, 4, Ui.EDGE))
+		_darken(result)
 		for color in Ui.FONT_COLORS:
 			result.add_theme_color_override(color, Ui.TEXT)
 	result.pressed.connect(action)
@@ -174,3 +175,9 @@ func _button(page: int, text: String, action: Callable, strong := false) -> void
 	result.mouse_entered.connect(func() -> void: _choose(at))
 	_buttons[page].append(result)
 	_frames[page].append(Ui.ring(result))
+
+
+## Dunkler Grund, damit der Knopf auch vor heller Halle zu lesen ist.
+func _darken(button: Button) -> void:
+	button.add_theme_stylebox_override("normal", Ui.box(Ui.GLASS, Ui.RADIUS_SMALL, 4, Ui.EDGE))
+	button.add_theme_stylebox_override("hover", Ui.box(Ui.SOLID.lightened(0.12), Ui.RADIUS_SMALL, 4, Ui.EDGE))

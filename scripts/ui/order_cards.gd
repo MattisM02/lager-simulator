@@ -241,7 +241,7 @@ func _show_rain() -> void:
 		_hot.texture = _pictures[hot]
 		_rain_text.text = "%s · %s" % [Ui.times(Game.DEMAND_FACTOR), Order.clock(_game.demand_left)]
 	elif left > 0.0:
-		_rain_text.text = "+%d %% · %d s" % [roundi((Weather.PAY - 1.0) * 100.0), ceili(left)]
+		_rain_text.text = tr("+%d %% · %d s") % [roundi((Weather.PAY - 1.0) * 100.0), ceili(left)]
 	_bonus.visible = left > 0.0 or hot != &""
 
 

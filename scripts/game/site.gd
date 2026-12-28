@@ -113,7 +113,7 @@ static func title(index := current) -> String:
 
 
 static func star_gain(stars: int) -> String:
-	return "+%d %%" % roundi(Progress.STAR_BONUS * stars * 100.0)
+	return Words.of("+%d %%") % roundi(Progress.STAR_BONUS * stars * 100.0)
 
 
 ## Foto des Standorts, aufgenommen mit tools/postcards.gd.

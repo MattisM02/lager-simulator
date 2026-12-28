@@ -82,7 +82,7 @@ func _init(game: Game) -> void:
 		tab.text = page
 		tab.focus_mode = FOCUS_NONE
 		# So breit wie ihr Wort, sonst drückt die Kopfzeile das Fenster auseinander.
-		tab.custom_minimum_size = Vector2([90, 108, 58][_tabs.size()], 38)
+		tab.custom_minimum_size = Vector2([90, 108, 73][_tabs.size()], 38)
 		tab.pressed.connect(_show_page.bind(_tabs.size()))
 		pages.add_child(tab)
 		_tabs.append(tab)

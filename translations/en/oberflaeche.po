@@ -514,7 +514,7 @@ msgid "Dein Personal hat die ersten %d Stunden davon weitergearbeitet."
 msgstr "Your staff kept working for the first %d hours."
 
 msgid "Dein Personal hat in der Zeit weiter Aufträge verladen."
-msgstr "Your staff kept loading orders in the meantime."
+msgstr "Your staff kept loading orders."
 
 msgid "Ohne dich arbeitet das Lager mit halber Kraft."
 msgstr "Without you the warehouse runs at half speed."
@@ -574,3 +574,6 @@ msgstr "Guide off"
 
 msgid "%s halten: rennen"
 msgstr "Hold %s to sprint"
+
+msgid "+%d %% · %d s"
+msgstr "+%d%% · %d s"

@@ -61,7 +61,7 @@ func _run() -> void:
 		_hud._notices._banner.free()
 		_hud._notices._banner = null
 	_hud._notices.show_level(5, _game.progress)
-	_game.message.emit("Neuer Auftrag #9")
+	_game.message.emit(tr("Neuer Auftrag #%d") % 9)
 	await _wait(1.0)
 	await _shot("g_aufstieg")
 	_hud._welcome.open({"gone": 8040.0, "seconds": 8040.0, "amount": 12345}, 2)
