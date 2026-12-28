@@ -31,6 +31,9 @@ const GEAR_RANGE := 22.0
 ## "stance" (Vorlage, Neigung zur Seite, Kopf gesenkt), "habit" (siehe WorkerStance), "mood" (siehe WorkerFace)
 ## und "gear" (siehe _add_gear). Leer = die Spielfigur.
 var outfit := {}
+## Das Auge gleitet beim Auf- und Absteigen nach: So weit ist es noch von seinem Platz weg. Der Körper gleitet mit, sonst
+## sieht man kurz in den eigenen Kragen.
+var eye_lag := Vector3.ZERO
 
 var _player: AnimationPlayer
 var _rig: WorkerRig
@@ -401,3 +404,5 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	# Lehnt sich das Auge zurück, geht der Körper halb mit; weiter reichen die Arme nicht.
 	if first_person and vehicle:
 		_model.position.z += maxf(0.0, -vehicle.eye_reach) / 2.0
+	_model.position.y = eye_lag.y if first_person else 0.0
+	_model.position.z += eye_lag.z if first_person else 0.0

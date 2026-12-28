@@ -13,6 +13,8 @@ const STILL := 8
 ## Höher oder tiefer kommt keine Hand hin: Dann liegt sie wieder, wo man sie zuletzt greifen konnte.
 const HIGHEST := 1.7
 const LOWEST := -0.4
+## Verliert sie auf einmal so viel Tempo (m/s), ist sie aufgeprallt. Regalware kann dabei zerbrechen, siehe Game.land.
+const IMPACT := 1.0
 
 var good := &""
 var size := Goods.CRATE_SIZE
