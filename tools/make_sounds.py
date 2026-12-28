@@ -146,6 +146,10 @@ def rms(x):
     return np.sqrt(np.mean(x**2))
 
 
+# Gleichmäßige Töne haben kaum Spitzen und lägen sonst zu nah am Rauschen. In den Tabellen im Spiel abgezogen.
+HIGHER = {"gull": 5, "ui_rush": 5}
+
+
 def save(name, x, loop):
     # Stille davor und dahinter, sonst läuft der Filter am Ende in den Anfang.
     x = band(x, 25.0) if loop else band(np.pad(x, SR // 4), 25.0)[SR // 4:-SR // 4]
@@ -155,7 +159,7 @@ def save(name, x, loop):
     else:
         n = int(0.05 * SR)
         power = np.convolve(np.pad(heard, (0, n))**2, np.ones(n) / n, "valid")
-        x = fade(x, 0.001, 0.03) * 10**(-20 / 20) / np.sqrt(power.max())
+        x = fade(x, 0.001, 0.03) * 10**((HIGHER.get(name.rsplit("_", 1)[0], 0) - 20) / 20) / np.sqrt(power.max())
     # Einzelne Spitzen weich begrenzen statt das Ganze leiser zu machen.
     knee, top = 0.7, 0.9
     over = np.abs(x) > knee
@@ -564,14 +568,265 @@ def horn():
     return fade(band(x, 60, 5000), 0.15, 1.2)
 
 
+# ---- Runde 2: Ladung, Nässe, draußen ----
+
+def rattle_hit():
+    """Klappern der Kisten, wenn die Achse über eine Fuge geht."""
+    for i in range(5):
+        k = rng.uniform(0.95, 1.2)
+        layers = [(0.0, 0.8, hit(426266, DRAWER[i], 0.1, 1.2 * k, 200)), (0.0, 0.4, plastic(1.1 * k))]
+        for start in np.cumsum(rng.uniform(0.03, 0.07, 4)):
+            layers.append((start, 0.6 * np.exp(-start * 9), hit(426266, DRAWER[rng.integers(5)], 0.07, rng.uniform(1.2, 1.7), 300)))
+        yield mix(0.45, *layers)
+
+
+def step_wet():
+    """Sohle auf nassem Boden: weicher Schritt, dazu ein Spritzer."""
+    for i, at in enumerate([0.14, 0.73, 1.44, 1.99, 2.79, 3.52]):
+        k = rng.uniform(0.95, 1.08)
+        t = np.arange(int(0.2 * SR)) / SR
+        splash = unit(band(noise(0.2) * wander(len(t), 25, 0.9), 1500, 7000)) * np.minimum(t / 0.012, 1) * np.exp(-t * 26)
+        yield mix(0.36, (0.0, 0.9, hit(335760, at, 0.28, k, 80, 12000)), (rng.uniform(0.01, 0.03), 0.4, splash))
+
+
+def lively(x, floor=0.12):
+    """Drückt das Rauschen zwischen den Rufen weg."""
+    n = int(0.02 * SR)
+    loud = np.sqrt(np.convolve(x**2, np.ones(n) / n, "same"))
+    return x * np.clip((loud / loud.max() - floor) / 0.2, 0, 1)
+
+
+def bird():
+    """Vogelstimmen einzeln, damit sich draußen nichts erkennbar wiederholt."""
+    for number, at, length in [(427040, 0.62, 1.5), (427040, 2.7, 1.9), (427040, 4.75, 1.5), (427040, 9.6, 1.1), (394851, 5.6, 1.9), (394851, 7.4, 2.2)]:
+        yield fade(lively(band(clip(number, at, length), 1900, 11000, 0.1)), 0.03, 0.2)
+
+
+def gull():
+    """Möwen am Hafen."""
+    for number, at, length in [(331685, 2.7, 1.7), (331685, 5.1, 1.8), (331685, 6.9, 2.4), (174905, 2.9, 2.0), (174905, 5.2, 1.7)]:
+        yield fade(lively(band(clip(number, at, length), 900, 9000, 0.1), 0.08), 0.03, 0.25)
+
+
+# ---- Fürs Ankommen und den Arbeitstag vorgesehen ----
+
+def door_open():
+    """Haustür auf: Klinke, Falle, Dichtung."""
+    for i, k in enumerate([1.0, 0.94, 1.07]):
+        yield mix(0.7, (0.0, 0.5, hit(394946, 0.42, 0.18, 1.1 * k, 150)), (0.13, 0.7, hit(428347, 0.4, 0.09, k, 120)),
+                  (0.2, 0.22, fade(unit(band(noise(0.4), 250, 1600)), 0.1, 0.28)))
+
+
+def door_close():
+    """Haustür zu: Blatt im Rahmen, Schloss."""
+    for i, (number, at) in enumerate([(394946, 1.03), (428347, 0.5), (424160, 5.92)]):
+        yield mix(0.9, (0.0, 0.9, hit(number, at, 0.55, rng.uniform(0.95, 1.03), 60)), (0.05, 0.3, hit(394946, 0.42, 0.18, 1.0, 200)))
+
+
+def glass_door():
+    """Schwere Glastür mit Metallrahmen fällt zu, die Scheibe schwingt nach."""
+    for i, k in enumerate([1.0, 0.93, 1.06]):
+        pane = modes(0.8, [[118 * k, 0.8, 9], [203 * k, 0.5, 12], [391 * k, 0.3, 16], [1270 * k, 0.10, 22], [2380 * k, 0.06, 28]], 0.02)
+        yield mix(1.1, (0.0, 0.4, hit(360497, 4.5, 0.2, k, 200)), (0.22, 0.9, hit(330276, 1.13, 0.5, k, 60)), (0.22, 0.3, pane),
+                  (0.27, 0.35, hit(340494, 0.0, 0.2, 1.3 * k, 400)))
+
+
+def tin(k, length=0.5):
+    """Dünnes Blech einer Spindtür."""
+    return modes(length, [[143 * k, 0.7, 13], [231 * k, 0.6, 15], [377 * k, 0.5, 18], [612 * k, 0.3, 22], [1130 * k, 0.2, 30], [2210 * k, 0.1, 42]], 0.05)
+
+
+def locker_open():
+    """Spind auf: Riegel, Blech federt."""
+    for i, k in enumerate([1.0, 1.08, 0.94]):
+        yield mix(0.7, (0.0, 0.6, hit(386402, 0.0, 0.1, 1.2 * k, 400)), (0.05, 0.6, hit(209656, 0.37, 0.25, 1.1 * k, 120)), (0.05, 0.4, tin(1.1 * k)))
+
+
+def locker_close():
+    """Spind zu."""
+    for i, k in enumerate([1.0, 0.93, 1.06]):
+        yield mix(0.9, (0.0, 0.9, hit(209656, 0.03, 0.6, k, 80)), (0.0, 0.35, tin(k, 0.7)), (0.09, 0.35, hit(386402, 0.0, 0.1, k, 400)))
+
+
+def clothes():
+    """Jacke an: Stoff raschelt, Reißverschluss."""
+    for at, length in [(2.0, 0.95), (5.1, 0.9), (4.05, 0.7)]:
+        t = np.arange(int(1.0 * SR)) / SR
+        rub = unit(band(noise(1.0), 300, 3800)) * np.clip(np.sin(t * 9) * wander(len(t), 14, 0.7), 0, 1) * 0.5
+        yield mix(1.9, (0.0, 0.5, fade(rub, 0.05, 0.2)), (0.95, 0.8, fade(unit(band(clip(388477, at, length), 200)), 0.02, 0.1)))
+
+
+def punch_clock():
+    """Stempeluhr: Karte rein, Werk schlägt, kurzer Ton."""
+    for i, k in enumerate([1.0, 0.96, 1.05]):
+        yield mix(1.0, (0.0, 0.25, hit(*CARTON[i], 0.15, 1.8, 500)), (0.2, 0.9, hit(396467, 0.17, 0.4, 1.1 * k, 90)),
+                  (0.22, 0.5, hit(386226, 0.0, 0.2, 0.9 * k, 80)), (0.6, 0.18, fade(modes(0.16, [[1960, 1, 3], [3920, 0.2, 5]], 0), 0.005, 0.03)))
+
+
+def coffee():
+    """Kaffeemaschine: Pumpe brummt, Kaffee läuft in den Becher, Dampf zum Schluss."""
+    for i, k in enumerate([1.0, 0.94]):
+        hum = unit(tones(4.6, 100 * k, [[1, 0.8], [2, 0.6], [3, 0.35], [4, 0.2], [6, 0.12]]) + 0.35 * band(noise(4.6), 300, 2500))
+        yield mix(6.0, (0.1, 0.07, fade(hum, 0.12, 0.3)), (0.9, 0.8, fade(unit(band(clip(432775, 0.75, 3.9), 250)), 0.3, 0.6)),
+                  (4.9, 0.3, fade(unit(band(clip(153290, 1.0 + i, 0.9), 900)), 0.03, 0.7)))
+
+
+def car_door():
+    """Autotür zu."""
+    for number, at in [(157257, 0.02), (387983, 2.8), (404300, 1.08)]:
+        yield mix(0.7, (0.0, 1.0, hit(number, at, 0.45, rng.uniform(0.97, 1.03), 45)))
+
+
+def car_start():
+    """Anlasser dreht, Motor springt an und läuft im Stand aus dem Bild."""
+    for number, length in [(401558, 2.45), (404299, 3.4)]:
+        yield fade(band(clip(number, 0.0, length), 40), 0.02, 1.2)
+
+
+def keys():
+    """Schlüsselbund."""
+    for at, length in [(0.4, 0.8), (1.25, 0.75), (2.75, 0.8), (3.9, 0.7)]:
+        yield fade(band(clip(433669, at, length), 500, 14000), 0.01, 0.2)
+
+
+def stair():
+    """Schritt auf einer Treppenstufe aus Gitterrost, das Geländer singt leise mit."""
+    for i in range(6):
+        k = rng.uniform(0.92, 1.08)
+        number, at = [(421134, 0.04), (421147, 0.02), (421141, 0.78)][i % 3]
+        ring = modes(0.6, [[187 * k, 0.6, 10], [313 * k, 0.5, 12], [548 * k, 0.35, 15], [971 * k, 0.2, 20], [1730 * k, 0.1, 26]], 0.05)
+        yield mix(0.65, (0.0, 0.9, hit(number, at, 0.33, k, 70)), (0.0, 0.22, ring), (0.0, 0.3, hit(STEPS[i], 0.0, 0.2, k, 90)))
+
+
+# ---- Oberfläche: Klemmbrett, Stempel, Handscanner und Hallengong ----
+
+def pip(hertz, length=0.09):
+    """Ton eines Handscanners, weich angespielt."""
+    return fade(modes(length, [[hertz, 1.0, 6], [2 * hertz, 0.18, 14], [3 * hertz, 0.05, 20]], 0), 0.004, 0.04)
+
+
+def gong(hertz, length=1.3):
+    """Ein Ton des Gongs vor einer Durchsage."""
+    return fade(modes(length, [[hertz, 1.0, 3.6], [2 * hertz, 0.3, 6], [3.01 * hertz, 0.1, 9], [4.2 * hertz, 0.04, 16]], 0), 0.006, 0.3)
+
+
+def ui_open():
+    yield mix(0.16, (0.0, 0.5, hit(*CARTON[1], 0.08, 1.9, 350)), (0.045, 0.6, hit(386402, 0.0, 0.06, 1.5, 500, 9000)))
+
+
+def ui_close():
+    yield mix(0.17, (0.0, 0.5, hit(386402, 0.0, 0.05, 1.3, 500, 9000)), (0.04, 0.8, hit(*CARTON[2], 0.11, 1.4, 250)))
+
+
+def ui_buy():
+    """Stempel auf Papier, dann die Kasse."""
+    yield mix(0.6, (0.0, 0.9, hit(386226, 0.0, 0.16, 0.95, 90, 6000)), (0.0, 0.3, hit(*CARTON[0], 0.1, 1.3, 300)),
+              (0.13, 0.45, hit(400115, 0.2, 0.4, 1.0, 900, 11000)))
+
+
+def ui_denied():
+    """Zweimal dumpf auf den Karton geklopft."""
+    yield mix(0.32, (0.0, 0.8, hit(*KNOCKS[0], 0.12, 0.7, 80, 1400)), (0.12, 0.7, hit(*KNOCKS[1], 0.14, 0.62, 80, 1200)))
+
+
+def ui_coin():
+    yield mix(0.55, (0.0, 0.8, hit(400112, 0.02, 0.4, 1.0, 900, 11000)), (0.07, 0.5, hit(400115, 0.2, 0.42, 1.1, 900, 11000)))
+
+
+def ui_grip():
+    """Die Kiste sitzt, der Scanner nimmt sie an."""
+    yield mix(0.2, (0.0, 0.55, hit(426266, DRAWER[2], 0.08, 1.5, 300, 7000)), (0.02, 0.35, pip(698.5)))
+
+
+def ui_precise():
+    yield mix(0.75, (0.0, 0.6, hit(340494, 0.0, 0.12, 1.4, 400, 9000)), (0.05, 0.4, pip(784.0)), (0.15, 0.45, gong(1174.7, 0.6)))
+
+
+def ui_goal():
+    yield mix(1.3, (0.0, 0.6, gong(523.3, 0.9)), (0.18, 0.7, gong(784.0, 1.1)))
+
+
+def ui_rush():
+    """Sprechanlage: dreimal kurz."""
+    yield mix(0.6, (0.0, 0.5, pip(880.0, 0.1)), (0.14, 0.5, pip(880.0, 0.1)), (0.28, 0.6, pip(1174.7, 0.24)))
+
+
+def ui_level():
+    """Der große Gong der Halle."""
+    yield mix(2.2, (0.0, 0.6, gong(392.0)), (0.24, 0.6, gong(493.9)), (0.48, 0.7, gong(587.3, 1.6)), (0.48, 0.3, gong(196.0, 1.6)))
+
+
+# ---- Schleifen, Runde 2 ----
+
+def rattle():
+    """Volle Palette in Fahrt: viele kleine Stöße von Kunststoff auf Kunststoff, mal dichter, mal lockerer."""
+    count = 9 * SR
+    x, dense = np.zeros(count), wander(count, 11, 0.4)
+    at = 0
+    while at < count:
+        k = rng.uniform(1.1, 1.8)
+        tap = hit(426266, DRAWER[rng.integers(5)], 0.08, k, 250)
+        tap = mix(0.14, (0, 0.8, tap), (0, 0.35, plastic(1.2 * k))) * rng.uniform(0.15, 1.0)**1.5
+        x[(at + np.arange(len(tap))) % count] += tap
+        at += int(rng.exponential(0.035) / dense[at] * SR) + 200
+    return x
+
+
+def roll_wet():
+    """Reifen ziehen Wasser vom Asphalt."""
+    return band(grains(9.0, [clip(396488, 1.0, 10.0), clip(396489, 1.0, 13.0)], 0.6), 700, 9000)
+
+
+def wind():
+    """Wind über den Hof, in Böen."""
+    low = grains(16.0, [clip(337692, 1.0, 7.0)], 1.6, (0.9, 1.1), 0.5)
+    leaves = band(grains(16.0, [clip(79253, 0.8, 6.6)], 1.2, (0.9, 1.1)), 700, 7000)
+    return (unit(band(low, 90, 1500)) + 0.25 * unit(leaves)) * wander(16 * SR, 7, 0.35)
+
+
+def crickets():
+    """Grillen in der Nacht, zwei weit auseinander."""
+    near = band(clip(428679, 0.3, 23.5), 2800, 11000, 0.1)
+    return circle(near[:int(13 * SR)] + 0.5 * near[int(9.6 * SR):int(22.6 * SR)], 11.5, 0.8)
+
+
+def canteen():
+    """Gemurmel ohne verständliche Worte, ab und zu Geschirr."""
+    x = band(circle(clip(260123), 20.0, 1.2), 120, 2600)
+    y = band(circle(speed(clip(260122), 0.93), 20.0, 1.2), 120, 2200)
+    n = min(len(x), len(y))
+    x = x[:n] / rms(x) + 0.7 * np.roll(y[:n], n // 3) / rms(y)
+    for at, start in [(2.3, 0.06), (7.9, 1.6), (12.4, 1.04), (17.1, 0.06)]:
+        dish = hit(214850, start, 0.5, rng.uniform(0.85, 1.1), 900, 9000) * rng.uniform(0.8, 1.4)
+        x[(int(at * SR) + np.arange(len(dish))) % n] += dish
+    return x
+
+
+def office():
+    """Büro: leise Lüftung, dahinter die Halle durch Wand und Scheibe."""
+    n = 16 * SR
+    air = band(grains(16.0, [clip(136251, 1.0, 10.0)], 1.0), 90, 700, 0.4)
+    work, pallets = np.zeros(n), list(pallet_down())
+    for start in [0.5, 4.2, 7.0, 11.3, 13.9]:
+        thud = pallets[rng.integers(len(pallets))]
+        work[(int(start * SR) + np.arange(len(thud))) % n] += unit(thud) * rng.uniform(0.3, 0.8)
+    machines = band(grains(16.0, [clip(105053)], 0.8), 60, 420)
+    hall_side = band(work, 45, 380) * 6 + 0.5 * machines / rms(machines) * wander(n, 5, 0.6)
+    return air / rms(air) + 0.8 * hall_side
+
+
 SHOTS = [crate, crate_put, crate_wood, wood, pallet_up, pallet_down, pallet_rack, step, step_out, joint, brake, impact, clank, honk, hiss, shutter,
          far, far_beep, carton, glass, film, creak, collapse]
-LOOPS = [motor, roll, roll_out, fork, sink, squeal, freewheel, whirr, diesel, beep, road, belt, fan, train, jet, rain, rain_roof, hall, horn]
+SHOTS += [rattle_hit, step_wet, bird, gull, door_open, door_close, glass_door, locker_open, locker_close, clothes, punch_clock, coffee, car_door,
+          car_start, keys, stair]
+UI = [ui_open, ui_close, ui_buy, ui_denied, ui_coin, ui_grip, ui_precise, ui_goal, ui_rush, ui_level]
+LOOPS = [rattle, roll_wet, wind, crickets, canteen, office,
+         motor, roll, roll_out, fork, sink, squeal, freewheel, whirr, diesel, beep, road, belt, fan, train, jet, rain, rain_roof, hall, horn]
 
 if __name__ == "__main__":
     SOURCE = sys.argv[1]
     os.makedirs(OUT, exist_ok=True)
-    for make in SHOTS + LOOPS:
+    for make in SHOTS + UI + LOOPS:
         if len(sys.argv) > 2 and make.__name__ not in sys.argv[2:]:
             continue
         # Jedes Geräusch hat seinen eigenen Zufall, sonst ändert eines alle folgenden.
