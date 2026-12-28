@@ -48,7 +48,10 @@ func show_quirk(quirk: Quirk, order: Order, pallet: Pallet, pictures: Dictionary
 	if _sign.color != tint:
 		_sign.color = tint
 	modulate.a = LOST if lost else 1.0
-	_pay.text = Ui.times(quirk.pay())
+	var best := quirk.best(pallet)
+	_pay.text = Ui.times(quirk.pay(pallet))
+	# Gold: So viel gibt es nur, solange man besser ist als verlangt.
+	Ui.tint(_pay, Ui.ACCENT if best > quirk.grade else Ui.MONEY)
 	for i in _goods.size():
 		_goods[i].visible = i < quirk.goods.size()
 		if _goods[i].visible:
@@ -59,10 +62,10 @@ func show_quirk(quirk: Quirk, order: Order, pallet: Pallet, pictures: Dictionary
 	Ui.tint(_text, Ui.MONEY if quirk.left > 0.0 and quirk.wait <= 0.0 else Ui.MUTED)
 	match quirk.id:
 		&"ruhig":
-			var used := clampf(pallet.strain / quirk.step(), 0.0, 1.0) if pallet else 0.0
+			var used := clampf(pallet.strain / quirk.step(best), 0.0, 1.0) if pallet else 0.0
 			_meter.color = Ui.BAD if lost else Ui.ACCENT if used > 0.75 else Ui.MONEY
 			_meter.show_value(used, false)
 		&"paar":
-			_text.text = Order.clock(quirk.left) if quirk.left > 0.0 else "#%d" % quirk.twin
+			_text.text = Order.clock(quirk.time_left()) if quirk.left > 0.0 else "#%d" % quirk.twin
 		&"fenster":
-			_text.text = Order.clock(quirk.wait if quirk.wait > 0.0 else quirk.left)
+			_text.text = Order.clock(quirk.wait if quirk.wait > 0.0 else quirk.time_left())

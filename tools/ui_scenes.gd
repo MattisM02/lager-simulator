@@ -72,9 +72,12 @@ func _run() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 100
 	root.add_child(layer)
-	layer.add_child(TitleMenu.new(_game, true))
+	var title := TitleMenu.new(_game, true)
+	layer.add_child(title)
 	await _wait(1.0)
 	await _shot("j_titel")
+	title._choose(5)
+	await _shot("j_titel_sprache")
 	quit()
 
 

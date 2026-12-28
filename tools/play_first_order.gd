@@ -2,7 +2,7 @@ extends SceneTree
 ## Spielt den ersten Auftrag eines neuen Lagers ganz durch und richtet sich dabei nur nach den Anzeigen: Es läuft und fährt dorthin,
 ## wohin der Wegweiser zeigt, und drückt die Taste, die im Bild steht. Kommt es nicht an, stimmt ein Hinweis nicht.
 ## Alles geht über Eingabeereignisse, nur der Mausblick der Tastatur ruft Player.look auf, damit die Maus frei bleibt.
-##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad] [ohne] [fest]
+##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad] [en] [ohne] [fest]
 ## „ohne“ schaltet die Bedienhilfen ab, „fest“ nimmt immer denselben Auftrag, damit sich Zeiten vergleichen lassen.
 ## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge,
 ## besonders lässt alle Besonderheiten aus variety.gd vorkommen und nennt, was davon gelang,
@@ -82,6 +82,8 @@ func _run() -> void:
 	if "ohne" in args:
 		Settings.change(&"zielhilfe", 0)
 		Settings.change(&"einfahren", 0)
+	if "en" in args:
+		Settings.change(&"sprache", 1)
 	DirAccess.make_dir_recursive_absolute(_folder)
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_player = _game.get_node("Player")
@@ -134,7 +136,23 @@ func _run() -> void:
 	if not done:
 		var where: Node3D = _player.vehicle if _player.vehicle else _player
 		print("steht bei %s, Drehung %.2f, Ziel %s, Weg %s, Anlauf fertig: %s" % [where.global_position, where.global_rotation.y, _goal, _path, _lined_up])
+		_tell_around()
 	quit(0 if done else 1)
+
+
+## Woran die Figur anstößt, damit man sieht, ob das Spiel sie einsperrt oder nur der Bot nicht weiterweiß.
+func _tell_around() -> void:
+	if _player.vehicle:
+		return
+	print("  Blick %.2f, Versuche %s" % [_player.rig.yaw, [_stuck, _aside, _tight, _idle, _held]])
+	# Knapp über dem Boden, sonst stößt jede Richtung an ihn.
+	var from := _player.global_transform.translated(Vector3.UP * 0.05)
+	for i in 8:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8)
+		var hit := KinematicCollision3D.new()
+		var blocked := _player.test_move(from, way, hit)
+		var body := hit.get_collider() as Node3D if blocked else null
+		print("  Richtung %s: %s" % [way.snappedf(0.1), "frei" if not blocked else "nach %.2f m %s %s" % [hit.get_travel().length(), body.name if body else &"?", body.global_position if body else Vector3.INF]])
 
 
 ## Was gerade angezeigt wird, in einer Zeile; neue Zeilen kommen ins Protokoll und ins Bild.
@@ -257,9 +275,10 @@ func _walk(step: Dictionary) -> void:
 	_last = _player.global_position
 	# Hilft das nicht, einen Schritt zurück: Zwischen Fahrzeug und Pfosten kommt man nur so wieder heraus.
 	if _stuck > 40:
-		_aside = 60
 		_stuck = 0
-		_tight = _tight + 1 if _frame - _wedged < 300 else 0
+		_tight = _tight + 1 if _frame - _wedged < 300 + 40 * _tight else 0
+		# Jedes Mal weiter, sonst pendelt er ewig vor demselben Hindernis hin und her.
+		_aside = 60 + 30 * mini(_tight, 8)
 		_wedged = _frame
 		_side = &"left" if _side == &"right" else &"right"
 	_aside -= 1
@@ -272,7 +291,12 @@ func _walk(step: Dictionary) -> void:
 ## Gilt der Hinweis unten dem Ding, zu dem der Wegweiser schickt? Wer daneben steht, sieht den der Nachbarpalette.
 func _means(step: Dictionary) -> bool:
 	var text := _hud._prompt_text.text
-	return Goods.title(step.good) + (" abstellen" if step.sign == &"abstellen" else " nehmen") in text if step.good != &"" else "abstellen" in text if step.sign == &"abstellen" else "fahren" in text
+	var wanted := "E  %s abstellen   ·   %s%s" if step.sign == &"abstellen" else "E  %s nehmen   ·   %s%s" if step.good != &"" else "E  %s fahren"
+	# Derselbe Satz, den das Spiel schreibt, in der eingestellten Sprache; ohne Taste und ohne das, was dahinter steht.
+	var words := tr(wanted).trim_prefix("E  ").get_slice("   ·   ", 0)
+	if step.good != &"":
+		return words % Goods.title(step.good) in text
+	return Array(words.split("%s", false)).all(func(part: String) -> bool: return part in text)
 
 
 ## Kommt der Abholer gleich? Dann lohnt es, am Tor stehen zu bleiben.

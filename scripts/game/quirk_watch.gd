@@ -76,7 +76,7 @@ func settle(order: Order, pallet: Pallet) -> void:
 	for quirk: Quirk in order.quirks:
 		if quirk.is_met(order, pallet):
 			met.append(quirk.id)
-			_game.progress.variety.succeed(quirk.id, quirk.grade)
+			_game.progress.variety.succeed(quirk.id, quirk.best(pallet))
 		elif quirk.id == &"paar":
 			for other in _game.orders:
 				if other.number == quirk.twin and other.quirk(&"paar"):
@@ -90,7 +90,7 @@ static func factor(order: Order, pallet: Pallet) -> float:
 	var result := 1.0
 	for quirk: Quirk in order.quirks:
 		if quirk.is_met(order, pallet):
-			result *= quirk.pay()
+			result *= quirk.pay(pallet)
 	return result
 
 
@@ -99,5 +99,5 @@ static func lines(order: Order, pallet: Pallet) -> Array[String]:
 	var result: Array[String] = []
 	for quirk: Quirk in order.quirks:
 		if pallet and quirk.is_met(order, pallet):
-			result.append("%s  %s" % [Words.of(Variety.QUIRKS[quirk.id].name), Ui.times(quirk.pay())])
+			result.append("%s  %s" % [Words.of(Variety.QUIRKS[quirk.id].name), Ui.times(quirk.pay(pallet))])
 	return result

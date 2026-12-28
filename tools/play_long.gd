@@ -1,0 +1,222 @@
+extends "res://tools/play_first_order.gd"
+## Spielt Stunden am Stück im echten Spiel: packt und verlädt selbst, bestellt nach, baut aus, stellt Personal ein,
+## zieht um. Gekauft wird wie in tools/curve_model.gd, damit sich Rechnung und Spiel vergleichen lassen.
+##   godot --headless --fixed-fps 60 --path . -s res://tools/play_long.gd -- <Ordner> stunden=4 typ=normal saat=1
+## Echt gespielt: Gehen, Fahren, Packen, Verladen, Personal, Lieferungen, Geld. Nachgestellt: Einlagern (dauert so
+## lange wie in PLAYERS angenommen, dann steht die Palette im Fach) und die Pausen zum Planen. Kundenanrufe bleiben aus.
+
+const Model := preload("res://tools/curve_model.gd")
+## So lange darf ein Auftrag dauern, bevor er als Hänger zählt.
+const STUCK := 60 * 240
+
+var _means_of: Dictionary
+var _kind := &"normal"
+var _clock := 0
+var _seen_news := {}
+var _extras := 0
+var _wait := 0
+var _storing := false
+var _begun := 0
+var _sold_out := 0
+var _hung := 0
+var _shipped := 0
+var _spans: Array[float] = []
+var _earned := 0
+var _mark := {}
+var _rates: Array[float] = []
+
+
+func _run() -> void:
+	await process_frame
+	var hours := 1.0
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("stunden="):
+			hours = float(arg.get_slice("=", 1))
+		elif arg.begins_with("saat="):
+			_seed = int(arg.get_slice("=", 1))
+		elif arg.begins_with("typ="):
+			_kind = StringName(arg.get_slice("=", 1))
+	_type = TYPES[_kind]
+	_means_of = Model.PLAYERS[_kind]
+	await _open({})
+	while _clock < hours * 3600.0 * 60.0:
+		_clock += 1
+		_frame += 1
+		_turn()
+		if _clock % 60 == 0:
+			_order_goods()
+			_shop()
+			if Model.wants_to_move(_game.progress) and _player.carried.is_empty():
+				await _move_on()
+		if _clock % (600 * 60) == 0:
+			_tell()
+		await physics_frame
+	_release()
+	print("FERTIG nach %.2f h: %d Hänger, %d s ohne Ware" % [_clock / 216000.0, _hung, _sold_out / 60])
+	quit()
+
+
+## Ein neues Lager, mit dem Fortschritt vom letzten.
+func _open(progress: Dictionary) -> void:
+	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_player = _game.get_node("Player")
+	_player.capture_mouse = false
+	if progress:
+		_game._saved = {"progress": progress}
+	root.add_child(_game)
+	_hud = _game.get_node("Hud")
+	_game.rng.seed = _seed + _game.progress.site * 100
+	if progress.is_empty():
+		_game.progress.variety.start(_seed)
+	var now := _game.progress
+	now.goal_reached.connect(func(goal: Dictionary) -> void:
+		if not goal.has("task") and not goal.has("fresh"):
+			_new("ziel " + goal.text))
+	now.leveled.connect(func(level: int) -> void: _new("stufe %d" % level))
+	now.variety.appeared.connect(func(id: StringName) -> void: _new("besonders %s" % id))
+	now.variety.grade_reached.connect(func(id: StringName, grade: int) -> void: _new("besonders %s Stufe %d" % [id, grade + 1]))
+	now.variety.day_began.connect(func(id: StringName) -> void:
+		if id != &"normal":
+			_new("tag %s" % id))
+	_extras = 0
+	_begun = _clock
+	_shipped = now.stat(&"own")
+	_game.crew._grid.scan(_game.hall.floor_rect())
+	_mark = {"earned": now.stat(&"earned"), "own": now.stat(&"own"), "all": now.stat(&"shipped")}
+	for i in 60:
+		await physics_frame
+
+
+func _new(id: String) -> void:
+	if not _seen_news.has(id):
+		_seen_news[id] = true
+		print("NEU %.3f %s" % [_clock / 216000.0, id])
+
+
+## Ein Bild Arbeit: packen und fahren, zwischen zwei Aufträgen einlagern und planen.
+func _turn() -> void:
+	var own := _game.progress.stat(&"own")
+	if own > _shipped:
+		var span := (_clock - _begun) / 60.0
+		_spans.append(span)
+		_shipped = own
+		_storing = true
+		var storing: float = float(_means_of.store) / lerpf(1.0, _game.progress.drive_factor() * _game.progress.fork_factor(), 0.5) if _fresh() else 0.0
+		_wait = roundi((storing + (span + storing) * float(_means_of.idle) / (1.0 - float(_means_of.idle))) * 60.0)
+		_release()
+	if _wait > 0:
+		_wait -= 1
+		if _player.vehicle and absf(_player.vehicle.speed) > 0.05:
+			_move(&"brake")
+		else:
+			_release()
+		if _wait == 0:
+			_store_one()
+			_begun = _clock
+			_goal = Vector3.INF
+		return
+	var step := _hud._waypoint.step()
+	if not step.is_empty() and step.sign == &"" and not (step.at as Vector3).is_finite():
+		_sold_out += 1
+	_play()
+	if _clock - _begun > STUCK:
+		_hung += 1
+		var where: Node3D = _player.vehicle if _player.vehicle else _player
+		print("HÄNGT %.3f h bei %s, Schritt %s, in der Hand %s, Lager %s" % [_clock / 216000.0, where.global_position, step, _player.carried, _game.stock()])
+		_begun = _clock
+		_goal = Vector3.INF
+
+
+func _fresh() -> Pallet:
+	for pallet: Pallet in get_nodes_in_group("pallets"):
+		if pallet.brings_bonus():
+			return pallet
+	return null
+
+
+## Die Palette steht nach der angenommenen Zeit im Fach; bezahlt wird wie im Spiel.
+func _store_one() -> void:
+	var pallet := _fresh()
+	if pallet == null:
+		return
+	for store: Store in get_nodes_in_group("stores"):
+		var slot := store.slots.find(null)
+		if slot < 0 or not store.takes(pallet):
+			continue
+		pallet.global_transform = store.slot_transform(slot)
+		pallet.reset_physics_interpolation()
+		store.put(pallet, slot)
+		pallet.carrier = "Gabelstapler"
+		pallet.missed = 0.0 if randf() < float(_means_of.precise) else 1.0
+		_game._reward_storing(pallet)
+		return
+	# Alles voll: eine Reihe mehr, sonst eine Halle.
+	var spots := Repack.free_spots(_game, _game.get_node("Planner") as Planner, 1)
+	var price: int = Planner.ITEMS[&"boden"].price
+	if spots and _game.money >= price * 2:
+		_game.money -= price
+		_game.add_store(&"boden", spots[0], 0.0)
+		_game.crew.find_new_ways()
+
+
+## Wie der Einkäufer im Spiel, nur von Hand: was die offenen Aufträge brauchen und eine halbe Palette dazu.
+func _order_goods() -> void:
+	if _game.progress.count(&"einkaeufer"):
+		return
+	var there := _game.stock()
+	for good: StringName in Goods.CATALOG:
+		var wanted := Game.DELIVERY_CRATES / 2
+		for order in _game.orders:
+			wanted += order.lines.get(good, 0)
+		if there.get(good, 0) + _game.crates_coming(good) < wanted and _game.money >= _game.delivery_price(good) and _game._free_inbound_slot() >= 0:
+			_game.order_goods(good)
+
+
+func _shop() -> void:
+	var progress := _game.progress
+	if _extras < Model.EXTRAS.size() and progress.level >= Model.EXTRAS[_extras].level and _game.money >= Model.EXTRAS[_extras].price * 2.0:
+		var id := String(Model.EXTRAS[_extras].id)
+		if id.begins_with("halle"):
+			if not _game.extend_hall():
+				return
+		else:
+			_game.money -= int(Model.EXTRAS[_extras].price)
+			if id == "grosser_bt":
+				_game.add_vehicle(LongJack.new(), Vector3(7.5, 0, 7), 0.0)
+		_new("anschaffung " + id)
+		_extras += 1
+	var rate := 0.0
+	for one in _rates:
+		rate += one / _rates.size()
+	_rates.append(progress.stat(&"earned") - _earned)
+	_earned = progress.stat(&"earned")
+	if _rates.size() > 600:
+		_rates.pop_front()
+	var wish := Model.wish(progress, _game.money, _means_of.save, _seen_news, rate)
+	if wish and _game.money >= progress.price(wish) * float(_means_of.save) and _game.buy_upgrade(wish):
+		_new("ausbau %s" % wish)
+
+
+func _move_on() -> void:
+	var had := _game.progress.stars
+	_game.progress.move()
+	print("UMZUG %.3f h nach Standort %d, Sterne %d → %d" % [_clock / 216000.0, _game.progress.site, had, _game.progress.stars])
+	_new("standort %d" % _game.progress.site)
+	var kept: Dictionary = _game.progress.to_save()
+	_release()
+	_game.queue_free()
+	await process_frame
+	await process_frame
+	await _open(kept)
+
+
+func _tell() -> void:
+	var now := _game.progress
+	var sum := 0.0
+	for span in _spans:
+		sum += span
+	print("STAND %.2f h  Konto %d  Stufe %d  Sterne %d  je Minute %d  eigene %d (%.0f s)  Personal %d Leute %d Aufträge  Reihen %d  Ware %s" % [
+			_clock / 216000.0, _game.money, now.level, now.stars, (now.stat(&"earned") - int(_mark.earned)) / 10, now.stat(&"own") - int(_mark.own), sum / maxi(_spans.size(), 1),
+			now.count(&"personal"), now.stat(&"shipped") - int(_mark.all) - now.stat(&"own") + int(_mark.own), get_nodes_in_group("stores").size(), _game.stock().values()])
+	_mark = {"earned": now.stat(&"earned"), "own": now.stat(&"own"), "all": now.stat(&"shipped")}
+	_spans.clear()
