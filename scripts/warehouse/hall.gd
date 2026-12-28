@@ -315,7 +315,7 @@ func _build_floor() -> void:
 	yellow.shader = load("res://assets/shaders/floor_paint.gdshader")
 	yellow.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 	# Die Farben sind leicht durchsichtig: Ohne feste Reihenfolge wechselt, welche oben liegt.
-	yellow.render_priority = -2
+	yellow.render_priority = -5
 	var lines := Geo.new()
 	for column in 7:
 		_line(lines, yellow, Vector2(-21 + column * 2, -17.2), Vector2(-21 + column * 2, -11.2))
@@ -340,7 +340,7 @@ func _build_floor() -> void:
 	# Pfeile auf dem Fahrweg: rechts fahren
 	var white := yellow.duplicate() as ShaderMaterial
 	white.set_shader_parameter("color", Color(0.9, 0.9, 0.88))
-	white.render_priority = -1
+	white.render_priority = -4
 	var arrow := NORTH + 6.0
 	while arrow < south - 3.0:
 		for side: float in [-1.0, 1.0]:
@@ -351,7 +351,7 @@ func _build_floor() -> void:
 	# Grüner Fußweg neben dem Fahrweg
 	var green := yellow.duplicate() as ShaderMaterial
 	green.set_shader_parameter("color", Color(0.06, 0.4, 0.17))
-	green.render_priority = -3
+	green.render_priority = -6
 	lines.box(green, Vector3(1.04, 0.008, length - 1.5), Vector3(3.35, 0.001, middle - 0.25))
 	for x: float in [2.78, 3.92]:
 		lines.box(white, Vector3(0.08, 0.008, length - 1.5), Vector3(x, 0.003, middle - 0.25))
@@ -1056,6 +1056,8 @@ func _build_shafts() -> void:
 		z += 9.0
 	var light := ShaderMaterial.new()
 	light.shader = load("res://assets/shaders/shaft.gdshader")
+	# Nach den Markierungen, aber vor den Lachen: Sonst läge der Lichtfleck wie Milch auf dunklem Wein.
+	light.render_priority = -3
 	light.set_shader_parameter("tint", Color(0.6, 0.7, 1.0) if Site.value("night") else Color(1.0, 0.94, 0.82))
 	light.set_shader_parameter("strength", Site.value("glass_light"))
 	tool.set_material(light)

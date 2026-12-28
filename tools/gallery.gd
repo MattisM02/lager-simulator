@@ -69,7 +69,7 @@ const WARMUP := 50
 const MEASURED := 60
 
 var _game: Game
-var _options := {"lachen": "0", "wischen": "0", "stufe": "0", "standort": "0", "regen": "0", "runden": "3", "mittel": str(Wear.MEDIUM_SHARE), "kleinteile": str(Wear.litter), "nur": "", "alter": str(RackWear.USED)}
+var _options := {"sorte": "", "lachen": "0", "wischen": "0", "stufe": "0", "standort": "0", "regen": "0", "runden": "3", "mittel": str(Wear.MEDIUM_SHARE), "kleinteile": str(Wear.litter), "nur": "", "alter": str(RackWear.USED)}
 
 
 func _initialize() -> void:
@@ -161,7 +161,7 @@ func _spill(count: int) -> void:
 	var kinds := Spills.KINDS.keys()
 	for i in count:
 		var at := Vector3(4.6 - i % 5 * 1.9, 0, -3.1 + i / 5 * 2.4)
-		Spills.smash(at, kinds[i % kinds.size()], 1.0 if i else 4.0 if _options.wischen == "2" else 1.5, Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)))
+		Spills.smash(at, StringName(_options.sorte) if _options.sorte else kinds[i % kinds.size()], 1.0 if i else 4.0 if _options.wischen == "2" else 1.5, Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)))
 
 
 ## Die Scheuersaugmaschine fährt mit gesenkten Bürsten halb durch die erste Lache; jemand sitzt darauf.
