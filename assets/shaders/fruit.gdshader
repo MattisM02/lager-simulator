@@ -16,6 +16,9 @@ uniform float blush = 0.0;
 uniform float pores = 0.0;
 // Noppen und helle Längsstreifen der Gurken.
 uniform float bumps = 0.0;
+// Ab 0: Mehrere Kisten stecken in einem Netz und stehen auf dieser Höhe. Wo in der eigenen Kiste
+// ein Punkt liegt, steht dann in UV2.
+uniform float stacked_at = -1.0;
 uniform sampler2D spots : filter_linear_mipmap_anisotropic, repeat_enable;
 
 varying vec3 at;
@@ -27,7 +30,7 @@ float random(vec2 id) {
 }
 
 void vertex() {
-	at = VERTEX;
+	at = stacked_at < 0.0 ? VERTEX : vec3(UV2.x, VERTEX.y - stacked_at, UV2.y);
 	along_x = normalize((MODELVIEW_MATRIX * vec4(1.0, 0.0, 0.0, 0.0)).xyz);
 	along_z = normalize((MODELVIEW_MATRIX * vec4(0.0, 0.0, 1.0, 0.0)).xyz);
 }

@@ -209,6 +209,13 @@ static func _plastic() -> StandardMaterial3D:
 	return _black
 
 
+## Dieselbe Frucht für Netze aus mehreren Kisten, die alle auf der Höhe at stehen.
+static func stacked_fruit(good: StringName, at: float) -> ShaderMaterial:
+	var result := _fruit_material(good)
+	result.set_shader_parameter("stacked_at", at)
+	return result
+
+
 static func _fruit_material(good: StringName) -> ShaderMaterial:
 	var result := ShaderMaterial.new()
 	result.shader = load("res://assets/shaders/fruit.gdshader")

@@ -86,6 +86,7 @@ func _ready() -> void:
 	_build_break_corner()
 	_fixed_fading = _fading.duplicate()
 	_content = null
+	Pallet.warm_up()
 	rebuild()
 
 
@@ -178,12 +179,7 @@ func rebuild(spread := false, rise := false) -> void:
 			_build_signs, _build_lights, _build_sun_shield, _build_props, _build_probe]:
 		if spread:
 			await get_tree().process_frame
-		var built := _content.get_child_count()
 		step.call()
-		# Was beim Öffnen des Dachs ausblendet, behält seinen eigenen Schatten.
-		for node in _content.get_children().slice(built):
-			if node is MeshInstance3D and node not in _fading:
-				Geo.join_shadow(node)
 	if spread:
 		await get_tree().process_frame
 	_content.show()
@@ -214,6 +210,20 @@ func rebuild(spread := false, rise := false) -> void:
 	_shown_fading = _fading
 	_warm_up = 30
 	is_building = false
+	_join_shadows(_content, spread)
+
+
+## Fasst die Schatten zusammen, beim Ausbau erst hinterher und höchstens ein neues Netz je Bild:
+## Bis dahin stimmt der Schatten schon, er kostet nur etwas mehr.
+func _join_shadows(content: Node3D, spread: bool) -> void:
+	for node in content.get_children():
+		if spread:
+			await get_tree().process_frame
+			if not is_instance_valid(content) or content != _content:
+				return
+		# Was beim Öffnen des Dachs ausblendet, behält seinen eigenen Schatten.
+		if is_instance_valid(node) and node is MeshInstance3D and node not in _fading:
+			Geo.join_shadow(node, not spread)
 
 
 ## Die neue Halle steigt um die Höhe der offenen Wände auf, während die alte noch steht. Innen

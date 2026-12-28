@@ -18,7 +18,11 @@ class Part:
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var colors := PackedColorArray()
+	## Lage im eigenen Körper, wenn viele gleiche zu einem Netz werden (UV2).
+	var locals := PackedVector2Array()
 	var indices := PackedInt32Array()
+	## Gröbere Fassungen, die ein angehängter Körper schon mitbringt: Kantenlänge -> Indizes
+	var lods := {}
 
 
 static func material(color: Color, roughness := 0.6, metallic := 0.0, glow := 0.0) -> StandardMaterial3D:
@@ -261,8 +265,10 @@ static func _turned(turn: Vector3) -> Basis:
 	return Basis.from_euler(Vector3(deg_to_rad(turn.x), deg_to_rad(turn.y), deg_to_rad(turn.z)))
 
 
-## Hängt einen Körper an. turned dreht die Normalen und enthält im Gegensatz zu where keine Größe.
-func append(mat: Material, arrays: Array, where: Transform3D, turned: Basis) -> Geo:
+## Hängt einen Körper an. lods: seine gröberen Fassungen aus lods_of(), nur wenn alles aus diesem
+## Material derselbe Körper ist, denn sie gelten dann für alle zusammen.
+## turned dreht die Normalen und enthält im Gegensatz zu where keine Größe.
+func append(mat: Material, arrays: Array, where: Transform3D, turned: Basis, lods := {}) -> Geo:
 	if not _surfaces.has(mat):
 		_surfaces[mat] = Part.new()
 	var part: Part = _surfaces[mat]
@@ -275,37 +281,78 @@ func append(mat: Material, arrays: Array, where: Transform3D, turned: Basis) -> 
 	part.uvs.resize(part.points.size())
 	if arrays[Mesh.ARRAY_COLOR] != null:
 		part.colors.append_array(arrays[Mesh.ARRAY_COLOR])
+	if arrays[Mesh.ARRAY_TEX_UV2] != null:
+		part.locals.append_array(arrays[Mesh.ARRAY_TEX_UV2])
 	for index: int in arrays[Mesh.ARRAY_INDEX]:
 		part.indices.append(base + index)
+	for size: float in lods:
+		var coarse: PackedInt32Array = part.lods.get(size, PackedInt32Array())
+		for index: int in lods[size]:
+			coarse.append(base + index)
+		part.lods[size] = coarse
 	return self
 
 
 func mesh() -> ArrayMesh:
 	var result := ArrayMesh.new()
 	for mat: Material in _surfaces:
-		var part: Part = _surfaces[mat]
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = part.points
-		arrays[Mesh.ARRAY_NORMAL] = part.normals
-		arrays[Mesh.ARRAY_TEX_UV] = part.uvs
-		if not part.colors.is_empty():
-			arrays[Mesh.ARRAY_COLOR] = part.colors
-		arrays[Mesh.ARRAY_INDEX] = part.indices
-		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(mat), [], (_surfaces[mat] as Part).lods)
 		result.surface_set_material(result.get_surface_count() - 1, mat)
+	_remember(result, _surfaces.keys().map(_arrays))
 	return result
+
+
+func _arrays(mat: Material) -> Array:
+	var part: Part = _surfaces[mat]
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = part.points
+	arrays[Mesh.ARRAY_NORMAL] = part.normals
+	arrays[Mesh.ARRAY_TEX_UV] = part.uvs
+	if not part.locals.is_empty():
+		arrays[Mesh.ARRAY_TEX_UV2] = part.locals
+	if not part.colors.is_empty():
+		arrays[Mesh.ARRAY_COLOR] = part.colors
+	arrays[Mesh.ARRAY_INDEX] = part.indices
+	return arrays
+
+
+## Merkt sich die Punkte am Netz: Sie von der Grafikkarte zurückzulesen hält das Bild an.
+static func _remember(made: ArrayMesh, all: Array) -> void:
+	made.set_meta("parts", all)
+
+
+## Punktlisten je Material eines fertigen Netzes, nur zum Lesen.
+static func parts(source: ArrayMesh) -> Array:
+	if source.has_meta("parts"):
+		return source.get_meta("parts")
+	return range(source.get_surface_count()).map(source.surface_get_arrays)
+
+
+## Gröbere Fassungen je Material eines Netzes aus mesh_with_lods().
+static func lods_of(source: ArrayMesh) -> Array:
+	return source.get_meta("lods", [])
 
 
 ## Wie mesh(), dazu gröbere Fassungen für die Ferne, zwischen denen die Engine selbst wählt.
 ## Kostet rund 1 ms je 1000 Dreiecke: nur für Netze, die einmal gebaut und oft gezeigt werden.
 func mesh_with_lods() -> ArrayMesh:
-	var fine := mesh()
-	var result := ImporterMesh.new()
-	for i in fine.get_surface_count():
-		result.add_surface(Mesh.PRIMITIVE_TRIANGLES, fine.surface_get_arrays(i), [], {}, fine.surface_get_material(i))
-	result.generate_lods(60.0, 25.0, [])
-	return result.get_mesh()
+	var steps := ImporterMesh.new()
+	for mat: Material in _surfaces:
+		steps.add_surface(Mesh.PRIMITIVE_TRIANGLES, _arrays(mat), [], {}, mat)
+	steps.generate_lods(60.0, 25.0, [])
+	var result := steps.get_mesh()
+	var all := []
+	var coarse := []
+	for i in steps.get_surface_count():
+		all.append(steps.get_surface_arrays(i))
+		var lods := {}
+		for level in steps.get_surface_lod_count(i):
+			lods[steps.get_surface_lod_size(i, level)] = steps.get_surface_lod_indices(i, level)
+		coarse.append(lods)
+	_remember(result, all)
+	result.set_meta("lods", coarse)
+	return result
 
 
 ## Verbiegt alles bisher Gebaute: warp bildet einen Punkt auf seinen neuen Ort ab. Kanten über longest
@@ -369,10 +416,11 @@ static func join_shadows(root: Node) -> void:
 		join_shadow(node)
 
 
-static func join_shadow(node: MeshInstance3D) -> void:
+## with_lods: ohne gröbere Fassungen ist das Netz viel schneller gebaut, für den laufenden Betrieb.
+static func join_shadow(node: MeshInstance3D, with_lods := true) -> void:
 	if node.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON or node.mesh is not ArrayMesh or node.mesh.get_surface_count() < 2:
 		return
-	var joined := _joined(node.mesh)
+	var joined := _joined(node.mesh, with_lods)
 	if joined == null:
 		return
 	var shadow := MeshInstance3D.new()
@@ -385,24 +433,27 @@ static func join_shadow(node: MeshInstance3D) -> void:
 
 
 ## Dasselbe Netz mit nur einem Material, null wenn ein Teil durchscheint oder sich im Wind bewegt.
-static func _joined(source: ArrayMesh) -> ArrayMesh:
+static func _joined(source: ArrayMesh, with_lods: bool) -> ArrayMesh:
 	if source.has_meta("joined"):
 		return source.get_meta("joined")
 	var result: ArrayMesh = null
 	if range(source.get_surface_count()).all(func(i: int) -> bool: return _is_solid(source.surface_get_material(i))):
 		var geo := Geo.new()
 		var black := material(Color.BLACK)
-		for i in source.get_surface_count():
-			var arrays := source.surface_get_arrays(i)
+		for arrays: Array in parts(source):
+			arrays = arrays.duplicate()
 			arrays[Mesh.ARRAY_TEX_UV] = null
+			arrays[Mesh.ARRAY_TEX_UV2] = null
 			arrays[Mesh.ARRAY_COLOR] = null
 			geo.append(black, arrays, Transform3D.IDENTITY, Basis.IDENTITY)
 		# Autos gleicher Form in anderer Farbe teilen sich den Schatten.
 		var key := ["joined", hash((geo._surfaces[black] as Part).points)]
 		if not _shapes.has(key):
-			_shapes[key] = geo.mesh_with_lods()
+			_shapes[key] = geo.mesh_with_lods() if with_lods else geo.mesh()
 		result = _shapes[key]
 	source.set_meta("joined", result)
+	# Ab hier braucht sie niemand mehr, und sie belegen Speicher.
+	source.remove_meta("parts")
 	return result
 
 
