@@ -164,7 +164,7 @@ func refresh(progress: Progress, money: int) -> void:
 	_saved.size = Vector2(PRICE_SIZE.x * clampf(float(money) / price, 0.0, 1.0), PRICE_SIZE.y)
 	match now:
 		State.LOCKED:
-			_now.text = tr("Ab Lagerstufe %d") % Progress.UPGRADES[id].level
+			_now.text = tr("Ab Lagerstufe %d") % progress.needed(id)
 		State.MAXED:
 			_now.text = progress.effect(id, count)
 			_price.text = "MAX"

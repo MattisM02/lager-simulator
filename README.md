@@ -57,9 +57,10 @@ Rundherum:
 - Beim Bauen steht an der Vorschau, warum etwas nicht passt; Flächen, die frei bleiben müssen, sind schraffiert
 - Ein Rahmen zeigt beim Packen die Kiste, um die es geht: grün, wenn der Auftrag sie braucht, rot, wenn nicht
 - Kisten am Boden: überall abstellen und wieder aufheben, je Druck auf E das eine Teil, das man ansieht; vom Fahrzeug aus kommt Bestelltes gleich auf die eigene Palette
+- Werfen: Kisten fliegen je nach Gewicht 2 bis 4 m. Sauber auf dem nächsten Platz der Palette gelandet zählen sie, hart aufgeprallt gehen sie kaputt; Mitarbeiter treten zur Seite
 - Aufräumen: Stück für Stück, Heiles in die Hände, Kaputtes in den Sack an der Hüfte; der ist schnell voll und wird am Behälter mit einem Griff leer. Zeichen darüber sagen, was wohin gehört, und was hinter Regalen landet, rutscht heraus
 - Falsch Gepacktes kommt mit einem Griff wieder heraus, auch wenn es unten im Stapel steckt
-- BT auf Ruf: Ausbau ab Lagerstufe 5, sobald der Tragegurt voll ausgebaut ist. Der zuletzt gefahrene BT kommt samt Palette; in der letzten Stufe fährt er beim Packen von selbst mit
+- BT auf Ruf: Ausbau ab Lagerstufe 7, 12 und 17 (6.000, 25.000, 90.000 €), sobald der Tragegurt voll ausgebaut ist. Der zuletzt gefahrene BT kommt samt Palette; in der letzten Stufe fährt er beim Packen von selbst mit
 - Bedienhilfen, einzeln abschaltbar: großzügiges Greifen, Lenkhilfe beim Einfahren mit leerer Gabel, Antippen statt Halten, ruhiges Bild. E bremst das Fahrzeug und steigt ab
 - Weiterspielen genau dort, wo man stand oder saß
 - Titelbild mit Weiterspielen, Neu anfangen (der alte Stand bleibt als `spielstand.dat.vorher` liegen), Einstellungen und Beenden
@@ -79,6 +80,7 @@ Rundherum:
 | R / F | Gabel heben (aufnehmen) / senken (absetzen); zu Fuß stellt F die Kiste auf den Boden |
 | Q | Packung drehen, beim Fahrzeug die oberste wieder nehmen |
 | C | BT rufen und wieder anhalten (Ausbau) |
+| Rechte Maustaste | Oberste Kiste werfen: kurz legt sie vor die Füße, länger halten wirft weiter (Gamepad: Steuerkreuz rechts) |
 | 1 2 3 | Stapler: Gabel auf Regalebene |
 | Leertaste | springen, im Fahrzeug bremsen |
 | G | Hupe von BT und Stapler (Gamepad: LB und RB zusammen) |

@@ -32,6 +32,7 @@ const ACTIONS := {
 	&"horn": [&"gehen", "Hupe", &"hupe", RIDE],
 	&"interact": [&"packen", "Greifen, einsteigen", &"hand", FOOT | RIDE],
 	&"put_down": [&"packen", "Kiste abstellen", &"abstellen", FOOT],
+	&"throw": [&"packen", "Kiste werfen", &"wurf", FOOT],
 	&"call_jack": [&"packen", "BT rufen", &"ruf", FOOT],
 	&"turn_pack": [&"packen", "Packung drehen", &"drehen", FOOT],
 	&"toggle_guide": [&"packen", "Wegweiser", &"ziel", FOOT | RIDE | PLAN],
@@ -72,7 +73,7 @@ const NAMES := {KEY_SPACE: "Leertaste", KEY_SHIFT: "Umschalt", KEY_CTRL: "Strg",
 		KEY_KP_ENTER: "Num Enter", KEY_KP_ADD: "Num +", KEY_KP_SUBTRACT: "Num -", KEY_KP_MULTIPLY: "Num *", KEY_KP_DIVIDE: "Num /", KEY_KP_PERIOD: "Num ,",
 		KEY_NUMLOCK: "Num", KEY_PAUSE: "Untbr", KEY_SCROLLLOCK: "Rollen", KEY_PRINT: "Druck"}
 const DEAD_KEYS := {KEY_QUOTELEFT: 94, KEY_EQUAL: 180}
-const MOUSE_NAMES := {MOUSE_BUTTON_LEFT: "Maus links", MOUSE_BUTTON_RIGHT: "Maus rechts", MOUSE_BUTTON_MIDDLE: "Mausrad", MOUSE_BUTTON_XBUTTON1: "Maus 4", MOUSE_BUTTON_XBUTTON2: "Maus 5"}
+const MOUSE_NAMES := {MOUSE_BUTTON_LEFT: "Maus L", MOUSE_BUTTON_RIGHT: "Maus R", MOUSE_BUTTON_MIDDLE: "Mausrad", MOUSE_BUTTON_XBUTTON1: "Maus 4", MOUSE_BUTTON_XBUTTON2: "Maus 5"}
 const BUTTON_NAMES := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y", JOY_BUTTON_BACK: "View", JOY_BUTTON_START: "≡",
 		JOY_BUTTON_LEFT_STICK: "L3", JOY_BUTTON_RIGHT_STICK: "R3", JOY_BUTTON_LEFT_SHOULDER: "LB", JOY_BUTTON_RIGHT_SHOULDER: "RB",
 		JOY_BUTTON_DPAD_UP: "↑", JOY_BUTTON_DPAD_DOWN: "↓", JOY_BUTTON_DPAD_LEFT: "←", JOY_BUTTON_DPAD_RIGHT: "→",

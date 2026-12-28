@@ -217,7 +217,7 @@ const UPGRADES := {
 	&"solar": {"name": "Solardach", "group": "Geschäft", "base": 20000, "growth": 1.9, "max": 10, "level": 16, "after": &"tor"},
 	&"schulung": {"name": "Schulung", "group": "Personal", "base": 800, "growth": 1.65, "max": 12, "level": 4},
 	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
-	&"ruf": {"name": "BT auf Ruf", "group": "Selbst arbeiten", "base": 1800, "growth": 1.9, "max": 3, "level": 5, "after": &"tragen"},
+	&"ruf": {"name": "BT auf Ruf", "group": "Selbst arbeiten", "base": 6000, "growth": 1.0, "max": 3, "level": 7, "after": &"tragen", "prices": [6000, 25000, 90000], "levels": [7, 12, 17]},
 	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
 	&"bahn": {"name": "Förderbahn", "group": "Personal", "base": 60000, "growth": 1.25, "max": 20, "level": 20, "after": &"einkaeufer"},
 	&"fluegel": {"name": "Zweite Halle", "group": "Personal", "base": 12000, "growth": 1.9, "max": 5, "level": 12},
@@ -373,3 +373,10 @@ const DAY_GOAL_SHARE := 0.9
 const DAY_GOAL_BONUS := 0.1
 ## Zwischen diesen Uhrzeiten geht in die Kantine, wer gerade nichts zu tun hat.
 const DAY_LUNCH := Vector2(11 * 60 + 30, 12 * 60 + 15)
+## Werfen: Bis x (m/s) übersteht eine Obstkiste jeden Aufprall, ab y keinen, dazwischen steigt die Gefahr gleichmäßig.
+const CRATE_BREAK := Vector2(4.5, 8.5)
+## Auf der Palette zählt sie, wenn sie so nah (m) am nächsten Platz und so aufrecht liegen bleibt.
+const LAND_SIDE := 0.2
+const LAND_TILT := deg_to_rad(12.0)
+## Kommt eine Kiste geflogen, tritt das Personal ihr aus dem Weg: So weit (s) sieht es voraus.
+const DODGE_AHEAD := 0.35

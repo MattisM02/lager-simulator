@@ -204,6 +204,11 @@ func _is_planned(order: Order, index: int) -> bool:
 ## Wer unterwegs ist, weicht den anderen und der Spielfigur aus.
 func _make_room(delta: float) -> void:
 	var places := _members.map(func(member: CrewMember) -> Vector3: return member.position)
+	var thrown := []
+	for thing: Node3D in get_tree().get_nodes_in_group("lying"):
+		if thing is LooseCrate and thing.flying:
+			thrown.append(to_local(thing.global_position))
+			thrown.append(to_local(thing.global_position + thing.linear_velocity * Balance.DODGE_AHEAD))
 	for i in _members.size():
 		var member := _members[i]
 		if member.is_resting() or Entrance.covers(member.position):
@@ -214,6 +219,8 @@ func _make_room(delta: float) -> void:
 				others.append([places[k], _members[k].heading(), i < k])
 		if _game.player.vehicle == null:
 			others.append([to_local(_game.player.global_position), _game.player.rig.yaw, true])
+		for crate in thrown:
+			others.append([crate, member.heading(), false])
 		member.dodge(others, _grid, delta)
 
 
