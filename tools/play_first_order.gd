@@ -163,6 +163,10 @@ func _play() -> void:
 			_release()
 		return
 	var step := _hud._waypoint.step()
+	if step.get("key", "") == "Tab" and not _game.is_on_the_way(step.good):
+		# Bestellt wird sonst mit einem Klick in der Planung.
+		print("%5.1f s      bestellt %s" % [_frame / 60.0, step.good])
+		_game.order_goods(step.good)
 	if step.is_empty() or not (step.at as Vector3).is_finite():
 		_move(&"")
 		return

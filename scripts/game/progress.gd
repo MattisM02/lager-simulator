@@ -32,8 +32,9 @@ const STAR_PRICE := Balance.STAR_PRICE
 ## Ein durchschnittlicher Auftrag hat so viele Kisten und Sorten.
 const USUAL_CRATES := Balance.PALLET_LAYERS * 4
 const USUAL_KINDS := 3.0
-## So viel bringt ein Auftrag dem Personal im Schnitt, abzüglich Ware. Nur für Schätzungen.
-const USUAL_PROFIT := 85.0
+## So viel bringt ein Auftrag dem Personal im Schnitt, abzüglich Ware und auf die Arbeit einer Palette Obst gerechnet.
+## Nur für Schätzungen; ein Test hält es an den wirklichen Löhnen.
+const USUAL_PROFIT := 145.0
 const GOALS: Array[Dictionary] = [
 	{"text": "Verlade deinen ersten Auftrag", "stat": &"shipped", "target": 1, "reward": 150},
 	{"text": "Kaufe einen Ausbau", "stat": &"upgrades", "target": 1, "reward": 150},

@@ -395,10 +395,18 @@ static func _overlap(a: Rect2, b: Rect2) -> float:
 func place(good: StringName, count: int, hurt_packs := 0) -> Piece:
 	var best: Piece = null
 	var least := INF
+	var tries: Array[Piece] = []
 	for at in _spots(shape(good).tile):
 		var piece := Piece.new(good, count)
 		piece.turned = shape(good).turned
 		piece.at = Vector3(at.x, 0, at.y)
+		piece.at.y = rest_height(piece.rect())
+		tries.append(piece)
+	tries.sort_custom(func(a: Piece, b: Piece) -> bool: return a.at.y < b.at.y if a.at.y != b.at.y else a.at.z < b.at.z if a.at.z != b.at.z else a.at.x < b.at.x)
+	for piece in tries:
+		# Tiefer geht vor: Was schon höher anfängt als der beste Fund, braucht niemand mehr zu prüfen.
+		if piece.at.y >= least - 0.001:
+			break
 		var found := check(piece)
 		if found.state == BAD or found.risk >= 1.0:
 			continue

@@ -684,3 +684,93 @@ func test_plan_bar_pages_through_the_whole_assortment() -> void:
 		check(shown in range(1, PlanBar.PER_PAGE + 1), "%d Waren auf Seite %d" % [shown, page + 1])
 		bar.turn_page(1)
 	check(seen.size() == Goods.listed().size(), "Nur %d von %d Waren sind bestellbar" % [seen.size(), Goods.listed().size()])
+
+
+## Der ganze Ablauf mit echten Tasten: Weinkartons stürzen, Heiles aufheben, Bruch und Scherben weg, Lache aufsaugen,
+## neu stapeln, fertig. Nur die Wege dazwischen sind abgekürzt.
+func test_breakage_is_cleaned_up_and_the_order_finished() -> void:
+	await _start()
+	var pallet := _shelf_order({&"rotwein": Stack.grip(&"rotwein") * 2})
+	var order := _game.orders[0]
+	for z: float in [-0.3, 0.3]:
+		pallet.put_piece(_piece(&"rotwein", 0.2, z))
+	_game.rng.seed = 3
+	pallet.collapse(null)
+	await physics_frames(90)
+	check(Spills.total() > 0.0 and _group("shards").size() > 0, "Keine Lache oder keine Scherben")
+	check(_game.message.get_connections().size() > 0, "Niemand sagt, was los ist")
+	# Bruch in den Müllbehälter.
+	for i in 12:
+		var broken := _group("lying").filter(func(node: Node) -> bool: return node is Fallen and node.broken)
+		if broken.is_empty() and _player.scraps.is_empty():
+			break
+		if broken and _player.scraps.is_empty():
+			_stand_at(broken[0].global_position + Vector3(0, 0, 0.8), broken[0].global_position)
+		else:
+			_stand_at(_group("bins")[0].global_position + Vector3(1.4, 0, 0), _group("bins")[0].global_position + Vector3.UP * 0.6)
+		await physics_frames(3)
+		_key(KEY_E)
+		await physics_frames(4)
+	check(_player.scraps.is_empty() and not _group("lying").any(func(node: Node) -> bool: return node is Fallen and node.broken), "Bruch liegt noch herum")
+	# Heiles zur Seite, damit die Scherben frei liegen, dann die Scherben.
+	for i in 12:
+		if _group("shards").is_empty():
+			break
+		var shards: Node3D = _group("shards")[0]
+		_stand_at(shards.global_position + Vector3(0, 0, 0.8), shards.global_position)
+		await physics_frames(3)
+		var target := _player.find_target()
+		if target is Fallen:
+			_player.carry([])
+			(target as Fallen).global_position.x += 3.0
+			await physics_frames(2)
+		check(_player.find_target() is Shards, "Vor den Scherben: %s" % _player.find_target())
+		_key(KEY_E)
+		await physics_frames(3)
+	check(_group("shards").is_empty(), "Scherben liegen noch")
+	# Aufsitzen, Bürsten senken, bahnenweise darüber.
+	var scrubber: Scrubber = _group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is Scrubber)[0]
+	_stand_at(scrubber.global_position + scrubber.global_basis.x * 1.2, scrubber.global_position + Vector3.UP * 0.6)
+	await physics_frames(3)
+	_key(KEY_E)
+	await physics_frames(3)
+	check(_player.vehicle == scrubber, "Nicht aufgestiegen: %s" % _player.vehicle)
+	_key(KEY_R)
+	await physics_frames(3)
+	check(scrubber.working, "Bürsten bleiben oben")
+	pallet.get_parent().get_parent().global_position = Vector3(8, 0, 12)
+	for round in 14:
+		var wet := Spills.wet_places(0.3)
+		if wet.is_empty():
+			break
+		scrubber.speed = 0.0
+		scrubber.global_transform = Transform3D(Basis.IDENTITY, wet[0] * Vector3(1, 0, 1) + Vector3(0, 0, 1.8))
+		scrubber.reset_physics_interpolation()
+		Input.action_press("move_forward")
+		await physics_frames(200)
+		Input.action_release("move_forward")
+		await physics_frames(30)
+	check(Spills.wet_places(0.3).is_empty(), "Noch %d nasse Stellen, %.2f l" % [Spills.wet_places(0.3).size(), Spills.total()])
+	scrubber.speed = 0.0
+	await physics_frames(3)
+	_player.leave()
+	await physics_frames(3)
+	# Ersatz kommt aus dem Regal: Der Vorrat reicht, der Auftrag wird fertig.
+	check(_whole(&"rotwein") >= order.lines[&"rotwein"], "Es gibt nicht mehr genug Wein")
+	for z: float in [-0.3, 0.3]:
+		pallet.put_piece(_piece(&"rotwein", 0.2, z))
+	check(order.matches(pallet), "Der Auftrag wird nicht fertig")
+
+
+func test_estimated_profit_matches_the_wages() -> void:
+	var rng := RandomNumberGenerator.new()
+	var profit := 0.0
+	var work := 0.0
+	for n in 120:
+		rng.seed = n
+		var order := Order.random(6 + n % 25, rng)
+		profit += order.reward
+		work += float(order.effort()) / Progress.USUAL_CRATES
+		for good: StringName in order.lines:
+			profit -= Goods.buy(good) * order.lines[good]
+	check(absf(profit / work / Progress.USUAL_PROFIT - 1.0) < 0.12, "Wirklich %.0f € je Palette, geschätzt %.0f €" % [profit / work, Progress.USUAL_PROFIT])
