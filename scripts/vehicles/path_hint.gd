@@ -58,7 +58,7 @@ func space() -> float:
 ## Seite für den Bildschirm im Fahrzeug: Man sieht den Platz auch beim Blick nach vorn.
 func page() -> Dictionary:
 	var free := blocked > STEPS
-	var words := "frei" if free else "Stopp" if blocked == 1 else ("%.1f m" % space()).replace(".", ",")
+	var words := "frei" if free else "Stopp" if blocked == 1 else Words.decimal(space()) + " m"
 	return {"head": "ZURÜCK", "big": words, "bar": space() / LENGTH, "parts": 4, "warn": space() < 1.0,
 			"rows": [["Platz hinten", &""]]}
 

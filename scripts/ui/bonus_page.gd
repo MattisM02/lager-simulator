@@ -75,12 +75,12 @@ func _add(side: Node, id: StringName, icon: StringName, title: String, color: Co
 
 
 static func times(factor: float) -> String:
-	return "×" + (Ui.number(roundi(factor)) if factor >= 100.0 else ("%.2f" % factor).replace(".", ","))
+	return "×" + (Ui.number(roundi(factor)) if factor >= 100.0 else Words.decimal(factor, 2))
 
 
 func refresh(progress: Progress) -> void:
 	var parts := progress.income_parts()
-	var now := [parts.hash(), progress.sold.hash(), progress.practice.hash(), progress.streak]
+	var now := [Words.is_english(), parts.hash(), progress.sold.hash(), progress.practice.hash(), progress.streak]
 	if now == _shown:
 		return
 	_shown = now
@@ -88,11 +88,11 @@ func refresh(progress: Progress) -> void:
 	_total.text = times(total)
 	var left := int(Progress.UPGRADES[&"vertraege"].max) - progress.count(&"vertraege")
 	var hints := {
-		&"level": "Mit jeder Stufe +%d %%" % roundi(Progress.LEVEL_BONUS * 100.0),
-		&"deals": "Unter Ausbauten, noch %d-mal" % left if left > 0 else "Voll ausgebaut",
-		&"tiers": "Jede geschaffte Stufe +%d %%" % roundi(Progress.TIER_BONUS * 100.0),
-		&"rows": "Je %d Stück Seite an Seite +%s" % [RackRows.GROUP, RackRows.percent(1)],
-		&"stars": "Jeder Stern +%d %%, ab Lagerstufe %d umziehen" % [roundi(Progress.STAR_BONUS * 100.0), Progress.MOVE_LEVEL],
+		&"level": tr("Mit jeder Stufe +%d %%") % roundi(Progress.LEVEL_BONUS * 100.0),
+		&"deals": tr("Unter Ausbauten, noch %d-mal") % left if left > 0 else "Voll ausgebaut",
+		&"tiers": tr("Jede geschaffte Stufe +%d %%") % roundi(Progress.TIER_BONUS * 100.0),
+		&"rows": tr("Je %d Stück Seite an Seite +%s") % [RackRows.GROUP, RackRows.percent(1)],
+		&"stars": tr("Jeder Stern +%d %%, ab Lagerstufe %d umziehen") % [roundi(Progress.STAR_BONUS * 100.0), Progress.MOVE_LEVEL],
 	}
 	for id: StringName in parts:
 		# Der Balken zeigt, welchen Teil des Ganzen dieser Bonus trägt.
@@ -101,17 +101,17 @@ func refresh(progress: Progress) -> void:
 	for each: StringName in Goods.CATALOG:
 		if progress.sold.get(each, 0) > progress.sold.get(good, 0):
 			good = each
-	_lines[&"goods"].show_bonus(times(progress.good_factor(good)), "%s Stufe %d. Jede verkaufte Kiste zählt" % [Goods.title(good), progress.good_level(good)],
+	_lines[&"goods"].show_bonus(times(progress.good_factor(good)), tr("%s Stufe %d. Jede verkaufte Kiste zählt") % [Goods.title(good), progress.good_level(good)],
 			progress.good_part(good))
 	var title := "BT"
 	for each: String in progress.practice:
 		if progress.practice[each] > progress.practice.get(title, 0.0):
 			title = each
-	_lines[&"practice"].show_bonus(times(progress.practice_factor(title)), "%s Stufe %d. Mit Palette fahren" % [title, progress.practice_level(title)],
+	_lines[&"practice"].show_bonus(times(progress.practice_factor(title)), tr("%s Stufe %d. Mit Palette fahren") % [tr(title), progress.practice_level(title)],
 			progress.practice_part(title))
 	_lines[&"streak"].show_bonus(times(progress.streak_factor()), "Selbst verladen, bis ×2 ohne lange Pause",
 			progress.streak_factor() - 1.0)
-	_lines[&"haste"].show_bonus("bis " + times(Progress.HASTE[0].factor), "Nah an deiner Bestzeit bleiben", 0.0)
-	_lines[&"clean"].show_bonus(times(Progress.CLEAN_FACTOR), "%d m fahren, ohne anzustoßen" % roundi(Progress.CLEAN_WAY), 0.0)
+	_lines[&"haste"].show_bonus(tr("bis %s") % times(Progress.HASTE[0].factor), "Nah an deiner Bestzeit bleiben", 0.0)
+	_lines[&"clean"].show_bonus(times(Progress.CLEAN_FACTOR), tr("%d m fahren, ohne anzustoßen") % roundi(Progress.CLEAN_WAY), 0.0)
 	for id: StringName in [&"haste", &"clean"]:
 		_lines[id].meter.modulate.a = 0.0

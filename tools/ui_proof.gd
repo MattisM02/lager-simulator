@@ -1,7 +1,7 @@
 extends SceneTree
 ## Prüfbogen für die optische Mitte: zeichnet jeden Baustein der Oberfläche in allen Zuständen, misst, wie weit die sichtbaren
 ## Bildpunkte von der Mitte ihrer Fläche weg sind, und legt vergrößerte Bilder mit Fadenkreuz ab.
-##   godot --path . --audio-driver Dummy --screen 1 -s res://tools/ui_proof.gd -- <Ordner>
+##   godot --path . --audio-driver Dummy --screen 1 -s res://tools/ui_proof.gd -- <Ordner> [en]
 ## Gemessen wird, was sich ändert, wenn man das Motiv ausblendet: Hintergrund, Rand und Schatten zählen also nicht mit.
 ## Senkrecht zählt bei Schrift die Höhe von H und 0, damit g und Ü nichts verschieben. Bei Zeichen zählt
 ## die Mitte zwischen Umriss und Schwerpunkt.
@@ -31,6 +31,8 @@ func _run() -> void:
 	await process_frame
 	create_timer(120.0).timeout.connect(quit.bind(1))
 	_folder = OS.get_cmdline_user_args()[0]
+	if "en" in OS.get_cmdline_user_args():
+		Settings.change(&"sprache", 1)
 	DirAccess.make_dir_recursive_absolute(_folder)
 	for scale in SCALES:
 		await _proof(scale)

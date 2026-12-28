@@ -30,8 +30,8 @@ const TILE := 24
 const TRACK_WAY := {"wheel": 7.0, "foot": 5.0}
 const FOOT_STEP := 0.68
 const WHEEL_STEP := 0.18
-## Klänge: Glas bricht, Flüssigkeit platscht, Scherben werden aufgehoben. Platzhalter für den Klang-Agenten.
-const SOUNDS := {"smash": &"crate", "pour": &"step", "pick": &"crate"}
+## Klänge: Glas bricht, Flüssigkeit platscht, Scherben werden aufgehoben.
+const SOUNDS := {"smash": &"bottle_break", "pour": &"spill", "pick": &"shards"}
 
 ## Anzeigename, Farbe, Deckkraft bei 2 mm, Höhe in Ruhe (mm), Fließfreude 0 bis 1, Rauheit
 ## (klein = spiegelt), wie rutschig und wie klebrig (0 bis 1), Schaum 0 bis 1, Glasfarbe der Scherben.
@@ -142,7 +142,7 @@ static func smash(at: Vector3, kind: StringName, liters: float, direction := Vec
 	if _here == null:
 		return
 	pour(at, kind, liters, direction)
-	Noises.play(_here, SOUNDS.smash, at, 0.0, 1.9)
+	Noises.play(_here, SOUNDS.smash, at)
 	Shards.scatter(_here, at + Vector3(direction.x, 0, direction.z) * 0.06, KINDS[kind].glass)
 
 
@@ -283,7 +283,7 @@ func _pour(at: Vector3, kind: StringName, liters: float, direction: Vector3) -> 
 			left -= part
 	_sources.append({"spot": _place(spot), "way": way, "left": left, "all": left, "sort": sort})
 	version += 1
-	Noises.play(self, SOUNDS.pour, at, -6.0, 0.7)
+	Noises.play(self, SOUNDS.pour, at)
 	spilled.emit(at, kind, liters)
 
 

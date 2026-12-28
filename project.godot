@@ -147,6 +147,10 @@ scrub={
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":82)]
 }
 
+[internationalization]
+
+locale/fallback="de"
+
 [physics]
 
 common/physics_interpolation=true

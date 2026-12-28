@@ -1,0 +1,581 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Feierabend · Angefangenes noch fertig machen, dann ausstempeln"
+msgstr "End of shift · Finish what you started, then clock out"
+
+msgid "Kisten zurück ins Regal gestellt"
+msgstr "Crates put back in storage"
+
+msgid "E  Tür öffnen"
+msgstr "E  Open door"
+
+msgid "Erst umziehen"
+msgstr "Get changed first"
+
+msgid "Ausstempeln ab %s"
+msgstr "Clock out from %s"
+
+msgid "E  Nach Hause fahren"
+msgstr "E  Drive home"
+
+msgid "Umziehen"
+msgstr "Get changed"
+
+msgid "Einstempeln"
+msgstr "Clock in"
+
+msgid "Ausstempeln"
+msgstr "Clock out"
+
+msgid "Ins Lager"
+msgstr "To the warehouse"
+
+msgid "Nach Hause"
+msgstr "Home"
+
+msgid "Vor WA 3 ist ein Lagerplatz"
+msgstr "A storage spot blocks WA 3"
+
+msgid "%s, Stufe %d: zahlt %s"
+msgstr "%s, level %d: pays %s"
+
+msgid "später"
+msgstr "later"
+
+msgid "Scheuersaugmaschine"
+msgstr "Floor scrubber"
+
+msgid "Obst steht jetzt in Bodenreihen"
+msgstr "Fruit now stands in floor rows"
+
+msgid "Auf den Platz stellen"
+msgstr "Put it in its spot"
+
+msgid "Bodenreihe"
+msgstr "Floor row"
+
+msgid "Bodenreihen"
+msgstr "Floor rows"
+
+msgid "die Bodenreihe"
+msgstr "the floor row"
+
+msgid "Hier ist eine Bodenreihe"
+msgstr "There is a floor row here"
+
+msgid "Regale"
+msgstr "Racks"
+
+msgid "das Regal"
+msgstr "the rack"
+
+msgid "Ziehen versetzt %s"
+msgstr "Drag to move %s"
+
+msgid "Reinigungsplatz freihalten"
+msgstr "Keep the cleaning area clear"
+
+msgid "Eingang freihalten"
+msgstr "Keep the entrance clear"
+
+msgid "%s steht wieder am alten Platz."
+msgstr "%s is back in its old place."
+
+msgid "Hier liegt schon Ware, %s bleibt."
+msgstr "There are goods here already, %s stays."
+
+msgid "%s steht wieder."
+msgstr "%s is back."
+
+msgid "Erst %s leer räumen."
+msgstr "Empty %s first."
+
+msgid "%s verkauft: +%s"
+msgstr "%s sold: +%s"
+
+msgid "Verlade 200 Kisten"
+msgstr "Load 200 crates"
+
+msgid "Verlade 4.000 Kisten"
+msgstr "Load 4,000 crates"
+
+msgid "WA 3 offen, +%d %% je Auftrag"
+msgstr "WA 3 open, +%d%% per order"
+
+msgid "Reihe voll: jetzt +%s Erlös durch volle Reihen."
+msgstr "Row complete: now +%s revenue from full rows."
+
+msgid "Reihe unterbrochen: noch +%s Erlös durch volle Reihen."
+msgstr "Row broken: still +%s revenue from full rows."
+
+msgid "Kein Lagerplatz frei"
+msgstr "No storage spot free"
+
+msgid "Reihe bauen"
+msgstr "Build a row"
+
+msgid "Stapelfolge"
+msgstr "Stacking order"
+
+msgid "von unten nach oben"
+msgstr "from bottom to top"
+
+msgid "Zerbrechlich"
+msgstr "Fragile"
+
+msgid "sanft bremsen, weite Kurven"
+msgstr "brake gently, take wide turns"
+
+msgid "Doppelfuhre"
+msgstr "Double load"
+
+msgid "beide kurz nacheinander verladen"
+msgstr "load both shortly after each other"
+
+msgid "Abholfenster"
+msgstr "Pickup window"
+
+msgid "verladen, solange der Abholer da ist"
+msgstr "load while the pickup truck is here"
+
+msgid "Normaler Tag"
+msgstr "Normal day"
+
+msgid "Erntetag"
+msgstr "Harvest day"
+
+msgid "Andrang"
+msgstr "Busy day"
+
+msgid "Schontag"
+msgstr "Easy day"
+
+msgid "Großkunde"
+msgstr "Major customer"
+
+msgid "Chefsache"
+msgstr "Boss's business"
+
+msgid "Rekordtag"
+msgstr "Record day"
+
+msgid "Eiltag"
+msgstr "Rush day"
+
+msgid "Sonderwünsche"
+msgstr "Special requests"
+
+msgid "Stapeltag"
+msgstr "Stacking day"
+
+msgid "Porzellantag"
+msgstr "China day"
+
+msgid "Zwillingstag"
+msgstr "Twin day"
+
+msgid "Termintag"
+msgstr "Deadline day"
+
+msgid "Betriebsausflug"
+msgstr "Staff outing"
+
+msgid "Hochsaison"
+msgstr "Peak season"
+
+msgid "Meisterprüfung"
+msgstr "Master's exam"
+
+msgid "Räumungsverkauf"
+msgstr "Clearance sale"
+
+msgid "auf dem Weg zur Schicht"
+msgstr "on the way to work"
+
+msgid "auf der Scheuersaugmaschine"
+msgstr "on the floor scrubber"
+
+msgid "Abkürzen"
+msgstr "Skip"
+
+msgid "Kiste abstellen"
+msgstr "Put crate down"
+
+msgid "Scheuern"
+msgstr "Scrub"
+
+msgid "E  Scherben aufheben"
+msgstr "E  Pick up shards"
+
+msgid "put_down  %s abstellen"
+msgstr "put_down  Put down %s"
+
+msgid "F  Einlagern   ·   Punktlandung! %s"
+msgstr "F  Store   ·   Spot on! %s"
+
+msgid "F  Einlagern   ·   %s   ·   Mitte: %d cm %s"
+msgstr "F  Store   ·   %s   ·   Centre: %d cm %s"
+
+msgid "Volle Reihen"
+msgstr "Full rows"
+
+msgid "Je %d Stück Seite an Seite +%s"
+msgstr "Every %d side by side +%s"
+
+msgid "Aufträge"
+msgstr "Orders"
+
+msgid "Kisten"
+msgstr "Crates"
+
+msgid "Nächster Tag"
+msgstr "Next day"
+
+msgid "Feierabend"
+msgstr "End of shift"
+
+msgid "Tag %d"
+msgstr "Day %d"
+
+msgid "Tag %d geschafft"
+msgstr "Day %d done"
+
+msgid "%s%d %% zu gestern"
+msgstr "%s%d%% vs yesterday"
+
+msgid "Halle, Lagerplätze, Fahrzeuge und Ware"
+msgstr "Hall, storage, vehicles and goods"
+
+msgid "Hilfen"
+msgstr "Assistance"
+
+msgid "Greifen"
+msgstr "Grabbing"
+
+msgid "Genau zielen"
+msgstr "Precise aim"
+
+msgid "Großzügig"
+msgstr "Generous"
+
+msgid "In Paletten einfahren"
+msgstr "Entering pallets"
+
+msgid "Allein"
+msgstr "Unaided"
+
+msgid "Lenkhilfe"
+msgstr "Steering aid"
+
+msgid "Rennen, mehr Kisten"
+msgstr "Run, more crates"
+
+msgid "Halten"
+msgstr "Hold"
+
+msgid "Antippen"
+msgstr "Tap"
+
+msgid "Bild beim Bewegen"
+msgstr "Camera motion"
+
+msgid "Ruhig"
+msgstr "Calm"
+
+msgid "Lebendig"
+msgstr "Lively"
+
+msgid "Abreißen"
+msgstr "Demolish"
+
+msgid "+%s je Palette"
+msgstr "+%s per pallet"
+
+msgid "Einkauf %s, Verkauf %s je Palette. %s"
+msgstr "Buy %s, sell %s per pallet. %s"
+
+msgid "Mehr Platz für Ware. Noch %d-mal möglich."
+msgstr "More room for goods. Possible %d more times."
+
+msgid "+½ Preis"
+msgstr "+½ price"
+
+msgid "je Lagerplatz zurück. Er muss leer sein."
+msgstr "back per storage spot. It must be empty."
+
+msgid "Belegte Lagerplätze"
+msgstr "Storage spots in use"
+
+msgid "Tank läuft leer"
+msgstr "Tank is draining"
+
+msgid "Tank voll   ·   Zum Ablauf am Ladegerät fahren"
+msgstr "Tank full   ·   Drive to the drain by the charger"
+
+msgid "scrub  Bürsten heben"
+msgstr "scrub  Raise brushes"
+
+msgid "scrub  Bürsten senken"
+msgstr "scrub  Lower brushes"
+
+msgid "Licht über den Reihen"
+msgstr "Lights above the rows"
+
+msgid "Spaghetti"
+msgstr "Spaghetti"
+
+msgid "Nudeln und Reis"
+msgstr "Pasta and rice"
+
+msgid "Penne"
+msgstr "Penne"
+
+msgid "Spiralnudeln"
+msgstr "Fusilli"
+
+msgid "Reis"
+msgstr "Rice"
+
+msgid "Mehl"
+msgstr "Flour"
+
+msgid "Backen"
+msgstr "Baking"
+
+msgid "Zucker"
+msgstr "Sugar"
+
+msgid "Salz"
+msgstr "Salt"
+
+msgid "Haferflocken"
+msgstr "Rolled oats"
+
+msgid "Frühstück"
+msgstr "Breakfast"
+
+msgid "Müsli"
+msgstr "Muesli"
+
+msgid "Cornflakes"
+msgstr "Cornflakes"
+
+msgid "Marmelade"
+msgstr "Jam"
+
+msgid "Nusscreme"
+msgstr "Nut spread"
+
+msgid "Tomaten in Stücken"
+msgstr "Chopped tomatoes"
+
+msgid "Konserven"
+msgstr "Tinned food"
+
+msgid "Mais"
+msgstr "Sweetcorn"
+
+msgid "Erbsen und Möhren"
+msgstr "Peas and carrots"
+
+msgid "Ravioli"
+msgstr "Ravioli"
+
+msgid "Thunfisch"
+msgstr "Tuna"
+
+msgid "Gewürzgurken"
+msgstr "Pickles"
+
+msgid "Gläser"
+msgstr "Jars"
+
+msgid "Nudelsoße"
+msgstr "Pasta sauce"
+
+msgid "Ketchup"
+msgstr "Ketchup"
+
+msgid "Sonnenblumenöl"
+msgstr "Sunflower oil"
+
+msgid "Öl und Essig"
+msgstr "Oil and vinegar"
+
+msgid "Essig"
+msgstr "Vinegar"
+
+msgid "Mineralwasser"
+msgstr "Mineral water"
+
+msgid "Getränke"
+msgstr "Drinks"
+
+msgid "Orangenlimo"
+msgstr "Orange soda"
+
+msgid "Cola"
+msgstr "Cola"
+
+msgid "Energydrink"
+msgstr "Energy drink"
+
+msgid "Wasser im Kasten"
+msgstr "Crated water"
+
+msgid "Orangensaft"
+msgstr "Orange juice"
+
+msgid "Apfelsaft"
+msgstr "Apple juice"
+
+msgid "Milch und Eier"
+msgstr "Milk and eggs"
+
+msgid "Eier"
+msgstr "Eggs"
+
+msgid "Bier im Kasten"
+msgstr "Crated beer"
+
+msgid "Bier, Wein und Sekt"
+msgstr "Beer, wine and sparkling wine"
+
+msgid "Dosenbier"
+msgstr "Canned beer"
+
+msgid "Rotwein"
+msgstr "Red wine"
+
+msgid "Weißwein"
+msgstr "White wine"
+
+msgid "Roséwein"
+msgstr "Rosé wine"
+
+msgid "Sekt"
+msgstr "Sparkling wine"
+
+msgid "Gemahlener Kaffee"
+msgstr "Ground coffee"
+
+msgid "Kaffee und Tee"
+msgstr "Coffee and tea"
+
+msgid "Kaffeebohnen"
+msgstr "Coffee beans"
+
+msgid "Kräutertee"
+msgstr "Herbal tea"
+
+msgid "Butterkekse"
+msgstr "Butter biscuits"
+
+msgid "Süßes und Salziges"
+msgstr "Sweets and snacks"
+
+msgid "Schokolade"
+msgstr "Chocolate"
+
+msgid "Fruchtgummi"
+msgstr "Fruit gums"
+
+msgid "Chips"
+msgstr "Crisps"
+
+msgid "Salzstangen"
+msgstr "Pretzel sticks"
+
+msgid "Toastbrot"
+msgstr "Sliced bread"
+
+msgid "Brot"
+msgstr "Bread"
+
+msgid "Knäckebrot"
+msgstr "Crispbread"
+
+msgid "Toilettenpapier"
+msgstr "Toilet paper"
+
+msgid "Papier"
+msgstr "Paper"
+
+msgid "Küchenrolle"
+msgstr "Kitchen roll"
+
+msgid "Taschentücher"
+msgstr "Tissues"
+
+msgid "Waschpulver"
+msgstr "Washing powder"
+
+msgid "Waschen und Putzen"
+msgstr "Laundry and cleaning"
+
+msgid "Flüssigwaschmittel"
+msgstr "Liquid detergent"
+
+msgid "Spülmittel"
+msgstr "Washing-up liquid"
+
+msgid "Müllbeutel"
+msgstr "Bin bags"
+
+msgid "Windeln"
+msgstr "Nappies"
+
+msgid "Hygiene"
+msgstr "Hygiene"
+
+msgid "Shampoo"
+msgstr "Shampoo"
+
+msgid "Zahnpasta"
+msgstr "Toothpaste"
+
+msgid "Hundefutter"
+msgstr "Dog food"
+
+msgid "Tierbedarf"
+msgstr "Pet supplies"
+
+msgid "Katzenfutter"
+msgstr "Cat food"
+
+msgid "Katzenstreu"
+msgstr "Cat litter"
+
+msgid "Akkuschrauber"
+msgstr "Cordless drill"
+
+msgid "Aktionsware"
+msgstr "Special offers"
+
+msgid "Pfannen"
+msgstr "Frying pans"
+
+msgid "Gummistiefel"
+msgstr "Wellies"
+
+msgid "Wasser"
+msgstr "Water"
+
+msgid "Limo"
+msgstr "Soda"
+
+msgid "Bier"
+msgstr "Beer"
+
+msgid "Milch"
+msgstr "Milk"
+
+msgid "Öl"
+msgstr "Oil"
+
+msgid "Saft"
+msgstr "Juice"

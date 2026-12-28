@@ -86,23 +86,23 @@ static func next_step(game: Game) -> Dictionary:
 		var home := _nearest(player, game.sources_of(spare).filter(
 				func(other: Pallet) -> bool: return other.global_position.y < HAND_HEIGHT and not other.is_full()))
 		if home:
-			var away := _step("%s zurückstellen" % Goods.title(spare), home.global_position, 1.0, spare, &"abstellen")
+			var away := _step(Words.of("%s zurückstellen") % Goods.title(spare), home.global_position, 1.0, spare, &"abstellen")
 			away["wrong"] = true
 			return away
 	if order.matches(pallet):
 		if player.vehicle == carrier:
 			var lane := Hall.outbound_lane(order.lane).get_center()
-			var way := _step("Auftrag #%d zu WA %d" % [order.number, order.lane + 1], Vector3(lane.x, 0, lane.y), 1.5, &"", &"verladen", "WA %d" % (order.lane + 1))
+			var way := _step(Words.of("Auftrag #%d zu WA %d") % [order.number, order.lane + 1], Vector3(lane.x, 0, lane.y), 1.5, &"", &"verladen", "WA %d" % (order.lane + 1))
 			way["ready"] = Game.lane_at(carrier.load_point()) == order.lane
 			if way.ready:
 				way.text = "Hier absetzen"
 			return way
-		return _step("Fertig gepackt: %s fahren" % carrier.title, carrier.global_position, 1.2, &"", _sign_of(carrier))
+		return _step(Words.of("Fertig gepackt: %s fahren") % Words.inside(carrier.title), carrier.global_position, 1.2, &"", _sign_of(carrier))
 	var contents := pallet.contents()
 	for good: StringName in contents:
 		var extra: int = contents[good] - order.lines.get(good, 0)
 		if extra > 0:
-			var back := _step("%d× %s zu viel" % [extra, Goods.title(good)], pallet.global_position, 1.0, good, &"", "−%d" % extra)
+			var back := _step(Words.of("%d× %s zu viel") % [extra, Goods.title(good)], pallet.global_position, 1.0, good, &"", "−%d" % extra)
 			back["wrong"] = true
 			return _on_foot(back, player)
 	var in_hand := {}
@@ -130,13 +130,13 @@ static func next_step(game: Game) -> Dictionary:
 		return _on_foot(_step("%s aufheben" % Goods.title(lying.good), lying.global_position, 0.6, lying.good), player)
 	# Hände voll oder nichts mehr zu holen: erst abstellen.
 	if not player.carried.is_empty() and (fetch == &"" or player.carried.size() >= player.max_carried or order.fixed_goods() and fetch not in player.carried):
-		return _step("Kisten auf den %s stellen" % carrier.title, pallet.global_position, 1.0, &"", &"abstellen")
+		return _step(Words.of("Kisten auf den %s stellen") % Words.inside(carrier.title), pallet.global_position, 1.0, &"", &"abstellen")
 	if where:
-		return _on_foot(_step("%d× %s holen" % [missing, Goods.title(fetch)], where.global_position, 1.0, fetch, &"", "%d×" % missing), player)
+		return _on_foot(_step(Words.of("%d× %s holen") % [missing, Goods.title(fetch)], where.global_position, 1.0, fetch, &"", "%d×" % missing), player)
 	var high := game.sources_of(fetch)
 	if not high.is_empty():
-		return _step("%s herunterholen (Gabelstapler)" % Goods.title(fetch), high[0].global_position, 1.0, fetch, &"stapler")
-	var order_more := _step("%s fehlen: in der Planung bestellen" % Goods.title(fetch), Vector3.INF, 0.0, fetch, &"", "bestellen")
+		return _step(Words.of("%s herunterholen (Gabelstapler)") % Goods.title(fetch), high[0].global_position, 1.0, fetch, &"stapler")
+	var order_more := _step(Words.of("%s fehlen: in der Planung bestellen") % Goods.title(fetch), Vector3.INF, 0.0, fetch, &"", "bestellen")
 	order_more["key"] = "Tab"
 	return order_more
 
@@ -167,14 +167,14 @@ static func _store(game: Game) -> Dictionary:
 		if not carrier.load_pallet.fresh and carrier.load_pallet.crates.size() < Game.DELIVERY_CRATES / 2:
 			return {}
 		if player.vehicle != carrier:
-			return _step("Palette einlagern: auf den %s" % carrier.title, carrier.global_position, 1.2, &"", _sign_of(carrier))
+			return _step(Words.of("Palette einlagern: auf den %s") % Words.inside(carrier.title), carrier.global_position, 1.2, &"", _sign_of(carrier))
 		var place := _free_place(carrier, _aimed)
 		_aimed = place
 		if place == Vector3.INF:
 			return {}
 		var ready := not carrier.slot_in_reach().is_empty()
 		var pay := "+" + Ui.euro(game.storing_pay()) if carrier.load_pallet.fresh else ""
-		var way := _step(("Hier einlagern" if ready else "Auf den Platz stellen") + (" · " + pay if pay else ""), place, 1.0, &"", &"fach", pay)
+		var way := _step(Words.of("Hier einlagern" if ready else "Auf den Platz stellen") + (" · " + pay if pay else ""), place, 1.0, &"", &"fach", pay)
 		way["ready"] = ready
 		return way
 	if carrier or player.vehicle and not player.vehicle.has_fork:
@@ -189,7 +189,7 @@ static func _store(game: Game) -> Dictionary:
 		return _step("Palette aufnehmen", pallet.global_position, 1.0, &"", &"palette")
 	var truck := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
 			func(vehicle: Vehicle) -> bool: return vehicle.has_fork and _free_place(vehicle) != Vector3.INF))
-	return _step("Einlagern: %s holen" % (truck as Vehicle).title, truck.global_position, 1.2, &"", _sign_of(truck)) if truck else {}
+	return _step(Words.of("Einlagern: %s holen") % Words.inside((truck as Vehicle).title), truck.global_position, 1.2, &"", _sign_of(truck)) if truck else {}
 
 
 ## Das nächste freie Fach, das dieses Fahrzeug erreicht, oder INF. Nur der Stapler hebt über den Boden.

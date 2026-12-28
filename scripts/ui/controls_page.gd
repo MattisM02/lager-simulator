@@ -441,7 +441,7 @@ func wait_for(action: StringName) -> void:
 	Pad.listening = true
 	_fresh.clear()
 	_calm_reset()
-	_say("„%s“: neue Taste drücken   ·   %s bricht ab" % [Keymap.title(action), "B" if device == Keymap.PAD else "Esc"], Ui.ACCENT)
+	_say(tr("„%s“: neue Taste drücken   ·   %s bricht ab") % [Keymap.title(action), "B" if device == Keymap.PAD else "Esc"], Ui.ACCENT)
 	refresh()
 
 
@@ -459,7 +459,7 @@ func _put(key: int) -> void:
 	# Auf dem Gegenstück ist sie schon: Bei mehreren Aktionen auf einer Taste ist das kein Fehler.
 	var result := Keymap.assign(device, action, key)
 	if not result.done:
-		_say(result.why + "   ·   andere Taste drücken", Ui.BAD)
+		_say(result.why + "   ·   " + tr("andere Taste drücken"), Ui.BAD)
 		return
 	stop()
 	_fresh.assign([action] + result.moved)
@@ -467,7 +467,7 @@ func _put(key: int) -> void:
 	if result.moved.is_empty():
 		_say("%s: %s" % [Keymap.title(action), Keymap.key_name(device, key)], Ui.MONEY)
 	else:
-		_say("Getauscht: " + ", ".join(([action] + result.moved).map(func(each: StringName) -> String:
+		_say(tr("Getauscht: %s") % ", ".join(([action] + result.moved).map(func(each: StringName) -> String:
 			return "%s %s" % [Keymap.title(each), Keymap.key_name(device, Keymap.key_of(device, each))])), Ui.MONEY)
 	Settings.save()
 	refresh()

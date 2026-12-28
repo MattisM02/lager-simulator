@@ -10,6 +10,7 @@ signal closed
 
 const WIDTH := 588.0
 const BUTTON := 250.0
+const LANGUAGE_NAMES: Array[String] = ["Deutsch", "English"]
 
 var is_open := false
 
@@ -87,6 +88,7 @@ func _init(game: Game, plain := false) -> void:
 	_add(lines, &"sichtfeld", SettingRow.slider("Sichtfeld", 60, 100, 1, "°"))
 	_add(lines, &"grafik", SettingRow.choice("Grafik", ["Auto", "Hoch", "Mittel", "Niedrig"], Settings.AUTO))
 	_add(lines, &"vollbild", SettingRow.choice("Anzeige", ["Fenster", "Vollbild"]))
+	_add(lines, &"sprache", SettingRow.choice("Sprache", LANGUAGE_NAMES))
 	lines = _tab("Spielen")
 	_section(lines, "Umsehen")
 	_add(lines, &"maus", SettingRow.slider("Empfindlichkeit", 20, 300, 10, " %"))

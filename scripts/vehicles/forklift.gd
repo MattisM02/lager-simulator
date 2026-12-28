@@ -337,7 +337,7 @@ func _tire(at: Vector3, radius: float) -> Node3D:
 
 ## Gabelhöhe und Ladung; passt die Palette zu einem Auftrag, auch das Tor.
 func show_orders(orders: Array[Order], _pay := Callable()) -> void:
-	var next := {"head": "GABEL", "big": ("%.1f m" % fork_height).replace(".", ","), "gauge": snappedf(fork_height, 0.02),
+	var next := {"head": "GABEL", "big": Words.decimal(fork_height) + " m", "gauge": snappedf(fork_height, 0.02),
 			"top": fork_max, "rows": [["leer", &""]]}
 	if load_pallet:
 		var contents := load_pallet.contents()
@@ -346,7 +346,7 @@ func show_orders(orders: Array[Order], _pay := Callable()) -> void:
 			next.rows = [["leere Palette", &""]]
 		var order := Order.best_for(orders, load_pallet)
 		if order and order.matches(load_pallet):
-			next.head = "AB ZU WA %d" % (order.lane + 1)
+			next.head = tr("AB ZU WA %d") % (order.lane + 1)
 			next.done = true
 	page = next
 

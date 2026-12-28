@@ -134,7 +134,7 @@ func tick(delta: float, quiet: bool) -> void:
 	if _time.text != text:
 		_time.text = text
 		_part.show_value(day.part())
-	var name_now := "Feierabend" if day.is_over() and day.is_working() else "Tag %d" % day.number
+	var name_now := "Feierabend" if day.is_over() and day.is_working() else tr("Tag %d") % day.number
 	if _name.text != name_now:
 		_name.text = name_now
 		Ui.tint(_name, Ui.ACCENT if day.is_over() and day.is_working() else Ui.MUTED)
@@ -143,7 +143,7 @@ func tick(delta: float, quiet: bool) -> void:
 func open(result: Dictionary) -> void:
 	is_open = true
 	_waited = 0.0
-	_title.text = ("Tag %d geschafft" % result.number).to_upper()
+	_title.text = (tr("Tag %d geschafft") % result.number).to_upper()
 	var amounts := [result.shipped, result.own, result.crates]
 	for i in _facts.size():
 		_facts[i].text = Ui.number(amounts[i])
@@ -151,7 +151,7 @@ func open(result: Dictionary) -> void:
 	_trend.visible = before > 0
 	if before > 0:
 		var change := roundi((float(result.earned) / before - 1.0) * 100.0)
-		_trend.text = "%s%d %% zu gestern" % ["+" if change >= 0 else "−", absi(change)]
+		_trend.text = tr("%s%d %% zu gestern") % ["+" if change >= 0 else "−", absi(change)]
 		Ui.tint(_trend, Ui.MONEY if change >= 0 else Ui.BAD)
 	_shade.show()
 	_shade.modulate.a = 0.0
@@ -166,7 +166,7 @@ func proceed() -> void:
 		return
 	is_open = false
 	_count.kill()
-	_veil_text.text = "Tag %d" % (_game.day.number + 1)
+	_veil_text.text = tr("Tag %d") % (_game.day.number + 1)
 	_veil.show()
 	var tween := create_tween()
 	tween.tween_property(_veil, "modulate:a", 1.0, FADE)

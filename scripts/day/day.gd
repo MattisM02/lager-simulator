@@ -265,7 +265,7 @@ func _at_hand() -> Array:
 		if phase == Phase.WORK and is_over():
 			return ["E  Ausstempeln", _stamp_out]
 		if phase == Phase.WORK:
-			return ["Ausstempeln ab %s" % clock_text(Balance.DAY_END), Callable()]
+			return [tr("Ausstempeln ab %s") % clock_text(Balance.DAY_END), Callable()]
 	if phase == Phase.EVENING and _near(Entrance.CAR_SPOT, 2.4):
 		return ["E  Nach Hause fahren", _go_home]
 	return []

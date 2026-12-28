@@ -111,6 +111,19 @@ static func covers(at: Vector3) -> bool:
 			and not (at.x < HALLWAY_WEST and at.z > BLOCK_SOUTH)
 
 
+## Zur Tür im Lager, um den Reinigungsplatz herum: Dort steht die Scheuersaugmaschine im Weg.
+static func _past_cleaning(from: Vector3) -> Vector3:
+	var area := Hall.CLEANING_AREA
+	var north := area.position.y
+	if from.z <= north:
+		return HALL_SPOT
+	var crossing := lerpf(from.x, HALL_SPOT.x, (from.z - north) / (from.z - HALL_SPOT.z))
+	if crossing < area.position.x - 0.4:
+		return HALL_SPOT
+	var beside := area.position.x - 0.6
+	return Vector3(beside, 0, from.z if from.x > area.position.x and from.z < area.end.y + 0.8 else north - 0.6)
+
+
 ## Der nächste Punkt auf dem Fußweg durch die Türen: kurz hinter der nächsten Tür oder das Ziel selbst.
 static func route(from: Vector3, to: Vector3) -> Vector3:
 	var here := _zone(from)
@@ -130,7 +143,7 @@ static func route(from: Vector3, to: Vector3) -> Vector3:
 	# Alles hängt am Flur, nur das Lager liegt hinter dem Abgang.
 	if here == &"lager":
 		# Wer schräg davor steht, geht erst gerade vor die Tür, sonst endet er am Rahmen.
-		return Vector3(WEST + 0.9, 0, HALL_DOOR) if absf(from.z - HALL_DOOR) < 0.35 else HALL_SPOT
+		return Vector3(WEST + 0.9, 0, HALL_DOOR) if absf(from.z - HALL_DOOR) < 0.35 else _past_cleaning(from)
 	if here == &"abgang":
 		if there == &"lager":
 			return Vector3(WEST - 1.2 if absf(from.z - HALL_DOOR) < 0.35 or from.x > STAIR_FOOT else WEST + 1.4, 0, HALL_DOOR)

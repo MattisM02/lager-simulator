@@ -95,15 +95,15 @@ func can_buy(id: StringName) -> bool:
 ## Hinweis zum anvisierten Fach. Nur wo ein Kauf möglich ist, steht die Taste davor.
 func offer(id: StringName) -> String:
 	var progress := _game.progress
-	var title: String = Progress.UPGRADES[id].name
+	var title := tr(Progress.UPGRADES[id].name)
 	if not progress.is_unlocked(id):
-		return "%s   ·   ab Lagerstufe %d" % [title, Progress.UPGRADES[id].level]
+		return tr("%s   ·   ab Lagerstufe %d") % [title, Progress.UPGRADES[id].level]
 	if progress.is_maxed(id):
-		return "%s   ·   voll ausgebaut" % title
+		return tr("%s   ·   voll ausgebaut") % title
 	var price := progress.price(id)
 	if _game.money < price:
-		return "%s   ·   es fehlen noch %s" % [title, Ui.euro(price - _game.money)]
-	return "E  %s kaufen   ·   %s   ·   %s" % [title, Ui.euro(price), progress.effect(id, progress.count(id) + 1)]
+		return tr("%s   ·   es fehlen noch %s") % [title, Ui.euro(price - _game.money)]
+	return tr("E  %s kaufen   ·   %s   ·   %s") % [title, Ui.euro(price), progress.effect(id, progress.count(id) + 1)]
 
 
 func buy(id: StringName) -> void:
@@ -173,13 +173,13 @@ func _show_prices() -> void:
 		if progress.is_maxed(id):
 			text = "voll"
 		elif not progress.is_unlocked(id):
-			text = "ab Stufe %d" % Progress.UPGRADES[id].level
+			text = tr("ab Stufe %d") % Progress.UPGRADES[id].level
 		if label.text != text:
 			label.text = text
 		var color := AFFORDABLE if open else TOO_DEAR
 		if label.modulate != color:
 			label.modulate = color
-	var note := "%d kaufbar" % ready if ready else ""
+	var note := tr("%d kaufbar") % ready if ready else ""
 	if _header.text != note:
 		_header.text = note
 
