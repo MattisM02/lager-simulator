@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode cull_disabled;
 // Arbeiter: dieselben Texturen, aber jede Person mit eigener Weste, Hose, Helm- und Hautfarbe.
 // Welche Stelle was ist, verrät ihre Farbe: Weste und Helm sind kräftig orange, Stoff ist blau.
 
@@ -72,6 +73,13 @@ void fragment() {
 	// Der Schatten bleibt ganz.
 	if (hollow && !IN_SHADOW_PASS && rest.z > 0.92 && abs(rest.x) < 0.19) {
 		discard;
+	}
+	// Nur im offenen Ärmel ist die Rückseite zu sehen, sonst klafft dort ein Loch.
+	if (!FRONT_FACING) {
+		if (!hollow) {
+			discard;
+		}
+		NORMAL = VIEW;
 	}
 	vec3 color = texture(colors, UV).rgb;
 	float high = max(color.r, max(color.g, color.b));
