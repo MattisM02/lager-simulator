@@ -1758,7 +1758,9 @@ func test_hud_card_counts_own_crates() -> void:
 	_check_fits(hud._orders)
 	order.helper = 0
 	await _frames(12)
-	check("2× Äpfel" in _texts(hud._orders), "zählt beim Auftrag des Personals mit")
+	var row := hud._orders.cards()[0]
+	check(not row._mine and not row._grid.visible, "zählt beim Auftrag des Personals mit")
+	check((row._minis[0].get_child(1) as Label).text == "2" and (row._minis[1].get_child(1) as Label).text == "1", "Zeile nennt falsche Mengen")
 
 
 func test_hud_sounds_are_clean() -> void:
@@ -3919,6 +3921,26 @@ func test_hud_orders_are_single_lines_while_planning() -> void:
 	_tap(KEY_TAB)
 	await _frames(120)
 	check(is_equal_approx(hud._orders.cards()[0].size.y, tall), "Karte bleibt nach der Planung klein")
+
+
+func test_hud_staff_orders_shrink_to_lines() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	while _game.orders.size() < 8:
+		_game.orders.append(Order.random(_game.orders.size() + 1, _game.rng))
+	for i in 6:
+		_game.orders[i].helper = i
+		_game.orders[i].work = 0.3
+	hud._orders.refresh()
+	var cards := hud._orders.cards()
+	check(cards.size() == 2 + OrderCards.SLIM_MOST and "+2 weitere" in _texts(hud._orders), "%d Karten: %s" % [cards.size(), _texts(hud._orders)])
+	check(cards[0].number == _game.orders[6].number and cards[1].number == _game.orders[7].number, "Offene Aufträge stehen nicht oben")
+	check(cards[0]._grid.visible and not cards[2]._grid.visible and cards[2].number == _game.orders[0].number, "Zeilen und Karten vertauscht")
+	check(cards[2].get_combined_minimum_size().y < cards[0].get_combined_minimum_size().y * 0.7, "Zeile zu hoch")
+	# Wird ein Auftrag eilig, braucht er dich wieder.
+	_game.orders[3].rush = 60.0
+	hud._orders.refresh()
+	check(hud._orders.cards()[0].number == _game.orders[3].number and hud._orders.cards()[0]._grid.visible, "Eiliger Auftrag bleibt eine Zeile")
 
 
 func test_hud_many_orders_end_in_a_count() -> void:

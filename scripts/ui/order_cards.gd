@@ -2,14 +2,15 @@ class_name OrderCards
 extends VBoxContainer
 ## Rechts oben: die offenen Aufträge als Karten, die ältesten zuerst. Passen nicht alle
 ## untereinander, zählt die letzte Zeile den Rest. In der Planung ist jeder Auftrag nur eine Zeile,
-## und es sind höchstens vier, damit die Halle dahinter frei bleibt.
+## in der Halle nur die, die schon das Personal packt: Sie stehen unter denen, die auf dich warten.
+## Es sind höchstens vier Zeilen, damit die Halle dahinter frei bleibt.
 
 const WIDTH := 284.0
 const RAIN := Color(0.5, 0.78, 1.0)
 ## So viel bleibt unten für Tacho und Werkzeugleiste frei.
 const BELOW := 182.0
 const SLIM := 8.0
-## Mehr Zeilen zeigt die Planung nicht: Was an welchem Tor wartet, steht dort auf dem Boden.
+## Mehr Zeilen gibt es nicht: Was an welchem Tor wartet, steht in der Planung dort auf dem Boden.
 const SLIM_MOST := 4
 
 
@@ -205,14 +206,16 @@ func refresh() -> void:
 	_show_rain()
 	var orders := _game.orders
 	var hurried := _game.rush_order()
+	var room := get_viewport_rect().size.y - Ui.MARGIN - below
+	var own := Guide.own_work(_game)
+	var slim := _game.player.rig.is_plan()
+	if not slim:
+		orders = orders.filter(_is_open.bind(own)) + orders.filter(func(order: Order) -> bool: return not _is_open(order, own))
 	if hurried:
 		# Der eilige steht oben, auch wenn nicht alle Karten Platz haben.
 		orders = orders.duplicate()
 		orders.erase(hurried)
 		orders.push_front(hurried)
-	var room := get_viewport_rect().size.y - Ui.MARGIN - below
-	var own := Guide.own_work(_game)
-	var slim := _game.player.rig.is_plan()
 	var now := [slim, room, own.order.number if own else -1, own.get("have")]
 	for order in orders:
 		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.helper])
@@ -226,6 +229,11 @@ func refresh() -> void:
 					card.show_work(order, _game.crew.pace(order.helper) if order.helper >= 0 else 1.0)
 
 
+## Braucht der Auftrag dich noch? Den Rest packt das Personal allein.
+func _is_open(order: Order, own: Dictionary) -> bool:
+	return order.helper < 0 or order.rush > 0.0 or own.get("order") == order
+
+
 func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool) -> void:
 	add_theme_constant_override("separation", 3 if slim else 6)
 	_count.text = "%d offen" % orders.size() if orders.size() > 0 else "alles verladen"
@@ -233,6 +241,7 @@ func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool) ->
 	var left := room - (get_child(0) as Control).get_combined_minimum_size().y
 	var footer := _more.get_combined_minimum_size().y + gap
 	var fit := 0
+	var rows := 0
 	for i in orders.size():
 		if i == _cards.size():
 			_cards.append(Card.new())
@@ -240,12 +249,13 @@ func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool) ->
 			move_child(_more, -1)
 		var card := _cards[i]
 		card.visible = true
-		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own, slim)
+		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own, slim or not _is_open(orders[i], own))
 		var need := card.get_combined_minimum_size().y + gap
-		if slim and fit == SLIM_MOST or need + (footer if i < orders.size() - 1 else 0.0) > left:
+		if card._slim and rows == SLIM_MOST or need + (footer if i < orders.size() - 1 else 0.0) > left:
 			break
 		left -= need
 		fit += 1
+		rows += int(card._slim)
 		if card.number > _seen:
 			_seen = card.number
 			card.modulate.a = 0.0
