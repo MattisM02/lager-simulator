@@ -65,7 +65,12 @@ var _tail: SpotLight3D
 var _tail_look: StandardMaterial3D
 var _brakes := false
 ## Wird beim Absetzen auf dem Boden oder im Regal gemeldet.
+## Ab so viel verlorenem Tempo (m/s) gilt es als Anstoßen. Sanftes Andocken zählt nicht.
+const JOLT := 1.0
+
 signal pallet_dropped(pallet: Pallet)
+## Angestoßen, mit so viel Tempo.
+signal jolted(force: float)
 
 ## Neigt sich beim Beschleunigen und in Kurven.
 ## Kontaktschatten auf dem Boden (x/z), weich auslaufend.
@@ -213,6 +218,8 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 			if absf(real) < absf(speed):
 				# Aufprall: Tempo ist weg, der Aufbau nickt.
 				_tilt_velocity.x += (speed - real) * 0.25
+				if absf(speed - real) > JOLT:
+					jolted.emit(absf(speed - real))
 				speed = real
 	var lateral := speed * yaw_step / delta
 	_sway(Vector2((speed - old_speed) / delta, lateral), delta)

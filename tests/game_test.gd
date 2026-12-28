@@ -5011,6 +5011,59 @@ func test_delivery_receipt_leaves_the_sign_readable() -> void:
 			line.free()
 
 
+func test_delivery_clean_ride_pays_more() -> void:
+	await _start()
+	var jack := _vehicle("BT")
+	_player.enter(jack)
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 2}
+	var pallet := Pallet.create(&"aepfel", 2)
+	_game.add_child(pallet)
+	pallet.global_transform = Transform3D(Basis.IDENTITY, jack.load_point())
+	jack.grab(pallet)
+	check(jack.load_pallet == pallet, "Palette nicht auf der Gabel")
+	jack.speed = 2.0
+	_game._ride(jack, 4.0)
+	_game._time(order, pallet)
+	check(order.clean == 1.0, "Nach 8 m schon Zuschlag")
+	var before := _game.reward_for(order, true)
+	_game._ride(jack, 2.0)
+	_game._time(order, pallet)
+	check(is_equal_approx(order.clean, Progress.CLEAN_FACTOR), "Nach 12 m kein Zuschlag")
+	check(absi(_game.reward_for(order, true) - roundi(before * 1.2)) <= 1, "Lohn: %d statt %d" % [_game.reward_for(order, true), roundi(before * 1.2)])
+	check(_game.receipt_steps(order, 1).has("Saubere Fahrt  ×1,2"), "Fehlt in der Abrechnung")
+	# Gegen die Westwand fahren
+	_put(jack, Vector3(Hall.WEST + 5.0, 0, 6), PI / 2)
+	_send_keys([KEY_W], true)
+	for i in 300:
+		await physics_frames(1)
+		if pallet.jolted:
+			break
+	_send_keys([KEY_W], false)
+	check(pallet.jolted, "Wand zählt nicht als Anstoßen, x = %.1f" % jack.global_position.x)
+	_game._time(order, pallet)
+	check(order.clean == 1.0, "Trotz Anstoßen Zuschlag")
+
+
+func test_plan_hall_asks_before_building() -> void:
+	await _start()
+	_game.money = 9000
+	_player.rig.toggle_plan()
+	await _frames(90)
+	var bar := get_tree().get_first_node_in_group("plan_bar") as PlanBar
+	var south := _game.hall.south
+	bar._hall.push()
+	check(_game.hall.south == south and _game.money == 9000, "Baut beim ersten Druck")
+	check(bar._hall._sub.text == "Nochmal: bauen", "Kachel: '%s'" % bar._hall._sub.text)
+	_check_fits(bar)
+	bar._hall_ask = null
+	bar.refresh()
+	check(bar._hall._sub.text == Ui.euro(Game.EXTENSION_PRICE), "Frage bleibt stehen")
+	bar._hall.push()
+	bar._hall.push()
+	check(_game.money == 9000 - Game.EXTENSION_PRICE, "Zweiter Druck baut nicht: %d €" % _game.money)
+
+
 func test_delivery_sold_goods_level_up() -> void:
 	await _start()
 	var progress := _game.progress
