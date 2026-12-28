@@ -3,6 +3,7 @@ extends SceneTree
 ##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/benchmark.gd -- [Angaben]
 ## Angaben: 1440p oder 1080p, hoch, mittel oder niedrig, klein (Lager vom ersten Tag),
 ## bilder (speichert je Szene ein Foto unter user://benchmark), sonst Teile von Szenennamen.
+## Eigene Szenen: je eine Datei in tools/benchmark_scenes, siehe benchmark_scene.gd.
 ## skripte: statt der Szenen, was jedes Skript je Bild und je Physikschritt kostet.
 ## werte=<Datei>: schreibt alle Bilder einzeln heraus, für benchmark_compare.gd.
 ##
@@ -20,6 +21,7 @@ extends SceneTree
 
 const GOAL := 1000.0 / 60.0
 const SECONDS := 8.0
+const OWN_SCENES := "res://tools/benchmark_scenes"
 ## Regalreihen quer zur Fahrgasse in der Mitte.
 const ROWS: Array[float] = [1.0, 8.0, 15.0, 22.0, 29.0, 36.0, 43.0]
 const COLUMNS: Array[float] = [-21.76, -18.88, -16.0, -13.12, -10.24, -7.36, 7.36, 10.24, 13.12, 16.0, 18.88, 21.76]
@@ -44,6 +46,8 @@ var _photos := false
 var _scripts := false
 var _values: FileAccess
 var _wanted: Array[String] = []
+## Name -> Szene aus einer eigenen Datei.
+var _own := {}
 var _size := Vector2i(2560, 1440)
 var _quality := Game.Quality.HIGH
 
@@ -87,8 +91,13 @@ func _run() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(), true)
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	for file in DirAccess.get_files_at(OWN_SCENES):
+		if file.ends_with(".gd"):
+			_own[file.get_basename()] = (load(OWN_SCENES.path_join(file)) as GDScript).new()
 	if not _small:
 		_game._saved = _full_warehouse()
+		for title: String in _own:
+			_own[title].fill(_game._saved)
 	_player = _game.get_node("Player")
 	_player.capture_mouse = false
 	root.add_child(_game)
@@ -117,7 +126,7 @@ func _run() -> void:
 	await _wait(3.0)
 	if _scripts:
 		for spot: Array in [["In der Halle", 0.2], ["In der Planung", 0.82]]:
-			_stand(Vector3(0, 0, 18), 0.6, spot[1])
+			stand(Vector3(0, 0, 18), 0.6, spot[1])
 			await _wait(1.0)
 			print(spot[0])
 			_cost_of(&"_process")
@@ -125,6 +134,14 @@ func _run() -> void:
 	else:
 		_print_load()
 		await _scenes()
+		for title: String in _own:
+			var own: Object = _own[title]
+			own.bench = self
+			own.game = _game
+			own.player = _player
+			if _is_wanted(title) and own.is_possible():
+				await _scene(title, own.set_up, own.move, own.seconds)
+				own.tear_down()
 		_print_load()
 	quit()
 
@@ -166,11 +183,11 @@ func _cost_of(method: StringName) -> void:
 func _scenes() -> void:
 	# Zu Fuß durch eine Regalgasse, dabei umsehen.
 	await _scene("gasse", func() -> void:
-		_stand(Vector3(-19, 0, 4.4), -PI / 2, 0.0)
+		stand(Vector3(-19, 0, 4.4), -PI / 2, 0.0)
 		Input.action_press("move_forward"), _sway.bind(-PI / 2, 0.5))
 	# Ich-Ansicht quer durch die ganze Halle, einmal rundherum.
-	await _scene("halle", _stand.bind(Vector3(0, 0, 46), 0.0, 0.0), func(at: float) -> void: _player.rig.yaw = at / SECONDS * TAU)
-	await _scene("dritte", _stand.bind(Vector3(0, 0, 18), 0.0, 0.2), func(at: float) -> void: _player.rig.yaw = at / SECONDS * TAU)
+	await _scene("halle", stand.bind(Vector3(0, 0, 46), 0.0, 0.0), func(at: float) -> void: _player.rig.yaw = at / SECONDS * TAU)
+	await _scene("dritte", stand.bind(Vector3(0, 0, 18), 0.0, 0.2), func(at: float) -> void: _player.rig.yaw = at / SECONDS * TAU)
 	# Mit dem Stapler im Kreis durch die Mitte.
 	await _scene("stapler", func() -> void:
 		var lift: Vehicle = get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is Forklift)[0]
@@ -183,30 +200,30 @@ func _scenes() -> void:
 	if _player.vehicle:
 		_player.vehicle.speed = 0.0
 		_player.leave()
-	await _scene("hof", _stand.bind(Vector3(3, 0, -40), PI, 0.0), _sway.bind(PI, 1.2))
-	await _scene("planung", _stand.bind(Vector3(0, 0, 18), 0.0, 0.82), func(at: float) -> void:
+	await _scene("hof", stand.bind(Vector3(3, 0, -40), PI, 0.0), _sway.bind(PI, 1.2))
+	await _scene("planung", stand.bind(Vector3(0, 0, 18), 0.0, 0.82), func(at: float) -> void:
 		_player.rig.plan_focus = Vector3(sin(at) * 12.0, 0, 18.0 + cos(at) * 12.0))
-	await _scene("luftbild", _stand.bind(Vector3(0, 0, 18), 0.0, CameraRig.AERIAL), func(_at: float) -> void: pass)
+	await _scene("luftbild", stand.bind(Vector3(0, 0, 18), 0.0, CameraRig.AERIAL), func(_at: float) -> void: pass)
 	# Vom Boden in die Planung und zurück, alle zwei Sekunden.
 	var flown := [0]
 	await _scene("flug", func() -> void:
-		_stand(Vector3(0, 0, 18), 0.6, 0.0), func(at: float) -> void:
+		stand(Vector3(0, 0, 18), 0.6, 0.0), func(at: float) -> void:
 			if int(at / 2.0) >= flown[0]:
 				flown[0] += 1
 				_player.rig.toggle_plan())
 	# Lieferung, Verladen, Feiern und Sichern, während man zusieht.
 	var done := [0]
-	await _scene("ereignisse", _stand.bind(Vector3(0, 0, 4), 0.3, 0.2), func(at: float) -> void:
+	await _scene("ereignisse", stand.bind(Vector3(0, 0, 4), 0.3, 0.2), func(at: float) -> void:
 		if int(at) >= done[0]:
 			done[0] += 1
 			_event(done[0]))
 	# Ein Schauer zieht auf, erst drinnen am Tor, dann draußen im Regen.
 	await _scene("schauer", func() -> void:
-		_stand(Vector3(14, 0, -10), 0.0, 0.0)
+		stand(Vector3(14, 0, -10), 0.0, 0.0)
 		_game.weather._raining = true, _sway.bind(0.0, 0.6), 15.0)
 	_game.weather.rain = 1.0
 	_game.weather.wet = 1.0
-	await _scene("regen", _stand.bind(Vector3(3, 0, -40), PI, 0.0), _sway.bind(PI, 1.2))
+	await _scene("regen", stand.bind(Vector3(3, 0, -40), PI, 0.0), _sway.bind(PI, 1.2))
 
 
 func _event(number: int) -> void:
@@ -220,7 +237,8 @@ func _event(number: int) -> void:
 		7: _game.start_demand(&"aepfel")
 
 
-func _stand(at: Vector3, yaw: float, zoom: float) -> void:
+## Stellt den Spieler auf: zoom 0 = Ich-Ansicht, 0,2 = von hinten, 0,82 = Planung.
+func stand(at: Vector3, yaw: float, zoom: float) -> void:
 	_player.global_position = at
 	_player.reset_physics_interpolation()
 	var rig := _player.rig
@@ -236,8 +254,12 @@ func _sway(at: float, yaw: float, wide: float) -> void:
 	_player.rig.yaw = yaw + sin(at * 1.3) * wide
 
 
+func _is_wanted(title: String) -> bool:
+	return _wanted.is_empty() or _wanted.any(func(part: String) -> bool: return part in title)
+
+
 func _scene(title: String, set_up: Callable, move: Callable, seconds := SECONDS) -> void:
-	if not _wanted.is_empty() and not _wanted.any(func(part: String) -> bool: return part in title):
+	if not _is_wanted(title):
 		return
 	set_up.call()
 	# Bis Texturen, Schatten und die zeitliche Glättung zur Ruhe kommen; Ereignisse zählen von Anfang an.

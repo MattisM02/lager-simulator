@@ -18,3 +18,6 @@ const OUTDOOR := 64
 ## Schwebende Beträge.
 const FLOATING := 128
 const OUTSIDE := OUTDOOR | TREES
+## Die Abendsonne selbst. In der Halle fällt sie in den kleinen Rückspiegeln kaum auf, ihr Schatten
+## kostet dort aber bis zu 800 Zeichenaufrufe.
+const EVENING := 512
