@@ -99,6 +99,9 @@ func _init(upgrade: StringName) -> void:
 	title.text = data.name
 	_now = Ui.label(lines, Ui.SMALL, Ui.MUTED)
 	_now.clip_text = true
+	# Der Pfeil kommt aus einer höheren Schrift. Der Platz dafür steht immer da, sonst rückt die Zeile von Karte zu Karte.
+	_now.custom_minimum_size.y = 20
+	_now.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var bottom := Ui.row(lines, 10)
 	bottom.size_flags_vertical = SIZE_EXPAND | SIZE_SHRINK_END
 	var left := Ui.column(bottom, 4)

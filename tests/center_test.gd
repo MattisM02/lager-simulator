@@ -28,9 +28,8 @@ func test_letters_sit_in_the_middle_of_their_line() -> void:
 		var high := face.base_font.get_ascent(1000) + face.base_font.get_descent(1000)
 		var base := face.base_font.get_ascent(1000) + face.baseline_offset * high
 		check(absf(base - Ui.CAPS * 500 - high / 2) < 5.0, "Versalien liegen %.1f ‰ neben der Zeilenmitte" % (base - Ui.CAPS * 500 - high / 2))
-	for size: int in [Ui.TINY, Ui.SMALL, Ui.BODY, Ui.TITLE, Ui.HERO]:
-		var plain := Ui.font().get_string_size("3 4", HORIZONTAL_ALIGNMENT_LEFT, -1, size).y
-		check(is_equal_approx(Ui.font().get_string_size("3 → 4", HORIZONTAL_ALIGNMENT_LEFT, -1, size).y, plain), "Ein Pfeil macht die Zeile bei %d höher" % size)
+	# Eine Ersatzschrift in Ui.font machte jede Beschriftung im Spiel höher, auch ohne Pfeil.
+	check(Ui.font().get_height(Ui.SMALL) == (Ui.font() as FontVariation).base_font.get_height(Ui.SMALL), "Ersatzschrift bläht alle Zeilen auf")
 	# Die Annahme dahinter: So hoch sind Versalien und Ziffern wirklich.
 	for letter: String in ["H", "E", "1", "5"]:
 		var seen := Ui.ink(letter)

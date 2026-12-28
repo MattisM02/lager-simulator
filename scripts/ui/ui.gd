@@ -46,7 +46,6 @@ static func font(weight := 400) -> Font:
 		# Gleich breite Ziffern: Beim Hochzählen wackelt der Betrag nicht.
 		face.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
 		face.baseline_offset = _to_middle(face.base_font)
-		face.fallbacks = [_arrows()]
 		_fonts[weight] = face
 	return _fonts[weight]
 
@@ -57,24 +56,8 @@ static func sign_font() -> Font:
 		var face := FontVariation.new()
 		face.base_font = (font(BOLD) as FontVariation).base_font
 		face.baseline_offset = _to_middle(face.base_font)
-		face.fallbacks = [_arrows()]
 		_fonts[&"sign"] = face
 	return _fonts[&"sign"]
-
-
-## Barlow kennt keine Pfeile, sie kommen aus einer Schrift des Rechners. Deren Zeilen sind höher: Ungekürzt rückte jede Zeile mit
-## einem Pfeil ein Stück nach unten.
-static func _arrows() -> Font:
-	if not _fonts.has(&"arrows"):
-		var face := FontVariation.new()
-		var system := SystemFont.new()
-		system.font_names = ["Segoe UI", "Noto Sans", "DejaVu Sans", "Helvetica"]
-		system.font_weight = 600
-		face.base_font = system
-		face.spacing_top = -4
-		face.spacing_bottom = -4
-		_fonts[&"arrows"] = face
-	return _fonts[&"arrows"]
 
 
 ## Versatz der Grundlinie in Anteilen der Zeilenhöhe.
