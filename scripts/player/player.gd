@@ -118,6 +118,7 @@ func _ready() -> void:
 	add_child(mark)
 	add_child(tidy)
 	add_child(throwing)
+	add_child(WayOut.new(self))
 	collision_layer = Layers.PLAYER
 	collision_mask = Layers.SOLID
 	process_physics_priority = 10

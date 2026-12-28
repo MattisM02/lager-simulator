@@ -851,6 +851,7 @@ func test_handling_jack_follows_while_packing() -> void:
 	var jack := _far_jack(Vector3(0, 0, 2), 0.0)
 	_order({&"aepfel": 20})
 	await _stand(FREE + Vector3(0, 0, 3))
+	_player.carry([&"aepfel"] as Array[StringName])
 	await _seconds(2.0)
 	check(jack.pilot == null, "fährt ohne Ausbau mit")
 	_game.progress.owned[&"ruf"] = 3
@@ -873,6 +874,46 @@ func test_handling_jack_follows_while_packing() -> void:
 	saved.erase("call")
 	await _restart(saved)
 	check(_game.summon.follows, "alter Spielstand lädt nicht")
+
+
+## Mit leeren Händen steht er schon bei der nächsten Ware, bevor man dort ist.
+func test_handling_jack_drives_ahead_to_the_next_good() -> void:
+	await _start()
+	var jack := _far_jack(Vector3(0, 0, 2), 0.0)
+	_order({&"aepfel": 6, &"gurken": 8})
+	_game.progress.owned[&"ruf"] = 3
+	await _stand(Vector3(1.5, 0, 2))
+	var step := Guide.next_step(_game)
+	check(step.good == &"gurken" and jack.load_point().distance_to(step.at) > 6.0, "Aufbau: %s" % step)
+	await _seconds(1.5)
+	await _until_it_stands(1800)
+	check(jack.load_point().distance_to(step.at) < Balance.CALL_FOLLOW, "steht %.1f m daneben" % jack.load_point().distance_to(step.at))
+	check(_player.global_position.distance_to(Vector3(1.5, 0, 2)) < 0.1, "schiebt den Spieler")
+
+
+## Zwischen Regalwand und abgestelltem BT eingeklemmt: Wer laufen will, kommt heraus. Wer herumgehen kann, geht nicht hindurch.
+func test_handling_nobody_stays_shut_in() -> void:
+	await _start()
+	var jack := _vehicle("BT")
+	_put(jack, FREE, 0.0)
+	await _stand(FREE + Vector3(1.6, 0, 0))
+	_player.rig.yaw = PI / 2
+	await _hold([KEY_W], 90)
+	check(_player.global_position.x > FREE.x + 0.3, "läuft durch den BT: %s" % _player.global_position)
+	var walls: Array[StaticBody3D] = []
+	for side: Array in [[Vector3(1.7, 1, 0), Vector3(0.2, 2, 5)], [Vector3(0.9, 1, 0.5), Vector3(1.8, 2, 0.2)], [Vector3(0.9, 1, -1.0), Vector3(1.8, 2, 0.2)]]:
+		var wall := StaticBody3D.new()
+		wall.collision_layer = Layers.WORLD
+		_game.add_child(wall)
+		Geo.collider(wall, side[1], Vector3.ZERO)
+		wall.global_position = FREE + side[0]
+		walls.append(wall)
+	await _stand(FREE + Vector3(1.0, 0, -0.25))
+	_player.rig.yaw = PI / 2
+	await _hold([KEY_W], 150)
+	check(_player.global_position.x < FREE.x - 0.5, "bleibt eingeklemmt: %s" % _player.global_position)
+	await physics_frames(5)
+	check(_player.get_collision_exceptions().is_empty(), "geht weiter durch Fahrzeuge")
 
 
 ## Ein BT mit angefangener Palette, zuletzt gefahren.

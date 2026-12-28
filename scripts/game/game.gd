@@ -1699,7 +1699,6 @@ func is_spare(good: StringName) -> bool:
 	return work.have.get(good, 0) > (work.order as Order).lines.get(good, 0)
 
 
-## Nach jedem Griff zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
 ## Eine lose Kiste prallt auf oder kommt nach einem Wurf zur Ruhe, siehe Throwing.
 func land(crate: LooseCrate, velocity: Vector3) -> void:
 	Throwing.land(self, crate, velocity)
@@ -1709,6 +1708,7 @@ func settle(crate: LooseCrate) -> void:
 	Throwing.settle(self, crate)
 
 
+## Nach jedem Griff zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
 func _show_packed(pallet: Pallet) -> void:
 	if pallet.begun < 0.0 and pallet.crates.size() <= Balance.GRIP_CRATES:
 		pallet.begun = _clock
