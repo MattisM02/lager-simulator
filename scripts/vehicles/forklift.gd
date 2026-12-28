@@ -126,7 +126,7 @@ func _build() -> void:
 	ring.box(dark, Vector3(0.32, 0.02, 0.05), Vector3.ZERO, Vector3.ZERO, 0.006)
 	ring.cylinder(dark, 0.022, 0.07, Vector3(-0.13, 0.05, 0.09))
 	ring.instance(_wheel)
-	hands = [_grip(_wheel, Vector3(-0.13, 0.09, 0.09)), _grip(body, Vector3(0.41, 1.03, 0.1))]
+	hands = [_grip(_wheel, Vector3(-0.13, 0.09, 0.09)), _grip(body, Vector3(0.375, 1.035, 0.085))]
 	feet = [_grip(body, Vector3(-0.17, 0.44, -0.22)), _grip(body, Vector3(0.17, 0.44, -0.24))]
 
 	for x: float in [-0.47, 0.47]:

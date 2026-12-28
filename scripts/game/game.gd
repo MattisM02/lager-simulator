@@ -31,6 +31,8 @@ signal paid(amount: int, at: Vector3, by_hand: bool)
 enum Quality { HIGH, MEDIUM, LOW }
 ## Voreinstellung der Kamera: alle 20 Sichtebenen.
 const EVERYTHING := 0xFFFFF
+## Was im Grundlicht Schatten wirft, wie in main.tscn.
+const SUN_CASTERS := ~(Layers.SUN_SHIELD | Layers.TREES) & 0xFFFFFFFF
 const QUALITY_NAMES: Array[String] = ["Hoch", "Mittel", "Niedrig"]
 
 const START_MONEY := Balance.START_MONEY
@@ -466,6 +468,15 @@ func wing_rect() -> Rect2:
 func _skip_outside() -> void:
 	var camera := player.rig.camera
 	camera.cull_mask = EVERYTHING if hall.sees_outside(camera) else EVERYTHING & ~Layers.OUTSIDE
+	spare_inside(hall.hides_inside(camera))
+
+
+## Vom Hof aus: Was die Hallenwand verdeckt, wird nicht gezeichnet, und Einrichtung wirft im Grundlicht keinen Schatten.
+func spare_inside(on: bool) -> void:
+	if get_viewport().use_occlusion_culling == on:
+		return
+	get_viewport().use_occlusion_culling = on
+	($Sun as Light3D).shadow_caster_mask = SUN_CASTERS & ~Layers.INDOOR if on else SUN_CASTERS
 
 
 func _unhandled_input(event: InputEvent) -> void:

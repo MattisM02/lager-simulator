@@ -148,6 +148,10 @@ func _section(index: int) -> Node3D:
 		geo.box(plinth, Vector3(WIDTH, 0.9, 0.1), Vector3(0, 0.45, SECTION / 2))
 		Geo.sign_text(part, "HALLE 2", Vector3(0, 5.2, SECTION / 2 + 0.04), 1.5, Site.color("wall")).shaded = true
 	geo.instance(part, "Mesh", true).layers = Layers.OUTDOOR
+	# Ein Schatten je Abschnitt statt einem je Material
+	for node: Node in part.get_children():
+		if node is MeshInstance3D:
+			Geo.join_shadow(node, false)
 	return part
 
 

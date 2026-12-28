@@ -7,6 +7,8 @@ extends Vehicle
 const HOME := Vector3(21.55, 0, 0.9)
 const HOME_YAW := PI / 2
 const SALT := 71
+## Weiter weg fallen Lenkrad, Bürstenscheiben und Lippe weg, zu sehen sind sie dort nicht mehr.
+const DETAIL_RANGE := 26.0
 const BREADTH: float = Balance.SCRUBBER.breadth
 const TANK: float = Balance.SCRUBBER.tank
 ## Lage von Bürsten und Sauglippe hinter der Mitte (m)
@@ -259,7 +261,7 @@ func _steering(dark: Material) -> void:
 	ring.cylinder(dark, 0.041, 0.035, Vector3(0, -0.006, 0), Vector3.ZERO, 0.036, 28)
 	ring.cylinder(worn_rim, 0.029, 0.01, Vector3(0, 0.016, 0), Vector3.ZERO, 0.024, 24)
 	ring.cylinder(dark, 0.022, 0.1, Vector3(0, -0.06, 0), Vector3.ZERO, 0.026, 16)
-	ring.instance(_wheel)
+	ring.instance(_wheel).visibility_range_end = DETAIL_RANGE
 	hands = [_grip(body, Vector3.ZERO), _grip(body, Vector3.ZERO)]
 	feet = [_grip(body, Vector3(-0.22, 0.38, -0.38)), _grip(body, Vector3(0.25, 0.42, -0.44))]
 
@@ -307,7 +309,7 @@ func _underside(red: Material, dark: Material, rubber: Material, steel: Material
 			var turn := TAU * i / 36
 			var out := Vector3(cos(turn), 0, sin(turn))
 			disc.box(bristle, Vector3(0.03, 0.058, 0.03), out * 0.225 + Vector3(0, 0.03, 0), Vector3(0, -rad_to_deg(turn), 8), 0.004)
-		disc.instance(brush)
+		disc.instance(brush).visibility_range_end = DETAIL_RANGE
 		_brushes.append(brush)
 	# Gebogene Sauglippe hinten an zwei Armen
 	body.add_child(_lip)
@@ -326,7 +328,7 @@ func _underside(red: Material, dark: Material, rubber: Material, steel: Material
 		lip.cylinder(rubber, 0.03, 0.03, Vector3(side * BREADTH * 0.6, 0.06, 0.0), Vector3.ZERO, -1.0, 14)
 		lip.cylinder(Geo.material(Color(0.7, 0.5, 0.03), 0.5), 0.018, 0.03, Vector3(side * 0.2, 0.115, 0.08), Vector3.ZERO, -1.0, 8)
 	lip.cylinder(dark, 0.034, 0.06, Vector3(-0.05, 0.12, 0.09), Vector3.ZERO, -1.0, 16)
-	lip.instance(_lip)
+	lip.instance(_lip).visibility_range_end = DETAIL_RANGE
 
 
 ## Altes Kunstleder: speckig mit feinen Rissen.
@@ -455,12 +457,7 @@ func _animate(delta: float) -> void:
 		(mount.get_child(0) as Node3D).rotate_x(-speed * delta / mount.position.y)
 	_wheel.rotation = Vector3(deg_to_rad(32), 0, 0)
 	_wheel.rotate_object_local(Vector3.UP, steer * 4.0)
-	# Die Hände führen das Rad ein Stück mit und greifen dann nach.
-	var turned := clampf(steer * 4.0, -0.3, 0.3)
-	for i in 2:
-		var angle := turned + (0.02 if i else PI - 0.02)
-		var place := Vector3(cos(angle), 0, -sin(angle)) * 0.165 + Vector3(0, 0.035, 0)
-		hands[i].position = _wheel.position + Basis(Vector3.RIGHT, deg_to_rad(32)) * place
+	_hold_wheel(_wheel, 32.0, steer * 4.0, 0.165, 0.035, 0.02)
 	var runs := _lowered if working else 0.0
 	Noises.set_level(_suction, runs * 0.7)
 	Noises.set_level(_scrub, runs * (0.25 + 0.35 * clampf(absf(speed) / max_forward, 0.0, 1.0)))
