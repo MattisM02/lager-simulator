@@ -226,7 +226,8 @@ func work(delta: float, seconds: float) -> void:
 				# Im ganzen Team höchstens eine Kiste je Bild: Jede baut das Aussehen der Palette neu.
 				if pallet and pallet.crates.size() < leg[6] and not hands_off:
 					pallet.add_crate(goods[pallet.crates.size()])
-					Noises.play(self, &"crate_put", pallet.global_position + Vector3.UP * 0.6, -3.0)
+					if pallet.crates.size() == leg[6]:
+						Noises.play(self, &"crate_put", pallet.global_position + Vector3.UP * 0.6, -3.0)
 				break
 			from = leg[0]
 	elif _home.size() > 1:
