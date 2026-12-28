@@ -152,6 +152,8 @@ static func theme() -> Theme:
 	result.default_font_size = BODY
 	result.set_color("font_color", "Label", TEXT)
 	result.set_stylebox("panel", "PanelContainer", glass())
+	result.set_stylebox("panel", "TooltipPanel", box(SOLID, RADIUS_SMALL, 8, EDGE))
+	result.set_color("font_color", "TooltipLabel", TEXT)
 	result.set_stylebox("normal", "Button", box(RAISED, RADIUS_SMALL, 6, EDGE))
 	result.set_stylebox("hover", "Button", box(Color(1, 1, 1, 0.13), RADIUS_SMALL, 6, Color(1, 1, 1, 0.24)))
 	result.set_stylebox("pressed", "Button", box(Color(ACCENT, 0.22), RADIUS_SMALL, 6, ACCENT))

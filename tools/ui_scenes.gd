@@ -15,7 +15,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	# Bricht ein Schritt ab, soll das Fenster trotzdem zugehen.
-	create_timer(110.0).timeout.connect(quit.bind(1))
+	create_timer(160.0).timeout.connect(quit.bind(1))
 	_folder = OS.get_cmdline_user_args()[0]
 	DirAccess.make_dir_recursive_absolute(_folder)
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
@@ -23,6 +23,8 @@ func _run() -> void:
 	_player.capture_mouse = false
 	root.add_child(_game)
 	_hud = _game.get_node("Hud")
+	# Fest auf Hoch: Sonst stuft die Automatik mitten im Lauf ab, und die Bilder sind nicht vergleichbar.
+	_game.choose_quality(0)
 	await _wait(1.5)
 	await _plan("a_planung_neu")
 	await _shop("b_laden_neu")
@@ -64,6 +66,7 @@ func _run() -> void:
 	await _wait(2.5)
 	await _shot("i_begruessung")
 	_hud._welcome.hide()
+	await _large()
 	var layer := CanvasLayer.new()
 	layer.layer = 100
 	root.add_child(layer)
@@ -71,6 +74,41 @@ func _run() -> void:
 	await _wait(1.0)
 	await _shot("j_titel")
 	quit()
+
+
+## Spätes Spiel: lange Beträge, Eilauftrag, alle Seiten im Laden, Planung mit ganzen Sätzen.
+func _large() -> void:
+	var progress := _game.progress
+	_game.money = 1234567
+	progress.stars = 12
+	progress.level = 48
+	progress.goal = 12
+	for id: StringName in progress.stats:
+		progress.stats[id] = 1234567
+	for good: StringName in Goods.CATALOG:
+		progress.sold[good] = 5000
+	progress.practice["BT"] = 60000.0
+	for id: StringName in Progress.UPGRADES:
+		progress.owned[id] = int(Progress.UPGRADES[id].max) / 2
+	if not _game.orders.is_empty():
+		_game.orders[-1].rush = Game.RUSH_TIME * 0.6
+		_hud._notices.show_rush(_game.orders[-1])
+	_hud._status.set_money(_game.money)
+	await _wait(1.2)
+	await _shot("k_spaet")
+	_hud.toggle_shop()
+	for page: String in ["ausbauten", "meilensteine", "boni"]:
+		_hud._shop._show_page(["ausbauten", "meilensteine", "boni"].find(page))
+		await _wait(0.6)
+		await _shot("k_laden_" + page)
+	_hud.toggle_shop()
+	_player.rig.toggle_plan()
+	_hud._help_full = true
+	await _wait(2.0)
+	await _shot("k_planung_worte")
+	_hud._help_full = false
+	_player.rig.toggle_plan()
+	await _wait(1.0)
 
 
 ## Was im BT und auf dem Fahrrad vom Auftrag zu sehen ist.
@@ -114,6 +152,11 @@ func _pause() -> void:
 		_hud._pause.call("_turn", 1)
 		await _wait(0.3)
 		await _shot("f_einstellungen")
+		if _hud._pause.has_method("show_tab"):
+			for i in [1, 2]:
+				_hud._pause.call("show_tab", i)
+				await _wait(0.2)
+				await _shot("f_einstellungen_%d" % (i + 1))
 	if "controls" in _hud._pause:
 		var page: ControlsPage = _hud._pause.controls
 		_hud._pause.call("_turn", 2)

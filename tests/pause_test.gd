@@ -87,7 +87,10 @@ func test_pause_offers_three_buttons_and_hides_the_sliders() -> void:
 	check(not _pause._rows.values().any(func(row: Control) -> bool: return row.is_visible_in_tree()), "Regler schon vor dem Klick")
 	var places := _button_places()
 	await _open_settings()
-	check(_pause._rows.values().all(func(row: Control) -> bool: return row.is_visible_in_tree()), "Regler fehlen in den Einstellungen")
+	for id: StringName in _pause._rows:
+		_pause.show_tab(_pause.tab_of(id))
+		check(_pause._rows[id].is_visible_in_tree(), "%s steht unter keinem Reiter" % id)
+	_pause.show_tab(0)
 	check(not _pause._page_buttons[0][0].is_visible_in_tree(), "beide Seiten zugleich")
 	# Esc geht eine Seite zurück, erst das zweite setzt fort.
 	_tap(KEY_ESCAPE)
@@ -136,6 +139,8 @@ func test_mouse_drags_a_slider() -> void:
 	_tap(KEY_ESCAPE)
 	await _frames(3)
 	await _open_settings()
+	_pause.show_tab(_pause.tab_of(&"maus"))
+	await _frames(2)
 	var row := _pause._rows[&"maus"]
 	var part := row.part_rect()
 	for step: Array in [[true, 0.0], [false, 1.0]]:
@@ -170,6 +175,41 @@ func test_menu_fits_into_the_window() -> void:
 			check(_width(text, Ui.BOLD) <= SettingRow.PART / row._names.size() - 8, "„%s“ ist zu lang" % text)
 		if row._names.is_empty():
 			check(_width("%d%s" % [row._high, row._unit], Ui.BOLD) <= SettingRow.NUMBER - 12, "Zahl von „%s“ ist zu lang" % row._title)
+
+
+func test_tabs_switch_without_moving_anything() -> void:
+	await _start()
+	_tap(KEY_ESCAPE)
+	await _frames(3)
+	await _open_settings()
+	check(_pause._open_tab == 0 and _pause._buttons[_pause._at - _pause._lines.size()].text == "Zurück", "Zurück ist nicht vorgewählt")
+	var places := _places()
+	for step: Array in [[KEY_TAB, 1], [KEY_TAB, 2], [KEY_TAB, 0]]:
+		_tap(step[0])
+		await _frames(2)
+		check(_pause._open_tab == step[1], "Tab führt zu Reiter %d statt %d" % [_pause._open_tab, step[1]])
+		check(_places() == places, "Beim Wechseln springt etwas")
+		check(_pause._tab_pages.filter(func(page: Control) -> bool: return page.is_visible_in_tree()).size() == 1, "mehrere Reiter zugleich")
+		check(_pause._buttons[_pause._at - _pause._lines.size()].text == "Zurück", "Die Wahl springt vom Knopf")
+	for button: JoyButton in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = button
+		event.pressed = true
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		event = event.duplicate()
+		event.pressed = false
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		check(_pause._open_tab == (2 if button == JOY_BUTTON_LEFT_SHOULDER else 0), "Schultertaste führt zu Reiter %d" % _pause._open_tab)
+	Pad.active = false
+	# Ganz oben wechseln die Pfeile den Reiter, ohne die Zeilen anzufassen.
+	for i in 20:
+		_tap(KEY_UP)
+	_tap(KEY_RIGHT)
+	check(_pause._at == PauseMenu.TABS and _pause._open_tab == 1 and Settings.value(&"gesamt") == 100, "Pfeile auf den Reitern")
+	_tap(KEY_DOWN)
+	check(_pause._rows[&"sichtfeld"].chosen, "Unter den Reitern liegt nicht die erste Zeile")
 
 
 func test_settings_survive_a_restart() -> void:
@@ -224,7 +264,11 @@ func _open_settings() -> void:
 func _walk_to(id: StringName) -> void:
 	for i in 20:
 		_tap(KEY_UP)
-	for i in _pause._order.find(id):
+	for i in 9:
+		_tap(KEY_LEFT)
+	for i in _pause.tab_of(id):
+		_tap(KEY_RIGHT)
+	for i in _pause._lines.find(id) + 1:
 		_tap(KEY_DOWN)
 
 
@@ -233,7 +277,7 @@ func _button_places() -> Array:
 
 
 func _places() -> Array:
-	return (_pause._rows.values() + _pause._buttons).map(func(part: Control) -> Rect2: return part.get_global_rect())
+	return (_pause._tab_buttons + _pause._buttons + [_pause._cards[1], _pause._rows[&"gesamt"]]).map(func(part: Control) -> Rect2: return part.get_global_rect())
 
 
 func _width(text: String, weight: int) -> float:

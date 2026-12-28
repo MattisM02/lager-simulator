@@ -49,7 +49,8 @@ func _draw() -> void:
 	if not fork:
 		return
 	# Säule der Gabel: Die Zahl der Ebene leuchtet, wenn die Gabel auf ihrer Höhe steht.
-	var foot := Vector2(size.x / 2 - 4, size.y - SPEED - 9)
+	# Säule, Striche und Zahlen zusammen sind 23 breiter als die halbe Säule und stehen als Gruppe in der Mitte.
+	var foot := Vector2(size.x / 2 - 12, size.y - SPEED - 9)
 	var tall := foot.y - 18.0
 	draw_rect(Rect2(foot - Vector2(3, tall), Vector2(6, tall)), TRACK)
 	var filled := tall * _shown.y / _vehicle.fork_max

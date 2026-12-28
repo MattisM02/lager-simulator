@@ -32,6 +32,8 @@ var _badge: Glyph
 var _xp: Meter
 ## Sterne aus Umzügen, neben dem Einkommen; ohne Sterne nicht da.
 var _star: Glyph
+## Hält Einkommen und Sterne als zwei Angaben auseinander.
+var _between: Control
 var _stars: Label
 var _step := 0
 var _goal_text: Label
@@ -86,6 +88,9 @@ func _build_money() -> void:
 	_money = Ui.label(lines, Ui.HEADLINE, Ui.TEXT, Ui.BOLD)
 	var below := Ui.row(lines, 4)
 	_rate = Ui.label(below, Ui.SMALL, Ui.MONEY)
+	_between = Control.new()
+	_between.custom_minimum_size.x = 2
+	below.add_child(_between)
 	_star = Glyph.new(&"stern", 13)
 	below.add_child(_star)
 	_stars = Ui.label(below, Ui.SMALL, Ui.ACCENT, Ui.BOLD)
@@ -250,6 +255,7 @@ func refresh(offers: int) -> void:
 		_xp.show_value(part)
 	_level = progress.level
 	_star.visible = progress.stars > 0
+	_between.visible = _rate.visible and _star.visible
 	_stars.visible = progress.stars > 0
 	_stars.text = str(progress.stars)
 	var goal := progress.current_goal()
