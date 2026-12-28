@@ -73,14 +73,14 @@ func crates() -> int:
 
 
 ## Der Auftrag, zu dem die Palette am besten passt; solange nichts gepackt ist, der eilige oder
-## der älteste. Oder null.
-static func best_for(orders: Array[Order], pallet: Pallet) -> Order:
+## der älteste. Oder null. hand: Kisten, die man schon für die Palette trägt.
+static func best_for(orders: Array[Order], pallet: Pallet, hand: Array = []) -> Order:
 	var best: Order = null
 	var least := INF
 	var started := pallet != null and not pallet.crates.is_empty()
 	for order in orders:
 		# Bei Gleichstand gewinnt der eilige.
-		var wrong := (order.misfit(pallet) if started else 0) - (0.5 if order.rush > 0.0 else 0.0)
+		var wrong := (order.misfit(pallet, hand) if started else 0) - (0.5 if order.rush > 0.0 else 0.0)
 		if wrong < least:
 			least = wrong
 			best = order
@@ -89,9 +89,13 @@ static func best_for(orders: Array[Order], pallet: Pallet) -> Order:
 
 ## Wie schlecht die Palette passt. Fehlendes legt man noch dazu, was nicht hineingehört, wiegt schwer:
 ## Sonst gälte die erste Kiste für einen großen Auftrag als falsch gepackter kleiner.
-func misfit(pallet: Pallet) -> int:
+func misfit(pallet: Pallet, hand: Array = []) -> int:
 	var contents := pallet.contents()
-	var result := crates_off(pallet)
+	if not hand.is_empty():
+		contents = contents.duplicate()
+		for good: StringName in hand:
+			contents[good] = contents.get(good, 0) + 1
+	var result := _off(contents)
 	for good: StringName in contents:
 		result += maxi(contents[good] - lines.get(good, 0), 0) * 100
 	return result
@@ -99,7 +103,10 @@ func misfit(pallet: Pallet) -> int:
 
 ## Wie viele Kisten zu viel oder zu wenig auf der Palette stehen.
 func crates_off(pallet: Pallet) -> int:
-	var contents := pallet.contents() if pallet else {}
+	return _off(pallet.contents() if pallet else {})
+
+
+func _off(contents: Dictionary) -> int:
 	var result := 0
 	for good: StringName in Goods.CATALOG:
 		result += absi(lines.get(good, 0) - contents.get(good, 0))

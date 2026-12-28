@@ -1,7 +1,7 @@
 class_name ReportRow
 extends HBoxContainer
 ## Eine Zeile über der Werkzeugleiste: Verdienst, Platz und was als Nächstes hilft.
-## Verdienst und Platz stehen als Zeichen mit Zahl da; was sie heißen, sagt die Maus.
+## Alles steht als Zeichen mit Zahl da; was es heißt, sagen die Maus und F1.
 ## Alle Felder haben feste Breiten, damit nichts wandert.
 
 ## Der Knopf neben der Lage wurde gedrückt.
@@ -15,18 +15,42 @@ var _income: Label
 var _shelf: Label
 var _inbound: Label
 var _advice: Label
+## Der Rat kurz: Zeichen oder Bild der Ware und eine Zahl.
+var _brief: HBoxContainer
+var _sign: Glyph
+var _picture: TextureRect
+var _note: Label
+var _pictures: Dictionary
 
 
-func _init(game: Game) -> void:
+func _init(game: Game, pictures: Dictionary) -> void:
 	_game = game
+	_pictures = pictures
 	add_theme_constant_override("separation", 26)
 	_income = _field(&"muenze", "Verdienst je Minute", 96)
 	Ui.tint(_income, Ui.MONEY)
 	_shelf = _field(&"fach", "Belegte Regalplätze", 62)
 	_inbound = _field(&"abstellen", "Belegter Wareneingang", 62)
-	_advice = Ui.label(self, Ui.BODY, Ui.TEXT, Ui.BOLD)
-	_advice.size_flags_horizontal = SIZE_EXPAND_FILL
-	_advice.custom_minimum_size.x = 274
+	var place := Control.new()
+	place.size_flags_horizontal = SIZE_EXPAND_FILL
+	place.custom_minimum_size.x = 274
+	add_child(place)
+	_brief = Ui.row(place, 8)
+	_brief.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_brief.alignment = BoxContainer.ALIGNMENT_END
+	_brief.mouse_filter = MOUSE_FILTER_STOP
+	_sign = Glyph.new(&"", 24)
+	_brief.add_child(_sign)
+	_picture = TextureRect.new()
+	_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_picture.custom_minimum_size = Vector2(28, 28)
+	_picture.mouse_filter = MOUSE_FILTER_IGNORE
+	_brief.add_child(_picture)
+	_note = Ui.label(_brief, Ui.TITLE, Ui.TEXT, Ui.BOLD)
+	_advice = Ui.label(place, Ui.BODY, Ui.TEXT, Ui.BOLD)
+	_advice.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_advice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_advice.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_advice.clip_text = true
 	_help = Button.new()
@@ -46,7 +70,8 @@ func _init(game: Game) -> void:
 	_help_text = Ui.label(line, Ui.BODY, Ui.INK, Ui.BOLD)
 
 
-func refresh(stock: Dictionary) -> void:
+## worded: der Rat als ganzer Satz.
+func refresh(stock: Dictionary, worded := false) -> void:
 	_income.text = Ui.euro(_game.report.per_minute()) + "/min"
 	var shelves := Report.shelf(_game)
 	var arrivals := Report.inbound(_game)
@@ -54,7 +79,19 @@ func refresh(stock: Dictionary) -> void:
 	_show_use(_inbound, arrivals)
 	advice = Report.advice(_game, stock, shelves, arrivals)
 	_advice.text = advice.text
-	Ui.tint(_advice, Ui.ACCENT if advice.urgent else Ui.TEXT)
+	_advice.visible = worded
+	_brief.visible = not worded
+	_brief.tooltip_text = advice.text
+	var good: StringName = advice.get("good", &"")
+	_sign.visible = good == &""
+	_sign.id = advice.get("sign", &"")
+	_picture.visible = good != &""
+	_picture.texture = _pictures.get(good)
+	_note.text = advice.get("note", "")
+	var tint := Ui.ACCENT if advice.urgent else Ui.TEXT
+	Ui.tint(_advice, tint)
+	Ui.tint(_note, tint)
+	_sign.color = Ui.MONEY if advice.action == &"" else tint
 	_help_text.text = advice.button
 	# Behält seinen Platz, damit nichts wandert.
 	_help.modulate.a = 1.0 if advice.action != &"" else 0.0

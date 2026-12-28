@@ -52,6 +52,8 @@ var drop_hint := func(on: Vehicle) -> String: return "Absetzen   ·   %s" % on.l
 ## Text für die Taste am Leitstand.
 var desk_hint := func() -> String: return ""
 var crate_hint := func(pallet: Pallet, _puts: bool) -> Dictionary: return {"text": pallet.describe(), "tone": 0, "back": false}
+## Ist diese Ware in der Hand für den eigenen Auftrag übrig?
+var spare_hint := func(_good: StringName) -> bool: return false
 var mark := CrateMark.new()
 ## Ausbauten: Gehtempo und Kisten auf einmal.
 var walk_factor := 1.0
@@ -356,25 +358,28 @@ const DROP := "Absetzen"
 const IDLE_DROP := DROP_KEY + DROP
 
 
-## Text für den Hinweis unten in der Bildmitte.
-func prompt() -> String:
+## Der letzte Hinweis gilt einer Kiste, die der eigene Auftrag nicht braucht.
+var unwanted := false
+
+
+## Text für den Hinweis unten in der Bildmitte. task: was an der Gabel dran ist, falls schon bekannt.
+func prompt(task := {}) -> String:
+	unwanted = false
 	if vehicle:
-		if vehicle.load_pallet:
-			var slot := vehicle.slot_in_reach()
-			if not slot.is_empty():
-				return _storing_prompt(slot)
-		var pallet := vehicle.pallet_in_reach()
-		if pallet:
-			return "R  Aufnehmen   ·   %s" % pallet.describe()
-		if vehicle.empty_stack_in_reach():
-			return "R  Leere Palette aufnehmen"
-		if vehicle.has_fork and not vehicle.fork_travels():
-			var level := -1 if vehicle.level_suits() else vehicle.next_level()
-			if level >= 0:
-				return "R  Antippen hebt auf Ebene %d   ·   %s" % [level + 1, "Platz frei" if vehicle.load_pallet else "Ware da"]
-			if level < 0 and vehicle.fork_height > 1.0 and vehicle.level_suits():
+		if task.is_empty():
+			task = vehicle.fork_task()
+		match task.do:
+			&"store":
+				return _storing_prompt(task.slot)
+			&"pick":
+				return "R  Aufnehmen   ·   %s" % (task.pallet as Pallet).describe()
+			&"pick_empty":
+				return "R  Leere Palette aufnehmen"
+			&"lift":
+				return "R  Antippen hebt auf Ebene %d   ·   %s" % [task.level + 1, "Platz frei" if vehicle.load_pallet else "Ware da"]
+			&"enter":
 				return "W  Hineinfahren   ·   %s" % ("Fach ist frei" if vehicle.load_pallet else "Palette liegt vor dir")
-			if vehicle.can_sink() and not vehicle.level_suits():
+			&"sink":
 				return "F  Antippen senkt die Gabel"
 		if vehicle.load_pallet:
 			return DROP_KEY + drop_hint.call(vehicle)
@@ -393,10 +398,13 @@ func prompt() -> String:
 	if target is Pallet:
 		var pallet := target as Pallet
 		if _should_put(pallet):
-			return "E  %s abstellen   ·   %s%s" % [Goods.title(carried.back()), crate_hint.call(pallet, true).text, _series_hint(carried.size())]
+			var there: Dictionary = crate_hint.call(pallet, true)
+			unwanted = there.tone < 0
+			return "E  %s abstellen   ·   %s%s" % [Goods.title(carried.back()), there.text, "" if unwanted else _series_hint(carried.size())]
 		var hint: Dictionary = crate_hint.call(pallet, false)
+		unwanted = hint.tone < 0
 		return "E  %s %s   ·   %s%s" % [Goods.title(pallet.crates.back()), "zurücknehmen" if hint.back else "nehmen", hint.text,
-				"" if hint.back or hint.tone < 0 else _series_hint(mini(pallet.crates.size(), max_carried - carried.size()))]
+				"" if hint.back or hint.tone < 0 else _series_hint(mini(mini(pallet.crates.size(), max_carried - carried.size()), hint.get("left", max_carried)))]
 	return ""
 
 
@@ -505,12 +513,20 @@ func _usable(node: Object) -> bool:
 	return false
 
 
-## Auf dieselbe Ware legt man nicht zurück, solange man noch eine Hand frei hat.
+## Die oberste Kiste in der Hand, wenn der eigene Auftrag sie nicht mehr braucht, sonst leer.
+func spare_crate() -> StringName:
+	return carried.back() if not carried.is_empty() and spare_hint.call(carried.back()) else &""
+
+
+## Auf dieselbe Ware legt man nicht zurück, solange man noch eine Hand frei hat und die Kiste gebraucht wird.
 func _should_put(pallet: Pallet) -> bool:
 	if carried.is_empty() or pallet.is_full():
 		return false
+	# Mit freier Hand vor Ware, die dem Auftrag noch fehlt: nehmen, nicht die andere Kiste darauf abladen.
+	if carried.size() < max_carried and not pallet.crates.is_empty() and not _on_vehicle(pallet) and crate_hint.call(pallet, false).tone > 0:
+		return false
 	var pure := pallet.contents().size() == 1 and pallet.crates[0] == carried[0]
-	return carried.size() >= max_carried or not pure or _on_vehicle(pallet)
+	return carried.size() >= max_carried or not pure or _on_vehicle(pallet) or spare_crate() != &""
 
 
 func _on_vehicle(pallet: Pallet) -> bool:

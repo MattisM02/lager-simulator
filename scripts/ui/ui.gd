@@ -20,8 +20,8 @@ const HERO := 32
 const HEADLINE := 26
 const TITLE := 20
 const BODY := 15
-const SMALL := 13
-const TINY := 11
+const SMALL := 14
+const TINY := 13
 
 const MARGIN := 16.0
 const GAP := 8

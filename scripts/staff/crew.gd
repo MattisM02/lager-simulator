@@ -327,10 +327,13 @@ func _show_break(amount: float) -> void:
 	_break_tag.text = "Pause: %d" % resting
 
 
+static func tag_font(tag: Label3D) -> Font:
+	return tag.font if tag.font else ThemeDB.get_project_theme().default_font if ThemeDB.get_project_theme() else ThemeDB.fallback_font
+
+
 ## Größe des Texts in Metern. get_aabb() taugt nicht: Es enthält bei mitdrehenden Schildern die Verschiebung.
 static func tag_size(tag: Label3D) -> Vector2:
-	var font := tag.font if tag.font else ThemeDB.get_project_theme().default_font if ThemeDB.get_project_theme() else ThemeDB.fallback_font
-	return font.get_multiline_string_size(tag.text, HORIZONTAL_ALIGNMENT_CENTER, -1, tag.font_size) * tag.pixel_size
+	return tag_font(tag).get_multiline_string_size(tag.text, HORIZONTAL_ALIGNMENT_CENTER, -1, tag.font_size) * tag.pixel_size
 
 
 ## Bildpunkte je Meter an dieser Stelle.

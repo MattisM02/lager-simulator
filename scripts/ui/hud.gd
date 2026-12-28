@@ -257,11 +257,12 @@ func _process(delta: float) -> void:
 	# In der Planung springt das Steuerkreuz in die Kachelleiste, dort kauft der Zeiger.
 	_status.quick.tick(delta, not menu and not _game.curtained and not (planning and Pad.active))
 	_status.fade(not planning and not menu, delta)
-	var prompt := "" if planning or menu else player.prompt()
+	var task := player.vehicle.fork_task() if player.vehicle and not planning and not menu else {}
+	var prompt := "" if planning or menu else player.prompt(task)
 	# Unterwegs ist Absetzen immer möglich, aber nie dran: Es steht nur da, wenn man hält und keine andere Taste dran ist.
 	if prompt == Player.IDLE_DROP and (absf(player.vehicle.speed) > STANDING or _waypoint.step().has("key")):
 		prompt = ""
-	var aim := {} if prompt == "" or _help_full else ForkAim.read(player)
+	var aim := {} if prompt == "" or _help_full else ForkAim.read(player, task)
 	_show_prompt(prompt, aim)
 	_aim.show_aim(aim, player)
 	_plan.visible = planning or _game.warm_up
@@ -436,7 +437,7 @@ func _show_prompt(text: String, aim := {}) -> void:
 	if _prompt_key.visible:
 		Ui.set_key(_prompt_key, parts[0])
 		# Bernstein heißt: jetzt. Grau heißt: geht, bringt hier aber nichts.
-		Ui.dress_key(_prompt_key, text != Player.IDLE_DROP)
+		Ui.dress_key(_prompt_key, text != Player.IDLE_DROP and not _game.player.unwanted)
 		_prompt_text.text = parts[1].strip_edges()
 	else:
 		_prompt_text.text = text
@@ -507,7 +508,7 @@ func _help_lines(vehicle: Vehicle) -> Array:
 		return lines
 	lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["U", "Ausbauten"], ["B", "Besten Ausbau kaufen, halten"], ["H", "Wegweiser"]])
 	if not Pad.active:
-		lines.append_array([["Mausrad", "Zoom"], ["F3  M", "Grafik / Ton"], ["F12", "Foto"]])
+		lines.append_array([["Mausrad", "Zoom"], ["F3  M", "Grafik / Ton"], ["F11  F12", "Vollbild / Foto"]])
 	lines.append_array([["Esc", "Pause"], ["F1", "Einklappen"]])
 	return lines
 

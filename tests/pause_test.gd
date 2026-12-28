@@ -79,10 +79,31 @@ func test_escape_only_closes_the_shop() -> void:
 	check(not hud._shop.is_open and not _pause.is_open, "Esc im Laden öffnet die Pause")
 
 
+func test_pause_offers_three_buttons_and_hides_the_sliders() -> void:
+	await _start()
+	_tap(KEY_ESCAPE)
+	await _frames(3)
+	check(_pause._buttons.map(func(button: Button) -> String: return button.text) == ["Weiter", "Einstellungen", "Beenden"], "Knöpfe: %s" % [_pause._buttons])
+	check(not _pause._rows.values().any(func(row: Control) -> bool: return row.is_visible_in_tree()), "Regler schon vor dem Klick")
+	var places := _button_places()
+	await _open_settings()
+	check(_pause._rows.values().all(func(row: Control) -> bool: return row.is_visible_in_tree()), "Regler fehlen in den Einstellungen")
+	check(not _pause._page_buttons[0][0].is_visible_in_tree(), "beide Seiten zugleich")
+	# Esc geht eine Seite zurück, erst das zweite setzt fort.
+	_tap(KEY_ESCAPE)
+	await _frames(3)
+	check(_pause.is_open and _pause._page == 0 and _pause._at == 1, "Esc führt nicht zurück zu den drei Knöpfen")
+	check(_button_places() == places, "Knöpfe stehen nach den Einstellungen woanders: %s statt %s" % [_button_places(), places])
+	_tap(KEY_ESCAPE)
+	await _frames(3)
+	check(not _pause.is_open and not get_tree().paused, "zweites Esc setzt nicht fort")
+
+
 func test_keys_change_settings_and_the_game_follows() -> void:
 	await _start()
 	_tap(KEY_ESCAPE)
 	await _frames(3)
+	await _open_settings()
 	var places := _places()
 	_walk_to(&"gesamt")
 	for i in 10:
@@ -103,6 +124,7 @@ func test_keys_change_settings_and_the_game_follows() -> void:
 	await _frames(2)
 	check(_places() == places, "beim Ändern verschiebt sich etwas")
 	_tap(KEY_ESCAPE)
+	_tap(KEY_ESCAPE)
 	await _frames(3)
 	var pitch := _game.player.rig.pitch
 	_game.player.look(Vector2(0, 100))
@@ -113,6 +135,7 @@ func test_mouse_drags_a_slider() -> void:
 	await _start()
 	_tap(KEY_ESCAPE)
 	await _frames(3)
+	await _open_settings()
 	var row := _pause._rows[&"maus"]
 	var part := row.part_rect()
 	for step: Array in [[true, 0.0], [false, 1.0]]:
@@ -134,8 +157,11 @@ func test_menu_fits_into_the_window() -> void:
 	_tap(KEY_ESCAPE)
 	await _frames(4)
 	var screen := _pause.get_global_rect()
-	var card: Control = _pause._buttons[0].get_parent().get_parent().get_parent()
-	check(screen.encloses(card.get_global_rect()), "Karte %s ragt aus %s" % [card.get_global_rect(), screen])
+	for page in 2:
+		var card := _pause._cards[page]
+		check(card.is_visible_in_tree() and screen.encloses(card.get_global_rect()), "Karte %s ragt aus %s" % [card.get_global_rect(), screen])
+		if page == 0:
+			await _open_settings()
 	for id: StringName in _pause._rows:
 		var row := _pause._rows[id]
 		var room := row.size.x - SettingRow.PART - 2 * SettingRow.INSET
@@ -187,11 +213,23 @@ func _frames(count: int) -> void:
 		await get_tree().process_frame
 
 
+func _open_settings() -> void:
+	_tap(KEY_DOWN)
+	_tap(KEY_ENTER)
+	await get_tree().physics_frame
+	await _frames(6)
+	check(_pause._page == 1, "Einstellungen gehen nicht auf")
+
+
 func _walk_to(id: StringName) -> void:
 	for i in 20:
 		_tap(KEY_UP)
 	for i in _pause._order.find(id):
 		_tap(KEY_DOWN)
+
+
+func _button_places() -> Array:
+	return _pause._buttons.map(func(part: Control) -> Rect2: return part.get_global_rect())
 
 
 func _places() -> Array:
