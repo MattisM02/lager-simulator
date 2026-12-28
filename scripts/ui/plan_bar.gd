@@ -8,7 +8,7 @@ const SCARCE := Game.DELIVERY_CRATES / 2
 const TILE := Vector2(114, 90)
 const UNDO := "Strg+Z"
 const HINTS := [["WASD", "Verschieben"], ["Q  E", "Drehen"], ["R", "Objekt drehen"], [UNDO, "Rückgängig"],
-		["Rechtsklick", "Abbrechen"], ["Mausrad", "Zoom bis Luftbild"], ["Tab", "Zurück ins Lager"]]
+		["Rechtsklick", "Abbrechen"], ["Mausrad", "Zoom bis Luftbild"], ["Tab", "Zurück ins Lager"], ["F1", "Weniger"]]
 const PAD_HINTS := [["LS", "Verschieben"], ["RS", "Zeiger"], ["A", "Klicken"], ["B", "Abbrechen"], ["←  →", "Drehen"], ["↓  ↑", "Kacheln"],
 		["RB", "Objekt drehen"], ["X", "Rückgängig"], ["LT  RT", "Zoom"], ["View", "Zurück ins Lager"]]
 

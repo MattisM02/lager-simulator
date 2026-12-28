@@ -29,7 +29,7 @@ Rundherum:
 - Großer BT: fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware
 - Abrechnung am Tor: Beim eigenhändigen Verladen zählen Lohn, Serie und Eilauftrag sichtbar zur Summe hoch
 - Einlager-Tour: Die nächste Palette innerhalb von 35 Sekunden bringt das 1,5-Fache, jede weitere das Doppelte
-- Schilder in der Planung: Über jedem Ausgang steht, wie viele Aufträge dort warten und was sie bringen
+- Schilder in der Planung: Wo an einem Ausgang Aufträge warten oder ein Lkw lädt, steht, was es bringt. Regale zeigen einen Balken je Platz; Zahlen und Verdienst je Ausgang kommen mit F1
 - Rücklicht, Bremslicht und weißes Licht beim Zurücksetzen an allen Fahrzeugen, nachts kräftige Scheinwerfer
 - Blauer Warnpunkt: Er eilt dem fahrenden Stapler auf dem Boden voraus, vorwärts wie rückwärts
 - Rückfahrhilfe: Eine leuchtende Spur am Boden zeigt beim Zurücksetzen den Weg und wird rot, wo man anstößt; der Bildschirm nennt den Platz hinter dem Heck

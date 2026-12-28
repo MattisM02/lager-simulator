@@ -258,11 +258,17 @@ func test_plan_signs_dodge_the_panels() -> void:
 	var camera := _player.rig.camera
 	var screen := get_viewport().get_visible_rect()
 	var seen := 0
+	var messages := 0
+	for i in 3:
+		hud._notices.show_goal({"text": "Verlade 25 Aufträge", "reward": 1000 + i})
 	for at: Vector3 in [_player.rig.plan_focus, Vector3(-10, 0, -8), Vector3(12, 0, -10), Vector3(4, 0, 2)]:
 		_player.rig.plan_focus = at
 		await _frames(90)
 		var boxes: Array[Rect2] = [hud._status.get_global_rect(), hud._orders.get_global_rect(), hud._plan.get_global_rect()]
 		check(boxes.all(func(box: Rect2) -> bool: return box.has_area()), "Flächen fehlen: %s" % [boxes])
+		var areas := hud._notices.areas()
+		messages += areas.size()
+		boxes.append_array(areas)
 		for sign: Label3D in _game.marks._homes:
 			if not sign.visible or not screen.has_point(camera.unproject_position(_game.marks._homes[sign])):
 				continue
@@ -279,6 +285,7 @@ func test_plan_signs_dodge_the_panels() -> void:
 				check(not other.intersects(box), "%s liegt auf %s" % [sign.text, other])
 			boxes.append(box)
 	check(seen >= 4, "nur %d Schilder geprüft" % seen)
+	check(messages > 0, "Keine Meldung war zu sehen")
 
 
 func test_plan_mode_moves_camera_not_player() -> void:
@@ -1600,7 +1607,11 @@ func test_plan_signs_show_what_waits_at_the_gates() -> void:
 	check(sign.text == "WA 1: 1 offen\n+%s" % Ui.euro(_game.reward_for(order, true)), "Schild: '%s'" % sign.text)
 	order.helper = 0
 	await _frames(20)
-	check(sign.text.ends_with("/min"), "Schild ohne wartenden Auftrag: '%s'" % sign.text)
+	check(not sign.visible, "Schild ohne Neuigkeit: '%s'" % sign.text)
+	_tap(KEY_F1)
+	await _frames(20)
+	check(sign.visible and sign.text.ends_with("/min"), "F1 zeigt den Verdienst nicht: '%s'" % sign.text)
+	_tap(KEY_F1)
 	# Was die Planung anblickt, liegt mitten im freien Bild über der Leiste.
 	for yaw: float in [0.0, PI / 2]:
 		_player.rig.plan_yaw = yaw
@@ -1696,9 +1707,11 @@ func test_plan_help_button_solves_the_problem() -> void:
 	await _frames(40)
 	check(row._help.modulate.a == 0.0 and not _game.marks._ring.visible, "Zeigt ein Problem, wo keines ist")
 	_game.report.note(240, 1)
+	_tap(KEY_F1)
 	await _frames(20)
 	check(_game.marks._signs[1].visible and "240" in _game.marks._signs[1].text, "Tor zeigt seinen Verdienst nicht")
 	check("0 €" in _game.marks._signs[0].text and not _game.marks._signs[2].visible, "Falsches Tor")
+	_tap(KEY_F1)
 	_player.rig.toggle_plan()
 	await _frames(150)
 	check(not _game.marks.visible, "Schilder bleiben im Lager stehen")
@@ -2634,18 +2647,17 @@ func test_plan_tags_fit_their_rack() -> void:
 		check(width > 0.1 and width < view[1], "Schild ragt über das Regal: %.2f m" % width)
 
 
-func test_plan_full_hall_shows_bars_instead_of_numbers() -> void:
+func test_plan_racks_show_bars_and_numbers_on_demand() -> void:
 	await _start()
 	_tap(KEY_TAB)
 	await physics_frames(90)
 	var rack: Rack = _racks()[0]
-	check("/9" in rack.tag.text, "Wenige Regale ohne Zahl: '%s'" % rack.tag.text)
-	var x := 0
-	while _racks().size() <= Game.MANY_RACKS:
-		_game.add_rack(Vector3(-20 + 3 * (x % 12), 0, 14 + 3 * (x / 12)), 0.0)
-		x += 1
+	check(rack.tag.visible and rack.tag.text == "" and rack._bar.is_visible_in_tree(), "Regal zeigt '%s'" % rack.tag.text)
+	_tap(KEY_F1)
 	await physics_frames(10)
-	check(rack.tag.visible and rack.tag.text == "" and rack._bar.is_visible_in_tree(), "Volle Halle zeigt '%s'" % rack.tag.text)
+	check("/9" in rack.tag.text, "F1 zeigt keine Zahl: '%s'" % rack.tag.text)
+	_tap(KEY_F1)
+	await physics_frames(10)
 	var spot := rack.tag_rect(_player.rig.camera)
 	check(spot.size.is_finite() and spot.size.y > 1.0 and spot.size.x > spot.size.y, "Platz des Balkens: %s" % spot)
 	rack.hovered = true
