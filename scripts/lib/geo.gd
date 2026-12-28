@@ -18,8 +18,6 @@ class Part:
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var colors := PackedColorArray()
-	## Lage im eigenen Körper, wenn viele gleiche zu einem Netz werden (UV2).
-	var locals := PackedVector2Array()
 	var indices := PackedInt32Array()
 	## Gröbere Fassungen, die ein angehängter Körper schon mitbringt: Kantenlänge -> Indizes
 	var lods := {}
@@ -281,8 +279,6 @@ func append(mat: Material, arrays: Array, where: Transform3D, turned: Basis, lod
 	part.uvs.resize(part.points.size())
 	if arrays[Mesh.ARRAY_COLOR] != null:
 		part.colors.append_array(arrays[Mesh.ARRAY_COLOR])
-	if arrays[Mesh.ARRAY_TEX_UV2] != null:
-		part.locals.append_array(arrays[Mesh.ARRAY_TEX_UV2])
 	for index: int in arrays[Mesh.ARRAY_INDEX]:
 		part.indices.append(base + index)
 	for size: float in lods:
@@ -302,6 +298,25 @@ func mesh() -> ArrayMesh:
 	return result
 
 
+## Nur der Anfang jeder Fläche, etwa die ersten 12 von 20 gleichen Körpern.
+func share_mesh(share: float) -> ArrayMesh:
+	var result := ArrayMesh.new()
+	for mat: Material in _surfaces:
+		var arrays := _arrays(mat)
+		var points := roundi((_surfaces[mat] as Part).points.size() * share)
+		for kind: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR]:
+			if arrays[kind] != null:
+				arrays[kind] = arrays[kind].slice(0, points)
+		arrays[Mesh.ARRAY_INDEX] = arrays[Mesh.ARRAY_INDEX].slice(0, roundi(arrays[Mesh.ARRAY_INDEX].size() * share))
+		var lods := {}
+		for size: float in (_surfaces[mat] as Part).lods:
+			var coarse: PackedInt32Array = (_surfaces[mat] as Part).lods[size]
+			lods[size] = coarse.slice(0, roundi(coarse.size() * share))
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods)
+		result.surface_set_material(result.get_surface_count() - 1, mat)
+	return result
+
+
 func _arrays(mat: Material) -> Array:
 	var part: Part = _surfaces[mat]
 	var arrays := []
@@ -309,8 +324,6 @@ func _arrays(mat: Material) -> Array:
 	arrays[Mesh.ARRAY_VERTEX] = part.points
 	arrays[Mesh.ARRAY_NORMAL] = part.normals
 	arrays[Mesh.ARRAY_TEX_UV] = part.uvs
-	if not part.locals.is_empty():
-		arrays[Mesh.ARRAY_TEX_UV2] = part.locals
 	if not part.colors.is_empty():
 		arrays[Mesh.ARRAY_COLOR] = part.colors
 	arrays[Mesh.ARRAY_INDEX] = part.indices
@@ -443,7 +456,6 @@ static func _joined(source: ArrayMesh, with_lods: bool) -> ArrayMesh:
 		for arrays: Array in parts(source):
 			arrays = arrays.duplicate()
 			arrays[Mesh.ARRAY_TEX_UV] = null
-			arrays[Mesh.ARRAY_TEX_UV2] = null
 			arrays[Mesh.ARRAY_COLOR] = null
 			geo.append(black, arrays, Transform3D.IDENTITY, Basis.IDENTITY)
 		# Autos gleicher Form in anderer Farbe teilen sich den Schatten.

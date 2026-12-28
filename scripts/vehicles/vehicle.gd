@@ -4,7 +4,7 @@ extends CharacterBody3D
 ## Achse dreht das Fahrzeug um sie. Dadurch schwenkt beim Stapler das Heck aus und der BT
 ## zieht seine Gabel nach. Vorne ist -Z (Blickrichtung des Fahrers).
 
-const FORK_SPEED := 0.75
+const FORK_SPEED := Balance.FORK_SPEED
 const PICK_SIDE := 0.24
 ## Kürzer gedrückt ist es ein Antippen: Dann fährt die Gabel von selbst bis zur passenden Höhe.
 const TAP := 0.22
@@ -352,7 +352,7 @@ func _load_z() -> float:
 func pallet_in_reach() -> Pallet:
 	if not has_fork or not _has_room():
 		return null
-	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+	for pallet in Pallet.near(get_tree(), load_point(), 4.0):
 		if pallet.collision_layer != 0 and _reaches(pallet.global_position, pallet.global_rotation.y):
 			return pallet
 	return null

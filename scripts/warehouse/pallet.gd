@@ -22,16 +22,23 @@ const DARK_WOOD := Color(0.8, 0.64, 0.46)
 static var _wood_mesh: ArrayMesh
 static var _far_wood_mesh: ArrayMesh
 static var _stack_meshes := {}
+## Stapelmuster und nah oder fern -> alle 20 Kisten, aus denen die kleineren Stapel geschnitten werden.
+static var _stacks := {}
 static var _shadow_meshes := {}
 static var _film_mesh: BoxMesh
 static var _slip_meshes := {}
-static var _full_meshes := {}
 static var _count := 0
 static var _far_plastic: StandardMaterial3D
 
 var crates: Array[StringName] = []
 ## Regalfach, in dem die Palette steht (oder null).
-var rack: Rack
+var rack: Rack:
+	set(value):
+		rack = value
+		if rack:
+			remove_from_group("loose")
+		else:
+			add_to_group("loose")
 var rack_slot := -1
 ## Frisch geliefert: Das erste Einlagern von Hand bringt eine Prämie.
 var fresh := false:
@@ -45,12 +52,16 @@ static var precise_bonus := ""
 ## Wie weit die Gabel beim letzten Einlagern neben der Fachmitte stand, in Metern.
 var missed := INF
 
-## Ware -> [nahe Kisten, ferne Früchte]
-var _crate_nodes := {}
+## Alle Kisten des Stapels in der Nähe, ohne Ware
+var _near_crates: MeshInstance3D
+## Inhalt der höchstens vier offenen Kisten obenauf in der Nähe
+var _near_loads: Array[MeshInstance3D] = []
+## Kiste, die gerade auf den Stapel fliegt
+var _flying: MeshInstance3D
+## Ware -> die offenen Kisten obenauf in der Ferne, nur der Inhalt
+var _far_loads := {}
 ## Farbstreifen der verdeckten Kisten je Ware, nah wie fern.
 var _mark_nodes := {}
-## Einheitlich volle Palette: Kisten nah, Ware nah, Ware fern. Entstehen erst, wenn sie gebraucht werden.
-var _full_nodes: Array[MeshInstance3D] = []
 var _far_crates: MeshInstance3D
 var _shadow: MeshInstance3D
 var _shape: CollisionShape3D
@@ -71,6 +82,7 @@ func _init() -> void:
 	collision_mask = 0
 	_count += 1
 	_variant = _count % VARIANTS
+	add_to_group("loose")
 
 
 static func create(good := &"", count := 0) -> Pallet:
@@ -78,6 +90,22 @@ static func create(good := &"", count := 0) -> Pallet:
 	for i in count:
 		pallet.crates.append(good)
 	return pallet
+
+
+## Alle Paletten im Umkreis und dazu ein paar weiter weg: Regale fallen als Ganzes heraus, denn in
+## einer vollen Halle wären Hunderte Paletten einzeln zu prüfen.
+static func near(tree: SceneTree, at: Vector3, reach: float) -> Array[Pallet]:
+	var result: Array[Pallet] = []
+	for pallet: Pallet in tree.get_nodes_in_group("loose"):
+		if pallet.is_in_group("pallets"):
+			result.append(pallet)
+	for each: Rack in tree.get_nodes_in_group("racks"):
+		var gap := each.global_position - at
+		if Vector2(gap.x, gap.z).length() < reach + Rack.LENGTH:
+			for pallet in each.slots:
+				if pallet:
+					result.append(pallet)
+	return result
 
 
 static func wood_mesh() -> ArrayMesh:
@@ -134,114 +162,69 @@ static func slip_mesh(good: StringName) -> ArrayMesh:
 
 
 ## Von Hand gestapelt: jede Kiste steht etwas anders und ist anders abgenutzt. [Lage, Farbe]
-## Schief stehen alle Stapel gleich, damit sich volle Paletten die Ware teilen können.
+## Schief stehen alle Stapel gleich, damit sich die Paletten Ware und Streifen teilen können.
 static func crate_place(variant: int, i: int) -> Array:
 	var chance := hash(Vector2i(0, i))
 	var yaw := (chance % 100 / 99.0 - 0.5) * CROOKED
-	var at := Vector3(-0.2 if i % 2 == 0 else 0.2, SIZE.y + (i / 4) * Goods.CRATE_SIZE.y, -0.3 if i % 4 < 2 else 0.3)
+	var at := Goods.crate_spot(i) + Vector3(0, SIZE.y, 0)
 	at += Vector3((chance / 100 % 100 / 99.0 - 0.5) * SHIFTED.x, 0, (chance / 10000 % 100 / 99.0 - 0.5) * SHIFTED.y)
 	var wear := pow(hash(Vector2i(variant, i)) / 1000000 % 100 / 99.0, 2.0)
 	return [Transform3D(Basis(Vector3.UP, yaw), at), Color.WHITE.lerp(WORN, wear)]
 
 
-## Alle Kistenkörper eines Stapels samt Etiketten, ohne Ware.
-static func far_stack_mesh(variant: int, count: int) -> ArrayMesh:
-	var key := Vector2i(variant, count)
+## Alle Kistenkörper eines Stapels samt Etiketten, ohne Ware. Gleiche Stapel fasst der Renderer zusammen.
+static func stack_mesh(variant: int, count: int, far: bool) -> ArrayMesh:
+	var key := [variant, count, far]
 	if not _stack_meshes.has(key):
-		var geo := Geo.new()
-		var arrays: Array = Geo.parts(Goods.far_crate_mesh())[0]
-		for i in count:
-			var where: Transform3D = crate_place(variant, i)[0]
-			_add_plastic(geo, arrays, variant, i)
-			for side: float in [-1.0, 1.0]:
-				geo.sheet(Geo.paper(true), Vector2(0.12, 0.09),
-						where.origin + Vector3(0, 0.09, side * (Goods.CRATE_SIZE.z / 2 + 0.004)), Vector3(0, 0 if side > 0 else 180, 0))
-		_stack_meshes[key] = geo.mesh_with_lods()
+		_stack_meshes[key] = _stack(variant, far).share_mesh(float(count) / MAX_CRATES)
 	return _stack_meshes[key]
 
 
-## Kistenkörper mit der Abnutzung von Kiste i.
-static func _add_plastic(geo: Geo, arrays: Array, variant: int, i: int, lods := {}) -> void:
+static func far_stack_mesh(variant: int, count: int) -> ArrayMesh:
+	return stack_mesh(variant, count, true)
+
+
+## Der volle Stapel, aus dem die kleineren geschnitten werden.
+static func _stack(variant: int, far: bool) -> Geo:
+	var key := [variant, far]
+	if _stacks.has(key):
+		return _stacks[key]
 	if _far_plastic == null:
 		# Farben im Modell reichen nur bis 1, deshalb steckt die hellste Stufe im Material.
-		_far_plastic = StandardMaterial3D.new()
-		_far_plastic.albedo_color = (Goods.PLASTIC.srgb_to_linear() * WORN.r).linear_to_srgb()
-		_far_plastic.roughness = 0.5
-		_far_plastic.vertex_color_use_as_albedo = true
-	var place := crate_place(variant, i)
-	var where: Transform3D = place[0]
-	var tint: Color = place[1] / WORN.r
-	tint.a = 1.0
-	var colors := PackedColorArray()
-	colors.resize((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
-	colors.fill(tint)
-	arrays = arrays.duplicate()
-	arrays[Mesh.ARRAY_COLOR] = colors
-	geo.append(_far_plastic, arrays, where, where.basis, lods)
+		_far_plastic = Goods.worn_plastic(Color(WORN.r, WORN.r, WORN.r))
+	var geo := Geo.new()
+	var crate := Goods.far_crate_mesh() if far else Goods.crate_mesh(&"")
+	var parts := Geo.parts(crate)
+	var lods := Geo.lods_of(crate)
+	for i in MAX_CRATES:
+		var place := crate_place(variant, i)
+		var where: Transform3D = place[0]
+		for part in parts.size():
+			var mat := crate.surface_get_material(part)
+			var arrays: Array = parts[part]
+			if (mat as BaseMaterial3D).vertex_color_use_as_albedo:
+				mat = _far_plastic
+				var tint: Color = place[1] / WORN.r
+				tint.a = 1.0
+				var colors := PackedColorArray()
+				colors.resize((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+				colors.fill(tint)
+				arrays = arrays.duplicate()
+				arrays[Mesh.ARRAY_COLOR] = colors
+			geo.append(mat, arrays, where, where.basis, lods[part])
+		for side: float in [-1.0, 1.0] if far else []:
+			geo.sheet(Geo.paper(true), Vector2(0.12, 0.09),
+					where.origin + Vector3(0, 0.09, side * (Goods.CRATE_SIZE.z / 2 + 0.004)), Vector3(0, 0 if side > 0 else 180, 0))
+	_stacks[key] = geo
+	return geo
 
 
-## Alle Kisten einer vollen Palette ohne Ware, für die Nähe.
-static func full_crates_mesh(variant: int) -> ArrayMesh:
-	if not _full_meshes.has(variant):
-		var geo := Geo.new()
-		var crate := Goods.crate_mesh(&"")
-		var parts := Geo.parts(crate)
-		var lods := Geo.lods_of(crate)
-		for i in MAX_CRATES:
-			var where: Transform3D = crate_place(variant, i)[0]
-			for part in parts.size():
-				var mat := crate.surface_get_material(part)
-				if mat is BaseMaterial3D and (mat as BaseMaterial3D).vertex_color_use_as_albedo:
-					_add_plastic(geo, parts[part], variant, i, lods[part])
-				else:
-					geo.append(mat, parts[part], where, where.basis, lods[part])
-		_full_meshes[variant] = geo.mesh()
-	return _full_meshes[variant]
-
-
-## Was die Ware an einer vollen Palette zeigt: die oberste Lage und die Farbstreifen aller Kisten.
-static func full_goods_mesh(good: StringName, far: bool) -> ArrayMesh:
-	var key := [good, far]
-	if not _full_meshes.has(key):
-		var geo := Geo.new()
-		var top := MAX_CRATES - 4
-		var fruit := Goods.stacked_fruit(good, crate_place(0, top)[0].origin.y)
-		var crate := Goods.far_fruit_mesh(good) if far else Goods.crate_mesh(good)
-		var bare := Goods.crate_mesh(&"")
-		var skipped := range(bare.get_surface_count()).map(bare.surface_get_material)
-		var parts := Geo.parts(crate)
-		var lods := Geo.lods_of(crate)
-		var mark := Goods.mark_mesh(good)
-		for i in MAX_CRATES:
-			var where: Transform3D = crate_place(0, i)[0]
-			if i < top:
-				geo.append(mark.surface_get_material(0), Geo.parts(mark)[0], where, where.basis)
-				continue
-			for part in parts.size():
-				var mat := crate.surface_get_material(part)
-				if mat in skipped:
-					continue
-				var arrays: Array = parts[part]
-				if mat is ShaderMaterial:
-					mat = fruit
-					arrays = arrays.duplicate()
-					var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-					var locals := PackedVector2Array()
-					for point in points:
-						locals.append(Vector2(point.x, point.z))
-					arrays[Mesh.ARRAY_TEX_UV2] = locals
-				geo.append(mat, arrays, where, where.basis, lods[part])
-		_full_meshes[key] = geo.mesh()
-	return _full_meshes[key]
-
-
-## Baut beim Laden, was sonst beim ersten Anliefern einer Ware das Bild anhielte.
+## Baut beim Laden, was sonst mitten im Spiel entstünde.
 static func warm_up() -> void:
+	Goods.warm_up()
 	for variant in VARIANTS:
-		full_crates_mesh(variant)
-	for good: StringName in Goods.CATALOG:
-		full_goods_mesh(good, false)
-		full_goods_mesh(good, true)
+		for far: bool in [false, true]:
+			stack_mesh(variant, MAX_CRATES, far)
 
 
 ## Schlichte Kästen, die den Schatten des Stapels werfen.
@@ -275,6 +258,11 @@ func _ready() -> void:
 	_far_crates.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_limit(_far_crates, true)
 	add_child(_far_crates)
+	_near_crates = MeshInstance3D.new()
+	_near_crates.layers = Layers.INDOOR
+	_near_crates.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_limit(_near_crates, false)
+	add_child(_near_crates)
 	_shadow = MeshInstance3D.new()
 	_shadow.layers = Layers.INDOOR
 	_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -337,20 +325,33 @@ func next_place() -> Transform3D:
 ## Die eben abgestellte Kiste fliegt im Bogen von from (in der Welt) an ihren Platz.
 func fly_in(from: Transform3D) -> void:
 	const TIME := 0.24
+	var last := crates.size() - 1
+	var place := crate_place(_variant, last)
+	var goal: Transform3D = place[0]
 	var start := global_transform.affine_inverse() * from
-	var goal: Transform3D = crate_place(_variant, crates.size() - 1)[0]
+	if _flying == null:
+		_flying = MeshInstance3D.new()
+		_flying.layers = Layers.INDOOR
+		_flying.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_flying)
+	_flying.mesh = Goods.crate_mesh(crates[last])
+	# Die erste Fläche ist der Kunststoff.
+	_flying.set_surface_override_material(0, Goods.worn_plastic(place[1]))
+	_flying.transform = start
+	_flying.reset_physics_interpolation()
+	_flying.show()
+	# So lange fehlt sie im Stapel.
+	_near_crates.visible = last > 0
+	if last > 0:
+		_near_crates.mesh = stack_mesh(_variant, last, false)
+	_near_loads[mini(last, 3)].hide()
 	_flight = create_tween()
-	_show_crates(true)
-	var nodes: Array = _crate_nodes[crates.back()]
-	var last: int = (nodes[0] as MultiMeshInstance3D).multimesh.visible_instance_count - 1
 	_flight.tween_method(func(way: float) -> void:
 		var at := start.interpolate_with(goal, way)
 		at.origin.y += sin(way * PI) * 0.18
-		for node: MultiMeshInstance3D in nodes:
-			_hold_still(node)
-			node.multimesh.set_instance_transform(last, at), 0.0, 1.0, TIME) \
+		_flying.transform = at, 0.0, 1.0, TIME) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_flight.tween_callback(_show_crates)
+	_flight.tween_callback(_show_near)
 
 
 ## Nimmt die oberste Kiste; leerer Name, wenn keine da ist.
@@ -397,9 +398,9 @@ func describe() -> String:
 
 ## Gezeichnete Kisten, für Tests.
 func drawn_crates() -> int:
-	var result := MAX_CRATES if not _full_nodes.is_empty() and _full_nodes[0].visible else 0
-	for nodes: Array in _crate_nodes.values():
-		result += (nodes[0] as MultiMeshInstance3D).multimesh.visible_instance_count
+	var result := 1 if _flying and _flying.visible else 0
+	if _near_crates.visible:
+		result += _near_crates.mesh.surface_get_array_index_len(0) / Goods.crate_mesh(&"").surface_get_array_index_len(0)
 	return result
 
 
@@ -442,8 +443,31 @@ func _refresh() -> void:
 	if _flight:
 		_flight.kill()
 	show_bonus()
-	_show_crates()
-	# Fern und als Schatten: Modelle, die sich alle Paletten teilen. Die fasst der Renderer zusammen.
+	_show_near()
+	# Alle Netze teilen sich die Paletten, dann fasst der Renderer sie zusammen. In verdeckten Kisten
+	# sieht man die Ware nicht, dort bleibt nur der Streifen.
+	var tops := {}
+	var marks := {}
+	var open := maxi(crates.size() - 4, 0)
+	for i in crates.size():
+		if i < open:
+			marks[crates[i]] = marks.get(crates[i], 0) | 1 << i
+		else:
+			tops[crates[i]] = tops.get(crates[i], 0) | 1 << i - open
+	for good: StringName in marks:
+		var under: Array[Transform3D] = []
+		for i in open:
+			if crates[i] == good:
+				under.append(crate_place(_variant, i)[0])
+		_share(_mark_nodes, good, Goods.mark_mesh(good, marks[good], under)).visibility_range_end = MARK_RANGE
+	for good: StringName in _mark_nodes:
+		_mark_nodes[good].visible = marks.has(good)
+	for good: StringName in tops:
+		var far := _share(_far_loads, good, Goods.far_load_mesh(good, open % 4, tops[good]))
+		far.position.y = SIZE.y + open / 4 * Goods.CRATE_SIZE.y
+		_limit(far, true)
+	for good: StringName in _far_loads:
+		_far_loads[good].visible = tops.has(good)
 	_far_crates.visible = not crates.is_empty()
 	_shadow.visible = not crates.is_empty()
 	_far_wood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if crates.size() >= 4 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -460,77 +484,40 @@ func _refresh() -> void:
 	_shape.position.y = height() / 2.0
 
 
-## Volle Paletten mit nur einer Ware teilen sich fertige Netze, alle anderen zeigen ihre Kisten einzeln.
-## loose: auch die volle Palette einzeln, solange noch eine Kiste unterwegs ist.
-func _show_crates(loose := false) -> void:
-	var whole := not loose and is_full() and crates.count(crates[0]) == crates.size()
-	if whole:
-		if _full_nodes.is_empty():
-			for far: bool in [false, false, true]:
-				var node := MeshInstance3D.new()
-				node.layers = Layers.INDOOR
-				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				_limit(node, far)
-				add_child(node)
-				_full_nodes.append(node)
-			_full_nodes[0].mesh = full_crates_mesh(_variant)
-		_full_nodes[1].mesh = full_goods_mesh(crates[0], false)
-		_full_nodes[2].mesh = full_goods_mesh(crates[0], true)
-	for node in _full_nodes:
-		node.visible = whole
-	# Nah: alle gleichen Kisten in einem Zeichenaufruf. In verdeckten sieht man die Ware nicht.
-	var places := {}
-	var marks := {}
-	for i in 0 if whole else crates.size():
-		if i + 4 < crates.size():
-			marks.get_or_add(crates[i], []).append(crate_place(_variant, i))
-		var good := &"" if i + 4 < crates.size() else crates[i]
-		places.get_or_add(good, []).append(crate_place(_variant, i))
-	for good: StringName in places:
-		if not _crate_nodes.has(good):
-			_crate_nodes[good] = [_batch(Goods.crate_mesh(good), false)]
-			if good:
-				_crate_nodes[good].append(_batch(Goods.far_fruit_mesh(good), true))
-	for good: StringName in _crate_nodes:
-		for node: MultiMeshInstance3D in _crate_nodes[good]:
-			_place(node, places.get(good, []))
-	for good: StringName in marks:
-		if not _mark_nodes.has(good):
-			_mark_nodes[good] = _batch(Goods.mark_mesh(good), false)
-			_mark_nodes[good].visibility_range_end = MARK_RANGE
-	for good: StringName in _mark_nodes:
-		_place(_mark_nodes[good], marks.get(good, []))
+## Der Stapel aus der Nähe: ein Netz für die Kisten, darauf je offener Kiste ihr Inhalt.
+func _show_near() -> void:
+	if _flying:
+		_flying.hide()
+	_near_crates.visible = not crates.is_empty()
+	if not crates.is_empty():
+		_near_crates.mesh = stack_mesh(_variant, crates.size(), false)
+	var open := maxi(crates.size() - 4, 0)
+	for i in range(open, crates.size()):
+		if _near_loads.size() <= i - open:
+			var node := MeshInstance3D.new()
+			node.layers = Layers.INDOOR
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_limit(node, false)
+			add_child(node)
+			_near_loads.append(node)
+		var node := _near_loads[i - open]
+		node.mesh = Goods.load_mesh(crates[i])
+		node.transform = crate_place(_variant, i)[0]
+		node.reset_physics_interpolation()
+	for i in _near_loads.size():
+		_near_loads[i].visible = i < crates.size() - open
 
 
-func _batch(mesh: Mesh, far: bool) -> MultiMeshInstance3D:
-	var node := MultiMeshInstance3D.new()
-	node.layers = Layers.INDOOR
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_limit(node, far)
-	node.multimesh = MultiMesh.new()
-	node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	node.multimesh.use_colors = true
-	node.multimesh.mesh = mesh
-	# Feste Größe: im selben Bild füllen und leeren verträgt der Renderer sonst nicht.
-	node.multimesh.instance_count = MAX_CRATES
-	add_child(node)
-	return node
-
-
-## Kisten stehen auf der Palette still, geglättet wird nur die Palette selbst. Jedes Umhängen im Baum
-## schaltet das wieder ein, deshalb vor jeder Änderung.
-static func _hold_still(node: MultiMeshInstance3D) -> void:
-	RenderingServer.multimesh_set_physics_interpolated(node.multimesh.get_rid(), false)
-
-
-## places: je Kiste [Lage, Farbe].
-func _place(node: MultiMeshInstance3D, places: Array) -> void:
-	_hold_still(node)
-	node.visible = not places.is_empty()
-	node.multimesh.visible_instance_count = places.size()
-	for i in places.size():
-		node.multimesh.set_instance_transform(i, places[i][0])
-		node.multimesh.set_instance_color(i, places[i][1])
+## Knoten für diese Ware mit einem gemeinsamen Netz.
+func _share(nodes: Dictionary, good: StringName, mesh: Mesh) -> MeshInstance3D:
+	if not nodes.has(good):
+		var node := MeshInstance3D.new()
+		node.layers = Layers.INDOOR
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(node)
+		nodes[good] = node
+	nodes[good].mesh = mesh
+	return nodes[good]
 
 
 static func _limit(node: GeometryInstance3D, far: bool) -> void:

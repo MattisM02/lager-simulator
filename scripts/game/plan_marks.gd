@@ -300,7 +300,7 @@ func show_marks(amount: float, delta: float) -> void:
 			_signs[lane].text += "\nLkw voll: +%s" % Ui.euro(_game.full_truck_bonus(lane))
 		_loads[lane].set_shader_parameter("fields", load_colors(truck))
 		_loads[lane].set_shader_parameter("drop", Crew.tag_size(_signs[lane]).y / 2 + LOAD_BAR / 2)
-	var waiting := get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size()
+	var waiting := get_tree().get_nodes_in_group("loose").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size()
 	_bonus_sign.visible = waiting > 0
 	_bonus_sign.text = "%d× einlagern\n+%s" % [waiting, Ui.euro(waiting * _game.storing_pay())]
 	var wing := _game.progress.wing_income()

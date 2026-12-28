@@ -2,8 +2,7 @@ class_name Order
 extends RefCounted
 ## Kundenauftrag: bestimmte Kisten auf einer Palette in die richtige WA-Bahn.
 
-## So viel mehr zahlt der Kunde am Express-Tor.
-const EXPRESS := 1.5
+const EXPRESS := Balance.EXPRESS
 
 var number := 0
 var lines := {}
@@ -42,7 +41,7 @@ static func random(order_number: int, rng: RandomNumberGenerator, sure := &"") -
 		var amount := rng.randi_range(1, clampi(2 + order_number / 4, 3, 5))
 		order.lines[good] = amount
 		order.reward += amount * int(Goods.CATALOG[good].sell)
-	order.reward += 60 + 25 * kinds
+	order.reward += Balance.ORDER_FEE + Balance.KIND_FEE * kinds
 	if order.is_express():
 		order.reward = roundi(order.reward * EXPRESS)
 	return order

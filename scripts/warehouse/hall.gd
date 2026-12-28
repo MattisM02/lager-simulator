@@ -86,7 +86,6 @@ func _ready() -> void:
 	_build_break_corner()
 	_fixed_fading = _fading.duplicate()
 	_content = null
-	Pallet.warm_up()
 	rebuild()
 
 

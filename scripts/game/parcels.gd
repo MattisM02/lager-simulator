@@ -3,18 +3,16 @@ extends Node3D
 ## Paketrunde: Ab und zu liegen verlorene Päckchen in der Halle. Wer sie einsammelt, bekommt Finderlohn,
 ## auf dem Fahrrad das Doppelte, und für alle zusammen eine Prämie.
 
-const COUNT := 5
-const TIME := 70.0
-const PAUSE := Vector2(110.0, 190.0)
-const PAY := 15.0
-## Jede dritte Runde liegt draußen auf dem Hof: weitere Wege, mehr Zeit, mehr Lohn.
-const YARD_EVERY := 3
-const YARD_TIME := 95.0
-const YARD_PAY := 1.5
+const COUNT := Balance.PARCEL_COUNT
+const TIME := Balance.PARCEL_TIME
+const PAUSE := Balance.PARCEL_PAUSE
+const PAY := Balance.PARCEL_PAY
+const YARD_EVERY := Balance.PARCEL_YARD_EVERY
+const YARD_TIME := Balance.PARCEL_YARD_TIME
+const YARD_PAY := Balance.PARCEL_YARD_PAY
 const YARD := Rect2(-24.0, Hall.NORTH - 30.0, 48.0, 25.0)
-const BIKE := 2.0
-## Prämie für die ganze Runde, in Päckchen gerechnet.
-const FULL := 5.0
+const BIKE := Balance.PARCEL_BIKE
+const FULL := Balance.PARCEL_FULL
 const REACH := 1.5
 ## Mindestabstand voneinander und vom Spieler.
 const APART := 6.0

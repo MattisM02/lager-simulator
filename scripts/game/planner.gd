@@ -5,10 +5,10 @@ extends Node3D
 const GRID := 0.5
 const ITEMS := {
 	&"regal": {"name": "Palettenregal", "price": Rack.PRICE, "size": Vector3(2.86, 5.4, 1.2)},
-	&"bt": {"name": "BT", "price": 1500, "size": Vector3(0.9, 1.6, 2.6)},
+	&"bt": {"name": "BT", "price": Balance.PALLET_JACK.price, "size": Vector3(0.9, 1.6, 2.6)},
 	# middle: So weit liegt die Mitte hinter dem Ursprung des Fahrzeugs.
-	&"langer_bt": {"name": "Großer BT", "price": 6000, "size": Vector3(0.9, 1.6, 5.1), "middle": 1.4},
-	&"stapler": {"name": "Gabelstapler", "price": 4000, "size": Vector3(1.2, 2.0, 3.2)},
+	&"langer_bt": {"name": "Großer BT", "price": Balance.LONG_JACK.price, "size": Vector3(0.9, 1.6, 5.1), "middle": 1.4},
+	&"stapler": {"name": "Gabelstapler", "price": Balance.FORKLIFT.price, "size": Vector3(1.2, 2.0, 3.2)},
 }
 const GOOD := Color(0.2, 0.9, 0.4)
 const BAD := Color(0.95, 0.16, 0.1)

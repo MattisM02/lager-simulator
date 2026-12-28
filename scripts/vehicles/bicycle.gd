@@ -23,10 +23,10 @@ var _load: Array[MeshInstance3D] = []
 
 func _build() -> void:
 	title = "Fahrrad"
-	max_forward = 6.4
-	max_reverse = 0.9
-	acceleration = 2.6
-	braking = 6.0
+	max_forward = Balance.BICYCLE.forward
+	max_reverse = Balance.BICYCLE.reverse
+	acceleration = Balance.BICYCLE.acceleration
+	braking = Balance.BICYCLE.braking
 	coasting = 0.55
 	wheelbase = 1.08
 	shades = [Rect2(-0.15, 0.13, 0.3, 0.74), Rect2(-0.15, -0.95, 0.3, 0.74), Rect2(-0.4, -0.95, 0.8, 1.9)]

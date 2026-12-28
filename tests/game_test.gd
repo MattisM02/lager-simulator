@@ -2237,19 +2237,22 @@ func test_full_pallets_share_their_model() -> void:
 	other._variant = full._variant
 	_game.add_child(full)
 	_game.add_child(other)
-	check(full.drawn_crates() == 20 and full._crate_nodes.is_empty(), "volle Palette zeichnet ihre Kisten einzeln")
-	for i in 3:
-		check(full._full_nodes[i].mesh == other._full_nodes[i].mesh, "Netz %d ist nicht geteilt" % i)
+	check(full.drawn_crates() == 20, "voll: %d Kisten gezeichnet" % full.drawn_crates())
+	var shown := func(pallet: Pallet) -> Array:
+		return pallet.find_children("*", "MeshInstance3D", true, false).filter(func(node: Node3D) -> bool: return node.visible) \
+				.map(func(node: MeshInstance3D) -> Mesh: return node.mesh)
+	check(shown.call(full) == shown.call(other), "gleiche volle Paletten teilen sich nicht alle Netze")
+	check(full.find_children("*", "MultiMeshInstance3D", true, false).is_empty(), "volle Palette zeichnet ihre Kisten einzeln")
 	full.take_crate()
-	check(full.drawn_crates() == 19 and not full._full_nodes[0].visible, "angebrochen: %d Kisten gezeichnet" % full.drawn_crates())
+	check(full.drawn_crates() == 19 and full._near_crates.mesh != other._near_crates.mesh, "angebrochen: %d Kisten gezeichnet" % full.drawn_crates())
 	full.add_crate(&"aepfel")
 	full.fly_in(Transform3D.IDENTITY)
-	check(not full._full_nodes[0].visible and full.drawn_crates() == 20, "die letzte Kiste fliegt nicht")
+	check(full._flying.visible and full.drawn_crates() == 20, "die letzte Kiste fliegt nicht")
 	await physics_frames(30)
-	check(full._full_nodes[0].visible and full.drawn_crates() == 20, "nach dem Flug nicht wieder am Stück")
+	check(not full._flying.visible and full._near_crates.mesh == other._near_crates.mesh, "nach dem Flug nicht wieder am Stück")
 	full.take_crate()
 	full.add_crate(&"gurken")
-	check(full.drawn_crates() == 20 and not full._full_nodes[0].visible, "gemischte Palette zeigt nur eine Ware")
+	check(full.drawn_crates() == 20 and full._near_loads[3].mesh == Goods.load_mesh(&"gurken") and full._near_loads[2].mesh == Goods.load_mesh(&"aepfel"), "gemischte Palette zeigt nur eine Ware")
 
 
 func test_pallet_draws_every_crate() -> void:
@@ -4115,8 +4118,9 @@ func test_pallet_draws_a_mark_on_every_covered_crate() -> void:
 	pallet.add_crate(&"gurken")
 	await physics_frames(2)
 	var marks := 0
-	for node: MultiMeshInstance3D in pallet._mark_nodes.values():
-		marks += node.multimesh.visible_instance_count
+	for node: MeshInstance3D in pallet._mark_nodes.values():
+		# Vier Rechtecke je Kiste, je zwei Dreiecke.
+		marks += node.mesh.surface_get_array_index_len(0) / 24 if node.visible else 0
 	check(marks == 3, "%d Farbstreifen auf 3 verdeckten Kisten" % marks)
 
 
