@@ -25,6 +25,9 @@ class Tile extends Button:
 	var _dear := false
 	## Läuft ab, solange man noch zurücknehmen kann.
 	var _countdown: ColorRect
+	## Zifferntaste, die dasselbe tut wie ein Klick.
+	var _cap: Label
+	var _flash: Tween
 
 	func _init(title: String, picture: Texture2D, action: Callable, toggles := false) -> void:
 		toggle_mode = toggles
@@ -51,6 +54,23 @@ class Tile extends Button:
 		_badge = Ui.label(self, Ui.TINY, Ui.MUTED, Ui.BOLD)
 		_badge.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 5)
 		_badge.grow_horizontal = GROW_DIRECTION_BEGIN
+
+	func show_key(text: String) -> void:
+		_cap = Ui.key(self, text, Ui.TINY)
+		_cap.set_anchors_and_offsets_preset(PRESET_TOP_LEFT, PRESET_MODE_MINSIZE, 5)
+
+	func show_cap(shown: bool) -> void:
+		if _cap:
+			_cap.visible = shown
+
+	## Wie ein Klick, mit kurzem Aufleuchten, weil der Zeiger woanders ist.
+	func push() -> void:
+		pressed.emit()
+		if _flash:
+			_flash.kill()
+		self_modulate = Color(3.0, 2.4, 1.2)
+		_flash = create_tween()
+		_flash.tween_property(self, "self_modulate", Color.WHITE, 0.3)
 
 	func show_countdown(part: float) -> void:
 		if _countdown == null:
@@ -155,6 +175,9 @@ func _init(game: Game, pictures: Pictures) -> void:
 		_goods[good] = Tile.new(Goods.title(good), pictures.goods[good], game.order_goods.bind(good))
 		supply.add_child(_goods[good])
 		(_goods[good] as Tile).gui_input.connect(_take_back.bind(good))
+	var row := in_order()
+	for i in mini(row.size(), 10):
+		(row[i] as Tile).show_key(str((i + 1) % 10))
 	# Wer die Planung mit der Maus auf einer Ware verlässt, soll sie nicht weiter suchen.
 	visibility_changed.connect(point_at.bind(null))
 	for tile: Tile in tiles():
@@ -187,12 +210,36 @@ func tiles() -> Array:
 	return _tools.values() + _goods.values() + [_hall]
 
 
+## Von links nach rechts, wie sie auf dem Schirm stehen.
+func in_order() -> Array:
+	var result := []
+	for group in _row.get_children():
+		result.append_array(group.get_child(1).get_children())
+	return result
+
+
+## Die Ziffernreihe wählt die Kacheln von links nach rechts, die 0 ist die zehnte.
+func take_key(event: InputEvent) -> bool:
+	if not event is InputEventKey or not event.is_pressed() or event.is_echo() or event.is_command_or_control_pressed() or event.alt_pressed:
+		return false
+	var number: int = event.physical_keycode - KEY_0
+	if number < 0 or number > 9:
+		return false
+	var row := in_order()
+	var index := posmod(number - 1, 10)
+	if index < row.size():
+		(row[index] as Tile).push()
+	return true
+
+
 ## Jedes Bild: Welches Werkzeug ist gewählt?
 func show_tool(tool: StringName, can_undo := false) -> void:
 	# Blass, solange es nichts zurückzunehmen gibt.
 	for part in _undo_hints:
 		part.modulate.a = 1.0 if can_undo else 0.35
 	_info.visible = _pointed != null
+	for tile: Tile in tiles():
+		tile.show_cap(not Pad.active)
 	_hints.visible = not known and not Pad.active and _pointed == null
 	_pad_hints.visible = not known and Pad.active and _pointed == null
 	_short.visible = known and _pointed == null

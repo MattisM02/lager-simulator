@@ -178,6 +178,8 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("fork_down") and _plan.visible and not _shop.is_open:
 		_plan.report_row().help()
 		get_viewport().set_input_as_handled()
+	elif _plan.visible and _game.player.rig.is_plan() and not _shop.is_open and _plan.take_key(event):
+		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_shop"):
 		toggle_shop()
 		get_viewport().set_input_as_handled()

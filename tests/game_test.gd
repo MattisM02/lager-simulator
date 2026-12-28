@@ -4687,6 +4687,39 @@ func _bought() -> int:
 	return _game.progress.owned.values().reduce(func(sum: int, n: int) -> int: return sum + n, 0)
 
 
+func test_plan_number_keys_press_the_tiles() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var bar: PlanBar = get_tree().get_first_node_in_group("plan_bar")
+	var planner: Planner = _game.get_node("Planner")
+	_game.money = 20000
+	_tap(KEY_1)
+	check(planner.tool == &"", "Die 1 baut auch außerhalb der Planung")
+	_player.rig.toggle_plan()
+	await _frames(150)
+	var row := bar.in_order()
+	check(row.size() == bar.tiles().size(), "Nicht jede Kachel hat ihren Platz in der Reihe")
+	for i in row.size() - 1:
+		check(row[i].global_position.x < row[i + 1].global_position.x, "Kachel %d steht nicht links von der nächsten" % i)
+	_tap(KEY_1)
+	check(planner.tool == &"regal", "Die 1 nimmt kein Regal in die Hand")
+	_tap(KEY_1)
+	check(planner.tool == &"", "Noch einmal legt es nicht weg")
+	_tap(KEY_2)
+	check(planner.tool == &"abriss", "Die 2 reißt nicht ab")
+	_tap(KEY_2)
+	var before := _game.money
+	_tap(KEY_0)
+	check(_game.money < before, "Die 0 bestellt nichts")
+	before = _game.money
+	hud.toggle_shop()
+	await _frames(5)
+	_tap(KEY_1)
+	_tap(KEY_0)
+	check(planner.tool == &"" and _game.money == before, "Ziffern wirken hinter dem offenen Laden")
+	hud.toggle_shop()
+
+
 func test_hud_big_numbers_fit() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
