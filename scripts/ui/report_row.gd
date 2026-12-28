@@ -66,7 +66,6 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	var cap := Ui.key(line, "take_advice")
 	cap.add_theme_stylebox_override("normal", Ui.box(Ui.INK, 5, 0))
 	cap.custom_minimum_size = Vector2(22, 20)
-	cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_help_text = Ui.label(line, Ui.BODY, Ui.INK, Ui.BOLD)
 
 

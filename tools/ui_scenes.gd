@@ -34,6 +34,9 @@ func _run() -> void:
 	await _pause()
 	_game.progress.goal = 5
 	_game.progress.level = 5
+	_game.progress.stars = 2
+	_game.progress.streak = 3
+	_game.progress.streak_left = 30.0
 	_game.money = 5000
 	await _plan("a_planung_spaeter")
 	for item: StringName in [&"regal", &"stapler"]:
@@ -57,6 +60,16 @@ func _run() -> void:
 	_game.message.emit("Neuer Auftrag #9")
 	await _wait(1.0)
 	await _shot("g_aufstieg")
+	_hud._welcome.open({"gone": 8040.0, "seconds": 8040.0, "amount": 12345}, 2)
+	await _wait(2.5)
+	await _shot("i_begruessung")
+	_hud._welcome.hide()
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	root.add_child(layer)
+	layer.add_child(TitleMenu.new(_game, true))
+	await _wait(1.0)
+	await _shot("j_titel")
 	quit()
 
 

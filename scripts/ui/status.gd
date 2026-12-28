@@ -8,6 +8,7 @@ signal shop_wanted
 ## Ein Schritt zum ersten Auftrag ist geschafft.
 signal stepped
 
+const MONEY_HEIGHT := 63.0
 const WIDTH := 284.0
 ## So lange steht eine Karte in der Ich-Ansicht noch da, nachdem sich auf ihr etwas getan hat.
 const CALM := 6.0
@@ -74,7 +75,9 @@ func _build_money() -> void:
 	var card := Ui.panel(self)
 	var rows := Ui.column(card, 7)
 	var line := Ui.row(rows, 10)
-	line.custom_minimum_size.y = 52
+	# Die Karte bleibt gleich hoch. Solange nur der Betrag dasteht, sitzt er mit dem Balken zusammen in der Mitte.
+	rows.custom_minimum_size.y = MONEY_HEIGHT
+	rows.alignment = BoxContainer.ALIGNMENT_CENTER
 	_coin = Glyph.new(&"muenze", 32)
 	line.add_child(_coin)
 	var lines := Ui.column(line, -3)
@@ -154,6 +157,8 @@ func _build_streak() -> void:
 	_streak_text = Ui.label(lines, Ui.SMALL, Ui.MUTED)
 	_streak_time = Meter.new(5)
 	lines.add_child(_streak_time)
+	# Über den Buchstaben ist Luft in der Zeile, unter dem Balken nicht: Der leere Abstand gleicht das aus.
+	lines.add_child(Control.new())
 
 
 ## Holt alle Karten zurück.

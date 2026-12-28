@@ -93,8 +93,8 @@ static func cap(key: String) -> String:
 
 ## Beschriftet alle Tastenkappen neu.
 static func name_caps(tree: SceneTree) -> void:
-	for label: Label in tree.get_nodes_in_group("keycaps"):
-		label.text = cap(label.get_meta("key"))
+	for shown: KeyCap in tree.get_nodes_in_group("keycaps"):
+		shown.rename()
 
 
 ## Gas und Bremse über die Schultertasten, -1 bis 1.

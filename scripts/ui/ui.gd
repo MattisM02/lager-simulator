@@ -34,24 +34,45 @@ const FONT_COLORS: Array[String] = ["font_color", "font_hover_color", "font_pres
 		"font_hover_pressed_color", "font_focus_color"]
 
 static var _fonts := {}
+static var _ink := {}
 
 
 ## Barlow liegt dem Spiel bei, damit es auf jedem Rechner gleich aussieht und nichts überläuft.
+## Die Grundlinie rückt so weit hoch, dass Versalien und Ziffern in der Mitte der Zeile sitzen, nicht die Zeile selbst.
 static func font(weight := 400) -> Font:
 	if not _fonts.has(weight):
 		var face := FontVariation.new()
 		face.base_font = load("res://assets/fonts/Barlow-%s.ttf" % ("Bold" if weight >= BOLD else "Medium"))
 		# Gleich breite Ziffern: Beim Hochzählen wackelt der Betrag nicht.
 		face.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
+		face.baseline_offset = _to_middle(face.base_font)
 		_fonts[weight] = face
 	return _fonts[weight]
+
+
+## Für einzelne Zeichen auf Tasten und Abzeichen: Dort säße eine Eins mit Zählerbreite sichtbar daneben.
+static func sign_font() -> Font:
+	if not _fonts.has(&"sign"):
+		var face := FontVariation.new()
+		face.base_font = (font(BOLD) as FontVariation).base_font
+		face.baseline_offset = _to_middle(face.base_font)
+		_fonts[&"sign"] = face
+	return _fonts[&"sign"]
+
+
+## Versatz der Grundlinie in Anteilen der Zeilenhöhe.
+static func _to_middle(face: Font) -> float:
+	var up := face.get_ascent(1000)
+	var down := face.get_descent(1000)
+	return ((up + down) / 2 - (up - 1000 * CAPS / 2)) / (up + down)
 
 
 ## Für kleine Überschriften in Großbuchstaben: etwas gesperrt.
 static func caption_font() -> Font:
 	if not _fonts.has(&"caption"):
 		var spaced := FontVariation.new()
-		spaced.base_font = font(BOLD)
+		spaced.base_font = (font(BOLD) as FontVariation).base_font
+		spaced.baseline_offset = _to_middle(spaced.base_font)
 		spaced.spacing_glyph = 1
 		_fonts[&"caption"] = spaced
 	return _fonts[&"caption"]
@@ -62,13 +83,67 @@ static func caption_font() -> Font:
 const CAPS := 0.7
 
 
-## Schreibt text in into, senkrecht nach den Versalien gemittelt.
-static func write(on: CanvasItem, text: String, into: Rect2, side: HorizontalAlignment, size: int, color: Color, weight := 400) -> void:
-	on.draw_string(font(weight), Vector2(into.position.x, roundf(into.get_center().y + size * CAPS / 2)), text, side, into.size.x, size, color)
+## Schreibt text in into, senkrecht nach den Versalien gemittelt. Für alles, was sich ändert: Nichts hüpft.
+static func write(on: CanvasItem, text: String, into: Rect2, side: HorizontalAlignment, size: int, color: Color, face := font()) -> void:
+	on.draw_string(face, Vector2(into.position.x, _line(on, into.get_center().y + size * CAPS / 2, face, size)), text, side, into.size.x, size, color)
 
 
-static func width(text: String, size: int, weight := 400) -> float:
-	return font(weight).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+## Ab hier kommen in Unicode Pfeile, Rechen- und Bildzeichen.
+const ARROWS := 0x2190
+
+
+## Schreibt ein Zeichen oder Wort, das fest steht, mitten in into: waagerecht nach dem, was man sieht. Pfeile und andere Bilder
+## der Schrift sitzen auch senkrecht nach ihrer Form, Buchstaben, Ziffern und Satzzeichen nach den Versalien.
+static func write_sign(on: CanvasItem, text: String, into: Rect2, size: int, color: Color) -> void:
+	if text == "":
+		return
+	var seen := ink(text)
+	var middle := seen.get_center() * size
+	var line := _line(on, into.get_center().y + size * CAPS / 2, sign_font(), size)
+	if _is_picture(text):
+		# Diese Zeichen kommen aus einer Ersatzschrift, für sie gilt der Versatz der Grundlinie nicht.
+		line = into.get_center().y - middle.y
+	on.draw_string(sign_font(), Vector2(into.get_center().x - middle.x, line), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+
+static func _is_picture(text: String) -> bool:
+	for i in text.length():
+		if text.unicode_at(i) < ARROWS:
+			return false
+	return true
+
+
+## Wo draw_string ansetzen muss, damit die Grundlinie bei at liegt, auf ganzen Bildpunkten des Fensters.
+static func _line(on: CanvasItem, at: float, face: Font, size: int) -> float:
+	var fine := maxf(on.get_viewport().get_final_transform().get_scale().y, 0.01) if on.is_inside_tree() else 1.0
+	return roundf(at * fine) / fine - (face as FontVariation).baseline_offset * (face.get_ascent(size) + face.get_descent(size))
+
+
+## Was von text zu sehen ist, für Schriftgröße 1, ab dem Anfang der Grundlinie.
+static func ink(text: String) -> Rect2:
+	if _ink.has(text):
+		return _ink[text]
+	const LARGE := 100
+	var server := TextServerManager.get_primary_interface()
+	var line := TextLine.new()
+	line.add_string(text, sign_font(), LARGE)
+	var low := Vector2(INF, INF)
+	var high := -low
+	var pen := 0.0
+	for glyph: Dictionary in server.shaped_text_get_glyphs(line.get_rid()):
+		if glyph.font_rid.is_valid():
+			for point: Vector3 in server.font_get_glyph_contours(glyph.font_rid, LARGE, glyph.index).get("points", PackedVector3Array()):
+				var at := Vector2(pen + glyph.offset.x + point.x, point.y)
+				low = low.min(at)
+				high = high.max(at)
+		pen += glyph.advance
+	# Ohne Umriss (Bildschrift) zählt die Zeichenbreite.
+	_ink[text] = Rect2(low / LARGE, (high - low) / LARGE) if low.x < INF else Rect2(0, -CAPS, pen / LARGE, CAPS)
+	return _ink[text]
+
+
+static func width(text: String, size: int, face := font()) -> float:
+	return face.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 
 static func theme() -> Theme:
@@ -136,31 +211,12 @@ static func caption(parent: Node, text: String, color := MUTED) -> Label:
 
 
 ## Tastenkappe. `strong` für die Taste, die gerade etwas tut.
-static func key(parent: Node, text: String, size := SMALL, strong := false) -> Label:
-	var result := label(parent, size, TEXT, BOLD)
-	result.add_to_group("keycaps")
-	set_key(result, text)
-	result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	result.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	result.custom_minimum_size.x = size * 1.75
-	dress_key(result, strong)
+static func key(parent: Node, text: String, size := SMALL, strong := false) -> KeyCap:
+	var result := KeyCap.new(text, size, strong)
+	parent.add_child(result)
 	return result
 
 
-static func dress_key(target: Label, strong: bool) -> void:
-	if target.get_meta("strong", not strong) == strong:
-		return
-	target.set_meta("strong", strong)
-	tint(target, INK if strong else TEXT)
-	var cap := box(ACCENT if strong else Color(1, 1, 1, 0.13), 5, 0, ACCENT.darkened(0.35) if strong else Color(1, 1, 1, 0.34))
-	cap.content_margin_left = 5
-	cap.content_margin_right = 5
-	cap.content_margin_top = 1
-	cap.border_width_bottom = 3
-	target.add_theme_stylebox_override("normal", cap)
-
-
-## Beschriftet eine Tastenkappe; mit Gamepad steht dort dessen Taste.
 static func span(seconds: float) -> String:
 	if seconds < 60.0:
 		return "%d s" % maxi(roundi(seconds), 1)
@@ -169,11 +225,6 @@ static func span(seconds: float) -> String:
 	if seconds < 86400.0:
 		return "%d Std." % roundi(seconds / 3600.0)
 	return "%d+ Tagen" % mini(int(seconds / 86400.0), 99)
-
-
-static func set_key(target: Label, text: String) -> void:
-	target.set_meta("key", text)
-	target.text = Pad.cap(text)
 
 
 static func row(parent: Node, gap := GAP) -> HBoxContainer:
