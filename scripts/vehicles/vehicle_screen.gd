@@ -75,8 +75,13 @@ func show_page(page: Dictionary) -> void:
 	var right := size.x / 2 - MARGIN
 	var sign: StringName = page.get("sign", &"")
 	_sign.id = sign
-	# Steht sonst nichts da, sitzt das Zeichen in der Mitte.
-	_sign.position.x = 0.0 if page.get("big", "") == "" else _left + _sign.side() / 2
+	# Zeichen, Zahl und Zeilen stehen auf einer Achse: in der Mitte der Scheibe oder dessen, was neben dem Pfeil frei ist.
+	var stacked := sign != &""
+	var axis := (_left + right) / 2 if stacked else _left
+	for label: Label3D in [_big] + _rows:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if stacked else HORIZONTAL_ALIGNMENT_LEFT
+	_sign.position.x = axis
+	_big.position.x = axis
 	var rows: Array = page.get("rows", [])
 	var drop := _drop(page, rows) if sign != &"" else 0.0
 	_sign.position.y = size.y / 2 - MARGIN - _sign.side() / 2 - drop
@@ -101,9 +106,12 @@ func show_page(page: Dictionary) -> void:
 	for i in ROWS:
 		var row: Array = rows[i] if i < rows.size() else ["", &""]
 		_rows[i].position.y = top - 0.076 - i * row_high - drop
+		_rows[i].position.x = axis + (0.0045 if row[1] != &"" else 0.0) if stacked else _left + 0.009
 		_write(_rows[i], row[0], right, TEXT)
 		if row[1] != &"":
-			_field(geo, Vector2(_left, _rows[i].position.y - 0.0055), Vector2(0.005, 0.011), Goods.mark(row[1]))
+			# Farbstreifen und Name sind eine Gruppe.
+			var start := _rows[i].position.x - _rows[i].get_aabb().size.x / 2 - 0.009 if stacked else _left
+			_field(geo, Vector2(start, _rows[i].position.y - 0.0055), Vector2(0.005, 0.011), Goods.mark(row[1]))
 	if page.has("gauge"):
 		_gauge(geo, page.gauge, page.top)
 	if _look:
@@ -151,5 +159,8 @@ func _write(label: Label3D, words: String, right: float, color: Color) -> void:
 	label.modulate = color
 	label.pixel_size = label.get_meta("high")
 	var wide := label.get_aabb().size.x
-	if wide > right - label.position.x:
-		label.pixel_size *= (right - label.position.x) / wide
+	var room := right - label.position.x
+	if label.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER:
+		room *= 2.0
+	if wide > room:
+		label.pixel_size *= room / wide

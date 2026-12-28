@@ -13,7 +13,7 @@ signal hovered(id: StringName)
 enum State { NONE, OPEN, DEAR, LOCKED, MAXED }
 const GROUP_COLORS := {"Geschäft": Ui.ACCENT, "Selbst arbeiten": Color(0.45, 0.76, 1.0), "Personal": Color(0.78, 0.68, 1.0)}
 ## Etwas höher als der Inhalt: Fremde Zeichen machen eine Zeile höher, der Knopf bleibt trotzdem unten.
-const SIZE := Vector2(316, 96)
+const SIZE := Vector2(316, 102)
 const PRICE_SIZE := Vector2(124, 30)
 
 

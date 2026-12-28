@@ -13,26 +13,27 @@ const ROW := 0.033
 ## Ab hier sind die Zeilen zu klein zum Lesen.
 const READABLE := 8.0
 
-var _head := _line(Vector2(LEFT, 0.107), 0.017, PALE)
-var _gate := _line(Vector2(LEFT, 0.082), 0.03, INK)
+var _head := _line(Vector2(LEFT, 0.107), 0.017, PALE, Ui.BOLD)
+var _gate := _line(Vector2(LEFT, 0.082), 0.03, INK, Ui.BOLD)
 var _rows: Array[Label3D] = []
-var _pay := _line(Vector2(LEFT, -0.134), 0.026, DONE)
-var _stamp := _line(Vector2(0.0, -0.095), 0.03, DONE)
+var _pay := _line(Vector2(LEFT, -0.134), 0.026, DONE, Ui.BOLD)
+var _stamp := _line(Vector2(0.0, -0.095), 0.03, DONE, Ui.BOLD)
 var _marks: MeshInstance3D
 var _shown := []
 
 
 func _init() -> void:
 	for i in Goods.CATALOG.size() + 1:
-		_rows.append(_line(Vector2(LEFT + 0.042, 0.043 - i * ROW), 0.02, INK))
+		_rows.append(_line(Vector2(LEFT + 0.042, 0.043 - i * ROW), 0.02, INK, Ui.BOLD))
 	_stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stamp.rotation_degrees.z = 9
 
 
-func _line(at: Vector2, height: float, color: Color) -> Label3D:
+func _line(at: Vector2, height: float, color: Color, weight := 400) -> Label3D:
 	var label := Geo.sign_text(self, "", Vector3(at.x, at.y, 0.002), height, color)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.visibility_range_end = READABLE
+	label.font = Ui.font(weight)
 	return label
 
 

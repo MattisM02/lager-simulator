@@ -28,6 +28,9 @@ func test_letters_sit_in_the_middle_of_their_line() -> void:
 		var high := face.base_font.get_ascent(1000) + face.base_font.get_descent(1000)
 		var base := face.base_font.get_ascent(1000) + face.baseline_offset * high
 		check(absf(base - Ui.CAPS * 500 - high / 2) < 5.0, "Versalien liegen %.1f ‰ neben der Zeilenmitte" % (base - Ui.CAPS * 500 - high / 2))
+	for size: int in [Ui.TINY, Ui.SMALL, Ui.BODY, Ui.TITLE, Ui.HERO]:
+		var plain := Ui.font().get_string_size("3 4", HORIZONTAL_ALIGNMENT_LEFT, -1, size).y
+		check(is_equal_approx(Ui.font().get_string_size("3 → 4", HORIZONTAL_ALIGNMENT_LEFT, -1, size).y, plain), "Ein Pfeil macht die Zeile bei %d höher" % size)
 	# Die Annahme dahinter: So hoch sind Versalien und Ziffern wirklich.
 	for letter: String in ["H", "E", "1", "5"]:
 		var seen := Ui.ink(letter)
@@ -54,4 +57,6 @@ func test_screens_center_what_they_show() -> void:
 			var seen := screen._sign.seen()
 			var top := screen._sign.position.y + screen._sign.side() * (0.5 - seen.position.y)
 			var bottom := size.y / 2 - VehicleScreen.BAR - screen._drop(page, []) if page.has("bar") else screen._big.position.y - VehicleScreen.SIGN_BIG * 0.4
+			if page.has("big"):
+				check(is_equal_approx(screen._sign.position.x, screen._big.position.x) and absf(screen._big.get_aabb().get_center().x) < 0.002, "Zeichen und Zahl stehen nicht auf einer Achse")
 			check(absf(top + bottom) < 0.006, "%s: oben %.3f, unten %.3f" % [page, top, bottom])
