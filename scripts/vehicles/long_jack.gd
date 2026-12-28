@@ -119,7 +119,7 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 
 
 ## Abgesetzt wird an der Gabelspitze.
-func _load_point() -> Vector3:
+func load_point() -> Vector3:
 	return to_global(Vector3(0, fork_height, load_z + reach))
 
 

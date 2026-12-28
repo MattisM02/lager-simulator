@@ -14,6 +14,7 @@ var warm_up := false
 var _rear: Array[Node3D] = []
 var _mast: Node3D
 var _warning: SpotLight3D
+var laser := ForkLaser.new(self)
 
 
 ## Hinter dem Heck auf Höhe der Spiegel, Blick nach hinten und leicht nach unten.
@@ -21,6 +22,7 @@ const MIRROR_EYE := Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 0.985, 0.174
 
 
 func _build() -> void:
+	add_child(laser)
 	title = "Gabelstapler"
 	price = 4000
 	max_forward = 4.4
@@ -284,6 +286,7 @@ func show_orders(orders: Array[Order], _pay := Callable()) -> void:
 func _animate(delta: float) -> void:
 	_warn(delta)
 	_update_mirrors()
+	laser.update(delta)
 	_wheel.rotation.y = steer * 3.0
 	for wheel in _rear:
 		wheel.rotation.y = -steer

@@ -3110,6 +3110,51 @@ func test_hands_storing_prompt_guides_to_the_middle() -> void:
 	check(not "€" in _player.prompt(), "Verspricht Geld für alte Ware")
 
 
+func test_forklift_laser_marks_slot_and_pallet() -> void:
+	await _start()
+	var lift: Forklift = _vehicle("Gabelstapler")
+	var laser := lift.laser
+	await physics_frames(20)
+	check(not laser.visible, "Laser ohne Fahrer")
+	_player.enter(lift)
+	var rack: Rack = _racks()[0]
+	var index := rack.slots.find(null)
+	var slot := rack.slot_transform(index)
+	lift.grab(Pallet.create(&"aepfel", 20))
+	var stand := func(aside: float, away: float, high: float) -> void:
+		lift.fork_height = high
+		lift.global_transform = Transform3D(slot.basis, slot.origin + slot.basis * Vector3(aside, 0, away - lift.load_z))
+		lift.global_position.y = 0.0
+		lift.speed = 0.0
+	stand.call(0.3, 1.8, slot.origin.y + 0.9)
+	await physics_frames(20)
+	check(laser.visible and not laser.side_fits and not laser.height_fits, "daneben und zu hoch: Seite %s, Höhe %s" % [laser.side_fits, laser.height_fits])
+	check(absf(laser.to_local(slot.origin).x) < 0.01 and absf(laser.to_local(slot.origin).y) < 0.01, "Rahmen sitzt neben dem Fach: %s" % laser.to_local(slot.origin))
+	check(laser.to_local(lift.global_position).z > 0.0, "Rahmen auf der falschen Seite des Regals")
+	stand.call(0.0, 1.8, slot.origin.y + 0.2)
+	await physics_frames(20)
+	check(laser.side_fits and laser.height_fits, "Es passt, der Laser ist rot")
+	# Was grün ist, muss auch wirklich hineingehen.
+	stand.call(0.0, 0.0, slot.origin.y + 0.2)
+	await physics_frames(2)
+	check(lift.slot_in_reach().get("index", -1) == index, "grün, aber kein Fach in Reichweite")
+	lift.global_position = Vector3(0, 0, 14)
+	await physics_frames(40)
+	check(not laser.visible, "Laser mitten in der Halle")
+	# Leere Gabel vor einer Palette
+	lift.load_pallet.free()
+	lift.load_pallet = null
+	var pallet := _game._add_pallet([&"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(0, 0, 4)))
+	lift.fork_height = 0.0
+	lift.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, 0, 7.5))
+	await physics_frames(20)
+	check(laser.visible and laser.side_fits and laser.height_fits, "Palette voraus nicht markiert")
+	check(absf(laser.to_local(pallet.global_position).x) < 0.05, "Rahmen neben der Palette")
+	_player.rig.toggle_plan()
+	await physics_frames(40)
+	check(not laser.visible, "Laser in der Planung")
+
+
 func test_vehicle_light_burns_while_driving() -> void:
 	await _start()
 	for title: String in ["Gabelstapler", "BT", "Fahrrad"]:

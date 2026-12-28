@@ -275,7 +275,7 @@ func empty_stack_in_reach() -> bool:
 func slot_in_reach() -> Dictionary:
 	if load_pallet == null:
 		return {}
-	var at := _load_point()
+	var at := load_point()
 	for rack: Rack in get_tree().get_nodes_in_group("racks"):
 		if rack.global_position.distance_to(global_position) > 6.0:
 			continue
@@ -292,13 +292,13 @@ func slot_in_reach() -> Dictionary:
 
 ## Wie weit die Last neben der Mitte des Fachs steht, aus Sicht des Fahrzeugs.
 func offset_to(slot: Dictionary) -> Vector3:
-	var way: Vector3 = global_basis.inverse() * ((slot.rack as Rack).slot_transform(slot.index).origin - _load_point())
+	var way: Vector3 = global_basis.inverse() * ((slot.rack as Rack).slot_transform(slot.index).origin - load_point())
 	return Vector3(way.x, 0, way.z)
 
 
 func grab(pallet: Pallet) -> void:
 	if is_inside_tree():
-		Noises.play(self, &"wood", _load_point(), -9.0, 1.35)
+		Noises.play(self, &"wood", load_point(), -9.0, 1.35)
 	load_pallet = pallet
 	if pallet.is_inside_tree():
 		fork_height = maxf(fork_height, pallet.global_position.y)
@@ -469,7 +469,7 @@ func _move_fork(lift: float, delta: float) -> void:
 	fork.position.y = fork_height
 	_place_load_shape()
 	if load_pallet and lift < 0.0 and fork_height <= 0.0:
-		_drop(Transform3D(Basis(Vector3.UP, load_pallet.global_rotation.y), _load_point()), {})
+		_drop(Transform3D(Basis(Vector3.UP, load_pallet.global_rotation.y), load_point()), {})
 
 
 func _drop(at: Transform3D, slot: Dictionary) -> void:
@@ -491,7 +491,7 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 	pallet_dropped.emit(pallet)
 
 
-func _load_point() -> Vector3:
+func load_point() -> Vector3:
 	return to_global(Vector3(0, fork_height, load_z))
 
 
