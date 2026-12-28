@@ -36,6 +36,7 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(_folder)
 	for scale in SCALES:
 		await _proof(scale)
+		await _pack_sheet(scale)
 	quit()
 
 
@@ -194,11 +195,76 @@ func _build() -> void:
 			shown[0] = "H"
 			board.queue_redraw(), LETTERS])
 	_screens()
+	_packing()
 	for id in _signs():
 		var plate := Ui.panel(_slot(), Ui.box(Ui.RAISED, 6, 8, Ui.EDGE))
 		var glyph := Glyph.new(id, 32)
 		plate.add_child(glyph)
 		_pieces.append(["Zeichen " + id, plate.get_global_rect, func() -> void: glyph.self_modulate.a = 0.0, func() -> void: glyph.self_modulate.a = 1.0, SIGN])
+
+
+## Bausteine fürs Stapeln, noch ohne Platz im Spiel.
+func _packing() -> void:
+	for state in 3:
+		var stand := PackSigns.Stand.new()
+		stand.show_state(state)
+		_slot().add_child(stand)
+		_plate("Stand %d" % state, stand)
+	for fruit: bool in [true, false]:
+		var kind := PackSigns.Kind.new()
+		kind.show_kind(fruit)
+		_slot().add_child(kind)
+		_plate("Art %s" % ("Obst" if fruit else "Regalware"), kind)
+
+
+func _plate(name: String, plate: PackSigns.Plate) -> void:
+	_pieces.append([name, plate.get_global_rect, func() -> void: plate.glyph.self_modulate.a = 0.0,
+			func() -> void: plate.glyph.self_modulate.a = 1.0, SIGN])
+
+
+## Alle Bausteine fürs Stapeln nebeneinander in jeder Größe, zum Ansehen.
+func _pack_sheet(scale: float) -> void:
+	var studio := SubViewport.new()
+	studio.size = Vector2i(Vector2(900, 330) * scale)
+	studio.size_2d_override = Vector2i(900, 330)
+	studio.size_2d_override_stretch = true
+	studio.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	root.add_child(studio)
+	var back := ColorRect.new()
+	back.color = Color(0.4, 0.42, 0.45)
+	back.size = Vector2(900, 330)
+	back.theme = Ui.theme()
+	studio.add_child(back)
+	var pictures := Pictures.new()
+	root.add_child(pictures)
+	var lines := Ui.column(back, 14)
+	lines.position = Vector2(16, 16)
+	var top := Ui.row(lines, 14)
+	for state in 3:
+		var stand := PackSigns.Stand.new()
+		stand.show_state(state)
+		top.add_child(stand)
+	for fruit: bool in [true, false]:
+		var kind := PackSigns.Kind.new()
+		kind.show_kind(fruit)
+		top.add_child(kind)
+	for height: float in [0.0, 0.14, 1.11, 1.8, 1.94, 2.12]:
+		var gauge := PackSigns.Height.new()
+		gauge.show_height(height)
+		top.add_child(gauge)
+	var bottom := Ui.row(lines, 14)
+	var goods: Array = Goods.CATALOG.keys()
+	for counts: Array in [[1], [6, 12], [12, 4, 100]]:
+		var next := PackSigns.Next.new()
+		next.show_packs(range(counts.size()).map(func(i: int) -> Dictionary:
+			return {"picture": pictures.goods[goods[i]], "count": counts[i], "fragile": i != 1}))
+		bottom.add_child(next)
+	for i in 6:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	studio.get_texture().get_image().save_png(_folder.path_join("stapeln_x%d.png" % roundi(scale * 100)))
+	studio.queue_free()
+	pictures.queue_free()
 
 
 ## Bildschirm am Fahrrad mit Zeichen über der Zahl, einmal ganz und einmal ohne das Zeichen.

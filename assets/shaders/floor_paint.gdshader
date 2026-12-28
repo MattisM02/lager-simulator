@@ -2,8 +2,7 @@ shader_type spatial;
 render_mode blend_mix, depth_draw_opaque;
 // Bodenmarkierung, an der schon viele Räder gerieben haben.
 
-global uniform float wear_level;
-global uniform float dirt_level;
+#include "res://assets/shaders/wear.gdshaderinc"
 
 uniform sampler2D stains : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 color : source_color = vec3(1.0, 0.72, 0.02);
@@ -15,6 +14,9 @@ void vertex() {
 }
 
 void fragment() {
+	float worn = wear_at(world.xz, 4.0);
+	float wear_level = mix(wear_stages.x, wear_stages.y, worn);
+	float dirt_level = mix(dirt_stages.x, dirt_stages.y, worn);
 	float fine = texture(stains, world.xz * 0.9).r;
 	float coarse = texture(stains, world.xz * 0.11 + 0.2).r;
 	float tiny = texture(stains, world.zx * 2.3).r;

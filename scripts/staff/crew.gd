@@ -5,16 +5,25 @@ extends Node3D
 ## Luft um den Namen auf seiner Karte, in Buchstabenhöhen.
 const CARD_PAD := Vector2(0.9, 0.62)
 const NAMES: Array[String] = ["Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami"]
-## [Weste, Stoff, Helm, Hautton der Hände, Größe, Körper, Kopf], in der Reihenfolge der Namen
+## [Weste, Stoff, Helm, Hautton der Hände, Größe, Körper, Kopf, Besonderheiten], in der Reihenfolge
+## der Namen. Besonderheiten siehe Avatar.outfit; was fehlt, ist unauffällig.
 const LOOKS := [
-	[Color(0.72, 0.95, 0.08), Color(0.09, 0.11, 0.17), Color(0.95, 0.95, 0.92), Color(1.0, 1.0, 1.0), 1.0, "f101", "sf004"],
-	[Color(1.0, 0.33, 0.05), Color(0.2, 0.21, 0.23), Color(0.98, 0.75, 0.05), Color(1.0, 1.0, 1.0), 1.03, "m107", "m105"],
-	[Color(1.0, 0.33, 0.05), Color(0.05, 0.2, 0.5), Color(0.1, 0.3, 0.75), Color(1.0, 1.0, 1.0), 1.02, "f101", "f101"],
-	[Color(0.72, 0.95, 0.08), Color(0.16, 0.26, 0.13), Color(0.95, 0.95, 0.92), Color(1.0, 1.0, 1.0), 1.0, "m108", "m108"],
-	[Color(0.72, 0.95, 0.08), Color(0.3, 0.06, 0.07), Color(0.98, 0.75, 0.05), Color(1.0, 1.0, 1.0), 0.98, "f101", "sf003"],
-	[Color(1.0, 0.33, 0.05), Color(0.09, 0.11, 0.17), Color(0.75, 0.06, 0.05), Color(1.0, 0.95, 0.92), 0.99, "m107", "m101"],
-	[Color(1.0, 0.33, 0.05), Color(0.25, 0.2, 0.13), Color(0.1, 0.5, 0.2), Color(1.0, 1.0, 1.0), 1.01, "f101", "f170"],
-	[Color(0.72, 0.95, 0.08), Color(0.05, 0.2, 0.5), Color(0.1, 0.3, 0.75), Color(1.0, 1.0, 1.0), 1.02, "m108", "m102"],
+	[Color(0.72, 0.95, 0.08), Color(0.09, 0.11, 0.17), Color(0.95, 0.95, 0.92), Color(1.0, 1.0, 1.0), 1.0, "f101", "sf004",
+		{"soil": 0.35, "gear": [&"ausweis", &"scanner"], "stance": Vector3(-0.02, 0.0, 0.0)}],
+	[Color(1.0, 0.33, 0.05), Color(0.2, 0.21, 0.23), Color(0.98, 0.75, 0.05), Color(1.0, 1.0, 1.0), 1.03, "m107", "m105",
+		{"soil": 0.9, "girth": 0.045, "beard": 0.8, "gloves": Color(0.75, 0.32, 0.05), "gear": [&"gehoerschutz"], "stance": Vector3(-0.05, 0.02, 0.02)}],
+	[Color(1.0, 0.33, 0.05), Color(0.05, 0.2, 0.5), Color(0.1, 0.3, 0.75), Color(1.0, 1.0, 1.0), 1.02, "f101", "f101",
+		{"soil": 0.5, "gloves": Color(0.15, 0.4, 0.2), "gear": [&"brille", &"ausweis"], "stance": Vector3(0.0, -0.03, 0.0)}],
+	[Color(0.72, 0.95, 0.08), Color(0.16, 0.26, 0.13), Color(0.95, 0.95, 0.92), Color(1.0, 1.0, 1.0), 1.0, "m108", "m108",
+		{"soil": 0.7, "beard": 0.55, "gear": [&"scanner"], "stance": Vector3(0.05, 0.02, 0.06)}],
+	[Color(0.72, 0.95, 0.08), Color(0.3, 0.06, 0.07), Color(0.98, 0.75, 0.05), Color(1.0, 1.0, 1.0), 0.98, "f101", "sf003",
+		{"soil": 0.6, "gloves": Color(0.5, 0.5, 0.52), "gear": [&"gehoerschutz"], "stance": Vector3(0.03, 0.0, 0.03)}],
+	[Color(1.0, 0.33, 0.05), Color(0.09, 0.11, 0.17), Color(0.75, 0.06, 0.05), Color(1.0, 0.95, 0.92), 0.99, "m107", "m101",
+		{"soil": 1.0, "girth": 0.055, "beard": 0.35, "gloves": Color(0.7, 0.62, 0.2), "gear": [&"brille"], "stance": Vector3(-0.04, -0.03, 0.05)}],
+	[Color(1.0, 0.33, 0.05), Color(0.25, 0.2, 0.13), Color(0.1, 0.5, 0.2), Color(1.0, 1.0, 1.0), 1.01, "f101", "f170",
+		{"soil": 0.4, "girth": 0.02, "gloves": Color(0.2, 0.3, 0.6), "gear": [&"scanner", &"ausweis"], "stance": Vector3(-0.02, 0.03, 0.0)}],
+	[Color(0.72, 0.95, 0.08), Color(0.05, 0.2, 0.5), Color(0.1, 0.3, 0.75), Color(1.0, 1.0, 1.0), 1.02, "m108", "m102",
+		{"soil": 0.75, "girth": 0.015, "gloves": Color(0.35, 0.36, 0.38), "gear": [&"ausweis"], "stance": Vector3(0.07, 0.0, 0.08)}],
 ]
 ## Stehtische der Pausenecke an der Westwand neben der Ladestation, je vier Leute.
 const TABLES: Array[Vector3] = [Vector3(-21.0, 0, -6.4), Vector3(-21.0, 0, -4.1)]
@@ -244,7 +253,7 @@ static func news(training: int) -> String:
 static func outfit(index: int) -> Dictionary:
 	var look: Array = LOOKS[index % LOOKS.size()]
 	return {"vest": look[0], "cloth": look[1], "helmet": look[2], "skin": Vector3(look[3].r, look[3].g, look[3].b),
-		"body": look[5], "head": look[6]}
+		"body": look[5], "head": look[6]}.merged(look[7])
 
 
 ## Packplatz an der Rampe, hinten am Tor beginnend. Vorn bleibt Platz für eigene Paletten.
@@ -294,7 +303,7 @@ func _stops(order: Order, index: int) -> Array:
 			continue
 		var pallet := sources[0].global_position
 		pallet.y = 0.0
-		result.append([_beside(sources[0], aside), pallet, mini(order.lines[good], CrewMember.HANDFUL), good, before])
+		result.append([_beside(sources[0], aside), pallet, mini(mini(order.lines[good], CrewMember.HANDFUL), Goods.grip(good)), good, before])
 		result.append([ramp, place, 0, &"", goods.size() if trip == trips - 1 else there])
 	if result.is_empty():
 		result.append([ramp, place, 0, &"", goods.size()])

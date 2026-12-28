@@ -11,7 +11,7 @@ const ITEMS := {
 	&"langer_bt": {"name": "Großer BT", "price": Balance.LONG_JACK.price, "size": Vector3(0.9, 1.6, 5.1), "middle": 1.4},
 	&"stapler": {"name": "Gabelstapler", "price": Balance.FORKLIFT.price, "size": Vector3(1.2, 2.0, 3.2)},
 }
-## Wie die Lagerplätze in den Hinweisen heißen: einer, viele, mit Artikel, und was im Weg steht.
+## Wie die Lagerplätze in den Hinweisen heißen: einer, mit Artikel, und was im Weg steht.
 const STORES := {
 	&"boden": {"one": "Bodenreihe", "the": "die Bodenreihe", "there": "Hier ist eine Bodenreihe"},
 	&"regal": {"one": "Regal", "the": "das Regal", "there": "Hier steht ein Regal"},
@@ -336,7 +336,7 @@ func _pull_row(to: Vector3, delta: float) -> void:
 		return
 	_ghost.visible = false
 	_note.visible = true
-	_note.text = "%s  ·  %s" % [Planner.count_of(tool, _row.size()), Ui.euro(_row.size() * ITEMS[tool].price)]
+	_note.text = "%s  ·  %s" % [_count(tool, _row.size()), Ui.euro(_row.size() * ITEMS[tool].price)]
 	if trouble:
 		_note.text += "\n" + tr(trouble)
 	_note.modulate = Color(1.0, 0.86, 0.82) if trouble else Color(0.45, 0.95, 0.55)
@@ -396,7 +396,7 @@ func _show_move(delta: float) -> void:
 func move_rack(rack: Store, at: Vector3, yaw: float) -> bool:
 	var trouble := problem(rack.kind(), at, yaw, rack)
 	if trouble != "":
-		_game.message.emit(trouble + ".")
+		_game.message.emit(tr(trouble) + ".")
 		return false
 	var from := rack.global_transform
 	_put_rack(rack, Transform3D(Basis(Vector3.UP, yaw), at))
@@ -544,7 +544,7 @@ func can_place(item: StringName, at: Vector3, yaw: float) -> bool:
 ## [Fläche, was sie frei hält]: Hier stehen keine Regale.
 func _kept_free() -> Array[Array]:
 	var stack := Rect2(Hall.EMPTY_STACK.x - 0.9, Hall.EMPTY_STACK.z - 1.0, 1.8, 2.0)
-	var result: Array[Array] = [[Hall.INBOUND_AREA, "Wareneingang freihalten"], [stack, "Leere Paletten freihalten"],
+	var result: Array[Array] = [[Hall.INBOUND_AREA, "Wareneingang freihalten"], [stack, "Leere Paletten freihalten"], [Hall.CLEANING_AREA, "Reinigungsplatz freihalten"],
 			[Rect2(-2.5, Hall.NORTH, 5.0, 100.0), "Fahrweg freihalten"],
 			[Rect2(Hall.EAST - 1.8, Hall.EAST_DOOR - 0.9, 1.8, 1.8), "Eingang freihalten"]]
 	for lane in Hall.EXPRESS_LANE + 1:
@@ -624,11 +624,6 @@ func _footprint(store: Store) -> Rect2:
 	return Rect2(Vector2(store.global_position.x, store.global_position.z) - flat / 2, flat)
 
 
-## „3 Regale“, „1 Bodenreihe“
-static func count_of(kind: StringName, count: int) -> String:
-	return Words.many("%d Regal", "%d Regale", count) % count if kind == &"regal" else Words.many("%d Bodenreihe", "%d Bodenreihen", count) % count
-
-
 ## So viele Palettenplätze bringt ein Lagerplatz dieser Art.
 static func places(item: StringName) -> int:
 	return (Rack.LEVELS.size() if item == &"regal" else 1) * Store.PER_LEVEL
@@ -638,14 +633,14 @@ static func places(item: StringName) -> int:
 func place(item: StringName, at: Vector3, yaw: float, quiet := false) -> bool:
 	var trouble := problem(item, at, yaw)
 	if trouble != "":
-		_game.message.emit(trouble + ".")
+		_game.message.emit(tr(trouble) + ".")
 		return false
 	if not _game.pay(ITEMS[item].price):
 		return false
 	var step := {"item": item, "at": at, "yaw": yaw}
 	match item:
 		&"regal", &"boden":
-			var rack := _game.add_store(item, at, yaw)
+			var rack := _game.add_store(item, at, yaw, 0)
 			step.node = rack
 			_settle(rack)
 			rack.assemble()
@@ -714,7 +709,7 @@ func _undo_row(row: int) -> bool:
 	if blocked:
 		# Warum der Rest bleibt, steht schon da.
 		return true
-	_game.message.emit(tr("%s zurückgenommen: +%s") % [tr(STORES[kind].one) if count == 1 else Planner.count_of(kind, count), Ui.euro(count * price)])
+	_game.message.emit(tr("%s zurückgenommen: +%s") % [tr(STORES[kind].one) if count == 1 else _count(kind, count), Ui.euro(count * price)])
 	return true
 
 
@@ -756,7 +751,7 @@ func _rebuild(step: Dictionary) -> bool:
 	# Der Lagerplatz bekommt seine alte Nummer wieder.
 	var last: int = Store.counters[step.kind]
 	Store.counters[step.kind] = step.number - 1
-	var rack := _game.add_store(step.kind, step.at, step.yaw)
+	var rack := _game.add_store(step.kind, step.at, step.yaw, step.use)
 	Store.counters[step.kind] = last
 	_settle(rack)
 	rack.assemble()
@@ -794,7 +789,7 @@ func rack_at(at: Vector3) -> Store:
 ## damit als erledigt: Sonst gäbe es den vollen Preis nach dem halben noch einmal.
 func _forget(rack: Store) -> void:
 	_steps = _steps.filter(func(step: Dictionary) -> bool: return step.get("node") != rack)
-	_steps.append({"item": &"abriss", "kind": rack.kind(), "at": rack.position, "yaw": rack.rotation.y, "number": rack.number()})
+	_steps.append({"item": &"abriss", "kind": rack.kind(), "at": rack.position, "yaw": rack.rotation.y, "number": rack.number(), "use": rack.wear()})
 
 
 func demolish(at: Vector3) -> bool:
@@ -818,3 +813,7 @@ func demolish(at: Vector3) -> bool:
 func _fit_note() -> void:
 	_note_card.set_shader_parameter("size", Crew.tag_size(_note) + Vector2(0.8, 0.4))
 	_note_card.set_shader_parameter("tint", _note.modulate)
+
+
+static func _count(kind: StringName, count: int) -> String:
+	return (Words.many("%d Regal", "%d Regale", count) if kind == &"regal" else Words.many("%d Bodenreihe", "%d Bodenreihen", count)) % count

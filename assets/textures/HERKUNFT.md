@@ -17,3 +17,6 @@ Einige Farbtexturen sind entfärbt oder aufgehellt, damit sie sich einfärben la
 | sky | freight_station |
 
 `leaves.png` ist selbst gezeichnet, mit `tools/make_leaves.py`.
+
+`packs.png` (Aufdrucke der Handelsverpackungen) ist selbst gemalt, mit `tools/pack_prints.gd`. Marken und Bilder sind
+frei erfunden. `packs.key` hält fest, zu welchem Stand von `PackModels.LOOKS` das Bild gehört.

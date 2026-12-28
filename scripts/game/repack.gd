@@ -34,8 +34,8 @@ static func renew(data: Dictionary, rng: RandomNumberGenerator) -> Dictionary:
 			gain += _grow(load[0])
 	result.money += ceili(gain)
 	for entry: Array in result.orders:
-		# Dieselben Kunden, aber ganze Paletten. Weniger als versprochen zahlt keiner.
-		var order := Order.random(entry[0], rng)
+		# Dieselben Kunden, aber ganze Paletten. Weniger als versprochen zahlt keiner. Damals gab es nur Obst.
+		var order := Order.random(entry[0], rng, entry[3].keys()[0] if entry[3] else &"aepfel")
 		entry[2] = maxi(order.reward, entry[2])
 		entry[3] = order.lines
 	return result
@@ -51,7 +51,7 @@ static func _grow(crates: Array) -> float:
 			crates.append(crates[0])
 	var after := 0.0
 	for good: StringName in crates:
-		after += Goods.CATALOG[good].buy
+		after += Goods.buy(good)
 	return maxf(before - after, 0.0)
 
 

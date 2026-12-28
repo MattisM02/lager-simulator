@@ -1,6 +1,11 @@
 class_name Pallet
 extends StaticBody3D
-## Europalette mit Kisten. Die lange Seite (1,2 m) liegt auf der lokalen Z-Achse.
+## Europalette mit Ware. Die lange Seite (1,2 m) liegt auf der lokalen Z-Achse.
+## Obst steht in Kisten, vier je Lage. Regalware steht sortenrein im Raster, so wie sie geliefert wird, oder frei
+## gestapelt (stack), sobald jemand sie für einen Auftrag auf eine leere Palette stellt.
+
+## Der Stapel hat nachgegeben: Diese Blöcke fallen herunter.
+signal collapsed(pieces: Array[Stack.Piece])
 
 const SIZE := Vector3(0.8, 0.144, 1.2)
 const MAX_CRATES := Balance.PALLET_LAYERS * 4
@@ -32,7 +37,10 @@ static var _slip_meshes := {}
 static var _count := 0
 static var _far_plastic: StandardMaterial3D
 
+## Alles, was darauf steht, einzeln.
 var crates: Array[StringName] = []
+## Frei gestapelte Regalware, sonst null. Solange es sie gibt, folgt crates daraus.
+var stack: Stack
 ## Lagerplatz im Regal oder in der Bodenreihe, auf dem die Palette steht (oder null).
 var rack: Store:
 	set(value):
@@ -73,6 +81,11 @@ var _variant := 0
 
 
 var _flight: Tween
+var _packs: PackView
+var _wobble: Wobble
+var _wrapped := false
+## So hoch ist die letzte volle, ebene Lage, für die es schon etwas gab.
+var evened := 0.0
 var _bonus_tag: Label3D
 var _counted := {}
 var _counted_state := [].hash()
@@ -158,7 +171,7 @@ static func slip_mesh(good: StringName) -> ArrayMesh:
 		for side: float in [-1.0, 1.0]:
 			var turn := Vector3(0, 0 if side > 0 else 180, 0)
 			geo.sheet(Geo.paper(true), Vector2(0.17, 0.17), Vector3(0, 0, side * 0.612), turn)
-			geo.sheet(Geo.material(Goods.CATALOG[good].color, 0.75), Vector2(0.17, 0.07), Vector3(0, 0.12, side * 0.612), turn)
+			geo.sheet(Geo.material(Goods.mark(good) if Goods.is_pack(good) else Goods.CATALOG[good].color, 0.75), Vector2(0.17, 0.07), Vector3(0, 0.12, side * 0.612), turn)
 		_slip_meshes[good] = geo.mesh_with_lods()
 	return _slip_meshes[good]
 
@@ -224,6 +237,9 @@ static func _stack(variant: int, far: bool) -> Geo:
 ## Baut beim Laden, was sonst mitten im Spiel entstünde.
 static func warm_up() -> void:
 	Goods.warm_up()
+	for good in Goods.listed():
+		if Goods.is_pack(good):
+			Packs.mesh(good)
 	for variant in VARIANTS:
 		for far: bool in [false, true]:
 			stack_mesh(variant, MAX_CRATES, far)
@@ -285,12 +301,59 @@ func _ready() -> void:
 	_refresh()
 
 
+## Was darauf steht, für den Spielstand: die Namen, bei freiem Stapel je Block eine Liste.
+func data() -> Array:
+	return stack.pieces.map(func(piece: Stack.Piece) -> Array: return piece.to_data()) if stack else crates.duplicate()
+
+
+func fill(data: Array) -> void:
+	stack = null
+	crates.clear()
+	if data and data[0] is Array:
+		stack = Stack.new()
+		for each: Array in data:
+			stack.pieces.append(Stack.Piece.from_data(each))
+		stack.weigh()
+		crates = stack.flat()
+	else:
+		crates.assign(data)
+	_refresh()
+
+
+## Regalware, sortenrein im Raster.
+func is_sorted() -> bool:
+	return stack == null and not crates.is_empty() and Goods.is_pack(crates[0])
+
+
+## Passt diese Ware zu dem, was schon da steht? Kisten und Packungen kommen nie zusammen.
+func accepts(good: StringName) -> bool:
+	if crates.is_empty():
+		return true
+	return good == crates[0] if is_sorted() else Goods.is_pack(good) == Goods.is_pack(crates[0])
+
+
+## So viele passen insgesamt darauf.
+func capacity() -> int:
+	return Goods.per_pallet(crates[0]) if is_sorted() else 1000 if stack else MAX_CRATES
+
+
 func height() -> float:
+	if stack:
+		return SIZE.y + stack.height()
+	if is_sorted():
+		var how := Packs.layers(crates[0])
+		return SIZE.y + ceilf(float(crates.size()) / (how[1] * how[2])) * Packs.CATALOG[crates[0]].size.y
 	return SIZE.y + ceilf(crates.size() / 4.0) * Goods.CRATE_SIZE.y
 
 
 func is_full() -> bool:
-	return crates.size() >= MAX_CRATES
+	return crates.size() >= capacity()
+
+
+## Fertig zum Verladen: kommt in Folie.
+func wrap() -> void:
+	_wrapped = true
+	_refresh()
 
 
 ## Spielzeit, zu der die erste Kiste von Hand daraufkam, −1 = nicht von Hand begonnen.
@@ -313,13 +376,94 @@ func add_crate(good: StringName) -> bool:
 
 
 ## Mehrere gleiche auf einmal; passt nicht alles darauf, bleibt sie, wie sie ist.
+## Regalware sucht sich selbst den besten Platz; von Hand setzt man sie mit put_piece().
 func add_crates(good: StringName, count: int) -> bool:
-	if crates.size() + count > MAX_CRATES:
+	if not accepts(good) or crates.size() + count > capacity():
 		return false
+	if Goods.is_pack(good) and not is_sorted() and rack == null:
+		if stack == null:
+			stack = Stack.new()
+		while count > 0:
+			if stack.place(good, mini(count, Goods.grip(good))) == null:
+				crates = stack.flat()
+				_refresh()
+				return false
+			count -= Goods.grip(good)
+		crates = stack.flat()
+		_refresh()
+		return true
 	for i in count:
 		crates.append(good)
 	_refresh()
 	return true
+
+
+## Stellt einen Block genau dorthin, wo er ist.
+func put_piece(piece: Stack.Piece) -> void:
+	if stack == null:
+		stack = Stack.new()
+	stack.add(piece)
+	crates = stack.flat()
+	_refresh()
+
+
+func take_piece(piece: Stack.Piece) -> void:
+	stack.remove(piece)
+	crates = stack.flat()
+	if crates.is_empty():
+		stack = null
+	_refresh()
+
+
+## worst null: Alles kippt. Sonst: Gibt der Block nach, fällt er mit allem, was auf ihm steht. Ist er nur überladen, bleibt er selbst eingedrückt stehen.
+func collapse(worst: Stack.Piece) -> void:
+	var falling := stack.above(worst) if worst else stack.pieces.duplicate()
+	if worst == null:
+		pass
+	elif worst.why == &"last" and falling:
+		worst.hurt = mini(worst.hurt + 1, worst.count)
+	else:
+		falling.append(worst)
+	for piece in falling:
+		stack.pieces.erase(piece)
+	stack.settle()
+	crates = stack.flat()
+	if crates.is_empty():
+		stack = null
+	_refresh()
+	collapsed.emit(falling)
+	if is_inside_tree():
+		get_tree().call_group("game", "scatter", self, falling)
+
+
+## Rempler oder ruppiges Fahren: Ein guter Stapel hält das aus.
+func shake(strength: float) -> void:
+	if _wobble:
+		_wobble.shake(strength)
+
+
+func is_warning() -> bool:
+	return _wobble != null and _wobble.is_warning()
+
+
+## Zeigt den Stapel mit geneigten Blöcken, siehe Wobble.
+func bend(tilts: Dictionary) -> void:
+	if stack:
+		_packs.show_stack(stack, tilts)
+
+
+## Zeigt so viel von einem fertigen Stapel, wie das Personal schon gepackt hat.
+func show_part(whole: Stack, count: int) -> void:
+	stack = Stack.new()
+	var there := 0
+	for piece in whole.pieces:
+		there += piece.count
+		if there > count:
+			break
+		stack.pieces.append(piece)
+	stack.weigh()
+	crates = stack.flat()
+	_refresh()
 
 
 ## Ergänzt die Palette aus dieser Liste, bis so viele Kisten daraufstehen.
@@ -332,17 +476,42 @@ func fill_up(list: Array[StringName], count: int) -> void:
 
 ## Wo die oberste Kiste steht, in der Welt.
 func top_place() -> Transform3D:
-	return global_transform * (crate_place(_variant, maxi(crates.size() - 1, 0))[0] as Transform3D)
+	return global_transform * _place_of(maxi(crates.size() - 1, 0))
+
+
+## Wo die oberste Kiste dieser Ware steht, in der Welt.
+func place_of(good: StringName) -> Transform3D:
+	return global_transform * (crate_place(_variant, maxi(crates.rfind(good), 0))[0] as Transform3D)
 
 
 ## Wohin die nächste Kiste kommt, in der Welt.
 func next_place() -> Transform3D:
-	return global_transform * (crate_place(_variant, crates.size())[0] as Transform3D)
+	return global_transform * _place_of(crates.size())
+
+
+## Wo die Kiste oder Packung mit dieser Nummer steht, im Raum der Palette.
+func _place_of(i: int) -> Transform3D:
+	var wood := Transform3D(Basis.IDENTITY, Vector3.UP * SIZE.y)
+	if stack:
+		for piece in stack.pieces:
+			if i < piece.count:
+				return wood * PackView.spot(piece, i)
+			i -= piece.count
+		return wood
+	return wood * Packs.spot(crates[0], i) if is_sorted() else crate_place(_variant, i)[0]
 
 
 ## Rahmen um die obersten Kisten oder um die nächsten freien Plätze: Mitte und Streckung gegenüber einer Kiste.
 func grip_frame(count: int, puts: bool) -> Transform3D:
 	var first := crates.size() if puts else maxi(crates.size() - count, 0)
+	if is_sorted():
+		var size: Vector3 = Packs.CATALOG[crates[0]].size
+		var frame := AABB()
+		for i in count:
+			var at := _place_of(first + i)
+			var one := at * AABB(Vector3(-size.x / 2, 0, -size.z / 2), size)
+			frame = frame.merge(one) if i else one
+		return frame_of(frame)
 	if count <= 1:
 		return (next_place() if puts else top_place()).translated_local(Vector3.UP * Goods.CRATE_SIZE.y / 2)
 	var box := AABB(Goods.crate_spot(first), Vector3.ZERO)
@@ -353,6 +522,11 @@ func grip_frame(count: int, puts: bool) -> Transform3D:
 			box.get_center() + Vector3.UP * (SIZE.y + Goods.CRATE_SIZE.y / 2))
 
 
+## Der Rahmen um diesen Kasten im Raum der Palette, als Streckung gegenüber einer Kiste.
+func frame_of(box: AABB) -> Transform3D:
+	return global_transform * Transform3D(Basis.from_scale(box.size / Goods.CRATE_SIZE), box.get_center())
+
+
 ## Die eben abgestellten Kisten fliegen im Bogen von from (in der Welt) kurz nacheinander an ihren Platz.
 func fly_in(from: Array[Transform3D]) -> void:
 	const TIME := 0.24
@@ -360,8 +534,7 @@ func fly_in(from: Array[Transform3D]) -> void:
 	var first := crates.size() - from.size()
 	_flight = create_tween().set_parallel()
 	for i in from.size():
-		var place := crate_place(_variant, first + i)
-		var goal: Transform3D = place[0]
+		var goal := _place_of(first + i)
 		var start := global_transform.affine_inverse() * from[i]
 		if _flying.size() <= i:
 			var node := MeshInstance3D.new()
@@ -372,7 +545,7 @@ func fly_in(from: Array[Transform3D]) -> void:
 		var crate := _flying[i]
 		crate.mesh = Goods.crate_mesh(crates[first + i])
 		# Die erste Fläche ist der Kunststoff.
-		crate.set_surface_override_material(0, Goods.worn_plastic(place[1]))
+		crate.set_surface_override_material(0, null if Goods.is_pack(crates[first + i]) else Goods.worn_plastic(crate_place(_variant, first + i)[1]))
 		crate.transform = start
 		crate.reset_physics_interpolation()
 		crate.show()
@@ -381,6 +554,15 @@ func fly_in(from: Array[Transform3D]) -> void:
 			at.origin.y += sin(way * PI) * 0.18
 			crate.transform = at, 0.0, 1.0, TIME) \
 				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).set_delay(i * LAG)
+	if _packs and _packs.visible:
+		if stack:
+			_packs.show_stack(stack, {}, stack.pieces.size() - 1)
+		elif first > 0:
+			_packs.show_sorted(crates[0], first)
+		else:
+			_packs.clear()
+		_flight.chain().tween_callback(_show_packs)
+		return
 	# So lange fehlen sie im Stapel.
 	_near_crates.visible = first > 0
 	if first > 0:
@@ -435,6 +617,8 @@ func describe() -> String:
 
 ## Gezeichnete Kisten, für Tests.
 func drawn_crates() -> int:
+	if _packs and _packs.visible:
+		return _packs.drawn()
 	var result := _flying.filter(func(node: MeshInstance3D) -> bool: return node.visible).size()
 	if _near_crates.visible:
 		result += _near_crates.mesh.surface_get_array_index_len(0) / Goods.crate_mesh(&"").surface_get_array_index_len(0)
@@ -479,7 +663,14 @@ func _refresh() -> void:
 		return
 	if _flight:
 		_flight.kill()
+	_sync_stack()
 	show_bonus()
+	if stack or is_sorted():
+		_show_packs()
+		_fit()
+		return
+	if _packs:
+		_packs.hide()
 	_show_near()
 	# Alle Netze teilen sich die Paletten, dann fasst der Renderer sie zusammen. In verdeckten Kisten
 	# sieht man die Ware nicht, dort bleibt nur der Streifen.
@@ -514,11 +705,68 @@ func _refresh() -> void:
 	if not crates.is_empty():
 		_far_crates.mesh = far_stack_mesh(_variant, crates.size())
 		_shadow.mesh = shadow_mesh(crates.size())
+	_fit()
+
+
+## Hat jemand crates verändert (Personal, Umpacken), zieht der freie Stapel nach. Bunt gemischte Regalware aus
+## alten Listen wird ordentlich gestapelt.
+func _sync_stack() -> void:
+	if stack:
+		var there := contents()
+		var counted := {}
+		for piece in stack.pieces:
+			counted[piece.good] = counted.get(piece.good, 0) + piece.count
+		if counted == there:
+			return
+		for i in range(stack.pieces.size() - 1, -1, -1):
+			var piece := stack.pieces[i]
+			var over: int = counted[piece.good] - there.get(piece.good, 0)
+			if over > 0:
+				var gone := mini(over, piece.count)
+				counted[piece.good] -= gone
+				piece.count -= gone
+				piece.hurt = mini(piece.hurt, piece.count)
+				if piece.count == 0:
+					stack.pieces.remove_at(i)
+		stack.settle()
+		crates = stack.flat()
+		if crates.is_empty():
+			stack = null
+	elif contents().size() > 1 and Goods.is_pack(crates[0]):
+		stack = Stack.pack(contents())
+		crates = stack.flat()
+
+
+func _show_packs() -> void:
+	for node: MeshInstance3D in _flying + _near_loads + _mark_nodes.values() + _far_loads.values() + [_near_crates, _far_crates, _shadow]:
+		node.hide()
+	if _packs == null:
+		_packs = PackView.new()
+		_packs.position.y = SIZE.y
+		add_child(_packs)
+	_packs.show()
+	if stack:
+		_packs.show_stack(stack)
+		if _wobble == null:
+			_wobble = Wobble.new(self)
+			add_child(_wobble)
+		_wobble.wake()
+	else:
+		_packs.show_sorted(crates[0], crates.size())
+	_far_wood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Folie, Schein und Stoßkasten nach dem, was darauf steht.
+func _fit() -> void:
 	# Volle Paletten sind gewickelt; mit der ersten Kiste ist die Folie ab.
-	_film.visible = is_full()
-	_slip.visible = is_full()
-	if is_full():
+	var wrapped := _wrapped or is_full()
+	_film.visible = wrapped
+	_slip.visible = wrapped
+	if wrapped and crates:
 		_slip.mesh = slip_mesh(crates.back())
+		var high := height() - SIZE.y + 0.04
+		_film.scale.y = high / _film_mesh.size.y
+		_film.position.y = SIZE.y + high / 2 - 0.02
 	var box := _shape.shape as BoxShape3D
 	box.size = Vector3(SIZE.x, height(), SIZE.z)
 	_shape.position.y = height() / 2.0

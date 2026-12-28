@@ -43,8 +43,8 @@ func _build() -> void:
 	geo.box(yellow, Vector3(0.74, 0.3, 0.03), Vector3(0, 0.76, 0.195), Vector3.ZERO, 0.012)
 	# Griffmulde und Staufach in der Seitenwand
 	geo.box(dark, Vector3(0.006, 0.2, 0.3), Vector3(0.398, 0.3, -0.2), Vector3.ZERO, 0.002)
+	VehiclePrint.put(geo, "nordhub_dunkel", 0.085, Vector3(0.412, 0.7, -0.14), Vector3(0, 90, 0))
 	geo.instance(body)
-	Geo.sign_text(body, "NORDHUB", Vector3(0.412, 0.7, -0.14), 0.07, Color(0.05, 0.05, 0.05), 90.0)
 
 
 func loads() -> Array[Pallet]:
