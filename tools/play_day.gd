@@ -1,0 +1,108 @@
+extends "res://tools/play_first_order.gd"
+## Spielt ganze Arbeitstage durch: vom Auto zur Tür, umziehen, stempeln, Aufträge packen, ausstempeln, heimfahren.
+## Folgt wie play_first_order.gd nur den Anzeigen und drückt echte Tasten. Misst, wie lange Morgen und Tag dauern.
+##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_day.gd -- <Ordner> [pad] [skip] [kurz] [bilder]
+## skip: Wege am Morgen und Abend überspringen. kurz: Die Uhr springt nach zwei Minuten Arbeit auf kurz vor Feierabend.
+## bilder: Sie springt schon nach fünf Sekunden, für schnelle Bilder von Morgen und Abend.
+
+const DAYS := 2
+const DAY_SIGNS := [&"tuer", &"spind", &"uhr", &"auto"]
+
+
+func _run() -> void:
+	await process_frame
+	var args := OS.get_cmdline_user_args()
+	_folder = args[0]
+	_pad = "pad" in args
+	DirAccess.make_dir_recursive_absolute(_folder)
+	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_player = _game.get_node("Player")
+	_player.capture_mouse = false
+	root.add_child(_game)
+	_hud = _game.get_node("Hud")
+	var day := _game.day
+	day.arrive()
+	var marks := {}
+	day.stepped.connect(func(what: StringName) -> void:
+		marks[what] = _frame / 60.0
+		print("%5.1f s  *** %s um %s" % [_frame / 60.0, what, Day.clock_text(day.minutes)]))
+	for i in 60:
+		await physics_frame
+	var results := []
+	day.ended.connect(func(result: Dictionary) -> void: results.append(result))
+	for number in DAYS:
+		var from := _frame
+		while results.size() == number and _frame - from < 60 * 60 * 20:
+			_frame += 1
+			if ("kurz" in args or "bilder" in args) and day.is_working() and _frame / 60.0 - marks.get(&"stempeln", INF) > (5.0 if "bilder" in args else 120.0):
+				day.minutes = maxf(day.minutes, Balance.DAY_END - 2.0)
+			if "skip" in args and not day.is_working():
+				_button(JOY_BUTTON_A, true) if _pad else _key(KEY_ENTER, true)
+			else:
+				if day.is_working() and _frame % 60 == 1:
+					_button(JOY_BUTTON_A, false) if _pad else _key(KEY_ENTER, false)
+				_play()
+			# Bilder nur von den Wegen und dem Anfang der Schicht.
+			_most = 300 if not day.is_working() or day.is_over() or _frame / 60.0 - marks[&"stempeln"] < 4.0 else 0
+			await _note()
+			await physics_frame
+		_release()
+		if results.size() == number:
+			print("TAG %d NICHT GESCHAFFT, steht bei %s, Schritt %s" % [number + 1, _player.global_position, _hud._waypoint.step()])
+			quit(1)
+			return
+		print("Tag %d: Morgen %.1f s, Schicht %.1f s, Abend %.1f s, Bilanz %s" % [number + 1, marks[&"stempeln"] - from / 60.0,
+				marks.get(&"ausstempeln", 0.0) - marks[&"stempeln"], marks[&"heimfahrt"] - marks.get(&"ausstempeln", 0.0), results[-1]])
+		_most = 300
+		for i in 80:
+			await physics_frame
+		await _note(true)
+		_tap("A" if _pad else "E", 3)
+		for i in 4:
+			await physics_frame
+		_release()
+		_press = 0
+		for i in 90:
+			await physics_frame
+		await _note(true)
+	quit()
+
+
+## Bei den Handgriffen des Tages zählt jeder Hinweis, sie liegen nie neben Paletten.
+func _means(step: Dictionary) -> bool:
+	# Hände voll, aber es liegt etwas zu viel: erst abstellen.
+	return step.sign in DAY_SIGNS or step.get("wrong", false) and not _player.carried.is_empty() or super(step)
+
+
+func _next_point(to: Vector3) -> Vector3:
+	var ways := _game.crew._grid
+	if not ways.is_usable():
+		ways.scan(_game.hall.floor_rect())
+	var at := _player.global_position
+	if _player.vehicle or not Entrance.covers(at) and at.x < Hall.EAST and at.distance_to(Entrance.HALL_SPOT) > 1.5 and to.y < 0.5:
+		return super(to if to.x < Hall.EAST else Entrance.HALL_SPOT)
+	return to
+
+
+## Zwischenziele an Türen und Treppen: einfach darauf zugehen. Leuchtet eine Taste, drücken.
+func _walk(step: Dictionary) -> void:
+	if step.sign not in DAY_SIGNS:
+		super(step)
+		return
+	# Neben dem eigenen Fahrzeug steht dessen Hinweis, wieder aufsteigen will man nicht.
+	if _strong() and _frame % 20 == 0 and not _hud._prompt_text.text.ends_with("BT fahren"):
+		_move(&"")
+		_tap(_hud._prompt_key.text, 3)
+		return
+	var next := _next_point(step.at)
+	_look_to(Vector3(next.x, _player.rig.camera.global_position.y - 0.1, next.z))
+	var way := next - _player.global_position
+	var off := wrapf(atan2(-way.x, -way.z) - _player.rig.yaw, -PI, PI)
+	_stuck = _stuck + 1 if _player.global_position.distance_to(_last) < 0.01 else maxi(_stuck - 1, 0)
+	_last = _player.global_position
+	if _stuck > 40:
+		_aside = 60 + randi() % 90
+		_stuck = 0
+		_side = &"left" if _side == &"right" else &"right"
+	_aside -= 1
+	_move(&"forward" if absf(off) < 0.6 and Vector2(way.x, way.z).length() > 0.25 else &"", _side if _aside > 0 else &"")

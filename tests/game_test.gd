@@ -1550,11 +1550,15 @@ func test_hall_truck_stops_from_full_speed() -> void:
 	truck.loads = Truck.CAPACITY
 	truck._leave()
 	var ticks := 0
-	while ticks < 3600 and not (truck._speed > Truck.SPEED - 0.1 and truck._bend() < 0.0001):
+	var cab := truck._tractor_unit
+	var ahead := func() -> Vector3: return cab.to_global(Vector3(0, 0, -3.6 - 17.0))
+	# Der Mensch steht wirklich auf der Strecke und nicht hinter der nächsten Kurve.
+	var on_way := func() -> bool: return truck._way.get_closest_point(ahead.call() * Vector3(1, 0, 1)).distance_to(ahead.call() * Vector3(1, 0, 1)) < 0.5
+	while ticks < 3600 and not (truck._speed > Truck.SPEED - 0.1 and truck._bend() < 0.0001 and on_way.call()):
 		await physics_frames(1)
 		ticks += 1
-	var cab := truck._tractor_unit
-	_player.global_position = cab.to_global(Vector3(0, 0, -3.6 - 17.0))
+	check(on_way.call(), "Kein gerades Stück bei voller Fahrt")
+	_player.global_position = ahead.call()
 	await physics_frames(300)
 	var gap := -cab.to_local(_player.global_position).z - 3.6
 	print("Lkw aus voller Fahrt: hält %.1f m vor dem Spieler" % gap)
@@ -3671,7 +3675,7 @@ func test_whole_grass_grows_only_on_the_lawn() -> void:
 	var covered := func(at: Vector2) -> bool: return bare.any(func(area: Rect2) -> bool: return area.has_point(at))
 	for at: Vector2 in [Vector2(0, 0), Vector2(20, 50), Vector2(0, -30), Vector2(33, 10), Wing.APPROACH.get_center(), Vector2(-33, 60), Vector2(0, 63), Vector2(0, 80), Vector2(-50, 10), Vector2(50, 20), Vector2(100, 92)]:
 		check(covered.call(at), "Gras wächst auf %s" % at)
-	for at: Vector2 in [Vector2(-27, 20), Vector2(-45, 45), Vector2(42, -25)]:
+	for at: Vector2 in [Vector2(-27, 20), Vector2(-45, 45), Vector2(64, -25)]:
 		check(not covered.call(at), "Kein Gras auf %s" % at)
 	var tufts: Tufts = _game.find_children("Tufts", "", true, false)[0]
 	_player.global_position = Vector3(-45, 0.1, 45)
@@ -3719,7 +3723,7 @@ func test_whole_staff_learns_with_every_order() -> void:
 
 func test_whole_trailers_stand_on_asphalt_with_their_name() -> void:
 	await _start()
-	check(Grounds.TRAILER_LOT.position.x <= Grounds.RING_X + Grounds.ROAD_WIDTH / 2, "Zwischen Straße und Stellplatz wächst Gras")
+	check(Grounds.TRAILER_LOT.position.x <= Grounds.RING_EAST + Grounds.ROAD_WIDTH / 2, "Zwischen Straße und Stellplatz wächst Gras")
 	var firms := Grounds.TRAILERS.map(func(firm: Array) -> String: return firm[0])
 	var labels := _game.find_children("*", "Label3D", true, false).filter(func(label: Label3D) -> bool:
 		return label.text in firms and Grounds.TRAILER_LOT.has_point(Vector2(label.global_position.x, label.global_position.z)))
