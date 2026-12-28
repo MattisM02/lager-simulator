@@ -74,6 +74,7 @@ var guide_on := true
 var marks: PlanMarks
 var _seat: Vehicle
 var rack_rows := RackRows.new(self)
+var spills := Spills.new()
 ## Angefangener Meter am Steuer.
 var _driven := 0.0
 ## Nach dem Laden: {seconds, amount}, was das Personal inzwischen verdient hat. Sonst leer.
@@ -164,6 +165,7 @@ func _ready() -> void:
 	progress.goal_reached.connect(func(goal: Dictionary) -> void:
 		money += goal.reward
 		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70))
+	add_child(spills)
 	if _saved.has("racks"):
 		from_save(_saved)
 		rack_rows.count()
@@ -1674,7 +1676,7 @@ func to_save() -> Dictionary:
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
 		"pallets": pallets, "racks": racks, "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "guide": guide_on,
-		"demand": demand, "demand_left": demand_left, "call_left": call_left,
+		"demand": demand, "demand_left": demand_left, "call_left": call_left, "spills": spills.to_save(),
 	}
 
 
@@ -1737,6 +1739,7 @@ func from_save(data: Dictionary) -> void:
 		if not (trucks[lane][0] as Array).is_empty():
 			_pay_full_truck(lane)
 	player.carry(data.carried)
+	spills.from_save(data.get("spills", {}))
 
 
 func save_game() -> void:

@@ -2,7 +2,7 @@ class_name SkidMarks
 extends MultiMeshInstance3D
 ## Reifenspuren aller Fahrzeuge und nasse Sohlen in einem Netz. Ist der Vorrat voll, weicht die älteste.
 
-enum Kind { RUBBER, WATER, FOOT }
+enum Kind { RUBBER, WATER, FOOT, WIPED }
 
 const MOST := 900
 const LIFE := 45.0
@@ -26,6 +26,7 @@ func _init() -> void:
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = true
+	multimesh.use_colors = true
 	multimesh.mesh = plane
 	multimesh.instance_count = MOST
 	multimesh.visible_instance_count = 0
@@ -42,8 +43,9 @@ func _process(delta: float) -> void:
 	_look.set_shader_parameter("now", _now)
 
 
-## Ein Stück Spur von einem Punkt zum nächsten; strength von 0 bis 1.
-func lay(from: Vector3, to: Vector3, width: float, strength: float, kind := Kind.RUBBER) -> void:
+## Ein Stück Spur von einem Punkt zum nächsten; strength von 0 bis 1. tint: Farbe und Deckkraft der
+## Flüssigkeit, die daran klebt.
+func lay(from: Vector3, to: Vector3, width: float, strength: float, kind := Kind.RUBBER, tint := Color(0, 0, 0, 0)) -> void:
 	var way := Vector3(to.x - from.x, 0, to.z - from.z)
 	var length := way.length()
 	if length < 0.001:
@@ -53,5 +55,6 @@ func lay(from: Vector3, to: Vector3, width: float, strength: float, kind := Kind
 	var index := laid % MOST
 	multimesh.set_instance_transform(index, Transform3D(basis, Vector3((from.x + to.x) / 2, 0.018, (from.z + to.z) / 2)))
 	multimesh.set_instance_custom_data(index, Color(_now, strength, kind, 0))
+	multimesh.set_instance_color(index, tint)
 	laid += 1
 	multimesh.visible_instance_count = mini(laid, MOST)
