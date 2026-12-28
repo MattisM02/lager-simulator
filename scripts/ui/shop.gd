@@ -31,6 +31,9 @@ var _move: MoveCard
 var _confirm: MoveConfirm
 var _hint_action: Label
 var _milestones: MilestonePage
+var _bonuses: BonusPage
+## 0 = Ausbauten, 1 = Meilensteine, 2 = Boni.
+var _page := 0
 var _tabs: Array[Button] = []
 ## Wie man Karten wählt und kauft; auf der Seite der Meilensteine ausgeblendet, behält aber seinen Platz.
 var _hint: Control
@@ -71,12 +74,13 @@ func _init(game: Game) -> void:
 
 	var head := Ui.row(rows, 12)
 	var pages := Ui.row(head, 6)
-	for page in ["Ausbauten", "Meilensteine"]:
+	for page in ["Ausbauten", "Meilensteine", "Boni"]:
 		var tab := Button.new()
 		tab.text = page
 		tab.focus_mode = FOCUS_NONE
-		tab.custom_minimum_size = Vector2(126, 38)
-		tab.pressed.connect(_show_page.bind(page == "Meilensteine"))
+		# So breit wie ihr Wort, sonst drückt die Kopfzeile das Fenster auseinander.
+		tab.custom_minimum_size = Vector2([90, 108, 58][_tabs.size()], 38)
+		tab.pressed.connect(_show_page.bind(_tabs.size()))
 		pages.add_child(tab)
 		_tabs.append(tab)
 	Ui.key(pages, "R")
@@ -136,7 +140,9 @@ func _init(game: Game) -> void:
 	_move.wanted.connect(_ask_move.bind(true))
 	_milestones = MilestonePage.new()
 	rows.add_child(_milestones)
-	_show_page(false)
+	_bonuses = BonusPage.new()
+	rows.add_child(_bonuses)
+	_show_page(0)
 
 
 func cards() -> Array:
@@ -189,7 +195,7 @@ func cancel() -> void:
 
 
 func close() -> void:
-	_show_page(false)
+	_show_page(0)
 	_let_go()
 	is_open = false
 	visible = warm
@@ -201,6 +207,8 @@ func refresh() -> void:
 	var progress := _game.progress
 	if _milestones.visible or warm:
 		_milestones.refresh(progress)
+	if _bonuses.visible or warm:
+		_bonuses.refresh(progress)
 	var now := [_game.money, progress.level, progress.owned.hash(), progress.site, progress.stars, progress.stars_ahead()]
 	if now == _shown:
 		return
@@ -226,7 +234,9 @@ func _weigh() -> void:
 
 ## Die Rückfrage nimmt den Platz der Karten ein; das Fenster bleibt so groß, wie es ist.
 func _ask_move(asking: bool) -> void:
+	_page = 0
 	_milestones.visible = false
+	_bonuses.visible = false
 	_dress_tabs()
 	if asking:
 		_confirm.custom_minimum_size = _groups.size + Vector2(0, (_move.size.y + 14 if _knows_move() else 0.0))
@@ -241,26 +251,29 @@ func _ask_move(asking: bool) -> void:
 
 
 ## Auch diese Seite nimmt genau den Platz der Karten ein.
-func _show_page(milestones: bool) -> void:
-	if milestones and not _milestones.visible:
-		if _groups.visible:
-			_milestones.custom_minimum_size = _groups.size + Vector2(0, (_move.size.y + 14 if _knows_move() else 0.0))
-		else:
-			_milestones.custom_minimum_size = _confirm.custom_minimum_size
+func _show_page(page: int) -> void:
+	if page > 0 and _page == 0:
+		var room := _groups.size + Vector2(0, (_move.size.y + 14 if _knows_move() else 0.0)) if _groups.visible else _confirm.custom_minimum_size
+		_milestones.custom_minimum_size = room
+		_bonuses.custom_minimum_size = room
 	_let_go()
 	_ask_move(false)
-	_milestones.visible = milestones
-	_groups.visible = not milestones
-	_move.visible = not milestones and _knows_move()
+	_page = page
+	_milestones.visible = page == 1
+	_bonuses.visible = page == 2
+	_groups.visible = page == 0
+	_move.visible = page == 0 and _knows_move()
 	_dress_tabs()
-	if milestones:
+	if page == 1:
 		_milestones.refresh(_game.progress)
+	elif page == 2:
+		_bonuses.refresh(_game.progress)
 
 
 func _dress_tabs() -> void:
 	for i in _tabs.size():
-		Ui.dress(_tabs[i], _milestones.visible == (i == 1))
-		if _milestones.visible != (i == 1):
+		Ui.dress(_tabs[i], _page == i)
+		if _page != i:
 			for color in Ui.FONT_COLORS:
 				_tabs[i].add_theme_color_override(color, Ui.TEXT)
 	_show_hint()
@@ -268,7 +281,7 @@ func _dress_tabs() -> void:
 
 ## Mit der Maus erklärt sich der Laden selbst. Die Tasten stehen nur da, wo man sie braucht.
 func _show_hint() -> void:
-	_hint.modulate.a = 1.0 if (_confirm.visible or Pad.active) and not _milestones.visible else 0.0
+	_hint.modulate.a = 1.0 if (_confirm.visible or Pad.active) and _page == 0 else 0.0
 
 
 func _move_on() -> void:
@@ -298,9 +311,9 @@ func take_key(event: InputEvent) -> bool:
 	if _confirm.visible:
 		return _answer_by_key(event)
 	if event.is_action_pressed("fork_up"):
-		_show_page(not _milestones.visible)
+		_show_page((_page + 1) % _tabs.size())
 		return true
-	if _milestones.visible:
+	if _page > 0:
 		return false
 	var ways := {"move_left": Vector2.LEFT, "move_right": Vector2.RIGHT, "move_forward": Vector2.UP, "move_back": Vector2.DOWN,
 			"ui_left": Vector2.LEFT, "ui_right": Vector2.RIGHT, "ui_up": Vector2.UP, "ui_down": Vector2.DOWN}

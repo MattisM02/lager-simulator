@@ -51,7 +51,11 @@ float skids(vec2 spot, float side, float salt) {
 	float soft = max(fwidth(away), 0.02);
 	float near = abs(abs(away - bend) - 0.42);
 	float wheel = (1.0 - smoothstep(0.05, 0.05 + soft, near)) * min(1.0, 0.1 / soft);
-	return wheel * smoothstep(side * 0.48, side * 0.2, length(inside)) * step(plate(cell + salt + 3.0), 0.6);
+	// Nur ein Viertelkreis: So weit dreht ein Stapler beim Einbiegen, dann fährt er geradeaus weiter.
+	vec2 from = inside - vec2(cos(turn), sin(turn)) * bend * 0.8;
+	float along = dot(normalize(from + vec2(0.0001)), vec2(-cos(turn), -sin(turn)));
+	wheel *= smoothstep(0.62, 0.95, along);
+	return wheel * smoothstep(side * 0.48, side * 0.2, length(inside)) * step(plate(cell + salt + 3.0), 0.5);
 }
 
 /** 1 innerhalb der Fläche, am Rand so weich wie ein Bildpunkt. */
@@ -84,7 +88,7 @@ void fragment() {
 	float skid = max(skids(world.xz, 5.3, 1.0), skids(world.xz + 2.1, 7.1, 20.0)) * mix(0.45, 1.0, smoothstep(0.2, 0.5, spots)) * mix(1.0, 0.25, polish);
 	// Auf dem Fahrweg dreht niemand auf der Stelle.
 	skid *= 1.0 - 0.85 * field(vec4(0.0, 0.0, lane_half, 500.0));
-	rubber = max(rubber, skid * 0.62);
+	rubber = max(rubber, skid * 0.45);
 	color *= 1.0 - rubber;
 	// An den Wänden kommt keine Kehrmaschine hin.
 	float wall = min(24.0 - abs(world.x), world.z + 18.0);

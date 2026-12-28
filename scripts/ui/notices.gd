@@ -112,6 +112,12 @@ func show_rush(order: Order) -> void:
 			"detail": "Verlade ihn selbst, bevor die Zeit abläuft.", "reward": "×2"})
 
 
+func show_practice(title: String, level: int) -> void:
+	_queue({"glyph": &"stufe", "number": str(level), "caption": "Fahrpraxis", "title": "%s: Stufe %d" % [title, level],
+			"detail": "Was du damit fährst, zahlt ab jetzt dauerhaft mehr.",
+			"reward": "+%d %% Lohn" % roundi(Progress.PRACTICE_BONUS * (level - 1) * 100.0)})
+
+
 func show_good(good: StringName, level: int) -> void:
 	_queue({"glyph": &"stufe", "number": str(level), "caption": "Warenkunde", "title": "%s: Stufe %d" % [Goods.title(good), level],
 			"detail": "Jede Kiste davon zahlt ab jetzt dauerhaft mehr.",

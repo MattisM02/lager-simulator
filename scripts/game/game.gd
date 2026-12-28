@@ -79,6 +79,7 @@ var report := Report.new()
 ## Wegweiser zum nächsten Handgriff, Taste H.
 var guide_on := true
 var marks: PlanMarks
+var _seat: Vehicle
 var rack_rows := RackRows.new(self)
 ## Angefangener Meter am Steuer.
 var _driven := 0.0
@@ -336,6 +337,10 @@ func _process(delta: float) -> void:
 	progress.tick(delta)
 	progress.check_goal()
 	progress.check_milestones()
+	if player.vehicle != _seat:
+		# Die Prämie an den Paletten hängt davon ab, womit man sie holt.
+		_seat = player.vehicle
+		_show_storing_pay()
 	if player.vehicle:
 		_driven += absf(player.vehicle.speed) * delta
 		_ride(player.vehicle, delta)
@@ -662,7 +667,7 @@ func _demand_extra(order: Order) -> int:
 ## Was dieser Auftrag jetzt einbringt. Mit Serie, wenn man ihn selbst verlädt.
 func reward_for(order: Order, by_hand := false) -> int:
 	return roundi((order.reward + _known_extra(order) + _demand_extra(order)) * progress.income_factor() * weather.factor() * (progress.streak_factor() if by_hand else 1.0)
-			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0) * (order.haste * order.clean if by_hand else 1.0))
+			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0) * (order.haste * order.clean * order.practice if by_hand else 1.0))
 
 
 func buy_upgrade(id: StringName) -> bool:
@@ -894,6 +899,8 @@ func receipt_steps(order: Order, amount: int) -> Array[String]:
 		steps.append("%s  %s" % [progress.haste(order.crates(), order.seconds).get("name", ""), Ui.times(order.haste)])
 	if order.clean > 1.0:
 		steps.append("Saubere Fahrt  %s" % Ui.times(order.clean))
+	if order.practice > 1.0:
+		steps.append("Fahrpraxis  +%d %%" % roundi((order.practice - 1.0) * 100.0))
 	if weather.factor() > 1.0:
 		steps.append("Regen  %s" % Ui.times(weather.factor()))
 	if not steps.is_empty():
@@ -1230,7 +1237,8 @@ func tour_factor() -> float:
 
 ## Was eine frische Palette beim Einlagern bringt, factor 2 für eine Punktlandung.
 func storing_pay(factor := 1.0) -> int:
-	return maxi(roundi(STORE_PAY * factor * tour_factor() * progress.income_factor()), 1)
+	var skill := progress.practice_factor(player.vehicle.title) if player.vehicle else 1.0
+	return maxi(roundi(STORE_PAY * factor * tour_factor() * skill * progress.income_factor()), 1)
 
 
 func _show_storing_pay() -> void:
@@ -1247,7 +1255,7 @@ func _reward_storing(pallet: Pallet) -> void:
 	pallet.fresh = false
 	var precise := pallet.missed <= PRECISE
 	var factor := tour_factor()
-	var amount := _tip(STORE_PAY * factor * (2.0 if precise else 1.0))
+	var amount := _tip(STORE_PAY * factor * (2.0 if precise else 1.0) * progress.practice_factor(pallet.carrier))
 	tour += 1
 	tour_left = TOUR_TIME
 	if tour % TOUR_FULL == 0:
@@ -1284,9 +1292,13 @@ func _reward_grip(order: Order, pallet: Pallet) -> int:
 
 ## Zählt die Meter jeder Palette auf der Gabel. Wer weit genug kam, ohne anzustoßen, sieht den Zuschlag.
 func _ride(vehicle: Vehicle, delta: float) -> void:
+	# Mehrere Paletten auf einmal sind trotzdem nur eine Fahrt.
+	if vehicle.has_fork and not vehicle.loads().is_empty():
+		progress.drive(vehicle.title, absf(vehicle.speed) * delta)
 	for pallet: Pallet in vehicle.loads():
 		var before := pallet.rides_clean()
 		pallet.driven += absf(vehicle.speed) * delta
+		pallet.carrier = vehicle.title
 		if pallet.rides_clean() and not before and _is_wanted(pallet):
 			_rise_text("Saubere Fahrt  %s" % Ui.times(Progress.CLEAN_FACTOR), pallet.global_position + Vector3.UP * 1.9, 0.2, CrewMember.GOLD)
 
@@ -1390,6 +1402,7 @@ func _time(order: Order, pallet: Pallet) -> void:
 	order.seconds = _clock - pallet.begun if pallet.begun >= 0.0 else -1.0
 	order.haste = progress.haste(order.crates(), order.seconds).get("factor", 1.0)
 	order.clean = Progress.CLEAN_FACTOR if pallet.rides_clean() else 1.0
+	order.practice = progress.practice_factor(pallet.carrier)
 
 
 func _time_own_work() -> void:
@@ -1401,6 +1414,7 @@ func _time_own_work() -> void:
 			order.seconds = -1.0
 			order.haste = 1.0
 			order.clean = 1.0
+			order.practice = 1.0
 
 
 ## Verlädt eine bezahlte Palette. Ist der Lkw gerade unterwegs, wartet sie gestapelt direkt am Tor.
