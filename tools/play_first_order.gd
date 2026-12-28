@@ -55,6 +55,9 @@ var _aside := 0
 var _try := -1
 var _idle := 0
 var _side := &"right"
+## Wann man zuletzt festhing und wie oft kurz hintereinander.
+var _wedged := -1000
+var _tight := 0
 
 
 func _initialize() -> void:
@@ -252,11 +255,17 @@ func _walk(step: Dictionary) -> void:
 	# Steht etwas im Weg, das der Wegeplan nicht kennt (das eigene Fahrzeug): seitlich vorbei.
 	_stuck = _stuck + 1 if _player.global_position.distance_to(_last) < 0.01 else maxi(_stuck - 1, 0)
 	_last = _player.global_position
+	# Hilft das nicht, einen Schritt zurück: Zwischen Fahrzeug und Pfosten kommt man nur so wieder heraus.
 	if _stuck > 40:
 		_aside = 60
 		_stuck = 0
+		_tight = _tight + 1 if _frame - _wedged < 300 else 0
+		_wedged = _frame
 		_side = &"left" if _side == &"right" else &"right"
 	_aside -= 1
+	if _aside > 0 and _tight >= 2:
+		_move(&"back", _side)
+		return
 	_move(&"forward" if absf(off) < 0.5 else &"", _side if _aside > 0 else &"")
 
 
@@ -310,11 +319,31 @@ func _drive(step: Dictionary) -> void:
 	_steer_to(Vector3(step.at.x, 0, maxf(at.z - 3.0, step.at.z - 2.0)), true)
 
 
+## Zu Fuß auch um die abgestellten Fahrzeuge herum: Der Wegeplan kennt sie nicht, und zwischen Ware und BT ist
+## es manchmal zu eng zum Durchgehen.
+func _path_around(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var plan: WalkGrid = _game.crew._grid
+	var blocked: Array[Vector2i] = []
+	for vehicle: Vehicle in get_nodes_in_group("vehicles"):
+		var middle := plan._cell(vehicle.global_position)
+		for x in range(-4, 5):
+			for y in range(-4, 5):
+				var cell := middle + Vector2i(x, y)
+				var local := vehicle.to_local(plan._place(cell)).abs()
+				if local.x < 0.75 and local.z < 1.5 and plan._grid.is_in_boundsv(cell) and not plan._grid.is_point_solid(cell):
+					plan._grid.set_point_solid(cell, true)
+					blocked.append(cell)
+	var result := plan.path(from, to)
+	for cell in blocked:
+		plan._grid.set_point_solid(cell, false)
+	return result if not result.is_empty() else plan.path(from, to)
+
+
 ## Der nächste Punkt auf dem Weg um Regale und Säulen.
 func _next_point(to: Vector3) -> Vector3:
 	var from := _player.vehicle.global_position if _player.vehicle else _player.global_position
 	if _path.is_empty() or _frame % 60 == 0 or _path[-1].distance_to(Vector3(to.x, _path[-1].y, to.z)) > 1.5:
-		_path = _game.crew._grid.path(from, to)
+		_path = _game.crew._grid.path(from, to) if _player.vehicle else _path_around(from, to)
 	var near := 1.6 if _player.vehicle else 0.5
 	while _path.size() > 1 and Vector2(_path[0].x - from.x, _path[0].z - from.z).length() < near:
 		_path.remove_at(0)

@@ -39,7 +39,30 @@ func _run() -> void:
 	_game.player.rig.toggle_plan()
 	await _wait(2.5)
 	await _show("h_planung", [first, second, pair[0], pair[1]], &"chefsache", [])
+	await _show_places()
 	quit()
+
+
+## Die Eigenheit des nächsten Standorts in der Rückfrage zum Umzug.
+func _show_places() -> void:
+	var hud: Hud = _game.get_node("Hud")
+	_game.player.rig.toggle_plan()
+	await _wait(2.0)
+	for site in range(1, Site.LIST.size()):
+		var progress := _game.progress
+		progress.level = Progress.MOVE_LEVEL
+		progress.site = site - 1
+		progress.stars = site * 3
+		progress.star_earned = pow(progress.stars, Balance.STAR_POWER) * Balance.STAR_PRICE
+		progress.site_earned = progress.star_left()
+		hud.toggle_shop()
+		await _wait(0.8)
+		hud._shop.move_card()._go.pressed.emit()
+		await _wait(0.8)
+		root.get_texture().get_image().save_png(_folder.path_join("i_umzug_%d.png" % site))
+		hud.toggle_shop()
+		if hud._shop.is_open:
+			hud.toggle_shop()
 
 
 func _order(number: int, lane: int, lines: Dictionary, quirks: Array) -> Order:
