@@ -82,12 +82,24 @@ const SPRINT := 1.4
 const BREATH := 6.0
 const RECOVER := 5.0
 
-# --- Fahrzeuge: Preis, Höchsttempo vor und zurück, Beschleunigung, Bremse ---
+# --- Fahrzeuge: Preis, Höchsttempo vor und zurück, Beschleunigung, Bremse; dazu wie stark sie ohne Gas
+# ausrollen (coasting, klein = weit), wie weit und wie schnell sie einschlagen (Grad, Grad je Sekunde)
+# und wie viel Querbeschleunigung sie halten (grip, klein = bei Tempo nur weite Kurven) ---
 
-const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0}
-const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0}
-const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 2.8, "braking": 5.5}
-const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6}
+const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0,
+	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6}
+const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
+	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4}
+const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 2.8, "braking": 5.5,
+	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.8}
+const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6,
+	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9}
+## Anteil vom Tempo mit Ladung und mit ganz gehobener Gabel.
+const LOADED_PACE := 0.82
+const RAISED_PACE := 0.45
+## Die Handbremse greift so viel stärker, das Lenkrad geht so viel schneller zurück als hinein.
+const HARD_BRAKE := 1.5
+const STEER_BACK := 1.35
 ## So schnell heben und senken die Gabeln.
 const FORK_SPEED := 0.75
 

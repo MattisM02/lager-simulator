@@ -176,16 +176,29 @@ func refresh_screen() -> void:
 		screen.show_page(next)
 
 
+## Übernimmt die Fahrwerte aus Balance.
+func _set_drive(values: Dictionary) -> void:
+	price = values.get("price", 0)
+	max_forward = values.forward
+	max_reverse = values.reverse
+	acceleration = values.acceleration
+	braking = values.braking
+	coasting = values.coasting
+	max_steer = deg_to_rad(values.steer)
+	steer_speed = deg_to_rad(values.steer_speed)
+	grip = values.grip
+
+
 ## Ein Fahrschritt. throttle und turn von -1 bis 1, turn > 0 lenkt nach links.
 func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var old_speed := speed
 	_brakes = absf(speed) > 0.1 and (brake or speed * throttle < 0.0)
-	var loaded := 0.82 if load_pallet and not load_pallet.crates.is_empty() else 1.0
+	var loaded := Balance.LOADED_PACE if load_pallet and not load_pallet.crates.is_empty() else 1.0
 	# Mit hoher Gabel fährt man langsam.
-	var lifted := remap(clampf(fork_height, 0.6, 2.5), 0.6, 2.5, 1.0, 0.45)
+	var lifted := remap(clampf(fork_height, 0.6, 2.5), 0.6, 2.5, 1.0, Balance.RAISED_PACE)
 	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted * drive_factor
 	if brake:
-		speed = move_toward(speed, 0.0, braking * 1.5 * delta)
+		speed = move_toward(speed, 0.0, braking * Balance.HARD_BRAKE * delta)
 	elif is_zero_approx(throttle):
 		speed = move_toward(speed, 0.0, coasting * delta)
 	elif speed * throttle < 0.0:
@@ -198,7 +211,7 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 		speed = move_toward(speed, target, acceleration * drive_factor * loaded * lerpf(0.35, 1.25, left) * delta)
 
 	var limit := minf(max_steer, atan(grip * wheelbase / maxf(speed * speed, 0.01)))
-	var rate := steer_speed * (1.35 if is_zero_approx(turn) or turn * steer < 0.0 else 1.0)
+	var rate := steer_speed * (Balance.STEER_BACK if is_zero_approx(turn) or turn * steer < 0.0 else 1.0)
 	steer = move_toward(steer, turn * limit, rate * delta)
 
 	var yaw_step := speed * tan(steer) / wheelbase * delta
