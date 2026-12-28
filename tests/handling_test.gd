@@ -485,6 +485,7 @@ func test_handling_thrown_wine_breaks_and_gets_cleaned_up() -> void:
 	var back: LooseCrate = _lying()[0]
 	check(back.scale.is_equal_approx(Vector3.ONE) and back.size == Packs.CATALOG[&"rotwein"].size, "Packung nach dem Laden verzerrt")
 	await _stand(FREE)
+	Spills.clear()
 	Breakage.last = []
 	var throws := 0
 	while Breakage.last.is_empty() and throws < 25:
@@ -499,6 +500,12 @@ func test_handling_thrown_wine_breaks_and_gets_cleaned_up() -> void:
 	check(broken.size() == 1, "%d Reste liegen" % broken.size())
 	if broken.is_empty():
 		return
+	for i in 900:
+		await get_tree().physics_frame
+		if Spills.is_calm():
+			break
+	var spilled := Spills.total()
+	check(spilled > 0.1, "keine Lache nach dem Bruch")
 	_player.global_position = Vector3(broken[0].global_position.x, 0, broken[0].global_position.z + 1.4)
 	await physics_frames(2)
 	_look_at(broken[0].grip_point())
@@ -513,6 +520,19 @@ func test_handling_thrown_wine_breaks_and_gets_cleaned_up() -> void:
 			break
 	await _tap(KEY_E)
 	check(_player.tidy.scraps.is_empty(), "Tonne nimmt den Bruch nicht")
+	check(Spills.total() > spilled * 0.7, "die Lache verschwindet von selbst")
+	# Eine Bahn mit der Scheuersaugmaschine von Hand gefahren.
+	var scrubber: Scrubber = _game.find_children("*", "Scrubber", true, false)[0]
+	scrubber.global_transform = Transform3D(Basis.IDENTITY, Breakage.last[0] * Vector3(1, 0, 1) + Vector3(0, 0, 3))
+	scrubber.set_physics_process(false)
+	scrubber.set_working(true)
+	for i in 360:
+		await get_tree().physics_frame
+		scrubber.drive(1.0, 0.0, false, 1.0 / 60)
+		scrubber._animate(1.0 / 60)
+		if scrubber.wipes():
+			scrubber._clean()
+	check(Spills.total() < spilled * 0.7 and scrubber.dirty > 0.0, "Maschine wischt nicht: %.2f von %.2f l" % [Spills.total(), spilled])
 
 
 func test_handling_staff_steps_aside_for_a_thrown_crate() -> void:
