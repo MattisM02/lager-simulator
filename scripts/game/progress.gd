@@ -226,20 +226,20 @@ func price(id: StringName) -> int:
 ## Was ein Ausbau auf einer Stufe bewirkt, für die Karte: "heute" und "danach".
 func effect(id: StringName, at: int) -> String:
 	match id:
-		&"vertraege": return "+%d %% Erlös" % roundi((_contracts(at) - 1.0) * 100.0)
-		&"schuhe": return "+%d %% Gehtempo" % (at * 7)
-		&"tragen": return "%d Kisten tragen" % (Player.MAX_CARRIED + at)
-		&"auftraege": return "%d Aufträge, alle %d s" % [Game.MAX_ORDERS + at, roundi(_interval(at))]
-		&"personal": return "%d eingestellt" % at
-		&"einkauf": return "–%d %% Einkaufspreis" % (at * 4) if at else "voller Einkaufspreis"
-		&"antrieb": return "+%d %% Fahrtempo" % (at * 6)
-		&"schulung": return "%d s je Auftrag" % roundi(_work_time(at))
-		&"hydraulik": return "+%d %% Gabeltempo" % (at * 20)
-		&"tor": return "WA 3 offen, +50 % je Auftrag" if at else "zwei Ausgangstore"
-		&"fluegel": return "+%s €/s von allein" % ("%.1f" % _wing_income(at)).replace(".", ",") if at else "noch ein Bauplatz"
-		&"solar": return "+%s €/s aus Strom" % ("%.1f" % _solar_income(at)).replace(".", ",") if at else "leeres Dach"
-		&"bahn": return "+%s €/s von der Bahn" % ("%.1f" % _belt_income(at)).replace(".", ",") if at else "freie Hallendecke"
-		&"einkaeufer": return "bestellt fehlende Ware" if at else "du bestellst selbst"
+		&"vertraege": return tr("+%d %% Erlös") % roundi((_contracts(at) - 1.0) * 100.0)
+		&"schuhe": return tr("+%d %% Gehtempo") % (at * 7)
+		&"tragen": return tr("%d Kisten tragen") % (Player.MAX_CARRIED + at)
+		&"auftraege": return tr("%d Aufträge, alle %d s") % [Game.MAX_ORDERS + at, roundi(_interval(at))]
+		&"personal": return tr("%d eingestellt") % at
+		&"einkauf": return tr("–%d %% Einkaufspreis") % (at * 4) if at else tr("voller Einkaufspreis")
+		&"antrieb": return tr("+%d %% Fahrtempo") % (at * 6)
+		&"schulung": return tr("%d s je Auftrag") % roundi(_work_time(at))
+		&"hydraulik": return tr("+%d %% Gabeltempo") % (at * 20)
+		&"tor": return tr("WA 3 offen, +50 % je Auftrag" if at else "zwei Ausgangstore")
+		&"fluegel": return tr("+%s €/s von allein") % Words.decimal(_wing_income(at)) if at else tr("noch ein Bauplatz")
+		&"solar": return tr("+%s €/s aus Strom") % Words.decimal(_solar_income(at)) if at else tr("leeres Dach")
+		&"bahn": return tr("+%s €/s von der Bahn") % Words.decimal(_belt_income(at)) if at else tr("freie Hallendecke")
+		&"einkaeufer": return tr("bestellt fehlende Ware" if at else "du bestellst selbst")
 	return ""
 
 
@@ -600,15 +600,15 @@ static func luggage(with_stars: int) -> Array[Dictionary]:
 
 
 static func luggage_text(with_stars: int) -> String:
-	return ", ".join(luggage(with_stars).map(func(item: Dictionary) -> String: return item.name))
+	return ", ".join(luggage(with_stars).map(func(item: Dictionary) -> String: return Words.of(item.name)))
 
 
 ## Was als Nächstes dazukäme: "Ab 3 Sternen kommt der Einkäufer mit", oder leer.
 static func next_luggage(with_stars: int) -> String:
 	for item in LUGGAGE:
 		if item.stars > with_stars:
-			return "Ab %d %s %s %s mit" % [item.stars, "Stern" if item.stars == 1 else "Sternen",
-					"kommt" if item.count == 1 else "kommen", item.name]
+			return Words.many("Ab %d Stern", "Ab %d Sternen", item.stars) % item.stars + " " \
+					+ Words.of("kommt %s mit" if item.count == 1 else "kommen %s mit") % Words.of(item.name)
 	return ""
 
 
@@ -639,7 +639,7 @@ func current_goal() -> Dictionary:
 	var task := TASKS[index % TASKS.size()]
 	var target := roundi(int(task.target) * minf(1.0 + TASK_GROWTH * (index / TASKS.size()), 2.0))
 	var size := float(target) / int(task.target)
-	return {"task": true, "text": task.text % target, "stat": task.stat, "target": target,
+	return {"task": true, "text": tr(task.text) % target, "stat": task.stat, "target": target,
 			"reward": roundi(float(task.worth) * size * TASK_ORDER * income_factor() / 10.0) * 10}
 
 

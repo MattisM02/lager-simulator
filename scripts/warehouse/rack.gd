@@ -431,7 +431,7 @@ func summary() -> String:
 	for good: StringName in Goods.CATALOG:
 		if there.has(good):
 			lines.append("%d× %s" % [there[good], Goods.title(good)])
-	return "\n".join(lines) if lines else "leer"
+	return "\n".join(lines) if lines else tr("leer")
 
 
 func slot_transform(index: int) -> Transform3D:

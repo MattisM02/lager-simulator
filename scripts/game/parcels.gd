@@ -80,8 +80,8 @@ func start() -> void:
 	_rounds += 1
 	left = YARD_TIME if outside else TIME
 	_show_in_basket()
-	_game.message.emit(("Hofrunde: %d Päckchen draußen, ab aufs Fahrrad" if outside
-			else "%d Päckchen in der Halle, mit dem Fahrrad doppelt") % COUNT)
+	_game.message.emit((tr("Hofrunde: %d Päckchen draußen, ab aufs Fahrrad") if outside
+			else tr("%d Päckchen in der Halle, mit dem Fahrrad doppelt")) % COUNT)
 
 
 ## Weg zum nächsten Päckchen, sonst leer.
@@ -94,7 +94,7 @@ func way() -> Dictionary:
 		if parcel.position.distance_squared_to(at) < nearest.position.distance_squared_to(at):
 			nearest = parcel
 	var count := "%d/%d · %d s" % [found + 1, COUNT, ceili(left)]
-	return Guide._step("Päckchen " + count, nearest.position, 0.9, &"", &"kiste", count)
+	return Guide._step(tr("Päckchen %s") % count, nearest.position, 0.9, &"", &"kiste", count)
 
 
 func _collector() -> Node3D:
@@ -109,7 +109,7 @@ func _collect(parcel: Node3D) -> void:
 	_parcels.erase(parcel)
 	found += 1
 	_game.progress.stats[&"parcels"] += 1
-	_game.pay_finder(PAY * _factor(), "Päckchen %d/%d" % [found, COUNT], parcel.position + Vector3.UP * 0.9)
+	_game.pay_finder(PAY * _factor(), tr("Päckchen %d/%d") % [found, COUNT], parcel.position + Vector3.UP * 0.9)
 	# Jedes klingt etwas höher als das vorige.
 	Noises.play(self, &"crate", parcel.position, -2.0, 0.9 + 0.12 * found)
 	Pad.rumble.call_deferred(0.4, 0.1)

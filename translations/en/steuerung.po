@@ -1,0 +1,275 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "zu Fuß"
+msgstr "on foot"
+
+msgid "im Fahrzeug"
+msgstr "in a vehicle"
+
+msgid "in der Planung"
+msgstr "in planning"
+
+msgid "Gehen und fahren"
+msgstr "Walk and drive"
+
+msgid "Packen"
+msgstr "Packing"
+
+msgid "Gabel"
+msgstr "Fork"
+
+msgid "Planung"
+msgstr "Planning"
+
+msgid "Vorwärts"
+msgstr "Forward"
+
+msgid "Links"
+msgstr "Left"
+
+msgid "Rückwärts"
+msgstr "Backward"
+
+msgid "Rechts"
+msgstr "Right"
+
+msgid "Rennen"
+msgstr "Sprint"
+
+msgid "Springen / Bremse"
+msgstr "Jump / brake"
+
+msgid "Hupe"
+msgstr "Horn"
+
+msgid "Greifen, einsteigen"
+msgstr "Grab, get in"
+
+msgid "Wegweiser"
+msgstr "Guide"
+
+msgid "Schnell kaufen"
+msgstr "Quick buy"
+
+msgid "Heben"
+msgstr "Raise"
+
+msgid "Senken"
+msgstr "Lower"
+
+msgid "Ebene 1"
+msgstr "Level 1"
+
+msgid "Ebene 2"
+msgstr "Level 2"
+
+msgid "Ebene 3"
+msgstr "Level 3"
+
+msgid "Objekt drehen"
+msgstr "Rotate object"
+
+msgid "Blick rechtsrum"
+msgstr "Turn view right"
+
+msgid "Blick linksrum"
+msgstr "Turn view left"
+
+msgid "Rat annehmen"
+msgstr "Take advice"
+
+msgid "Ansicht"
+msgstr "View"
+
+msgid "Hinweise in Worten"
+msgstr "Hints in words"
+
+msgid "Foto"
+msgstr "Photo"
+
+msgid "Pause, zurück"
+msgstr "Pause, back"
+
+msgid "Leertaste"
+msgstr "Space"
+
+msgid "Umschalt"
+msgstr "Shift"
+
+msgid "Strg"
+msgstr "Ctrl"
+
+msgid "Alt"
+msgstr "Alt"
+
+msgid "Tab"
+msgstr "Tab"
+
+msgid "Feststell"
+msgstr "Caps Lock"
+
+msgid "Rück"
+msgstr "Backspace"
+
+msgid "Enter"
+msgstr "Enter"
+
+msgid "Esc"
+msgstr "Esc"
+
+msgid "Einfg"
+msgstr "Ins"
+
+msgid "Entf"
+msgstr "Del"
+
+msgid "Pos1"
+msgstr "Home"
+
+msgid "Ende"
+msgstr "End"
+
+msgid "Bild↑"
+msgstr "PgUp"
+
+msgid "Bild↓"
+msgstr "PgDn"
+
+msgid "Menü"
+msgstr "Menu"
+
+msgid "Num Enter"
+msgstr "Num Enter"
+
+msgid "Num +"
+msgstr "Num +"
+
+msgid "Num -"
+msgstr "Num -"
+
+msgid "Num *"
+msgstr "Num *"
+
+msgid "Num /"
+msgstr "Num /"
+
+msgid "Num ,"
+msgstr "Num ."
+
+msgid "Num"
+msgstr "Num"
+
+msgid "Untbr"
+msgstr "Pause"
+
+msgid "Rollen"
+msgstr "Scroll"
+
+msgid "Druck"
+msgstr "PrtSc"
+
+msgid "Maus links"
+msgstr "Left mouse"
+
+msgid "Maus rechts"
+msgstr "Right mouse"
+
+msgid "Mausrad"
+msgstr "Mouse wheel"
+
+msgid "Maus 4"
+msgstr "Mouse 4"
+
+msgid "Maus 5"
+msgstr "Mouse 5"
+
+msgid "View"
+msgstr "View"
+
+msgid "Share"
+msgstr "Share"
+
+msgid "Strg+Z"
+msgstr "Ctrl+Z"
+
+msgid "%s ist fest"
+msgstr "%s is fixed"
+
+msgid "%s wird in der Planung gebraucht"
+msgstr "%s is needed in planning"
+
+msgid "%s gehört zu „%s“"
+msgstr "%s belongs to “%s”"
+
+msgid "Knopf %d"
+msgstr "Button %d"
+
+msgid "Maus %d"
+msgstr "Mouse %d"
+
+msgid "Num %d"
+msgstr "Num %d"
+
+msgid "Tastatur und Maus"
+msgstr "Keyboard and mouse"
+
+msgid "Gamepad"
+msgstr "Gamepad"
+
+msgid "Nochmal: zurücksetzen"
+msgstr "Again: reset"
+
+msgid "Zurücksetzen"
+msgstr "Reset"
+
+msgid "Bewegen"
+msgstr "Move"
+
+msgid "Rad"
+msgstr "Wheel"
+
+msgid "Zoom"
+msgstr "Zoom"
+
+msgid "Zurück, bremsen"
+msgstr "Reverse, brake"
+
+msgid "Gehen, lenken"
+msgstr "Walk, steer"
+
+msgid "linker Stick"
+msgstr "left stick"
+
+msgid "Gas"
+msgstr "Throttle"
+
+msgid "immer"
+msgstr "always"
+
+msgid "Umsehen, Zeiger"
+msgstr "Look, pointer"
+
+msgid "rechter Stick"
+msgstr "right stick"
+
+msgid "Doppelt belegt: rot"
+msgstr "Used twice: red"
+
+msgid "„%s“: neue Taste drücken   ·   %s bricht ab"
+msgstr "“%s”: press a new key   ·   %s cancels"
+
+msgid "andere Taste drücken"
+msgstr "press another key"
+
+msgid "Getauscht: %s"
+msgstr "Swapped: %s"
+
+msgid "Schon auf Vorgabe"
+msgstr "Already at default"
+
+msgid "Vorgabe wiederhergestellt"
+msgstr "Defaults restored"

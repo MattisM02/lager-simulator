@@ -304,7 +304,7 @@ func contents() -> Dictionary:
 
 func describe() -> String:
 	if crates.is_empty():
-		return "Leere Palette"
+		return tr("Leere Palette")
 	var parts: PackedStringArray = []
 	var counted := contents()
 	for good: StringName in counted:
@@ -349,7 +349,7 @@ func show_bonus() -> void:
 		_bonus_tag.visibility_range_end_margin = 1.5
 		_bonus_tag.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	_bonus_tag.visible = wanted
-	_bonus_tag.text = "Einlagern\n" + bonus
+	_bonus_tag.text = tr("Einlagern") + "\n" + bonus
 	_bonus_tag.position.y = height() + 0.3
 
 

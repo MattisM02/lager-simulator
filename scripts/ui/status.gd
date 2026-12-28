@@ -224,8 +224,8 @@ func tick(delta: float, money: int) -> void:
 		_streak_time.show_value(snappedf(progress.streak_left / Progress.STREAK_TIME, 0.004), false)
 		if ceili(progress.streak_left) != _streak_seconds:
 			_streak_seconds = ceili(progress.streak_left)
-			_streak_factor.text = "×" + ("%.1f" % progress.streak_factor()).replace(".", ",")
-			_streak_text.text = "Serie %d · noch %d s" % [progress.streak, _streak_seconds]
+			_streak_factor.text = "×" + Words.decimal(progress.streak_factor())
+			_streak_text.text = tr("Serie %d · noch %d s") % [progress.streak, _streak_seconds]
 
 
 ## Am Anfang ist "0 / 1" keine Hilfe: Die Karte führt durch den ersten Auftrag.

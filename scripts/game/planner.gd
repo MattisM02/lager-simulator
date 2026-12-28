@@ -248,18 +248,18 @@ func _process(delta: float) -> void:
 		var price: int = ITEMS[tool].price
 		var trouble := problem(tool, at, _yaw)
 		if trouble == "" and _game.money < price:
-			trouble = "Es fehlen %s" % Ui.euro(price - _game.money)
+			trouble = tr("Es fehlen %s") % Ui.euro(price - _game.money)
 		var tint := GOOD if trouble == "" else BAD
 		# Auf dem eben Gebauten stört die Vorschau, bis die Maus weiterzieht.
 		if trouble and _steps and _steps[-1].item == tool and at.distance_to(_steps[-1].at) < 0.6:
 			_ghost.visible = false
 		_note.visible = _ghost.visible
-		_note.text = trouble if trouble else ("+%d Plätze" % (Rack.LEVELS.size() * Rack.PER_LEVEL) if tool == &"regal" else Ui.euro(price))
+		_note.text = tr(trouble) if trouble else (tr("+%d Plätze") % (Rack.LEVELS.size() * Rack.PER_LEVEL) if tool == &"regal" else Ui.euro(price))
 		_note.modulate = Color(0.45, 0.95, 0.55) if trouble == "" else Color(1.0, 0.86, 0.82)
 		# Im Bild unter der Vorschau, egal wie die Karte gedreht ist.
 		_note.global_position = _ghost.global_position - rig.camera.global_basis.y * 2.3
 		if trouble == "" and tool == &"regal" and not _game.progress.learned.has(&"reihe"):
-			_note.text += "\nZiehen baut eine Reihe"
+			_note.text += tr("\nZiehen baut eine Reihe")
 		if trouble == "" and tool == &"regal":
 			_note.text += _row_note(at, _yaw)
 		_fit_note()
@@ -290,8 +290,8 @@ func _process(delta: float) -> void:
 func _row_note(at: Vector3, yaw: float, without: Rack = null) -> String:
 	var length := _game.rack_rows.length_with(at, yaw, without)
 	if length % RackRows.GROUP == 0:
-		return "\nReihe voll: +%s Erlös" % RackRows.percent(1)
-	return "\nReihe %d von %d" % [length % RackRows.GROUP, RackRows.GROUP]
+		return tr("\nReihe voll: +%s Erlös") % RackRows.percent(1)
+	return tr("\nReihe %d von %d") % [length % RackRows.GROUP, RackRows.GROUP]
 
 
 ## Zieht die Reihe bis unter die Maus: Regal für Regal hinzu oder wieder weg.
@@ -326,9 +326,9 @@ func _pull_row(to: Vector3, delta: float) -> void:
 		return
 	_ghost.visible = false
 	_note.visible = true
-	_note.text = "%d %s  ·  %s" % [_row.size(), "Regal" if _row.size() == 1 else "Regale", Ui.euro(_row.size() * Rack.PRICE)]
+	_note.text = "%s  ·  %s" % [tr_n("%d Regal", "%d Regale", _row.size()) % _row.size(), Ui.euro(_row.size() * Rack.PRICE)]
 	if trouble:
-		_note.text += "\n" + trouble
+		_note.text += "\n" + tr(trouble)
 	_note.modulate = Color(1.0, 0.86, 0.82) if trouble else Color(0.45, 0.95, 0.55)
 	_note.global_position = first.to_global(Vector3(_row_side * (_row.size() - 1) * ROW_STEP, 0, 0)) - _game.player.rig.camera.global_basis.y * 2.3
 	_fit_note()
@@ -376,7 +376,7 @@ func _show_move(delta: float) -> void:
 	_marking.set_shader_parameter("tint", tint)
 	_marking.set_shader_parameter("turn", _shown_yaw)
 	_note.visible = true
-	_note.text = trouble if trouble else "Hierher versetzen" + _row_note(at, _yaw, _held)
+	_note.text = tr(trouble) if trouble else tr("Hierher versetzen") + _row_note(at, _yaw, _held)
 	_note.modulate = Color(0.45, 0.95, 0.55) if trouble == "" else Color(1.0, 0.86, 0.82)
 	_note.global_position = _ghost.global_position - _game.player.rig.camera.global_basis.y * 2.3
 	_fit_note()
@@ -663,7 +663,7 @@ func _undo_row(row: int) -> bool:
 	if blocked:
 		# Warum der Rest bleibt, steht schon da.
 		return true
-	_game.message.emit("%s zurückgenommen: +%s" % ["Regal" if count == 1 else "%d Regale" % count, Ui.euro(count * Rack.PRICE)])
+	_game.message.emit(tr("%s zurückgenommen: +%s") % [tr("Regal") if count == 1 else tr("%d Regale") % count, Ui.euro(count * Rack.PRICE)])
 	return true
 
 
@@ -691,7 +691,7 @@ func _take_back(step: Dictionary, quiet := false) -> bool:
 	_game.money += price
 	if not quiet:
 		_game.show_amount(price, step.at)
-		_game.message.emit("%s zurückgenommen: +%s" % [ITEMS[step.item].name, Ui.euro(price)])
+		_game.message.emit(tr("%s zurückgenommen: +%s") % [tr(ITEMS[step.item].name), Ui.euro(price)])
 	return true
 
 
@@ -757,7 +757,7 @@ func demolish(at: Vector3) -> bool:
 	Dust.puff(_game, rack.position, Vector2(Rack.LENGTH, Rack.DEPTH), rack.rotation.y)
 	_game.show_amount(Rack.PRICE / 2, rack.position)
 	_game.money += Rack.PRICE / 2
-	_game.message.emit("Regal verkauft: +%d €" % (Rack.PRICE / 2))
+	_game.message.emit(tr("Regal verkauft: +%s") % Ui.euro(Rack.PRICE / 2))
 	return true
 
 

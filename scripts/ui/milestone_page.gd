@@ -38,9 +38,9 @@ class Card extends PanelContainer:
 	func refresh(progress: Progress) -> void:
 		var tier := progress.tier(id)
 		var done := tier >= Progress.MOST_TIERS
-		_tier.text = "Stufe %d" % tier
+		_tier.text = tr("Stufe %d") % tier
 		_value.text = Ui.short(progress.stat(id)) if done else "%s / %s" % [Ui.short(progress.stat(id)), Ui.short(Progress.tier_target(id, tier))]
-		_reward.text = "Alle Stufen geschafft" if done else "+%d %% Erlös" % roundi(Progress.TIER_BONUS * 100.0)
+		_reward.text = "Alle Stufen geschafft" if done else tr("+%d %% Erlös") % roundi(Progress.TIER_BONUS * 100.0)
 		_meter.show_value(progress.tier_part(id))
 
 
@@ -69,10 +69,10 @@ func _init() -> void:
 
 
 func refresh(progress: Progress) -> void:
-	var now := progress.stats.hash()
+	var now := hash([Words.is_english(), progress.stats])
 	if now == _shown:
 		return
 	_shown = now
-	_total.text = "+%d %% Erlös" % roundi(progress.milestone_bonus() * 100.0)
+	_total.text = tr("+%d %% Erlös") % roundi(progress.milestone_bonus() * 100.0)
 	for card in _cards:
 		card.refresh(progress)

@@ -164,7 +164,7 @@ func refresh(progress: Progress, money: int) -> void:
 	_saved.size = Vector2(PRICE_SIZE.x * clampf(float(money) / price, 0.0, 1.0), PRICE_SIZE.y)
 	match now:
 		State.LOCKED:
-			_now.text = "Ab Lagerstufe %d" % Progress.UPGRADES[id].level
+			_now.text = tr("Ab Lagerstufe %d") % Progress.UPGRADES[id].level
 		State.MAXED:
 			_now.text = progress.effect(id, count)
 			_price.text = "MAX"
@@ -194,7 +194,7 @@ const PARTNERS := {&"auftraege": "Kunden", &"personal": "Personal", &"schulung":
 ## partner: der Ausbau, mit dem zusammen das gilt.
 func show_worth(seconds: float, best: bool, partner := &"") -> void:
 	var known := is_finite(seconds) and _state in [State.OPEN, State.DEAR]
-	_worth_text = ("+ %s: %s" % [PARTNERS[partner], Ui.span(seconds)] if partner else "lohnt nach %s" % Ui.span(seconds)) if known else ""
+	_worth_text = ("+ %s: %s" % [tr(PARTNERS[partner]), Ui.span(seconds)] if partner else tr("lohnt nach %s") % Ui.span(seconds)) if known else ""
 	if best != _best:
 		_best = best
 		_dress_price()

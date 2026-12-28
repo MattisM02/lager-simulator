@@ -149,13 +149,13 @@ class Card extends PanelContainer:
 		_number.visible = true
 		if slim and get_combined_minimum_size().x > WIDTH:
 			_number.visible = false
-		var who := Crew.NAMES[order.helper % Crew.NAMES.size()] if order.helper >= 0 else "Personal"
-		_who = ("%s packt" % who).to_upper()
+		var who := Crew.NAMES[order.helper % Crew.NAMES.size()] if order.helper >= 0 else tr("Personal")
+		_who = (tr("%s packt") % who).to_upper()
 		_worker.text = _who
 
 	func show_work(order: Order, progress: Progress, pace := 1.0) -> void:
 		if order.rush > 0.0:
-			_worker.text = "EILT · ×2 · %s" % order.rush_clock()
+			_worker.text = tr("EILT · ×2 · %s") % order.rush_clock()
 			_work.show_value(order.rush / Game.RUSH_TIME, false)
 		elif _timed:
 			_show_time(order, progress)
@@ -169,11 +169,11 @@ class Card extends PanelContainer:
 		var step := progress.haste(order.crates(), order.seconds)
 		Ui.tint(_worker, Ui.MUTED if step.is_empty() else Ui.ACCENT)
 		if step.is_empty():
-			_worker.text = "ZEIT · " + Order.clock(order.seconds)
+			_worker.text = tr("ZEIT · %s") % Order.clock(order.seconds)
 			_work.show_value(0.0, false)
 			return
 		var end := progress.time_for(order.crates(), step.within)
-		_worker.text = "%s · %s · %s" % [step.short.to_upper(), Ui.times(step.factor), Order.clock(end - order.seconds)]
+		_worker.text = "%s · %s · %s" % [tr(step.short).to_upper(), Ui.times(step.factor), Order.clock(end - order.seconds)]
 		_work.show_value((end - order.seconds) / end, false)
 
 
@@ -348,4 +348,4 @@ func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool, bo
 	for i in _cards.size():
 		_cards[i].visible = i < fit
 	_more.visible = fit < orders.size()
-	_more_text.text = "+%d weitere" % (orders.size() - fit)
+	_more_text.text = tr("+%d weitere") % (orders.size() - fit)

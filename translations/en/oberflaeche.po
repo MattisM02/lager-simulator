@@ -1,0 +1,576 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Pause"
+msgstr "Pause"
+
+msgid "Weiter"
+msgstr "Continue"
+
+msgid "Weiterspielen"
+msgstr "Continue"
+
+msgid "Spielen"
+msgstr "Play"
+
+msgid "Neu anfangen"
+msgstr "Start over"
+
+msgid "Einstellungen"
+msgstr "Settings"
+
+msgid "Beenden"
+msgstr "Quit"
+
+msgid "Wirklich neu anfangen?"
+msgstr "Really start over?"
+
+msgid "Dein Lager auf Stufe %d mit %s ist dann weg."
+msgstr "Your warehouse at level %d with %s will be gone."
+
+msgid "Abbrechen"
+msgstr "Cancel"
+
+msgid "Lagerstufe %d   ·   %s"
+msgstr "Warehouse level %d   ·   %s"
+
+msgid "Standort %d · %s"
+msgstr "Site %d · %s"
+
+msgid "Lädt …"
+msgstr "Loading …"
+
+msgid "Ton"
+msgstr "Sound"
+
+msgid "Bild"
+msgstr "Video"
+
+msgid "Gesamt"
+msgstr "Master"
+
+msgid "Lager und Fahrzeuge"
+msgstr "Warehouse and vehicles"
+
+msgid "Münzen und Menüs"
+msgstr "Coins and menus"
+
+msgid "Sichtfeld"
+msgstr "Field of view"
+
+msgid "Grafik"
+msgstr "Graphics"
+
+msgid "Auto"
+msgstr "Auto"
+
+msgid "Hoch"
+msgstr "High"
+
+msgid "Mittel"
+msgstr "Medium"
+
+msgid "Niedrig"
+msgstr "Low"
+
+msgid "Anzeige"
+msgstr "Display"
+
+msgid "Fenster"
+msgstr "Window"
+
+msgid "Vollbild"
+msgstr "Fullscreen"
+
+msgid "Sprache"
+msgstr "Language"
+
+msgid "Umsehen"
+msgstr "Look around"
+
+msgid "Empfindlichkeit"
+msgstr "Sensitivity"
+
+msgid "Hoch und runter"
+msgstr "Up and down"
+
+msgid "Normal"
+msgstr "Normal"
+
+msgid "Umgekehrt"
+msgstr "Inverted"
+
+msgid " %"
+msgstr "%"
+
+msgid "Steuerung"
+msgstr "Controls"
+
+msgid "Zurück"
+msgstr "Back"
+
+msgid "Ausbauten"
+msgstr "Upgrades"
+
+msgid "Meilensteine"
+msgstr "Milestones"
+
+msgid "Boni"
+msgstr "Bonuses"
+
+msgid "Wählen"
+msgstr "Select"
+
+msgid "Kaufen / halten"
+msgstr "Buy / hold"
+
+msgid "Bestätigen"
+msgstr "Confirm"
+
+msgid "Schließen"
+msgstr "Close"
+
+msgid "MAX"
+msgstr "MAX"
+
+msgid "Ab Lagerstufe %d"
+msgstr "From level %d"
+
+msgid "Kunden"
+msgstr "Customers"
+
+msgid "Personal"
+msgstr "Staff"
+
+msgid "Geschäft"
+msgstr "Business"
+
+msgid "Selbst arbeiten"
+msgstr "Hands-on"
+
+msgid "+ %s: %s"
+msgstr "+ %s: %s"
+
+msgid "lohnt nach %s"
+msgstr "pays off in %s"
+
+msgid "Empfohlen"
+msgstr "Best buy"
+
+msgid "auf den Grundlohn, bei jedem Auftrag. Alle Boni nehmen sich gegenseitig mal."
+msgstr "on base pay, for every order. All bonuses multiply each other."
+
+msgid "Immer, auch fürs Personal"
+msgstr "Always, for staff too"
+
+msgid "Obendrauf, je nach Auftrag"
+msgstr "On top, depending on the order"
+
+msgid "Lagerstufe"
+msgstr "Warehouse level"
+
+msgid "Regalreihen"
+msgstr "Rack rows"
+
+msgid "Umzugssterne"
+msgstr "Moving stars"
+
+msgid "Warenkunde"
+msgstr "Product knowledge"
+
+msgid "Fahrpraxis"
+msgstr "Driving practice"
+
+msgid "Serie"
+msgstr "Streak"
+
+msgid "Schnell gepackt"
+msgstr "Packed fast"
+
+msgid "Saubere Fahrt"
+msgstr "Clean drive"
+
+msgid "Mit jeder Stufe +%d %%"
+msgstr "+%d%% per level"
+
+msgid "Unter Ausbauten, noch %d-mal"
+msgstr "In upgrades, %d left"
+
+msgid "Voll ausgebaut"
+msgstr "Fully upgraded"
+
+msgid "Jede geschaffte Stufe +%d %%"
+msgstr "+%d%% for every tier reached"
+
+msgid "Je %d Regale Seite an Seite +%s"
+msgstr "Every %d racks side by side: +%s"
+
+msgid "Jeder Stern +%d %%, ab Lagerstufe %d umziehen"
+msgstr "+%d%% per star, move from level %d"
+
+msgid "%s Stufe %d. Jede verkaufte Kiste zählt"
+msgstr "%s level %d. Every crate sold counts"
+
+msgid "%s Stufe %d. Mit Palette fahren"
+msgstr "%s level %d. Drive with a pallet"
+
+msgid "Selbst verladen, bis ×2 ohne lange Pause"
+msgstr "Load it yourself, up to ×2 without a long break"
+
+msgid "bis %s"
+msgstr "up to %s"
+
+msgid "Nah an deiner Bestzeit bleiben"
+msgstr "Stay close to your best time"
+
+msgid "%d m fahren, ohne anzustoßen"
+msgstr "Drive %d m without a bump"
+
+msgid "Stufe %d"
+msgstr "Tier %d"
+
+msgid "Alle Stufen geschafft"
+msgstr "All tiers reached"
+
+msgid "+%d %% Erlös"
+msgstr "+%d%% revenue"
+
+msgid "Zählt alles, was du und dein Personal schaffen. Bleibt auch nach einem Umzug."
+msgstr "Counts everything you and your staff get done. Stays after a move."
+
+msgid "Umzug: neuer Standort %s"
+msgstr "Move: new site %s"
+
+msgid "Du hast %d Stern"
+msgid_plural "Du hast %d Sterne"
+msgstr[0] "You have %d star"
+msgstr[1] "You have %d stars"
+
+msgid "Neuanfang an einem größeren Standort. Dafür gibt es Sterne: je +%d %% Erlös, für immer."
+msgstr "A fresh start at a bigger site. It earns stars: +%d%% revenue each, forever."
+
+msgid "Noch %s Umsatz an diesem Standort bis zum nächsten Stern. Jeder bringt +%d %% Erlös, für immer."
+msgstr "%s more sales at this site until the next star. Each brings +%d%% revenue, forever."
+
+msgid "Mehr Umsatz nötig"
+msgstr "More sales needed"
+
+msgid "Umzug bringt jetzt %d Stern, je +%d %% Erlös. Der nächste kommt nach %s mehr Umsatz."
+msgid_plural "Umzug bringt jetzt %d Sterne, je +%d %% Erlös. Der nächste kommt nach %s mehr Umsatz."
+msgstr[0] "Moving now brings %d star, +%d%% revenue each. The next one comes after %s more sales."
+msgstr[1] "Moving now brings %d stars, +%d%% revenue each. The next one comes after %s more sales."
+
+msgid "Umziehen …"
+msgstr "Move …"
+
+msgid "Dein ganzes Geld"
+msgstr "All your money"
+
+msgid "Halle, Regale, Fahrzeuge und Ware"
+msgstr "Hall, racks, vehicles and goods"
+
+msgid "Alle übrigen Ausbauten"
+msgstr "All other upgrades"
+
+msgid "Deine Lagerstufe"
+msgstr "Your warehouse level"
+
+msgid "Erlös durch Sterne"
+msgstr "Revenue from stars"
+
+msgid "Das geht verloren"
+msgstr "You lose"
+
+msgid "Das bleibt"
+msgstr "You keep"
+
+msgid "Das lässt sich nicht rückgängig machen"
+msgstr "This cannot be undone"
+
+msgid "Jetzt umziehen"
+msgstr "Move now"
+
+msgid "Umziehen zum Standort %s?"
+msgstr "Move to site %s?"
+
+msgid "Kommt mit: %s"
+msgstr "Comes along: %s"
+
+msgid "Deine Sterne: %d, dazu %d neuer"
+msgid_plural "Deine Sterne: %d, dazu %d neue"
+msgstr[0] "Your stars: %d, plus %d new"
+msgstr[1] "Your stars: %d, plus %d new"
+
+msgid "Je Stern +%d %% Erlös, für immer"
+msgstr "+%d%% revenue per star, forever"
+
+msgid "Erreichte Ziele"
+msgstr "Goals reached"
+
+msgid "Neu im Laden"
+msgstr "New in the shop"
+
+msgid "Aufgestiegen"
+msgstr "Level up"
+
+msgid "Lagerstufe %d"
+msgstr "Warehouse level %d"
+
+msgid "Neu in der Halle"
+msgstr "New in the hall"
+
+msgid "Ziel erreicht"
+msgstr "Goal reached"
+
+msgid "Meilenstein · Stufe %d"
+msgstr "Milestone · Tier %d"
+
+msgid "Neuer Standort"
+msgstr "New site"
+
+msgid "Mitgebracht: %s"
+msgstr "Brought along: %s"
+
+msgid "%s Erlös"
+msgstr "%s revenue"
+
+msgid "Eilauftrag"
+msgstr "Rush order"
+
+msgid "#%d zu WA %d"
+msgstr "#%d to WA %d"
+
+msgid "%s: Stufe %d"
+msgstr "%s: level %d"
+
+msgid "+%d %% Lohn"
+msgstr "+%d%% pay"
+
+msgid "+%d %% Preis"
+msgstr "+%d%% price"
+
+msgid "Gefragt"
+msgstr "In demand"
+
+msgid "%s packt"
+msgstr "%s is packing"
+
+msgid "EILT · ×2 · %s"
+msgstr "RUSH · ×2 · %s"
+
+msgid "ZEIT · %s"
+msgstr "TIME · %s"
+
+msgid "+%d weitere"
+msgstr "+%d more"
+
+msgid "Foto gespeichert: Bilder/%s"
+msgstr "Photo saved: Pictures/%s"
+
+msgid "Das Foto ließ sich nicht speichern."
+msgstr "The photo could not be saved."
+
+msgid "Drehen"
+msgstr "Rotate"
+
+msgid "Rückgängig"
+msgstr "Undo"
+
+msgid "Rechtsklick"
+msgstr "Right-click"
+
+msgid "Weglegen"
+msgstr "Put away"
+
+msgid "Setzen"
+msgstr "Place"
+
+msgid "Bauen"
+msgstr "Build"
+
+msgid "Regal abreißen"
+msgstr "Remove rack"
+
+msgid "½ Preis zurück"
+msgstr "½ price back"
+
+msgid "Halle +10 m"
+msgstr "Hall +10 m"
+
+msgid "Fahrzeuge"
+msgstr "Vehicles"
+
+msgid "Ware bestellen · %d Kisten"
+msgstr "Order goods · %d crates"
+
+msgid "Nochmal: bauen"
+msgstr "Again: build"
+
+msgid "+%s je Kiste"
+msgstr "+%s per crate"
+
+msgid "noch %s"
+msgstr "%s left"
+
+msgid "Gefragt: Sie zahlt noch %s lang vierfach, und jeder neue Auftrag enthält sie."
+msgstr "In demand: pays four times as much for another %s, and every new order includes it."
+
+msgid "Einkauf %s, Verkauf %s je Kiste. %s"
+msgstr "Buy at %s, sell at %s per crate. %s"
+
+msgid "volle Größe"
+msgstr "full size"
+
+msgid "Die Halle ist schon so groß, wie es geht."
+msgstr "The hall is as big as it gets."
+
+msgid "+10 m Halle"
+msgstr "+10 m hall"
+
+msgid "noch %d×"
+msgstr "%d× left"
+
+msgid "Mehr Platz für Regale. Noch %d-mal möglich."
+msgstr "More room for racks. Possible %d more times."
+
+msgid "nur leere"
+msgstr "empty only"
+
+msgid "je Regal zurück. Es muss leer sein."
+msgstr "back per rack. It has to be empty."
+
+msgid "%d frei"
+msgstr "%d free"
+
+msgid "%d von %d belegt%s. Je %d in einer Reihe +%s Erlös, jetzt +%s."
+msgstr "%d of %d in use%s. Every %d in a row +%s revenue, now +%s."
+
+msgid ", es wird eng"
+msgstr ", getting tight"
+
+msgid "3 Paletten"
+msgstr "3 pallets"
+
+msgid "Nimmt 3 Paletten auf einmal und ist schneller als der BT. Du hast %d."
+msgstr "Takes 3 pallets at once and is faster than the pallet jack. You have %d."
+
+msgid "%d da"
+msgstr "have %d"
+
+msgid "Du hast %d. Einer mehr spart dir Wege, dein Personal braucht keinen."
+msgstr "You have %d. One more saves you walking, your staff do not need any."
+
+msgid "Warenkunde: höchste Stufe erreicht."
+msgstr "Product knowledge: top level reached."
+
+msgid "Nach %s zahlt sie %d %% mehr."
+msgstr "After %s it pays %d%% more."
+
+msgid "Warenkunde +%d %%, nach %s +%d %%."
+msgstr "Product knowledge +%d%%, after %s +%d%%."
+
+msgid "%s weiteren Kiste"
+msgid_plural "%s weiteren Kisten"
+msgstr[0] "%s more crate"
+msgstr[1] "%s more crates"
+
+msgid "Zurück: B"
+msgstr "Undo: B"
+
+msgid "Rechtsklick: weg"
+msgstr "Right-click: undo"
+
+msgid "kommt"
+msgstr "coming"
+
+msgid "Für „%s“ fehlen noch %s."
+msgstr "“%s” needs %s more."
+
+msgid "Verdienst je Minute"
+msgstr "Earnings per minute"
+
+msgid "Belegte Regalplätze"
+msgstr "Rack slots in use"
+
+msgid "Belegter Wareneingang"
+msgstr "Goods in, space used"
+
+msgid "Serie %d · noch %d s"
+msgstr "Streak %d · %d s left"
+
+msgid "Willkommen zurück"
+msgstr "Welcome back"
+
+msgid "Dein Lager lief weiter"
+msgstr "Your warehouse kept running"
+
+msgid "Du warst %s weg."
+msgstr "You were away for %s."
+
+msgid "Dein Personal hat die ersten %d Stunden davon weitergearbeitet."
+msgstr "Your staff kept working for the first %d hours."
+
+msgid "Dein Personal hat in der Zeit weiter Aufträge verladen."
+msgstr "Your staff kept loading orders in the meantime."
+
+msgid "Ohne dich arbeitet das Lager mit halber Kraft."
+msgstr "Without you the warehouse runs at half speed."
+
+msgid "Schicht voll"
+msgstr "Shift complete"
+
+msgid "%s von %d Std."
+msgstr "%s of %d h"
+
+msgid "%d Std."
+msgstr "%d h"
+
+msgid "%d+ Tagen"
+msgstr "%d+ days"
+
+msgid "%d Tag %d Std."
+msgid_plural "%d Tage %d Std."
+msgstr[0] "%d day %d h"
+msgstr[1] "%d days %d h"
+
+msgid "%d Std. %d Min."
+msgstr "%d h %d min"
+
+msgid "%d Min."
+msgstr "%d min"
+
+msgid "%s €"
+msgstr "€%s"
+
+msgid "+%s €/s"
+msgstr "+€%s/s"
+
+msgid "%s Bio."
+msgstr "%sT"
+
+msgid "%s Mrd."
+msgstr "%sB"
+
+msgid "%s Mio."
+msgstr "%sM"
+
+msgid "+%d %%"
+msgstr "+%d%%"
+
+msgid "Ton aus"
+msgstr "Sound off"
+
+msgid "Ton an"
+msgstr "Sound on"
+
+msgid "Wegweiser an"
+msgstr "Guide on"
+
+msgid "Wegweiser aus"
+msgstr "Guide off"
+
+msgid "%s halten: rennen"
+msgstr "Hold %s to sprint"

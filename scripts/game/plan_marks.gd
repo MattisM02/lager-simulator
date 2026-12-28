@@ -323,17 +323,17 @@ func show_marks(amount: float, delta: float) -> void:
 		_signs[lane].visible = true
 		_signs[lane].modulate = WAITING if open else EARNED
 		# Welches Tor es ist, steht darunter auf dem Boden. Die Worte dazu kommen mit F1.
-		var lines := [["", "WA %d" % (lane + 1) + (": %d offen" % open if open else "")]] if full else []
+		var lines := [["", "WA %d" % (lane + 1) + (tr(": %d offen") % open if open else "")]] if full else []
 		if open:
 			if not full:
 				lines.append([&"vertraege", "%d×" % open])
 			lines.append(["", "+" + Ui.euro(worth)])
 		elif full:
-			lines.append(["", "%s/min" % Ui.euro(_game.report.per_minute(lane))])
+			lines.append(["", tr("%s/min") % Ui.euro(_game.report.per_minute(lane))])
 		if full and not truck.is_docked():
-			lines.append(["", "Lkw unterwegs"])
+			lines.append(["", tr("Lkw unterwegs")])
 		elif bonus:
-			lines.append(["", "Lkw voll: +" + Ui.euro(_game.full_truck_bonus(lane))] if full else [&"verladen", "+" + Ui.euro(_game.full_truck_bonus(lane))])
+			lines.append(["", tr("Lkw voll: +%s") % Ui.euro(_game.full_truck_bonus(lane))] if full else [&"verladen", "+" + Ui.euro(_game.full_truck_bonus(lane))])
 		if lines.is_empty():
 			lines.append([&"verladen", ""])
 		_write(_signs[lane], lines)
@@ -341,7 +341,7 @@ func show_marks(amount: float, delta: float) -> void:
 		_loads[lane].set_shader_parameter("drop", Crew.tag_size(_signs[lane]).y / 2 + LOAD_BAR / 2)
 	var waiting := get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size()
 	_bonus_sign.visible = waiting > 0
-	_write(_bonus_sign, [["", "%d× einlagern" % waiting] if full else [&"fach", "%d×" % waiting], ["", "+" + Ui.euro(waiting * _game.storing_pay())]])
+	_write(_bonus_sign, [["", tr("%d× einlagern") % waiting] if full else [&"fach", "%d×" % waiting], ["", "+" + Ui.euro(waiting * _game.storing_pay())]])
 	var wing := _game.progress.wing_income()
 	_hall_sign.visible = wing > 0.0
-	_hall_sign.text = "Halle 2\n%s/min" % Ui.euro(roundi(wing * 60.0))
+	_hall_sign.text = tr("Halle 2\n%s/min") % Ui.euro(roundi(wing * 60.0))

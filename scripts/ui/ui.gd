@@ -85,7 +85,7 @@ const CAPS := 0.7
 
 ## Schreibt text in into, senkrecht nach den Versalien gemittelt. Für alles, was sich ändert: Nichts hüpft.
 static func write(on: CanvasItem, text: String, into: Rect2, side: HorizontalAlignment, size: int, color: Color, face := font()) -> void:
-	on.draw_string(face, Vector2(into.position.x, _line(on, into.get_center().y + size * CAPS / 2, face, size)), text, side, into.size.x, size, color)
+	on.draw_string(face, Vector2(into.position.x, _line(on, into.get_center().y + size * CAPS / 2, face, size)), on.atr(text), side, into.size.x, size, color)
 
 
 ## Ab hier kommen in Unicode Pfeile, Rechen- und Bildzeichen.
@@ -97,6 +97,7 @@ const ARROWS := 0x2190
 static func write_sign(on: CanvasItem, text: String, into: Rect2, size: int, color: Color) -> void:
 	if text == "":
 		return
+	text = on.atr(text)
 	var seen := ink(text)
 	var middle := seen.get_center() * size
 	var line := _line(on, into.get_center().y + size * CAPS / 2, sign_font(), size)
@@ -143,7 +144,7 @@ static func ink(text: String) -> Rect2:
 
 
 static func width(text: String, size: int, face := font()) -> float:
-	return face.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	return face.get_string_size(Words.of(text), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 
 
 static func theme() -> Theme:
@@ -208,7 +209,8 @@ static func label(parent: Node, size := BODY, color := TEXT, weight := 400) -> L
 static func caption(parent: Node, text: String, color := MUTED) -> Label:
 	var result := label(parent, TINY, color)
 	result.add_theme_font_override("font", caption_font())
-	result.text = text.to_upper()
+	result.uppercase = true
+	result.text = text
 	return result
 
 
@@ -225,8 +227,8 @@ static func span(seconds: float) -> String:
 	if seconds < 3600.0:
 		return "%d min" % roundi(seconds / 60.0)
 	if seconds < 86400.0:
-		return "%d Std." % roundi(seconds / 3600.0)
-	return "%d+ Tagen" % mini(int(seconds / 86400.0), 99)
+		return Words.of("%d Std.") % roundi(seconds / 3600.0)
+	return Words.of("%d+ Tagen") % mini(int(seconds / 86400.0), 99)
 
 
 static func row(parent: Node, gap := GAP) -> HBoxContainer:
@@ -294,14 +296,14 @@ static func place(control: Control, preset: Control.LayoutPreset, rect: Rect2) -
 static func number(value: int) -> String:
 	var text := str(absi(value))
 	for at in range(text.length() - 3, 0, -3):
-		text = text.insert(at, ".")
+		text = text.insert(at, "," if Words.is_english() else ".")
 	return ("−" if value < 0 else "") + text
 
 
 ## Ab einer Million auf drei Stellen gekürzt und abgerundet: 1,25 Mio., 12,5 Mio., 125 Mio.
 static func short(value: int) -> String:
 	var size := absi(value)
-	for unit: Array in [[1000000000000, "Bio."], [1000000000, "Mrd."], [1000000, "Mio."]]:
+	for unit: Array in [[1000000000000, "%s Bio."], [1000000000, "%s Mrd."], [1000000, "%s Mio."]]:
 		if size < unit[0]:
 			continue
 		var whole: int = size / unit[0]
@@ -309,30 +311,30 @@ static func short(value: int) -> String:
 		var text := number(whole)
 		if digits > 0:
 			var scale := 100 if digits == 2 else 10
-			text += ",%0*d" % [digits, size * scale / unit[0] % scale]
-		return "%s%s %s" % ["−" if value < 0 else "", text, unit[1]]
+			text += ("." if Words.is_english() else ",") + "%0*d" % [digits, size * scale / unit[0] % scale]
+		return ("−" if value < 0 else "") + Words.of(unit[1]) % text
 	return number(value)
 
 
 static func euro(value: int) -> String:
-	return short(value) + " €"
+	return ("−" if value < 0 else "") + Words.of("%s €") % short(absi(value))
 
 
 ## Einkommen je Sekunde.
 static func rate(value: float) -> String:
-	return "+%s €/s" % (("%.1f" % value).replace(".", ",") if value < 100.0 else short(roundi(value)))
+	return Words.of("+%s €/s") % (Words.decimal(value) if value < 100.0 else short(roundi(value)))
 
 
 ## "×2" oder "×1,5"
 static func times(factor: float) -> String:
-	return "×" + ("%.1f" % factor).trim_suffix(".0").replace(".", ",")
+	return "×" + Words.decimal(factor).trim_suffix(",0").trim_suffix(".0")
 
 
 static func duration(seconds: float) -> String:
 	var minutes := int(seconds / 60.0)
 	if minutes >= 24 * 60:
 		var days := minutes / (24 * 60)
-		return "%d %s %d Std." % [days, "Tag" if days == 1 else "Tage", minutes / 60 % 24]
+		return Words.many("%d Tag %d Std.", "%d Tage %d Std.", days) % [days, minutes / 60 % 24]
 	if minutes >= 60:
-		return "%d Std. %d Min." % [minutes / 60, minutes % 60]
-	return "%d Min." % minutes
+		return Words.of("%d Std. %d Min.") % [minutes / 60, minutes % 60]
+	return Words.of("%d Min.") % minutes

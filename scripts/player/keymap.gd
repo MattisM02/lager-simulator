@@ -93,7 +93,7 @@ static func actions(device := BOARD) -> Array[StringName]:
 
 
 static func title(action: StringName) -> String:
-	return ACTIONS[action][1] if ACTIONS.has(action) else String(action).capitalize()
+	return Words.of(ACTIONS[action][1]) if ACTIONS.has(action) else String(action).capitalize()
 
 
 static func group(action: StringName) -> StringName:
@@ -138,14 +138,14 @@ static func is_changed(device: int) -> bool:
 static func refusal(device: int, action: StringName, key: int) -> String:
 	if device == PAD:
 		if FIXED_BUTTONS.has(key - 1) or key - 1 == JOY_BUTTON_GUIDE:
-			return "%s ist fest" % key_name(device, key)
+			return Words.of("%s ist fest") % key_name(device, key)
 		if places(action, device) & PLAN and key - 1 in PLAN_BUTTONS:
-			return "%s wird in der Planung gebraucht" % key_name(device, key)
+			return Words.of("%s wird in der Planung gebraucht") % key_name(device, key)
 		return ""
 	if FIXED_KEYS.has(key) or key == KEY_META:
-		return "%s ist fest" % key_name(device, key)
+		return Words.of("%s ist fest") % key_name(device, key)
 	if places(action, device) & PLAN and (-key in PLAN_MOUSE or key >= KEY_0 and key <= KEY_9):
-		return "%s wird in der Planung gebraucht" % key_name(device, key)
+		return Words.of("%s wird in der Planung gebraucht") % key_name(device, key)
 	return ""
 
 
@@ -160,7 +160,7 @@ static func assign(device: int, action: StringName, key: int) -> Dictionary:
 		return {"done": true, "moved": [], "why": ""}
 	var others := clashes(device, action, key)
 	if not others.is_empty() and old == NONE:
-		return {"done": false, "moved": [], "why": "%s gehört zu „%s“" % [key_name(device, key), title(others[0])]}
+		return {"done": false, "moved": [], "why": Words.of("%s gehört zu „%s“") % [key_name(device, key), title(others[0])]}
 	var next := {action: key}
 	for other in others:
 		next[other] = old
@@ -172,7 +172,7 @@ static func assign(device: int, action: StringName, key: int) -> Dictionary:
 		for each in on_key(device, key):
 			next[each] = old
 		if not _fits(device, next):
-			return {"done": false, "moved": [], "why": "%s gehört zu „%s“" % [key_name(device, key), title(others[0]) if others else title(action)]}
+			return {"done": false, "moved": [], "why": Words.of("%s gehört zu „%s“") % [key_name(device, key), title(others[0]) if others else title(action)]}
 	for each: StringName in next:
 		_put(device, each, next[each])
 	apply()
@@ -269,13 +269,13 @@ static func key_name(device: int, key: int) -> String:
 	if key == NONE:
 		return "–"
 	if device == PAD:
-		return BUTTON_NAMES.get(key - 1, "Knopf %d" % key)
+		return Words.of(BUTTON_NAMES[key - 1]) if BUTTON_NAMES.has(key - 1) else Words.of("Knopf %d") % key
 	if key < 0:
-		return MOUSE_NAMES.get(-key, "Maus %d" % -key)
+		return Words.of(MOUSE_NAMES[-key]) if MOUSE_NAMES.has(-key) else Words.of("Maus %d") % -key
 	if NAMES.has(key):
-		return NAMES[key]
+		return Words.of(NAMES[key])
 	if key >= KEY_KP_0 and key <= KEY_KP_9:
-		return "Num %d" % (key - KEY_KP_0)
+		return Words.of("Num %d") % (key - KEY_KP_0)
 	var label := key
 	if layout.is_valid():
 		label = layout.call(key)

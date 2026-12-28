@@ -196,7 +196,7 @@ func cheer() -> void:
 
 ## Name, ab Stufe 2 mit Stufe.
 func title() -> String:
-	return "%s · Stufe %d" % [nickname, level] if level > 1 else nickname
+	return tr("%s · Stufe %d") % [nickname, level] if level > 1 else nickname
 
 
 func pace() -> float:
@@ -297,11 +297,11 @@ func show_tag(amount: float) -> void:
 	if tag.visible:
 		tag.transparency = 1.0 - amount
 		# Wie weit die Arbeit ist, zeigt der Balken der Karte.
-		tag.text = nickname if order else "%s: Pause" % nickname
+		tag.text = nickname if order else tr("%s: Pause") % nickname
 		if boost > 0.0:
 			tag.text += "  ×2"
 		elif pointed and can_be_cheered():
-			tag.text = "%s anspornen" % title()
+			tag.text = tr("%s anspornen") % title()
 	_show_badge(amount)
 	_spur.visible = boost > 0.0 and amount < 0.5
 	_spur.text = "×2  %d s" % ceili(boost)

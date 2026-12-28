@@ -16,6 +16,16 @@ const VIEWS := [
 
 @onready var _game: Game = get_parent()
 var _loading: Label
+var _place: Label
+
+
+func _place_text() -> String:
+	return tr("Standort %d · %s") % [Site.current + 1, Site.title()]
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and _place:
+		_place.text = _place_text()
 
 
 func _ready() -> void:
@@ -39,7 +49,7 @@ func _ready() -> void:
 	# Im Himmel über der Halle, nicht auf den Lkw.
 	rows.anchor_bottom = 0.32
 	back.add_child(rows)
-	for line in [["NORDHUB", 64, Color.WHITE], ["Standort %d · %s" % [Site.current + 1, Site.title()], 18, Color(0.98, 0.7, 0.1)]]:
+	for line in [["NORDHUB", 64, Color.WHITE], [_place_text(), 18, Color(0.98, 0.7, 0.1)]]:
 		var label := Label.new()
 		label.text = line[0]
 		label.add_theme_font_override("font", Ui.font(Ui.BOLD))
@@ -47,6 +57,7 @@ func _ready() -> void:
 		label.add_theme_color_override("font_color", line[2])
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		rows.add_child(label)
+		_place = label
 	# Der erste Start dauert am längsten; ohne ein Wort sähe das Bild eingefroren aus.
 	_loading = Ui.label(back, Ui.BODY, Ui.TEXT)
 	_loading.text = "Lädt …"

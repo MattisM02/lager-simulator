@@ -245,7 +245,7 @@ func refresh() -> void:
 		_milestones.refresh(progress)
 	if _bonuses.visible or warm:
 		_bonuses.refresh(progress)
-	var now := [_game.money, progress.level, progress.owned.hash(), progress.site, progress.stars, progress.stars_ahead()]
+	var now := [Words.is_english(), _game.money, progress.level, progress.owned.hash(), progress.site, progress.stars, progress.stars_ahead()]
 	if now == _shown:
 		return
 	_shown = now
