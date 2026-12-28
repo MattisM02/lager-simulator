@@ -130,6 +130,14 @@ anti_aliasing/quality/use_debanding=true
 
 [shader_globals]
 
+wear_level={
+"type": "float",
+"value": 0.6
+}
+dirt_level={
+"type": "float",
+"value": 0.55
+}
 haze={
 "type": "color",
 "value": Color(0.214, 0.196, 0.119, 1)

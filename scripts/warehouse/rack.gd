@@ -60,11 +60,15 @@ static func model() -> ArrayMesh:
 		_mesh_site = Site.current
 		_steps.clear()
 		var geo := Geo.new()
-		_add_frames(geo)
-		for level in LEVELS.slice(1):
-			_add_level(geo, level)
+		add_all(geo)
 		_mesh = geo.mesh_with_lods()
 	return _mesh
+
+
+static func add_all(geo: Geo) -> void:
+	_add_frames(geo)
+	for level in LEVELS.slice(1):
+		_add_level(geo, level)
 
 
 ## Dasselbe Regal in Teilen, in der Reihenfolge des Aufbaus: Ständer, dann je Ebene die Holme.
@@ -279,7 +283,7 @@ func _ready() -> void:
 	collision_mask = 0
 	slots.resize(LEVELS.size() * PER_LEVEL)
 	var visual := MeshInstance3D.new()
-	visual.mesh = model()
+	RackWear.dress(self, visual)
 	visual.layers = Layers.INDOOR
 	add_child(visual)
 	for x: float in [-LENGTH / 2, LENGTH / 2]:

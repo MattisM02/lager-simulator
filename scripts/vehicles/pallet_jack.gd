@@ -5,6 +5,17 @@ extends Vehicle
 
 var fork_color := Color(0.36, 0.37, 0.39)
 var number := "71"
+## Blank gescheuertes Grau der Schürze.
+const SCRAPED := Color(0.72, 0.73, 0.74)
+## Bis zu dieser Höhe stößt die Haube an.
+const HOOD_REACH := 1.0
+## Dellen an den Ecken der Schürze, an der Haube und unten an der Rückwand.
+const DENTS := [
+	[Vector3(-0.38, 0.2, -1.08), 0.24, Vector3(0.06, 0.0, 0.06)],
+	[Vector3(0.4, 0.22, -0.78), 0.2, Vector3(-0.05, 0.0, 0.0)],
+	[Vector3(0.3, 0.62, -1.06), 0.16, Vector3(-0.015, 0.0, 0.045)],
+	[Vector3(-0.3, 0.16, 0.19), 0.17, Vector3(0.0, 0.0, -0.035)],
+]
 var _wheel: Node3D
 var _list := PickList.new()
 var _display := VehicleScreen.create(Vector2(0.105, 0.14))
@@ -37,12 +48,14 @@ func _build() -> void:
 	_add_tail(Vector3(0, 0.75, 0.22))
 	hum_pitch = 1.25
 
-	var yellow := Geo.paint(Color(1.0, 0.64, 0.02))
-	var dark := Geo.material(Color(0.13, 0.15, 0.18), 0.6)
-	var grey := Geo.paint(Color(0.36, 0.37, 0.39))
-	var steel := Geo.textured("paint", Color(0.7, 0.71, 0.73), 1.5, 0.7, 0.85)
+	var salt := number.to_float()
+	var yellow := Wear.lacquer(Color(1.0, 0.64, 0.02), 0.0, {"reach": HOOD_REACH, "salt": salt})
+	var dark := Wear.plastic(Color(0.13, 0.15, 0.18), 0.6, {"reach": 0.5, "salt": salt})
+	# Die Schürze bekommt jeden Rempler ab.
+	var grey := Wear.lacquer(Color(0.36, 0.37, 0.39), 0.0, {"reach": 0.7, "tender": 1.25, "soil": 0.8, "rubber": 0.45, "bare": SCRAPED, "salt": salt})
+	var steel := Wear.lacquer(Color(0.7, 0.71, 0.73), 0.85, {"reach": 0.4, "coat": 0.0})
 	var red := Geo.material(Color(0.75, 0.05, 0.04), 0.45)
-	var rubber := Geo.material(Color(0.04, 0.04, 0.045), 0.9)
+	var rubber := Wear.plastic(Color(0.04, 0.04, 0.045), 0.9, {"reach": 0.4, "soil": 2.0})
 	var hull := Geo.new()
 	hull.hull(yellow, [Vector2(-1.06, 0.35), Vector2(-1.09, 0.4), Vector2(-1.065, 0.7), Vector2(-0.97, 0.81), Vector2(-0.52, 0.81),
 			Vector2(-0.48, 0.76), Vector2(-0.48, 0.35)], 0.76, Vector3.ZERO, 0.06, 0.09)
@@ -92,6 +105,8 @@ func _build() -> void:
 	# Lenksäule lehnt sich zum Fahrer.
 	hull.hull(dark, [Vector2(-0.96, 0.8), Vector2(-0.9, 0.9), Vector2(-0.7, 1.15), Vector2(-0.61, 1.13), Vector2(-0.68, 0.8)], 0.17, Vector3.ZERO, 0.03, 0.03)
 	hull.cylinder(rubber, 0.13, 0.1, Vector3(0, 0.13, -0.8), Vector3(0, 0, 90))
+	_stickers(hull)
+	Wear.dent(hull, DENTS)
 	hull.instance(body)
 
 	_wheel = Node3D.new()
@@ -108,7 +123,7 @@ func _build() -> void:
 	hands = [_grip(_wheel, Vector3(-0.16, 0.02, 0)), _grip(_wheel, Vector3(0.16, 0.02, 0))]
 
 	var forks := Geo.new()
-	var paint := Geo.paint(fork_color)
+	var paint := Wear.lacquer(fork_color, 0.0, {"reach": 0.3, "tender": 1.2, "salt": salt, "rubbed": Vector2(0.75 + reach, 1.45 + reach)})
 	for side: float in [-0.19, 0.19]:
 		forks.box(paint, Vector3(0.16, 0.05, 1.2 + reach), Vector3(side, 0.07, 0.8 + reach / 2), Vector3.ZERO, 0.015)
 		# Spitze läuft flach aus und ist blank gescheuert.
@@ -118,6 +133,13 @@ func _build() -> void:
 	forks.box(paint, Vector3(0.6, 0.2, 0.06), Vector3(0, 0.15, 0.2), Vector3.ZERO, 0.015)
 	forks.instance(fork)
 	Geo.collider(self, Vector3(0.78, 1.0, 1.24), Vector3(0, 0.56, -0.44))
+
+
+## Halb abgerissene Aufkleber auf Haube und Schürze.
+func _stickers(hull: Geo) -> void:
+	Wear.sticker(hull, Geo.paper(true), Vector2(0.13, 0.08), Vector3(-0.382, 0.7, -0.86), Vector3(0, -90, 0), 0.4)
+	Wear.sticker(hull, Geo.paper(false), Vector2(0.09, 0.12), Vector3(0.27, 0.72, 0.1975), Vector3.ZERO, 0.25)
+	Wear.sticker(hull, Geo.material(Color(0.95, 0.75, 0.05), 0.6), Vector2(0.08, 0.08), Vector3(-0.29, 0.62, 0.1975), Vector3(0, 0, 12), 0.5)
 
 
 func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> void:
