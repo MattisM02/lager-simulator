@@ -147,7 +147,7 @@ def rms(x):
 
 
 # Gleichmäßige Töne haben kaum Spitzen und lägen sonst zu nah am Rauschen. In den Tabellen im Spiel abgezogen.
-HIGHER = {"gull": 5, "ui_rush": 5, "jack_answer": 5}
+HIGHER = {"gull": 5, "ui_rush": 5, "jack_answer": 5, "jack_stop": 5}
 
 
 # Was ständig und dicht zu hören ist, bleibt WAV und kostet beim Abspielen nichts. Alles andere wird OGG, das ist ein Fünftel so groß.
