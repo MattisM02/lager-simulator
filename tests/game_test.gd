@@ -3245,6 +3245,29 @@ func test_whole_grass_grows_only_on_the_lawn() -> void:
 	check(not tufts.visible, "Halme werden auch in der Planung gezeichnet")
 
 
+func test_whole_trees_stand_on_roots() -> void:
+	await _frames(1)
+	for variant in 3:
+		var mesh := Grounds._tree(variant)
+		var foot := 0.0
+		var chest := 0.0
+		for surface in mesh.get_surface_count():
+			if mesh.surface_get_material(surface) != Grounds._bark_material():
+				continue
+			var arrays := mesh.surface_get_arrays(surface)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			for i in points.size():
+				var away := Vector2(points[i].x, points[i].z)
+				if points[i].y < 0.0:
+					foot = maxf(foot, away.length())
+				elif absf(points[i].y - 0.8) < 0.01:
+					chest = maxf(chest, away.length())
+					check(away.dot(Vector2(normals[i].x, normals[i].z)) > 0.0, "Die Rinde von Baum %d zeigt nach innen" % variant)
+		check(chest > 0.1 and chest < 0.36, "Baum %d ist auf Brusthöhe %.2f m dick" % [variant, chest])
+		check(foot > chest * 1.6, "Baum %d steckt wie ein Rohr im Boden: %.2f zu %.2f" % [variant, foot, chest])
+
+
 func test_whole_fruit_shows_its_outside() -> void:
 	for good: StringName in [&"aepfel", &"nektarinen", &"zitronen"]:
 		var arrays := Goods._fruit(good)

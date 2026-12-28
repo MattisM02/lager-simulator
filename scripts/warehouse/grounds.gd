@@ -641,17 +641,17 @@ func _build_trees() -> void:
 static func _tree(variant: int) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 100 + variant
-	var bark := Geo.textured("wood", Color(0.3, 0.25, 0.2), 0.8)
+	var bark := _bark_material()
 	var height: float = [6.5, 8.0, 5.4][variant]
 	var width: float = [2.3, 2.0, 2.5][variant]
 	var middle := Vector3(0, height * 0.62, 0)
 	var geo := Geo.new()
-	geo.cylinder(bark, 0.21, height * 0.4, Vector3(0.02, height * 0.2, 0), Vector3.ZERO, 0.11, 7)
 	geo.rod(bark, 0.1, Vector3(0.05, height * 0.38, 0), Vector3(0, height * 0.75, 0.05), 5)
 	for i in 5:
 		var way := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 5 + rng.randf())
 		geo.rod(bark, 0.05, Vector3(0, height * (0.34 + i * 0.05), 0), middle + way * width * 0.7 + Vector3(0, rng.randf_range(-0.6, 0.8), 0), 4)
 	var result := geo.mesh()
+	_trunk(result, bark, height * 0.4, rng)
 
 	# Krone aus Büscheln verschiedener Größe, jedes aus Laubkärtchen in wechselnder Neigung
 	var tool := SurfaceTool.new()
@@ -687,6 +687,47 @@ static func _tree(variant: int) -> ArrayMesh:
 	return result
 
 
+## Stamm, der sich unten zu Wurzeln weitet, statt wie ein Rohr im Boden zu stecken.
+static func _trunk(into: ArrayMesh, bark: Material, height: float, rng: RandomNumberGenerator) -> void:
+	const AROUND := 14
+	const RINGS := [-0.02, 0.05, 0.16, 0.38, 0.8, 1.7]
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var roots := rng.randi_range(4, 5)
+	var turn := rng.randf() * TAU
+	var lean := Vector2.from_angle(rng.randf() * TAU) * 0.05
+	var levels := RINGS + [height]
+	for ring in levels.size():
+		var y: float = levels[ring]
+		var flare := exp(-maxf(y, 0.0) * 5.5)
+		var bend := sin(clampf(y / height, 0.0, 1.0) * PI) * lean
+		for i in AROUND + 1:
+			var angle := TAU * i / AROUND
+			var lobe := pow(maxf(cos(angle * roots + turn), 0.0), 1.5)
+			var radius := lerpf(0.19, 0.105, clampf(y / height, 0.0, 1.0)) * (1.0 + 0.05 * sin(angle * 3.0 + y)) + flare * (0.05 + 0.24 * lobe)
+			tool.set_uv(Vector2(3.0 * i / AROUND, y * 1.6))
+			tool.set_smooth_group(0)
+			tool.add_vertex(Vector3(cos(angle) * radius + bend.x, y, sin(angle) * radius + bend.y))
+	for ring in levels.size() - 1:
+		for i in AROUND:
+			var at := ring * (AROUND + 1) + i
+			for index: int in [at, at + 1, at + AROUND + 1, at + 1, at + AROUND + 2, at + AROUND + 1]:
+				tool.add_index(index)
+	tool.generate_normals()
+	tool.commit(into)
+	into.surface_set_material(into.get_surface_count() - 1, bark)
+
+
+static func _bark_material() -> ShaderMaterial:
+	if not _bark:
+		_bark = ShaderMaterial.new()
+		_bark.shader = load("res://assets/shaders/bark.gdshader")
+		_bark.set_shader_parameter("cracks", load("res://assets/textures/soil_diff.jpg"))
+		_bark.set_shader_parameter("bumps", load("res://assets/textures/soil_nor.jpg"))
+	return _bark
+
+
+static var _bark: ShaderMaterial
 static var _leaves: ShaderMaterial
 
 

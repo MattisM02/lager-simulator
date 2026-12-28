@@ -27,6 +27,13 @@ func _init() -> void:
 		packed.append(Vector4(area.position.x, area.position.y, area.end.x, area.end.y))
 	packed.resize(32)
 	look.set_shader_parameter("bare", packed)
+	var crops := PackedVector4Array()
+	var colors := PackedColorArray()
+	for entry: Array in Grounds.FIELDS.filter(func(entry: Array) -> bool: return entry.size() == 2):
+		crops.append(Vector4(entry[0].position.x, entry[0].position.y, entry[0].end.x, entry[0].end.y))
+		colors.append(entry[1])
+	look.set_shader_parameter("crops", crops)
+	look.set_shader_parameter("crop_colors", colors)
 	multimesh = MultiMesh.new()
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.mesh = _tuft(rng)
@@ -64,7 +71,9 @@ static func bare_ground() -> Array[Rect2]:
 	for road: float in [Grounds.PUBLIC_ROAD, Grounds.NORTH_ROAD]:
 		result.append(Rect2(-350, road - 4.2, 700, 8.4))
 	for field: Array in Grounds.FIELDS:
-		result.append(field[0])
+		# Nur der gepflügte Acker ist kahl, auf den anderen steht etwas.
+		if field.size() > 2:
+			result.append(field[0].grow(-0.5))
 	for entry: Array in Grounds.NEIGHBOURS:
 		var size: Vector3 = entry[1]
 		var reach := (Vector2(size.z, size.x) if absf(entry[2]) == 90.0 else Vector2(size.x, size.z)) / 2 + Vector2(9, 9)
