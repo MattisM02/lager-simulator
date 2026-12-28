@@ -14,7 +14,9 @@ const SILENT := "(&|\\^|\\$|%|@\\w+\\(|\\b(instance|collider|get_node\\w*|has_no
 const STAYS: Array[String] = ["Sauber fahren zahlt %s", "%d m ohne Anstoßen", "NORDHUB", "WA 3 EXPRESS", "Lager Simulator", "Pick’n Pack", "Lager ", "Version %s",
 	"Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami", "Deutsch", "English", "WASD", "€/s", "Bold", "Medium", "TooltipPanel", "TooltipLabel",
 	# Suchwörter in Shadern, Aufgaben im Hintergrund
-	"ALPHA", "VERTEX +=", "VERTEX.", "Baustelle", "Spielstand"]
+	"ALPHA", "VERTEX +=", "VERTEX.", "Baustelle", "Spielstand",
+	# Knochen im Gesicht
+	"EyeBlinkTop", "EyeBlinkBottom", "Eye", "MouthCorner", "Cheek", "InnerEyebrow", "OuterEyebrow"]
 ## Gemalte Schilder, Gebäude und Lkw stehen in Großbuchstaben unter warehouse/.
 const PAINTED := "res://scripts/warehouse"
 ## Der Aufdruck der Packungen bleibt deutsch wie die Schilder, die Namen darauf sind erfunden.

@@ -9,6 +9,7 @@ const GROUPS := {
 	&"leise": {"near": 3.0, "drop": 5.0, "walls": true, "bus": &"Welt"},
 	&"arbeit": {"near": 4.0, "drop": 3.5, "walls": true, "bus": &"Welt"},
 	&"laut": {"near": 6.0, "drop": 2.0, "walls": true, "bus": &"Welt"},
+	&"weithin": {"near": 6.0, "drop": 0.8, "walls": true, "bus": &"Welt"},
 	&"fahren": {"near": 4.5, "drop": 5.0, "walls": true, "bus": &"Betrieb"},
 	&"umgebung": {"near": 10.0, "drop": 3.0, "walls": false, "bus": &"Umgebung"},
 	&"ferne": {"near": 40.0, "drop": 2.0, "walls": false, "bus": &"Umgebung"},
@@ -17,7 +18,8 @@ const GROUPS := {
 const MEMBERS := {
 	&"leise": [&"step", &"step_out", &"step_wet", &"step_spill", &"drip", &"clothes", &"keys", &"coffee", &"film", &"office", &"fan", &"belt",
 			&"agree", &"meeting", &"typing", &"chair", &"jack_stop"],
-	&"laut": [&"pallet_down", &"pallet_rack", &"impact", &"collapse", &"honk", &"hiss", &"shutter", &"bottle_break", &"bottles_break", &"bin_glass", &"beep", &"lights_on", &"shift_bell"],
+	&"weithin": [&"collapse"],
+	&"laut": [&"pallet_down", &"pallet_rack", &"impact", &"honk", &"hiss", &"shutter", &"bottle_break", &"bottles_break", &"bin_glass", &"beep", &"lights_on", &"shift_bell"],
 	&"fahren": [&"motor", &"roll", &"roll_out", &"roll_wet", &"fork", &"sink", &"freewheel", &"whirr", &"rattle", &"rattle_hit", &"joint", &"diesel",
 			&"wheel_spill", &"scrub_motor", &"scrub_brush", &"scrub_vac", &"scrub_vac_wet", &"jack_drive"],
 	&"umgebung": [&"far", &"far_beep", &"bird", &"gull", &"canteen", &"hall", &"rain", &"rain_roof", &"wind", &"crickets", &"bustle",
