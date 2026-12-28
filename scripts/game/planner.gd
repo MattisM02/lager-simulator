@@ -386,7 +386,7 @@ func _show_move(delta: float) -> void:
 func move_rack(rack: Rack, at: Vector3, yaw: float) -> bool:
 	var trouble := problem(&"regal", at, yaw, rack)
 	if trouble != "":
-		_game.message.emit(trouble + ".")
+		_game.message.emit(tr(trouble) + ".")
 		return false
 	var from := rack.global_transform
 	_put_rack(rack, Transform3D(Basis(Vector3.UP, yaw), at))
@@ -589,7 +589,7 @@ func problem(item: StringName, at: Vector3, yaw: float, moved: Rack = null) -> S
 func place(item: StringName, at: Vector3, yaw: float, quiet := false) -> bool:
 	var trouble := problem(item, at, yaw)
 	if trouble != "":
-		_game.message.emit(trouble + ".")
+		_game.message.emit(tr(trouble) + ".")
 		return false
 	if not _game.pay(ITEMS[item].price):
 		return false

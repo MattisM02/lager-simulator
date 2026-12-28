@@ -2,7 +2,7 @@ extends SceneTree
 ## Spielt den ersten Auftrag eines neuen Lagers ganz durch und richtet sich dabei nur nach den Anzeigen: Es läuft und fährt dorthin,
 ## wohin der Wegweiser zeigt, und drückt die Taste, die im Bild steht. Kommt es nicht an, stimmt ein Hinweis nicht.
 ## Alles geht über Eingabeereignisse, nur der Mausblick der Tastatur ruft Player.look auf, damit die Maus frei bleibt.
-##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad]
+##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad] [en]
 ## Mit --headless ohne Bilder, nur das Protokoll. Endet mit 0, wenn der Auftrag verladen ist.
 
 const TRIES := [[&"forward", &""], [&"forward", &"left"], [&"forward", &"right"], [&"back", &""], [&"back", &"left"], [&"back", &"right"]]
@@ -43,6 +43,8 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	_folder = args[0]
 	_pad = "pad" in args
+	if "en" in args:
+		Settings.change(&"sprache", 1)
 	DirAccess.make_dir_recursive_absolute(_folder)
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_player = _game.get_node("Player")
@@ -150,7 +152,12 @@ func _walk(step: Dictionary) -> void:
 ## Gilt der Hinweis unten dem Ding, zu dem der Wegweiser schickt? Wer daneben steht, sieht den der Nachbarpalette.
 func _means(step: Dictionary) -> bool:
 	var text := _hud._prompt_text.text
-	return Goods.title(step.good) + (" abstellen" if step.sign == &"abstellen" else " nehmen") in text if step.good != &"" else "abstellen" in text if step.sign == &"abstellen" else "fahren" in text
+	var wanted := "E  %s abstellen   ·   %s%s" if step.sign == &"abstellen" else "E  %s nehmen   ·   %s%s" if step.good != &"" else "E  %s fahren"
+	# Derselbe Satz, den das Spiel schreibt, in der eingestellten Sprache; ohne Taste und ohne das, was dahinter steht.
+	var words := tr(wanted).trim_prefix("E  ").get_slice("   ·   ", 0)
+	if step.good != &"":
+		return words % Goods.title(step.good) in text
+	return Array(words.split("%s", false)).all(func(part: String) -> bool: return part in text)
 
 
 func _drive(step: Dictionary) -> void:
