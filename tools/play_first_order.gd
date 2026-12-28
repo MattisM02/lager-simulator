@@ -6,12 +6,20 @@ extends SceneTree
 ## „ohne“ schaltet die Bedienhilfen ab, „fest“ nimmt immer denselben Auftrag, damit sich Zeiten vergleichen lassen.
 ## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge,
 ## besonders lässt alle Besonderheiten aus variety.gd vorkommen und nennt, was davon gelang,
+## typ=ruhig|normal|geuebt schaut vor jedem Schritt und fährt wie dieser Spielertyp (siehe TYPES), tag=zwilling
+## beginnt mit diesem Tag aus variety.gd. Zu Doppelfuhre und Abholfenster nennt er die Zeiten, auch wenn sie misslingen.
+## vorgepackt stellt die zweite Palette einer Doppelfuhre fertig neben das Tor.
 ## sanft fährt langsamer und lässt ausrollen, wie mit zerbrechlicher Ladung.
 ## Mit --headless ohne Bilder, nur das Protokoll. Endet mit 0, wenn der Auftrag verladen ist.
 
 const TRIES := [[&"forward", &""], [&"forward", &"left"], [&"forward", &"right"], [&"back", &""], [&"back", &"left"], [&"back", &"right"]]
 ## So viele Bilder je Auftrag höchstens.
 const LIMIT := 60 * 60 * 6
+## Angenommen: Sekunden zum Umschauen vor jedem neuen Schritt und Höchsttempo in m/s. So kommen die Zeiten je
+## Auftrag in die Nähe von CurveModel.PLAYERS.
+const TYPES := {"ruhig": [4.0, 1.8], "normal": [1.8, 2.4], "geuebt": [0.3, 3.0]}
+## So lange wartet er am Tor auf den Abholer.
+const PATIENCE := 30.0
 const PAD_KEYS := {"X": JOY_BUTTON_X, "RB": JOY_BUTTON_RIGHT_SHOULDER, "LB": JOY_BUTTON_LEFT_SHOULDER, "A": JOY_BUTTON_A}
 const WAYS := {&"forward": KEY_W, &"back": KEY_S, &"left": KEY_A, &"right": KEY_D, &"brake": KEY_SPACE}
 
@@ -22,6 +30,14 @@ var _hud: Hud
 var _folder := ""
 var _pad := false
 var _gentle := false
+var _type: Array = [0.0, 3.0]
+var _think := 0
+var _asked := ""
+var _ready_made := false
+## Nummer -> {twin, opens}: was zu Doppelfuhre und Abholfenster versprochen war, samt Zeitpunkt in Sekunden.
+var _promised := {}
+var _loaded := {}
+var _parked: Pallet
 var _held := {}
 var _axes := {}
 var _frame := 0
@@ -54,9 +70,12 @@ func _run() -> void:
 			wanted = int(arg.get_slice("=", 1))
 		elif arg.begins_with("saat="):
 			_seed = int(arg.get_slice("=", 1))
+		elif arg.begins_with("typ="):
+			_type = TYPES[arg.get_slice("=", 1)]
 	_folder = args[0]
 	_pad = "pad" in args
 	_gentle = "sanft" in args
+	_ready_made = "vorgepackt" in args
 	if "ohne" in args:
 		Settings.change(&"zielhilfe", 0)
 		Settings.change(&"einfahren", 0)
@@ -75,6 +94,9 @@ func _run() -> void:
 		# Wie nach vielen Aufträgen: Alle Besonderheiten kommen vor. Der Startwert hält den Lauf wiederholbar.
 		_game.progress.stats[&"own"] = 100
 		_game.progress.variety.start(_seed)
+		for arg in args:
+			if arg.begins_with("tag="):
+				_game.progress.variety.begin_day(90, StringName(arg.get_slice("=", 1)))
 		_game.quirk_watch.settled.connect(func(order: Order, pallet: Pallet, met: Array[StringName]) -> void:
 			print("BESONDERS #%d %s, gelungen %s, Ladung gedrückt mit %.2f m/s², angestoßen: %s" % [order.number,
 					order.quirks.map(func(quirk: Quirk) -> String: return "%s %d" % [quirk.id, quirk.grade + 1]), met, pallet.strain, pallet.jolted]))
@@ -93,6 +115,7 @@ func _run() -> void:
 	for number in range(1, wanted + 1):
 		while _frame < begun + LIMIT and _game.progress.stat(&"shipped") < number:
 			_frame += 1
+			_watch_times()
 			_play()
 			await _note()
 			await physics_frame
@@ -131,6 +154,41 @@ func _note(always := false) -> void:
 	root.get_texture().get_image().save_png(_folder.path_join("%02d.png" % _shots))
 
 
+## Schreibt mit, wie viel Zeit zwischen zwei Paletten lag und wie weit man den Abholer verfehlt hat.
+func _watch_times() -> void:
+	var now := _frame / 60.0
+	for order in _game.orders:
+		if _promised.has(order.number):
+			continue
+		if order.quirk(&"paar"):
+			_promised[order.number] = {"twin": order.quirk(&"paar").twin}
+		elif order.quirk(&"fenster"):
+			_promised[order.number] = {"opens": now + order.quirk(&"fenster").wait}
+	for number: int in _promised:
+		if _loaded.has(number) or _game.orders.any(func(order: Order) -> bool: return order.number == number):
+			continue
+		_loaded[number] = now
+		var promise: Dictionary = _promised[number]
+		if promise.has("opens"):
+			print("ZEIT fenster %.1f" % (now - promise.opens))
+		elif _loaded.has(promise.twin):
+			print("ZEIT paar %.1f" % (now - _loaded[promise.twin]))
+		elif _ready_made:
+			_park(promise.twin)
+
+
+## Die zweite Palette steht schon fertig zwischen den Toren.
+func _park(number: int) -> void:
+	for order in _game.orders:
+		if order.number == number:
+			_parked = Pallet.new()
+			_game.add_child(_parked)
+			_parked.global_position = Vector3(15.0, 0.0, -8.0)
+			for good: StringName in order.lines:
+				for i in order.lines[good]:
+					_parked.add_crate(good)
+
+
 func _strong() -> bool:
 	return _hud._prompt.visible and _hud._prompt_key.visible and _hud._prompt_key.get_meta("strong", false)
 
@@ -145,6 +203,19 @@ func _play() -> void:
 	if step.is_empty() or not (step.at as Vector3).is_finite():
 		_move(&"")
 		return
+	var asked := "%s %s" % [step.sign, step.good]
+	if asked != _asked:
+		_asked = asked
+		_think = roundi(_type[0] * 60.0)
+	if _think > 0:
+		_think -= 1
+		_move(&"brake" if _player.vehicle and absf(_player.vehicle.speed) > 0.05 else &"")
+		return
+	if is_instance_valid(_parked):
+		if _player.vehicle and _player.vehicle.load_pallet == _parked:
+			_parked = null
+		elif _player.vehicle:
+			step = {"at": _parked.global_position, "sign": &"palette", "good": &""}
 	if step.at != _goal:
 		_goal = step.at
 		_path = PackedVector3Array()
@@ -195,6 +266,13 @@ func _means(step: Dictionary) -> bool:
 	return Goods.title(step.good) + (" abstellen" if step.sign == &"abstellen" else " nehmen") in text if step.good != &"" else "abstellen" in text if step.sign == &"abstellen" else "fahren" in text
 
 
+## Kommt der Abholer gleich? Dann lohnt es, am Tor stehen zu bleiben.
+func _is_early() -> bool:
+	var order: Order = Guide.own_work(_game).get("order")
+	var window := order.quirk(&"fenster") if order else null
+	return window != null and window.wait > 0.0 and window.wait < PATIENCE
+
+
 func _drive(step: Dictionary) -> void:
 	var vehicle := _player.vehicle
 	# Der Wegweiser sagt: absteigen.
@@ -205,7 +283,7 @@ func _drive(step: Dictionary) -> void:
 			_tap(_hud._waypoint._key.text, 3)
 		return
 	if _strong():
-		if absf(vehicle.speed) > 0.05:
+		if absf(vehicle.speed) > 0.05 or step.sign == &"verladen" and _is_early():
 			_move(&"brake")
 		else:
 			_tap(_hud._prompt_key.text, 45)
@@ -265,7 +343,7 @@ func _steer_to(point: Vector3, back: bool) -> void:
 	var turn := &"left" if off > 0.0 else &"right"
 	if back != other:
 		turn = &"right" if off > 0.0 else &"left"
-	var fast := absf(vehicle.speed) > ((0.9 if back or absf(off) > 0.3 else 1.8) if _gentle else 1.3 if back or absf(off) > 0.5 else 3.0)
+	var fast: bool = absf(vehicle.speed) > ((0.9 if back or absf(off) > 0.3 else 1.8) if _gentle else 1.3 if back or absf(off) > 0.5 else _type[1])
 	_move(&"" if fast else &"back" if back != other else &"forward", turn if absf(off) > 0.06 else &"")
 	_look_to(vehicle.global_position + vehicle.global_basis.z * (5.0 if back else -5.0) + Vector3.UP * 0.8)
 

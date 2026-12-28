@@ -114,6 +114,12 @@ func begin_day(number: int, choice := &"", by_clock := false) -> void:
 	day_began.emit(today)
 
 
+## Der nächste Morgen, wenn ein Arbeitstag von außen den Takt vorgibt. Zählt selbst weiter: Ältere Spielstände
+## haben hier schon mehr Tage hinter sich als der neue Arbeitstag. choice: die Wahl aus offers(day + 1).
+func next_day(choice := &"") -> void:
+	begin_day(day + 1, choice)
+
+
 func tick(delta: float) -> void:
 	if not clocked:
 		return
@@ -238,7 +244,7 @@ func succeed(id: StringName, at: int) -> void:
 
 
 func to_save() -> Dictionary:
-	return {"seed": seed_value, "done": done.duplicate(true), "seen": seen.keys(), "day": day, "today": today, "day_left": day_left}
+	return {"seed": seed_value, "done": done.duplicate(true), "seen": seen.keys(), "day": day, "today": today, "day_left": day_left, "clocked": clocked}
 
 
 ## Leer bei älteren Spielständen: Dann beginnt es mit einem neuen Startwert am ersten Tag.
@@ -253,3 +259,4 @@ func from_save(data: Dictionary) -> void:
 	if not DAYS.has(today):
 		today = &"normal"
 	day_left = data.get("day_left", Balance.VARIETY_DAY)
+	clocked = data.get("clocked", true)

@@ -30,7 +30,6 @@ func _ready() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	_run_clocks(delta)
 	var vehicle := _game.player.vehicle
 	if vehicle == null or vehicle != _vehicle:
 		_vehicle = vehicle
@@ -50,7 +49,8 @@ func _physics_process(delta: float) -> void:
 			pallet.strain = maxf(pallet.strain, strain)
 
 
-func _run_clocks(delta: float) -> void:
+## Ruft Game nur, solange gearbeitet wird: Vor und nach der Schicht steht jede Frist still.
+func run_clocks(delta: float) -> void:
 	var staffed := _game.progress.count(&"personal") > 0
 	for order in _game.orders:
 		if order.quirks.is_empty():

@@ -369,6 +369,7 @@ func _process(delta: float) -> void:
 	if DisplayServer.get_name() != "headless" and get_window().has_focus():
 		watch_speed(delta)
 	progress.tick(delta)
+	quirk_watch.run_clocks(delta)
 	progress.check_goal()
 	progress.check_milestones()
 	if player.vehicle != _seat:

@@ -224,6 +224,8 @@ const QUIRK_GRADES: Array[int] = [3, 7, 13, 22]
 const QUIRK_HOLD := 240.0
 ## Nach so vielen Sekunden kommt der Abholer.
 const WINDOW_WAIT := Vector2(100.0, 170.0)
+## So lange vorher schlägt der Wegweiser den Auftrag vor: etwa so lange, wie man zum Packen braucht.
+const WINDOW_LEAD := 60.0
 
 # --- Regen ---
 

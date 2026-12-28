@@ -128,12 +128,24 @@ static func best_for(orders: Array[Order], pallet: Pallet, hand: Array = []) -> 
 	var least := INF
 	var started := pallet != null and not pallet.crates.is_empty()
 	for order in orders:
-		# Bei Gleichstand gewinnt der eilige.
-		var wrong := (order.misfit(pallet, hand) if started else 0) - (0.5 if order.rush > 0.0 else 0.0)
+		# Bei Gleichstand gewinnt, was drängt.
+		var wrong := (order.misfit(pallet, hand) if started else 0) - order.pull()
 		if wrong < least:
 			least = wrong
 			best = order
 	return best
+
+
+## Wie sehr der Auftrag drängt, unter 1: die zweite Palette einer begonnenen Doppelfuhre zuerst, dann ein
+## Abholer, für den man jetzt losfahren muss, dann der Eilauftrag.
+func pull() -> float:
+	var pair := quirk(&"paar")
+	if pair and pair.left > 0.0:
+		return 0.8
+	var window := quirk(&"fenster")
+	if window and window.wait <= Balance.WINDOW_LEAD:
+		return 0.6
+	return 0.5 if rush > 0.0 else 0.0
 
 
 ## Wie schlecht die Palette passt. Fehlendes legt man noch dazu, was nicht hineingehört, wiegt schwer:
