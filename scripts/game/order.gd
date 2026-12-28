@@ -55,17 +55,29 @@ func crates() -> int:
 	return result
 
 
-## Der Auftrag, zu dem die Palette am besten passt; ohne Palette der eilige oder der älteste. Oder null.
+## Der Auftrag, zu dem die Palette am besten passt; solange nichts gepackt ist, der eilige oder
+## der älteste. Oder null.
 static func best_for(orders: Array[Order], pallet: Pallet) -> Order:
 	var best: Order = null
 	var least := INF
+	var started := pallet != null and not pallet.crates.is_empty()
 	for order in orders:
 		# Bei Gleichstand gewinnt der eilige.
-		var wrong := (order.crates_off(pallet) if pallet else 0) - (0.5 if order.rush > 0.0 else 0.0)
+		var wrong := (order.misfit(pallet) if started else 0) - (0.5 if order.rush > 0.0 else 0.0)
 		if wrong < least:
 			least = wrong
 			best = order
 	return best
+
+
+## Wie schlecht die Palette passt. Fehlendes legt man noch dazu, was nicht hineingehört, wiegt schwer:
+## Sonst gälte die erste Kiste für einen großen Auftrag als falsch gepackter kleiner.
+func misfit(pallet: Pallet) -> int:
+	var contents := pallet.contents()
+	var result := crates_off(pallet)
+	for good: StringName in contents:
+		result += maxi(contents[good] - lines.get(good, 0), 0) * 100
+	return result
 
 
 ## Wie viele Kisten zu viel oder zu wenig auf der Palette stehen.

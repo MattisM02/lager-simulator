@@ -15,7 +15,7 @@ static func own_work(game: Game) -> Dictionary:
 	var pallet := carrier.load_pallet
 	if pallet.crates.is_empty() and game.player.carried.is_empty():
 		return {}
-	var order := Order.best_for(open, pallet if not pallet.crates.is_empty() else null)
+	var order := Order.best_for(open, pallet)
 	if pallet.crates.size() > order.crates() + 2:
 		return {}
 	var have := pallet.contents().duplicate()
@@ -50,7 +50,7 @@ static func next_step(game: Game) -> Dictionary:
 				func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and vehicle != player.vehicle))
 		return _step("BT holen", jack.global_position, 1.2) if jack else {}
 	var pallet := carrier.load_pallet
-	var order := Order.best_for(open, pallet if not pallet.crates.is_empty() else null)
+	var order := Order.best_for(open, pallet)
 	if pallet.crates.size() > order.crates() + 2:
 		# Volle Ware auf der Gabel: Hier wird eingelagert, nicht kommissioniert.
 		return {}
@@ -89,6 +89,27 @@ static func next_step(game: Game) -> Dictionary:
 	if not high.is_empty():
 		return _step("%s herunterholen (Gabelstapler)" % Goods.title(fetch), high[0].global_position, 1.0, fetch)
 	return _step("%s fehlen: in der Planung bestellen" % Goods.title(fetch), Vector3.INF, 0.0, fetch)
+
+
+const FIRST_STEPS := 4
+
+
+## Der erste Auftrag in vier Schritten für die Zielkarte: [Text, geschaffte Schritte, Anteil am laufenden].
+static func first_order(game: Game) -> Array:
+	var player := game.player
+	var carrier := _carrier(player)
+	if carrier == null:
+		return ["Hol eine leere Palette", 1, 0.0] if player.vehicle is PalletJack else ["Steig auf den BT", 0, 0.0]
+	var order := Order.best_for(game.orders, carrier.load_pallet)
+	if order == null:
+		return ["Warte auf einen Auftrag", 2, 0.0]
+	if order.matches(carrier.load_pallet):
+		return ["Fahr zu WA %d, setz ab" % (order.lane + 1), 3, 0.0]
+	var contents := carrier.load_pallet.contents()
+	var packed := 0
+	for good: StringName in order.lines:
+		packed += mini(contents.get(good, 0), order.lines[good])
+	return ["Pack Kisten: %d von %d" % [packed, order.crates()], 2, float(packed) / order.crates()]
 
 
 ## Das Fahrzeug mit der eigenen Palette: das, worauf man steht, sonst das nächste mit Last.

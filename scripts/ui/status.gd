@@ -4,6 +4,8 @@ extends VBoxContainer
 ## Die Serie steht zuunterst, damit ihr Kommen und Gehen nichts verschiebt.
 
 signal shop_wanted
+## Ein Schritt zum ersten Auftrag ist geschafft.
+signal stepped
 
 const WIDTH := 300.0
 ## So lange steht eine Karte in der Ich-Ansicht noch da, nachdem sich auf ihr etwas getan hat.
@@ -30,6 +32,7 @@ var _xp: Meter
 var _star: Glyph
 var _stars: Label
 var _goal_caption: Label
+var _step := 0
 var _goal_text: Label
 var _goal_reward: Label
 var _goal_value: Label
@@ -216,6 +219,20 @@ func tick(delta: float, money: int) -> void:
 			_streak_text.text = "Serie %d · noch %d s" % [progress.streak, _streak_seconds]
 
 
+## Am Anfang ist "0 / 1" keine Hilfe: Die Karte führt durch den ersten Auftrag.
+func _show_first_order() -> int:
+	var now := Guide.first_order(_game)
+	_goal_caption.text = "ERSTER AUFTRAG"
+	_goal_text.text = now[0]
+	_goal_value.text = "Schritt %d / %d" % [now[1] + 1, Guide.FIRST_STEPS]
+	_goal.show_value((now[1] + now[2]) / Guide.FIRST_STEPS)
+	if now[1] > _step:
+		_pop(_goal_text, 1.12)
+		stepped.emit()
+	_step = maxi(_step, now[1])
+	return hash(now)
+
+
 ## Zehnmal in der Sekunde: alles, was sich nur mit dem Spielstand ändert.
 func refresh(offers: int) -> void:
 	var progress := _game.progress
@@ -241,7 +258,10 @@ func refresh(offers: int) -> void:
 	_goal_reward.text = "+" + Ui.euro(goal.reward)
 	var value := mini(progress.goal_value(), goal.target)
 	_goal_value.text = "%s / %s" % [Ui.short(value), Ui.short(goal.target)]
-	_goal.show_value(float(value) / goal.target)
+	if progress.goal == 0:
+		value = _show_first_order()
+	else:
+		_goal.show_value(float(value) / goal.target)
 	_tell(_awake.keys()[0], progress.level * 1000000 + progress.xp)
 	_tell(_awake.keys()[1], hash([progress.goal, value]))
 	_tell(_shop, offers)

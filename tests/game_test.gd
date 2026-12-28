@@ -803,6 +803,61 @@ func test_building_lights_change_at_night() -> void:
 	check(energy[3] < energy[0], "Die Halle ist nachts so hell wie tags")
 
 
+func test_hud_goal_card_leads_through_the_first_order() -> void:
+	await _start()
+	var status := (_game.get_node("Hud") as Hud)._status
+	var order := _game.orders[0]
+	order.lines = {&"nektarinen": 10, &"aepfel": 10}
+	_game.orders.assign([order])
+	var jack := _vehicle("BT")
+	var steps := []
+	status.stepped.connect(func() -> void: steps.append(status._goal_text.text))
+	var see := func(text: String, count: String) -> void:
+		status.refresh(0)
+		var label := status._goal_text
+		check(label.text == text and status._goal_value.text == count, "Karte: %s, %s" % [label.text, status._goal_value.text])
+		var wide := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+		check(wide <= label.size.x, "Passt nicht: %s" % label.text)
+	await _frames(3)
+	see.call("Steig auf den BT", "Schritt 1 / 4")
+	_player.enter(jack)
+	see.call("Hol eine leere Palette", "Schritt 2 / 4")
+	jack.grab(Pallet.create())
+	see.call("Pack Kisten: 0 von 20", "Schritt 3 / 4")
+	for i in 10:
+		jack.load_pallet.add_crate(&"aepfel")
+	see.call("Pack Kisten: 10 von 20", "Schritt 3 / 4")
+	for i in 10:
+		jack.load_pallet.add_crate(&"nektarinen")
+	see.call("Fahr zu WA %d, setz ab" % (order.lane + 1), "Schritt 4 / 4")
+	check(steps.size() == 3, "Rückmeldungen: %s" % [steps])
+	_game.progress.goal = 1
+	status.refresh(0)
+	check(status._goal_caption.text == "ZIEL", "nach dem ersten Auftrag: %s" % status._goal_caption.text)
+
+
+func test_whole_first_crate_picks_the_right_order() -> void:
+	await _start()
+	var big := _game.orders[0]
+	var small := _game.orders[1]
+	big.lines = {&"gurken": 3, &"zitronen": 3}
+	small.lines = {&"nektarinen": 1}
+	_game.orders.assign([big, small])
+	var pallet := Pallet.create()
+	add_child(pallet)
+	check(Order.best_for(_game.orders, pallet) == big, "Leere Palette: nicht der älteste Auftrag")
+	pallet.add_crate(&"gurken")
+	check(Order.best_for(_game.orders, pallet) == big, "Die erste Gurkenkiste zählt für den Nektarinen-Auftrag")
+	# Mit einer falschen Kiste dazu bleibt es der große.
+	pallet.add_crate(&"gurken")
+	pallet.add_crate(&"nektarinen")
+	check(Order.best_for(_game.orders, pallet) == big, "Eine falsche Kiste wirft den Auftrag um")
+	pallet.remove_crate(&"gurken")
+	pallet.remove_crate(&"gurken")
+	check(Order.best_for(_game.orders, pallet) == small, "Der kleine Auftrag wird nicht erkannt")
+	pallet.queue_free()
+
+
 func test_whole_guide_leads_through_an_order() -> void:
 	await _start()
 	var order := _game.orders[0]

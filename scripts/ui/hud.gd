@@ -124,6 +124,7 @@ func _ready() -> void:
 	_game.progress.goal_reached.connect(_notices.show_goal)
 	_game.progress.milestone_reached.connect(_notices.show_milestone)
 	add_child(_sounds)
+	_status.stepped.connect(func() -> void: _sounds.play(&"grip"))
 	_game.progress.leveled.connect(func(_level: int) -> void: _sounds.play(&"level"))
 	_game.progress.goal_reached.connect(func(_goal: Dictionary) -> void: _sounds.play(&"goal"))
 	_game.progress.milestone_reached.connect(func(_id: StringName, _tier: int) -> void: _sounds.play(&"goal"))
