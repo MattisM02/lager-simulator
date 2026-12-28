@@ -213,8 +213,13 @@ func show_way(step: Dictionary) -> void:
 		return
 	_goal = step.at
 	var far := Vector2(_goal.x - global_position.x, _goal.z - global_position.z).length()
-	_phone.show_page({"head": step.text, "big": "%d m" % roundi(far),
-			"rows": [[Goods.title(step.good), step.good]] if step.good != &"" else []})
+	# Dieselben Zeichen wie am Wegweiser: der Schritt, bei Ware eine Kiste in ihrer Farbe mit dem Namen darunter.
+	var ware: bool = step.good != &""
+	var next := {"sign": step.sign if step.sign != &"" else &"kiste", "big": "%d m" % roundi(far),
+			"rows": [[" ".join([step.note, Goods.title(step.good)]).strip_edges(), step.good]] if ware else [[step.note, &""]]}
+	if ware:
+		next["tint"] = Goods.mark(step.good)
+	_phone.show_page(next)
 
 
 func _animate(delta: float) -> void:

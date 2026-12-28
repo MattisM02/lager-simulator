@@ -13,6 +13,9 @@ const DARK := Color(0.01, 0.05, 0.03)
 const MARGIN := 0.006
 const HEAD_HIGH := 0.02
 const ROWS := 4
+## Seite mit Zeichen: so viel der Höhe nimmt es ein, darunter steht die Zahl.
+const SIGN := 0.36
+const SIGN_BIG := 0.026
 ## Ab hier ist nichts mehr zu lesen.
 const READABLE := 8.0
 
@@ -22,6 +25,8 @@ var row_high := 0.0155
 var _left := 0.0
 var _head: Label3D
 var _big: Label3D
+var _big_high := 0.034
+var _sign: GlyphSprite
 var _rows: Array[Label3D] = []
 var _look: MeshInstance3D
 var _shown := {}
@@ -34,7 +39,11 @@ static func create(at_size: Vector2, indent := 0.0) -> VehicleScreen:
 	screen._left = -at_size.x / 2 + MARGIN + indent
 	var top := at_size.y / 2
 	screen._head = screen._line(Vector2(-at_size.x / 2 + MARGIN, top - HEAD_HIGH / 2), 0.0125)
-	screen._big = screen._line(Vector2(screen._left, top - 0.04), 0.034)
+	screen._big = screen._line(Vector2(screen._left, top - 0.04), screen._big_high)
+	screen._sign = GlyphSprite.new(at_size.y * SIGN)
+	screen._sign.position = Vector3(screen._left + screen._sign.side() / 2, top - MARGIN - screen._sign.side() / 2, 0.002)
+	screen._sign.visibility_range_end = READABLE
+	screen.add_child(screen._sign)
 	for i in ROWS:
 		screen._rows.append(screen._line(Vector2(screen._left + 0.009, top - 0.076 - i * screen.row_high), 0.0125))
 	return screen
@@ -53,7 +62,7 @@ func text() -> String:
 	return "\n".join(find_children("*", "Label3D", true, false).map(func(label: Label3D) -> String: return label.text))
 
 
-## head, big: Texte. bar: 0 bis 1, parts: Felder im Balken. rows: [Text, Ware oder leer].
+## head, big: Texte. sign: ein Zeichen statt der Kopfzeile, tint seine Farbe. bar: 0 bis 1, parts: Felder im Balken. rows: [Text, Ware oder leer].
 ## done färbt alles grün, warn rot. gauge: Gabelhöhe in Metern, top: wie hoch sie kommt.
 func show_page(page: Dictionary) -> void:
 	if page == _shown:
@@ -62,11 +71,17 @@ func show_page(page: Dictionary) -> void:
 	var done: bool = page.get("done", false)
 	var warn: bool = page.get("warn", false)
 	var right := size.x / 2 - MARGIN
-	_write(_head, page.head, right, DARK if done else TEXT)
-	_write(_big, page.big, right, GREEN if done else RED if warn else TEXT)
+	var sign: StringName = page.get("sign", &"")
+	_sign.id = sign
+	_sign.modulate = GREEN if done else page.get("tint", ORANGE)
+	_write(_head, page.get("head", ""), right, DARK if done else TEXT)
+	_big.position.y = size.y / 2 - (0.04 if sign == &"" else MARGIN + _sign.side() + SIGN_BIG * 0.6)
+	_big.set_meta("high", (_big_high if sign == &"" else SIGN_BIG) / _big.font_size)
+	_write(_big, page.get("big", ""), right, GREEN if done else RED if warn else TEXT)
 	var geo := Geo.new()
 	var top := size.y / 2
-	_field(geo, Vector2(-size.x / 2, top - HEAD_HIGH), Vector2(size.x, HEAD_HIGH), GREEN if done else RED if warn else HEAD)
+	if sign == &"":
+		_field(geo, Vector2(-size.x / 2, top - HEAD_HIGH), Vector2(size.x, HEAD_HIGH), GREEN if done else RED if warn else HEAD)
 	if page.has("bar"):
 		var parts: int = page.get("parts", 1)
 		var wide := (right - _left - (parts - 1) * 0.003) / parts
@@ -77,7 +92,8 @@ func show_page(page: Dictionary) -> void:
 			if full > 0.01:
 				_field(geo, at, Vector2(wide * full, 0.006), GREEN if done else RED if warn else ORANGE, 0.0004)
 	for i in ROWS:
-		var row: Array = page.rows[i] if i < page.rows.size() else ["", &""]
+		var rows: Array = page.get("rows", [])
+		var row: Array = rows[i] if i < rows.size() else ["", &""]
 		_write(_rows[i], row[0], right, TEXT)
 		if row[1] != &"":
 			_field(geo, Vector2(_left, _rows[i].position.y - 0.0055), Vector2(0.005, 0.011), Goods.mark(row[1]))

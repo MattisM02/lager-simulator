@@ -82,6 +82,9 @@ var body: Node3D
 var fork: Node3D
 ## Zettel und Bildschirme für den Fahrer mit ihrer Größe; der Wegweiser verdeckt sie nicht.
 var panels: Dictionary[Node3D, Vector2] = {}
+## Klemmbrett und der Auftrag, der gerade darauf steht. Die Karte im Bild wiederholt ihn dann nicht.
+var board: Node3D
+var board_order: Order
 var path: PathHint
 ## Bildschirm für den Fahrer und die Seite, die er sonst zeigt.
 var screen: VehicleScreen
