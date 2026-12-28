@@ -3,6 +3,10 @@ extends Node3D
 ## Eine Arbeitskraft. Wo sie gerade ist, folgt allein aus dem Fortschritt ihres Auftrags:
 ## So passt der Weg immer zur Rechnung, auch wenn das Bild stockt.
 
+const BAR_LOOK := preload("res://assets/shaders/work_bar.gdshader")
+## Bis hierhin ist das Namensschild voll zu sehen, ab dort gar nicht mehr (Meter).
+const BADGE_NEAR := 7.0
+const BADGE_FAR := 11.0
 const STROLL := 1.4
 ## So viel Abstand halten zwei Leute, Mitte zu Mitte.
 const ROOM := 0.85
@@ -35,6 +39,10 @@ var _hands: Array[MeshInstance3D] = []
 ## Wohin man in der Pause schaut.
 var rest_look := Vector3.INF
 var tag: Label3D
+## Zu Fuß: kleines Namensschild mit Balken, nur in der Nähe und nicht durch Regale hindurch.
+var badge: Label3D
+var _bar := MeshInstance3D.new()
+static var _bar_material: ShaderMaterial
 ## Restzeit des Ansporns und bis zum nächsten.
 var boost := 0.0
 var _boost_rest := 0.0
@@ -56,6 +64,20 @@ func _ready() -> void:
 		_hands.append(crate)
 	tag = make_tag(self, Vector3(0, 2.35, 0))
 	_spur = make_tag(self, Vector3(0, 2.12, 0))
+	badge = make_tag(self, Vector3(0, 2.14, 0))
+	badge.pixel_size = 0.13 / badge.font_size
+	badge.outline_size = 22
+	badge.no_depth_test = false
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.6, 0.06)
+	if _bar_material == null:
+		_bar_material = ShaderMaterial.new()
+		_bar_material.shader = BAR_LOOK
+	quad.material = _bar_material
+	_bar.mesh = quad
+	_bar.position.y = 2.01
+	_bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_bar)
 	_spur.pixel_size *= 0.42
 	_spur.modulate = GOLD
 	_spur.no_depth_test = false
@@ -225,6 +247,23 @@ static func make_tag(parent: Node, at: Vector3) -> Label3D:
 	return label
 
 
+## Wer hier woran packt und wie weit er ist.
+func _show_badge(from_above: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	var near := smoothstep(BADGE_FAR, BADGE_NEAR, camera.global_position.distance_to(global_position)) if camera and order else 0.0
+	near *= 1.0 - smoothstep(0.0, 0.5, from_above)
+	_bar.visible = near > 0.01
+	# Angespornt steht dort schon die Restzeit.
+	badge.visible = _bar.visible and boost <= 0.0
+	if not _bar.visible:
+		return
+	badge.transparency = 1.0 - near
+	badge.text = "%s  #%d" % [nickname, order.number]
+	_bar.set_instance_shader_parameter("share", order.work)
+	_bar.set_instance_shader_parameter("strength", near)
+	_bar.set_instance_shader_parameter("tint", Ui.ACCENT if boost > 0.0 else Ui.MONEY)
+
+
 ## Name und Tätigkeit, nur von oben zu sehen: 0 = aus.
 func show_tag(amount: float) -> void:
 	tag.visible = amount > 0.01 and not is_resting()
@@ -235,5 +274,6 @@ func show_tag(amount: float) -> void:
 			tag.text += "  ×2"
 		elif pointed and can_be_cheered():
 			tag.text = "%s anspornen" % nickname
+	_show_badge(amount)
 	_spur.visible = boost > 0.0 and amount < 0.5
 	_spur.text = "×2  %d s" % ceili(boost)
