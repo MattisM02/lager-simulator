@@ -190,6 +190,18 @@ func rod(mat: Material, radius: float, from: Vector3, to: Vector3, segments := 1
 			Transform3D(basis * Basis.from_scale(Vector3(radius, from.distance_to(to), radius)), (from + to) / 2.0), basis)
 
 
+## Schlauch oder Kabel in weichem Bogen durch alle Punkte.
+func hose(mat: Material, radius: float, points: Array[Vector3], steps := 5) -> Geo:
+	var before := points[0]
+	for i in points.size() - 1:
+		for step in steps:
+			var next := points[i].cubic_interpolate(points[i + 1], points[maxi(i - 1, 0)], points[mini(i + 2, points.size() - 1)], (step + 1.0) / steps)
+			var over := (next - before).normalized() * radius * 0.35
+			rod(mat, radius, before - over, next + over, 7)
+			before = next
+	return self
+
+
 ## Körper aus einem Seitenprofil (x = Tiefe, y = Höhe), quer über width gezogen.
 ## Ecken des Profils werden mit radius gerundet, die Seitenkanten mit edge.
 func hull(mat: Material, profile: PackedVector2Array, width: float, at: Vector3, radius := 0.1, edge := 0.08) -> Geo:
@@ -447,6 +459,10 @@ func instance(parent: Node, node_name := "Mesh", with_lods := false) -> MeshInst
 	return result
 
 
+## Kennzeichen am Material: klebt flach auf anderem und wirft selbst keinen Schatten.
+const FLAT := &"flat"
+
+
 ## Schatten aller Netze unter root in je einem Zeichenaufruf statt einem je Material. Die Sonnen zeichnen
 ## jedes Material in mehrere Schattenkarten, dabei sieht man dem Schatten den Lack nicht an.
 static func join_shadows(root: Node) -> void:
@@ -475,11 +491,13 @@ static func _joined(source: ArrayMesh, with_lods: bool) -> ArrayMesh:
 	if source.has_meta("joined"):
 		return source.get_meta("joined")
 	var result: ArrayMesh = null
-	if range(source.get_surface_count()).all(func(i: int) -> bool: return _is_solid(source.surface_get_material(i))):
+	var casting := range(source.get_surface_count()).filter(func(i: int) -> bool: return not source.surface_get_material(i).has_meta(FLAT))
+	if casting.all(func(i: int) -> bool: return _is_solid(source.surface_get_material(i))):
 		var geo := Geo.new()
 		var black := material(Color.BLACK)
-		for arrays: Array in parts(source):
-			arrays = arrays.duplicate()
+		var all := parts(source)
+		for i: int in casting:
+			var arrays: Array = all[i].duplicate()
 			arrays[Mesh.ARRAY_TEX_UV] = null
 			arrays[Mesh.ARRAY_COLOR] = null
 			geo.append(black, arrays, Transform3D.IDENTITY, Basis.IDENTITY)

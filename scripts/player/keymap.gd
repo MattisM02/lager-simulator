@@ -13,7 +13,9 @@ const RIDE := 2
 const PLAN := 4
 ## Morgens bis zur Stempeluhr und abends zum Auto. Halten kürzt ab, Antippen bleibt beim Springen.
 const WAY := 8
-const PLACES := {FOOT: "zu Fuß", RIDE: "im Fahrzeug", PLAN: "in der Planung", WAY: "auf dem Weg zur Schicht"}
+## Auf der Scheuersaugmaschine, sie hat keine Gabel.
+const SCRUB := 16
+const PLACES := {FOOT: "zu Fuß", RIDE: "im Fahrzeug", PLAN: "in der Planung", WAY: "auf dem Weg zur Schicht", SCRUB: "auf der Scheuersaugmaschine"}
 
 const GROUPS := [&"gehen", &"packen", &"gabel", &"planung", &"anzeige"]
 const GROUP_NAMES := {&"gehen": "Gehen und fahren", &"packen": "Packen", &"gabel": "Gabel", &"planung": "Planung", &"anzeige": "Anzeige"}
@@ -34,6 +36,7 @@ const ACTIONS := {
 	&"quick_buy": [&"packen", "Schnell kaufen", &"antrieb", 7],
 	&"fork_up": [&"gabel", "Heben", &"hydraulik", RIDE],
 	&"fork_down": [&"gabel", "Senken", &"senken", RIDE],
+	&"scrub": [&"gabel", "Scheuern", &"hydraulik", SCRUB],
 	&"fork_level_1": [&"gabel", "Ebene 1", &"ebene1", RIDE],
 	&"fork_level_2": [&"gabel", "Ebene 2", &"ebene2", RIDE],
 	&"fork_level_3": [&"gabel", "Ebene 3", &"ebene3", RIDE],

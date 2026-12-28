@@ -29,10 +29,32 @@ uniform bool hollow = false;
 uniform bool stowed = false;
 // Eigene Jacke statt Weste: ohne Reflexstreifen.
 uniform bool plain = false;
+// Körper statt Kopf oder Helm: Falten, Schmutz und Handschuhe gelten nur hier.
+uniform bool fabric = false;
+// Arbeitsschmutz an Knien, Bauch und Ärmeln, 0 bis 1.
+uniform float soil = 0.0;
+uniform sampler2D stains : filter_linear_mipmap;
+// Arbeitshandschuhe, Alpha 0 = bloße Hände.
+uniform vec4 gloves : source_color = vec4(0.0);
+// Lage des Handgelenks entlang des Arms in der Ruhepose, siehe arm().
+uniform float wrist = -0.362;
+// Bauchumfang: so viele Meter weiter außen liegt der Stoff am Bauch.
+uniform float girth = 0.0;
+// Bartstoppeln, 0 bis 1.
+uniform float beard = 0.0;
 varying vec3 rest;
+
+/** Weg entlang des schräg ausgestreckten Arms, zur Hand hin größer. */
+float arm(vec3 at) {
+	return dot(vec2(abs(at.x), at.z), vec2(0.683, -0.730));
+}
 
 void vertex() {
 	rest = CUSTOM0.xyz + vec3(0.0, 0.0, raise);
+	if (girth != 0.0 && abs(rest.x) < 0.3) {
+		float belly = exp(-pow((rest.z - 1.06) / 0.17, 2.0));
+		VERTEX += NORMAL * girth * belly * mix(1.0, 0.45, smoothstep(-0.05, 0.08, rest.y));
+	}
 	if (pressed) {
 		VERTEX -= NORMAL * 0.02 * smoothstep(1.70, 1.74, rest.z);
 	}
@@ -69,6 +91,41 @@ void fragment() {
 		color = mix(color, vest.rgb * 0.62, (1.0 - blue) * (1.0 - orange) * smoothstep(0.1, 0.25, high));
 	}
 	ROUGHNESS = rough;
+	NORMAL_MAP = texture(bumps, UV).rgb;
+	if (fabric) {
+		// In den Falten sammelt sich Schatten, auf den Kanten ist der Stoff heller gescheuert.
+		vec2 slope = texture(bumps, UV).rg * 2.0 - 1.0;
+		float fold = smoothstep(0.02, 0.55, length(slope));
+		float cloth_only = 1.0 - warm;
+		color *= mix(1.0, mix(1.06, 0.7, fold), cloth_only);
+		NORMAL_MAP_DEPTH = 1.35;
+		float along = arm(rest);
+		float hand = smoothstep(-0.045, -0.035, along - wrist) * step(0.42, abs(rest.x));
+		if (gloves.a > 0.0) {
+			// Strickhandschuh: Handfläche und Finger beschichtet, Bund farbig abgesetzt
+			float knit = 0.5 + 0.5 * sin(along * 1900.0) * sin(rest.y * 1500.0);
+			knit = mix(knit, 0.5, clamp(fwidth(along) * 700.0, 0.0, 1.0));
+			float coated = smoothstep(0.018, 0.03, along - wrist);
+			float grip = texture(stains, rest.xy * 9.0).r;
+			vec3 glove = mix(gloves.rgb * mix(0.7, 1.1, knit), vec3(0.035, 0.037, 0.04) * mix(0.7, 1.7, grip), coated);
+			glove = mix(glove, gloves.rgb * 0.45, 1.0 - smoothstep(-0.026, -0.022, along - wrist));
+			color = mix(color, glove, hand);
+			ROUGHNESS = mix(ROUGHNESS, mix(0.95, 0.62, coated), hand);
+		}
+		float patches = texture(stains, rest.xz * vec2(1.7, 1.3) + rest.y).r;
+		float knees = exp(-pow((rest.z - 0.5) / 0.1, 2.0)) * smoothstep(0.03, -0.03, rest.y);
+		float cuffs = smoothstep(-0.2, -0.05, along - wrist) * step(0.36, abs(rest.x));
+		float belly = exp(-pow((rest.z - 1.0) / 0.14, 2.0)) * smoothstep(0.02, -0.05, rest.y) * step(abs(rest.x), 0.24);
+		float hem = 1.0 - smoothstep(0.1, 0.3, rest.z);
+		float grime = soil * smoothstep(0.24, 0.74, patches + 0.24 * (knees + cuffs + hem) + 0.14 * belly - 0.05);
+		color = mix(color, vec3(0.075, 0.065, 0.052), grime * 0.62 * (1.0 - hand * 0.5));
+	}
+	if (beard > 0.0) {
+		float jaw = smoothstep(1.632, 1.605, rest.z) * smoothstep(1.52, 1.545, rest.z) * smoothstep(0.0, -0.03, rest.y);
+		float lips = (1.0 - smoothstep(0.018, 0.028, abs(rest.x))) * (1.0 - smoothstep(0.006, 0.011, abs(rest.z - 1.607)));
+		float hairs = texture(stains, rest.xz * 11.0).r;
+		color *= mix(vec3(1.0), vec3(0.42, 0.38, 0.36), beard * jaw * (1.0 - lips) * mix(0.6, 1.0, hairs));
+	}
 	if (shoes.a > 0.0) {
 		float shoe = 1.0 - smoothstep(0.1, 0.108, rest.z);
 		float base = 1.0 - smoothstep(0.024, 0.029, rest.z);
@@ -122,5 +179,4 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS, 0.35, mark);
 	}
 	ALBEDO = min(color, vec3(1.0));
-	NORMAL_MAP = texture(bumps, UV).rgb;
 }
