@@ -1,8 +1,10 @@
 class_name SkidMarks
 extends MultiMeshInstance3D
-## Reifenspuren aller Fahrzeuge in einem Netz. Ist der Vorrat voll, weicht die älteste.
+## Reifenspuren aller Fahrzeuge und nasse Sohlen in einem Netz. Ist der Vorrat voll, weicht die älteste.
 
-const MOST := 700
+enum Kind { RUBBER, WATER, FOOT }
+
+const MOST := 900
 const LIFE := 45.0
 ## Länge eines Stücks Spur; kürzer nur beim Anfahren einer neuen.
 const STEP := 0.09
@@ -41,7 +43,7 @@ func _process(delta: float) -> void:
 
 
 ## Ein Stück Spur von einem Punkt zum nächsten; strength von 0 bis 1.
-func lay(from: Vector3, to: Vector3, width: float, strength: float) -> void:
+func lay(from: Vector3, to: Vector3, width: float, strength: float, kind := Kind.RUBBER) -> void:
 	var way := Vector3(to.x - from.x, 0, to.z - from.z)
 	var length := way.length()
 	if length < 0.001:
@@ -50,6 +52,6 @@ func lay(from: Vector3, to: Vector3, width: float, strength: float) -> void:
 	var basis := Basis(along.cross(Vector3.UP) * width, Vector3.UP, along * length)
 	var index := laid % MOST
 	multimesh.set_instance_transform(index, Transform3D(basis, Vector3((from.x + to.x) / 2, 0.018, (from.z + to.z) / 2)))
-	multimesh.set_instance_custom_data(index, Color(_now, strength, 0, 0))
+	multimesh.set_instance_custom_data(index, Color(_now, strength, kind, 0))
 	laid += 1
 	multimesh.visible_instance_count = mini(laid, MOST)

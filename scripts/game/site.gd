@@ -42,6 +42,9 @@ const EVENING := {
 	"fog": Color(0.5, 0.48, 0.38), "lamps": 1.0, "rack_light": 0.7,
 }
 
+## So weit ist der Himmel in main.tscn um die Senkrechte gedreht.
+const SKY_TURN := -2.12
+
 ## Steht fest, bevor die Halle gebaut wird.
 static var current := 0
 
@@ -60,6 +63,20 @@ static func pane() -> StandardMaterial3D:
 	if value("night"):
 		return Geo.material(Color(1.0, 0.8, 0.52), 0.3, 0.0, 0.85)
 	return Geo.material(Color(0.09, 0.13, 0.17), 0.08, 0.55)
+
+
+## Scheiben von drinnen: 1 = klar mit Blick auf den Himmel, 0 = milchig.
+static func glass(clear: float, power: float) -> ShaderMaterial:
+	var look := ShaderMaterial.new()
+	look.shader = load("res://assets/shaders/sky_glass.gdshader")
+	look.set_shader_parameter("panorama", load("res://assets/textures/sky.hdr"))
+	look.set_shader_parameter("tint", value("sky"))
+	look.set_shader_parameter("warmth", value("warmth"))
+	look.set_shader_parameter("milk", color("glass"))
+	look.set_shader_parameter("power", value("glass_light") * power)
+	look.set_shader_parameter("clear", clear)
+	look.set_shader_parameter("turned", -SKY_TURN)
+	return look
 
 
 ## Himmel und Sonnen für die Tageszeit des Standorts.

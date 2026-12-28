@@ -5,6 +5,7 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 
 uniform vec3 tint : source_color = vec3(1.0, 0.94, 0.82);
 uniform float strength = 1.0;
+global uniform float rain;
 uniform sampler2D depth_texture : hint_depth_texture, filter_nearest;
 
 void fragment() {
@@ -24,5 +25,5 @@ void fragment() {
 		light *= smoothstep(0.0, 1.2, gap) * smoothstep(0.4, 2.5, -VERTEX.z);
 	}
 	ALBEDO = tint;
-	ALPHA = light * strength;
+	ALPHA = light * strength * (1.0 - 0.8 * rain);
 }

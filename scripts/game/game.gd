@@ -4,7 +4,11 @@ extends Node3D
 
 ## Nach dem Umzug steht der Spieler zum ersten Mal in der neuen Halle.
 signal moved_in
+## Ein Hallenteil steht.
+signal built
 signal message(text: String)
+## Lohn fürs Einlagern, fertig zum Anzeigen.
+signal storing_paid(text: String)
 ## Eine richtige Kiste von Hand gepackt, die wievielte in Folge.
 signal gripped(chain: int)
 ## Eine Lagerstufe hat die Halle neu ausgestattet.
@@ -13,6 +17,8 @@ signal furnished(fitting: Dictionary)
 signal wall_used(bought: bool)
 ## Ein Auftrag wurde zum Eilauftrag.
 signal rushed(order: Order)
+## Diese Ware ist jetzt gefragt.
+signal demanded(good: StringName)
 ## Eine frische Palette von Hand eingelagert.
 signal stored(precise: bool)
 ## Ein Auftrag wurde bezahlt; `at` ist der Ort der Palette im Lager.
@@ -27,6 +33,10 @@ const START_MONEY := 1500
 ## Eilaufträge: Dauer, Lohn und wie viele Sekunden dazwischen liegen (mindestens, höchstens).
 const RUSH_TIME := 150.0
 const RUSH_FACTOR := 2.0
+## Eine gefragte Ware zahlt so lange ein Mehrfaches.
+const DEMAND_TIME := 120.0
+const DEMAND_FACTOR := 4.0
+const DEMAND_PAUSE := Vector2(140.0, 240.0)
 const RUSH_PAUSE := Vector2(90.0, 170.0)
 const ORDER_INTERVAL := 45.0
 const MAX_ORDERS := 4
@@ -39,6 +49,10 @@ const GRIP_PAY := 1.0
 ## Prämie fürs Einlagern. Wer die Fachmitte auf eine Handbreit trifft, bekommt das Doppelte.
 const STORE_PAY := 12.0
 const PRECISE := 0.12
+## Ab so vielen Regalen zeigt die Übersicht nur noch Balken statt Zahlen.
+const MANY_RACKS := 16
+## So nah an einem Platz im Wareneingang belegt eine Palette ihn.
+const SLOT_REACH := 1.5
 ## Tour: Wer die nächste Palette rasch einlagert, bekommt mehr, ab der dritten das Doppelte.
 const TOUR_TIME := 35.0
 const TOUR_STEP := 0.5
@@ -66,10 +80,20 @@ var away := {}
 var rng := RandomNumberGenerator.new()
 ## Hinter dem Startbild: Alles zeigen, was sonst erst in der Planung oder im Fahrzeug erscheint.
 var warm_up := false
+var weather := Weather.new(self)
+## Solange der Startvorhang alles verdeckt.
+var curtained := false
+var parcels: Parcels
+var crew: Crew
 
 var _order_count := 0
 var _order_timer := ORDER_INTERVAL
 var _rush_timer := RUSH_PAUSE.x
+## Gefragte Ware, leer = keine, und wie lange noch.
+var demand := &""
+var demand_left := 0.0
+var _demand_timer := DEMAND_PAUSE.x
+var _last_demand := &""
 var _rush_sign := RushSign.new()
 var _display_timer := 0.0
 ## Stellplatz im Wareneingang -> Ware, die dorthin unterwegs ist.
@@ -84,6 +108,8 @@ const FULL_TRUCK := 0.1
 var _lane_pay: Array[int] = [0, 0, 0]
 var _lane_own: Array[bool] = [false, false, false]
 var _save_timer := SAVE_INTERVAL
+## Gespielte Sekunden seit dem Laden, Pausen zählen nicht.
+var _clock := 0.0
 var _staff_time := 0.0
 ## Gelesener Spielstand, bis _ready ihn übernommen hat.
 var _saved := {}
@@ -106,6 +132,8 @@ var _opening := false
 var _started := false
 var _wing := Wing.new()
 var _wing_time := 0.0
+## Wie lange der Blick nach oben noch zuerst zu Halle 2 führt.
+var _worth_seeing := 0.0
 ## Richtige Griffe in Folge und die Zeit, die der nächste noch hat.
 var grips := 0
 var grip_left := 0.0
@@ -141,19 +169,30 @@ func _ready() -> void:
 	add_child(_rush_sign)
 	add_child(SkidMarks.new())
 	add_child(Traffic.new())
-	add_child(Weather.new(self))
 	add_child(Pad.new($Player))
-	add_child(Crew.new())
+	crew = Crew.new()
+	add_child(crew)
+	($Player as Player).crew = crew
 	choose_quality(Settings.value(&"grafik"))
 	_apply_upgrades()
 	_started = true
 	if DisplayServer.get_name() != "headless":
 		var curtain := Curtain.new()
+		curtained = true
 		add_child(curtain)
 		curtain.lifted.connect(_greet)
 	else:
 		_greet()
+	add_child(Arrivals.new(self))
+	add_child(GateBoards.new(self))
+	add_child(weather)
+	parcels = Parcels.new(self)
+	add_child(parcels)
 	player.packed.connect(_show_packed)
+	player.knows_series = progress.learned.has(&"folge")
+	player.series_learned.connect(func() -> void: progress.learned[&"folge"] = 0.0)
+	player.crate_hint = crate_hint
+	player.drop_hint = drop_hint
 	_board = ScoreBoard.new(self)
 	_board.position = Vector3(0, 5.93, Hall.NORTH + 0.1)
 	add_child(_board)
@@ -166,6 +205,8 @@ func _ready() -> void:
 	player.upgrade_wall = wall
 	fittings = Fittings.new(self)
 	add_child(fittings)
+	add_child(Conveyor.new(self))
+	add_child(WindowView.new(self))
 	# Einmal unter dem Boden: So sind Staub und Regalteile übersetzt, bevor man sie braucht.
 	Rack.steps()
 	Dust.puff(self, Vector3(0, -30, 0), Vector2.ONE)
@@ -206,8 +247,15 @@ func _enter_tree() -> void:
 
 ## Der erste Augenblick nach einem Umzug.
 func _greet() -> void:
+	curtained = false
 	if arrived:
 		moved_in.emit()
+		player.rig.arrive()
+		while player.rig.is_arriving():
+			await get_tree().process_frame
+			# Mitten im Flug kann das Spiel schon neu laden.
+			if not is_inside_tree():
+				return
 		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70)
 
 
@@ -227,12 +275,24 @@ func _process(delta: float) -> void:
 			tour = 0
 			_show_storing_pay()
 	_load_waiting()
+	_grow_wing()
+	_worth_seeing = maxf(_worth_seeing - delta, 0.0)
+	if _worth_seeing > 0.0 and player.rig.is_plan():
+		# Zu Fuß gekauft: Der erste Blick von oben geht zu Halle 2.
+		_worth_seeing = 0.0
+		look_at_spot(Vector3(Wing.EAST - Wing.WIDTH / 2, 0, Wing._middle(_wing.built - 1) - 6.0))
 	# Auf dem Weg nach oben ist das Dach ganz weg, bevor die Kamera hindurchfährt.
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, player.rig.global_position.y)
 	hall.set_open(0.5 if warm_up else maxf(height, smoothstep(0.03, 0.5, player.rig.lift())) * (1.0 - player.rig.aerial()))
 	_environment.fog_depth_begin = lerpf(_fog_begin, 240.0, player.rig.aerial())
-	for rack: Rack in get_tree().get_nodes_in_group("racks"):
-		rack.show_tag(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), player.rig.camera.global_rotation.y)
+	# Aus der Luft liegt alles weiter weg, als die Schatten am Boden reichen müssen.
+	($Sun as DirectionalLight3D).directional_shadow_max_distance = lerpf(80.0, 230.0, player.rig.aerial())
+	($EveningSun as DirectionalLight3D).directional_shadow_max_distance = lerpf(70.0, 230.0, player.rig.aerial())
+	var racks := get_tree().get_nodes_in_group("racks")
+	# Bei vielen Regalen liefen die Schilder ineinander. Näher dran ist wieder Platz für Text.
+	var brief := racks.size() > MANY_RACKS and player.rig.zoom > 0.76
+	for rack: Rack in racks:
+		rack.show_tag(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), player.rig.camera.global_rotation.y, brief)
 	marks.show_marks(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), delta)
 	player.rig.room = hall.floor_rect()
 	# Steil von oben gesehen spiegelt der Hallenboden sonst die hohe Sonne als weißen Fleck.
@@ -246,10 +306,12 @@ func _process(delta: float) -> void:
 	_display_timer -= delta
 	if _display_timer <= 0.0:
 		_display_timer = 0.25
+		get_tree().set_group("vehicles", "pause_note", pause_note())
 		# Was das Personal packt, steht auf keinem Zettel am Fahrzeug.
 		get_tree().call_group("vehicles", "show_orders", orders.filter(func(order: Order) -> bool: return order.helper < 0), reward_for.bind(true))
 		if player.vehicle is Bicycle:
 			player.vehicle.show_way(Guide.next_step(self) if guide_on else {})
+	_clock += delta
 	if DisplayServer.get_name() != "headless" and get_window().has_focus():
 		watch_speed(delta)
 	progress.tick(delta)
@@ -263,6 +325,7 @@ func _process(delta: float) -> void:
 	_staff_time += delta
 	if _staff_time >= 0.25:
 		_let_staff_work(_staff_time)
+		_time_own_work()
 		_staff_time = 0.0
 	_save_timer -= delta
 	if _save_timer <= 0.0:
@@ -270,6 +333,7 @@ func _process(delta: float) -> void:
 		if _keeps_save():
 			save_game()
 	_run_rush(delta)
+	_run_demand(delta)
 	_order_timer -= delta
 	if _order_timer <= 0.0:
 		_order_timer = progress.order_interval()
@@ -290,9 +354,36 @@ func store_now() -> void:
 		save_game()
 
 
+## Für Displays und Klemmbrett ohne eigenen Auftrag: wann der nächste kommt und was das Team packt.
+func pause_note() -> Dictionary:
+	var team := []
+	for order in orders:
+		if order.helper >= 0 and order.helper < crew.members().size():
+			team.append("#%d WA %d, %s" % [order.number, order.lane + 1, crew.members()[order.helper].nickname])
+	var page := {"head": "NÄCHSTER AUFTRAG", "big": "%d s" % ceili(maxf(_order_timer, 0.0)),
+			"bar": 1.0 - ceilf(maxf(_order_timer, 0.0)) / progress.order_interval(),
+			"rows": [["Team packt %d" % team.size() if team else "Alles verladen", &""]]}
+	if orders.size() >= progress.max_orders():
+		page = {"head": "LISTE VOLL", "big": "%d/%d" % [orders.size(), progress.max_orders()], "rows": [["Das Team packt", &""], ["alle Aufträge", &""]]}
+	return {"page": page, "team": team, "free": orders.all(func(order: Order) -> bool: return order.helper >= 0)}
+
+
 ## Nur das laufende Spiel hat einen Spielstand, nicht Tests und Werkzeuge, die die Szene einbauen.
 func _keeps_save() -> bool:
 	return get_tree().current_scene == self
+
+
+func environment() -> Environment:
+	return ($WorldEnvironment as WorldEnvironment).environment
+
+
+func sun() -> Light3D:
+	return $EveningSun
+
+
+## Halle 2 von oben, leer, solange nichts steht.
+func wing_rect() -> Rect2:
+	return Rect2(Wing.EAST - Wing.WIDTH, Wing.SOUTH - Wing.SECTION * _wing.built, Wing.WIDTH, Wing.SECTION * _wing.built)
 
 
 ## Unmittelbar vor dem Zeichnen, wenn die Kamera für dieses Bild schon steht.
@@ -400,13 +491,21 @@ func pay(amount: int) -> bool:
 	return true
 
 
-## Bestellt eine volle Palette. Sie kommt nach kurzer Zeit im Wareneingang an.
+## Wohin die Planungskamera darf: über die Halle, und sobald sie steht, bis zu Halle 2.
+func plan_area() -> Rect2:
+	var area := hall.floor_rect()
+	if _wing.built > 0:
+		area = area.expand(Vector2(Wing.EAST - Wing.WIDTH / 2, Wing._middle(_wing.built - 1)))
+	return area
+
+
 ## Führt die Planungskamera sanft zu einer Stelle im Lager.
 func look_at_spot(at: Vector3) -> void:
 	player.rig.zoom_target = minf(player.rig.zoom_target, 1.0)
 	create_tween().tween_property(player.rig, "plan_focus", Vector3(at.x, 0, at.z + 2.0), 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 
+## Bestellt eine volle Palette. Sie kommt nach kurzer Zeit im Wareneingang an.
 func order_goods(good: StringName, by_hand := true) -> bool:
 	if _free_inbound_slot() < 0:
 		message.emit("Wareneingang ist voll. Erst Paletten einlagern.")
@@ -470,6 +569,23 @@ func _grow_hall() -> void:
 	await hall.extend_south(watched)
 	set_quality(_quality)
 	uncover.call()
+	# Staub dort, wo die neuen Wände aufsetzen, und gefeiert wird, wenn der Boden frei ist.
+	var middle := (from + to) / 2
+	for x: float in [Hall.WEST + 0.6, Hall.EAST - 0.6]:
+		Dust.puff(self, Vector3(x, 0, middle), Vector2(1.2, to - from))
+	Dust.puff(self, Vector3(0, 0, to - 0.6), Vector2(Hall.EAST - Hall.WEST, 1.2))
+	var party := create_tween()
+	party.tween_interval(1.1)
+	party.tween_callback(_open_part.bind(Vector3(player.rig.plan_focus.x if watched else 0.0, 0, middle), "+%d m²" % roundi((to - from) * (Hall.EAST - Hall.WEST))))
+
+
+## Ein neuer Hallenteil ist fertig: goldene Welle, Konfetti, und was er bringt, steigt darüber auf.
+func _open_part(at: Vector3, gain: String) -> void:
+	_run_wave(at, 0.0, Color(1.0, 0.72, 0.15), 30.0, 1.6)
+	Confetti.rain(self, at + Vector3.UP * 6.0, 16.0, 320, 2.2)
+	_rise_text(gain, at + Vector3.UP * 1.5, 1.7 if player.rig.is_plan() else 0.8, Color(1.0, 0.8, 0.25), 1.2, 0.0, 3.0)
+	built.emit()
+	get_tree().call_group("avatars", "cheer")
 
 
 ## Auf dem neuen Hallenteil liegt zuerst noch Sand. Der Rückgabewert startet eine helle Kante,
@@ -509,10 +625,22 @@ func delivery_price(good: StringName) -> int:
 	return roundi(int(Goods.CATALOG[good].buy) * DELIVERY_CRATES * progress.buy_factor())
 
 
+## Was die Stufen der Sorten auf den Grundlohn legen.
+func _known_extra(order: Order) -> int:
+	var sum := 0
+	for good: StringName in order.lines:
+		sum += order.extra_for(good, progress.good_factor(good))
+	return sum
+
+
+func _demand_extra(order: Order) -> int:
+	return roundi(order.extra_for(demand, DEMAND_FACTOR) * progress.good_factor(demand))
+
+
 ## Was dieser Auftrag jetzt einbringt. Mit Serie, wenn man ihn selbst verlädt.
 func reward_for(order: Order, by_hand := false) -> int:
-	return roundi(order.reward * progress.income_factor() * (progress.streak_factor() if by_hand else 1.0)
-			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0))
+	return roundi((order.reward + _known_extra(order) + _demand_extra(order)) * progress.income_factor() * weather.factor() * (progress.streak_factor() if by_hand else 1.0)
+			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0) * (order.haste if by_hand else 1.0))
 
 
 func buy_upgrade(id: StringName) -> bool:
@@ -527,6 +655,8 @@ func buy_upgrade(id: StringName) -> bool:
 	var news := Tuning.news(id, progress.count(id))
 	if news != "":
 		message.emit(news)
+	if id == &"bahn" and progress.count(id) == 1:
+		_open_part(Vector3(0, 0, player.global_position.z), "Förderbahn läuft")
 	return true
 
 
@@ -552,24 +682,35 @@ func _open_express_gate() -> void:
 	if Hall.express or _opening or progress.count(&"tor") == 0:
 		return
 	_opening = true
-	while hall.is_building:
+	# Hinter dem Laden sähe es niemand.
+	while hall.is_building or player.in_menu:
 		await get_tree().process_frame
 	Hall.express = true
+	if player.rig.is_plan():
+		look_at_spot(Vector3(Hall.EXPRESS_GATE, 0, Hall.NORTH + 4.0))
 	Dust.puff(self, Vector3(Hall.EXPRESS_GATE, 0, Hall.NORTH + 0.4), Vector2(3.4, 1.0))
 	await hall.rebuild(true)
 	set_quality(_quality)
 	_opening = false
 	message.emit("Express-Tor WA 3 ist offen, der Lkw ist unterwegs.")
+	_open_part(Vector3(Hall.EXPRESS_GATE, 0, Hall.NORTH + 6.0), "WA 3 offen")
 
 
 ## Die zweite Halle folgt dem Ausbau; ein neuer Abschnitt wächst vor den Augen des Spielers.
 func _grow_wing() -> void:
 	var sections := progress.count(&"fluegel")
-	if sections <= _wing.built:
+	# Gekauft wird im Laden: Gebaut wird erst, wenn er den Blick wieder freigibt.
+	if sections <= _wing.built or _started and player.in_menu:
 		return
 	_wing.grow(sections, _started)
 	if _started:
-		message.emit("Halle 2 ist gewachsen: Abschnitt %d von %d arbeitet." % [_wing.built, Wing.SECTIONS])
+		_worth_seeing = 0.0 if player.rig.is_plan() else 30.0
+		if player.rig.is_plan():
+			look_at_spot(Vector3(Wing.EAST - Wing.WIDTH / 2, 0, Wing._middle(_wing.built - 1) - 6.0))
+		var party := create_tween()
+		party.tween_interval(1.6)
+		party.tween_callback(_open_part.bind(Vector3(Wing.EAST - Wing.WIDTH / 2, Wing.HEIGHT, Wing._middle(_wing.built - 1)), "+%s/min" % Ui.euro(roundi(progress.wing_income() * 60.0 / _wing.built))))
+		message.emit(("Halle 2 ist gewachsen: Abschnitt %d von %d arbeitet." + (" Tab zeigt sie dir." if _worth_seeing > 0.0 else "")) % [_wing.built, Wing.SECTIONS])
 
 
 func _run_wing(delta: float) -> void:
@@ -604,8 +745,9 @@ func _let_staff_work(delta: float) -> void:
 		return
 	var left := {}
 	for pallet in _open_pallets():
-		for good in pallet.crates:
-			left[good] = left.get(good, 0) + 1
+		var there := pallet.contents()
+		for good: StringName in there:
+			left[good] = left.get(good, 0) + there[good]
 	if progress.count(&"einkaeufer"):
 		_restock(left)
 	var free := range(staff)
@@ -626,7 +768,7 @@ func _let_staff_work(delta: float) -> void:
 	var finished: Array[Order] = []
 	for order in orders:
 		if order.helper >= 0:
-			order.work += delta / progress.work_time()
+			order.work += delta * crew.pace(order.helper) / progress.work_time()
 			if order.work >= 1.0:
 				finished.append(order)
 	for order in finished:
@@ -674,6 +816,7 @@ func _ship_by_staff(order: Order) -> void:
 				pallet.set_carried(true)
 				pallet.queue_free()
 	_settle_order(order, Crew.bay(order.lane, order.helper), false)
+	crew.learn(order.helper)
 
 
 ## Der Einkäufer bestellt, wovon weniger als eine halbe Palette da ist.
@@ -699,6 +842,8 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 	_lane_own[order.lane] = _lane_own[order.lane] or by_hand
 	report.note(amount, order.lane)
 	progress.ship(order.crates(), amount, by_hand)
+	for good: StringName in order.lines:
+		progress.sell(good, order.lines[good])
 	paid.emit(amount, at, by_hand)
 	if by_hand:
 		_show_receipt(steps, at)
@@ -713,12 +858,22 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 ## Die Zeilen der Abrechnung: Grundlohn, dann alles, was ihn vervielfacht, zuletzt die Summe.
 func receipt_steps(order: Order, amount: int) -> Array[String]:
 	var steps: Array[String] = []
+	var known := _known_extra(order)
+	if known > 0:
+		steps.append("Warenkunde  +%s" % Ui.euro(roundi(known * progress.income_factor())))
+	var extra := _demand_extra(order)
+	if extra > 0:
+		steps.append("%s gefragt  +%s" % [Goods.title(demand), Ui.euro(roundi(extra * progress.income_factor()))])
 	if progress.streak_factor() > 1.0:
 		steps.append("%d. in Serie  %s" % [progress.streak, Ui.times(progress.streak_factor())])
 	if order.rush > 0.0:
 		steps.append("Eilauftrag  %s" % Ui.times(RUSH_FACTOR))
+	if order.haste > 1.0:
+		steps.append("%s  %s" % [progress.haste(order.crates(), order.seconds).get("name", ""), Ui.times(order.haste)])
+	if weather.factor() > 1.0:
+		steps.append("Regen  %s" % Ui.times(weather.factor()))
 	if not steps.is_empty():
-		steps.push_front("Lohn  %s" % Ui.euro(reward_for(order)))
+		steps.push_front("Lohn  %s" % Ui.euro(roundi(order.reward * progress.income_factor())))
 	steps.append("+" + Ui.euro(amount))
 	return steps
 
@@ -729,11 +884,14 @@ func _show_receipt(steps: Array[String], at: Vector3) -> void:
 	var big := 1.6 if player.rig.is_plan() else 1.0
 	var beat := 0.32
 	var last := (steps.size() - 1) * beat
+	var lane := _signed_lane(at)
 	for i in steps.size():
 		var total := i == steps.size() - 1
 		var spot := at + Vector3.UP * (2.1 + (0.2 if not total else 0.0) + (steps.size() - 1 - i) * 0.4 * big)
+		if lane >= 0:
+			spot = _below_sign(lane, 2.0 + i * 0.7 + (0.3 if total else 0.0))
 		var line := _rise_text(steps[i], spot, (0.62 if total else 0.3) * big,
-				Color(1.0, 0.8, 0.25) if total else Color(0.94, 0.96, 1.0), 0.5, i * beat, last + 2.6)
+				Color(1.0, 0.8, 0.25) if total else Color(0.94, 0.96, 1.0), 0.5 if lane < 0 else 0.2, i * beat, last + 2.6)
 		line.name = "Receipt"
 		var pop := line.create_tween()
 		line.scale = Vector3.ONE * 0.01
@@ -795,6 +953,29 @@ func _run_rush(delta: float) -> void:
 	_rush_sign.show_order(order, delta)
 
 
+## Ab und zu wollen alle dieselbe Ware: Sie zahlt mehr, und jeder neue Auftrag enthält sie.
+func _run_demand(delta: float) -> void:
+	if demand:
+		demand_left -= delta
+		if demand_left <= 0.0:
+			message.emit("%s: Die Nachfrage ist wieder normal." % Goods.title(demand))
+			demand = &""
+		return
+	_demand_timer -= delta
+	if _demand_timer > 0.0 or progress.stat(&"shipped") < 3:
+		return
+	var goods := Goods.CATALOG.keys().filter(func(good: StringName) -> bool: return good != _last_demand)
+	start_demand(goods[rng.randi_range(0, goods.size() - 1)])
+
+
+func start_demand(good: StringName) -> void:
+	_demand_timer = rng.randf_range(DEMAND_PAUSE.x, DEMAND_PAUSE.y)
+	demand = good
+	_last_demand = good
+	demand_left = DEMAND_TIME
+	demanded.emit(good)
+
+
 ## Der neueste Auftrag, für den alles da ist und an dem noch niemand richtig arbeitet.
 func _rushable() -> Order:
 	# Erst wenn man weiß, wie das Verladen geht.
@@ -819,7 +1000,7 @@ func stock() -> Dictionary:
 
 func _new_order() -> void:
 	_order_count += 1
-	orders.append(Order.random(_order_count, rng))
+	orders.append(Order.random(_order_count, rng, demand))
 
 
 func _store(rack: Rack, index: int, good: StringName, count: int) -> void:
@@ -881,7 +1062,12 @@ func _roll_in(pallet: Pallet, slot: int) -> void:
 		tween.tween_property(pallet, "position:x", goal.x, 0.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	tween.tween_callback(func() -> void:
 		pallet.set_carried(false)
-		_reserved.erase(slot))
+		_reserved.erase(slot)
+		# In der Planung zählt schon die Kachel hoch, dort stünde der Text nur im Weg.
+		if not player.rig.is_plan():
+			_rise_text("+%d %s" % [pallet.crates.size(), Goods.title(pallet.crates[0])], goal + Vector3.UP * (pallet.height() + 0.65),
+					0.16, Goods.mark(pallet.crates[0]).lerp(Color.WHITE, 0.55), 0.4)
+		Dust.puff(self, goal, Vector2(1.25, 1.65), 0.0, 0.7))
 
 
 func _free_inbound_slot() -> int:
@@ -893,15 +1079,46 @@ func is_on_the_way(good: StringName) -> bool:
 	return good in _reserved.values()
 
 
+## Bestellte Kisten, die noch nicht in der Halle sind.
+func crates_coming(good: StringName) -> int:
+	return DELIVERY_CRATES * _coming.filter(func(delivery: Dictionary) -> bool: return delivery.good == good).size()
+
+
+func reserved_slots() -> Array:
+	return _reserved.keys()
+
+
+func is_reserved(slot: int) -> bool:
+	return _reserved.has(slot)
+
+
+func reserved_good(slot: int) -> StringName:
+	return _reserved[slot]
+
+
+## Bis die Lieferung für diesen Platz am Tor ist; 0, sobald sie hereinrollt.
+func seconds_until(slot: int) -> float:
+	for delivery in _coming:
+		if delivery.slot == slot:
+			return (delivery.timer as SceneTreeTimer).time_left
+	return 0.0
+
+
 func free_inbound_slots() -> Array[int]:
+	var area := AABB(Hall.inbound_slot(0), Vector3.ZERO)
+	for slot in Report.INBOUND_SLOTS:
+		area = area.expand(Hall.inbound_slot(slot))
+	area = area.grow(SLOT_REACH)
+	# Fast alle Paletten stehen in den Regalen: Die fallen hier auf einen Schlag heraus.
+	var near: Array[Vector3] = []
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		var at := pallet.global_position
+		if area.has_point(at):
+			near.append(at)
 	var result: Array[int] = []
 	for slot in Report.INBOUND_SLOTS:
-		if _reserved.has(slot):
-			continue
-		var at := Hall.inbound_slot(slot)
-		var free := get_tree().get_nodes_in_group("pallets").all(func(pallet: Pallet) -> bool:
-			return pallet.global_position.distance_to(at) > 1.5)
-		if free:
+		var spot := Hall.inbound_slot(slot)
+		if not _reserved.has(slot) and near.all(func(at: Vector3) -> bool: return at.distance_to(spot) > SLOT_REACH):
 			result.append(slot)
 	return result
 
@@ -909,11 +1126,40 @@ func free_inbound_slots() -> Array[int]:
 ## Steht die Palette in einer WA-Bahn, wird sie gegen die offenen Aufträge geprüft.
 ## Kleine Prämien für eigene Arbeit, unabhängig vom Auftrag.
 func _tip(base: float) -> int:
-	var amount := maxi(roundi(base * progress.income_factor()), 1)
+	var amount := tip_amount(base)
 	money += amount
 	report.note(amount)
 	progress.earn(amount)
 	return amount
+
+
+func tip_amount(base: float) -> int:
+	return maxi(roundi(base * progress.income_factor()), 1)
+
+
+func show_cheer(member: CrewMember) -> void:
+	# In der Planung steht das ×2 schon am Namensschild.
+	if not player.rig.is_plan():
+		_rise_text(["Auf geht's!", "Volle Kraft!", "Los, %s!" % member.nickname][rng.randi() % 3],
+				member.global_position + Vector3.UP * 2.4, 0.16, CrewMember.GOLD)
+	Confetti.rain(self, member.global_position + Vector3.UP * 2.6, 0.8, 24)
+	Noises.play(self, &"wood", member.global_position + Vector3.UP, -4.0, 1.6)
+	Pad.rumble(0.3, 0.1)
+
+
+## Eine Arbeitskraft ist aufgestiegen.
+func show_promotion(member: CrewMember, level: int) -> void:
+	member.level = level
+	var faster := roundi(Progress.SKILL_PACE * (level - 1) * 100.0)
+	message.emit("%s ist jetzt Stufe %d und packt %d %% schneller" % [member.nickname, level, faster])
+	var big := 2.4 if player.rig.is_plan() else 1.0
+	_rise_text("Stufe %d!" % level, member.global_position + Vector3.UP * 2.7, 0.24 * big, CrewMember.GOLD)
+	Confetti.rain(self, member.global_position + Vector3.UP * 3.0, 1.2, 50)
+	member.celebrate()
+
+
+func pay_finder(base: float, title: String, at: Vector3) -> void:
+	_rise_text("%s\n+%s" % [title, Ui.euro(_tip(base))], at, 0.16, Color(1.0, 0.8, 0.25))
 
 
 ## Womit die Tour die nächste Einlager-Prämie malnimmt.
@@ -956,6 +1202,7 @@ func _reward_storing(pallet: Pallet) -> void:
 	progress.stats[&"stored"] += 1
 	progress.stats[&"precise"] += int(precise)
 	stored.emit(precise)
+	storing_paid.emit("%s  +%s" % [title, Ui.euro(amount)])
 
 
 ## Zahlt für eine neue richtige Kiste, mit jedem Griff in Folge mehr. 0, wenn sie schon zählte.
@@ -982,27 +1229,89 @@ func _on_pallet_dropped(pallet: Pallet) -> void:
 	Pad.rumble(0.25 + 0.35 * weight, 0.1)
 	if pallet.rack and pallet.fresh:
 		_reward_storing(pallet)
-	var at := Vector2(pallet.global_position.x, pallet.global_position.z)
+	var lane := lane_at(pallet.global_position)
+	if lane < 0:
+		return
+	var here := _orders_at(lane)
+	for order in here:
+		if order.matches(pallet):
+			_ship(order, pallet)
+			return
+	if here.is_empty():
+		message.emit("Für WA %d ist kein Auftrag offen." % (lane + 1))
+	else:
+		message.emit("Auftrag #%d: %s" % [here[0].number, here[0].difference(pallet)])
+
+
+## Ladebahn, auf der dieser Punkt liegt, oder -1.
+static func lane_at(at: Vector3) -> int:
 	for lane in Hall.outbound_gates().size():
-		if not Hall.outbound_lane(lane).has_point(at):
+		if Hall.outbound_lane(lane).has_point(Vector2(at.x, at.z)):
+			return lane
+	return -1
+
+
+## Offene Aufträge für dieses Tor, eilige zuerst.
+func _orders_at(lane: int) -> Array[Order]:
+	var here := orders.filter(func(order: Order) -> bool: return order.lane == lane)
+	here.sort_custom(func(a: Order, b: Order) -> bool: return a.rush > b.rush)
+	return here
+
+
+## Was das Absetzen der ganzen Ladung hier bringt, für den Hinweis am Bildrand.
+func drop_hint(vehicle: Vehicle) -> String:
+	var loads := vehicle.loads()
+	var many := loads.size() > 1
+	var what := "Alle %d Paletten absetzen" % loads.size() if many else "Absetzen   ·   %s" % vehicle.load_pallet.describe()
+	var done: Array[Order] = []
+	for pallet: Pallet in loads:
+		var lane := lane_at(pallet.global_position)
+		if lane < 0:
 			continue
-		var here := orders.filter(func(order: Order) -> bool: return order.lane == lane)
-		here.sort_custom(func(a: Order, b: Order) -> bool: return a.rush > b.rush)
-		for order: Order in here:
-			if order.matches(pallet):
-				_ship(order, pallet)
-				return
-		if here.is_empty():
-			message.emit("Für WA %d ist kein Auftrag offen." % (lane + 1))
-		else:
-			message.emit("Auftrag #%d: %s" % [here[0].number, here[0].difference(pallet)])
+		var here := _orders_at(lane).filter(func(order: Order) -> bool: return order not in done)
+		var fitting := here.filter(func(order: Order) -> bool: return order.matches(pallet))
+		if fitting:
+			done.append(fitting[0])
+		elif not many:
+			what = "Absetzen   ·   " + ("Auftrag #%d: %s" % [here[0].number, here[0].difference(pallet)] if here else "kein Auftrag für WA %d" % (lane + 1))
+	if done.is_empty():
+		return what
+	# Bei mehreren steigt der Lohn mit der Serie von Palette zu Palette, also ohne Betrag.
+	if many:
+		return "%s   ·   %d davon verladen" % [what, done.size()]
+	return "Verladen   ·   Auftrag #%d   ·   +%s" % [done[0].number, Ui.euro(reward_for(done[0], true))]
 
 
 func _ship(order: Order, pallet: Pallet) -> void:
+	_time(order, pallet)
+	var first := progress.pace == 0.0 and order.seconds >= 0.0
+	var record: bool = progress.haste(order.crates(), order.seconds) == Progress.HASTE[0]
 	_settle_order(order, pallet.global_position, true)
+	progress.note_time(order.crates(), order.seconds)
+	if record:
+		Confetti.rain(self, pallet.global_position + Vector3.UP * 4.5, 6.0, 140)
+		message.emit("Neue Bestzeit: Auftrag #%d in %s verladen" % [order.number, Order.clock(order.seconds)])
+	elif first:
+		message.emit("Auftrag #%d in %s verladen. Wer schneller packt, bekommt mehr Lohn." % [order.number, Order.clock(order.seconds)])
 	pallet.remove_from_group("pallets")
 	pallet.set_carried(true)
 	send_off(pallet, order.lane)
+
+
+## Die Uhr des Auftrags läuft seit der ersten Kiste, die man selbst auf die Palette gestellt hat.
+func _time(order: Order, pallet: Pallet) -> void:
+	order.seconds = _clock - pallet.begun if pallet.begun >= 0.0 else -1.0
+	order.haste = progress.haste(order.crates(), order.seconds).get("factor", 1.0)
+
+
+func _time_own_work() -> void:
+	var work := Guide.own_work(self)
+	for order in orders:
+		if work.get("order") == order and work.pallet:
+			_time(order, work.pallet)
+		else:
+			order.seconds = -1.0
+			order.haste = 1.0
 
 
 ## Verlädt eine bezahlte Palette. Ist der Lkw gerade unterwegs, wartet sie gestapelt direkt am Tor.
@@ -1038,11 +1347,16 @@ func _load_waiting() -> void:
 			_pay_full_truck(lane)
 
 
+## So viel bringt der Lkw an diesem Tor nach jetzigem Stand, wenn er voll abfährt.
+func full_truck_bonus(lane: int) -> int:
+	return roundi(_lane_pay[lane] * FULL_TRUCK)
+
+
 ## Prämie, sobald die letzte Palette in den Lkw rollt.
 func _pay_full_truck(lane: int) -> void:
 	if truck_at(lane).loads < Truck.CAPACITY:
 		return
-	var bonus := roundi(_lane_pay[lane] * FULL_TRUCK)
+	var bonus := full_truck_bonus(lane)
 	var own := _lane_own[lane]
 	_lane_pay[lane] = 0
 	_lane_own[lane] = false
@@ -1058,14 +1372,34 @@ func _pay_full_truck(lane: int) -> void:
 		message.emit("Lkw an WA %d ist voll: +%s Prämie" % [lane + 1, Ui.euro(bonus)])
 
 
+## Ausgänge mit Lkw. Während das Express-Tor entsteht, ist seiner noch nicht da.
+func served_lanes() -> int:
+	return mini(Hall.outbound_gates().size(), hall.trucks.size() - Hall.INBOUND_GATES.size())
+
+
 func truck_at(lane: int) -> Truck:
 	return hall.trucks[Hall.INBOUND_GATES.size() + lane]
 
 
 ## Einnahmen und Ausgaben steigen dort auf, wo sie entstehen. In der Planung größer, sie ist weit weg.
 func show_amount(amount: int, at: Vector3) -> void:
-	_rise_text(("+" if amount > 0 else "−") + Ui.euro(absi(amount)), at + Vector3.UP * 2.0,
-			0.9 if player.rig.is_plan() else 0.55, Color(1.0, 0.8, 0.25) if amount > 0 else Color(1.0, 0.45, 0.35))
+	var lane := _signed_lane(at)
+	_rise_text(("+" if amount > 0 else "−") + Ui.euro(absi(amount)), at + Vector3.UP * 2.0 if lane < 0 else _below_sign(lane, 2.4),
+			0.9 if player.rig.is_plan() else 0.55, Color(1.0, 0.8, 0.25) if amount > 0 else Color(1.0, 0.45, 0.35), 1.6 if lane < 0 else 0.3)
+
+
+## Ladebahn an dieser Stelle, wenn darüber gerade ihr Schild steht, sonst -1.
+func _signed_lane(at: Vector3) -> int:
+	if player.rig.is_plan() and at.z < Hall.NORTH + 9.0:
+		for lane in Hall.outbound_gates().size():
+			if absf(Hall.outbound_gates()[lane] - at.x) < 1.6:
+				return lane
+	return -1
+
+
+## Im Bild unter dem Schild der Ladebahn, egal wie die Karte gedreht ist.
+func _below_sign(lane: int, far: float) -> Vector3:
+	return marks.lane_spot(lane) - player.rig.camera.global_basis.y * far
 
 
 ## Neue Lagerstufe: Konfetti, eine Lichtwelle vom Spieler aus durch die Halle, und die Tafel blinkt.
@@ -1103,8 +1437,42 @@ func _celebrate(level: int) -> void:
 			tween.tween_property(lamp, "light_energy", normal, 0.34)
 
 
+## Was die nächste Kiste für den eigenen Auftrag bedeutet: {text, tone, back}.
+## tone: 1 gebraucht, 0 egal, -1 falsch. back: Man nähme sie von der eigenen Palette zurück.
+func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
+	var work := Guide.own_work(self)
+	if work.is_empty():
+		work = Guide.first_grip(self)
+	if work.is_empty():
+		return {"text": pallet.describe(), "tone": 0, "back": false}
+	var order: Order = work.order
+	var good: StringName = player.carried.back() if puts else pallet.crates.back()
+	var wanted: int = order.lines.get(good, 0)
+	var there: int = (work.pallet as Pallet).contents().get(good, 0)
+	if pallet == work.pallet:
+		var over := there + int(puts) > wanted
+		var text := "%d/%d für Auftrag #%d" % [there + int(puts), wanted, order.number]
+		if wanted == 0:
+			text = "nicht bestellt"
+		elif over:
+			text = "zu viel"
+		return {"text": text, "tone": (-1 if puts else 1) if over else int(puts), "back": not puts}
+	if puts:
+		return {"text": pallet.describe(), "tone": 0, "back": false}
+	var missing: int = wanted - work.have.get(good, 0)
+	if missing > 0:
+		return {"text": "noch %d für Auftrag #%d" % [missing, order.number], "tone": 1, "back": false}
+	for other in orders:
+		# Mit leerer Palette ist noch alles offen.
+		if work.has("fresh") and other.helper < 0 and other.lines.has(good):
+			return {"text": "für Auftrag #%d" % other.number, "tone": 0, "back": false}
+	return {"text": "genug für Auftrag #%d" % order.number if wanted else "nicht bestellt", "tone": -1, "back": false}
+
+
 ## Nach jeder Kiste zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
 func _show_packed(pallet: Pallet) -> void:
+	if pallet.crates.size() == 1:
+		pallet.begun = _clock
 	var work := Guide.own_work(self)
 	if work.is_empty() or work.pallet != pallet:
 		return
@@ -1136,6 +1504,7 @@ func _show_packed(pallet: Pallet) -> void:
 func _rise_text(text: String, at: Vector3, size: float, color: Color, rise := 1.6, wait := 0.0, stay := 2.4) -> Label3D:
 	var label := Geo.sign_text(self, text, at, size, color)
 	label.name = "Reward"
+	label.layers = Layers.FLOATING
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.outline_size = 30
@@ -1174,7 +1543,7 @@ func to_save() -> Dictionary:
 	# Je Ausgang die Ladung samt angesammeltem Lohn. Ist der Lkw voll oder unterwegs, zählt,
 	# was am Tor auf den nächsten wartet.
 	var trucks := []
-	for lane in Hall.outbound_gates().size():
+	for lane in served_lanes():
 		var truck := truck_at(lane)
 		var freight: Array = truck.freight() if truck.has_room() else _waiting[lane].map(func(entry: Dictionary) -> Pallet: return entry.pallet)
 		trucks.append([freight.map(func(pallet: Pallet) -> Array: return pallet.crates.duplicate()), _lane_pay[lane], _lane_own[lane]])
@@ -1183,12 +1552,16 @@ func to_save() -> Dictionary:
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
 		"pallets": pallets, "racks": racks, "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "guide": guide_on,
+		"demand": demand, "demand_left": demand_left,
 	}
 
 
 func from_save(data: Dictionary) -> void:
 	money = data.money
 	guide_on = data.get("guide", true)
+	demand = data.get("demand", &"")
+	_last_demand = demand
+	demand_left = data.get("demand_left", 0.0)
 	progress.from_save(data.progress)
 	if data.south > hall.south:
 		hall.south = minf(data.south, Hall.MAX_SOUTH)
@@ -1270,14 +1643,14 @@ func read_save() -> Dictionary:
 	return data
 
 
-## In Abwesenheit arbeitet das Personal mit halber Kraft weiter.
+## In Abwesenheit arbeitet das Personal mit halber Kraft weiter, höchstens MAX_AWAY lang.
 func _pay_absence(seconds: float) -> void:
 	var counted := clampf(seconds, 0.0, MAX_AWAY)
 	var amount := roundi(progress.idle_income() * 0.5 * counted)
 	if counted < 60.0 or amount <= 0:
 		return
 	money += amount
-	away = {"seconds": counted, "amount": amount}
+	away = {"gone": seconds, "seconds": counted, "amount": amount}
 
 
 func _add_pallet(crates: Array, at: Transform3D) -> Pallet:

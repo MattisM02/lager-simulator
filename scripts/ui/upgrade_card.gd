@@ -55,6 +55,9 @@ var chosen := false:
 		if value != chosen:
 			chosen = value
 			add_theme_stylebox_override("panel", Ui.box(Ui.RAISED, Ui.RADIUS, 10, Ui.ACCENT if chosen else Ui.EDGE, 2 if chosen else 1))
+## Hebt die gedämpfte Schrift kurz auf ein kräftiges Gold.
+const GOLDEN := Color(1.6, 1.12, 0.16, 1.6)
+
 var _pulse: Tween
 var _state := State.NONE
 var _color: Color
@@ -70,7 +73,11 @@ var _best := false
 var _price: Button
 ## Wie nah das Geld am Preis ist, hinter dem Knopf.
 var _saved: Panel
-var _flash: ColorRect
+var _flash: Panel
+## Um wie viel der Kauf das Einkommen hebt; bei gehaltener Taste zählt es weiter.
+var _gain: Label
+var _gained := 0.0
+var _rise: Tween
 
 
 func _init(upgrade: StringName) -> void:
@@ -122,10 +129,19 @@ func _init(upgrade: StringName) -> void:
 	_saved.mouse_filter = MOUSE_FILTER_IGNORE
 	_saved.add_theme_stylebox_override("panel", Ui.box(Color(Ui.ACCENT, 0.17), Ui.RADIUS_SMALL))
 	_price.add_child(_saved)
-	_flash = ColorRect.new()
-	_flash.color = Color(1, 1, 1, 0)
+	# Ein Schein in der Farbe der Spalte bis an den Kartenrand; der Text bleibt lesbar.
+	_flash = Panel.new()
+	var shine := Ui.box(Color(_color, 0.3), Ui.RADIUS, 0, _color, 2)
+	shine.set_expand_margin_all(10)
+	_flash.add_theme_stylebox_override("panel", shine)
+	_flash.self_modulate.a = 0.0
 	_flash.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_flash)
+	_gain = Ui.label(_flash, Ui.BODY, Ui.INK, Ui.BOLD)
+	_gain.add_theme_stylebox_override("normal", Ui.box(Ui.MONEY, Ui.RADIUS_SMALL, 5))
+	_gain.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_gain.size.x = PRICE_SIZE.x
+	_gain.hide()
 
 
 func state() -> State:
@@ -162,10 +178,14 @@ func refresh(progress: Progress, money: int) -> void:
 			_price.text = Ui.euro(price)
 
 
+const PARTNERS := {&"auftraege": "Kunden", &"personal": "Personal", &"schulung": "Schulung"}
+
+
 ## seconds: bis der Kauf sich bezahlt gemacht hat, INF = lässt sich nicht beziffern.
-func show_worth(seconds: float, best: bool) -> void:
+## partner: der Ausbau, mit dem zusammen das gilt.
+func show_worth(seconds: float, best: bool, partner := &"") -> void:
 	var known := is_finite(seconds) and _state in [State.OPEN, State.DEAR]
-	_worth.text = "lohnt nach %s" % Ui.span(seconds) if known else ""
+	_worth.text = ("+ %s: %s" % [PARTNERS[partner], Ui.span(seconds)] if partner else "lohnt nach %s" % Ui.span(seconds)) if known else ""
 	if best == _best:
 		return
 	_best = best
@@ -174,8 +194,9 @@ func show_worth(seconds: float, best: bool) -> void:
 	_worth.add_theme_stylebox_override("normal", Ui.box(Ui.MONEY if best else Color.TRANSPARENT, 5))
 
 
-## Gekauft: Die Karte federt und blitzt kurz auf.
-func celebrate() -> void:
+## Gekauft: Die Karte federt und leuchtet, die neue Wirkung wird golden,
+## und wächst dadurch das Einkommen (€/s), springt der Zuwachs aus dem Knopf.
+func celebrate(income := 0.0) -> void:
 	pivot_offset = size / 2
 	_icon.pivot_offset = _icon.size / 2
 	if _pulse:
@@ -186,7 +207,33 @@ func celebrate() -> void:
 	tween.tween_property(self, "scale", Vector2.ONE, 0.28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.07)
 	tween.tween_property(_icon, "scale", Vector2(1.4, 1.4), 0.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 	tween.tween_property(_icon, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT).set_delay(0.1)
-	tween.tween_property(_flash, "color:a", 0.0, 0.35).from(0.32)
+	tween.tween_property(_flash, "self_modulate:a", 0.0, 0.7).from(1.0).set_ease(Tween.EASE_IN)
+	tween.tween_property(_now, "self_modulate", Color.WHITE, 0.5).from(GOLDEN).set_delay(0.6)
+	_now.self_modulate = GOLDEN
+	_show_gain(income)
+
+
+func _show_gain(income: float) -> void:
+	if _gain.visible:
+		income += _gained
+	_gained = income
+	if income < 0.05:
+		return
+	_gain.text = Ui.rate(income)
+	if _rise:
+		_rise.kill()
+	_rise = create_tween()
+	var button := _price.global_position - _flash.global_position
+	var above := button.y - _gain.size.y - 5.0
+	if not _gain.visible:
+		_gain.show()
+		_gain.position = button
+		_rise.tween_property(_gain, "position:y", above, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	else:
+		_gain.position.y = above
+	_gain.modulate.a = 1.0
+	_rise.tween_property(_gain, "modulate:a", 0.0, 0.35).set_delay(1.6)
+	_rise.tween_callback(_gain.hide)
 
 
 func _dress() -> void:

@@ -262,3 +262,6 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	# Innen sitzt die Kamera in den Augen, also etwas vor dem Hals.
 	# Beim Blick nach unten rückt der Körper zurück, sonst sieht man in den Kragen.
 	_model.position.z = 0.13 + 0.2 * maxf(0.0, -pitch) if first_person else 0.0
+	# Lehnt sich das Auge zurück, geht der Körper halb mit; weiter reichen die Arme nicht.
+	if first_person and vehicle:
+		_model.position.z += maxf(0.0, -vehicle.eye_reach) / 2.0

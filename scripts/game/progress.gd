@@ -7,6 +7,7 @@ signal changed
 signal leveled(level: int)
 signal goal_reached(goal: Dictionary)
 signal milestone_reached(id: StringName, tier: int)
+signal good_leveled(good: StringName, level: int)
 
 ## Ein Ausbau kostet base * growth^Stufe und wird ab der Lagerstufe `level` angeboten.
 ## Mit `after` erst, wenn jener andere gekauft ist; er übernimmt dann dessen Platz im Laden.
@@ -23,15 +24,33 @@ const UPGRADES := {
 	&"schulung": {"name": "Schulung", "group": "Personal", "base": 800, "growth": 1.65, "max": 12, "level": 4},
 	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
 	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
+	&"bahn": {"name": "Förderbahn", "group": "Personal", "base": 60000, "growth": 1.25, "max": 20, "level": 14, "after": &"einkaeufer"},
 	&"fluegel": {"name": "Zweite Halle", "group": "Personal", "base": 12000, "growth": 1.9, "max": 5, "level": 8},
 }
 ## So lange nach einer Verladung zählt die nächste noch zur Serie.
 const STREAK_TIME := 100.0
+## Zuschlag für schnelles Packen: bis zu welchem Vielfachen der Bestzeit es wie viel mehr gibt.
+const HASTE: Array[Dictionary] = [
+	{"name": "Neue Bestzeit", "short": "Bestzeit", "within": 1.0, "factor": 1.5},
+	{"name": "Flott gepackt", "short": "Flott", "within": 1.3, "factor": 1.2},
+]
+## Ab wie viel Erfahrung eine Arbeitskraft Stufe 2, 3, 4 … hat, und wie viel schneller jede Stufe macht.
+const SKILL_STEPS: Array[int] = [3, 8, 16, 28, 45, 70, 105, 155, 230]
+const SKILL_PACE := 0.08
+## Warenkunde: ab so vielen verkauften Kisten steigt eine Sorte auf. Jede Stufe hebt ihren Preis.
+const GOOD_STEPS: Array[int] = [20, 60, 140, 300, 600, 1200, 2400, 4800, 9600]
+const GOOD_BONUS := 0.1
+## So viel vom üblichen Lohn hängt an den Kisten, der Rest ist die Grundgebühr.
+const CRATE_SHARE := 0.45
+## Der Weg zählt wie so viele Kisten, damit kleine und große Aufträge vergleichbar sind.
+const WAY_CRATES := 4
 const MAX_STREAK := 10
 ## Ab dieser Lagerstufe lohnt der Umzug an einen neuen Standort.
 const MOVE_LEVEL := 15
 ## Jeder Stern erhöht alle Erlöse dauerhaft um diesen Anteil.
 const STAR_BONUS := 0.25
+## Umsatz für den ersten Stern.
+const STAR_PRICE := 120000.0
 ## Ein durchschnittlicher Auftrag hat so viele Kisten und Sorten.
 const USUAL_CRATES := 7
 const USUAL_KINDS := 2.5
@@ -65,8 +84,19 @@ const TASKS: Array[Dictionary] = [
 	{"text": "Verschicke %d Kisten", "stat": &"crates", "target": 60, "worth": 2.0},
 	{"text": "Verlade %d Eilaufträge selbst", "stat": &"rushed", "target": 2, "worth": 4.0},
 	{"text": "Lagere %d-mal 3 rasch nacheinander ein", "stat": &"tours", "target": 2, "worth": 3.0},
+	{"text": "Sammle %d Päckchen ein", "stat": &"parcels", "target": 5, "worth": 2.0},
 ]
 const TASK_ORDER := 150.0
+## Die ersten Schritte an jedem neuen Standort, gezählt ab dem Umzug. Danach geht es mit den
+## großen Zielen weiter.
+const FRESH: Array[Dictionary] = [
+	{"text": "Verlade 5 Aufträge", "stat": &"shipped", "target": 5, "worth": 2.0},
+	{"text": "Kaufe 5 Ausbauten", "stat": &"bought", "target": 5, "worth": 3.0},
+	{"text": "Erreiche Lagerstufe 5", "stat": &"level", "target": 5, "worth": 3.0},
+	{"text": "Stelle 2 Leute ein", "stat": &"staff", "target": 2, "worth": 4.0},
+	{"text": "Erreiche Lagerstufe 10", "stat": &"level", "target": 10, "worth": 6.0},
+	{"text": "Erreiche Lagerstufe 15", "stat": &"level", "target": 15, "worth": 10.0},
+]
 ## Mit jeder Runde durch die Liste wird das Pensum größer, bis zum Doppelten.
 const TASK_GROWTH := 0.25
 ## So lange ohne Fortschritt, dann kommt eine andere Aufgabe.
@@ -84,6 +114,16 @@ const MILESTONES := {
 	&"bought": {"name": "Ausbauten gekauft", "first": 5},
 }
 const TIER_BONUS := 0.02
+## Was ab so vielen Sternen bei jedem Umzug mitkommt. So beginnt jeder Standort ein Stück weiter vorn.
+const LUGGAGE: Array[Dictionary] = [
+	{"stars": 1, "id": &"personal", "count": 1, "name": "ein Kommissionierer"},
+	{"stars": 2, "id": &"tor", "count": 1, "name": "das Express-Tor"},
+	{"stars": 3, "id": &"einkaeufer", "count": 1, "name": "der Einkäufer"},
+	{"stars": 5, "id": &"personal", "count": 2, "name": "zwei Kommissionierer"},
+	{"stars": 8, "id": &"schulung", "count": 3, "name": "drei Schulungen"},
+	{"stars": 12, "id": &"auftraege", "count": 2, "name": "zwei Stammkunden"},
+	{"stars": 18, "id": &"personal", "count": 4, "name": "vier Kommissionierer"},
+]
 const MOST_TIERS := 18
 
 var level := 1
@@ -94,16 +134,27 @@ var owned := {}
 var learned := {}
 var stats := {&"shipped": 0, &"crates": 0, &"earned": 0, &"best_streak": 0,
 		&"stored": 0, &"precise": 0, &"gripped": 0, &"driven": 0, &"bought": 0,
-		&"own": 0, &"rushed": 0, &"tours": 0}
+		&"own": 0, &"rushed": 0, &"tours": 0, &"parcels": 0}
 ## Wie oft man schon umgezogen ist, die dabei gesammelten Sterne und der Umsatz am jetzigen Ort.
 var site := 0
 var stars := 0
 var site_earned := 0
+## Erfahrung jeder Arbeitskraft: verladene Aufträge, angespornt zählen sie doppelt.
+var skill: Array[int] = []
+## Verkaufte Kisten je Sorte.
+var sold := {}
+## Bestes eigenes Tempo in Sekunden je Kiste, 0 = noch keine Zeit gemessen. Gilt bis zum Umzug.
+var pace := 0.0
 var streak := 0
 var streak_left := 0.0
 ## Index des laufenden Ziels.
 var goal := 0
+## Index des laufenden Schritts am neuen Standort und die Zählerstände beim Umzug.
+var fresh := FRESH.size()
+var _fresh_from := {}
 ## Für welchen Index der Zählerstand am Beginn der Aufgabe gemerkt ist, und dieser Stand.
+## Ziele, bei denen lange nichts voranging. Sie zählen weiter und zahlen, sobald sie geschafft sind.
+var _postponed: Array[int] = []
 var _task := -1
 var _task_from := 0
 var _task_seen := 0
@@ -117,11 +168,42 @@ func count(id: StringName) -> int:
 
 
 func is_unlocked(id: StringName) -> bool:
-	return level >= int(UPGRADES[id].level) and (not UPGRADES[id].has("after") or count(UPGRADES[id].after) > 0)
+	# Mitgebrachtes lässt sich gleich weiter ausbauen.
+	return (level >= int(UPGRADES[id].level) or count(id) > 0) and (not UPGRADES[id].has("after") or count(UPGRADES[id].after) > 0)
 
 
 func is_maxed(id: StringName) -> bool:
 	return count(id) >= int(UPGRADES[id].max)
+
+
+## Freigeschaltet und noch nicht voll ausgebaut.
+func is_open(id: StringName) -> bool:
+	return is_unlocked(id) and not is_maxed(id)
+
+
+## Der lohnendste Kauf ist der, der sein Geld am schnellsten zurückbringt. Was schon bezahlbar ist, geht vor.
+func best_buy(money: int, measured: float) -> StringName:
+	var best := &""
+	var shortest := INF
+	var affordable := false
+	for id: StringName in UPGRADES:
+		var time := payback(id, measured) if is_open(id) else INF
+		if not is_finite(time):
+			continue
+		var open_now := money >= price(id)
+		if (open_now and not affordable) or (open_now == affordable and time < shortest):
+			best = id
+			shortest = time
+			affordable = open_now
+	return best
+
+
+func cheapest() -> StringName:
+	var best := &""
+	for id: StringName in UPGRADES:
+		if is_open(id) and (best == &"" or price(id) < price(best)):
+			best = id
+	return best
 
 
 func price(id: StringName) -> int:
@@ -144,6 +226,7 @@ func effect(id: StringName, at: int) -> String:
 		&"tor": return "WA 3 offen, +50 % je Auftrag" if at else "zwei Ausgangstore"
 		&"fluegel": return "+%s €/s von allein" % ("%.1f" % _wing_income(at)).replace(".", ",") if at else "noch ein Bauplatz"
 		&"solar": return "+%s €/s aus Strom" % ("%.1f" % _solar_income(at)).replace(".", ",") if at else "leeres Dach"
+		&"bahn": return "+%s €/s von der Bahn" % ("%.1f" % _belt_income(at)).replace(".", ",") if at else "freie Hallendecke"
 		&"einkaeufer": return "bestellt fehlende Ware" if at else "du bestellst selbst"
 	return ""
 
@@ -188,10 +271,10 @@ func work_time() -> float:
 
 ## Was das Personal ohne Zutun im Schnitt pro Sekunde einbringt, abzüglich Ware.
 func idle_income() -> float:
-	var rate := minf(count(&"personal") / work_time(), 1.0 / order_interval())
+	var rate := minf(_crew_pace(count(&"personal")) / work_time(), 1.0 / order_interval())
 	# Jeder dritte Auftrag geht über das Express-Tor.
 	var express := 1.0 + (Order.EXPRESS - 1.0) / 3.0 if count(&"tor") else 1.0
-	return rate * 85.0 * express * income_factor() + passive_income()
+	return rate * 85.0 * express * income_factor() * _known() + passive_income()
 
 
 ## Was die nächste Stufe geschätzt pro Sekunde mehr einbringt. measured ist der gemessene Verdienst
@@ -222,8 +305,37 @@ func gain(id: StringName, measured: float) -> float:
 
 ## Sekunden, bis die nächste Stufe ihren Preis wieder eingespielt hat; INF ohne messbaren Gewinn.
 func payback(id: StringName, measured: float) -> float:
+	var alone := _payback_alone(id, measured)
+	var partner := partner(id, measured)
+	return _payback_with(id, partner, measured) if partner else alone
+
+
+## Leute brauchen Aufträge und Aufträge Leute: Bringt der Ausbau erst mit einem anderen zusammen
+## richtig Geld, heißt der so, sonst leer.
+func partner(id: StringName, measured: float) -> StringName:
+	var best := &""
+	var least := _payback_alone(id, measured) * 0.9
+	for other: StringName in ([&"auftraege"] if id in [&"personal", &"schulung"] else [&"personal", &"schulung"] if id == &"auftraege" else []):
+		if is_unlocked(other) and not is_maxed(other):
+			var both := _payback_with(id, other, measured)
+			if both < least:
+				least = both
+				best = other
+	return best
+
+
+func _payback_alone(id: StringName, measured: float) -> float:
 	var more := gain(id, measured)
 	return price(id) / more if more > 0.001 else INF
+
+
+func _payback_with(id: StringName, other: StringName, measured: float) -> float:
+	var more := gain(id, measured)
+	var had := owned.duplicate()
+	owned[id] = count(id) + 1
+	more += gain(other, measured)
+	owned = had
+	return (price(id) + price(other)) / more if more > 0.001 else INF
 
 
 ## Die zweite Halle hat eigenes Personal und eigene Lkw, sie verdient ohne Aufträge.
@@ -239,9 +351,13 @@ func _solar_income(at: int) -> float:
 	return 1.5 * at * income_factor()
 
 
-## Zweite Halle und Solarstrom zusammen: Geld ohne Aufträge.
+func _belt_income(at: int) -> float:
+	return 2.0 * at * income_factor()
+
+
+## Zweite Halle, Solarstrom und Förderbahn zusammen: Geld ohne Aufträge.
 func passive_income() -> float:
-	return wing_income() + _solar_income(count(&"solar"))
+	return wing_income() + _solar_income(count(&"solar")) + _belt_income(count(&"bahn"))
 
 
 ## Einnahmen, hinter denen kein einzelner Auftrag steht.
@@ -265,6 +381,92 @@ func ship(crates: int, earned: int, by_hand: bool) -> void:
 		stats[&"own"] += 1
 		stats[&"best_streak"] = maxi(stats[&"best_streak"], streak)
 	add_xp(earned)
+
+
+## So lange darf ein Auftrag dieser Größe dauern, um so weit an der Bestzeit zu bleiben.
+func time_for(crates: int, within := 1.0) -> float:
+	return pace * (crates + WAY_CRATES) * within
+
+
+## Welchen Zuschlag es nach dieser Zeit noch gibt, oder leer.
+func haste(crates: int, seconds: float) -> Dictionary:
+	if seconds < 0.0:
+		return {}
+	for step in HASTE:
+		if seconds < time_for(crates, step.within):
+			return step
+	return {}
+
+
+func skill_level(index: int) -> int:
+	var had := skill[index] if index < skill.size() else 0
+	return 1 + SKILL_STEPS.filter(func(step: int) -> bool: return had >= step).size()
+
+
+func good_level(good: StringName) -> int:
+	return 1 + GOOD_STEPS.filter(func(step: int) -> bool: return sold.get(good, 0) >= step).size()
+
+
+func good_factor(good: StringName) -> float:
+	return 1.0 + GOOD_BONUS * (good_level(good) - 1)
+
+
+## Kisten bis zur nächsten Stufe, 0 = höchste erreicht.
+func good_left(good: StringName) -> int:
+	var at := good_level(good) - 1
+	return GOOD_STEPS[at] - int(sold.get(good, 0)) if at < GOOD_STEPS.size() else 0
+
+
+## Weg zur nächsten Stufe, 0 bis 1.
+func good_part(good: StringName) -> float:
+	var at := good_level(good) - 1
+	if at >= GOOD_STEPS.size():
+		return 1.0
+	var from := GOOD_STEPS[at - 1] if at else 0
+	return float(sold.get(good, 0) - from) / (GOOD_STEPS[at] - from)
+
+
+func sell(good: StringName, crates: int) -> void:
+	var before := good_level(good)
+	sold[good] = sold.get(good, 0) + crates
+	if good_level(good) > before:
+		good_leveled.emit(good, good_level(good))
+
+
+## Was die Warenkunde im Schnitt auf einen Auftrag bringt.
+func _known() -> float:
+	var sum := 0.0
+	for good: StringName in Goods.CATALOG:
+		sum += good_factor(good) - 1.0
+	return 1.0 + CRATE_SHARE * sum / Goods.CATALOG.size()
+
+
+func skill_pace(index: int) -> float:
+	return 1.0 + SKILL_PACE * (skill_level(index) - 1)
+
+
+## So viele ungelernte Kräfte leisten zusammen dasselbe.
+func _crew_pace(people: int) -> float:
+	var result := 0.0
+	for i in people:
+		result += skill_pace(i)
+	return result
+
+
+## Ein Auftrag mehr für diese Kraft. Wahr, wenn sie dadurch aufsteigt.
+func train(index: int, amount: int) -> bool:
+	var before := skill_level(index)
+	while skill.size() <= index:
+		skill.append(0)
+	skill[index] += amount
+	return skill_level(index) > before
+
+
+## Merkt sich die Zeit, wenn sie die beste ist.
+func note_time(crates: int, seconds: float) -> void:
+	var now := seconds / (crates + WAY_CRATES)
+	if seconds >= 0.0 and (pace == 0.0 or now < pace):
+		pace = now
 
 
 ## Vor dem Auszahlen: verlängert die Serie, damit ihr Zuschlag schon für diesen Auftrag gilt.
@@ -293,9 +495,26 @@ func add_xp(amount: int) -> void:
 	changed.emit()
 
 
-## Sterne, die ein Umzug jetzt brächte.
+## Sterne, die ein Umzug jetzt brächte. Je mehr man schon hat, desto teurer wird der nächste:
+## Sonst zöge man bald alle paar Minuten um.
 func stars_ahead() -> int:
-	return floori(sqrt(site_earned / 120000.0))
+	return floori(sqrt(stars * stars + site_earned / STAR_PRICE) + 0.000001) - stars
+
+
+## Umsatz, der am jetzigen Ort noch bis zum nächsten Stern fehlt.
+func star_left() -> int:
+	return maxi(ceili(_star_cost(stars_ahead() + 1) - site_earned), 0)
+
+
+## Wie weit der nächste Stern schon verdient ist, 0 bis 1.
+func star_part() -> float:
+	var from := _star_cost(stars_ahead())
+	return clampf((site_earned - from) / (_star_cost(stars_ahead() + 1) - from), 0.0, 1.0)
+
+
+## Umsatz an diesem Ort, ab dem es so viele neue Sterne gibt.
+func _star_cost(more: int) -> float:
+	return ((stars + more) * (stars + more) - stars * stars) * STAR_PRICE
 
 
 func can_move() -> bool:
@@ -309,8 +528,41 @@ func move() -> void:
 	site_earned = 0
 	level = 1
 	xp = 0
+	# Ohne die Ausbauten wäre die alte Bestzeit nicht zu schlagen.
+	pace = 0.0
 	owned.clear()
+	for item in luggage(stars):
+		owned[item.id] = item.count
+	# Wer mit umzieht, vergisst nichts. Auch die Warenkunde bleibt.
+	skill.resize(mini(skill.size(), count(&"personal")))
 	streak = 0
+	fresh = 0
+	_task = -1
+	for step in FRESH:
+		_fresh_from[step.stat] = 0 if step.stat == &"level" else stat(step.stat)
+
+
+## Was mit so vielen Sternen mitkommt, je Ausbau nur die höchste Stufe.
+static func luggage(with_stars: int) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for item in LUGGAGE:
+		if item.stars <= with_stars:
+			result = result.filter(func(other: Dictionary) -> bool: return other.id != item.id)
+			result.append(item)
+	return result
+
+
+static func luggage_text(with_stars: int) -> String:
+	return ", ".join(luggage(with_stars).map(func(item: Dictionary) -> String: return item.name))
+
+
+## Was als Nächstes dazukäme: "Ab 3 Sternen kommt der Einkäufer mit", oder leer.
+static func next_luggage(with_stars: int) -> String:
+	for item in LUGGAGE:
+		if item.stars > with_stars:
+			return "Ab %d %s %s %s mit" % [item.stars, "Stern" if item.stars == 1 else "Sternen",
+					"kommt" if item.count == 1 else "kommen", item.name]
+	return ""
 
 
 func add(id: StringName) -> void:
@@ -323,8 +575,17 @@ func has_task() -> bool:
 	return goal >= GOALS.size()
 
 
+## Ob gerade die ersten Schritte am neuen Standort laufen.
+func is_fresh() -> bool:
+	return fresh < FRESH.size()
+
+
 ## Das laufende Ziel oder, wenn alle geschafft sind, die laufende Aufgabe.
 func current_goal() -> Dictionary:
+	if is_fresh():
+		var step := FRESH[fresh]
+		return {"fresh": true, "text": step.text, "stat": step.stat, "target": step.target,
+				"reward": roundi(float(step.worth) * TASK_ORDER * income_factor() / 10.0) * 10}
 	if not has_task():
 		return GOALS[goal]
 	var index := goal - GOALS.size()
@@ -337,6 +598,8 @@ func current_goal() -> Dictionary:
 
 func goal_value() -> int:
 	var value := stat(current_goal().stat)
+	if is_fresh():
+		return value - int(_fresh_from.get(FRESH[fresh].stat, 0))
 	if not has_task():
 		return value
 	return value - _task_from if _task == goal else 0
@@ -344,7 +607,7 @@ func goal_value() -> int:
 
 ## Merkt sich den Stand beim Beginn einer Aufgabe und tauscht sie aus, wenn nichts vorangeht.
 func _watch_task(delta: float) -> void:
-	if not has_task():
+	if is_fresh():
 		return
 	if _task != goal:
 		_task = goal
@@ -357,6 +620,8 @@ func _watch_task(delta: float) -> void:
 	else:
 		_task_idle += delta
 		if _task_idle >= TASK_PATIENCE:
+			if not has_task():
+				_postponed.append(goal)
 			goal += 1
 			changed.emit()
 
@@ -377,11 +642,26 @@ func stat(id: StringName) -> int:
 ## Hakt höchstens ein Ziel ab, damit jedes einzeln gefeiert wird.
 func check_goal() -> void:
 	var now := current_goal()
-	if goal_value() < int(now.target):
+	if goal_value() >= int(now.target):
+		if is_fresh():
+			fresh += 1
+		else:
+			goal += 1
+		goal_reached.emit(now)
+		changed.emit()
 		return
-	goal += 1
-	goal_reached.emit(now)
-	changed.emit()
+	# Große Ziele zählen auch, während die ersten Schritte noch angezeigt werden.
+	if is_fresh() and not has_task() and stat(GOALS[goal].stat) >= int(GOALS[goal].target):
+		goal += 1
+		goal_reached.emit(GOALS[goal - 1])
+		changed.emit()
+		return
+	for index in _postponed:
+		if stat(GOALS[index].stat) >= int(GOALS[index].target):
+			_postponed.erase(index)
+			goal_reached.emit(GOALS[index])
+			changed.emit()
+			return
 
 
 func tier(id: StringName) -> int:
@@ -429,19 +709,25 @@ func _is_tier_due(id: StringName) -> bool:
 
 
 func to_save() -> Dictionary:
-	return {"level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "task": _task, "task_from": _task_from,
-		"site": site, "stars": stars, "site_earned": site_earned, "learned": learned.duplicate()}
+	return {"level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
+		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "skill": skill.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "learned": learned.duplicate()}
 
 
 func from_save(data: Dictionary) -> void:
 	level = maxi(data.get("level", 1), 1)
 	xp = data.get("xp", 0)
 	goal = data.get("goal", 0)
+	_postponed.assign(data.get("postponed", []))
 	_task = data.get("task", -1)
 	_task_from = data.get("task_from", 0)
 	_task_idle = 0.0
+	fresh = data.get("fresh", FRESH.size())
+	_fresh_from = data.get("fresh_from", {}).duplicate()
 	site = data.get("site", 0)
 	stars = data.get("stars", 0)
+	pace = data.get("pace", 0.0)
+	skill.assign(data.get("skill", []))
+	sold = data.get("sold", {}).duplicate()
 	site_earned = data.get("site_earned", 0)
 	owned.clear()
 	for id: StringName in data.get("owned", {}):

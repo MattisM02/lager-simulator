@@ -6,6 +6,8 @@ extends CharacterBody3D
 
 const FORK_SPEED := 0.75
 const PICK_SIDE := 0.24
+## Kürzer gedrückt ist es ein Antippen: Dann fährt die Gabel von selbst bis zur passenden Höhe.
+const TAP := 0.22
 const PICK_ALONG := 0.4
 const PICK_ANGLE := deg_to_rad(14.0)
 
@@ -34,6 +36,8 @@ var lean := 0.0
 var hands: Array[Node3D] = []
 var feet: Array[Node3D] = []
 var has_fork := false
+## Was Displays und Klemmbrett zeigen, wenn für einen selbst nichts zu packen ist (Game.pause_note).
+var pause_note := {"page": {"head": "NORDHUB", "big": "Pause", "rows": [["Alles verladen", &""]]}, "team": [], "free": false}
 var fork_max := 0.0
 ## Z-Lage der Lastmitte auf der Gabel.
 var load_z := 0.0
@@ -71,10 +75,18 @@ var tracks: Array[Vector3] = []
 var _last_tracks: Array[Vector3] = []
 var body: Node3D
 var fork: Node3D
+## Zettel und Bildschirme für den Fahrer mit ihrer Größe; der Wegweiser verdeckt sie nicht.
+var panels: Dictionary[Node3D, Vector2] = {}
 var path: PathHint
+## Bildschirm für den Fahrer und die Seite, die er sonst zeigt.
+var screen: VehicleScreen
+var page := {}
 var _load_shape: CollisionShape3D
 var _shapes: Array[CollisionShape3D] = []
 var _fork_target := -1.0
+## Richtung und Dauer des laufenden Tastendrucks an der Gabel; 0, wenn er schon etwas bewirkt hat.
+var _press := 0.0
+var _pressed_for := 0.0
 var _tilt := Vector2.ZERO
 var _tilt_velocity := Vector2.ZERO
 var _hum: AudioStreamPlayer3D
@@ -145,9 +157,18 @@ func _physics_process(delta: float) -> void:
 		path.update(steers and (speed < -0.05 or throttle < 0.0), delta)
 		if not steers:
 			path.hide()
+	refresh_screen()
 	if has_fork:
 		_move_fork(lift, delta)
+		_notice_tap(lift, delta)
 	_animate(delta)
+
+
+## Beim Zurücksetzen zeigt der Bildschirm den Platz hinter dem Heck, sonst seine eigene Seite.
+func refresh_screen() -> void:
+	var next := path.page() if path and path.visible else page
+	if screen and next:
+		screen.show_page(next)
 
 
 ## Ein Fahrschritt. throttle und turn von -1 bis 1, turn > 0 lenkt nach links.
@@ -226,6 +247,82 @@ func set_fork_level(index: int) -> void:
 		_fork_target = clampf(Rack.LEVELS[index] + (0.2 if load_pallet else 0.03), 0.0, fork_max)
 
 
+func _notice_tap(lift: float, delta: float) -> void:
+	if not is_zero_approx(lift):
+		if _pressed_for == 0.0 and not _fork_latched:
+			_press = signf(lift)
+		_pressed_for += delta
+		if _fork_latched:
+			_press = 0.0
+		return
+	var tapped := _press if _pressed_for > 0.0 and _pressed_for < TAP else 0.0
+	_press = 0.0
+	_pressed_for = 0.0
+	if tapped > 0.0:
+		var level := next_level()
+		if level >= 0:
+			set_fork_level(level)
+	elif tapped < 0.0 and can_sink():
+		_fork_target = 0.0
+
+
+## Leere Gabel weit oben, unter der nichts zu greifen ist: Antippen senkt sie ganz.
+func can_sink() -> bool:
+	return has_fork and load_pallet == null and fork_height > 0.4 and pallet_in_reach() == null
+
+
+## Fährt die Gabel gerade von selbst?
+func fork_travels() -> bool:
+	return _fork_target >= 0.0
+
+
+## Nächste Ebene über der Gabel, die im Regal davor passt: mit Last ein freies Fach, ohne Last eine Palette.
+## -1, wenn keine da ist.
+func next_level() -> int:
+	if fork_max < 1.0 or (load_pallet == null and not _has_room()):
+		return -1
+	var column := _column_ahead()
+	if column.is_empty():
+		return -1
+	var gap := 0.2 if load_pallet else 0.03
+	for level in Rack.LEVELS.size():
+		var height: float = Rack.LEVELS[level] + gap
+		if height > fork_height + 0.3 and height <= fork_max + 0.01 and _suits(column, level):
+			return level
+	return -1
+
+
+## Steht die Gabel schon auf einer Ebene, an der es etwas zu tun gibt?
+func level_suits() -> bool:
+	var column := _column_ahead()
+	if column.is_empty():
+		return false
+	for level in Rack.LEVELS.size():
+		if absf(fork_height - Rack.LEVELS[level]) < 0.35 and _suits(column, level):
+			return true
+	return false
+
+
+func _suits(column: Dictionary, level: int) -> bool:
+	return ((column.rack as Rack).slots[level * Rack.PER_LEVEL + column.column] == null) == (load_pallet != null)
+
+
+## Regalsäule, auf die die Gabel zeigt: {rack, column} oder leer.
+func _column_ahead() -> Dictionary:
+	var result := {}
+	var nearest := 3.0
+	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+		if rack.global_position.distance_to(global_position) > 7.0 or not _aligned(rack.global_rotation.y):
+			continue
+		for column in Rack.PER_LEVEL:
+			var at := to_local(rack.slot_transform(column).origin)
+			var ahead := at.z * signf(load_z) - absf(load_z)
+			if absf(at.x) < 0.45 and ahead > -0.6 and ahead < nearest:
+				nearest = ahead
+				result = {"rack": rack, "column": column}
+	return result
+
+
 ## Alle Paletten auf der Gabel, die äußerste zuletzt.
 func loads() -> Array[Pallet]:
 	var result: Array[Pallet] = []
@@ -261,7 +358,7 @@ func empty_stack_in_reach() -> bool:
 func slot_in_reach() -> Dictionary:
 	if load_pallet == null:
 		return {}
-	var at := _load_point()
+	var at := load_point()
 	for rack: Rack in get_tree().get_nodes_in_group("racks"):
 		if rack.global_position.distance_to(global_position) > 6.0:
 			continue
@@ -278,13 +375,13 @@ func slot_in_reach() -> Dictionary:
 
 ## Wie weit die Last neben der Mitte des Fachs steht, aus Sicht des Fahrzeugs.
 func offset_to(slot: Dictionary) -> Vector3:
-	var way: Vector3 = global_basis.inverse() * ((slot.rack as Rack).slot_transform(slot.index).origin - _load_point())
+	var way: Vector3 = global_basis.inverse() * ((slot.rack as Rack).slot_transform(slot.index).origin - load_point())
 	return Vector3(way.x, 0, way.z)
 
 
 func grab(pallet: Pallet) -> void:
 	if is_inside_tree():
-		Noises.play(self, &"wood", _load_point(), -9.0, 1.35)
+		Noises.play(self, &"wood", load_point(), -9.0, 1.35)
 	load_pallet = pallet
 	if pallet.is_inside_tree():
 		fork_height = maxf(fork_height, pallet.global_position.y)
@@ -335,6 +432,23 @@ func show_orders(_orders: Array[Order], _pay := Callable()) -> void:
 
 func _animate(_delta: float) -> void:
 	pass
+
+
+## Wo Zettel und Bildschirme gerade im Bild stehen.
+func panel_rects(camera: Camera3D) -> Array[Rect2]:
+	var result: Array[Rect2] = []
+	for panel in panels:
+		var half := panels[panel] / 2
+		var corners: Array[Vector3] = []
+		for corner: Vector2 in [-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]:
+			corners.append(panel.global_transform * Vector3(corner.x, corner.y, 0))
+		if corners.any(camera.is_position_behind):
+			continue
+		var box := Rect2(camera.unproject_position(corners[0]), Vector2.ZERO)
+		for corner in corners:
+			box = box.expand(camera.unproject_position(corner))
+		result.append(box.grow(8))
+	return result
 
 
 ## Der nächste Schritt des Wegweisers, für Fahrzeuge mit Halterung am Lenker.
@@ -420,6 +534,8 @@ func _move_fork(lift: float, delta: float) -> void:
 			pallet = Pallet.create()
 		if pallet:
 			grab(pallet)
+			_press = 0.0
+			_pressed_for = TAP
 	if lift < 0.0 and load_pallet and _fork_target < 0.0:
 		var slot := slot_in_reach()
 		if not slot.is_empty():
@@ -438,7 +554,7 @@ func _move_fork(lift: float, delta: float) -> void:
 	fork.position.y = fork_height
 	_place_load_shape()
 	if load_pallet and lift < 0.0 and fork_height <= 0.0:
-		_drop(Transform3D(Basis(Vector3.UP, load_pallet.global_rotation.y), _load_point()), {})
+		_drop(Transform3D(Basis(Vector3.UP, load_pallet.global_rotation.y), load_point()), {})
 
 
 func _drop(at: Transform3D, slot: Dictionary) -> void:
@@ -460,7 +576,7 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 	pallet_dropped.emit(pallet)
 
 
-func _load_point() -> Vector3:
+func load_point() -> Vector3:
 	return to_global(Vector3(0, fork_height, load_z))
 
 

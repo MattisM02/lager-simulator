@@ -15,4 +15,6 @@ const TREES := 32
 ## Hof, Straßen und Fassade. Die Kamera lässt OUTSIDE weg, wenn sie in der Halle steht und
 ## kein Tor im Bild ist. Schatten und Spiegelungen bleiben davon unberührt.
 const OUTDOOR := 64
+## Schwebende Beträge.
+const FLOATING := 128
 const OUTSIDE := OUTDOOR | TREES

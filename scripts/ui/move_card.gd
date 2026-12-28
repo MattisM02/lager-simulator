@@ -21,6 +21,8 @@ var _title: Label
 var _stars: Label
 var _text: Label
 var _go: Button
+## Weg zum nächsten Stern.
+var _way: ProgressBar
 
 
 func _init() -> void:
@@ -37,6 +39,15 @@ func _init() -> void:
 	_stars = Ui.label(top, Ui.SMALL, Ui.ACCENT, Ui.BOLD)
 	_text = Ui.label(lines, Ui.SMALL, Ui.MUTED)
 	_text.clip_text = true
+	_way = ProgressBar.new()
+	_way.show_percentage = false
+	_way.max_value = 1.0
+	_way.step = 0.0
+	_way.custom_minimum_size.y = 5
+	_way.mouse_filter = MOUSE_FILTER_IGNORE
+	_way.add_theme_stylebox_override("background", Ui.box(Ui.EDGE, 2))
+	_way.add_theme_stylebox_override("fill", Ui.box(Ui.ACCENT, 2))
+	lines.add_child(_way)
 	_go = Button.new()
 	_go.focus_mode = FOCUS_NONE
 	_go.custom_minimum_size = BUTTON_SIZE
@@ -65,20 +76,21 @@ func refresh(progress: Progress) -> void:
 		_state = now
 		_dress()
 	_title.text = "Umzug: neuer Standort %s" % Site.title(progress.site + 1)
-	_stars.text = "Du hast %d %s" % [progress.stars, "Stern" if progress.stars == 1 else "Sterne"]
-	_stars.visible = progress.stars > 0
+	var have := "Du hast %d %s" % [progress.stars, "Stern" if progress.stars == 1 else "Sterne"] if progress.stars else ""
+	_stars.text = " · ".join([have, Progress.next_luggage(progress.stars)].filter(func(part: String) -> bool: return part != ""))
 	var bonus := roundi(Progress.STAR_BONUS * 100.0)
+	_way.value = progress.star_part()
 	match now:
 		State.LOCKED:
 			_text.text = "Neuanfang an einem größeren Standort. Dafür gibt es Sterne: je +%d %% Erlös, für immer." % bonus
 			_go.text = "Ab Lagerstufe %d" % Progress.MOVE_LEVEL
 		State.EARLY:
-			_text.text = "Für den ersten Stern hat dieser Standort noch zu wenig umgesetzt. Verlade mehr Aufträge."
+			_text.text = "Noch %s Umsatz an diesem Standort bis zum nächsten Stern. Jeder bringt +%d %% Erlös, für immer." % [Ui.euro(progress.star_left()), bonus]
 			_go.text = "Mehr Umsatz nötig"
 		State.READY:
 			var ahead := progress.stars_ahead()
-			_text.text = "Neuanfang mit %d %s. Jeder bringt +%d %% Erlös, für immer." % [
-					ahead, "neuem Stern" if ahead == 1 else "neuen Sternen", bonus]
+			_text.text = "Umzug bringt jetzt %d %s, je +%d %% Erlös. Der nächste kommt nach %s mehr Umsatz." % [
+					ahead, "Stern" if ahead == 1 else "Sterne", bonus, Ui.euro(progress.star_left())]
 			_go.text = "Umziehen …"
 
 

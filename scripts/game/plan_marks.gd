@@ -12,6 +12,8 @@ const GAP := 10.0
 const RACK_REACH := 95.0
 
 const LOAD_BAR := 0.36
+## Luft zwischen Text und Rand der Karte, in Metern.
+const CARD_PAD := Vector2(0.7, 0.3)
 
 ## Flächen der Anzeige, hinter denen kein Schild liegen soll. Das HUD trägt sie ein.
 var panels: Array[Rect2] = []
@@ -22,6 +24,10 @@ var _shifts := {}
 var _signs: Array[Label3D] = []
 ## Unter jedem Torschild: wie voll der Lkw ist.
 var _loads: Array[ShaderMaterial] = []
+## Schild -> die dunkle Karte dahinter.
+var _cards := {}
+## Schild -> [Text, Größe der Karte], damit der Text nicht in jedem Bild neu vermessen wird.
+var _sizes := {}
 var _hall_sign: Label3D
 ## Prämien, die im Wareneingang noch auf dem Boden stehen.
 var _bonus_sign: Label3D
@@ -40,7 +46,8 @@ func _init(game: Game) -> void:
 		_signs.append(_sign(Vector3(spot.x, 3.4, spot.y)))
 		_loads.append(_load_bar(_signs[-1]))
 	_hall_sign = _sign(Vector3(Wing.EAST - Wing.WIDTH / 2, Wing.HEIGHT + 2.0, Wing.SOUTH - 9.0))
-	_bonus_sign = _sign((Hall.inbound_slot(0) + Hall.inbound_slot(Report.INBOUND_SLOTS - 1)) / 2.0 + Vector3.UP * 3.4)
+	# Unter dem Wareneingang: Darüber verdeckte es Paletten und die erwarteten Lieferungen.
+	_bonus_sign = _sign(Vector3(Hall.INBOUND_AREA.get_center().x, 0.6, Hall.INBOUND_AREA.end.y + 2.9))
 	_bonus_sign.modulate = WAITING
 	_look.shader = load("res://assets/shaders/beacon.gdshader")
 	var plane := PlaneMesh.new()
@@ -71,8 +78,9 @@ func _load_bar(sign: Label3D) -> ShaderMaterial:
 
 static func load_colors(truck: Truck) -> PackedColorArray:
 	var result := PackedColorArray()
+	var there := truck.loads if truck.is_docked() else 0
 	for i in 9:
-		result.append(Rack.FREE if i >= truck.loads else EARNED if truck.loads >= Truck.CAPACITY else WAITING)
+		result.append(Rack.FREE if i >= there else EARNED if truck.loads >= Truck.CAPACITY else WAITING)
 	return result
 
 
@@ -80,15 +88,54 @@ func _sign(at: Vector3) -> Label3D:
 	var result := Geo.sign_text(self, "", at, 0.62, EARNED)
 	result.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	result.no_depth_test = true
-	result.outline_size = 30
-	result.outline_modulate = Color(0.02, 0.1, 0.05)
+	result.outline_size = 10
+	result.outline_modulate = Color(0.01, 0.015, 0.02)
 	result.render_priority = 3
 	result.outline_render_priority = 2
 	result.visible = false
 	result.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_homes[result] = at
 	_shifts[result] = Vector2.ZERO
+	_cards[result] = card_behind(result)
 	return result
+
+
+## Dunkle Karte hinter einem Schild. Größe und Farbe trägt ein, wer das Schild bewegt.
+static func card_behind(sign: Label3D) -> ShaderMaterial:
+	var look := ShaderMaterial.new()
+	look.shader = load("res://assets/shaders/sign_card.gdshader")
+	look.render_priority = 1
+	var card := MeshInstance3D.new()
+	card.name = "Card"
+	card.mesh = QuadMesh.new()
+	card.material_override = look
+	card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	card.custom_aabb = AABB(Vector3(-4, -4, -4), Vector3(8, 8, 8))
+	sign.add_child(card)
+	return look
+
+
+## Platz der Karte in Metern: Text und, am Tor, der Ladebalken darunter.
+func card_size(sign: Label3D) -> Vector2:
+	var known: Array = _sizes.get(sign, ["", Vector2.ZERO])
+	if known[0] == sign.text:
+		return known[1]
+	var size := Crew.tag_size(sign)
+	if sign in _signs:
+		size = Vector2(maxf(size.x, 2.3), size.y + LOAD_BAR)
+	_sizes[sign] = [sign.text, size + CARD_PAD]
+	return size + CARD_PAD
+
+
+func _fit_cards(amount: float) -> void:
+	for sign: Label3D in _cards:
+		if not sign.visible:
+			continue
+		var look: ShaderMaterial = _cards[sign]
+		look.set_shader_parameter("size", card_size(sign))
+		look.set_shader_parameter("drop", LOAD_BAR / 2 if sign in _signs else 0.0)
+		look.set_shader_parameter("tint", sign.modulate)
+		look.set_shader_parameter("amount", amount)
 
 
 ## Rückt die Schilder, die sonst verdeckt oder angeschnitten wären, ins freie Bild.
@@ -108,12 +155,12 @@ func _seat(delta: float) -> void:
 		if screen.has_point(at):
 			var depth := -(camera.global_transform.affine_inverse() * home).z
 			var scaling := screen.size.y / (2.0 * depth * tan(deg_to_rad(camera.fov) / 2.0))
-			var size := Vector2(sign.get_aabb().size.x, sign.get_aabb().size.y) * scaling
-			# Der Ladebalken unter dem Text braucht auch Platz.
-			var bar := Vector2(0, LOAD_BAR * scaling if sign in _signs else 0.0)
-			var box := free_spot(Rect2(at - size / 2.0, size + bar), screen.grow(-GAP), taken)
+			var size := card_size(sign) * scaling
+			# Der Ladebalken hängt unter dem Text, die Karte sitzt also etwas tiefer als das Schild.
+			var corner := at - size / 2.0 + Vector2(0, LOAD_BAR * scaling / 2.0 if sign in _signs else 0.0)
+			var box := free_spot(Rect2(corner, size), screen.grow(-GAP), taken)
 			taken.append(box)
-			wanted = box.position + size / 2.0 - at
+			wanted = box.position - corner
 		var shift: Vector2 = (_shifts[sign] as Vector2).lerp(wanted, 1.0 - exp(-12.0 * delta))
 		_shifts[sign] = shift
 		sign.global_position = home if shift.length() < 0.5 else camera.project_position(at + shift,
@@ -194,6 +241,11 @@ func point(advice: Dictionary) -> void:
 	_look.set_shader_parameter("tint", URGENT if advice.urgent else Ui.ACCENT)
 
 
+## Wo das Schild einer Ladebahn schwebt.
+func lane_spot(lane: int) -> Vector3:
+	return _signs[lane].position
+
+
 ## amount: wie weit die Planung eingeblendet ist, wie bei den Schildern der Regale.
 func show_marks(amount: float, delta: float) -> void:
 	visible = amount > 0.01
@@ -208,12 +260,15 @@ func show_marks(amount: float, delta: float) -> void:
 		sign.transparency = 1.0 - amount
 	_seat(delta)
 	_seat_racks()
+	_fit_cards(amount)
 	_wait -= delta
 	if _wait > 0.0:
 		return
 	_wait = 0.25
 	for lane in _signs.size():
-		_signs[lane].visible = lane < Hall.outbound_gates().size()
+		_signs[lane].visible = lane < _game.served_lanes()
+		if not _signs[lane].visible:
+			continue
 		var open := 0
 		var worth := 0
 		for order in _game.orders:
@@ -223,9 +278,13 @@ func show_marks(amount: float, delta: float) -> void:
 		_signs[lane].modulate = WAITING if open else EARNED
 		_signs[lane].text = ("WA %d: %d offen\n+%s" % [lane + 1, open, Ui.euro(worth)] if open
 				else "WA %d\n%s/min" % [lane + 1, Ui.euro(_game.report.per_minute(lane))])
-		if _signs[lane].visible:
-			_loads[lane].set_shader_parameter("fields", load_colors(_game.truck_at(lane)))
-			_loads[lane].set_shader_parameter("drop", Crew.tag_size(_signs[lane]).y / 2 + LOAD_BAR / 2)
+		var truck := _game.truck_at(lane)
+		if not truck.is_docked():
+			_signs[lane].text += "\nLkw unterwegs"
+		elif truck.loads > 0 and truck.has_room():
+			_signs[lane].text += "\nLkw voll: +%s" % Ui.euro(_game.full_truck_bonus(lane))
+		_loads[lane].set_shader_parameter("fields", load_colors(truck))
+		_loads[lane].set_shader_parameter("drop", Crew.tag_size(_signs[lane]).y / 2 + LOAD_BAR / 2)
 	var waiting := get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size()
 	_bonus_sign.visible = waiting > 0
 	_bonus_sign.text = "%d× einlagern\n+%s" % [waiting, Ui.euro(waiting * _game.storing_pay())]

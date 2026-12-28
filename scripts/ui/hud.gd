@@ -20,8 +20,10 @@ var _effects: Control
 var _prompt: PanelContainer
 var _prompt_key: Label
 var _prompt_text: Label
+var _pays := RegEx.create_from_string("\\+[\\d.]+ €")
 var _prompt_shown := ""
 var _gauge: Gauge
+var _fork_view := ForkView.new()
 var _help: PanelContainer
 var _help_rows: GridContainer
 var _help_shown := []
@@ -52,6 +54,7 @@ func _ready() -> void:
 	_root.add_child(_status)
 	_status.position = Vector2(Ui.MARGIN, Ui.MARGIN)
 	_status.shop_wanted.connect(toggle_shop)
+	_status.quick.bought.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
 	_orders = OrderCards.new(_game, pictures.goods)
 	_root.add_child(_orders)
 	Ui.place(_orders, Control.PRESET_TOP_RIGHT, Rect2(-OrderCards.WIDTH - Ui.MARGIN, Ui.MARGIN, OrderCards.WIDTH, 0))
@@ -72,6 +75,10 @@ func _ready() -> void:
 	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_gauge)
 	Ui.place(_gauge, Control.PRESET_BOTTOM_RIGHT, Rect2(-256, -164, 240, 148))
+	_root.add_child(_fork_view)
+	_game.storing_paid.connect(_fork_view.show_pay)
+	var wide := ForkView.SIZE + Vector2i(8, 8)
+	Ui.place(_fork_view, Control.PRESET_BOTTOM_RIGHT, Rect2(-Ui.MARGIN - wide.x, -172 - wide.y, wide.x, wide.y))
 	_help = Ui.panel(_root)
 	Ui.place(_help, Control.PRESET_BOTTOM_LEFT, Rect2(Ui.MARGIN, -56, 40, 40))
 	_help.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -125,19 +132,25 @@ func _ready() -> void:
 				_sounds.coin(_game.tour, true))
 	_ring = GripRing.new(_game)
 	_root.add_child(_ring)
-	_game.progress.leveled.connect(_notices.show_level)
+	_game.progress.leveled.connect(func(level: int) -> void: _notices.show_level(level, _game.progress))
 	_game.progress.goal_reached.connect(_notices.show_goal)
 	_game.progress.milestone_reached.connect(_notices.show_milestone)
 	add_child(_sounds)
+	_status.stepped.connect(func() -> void: _sounds.play(&"grip"))
 	_game.progress.leveled.connect(func(_level: int) -> void: _sounds.play(&"level"))
 	_game.progress.goal_reached.connect(func(_goal: Dictionary) -> void: _sounds.play(&"goal"))
 	_game.progress.milestone_reached.connect(func(_id: StringName, _tier: int) -> void: _sounds.play(&"goal"))
 	_game.rushed.connect(_notices.show_rush)
+	_game.demanded.connect(_notices.show_demand)
+	_game.progress.good_leveled.connect(_notices.show_good)
+	_game.progress.good_leveled.connect(func(_good: StringName, _level: int) -> void: _sounds.play(&"goal"))
+	_game.demanded.connect(func(_good: StringName) -> void: _sounds.play(&"rush"))
 	_game.moved_in.connect(func() -> void: _notices.show_arrival(_game.progress))
 	_game.furnished.connect(_notices.show_fitting)
 	_game.rushed.connect(func(_order: Order) -> void: _sounds.play(&"rush"))
 	_shop.opened.connect(_sounds.play.bind(&"open"))
 	_shop.closed.connect(_sounds.play.bind(&"close"))
+	_game.built.connect(func() -> void: _sounds.play(&"goal"))
 	_game.wall_used.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
 	_shop.bought.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
 
@@ -159,19 +172,27 @@ func _input(event: InputEvent) -> void:
 		var muted := not AudioServer.is_bus_mute(0)
 		AudioServer.set_bus_mute(0, muted)
 		show_message("Ton aus" if muted else "Ton an")
-	elif event.is_action_pressed("toggle_help") and _help.visible:
+	elif event.is_action_pressed("toggle_help") and not _shop.is_open:
 		var mode := _help_mode()
 		_game.progress.learned[mode] = 0.0 if _knows_keys() else LEARN_TIME
 		_show_help(_help_lines(_game.player.vehicle))
+		_status.wake()
 	elif event.is_action_pressed("toggle_guide"):
 		_game.guide_on = not _game.guide_on
 		show_message("Wegweiser an" if _game.guide_on else "Wegweiser aus")
 	elif _welcome.visible:
+		if _game.curtained:
+			return
 		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_text_submit") or event.is_action_pressed("ui_accept"):
 			_welcome.proceed()
 			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("toggle_shop"):
+			_welcome.proceed(true)
+			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("fork_down") and _plan.visible and not _shop.is_open:
 		_plan.report_row().help()
+		get_viewport().set_input_as_handled()
+	elif _plan.visible and _game.player.rig.is_plan() and not _shop.is_open and _plan.take_key(event):
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("toggle_shop"):
 		toggle_shop()
@@ -207,11 +228,16 @@ func _process(delta: float) -> void:
 	var player := _game.player
 	var planning := player.rig.is_plan()
 	var menu := _shop.is_open or _welcome.visible
+	if _welcome.visible and not _game.curtained:
+		_welcome.count_up()
 	_notices.hold = _shop.is_open
 	if _shop.warm != _game.warm_up:
 		_shop.warm = _game.warm_up
 		_status.warm = _game.warm_up
 	_status.tick(delta, _game.money - _held)
+	# In der Planung springt das Steuerkreuz in die Kachelleiste, dort kauft der Zeiger.
+	_status.quick.tick(delta, not menu and not _game.curtained and not (planning and Pad.active))
+	_status.fade(not planning and not menu, delta)
 	_show_prompt("" if planning or menu else player.prompt())
 	_plan.visible = planning or _game.warm_up
 	_ring.visible = not planning and not menu
@@ -220,12 +246,17 @@ func _process(delta: float) -> void:
 	if _game.warm_up:
 		shown = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max > 1.0).front()
 	_gauge.show_vehicle(shown)
-	_help.visible = not planning
-	if not planning and not menu:
+	_fork_view.warm = _game.warm_up
+	_fork_view.tick(delta, null if menu else shown, player.rig.zoom < lerpf(CameraRig.THIRD_NEAR, CameraRig.THIRD, 0.6))
+	# Der Flug zur Ankunft gehört dem neuen Standort.
+	var arriving := player.rig.is_arriving()
+	_help.visible = not planning and not arriving
+	if not menu:
 		_learn(delta)
-	_waypoint.tick(delta, player, _game.guide_on and not planning and not menu, [_status, _orders, _help, _gauge])
+	_waypoint.tick(delta, player, _game.guide_on and not planning and not menu and not arriving, [_status, _orders, _help, _gauge, _fork_view])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")
+		_plan.known = _knows_keys() if planning else false
 		_plan.show_tool(planner.tool, planner.can_undo())
 	_slow -= delta
 	if _slow <= 0.0:
@@ -238,7 +269,7 @@ func _start() -> void:
 	_started = true
 	if not _game.away.is_empty():
 		_held = _game.away.amount
-		_welcome.open(_game.away)
+		_welcome.open(_game.away, _offers())
 		_update_menu()
 	_status.set_money(_game.money - _held)
 
@@ -246,21 +277,24 @@ func _start() -> void:
 func _refresh() -> void:
 	_waypoint.show_step(Guide.next_step(_game) if _game.guide_on else {})
 	var progress := _game.progress
-	var offers := 0
-	for id: StringName in Progress.UPGRADES:
-		if progress.is_unlocked(id) and not progress.is_maxed(id) and _game.money >= progress.price(id):
-			offers += 1
-	_status.refresh(offers)
+	_status.refresh(_offers())
 	if _plan.visible:
 		_game.player.rig.covered = _plan.size.y / get_viewport().get_visible_rect().size.y
-	_orders.below = _plan.size.y + 2 * Ui.MARGIN if _plan.visible else OrderCards.BELOW
+	_orders.below = _plan.size.y + _plan.strip.size.y + Ui.GAP + 2 * Ui.MARGIN if _plan.visible else 180.0 + _fork_view.size.y + Ui.GAP if _fork_view.visible else OrderCards.BELOW
 	_orders.refresh()
-	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _plan.get_global_rect()]
+	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _plan.get_global_rect(), _plan.strip.get_global_rect()]
 	_show_help(_help_lines(_game.player.vehicle))
 	if _shop.visible:
 		_shop.refresh()
 	if _plan.visible:
 		_plan.refresh()
+
+
+## Wie viele Ausbauten das Geld gerade hergibt.
+func _offers() -> int:
+	var progress := _game.progress
+	return Progress.UPGRADES.keys().filter(func(id: StringName) -> bool:
+			return progress.is_unlocked(id) and not progress.is_maxed(id) and _game.money >= progress.price(id)).size()
 
 
 ## Der Knopf neben der Lage: bestellen, Regal in die Hand nehmen, einstellen oder hinschauen.
@@ -284,11 +318,13 @@ func _update_menu() -> void:
 	_game.player.in_menu = _shop.is_open or _welcome.visible or _pause.is_open
 
 
-func _collect_absence() -> void:
+func _collect_absence(spend: bool) -> void:
 	_sounds.coin(3, true)
 	_held = 0
 	_update_menu()
 	_fly_coins(_root.size / 2)
+	if spend:
+		toggle_shop()
 
 
 func _on_paid(amount: int, at: Vector3, by_hand: bool) -> void:
@@ -349,10 +385,14 @@ func _show_prompt(text: String) -> void:
 		_prompt_text.text = parts[1].strip_edges()
 	else:
 		_prompt_text.text = text
+	# Grün, wenn der Handgriff Geld bringt.
+	Ui.tint(_prompt_text, Ui.MONEY if _pays.search(text) else Ui.TEXT)
 
 
 ## [Tasten, was sie tun]
 func _help_mode() -> String:
+	if _game.player.rig.is_plan():
+		return "Planung"
 	return _game.player.vehicle.title if _game.player.vehicle else "Fuß"
 
 
@@ -363,10 +403,25 @@ func _knows_keys() -> bool:
 ## Zählt nur, wenn man wirklich unterwegs ist.
 func _learn(delta: float) -> void:
 	var player := _game.player
-	var pace := absf(player.vehicle.speed) if player.vehicle else player.velocity.length()
+	_tell_of_sprint(delta)
+	var pace := 1.0 if player.rig.is_plan() else absf(player.vehicle.speed) if player.vehicle else player.velocity.length()
 	if pace > 0.5 and not _knows_keys():
 		var learned := _game.progress.learned
 		learned[_help_mode()] = learned.get(_help_mode(), 0.0) + delta
+
+
+## Wer schon länger spielt, hat die Tastenliste eingeklappt und erfährt es einmal so.
+func _tell_of_sprint(delta: float) -> void:
+	var learned := _game.progress.learned
+	var player := _game.player
+	if learned.get("rennen", 0.0) >= 4.0 or _game.progress.goal == 0:
+		return
+	if player.sprinting:
+		learned["rennen"] = 4.0
+	elif player.vehicle == null and player.has_control() and player.velocity.length() > 3.0:
+		learned["rennen"] = learned.get("rennen", 0.0) + delta
+		if learned["rennen"] >= 4.0:
+			show_message("%s halten: rennen" % ("RB" if Pad.active else "Umschalt"))
 
 
 func _help_lines(vehicle: Vehicle) -> Array:
@@ -374,7 +429,7 @@ func _help_lines(vehicle: Vehicle) -> Array:
 	if _knows_keys():
 		return [["F1", "Tasten zeigen"]]
 	if vehicle == null:
-		lines = [["WASD", "Gehen"], ["E", "Benutzen"]]
+		lines = [["WASD", "Gehen"], ["Umschalt", "Rennen"], ["E", "Benutzen, halten für mehr"]]
 	else:
 		lines = [["WASD", "Fahren"], ["Leertaste", "Bremse"]]
 		if vehicle.has_fork:

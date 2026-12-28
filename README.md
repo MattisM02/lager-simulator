@@ -32,9 +32,19 @@ Rundherum:
 - Schilder in der Planung: Über jedem Ausgang steht, wie viele Aufträge dort warten und was sie bringen
 - Rücklicht, Bremslicht und weißes Licht beim Zurücksetzen an allen Fahrzeugen, nachts kräftige Scheinwerfer
 - Blauer Warnpunkt: Er eilt dem fahrenden Stapler auf dem Boden voraus, vorwärts wie rückwärts
-- Rückfahrhilfe: Linien am Boden zeigen beim Zurücksetzen den Weg und werden rot, wo man anstößt
-- Personal, das Aufträge allein packt, und Verdienst auch in Abwesenheit
-- Umzug an fünf Standorte mit eigener Kulisse; Sterne erhöhen den Erlös dauerhaft
+- Rückfahrhilfe: Eine leuchtende Spur am Boden zeigt beim Zurücksetzen den Weg und wird rot, wo man anstößt; der Bildschirm nennt den Platz hinter dem Heck
+- Regenschauer ziehen durch: nasser Hof mit Tropfenringen, graues Licht, danach trocknet es ab; solange es schüttet, zahlt jeder Auftrag 25 % mehr, und Räder und Sohlen tragen das Wasser in die Halle
+- Die Zielkarte führt in vier Schritten durch den ersten Auftrag
+- Personal lässt sich anspornen: hingehen und E, oder in der Planung anklicken; es arbeitet dann 25 s doppelt so schnell
+- Ab und zu liegen verlorene Päckchen in der Halle: einsammeln bringt Finderlohn, mit dem Fahrrad doppelt; jede dritte Runde liegt auf dem Hof
+- Tafeln über den Toren sagen, wie viele Paletten bis zur Prämie für den vollen Lkw fehlen und wann er unterwegs ist
+- Bestellte Ware zeigt am Boden ihren Platz und zählt herunter, bis der Lkw sie bringt
+- Beim Bauen steht an der Vorschau, warum etwas nicht passt; Flächen, die frei bleiben müssen, sind schraffiert
+- Ein Rahmen zeigt beim Packen die Kiste, um die es geht: grün, wenn der Auftrag sie braucht, rot, wenn nicht
+- Ruhiges Bild beim Laufen und Fahren (Ich-Ansicht und dritte Person): Stufe, Ziel und Laden blenden aus und kommen wieder, sobald sich dort etwas tut (F1 holt sie zurück)
+- Luftbild: Hallendach mit Dachbahnen, Lichtkuppeln, Lüftungsgeräten und Laufsteg; Solarmodule lassen dafür Platz; Schatten bis zum Horizont, Äcker mit Furchen, Saatreihen und Fahrgassen
+- Personal, das Aufträge allein packt, und Verdienst auch in Abwesenheit (bis zu 8 Stunden, mit halber Kraft)
+- Umzug an fünf Standorte mit eigener Kulisse; Sterne erhöhen den Erlös dauerhaft; je mehr man hat, desto mehr Umsatz braucht der nächste
 - Spielstand speichert sich selbst, Lkw- und Straßenverkehr, Gamepad
 - Wetter: Schauer ziehen über den Hof, der Asphalt wird nass, auf dem Hallendach trommelt es
 

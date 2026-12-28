@@ -19,9 +19,14 @@ var helper := -1
 var gripped := 0
 ## Eilauftrag: So viele Sekunden zahlt der Kunde noch doppelt, wenn man selbst verlädt. 0 = normal.
 var rush := 0.0
+## So lange packt man schon an der Palette dafür, −1 = keine Uhr. Steht nicht im Spielstand.
+var seconds := -1.0
+## Zuschlag für schnelles Packen, wenn man jetzt verlädt.
+var haste := 1.0
 
 
-static func random(order_number: int, rng: RandomNumberGenerator) -> Order:
+## sure: Diese Ware ist auf jeden Fall dabei.
+static func random(order_number: int, rng: RandomNumberGenerator, sure := &"") -> Order:
 	var order := Order.new()
 	order.number = order_number
 	order.lane = rng.randi_range(0, Hall.outbound_gates().size() - 1)
@@ -29,7 +34,7 @@ static func random(order_number: int, rng: RandomNumberGenerator) -> Order:
 	# Aufträge werden mit der Zeit größer.
 	var kinds := rng.randi_range(1, clampi(1 + order_number / 3, 2, goods.size()))
 	for i in kinds:
-		var good: StringName = goods.pop_at(rng.randi_range(0, goods.size() - 1))
+		var good: StringName = goods.pop_at(goods.find(sure) if i == 0 and sure else rng.randi_range(0, goods.size() - 1))
 		var amount := rng.randi_range(1, clampi(2 + order_number / 4, 3, 5))
 		order.lines[good] = amount
 		order.reward += amount * int(Goods.CATALOG[good].sell)
@@ -39,12 +44,21 @@ static func random(order_number: int, rng: RandomNumberGenerator) -> Order:
 	return order
 
 
+## Was eine gefragte Ware auf den Grundpreis aufschlägt.
+func extra_for(good: StringName, factor: float) -> int:
+	return roundi(lines.get(good, 0) * int(Goods.CATALOG[good].sell) * (factor - 1.0) * (EXPRESS if is_express() else 1.0)) if good else 0
+
+
 func is_express() -> bool:
 	return lane == Hall.EXPRESS_LANE
 
 
 func rush_clock() -> String:
-	var left := ceili(rush)
+	return clock(rush)
+
+
+static func clock(time: float) -> String:
+	var left := ceili(time)
 	return "%d:%02d" % [left / 60, left % 60]
 
 
@@ -55,17 +69,29 @@ func crates() -> int:
 	return result
 
 
-## Der Auftrag, zu dem die Palette am besten passt; ohne Palette der eilige oder der älteste. Oder null.
+## Der Auftrag, zu dem die Palette am besten passt; solange nichts gepackt ist, der eilige oder
+## der älteste. Oder null.
 static func best_for(orders: Array[Order], pallet: Pallet) -> Order:
 	var best: Order = null
 	var least := INF
+	var started := pallet != null and not pallet.crates.is_empty()
 	for order in orders:
 		# Bei Gleichstand gewinnt der eilige.
-		var wrong := (order.crates_off(pallet) if pallet else 0) - (0.5 if order.rush > 0.0 else 0.0)
+		var wrong := (order.misfit(pallet) if started else 0) - (0.5 if order.rush > 0.0 else 0.0)
 		if wrong < least:
 			least = wrong
 			best = order
 	return best
+
+
+## Wie schlecht die Palette passt. Fehlendes legt man noch dazu, was nicht hineingehört, wiegt schwer:
+## Sonst gälte die erste Kiste für einen großen Auftrag als falsch gepackter kleiner.
+func misfit(pallet: Pallet) -> int:
+	var contents := pallet.contents()
+	var result := crates_off(pallet)
+	for good: StringName in contents:
+		result += maxi(contents[good] - lines.get(good, 0), 0) * 100
+	return result
 
 
 ## Wie viele Kisten zu viel oder zu wenig auf der Palette stehen.

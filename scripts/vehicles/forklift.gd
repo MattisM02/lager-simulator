@@ -14,6 +14,7 @@ var warm_up := false
 var _rear: Array[Node3D] = []
 var _mast: Node3D
 var _warning: SpotLight3D
+var laser := ForkLaser.new(self)
 
 
 ## Hinter dem Heck auf Höhe der Spiegel, Blick nach hinten und leicht nach unten.
@@ -21,6 +22,7 @@ const MIRROR_EYE := Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 0.985, 0.174
 
 
 func _build() -> void:
+	add_child(laser)
 	title = "Gabelstapler"
 	price = 4000
 	max_forward = 4.4
@@ -36,7 +38,9 @@ func _build() -> void:
 	steer_speed = deg_to_rad(125.0)
 	grip = 2.9
 	seat = Vector3(0, 0.42, 0.3)
-	eye_height = 1.33
+	# Zurückgelehnt, damit das Lenkrad im Bild liegt.
+	eye_height = 1.32
+	eye_reach = -0.12
 	hip = Vector3(0, 0.99, 0.36)
 	lean = 0.1
 	has_fork = true
@@ -73,6 +77,8 @@ func _build() -> void:
 	hull.box(screen, Vector3(0.176, 0.126, 0.004), Vector3(0.36, 1.36, -0.385) + face.z * 0.0125, Vector3(-22, -18, 0))
 	_display.transform = Transform3D(face, Vector3(0.36, 1.36, -0.385) + face.z * 0.0145)
 	body.add_child(_display)
+	panels = {_display: _display.size}
+	self.screen = _display
 	# Sitz
 	hull.hull(dark, [Vector2(0.11, 0.77), Vector2(0.11, 0.87), Vector2(0.2, 0.9), Vector2(0.58, 0.87), Vector2(0.6, 0.77)],
 			0.5, Vector3.ZERO, 0.035, 0.05)
@@ -98,7 +104,7 @@ func _build() -> void:
 	hull.instance(body)
 
 	_wheel = Node3D.new()
-	_wheel.position = Vector3(0, 1.13, -0.08)
+	_wheel.position = Vector3(0, 1.17, -0.11)
 	_wheel.rotation_degrees.x = 32
 	body.add_child(_wheel)
 	var ring := Geo.new()
@@ -263,23 +269,24 @@ func _tire(at: Vector3, radius: float) -> Node3D:
 
 ## Gabelhöhe und Ladung; passt die Palette zu einem Auftrag, auch das Tor.
 func show_orders(orders: Array[Order], _pay := Callable()) -> void:
-	var page := {"head": "GABEL", "big": ("%.1f m" % fork_height).replace(".", ","), "gauge": snappedf(fork_height, 0.02),
+	var next := {"head": "GABEL", "big": ("%.1f m" % fork_height).replace(".", ","), "gauge": snappedf(fork_height, 0.02),
 			"top": fork_max, "rows": [["leer", &""]]}
 	if load_pallet:
 		var contents := load_pallet.contents()
-		page.rows = contents.keys().map(func(good: StringName) -> Array: return ["%d× %s" % [contents[good], Goods.title(good)], good])
+		next.rows = contents.keys().map(func(good: StringName) -> Array: return ["%d× %s" % [contents[good], Goods.title(good)], good])
 		if contents.is_empty():
-			page.rows = [["leere Palette", &""]]
+			next.rows = [["leere Palette", &""]]
 		var order := Order.best_for(orders, load_pallet)
 		if order and order.matches(load_pallet):
-			page.head = "AB ZU WA %d" % (order.lane + 1)
-			page.done = true
-	_display.show_page(page)
+			next.head = "AB ZU WA %d" % (order.lane + 1)
+			next.done = true
+	page = next
 
 
 func _animate(delta: float) -> void:
 	_warn(delta)
 	_update_mirrors()
+	laser.update(delta)
 	_wheel.rotation.y = steer * 3.0
 	for wheel in _rear:
 		wheel.rotation.y = -steer
@@ -319,6 +326,8 @@ func prepare_mirrors() -> void:
 	look.ambient_light_color = Color(1.0, 0.98, 0.95)
 	look.ambient_light_energy = 0.5
 	eye.environment = look
+	# Wird je Bild gesetzt, nicht im Physiktakt.
+	eye.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_rear_view.add_child(eye)
 	add_child(_rear_view)
 	eye.make_current()

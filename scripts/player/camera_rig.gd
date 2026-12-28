@@ -15,14 +15,21 @@ const AERIAL_DISTANCE := 145.0
 const AERIAL_PITCH := deg_to_rad(-76.0)
 const WHEEL_STEP := 0.03
 const SMOOTH_TIME := 0.34
+## Ankunft am neuen Standort: so lange steht das Luftbild, so gemächlich geht es hinunter.
+const ARRIVAL_PAUSE := 1.1
+const ARRIVAL_TIME := 1.5
 ## Der Flug zwischen Boden und Planung darf länger dauern, sonst kippt der Blick zu hastig.
 const FLIGHT_TIME := 0.6
 ## Beim Rückwärtsfahren blickt die dritte Person steiler nach unten, damit man das Heck sieht.
 const BACKING_PITCH := deg_to_rad(-38.0)
 ## Höher steigt sie dabei nicht, sonst hängt sie zwischen Rohren und Lampen.
 const BACKING_HEIGHT := 4.4
+## So weit senkt sich der Blick beim Aufsteigen, damit man Lenker und Hände sieht.
+const MOUNT_PITCH := -0.24
 const PLAN_PITCH := deg_to_rad(-64.0)
 
+## 0 bis 1: Beim Rennen weitet sich der Blick etwas.
+var sprint := 0.0
 var pitch := 0.0
 ## Zu Fuß die Blickrichtung, im Fahrzeug relativ zu dessen Vorderseite.
 var yaw := 0.0
@@ -37,6 +44,10 @@ var distance := 0.0
 var room := Rect2()
 
 var _zoom_speed := 0.0
+var _arriving := false
+var _pause := 0.0
+## Was vom Blick auf den Lenker noch fehlt.
+var _nod := 0.0
 var _before_plan := 0.0
 var _vehicle_yaw := 0.0
 var _idle := 0.0
@@ -64,6 +75,25 @@ func aerial() -> float:
 
 func is_first_person() -> bool:
 	return distance < 0.55
+
+
+## Vom Luftbild in einem Zug bis zur Figur. Wer steuert, ist sofort unten.
+func arrive() -> void:
+	var goal := zoom_target
+	_enter_plan(AERIAL)
+	zoom_target = goal
+	zoom = AERIAL
+	_zoom_speed = 0.0
+	_arriving = true
+	_pause = ARRIVAL_PAUSE
+
+
+func is_arriving() -> bool:
+	return _arriving
+
+
+func hurry() -> void:
+	_arriving = false
 
 
 func toggle_plan() -> void:
@@ -105,6 +135,7 @@ func look(mouse_delta: Vector2, sensitivity: float) -> void:
 	yaw = wrapf(yaw - mouse_delta.x * sensitivity, -PI, PI)
 	pitch = clampf(pitch - mouse_delta.y * sensitivity, -MAX_PITCH, MAX_PITCH)
 	_idle = 0.0
+	_nod = 0.0
 
 
 func pan(input: Vector2, delta: float, bounds: Rect2) -> void:
@@ -119,11 +150,16 @@ func set_vehicle(vehicle: Vehicle) -> void:
 		_vehicle_yaw = vehicle.global_rotation.y
 		yaw = 0.0
 		pitch = minf(pitch, -0.08)
+		# Im Stapler sitzt man hoch und braucht die Gabel im Blick.
+		_nod = minf(MOUNT_PITCH - pitch, 0.0) if is_first_person() and not vehicle is Forklift else 0.0
 
 
 ## Pro Bild: eye ist der Augpunkt der Figur.
 func follow(eye: Vector3, vehicle: Vehicle, exclude: Array[RID], delta: float) -> void:
 	_ease_zoom(delta)
+	var nod := _nod * (1.0 - exp(-6.0 * delta))
+	pitch += nod
+	_nod -= nod
 	var plan := smoothstep(THIRD_FAR, PLAN_NEAR, zoom)
 	var third := smoothstep(0.0, THIRD_NEAR, zoom)
 
@@ -183,7 +219,7 @@ func follow(eye: Vector3, vehicle: Vehicle, exclude: Array[RID], delta: float) -
 ## Das Sichtfeld aus den Einstellungen gilt für die Ich-Perspektive, die dritte Person ist etwas enger.
 func set_view(vehicle: Vehicle) -> void:
 	var third := smoothstep(0.0, THIRD_NEAR, zoom)
-	var rush := clampf(absf(vehicle.speed) / 6.4, 0.0, 1.0) * 6.0 if vehicle else 0.0
+	var rush := clampf(absf(vehicle.speed) / 6.4, 0.0, 1.0) * 6.0 if vehicle else sprint * 6.0
 	var wide := float(Settings.value(&"sichtfeld"))
 	camera.fov = lerpf(lerpf(wide, wide - 9.0, third) + rush, 50.0, smoothstep(THIRD_FAR, PLAN_NEAR, zoom))
 
@@ -199,7 +235,11 @@ func _above_bar(down: float, away: float) -> Vector3:
 
 ## Gedämpfte Feder: fährt sanft an und kommt sanft an, egal wie weit der Weg ist.
 func _ease_zoom(delta: float) -> void:
-	var omega := 2.0 / (FLIGHT_TIME if is_plan() or zoom > THIRD_FAR else SMOOTH_TIME)
+	_arriving = _arriving and not is_plan() and zoom > THIRD_FAR
+	if _arriving and _pause > 0.0:
+		_pause -= delta
+		return
+	var omega := 2.0 / (ARRIVAL_TIME if _arriving else FLIGHT_TIME if is_plan() or zoom > THIRD_FAR else SMOOTH_TIME)
 	var offset := zoom - zoom_target
 	var pull := (_zoom_speed + omega * offset) * delta
 	var decay := exp(-omega * delta)

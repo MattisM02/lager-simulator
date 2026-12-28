@@ -2,10 +2,19 @@ class_name Welcome
 extends Control
 ## Nach dem Laden: was das Personal verdient hat, während niemand da war.
 
-signal proceeded
+## spend: Es geht gleich weiter zu den Ausbauten.
+signal proceeded(spend: bool)
+
+const COUNT_TIME := 1.2
 
 var _text: Label
 var _amount: Label
+var _rate: Label
+var _shift: Meter
+var _shift_text: Label
+var _spend: Button
+var _count: Tween
+var _away := {}
 
 
 func _init() -> void:
@@ -37,29 +46,72 @@ func _init() -> void:
 	sum.alignment = BoxContainer.ALIGNMENT_CENTER
 	sum.add_child(Glyph.new(&"muenze", 40))
 	_amount = Ui.label(sum, Ui.HERO, Ui.MONEY, Ui.BOLD)
-	var go := Button.new()
-	go.focus_mode = FOCUS_NONE
-	go.custom_minimum_size = Vector2(220, 46)
-	go.size_flags_horizontal = SIZE_SHRINK_CENTER
-	go.mouse_default_cursor_shape = CURSOR_POINTING_HAND
-	Ui.dress(go, true)
-	go.pressed.connect(proceed)
-	rows.add_child(go)
-	var line := Ui.row(go)
+	_rate = Ui.label(rows, Ui.SMALL, Ui.MUTED)
+	_rate.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var shift := Ui.row(rows, 10)
+	_shift = Meter.new(6, Ui.MONEY)
+	shift.add_child(_shift)
+	_shift_text = Ui.label(shift, Ui.SMALL, Ui.MUTED)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 6
+	rows.add_child(gap)
+	var buttons := Ui.row(rows, 10)
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	_spend = _button(buttons, "Ausbauten", "U", false)
+	_spend.pressed.connect(proceed.bind(true))
+	_button(buttons, "Weiter", "Enter", true).pressed.connect(proceed)
+
+
+func _button(parent: Node, text: String, key: String, strong: bool) -> Button:
+	var button := Button.new()
+	button.focus_mode = FOCUS_NONE
+	button.custom_minimum_size = Vector2(196, 46)
+	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	Ui.dress(button, strong)
+	parent.add_child(button)
+	var line := Ui.row(button)
 	line.set_anchors_and_offsets_preset(PRESET_CENTER)
 	line.grow_horizontal = GROW_DIRECTION_BOTH
 	line.grow_vertical = GROW_DIRECTION_BOTH
-	Ui.label(line, Ui.TITLE, Ui.INK, Ui.BOLD).text = "Weiter"
-	Ui.key(line, "Enter", Ui.SMALL, true)
+	Ui.label(line, Ui.TITLE, Ui.INK if strong else Ui.TEXT, Ui.BOLD).text = text
+	Ui.key(line, key, Ui.SMALL, strong)
+	return button
 
 
-## `away` wie Game.away: {seconds, amount}.
-func open(away: Dictionary) -> void:
-	_text.text = "Du warst %s weg. Dein Personal hat in der Zeit weiter Aufträge verladen." % Ui.duration(away.seconds)
-	_amount.text = "+" + Ui.euro(away.amount)
+## `away` wie Game.away: {gone, seconds, amount}. offers: wie viele Ausbauten damit kaufbar sind.
+func open(away: Dictionary, offers: int) -> void:
+	var full: bool = away.seconds >= Game.MAX_AWAY
+	_text.text = "Du warst %s weg. " % Ui.duration(away.gone) + ("Dein Personal hat die ersten %d\u00a0Stunden davon weitergearbeitet." % (Game.MAX_AWAY / 3600)
+			if full else "Dein Personal hat in der Zeit weiter Aufträge verladen.")
+	_rate.text = "Ohne dich arbeitet das Lager mit halber Kraft."
+	_shift_text.text = "Schicht voll" if full else "%s von %d Std." % [Ui.duration(away.seconds), Game.MAX_AWAY / 3600]
+	_spend.visible = offers > 0
 	visible = true
+	_away = away
+	_count = null
+	# Der Platz für den vollen Betrag steht von Anfang an, sonst wächst die Karte beim Zählen.
+	_amount.custom_minimum_size.x = 0.0
+	_show_amount(away.amount)
+	_amount.custom_minimum_size.x = _amount.get_combined_minimum_size().x
+	_show_amount(0.0)
 
 
-func proceed() -> void:
+## Zählt den Betrag einmal hoch, sobald man die Karte auch sieht.
+func count_up() -> void:
+	if _count:
+		return
+	_shift.show_value(_away.seconds / Game.MAX_AWAY)
+	_count = create_tween()
+	_count.tween_method(_show_amount, 0.0, float(_away.amount), COUNT_TIME).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+
+
+func _show_amount(value: float) -> void:
+	_amount.text = "+" + Ui.euro(roundi(value))
+
+
+## spend: gleich weiter zu den Ausbauten.
+func proceed(spend := false) -> void:
+	if _count:
+		_count.kill()
 	visible = false
-	proceeded.emit()
+	proceeded.emit(spend)

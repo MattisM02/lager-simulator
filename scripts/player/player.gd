@@ -5,6 +5,7 @@ extends CharacterBody3D
 
 ## Eine Kiste wurde von Hand auf diese Palette gestellt.
 signal packed(pallet: Pallet)
+signal series_learned
 
 const WALK_SPEED := 4.5
 const ACCELERATION := 35.0
@@ -23,10 +24,31 @@ const FORK_BUTTONS := [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD
 
 ## So weit ist ein Schritt.
 const STRIDE := 0.85
+## Taste gedrückt halten: Nach HOLD Sekunden geht es weiter, dann alle NEXT Sekunden eine Kiste.
+const HOLD := 0.4
+const NEXT := 0.27
+
+## Rennen: so viel schneller, so viele Sekunden am Stück, so lange zum Verschnaufen.
+const SPRINT := 1.4
+const BREATH := 6.0
+const RECOVER := 5.0
+## Wer ganz außer Puste war, rennt erst ab diesem Rest wieder. Sonst stottert es.
+const SECOND_WIND := 0.3
 
 var vehicle: Vehicle
+## Puste zum Rennen, 0 bis 1.
+var breath := 1.0
+var sprinting := false
+var _winded := false
 var upgrade_wall: UpgradeWall
 var carried: Array[StringName] = []
+## Wer vom Personal gerade ansprechbar ist und wie man die Person anspornt.
+var crew: Crew
+## Was das Absetzen der Ladung hier bringt.
+var drop_hint := func(on: Vehicle) -> String: return "Absetzen   ·   %s" % on.load_pallet.describe()
+## (Palette, abstellen?) -> {text, tone, back}: was die nächste Kiste für den eigenen Auftrag bedeutet.
+var crate_hint := func(pallet: Pallet, _puts: bool) -> Dictionary: return {"text": pallet.describe(), "tone": 0, "back": false}
+var mark := CrateMark.new()
 ## Ausbauten: Gehtempo und Kisten auf einmal.
 var walk_factor := 1.0
 var max_carried := MAX_CARRIED
@@ -47,6 +69,12 @@ var _grab := 1.0
 var _put_from := Vector3.ZERO
 var _put_to := Vector3.ZERO
 var _put := 1.0
+## Palette, an der die gehaltene Taste weiterarbeitet, in welche Richtung und wann die nächste Kiste dran ist.
+var _series: Pallet
+var _series_puts := false
+var _series_wait := 0.0
+## Wer die Taste schon gehalten hat, braucht den Hinweis darauf nicht mehr.
+var knows_series := false
 ## Die getragene Kiste hat Gewicht: Sie wippt beim Gehen, hängt beim Drehen nach und sackt beim Greifen ab.
 var _heft := Vector3.ZERO
 var _last_yaw := 0.0
@@ -62,6 +90,7 @@ var _right_at := Vector3.ZERO
 
 func _ready() -> void:
 	add_to_group("player")
+	add_child(mark)
 	collision_layer = Layers.PLAYER
 	collision_mask = Layers.SOLID
 	process_physics_priority = 10
@@ -101,7 +130,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	_eye = lerpf(_eye, vehicle.eye_height if vehicle else EYE_HEIGHT, 1.0 - exp(-9.0 * delta))
-	_reach = lerpf(_reach, vehicle.eye_reach if vehicle else 0.0, 1.0 - exp(-9.0 * delta))
+	var reach := vehicle.eye_reach if vehicle else 0.0
+	if vehicle is PalletJack and rig.is_first_person():
+		# Wer im Stehen steil nach unten schaut, beugt sich vor, sonst sieht er in den eigenen Kragen.
+		reach += 0.3 * smoothstep(0.25, 0.85, -rig.pitch)
+	_reach = lerpf(_reach, reach, 1.0 - exp(-9.0 * delta))
 	var exclude: Array[RID] = [get_rid()]
 	if vehicle:
 		exclude.append(vehicle.get_rid())
@@ -123,7 +156,10 @@ func _over_shoulder(basis_now: Basis) -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
+	_go_on(delta)
+	_show_mark()
 	if vehicle:
+		_breathe(delta, false)
 		global_transform = vehicle.body.global_transform * Transform3D(Basis.IDENTITY, vehicle.seat)
 		_avatar.rotation = Vector3.ZERO
 		_avatar.update(vehicle, 0.0, false, rig.yaw, rig.is_first_person())
@@ -134,14 +170,17 @@ func _physics_process(delta: float) -> void:
 	elif has_control() and Input.is_action_just_pressed("jump"):
 		velocity.y = JUMP_VELOCITY
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if has_control() else Vector2.ZERO
-	var target := Basis(Vector3.UP, rig.yaw) * Vector3(input.x, 0.0, input.y) * WALK_SPEED * walk_factor
+	if input != Vector2.ZERO:
+		rig.hurry()
+	_breathe(delta, input != Vector2.ZERO)
+	var target := Basis(Vector3.UP, rig.yaw) * Vector3(input.x, 0.0, input.y) * WALK_SPEED * walk_factor * (SPRINT if sprinting else 1.0)
 	var acceleration := ACCELERATION if is_on_floor() else AIR_ACCELERATION
 	var walk := Vector3(velocity.x, 0.0, velocity.z).move_toward(target, acceleration * delta)
 	velocity = Vector3(walk.x, velocity.y, walk.z)
 	move_and_slide()
 	if is_on_floor():
 		_stride += Vector2(velocity.x, velocity.z).length() * delta
-		if _stride > STRIDE:
+		if _stride > STRIDE * (1.25 if sprinting else 1.0):
 			_stride = 0.0
 			Noises.play(self, &"step", global_position, -15.0, 0.9 if carried else 1.0)
 
@@ -174,6 +213,14 @@ func _physics_process(delta: float) -> void:
 		var goal := put_at if _put < 1.0 else seat * _carry_nodes[-1].global_position if _grab < 1.0 else lowest
 		_right_at = goal if _carry_nodes.size() < 2 else _right_at.lerp(goal, 1.0 - exp(-20.0 * delta))
 		_avatar.hold(lowest, _right_at)
+
+
+## Umschalt halten: rennen, bis die Puste ausgeht. Mit Kisten auf dem Arm geht sie doppelt so schnell aus.
+func _breathe(delta: float, moving: bool) -> void:
+	_winded = breath <= 0.0 or _winded and breath < SECOND_WIND
+	sprinting = moving and not _winded and Input.is_action_pressed("sprint")
+	breath = clampf(breath + (-delta / BREATH * (2.0 if carried else 1.0) if sprinting else delta / RECOVER), 0.0, 1.0)
+	rig.sprint = move_toward(rig.sprint, 1.0 if sprinting else 0.0, delta * 4.0)
 
 
 ## Steuert die Figur gerade (und nicht die Planung)?
@@ -237,26 +284,59 @@ func interact() -> void:
 		upgrade_wall.buy(upgrade)
 		return
 	var target := find_target()
-	if target is Vehicle:
+	var helper := helper_in_reach()
+	if helper:
+		crew.cheer(helper)
+	elif target is Vehicle:
 		enter(target)
 	elif target is Pallet:
-		var pallet := target as Pallet
-		var puts := _should_put(pallet)
-		Pad.rumble(0.35, 0.09)
-		Noises.play(get_parent(), &"crate", pallet.global_position + Vector3.UP * 0.6, -5.0, 0.85 if puts else 1.1)
-		if puts:
-			var from := _carry_nodes[-1].global_transform
-			if pallet.add_crate(carried.pop_back()):
-				pallet.fly_in(from)
-				_put_from = from.origin
-				_put_to = pallet.top_place().origin
-				_put = 0.0
-				packed.emit(pallet)
-		else:
-			_grab_from = pallet.top_place()
-			_grab = 0.0
-			carried.append(pallet.take_crate())
-		_show_carried()
+		_series = target
+		_series_puts = _should_put(_series)
+		_series_wait = HOLD
+		_move_crate(_series, _series_puts)
+
+
+func _move_crate(pallet: Pallet, puts: bool) -> void:
+	Pad.rumble(0.35, 0.09)
+	Noises.play(get_parent(), &"crate", pallet.global_position + Vector3.UP * 0.6, -5.0, 0.85 if puts else 1.1)
+	if puts:
+		var from := _carry_nodes[-1].global_transform
+		if pallet.add_crate(carried.pop_back()):
+			pallet.fly_in(from)
+			_put_from = from.origin
+			_put_to = pallet.top_place().origin
+			_put = 0.0
+			packed.emit(pallet)
+	else:
+		_grab_from = pallet.top_place()
+		_grab = 0.0
+		carried.append(pallet.take_crate())
+	_show_carried()
+
+
+## Solange die Taste gehalten wird, wandert Kiste um Kiste. Schluss ist, wenn die Hände voll oder leer
+## sind, der Blick woanders liegt oder die nächste Kiste für den Auftrag falsch wäre.
+func _go_on(delta: float) -> void:
+	if not is_instance_valid(_series) or not has_control() or not Input.is_action_pressed("interact"):
+		_series = null
+		return
+	_series_wait -= delta
+	if _series_wait > 0.0:
+		return
+	if find_target() != _series or _should_put(_series) != _series_puts or not _fits_on(_series, _series_puts):
+		_series = null
+		return
+	_series_wait = NEXT
+	if not knows_series:
+		knows_series = true
+		series_learned.emit()
+	_move_crate(_series, _series_puts)
+
+
+## Darf die nächste Kiste ohne neuen Tastendruck folgen? Fertig Gepacktes nimmt die Folge nicht zurück.
+func _fits_on(pallet: Pallet, puts: bool) -> bool:
+	var hint: Dictionary = crate_hint.call(pallet, puts)
+	return hint.tone >= 0 and not (hint.back and hint.tone == 0)
 
 
 ## Text für den Hinweis unten in der Bildmitte.
@@ -271,23 +351,66 @@ func prompt() -> String:
 			return "R  Aufnehmen   ·   %s" % pallet.describe()
 		if vehicle.empty_stack_in_reach():
 			return "R  Leere Palette aufnehmen"
-		if vehicle.loads().size() > 1:
-			return "F  Alle %d Paletten absetzen" % vehicle.loads().size()
+		if vehicle.has_fork and not vehicle.fork_travels():
+			var level := -1 if vehicle.level_suits() else vehicle.next_level()
+			if level >= 0:
+				return "R  Antippen hebt auf Ebene %d   ·   %s" % [level + 1, "Platz frei" if vehicle.load_pallet else "Ware da"]
+			if level < 0 and vehicle.fork_height > 1.0 and vehicle.level_suits():
+				return "W  Hineinfahren   ·   %s" % ("Fach ist frei" if vehicle.load_pallet else "Palette liegt vor dir")
+			if vehicle.can_sink() and not vehicle.level_suits():
+				return "F  Antippen senkt die Gabel"
 		if vehicle.load_pallet:
-			return "F  Absetzen   ·   %s" % vehicle.load_pallet.describe()
+			return "F  " + drop_hint.call(vehicle)
 		return ""
 	var upgrade := aimed_upgrade()
 	if upgrade != &"":
 		return upgrade_wall.offer(upgrade)
+	var helper := helper_in_reach()
+	if helper:
+		return "E  %s anspornen   ·   %d s doppelt schnell, lernt doppelt" % [helper.title(), CrewMember.BOOST]
 	var target := find_target()
 	if target is Vehicle:
 		return "E  %s fahren" % (target as Vehicle).title
 	if target is Pallet:
 		var pallet := target as Pallet
 		if _should_put(pallet):
-			return "E  Kiste abstellen   ·   %s" % pallet.describe()
-		return "E  Kiste nehmen   ·   %s" % pallet.describe()
+			return "E  %s abstellen   ·   %s%s" % [Goods.title(carried.back()), crate_hint.call(pallet, true).text, _series_hint(carried.size())]
+		var hint: Dictionary = crate_hint.call(pallet, false)
+		return "E  %s %s   ·   %s%s" % [Goods.title(pallet.crates.back()), "zurücknehmen" if hint.back else "nehmen", hint.text,
+				"" if hint.back or hint.tone < 0 else _series_hint(mini(pallet.crates.size(), max_carried - carried.size()))]
 	return ""
+
+
+func _series_hint(left: int) -> String:
+	return "   ·   halten für mehr" if left > 1 and not knows_series else ""
+
+
+func helper_in_reach() -> CrewMember:
+	if vehicle or crew == null:
+		return null
+	var looking := -rig.camera.global_basis.z
+	# Neben Ware oder Fahrzeug muss man die Person schon ansehen, sonst gilt der Griff der Kiste.
+	var busy := find_target() != null
+	if busy and looking.y < -0.35:
+		return null
+	return crew.in_reach(global_position, Vector3(looking.x, 0, looking.z).normalized(), 0.96 if busy else 0.6)
+
+
+## Rahmt die Kiste ein, um die es bei E gerade geht.
+func _show_mark() -> void:
+	var pallet: Pallet = null
+	if not (vehicle or in_menu or rig.is_plan() or aimed_upgrade() != &"" or helper_in_reach()):
+		pallet = find_target() as Pallet
+	if pallet == null:
+		mark.fade()
+		return
+	var puts := _should_put(pallet)
+	var hint: Dictionary = crate_hint.call(pallet, puts)
+	# Was richtig auf der eigenen Palette steht, soll niemand wieder wegnehmen.
+	if hint.back and hint.tone == 0:
+		mark.fade()
+		return
+	mark.show_at(pallet.next_place() if puts else pallet.top_place(), hint.tone)
 
 
 ## Zielhilfe beim Einlagern: was es gerade bringt und wohin noch.

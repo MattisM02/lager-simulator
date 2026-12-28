@@ -14,12 +14,12 @@ const BRAKE_RED := Color(0.85, 0.012, 0.006)
 const PARKING := Rect2(-66.0, -4.0, 29.6, 34.0)
 const TREES := 260
 ## Abstellplatz für Auflieger im Osten.
-const TRAILER_LOT := Rect2(36.6, -4.0, 25.0, 46.0)
+const TRAILER_LOT := Rect2(36.4, -4.0, 25.2, 46.0)
 const TRAILER := Vector3(2.5, 2.75, 13.4)
 ## Äcker: Fläche, Farbe.
 const FIELDS := [
-	[Rect2(46, 50, 150, 36), Color(0.36, 0.5, 0.24)],
-	[Rect2(-190, -70, 108, 62), Color(0.42, 0.55, 0.26)],
+	[Rect2(46, 50, 150, 36), Color(0.25, 0.33, 0.14)],
+	[Rect2(-190, -70, 108, 62), Color(0.5, 0.42, 0.23)],
 	[Rect2(-190, 0, 108, 82), Color(0.36, 0.29, 0.21), "concrete"],
 ]
 ## Nachbarhallen: Mitte (x/z), Größe, Drehung in Grad (0 = Tore nach Süden), Farbe, Schriftzug.
@@ -50,6 +50,7 @@ func _ready() -> void:
 	_build_cars()
 	_build_trees()
 	add_child(Landmarks.new())
+	add_child(Tufts.new())
 	_shade.instance(self, "Shade").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Himmel in Fenstern und Autoscheiben, links und rechts der Halle. Drinnen spiegelt er nicht.
 	for side: float in [-1.0, 1.0]:
@@ -59,6 +60,7 @@ func _ready() -> void:
 		probe.origin_offset = Vector3(side * -28.0, -10, -30)
 		probe.blend_distance = 0.05
 		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+		probe.add_to_group("sky_probes")
 		add_child(probe)
 
 
@@ -166,7 +168,16 @@ func _build_road_signs() -> void:
 	geo.instance(self, "RoadSigns", true)
 
 
-## Weiße Auflieger schräg in einer Reihe, daneben leere Plätze.
+## Wem die abgestellten Auflieger gehören: Name, Farbe des Aufbaus, Schrift, Plane oder Kühlkoffer.
+const TRAILERS: Array[Array] = [
+	["NORDHUB", Color(0.84, 0.85, 0.85), Color(0.05, 0.13, 0.4), false],
+	["RAPSFELD", Color(0.83, 0.6, 0.06), Color(0.12, 0.14, 0.1), true],
+	["KALTFRISCH", Color(0.86, 0.88, 0.9), Color(0.0, 0.36, 0.5), false],
+	["WALDWEG", Color(0.05, 0.22, 0.12), Color(0.9, 0.92, 0.86), true],
+]
+
+
+## Abgestellte Auflieger schräg in einer Reihe, daneben leere Plätze.
 func _build_trailers() -> void:
 	const TURN := 62.0
 	var geo := Geo.new()
@@ -179,7 +190,7 @@ func _build_trailers() -> void:
 	geo.box(concrete, Vector3(0.2, 0.14, TRAILER_LOT.size.y), Vector3(TRAILER_LOT.end.x, 0.04, middle.y))
 	var body := _body()
 	var shade := Geo.shade()
-	var mesh := trailer()
+	var meshes := TRAILERS.map(func(firm: Array) -> ArrayMesh: return trailer(true, firm[2], firm[1], firm[3]))
 	for i in 9:
 		var at := Vector3(middle.x + 3.5, 0, TRAILER_LOT.position.y + 5.5 + i * 4.3)
 		var turn := deg_to_rad(TURN)
@@ -188,37 +199,89 @@ func _build_trailers() -> void:
 		if i in [2, 6]:
 			continue
 		var trailer := MeshInstance3D.new()
-		trailer.mesh = mesh
+		var firm: Array = TRAILERS[[0, 1, 0, 2, 3, 0, 0, 1, 2][i]]
+		trailer.mesh = meshes[TRAILERS.find(firm)]
 		trailer.position = at
 		trailer.rotation.y = turn
 		trailer.layers = Layers.OUTDOOR
 		add_child(trailer)
+		letter(trailer, firm, 0.0)
 		_shade.sheet(shade, Vector2(TRAILER.x + 1.4, TRAILER.z + 1.2), at + Vector3(0, 0.012, 0), Vector3(-90, TURN, 0))
 		Geo.collider(body, Vector3(TRAILER.x, 4.0, TRAILER.z), at + Vector3(0, 2.0, 0), "Trailer").rotation.y = turn
 	geo.instance(self, "TrailerLot").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
-static func trailer(wheels := true, stripe := Color(0.05, 0.13, 0.4)) -> ArrayMesh:
+## Firmenname auf beiden Längsseiten, z = Mitte des Aufliegers.
+static func letter(parent: Node3D, firm: Array, z: float) -> void:
+	for face: float in [-1.0, 1.0]:
+		var label := Geo.sign_text(parent, firm[0], Vector3(face * (TRAILER.x / 2 + 0.03), 2.95, z), 1.0, firm[2], face * 90.0)
+		label.shaded = true
+		label.layers = Layers.OUTDOOR
+
+
+## Auflieger, Heck nach +Z. Ohne Räder ist er für einen fahrenden Lkw. Mit Plane und Gurten oder als Kühlkoffer mit Aggregat an der Stirn.
+static func trailer(wheels := true, stripe := Color(0.05, 0.13, 0.4), color := Color(0.84, 0.85, 0.85), tarp := false) -> ArrayMesh:
 	var geo := Geo.new()
-	var white := Geo.material(Color(0.84, 0.85, 0.85), 0.42)
+	var skin := ShaderMaterial.new()
+	skin.shader = load("res://assets/shaders/trailer_skin.gdshader")
+	skin.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+	skin.set_shader_parameter("color", color)
+	skin.set_shader_parameter("folds", 1.0 if tarp else 0.0)
 	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.7)
 	var steel := Geo.material(Color(0.55, 0.57, 0.6), 0.4, 0.7)
+	var red := Geo.material(Color(0.6, 0.03, 0.02), 0.3)
+	var amber := Geo.material(Color(1.0, 0.45, 0.03), 0.3, 0.0, 0.25)
 	var top := 1.15 + TRAILER.y / 2
-	geo.box(white, TRAILER, Vector3(0, top, 0), Vector3.ZERO, 0.04)
-	geo.box(Geo.material(stripe, 0.4), Vector3(TRAILER.x + 0.02, 0.35, TRAILER.z - 0.6), Vector3(0, 1.75, 0))
-	for x: float in [-0.5, 0.5]:
-		geo.box(dark, Vector3(0.14, 0.3, TRAILER.z - 0.4), Vector3(x, 1.0, 0))
-		geo.box(steel, Vector3(0.12, 1.0, 0.12), Vector3(x * 1.7, 0.5, -3.6))
-	geo.box(dark, Vector3(0.03, TRAILER.y - 0.2, 0.02), Vector3(0, top, TRAILER.z / 2 + 0.005))
-	# Rippen der Seitenwände, Hecktüren mit Stangen, Rückstrahler
+	var half := TRAILER.x / 2
 	var back := TRAILER.z / 2
+	geo.box(skin, TRAILER, Vector3(0, top, 0), Vector3.ZERO, 0.04)
+	if not tarp:
+		geo.box(Geo.material(stripe, 0.4), Vector3(TRAILER.x + 0.012, 0.35, TRAILER.z - 0.6), Vector3(0, 1.85, 0))
 	for x: float in [-1.0, 1.0]:
-		for i in 10:
-			geo.box(white, Vector3(0.02, TRAILER.y - 0.3, 0.05), Vector3(x * (TRAILER.x / 2 + 0.005), top, -back + 0.7 + i * (TRAILER.z - 1.4) / 9))
+		# Rahmen: Boden- und Dachholm, Eckpfosten
+		for y: float in [1.2, 1.1 + TRAILER.y]:
+			geo.box(steel, Vector3(0.05, 0.13, TRAILER.z + 0.02), Vector3(x * half, y, 0), Vector3.ZERO, 0.012)
+		for z: float in [-back, back]:
+			geo.box(steel, Vector3(0.07, TRAILER.y, 0.1), Vector3(x * (half - 0.015), top, z * 0.997), Vector3.ZERO, 0.012)
+		geo.box(dark, Vector3(0.14, 0.3, TRAILER.z - 0.4), Vector3(x * 0.5, 1.0, 0))
+		# Stützen mit Teller, während der Fahrt hochgekurbelt
+		var foot := 0.0 if wheels else 0.45
+		geo.box(steel, Vector3(0.12, 1.0 - foot, 0.12), Vector3(x * 0.85, (1.05 + foot) / 2, -3.6))
+		geo.box(steel, Vector3(0.26, 0.05, 0.26), Vector3(x * 0.85, 0.03 + foot, -3.6))
+		# Seitlicher Unterfahrschutz, Palettenkasten, Begrenzungsleuchten
+		for y: float in [0.62, 0.92]:
+			geo.box(steel, Vector3(0.03, 0.11, 4.5), Vector3(x * (half - 0.05), y, -0.6), Vector3.ZERO, 0.01)
+		for z: float in [-2.6, -0.6, 1.4]:
+			geo.box(dark, Vector3(0.05, 0.6, 0.06), Vector3(x * (half - 0.1), 0.87, z))
+		for i in 5:
+			geo.box(amber, Vector3(0.025, 0.05, 0.11), Vector3(x * (half + 0.025), 1.2, -5.4 + i * 2.6), Vector3.ZERO, 0.006)
+		# Kotflügel und Schmutzfänger
+		geo.box(dark, Vector3(0.4, 0.04, 3.95), Vector3(x, 1.07, 3.9))
+		geo.box(dark, Vector3(0.38, 0.55, 0.02), Vector3(x, 0.6, 5.95))
+		if tarp:
+			for i in 15:
+				var z := -back + 0.45 + i * (TRAILER.z - 0.9) / 14
+				geo.box(dark, Vector3(0.012, 0.75, 0.045), Vector3(x * (half + 0.006), 1.5, z))
+				geo.box(steel, Vector3(0.025, 0.09, 0.06), Vector3(x * (half + 0.016), 1.36, z), Vector3.ZERO, 0.008)
+		# Hecktür: Stangen, Hebel, Scharniere, Rückleuchten, Warntafel
 		for rod: float in [0.25, 0.8]:
-			geo.box(steel, Vector3(0.03, TRAILER.y - 0.25, 0.03), Vector3(x * rod, top, back + 0.025))
-		geo.box(Geo.material(Color(0.6, 0.03, 0.02), 0.3), Vector3(0.36, 0.12, 0.04), Vector3(x * 0.95, 1.02, back + 0.01))
+			geo.rod(steel, 0.018, Vector3(x * rod, 1.22, back + 0.035), Vector3(x * rod, 1.05 + TRAILER.y, back + 0.035), 6)
+			geo.box(steel, Vector3(0.24, 0.035, 0.03), Vector3(x * (rod + 0.1), 1.75, back + 0.045), Vector3.ZERO, 0.008)
+		for i in 4:
+			geo.box(steel, Vector3(0.14, 0.07, 0.03), Vector3(x * (half - 0.1), 1.45 + i * 0.7, back + 0.015), Vector3.ZERO, 0.008)
+		geo.box(red, Vector3(0.36, 0.12, 0.04), Vector3(x * 0.95, 1.02, back + 0.01))
+		geo.box(amber, Vector3(0.1, 0.12, 0.042), Vector3(x * 1.16, 1.02, back + 0.01))
+	geo.box(dark, Vector3(0.03, TRAILER.y - 0.2, 0.02), Vector3(0, top, back + 0.005))
 	geo.box(dark, Vector3(TRAILER.x - 0.1, 0.12, 0.1), Vector3(0, 0.62, back - 0.1))
+	if not tarp:
+		# Kühlaggregat
+		geo.box(Geo.material(Color(0.78, 0.79, 0.8), 0.4), Vector3(2.0, 1.75, 0.42), Vector3(0, 2.75, -back - 0.2), Vector3.ZERO, 0.08)
+		geo.box(dark, Vector3(1.6, 0.62, 0.02), Vector3(0, 2.4, -back - 0.415))
+		for i in 7:
+			geo.box(steel, Vector3(1.56, 0.018, 0.02), Vector3(0, 2.15 + i * 0.083, -back - 0.425))
+		for x: float in [-0.45, 0.45]:
+			geo.cylinder(dark, 0.3, 0.02, Vector3(x, 3.2, -back - 0.415), Vector3(90, 0, 0), -1.0, 20)
+			geo.ring(steel, 0.3, 0.018, Vector3(x, 3.2, -back - 0.425), Vector3(90, 0, 0))
 	for i in 3 if wheels else 0:
 		for x: float in [-1.0, 1.0]:
 			geo.cylinder(dark, 0.5, 0.34, Vector3(x, 0.5, 2.6 + i * 1.3), Vector3(0, 0, 90), -1.0, 18)
@@ -230,24 +293,26 @@ static func trailer(wheels := true, stripe := Color(0.05, 0.13, 0.4)) -> ArrayMe
 func _build_fields() -> void:
 	var geo := Geo.new()
 	for field: Array in FIELDS:
-		var area: Rect2 = field[0]
-		var color: Color = field[1]
-		var middle := area.get_center()
-		var soil := Geo.textured("concrete" if field.size() > 2 else "grass", color, 0.12, 1.0, 0.0, true).duplicate() as StandardMaterial3D
-		# Ohne Glanz, sonst zeichnet sich die Grenze der Spiegelungen neben der Halle ab.
-		soil.metallic_specular = 0.0
-		geo.sheet(soil, area.size, Vector3(middle.x, 0.0, middle.y), Vector3(-90, 0, 0))
-		var lane := Geo.material(color.lightened(0.2).darkened(0.35), 1.0)
-		var rows := int(area.size.y / 14.0)
-		for i in rows:
-			for side: float in [-0.9, 0.9]:
-				geo.sheet(lane, Vector2(area.size.x - 12.0, 0.45), Vector3(middle.x, 0.012, area.position.y + (i + 0.5) * area.size.y / rows + side), Vector3(-90, 0, 0))
-		for end: float in [area.position.x + 6.0, area.end.x - 6.0]:
-			for side: float in [-0.9, 0.9]:
-				geo.sheet(lane, Vector2(0.45, area.size.y - 8.0), Vector3(end + side, 0.012, middle.y), Vector3(-90, 0, 0))
+		geo.sheet(earth(field[0], field[1], 0.0 if field.size() > 2 else 1.0), field[0].size,
+				Vector3(field[0].get_center().x, 0.0, field[0].get_center().y), Vector3(-90, 0, 0))
 	var fields := geo.instance(self, "Fields")
 	fields.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	fields.layers = Layers.OUTDOOR
+
+
+## Erde von oben. growth 1 = bewachsen, rows 0 = ohne Saatreihen und Fahrgassen.
+static func earth(area: Rect2, color: Color, growth: float, rows := 1.0) -> ShaderMaterial:
+	var look := ShaderMaterial.new()
+	look.shader = load("res://assets/shaders/field.gdshader")
+	look.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+	var kind := "grass" if growth > 0.0 else "soil"
+	look.set_shader_parameter("grain", load("res://assets/textures/%s_diff.jpg" % kind))
+	look.set_shader_parameter("bumps", load("res://assets/textures/%s_nor.jpg" % kind))
+	look.set_shader_parameter("ground", color)
+	look.set_shader_parameter("growth", growth)
+	look.set_shader_parameter("rows", rows)
+	look.set_shader_parameter("area", Vector4(area.position.x, area.position.y, area.size.x, area.size.y))
+	return look
 
 
 ## Drei Firmenfahnen hinter dem Hofzaun, in der Achse des großen Tors.
@@ -517,8 +582,6 @@ static func car(color: Color, wheels := true, shape := 0) -> ArrayMesh:
 			var angle := PI * i / 8
 			side.append(Vector2(z + cos(angle) * 0.41, maxf(0.33 + sin(angle) * 0.41, sill)))
 		geo.cylinder(dark, 0.4, 1.42, Vector3(0, 0.34, z), Vector3(0, 0, 90))
-		if wheels:
-			wheel_pair(geo, 0.33, 0.8, 0.22, Vector3(0, 0.33, z))
 	geo.hull(paint, side, 1.8, Vector3.ZERO, 0.07, 0.09)
 	geo.hull(glass, [Vector2(-1.18, belt - 0.05), Vector2(top_front, roof - 0.04), Vector2(top_back, roof - 0.03), Vector2(foot_back, belt - 0.05)],
 			1.58, Vector3.ZERO, 0.08, 0.14)
@@ -548,7 +611,22 @@ static func car(color: Color, wheels := true, shape := 0) -> ArrayMesh:
 			geo.box(dark, Vector3(0.004, belt - sill - 0.22, 0.012), Vector3(x * 0.9, (belt + sill) / 2 + 0.03, z))
 		for z: float in [0.18, 0.86]:
 			geo.box(chrome, Vector3(0.03, 0.025, 0.15), Vector3(x * 0.905, belt - 0.14, z), Vector3.ZERO, 0.008)
-	return geo.mesh()
+	geo.bend(_curve.bind(belt, roof))
+	if wheels:
+		for z: float in [1.34, -1.36]:
+			wheel_pair(geo, 0.33, 0.76, 0.22, Vector3(0, 0.33, z))
+	return geo.mesh_with_lods()
+
+
+## Wölbt den kantigen Wagen: bauchige Seiten, runder Bug, gebogenes Dach, nach oben schmaler.
+static func _curve(at: Vector3, belt: float, roof: float) -> Vector3:
+	var across := at.x / 0.9
+	var end := maxf(0.0, absf(at.z) - 1.2)
+	var bulge := (at.y - 0.62) / 0.5
+	var cabin := maxf(0.0, (at.y - belt) / (roof - belt))
+	var side := 1.0 - end * end * (0.13 if at.z < 0.0 else 0.09) - (0.03 * bulge * bulge if at.y < belt else 0.012 + 0.13 * cabin)
+	return Vector3(at.x * side, at.y - 0.055 * across * across * smoothstep(0.66, belt, at.y),
+			at.z - signf(at.z) * 0.17 * across * across * smoothstep(1.6, 2.2, absf(at.z)))
 
 
 ## Reifen mit Speichenfelgen links und rechts, um die Achsmitte gebaut.
@@ -624,17 +702,17 @@ func _build_trees() -> void:
 static func _tree(variant: int) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 100 + variant
-	var bark := Geo.textured("wood", Color(0.3, 0.25, 0.2), 0.8)
+	var bark := _bark_material()
 	var height: float = [6.5, 8.0, 5.4][variant]
 	var width: float = [2.3, 2.0, 2.5][variant]
 	var middle := Vector3(0, height * 0.62, 0)
 	var geo := Geo.new()
-	geo.cylinder(bark, 0.21, height * 0.4, Vector3(0.02, height * 0.2, 0), Vector3.ZERO, 0.11, 7)
 	geo.rod(bark, 0.1, Vector3(0.05, height * 0.38, 0), Vector3(0, height * 0.75, 0.05), 5)
 	for i in 5:
 		var way := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 5 + rng.randf())
 		geo.rod(bark, 0.05, Vector3(0, height * (0.34 + i * 0.05), 0), middle + way * width * 0.7 + Vector3(0, rng.randf_range(-0.6, 0.8), 0), 4)
 	var result := geo.mesh()
+	_trunk(result, bark, height * 0.4, rng)
 
 	# Krone aus Büscheln verschiedener Größe, jedes aus Laubkärtchen in wechselnder Neigung
 	var tool := SurfaceTool.new()
@@ -670,30 +748,54 @@ static func _tree(variant: int) -> ArrayMesh:
 	return result
 
 
+## Stamm, der sich unten zu Wurzeln weitet, statt wie ein Rohr im Boden zu stecken.
+static func _trunk(into: ArrayMesh, bark: Material, height: float, rng: RandomNumberGenerator) -> void:
+	const AROUND := 14
+	const RINGS := [-0.02, 0.05, 0.16, 0.38, 0.8, 1.7]
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var roots := rng.randi_range(4, 5)
+	var turn := rng.randf() * TAU
+	var lean := Vector2.from_angle(rng.randf() * TAU) * 0.05
+	var levels := RINGS + [height]
+	for ring in levels.size():
+		var y: float = levels[ring]
+		var flare := exp(-maxf(y, 0.0) * 5.5)
+		var bend := sin(clampf(y / height, 0.0, 1.0) * PI) * lean
+		for i in AROUND + 1:
+			var angle := TAU * i / AROUND
+			var lobe := pow(maxf(cos(angle * roots + turn), 0.0), 1.5)
+			var radius := lerpf(0.19, 0.105, clampf(y / height, 0.0, 1.0)) * (1.0 + 0.05 * sin(angle * 3.0 + y)) + flare * (0.05 + 0.24 * lobe)
+			tool.set_uv(Vector2(3.0 * i / AROUND, y * 1.6))
+			tool.set_smooth_group(0)
+			tool.add_vertex(Vector3(cos(angle) * radius + bend.x, y, sin(angle) * radius + bend.y))
+	for ring in levels.size() - 1:
+		for i in AROUND:
+			var at := ring * (AROUND + 1) + i
+			for index: int in [at, at + 1, at + AROUND + 1, at + 1, at + AROUND + 2, at + AROUND + 1]:
+				tool.add_index(index)
+	tool.generate_normals()
+	tool.commit(into)
+	into.surface_set_material(into.get_surface_count() - 1, bark)
+
+
+static func _bark_material() -> ShaderMaterial:
+	if not _bark:
+		_bark = ShaderMaterial.new()
+		_bark.shader = load("res://assets/shaders/bark.gdshader")
+		_bark.set_shader_parameter("cracks", load("res://assets/textures/soil_diff.jpg"))
+		_bark.set_shader_parameter("bumps", load("res://assets/textures/soil_nor.jpg"))
+	return _bark
+
+
+static var _bark: ShaderMaterial
 static var _leaves: ShaderMaterial
 
 
 static func _leaf_material() -> ShaderMaterial:
 	if _leaves:
 		return _leaves
-	var image := Image.create(128, 128, true, Image.FORMAT_RGBA8)
-	image.fill(Color(0.1, 0.16, 0.05, 0.0))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 3
-	for leaf in 95:
-		var middle := Vector2(64, 64) + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 53.0
-		var along := Vector2.from_angle(rng.randf() * TAU)
-		var color := Color(0.17, 0.25, 0.09).lerp(Color(0.34, 0.39, 0.15), rng.randf())
-		for y in range(-9, 10):
-			for x in range(-9, 10):
-				var from := Vector2(x, y)
-				var length := from.dot(along) / 9.0
-				if absf(length) < 1.0 and absf(from.dot(along.orthogonal())) < 4.2 * (1.0 - length * length):
-					var pixel := Vector2i(middle + from).clamp(Vector2i.ZERO, Vector2i(127, 127))
-					color.a = 1.0
-					image.set_pixelv(pixel, color * (0.85 if absf(from.dot(along.orthogonal())) < 0.7 else 1.0) + Color(0, 0, 0, 0.15))
-	image.generate_mipmaps()
 	_leaves = ShaderMaterial.new()
 	_leaves.shader = load("res://assets/shaders/leaves.gdshader")
-	_leaves.set_shader_parameter("leaves", ImageTexture.create_from_image(image))
+	_leaves.set_shader_parameter("leaves", load("res://assets/textures/leaves.png"))
 	return _leaves

@@ -69,15 +69,84 @@ static func crate_mesh(good: StringName) -> ArrayMesh:
 			for end: float in [-1.0, 1.0]:
 				geo.sphere(fruit, 0.026, at + Vector3(0, 0, end * 0.185).rotated(Vector3.UP, deg_to_rad(turn)), Vector3(1, 1, 1.7), 14)
 	else:
-		var stretch := Vector3(1, 0.92, 1.25) if good == &"zitronen" else Vector3.ONE
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash(good)
+		# Einlage unter dem Obst, sonst scheint der helle Kistenboden durch.
+		geo.sheet(Geo.material(Color(0.035, 0.025, 0.04), 0.8), Vector2(s.x - 0.05, s.z - 0.05), Vector3(0, 0.15, 0), Vector3(-90, 0, 0))
 		for x in 4:
 			for z in 6:
 				var at := Vector3(-0.129 + x * 0.086, 0.175 + 0.012 * ((x + z) % 2), -0.215 + z * 0.086)
-				geo.sphere(fruit, 0.046, at, stretch, 16)
+				at += Vector3(rng.randf_range(-0.005, 0.005), rng.randf_range(-0.005, 0.005), rng.randf_range(-0.005, 0.005))
+				# Zitronen liegen auf der Seite, alle anderen stehen schief.
+				var lean := Vector3(PI / 2 + rng.randf_range(-0.3, 0.3), rng.randf_range(-0.7, 0.7) + PI * rng.randi_range(0, 1), 0) \
+						if good == &"zitronen" else Vector3(rng.randf_range(-0.6, 0.6), rng.randf() * TAU, rng.randf_range(-0.6, 0.6))
+				var turned := Basis.from_euler(lean)
+				var size := rng.randf_range(0.044, 0.048)
+				geo.append(fruit, _fruit(good), Transform3D(turned.scaled(Vector3.ONE * size), at), turned)
 				if good == &"aepfel":
-					geo.box(stem, Vector3(0.004, 0.016, 0.004), at + Vector3(0.004, 0.047, 0))
+					geo.append(stem, _stalk(), Transform3D(turned, at + turned.y * size * 0.78), turned)
 	_meshes[good] = geo.mesh_with_lods()
 	return _meshes[good]
+
+
+## Eine Frucht mit Radius 1, Stiel nach oben. UV: rundum und vom Stiel zur Blüte, wie bei Kugeln.
+static func _fruit(good: StringName) -> Array:
+	const RINGS := 11
+	const AROUND := 16
+	var key := "frucht_" + good
+	if _meshes.has(key):
+		return _meshes[key]
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for ring in RINGS + 1:
+		# An der Stielmulde liegen die Ringe dichter.
+		var down := pow(ring / float(RINGS), 1.25)
+		for step in AROUND + 1:
+			var round_at := step / float(AROUND)
+			var along := _skin(good, round_at + 0.01, down) - _skin(good, round_at - 0.01, down)
+			var below := _skin(good, round_at, minf(down + 0.01, 1.0)) - _skin(good, round_at, maxf(down - 0.01, 0.0))
+			var out := along.cross(below)
+			tool.set_uv(Vector2(round_at, down))
+			tool.set_normal(out.normalized() if out.length() > 0.0001 else Vector3.UP if ring == 0 else Vector3.DOWN)
+			tool.add_vertex(_skin(good, round_at, down))
+	for ring in RINGS:
+		for step in AROUND:
+			var a := ring * (AROUND + 1) + step
+			var b := a + AROUND + 1
+			for index: int in [a, b, a + 1, a + 1, b, b + 1]:
+				tool.add_index(index)
+	_meshes[key] = tool.commit_to_arrays()
+	return _meshes[key]
+
+
+## Punkt auf der Schale: round_at einmal herum, down vom Stiel (0) bis zur Blüte (1).
+static func _skin(good: StringName, round_at: float, down: float) -> Vector3:
+	var angle := down * PI
+	var wide := sin(angle)
+	var high := cos(angle)
+	if good == &"aepfel":
+		wide *= 1.0 + 0.07 * high
+		high = high * 0.93 - 0.34 * exp(-pow(angle / 0.36, 2)) + 0.16 * exp(-pow((PI - angle) / 0.3, 2))
+	elif good == &"nektarinen":
+		# Die Naht läuft auf einer Seite vom Stiel zur Blüte.
+		wide *= 1.0 - 0.08 * exp(-pow((fposmod(round_at + 0.5, 1.0) - 0.5) / 0.035, 2))
+		high = high * 0.97 - 0.22 * exp(-pow(angle / 0.3, 2))
+	else:
+		wide = 0.94 * pow(wide, 1.15)
+		high = high * 1.12 + 0.2 * (exp(-pow(angle / 0.3, 2)) - exp(-pow((PI - angle) / 0.34, 2)))
+	return Vector3(cos(round_at * TAU) * wide, high, sin(round_at * TAU) * wide)
+
+
+static func _stalk() -> Array:
+	if not _meshes.has("stiel"):
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = 0.0022
+		mesh.bottom_radius = 0.0014
+		mesh.height = 0.022
+		mesh.radial_segments = 5
+		mesh.rings = 0
+		_meshes["stiel"] = mesh.get_mesh_arrays()
+	return _meshes["stiel"]
 
 
 ## Nur der Farbstreifen, für Kisten, deren Ware verdeckt ist.
@@ -152,6 +221,10 @@ static func _fruit_material(good: StringName) -> ShaderMaterial:
 		result.set_shader_parameter("bumps", 1.0)
 	elif good == &"aepfel":
 		result.set_shader_parameter("crown", 0.85)
+		result.set_shader_parameter("streaks", 1.0)
 	elif good == &"nektarinen":
-		result.set_shader_parameter("shine", 0.5)
+		result.set_shader_parameter("shine", 0.42)
+		result.set_shader_parameter("blush", 1.0)
+	elif good == &"zitronen":
+		result.set_shader_parameter("pores", 1.0)
 	return result

@@ -8,10 +8,10 @@ uniform sampler2D arm : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D stains : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 tint : source_color = vec3(0.75, 0.75, 0.77);
 uniform float scale = 0.22;
-// 1 = es hat geregnet: alles dunkel und glänzend, die Pfützen sind größer.
-uniform float wet = 0.0;
-// Nachts spiegelt nasser Boden die Flutlichter; voll glänzend wären sie grelle weiße Flecken.
-uniform float gloss = 1.0;
+
+// Nässe 0 bis 1 und Regen 0 bis 1, siehe Weather.
+global uniform float wet;
+global uniform float rain;
 
 varying vec3 world;
 
@@ -23,6 +23,18 @@ void vertex() {
 
 vec2 hash(vec2 cell) {
 	return fract(sin(vec2(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)))) * 43758.5453);
+}
+
+// Ringe von Tropfen: je Feld einer, der sich ausbreitet und an einer neuen Stelle wiederkommt.
+vec2 ripple(vec2 at, float shift) {
+	vec2 grid = at * 2.6 + shift;
+	vec2 cell = floor(grid);
+	float beat = TIME * 1.3 + hash(cell).x;
+	vec2 off = fract(grid) - 0.25 - 0.5 * hash(cell + floor(beat) * 3.7);
+	float away = length(off);
+	float age = fract(beat);
+	float ring = sin((away - age * 0.45) * 42.0) * smoothstep(0.09, 0.0, abs(away - age * 0.45)) * (1.0 - age);
+	return off / max(away, 0.01) * ring;
 }
 
 void fragment() {
@@ -60,16 +72,23 @@ void fragment() {
 	rough = mix(rough, 0.55, seam);
 
 	// Pfützen in den Senken: dunkel, glatt, mit feuchtem Rand
-	float low = textureLod(stains, at * 0.031 + 0.17, 5.0).r + (spots - 0.5) * 0.03 + wet * 0.014;
-	float damp = smoothstep(0.490, 0.518, low);
+	float low = textureLod(stains, at * 0.031 + 0.17, 5.0).r + (spots - 0.5) * 0.03;
+	low += wet * 0.011;
+	float damp = max(smoothstep(0.490, 0.518, low), wet * 0.8);
 	float water = smoothstep(0.514, 0.522, low);
-	float moist = max(damp, wet * 1.05);
-	color *= mix(1.0, 0.55, moist);
-	rough = mix(mix(mix(rough, 0.5, damp), mix(0.3, 0.12, gloss) + 0.2 * rough, wet), 0.04, water);
+	color *= mix(1.0, 0.55, damp);
+	rough = mix(mix(rough, 0.5 - 0.22 * wet, damp), 0.04, water);
 
 	ALBEDO = color;
 	ROUGHNESS = rough;
-	SPECULAR = 0.5 * mix(1.0, mix(0.22, 1.0, gloss), wet);
+	SPECULAR = 0.5;
+	float close = rain * smoothstep(0.09, 0.02, fwidth(at.x) + fwidth(at.y));
+	if (close > 0.0) {
+		vec2 rings = (ripple(at, 0.0) + ripple(at, 0.37)) * close * mix(0.25, 1.0, water);
+		bump = mix(bump, vec3(0.5, 0.5, 1.0), water) + vec3(rings * 0.22, 0.0);
+		NORMAL_MAP_DEPTH = 1.0;
+	} else {
+		NORMAL_MAP_DEPTH = 1.0 - water;
+	}
 	NORMAL_MAP = bump;
-	NORMAL_MAP_DEPTH = (1.0 - water) * (1.0 - 0.6 * wet);
 }

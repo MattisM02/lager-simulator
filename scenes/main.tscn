@@ -96,6 +96,7 @@ directional_shadow_max_distance = 70.0
 position = Vector3(0, -0.02, 0)
 
 [node name="Shape" type="CollisionShape3D" parent="Ground"]
+position = Vector3(0, 0.016, 0)
 shape = SubResource("GroundShape")
 
 [node name="Mesh" type="MeshInstance3D" parent="Ground"]

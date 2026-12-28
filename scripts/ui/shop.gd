@@ -23,6 +23,8 @@ var warm := false:
 var _game: Game
 var _window: PanelContainer
 var _money: Label
+## Was das Lager von allein einbringt: die Zahl, die jeder Kauf hier wachsen lässt.
+var _rate: Label
 var _level: Label
 var _cards := {}
 var _groups: HBoxContainer
@@ -77,8 +79,11 @@ func _init(game: Game) -> void:
 		pages.add_child(tab)
 		_tabs.append(tab)
 	Ui.key(pages, "R")
-	_level = Ui.label(head, Ui.BODY, Ui.MUTED)
-	_level.size_flags_vertical = SIZE_SHRINK_CENTER
+	var facts := Ui.column(head, 0)
+	facts.size_flags_vertical = SIZE_SHRINK_CENTER
+	facts.custom_minimum_size.x = 92
+	_rate = Ui.label(facts, Ui.BODY, Ui.MONEY, Ui.BOLD)
+	_level = Ui.label(facts, Ui.SMALL, Ui.MUTED)
 	Ui.spring(head)
 	var hint := Ui.row(head, 6)
 	_hint = hint
@@ -201,30 +206,18 @@ func refresh() -> void:
 	_shown = now
 	_money.text = Ui.euro(_game.money)
 	_level.text = "Lagerstufe %d" % progress.level
+	_rate.visible = progress.idle_income() > 0.0
+	_rate.text = Ui.rate(progress.idle_income())
 	for card: UpgradeCard in _cards.values():
 		card.refresh(progress, _game.money)
 	_weigh()
 	_move.refresh(progress)
 
 
-## Der lohnendste Kauf ist der, der sein Geld am schnellsten zurückbringt. Was schon bezahlbar ist, geht vor.
 func _weigh() -> void:
-	_best = &""
-	var shortest := INF
-	var affordable := false
-	var worth := {}
+	_best = _game.progress.best_buy(_game.money, _earning)
 	for card: UpgradeCard in _cards.values():
-		worth[card] = _game.progress.payback(card.id, _earning)
-		var state := card.state()
-		if not card.visible or not is_finite(worth[card]) or not state in [UpgradeCard.State.OPEN, UpgradeCard.State.DEAR]:
-			continue
-		var open_now := state == UpgradeCard.State.OPEN
-		if (open_now and not affordable) or (open_now == affordable and worth[card] < shortest):
-			_best = card.id
-			shortest = worth[card]
-			affordable = open_now
-	for card: UpgradeCard in worth:
-		card.show_worth(worth[card], card.id == _best)
+		card.show_worth(_game.progress.payback(card.id, _earning), card.id == _best, _game.progress.partner(card.id, _earning))
 
 
 ## Die Rückfrage nimmt den Platz der Karten ein; das Fenster bleibt so groß, wie es ist.
@@ -269,8 +262,10 @@ func _dress_tabs() -> void:
 
 
 func _move_on() -> void:
-	if _game.move_on():
+	if _game.progress.can_move():
+		# Erst schließen: Nach dem Umzug hängt der Laden nicht mehr im Baum.
 		close()
+		_game.move_on()
 	else:
 		_ask_move(false)
 
@@ -394,8 +389,9 @@ func _process(delta: float) -> void:
 
 
 func _buy(id: StringName) -> void:
+	var before := _game.progress.idle_income()
 	var done := _game.buy_upgrade(id)
 	bought.emit(done)
 	if done:
-		(_cards[id] as UpgradeCard).celebrate()
+		(_cards[id] as UpgradeCard).celebrate(_game.progress.idle_income() - before)
 		refresh()

@@ -61,8 +61,8 @@ func show_orders(orders: Array[Order], pay := Callable()) -> void:
 		if goods.size() == 1:
 			return ["%d× %s" % [goods.values()[0], Goods.title(goods.keys()[0])], goods.keys()[0]]
 		return ["leer" if goods.is_empty() else "gemischt", &""])
-	_display.show_page({"head": "LADUNG", "big": "%d/%d" % [on.size(), PLACES], "bar": float(on.size()) / PLACES, "parts": PLACES,
-			"rows": rows})
+	page = {"head": "LADUNG", "big": "%d/%d" % [on.size(), PLACES], "bar": float(on.size()) / PLACES, "parts": PLACES,
+			"rows": rows}
 
 
 ## Mit Ware auf der Gabel geht es ums Einlagern: Was schon im Regal steht, bleibt dort.
@@ -119,7 +119,7 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 
 
 ## Abgesetzt wird an der Gabelspitze.
-func _load_point() -> Vector3:
+func load_point() -> Vector3:
 	return to_global(Vector3(0, fork_height, load_z + reach))
 
 

@@ -33,6 +33,20 @@ float seam(float at) {
 	return 1.0 - smoothstep(0.0, 0.3, abs(fract(at / 6.0 + 0.5) - 0.5) * 6.0);
 }
 
+/** Schwarze Bögen, wo Stapler auf der Stelle eindrehen: je Feld ein Stück Kreis, zwei Räder breit. */
+float skids(vec2 spot, float side, float salt) {
+	vec2 cell = floor(spot / side);
+	vec2 inside = (fract(spot / side) - 0.5) * side;
+	float dice = plate(cell + salt);
+	float turn = dice * 6.2832;
+	float bend = mix(1.4, 3.4, plate(cell + salt + 7.0));
+	float away = length(inside - vec2(cos(turn), sin(turn)) * bend * 0.8);
+	float soft = max(fwidth(away), 0.02);
+	float near = abs(abs(away - bend) - 0.42);
+	float wheel = (1.0 - smoothstep(0.05, 0.05 + soft, near)) * min(1.0, 0.1 / soft);
+	return wheel * smoothstep(side * 0.48, side * 0.2, length(inside)) * step(plate(cell + salt + 3.0), 0.6);
+}
+
 void fragment() {
 	vec2 uv = world.xz * 0.3;
 	float scratches = dot(texture(detail_diff, uv).rgb, vec3(0.333)) / 0.095;
@@ -44,7 +58,12 @@ void fragment() {
 	float gap = max(joint(world.x + 3.0), joint(world.z));
 	vec3 color = tint * mix(1.0, scratches, 0.55);
 	color *= mix(0.72, 1.18, spots) * mix(0.7, 1.22, clouds);
+	float skid = max(skids(world.xz, 5.3, 1.0), skids(world.xz + 2.1, 7.1, 20.0)) * mix(0.45, 1.0, smoothstep(0.2, 0.5, spots)) * mix(1.0, 0.25, polish);
+	rubber = max(rubber, skid * 0.62);
 	color *= 1.0 - rubber;
+	// An den Wänden kommt keine Kehrmaschine hin.
+	float wall = min(24.0 - abs(world.x), world.z + 18.0);
+	color *= 1.0 - (0.35 - 0.2 * polish) * (1.0 - smoothstep(0.0, 0.25 + 0.7 * spots, wall));
 	float cast = plate(floor(vec2(world.x + 3.0, world.z) / 6.0));
 	color *= mix(0.84, 1.1, cast);
 	color *= 1.0 - 0.2 * max(seam(world.x + 3.0), seam(world.z)) * spots * 1.6;
@@ -53,9 +72,9 @@ void fragment() {
 	ALBEDO = color * (1.0 - 0.65 * gap);
 	float grain = texture(detail_arm, uv).g;
 	ROUGHNESS = clamp(0.155 + grain * 0.17 + (spots - 0.45) * 0.34 + rubber * 0.4 + gap * 0.4 - shine, 0.09, 0.8);
-	ROUGHNESS = mix(ROUGHNESS, 0.13 + grain * 0.1 + (spots - 0.45) * 0.08 + rubber * 0.3 + gap * 0.4, polish);
-	ALBEDO *= mix(1.0, 0.8, polish);
-	SPECULAR = mix(0.42, 0.6, polish);
+	ROUGHNESS = mix(ROUGHNESS, 0.05 + grain * 0.07 + (spots - 0.45) * 0.08 + rubber * 0.3 + gap * 0.4, polish);
+	ALBEDO *= mix(1.0, 0.68, polish);
+	SPECULAR = mix(0.42, 0.8, polish);
 	NORMAL_MAP = texture(detail_nor, uv).rgb;
-	NORMAL_MAP_DEPTH = 0.26;
+	NORMAL_MAP_DEPTH = mix(0.26, 0.1, polish);
 }

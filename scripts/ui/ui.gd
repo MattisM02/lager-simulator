@@ -190,6 +190,12 @@ static func dress(button: Button, strong: bool) -> void:
 	button.add_theme_font_override("font", font(BOLD))
 
 
+## Schriftfarbe, nur wenn sie sich ändert: Jedes Setzen ordnet die Anzeige sonst neu an.
+static func tint(control: Control, color: Color) -> void:
+	if not control.has_theme_color_override("font_color") or control.get_theme_color("font_color") != color:
+		control.add_theme_color_override("font_color", color)
+
+
 static func place(control: Control, preset: Control.LayoutPreset, rect: Rect2) -> void:
 	control.set_anchors_preset(preset)
 	control.offset_left = rect.position.x
@@ -225,6 +231,11 @@ static func euro(value: int) -> String:
 	return short(value) + " €"
 
 
+## Einkommen je Sekunde.
+static func rate(value: float) -> String:
+	return "+%s €/s" % (("%.1f" % value).replace(".", ",") if value < 100.0 else short(roundi(value)))
+
+
 ## "×2" oder "×1,5"
 static func times(factor: float) -> String:
 	return "×" + ("%.1f" % factor).trim_suffix(".0").replace(".", ",")
@@ -232,6 +243,9 @@ static func times(factor: float) -> String:
 
 static func duration(seconds: float) -> String:
 	var minutes := int(seconds / 60.0)
+	if minutes >= 24 * 60:
+		var days := minutes / (24 * 60)
+		return "%d %s %d Std." % [days, "Tag" if days == 1 else "Tage", minutes / 60 % 24]
 	if minutes >= 60:
 		return "%d Std. %d Min." % [minutes / 60, minutes % 60]
 	return "%d Min." % minutes

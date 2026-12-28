@@ -2,18 +2,25 @@ class_name OrderCards
 extends VBoxContainer
 ## Rechts oben: die offenen Aufträge als Karten, die ältesten zuerst. Passen nicht alle
 ## untereinander, zählt die letzte Zeile den Rest. In der Planung ist jeder Auftrag nur eine Zeile,
-## damit die Halle dahinter frei bleibt.
+## in der Halle nur die, die schon das Personal packt: Sie stehen unter denen, die auf dich warten.
+## Es sind höchstens vier Zeilen, damit die Halle dahinter frei bleibt.
 
 const WIDTH := 284.0
+const RAIN := Color(0.5, 0.78, 1.0)
 ## So viel bleibt unten für Tacho und Werkzeugleiste frei.
 const BELOW := 182.0
 const SLIM := 8.0
+## Mehr Zeilen gibt es nicht: Was an welchem Tor wartet, steht in der Planung dort auf dem Boden.
+const SLIM_MOST := 4
 
 
 class Card extends PanelContainer:
 	var number := 0
+	var slide: Tween
+	var slid := 0
 	var _mine := false
 	var _rush := false
+	var _timed := false
 	var _number: Label
 	var _lane: Label
 	var _payout: Label
@@ -26,6 +33,7 @@ class Card extends PanelContainer:
 	var _chip: StyleBoxFlat
 	var _work_row: HBoxContainer
 	var _worker: Label
+	var _who := ""
 	var _work: Meter
 
 	func _init() -> void:
@@ -82,7 +90,7 @@ class Card extends PanelContainer:
 		picture.add_child(stripe)
 		return picture
 
-	func show_order(order: Order, payout: int, pictures: Dictionary, own := {}, slim := false) -> void:
+	func show_order(order: Order, payout: int, pictures: Dictionary, own := {}, slim := false, hot := &"") -> void:
 		var mine: bool = own.get("order") == order
 		var rush := order.rush > 0.0
 		if mine != _mine or rush != _rush or slim != _slim:
@@ -103,11 +111,11 @@ class Card extends PanelContainer:
 				style.content_margin_bottom = 4
 			add_theme_stylebox_override("panel", style)
 			_work.color = Ui.ACCENT if rush else Ui.MONEY
-			_worker.add_theme_color_override("font_color", Ui.ACCENT if rush else Ui.MUTED)
+			Ui.tint(_worker, Ui.ACCENT if rush else Ui.MUTED)
 		number = order.number
 		_number.text = "#%d" % order.number
 		_lane.text = "WA 3 EXPRESS" if order.is_express() and not slim else "WA %d" % (order.lane + 1)
-		_lane.add_theme_color_override("font_color", Ui.ACCENT if order.is_express() else Ui.TEXT)
+		Ui.tint(_lane, Ui.ACCENT if order.is_express() else Ui.TEXT)
 		_payout.text = "+" + Ui.euro(payout)
 		var goods := order.lines.keys()
 		_grid.visible = not slim
@@ -117,6 +125,7 @@ class Card extends PanelContainer:
 				(_minis[i].get_child(0) as TextureRect).texture = pictures[goods[i]]
 				(_minis[i].get_child(0).get_child(0) as ColorRect).color = Goods.mark(goods[i])
 				(_minis[i].get_child(1) as Label).text = str(order.lines[goods[i]])
+				Ui.tint(_minis[i].get_child(1) as Label, Ui.ACCENT if goods[i] == hot else Ui.TEXT)
 		for i in _cells.size():
 			_cells[i].visible = i < goods.size()
 			if i < goods.size():
@@ -128,27 +137,50 @@ class Card extends PanelContainer:
 				# Fertiges tritt zurück, damit das Fehlende auffällt.
 				_cells[i].modulate.a = 0.55 if mine and have == wanted else 1.0
 				text.text = "%d/%d %s" % [have, wanted, Goods.title(goods[i])] if mine else "%d× %s" % [wanted, Goods.title(goods[i])]
-				text.add_theme_color_override("font_color", Ui.TEXT if have < wanted else Ui.MONEY if have == wanted else Ui.BAD)
-		_work_row.visible = order.work > 0.0 or rush
+				Ui.tint(text, (Ui.ACCENT if goods[i] == hot else Ui.TEXT) if have < wanted else Ui.MONEY if have == wanted else Ui.BAD)
+		_timed = mine and order.seconds >= 0.0 and not rush and not slim
+		_work_row.visible = order.work > 0.0 or rush or _timed
 		_worker.visible = rush or not slim
 		# Hohe Nummern und Beträge: Tor, Ware und Lohn sind wichtiger als die Auftragsnummer.
 		_number.visible = true
 		if slim and get_combined_minimum_size().x > WIDTH:
 			_number.visible = false
 		var who := Crew.NAMES[order.helper % Crew.NAMES.size()] if order.helper >= 0 else "Personal"
-		_worker.text = ("%s packt" % who).to_upper()
+		_who = ("%s packt" % who).to_upper()
+		_worker.text = _who
 
-	func show_work(order: Order) -> void:
+	func show_work(order: Order, progress: Progress, pace := 1.0) -> void:
 		if order.rush > 0.0:
 			_worker.text = "EILT · ×2 · %s" % order.rush_clock()
 			_work.show_value(order.rush / Game.RUSH_TIME, false)
+		elif _timed:
+			_show_time(order, progress)
 		else:
+			_worker.text = _who + ("  ×2" if pace >= CrewMember.BOOST_PACE else "")
+			Ui.tint(_worker, Ui.ACCENT if pace >= CrewMember.BOOST_PACE else Ui.MUTED)
 			_work.show_value(order.work, _work_row.visible)
+
+	## Wie lange es für den nächsten Zuschlag noch reicht. Danach läuft die Uhr nur noch mit.
+	func _show_time(order: Order, progress: Progress) -> void:
+		var step := progress.haste(order.crates(), order.seconds)
+		Ui.tint(_worker, Ui.MUTED if step.is_empty() else Ui.ACCENT)
+		if step.is_empty():
+			_worker.text = "ZEIT · " + Order.clock(order.seconds)
+			_work.show_value(0.0, false)
+			return
+		var end := progress.time_for(order.crates(), step.within)
+		_worker.text = "%s · %s · %s" % [step.short.to_upper(), Ui.times(step.factor), Order.clock(end - order.seconds)]
+		_work.show_value((end - order.seconds) / end, false)
 
 
 var _game: Game
 var _pictures: Dictionary
 var _count: Label
+var _rain: Control
+var _rain_text: Label
+var _rain_drop: Glyph
+## Bild der gefragten Ware, am selben Platz wie der Regen.
+var _hot: TextureRect
 var _cards: Array[Card] = []
 ## Platz, der unten frei bleibt: für den Tacho oder die höhere Werkzeugleiste.
 var below := BELOW
@@ -158,6 +190,9 @@ var _more_text: Label
 var _shown := []
 ## Höchste Auftragsnummer, die schon zu sehen war: Neuere blenden ein.
 var _seen := 0
+## Wo jeder Auftrag zuletzt stand (Nummer zu Höhe): Rückt er, gleitet seine Karte von dort.
+var _places := {}
+const GLIDE := 0.28
 
 
 func _init(game: Game, pictures: Dictionary) -> void:
@@ -169,10 +204,61 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	var head := Ui.row(Ui.panel(self, Ui.glass(SLIM)))
 	Ui.caption(head, "Aufträge", Ui.TEXT)
 	Ui.spring(head)
+	_rain = Ui.row(head, 4)
+	_rain_drop = Glyph.new(&"tropfen", 15, RAIN)
+	_rain.add_child(_rain_drop)
+	_hot = TextureRect.new()
+	_hot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_hot.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_hot.custom_minimum_size = Vector2(20, 18)
+	_hot.mouse_filter = MOUSE_FILTER_IGNORE
+	_rain.add_child(_hot)
+	_rain_text = Ui.label(_rain, Ui.SMALL, RAIN, Ui.BOLD)
+	_rain.modulate.a = 0.0
+	Ui.spring(head)
 	_count = Ui.label(head, Ui.SMALL, Ui.MUTED)
 	_more = Ui.panel(self, Ui.glass(SLIM))
 	_more_text = Ui.label(_more, Ui.SMALL, Ui.MUTED, Ui.BOLD)
 	_more_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sort_children.connect(_glide)
+
+
+## Der Platz dafür bleibt immer frei, damit nichts rückt.
+func _show_rain() -> void:
+	var left := _game.weather.pay_left()
+	var hot := _game.demand
+	# Regnet es dabei auch noch, wechseln sich beide ab.
+	if hot and left > 0.0 and int(_game.demand_left) % 8 < 3:
+		hot = &""
+	_hot.visible = hot != &""
+	_rain_drop.visible = not _hot.visible
+	Ui.tint(_rain_text, Ui.ACCENT if hot else RAIN)
+	if hot:
+		_hot.texture = _pictures[hot]
+		_rain_text.text = "%s · %s" % [Ui.times(Game.DEMAND_FACTOR), Order.clock(_game.demand_left)]
+	elif left > 0.0:
+		_rain_text.text = "+%d %% · %d s" % [roundi((Weather.PAY - 1.0) * 100.0), ceili(left)]
+	_rain.modulate.a = move_toward(_rain.modulate.a, 1.0 if left > 0.0 or hot else 0.0, 0.25)
+
+
+## Nach dem Anordnen: Jede Karte startet, wo ihr Auftrag eben noch zu sehen war. Nur gezeichnet, nicht verschoben.
+func _glide() -> void:
+	var now := {}
+	for card in cards():
+		now[card.number] = card.position.y
+		var from: float = _places.get(card.number, card.position.y)
+		if card.slide:
+			# Mitten im Gleiten zählt, wo sie gerade zu sehen ist.
+			if card.slide.is_running() and is_equal_approx(from, card.position.y) and card.slid == card.number:
+				continue
+			card.slide.kill()
+		card.slid = card.number
+		card.offset_transform_enabled = true
+		card.offset_transform_position = Vector2(0, from - card.position.y)
+		if from != card.position.y:
+			card.slide = card.create_tween()
+			card.slide.tween_property(card, "offset_transform_position", Vector2.ZERO, GLIDE).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_places = now
 
 
 func cards() -> Array[Card]:
@@ -180,19 +266,22 @@ func cards() -> Array[Card]:
 
 
 func refresh() -> void:
+	_show_rain()
 	var orders := _game.orders
 	var hurried := _game.rush_order()
+	var room := get_viewport_rect().size.y - Ui.MARGIN - below
+	var own := Guide.own_work(_game)
+	var slim := _game.player.rig.is_plan()
+	if not slim:
+		orders = orders.filter(_is_open.bind(own)) + orders.filter(func(order: Order) -> bool: return not _is_open(order, own))
 	if hurried:
 		# Der eilige steht oben, auch wenn nicht alle Karten Platz haben.
 		orders = orders.duplicate()
 		orders.erase(hurried)
 		orders.push_front(hurried)
-	var room := get_viewport_rect().size.y - Ui.MARGIN - below
-	var own := Guide.own_work(_game)
-	var slim := _game.player.rig.is_plan()
-	var now := [slim, room, own.order.number if own else -1, own.get("have")]
+	var now := [_game.demand, slim, room, own.order.number if own else -1, own.get("have")]
 	for order in orders:
-		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.helper])
+		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper])
 	if now != _shown:
 		_shown = now
 		_lay_out(orders, room, own, slim)
@@ -200,7 +289,12 @@ func refresh() -> void:
 		if card.visible:
 			for order in orders:
 				if order.number == card.number:
-					card.show_work(order)
+					card.show_work(order, _game.progress, _game.crew.pace(order.helper) if order.helper >= 0 else 1.0)
+
+
+## Braucht der Auftrag dich noch? Den Rest packt das Personal allein.
+func _is_open(order: Order, own: Dictionary) -> bool:
+	return order.helper < 0 or order.rush > 0.0 or own.get("order") == order
 
 
 func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool) -> void:
@@ -210,6 +304,7 @@ func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool) ->
 	var left := room - (get_child(0) as Control).get_combined_minimum_size().y
 	var footer := _more.get_combined_minimum_size().y + gap
 	var fit := 0
+	var rows := 0
 	for i in orders.size():
 		if i == _cards.size():
 			_cards.append(Card.new())
@@ -217,12 +312,13 @@ func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool) ->
 			move_child(_more, -1)
 		var card := _cards[i]
 		card.visible = true
-		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own, slim)
+		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own, slim or not _is_open(orders[i], own), _game.demand)
 		var need := card.get_combined_minimum_size().y + gap
-		if need + (footer if i < orders.size() - 1 else 0.0) > left:
+		if card._slim and rows == SLIM_MOST or need + (footer if i < orders.size() - 1 else 0.0) > left:
 			break
 		left -= need
 		fit += 1
+		rows += int(card._slim)
 		if card.number > _seen:
 			_seen = card.number
 			card.modulate.a = 0.0

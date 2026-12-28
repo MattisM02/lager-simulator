@@ -14,6 +14,8 @@ const EARSHOT := 60.0
 ## So weit vor der Mitte der Einmündung warten alle, wenn ein Lkw abbiegt.
 const JUNCTION := 15.0
 ## [Straße, Richtung, Zahl der Fahrzeuge]
+## Mitte des Aufliegers hinter der Mitte des Lkw.
+const TRAILER_AT := 1.7
 const LANES := [
 	[Grounds.NORTH_ROAD, 1.0, 5], [Grounds.NORTH_ROAD, -1.0, 5],
 	[Grounds.PUBLIC_ROAD, 1.0, 3], [Grounds.PUBLIC_ROAD, -1.0, 3],
@@ -57,8 +59,12 @@ func _ready() -> void:
 	for color in colors:
 		cars.append(Grounds.car(color, false, cars.size() % 3))
 	var vans := [_van(Color(0.84, 0.85, 0.86), Color(0.85, 0.4, 0.05)), _van(Color(0.1, 0.2, 0.34), Color(0.85, 0.86, 0.88))]
-	var lorries := [_lorry(Color(0.12, 0.3, 0.5), Color(0.05, 0.13, 0.4)), _lorry(Color(0.55, 0.09, 0.05), Color(0.5, 0.06, 0.04))]
-	var wheels := [_axle(0.33, 0.8, 0.24), _axle(0.36, 0.88, 0.26), _axle(0.5, 1.0, 0.34)]
+	var cabs: Array[Color] = [Color(0.12, 0.3, 0.5), Color(0.36, 0.04, 0.03), Color(0.7, 0.72, 0.74), Color(0.06, 0.2, 0.12)]
+	var lorries := range(cabs.size()).map(func(at: int) -> ArrayMesh: return _lorry(cabs[at], Grounds.TRAILERS[at]))
+	# Reihum eine andere Spedition, die eigene zuletzt
+	var firm := 0
+	var wheels := [_axle(0.33, 0.76, 0.24), _axle(0.36, 0.88, 0.26), _lorry_axle(false)]
+	var driven := _lorry_axle(true)
 	var lights := [_lights(Vector3(0.64, 0.76, 2.2), Vector2(0.34, 0.13)), _lights(Vector3(0.88, 1.0, 2.81), Vector2(0.14, 0.4)),
 			_lights(Vector3(0.95, 1.02, 1.74 + Grounds.TRAILER.z / 2), Vector2(0.4, 0.16))]
 	for lane: Array in LANES:
@@ -79,7 +85,10 @@ func _ready() -> void:
 			var high := 1.45 if car.length < 5.0 else 2.5 if car.length < 10.0 else 3.9
 			Geo.collider(car, Vector3(wide, high, car.length), Vector3(0, high / 2, 0))
 			var body := MeshInstance3D.new()
-			body.mesh = lorries[i % 2] if car.length > 10.0 else vans[i % 2] if car.length > 5.0 else cars[(lanes.size() + i * 2) % cars.size()]
+			if car.length > 10.0:
+				firm = (firm + 1) % lorries.size()
+				Grounds.letter(car, Grounds.TRAILERS[firm], TRAILER_AT)
+			body.mesh = lorries[firm] if car.length > 10.0 else vans[i % 2] if car.length > 5.0 else cars[(lanes.size() + i * 2) % cars.size()]
 			body.layers = Layers.OUTDOOR
 			car.add_child(body)
 			var shade := Geo.new()
@@ -88,7 +97,8 @@ func _ready() -> void:
 			var size := 0 if car.length < 5.0 else 1 if car.length < 10.0 else 2
 			car.radius = [0.33, 0.36, 0.5][size]
 			for z: float in [[-1.36, 1.34], [-1.8, 1.7], [-7.3, -4.2, 4.3, 5.6, 6.9]][size]:
-				var axle := _part(car, wheels[size])
+				# Beim Lkw ist nur die vorderste Achse gelenkt
+				var axle := _part(car, driven if size == 2 and not car.axles.is_empty() else wheels[size])
 				axle.position = Vector3(0, car.radius, z)
 				car.axles.append(axle)
 			car.lights = _part(car, lights[size])
@@ -183,6 +193,17 @@ static func _axle(radius: float, out: float, width: float) -> ArrayMesh:
 	return geo.mesh()
 
 
+## Zwei Lkw-Räder. Gelenkte Achsen haben eine gewölbte Felge, die anderen eine tiefe.
+static func _lorry_axle(deep: bool) -> ArrayMesh:
+	var geo := Geo.new()
+	var tire := Geo.material(Color(0.03, 0.03, 0.034), 0.9)
+	var rim := Geo.material(Color(0.6, 0.62, 0.64), 0.35, 0.8)
+	var dark := Geo.material(Color(0.012, 0.012, 0.014), 0.8)
+	for side: float in [-1.0, 1.0]:
+		Truck.wheel(geo, geo, Vector3(side, 0, 0), 0.5, 0.34, side, tire, rim, dark, deep)
+	return geo.mesh_with_lods()
+
+
 static func _lights(at: Vector3, size: Vector2) -> ArrayMesh:
 	var geo := Geo.new()
 	var glow := Geo.material(Grounds.BRAKE_RED, 0.4, 0.0, 2.2)
@@ -242,15 +263,17 @@ static func _van(color: Color, stripe: Color) -> ArrayMesh:
 	return geo.mesh()
 
 
-static func _lorry(color: Color, stripe: Color) -> ArrayMesh:
+static func _lorry(color: Color, firm: Array) -> ArrayMesh:
 	var geo := Geo.new()
 	var paint := Geo.material(color, 0.28, 0.2)
 	var glass := Geo.material(Color(0.02, 0.028, 0.035), 0.06, 0.2)
 	var dark := Geo.material(Color(0.03, 0.03, 0.035), 0.7)
 	var lamp := Geo.material(Color(0.95, 0.96, 1.0), 0.15, 0.0, 2.0)
-	var trailer := Grounds.trailer(false, stripe)
+	var steel := Geo.material(Color(0.55, 0.57, 0.6), 0.35, 0.7)
+	var amber := Geo.material(Color(1.0, 0.45, 0.03), 0.3, 0.0, 0.6)
+	var trailer := Grounds.trailer(false, firm[2], firm[1], firm[3])
 	for i in trailer.get_surface_count():
-		var where := Transform3D(Basis.IDENTITY, Vector3(0, 0, 1.7))
+		var where := Transform3D(Basis.IDENTITY, Vector3(0, 0, TRAILER_AT))
 		geo.append(trailer.surface_get_material(i), trailer.surface_get_arrays(i), where, Basis.IDENTITY)
 	# Fahrerhaus mit Radkasten, schräger Scheibe und Windleitblech
 	var side := PackedVector2Array([Vector2(-8.3, 0.45), Vector2(-8.36, 1.7), Vector2(-8.12, 2.85), Vector2(-7.7, 3.2), Vector2(-6.1, 3.3), Vector2(-6.1, 0.95)])
@@ -271,7 +294,16 @@ static func _lorry(color: Color, stripe: Color) -> ArrayMesh:
 		geo.box(dark, Vector3(0.14, 0.72, 0.2), Vector3(x * 1.4, 2.3, -8.05), Vector3.ZERO, 0.04)
 		geo.rod(dark, 0.02, Vector3(x * 1.18, 2.7, -8.0), Vector3(x * 1.4, 2.6, -8.05))
 		geo.box(dark, Vector3(0.005, 1.6, 0.014), Vector3(x * 1.222, 1.95, -6.85))
-		geo.box(dark, Vector3(0.36, 0.55, 1.0), Vector3(x * 0.95, 0.75, -5.45), Vector3.ZERO, 0.04)
+		# Tür mit Fuge, Griff und Trittstufen, Tank mit Spannbändern, Dachleuchten
+		geo.box(dark, Vector3(0.005, 1.5, 0.014), Vector3(x * 1.222, 2.0, -7.98))
+		geo.box(dark, Vector3(0.005, 0.014, 1.13), Vector3(x * 1.222, 1.3, -7.415))
+		geo.box(steel, Vector3(0.035, 0.05, 0.2), Vector3(x * 1.235, 1.62, -7.05), Vector3.ZERO, 0.012)
+		geo.rod(steel, 0.018, Vector3(x * 1.26, 1.5, -6.78), Vector3(x * 1.26, 2.6, -6.78), 8)
+		geo.cylinder(steel, 0.3, 1.2, Vector3(x * 0.92, 0.74, -5.45), Vector3(90, 0, 0), -1.0, 20)
+		for z: float in [-5.8, -5.1]:
+			geo.cylinder(dark, 0.308, 0.05, Vector3(x * 0.92, 0.74, z), Vector3(90, 0, 0), -1.0, 20)
+		geo.box(amber, Vector3(0.16, 0.05, 0.06), Vector3(x * 0.85, 3.3, -7.45), Vector3.ZERO, 0.015)
+		geo.box(steel, Vector3(0.5, 0.05, 0.02), Vector3(x * 0.8, 0.62, -8.385), Vector3.ZERO, 0.008)
 		# Kotflügel über der Antriebsachse
 		geo.box(dark, Vector3(0.4, 0.05, 1.15), Vector3(x * 1.0, 1.06, -4.2), Vector3.ZERO, 0.02)
 	return geo.mesh_with_lods()

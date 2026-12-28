@@ -58,7 +58,7 @@ func show_step(next: Dictionary) -> void:
 	if next.is_empty():
 		_step = {}
 		return
-	_paint(next.good)
+	_paint(next.good, next.get("ready", false))
 	if next.text != _step.get("text", ""):
 		_text.text = next.text
 		_sign.reset_size()
@@ -67,8 +67,13 @@ func show_step(next: Dictionary) -> void:
 	_step = next
 
 
-func _paint(good: StringName) -> void:
-	var wanted := Goods.mark(good) if good else Ui.ACCENT
+## Wie weit das Schild Anzeigen ausweicht.
+var _aside := Vector2.ZERO
+
+
+## ready: Hier und jetzt passt es, also grün.
+func _paint(good: StringName, ready := false) -> void:
+	var wanted := Goods.mark(good) if good else Ui.MONEY if ready else Ui.ACCENT
 	if wanted == color and _dot.visible == (good != &""):
 		return
 	color = wanted
@@ -112,11 +117,17 @@ func tick(delta: float, player: Player, wanted: bool, avoid: Array[Control]) -> 
 	var half := _sign.size / 2
 	var low := Vector2(FREE[0], FREE[1]) + half
 	var high := (size - Vector2(FREE[2], FREE[3]) - half).max(low)
-	var held := spot.clamp(low, high)
+	var straight := spot.clamp(low, high)
+	var taken: Array[Rect2] = []
 	for other in avoid:
-		var block := other.get_rect().grow(16)
-		if other.visible and block.intersects(Rect2(held - half, _sign.size)):
-			held.x = block.end.x + half.x if block.get_center().x < middle.x else block.position.x - half.x
+		if other.visible:
+			taken.append(other.get_rect().grow(8))
+	if player.vehicle and player.rig.is_first_person():
+		taken.append_array(player.vehicle.panel_rects(camera))
+	var free := PlanMarks.free_spot(Rect2(straight - half, _sign.size), Rect2(low - half, high - low + _sign.size), taken)
+	# Nur das Ausweichen gleitet, dem Ziel selbst folgt das Schild sofort.
+	_aside = _aside.lerp(free.get_center() - straight, 1.0 - exp(-14.0 * delta))
+	var held := straight + _aside
 	_sign.position = (held - half).round()
 	var off := spot - held
 	if off.length() > 6.0:

@@ -29,6 +29,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	_draw_breath()
 	if _chain < (1 if _driving else 2):
 		return
 	var middle := Vector2(size.x / 2, size.y - 112.0)
@@ -40,3 +41,17 @@ func _draw() -> void:
 	var text := Ui.times(_game.tour_factor()) if _driving else "×%d" % _chain
 	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x
 	draw_string(font, middle + Vector2(-wide / 2, Ui.BODY * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY, Ui.ACCENT)
+
+
+## Puste ganz unten in der Mitte, nur solange welche fehlt.
+func _draw_breath() -> void:
+	var breath := _game.player.breath
+	if _driving or breath >= 1.0:
+		return
+	const WIDE := 150.0
+	var shown := smoothstep(1.0, 0.96, breath)
+	var from := Vector2((size.x - WIDE) / 2, size.y - 13.0)
+	draw_style_box(Ui.box(Color(0.04, 0.05, 0.07, 0.75 * shown), 3), Rect2(from, Vector2(WIDE, 6)))
+	if breath > 0.02:
+		var color := Ui.TEXT if breath > Player.SECOND_WIND else Ui.BAD
+		draw_style_box(Ui.box(Color(color, 0.9 * shown), 2), Rect2(from + Vector2(1, 1), Vector2((WIDE - 2) * breath, 4)))

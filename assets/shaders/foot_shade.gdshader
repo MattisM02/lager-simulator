@@ -23,7 +23,9 @@ float sole(vec4 foot) {
 
 void fragment() {
 	vec2 middle = (left.xy + right.xy) * 0.5;
-	float around = 0.2 * (1.0 - smoothstep(0.05, 0.55, length(at - middle)));
+	// Der Körper hält das Licht der ganzen Decke ab: weich, zur Mitte hin dichter
+	float body = max(0.0, 1.0 - length(at - middle) / 0.95);
+	float around = 0.72 * body * body * (3.0 - 2.0 * body);
 	ALBEDO = vec3(0.02);
 	ALPHA = 1.0 - (1.0 - sole(left)) * (1.0 - sole(right)) * (1.0 - around);
 }

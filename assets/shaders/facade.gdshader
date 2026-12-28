@@ -39,7 +39,8 @@ void fragment() {
 	ROUGHNESS = mix(0.5, 0.95, dirt);
 	SPECULAR = 0.4;
 	vec3 bump = texture(panel_nor, tile).xyz * 2.0 - 1.0;
-	bump.xy *= 1.4;
+	// Aus der Ferne flacher: Die Umgebungsverschattung zeichnet sonst Ringe auf die Rillen.
+	bump.xy *= mix(1.4, 0.3, smoothstep(2.0, 11.0, -VERTEX.z));
 	vec3 world = normalize(along * bump.x + vec3(0.0, 1.0, 0.0) * bump.y + out_normal * max(0.2, sqrt(max(0.0, 1.0 - dot(bump.xy, bump.xy)))));
 	NORMAL = normalize((VIEW_MATRIX * vec4(world, 0.0)).xyz);
 }

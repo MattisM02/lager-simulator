@@ -6,13 +6,16 @@ extends VBoxContainer
 signal confirmed
 signal cancelled
 
-const PICTURE_SIZE := Vector2(676, 190)
-const LOST: Array[String] = ["Dein ganzes Geld", "Halle, Regale, Fahrzeuge und Ware", "Alle Ausbauten", "Deine Lagerstufe"]
+const PICTURE_SIZE := Vector2(676, 126)
+const LOST: Array[String] = ["Dein ganzes Geld", "Halle, Regale, Fahrzeuge und Ware", "Alle übrigen Ausbauten", "Deine Lagerstufe"]
 
 var _picture: TextureRect
 var _title: Label
 var _before: Label
 var _after: Label
+## Was mitkommt, und was es mit mehr Sternen noch gäbe.
+var _luggage: Label
+var _later: Label
 var _kept: VBoxContainer
 ## Heller Rahmen um den angewählten Knopf: [Abbrechen, Umziehen].
 var _frames: Array[Panel] = []
@@ -49,6 +52,11 @@ func _init() -> void:
 	for line in LOST:
 		Ui.label(lost).text = line
 	_kept = _side(sides, "Das bleibt", Ui.MONEY)
+	_luggage = Ui.label(self, Ui.BODY, Ui.ACCENT, Ui.BOLD)
+	_later = Ui.label(self, Ui.SMALL, Ui.MUTED)
+	for line: Label in [_luggage, _later]:
+		line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		line.clip_text = true
 	var caption := Ui.caption(self, "Das lässt sich nicht rückgängig machen", Ui.BAD)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var buttons := Ui.row(self, 16)
@@ -85,6 +93,8 @@ func show_move(progress: Progress) -> void:
 	_picture.texture = Site.picture(progress.site + 1)
 	_before.text = Site.star_gain(progress.stars)
 	_after.text = Site.star_gain(progress.stars + ahead)
+	_luggage.text = "Kommt mit: " + Progress.luggage_text(progress.stars + ahead)
+	_later.text = Progress.next_luggage(progress.stars + ahead)
 	for line: String in [
 			"Deine Sterne: %d, dazu %d %s" % [progress.stars, ahead, "neuer" if ahead == 1 else "neue"],
 			"Je Stern +%d %% Erlös, für immer" % roundi(Progress.STAR_BONUS * 100.0),

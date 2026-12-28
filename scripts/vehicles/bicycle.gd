@@ -17,6 +17,8 @@ var _push := 0.0
 var _cranks: Node3D
 var _stand: Node3D
 var _lean := 0.0
+## Eingesammelte Päckchen in der Holzkiste.
+var _load: Array[MeshInstance3D] = []
 
 
 func _build() -> void:
@@ -133,6 +135,7 @@ func _build() -> void:
 	_phone.position = phone + Vector3(0, 0, 0.0095).rotated(Vector3.RIGHT, deg_to_rad(-35))
 	_phone.rotation_degrees.x = -35
 	front.add_child(_phone)
+	panels = {_phone: _phone.size}
 	var arrow := Geo.new()
 	var lit := Geo.material(VehicleScreen.ORANGE, 0.4, 0.0, 0.5)
 	arrow.box(lit, Vector3(0.007, 0.036, 0.0006), Vector3(0, -0.001, 0))
@@ -190,10 +193,23 @@ func _spoked_wheel(parent: Node3D, at: Vector3) -> Node3D:
 	return node
 
 
+func show_parcels(count: int) -> void:
+	while _load.size() > count:
+		_load.pop_back().queue_free()
+	while _load.size() < count:
+		var i := _load.size()
+		var box := Parcels.box_of(0.15)
+		# Zwei mal zwei nebeneinander, das fünfte obendrauf.
+		box.position = Vector3(0, 0.915, 0.64) if i == 4 else Vector3((i % 2 - 0.5) * 0.165, 0.805, 0.64 + (i / 2 - 0.5) * 0.2)
+		box.rotation.y = [0.05, -0.08, 0.1, -0.04, 0.5][i]
+		body.add_child(box)
+		_load.append(box)
+
+
 func show_way(step: Dictionary) -> void:
 	_arrow.visible = not step.is_empty()
 	if step.is_empty():
-		_phone.show_page({"head": "NORDHUB", "big": "Frei", "rows": [["kein Ziel", &""]]})
+		_phone.show_page(pause_note.page if pause_note.free else {"head": "NORDHUB", "big": "Frei", "rows": [["kein Ziel", &""]]})
 		return
 	_goal = step.at
 	var far := Vector2(_goal.x - global_position.x, _goal.z - global_position.z).length()

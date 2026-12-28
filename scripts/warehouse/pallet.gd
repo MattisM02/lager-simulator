@@ -52,6 +52,9 @@ var _variant := 0
 
 var _flight: Tween
 var _bonus_tag: Label3D
+var _counted := {}
+var _counted_state := [].hash()
+var _far_wood: MeshInstance3D
 
 
 func _init() -> void:
@@ -168,6 +171,8 @@ static func shadow_mesh(count: int) -> ArrayMesh:
 		var s := Goods.CRATE_SIZE
 		var layers := count / 4
 		if layers:
+			# Steckt im Holz und wirft in der Ferne dessen Schatten mit.
+			geo.box(mat, Vector3(0.7, SIZE.y - 0.02, 1.1), Vector3(0, SIZE.y / 2 + 0.01, 0))
 			geo.box(mat, Vector3(0.79, layers * s.y, 1.19), Vector3(0, SIZE.y + layers * s.y / 2, 0))
 		for i in range(layers * 4, count):
 			geo.box(mat, s, crate_place(0, i)[0].origin + Vector3(0, s.y / 2, 0))
@@ -183,6 +188,7 @@ func _ready() -> void:
 		wood.layers = Layers.INDOOR
 		_limit(wood, far)
 		add_child(wood)
+		_far_wood = wood
 	_far_crates = MeshInstance3D.new()
 	_far_crates.layers = Layers.INDOOR
 	_far_crates.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -216,6 +222,10 @@ func is_full() -> bool:
 	return crates.size() >= MAX_CRATES
 
 
+## Spielzeit, zu der die erste Kiste von Hand daraufkam, −1 = nicht von Hand begonnen.
+var begun := -1.0
+
+
 func add_crate(good: StringName) -> bool:
 	if is_full():
 		return false
@@ -227,6 +237,11 @@ func add_crate(good: StringName) -> bool:
 ## Wo die oberste Kiste steht, in der Welt.
 func top_place() -> Transform3D:
 	return global_transform * (crate_place(_variant, maxi(crates.size() - 1, 0))[0] as Transform3D)
+
+
+## Wohin die nächste Kiste kommt, in der Welt.
+func next_place() -> Transform3D:
+	return global_transform * (crate_place(_variant, crates.size())[0] as Transform3D)
 
 
 ## Die eben abgestellte Kiste fliegt im Bogen von from (in der Welt) an ihren Platz.
@@ -241,8 +256,8 @@ func fly_in(from: Transform3D) -> void:
 		var at := start.interpolate_with(goal, way)
 		at.origin.y += sin(way * PI) * 0.18
 		for node: MultiMeshInstance3D in nodes:
-			node.multimesh.set_instance_transform(last, at)
-			node.multimesh.reset_instances_physics_interpolation(), 0.0, 1.0, TIME) \
+			_hold_still(node)
+			node.multimesh.set_instance_transform(last, at), 0.0, 1.0, TIME) \
 			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 
@@ -265,12 +280,17 @@ func remove_crate(good: StringName) -> bool:
 	return true
 
 
-## Ware -> Anzahl Kisten.
+## Ware -> Anzahl Kisten, nur zum Lesen. Neu gezählt wird erst, wenn sich an den Kisten etwas ändert:
+## In einer vollen Halle fragen Anzeigen und Personal ständig Hunderte Paletten ab.
 func contents() -> Dictionary:
-	var result := {}
-	for good in crates:
-		result[good] = result.get(good, 0) + 1
-	return result
+	var state := crates.hash()
+	if state != _counted_state:
+		_counted_state = state
+		_counted = {}
+		for good in crates:
+			_counted[good] = _counted.get(good, 0) + 1
+		_counted.make_read_only()
+	return _counted
 
 
 func describe() -> String:
@@ -355,6 +375,7 @@ func _refresh() -> void:
 	# Fern und als Schatten: Modelle, die sich alle Paletten teilen. Die fasst der Renderer zusammen.
 	_far_crates.visible = not crates.is_empty()
 	_shadow.visible = not crates.is_empty()
+	_far_wood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if crates.size() >= 4 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if not crates.is_empty():
 		_far_crates.mesh = far_stack_mesh(_variant, crates.size())
 		_shadow.mesh = shadow_mesh(crates.size())
@@ -383,14 +404,20 @@ func _batch(mesh: Mesh, far: bool) -> MultiMeshInstance3D:
 	return node
 
 
+## Kisten stehen auf der Palette still, geglättet wird nur die Palette selbst. Jedes Umhängen im Baum
+## schaltet das wieder ein, deshalb vor jeder Änderung.
+static func _hold_still(node: MultiMeshInstance3D) -> void:
+	RenderingServer.multimesh_set_physics_interpolated(node.multimesh.get_rid(), false)
+
+
 ## places: je Kiste [Lage, Farbe].
 func _place(node: MultiMeshInstance3D, places: Array) -> void:
+	_hold_still(node)
 	node.visible = not places.is_empty()
 	node.multimesh.visible_instance_count = places.size()
 	for i in places.size():
 		node.multimesh.set_instance_transform(i, places[i][0])
 		node.multimesh.set_instance_color(i, places[i][1])
-	node.multimesh.reset_instances_physics_interpolation()
 
 
 static func _limit(node: GeometryInstance3D, far: bool) -> void:
