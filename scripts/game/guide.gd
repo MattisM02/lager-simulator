@@ -119,6 +119,11 @@ static func next_step(game: Game) -> Dictionary:
 			missing = open_amount
 			where = source
 			first = way
+	# Liegt etwas Fehlendes näher am Boden, hebt man das auf, statt neues zu holen.
+	var lying := _nearest(player, player.get_tree().get_nodes_in_group("lying").filter(func(crate: Node3D) -> bool:
+			return order.lines.get(crate.good, 0) > contents.get(crate.good, 0) + in_hand.get(crate.good, 0)))
+	if lying and player.carried.size() < player.max_carried and (where == null or _far(player, lying) < _far(player, where)):
+		return _on_foot(_step("%s aufheben" % Goods.title(lying.good), lying.global_position, 0.6, lying.good), player)
 	# Hände voll oder nichts mehr zu holen: erst abstellen.
 	if not player.carried.is_empty() and (fetch == &"" or player.carried.size() >= player.max_carried or order.fixed_goods() and fetch not in player.carried):
 		return _step("Kisten auf den %s stellen" % carrier.title, pallet.global_position, 1.0, &"", &"abstellen")

@@ -2,7 +2,8 @@ extends SceneTree
 ## Spielt den ersten Auftrag eines neuen Lagers ganz durch und richtet sich dabei nur nach den Anzeigen: Es läuft und fährt dorthin,
 ## wohin der Wegweiser zeigt, und drückt die Taste, die im Bild steht. Kommt es nicht an, stimmt ein Hinweis nicht.
 ## Alles geht über Eingabeereignisse, nur der Mausblick der Tastatur ruft Player.look auf, damit die Maus frei bleibt.
-##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad]
+##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad] [ohne] [fest]
+## „ohne“ schaltet die Bedienhilfen ab, „fest“ nimmt immer denselben Auftrag, damit sich Zeiten vergleichen lassen.
 ## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge,
 ## besonders lässt alle Besonderheiten aus variety.gd vorkommen und nennt, was davon gelang,
 ## sanft fährt langsamer und lässt ausrollen, wie mit zerbrechlicher Ladung.
@@ -56,6 +57,9 @@ func _run() -> void:
 	_folder = args[0]
 	_pad = "pad" in args
 	_gentle = "sanft" in args
+	if "ohne" in args:
+		Settings.change(&"zielhilfe", 0)
+		Settings.change(&"einfahren", 0)
 	DirAccess.make_dir_recursive_absolute(_folder)
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_player = _game.get_node("Player")
@@ -75,6 +79,10 @@ func _run() -> void:
 			print("BESONDERS #%d %s, gelungen %s, Ladung gedrückt mit %.2f m/s², angestoßen: %s" % [order.number,
 					order.quirks.map(func(quirk: Quirk) -> String: return "%s %d" % [quirk.id, quirk.grade + 1]), met, pallet.strain, pallet.jolted]))
 	_hud = _game.get_node("Hud")
+	if "fest" in args:
+		_game.orders.resize(1)
+		_game.orders[0].lines = {&"aepfel": 2, &"zitronen": 2}
+		_game.orders[0].lane = 1
 	# Ohne Personal kennt noch niemand die Wege zu Fuß.
 	_game.crew._grid.scan(_game.hall.floor_rect())
 	for i in 60:

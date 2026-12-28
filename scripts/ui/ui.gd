@@ -57,6 +57,20 @@ static func caption_font() -> Font:
 	return _fonts[&"caption"]
 
 
+## Versalien und Ziffern der Schrift sind 0,7 mal so hoch wie ihre Größe. Danach richtet sich alles senkrecht aus:
+## Nach der Zeilenhöhe säße Text zu tief, nach den Zeichen selbst hüpfte er bei jedem g oder p.
+const CAPS := 0.7
+
+
+## Schreibt text in into, senkrecht nach den Versalien gemittelt.
+static func write(on: CanvasItem, text: String, into: Rect2, side: HorizontalAlignment, size: int, color: Color, weight := 400) -> void:
+	on.draw_string(font(weight), Vector2(into.position.x, roundf(into.get_center().y + size * CAPS / 2)), text, side, into.size.x, size, color)
+
+
+static func width(text: String, size: int, weight := 400) -> float:
+	return font(weight).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+
+
 static func theme() -> Theme:
 	var result := Theme.new()
 	result.default_font = font()

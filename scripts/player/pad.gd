@@ -8,7 +8,9 @@ extends Node
 const BUTTONS := {
 	&"jump": JOY_BUTTON_A, &"interact": JOY_BUTTON_X, &"toggle_view": JOY_BUTTON_Y,
 	&"toggle_plan": JOY_BUTTON_BACK, &"toggle_shop": JOY_BUTTON_START, &"sprint": JOY_BUTTON_RIGHT_SHOULDER, &"quick_buy": JOY_BUTTON_DPAD_DOWN, &"toggle_guide": JOY_BUTTON_LEFT_STICK, &"toggle_help": JOY_BUTTON_RIGHT_STICK,
-	&"fork_up": JOY_BUTTON_RIGHT_SHOULDER, &"fork_down": JOY_BUTTON_LEFT_SHOULDER,
+	&"fork_up": JOY_BUTTON_RIGHT_SHOULDER, &"fork_down": JOY_BUTTON_LEFT_SHOULDER, &"put_down": JOY_BUTTON_LEFT_SHOULDER,
+	&"fork_level_1": JOY_BUTTON_DPAD_LEFT, &"fork_level_2": JOY_BUTTON_DPAD_UP, &"fork_level_3": JOY_BUTTON_DPAD_RIGHT,
+	&"turn_object": JOY_BUTTON_RIGHT_SHOULDER, &"take_advice": JOY_BUTTON_LEFT_SHOULDER,
 	&"ui_accept": JOY_BUTTON_A, &"ui_cancel": JOY_BUTTON_B,
 	&"ui_left": JOY_BUTTON_DPAD_LEFT, &"ui_right": JOY_BUTTON_DPAD_RIGHT, &"ui_up": JOY_BUTTON_DPAD_UP, &"ui_down": JOY_BUTTON_DPAD_DOWN,
 }
@@ -16,9 +18,12 @@ const STICK := {
 	&"move_left": [JOY_AXIS_LEFT_X, -1.0], &"move_right": [JOY_AXIS_LEFT_X, 1.0],
 	&"move_forward": [JOY_AXIS_LEFT_Y, -1.0], &"move_back": [JOY_AXIS_LEFT_Y, 1.0],
 }
-## Wie eine Taste auf dem Gamepad heißt.
-const CAPS := {"WASD": "LS", "W": "RT", "E": "X", "U": "≡", "B": "↓", "Esc": "B", "Enter": "A", "Leertaste": "A", "R": "RB", "Umschalt": "RB", "F": "LB",
-		"1": "←", "2": "↑", "3": "→", "V": "Y", "Tab": "View", "H": "L3", "F1": "R3", "Mausrad": "LT RT"}
+## Feste Tasten und wie sie auf dem Gamepad heißen.
+const CAPS := {"WASD": "LS", "Esc": "B", "Enter": "A", "Mausrad": "LT RT"}
+## Im Spiel steht überall die Taste der Vorgabe; hier steht, welche Aktion gemeint ist. Eine Aktion darf auch selbst dastehen.
+const MEANT := {"E": &"interact", "R": &"fork_up", "F": &"fork_down", "U": &"toggle_shop", "B": &"quick_buy", "V": &"toggle_view", "H": &"toggle_guide",
+		"Tab": &"toggle_plan", "F1": &"toggle_help", "Leertaste": &"jump", "Umschalt": &"sprint"}
+const WALK: Array[StringName] = [&"move_forward", &"move_left", &"move_back", &"move_right"]
 const DEADZONE := 0.18
 const LOOK_SPEED := Vector2(3.0, 2.0)
 ## Zeigertempo in Bildhöhen je Sekunde.
@@ -32,6 +37,8 @@ const OWN := 77
 ## Wurde zuletzt das Gamepad benutzt?
 static var active := false
 static var device := 0
+## Die Steuerung wartet auf einen Knopf: Der Stick darf dann keinen vortäuschen.
+static var listening := false
 
 var _player: Player
 var _pointer := Vector2.ZERO
@@ -53,7 +60,10 @@ func _ready() -> void:
 	active = false
 	# Auch das Pausenmenü lässt sich damit bedienen.
 	process_mode = PROCESS_MODE_ALWAYS
+	Keymap.apply()
 	for action: StringName in BUTTONS:
+		if not String(action).begins_with("ui_"):
+			continue
 		var event := InputEventJoypadButton.new()
 		event.button_index = BUTTONS[action]
 		_bind(action, event)
@@ -71,7 +81,20 @@ func _bind(action: StringName, event: InputEvent) -> void:
 
 
 static func cap(key: String) -> String:
-	return CAPS.get(key, key) if active else key
+	var action: StringName = MEANT.get(key, StringName(key))
+	if Keymap.ACTIONS.has(action):
+		return Keymap.key_name(Keymap.PAD if active else Keymap.BOARD, Keymap.key_of(Keymap.PAD if active else Keymap.BOARD, action))
+	if active:
+		return CAPS.get(key, key)
+	if key == "WASD":
+		return "".join(WALK.map(func(way: StringName) -> String: return Keymap.key_name(Keymap.BOARD, Keymap.key_of(Keymap.BOARD, way))))
+	return key
+
+
+## Beschriftet alle Tastenkappen neu.
+static func name_caps(tree: SceneTree) -> void:
+	for label: Label in tree.get_nodes_in_group("keycaps"):
+		label.text = cap(label.get_meta("key"))
 
 
 ## Gas und Bremse über die Schultertasten, -1 bis 1.
@@ -126,7 +149,8 @@ func _process(delta: float) -> void:
 	elif stick != Vector2.ZERO:
 		_move_pointer(stick, delta)
 	if _player.in_menu:
-		_step_menu(delta)
+		if not listening:
+			_step_menu(delta)
 		return
 	if rig.is_plan() and stick == Vector2.ZERO:
 		_stay_on_helper()
@@ -242,5 +266,4 @@ func _switch(to_pad: bool) -> void:
 	if active == to_pad:
 		return
 	active = to_pad
-	for label: Label in get_tree().get_nodes_in_group("keycaps"):
-		label.text = cap(label.get_meta("key"))
+	name_caps(get_tree())

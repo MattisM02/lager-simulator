@@ -137,6 +137,68 @@ func _draw() -> void:
 			_stroke([0.42, 0.54, 0.48, 0.18, 0.78, 0.18, 0.84, 0.5])
 			_dot(0.5, 0.86, 0.1, color)
 			_dot(0.82, 0.86, 0.1, color)
+		&"hoch":
+			_arrow(0.0)
+		&"rechts":
+			_arrow(PI / 2)
+		&"runter":
+			_arrow(PI)
+		&"links":
+			_arrow(-PI / 2)
+		&"senken":
+			_stroke([0.2, 0.16, 0.5, 0.46, 0.8, 0.16])
+			_stroke([0.2, 0.54, 0.5, 0.84, 0.8, 0.54])
+		&"ebene1", &"ebene2", &"ebene3":
+			# Regal mit drei Böden, der gemeinte ist dick.
+			_stroke([0.16, 0.08, 0.16, 0.92])
+			_stroke([0.84, 0.08, 0.84, 0.92])
+			for i in 3:
+				var floor_at := 0.82 - i * 0.29
+				if id == [&"ebene1", &"ebene2", &"ebene3"][i]:
+					_fill([0.16, floor_at - 0.1, 0.84, floor_at - 0.1, 0.84, floor_at + 0.1, 0.16, floor_at + 0.1])
+				else:
+					_stroke([0.16, floor_at, 0.84, floor_at])
+		&"drehen", &"rechtsrum", &"linksrum":
+			var way := -1.0 if id == &"linksrum" else 1.0
+			var from := -PI * 0.25 if way > 0.0 else -PI * 0.75
+			_ring(0.5, 0.5, 0.34, from, from + way * TAU * 0.76)
+			var tip := Vector2(0.5, 0.5) + Vector2.from_angle(from) * 0.34
+			var ahead := Vector2.from_angle(from - way * PI / 2) * 0.24
+			var across := Vector2.from_angle(from) * 0.2
+			var head := []
+			for corner: Vector2 in [tip + ahead, tip - across - ahead * 0.2, tip + across - ahead * 0.2]:
+				head.append_array([corner.x, corner.y])
+			_fill(head)
+			if id == &"drehen":
+				_fill([0.38, 0.38, 0.62, 0.38, 0.62, 0.62, 0.38, 0.62])
+		&"bremse":
+			_ring(0.5, 0.5, 0.3)
+			_fill([0.45, 0.33, 0.55, 0.33, 0.55, 0.55, 0.45, 0.55])
+			_dot(0.5, 0.64, 0.055, color)
+			_ring(0.5, 0.5, 0.45, -PI * 0.22, PI * 0.22)
+			_ring(0.5, 0.5, 0.45, PI * 0.78, PI * 1.22)
+		&"hupe":
+			_fill([0.1, 0.4, 0.3, 0.4, 0.6, 0.18, 0.6, 0.82, 0.3, 0.6, 0.1, 0.6])
+			_stroke([0.72, 0.5, 0.92, 0.5])
+			_stroke([0.7, 0.32, 0.88, 0.2])
+			_stroke([0.7, 0.68, 0.88, 0.8])
+		&"ton":
+			_fill([0.1, 0.38, 0.27, 0.38, 0.5, 0.18, 0.5, 0.82, 0.27, 0.62, 0.1, 0.62])
+			_ring(0.5, 0.5, 0.18, -PI / 3, PI / 3)
+			_ring(0.5, 0.5, 0.36, -PI / 3, PI / 3)
+		&"hand":
+			_fill([0.24, 0.5, 0.76, 0.5, 0.76, 0.72, 0.64, 0.92, 0.36, 0.92, 0.24, 0.72])
+			for i in 4:
+				var high: float = [0.2, 0.1, 0.12, 0.22][i]
+				_stroke([0.28 + i * 0.147, high, 0.28 + i * 0.147, 0.55])
+			_stroke([0.1, 0.46, 0.28, 0.68])
+		&"auge":
+			_stroke([0.06, 0.5, 0.2, 0.34, 0.38, 0.25, 0.62, 0.25, 0.8, 0.34, 0.94, 0.5, 0.8, 0.66, 0.62, 0.75, 0.38, 0.75, 0.2, 0.66], true)
+			_dot(0.5, 0.5, 0.14, color)
+		&"worte":
+			_stroke([0.14, 0.26, 0.86, 0.26])
+			_stroke([0.14, 0.5, 0.86, 0.5])
+			_stroke([0.14, 0.74, 0.6, 0.74])
 		&"pfeil":
 			_stroke([0.5, 0.92, 0.5, 0.14])
 			_stroke([0.2, 0.44, 0.5, 0.12, 0.8, 0.44])
@@ -187,6 +249,15 @@ func _draw() -> void:
 		&"fenster":
 			_ring(0.5, 0.5, 0.42)
 			_stroke([0.5, 0.24, 0.5, 0.5, 0.68, 0.62])
+
+
+func _arrow(way: float) -> void:
+	for line: Array in [[Vector2(0, 0.37), Vector2(0, -0.35)], [Vector2(-0.3, -0.07), Vector2(0, -0.37), Vector2(0.3, -0.07)]]:
+		var flat := []
+		for at: Vector2 in line:
+			var there := at.rotated(way) + Vector2(0.5, 0.5)
+			flat.append_array([there.x, there.y])
+		_stroke(flat)
 
 
 func _points(flat: Array) -> PackedVector2Array:
