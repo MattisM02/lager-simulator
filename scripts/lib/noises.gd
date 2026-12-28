@@ -56,7 +56,7 @@ const SHOTS := {
 	&"bottle_break": {"volume": 5.0, "reach": 40.0, "pitch": 0.8, "sway": 1.0, "echo": 0.5},
 	&"bottles_break": {"volume": 6.0, "reach": 50.0, "pitch": 0.6, "sway": 0.5, "echo": 0.8},
 	&"shards": {"volume": -9.0, "reach": 20.0, "pitch": 1.0, "sway": 2.0},
-	&"spill": {"volume": -7.0, "reach": 18.0, "pitch": 0.8, "sway": 1.0},
+	&"spill": {"volume": -2.0, "reach": 18.0, "pitch": 0.8, "sway": 1.0},
 	&"drip": {"volume": -16.0, "reach": 9.0, "pitch": 1.5, "sway": 3.0},
 	&"fizz": {"volume": -10.0, "reach": 14.0, "pitch": 0.6, "sway": 1.0},
 	&"step_spill": {"volume": -11.0, "reach": 15.0, "pitch": 1.0, "sway": 2.0},
