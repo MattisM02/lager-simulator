@@ -20,7 +20,7 @@ const REACH := 2.6
 ## Was man nicht ansieht, ist bis hier gemeint; genau voraus reicht es 0,7 m weiter.
 const NEAR := 1.9
 const MAX_CARRIED := Balance.MAX_CARRIED
-const FORK_BUTTONS := [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT]
+const FORK_LEVELS: Array[StringName] = [&"fork_level_1", &"fork_level_2", &"fork_level_3"]
 
 ## Aus für Werkzeuge, die die Szene zeigen, ohne die Maus zu übernehmen.
 @export var capture_mouse := true
@@ -49,7 +49,7 @@ var crew: Crew
 ## Handgriffe des Arbeitstags: Tür, Spind, Stempeluhr, Auto. offer() nennt ihn, use() macht ihn.
 var day: Day
 ## Was das Absetzen der Ladung hier bringt.
-var drop_hint := func(on: Vehicle) -> String: return "Absetzen   ·   %s" % on.load_pallet.describe()
+var drop_hint := func(on: Vehicle) -> String: return tr("Absetzen   ·   %s") % on.load_pallet.describe()
 ## (Palette, abstellen?) -> {text, tone, back}: was die nächste Kiste für den eigenen Auftrag bedeutet.
 ## Text für die Taste am Leitstand.
 var desk_hint := func() -> String: return ""
@@ -126,15 +126,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif rig.is_plan() or in_menu:
 		return
-	elif event.is_action_pressed("interact"):
-		interact()
-	elif vehicle and event is InputEventKey and event.is_pressed() and event.physical_keycode in [KEY_1, KEY_2, KEY_3]:
-		vehicle.set_fork_level(event.physical_keycode - KEY_1)
-	elif vehicle and event is InputEventJoypadButton and event.is_pressed() and event.button_index in FORK_BUTTONS:
-		vehicle.set_fork_level(FORK_BUTTONS.find(event.button_index))
 	elif event.is_action_pressed("capture_mouse") and capture_mouse and not captured:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("interact"):
+		interact()
+	elif vehicle:
+		for level in FORK_LEVELS.size():
+			if event.is_action_pressed(FORK_LEVELS[level]):
+				vehicle.set_fork_level(level)
 
 
 func _process(delta: float) -> void:
@@ -192,7 +192,10 @@ func _physics_process(delta: float) -> void:
 		_stride += Vector2(velocity.x, velocity.z).length() * delta
 		if _stride > STRIDE * (1.25 if sprinting else 1.0):
 			_stride = 0.0
-			Noises.play(self, &"step", global_position, -15.0, 0.9 if carried else 1.0)
+			if Office.on_stairs(global_position):
+				DaySounds.play(self, &"stair", global_position)
+			else:
+				Noises.play(self, &"step", global_position, -15.0, 0.9 if carried else 1.0)
 
 	if walk.length() > 0.3 and not rig.is_first_person():
 		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-walk.x, -walk.z), 1.0 - exp(-12.0 * delta))
@@ -405,21 +408,21 @@ func prompt(task := {}) -> String:
 			&"store":
 				return _storing_prompt(task.slot)
 			&"pick":
-				return "R  Aufnehmen   ·   %s" % (task.pallet as Pallet).describe()
+				return tr("R  Aufnehmen   ·   %s") % (task.pallet as Pallet).describe()
 			&"pick_empty":
-				return "R  Leere Palette aufnehmen"
+				return tr("R  Leere Palette aufnehmen")
 			&"lift":
-				return "R  Antippen hebt auf Ebene %d   ·   %s" % [task.level + 1, "Platz frei" if vehicle.load_pallet else "Ware da"]
+				return tr("R  Antippen hebt auf Ebene %d   ·   %s") % [task.level + 1, tr("Platz frei" if vehicle.load_pallet else "Ware da")]
 			&"enter":
-				return "W  Hineinfahren   ·   %s" % ("Fach ist frei" if vehicle.load_pallet else "Palette liegt vor dir")
+				return tr("W  Hineinfahren   ·   %s") % tr("Fach ist frei" if vehicle.load_pallet else "Palette liegt vor dir")
 			&"sink":
-				return "F  Antippen senkt die Gabel"
+				return tr("F  Antippen senkt die Gabel")
 		if vehicle.load_pallet:
 			return DROP_KEY + drop_hint.call(vehicle)
 		return ""
 	var step := day.offer() if day else ""
 	if step != "":
-		return step
+		return tr(step)
 	var upgrade := aimed_upgrade()
 	if upgrade != &"":
 		return upgrade_wall.offer(upgrade)
@@ -427,25 +430,25 @@ func prompt(task := {}) -> String:
 		return desk_hint.call()
 	var helper := helper_in_reach()
 	if helper:
-		return "E  %s anspornen   ·   %d s doppelt schnell, lernt doppelt" % [helper.title(), CrewMember.BOOST]
+		return tr("E  %s anspornen   ·   %d s doppelt schnell, lernt doppelt") % [helper.title(), CrewMember.BOOST]
 	var target := find_target()
 	if target is Vehicle:
-		return "E  %s fahren" % (target as Vehicle).title
+		return tr("E  %s fahren") % Words.inside((target as Vehicle).title)
 	if target is Pallet:
 		var pallet := target as Pallet
 		if _should_put(pallet):
 			var there: Dictionary = crate_hint.call(pallet, true)
 			unwanted = there.tone < 0
-			return "E  %s abstellen   ·   %s%s" % [Goods.title(carried.back()), there.text, "" if unwanted else _series_hint(carried.size() - Balance.GRIP_CRATES + 1)]
+			return tr("E  %s abstellen   ·   %s%s") % [Goods.title(carried.back()), tr(there.text), "" if unwanted else _series_hint(carried.size() - Balance.GRIP_CRATES + 1)]
 		var hint: Dictionary = crate_hint.call(pallet, false)
 		unwanted = hint.tone < 0
-		return "E  %s %s   ·   %s%s" % [Goods.title(pallet.crates.back()), "zurücknehmen" if hint.back else "nehmen", hint.text,
+		return tr("E  %s zurücknehmen   ·   %s%s" if hint.back else "E  %s nehmen   ·   %s%s") % [Goods.title(pallet.crates.back()), tr(hint.text),
 				"" if hint.back or hint.tone < 0 else _series_hint(mini(mini(pallet.crates.size(), max_carried - carried.size()), hint.get("left", max_carried)) - Balance.GRIP_CRATES + 1)]
 	return ""
 
 
 func _series_hint(left: int) -> String:
-	return "   ·   halten für mehr" if left > 1 and not knows_series else ""
+	return "   ·   " + tr("halten für mehr") if left > 1 and not knows_series else ""
 
 
 func helper_in_reach() -> CrewMember:
@@ -479,16 +482,16 @@ func _show_mark() -> void:
 ## Zielhilfe beim Einlagern: was es gerade bringt und wohin noch.
 func _storing_prompt(slot: Dictionary) -> String:
 	if not vehicle.load_pallet.fresh:
-		return "F  Einlagern"
+		return tr("F  Einlagern")
 	var way := vehicle.offset_to(slot)
 	if way.length() <= Game.PRECISE:
-		return "F  Einlagern   ·   Punktlandung! " + Pallet.precise_bonus
+		return tr("F  Einlagern   ·   Punktlandung! %s") % Pallet.precise_bonus
 	# Links und rechts so, wie man es gerade sieht: Am BT blickt man oft gegen die Gabel.
 	var aside := (vehicle.global_basis * way).dot(Basis(Vector3.UP, rig.yaw).x)
 	var where := "nach rechts" if aside > 0.0 else "nach links"
 	if absf(way.z) > absf(way.x):
 		where = "tiefer" if signf(way.z) == signf(vehicle.load_z) else "zurück"
-	return "F  Einlagern   ·   %s   ·   Mitte: %d cm %s" % [Pallet.bonus, ceili(way.length() * 100.0), where]
+	return tr("F  Einlagern   ·   %s   ·   Mitte: %d cm %s") % [Pallet.bonus, ceili(way.length() * 100.0), tr(where)]
 
 
 ## Fach der Ausbauwand, auf das man schaut, oder leer.

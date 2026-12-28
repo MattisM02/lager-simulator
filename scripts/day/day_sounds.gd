@@ -16,7 +16,7 @@ static func _has(table: String, id: StringName) -> bool:
 
 
 static func play(parent: Node, id: StringName, at: Vector3) -> void:
-	if _has("SHOTS", id):
+	if _has(&"SHOTS", id):
 		Noises.play(parent, id, at)
 	elif SPARE[id]:
 		Noises.play(parent, SPARE[id][0], at, SPARE[id][1], SPARE[id][2])
@@ -24,7 +24,7 @@ static func play(parent: Node, id: StringName, at: Vector3) -> void:
 
 ## Gleichmäßiges Geräusch eines Raums, oder null.
 static func room(parent: Node3D, id: StringName, at: Vector3) -> AudioStreamPlayer3D:
-	if not _has("LOOPS", id):
+	if not _has(&"LOOPS", id):
 		return null
 	var player := Noises.loop(parent, id)
 	player.position = at

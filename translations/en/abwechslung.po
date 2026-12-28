@@ -1,0 +1,83 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "%s, Stufe %d: zahlt %s"
+msgstr "%s, level %d: pays %s"
+
+msgid "Stapelfolge"
+msgstr "Stacking order"
+
+msgid "von unten nach oben"
+msgstr "from bottom to top"
+
+msgid "Zerbrechlich"
+msgstr "Fragile"
+
+msgid "sanft bremsen, weite Kurven"
+msgstr "brake gently, wide turns"
+
+msgid "Doppelfuhre"
+msgstr "Double load"
+
+msgid "beide kurz nacheinander verladen"
+msgstr "load both shortly after each other"
+
+msgid "Abholfenster"
+msgstr "Pickup window"
+
+msgid "verladen, solange der Abholer da ist"
+msgstr "load while the driver is here"
+
+msgid "Normaler Tag"
+msgstr "Normal day"
+
+msgid "Erntetag"
+msgstr "Harvest day"
+
+msgid "Andrang"
+msgstr "Big rush"
+
+msgid "Schontag"
+msgstr "Easy day"
+
+msgid "Großkunde"
+msgstr "Major client"
+
+msgid "Chefsache"
+msgstr "Boss's business"
+
+msgid "Rekordtag"
+msgstr "Record day"
+
+msgid "Eiltag"
+msgstr "Rush day"
+
+msgid "Sonderwünsche"
+msgstr "Special requests"
+
+msgid "Stapeltag"
+msgstr "Stacking day"
+
+msgid "Porzellantag"
+msgstr "China day"
+
+msgid "Zwillingstag"
+msgstr "Twin day"
+
+msgid "Termintag"
+msgstr "Deadline day"
+
+msgid "Betriebsausflug"
+msgstr "Company outing"
+
+msgid "Hochsaison"
+msgstr "High season"
+
+msgid "Meisterprüfung"
+msgstr "Master's exam"
+
+msgid "Räumungsverkauf"
+msgstr "Clearance sale"

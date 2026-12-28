@@ -1,6 +1,6 @@
 extends SceneTree
 ## Fotografiert Anzeigen, die man selten sieht: Sonderfälle des Wegweisers, Zielhilfe am Stapler, Planung und Laden.
-##   godot --path . --audio-driver Dummy --screen 1 [--resolution 960x540] -s res://tools/ui_scenes.gd -- <Ordner>
+##   godot --path . --audio-driver Dummy --screen 1 [--resolution 960x540] -s res://tools/ui_scenes.gd -- <Ordner> [en]
 
 var _game: Game
 var _player: Player
@@ -15,14 +15,18 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	# Bricht ein Schritt ab, soll das Fenster trotzdem zugehen.
-	create_timer(110.0).timeout.connect(quit.bind(1))
+	create_timer(160.0).timeout.connect(quit.bind(1))
 	_folder = OS.get_cmdline_user_args()[0]
+	if "en" in OS.get_cmdline_user_args():
+		Settings.change(&"sprache", 1)
 	DirAccess.make_dir_recursive_absolute(_folder)
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_player = _game.get_node("Player")
 	_player.capture_mouse = false
 	root.add_child(_game)
 	_hud = _game.get_node("Hud")
+	# Fest auf Hoch: Sonst stuft die Automatik mitten im Lauf ab, und die Bilder sind nicht vergleichbar.
+	_game.choose_quality(0)
 	await _wait(1.5)
 	await _plan("a_planung_neu")
 	await _shop("b_laden_neu")
@@ -34,6 +38,9 @@ func _run() -> void:
 	await _pause()
 	_game.progress.goal = 5
 	_game.progress.level = 5
+	_game.progress.stars = 2
+	_game.progress.streak = 3
+	_game.progress.streak_left = 30.0
 	_game.money = 5000
 	await _plan("a_planung_spaeter")
 	for item: StringName in [&"regal", &"stapler"]:
@@ -54,10 +61,56 @@ func _run() -> void:
 		_hud._notices._banner.free()
 		_hud._notices._banner = null
 	_hud._notices.show_level(5, _game.progress)
-	_game.message.emit("Neuer Auftrag #9")
+	_game.message.emit(tr("Neuer Auftrag #%d") % 9)
 	await _wait(1.0)
 	await _shot("g_aufstieg")
+	_hud._welcome.open({"gone": 8040.0, "seconds": 8040.0, "amount": 12345}, 2)
+	await _wait(2.5)
+	await _shot("i_begruessung")
+	_hud._welcome.hide()
+	await _large()
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	root.add_child(layer)
+	layer.add_child(TitleMenu.new(_game, true))
+	await _wait(1.0)
+	await _shot("j_titel")
 	quit()
+
+
+## Spätes Spiel: lange Beträge, Eilauftrag, alle Seiten im Laden, Planung mit ganzen Sätzen.
+func _large() -> void:
+	var progress := _game.progress
+	_game.money = 1234567
+	progress.stars = 12
+	progress.level = 48
+	progress.goal = 12
+	for id: StringName in progress.stats:
+		progress.stats[id] = 1234567
+	for good: StringName in Goods.CATALOG:
+		progress.sold[good] = 5000
+	progress.practice["BT"] = 60000.0
+	for id: StringName in Progress.UPGRADES:
+		progress.owned[id] = int(Progress.UPGRADES[id].max) / 2
+	if not _game.orders.is_empty():
+		_game.orders[-1].rush = Game.RUSH_TIME * 0.6
+		_hud._notices.show_rush(_game.orders[-1])
+	_hud._status.set_money(_game.money)
+	await _wait(1.2)
+	await _shot("k_spaet")
+	_hud.toggle_shop()
+	for page: String in ["ausbauten", "meilensteine", "boni"]:
+		_hud._shop._show_page(["ausbauten", "meilensteine", "boni"].find(page))
+		await _wait(0.6)
+		await _shot("k_laden_" + page)
+	_hud.toggle_shop()
+	_player.rig.toggle_plan()
+	_hud._help_full = true
+	await _wait(2.0)
+	await _shot("k_planung_worte")
+	_hud._help_full = false
+	_player.rig.toggle_plan()
+	await _wait(1.0)
 
 
 ## Was im BT und auf dem Fahrrad vom Auftrag zu sehen ist.
@@ -101,6 +154,37 @@ func _pause() -> void:
 		_hud._pause.call("_turn", 1)
 		await _wait(0.3)
 		await _shot("f_einstellungen")
+		if _hud._pause.has_method("show_tab"):
+			for i in [1, 2]:
+				_hud._pause.call("show_tab", i)
+				await _wait(0.2)
+				await _shot("f_einstellungen_%d" % (i + 1))
+	if "controls" in _hud._pause:
+		var page: ControlsPage = _hud._pause.controls
+		_hud._pause.call("_turn", 2)
+		await _wait(0.3)
+		await _shot("h_steuerung_tastatur")
+		page.wait_for(&"fork_up")
+		await _wait(0.2)
+		await _shot("h_steuerung_wartet")
+		page._put(KEY_V)
+		await _wait(0.2)
+		await _shot("h_steuerung_getauscht")
+		page.wait_for(&"interact")
+		page._put(-MOUSE_BUTTON_LEFT)
+		page.wait_for(&"jump")
+		page._put(-MOUSE_BUTTON_XBUTTON1)
+		# So etwas kommt nur aus einer alten Datei oder von einer neuen Aktion.
+		Keymap._changed[Keymap.BOARD][&"toggle_sound"] = KEY_H
+		page._say("")
+		page._fresh.clear()
+		page.refresh()
+		await _wait(0.2)
+		await _shot("h_steuerung_doppelt")
+		Keymap.reset_all()
+		page.show_device(Keymap.PAD)
+		await _wait(0.3)
+		await _shot("h_steuerung_gamepad")
 	_hud._pause.close()
 
 

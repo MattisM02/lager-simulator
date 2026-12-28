@@ -1,0 +1,332 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Tempo"
+msgstr "Pace"
+
+msgid "Heute zählt Tempo!"
+msgstr "Speed counts today!"
+
+msgid "flott gepackt"
+msgstr "packed fast"
+
+msgid "Los geht's!"
+msgstr "Let's go!"
+
+msgid "Gib Gummi!"
+msgstr "Step on it!"
+
+msgid "Puh …"
+msgstr "Phew …"
+
+msgid "Sorgfalt"
+msgstr "Care"
+
+msgid "Sauber geht vor."
+msgstr "Clean work comes first."
+
+msgid "sauber gefahren"
+msgstr "driven cleanly"
+
+msgid "Endlich!"
+msgstr "Finally!"
+
+msgid "Mit Ruhe."
+msgstr "Nice and easy."
+
+msgid "Geht klar."
+msgstr "Will do."
+
+msgid "Auffüllen"
+msgstr "Restock"
+
+msgid "Regale voll machen!"
+msgstr "Fill up those racks!"
+
+msgid "Machen wir."
+msgstr "We're on it."
+
+msgid "Voll bis oben!"
+msgstr "Full to the top!"
+
+msgid "Alles klar."
+msgstr "All right."
+
+msgid "Anlernen"
+msgstr "Training"
+
+msgid "Zeigt euch, wie es geht."
+msgstr "Show each other how it's done."
+
+msgid "Wieder was gelernt."
+msgstr "Learned something new."
+
+msgid "Gerne!"
+msgstr "Gladly!"
+
+msgid "Ich zeig's dir."
+msgstr "I'll show you."
+
+msgid "Alles klar, Chef!"
+msgstr "All right, boss!"
+
+msgid "Na dann!"
+msgstr "Here we go!"
+
+msgid "Machen wir!"
+msgstr "We're on it!"
+
+msgid "Wartezeit auf Aufträge"
+msgstr "wait for orders"
+
+msgid "Lohn"
+msgstr "pay"
+
+msgid "Lohn für eigene Fuhren"
+msgstr "pay for your own loads"
+
+msgid "Tempo im Team"
+msgstr "team pace"
+
+msgid "Lohn fürs Einlagern"
+msgstr "pay for storing"
+
+msgid "Einkaufspreis"
+msgstr "purchase price"
+
+msgid "Lohn für saubere Fahrt"
+msgstr "pay for clean driving"
+
+msgid "Lohn für flottes Packen"
+msgstr "pay for fast packing"
+
+msgid "Prämie voller Lkw"
+msgstr "full truck bonus"
+
+msgid "Eilaufträge"
+msgstr "rush orders"
+
+msgid "Besondere Aufträge"
+msgstr "special orders"
+
+msgid "Erfahrung im Team"
+msgstr "team experience"
+
+msgid "Alles an ein Tor"
+msgstr "Everything to one gate"
+
+msgid "Besonders ist nur: %s"
+msgstr "Only special: %s"
+
+msgid "Immer die schwerste Fassung"
+msgstr "Always the hardest version"
+
+msgid "Feierabend · Angefangenes noch fertig machen, dann ausstempeln"
+msgstr "End of shift · Finish what you started, then clock out"
+
+msgid "Kisten zurück ins Regal gestellt"
+msgstr "Crates put back on the rack"
+
+msgid "E  Tür öffnen"
+msgstr "E  Open door"
+
+msgid "Erst umziehen"
+msgstr "Get changed first"
+
+msgid "Ausstempeln ab %s"
+msgstr "Clock out from %s"
+
+msgid "E  Nach Hause fahren"
+msgstr "E  Drive home"
+
+msgid "E  Umziehen"
+msgstr "E  Get changed"
+
+msgid "E  Planen"
+msgstr "E  Plan"
+
+msgid "E  Ausbauen"
+msgstr "E  Upgrade"
+
+msgid "E  Einstempeln"
+msgstr "E  Clock in"
+
+msgid "E  Ausstempeln"
+msgstr "E  Clock out"
+
+msgid "Umziehen"
+msgstr "Get changed"
+
+msgid "Einstempeln"
+msgstr "Clock in"
+
+msgid "Ausstempeln"
+msgstr "Clock out"
+
+msgid "Ins Lager"
+msgstr "To the warehouse"
+
+msgid "Besprechung"
+msgstr "Briefing"
+
+msgid "Nach Hause"
+msgstr "Go home"
+
+msgid "Tag %d"
+msgstr "Day %d"
+
+msgid "Linsensuppe mit Brot"
+msgstr "Lentil soup"
+
+msgid "Nudeln mit Tomatensoße"
+msgstr "Pasta with tomato sauce"
+
+msgid "Kartoffelpuffer"
+msgstr "Potato pancakes"
+
+msgid "Gemüsepfanne mit Reis"
+msgstr "Veggies with rice"
+
+msgid "Reste der Woche"
+msgstr "Leftovers"
+
+msgid "Mo"
+msgstr "Mon"
+
+msgid "Di"
+msgstr "Tue"
+
+msgid "Mi"
+msgstr "Wed"
+
+msgid "Do"
+msgstr "Thu"
+
+msgid "Fr"
+msgstr "Fri"
+
+msgid "Wer hat meinen Joghurt gegessen?\nIch finde es heraus.\nJonas"
+msgstr "Who ate my yoghurt?\nI will find out.\nJonas"
+
+msgid "Fahrrad zu verkaufen.\nFast alle Teile dabei."
+msgstr "Bicycle for sale.\nNearly all parts included."
+
+msgid "Bitte keine Rennen\nmit der Ameise!\n(Rekord: 41 Sekunden)"
+msgstr "No racing with\nthe pallet jack!\n(Record: 41 seconds)"
+
+msgid "Suche Mitfahrgelegenheit.\nBringe Brötchen mit."
+msgstr "Looking for a lift to work.\nWill bring fresh rolls."
+
+msgid "Gefunden: ein linker Handschuh.\nGesucht: der rechte."
+msgstr "Found: one left glove.\nWanted: the right one."
+
+msgid "Die Kaffeekasse ist leer.\nDer Kaffee auch."
+msgstr "The coffee fund is empty.\nSo is the coffee."
+
+msgid "Fußball am Donnerstag.\nWir brauchen ein Tor.\nUnd einen Torwart."
+msgstr "Football on Thursday.\nWe need a goal.\nAnd a goalkeeper."
+
+msgid "Wer Paletten umwirft,\nbringt Kuchen mit."
+msgstr "Knock over a pallet,\nbring a cake."
+
+msgid "SCHICHTPLAN"
+msgstr "SHIFT PLAN"
+
+msgid "Tag %d · 6 bis 15 Uhr"
+msgstr "Day %d · 6:00 to 15:00"
+
+msgid "Leitung: du"
+msgstr "In charge: you"
+
+msgid "und %d weitere"
+msgstr "and %d more"
+
+msgid "Lager: auch du"
+msgstr "Warehouse: also you"
+
+msgid "Putzen: rate mal"
+msgstr "Cleaning: take a guess"
+
+msgid "SPEISEPLAN"
+msgstr "MENU"
+
+msgid "SICHERHEIT GEHT VOR"
+msgstr "SAFETY FIRST"
+
+msgid "Tage ohne Unfall: %d"
+msgstr "Days without accident: %d"
+
+msgid "Schuhe an, Augen auf,"
+msgstr "Shoes on, eyes open,"
+
+msgid "Gabeln runter."
+msgstr "forks down."
+
+msgid "HEUTE MÖGLICH"
+msgstr "POSSIBLE TODAY"
+
+msgid "Ansage nach dem Stempeln"
+msgstr "Briefing after clocking in"
+
+msgid "BESTZEITEN"
+msgstr "BEST TIMES"
+
+msgid "%d Kisten: %s"
+msgstr "%d crates: %s"
+
+msgid "Noch keine. Trau dich!"
+msgstr "None yet. Give it a try!"
+
+msgid "Verladen: %d"
+msgstr "Loaded: %d"
+
+msgid "Längste Serie: %d"
+msgstr "Longest streak: %d"
+
+msgid "Absetzen   ·   Auftrag #%d gehört an WA %d"
+msgstr "Set down   ·   Order #%d belongs at WA %d"
+
+msgid "Abkürzen"
+msgstr "Skip"
+
+msgid "Aufträge"
+msgstr "Orders"
+
+msgid "Kisten"
+msgstr "Crates"
+
+msgid "Nächster Tag"
+msgstr "Next day"
+
+msgid "Feierabend"
+msgstr "End of shift"
+
+msgid "Tag %d geschafft"
+msgstr "Day %d done"
+
+msgid "%s%d %% zu gestern"
+msgstr "%s%d %% vs yesterday"
+
+msgid "%d von %d %s"
+msgstr "%d of %d %s"
+
+msgid "verfehlt"
+msgstr "missed"
+
+msgid "Ansagen"
+msgstr "Announce"
+
+msgid "Was steht heute an?"
+msgstr "What's on today?"
+
+msgid "Und worauf achten wir?"
+msgstr "And what do we focus on?"
+
+msgid "Alles wie immer"
+msgstr "Business as usual"
+
+msgid "%s%d %%"
+msgstr "%s%d %%"

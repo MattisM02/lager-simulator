@@ -74,6 +74,8 @@ func _meet(game: Game, folder: String) -> void:
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var main: Node = (load(ProjectSettings.get_setting("application/run/main_scene")) as PackedScene).instantiate()
+	if "en" in args:
+		Settings.change(&"sprache", 1)
 	(main.get_node("Player") as Player).capture_mouse = false
 	root.add_child(main)
 	var game := main as Game

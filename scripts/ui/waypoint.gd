@@ -13,7 +13,7 @@ const NEAR := 2.0
 var _sign: PanelContainer
 var _text: Label
 ## Taste, die hier gebraucht wird.
-var _key: Label
+var _key: KeyCap
 var _glyph: Glyph
 var _picture: TextureRect
 var _pictures: Dictionary
@@ -81,7 +81,7 @@ func show_step(next: Dictionary, worded := false) -> void:
 		_look = look
 		_key.visible = key != ""
 		if key:
-			Ui.set_key(_key, key)
+			_key.key = key
 		_glyph.visible = next.sign != &""
 		_glyph.id = next.sign
 		_picture.visible = next.good != &""

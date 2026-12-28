@@ -238,7 +238,7 @@ static func rank_of(training: int) -> int:
 static func news(training: int) -> String:
 	if training == 0 or training % RANK_STEP != 0:
 		return ""
-	return "Dein Personal ist besser geschult und trägt jetzt %s." % RANK_NEWS[rank_of(training)]
+	return Words.of("Dein Personal ist besser geschult und trägt jetzt %s.") % Words.of(RANK_NEWS[rank_of(training)])
 
 
 static func outfit(index: int) -> Dictionary:
@@ -388,7 +388,7 @@ func _show_break(amount: float) -> void:
 	var resting := _members.filter(func(member: CrewMember) -> bool: return member.is_resting()).size()
 	_break_tag.visible = amount > 0.01 and resting > 0
 	_break_tag.transparency = 1.0 - amount
-	_break_tag.text = "Pause: %d" % resting
+	_break_tag.text = tr("Pause: %d") % resting
 
 
 static func tag_font(tag: Label3D) -> Font:

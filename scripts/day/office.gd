@@ -38,6 +38,10 @@ func _init(home: Entrance) -> void:
 	_up = home.upper
 
 
+static func on_stairs(at: Vector3) -> bool:
+	return at.x > STAIR_TOP and at.x < STAIR_FOOT and at.z > NORTH and at.z < WELL and at.y > Entrance.FLOOR + 0.1 and at.y < FLOOR
+
+
 static func covers(at: Vector3) -> bool:
 	return at.y > Entrance.ROOF and at.y < ROOF and at.x > WEST - 0.1 and at.x < EAST + 0.1 and at.z > NORTH - 0.1 and at.z < SOUTH + 0.1
 

@@ -13,7 +13,7 @@ signal hovered(id: StringName)
 enum State { NONE, OPEN, DEAR, LOCKED, MAXED }
 const GROUP_COLORS := {"Geschäft": Ui.ACCENT, "Selbst arbeiten": Color(0.45, 0.76, 1.0), "Personal": Color(0.78, 0.68, 1.0)}
 ## Etwas höher als der Inhalt: Fremde Zeichen machen eine Zeile höher, der Knopf bleibt trotzdem unten.
-const SIZE := Vector2(316, 96)
+const SIZE := Vector2(316, 102)
 const PRICE_SIZE := Vector2(124, 30)
 
 
@@ -99,6 +99,9 @@ func _init(upgrade: StringName) -> void:
 	title.text = data.name
 	_now = Ui.label(lines, Ui.SMALL, Ui.MUTED)
 	_now.clip_text = true
+	# Der Pfeil kommt aus einer höheren Schrift. Der Platz dafür steht immer da, sonst rückt die Zeile von Karte zu Karte.
+	_now.custom_minimum_size.y = 20
+	_now.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var bottom := Ui.row(lines, 10)
 	bottom.size_flags_vertical = SIZE_EXPAND | SIZE_SHRINK_END
 	var left := Ui.column(bottom, 4)
@@ -161,7 +164,7 @@ func refresh(progress: Progress, money: int) -> void:
 	_saved.size = Vector2(PRICE_SIZE.x * clampf(float(money) / price, 0.0, 1.0), PRICE_SIZE.y)
 	match now:
 		State.LOCKED:
-			_now.text = "Ab Lagerstufe %d" % Progress.UPGRADES[id].level
+			_now.text = tr("Ab Lagerstufe %d") % Progress.UPGRADES[id].level
 		State.MAXED:
 			_now.text = progress.effect(id, count)
 			_price.text = "MAX"
@@ -191,7 +194,7 @@ const PARTNERS := {&"auftraege": "Kunden", &"personal": "Personal", &"schulung":
 ## partner: der Ausbau, mit dem zusammen das gilt.
 func show_worth(seconds: float, best: bool, partner := &"") -> void:
 	var known := is_finite(seconds) and _state in [State.OPEN, State.DEAR]
-	_worth_text = ("+ %s: %s" % [PARTNERS[partner], Ui.span(seconds)] if partner else "lohnt nach %s" % Ui.span(seconds)) if known else ""
+	_worth_text = ("+ %s: %s" % [tr(PARTNERS[partner]), Ui.span(seconds)] if partner else tr("lohnt nach %s") % Ui.span(seconds)) if known else ""
 	if best != _best:
 		_best = best
 		_dress_price()

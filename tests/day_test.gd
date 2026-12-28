@@ -514,7 +514,7 @@ func test_a_finished_pallet_is_not_asked_into_storage() -> void:
 		for order in _game.orders:
 			order.lines = {&"aepfel": 8} if finished and order == _game.orders[0] else {&"zitronen": 4}
 		hud._process(1.0 / 60.0)
-		var lit: bool = hud._prompt.visible and hud._prompt_key.visible and hud._prompt_key.get_meta("strong", false)
+		var lit: bool = hud._prompt.visible and hud._prompt_key.visible and hud._prompt_key.strong
 		check(lit != finished, "Fertig %s, F leuchtet %s" % [finished, lit])
 	jack.load_pallet = null
 	pallet.queue_free()
