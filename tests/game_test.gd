@@ -2035,6 +2035,22 @@ func test_whole_important_noises_duck_the_rest() -> void:
 	check(AudioServer.get_bus_volume_db(air) == 0.0, "Danach kommt die Umgebung nicht wieder: %.1f dB" % AudioServer.get_bus_volume_db(air))
 
 
+func test_whole_hall_wakes_up_with_the_day_and_the_crew() -> void:
+	await _start()
+	var sounds: HallSounds = _game.get_node("HallSounds")
+	check(sounds.daytime == &"betrieb" and sounds.staffing() == 0.0, "Ohne Personal ist die Halle zu %.2f belegt" % sounds.staffing())
+	_player.global_position = Vector3(0, 0, Hall.NORTH + 5.0)
+	await _frames(int(HallSounds.TURN * 60) + 10)
+	check(not sounds._bustle.playing and sounds._air.playing, "Ohne Personal klingt es nach Betrieb")
+	var loud := sounds._air.volume_db
+	sounds.daytime = &"morgen"
+	await _frames(int(HallSounds.TURN * 60) + 10)
+	check(sounds._air.volume_db < loud - 3.0, "Morgens ist die Halle nicht leiser: %.1f nach %.1f dB" % [sounds._air.volume_db, loud])
+	for time: StringName in HallSounds.DAYTIMES:
+		var part: Dictionary = HallSounds.DAYTIMES[time]
+		check(part.bustle <= HallSounds.DAYTIMES[&"betrieb"].bustle and part.calm >= 1.0, "%s ist lauter als der Betrieb" % time)
+
+
 func test_whole_collapse_of_thirty_packs_stays_within_limits() -> void:
 	await _start()
 	await physics_frames(3)

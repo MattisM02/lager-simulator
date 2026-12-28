@@ -30,8 +30,8 @@ const TILE := 24
 const TRACK_WAY := {"wheel": 7.0, "foot": 5.0}
 const FOOT_STEP := 0.68
 const WHEEL_STEP := 0.18
-## Klänge: Glas bricht, Flüssigkeit platscht, Scherben werden aufgehoben.
-const SOUNDS := {"smash": &"bottle_break", "pour": &"spill", "pick": &"shards"}
+## Klänge: Glas bricht, Flüssigkeit platscht, Kohlensäure zischt, Scherben werden aufgehoben.
+const SOUNDS := {"smash": &"bottle_break", "pour": &"spill", "fizz": &"fizz", "pick": &"shards"}
 
 ## Anzeigename, Farbe, Deckkraft bei 2 mm, Höhe in Ruhe (mm), Fließfreude 0 bis 1, Rauheit
 ## (klein = spiegelt), wie rutschig und wie klebrig (0 bis 1), Schaum 0 bis 1, Glasfarbe der Scherben.
@@ -283,7 +283,9 @@ func _pour(at: Vector3, kind: StringName, liters: float, direction: Vector3) -> 
 			left -= part
 	_sources.append({"spot": _place(spot), "way": way, "left": left, "all": left, "sort": sort})
 	version += 1
-	Noises.play(self, SOUNDS.pour, at)
+	Noises.play(self, SOUNDS.pour, at, linear_to_db(clampf(sqrt(liters), 0.3, 1.4)))
+	if float(KINDS[kind].foam) > 0.2:
+		Noises.play(self, SOUNDS.fizz, at)
 	spilled.emit(at, kind, liters)
 
 

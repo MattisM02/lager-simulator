@@ -103,7 +103,7 @@ static func texts() -> Array[Dictionary]:
 			at += 1
 			for found in literal.search_all(row):
 				var raw := found.get_string(1)
-				if raw == "" or found.get_string().begins_with("#") or STAYS.has(raw):
+				if raw == "" or file == PRINTS or found.get_string().begins_with("#") or STAYS.has(raw):
 					continue
 				var before := row.left(found.get_start())
 				if not call.search(before):
