@@ -487,7 +487,7 @@ func test_whole_packing_marks_the_crate_that_counts() -> void:
 	var number := order.number
 	var apples := Pallet.create(&"aepfel", 3)
 	var lemons := Pallet.create(&"zitronen", 3)
-	check(_game.crate_hint(apples, false) == {"text": "noch 1", "tone": 1, "back": false}, "Äpfel: %s" % _game.crate_hint(apples, false))
+	check(_game.crate_hint(apples, false) == {"text": "noch 1", "tone": 1, "back": false, "left": 1}, "Äpfel: %s" % _game.crate_hint(apples, false))
 	check(_game.crate_hint(lemons, false).tone == -1, "Zitronen gelten als gebraucht")
 	_player.carry([&"aepfel"])
 	check(_game.crate_hint(own, true).text == "1/1" and _game.crate_hint(own, true).tone == 1, "Abstellen: %s" % _game.crate_hint(own, true))
@@ -1039,6 +1039,38 @@ func test_hud_goal_card_leads_through_the_first_order() -> void:
 	check(status._shop.global_position == shop_at, "Der Laden rückt, wenn das Ziel wechselt")
 
 
+func test_hands_leftover_crate_finds_its_way_back() -> void:
+	await _start()
+	var order := _game.orders[0]
+	var other := _game.orders[1]
+	_game.orders.assign([order, other])
+	order.lines = {&"aepfel": 1}
+	other.lines = {&"zitronen": 1, &"aepfel": 1}
+	for one in _game.orders:
+		one.helper = -1
+	var jack := _vehicle("BT")
+	_put(jack, Vector3(6, 0, 4), 0.0)
+	jack.grab(Pallet.create(&"aepfel", 1))
+	var home: Pallet = _game._add_pallet([&"zitronen", &"zitronen"], Transform3D(Basis.IDENTITY, Vector3(0, 0, 3)))
+	_player.global_position = Vector3(0, 0, 4.5)
+	_player.rig.yaw = 0.0
+	# Was in der Hand liegt, zählt schon: Es bleibt beim größeren Auftrag.
+	_player.carry([&"zitronen"])
+	await physics_frames(5)
+	check(Guide.own_work(_game).order == other and Guide.next_step(_game).sign == &"abstellen" and Guide.next_step(_game).good == &"", "Mit Zitrone in der Hand: %s" % Guide.next_step(_game))
+	check(_player.spare_crate() == &"" and not _player.prompt().contains("abstellen"), "Gebrauchte Kiste soll zurück: %s" % _player.prompt())
+	# Braucht sie niemand mehr, führt der Wegweiser zurück zur Ware statt aufs Fahrzeug, das man so nicht besteigen kann.
+	_game.orders.erase(other)
+	await physics_frames(5)
+	var step := Guide.next_step(_game)
+	check(step.sign == &"abstellen" and step.good == &"zitronen" and step.at == home.global_position, "Übrige Kiste: %s" % step)
+	check(_player.prompt().begins_with("E  Zitronen abstellen"), "Hinweis: %s" % _player.prompt())
+	_tap(KEY_E)
+	await physics_frames(5)
+	check(_player.carried.is_empty() and home.crates.size() == 3, "Kiste geht nicht zurück")
+	check(Guide.next_step(_game).sign == &"bt", "Danach geht es aufs Fahrzeug: %s" % Guide.next_step(_game))
+
+
 func test_whole_first_crate_picks_the_right_order() -> void:
 	await _start()
 	var big := _game.orders[0]
@@ -1431,6 +1463,9 @@ func test_hall_gate_boards_promise_the_truck_bonus() -> void:
 		check(width * 1.12 < GateBoards.SIZE.x - 0.1, "%s ragt über die Tafel: %.2f m" % [text, width])
 	_tap(KEY_TAB)
 	await _frames(120)
+	check(_game.marks._signs[0].text.ends_with("+90 €") and &"verladen" in _icons(_game.marks._signs[0]), _game.marks._signs[0].text)
+	_tap(KEY_F1)
+	await _frames(30)
 	check(_game.marks._signs[0].text.ends_with("Lkw voll: +90 €"), _game.marks._signs[0].text)
 	truck.loads = Truck.CAPACITY
 	truck._leave()
@@ -2077,6 +2112,8 @@ func test_quality_levels_can_be_cycled() -> void:
 
 
 func test_quality_drops_only_when_it_stays_slow() -> void:
+	# Kopflos ist das Fenster winzig, dort rechnet das Spiel immer voll.
+	get_window().size = Vector2i(1280, 720)
 	await _start()
 	var run := func(delta: float, seconds: float) -> void:
 		for i in ceili(seconds / delta):
@@ -2097,6 +2134,8 @@ func test_quality_drops_only_when_it_stays_slow() -> void:
 
 
 func test_quality_applies_from_the_start() -> void:
+	# Kopflos ist das Fenster winzig, dort rechnet das Spiel immer voll.
+	get_window().size = Vector2i(1280, 720)
 	# Erst verstellen, damit ein früherer Test das Ergebnis nicht vorwegnimmt.
 	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	get_viewport().scaling_3d_scale = 1.0
@@ -2114,6 +2153,71 @@ func test_film_comes_off_with_the_first_crate() -> void:
 	pallet.take_crate()
 	check(not pallet._film.visible, "Folie bleibt nach dem Anbrechen")
 	check(not pallet._slip.visible, "Palettenschein schwebt ohne Folie")
+
+
+func test_hands_hint_lights_only_for_wanted_crates() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var order := _game.orders[0]
+	order.helper = -1
+	_game.orders.assign([order])
+	var jack := _vehicle("BT")
+	_put(jack, Vector3(4, 0, 4), 0.0)
+	jack.grab(Pallet.create())
+	_game._add_pallet([&"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(0, 0, 3)))
+	_player.global_position = Vector3(0, 0, 4.5)
+	_player.rig.yaw = 0.0
+	for case: Array in [[{&"aepfel": 1}, true, false], [{&"aepfel": 3}, true, true], [{&"gurken": 2}, false, false]]:
+		order.lines.assign(case[0])
+		await physics_frames(5)
+		await _frames(3)
+		var text := _player.prompt()
+		check(text.begins_with("E  Äpfel nehmen") and ("halten" in text) == case[2], "%s: %s" % [case[0], text])
+		check((hud._prompt_key.get_theme_color("font_color") == Ui.INK) == case[1], "%s: Taste leuchtet falsch" % [case[0]])
+
+
+func test_small_window_keeps_the_signs_readable() -> void:
+	await _start()
+	var window := get_window()
+	var before := window.size
+	_game._fewer_pixels = true
+	for lines: int in [540, 720, 1080]:
+		window.size = Vector2i(lines * 16 / 9, lines)
+		_game.set_quality(Game.Quality.LOW)
+		var scale := get_viewport().scaling_3d_scale
+		check(lines * scale >= Game.LEAST_LINES - 0.5 and scale <= 1.0, "%d Zeilen: %.2f" % [lines, scale])
+		check(lines == 540 or is_equal_approx(scale, 0.67), "Großes Fenster rechnet mehr als vorher: %.2f" % scale)
+	window.size = before
+	_game._fewer_pixels = false
+	_game.set_quality(Game.Quality.HIGH)
+
+
+func test_hands_second_kind_joins_the_first() -> void:
+	await _start()
+	var order := _game.orders[0]
+	order.helper = -1
+	order.lines = {&"zitronen": 1, &"aepfel": 1}
+	_game.orders.assign([order])
+	var jack := _vehicle("BT")
+	_put(jack, Vector3(6, 0, 4), 0.0)
+	jack.grab(Pallet.create())
+	# Angebrochene Palette: Nur auf ihr wäre noch Platz für die Zitrone.
+	var opened: Pallet = _game._add_pallet([&"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(0, 0, 3)))
+	_player.global_position = Vector3(0, 0, 4.5)
+	_player.rig.yaw = 0.0
+	_player.carry([&"zitronen"])
+	await physics_frames(5)
+	check(_player.prompt().begins_with("E  Äpfel nehmen"), "Zitrone in der Hand, Äpfel fehlen: %s" % _player.prompt())
+	_tap(KEY_E)
+	await physics_frames(5)
+	check(_player.carried == [&"zitronen", &"aepfel"] and opened.crates.size() == 2, "In der Hand: %s" % [_player.carried])
+	# Volle Hände: Abladen geht, leuchtet aber nicht, wenn es die falsche Palette ist.
+	_player.carry([&"aepfel", &"zitronen"])
+	check(_player.prompt().begins_with("E  Zitronen abstellen") and _player.unwanted, "Zitrone auf Äpfel leuchtet: %s" % _player.prompt())
+	# Auch dieselbe Ware gehört jetzt auf den BT, nicht zurück auf den Vorrat.
+	_player.carry([&"aepfel"])
+	_player.max_carried = 1
+	check(_player.prompt().begins_with("E  Äpfel abstellen") and _player.unwanted and not _player.prompt().contains("halten"), "Zurücklegen leuchtet: %s" % _player.prompt())
 
 
 func test_hands_follow_the_crate() -> void:

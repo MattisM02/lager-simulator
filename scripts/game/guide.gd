@@ -22,7 +22,7 @@ static func own_work(game: Game) -> Dictionary:
 	var pallet := carrier.load_pallet
 	if pallet.crates.is_empty() and game.player.carried.is_empty():
 		return {}
-	var order := Order.best_for(open, pallet)
+	var order := Order.best_for(open, pallet, game.player.carried)
 	if pallet.crates.size() > order.crates() + 2:
 		return {}
 	var have := pallet.contents().duplicate()
@@ -63,10 +63,19 @@ static func next_step(game: Game) -> Dictionary:
 				func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and vehicle != player.vehicle))
 		return _step("BT holen", jack.global_position, 1.2, &"", &"bt") if jack else {}
 	var pallet := carrier.load_pallet
-	var order := Order.best_for(open, pallet)
+	var order := Order.best_for(open, pallet, player.carried)
 	if pallet.crates.size() > order.crates() + 2:
 		# Volle Ware auf der Gabel: Hier wird eingelagert, nicht kommissioniert.
 		return _store(game)
+	# Mit einer Kiste in der Hand steigt man nicht auf: Was niemand braucht, muss erst zurück.
+	var spare := player.spare_crate()
+	if spare != &"":
+		var home := _nearest(player, game.sources_of(spare).filter(
+				func(other: Pallet) -> bool: return other.global_position.y < HAND_HEIGHT and not other.is_full()))
+		if home:
+			var away := _step("%s zurückstellen" % Goods.title(spare), home.global_position, 1.0, spare, &"abstellen")
+			away["wrong"] = true
+			return away
 	if order.matches(pallet):
 		if player.vehicle == carrier:
 			var lane := Hall.outbound_lane(order.lane).get_center()

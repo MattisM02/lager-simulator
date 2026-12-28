@@ -437,7 +437,7 @@ func _show_prompt(text: String, aim := {}) -> void:
 	if _prompt_key.visible:
 		Ui.set_key(_prompt_key, parts[0])
 		# Bernstein heißt: jetzt. Grau heißt: geht, bringt hier aber nichts.
-		Ui.dress_key(_prompt_key, text != Player.IDLE_DROP)
+		Ui.dress_key(_prompt_key, text != Player.IDLE_DROP and not _game.player.unwanted)
 		_prompt_text.text = parts[1].strip_edges()
 	else:
 		_prompt_text.text = text

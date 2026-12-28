@@ -34,6 +34,8 @@ const EVERYTHING := 0xFFFFF
 const QUALITY_NAMES: Array[String] = ["Hoch", "Mittel", "Niedrig"]
 
 const START_MONEY := 1500
+## So viele Zeilen rechnet das 3D-Bild mindestens; bei 720 Zeilen ändert das nichts.
+const LEAST_LINES := 480.0
 ## Eilaufträge: Dauer, Lohn und wie viele Sekunden dazwischen liegen (mindestens, höchstens).
 const RUSH_TIME := 150.0
 const RUSH_FACTOR := 2.0
@@ -131,6 +133,8 @@ var _quality := Quality.HIGH
 var _auto_quality := true
 ## Niedrig mit weniger Bildpunkten: der letzte Ausweg der Automatik.
 var _fewer_pixels := false
+## Auflösung des 3D-Bilds nach Grafikstufe, ehe das Fenster mitredet.
+var _lines_scale := 1.0
 var _slow_time := 0.0
 var _watched_time := 0.0
 
@@ -160,6 +164,7 @@ var arrived := false
 
 func _ready() -> void:
 	rng.randomize()
+	get_window().size_changed.connect(_fit_lines)
 	Site.light(($WorldEnvironment as WorldEnvironment).environment, $Sun, $EveningSun)
 	progress.changed.connect(_apply_upgrades)
 	progress.changed.connect(_show_storing_pay)
@@ -206,6 +211,7 @@ func _ready() -> void:
 	player.knows_series = progress.learned.has(&"folge")
 	player.series_learned.connect(func() -> void: progress.learned[&"folge"] = 0.0)
 	player.crate_hint = crate_hint
+	player.spare_hint = is_spare
 	player.drop_hint = drop_hint
 	player.desk_hint = call_hint
 	player.desk_used.connect(call_customer)
@@ -481,9 +487,16 @@ func set_quality(quality: Quality) -> void:
 	if _fewer_pixels and not upscale:
 		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 		viewport.scaling_3d_scale = 0.67
+	_lines_scale = viewport.scaling_3d_scale
+	_fit_lines()
 	# Ohne Lampen gäbe es nur gleichmäßiges Licht; die Aufnahme der Halle macht die Decke dunkler.
 	for probe: ReflectionProbe in get_tree().get_nodes_in_group("hall_probe"):
 		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED if upscale else ReflectionProbe.AMBIENT_ENVIRONMENT
+
+
+## Ein kleines Fenster hat ohnehin wenig Bildpunkte: Dort bleiben Schilder und Klemmbrett lesbar.
+func _fit_lines() -> void:
+	get_viewport().scaling_3d_scale = clampf(LEAST_LINES / maxf(get_window().size.y, 1.0), _lines_scale, 1.0)
 
 
 func add_rack(at: Vector3, yaw: float) -> Rack:
@@ -1541,7 +1554,7 @@ func _celebrate(level: int) -> void:
 
 
 ## Was die nächste Kiste für den eigenen Auftrag bedeutet: {text, tone, back}.
-## tone: 1 gebraucht, 0 egal, -1 falsch. back: Man nähme sie von der eigenen Palette zurück.
+## tone: 1 gebraucht, 0 egal, -1 falsch. left: so viele fehlen noch. back: Man nähme sie von der eigenen Palette zurück.
 func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
 	var work := Guide.own_work(self)
 	if work.is_empty():
@@ -1561,15 +1574,27 @@ func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
 			text = "zu viel"
 		return {"text": text, "tone": (-1 if puts else 1) if over else int(puts), "back": not puts}
 	if puts:
-		return {"text": pallet.describe(), "tone": 0, "back": false}
+		# Was der Auftrag noch braucht, gehört auf den BT und nicht zurück auf den Vorrat.
+		if wanted > 0 and work.get("have", {}).get(good, 0) <= wanted:
+			return {"text": pallet.describe(), "tone": -1, "back": false}
+		# Fremde Ware auf einer Vorratspalette wäre ein Durcheinander.
+		return {"text": pallet.describe(), "tone": 0 if pallet.crates.is_empty() or good in pallet.crates else -1, "back": false}
 	var missing: int = wanted - work.have.get(good, 0)
 	if missing > 0:
-		return {"text": "noch %d" % missing, "tone": 1, "back": false}
+		return {"text": "noch %d" % missing, "tone": 1, "back": false, "left": missing}
 	for other in orders:
 		# Mit leerer Palette ist noch alles offen.
 		if work.has("fresh") and other.helper < 0 and other.lines.has(good):
 			return {"text": "für Auftrag #%d" % other.number, "tone": 0, "back": false}
 	return {"text": "genug" if wanted else "nicht bestellt", "tone": -1, "back": false}
+
+
+## Hat man von dieser Ware mehr gegriffen, als dem angefangenen Auftrag fehlt?
+func is_spare(good: StringName) -> bool:
+	var work := Guide.own_work(self)
+	if work.is_empty() or (work.pallet as Pallet).crates.is_empty():
+		return false
+	return work.have.get(good, 0) > (work.order as Order).lines.get(good, 0)
 
 
 ## Nach jeder Kiste zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
