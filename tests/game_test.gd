@@ -4433,6 +4433,60 @@ func test_delivery_receipt_lists_what_adds_up() -> void:
 	check(not _game.has_node("Receipt") and not _game.has_node("Wave"), "Abrechnung bleibt stehen")
 
 
+func test_hud_new_site_starts_with_small_steps() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var progress := _game.progress
+	check(not progress.is_fresh(), "Neustart am ersten Tag")
+	progress.goal = 14
+	progress.stats[&"shipped"] = 100
+	progress.stats[&"bought"] = 60
+	progress.site_earned = 700000
+	progress.level = Progress.MOVE_LEVEL
+	progress.move()
+	await _frames(12)
+	check("NEUSTART 1 / 6" in _texts(hud._status) and "0 / 5" in _texts(hud._status), "Kein kleiner Schritt: %s" % _texts(hud._status))
+	_check_fits(hud._status)
+	# Was früh geschafft ist, zählt trotzdem ab dem Umzug.
+	progress.stats[&"bought"] = 65
+	progress.stats[&"shipped"] = 104
+	var copy := Progress.new()
+	copy.from_save(progress.to_save())
+	check(copy.is_fresh() and copy.goal_value() == 4, "Nach dem Laden %d statt 4" % copy.goal_value())
+	await _frames(3)
+	var money := _game.money
+	var first: int = progress.current_goal().reward
+	progress.stats[&"shipped"] = 105
+	await _frames(1)
+	var second := roundi(3.0 * Progress.TASK_ORDER * progress.income_factor() / 10.0) * 10
+	await _frames(4)
+	check(progress.fresh == 2 and _game.money == money + first + second, "Schritte: %d, %d statt %d €" % [progress.fresh, _game.money - money, first + second])
+	# Das große Ziel zählt nebenher und kommt danach wieder nach vorn.
+	progress.stats[&"shipped"] = 250
+	await _frames(3)
+	check(progress.goal == 15 and progress.fresh == 2, "Großes Ziel zählt nicht: %d, %d" % [progress.goal, progress.fresh])
+	progress.level = 15
+	progress.owned[&"personal"] = progress.count(&"personal") + 2
+	await _frames(20)
+	check(not progress.is_fresh() and "NEUSTART" not in _texts(hud._status) and progress.goal_value() == progress.stat(&"earned"), "Neustart hört nicht auf: %s" % _texts(hud._status))
+
+
+func test_hud_level_banner_names_only_what_is_new() -> void:
+	await _start()
+	var progress := _game.progress
+	var notices := (_game.get_node("Hud") as Hud)._notices
+	progress.owned = {&"personal": 1, &"einkaeufer": 1}
+	progress.level = 3
+	notices.show_level(3, progress)
+	await _frames(3)
+	var text := _texts(notices.banner())
+	check("Mengenrabatt" in text and "Kommissionierer" not in text, "Mitgebrachtes gilt als neu: %s" % text)
+	progress.level = 14
+	notices.show_level(14, progress)
+	await _seconds(6.5)
+	check(notices.banner() != null and "Förderbahn" in _texts(notices.banner()), "Förderbahn wird nicht angekündigt")
+
+
 func test_hud_tasks_follow_the_last_goal() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")

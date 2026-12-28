@@ -54,11 +54,12 @@ func show_message(text: String) -> void:
 		_waiting.append(text)
 
 
-func show_level(level: int) -> void:
+func show_level(level: int, progress: Progress) -> void:
 	var fresh: PackedStringArray = []
 	var steps := 1
 	for id: StringName in Progress.UPGRADES:
-		if Progress.UPGRADES[id].level == level and not Progress.UPGRADES[id].has("after"):
+		# Mitgebrachtes ist nicht neu, Nachfolger zählen erst, wenn ihr Platz im Laden frei ist.
+		if Progress.UPGRADES[id].level == level and progress.is_unlocked(id) and progress.count(id) == 0:
 			fresh.append(Progress.UPGRADES[id].name)
 	# Mehrere Stufen auf einmal: eine Feier für alle.
 	if not _banners.is_empty() and _banners.front().glyph == &"stufe":
@@ -80,7 +81,7 @@ func show_fitting(fitting: Dictionary) -> void:
 
 
 func show_goal(goal: Dictionary) -> void:
-	_queue({"glyph": &"haken", "number": "", "caption": "Aufgabe geschafft" if goal.has("task") else "Ziel erreicht", "title": goal.text,
+	_queue({"glyph": &"haken", "number": "", "caption": "Schritt am neuen Standort geschafft" if goal.has("fresh") else "Aufgabe geschafft" if goal.has("task") else "Ziel erreicht", "title": goal.text,
 			"detail": "", "reward": "+" + Ui.euro(goal.reward)})
 
 

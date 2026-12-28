@@ -121,7 +121,7 @@ func _ready() -> void:
 				_sounds.coin(_game.tour, true))
 	_ring = GripRing.new(_game)
 	_root.add_child(_ring)
-	_game.progress.leveled.connect(_notices.show_level)
+	_game.progress.leveled.connect(func(level: int) -> void: _notices.show_level(level, _game.progress))
 	_game.progress.goal_reached.connect(_notices.show_goal)
 	_game.progress.milestone_reached.connect(_notices.show_milestone)
 	add_child(_sounds)

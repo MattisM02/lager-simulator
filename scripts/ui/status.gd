@@ -253,7 +253,7 @@ func refresh(offers: int) -> void:
 	_stars.visible = progress.stars > 0
 	_stars.text = str(progress.stars)
 	var goal := progress.current_goal()
-	_goal_caption.text = "AUFGABE" if progress.has_task() else "ZIEL"
+	_goal_caption.text = "NEUSTART %d / %d" % [progress.fresh + 1, Progress.FRESH.size()] if progress.is_fresh() else "AUFGABE" if progress.has_task() else "ZIEL"
 	_goal_text.text = goal.text
 	_goal_reward.text = "+" + Ui.euro(goal.reward)
 	var value := mini(progress.goal_value(), goal.target)
@@ -263,7 +263,7 @@ func refresh(offers: int) -> void:
 	else:
 		_goal.show_value(float(value) / goal.target)
 	_tell(_awake.keys()[0], progress.level * 1000000 + progress.xp)
-	_tell(_awake.keys()[1], hash([progress.goal, value]))
+	_tell(_awake.keys()[1], hash([progress.goal, progress.fresh, value]))
 	_tell(_shop, offers)
 	_hint_count.text = str(offers)
 	if _offers.visible != (offers > 0):

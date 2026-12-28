@@ -71,6 +71,16 @@ const TASKS: Array[Dictionary] = [
 	{"text": "Sammle %d Päckchen ein", "stat": &"parcels", "target": 5, "worth": 2.0},
 ]
 const TASK_ORDER := 150.0
+## Die ersten Schritte an jedem neuen Standort, gezählt ab dem Umzug. Danach geht es mit den
+## großen Zielen weiter.
+const FRESH: Array[Dictionary] = [
+	{"text": "Verlade 5 Aufträge", "stat": &"shipped", "target": 5, "worth": 2.0},
+	{"text": "Kaufe 5 Ausbauten", "stat": &"bought", "target": 5, "worth": 3.0},
+	{"text": "Erreiche Lagerstufe 5", "stat": &"level", "target": 5, "worth": 3.0},
+	{"text": "Stelle 2 Leute ein", "stat": &"staff", "target": 2, "worth": 4.0},
+	{"text": "Erreiche Lagerstufe 10", "stat": &"level", "target": 10, "worth": 6.0},
+	{"text": "Erreiche Lagerstufe 15", "stat": &"level", "target": 15, "worth": 10.0},
+]
 ## Mit jeder Runde durch die Liste wird das Pensum größer, bis zum Doppelten.
 const TASK_GROWTH := 0.25
 ## So lange ohne Fortschritt, dann kommt eine andere Aufgabe.
@@ -117,6 +127,9 @@ var streak := 0
 var streak_left := 0.0
 ## Index des laufenden Ziels.
 var goal := 0
+## Index des laufenden Schritts am neuen Standort und die Zählerstände beim Umzug.
+var fresh := FRESH.size()
+var _fresh_from := {}
 ## Für welchen Index der Zählerstand am Beginn der Aufgabe gemerkt ist, und dieser Stand.
 ## Ziele, bei denen lange nichts voranging. Sie zählen weiter und zahlen, sobald sie geschafft sind.
 var _postponed: Array[int] = []
@@ -381,6 +394,10 @@ func move() -> void:
 	for item in luggage(stars):
 		owned[item.id] = item.count
 	streak = 0
+	fresh = 0
+	_task = -1
+	for step in FRESH:
+		_fresh_from[step.stat] = 0 if step.stat == &"level" else stat(step.stat)
 
 
 ## Was mit so vielen Sternen mitkommt, je Ausbau nur die höchste Stufe.
@@ -416,8 +433,17 @@ func has_task() -> bool:
 	return goal >= GOALS.size()
 
 
+## Ob gerade die ersten Schritte am neuen Standort laufen.
+func is_fresh() -> bool:
+	return fresh < FRESH.size()
+
+
 ## Das laufende Ziel oder, wenn alle geschafft sind, die laufende Aufgabe.
 func current_goal() -> Dictionary:
+	if is_fresh():
+		var step := FRESH[fresh]
+		return {"fresh": true, "text": step.text, "stat": step.stat, "target": step.target,
+				"reward": roundi(float(step.worth) * TASK_ORDER * income_factor() / 10.0) * 10}
 	if not has_task():
 		return GOALS[goal]
 	var index := goal - GOALS.size()
@@ -430,6 +456,8 @@ func current_goal() -> Dictionary:
 
 func goal_value() -> int:
 	var value := stat(current_goal().stat)
+	if is_fresh():
+		return value - int(_fresh_from.get(FRESH[fresh].stat, 0))
 	if not has_task():
 		return value
 	return value - _task_from if _task == goal else 0
@@ -437,6 +465,8 @@ func goal_value() -> int:
 
 ## Merkt sich den Stand beim Beginn einer Aufgabe und tauscht sie aus, wenn nichts vorangeht.
 func _watch_task(delta: float) -> void:
+	if is_fresh():
+		return
 	if _task != goal:
 		_task = goal
 		_task_from = stat(current_goal().stat)
@@ -471,8 +501,17 @@ func stat(id: StringName) -> int:
 func check_goal() -> void:
 	var now := current_goal()
 	if goal_value() >= int(now.target):
-		goal += 1
+		if is_fresh():
+			fresh += 1
+		else:
+			goal += 1
 		goal_reached.emit(now)
+		changed.emit()
+		return
+	# Große Ziele zählen auch, während die ersten Schritte noch angezeigt werden.
+	if is_fresh() and not has_task() and stat(GOALS[goal].stat) >= int(GOALS[goal].target):
+		goal += 1
+		goal_reached.emit(GOALS[goal - 1])
 		changed.emit()
 		return
 	for index in _postponed:
@@ -529,7 +568,7 @@ func _is_tier_due(id: StringName) -> bool:
 
 func to_save() -> Dictionary:
 	return {"level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
-		"site": site, "stars": stars, "site_earned": site_earned, "learned": learned.duplicate()}
+		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "site_earned": site_earned, "learned": learned.duplicate()}
 
 
 func from_save(data: Dictionary) -> void:
@@ -540,6 +579,8 @@ func from_save(data: Dictionary) -> void:
 	_task = data.get("task", -1)
 	_task_from = data.get("task_from", 0)
 	_task_idle = 0.0
+	fresh = data.get("fresh", FRESH.size())
+	_fresh_from = data.get("fresh_from", {}).duplicate()
 	site = data.get("site", 0)
 	stars = data.get("stars", 0)
 	site_earned = data.get("site_earned", 0)
