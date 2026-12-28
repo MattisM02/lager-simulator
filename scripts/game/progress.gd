@@ -87,6 +87,16 @@ const MILESTONES := {
 	&"bought": {"name": "Ausbauten gekauft", "first": 5},
 }
 const TIER_BONUS := 0.02
+## Was ab so vielen Sternen bei jedem Umzug mitkommt. So beginnt jeder Standort ein Stück weiter vorn.
+const LUGGAGE: Array[Dictionary] = [
+	{"stars": 1, "id": &"personal", "count": 1, "name": "ein Kommissionierer"},
+	{"stars": 2, "id": &"tor", "count": 1, "name": "das Express-Tor"},
+	{"stars": 3, "id": &"einkaeufer", "count": 1, "name": "der Einkäufer"},
+	{"stars": 5, "id": &"personal", "count": 2, "name": "zwei Kommissionierer"},
+	{"stars": 8, "id": &"schulung", "count": 3, "name": "drei Schulungen"},
+	{"stars": 12, "id": &"auftraege", "count": 2, "name": "zwei Stammkunden"},
+	{"stars": 18, "id": &"personal", "count": 4, "name": "vier Kommissionierer"},
+]
 const MOST_TIERS := 18
 
 var level := 1
@@ -122,7 +132,8 @@ func count(id: StringName) -> int:
 
 
 func is_unlocked(id: StringName) -> bool:
-	return level >= int(UPGRADES[id].level) and (not UPGRADES[id].has("after") or count(UPGRADES[id].after) > 0)
+	# Mitgebrachtes lässt sich gleich weiter ausbauen.
+	return (level >= int(UPGRADES[id].level) or count(id) > 0) and (not UPGRADES[id].has("after") or count(UPGRADES[id].after) > 0)
 
 
 func is_maxed(id: StringName) -> bool:
@@ -361,7 +372,32 @@ func move() -> void:
 	level = 1
 	xp = 0
 	owned.clear()
+	for item in luggage(stars):
+		owned[item.id] = item.count
 	streak = 0
+
+
+## Was mit so vielen Sternen mitkommt, je Ausbau nur die höchste Stufe.
+static func luggage(with_stars: int) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for item in LUGGAGE:
+		if item.stars <= with_stars:
+			result = result.filter(func(other: Dictionary) -> bool: return other.id != item.id)
+			result.append(item)
+	return result
+
+
+static func luggage_text(with_stars: int) -> String:
+	return ", ".join(luggage(with_stars).map(func(item: Dictionary) -> String: return item.name))
+
+
+## Was als Nächstes dazukäme: "Ab 3 Sternen kommt der Einkäufer mit", oder leer.
+static func next_luggage(with_stars: int) -> String:
+	for item in LUGGAGE:
+		if item.stars > with_stars:
+			return "Ab %d %s %s %s mit" % [item.stars, "Stern" if item.stars == 1 else "Sternen",
+					"kommt" if item.count == 1 else "kommen", item.name]
+	return ""
 
 
 func add(id: StringName) -> void:

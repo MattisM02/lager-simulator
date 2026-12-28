@@ -76,8 +76,8 @@ func refresh(progress: Progress) -> void:
 		_state = now
 		_dress()
 	_title.text = "Umzug: neuer Standort %s" % Site.title(progress.site + 1)
-	_stars.text = "Du hast %d %s" % [progress.stars, "Stern" if progress.stars == 1 else "Sterne"]
-	_stars.visible = progress.stars > 0
+	var have := "Du hast %d %s" % [progress.stars, "Stern" if progress.stars == 1 else "Sterne"] if progress.stars else ""
+	_stars.text = " · ".join([have, Progress.next_luggage(progress.stars)].filter(func(part: String) -> bool: return part != ""))
 	var bonus := roundi(Progress.STAR_BONUS * 100.0)
 	_way.value = progress.star_part()
 	match now:

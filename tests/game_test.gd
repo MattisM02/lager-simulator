@@ -836,6 +836,13 @@ func test_building_a_second_site_keeps_the_stars() -> void:
 	check(progress.stars == 2 and progress.site == 1, "Sterne %d, Standort %d" % [progress.stars, progress.site])
 	check(progress.level == 1 and progress.count(&"schuhe") == 0 and progress.goal == 4, "Neuanfang falsch")
 	check(is_equal_approx(progress.income_factor(), 1.5), "Sterne erhöhen den Erlös nicht")
+	# Mit zwei Sternen kommen eine Arbeitskraft und das Tor mit, der Einkäufer erst mit dreien.
+	check(progress.owned == {&"personal": 1, &"tor": 1}, "Gepäck: %s" % progress.owned)
+	check(progress.is_unlocked(&"personal") and not progress.is_unlocked(&"schulung"), "Mitgebrachtes lässt sich nicht ausbauen")
+	check(Progress.next_luggage(2) == "Ab 3 Sternen kommt der Einkäufer mit", "Nächstes: %s" % Progress.next_luggage(2))
+	check(Progress.luggage(18).size() == 5 and Progress.luggage(18).any(func(item: Dictionary) -> bool: return item.id == &"personal" and item.count == 4),
+			"Mit 18 Sternen: %s" % Progress.luggage_text(18))
+	check(Progress.next_luggage(18) == "" and Progress.luggage(0).is_empty(), "Gepäck hört nicht auf oder beginnt zu früh")
 	# Mit zwei Sternen kostet der nächste mehr: 3² − 2² = 5-mal der erste.
 	progress.site_earned = 599000
 	check(progress.stars_ahead() == 0 and progress.star_left() == 1000 and progress.star_part() > 0.99, "dritter Stern: %d fehlen" % progress.star_left())
@@ -4044,6 +4051,8 @@ func test_hud_move_asks_before_it_happens() -> void:
 	await _frames(4)
 	var confirm := hud._shop.confirm()
 	check(confirm.is_visible_in_tree() and progress.site == 0, "Umzug ohne Rückfrage")
+	check("Kommt mit: ein Kommissionierer, das Express-Tor, der Einkäufer" in _texts(confirm) and "Ab 5 Sternen" in _texts(confirm),
+			"Rückfrage nennt das Gepäck nicht: %s" % _texts(confirm))
 	var text := _texts(confirm)
 	for word: String in ["Geld", "Ausbauten", "Lagerstufe", "Regale", "Sterne: 1, dazu 2 neue", "Ziele", Site.title(1), "Abbrechen"]:
 		check(word in text, "Rückfrage nennt „%s“ nicht: %s" % [word, text])

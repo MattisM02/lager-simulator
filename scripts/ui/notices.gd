@@ -92,8 +92,8 @@ func show_milestone(id: StringName, tier: int) -> void:
 
 func show_arrival(progress: Progress) -> void:
 	_queue({"glyph": &"stern", "number": "", "caption": "Willkommen am neuen Standort", "title": Site.title(progress.site),
-			"detail": "Deine %d Sterne zahlen sich ab jetzt bei jedem Auftrag aus." % progress.stars if progress.stars != 1
-			else "Dein Stern zahlt sich ab jetzt bei jedem Auftrag aus.",
+			"detail": "%d %s. Mitgebracht: %s." % [progress.stars, "Stern" if progress.stars == 1 else "Sterne", Progress.luggage_text(progress.stars)]
+			if progress.stars else "",
 			"reward": Site.star_gain(progress.stars) + " Erlös"})
 
 
