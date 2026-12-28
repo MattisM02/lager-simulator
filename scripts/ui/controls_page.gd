@@ -132,14 +132,14 @@ class Cap extends Control:
 		var tint := Ui.INK if strong else Ui.MUTED if fixed else Ui.FAINT
 		var letters := Ui.SMALL if text.length() > 2 else Ui.BODY + 1
 		var wide := Ui.ink(text).size.x * letters
-		const GAP := 4.0
+		const GAP := 5.5
 		# Gerechnet wird mit dem, was man vom Zeichen sieht. Reicht der Platz nicht, werden die Zeichen kleiner, nicht der Rand.
 		var seen := 0.0
 		for glyph in _signs:
 			seen += glyph.seen().size.x
 		var side := SIGN
 		if not _signs.is_empty():
-			side = minf(SIGN, (size.x - 10.0 - wide - GAP * _signs.size()) / seen)
+			side = minf(SIGN, (size.x - 8.0 - wide - GAP * _signs.size()) / seen)
 		var at := (size.x - wide - seen * side - GAP * _signs.size()) / 2
 		Ui.write_sign(self, text, Rect2(at, 0, wide, high), letters, tint)
 		at += wide + GAP
