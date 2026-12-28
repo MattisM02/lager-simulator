@@ -12,10 +12,15 @@ const NEAR := Vector3(16.5, 0, -2.5)
 const ELBOW := 1.05
 const SMALLEST := 2.3
 const LARGEST := 4.4
+## Breite der Schrift auf dem Papier der Tafel (Meter) und ihre Größe, solange alles passt.
+const CHART_WIDTH := 0.62
+const CHART_FONT := 96
 ## Wer an den Rand des Kreises tritt, beginnt die Besprechung.
 const REACH := 1.1
 ## Zwischen zweien, die aus der Kantine loslaufen (Sekunden).
 const STAGGER := 0.9
+## So lange schauen die anderen zu dem, der etwas sagt (Sekunden).
+const LISTEN := 1.3
 
 var is_open := false
 var centre := NEAR
@@ -25,6 +30,7 @@ var choice := &""
 var _game: Game
 var _found := false
 var _placed := 0
+var _listen := 0.0
 var _chart: Node3D
 var _chart_text: Label3D
 
@@ -64,6 +70,11 @@ func tick() -> void:
 		_show_day(&"")
 		_chart.show()
 	var members := _game.crew.members()
+	_listen = maxf(_listen - get_process_delta_time(), 0.0)
+	for i in mini(_placed, members.size()):
+		# Man schaut den Boss an, und kurz den, der gerade etwas sagt.
+		var speaker := _speaker_for(i, members.size())
+		members[i].heeds = members[speaker].position if speaker >= 0 and _listen > 0.0 else _game.player.global_position
 	while _placed < members.size():
 		_game.crew.gather(_placed, _place(_placed), centre, _placed * STAGGER)
 		_placed += 1
@@ -103,12 +114,22 @@ func dismiss() -> void:
 ## Ein paar sagen etwas, zum Schluss nicken alle, dann geht jeder an seine Arbeit.
 func _react(texts: Array, nod: bool) -> void:
 	var members := _game.crew.members()
+	_listen = LISTEN
 	for i in members.size():
-		# Nicht alle reden durcheinander: höchstens drei, über den Kreis verteilt.
-		if members.size() <= 3 or i % ceili(members.size() / 3.0) == 0:
+		if _speaks(i, members.size()):
 			members[i].say(tr(texts[i % texts.size()]), i * 0.12)
 		if nod:
 			get_tree().create_timer(0.08 * i + 0.1).timeout.connect(members[i].agree)
+
+
+## Nicht alle reden durcheinander: höchstens drei, über den Kreis verteilt.
+func _speaks(index: int, count: int) -> bool:
+	return index % ceili(count / 3.0) == 0
+
+
+## Wem man zuhört, oder −1: Wer selbst spricht, schaut den Boss an.
+func _speaker_for(index: int, count: int) -> int:
+	return -1 if _speaks(index, count) else index - index % ceili(count / 3.0)
 
 
 ## Platz im Kreis. Gegenüber der Tür bleibt die Tafel frei, zur Tür hin die Lücke für den Chef.
@@ -167,9 +188,16 @@ func _build_chart() -> void:
 	geo.instance(_chart, "Stand", true)
 	_chart_text = Geo.sign_text(_chart, "", Vector3(0, 1.42, 0.066), 0.17, Color(0.1, 0.2, 0.45))
 	_chart_text.rotation_degrees.x = -3
-	_chart_text.width = 380
+	_chart_text.width = CHART_WIDTH / _chart_text.pixel_size
 	_chart_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
 func _show_day(id: StringName) -> void:
 	_chart_text.text = tr("Tag %d") % _game.day.number + ("\n\n" + tr(Variety.DAYS[id].name) if id != &"" else "")
+	# Lange Wörter wie „Betriebsausflug“ werden kleiner geschrieben, statt über den Rand zu laufen.
+	var font := _chart_text.font if _chart_text.font else ThemeDB.fallback_font
+	var widest := 0.0
+	for word: String in _chart_text.text.split("\n"):
+		for part in word.split(" "):
+			widest = maxf(widest, font.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, CHART_FONT).x)
+	_chart_text.font_size = mini(CHART_FONT, floori(CHART_FONT * _chart_text.width / maxf(widest, 1.0)))

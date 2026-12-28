@@ -201,6 +201,8 @@ func _process(delta: float) -> void:
 				_open_meeting()
 		Phase.WORK:
 			minutes = minf(minutes + delta * (Balance.DAY_END - Balance.DAY_START) / Balance.DAY_LENGTH, Balance.DAY_LATEST)
+			if _nodding:
+				meeting.tick()
 			if is_over() and not _said_end:
 				_said_end = true
 				stepped.emit(&"feierabend")
