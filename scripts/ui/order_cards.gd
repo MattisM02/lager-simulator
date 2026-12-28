@@ -25,6 +25,8 @@ class Card extends PanelContainer:
 	var _timed := false
 	var _number: Label
 	var _lane: Label
+	## Kiste oder Karton: Obst oder Regalware.
+	var _kind: Glyph
 	var _payout: Label
 	var _cells: Array[HBoxContainer] = []
 	var _grid: GridContainer
@@ -45,13 +47,15 @@ class Card extends PanelContainer:
 		var top := Ui.row(lines)
 		_top = top
 		_number = Ui.label(top, Ui.BODY, Ui.ACCENT, Ui.BOLD)
+		_kind = Glyph.new(&"kiste", 15, Ui.MUTED)
+		top.add_child(_kind)
 		_lane = Ui.label(top, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 		var chip := Ui.box(Ui.RAISED, 5, 0, Ui.EDGE)
 		chip.content_margin_left = 7
 		chip.content_margin_right = 7
 		_lane.add_theme_stylebox_override("normal", chip)
 		_chip = chip
-		for i in Goods.CATALOG.size():
+		for i in Order.MOST_KINDS:
 			var mini := Ui.row(top, 1)
 			mini.add_child(_picture(18))
 			Ui.label(mini, Ui.SMALL, Ui.TEXT, Ui.BOLD)
@@ -65,7 +69,7 @@ class Card extends PanelContainer:
 		grid.add_theme_constant_override("v_separation", 3)
 		grid.mouse_filter = MOUSE_FILTER_IGNORE
 		lines.add_child(grid)
-		for i in Goods.CATALOG.size():
+		for i in Order.MOST_KINDS:
 			var cell := Ui.row(grid, 4)
 			cell.custom_minimum_size.x = (WIDTH - 28.0) / 2
 			cell.add_child(_picture(20))
@@ -118,23 +122,29 @@ class Card extends PanelContainer:
 			Ui.tint(_worker, Ui.ACCENT if rush else Ui.MUTED)
 		number = order.number
 		_number.text = "#%d" % order.number
+		_kind.id = &"karton" if order.is_stacked() else &"kiste"
+		_kind.queue_redraw()
+		# In der einzelnen Zeile ist kaum Platz: Dort steht nur der Karton, und statt Mengen reichen die Bilder.
+		_kind.visible = order.is_stacked() or not slim
 		_lane.text = "WA 3 EXPRESS" if order.is_express() and not slim else "WA %d" % (order.lane + 1)
 		Ui.tint(_lane, Ui.ACCENT if order.is_express() else Ui.TEXT)
 		_payout.text = "+" + Ui.euro(payout)
 		var goods := order.lines.keys()
 		_top.visible = not bare
 		_grid.visible = not slim and not bare
+		# Lange Namen der Regalware brauchen die ganze Breite.
+		_grid.columns = 1 if order.is_stacked() else 2
 		for i in _minis.size():
 			_minis[i].visible = slim and i < goods.size()
 			if _minis[i].visible:
-				(_minis[i].get_child(0) as TextureRect).texture = pictures[goods[i]]
+				(_minis[i].get_child(0) as TextureRect).texture = pictures.get(goods[i])
 				(_minis[i].get_child(0).get_child(0) as ColorRect).color = Goods.mark(goods[i])
-				(_minis[i].get_child(1) as Label).text = str(order.lines[goods[i]])
+				(_minis[i].get_child(1) as Label).text = str(order.lines[goods[i]]) if not order.is_stacked() else ""
 				Ui.tint(_minis[i].get_child(1) as Label, Ui.ACCENT if goods[i] == hot else Ui.TEXT)
 		for i in _cells.size():
 			_cells[i].visible = i < goods.size()
 			if i < goods.size():
-				(_cells[i].get_child(0) as TextureRect).texture = pictures[goods[i]]
+				(_cells[i].get_child(0) as TextureRect).texture = pictures.get(goods[i])
 				(_cells[i].get_child(0).get_child(0) as ColorRect).color = Goods.mark(goods[i])
 				var text := _cells[i].get_child(1) as Label
 				var wanted: int = order.lines[goods[i]]
@@ -167,13 +177,13 @@ class Card extends PanelContainer:
 
 	## Wie lange es für den nächsten Zuschlag noch reicht. Danach läuft die Uhr nur noch mit.
 	func _show_time(order: Order, progress: Progress) -> void:
-		var step := progress.haste(order.crates(), order.seconds)
+		var step := progress.haste(order.effort(), order.seconds)
 		Ui.tint(_worker, Ui.MUTED if step.is_empty() else Ui.ACCENT)
 		if step.is_empty():
 			_worker.text = "ZEIT · " + Order.clock(order.seconds)
 			_work.show_value(0.0, false)
 			return
-		var end := progress.time_for(order.crates(), step.within)
+		var end := progress.time_for(order.effort(), step.within)
 		_worker.text = "%s · %s · %s" % [step.short.to_upper(), Ui.times(step.factor), Order.clock(end - order.seconds)]
 		_work.show_value((end - order.seconds) / end, false)
 
@@ -239,7 +249,7 @@ func _show_rain() -> void:
 	_rain_drop.visible = not _hot.visible
 	Ui.tint(_rain_text, Ui.ACCENT if hot else RAIN)
 	if hot:
-		_hot.texture = _pictures[hot]
+		_hot.texture = _pictures.get(hot)
 		_rain_text.text = "%s · %s" % [Ui.times(Game.DEMAND_FACTOR), Order.clock(_game.demand_left)]
 	elif left > 0.0:
 		_rain_text.text = "+%d %% · %d s" % [roundi((Weather.PAY - 1.0) * 100.0), ceili(left)]

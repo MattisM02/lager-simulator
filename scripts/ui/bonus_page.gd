@@ -98,7 +98,7 @@ func refresh(progress: Progress) -> void:
 		# Der Balken zeigt, welchen Teil des Ganzen dieser Bonus trägt.
 		(_lines[id] as Line).show_bonus(times(parts[id]), hints[id], log(parts[id]) / log(total) if total > 1.001 else 0.0)
 	var good: StringName = Goods.CATALOG.keys()[0]
-	for each: StringName in Goods.CATALOG:
+	for each: StringName in progress.sold:
 		if progress.sold.get(each, 0) > progress.sold.get(good, 0):
 			good = each
 	_lines[&"goods"].show_bonus(times(progress.good_factor(good)), "%s Stufe %d. Jede verkaufte Kiste zählt" % [Goods.title(good), progress.good_level(good)],

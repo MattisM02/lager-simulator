@@ -4,7 +4,8 @@ extends PanelContainer
 ## sieht gedämpft aus, lässt sich aber anklicken - dann sagt das Spiel, was fehlt.
 
 ## Bleibt nach allen Aufträgen weniger als eine halbe Palette übrig, wird die Ware knapp.
-const SCARCE := Game.DELIVERY_CRATES / 2
+## So viele Waren stehen nebeneinander; die übrigen auf weiteren Seiten. Jede behält ihren Platz.
+const PER_PAGE := 4
 const TILE := Vector2(114, 90)
 const UNDO := "Strg+Z"
 const HINTS := [["WASD", "Verschieben"], ["Q  E", "Drehen"], ["R", "Objekt drehen"], [UNDO, "Rückgängig"],
@@ -148,6 +149,11 @@ const ASK_TIME := 3.0
 var _game: Game
 var _tools := {}
 var _goods := {}
+var _pictures: Pictures
+var _supply: HBoxContainer
+var _pager: Control
+var _page_text: Label
+var _page := 0
 var _hall: Tile
 ## Läuft nach dem ersten Druck auf die Halle: Erst der zweite baut.
 var _hall_ask: SceneTreeTimer
@@ -228,21 +234,104 @@ func _init(game: Game, pictures: Pictures) -> void:
 		if not Planner.STORES.has(item):
 			_tool(vehicles, item, pictures.of(planner.model(item), side), planner)
 
-	var supply := _group("Ware bestellen · %d Kisten" % Game.DELIVERY_CRATES)
-	for good: StringName in Goods.CATALOG:
-		_goods[good] = Tile.new(Goods.title(good), pictures.goods[good], game.order_goods.bind(good))
-		supply.add_child(_goods[good])
-		(_goods[good] as Tile).gui_input.connect(_take_back.bind(good))
+	_pictures = pictures
+	_supply = _group("Ware bestellen · je Palette")
+	# Das Blättern steht neben der Überschrift: Die Leiste wird davon weder breiter noch höher.
+	var pager := Control.new()
+	pager.mouse_filter = MOUSE_FILTER_IGNORE
+	pager.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_supply.get_parent().get_child(0).add_child(pager)
+	for step: int in [-1, 1]:
+		var arrow := Button.new()
+		arrow.text = "‹" if step < 0 else "›"
+		arrow.focus_mode = FOCUS_NONE
+		arrow.add_theme_font_size_override("font_size", Ui.BODY)
+		arrow.set_anchors_and_offsets_preset(PRESET_CENTER_RIGHT)
+		arrow.offset_left = -84.0 if step < 0 else -26.0
+		arrow.offset_right = arrow.offset_left + 26.0
+		arrow.offset_top = -12.0
+		arrow.offset_bottom = 12.0
+		for state: String in ["normal", "hover", "pressed"]:
+			arrow.add_theme_stylebox_override(state, Ui.box(Ui.RAISED if state == "normal" else Color(1, 1, 1, 0.16), 5, 0, Ui.EDGE))
+		arrow.pressed.connect(turn_page.bind(step))
+		pager.add_child(arrow)
+	_page_text = Ui.label(pager, Ui.SMALL - 1, Ui.MUTED)
+	_page_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_page_text.set_anchors_and_offsets_preset(PRESET_CENTER_RIGHT)
+	_page_text.offset_left = -58.0
+	_page_text.offset_right = -26.0
+	_page_text.offset_top = -12.0
+	_page_text.offset_bottom = 12.0
+	_page_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_pager = pager
+	_add_goods()
+	visibility_changed.connect(_open_needed)
 	var row := in_order()
 	for i in mini(row.size(), 10):
 		(row[i] as Tile).show_key(str((i + 1) % 10))
 	# Wer die Planung mit der Maus auf einer Ware verlässt, soll sie nicht weiter suchen.
 	visibility_changed.connect(point_at.bind(null))
 	for tile: Tile in tiles():
-		tile.mouse_entered.connect(point_at.bind(tile))
-		tile.mouse_exited.connect(func() -> void:
-			if _pointed == tile:
-				point_at(null))
+		if tile not in _goods.values():
+			_watch(tile)
+
+
+func _watch(tile: Tile) -> void:
+	tile.mouse_entered.connect(point_at.bind(tile))
+	tile.mouse_exited.connect(func() -> void:
+		if _pointed == tile:
+			point_at(null))
+
+
+## Kacheln für alles, was neu im Sortiment ist.
+func _add_goods() -> void:
+	var first := in_order().filter(func(tile: Tile) -> bool: return tile not in _goods.values()).size()
+	for good in Goods.listed():
+		if _goods.has(good) or not _pictures.goods.has(good):
+			continue
+		var tile := Tile.new(Goods.title(good), _pictures.goods[good], _game.order_goods.bind(good))
+		tile.gui_input.connect(_take_back.bind(good))
+		_goods[good] = tile
+		_supply.add_child(tile)
+		var key := first + (_goods.size() - 1) % PER_PAGE
+		if key < 10:
+			tile.show_key(str((key + 1) % 10))
+		_watch(tile)
+	_show_page()
+
+
+func pages() -> int:
+	return ceili(float(_goods.size()) / PER_PAGE)
+
+
+func turn_page(step: int) -> void:
+	_page = posmod(_page + step, pages())
+	_show_page()
+
+
+func _show_page() -> void:
+	var tiles_there := _goods.values()
+	for i in tiles_there.size():
+		tiles_there[i].visible = i / PER_PAGE == _page
+	_page_text.text = "%d/%d" % [_page + 1, pages()]
+	_pager.visible = pages() > 1
+
+
+## Beim Öffnen steht die Seite da, auf der einem Auftrag etwas fehlt.
+func _open_needed() -> void:
+	if not is_visible_in_tree():
+		return
+	var there := _game.stock()
+	for order in _game.orders:
+		for good: StringName in order.lines:
+			if there.get(good, 0) + _game.crates_coming(good) < order.lines[good] and _goods.has(good):
+				show_good(good)
+				return
+
+
+func show_good(good: StringName) -> void:
+	_page = _goods.keys().find(good) / PER_PAGE
+	_show_page()
 
 
 func _hint_row(rows: Node, list: Array) -> HBoxContainer:
@@ -276,7 +365,7 @@ func tiles() -> Array:
 func in_order() -> Array:
 	var result := []
 	for group in _row.get_children():
-		result.append_array(group.get_child(1).get_children())
+		result.append_array(group.get_child(1).get_children().filter(func(tile: Node) -> bool: return tile is Tile and (tile not in _goods.values() or tile.visible)))
 	return result
 
 
@@ -331,6 +420,8 @@ func _show_ask() -> void:
 
 func refresh() -> void:
 	var stock := _game.stock()
+	if _goods.size() < Goods.listed().size():
+		_add_goods()
 	_report.refresh(stock, full)
 	_show_first_tools()
 	for good: StringName in _goods:
@@ -375,7 +466,7 @@ func _benefit() -> Array[String]:
 	for good: StringName in _goods:
 		if _goods[good] == _pointed:
 			var cost := float(_game.delivery_price(good))
-			var worth: float = Goods.CATALOG[good].sell * Game.DELIVERY_CRATES * _game.progress.income_factor() * _game.progress.good_factor(good)
+			var worth: float = Goods.sell(good) * Goods.per_pallet(good) * _game.progress.income_factor() * _game.progress.good_factor(good)
 			if good == _game.demand:
 				worth *= Game.DEMAND_FACTOR
 			var gain := "+%s je Palette" % Ui.euro(roundi(worth - cost))
@@ -450,7 +541,7 @@ func _show_supply(tile: Tile, good: StringName, there: int) -> void:
 	elif _game.crates_coming(good) > 0:
 		tile.show_badge("%d + %d" % [there, _game.crates_coming(good)], Ui.ACCENT)
 	else:
-		tile.show_badge(str(there), Ui.BAD if there == 0 else Ui.ACCENT if left < SCARCE else Ui.MUTED)
+		tile.show_badge(str(there), Ui.BAD if there == 0 else Ui.ACCENT if left < Goods.per_pallet(good) / 2 else Ui.MUTED)
 
 
 func _group(title: String) -> HBoxContainer:
