@@ -20,7 +20,7 @@ const REACH := 2.6
 ## Was man nicht ansieht, ist bis hier gemeint; genau voraus reicht es 0,7 m weiter.
 const NEAR := 1.9
 const MAX_CARRIED := Balance.MAX_CARRIED
-const FORK_BUTTONS := [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT]
+const FORK_LEVELS: Array[StringName] = [&"fork_level_1", &"fork_level_2", &"fork_level_3"]
 
 ## Aus für Werkzeuge, die die Szene zeigen, ohne die Maus zu übernehmen.
 @export var capture_mouse := true
@@ -124,15 +124,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif rig.is_plan() or in_menu:
 		return
-	elif event.is_action_pressed("interact"):
-		interact()
-	elif vehicle and event is InputEventKey and event.is_pressed() and event.physical_keycode in [KEY_1, KEY_2, KEY_3]:
-		vehicle.set_fork_level(event.physical_keycode - KEY_1)
-	elif vehicle and event is InputEventJoypadButton and event.is_pressed() and event.button_index in FORK_BUTTONS:
-		vehicle.set_fork_level(FORK_BUTTONS.find(event.button_index))
 	elif event.is_action_pressed("capture_mouse") and capture_mouse and not captured:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("interact"):
+		interact()
+	elif vehicle:
+		for level in FORK_LEVELS.size():
+			if event.is_action_pressed(FORK_LEVELS[level]):
+				vehicle.set_fork_level(level)
 
 
 func _process(delta: float) -> void:

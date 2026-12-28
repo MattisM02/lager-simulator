@@ -20,7 +20,7 @@ var _pause: PauseMenu
 var _plan: PlanBar
 var _effects: Control
 var _prompt: PanelContainer
-var _prompt_key: Label
+var _prompt_key: KeyCap
 var _prompt_text: Label
 ## Bei der Gabel sagt ein Pfeil statt eines Satzes, wohin.
 var _prompt_arrow: Glyph
@@ -29,13 +29,8 @@ var _pays := RegEx.create_from_string("\\+[\\d.]+ €")
 var _prompt_shown := ""
 var _gauge: Gauge
 var _fork_view := ForkView.new()
-var _help: PanelContainer
-var _help_rows: GridContainer
-var _help_shown := []
-## F1: alle Tasten statt nur der wichtigsten.
+## F1: Hinweise in Worten statt nur in Zeichen. Welche Taste was tut, steht in den Einstellungen unter Steuerung.
 var _help_full := false
-## So lange ist man unterwegs, bis die Tastenhilfe zu einer Zeile zusammenklappt.
-const LEARN_TIME := 75.0
 ## Langsamer als so viele Meter je Sekunde steht ein Fahrzeug.
 const STANDING := 0.5
 var _ring: GripRing
@@ -92,16 +87,7 @@ func _ready() -> void:
 	_root.add_child(_fork_view)
 	_game.storing_paid.connect(_fork_view.show_pay)
 	var wide := ForkView.SIZE + Vector2i(8, 8)
-	Ui.place(_fork_view, Control.PRESET_BOTTOM_RIGHT, Rect2(-Ui.MARGIN - wide.x, -172 - wide.y, wide.x, wide.y))
-	_help = Ui.panel(_root)
-	Ui.place(_help, Control.PRESET_BOTTOM_LEFT, Rect2(Ui.MARGIN, -56, 40, 40))
-	_help.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_help.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_help_rows = GridContainer.new()
-	_help_rows.columns = 2
-	_help_rows.add_theme_constant_override("h_separation", 10)
-	_help_rows.add_theme_constant_override("v_separation", 5)
-	_help.add_child(_help_rows)
+	Ui.place(_fork_view, Control.PRESET_BOTTOM_RIGHT, Rect2(-Ui.MARGIN - wide.x, -182 - wide.y, wide.x, wide.y))
 	_crosshair = Panel.new()
 	_crosshair.add_theme_stylebox_override("panel", Ui.box(Color(1, 1, 1, 0.85), 3, 0, Color(0, 0, 0, 0.45)))
 	_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -194,7 +180,6 @@ func _input(event: InputEvent) -> void:
 		show_message("Ton aus" if muted else "Ton an")
 	elif event.is_action_pressed("toggle_help") and not _shop.is_open:
 		_help_full = not _help_full
-		_show_help(_help_lines(_game.player.vehicle))
 		_status.wake()
 	elif event.is_action_pressed("toggle_guide"):
 		_game.guide_on = not _game.guide_on
@@ -208,7 +193,7 @@ func _input(event: InputEvent) -> void:
 		elif event.is_action_pressed("toggle_shop"):
 			_welcome.proceed(true)
 			get_viewport().set_input_as_handled()
-	elif event.is_action_pressed("fork_down") and _plan.visible and not _shop.is_open:
+	elif event.is_action_pressed("take_advice") and _plan.visible and _game.player.rig.is_plan() and not _shop.is_open:
 		_plan.report_row().help()
 		get_viewport().set_input_as_handled()
 	elif _plan.visible and _game.player.rig.is_plan() and not _shop.is_open and _plan.take_key(event):
@@ -276,13 +261,12 @@ func _process(delta: float) -> void:
 	_fork_view.tick(delta, null if menu else shown, player.rig.zoom < lerpf(CameraRig.THIRD_NEAR, CameraRig.THIRD, 0.6))
 	# Der Flug zur Ankunft gehört dem neuen Standort.
 	var arriving := player.rig.is_arriving()
-	_help.visible = not planning and not arriving and not menu
 	# Unter dem Laden steht dasselbe noch einmal: Halb verdeckt wäre es nur Unruhe.
 	_status.visible = not _shop.is_open
 	_orders.visible = not _shop.is_open
 	if not menu:
-		_learn(delta)
-	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _help, _gauge, _fork_view])
+		_tell_of_sprint(delta)
+	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _gauge, _fork_view])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")
 		_plan.full = _help_full
@@ -312,9 +296,10 @@ func _refresh() -> void:
 	_orders.below = _plan.size.y + _plan.strip.size.y + Ui.GAP + 2 * Ui.MARGIN if _plan.visible else 180.0 + _fork_view.size.y + Ui.GAP if _fork_view.visible else OrderCards.BELOW
 	_orders.refresh()
 	_game.marks.full = _help_full
-	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _plan.get_global_rect(), _plan.strip.get_global_rect()]
+	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _plan.get_global_rect()]
+	if _plan.strip.visible:
+		_game.marks.panels.append(_plan.strip.get_global_rect())
 	_game.marks.messages = _notices.areas()
-	_show_help(_help_lines(_game.player.vehicle))
 	if _shop.visible:
 		_shop.refresh()
 	if _plan.visible:
@@ -435,9 +420,9 @@ func _show_prompt(text: String, aim := {}) -> void:
 	# Ohne Taste davor ist es nur eine Auskunft.
 	_prompt_key.visible = parts.size() == 2 and parts[0].length() == 1
 	if _prompt_key.visible:
-		Ui.set_key(_prompt_key, parts[0])
+		_prompt_key.key = parts[0]
 		# Bernstein heißt: jetzt. Grau heißt: geht, bringt hier aber nichts.
-		Ui.dress_key(_prompt_key, text != Player.IDLE_DROP and not _game.player.unwanted)
+		_prompt_key.strong = text != Player.IDLE_DROP and not _game.player.unwanted
 		_prompt_text.text = parts[1].strip_edges()
 	else:
 		_prompt_text.text = text
@@ -446,28 +431,7 @@ func _show_prompt(text: String, aim := {}) -> void:
 	Ui.tint(_prompt_text, Ui.MONEY if _pays.search(text) else Ui.TEXT)
 
 
-## [Tasten, was sie tun]
-func _help_mode() -> String:
-	return _game.player.vehicle.title if _game.player.vehicle else "Fuß"
-
-
-func _knows_keys() -> bool:
-	return _game.progress.learned.get(_help_mode(), 0.0) >= LEARN_TIME
-
-
-## Zählt nur, wenn man wirklich unterwegs ist.
-func _learn(delta: float) -> void:
-	var player := _game.player
-	_tell_of_sprint(delta)
-	if player.rig.is_plan():
-		return
-	var pace := absf(player.vehicle.speed) if player.vehicle else player.velocity.length()
-	if pace > 0.5 and not _knows_keys():
-		var learned := _game.progress.learned
-		learned[_help_mode()] = learned.get(_help_mode(), 0.0) + delta
-
-
-## Wer schon länger spielt, hat die Tastenliste eingeklappt und erfährt es einmal so.
+## Vom Rennen steht nirgends etwas: Wer es nach ein paar Wegen nicht gefunden hat, erfährt es einmal.
 func _tell_of_sprint(delta: float) -> void:
 	var learned := _game.progress.learned
 	var player := _game.player
@@ -478,54 +442,4 @@ func _tell_of_sprint(delta: float) -> void:
 	elif player.vehicle == null and player.has_control() and player.velocity.length() > 3.0:
 		learned["rennen"] = learned.get("rennen", 0.0) + delta
 		if learned["rennen"] >= 4.0:
-			show_message("%s halten: rennen" % ("RB" if Pad.active else "Umschalt"))
-
-
-## Zuerst nur, was man gerade braucht; wer die Tasten kann, sieht eine Zeile. F1 zeigt alle.
-func _help_lines(vehicle: Vehicle) -> Array:
-	var lines := []
-	if not _help_full and _knows_keys():
-		return [["F1", "Tasten"]]
-	if vehicle == null:
-		# E steht an jedem Ding, mit dem man etwas tun kann.
-		lines = [["WASD", "Gehen"]]
-		if _help_full:
-			lines.append_array([["Umschalt", "Rennen"], ["E", "Benutzen"]])
-	else:
-		lines = [["WASD", "Fahren"]]
-		if _help_full:
-			lines.append(["Leertaste", "Bremse"])
-			if vehicle.has_motor:
-				lines.append(["LB  RB", "Zusammen: Hupe"] if Pad.active else ["G", "Hupe"])
-		if Pad.active and _help_full:
-			lines.append(["LT  RT", "Zurück / Gas"])
-		# Am BT nennt der Hinweis unten R und F, sobald sie etwas tun. Der Stapler braucht sie ständig.
-		if vehicle.fork_max > 1.0 or vehicle.has_fork and _help_full:
-			lines.append(["R  F", "Gabel heben / senken"])
-		if vehicle.fork_max > 1.0 and _help_full:
-			lines.append(["1  2  3", "Gabel auf Regalebene"])
-		lines.append(["E", "Absteigen"])
-	if not _help_full:
-		lines.append(["F1", "Alle Tasten"])
-		return lines
-	lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["U", "Ausbauten"], ["B", "Besten Ausbau kaufen, halten"], ["H", "Wegweiser"]])
-	if not Pad.active:
-		lines.append_array([["Mausrad", "Zoom"], ["F3  M", "Grafik / Ton"], ["F11  F12", "Vollbild / Foto"]])
-	lines.append_array([["Esc", "Pause"], ["F1", "Einklappen"]])
-	return lines
-
-
-func _show_help(lines: Array) -> void:
-	if lines == _help_shown:
-		return
-	_help_shown = lines
-	for child in _help_rows.get_children():
-		_help_rows.remove_child(child)
-		child.queue_free()
-	for entry: Array in lines:
-		var holder := Ui.row(_help_rows, 4)
-		holder.alignment = BoxContainer.ALIGNMENT_END
-		for key: String in (entry[0] as String).split("  "):
-			Ui.key(holder, key, Ui.SMALL - 1)
-		Ui.label(_help_rows, Ui.SMALL, Ui.MUTED).text = entry[1]
-	_help.reset_size()
+			show_message("%s halten: rennen" % Pad.cap("Umschalt"))

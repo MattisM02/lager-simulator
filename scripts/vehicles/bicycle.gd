@@ -9,7 +9,7 @@ var front: Node3D
 ## Tacho am Lenker, sobald der Motor ausgebaut ist; siehe Tuning.
 var display: Label3D
 ## Halterung am Lenker: Pfeil und Entfernung zum nächsten Schritt.
-var _phone := VehicleScreen.create(Vector2(0.15, 0.085), 0.056)
+var _phone := VehicleScreen.create(Vector2(0.15, 0.085), 0.06)
 var _arrow: MeshInstance3D
 var _goal := Vector3.ZERO
 var _whirr: AudioStreamPlayer3D
@@ -142,7 +142,7 @@ func _build() -> void:
 	for side: float in [-1.0, 1.0]:
 		arrow.box(lit, Vector3(0.007, 0.024, 0.0006), Vector3(side * 0.0062, 0.0105, 0), Vector3(0, 0, side * 45))
 	_arrow = arrow.instance(_phone, "Arrow")
-	_arrow.position = Vector3(-0.046, -0.011, 0.001)
+	_arrow.position = Vector3(-0.042, 0.0, 0.001)
 	_arrow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	show_way({})
 	_mudguard(steering, black, Vector3(0, WHEEL_RADIUS, 0), -30, 110)

@@ -118,6 +118,4 @@ func _draw() -> void:
 
 
 func _write(text: String, into: Rect2, side: HorizontalAlignment, color: Color, weight: int) -> void:
-	var font := Ui.font(weight)
-	var base := into.get_center().y + (font.get_ascent(Ui.BODY) - font.get_descent(Ui.BODY)) / 2
-	draw_string(font, Vector2(into.position.x, base), text, side, into.size.x, Ui.BODY, color)
+	Ui.write(self, text, into, side, Ui.BODY, color, Ui.font(weight))

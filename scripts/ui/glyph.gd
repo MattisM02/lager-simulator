@@ -1,7 +1,19 @@
 class_name Glyph
 extends Control
 ## Kleine gezeichnete Zeichen: je Ausbau eines, dazu Münze, Stufe, Stern, Ziel, Serie und Schloss.
-## Punkte stehen als x, y im Einheitsquadrat.
+## Punkte stehen als x, y im Einheitsquadrat. Wo das Motiv darin liegt, ist gleich: Vor dem Zeichnen rückt es von selbst in die
+## optische Mitte. Die liegt auf halbem Weg zwischen der Mitte des Umrisses und dem Schwerpunkt der Fläche: Nach dem Umriss allein
+## säße ein Hubwagen zu weit rechts, nach dem Schwerpunkt allein ragte seine Gabel heraus.
+
+## Zeichen einer Reihe, die sich nur in einem Teil unterscheiden, bleiben liegen, sonst springt das Gleiche an ihnen.
+const STILL: Array[StringName] = [&"ebene1", &"ebene2", &"ebene3"]
+const LINE := 0.075
+## So weit darf ein Zeichen für seine Mitte über das Quadrat hinaus.
+const SPILL := 0.05
+
+## Zeichen -> Weg in die optische Mitte, im Einheitsquadrat.
+static var _shifts: Dictionary[StringName, Vector2] = {}
+static var _outlines: Dictionary[StringName, Rect2] = {}
 
 var id: StringName:
 	set(value):
@@ -26,6 +38,11 @@ var turn := 0.0:
 var _side := 1.0
 var _origin := Vector2.ZERO
 var _width := 2.0
+var _shift := Vector2.ZERO
+## Beim Messen wird nichts gezeichnet, sondern Fläche und Umriss gesammelt.
+var _measuring := false
+var _mass := Vector3.ZERO
+var _outline := Rect2()
 
 
 func _init(what: StringName, side := 24.0, tint := Ui.ACCENT) -> void:
@@ -39,7 +56,52 @@ func _init(what: StringName, side := 24.0, tint := Ui.ACCENT) -> void:
 func _draw() -> void:
 	_side = minf(size.x, size.y)
 	_origin = (size - Vector2(_side, _side)) / 2
-	_width = maxf(_side * 0.075, 1.5)
+	_width = maxf(_side * LINE, 1.5)
+	_find_middle()
+	_shape()
+
+
+## Was vom Quadrat mit dem Motiv gefüllt ist, 0 bis 1.
+func seen() -> Rect2:
+	_find_middle()
+	return Rect2(_outlines[id].position + _shift, _outlines[id].size)
+
+
+func _find_middle() -> void:
+	if not _shifts.has(id):
+		var way := _to_middle()
+		_shifts[id] = Vector2.ZERO if id in STILL else way
+		_outlines[id] = _outline
+	_shift = _shifts[id]
+
+
+func _to_middle() -> Vector2:
+	_outline = Rect2()
+	_shift = Vector2.ZERO
+	_mass = Vector3.ZERO
+	_measuring = true
+	_shape()
+	_measuring = false
+	if _mass.z == 0.0:
+		return Vector2.ZERO
+	var middle := (Vector2(_mass.x, _mass.y) / _mass.z + _outline.get_center()) / 2
+	var least := -_outline.position - Vector2(SPILL, SPILL)
+	var most := Vector2.ONE - _outline.end + Vector2(SPILL, SPILL)
+	return (Vector2(0.5, 0.5) - middle).clamp(least.min(most), least.max(most))
+
+
+## Merkt sich ein Stück Fläche: seine Mitte, seine Größe und was es umschließt.
+func _weigh(middle: Vector2, area: float, around: Rect2) -> void:
+	_outline = around if _mass.z == 0.0 else _outline.merge(around)
+	_mass += Vector3(middle.x, middle.y, 1.0) * area
+
+
+func _weigh_line(line: PackedVector2Array) -> void:
+	for i in line.size() - 1:
+		_weigh((line[i] + line[i + 1]) / 2, line[i].distance_to(line[i + 1]) * LINE, Rect2(line[i], Vector2.ZERO).expand(line[i + 1]).grow(LINE / 2))
+
+
+func _shape() -> void:
 	match id:
 		&"muenze":
 			_dot(0.5, 0.5, 0.48, color.darkened(0.35))
@@ -137,6 +199,68 @@ func _draw() -> void:
 			_stroke([0.42, 0.54, 0.48, 0.18, 0.78, 0.18, 0.84, 0.5])
 			_dot(0.5, 0.86, 0.1, color)
 			_dot(0.82, 0.86, 0.1, color)
+		&"hoch":
+			_arrow(0.0)
+		&"rechts":
+			_arrow(PI / 2)
+		&"runter":
+			_arrow(PI)
+		&"links":
+			_arrow(-PI / 2)
+		&"senken":
+			_stroke([0.2, 0.16, 0.5, 0.46, 0.8, 0.16])
+			_stroke([0.2, 0.54, 0.5, 0.84, 0.8, 0.54])
+		&"ebene1", &"ebene2", &"ebene3":
+			# Regal mit drei Böden, der gemeinte ist dick.
+			_stroke([0.16, 0.08, 0.16, 0.92])
+			_stroke([0.84, 0.08, 0.84, 0.92])
+			for i in 3:
+				var floor_at := 0.82 - i * 0.29
+				if id == [&"ebene1", &"ebene2", &"ebene3"][i]:
+					_fill([0.16, floor_at - 0.1, 0.84, floor_at - 0.1, 0.84, floor_at + 0.1, 0.16, floor_at + 0.1])
+				else:
+					_stroke([0.16, floor_at, 0.84, floor_at])
+		&"drehen", &"rechtsrum", &"linksrum":
+			var way := -1.0 if id == &"linksrum" else 1.0
+			var from := -PI * 0.25 if way > 0.0 else -PI * 0.75
+			_ring(0.5, 0.5, 0.34, from, from + way * TAU * 0.76)
+			var tip := Vector2(0.5, 0.5) + Vector2.from_angle(from) * 0.34
+			var ahead := Vector2.from_angle(from - way * PI / 2) * 0.24
+			var across := Vector2.from_angle(from) * 0.2
+			var head := []
+			for corner: Vector2 in [tip + ahead, tip - across - ahead * 0.2, tip + across - ahead * 0.2]:
+				head.append_array([corner.x, corner.y])
+			_fill(head)
+			if id == &"drehen":
+				_fill([0.38, 0.38, 0.62, 0.38, 0.62, 0.62, 0.38, 0.62])
+		&"bremse":
+			_ring(0.5, 0.5, 0.3)
+			_fill([0.45, 0.33, 0.55, 0.33, 0.55, 0.55, 0.45, 0.55])
+			_dot(0.5, 0.64, 0.055, color)
+			_ring(0.5, 0.5, 0.45, -PI * 0.22, PI * 0.22)
+			_ring(0.5, 0.5, 0.45, PI * 0.78, PI * 1.22)
+		&"hupe":
+			_fill([0.1, 0.4, 0.3, 0.4, 0.6, 0.18, 0.6, 0.82, 0.3, 0.6, 0.1, 0.6])
+			_stroke([0.72, 0.5, 0.92, 0.5])
+			_stroke([0.7, 0.32, 0.88, 0.2])
+			_stroke([0.7, 0.68, 0.88, 0.8])
+		&"ton":
+			_fill([0.1, 0.38, 0.27, 0.38, 0.5, 0.18, 0.5, 0.82, 0.27, 0.62, 0.1, 0.62])
+			_ring(0.5, 0.5, 0.18, -PI / 3, PI / 3)
+			_ring(0.5, 0.5, 0.36, -PI / 3, PI / 3)
+		&"hand":
+			_fill([0.24, 0.5, 0.76, 0.5, 0.76, 0.72, 0.64, 0.92, 0.36, 0.92, 0.24, 0.72])
+			for i in 4:
+				var high: float = [0.2, 0.1, 0.12, 0.22][i]
+				_stroke([0.28 + i * 0.147, high, 0.28 + i * 0.147, 0.55])
+			_stroke([0.1, 0.46, 0.28, 0.68])
+		&"auge":
+			_stroke([0.06, 0.5, 0.2, 0.34, 0.38, 0.25, 0.62, 0.25, 0.8, 0.34, 0.94, 0.5, 0.8, 0.66, 0.62, 0.75, 0.38, 0.75, 0.2, 0.66], true)
+			_dot(0.5, 0.5, 0.14, color)
+		&"worte":
+			_stroke([0.14, 0.26, 0.86, 0.26])
+			_stroke([0.14, 0.5, 0.86, 0.5])
+			_stroke([0.14, 0.74, 0.6, 0.74])
 		&"pfeil":
 			_stroke([0.5, 0.92, 0.5, 0.14])
 			_stroke([0.2, 0.44, 0.5, 0.12, 0.8, 0.44])
@@ -171,10 +295,22 @@ func _draw() -> void:
 			_dot(0.72, 0.8, 0.065, color)
 
 
+func _arrow(way: float) -> void:
+	for line: Array in [[Vector2(0, 0.37), Vector2(0, -0.35)], [Vector2(-0.3, -0.07), Vector2(0, -0.37), Vector2(0.3, -0.07)]]:
+		var flat := []
+		for at: Vector2 in line:
+			var there := at.rotated(way) + Vector2(0.5, 0.5)
+			flat.append_array([there.x, there.y])
+		_stroke(flat)
+
+
 func _points(flat: Array) -> PackedVector2Array:
 	var result := PackedVector2Array()
 	for i in range(0, flat.size(), 2):
-		var at := Vector2(flat[i], flat[i + 1])
+		var at := Vector2(flat[i], flat[i + 1]) + _shift
+		if _measuring:
+			result.append(at)
+			continue
 		if turn != 0.0:
 			at = (at - Vector2(0.5, 0.5)).rotated(turn) + Vector2(0.5, 0.5)
 		result.append(_origin + at * _side)
@@ -185,23 +321,45 @@ func _stroke(flat: Array, closed := false) -> void:
 	var line := _points(flat)
 	if closed:
 		line.append(line[0])
+	if _measuring:
+		_weigh_line(line)
+		return
 	draw_polyline(line, color, _width, true)
 
 
 func _fill(flat: Array) -> void:
-	draw_colored_polygon(_points(flat), color)
+	var corners := _points(flat)
+	if not _measuring:
+		draw_colored_polygon(corners, color)
+		# Ein feiner Rand glättet die Kanten, das tut die Fläche allein nicht.
+		corners.append(corners[0])
+		draw_polyline(corners, color, 0.8, true)
+		return
+	var triangles := Geometry2D.triangulate_polygon(corners)
+	for i in range(0, triangles.size(), 3):
+		var a := corners[triangles[i]]
+		var b := corners[triangles[i + 1]]
+		var c := corners[triangles[i + 2]]
+		_weigh((a + b + c) / 3, absf((b - a).cross(c - a)) / 2, Rect2(a, Vector2.ZERO).expand(b).expand(c))
 
 
 func _ring(x: float, y: float, radius: float, from := 0.0, to := TAU) -> void:
-	draw_arc(_origin + Vector2(x, y) * _side, radius * _side, from, to, 28, color, _width, true)
+	if _measuring:
+		var line := PackedVector2Array()
+		for i in 29:
+			line.append(Vector2(x, y) + Vector2.from_angle(lerpf(from, to, i / 28.0)) * radius)
+		_weigh_line(line)
+		return
+	draw_arc(_origin + (Vector2(x, y) + _shift) * _side, radius * _side, from, to, 28, color, _width, true)
 
 
 func _dot(x: float, y: float, radius: float, tint: Color) -> void:
-	draw_circle(_origin + Vector2(x, y) * _side, radius * _side, tint, true, -1.0, true)
+	if _measuring:
+		_weigh(Vector2(x, y), PI * radius * radius, Rect2(x - radius, y - radius, radius * 2, radius * 2))
+		return
+	draw_circle(_origin + (Vector2(x, y) + _shift) * _side, radius * _side, tint, true, -1.0, true)
 
 
 func _write(what: String, height: float, tint: Color) -> void:
-	var font := Ui.font(Ui.BOLD)
-	var size_px := roundi(_side * height)
-	var middle := _origin + Vector2(0, _side / 2 + (font.get_ascent(size_px) - font.get_descent(size_px)) / 2)
-	draw_string(font, middle, what, HORIZONTAL_ALIGNMENT_CENTER, _side, size_px, tint)
+	if not _measuring:
+		Ui.write_sign(self, what, Rect2(_origin, Vector2(_side, _side)), roundi(_side * height), tint)
