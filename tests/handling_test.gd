@@ -169,7 +169,7 @@ func test_handling_drops_in_front_of_a_wall_stay_inside() -> void:
 	await _seconds(1.2)
 	check(_lying()[0].global_position.x > Hall.WEST, "Kiste steckt in der Wand: %s" % _lying()[0].global_position)
 	await _tap(KEY_E)
-	check(_player.carried.size() == 1, "vor der Wand nicht mehr aufzuheben")
+	check(_player.carried.size() == 1, "vor der Wand nicht mehr aufzuheben: %s, Spieler %s, Ziel %s" % [_lying().map(func(it: Node3D) -> Vector3: return it.global_position), _player.global_position, _player.find_target()])
 
 
 func test_handling_early_press_still_counts() -> void:

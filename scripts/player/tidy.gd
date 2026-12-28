@@ -185,7 +185,9 @@ func _bring_out(thing: Node3D) -> void:
 	var known: Array = _fine.get(thing.get_instance_id(), [Vector3.INF, 0.0])
 	if at.distance_to(known[0]) < 0.1 and _clock < known[1]:
 		return
-	if can_be_reached(at):
+	# Was einem vor den Füßen liegt, rutscht nicht weg.
+	var near := _player.global_position.distance_to(Vector3(at.x, _player.global_position.y, at.z)) < 0.9
+	if near or can_be_reached(at):
 		_fine[thing.get_instance_id()] = [at, _clock + Assist.STUCK_AGAIN]
 		return
 	var lift := at - thing.global_position

@@ -454,7 +454,7 @@ func put_down() -> void:
 	var at := _carry_nodes[-1].global_transform.orthonormalized()
 	if not _has_room(at):
 		# Vor der Wand oder einem Regal: genau dort, wo man selbst steht.
-		at.origin = Vector3(global_position.x, at.origin.y, global_position.z)
+		at.origin = Vector3(global_position.x, maxf(at.origin.y, global_position.y + 0.1), global_position.z)
 	var facing := Basis(Vector3.UP, rig.yaw) * Vector3.FORWARD
 	LooseCrate.drop(get_parent(), carried.pop_back(), at, Vector3(velocity.x, 0, velocity.z) * 0.5 + facing * 0.5)
 	Noises.play(get_parent(), &"crate", at.origin, -6.0, 0.8)
