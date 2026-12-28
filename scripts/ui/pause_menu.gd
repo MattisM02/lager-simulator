@@ -71,6 +71,11 @@ func _init(game: Game, plain := false) -> void:
 	_add(lines, &"sichtfeld", SettingRow.slider("Sichtfeld", 60, 100, 1, "°"))
 	_add(lines, &"grafik", SettingRow.choice("Grafik", ["Auto", "Hoch", "Mittel", "Niedrig"], Settings.AUTO))
 	_add(lines, &"vollbild", SettingRow.choice("Anzeige", ["Fenster", "Vollbild"]))
+	_section(lines, "Hilfen")
+	_add(lines, &"zielhilfe", SettingRow.choice("Greifen", ["Genau zielen", "Großzügig"]))
+	_add(lines, &"einfahren", SettingRow.choice("In Paletten einfahren", ["Allein", "Lenkhilfe"]))
+	_add(lines, &"tasten", SettingRow.choice("Rennen, mehr Kisten", ["Halten", "Antippen"]))
+	_add(lines, &"bewegung", SettingRow.choice("Bild beim Bewegen", ["Ruhig", "Lebendig"]))
 
 	var space := Control.new()
 	space.custom_minimum_size.y = 14

@@ -418,7 +418,7 @@ func _show_prompt(text: String, aim := {}) -> void:
 	_prompt_shown = text
 	var parts := text.split("  ", not aim.is_empty(), 1)
 	# Ohne Taste davor ist es nur eine Auskunft.
-	_prompt_key.visible = parts.size() == 2 and parts[0].length() == 1
+	_prompt_key.visible = parts.size() == 2 and (parts[0].length() == 1 or Keymap.ACTIONS.has(StringName(parts[0])))
 	if _prompt_key.visible:
 		_prompt_key.key = parts[0]
 		# Bernstein heißt: jetzt. Grau heißt: geht, bringt hier aber nichts.

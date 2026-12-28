@@ -5,6 +5,8 @@ const WORLD := 1
 const PLAYER := 2
 const VEHICLE := 4
 const GOODS := 8
+## Lose Kisten: Sie stoßen überall an, halten aber weder Leute noch Fahrzeuge auf.
+const LOOSE := 16
 const SOLID := WORLD | VEHICLE | GOODS
 
 ## Sichtebenen: Die Abendsonne lässt INDOOR aus, das Grundlicht wirft von SUN_SHIELD

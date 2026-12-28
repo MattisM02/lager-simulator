@@ -25,6 +25,7 @@ const ACTIONS := {
 	&"jump": [&"gehen", "Springen / Bremse", &"bremse", FOOT | RIDE],
 	&"horn": [&"gehen", "Hupe", &"hupe", RIDE],
 	&"interact": [&"packen", "Greifen, einsteigen", &"hand", FOOT | RIDE],
+	&"put_down": [&"packen", "Kiste abstellen", &"abstellen", FOOT],
 	&"toggle_guide": [&"packen", "Wegweiser", &"ziel", 7],
 	&"toggle_shop": [&"packen", "Ausbauten", &"einkaeufer", 7],
 	&"quick_buy": [&"packen", "Schnell kaufen", &"antrieb", 7],
