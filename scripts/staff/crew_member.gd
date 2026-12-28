@@ -24,6 +24,8 @@ const GOLD := Color(1.0, 0.8, 0.25)
 
 var order: Order
 var nickname := ""
+## Steigt mit jedem Auftrag, siehe Progress.train.
+var level := 1
 var outfit := {}
 ## Die Palette, die gerade an der Rampe gepackt wird, und was am Ende darauf stehen soll.
 var pallet: Pallet
@@ -182,9 +184,19 @@ func can_be_cheered() -> bool:
 	return order != null and order.work < 0.97 and boost <= 0.0 and _boost_rest <= 0.0
 
 
+## Aufgestiegen: Arme hoch.
+func celebrate() -> void:
+	_avatar.cheer()
+
+
 func cheer() -> void:
 	boost = BOOST
 	_boost_rest = BOOST + BOOST_REST
+
+
+## Name, ab Stufe 2 mit Stufe.
+func title() -> String:
+	return "%s · Stufe %d" % [nickname, level] if level > 1 else nickname
 
 
 func pace() -> float:
@@ -288,7 +300,7 @@ func show_tag(amount: float) -> void:
 		if boost > 0.0:
 			tag.text += "  ×2"
 		elif pointed and can_be_cheered():
-			tag.text = "%s anspornen" % nickname
+			tag.text = "%s anspornen" % title()
 	_show_badge(amount)
 	_spur.visible = boost > 0.0 and amount < 0.5
 	_spur.text = "×2  %d s" % ceili(boost)

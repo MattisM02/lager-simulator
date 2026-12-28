@@ -775,6 +775,7 @@ func _ship_by_staff(order: Order) -> void:
 				pallet.set_carried(true)
 				pallet.queue_free()
 	_settle_order(order, Crew.bay(order.lane, order.helper), false)
+	crew.learn(order.helper)
 
 
 ## Der Einkäufer bestellt, wovon weniger als eine halbe Palette da ist.
@@ -1072,6 +1073,17 @@ func show_cheer(member: CrewMember) -> void:
 	Confetti.rain(self, member.global_position + Vector3.UP * 2.6, 0.8, 24)
 	Noises.play(self, &"wood", member.global_position + Vector3.UP, -4.0, 1.6)
 	Pad.rumble(0.3, 0.1)
+
+
+## Eine Arbeitskraft ist aufgestiegen.
+func show_promotion(member: CrewMember, level: int) -> void:
+	member.level = level
+	var faster := roundi(Progress.SKILL_PACE * (level - 1) * 100.0)
+	message.emit("%s ist jetzt Stufe %d und packt %d %% schneller" % [member.nickname, level, faster])
+	var big := 2.4 if player.rig.is_plan() else 1.0
+	_rise_text("Stufe %d!" % level, member.global_position + Vector3.UP * 2.7, 0.24 * big, CrewMember.GOLD)
+	Confetti.rain(self, member.global_position + Vector3.UP * 3.0, 1.2, 50)
+	member.celebrate()
 
 
 func pay_finder(base: float, title: String, at: Vector3) -> void:

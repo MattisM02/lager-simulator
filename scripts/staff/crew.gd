@@ -62,7 +62,14 @@ func members() -> Array[CrewMember]:
 
 ## Wie schnell diese Kraft gerade arbeitet.
 func pace(index: int) -> float:
-	return _members[index].pace() if index < _members.size() else 1.0
+	return (_members[index].pace() if index < _members.size() else 1.0) * _game.progress.skill_pace(index)
+
+
+## Auftrag fertig: Das bringt Erfahrung, angespornt doppelt so viel.
+func learn(index: int) -> void:
+	var spurred := index < _members.size() and _members[index].boost > 0.0
+	if _game.progress.train(index, 2 if spurred else 1) and index < _members.size():
+		_game.show_promotion(_members[index], _game.progress.skill_level(index))
 
 
 ## Wen man vom Platz des Spielers aus ansprechen kann, sonst null.
@@ -124,14 +131,16 @@ func _process(delta: float) -> void:
 	for i in _members.size():
 		var member := _members[i]
 		var order := _order_of(i)
+		var needs := seconds / _game.progress.skill_pace(i)
+		member.level = _game.progress.skill_level(i)
 		if order != member.order and _grid.is_usable():
 			_close(member)
 			if order:
 				_open(member, order, i)
-				member.start(order, _stops(order, i), _grid, seconds)
+				member.start(order, _stops(order, i), _grid, needs)
 			else:
 				member.rest(_grid.path(member.position, _break_spot(i)))
-		member.work(delta, seconds)
+		member.work(delta, needs)
 		member.show_tag(height)
 	_make_room(delta)
 	_show_break(height)

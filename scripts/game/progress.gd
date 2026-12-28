@@ -33,6 +33,9 @@ const HASTE: Array[Dictionary] = [
 	{"name": "Neue Bestzeit", "short": "Bestzeit", "within": 1.0, "factor": 1.5},
 	{"name": "Flott gepackt", "short": "Flott", "within": 1.3, "factor": 1.2},
 ]
+## Ab wie viel Erfahrung eine Arbeitskraft Stufe 2, 3, 4 … hat, und wie viel schneller jede Stufe macht.
+const SKILL_STEPS: Array[int] = [3, 8, 16, 28, 45, 70, 105, 155, 230]
+const SKILL_PACE := 0.08
 ## Der Weg zählt wie so viele Kisten, damit kleine und große Aufträge vergleichbar sind.
 const WAY_CRATES := 4
 const MAX_STREAK := 10
@@ -130,6 +133,8 @@ var stats := {&"shipped": 0, &"crates": 0, &"earned": 0, &"best_streak": 0,
 var site := 0
 var stars := 0
 var site_earned := 0
+## Erfahrung jeder Arbeitskraft: verladene Aufträge, angespornt zählen sie doppelt.
+var skill: Array[int] = []
 ## Bestes eigenes Tempo in Sekunden je Kiste, 0 = noch keine Zeit gemessen. Gilt bis zum Umzug.
 var pace := 0.0
 var streak := 0
@@ -258,7 +263,7 @@ func work_time() -> float:
 
 ## Was das Personal ohne Zutun im Schnitt pro Sekunde einbringt, abzüglich Ware.
 func idle_income() -> float:
-	var rate := minf(count(&"personal") / work_time(), 1.0 / order_interval())
+	var rate := minf(_crew_pace(count(&"personal")) / work_time(), 1.0 / order_interval())
 	# Jeder dritte Auftrag geht über das Express-Tor.
 	var express := 1.0 + (Order.EXPRESS - 1.0) / 3.0 if count(&"tor") else 1.0
 	return rate * 85.0 * express * income_factor() + passive_income()
@@ -385,6 +390,32 @@ func haste(crates: int, seconds: float) -> Dictionary:
 	return {}
 
 
+func skill_level(index: int) -> int:
+	var had := skill[index] if index < skill.size() else 0
+	return 1 + SKILL_STEPS.filter(func(step: int) -> bool: return had >= step).size()
+
+
+func skill_pace(index: int) -> float:
+	return 1.0 + SKILL_PACE * (skill_level(index) - 1)
+
+
+## So viele ungelernte Kräfte leisten zusammen dasselbe.
+func _crew_pace(people: int) -> float:
+	var result := 0.0
+	for i in people:
+		result += skill_pace(i)
+	return result
+
+
+## Ein Auftrag mehr für diese Kraft. Wahr, wenn sie dadurch aufsteigt.
+func train(index: int, amount: int) -> bool:
+	var before := skill_level(index)
+	while skill.size() <= index:
+		skill.append(0)
+	skill[index] += amount
+	return skill_level(index) > before
+
+
 ## Merkt sich die Zeit, wenn sie die beste ist.
 func note_time(crates: int, seconds: float) -> void:
 	var now := seconds / (crates + WAY_CRATES)
@@ -456,6 +487,8 @@ func move() -> void:
 	owned.clear()
 	for item in luggage(stars):
 		owned[item.id] = item.count
+	# Wer mit umzieht, vergisst nichts.
+	skill.resize(mini(skill.size(), count(&"personal")))
 	streak = 0
 	fresh = 0
 	_task = -1
@@ -631,7 +664,7 @@ func _is_tier_due(id: StringName) -> bool:
 
 func to_save() -> Dictionary:
 	return {"level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
-		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "site_earned": site_earned, "learned": learned.duplicate()}
+		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "skill": skill.duplicate(), "site_earned": site_earned, "learned": learned.duplicate()}
 
 
 func from_save(data: Dictionary) -> void:
@@ -647,6 +680,7 @@ func from_save(data: Dictionary) -> void:
 	site = data.get("site", 0)
 	stars = data.get("stars", 0)
 	pace = data.get("pace", 0.0)
+	skill.assign(data.get("skill", []))
 	site_earned = data.get("site_earned", 0)
 	owned.clear()
 	for id: StringName in data.get("owned", {}):

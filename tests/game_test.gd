@@ -3264,6 +3264,40 @@ func test_whole_grass_grows_only_on_the_lawn() -> void:
 	check(not tufts.visible, "Halme werden auch in der Planung gezeichnet")
 
 
+func test_whole_staff_learns_with_every_order() -> void:
+	await _start()
+	var progress := _game.progress
+	progress.owned[&"personal"] = 2
+	await _frames(20)
+	check(_game.crew.pace(0) == 1.0 and _game.crew.members()[0].title() == Crew.NAMES[0], "Beginnt nicht auf Stufe 1")
+	progress.train(0, Progress.SKILL_STEPS[0] - 2)
+	var member := _game.crew.members()[0]
+	member.boost = 0.0
+	_game.crew.learn(0)
+	check(progress.skill_level(0) == 1, "Steigt zu früh auf")
+	progress.skill[0] -= 1
+	member.boost = 5.0
+	var said: Array[String] = []
+	_game.message.connect(func(text: String) -> void: said.append(text))
+	_game.crew.learn(0)
+	member.boost = 0.0
+	check(progress.skill_level(0) == 2 and progress.skill_level(1) == 1, "Angespornt zählt nicht doppelt: %s" % [progress.skill])
+	check(said.size() == 1 and "Stufe 2" in said[0], "Meldung: %s" % [said])
+	check(is_equal_approx(_game.crew.pace(0), 1.0 + Progress.SKILL_PACE), "Nicht schneller: %s" % _game.crew.pace(0))
+	# Wer schneller packt, bringt auch im Verdienst mehr, und das bleibt gespeichert.
+	progress.owned[&"auftraege"] = 10
+	var copy := Progress.new()
+	copy.from_save(progress.to_save())
+	check(copy.skill == progress.skill, "Erfahrung fehlt im Spielstand: %s" % [copy.skill])
+	var skilled := copy.idle_income()
+	copy.skill.clear()
+	check(copy.idle_income() < skilled, "Erfahrung bringt keinen Verdienst")
+	copy.train(0, 99999)
+	check(copy.skill_level(0) == Progress.SKILL_STEPS.size() + 1 and copy.skill_pace(0) < CrewMember.BOOST_PACE, "Höchste Stufe: %d" % copy.skill_level(0))
+	copy.move()
+	check(copy.skill.size() == copy.count(&"personal"), "Nach dem Umzug: %s" % [copy.skill])
+
+
 func test_whole_windows_show_the_sky_outside() -> void:
 	await _start()
 	var glass := Site.glass(1.0, 1.0)

@@ -367,7 +367,7 @@ func prompt() -> String:
 		return upgrade_wall.offer(upgrade)
 	var helper := helper_in_reach()
 	if helper:
-		return "E  %s anspornen   ·   %d s doppeltes Tempo" % [helper.nickname, CrewMember.BOOST]
+		return "E  %s anspornen   ·   %d s doppelt schnell, lernt doppelt" % [helper.title(), CrewMember.BOOST]
 	var target := find_target()
 	if target is Vehicle:
 		return "E  %s fahren" % (target as Vehicle).title

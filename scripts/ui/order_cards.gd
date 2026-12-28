@@ -155,8 +155,8 @@ class Card extends PanelContainer:
 		elif _timed:
 			_show_time(order, progress)
 		else:
-			_worker.text = _who + ("  ×2" if pace > 1.0 else "")
-			Ui.tint(_worker, Ui.ACCENT if pace > 1.0 else Ui.MUTED)
+			_worker.text = _who + ("  ×2" if pace >= CrewMember.BOOST_PACE else "")
+			Ui.tint(_worker, Ui.ACCENT if pace >= CrewMember.BOOST_PACE else Ui.MUTED)
 			_work.show_value(order.work, _work_row.visible)
 
 	## Wie lange es für den nächsten Zuschlag noch reicht. Danach läuft die Uhr nur noch mit.
