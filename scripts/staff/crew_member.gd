@@ -58,10 +58,13 @@ var _boost_rest := 0.0
 ## Über dem Kopf: angespornt, oder in der Planung unter der Maus.
 var _spur: Label3D
 var pointed := false
+var _speech: Label3D
+var _wait := 0.0
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_to_group("crew")
 	_avatar.outfit = outfit
 	add_child(_avatar)
 	for i in HANDFUL:
@@ -134,8 +137,43 @@ func heading() -> float:
 func rest(way: PackedVector3Array) -> void:
 	order = null
 	_aside = Vector3.ZERO
+	_wait = 0.0
 	_legs.clear()
 	_home = way
+
+
+## Am Morgen in den Kreis, nach so vielen Sekunden. centre: wohin man dort schaut.
+func gather(path: PackedVector3Array, centre: Vector3, wait: float) -> void:
+	rest(path)
+	rest_look = centre
+	_wait = wait
+
+
+## Der Rest des Wegs entfällt.
+func arrive_now() -> void:
+	_wait = 0.0
+	if order == null and _home.size() > 1:
+		position = _home[-1]
+		_home = PackedVector3Array([position])
+
+
+## Kurzer Satz über dem Kopf.
+func say(text: String, wait := 0.0) -> void:
+	if _speech == null:
+		_speech = make_tag(self, Vector3(0, 2.08, 0))
+		_speech.pixel_size *= 0.34
+	_speech.text = text
+	_speech.modulate.a = 0.0
+	_speech.outline_modulate.a = 0.0
+	_speech.show()
+	var tween := create_tween()
+	tween.tween_interval(maxf(wait, 0.01))
+	tween.tween_property(_speech, "modulate:a", 1.0, 0.15)
+	tween.parallel().tween_property(_speech, "outline_modulate:a", 1.0, 0.15)
+	tween.tween_interval(1.7)
+	tween.tween_property(_speech, "modulate:a", 0.0, 0.3)
+	tween.parallel().tween_property(_speech, "outline_modulate:a", 0.0, 0.3)
+	tween.tween_callback(_speech.hide)
 
 
 func show_rank(rank: int) -> void:
@@ -237,6 +275,8 @@ func work(delta: float, seconds: float) -> void:
 					pack(leg[6])
 				break
 			from = leg[0]
+	elif _wait > 0.0:
+		_wait -= delta
 	elif _home.size() > 1:
 		position = position.move_toward(_home[1], STROLL * delta)
 		if position.is_equal_approx(_home[1]):

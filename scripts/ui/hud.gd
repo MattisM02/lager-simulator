@@ -12,6 +12,7 @@ var _waypoint: Waypoint
 var _status: StatusColumn
 var _orders: OrderCards
 var _day: DayView
+var _meeting: MeetingView
 var _notices: Notices
 ## Was die Pause aus dem Bild genommen hat.
 var _put_away: Array[CanvasItem] = []
@@ -130,7 +131,11 @@ func _ready() -> void:
 	_day = DayView.new(_game)
 	_root.add_child(_day)
 	_day.toggled.connect(_update_menu)
+	_meeting = MeetingView.new(_game)
+	_root.add_child(_meeting)
+	_meeting.toggled.connect(_update_menu)
 	_game.day.stepped.connect(_hear_day)
+	_game.day.board_used.connect(toggle_shop)
 	_pause = PauseMenu.new(_game)
 	_root.add_child(_pause)
 	var photo := Photo.new(self)
@@ -186,7 +191,7 @@ func show_message(text: String) -> void:
 
 ## Klang zu den Schritten des Tages.
 func _hear_day(what: StringName) -> void:
-	_sounds.play({&"umziehen": &"open", &"stempeln": &"precise", &"ausstempeln": &"precise", &"feierabend": &"goal", &"heimfahrt": &"close"}[what])
+	_sounds.play({&"umziehen": &"open", &"stempeln": &"precise", &"ausstempeln": &"precise", &"feierabend": &"goal", &"heimfahrt": &"close", &"ansage": &"goal"}[what])
 
 
 func toggle_shop() -> void:
@@ -217,6 +222,9 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("toggle_shop"):
 			_welcome.proceed(true)
+			get_viewport().set_input_as_handled()
+	elif _meeting.is_open:
+		if _meeting.take_key(event) or event.is_action_pressed("toggle_shop"):
 			get_viewport().set_input_as_handled()
 	elif _day.is_open:
 		if event.is_action_pressed("ui_accept") or event.is_action_pressed("interact"):
@@ -262,7 +270,7 @@ func _process(delta: float) -> void:
 		_start()
 	var player := _game.player
 	var planning := player.rig.is_plan()
-	var menu := _shop.is_open or _welcome.visible or _day.is_open
+	var menu := _shop.is_open or _welcome.visible or _day.is_open or _meeting.is_open
 	if _welcome.visible and not _game.curtained:
 		_welcome.count_up()
 	_notices.hold = _shop.is_open
@@ -297,6 +305,7 @@ func _process(delta: float) -> void:
 	_status.visible = not _shop.is_open
 	_orders.visible = not _shop.is_open and _game.day.is_working()
 	_day.tick(delta, _shop.is_open or _welcome.visible)
+	_meeting.tick(delta)
 	if not menu:
 		_learn(delta)
 	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _help, _gauge, _fork_view, _day.clock, _day.hint])
@@ -379,7 +388,7 @@ func _back_from_pause() -> void:
 
 
 func _update_menu() -> void:
-	_game.player.in_menu = _shop.is_open or _welcome.visible or _pause.is_open or _day.is_open
+	_game.player.in_menu = _shop.is_open or _welcome.visible or _pause.is_open or _day.is_open or _meeting.is_open
 
 
 func _collect_absence(spend: bool) -> void:

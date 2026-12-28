@@ -253,3 +253,8 @@ const DAY_MORNING := 45.0
 const DAY_FIRST_ORDER := 4.0
 ## Taste so lange halten, um den Weg am Morgen oder zum Auto zu überspringen.
 const DAY_SKIP := 0.7
+## Tagesziel zur Ansage: so viel vom Vortag muss es werden, und so viel vom Verdienst des Tages gibt es dafür dazu.
+const DAY_GOAL_SHARE := 0.9
+const DAY_GOAL_BONUS := 0.1
+## Zwischen diesen Uhrzeiten geht in die Kantine, wer gerade nichts zu tun hat.
+const DAY_LUNCH := Vector2(11 * 60 + 30, 12 * 60 + 15)

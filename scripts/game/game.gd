@@ -965,6 +965,9 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 	_lane_own[order.lane] = _lane_own[order.lane] or by_hand
 	report.note(amount, order.lane)
 	progress.ship(order.crates(), amount, by_hand)
+	if by_hand:
+		progress.stats[&"swift"] += int(order.haste > 1.0)
+		progress.stats[&"clean"] += int(order.clean > 1.0)
 	for good: StringName in order.lines:
 		progress.sell(good, order.lines[good])
 	paid.emit(amount, at, by_hand)
@@ -1188,7 +1191,8 @@ func _announce_variety() -> void:
 		message.emit("%s, Stufe %d: zahlt %s" % [Variety.QUIRKS[id].name, grade + 1, Ui.times(Variety.QUIRKS[id].pay[grade])]))
 	variety.day_began.connect(func(id: StringName) -> void:
 		_show_storing_pay()
-		if id != &"normal":
+		# In der Besprechung hat man ihn gerade selbst gewählt.
+		if id != &"normal" and not day.running:
 			message.emit(Variety.DAYS[id].name))
 
 
@@ -1330,6 +1334,13 @@ func free_inbound_slots() -> Array[int]:
 
 ## Steht die Palette in einer WA-Bahn, wird sie gegen die offenen Aufträge geprüft.
 ## Kleine Prämien für eigene Arbeit, unabhängig vom Auftrag.
+## Zuschlag für das erreichte Tagesziel.
+func pay_goal(amount: int) -> void:
+	money += amount
+	report.note(amount)
+	progress.earn(amount)
+
+
 func _tip(base: float) -> int:
 	var amount := tip_amount(base)
 	money += amount

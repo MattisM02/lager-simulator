@@ -26,6 +26,7 @@ const TALK := 2.8
 const RANK_NEWS: Array[String] = ["", "einen Winkel", "zwei Winkel", "drei Winkel", "goldene Winkel"]
 
 var _members: Array[CrewMember] = []
+var _lunch := false
 var _rank := 0
 var _grid := WalkGrid.new()
 var _layout := []
@@ -72,7 +73,7 @@ func pace(index: int) -> float:
 ## Auftrag fertig: Das bringt Erfahrung, angespornt doppelt so viel.
 func learn(index: int) -> void:
 	var spurred := index < _members.size() and _members[index].boost > 0.0
-	if _game.progress.train(index, 2 if spurred else 1) and index < _members.size():
+	if _game.progress.train(index, roundi((2 if spurred else 1) * _game.progress.variety.effect(&"learn"))) and index < _members.size():
 		_game.show_promotion(_members[index], _game.progress.skill_level(index))
 
 
@@ -130,18 +131,20 @@ func _process(delta: float) -> void:
 		_rank = rank
 		for member in _members:
 			member.show_rank(rank)
+	_watch_lunch()
 	var seconds := _game.progress.work_time()
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, _game.player.rig.global_position.y) * (1.0 - _game.player.rig.aerial())
 	var stacked := false
 	for i in _members.size():
 		var member := _members[i]
-		var order := _order_of(i)
+		# Vor der Ansage ruht auch, was gestern liegen blieb.
+		var order := _order_of(i) if not _game.day.is_before_work() else null
 		var needs := seconds / _game.progress.skill_pace(i)
 		member.level = _game.progress.skill_level(i)
 		if order != member.order and _grid.is_usable():
 			if order == null:
 				_close(member)
-				member.rest(_grid.path(member.position, _break_spot(i)))
+				_send_to_break(i)
 			elif _is_planned(order, i):
 				_close(member)
 				_open(member, order, i)
@@ -173,11 +176,11 @@ func _is_planned(order: Order, index: int) -> bool:
 	if _plan.trips.size() == _plan.stops.size() and _plan.at.distance_to(member.position) > 0.05:
 		_plan.trips.remove_at(0)
 		_plan.at = member.position
-		_plan.trips.push_front(_grid.path(_plan.at, _plan.stops[0][0]))
+		_plan.trips.push_front(way(_plan.at, _plan.stops[0][0]))
 		return true
 	if _plan.trips.size() < _plan.stops.size():
 		var from: Vector3 = _plan.trips[-1][-1] if _plan.trips else _plan.at
-		_plan.trips.append(_grid.path(from, _plan.stops[_plan.trips.size()][0]))
+		_plan.trips.append(way(from, _plan.stops[_plan.trips.size()][0]))
 	return _plan.trips.size() == _plan.stops.size() and _plan.at.distance_to(member.position) <= 0.05
 
 
@@ -186,7 +189,7 @@ func _make_room(delta: float) -> void:
 	var places := _members.map(func(member: CrewMember) -> Vector3: return member.position)
 	for i in _members.size():
 		var member := _members[i]
-		if member.is_resting():
+		if member.is_resting() or Entrance.covers(member.position):
 			continue
 		var others := []
 		for k in _members.size():
@@ -306,6 +309,70 @@ func _beside(pallet: Pallet, aside: Vector3) -> Vector3:
 		if _grid.is_free(at):
 			return Vector3(at.x, 0, at.z)
 	return Vector3(pallet.global_position.x, 0, pallet.global_position.z)
+
+
+## Auch ohne Personal: Die Besprechung sucht damit ihren Platz.
+func grid() -> WalkGrid:
+	_watch_layout()
+	return _grid
+
+
+## Am Morgen vom Eingang in den Kreis. Alle sind verschieden weit: Die einen trinken noch aus, andere sind schon auf dem Flur.
+func gather(index: int, place: Vector3, centre: Vector3, wait: float) -> void:
+	var member := _members[index]
+	if member.order:
+		_close(member)
+	member.position = canteen_spot(index) if index % 4 == 3 else Entrance.CREW_START[index % 4]
+	member.gather(way(member.position, place), centre, wait)
+
+
+## Mittags geht in die Kantine, wer frei hat; danach zurück an den Stehtisch.
+func _watch_lunch() -> void:
+	var lunch := _game.day.is_lunch()
+	if lunch == _lunch or not _grid.is_usable():
+		return
+	_lunch = lunch
+	for i in _members.size():
+		if _members[i].order == null:
+			_send_to_break(i)
+
+
+func _send_to_break(index: int) -> void:
+	var member := _members[index]
+	var to := canteen_spot(index) if _lunch else _break_spot(index)
+	member.rest_look = _canteen_table(index) if _lunch else _table_of(index)
+	member.rest(way(member.position, to))
+
+
+## Nach der Besprechung an die Arbeit: Wer noch keinen Auftrag hat, geht an den Stehtisch.
+func dismiss() -> void:
+	for i in _members.size():
+		if _members[i].order == null:
+			_send_to_break(i)
+
+
+func _canteen_table(index: int) -> Vector3:
+	return Entrance.CANTEEN_TABLES[index / 4 % Entrance.CANTEEN_TABLES.size()]
+
+
+func canteen_spot(index: int) -> Vector3:
+	return _canteen_table(index) + Vector3(0.95 if index % 2 else -0.95, 0, 0.3 if index % 4 < 2 else -0.3)
+
+
+## Fußweg, auch durch den Eingang: Dort führt ein fester Weg zur Tür, in der Halle das Raster.
+func way(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	if Entrance.covers(from):
+		result.append_array(Entrance.way_out(from))
+		from = Entrance.HALL_SPOT
+	if Entrance.covers(to):
+		var back := Entrance.way_out(to)
+		back.reverse()
+		result.append_array(_grid.path(from, Entrance.HALL_SPOT) if not result else PackedVector3Array())
+		result.append_array(back)
+	else:
+		result.append_array(_grid.path(from, to))
+	return result
 
 
 func _break_spot(index: int) -> Vector3:

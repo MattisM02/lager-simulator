@@ -117,7 +117,7 @@ var learned := {}
 var rows := 0
 var stats := {&"shipped": 0, &"crates": 0, &"earned": 0, &"best_streak": 0,
 		&"stored": 0, &"precise": 0, &"gripped": 0, &"driven": 0, &"bought": 0,
-		&"own": 0, &"rushed": 0, &"tours": 0, &"parcels": 0}
+		&"own": 0, &"rushed": 0, &"tours": 0, &"parcels": 0, &"swift": 0, &"clean": 0}
 ## Wie oft man schon umgezogen ist, die dabei gesammelten Sterne und der Umsatz am jetzigen Ort.
 var site := 0
 var stars := 0

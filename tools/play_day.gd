@@ -8,7 +8,7 @@ extends "res://tools/play_first_order.gd"
 const DAYS := 2
 ## Kommt man so lange nicht vom Fleck, steht im Protokoll, was im Weg ist.
 const STILL := 60 * 20
-const DAY_SIGNS := [&"tuer", &"spind", &"uhr", &"auto"]
+const DAY_SIGNS := [&"tuer", &"spind", &"uhr", &"auto", &"personal"]
 
 
 func _run() -> void:
@@ -39,7 +39,9 @@ func _run() -> void:
 			_watch_still()
 			if ("kurz" in args or "bilder" in args) and day.is_working() and _frame / 60.0 - marks.get(&"stempeln", INF) > (5.0 if "bilder" in args else 120.0):
 				day.minutes = maxf(day.minutes, Balance.DAY_END - 2.0)
-			if "skip" in args and not day.is_working():
+			if _hud._meeting.is_open or _wait_order > 0 or _is_ordering():
+				_choose()
+			elif "skip" in args and not day.is_working():
 				_button(JOY_BUTTON_A, true) if _pad else _key(KEY_ENTER, true)
 			else:
 				if day.is_working() and _frame % 60 == 1:
@@ -71,6 +73,42 @@ func _run() -> void:
 	quit()
 
 
+var _wait_order := 0
+
+
+## Fehlt Ware, bestellt es wie ein Mensch: Tab, Kachel anklicken, Tab.
+func _is_ordering() -> bool:
+	return _hud._waypoint.step().get("note", "") == "bestellen" and _game.day.is_working() and _wait_order <= 0
+
+
+func _choose() -> void:
+	_move(&"")
+	if _hud._meeting.is_open:
+		if _frame % 60 == 0:
+			_tap("A" if _pad else "E", 3)
+		return
+	if _wait_order <= 0:
+		_wait_order = 60 * 25
+		_good = _hud._waypoint.step().good
+		print("%5.1f s  bestellt %s" % [_frame / 60.0, _good])
+	_wait_order -= 1
+	match 60 * 25 - _wait_order:
+		10, 200:
+			_game.player.rig.toggle_plan()
+		120, 124:
+			var tile: Control = _hud._plan._goods[_good]
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = 60 * 25 - _wait_order == 120
+			click.position = tile.get_global_rect().get_center()
+			click.global_position = click.position
+			root.push_input(click)
+	if _wait_order > 60 * 25 - 260:
+		return
+	_wait_order = 0
+
+
+var _good := &""
 var _spot := Vector3.INF
 var _still := 0
 

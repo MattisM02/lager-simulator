@@ -122,9 +122,13 @@ func tick(delta: float) -> void:
 		begin_day(day + 1, &"", true)
 
 
+## Dazu der Schwerpunkt aus der Ansage am Morgen (Briefing.FOCUS), als Faktoren.
+var focus := {}
+
+
 ## Womit der heutige Tag diesen Wert malnimmt.
 func effect(key: StringName) -> float:
-	return DAYS[today].effects.get(key, 1.0)
+	return DAYS[today].effects.get(key, 1.0) * focus.get(key, 1.0)
 
 
 ## Das Tor, zu dem heute alles geht, oder −1.

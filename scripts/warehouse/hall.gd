@@ -55,6 +55,8 @@ const SIDE_EXITS: Array[float] = [-8.6, -4.0]
 const EAST_DOOR: float = SIDE_EXITS[1]
 const DOOR_WIDTH := 1.1
 const DOOR_HEIGHT := 2.05
+## Fensterfront des Büros in der Ostwand: z von/bis, unten/oben. Hier unterbricht sie das Fensterband.
+const OFFICE_GLASS := Rect2(-0.8, 4.72, 9.0, 1.98)
 ## Schwarze Bretter an beiden Längswänden.
 const NOTICES: Array[float] = [22.6, 33.2, 44.0, 53.0]
 const SOUTH_EXITS: Array[float] = [-12.5, 10.0]
@@ -417,16 +419,30 @@ func _build_walls() -> void:
 			low.box(blue, Vector3(0.33, 0.28, part.y - part.x), Vector3(x, 1.14, at))
 		if x > 0.0:
 			low.box(panel, Vector3(0.3, CUT - DOOR_HEIGHT, DOOR_WIDTH), Vector3(x, (CUT + DOOR_HEIGHT) / 2, EAST_DOOR))
-		high.box(panel, Vector3(0.3, HEIGHT - CUT, length + 0.6), Vector3(x, (HEIGHT + CUT) / 2, middle))
-		high.box(glass, Vector3(0.34, 1.1, length - 2), Vector3(x, 5.0, middle))
+		var strips: Array[Vector2] = [Vector2(NORTH + 1.0, south - 1.0)]
+		if x > 0.0:
+			var gap := OFFICE_GLASS
+			for part: Vector2 in [Vector2(NORTH - 0.3, gap.position.x), Vector2(gap.end.x, south + 0.3)]:
+				high.box(panel, Vector3(0.3, HEIGHT - CUT, part.y - part.x), Vector3(x, (HEIGHT + CUT) / 2, (part.x + part.y) / 2))
+			for part: Vector2 in [Vector2(CUT, gap.position.y), Vector2(gap.end.y, HEIGHT)]:
+				high.box(panel, Vector3(0.3, part.y - part.x, gap.size.x), Vector3(x, (part.x + part.y) / 2, gap.get_center().x))
+			strips = [Vector2(NORTH + 1.0, gap.position.x - 0.4)]
+			if south - 1.0 > gap.end.x + 2.4:
+				strips.append(Vector2(gap.end.x + 0.4, south - 1.0))
+		else:
+			high.box(panel, Vector3(0.3, HEIGHT - CUT, length + 0.6), Vector3(x, (HEIGHT + CUT) / 2, middle))
 		# Außen spiegelt das Glas; Rahmen und Sprossen auf beiden Seiten, Regenrinne mit Fallrohren
 		var out := signf(x)
-		high.box(pane, Vector3(0.02, 1.1, length - 2), Vector3(x + out * 0.175, 5.0, middle))
-		for edge: float in [-0.56, 0.56]:
-			high.box(bar, Vector3(0.42, 0.07, length - 1.9), Vector3(x, 5.0 + edge, middle))
-		var bars := roundi((length - 2) / 2.0)
-		for i in bars + 1:
-			high.box(bar, Vector3(0.4, 1.1, 0.06), Vector3(x, 5.0, middle + (length - 2) * (float(i) / bars - 0.5)))
+		for strip in strips:
+			var wide := strip.y - strip.x
+			var at := (strip.x + strip.y) / 2
+			high.box(glass, Vector3(0.34, 1.1, wide), Vector3(x, 5.0, at))
+			high.box(pane, Vector3(0.02, 1.1, wide), Vector3(x + out * 0.175, 5.0, at))
+			for edge: float in [-0.56, 0.56]:
+				high.box(bar, Vector3(0.42, 0.07, wide + 0.1), Vector3(x, 5.0 + edge, at))
+			var bars := roundi(wide / 2.0)
+			for i in bars + 1:
+				high.box(bar, Vector3(0.4, 1.1, 0.06), Vector3(x, 5.0, at + wide * (float(i) / bars - 0.5)))
 		high.box(bar, Vector3(0.18, 0.16, length + 0.8), Vector3(x + out * 0.26, HEIGHT - 0.1, middle), Vector3.ZERO, 0.03)
 		for i in 1 + int(length / 10.0):
 			var z := NORTH + 0.6 + i * (length - 1.2) / int(length / 10.0)
@@ -745,8 +761,16 @@ func _outer_skin(low: Geo, high: Geo) -> void:
 		high.sheet(skin, Vector2(size, HEIGHT - from), at + Vector3(0, (HEIGHT + from) / 2, 0), Vector3(0, turn, 0))
 	var length := south - NORTH + 0.6
 	for side: float in [-1.0, 1.0]:
-		for part: Vector2 in _beside_door(length - 0.6, (south + NORTH) / 2) if side > 0.0 else [Vector2(NORTH - 0.3, south + 0.3)]:
-			piece.call(part.y - part.x, Vector3(side * (EAST + GAP), 0, (part.x + part.y) / 2), side * 90.0, 1.0)
+		if side < 0.0:
+			piece.call(length, Vector3(side * (EAST + GAP), 0, (south + NORTH) / 2), side * 90.0, 1.0)
+			continue
+		# Im Osten bleiben Tür und Fensterfront des Büros frei.
+		var gap := OFFICE_GLASS
+		for part: Vector2 in [Vector2(NORTH - 0.3, EAST_DOOR - DOOR_WIDTH / 2), Vector2(EAST_DOOR + DOOR_WIDTH / 2, gap.position.x), Vector2(gap.end.x, south + 0.3)]:
+			piece.call(part.y - part.x, Vector3(EAST + GAP, 0, (part.x + part.y) / 2), 90.0, 1.0)
+		low.sheet(skin, Vector2(gap.size.x, CUT - 1.0), Vector3(EAST + GAP, (CUT + 1.0) / 2, gap.get_center().x), Vector3(0, 90, 0))
+		for part: Vector2 in [Vector2(CUT, gap.position.y), Vector2(gap.end.y, HEIGHT)]:
+			high.sheet(skin, Vector2(gap.size.x, part.y - part.x), Vector3(EAST + GAP, (part.x + part.y) / 2, gap.get_center().x), Vector3(0, 90, 0))
 	piece.call(DOOR_WIDTH, Vector3(EAST + GAP, 0, EAST_DOOR), 90.0, DOOR_HEIGHT)
 	piece.call(EAST - WEST + 0.6, Vector3(0, 0, south + GAP), 0.0, 1.0)
 	# Nordseite: zwischen den Toren bis zum Sockel, darüber nur der Sturz
