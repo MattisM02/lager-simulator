@@ -267,10 +267,12 @@ func test_plan_signs_dodge_the_panels() -> void:
 				continue
 			seen += 1
 			var middle := camera.unproject_position(sign.global_position)
-			var side := camera.unproject_position(sign.global_position + camera.global_basis.x * sign.get_aabb().size.x / 2.0)
-			var top := camera.unproject_position(sign.global_position + camera.global_basis.y * sign.get_aabb().size.y / 2.0)
-			var half := Vector2(absf(side.x - middle.x), absf(top.y - middle.y))
-			var box := Rect2(middle - half, half * 2.0)
+			var scaling := Crew.scale_at(sign.global_position, camera)
+			# Die sichtbare Karte: am Tor hängt der Ladebalken unter dem Text.
+			var size := _game.marks.card_size(sign) * scaling
+			if sign in _game.marks._signs:
+				middle.y += PlanMarks.LOAD_BAR / 2 * scaling
+			var box := Rect2(middle - size / 2, size).grow(-1.0)
 			check(screen.encloses(box), "%s ragt aus dem Bild: %s" % [sign.text, box])
 			for other in boxes:
 				check(not other.intersects(box), "%s liegt auf %s" % [sign.text, other])
