@@ -187,7 +187,7 @@ func _ready() -> void:
 	crew = Crew.new()
 	add_child(crew)
 	($Player as Player).crew = crew
-	set_quality(_quality)
+	choose_quality(Settings.value(&"grafik"))
 	_apply_upgrades()
 	_started = true
 	if DisplayServer.get_name() != "headless":
@@ -258,6 +258,7 @@ func _enter_tree() -> void:
 	# Vor der Halle, die gleich in den Farben des Standorts gebaut wird.
 	if _keeps_save():
 		_saved = read_save()
+		Settings.open()
 	Rack.counter = 0
 	Hall.express = _saved.get("progress", {}).get("owned", {}).get("tor", 0) > 0
 	Site.current = _saved.get("progress", {}).get("site", 0)
@@ -371,6 +372,13 @@ func _notification(what: int) -> void:
 		save_game()
 
 
+## Sichert sofort, etwa vor einer Pause.
+func store_now() -> void:
+	if _keeps_save():
+		_save_timer = SAVE_INTERVAL
+		save_game()
+
+
 ## Für Displays und Klemmbrett ohne eigenen Auftrag: wann der nächste kommt und was das Team packt.
 func pause_note() -> Dictionary:
 	var team := []
@@ -411,10 +419,19 @@ func _skip_outside() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("cycle_quality"):
-		_auto_quality = false
-		_fewer_pixels = false
-		set_quality((_quality + 1) % Quality.size() as Quality)
+		Settings.change(&"grafik", (_quality + 1) % Quality.size())
+		Settings.save()
+		choose_quality(Settings.value(&"grafik"))
 		message.emit("Grafik: %s" % QUALITY_NAMES[_quality])
+
+
+## Eine feste Grafikstufe oder Settings.AUTO: hoch beginnen und bei Bedarf herunterschalten.
+func choose_quality(choice: int) -> void:
+	_auto_quality = choice == Settings.AUTO
+	_fewer_pixels = false
+	_watched_time = 0.0
+	_slow_time = 0.0
+	set_quality(Quality.HIGH if _auto_quality else choice as Quality)
 
 
 ## Unter 40 Bildern pro Sekunde über fast die ganzen letzten vier Sekunden: eine Stufe herunter.

@@ -14,6 +14,7 @@ var _orders: OrderCards
 var _notices: Notices
 var _shop: Shop
 var _welcome: Welcome
+var _pause: PauseMenu
 var _plan: PlanBar
 var _effects: Control
 var _prompt: PanelContainer
@@ -111,6 +112,15 @@ func _ready() -> void:
 	_welcome = Welcome.new()
 	_root.add_child(_welcome)
 	_welcome.proceeded.connect(_collect_absence)
+	_pause = PauseMenu.new(_game)
+	_root.add_child(_pause)
+	var photo := Photo.new(self)
+	add_child(photo)
+	photo.taken.connect(show_message)
+	_pause.opened.connect(_update_menu)
+	_pause.closed.connect(_update_menu)
+	_pause.opened.connect(_sounds.play.bind(&"open"))
+	_pause.closed.connect(_sounds.play.bind(&"close"))
 
 	_game.message.connect(show_message)
 	_game.paid.connect(_on_paid)
@@ -198,6 +208,24 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif _shop.is_open and _shop.take_key(event):
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("ui_cancel") and _step_back(event):
+		get_viewport().set_input_as_handled()
+
+
+## Esc legt erst das Werkzeug der Planung weg, sonst macht es Pause.
+func _step_back(event: InputEvent) -> bool:
+	if _shop.is_open or _game.get_children().any(func(node: Node) -> bool: return node is Curtain):
+		return false
+	if _game.player.rig.is_plan():
+		# B auf dem Gamepad ist dort die rechte Maustaste.
+		if event is InputEventJoypadButton:
+			return false
+		var planner: Planner = _game.get_node("Planner")
+		if planner.tool != &"":
+			planner.tool = &""
+			return true
+	_pause.open()
+	return true
 
 
 func _process(delta: float) -> void:
@@ -293,7 +321,7 @@ func _help_out(advice: Dictionary) -> void:
 
 
 func _update_menu() -> void:
-	_game.player.in_menu = _shop.is_open or _welcome.visible
+	_game.player.in_menu = _shop.is_open or _welcome.visible or _pause.is_open
 
 
 func _collect_absence(spend: bool) -> void:
@@ -420,9 +448,9 @@ func _help_lines(vehicle: Vehicle) -> Array:
 			lines.append(["LT  RT", "Zurück / Gas"])
 		else:
 			lines.append(["Mausrad", "Zoom"])
-		lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["H", "Wegweiser"], ["F1", "Hilfe einklappen"]])
+		lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["H", "Wegweiser"], ["Esc", "Pause"], ["F1", "Hilfe einklappen"]])
 		return lines
-	lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["H", "Wegweiser"], ["Mausrad", "Zoom"], ["F3  M", "Grafik / Ton"], ["F1", "Hilfe einklappen"]])
+	lines.append_array([["V", "Ich / dritte Person"], ["Tab", "Planung von oben"], ["H", "Wegweiser"], ["Mausrad", "Zoom"], ["F3  M", "Grafik / Ton"], ["Esc", "Pause"], ["F1", "Hilfe einklappen"]])
 	return lines
 
 

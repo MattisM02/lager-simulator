@@ -46,6 +46,7 @@ Rundherum:
 - Personal, das Aufträge allein packt, und Verdienst auch in Abwesenheit (bis zu 8 Stunden, mit halber Kraft)
 - Umzug an fünf Standorte mit eigener Kulisse; Sterne erhöhen den Erlös dauerhaft; je mehr man hat, desto mehr Umsatz braucht der nächste
 - Spielstand speichert sich selbst, Lkw- und Straßenverkehr, Gamepad
+- Wetter: Schauer ziehen über den Hof, der Asphalt wird nass, auf dem Hallendach trommelt es
 
 ## Steuerung
 | | |
@@ -62,7 +63,8 @@ Rundherum:
 | F1 | Tastenhilfe zeigen oder einklappen; sie klappt von selbst ein, wenn man eine Weile unterwegs war |
 | H / M | Wegweiser / Ton an und aus |
 | F3 | Grafik: Hoch, Mittel, Niedrig |
-| Esc | Maus freigeben |
+| Esc | Pause mit Einstellungen: Ton, Maus, Sichtfeld, Grafik, Vollbild (Gamepad: B). In der Planung legt es zuerst das Werkzeug weg |
+| F11 / F12 | Vollbild / Foto ohne Anzeigen, landet im Bilderordner unter „Lager Simulator“ |
 
 ## Entwicklung
 - Engine: Godot 4.8 (`forward_plus`).

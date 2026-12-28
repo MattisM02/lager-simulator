@@ -14,6 +14,7 @@ static var _streams := {}
 ## Spielt ein Geräusch einmal an einem Ort. parent bestimmt nur, mit wem es verschwindet.
 static func play(parent: Node, id: StringName, at: Vector3, volume := 0.0, pitch := 1.0) -> void:
 	var player := AudioStreamPlayer3D.new()
+	player.bus = &"Welt"
 	player.stream = stream(id)
 	player.volume_db = volume
 	# Kein Griff klingt genau wie der vorige.
@@ -29,6 +30,7 @@ static func play(parent: Node, id: StringName, at: Vector3, volume := 0.0, pitch
 ## Dauergeräusch an einem Gegenstand, stumm bis set_level.
 static func loop(parent: Node3D, id: StringName, reach := 30.0) -> AudioStreamPlayer3D:
 	var player := AudioStreamPlayer3D.new()
+	player.bus = &"Welt"
 	player.stream = stream(id)
 	player.volume_db = -80.0
 	player.max_distance = reach

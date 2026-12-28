@@ -55,6 +55,7 @@ func _ready() -> void:
 	_drops.visible = false
 	add_child(_drops)
 	_sound.stream = Noises.stream(&"rain")
+	_sound.bus = &"Welt"
 	add_child(_sound)
 	_show()
 

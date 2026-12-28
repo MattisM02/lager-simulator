@@ -131,6 +131,7 @@ func wheel(steps: int) -> void:
 
 
 func look(mouse_delta: Vector2, sensitivity: float) -> void:
+	mouse_delta *= Settings.look()
 	yaw = wrapf(yaw - mouse_delta.x * sensitivity, -PI, PI)
 	pitch = clampf(pitch - mouse_delta.y * sensitivity, -MAX_PITCH, MAX_PITCH)
 	_idle = 0.0
@@ -212,8 +213,15 @@ func follow(eye: Vector3, vehicle: Vehicle, exclude: Array[RID], delta: float) -
 		global_basis = Basis.from_euler(angle)
 	# Erst über dem Dach, damit der Weg nach oben ruhig bleibt.
 	global_position = at + _above_bar(angle.x, distance) * plan * (1.0 - 0.7 * aerial()) * smoothstep(9.0, 22.0, at.y)
+	set_view(vehicle)
+
+
+## Das Sichtfeld aus den Einstellungen gilt für die Ich-Perspektive, die dritte Person ist etwas enger.
+func set_view(vehicle: Vehicle) -> void:
+	var third := smoothstep(0.0, THIRD_NEAR, zoom)
 	var rush := clampf(absf(vehicle.speed) / 6.4, 0.0, 1.0) * 6.0 if vehicle else sprint * 6.0
-	camera.fov = lerpf(lerpf(75.0, 66.0, third) + rush, 50.0, plan)
+	var wide := float(Settings.value(&"sichtfeld"))
+	camera.fov = lerpf(lerpf(wide, wide - 9.0, third) + rush, 50.0, smoothstep(THIRD_FAR, PLAN_NEAR, zoom))
 
 
 ## So weit rückt die Kamera zurück, damit plan_focus mitten im freien Bild liegt und nicht hinter der Leiste.
