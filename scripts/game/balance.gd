@@ -186,3 +186,23 @@ const RAIN_PAUSE := Vector2(280, 520)
 const RAIN_LENGTH := Vector2(75, 125)
 ## Solange es richtig regnet, zahlt jeder Auftrag mehr.
 const RAIN_PAY := 1.25
+
+# --- Arbeitstag ---
+
+## Uhrzeiten in Minuten seit Mitternacht: Man steht am Auto, Schichtbeginn, letzter neuer Auftrag, Feierabend.
+const DAY_ARRIVE := 5 * 60 + 45
+const DAY_START := 6 * 60
+const DAY_LAST_ORDER := 14 * 60 + 30
+const DAY_END := 15 * 60
+## Bis dahin führt der Wegweiser noch durch angefangene eigene Arbeit, danach zur Stempeluhr. Sie bleibt über Nacht stehen.
+const DAY_OVERTIME := 16 * 60 + 30
+## Wer überzieht, für den bleibt die Uhr hier stehen.
+const DAY_LATEST := 18 * 60
+## So viele Sekunden dauert die Schicht von DAY_START bis DAY_END.
+const DAY_LENGTH := 600.0
+## So viele Sekunden braucht die Uhr am Morgen vom Auto bis zum Schichtbeginn.
+const DAY_MORNING := 45.0
+## Nach dem Stempeln kommt der erste neue Auftrag des Tages so bald.
+const DAY_FIRST_ORDER := 4.0
+## Taste so lange halten, um den Weg am Morgen oder zum Auto zu überspringen.
+const DAY_SKIP := 0.7

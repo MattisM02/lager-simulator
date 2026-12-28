@@ -11,6 +11,7 @@ var _sounds := Sounds.new()
 var _waypoint: Waypoint
 var _status: StatusColumn
 var _orders: OrderCards
+var _day: DayView
 var _notices: Notices
 ## Was die Pause aus dem Bild genommen hat.
 var _put_away: Array[CanvasItem] = []
@@ -68,7 +69,7 @@ func _ready() -> void:
 	_status.quick.bought.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
 	_orders = OrderCards.new(_game, pictures.goods)
 	_root.add_child(_orders)
-	Ui.place(_orders, Control.PRESET_TOP_RIGHT, Rect2(-OrderCards.WIDTH - Ui.MARGIN, Ui.MARGIN, OrderCards.WIDTH, 0))
+	Ui.place(_orders, Control.PRESET_TOP_RIGHT, Rect2(-OrderCards.WIDTH - Ui.MARGIN, DayView.BELOW, OrderCards.WIDTH, 0))
 
 	var middle := CenterContainer.new()
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -126,6 +127,10 @@ func _ready() -> void:
 	_welcome = Welcome.new()
 	_root.add_child(_welcome)
 	_welcome.proceeded.connect(_collect_absence)
+	_day = DayView.new(_game)
+	_root.add_child(_day)
+	_day.toggled.connect(_update_menu)
+	_game.day.stepped.connect(_hear_day)
 	_pause = PauseMenu.new(_game)
 	_root.add_child(_pause)
 	var photo := Photo.new(self)
@@ -179,6 +184,11 @@ func show_message(text: String) -> void:
 	_notices.show_message(text)
 
 
+## Klang zu den Schritten des Tages.
+func _hear_day(what: StringName) -> void:
+	_sounds.play({&"umziehen": &"open", &"stempeln": &"precise", &"ausstempeln": &"precise", &"feierabend": &"goal", &"heimfahrt": &"close"}[what])
+
+
 func toggle_shop() -> void:
 	if _shop.is_open:
 		_shop.close()
@@ -207,6 +217,12 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("toggle_shop"):
 			_welcome.proceed(true)
+			get_viewport().set_input_as_handled()
+	elif _day.is_open:
+		if event.is_action_pressed("ui_accept") or event.is_action_pressed("interact"):
+			_day.proceed()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("toggle_shop"):
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("fork_down") and _plan.visible and not _shop.is_open:
 		_plan.report_row().help()
@@ -246,7 +262,7 @@ func _process(delta: float) -> void:
 		_start()
 	var player := _game.player
 	var planning := player.rig.is_plan()
-	var menu := _shop.is_open or _welcome.visible
+	var menu := _shop.is_open or _welcome.visible or _day.is_open
 	if _welcome.visible and not _game.curtained:
 		_welcome.count_up()
 	_notices.hold = _shop.is_open
@@ -279,10 +295,11 @@ func _process(delta: float) -> void:
 	_help.visible = not planning and not arriving and not menu
 	# Unter dem Laden steht dasselbe noch einmal: Halb verdeckt wäre es nur Unruhe.
 	_status.visible = not _shop.is_open
-	_orders.visible = not _shop.is_open
+	_orders.visible = not _shop.is_open and _game.day.is_working()
+	_day.tick(delta, _shop.is_open or _welcome.visible)
 	if not menu:
 		_learn(delta)
-	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _help, _gauge, _fork_view])
+	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _help, _gauge, _fork_view, _day.clock, _day.hint])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")
 		_plan.full = _help_full
@@ -312,7 +329,7 @@ func _refresh() -> void:
 	_orders.below = _plan.size.y + _plan.strip.size.y + Ui.GAP + 2 * Ui.MARGIN if _plan.visible else 180.0 + _fork_view.size.y + Ui.GAP if _fork_view.visible else OrderCards.BELOW
 	_orders.refresh()
 	_game.marks.full = _help_full
-	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _plan.get_global_rect(), _plan.strip.get_global_rect()]
+	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _day.clock.get_global_rect(), _plan.get_global_rect(), _plan.strip.get_global_rect()]
 	_game.marks.messages = _notices.areas()
 	_show_help(_help_lines(_game.player.vehicle))
 	if _shop.visible:
@@ -362,7 +379,7 @@ func _back_from_pause() -> void:
 
 
 func _update_menu() -> void:
-	_game.player.in_menu = _shop.is_open or _welcome.visible or _pause.is_open
+	_game.player.in_menu = _shop.is_open or _welcome.visible or _pause.is_open or _day.is_open
 
 
 func _collect_absence(spend: bool) -> void:
