@@ -191,6 +191,7 @@ func _ready() -> void:
 	fittings = Fittings.new(self)
 	add_child(fittings)
 	add_child(Conveyor.new(self))
+	add_child(WindowView.new(self))
 	# Einmal unter dem Boden: So sind Staub und Regalteile übersetzt, bevor man sie braucht.
 	Rack.steps()
 	Dust.puff(self, Vector3(0, -30, 0), Vector2.ONE)

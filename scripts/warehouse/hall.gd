@@ -42,6 +42,8 @@ static var _floor_look: ShaderMaterial
 static var _polish := 0.0
 static var _solar: StandardMaterial3D
 var trucks: Array[Truck] = []
+## Glas der Fensterbänder, WindowView trägt dort die Ware ein.
+var pane: ShaderMaterial
 var _spare: Truck
 
 var _content: Node3D
@@ -335,7 +337,7 @@ func _build_walls() -> void:
 	var panel := Geo.textured("panel", Color(0.95, 0.955, 0.95), 0.5, 0.8, 0.0, true)
 	var plinth := Geo.textured("concrete", Color(0.42, 0.45, 0.48), 0.35, 1.0, 0.0, true)
 	var glass := Geo.material(Site.color("glass"), 0.1, 0.0, Site.value("glass_light") * 1.1)
-	var pane := ShaderMaterial.new()
+	pane = ShaderMaterial.new()
 	pane.shader = load("res://assets/shaders/hall_window.gdshader")
 	pane.set_shader_parameter("north", NORTH)
 	pane.set_shader_parameter("south", south)

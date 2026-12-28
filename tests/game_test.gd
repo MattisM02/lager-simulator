@@ -3149,6 +3149,35 @@ func test_whole_conveyor_waits_for_a_raised_mast() -> void:
 	check(is_equal_approx(belt._speed, Conveyor.SPEED), "Bahn läuft nicht wieder an")
 
 
+func test_whole_windows_show_the_real_stock() -> void:
+	await _start()
+	var view: WindowView = _game.get_node("WindowView")
+	_player.global_position = Vector3(0, 0.1, 5.0)
+	await _frames(3)
+	check(view.map == null, "Karte entsteht, obwohl niemand draußen ist")
+	var rack := _game.add_rack(Vector3(-16.0, 0, 9.0), 0.0)
+	var pallet := _game._add_pallet([], Transform3D())
+	for i in 20:
+		pallet.add_crate(&"zitronen")
+	rack.put(pallet, 7)
+	_player.global_position = Vector3(-34, 0.1, 9.0)
+	_player.reset_physics_interpolation()
+	view._wait = 0.0
+	await _frames(5)
+	check(view.map != null, "Draußen fehlt die Karte")
+	if view.map == null:
+		return
+	var image := view._image
+	var spot := rack.slot_transform(7).origin
+	var cell := func(at: Vector3) -> Color:
+		return image.get_pixel(int((at.x - Hall.WEST) / WindowView.CELL), int((at.z - Hall.NORTH) / WindowView.CELL))
+	var here: Color = cell.call(spot)
+	check(absf(here.a * WindowView.TALLEST - spot.y - pallet.height()) < 0.05, "Stapel %.2f m hoch" % (here.a * WindowView.TALLEST))
+	check(absf(here.r - Goods.mark(&"zitronen").r) < 0.02, "Falsche Farbe: %s" % here)
+	check(cell.call(Vector3(-6.0, 0, 9.0)).a == 0.0, "Ware im leeren Gang")
+	check(_game.hall.pane.get_shader_parameter("stock") == view.map, "Fenster kennt die Karte nicht")
+
+
 func test_whole_solar_panels_keep_clear_of_the_roof_units() -> void:
 	await _start()
 	var hall := _game.hall
