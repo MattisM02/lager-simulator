@@ -16,6 +16,7 @@ const VIEWS := {
 	"fahrrad": [Vector3(1.4, 1.2, 2.6), Vector3(3.6, 0.6, 4.0), 45.0],
 	"figur": [Vector3(0.9, 1.6, 9.6), Vector3(0, 1.1, 8), 45.0],
 	"figur_vorn": [Vector3(0.55, 1.65, 6.6), Vector3(0, 1.35, 8), 40.0],
+	"hof_west": [Vector3(-27, 1.7, -46), Vector3(-42, 3.6, -28), 70.0],
 	"tore": [Vector3(9, 1.7, -7), Vector3(16, 1.8, -18), 70.0],
 	"leitstand": [Vector3(-7, 1.7, -11), Vector3(-7, 1.4, -18), 70.0],
 	"decke": [Vector3(0, 1.7, 10), Vector3(6, 6.5, 0), 70.0],
@@ -44,6 +45,8 @@ const VIEWS := {
 	"stapler_mast": [Vector3(9.0, 1.7, 5.4), Vector3(10.4, 1.2, 6.3), 55.0],
 	"personal": [Vector3(14.5, 1.5, -6.0), Vector3(14.5, 1.0, -9), 65.0],
 	"personal_links": [Vector3(13.1, 1.62, -7.75), Vector3(13.1, 1.4, -9), 62.0],
+	"gesichter_links": [Vector3(13.3, 1.62, -8.1), Vector3(13.3, 1.55, -9), 50.0],
+	"gesichter_rechts": [Vector3(15.7, 1.62, -8.1), Vector3(15.7, 1.55, -9), 50.0],
 	"personal_rechts": [Vector3(15.7, 1.62, -7.75), Vector3(15.7, 1.4, -9), 62.0],
 	"boden": [Vector3(15, 1.6, -6.5), Vector3(15, 0.0, -13), 65.0],
 	"ecke": [Vector3(18.6, 1.6, -11.5), Vector3(24, 0.4, -17), 60.0],
@@ -69,7 +72,7 @@ const WARMUP := 50
 const MEASURED := 60
 
 var _game: Game
-var _options := {"sorte": "", "lachen": "0", "wischen": "0", "stufe": "0", "standort": "0", "regen": "0", "runden": "3", "mittel": str(Wear.MEDIUM_SHARE), "kleinteile": str(Wear.litter), "nur": "", "alter": str(RackWear.USED)}
+var _options := {"fluegel": "0", "sorte": "", "lachen": "0", "wischen": "0", "stufe": "0", "standort": "0", "regen": "0", "runden": "3", "mittel": str(Wear.MEDIUM_SHARE), "kleinteile": str(Wear.litter), "nur": "", "alter": str(RackWear.USED)}
 
 
 func _initialize() -> void:
@@ -100,6 +103,8 @@ func _run() -> void:
 	_game.choose_quality(int(_options.stufe))
 	if int(_options.regen) > 0:
 		_game.weather.pour()
+	if int(_options.fluegel) > 0:
+		_game._wing.grow(int(_options.fluegel))
 	if int(_options.lachen) > 0:
 		await process_frame
 		_spill(int(_options.lachen))
@@ -113,7 +118,8 @@ func _run() -> void:
 	root.add_child(camera)
 	camera.make_current()
 	RenderingServer.frame_pre_draw.connect(func() -> void:
-		camera.cull_mask = Game.EVERYTHING if _game.hall.sees_outside(camera) else Game.EVERYTHING & ~Layers.OUTSIDE)
+		camera.cull_mask = Game.EVERYTHING if _game.hall.sees_outside(camera) else Game.EVERYTHING & ~Layers.OUTSIDE
+		_game.spare_inside(_game.hall.hides_inside(camera)))
 	var viewport := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
 	var wanted: PackedStringArray = _options.nur.split(",", false)

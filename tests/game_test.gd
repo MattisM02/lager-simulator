@@ -2494,9 +2494,12 @@ func test_hall_skips_the_outside_only_when_no_gate_shows() -> void:
 		camera.global_position = view[0]
 		camera.rotation.y = view[1]
 		check(hall.sees_outside(camera) == view[2], "Außenwelt falsch beim Blick %s" % view[3])
+		check(hall.hides_inside(camera) == (view[3] == "vom Hof"), "Hallenwand verdeckt falsch beim Blick %s" % view[3])
 	camera.position = Vector3(0, 1.7, 0)
 	hall.set_open(0.3)
 	check(hall.sees_outside(camera), "Außenwelt fehlt, während das Dach ausblendet")
+	camera.position = Vector3(0, 1.7, -30)
+	check(not hall.hides_inside(camera), "Halle fehlt, während das Dach ausblendet")
 	hall.set_open(0.0)
 	camera.queue_free()
 

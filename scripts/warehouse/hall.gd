@@ -369,6 +369,22 @@ func _build_floor() -> void:
 		_content.add_child(pallet)
 
 
+## Was hinter geschlossener Wand liegt, muss vom Hof aus nicht gezeichnet werden, siehe hides_inside().
+func _blind(size: Vector3, at: Vector3) -> void:
+	var box := BoxOccluder3D.new()
+	box.size = size
+	var blind := OccluderInstance3D.new()
+	blind.occluder = box
+	blind.position = at
+	_content.add_child(blind)
+
+
+## Steht die Kamera draußen unter Dachhöhe, verdecken die Wände das Innere bis auf den Blick durch die Tore.
+func hides_inside(camera: Camera3D) -> bool:
+	var at := camera.global_position
+	return at.y < HEIGHT - 0.5 and _shown_fading[0].transparency == 0.0 and not floor_rect().grow(1.0).has_point(Vector2(at.x, at.z))
+
+
 func _build_walls() -> void:
 	var length := south - NORTH
 	var middle := (south + NORTH) / 2
@@ -382,6 +398,9 @@ func _build_walls() -> void:
 		_body(Vector3(part, HEIGHT, 0.3), Vector3(side * (gate + part / 2), HEIGHT / 2, NORTH - 0.15))
 	_body(Vector3(DRIVE_GATE_WIDTH, HEIGHT - 4.5, 0.3), Vector3(0, (HEIGHT + 4.5) / 2, NORTH - 0.15))
 
+	_blind(Vector3(0.02, HEIGHT, length), Vector3(WEST - 0.15, HEIGHT / 2, middle))
+	_blind(Vector3(0.02, HEIGHT, length), Vector3(EAST + 0.15, HEIGHT / 2, middle))
+	_blind(Vector3(width, HEIGHT, 0.02), Vector3(0, HEIGHT / 2, south + 0.15))
 	var panel := _lining()
 	var plinth := Wear.concrete(PLINTH, 0.35)
 	var glass := Site.glass(1.0, 1.1)
@@ -442,6 +461,7 @@ func _build_walls() -> void:
 		low.box(blue, Vector3(part, 0.28, 0.33), Vector3(x, 1.14, NORTH - 0.15))
 		low.box(panel, Vector3(part, CUT - 1.0, 0.3), Vector3(x, (CUT + 1.0) / 2, NORTH - 0.15))
 		high.box(panel, Vector3(part, HEIGHT - CUT, 0.3), Vector3(x, (HEIGHT + CUT) / 2, NORTH - 0.15))
+		_blind(Vector3(part, HEIGHT, 0.02), Vector3(x, HEIGHT / 2, NORTH - 0.15))
 		from = opening.y
 	for side: float in [-1.0, 1.0]:
 		low.box(frame, Vector3(0.2, CUT, 0.44), Vector3(side * gate, CUT / 2, NORTH - 0.15))
