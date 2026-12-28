@@ -280,18 +280,20 @@ func append(mat: Material, arrays: Array, where: Transform3D, turned: Basis) -> 
 	return self
 
 
-func mesh() -> ArrayMesh:
+## share: nur der Anfang jeder Fläche, etwa die ersten 12 von 20 gleichen Körpern.
+func mesh(share := 1.0) -> ArrayMesh:
 	var result := ArrayMesh.new()
 	for mat: Material in _surfaces:
 		var part: Part = _surfaces[mat]
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = part.points
-		arrays[Mesh.ARRAY_NORMAL] = part.normals
-		arrays[Mesh.ARRAY_TEX_UV] = part.uvs
+		var points := roundi(part.points.size() * share)
+		arrays[Mesh.ARRAY_VERTEX] = part.points.slice(0, points)
+		arrays[Mesh.ARRAY_NORMAL] = part.normals.slice(0, points)
+		arrays[Mesh.ARRAY_TEX_UV] = part.uvs.slice(0, points)
 		if not part.colors.is_empty():
-			arrays[Mesh.ARRAY_COLOR] = part.colors
-		arrays[Mesh.ARRAY_INDEX] = part.indices
+			arrays[Mesh.ARRAY_COLOR] = part.colors.slice(0, points)
+		arrays[Mesh.ARRAY_INDEX] = part.indices.slice(0, roundi(part.indices.size() * share))
 		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		result.surface_set_material(result.get_surface_count() - 1, mat)
 	return result

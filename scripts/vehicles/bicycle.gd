@@ -23,18 +23,11 @@ var _load: Array[MeshInstance3D] = []
 
 func _build() -> void:
 	title = "Fahrrad"
-	max_forward = 6.4
-	max_reverse = 0.9
-	acceleration = 2.6
-	braking = 6.0
-	coasting = 0.55
+	_set_drive(Balance.BICYCLE)
 	wheelbase = 1.08
 	shades = [Rect2(-0.15, 0.13, 0.3, 0.74), Rect2(-0.15, -0.95, 0.3, 0.74), Rect2(-0.4, -0.95, 0.8, 1.9)]
 	axle_z = 0.5
 	tracks = [Vector3(0, 0.5, 0.032)]
-	max_steer = deg_to_rad(48.0)
-	steer_speed = deg_to_rad(130.0)
-	grip = 4.6
 	seat = Vector3(0, 0, 0.27)
 	eye_height = 1.62
 	hip = Vector3(0, 1.03, 0.27)

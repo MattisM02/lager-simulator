@@ -5,10 +5,10 @@ extends Node3D
 const GRID := 0.5
 const ITEMS := {
 	&"regal": {"name": "Palettenregal", "price": Rack.PRICE, "size": Vector3(2.86, 5.4, 1.2)},
-	&"bt": {"name": "BT", "price": 1500, "size": Vector3(0.9, 1.6, 2.6)},
+	&"bt": {"name": "BT", "price": Balance.PALLET_JACK.price, "size": Vector3(0.9, 1.6, 2.6)},
 	# middle: So weit liegt die Mitte hinter dem Ursprung des Fahrzeugs.
-	&"langer_bt": {"name": "Großer BT", "price": 6000, "size": Vector3(0.9, 1.6, 5.1), "middle": 1.4},
-	&"stapler": {"name": "Gabelstapler", "price": 4000, "size": Vector3(1.2, 2.0, 3.2)},
+	&"langer_bt": {"name": "Großer BT", "price": Balance.LONG_JACK.price, "size": Vector3(0.9, 1.6, 5.1), "middle": 1.4},
+	&"stapler": {"name": "Gabelstapler", "price": Balance.FORKLIFT.price, "size": Vector3(1.2, 2.0, 3.2)},
 }
 const GOOD := Color(0.2, 0.9, 0.4)
 const BAD := Color(0.95, 0.16, 0.1)
@@ -44,6 +44,8 @@ var _marking := ShaderMaterial.new()
 var _doom := ShaderMaterial.new()
 ## Regal unter der Maus, ohne Werkzeug.
 var _glow := ShaderMaterial.new()
+## Mauszeiger im Bild, INF = noch nichts gehört.
+var _pointer := Vector2.INF
 var _hovered: Rack
 var _look: Material
 ## Regal, das gerade eingefärbt ist: ein Klick risse es ab, oder die Maus zeigt darauf.
@@ -216,6 +218,8 @@ func _process(delta: float) -> void:
 	_show_zones(delta)
 	_note.visible = false
 	if not is_active():
+		# Bis zum nächsten Mal steht die Maus womöglich woanders.
+		_pointer = Vector2.INF
 		tool = &""
 		_steps.clear()
 		_row.clear()
@@ -272,7 +276,7 @@ func _process(delta: float) -> void:
 		_show_move(delta)
 		return
 	var free := tool == &"" and get_viewport().gui_get_hovered_control() == null
-	_helper = _game.crew.under(get_viewport().get_mouse_position() if free else Vector2(-999, -999), rig.camera)
+	_helper = _game.crew.under(_mouse() if free else Vector2(-999, -999), rig.camera)
 	if tool == &"" and rig.aerial() < 0.1:
 		# In Augenhöhe der Regale gemessen, sonst träfe man von schräg oben das Regal dahinter.
 		hover(rack_at(mouse_on_floor(2.0)) if free and _helper == null else null)
@@ -441,7 +445,17 @@ func _mark(rack: Rack, look: Material) -> void:
 	_doomed = rack
 
 
+## Wo die Maus steht. Nachfragen bei Windows hält das Bild gelegentlich mehrere Millisekunden auf,
+## darum merkt sich die Planung, was die Mausereignisse sagen.
+func _mouse() -> Vector2:
+	if not _pointer.is_finite():
+		_pointer = get_viewport().get_mouse_position()
+	return _pointer
+
+
 func _input(event: InputEvent) -> void:
+	if event is InputEventMouse:
+		_pointer = event.position
 	# Hier und nicht unten: Losgelassen wird auch über einer Tafel.
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
 		_row.clear()
@@ -456,6 +470,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_row.clear()
 		_let_go()
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_pointer = Vector2.INF
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -497,7 +513,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func mouse_on_floor(height := 0.0) -> Vector3:
 	var camera := get_viewport().get_camera_3d()
-	var mouse := get_viewport().get_mouse_position()
+	var mouse := _mouse()
 	var hit: Variant = Plane(Vector3.UP, height).intersects_ray(camera.project_ray_origin(mouse), camera.project_ray_normal(mouse))
 	return hit if hit != null else Vector3(1000, 0, 0)
 

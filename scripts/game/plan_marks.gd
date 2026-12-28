@@ -187,13 +187,13 @@ func _seat_racks() -> void:
 		if not rack.tag or not rack.tag.visible:
 			continue
 		var home := rack.to_global(Vector3(0, Rack.TAG_HEIGHT, 0))
-		rack.tag.global_position = home
-		if camera.is_position_behind(home):
-			continue
-		var at := camera.unproject_position(home)
+		var at := Vector2.INF if camera.is_position_behind(home) else camera.unproject_position(home)
 		var close := false
 		for card: Rect2 in near:
 			close = close or card.has_point(at)
+		# Nur bewegen, was sich bewegt: Jedes Setzen meldet Schild und Balken neu an den Renderer.
+		if not rack.tag.global_position.is_equal_approx(home):
+			rack.tag.global_position = home
 		if not close:
 			continue
 		var shift := beside(Crew.tag_rect(rack.tag, camera), screen, panels)
@@ -300,7 +300,7 @@ func show_marks(amount: float, delta: float) -> void:
 			_signs[lane].text += "\nLkw voll: +%s" % Ui.euro(_game.full_truck_bonus(lane))
 		_loads[lane].set_shader_parameter("fields", load_colors(truck))
 		_loads[lane].set_shader_parameter("drop", Crew.tag_size(_signs[lane]).y / 2 + LOAD_BAR / 2)
-	var waiting := get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size()
+	var waiting := get_tree().get_nodes_in_group("loose").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size()
 	_bonus_sign.visible = waiting > 0
 	_bonus_sign.text = "%d× einlagern\n+%s" % [waiting, Ui.euro(waiting * _game.storing_pay())]
 	var wing := _game.progress.wing_income()

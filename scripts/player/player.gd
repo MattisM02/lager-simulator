@@ -8,16 +8,18 @@ signal packed(pallet: Pallet)
 signal series_learned
 signal desk_used
 
-const WALK_SPEED := 4.5
+const WALK_SPEED := Balance.WALK_SPEED
 const ACCELERATION := 35.0
 const AIR_ACCELERATION := 8.0
-const JUMP_VELOCITY := 4.2
+const JUMP_VELOCITY := Balance.JUMP_VELOCITY
 const MOUSE_SENSITIVITY := 0.0022
 const MAX_PITCH := CameraRig.MAX_PITCH
 const BACK_REACH := 0.4
 const EYE_HEIGHT := 1.65
 const REACH := 2.6
-const MAX_CARRIED := 2
+## Was man nicht ansieht, ist bis hier gemeint; genau voraus reicht es 0,7 m weiter.
+const NEAR := 1.9
+const MAX_CARRIED := Balance.MAX_CARRIED
 const FORK_BUTTONS := [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT]
 
 ## Aus für Werkzeuge, die die Szene zeigen, ohne die Maus zu übernehmen.
@@ -29,10 +31,9 @@ const STRIDE := 0.85
 const HOLD := 0.4
 const NEXT := 0.27
 
-## Rennen: so viel schneller, so viele Sekunden am Stück, so lange zum Verschnaufen.
-const SPRINT := 1.4
-const BREATH := 6.0
-const RECOVER := 5.0
+const SPRINT := Balance.SPRINT
+const BREATH := Balance.BREATH
+const RECOVER := Balance.RECOVER
 ## Wer ganz außer Puste war, rennt erst ab diesem Rest wieder. Sonst stottert es.
 const SECOND_WIND := 0.3
 
@@ -89,6 +90,7 @@ var _right_at := Vector3.ZERO
 @onready var rig: CameraRig = $Head
 @onready var _shape: CollisionShape3D = $Shape
 @onready var _avatar: Avatar = $Avatar
+@onready var _far_shadow := FarShadow.new(_avatar)
 
 
 func _ready() -> void:
@@ -159,6 +161,7 @@ func _over_shoulder(basis_now: Basis) -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
+	_far_shadow.update()
 	_go_on(delta)
 	_show_mark()
 	if vehicle:
@@ -468,9 +471,12 @@ func find_target() -> Node3D:
 	if hit and _usable(hit.collider):
 		return hit.collider
 	var best: Node3D = null
-	var best_score := 1.9
+	var best_score := NEAR
 	var flat := Vector3(forward.x, 0, forward.z).normalized()
-	for node: Node3D in get_tree().get_nodes_in_group("vehicles") + get_tree().get_nodes_in_group("pallets") + _carried_pallets():
+	var around := get_tree().get_nodes_in_group("vehicles")
+	around.append_array(Pallet.near(get_tree(), global_position, NEAR + 1.0))
+	around.append_array(_carried_pallets())
+	for node: Node3D in around:
 		var offset := node.global_position - global_position
 		if absf(offset.y) > 0.6 or not _usable(node):
 			continue

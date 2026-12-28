@@ -33,44 +33,37 @@ enum Quality { HIGH, MEDIUM, LOW }
 const EVERYTHING := 0xFFFFF
 const QUALITY_NAMES: Array[String] = ["Hoch", "Mittel", "Niedrig"]
 
-const START_MONEY := 1500
-## Eilaufträge: Dauer, Lohn und wie viele Sekunden dazwischen liegen (mindestens, höchstens).
-const RUSH_TIME := 150.0
-const RUSH_FACTOR := 2.0
-## Eine gefragte Ware zahlt so lange ein Mehrfaches.
-const DEMAND_TIME := 120.0
-const DEMAND_FACTOR := 4.0
-const DEMAND_PAUSE := Vector2(140.0, 240.0)
-const RUSH_PAUSE := Vector2(90.0, 170.0)
-const ORDER_INTERVAL := 45.0
-## Anruf am Leitstand: Pause danach, Zuschlag und wie viele Aufträge verladen sein müssen.
-const CALL_PAUSE := 120.0
-const CALL_FACTOR := 1.5
-const CALL_AFTER := 2
-const MAX_ORDERS := 4
+const START_MONEY := Balance.START_MONEY
+const RUSH_TIME := Balance.RUSH_TIME
+const RUSH_FACTOR := Balance.RUSH_FACTOR
+const DEMAND_TIME := Balance.DEMAND_TIME
+const DEMAND_FACTOR := Balance.DEMAND_FACTOR
+const DEMAND_PAUSE := Balance.DEMAND_PAUSE
+const RUSH_PAUSE := Balance.RUSH_PAUSE
+const ORDER_INTERVAL := Balance.ORDER_INTERVAL
+const CALL_PAUSE := Balance.CALL_PAUSE
+const CALL_FACTOR := Balance.CALL_FACTOR
+const CALL_AFTER := Balance.CALL_AFTER
+const MAX_ORDERS := Balance.MAX_ORDERS
 ## Alle so viele Sekunden rechnet die zweite Halle ab.
 const WING_PAYOUT := 5.0
-## So lange zählt der nächste Griff noch zur Folge; je Griff gibt es so viele Euro mehr.
-const GRIP_TIME := 9.0
-const MAX_GRIPS := 10
-const GRIP_PAY := 1.0
-## Prämie fürs Einlagern. Wer die Fachmitte auf eine Handbreit trifft, bekommt das Doppelte.
-const STORE_PAY := 12.0
-const PRECISE := 0.12
+const GRIP_TIME := Balance.GRIP_TIME
+const MAX_GRIPS := Balance.MAX_GRIPS
+const GRIP_PAY := Balance.GRIP_PAY
+const STORE_PAY := Balance.STORE_PAY
+const PRECISE := Balance.PRECISE
 ## So nah an einem Platz im Wareneingang belegt eine Palette ihn.
 const SLOT_REACH := 1.5
-## Tour: Wer die nächste Palette rasch einlagert, bekommt mehr, ab der dritten das Doppelte.
-const TOUR_TIME := 35.0
-const TOUR_STEP := 0.5
-const TOUR_FULL := 3
-const DELIVERY_TIME := 5.0
-const DELIVERY_CRATES := 20
-const EXTENSION_PRICE := 3000
+const TOUR_TIME := Balance.TOUR_TIME
+const TOUR_STEP := Balance.TOUR_STEP
+const TOUR_FULL := Balance.TOUR_FULL
+const DELIVERY_TIME := Balance.DELIVERY_TIME
+const DELIVERY_CRATES := Balance.DELIVERY_CRATES
+const EXTENSION_PRICE := Balance.EXTENSION_PRICE
 const SAVE_PATH := "user://spielstand.dat"
 const SAVE_VERSION := 1
 const SAVE_INTERVAL := 20.0
-## Länger als so viele Sekunden arbeitet das Personal nicht allein weiter.
-const MAX_AWAY := 8 * 3600
+const MAX_AWAY := Balance.MAX_AWAY
 
 var money := START_MONEY
 var orders: Array[Order] = []
@@ -112,12 +105,15 @@ var _reserved := {}
 var _coming: Array[Dictionary] = []
 ## Je Bahn die verladefertigen Paletten, die auf den Lkw warten.
 var _waiting: Array[Array] = [[], [], []]
-## Fährt ein Lkw voll ab, gibt es diesen Anteil vom Lohn seiner Aufträge obendrauf.
-const FULL_TRUCK := 0.1
+const FULL_TRUCK := Balance.FULL_TRUCK
 ## Lohn, der sich je Tor seit der letzten Abfahrt angesammelt hat, und ob man selbst mitgeladen hat.
 var _lane_pay: Array[int] = [0, 0, 0]
 var _lane_own: Array[bool] = [false, false, false]
 var _save_timer := SAVE_INTERVAL
+## Paletten, denen das Personal etwas entnommen hat, was man ihnen noch nicht ansieht.
+var _emptied: Array[Pallet] = []
+## Laufende Aufgabe, die den Spielstand schreibt, −1 = keine.
+var _saving := -1
 ## Gespielte Sekunden seit dem Laden, Pausen zählen nicht.
 var _clock := 0.0
 var _staff_time := 0.0
@@ -131,8 +127,13 @@ var _quality := Quality.HIGH
 var _auto_quality := true
 ## Niedrig mit weniger Bildpunkten: der letzte Ausweg der Automatik.
 var _fewer_pixels := false
-var _slow_time := 0.0
-var _watched_time := 0.0
+var _quality_watch := QualityWatch.new()
+## Wann das Bild begann und wie lange die Skripte daran rechneten, für die Automatik der Grafikstufe.
+var _frame_begun := 0
+var _script_time := 0.0
+## Was die Regalschilder zeigen sollen, und wie viele Bilder es noch dauert, bis alle es tun.
+var _tags_shown := []
+var _tags_left := 0
 
 @onready var hall: Hall = $Warehouse
 @onready var player: Player = $Player
@@ -228,13 +229,14 @@ func _ready() -> void:
 	add_child(WindowView.new(self))
 	# Einmal unter dem Boden: So sind Staub und Regalteile übersetzt, bevor man sie braucht.
 	Rack.steps()
+	Goods.warm_up()
 	Dust.puff(self, Vector3(0, -30, 0), Vector2.ONE)
 	Confetti.rain(self, Vector3(0, -30, 0), 1.0, 4).name = "WarmUp"
 
 
 ## Das Lager am ersten Tag.
 func _set_up() -> void:
-	money = START_MONEY + 1000 * progress.stars
+	money = START_MONEY + Balance.STAR_MONEY * progress.stars
 	if progress.site > 0:
 		hall.south += Hall.EXTENSION * mini(progress.site, 3)
 		hall.rebuild()
@@ -255,6 +257,7 @@ func _set_up() -> void:
 
 func _enter_tree() -> void:
 	RenderingServer.frame_pre_draw.connect(_skip_outside)
+	get_tree().process_frame.connect(func() -> void: _frame_begun = Time.get_ticks_usec())
 	# Vor der Halle, die gleich in den Farben des Standorts gebaut wird.
 	if _keeps_save():
 		_saved = read_save()
@@ -280,6 +283,7 @@ func _greet() -> void:
 
 
 func _exit_tree() -> void:
+	_finish_saving()
 	RenderingServer.frame_pre_draw.disconnect(_skip_outside)
 
 
@@ -295,6 +299,7 @@ func _process(delta: float) -> void:
 			tour = 0
 			_show_storing_pay()
 	_load_waiting()
+	_show_emptied()
 	_grow_wing()
 	_worth_seeing = maxf(_worth_seeing - delta, 0.0)
 	if _worth_seeing > 0.0 and player.rig.is_plan():
@@ -311,8 +316,7 @@ func _process(delta: float) -> void:
 	var racks := get_tree().get_nodes_in_group("racks")
 	# Der Balken sagt, wie voll ein Regal ist. Zahlen gibt es näher dran, unter der Maus und mit F1.
 	var brief := player.rig.zoom > 0.76 and not marks.full
-	for rack: Rack in racks:
-		rack.show_tag(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), player.rig.camera.global_rotation.y, brief)
+	_show_rack_tags(racks, 1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), brief)
 	marks.show_marks(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), delta)
 	player.rig.room = hall.floor_rect()
 	# Steil von oben gesehen spiegelt der Hallenboden sonst die hohe Sonne als weißen Fleck.
@@ -333,7 +337,7 @@ func _process(delta: float) -> void:
 			player.vehicle.show_way(Guide.next_step(self) if guide_on else {})
 	_clock += delta
 	if DisplayServer.get_name() != "headless" and get_window().has_focus():
-		watch_speed(delta)
+		watch_speed(delta, _own_work())
 	progress.tick(delta)
 	progress.check_goal()
 	progress.check_milestones()
@@ -356,7 +360,7 @@ func _process(delta: float) -> void:
 	if _save_timer <= 0.0:
 		_save_timer = SAVE_INTERVAL
 		if _keeps_save():
-			save_game()
+			_save_aside(to_save())
 	_run_rush(delta)
 	_run_demand(delta)
 	call_left = maxf(call_left - delta, 0.0)
@@ -412,10 +416,32 @@ func wing_rect() -> Rect2:
 	return Rect2(Wing.EAST - Wing.WIDTH, Wing.SOUTH - Wing.SECTION * _wing.built, Wing.WIDTH, Wing.SECTION * _wing.built)
 
 
-## Unmittelbar vor dem Zeichnen, wenn die Kamera für dieses Bild schon steht.
+## Ein- und Ausblenden, Drehen und Zoomen ändern alle Schilder zugleich. Jedes neu zu setzen, kostet:
+## Darum ist je Bild nur jedes vierte dran, bis alle so weit sind.
+func _show_rack_tags(racks: Array[Node], amount: float, brief: bool) -> void:
+	const PARTS := 4
+	var yaw := player.rig.camera.global_rotation.y
+	var now := [amount, brief, absf(sin(yaw)) > 0.7, racks.size()]
+	if now != _tags_shown:
+		_tags_shown = now
+		_tags_left = PARTS
+	var part := Engine.get_process_frames() % PARTS
+	for i in racks.size():
+		if _tags_left <= 0 or warm_up or i % PARTS == part:
+			(racks[i] as Rack).show_tag(amount, yaw, brief)
+	_tags_left -= 1
+
+
+## Unmittelbar vor dem Zeichnen, wenn die Kamera für dieses Bild schon steht und alle Skripte fertig sind.
 func _skip_outside() -> void:
+	_script_time = (Time.get_ticks_usec() - _frame_begun) / 1000.0
 	var camera := player.rig.camera
 	camera.cull_mask = EVERYTHING if hall.sees_outside(camera) else EVERYTHING & ~Layers.OUTSIDE
+	var lift := player.vehicle as Forklift
+	var eye := lift.rear_eye() if lift else null
+	if eye:
+		var at := Vector2(eye.global_position.x, eye.global_position.z)
+		eye.cull_mask = (EVERYTHING if hall.sees_outside(eye) else EVERYTHING & ~Layers.OUTSIDE) & (~Layers.EVENING if hall.floor_rect().has_point(at) else EVERYTHING)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -430,33 +456,37 @@ func _unhandled_input(event: InputEvent) -> void:
 func choose_quality(choice: int) -> void:
 	_auto_quality = choice == Settings.AUTO
 	_fewer_pixels = false
-	_watched_time = 0.0
-	_slow_time = 0.0
+	_quality_watch.reset()
+	if _auto_quality:
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	set_quality(Quality.HIGH if _auto_quality else choice as Quality)
 
 
-## Unter 40 Bildern pro Sekunde über fast die ganzen letzten vier Sekunden: eine Stufe herunter.
-## Einzelne Hänger (Laden, Ausbau) zählen nicht.
-func watch_speed(delta: float) -> void:
-	if not _auto_quality or delta > 0.5:
+## Schaltet die Grafikstufe herunter, wenn das Spiel selbst auf Dauer zu langsam ist, und wieder hinauf,
+## wenn reichlich Luft ist. work: eigene Arbeit am letzten Bild in Sekunden, 0 = unbekannt.
+func watch_speed(delta: float, work := 0.0) -> void:
+	if not _auto_quality:
 		return
-	_watched_time += delta
 	# Ein Bildschirm mit 30 Hz zeigt nie mehr, das ist kein Ruckeln.
 	var rate := DisplayServer.screen_get_refresh_rate()
-	if delta > 1.0 / (minf(40.0, rate * 0.8) if rate > 0.0 else 40.0):
-		_slow_time += delta
-	if _watched_time < 4.0:
+	var goal := 1.0 / (minf(60.0, rate) if rate > 0.0 else 60.0)
+	var change := _quality_watch.feed(delta, work, goal, _quality == Quality.MEDIUM)
+	# Unter Niedrig gibt es noch eine Stufe: weniger Bildpunkte.
+	var level := clampi(_quality + int(_fewer_pixels) + change, 0, Quality.LOW + 1)
+	if level == _quality + int(_fewer_pixels):
 		return
-	var slow := _slow_time > 0.8 * _watched_time
-	_watched_time = 0.0
-	_slow_time = 0.0
-	if not slow:
-		return
-	if _quality == Quality.LOW:
-		_fewer_pixels = true
-		_auto_quality = false
-	set_quality(mini(_quality + 1, Quality.LOW) as Quality)
+	_fewer_pixels = level > Quality.LOW
+	set_quality(mini(level, Quality.LOW) as Quality)
 	message.emit("Grafik automatisch auf %s gestellt. F3 ändert sie." % QUALITY_NAMES[_quality])
+
+
+## Wie lange Prozessor und Grafikkarte am letzten Bild gearbeitet haben, ohne Warten; die längere Zeit zählt.
+func _own_work() -> float:
+	var view := get_viewport().get_viewport_rid()
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(view)
+	if gpu <= 0.0:
+		return 0.0
+	return maxf(gpu, _script_time + RenderingServer.get_frame_setup_time_cpu() + RenderingServer.viewport_get_measured_render_time_cpu(view)) / 1000.0
 
 
 ## Mittel spart indirektes Licht, Niedrig zusätzlich Spiegelungen, Kantenglättung und die
@@ -814,10 +844,15 @@ func _take(order: Order, left: Dictionary) -> bool:
 
 ## Woher das Personal eine Ware holt: zuerst von unten, angebrochene Paletten vor vollen.
 func sources_of(good: StringName) -> Array[Pallet]:
-	var result := _open_pallets().filter(func(pallet: Pallet) -> bool: return good in pallet.crates)
-	result.sort_custom(func(a: Pallet, b: Pallet) -> bool:
-		var high := roundi(a.global_position.y) - roundi(b.global_position.y)
-		return high < 0 if high != 0 else a.crates.size() < b.crates.size())
+	var found := _open_pallets().filter(func(pallet: Pallet) -> bool: return good in pallet.crates)
+	# Zahlen statt eines Vergleichs in GDScript: Höhe, dann Kisten, dann die Stelle in found.
+	var order := PackedInt64Array()
+	for i in found.size():
+		order.append((roundi(found[i].global_position.y) * 100 + found[i].crates.size()) * 100000 + i)
+	order.sort()
+	var result: Array[Pallet] = []
+	for key in order:
+		result.append(found[posmod(key, 100000)])
 	return result
 
 
@@ -830,20 +865,34 @@ func _open_pallets() -> Array[Pallet]:
 	return result
 
 
+## Gebucht wird alles sofort. Nur das Aussehen der Paletten folgt nach und nach, siehe _show_emptied().
 func _ship_by_staff(order: Order) -> void:
 	for good: StringName in order.lines:
 		var missing: int = order.lines[good]
 		for pallet in sources_of(good):
 			while missing > 0 and good in pallet.crates:
-				pallet.remove_crate(good)
+				pallet.crates.remove_at(pallet.crates.rfind(good))
 				missing -= 1
+			if pallet not in _emptied:
+				_emptied.append(pallet)
 			if pallet.crates.is_empty():
 				# Leere Paletten räumt das Personal weg, sonst wäre der Platz verloren.
 				pallet.remove_from_group("pallets")
 				pallet.set_carried(true)
 				pallet.queue_free()
+			if missing == 0:
+				break
 	_settle_order(order, Crew.bay(order.lane, order.helper), false)
 	crew.learn(order.helper)
+
+
+## Zeigt je Bild auf einer Palette, was das Personal ihr entnommen hat: Alle in einem Zug hielten das Bild an.
+func _show_emptied() -> void:
+	while not _emptied.is_empty():
+		var pallet: Variant = _emptied.pop_back()
+		if is_instance_valid(pallet) and not pallet.is_queued_for_deletion():
+			pallet._refresh()
+			return
 
 
 ## Der Einkäufer bestellt, wovon weniger als eine halbe Palette da ist.
@@ -1177,9 +1226,8 @@ func free_inbound_slots() -> Array[int]:
 	for slot in Report.INBOUND_SLOTS:
 		area = area.expand(Hall.inbound_slot(slot))
 	area = area.grow(SLOT_REACH)
-	# Fast alle Paletten stehen in den Regalen: Die fallen hier auf einen Schlag heraus.
 	var near: Array[Vector3] = []
-	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+	for pallet in Pallet.near(get_tree(), area.get_center(), area.size.length() / 2):
 		var at := pallet.global_position
 		if area.has_point(at):
 			near.append(at)
@@ -1721,25 +1769,44 @@ func save_game() -> void:
 	_write_save(to_save())
 
 
+## Sichert, ohne das Bild anzuhalten. Der Stand ist eine Kopie, das Spiel darf weiterlaufen.
+func _save_aside(data: Dictionary, path := SAVE_PATH) -> void:
+	_finish_saving()
+	_saving = WorkerThreadPool.add_task(_write_file.bind(data.duplicate(true), path), false, "Spielstand")
+
+
+## Wartet, bis nichts mehr geschrieben wird. Vor allem, was die Datei anfasst, und vor dem Ende.
+func _finish_saving() -> void:
+	if _saving >= 0:
+		WorkerThreadPool.wait_for_task_completion(_saving)
+		_saving = -1
+
+
 ## Neu anfangen. Der alte Stand bleibt neben dem neuen liegen, falls es ein Versehen war.
 func start_over() -> void:
 	if not _keeps_save():
 		return
+	_finish_saving()
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.rename_absolute(SAVE_PATH, SAVE_PATH + ".vorher")
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 
 
-## Erst daneben schreiben, dann umbenennen: Bricht das Schreiben ab, bleibt der alte Stand heil.
 func _write_save(data: Dictionary) -> void:
-	var fresh := SAVE_PATH + ".neu"
+	_finish_saving()
+	_write_file(data, SAVE_PATH)
+
+
+## Erst daneben schreiben, dann umbenennen: Bricht das Schreiben ab, bleibt der alte Stand heil.
+static func _write_file(data: Dictionary, path: String) -> void:
+	var fresh := path + ".neu"
 	var file := FileAccess.open(fresh, FileAccess.WRITE)
 	if file == null or not file.store_var(data):
 		push_warning("Spielstand nicht geschrieben: %s" % error_string(FileAccess.get_open_error()))
 		return
 	file.close()
-	DirAccess.rename_absolute(fresh, SAVE_PATH)
+	DirAccess.rename_absolute(fresh, path)
 
 
 ## Der letzte Spielstand oder leer.
@@ -1760,7 +1827,7 @@ func read_save() -> Dictionary:
 ## In Abwesenheit arbeitet das Personal mit halber Kraft weiter, höchstens MAX_AWAY lang.
 func _pay_absence(seconds: float) -> void:
 	var counted := clampf(seconds, 0.0, MAX_AWAY)
-	var amount := roundi(progress.idle_income() * 0.5 * counted)
+	var amount := roundi(progress.idle_income() * Balance.AWAY_SHARE * counted)
 	if counted < 60.0 or amount <= 0:
 		return
 	money += amount

@@ -32,6 +32,10 @@ var _layout := []
 var _break_tag: Label3D
 ## Schild -> die dunkle Karte dahinter.
 var _cards := {}
+## Schild -> genaue Verschiebung; tag.offset folgt in Schritten, die man sieht.
+var _offsets := {}
+## Wege, die gerade geplant werden: {order, index, stops, trips, at} oder leer.
+var _plan := {}
 ## Dateien, die gerade im Hintergrund laden, und die fertigen: Sonst ruckelt es beim Einstellen.
 var _loading: Array[String] = []
 var _loaded: Array[Resource] = []
@@ -128,23 +132,53 @@ func _process(delta: float) -> void:
 			member.show_rank(rank)
 	var seconds := _game.progress.work_time()
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, _game.player.rig.global_position.y) * (1.0 - _game.player.rig.aerial())
+	var stacked := false
 	for i in _members.size():
 		var member := _members[i]
 		var order := _order_of(i)
 		var needs := seconds / _game.progress.skill_pace(i)
 		member.level = _game.progress.skill_level(i)
 		if order != member.order and _grid.is_usable():
-			_close(member)
-			if order:
-				_open(member, order, i)
-				member.start(order, _stops(order, i), _grid, needs)
-			else:
+			if order == null:
+				_close(member)
 				member.rest(_grid.path(member.position, _break_spot(i)))
+			elif _is_planned(order, i):
+				_close(member)
+				_open(member, order, i)
+				member.start(order, _plan.stops, _plan.trips, needs)
+				_plan.clear()
+		member.hands_off = stacked
+		var before := member.pallet.crates.size() if member.pallet else 0
 		member.work(delta, needs)
+		stacked = stacked or member.pallet and member.pallet.crates.size() > before
 		member.show_tag(height)
 	_make_room(delta)
 	_show_break(height)
 	_spread_tags(delta)
+
+
+## Plant die Wege für einen Auftrag, je Bild höchstens einen: Alle auf einmal hielten das Bild an.
+## Wahr, sobald alle feststehen. Wer noch wartet, kommt danach an die Reihe.
+func _is_planned(order: Order, index: int) -> bool:
+	var member := _members[index]
+	# Ein Plan verfällt, wenn sein Auftrag inzwischen weg oder bei jemand anderem ist.
+	if _plan and _order_of(_plan.index) != _plan.order:
+		_plan.clear()
+	if _plan.is_empty():
+		_plan = {"order": order, "index": index, "stops": _stops(order, index), "trips": [], "at": member.position}
+		return false
+	if _plan.index != index:
+		return false
+	# Wer in der Pause noch zum Tisch schlendert, startet von dort, wo er jetzt ist.
+	if _plan.trips.size() == _plan.stops.size() and _plan.at.distance_to(member.position) > 0.05:
+		_plan.trips.remove_at(0)
+		_plan.at = member.position
+		_plan.trips.push_front(_grid.path(_plan.at, _plan.stops[0][0]))
+		return true
+	if _plan.trips.size() < _plan.stops.size():
+		var from: Vector3 = _plan.trips[-1][-1] if _plan.trips else _plan.at
+		_plan.trips.append(_grid.path(from, _plan.stops[_plan.trips.size()][0]))
+	return _plan.trips.size() == _plan.stops.size() and _plan.at.distance_to(member.position) <= 0.05
 
 
 ## Wer unterwegs ist, weicht den anderen und der Spielfigur aus.
@@ -163,12 +197,17 @@ func _make_room(delta: float) -> void:
 		member.dodge(others, _grid, delta)
 
 
-## Stellt die leere Palette für einen Auftrag an die Rampe.
-func _open(member: CrewMember, order: Order, index: int) -> void:
-	member.goods.clear()
+static func _goods_of(order: Order) -> Array[StringName]:
+	var result: Array[StringName] = []
 	for good: StringName in order.lines:
 		for i in order.lines[good]:
-			member.goods.append(good)
+			result.append(good)
+	return result
+
+
+## Stellt die leere Palette für einen Auftrag an die Rampe.
+func _open(member: CrewMember, order: Order, index: int) -> void:
+	member.goods.assign(_goods_of(order))
 	member.pallet = Pallet.create()
 	member.pallet.position = bay(order.lane, index)
 	add_child(member.pallet)
@@ -180,15 +219,12 @@ func _open(member: CrewMember, order: Order, index: int) -> void:
 ## Fertig gepackt rollt sie in den Lkw. Hat sich der Auftrag erledigt, verschwindet sie.
 func _close(member: CrewMember) -> void:
 	var pallet := member.pallet
-	member.pallet = null
-	if pallet == null:
-		return
-	if member.order.work < 1.0:
+	if pallet and member.order.work < 1.0:
 		pallet.queue_free()
-		return
-	while pallet.crates.size() < member.goods.size():
-		pallet.add_crate(member.goods[pallet.crates.size()])
-	_game.send_off(pallet, member.order.lane)
+	elif pallet:
+		member.pack(member.goods.size())
+		_game.send_off(pallet, member.order.lane)
+	member.pallet = null
 
 
 static func rank_of(training: int) -> int:
@@ -238,16 +274,19 @@ func _order_of(index: int) -> Order:
 ## Wege, sonst müssten alle rennen.
 func _stops(order: Order, index: int) -> Array:
 	const TRIPS := 3
-	var goods := _members[index].goods
+	var goods := _goods_of(order)
 	var place := bay(order.lane, index)
 	# Nebeneinander statt ineinander, wenn mehrere dasselbe Ziel haben.
 	var aside := Vector3((index % 4 - 1.5) * 0.6, 0, 0)
 	var ramp := place + Vector3(0, 0, 1.0)
 	var result := []
 	var trips := mini(ceili(goods.size() / 2.0), TRIPS)
+	var known := {}
 	for trip in trips:
 		var good := goods[trip * 2]
-		var sources := _game.sources_of(good)
+		if not known.has(good):
+			known[good] = _game.sources_of(good)
+		var sources: Array[Pallet] = known[good]
 		if sources.is_empty():
 			continue
 		var pallet := sources[0].global_position
@@ -331,22 +370,29 @@ func _spread_tags(delta: float) -> void:
 		if tag.visible and not camera.is_position_behind(tag.global_position):
 			var scale_px := scale_at(tag.global_position, camera)
 			# Auch von ganz oben noch lesbar: nie kleiner als ein Fünfundvierzigstel der Bildhöhe.
-			tag.pixel_size = maxf(0.42, camera.get_viewport().get_visible_rect().size.y / 45.0 / scale_px) / tag.font_size
+			var pixel := maxf(0.42, camera.get_viewport().get_visible_rect().size.y / 45.0 / scale_px) / tag.font_size
+			# Jede Änderung baut den Text neu: Unter einem halben Prozent sieht man keinen Unterschied.
+			if absf(pixel / tag.pixel_size - 1.0) > 0.005:
+				tag.pixel_size = pixel
 			shown.append({"tag": tag, "at": camera.unproject_position(tag.global_position), "size": tag_size(tag) * scale_px,
 					"scale": scale_px})
 	# Wessen Schild schon oben hängt, bleibt oben: Sonst tauschten zwei, die gleichauf gehen, ständig.
 	for item: Dictionary in shown:
-		item.rank = item.at.y - item.tag.offset.y * item.tag.pixel_size * item.scale
+		item.rank = item.at.y - (_offsets.get(item.tag, Vector2.ZERO) as Vector2).y * item.tag.pixel_size * item.scale
 	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank > b.rank)
 	var placed: Array[Rect2] = []
 	var fixed: Array[Rect2] = []
-	for rack: Rack in get_tree().get_nodes_in_group("racks"):
-		if not rack.tag.visible or camera.is_position_behind(rack.tag.global_position):
+	var spots := PackedVector3Array(shown.map(func(item: Dictionary) -> Vector3: return item.tag.global_position))
+	for rack: Rack in get_tree().get_nodes_in_group("racks") if shown else []:
+		if not rack.tag.visible:
 			continue
+		var there := rack.tag.global_position
 		# Weiter weg stehende Regale können keinem Schild im Weg sein.
-		if not shown.any(func(item: Dictionary) -> bool: return item.tag.global_position.distance_squared_to(rack.tag.global_position) < 144.0):
-			continue
-		fixed.append(rack.tag_rect(camera))
+		for spot in spots:
+			if spot.distance_squared_to(there) < 144.0:
+				if not camera.is_position_behind(there):
+					fixed.append(rack.tag_rect(camera))
+				break
 	for item: Dictionary in shown:
 		var size: Vector2 = item.size
 		var tag: Label3D = item.tag
@@ -367,7 +413,11 @@ func _spread_tags(delta: float) -> void:
 		placed.append(rect)
 		var wanted: float = (home.position.y - rect.position.y) / item.scale / item.tag.pixel_size
 		var soft := 1.0 - exp(-12.0 * delta)
-		tag.offset = tag.offset.lerp(Vector2(aside / item.scale / tag.pixel_size, wanted), soft)
+		var offset: Vector2 = (_offsets.get(tag, Vector2.ZERO) as Vector2).lerp(Vector2(aside / item.scale / tag.pixel_size, wanted), soft)
+		_offsets[tag] = offset
+		# Auch hier: erst ab einem halben Bildpunkt neu bauen.
+		if offset.distance_to(tag.offset) * tag.pixel_size * item.scale > 0.5:
+			tag.offset = offset
 		_fit_card(tag, size / item.scale + CARD_PAD * letter)
 
 

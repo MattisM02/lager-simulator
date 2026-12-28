@@ -6,7 +6,7 @@ const LENGTH := 2.8
 const DEPTH := 1.1
 const LEVELS: Array[float] = [0.0, 2.0, 4.0]
 const PER_LEVEL := 3
-const PRICE := 450
+const PRICE := Balance.RACK_PRICE
 ## Höhe des Farbbalkens unter dem Schild, mit Abstand.
 const BAR := 0.4
 ## Breite des Balkens, wenn er ohne Text allein steht.
@@ -20,6 +20,7 @@ static var _paints := {}
 static var _mesh: ArrayMesh
 static var _mesh_site := -1
 static var _steps: Array[ArrayMesh] = []
+static var _plate: ArrayMesh
 ## Letzte vergebene Regalnummer. Jedes Lager zählt von vorn.
 static var counter := 0
 
@@ -38,6 +39,8 @@ const PLATE_Y := 1.882
 var tag: Label3D
 var _bar := MeshInstance3D.new()
 var _view := []
+## Was beim letzten Mal im Regal lag, siehe _contents().
+var _seen := 0
 var _bar_look := ShaderMaterial.new()
 var _bar_shown := []
 ## Dunkle Karte unter dem Schild des gezeigten Regals; gibt es erst, wenn jemand darauf zeigt.
@@ -139,6 +142,21 @@ static func _add_level(geo: Geo, level: float) -> void:
 		geo.box(steel, Vector3(0.008, 0.008, 0.96), Vector3(-1.32 + i * 0.12, level - 0.004, 0))
 	for i in 7:
 		geo.box(steel, Vector3(LENGTH - 0.1, 0.008, 0.008), Vector3(0, level - 0.01, -0.42 + i * 0.14))
+
+
+## Nummernschilder ohne Nummer und Gangmarkierung. Ein Netz für alle, damit der Renderer sie zusammenfasst.
+static func _plate_mesh() -> ArrayMesh:
+	if _plate == null:
+		var geo := Geo.new()
+		for side: float in [-1.0, 1.0]:
+			# Unter der Auflage: Höher stünden die Füße der Paletten davor.
+			geo.box(Geo.material(Color(0.95, 0.95, 0.93)), Vector3(0.74, 0.22, 0.008), Vector3(0, PLATE_Y, side * 0.534), Vector3.ZERO, 0.003)
+			geo.box(Geo.material(Color(1.0, 0.72, 0.03)), Vector3(0.05, 0.22, 0.002), Vector3(side * -0.345, PLATE_Y, side * 0.539))
+			geo.sheet(Geo.paper(true), Vector2(0.15, 0.17), Vector3(side * 0.275, PLATE_Y, side * 0.5395), Vector3(0, 0 if side > 0 else 180, 0))
+			# Stehen Regale nebeneinander, wird daraus eine durchgehende Linie.
+			geo.box(Geo.paint(Color(1.0, 0.72, 0.03)), Vector3(LENGTH + 0.1, 0.004, 0.07), Vector3(0, 0.004, side * 0.74))
+		_plate = geo.mesh()
+	return _plate
 
 
 ## Leuchtstreifen unter den Holmen, zu beiden Gassen hin.
@@ -270,17 +288,12 @@ func _ready() -> void:
 		Geo.collider(self, Vector3(LENGTH, 0.11, DEPTH), Vector3(0, level - 0.055, 0))
 	counter += 1
 	_place = "09-%03d" % counter
-	var plate := Geo.new()
 	for side: float in [-1.0, 1.0]:
-		# Unter der Auflage: Höher stünden die Füße der Paletten davor.
-		var turn := 0.0 if side > 0 else 180.0
-		plate.box(Geo.material(Color(0.95, 0.95, 0.93)), Vector3(0.74, 0.22, 0.008), Vector3(0, PLATE_Y, side * 0.534), Vector3.ZERO, 0.003)
-		plate.box(Geo.material(Color(1.0, 0.72, 0.03)), Vector3(0.05, 0.22, 0.002), Vector3(side * -0.345, PLATE_Y, side * 0.539))
-		plate.sheet(Geo.paper(true), Vector2(0.15, 0.17), Vector3(side * 0.275, PLATE_Y, side * 0.5395), Vector3(0, turn, 0))
-		Geo.sign_text(self, _place, Vector3(side * -0.06, PLATE_Y, side * 0.5405), 0.145, Color(0.08, 0.1, 0.16), turn)
-		# Gangmarkierung: Stehen Regale nebeneinander, wird daraus eine durchgehende Linie.
-		plate.box(Geo.paint(Color(1.0, 0.72, 0.03)), Vector3(LENGTH + 0.1, 0.004, 0.07), Vector3(0, 0.004, side * 0.74))
-	plate.instance(self).layers = Layers.INDOOR
+		Geo.sign_text(self, _place, Vector3(side * -0.06, PLATE_Y, side * 0.5405), 0.145, Color(0.08, 0.1, 0.16), 0.0 if side > 0 else 180.0)
+	var plate := MeshInstance3D.new()
+	plate.mesh = _plate_mesh()
+	plate.layers = Layers.INDOOR
+	add_child(plate)
 	for part: Node in get_children():
 		if part is VisualInstance3D:
 			_finished.append(part)
@@ -317,8 +330,13 @@ func show_tag(amount: float, view_yaw: float, brief := false) -> void:
 		return
 	# Der Inhalt darf ein paar Bilder nachhängen, sonst rechnet eine volle Halle ständig alle Schilder neu.
 	var view := [amount, absf(sin(view_yaw - global_rotation.y)) > 0.7, brief, hovered, sought]
-	if view == _view and (Engine.get_process_frames() + number()) % 6 != 0:
-		return
+	if view == _view:
+		if (Engine.get_process_frames() + get_index()) % 6 != 0:
+			return
+		var now := _contents()
+		if now == _seen:
+			return
+		_seen = now
 	_view = view
 	var found := amount_of(sought) if sought else 0
 	if sought and found == 0:
@@ -326,22 +344,30 @@ func show_tag(amount: float, view_yaw: float, brief := false) -> void:
 	tag.transparency = 1.0 - amount
 	var free := slots.count(null)
 	var sideways: bool = view[1]
-	tag.text = "%s%s%d/%d" % [_place.right(3), "\n" if sideways else "  ", slots.size() - free, slots.size()]
+	# Den Text nur einmal setzen: Jede Änderung baut das Schild neu, auch wenn am Ende dasselbe dasteht.
+	var text := "" if brief and not hovered else "%s%s%d/%d" % [_place.right(3), "\n" if sideways else "  ", slots.size() - free, slots.size()]
 	tag.modulate = FULL if free == 0 else Color.WHITE
-	if brief and not hovered:
-		tag.text = ""
 	if found > 0:
 		# Nur die Menge, sonst laufen die Schilder nebeneinander stehender Regale ineinander.
-		tag.text = "%d×" % found
+		text = "%d×" % found
 		tag.modulate = FOUND
 	if hovered:
-		tag.text += "\n" + summary()
+		text += "\n" + summary()
+	tag.text = text
 	_lift = _lift_now()
 	tag.offset.y = _lift / tag.pixel_size
 	_show_card(amount)
 	tag.render_priority = 6 if hovered else 3
 	tag.outline_render_priority = 5 if hovered else 2
 	_show_bar(amount)
+
+
+## Kennzahl für das, was im Regal liegt: ändert sich mit jeder Palette und jeder Kiste.
+func _contents() -> int:
+	var result := 0
+	for pallet in slots:
+		result = result * 31 + (pallet.get_instance_id() + pallet.crates.size() if pallet else 0)
+	return result
 
 
 ## Das gezeigte Schild liegt auf einer Karte über denen der Nachbarn, sonst liefen die Texte ineinander.

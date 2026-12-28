@@ -1,0 +1,200 @@
+class_name Balance
+## Alle Stellschrauben des Spiels an einem Ort: Tempo, Preise, Löhne, Auftragsraten, Ausbauten.
+## Hier ändern, speichern, starten – die anderen Klassen lesen nur von hier, auch die Texte im Laden.
+## Zeiten in Sekunden, Tempo in m/s, Geld in Euro. Bei Vector2 liegt der Wert zufällig zwischen x und y.
+## Ziele und Aufgaben stehen in progress.gd, Ein- und Verkaufspreise der Waren in goods.gd.
+
+# --- Start und Halle ---
+
+const START_MONEY := 1500
+## Startgeld obendrauf je Stern nach einem Umzug.
+const STAR_MONEY := 1000
+const RACK_PRICE := 450
+const EXTENSION_PRICE := 3000
+## Volle Regalreihe: so viele Regale nebeneinander heben alle Erlöse um diesen Anteil.
+const ROW_GROUP := 4
+const ROW_BONUS := 0.02
+
+# --- Aufträge ---
+
+## So viele Aufträge liegen höchstens an, und so oft kommt ein neuer (jeweils ohne Ausbau).
+const MAX_ORDERS := 4
+const ORDER_INTERVAL := 45.0
+## Grundgebühr je Auftrag und je Sorte darin; dazu kommt der Verkaufspreis der Kisten.
+const ORDER_FEE := 60
+const KIND_FEE := 25
+## So viel mehr zahlt der Kunde am Express-Tor.
+const EXPRESS := 1.5
+## Fährt ein Lkw voll ab, gibt es diesen Anteil vom Lohn seiner Aufträge obendrauf.
+const FULL_TRUCK := 0.1
+## Eilaufträge: Dauer, Lohn und Pause dazwischen.
+const RUSH_TIME := 150.0
+const RUSH_FACTOR := 2.0
+const RUSH_PAUSE := Vector2(90.0, 170.0)
+## Eine gefragte Ware zahlt so lange ein Mehrfaches.
+const DEMAND_TIME := 120.0
+const DEMAND_FACTOR := 4.0
+const DEMAND_PAUSE := Vector2(140.0, 240.0)
+## Anruf am Leitstand: Pause danach, Zuschlag und wie viele Aufträge vorher verladen sein müssen.
+const CALL_PAUSE := 120.0
+const CALL_FACTOR := 1.5
+const CALL_AFTER := 2
+
+# --- Wareneingang und Einlagern ---
+
+const DELIVERY_TIME := 5.0
+const DELIVERY_CRATES := 20
+## Prämie fürs Einlagern. Wer die Fachmitte auf PRECISE Meter trifft, bekommt das Doppelte.
+const STORE_PAY := 12.0
+const PRECISE := 0.12
+## Tour: Wer die nächste Palette rasch einlagert, bekommt je Palette so viel mehr, bis zur TOUR_FULL-ten.
+const TOUR_TIME := 35.0
+const TOUR_STEP := 0.5
+const TOUR_FULL := 3
+
+# --- Selbst packen und fahren ---
+
+## So lange zählt der nächste Griff noch zur Folge; je Griff gibt es so viele Euro mehr.
+const GRIP_TIME := 9.0
+const MAX_GRIPS := 10
+const GRIP_PAY := 1.0
+## Zuschlag für schnelles Packen: bis zu welchem Vielfachen der Bestzeit es wie viel mehr gibt.
+const HASTE: Array[Dictionary] = [
+	{"name": "Neue Bestzeit", "short": "Bestzeit", "within": 1.0, "factor": 1.5},
+	{"name": "Flott gepackt", "short": "Flott", "within": 1.3, "factor": 1.2},
+]
+## Serie: So lange nach einer Verladung zählt die nächste noch dazu; jede bringt so viel mehr.
+const STREAK_TIME := 100.0
+const STREAK_STEP := 0.1
+const MAX_STREAK := 10
+## Saubere Fahrt: so viele Meter ohne Anstoßen, dann zahlt der Auftrag das Mehrfache.
+const CLEAN_WAY := 10.0
+const CLEAN_FACTOR := 1.2
+
+# --- Zu Fuß ---
+
+const WALK_SPEED := 4.5
+const JUMP_VELOCITY := 4.2
+## So viele Kisten trägt man ohne Tragegurt.
+const MAX_CARRIED := 2
+## Rennen: so viel schneller, so viele Sekunden am Stück, so lange zum Verschnaufen.
+const SPRINT := 1.4
+const BREATH := 6.0
+const RECOVER := 5.0
+
+# --- Fahrzeuge: Preis, Höchsttempo vor und zurück, Beschleunigung, Bremse; dazu wie stark sie ohne Gas
+# ausrollen (coasting, klein = weit), wie weit und wie schnell sie einschlagen (Grad, Grad je Sekunde)
+# und wie viel Querbeschleunigung sie halten (grip, klein = bei Tempo nur weite Kurven) ---
+
+const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0,
+	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6}
+const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
+	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4}
+const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 2.8, "braking": 5.5,
+	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.8}
+const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6,
+	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9}
+## Anteil vom Tempo mit Ladung und mit ganz gehobener Gabel.
+const LOADED_PACE := 0.82
+const RAISED_PACE := 0.45
+## Die Handbremse greift so viel stärker, das Lenkrad geht so viel schneller zurück als hinein.
+const HARD_BRAKE := 1.5
+const STEER_BACK := 1.35
+## So schnell heben und senken die Gabeln.
+const FORK_SPEED := 0.75
+
+# --- Ausbauten ---
+
+## Ein Ausbau kostet base * growth^Stufe und wird ab der Lagerstufe `level` angeboten.
+## Mit `after` erst, wenn jener andere gekauft ist; er übernimmt dann dessen Platz im Laden.
+const UPGRADES := {
+	&"vertraege": {"name": "Bessere Verträge", "group": "Geschäft", "base": 220, "growth": 1.5, "max": 30, "level": 1},
+	&"schuhe": {"name": "Leichte Schuhe", "group": "Selbst arbeiten", "base": 180, "growth": 1.55, "max": 8, "level": 1},
+	&"tragen": {"name": "Tragegurt", "group": "Selbst arbeiten", "base": 400, "growth": 2.6, "max": 3, "level": 2},
+	&"auftraege": {"name": "Mehr Kunden", "group": "Geschäft", "base": 450, "growth": 1.75, "max": 10, "level": 2},
+	&"personal": {"name": "Kommissionierer", "group": "Personal", "base": 900, "growth": 1.9, "max": 8, "level": 3},
+	&"einkauf": {"name": "Mengenrabatt", "group": "Geschäft", "base": 500, "growth": 1.6, "max": 10, "level": 3},
+	&"antrieb": {"name": "Stärkere Motoren", "group": "Selbst arbeiten", "base": 600, "growth": 1.8, "max": 6, "level": 4},
+	&"tor": {"name": "Express-Tor", "group": "Geschäft", "base": 2500, "growth": 1.0, "max": 1, "level": 4},
+	&"solar": {"name": "Solardach", "group": "Geschäft", "base": 20000, "growth": 1.9, "max": 10, "level": 10, "after": &"tor"},
+	&"schulung": {"name": "Schulung", "group": "Personal", "base": 800, "growth": 1.65, "max": 12, "level": 4},
+	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
+	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
+	&"bahn": {"name": "Förderbahn", "group": "Personal", "base": 60000, "growth": 1.25, "max": 20, "level": 14, "after": &"einkaeufer"},
+	&"fluegel": {"name": "Zweite Halle", "group": "Personal", "base": 12000, "growth": 1.9, "max": 5, "level": 8},
+}
+## Was jede Stufe eines Ausbaus bringt. Die ersten drei wirken mit jeder Stufe als Faktor auf das
+## Ergebnis der vorigen, die übrigen zählen einfach zusammen.
+const CONTRACT_STEP := 1.12
+const INTERVAL_STEP := 0.84
+const TRAINING_STEP := 0.9
+const WALK_STEP := 0.07
+const DRIVE_STEP := 0.06
+const FORK_STEP := 0.2
+const DISCOUNT_STEP := 0.04
+## Geld ohne Aufträge, Euro je Sekunde und Stufe.
+const WING_INCOME := 2.0
+const SOLAR_INCOME := 1.5
+const BELT_INCOME := 2.0
+
+# --- Personal ---
+
+## Sekunden je Auftrag für jemanden ohne Schulung.
+const WORK_TIME := 80.0
+## Ab wie viel Erfahrung eine Arbeitskraft Stufe 2, 3, 4 … hat, und wie viel schneller jede Stufe macht.
+const SKILL_STEPS: Array[int] = [3, 8, 16, 28, 45, 70, 105, 155, 230]
+const SKILL_PACE := 0.08
+## Angespornt arbeitet man so lange mit diesem Tempo; danach braucht es eine Weile, bis es wieder zieht.
+const BOOST := 25.0
+const BOOST_REST := 35.0
+const BOOST_PACE := 2.0
+## Bei geschlossenem Spiel arbeitet das Personal höchstens so lange weiter, mit diesem Anteil des Verdiensts.
+const MAX_AWAY := 8 * 3600
+const AWAY_SHARE := 0.5
+
+# --- Stufen und dauerhafte Boni ---
+
+## Erfahrung für die zweite Lagerstufe; jede weitere braucht so viel mal mehr.
+const XP_FIRST := 200.0
+const XP_GROWTH := 1.42
+## Aufschlag auf alle Erlöse je Lagerstufe, je Meilensteinstufe und je Stern.
+const LEVEL_BONUS := 0.05
+const TIER_BONUS := 0.02
+const STAR_BONUS := 0.25
+## Umsatz für den ersten Stern, und ab welcher Lagerstufe man umziehen kann.
+const STAR_PRICE := 120000.0
+const MOVE_LEVEL := 15
+## Warenkunde: ab so vielen verkauften Kisten steigt eine Sorte auf. Jede Stufe hebt ihren Preis.
+const GOOD_STEPS: Array[int] = [20, 60, 140, 300, 600, 1200, 2400, 4800, 9600]
+const GOOD_BONUS := 0.1
+## Fahrpraxis: Meter mit Palette auf der Gabel, je Fahrzeug gezählt.
+const PRACTICE_STEPS: Array[int] = [60, 160, 360, 750, 1500, 3000, 6000, 12000, 24000]
+const PRACTICE_BONUS := 0.05
+## Lohn der Aufgaben: ein durchschnittlicher Auftrag, mal `worth` aus der Liste in progress.gd.
+const TASK_ORDER := 150.0
+## Mit jeder Runde durch die Liste wird das Pensum größer, bis zum Doppelten.
+const TASK_GROWTH := 0.25
+
+# --- Paketrunde ---
+
+const PARCEL_COUNT := 5
+const PARCEL_TIME := 70.0
+const PARCEL_PAUSE := Vector2(110.0, 190.0)
+const PARCEL_PAY := 15.0
+## Mit dem Fahrrad eingesammelt gibt es das Mehrfache.
+const PARCEL_BIKE := 2.0
+## Prämie für die ganze Runde, in Päckchen gerechnet.
+const PARCEL_FULL := 5.0
+## Jede so vielte Runde liegt draußen auf dem Hof: weitere Wege, mehr Zeit, mehr Lohn.
+const PARCEL_YARD_EVERY := 3
+const PARCEL_YARD_TIME := 95.0
+const PARCEL_YARD_PAY := 1.5
+
+# --- Regen ---
+
+## Wann der erste Schauer kommt, Pause danach und Dauer.
+const RAIN_FIRST := Vector2(150, 260)
+const RAIN_PAUSE := Vector2(280, 520)
+const RAIN_LENGTH := Vector2(75, 125)
+## Solange es richtig regnet, zahlt jeder Auftrag mehr.
+const RAIN_PAY := 1.25

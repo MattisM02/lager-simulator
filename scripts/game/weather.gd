@@ -3,15 +3,14 @@ extends Node3D
 ## Regenschauer: Alle paar Minuten zieht einer durch, danach trocknet der Hof langsam ab.
 ## Himmel, Asphalt und Lichtstrahlen lesen die Stärke selbst (rain und wet in project.godot).
 
-const FIRST := Vector2(150, 260)
-const PAUSE := Vector2(280, 520)
-const LENGTH := Vector2(75, 125)
+const FIRST := Balance.RAIN_FIRST
+const PAUSE := Balance.RAIN_PAUSE
+const LENGTH := Balance.RAIN_LENGTH
 ## Sekunden, bis ein Schauer voll da ist, der Hof nass ist und wieder trocken.
 const GATHER := 14.0
 const SOAK := 20.0
 const DRY := 100.0
-## Solange es richtig regnet, zahlt jeder Auftrag mehr.
-const PAY := 1.25
+const PAY := Balance.RAIN_PAY
 ## So viele Meter weit tragen Räder und Sohlen das Wasser in die Halle.
 const WET_WAY := 16.0
 const WET_STEP := 0.3

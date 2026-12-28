@@ -1366,6 +1366,29 @@ func test_delivery_truck_load_survives_the_save() -> void:
 			_game.free()
 
 
+func test_save_written_aside_is_whole_and_from_one_moment() -> void:
+	await _start()
+	var path := "user://test_nebenher.dat"
+	var before := _game.to_save()
+	_game._save_aside(before, path)
+	# Das Spiel läuft weiter, während geschrieben wird; ein zweiter Auftrag wartet auf den ersten.
+	_game.money += 5000
+	before.pallets.clear()
+	before.racks[0][1].clear()
+	_game._finish_saving()
+	var first: Dictionary = FileAccess.open(path, FileAccess.READ).get_var()
+	check(first.money == _game.money - 5000 and not first.pallets.is_empty() and first.racks[0][1].size() > 0, "Spielstand mischt zwei Augenblicke")
+	for i in 5:
+		_game.money += 1
+		_game._save_aside(_game.to_save(), path)
+	_game._finish_saving()
+	var last: Dictionary = FileAccess.open(path, FileAccess.READ).get_var()
+	check(last.money == _game.money, "der letzte Stand fehlt")
+	check(last.keys() == first.keys() and last.version == Game.SAVE_VERSION, "Spielstand unvollständig")
+	check(not FileAccess.file_exists(path + ".neu"), "angefangene Datei bleibt liegen")
+	DirAccess.remove_absolute(path)
+
+
 func test_hall_gate_boards_promise_the_truck_bonus() -> void:
 	await _start()
 	var boards: GateBoards = _game.get_node("GateBoards")
@@ -2029,6 +2052,69 @@ func test_quality_drops_only_when_it_stays_slow() -> void:
 	check(_game._quality == Game.Quality.HIGH, "überstimmt die eigene Wahl")
 
 
+## Füttert die Regelung mit gleichen Bildern und zählt die Wechsel: [hinunter, hinauf].
+func _watch(watch: QualityWatch, seconds: float, delta: float, work: float, low := false) -> Array:
+	var changes := [0, 0]
+	for i in ceili(seconds / delta):
+		var change := watch.feed(delta, work, 1.0 / 60.0, low)
+		changes[0] += int(change > 0)
+		changes[1] += int(change < 0)
+	return changes
+
+
+func test_quality_watch_ignores_other_programs() -> void:
+	var watch := QualityWatch.new()
+	check(_watch(watch, 120.0, 1.0 / 25.0, 0.011) == [0, 0], "schaltet um, obwohl andere Programme bremsen")
+	check(_watch(watch, 20.0, 1.0 / 50.0, 0.0) == [0, 0], "schaltet ohne Messwert schon bei 50 Bildern")
+	# Ladepausen und verschobene Fenster.
+	check(_watch(watch, 60.0, 2.0, 2.0) == [0, 0], "zählt Ladepausen")
+	# Jedes dritte Bild zu lang: noch im Schnitt flüssig.
+	var changed := 0
+	for i in 4000:
+		changed += absi(watch.feed(0.03 if i % 3 == 0 else 1.0 / 60.0, 0.028 if i % 3 == 0 else 0.013, 1.0 / 60.0))
+	check(changed == 0, "schaltet wegen einzelner Bilder")
+
+
+func test_quality_watch_holds_sixty() -> void:
+	var watch := QualityWatch.new()
+	check(_watch(watch, 5.0, 0.021, 0.0205) == [0, 0], "schaltet zu früh")
+	check(_watch(watch, 1.0, 0.021, 0.0205) == [1, 0], "hält 48 eigene Bilder für schnell genug")
+	# Nach Niedrig nur, wenn viel fehlt oder es lange so bleibt.
+	check(_watch(watch, 15.0, 0.0195, 0.019, true) == [0, 0], "zu früh auf Niedrig")
+	check(_watch(watch, 10.0, 0.0195, 0.019, true) == [1, 0], "bleibt auf Dauer unter 60 Bildern")
+	check(_watch(QualityWatch.new(), 6.0, 0.03, 0.03, true) == [1, 0], "wartet bei 33 Bildern zu lange")
+
+
+func test_quality_watch_rises_once_without_flicker() -> void:
+	var watch := QualityWatch.new()
+	check(_watch(watch, 6.0, 0.03, 0.03) == [1, 0], "geht nicht hinunter")
+	check(_watch(watch, 50.0, 1.0 / 60.0, 0.007) == [0, 0], "steigt zu früh")
+	check(_watch(watch, 15.0, 1.0 / 60.0, 0.007) == [0, 1], "steigt nicht wieder")
+	# Oben reicht es doch nicht: wieder hinunter, und dann bleibt es dabei.
+	check(_watch(watch, 10.0, 0.03, 0.03)[0] == 1, "bleibt oben, obwohl es ruckelt")
+	check(_watch(watch, 600.0, 1.0 / 60.0, 0.007) == [0, 0], "Stufe wechselt hin und her")
+	# Knapp genug für die jetzige Stufe ist zu knapp für die nächste.
+	var other := QualityWatch.new()
+	_watch(other, 6.0, 0.03, 0.03)
+	check(_watch(other, 300.0, 1.0 / 60.0, 0.011) == [0, 0], "steigt ohne genug Luft")
+
+
+func test_quality_follows_the_watch_through_all_levels() -> void:
+	await _start()
+	_game.choose_quality(Settings.AUTO)
+	var seen := [0]
+	var run := func(delta: float, work: float, seconds: float) -> void:
+		for i in ceili(seconds / delta):
+			var before := _game._quality
+			_game.watch_speed(delta, work)
+			if _game._quality != before:
+				seen.append(_game._quality)
+	run.call(0.04, 0.04, 40.0)
+	check(seen == [0, 1, 2] and _game._fewer_pixels, "Stufen hinunter: %s" % [seen])
+	run.call(1.0 / 60.0, 0.006, 200.0)
+	check(seen == [0, 1, 2, 1, 0] and not _game._fewer_pixels, "Stufen hinauf: %s" % [seen])
+
+
 func test_quality_applies_from_the_start() -> void:
 	# Erst verstellen, damit ein früherer Test das Ergebnis nicht vorwegnimmt.
 	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
@@ -2396,6 +2482,25 @@ func test_vehicle_mirrors_only_run_for_the_driver() -> void:
 	await physics_frames(60)
 	check(not await _mirrors_draw(lift), "Spiegel zeichnen in der Planung weiter")
 	check(not lift._mirrors_on, "Spiegelbild bleibt in der Planung stehen")
+
+
+func test_vehicle_mirrors_rest_after_the_curtain() -> void:
+	await _start()
+	_game.add_vehicle(Forklift.new(), Vector3(3, 0, 6), 0.0)
+	_game.add_vehicle(Forklift.new(), Vector3(-3, 0, 6), 0.0)
+	var curtain := Curtain.new()
+	_game.add_child(curtain)
+	var lifted := [false]
+	curtain.lifted.connect(func() -> void: lifted[0] = true)
+	for i in 300:
+		if lifted[0]:
+			break
+		# Ohne Fenster zeichnet niemand, der Vorhang wartet aber auf gezeichnete Bilder.
+		RenderingServer.frame_post_draw.emit()
+		await get_tree().process_frame
+	check(lifted[0] and not _game.warm_up, "Startbild geht nicht weg")
+	for lift: Forklift in _game.find_children("*", "Forklift", true, false):
+		check(not lift.warm_up, "Spiegel laufen nach dem Startbild weiter")
 
 
 ## Fordert der Stapler in den nächsten Bildern ein neues Spiegelbild an?
@@ -4093,8 +4198,9 @@ func test_pallet_draws_a_mark_on_every_covered_crate() -> void:
 	pallet.add_crate(&"gurken")
 	await physics_frames(2)
 	var marks := 0
-	for node: MultiMeshInstance3D in pallet._mark_nodes.values():
-		marks += node.multimesh.visible_instance_count
+	for node: MeshInstance3D in pallet._mark_nodes.values():
+		# Vier Rechtecke je Kiste, je zwei Dreiecke.
+		marks += node.mesh.surface_get_array_index_len(0) / 24 if node.visible else 0
 	check(marks == 3, "%d Farbstreifen auf 3 verdeckten Kisten" % marks)
 
 
