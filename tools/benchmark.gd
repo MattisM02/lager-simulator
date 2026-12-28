@@ -4,6 +4,7 @@ extends SceneTree
 ## Angaben: 1440p oder 1080p, hoch, mittel oder niedrig, klein (Lager vom ersten Tag),
 ## bilder (speichert je Szene ein Foto unter user://benchmark), sonst Teile von Szenennamen.
 ## Eigene Szenen: je eine Datei in tools/benchmark_scenes, siehe benchmark_scene.gd.
+## regal: Alle Ware liegt in Regalen statt in Bodenreihen, das sind doppelt so viele Paletten.
 ## skripte: statt der Szenen, was jedes Skript je Bild und je Physikschritt kostet.
 ## werte=<Datei>: schreibt alle Bilder einzeln heraus, für benchmark_compare.gd.
 ##
@@ -24,6 +25,8 @@ const SECONDS := 8.0
 const OWN_SCENES := "res://tools/benchmark_scenes"
 ## Regalreihen quer zur Fahrgasse in der Mitte.
 const ROWS: Array[float] = [1.0, 8.0, 15.0, 22.0, 29.0, 36.0, 43.0]
+## Bodenreihen, mit den Gängen, die auch im Spiel dazwischen bleiben.
+const FLOOR_ROWS: Array[float] = [-5.0, 0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0]
 const COLUMNS: Array[float] = [-21.76, -18.88, -16.0, -13.12, -10.24, -7.36, 7.36, 10.24, 13.12, 16.0, 18.88, 21.76]
 
 
@@ -42,6 +45,7 @@ class Edge extends Node:
 var _game: Game
 var _player: Player
 var _small := false
+var _shelves := false
 var _photos := false
 var _scripts := false
 var _values: FileAccess
@@ -72,6 +76,7 @@ func _initialize() -> void:
 			"mittel": _quality = Game.Quality.MEDIUM
 			"niedrig": _quality = Game.Quality.LOW
 			"klein": _small = true
+			"regal": _shelves = true
 			"bilder": _photos = true
 			"skripte": _scripts = true
 			_:
@@ -329,20 +334,23 @@ func _print_result(title: String) -> void:
 				frame[2], frame[3], frame[5]])
 
 
-## Spielstand mit allen Ausbauten: größte Halle, alle Regalplätze belegt, Personal und Fahrzeuge.
+## Spielstand mit allen Ausbauten: größte Halle, alle Lagerplätze belegt, Personal und Fahrzeuge.
 func _full_warehouse() -> Dictionary:
 	var owned := {}
 	for id: StringName in Progress.UPGRADES:
 		owned[id] = Progress.UPGRADES[id].max
 	var goods := Goods.CATALOG.keys()
+	if _shelves:
+		for good: StringName in goods:
+			Goods.moved[good] = &"regal"
 	var racks := []
-	for z in ROWS:
+	for z in ROWS if _shelves else FLOOR_ROWS:
 		for x in COLUMNS:
 			var slots := []
-			for i in 9:
+			for i in 9 if _shelves else Store.PER_LEVEL:
 				# Volle, angebrochene und einige leere Plätze.
 				var crates: Array[StringName] = []
-				crates.resize([20, 20, 14, 20, 7][(racks.size() + i) % 5])
+				crates.resize([28, 28, 20, 28, 10][(racks.size() + i) % 5])
 				crates.fill(goods[(racks.size() + i / 3) % goods.size()])
 				slots.append(null if (racks.size() * 9 + i) % 8 == 0 else crates)
 			racks.append([Transform3D(Basis.IDENTITY, Vector3(x, 0, z)), slots])
@@ -354,9 +362,9 @@ func _full_warehouse() -> Dictionary:
 	for i in 14:
 		orders.append([i + 1, i % 3, 200, {goods[i % goods.size()]: 4, goods[(i + 1) % goods.size()]: 3}, 0.0])
 	return {
-		"version": Game.SAVE_VERSION, "time": Time.get_unix_time_from_system(), "money": 1000000, "south": Hall.MAX_SOUTH,
-		"order_count": orders.size(), "orders": orders, "pallets": [], "racks": racks, "vehicles": vehicles, "carried": [] as Array[StringName],
-		"progress": {"level": 20, "owned": owned, "goal": Progress.GOALS.size(), "learned": {&"folge": 0.0},
+		"version": Game.SAVE_VERSION, "pack": Repack.NOW, "time": Time.get_unix_time_from_system(), "money": 1000000, "south": Hall.MAX_SOUTH,
+		"order_count": orders.size(), "orders": orders, "pallets": [], "racks": racks if _shelves else [], "floors": [] if _shelves else racks, "vehicles": vehicles, "carried": [] as Array[StringName],
+		"progress": {"pack": Repack.NOW, "level": 20, "owned": owned, "goal": Progress.GOALS.size(), "learned": {&"folge": 0.0},
 				"stats": {&"shipped": 260, &"crates": 1500, &"earned": 1200000, &"own": 60, &"stored": 80, &"bought": 100}},
 	}
 

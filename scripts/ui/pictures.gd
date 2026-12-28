@@ -66,6 +66,25 @@ func rack(posts: Color, beams: Color) -> Array[MeshInstance3D]:
 	return [part]
 
 
+## Ein Stück Bodenreihe: drei volle Obstpaletten.
+func floor_row(paint: Material = null) -> Array[MeshInstance3D]:
+	var parts: Array[MeshInstance3D] = []
+	var goods_there := Goods.of(&"boden")
+	for i in FloorBlock.PER_LEVEL:
+		var at := Vector3((i - 1) * Store.PLACE_STEP, 0, 0)
+		var layers := Balance.PALLET_LAYERS - i * 2
+		var meshes: Array[Mesh] = [Pallet.far_wood_mesh(), Pallet.stack_mesh(0, layers * 4, true)]
+		if goods_there:
+			meshes.append(Goods.far_load_mesh(goods_there[i % goods_there.size()], 0))
+		for mesh in meshes:
+			var part := MeshInstance3D.new()
+			part.mesh = mesh
+			part.material_override = paint
+			part.position = at + (Vector3.UP * (Pallet.SIZE.y + (layers - 1) * Goods.CRATE_SIZE.y) if mesh == meshes[-1] and meshes.size() > 2 else Vector3.ZERO)
+			parts.append(part)
+	return parts
+
+
 ## Kleine Halle, an die ein neues Stück angebaut wird.
 func hall() -> Array[MeshInstance3D]:
 	var wall := Geo.material(Color(0.85, 0.86, 0.87), 0.7)

@@ -23,12 +23,21 @@ static func own_work(game: Game) -> Dictionary:
 	if pallet.crates.is_empty() and game.player.carried.is_empty():
 		return {}
 	var order := Order.best_for(open, pallet, game.player.carried)
-	if pallet.crates.size() > order.crates() + 2:
+	if is_stock(pallet, order):
 		return {}
 	var have := pallet.contents().duplicate()
 	for good in game.player.carried:
 		have[good] = have.get(good, 0) + 1
 	return {"order": order, "have": have, "pallet": pallet}
+
+
+## Ist das Ware zum Einlagern und keine angefangene Auftragspalette? Frisch geliefert oder sortenrein und
+## um mehr als einen Griff voller, als der Auftrag davon will.
+static func is_stock(pallet: Pallet, order: Order) -> bool:
+	if pallet.fresh:
+		return true
+	var contents := pallet.contents()
+	return contents.size() == 1 and pallet.crates.size() > order.lines.get(pallet.crates[0], 0) + Balance.GRIP_CRATES
 
 
 ## Wie own_work, bevor die erste Kiste genommen ist: Die leere Palette steht bereit.
@@ -64,7 +73,7 @@ static func next_step(game: Game) -> Dictionary:
 		return _step("BT holen", jack.global_position, 1.2, &"", &"bt") if jack else {}
 	var pallet := carrier.load_pallet
 	var order := Order.best_for(open, pallet, player.carried)
-	if pallet.crates.size() > order.crates() + 2:
+	if is_stock(pallet, order):
 		# Volle Ware auf der Gabel: Hier wird eingelagert, nicht kommissioniert.
 		return _store(game)
 	# Mit einer Kiste in der Hand steigt man nicht auf: Was niemand braucht, muss erst zurück.
@@ -98,16 +107,18 @@ static func next_step(game: Game) -> Dictionary:
 	var fetch := &""
 	var missing := 0
 	var where: Pallet = null
+	var first := INF
 	for good: StringName in order.lines:
 		var open_amount: int = order.lines[good] - contents.get(good, 0) - in_hand.get(good, 0)
 		if open_amount <= 0:
 			continue
-		var source := _nearest(player, game.sources_of(good).filter(
-				func(other: Pallet) -> bool: return other.global_position.y < HAND_HEIGHT)) as Pallet
-		if fetch == &"" or (source and (where == null or _far(player, source) < _far(player, where))):
+		var source := _on_way(player, game.sources_of(good))
+		var way := Route.way(source) if source else INF
+		if fetch == &"" or way < first:
 			fetch = good
 			missing = open_amount
 			where = source
+			first = way
 	# Hände voll oder nichts mehr zu holen: erst abstellen.
 	if not player.carried.is_empty() and (fetch == &"" or player.carried.size() >= player.max_carried):
 		return _step("Kisten auf den %s stellen" % carrier.title, pallet.global_position, 1.0, &"", &"abstellen")
@@ -119,6 +130,23 @@ static func next_step(game: Game) -> Dictionary:
 	var order_more := _step("%s fehlen: in der Planung bestellen" % Goods.title(fetch), Vector3.INF, 0.0, fetch, &"", "bestellen")
 	order_more["key"] = "Tab"
 	return order_more
+
+
+## Die Palette, an der man auf dem Weg durch die Reihen zuerst vorbeikommt und die man von Hand erreicht.
+## Was lose herumsteht, kommt danach, das nächste zuerst.
+static func _on_way(player: Player, sources: Array[Pallet]) -> Pallet:
+	var best: Pallet = null
+	var least := INF
+	for pallet in sources:
+		if pallet.global_position.y >= HAND_HEIGHT:
+			continue
+		var way := Route.way(pallet)
+		if way == Route.LOOSE:
+			way += player.global_position.distance_to(pallet.global_position)
+		if way < least:
+			least = way
+			best = pallet
+	return best
 
 
 ## Packt das Personal alles, bleibt das Einlagern: frische Palette holen und in ein freies Fach stellen.
@@ -137,7 +165,7 @@ static func _store(game: Game) -> Dictionary:
 			return {}
 		var ready := not carrier.slot_in_reach().is_empty()
 		var pay := "+" + Ui.euro(game.storing_pay()) if carrier.load_pallet.fresh else ""
-		var way := _step(("Hier einlagern" if ready else "Ins Regalfach stellen") + (" · " + pay if pay else ""), place, 1.0, &"", &"fach", pay)
+		var way := _step(("Hier einlagern" if ready else "Auf den Platz stellen") + (" · " + pay if pay else ""), place, 1.0, &"", &"fach", pay)
 		way["ready"] = ready
 		return way
 	if carrier or player.vehicle and not player.vehicle.has_fork:
@@ -160,8 +188,10 @@ static func _store(game: Game) -> Dictionary:
 static func _free_place(vehicle: Vehicle, kept := Vector3.INF) -> Vector3:
 	var best := Vector3.INF
 	var least := INF
-	for rack: Rack in vehicle.get_tree().get_nodes_in_group("racks"):
-		for index in rack.slots.size() if vehicle is Forklift else Rack.PER_LEVEL:
+	for rack: Store in vehicle.get_tree().get_nodes_in_group("stores"):
+		if vehicle.load_pallet and not rack.takes(vehicle.load_pallet):
+			continue
+		for index in rack.slots.size() if vehicle is Forklift else Store.PER_LEVEL:
 			if rack.slots[index] == null:
 				var at := rack.slot_transform(index).origin
 				var away := vehicle.global_position.distance_to(at) - (LOYALTY if at == kept else 0.0)

@@ -39,6 +39,8 @@ var _turn := 0.0
 ## So weit weicht sie anderen gerade aus, schon in position enthalten.
 var _aside := Vector3.ZERO
 var _avatar := Avatar.new()
+## So viele Kisten trägt man vom Personal zu sehen.
+const HANDFUL := Balance.GRIP_CRATES
 ## In diesem Bild hat schon jemand anders Kisten abgelegt.
 var hands_off := false
 var _far_shadow := FarShadow.new(self)
@@ -62,9 +64,9 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_avatar.outfit = outfit
 	add_child(_avatar)
-	for i in 2:
+	for i in HANDFUL:
 		var crate := MeshInstance3D.new()
-		crate.position = Vector3(0, 0.95 + i * Goods.CRATE_SIZE.y, -0.52)
+		crate.position = Vector3(0, 0.95 + i / 2 * Goods.CRATE_SIZE.y, -0.52 - i % 2 * (Goods.CRATE_SIZE.x + 0.01))
 		crate.rotation.y = PI / 2
 		crate.visible = false
 		add_child(crate)

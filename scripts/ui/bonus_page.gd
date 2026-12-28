@@ -51,7 +51,7 @@ func _init() -> void:
 	_add(always, &"level", &"stufe", "Lagerstufe", Ui.MONEY)
 	_add(always, &"deals", &"vertraege", "Bessere Verträge", Ui.MONEY)
 	_add(always, &"tiers", &"ziel", "Meilensteine", Ui.MONEY)
-	_add(always, &"rows", &"hydraulik", "Regalreihen", Ui.MONEY)
+	_add(always, &"rows", &"hydraulik", "Volle Reihen", Ui.MONEY)
 	_add(always, &"stars", &"stern", "Umzugssterne", Ui.MONEY)
 	var more := _side(sides, "Obendrauf, je nach Auftrag")
 	_add(more, &"goods", &"auftraege", "Warenkunde", Ui.ACCENT)
@@ -91,7 +91,7 @@ func refresh(progress: Progress) -> void:
 		&"level": "Mit jeder Stufe +%d %%" % roundi(Progress.LEVEL_BONUS * 100.0),
 		&"deals": "Unter Ausbauten, noch %d-mal" % left if left > 0 else "Voll ausgebaut",
 		&"tiers": "Jede geschaffte Stufe +%d %%" % roundi(Progress.TIER_BONUS * 100.0),
-		&"rows": "Je %d Regale Seite an Seite +%s" % [RackRows.GROUP, RackRows.percent(1)],
+		&"rows": "Je %d Stück Seite an Seite +%s" % [RackRows.GROUP, RackRows.percent(1)],
 		&"stars": "Jeder Stern +%d %%, ab Lagerstufe %d umziehen" % [roundi(Progress.STAR_BONUS * 100.0), Progress.MOVE_LEVEL],
 	}
 	for id: StringName in parts:

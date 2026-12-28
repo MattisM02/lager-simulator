@@ -1,11 +1,13 @@
 class_name Goods
 ## Warenkatalog. Preise gelten pro Kiste.
+## "store" sagt, wo die Ware lagert, und damit auch, welche Art Auftrag sie braucht: &"boden" für Obst in
+## Bodenreihen, &"regal" für Regalware. Ein Auftrag hat immer nur eine Art. Umstellen heißt: dieses Wort ändern.
 
 const CATALOG := {
-	&"aepfel": {"name": "Äpfel", "color": Color(0.5, 0.018, 0.025), "ripe": Color(0.66, 0.13, 0.04), "mark": Color(0.8, 0.0, 0.13), "buy": 6, "sell": 14},
-	&"gurken": {"name": "Gurken", "color": Color(0.1, 0.27, 0.06), "ripe": Color(0.3, 0.45, 0.12), "mark": Color(0.12, 0.6, 0.14), "buy": 5, "sell": 12},
-	&"nektarinen": {"name": "Nektarinen", "color": Color(0.95, 0.4, 0.07), "ripe": Color(0.72, 0.13, 0.05), "mark": Color(1.0, 0.5, 0.08), "buy": 8, "sell": 18},
-	&"zitronen": {"name": "Zitronen", "color": Color(0.92, 0.72, 0.06), "ripe": Color(0.8, 0.76, 0.16), "mark": Color(1.0, 0.9, 0.12), "buy": 7, "sell": 16},
+	&"aepfel": {"name": "Äpfel", "color": Color(0.5, 0.018, 0.025), "ripe": Color(0.66, 0.13, 0.04), "mark": Color(0.8, 0.0, 0.13), "buy": 1.1, "sell": 2.6, "store": &"boden"},
+	&"gurken": {"name": "Gurken", "color": Color(0.1, 0.27, 0.06), "ripe": Color(0.3, 0.45, 0.12), "mark": Color(0.12, 0.6, 0.14), "buy": 0.9, "sell": 2.2, "store": &"boden"},
+	&"nektarinen": {"name": "Nektarinen", "color": Color(0.95, 0.4, 0.07), "ripe": Color(0.72, 0.13, 0.05), "mark": Color(1.0, 0.5, 0.08), "buy": 1.4, "sell": 3.3, "store": &"boden"},
+	&"zitronen": {"name": "Zitronen", "color": Color(0.92, 0.72, 0.06), "ripe": Color(0.8, 0.76, 0.16), "mark": Color(1.0, 0.9, 0.12), "buy": 1.2, "sell": 2.9, "store": &"boden"},
 }
 const CRATE_SIZE := Vector3(0.39, 0.24, 0.59)
 const PLASTIC := Color(0.21, 0.215, 0.225)
@@ -13,6 +15,27 @@ const PLASTIC := Color(0.21, 0.215, 0.225)
 static var _meshes := {}
 static var _fruits := {}
 static var _black: StandardMaterial3D
+
+
+## Andere Lagerart als im Katalog, für Tests: Ware -> &"boden" oder &"regal".
+static var moved := {}
+
+## Statt einer Ecke: eine einzelne offene Kiste, siehe far_load_mesh().
+const SINGLE := -1
+
+
+## Wo die Ware lagert: &"boden" oder &"regal".
+static func store(good: StringName) -> StringName:
+	return moved.get(good, CATALOG[good].store)
+
+
+## Alle Waren dieser Lagerart, in der Reihenfolge des Katalogs.
+static func of(kind: StringName) -> Array[StringName]:
+	var result: Array[StringName] = []
+	for good: StringName in CATALOG:
+		if store(good) == kind:
+			result.append(good)
+	return result
 
 
 static func title(good: StringName) -> String:
@@ -206,17 +229,16 @@ static func far_crate_mesh() -> ArrayMesh:
 
 
 ## Die offene Ware oben auf dem Stapel für die Ferne, ohne die Kisten: ein Netz für alle Paletten, damit
-## der Renderer sie zusammenfasst. first: Ecke, in der die unterste der höchstens vier offenen Kisten
-## steht (0 bis 3), filled: Bit je Kiste von dort an, in der diese Ware liegt.
-static func far_load_mesh(good: StringName, first: int, filled: int) -> ArrayMesh:
-	var key := ["fern", good, first, filled]
+## der Renderer sie zusammenfasst. first: Ecke, in der die unterste der vier offenen Kisten steht (0 bis 3).
+## Mit SINGLE ist es nur eine Kiste ohne Platz: Aus ihr setzen sich gemischte und angebrochene Lagen zusammen,
+## damit nicht jede neue Mischung mitten im Spiel ein eigenes Netz braucht.
+static func far_load_mesh(good: StringName, first: int) -> ArrayMesh:
+	var key := ["fern", good, first]
 	if not _meshes.has(key):
 		var fruit := _fruit_material(good, true)
 		var geo := Geo.new()
-		for i in 4:
-			if not filled & 1 << i:
-				continue
-			var at := crate_spot(first + i)
+		for i in 1 if first == SINGLE else 4:
+			var at := Vector3.ZERO if first == SINGLE else crate_spot(first + i)
 			# Die Kisten darunter stehen je Palette etwas anders, der Streifen muss vor jeder liegen.
 			_mark(geo, good, Transform3D(Basis.IDENTITY, at), 0.006)
 			if good == &"gurken":
@@ -234,8 +256,8 @@ static func far_load_mesh(good: StringName, first: int, filled: int) -> ArrayMes
 static func warm_up() -> void:
 	for good: StringName in CATALOG:
 		load_mesh(good)
-		for first in 4:
-			far_load_mesh(good, first, 15)
+		for first in range(SINGLE, 4):
+			far_load_mesh(good, first)
 
 
 ## Wo die Kiste i in einem gerade gestapelten Stapel steht: vier je Lage.

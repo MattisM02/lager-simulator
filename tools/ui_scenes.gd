@@ -172,7 +172,9 @@ func _guide() -> void:
 
 func _fork() -> void:
 	var lift: Vehicle = get_nodes_in_group("vehicles")[1]
-	var rack: Rack = get_nodes_in_group("racks")[1]
+	# Obst braucht kein Regal: Hier zeigt eines, wie die Gabel hoch hinauf zielt.
+	Goods.moved = {&"gurken": &"regal"}
+	var rack := _game.add_rack(Vector3(15, 0, 1), 0.0)
 	var index := Rack.PER_LEVEL
 	for i in rack.slots.size():
 		if rack.slots[i]:

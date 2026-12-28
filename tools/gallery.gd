@@ -8,8 +8,8 @@ extends SceneTree
 ## Name -> [Auge, Ziel, Öffnungswinkel]
 const VIEWS := {
 	"halle": [Vector3(8, 1.7, 10.5), Vector3(-6, 1.8, -5), 70.0],
-	"gang": [Vector3(-9.5, 1.7, 12), Vector3(-14, 1.8, -4), 70.0],
-	"regal_nah": [Vector3(-15.2, 1.6, 3.4), Vector3(-13.6, 1.4, 1.0), 60.0],
+	"gang": [Vector3(-6.4, 1.7, 2.7), Vector3(-16, 1.3, 2.2), 70.0],
+	"reihe_nah": [Vector3(-15.2, 1.6, 2.6), Vector3(-13.6, 1.1, 0.0), 60.0],
 	"palette_nah": [Vector3(6.6, 1.5, 3.1), Vector3(5, 0.5, 1.6), 50.0],
 	"stapler": [Vector3(7.6, 1.6, 3.6), Vector3(10.5, 1.1, 6.6), 50.0],
 	"bt": [Vector3(3.6, 1.6, 9.6), Vector3(5.5, 0.7, 7.2), 50.0],
@@ -47,8 +47,8 @@ const VIEWS := {
 }
 ## Blicke von oben in die offene Halle
 const OPEN: Array[String] = ["planung"]
-const ROWS: Array[float] = [1.0, 8.0]
-const COLUMNS: Array[float] = [-10.24, -7.36]
+const ROWS: Array[float] = [-5.0, 5.0]
+const COLUMNS: Array[float] = [-8.36]
 const WARMUP := 50
 const MEASURED := 60
 
@@ -131,19 +131,18 @@ func _run() -> void:
 	quit()
 
 
-## Ein eingerichtetes Lager: zwei Regalreihen mit Ware, Personal und ein paar Paletten am Boden.
+## Ein eingerichtetes Lager: Bodenreihen mit Ware, Personal und ein paar Paletten am Boden.
 func _fill() -> void:
 	var goods := Goods.CATALOG.keys()
-	var racks: Array[Rack] = []
 	for z in ROWS:
 		for x in COLUMNS:
-			racks.append(_game.add_rack(Vector3(x, 0, z), 0.0, int(_options.alter)))
+			_game.add_store(&"boden", Vector3(x, 0, z), 0.0, int(_options.alter))
 	var place := 0
-	for rack: Rack in get_nodes_in_group("racks"):
+	for rack: Store in get_nodes_in_group("stores"):
 		for slot in rack.slots.size():
 			place += 1
 			if rack.slots[slot] == null and place % 4 != 0:
-				_game._store(rack, slot, goods[place % goods.size()], 20 if place % 3 else 9)
+				_game._store(rack, slot, goods[place % goods.size()], Pallet.MAX_CRATES if place % 3 else 13)
 	var mixed := Pallet.create()
 	for i in 12:
 		mixed.crates.append(goods[i * 7 % goods.size()])

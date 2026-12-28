@@ -134,7 +134,7 @@ class Tile extends Button:
 
 
 ## Mehr Kacheln als diese und die Waren gibt es erst nach dem ersten Auftrag.
-const FIRST_TOOLS: Array[StringName] = [&"regal", &"bt"]
+const FIRST_TOOLS: Array[StringName] = [&"boden", &"regal", &"bt"]
 ## So lange wartet die Halle auf den zweiten Druck.
 const ASK_TIME := 3.0
 
@@ -195,8 +195,12 @@ func _init(game: Game, pictures: Pictures) -> void:
 	var side := Vector3(0.9, 0.5, -0.8)
 
 	var build := _group("Bauen")
-	_tool(build, &"regal", pictures.of(pictures.rack(blue, Color(1.0, 0.35, 0.05)), side), planner)
-	_tools[&"abriss"] = Tile.new("Regal abreißen", pictures.of(pictures.rack(red, red), side), planner.select.bind(&"abriss"), true)
+	# Regale gibt es erst zu kaufen, wenn eine Ware hineingehört.
+	if Goods.of(&"boden"):
+		_tool(build, &"boden", pictures.of(pictures.floor_row(), Vector3(-0.9, 0.9, 1.0)), planner)
+	if Goods.of(&"regal"):
+		_tool(build, &"regal", pictures.of(pictures.rack(blue, Color(1.0, 0.35, 0.05)), side), planner)
+	_tools[&"abriss"] = Tile.new("Abreißen", pictures.of(pictures.rack(red, red), side) if Goods.of(&"regal") else pictures.of(pictures.floor_row(Geo.material(red, 0.6)), Vector3(-0.9, 0.9, 1.0)), planner.select.bind(&"abriss"), true)
 	_tools[&"abriss"].show_sub("½ Preis zurück")
 	build.add_child(_tools[&"abriss"])
 	_hall = Tile.new("Halle +10 m", pictures.of(pictures.hall(), Vector3(0.5, 0.9, 0.9)), _ask_hall)
@@ -206,7 +210,7 @@ func _init(game: Game, pictures: Pictures) -> void:
 
 	var vehicles := _group("Fahrzeuge")
 	for item: StringName in Planner.ITEMS:
-		if item != &"regal":
+		if not Planner.STORES.has(item):
 			_tool(vehicles, item, pictures.of(planner.model(item), side), planner)
 
 	var supply := _group("Ware bestellen · %d Kisten" % Game.DELIVERY_CRATES)
@@ -337,7 +341,7 @@ func _show_first_tools() -> void:
 func point_at(tile: Tile) -> void:
 	_pointed = tile
 	var good: Variant = _goods.find_key(tile) if tile else null
-	Rack.sought = good if good else &""
+	Store.sought = good if good else &""
 	if tile:
 		_show_info()
 
@@ -354,27 +358,28 @@ func _show_info() -> void:
 func _benefit() -> Array[String]:
 	for good: StringName in _goods:
 		if _goods[good] == _pointed:
-			var cost := float(_game.delivery_price(good)) / Game.DELIVERY_CRATES
-			var worth: float = Goods.CATALOG[good].sell * _game.progress.income_factor() * _game.progress.good_factor(good)
+			var cost := float(_game.delivery_price(good))
+			var worth: float = Goods.CATALOG[good].sell * Game.DELIVERY_CRATES * _game.progress.income_factor() * _game.progress.good_factor(good)
 			if good == _game.demand:
 				worth *= Game.DEMAND_FACTOR
-			var gain := "+%s je Kiste" % Ui.euro(roundi(worth - cost))
+			var gain := "+%s je Palette" % Ui.euro(roundi(worth - cost))
 			if good == _game.demand:
 				return [gain, "noch " + Order.clock(_game.demand_left),
 						"Gefragt: Sie zahlt noch %s lang vierfach, und jeder neue Auftrag enthält sie." % Order.clock(_game.demand_left)]
 			return [gain, "%s → %s" % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth))],
-					"Einkauf %s, Verkauf %s je Kiste. %s" % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth)), _rank_text(good)]]
+					"Einkauf %s, Verkauf %s je Palette. %s" % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth)), _rank_text(good)]]
 	if _pointed == _hall:
 		var left := roundi((Hall.MAX_SOUTH - _game.hall.south) / Hall.EXTENSION)
 		if left <= 0:
 			return ["", "volle Größe", "Die Halle ist schon so groß, wie es geht."]
-		return ["+10 m Halle", "noch %d×" % left, "Mehr Platz für Regale. Noch %d-mal möglich." % left]
+		return ["+10 m Halle", "noch %d×" % left, "Mehr Platz für Ware. Noch %d-mal möglich." % left]
 	if _pointed == _tools[&"abriss"]:
-		return ["+" + Ui.euro(Rack.PRICE / 2), "nur leere", "je Regal zurück. Es muss leer sein."]
-	if _pointed == _tools[&"regal"]:
-		var shelves := Report.shelf(_game)
+		return ["+½ Preis", "nur leere", "je Lagerplatz zurück. Er muss leer sein."]
+	var kind: Variant = _tools.find_key(_pointed)
+	if Planner.STORES.has(kind):
+		var shelves := Report.shelf(_game, kind)
 		var free := shelves.y - shelves.x
-		var places := Rack.LEVELS.size() * Rack.PER_LEVEL
+		var places := Planner.places(kind)
 		return ["+%d Plätze" % places, "%d frei" % free, "%d von %d belegt%s. Je %d in einer Reihe +%s Erlös, jetzt +%s." % [shelves.x, shelves.y,
 				", es wird eng" if free < places else "", RackRows.GROUP, RackRows.percent(1), RackRows.percent(_game.progress.rows)]]
 	var title: String = Planner.ITEMS[_tools.find_key(_pointed)].name

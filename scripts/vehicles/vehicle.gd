@@ -339,8 +339,9 @@ func next_level() -> int:
 	if column.is_empty():
 		return -1
 	var gap := 0.2 if load_pallet else 0.03
-	for level in Rack.LEVELS.size():
-		var height: float = Rack.LEVELS[level] + gap
+	var levels := (column.rack as Store).levels()
+	for level in levels.size():
+		var height := levels[level] + gap
 		if height > fork_height + 0.3 and height <= fork_max + 0.01 and _suits(column, level):
 			return level
 	return -1
@@ -351,24 +352,28 @@ func level_suits() -> bool:
 	var column := _column_ahead()
 	if column.is_empty():
 		return false
-	for level in Rack.LEVELS.size():
-		if absf(fork_height - Rack.LEVELS[level]) < 0.35 and _suits(column, level):
+	var levels := (column.rack as Store).levels()
+	for level in levels.size():
+		if absf(fork_height - levels[level]) < 0.35 and _suits(column, level):
 			return true
 	return false
 
 
 func _suits(column: Dictionary, level: int) -> bool:
-	return ((column.rack as Rack).slots[level * Rack.PER_LEVEL + column.column] == null) == (load_pallet != null)
+	var store: Store = column.rack
+	if load_pallet and not store.takes(load_pallet):
+		return false
+	return (store.slots[level * Store.PER_LEVEL + column.column] == null) == (load_pallet != null)
 
 
-## Regalsäule, auf die die Gabel zeigt: {rack, column} oder leer.
+## Plätze übereinander, auf die die Gabel zeigt: {rack, column} oder leer.
 func _column_ahead() -> Dictionary:
 	var result := {}
 	var nearest := 3.0
-	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+	for rack: Store in get_tree().get_nodes_in_group("stores"):
 		if rack.global_position.distance_to(global_position) > 7.0 or not _aligned(rack.global_rotation.y):
 			continue
-		for column in Rack.PER_LEVEL:
+		for column in Store.PER_LEVEL:
 			var at := to_local(rack.slot_transform(column).origin)
 			var ahead := at.z * signf(load_z) - absf(load_z)
 			if absf(at.x) < 0.45 and ahead > -0.6 and ahead < nearest:
@@ -408,13 +413,13 @@ func empty_stack_in_reach() -> bool:
 	return has_fork and _has_room() and _reaches(Hall.EMPTY_STACK, 0.0)
 
 
-## Freies Regalfach unter der Last: {rack, index} oder leer.
+## Freier Lagerplatz unter der Last, der zur Ware passt: {rack, index} oder leer.
 func slot_in_reach() -> Dictionary:
 	if load_pallet == null:
 		return {}
 	var at := load_point()
-	for rack: Rack in get_tree().get_nodes_in_group("racks"):
-		if rack.global_position.distance_to(global_position) > 6.0:
+	for rack: Store in get_tree().get_nodes_in_group("stores"):
+		if rack.global_position.distance_to(global_position) > 6.0 or not rack.takes(load_pallet):
 			continue
 		for index in rack.slots.size():
 			if rack.slots[index]:
@@ -429,7 +434,7 @@ func slot_in_reach() -> Dictionary:
 
 ## Wie weit die Last neben der Mitte des Fachs steht, aus Sicht des Fahrzeugs.
 func offset_to(slot: Dictionary) -> Vector3:
-	var way: Vector3 = global_basis.inverse() * ((slot.rack as Rack).slot_transform(slot.index).origin - load_point())
+	var way: Vector3 = global_basis.inverse() * ((slot.rack as Store).slot_transform(slot.index).origin - load_point())
 	return Vector3(way.x, 0, way.z)
 
 
@@ -625,8 +630,8 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 	if slot.is_empty():
 		pallet.global_position.y = 0.0
 	else:
-		(slot.rack as Rack).put(pallet, slot.index)
-		(slot.rack as Rack).strain(RackWear.STORE)
+		(slot.rack as Store).put(pallet, slot.index)
+		(slot.rack as Store).strain(RackWear.STORE)
 	Noises.play(get_parent(), &"wood", pallet.global_position, -4.0, 1.0 - pallet.crates.size() * 0.01)
 	pallet_dropped.emit(pallet)
 

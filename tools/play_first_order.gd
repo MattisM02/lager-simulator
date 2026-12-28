@@ -3,14 +3,17 @@ extends SceneTree
 ## wohin der Wegweiser zeigt, und drückt die Taste, die im Bild steht. Kommt es nicht an, stimmt ein Hinweis nicht.
 ## Alles geht über Eingabeereignisse, nur der Mausblick der Tastatur ruft Player.look auf, damit die Maus frei bleibt.
 ##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad]
+## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge.
 ## Mit --headless ohne Bilder, nur das Protokoll. Endet mit 0, wenn der Auftrag verladen ist.
 
 const TRIES := [[&"forward", &""], [&"forward", &"left"], [&"forward", &"right"], [&"back", &""], [&"back", &"left"], [&"back", &"right"]]
+## So viele Bilder je Auftrag höchstens.
 const LIMIT := 60 * 60 * 6
 const PAD_KEYS := {"X": JOY_BUTTON_X, "RB": JOY_BUTTON_RIGHT_SHOULDER, "LB": JOY_BUTTON_LEFT_SHOULDER, "A": JOY_BUTTON_A}
 const WAYS := {&"forward": KEY_W, &"back": KEY_S, &"left": KEY_A, &"right": KEY_D, &"brake": KEY_SPACE}
 
 var _game: Game
+var _seed := 0
 var _player: Player
 var _hud: Hud
 var _folder := ""
@@ -41,6 +44,12 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	var args := OS.get_cmdline_user_args()
+	var wanted := 1
+	for arg in args:
+		if arg.begins_with("auftraege="):
+			wanted = int(arg.get_slice("=", 1))
+		elif arg.begins_with("saat="):
+			_seed = int(arg.get_slice("=", 1))
 	_folder = args[0]
 	_pad = "pad" in args
 	DirAccess.make_dir_recursive_absolute(_folder)
@@ -48,20 +57,34 @@ func _run() -> void:
 	_player = _game.get_node("Player")
 	_player.capture_mouse = false
 	root.add_child(_game)
+	if _seed:
+		_game.rng.seed = _seed
+		_game.orders.clear()
+		_game._order_count = 0
+		for i in 2:
+			_game._new_order()
 	_hud = _game.get_node("Hud")
+	# Ohne Personal kennt noch niemand die Wege zu Fuß.
+	_game.crew._grid.scan(_game.hall.floor_rect())
 	for i in 60:
 		await physics_frame
 	print("Auftrag: %s" % [_game.orders.map(func(order: Order) -> String: return "#%d WA %d %s" % [order.number, order.lane + 1, order.lines])])
-	while _frame < LIMIT and _game.progress.stat(&"shipped") == 0:
-		_frame += 1
-		_play()
-		await _note()
-		await physics_frame
+	var begun := 0
+	var earned: int = _game.progress.stat(&"earned")
+	for number in range(1, wanted + 1):
+		while _frame < begun + LIMIT and _game.progress.stat(&"shipped") < number:
+			_frame += 1
+			_play()
+			await _note()
+			await physics_frame
+		print("AUFTRAG %d: %.0f s, verdient %d" % [number, (_frame - begun) / 60.0, _game.progress.stat(&"earned") - earned])
+		begun = _frame
+		earned = _game.progress.stat(&"earned")
 	_release()
 	for i in 90:
 		await physics_frame
 	await _note(true)
-	var done := _game.progress.stat(&"shipped") > 0
+	var done := _game.progress.stat(&"shipped") >= wanted
 	print("%s nach %d s, Konto %s" % ["VERLADEN" if done else "NICHT GESCHAFFT", _frame / 60, Ui.euro(_game.money)])
 	if not done:
 		var where: Node3D = _player.vehicle if _player.vehicle else _player
