@@ -39,6 +39,9 @@ const HANDY := 0.3
 ## Jede schwerere Fassung einer Besonderheit gelingt so viel seltener.
 const HARDER := 0.85
 
+## So viele verschiedene Aufträge, bevor sie sich wiederholen.
+const DRAWN := 150
+
 var progress := Progress.new()
 var rng := RandomNumberGenerator.new()
 var money := float(Balance.START_MONEY)
@@ -57,6 +60,7 @@ var _type: Dictionary
 var _seen := {}
 var _extras := 0
 var _halls := 0
+var _drawn: Array[Order] = []
 var _number := 0
 var _due := 0.0
 var _earned_hour := 0.0
@@ -172,7 +176,23 @@ func _order() -> Order:
 	_hot = &""
 	if progress.stat(&"shipped") >= 3 and rng.randf() < Balance.DEMAND_TIME / (Balance.DEMAND_TIME + _middle(Balance.DEMAND_PAUSE)):
 		_hot = Goods.CATALOG.keys()[rng.randi_range(0, Goods.CATALOG.size() - 1)]
-	return Order.random(_number, rng, _hot)
+	# Regalware so auszudenken, dass sie aufgeht, dauert: Ist die Anlaufzeit vorbei, kehren frühere Aufträge wieder.
+	var before := _drawn.filter(func(old: Order) -> bool: return _hot == &"" or old.lines.has(_hot)) if _drawn.size() >= DRAWN else []
+	if before:
+		return _again(before[rng.randi_range(0, before.size() - 1)])
+	var order := Order.random(_number, rng, _hot)
+	if _number > maxi(Balance.GROWTH_ORDERS, Balance.MORE_KINDS_FROM):
+		_drawn.append(_again(order))
+	return order
+
+
+func _again(order: Order) -> Order:
+	var result := Order.new()
+	result.number = _number
+	result.lane = order.lane
+	result.lines = order.lines.duplicate()
+	result.reward = order.reward
+	return result
 
 
 func _middle(span: Vector2) -> float:
@@ -191,8 +211,8 @@ func _base(order: Order) -> float:
 
 func _buy_goods(order: Order) -> void:
 	for good: StringName in order.lines:
-		money -= Goods.CATALOG[good].buy * order.lines[good] * progress.buy_factor() * progress.variety.effect(&"buy")
-		progress.sell(good, order.lines[good])
+		money -= Goods.buy(good) * order.lines[good] * progress.buy_factor() * progress.variety.effect(&"buy")
+		progress.sell(good, roundi(Goods.in_crates(good, order.lines[good])))
 
 
 func _own_order(seconds: float) -> void:
@@ -224,12 +244,12 @@ func _own_order(seconds: float) -> void:
 	progress.stats[&"driven"] += 90
 	# Sieben Griffe, jeder in der Folge zahlt einen Euro mehr.
 	pay += Balance.GRIP_PAY * 28.0 * progress.income_factor()
-	progress.stats[&"gripped"] += order.crates()
+	progress.stats[&"gripped"] += order.sold()
 	_buy_goods(order)
 	money += pay
 	own_orders += 1
 	own_pay += pay
-	progress.ship(order.crates(), roundi(pay * (1.0 + _truck())), true)
+	progress.ship(order.sold(), roundi(pay * (1.0 + _truck())), true)
 	money += pay * _truck()
 
 
@@ -278,7 +298,7 @@ func _staff(span: float) -> void:
 		_buy_goods(order)
 		var pay := _base(order) * (1.0 + _truck())
 		money += pay
-		progress.ship(order.crates(), roundi(pay), false)
+		progress.ship(order.sold(), roundi(pay), false)
 		progress.train(rng.randi_range(0, people - 1), 1)
 		staff_orders += 1
 

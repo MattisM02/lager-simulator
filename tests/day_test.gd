@@ -560,8 +560,8 @@ func test_special_days_follow_the_working_day() -> void:
 	variety.tick(Balance.VARIETY_DAY * 2.0)
 	check(variety.day == before, "Die eigene Uhr läuft neben dem Arbeitstag weiter")
 	_day.changed = true
-	_day._stamp()
-	check(variety.day == 4, "Nach dem Stempeln gilt Tag %d statt 4" % variety.day)
+	_begin()
+	check(variety.day == 4, "Nach der Ansage gilt Tag %d statt 4" % variety.day)
 
 
 func _start() -> void:

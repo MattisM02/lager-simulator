@@ -7,9 +7,6 @@ msgstr ""
 msgid "BT auf Ruf"
 msgstr "Pallet jack on call"
 
-msgid "Vor WA 3 ist ein Lagerplatz"
-msgstr "A storage spot blocks WA 3"
-
 msgid "Obst steht jetzt in Bodenreihen"
 msgstr "Fruit now stands in floor rows"
 

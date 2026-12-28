@@ -415,12 +415,12 @@ func _build_walls() -> void:
 
 	_blind(Vector3(0.02, HEIGHT, length), Vector3(WEST - 0.15, HEIGHT / 2, middle))
 	# Im Osten bleiben die Tür zum Eingang und das Bürofenster frei, dort schaut man hindurch.
-	var glass := OFFICE_GLASS
+	var view := OFFICE_GLASS
 	var north_side := _beside_door(length, middle)[0]
 	var south_side := _beside_door(length, middle)[1]
 	for wall: Rect2 in [Rect2(north_side.x, 0, north_side.y - north_side.x, HEIGHT), Rect2(EAST_DOOR - DOOR_WIDTH / 2, DOOR_HEIGHT, DOOR_WIDTH, HEIGHT - DOOR_HEIGHT),
-			Rect2(south_side.x, 0, glass.position.x - south_side.x, HEIGHT), Rect2(glass.end.x, 0, south_side.y - glass.end.x, HEIGHT),
-			Rect2(glass.position.x, 0, glass.size.x, glass.position.y), Rect2(glass.position.x, glass.end.y, glass.size.x, HEIGHT - glass.end.y)]:
+			Rect2(south_side.x, 0, view.position.x - south_side.x, HEIGHT), Rect2(view.end.x, 0, south_side.y - view.end.x, HEIGHT),
+			Rect2(view.position.x, 0, view.size.x, view.position.y), Rect2(view.position.x, view.end.y, view.size.x, HEIGHT - view.end.y)]:
 		_blind(Vector3(0.02, wall.size.y, wall.size.x), Vector3(EAST + 0.15, wall.get_center().y, wall.get_center().x))
 	_blind(Vector3(width, HEIGHT, 0.02), Vector3(0, HEIGHT / 2, south + 0.15))
 	var panel := _lining()

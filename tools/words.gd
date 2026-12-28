@@ -17,6 +17,8 @@ const STAYS: Array[String] = ["Sauber fahren zahlt %s", "%d m ohne Anstoßen", "
 const PAINTED: Array[String] = ["res://scripts/warehouse", "res://scripts/day"]
 ## Die Marken auf den Verpackungen sind aufgedruckt.
 const PRINTS := "res://scripts/warehouse/pack_models.gd"
+## Knochen des Gesichts.
+const BONES := "res://scripts/player/worker_face.gd"
 
 
 func _initialize() -> void:
@@ -103,7 +105,7 @@ static func texts() -> Array[Dictionary]:
 			at += 1
 			for found in literal.search_all(row):
 				var raw := found.get_string(1)
-				if raw == "" or file == PRINTS or found.get_string().begins_with("#") or STAYS.has(raw):
+				if raw == "" or file in [PRINTS, BONES] or found.get_string().begins_with("#") or STAYS.has(raw):
 					continue
 				var before := row.left(found.get_start())
 				if not call.search(before):

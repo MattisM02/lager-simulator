@@ -2071,6 +2071,7 @@ func settle(crate: LooseCrate) -> void:
 	Throwing.settle(self, crate)
 
 
+## Nach jedem Griff zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
 func _show_packed(pallet: Pallet) -> void:
 	if pallet.begun < 0.0 and pallet.crates and pallet.crates.size() <= Goods.grip(pallet.crates.back()):
 		pallet.begun = _clock
