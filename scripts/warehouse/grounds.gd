@@ -734,24 +734,7 @@ static var _leaves: ShaderMaterial
 static func _leaf_material() -> ShaderMaterial:
 	if _leaves:
 		return _leaves
-	var image := Image.create(128, 128, true, Image.FORMAT_RGBA8)
-	image.fill(Color(0.1, 0.16, 0.05, 0.0))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 3
-	for leaf in 95:
-		var middle := Vector2(64, 64) + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * 53.0
-		var along := Vector2.from_angle(rng.randf() * TAU)
-		var color := Color(0.17, 0.25, 0.09).lerp(Color(0.34, 0.39, 0.15), rng.randf())
-		for y in range(-9, 10):
-			for x in range(-9, 10):
-				var from := Vector2(x, y)
-				var length := from.dot(along) / 9.0
-				if absf(length) < 1.0 and absf(from.dot(along.orthogonal())) < 4.2 * (1.0 - length * length):
-					var pixel := Vector2i(middle + from).clamp(Vector2i.ZERO, Vector2i(127, 127))
-					color.a = 1.0
-					image.set_pixelv(pixel, color * (0.85 if absf(from.dot(along.orthogonal())) < 0.7 else 1.0) + Color(0, 0, 0, 0.15))
-	image.generate_mipmaps()
 	_leaves = ShaderMaterial.new()
 	_leaves.shader = load("res://assets/shaders/leaves.gdshader")
-	_leaves.set_shader_parameter("leaves", ImageTexture.create_from_image(image))
+	_leaves.set_shader_parameter("leaves", load("res://assets/textures/leaves.png"))
 	return _leaves

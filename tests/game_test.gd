@@ -3245,6 +3245,28 @@ func test_whole_grass_grows_only_on_the_lawn() -> void:
 	check(not tufts.visible, "Halme werden auch in der Planung gezeichnet")
 
 
+func test_whole_leaves_are_cut_out_cleanly() -> void:
+	await _frames(1)
+	var texture: Texture2D = Grounds._leaf_material().get_shader_parameter("leaves")
+	var image := texture.get_image()
+	if image.is_compressed():
+		image.decompress()
+	check(image.has_mipmaps(), "Das Laub flimmert ohne kleine Fassungen")
+	var near := _covered(image)
+	check(near > 0.2 and near < 0.6, "Laub deckt %.2f des Kärtchens" % near)
+	image.clear_mipmaps()
+	check(image.get_pixel(0, 0).a < 0.1, "Das Kärtchen hat sichtbare Ecken")
+
+
+## Anteil der Fläche, der nach dem Ausschneiden übrig bleibt.
+func _covered(image: Image) -> float:
+	var hits := 0
+	for y in range(0, image.get_height(), 8):
+		for x in range(0, image.get_width(), 8):
+			hits += int(image.get_pixel(x, y).a > 0.4)
+	return hits * 64.0 / (image.get_width() * image.get_height())
+
+
 func test_whole_trees_stand_on_roots() -> void:
 	await _frames(1)
 	for variant in 3:

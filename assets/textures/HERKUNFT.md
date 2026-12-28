@@ -15,3 +15,5 @@ Einige Farbtexturen sind entfärbt oder aufgehellt, damit sie sich einfärben la
 | grass | leafy_grass |
 | soil | brown_mud_02 |
 | sky | freight_station |
+
+`leaves.png` ist selbst gezeichnet, mit `tools/make_leaves.py`.
