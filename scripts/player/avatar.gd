@@ -17,8 +17,17 @@ const NEWS := {
 	&"tragen": {1: "einen Tragegurt", 2: "Schultergurte", 3: "goldene Schnallen am Gurt"},
 }
 
+## Handschuhe und Arbeitsschmutz der Spielfigur
+const GLOVES := Color(0.2, 0.3, 0.34)
+const SOIL := 0.55
+## Handgelenk in der Ruhepose, je Körper: m, f (siehe worker.gdshader)
+const WRIST := {"m": -0.362, "f": -0.468}
+## Was jemand am Kopf oder am Gürtel trägt, sieht man nur von nahem.
+const GEAR_RANGE := 22.0
+
 ## Farben dieser Person, siehe worker.gdshader. "helmet" färbt den Helm, "body" und "head" wählen
-## Teile aus parts/. Leer = die Spielfigur.
+## Teile aus parts/. Dazu, was sie unverwechselbar macht: "gloves", "soil", "girth", "beard",
+## "stance" (Vorlage, Neigung zur Seite, Kopf gesenkt) und "gear" (siehe _add_gear). Leer = die Spielfigur.
 var outfit := {}
 
 var _player: AnimationPlayer
@@ -82,7 +91,57 @@ func _ready() -> void:
 		add_child(high)
 		_cheer_hands.append(high)
 	add_to_group("avatars")
+	for item: StringName in outfit.get("gear", []):
+		_add_gear(item)
 	_player.play("worker/idle")
+	# Nicht alle atmen im selben Takt.
+	_player.seek(randf() * _player.current_animation_length)
+
+
+## Hängt ein Stück Ausrüstung an seinen Knochen. Gebaut wird in Metern in der Ruhepose:
+## x zur linken Hand, y nach oben, z nach vorn.
+func _add_gear(item: StringName) -> void:
+	var skeleton: Skeleton3D = _model.get_node("Skeleton3D")
+	var geo := Geo.new()
+	var dark := Geo.material(Color(0.05, 0.055, 0.06), 0.6)
+	var bone := "Bip01 Head"
+	var woman: bool = (outfit.body as String).begins_with("f")
+	match item:
+		&"gehoerschutz":
+			var shell := Geo.material(Color(0.8, 0.07, 0.05), 0.4)
+			for side: float in [-1.0, 1.0]:
+				geo.rod(dark, 0.005, Vector3(side * 0.114, 1.73, 0.0), Vector3(side * 0.114, 1.762, -0.004), 8)
+				geo.cylinder(shell, 0.034, 0.026, Vector3(side * 0.12, 1.72, -0.005), Vector3(0, 0, 90 + side * 8), 0.028, 18)
+				geo.cylinder(dark, 0.036, 0.014, Vector3(side * 0.103, 1.718, -0.005), Vector3(0, 0, 90 + side * 8), -1.0, 18)
+		&"brille":
+			var glass := Geo.material(Color(0.55, 0.62, 0.66, 0.28), 0.05)
+			glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			for side: float in [-1.0, 1.0]:
+				geo.box(glass, Vector3(0.052, 0.034, 0.002), Vector3(side * 0.033, 1.672, 0.118), Vector3(0, side * 14, 0))
+				geo.box(dark, Vector3(0.056, 0.004, 0.005), Vector3(side * 0.033, 1.69, 0.117), Vector3(0, side * 14, 0))
+				geo.rod(dark, 0.0025, Vector3(side * 0.061, 1.688, 0.108), Vector3(side * 0.08, 1.68, 0.0), 6)
+			geo.rod(dark, 0.0025, Vector3(-0.012, 1.68, 0.121), Vector3(0.012, 1.68, 0.121), 6)
+		&"scanner":
+			bone = "Bip01 Pelvis"
+			geo.box(dark, Vector3(0.05, 0.1, 0.07), Vector3(-0.205, 0.94, 0.0), Vector3(0, 0, 4), 0.012)
+			geo.box(Geo.material(Color(0.0, 0.4, 0.42), 0.4), Vector3(0.04, 0.045, 0.09), Vector3(-0.208, 1.0, 0.005), Vector3(-12, 0, 4), 0.012)
+		&"ausweis":
+			bone = "Bip01 Spine2"
+			geo.box(Geo.material(Color(0.93, 0.93, 0.9), 0.4), Vector3(0.054, 0.082, 0.003), Vector3(0.095, 1.27, 0.142), Vector3(-8, 14, 0), 0.001)
+			geo.box(Geo.material(Color(0.05, 0.2, 0.5), 0.5), Vector3(0.054, 0.02, 0.004), Vector3(0.095, 1.3, 0.1385), Vector3(-8, 14, 0))
+			geo.box(dark, Vector3(0.02, 0.024, 0.004), Vector3(0.083, 1.268, 0.146), Vector3(-8, 14, 0))
+		_:
+			push_error("Unbekannte Ausrüstung: %s" % item)
+			return
+	var holder := BoneAttachment3D.new()
+	holder.bone_name = bone
+	skeleton.add_child(holder)
+	var piece := geo.instance(holder, "Gear")
+	# Die Frauen sind kleiner, ihr Kopf sitzt tiefer und weiter hinten.
+	var shift := Vector3(0, -0.066, -0.062) if woman and bone == "Bip01 Head" else Vector3.ZERO
+	piece.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * Transform3D(Basis.IDENTITY, shift)
+	piece.visibility_range_end = GEAR_RANGE
+	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Zeigt die Ausbauten an der Spielfigur: Schuhe, Tragegurt und ab Lagerstufe 10 den goldenen Helm.
@@ -188,6 +247,17 @@ func _material(look: String, part: String) -> ShaderMaterial:
 	material.set_shader_parameter("colors", load(FOLDER + "%s_%s_color.jpg" % [look, part]))
 	material.set_shader_parameter("bumps", load(FOLDER + "%s_%s_normal.jpg" % [look, part]))
 	material.set_shader_parameter("rough", {"body": 0.82, "head": 0.55, "helmet": 0.35}[part])
+	var body := part == "body"
+	material.set_shader_parameter("fabric", body)
+	material.set_shader_parameter("beard", outfit.get("beard", 0.0) if part == "head" else 0.0)
+	if body:
+		material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+		material.set_shader_parameter("wrist", WRIST[look[0]])
+		material.set_shader_parameter("gloves", GLOVES if outfit.is_empty() else outfit.get("gloves", Color(0, 0, 0, 0)))
+		material.set_shader_parameter("soil", outfit.get("soil", SOIL))
+		material.set_shader_parameter("girth", outfit.get("girth", 0.0))
+	elif part == "head":
+		material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 	material.set_shader_parameter("pressed", part == "head" and not outfit.is_empty())
 	if outfit.is_empty() or part == "head":
 		return material
@@ -250,6 +320,9 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		var push := clampf((speed - _pace) / delta, -8.0, 8.0)
 		var bank := clampf(angle_difference(_heading, rotation.y) / delta, -4.0, 4.0) * speed
 		_rig.sway = Vector2(0.02 * push + 0.018 * speed, clampf(-0.014 * bank, -0.16, 0.16))
+		var stance: Vector3 = outfit.get("stance", Vector3.ZERO)
+		_rig.sway += Vector2(stance.x, stance.y)
+		_rig.nod += stance.z
 	_pace = speed
 	_heading = rotation.y
 	_rig.hide_head = first_person

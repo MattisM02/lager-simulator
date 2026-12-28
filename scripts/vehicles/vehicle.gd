@@ -187,17 +187,18 @@ func _set_drive(values: Dictionary) -> void:
 ## Ein Fahrschritt. throttle und turn von -1 bis 1, turn > 0 lenkt nach links.
 func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var old_speed := speed
+	var hold := Spills.hold(global_position)
 	_brakes = absf(speed) > 0.1 and (brake or speed * throttle < 0.0)
 	var loaded := Balance.LOADED_PACE if load_pallet and not load_pallet.crates.is_empty() else 1.0
 	# Mit hoher Gabel fährt man langsam.
 	var lifted := remap(clampf(fork_height, 0.6, 2.5), 0.6, 2.5, 1.0, Balance.RAISED_PACE)
 	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted * drive_factor
 	if brake:
-		speed = move_toward(speed, 0.0, braking * Balance.HARD_BRAKE * delta)
+		speed = move_toward(speed, 0.0, braking * Balance.HARD_BRAKE * hold * delta)
 	elif is_zero_approx(throttle):
 		speed = move_toward(speed, 0.0, coasting * delta)
 	elif speed * throttle < 0.0:
-		speed = move_toward(speed, 0.0, braking * delta)
+		speed = move_toward(speed, 0.0, braking * hold * delta)
 	elif absf(speed) > absf(target):
 		speed = move_toward(speed, target, coasting * 1.5 * delta)
 	else:
@@ -205,7 +206,7 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 		var left := 1.0 - absf(speed / target)
 		speed = move_toward(speed, target, acceleration * drive_factor * loaded * lerpf(0.35, 1.25, left) * delta)
 
-	var limit := minf(max_steer, atan(grip * wheelbase / maxf(speed * speed, 0.01)))
+	var limit := minf(max_steer, atan(grip * hold * wheelbase / maxf(speed * speed, 0.01)))
 	var rate := steer_speed * (Balance.STEER_BACK if is_zero_approx(turn) or turn * steer < 0.0 else 1.0)
 	steer = move_toward(steer, turn * limit, rate * delta)
 
@@ -240,6 +241,25 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var slide := clampf(absf(speed) / 3.0, 0.0, 1.0) if hard and absf(speed) > 0.8 else clampf(absf(lateral) / grip * 4.0 - 3.3, 0.0, 0.6)
 	_leave_marks(slide)
 	slip = slide
+
+
+## Zieht hinter sich gerade alles trocken und hinterlässt darum keine nassen Reifenspuren.
+func wipes() -> bool:
+	return false
+
+
+## Tastenhinweis für den Fahrer, wenn es nichts zu laden gibt.
+func hint() -> String:
+	return ""
+
+
+## Was ein Fahrzeug außer seiner Ladung noch zu speichern hat.
+func to_save() -> Dictionary:
+	return {}
+
+
+func from_save(_data: Dictionary) -> void:
+	pass
 
 
 func _leave_marks(slide: float) -> void:

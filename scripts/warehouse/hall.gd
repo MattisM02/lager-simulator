@@ -54,6 +54,8 @@ const NOTICES: Array[float] = [22.6, 33.2, 44.0, 53.0]
 const SOUTH_EXITS: Array[float] = [-12.5, 10.0]
 const FLOOR_INK := Color(0.05, 0.05, 0.06)
 const EMPTY_STACK := Vector3(6.5, 0, -9.0)
+## Platz der Scheuersaugmaschine mit Ladegerät und Ablauf
+const CLEANING_AREA := Rect2(EAST - 3.6, -0.2, 3.6, 2.2)
 
 var south := 12.0
 ## Je Tor ein Lkw: erst Wareneingang, dann Warenausgang.
@@ -86,12 +88,14 @@ func _ready() -> void:
 	var grounds := Grounds.new()
 	add_child(grounds)
 	_outdoor(grounds)
+	add_child(ContactShades.new())
 	# Hof und Ladestation ändern sich beim Ausbau nicht.
 	_content = Node3D.new()
 	add_child(_content)
 	_build_outside()
 	_outdoor(_content)
 	_build_charging()
+	CleaningStation.build(_content)
 	_build_fixed_props()
 	_build_break_corner()
 	_fixed_fading = _fading.duplicate()
@@ -1377,6 +1381,7 @@ func _floor_material() -> ShaderMaterial:
 	result.set_shader_parameter("detail_nor", load("res://assets/textures/floor_nor.jpg"))
 	result.set_shader_parameter("detail_arm", load("res://assets/textures/floor_arm.jpg"))
 	result.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+	result.set_shader_parameter("care", FloorCare.reset())
 	return result
 
 

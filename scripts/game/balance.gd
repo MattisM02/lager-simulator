@@ -100,6 +100,15 @@ const RAISED_PACE := 0.45
 ## Die Handbremse greift so viel stärker, das Lenkrad geht so viel schneller zurück als hinein.
 const HARD_BRAKE := 1.5
 const STEER_BACK := 1.35
+## Scheuersaugmaschine: schwerfällig. Wendekreis über den Einschlag (Grad), Saugbreite und Tank in m und l.
+const SCRUBBER := {"forward": 1.7, "reverse": 0.9, "acceleration": 0.7, "braking": 2.6, "steer": 34.0, "breadth": 0.82, "tank": 60.0,
+		"use": 0.03, "drain": 25.0}
+## So viel Halt nimmt die rutschigste Flüssigkeit Fahrzeugen beim Bremsen und Lenken; 0 schaltet es ab.
+const SPILL_SLIP := 0.45
+## Umweg, den das Personal um eine Lache in Kauf nimmt: ein nasses Feld zählt so viel wie so viele trockene.
+const SPILL_DETOUR := 8.0
+## So viel Hallenschmutz kommt in einer Minute zurück (Anteil), nachdem gewischt wurde.
+const DIRT_RETURNS := 0.02
 ## So schnell heben und senken die Gabeln.
 const FORK_SPEED := 0.75
 

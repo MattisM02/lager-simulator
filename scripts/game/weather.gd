@@ -15,7 +15,7 @@ const PAY := Balance.RAIN_PAY
 const WET_WAY := 16.0
 const WET_STEP := 0.3
 const FOOT_STEP := 0.68
-const DROPS := 11000
+const DROPS := 14000
 const GREY := Color(0.4, 0.44, 0.49)
 
 ## Stärke des Regens und Nässe des Hofs, je 0 bis 1.

@@ -190,10 +190,11 @@ func test_vehicles_stop_at_walls() -> void:
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		_put(vehicle, Vector3(18, 0, 3), -PI / 2)
 		_player.enter(vehicle)
-		await _hold([KEY_W], 200)
+		# Langsame Fahrzeuge brauchen länger bis zur Wand.
+		await _hold([KEY_W], maxi(200, int(520.0 / vehicle.max_forward)))
 		check(vehicle.global_position.x < Hall.EAST, "%s fährt durch die Wand" % vehicle.title)
 		check(absf(vehicle.speed) < 0.1, "%s hat an der Wand noch %.2f m/s" % [vehicle.title, vehicle.speed])
-		await _hold([KEY_S], 60)
+		await _hold([KEY_S], maxi(60, int(75.0 / vehicle.acceleration)))
 		check(vehicle.speed < -0.5, "%s kommt nicht von der Wand weg" % vehicle.title)
 		_leave()
 		_put(vehicle, Vector3(20, 0, -8), 0.0)
@@ -803,7 +804,7 @@ func test_building_survives_saving() -> void:
 	check(_racks().size() == 5, "Regale: %d" % _racks().size())
 	check(other.stock() == stock, "Bestand %s statt %s" % [other.stock(), stock])
 	check(other.orders.size() == data.orders.size(), "Aufträge verloren")
-	check(get_tree().get_nodes_in_group("vehicles").size() == 3, "Fahrzeuge verloren")
+	check(get_tree().get_nodes_in_group("vehicles").size() == 4, "Fahrzeuge verloren")
 	check(other.player.carried == [&"aepfel"], "Kiste aus der Hand verloren")
 	# Die bestellte, die gelieferte und die auf der Gabel bringen ihre Prämie noch.
 	var fresh := _pallets().filter(func(pallet: Pallet) -> bool: return pallet.fresh)

@@ -43,7 +43,6 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | carton_1 … _6.wav | 215472, 215473, 215476, 334214 | dazu ausschwingender Körper oder Körnung |
 | chair_1 … _3.ogg | 105055, 264154, 371023, 400385 | dazu synthetisches Polster |
 | clank_1 … _3.wav | 340494, 386402 | dazu ausschwingender Körper oder Körnung |
-| clap_team_1 … _3.ogg | 417594, 432910 | – |
 | clothes_1 … _3.ogg | 388477 | Rascheln synthetisch |
 | coffee_1 … _2.ogg | 153290, 432775 | Pumpe synthetisch |
 | collapse_1 … _2.wav | 159645, 215472, 215476, 253337, 386222, 386223, 386224, 386226, 401619, 426266 | dazu ausschwingender Körper oder Körnung |
@@ -122,7 +121,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | step_spill_1 … _6.wav | 249911, 335760 | – |
 | step_wet_1 … _6.wav | 335760 | dazu synthetischer Spritzer |
 | sweep_1 … _5.ogg | 164539, 194698, 331925, 331927, 378321, 409608 | Besenstrich aus Pinselstrichen, dazu Splitter |
-| tank_drain_1 … _2.ogg | 399137, 411761, 417992 | – |
+| tank_drain.ogg | 399137, 411761, 417992 | – |
 | train.ogg | 434714 | – |
 | typing_1 … _3.ogg | 389512, 423648 | nur Schnitt |
 | ui_buy_1.wav | 215476, 386226, 400115 | – |
@@ -249,7 +248,6 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [414820](https://freesound.org/s/414820/) | Opening Garage.mp3 | bokal | CC0 1.0 | dev |
 | [415333](https://freesound.org/s/415333/) | bang.wav | harleto | CC0 1.0 | dev |
 | [416288](https://freesound.org/s/416288/) | Empty Beer Bottles Clinking, Clanking.wav | Fugeni | CC0 1.0 | dev |
-| [417594](https://freesound.org/s/417594/) | Clap.wav | mendihola | CC0 1.0 | dev |
 | [417752](https://freesound.org/s/417752/) | Water splash, emptying a bucket 6 | wormer2 | CC0 1.0 | dev |
 | [417992](https://freesound.org/s/417992/) | Water splash, emptying a bucket 8 | wormer2 | CC0 1.0 | dev |
 | [418009](https://freesound.org/s/418009/) | Dripping Faucet 2 | derjuli | CC0 1.0 | dev |
@@ -271,7 +269,6 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [431213](https://freesound.org/s/431213/) | sounds wrapping something with plastic wrap - homemade.wav | buzzatsea | CC0 1.0 | dev |
 | [431902](https://freesound.org/s/431902/) | Footsteps on concrete | callumgrgbrrgbrvb | CC0 1.0 | dev |
 | [432775](https://freesound.org/s/432775/) | Pouring coffee | Maajora | CC0 1.0 | dev |
-| [432910](https://freesound.org/s/432910/) | clap.wav | Kyanite_ | CC0 1.0 | dev |
 | [433669](https://freesound.org/s/433669/) | Keys Fumble.wav | Spookytwigg | CC0 1.0 | dev |
 | [433861](https://freesound.org/s/433861/) | Bicycle - rear hub ratchet clicking.wav | jodybruchon | CC0 1.0 | dev |
 | [434714](https://freesound.org/s/434714/) | distant_train.wav | goinon | CC0 1.0 | dev |

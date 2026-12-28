@@ -615,9 +615,6 @@ msgstr "%d s per order"
 msgid "+%d %% Gabeltempo"
 msgstr "+%d%% fork speed"
 
-msgid "WA 3 offen, +50 % je Auftrag"
-msgstr "WA 3 open, +50% per order"
-
 msgid "zwei Ausgangstore"
 msgstr "two dispatch gates"
 

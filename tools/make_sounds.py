@@ -948,15 +948,11 @@ def scrub_stop():
 
 
 def tank_drain():
-    """Schmutzwasser läuft aus dem Schlauch in den Abfluss und gluckert leer."""
-    for begin in (0.0, 0.5):
-        rush = fade(band(clip(417992, 0.35 + begin, 2.6), 200, 5000), 0.1, 1.2)
-        flow = fade(grains(5.0, [clip(399137, 0.5, 9.0)], 0.4), 0.3, 2.0)
-        glug = fade(band(clip(411761, 8.0 + begin, 4.0), 120, 2500), 0.8, 0.5)
-        yield mix(6.0, (0.0, 0.5, unit(rush)), (0.2, 0.5, unit(flow)), (1.8, 0.7, unit(glug)))
+    """Schmutzwasser läuft aus dem Schlauch in den Abfluss und gluckert."""
+    flow = band(grains(6.0, [clip(399137, 0.5, 9.0), clip(417992, 0.5, 2.0)], 0.4), 200, 5000)
+    glug = band(grains(6.0, [clip(411761, 8.0, 4.0)], 0.9), 120, 2500)
+    return flow / rms(flow) + 0.9 * glug / rms(glug)
 
-
-# ---- Stapeln: jede Bauform sitzt anders. Dasselbe tiefer und lauter gespielt ist der Aufprall. ----
 
 def thump(k, soft=1.0):
     """Gewicht setzt sich, ohne zu klingen."""
@@ -1120,19 +1116,6 @@ def meeting():
     return x
 
 
-def clap_team():
-    """Kurzes Klatschen von einer Handvoll Leuten, läuft auseinander und hört auf."""
-    singles = [(417594, 0.4), (417594, 1.33), (432910, 0.13)]
-    for people in (5, 7, 6):
-        layers = []
-        for i in range(people):
-            number, at = singles[i % 3]
-            beat, start, k = rng.uniform(0.19, 0.27), rng.uniform(0, 0.2), rng.uniform(0.85, 1.2)
-            for j in range(rng.integers(4, 8)):
-                layers.append((start + j * beat * rng.uniform(0.96, 1.04), rng.uniform(0.35, 0.8) * (1 - 0.07 * j), hit(number, at, 0.16, k * rng.uniform(0.97, 1.03), 250, 9000)))
-        yield fade(mix(2.1, *layers), 0.002, 0.3)
-
-
 def typing():
     """Ein paar Anschläge auf der Tastatur, am Ende die große Taste."""
     for i, begin in enumerate([0.0, 0.9, 1.7]):
@@ -1247,10 +1230,10 @@ SHOTS = [crate, crate_put, crate_wood, wood, pallet_up, pallet_down, pallet_rack
 SHOTS += [rattle_hit, step_wet, bird, gull, door_open, door_close, glass_door, locker_open, locker_close, clothes, punch_clock, coffee, car_door,
           car_start, keys, stair]
 SHOTS += [bottle_break, bottles_break, shards, spill, drip, fizz, step_spill, wheel_spill, sweep, bin_throw, bin_glass, scrub_key, squeegee, scrub_stop,
-          tank_drain, put_carton, put_shrink, put_box, put_sack, put_cans, put_rolls, layer_full, wobble]
-SHOTS += [agree, clap_team, typing, chair, lights_on, shift_bell, jack_answer, jack_stop]
+          put_carton, put_shrink, put_box, put_sack, put_cans, put_rolls, layer_full, wobble]
+SHOTS += [agree, typing, chair, lights_on, shift_bell, jack_answer, jack_stop]
 UI = [ui_open, ui_close, ui_buy, ui_denied, ui_coin, ui_grip, ui_precise, ui_goal, ui_rush, ui_level]
-LOOPS = [meeting, bustle, car_inside, rain_car, wipers, blinker, jack_drive, scrub_motor, scrub_brush, scrub_vac, scrub_vac_wet, rattle, roll_wet, wind, crickets, canteen, office,
+LOOPS = [meeting, bustle, car_inside, rain_car, wipers, blinker, jack_drive, scrub_motor, scrub_brush, scrub_vac, scrub_vac_wet, tank_drain, rattle, roll_wet, wind, crickets, canteen, office,
          motor, roll, roll_out, fork, sink, squeal, freewheel, whirr, diesel, beep, road, belt, fan, train, jet, rain, rain_roof, hall, horn]
 
 if __name__ == "__main__":
