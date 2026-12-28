@@ -161,7 +161,7 @@ const CALL_PACE: Array[float] = [0.5, 0.75, 0.75]
 const CALL_BESIDE := 1.45
 ## Letzte Stufe: Erst wenn man so weit von der Palette weg ist (m), und das so lange (s), fährt er nach.
 const CALL_FOLLOW := 4.5
-const CALL_PATIENCE := 0.7
+const CALL_PATIENCE := 0.4
 ## Querbeschleunigung in Kurven (m/s²): wenig, damit kein guter Stapel kippt. Läuft man so weit weiter (m), sucht er neu.
 const CALL_LEAN := 0.7
 const CALL_AGAIN := 2.5

@@ -16,6 +16,8 @@ var state := STANDS
 ## Der zuletzt gefahrene BT.
 var jack: PalletJack
 ## Letzte Stufe: Fährt er beim Packen mit? Der Ruf schaltet es um.
+## Unterwegs ohne Ruf, weil er mitfährt.
+var _along := false
 var follows := true
 var _game: Game
 var _grid := WalkGrid.new(ROOM, Layers.SOLID, 500)
@@ -82,6 +84,7 @@ func call_jack() -> void:
 		_game.message.emit("BT zu weit weg")
 		return
 	follows = true
+	_along = false
 	_answer(1.6)
 	_set_off()
 
@@ -150,12 +153,14 @@ func _physics_process(delta: float) -> void:
 			if not _grid.is_scanning():
 				_plan()
 		COMES:
-			# Wer inzwischen weitergegangen ist, zu dem kommt er dorthin.
-			if player.global_position.distance_to(_goal_for) > Balance.CALL_AGAIN:
+			# Wer nach dem Ruf weitergegangen ist, zu dem kommt er dorthin. Fährt er nur mit, bringt er erst diesen Weg zu Ende.
+			if not _along and player.global_position.distance_to(_goal_for) > Balance.CALL_AGAIN:
 				_look_for_way()
 		STANDS:
-			_apart = _apart + delta if _should_follow() else 0.0
+			# Erst wenn man irgendwo steht und greift, nicht schon beim Gehen.
+			_apart = _apart + delta if _should_follow() and Vector2(player.velocity.x, player.velocity.z).length() < 1.0 else 0.0
 			if _apart > Balance.CALL_PATIENCE:
+				_along = true
 				_set_off()
 
 

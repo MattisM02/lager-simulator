@@ -28,6 +28,8 @@ func _run() -> void:
 	for aid: int in [0, 1]:
 		await _collect(aid)
 	for aid: int in [0, 1]:
+		await _tidy_up(aid)
+	for aid: int in [0, 1]:
 		await _get_off(aid)
 	for title: String in ["BT", "Gabelstapler"]:
 		for aid: int in [0, 1]:
@@ -69,6 +71,77 @@ func _collect(aid: int) -> void:
 	_player.carry([])
 	for crate in get_nodes_in_group("lying"):
 		crate.free()
+
+
+## Platzhalter für etwas Zerbrochenes am Boden.
+class Scrap extends Node3D:
+	var good := &"gurken"
+	var broken := true
+	var count := 1
+
+	func grip_point() -> Vector3:
+		return global_position + Vector3.UP * 0.1
+
+	func frame() -> Transform3D:
+		return global_transform
+
+	func take() -> StringName:
+		remove_from_group("lying")
+		queue_free()
+		return good
+
+
+## Eine umgekippte Palette: Heiles und Kaputtes durcheinander, sechs verschiedene Haufen.
+func _tidy_up(aid: int) -> void:
+	Settings.change(&"zielhilfe", aid)
+	var times: Array[float] = []
+	var taps := 0
+	for number in 6:
+		var rng := RandomNumberGenerator.new()
+		rng.seed = number + 1
+		_player.carry([])
+		_player.tidy.fill([])
+		_player.global_position = FREE
+		_player.velocity = Vector3.ZERO
+		_player.rig.yaw = 0.0
+		_player.rig.pitch = 0.0
+		for i in 13:
+			var at := FREE + Vector3(rng.randf_range(-1.8, 1.8), 0, rng.randf_range(-4.2, -0.8))
+			if i < 5:
+				LooseCrate.drop(_game, &"aepfel", Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at + Vector3.UP * 0.05))
+			else:
+				var scrap := Scrap.new()
+				scrap.add_to_group("lying")
+				_game.add_child(scrap)
+				scrap.global_position = at
+		await _wait(40)
+		_presses = 0
+		var frames := 0
+		while frames < 5400:
+			var left := get_nodes_in_group("lying")
+			if left.is_empty():
+				break
+			frames += 1
+			left.sort_custom(func(a: Node3D, b: Node3D) -> bool: return _far(a) < _far(b))
+			var goal: Node3D = left[0]
+			var way: Vector3 = goal.grip_point() - (_player.global_position + Vector3.UP * Player.EYE_HEIGHT)
+			var yaw := atan2(-way.x, -way.z)
+			var pitch := 0.0 if aid else atan2(way.y, Vector2(way.x, way.z).length())
+			_player.rig.yaw = rotate_toward(_player.rig.yaw, yaw, TURN / 60)
+			_player.rig.pitch = move_toward(_player.rig.pitch, pitch, TURN / 60)
+			_key(KEY_W, absf(angle_difference(_player.rig.yaw, yaw)) < 0.5 and _far(goal) > 0.7)
+			# Mit Hilfe bleibt E unten; fasst sie gerade nichts, drückt man neu.
+			_key(KEY_E, frames % 90 != 0 if aid else _player.find_target() == goal and frames % 12 < 3)
+			await _wait(1)
+		_release()
+		times.append(frames / 60.0)
+		taps += _presses
+		for thing in get_nodes_in_group("lying"):
+			thing.free()
+	_player.carry([])
+	_player.tidy.fill([])
+	print("Haufen aus 5 heilen und 8 kaputten Teilen, Hilfe %s: im Schnitt %.1f s (%.1f bis %.1f), E %.0f-mal gedrückt" % [
+		_state(aid), times.reduce(func(sum: float, one: float) -> float: return sum + one) / times.size(), times.min(), times.max(), taps / 6.0])
 
 
 func _get_off(aid: int) -> void:

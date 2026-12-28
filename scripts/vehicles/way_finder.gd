@@ -18,6 +18,11 @@ const BUCKET := 0.25
 const AIR := 0.09
 const TIGHT := 0.02
 const PERSON := 0.4
+## So viele Meter Umweg ist es wert, nicht auf einem leeren Bodenplatz zu halten und nach vorn frei wegfahren zu können.
+const OFF_PLACE := 4.0
+const WAY_OUT := 2.0
+## Quer durch die Warenreihe fährt er nur, wenn es außen herum viel weiter ist.
+const THROUGH := 1.0
 
 enum {SEARCHES, FOUND, FAILED}
 
@@ -38,6 +43,10 @@ var _boxes: Array[CollisionShape3D] = []
 var _query := PhysicsShapeQueryParameters3D.new()
 var _box := BoxShape3D.new()
 var _start := Vector3.ZERO
+## Felder auf und um leere Bodenplätze.
+var _places := {}
+## Bester Stand bisher; darauf fällt er zurück, wenn das Suchen zu lange dauert.
+var _found := -1
 
 
 ## gaze: Blick der Person; dorthin stellt er sich ungern.
@@ -52,6 +61,14 @@ func _init(jack: Vehicle, to: Vector3, gaze: Vector3, grid: WalkGrid) -> void:
 	_query.exclude = [jack.get_rid()]
 	_start = jack.to_global(Vector3(0, 0, jack.axle_z))
 	_start.y = 0.0
+	for store: Store in jack.get_tree().get_nodes_in_group("stores"):
+		for index in store.slots.size():
+			var place: Vector3 = store.slot_transform(index).origin
+			if store.slots[index] or place.y > 0.5:
+				continue
+			for x in range(-2, 3):
+				for z in range(-2, 3):
+					_places[_cell(place) + Vector2i(x, z)] = true
 	_field = grid.distances(_to, _start)
 	_push({"at": _start, "yaw": jack.global_rotation.y, "way": 0.0, "bend": 0.0, "cost": 0.0, "from": -1, "goal": false})
 
@@ -63,7 +80,10 @@ func search(count: int) -> void:
 			return
 		var index := _pop()
 		if index < 0 or _looked > MOST:
-			state = FAILED
+			if _found >= 0:
+				_trace(_found)
+			else:
+				state = FAILED
 			return
 		_looked += 1
 		var node := _nodes[index]
@@ -83,6 +103,8 @@ func _try(index: int, node: Dictionary, way: float, bend: float) -> void:
 	var cost: float = node.cost + STEP * (1.0 + absf(bend) * 0.25) + absf(bend - node.bend) * 0.12
 	if node.way != 0.0 and node.way != way:
 		cost += SWITCH
+	if _places.has(_cell(at)):
+		cost += THROUGH
 	var key := _key(at, yaw, way)
 	if _best.get(key, INF) <= cost:
 		return
@@ -98,8 +120,24 @@ func _try(index: int, node: Dictionary, way: float, bend: float) -> void:
 	if goal and ((at - _to).normalized().dot(_gaze) > 0.4):
 		# Steht im Blick: nur, wenn es anders weit wäre.
 		cost += 2.0
+	if goal:
+		cost += _bother(at, yaw)
 	_best[key] = cost
 	_push({"at": at, "yaw": yaw, "way": way, "bend": bend, "cost": cost, "from": index, "goal": goal})
+	if goal and (_found < 0 or cost < _nodes[_found].cost):
+		_found = _nodes.size() - 1
+
+
+## Wie ungünstig man dort steht: auf einem Bodenplatz böte sich beim Aufsteigen das Einlagern an.
+func _bother(at: Vector3, yaw: float) -> float:
+	var nose := Vector3(-sin(yaw), 0, -cos(yaw))
+	var load := at - nose * (_jack.load_z - _jack.axle_z)
+	var cost := 0.0
+	if _places.has(_cell(at)) or _places.has(_cell(load)):
+		cost += OFF_PLACE
+	if not (_fits(at + nose * 0.7, yaw) and _fits(at + nose * 1.4, yaw)):
+		cost += WAY_OUT
+	return cost
 
 
 func _is_goal(at: Vector3, yaw: float) -> bool:
@@ -126,6 +164,10 @@ func _fits(at: Vector3, yaw: float) -> bool:
 		if not _space.intersect_shape(_query, 1).is_empty():
 			return false
 	return true
+
+
+func _cell(at: Vector3) -> Vector2i:
+	return Vector2i(roundi(at.x / CELL), roundi(at.z / CELL))
 
 
 func _key(at: Vector3, yaw: float, way: float) -> Vector4i:

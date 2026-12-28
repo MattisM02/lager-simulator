@@ -570,6 +570,33 @@ func test_handling_called_jack_comes_beside_you() -> void:
 			jack.jolted.disconnect(note)
 
 
+## Steht er auf einem leeren Platz der Warenreihe, böte sich beim Aufsteigen das Einlagern an, und er steckt zwischen der Ware.
+func test_handling_called_jack_keeps_off_the_empty_places() -> void:
+	await _start()
+	_game.progress.owned[&"ruf"] = 2
+	var emptied := 0
+	for spot: Vector3 in [Vector3(-10.5, 0, 1.4), Vector3(-9.8, 0, 0.8), Vector3(-12.1, 0, 1.4), Vector3(-10.3, 0, 3.7)]:
+		# Ringsum ist gerade alles ausverkauft.
+		for store: Store in get_tree().get_nodes_in_group("stores"):
+			for index in store.slots.size():
+				if store.slots[index] and store.slot_transform(index).origin.distance_to(spot) < 2.5:
+					store.slots[index].free()
+					store.slots[index] = null
+					emptied += 1
+		var jack := _far_jack(Vector3(-8.2, 0, -2.2), 1.96)
+		await _stand(spot)
+		await _tap(KEY_C)
+		await _until_it_stands(1800)
+		check(jack.load_point().distance_to(spot) < 2.9, "kommt nicht zu %s" % spot)
+		for store: Store in get_tree().get_nodes_in_group("stores"):
+			for index in store.slots.size():
+				var place := store.slot_transform(index).origin
+				if place.y < 0.5 and place.distance_to(spot) < 5.0:
+					var near := jack.load_point().distance_to(Vector3(place.x, jack.load_point().y, place.z))
+					check(near > 0.5, "hält bei %s nur %.1f m neben einem Bodenplatz" % [spot, near])
+	check(emptied > 3, "keine leeren Plätze geprüft")
+
+
 func test_handling_called_jack_goes_around_and_stops_for_people() -> void:
 	await _start()
 	var jack := _far_jack(Vector3(0, 0, 9), 0.0)
