@@ -39,6 +39,8 @@ const PLATE_Y := 1.882
 var tag: Label3D
 var _bar := MeshInstance3D.new()
 var _view := []
+## Was beim letzten Mal im Regal lag, siehe _contents().
+var _seen := 0
 var _bar_look := ShaderMaterial.new()
 var _bar_shown := []
 ## Dunkle Karte unter dem Schild des gezeigten Regals; gibt es erst, wenn jemand darauf zeigt.
@@ -328,8 +330,13 @@ func show_tag(amount: float, view_yaw: float, brief := false) -> void:
 		return
 	# Der Inhalt darf ein paar Bilder nachhängen, sonst rechnet eine volle Halle ständig alle Schilder neu.
 	var view := [amount, absf(sin(view_yaw - global_rotation.y)) > 0.7, brief, hovered, sought]
-	if view == _view and (Engine.get_process_frames() + number()) % 6 != 0:
-		return
+	if view == _view:
+		if (Engine.get_process_frames() + get_index()) % 6 != 0:
+			return
+		var now := _contents()
+		if now == _seen:
+			return
+		_seen = now
 	_view = view
 	var found := amount_of(sought) if sought else 0
 	if sought and found == 0:
@@ -353,6 +360,14 @@ func show_tag(amount: float, view_yaw: float, brief := false) -> void:
 	tag.render_priority = 6 if hovered else 3
 	tag.outline_render_priority = 5 if hovered else 2
 	_show_bar(amount)
+
+
+## Kennzahl für das, was im Regal liegt: ändert sich mit jeder Palette und jeder Kiste.
+func _contents() -> int:
+	var result := 0
+	for pallet in slots:
+		result = result * 31 + (pallet.get_instance_id() + pallet.crates.size() if pallet else 0)
+	return result
 
 
 ## Das gezeigte Schild liegt auf einer Karte über denen der Nachbarn, sonst liefen die Texte ineinander.

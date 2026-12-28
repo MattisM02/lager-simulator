@@ -90,6 +90,7 @@ var _right_at := Vector3.ZERO
 @onready var rig: CameraRig = $Head
 @onready var _shape: CollisionShape3D = $Shape
 @onready var _avatar: Avatar = $Avatar
+@onready var _far_shadow := FarShadow.new(_avatar)
 
 
 func _ready() -> void:
@@ -160,6 +161,7 @@ func _over_shoulder(basis_now: Basis) -> Vector3:
 
 
 func _physics_process(delta: float) -> void:
+	_far_shadow.update()
 	_go_on(delta)
 	_show_mark()
 	if vehicle:

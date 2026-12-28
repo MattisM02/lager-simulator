@@ -40,6 +40,9 @@ var _walked := 0.0
 ## So weit weicht sie anderen gerade aus, schon in position enthalten.
 var _aside := Vector3.ZERO
 var _avatar := Avatar.new()
+## In diesem Bild hat schon jemand anders eine Kiste abgelegt.
+var hands_off := false
+var _far_shadow := FarShadow.new(self)
 var _hands: Array[MeshInstance3D] = []
 ## Wohin man in der Pause schaut.
 var rest_look := Vector3.INF
@@ -90,20 +93,16 @@ func _ready() -> void:
 
 
 ## stops: [[Ort, Blickpunkt, Kisten danach in der Hand, Ware, Kisten danach auf der Palette], …]
-func start(task: Order, stops: Array, grid: WalkGrid, seconds: float) -> void:
+## trips: der Weg zu jedem davon.
+func start(task: Order, stops: Array, trips: Array, seconds: float) -> void:
 	order = task
 	_aside = Vector3.ZERO
 	_shown = task.work
 	_home.clear()
-	var trips := []
 	var length := 0.0
-	var at := position
-	for stop: Array in stops:
-		var way := grid.path(at, stop[0])
+	for way: PackedVector3Array in trips:
 		for i in way.size() - 1:
 			length += way[i].distance_to(way[i + 1])
-		trips.append(way)
-		at = way[-1]
 	# Gehen in natürlichem Tempo, den Rest der Zeit wird gepackt. Reicht sie nicht, geht es schneller.
 	var walking := minf(length / 1.6 / seconds, 0.8) if length > 0.0 else 0.0
 	var packing := (1.0 - walking) / trips.size()
@@ -224,10 +223,10 @@ func work(delta: float, seconds: float) -> void:
 				held = leg[3]
 				good = leg[4]
 				target = leg[5]
-				if pallet and pallet.crates.size() < leg[6]:
-					Noises.play(self, &"crate_put", pallet.global_position + Vector3.UP * 0.6, -3.0)
-				while pallet and pallet.crates.size() < leg[6]:
+				# Im ganzen Team höchstens eine Kiste je Bild: Jede baut das Aussehen der Palette neu.
+				if pallet and pallet.crates.size() < leg[6] and not hands_off:
 					pallet.add_crate(goods[pallet.crates.size()])
+					Noises.play(self, &"crate_put", pallet.global_position + Vector3.UP * 0.6, -3.0)
 				break
 			from = leg[0]
 	elif _home.size() > 1:
@@ -253,6 +252,7 @@ func work(delta: float, seconds: float) -> void:
 		_hands[i].visible = i < held
 		if i < held:
 			_hands[i].mesh = Goods.crate_mesh(good)
+	_far_shadow.update()
 	_avatar.has_break = is_resting()
 	_avatar.update(null, minf(speed, 5.0), held > 0, 0.0, false)
 
@@ -273,7 +273,8 @@ func _show_badge(from_above: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	var near := smoothstep(BADGE_FAR, BADGE_NEAR, camera.global_position.distance_to(global_position)) if camera and order else 0.0
 	near *= 1.0 - smoothstep(0.0, 0.5, from_above)
-	if camera:
+	# Schilder, die niemand sieht, muss auch niemand neu bauen.
+	if camera and (near > 0.01 or _spur.visible):
 		_size_badge(camera.global_position.distance_to(to_global(Vector3(0, 2.0, 0))))
 	_bar.visible = near > 0.01
 	# Angespornt steht dort schon die Restzeit.
@@ -289,8 +290,9 @@ func _show_badge(from_above: float) -> void:
 
 func _size_badge(distance: float) -> void:
 	var zoom := clampf(distance / BADGE_FULL, 0.15, 1.0)
-	badge.pixel_size = BADGE_SIZE * zoom / badge.font_size
-	_spur.pixel_size = 0.42 * 0.42 * zoom / _spur.font_size
+	if absf(badge.pixel_size * badge.font_size / BADGE_SIZE - zoom) > 0.004:
+		badge.pixel_size = BADGE_SIZE * zoom / badge.font_size
+		_spur.pixel_size = 0.42 * 0.42 * zoom / _spur.font_size
 	_bar.position.y = 1.98 + 0.03 * zoom
 	badge.position.y = _bar.position.y + BADGE_SIZE * zoom
 	_spur.position.y = _bar.position.y + 0.11 * zoom
@@ -303,11 +305,8 @@ func show_tag(amount: float) -> void:
 	if tag.visible:
 		tag.transparency = 1.0 - amount
 		# Wie weit die Arbeit ist, zeigt der Balken der Karte.
-		tag.text = nickname if order else "%s: Pause" % nickname
-		if boost > 0.0:
-			tag.text += "  ×2"
-		elif pointed and can_be_cheered():
-			tag.text = "%s anspornen" % title()
-	_show_badge(amount)
+		tag.text = "%s anspornen" % title() if boost <= 0.0 and pointed and can_be_cheered() \
+				else (nickname if order else "%s: Pause" % nickname) + ("  ×2" if boost > 0.0 else "")
 	_spur.visible = boost > 0.0 and amount < 0.5
+	_show_badge(amount)
 	_spur.text = "×2  %d s" % ceili(boost)
