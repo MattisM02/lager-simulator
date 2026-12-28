@@ -7,7 +7,7 @@ signal confirmed
 signal cancelled
 
 const PICTURE_SIZE := Vector2(676, 126)
-const LOST: Array[String] = ["Dein ganzes Geld", "Halle, Regale, Fahrzeuge und Ware", "Alle übrigen Ausbauten", "Deine Lagerstufe"]
+const LOST: Array[String] = ["Dein ganzes Geld", "Halle, Lagerplätze, Fahrzeuge und Ware", "Alle übrigen Ausbauten", "Deine Lagerstufe"]
 
 var _picture: TextureRect
 var _title: Label

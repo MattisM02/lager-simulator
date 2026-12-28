@@ -29,7 +29,7 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	add_theme_constant_override("separation", 26)
 	_income = _field(&"muenze", "Verdienst je Minute", 96)
 	Ui.tint(_income, Ui.MONEY)
-	_shelf = _field(&"fach", "Belegte Regalplätze", 62)
+	_shelf = _field(&"fach", "Belegte Lagerplätze", 62)
 	_inbound = _field(&"abstellen", "Belegter Wareneingang", 62)
 	var place := Control.new()
 	place.size_flags_horizontal = SIZE_EXPAND_FILL

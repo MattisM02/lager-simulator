@@ -11,10 +11,10 @@ in die dritte Person und die Ich-Perspektive.
 ## Stand
 Spielbarer Prototyp mit einem kompletten Ablauf:
 1. Leere Palette mit dem BT vom Stapel „Leerpaletten" holen (rückwärts einfahren, R).
-2. Absteigen, Kisten laut Auftrag aus den Regalen auf die Palette packen (E).
+2. Mit dem BT die Obstreihen in Schlangenlinie abfahren, absteigen und Kisten laut Auftrag auf die Palette packen (E, bis zu vier auf einen Griff). Zettel und Wegweiser folgen dem Weg.
 3. In der Bahn des Auftrags (WA 1 oder WA 2) absetzen (F) - es gibt Geld.
-4. In der Planung (Tab) Ware nachbestellen, Regale und Fahrzeuge kaufen, die Halle erweitern.
-5. Lieferungen aus dem Wareneingang mit dem Stapler ins Regal stellen (1/2/3 fährt die Ebene an).
+4. In der Planung (Tab) Ware nachbestellen, Bodenreihen und Fahrzeuge kaufen, die Halle erweitern.
+5. Lieferungen aus dem Wareneingang mit BT oder Stapler auf freie Plätze in den Reihen stellen.
 
 Rundherum:
 - Ausbauten im Laden (U), Lagerstufen, Ziele, Meilensteine und endlose Aufgaben
@@ -23,16 +23,20 @@ Rundherum:
 - Bildschirme an den Fahrzeugen: Packfortschritt am BT, Ladung am Großen BT, Gabelhöhe mit Regalebenen am Stapler
 - Fahrrad aus der Ich-Ansicht: Lenker und Hände im Bild, am Lenker ein Wegweiser mit Pfeil und Entfernung
 - Personal: weicht einander und dir aus und trinkt in der Pause Kaffee
-- Ware suchen: Zeigt man in der Planung auf eine Ware, leuchten die Regale auf, in denen sie liegt, mit Stückzahl; volle Regale sind orange
+- Ware suchen: Zeigt man in der Planung auf eine Ware, leuchten die Reihen auf, in denen sie liegt, mit Stückzahl; volle sind orange
 - Aufstieg in die nächste Lagerstufe: Konfettikanonen, eine goldene Welle durch die Halle, die Belegschaft jubelt, und das Banner nennt den neuen Bonus
 - Kaufberater im Laden: Jede Karte sagt, nach welcher Zeit sich der Ausbau geschätzt lohnt; der beste Kauf ist grün markiert und schon angewählt
 - Der Laden zeigt je Spalte, was frei ist, und die nächste gesperrte Karte; der Rest kommt mit der Lagerstufe
-- Die Planung beginnt mit Regal, BT und Ware; nach dem ersten Auftrag kommen die übrigen Kacheln dazu
+- Obst und Gemüse stehen auf Paletten in Reihen am Boden, nie im Regal. Darüber hängen die Platznummern, dazwischen fährt der BT hindurch
+- Jeder Auftrag füllt eine ganze Palette: sieben Lagen, samt Holz 1,82 m hoch
+- Lagerart je Ware: `"store"` in `scripts/warehouse/goods.gd` steht auf `&"boden"` oder `&"regal"`. Regale gibt es zu kaufen, sobald eine Ware hineingehört
+- Lagen, Kisten je Griff, Gangbreite, Sorten und Löhne: benannte Werte in `scripts/game/balance.gd`
+- Die Planung beginnt mit Bodenreihe, BT und Ware; nach dem ersten Auftrag kommen die übrigen Kacheln dazu
 - Zielhilfe am Stapler: Pfeile an der Gabel zeigen, wohin die Last muss; ein Haken heißt Punktlandung
 - Großer BT: fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware
 - Abrechnung am Tor: Beim eigenhändigen Verladen zählen Lohn, Serie und Eilauftrag sichtbar zur Summe hoch
 - Einlager-Tour: Die nächste Palette innerhalb von 35 Sekunden bringt das 1,5-Fache, jede weitere das Doppelte
-- Schilder in der Planung: Wo an einem Ausgang Aufträge warten oder ein Lkw lädt, stehen Zeichen und Betrag. Regale zeigen einen Balken je Platz; Worte, Zahlen und Verdienst je Ausgang kommen mit F1
+- Schilder in der Planung: Wo an einem Ausgang Aufträge warten oder ein Lkw lädt, stehen Zeichen und Betrag. Reihen und Regale zeigen einen Balken je Platz; Worte, Zahlen und Verdienst je Ausgang kommen mit F1
 - Rücklicht, Bremslicht und weißes Licht beim Zurücksetzen an allen Fahrzeugen, nachts kräftige Scheinwerfer
 - Blauer Warnpunkt: Er eilt dem fahrenden Stapler auf dem Boden voraus, vorwärts wie rückwärts
 - Rückfahrhilfe: Eine leuchtende Spur am Boden zeigt beim Zurücksetzen den Weg und wird rot, wo man anstößt; der Bildschirm nennt den Platz hinter dem Heck

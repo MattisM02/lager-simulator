@@ -72,9 +72,9 @@ func test_handling_holding_collects_while_walking() -> void:
 func test_handling_full_hands_leave_the_rest() -> void:
 	await _start()
 	await _stand(FREE)
-	for i in 3:
-		await _lay(FREE + Vector3(-0.6 + i * 0.6, 0, -1.2))
-	await _hold([KEY_E], 90)
+	for i in Player.MAX_CARRIED + 1:
+		await _lay(FREE + Vector3(-0.6 + i % 3 * 0.6, 0, -1.0 - i / 3 * 0.8))
+	await _hold([KEY_E], 110)
 	check(_player.carried.size() == Player.MAX_CARRIED and _lying().size() == 1, "%d in der Hand, %d am Boden" % [_player.carried.size(), _lying().size()])
 	check(_player.find_target() == null and not _player.prompt().begins_with("E"), "bietet an, was nicht geht")
 
@@ -191,7 +191,7 @@ func test_handling_early_press_still_counts() -> void:
 		await _tap(KEY_E)
 		await _hold([KEY_W], 14)
 		_send(KEY_W, false)
-		check(_player.carried.size() == aid, "Zielhilfe %d: %d Kisten nach zu frühem Druck" % [aid, _player.carried.size()])
+		check((_player.carried.size() > 0) == (aid == 1), "Zielhilfe %d: %d Kisten nach zu frühem Druck" % [aid, _player.carried.size()])
 		pallet.free()
 
 

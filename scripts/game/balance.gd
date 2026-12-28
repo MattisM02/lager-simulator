@@ -10,10 +10,24 @@ const START_MONEY := 1500
 ## Startgeld obendrauf je Stern nach einem Umzug.
 const STAR_MONEY := 1000
 const RACK_PRICE := 450
+## Ein Stück Bodenreihe mit drei Plätzen für Obstpaletten.
+const FLOOR_PRICE := 150
+## Freier Gang zwischen zwei Bodenreihen: Hier muss der BT mit Palette durch und an den Enden wenden.
+const FLOOR_AISLE := 3.8
+## Höhe der Regalböden. Dazwischen müssen eine volle Palette, der Holm und das Anheben passen.
+const RACK_LEVELS: Array[float] = [0.0, 2.3, 4.6]
 const EXTENSION_PRICE := 3000
 ## Volle Regalreihe: so viele Regale nebeneinander heben alle Erlöse um diesen Anteil.
 const ROW_GROUP := 4
 const ROW_BONUS := 0.02
+
+# --- Paletten ---
+
+## Lagen je voller Palette, vier Kisten je Lage: sieben Lagen sind samt Holz 1,82 m hoch.
+## Gepackte Paletten sind immer 1,8 bis 2 m hoch.
+const PALLET_LAYERS := 7
+## So viele Kisten nimmt oder stellt ein Griff, wenn man so viele tragen kann.
+const GRIP_CRATES := 4
 
 # --- Aufträge ---
 
@@ -21,8 +35,18 @@ const ROW_BONUS := 0.02
 const MAX_ORDERS := 4
 const ORDER_INTERVAL := 45.0
 ## Grundgebühr je Auftrag und je Sorte darin; dazu kommt der Verkaufspreis der Kisten.
-const ORDER_FEE := 60
-const KIND_FEE := 25
+const ORDER_FEE := 5
+const KIND_FEE := 14
+## Mit jedem Auftrag zahlen die Kunden so viel mehr Grundgebühr, bis so viele geschafft sind.
+const FEE_GROWTH := 5
+const GROWTH_ORDERS := 15
+## Jeder Auftrag füllt eine ganze Palette, in vollen Lagen. So viele Sorten sind darin, zuerst und später;
+## je Auftragsnummer rückt die Obergrenze alle drei, die Untergrenze ab MORE_KINDS_FROM nach.
+const ORDER_KINDS := Vector2i(2, 4)
+const MORE_KINDS_FROM := 9
+## Die ersten Aufträge sind Obst, dann kommt sicher einer mit Regalware, danach ist es dieser Anteil.
+const FRUIT_FIRST := 2
+const SHELF_SHARE := 0.35
 ## So viel mehr zahlt der Kunde am Express-Tor.
 const EXPRESS := 1.5
 ## Fährt ein Lkw voll ab, gibt es diesen Anteil vom Lohn seiner Aufträge obendrauf.
@@ -43,9 +67,10 @@ const CALL_AFTER := 2
 # --- Wareneingang und Einlagern ---
 
 const DELIVERY_TIME := 5.0
-const DELIVERY_CRATES := 20
+## Angeliefert werden immer volle Paletten.
+const DELIVERY_CRATES := PALLET_LAYERS * 4
 ## Prämie fürs Einlagern. Wer die Fachmitte auf PRECISE Meter trifft, bekommt das Doppelte.
-const STORE_PAY := 12.0
+const STORE_PAY := 24.0
 const PRECISE := 0.12
 ## Tour: Wer die nächste Palette rasch einlagert, bekommt je Palette so viel mehr, bis zur TOUR_FULL-ten.
 const TOUR_TIME := 35.0
@@ -75,8 +100,9 @@ const CLEAN_FACTOR := 1.2
 
 const WALK_SPEED := 4.5
 const JUMP_VELOCITY := 4.2
-## So viele Kisten trägt man ohne Tragegurt.
-const MAX_CARRIED := 2
+## So viele Kisten trägt man ohne Tragegurt, und so viele mehr mit jeder Stufe davon.
+const MAX_CARRIED := 4
+const CARRY_STEP := 2
 ## Rennen: so viel schneller, so viele Sekunden am Stück, so lange zum Verschnaufen.
 const SPRINT := 1.4
 const BREATH := 6.0
@@ -153,7 +179,7 @@ const STAR_BONUS := 0.25
 const STAR_PRICE := 120000.0
 const MOVE_LEVEL := 15
 ## Warenkunde: ab so vielen verkauften Kisten steigt eine Sorte auf. Jede Stufe hebt ihren Preis.
-const GOOD_STEPS: Array[int] = [20, 60, 140, 300, 600, 1200, 2400, 4800, 9600]
+const GOOD_STEPS: Array[int] = [80, 240, 560, 1200, 2400, 4800, 9600, 19200, 38400]
 const GOOD_BONUS := 0.1
 ## Fahrpraxis: Meter mit Palette auf der Gabel, je Fahrzeug gezählt.
 const PRACTICE_STEPS: Array[int] = [60, 160, 360, 750, 1500, 3000, 6000, 12000, 24000]

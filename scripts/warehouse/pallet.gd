@@ -3,7 +3,9 @@ extends StaticBody3D
 ## Europalette mit Kisten. Die lange Seite (1,2 m) liegt auf der lokalen Z-Achse.
 
 const SIZE := Vector3(0.8, 0.144, 1.2)
-const MAX_CRATES := 20
+const MAX_CRATES := Balance.PALLET_LAYERS * 4
+## Höhe der vollen Palette samt Holz.
+const TALL := SIZE.y + Balance.PALLET_LAYERS * Goods.CRATE_SIZE.y
 ## Ab hier reichen die einfachen Modelle.
 const FAR := 16.0
 ## Bis hier ist der Palettenschein zu sehen.
@@ -22,7 +24,7 @@ const DARK_WOOD := Color(0.8, 0.64, 0.46)
 static var _wood_mesh: ArrayMesh
 static var _far_wood_mesh: ArrayMesh
 static var _stack_meshes := {}
-## Stapelmuster und nah oder fern -> alle 20 Kisten, aus denen die kleineren Stapel geschnitten werden.
+## Stapelmuster und nah oder fern -> alle Kisten, aus denen die kleineren Stapel geschnitten werden.
 static var _stacks := {}
 static var _shadow_meshes := {}
 static var _film_mesh: BoxMesh
@@ -31,8 +33,8 @@ static var _count := 0
 static var _far_plastic: StandardMaterial3D
 
 var crates: Array[StringName] = []
-## Regalfach, in dem die Palette steht (oder null).
-var rack: Rack:
+## Lagerplatz im Regal oder in der Bodenreihe, auf dem die Palette steht (oder null).
+var rack: Store:
 	set(value):
 		rack = value
 		if rack:
@@ -56,8 +58,8 @@ var missed := INF
 var _near_crates: MeshInstance3D
 ## Inhalt der höchstens vier offenen Kisten obenauf in der Nähe
 var _near_loads: Array[MeshInstance3D] = []
-## Kiste, die gerade auf den Stapel fliegt
-var _flying: MeshInstance3D
+## Kisten, die gerade auf den Stapel fliegen
+var _flying: Array[MeshInstance3D] = []
 ## Ware -> die offenen Kisten obenauf in der Ferne, nur der Inhalt
 var _far_loads := {}
 ## Farbstreifen der verdeckten Kisten je Ware, nah wie fern.
@@ -92,16 +94,16 @@ static func create(good := &"", count := 0) -> Pallet:
 	return pallet
 
 
-## Alle Paletten im Umkreis und dazu ein paar weiter weg: Regale fallen als Ganzes heraus, denn in
+## Alle Paletten im Umkreis und dazu ein paar weiter weg: Lagerplätze fallen als Ganzes heraus, denn in
 ## einer vollen Halle wären Hunderte Paletten einzeln zu prüfen.
 static func near(tree: SceneTree, at: Vector3, reach: float) -> Array[Pallet]:
 	var result: Array[Pallet] = []
 	for pallet: Pallet in tree.get_nodes_in_group("loose"):
 		if pallet.is_in_group("pallets"):
 			result.append(pallet)
-	for each: Rack in tree.get_nodes_in_group("racks"):
+	for each: Store in tree.get_nodes_in_group("stores"):
 		var gap := each.global_position - at
-		if Vector2(gap.x, gap.z).length() < reach + Rack.LENGTH:
+		if Vector2(gap.x, gap.z).length() < reach + Store.LENGTH:
 			for pallet in each.slots:
 				if pallet:
 					result.append(pallet)
@@ -144,7 +146,7 @@ static func film_mesh() -> BoxMesh:
 		film.shader = load("res://assets/shaders/film.gdshader")
 		film.set_shader_parameter("wrinkles", load("res://assets/textures/floor_stains.jpg"))
 		_film_mesh = BoxMesh.new()
-		_film_mesh.size = Vector3(0.815, MAX_CRATES / 4 * Goods.CRATE_SIZE.y + 0.04, 1.215)
+		_film_mesh.size = Vector3(0.815, Balance.PALLET_LAYERS * Goods.CRATE_SIZE.y + 0.04, 1.215)
 		_film_mesh.material = film
 	return _film_mesh
 
@@ -276,7 +278,7 @@ func _ready() -> void:
 	add_child(_film)
 	_slip = MeshInstance3D.new()
 	_slip.layers = Layers.INDOOR
-	_slip.position.y = 0.86
+	_slip.position.y = TALL * 0.64
 	_slip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_slip.visibility_range_end = SLIP_RANGE
 	add_child(_slip)
@@ -305,11 +307,25 @@ func rides_clean() -> bool:
 
 
 func add_crate(good: StringName) -> bool:
-	if is_full():
+	return add_crates(good, 1)
+
+
+## Mehrere gleiche auf einmal; passt nicht alles darauf, bleibt sie, wie sie ist.
+func add_crates(good: StringName, count: int) -> bool:
+	if crates.size() + count > MAX_CRATES:
 		return false
-	crates.append(good)
+	for i in count:
+		crates.append(good)
 	_refresh()
 	return true
+
+
+## Ergänzt die Palette aus dieser Liste, bis so viele Kisten daraufstehen.
+func fill_up(list: Array[StringName], count: int) -> void:
+	if crates.size() >= count:
+		return
+	crates.append_array(list.slice(crates.size(), count))
+	_refresh()
 
 
 ## Wo die oberste Kiste steht, in der Welt.
@@ -322,36 +338,55 @@ func next_place() -> Transform3D:
 	return global_transform * (crate_place(_variant, crates.size())[0] as Transform3D)
 
 
-## Die eben abgestellte Kiste fliegt im Bogen von from (in der Welt) an ihren Platz.
-func fly_in(from: Transform3D) -> void:
+## Rahmen um die obersten Kisten oder um die nächsten freien Plätze: Mitte und Streckung gegenüber einer Kiste.
+func grip_frame(count: int, puts: bool) -> Transform3D:
+	var first := crates.size() if puts else maxi(crates.size() - count, 0)
+	if count <= 1:
+		return (next_place() if puts else top_place()).translated_local(Vector3.UP * Goods.CRATE_SIZE.y / 2)
+	var box := AABB(Goods.crate_spot(first), Vector3.ZERO)
+	for i in count:
+		box = box.expand(Goods.crate_spot(first + i))
+	var size := box.size + Goods.CRATE_SIZE
+	return global_transform * Transform3D(Basis.from_scale(size / Goods.CRATE_SIZE),
+			box.get_center() + Vector3.UP * (SIZE.y + Goods.CRATE_SIZE.y / 2))
+
+
+## Die eben abgestellten Kisten fliegen im Bogen von from (in der Welt) kurz nacheinander an ihren Platz.
+func fly_in(from: Array[Transform3D]) -> void:
 	const TIME := 0.24
-	var last := crates.size() - 1
-	var place := crate_place(_variant, last)
-	var goal: Transform3D = place[0]
-	var start := global_transform.affine_inverse() * from
-	if _flying == null:
-		_flying = MeshInstance3D.new()
-		_flying.layers = Layers.INDOOR
-		_flying.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(_flying)
-	_flying.mesh = Goods.crate_mesh(crates[last])
-	# Die erste Fläche ist der Kunststoff.
-	_flying.set_surface_override_material(0, Goods.worn_plastic(place[1]))
-	_flying.transform = start
-	_flying.reset_physics_interpolation()
-	_flying.show()
-	# So lange fehlt sie im Stapel.
-	_near_crates.visible = last > 0
-	if last > 0:
-		_near_crates.mesh = stack_mesh(_variant, last, false)
-	_near_loads[mini(last, 3)].hide()
-	_flight = create_tween()
-	_flight.tween_method(func(way: float) -> void:
-		var at := start.interpolate_with(goal, way)
-		at.origin.y += sin(way * PI) * 0.18
-		_flying.transform = at, 0.0, 1.0, TIME) \
-			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_flight.tween_callback(_show_near)
+	const LAG := 0.05
+	var first := crates.size() - from.size()
+	_flight = create_tween().set_parallel()
+	for i in from.size():
+		var place := crate_place(_variant, first + i)
+		var goal: Transform3D = place[0]
+		var start := global_transform.affine_inverse() * from[i]
+		if _flying.size() <= i:
+			var node := MeshInstance3D.new()
+			node.layers = Layers.INDOOR
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(node)
+			_flying.append(node)
+		var crate := _flying[i]
+		crate.mesh = Goods.crate_mesh(crates[first + i])
+		# Die erste Fläche ist der Kunststoff.
+		crate.set_surface_override_material(0, Goods.worn_plastic(place[1]))
+		crate.transform = start
+		crate.reset_physics_interpolation()
+		crate.show()
+		_flight.tween_method(func(way: float) -> void:
+			var at := start.interpolate_with(goal, way)
+			at.origin.y += sin(way * PI) * 0.18
+			crate.transform = at, 0.0, 1.0, TIME) \
+				.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT).set_delay(i * LAG)
+	# So lange fehlen sie im Stapel.
+	_near_crates.visible = first > 0
+	if first > 0:
+		_near_crates.mesh = stack_mesh(_variant, first, false)
+	var open := maxi(crates.size() - 4, 0)
+	for i in range(maxi(first, open), crates.size()):
+		_near_loads[i - open].hide()
+	_flight.chain().tween_callback(_show_near)
 
 
 ## Nimmt die oberste Kiste; leerer Name, wenn keine da ist.
@@ -398,7 +433,7 @@ func describe() -> String:
 
 ## Gezeichnete Kisten, für Tests.
 func drawn_crates() -> int:
-	var result := 1 if _flying and _flying.visible else 0
+	var result := _flying.filter(func(node: MeshInstance3D) -> bool: return node.visible).size()
 	if _near_crates.visible:
 		result += _near_crates.mesh.surface_get_array_index_len(0) / Goods.crate_mesh(&"").surface_get_array_index_len(0)
 	return result
@@ -462,12 +497,15 @@ func _refresh() -> void:
 		_share(_mark_nodes, good, Goods.mark_mesh(good, marks[good], under)).visibility_range_end = MARK_RANGE
 	for good: StringName in _mark_nodes:
 		_mark_nodes[good].visible = marks.has(good)
-	for good: StringName in tops:
-		var far := _share(_far_loads, good, Goods.far_load_mesh(good, open % 4, tops[good]))
-		far.position.y = SIZE.y + open / 4 * Goods.CRATE_SIZE.y
+	# Oben überall dasselbe: ein Netz. Sonst je offener Kiste eines, auch das teilen sich alle Paletten.
+	var whole := tops.size() == 1 and crates.size() >= 4
+	var shown := 0 if crates.is_empty() else 1 if whole else crates.size() - open
+	for i in shown:
+		var far := _share(_far_loads, i, Goods.far_load_mesh(crates[open + i], open % 4 if whole else Goods.SINGLE))
+		far.position = Vector3.UP * (SIZE.y + open / 4 * Goods.CRATE_SIZE.y) + (Vector3.ZERO if whole else Goods.crate_spot(open % 4 + i))
 		_limit(far, true)
-	for good: StringName in _far_loads:
-		_far_loads[good].visible = tops.has(good)
+	for i: int in _far_loads:
+		_far_loads[i].visible = i < shown
 	_far_crates.visible = not crates.is_empty()
 	_shadow.visible = not crates.is_empty()
 	_far_wood.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if crates.size() >= 4 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -486,8 +524,8 @@ func _refresh() -> void:
 
 ## Der Stapel aus der Nähe: ein Netz für die Kisten, darauf je offener Kiste ihr Inhalt.
 func _show_near() -> void:
-	if _flying:
-		_flying.hide()
+	for node in _flying:
+		node.hide()
 	_near_crates.visible = not crates.is_empty()
 	if not crates.is_empty():
 		_near_crates.mesh = stack_mesh(_variant, crates.size(), false)
@@ -509,7 +547,7 @@ func _show_near() -> void:
 
 
 ## Knoten für diese Ware mit einem gemeinsamen Netz.
-func _share(nodes: Dictionary, good: StringName, mesh: Mesh) -> MeshInstance3D:
+func _share(nodes: Dictionary, good: Variant, mesh: Mesh) -> MeshInstance3D:
 	if not nodes.has(good):
 		var node := MeshInstance3D.new()
 		node.layers = Layers.INDOOR

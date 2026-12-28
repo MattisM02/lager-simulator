@@ -11,7 +11,7 @@ const HEAD_ROOM := Vector3(0.7, 1.2, 0.7)
 var _grid := AStarGrid2D.new()
 var _next := 0
 var _ready_once := false
-## Felder unter Regalen, für das laufende Abtasten, und Regale, die dafür noch fehlen.
+## Felder unter Regalen und Bodenreihen, für das laufende Abtasten, und Lagerplätze, die dafür noch fehlen.
 var _racked := {}
 var _racks: Array[Node] = []
 var _body := BoxShape3D.new()
@@ -37,22 +37,22 @@ func scan(area: Rect2) -> void:
 		_grid.update()
 	_next = 0
 	_racked.clear()
-	_racks = get_tree().get_nodes_in_group("racks")
+	_racks = get_tree().get_nodes_in_group("stores")
 
 
 func _note_rack() -> void:
-	# Seit dem Umbau kann ein Regal wieder weg sein.
+	# Seit dem Umbau kann ein Lagerplatz wieder weg sein.
 	var found: Variant = _racks.pop_back()
 	if not is_instance_valid(found) or not found.is_inside_tree():
 		return
-	var rack: Rack = found
+	var rack: Store = found
 	var middle := _cell(rack.global_position)
-	var most := ceili((Rack.LENGTH / 2 + 0.3) / CELL)
+	var most := ceili((Store.LENGTH / 2 + 0.3) / CELL)
 	for x in range(-most, most + 1):
 		for y in range(-most, most + 1):
 			var cell := middle + Vector2i(x, y)
 			var local := rack.to_local(_place(cell)).abs()
-			if local.x < Rack.LENGTH / 2 + 0.3 and local.z < Rack.DEPTH / 2 + 0.3:
+			if local.x < Store.LENGTH / 2 + 0.3 and local.z < rack.depth() / 2 + 0.3:
 				_racked[cell] = true
 
 

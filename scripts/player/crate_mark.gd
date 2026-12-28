@@ -1,6 +1,6 @@
 class_name CrateMark
 extends MeshInstance3D
-## Leuchtender Rahmen um die Kiste, die man als Nächstes greift, oder um den Platz, auf den sie kommt.
+## Leuchtender Rahmen um die Kisten, die man als Nächstes greift, oder um den Platz, auf den sie kommen.
 ## Grün: Der Auftrag braucht sie. Rot: Sie gehört nicht dazu.
 
 const COLORS := {1: Color(0.35, 1.0, 0.5), 0: Color(1.0, 0.8, 0.3), -1: Color(1.0, 0.32, 0.22)}
@@ -34,9 +34,9 @@ func _init() -> void:
 	visible = false
 
 
-## at: Fuß der Kiste in der Welt. tone: 1 gebraucht, 0 egal, -1 falsch.
+## at: Mitte der Kisten in der Welt, gestreckt auf so viele, wie der Griff umfasst. tone: 1 gebraucht, 0 egal, -1 falsch.
 func show_at(at: Transform3D, tone: int) -> void:
-	_goal = at.translated_local(Vector3.UP * Goods.CRATE_SIZE.y / 2)
+	_goal = at
 	if _strength <= 0.0:
 		global_transform = _goal
 	_strength = maxf(_strength, 0.01)
