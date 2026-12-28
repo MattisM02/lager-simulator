@@ -106,6 +106,10 @@ var _fork_level := 0.0
 var _fork_latched := false
 
 
+## Abnutzung: 0 leicht, 1 mittel, -1 noch nicht gewürfelt. Bleibt für immer.
+var worn := -1
+
+
 func _ready() -> void:
 	add_to_group("vehicles")
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
@@ -115,7 +119,9 @@ func _ready() -> void:
 	add_child(body)
 	fork = Node3D.new()
 	add_child(fork)
-	_build()
+	if worn < 0:
+		worn = int(Wear.is_medium(Vector2(position.x, position.z), hash(title)))
+	Wear.build(worn == 1, _build)
 	Geo.join_shadows(self)
 	if not shades.is_empty():
 		var spots := Geo.new()

@@ -2,7 +2,7 @@ extends SceneTree
 ## Fotografiert ein volles Lager aus festen Blickwinkeln und misst dabei Draw Calls, Dreiecke und
 ## Grafikzeit. Ohne Oberfläche und mit fester Grafikstufe, also vorher/nachher vergleichbar:
 ##   godot --path . --audio-driver Dummy --screen 1 --resolution 1920x1080
-##         -s res://tools/gallery.gd -- <Ordner> [stufe=0] [standort=0] [regen=0] [abnutzung=0.6] [schmutz=0.55] [kleinteile=0.5] [alter=1000] [runden=3]
+##         -s res://tools/gallery.gd -- <Ordner> [stufe=0] [standort=0] [regen=0] [mittel=0.333] [kleinteile=0.25] [alter=1000] [runden=3]
 ##         [nur=halle,hof]
 
 ## Name -> [Auge, Ziel, Öffnungswinkel]
@@ -53,7 +53,7 @@ const WARMUP := 50
 const MEASURED := 60
 
 var _game: Game
-var _options := {"stufe": "0", "standort": "0", "regen": "0", "runden": "3", "abnutzung": str(Wear.wear), "schmutz": str(Wear.dirt), "kleinteile": str(Wear.litter), "nur": "", "alter": str(RackWear.USED)}
+var _options := {"stufe": "0", "standort": "0", "regen": "0", "runden": "3", "mittel": str(Wear.MEDIUM_SHARE), "kleinteile": str(Wear.litter), "nur": "", "alter": str(RackWear.USED)}
 
 
 func _initialize() -> void:
@@ -69,8 +69,7 @@ func _run() -> void:
 		_options[option.get_slice("=", 0)] = option.get_slice("=", 1)
 	DirAccess.make_dir_recursive_absolute(folder)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Wear.wear = float(_options.abnutzung)
-	Wear.dirt = float(_options.schmutz)
+	Wear.MEDIUM_SHARE = float(_options.mittel)
 	Wear.litter = float(_options.kleinteile)
 	var site := int(_options.standort)
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()

@@ -1661,7 +1661,7 @@ func to_save() -> Dictionary:
 		vehicles.append([vehicle.title, vehicle.global_transform, vehicle.load_pallet.crates.duplicate() if vehicle.load_pallet else null,
 				vehicle.load_pallet != null and vehicle.load_pallet.fresh,
 				# Nur der große BT trägt mehr als eine.
-				vehicle.loads().slice(0, -1).map(func(pallet: Pallet) -> Array: return [pallet.crates.duplicate(), pallet.fresh])])
+				vehicle.loads().slice(0, -1).map(func(pallet: Pallet) -> Array: return [pallet.crates.duplicate(), pallet.fresh]), vehicle.worn])
 	# Je Ausgang die Ladung samt angesammeltem Lohn. Ist der Lkw voll oder unterwegs, zählt,
 	# was am Tor auf den nächsten wartet.
 	var trucks := []
@@ -1713,7 +1713,9 @@ func from_save(data: Dictionary) -> void:
 		var kinds := {"BT": PalletJack, "Großer BT": LongJack, "Gabelstapler": Forklift, "Fahrrad": Bicycle}
 		if not kinds.has(entry[0]):
 			continue
-		var vehicle: Vehicle = add_vehicle(kinds[entry[0]].new(), entry[1].origin, entry[1].basis.get_euler().y)
+		var built: Vehicle = kinds[entry[0]].new()
+		built.worn = entry[5] if entry.size() > 5 else -1
+		var vehicle := add_vehicle(built, entry[1].origin, entry[1].basis.get_euler().y)
 		var loads: Array = entry[4] if entry.size() > 4 else []
 		if entry[2] != null:
 			loads.append([entry[2], entry.size() > 3 and entry[3]])

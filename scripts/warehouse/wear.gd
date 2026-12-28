@@ -3,23 +3,48 @@ extends RefCounted
 ## Gebrauchsspuren im ganzen Lager. Hier stellt man ein, wie alt und schmutzig alles aussieht;
 ## wo die Spuren sitzen, ergibt sich aus dem Ort und bleibt nach dem Laden gleich.
 
-## Schrammen, abgeplatzter Lack, Dellen: 0 = neu, 1 = stark.
-static var wear := 0.6
-## Staub, Schmutz und Gummiabrieb: 0 = sauber, 1 = stark.
-static var dirt := 0.55
+## Jedes Ding ist entweder leicht oder mittel abgenutzt, gewürfelt nach seinem Ort. Durchgehende Flächen wie
+## Boden und Wände wechseln weich von Abschnitt zu Abschnitt. 0 = neu, 1 = stark.
+## Schrammen, abgeplatzter Lack, Dellen
+static var LIGHT := 0.05
+static var MEDIUM := 0.6
+## So viele Dinge sind mittel, der Rest leicht.
+static var MEDIUM_SHARE := 1.0 / 3.0
+## Staub, Schmutz und Gummiabrieb in denselben zwei Stufen
+static var DIRT_LIGHT := 0.12
+static var DIRT_MEDIUM := 0.45
 ## Kleinteile auf dem Boden: 0 = keine, 1 = viele.
-static var litter := 0.5
+static var litter := 0.25
 
 const PRIMER := Color(0.62, 0.61, 0.6)
 const RAW_CONCRETE := Color(0.72, 0.7, 0.66)
 
 static var _looks := {}
+## Was gerade gebaut wird: 0 leicht, 1 mittel, -1 je nach Ort (siehe used.gdshader).
+static var _level := -1.0
 
 
 ## Gibt die Werte an alle Shader weiter. Dellen und Kleinteile zählen erst beim nächsten Bau.
 static func apply() -> void:
-	RenderingServer.global_shader_parameter_set("wear_level", wear)
-	RenderingServer.global_shader_parameter_set("dirt_level", dirt)
+	RenderingServer.global_shader_parameter_set("wear_stages", Vector2(LIGHT, MEDIUM))
+	RenderingServer.global_shader_parameter_set("dirt_stages", Vector2(DIRT_LIGHT, DIRT_MEDIUM))
+	RenderingServer.global_shader_parameter_set("medium_share", MEDIUM_SHARE)
+
+
+## Ob das Ding an diesem Ort mittel abgenutzt ist. salt unterscheidet Arten von Dingen.
+static func is_medium(at: Vector2, salt := 0) -> bool:
+	return chance(at, 100 + salt) < MEDIUM_SHARE
+
+
+## Baut etwas, das sich bewegt und seine Stufe mitnimmt.
+static func build(medium: bool, make: Callable) -> void:
+	_level = 1.0 if medium else 0.0
+	make.call()
+	_level = -1.0
+
+
+static func _strength() -> float:
+	return LIGHT if _level == 0.0 else MEDIUM
 
 
 ## Maschinenlack. extra: weitere Werte für used.gdshader, etwa reach oder rubbed.
@@ -44,10 +69,12 @@ static func concrete(color: Color, grain: float, extra := {}) -> ShaderMaterial:
 
 
 static func wood(color: Color, grain: float) -> ShaderMaterial:
-	return _used("wood", {"color": color, "grain": grain, "rough": 0.85, "bare": Color(0.66, 0.52, 0.36), "bare_metal": 0.0, "tender": 0.5, "soil": 0.8})
+	return _used("wood", {"color": color, "grain": grain, "rough": 0.85, "bare": Color(0.66, 0.52, 0.36), "bare_metal": 0.0, "tender": 0.5, "soil": 0.8, "level": -2.0})
 
 
 static func _used(skin: String, look: Dictionary) -> ShaderMaterial:
+	if not look.has("level"):
+		look.level = _level
 	var key := [skin, look]
 	if not _looks.has(key):
 		var result := ShaderMaterial.new()
@@ -67,22 +94,25 @@ static func chance(at: Vector2, salt := 0) -> float:
 
 ## Dellen: [Ort, Umkreis, Stoß]. Muss nach allen Körpern kommen.
 static func dent(geo: Geo, dents: Array) -> void:
-	if wear > 0.0:
+	if _strength() > 0.0:
 		for hit: Array in dents:
-			geo.dent(hit[0], hit[1], hit[2] * wear)
+			geo.dent(hit[0], hit[1], hit[2] * _strength())
 
 
-## Nimmt allem bisher Gebauten die Schrammen: Die Punktfarbe (Grün) sagt rack_paint, wie viel Abnutzung ankommt.
-static func freshen(geo: Geo) -> void:
+## Stufe für alles bisher Gebaute mit rack_paint: 0 fabrikneu, 0.5 leicht, 1 mittel. Muss nach den Dellen kommen.
+static func grade(geo: Geo, value: float) -> void:
 	for part: Geo.Part in geo._surfaces.values():
-		part.colors.resize(part.points.size())
-		part.colors.fill(Color(1, 0, 1))
+		if part.colors.is_empty():
+			part.colors.resize(part.points.size())
+			part.colors.fill(Color.WHITE)
+		for i in part.colors.size():
+			part.colors[i].g = value
 
 
 ## Aufkleber, zeigt ohne Drehung nach +Z. peeled: Anteil, der sich von rechts her gelöst hat.
 static func sticker(geo: Geo, mat: Material, size: Vector2, at: Vector3, turn: Vector3, peeled := 0.0) -> void:
 	const STEPS := 6
-	peeled *= minf(wear * 1.6, 1.0)
+	peeled *= minf(_strength() * 1.6, 1.0)
 	var points := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()

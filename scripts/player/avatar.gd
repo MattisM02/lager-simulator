@@ -110,7 +110,7 @@ func _hold_cup() -> void:
 	if not _cup:
 		var geo := Geo.new()
 		var tint: Color = [Color(0.93, 0.93, 0.9), Color(0.8, 0.12, 0.08), Color(0.08, 0.25, 0.6), Color(0.95, 0.65, 0.05)].pick_random()
-		geo.cylinder(Geo.paint(tint), 0.034, 0.09, Vector3.ZERO, Vector3.ZERO, 0.04, 16)
+		geo.cylinder(Wear.lacquer(tint, 0.0, {"level": 0.0}), 0.034, 0.09, Vector3.ZERO, Vector3.ZERO, 0.04, 16)
 		geo.cylinder(Geo.material(Color(0.12, 0.05, 0.02), 0.3), 0.034, 0.002, Vector3(0, 0.0455, 0))
 		_cup = geo.instance(self)
 		for i in 2:

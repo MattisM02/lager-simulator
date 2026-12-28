@@ -1,8 +1,7 @@
 shader_type spatial;
 // Lack am Regalstahl: Unten schrammen Gabeln daran, an den Holmen Paletten. Dort liegt Grundierung oder Stahl frei.
 
-global uniform float wear_level;
-global uniform float dirt_level;
+#include "res://assets/shaders/wear.gdshaderinc"
 
 uniform sampler2D chips : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 color : source_color = vec3(0.05, 0.1, 0.45);
@@ -35,7 +34,11 @@ void fragment() {
 	float beam = under * beams * smoothstep(1.4, 1.34, abs(spot.x));
 	float hit = 1.0 - COLOR.r;
 	// Bei 0.6 wie früher, darüber mehr.
-	float used = COLOR.g;
+	// Punktfarbe Grün: 0 fabrikneu, halb leicht, 1 mittel.
+	float used = min(COLOR.g * 2.0, 1.0);
+	float medium = max(COLOR.g * 2.0 - 1.0, 0.0);
+	float wear_level = mix(wear_stages.x, wear_stages.y, medium);
+	float dirt_level = mix(dirt_stages.x, dirt_stages.y, medium);
 	float worn = wear_level / 0.6 * used;
 	float need = 0.682 - worn * max(0.165 * low, 0.16 * beam) - 0.29 * hit - 0.04 * (worn - 1.0);
 	float bare = smoothstep(need, need + 0.02, scar);

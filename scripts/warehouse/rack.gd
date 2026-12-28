@@ -81,12 +81,12 @@ static func steps() -> Array[ArrayMesh]:
 	if _steps.is_empty():
 		var frames := Geo.new()
 		_add_frames(frames)
-		Wear.freshen(frames)
+		Wear.grade(frames, 0.0)
 		_steps.append(frames.mesh())
 		for level in LEVELS.slice(1):
 			var beams := Geo.new()
 			_add_level(beams, level)
-			Wear.freshen(beams)
+			Wear.grade(beams, 0.0)
 			_steps.append(beams.mesh())
 	return _steps
 

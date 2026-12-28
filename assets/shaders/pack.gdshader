@@ -2,24 +2,24 @@ shader_type spatial;
 // Alle Handelsverpackungen (siehe PackModels): ein Bild mit allen Aufdrucken, mal Punktfarbe.
 // Der Stoff steht in der Deckkraft der Punktfarbe: Pappe, Papier, Folie, Glas oder Blech.
 
-global uniform float wear_level;
-global uniform float dirt_level;
+#include "res://assets/shaders/wear.gdshaderinc"
 
 uniform sampler2D prints : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D stains : repeat_enable, filter_linear_mipmap_anisotropic;
 
 varying vec3 spot;
 varying vec3 shape;
-varying float salt;
 
 void vertex() {
 	spot = VERTEX;
 	shape = NORMAL;
-	// Jede Packung im Stapel ist an anderer Stelle abgegriffen.
-	salt = fract(dot(MODEL_MATRIX[3].xyz, vec3(3.7, 5.3, 7.1)));
 }
 
 void fragment() {
+	// Nur am Karton selbst festgemacht, sonst wandern die Spuren beim Tragen.
+	float worn = wear_at(spot.xz + spot.y, 0.3);
+	float wear_level = mix(wear_stages.x, wear_stages.y, worn);
+	float dirt_level = mix(dirt_stages.x, dirt_stages.y, worn);
 	vec3 side = abs(shape);
 	vec2 uv = side.y > max(side.x, side.z) ? spot.xz : vec2(side.x > side.z ? spot.z : spot.x, spot.y);
 	float board = step(0.9, COLOR.a);
@@ -27,8 +27,8 @@ void fragment() {
 	float glass = step(0.3, COLOR.a) * step(COLOR.a, 0.5);
 	float metal = step(COLOR.a, 0.3);
 
-	float cloud = texture(stains, uv * 0.9 + salt).r;
-	float fine = texture(stains, uv * vec2(3.1, 2.3) + salt * 3.0).r;
+	float cloud = texture(stains, uv * 0.9).r;
+	float fine = texture(stains, uv * vec2(3.1, 2.3)).r;
 	vec3 base = texture(prints, UV).rgb * COLOR.rgb;
 	base *= mix(1.0, mix(0.86, 1.08, fine), board);
 
@@ -48,6 +48,6 @@ void fragment() {
 	ROUGHNESS = clamp(0.88 * board + mix(0.22, 0.4, fine) * film + 0.08 * glass + 0.34 * metal
 			+ 0.6 * (1.0 - board - film - glass - metal) + grime * 0.4 + dust, 0.05, 1.0);
 	// Folie knittert und spiegelt in Streifen.
-	CLEARCOAT = film * smoothstep(0.4, 0.6, texture(stains, uv * vec2(6.0, 1.2) + salt).r);
+	CLEARCOAT = film * smoothstep(0.4, 0.6, texture(stains, uv * vec2(6.0, 1.2)).r);
 	CLEARCOAT_ROUGHNESS = 0.12;
 }
