@@ -86,6 +86,7 @@ func _ready() -> void:
 	var grounds := Grounds.new()
 	add_child(grounds)
 	_outdoor(grounds)
+	add_child(ContactShades.new())
 	# Hof und Ladestation ändern sich beim Ausbau nicht.
 	_content = Node3D.new()
 	add_child(_content)

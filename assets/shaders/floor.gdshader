@@ -13,6 +13,10 @@ uniform sampler2D detail_arm : repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D stains : repeat_enable, filter_linear_mipmap_anisotropic;
 /** 0 = stumpfer Beton, 1 = frisch versiegelt: dunkler, glatter, ohne Staub in den Kratzern. */
 uniform float polish = 0.0;
+// Unebenheiten im Glanz: Bögen vom Glätten, Ränder der Kehrmaschine, Wellen der Platte.
+uniform float gloss_swirl = 0.03;
+uniform float gloss_rims = 0.09;
+uniform float waviness = 0.6;
 /** Beschichtete Flächen (Mitte x, Mitte z, halbe Breite, halbe Länge), Breite 0 = keine. */
 uniform vec4 inbound = vec4(0.0);
 uniform vec4 outbound[3];
@@ -174,7 +178,17 @@ void fragment() {
 	ROUGHNESS = mix(ROUGHNESS, 0.05 + grain * 0.07 + (spots - 0.45) * 0.08 + rubber * 0.3 + gap * 0.4, polish);
 	ROUGHNESS = mix(mix(ROUGHNESS, 0.85, dust), 0.14, oil * 0.5);
 	ALBEDO *= mix(1.0, 0.68, polish);
+	// Glanz ist nie gleichmäßig: Bögen vom Flügelglätter, getrocknete Ränder der Kehrmaschine.
+	vec2 pan = floor(world.xz / 2.4);
+	float ring = length(world.xz - (pan + 0.5 + 0.4 * (vec2(plate(pan + 5.0), plate(pan + 9.0)) - 0.5)) * 2.4);
+	float swirl = sin(ring * 44.0 + ragged * 6.0) * clamp(1.0 - fwidth(ring) * 14.0, 0.0, 1.0) * smoothstep(1.25, 0.6, ring);
+	float run = abs(fract((world.x + 0.1 * sin(world.z * 0.35) + 0.12 * spots) / 0.85) - 0.5);
+	float rim = smoothstep(0.455, 0.495, run) * smoothstep(0.36, 0.5, ragged);
+	ROUGHNESS = clamp(ROUGHNESS + (swirl * gloss_swirl + rim * gloss_rims) * (1.0 - 0.6 * polish), 0.05, 0.9);
 	SPECULAR = mix(0.42, 0.8, polish);
-	NORMAL_MAP = texture(detail_nor, uv).rgb;
+	// Die Platte ist nicht eben: Spiegelungen der Leuchten verziehen sich über weite, flache Wellen.
+	vec3 bumps = texture(detail_nor, uv).rgb;
+	bumps.xy += (texture(detail_nor, world.zx * 0.021).rg - 0.5) * waviness;
+	NORMAL_MAP = bumps;
 	NORMAL_MAP_DEPTH = mix(0.26, 0.1, polish);
 }

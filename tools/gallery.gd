@@ -39,6 +39,12 @@ const VIEWS := {
 	"bt_nah": [Vector3(4.2, 1.15, 8.7), Vector3(5.5, 0.45, 7.3), 50.0],
 	"bt_vorn": [Vector3(7.2, 1.2, 5.2), Vector3(5.6, 0.45, 6.6), 50.0],
 	"stapler_nah": [Vector3(8.7, 1.1, 5.2), Vector3(10.5, 0.6, 6.6), 50.0],
+	"bt_stand": [Vector3(5.5, 1.75, 7.25), Vector3(5.5, 0.95, 6.3), 60.0],
+	"stapler_heck": [Vector3(12.4, 1.75, 7.6), Vector3(10.6, 1.0, 6.6), 55.0],
+	"stapler_mast": [Vector3(9.0, 1.7, 5.4), Vector3(10.4, 1.2, 6.3), 55.0],
+	"personal": [Vector3(14.5, 1.5, -6.0), Vector3(14.5, 1.0, -9), 65.0],
+	"personal_links": [Vector3(13.1, 1.62, -7.75), Vector3(13.1, 1.4, -9), 62.0],
+	"personal_rechts": [Vector3(15.7, 1.62, -7.75), Vector3(15.7, 1.4, -9), 62.0],
 	"boden": [Vector3(15, 1.6, -6.5), Vector3(15, 0.0, -13), 65.0],
 	"ecke": [Vector3(18.6, 1.6, -11.5), Vector3(24, 0.4, -17), 60.0],
 	"grosser_bt": [Vector3(0.4, 1.5, 9.6), Vector3(2.4, 0.6, 6.4), 60.0],
@@ -149,6 +155,15 @@ func _fill() -> void:
 		mixed.crates.append(goods[i * 7 % goods.size()])
 	mixed.position = Vector3(5, 0, 1.6)
 	_game.add_child(mixed)
+	if "personal" in _options.nur:
+		for i in Crew.LOOKS.size():
+			var avatar := Avatar.new()
+			avatar.outfit = Crew.outfit(i)
+			avatar.position = Vector3(12.2 + i * 0.64, 0, -9)
+			avatar.rotation.y = PI
+			avatar.scale = Vector3.ONE * float(Crew.LOOKS[i][4])
+			_game.add_child(avatar)
+			avatar.update(null, 0.0, false, 0.0, false)
 	if "grosser_bt" in _options.nur:
 		_game.add_vehicle(LongJack.new(), Vector3(2.4, 0, 6.4), 0.6)
 	_game.progress.owned[&"personal"] = 3
