@@ -1443,6 +1443,29 @@ func test_delivery_truck_load_survives_the_save() -> void:
 			_game.free()
 
 
+func test_save_written_aside_is_whole_and_from_one_moment() -> void:
+	await _start()
+	var path := "user://test_nebenher.dat"
+	var before := _game.to_save()
+	_game._save_aside(before, path)
+	# Das Spiel läuft weiter, während geschrieben wird; ein zweiter Auftrag wartet auf den ersten.
+	_game.money += 5000
+	before.pallets.clear()
+	before.racks[0][1].clear()
+	_game._finish_saving()
+	var first: Dictionary = FileAccess.open(path, FileAccess.READ).get_var()
+	check(first.money == _game.money - 5000 and not first.pallets.is_empty() and first.racks[0][1].size() > 0, "Spielstand mischt zwei Augenblicke")
+	for i in 5:
+		_game.money += 1
+		_game._save_aside(_game.to_save(), path)
+	_game._finish_saving()
+	var last: Dictionary = FileAccess.open(path, FileAccess.READ).get_var()
+	check(last.money == _game.money, "der letzte Stand fehlt")
+	check(last.keys() == first.keys() and last.version == Game.SAVE_VERSION, "Spielstand unvollständig")
+	check(not FileAccess.file_exists(path + ".neu"), "angefangene Datei bleibt liegen")
+	DirAccess.remove_absolute(path)
+
+
 func test_hall_gate_boards_promise_the_truck_bonus() -> void:
 	await _start()
 	var boards: GateBoards = _game.get_node("GateBoards")

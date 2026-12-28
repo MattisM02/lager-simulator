@@ -217,13 +217,13 @@ func _seat_racks() -> void:
 		if not rack.tag or not rack.tag.visible:
 			continue
 		var home := rack.to_global(Vector3(0, Rack.TAG_HEIGHT, 0))
-		rack.tag.global_position = home
-		if camera.is_position_behind(home):
-			continue
-		var at := camera.unproject_position(home)
+		var at := Vector2.INF if camera.is_position_behind(home) else camera.unproject_position(home)
 		var close := false
 		for card: Rect2 in near:
 			close = close or card.has_point(at)
+		# Nur bewegen, was sich bewegt: Jedes Setzen meldet Schild und Balken neu an den Renderer.
+		if not rack.tag.global_position.is_equal_approx(home):
+			rack.tag.global_position = home
 		if not close:
 			continue
 		var shift := beside(Crew.tag_rect(rack.tag, camera), screen, panels)

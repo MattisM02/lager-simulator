@@ -2,7 +2,7 @@ extends SceneTree
 ## Fotografiert ein volles Lager aus festen Blickwinkeln und misst dabei Draw Calls, Dreiecke und
 ## Grafikzeit. Ohne Oberfläche und mit fester Grafikstufe, also vorher/nachher vergleichbar:
 ##   godot --path . --audio-driver Dummy --screen 1 --resolution 1920x1080
-##         -s res://tools/gallery.gd -- <Ordner> [stufe=0] [standort=0] [regen=0] [runden=3] [nur=halle,hof]
+##         -s res://tools/gallery.gd -- <Ordner> [stufe=0] [standort=0] [regen=0] [abnutzung=0.6] [schmutz=0.55] [kleinteile=0.5] [runden=3] [nur=halle,hof]
 
 ## Name -> [Auge, Ziel, Öffnungswinkel]
 const VIEWS := {
@@ -28,6 +28,18 @@ const VIEWS := {
 	"loescher": [Vector3(8.4, 1.6, 11.2), Vector3(8.0, 1.5, 9.0), 50.0],
 	"strasse": [Vector3(0, 1.7, -30), Vector3(-30, 3.0, -70), 70.0],
 	"wiese": [Vector3(-30, 1.7, 5), Vector3(-60, 2.0, 25), 70.0],
+	"auto": [Vector3(-49, 1.5, 4.6), Vector3(-53, 0.7, -1), 50.0],
+	"nachbar": [Vector3(-24, 2.2, -68), Vector3(-40, 4.0, -85), 65.0],
+	"kuehler": [Vector3(7.4, 2.6, -32.0), Vector3(11.4, 2.1, -29.8), 60.0],
+	"wand": [Vector3(0, 1.7, 5), Vector3(7, 3.4, 15), 70.0],
+	"aussenwand": [Vector3(34, 1.7, -14), Vector3(24, 3.0, 2), 70.0],
+	"regalfuss": [Vector3(-10.6, 0.95, 3.4), Vector3(-13.6, 0.5, 0.6), 50.0],
+	"regalende": [Vector3(-4.1, 1.05, 2.9), Vector3(-6.1, 0.55, 1.1), 50.0],
+	"bt_nah": [Vector3(4.2, 1.15, 8.7), Vector3(5.5, 0.45, 7.3), 50.0],
+	"bt_vorn": [Vector3(7.2, 1.2, 5.2), Vector3(5.6, 0.45, 6.6), 50.0],
+	"stapler_nah": [Vector3(8.7, 1.1, 5.2), Vector3(10.5, 0.6, 6.6), 50.0],
+	"boden": [Vector3(15, 1.6, -6.5), Vector3(15, 0.0, -13), 65.0],
+	"ecke": [Vector3(18.6, 1.6, -11.5), Vector3(24, 0.4, -17), 60.0],
 	"planung": [Vector3(-2, 22, 15), Vector3(-2, 0, -2), 50.0],
 	"luftbild": [Vector3(-55, 45, -75), Vector3(0, 0, 0), 55.0],
 }
@@ -39,7 +51,7 @@ const WARMUP := 50
 const MEASURED := 60
 
 var _game: Game
-var _options := {"stufe": "0", "standort": "0", "regen": "0", "runden": "3", "nur": ""}
+var _options := {"stufe": "0", "standort": "0", "regen": "0", "runden": "3", "abnutzung": str(Wear.wear), "schmutz": str(Wear.dirt), "kleinteile": str(Wear.litter), "nur": ""}
 
 
 func _initialize() -> void:
@@ -55,6 +67,9 @@ func _run() -> void:
 		_options[option.get_slice("=", 0)] = option.get_slice("=", 1)
 	DirAccess.make_dir_recursive_absolute(folder)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Wear.wear = float(_options.abnutzung)
+	Wear.dirt = float(_options.schmutz)
+	Wear.litter = float(_options.kleinteile)
 	var site := int(_options.standort)
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_game._saved = {"progress": {"site": site}} if site > 0 else {}

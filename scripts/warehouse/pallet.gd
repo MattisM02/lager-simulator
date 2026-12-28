@@ -110,8 +110,8 @@ static func near(tree: SceneTree, at: Vector3, reach: float) -> Array[Pallet]:
 
 static func wood_mesh() -> ArrayMesh:
 	if _wood_mesh == null:
-		var wood := Geo.textured("wood", WOOD, 1.3)
-		var dark := Geo.textured("wood", DARK_WOOD, 1.9)
+		var wood := Wear.wood(WOOD, 1.3)
+		var dark := Wear.wood(DARK_WOOD, 1.9)
 		var geo := Geo.new()
 		for i in 5:
 			geo.box(wood, Vector3(0.135, 0.022, 1.2), Vector3(-0.332 + i * 0.166, 0.133, 0), Vector3.ZERO, 0.004)
@@ -127,7 +127,7 @@ static func wood_mesh() -> ArrayMesh:
 
 static func far_wood_mesh() -> ArrayMesh:
 	if _far_wood_mesh == null:
-		var wood := Geo.textured("wood", WOOD, 1.3)
+		var wood := Wear.wood(WOOD, 1.3)
 		var geo := Geo.new()
 		geo.box(wood, Vector3(0.8, 0.044, 1.2), Vector3(0, 0.122, 0))
 		for x: float in [-0.33, 0.0, 0.33]:
