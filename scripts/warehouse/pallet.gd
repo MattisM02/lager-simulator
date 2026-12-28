@@ -224,6 +224,13 @@ func is_full() -> bool:
 
 ## Spielzeit, zu der die erste Kiste von Hand daraufkam, −1 = nicht von Hand begonnen.
 var begun := -1.0
+## So viele Meter fuhr sie auf einer Gabel, und ob dabei etwas im Weg war.
+var driven := 0.0
+var jolted := false
+
+
+func rides_clean() -> bool:
+	return driven >= Progress.CLEAN_WAY and not jolted
 
 
 func add_crate(good: StringName) -> bool:

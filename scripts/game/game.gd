@@ -319,6 +319,7 @@ func _process(delta: float) -> void:
 	progress.check_milestones()
 	if player.vehicle:
 		_driven += absf(player.vehicle.speed) * delta
+		_ride(player.vehicle, delta)
 		if _driven >= 1.0:
 			progress.stats[&"driven"] += int(_driven)
 			_driven = fmod(_driven, 1.0)
@@ -472,6 +473,7 @@ func add_vehicle(vehicle: Vehicle, at: Vector3, yaw: float) -> Vehicle:
 	vehicle.position = at
 	vehicle.rotation.y = yaw
 	vehicle.pallet_dropped.connect(_on_pallet_dropped)
+	vehicle.jolted.connect(_on_jolted.bind(vehicle))
 	add_child(vehicle)
 	_tune(vehicle)
 	return vehicle
@@ -640,7 +642,7 @@ func _demand_extra(order: Order) -> int:
 ## Was dieser Auftrag jetzt einbringt. Mit Serie, wenn man ihn selbst verlädt.
 func reward_for(order: Order, by_hand := false) -> int:
 	return roundi((order.reward + _known_extra(order) + _demand_extra(order)) * progress.income_factor() * weather.factor() * (progress.streak_factor() if by_hand else 1.0)
-			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0) * (order.haste if by_hand else 1.0))
+			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0) * (order.haste * order.clean if by_hand else 1.0))
 
 
 func buy_upgrade(id: StringName) -> bool:
@@ -870,6 +872,8 @@ func receipt_steps(order: Order, amount: int) -> Array[String]:
 		steps.append("Eilauftrag  %s" % Ui.times(RUSH_FACTOR))
 	if order.haste > 1.0:
 		steps.append("%s  %s" % [progress.haste(order.crates(), order.seconds).get("name", ""), Ui.times(order.haste)])
+	if order.clean > 1.0:
+		steps.append("Saubere Fahrt  %s" % Ui.times(order.clean))
 	if weather.factor() > 1.0:
 		steps.append("Regen  %s" % Ui.times(weather.factor()))
 	if not steps.is_empty():
@@ -1221,6 +1225,31 @@ func _reward_grip(order: Order, pallet: Pallet) -> int:
 	return _tip(GRIP_PAY * grips)
 
 
+## Zählt die Meter jeder Palette auf der Gabel. Wer weit genug kam, ohne anzustoßen, sieht den Zuschlag.
+func _ride(vehicle: Vehicle, delta: float) -> void:
+	for pallet: Pallet in vehicle.loads():
+		var before := pallet.rides_clean()
+		pallet.driven += absf(vehicle.speed) * delta
+		if pallet.rides_clean() and not before and _is_wanted(pallet):
+			_rise_text("Saubere Fahrt  %s" % Ui.times(Progress.CLEAN_FACTOR), pallet.global_position + Vector3.UP * 1.9, 0.2, CrewMember.GOLD)
+
+
+## Passt sie zu einem offenen Auftrag?
+func _is_wanted(pallet: Pallet) -> bool:
+	return orders.any(func(order: Order) -> bool: return order.matches(pallet))
+
+
+func _on_jolted(force: float, vehicle: Vehicle) -> void:
+	Noises.play(self, &"wood", vehicle.global_position, clampf(-10.0 + force * 3.0, -8.0, 3.0), 0.6)
+	Pad.rumble(clampf(force / 4.0, 0.2, 1.0), 0.18)
+	var lost := false
+	for pallet: Pallet in vehicle.loads():
+		lost = lost or (not pallet.jolted and _is_wanted(pallet))
+		pallet.jolted = true
+	if lost:
+		message.emit("Angestoßen: Für diese Palette gibt es keinen Zuschlag für saubere Fahrt.")
+
+
 func _on_pallet_dropped(pallet: Pallet) -> void:
 	# Schwere Paletten wirbeln Staub auf und sind am Gamepad zu spüren.
 	var weight := pallet.crates.size() / 20.0
@@ -1271,6 +1300,7 @@ func drop_hint(vehicle: Vehicle) -> String:
 		var here := _orders_at(lane).filter(func(order: Order) -> bool: return order not in done)
 		var fitting := here.filter(func(order: Order) -> bool: return order.matches(pallet))
 		if fitting:
+			_time(fitting[0], pallet)
 			done.append(fitting[0])
 		elif not many:
 			what = "Absetzen   ·   " + ("Auftrag #%d: %s" % [here[0].number, here[0].difference(pallet)] if here else "kein Auftrag für WA %d" % (lane + 1))
@@ -1302,6 +1332,7 @@ func _ship(order: Order, pallet: Pallet) -> void:
 func _time(order: Order, pallet: Pallet) -> void:
 	order.seconds = _clock - pallet.begun if pallet.begun >= 0.0 else -1.0
 	order.haste = progress.haste(order.crates(), order.seconds).get("factor", 1.0)
+	order.clean = Progress.CLEAN_FACTOR if pallet.rides_clean() else 1.0
 
 
 func _time_own_work() -> void:
@@ -1312,6 +1343,7 @@ func _time_own_work() -> void:
 		else:
 			order.seconds = -1.0
 			order.haste = 1.0
+			order.clean = 1.0
 
 
 ## Verlädt eine bezahlte Palette. Ist der Lkw gerade unterwegs, wartet sie gestapelt direkt am Tor.

@@ -23,6 +23,8 @@ var rush := 0.0
 var seconds := -1.0
 ## Zuschlag für schnelles Packen, wenn man jetzt verlädt.
 var haste := 1.0
+## Zuschlag, wenn die Palette ohne Anstoßen gefahren wurde.
+var clean := 1.0
 
 
 ## sure: Diese Ware ist auf jeden Fall dabei.
