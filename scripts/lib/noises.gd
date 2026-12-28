@@ -86,7 +86,7 @@ const SHOTS := {
 	&"lights_on": {"volume": -1.0, "reach": 50.0, "pitch": 0.2, "sway": 0.5, "echo": 0.4},
 	&"shift_bell": {"volume": 3.0, "reach": 60.0, "pitch": 0.0, "sway": 0.5, "echo": 0.6},
 	# Ameise, die auf Ruf allein kommt; unterwegs jack_drive statt motor
-	&"jack_answer": {"volume": -4.0, "reach": 45.0, "pitch": 0.0, "sway": 0.5},
+	&"jack_answer": {"volume": -9.0, "reach": 45.0, "pitch": 0.0, "sway": 0.5},
 	&"jack_stop": {"volume": -13.0, "reach": 20.0, "pitch": 0.0, "sway": 0.5},
 }
 ## Dauergeräusche. volume gilt bei voller Stärke, siehe set_level.
