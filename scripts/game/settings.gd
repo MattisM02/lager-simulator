@@ -29,6 +29,7 @@ static func open(path := PATH) -> void:
 			var value: Variant = file.get_value(SECTION, id, DEFAULTS[id])
 			if value is int or value is float:
 				_values[id] = clampi(int(value), LIMITS[id][0], LIMITS[id][1])
+	Keymap.read(file)
 	for id: StringName in BUSES:
 		_apply(id)
 	if _values[&"vollbild"]:
@@ -39,6 +40,7 @@ static func open(path := PATH) -> void:
 static func close() -> void:
 	_path = ""
 	_values = DEFAULTS.duplicate()
+	Keymap.reset_all()
 	for id: StringName in BUSES:
 		_apply(id)
 
@@ -60,6 +62,10 @@ static func save() -> void:
 	if _path == "":
 		return
 	var file := ConfigFile.new()
+	# Was eine andere Fassung des Spiels dort abgelegt hat, bleibt stehen.
+	if FileAccess.file_exists(_path):
+		file.load(_path)
+	Keymap.write(file)
 	for id: StringName in _values:
 		file.set_value(SECTION, id, _values[id])
 	file.save(_path)
