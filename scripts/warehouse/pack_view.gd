@@ -93,8 +93,12 @@ static func multi(mesh: Mesh, places: Array[Transform3D]) -> MultiMesh:
 	result.transform_format = MultiMesh.TRANSFORM_3D
 	result.mesh = mesh
 	result.instance_count = places.size()
+	var high := 0.0
 	for i in places.size():
 		result.set_instance_transform(i, places[i])
+		high = maxf(high, places[i].origin.y)
+	# Ohne Grafikkarte gibt das MultiMesh seine Stellen nicht wieder her.
+	result.set_meta("high", high)
 	return result
 
 
@@ -104,10 +108,10 @@ func drawn() -> int:
 			func(sum: int, node: MultiMeshInstance3D) -> int: return sum + node.multimesh.instance_count, 0)
 
 
-## Umriss dessen, was zu sehen ist, für Tests.
-func bounds() -> AABB:
-	var result := AABB()
+## Oberkante der obersten gezeichneten Packung ab der Holzfläche, für Tests.
+func top() -> float:
+	var result := 0.0
 	for node: MultiMeshInstance3D in _nodes.values():
 		if node.visible:
-			result = node.multimesh.get_aabb() if result.size == Vector3.ZERO else result.merge(node.multimesh.get_aabb())
+			result = maxf(result, node.multimesh.get_meta("high") + node.multimesh.mesh.get_aabb().end.y)
 	return result

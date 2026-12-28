@@ -237,8 +237,8 @@ func _ready() -> void:
 	var screens := DeskScreens.new(self)
 	screens.position = Vector3(Hall.OFFICE_X, 0, Hall.NORTH)
 	add_child(screens)
-	progress.leveled.connect(_celebrate)
 	progress.leveled.connect(_grow_listing)
+	progress.leveled.connect(_celebrate)
 	# An der Westwand neben der Infotafel
 	var wall := UpgradeWall.new(self)
 	wall.position = Vector3(Hall.WEST + 0.01, 0, 6.05)
@@ -1674,8 +1674,13 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 			_replace(piece.good)
 	Dust.puff(self, pallet.global_position, Vector2(1.6, 2.0), pallet.global_rotation.y, 0.7)
 	var lying := get_tree().get_nodes_in_group("lying").filter(func(node: Node) -> bool: return node is Fallen)
+	# Bruch verschwindet zuerst. Muss Heiles weichen, darf es niemandem fehlen.
+	lying.sort_custom(func(a: Fallen, b: Fallen) -> bool: return a.broken and not b.broken)
 	for i in lying.size() - MOST_FALLEN:
+		lying[i].remove_from_group("lying")
 		lying[i].queue_free()
+		if not lying[i].broken:
+			_replace(lying[i].good)
 	message.emit("Der Stapel ist gekippt: aufheben und neu setzen")
 
 
@@ -1773,7 +1778,10 @@ func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
 			text = "nicht bestellt"
 		elif over:
 			text = "zu viel"
-		return {"text": text, "tone": (-1 if puts else 1) if over else int(puts), "back": not puts, "count": count, "lines": order.lines if order.is_stacked() else {}}
+		var hint_here := {"text": text, "tone": (-1 if puts else 1) if over else int(puts), "back": not puts, "count": count}
+		if order.is_stacked():
+			hint_here["lines"] = order.lines
+		return hint_here
 	if puts:
 		# Was der Auftrag noch braucht, gehört auf den BT und nicht zurück auf den Vorrat.
 		if wanted > 0 and work.get("have", {}).get(good, 0) <= wanted:
@@ -1921,7 +1929,6 @@ func from_save(data: Dictionary) -> void:
 	var old := Repack.is_old(data)
 	if old:
 		data = Repack.renew(data, rng)
-		_settle_fruit()
 	money = data.money
 	guide_on = data.get("guide", true)
 	demand = data.get("demand", &"")
@@ -1993,12 +2000,45 @@ func from_save(data: Dictionary) -> void:
 	if data.has("player"):
 		var seat: int = data.player[3]
 		player.resume(data.player[0], data.player[1], data.player[2], seats[seat] if seat >= 0 and seat < seats.size() else null)
+	if old or not data.has("fallen"):
+		_move_in(old, data.has("fallen"))
 
 
 func _fill_store(store: Store, slots: Array) -> void:
 	for index in mini(slots.size(), store.slots.size()):
 		if slots[index] != null:
 			store.put(_add_pallet(slots[index], store.slot_transform(index)), index)
+
+
+## Holt nach, was es zur Zeit dieses Spielstands noch nicht gab: erst die Bodenreihen, dann die Regalware.
+func _move_in(old: bool, knows_packs: bool) -> void:
+	if old:
+		await _settle_fruit()
+	if knows_packs or not is_inside_tree():
+		return
+	await get_tree().physics_frame
+	if is_inside_tree():
+		_welcome_packs()
+
+
+## Der Händler schenkt von jeder Sorte der ersten Aufträge eine Palette: unten in freie Fächer der Regale, sonst in
+## den Wareneingang.
+func _welcome_packs() -> void:
+	var there := stock()
+	for good: StringName in Goods.of(&"regal").filter(Goods.is_pack).slice(0, Balance.SHELF_KINDS[0].y):
+		if there.get(good, 0) > 0:
+			continue
+		var crates: Array[StringName] = []
+		crates.resize(Goods.per_pallet(good))
+		crates.fill(good)
+		var racks := get_tree().get_nodes_in_group("racks").filter(func(rack: Rack) -> bool: return null in rack.slots.slice(0, Store.PER_LEVEL))
+		if racks:
+			var index: int = racks[0].slots.find(null)
+			racks[0].put(_add_pallet(crates, racks[0].slot_transform(index)), index)
+		elif _free_inbound_slot() >= 0:
+			_add_pallet(crates, Transform3D(Basis.IDENTITY, Hall.inbound_slot(_free_inbound_slot())))
+			# Sonst sähe die nächste Suche die Palette noch nicht.
+			await get_tree().physics_frame
 
 
 ## Aus einem alten Spielstand: Obst zieht aus den Regalen in Bodenreihen um, so viele davon wie in die Halle

@@ -4,7 +4,7 @@ extends SceneTree
 ## Alles geht über Eingabeereignisse, nur der Mausblick der Tastatur ruft Player.look auf, damit die Maus frei bleibt.
 ##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad] [ohne] [fest] [regal]
 ## „ohne“ schaltet die Bedienhilfen ab, „fest“ nimmt immer denselben Auftrag, damit sich Zeiten vergleichen lassen.
-## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge, regal beginnt mit Regalware.
+## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge, regal beginnt mit Regalware, obst spielt nur Obst.
 ## Mit --headless ohne Bilder, nur das Protokoll. Endet mit 0, wenn der Auftrag verladen ist.
 
 const TRIES := [[&"forward", &""], [&"forward", &"left"], [&"forward", &"right"], [&"back", &""], [&"back", &"left"], [&"back", &"right"]]
@@ -39,6 +39,7 @@ var _side := &"right"
 var _tries := 0
 var _wait := 0
 var _from_side := 1.0
+var _blocked := 0
 
 
 func _initialize() -> void:
@@ -56,6 +57,7 @@ func _run() -> void:
 			_seed = int(arg.get_slice("=", 1))
 	_folder = args[0]
 	_pad = "pad" in args
+	Goods.only_fruit = "obst" in args
 	if "ohne" in args:
 		Settings.change(&"zielhilfe", 0)
 		Settings.change(&"einfahren", 0)
@@ -223,8 +225,13 @@ func _stack(step: Dictionary) -> void:
 		_last = _player.global_position
 		if _stuck > 40:
 			_stuck = 0
-			_tries += 1
-		_move(&"forward" if absf(off) < 0.5 else &"")
+			_aside = 60
+			_side = &"left" if _side == &"right" else &"right"
+			_blocked += 1
+			# Zweimal vergeblich: dann von der anderen Seite.
+			_tries += int(_blocked % 2 == 0)
+		_aside -= 1
+		_move(&"forward" if absf(off) < 0.5 else &"", _side if _aside > 0 else &"")
 		return
 	_wait += 1
 	_move(&"")
