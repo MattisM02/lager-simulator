@@ -260,6 +260,8 @@ func _process(delta: float) -> void:
 		_note.global_position = _ghost.global_position - rig.camera.global_basis.y * 2.3
 		if trouble == "" and tool == &"regal" and not _game.progress.learned.has(&"reihe"):
 			_note.text += "\nZiehen baut eine Reihe"
+		if trouble == "" and tool == &"regal":
+			_note.text += _row_note(at, _yaw)
 		_fit_note()
 		_hologram.set_shader_parameter("tint", tint)
 		_marking.set_shader_parameter("tint", tint)
@@ -282,6 +284,14 @@ func _process(delta: float) -> void:
 			_fit_note()
 	else:
 		_mark_doomed(rack_at(mouse_on_floor()) if tool == &"abriss" else null)
+
+
+## Was die Stelle für den Bonus der Regalreihen bedeutet.
+func _row_note(at: Vector3, yaw: float, without: Rack = null) -> String:
+	var length := _game.rack_rows.length_with(at, yaw, without)
+	if length % RackRows.GROUP == 0:
+		return "\nReihe voll: +%s Erlös" % RackRows.percent(1)
+	return "\nReihe %d von %d" % [length % RackRows.GROUP, RackRows.GROUP]
 
 
 ## Zieht die Reihe bis unter die Maus: Regal für Regal hinzu oder wieder weg.
@@ -366,7 +376,7 @@ func _show_move(delta: float) -> void:
 	_marking.set_shader_parameter("tint", tint)
 	_marking.set_shader_parameter("turn", _shown_yaw)
 	_note.visible = true
-	_note.text = trouble if trouble else "Hierher versetzen"
+	_note.text = trouble if trouble else "Hierher versetzen" + _row_note(at, _yaw, _held)
 	_note.modulate = Color(0.45, 0.95, 0.55) if trouble == "" else Color(1.0, 0.86, 0.82)
 	_note.global_position = _ghost.global_position - _game.player.rig.camera.global_basis.y * 2.3
 	_fit_note()
