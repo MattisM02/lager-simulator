@@ -35,7 +35,8 @@ void fragment() {
 	float beam = under * beams * smoothstep(1.4, 1.34, abs(spot.x));
 	float hit = 1.0 - COLOR.r;
 	// Bei 0.6 wie früher, darüber mehr.
-	float worn = wear_level / 0.6;
+	float used = COLOR.g;
+	float worn = wear_level / 0.6 * used;
 	float need = 0.682 - worn * max(0.165 * low, 0.16 * beam) - 0.29 * hit - 0.04 * (worn - 1.0);
 	float bare = smoothstep(need, need + 0.02, scar);
 	// Rund um jede Schramme ist der Lack schon stumpf.
@@ -43,17 +44,17 @@ void fragment() {
 	vec3 steel = mix(vec3(0.24, 0.225, 0.21), vec3(0.5, 0.5, 0.5), fine);
 	vec3 paint = color * mix(0.7, 0.98, rough) * (1.0 - 0.18 * dull);
 	// Staub und Gummiabrieb am Fuß
-	paint = mix(paint, vec3(0.16, 0.155, 0.15), 0.35 * (1.0 - smoothstep(0.0, 0.35, spot.y)) * rough);
+	paint = mix(paint, vec3(0.16, 0.155, 0.15), 0.35 * used * (1.0 - smoothstep(0.0, 0.35, spot.y)) * rough);
 	// An Dellen bleiben lange Wischer von Gummi und gelbem Lack zurück.
 	float wipe = texture(chips, uv * vec2(0.8, 5.0) + salt).r;
-	float knee = low * step(spot.y, 1.5) * wear_level;
+	float knee = low * step(spot.y, 1.5) * wear_level * used;
 	float black = max(smoothstep(0.52, 0.6, wipe) * knee, smoothstep(0.4, 0.5, wipe) * hit) * 0.75;
 	float yellow = smoothstep(0.48, 0.52, texture(chips, uv * vec2(1.1, 7.0) + 0.6 + salt).r) * min(hit * 2.5, 1.0) * 0.8;
 	vec3 result = mix(paint, steel, bare);
 	result = mix(result, vec3(0.02), black);
 	result = mix(result, smear * 0.7, yellow);
 	// Oben auf Holmen und Riegeln liegt Staub.
-	float dust = smoothstep(0.7, 0.95, up) * dirt_level * (0.35 + rough);
+	float dust = smoothstep(0.7, 0.95, up) * dirt_level * used * (0.35 + rough);
 	result = mix(result, vec3(0.3, 0.28, 0.25), dust * 0.6);
 	ALBEDO = result;
 	METALLIC = bare * 0.7 * (1.0 - max(black, yellow));

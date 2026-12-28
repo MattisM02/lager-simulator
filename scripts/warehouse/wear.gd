@@ -72,6 +72,13 @@ static func dent(geo: Geo, dents: Array) -> void:
 			geo.dent(hit[0], hit[1], hit[2] * wear)
 
 
+## Nimmt allem bisher Gebauten die Schrammen: Die Punktfarbe (Grün) sagt rack_paint, wie viel Abnutzung ankommt.
+static func freshen(geo: Geo) -> void:
+	for part: Geo.Part in geo._surfaces.values():
+		part.colors.resize(part.points.size())
+		part.colors.fill(Color(1, 0, 1))
+
+
 ## Aufkleber, zeigt ohne Drehung nach +Z. peeled: Anteil, der sich von rechts her gelöst hat.
 static func sticker(geo: Geo, mat: Material, size: Vector2, at: Vector3, turn: Vector3, peeled := 0.0) -> void:
 	const STEPS := 6

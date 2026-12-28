@@ -485,8 +485,10 @@ func set_quality(quality: Quality) -> void:
 		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED if upscale else ReflectionProbe.AMBIENT_ENVIRONMENT
 
 
-func add_rack(at: Vector3, yaw: float) -> Rack:
+## use: wie viel das Regal schon mitgemacht hat, 0 = fabrikneu.
+func add_rack(at: Vector3, yaw: float, use := RackWear.USED) -> Rack:
 	var rack := Rack.new()
+	rack.use = use
 	rack.position = at
 	rack.rotation.y = yaw
 	add_child(rack)
@@ -1653,7 +1655,7 @@ func to_save() -> Dictionary:
 	var racks := []
 	for rack: Rack in get_tree().get_nodes_in_group("racks"):
 		racks.append([rack.global_transform, rack.slots.map(func(pallet: Pallet) -> Variant:
-			return pallet.crates.duplicate() if pallet else null)])
+			return pallet.crates.duplicate() if pallet else null), rack.use])
 	var vehicles := []
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		vehicles.append([vehicle.title, vehicle.global_transform, vehicle.load_pallet.crates.duplicate() if vehicle.load_pallet else null,
@@ -1698,7 +1700,8 @@ func from_save(data: Dictionary) -> void:
 		order.rush = entry[4] if entry.size() > 4 else 0.0
 		orders.append(order)
 	for entry: Array in data.racks:
-		var rack := add_rack(entry[0].origin, entry[0].basis.get_euler().y)
+		# Ältere Spielstände kennen das Alter der Regale nicht, dort sind alle gebraucht.
+		var rack := add_rack(entry[0].origin, entry[0].basis.get_euler().y, entry[2] if entry.size() > 2 else RackWear.USED)
 		for index: int in rack.slots.size():
 			if entry[1][index] != null:
 				var stored := _add_pallet(entry[1][index], rack.slot_transform(index))

@@ -222,6 +222,9 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 				_tilt_velocity.x += (speed - real) * 0.25
 				if absf(speed - real) > JOLT:
 					jolted.emit(absf(speed - real))
+					var rack := get_last_slide_collision().get_collider() as Rack
+					if rack:
+						rack.strain(roundi(absf(speed - real) * RackWear.BUMP))
 				speed = real
 	var lateral := speed * yaw_step / delta
 	_sway(Vector2((speed - old_speed) / delta, lateral), delta)
@@ -580,6 +583,7 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 		pallet.global_position.y = 0.0
 	else:
 		(slot.rack as Rack).put(pallet, slot.index)
+		(slot.rack as Rack).strain(RackWear.STORE)
 	Noises.play(get_parent(), &"wood", pallet.global_position, -4.0, 1.0 - pallet.crates.size() * 0.01)
 	pallet_dropped.emit(pallet)
 

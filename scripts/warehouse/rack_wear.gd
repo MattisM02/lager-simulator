@@ -3,6 +3,14 @@ extends RefCounted
 ## Angefahrene Regale: wenige verbeulte Netze, die sich alle Regale teilen. Gedreht aufgestellt ergibt
 ## jedes zwei Ansichten. Welches ein Regal bekommt, hängt nur von seinem Platz ab.
 
+## So alt gelten Regale aus der Startausstattung und aus alten Spielständen: Wie verbeult sie sind, sagt ihr Platz.
+const USED := 1000
+## Ab so viel Beanspruchung bekommt ein gekauftes Regal erste Kratzer, Beulen, schwere Beulen.
+const STAGES: Array[int] = [15, 45, 110]
+## Was eine eingelagerte Palette zählt, und ein Rempler je m/s.
+const STORE := 1
+const BUMP := 12.0
+
 ## Am Fahrweg steht man im Weg: bis zu diesem Abstand von der Hallenmitte trifft es Regale öfter.
 const BUSY := 14.0
 ## Anteil der stark und der leicht verbeulten Regale am Fahrweg und anderswo.
@@ -38,7 +46,12 @@ static func dress(rack: Rack, visual: MeshInstance3D) -> void:
 	var busy := absf(at.x) < BUSY
 	var shares := BUSY_SHARES if busy else CALM_SHARES
 	var luck := Wear.chance(at)
-	visual.mesh = _all()[2 if luck < shares.x else 1 if luck < shares.y else 0]
+	var stage := 2 if luck < shares.x else 1 if luck < shares.y else 0
+	if rack.use < USED:
+		stage = STAGES.filter(func(from: int) -> bool: return rack.use >= from).size() - 1
+	# Das letzte Netz ist das neue Regal.
+	visual.mesh = _all()[stage]
+	visual.rotation.y = 0.0
 	# Die Seite mit der dicksten Beule zeigt zum Fahrweg, sonst irgendwohin.
 	var along := rack.global_basis.x.x * at.x
 	if along > 0.5 if busy and absf(along) > 0.5 else Wear.chance(at, 1) < 0.5:
@@ -55,4 +68,8 @@ static func _all() -> Array[ArrayMesh]:
 			Rack.add_all(geo)
 			Wear.dent(geo, dents)
 			_meshes.append(geo.mesh_with_lods())
+		var fresh := Geo.new()
+		Rack.add_all(fresh)
+		Wear.freshen(fresh)
+		_meshes.append(fresh.mesh_with_lods())
 	return _meshes

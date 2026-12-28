@@ -2,7 +2,8 @@ extends SceneTree
 ## Fotografiert ein volles Lager aus festen Blickwinkeln und misst dabei Draw Calls, Dreiecke und
 ## Grafikzeit. Ohne Oberfläche und mit fester Grafikstufe, also vorher/nachher vergleichbar:
 ##   godot --path . --audio-driver Dummy --screen 1 --resolution 1920x1080
-##         -s res://tools/gallery.gd -- <Ordner> [stufe=0] [standort=0] [regen=0] [abnutzung=0.6] [schmutz=0.55] [kleinteile=0.5] [runden=3] [nur=halle,hof]
+##         -s res://tools/gallery.gd -- <Ordner> [stufe=0] [standort=0] [regen=0] [abnutzung=0.6] [schmutz=0.55] [kleinteile=0.5] [alter=1000] [runden=3]
+##         [nur=halle,hof]
 
 ## Name -> [Auge, Ziel, Öffnungswinkel]
 const VIEWS := {
@@ -40,6 +41,7 @@ const VIEWS := {
 	"stapler_nah": [Vector3(8.7, 1.1, 5.2), Vector3(10.5, 0.6, 6.6), 50.0],
 	"boden": [Vector3(15, 1.6, -6.5), Vector3(15, 0.0, -13), 65.0],
 	"ecke": [Vector3(18.6, 1.6, -11.5), Vector3(24, 0.4, -17), 60.0],
+	"grosser_bt": [Vector3(0.4, 1.5, 9.6), Vector3(2.4, 0.6, 6.4), 60.0],
 	"planung": [Vector3(-2, 22, 15), Vector3(-2, 0, -2), 50.0],
 	"luftbild": [Vector3(-55, 45, -75), Vector3(0, 0, 0), 55.0],
 }
@@ -51,7 +53,7 @@ const WARMUP := 50
 const MEASURED := 60
 
 var _game: Game
-var _options := {"stufe": "0", "standort": "0", "regen": "0", "runden": "3", "abnutzung": str(Wear.wear), "schmutz": str(Wear.dirt), "kleinteile": str(Wear.litter), "nur": ""}
+var _options := {"stufe": "0", "standort": "0", "regen": "0", "runden": "3", "abnutzung": str(Wear.wear), "schmutz": str(Wear.dirt), "kleinteile": str(Wear.litter), "nur": "", "alter": str(RackWear.USED)}
 
 
 func _initialize() -> void:
@@ -136,7 +138,7 @@ func _fill() -> void:
 	var racks: Array[Rack] = []
 	for z in ROWS:
 		for x in COLUMNS:
-			racks.append(_game.add_rack(Vector3(x, 0, z), 0.0))
+			racks.append(_game.add_rack(Vector3(x, 0, z), 0.0, int(_options.alter)))
 	var place := 0
 	for rack: Rack in get_nodes_in_group("racks"):
 		for slot in rack.slots.size():
@@ -148,5 +150,7 @@ func _fill() -> void:
 		mixed.crates.append(goods[i * 7 % goods.size()])
 	mixed.position = Vector3(5, 0, 1.6)
 	_game.add_child(mixed)
+	if "grosser_bt" in _options.nur:
+		_game.add_vehicle(LongJack.new(), Vector3(2.4, 0, 6.4), 0.6)
 	_game.progress.owned[&"personal"] = 3
 	_game._apply_upgrades()
