@@ -32,7 +32,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | bin_throw_1 … _4.ogg | 215476, 427390 | – |
 | bird_1 … _6.ogg | 394851, 427040 | – |
 | blinker.ogg | 414763 | – |
-| bottle_break_1 … _5.ogg | 127543, 164539, 194698, 331925, 331927, 378285, 378321, 389804, 401619 | dazu synthetischer Schwall und einzeln gesetzte Splitter |
+| bottle_break_1 … _5.wav | 127543, 164539, 194698, 331925, 331927, 378285, 378321, 389804, 401619 | dazu synthetischer Schwall und einzeln gesetzte Splitter |
 | bottles_break_1 … _3.ogg | 127543, 164539, 194698, 331925, 331927, 378285, 378321, 389804, 401619 | dazu synthetischer Schwall und einzeln gesetzte Splitter |
 | brake_1 … _3.wav | 386402 | Synthese mit etwas Aufnahme |
 | bustle.ogg | 105053, 215476, 260122, 260123, 386222, 386223, 386224, 386226, 426266, 431902 | aus eigenen Geräuschen und Schnipseln gesetzt |
@@ -40,13 +40,13 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | car_door_1 … _3.ogg | 157257, 387983, 404300 | – |
 | car_inside.ogg | 404975 | dazu synthetisches Reifenrauschen |
 | car_start_1 … _2.ogg | 401558, 404299 | – |
-| carton_1 … _6.ogg | 215472, 215473, 215476, 334214 | dazu ausschwingender Körper oder Körnung |
+| carton_1 … _6.wav | 215472, 215473, 215476, 334214 | dazu ausschwingender Körper oder Körnung |
 | chair_1 … _3.ogg | 105055, 264154, 371023, 400385 | dazu synthetisches Polster |
 | clank_1 … _3.wav | 340494, 386402 | dazu ausschwingender Körper oder Körnung |
 | clap_team_1 … _3.ogg | 417594, 432910 | – |
 | clothes_1 … _3.ogg | 388477 | Rascheln synthetisch |
 | coffee_1 … _2.ogg | 153290, 432775 | Pumpe synthetisch |
-| collapse_1 … _2.ogg | 159645, 215472, 215476, 253337, 386222, 386223, 386224, 386226, 401619, 426266 | dazu ausschwingender Körper oder Körnung |
+| collapse_1 … _2.wav | 159645, 215472, 215476, 253337, 386222, 386223, 386224, 386226, 401619, 426266 | dazu ausschwingender Körper oder Körnung |
 | crate_1 … _5.wav | 215476, 426266 | dazu ausschwingender Körper oder Körnung |
 | crate_put_1 … _6.wav | 215476, 426266 | dazu ausschwingender Körper oder Körnung |
 | crate_wood_1 … _4.wav | 215476, 386226, 426266 | dazu ausschwingender Körper oder Körnung |
@@ -63,14 +63,14 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | fizz_1 … _3.ogg | 386438 | Zischen und Perlen synthetisch, darunter Wasser |
 | fork.ogg | 327900 | – |
 | freewheel.ogg | 433861 | – |
-| glass_1 … _5.ogg | 215476, 253337, 377987 | – |
+| glass_1 … _5.wav | 215476, 253337, 377987 | – |
 | glass_door_1 … _3.ogg | 330276, 340494, 360497 | dazu schwingende Scheibe |
 | gull_1 … _5.ogg | 174905, 331685 | – |
 | hall.ogg | 362431, 413566 | Aufnahmen, Netzbrummen synthetisch |
 | hiss_1 … _2.ogg | 386402, 398077 | Synthese (Luftstoß) mit Aufnahme |
 | honk_1 … _2.ogg | 164626 | Synthese (Zweiklang) mit etwas Aufnahme |
 | horn.ogg | 420716 | – |
-| impact_1 … _4.ogg | 54850, 340494, 386218 | dazu ausschwingender Körper oder Körnung |
+| impact_1 … _4.wav | 54850, 340494, 386218 | dazu ausschwingender Körper oder Körnung |
 | jack_answer_1 … _2.ogg | – | ganz synthetisch |
 | jack_drive.ogg | 105053, 329611 | dazu synthetischer Motorton |
 | jack_stop_1 … _2.ogg | 386402 | dazu synthetischer Ton |
@@ -88,17 +88,17 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | pallet_rack_1 … _4.ogg | 340494, 386222, 386223, 386224, 386226 | dazu ausschwingender Körper oder Körnung |
 | pallet_up_1 … _4.ogg | 159645, 340494, 386222, 386223, 386224, 386226 | dazu ausschwingender Körper oder Körnung |
 | punch_clock_1 … _3.ogg | 215476, 386226, 396467 | Ton synthetisch |
-| put_box_1 … _5.ogg | 416288, 426266 | dazu dumpfes Aufsetzen und Kunststoff |
-| put_cans_1 … _5.ogg | 215476, 398981 | dazu schwingende Blechböden |
-| put_carton_1 … _5.ogg | 215476 | dazu dumpfes Aufsetzen |
-| put_rolls_1 … _5.ogg | 388572 | fast ganz synthetisch, dazu etwas Folie |
-| put_sack_1 … _3.ogg | 388650, 409608 | dazu dumpfes Aufsetzen und Rieseln |
-| put_shrink_1 … _3.ogg | 388572 | dazu dumpfes Aufsetzen und PET |
+| put_box_1 … _5.wav | 416288, 426266 | dazu dumpfes Aufsetzen und Kunststoff |
+| put_cans_1 … _5.wav | 215476, 398981 | dazu schwingende Blechböden |
+| put_carton_1 … _5.wav | 215476 | dazu dumpfes Aufsetzen |
+| put_rolls_1 … _5.wav | 388572 | fast ganz synthetisch, dazu etwas Folie |
+| put_sack_1 … _3.wav | 388650, 409608 | dazu dumpfes Aufsetzen und Rieseln |
+| put_shrink_1 … _3.wav | 388572 | dazu dumpfes Aufsetzen und PET |
 | rain.ogg | 427549 | – |
 | rain_car.ogg | 420469 | dazu einzelne synthetische Tropfen |
 | rain_roof.ogg | 420469 | – |
 | rattle.ogg | 426266 | dazu ausschwingender Körper |
-| rattle_hit_1 … _5.ogg | 426266 | dazu ausschwingender Körper |
+| rattle_hit_1 … _5.wav | 426266 | dazu ausschwingender Körper |
 | road.ogg | 3184 | – |
 | roll.ogg | 105053, 105059 | – |
 | roll_out.ogg | 105059, 262603 | – |
@@ -116,7 +116,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | spill_1 … _3.ogg | 411761, 417752 | – |
 | squeal.ogg | 128317, 128331 | – |
 | squeegee_1 … _3.ogg | 249911, 340494, 386222, 386223, 386224, 386226 | – |
-| stair_1 … _4.ogg | 32635, 32638, 32639, 32642, 32643, 32644, 32646, 166509, 421134, 421141, 421147 | dazu nachklingendes Geländer |
+| stair_1 … _4.wav | 32635, 32638, 32639, 32642, 32643, 32644, 32646, 166509, 421134, 421141, 421147 | dazu nachklingendes Geländer |
 | step_1 … _8.wav | 32635, 32638, 32639, 32642, 32643, 32644, 32646, 166509 | dazu ausschwingender Körper oder Körnung |
 | step_out_1 … _6.wav | 32635, 32638, 32639, 32642, 32643, 32644, 32646, 166509, 431902 | dazu ausschwingender Körper oder Körnung |
 | step_spill_1 … _6.wav | 249911, 335760 | – |

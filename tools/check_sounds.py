@@ -18,11 +18,12 @@ import sys
 
 import numpy as np
 
-from make_sounds import OUT, SR, ear, rms
+from make_sounds import HIGHER, OUT, SR, ear, rms
 
 CENTRE = 0.004          # Gleichanteil
 TOP, FLAT = 0.985, 4    # Übersteuert: so viele Werte am Stück darüber
 JUMP = 6.0              # Knackser: so viel größer als das Übliche ringsum
+LOW, HIGH = 0.15, 0.96    # Spitze, wie im Test des Spiels
 EDGE = 0.012            # erster und letzter Wert
 SEAM = 1.05             # Naht: Vielfaches des größten Wechsels, der sonst vorkommt
 ONCE = {"horn"}         # klingt aus, hat keine Naht
@@ -108,11 +109,13 @@ def check(names):
             hot = np.convolve(np.abs(x) > TOP, np.ones(FLAT), "valid").max()
             if hot >= FLAT:
                 faults.append((file, "Übersteuert", f"{FLAT} Werte am Stück"))
+            if not LOW < (peak := np.abs(x).max()) < HIGH:
+                faults.append((file, "Spitze", f"{peak:.2f}"))
             ratio, at = click(x)
             if ratio > JUMP:
                 faults.append((file, "Knackser", f"bei {at:.3f} s, {ratio:.0f}-fach"))
             if loop:
-                loops.append((file, 10 * np.log10(np.mean(ear(x)**2) + 1e-12)))
+                loops.append((file, 10 * np.log10(np.mean(ear(x)**2) + 1e-12) - HIGHER.get(group, 0)))
                 if group not in ONCE and (gap := seam(x)) > SEAM:
                     faults.append((file, "Naht", f"{gap:.1f}-fach"))
             elif max(abs(x[0]), abs(x[-1])) > EDGE:

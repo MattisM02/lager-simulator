@@ -3,7 +3,7 @@
 python tools/make_sounds.py <Ordner mit <Nummer>.wav aus FSD50K> [Name ...]
 
 Welche Aufnahme wofür steht und woher sie kommt: assets/sounds/HERKUNFT.md. Im Spiel wird nichts davon gebraucht.
-Kurze Geräusche haben Varianten (_1, _2 …), was dauernd zu hören ist als WAV, der Rest und Schleifen als OGG. Die Schleifen entstehen auf einem
+Kurze Geräusche haben Varianten (_1, _2 …), Häufiges als WAV, der Rest und Schleifen als OGG. Die Schleifen entstehen auf einem
 Kreis (Ende = Anfang), deshalb gibt es keine Naht. Alle sind gleich laut; das Verhältnis steht in noises.gd.
 """
 import os
@@ -147,11 +147,14 @@ def rms(x):
 
 
 # Gleichmäßige Töne haben kaum Spitzen und lägen sonst zu nah am Rauschen. In den Tabellen im Spiel abgezogen.
-HIGHER = {"gull": 5, "ui_rush": 5, "jack_answer": 5, "jack_stop": 5}
+HIGHER = {"gull": 5, "ui_rush": 5, "jack_answer": 5, "jack_stop": 5, "blinker": -8}
 
 
-# Was ständig und dicht zu hören ist, bleibt WAV und kostet beim Abspielen nichts. Alles andere wird OGG, das ist ein Fünftel so groß.
-PLAIN = {"crate", "crate_put", "crate_wood", "step", "step_out", "step_wet", "step_spill", "joint", "drip", "brake", "clank", "wood"}
+# Was oft oder mehrfach zugleich losgeht, bleibt WAV: Ein OGG zu starten kostet Godot bis zu 0,7 ms, ein WAV fast nichts.
+# Seltenes und Schleifen werden OGG, das ist etwa ein Sechstel so groß.
+PLAIN = {"crate", "crate_put", "crate_wood", "step", "step_out", "step_wet", "step_spill", "joint", "drip", "brake", "clank", "wood",
+         "put_box", "put_carton", "put_cans", "put_rolls", "put_sack", "put_shrink", "collapse", "impact", "carton", "rattle_hit",
+         "glass", "stair", "bottle_break"}
 
 
 def save(name, x, loop):
@@ -160,7 +163,7 @@ def save(name, x, loop):
     x = band(x, 25.0) if loop else band(np.pad(x, SR // 4), 25.0)[SR // 4:-SR // 4]
     heard = ear(x)
     if loop:
-        x = x * 10**(-23 / 20) / rms(heard)
+        x = x * 10**((HIGHER.get(name, 0) - 23) / 20) / rms(heard)
     else:
         n = int(0.05 * SR)
         power = np.convolve(np.pad(heard, (0, n))**2, np.ones(n) / n, "valid")

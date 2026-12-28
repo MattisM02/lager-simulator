@@ -127,7 +127,7 @@ const LOOPS := {
 	&"car_inside": {"volume": -12.0},
 	&"rain_car": {"volume": -14.0},
 	&"wipers": {"volume": -21.0},
-	&"blinker": {"volume": -20.0},
+	&"blinker": {"volume": -12.0},
 }
 ## Bis so viele Meter klingt auch Lautes ganz trocken, ab ECHO_FULL hallt es mit dem vollen Anteil aus der Tabelle.
 const ECHO_FROM := 8.0
