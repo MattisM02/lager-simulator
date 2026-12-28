@@ -7,6 +7,8 @@ extends CharacterBody3D
 signal packed(pallet: Pallet)
 signal series_learned
 signal desk_used
+## Der BT soll kommen.
+signal called
 
 const WALK_SPEED := Balance.WALK_SPEED
 const ACCELERATION := 35.0
@@ -148,6 +150,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("interact"):
 		interact()
+	elif event.is_action_pressed("call_jack") and not vehicle:
+		called.emit()
 	elif event.is_action_pressed("put_down") and not vehicle:
 		_drop_wait = HOLD
 		put_down()

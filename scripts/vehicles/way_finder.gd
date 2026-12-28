@@ -1,0 +1,162 @@
+class_name WayFinder
+extends RefCounted
+## Sucht einem Fahrzeug den Weg mit allem, was dazugehört: Bögen, Zurücksetzen, Wenden in mehreren Zügen. Jeder Schritt ist
+## ein kurzer Kreisbogen der starren Achse, geprüft mit dem echten Umriss samt Ladung. Ziel ist ein Stand, bei dem die
+## Palette griffbereit neben der Person steht. Rechnet häppchenweise, siehe search().
+
+const STEP := 0.5
+## Krümmungen (1/m), nach links und rechts.
+const BENDS: Array[float] = [0.0, 0.35, -0.35, 0.8, -0.8, 1.4, -1.4]
+const CELL := 0.3
+const TURNS := 24
+## So viele Schritte sieht er sich höchstens an.
+const MOST := 2500
+## Umkehren kostet so viel wie diese Strecke.
+const SWITCH := 1.6
+const BUCKET := 0.25
+## So viel Luft hält er zu Ware und Wand; aus einer engen Lücke heraus genügt weniger.
+const AIR := 0.09
+const TIGHT := 0.02
+const PERSON := 0.4
+
+enum {SEARCHES, FOUND, FAILED}
+
+var state := SEARCHES
+## Der Weg: je Schritt {at: Achse am Ende, way: 1 voraus oder -1 zurück, bend}.
+var steps: Array[Dictionary] = []
+var _jack: Vehicle
+var _space: PhysicsDirectSpaceState3D
+var _to := Vector3.ZERO
+var _gaze := Vector3.ZERO
+var _field := {}
+var _nodes: Array[Dictionary] = []
+var _best := {}
+var _open := {}
+var _lowest := 0
+var _looked := 0
+var _boxes: Array[CollisionShape3D] = []
+var _query := PhysicsShapeQueryParameters3D.new()
+var _box := BoxShape3D.new()
+var _start := Vector3.ZERO
+
+
+## gaze: Blick der Person; dorthin stellt er sich ungern.
+func _init(jack: Vehicle, to: Vector3, gaze: Vector3, grid: WalkGrid) -> void:
+	_jack = jack
+	_space = jack.get_world_3d().direct_space_state
+	_to = Vector3(to.x, 0, to.z)
+	_gaze = Vector3(gaze.x, 0, gaze.z).normalized()
+	_boxes.assign(jack._shapes.filter(func(shape: CollisionShape3D) -> bool: return not shape.disabled))
+	_query.shape = _box
+	_query.collision_mask = Layers.SOLID
+	_query.exclude = [jack.get_rid()]
+	_start = jack.to_global(Vector3(0, 0, jack.axle_z))
+	_start.y = 0.0
+	_field = grid.distances(_to, _start)
+	_push({"at": _start, "yaw": jack.global_rotation.y, "way": 0.0, "bend": 0.0, "cost": 0.0, "from": -1, "goal": false})
+
+
+## Sieht sich count weitere Schritte an.
+func search(count: int) -> void:
+	for i in count:
+		if state != SEARCHES:
+			return
+		var index := _pop()
+		if index < 0 or _looked > MOST:
+			state = FAILED
+			return
+		_looked += 1
+		var node := _nodes[index]
+		if node.goal:
+			_trace(index)
+			return
+		for way: float in [1.0, -1.0]:
+			for bend in BENDS:
+				_try(index, node, way, bend)
+
+
+func _try(index: int, node: Dictionary, way: float, bend: float) -> void:
+	var yaw: float = node.yaw + STEP * way * bend
+	var middle: float = node.yaw + STEP * way * bend / 2.0
+	var at: Vector3 = node.at + Vector3(-sin(middle), 0, -cos(middle)) * STEP * way
+	# Ruhig geradeaus ist besser als ein Schlängeln, das ein paar Zentimeter spart.
+	var cost: float = node.cost + STEP * (1.0 + absf(bend) * 0.25) + absf(bend - node.bend) * 0.12
+	if node.way != 0.0 and node.way != way:
+		cost += SWITCH
+	var key := _key(at, yaw, way)
+	if _best.get(key, INF) <= cost:
+		return
+	# Je enger der Bogen, desto weiter schwenken die Enden aus: dann auch dazwischen nachsehen.
+	var checks := 1 + int(absf(yaw - node.yaw) / 0.15)
+	for i in range(checks, 0, -1):
+		var share := i / float(checks)
+		var turned: float = (yaw - node.yaw) * share
+		var half: float = node.yaw + turned / 2.0
+		if not _fits(node.at + Vector3(-sin(half), 0, -cos(half)) * STEP * way * share, node.yaw + turned):
+			return
+	var goal := _is_goal(at, yaw)
+	if goal and ((at - _to).normalized().dot(_gaze) > 0.4):
+		# Steht im Blick: nur, wenn es anders weit wäre.
+		cost += 2.0
+	_best[key] = cost
+	_push({"at": at, "yaw": yaw, "way": way, "bend": bend, "cost": cost, "from": index, "goal": goal})
+
+
+func _is_goal(at: Vector3, yaw: float) -> bool:
+	var load := at + Vector3(sin(yaw), 0, cos(yaw)) * (_jack.load_z - _jack.axle_z)
+	var away := load.distance_to(_to)
+	if away < Balance.CALL_BESIDE - 0.3 or away > Balance.CALL_BESIDE + 0.25:
+		return false
+	var ray := PhysicsRayQueryParameters3D.create(_to + Vector3.UP * 0.5, load + Vector3.UP * 0.5, Layers.SOLID, [_jack.get_rid()])
+	return _space.intersect_ray(ray).is_empty()
+
+
+func _fits(at: Vector3, yaw: float) -> bool:
+	var basis := Basis(Vector3.UP, yaw)
+	var there := Transform3D(basis, at - basis * Vector3(0, 0, _jack.axle_z))
+	var person := there.affine_inverse() * _to
+	var air := TIGHT if at.distance_to(_start) < 1.3 else AIR
+	for shape in _boxes:
+		var size := (shape.shape as BoxShape3D).size
+		var off := (person - shape.position).abs() - size / 2
+		if maxf(off.x, off.z) < PERSON:
+			return false
+		_box.size = size + Vector3(air, 0, air) * 2.0
+		_query.transform = there * shape.transform
+		if not _space.intersect_shape(_query, 1).is_empty():
+			return false
+	return true
+
+
+func _key(at: Vector3, yaw: float, way: float) -> Vector4i:
+	return Vector4i(roundi(at.x / CELL), roundi(at.z / CELL), posmod(roundi(yaw / TAU * TURNS), TURNS), int(way))
+
+
+func _push(node: Dictionary) -> void:
+	_nodes.append(node)
+	var at: Vector3 = node.at
+	var left: float = 0.0 if node.goal else _field.get(Vector2i(roundi(at.x / WalkGrid.CELL), roundi(at.z / WalkGrid.CELL)), at.distance_to(_to) * 1.5 + 2.0)
+	var bucket := int((node.cost + left * 1.15) / BUCKET)
+	if not _open.has(bucket):
+		_open[bucket] = []
+	_open[bucket].append(_nodes.size() - 1)
+	_lowest = mini(_lowest, bucket)
+
+
+func _pop() -> int:
+	while not _open.is_empty():
+		if _open.has(_lowest):
+			var row: Array = _open[_lowest]
+			var index: int = row.pop_back()
+			if row.is_empty():
+				_open.erase(_lowest)
+			return index
+		_lowest += 1
+	return -1
+
+
+func _trace(index: int) -> void:
+	state = FOUND
+	while _nodes[index].from >= 0:
+		steps.push_front(_nodes[index])
+		index = _nodes[index].from

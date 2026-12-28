@@ -59,6 +59,8 @@ var steer := 0.0
 var fork_height := 0.0
 var load_pallet: Pallet
 var driver: Player
+## Fährt gerade von selbst: steer(delta) nennt Gas, Lenkung und Bremse. Siehe Summon.
+var pilot: Summon
 var _beam: SpotLight3D
 ## Schein der Rückleuchten: rot, beim Bremsen heller, beim Zurücksetzen weiß.
 var _tail: SpotLight3D
@@ -168,6 +170,11 @@ func _physics_process(delta: float) -> void:
 			turn = Docking.steer(self, throttle, turn)
 		lift = Input.get_axis("fork_down", "fork_up")
 		_freeing.watch(self, throttle, delta)
+	elif pilot:
+		var will := pilot.steer(delta)
+		throttle = will.x
+		turn = will.y
+		brake = will.z > 0.0
 	drive(throttle, turn, brake, delta)
 	if path:
 		var steers := driver != null and driver.has_control()
@@ -554,9 +561,13 @@ func _add_tail(at: Vector3) -> void:
 	add_child(_tail)
 
 
+func _is_on() -> bool:
+	return driver != null or pilot != null
+
+
 func _light_tail() -> void:
-	_tail.visible = driver != null
-	_tail_look.emission_energy_multiplier = 0.8 if not driver else 5.0 if _brakes else 1.6
+	_tail.visible = _is_on()
+	_tail_look.emission_energy_multiplier = 0.8 if not _is_on() else 5.0 if _brakes else 1.6
 	var back := speed < -0.1 and not _brakes
 	_tail.light_color = Color(1.0, 0.97, 0.9) if back else Color(1.0, 0.06, 0.03)
 	_tail.light_energy = (5.0 if back or _brakes else 1.2) * (1.0 if Site.value("night") else 0.4)
@@ -564,7 +575,7 @@ func _light_tail() -> void:
 
 func _process(delta: float) -> void:
 	if _beam:
-		_beam.visible = driver != null
+		_beam.visible = _is_on()
 	if _tail:
 		_light_tail()
 	# Setzt schnell ein und klingt weich aus; schmale Fahrradreifen quietschen höher und leiser.

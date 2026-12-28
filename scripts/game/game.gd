@@ -99,6 +99,7 @@ var weather := Weather.new(self)
 var curtained := false
 var parcels: Parcels
 var crew: Crew
+var summon: Summon
 
 var _order_count := 0
 var _order_timer := ORDER_INTERVAL
@@ -188,6 +189,7 @@ func _ready() -> void:
 		progress.from_save(_saved.get("progress", {}))
 		_set_up()
 		arrived = progress.site > 0
+	var called: Array = _saved.get("call", [-1, true])
 	_saved = {}
 	add_child(_wing)
 	marks = PlanMarks.new(self)
@@ -198,6 +200,9 @@ func _ready() -> void:
 	add_child(Pad.new($Player))
 	crew = Crew.new()
 	add_child(crew)
+	summon = Summon.new(self)
+	add_child(summon)
+	summon.from_save(called)
 	($Player as Player).crew = crew
 	choose_quality(Settings.value(&"grafik"))
 	_apply_upgrades()
@@ -1777,6 +1782,7 @@ func to_save() -> Dictionary:
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
 		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "guide": guide_on,
 		"lying": get_tree().get_nodes_in_group("lying").map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good]),
+		"call": summon.to_save(),
 		"scraps": player.tidy.scraps.duplicate(),
 		# Wo man steht oder sitzt und wohin man blickt.
 		"player": [player.global_position, player.rig.yaw, player.rig.pitch, get_tree().get_nodes_in_group("vehicles").find(player.vehicle)],

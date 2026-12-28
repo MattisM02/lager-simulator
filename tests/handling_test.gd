@@ -535,6 +535,152 @@ func test_handling_waypoint_does_not_ask_to_get_off_while_loading() -> void:
 	check(Guide.next_step(_game).get("key", "") == "E", "ohne Kiste im Blick fehlt das Absteigen")
 
 
+func test_handling_call_needs_the_upgrade() -> void:
+	await _start()
+	var jack := _far_jack()
+	for pad: bool in [false, true]:
+		await _press(pad, KEY_C, JOY_BUTTON_DPAD_UP)
+		await _seconds(0.5)
+		check(jack.pilot == null and _game.summon.state == Summon.STANDS and jack.speed == 0.0, "kommt ohne Ausbau (Gamepad %s)" % pad)
+
+
+func test_handling_called_jack_comes_beside_you() -> void:
+	await _start()
+	for pad: bool in [false, true]:
+		for start: Array in [[Vector3(0, 0, 9), 0.0], [Vector3(0, 0, 9), PI], [Vector3(-6, 0, -9), PI / 2]]:
+			var jack := _far_jack(start[0], start[1])
+			_game.progress.owned[&"ruf"] = 2
+			await _stand(FREE)
+			var touched := [0]
+			var note := func(_force: float) -> void: touched[0] += 1
+			jack.jolted.connect(note)
+			await _press(pad, KEY_C, JOY_BUTTON_DPAD_UP)
+			check(_game.summon.state != Summon.STANDS and jack.pilot != null, "kein Aufbruch (Gamepad %s)" % pad)
+			var fastest := 0.0
+			for i in 1500:
+				await physics_frames(1)
+				fastest = maxf(fastest, absf(jack.speed))
+				if _game.summon.state == Summon.STANDS:
+					break
+			var away := jack.load_point().distance_to(_player.global_position)
+			check(_game.summon.state == Summon.STANDS and away < 2.3 and away > 0.9, "von %s: hält %.1f m neben einem" % [start, away])
+			check(touched[0] == 0 and jack.load_pallet.crates.size() == 6, "stößt an")
+			check(fastest < jack.max_forward * 0.85 and fastest > 0.8, "fährt %.1f m/s" % fastest)
+			check(_player.global_position.distance_to(FREE) < 0.1, "schiebt einen weg")
+			jack.jolted.disconnect(note)
+
+
+func test_handling_called_jack_goes_around_and_stops_for_people() -> void:
+	await _start()
+	var jack := _far_jack(Vector3(0, 0, 9), 0.0)
+	_game.progress.owned[&"ruf"] = 2
+	await _stand(FREE)
+	var wall: Array[Pallet] = []
+	for x in range(-3, 4):
+		wall.append(_pallet(Vector3(x * 0.9, 0, 2), &"zitronen", 12))
+	await _tap(KEY_C)
+	await _until_it_stands(1800)
+	check(jack.load_point().distance_to(_player.global_position) < 2.5, "nicht um die Reihe herum: %s" % jack.global_position)
+	for pallet in wall:
+		pallet.free()
+	# Wer sich in den Weg stellt, wird nicht angefahren.
+	_put(jack, Vector3(0, 0, 9), 0.0)
+	await _tap(KEY_C)
+	while jack.global_position.z > 6.0:
+		await physics_frames(1)
+	_player.global_position = jack.global_position + Vector3(0, 0, -2.6)
+	await _seconds(2.0)
+	var gap := jack.to_local(_player.global_position)
+	check(-gap.z > 1.2 or absf(gap.x) > 0.6, "fährt in den Spieler: %s" % gap)
+
+
+func test_handling_called_jack_gives_up_when_shut_in() -> void:
+	await _start()
+	var jack := _far_jack(Vector3(0, 0, 6), 0.0)
+	_game.progress.owned[&"ruf"] = 2
+	await _stand(FREE)
+	for i in 14:
+		var around := Vector3(2.6, 0, 0).rotated(Vector3.UP, i * TAU / 14.0)
+		_pallet(Vector3(0, 0, 6.3) + around, &"zitronen", 16).rotation.y = i * TAU / 14.0
+	await _tap(KEY_C)
+	await _until_it_stands(2400)
+	check(_game.summon.state == Summon.STANDS and jack.pilot == null, "versucht es ewig")
+	check(not jack.load_pallet.jolted, "rempelt dabei")
+
+
+func test_handling_second_press_stops_the_jack() -> void:
+	await _start()
+	var jack := _far_jack()
+	_game.progress.owned[&"ruf"] = 1
+	await _stand(FREE)
+	await _tap(KEY_C)
+	await _seconds(2.0)
+	check(absf(jack.speed) > 0.3, "fährt nicht")
+	await _tap(KEY_C)
+	await _seconds(1.5)
+	check(jack.speed == 0.0 and jack.pilot == null, "hält nicht an")
+	jack.global_position = Vector3(0, 0, Balance.CALL_REACH[0] + 6.0)
+	await _tap(KEY_C)
+	check(_game.summon.state == Summon.STANDS, "hört den Ruf zu weit weg")
+	jack.global_position = Vector3(0, 0, 9)
+	await _tap(KEY_C)
+	await _seconds(1.0)
+	_player.enter(jack)
+	await physics_frames(2)
+	check(jack.pilot == null and _game.summon.state == Summon.STANDS, "fährt weiter von selbst, obwohl jemand aufsitzt")
+
+
+func test_handling_jack_follows_while_packing() -> void:
+	await _start()
+	var jack := _far_jack(Vector3(0, 0, 2), 0.0)
+	_order({&"aepfel": 20})
+	await _stand(FREE + Vector3(0, 0, 3))
+	await _seconds(2.0)
+	check(jack.pilot == null, "fährt ohne Ausbau mit")
+	_game.progress.owned[&"ruf"] = 3
+	await _seconds(1.5)
+	await _until_it_stands(1500)
+	check(jack.load_point().distance_to(_player.global_position) < Balance.CALL_FOLLOW, "bleibt zurück")
+	var stood := jack.global_position
+	_player.global_position += Vector3(1.0, 0, 0)
+	await _seconds(2.0)
+	check(jack.global_position.distance_to(stood) < 0.05, "zappelt bei jedem Schritt mit")
+	_player.global_position = FREE + Vector3(5, 0, -4)
+	await _seconds(1.5)
+	check(jack.pilot != null, "fährt nicht mit")
+	await _tap(KEY_C)
+	await _seconds(3.0)
+	check(jack.pilot == null and not _game.summon.follows, "lässt sich nicht abschalten")
+	var saved := _game.to_save()
+	await _restart(saved)
+	check(_game.summon.jack == _vehicle("BT") and not _game.summon.follows, "Spielstand vergisst den BT oder die Wahl")
+	saved.erase("call")
+	await _restart(saved)
+	check(_game.summon.follows, "alter Spielstand lädt nicht")
+
+
+## Ein BT mit angefangener Palette, zuletzt gefahren.
+func _far_jack(at := Vector3(0, 0, 9), yaw := 0.0) -> Vehicle:
+	var jack := _vehicle("BT")
+	_put(jack, at, yaw)
+	if jack.load_pallet == null:
+		var crates: Array[StringName] = []
+		crates.resize(6)
+		crates.fill(&"aepfel")
+		var pallet := Pallet.create()
+		pallet.crates = crates
+		jack.grab(pallet)
+	_game.summon.jack = jack
+	return jack
+
+
+func _until_it_stands(most: int) -> void:
+	for i in most:
+		await physics_frames(1)
+		if _game.summon.state == Summon.STANDS:
+			return
+
+
 ## Platzhalter für Zerbrochenes: So wenig genügt der Gruppe „lying“.
 class Scrap extends Node3D:
 	var good := &"gurken"
