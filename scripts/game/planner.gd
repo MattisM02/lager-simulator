@@ -12,6 +12,9 @@ const ITEMS := {
 }
 const GOOD := Color(0.2, 0.9, 0.4)
 const BAD := Color(0.95, 0.16, 0.1)
+## Abstand der Regale in einer Reihe und die Pause, in der beim Ziehen das nächste entsteht.
+const ROW_STEP := Rack.LENGTH + 0.08
+const ROW_PAUSE := 0.07
 
 ## Name aus ITEMS, &"abriss" oder leer.
 var tool := &""
@@ -20,6 +23,11 @@ var _helper: CrewMember
 ## Was sich noch zurücknehmen lässt, das Neueste zuletzt: {item, at, yaw, node, crate} für Gekauftes,
 ## {item = "abriss", at, yaw, number} für Abgerissenes. Gilt, bis man die Planung verlässt.
 var _steps: Array[Dictionary] = []
+## Die Reihe, die gerade mit gehaltener Maustaste entsteht: ihre Schritte, das erste Regal voran.
+var _row: Array[Dictionary] = []
+## Auf welcher Seite des ersten Regals sie wächst.
+var _row_side := 1.0
+var _row_wait := 0.0
 
 var _yaw := 0.0
 var _shown_yaw := 0.0
@@ -198,11 +206,13 @@ func _process(delta: float) -> void:
 	if not is_active():
 		tool = &""
 		_steps.clear()
+		_row.clear()
 		_ghost.visible = false
 		_mark_doomed(null)
 		return
 	# Im Laden gehören die Tasten dem Laden; das gewählte Werkzeug bleibt.
 	if _game.player.in_menu:
+		_row.clear()
 		_ghost.visible = false
 		_mark_doomed(null)
 		return
@@ -234,9 +244,13 @@ func _process(delta: float) -> void:
 		_note.modulate = Color(0.45, 0.95, 0.55) if trouble == "" else Color(1.0, 0.86, 0.82)
 		# Im Bild unter der Vorschau, egal wie die Karte gedreht ist.
 		_note.global_position = _ghost.global_position - rig.camera.global_basis.y * 2.3
+		if trouble == "" and tool == &"regal" and not _game.progress.learned.has(&"reihe"):
+			_note.text += "\nZiehen baut eine Reihe"
 		_hologram.set_shader_parameter("tint", tint)
 		_marking.set_shader_parameter("tint", tint)
 		_marking.set_shader_parameter("turn", _shown_yaw)
+	if _row:
+		_pull_row(mouse_on_floor(), delta)
 	var free := tool == &"" and get_viewport().gui_get_hovered_control() == null
 	_helper = _game.crew.under(get_viewport().get_mouse_position() if free else Vector2(-999, -999), rig.camera)
 	if tool == &"" and rig.aerial() < 0.1:
@@ -244,6 +258,45 @@ func _process(delta: float) -> void:
 		hover(rack_at(mouse_on_floor(2.0)) if free and _helper == null else null)
 	else:
 		_mark_doomed(rack_at(mouse_on_floor()) if tool == &"abriss" else null)
+
+
+## Zieht die Reihe bis unter die Maus: Regal für Regal hinzu oder wieder weg.
+func _pull_row(to: Vector3, delta: float) -> void:
+	if tool != &"regal" or not is_instance_valid(_row[0].node):
+		_row.clear()
+		return
+	var first: Rack = _row[0].node
+	var along := first.to_local(to).x / ROW_STEP
+	var wanted := absi(roundi(along)) if _row.size() == 1 or signf(along) == _row_side else 0
+	_row_wait -= delta
+	var trouble := ""
+	if wanted > _row.size() - 1:
+		if _row.size() == 1:
+			_row_side = signf(along)
+		var spot := first.to_global(Vector3(_row_side * _row.size() * ROW_STEP, 0, 0))
+		trouble = problem(&"regal", spot, _row[0].yaw)
+		if trouble == "" and _game.money < Rack.PRICE:
+			trouble = "Das Geld ist alle"
+		if trouble == "" and _row_wait <= 0.0 and place(&"regal", spot, _row[0].yaw, true):
+			_row_wait = ROW_PAUSE
+			_row.append(_steps[-1])
+			# Alle Schritte einer Reihe tragen dasselbe Kennzeichen.
+			for step in _row:
+				step.row = first.get_instance_id()
+			_game.progress.learned[&"reihe"] = 0.0
+	elif wanted < _row.size() - 1 and _row_wait <= 0.0:
+		_row_wait = ROW_PAUSE
+		if (_row[-1].node as Rack).is_empty() and _take_back(_row[-1], true):
+			_steps.erase(_row.pop_back())
+	if _row.size() == 1 and wanted == 0:
+		return
+	_ghost.visible = false
+	_note.visible = true
+	_note.text = "%d %s  ·  %s" % [_row.size(), "Regal" if _row.size() == 1 else "Regale", Ui.euro(_row.size() * Rack.PRICE)]
+	if trouble:
+		_note.text += "\n" + trouble
+	_note.modulate = Color(1.0, 0.86, 0.82) if trouble else Color(0.45, 0.95, 0.55)
+	_note.global_position = first.to_global(Vector3(_row_side * (_row.size() - 1) * ROW_STEP, 0, 0)) - _game.player.rig.camera.global_basis.y * 2.3
 
 
 ## Ohne Werkzeug zeigt das Regal unter der Maus, was darin liegt.
@@ -276,6 +329,17 @@ func _mark(rack: Rack, look: Material) -> void:
 	_doomed = rack
 
 
+func _input(event: InputEvent) -> void:
+	# Hier und nicht unten: Losgelassen wird auch über einer Tafel.
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+		_row.clear()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_row.clear()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_active() or _game.player.in_menu:
 		return
@@ -296,10 +360,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			if tool == &"abriss":
 				demolish(mouse_on_floor())
 			else:
-				place(tool, snapped_position(mouse_on_floor()), _yaw)
+				if place(tool, snapped_position(mouse_on_floor()), _yaw) and tool == &"regal":
+					_row = [_steps[-1]]
+					_row_wait = ROW_PAUSE
 			get_viewport().set_input_as_handled()
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			tool = &""
+			_row.clear()
 
 
 func mouse_on_floor(height := 0.0) -> Vector3:
@@ -316,7 +383,7 @@ func snapped_position(at: Vector3) -> Vector3:
 			if absf(angle_difference(rack.global_rotation.y, _yaw)) > 0.01:
 				continue
 			for side: float in [-1.0, 1.0]:
-				var spot := rack.to_global(Vector3(side * (Rack.LENGTH + 0.08), 0, 0))
+				var spot := rack.to_global(Vector3(side * ROW_STEP, 0, 0))
 				if spot.distance_to(at) < 0.8:
 					return spot
 	return Vector3(snappedf(at.x, GRID), 0, snappedf(at.z, GRID))
@@ -386,7 +453,8 @@ func problem(item: StringName, at: Vector3, yaw: float) -> String:
 	return "Hier steht etwas im Weg"
 
 
-func place(item: StringName, at: Vector3, yaw: float) -> bool:
+## quiet: ohne schwebenden Betrag, weil ein Schild schon die Summe nennt.
+func place(item: StringName, at: Vector3, yaw: float, quiet := false) -> bool:
 	var trouble := problem(item, at, yaw)
 	if trouble != "":
 		_game.message.emit(trouble + ".")
@@ -409,7 +477,8 @@ func place(item: StringName, at: Vector3, yaw: float) -> bool:
 			crate.rotation.y = yaw
 			_game.add_child(crate)
 	_steps.append(step)
-	_game.show_amount(-ITEMS[item].price, at)
+	if not quiet:
+		_game.show_amount(-ITEMS[item].price, at)
 	return true
 
 
@@ -417,8 +486,10 @@ func can_undo() -> bool:
 	return not _steps.is_empty()
 
 
-## Nimmt den letzten Kauf zum vollen Preis zurück oder stellt das zuletzt abgerissene Regal wieder hin.
+## Nimmt den letzten Kauf zum vollen Preis zurück, eine gezogene Reihe auf einmal, oder stellt das zuletzt
+## abgerissene Regal wieder hin.
 func undo() -> bool:
+	_row.clear()
 	if _steps.is_empty():
 		_game.message.emit("Es gibt nichts rückgängig zu machen.")
 		return false
@@ -429,13 +500,34 @@ func undo() -> bool:
 	elif not is_instance_valid(step.node):
 		_steps.pop_back()
 		return undo()
+	elif step.has("row"):
+		return _undo_row(step.row)
 	elif not _take_back(step):
 		return false
 	_steps.pop_back()
 	return true
 
 
-func _take_back(step: Dictionary) -> bool:
+func _undo_row(row: int) -> bool:
+	var count := 0
+	var at := Vector3.ZERO
+	var blocked := false
+	while _steps and _steps.back().get("row", 0) == row and not blocked:
+		blocked = not _take_back(_steps.back(), true)
+		if not blocked:
+			at += _steps.pop_back().at
+			count += 1
+	if count == 0:
+		return false
+	_game.show_amount(count * Rack.PRICE, at / count)
+	if blocked:
+		# Warum der Rest bleibt, steht schon da.
+		return true
+	_game.message.emit("%s zurückgenommen: +%s" % ["Regal" if count == 1 else "%d Regale" % count, Ui.euro(count * Rack.PRICE)])
+	return true
+
+
+func _take_back(step: Dictionary, quiet := false) -> bool:
 	var price: int = ITEMS[step.item].price
 	var size: Vector3 = ITEMS[step.item].size
 	if step.item == &"regal":
@@ -457,8 +549,9 @@ func _take_back(step: Dictionary) -> bool:
 		vehicle.queue_free()
 	Dust.puff(_game, step.at, Vector2(size.x, size.z), step.yaw)
 	_game.money += price
-	_game.show_amount(price, step.at)
-	_game.message.emit("%s zurückgenommen: +%s" % [ITEMS[step.item].name, Ui.euro(price)])
+	if not quiet:
+		_game.show_amount(price, step.at)
+		_game.message.emit("%s zurückgenommen: +%s" % [ITEMS[step.item].name, Ui.euro(price)])
 	return true
 
 

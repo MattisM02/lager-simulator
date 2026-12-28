@@ -3688,6 +3688,59 @@ func test_plan_undo_takes_back_the_last_steps() -> void:
 	check(not planner.can_undo(), "Rückgängig gilt noch nach der Planung")
 
 
+func test_plan_dragging_builds_a_row_of_racks() -> void:
+	await _start()
+	var planner: Planner = _game.get_node("Planner")
+	_player.rig.toggle_plan()
+	await _frames(5)
+	planner.select(&"regal")
+	_game.money = 10000
+	var racks := _racks().size()
+	var counter := Rack.counter
+	# Von hier aus sind nach beiden Seiten zwei Plätze frei.
+	var from := Vector3.INF
+	for z in range(-12, 18):
+		for x in range(-20, 20):
+			if from == Vector3.INF and range(-2, 3).all(func(i: int) -> bool:
+					return planner.can_place(&"regal", Vector3(x + i * Planner.ROW_STEP, 0, z), 0.0)):
+				from = Vector3(x, 0, z)
+	check(from != Vector3.INF, "Keine freie Reihe in der Halle")
+	if from == Vector3.INF:
+		return
+	var pull := func(steps: float) -> void:
+		for i in 30:
+			planner._pull_row(from + Vector3(steps * Planner.ROW_STEP, 0, 0), 0.05)
+	check(planner.place(&"regal", from, 0.0), "Erstes Regal geht nicht")
+	planner._row = [planner._steps[-1]]
+	pull.call(1.9)
+	check(_racks().size() == racks + 3 and _game.money == 10000 - 3 * Rack.PRICE, "%d Regale, Geld %d" % [_racks().size() - racks, _game.money])
+	check(planner._note.visible and planner._note.text.begins_with("3 Regale"), "Schild: %s" % planner._note.text)
+	pull.call(1.1)
+	check(planner._row.size() == 2 and _game.money == 10000 - 2 * Rack.PRICE, "Zurückziehen lässt %d stehen" % planner._row.size())
+	pull.call(-1.0)
+	check(planner._row.size() == 2 and planner._row[-1].at.x < from.x, "Andere Seite: %d" % planner._row.size())
+	# Das Geld begrenzt die Reihe, ohne ins Minus zu gehen.
+	_game.money = 10
+	pull.call(-2.0)
+	check(planner._row.size() == 2 and _game.money == 10 and "Geld" in planner._note.text, "Geld %d, Schild %s" % [_game.money, planner._note.text])
+	# Liegt im letzten Regal schon Ware, bleibt es beim Zurückziehen stehen.
+	var goods := _game._add_pallet([&"aepfel"], Transform3D.IDENTITY)
+	(planner._row[-1].node as Rack).put(goods, 0)
+	pull.call(0.0)
+	check(planner._row.size() == 2 and _game.money == 10, "Regal mit Ware verschwindet")
+	(planner._row[-1].node as Rack).slots[0] = null
+	_game.money = 0
+	var release := InputEventMouseButton.new()
+	release.button_index = MOUSE_BUTTON_LEFT
+	Input.parse_input_event(release)
+	Input.flush_buffered_events()
+	check(planner._row.is_empty(), "Reihe wächst nach dem Loslassen weiter")
+	_undo_key()
+	await physics_frames(3)
+	check(_racks().size() == racks and _game.money == 2 * Rack.PRICE and Rack.counter == counter, "Reihe nicht ganz zurück: %d, Geld %d" % [_racks().size() - racks, _game.money])
+	check(not planner.can_undo(), "Reihe hinterlässt Schritte")
+
+
 func _undo_key() -> void:
 	for pressed: bool in [true, false]:
 		var event := InputEventKey.new()
