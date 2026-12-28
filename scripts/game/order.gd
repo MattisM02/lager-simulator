@@ -25,7 +25,8 @@ var seconds := -1.0
 var haste := 1.0
 
 
-static func random(order_number: int, rng: RandomNumberGenerator) -> Order:
+## sure: Diese Ware ist auf jeden Fall dabei.
+static func random(order_number: int, rng: RandomNumberGenerator, sure := &"") -> Order:
 	var order := Order.new()
 	order.number = order_number
 	order.lane = rng.randi_range(0, Hall.outbound_gates().size() - 1)
@@ -33,7 +34,7 @@ static func random(order_number: int, rng: RandomNumberGenerator) -> Order:
 	# Aufträge werden mit der Zeit größer.
 	var kinds := rng.randi_range(1, clampi(1 + order_number / 3, 2, goods.size()))
 	for i in kinds:
-		var good: StringName = goods.pop_at(rng.randi_range(0, goods.size() - 1))
+		var good: StringName = goods.pop_at(goods.find(sure) if i == 0 and sure else rng.randi_range(0, goods.size() - 1))
 		var amount := rng.randi_range(1, clampi(2 + order_number / 4, 3, 5))
 		order.lines[good] = amount
 		order.reward += amount * int(Goods.CATALOG[good].sell)
@@ -41,6 +42,11 @@ static func random(order_number: int, rng: RandomNumberGenerator) -> Order:
 	if order.is_express():
 		order.reward = roundi(order.reward * EXPRESS)
 	return order
+
+
+## Was eine gefragte Ware auf den Grundpreis aufschlägt.
+func extra_for(good: StringName, factor: float) -> int:
+	return roundi(lines.get(good, 0) * int(Goods.CATALOG[good].sell) * (factor - 1.0) * (EXPRESS if is_express() else 1.0)) if good else 0
 
 
 func is_express() -> bool:

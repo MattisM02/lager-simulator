@@ -23,6 +23,8 @@ class Tile extends Button:
 	var _sub: Label
 	var _badge: Label
 	var _dear := false
+	var _hot := false
+	var _name := ""
 	## Läuft ab, solange man noch zurücknehmen kann.
 	var _countdown: ColorRect
 	## Zifferntaste, die dasselbe tut wie ein Klick.
@@ -47,6 +49,7 @@ class Tile extends Button:
 		lines.add_child(_picture)
 		_title = Ui.label(lines, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 		_title.text = title
+		_name = title
 		_sub = Ui.label(lines, Ui.SMALL - 1)
 		for line: Label in [_title, _sub]:
 			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -94,8 +97,23 @@ class Tile extends Button:
 			return
 		_dear = dear
 		Ui.tint(_sub, Ui.BAD if dear else Ui.TEXT)
-		Ui.tint(_title, Ui.MUTED if dear else Ui.TEXT)
+		_tint_title()
 		_picture.modulate = Color(1, 1, 1, 0.45) if dear else Color.WHITE
+
+	## Gefragte Ware: goldener Rahmen und das Mehrfache hinter dem Namen.
+	func show_hot(hot: bool) -> void:
+		if hot == _hot:
+			return
+		_hot = hot
+		_title.text = "%s %s" % [_name, Ui.times(Game.DEMAND_FACTOR)] if hot else _name
+		_tint_title()
+		if hot:
+			add_theme_stylebox_override("normal", Ui.box(Color(Ui.ACCENT, 0.16), Ui.RADIUS_SMALL, 4, Ui.ACCENT))
+		else:
+			remove_theme_stylebox_override("normal")
+
+	func _tint_title() -> void:
+		Ui.tint(_title, Ui.ACCENT if _hot else Ui.MUTED if _dear else Ui.TEXT)
 
 
 var _game: Game
@@ -253,6 +271,7 @@ func refresh() -> void:
 	for good: StringName in _goods:
 		var tile: Tile = _goods[good]
 		tile.price = _game.delivery_price(good)
+		tile.show_hot(good == _game.demand)
 		_show_way_back(tile, good)
 		_show_supply(tile, good, stock.get(good, 0) + _game.player.carried.count(good))
 	for tile: Tile in tiles():
@@ -281,6 +300,9 @@ func _benefit() -> Array[String]:
 		if _goods[good] == _pointed:
 			var cost := float(_game.delivery_price(good)) / Game.DELIVERY_CRATES
 			var worth: float = Goods.CATALOG[good].sell * _game.progress.income_factor()
+			if good == _game.demand:
+				worth *= Game.DEMAND_FACTOR
+				return ["+%s je Kiste" % Ui.euro(roundi(worth - cost)), "Gefragt: Sie zahlt noch %s lang vierfach, und jeder neue Auftrag enthält sie." % Order.clock(_game.demand_left)]
 			return ["+%s je Kiste" % Ui.euro(roundi(worth - cost)),
 					"Einkauf %s, Verkauf %s je Kiste. Dazu zahlt der Kunde je Auftrag eine Grundgebühr." % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth))]]
 	if _pointed == _hall:

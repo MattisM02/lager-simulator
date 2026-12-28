@@ -4982,6 +4982,37 @@ func test_delivery_receipt_leaves_the_sign_readable() -> void:
 			line.free()
 
 
+func test_delivery_wanted_goods_pay_more() -> void:
+	await _start()
+	_game.orders.resize(2)
+	var hot := _game.orders[0]
+	var cold := _game.orders[1]
+	hot.lane = 0
+	hot.lines = {&"aepfel": 3}
+	cold.lines = {&"gurken": 3}
+	var before := [_game.reward_for(hot), _game.reward_for(cold)]
+	_game.progress.stats[&"shipped"] = 0
+	_game._demand_timer = 0.0
+	await _frames(3)
+	check(_game.demand == &"", "Nachfrage, bevor man das Verladen kennt")
+	_game.start_demand(&"aepfel")
+	await _frames(20)
+	var extra := 3 * 14 * 3.0 * _game.progress.income_factor()
+	check(absi(_game.reward_for(hot) - before[0] - roundi(extra)) <= 1, "Gefragt: %d statt %d" % [_game.reward_for(hot), before[0] + roundi(extra)])
+	check(_game.reward_for(cold) == before[1], "Andere Ware zahlt auch mehr")
+	check(_game.receipt_steps(hot, 1).any(func(t: String) -> bool: return t.begins_with("Äpfel gefragt")), "Abrechnung: %s" % [_game.receipt_steps(hot, 1)])
+	for i in 5:
+		_game._new_order()
+		check(_game.orders.back().lines.has(&"aepfel"), "Neuer Auftrag ohne die gefragte Ware")
+	_game.demand_left = 0.01
+	await _frames(3)
+	check(_game.demand == &"" and _game.reward_for(hot) == before[0], "Nachfrage hört nicht auf")
+	_game.progress.stats[&"shipped"] = 3
+	_game._demand_timer = 0.0
+	await _frames(3)
+	check(_game.demand not in [&"", &"aepfel"], "Als Nächstes gefragt: '%s'" % _game.demand)
+
+
 func test_delivery_fast_packing_beats_the_own_record() -> void:
 	await _start()
 	var jack := _vehicle("BT")

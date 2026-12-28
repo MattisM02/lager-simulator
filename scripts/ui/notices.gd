@@ -103,6 +103,11 @@ func show_rush(order: Order) -> void:
 			"detail": "Verlade ihn selbst, bevor die Zeit abläuft.", "reward": "×2"})
 
 
+func show_demand(good: StringName) -> void:
+	_queue({"glyph": &"serie", "number": "", "caption": "Gefragt", "title": Goods.title(good),
+			"detail": "Jede Kiste zahlt vierfach. Pack Aufträge damit zuerst.", "reward": Ui.times(Game.DEMAND_FACTOR)})
+
+
 func _add_toast(text: String) -> void:
 	var toast := Ui.panel(self, Ui.glass(9))
 	toast.size_flags_horizontal = SIZE_SHRINK_CENTER

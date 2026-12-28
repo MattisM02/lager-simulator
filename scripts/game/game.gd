@@ -17,6 +17,8 @@ signal furnished(fitting: Dictionary)
 signal wall_used(bought: bool)
 ## Ein Auftrag wurde zum Eilauftrag.
 signal rushed(order: Order)
+## Diese Ware ist jetzt gefragt.
+signal demanded(good: StringName)
 ## Eine frische Palette von Hand eingelagert.
 signal stored(precise: bool)
 ## Ein Auftrag wurde bezahlt; `at` ist der Ort der Palette im Lager.
@@ -31,6 +33,10 @@ const START_MONEY := 1500
 ## Eilaufträge: Dauer, Lohn und wie viele Sekunden dazwischen liegen (mindestens, höchstens).
 const RUSH_TIME := 150.0
 const RUSH_FACTOR := 2.0
+## Eine gefragte Ware zahlt so lange ein Mehrfaches.
+const DEMAND_TIME := 120.0
+const DEMAND_FACTOR := 4.0
+const DEMAND_PAUSE := Vector2(140.0, 240.0)
 const RUSH_PAUSE := Vector2(90.0, 170.0)
 const ORDER_INTERVAL := 45.0
 const MAX_ORDERS := 4
@@ -83,6 +89,11 @@ var crew: Crew
 var _order_count := 0
 var _order_timer := ORDER_INTERVAL
 var _rush_timer := RUSH_PAUSE.x
+## Gefragte Ware, leer = keine, und wie lange noch.
+var demand := &""
+var demand_left := 0.0
+var _demand_timer := DEMAND_PAUSE.x
+var _last_demand := &""
 var _rush_sign := RushSign.new()
 var _display_timer := 0.0
 ## Stellplatz im Wareneingang -> Ware, die dorthin unterwegs ist.
@@ -321,6 +332,7 @@ func _process(delta: float) -> void:
 		if _keeps_save():
 			save_game()
 	_run_rush(delta)
+	_run_demand(delta)
 	_order_timer -= delta
 	if _order_timer <= 0.0:
 		_order_timer = progress.order_interval()
@@ -598,7 +610,7 @@ func delivery_price(good: StringName) -> int:
 
 ## Was dieser Auftrag jetzt einbringt. Mit Serie, wenn man ihn selbst verlädt.
 func reward_for(order: Order, by_hand := false) -> int:
-	return roundi(order.reward * progress.income_factor() * weather.factor() * (progress.streak_factor() if by_hand else 1.0)
+	return roundi((order.reward + order.extra_for(demand, DEMAND_FACTOR)) * progress.income_factor() * weather.factor() * (progress.streak_factor() if by_hand else 1.0)
 			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0) * (order.haste if by_hand else 1.0))
 
 
@@ -815,6 +827,9 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 ## Die Zeilen der Abrechnung: Grundlohn, dann alles, was ihn vervielfacht, zuletzt die Summe.
 func receipt_steps(order: Order, amount: int) -> Array[String]:
 	var steps: Array[String] = []
+	var extra := order.extra_for(demand, DEMAND_FACTOR)
+	if extra > 0:
+		steps.append("%s gefragt  +%s" % [Goods.title(demand), Ui.euro(roundi(extra * progress.income_factor()))])
 	if progress.streak_factor() > 1.0:
 		steps.append("%d. in Serie  %s" % [progress.streak, Ui.times(progress.streak_factor())])
 	if order.rush > 0.0:
@@ -904,6 +919,29 @@ func _run_rush(delta: float) -> void:
 	_rush_sign.show_order(order, delta)
 
 
+## Ab und zu wollen alle dieselbe Ware: Sie zahlt mehr, und jeder neue Auftrag enthält sie.
+func _run_demand(delta: float) -> void:
+	if demand:
+		demand_left -= delta
+		if demand_left <= 0.0:
+			message.emit("%s: Die Nachfrage ist wieder normal." % Goods.title(demand))
+			demand = &""
+		return
+	_demand_timer -= delta
+	if _demand_timer > 0.0 or progress.stat(&"shipped") < 3:
+		return
+	var goods := Goods.CATALOG.keys().filter(func(good: StringName) -> bool: return good != _last_demand)
+	start_demand(goods[rng.randi_range(0, goods.size() - 1)])
+
+
+func start_demand(good: StringName) -> void:
+	_demand_timer = rng.randf_range(DEMAND_PAUSE.x, DEMAND_PAUSE.y)
+	demand = good
+	_last_demand = good
+	demand_left = DEMAND_TIME
+	demanded.emit(good)
+
+
 ## Der neueste Auftrag, für den alles da ist und an dem noch niemand richtig arbeitet.
 func _rushable() -> Order:
 	# Erst wenn man weiß, wie das Verladen geht.
@@ -928,7 +966,7 @@ func stock() -> Dictionary:
 
 func _new_order() -> void:
 	_order_count += 1
-	orders.append(Order.random(_order_count, rng))
+	orders.append(Order.random(_order_count, rng, demand))
 
 
 func _store(rack: Rack, index: int, good: StringName, count: int) -> void:
