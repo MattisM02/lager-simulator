@@ -477,6 +477,11 @@ func top_place() -> Transform3D:
 	return global_transform * _place_of(maxi(crates.size() - 1, 0))
 
 
+## Wo die oberste Kiste dieser Ware steht, in der Welt.
+func place_of(good: StringName) -> Transform3D:
+	return global_transform * (crate_place(_variant, maxi(crates.rfind(good), 0))[0] as Transform3D)
+
+
 ## Wohin die nächste Kiste kommt, in der Welt.
 func next_place() -> Transform3D:
 	return global_transform * _place_of(crates.size())

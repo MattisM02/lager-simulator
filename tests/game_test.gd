@@ -2988,7 +2988,7 @@ func test_delivery_contents_follow_every_change_of_the_crates() -> void:
 func test_whole_upgrade_wall_fills_when_someone_looks() -> void:
 	await _start()
 	var wall: UpgradeWall = _game.get_node("UpgradeWall")
-	check(UpgradeWall.GRID.size() == Progress.UPGRADES.size() - 4, "%d Fächer für %d Ausbauten" % [UpgradeWall.GRID.size(), Progress.UPGRADES.size()])
+	check(UpgradeWall.GRID.size() == Progress.UPGRADES.size() - 5, "%d Fächer für %d Ausbauten" % [UpgradeWall.GRID.size(), Progress.UPGRADES.size()])
 	_player.global_position = Vector3(15, 0, 5)
 	for id: StringName in UpgradeWall.GRID:
 		var most: int = Progress.UPGRADES[id].max
@@ -4940,8 +4940,8 @@ func test_hud_shop_works_with_keys() -> void:
 			if not seen.has(now):
 				seen[now] = true
 				queue.append(now)
-	# Der Nachfolger des Express-Tors liegt noch darunter.
-	check(seen.size() == Progress.UPGRADES.size() - 2, "nur %d Karten mit Tasten erreichbar" % seen.size())
+	# Nachfolger liegen noch unter dem, was sie ablösen.
+	check(seen.size() == Progress.UPGRADES.values().filter(func(data: Dictionary) -> bool: return not data.has("after")).size(), "nur %d Karten mit Tasten erreichbar" % seen.size())
 	var id := &"auftraege"
 	hud._shop.choose(id)
 	var before := _game.progress.count(id)

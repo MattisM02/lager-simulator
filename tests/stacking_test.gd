@@ -386,15 +386,15 @@ func test_broken_bottles_pour_and_go_into_the_bin() -> void:
 	_stand_at(heap.global_position + Vector3(0, 0, 1.0), heap.global_position)
 	await physics_frames(2)
 	player._pick_up(heap)
-	check(player.scraps.size() > 0 and player.carried.is_empty(), "Bruch lässt sich nicht aufheben")
-	check(player.room_for(&"mehl") == 0, "Neben dem Bruch passt noch Ware in die Hände")
+	check(player.tidy.scraps.size() > 0 and player.carried.is_empty(), "Bruch lässt sich nicht aufheben")
+	check(player.room_for(&"rotwein") > 0, "Der Sack blockiert die Hände")
 	var bin: Node3D = _group("bins")[0]
 	_stand_at(bin.global_position + Vector3(1.4, 0, 0), bin.global_position)
 	await physics_frames(3)
-	check("wegwerfen" in player.prompt(), "Hinweis am Müllbehälter: %s" % player.prompt())
+	check("Wegwerfen" in player.prompt(), "Hinweis am Müllbehälter: %s" % player.prompt())
 	_key(KEY_E)
 	await physics_frames(3)
-	check(player.scraps.is_empty(), "Der Bruch ist noch in den Händen")
+	check(player.tidy.scraps.is_empty(), "Der Bruch ist noch in den Händen")
 
 
 ## Nach jedem Sturz muss der Auftrag zu schaffen sein, auch ohne Geld und ohne weiteren Vorrat.
@@ -703,16 +703,16 @@ func test_breakage_is_cleaned_up_and_the_order_finished() -> void:
 	# Bruch in den Müllbehälter.
 	for i in 12:
 		var broken := _group("lying").filter(func(node: Node) -> bool: return node is Fallen and node.broken)
-		if broken.is_empty() and _player.scraps.is_empty():
+		if broken.is_empty() and _player.tidy.scraps.is_empty():
 			break
-		if broken and _player.scraps.is_empty():
+		if broken and _player.tidy.scraps.is_empty():
 			_stand_at(broken[0].global_position + Vector3(0, 0, 0.8), broken[0].global_position)
 		else:
 			_stand_at(_group("bins")[0].global_position + Vector3(1.4, 0, 0), _group("bins")[0].global_position + Vector3.UP * 0.6)
 		await physics_frames(3)
 		_key(KEY_E)
 		await physics_frames(4)
-	check(_player.scraps.is_empty() and not _group("lying").any(func(node: Node) -> bool: return node is Fallen and node.broken), "Bruch liegt noch herum")
+	check(_player.tidy.scraps.is_empty() and not _group("lying").any(func(node: Node) -> bool: return node is Fallen and node.broken), "Bruch liegt noch herum")
 	# Heiles zur Seite, damit die Scherben frei liegen, dann die Scherben.
 	for i in 12:
 		if _group("shards").is_empty():

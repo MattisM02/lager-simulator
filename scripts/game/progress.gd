@@ -154,7 +154,7 @@ func count(id: StringName) -> int:
 
 func is_unlocked(id: StringName) -> bool:
 	# Mitgebrachtes lässt sich gleich weiter ausbauen.
-	return (level >= int(UPGRADES[id].level) or count(id) > 0) and (not UPGRADES[id].has("after") or count(UPGRADES[id].after) > 0)
+	return (level >= int(UPGRADES[id].level) or count(id) > 0) and (not UPGRADES[id].has("after") or is_maxed(UPGRADES[id].after))
 
 
 func is_maxed(id: StringName) -> bool:
@@ -208,6 +208,7 @@ func effect(id: StringName, at: int) -> String:
 		&"antrieb": return tr("+%d %% Fahrtempo") % _percent(Balance.DRIVE_STEP * at)
 		&"schulung": return tr("%d s je Auftrag") % roundi(_work_time(at))
 		&"hydraulik": return tr("+%d %% Gabeltempo") % _percent(Balance.FORK_STEP * at)
+		&"ruf": return tr(["du holst ihn selbst", "BT kommt auf Tastendruck", "schneller, von überall", "fährt beim Packen mit"][at])
 		&"tor": return tr("WA 3 offen, +%d %% je Auftrag") % _percent(Order.EXPRESS - 1.0) if at else tr("zwei Ausgangstore")
 		&"fluegel": return tr("+%s €/s von allein") % Words.decimal(_wing_income(at)) if at else tr("noch ein Bauplatz")
 		&"solar": return tr("+%s €/s aus Strom") % Words.decimal(_solar_income(at)) if at else tr("leeres Dach")

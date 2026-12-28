@@ -3,18 +3,20 @@ extends SceneTree
 ## wohin der Wegweiser zeigt, und drückt die Taste, die im Bild steht. Kommt es nicht an, stimmt ein Hinweis nicht.
 ## Alles geht über Eingabeereignisse, nur der Mausblick der Tastatur ruft Player.look auf, damit die Maus frei bleibt.
 ##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad] [ohne] [fest] [regal]
+## ruf=1 bis 3 gibt den Ausbau „BT auf Ruf“ in dieser Stufe mit; wer zu Fuß weit vom BT weg ist, ruft ihn dann.
 ## „ohne“ schaltet die Bedienhilfen ab, „fest“ nimmt immer denselben Auftrag, damit sich Zeiten vergleichen lassen.
 ## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge, regal beginnt mit Regalware, obst spielt nur Obst.
 ## Mit --headless ohne Bilder, nur das Protokoll. Endet mit 0, wenn der Auftrag verladen ist.
 
 const TRIES := [[&"forward", &""], [&"forward", &"left"], [&"forward", &"right"], [&"back", &""], [&"back", &"left"], [&"back", &"right"]]
 ## So viele Bilder je Auftrag höchstens.
-const LIMIT := 60 * 60 * 4
-const PAD_KEYS := {"X": JOY_BUTTON_X, "RB": JOY_BUTTON_RIGHT_SHOULDER, "LB": JOY_BUTTON_LEFT_SHOULDER, "A": JOY_BUTTON_A, "Q": JOY_BUTTON_DPAD_LEFT}
+const LIMIT := 60 * 60 * 6
+const PAD_KEYS := {"X": JOY_BUTTON_X, "RB": JOY_BUTTON_RIGHT_SHOULDER, "LB": JOY_BUTTON_LEFT_SHOULDER, "A": JOY_BUTTON_A, "Q": JOY_BUTTON_DPAD_LEFT, "↑": JOY_BUTTON_DPAD_UP}
 const WAYS := {&"forward": KEY_W, &"back": KEY_S, &"left": KEY_A, &"right": KEY_D, &"brake": KEY_SPACE}
 
 var _game: Game
 var _seed := 0
+var _call := 0
 var _player: Player
 var _hud: Hud
 var _folder := ""
@@ -40,6 +42,9 @@ var _tries := 0
 var _wait := 0
 var _from_side := 1.0
 var _blocked := 0
+var _walked := 0.0
+var _was := Vector3.INF
+var _called := -600
 
 
 func _initialize() -> void:
@@ -55,6 +60,8 @@ func _run() -> void:
 			wanted = int(arg.get_slice("=", 1))
 		elif arg.begins_with("saat="):
 			_seed = int(arg.get_slice("=", 1))
+		elif arg.begins_with("ruf="):
+			_call = int(arg.get_slice("=", 1))
 	_folder = args[0]
 	_pad = "pad" in args
 	Goods.only_fruit = "obst" in args
@@ -73,6 +80,8 @@ func _run() -> void:
 		for i in 2:
 			_game._new_order()
 	_hud = _game.get_node("Hud")
+	if _call:
+		_game.progress.owned[&"ruf"] = _call
 	if "fest" in args:
 		_game.orders.resize(1)
 		_game.orders[0].lines = {&"aepfel": 2, &"zitronen": 2}
@@ -96,11 +105,15 @@ func _run() -> void:
 			_only("regal" in args)
 		while _frame < begun + LIMIT and _game.progress.stat(&"shipped") < number:
 			_frame += 1
+			if not _player.vehicle and _was.is_finite() and _was.distance_to(_player.global_position) < 0.5:
+				_walked += _was.distance_to(_player.global_position)
+			_was = _player.global_position
 			_play()
 			await _note()
 			await physics_frame
-		print("AUFTRAG %d: %.0f s, verdient %d" % [number, (_frame - begun) / 60.0, _game.progress.stat(&"earned") - earned])
+		print("AUFTRAG %d: %.0f s, %.0f m zu Fuß, verdient %d" % [number, (_frame - begun) / 60.0, _walked, _game.progress.stat(&"earned") - earned])
 		begun = _frame
+		_walked = 0.0
 		earned = _game.progress.stat(&"earned")
 	_release()
 	for i in 90:
@@ -185,7 +198,18 @@ func _play() -> void:
 		_walk(step)
 
 
+## Stufe 3 fährt von selbst mit, davor muss man rufen.
+func _wants_jack() -> bool:
+	var summon := _game.summon
+	return _call in [1, 2] and summon.jack != null and summon.jack.load_pallet != null and summon.state == Summon.STANDS and _frame > _called + 300 \
+			and summon.jack.load_point().distance_to(_player.global_position) > 5.0
+
+
 func _walk(step: Dictionary) -> void:
+	if _wants_jack():
+		_called = _frame
+		_tap("↑" if _pad else "C", 3)
+		return
 	if step.sign == &"abstellen" and not step.has("wrong") and _player.carried and Goods.is_pack(_player.carried.back()):
 		_stack(step)
 		return

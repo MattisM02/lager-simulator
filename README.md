@@ -53,6 +53,9 @@ Rundherum:
 - Beim Bauen steht an der Vorschau, warum etwas nicht passt; Flächen, die frei bleiben müssen, sind schraffiert
 - Ein Rahmen zeigt beim Packen die Kiste, um die es geht: grün, wenn der Auftrag sie braucht, rot, wenn nicht
 - Kisten am Boden: überall abstellen und großzügig wieder aufheben, gehalten sammelt E mehrere ein; vom Fahrzeug aus kommt Bestelltes gleich auf die eigene Palette
+- Aufräumen: E halten sammelt alles ringsum ein, Heiles in die Hände, Kaputtes in den Sack an der Hüfte; am Behälter fliegt es mit einem Griff hinein. Zeichen darüber sagen, was wohin gehört, und was hinter Regalen landet, rutscht heraus
+- Falsch Gepacktes kommt mit einem Griff wieder heraus, auch wenn es unten im Stapel steckt
+- BT auf Ruf: Ausbau ab Lagerstufe 5, sobald der Tragegurt voll ausgebaut ist. Der zuletzt gefahrene BT kommt samt Palette; in der letzten Stufe fährt er beim Packen von selbst mit
 - Bedienhilfen, einzeln abschaltbar: großzügiges Greifen, Lenkhilfe beim Einfahren mit leerer Gabel, Antippen statt Halten, ruhiges Bild. E bremst das Fahrzeug und steigt ab
 - Weiterspielen genau dort, wo man stand oder saß
 - Titelbild mit Weiterspielen, Neu anfangen (der alte Stand bleibt als `spielstand.dat.vorher` liegen), Einstellungen und Beenden
@@ -71,6 +74,7 @@ Rundherum:
 | E | einsteigen, absteigen, Kiste nehmen, Kiste abstellen |
 | R / F | Gabel heben (aufnehmen) / senken (absetzen); zu Fuß stellt F die Kiste auf den Boden |
 | Q | Packung drehen, beim Fahrzeug die oberste wieder nehmen |
+| C | BT rufen und wieder anhalten (Ausbau) |
 | 1 2 3 | Stapler: Gabel auf Regalebene |
 | Leertaste | springen, im Fahrzeug bremsen |
 | U | Laden mit Ausbauten, Meilensteinen und Umzug |

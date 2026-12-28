@@ -7,6 +7,8 @@ extends CharacterBody3D
 signal packed(pallet: Pallet)
 signal series_learned
 signal desk_used
+## Der BT soll kommen.
+signal called
 
 const WALK_SPEED := Balance.WALK_SPEED
 const ACCELERATION := 35.0
@@ -65,6 +67,8 @@ var stacker := Stacker.new()
 var hurt := {}
 ## Wer die Vorschau schon gedreht hat, braucht den Hinweis darauf nicht mehr.
 var knows_turn := false
+## Sack für Kaputtes und Zeichen beim Aufräumen.
+var tidy := Tidy.new(self)
 ## Ausbauten: Gehtempo und Kisten auf einmal.
 var walk_factor := 1.0
 var max_carried := MAX_CARRIED
@@ -91,6 +95,9 @@ var _put := 1.0
 var getting_off := false
 ## Die gehaltene Taste sammelt auf, was am Boden liegt.
 var _sweeps := false
+## Schon so viele Griffe in dieser Folge, und wie falsch die Ware sein darf: Wer mit Unbestelltem anfängt, meint auch das nächste.
+var _swept := 0
+var _sweep_tone := 0
 ## Angetippt statt gehalten (Einstellung „tasten“): Die Folge läuft ohne Taste weiter.
 var _latched := false
 var _runs := false
@@ -122,6 +129,7 @@ func _ready() -> void:
 	add_to_group("player")
 	add_child(mark)
 	add_child(stacker)
+	add_child(tidy)
 	collision_layer = Layers.PLAYER
 	collision_mask = Layers.SOLID
 	process_physics_priority = 10
@@ -155,6 +163,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		interact()
 	elif event.is_action_pressed("turn_pack") and not vehicle:
 		turn_pack()
+	elif event.is_action_pressed("call_jack") and not vehicle:
+		called.emit()
 	elif event.is_action_pressed("put_down") and not vehicle:
 		_drop_wait = HOLD
 		put_down()
@@ -399,10 +409,6 @@ func interact() -> void:
 	if at_desk():
 		desk_used.emit()
 		return
-	var bin := bin_in_reach()
-	if bin:
-		_throw_away(bin)
-		return
 	_show_mark()
 	var target := find_target()
 	var helper := helper_in_reach()
@@ -422,6 +428,9 @@ func interact() -> void:
 		_series_wait = HOLD
 		_latched = Assist.taps()
 		_move_crate(_series, _series_puts)
+	elif tidy.bin_in_reach() and (target == null or tidy.is_full()):
+		_stop_series()
+		tidy.empty_into(tidy.bin_in_reach())
 	elif target:
 		_sweep(target)
 	elif Assist.aims():
@@ -430,6 +439,8 @@ func interact() -> void:
 
 func _sweep(first: Node3D) -> void:
 	_sweeps = true
+	_swept = 0
+	_sweep_tone = mini(good_hint.call(first.good).tone, 0)
 	_latched = Assist.taps()
 	_series_wait = Assist.SWEEP_HOLD
 	_pick_up(first)
@@ -437,13 +448,23 @@ func _sweep(first: Node3D) -> void:
 
 ## Nimmt eine Kiste vom Boden: zu Fuß in die Hände, am Steuer gleich auf die eigene Palette.
 func _pick_up(thing: Node3D) -> void:
-	if thing is Fallen:
+	if thing is Fallen and not Tidy.is_broken(thing):
 		_pick_up_heap(thing)
 		return
 	Pad.rumble(0.35, 0.09)
 	var from: Transform3D = thing.frame()
 	Noises.play(get_parent(), &"crate", from.origin, -5.0, 1.1)
-	var good: StringName = thing.take()
+	var broken := Tidy.is_broken(thing)
+	# Von einem Haufen nimmt man wie von der Palette einen ganzen Griff.
+	var room := Assist.SACK - tidy.scraps.size() if broken else 1 if vehicle else max_carried - carried.size()
+	var many := clampi(mini(Balance.GRIP_CRATES, room), 1, maxi(Tidy.many(thing), 1))
+	var good := &""
+	for i in many:
+		good = thing.take()
+		if broken:
+			tidy.collect(good)
+	if broken:
+		return
 	if vehicle:
 		var pallet := vehicle.load_pallet
 		if pallet.add_crate(good):
@@ -451,9 +472,11 @@ func _pick_up(thing: Node3D) -> void:
 			pallet.fly_in(way)
 			packed.emit(pallet)
 		return
-	_grab_from.assign([from])
+	_grab_from.clear()
 	_grab = 0.0
-	carried.append(good)
+	for i in many:
+		_grab_from.append(from)
+		carried.append(good)
 	_show_carried()
 
 
@@ -469,7 +492,7 @@ func put_down() -> void:
 	var at := _carry_nodes[-1].global_transform.orthonormalized()
 	if not _has_room(at):
 		# Vor der Wand oder einem Regal: genau dort, wo man selbst steht.
-		at.origin = Vector3(global_position.x, at.origin.y, global_position.z)
+		at.origin = Vector3(global_position.x, maxf(at.origin.y, global_position.y + 0.1), global_position.z)
 	var facing := Basis(Vector3.UP, rig.yaw) * Vector3.FORWARD
 	LooseCrate.drop(get_parent(), carried.pop_back(), at, Vector3(velocity.x, 0, velocity.z) * 0.5 + facing * 0.5)
 	Noises.play(get_parent(), &"crate", at.origin, -6.0, 0.8)
@@ -524,7 +547,7 @@ func crate_beside() -> Node3D:
 	var gaze := -Basis.from_euler(Vector3(rig.pitch, vehicle.global_rotation.y + rig.yaw, 0)).z
 	var eye := global_position + Vector3.UP * vehicle.eye_height
 	# Regalware stapelt man zu Fuß.
-	var crate := Reach.looked_at(get_tree(), eye, gaze, Assist.VEHICLE_WIDTH if Assist.aims() else Assist.LOOK_WIDTH_EXACT, Assist.VEHICLE_REACH, func(thing: Node3D) -> bool: return thing is not Fallen)
+	var crate := Reach.looked_at(get_tree(), eye, gaze, Assist.VEHICLE_WIDTH if Assist.aims() else Assist.LOOK_WIDTH_EXACT, Assist.VEHICLE_REACH, func(thing: Node3D) -> bool: return thing is not Fallen and not Tidy.is_broken(thing))
 	if crate == null:
 		return null
 	var tone: int = good_hint.call(crate.good).tone
@@ -701,7 +724,8 @@ func _grip_now(pallet: Pallet, puts: bool, hint: Dictionary) -> int:
 
 
 func _move_crate(pallet: Pallet, puts: bool) -> void:
-	var count := _grip_now(pallet, puts, crate_hint.call(pallet, puts))
+	var hint: Dictionary = crate_hint.call(pallet, puts)
+	var count := _grip_now(pallet, puts, hint)
 	Pad.rumble(0.35, 0.09)
 	var good: StringName = carried[-1] if puts else pallet.crates[-1]
 	if Goods.is_pack(good):
@@ -724,13 +748,20 @@ func _move_crate(pallet: Pallet, puts: bool) -> void:
 	else:
 		_grab_from.clear()
 		_grab = 0.0
-		for i in count:
-			_grab_from.append(pallet.global_transform * pallet._place_of(pallet.crates.size() - 1 - i))
-			carried.append(good)
-		for i in count:
-			pallet.crates.pop_back()
-		pallet._refresh()
-		_sort_carried()
+		var wrong: StringName = hint.get("good", &"")
+		if wrong:
+			# Falsches kommt heraus, wo auch immer es steckt; was darüber steht, rutscht nach.
+			for i in count:
+				_grab_from.append(pallet.place_of(wrong))
+				pallet.remove_crate(wrong)
+				carried.append(wrong)
+		else:
+			for i in count:
+				_grab_from.append(pallet.global_transform * pallet._place_of(pallet.crates.size() - 1 - i))
+				carried.append(good)
+			pallet.crates.resize(pallet.crates.size() - count)
+			pallet._refresh()
+			_sort_carried()
 	_show_carried()
 
 
@@ -771,9 +802,12 @@ func _go_on(delta: float) -> void:
 ## Gehalten nimmt man im Vorbeigehen mit, was in Reichweite kommt und nicht falsch wäre.
 func _go_on_sweeping() -> void:
 	var next := crate_beside() if vehicle else find_target()
-	if next and next.is_in_group("lying") and good_hint.call(next.good).tone >= 0:
-		_series_wait = Assist.SWEEP_NEXT
+	if next and next.is_in_group("lying") and (Tidy.is_broken(next) or good_hint.call(next.good).tone >= _sweep_tone):
+		_swept += 1
+		_series_wait = maxf(Assist.SWEEP_NEXT * pow(1.0 - Assist.SWEEP_FASTER, _swept), Assist.SWEEP_LEAST)
 		_pick_up(next)
+	elif tidy.bin_in_reach():
+		tidy.empty_into(tidy.bin_in_reach())
 	elif _latched:
 		_stop_series()
 
@@ -800,7 +834,7 @@ func prompt(task := {}) -> String:
 	if vehicle:
 		var beside := crate_beside()
 		if beside:
-			return _lying_prompt(beside, "aufladen")
+			return _lying_prompt(beside, "E  %s aufladen%s")
 		if task.is_empty():
 			task = vehicle.fork_task()
 		match task.do:
@@ -827,11 +861,9 @@ func prompt(task := {}) -> String:
 	var helper := helper_in_reach()
 	if helper:
 		return tr("E  %s anspornen   ·   %d s doppelt schnell, lernt doppelt") % [helper.title(), CrewMember.BOOST]
-	if bin_in_reach():
-		return tr("E  Bruch wegwerfen")
 	var target := find_target()
-	if target is Fallen and (target as Fallen).broken:
-		return tr("E  Bruch aufheben")
+	if tidy.bin_in_reach() and (target == null or tidy.is_full()):
+		return tr("E  Wegwerfen")
 	if target is Shards:
 		return tr("E  Scherben aufheben")
 	if carried.is_empty() and (target is Vehicle or target == null or target is Pallet and (target as Pallet).stack):
@@ -854,10 +886,10 @@ func prompt(task := {}) -> String:
 			return tr("E  %s abstellen   ·   %s%s") % [Goods.title(carried.back()), tr(there.text), "" if unwanted else _series_hint(carried.size() - Goods.grip(carried.back()) + 1)]
 		var hint: Dictionary = crate_hint.call(pallet, false)
 		unwanted = hint.tone < 0
-		return tr("E  %s zurücknehmen   ·   %s%s" if hint.back else "E  %s nehmen   ·   %s%s") % [Goods.title(pallet.crates.back()), tr(hint.text),
+		return tr("E  %s zurücknehmen   ·   %s%s" if hint.back else "E  %s nehmen   ·   %s%s") % [Goods.title(hint.get("good", pallet.crates.back())), tr(hint.text),
 				"" if hint.back or hint.tone < 0 else _series_hint(_more_after(pallet, hint))]
 	if target:
-		return _lying_prompt(target, "nehmen")
+		return _lying_prompt(target, "E  %s nehmen%s")
 	if _hands_block():
 		return tr("put_down  %s abstellen") % Goods.title(carried.back())
 	return ""
@@ -873,9 +905,11 @@ func _more_after(pallet: Pallet, hint: Dictionary) -> int:
 
 
 func _lying_prompt(thing: Node3D, verb: String) -> String:
+	if Tidy.is_broken(thing):
+		return tr("E  Bruch einsammeln")
 	var hint: Dictionary = good_hint.call(thing.good)
 	unwanted = hint.tone < 0
-	return "E  %s %s%s" % [Goods.title(thing.good), verb, "   ·   " + hint.text if hint.text else ""]
+	return tr(verb) % [Goods.title(thing.good), "   ·   " + tr(hint.text) if hint.text else ""]
 
 
 ## Steht man mit vollen Händen vor einem Fahrzeug, auf das man so nicht kann?
@@ -920,7 +954,7 @@ func _show_mark() -> void:
 		return
 	stacker.fade()
 	if target and target.is_in_group("lying"):
-		mark.show_at(target.frame(), 0 if target is Fallen and target.broken else good_hint.call(target.good).tone)
+		mark.show_at(target.frame(), -1 if Tidy.is_broken(target) else good_hint.call(target.good).tone)
 		return
 	if pallet == null and carried.is_empty() and not (vehicle or in_menu or rig.is_plan()):
 		# Neben dem BT zeigt der Rahmen, was Q wieder herunternähme, aber nur, wenn man es ansieht.
@@ -941,6 +975,9 @@ func _show_mark() -> void:
 	# Was richtig auf der eigenen Palette steht, soll niemand wieder wegnehmen.
 	if hint.back and hint.tone == 0:
 		mark.fade()
+		return
+	if hint.has("good"):
+		mark.show_at(pallet.place_of(hint.good).translated_local(Vector3.UP * Goods.CRATE_SIZE.y / 2), -1)
 		return
 	mark.show_at(pallet.grip_frame(_grip_now(pallet, puts, hint), puts), hint.tone)
 
@@ -989,6 +1026,8 @@ func _look(forward: Vector3, reach: float) -> Dictionary:
 func find_target() -> Node3D:
 	var forward := _gaze()
 	var hit := _look(forward, REACH)
+	if not hit.is_empty() and hit.collider is Vehicle and carried.is_empty():
+		hit.collider = _wrong_load(hit)
 	var clear := hit.is_empty() or not _usable(hit.collider)
 	# Vor Ware, die man ansieht, muss die Kiste am Boden schon genau gemeint sein.
 	var seen := Reach.looked_at(get_tree(), eye(), forward, _look_width() if clear else Assist.LOOK_WIDTH_EXACT, Assist.FLOOR_REACH, _usable)
@@ -1018,6 +1057,16 @@ func find_target() -> Node3D:
 	return best
 
 
+## Blickt man auf die Ladung eines Fahrzeugs und gehört davon etwas nicht dorthin, meint man die Ware, sonst das Fahrzeug.
+func _wrong_load(hit: Dictionary) -> Object:
+	var on: Vehicle = hit.collider
+	if on.load_pallet and not on.load_pallet.crates.is_empty() and on.shape_owner_get_owner(on.shape_find_owner(hit.shape)) == on._load_shape:
+		var hint: Dictionary = crate_hint.call(on.load_pallet, false)
+		if hint.back and hint.tone > 0:
+			return on.load_pallet
+	return on
+
+
 func _usable(node: Object) -> bool:
 	if node is Vehicle:
 		return carried.is_empty()
@@ -1026,9 +1075,9 @@ func _usable(node: Object) -> bool:
 	if node is Pallet:
 		var pallet := node as Pallet
 		return _should_put(pallet) or (not pallet.crates.is_empty() and room_for(pallet.crates.back()) > 0 and (pallet.stack == null or carried.is_empty() and not _on_vehicle(pallet)))
-	if node is Fallen and (node as Fallen).broken:
-		return carried.is_empty()
-	return node is Node and (node as Node).is_in_group("lying") and room_for(node.get("good")) > 0
+	if not (node is Node and (node as Node).is_in_group("lying")):
+		return false
+	return not tidy.is_full() if Tidy.is_broken(node) else room_for(node.get("good")) > 0
 
 
 ## Die oberste Kiste in der Hand, wenn der eigene Auftrag sie nicht mehr braucht, sonst leer.

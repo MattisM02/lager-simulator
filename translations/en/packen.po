@@ -31,9 +31,6 @@ msgstr "Floor scrubber"
 msgid "Obst steht jetzt in Bodenreihen"
 msgstr "Fruit now stands in floor rows"
 
-msgid "Bruch in den Müllbehälter"
-msgstr "Breakage into the bin"
-
 msgid "So passt nicht alles darauf: wieder herunternehmen"
 msgstr "Not everything will fit like this: take some off again"
 
@@ -120,12 +117,6 @@ msgstr "Turn pack"
 
 msgid "Bürsten senken"
 msgstr "Lower brushes"
-
-msgid "E  Bruch wegwerfen"
-msgstr "E  Throw away breakage"
-
-msgid "E  Bruch aufheben"
-msgstr "E  Pick up breakage"
 
 msgid "E  Scherben aufheben"
 msgstr "E  Pick up shards"
@@ -513,3 +504,39 @@ msgstr "Juice"
 
 msgid "kippt"
 msgstr "tips over"
+
+msgid "BT auf Ruf"
+msgstr "Pallet jack on call"
+
+msgid "Bruch wegwerfen"
+msgstr "Throw away breakage"
+
+msgid "du holst ihn selbst"
+msgstr "you fetch it yourself"
+
+msgid "BT kommt auf Tastendruck"
+msgstr "comes at the press of a key"
+
+msgid "schneller, von überall"
+msgstr "faster, from anywhere"
+
+msgid "fährt beim Packen mit"
+msgstr "follows along while picking"
+
+msgid "E  Wegwerfen"
+msgstr "E  Throw away"
+
+msgid "E  Bruch einsammeln"
+msgstr "E  Collect breakage"
+
+msgid "BT zu weit weg"
+msgstr "Pallet jack too far away"
+
+msgid "BT kommt nicht durch"
+msgstr "Pallet jack can't get through"
+
+msgid "E  %s nehmen%s"
+msgstr "E  Take %s%s"
+
+msgid "E  %s aufladen%s"
+msgstr "E  Load %s%s"

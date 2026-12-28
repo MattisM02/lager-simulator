@@ -104,6 +104,7 @@ var weather := Weather.new(self)
 var curtained := false
 var parcels: Parcels
 var crew: Crew
+var summon: Summon
 
 var _order_count := 0
 var _order_timer := ORDER_INTERVAL
@@ -197,6 +198,7 @@ func _ready() -> void:
 		Goods.level = progress.level
 		_set_up()
 		arrived = progress.site > 0
+	var called: Array = _saved.get("call", [-1, true])
 	_saved = {}
 	Stack.easy = progress.stats[&"stacked"] < Balance.EASY_STACKS
 	add_child(_wing)
@@ -208,6 +210,9 @@ func _ready() -> void:
 	add_child(Pad.new($Player))
 	crew = Crew.new()
 	add_child(crew)
+	summon = Summon.new(self)
+	add_child(summon)
+	summon.from_save(called)
 	($Player as Player).crew = crew
 	choose_quality(Settings.value(&"grafik"))
 	_apply_upgrades()
@@ -1781,6 +1786,14 @@ func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
 	var wanted: int = order.lines.get(good, 0)
 	var there: int = (work.pallet as Pallet).contents().get(good, 0)
 	if pallet == work.pallet:
+		if not puts:
+			# Was zu viel ist, geht vor, auch wenn es unter Richtigem steckt.
+			var contents := pallet.contents()
+			for wrong: StringName in contents:
+				var extra: int = contents[wrong] - order.lines.get(wrong, 0)
+				if extra > 0 and wrong != good:
+					return {"text": "zu viel" if order.lines.has(wrong) else "nicht bestellt", "tone": 1, "back": true, "good": wrong,
+							"left": extra, "count": mini(mini(extra, Balance.GRIP_CRATES), player.max_carried - player.carried.size())}
 		var over := there + int(puts) > wanted
 		# Ein Griff füllt nur auf, was fehlt, und nimmt nur, was zu viel ist.
 		var most := wanted - there if puts else there - wanted
@@ -1928,9 +1941,10 @@ func to_save() -> Dictionary:
 		"version": SAVE_VERSION, "pack": Repack.NOW, "time": Time.get_unix_time_from_system(), "money": money,
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
-		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "hurt": player.hurt.duplicate(), "scraps": player.scraps.duplicate(), "guide": guide_on,
+		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "hurt": player.hurt.duplicate(), "scraps": player.tidy.scraps.duplicate(), "guide": guide_on,
 		"lying": _lying(false).map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good]),
 		"fallen": _lying(true).map(func(heap: Fallen) -> Array: return [heap.good, heap.count, heap.hurt, heap.position, heap.broken, heap.neat]),
+		"call": summon.to_save(),
 		# Wo man steht oder sitzt und wohin man blickt.
 		"player": [player.global_position, player.rig.yaw, player.rig.pitch, get_tree().get_nodes_in_group("vehicles").find(player.vehicle)],
 		"demand": demand, "demand_left": demand_left, "call_left": call_left,
@@ -1975,6 +1989,7 @@ func from_save(data: Dictionary) -> void:
 		Fallen.drop(self, entry[0], entry[1], entry[2], entry[3], [], entry[4], entry[5])
 	for entry: Array in data.get("lying", []):
 		LooseCrate.drop(self, entry[1], entry[0])
+	player.tidy.fill(data.get("scraps", []))
 	var seats: Array[Vehicle] = []
 	var has_scrubber := false
 	for entry: Array in data.vehicles:
@@ -2012,7 +2027,6 @@ func from_save(data: Dictionary) -> void:
 			_pay_full_truck(lane)
 	player.carry(data.carried)
 	player.hurt = data.get("hurt", {})
-	player.scraps.assign(data.get("scraps", []))
 	player._show_carried()
 	# Ältere Spielstände beginnen am Tor.
 	if data.has("player"):

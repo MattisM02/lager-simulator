@@ -74,15 +74,14 @@ static func next_step(game: Game) -> Dictionary:
 		var jack := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
 				func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and vehicle != player.vehicle))
 		return _step("BT holen", jack.global_position, 1.2, &"", &"bt") if jack else {}
+	# Sack voll oder alles Kaputte aufgesammelt: weg damit.
+	if not player.tidy.scraps.is_empty() and not player.tidy.more_scrap_near() and player.tidy.nearest_bin():
+		return _step("Bruch wegwerfen", player.tidy.nearest_bin().global_position, 1.2, &"", &"tonne")
 	var pallet := carrier.load_pallet
 	var order := Order.best_for(open, pallet, player.carried)
 	if is_stock(pallet, order):
 		# Volle Ware auf der Gabel: Hier wird eingelagert, nicht kommissioniert.
 		return _store(game)
-	if player.scraps:
-		var bin := _nearest(player, player.get_tree().get_nodes_in_group("bins"))
-		if bin:
-			return _step("Bruch in den Müllbehälter", bin.global_position, 1.2, &"", &"abstellen")
 	# Mit einer Kiste in der Hand steigt man nicht auf: Was niemand braucht, muss erst zurück.
 	var spare := player.spare_crate()
 	if spare != &"":
@@ -289,7 +288,8 @@ static func _sign_of(vehicle: Vehicle) -> StringName:
 
 ## Kisten nimmt man nur zu Fuß: Wer vor der Ware noch am Steuer sitzt, bekommt die Taste zum Absteigen gezeigt.
 static func _on_foot(step: Dictionary, player: Player) -> Dictionary:
-	if player.vehicle and player.global_position.distance_to(step.at) < GET_OFF:
+	# Lädt E gerade eine Kiste vom Boden auf, heißt es dort nicht Absteigen.
+	if player.vehicle and player.global_position.distance_to(step.at) < GET_OFF and player.crate_beside() == null:
 		step["key"] = "E"
 	return step
 

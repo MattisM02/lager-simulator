@@ -28,6 +28,7 @@ const ACTIONS := {
 	&"horn": [&"gehen", "Hupe", &"hupe", RIDE | SCRUB],
 	&"interact": [&"packen", "Greifen, einsteigen", &"hand", FOOT | RIDE | SCRUB],
 	&"put_down": [&"packen", "Kiste abstellen", &"abstellen", FOOT],
+	&"call_jack": [&"packen", "BT rufen", &"ruf", FOOT],
 	&"turn_pack": [&"packen", "Packung drehen", &"drehen", FOOT],
 	&"toggle_guide": [&"packen", "Wegweiser", &"ziel", 15],
 	&"toggle_shop": [&"packen", "Ausbauten", &"einkaeufer", 15],
