@@ -173,6 +173,7 @@ func _ready() -> void:
 	add_child(parcels)
 	player.packed.connect(_show_packed)
 	player.crate_hint = crate_hint
+	player.drop_hint = drop_hint
 	_board = ScoreBoard.new(self)
 	_board.position = Vector3(0, 5.93, Hall.NORTH + 0.1)
 	add_child(_board)
@@ -1112,20 +1113,57 @@ func _on_pallet_dropped(pallet: Pallet) -> void:
 	Pad.rumble(0.25 + 0.35 * weight, 0.1)
 	if pallet.rack and pallet.fresh:
 		_reward_storing(pallet)
-	var at := Vector2(pallet.global_position.x, pallet.global_position.z)
+	var lane := lane_at(pallet.global_position)
+	if lane < 0:
+		return
+	var here := _orders_at(lane)
+	for order in here:
+		if order.matches(pallet):
+			_ship(order, pallet)
+			return
+	if here.is_empty():
+		message.emit("Für WA %d ist kein Auftrag offen." % (lane + 1))
+	else:
+		message.emit("Auftrag #%d: %s" % [here[0].number, here[0].difference(pallet)])
+
+
+## Ladebahn, auf der dieser Punkt liegt, oder -1.
+static func lane_at(at: Vector3) -> int:
 	for lane in Hall.outbound_gates().size():
-		if not Hall.outbound_lane(lane).has_point(at):
+		if Hall.outbound_lane(lane).has_point(Vector2(at.x, at.z)):
+			return lane
+	return -1
+
+
+## Offene Aufträge für dieses Tor, eilige zuerst.
+func _orders_at(lane: int) -> Array[Order]:
+	var here := orders.filter(func(order: Order) -> bool: return order.lane == lane)
+	here.sort_custom(func(a: Order, b: Order) -> bool: return a.rush > b.rush)
+	return here
+
+
+## Was das Absetzen der ganzen Ladung hier bringt, für den Hinweis am Bildrand.
+func drop_hint(vehicle: Vehicle) -> String:
+	var loads := vehicle.loads()
+	var many := loads.size() > 1
+	var what := "Alle %d Paletten absetzen" % loads.size() if many else "Absetzen   ·   %s" % vehicle.load_pallet.describe()
+	var done: Array[Order] = []
+	for pallet: Pallet in loads:
+		var lane := lane_at(pallet.global_position)
+		if lane < 0:
 			continue
-		var here := orders.filter(func(order: Order) -> bool: return order.lane == lane)
-		here.sort_custom(func(a: Order, b: Order) -> bool: return a.rush > b.rush)
-		for order: Order in here:
-			if order.matches(pallet):
-				_ship(order, pallet)
-				return
-		if here.is_empty():
-			message.emit("Für WA %d ist kein Auftrag offen." % (lane + 1))
-		else:
-			message.emit("Auftrag #%d: %s" % [here[0].number, here[0].difference(pallet)])
+		var here := _orders_at(lane).filter(func(order: Order) -> bool: return order not in done)
+		var fitting := here.filter(func(order: Order) -> bool: return order.matches(pallet))
+		if fitting:
+			done.append(fitting[0])
+		elif not many:
+			what = "Absetzen   ·   " + ("Auftrag #%d: %s" % [here[0].number, here[0].difference(pallet)] if here else "kein Auftrag für WA %d" % (lane + 1))
+	if done.is_empty():
+		return what
+	# Bei mehreren steigt der Lohn mit der Serie von Palette zu Palette, also ohne Betrag.
+	if many:
+		return "%s   ·   %d davon verladen" % [what, done.size()]
+	return "Verladen   ·   Auftrag #%d   ·   +%s" % [done[0].number, Ui.euro(reward_for(done[0], true))]
 
 
 func _ship(order: Order, pallet: Pallet) -> void:

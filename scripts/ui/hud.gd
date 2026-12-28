@@ -19,6 +19,7 @@ var _effects: Control
 var _prompt: PanelContainer
 var _prompt_key: Label
 var _prompt_text: Label
+var _pays := RegEx.create_from_string("\\+[\\d.]+ €")
 var _prompt_shown := ""
 var _gauge: Gauge
 var _fork_view := ForkView.new()
@@ -345,6 +346,8 @@ func _show_prompt(text: String) -> void:
 		_prompt_text.text = parts[1].strip_edges()
 	else:
 		_prompt_text.text = text
+	# Grün, wenn der Handgriff Geld bringt.
+	_prompt_text.add_theme_color_override("font_color", Ui.MONEY if _pays.search(text) else Ui.TEXT)
 
 
 ## [Tasten, was sie tun]

@@ -57,7 +57,11 @@ static func next_step(game: Game) -> Dictionary:
 	if order.matches(pallet):
 		if player.vehicle == carrier:
 			var lane := Hall.outbound_lane(order.lane).get_center()
-			return _step("Auftrag #%d zu WA %d" % [order.number, order.lane + 1], Vector3(lane.x, 0, lane.y), 1.5)
+			var way := _step("Auftrag #%d zu WA %d" % [order.number, order.lane + 1], Vector3(lane.x, 0, lane.y), 1.5)
+			way["ready"] = Game.lane_at(carrier.load_point()) == order.lane
+			if way.ready:
+				way.text = "Hier absetzen"
+			return way
 		return _step("Fertig gepackt: %s fahren" % carrier.title, carrier.global_position, 1.2)
 	var contents := pallet.contents()
 	for good: StringName in contents:

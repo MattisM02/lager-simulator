@@ -58,7 +58,7 @@ func show_step(next: Dictionary) -> void:
 	if next.is_empty():
 		_step = {}
 		return
-	_paint(next.good)
+	_paint(next.good, next.get("ready", false))
 	if next.text != _step.get("text", ""):
 		_text.text = next.text
 		_sign.reset_size()
@@ -71,8 +71,9 @@ func show_step(next: Dictionary) -> void:
 var _aside := Vector2.ZERO
 
 
-func _paint(good: StringName) -> void:
-	var wanted := Goods.mark(good) if good else Ui.ACCENT
+## ready: Hier und jetzt passt es, also grün.
+func _paint(good: StringName, ready := false) -> void:
+	var wanted := Goods.mark(good) if good else Ui.MONEY if ready else Ui.ACCENT
 	if wanted == color and _dot.visible == (good != &""):
 		return
 	color = wanted

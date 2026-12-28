@@ -27,9 +27,11 @@ const STRIDE := 0.85
 var vehicle: Vehicle
 var upgrade_wall: UpgradeWall
 var carried: Array[StringName] = []
-## (Palette, abstellen?) -> {text, tone, back}: was die nächste Kiste für den eigenen Auftrag bedeutet.
 ## Wer vom Personal gerade ansprechbar ist und wie man die Person anspornt.
 var crew: Crew
+## Was das Absetzen der Ladung hier bringt.
+var drop_hint := func(on: Vehicle) -> String: return "Absetzen   ·   %s" % on.load_pallet.describe()
+## (Palette, abstellen?) -> {text, tone, back}: was die nächste Kiste für den eigenen Auftrag bedeutet.
 var crate_hint := func(pallet: Pallet, _puts: bool) -> Dictionary: return {"text": pallet.describe(), "tone": 0, "back": false}
 var mark := CrateMark.new()
 ## Ausbauten: Gehtempo und Kisten auf einmal.
@@ -285,10 +287,8 @@ func prompt() -> String:
 			return "R  Aufnehmen   ·   %s" % pallet.describe()
 		if vehicle.empty_stack_in_reach():
 			return "R  Leere Palette aufnehmen"
-		if vehicle.loads().size() > 1:
-			return "F  Alle %d Paletten absetzen" % vehicle.loads().size()
 		if vehicle.load_pallet:
-			return "F  Absetzen   ·   %s" % vehicle.load_pallet.describe()
+			return "F  " + drop_hint.call(vehicle)
 		return ""
 	var upgrade := aimed_upgrade()
 	if upgrade != &"":

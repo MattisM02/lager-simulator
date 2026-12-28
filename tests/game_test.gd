@@ -570,13 +570,67 @@ func test_whole_order_from_empty_pallet_to_truck() -> void:
 	check(order.matches(jack.load_pallet), "falscher Inhalt: %s" % jack.load_pallet.describe())
 	var money := _game.money
 	var lane := Hall.outbound_lane(1).get_center()
-	_put(jack, Vector3(lane.x, 0, lane.y - jack.load_z), 0.0)
 	_player.enter(jack)
+	check(_player.prompt().begins_with("F  Absetzen") and Guide.next_step(_game).text == "Auftrag #%d zu WA 2" % order.number, "unterwegs: %s" % _player.prompt())
+	_put(jack, Vector3(lane.x, 0, lane.y - jack.load_z), 0.0)
+	await physics_frames(3)
+	check(_player.prompt() == "F  Verladen   ·   Auftrag #%d   ·   +%s" % [order.number, Ui.euro(order.reward)], "am Tor: %s" % _player.prompt())
+	check(Guide.next_step(_game).ready, "Ring am Tor bleibt gelb")
 	await _hold([KEY_F], 40)
 	var goal: int = Progress.GOALS[0].reward
 	check(_game.money == money + order.reward + goal, "Auftrag nicht bezahlt: Gabel %.2f, Last %s, Fahrzeug %s" % [jack.fork_height, jack.load_pallet, jack.global_position])
 	check(not _game.orders.has(order), "Auftrag noch offen")
 	await physics_frames(150)
+
+
+func test_whole_drop_hint_says_what_happens_at_the_gate() -> void:
+	await _start()
+	var first := Order.new()
+	first.number = 7
+	first.lane = 0
+	first.lines = {&"aepfel": 1, &"gurken": 2}
+	first.reward = 50
+	var second := Order.new()
+	second.number = 8
+	second.lane = 0
+	second.lines = {&"zitronen": 1}
+	second.reward = 80
+	_game.orders.assign([first, second])
+	var jack := _vehicle("BT")
+	var lane := Hall.outbound_lane(0).get_center()
+	_put(jack, Vector3(lane.x, 0, lane.y - jack.load_z), 0.0)
+	_player.enter(jack)
+	jack.grab(Pallet.create(&"aepfel", 1))
+	await physics_frames(30)
+	check("Auftrag #7: 2× Gurken fehlt" in _player.prompt() and not "€" in _player.prompt(), "unfertig: %s" % _player.prompt())
+	var hud: Hud = _game.get_children().filter(func(node: Node) -> bool: return node is Hud)[0]
+	hud._show_prompt(_player.prompt())
+	check(hud._prompt_text.get_theme_color("font_color") == Ui.TEXT, "unfertig, aber grün")
+	jack.load_pallet.free()
+	jack.load_pallet = null
+	jack.grab(Pallet.create(&"zitronen", 1))
+	await physics_frames(30)
+	var pay := _game.reward_for(second, true)
+	check(_player.prompt() == "F  Verladen   ·   Auftrag #8   ·   +%s" % Ui.euro(pay), "zweiter Auftrag: %s" % _player.prompt())
+	hud._show_prompt(_player.prompt())
+	check(hud._prompt_text.get_theme_color("font_color") == Ui.MONEY, "Lohn steht nicht in Grün")
+	_game.orders.clear()
+	check("kein Auftrag für WA 1" in _player.prompt(), "ohne Auftrag: %s" % _player.prompt())
+	# Zwei gleiche Paletten, aber nur ein Auftrag dafür: Eine davon zählt.
+	jack.load_pallet.free()
+	jack.load_pallet = null
+	await _leave()
+	_put(jack, Vector3(0, 0, 12), 0.0)
+	_game.orders.assign([first, second])
+	var big: LongJack = _game.add_vehicle(LongJack.new(), Vector3(lane.x, 0, lane.y - jack.load_z - 1.2), 0.0)
+	_player.enter(big)
+	for i in 2:
+		big.grab(Pallet.create(&"zitronen", 1))
+		await physics_frames(25)
+	check(_player.prompt() == "F  Alle 2 Paletten absetzen   ·   1 davon verladen", "großer BT: %s" % _player.prompt())
+	var money := _game.money
+	await _hold([KEY_F], 40)
+	check(_game.orders == [first] and _game.money > money, "Der Hinweis verspricht etwas anderes, als passiert")
 
 
 func test_whole_streak_raises_the_reward() -> void:
