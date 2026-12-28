@@ -54,6 +54,8 @@ var _version := "%d %s" % [NetRules.PROTOCOL, ProjectSettings.get_setting("appli
 var _lines := {}
 var _wrong := {}
 var _closing := false
+## Hängt erst im nächsten Bild am Baum, kann aber vorher schon enden.
+var _tree: SceneTree
 
 
 static func is_guest() -> bool:
@@ -159,6 +161,7 @@ func _start(tree: SceneTree) -> void:
 	if current:
 		current.close()
 	current = self
+	_tree = tree
 	name = "NetSession"
 	process_mode = PROCESS_MODE_ALWAYS
 	# Vor Fahrzeugen und Figuren: Was angekommen ist, gilt schon in diesem Schritt.
@@ -399,7 +402,7 @@ func fail(reason: StringName) -> void:
 		return
 	var text: String = REASONS.get(reason, REASONS[&"abbruch"])
 	var playing := stage == Stage.LOAD or stage == Stage.PLAY
-	var tree := get_tree()
+	var tree := _tree
 	close()
 	failed.emit(text)
 	if playing:
@@ -409,7 +412,7 @@ func fail(reason: StringName) -> void:
 
 ## Von selbst gehen. Der Gastgeber behält sein Lager und spielt allein weiter, ein Gast kommt zum Titelbild.
 func leave() -> void:
-	var tree := get_tree()
+	var tree := _tree
 	var guest := not hosts
 	close()
 	if guest:

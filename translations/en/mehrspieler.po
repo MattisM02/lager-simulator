@@ -1,0 +1,80 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Das macht der Host"
+msgstr "The host does that"
+
+msgid "Feierabend · Gleich geht es weiter"
+msgstr "Closing time · Back in a moment"
+
+msgid "Diesen Code gibt es nicht"
+msgstr "No game with this code"
+
+msgid "Die Runde ist voll"
+msgstr "The game is full"
+
+msgid "Ihr habt verschiedene Spielversionen"
+msgstr "You have different game versions"
+
+msgid "Der Host ist nicht zu erreichen"
+msgstr "The host cannot be reached"
+
+msgid "Der Host hat die Runde beendet"
+msgstr "The host ended the game"
+
+msgid "Verbindung zum Host verloren"
+msgstr "Lost connection to the host"
+
+msgid "Der Host hat dich entfernt"
+msgstr "The host removed you"
+
+msgid "Kolli"
+msgstr "Buddy"
+
+msgid "%s ist gegangen"
+msgstr "%s left"
+
+msgid "%s ist dabei"
+msgstr "%s joined"
+
+msgid "Runde verlassen"
+msgstr "Leave game"
+
+msgid "Zusammen spielen"
+msgstr "Play together"
+
+msgid "Code eingeben"
+msgstr "Enter code"
+
+msgid "Dein Code"
+msgstr "Your code"
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Hosten"
+msgstr "Host"
+
+msgid "Beitreten"
+msgstr "Join"
+
+msgid "Los geht's"
+msgstr "Let's go"
+
+msgid "Kein Anschluss ist frei"
+msgstr "No free network port"
+
+msgid "%d von %d dabei"
+msgstr "%d of %d here"
+
+msgid "Der Code hat sechs Ziffern"
+msgstr "The code has six digits"
+
+msgid "Suche …"
+msgstr "Searching …"
+
+msgid "Gefunden, lädt …"
+msgstr "Found, loading …"

@@ -22,6 +22,7 @@ var _heard := 0
 var _waiting := 0.0
 var _started := false
 var _pose_wait := 0.0
+var _pay_wait := 0.0
 var _told := []
 var _quiet := 0.0
 var _said := -10.0
@@ -376,6 +377,11 @@ func _fit_pallet(id: int, state: Array, first: bool) -> void:
 		pallet._refresh()
 	if pallet.fresh != state[1]:
 		pallet.fresh = state[1]
+	pallet.begun = state[3][0]
+	pallet.driven = Progress.CLEAN_WAY if state[3][1] else 0.0
+	pallet.jolted = state[3][2]
+	pallet.strain = state[3][3]
+	pallet.carrier = state[3][4]
 	if _is_there(pallet, where):
 		return
 	match where[0]:
@@ -470,6 +476,10 @@ func _run_clocks(delta: float) -> void:
 		if order.rush > 0.0:
 			order.rush = maxf(order.rush - delta, 0.01)
 	_game._rush_sign.show_order(_game.rush_order(), delta)
+	_pay_wait -= delta
+	if _pay_wait <= 0.0:
+		_pay_wait = 0.25
+		_game._time_own_work()
 
 
 func _fit_game(keys: Array) -> void:
@@ -477,6 +487,8 @@ func _fit_game(keys: Array) -> void:
 	for key: StringName in keys:
 		var now: Variant = numbers.get(key)
 		match key:
+			&"clock":
+				_game._clock = now
 			&"money":
 				_game.money = now
 			&"demand":

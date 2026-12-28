@@ -110,12 +110,13 @@ static func next_step(game: Game) -> Dictionary:
 	var in_hand := {}
 	for good in player.carried:
 		in_hand[good] = in_hand.get(good, 0) + 1
+	var coming := _mates_hands(player)
 	var fetch := &""
 	var missing := 0
 	var where: Pallet = null
 	var first := INF
 	for good: StringName in order.lines:
-		var open_amount: int = order.lines[good] - contents.get(good, 0) - in_hand.get(good, 0)
+		var open_amount: int = order.lines[good] - contents.get(good, 0) - in_hand.get(good, 0) - coming.get(good, 0)
 		if open_amount <= 0:
 			continue
 		var source := _on_way(player, game.sources_of(good))
@@ -127,7 +128,7 @@ static func next_step(game: Game) -> Dictionary:
 			first = way
 	# Liegt etwas Fehlendes näher am Boden, hebt man das auf, statt neues zu holen.
 	var lying := _nearest(player, player.get_tree().get_nodes_in_group("lying").filter(func(crate: Node3D) -> bool:
-			return order.lines.get(crate.good, 0) > contents.get(crate.good, 0) + in_hand.get(crate.good, 0)))
+			return order.lines.get(crate.good, 0) > contents.get(crate.good, 0) + in_hand.get(crate.good, 0) + coming.get(crate.good, 0)))
 	if lying and player.carried.size() < player.max_carried and (where == null or _far(player, lying) < _far(player, where)):
 		return _on_foot(_step("%s aufheben" % Goods.title(lying.good), lying.global_position, 0.6, lying.good), player)
 	# Hände voll oder nichts mehr zu holen: erst abstellen.
@@ -135,6 +136,9 @@ static func next_step(game: Game) -> Dictionary:
 		return _step(Words.of("Kisten auf den %s stellen") % Words.inside(carrier.title), pallet.global_position, 1.0, &"", &"abstellen")
 	if where:
 		return _on_foot(_step(Words.of("%d× %s holen") % [missing, Goods.title(fetch)], where.global_position, 1.0, fetch, &"", "%d×" % missing), player)
+	if fetch == &"":
+		# Was fehlt, bringt schon jemand anderes.
+		return {}
 	var high := game.sources_of(fetch)
 	if not high.is_empty():
 		return _step(Words.of("%s herunterholen (Gabelstapler)") % Goods.title(fetch), high[0].global_position, 1.0, fetch, &"stapler")
@@ -232,6 +236,16 @@ static func first_order(game: Game) -> Vector2:
 	for good: StringName in order.lines:
 		packed += mini(contents.get(good, 0), order.lines[good])
 	return Vector2(2, float(packed) / order.crates())
+
+
+## Was die Mitspieler gerade herantragen, damit nicht zwei dasselbe holen. Ware -> Anzahl.
+static func _mates_hands(player: Player) -> Dictionary:
+	var result := {}
+	for mate: Player in player.get_tree().get_nodes_in_group("player"):
+		if mate != player:
+			for good in mate.carried:
+				result[good] = result.get(good, 0) + 1
+	return result
 
 
 ## Das Fahrzeug mit der eigenen Palette: das, worauf man steht, sonst das nächste mit Last.

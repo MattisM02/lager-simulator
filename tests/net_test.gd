@@ -412,6 +412,31 @@ func test_net_a_vehicle_has_one_driver() -> void:
 	check(bob.truth[&"vehicles"][id][2] == -1 and bob.truth[&"people"][ada.number] == null, "Bob sieht Ada noch")
 
 
+## Trägt jemand schon das Letzte heran, schickt der Wegweiser niemanden mehr danach.
+func test_net_guide_counts_what_others_carry() -> void:
+	await _open()
+	_game.day.changed = true
+	_game.day._stamp()
+	var ada := await _join()
+	var good: StringName = _stocked().crates.back()
+	_game.orders.resize(1)
+	_game.orders[0].lines = {good: 4}
+	_game.orders[0].quirks.clear()
+	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0]
+	jack.global_position = Hall.EMPTY_STACK - Vector3(0, 0, jack.load_z)
+	_game.player.enter(jack)
+	jack.grab(Pallet.create())
+	await physics_frames(60)
+	_game.player.leave()
+	check(jack.load_pallet != null, "Keine Palette")
+	check(Guide.next_step(_game).get("note") == "4×", "Allein: %s" % [Guide.next_step(_game)])
+	var person: RemotePlayer = (_host.world as HostWorld).people[ada.number]
+	person.carried.assign([good, good, good])
+	check(Guide.next_step(_game).get("note") == "1×", "Zu zweit: %s" % [Guide.next_step(_game)])
+	person.carried.append(good)
+	check(Guide.next_step(_game).is_empty(), "Schickt trotzdem los: %s" % [Guide.next_step(_game)])
+
+
 func test_net_leaving_sets_everything_free() -> void:
 	await _open()
 	var ada := await _join()

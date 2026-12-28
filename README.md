@@ -152,6 +152,21 @@ Begriffe, damit alles gleich heißt:
 Arbeitstag: `scripts/day/` (`day.gd` Ablauf, `entrance.gd` Gebäude, `rooms.gd` Einrichtung, `swing_door.gd` Türen), Anzeige in `scripts/ui/day_view.gd`,
 Zeiten in `balance.gd` unter „Arbeitstag". Ganze Tage spielt `tools/play_day.gd`, Bilder der Räume macht `tools/day_pictures.gd`.
 
+## Zusammen spielen
+Zwei bis vier Leute in einem Lager, bisher im lokalen Netz. Vom Titelbild „Zusammen spielen“: hosten und den sechsstelligen Code weitersagen, oder beitreten und ihn eintippen. Plan und Stand: `entwuerfe/mehrspieler.md`.
+
+- Der Host führt die Welt, Gäste spiegeln sie und bitten um Handgriffe (`scripts/net/`). Alle Stellwerte stehen in `net_rules.gd`.
+- Zwei Spiele auf einem Rechner spielen zusammen einen Auftrag: `godot --headless --path . -s res://tools/play_together.gd -- paar <Ordner> verzug=80 verlust=5` (`kurz`: nur Tragen, Fahren, Absturz; `bild`: Fenster und Bilder)
+- Vermittlung fürs Internet, nur auf diesem Rechner: `godot --headless --path . -s res://tools/matchmaker.gd`. Im Spiel eingetragen ist keine.
+
+So bleibt ein neuer Teil im Mehrspieler führbar:
+1. Zustand gehört dem Host: Was Geld, Waren, Aufträge oder Zufall ändert, läuft nur, wenn `not NetSession.is_guest()`.
+2. Handgriffe der Spieler als eine Funktion mit klaren Werten (wer, was, wohin) bauen, nicht mitten in `_input`; so kann der Host sie für einen Gast ausführen.
+3. Nie „den“ Spieler annehmen: `get_nodes_in_group("player")` oder den Fahrer bzw. Träger übergeben. `game.player` ist nur, wer hier am Bildschirm sitzt.
+4. Dinge in der Halle in eine Gruppe (`pallets`, `lying`, `vehicles` …) und ihren Zustand in wenige einfache Werte (Zahl, Text, Vektor), nie in Objekte oder Lambdas.
+5. Aussehen, Ton und Kamera aus dem Zustand ableiten, damit sie bei jedem von selbst entstehen. Physik und Einsturz rechnet der Host, Gäste bekommen das Ergebnis.
+6. Noch nicht synchron? Am Anfang `if NetSession.refuses(): return`, das sagt es dem Gast. `get_tree().paused` nie selbst setzen.
+
 ## Gameplay einstellen
 Tempo, Preise, Löhne, Auftragsraten und Ausbauten stehen alle in `scripts/game/balance.gd`: Zahl ändern, Spiel neu starten.
 Reichweite, Zielkegel, Puffer und Lenkhilfe stehen in `scripts/player/assist.gd`.

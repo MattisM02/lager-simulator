@@ -63,5 +63,7 @@ const WRONG_CODES := 10
 # --- Andere Figuren ---
 
 const TAG_RANGE := 30.0
+## Näher als das verschwindet die Figur vor den Augen.
+const TOO_CLOSE := 0.7
 ## Helm und Weste je Platz, der Gastgeber zuerst.
 const COLORS: Array[Color] = [Color(1.0, 0.7, 0.1), Color(0.15, 0.5, 1.0), Color(0.95, 0.25, 0.2), Color(0.3, 0.85, 0.4)]

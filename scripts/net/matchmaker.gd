@@ -10,7 +10,7 @@ extends RefCounted
 ## Keine Antwort ist nennenswert länger als die Frage, so taugt die Vermittlung nicht zum Verstärken von Angriffen.
 
 enum { HOST, ASK, KNOCK, CODE, AT, NOBODY, OLD }
-const MAGIC := "PNPV"
+const MAGIC := &"PNPV"
 
 var port := 0
 var _udp := PacketPeerUDP.new()

@@ -245,7 +245,7 @@ func _vehicles() -> Dictionary:
 	return result
 
 
-## [Kisten als Ware, Anzahl, …; frisch; wo: [0, Lage, unterwegs?], [1, Lagerplatz, Fach] oder [2, Fahrzeug, wievielte]]
+## [Kisten als Ware, Anzahl, …; frisch; wo; Fahrt] mit wo: [0, Lage, unterwegs?], [1, Lagerplatz, Fach] oder [2, Fahrzeug, wievielte]]
 func _pallets() -> Dictionary:
 	var result := {}
 	var on_forks := {}
@@ -266,7 +266,9 @@ func _pallets() -> Dictionary:
 			if before and before[2][0] == 0 and (before[2][1] as Transform3D).origin.distance_to(at.origin) < STILL:
 				at = before[2][1]
 			where = [0, at, pallet.collision_layer == 0]
-		result[id] = [_in_runs(pallet.crates), pallet.fresh, where]
+		# Woran der Lohn hängt, grob gerundet: Sonst ginge jede Palette unterwegs zehnmal je Sekunde hinaus.
+		result[id] = [_in_runs(pallet.crates), pallet.fresh, where,
+				[pallet.begun, pallet.rides_clean(), pallet.jolted, snappedf(pallet.strain, 0.1), pallet.carrier]]
 	return result
 
 
@@ -302,6 +304,8 @@ func _person(title: String, who: Player) -> Array:
 ## Zahlen und Listen aus dem Spiel. Was nur mitläuft (Uhren, Fristen), geht seltener hinaus.
 func _numbers() -> Dictionary:
 	var result := {
+		# Rückt in Zehnerschritten vor und stimmt darum genau im Augenblick des Wechsels.
+		&"clock": floorf(_game._clock / 10.0) * 10.0,
 		&"money": _game.money, &"demand": _game.demand, &"tour": _game.tour, &"south": _game.hall.south,
 		&"phase": [_game.day.phase, _game.day.number], &"rain": _game.weather._raining,
 		&"orders": _game.orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(),

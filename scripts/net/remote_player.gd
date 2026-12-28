@@ -98,6 +98,8 @@ func enter(target: Vehicle) -> void:
 	velocity = Vector3.ZERO
 	_shape.set_deferred("disabled", true)
 	var at := vehicle.global_position
+	# Der Schritt auf den Sitz ist kein Weg, der gegen das Tempo zählt.
+	claimed = Vector3(at.x, 0, at.z)
 	_seat.jump(PackedFloat32Array([at.x, at.z, vehicle.global_rotation.y, 0.0, 0.0, vehicle.fork_height, 0.0, 0.0]))
 
 
@@ -147,6 +149,9 @@ func _set_vehicle(target: Vehicle, state: PackedFloat32Array) -> void:
 func _physics_process(delta: float) -> void:
 	_time += delta
 	_far_shadow.update()
+	# Mitspieler stoßen sich nicht, sonst versperrten sie einander die Gänge. Dafür blickt man nie in einen Kopf hinein.
+	var eye := get_viewport().get_camera_3d()
+	_avatar.visible = eye == null or Vector2(eye.global_position.x - global_position.x, eye.global_position.z - global_position.z).length() > NetRules.TOO_CLOSE
 	if vehicle:
 		global_transform = vehicle.body.global_transform * Transform3D(Basis.IDENTITY, vehicle.seat)
 		_avatar.rotation = Vector3.ZERO

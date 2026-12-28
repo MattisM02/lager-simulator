@@ -3,7 +3,7 @@ extends Finder
 ## Suche im lokalen Netz: Der Gast ruft den Code in die Runde, nur der passende Gastgeber antwortet.
 ## Frage: MAGIC, Protokoll (u16), Code. Antwort: MAGIC, 1, Protokoll (u16), freie Plätze (u8), Anschluss (u16), Code.
 
-const MAGIC := "PNP?"
+const MAGIC := &"PNP?"
 
 var _udp := PacketPeerUDP.new()
 var _code := ""

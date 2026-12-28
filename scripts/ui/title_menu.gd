@@ -79,6 +79,7 @@ func _init(game: Game, begun: bool) -> void:
 	_together = TogetherMenu.new(game)
 	add_child(_together)
 	_together.entered.connect(entered.emit)
+	_together.visibility_changed.connect(func() -> void: _pages[0].visible = _page == 0 and not _together.is_open)
 	_choose(0)
 	if NetSession.notice:
 		_together.open(NetSession.notice)

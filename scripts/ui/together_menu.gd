@@ -121,6 +121,9 @@ func _button(parent: Control, on: Page, text: String, action: Callable, strong :
 	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	button.add_theme_font_size_override("font_size", Ui.TITLE)
 	Ui.dress(button, strong)
+	if not strong:
+		for color in Ui.FONT_COLORS:
+			button.add_theme_color_override(color, Ui.TEXT)
 	button.pressed.connect(action)
 	parent.add_child(button)
 	var at := _buttons[on].size()
@@ -264,7 +267,8 @@ func _put(digit: String) -> void:
 func _spin(way: int) -> void:
 	if _is_busy():
 		return
-	_put(str(posmod((int(_code[_cell]) if _cell < _code.length() else (0 if way > 0 else 1) - way) + way, 10)))
+	var old := int(_code[_cell]) if _cell < _code.length() else 9 if way > 0 else 0
+	_put(str(posmod(old + way, 10)))
 	_pick_cell(_cell)
 
 
@@ -287,9 +291,11 @@ func _join() -> void:
 		_status.text = "Der Code hat sechs Ziffern"
 		return
 	_status.text = "Suche …"
+	_status.add_theme_color_override("font_color", Ui.MUTED)
 	var session := NetSession.join(get_tree(), _code, _my_name())
 	session.failed.connect(func(text: String) -> void:
 		_status.text = text
+		_status.add_theme_color_override("font_color", Ui.BAD)
 		_pick_cell(_cell))
 	session.changed.connect(func() -> void:
 		if session.stage == NetSession.Stage.LOAD:

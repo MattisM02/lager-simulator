@@ -10,6 +10,8 @@ const HOME := "mehrspieler_probe"
 var _net_folder := ""
 var _role := ""
 var _short := false
+## Höchster Lohn, der für den Auftrag angezeigt wurde.
+var _pay := 0
 var _pictures := false
 var _problems: PackedStringArray = []
 
@@ -80,6 +82,17 @@ func _start_both(args: PackedStringArray) -> void:
 		print(FileAccess.get_file_as_string(_net_folder.path_join(role + ".log")))
 	print("PAAR %s" % ("schlecht" if bad else "gut"))
 	quit(1 if bad else 0)
+
+
+## Zu viel gepackt nimmt man auch wieder herunter; das kommt allein nie vor.
+func _means(step: Dictionary) -> bool:
+	if not step.get("wrong", false) or step.sign == &"abstellen":
+		return super(step)
+	var shines := "zurücknehmen" in _hud._prompt_text.text
+	if shines:
+		# Beim Umhersehen leuchtet das nur kurz: gleich zugreifen, nicht erst im nächsten Takt.
+		_frame -= _frame % 20
+	return shines
 
 
 func _expect(fine: bool, text: String) -> void:
@@ -153,11 +166,13 @@ func _play_host() -> void:
 	while Time.get_ticks_msec() - began < 360000 and _game.progress.stat(&"shipped") < 1:
 		_frame += 1
 		_play()
+		if _game.orders:
+			_pay = maxi(_pay, _game.reward_for(_game.orders[0], true))
 		await _note()
 		walked += guest.global_position.distance_to(last)
 		last = guest.global_position
-		if _frame % 600 == 0:
-			await _snap("%02d" % (_frame / 600))
+		if _frame % 240 == 0:
+			await _snap("%02d" % (_frame / 240))
 		await physics_frame
 	_release()
 	_expect(_game.progress.stat(&"shipped") == 1, "Auftrag zusammen verladen nach %d s, Konto %d" % [(Time.get_ticks_msec() - began) / 1000, _game.money])
@@ -168,7 +183,7 @@ func _play_host() -> void:
 	await create_timer(2.0).timeout
 	print("STAND %s" % _state())
 	var out := FileAccess.open(_net_folder.path_join("stand.txt"), FileAccess.WRITE)
-	out.store_string(_state())
+	out.store_string("%s|%d" % [_state(), _pay])
 	out.close()
 	await create_timer(3.0).timeout
 	session.leave()
@@ -195,10 +210,12 @@ func _play_guest() -> void:
 	while Time.get_ticks_msec() - began < 370000 and is_instance_valid(session) and is_instance_valid(_game) and _game.progress.stat(&"shipped") < 1:
 		_frame += 1
 		_play()
+		if _game.orders:
+			_pay = maxi(_pay, _game.reward_for(_game.orders[0], true))
 		await _note()
 		most = maxi(most, _player.carried.size())
-		if _frame % 600 == 0:
-			await _snap("%02d" % (_frame / 600))
+		if _frame % 240 == 0:
+			await _snap("%02d" % (_frame / 240))
 		await physics_frame
 	_release()
 	if not is_instance_valid(_game):
@@ -210,7 +227,9 @@ func _play_guest() -> void:
 	await _wait_for(func() -> bool: return FileAccess.file_exists(file))
 	await create_timer(0.3).timeout
 	print("STAND %s" % _state())
-	_expect(FileAccess.get_file_as_string(file) == _state(), "Beide Welten sind gleich")
+	var told := FileAccess.get_file_as_string(file).split("|")
+	_expect(told[0] == _state(), "Beide Welten sind gleich")
+	_expect(absi(int(told[1]) - _pay) <= 5, "Gleicher Lohn angezeigt: %s und %d" % [told[1], _pay])
 	_expect(await _wait_for(func() -> bool: return NetSession.current == null, 15), "Ende der Runde bemerkt")
 	_expect(NetSession.notice == NetSession.REASONS[&"ende"], "Meldung: %s" % NetSession.notice)
 	_expect(not FileAccess.file_exists(Game.SAVE_PATH), "Kein Spielstand beim Gast")
