@@ -8,6 +8,7 @@ signal leveled(level: int)
 signal goal_reached(goal: Dictionary)
 signal milestone_reached(id: StringName, tier: int)
 signal good_leveled(good: StringName, level: int)
+signal practice_leveled(title: String, level: int)
 
 ## Ein Ausbau kostet base * growth^Stufe und wird ab der Lagerstufe `level` angeboten.
 ## Mit `after` erst, wenn jener andere gekauft ist; er übernimmt dann dessen Platz im Laden.
@@ -43,6 +44,9 @@ const CLEAN_FACTOR := 1.2
 ## Warenkunde: ab so vielen verkauften Kisten steigt eine Sorte auf. Jede Stufe hebt ihren Preis.
 const GOOD_STEPS: Array[int] = [20, 60, 140, 300, 600, 1200, 2400, 4800, 9600]
 const GOOD_BONUS := 0.1
+## Fahrpraxis: Meter mit Palette auf der Gabel, je Fahrzeug gezählt.
+const PRACTICE_STEPS: Array[int] = [60, 160, 360, 750, 1500, 3000, 6000, 12000, 24000]
+const PRACTICE_BONUS := 0.05
 ## So viel vom üblichen Lohn hängt an den Kisten, der Rest ist die Grundgebühr.
 const CRATE_SHARE := 0.45
 ## Der Weg zählt wie so viele Kisten, damit kleine und große Aufträge vergleichbar sind.
@@ -117,6 +121,7 @@ const MILESTONES := {
 	&"bought": {"name": "Ausbauten gekauft", "first": 5},
 }
 const TIER_BONUS := 0.02
+const LEVEL_BONUS := 0.05
 ## Was ab so vielen Sternen bei jedem Umzug mitkommt. So beginnt jeder Standort ein Stück weiter vorn.
 const LUGGAGE: Array[Dictionary] = [
 	{"stars": 1, "id": &"personal", "count": 1, "name": "ein Kommissionierer"},
@@ -148,6 +153,8 @@ var site_earned := 0
 var skill: Array[int] = []
 ## Verkaufte Kisten je Sorte.
 var sold := {}
+## Meter mit Palette je Fahrzeug, nach dessen Titel.
+var practice := {}
 ## Bestes eigenes Tempo in Sekunden je Kiste, 0 = noch keine Zeit gemessen. Gilt bis zum Umzug.
 var pace := 0.0
 var streak := 0
@@ -238,7 +245,16 @@ func effect(id: StringName, at: int) -> String:
 
 ## Verdienst gegenüber dem Grundpreis eines Auftrags, ohne Serie.
 func income_factor() -> float:
-	return _contracts(count(&"vertraege")) * (1.0 + 0.05 * (level - 1)) * (1.0 + STAR_BONUS * stars) * (1.0 + milestone_bonus()) * (1.0 + RackRows.BONUS * rows)
+	var total := 1.0
+	for part: float in income_parts().values():
+		total *= part
+	return total
+
+
+## Die einzelnen Boni, die auf jeden Auftrag wirken.
+func income_parts() -> Dictionary:
+	return {&"level": 1.0 + LEVEL_BONUS * (level - 1), &"deals": _contracts(count(&"vertraege")), &"tiers": 1.0 + milestone_bonus(),
+			&"rows": 1.0 + RackRows.BONUS * rows, &"stars": 1.0 + STAR_BONUS * stars}
 
 
 func streak_factor() -> float:
@@ -431,6 +447,32 @@ func good_part(good: StringName) -> float:
 	return float(sold.get(good, 0) - from) / (GOOD_STEPS[at] - from)
 
 
+func practice_level(title: String) -> int:
+	return 1 + PRACTICE_STEPS.filter(func(step: int) -> bool: return practice.get(title, 0.0) >= step).size()
+
+
+## Womit deine Übung den Lohn für Paletten malnimmt, die du mit diesem Fahrzeug bewegst.
+func practice_factor(title: String) -> float:
+	return 1.0 + PRACTICE_BONUS * (practice_level(title) - 1)
+
+
+## Weg zur nächsten Stufe, 0 bis 1.
+func practice_part(title: String) -> float:
+	var at := practice_level(title) - 1
+	if at >= PRACTICE_STEPS.size():
+		return 1.0
+	var from := PRACTICE_STEPS[at - 1] if at else 0
+	return (practice.get(title, 0.0) - from) / (PRACTICE_STEPS[at] - from)
+
+
+func drive(title: String, meters: float) -> void:
+	var before := practice_level(title)
+	practice[title] = practice.get(title, 0.0) + meters
+	if practice_level(title) > before:
+		practice_leveled.emit(title, practice_level(title))
+		changed.emit()
+
+
 func sell(good: StringName, crates: int) -> void:
 	var before := good_level(good)
 	sold[good] = sold.get(good, 0) + crates
@@ -538,7 +580,7 @@ func move() -> void:
 	owned.clear()
 	for item in luggage(stars):
 		owned[item.id] = item.count
-	# Wer mit umzieht, vergisst nichts. Auch die Warenkunde bleibt.
+	# Wer mit umzieht, vergisst nichts. Auch Warenkunde und Fahrpraxis bleiben.
 	skill.resize(mini(skill.size(), count(&"personal")))
 	streak = 0
 	fresh = 0
@@ -715,7 +757,7 @@ func _is_tier_due(id: StringName) -> bool:
 
 func to_save() -> Dictionary:
 	return {"level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
-		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "skill": skill.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "learned": learned.duplicate()}
+		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "skill": skill.duplicate(), "practice": practice.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "learned": learned.duplicate()}
 
 
 func from_save(data: Dictionary) -> void:
@@ -733,6 +775,7 @@ func from_save(data: Dictionary) -> void:
 	pace = data.get("pace", 0.0)
 	skill.assign(data.get("skill", []))
 	sold = data.get("sold", {}).duplicate()
+	practice = data.get("practice", {}).duplicate()
 	site_earned = data.get("site_earned", 0)
 	owned.clear()
 	for id: StringName in data.get("owned", {}):

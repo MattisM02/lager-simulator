@@ -227,6 +227,8 @@ var begun := -1.0
 ## So viele Meter fuhr sie auf einer Gabel, und ob dabei etwas im Weg war.
 var driven := 0.0
 var jolted := false
+## Titel des Fahrzeugs, das sie zuletzt bewegt hat, dessen Fahrpraxis zählt beim Lohn.
+var carrier := ""
 
 
 func rides_clean() -> bool:

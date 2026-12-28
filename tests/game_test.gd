@@ -1122,6 +1122,18 @@ func test_hall_roof_shows_its_name() -> void:
 		check(absf(at.z - Hall.ROOF_NAME_Z) > 3.5, "Solarmodul auf dem Namen bei %s" % at)
 
 
+func test_hall_rack_plates_stay_below_the_pallets() -> void:
+	await _start()
+	var rack: Rack = _racks()[0]
+	check(Rack.PLATE_Y + 0.11 < Rack.LEVELS[1], "Das Nummernschild steht hinter den Paletten")
+	var plates := rack.get_children().filter(func(node: Node) -> bool: return node is Label3D and node.text.begins_with("09-"))
+	check(plates.size() == 2, "Schilder: %d" % plates.size())
+	for plate: Label3D in plates:
+		plate.text = "09-888"
+		# Zwischen dem gelben Streifen und dem Strichcode ist ein halber Meter frei.
+		check(plate.get_aabb().size.x < 0.5, "Nummer ist %.2f m breit" % plate.get_aabb().size.x)
+
+
 func test_hall_floor_is_coated_where_goods_stand() -> void:
 	await _start()
 	var look := Hall._floor_look
@@ -5293,6 +5305,54 @@ func test_plan_hall_asks_before_building() -> void:
 	check(_game.money == 9000 - Game.EXTENSION_PRICE, "Zweiter Druck baut nicht: %d €" % _game.money)
 
 
+func test_delivery_driving_practice_pays_more() -> void:
+	await _start()
+	var progress := _game.progress
+	var jack := _vehicle("BT")
+	_player.enter(jack)
+	await _frames(3)
+	var seen := []
+	progress.practice_leveled.connect(func(title: String, level: int) -> void: seen.append([title, level]))
+	# Leer gefahren zählt nicht.
+	jack.speed = 2.0
+	_game._ride(jack, 50.0)
+	check(progress.practice.is_empty(), "Leerfahrt zählt: %s" % progress.practice)
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 2}
+	var pallet := Pallet.create(&"aepfel", 2)
+	_game.add_child(pallet)
+	pallet.global_transform = Transform3D(Basis.IDENTITY, jack.load_point())
+	jack.grab(pallet)
+	jack.speed = 2.0
+	_game._ride(jack, 29.0)
+	_game._time(order, pallet)
+	check(seen.is_empty() and order.practice == 1.0, "Nach 58 m schon Stufe 2")
+	var before := _game.reward_for(order, true)
+	var alone := _game.reward_for(order)
+	var storing := _game.storing_pay(100.0)
+	_game._ride(jack, 1.5)
+	_game._time(order, pallet)
+	check(seen == [["BT", 2]], "Aufstieg: %s" % [seen])
+	check(absi(_game.reward_for(order, true) - roundi(before * 1.05)) <= 1, "Lohn: %d nach %d" % [_game.reward_for(order, true), before])
+	check(_game.reward_for(order) == alone, "Das Personal bekommt deine Fahrpraxis bezahlt")
+	check(absi(_game.storing_pay(100.0) - roundi(storing * 1.05)) <= 1, "Einlagern: %d nach %d" % [_game.storing_pay(100.0), storing])
+	check(_game.receipt_steps(order, 1).has("Fahrpraxis  +5 %"), "Abrechnung: %s" % [_game.receipt_steps(order, 1)])
+	check(Pallet.bonus == "+" + Ui.euro(_game.storing_pay()), "Schild an der Palette zeigt %s" % Pallet.bonus)
+	# Jedes Fahrzeug für sich, und zu Fuß zählt sie nicht.
+	check(progress.practice_level("Gabelstapler") == 1, "Stapler steigt mit auf")
+	jack.speed = 0.0
+	_player.leave()
+	await _frames(3)
+	check(_player.vehicle == null and Pallet.bonus == "+" + Ui.euro(_game.storing_pay()), "Schild nach dem Absteigen: %s" % Pallet.bonus)
+	progress.practice["BT"] = 99999.0
+	check(progress.practice_level("BT") == 10 and progress.practice_part("BT") == 1.0, "Höchste Stufe")
+	var copy := Progress.new()
+	copy.from_save(progress.to_save())
+	check(copy.practice == progress.practice, "Fahrpraxis nicht gespeichert")
+	progress.move()
+	check(progress.practice_level("BT") == 10, "Beim Umzug vergessen")
+
+
 func test_delivery_sold_goods_level_up() -> void:
 	await _start()
 	var progress := _game.progress
@@ -5573,6 +5633,33 @@ func test_hud_shop_shows_milestones_in_place() -> void:
 	_tap(KEY_E)
 	await _frames(4)
 	check(_game.money == money, "E kauft auf der Seite der Meilensteine")
+	# Dritte Seite: die Boni, mit den längsten Zahlen.
+	var progress := _game.progress
+	progress.level = 60
+	progress.stars = 240
+	progress.rows = 24
+	progress.owned[&"vertraege"] = 29
+	progress.sold[&"nektarinen"] = 9000
+	progress.practice["Gabelstapler"] = 23000.0
+	progress.streak = 30
+	_tap(KEY_R)
+	await _frames(20)
+	var bonuses := hud._shop._bonuses
+	check(bonuses.visible and not hud._shop._milestones.visible, "R öffnet die Boni nicht")
+	check(hud._shop._window.get_global_rect().is_equal_approx(window), "Fenster springt bei den Boni: %s statt %s" % [hud._shop._window.get_global_rect(), window])
+	check(hud._shop._tabs.map(func(tab: Button) -> Rect2: return tab.get_global_rect()) == tabs, "Reiter wandern bei den Boni")
+	_check_fits(bonuses)
+	# Mit so hohen Zahlen steigen in jedem Bild Meilensteine auf.
+	bonuses.refresh(progress)
+	var product := 1.0
+	for part: float in progress.income_parts().values():
+		product *= part
+	check(is_equal_approx(product, progress.income_factor()) and bonuses._total.text == BonusPage.times(product), "Summe: %s" % bonuses._total.text)
+	check("Gabelstapler Stufe 9" in bonuses._lines[&"practice"].how.text, "Fahrpraxis: %s" % bonuses._lines[&"practice"].how.text)
+	var owned := progress.owned.duplicate()
+	_tap(KEY_E)
+	await _frames(4)
+	check(progress.owned == owned, "E kauft auf der Seite der Boni")
 	_tap(KEY_R)
 	await _frames(4)
 	check(not hud._shop._milestones.visible and hud._shop._groups.visible, "R führt nicht zurück")
