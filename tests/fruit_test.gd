@@ -213,6 +213,29 @@ func test_floor_rows_are_built_and_saved() -> void:
 	check(again.slots[1] != null and (again.slots[1] as Pallet).crates.size() == 2, "Palette steht nicht mehr auf ihrem Platz")
 
 
+func test_order_card_fits_two_digit_amounts() -> void:
+	await _start()
+	var order := _game.orders[0]
+	order.lines = {&"nektarinen": 12, &"zitronen": 16}
+	order.helper = -1
+	_game.orders.assign([order])
+	var jack: PalletJack = _group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0]
+	jack.grab(Pallet.create())
+	jack.load_pallet.add_crates(&"nektarinen", 12)
+	jack.load_pallet.add_crates(&"zitronen", 16)
+	_game.player.enter(jack)
+	_game.player.leave()
+	await physics_frames(40)
+	var cards: OrderCards = _game.find_children("*", "OrderCards", true, false)[0]
+	var seen := 0
+	for label: Label in cards.find_children("*", "Label", true, false):
+		if label.is_visible_in_tree() and "/" in label.text:
+			seen += 1
+			var wide := label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+			check(wide <= label.size.x, "„%s“ ist %.0f breit, Platz ist %.0f" % [label.text, wide, label.size.x])
+	check(seen == 2, "%d Zeilen auf der Karte" % seen)
+
+
 ## Ein echter Spielstand der Fassung davor: fünf Regale bis unter die Decke, 20 Kisten je Palette.
 func test_old_save_keeps_goods_money_and_racks() -> void:
 	var file := FileAccess.open("res://tests/old_save.bin", FileAccess.READ)

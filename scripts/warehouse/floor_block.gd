@@ -47,15 +47,18 @@ static func model() -> ArrayMesh:
 	return _mesh
 
 
-## Ein Schild an zwei Drähten, quer zur Reihe, damit man die Nummern beim Durchfahren liest.
+## Je Platz ein Schild an zwei Drähten, quer zur Reihe, damit man die Nummern beim Durchfahren liest.
 static func _sign_mesh() -> ArrayMesh:
 	if _sign_site != Site.current:
 		_sign_site = Site.current
 		var geo := Geo.new()
 		var wire := Geo.material(Color(0.25, 0.26, 0.28), 0.5)
-		geo.box(Geo.paint(Site.color("sign")), Vector3(0.014, SIGN_SIZE.y, SIGN_SIZE.x), Vector3(0, SIGN_Y, 0), Vector3.ZERO, 0.004)
-		for side: float in [-1.0, 1.0]:
-			geo.rod(wire, 0.004, Vector3(0, SIGN_Y + SIGN_SIZE.y / 2, side * 0.25), Vector3(0, Hall.HEIGHT - 0.1, side * 0.25), 4)
+		var blue := Geo.paint(Site.color("sign"))
+		for place in PER_LEVEL:
+			var x := (place - 1) * PLACE_STEP
+			geo.box(blue, Vector3(0.014, SIGN_SIZE.y, SIGN_SIZE.x), Vector3(x, SIGN_Y, 0), Vector3.ZERO, 0.004)
+			for side: float in [-1.0, 1.0]:
+				geo.rod(wire, 0.004, Vector3(x, SIGN_Y + SIGN_SIZE.y / 2, side * 0.25), Vector3(x, Hall.HEIGHT - 0.1, side * 0.25), 4)
 		_sign = geo.mesh()
 	return _sign
 
@@ -84,15 +87,14 @@ func _ready() -> void:
 	add_child(lines)
 	_signs.name = "Signs"
 	add_child(_signs)
+	var plates := MeshInstance3D.new()
+	plates.mesh = _sign_mesh()
+	plates.layers = Layers.INDOOR
+	plates.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	plates.visibility_range_end = SIGN_RANGE
+	_signs.add_child(plates)
 	for place in PER_LEVEL:
 		var at := Vector3((place - 1) * PLACE_STEP, 0, 0)
-		var plate := MeshInstance3D.new()
-		plate.mesh = _sign_mesh()
-		plate.position = at
-		plate.layers = Layers.INDOOR
-		plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		plate.visibility_range_end = SIGN_RANGE
-		_signs.add_child(plate)
 		for side: float in [-1.0, 1.0]:
 			var label := Geo.sign_text(_signs, place_name(place), at + Vector3(side * 0.0085, SIGN_Y, 0), 0.19, Color.WHITE, side * 90.0)
 			label.visibility_range_end = SIGN_RANGE
