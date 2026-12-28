@@ -1131,6 +1131,105 @@ func test_hall_office_fits_beside_the_gates() -> void:
 		check(label.get_aabb().size.x < room, "'%s' ist %.2f m breit" % [label.text, label.get_aabb().size.x])
 
 
+func test_hall_desk_screens_show_the_real_figures() -> void:
+	await _start()
+	var screens := _game.find_child("DeskScreens", true, false) as DeskScreens
+	while _game.orders.size() < 3:
+		_game._new_order()
+	_game.report.note(1234)
+	_game.orders[0].helper = 0
+	_game.orders[0].work = 0.5
+	_game.orders[2].rush = 30.0
+	screens.refresh()
+	var texts: Array = screens.find_children("*", "Label3D", true, false).map(func(label: Label3D) -> String: return label.text)
+	check(Ui.euro(_game.report.per_minute()) in texts, "Verdienst fehlt: %s" % [texts])
+	check(str(_game.orders.size()) in texts, "Zahl der Aufträge fehlt: %s" % [texts])
+	var listed := DeskScreens.listed(_game.orders, _game.orders[1])
+	check(listed.size() == _game.orders.size() and listed[0] == _game.orders[2] and listed[1] == _game.orders[1],
+			"Reihenfolge: %s" % [listed.map(func(order: Order) -> int: return order.number)])
+	check(listed[-1] == _game.orders[0], "Auftrag des Personals steht nicht hinten")
+	check(is_equal_approx(DeskScreens.done_part(_game.orders[0], {}), 0.5), "Personal: %.2f" % DeskScreens.done_part(_game.orders[0], {}))
+	check(is_equal_approx(DeskScreens.done_part(_game.orders[1], _game.orders[1].lines), 1.0), "gepackter Auftrag ist nicht voll")
+	check(DeskScreens.done_part(_game.orders[1], {}) == 0.0, "leerer Auftrag ist nicht leer")
+	# Auch große Beträge bleiben auf dem Bildschirm und neben dem Balken.
+	for order in _game.orders:
+		order.number = 9999
+		order.reward = 987654321
+	_game.report.note(2000000000)
+	screens.refresh()
+	for label: Label3D in screens.find_children("*", "Label3D", true, false):
+		if not label.is_visible_in_tree() or label.text.is_empty():
+			continue
+		var box := label.get_aabb()
+		var from := label.position.x + box.position.x
+		check(from > -0.38 and from + box.size.x < 0.38, "'%s' ragt über den Bildschirm: %.2f bis %.2f" % [label.text, from, from + box.size.x])
+	for row in screens._rows:
+		var pay: Label3D = row.pay
+		if (row.node as Node3D).visible:
+			check(pay.position.x + pay.get_aabb().position.x > -0.09 + DeskScreens.TRACK, "Betrag '%s' liegt auf dem Balken" % pay.text)
+			var number: Label3D = row.number
+			check(number.position.x + number.get_aabb().end.x < (row.lane as Label3D).position.x, "Nummer stößt an das Tor")
+
+
+func test_hall_desk_call_brings_a_better_order() -> void:
+	await _start()
+	var before := _game.orders.size()
+	_player.global_position = Vector3(Hall.OFFICE_X - 0.7, 0.05, Hall.NORTH + 1.6)
+	_player.rig.yaw = 0.0
+	_player.rig.pitch = -0.2
+	await physics_frames(3)
+	check(_player.at_desk(), "Am Tisch wird der Leitstand nicht erkannt")
+	_game.progress.stats[&"shipped"] = 0
+	await _tap(KEY_E)
+	check(_game.orders.size() == before, "Anruf geht schon vor dem ersten Verladen")
+	check(not _player.prompt().begins_with("E "), "Hinweis verspricht einen Anruf: %s" % _player.prompt())
+	_game.progress.stats[&"shipped"] = 5
+	check(_player.prompt().begins_with("E  Kunden anrufen"), "Hinweis: %s" % _player.prompt())
+	await _tap(KEY_E)
+	check(_game.orders.size() == before + 1, "Kein neuer Auftrag: %d" % _game.orders.size())
+	var order: Order = _game.orders[-1]
+	var plain := 60 + 25 * order.lines.size()
+	for good: StringName in order.lines:
+		plain += order.lines[good] * int(Goods.CATALOG[good].sell)
+	if order.is_express():
+		plain = roundi(plain * Order.EXPRESS)
+	check(order.reward == roundi(plain * Game.CALL_FACTOR), "Lohn %d statt %d" % [order.reward, roundi(plain * Game.CALL_FACTOR)])
+	# Danach ist die Leitung besetzt, auch nach dem Laden.
+	check(_player.prompt().begins_with("Leitung besetzt"), "Hinweis: %s" % _player.prompt())
+	await _tap(KEY_E)
+	check(_game.orders.size() == before + 1, "Zweiter Anruf trotz besetzter Leitung")
+	check(_game.to_save().call_left > Game.CALL_PAUSE - 5.0, "Pause fehlt im Spielstand")
+	# Die Liste lässt sich nur um einen Platz überziehen.
+	_game.call_left = 0.0
+	while _game.orders.size() < _game.progress.max_orders():
+		_game._new_order()
+	check(_game.call_customer(), "Bei voller Liste geht kein Anruf")
+	_game.call_left = 0.0
+	check(not _game.call_customer() and _game.orders.size() == _game.progress.max_orders() + 1, "Liste läuft über: %d" % _game.orders.size())
+	# Vom Tisch abgewandt oder weiter weg gilt die Taste wieder anderem.
+	_player.rig.yaw = PI
+	check(not _player.at_desk(), "Leitstand reagiert im Rücken")
+	_player.rig.yaw = 0.0
+	_player.global_position.z = Hall.NORTH + 4.0
+	check(not _player.at_desk(), "Leitstand reagiert aus der Ferne")
+
+
+func test_hall_desk_call_asks_for_goods_in_stock() -> void:
+	await _start()
+	_game.progress.stats[&"shipped"] = 5
+	var fits := 0
+	for i in 12:
+		_game.orders.clear()
+		_game.call_left = 0.0
+		_game._order_count = 40
+		check(_game.call_customer(), "Anruf %d geht nicht" % i)
+		var there := _game.stock()
+		var order: Order = _game.orders[-1]
+		if order.lines.keys().all(func(good: StringName) -> bool: return there.get(good, 0) >= order.lines[good]):
+			fits += 1
+	check(fits >= 10, "Nur %d von 12 Aufträgen sind auf Lager: %s" % [fits, _game.stock()])
+
+
 func test_hall_ram_guard_leaves_the_doors_free() -> void:
 	await _start()
 	var fittings: MeshInstance3D = _game.hall.find_child("FittingsLow", true, false)
@@ -3265,12 +3364,28 @@ func test_whole_pictures_are_not_smoothed() -> void:
 			check(not camera.is_physics_interpolated(), "Bildkamera wird geglättet: %s" % camera.get_path())
 
 
+func test_building_second_hall_is_lit_at_night() -> void:
+	for site: int in [0, 3]:
+		var game: Game = load("res://scenes/main.tscn").instantiate()
+		game._saved = {"progress": {"site": site, "level": 16, "owned": {&"fluegel": 2}}}
+		add_child(game)
+		await physics_frames(3)
+		check(game._wing.built == 2, "Abschnitte: %d" % game._wing.built)
+		# Je Abschnitt zwei Wandleuchten zum Hof und ein Strahler über den Rampen
+		var lights := game._wing.find_children("*", "SpotLight3D", true, false)
+		check(lights.size() == (6 if site == 3 else 0), "Lichter an Halle 2 am Standort %d: %d" % [site, lights.size()])
+		check(Site.lit_pane(8.0) is ShaderMaterial == (site == 3), "Fenster am Standort %d falsch" % site)
+		game.free()
+		await _frames(2)
+	Site.current = 0
+
+
 func test_whole_grass_grows_only_on_the_lawn() -> void:
 	await _start()
 	var bare := Tufts.bare_ground()
 	check(bare.size() <= 32, "Der Shader kennt nur 32 Flächen, es sind %d" % bare.size())
 	var covered := func(at: Vector2) -> bool: return bare.any(func(area: Rect2) -> bool: return area.has_point(at))
-	for at: Vector2 in [Vector2(0, 0), Vector2(20, 50), Vector2(0, -30), Vector2(33, 10), Vector2(-33, 60), Vector2(0, 63), Vector2(0, 80), Vector2(-50, 10), Vector2(50, 20), Vector2(100, 92)]:
+	for at: Vector2 in [Vector2(0, 0), Vector2(20, 50), Vector2(0, -30), Vector2(33, 10), Wing.APPROACH.get_center(), Vector2(-33, 60), Vector2(0, 63), Vector2(0, 80), Vector2(-50, 10), Vector2(50, 20), Vector2(100, 92)]:
 		check(covered.call(at), "Gras wächst auf %s" % at)
 	for at: Vector2 in [Vector2(-27, 20), Vector2(-45, 45), Vector2(42, -25)]:
 		check(not covered.call(at), "Kein Gras auf %s" % at)

@@ -65,6 +65,19 @@ static func pane() -> StandardMaterial3D:
 	return Geo.material(Color(0.09, 0.13, 0.17), 0.08, 0.55)
 
 
+## Scheiben von außen mit Blick in den Raum, wenn drinnen Licht brennt. Am Tag wie pane().
+static func lit_pane(ceiling: float, ground := 0.0, depth := 12.0, stock := true) -> Material:
+	if not value("night"):
+		return pane()
+	var look := ShaderMaterial.new()
+	look.shader = load("res://assets/shaders/lit_window.gdshader")
+	look.set_shader_parameter("ceiling", ceiling)
+	look.set_shader_parameter("ground", ground)
+	look.set_shader_parameter("depth", depth)
+	look.set_shader_parameter("stock", 1.0 if stock else 0.0)
+	return look
+
+
 ## Scheiben von drinnen: 1 = klar mit Blick auf den Himmel, 0 = milchig.
 static func glass(clear: float, power: float) -> ShaderMaterial:
 	var look := ShaderMaterial.new()

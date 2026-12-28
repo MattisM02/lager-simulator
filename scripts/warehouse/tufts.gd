@@ -64,7 +64,7 @@ static func bare_ground() -> Array[Rect2]:
 		Rect2(-37.2, Hall.NORTH - 40.5, 74.4, 40.7),
 		Rect2(-Grounds.RING_X - half, Grounds.RING_SOUTH - half, Grounds.RING_X * 2 + half * 2, half * 2),
 		Rect2(-4.3, Grounds.RING_SOUTH, 8.6, Grounds.PUBLIC_ROAD - Grounds.RING_SOUTH),
-		Grounds.PARKING.grow(0.3), Grounds.TRAILER_LOT.grow(0.3), Wing.PLOT.grow(0.5),
+		Grounds.PARKING.grow(0.3), Grounds.TRAILER_LOT.grow(0.3), Wing.PLOT.grow(0.5), Wing.APPROACH.grow(0.2),
 	]
 	for side: float in [-1.0, 1.0]:
 		result.append(Rect2(side * Grounds.RING_X - half, Hall.NORTH - 0.5, half * 2, Grounds.RING_SOUTH - Hall.NORTH))

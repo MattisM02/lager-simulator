@@ -15,6 +15,8 @@ signal gripped(chain: int)
 signal furnished(fitting: Dictionary)
 ## Kaufversuch an der Ausbauwand.
 signal wall_used(bought: bool)
+## Anruf am Leitstand, done: Ein Auftrag kam zustande.
+signal called(done: bool)
 ## Ein Auftrag wurde zum Eilauftrag.
 signal rushed(order: Order)
 ## Diese Ware ist jetzt gefragt.
@@ -39,6 +41,10 @@ const DEMAND_FACTOR := 4.0
 const DEMAND_PAUSE := Vector2(140.0, 240.0)
 const RUSH_PAUSE := Vector2(90.0, 170.0)
 const ORDER_INTERVAL := 45.0
+## Anruf am Leitstand: Pause danach, Zuschlag und wie viele Aufträge verladen sein müssen.
+const CALL_PAUSE := 120.0
+const CALL_FACTOR := 1.5
+const CALL_AFTER := 2
 const MAX_ORDERS := 4
 ## Alle so viele Sekunden rechnet die zweite Halle ab.
 const WING_PAYOUT := 5.0
@@ -94,6 +100,8 @@ var demand := &""
 var demand_left := 0.0
 var _demand_timer := DEMAND_PAUSE.x
 var _last_demand := &""
+## So lange ist die Leitung nach einem Anruf noch besetzt.
+var call_left := 0.0
 var _rush_sign := RushSign.new()
 var _display_timer := 0.0
 ## Stellplatz im Wareneingang -> Ware, die dorthin unterwegs ist.
@@ -195,9 +203,14 @@ func _ready() -> void:
 	player.series_learned.connect(func() -> void: progress.learned[&"folge"] = 0.0)
 	player.crate_hint = crate_hint
 	player.drop_hint = drop_hint
+	player.desk_hint = call_hint
+	player.desk_used.connect(call_customer)
 	_board = ScoreBoard.new(self)
 	_board.position = Vector3(0, 5.93, Hall.NORTH + 0.1)
 	add_child(_board)
+	var screens := DeskScreens.new(self)
+	screens.position = Vector3(Hall.OFFICE_X, 0, Hall.NORTH)
+	add_child(screens)
 	progress.leveled.connect(_celebrate)
 	# An der Westwand neben der Infotafel
 	var wall := UpgradeWall.new(self)
@@ -338,6 +351,7 @@ func _process(delta: float) -> void:
 			save_game()
 	_run_rush(delta)
 	_run_demand(delta)
+	call_left = maxf(call_left - delta, 0.0)
 	_order_timer -= delta
 	if _order_timer <= 0.0:
 		_order_timer = progress.order_interval()
@@ -1005,6 +1019,43 @@ func stock() -> Dictionary:
 	return result
 
 
+## Was die Taste am Leitstand gerade bringt.
+func call_hint() -> String:
+	if progress.stat(&"shipped") < CALL_AFTER:
+		return "Kunden anrufen   ·   ab %d verladenen Aufträgen" % CALL_AFTER
+	if call_left > 0.0:
+		return "Leitung besetzt   ·   frei in %s" % Order.clock(call_left)
+	if orders.size() > progress.max_orders():
+		return "Kunden anrufen   ·   erst einen Auftrag verladen"
+	return "E  Kunden anrufen   ·   Auftrag sofort, zahlt %s" % Ui.times(CALL_FACTOR)
+
+
+func can_call() -> bool:
+	return progress.stat(&"shipped") >= CALL_AFTER and call_left <= 0.0 and orders.size() <= progress.max_orders()
+
+
+## Ein Stammkunde bestellt sofort und zahlt mehr. Er nimmt möglichst nur, was auf Lager ist,
+## und darf die Auftragsliste um einen Platz überziehen.
+func call_customer() -> bool:
+	if not can_call():
+		called.emit(false)
+		return false
+	_new_order()
+	var there := stock()
+	var in_stock := func(order: Order) -> bool:
+		return order.lines.keys().all(func(good: StringName) -> bool: return there.get(good, 0) >= order.lines[good])
+	for attempt in 40:
+		if in_stock.call(orders[-1]):
+			break
+		orders[-1] = Order.random(_order_count, rng, demand if attempt < 20 else &"")
+	var order := orders[-1]
+	order.reward = roundi(order.reward * CALL_FACTOR)
+	call_left = CALL_PAUSE
+	message.emit("Auftrag #%d vom Stammkunden: zahlt %s%s" % [order.number, Ui.times(CALL_FACTOR), ", alles ist auf Lager." if in_stock.call(order) else "."])
+	called.emit(true)
+	return true
+
+
 func _new_order() -> void:
 	_order_count += 1
 	orders.append(Order.random(_order_count, rng, demand))
@@ -1587,7 +1638,7 @@ func to_save() -> Dictionary:
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
 		"pallets": pallets, "racks": racks, "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "guide": guide_on,
-		"demand": demand, "demand_left": demand_left,
+		"demand": demand, "demand_left": demand_left, "call_left": call_left,
 	}
 
 
@@ -1597,6 +1648,7 @@ func from_save(data: Dictionary) -> void:
 	demand = data.get("demand", &"")
 	_last_demand = demand
 	demand_left = data.get("demand_left", 0.0)
+	call_left = data.get("call_left", 0.0)
 	progress.from_save(data.progress)
 	if data.south > hall.south:
 		hall.south = minf(data.south, Hall.MAX_SOUTH)
