@@ -20,8 +20,6 @@ static var counters := {}
 ## Ware, auf die man in der Planung gerade zeigt: Nur Lagerplätze, in denen sie liegt, leuchten auf.
 static var sought := &""
 
-## Wie viel der Lagerplatz schon mitgemacht hat, siehe RackWear. Gekaufte fangen bei 0 an.
-var use := 0
 ## Pro Platz die Palette oder null.
 var slots: Array[Pallet] = []
 ## Ab der passenden Lagerstufe leuchten alle Regale, auch neu gebaute.
@@ -55,6 +53,11 @@ func levels() -> Array[float]:
 	return [0.0]
 
 
+## Wie viel der Lagerplatz schon mitgemacht hat; nur Regale altern, siehe RackWear.
+func wear() -> int:
+	return 0
+
+
 ## Tiefe der Grundfläche.
 func depth() -> float:
 	return 1.1
@@ -67,11 +70,6 @@ func tag_height() -> float:
 ## Gehört diese Palette hierher? Leere Paletten stehen überall richtig.
 func takes(pallet: Pallet) -> bool:
 	return pallet.crates.all(func(good: StringName) -> bool: return Goods.store(good) == kind())
-
-
-## Benutzung oder Rempler hinterlassen mit der Zeit Spuren. Am Boden bleibt nichts.
-func strain(_amount: int) -> void:
-	pass
 
 
 ## Aufbau vor den Augen des Spielers.
@@ -281,7 +279,7 @@ func _show_bar(amount: float) -> void:
 
 
 func bar_colors() -> PackedColorArray:
-	var goods := Goods.CATALOG.keys()
+	var goods := Goods.all().keys()
 	var there := []
 	for pallet: Pallet in slots:
 		if pallet:
@@ -315,7 +313,7 @@ func summary() -> String:
 			for good: StringName in contents:
 				there[good] = there.get(good, 0) + contents[good]
 	var lines: PackedStringArray = []
-	for good: StringName in Goods.CATALOG:
+	for good: StringName in Goods.all():
 		if there.has(good):
 			lines.append("%d× %s" % [there[good], Goods.title(good)])
 	return "\n".join(lines) if lines else tr("leer")

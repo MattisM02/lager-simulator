@@ -29,6 +29,7 @@ var _aim: ForkAim
 var _pays := RegEx.create_from_string("\\+(€[\\d.,]+|[\\d.,]+( Mio\\.)? €)")
 var _prompt_shown := ""
 var _gauge: Gauge
+var _signs: StackSigns
 var _fork_view := ForkView.new()
 ## F1: Hinweise in Worten statt nur in Zeichen. Welche Taste was tut, steht in den Einstellungen unter Steuerung.
 var _help_full := false
@@ -85,6 +86,11 @@ func _ready() -> void:
 	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_gauge)
 	Ui.place(_gauge, Control.PRESET_BOTTOM_RIGHT, Rect2(Vector2(-Ui.MARGIN, -Ui.MARGIN) - Gauge.SIZE, Gauge.SIZE))
+	_signs = StackSigns.new(_game, pictures.goods)
+	_root.add_child(_signs)
+	_signs.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, int(Ui.MARGIN))
+	_signs.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_signs.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_root.add_child(_fork_view)
 	_game.storing_paid.connect(_fork_view.show_pay)
 	var wide := ForkView.SIZE + Vector2i(8, 8)
@@ -285,7 +291,8 @@ func _process(delta: float) -> void:
 	_day.tick(delta, _shop.is_open or _welcome.visible)
 	if not menu:
 		_tell_of_sprint(delta)
-	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _gauge, _fork_view, _day.clock, _day.hint])
+	_signs.refresh(not planning and not menu and not arriving)
+	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _gauge, _fork_view, _day.clock, _day.hint, _signs])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")
 		_plan.full = _help_full

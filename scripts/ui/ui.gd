@@ -300,18 +300,16 @@ static func number(value: int) -> String:
 	return ("−" if value < 0 else "") + text
 
 
-## Ab einer Million auf drei Stellen gekürzt und abgerundet: 1,25 Mio., 12,5 Mio., 125 Mio.
+## Ab einer Million gekürzt und abgerundet, mit zwei Nachkommastellen oder keiner: 1,25 Mio., 12,50 Mio., 125 Mio.
 static func short(value: int) -> String:
 	var size := absi(value)
 	for unit: Array in [[1000000000000, "%s Bio."], [1000000000, "%s Mrd."], [1000000, "%s Mio."]]:
 		if size < unit[0]:
 			continue
 		var whole: int = size / unit[0]
-		var digits := 2 if whole < 10 else (1 if whole < 100 else 0)
 		var text := number(whole)
-		if digits > 0:
-			var scale := 100 if digits == 2 else 10
-			text += ("." if Words.is_english() else ",") + "%0*d" % [digits, size * scale / unit[0] % scale]
+		if whole < 100:
+			text += ("." if Words.is_english() else ",") + "%02d" % [size / (unit[0] / 100) % 100]
 		return ("−" if value < 0 else "") + Words.of(unit[1]) % text
 	return number(value)
 
@@ -320,9 +318,16 @@ static func euro(value: int) -> String:
 	return ("−" if value < 0 else "") + Words.of("%s €") % short(absi(value))
 
 
+## Kleine Beträge auf den Cent, ganze und große ohne Nachkommastellen: 3,08, 6, 375.
+static func amount(value: float) -> String:
+	if value >= 100.0 or absf(value - roundf(value)) < 0.005:
+		return short(roundi(value))
+	return Words.decimal(value, 2)
+
+
 ## Einkommen je Sekunde.
 static func rate(value: float) -> String:
-	return Words.of("+%s €/s") % (Words.decimal(value) if value < 100.0 else short(roundi(value)))
+	return Words.of("+%s €/s") % amount(value)
 
 
 ## "×2" oder "×1,5"

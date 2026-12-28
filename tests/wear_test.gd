@@ -9,6 +9,7 @@ func clean_up() -> void:
 	Wear.MEDIUM = _medium
 	Wear.litter = _litter
 	RackWear._key = []
+	Goods.only_fruit = false
 	super.clean_up()
 
 
@@ -86,6 +87,8 @@ func test_bought_racks_start_new_and_age_with_use() -> void:
 
 
 func test_rack_age_survives_saving() -> void:
+	# Ohne Regalware ist die Stelle frei, an der hier gebaut wird.
+	Goods.only_fruit = true
 	var game: Game = add_scene("res://scenes/main.tscn")
 	await physics_frames(3)
 	check(get_tree().get_nodes_in_group("racks").all(func(rack: Rack) -> bool: return rack.use == RackWear.USED), "Startausstattung ist nicht gebraucht")

@@ -39,6 +39,22 @@ func test_title_opens_the_settings_without_touching_the_game() -> void:
 	check(not _menu._settings.is_open and _menu._at == 2, "Esc führt nicht zurück aufs Titelbild")
 
 
+func test_title_languages_are_reached_with_keys() -> void:
+	await _start(true)
+	for i in 9:
+		_tap(KEY_DOWN)
+	check(_menu._at == 5 and _menu._frames[0][5].visible and not _menu._frames[0][3].visible, "Runter führt nicht bis zu den Sprachen: %d" % _menu._at)
+	_tap(KEY_ENTER)
+	check(Words.is_english(), "Enter auf English stellt nicht um")
+	_tap(KEY_LEFT)
+	_tap(KEY_ENTER)
+	check(_menu._at == 4 and not Words.is_english(), "Links und Enter führen nicht zurück auf Deutsch")
+	_tap(KEY_LEFT)
+	check(_menu._at == 4, "Links springt aus den Sprachen heraus")
+	_tap(KEY_UP)
+	check(_menu._at == 3, "Hoch führt nicht zurück zu den Knöpfen")
+
+
 func test_title_stays_inside_small_and_wide_windows() -> void:
 	await _start(true)
 	_game.money = 999999999

@@ -16,9 +16,24 @@ const VEHICLE_REACH := 3.4
 const VEHICLE_WIDTH := 0.75
 ## Zu früh gedrückt: So lange gilt E noch, wenn gleich darauf etwas in Reichweite kommt.
 const BUFFER := 0.25
-## Gehaltene Taste vor Kisten am Boden: Wartezeit bis zur zweiten und dann je weiterer.
-const SWEEP_HOLD := 0.3
-const SWEEP_NEXT := 0.18
+## Nach dem Aufladen vom Steuer aus steigt E so lange nicht ab.
+const STAY_SEATED := 0.4
+
+# --- Aufräumen (Einstellung „Zielhilfe“ für Zeichen und Wurfweite) ---
+
+## So viel Kaputtes fasst der Sack an der Hüfte: Eine umgekippte Palette kostet mehrere Gänge zum Behälter.
+const SACK := 6
+## So lange fliegt ein Teil in den Sack; man muss nicht darauf warten.
+const TOSS := 0.2
+## So weit trifft man in den Behälter, wenn man ihn ansieht.
+const BIN_REACH := 3.4
+## Zeichen über dem, was herumliegt: bis zu dieser Entfernung, höchstens so viele.
+const SIGN_RANGE := 7.0
+const SIGNS := 14
+## So oft wird nachgesehen, ob etwas Unerreichbares herumliegt.
+const STUCK_LOOK := 0.2
+## Was erreichbar war und noch dort liegt, wird erst nach dieser Zeit wieder geprüft.
+const STUCK_AGAIN := 6.0
 
 # --- Andocken der leeren Gabel (Einstellung „Einfahrhilfe“) ---
 
@@ -30,6 +45,12 @@ const DOCK_ANGLE := deg_to_rad(24.0)
 const DOCK_AHEAD := 1.0
 ## So viel des Lenkeinschlags nutzt sie höchstens; wer selbst lenkt, übersteuert sie sofort.
 const DOCK_FORCE := 0.6
+## R zu früh angetippt: So lange nimmt die Gabel die Palette noch auf, sobald sie sitzt.
+const PICK_WAIT := 1.5
+## Verkeilt ist, wer so lange Gas gibt, vor und zurück, und dabei nicht so weit kommt. So weit rutscht er höchstens heraus.
+const WEDGE_TIME := 1.6
+const WEDGE_MOVE := 0.12
+const WEDGE_FAR := 0.6
 
 # --- Absteigen ---
 

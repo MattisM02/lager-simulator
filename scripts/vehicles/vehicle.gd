@@ -59,6 +59,8 @@ var steer := 0.0
 var fork_height := 0.0
 var load_pallet: Pallet
 var driver: Player
+## Fährt gerade von selbst: steer(delta) nennt Gas, Lenkung und Bremse. Siehe Summon.
+var pilot: Summon
 var _beam: SpotLight3D
 ## Schein der Rückleuchten: rot, beim Bremsen heller, beim Zurücksetzen weiß.
 var _tail: SpotLight3D
@@ -71,6 +73,9 @@ const JOLT := 1.0
 signal pallet_dropped(pallet: Pallet)
 ## Angestoßen, mit so viel Tempo.
 signal jolted(force: float)
+
+## Beschleunigung, die gerade auf die Ladung wirkt, in m/s².
+var force := 0.0
 
 ## Neigt sich beim Beschleunigen und in Kurven.
 ## Kontaktschatten auf dem Boden (x/z), weich auslaufend.
@@ -102,6 +107,11 @@ var sounds: VehicleSounds
 var slip := 0.0
 ## Taste erst wieder wirksam, wenn sie losgelassen wurde (sonst nimmt man sofort wieder auf).
 var _fork_latched := false
+## Zu früh angetippt: So lange wartet die leere Gabel noch auf eine Palette.
+var _pick_wait := 0.0
+## Sitzt die leere Gabel richtig unter einer Palette?
+var _seated := false
+var _freeing := Freeing.new()
 
 
 ## Abnutzung: 0 leicht, 1 mittel, -1 noch nicht gewürfelt. Bleibt für immer.
@@ -153,6 +163,12 @@ func _physics_process(delta: float) -> void:
 		if Assist.docks():
 			turn = Docking.steer(self, throttle, turn)
 		lift = Input.get_axis("fork_down", "fork_up")
+		_freeing.watch(self, throttle, delta)
+	elif pilot:
+		var will := pilot.steer(delta)
+		throttle = will.x
+		turn = will.y
+		brake = will.z > 0.0
 	drive(throttle, turn, brake, delta)
 	if path:
 		var steers := driver != null and driver.has_control()
@@ -163,6 +179,7 @@ func _physics_process(delta: float) -> void:
 	if has_fork:
 		_move_fork(lift, delta)
 		_notice_tap(lift, delta)
+		_feel_seat(delta)
 	_animate(delta)
 
 
@@ -237,6 +254,7 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 						rack.strain(roundi(absf(speed - real) * RackWear.BUMP))
 				speed = real
 	var lateral := speed * yaw_step / delta
+	force = Vector2((speed - old_speed) / delta, lateral).length()
 	_sway(Vector2((speed - old_speed) / delta, lateral), delta)
 	var hard := brake or speed * throttle < 0.0
 	# Erst ab Schritttempo; in Kurven nur, wenn die Reifen fast wegrutschen.
@@ -302,8 +320,25 @@ func _notice_tap(lift: float, delta: float) -> void:
 		var level := next_level()
 		if level >= 0:
 			set_fork_level(level)
+		elif _has_room() and Assist.docks():
+			_pick_wait = Assist.PICK_WAIT
 	elif tapped < 0.0 and can_sink():
 		_fork_target = 0.0
+
+
+## Sitzt die Gabel unter der Palette, ruckt es kurz, klackt und das Gamepad zittert: Jetzt R. Wer R schon angetippt hat, hat sie damit.
+func _feel_seat(delta: float) -> void:
+	_pick_wait = maxf(_pick_wait - delta, 0.0)
+	var pallet := pallet_in_reach() if driver and driver.has_control() else null
+	var now := pallet != null or driver != null and driver.has_control() and empty_stack_in_reach()
+	if now and not _seated and Assist.docks():
+		_tilt_velocity.x += 0.12
+		Pad.rumble(0.55, 0.09)
+		Noises.play(self, &"wood", load_point(), -13.0, 1.7)
+	_seated = now
+	if now and _pick_wait > 0.0:
+		_pick_wait = 0.0
+		grab(pallet if pallet else Pallet.create())
 
 
 ## Leere Gabel weit oben, unter der nichts zu greifen ist: Antippen senkt sie ganz.
@@ -557,9 +592,13 @@ func _add_tail(at: Vector3) -> void:
 	add_child(_tail)
 
 
+func _is_on() -> bool:
+	return driver != null or pilot != null
+
+
 func _light_tail() -> void:
-	_tail.visible = driver != null
-	_tail_look.emission_energy_multiplier = 0.8 if not driver else 5.0 if _brakes else 1.6
+	_tail.visible = _is_on()
+	_tail_look.emission_energy_multiplier = 0.8 if not _is_on() else 5.0 if _brakes else 1.6
 	var back := speed < -0.1 and not _brakes
 	_tail.light_color = Color(1.0, 0.97, 0.9) if back else Color(1.0, 0.06, 0.03)
 	_tail.light_energy = (5.0 if back or _brakes else 1.2) * (1.0 if Site.value("night") else 0.4)
@@ -567,7 +606,7 @@ func _light_tail() -> void:
 
 func _process(_delta: float) -> void:
 	if _beam:
-		_beam.visible = driver != null
+		_beam.visible = _is_on()
 	if _tail:
 		_light_tail()
 
@@ -580,6 +619,8 @@ func _move_fork(lift: float, delta: float) -> void:
 		lift = signf(_fork_target - fork_height)
 	else:
 		_fork_target = -1.0
+		if lift < 0.0:
+			_pick_wait = 0.0
 	if _fork_latched:
 		return
 	if lift > 0.0 and _has_room() and _fork_target < 0.0:
@@ -626,7 +667,8 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 		pallet.global_position.y = 0.0
 	else:
 		(slot.rack as Store).put(pallet, slot.index)
-		(slot.rack as Store).strain(RackWear.STORE)
+		if slot.rack is Rack:
+			(slot.rack as Rack).strain(RackWear.STORE)
 	Noises.play(get_parent(), &"pallet_down" if slot.is_empty() or slot.rack is FloorBlock else &"pallet_rack", pallet.global_position,
 			pallet.crates.size() * 0.15 - 3.0, 1.06 - pallet.crates.size() * 0.008)
 	pallet_dropped.emit(pallet)

@@ -18,13 +18,15 @@ static var _mesh_site := -1
 static var _steps: Array[ArrayMesh] = []
 static var _plate: ArrayMesh
 
+## Wie viel das Regal schon mitgemacht hat, siehe RackWear. Gekaufte fangen bei 0 an.
+var use := RackWear.USED
+var _visual := MeshInstance3D.new()
 ## Das fertige Regal mit Schild, verborgen solange es auf- oder abgebaut wird.
 var _finished: Array[VisualInstance3D] = []
-var _visual := MeshInstance3D.new()
 
 
-func _init() -> void:
-	use = RackWear.USED
+func wear() -> int:
+	return use
 
 
 func kind() -> StringName:
@@ -245,6 +247,7 @@ func _ready() -> void:
 	_build_tag()
 
 
+## Benutzung oder Rempler hinterlassen mit der Zeit Spuren.
 func strain(amount: int) -> void:
 	if use < RackWear.USED:
 		use = mini(use + amount, RackWear.USED - 1)

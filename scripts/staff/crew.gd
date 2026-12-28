@@ -300,7 +300,7 @@ func _stops(order: Order, index: int) -> Array:
 			continue
 		var pallet := sources[0].global_position
 		pallet.y = 0.0
-		result.append([_beside(sources[0], aside), pallet, mini(order.lines[good], CrewMember.HANDFUL), good, before])
+		result.append([_beside(sources[0], aside), pallet, mini(mini(order.lines[good], CrewMember.HANDFUL), Goods.grip(good)), good, before])
 		result.append([ramp, place, 0, &"", goods.size() if trip == trips - 1 else there])
 	if result.is_empty():
 		result.append([ramp, place, 0, &"", goods.size()])

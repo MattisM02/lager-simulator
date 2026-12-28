@@ -1,5 +1,6 @@
 class_name Goods
-## Warenkatalog. Preise gelten pro Kiste.
+## Warenkatalog. Hier steht das Obst, das in Kisten kommt (Preise pro Kiste); die Regalware in ihren eigenen
+## Verpackungen steht in Packs. Alle fragen nur all(), of(), title() und so weiter und merken den Unterschied nicht.
 ## "store" sagt, wo die Ware lagert, und damit auch, welche Art Auftrag sie braucht: &"boden" für Obst in
 ## Bodenreihen, &"regal" für Regalware. Ein Auftrag hat immer nur eine Art. Umstellen heißt: dieses Wort ändern.
 
@@ -24,31 +25,85 @@ static var moved := {}
 const SINGLE := -1
 
 
-## Wo die Ware lagert: &"boden" oder &"regal".
-static func store(good: StringName) -> StringName:
-	return moved.get(good, CATALOG[good].store)
+## Nur Obst, für Tests, die nichts mit Verpackungen zu tun haben.
+static var only_fruit := false
+## Lagerstufe, mit der das Sortiment wächst; setzt das Spiel.
+static var level := 1
+static var _all := {}
 
 
-## Alle Waren dieser Lagerart, in der Reihenfolge des Katalogs.
-static func of(kind: StringName) -> Array[StringName]:
+## Der ganze Katalog, auch was erst später dazukommt: Ware -> {name, color, mark, buy, sell, store}.
+static func all() -> Dictionary:
+	if _all.is_empty():
+		_all = CATALOG.duplicate()
+		for good: StringName in Packs.CATALOG:
+			var pack: Dictionary = Packs.CATALOG[good]
+			var tint: Color = PackModels.LOOKS.get(good, PackModels.PLAIN).accent
+			# Eine volle Palette kostet so viel wie eine Obstpalette mit diesem Kistenpreis.
+			var part := float(Pallet.MAX_CRATES) / per_pallet(good)
+			_all[good] = {"name": pack.title, "color": tint, "mark": tint, "buy": pack.buy * part, "sell": pack.sell * part, "store": pack.get("store", &"regal")}
+	return _all
+
+
+## Was es auf dieser Lagerstufe zu kaufen gibt und Kunden bestellen: alles Obst und ein Teil der Regalware.
+static func listed() -> Array[StringName]:
 	var result: Array[StringName] = []
-	for good: StringName in CATALOG:
-		if store(good) == kind:
-			result.append(good)
+	result.assign(CATALOG.keys())
+	if not only_fruit:
+		result.append_array(Packs.listing().slice(0, Balance.FIRST_PACKS + (level - 1) * Balance.PACKS_PER_LEVEL))
 	return result
 
 
+static func is_pack(good: StringName) -> bool:
+	return Packs.CATALOG.has(good)
+
+
+## Wo die Ware lagert: &"boden" oder &"regal".
+static func store(good: StringName) -> StringName:
+	return moved.get(good, all()[good].store)
+
+
+## Alle gelisteten Waren dieser Lagerart.
+static func of(kind: StringName) -> Array[StringName]:
+	return listed().filter(func(good: StringName) -> bool: return store(good) == kind)
+
+
 static func title(good: StringName) -> String:
-	return Words.of(CATALOG[good].name)
+	return Words.of(all()[good].name)
+
+
+static func buy(good: StringName) -> float:
+	return all()[good].buy
+
+
+static func sell(good: StringName) -> float:
+	return all()[good].sell
 
 
 ## Farbe des Streifens auf den Kisten, auch für Auftragsliste und Wegweiser.
 static func mark(good: StringName) -> Color:
-	return CATALOG[good].mark
+	return all()[good].mark
 
 
-## Schwarze Klappkiste mit Ware darin; ohne Namen ist sie leer.
+## Kisten oder Packungen auf einer vollen sortenreinen Palette.
+static func per_pallet(good: StringName) -> int:
+	return Packs.per_pallet(good) if is_pack(good) else Pallet.MAX_CRATES
+
+
+## So viele umfasst ein Griff.
+static func grip(good: StringName) -> int:
+	return Stack.grip(good) if is_pack(good) else Balance.GRIP_CRATES
+
+
+## In Kisten einer Obstpalette umgerechnet: Damit zählen Erfahrung, Warenkunde und Bestzeit für beides gleich.
+static func in_crates(good: StringName, count: int) -> float:
+	return count * float(Pallet.MAX_CRATES) / per_pallet(good)
+
+
+## Schwarze Klappkiste mit Ware darin; ohne Namen ist sie leer. Regalware ist ihre Verpackung.
 static func crate_mesh(good: StringName) -> ArrayMesh:
+	if is_pack(good):
+		return Packs.mesh(good)
 	if _meshes.has(good):
 		return _meshes[good]
 	var black := _plastic()

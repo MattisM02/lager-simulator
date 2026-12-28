@@ -59,8 +59,8 @@ func _ready() -> void:
 	logo.custom_minimum_size.y = LOGO_HEIGHT
 	rows.add_child(logo)
 	var place := Label.new()
-	place.text = _place_text()
 	_place = place
+	place.text = _place_text()
 	place.add_theme_font_override("font", Ui.font(Ui.BOLD))
 	place.add_theme_font_size_override("font_size", 18)
 	place.add_theme_color_override("font_color", Color(0.98, 0.7, 0.1))
