@@ -16,6 +16,9 @@ const BIG := {"motor": &"bt_motor", "roll": &"bt_roll", "pump": &"bt_pump", "joi
 const BOARDING := [[0.0, &"bt_step"], [0.4, &"bt_step"], [0.85, &"bt_seat"], [1.5, &"bt_on"]]
 const LEAVING := [[0.0, &"bt_off"], [0.35, &"bt_step"], [0.75, &"bt_step"]]
 
+## Überladebrücken als Flächen in x und z: Jede Achse schlägt beim Auf- und beim Abfahren an. Trägt ein, wer sie baut.
+static var bridges: Array[Rect2] = []
+
 var motor: AudioStreamPlayer3D
 ## Die Ameise, wenn sie von allein kommt: leiser als mit Fahrer, aber unverwechselbar.
 var alone: AudioStreamPlayer3D
@@ -28,11 +31,21 @@ var beeper: AudioStreamPlayer3D
 ## Nur der BT: Die leere Gabel klappert, volle Paletten drücken.
 var empty: AudioStreamPlayer3D
 var heavy: AudioStreamPlayer3D
+## Lenkkurbel des BT, folgt der Änderung von steer.
+var crank: AudioStreamPlayer3D
+## Knarren einer kippelnden Ladung. Wer das Kippeln rechnet, setzt sway je Bild auf 0..1.
+var creak: AudioStreamPlayer3D
+var sway := 0.0
 
 var _vehicle: Vehicle
 var _big := false
 var _kit := SMALL
 var _had_driver := false
+## Abgesprungen, das Gerät rollt noch: 1 = der Motor zieht, 0 = es rollt ohne Strom aus.
+var _loose := false
+var _power := 1.0
+var _last_steer := 0.0
+var _cranking := 0.0
 ## Lüfter und Steuerung des BT, solange jemand darauf sitzt.
 var _awake := 0.0
 var _roll: AudioStreamPlayer3D
@@ -52,6 +65,8 @@ var _was_busy := true
 var _splashed: Array[float] = [INF, INF]
 ## Je Achse die Bodenplatte, auf der sie zuletzt stand.
 var _plates: Array[Vector2i] = []
+## Je Achse, ob sie auf einer Überladebrücke steht.
+var _on_bridge: Array[bool] = [false, false]
 
 
 func _init(vehicle: Vehicle) -> void:
@@ -75,9 +90,11 @@ func _ready() -> void:
 		pump = Noises.loop(self, _kit.pump)
 		sink = Noises.loop(self, &"sink")
 		rattle = Noises.loop(self, &"rattle")
+		creak = Noises.loop(self, &"load_sway")
 	if _big:
 		empty = Noises.loop(self, &"bt_empty")
 		heavy = Noises.loop(self, &"bt_heavy")
+		crank = Noises.loop(self, &"crank")
 	# Nur der Stapler warnt beim Zurücksetzen, heller und leiser als ein Lkw.
 	if _vehicle.fork_max > 1.0:
 		beeper = Noises.loop(self, &"beep", 35.0)
@@ -89,10 +106,23 @@ func _physics_process(delta: float) -> void:
 	var gain := (speed - absf(_last_speed)) / delta / _vehicle.acceleration
 	_last_speed = _vehicle.speed
 	_effort = lerpf(_effort, clampf(gain, 0.0, 1.0), 1.0 - exp(-8.0 * delta))
-	if _big and (_vehicle.driver != null) != _had_driver:
+	if (_vehicle.driver != null) != _had_driver:
 		_had_driver = not _had_driver
-		_climb(BOARDING if _had_driver else LEAVING)
+		_loose = not _had_driver
+		if _big:
+			_climb(BOARDING if _had_driver else LEAVING)
+	if speed < 0.02 or _vehicle.pilot:
+		_loose = false
+	_power = move_toward(_power, 0.0 if _loose else 1.0, delta * 4.0)
+	if _big:
+		var turning := absf(_vehicle.steer - _last_steer) / delta / _vehicle.steer_speed if _had_driver else 0.0
+		_last_steer = _vehicle.steer
+		_cranking = lerpf(_cranking, minf(turning, 1.0), 1.0 - exp(-14.0 * delta))
+		if _cranking < 0.01:
+			_cranking = 0.0
 	_cross_joints(speed)
+	if bridges:
+		_cross_bridges(speed)
 	if speed > 0.2:
 		_cross_puddles(speed, speed * delta)
 	# Beim Anhalten fällt die Magnetbremse ein.
@@ -109,7 +139,7 @@ func _physics_process(delta: float) -> void:
 func _process(delta: float) -> void:
 	# Abgestellt gibt es nichts nachzuführen.
 	var busy := _vehicle.speed != 0.0 or _vehicle.slip > 0.0 or _squeal_level > 0.0 or _lifting > 0.0 or _sinking > 0.0 \
-			or _awake != (1.0 if _had_driver else 0.0)
+			or _awake != (1.0 if _had_driver else 0.0) or sway > 0.0 or _cranking > 0.0 or _power < 1.0
 	if not busy and not _was_busy:
 		return
 	_was_busy = busy
@@ -131,7 +161,7 @@ func _process(delta: float) -> void:
 		var hum := minf(pace * 4.0, 1.0) * clampf(0.3 + 0.25 * pace + (0.45 + 0.15 * weight) * _effort, 0.0, 1.0)
 		if _big:
 			hum = maxf(hum, 0.14 * _awake)
-		Noises.set_level(motor, 0.0 if alone and _vehicle.pilot else hum)
+		Noises.set_level(motor, 0.0 if alone and _vehicle.pilot else hum * _power)
 		if alone:
 			alone.pitch_scale = lerpf(0.8, 1.1, pace)
 			Noises.set_level(alone, minf(pace * 4.0, 1.0) * lerpf(0.6, 1.0, pace) if _vehicle.pilot else 0.0)
@@ -154,6 +184,8 @@ func _process(delta: float) -> void:
 		# Kisten klappern mit dem Tempo, auf Asphalt mehr. Eine volle Palette sitzt fester als eine halbe.
 		var loose := sqrt(weight) * lerpf(1.0, 0.7, weight)
 		rattle.pitch_scale = lerpf(0.85, 1.1, minf(pace, 1.0))
+		creak.pitch_scale = lerpf(0.85, 1.1, minf(sway, 1.0))
+		Noises.set_level(creak, minf(sway, 1.0) if _vehicle.load_pallet else 0.0)
 		Noises.set_level(rattle, minf(pow(pace, 1.5), 1.0) * loose * lerpf(0.45, 1.0, _rough))
 	if _big:
 		var moving := minf(pow(pace, 1.3), 1.0)
@@ -161,6 +193,8 @@ func _process(delta: float) -> void:
 		Noises.set_level(empty, 0.0 if _vehicle.load_pallet else moving * lerpf(0.7, 1.0, _rough))
 		heavy.pitch_scale = lerpf(0.85, 1.05, minf(pace, 1.0)) * lerpf(1.05, 0.92, weight)
 		Noises.set_level(heavy, moving * sqrt(weight))
+		crank.pitch_scale = lerpf(0.8, 1.12, _cranking)
+		Noises.set_level(crank, sqrt(_cranking))
 	if beeper:
 		Noises.set_level(beeper, 0.4 if _vehicle.speed < -0.15 else 0.0)
 
@@ -221,6 +255,19 @@ func _cross_puddles(speed: float, way: float) -> void:
 		if _splashed[i] > 0.9:
 			Noises.play(self, &"wheel_spill", at, lerpf(-10.0, 0.0, minf(speed / 3.0, 1.0)) - (0.0 if _splashed[i] == INF else 5.0))
 			_splashed[i] = 0.0
+
+
+func _cross_bridges(speed: float) -> void:
+	for i in 2:
+		var at := _vehicle.to_global(Vector3(0, 0, _vehicle.axle_z - _vehicle.wheelbase * i))
+		var on := bridges.any(func(area: Rect2) -> bool: return area.has_point(Vector2(at.x, at.z)))
+		if on == _on_bridge[i]:
+			continue
+		_on_bridge[i] = on
+		if speed > 0.2:
+			var pace := minf(speed / 3.0, 1.0)
+			Noises.play(self, &"dock_plate_big" if _big else &"dock_plate", at,
+					lerpf(-12.0, 0.0, pace) + 3.0 * _weight() + (0.0 if _vehicle.has_motor else -10.0), lerpf(1.06, 0.94, _weight()))
 
 
 func _cross_joints(speed: float) -> void:

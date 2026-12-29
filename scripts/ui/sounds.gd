@@ -14,11 +14,19 @@ const VOLUMES := {
 	&"goal": -6.0,
 	&"rush": -11.0,
 	&"level": -5.0,
+	# Aufträge: Palette steht bereit, Auszahlung voll oder wegen Mängeln kleiner.
+	&"ready": -17.0,
+	&"payout": -3.0,
+	&"payout_less": -9.0,
+	# Skilltree: auswählen, kaufen, ein Zweig wird frei. Die Suche bleibt still.
+	&"pick": -15.0,
+	&"learn": -11.0,
+	&"branch": -9.0,
 }
 ## Halbtöne, um die eine längere Serie den Münzton hebt. Alle passen zueinander.
 const STEPS: Array[int] = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]
 ## Nachrichten drängen Umgebung und Fahrgeräusche kurz zurück, siehe SoundMix.duck.
-const NEWS := {&"denied": 0.4, &"rush": 0.7, &"goal": 0.6, &"level": 0.8}
+const NEWS := {&"denied": 0.4, &"rush": 0.7, &"goal": 0.6, &"payout": 0.6, &"level": 0.8}
 
 var _players := {}
 
@@ -56,6 +64,17 @@ func coin(streak: int, by_hand: bool) -> void:
 	player.volume_db = VOLUMES[&"coin"] - (0.0 if by_hand else 11.0)
 	player.pitch_scale = pow(2.0, STEPS[clampi(streak - 1, 0, STEPS.size() - 1)] / 12.0) if by_hand else 1.0
 	player.play()
+
+
+## Palette Nummer 1, 2, 3 … eines Auftrags steht bereit: jede einen Ton höher.
+func pallet_ready(number: int) -> void:
+	play(&"ready")
+	(_players[&"ready"] as AudioStreamPlayer).pitch_scale = pow(2.0, STEPS[clampi(number - 1, 0, STEPS.size() - 1)] / 12.0)
+
+
+## Der ganze Auftrag ist abgegeben; mit Mängeln gibt es weniger, aber keinen Tadel.
+func order_done(clean: bool) -> void:
+	play(&"payout" if clean else &"payout_less")
 
 
 static func stream(id: StringName) -> AudioStreamWAV:
