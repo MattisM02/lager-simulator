@@ -123,6 +123,11 @@ func _process(delta: float) -> void:
 	_ring.visible = plan and rig.aerial() < 0.5
 	if not plan:
 		return
+	# Der Blick bleibt immer über der Halle, auch wenn die Figur draußen steht.
+	var kept := rig.plan_focus.is_equal_approx(_last_focus)
+	rig.pan(Vector2.ZERO, 0.0, _area())
+	if kept:
+		_last_focus = rig.plan_focus
 	_ring.global_position = _player.get_global_transform_interpolated().origin + Vector3.UP * 0.06
 	var size := clampf(rig.distance * 0.03, 0.55, 1.6)
 	_ring.scale = Vector3(size, 0.05, size)
