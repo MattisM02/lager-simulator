@@ -100,7 +100,8 @@ func _ready() -> void:
 
 	_plan = PlanBar.new(_game, pictures)
 	_root.add_child(_plan)
-	_plan.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(Ui.MARGIN))
+	_seat_plan()
+	_plan.minimum_size_changed.connect(_seat_plan)
 	_plan.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_plan.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_plan.resized.connect(_fit_plan)
@@ -189,6 +190,7 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_help") and not _shop.is_open:
 		_help_full = not _help_full
 		_status.wake()
+		_gauge.rest(false, 1.0)
 	elif event.is_action_pressed("toggle_guide"):
 		_game.guide_on = not _game.guide_on
 		show_message("Wegweiser an" if _game.guide_on else "Wegweiser aus")
@@ -242,7 +244,8 @@ func _process(delta: float) -> void:
 	var menu := _shop.is_open or _welcome.visible
 	if _welcome.visible and not _game.curtained:
 		_welcome.count_up()
-	_notices.hold = _shop.is_open
+	# Vor einem Fenster in der Bildmitte tritt alles andere zurück, auch Feiern warten.
+	_notices.hold = menu
 	if _shop.warm != _game.warm_up:
 		_shop.warm = _game.warm_up
 		_status.warm = _game.warm_up
@@ -272,13 +275,13 @@ func _process(delta: float) -> void:
 	if _game.warm_up:
 		shown = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max > 1.0).front()
 	_gauge.show_vehicle(shown, _game.progress)
+	_gauge.rest(Rest.knows_the_job(_game.progress) and not _game.warm_up, delta)
 	_fork_view.warm = _game.warm_up
 	_fork_view.tick(delta, null if menu else shown, player.rig.zoom < lerpf(CameraRig.THIRD_NEAR, CameraRig.THIRD, 0.6))
 	# Der Flug zur Ankunft gehört dem neuen Standort.
 	var arriving := player.rig.is_arriving()
-	# Unter dem Laden steht dasselbe noch einmal: Halb verdeckt wäre es nur Unruhe.
-	_status.visible = not _shop.is_open
-	_orders.visible = not _shop.is_open
+	_status.visible = not menu
+	_orders.visible = not menu
 	if not menu:
 		_tell_of_sprint(delta)
 	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _gauge, _fork_view])
@@ -290,6 +293,11 @@ func _process(delta: float) -> void:
 	if _slow <= 0.0:
 		_slow = SLOW
 		_refresh()
+
+
+## So breit wie ihr Inhalt, nicht wie ihr breitester Stand: Neben wenigen Kacheln sieht man die Halle.
+func _seat_plan() -> void:
+	_plan.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(Ui.MARGIN))
 
 
 ## Zehn Kacheln nebeneinander brauchen ihre Breite. Bei großer Schrift im engen Bild schrumpft die Leiste zum unteren Rand hin.

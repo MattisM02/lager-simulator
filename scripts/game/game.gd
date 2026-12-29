@@ -1176,7 +1176,6 @@ func _new_wave(count: int) -> void:
 	for order: Order in orders.slice(had + 1) if count > 1 else []:
 		if order.is_express() == lead.is_express():
 			order.lane = lead.lane
-	message.emit(tr("Neuer Auftrag #%d") % lead.number if orders.size() == had + 1 else tr("%d neue Aufträge") % (orders.size() - had))
 
 
 ## quirky: vielleicht mit Besonderheit. Zu einer Doppelfuhre kommt der zweite Auftrag gleich mit.

@@ -10,7 +10,7 @@ const BANNER_TIME := 4.2
 
 var _toasts: Array[PanelContainer] = []
 var _waiting: Array[String] = []
-## Der Laden ist offen: Feiern warten, statt seine Kopfzeile zu verdecken.
+## Ein Fenster ist offen: Feiern warten, statt es zu verdecken.
 var hold := false:
 	set(value):
 		if value == hold:

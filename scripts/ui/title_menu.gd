@@ -109,11 +109,9 @@ func _tell() -> void:
 		_stand.text = tr("Lagerstufe %d   ·   %s") % now
 	_lost.text = tr("Dein Lager auf Stufe %d mit %s ist dann weg.") % now
 	for i in _languages.size():
-		Ui.dress(_languages[i], i == Settings.value(&"sprache"))
+		Ui.dress_tab(_languages[i], i == Settings.value(&"sprache"))
 		if i != Settings.value(&"sprache"):
 			_darken(_languages[i])
-		for color in Ui.FONT_COLORS:
-			_languages[i].add_theme_color_override(color, Ui.INK if i == Settings.value(&"sprache") else Ui.TEXT)
 
 
 func _input(event: InputEvent) -> void:
@@ -197,3 +195,4 @@ func _button(page: int, text: String, action: Callable, strong := false) -> void
 func _darken(button: Button) -> void:
 	button.add_theme_stylebox_override("normal", Ui.box(Ui.GLASS, Ui.RADIUS_SMALL, 4, Ui.EDGE))
 	button.add_theme_stylebox_override("hover", Ui.box(Ui.SOLID.lightened(0.12), Ui.RADIUS_SMALL, 4, Ui.EDGE))
+	button.add_theme_stylebox_override("pressed", Ui.box(Ui.SOLID.lerp(Ui.ACCENT, 0.22), Ui.RADIUS_SMALL, 4, Ui.ACCENT))

@@ -13,6 +13,7 @@ var _vehicle: Vehicle
 var _shown := Vector2(-1, -1)
 ## Fahrpraxis: Stufe und Weg zur nächsten. Stufe 0 = zählt für dieses Fahrzeug nicht.
 var _practice := Vector2(-1, -1)
+var _awake := Rest.AFTER
 
 
 func show_vehicle(vehicle: Vehicle, progress: Progress = null) -> void:
@@ -28,7 +29,14 @@ func show_vehicle(vehicle: Vehicle, progress: Progress = null) -> void:
 		_practice = practice
 		_vehicle = vehicle
 		_shown = now
+		_awake = Rest.AFTER
 		queue_redraw()
+
+
+## Wer eingearbeitet ist, braucht im Stehen kein Tempo.
+func rest(allowed: bool, delta: float) -> void:
+	_awake = maxf(_awake - delta, 0.0) if allowed and _vehicle and _vehicle.fork_max <= 1.0 else Rest.AFTER
+	modulate.a = Rest.step(modulate.a, _awake > 0.0, Rest.SPEED, delta)
 
 
 func _draw() -> void:
