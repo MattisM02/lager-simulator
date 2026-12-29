@@ -773,5 +773,10 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	# Lehnt sich das Auge zurück, geht der Körper halb mit; weiter reichen die Arme nicht.
 	if first_person and vehicle:
 		_model.position.z += maxf(0.0, -vehicle.eye_reach) / 2.0
+	# Beim Ziehen dreht sich der Blick ohne den Körper: Er bleibt hinter dem Auge, sonst sieht man in den Kragen.
+	var behind := _model.position.z
+	_model.position.x = behind * sin(look) if first_person and led else 0.0
+	if first_person and led:
+		_model.position.z = behind * cos(look)
 	_model.position.y = eye_lag.y if first_person else 0.0
 	_model.position.z += eye_lag.z if first_person else 0.0

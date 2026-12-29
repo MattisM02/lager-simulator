@@ -98,6 +98,8 @@ func act(delta: float, listener: Vector3, taps: bool, late: bool) -> void:
 	rest_look = points if points.is_finite() else listener
 	if pauses:
 		hear_horn(listener)
+		# Wer wartet, steckt nicht fest.
+		gait.waits()
 	_avatar.point_at(points if stands else Vector3.INF)
 	_avatar.tap(taps and stands)
 	_avatar.check_time(late and stands)

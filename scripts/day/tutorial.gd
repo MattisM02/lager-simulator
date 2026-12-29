@@ -15,7 +15,7 @@ const STEPS: Array[Dictionary] = [
 	{"id": &"empfang", "at": LANDING, "hail": 16.0, "near": 5.5},
 	{"id": &"kantine", "room": &"kantine", "stay": 0.3},
 	{"id": &"umkleide", "room": &"herren", "until": &"umgezogen", "now": true},
-	{"id": &"uhr", "at": Vector3(Entrance.CLOCK.x - 1.9, 0, Entrance.CLOCK.z + 1.6), "points": Vector3(Entrance.WEST, 1.4, Entrance.CLOCK.z), "until": &"gestempelt", "now": true},
+	{"id": &"uhr", "at": Vector3(Entrance.CLOCK.x - 3.0, 0, Entrance.CLOCK.z + 0.8), "points": Vector3(Entrance.WEST, 1.4, Entrance.CLOCK.z), "until": &"gestempelt", "now": true},
 	{"id": &"ameise", "follow": &"ziel", "until": &"ameise", "hail": 14.0, "now": true},
 	{"id": &"wareneingang", "at": GOODS_IN + Vector3(3.0, 0, 1.5), "points": GOODS_IN + Vector3(-9.0, 0.8, 9.0), "stay": 0.3, "way": GOODS_IN, "sign": ["Wareneingang", &"palette"]},
 	{"id": &"palette", "follow": &"ziel", "until": &"davor", "now": true},
@@ -382,6 +382,9 @@ func _move(delta: float, now: Dictionary, gap: float) -> void:
 		_think = 0.5
 		var to := _place_for(now)
 		if to.is_finite() and to.distance_to(matze.goal()) > 0.3:
+			_walk(to)
+		elif to.is_finite() and matze.is_resting() and matze.position.distance_to(to) > 1.5:
+			# Unterwegs aufgegeben, weil etwas im Weg stand: noch einmal.
 			_walk(to)
 		elif matze.needs_way():
 			matze.take_way(path(matze.position, matze.aim()))
