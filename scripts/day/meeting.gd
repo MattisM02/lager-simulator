@@ -7,7 +7,7 @@ signal opened
 signal closed
 
 ## Hier in der Nähe der Tür wird ein freier Kreis gesucht.
-const NEAR := Vector3(16.5, 0, -2.5)
+const NEAR := Vector3(17.0, 0, 19.0)
 ## So weit steht man auseinander, und so groß wird der Kreis höchstens.
 const ELBOW := 1.05
 const SMALLEST := 2.3
@@ -85,12 +85,10 @@ func reached() -> bool:
 	return _found and player.vehicle == null and Vector2(player.global_position.x - spot().x, player.global_position.z - spot().z).length() < REACH
 
 
-## Wer noch unterwegs ist, steht ab jetzt im Kreis.
+## Wer noch unterwegs ist, beeilt sich ab jetzt.
 func open() -> void:
 	is_open = true
-	var members := _game.crew.members()
-	for i in mini(_placed, members.size()):
-		members[i].arrive_now()
+	_game.crew.call_together()
 	opened.emit()
 
 

@@ -226,7 +226,7 @@ func test_the_office_building_stays_shut_behind_glass() -> void:
 	_key(KEY_W, true)
 	await physics_frames(90)
 	_key(KEY_W, false)
-	check(_player.global_position.z < Entrance.FOYER.end.y + 0.1, "Durch die Glastür gelaufen: %s" % _player.global_position)
+	check(_player.global_position.z < Entrance.SOUTH + 0.1, "Durch die Glastür gelaufen: %s" % _player.global_position)
 
 
 func test_a_door_leads_from_the_canteen_to_the_serving_area() -> void:
@@ -613,6 +613,58 @@ func test_the_team_stands_in_a_circle_and_goes_to_work() -> void:
 	_day.minutes = Balance.DAY_LUNCH.x + 1
 	await physics_frames(10)
 	check(members.any(func(member: CrewMember) -> bool: return Entrance.covers(member.position)), "Mittags sitzt niemand in der Kantine")
+
+
+## Ein ganzer Tag: Meeting mitten im Hinweg, Angefangenes von gestern, Neue, Pause, Feierabend. Niemand springt.
+func test_nobody_in_the_team_ever_jumps() -> void:
+	await _start()
+	_game.progress.owned[&"personal"] = 5
+	await physics_frames(60)
+	_day.arrive()
+	await physics_frames(60)
+	var crew := _game.crew
+	var where := {}
+	var last := [0.0]
+	var worst := [0.0, ""]
+	var walked := [0.0]
+	var watch := func() -> void:
+		for member in crew.members():
+			var at := member.global_position
+			if where.has(member) and (crew.is_seen(at) or crew.is_seen(where[member])):
+				var step: float = at.distance_to(where[member])
+				walked[0] += step
+				var over: float = step - (CrewMember.HURRY * CrewMember.BOOST_PACE + CrewMember.SIDESTEP) * last[0]
+				if over > worst[0]:
+					worst.assign([over, "%s springt %.2f m bei %s, %s" % [member.nickname, step, at, Day.Phase.find_key(_day.phase)]])
+			where[member] = at
+		last[0] = _game.get_process_delta_time()
+	_game.get_tree().process_frame.connect(watch)
+	# Gestempelt und gleich losgeredet: Die Letzten sind noch auf dem Flur.
+	_day._stamp()
+	await _stand(Entrance.CLOCK)
+	await physics_frames(60 * 6)
+	check(crew.members().any(func(member: CrewMember) -> bool: return not member.is_resting()), "Alle stehen schon, der Test prüft nichts")
+	_day.meeting.open()
+	await physics_frames(60)
+	for i in mini(3, _game.orders.size()):
+		_game.orders[i].helper = i
+		_game.orders[i].work = 0.45
+	_day.meeting.choose_focus(&"tempo")
+	_day.open_shift(&"normal", &"tempo")
+	await physics_frames(60 * 25)
+	check(crew.members().any(func(member: CrewMember) -> bool: return member.order != null), "Niemand arbeitet")
+	_game.progress.owned[&"personal"] = 6
+	await physics_frames(60 * 15)
+	crew.cheer(crew.members()[0])
+	_day.minutes = Balance.DAY_LUNCH.x + 1
+	await physics_frames(60 * 15)
+	_day.minutes = Balance.DAY_LUNCH.y + 1
+	await physics_frames(60 * 15)
+	_day._stamp_out()
+	await physics_frames(60 * 20)
+	_game.get_tree().process_frame.disconnect(watch)
+	check(worst[0] < 0.02, worst[1])
+	check(walked[0] > 100.0, "Das Team ist nur %.0f m gelaufen" % walked[0])
 
 
 func test_the_office_board_opens_the_shop_and_the_desk_no_planning() -> void:

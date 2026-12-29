@@ -60,17 +60,17 @@ const RAIL := 4.1
 ## Bodenflächen (x/z), auf denen nicht gebaut werden darf.
 const INBOUND_AREA := Rect2(-21.0, -17.2, 12.0, 6.0)
 ## Notausgänge: z in der West- und Ostwand, x in der Südwand. Innen und außen dieselbe Stelle.
-const SIDE_EXITS: Array[float] = [-8.6, -4.0]
-## Tür zu den Räumen des Eingangs, wo früher der Notausgang der Ostwand war: Mitte, Breite, Höhe.
+const SIDE_EXITS: Array[float] = [-8.6, 24.5]
+## Der Weg nach draußen im Osten ist die Öffnung zum Flur des Eingangs: Mitte, Breite, Höhe.
 const EAST_DOOR: float = SIDE_EXITS[1]
 ## Tore in der Westwand (z), je freischaltbarem Stück Halle eins.
 const SIDE_GATES: Array[float] = [13.9, 23.9, 33.9, 43.9]
 const DOOR_WIDTH := 1.1
 const DOOR_HEIGHT := 2.05
 ## Offener Durchgang zum Eingang in der Ostwand: Breite und Höhe.
-const EAST_OPENING := Vector2(2.4, CUT)
-## Fensterfront des Büros in der Ostwand: z von/bis, unten/oben. Hier unterbricht sie das Fensterband.
-const OFFICE_GLASS := Rect2(-0.8, 4.72, 9.0, 1.98)
+const EAST_OPENING := Vector2(3.8, CUT)
+## Tür vom Flur in den Lagerraum, der als Einbau in der Halle steht (Mitte).
+const STORE_DOOR := 49.3
 ## Schwarze Bretter an beiden Längswänden.
 const NOTICES: Array[float] = [22.6, 33.2, 44.0, 53.0]
 const SOUTH_EXITS: Array[float] = [-12.5, 10.0]
@@ -79,6 +79,10 @@ const EMPTY_STACK := Vector3(6.5, 0, -9.0)
 ## Zweiter Stapel, quer zwischen den Warenausgängen: Nach dem Verladen biegt man aus der Ladebahn und setzt gerade zurück,
 ## von beiden Seiten.
 const EMPTY_ASIDE := Vector3(15.0, 0, -9.0)
+## Hier steht das Chefbüro mit seiner Treppe, in jeder Ausbaustufe frei von Regalen und Bodenreihen.
+const BOSS_OFFICE := Rect2(10.0, 36.9, EAST - 10.0, 15.1)
+## Davon der Lagerraum, vom Flur aus zu betreten (siehe Entrance.STORE).
+const STORE_ROOM := Rect2(19.3, BOSS_OFFICE.position.y, EAST - 19.3, BOSS_OFFICE.size.y)
 ## Bleibt davor frei: Stapel und ein Stück Anfahrt.
 const ASIDE_AREA := Rect2(11.0, -9.7, 8.0, 1.4)
 ## Platz der Scheuersaugmaschine mit Ladegerät und Ablauf
@@ -98,6 +102,8 @@ var _lamps: Array[Light3D] = []
 ## Grenze der freigeschalteten Fläche.
 var _edge: Node3D
 var _side_gates: Array[SideGate] = []
+## Grundflächen der Stufen vor den Notausgängen
+var _steps: Array[Rect2] = []
 var _gleam := 1.0
 static var _polish := 0.0
 static var _solar: StandardMaterial3D
@@ -229,7 +235,7 @@ static func ground_at(at: Vector3) -> float:
 	if Entrance.PIT.has_point(spot):
 		return Entrance.PARKING_Y
 	if Entrance.RAMP.has_point(spot):
-		return lerpf(Entrance.PARKING_Y, YARD_Y, (at.z - Entrance.RAMP.position.y) / Entrance.RAMP.size.y)
+		return lerpf(YARD_Y, Entrance.PARKING_Y, (at.x - Entrance.RAMP.position.x) / Entrance.RAMP.size.x)
 	return YARD_Y
 
 
@@ -294,6 +300,7 @@ func keep_aside(free: bool) -> void:
 func rebuild(spread := false) -> void:
 	var old := _content
 	is_building = true
+	_steps.clear()
 	_fading = _fixed_fading.duplicate()
 	_solar_shown = 0
 	_content = Node3D.new()
@@ -310,6 +317,7 @@ func rebuild(spread := false) -> void:
 		await get_tree().process_frame
 	_content.show()
 	_show_open()
+	_lay_sounds()
 	if old:
 		old.hide()
 		if spread:
@@ -434,9 +442,10 @@ func _build_floor() -> void:
 			_content.add_child(pallet)
 
 
-## Die Ostwand links und rechts der Tür zum Eingang: von/bis in z.
+## Die Ostwand neben der Öffnung zum Flur und der Tür zum Lagerraum: von/bis in z.
 func _beside_door(length: float, middle: float) -> Array[Vector2]:
-	return [Vector2(middle - length / 2 - 0.3, EAST_DOOR - EAST_OPENING.x / 2), Vector2(EAST_DOOR + EAST_OPENING.x / 2, middle + length / 2 + 0.3)]
+	return [Vector2(middle - length / 2 - 0.3, EAST_DOOR - EAST_OPENING.x / 2), Vector2(EAST_DOOR + EAST_OPENING.x / 2, STORE_DOOR - DOOR_WIDTH / 2),
+			Vector2(STORE_DOOR + DOOR_WIDTH / 2, middle + length / 2 + 0.3)]
 
 
 ## Die Westwand zwischen ihren Toren: von/bis in z.
@@ -478,7 +487,10 @@ func _build_walls() -> void:
 	_body(Vector3(0.3, HEIGHT, length + 0.6), Vector3(WEST - 0.15, HEIGHT / 2, middle))
 	for part in _beside_door(length, middle):
 		_body(Vector3(0.3, HEIGHT, part.y - part.x), Vector3(EAST + 0.15, HEIGHT / 2, (part.x + part.y) / 2))
-	_body(Vector3(0.3, HEIGHT - EAST_OPENING.y, EAST_OPENING.x), Vector3(EAST + 0.15, (HEIGHT + EAST_OPENING.y) / 2, EAST_DOOR))
+	# Über den beiden Öffnungen: Mitte, Breite, Höhe
+	var gaps: Array[Vector3] = [Vector3(EAST_DOOR, EAST_OPENING.x, EAST_OPENING.y), Vector3(STORE_DOOR, DOOR_WIDTH, DOOR_HEIGHT)]
+	for gap in gaps:
+		_body(Vector3(0.3, HEIGHT - gap.z, gap.y), Vector3(EAST + 0.15, (HEIGHT + gap.z) / 2, gap.x))
 	_body(Vector3(width, HEIGHT, 0.3), Vector3(0, HEIGHT / 2, MAX_SOUTH + 0.15))
 	var gate := DRIVE_GATE_WIDTH / 2
 	for side: float in [-1.0, 1.0]:
@@ -488,13 +500,10 @@ func _build_walls() -> void:
 
 	for part in _beside_gates():
 		_blind(Vector3(0.02, HEIGHT, part.y - part.x), Vector3(WEST - 0.15, HEIGHT / 2, (part.x + part.y) / 2))
-	# Rechtecke in der Ostwand (Stelle längs, Höhe) ohne die Tür zum Eingang und das Fenster des Büros.
-	var first := middle - length / 2
-	var last := middle + length / 2
-	var sill := OFFICE_GLASS.position.y
-	for part: Rect2 in [Rect2(first, 0, EAST_DOOR - EAST_OPENING.x / 2 - first, sill), Rect2(EAST_DOOR + EAST_OPENING.x / 2, 0, last - EAST_DOOR - EAST_OPENING.x / 2, sill),
-			Rect2(first, sill, OFFICE_GLASS.position.x - first, HEIGHT - sill), Rect2(OFFICE_GLASS.end.x, sill, last - OFFICE_GLASS.end.x, HEIGHT - sill)]:
-		_blind(Vector3(0.02, part.size.y, part.size.x), Vector3(EAST + 0.15, part.get_center().y, part.get_center().x))
+	for part in _beside_door(length, middle):
+		_blind(Vector3(0.02, HEIGHT, part.y - part.x), Vector3(EAST + 0.15, HEIGHT / 2, (part.x + part.y) / 2))
+	for gap in gaps:
+		_blind(Vector3(0.02, HEIGHT - gap.z, gap.y), Vector3(EAST + 0.15, (HEIGHT + gap.z) / 2, gap.x))
 	_blind(Vector3(width, HEIGHT, 0.02), Vector3(0, HEIGHT / 2, MAX_SOUTH + 0.15))
 	var panel := _lining()
 	var plinth := Wear.concrete(PLINTH, 0.35)
@@ -520,42 +529,34 @@ func _build_walls() -> void:
 			low.box(plinth, Vector3(0.34, 1.0, part.y - part.x), Vector3(x, 0.5, at))
 			low.box(panel, Vector3(0.3, CUT - 1.0, part.y - part.x), Vector3(x, (CUT + 1.0) / 2, at))
 			low.box(blue, Vector3(0.33, 0.28, part.y - part.x), Vector3(x, 1.14, at))
-		var strips: Array[Vector2] = [Vector2(NORTH + 1.0, MAX_SOUTH - 1.0)]
 		if x > 0.0:
-			var gap := OFFICE_GLASS
-			for part: Vector2 in [Vector2(NORTH - 0.3, gap.position.x), Vector2(gap.end.x, MAX_SOUTH + 0.3)]:
-				high.box(panel, Vector3(0.3, HEIGHT - CUT, part.y - part.x), Vector3(x, (HEIGHT + CUT) / 2, (part.x + part.y) / 2))
-			for part: Vector2 in [Vector2(CUT, gap.position.y), Vector2(gap.end.y, HEIGHT)]:
-				high.box(panel, Vector3(0.3, part.y - part.x, gap.size.x), Vector3(x, (part.x + part.y) / 2, gap.get_center().x))
-			strips = [Vector2(NORTH + 1.0, gap.position.x - 0.4)]
-			if MAX_SOUTH - 1.0 > gap.end.x + 2.4:
-				strips.append(Vector2(gap.end.x + 0.4, MAX_SOUTH - 1.0))
+			low.box(panel, Vector3(0.3, CUT - DOOR_HEIGHT, DOOR_WIDTH), Vector3(x, (CUT + DOOR_HEIGHT) / 2, STORE_DOOR))
+			high.box(panel, Vector3(0.3, HEIGHT - CUT, length + 0.6), Vector3(x, (HEIGHT + CUT) / 2, middle))
 		else:
 			high.box(panel, Vector3(0.3, HEIGHT - DOCK_HEIGHT, length + 0.6), Vector3(x, (HEIGHT + DOCK_HEIGHT) / 2, middle))
 			for part in _beside_gates():
 				high.box(panel, Vector3(0.3, DOCK_HEIGHT - CUT, part.y - part.x), Vector3(x, (DOCK_HEIGHT + CUT) / 2, (part.x + part.y) / 2))
 		# Außen spiegelt das Glas; Rahmen und Sprossen auf beiden Seiten, Regenrinne mit Fallrohren
 		var out := signf(x)
-		for strip in strips:
-			var wide := strip.y - strip.x
-			var at := (strip.x + strip.y) / 2
-			high.box(glass, Vector3(0.34, 1.1, wide), Vector3(x, 5.0, at))
-			high.box(pane, Vector3(0.02, 1.1, wide), Vector3(x + out * 0.175, 5.0, at))
-			for edge: float in [-0.56, 0.56]:
-				high.box(bar, Vector3(0.42, 0.07, wide + 0.1), Vector3(x, 5.0 + edge, at))
-			var bars := roundi(wide / 2.0)
-			for i in bars + 1:
-				high.box(bar, Vector3(0.4, 1.1, 0.06), Vector3(x, 5.0, at + wide * (float(i) / bars - 0.5)))
+		var wide := length - 2.0
+		high.box(glass, Vector3(0.34, 1.1, wide), Vector3(x, 5.0, middle))
+		high.box(pane, Vector3(0.02, 1.1, wide), Vector3(x + out * 0.175, 5.0, middle))
+		for edge: float in [-0.56, 0.56]:
+			high.box(bar, Vector3(0.42, 0.07, wide + 0.1), Vector3(x, 5.0 + edge, middle))
+		var bars := roundi(wide / 2.0)
+		for i in bars + 1:
+			high.box(bar, Vector3(0.4, 1.1, 0.06), Vector3(x, 5.0, middle + wide * (float(i) / bars - 0.5)))
 		high.box(bar, Vector3(0.18, 0.16, length + 0.8), Vector3(x + out * 0.26, HEIGHT - 0.1, middle), Vector3.ZERO, 0.03)
 		for i in 1 + int(length / 10.0):
 			var z := NORTH + 0.6 + i * (length - 1.2) / int(length / 10.0)
-			# Wo das Büro an die Halle stößt, läuft kein Rohr vor der Scheibe herunter.
-			if x > 0.0 and z > Office.NORTH and z < Office.SOUTH:
-				continue
 			while _at_gate(x, z, 0.0):
 				z -= 0.5
-			high.cylinder(bar, 0.06, HEIGHT - CUT, Vector3(x + out * 0.42, (HEIGHT + CUT) / 2, z), Vector3.ZERO, -1.0, 8)
-			low.cylinder(bar, 0.06, CUT - YARD_Y, Vector3(x + out * 0.42, (CUT + YARD_Y) / 2, z), Vector3.ZERO, -1.0, 8)
+			# An den Räumen des Eingangs endet das Rohr auf deren Dach.
+			var roofed := x > 0.0 and z > Entrance.NORTH - 0.3
+			var bottom := Entrance.ROOF if roofed else CUT
+			high.cylinder(bar, 0.06, HEIGHT - bottom, Vector3(x + out * 0.42, (HEIGHT + bottom) / 2, z), Vector3.ZERO, -1.0, 8)
+			if not roofed:
+				low.cylinder(bar, 0.06, CUT - YARD_Y, Vector3(x + out * 0.42, (CUT + YARD_Y) / 2, z), Vector3.ZERO, -1.0, 8)
 	low.box(plinth, Vector3(width, 1.0, 0.34), Vector3(0, 0.5, MAX_SOUTH + 0.15))
 	low.box(blue, Vector3(width, 0.28, 0.33), Vector3(0, 1.14, MAX_SOUTH + 0.15))
 	low.box(panel, Vector3(width, CUT - 1.0, 0.3), Vector3(0, (CUT + 1.0) / 2, MAX_SOUTH + 0.15))
@@ -648,7 +649,7 @@ func _build_wall_fittings() -> void:
 		# Heizlüfter blasen schräg in die Halle
 		var heater := NORTH + 8.0
 		while heater < MAX_SOUTH - 1.0:
-			if _at_gate(side, heater):
+			if _at_gate(side, heater) or side > 0.0 and heater > STORE_ROOM.position.y - 1.0:
 				heater += 14.0
 				continue
 			high.box(gray, Vector3(0.42, 0.72, 0.86), at.call(0.36, 3.2, heater), Vector3.ZERO, 0.04)
@@ -669,13 +670,14 @@ func _build_wall_fittings() -> void:
 			_fade(label)
 			letter += 14.0
 		# Leitung mit Schaltkasten
-		for z: float in ([-9.5, 3.5] if side < 0 else [-7.0, 10.9]) + [20.5, 30.5, 40.5, 50.5]:
+		# Im Osten rücken sie von der Öffnung zum Flur, der Stempeluhr und dem Lagerraum weg.
+		for z: float in [-9.5, 3.5, 20.5, 30.5, 40.5, 50.5] if side < 0 else [-7.0, 10.9, 20.5, 35.5]:
 			if z < MAX_SOUTH - 0.5 and not _at_gate(side, z):
 				high.rod(gray, 0.018, at.call(0.02, CUT, z), at.call(0.02, 4.1, z), 6)
 				low.rod(gray, 0.018, at.call(0.02, 1.5, z), at.call(0.02, CUT, z), 6)
 				low.box(gray, Vector3(0.1, 0.3, 0.2), at.call(0.05, 1.5, z), Vector3.ZERO, 0.015)
 				low.box(dark, Vector3(0.012, 0.05, 0.05), at.call(0.105, 1.55, z))
-		for z: float in [-14.0, 16.0, 26.0, 36.0, 46.0]:
+		for z: float in [-14.0, 16.0, 26.0, 36.0, 46.0] if side < 0 else [-14.0, 16.0, 29.4]:
 			if z > MAX_SOUTH - 2.0 or _at_gate(side, z, 0.0) or _at_gate(side, z + 1.3, 0.0):
 				continue
 			# Wandhydrant mit Schild
@@ -693,7 +695,9 @@ func _build_wall_fittings() -> void:
 				low.box(white, Vector3(0.006, spot[2] * 0.32, spot[2]), at.call(spot[0], spot[1], z + 1.3))
 		_ram_guard(low, side)
 		for z: float in NOTICES:
-			if z < MAX_SOUTH - 1.5 and not _at_gate(side, z, 0.8):
+			# Im Osten hängt nichts an der Öffnung zum Flur und im Lagerraum.
+			var taken := side > 0.0 and (absf(z - EAST_DOOR) < 4.5 or z > STORE_ROOM.position.y - 1.0)
+			if z < MAX_SOUTH - 1.5 and not taken and not _at_gate(side, z, 0.8):
 				_notice_board(low, side, z)
 		# Schaltschrank in der Nordecke
 		low.box(gray, Vector3(0.28, 1.9, 0.9), at.call(0.14, 1.0, NORTH + 1.4), Vector3.ZERO, 0.02)
@@ -714,7 +718,7 @@ func _ram_guard(geo: Geo, side: float) -> void:
 	var door := SIDE_EXITS[0 if side < 0 else 1]
 	# Im Osten bleibt auch die Stempeluhr neben der Öffnung frei.
 	var gap := Vector2(door - 1.0, door + 1.0) if side < 0 else Vector2(minf(door - EAST_OPENING.x / 2, Entrance.CLOCK.z - 1.0) - 0.1, maxf(door + EAST_OPENING.x / 2, Entrance.CLOCK.z + 1.0) + 0.1)
-	for part: Vector2 in [Vector2(NORTH + 2.2, gap.x), Vector2(gap.y, MAX_SOUTH - 0.4)] if side > 0.0 else _guarded_west():
+	for part: Vector2 in [Vector2(NORTH + 2.2, gap.x), Vector2(gap.y, STORE_ROOM.position.y - 0.2)] if side > 0.0 else _guarded_west():
 		var x := side * (EAST - 0.13)
 		for y: float in [0.24, 0.48]:
 			geo.rod(yellow, 0.045, Vector3(x, y, part.x), Vector3(x, y, part.y), 10)
@@ -903,14 +907,10 @@ func _outer_skin(low: Geo, high: Geo) -> void:
 			for z in SIDE_GATES:
 				piece.call(DOCK_WIDTH, Vector3(-EAST - GAP, 0, z), -90.0, DOCK_HEIGHT)
 			continue
-		# Im Osten bleiben Tür und Fensterfront des Büros frei.
-		var gap := OFFICE_GLASS
-		for part: Vector2 in [Vector2(NORTH - 0.3, EAST_DOOR - EAST_OPENING.x / 2), Vector2(EAST_DOOR + EAST_OPENING.x / 2, gap.position.x), Vector2(gap.end.x, MAX_SOUTH + 0.3)]:
+		for part in _beside_door(MAX_SOUTH - NORTH, (MAX_SOUTH + NORTH) / 2):
 			piece.call(part.y - part.x, Vector3(EAST + GAP, 0, (part.x + part.y) / 2), 90.0, 1.0)
-		low.sheet(skin, Vector2(gap.size.x, CUT - 1.0), Vector3(EAST + GAP, (CUT + 1.0) / 2, gap.get_center().x), Vector3(0, 90, 0))
-		for part: Vector2 in [Vector2(CUT, gap.position.y), Vector2(gap.end.y, HEIGHT)]:
-			high.sheet(skin, Vector2(gap.size.x, part.y - part.x), Vector3(EAST + GAP, (part.x + part.y) / 2, gap.get_center().x), Vector3(0, 90, 0))
 	piece.call(EAST_OPENING.x, Vector3(EAST + GAP, 0, EAST_DOOR), 90.0, EAST_OPENING.y)
+	piece.call(DOOR_WIDTH, Vector3(EAST + GAP, 0, STORE_DOOR), 90.0, DOOR_HEIGHT)
 	piece.call(EAST - WEST + 0.6, Vector3(0, 0, MAX_SOUTH + GAP), 0.0, 1.0)
 	# Nordseite: zwischen den Toren bis zum Sockel, darüber nur der Sturz
 	var gates: Array[Vector3] = [Vector3(0, DRIVE_GATE_WIDTH / 2, 4.5)]
@@ -944,7 +944,7 @@ func _build_facade() -> void:
 		var wall := side * (EAST + 0.3)
 		var end := MAX_SOUTH + 0.9
 		# Im Osten sitzen die Räume des Eingangs an der Wand.
-		for part: Vector2 in [Vector2(NORTH - 0.3, end)] if side < 0.0 else [Vector2(NORTH - 0.3, Entrance.NORTH - 0.1), Vector2(Entrance.BLOCK_SOUTH + 0.1, end)]:
+		for part: Vector2 in [Vector2(NORTH - 0.3, end)] if side < 0.0 else [Vector2(NORTH - 0.3, Entrance.NORTH - 0.1)]:
 			low.box(gravel, Vector3(0.6, 0.06, part.y - part.x), Vector3(wall + side * 0.3, YARD_Y, (part.x + part.y) / 2))
 			low.box(curb, Vector3(0.08, 0.1, part.y - part.x + 0.05), Vector3(wall + side * 0.64, YARD_Y + 0.01, (part.x + part.y) / 2))
 		if side < 0.0:
@@ -1022,6 +1022,15 @@ func _inner_door(low: Geo, at: Vector3, yaw: float) -> void:
 		low.box(yellow, Vector3(0.09, 0.006, 1.0), put.call(-0.5 + i * 0.25, 0.002, 0.62), turn + Vector3(0, 30, 0))
 
 
+## Beton der Stufen und die Bleche an den Toren klingen anders als der Hallenboden.
+func _lay_sounds() -> void:
+	Noises.lay(&"halle", &"step_concrete", _steps)
+	var plates: Array[Rect2] = []
+	for x: float in INBOUND_GATES + outbound_gates():
+		plates.append(Rect2(x - 1.1, NORTH - 1.05, 2.2, 1.9))
+	VehicleSounds.bridges.assign(plates)
+
+
 ## Stahltür mit Vordach und Lampe. yaw 0 zeigt nach Süden, 90 nach Osten.
 func _exit_door(low: Geo, high: Geo, at: Vector3, yaw: float) -> void:
 	var leaf := Geo.paint(Color(0.16, 0.2, 0.25))
@@ -1038,7 +1047,16 @@ func _exit_door(low: Geo, high: Geo, at: Vector3, yaw: float) -> void:
 	for i in STEPS:
 		var tall := -YARD_Y * (STEPS - i) / (STEPS + 1.0)
 		low.box(step, Vector3(1.6, tall, 0.28), put.call(0, YARD_Y + tall / 2, 1.04 + i * 0.28), turn, 0.01)
-	_body(Vector3(1.6, -YARD_Y, 0.9 + STEPS * 0.28), put.call(0, YARD_Y / 2, 0.45 + STEPS * 0.14)).rotation.y = deg_to_rad(yaw)
+	_body(Vector3(1.6, -YARD_Y, 0.9), put.call(0, YARD_Y / 2, 0.45)).rotation.y = deg_to_rad(yaw)
+	# Unter den Stufen liegt eine Schräge, so geht man ohne Sprung hinauf und hinunter.
+	var run := STEPS * 0.28
+	var tilt := atan2(-YARD_Y, run)
+	var ramp := _body(Vector3(1.6, 0.2, Vector2(run, YARD_Y).length()), put.call(0, YARD_Y / 2 - 0.1 * cos(tilt), 0.9 + run / 2 - 0.1 * sin(tilt)))
+	ramp.rotation = Vector3(tilt, deg_to_rad(yaw), 0)
+	ramp.collision_layer = Layers.SLOPE
+	var far := put.call(0.8, 0, 0.9 + run) as Vector3
+	var near := put.call(-0.8, 0, 0) as Vector3
+	_steps.append(Rect2(near.x, near.z, far.x - near.x, far.z - near.z).abs())
 	low.box(frame, Vector3(1.2, 2.2, 0.06), put.call(0, 1.18, 0.02), turn)
 	low.box(leaf, Vector3(1.04, 2.08, 0.05), put.call(0, 1.13, 0.05), turn, 0.01)
 	low.box(steel, Vector3(0.05, 0.2, 0.02), put.call(0.42, 1.12, 0.08), turn)

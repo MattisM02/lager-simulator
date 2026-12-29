@@ -233,6 +233,8 @@ func _skip(delta: float) -> void:
 	if phase == Phase.EVENING:
 		_go_home(rides)
 		return
+	# Noch steht man draußen: Bis zum Schnitt kommen auch die anderen an.
+	_game.crew.call_together()
 	# Die Ansage selbst macht man immer; mit zweimal Bestätigen ist sie fertig.
 	if phase == Phase.MORNING:
 		changed = true
@@ -448,7 +450,7 @@ func _at_hand() -> Array:
 	# Morgens muss man sich umziehen, abends kann man es.
 	if phase == Phase.MORNING and not changed or phase == Phase.EVENING and changed:
 		for spot: Vector3 in [Entrance.MEN_LOCKER, Entrance.WOMEN_LOCKER]:
-			# Nicht durch die Wand: Das Podest der Außentreppe liegt gleich hinter dem Herrenspind.
+			# Nicht durch die Wand: Die beiden Spinde stehen Rücken an Rücken.
 			if _near(spot, REACH) and Entrance._zone(player.global_position) == Entrance._zone(spot):
 				return ["E  Umziehen", _change.bind(spot)]
 	if phase == Phase.MORNING and changed and bet.id != &"" and _near(Entrance.PINBOARD, REACH):
@@ -460,11 +462,11 @@ func _at_hand() -> Array:
 		if can_radio():
 			return ["E  Ansage ändern", radio_used.emit]
 		return ["Heute schon gefunkt", Callable()] if radioed else []
-	if phase == Phase.WORK and _near(Office.TROPHIES + Vector3(0, 0, 0.8), 1.3):
+	if phase == Phase.WORK and _near(Office.TROPHIES - Vector3(0, 0, 0.8), 1.3):
 		return ["E  Meilensteine", trophies_used.emit]
 	if phase == Phase.WORK and player.rig.may_plan.call() and _near(Office.DESK, REACH):
 		return ["E  Planen", player.rig.toggle_plan]
-	if phase == Phase.WORK and _near(Office.BOARD - Vector3(0, 0, 1.4), REACH):
+	if phase == Phase.WORK and _near(Office.BOARD, REACH):
 		return ["E  Ausbauen", board_used.emit]
 	if _near(Entrance.CLOCK, REACH):
 		if phase == Phase.MORNING:
@@ -550,7 +552,7 @@ func way() -> Dictionary:
 			var errand := incidents.way()
 			if errand:
 				return _step(errand[0], errand[1], errand[2])
-			if Entrance.covers(here) or not player.vehicle and not _game.in_warehouse(here):
+			if Entrance.covers(here) and not Office.covers(here) or not player.vehicle and not _game.in_warehouse(here):
 				return _step("Ins Lager", Entrance.HALL_SPOT, &"tuer")
 		Phase.MEETING:
 			return _step("Besprechung", meeting.spot(), &"personal") if not meeting.is_open else {}
