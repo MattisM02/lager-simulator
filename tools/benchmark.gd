@@ -162,7 +162,7 @@ func _count_load() -> void:
 	print("%d Paletten, %d ruhende und %d wache Körper" % [get_nodes_in_group("pallets").size(), root.find_children("*", "RigidBody3D", true, false).size(),
 			Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)])
 	for title: String in places:
-		_stand(places[title][0], places[title][1], places[title][2])
+		stand(places[title][0], places[title][1], places[title][2])
 		await _wait(1.5)
 		await RenderingServer.frame_post_draw
 		print("%-10s %6d Zeichenaufrufe %9d Dreiecke" % [title, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
