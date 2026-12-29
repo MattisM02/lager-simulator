@@ -1,11 +1,11 @@
 extends "res://tools/play_first_order.gd"
 ## Spielt ganze Arbeitstage durch: vom Auto zur Tür, umziehen, stempeln, Aufträge packen, ausstempeln, heimfahren.
 ## Folgt wie play_first_order.gd nur den Anzeigen und drückt echte Tasten. Misst, wie lange Morgen und Tag dauern.
-##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_day.gd -- <Ordner> [pad] [skip] [kurz] [bilder] [saat=3]
+##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_day.gd -- <Ordner> [pad] [skip] [kurz] [bilder] [saat=3] [tage=5] [kauf]
 ## skip: Wege am Morgen und Abend überspringen. kurz: Die Uhr springt nach zwei Minuten Arbeit auf kurz vor Feierabend.
+## tage: so viele Tage. kauf: kauft bei der Arbeit, was der Laden empfiehlt. Nach jedem Tag steht da, womit die Schicht verging.
 ## bilder: Sie springt schon nach fünf Sekunden, für schnelle Bilder von Morgen und Abend.
 
-const DAYS := 2
 ## Kommt man so lange nicht vom Fleck, steht im Protokoll, was im Weg ist.
 const STILL := 60 * 20
 const DAY_SIGNS := [&"tuer", &"spind", &"uhr", &"auto", &"personal"]
@@ -36,11 +36,17 @@ func _run() -> void:
 		await physics_frame
 	var results := []
 	day.ended.connect(func(result: Dictionary) -> void: results.append(result))
-	for number in DAYS:
+	var days := 2
+	for arg in args:
+		if arg.begins_with("tage="):
+			days = int(arg.get_slice("=", 1))
+	_listen()
+	for number in days:
 		var from := _frame
 		while results.size() == number and _frame - from < 60 * 60 * 20:
 			_frame += 1
 			_watch_still()
+			_tally("kauf" in args)
 			if ("kurz" in args or "bilder" in args) and day.is_working() and _frame / 60.0 - marks.get(&"stempeln", INF) > (5.0 if "bilder" in args else 120.0):
 				day.minutes = maxf(day.minutes, Balance.DAY_END - 2.0)
 			if _hud._meeting.is_open or _wait_order > 0 or _is_ordering():
@@ -65,6 +71,7 @@ func _run() -> void:
 			return
 		print("Tag %d: Morgen %.1f s, Schicht %.1f s, Abend %.1f s, Bilanz %s" % [number + 1, marks[&"stempeln"] - from / 60.0,
 				marks.get(&"ausstempeln", 0.0) - marks[&"stempeln"], marks[&"heimfahrt"] - marks.get(&"ausstempeln", 0.0), results[-1]])
+		_sum_up()
 		_most = 300
 		for i in 80:
 			await physics_frame
@@ -178,3 +185,55 @@ func _walk(step: Dictionary) -> void:
 		_side = &"left" if _side == &"right" else &"right"
 	_aside -= 1
 	_move(&"forward" if absf(off) < 0.6 and Vector2(way.x, way.z).length() > 0.25 else &"", _side if _aside > 0 else &"")
+
+
+## Womit die Schicht verging: Schritt -> Sekunden, und was es zum ersten Mal gab.
+var _spent := {}
+var _first := {}
+var _today: Array[String] = []
+
+
+func _listen() -> void:
+	var progress := _game.progress
+	_game.message.connect(func(text: String) -> void: _happens("Meldung", text))
+	progress.leveled.connect(func(level: int) -> void: _happens("Stufe", str(level)))
+	progress.goal_reached.connect(func(goal: Dictionary) -> void: _happens("Ziel", str(goal.get("text", goal.get("id", "")))))
+	progress.milestone_reached.connect(func(id: StringName, tier: int) -> void: _happens("Meilenstein", "%s %d" % [id, tier]))
+	_game.furnished.connect(func(fitting: Dictionary) -> void: _happens("Einrichtung", fitting.name))
+
+
+func _happens(what: String, text: String) -> void:
+	var key := what + ": " + text
+	_today.append("%s %s%s" % [Day.clock_text(_game.day.minutes), key, "" if _first.has(key) else "  (neu)"])
+	_first[key] = true
+
+
+func _tally(buys: bool) -> void:
+	if not _game.day.is_working():
+		return
+	var step: Dictionary = _hud._waypoint.step()
+	var what := "ohne Auftrag" if _game.orders.is_empty() else "warten" if step.is_empty() or not step.get("at", Vector3.INF).is_finite() else String(step.sign) if step.get("sign", &"") else String(step.text).get_slice("×", 0).lstrip("0123456789 ")
+	_spent[what] = _spent.get(what, 0) + 1
+	for order in _game.orders:
+		for quirk in order.quirks:
+			if not _first.has(quirk.id):
+				_first[quirk.id] = true
+				_happens("Besonderer Auftrag", quirk.id)
+	if _frame % 60 == 0 and _game.day.incidents.today != &"" and _game.day.incidents.step >= 0 and not _first.has("%d %s" % [_game.day.number, _game.day.incidents.today]):
+		_first["%d %s" % [_game.day.number, _game.day.incidents.today]] = true
+		_happens("Vorfall", _game.day.incidents.today)
+	if buys and _frame % 300 == 0:
+		var wish := _game.progress.cheapest()
+		if wish != &"" and _game.progress.price(wish) <= _game.money and _game.buy_upgrade(wish):
+			_happens("Ausbau", wish)
+
+
+func _sum_up() -> void:
+	var names := _spent.keys()
+	names.sort_custom(func(one: String, other: String) -> bool: return _spent[one] > _spent[other])
+	print("  Schicht: " + ", ".join(names.slice(0, 12).map(func(name: String) -> String: return "%s %d s" % [name, _spent[name] / 60])))
+	for line in _today:
+		print("  - " + line)
+	print("  Ansage %s / %s, Personal %d, Stufe %d, Geld %d" % [_game.day.focus, _game.progress.variety.today, _game.progress.count(&"personal"), _game.progress.level, _game.money])
+	_spent.clear()
+	_today.clear()

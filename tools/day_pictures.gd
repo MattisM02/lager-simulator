@@ -211,7 +211,7 @@ func _errands(game: Game, folder: String) -> void:
 	game.progress.owned[&"personal"] = 3
 	game.get_node("Hud").show()
 	game.day.running = true
-	game.day.number = 4
+	game.day.number = 11 if "andere" in OS.get_cmdline_user_args() else 4
 	game.day.changed = true
 	game.player.dress(true)
 	game.day.open_shift(&"ernte", &"tempo")
@@ -220,14 +220,14 @@ func _errands(game: Game, folder: String) -> void:
 		await process_frame
 	var from := {&"besuch": Vector3(-1.3, 0, -0.9), &"lkw": Vector3(0.9, 0, 1.4), &"handschuh": Vector3(0.6, 0, 1.4), &"kaffee": Vector3(-1.6, 0, 0),
 			&"post": Vector3(-1.0, 0, -0.9), &"karte": Vector3(-1.0, 0, -0.5), &"hilfe": Vector3(1.0, 0, 1.2)}
-	var only := OS.get_cmdline_user_args().slice(2)
+	var only := Array(OS.get_cmdline_user_args().slice(2)).filter(func(arg: String) -> bool: return arg != "andere")
 	for id: StringName in Incidents.LIST.keys() + [&"mittag"]:
 		if only and String(id) not in only:
 			continue
 		var errand := game.day.incidents
 		errand.today = id if id != &"mittag" else &""
 		errand.step = -1
-		game.day.minutes = Incidents.starts(4) + 1.0 if id != &"mittag" else Balance.DAY_LUNCH.x + 2.0
+		game.day.minutes = Incidents.starts(game.day.number) + 1.0 if id != &"mittag" else Balance.DAY_LUNCH.x + 2.0
 		await process_frame
 		await process_frame
 		var at := errand.place(Incidents.LIST[id].steps[0][0] if id != &"mittag" else &"theke")

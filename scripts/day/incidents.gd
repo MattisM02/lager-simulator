@@ -4,6 +4,18 @@ extends Node
 ## die Kantine. Alles freiwillig und kurz; wer nicht mag, verliert nichts. Ein neuer Vorfall ist eine neue Zeile in LIST.
 ## Was heute los ist, steht als einfache Werte in today, step und active: Daraus ergibt sich, was man sieht und hört.
 
+## Wer von draußen kommt: Besuch im Sakko, Fahrer in Arbeitsjacke und Jeans.
+const GUESTS := {
+	&"besuch": [
+		{"body": "f101", "head": "sf003", "jacket": Color(0.5, 0.36, 0.22), "trousers": Color(0.09, 0.1, 0.13), "habit": &"ruecken", "soil": 0.0, "mood": {"smile": 0.6, "brows": 0.3}},
+		{"body": "m107", "head": "m102", "skin": Vector3(0.42, 0.27, 0.2), "jacket": Color(0.3, 0.34, 0.4), "trousers": Color(0.34, 0.28, 0.2), "habit": &"vorn", "soil": 0.0, "mood": {"smile": 0.45, "brows": 0.2}},
+	],
+	&"lkw": [
+		{"body": "m107", "head": "m105", "jacket": Color(0.46, 0.07, 0.05), "trousers": Color(0.1, 0.17, 0.32), "habit": &"huefte_rechts", "soil": 0.6, "beard": 0.7, "girth": 0.05, "mood": {"smile": 0.1, "brows": -0.1}},
+		{"body": "f101", "head": "sf004", "gloves": Color(0.2, 0.2, 0.2), "jacket": Color(0.08, 0.3, 0.2), "trousers": Color(0.1, 0.17, 0.32), "habit": &"verschraenkt", "soil": 0.5, "mood": {"smile": 0.3, "brows": 0.1}},
+	],
+}
+
 ## news: Meldung, wenn es losgeht. note: So kündigt es die Pinnwand am Vortag an. steps: [Ort, Taste, Wegweiser, Zeichen].
 ## says: was dort jemand sagt; person: steht am ersten Ort. thing: liegt am ersten Ort. effects: Faktoren wie in
 ## Variety.DAYS, für Balance.INCIDENT_LASTS. pays: Dank in Geld. done: Meldung danach. staff: nur mit Personal.
@@ -293,10 +305,19 @@ func _build_figure(at: Vector3) -> void:
 	var data: Dictionary = LIST[today]
 	if data.has("person"):
 		var person := Avatar.new()
-		person.outfit = Crew.outfit((_game.day.number + 3) % Crew.LOOKS.size()).merged({"gear": []}, true)
+		var faces: Array = GUESTS[today]
+		person.outfit = Crew.outfit(0).merged({"gear": []}, true).merged(faces[_game.day.number / LIST.size() % faces.size()], true)
 		_figure = person
 		_game.add_child(person)
 		person.dress(false)
+		# Kommt von draußen: ein wenig Licht von vorn, sonst steht das Gesicht im Schatten.
+		var light := OmniLight3D.new()
+		light.position = Vector3(0.25, 1.85, -0.95)
+		light.light_energy = 0.5
+		light.light_specular = 0.1
+		light.omni_range = 1.9
+		light.light_color = Color(1.0, 0.95, 0.88)
+		person.add_child(light)
 		person.position = at + (Vector3(-0.1, 0, 0) if today == &"besuch" else Vector3.ZERO)
 		person.rotation.y = PI / 2 if today == &"besuch" else PI
 		_speech = Speech.new()

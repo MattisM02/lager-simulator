@@ -20,7 +20,8 @@ var _game: Game
 var _drive: Drive
 var _scene: DriveScene
 var _view: SubViewport
-var _calm: Meter
+var _cup: CoffeeCup
+var _coin: Glyph
 var _teach: PanelContainer
 ## Was gerade zur Wahl steht, und danach kurz, was daraus wurde.
 var _ask: PanelContainer
@@ -98,19 +99,16 @@ func _exit_tree() -> void:
 func _build_hud() -> void:
 	var pill := Ui.panel(self, Ui.glass(10))
 	pill.mouse_filter = MOUSE_FILTER_IGNORE
-	Ui.place(pill, PRESET_CENTER_BOTTOM, Rect2(-85, -Ui.MARGIN - 38, 170, 38))
+	Ui.place(pill, PRESET_BOTTOM_LEFT, Rect2(Ui.MARGIN, -Ui.MARGIN - 60, 108, 60))
 	var row := Ui.row(pill, 9)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(Glyph.new(&"stern", 20))
-	_calm = Meter.new(5)
-	_calm.color = Ui.MONEY
-	_calm.size_flags_horizontal = SIZE_EXPAND_FILL
-	_calm.size_flags_vertical = SIZE_SHRINK_CENTER
-	row.add_child(_calm)
-	_calm.show_value(1.0, false)
+	_cup = CoffeeCup.new()
+	row.add_child(_cup)
+	_coin = Glyph.new(&"muenze", 20)
+	row.add_child(_coin)
 	_teach = Ui.panel(self, Ui.glass(10))
 	_teach.mouse_filter = MOUSE_FILTER_IGNORE
-	Ui.place(_teach, PRESET_CENTER_BOTTOM, Rect2(-120, -Ui.MARGIN - 38 - Ui.GAP - 40, 240, 40))
+	Ui.place(_teach, PRESET_CENTER_BOTTOM, Rect2(-120, -Ui.MARGIN - 40, 240, 40))
 	var keys := Ui.row(_teach, 7)
 	keys.alignment = BoxContainer.ALIGNMENT_CENTER
 	for entry: Array in [["W", "Gas"], ["S", "Bremse"]]:
@@ -118,7 +116,7 @@ func _build_hud() -> void:
 		Ui.label(keys, Ui.SMALL, Ui.MUTED).text = entry[1]
 	var middle := CenterContainer.new()
 	middle.mouse_filter = MOUSE_FILTER_IGNORE
-	Ui.place(middle, PRESET_CENTER_BOTTOM, Rect2(-300, -Ui.MARGIN - 38 - Ui.GAP - 48, 600, 48))
+	Ui.place(middle, PRESET_CENTER_BOTTOM, Rect2(-300, -Ui.MARGIN - 48, 600, 48))
 	add_child(middle)
 	_ask = Ui.panel(middle, Ui.glass(12))
 	_ask.mouse_filter = MOUSE_FILTER_IGNORE
@@ -179,8 +177,8 @@ func _process(delta: float) -> void:
 		if skipping >= 1.0:
 			_finish(false)
 	_scene.show_drive(delta)
-	_calm.show_value(_drive.calm)
-	_calm.color = Ui.MONEY if _drive.calm >= Balance.DRIVE_CALM else Ui.MUTED
+	_cup.tick(delta, _drive.calm, _drive.push)
+	_coin.modulate.a = 1.0 if _drive.calm >= Balance.DRIVE_CALM else 0.25
 	_show_ask(delta)
 	# Wer das Gas noch nicht gefunden hat, sieht die Tasten weiter.
 	_teach.visible = not _ask.visible and (_used.x < 0.1 or _drive.seconds < TEACH and _used.y < 0.1)

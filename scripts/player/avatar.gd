@@ -179,9 +179,10 @@ func dress(for_work: bool) -> void:
 ## Zeigt die Ausbauten an der Spielfigur: Schuhe, Tragegurt und ab Lagerstufe 10 den goldenen Helm.
 func equip(shoes: int, harness: int, level: int) -> void:
 	_gear = [shoes, harness, level]
-	_body_look.set_shader_parameter("vest", Color(0, 0, 0, 0) if _works else HOME_JACKET)
+	_body_look.set_shader_parameter("vest", Color(0, 0, 0, 0) if _works else outfit.get("jacket", HOME_JACKET))
 	_body_look.set_shader_parameter("plain", not _works)
-	_body_look.set_shader_parameter("cloth", Color(0, 0, 0, 0) if _works else HOME_CLOTH)
+	_body_look.set_shader_parameter("cloth", Color(0, 0, 0, 0) if _works else outfit.get("jacket", HOME_CLOTH))
+	_body_look.set_shader_parameter("legs", Color(0, 0, 0, 0) if _works else outfit.get("trousers", Color(0, 0, 0, 0)))
 	_helmet_look.set_shader_parameter("stowed", not _works)
 	if not _works:
 		shoes = 0
