@@ -115,6 +115,12 @@ static func _next_step(game: Game) -> Dictionary:
 	var ahead := _order_ahead(game, Order.best_for(open, carrier.load_pallet if carrier else null, player.carried))
 	if ahead:
 		return ahead
+	# Fehlt etwas, das erst Platz im Wareneingang braucht, wird eingelagert: Dafür ist man gerade aufgestiegen.
+	var making_room := player.vehicle != null and player.vehicle.has_fork and _waits_for_room(game, open)
+	if making_room and (carrier == null or _is_single(carrier.load_pallet)):
+		var clearing := _store(game)
+		if clearing:
+			return clearing
 	var lowered := _lower(game, open)
 	if lowered:
 		return lowered
@@ -510,11 +516,9 @@ static func _lower(game: Game, open: Array[Order]) -> Dictionary:
 	if not player.vehicle is Forklift:
 		return {}
 	var load := player.vehicle.load_pallet
-	if load and (load.fresh or load.stack or load.contents().size() != 1):
+	if load and not _is_single(load):
 		return {}
-	var begun := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
-			func(vehicle: Vehicle) -> bool: return vehicle != player.vehicle and vehicle.load_pallet != null and not vehicle.load_pallet.fresh)) as Vehicle
-	var pallet := begun.load_pallet if begun else _started(player, open)
+	var pallet := _waiting(player, open)
 	if pallet == null:
 		return {}
 	var there := pallet.contents()
@@ -538,6 +542,40 @@ static func _lower(game: Game, open: Array[Order]) -> Dictionary:
 		if sources:
 			return _step(Words.of("%s herunterholen") % Goods.title(good), sources[0].global_position, 1.0, good, &"palette")
 	return brought
+
+
+## Angebrochene Ware einer Sorte, also nichts Gepacktes und nichts Frisches.
+static func _is_single(pallet: Pallet) -> bool:
+	return not (pallet.fresh or pallet.stack or pallet.contents().size() != 1)
+
+
+## Die angefangene Auftragspalette, während man auf einem anderen Fahrzeug sitzt.
+static func _waiting(player: Player, open: Array[Order]) -> Pallet:
+	var begun := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
+			func(vehicle: Vehicle) -> bool: return vehicle != player.vehicle and vehicle.load_pallet != null and not vehicle.load_pallet.fresh)) as Vehicle
+	return begun.load_pallet if begun else _started(player, open)
+
+
+## Was als Nächstes auf die angefangene Palette gehört, ist nirgends da und lässt sich nicht bestellen, weil der
+## Wareneingang voll ist. Dieselbe Reihenfolge wie zu Fuß in _pack(), sonst schicken sich beide im Kreis.
+static func _waits_for_room(game: Game, open: Array[Order]) -> bool:
+	if not game.free_inbound_slots().is_empty():
+		return false
+	var pallet := _waiting(game.player, open)
+	if pallet == null:
+		return false
+	var order := Order.best_for(open, pallet)
+	var there := pallet.contents()
+	var missing := false
+	for good: StringName in Stack.in_order(order.lines) if order.is_stacked() else order.lines.keys():
+		if there.get(good, 0) >= order.lines[good]:
+			continue
+		if not game.sources_of(good).is_empty() or game.reserved_slots().any(func(slot: int) -> bool: return game.reserved_good(slot) == good):
+			return false
+		if order.is_stacked():
+			return true
+		missing = true
+	return missing
 
 
 ## Was auf der Gabel ist, an diesen Platz stellen.

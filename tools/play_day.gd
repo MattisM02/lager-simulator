@@ -153,6 +153,8 @@ func _watch_still() -> void:
 
 const LOST := 60 * 60
 var _goal_since := 0
+## Wo er zuletzt war und wohin er sah.
+var _trail := PackedStringArray()
 var _goal_was := Vector3.INF
 
 
@@ -164,6 +166,10 @@ func _watch_goal() -> void:
 	if not _game.day.is_working() or not to.is_finite() or to.distance_to(_goal_was) > 1.0:
 		_goal_was = to
 		_goal_since = _frame
+	if _frame % 300 == 0:
+		var at := _player.global_position
+		_trail.append("(%.1f %.1f)%.1f" % [at.x, at.z, _player.vehicle.global_rotation.y if _player.vehicle else _player.rig.yaw])
+		_trail = _trail.slice(-12)
 	if _frame - _goal_since < LOST:
 		return
 	_goal_since = _frame
@@ -176,6 +182,7 @@ func _watch_goal() -> void:
 			var off := other.global_position - _player.global_position
 			if other != vehicle and absf(off.y) < 1.0 and off.length() < 4.0 and not (vehicle and other == vehicle.load_pallet):
 				print("     daneben: %s bei %s" % [kind, other.global_position.snappedf(0.1)])
+	print("     Spur alle 5 s: %s" % " ".join(_trail))
 	if vehicle:
 		print("     Drehung %.2f, Tempo %.2f, ausgerichtet %s, am Tor %s, Lenkversuche %d" % [vehicle.global_rotation.y, vehicle.speed, _lined_up, _at_gate, _tight])
 	_happens("Verfahren", "abgekürzt, %s" % step.text)
