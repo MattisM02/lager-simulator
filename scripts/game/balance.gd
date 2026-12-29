@@ -175,6 +175,8 @@ const TOUR_STEP := 0.5
 const TOUR_FULL := 3
 ## Nach so vielen eingelagerten Paletten am Stück führt der Wegweiser zurück zum eigenen Auftrag, auch wenn noch welche warten.
 const STORE_IN_ROW := TOUR_FULL
+## Mit dem BT nur so viele: Den freien Platz füllt der Einkauf gleich wieder, sonst käme man nie zum Packen.
+const STORE_ON_JACK := 1
 ## So viele Plätze im Wareneingang lässt der Nachschub auf Vorrat frei (was einem Auftrag fehlt, darf sie nehmen), sonst könnte man selbst nichts mehr bestellen.
 const INBOUND_SPARE := 2
 

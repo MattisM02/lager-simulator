@@ -106,7 +106,7 @@ static func next_step(game: Game) -> Dictionary:
 		return lowered
 	if carrier == null:
 		# Auf dem Stapler liegt Einlagern näher als Packen. Nach ein paar Paletten am Stück geht der eigene Auftrag vor.
-		if player.stored_in_row < Balance.STORE_IN_ROW and (player.vehicle is Forklift or player.vehicle and player.vehicle.has_fork and game.free_inbound_slots().is_empty() and game.reserved_slots().is_empty()):
+		if player.stored_in_row < (Balance.STORE_IN_ROW if player.vehicle is Forklift else Balance.STORE_ON_JACK) and (player.vehicle is Forklift or player.vehicle and player.vehicle.has_fork and game.free_inbound_slots().is_empty() and game.reserved_slots().is_empty()):
 			var storing := _store(game)
 			if storing:
 				return storing

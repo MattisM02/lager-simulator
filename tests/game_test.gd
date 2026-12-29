@@ -1247,7 +1247,7 @@ func test_whole_guide_returns_to_the_order_after_storing() -> void:
 	_player.enter(_vehicle("BT"))
 	await physics_frames(3)
 	check(Guide.next_step(_game).text == "Palette aufnehmen", "Zuerst wird eingelagert: %s" % Guide.next_step(_game))
-	for i in Balance.STORE_IN_ROW:
+	for i in Balance.STORE_ON_JACK:
 		var stored := Pallet.create(&"gurken", 4)
 		_game.add_child(stored)
 		_game._reward_storing(stored)
