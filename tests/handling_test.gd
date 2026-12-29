@@ -28,13 +28,12 @@ func test_handling_puts_a_crate_down_and_picks_it_up_again() -> void:
 	check(_player.vehicle == null, "sitzt plötzlich im Fahrzeug")
 
 
-func test_handling_holding_puts_everything_down() -> void:
+func test_handling_puts_down_the_one_unit() -> void:
 	await _start()
 	await _stand(FREE)
-	_player.max_carried = 4
-	_player.carry([&"aepfel", &"aepfel", &"zitronen", &"zitronen"])
+	_player.carry([&"zitronen"])
 	await _hold([KEY_F], 100)
-	check(_player.carried.is_empty() and _lying().size() == 4, "%d Kisten am Boden" % _lying().size())
+	check(_player.carried.is_empty() and _lying().size() == 1, "%d Kisten am Boden" % _lying().size())
 
 
 func test_handling_aims_generously_at_what_you_look_at() -> void:
@@ -58,7 +57,6 @@ func test_handling_aims_generously_at_what_you_look_at() -> void:
 ## Ein Druck, ein Teil, und zwar das angesehene. Gehalten passiert nichts weiter.
 func test_handling_one_press_takes_one_thing() -> void:
 	await _start()
-	_player.max_carried = 5
 	for taps: int in [0, 1]:
 		Settings.change(&"tasten", taps)
 		for pad: bool in [false, true]:
@@ -81,13 +79,14 @@ func test_handling_one_press_takes_one_thing() -> void:
 func test_handling_every_press_counts() -> void:
 	await _start()
 	await _stand(FREE)
-	_player.max_carried = 5
 	for i in 6:
 		await _lay(FREE + Vector3(-0.6 + i % 3 * 0.6, 0, -1.0 - i / 3 * 0.8))
 	for i in 5:
 		_look_at(_lying()[0].global_position)
 		await _tap(KEY_E)
-		check(_player.carried.size() == i + 1, "Druck %d geht verloren" % (i + 1))
+		check(_player.carried.size() == 1, "Druck %d geht verloren" % (i + 1))
+		_player.carry([])
+	_player.carry([&"aepfel"])
 	_look_at(_lying()[0].global_position)
 	check(_player.find_target() == null and not _player.prompt().begins_with("E"), "bietet an, was nicht geht")
 
@@ -352,14 +351,13 @@ func test_handling_keys_can_be_tapped_instead_of_held() -> void:
 	await physics_frames(5)
 	await _hold([KEY_W], 5)
 	check(not _player.sprinting, "rennt nach dem Stehenbleiben von selbst weiter")
-	_player.max_carried = 8
 	await _stand(FREE)
 	var pallet := _pallet(FREE + Vector3(0, 0, -1.6), &"zitronen", 8)
 	await physics_frames(3)
 	_look_at(pallet.top_place().origin)
 	await _tap(KEY_E)
 	await _seconds(1.6)
-	check(_player.carried.size() == 8 and not _player._latched, "%d von 8 nach einem Antippen" % _player.carried.size())
+	check(_player.carried.size() == 1, "%d nach einem Antippen" % _player.carried.size())
 
 
 func test_handling_throw_goes_further_the_longer_you_hold() -> void:
@@ -856,13 +854,16 @@ func test_handling_sorts_a_mess_piece_by_piece() -> void:
 		check(signs.size() == Assist.SIGNS and broken.size() == 2, "%d Zeichen, %d davon für Kaputtes" % [signs.size(), broken.size()])
 		check(signs.all(func(it: GlyphSprite) -> bool: return Vector2(it.global_position.x - FREE.x, it.global_position.z - FREE.z).length() < near[Assist.SIGNS] + 0.1), "Zeichen über Entferntem")
 		var presses := 0
+		var whole: Array[StringName] = []
 		while not _lying().is_empty() and presses < 20:
 			_look_at(_lying()[0].grip_point())
 			await _press(pad, KEY_E, JOY_BUTTON_X)
 			await physics_frames(2)
 			presses += 1
+			whole.append_array(_player.carried)
+			_player.carry([])
 		check(presses == 9, "%d Griffe für 9 Teile (Gamepad %s)" % [presses, pad])
-		check(_player.carried.size() == 4 and not &"gurken" in _player.carried, "in der Hand: %s (Gamepad %s)" % [_player.carried, pad])
+		check(whole.size() == 4 and not &"gurken" in whole, "in der Hand: %s (Gamepad %s)" % [whole, pad])
 		_look_at(bin.global_position)
 		await _press(pad, KEY_E, JOY_BUTTON_X)
 		check(_player.tidy.scraps.is_empty(), "noch %d Bruch im Sack (Gamepad %s)" % [_player.tidy.scraps.size(), pad])
@@ -954,14 +955,16 @@ func test_handling_takes_back_what_is_wrong() -> void:
 			await physics_frames(3)
 			check(_player.prompt().begins_with("E  %s zurücknehmen" % Goods.title(&"zitronen")), _player.prompt())
 			await _press(pad, KEY_E, JOY_BUTTON_X)
-		check(_player.carried == ([&"zitronen", &"zitronen"] as Array[StringName]), "in der Hand: %s" % [_player.carried])
+			check(_player.carried == ([&"zitronen"] as Array[StringName]), "in der Hand: %s" % [_player.carried])
+			_player.carry([])
 		check(pallet.crates == ([&"aepfel", &"aepfel", &"aepfel", &"aepfel"] as Array[StringName]), "auf der Palette: %s" % [pallet.crates])
 	var home := _pallet(FREE + Vector3(-3.5, 0, 0.8), &"zitronen", 4)
 	await _stand(FREE + Vector3(-2.2, 0, 0.8))
+	_player.carry([&"zitronen"])
 	_look_at(home.top_place().origin)
 	await physics_frames(3)
 	await _tap(KEY_E)
-	check(_player.carried.is_empty() and home.crates.size() == 6, "nicht zurückgelegt: %s" % [_player.carried])
+	check(_player.carried.is_empty() and home.crates.size() == 5, "nicht zurückgelegt: %s" % [_player.carried])
 
 
 func test_handling_early_tap_lifts_the_pallet() -> void:

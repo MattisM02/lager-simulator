@@ -286,7 +286,7 @@ static func _pack(game: Game, carrier: Vehicle, order: Order, hand: bool) -> Dic
 		# Was schon in der Hand liegt, kommt zuerst darauf: Es ist schwerer.
 		if turn != &"" and player.carried and player.carried.back() != heap.good:
 			continue
-		if heap is Fallen and (turn == &"" or heap.good == turn) and not heap.broken and player.room_for(heap.good) > 0 and contents.get(heap.good, 0) + player.carried.count(heap.good) < order.lines.get(heap.good, 0) \
+		if heap is Fallen and (turn == &"" or heap.good == turn) and not heap.broken and player.has_free_hands() and contents.get(heap.good, 0) + player.carried.count(heap.good) < order.lines.get(heap.good, 0) \
 				and heap.global_position.distance_to(pallet.global_position) < 6.0:
 			return _on_foot(_step(Words.of("%s aufheben") % heap.title(), heap.global_position, 0.8, heap.good, &"", "%d×" % heap.count), player)
 	var in_hand := {}
@@ -313,7 +313,7 @@ static func _pack(game: Game, carrier: Vehicle, order: Order, hand: bool) -> Dic
 	# Liegt etwas Fehlendes näher am Boden, hebt man das auf, statt neues zu holen.
 	var lying := _nearest(player, player.get_tree().get_nodes_in_group("lying").filter(func(crate: Node3D) -> bool:
 			return (turn == &"" or crate.good == turn and (player.carried.is_empty() or player.carried.back() == turn)) and order.lines.get(crate.good, 0) > contents.get(crate.good, 0) + in_hand.get(crate.good, 0)))
-	if lying and player.room_for(lying.good) > 0 and (where == null or _far(player, lying) < _far(player, where)):
+	if lying and player.has_free_hands() and (where == null or _far(player, lying) < _far(player, where)):
 		return _on_foot(_step(Words.of("%s aufheben") % Goods.title(lying.good), lying.global_position, 0.6, lying.good), player)
 	# Hände voll oder nichts mehr zu holen: erst abstellen.
 	var at_work := order.is_stacked() and not player.vehicle and sqrt(_far(player, pallet)) < AT_PALLET
@@ -324,14 +324,14 @@ static func _pack(game: Game, carrier: Vehicle, order: Order, hand: bool) -> Dic
 		early = not heavier.is_empty()
 		if fetch not in heavier:
 			where = null
-	if early and (where == null or player.room_for(fetch) <= 0):
+	if early and (where == null or not player.has_free_hands()):
 		var later := _step(Words.of("%s kommt später: daneben abstellen") % Goods.title(player.carried.back()), pallet.global_position, 1.0, &"", &"abstellen", "später")
 		later["key"] = "put_down"
 		return later
-	if not player.carried.is_empty() and not early and (fetch == &"" or where == null or player.room_for(fetch) <= 0 or at_work or order.fixed_goods() and fetch not in player.carried):
+	if not player.carried.is_empty() and not early and (fetch == &"" or where == null or not player.has_free_hands() or at_work or order.fixed_goods() and fetch not in player.carried):
 		var top: StringName = player.carried.back()
 		if order.is_stacked() and pallet.stack and not _asked("platz", [pallet, pallet.stack.mark(), top, player.carried.count(top)], func() -> bool:
-				return pallet.stack.has_room(top, mini(player.carried.count(top), Goods.grip(top)))):
+				return pallet.stack.has_room(top, 1)):
 			var aside := _step("Passt nirgends mehr: erst auf den Boden, dann umstapeln", pallet.global_position, 1.0, top, &"abstellen", "umstapeln")
 			aside["key"] = "put_down"
 			return aside
@@ -405,8 +405,7 @@ static func _too_far(game: Game, carrier: Vehicle, where: Pallet, order: Order) 
 	for good: StringName in order.lines:
 		var source := _on_way(player, game.sources_of(good), where)
 		if source and order.lines[good] > there.get(good, 0):
-			var grips := float(order.lines[good] - there.get(good, 0)) / Goods.grip(good)
-			var trips := ceili(grips * Player.MAX_CARRIED / (player.max_carried * Balance.CARRIED_GRIPS))
+			var trips: int = order.lines[good] - there.get(good, 0)
 			saved += trips * (pallet.global_position.distance_to(source.global_position) - where.global_position.distance_to(source.global_position))
 	return saved > Balance.RIDE_WORTH
 
@@ -415,7 +414,7 @@ static func _too_far(game: Game, carrier: Vehicle, where: Pallet, order: Order) 
 ## Das Probieren dauert bis zu einer Zehntelsekunde und läuft darum im Hintergrund. Leer, solange es keine Antwort gibt.
 static func _plan(pallet: Pallet, order: Order, carried: Array) -> Dictionary:
 	var held: StringName = carried.back() if carried else &""
-	var count := mini(carried.count(held), Goods.grip(held)) if held else 0
+	var count := 1 if held else 0
 	var stack := pallet.stack if pallet.stack else Stack.new()
 	var key := [stack.mark(), order.lines.hash(), held, count, Stack.mode]
 	if _rest_task >= 0 and WorkerThreadPool.is_task_completed(_rest_task):

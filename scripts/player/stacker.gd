@@ -214,11 +214,20 @@ static func _spot(stack: Stack, eye: Vector3, gaze: Vector3) -> Vector2:
 	return last
 
 
+## Der angebrochene Griff, auf den man blickt. Ein Stück daneben gilt noch, der nächste zuerst: Man trägt Packung für Packung
+## und soll nicht jedes Mal genau zielen.
 static func _open_grip(stack: Stack, spot: Vector2, good: StringName, count: int) -> Stack.Piece:
+	var best: Stack.Piece = null
+	var least: float = Stack.rules().assist
 	for each in stack.pieces:
-		if each.good == good and each.count + count <= Stack.grip(good) and each.rect().has_point(spot) and stack.is_free(each):
-			return each
-	return null
+		if each.good != good or each.count + count > Stack.grip(good):
+			continue
+		var area := each.rect()
+		var away := spot.distance_to(spot.clamp(area.position, area.end))
+		if away <= least and stack.is_free(each):
+			least = away
+			best = each
+	return best
 
 
 ## Der nächste Platz im Raster, der gut trägt, wenn der Blick nahe genug liegt. Wo die Vorschau schon hängt, hält er etwas

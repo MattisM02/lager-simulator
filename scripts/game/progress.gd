@@ -284,7 +284,7 @@ func effect(id: StringName, at: int) -> String:
 	match id:
 		&"vertraege": return tr("+%d %% Erlös") % _percent(_contracts(at) - 1.0)
 		&"schuhe": return tr("+%d %% Gehtempo") % _percent(Balance.WALK_STEP * at)
-		&"tragen": return tr("%d Kisten tragen") % (Player.MAX_CARRIED + Balance.CARRY_STEP * at)
+		&"tragen": return tr("+%d %% Gehtempo mit Ware in der Hand") % _percent(Balance.LADEN_STEP * at)
 		&"auftraege": return tr("%d Aufträge, alle %d s") % [Game.MAX_ORDERS + at, roundi(_interval(at))]
 		&"personal": return tr("%d eingestellt") % at
 		&"einkauf": return tr("–%d %% Einkaufspreis") % _percent(Balance.DISCOUNT_STEP * at) if at else tr("voller Einkaufspreis")
@@ -292,7 +292,7 @@ func effect(id: StringName, at: int) -> String:
 		&"sprint": return tr("+%d %% beim Rennen") % _percent(Balance.SPRINT_STEP * at)
 		&"ausdauer": return tr("%d s rennen") % roundi(Balance.BREATH * (1.0 + Balance.BREATH_STEP * at))
 		&"rutschen": return tr("+%d %% Rutschweite") % _percent(Balance.SLIDE_STEP * at)
-		&"griff": return tr("+%d %% Packtempo") % _percent(Balance.HANDS_STEP * at)
+		&"griff": return tr("+%s m Reichweite") % Words.decimal(Balance.ARM_STEP * at)
 		&"ansporn": return tr("Ansporn hält %d s") % roundi(Balance.BOOST + Balance.BOOST_STEP * at)
 		&"serie": return tr("Serie hält %d s") % roundi(Balance.STREAK_TIME + Balance.STREAK_LONGER * at)
 		&"ameise_antritt": return tr("+%d %% Antritt und Bremse") % _percent(Balance.BRAKE_STEP * at)
@@ -360,8 +360,12 @@ func slide_factor() -> float:
 
 
 ## So viel schneller folgen die Griffe aufeinander.
-func hands_factor() -> float:
-	return 1.0 + Balance.HANDS_STEP * count(&"griff")
+func laden_factor() -> float:
+	return 1.0 + Balance.LADEN_STEP * count(&"tragen")
+
+
+func longer_arm() -> float:
+	return Balance.ARM_STEP * count(&"griff")
 
 
 func boost_time() -> float:

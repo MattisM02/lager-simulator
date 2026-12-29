@@ -124,34 +124,12 @@ func _fetch_empty() -> Duty:
 	return Duty.new(&"holen", order).mount(jack).grab(pallet)
 
 
-## So viele der nächsten Kisten, wie man auf einmal trägt.
-func _handful(from: int) -> int:
-	var good := goods[from]
-	if plan == null:
-		var count := 0
-		while from + count < goods.size() and goods[from + count] == good and count < CrewMember.HANDFUL:
-			count += 1
-		return count
-	var before := 0
-	var result := 0
-	var high := 0.0
-	for piece in plan.pieces:
-		if before >= from:
-			var size := Stack.block(good, piece.count).y
-			if piece.good != good or result and high + size > HoldPose.MOST_HIGH:
-				break
-			result += piece.count
-			high += size
-		before += piece.count
-	return maxi(result, 1)
-
-
 ## Von unten: Was oben liegt, holt der Stapler herunter.
-func _source(good: StringName, amount: int) -> Pallet:
+func _source(good: StringName) -> Pallet:
 	var best: Pallet = null
 	var least := INF
 	for found in game.pick_sources(good):
-		if not is_within_reach(found) or found.contents().get(good, 0) < mini(amount, order.lines[good]):
+		if not is_within_reach(found) or good not in found.crates:
 			continue
 		# Angebrochene zuerst, sonst die nächste.
 		var far := found.global_position.distance_to(jack.position) + found.crates.size() * 0.1
@@ -167,8 +145,7 @@ static func is_within_reach(found: Pallet) -> bool:
 
 func _pick(there: int) -> Duty:
 	var good := goods[there]
-	var amount := _handful(there)
-	var source := _source(good, amount)
+	var source := _source(good)
 	if source == null:
 		stuck = Duty.NO_GOODS
 		return null
@@ -181,15 +158,12 @@ func _pick(there: int) -> Duty:
 	var duty := Duty.new(&"packen", order).mount(jack)
 	if jack.position.distance_to(stop.at) > 0.3:
 		duty.drive(stop.at, stop.look)
-	# Alles, was hier liegt, in einem Halt.
+	# Alles, was hier liegt, in einem Halt, Einheit für Einheit.
 	var left: int = source.contents().get(good, 0)
-	while there < goods.size() and goods[there] == good:
-		amount = _handful(there)
-		if amount > left:
-			break
-		duty.take(source, amount, good).put(pallet, plan)
-		there += amount
-		left -= amount
+	while there < goods.size() and goods[there] == good and left > 0:
+		duty.take(source, 1, good).put(pallet, plan)
+		there += 1
+		left -= 1
 	return duty
 
 
