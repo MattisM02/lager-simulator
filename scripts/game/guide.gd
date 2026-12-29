@@ -107,7 +107,8 @@ static func next_step(game: Game) -> Dictionary:
 	var contents := pallet.contents()
 	for good: StringName in contents:
 		var extra: int = contents[good] - order.lines.get(good, 0)
-		if extra > 0:
+		# Mit vollen Händen kann man nichts herunternehmen: Dann kommt erst das Abstellen.
+		if extra > 0 and player.carried.is_empty():
 			var back := _step(Words.of("%d× %s zu viel") % [extra, Goods.title(good)], pallet.global_position, 1.0, good, &"", "−%d" % extra)
 			back["wrong"] = true
 			return _on_foot(back, player)
@@ -149,7 +150,7 @@ static func next_step(game: Game) -> Dictionary:
 		return _on_foot(_step(Words.of("%s aufheben") % Goods.title(lying.good), lying.global_position, 0.6, lying.good), player)
 	# Hände voll oder nichts mehr zu holen: erst abstellen.
 	var at_work := order.is_stacked() and not player.vehicle and sqrt(_far(player, pallet)) < AT_PALLET
-	if not player.carried.is_empty() and (fetch == &"" or player.room_for(fetch) <= 0 or at_work or order.fixed_goods() and fetch not in player.carried):
+	if not player.carried.is_empty() and (fetch == &"" or where == null or player.room_for(fetch) <= 0 or at_work or order.fixed_goods() and fetch not in player.carried):
 		var top: StringName = player.carried.back()
 		if order.is_stacked() and pallet.stack and not _asked("platz", [pallet, pallet.crates.size(), top, player.carried.count(top)], func() -> bool:
 				return pallet.stack.has_room(top, (player.carried.count(top) - 1) % Goods.grip(top) + 1)):

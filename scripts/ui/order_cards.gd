@@ -71,14 +71,14 @@ class Card extends PanelContainer:
 		var grid := GridContainer.new()
 		_grid = grid
 		grid.columns = 2
-		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("h_separation", 4)
 		grid.add_theme_constant_override("v_separation", 3)
 		grid.mouse_filter = MOUSE_FILTER_IGNORE
 		lines.add_child(grid)
 		for i in Order.MOST_KINDS:
-			var cell := Ui.row(grid, 4)
-			cell.custom_minimum_size.x = (WIDTH - 28.0) / 2
-			cell.add_child(_picture(20))
+			var cell := Ui.row(grid, 2)
+			cell.custom_minimum_size.x = (WIDTH - 24.0) / 2
+			cell.add_child(_picture(18))
 			# Zweistellige Mengen und der längste Name müssen in die halbe Karte passen.
 			var text := Ui.label(cell, Ui.SMALL)
 			text.size_flags_horizontal = SIZE_EXPAND_FILL

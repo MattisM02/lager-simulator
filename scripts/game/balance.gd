@@ -334,6 +334,10 @@ const QUIRK_PAIRS := 0.35
 const QUIRK_GRADES: Array[int] = [3, 7, 13, 22]
 ## So lange lässt das Personal einen besonderen Auftrag für dich liegen.
 const QUIRK_HOLD := 240.0
+## Verlangt wird höchstens diese Stufe (ab 0). Alles darüber ist Kür: Es bringt mehr, wer es lässt, verliert nichts.
+const QUIRK_MUST := 2
+## Kür gibt es erst nach so vielen selbst verladenen Aufträgen, bei normalem Tempo etwa ab der sechsten Stunde.
+const BRAVURA_AFTER := 150
 ## Fristen je Stufe in Sekunden, aus Läufen von tools/play_first_order.gd mit typ= abgeleitet.
 ## Doppelfuhre, Abstand der beiden Paletten: ruhig 125–141, normal 82–100, geübt 59–65; steht die zweite fertig
 ## neben dem Tor, 21–23. Darunter geht es nur mit beiden zugleich auf dem großen BT.

@@ -20,6 +20,7 @@ func _start() -> void:
 func clean_up() -> void:
 	Hall.express = false
 	Site.current = 0
+	Variety.guest = -1
 	await super()
 
 
@@ -129,6 +130,57 @@ func test_success_raises_the_grade() -> void:
 	for i in 50:
 		variety.succeed(&"ruhig", 4)
 	check(variety.grade(&"ruhig") == 4, "Es geht über die letzte Stufe hinaus")
+
+
+## Schwerer als Stufe 3 wird nie verlangt. Darüber ist Kür: spät, freiwillig und ohne Verlust.
+func test_the_hardest_steps_are_a_bonus() -> void:
+	await _start()
+	var variety := Variety.new()
+	variety.start(3)
+	for id: StringName in Variety.QUIRKS:
+		variety.seen[id] = true
+		for at in Balance.QUIRK_GRADES.size():
+			for i in Balance.QUIRK_GRADES[at]:
+				variety.succeed(id, at)
+	var bravura := 0
+	for number in range(1, 400):
+		var early := _order(number, {&"aepfel": 20, &"gurken": 8})
+		var late := _order(number, {&"aepfel": 20, &"gurken": 8})
+		variety.dress(early, Balance.BRAVURA_AFTER - 1)
+		variety.dress(late, Balance.BRAVURA_AFTER)
+		for quirk in early.quirks:
+			check(quirk.grade <= Balance.QUIRK_MUST and quirk.reach == quirk.grade, "Zu früh Kür: %s %d" % [quirk.id, quirk.reach])
+		for quirk in late.quirks:
+			check(quirk.grade <= Balance.QUIRK_MUST, "Verlangt Stufe %d" % (quirk.grade + 1))
+			bravura += int(quirk.reach == 4)
+	check(bravura > 20, "Kür kommt nur %d-mal" % bravura)
+
+
+func test_bravura_pays_less_step_by_step() -> void:
+	await _start()
+	var order := _order(1, {&"aepfel": 28})
+	for id: StringName in [&"paar", &"fenster"]:
+		var quirk := Quirk.new(id, 4)
+		quirk.left = quirk.step()
+		var full := quirk.pay()
+		check(quirk.grade == 2 and is_equal_approx(quirk.time_left(), quirk.step(4)), "%s beginnt nicht mit der Kür" % id)
+		quirk.left = quirk.step() - quirk.step(4) - 1.0
+		var less := quirk.pay()
+		check(quirk.is_met(order, null) and quirk.best() == 3 and less < full, "%s fällt nicht auf Stufe 4" % id)
+		quirk.left = 0.5
+		check(quirk.is_met(order, null) and is_equal_approx(quirk.pay(), Quirk.new(id, 2).pay()), "%s: Ohne Kür gibt es nicht den normalen Zuschlag" % id)
+		quirk.left = 0.0
+		check(not quirk.is_met(order, null), "%s gilt nach der Frist" % id)
+	var smooth := Quirk.new(&"ruhig", 4)
+	var pallet := Pallet.new()
+	pallet.strain = smooth.step(4)
+	check(smooth.best(pallet) == 4, "Ganz ruhig ist keine Kür")
+	pallet.strain = smooth.step()
+	check(smooth.best(pallet) == 2 and smooth.is_met(order, pallet), "Ruhig genug reicht nicht")
+	pallet.free()
+	var again := Quirk.from_save(smooth.to_save())
+	check(again.reach == 4 and again.grade == 2, "Kür fehlt nach dem Laden")
+	check(Quirk.from_save([&"fenster", 4, [], 0, 0.0, 12.0]).grade == 2, "Alter Stand verlangt noch Stufe 5")
 
 
 func test_stacking_in_order_pays_more() -> void:
@@ -375,7 +427,7 @@ func test_card_shows_what_is_special() -> void:
 
 
 ## So viele Minuten dürfen bis Stunde 15 höchstens vergehen, ohne dass etwas Neues oder Schwereres kommt.
-const LONGEST_PAUSE := 75.0
+const LONGEST_PAUSE := 55.0
 
 
 ## Ausgerechnet mit den echten Preisen und Löhnen, siehe tools/curve_model.gd. Zählt nur, was sich anders spielt
@@ -547,3 +599,72 @@ func test_moving_tells_the_place() -> void:
 	check(Variety.PLACES[2].motto in said and Site.title(2) in said, "Ankunft sagt: %s" % [said])
 	hud._shop.confirm().show_move(_game.progress)
 	check(hud._shop.confirm()._motto.text == Variety.PLACES[3].motto, "Umzug sagt: %s" % hud._shop.confirm()._motto.text)
+
+
+## Zu Gast: An diesem Tag gilt die Eigenheit eines anderen Standorts, danach wieder die eigene.
+func test_a_guest_day_borrows_the_rules() -> void:
+	var variety := Variety.new()
+	var guests := Variety.DAYS.keys().filter(func(id: StringName) -> bool: return Variety.DAYS[id].has("guest"))
+	check(guests.size() == Variety.PLACES.size() - 1, "Nicht jeder Standort hat einen Gasttag")
+	for id: StringName in guests:
+		var from: int = Variety.DAYS[id].guest
+		variety.begin_day(200, id)
+		check(Variety.place(&"quirk", &"") == Variety.PLACES[from].quirk, "%s bringt nichts mit" % id)
+		check(Variety.place(&"motto", "", 0) == "", "Der Gast ändert, was über andere Standorte steht")
+		var loaded := Variety.new()
+		var kept := variety.to_save()
+		variety.begin_day(201, &"normal")
+		check(Variety.place(&"quirk", &"") == &"", "Die Regeln bleiben nach dem Tag")
+		loaded.from_save(kept)
+		check(Variety.guest == from, "Nach dem Laden ist niemand zu Gast")
+		Site.current = from
+		for number in range(100, 160):
+			check(id not in loaded.offers(number), "Bei sich selbst zu Gast: %s" % id)
+		Site.current = 0
+
+
+## Der Bot blieb hier stehen: Zu viel auf der Palette, aber beide Hände voll.
+func test_guide_never_asks_full_hands_to_take_back() -> void:
+	await _start()
+	var jack: PalletJack = get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0]
+	jack.grab(Pallet.create())
+	_order(50, {&"aepfel": 24, &"gurken": 4})
+	for i in 6:
+		jack.load_pallet.crates.append(&"gurken")
+	check(Guide.next_step(_game).get("wrong", false), "Zu viel Ware bleibt unbemerkt")
+	_game.player.carry([&"aepfel", &"aepfel", &"aepfel", &"aepfel"])
+	check(Guide.next_step(_game).sign == &"abstellen", "Mit vollen Händen: %s" % [Guide.next_step(_game)])
+	# Dasselbe, wenn vom Rest nichts mehr da ist: erst abstellen, dann bestellen.
+	jack.load_pallet.crates.clear()
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet != jack.load_pallet and &"gurken" in pallet.crates:
+			pallet.crates.assign(pallet.crates.filter(func(good: StringName) -> bool: return good != &"gurken"))
+	_game.orders[0].lines = {&"aepfel": 1, &"gurken": 27}
+	_game.player.carry([&"aepfel"])
+	check(Guide.next_step(_game).sign == &"abstellen", "Ausverkauft mit einer Kiste in der Hand: %s" % [Guide.next_step(_game)])
+	_game.player.carry([])
+	jack.load_pallet.crates.append(&"aepfel")
+	check(Guide.next_step(_game).get("key", "") == "Tab", "Niemand sagt, dass Ware fehlt")
+
+
+## Gefunden vom Bot im langen Lauf: Ein Kommissionierer übernahm den Auftrag, dessen Palette man schon halb voll hatte.
+func test_staff_leaves_your_own_order_alone() -> void:
+	await _start()
+	var jack: PalletJack = get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0]
+	jack.grab(Pallet.create())
+	for i in 4:
+		jack.load_pallet.crates.append(&"aepfel")
+	var mine := _order(50, {&"aepfel": 28})
+	var other := Order.new()
+	other.number = 51
+	other.lines = {&"zitronen": 28}
+	_game.orders.append(other)
+	_game.progress.add(&"personal")
+	_game.progress.add(&"personal")
+	_game.player.vehicle = null
+	await physics_frames(20)
+	check(mine.helper < 0 and mine in _game.orders, "Das Personal nimmt den angefangenen Auftrag")
+	check(other.helper >= 0, "Das Personal steht herum")
+	jack.load_pallet.crates.clear()
+	await physics_frames(20)
+	check(mine.helper >= 0, "Nicht Angefangenes nimmt niemand")

@@ -37,25 +37,36 @@ const PAIRS: Array[Dictionary] = [
 ## interval: Zeit bis zum nächsten Auftrag. pay: jeder Lohn. own: selbst Verladenes. staff: Tempo des Personals.
 ## store: Prämie fürs Einlagern. buy: Einkaufspreis. clean, haste: was zum Zuschlag für saubere Fahrt und Tempo
 ## hinzukommt. truck: Prämie für den vollen Lkw. rush: wie viel öfter es eilt. quirks: wie viel öfter Besonderes kommt.
-## one_gate: Alles geht zum selben Tor. quirk: Besonders ist heute nur das. top: immer die schwerste Fassung.
+## guest: Heute gilt die Eigenheit dieses Standorts aus PLACES statt der eigenen. one_gate: Alles geht zum selben Tor. quirk: Besonders ist heute nur das. top: immer die schwerste Fassung.
 const DAYS := {
 	&"normal": {"name": "Normaler Tag", "sign": &"", "after": 1, "effects": {}},
 	&"ernte": {"name": "Erntetag", "sign": &"palette", "after": 2, "effects": {&"store": 2.0, &"buy": 0.7}},
 	&"andrang": {"name": "Andrang", "sign": &"auftraege", "after": 5, "effects": {&"interval": 0.6, &"rush": 1.5}},
-	&"glas": {"name": "Schontag", "sign": &"haken", "after": 9, "effects": {&"clean": 1.25}},
-	&"grosskunde": {"name": "Großkunde", "sign": &"verladen", "after": 14, "effects": {&"truck": 4.0}, "one_gate": true},
-	&"chefsache": {"name": "Chefsache", "sign": &"stufe", "after": 19, "effects": {&"own": 1.3, &"staff": 0.5}},
-	&"rekord": {"name": "Rekordtag", "sign": &"antrieb", "after": 24, "effects": {&"haste": 1.25}},
-	&"eiltag": {"name": "Eiltag", "sign": &"tor", "after": 30, "effects": {&"rush": 3.0}},
-	&"sonder": {"name": "Sonderwünsche", "sign": &"stern", "after": 35, "effects": {&"quirks": 2.0}},
-	&"stapeltag": {"name": "Stapeltag", "sign": &"folge", "after": 41, "effects": {&"quirks": 2.5}, "quirk": &"folge"},
-	&"porzellan": {"name": "Porzellantag", "sign": &"ruhig", "after": 46, "effects": {&"quirks": 2.5}, "quirk": &"ruhig"},
-	&"zwilling": {"name": "Zwillingstag", "sign": &"paar", "after": 52, "effects": {&"quirks": 2.5}, "quirk": &"paar"},
-	&"termine": {"name": "Termintag", "sign": &"fenster", "after": 57, "effects": {&"quirks": 2.5}, "quirk": &"fenster"},
-	&"allein": {"name": "Betriebsausflug", "sign": &"personal", "after": 63, "effects": {&"staff": 0.0, &"own": 2.0}},
-	&"saison": {"name": "Hochsaison", "sign": &"serie", "after": 69, "effects": {&"interval": 0.5, &"rush": 2.0, &"truck": 3.0}},
-	&"meister": {"name": "Meisterprüfung", "sign": &"ziel", "after": 75, "effects": {&"quirks": 2.5, &"own": 1.2}, "top": true},
-	&"raeumung": {"name": "Räumungsverkauf", "sign": &"einkauf", "after": 81, "effects": {&"buy": 0.4, &"store": 1.5}},
+	&"glas": {"name": "Schontag", "sign": &"haken", "after": 8, "effects": {&"clean": 1.25}},
+	&"grosskunde": {"name": "Großkunde", "sign": &"verladen", "after": 11, "effects": {&"truck": 4.0}, "one_gate": true},
+	&"chefsache": {"name": "Chefsache", "sign": &"stufe", "after": 14, "effects": {&"own": 1.3, &"staff": 0.5}},
+	&"rekord": {"name": "Rekordtag", "sign": &"antrieb", "after": 17, "effects": {&"haste": 1.25}},
+	&"gast_hafen": {"name": "Zu Gast: Hafen", "sign": &"palette", "after": 20, "effects": {}, "guest": 1},
+	&"eiltag": {"name": "Eiltag", "sign": &"tor", "after": 23, "effects": {&"rush": 3.0}},
+	&"weile": {"name": "Eile mit Weile", "sign": &"haken", "after": 26, "effects": {&"rush": 2.5, &"clean": 1.4}},
+	&"sonder": {"name": "Sonderwünsche", "sign": &"stern", "after": 29, "effects": {&"quirks": 2.0}},
+	&"gast_bahnhof": {"name": "Zu Gast: Güterbahnhof", "sign": &"auftraege", "after": 32, "effects": {}, "guest": 2},
+	&"stapeltag": {"name": "Stapeltag", "sign": &"folge", "after": 35, "effects": {&"quirks": 2.5}, "quirk": &"folge"},
+	&"grossmarkt": {"name": "Großmarkt", "sign": &"einkauf", "after": 38, "effects": {&"store": 2.0, &"buy": 0.7, &"truck": 4.0}, "one_gate": true},
+	&"porzellan": {"name": "Porzellantag", "sign": &"ruhig", "after": 41, "effects": {&"quirks": 2.5}, "quirk": &"ruhig"},
+	&"gast_flughafen": {"name": "Zu Gast: Flughafen", "sign": &"fenster", "after": 44, "effects": {}, "guest": 3},
+	&"zwilling": {"name": "Zwillingstag", "sign": &"paar", "after": 47, "effects": {&"quirks": 2.5}, "quirk": &"paar"},
+	&"endspurt": {"name": "Endspurt", "sign": &"antrieb", "after": 50, "effects": {&"interval": 0.6, &"haste": 1.3}},
+	&"termine": {"name": "Termintag", "sign": &"fenster", "after": 53, "effects": {&"quirks": 2.5}, "quirk": &"fenster"},
+	&"gast_kreuz": {"name": "Zu Gast: Autobahnkreuz", "sign": &"ruhig", "after": 56, "effects": {}, "guest": 4},
+	&"allein": {"name": "Betriebsausflug", "sign": &"personal", "after": 60, "effects": {&"staff": 0.0, &"own": 2.0}},
+	&"notbesetzung": {"name": "Notbesetzung", "sign": &"personal", "after": 64, "effects": {&"staff": 0.3, &"interval": 0.7, &"own": 1.5}},
+	&"saison": {"name": "Hochsaison", "sign": &"serie", "after": 68, "effects": {&"interval": 0.5, &"rush": 2.0, &"truck": 3.0}},
+	&"stosszeit": {"name": "Stoßzeit am Tor", "sign": &"tor", "after": 72, "effects": {&"quirks": 2.5, &"truck": 3.0}, "quirk": &"fenster", "one_gate": true},
+	&"meister": {"name": "Meisterprüfung", "sign": &"ziel", "after": 76, "effects": {&"quirks": 2.5, &"own": 1.2}, "top": true},
+	&"doppelschicht": {"name": "Alles im Doppel", "sign": &"paar", "after": 80, "effects": {&"quirks": 2.5, &"own": 1.2, &"interval": 0.7}, "quirk": &"paar", "top": true},
+	&"raeumung": {"name": "Räumungsverkauf", "sign": &"einkauf", "after": 84, "effects": {&"buy": 0.4, &"store": 1.5}},
+	&"kunststueck": {"name": "Kunststück", "sign": &"stern", "after": 88, "effects": {&"quirks": 3.0, &"clean": 1.3, &"haste": 1.3}, "top": true},
 }
 
 ## Eigenheiten der Standorte, in der Reihenfolge von Site.LIST. effects wie bei den Tagen, beides malt sich mal.
@@ -82,9 +93,13 @@ var day_left := Balance.VARIETY_DAY
 ## Läuft der Tag nach eigener Uhr? Sobald jemand von außen begin_day() ruft, nicht mehr.
 var clocked := true
 
+## Standort, dessen Eigenheit heute gilt (Stelle in PLACES), oder −1 für den eigenen.
+static var guest := -1
+
 
 func start(value: int) -> void:
 	seed_value = value
+	guest = DAYS[today].get("guest", -1)
 
 
 ## Der Zufall für genau diesen Zweck und diese Nummer.
@@ -102,7 +117,7 @@ func _dice(what: String, number: int) -> RandomNumberGenerator:
 func offers(number: int, count := 3) -> Array[StringName]:
 	var open: Array[StringName] = []
 	for id: StringName in DAYS:
-		if number >= int(DAYS[id].after):
+		if number >= int(DAYS[id].after) and not _is_home(id):
 			open.append(id)
 	var result: Array[StringName] = []
 	# Neues kommt an seinem ersten Tag sicher dran.
@@ -117,6 +132,11 @@ func offers(number: int, count := 3) -> Array[StringName]:
 	return result.slice(0, count)
 
 
+## Bei sich selbst ist niemand zu Gast.
+func _is_home(id: StringName) -> bool:
+	return DAYS[id].get("guest", -1) == Site.current % PLACES.size()
+
+
 ## choice: die Wahl aus offers(). by_clock: nur für die eigene Uhr.
 func begin_day(number: int, choice := &"", by_clock := false) -> void:
 	clocked = by_clock
@@ -124,6 +144,7 @@ func begin_day(number: int, choice := &"", by_clock := false) -> void:
 	day_left = Balance.VARIETY_DAY
 	today = choice if DAYS.has(choice) else offers(number, 1)[0]
 	seen[today] = true
+	guest = DAYS[today].get("guest", -1)
 	day_began.emit(today)
 
 
@@ -150,8 +171,10 @@ func effect(key: StringName) -> float:
 	return DAYS[today].effects.get(key, 1.0) * place(&"effects", {}).get(key, 1.0) * focus.get(key, 1.0)
 
 
-## Eine Angabe zum Standort aus PLACES, hier oder für Site.LIST[index].
-static func place(key: StringName, otherwise: Variant, index := Site.current) -> Variant:
+## Eine Angabe aus PLACES: für Site.LIST[index], ohne index für heute und hier.
+static func place(key: StringName, otherwise: Variant, index := -1) -> Variant:
+	if index < 0:
+		index = guest if guest >= 0 else Site.current
 	return PLACES[index % PLACES.size()].get(key, otherwise)
 
 
@@ -190,7 +213,7 @@ func dress(order: Order, own: int, taken := 0) -> bool:
 			ids = (new_pairs[0] if new_pairs else pairs[dice.randi_range(0, pairs.size() - 1)]).ids
 			seen[_pair_name(ids)] = true
 	for id: StringName in ids:
-		_add(order, id, dice)
+		_add(order, id, dice, own)
 	return order.quirk(&"paar") != null
 
 
@@ -202,11 +225,13 @@ func _pair_name(ids: Array) -> StringName:
 	return StringName("+".join(ids))
 
 
-func _add(order: Order, id: StringName, dice: RandomNumberGenerator) -> void:
-	var top := grade(id)
+func _add(order: Order, id: StringName, dice: RandomNumberGenerator, own: int) -> void:
+	var top := mini(grade(id), Balance.QUIRK_MUST)
 	# Meist das Schwerste, was man schon kann; dazwischen etwas zum Durchatmen.
 	var at := top if DAYS[today].has("top") or dice.randf() < Balance.QUIRK_TOP else dice.randi_range(0, top)
 	var quirk := Quirk.new(id, at)
+	if at == Balance.QUIRK_MUST and own >= Balance.BRAVURA_AFTER:
+		quirk.reach = grade(id)
 	match id:
 		&"folge":
 			var goods := order.lines.keys()
@@ -226,7 +251,7 @@ func _add(order: Order, id: StringName, dice: RandomNumberGenerator) -> void:
 func join(first: Order, second: Order) -> void:
 	var quirk := first.quirk(&"paar")
 	quirk.twin = second.number
-	second.quirks = [Quirk.new(&"paar", quirk.grade)]
+	second.quirks = [Quirk.new(&"paar", quirk.reach)]
 	second.quirks[0].twin = first.number
 	# Ein Tor mit Aufpreis zählt schon im Grundlohn, also wechselt nur, wer dort nicht liegt.
 	if first.is_express() == second.is_express():
@@ -283,5 +308,6 @@ func from_save(data: Dictionary) -> void:
 	today = data.get("today", &"normal")
 	if not DAYS.has(today):
 		today = &"normal"
+	guest = DAYS[today].get("guest", -1)
 	day_left = data.get("day_left", Balance.VARIETY_DAY)
 	clocked = data.get("clocked", true)
