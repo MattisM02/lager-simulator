@@ -394,6 +394,8 @@ func set_working(on: bool) -> void:
 	if on == working or (on and is_full()):
 		return
 	working = on
+	if driver and driver.has_control():
+		did.emit(&"scrub", [on])
 	_wiped = Vector3.INF
 	Noises.play(self, SOUNDS.switch, global_position, -8.0, 1.3)
 	if not on:

@@ -2,7 +2,7 @@ extends "res://tools/play_first_order.gd"
 ## Zwei echte Spiele auf diesem Rechner spielen zusammen einen Auftrag: Beide Bots richten sich nur nach ihren Anzeigen.
 ##   godot --headless --path . -s res://tools/play_together.gd -- paar <Ordner> [verzug=80] [verlust=5] [kurz] [bild]
 ## verzug in Millisekunden je Richtung, verlust in Prozent. „kurz“ probt nur Beitreten, Tragen, Fahren und Abbruch,
-## „bild“ öffnet zwei Fenster und legt Bilder ab. Endet mit 0, wenn alles klappte.
+## „bild“ öffnet zwei Fenster und legt Bilder ab, „ton“ nimmt den echten Tontreiber (Windows), stumm geschaltet. Endet mit 0, wenn alles klappte.
 ## Jedes Spiel bekommt einen eigenen Ordner für Spielstand und Einstellungen; ohne den startet es nicht.
 
 const HOME := "mehrspieler_probe"
@@ -38,6 +38,7 @@ func _run() -> void:
 		return
 	# Der Stand der letzten Probe; dieser Ordner gehört nur diesem Werkzeug.
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
+	AudioServer.set_bus_mute(0, true)
 	NetSession.local = true
 	NetSession.name_path = ""
 	# Beide „reden“ mit einem erzeugten Ton.
@@ -67,9 +68,11 @@ func _start_both(args: PackedStringArray) -> void:
 		DirAccess.make_dir_recursive_absolute(home)
 		for each: String in ["APPDATA", "XDG_DATA_HOME", "HOME"]:
 			OS.set_environment(each, home)
-		var call: PackedStringArray = ["--path", ProjectSettings.globalize_path("res://"), "--audio-driver", "Dummy",
-				"--log-file", _net_folder.path_join(role + ".log")]
+		var call: PackedStringArray = ["--path", ProjectSettings.globalize_path("res://"), "--log-file", _net_folder.path_join(role + ".log")]
 		call.append_array(["--screen", "1", "--resolution", "1280x720"] if _pictures else ["--headless"])
+		# Nach --headless, das sonst wieder den stummen Treiber nimmt. Der holt in Stücken von 96 ms ab, mehr als VOICE_LEAD:
+		# Damit staut sich die Stimme, und der Puffer verwirft rund ein Fünftel. Messen lässt sie sich nur mit „ton“.
+		call.append_array(["--audio-driver", "WASAPI" if "ton" in args else "Dummy"])
 		call.append_array(["-s", "res://tools/play_together.gd", "--", role])
 		call.append_array(args.slice(1))
 		pids[role] = OS.create_process(OS.get_executable_path(), call)
@@ -159,8 +162,13 @@ func _play_host() -> void:
 	var guest: RemotePlayer = world.people[world.people.keys()[0]]
 	_expect(await _wait_for(func() -> bool: return guest.has_meta(&"pose"), 40), "Gast bewegt sich")
 	if _short:
-		_expect(await _wait_for(func() -> bool: return guest.carried.size() > 0), "Gast trägt eine Kiste")
-		_expect(await _wait_for(func() -> bool: return guest.vehicle != null), "Gast sitzt am Steuer")
+		# Nach dem Wiederkommen ist es eine neue Figur unter derselben Nummer.
+		var number := guest.peer
+		_expect(await _wait_for(func() -> bool: return world.people[number].carried.size() > 0), "Gast trägt eine Kiste")
+		_expect(await _wait_for(func() -> bool: return session.marks.has(number), 90), "Gast ist wieder da und zeigt auf etwas")
+		guest = world.people[number]
+		_expect(await _wait_for(func() -> bool: return guest.vehicle is Scrubber and guest.vehicle.dirty > 0.0), "Gast wischt, der Tank füllt sich auch hier")
+		_expect(await _wait_for(func() -> bool: return guest.vehicle is PalletJack), "Gast sitzt am Steuer")
 		var jack := guest.vehicle
 		var from := jack.global_position if jack else Vector3.ZERO
 		_expect(await _wait_for(func() -> bool: return jack and jack.global_position.distance_to(from) > 1.0), "Fahrzeug des Gasts fährt auch hier")
@@ -258,7 +266,44 @@ func _play_guest() -> void:
 func _bridged(person: RemotePlayer) -> float:
 	var stream := person.mouth().voice
 	_expect(stream.played > 100, "Davon abgespielt: %d" % stream.played)
+	print("Pakete: gesprochen %d, " % NetSession.current.voice.spoken
+			+ "an %d = gespielt %d + zu spät %d + verworfen %d + aufgeholt %d + übrig %d + wartet %d, fehlt %d; überbrückt %d" % stream.ledger())
+	print("Lautsprecher %s: genommen %d, abgelehnt %d, mitten im Satz leer %d" % [AudioServer.get_driver_name(), person.mouth().given, person.mouth().refused, person.mouth().dry])
 	return 100.0 * stream.bridged / maxi(stream.played, 1)
+
+
+## Die Leitung reißt: Das Spiel findet von selbst zurück auf den alten Platz, mit der Kiste in der Hand.
+func _come_back() -> void:
+	var old := NetSession.current
+	var was := old.get_instance_id()
+	var number := old.me
+	var held := _player.carried.duplicate()
+	var stood := _player.global_position
+	(old.transport as EnetTransport)._peers[0].reset()
+	old.fail(&"abbruch")
+	var began := Time.get_ticks_msec()
+	if DisplayServer.get_name() == "headless":
+		# Ohne Fenster gibt es kein Titelbild, das es von selbst versucht.
+		await _wait_for(func() -> bool: return current_scene is Game and current_scene.is_node_ready() and current_scene != _game, 60)
+		var layer := CanvasLayer.new()
+		current_scene.add_child(layer)
+		var menu := TogetherMenu.new(current_scene)
+		layer.add_child(menu)
+		menu.open(NetSession.notice, NetSession.lost)
+	_expect(await _wait_for(func() -> bool:
+			var now := NetSession.current
+			return now and now.get_instance_id() != was and now.stage == NetSession.Stage.PLAY and now.world and (now.world as GuestWorld)._started, 60),
+			"Von selbst wieder verbunden")
+	print("nach %.1f s" % ((Time.get_ticks_msec() - began) / 1000.0))
+	if _problems:
+		return
+	_take_over()
+	_game.crew._grid.scan(_game.hall.floor_rect())
+	_expect(NetSession.current.me == number, "Dieselbe Nummer")
+	_expect(_player.carried == held, "Trägt wieder %s" % [_player.carried])
+	_expect(_player.global_position.distance_to(stood) < 0.5, "Steht, wo man war")
+	NetSession.current.point(_player.global_position + Vector3(0, 0, 2), null)
+	await create_timer(0.5).timeout
 
 
 ## Kiste nehmen, ablegen, aufsteigen, losfahren und mitten in der Fahrt verschwinden.
@@ -274,10 +319,26 @@ func _short_guest() -> void:
 	_expect(not _player.carried.is_empty(), "Kiste sofort in der Hand")
 	await create_timer(0.8).timeout
 	_expect(not _player.carried.is_empty() and pallet.crates.size() < before, "Kiste bleibt nach der Antwort des Hosts")
+	await _come_back()
 	while not _player.carried.is_empty():
 		_player.put_down()
 	await create_timer(0.8).timeout
 	_expect(get_nodes_in_group("lying").size() > 0, "Kisten liegen am Boden")
+	var scrubber: Scrubber = get_nodes_in_group("vehicles").filter(func(each: Vehicle) -> bool: return each is Scrubber)[0]
+	await _go_to(scrubber.global_position)
+	_player.enter(scrubber)
+	await create_timer(0.6).timeout
+	scrubber.set_working(true)
+	await create_timer(1.0).timeout
+	_expect(_player.vehicle == scrubber and scrubber.working, "Bürsten unten")
+	_move(&"forward")
+	# Danach stünde sie am Stellplatz, wo der Tank von selbst abläuft.
+	await create_timer(1.3).timeout
+	_release()
+	_expect(scrubber.dirty > 0.0 and FloorCare.cleanness(scrubber.to_global(Vector3(0, 0, Scrubber.LIP_Z + 0.5))) > 0.5, "Boden ist sauber, Tank %.4f l" % scrubber.dirty)
+	await create_timer(1.5).timeout
+	_player.leave()
+	await create_timer(0.6).timeout
 	var jack: Vehicle = get_nodes_in_group("vehicles").filter(func(each: Vehicle) -> bool: return each is PalletJack)[0]
 	await _go_to(jack.global_position + Vector3(1.0, 0, 0))
 	_player.enter(jack)

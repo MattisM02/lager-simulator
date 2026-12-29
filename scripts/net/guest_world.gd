@@ -52,7 +52,9 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	_net.detach(self)
+	# Endet die Runde, geht sie manchmal vor der Szene.
+	if is_instance_valid(_net):
+		_net.detach(self)
 
 
 ## Was in der ersten Ausbaustufe nur der Gastgeber darf.
@@ -134,8 +136,12 @@ func _on_did(what: StringName, args: Array) -> void:
 		&"lower":
 			_touch(&"pallets", args[0])
 			_ask(what, [_id(args[1].rack), args[1].index] if args[1] else [0, 0])
-		&"jolt":
+		&"jolt", &"scrub":
 			_ask(what, [args[0]])
+
+
+func point(at: Vector3, node: Node3D) -> void:
+	_ask(&"point", [at, _id(node) if node else 0])
 
 
 func _touch(kind: StringName, node: Node) -> int:
@@ -186,6 +192,8 @@ func _show(message: Array) -> void:
 		&"paid":
 			_game.paid.emit(message[2], message[3], message[4])
 			_game.show_amount(message[2], message[3])
+		&"point":
+			_net.mark(message[2], message[3], _known(message[4]) as Node3D)
 		&"spill":
 			Spills.pour(message[2], message[3], message[4])
 		&"fell":
@@ -224,7 +232,7 @@ func _fit() -> void:
 		var ids: Array = _open[kind].keys()
 		_open[kind] = {}
 		if kind == &"game":
-			_fit_game(ids)
+			_fit_game(ids, first)
 			continue
 		if kind == &"pallets":
 			_free_places(ids)
@@ -341,6 +349,13 @@ func _fit_vehicle(id: int, state: Array) -> void:
 			summon.show_on(vehicle)
 		elif state[5] < 0 and summon.jack == vehicle:
 			summon.show_on(null)
+	if vehicle is Scrubber:
+		var scrubber := vehicle as Scrubber
+		# Sie saugt hier mit; angeglichen wird erst, was auseinanderläuft.
+		if absf(scrubber.dirty - state[7]) > NetRules.TANK_STEP:
+			scrubber.dirty = state[7]
+			scrubber._show_tank()
+		scrubber.set_working(state[6])
 	if state[2] == _net.me:
 		return
 	if vehicle.driver == _game.player:
@@ -606,7 +621,7 @@ func _run_clocks(delta: float) -> void:
 		_game._time_own_work()
 
 
-func _fit_game(keys: Array) -> void:
+func _fit_game(keys: Array, first: bool) -> void:
 	var numbers: Dictionary = _truth[&"game"]
 	for key: StringName in keys:
 		var now: Variant = numbers.get(key)
@@ -631,7 +646,7 @@ func _fit_game(keys: Array) -> void:
 			&"easy":
 				Stack.easy = now
 			&"shards":
-				_fit_shards(now)
+				_fit_shards(now, first)
 			&"puddles":
 				if now:
 					# Scherben führt die Liste daneben.
@@ -705,7 +720,7 @@ func _fit_orders(list: Array, work: Array, clocks: bool) -> void:
 	_game.orders = next
 
 
-func _fit_shards(list: Array) -> void:
+func _fit_shards(list: Array, first: bool) -> void:
 	var there := list.duplicate()
 	for shards: Shards in get_tree().get_nodes_in_group("shards"):
 		var known := there.filter(func(entry: Array) -> bool: return entry[0].origin.distance_to(shards.global_position) < HostWorld.STILL)
@@ -716,7 +731,8 @@ func _fit_shards(list: Array) -> void:
 			shards.queue_free()
 	for entry: Array in there:
 		Shards.put(_game.spills, entry[0], entry[1], entry[2])
-		Noises.play(_game, Spills.SOUNDS.smash, entry[0].origin)
+		if not first:
+			Noises.play(_game, Spills.SOUNDS.smash, entry[0].origin)
 
 
 func _fit_day(phase: int, number: int, focus: StringName, goal: int) -> void:

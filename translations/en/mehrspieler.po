@@ -126,3 +126,12 @@ msgstr "No microphone found"
 
 msgid "Aus"
 msgstr "Off"
+
+msgid "%s ist wieder da"
+msgstr "%s is back"
+
+msgid "Verbindung weg, versuche es wieder …"
+msgstr "Connection lost, trying again …"
+
+msgid "Hinzeigen"
+msgstr "Point"

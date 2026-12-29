@@ -32,6 +32,11 @@ func drop(_peer: int) -> void:
 	pass
 
 
+## Dieselbe Leitung heißt ab jetzt anders: Wer zurückkommt, bekommt seine alte Nummer. Unter der hängt dann nichts anderes mehr.
+func renumber(_peer: int, _to: int) -> void:
+	pass
+
+
 ## Trennt alle, sofort.
 func close() -> void:
 	pass

@@ -63,6 +63,7 @@ func _ready() -> void:
 	_root.add_child(_aim)
 	_waypoint = Waypoint.new(pictures.goods)
 	_root.add_child(_waypoint)
+	_root.add_child(PointSigns.new(_game, pictures.goods))
 	_status = StatusColumn.new(_game)
 	_root.add_child(_status)
 	_status.position = Vector2(Ui.MARGIN, Ui.MARGIN)

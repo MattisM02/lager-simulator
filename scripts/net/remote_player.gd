@@ -295,13 +295,14 @@ func let_fall(at: Transform3D, push: Vector3) -> LooseCrate:
 
 
 ## Den obersten Griff Regalware auf den Boden.
-func lay(at: Vector3) -> void:
+func lay(at: Vector3) -> Fallen:
 	var good: StringName = carried.back()
 	var count := (carried.count(good) - 1) % Goods.grip(good) + 1
 	var from := _from_hands(count)
-	Fallen.drop(get_parent(), good, count, _hand_over(good, count), at, from, false, true)
+	var heap := Fallen.drop(get_parent(), good, count, _hand_over(good, count), at, from, false, true)
 	PackNoises.hit(get_parent(), good, at, 0.5)
 	_show_carried()
+	return heap
 
 
 func _from_hands(count: int) -> Array[Transform3D]:

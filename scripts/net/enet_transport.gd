@@ -109,6 +109,7 @@ func _watch_silence() -> void:
 			(_peers[id] as ENetPacketPeer).reset()
 			_peers.erase(id)
 			_silent.erase(id)
+			ended = false
 			left.emit(id)
 
 
@@ -135,6 +136,16 @@ func _send_now(peer: int, data: PackedByteArray, lane: int) -> void:
 func drop(peer: int) -> void:
 	if _peers.has(peer):
 		(_peers[peer] as ENetPacketPeer).peer_disconnect_later()
+
+
+func renumber(peer: int, to: int) -> void:
+	_peers[to] = _peers[peer]
+	_silent[to] = _silent.get(peer, [0.0, NetRules.SILENCE])
+	_peers.erase(peer)
+	_silent.erase(peer)
+	for letter in _late:
+		if letter[1] == peer:
+			letter[1] = to
 
 
 func close() -> void:

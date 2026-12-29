@@ -23,7 +23,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	var voice := net.voice
-	var ready := Voice.mode != Voice.Mode.OFF and not voice.muted
+	var ready := Voice.mode != Voice.Mode.OFF and not voice.muted and not voice._told
 	_glyph.id = &"mikro" if ready else &"mikro_aus"
 	_glyph.color = Ui.INK if voice.sending else Ui.TEXT if ready else Ui.MUTED
 	var goal := clampf(inverse_lerp(-50.0, -10.0, voice.level), 0.0, 1.0) if voice.sending else 0.0

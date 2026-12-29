@@ -16,6 +16,11 @@ var _look := 0.0
 var _idle := 0.0
 var _room := 0
 var _sign: GlyphSprite
+## Zum Messen: Blöcke, die der Lautsprecher nahm und die er nicht nahm, und wie oft er mitten im Satz leerlief.
+var given := 0
+var refused := 0
+var dry := 0
+var _skips := 0
 
 
 func _init() -> void:
@@ -96,6 +101,9 @@ func _feed(delta: float) -> void:
 		return
 	# Wie viel hineinpasst, rundet die Engine auf; gleich nach dem Anfang ist alles frei.
 	_room = maxi(_room, line.get_frames_available())
+	if voice.speaking:
+		dry += maxi(line.get_skips() - _skips, 0)
+	_skips = line.get_skips()
 	if not voice.speaking:
 		# Der Vorrat am Lautsprecher beginnt mit Stille. Sonst holte er alles Bereitliegende auf einmal ab, und schon die
 		# erste Schwankung hinterließe ein Loch.
@@ -111,4 +119,6 @@ func _feed(delta: float) -> void:
 		for i in block.size():
 			frames[i] = Vector2(block[i], block[i])
 		if not line.push_buffer(frames):
+			refused += 1
 			return
+		given += 1

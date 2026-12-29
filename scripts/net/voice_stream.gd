@@ -10,9 +10,15 @@ var loud := 0.0
 ## Ab hier (Hz) nimmt der Weg durch Halle und Wand die Höhen weg.
 var cutoff := 8000.0
 
-## Zum Messen: Blöcke gespielt, überbrückt.
+## Zum Messen: Blöcke gespielt, davon überbrückt. Und was mit jedem angekommenen Paket geschah: gespielt (played - bridged),
+## zu spät oder doppelt, wegen vollem Puffer verworfen, zum Aufholen weggelassen, am Satzende übrig, oder es wartet noch.
 var played := 0
 var bridged := 0
+var came := 0
+var late := 0
+var tossed := 0
+var trimmed := 0
+var left_over := 0
 
 var _waiting := {}
 var _next := -1
@@ -27,7 +33,9 @@ var _since := 0
 
 
 func take(number: int, last: bool, data: PackedByteArray) -> void:
+	came += 1
 	if number < _next or _waiting.has(number):
+		late += 1
 		return
 	if speaking and number > _next + NetRules.VOICE_MOST_WAITING * 2:
 		_stop()
@@ -39,6 +47,7 @@ func take(number: int, last: bool, data: PackedByteArray) -> void:
 		var order := _waiting.keys()
 		order.sort()
 		_waiting.erase(order[0])
+		tossed += 1
 		_next = order[1]
 
 
@@ -74,6 +83,12 @@ func pull() -> PackedFloat32Array:
 	return block
 
 
+## Wo die Pakete geblieben sind: angekommen, gespielt, zu spät, verworfen, zum Aufholen weggelassen, übrig, wartend, ungeklärt, überbrückt.
+func ledger() -> Array[int]:
+	var gone := came - (played - bridged) - late - tossed - trimmed - left_over - _waiting.size()
+	return [came, played - bridged, late, tossed, trimmed, left_over, _waiting.size(), gone, bridged]
+
+
 ## Genug beisammen, um anzufangen.
 func is_ready() -> bool:
 	return _waiting.size() >= NetRules.VOICE_WAIT or _waiting.has(_end)
@@ -101,6 +116,7 @@ func _stop() -> void:
 	for number: int in _waiting.keys():
 		if number < _next:
 			_waiting.erase(number)
+			left_over += 1
 
 
 ## Liegt über zwei Sekunden immer mehr bereit als nötig, fällt ein Block weg: Sonst wüchse die Verzögerung nur.
@@ -111,6 +127,7 @@ func _trim() -> void:
 		return
 	if _spare > NetRules.VOICE_WAIT and _waiting.has(_next):
 		_waiting.erase(_next)
+		trimmed += 1
 		_next += 1
 		_last.reverse()
 		_bridge = true

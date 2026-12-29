@@ -2,7 +2,7 @@ class_name NetRules
 ## Alle Stellwerte des Mehrspielermodus an einem Ort. Zeiten in Sekunden, Längen in Metern, Größen in Bytes.
 
 ## Ändert sich, was über die Leitung geht, steigt diese Zahl: Verschiedene Stände spielen nicht zusammen.
-const PROTOCOL := 4
+const PROTOCOL := 5
 ## Mit dem Gastgeber.
 const MAX_PLAYERS := 4
 const CODE_LENGTH := 6
@@ -29,6 +29,14 @@ const JOIN_TIME := 8.0
 ## So lange darf die Gegenseite schweigen, dann gilt sie als weg. Beim Laden dürfen es LOAD_TIME sein.
 const SILENCE := 8.0
 const LOAD_TIME := 60.0
+## Reißt eine Leitung, bleibt der Platz so lange frei: gleiche Nummer, gleiche Farbe, dieselbe Stelle, und was man trug.
+const KEEP_SEAT := 180.0
+const TOKEN_BYTES := 16
+## So lange versucht es das Spiel von selbst wieder, mit so viel Pause dazwischen.
+const RETRY_TIME := 30.0
+const RETRY_EVERY := 1.0
+## So nah muss Hingelegtes oder das eigene Fahrzeug noch sein, damit man es beim Zurückkommen wieder hat.
+const BACK_REACH := 2.5
 
 # --- Takt ---
 
@@ -37,6 +45,8 @@ const MOVE_RATE := 20.0
 const WORLD_RATE := 10.0
 ## Fortschritt, Tag und Wetter ändern sich langsam.
 const SLOW_RATE := 2.0
+## Der Tank der Scheuersaugmaschine geht in Schritten (l) hinaus.
+const TANK_STEP := 0.5
 ## Andere sieht man so viel später: Zwischen zwei Paketen wird überblendet.
 const BLEND := 0.1
 ## Bleibt ein Paket aus, läuft die Bewegung höchstens so lange weiter.
@@ -59,6 +69,13 @@ const PACE_EXTRA := 1.6
 const JUMP_FREE := 2.0
 ## Falsche Codes je Adresse und Minute.
 const WRONG_CODES := 10
+
+# --- Zeigen ---
+
+## So weit (m) reicht es, so lange (s) steht das Zeichen, und so oft darf man höchstens.
+const POINT_RANGE := 60.0
+const POINT_TIME := 7.0
+const POINT_EVERY := 0.4
 
 # --- Stimme ---
 

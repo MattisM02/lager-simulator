@@ -50,6 +50,7 @@ const ACTIONS := {
 	&"rotate_left": [&"planung", "Blick linksrum", &"linksrum", PLAN],
 	&"take_advice": [&"planung", "Rat annehmen", &"haken", PLAN],
 	&"talk": [&"anzeige", "Sprechen", &"mikro", FOOT | RIDE | PLAN | WAY],
+	&"point": [&"anzeige", "Hinzeigen", &"ziel", FOOT | RIDE | WAY],
 	&"toggle_view": [&"anzeige", "Ansicht", &"auge", FOOT | RIDE],
 	&"toggle_help": [&"anzeige", "Hinweise in Worten", &"worte", FOOT | RIDE | PLAN],
 	&"toggle_sound": [&"anzeige", "Ton", &"ton", FOOT | RIDE | PLAN],

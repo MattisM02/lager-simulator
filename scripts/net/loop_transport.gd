@@ -41,8 +41,9 @@ func poll() -> void:
 		match letter[1]:
 			&"joined":
 				joined.emit(letter[2])
-			&"left":
+			&"left", &"bye":
 				if _peers.erase(letter[2]):
+					ended = letter[1] == &"bye"
 					left.emit(letter[2])
 			_:
 				got += letter[3].size()
@@ -78,7 +79,25 @@ func drop(peer: int) -> void:
 	_mail.append([time + delay, &"left", peer, PackedByteArray(), SURE])
 
 
+func renumber(peer: int, to: int) -> void:
+	_peers[to] = _peers[peer]
+	_peers.erase(peer)
+	((_peers[to][0] as WeakRef).get_ref() as LoopTransport)._peers[_peers[to][1]][1] = to
+	# Was unter der alten Nummer noch unterwegs war, kommt nicht mehr an.
+	_mail = _mail.filter(func(letter: Array) -> bool: return letter[2] != to)
+	for letter in _mail:
+		if letter[2] == peer:
+			letter[2] = to
+
+
 func close() -> void:
+	for peer: int in _peers:
+		_post(peer, &"bye", PackedByteArray(), SURE)
+	_peers.clear()
+
+
+## Wie ein Absturz: Die Gegenseite merkt nur, dass nichts mehr kommt.
+func cut() -> void:
 	for peer: int in _peers:
 		_post(peer, &"left", PackedByteArray(), SURE)
 	_peers.clear()

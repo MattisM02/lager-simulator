@@ -45,7 +45,9 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	_net.detach(self)
+	# Endet die Runde, geht sie manchmal vor der Szene.
+	if is_instance_valid(_net):
+		_net.detach(self)
 
 
 func _tell_all(message: Array, lane := Transport.SURE) -> void:
@@ -67,8 +69,9 @@ func announce(text: String, who: String) -> void:
 
 
 ## Womit ein Gast sein Lager lädt: der Spielstand ohne alles, was gleich als Weltstand folgt.
-func snapshot_for(peer: int) -> Dictionary:
-	var at := _spot_beside(_game.player)
+## back: was er zurückließ, wenn nur seine Leitung riss, siehe release.
+func snapshot_for(peer: int, back := {}) -> Dictionary:
+	var at: Vector3 = back.spot if back else _spot_beside(_game.player)
 	if not people.has(peer):
 		people[peer] = RemotePlayer.enter_world(_game, peer, _net.people[peer], at)
 		_dress(people[peer])
@@ -76,6 +79,8 @@ func snapshot_for(peer: int) -> Dictionary:
 		summon.said.connect(func(text: String) -> void: _tell_one(peer, text))
 		_game.add_child(summon)
 		_summons[peer] = summon
+		if back:
+			_give_back(people[peer], back)
 	_guests[peer] = {"ready": false, "ack": 0, "told": -1, "way": NetRules.JUMP_FREE, "clock": _net.clock}
 	var data := _game.to_save()
 	for list: String in ["pallets", "racks", "floors", "vehicles", "lying", "fallen", "carried", "scraps"]:
@@ -97,8 +102,25 @@ func _spot_beside(host: Player) -> Vector3:
 	return Vector3(middle.x, 0.02, middle.z)
 
 
+## Wer nur kurz weg war, hat wieder in der Hand, was noch daliegt, oder sitzt wieder auf seinem Fahrzeug, wenn es niemand nahm.
+func _give_back(person: RemotePlayer, back: Dictionary) -> void:
+	person.tidy.fill(back.scraps)
+	if is_instance_valid(back.vehicle):
+		var vehicle: Vehicle = back.vehicle
+		if vehicle.driver == null and vehicle.pilot == null and vehicle.global_position.distance_to(back.spot) < NetRules.BACK_REACH:
+			person.enter(vehicle)
+			return
+	var things: Array = back.things
+	things.reverse()
+	for thing: Variant in things:
+		if is_instance_valid(thing) and thing.is_in_group("lying") and not Tidy.is_broken(thing) and person.room_for(thing.good) > 0 \
+				and (thing as Node3D).global_position.distance_to(back.spot) < NetRules.BACK_REACH:
+			person.pick(thing)
+
+
 ## Ein Gast ist weg: Kisten fallen, wo er stand, sein Fahrzeug ist frei.
-func release(peer: int) -> void:
+## Gibt zurück, was er hatte: {spot, vehicle, scraps, things}.
+func release(peer: int) -> Dictionary:
 	_guests.erase(peer)
 	if is_instance_valid(_summons.get(peer)):
 		(_summons[peer] as Summon)._halt()
@@ -107,16 +129,19 @@ func release(peer: int) -> void:
 	var person: RemotePlayer = people.get(peer)
 	people.erase(peer)
 	if not is_instance_valid(person):
-		return
+		return {}
+	var left := {"vehicle": person.vehicle, "scraps": person.tidy.scraps.duplicate(), "things": []}
 	person.get_off(person.vehicle.to_global(Vector3(-1.05, 0, person.vehicle.seat.z)) if person.vehicle else person.claimed)
 	var i := 0
 	while person.carried:
 		if Goods.is_pack(person.carried.back()):
-			person.lay(person.claimed + Vector3(0.7, 0, 0).rotated(Vector3.UP, i * 1.3))
+			left.things.append(person.lay(person.claimed + Vector3(0.7, 0, 0).rotated(Vector3.UP, i * 1.3)))
 		else:
-			person.let_fall(Transform3D(Basis.IDENTITY, person.claimed + Vector3(0, 0.1 + i * Goods.CRATE_SIZE.y, 0)), Vector3.ZERO)
+			left.things.append(person.let_fall(Transform3D(Basis.IDENTITY, person.claimed + Vector3(0, 0.1 + i * Goods.CRATE_SIZE.y, 0)), Vector3.ZERO))
 		i += 1
+	left.spot = person.claimed
 	person.queue_free()
+	return left
 
 
 ## Wo jemand steht, 0 ist der Gastgeber selbst. null, solange er noch lädt.
@@ -285,6 +310,8 @@ func _vehicles() -> Dictionary:
 		var moves: bool = driver >= 0 and before != null
 		result[id] = [vehicle.title, before[1] if moves else _steady(&"vehicles", id, 1, vehicle.global_transform), driver, vehicle.worn,
 				before[4] if moves else vehicle.fork_height, _caller_of(vehicle)]
+		if vehicle is Scrubber:
+			result[id].append_array([vehicle.working, snappedf(vehicle.dirty, NetRules.TANK_STEP)])
 	return result
 
 
@@ -466,7 +493,7 @@ func _grant(person: RemotePlayer, what: StringName, args: Array) -> bool:
 	const SHAPES := {
 		&"take": [TYPE_INT, TYPE_INT, TYPE_STRING_NAME], &"put": [TYPE_INT, TYPE_INT, TYPE_STRING_NAME], &"pick": [TYPE_INT],
 		&"drop": [TYPE_TRANSFORM3D, TYPE_VECTOR3], &"enter": [TYPE_INT], &"leave": [TYPE_VECTOR3], &"fork": [TYPE_INT],
-		&"lower": [TYPE_INT, TYPE_INT], &"jolt": [TYPE_FLOAT], &"horn": [], &"call": [], &"empty": [], &"scrap": [TYPE_INT], &"sweep": [TYPE_VECTOR3],
+		&"lower": [TYPE_INT, TYPE_INT], &"jolt": [TYPE_FLOAT], &"horn": [], &"call": [], &"scrub": [TYPE_BOOL], &"point": [TYPE_VECTOR3, TYPE_INT], &"empty": [], &"scrap": [TYPE_INT], &"sweep": [TYPE_VECTOR3],
 		&"lay": [TYPE_VECTOR3], &"throw": [TYPE_TRANSFORM3D, TYPE_VECTOR3, TYPE_VECTOR3],
 		&"set": [TYPE_INT, TYPE_STRING_NAME, TYPE_INT, TYPE_VECTOR3, TYPE_BOOL], &"unset": [TYPE_INT, TYPE_STRING_NAME, TYPE_INT, TYPE_VECTOR3],
 	}
@@ -511,7 +538,7 @@ func _grant(person: RemotePlayer, what: StringName, args: Array) -> bool:
 				_summons[peer].call_jack()
 		&"enter":
 			var vehicle := _known(args[0]) as Vehicle
-			if vehicle and vehicle.driver == null and not vehicle is Scrubber and person.vehicle == null and person.carried.is_empty() \
+			if vehicle and vehicle.driver == null and person.vehicle == null and person.carried.is_empty() \
 					and _is_near(person, vehicle.global_position, NetRules.VEHICLE_REACH_EXTRA):
 				person.enter(vehicle)
 				person.claimed = vehicle.global_position
@@ -520,6 +547,15 @@ func _grant(person: RemotePlayer, what: StringName, args: Array) -> bool:
 				person.get_off(args[0])
 		&"fork":
 			_lift(person, args[0])
+		&"scrub":
+			if person.vehicle is Scrubber:
+				(person.vehicle as Scrubber).set_working(args[0])
+		&"point":
+			var peer: int = people.find_key(person)
+			if _net.clock - _net.marks.get(peer, {"since": -INF}).since > NetRules.POINT_EVERY / 2 and person.claimed.distance_to(args[0]) < NetRules.POINT_RANGE + 3.0:
+				var thing := _known(args[1]) as Node3D
+				_net.mark(peer, args[0], thing)
+				pass_on(peer, args[0], thing)
 		&"lower":
 			_lower(person, args[0], args[1])
 		&"jolt":
@@ -529,6 +565,13 @@ func _grant(person: RemotePlayer, what: StringName, args: Array) -> bool:
 					pallet.jolted = true
 					pallet.shake(clampf(args[0], 0.0, person.vehicle.max_forward) * Balance.ROUGH_BUMP)
 	return true
+
+
+## Zeigt allen anderen, worauf jemand zeigt.
+func pass_on(peer: int, at: Vector3, node: Node3D) -> void:
+	for other: int in _guests:
+		if other != peer and _guests[other].ready:
+			_net.tell(other, [NetSession.EVENT, &"point", peer, at, _id(node) if node else 0])
 
 
 func _known(id: int) -> Node:

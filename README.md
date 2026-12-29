@@ -231,7 +231,7 @@ Begriffe, damit alles gleich heißt:
 Zwei bis vier Leute in einem Lager, bisher im lokalen Netz. Vom Titelbild „Zusammen spielen“: hosten und den sechsstelligen Code weitersagen, oder beitreten und ihn eintippen. Plan und Stand: `entwuerfe/mehrspieler.md`.
 
 - Der Host führt die Welt, Gäste spiegeln sie und bitten um Handgriffe (`scripts/net/`). Alle Stellwerte stehen in `net_rules.gd`.
-- Zwei Spiele auf einem Rechner spielen zusammen einen Auftrag: `godot --headless --path . -s res://tools/play_together.gd -- paar <Ordner> verzug=80 verlust=5` (`kurz`: nur Tragen, Fahren, Absturz; `bild`: Fenster und Bilder). Host und Gast bekommen eigene Spielstandordner; damit auch das Protokoll des startenden Prozesses nicht in den eigenen gerät, vorher `APPDATA` auf einen Probeordner setzen
+- Zwei Spiele auf einem Rechner spielen zusammen einen Auftrag: `godot --headless --path . -s res://tools/play_together.gd -- paar <Ordner> verzug=80 verlust=5` (`kurz`: Tragen, Leitung weg und zurück auf den Platz, Wischen, Fahren, Absturz; `bild`: Fenster und Bilder; `ton`: echter Tontreiber, stumm, nur so ist die Stimme messbar). Host und Gast bekommen eigene Spielstandordner; damit auch das Protokoll des startenden Prozesses nicht in den eigenen gerät, vorher `APPDATA` auf einen Probeordner setzen
 - Stimme (`scripts/net/voice*.gd`): Mikrofon ist bei jedem Start aus und geht nur in der Pause unter „Stimme“ an, nichts wird aufgezeichnet. Der Host reicht nur an die in Hörweite weiter. Tests und Werkzeuge bekommen nie ein Mikrofon, sondern `ToneSource`; messen mit `godot --headless --path . -s res://tools/voice_measure.gd`
 - Vermittlung fürs Internet, nur auf diesem Rechner: `godot --headless --path . -s res://tools/matchmaker.gd`. Im Spiel eingetragen ist keine.
 

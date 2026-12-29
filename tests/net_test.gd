@@ -18,6 +18,7 @@ class Guest:
 	var ack := 0
 	var snapshot := {}
 	var clock := 0.0
+	var token := ""
 	var _asked := 0
 
 	func _init(host: LoopTransport) -> void:
@@ -29,7 +30,7 @@ class Guest:
 		line.send(0, NetPack.pack(message), lane)
 
 	func hello(code: String, title := "Ada", version := "") -> void:
-		say([NetSession.HELLO, version if version else NetSession.current._version, code, title])
+		say([NetSession.HELLO, version if version else NetSession.current._version, code, title, token])
 
 	func pose(at: Vector3) -> void:
 		clock += 0.05
@@ -55,6 +56,7 @@ class Guest:
 			NetSession.WELCOME:
 				number = message[1]
 				snapshot = message[2]
+				token = message[3]
 				say([NetSession.READY])
 			NetSession.WORLD:
 				ack = message[1]
@@ -81,8 +83,9 @@ func _open(delay := 0.0, loss := 0.0) -> void:
 	await physics_frames(3)
 
 
-func _join(title := "Ada") -> Guest:
+func _join(title := "Ada", token := "") -> Guest:
 	var guest := Guest.new(_line)
+	guest.token = token
 	guest.hello(_host.code, title)
 	await _until(guest, func() -> bool: return not guest.truth.is_empty() or guest.refused != &"")
 	return guest
@@ -109,6 +112,8 @@ func clean_up() -> void:
 	if NetSession.current:
 		NetSession.current.close()
 	NetSession.notice = ""
+	NetSession.lost = false
+	NetSession._seat = ["", "", 0.0]
 	await super()
 
 
@@ -472,6 +477,143 @@ func test_net_guide_counts_what_others_carry() -> void:
 	_game.player.carried.clear()
 	check(Guide.next_step(_game).get("sign") != &"abstellen", "Ohne Ware zum fremden BT: %s" % [Guide.next_step(_game)])
 	jack.driver = null
+
+
+## Reißt die Leitung, ist der Platz noch da: gleiche Nummer, dieselbe Stelle, und was man trug.
+func test_net_a_lost_guest_gets_the_old_seat_back() -> void:
+	await _open()
+	var ada := await _join()
+	var bob := await _join("Bob")
+	var pallet := _stocked()
+	await _stand_at(ada, pallet.global_position + Vector3(0, 0, 1.0))
+	var good: StringName = pallet.crates.back()
+	await _ask(ada, &"take", [pallet.get_meta(&"net"), 2, good])
+	var world := _host.world as HostWorld
+	var spot: Vector3 = world.people[ada.number].claimed
+	check(world.people[ada.number].carried == [good, good], "Trägt %s" % [world.people[ada.number].carried])
+	ada.line.cut()
+	await physics_frames(20)
+	check(not _host.people.has(ada.number) and get_tree().get_nodes_in_group("lying").size() == 2, "Nicht abgelegt")
+	var other := await _join("Ada")
+	check(other.number != ada.number and world.people[other.number].carried.is_empty(), "Ohne Schlüssel auf dem Platz")
+	var again := await _join("Ada", ada.token)
+	check(again.number == ada.number, "Nummer %d statt %d" % [again.number, ada.number])
+	check(world.people[again.number].carried == [good, good], "Wieder da mit %s" % [world.people[again.number].carried])
+	check(world.people[again.number].claimed.distance_to(spot) < 0.1 and (again.snapshot.player[0] as Vector3).distance_to(spot) < 0.1, "Steht woanders")
+	check(get_tree().get_nodes_in_group("lying").is_empty(), "Liegt doppelt da")
+	# Die Leitung trägt auch danach: Wünsche kommen unter der alten Nummer an.
+	await _ask(again, &"put", [pallet.get_meta(&"net"), 2, good])
+	check(world.people[again.number].carried.is_empty(), "Wunsch kam nicht an")
+	check(bob.refused == &"" and _host.people.size() == 4, "Runde: %s" % [_host.people])
+
+
+## Wer schneller zurück ist, als das Schweigen auffällt, verdrängt die eigene tote Leitung, auch vom Steuer.
+func test_net_coming_back_before_the_host_noticed() -> void:
+	await _open()
+	var ada := await _join()
+	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0]
+	await _stand_at(ada, jack.global_position + Vector3(1.0, 0, 0))
+	await _ask(ada, &"enter", [jack.get_meta(&"net")])
+	var world := _host.world as HostWorld
+	check(jack.driver == world.people[ada.number], "Sitzt nicht")
+	var again := await _join("Ada", ada.token)
+	check(again.number == ada.number and _host.people.size() == 2, "Runde: %s" % [_host.people])
+	check(jack.driver == world.people[again.number], "Nicht wieder am Steuer")
+	await physics_frames(30)
+	check(_host.people.has(again.number), "Die alte Leitung warf die neue hinaus")
+
+
+func test_net_a_kept_seat_ends() -> void:
+	await _open()
+	var ada := await _join()
+	ada.line.cut()
+	await physics_frames(5)
+	check(_host._kept.size() == 1, "Platz nicht frei gehalten")
+	_host.clock += NetRules.KEEP_SEAT + 1.0
+	await physics_frames(2)
+	var late := await _join("Ada", ada.token)
+	check(late.number != ada.number and _host._kept.is_empty(), "Platz gilt noch")
+	late.line.close()
+	await physics_frames(5)
+	check(_host._kept.is_empty(), "Wer selbst geht, hält keinen Platz")
+
+
+## Mitten in der Schicht dazu: Alles, was gerade los ist, kommt an.
+func test_net_joining_in_the_middle_of_a_shift() -> void:
+	await _open()
+	_game.day.changed = true
+	_game.day.phase = Day.Phase.WORK
+	var ada := await _join()
+	var pallet := _stocked()
+	await _stand_at(ada, pallet.global_position + Vector3(0, 0, 1.0))
+	var good: StringName = pallet.crates.back()
+	await _ask(ada, &"take", [pallet.get_meta(&"net"), 1, good])
+	LooseCrate.drop(_game, &"aepfel", Transform3D(Basis.IDENTITY, Vector3(4, 0.5, 6)))
+	_game.orders[0].rush = 50.0
+	_game.money = 777
+	await physics_frames(60)
+	var bob := await _join("Bob")
+	check(await _until(bob, func() -> bool: return bob.truth[&"people"].has(ada.number)), "Sieht Ada nicht")
+	check(bob.truth[&"people"][ada.number][1] == [good], "Ada trägt %s" % [bob.truth[&"people"][ada.number]])
+	check(bob.id_of(&"lying", func(state: Array) -> bool: return state[0] == &"aepfel") > 0, "Kiste am Boden fehlt")
+	check(bob.truth[&"game"][&"money"] == 777 and bob.truth[&"game"][&"phase"][0] == Day.Phase.WORK, "Stand: %s" % [bob.truth[&"game"][&"phase"]])
+	check(bob.truth[&"game"][&"orders"].size() == _game.orders.size() and bob.truth[&"game"][&"orders"][0][7], "Aufträge fehlen")
+
+
+func test_net_pointing_reaches_the_others() -> void:
+	await _open()
+	var ada := await _join()
+	var bob := await _join("Bob")
+	var pallet := _stocked()
+	var id: int = pallet.get_meta(&"net")
+	await _stand_at(ada, pallet.global_position)
+	var told := func(guest: Guest) -> Array: return guest.heard.filter(func(message: Array) -> bool: return message[0] == NetSession.EVENT and message[1] == &"point")
+	await _ask(ada, &"point", [pallet.global_position, id])
+	await _until(bob, func() -> bool: return not told.call(bob).is_empty())
+	check(told.call(bob).size() == 1 and told.call(bob)[0].slice(2) == [ada.number, pallet.global_position, id], "Bob: %s" % [told.call(bob)])
+	check(told.call(ada).is_empty() and _host.marks[ada.number].node == pallet, "Beim Host: %s" % [_host.marks])
+	# Zu weit weg und zu oft geht nicht hinaus.
+	await _ask(ada, &"point", [Vector3(0, 0, 500), 0])
+	for i in 5:
+		ada.wish(&"point", [pallet.global_position, id])
+	await _until(ada, ada.is_answered)
+	await physics_frames(10)
+	bob.line.poll()
+	check(told.call(bob).size() <= 2, "%d Zeichen" % told.call(bob).size())
+	_host.clock += 1.0
+	_host.point(Vector3(1, 0, 2), null)
+	await _until(bob, func() -> bool: return told.call(bob).any(func(message: Array) -> bool: return message[2] == 0))
+	check(told.call(bob)[-1].slice(2) == [0, Vector3(1, 0, 2), 0], "Vom Host: %s" % [told.call(bob)[-1]])
+
+
+## Auch Gäste fahren die Scheuersaugmaschine: Der Gastgeber saugt mit und sagt den anderen, wie voll sie ist.
+func test_net_a_guest_scrubs_the_floor() -> void:
+	await _open()
+	var ada := await _join()
+	var bob := await _join("Bob")
+	var scrubber: Scrubber = get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is Scrubber)[0]
+	var id: int = scrubber.get_meta(&"net")
+	scrubber.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, 0, 8))
+	await physics_frames(10)
+	await _stand_at(ada, Vector3(1.0, 0, 8))
+	await _ask(ada, &"enter", [id])
+	check(scrubber.driver != null, "Steigt nicht auf")
+	Spills.pour(Vector3(0, 0, 5.5), &"milch", 1.0)
+	await physics_frames(120)
+	var wet := Spills.total()
+	await _ask(ada, &"scrub", [true])
+	check(scrubber.working, "Bürsten bleiben oben")
+	await physics_frames(50)
+	for i in 160:
+		ada.clock += 0.05
+		ada.say([NetSession.POSE, ada.clock, true, PackedFloat32Array([0, 8.0 - i * 0.03, 0, 0.6, 0, 0, 0, 0])])
+		ada.line.poll()
+		bob.line.poll()
+		await physics_frames(3)
+	check(Spills.total() < wet * 0.8, "Noch %.2f von %.2f l" % [Spills.total(), wet])
+	check(scrubber.dirty > 0.1 and FloorCare.cleanness(Vector3(0, 0, 6)) > 0.8, "Tank %.2f, sauber %.2f" % [scrubber.dirty, FloorCare.cleanness(Vector3(0, 0, 6))])
+	await _until(bob, func() -> bool: return bob.truth[&"vehicles"][id][6] == true)
+	check(bob.truth[&"vehicles"][id][6] and absf(bob.truth[&"vehicles"][id][7] - scrubber.dirty) <= NetRules.TANK_STEP, "Bob: %s" % [bob.truth[&"vehicles"][id]])
 
 
 func test_net_leaving_sets_everything_free() -> void:

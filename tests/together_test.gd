@@ -9,6 +9,8 @@ func clean_up() -> void:
 	if NetSession.current:
 		NetSession.current.close()
 	NetSession.notice = ""
+	NetSession.lost = false
+	NetSession._seat = ["", "", 0.0]
 	NetSession.local = false
 	NetSession.name_path = NetSession.NAMES_PATH
 	await super()
@@ -128,6 +130,66 @@ func test_together_fits_small_windows() -> void:
 		await physics_frames(2)
 		check(_menu.get_viewport_rect().grow(-8).encloses(_menu._cards[page].get_global_rect()), "Seite %d ragt hinaus" % page)
 	NetSession.current.people = {0: "Kolli"}
+
+
+## Reißt die Leitung, versucht es das Titelbild von selbst mit demselben Code, bis man selbst abwinkt.
+func test_together_tries_again_after_a_lost_line() -> void:
+	await _start()
+	_menu.close()
+	NetSession._save_seat("123456", "abc")
+	_menu.open("Verbindung zum Host verloren", true)
+	await physics_frames(3)
+	check(_menu.page == TogetherMenu.Page.JOIN and _menu._code == "123456", "Seite %d, Code %s" % [_menu.page, _menu._code])
+	check(NetSession.current != null and NetSession.current._token == "abc", "Versucht es nicht")
+	NetSession.current.fail(&"code")
+	check("wieder" in _menu._status.text, "Gibt auf: %s" % _menu._status.text)
+	_menu._again = 0.0
+	await physics_frames(3)
+	check(NetSession.current != null, "Kein zweiter Versuch")
+	_menu._back()
+	await physics_frames(90)
+	check(NetSession.current == null and _menu.page == TogetherMenu.Page.START, "Lässt sich nicht abbrechen")
+	# Von Hand steht der Code noch da, bis der Platz verfallen ist.
+	_menu._turn(TogetherMenu.Page.JOIN)
+	check(_menu._code == "123456", "Code vergessen")
+	NetSession._seat[2] -= NetRules.KEEP_SEAT + 1.0
+	_menu._turn(TogetherMenu.Page.JOIN)
+	check(_menu._code == "", "Alter Code: %s" % _menu._code)
+
+
+## Mitten in der Schicht: aus der Pause heraus eine Runde öffnen.
+func test_together_opens_a_round_from_the_pause() -> void:
+	await _start()
+	_menu.close()
+	var pause: PauseMenu = _game.get_node("Hud")._pause
+	pause.open()
+	var button: Button = pause._page_buttons[0][3]
+	check(button.is_visible_in_tree() and get_tree().paused, "Knopf fehlt")
+	button.pressed.emit()
+	await physics_frames(3)
+	check(NetSession.current != null and NetSession.current.world is HostWorld and not get_tree().paused, "Keine Runde")
+	check(pause._round.visible and pause._code.code == NetSession.current.code and not button.visible, "Code fehlt")
+	check(pause.get_viewport_rect().encloses(pause._cards[0].get_global_rect()), "Ragt hinaus")
+	pause.close()
+
+
+## Zeigen: das Zeichen steht beim Ziel, mit Bild und Name, und vergeht.
+func test_together_pointing_shows_a_sign() -> void:
+	await _start()
+	_menu.close()
+	var net := NetSession.open(get_tree(), "Kolli")
+	net.attach(_game)
+	await physics_frames(3)
+	var signs: PointSigns = _game.get_node("Hud").find_children("*", "PointSigns", true, false)[0]
+	var pallet: Pallet = get_tree().get_nodes_in_group("pallets").filter(func(each: Pallet) -> bool: return not each.crates.is_empty())[0]
+	net.point(pallet.global_position, pallet)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(signs._signs.size() == 1 and signs._signs[0].who.text == "Kolli" and signs._signs[0].picture.visible, "Kein Zeichen")
+	net.clock += NetRules.POINT_TIME + 1.0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(signs._signs.is_empty(), "Zeichen bleibt")
 
 
 func test_together_pause_keeps_the_world_running() -> void:

@@ -30,6 +30,9 @@ var _status: Label
 var _big: CodeSign
 var _guests: VBoxContainer
 var _note: Label
+## Die Leitung riss: So lange (s) wird es noch von selbst versucht, das nächste Mal in _again.
+var _tries := 0.0
+var _again := 0.0
 
 
 ## Eine Ziffer, mittig nach dem, was man sieht, nicht nach der Zeile.
@@ -154,14 +157,30 @@ func _button(parent: Control, on: Page, text: String, action: Callable, strong :
 	_buttons[on].append(button)
 
 
-## note: warum die letzte Runde zu Ende ging.
-func open(note := "") -> void:
+## note: warum die letzte Runde zu Ende ging. again: Die Leitung riss, gleich noch einmal versuchen.
+func open(note := "", again := false) -> void:
 	is_open = true
 	visible = true
 	_name.text = NetSession.saved_name()
 	_turn(Page.START)
 	_note.text = note
 	_note.visible = note != ""
+	if again and NetSession.saved_seat()[0]:
+		_turn(Page.JOIN)
+		_tries = NetRules.RETRY_TIME
+		_again = 0.0
+
+
+func _process(delta: float) -> void:
+	if _tries <= 0.0:
+		return
+	_tries -= delta
+	if _is_busy():
+		return
+	_again -= delta
+	if _again <= 0.0:
+		_again = NetRules.RETRY_EVERY
+		_join()
 
 
 func close() -> void:
@@ -172,12 +191,14 @@ func close() -> void:
 
 func _turn(to: Page) -> void:
 	page = to
+	_tries = 0.0
 	for i in _cards.size():
 		_cards[i].visible = i == page
 	_name.release_focus()
 	if page == Page.JOIN:
 		_status.text = ""
-		_code = ""
+		# Wer herausflog, muss den Code nicht noch einmal tippen.
+		_code = NetSession.saved_seat()[0]
 		_pick_cell(0)
 	_choose(0)
 
@@ -320,10 +341,14 @@ func _join() -> void:
 	if not NetSession.is_code(_code):
 		_status.text = "Der Code hat sechs Ziffern"
 		return
-	_status.text = "Suche …"
+	_status.text = "Verbindung weg, versuche es wieder …" if _tries > 0.0 else "Suche …"
 	_status.add_theme_color_override("font_color", Ui.MUTED)
 	var session := NetSession.join(get_tree(), _code, _my_name())
 	session.failed.connect(func(text: String) -> void:
+		if text in [NetSession.REASONS[&"version"], NetSession.REASONS[&"raus"]]:
+			_tries = 0.0
+		if _tries > 0.0:
+			return
 		_status.text = text
 		_status.add_theme_color_override("font_color", Ui.BAD)
 		_pick_cell(_cell))

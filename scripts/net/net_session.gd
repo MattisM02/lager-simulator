@@ -32,6 +32,11 @@ static var name_path := NAMES_PATH
 static var matchmaker := NetRules.MATCHMAKER
 static var matchmaker_port := NetRules.MATCHMAKER_PORT
 
+## Die Leitung riss mitten im Spiel: Das Titelbild versucht es von selbst noch einmal.
+static var lost := false
+## Der eigene Platz in der letzten Runde: [Code, Schlüssel, Uhrzeit]. Damit findet der Gastgeber jemanden wieder, der herausflog.
+static var _seat := ["", "", 0.0]
+
 const ENOUGH := "Davon ist genug auf der Palette"
 
 var hosts := false
@@ -49,6 +54,8 @@ var snapshot := {}
 var world: Node
 var voice: Voice
 var port := 0
+## Worauf jemand zeigt: Nummer -> {at, node, since}. Zu sehen macht es PointSigns.
+var marks := {}
 
 var _finders: Array[Finder] = []
 var _left := 0.0
@@ -56,6 +63,13 @@ var _version := "%d %s" % [NetRules.PROTOCOL, ProjectSettings.get_setting("appli
 ## Nummer -> {hello: Zeit bis zum Gruß, rate: übrige Nachrichten, bad: unbrauchbare}
 var _lines := {}
 var _wrong := {}
+## Beim Gast der Schlüssel zum eigenen Platz, beim Gastgeber je Nummer einer.
+var _token := ""
+var _tokens := {}
+## Freigehaltene Plätze: Schlüssel -> {number, name, until, left}; left siehe HostWorld.release.
+var _kept := {}
+## Wer gerade zurückkommt: Nummer -> was er zurückließ.
+var _back := {}
 var _closing := false
 ## Hängt erst im nächsten Bild am Baum, kann aber vorher schon enden.
 var _tree: SceneTree
@@ -105,6 +119,7 @@ static func join(tree: SceneTree, to_code: String, who: String, line: Transport 
 	var session := NetSession.new()
 	session.my_name = clean_name(who)
 	session.code = to_code
+	session._token = saved_seat()[1] if saved_seat()[0] == to_code else ""
 	session._left = NetRules.FIND_TIME
 	session._start(tree)
 	if line:
@@ -167,6 +182,23 @@ static func saved_device() -> String:
 static func save_device(title: String) -> void:
 	if name_path:
 		_keep("stimme", "mikrofon", title)
+
+
+## Die Runde, aus der man herausflog, auch nach einem Absturz des Spiels. Leer, wenn es keine gibt oder sie zu lange her ist.
+static func saved_seat() -> Array:
+	if _seat[0] == "" and name_path:
+		var file := ConfigFile.new()
+		if file.load(name_path) == OK:
+			_seat = [str(file.get_value("platz", "code", "")), str(file.get_value("platz", "schluessel", "")), str(file.get_value("platz", "zeit", "0")).to_float()]
+	return _seat if is_code(_seat[0]) and absf(Time.get_unix_time_from_system() - _seat[2]) < NetRules.KEEP_SEAT else ["", "", 0.0]
+
+
+static func _save_seat(to_code: String, token: String) -> void:
+	_seat = [to_code, token, Time.get_unix_time_from_system()]
+	if name_path:
+		_keep("platz", "code", to_code)
+		_keep("platz", "schluessel", token)
+		_keep("platz", "zeit", str(_seat[2]))
 
 
 static func _keep(section: String, key: String, value: String) -> void:
@@ -236,6 +268,9 @@ func _watch_lines(delta: float) -> void:
 			line.hello -= delta
 			if line.hello <= 0.0:
 				transport.drop(peer)
+	for token: String in _kept.keys():
+		if _kept[token].until < clock:
+			_kept.erase(token)
 	for address: String in _wrong.keys():
 		_wrong[address][1] -= delta
 		if _wrong[address][1] <= 0.0:
@@ -288,7 +323,7 @@ func _on_joined(peer: int) -> void:
 	if hosts:
 		_lines[peer] = {"hello": NetRules.JOIN_TIME, "rate": NetRules.GUEST_RATE, "bad": 0}
 	else:
-		tell(0, [HELLO, _version, code, my_name])
+		tell(0, [HELLO, _version, code, my_name, _token])
 
 
 func _on_left(peer: int) -> void:
@@ -297,13 +332,22 @@ func _on_left(peer: int) -> void:
 		return
 	_lines.erase(peer)
 	voice.forget(peer)
+	marks.erase(peer)
 	if people.has(peer):
-		var gone: String = people[peer]
-		people.erase(peer)
-		if world:
-			(world as HostWorld).release(peer)
+		var gone := _let_go(peer, not transport.ended)
 		say("%s ist gegangen", gone)
 		changed.emit()
+
+
+## Nimmt jemanden aus der Runde und nennt den Namen. keeps: Der Platz bleibt eine Weile frei, falls nur die Leitung riss.
+func _let_go(peer: int, keeps: bool) -> String:
+	var gone: String = people[peer]
+	people.erase(peer)
+	var left := (world as HostWorld).release(peer) if world else {}
+	if keeps and _tokens.has(peer):
+		_kept[_tokens[peer]] = {"number": peer, "name": gone, "until": clock + NetRules.KEEP_SEAT, "left": left}
+	_tokens.erase(peer)
+	return gone
 
 
 ## Alle lesen es, jeder in seiner Sprache.
@@ -334,7 +378,8 @@ func _hear_guest(peer: int, data: PackedByteArray) -> void:
 	if message.is_empty() or not message[0] is int:
 		_scold(peer)
 	elif not people.has(peer):
-		if message[0] == HELLO and NetPack.fits(message, [TYPE_INT, TYPE_STRING, TYPE_STRING, TYPE_STRING]):
+		# Ältere Stände schicken weniger mit, sie sollen aber noch hören, woran es liegt.
+		if message[0] == HELLO and NetPack.fits(message.slice(0, 4), [TYPE_INT, TYPE_STRING, TYPE_STRING, TYPE_STRING]):
 			_greet(peer, message)
 		else:
 			_scold(peer)
@@ -351,6 +396,7 @@ func _hear_guest(peer: int, data: PackedByteArray) -> void:
 func _scold(peer: int) -> void:
 	_lines[peer].bad += 1
 	if _lines[peer].bad == NetRules.MOST_BAD:
+		_tokens.erase(peer)
 		tell(peer, [NO, &"raus"])
 		transport.drop(peer)
 
@@ -365,14 +411,34 @@ func _greet(peer: int, message: Array) -> void:
 	elif message[2] != code:
 		tries[0] += 1
 		reason = &"code"
-	elif _seats() <= 0:
+	var token: String = message[4] if not reason and message.size() > 4 and message[4] is String else ""
+	var number: Variant = _tokens.find_key(token) if token else null
+	if number != null:
+		# Schneller zurück, als hier das Schweigen auffiel: Die alte Leitung ist hin.
+		_let_go(number, true)
+		_lines.erase(number)
+		transport.drop(number)
+	if not reason and not _kept.has(token) and _seats() - _kept.size() <= 0:
 		reason = &"voll"
 	if reason:
 		tell(peer, [NO, reason])
 		transport.drop(peer)
 		return
-	people[peer] = _free_name(clean_name(message[3]))
-	say("%s ist dabei", people[peer])
+	if _kept.has(token):
+		var kept: Dictionary = _kept[token]
+		_kept.erase(token)
+		transport.renumber(peer, kept.number)
+		_lines[kept.number] = _lines[peer]
+		_lines.erase(peer)
+		peer = kept.number
+		_back[peer] = kept.left
+		people[peer] = _free_name(kept.name)
+		say("%s ist wieder da", people[peer])
+	else:
+		token = Crypto.new().generate_random_bytes(NetRules.TOKEN_BYTES).hex_encode()
+		people[peer] = _free_name(clean_name(message[3]))
+		say("%s ist dabei", people[peer])
+	_tokens[peer] = token
 	if world:
 		_welcome(peer)
 	changed.emit()
@@ -390,7 +456,8 @@ func _free_name(wanted: String) -> String:
 
 func _welcome(peer: int) -> void:
 	transport.allow_silence(peer, NetRules.LOAD_TIME)
-	tell(peer, [WELCOME, peer, (world as HostWorld).snapshot_for(peer)])
+	tell(peer, [WELCOME, peer, (world as HostWorld).snapshot_for(peer, _back.get(peer, {})), _tokens[peer]])
+	_back.erase(peer)
 
 
 func _hear_host(message: Array) -> void:
@@ -398,8 +465,9 @@ func _hear_host(message: Array) -> void:
 		NO:
 			fail(message[1] if message.size() > 1 and message[1] is StringName else &"abbruch")
 		WELCOME:
-			if not NetPack.fits(message, [TYPE_INT, TYPE_INT, TYPE_DICTIONARY]):
+			if not NetPack.fits(message, [TYPE_INT, TYPE_INT, TYPE_DICTIONARY, TYPE_STRING]):
 				return
+			_save_seat(code, message[3])
 			me = message[1]
 			snapshot = message[2]
 			stage = Stage.LOAD
@@ -432,6 +500,24 @@ func ready_to_play() -> void:
 	changed.emit()
 
 
+# --- Zeigen -------------------------------------------------------------------------------------
+
+
+## Zeigt allen diese Stelle. node: das Ding dort, wenn es eines ist, das alle kennen.
+func point(at: Vector3, node: Node3D) -> void:
+	if world == null or stage != Stage.PLAY or clock - marks.get(me, {"since": -INF}).since < NetRules.POINT_EVERY:
+		return
+	mark(me, at, node)
+	if hosts:
+		(world as HostWorld).pass_on(0, at, node)
+	else:
+		(world as GuestWorld).point(at, node)
+
+
+func mark(peer: int, at: Vector3, node: Node3D) -> void:
+	marks[peer] = {"at": at, "node": node, "since": clock}
+
+
 # --- Ende ---------------------------------------------------------------------------------------
 
 
@@ -442,9 +528,12 @@ func fail(reason: StringName) -> void:
 	var text: String = REASONS.get(reason, REASONS[&"abbruch"])
 	var playing := stage == Stage.LOAD or stage == Stage.PLAY
 	var tree := _tree
+	if reason in [&"ende", &"raus"]:
+		_save_seat("", "")
 	close()
 	failed.emit(text)
 	if playing:
+		lost = reason == &"abbruch"
 		notice = text
 		_to_title(tree)
 
@@ -455,6 +544,7 @@ func leave() -> void:
 	var guest := not hosts
 	close()
 	if guest:
+		_save_seat("", "")
 		_to_title(tree)
 
 

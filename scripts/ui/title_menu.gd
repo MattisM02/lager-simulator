@@ -84,7 +84,8 @@ func _init(game: Game, begun: bool) -> void:
 		_frames[0].append(Ui.ring(button))
 	_choose(0)
 	if NetSession.notice:
-		_together.open(NetSession.notice)
+		_together.open(NetSession.notice, NetSession.lost)
+		NetSession.lost = false
 		NetSession.notice = ""
 
 

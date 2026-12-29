@@ -85,6 +85,7 @@ func _init(game: Game, plain := false) -> void:
 	_button(main, 0, "Weiter", close)
 	_button(main, 0, "Einstellungen", _turn.bind(1))
 	_button(main, 0, "Runde verlassen", _leave_round)
+	_button(main, 0, "Zusammen spielen", _open_round)
 	_button(main, 0, "Beenden", _quit)
 	_page_buttons[0][2].hide()
 	_cards[1].custom_minimum_size.x = WIDTH
@@ -184,6 +185,7 @@ func _show_round() -> void:
 	# Mit Code und Namen steht alles auf einer Achse in der Mitte.
 	_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if _round.visible else HORIZONTAL_ALIGNMENT_LEFT
 	_page_buttons[0][2].visible = _round.visible
+	_page_buttons[0][3].visible = session == null and not _plain
 	if session:
 		_code.code = session.code
 		TogetherMenu.show_people(_people, session)
@@ -239,6 +241,19 @@ func _leave_round() -> void:
 	close()
 	if session:
 		session.leave()
+
+
+## Öffnet die Runde mitten in der Schicht: Der Code steht gleich hier, und andere kommen dazu.
+func _open_round() -> void:
+	var session := NetSession.open(get_tree(), NetSession.saved_name())
+	if session.port == 0:
+		session.close()
+		_game.message.emit("Kein Anschluss ist frei")
+		return
+	session.attach(_game)
+	get_tree().paused = false
+	_show_round()
+	_choose(0)
 
 
 func _turn(page: int) -> void:

@@ -94,6 +94,10 @@ talk={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":84)]
 }
+point={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":88)]
+}
 toggle_help={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":4194332)]

@@ -1164,7 +1164,7 @@ func _wrong_load(hit: Dictionary) -> Object:
 func _usable(node: Object) -> bool:
 	if node is Vehicle:
 		# Am Steuer sitzt immer nur eine Person.
-		return carried.is_empty() and (node as Vehicle).driver == null and not (node is Scrubber and NetSession.is_guest())
+		return carried.is_empty() and (node as Vehicle).driver == null
 	if node is Shards:
 		return true
 	if node is Pallet:

@@ -88,8 +88,7 @@ func toggle_quiet(peer: int) -> void:
 
 
 func forget(peer: int) -> void:
-	volumes.erase(peer)
-	quiet.erase(peer)
+	# Lautstärke und Stummschaltung bleiben: Wer zurückkommt, hat dieselbe Nummer, sonst bekommt sie niemand mehr.
 	_budget.erase(peer)
 
 
