@@ -226,3 +226,12 @@ msgstr "Hand jack"
 
 msgid "Hand-Ameise holen"
 msgstr "Get the hand jack"
+
+msgid "Lange Ameise"
+msgstr "Twin jack"
+
+msgid "2 Paletten"
+msgstr "2 pallets"
+
+msgid "2 Paletten auf einmal und eine Gabel, die auf Hüfthöhe hebt. Du hast %d."
+msgstr "2 pallets at once, and forks that lift to hip height. You own %d."

@@ -230,6 +230,11 @@ func _measure(vehicle: Vehicle, i: int) -> Dictionary:
 	return result
 
 
+func test_hands_wrists_on_the_twin_jack() -> void:
+	await _start()
+	await _wrists(_game.add_vehicle(TwinJack.new(), FREE + Vector3(6, 0, 0), 0.0))
+
+
 func _wrists(vehicle: Vehicle) -> void:
 	await _board(vehicle)
 	var rig: WorkerRig = _player.find_children("*", "WorkerRig", true, false)[0]

@@ -2371,7 +2371,7 @@ func from_save(data: Dictionary) -> void:
 	var seats: Array[Vehicle] = []
 	var has_scrubber := false
 	for entry: Array in data.vehicles:
-		var kinds := {"Hand-Ameise": HandJack, "BT": PalletJack, "Großer BT": LongJack, "Gabelstapler": Forklift, "Fahrrad": Bicycle, "Scheuersaugmaschine": Scrubber}
+		var kinds := {"Hand-Ameise": HandJack, "Lange Ameise": TwinJack, "BT": PalletJack, "Großer BT": LongJack, "Gabelstapler": Forklift, "Fahrrad": Bicycle, "Scheuersaugmaschine": Scrubber}
 		if not kinds.has(entry[0]):
 			seats.append(null)
 			continue

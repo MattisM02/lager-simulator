@@ -5,7 +5,7 @@ extends PanelContainer
 
 ## Bleibt nach allen Aufträgen weniger als eine halbe Palette übrig, wird die Ware knapp.
 ## So viele Waren sind mindestens zu sehen; die übrigen rollt das Mausrad herbei. Jede behält ihren Platz.
-const LEAST := 4
+const LEAST := 3
 ## Oben ein Streifen für Stufe und Vorrat, darunter das Bild: So liegt auch eine dreistellige Zahl nie auf der Ware.
 const HEAD := 18.0
 const TILE := Vector2(114, 90 + HEAD)
@@ -541,6 +541,8 @@ func _benefit() -> Array[String]:
 				tr(", es wird eng") if free < places else "", RackRows.GROUP, RackRows.percent(1), RackRows.percent(_game.progress.rows)]]
 	var title: String = Planner.ITEMS[_tools.find_key(_pointed)].name
 	var there := get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle.title == title).size()
+	if title == "Lange Ameise":
+		return ["+1 %s" % tr(title), "2 Paletten", tr("2 Paletten auf einmal und eine Gabel, die auf Hüfthöhe hebt. Du hast %d.") % there]
 	if title == "BT":
 		return ["+1 %s" % tr(title), "3 Paletten", tr("3 Paletten auf einmal, schneller als die Ameise. Du hast %d.") % there]
 	return ["+1 %s" % tr(title), tr("%d da") % there, tr("Du hast %d. Dein Personal braucht nichts davon.") % there]
