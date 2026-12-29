@@ -184,6 +184,19 @@ func _watch_goal() -> void:
 				print("     daneben: %s bei %s" % [kind, other.global_position.snappedf(0.1)])
 	print("     Spur alle 5 s: %s" % " ".join(_trail))
 	if vehicle:
+		# Käme man hier von Hand heraus? So weit geht es vor, zurück und beim Drehen, bis etwas im Weg ist.
+		var pose := vehicle.global_transform
+		var room := PackedStringArray()
+		for way: Vector3 in [-pose.basis.z, pose.basis.z]:
+			var far := 0.0
+			while far < 3.0 and not vehicle.test_move(pose.translated(way * far), way * 0.1):
+				far += 0.1
+			room.append("%.1f m" % far)
+		for turn: float in [0.1, -0.1]:
+			var hit := KinematicCollision3D.new()
+			var turned := Transform3D(pose.basis.rotated(Vector3.UP, turn), pose.origin)
+			room.append("Drehen stößt an %s" % hit.get_collider() if vehicle.test_move(turned, Vector3.ZERO, hit) else "Drehen frei")
+		print("     Platz vor, zurück, links, rechts: %s" % ", ".join(room))
 		print("     Drehung %.2f, Tempo %.2f, ausgerichtet %s, am Tor %s, Lenkversuche %d" % [vehicle.global_rotation.y, vehicle.speed, _lined_up, _at_gate, _tight])
 	_happens("Verfahren", "abgekürzt, %s" % step.text)
 	if vehicle and vehicle.has_fork and vehicle.load_pallet == null and step.sign == &"palette":

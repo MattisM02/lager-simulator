@@ -163,6 +163,12 @@ static func _next_step(game: Game) -> Dictionary:
 			var away := _step(Words.of("%s zurückstellen") % Goods.title(spare), home.global_position, 1.0, spare, &"abstellen")
 			away["wrong"] = true
 			return away
+		# Es waren die letzten: Es gibt keine Palette mehr, auf die sie zurückkönnten, und auf die eigene passen sie nicht.
+		var over: int = pallet.contents().get(spare, 0) + player.carried.count(spare) - order.lines.get(spare, 0)
+		var beside := _step(Words.of("%d× %s zu viel: daneben abstellen") % [over, Goods.title(spare)] if over > 0 else Words.of("%s kommt später: daneben abstellen") % Goods.title(spare),
+				pallet.global_position, 1.0, &"", &"abstellen", "umstapeln" if over > 0 else "später")
+		beside["key"] = "put_down"
+		return beside
 	if order.matches(pallet):
 		if player.vehicle == carrier:
 			var lane := Hall.outbound_lane(order.lane).get_center()
@@ -738,8 +744,15 @@ static func _handiest_stack(hall: Hall, vehicle: Vehicle) -> Vector3:
 static func _carrier(player: Player) -> Vehicle:
 	if player.vehicle:
 		return player.vehicle if player.vehicle.load_pallet else null
-	return _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
-			func(vehicle: Vehicle) -> bool: return vehicle.load_pallet != null)) as Vehicle
+	var loaded := player.get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle.load_pallet != null)
+	if loaded.size() > 1:
+		# Zwischen zwei Fahrzeugen gilt das mit der angefangenen Palette, nicht das mit der leeren, an dem man vorbeigeht.
+		var game: Game = player.get_tree().get_first_node_in_group("game")
+		var open: Array[Order] = game.orders.filter(func(order: Order) -> bool: return order.helper < 0)
+		var begun := loaded.filter(func(vehicle: Vehicle) -> bool: return _is_begun(vehicle.load_pallet, open))
+		if begun:
+			loaded = loaded.filter(func(vehicle: Vehicle) -> bool: return vehicle in begun or not vehicle.load_pallet.crates.is_empty())
+	return _nearest(player, loaded) as Vehicle
 
 
 static func _nearest(player: Player, nodes: Array) -> Node3D:

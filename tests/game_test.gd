@@ -7038,3 +7038,34 @@ func test_whole_buyer_serves_the_begun_pallet_first() -> void:
 	check(_game.free_inbound_slots().size() == 1, "Frei: %s" % [_game.free_inbound_slots()])
 	_game._restock({&"aepfel": 50, &"gurken": 50})
 	check(_game._reserved.values().has(&"nektarinen"), "Bestellt wurde %s" % [_game._reserved.values()])
+
+
+## Zu viel in der Hand, und es waren die letzten: Auf die eigene Palette darf es nicht, also auf den Boden (Startwert 2, Tag 4).
+func test_whole_guide_puts_the_last_spare_goods_on_the_floor() -> void:
+	await _start(true)
+	var order := _game.orders[0]
+	order.quirks.clear()
+	order.helper = -1
+	order.lines = {&"aepfel": 2, &"gurken": 1}
+	_game.orders.assign([order])
+	for pallet: Pallet in _pallets():
+		if &"aepfel" in pallet.crates:
+			pallet.free()
+	var jack := _vehicle("BT")
+	if jack.load_pallet:
+		jack.load_pallet.free()
+	var begun := Pallet.create(&"aepfel", 2)
+	begun.fresh = false
+	jack.grab(begun)
+	_player.global_position = jack.global_position + Vector3(1.5, 0, 0)
+	_player.carried.assign([&"aepfel"])
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.get("key") == "put_down" and "zu viel" in step.text, "Wohin mit dem Rest: %s" % step)
+	_player.carried.clear()
+	# Ein Stapler mit leerer Palette steht näher: Die angefangene bleibt die eigene.
+	var lift := _vehicle("Gabelstapler")
+	lift.grab(Pallet.create())
+	_player.global_position = lift.global_position + Vector3(1.5, 0, 0)
+	await physics_frames(3)
+	check(Guide.own_work(_game).get("pallet") == begun, "Neben der leeren Palette gilt die angefangene nicht mehr")
