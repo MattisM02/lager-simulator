@@ -458,9 +458,9 @@ func _steer_to(point: Vector3, back: bool) -> void:
 	# Angestoßen: der Reihe nach probieren, was man am Steuer auch probierte.
 	if _stuck > 40:
 		# Kurz hintereinander wieder fest: jedes Mal weiter weg, sonst pendelt er vor demselben Hindernis.
-		_tight = mini(_tight + 1, 6) if _frame - _wedged_at < 500 else 0
+		_tight = mini(_tight + 1, 9) if _frame - _wedged_at < 500 else 0
 		_wedged_at = _frame
-		_aside = 110 + 40 * _tight
+		_aside = 110 + 40 * maxi(_tight - 3, 0)
 		_stuck = 0
 		_try += 1
 	_aside -= 1

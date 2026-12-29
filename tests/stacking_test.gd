@@ -1063,6 +1063,63 @@ func test_a_good_gap_pulls_softly_with_the_pad() -> void:
 	Settings.change(&"zielhilfe", 1)
 
 
+## Zittert der Blick wie am Stick, sitzt der Griff mit dem Sog öfter gut, und die Vorschau springt seltener hin und her.
+func test_the_soft_pull_steadies_a_shaky_aim() -> void:
+	await _start()
+	var pallet := _shelf_order({&"rotwein": 30, &"mehl": 20})
+	# Eine angefangene Lage, sonst passt es fast überall.
+	for i in 3:
+		var set_down := _piece(&"rotwein", -0.2 + 0.4 * (i % 2), -0.45 + 0.3 * (i / 2))
+		pallet.put_piece(set_down)
+	var stacker := _player.stacker
+	var eye := pallet.global_position + Vector3(1.2, 1.6, 0)
+	var good := {true: 0, false: 0}
+	var jumps := {true: 0, false: 0}
+	for soft: bool in [true, false]:
+		stacker.soft = soft
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		for id: StringName in [&"rotwein", &"mehl"]:
+			for seat in Stack._spots(Stack.shape(id).tile):
+				stacker.fade()
+				var before := Vector3.INF
+				for i in 12:
+					var off := Vector2(rng.randfn(0.0, 0.07), rng.randfn(0.0, 0.07))
+					var at := pallet.global_transform * Vector3(seat.x + off.x, Pallet.SIZE.y, seat.y + off.y)
+					stacker.aim(pallet, id, 2, eye, (at - eye).normalized())
+					good[soft] += int(stacker.verdict.state == Stack.GOOD)
+					jumps[soft] += int(before.is_finite() and stacker.verdict.state == Stack.GOOD and before.distance_to(stacker.piece.at) > 0.01)
+					# Wo nichts passt, zieht auch nichts.
+					before = stacker.piece.at if stacker.verdict.state == Stack.GOOD else Vector3.INF
+	check(good[true] >= good[false], "Mit Sog seltener gut: %s" % good)
+	check(jumps[true] < jumps[false] * 0.6, "Vorschau springt mit Sog zu oft: %s" % jumps)
+
+
+## Der durchscheinende Griff schreibt Tiefe, sonst leuchten alle Lagen übereinander, und die Bodenschrift liegt nicht darüber.
+func test_the_see_through_grip_hides_what_is_behind_it() -> void:
+	await _start()
+	var pallet := _shelf_order({&"toilettenpapier": 4})
+	_player.carried.assign([&"toilettenpapier", &"toilettenpapier"])
+	_player._show_carried()
+	var eye := pallet.global_position + Vector3(1.2, 1.6, 0)
+	_player.stacker.aim(pallet, &"toilettenpapier", 1, eye, (pallet.global_position - eye).normalized())
+	_player._through = 0.0
+	_player._see_through(1.0)
+	var veiled := 0
+	for node in _player._carry_nodes:
+		for part: GeometryInstance3D in node.find_children("*", "GeometryInstance3D", true, false) + ([node] if node is GeometryInstance3D else []):
+			veiled += int(part.material_overlay == Player._veil() and part.transparency > 0.0)
+	check(veiled > 0, "Griff ohne Schleier: %s" % _player._through)
+	for label: Label3D in _game.hall.find_children("*", "Label3D", true, false):
+		if is_equal_approx(label.rotation_degrees.x, -90.0):
+			check(label.render_priority > Player._veil().render_priority, "Bodenschrift %s liegt über dem Griff" % label.text)
+	_player.stacker.fade()
+	_player._see_through(1.0)
+	for node in _player._carry_nodes:
+		for part: GeometryInstance3D in node.find_children("*", "GeometryInstance3D", true, false) + ([node] if node is GeometryInstance3D else []):
+			check(part.material_overlay == null and part.transparency == 0.0, "Schleier bleibt hängen")
+
+
 ## Ein Sturz macht eine Lache, keinen See.
 func test_a_collapse_spills_a_bounded_amount() -> void:
 	await _start()
