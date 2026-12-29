@@ -804,6 +804,8 @@ const CREW_SKIPS := 1.0
 const HAULER_NUMBER := 1000
 ## So schnell geht das Personal beim Wenden um die Deichsel (m/s).
 const CREW_AT_THE_DRAWBAR := 2.0
+## Neigung der Deichsel, wenn es eng ist (Bogenmaß von der Senkrechten).
+const CREW_DRAWBAR_NEAR := 0.45
 ## So lange überlegt jemand, wenn es nicht weitergeht (s).
 const CREW_THINKS := 1.0
 ## Auf- und Absteigen (s).

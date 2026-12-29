@@ -17,6 +17,8 @@ var _probe := BoxShape3D.new()
 var _led := false
 ## Blick zur Gabel: Dann greifen beide Hände zu.
 var _to_fork := true
+## Zum Drehen auf der Stelle und wo es eng ist, stellt das Personal die Deichsel steiler und geht dicht vor ihr.
+var near := false
 
 
 func _build() -> void:
@@ -56,6 +58,8 @@ func is_led() -> bool:
 
 
 func _lean_goal() -> float:
+	if near:
+		return Balance.CREW_DRAWBAR_NEAR
 	return HandJackModel.HELD if _to_fork else HandJackModel.PULLED
 
 
@@ -69,6 +73,7 @@ func _goal(swing := steer) -> Vector3:
 ## Das Personal lässt los. Sein Platz an der Deichsel ist sofort wieder frei, sonst schöbe er ihn selbst zur Seite.
 func let_go() -> void:
 	staffed = false
+	near = false
 	_walker.disabled = true
 
 
