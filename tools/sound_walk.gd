@@ -32,42 +32,85 @@ func _run() -> void:
 	_recorder = (load("res://tools/channel_recorder.gd") as GDScript).new(OS.get_cmdline_user_args()[0])
 	root.add_child(_recorder)
 
-	var spot := _front(1.4) + Vector3.UP * 0.4
-	_mark("WC: Lüfter, Spülung, Hahn, Seife, Papiertuch, Händetrockner, Schritte auf Fliesen")
-	var fan := _loop(&"wc_fan", spot + Vector3.UP)
-	Noises.play(_game, &"flush", spot)
-	await _wait(3.2)
-	Noises.play(_game, &"tap_turn", spot)
-	var tap := _loop(&"tap", spot)
-	await _wait(0.6)
-	Noises.play(_game, &"soap", spot)
-	await _wait(1.0)
-	tap.queue_free()
-	await _several([&"tap_turn", &"paper_towel"], spot, 0.7)
-	var dryer := _loop(&"hand_dryer", spot)
+	var hand := _front(0.8) + Vector3.UP * 0.5
+	_mark("Hand-Ameise: Deichsel fassen, anfahren, mitgehen, anhalten, Deichsel loslassen")
+	Noises.play(_game, &"tiller_grab", hand)
+	await _wait(0.8)
+	await _drive(&"hj_motor", &"hj_roll", 1.0, 0.7, 7.0, true)
+	Noises.play(_game, &"brake", hand, -8.0)
+	await _wait(0.5)
+	Noises.play(_game, &"tiller_up", hand)
 	await _wait(1.2)
-	dryer.queue_free()
-	Noises.play(_game, &"hand_dryer_stop", spot)
-	await _wait(1.6)
-	fan.queue_free()
-	await _several([&"step_tile", &"step_tile", &"step_tile"], _front(0.2), 0.45)
-	_mark("Umkleide: Spind auf, Kleiderbügel zweimal, Spind zu")
-	await _several([&"locker_open", &"hanger", &"hanger", &"locker_close"], spot, 0.6)
-	_mark("Rampe: Betontreppe, dann Ameise und BT über die Überladebrücke")
-	await _several([&"step_concrete", &"step_concrete", &"step_concrete"], _front(0.2), 0.45)
-	await _several([&"dock_plate", &"dock_plate"], _front(3.0), 0.55)
-	await _several([&"dock_plate_big", &"dock_plate_big"], _front(3.0), 0.85)
-	_mark("Skilltree: zweimal auswählen, kaufen, Zweig frei")
-	var clicks := Sounds.new()
-	root.add_child(clicks)
-	for id: StringName in [&"pick", &"pick", &"learn", &"branch"]:
-		clicks.play(id)
-		await _wait(0.4 if id == &"pick" else 1.1)
-	_mark("Matze: zweimal brummen, räuspern, seufzen, Schlüssel, Fuß tippt")
-	await _several([&"matze_grumble", &"matze_grumble", &"matze_throat", &"matze_sigh", &"matze_keys", &"matze_tap"], spot, 1.25)
+	_mark("Hand-Ameise hebt und senkt")
+	await _fork(&"hj_pump", &"sink", &"clank", -12.0, 1.0)
+	_mark("Zum Vergleich die Ameise in Fahrt")
+	await _drive(&"motor", &"roll", 1.0, 0.7, 3.0, false)
+	await _wait(0.5)
+	_mark("Lange Ameise: hebt die Schere, Anschlag, sanftes Ablassen")
+	await _fork(&"tj_pump", &"tj_sink", &"tj_stop", -4.0, 0.95)
+	_mark("Lange Ameise fährt leer")
+	await _drive(&"motor", &"roll", 0.94, 0.65, 3.0, false)
+	_mark("Lange Ameise fährt mit zwei Paletten, eine Fuge")
+	var rattle := _loop(&"rattle", _front(2.0))
+	Noises.set_level(rattle, 0.6)
+	Noises.play(_game, &"joint", _front(2.0))
+	Noises.play(_game, &"rattle_hit", _front(2.0))
+	Noises.play(_game, &"bt_thud", _front(2.0), -10.0, 1.12)
+	await _drive(&"motor", &"roll", 0.86, 1.0, 3.0, false)
+	rattle.queue_free()
+	await _wait(0.6)
+	var feet := _front(0.4) + Vector3.DOWN * 0.6
+	for one: Array in [["Sprung auf Beton, normal", &"land", 3.5, 0], ["Sprung aus großer Höhe", &"land", 7.5, 0],
+			["Sprung auf eine Palette", &"land_wood", 3.5, 0], ["Sprung auf Metall", &"land_metal", 3.5, 0],
+			["Sprung mit Ware auf den Armen", &"land", 3.5, 3]]:
+		_mark(one[0])
+		Noises.play(_game, &"jump", feet)
+		await _wait(0.65)
+		# Untergrund vorgegeben, sonst wie in LandNoises.land.
+		var force := clampf((one[2] - LandNoises.QUIET) / (LandNoises.HARD - LandNoises.QUIET), 0.0, 1.0)
+		Noises.play(_game, one[1], feet, lerpf(-10.0, 4.0, sqrt(force)), lerpf(1.08, 0.88, force))
+		if one[2] > LandNoises.HEAVY:
+			Noises.play(_game, &"land_heavy", feet)
+		if one[3]:
+			Noises.play(_game, &"land_load", feet + Vector3.UP, lerpf(-12.0, 1.0, sqrt(force)) + 1.5, 1.0)
+		await _wait(1.1)
+	_mark("Stärker gepackt, zum Vergleich mit früher: Einsturz, Treppe, Überladebrücke, Gabel des BT")
+	Noises.play(_game, &"collapse", _front(4.0))
+	await _wait(2.6)
+	await _several([&"stair", &"stair", &"dock_plate_big", &"bt_fork"], _front(2.0), 0.7)
 	_mark("Ende")
 	_recorder.finish()
 	quit()
+
+
+## Anfahren, rollen, ausrollen; mit Schritten beim Mitgehen.
+func _drive(motor: StringName, roll: StringName, pitch: float, loud: float, seconds: float, walks: bool) -> void:
+	var hum := _loop(motor, _front(1.6))
+	var wheels := _loop(roll, _front(1.6))
+	var stride := 0.0
+	for i in int(seconds * 20.0):
+		var pace := minf(minf(i / 20.0, seconds - i / 20.0), 1.0)
+		hum.pitch_scale = pitch * lerpf(0.35, 0.85, pace)
+		wheels.pitch_scale = lerpf(0.72, 1.08, pace)
+		Noises.set_level(hum, minf(pace * 4.0, 1.0) * 0.6)
+		Noises.set_level(wheels, loud * pow(pace, 0.8))
+		stride += pace * 1.6 / 20.0
+		if walks and stride > VehicleSounds.STRIDE:
+			stride = 0.0
+			Noises.play(_game, &"step", _front(0.2) + Vector3.DOWN * 0.6, -2.0)
+		await _wait(0.05)
+	hum.queue_free()
+	wheels.queue_free()
+
+
+func _fork(pump: StringName, sink: StringName, stop: StringName, loud: float, pitch: float) -> void:
+	for id: StringName in [pump, sink]:
+		var noise := _loop(id, _front(1.6))
+		noise.pitch_scale = pitch
+		await _wait(1.8)
+		noise.queue_free()
+		Noises.play(_game, stop, _front(1.6), loud)
+		await _wait(0.7)
 
 
 func _several(ids: Array[StringName], at: Vector3, pause: float) -> void:
