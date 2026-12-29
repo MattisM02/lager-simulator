@@ -19,7 +19,7 @@ func _init(hall: Hall, truck: Truck, gate: float, counts: bool) -> void:
 	_hall = hall
 	_truck = truck
 	_counts = counts
-	position = Vector3(gate, 0, Hall.NORTH)
+	transform = Hall.DOCKS * Transform3D(Basis.IDENTITY, Vector3(gate, 0, Hall.FRONT))
 
 
 func _ready() -> void:

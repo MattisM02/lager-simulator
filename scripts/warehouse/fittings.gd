@@ -14,7 +14,7 @@ const TROPHY := Vector3(22.95, 0, 0.3)
 
 var _game: Game
 var _parts := {}
-var _south := 0.0
+var _furnished := false
 var _shown_level := -1
 var _prize: Node3D
 ## Alles über der Schnitthöhe blendet mit dem Dach aus.
@@ -29,10 +29,8 @@ func _init(game: Game) -> void:
 
 func _process(delta: float) -> void:
 	var level := _game.progress.level
-	if _south != _game.hall.south:
-		# Beim Ausbau kommen neue Felder dazu.
-		_south = _game.hall.south
-		_clear()
+	if not _furnished:
+		_furnished = true
 		_furnish(level)
 	elif level != _shown_level:
 		var before := _shown_level
@@ -123,10 +121,10 @@ func _present(id: StringName) -> void:
 ## Dachbinder mit ihren Säulen.
 func _beams() -> Array[float]:
 	var result: Array[float] = []
-	var z := Hall.NORTH + 9.0
-	while z < _south - 1.0:
+	var z := Hall.COLUMN_FROM
+	while z < Hall.MAX_SOUTH - 1.0:
 		result.append(z)
-		z += 9.0
+		z += Hall.COLUMN_STEP
 	return result
 
 
@@ -136,7 +134,7 @@ func _build_strips(root: Node3D) -> void:
 	var low := Geo.new()
 	var high := Geo.new()
 	for z in _beams():
-		for x: float in [-8.0, 8.0]:
+		for x in Hall.COLUMNS:
 			for side: float in [-1.0, 1.0]:
 				var face := x + side * 0.23
 				low.box(rail, Vector3(0.02, 1.14, 0.1), Vector3(face, 1.8, z))

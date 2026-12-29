@@ -299,35 +299,21 @@ func _office() -> void:
 		_by._radiator(west, Office.NORTH + z, 90.0, 1.6)
 
 
-# --- Unter dem Büro -----------------------------------------------------------------------------
+# --- Müll und Pappresse ------------------------------------------------------------------------
 
 
-## Offen zur Halle und so ruhig wie sie, also ohne Schilder: zwei Ladeplätze an der Südwand, daneben die Presse und an der Ostseite das Leergut (Türme: Hall). Nichts davon steht im Weg zur Treppe.
+## Die Pappresse an der Südwand, siehe Areas.WASTE. Daneben zwei fertige Ballen.
 func _build_below() -> void:
 	_by._geo = Geo.new()
 	var south := Hall.MAX_SOUTH - 0.22
-	var first := Office.WEST + 1.3
-	var yellow := Wear.lacquer(Color(0.95, 0.7, 0.05), 0.8)
-	for i in 2:
-		var x := first + i * 1.35
-		var place := _by._put(KitchenParts.charger.bind(i == 1), x, south, 180.0)
-		_by._solid(place, Vector3(0.6, 1.6, 0.27))
-		# Stellflächen
-		for side: float in [-1.0, 1.0]:
-			if i == 0 or side < 0.0:
-				_by._geo.box(yellow, Vector3(0.07, 0.003, 2.2), Vector3(x - side * 0.67, 0.0025, south - 1.5))
-		_by._geo.sheet(Rooms.stain(Color(0.03, 0.03, 0.035), 0.7), Vector2(0.7, 1.1), Vector3(x + 0.1, 0.004, south - 1.4), Vector3(-90, i * 40, 0))
-	var press := _by._put(KitchenParts.baler, Office.EAST - 1.35, south, 180.0)
+	var west := Areas.WASTE.position.x
+	var press := _by._put(KitchenParts.baler, west + 1.4, south, 180.0)
 	_by._use(StaffThings.Baler.new(), press)
 	_by._solid(press, Vector3(1.75, 2.6, 1.05))
 	_by._shade(press, 1.9, 1.5)
-	var east := Office.EAST - 0.55
 	for i in 2:
-		_stand(KitchenParts.bale.bind(i), east, south - 2.1 - i * 1.25, 90.0 + i * 4.0, Vector3(1.1, 0.8, 0.8), 0.001)
-	_by._put(KitchenParts.bale.bind(2), east + 0.03, south - 2.7, 87.0, 0.79)
-	for i in 3:
-		_stand(KitchenParts.roll_cage.bind(i != 1), east, south - 4.75 - i * 0.95, -90.0 + _by._dice.randf_range(-4, 4), Vector3(0.82, 1.65, 0.7), 0.001)
-	var node := _by._finish(&"BelowOffice", _by._home)
+		_stand(KitchenParts.bale.bind(i), west + 3.2 + i * 1.3, south - 0.4, i * 4.0, Vector3(1.1, 0.8, 0.8), 0.001)
+	var node := _by._finish(&"Waste", _by._home)
 	node.layers = 1
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	node.visibility_range_end = 60.0

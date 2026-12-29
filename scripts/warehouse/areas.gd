@@ -17,7 +17,7 @@ const EXPRESS_GATE := 10.0
 ## Ebenerdiges Tor zum Hinausfahren.
 const DRIVE_GATE := 16.0
 ## Tore der Kühle.
-const COOL_GATES: Array[float] = [-23.0, -29.0, -35.0]
+const COOL_GATES: Array[float] = [-21.0, -26.5, -32.0]
 
 ## Warenannahme: Hier stehen gelieferte Paletten, bis der BT sie holt.
 const INBOUND := Rect2(-39.2, 25.0, 6.0, 12.0)
@@ -62,6 +62,10 @@ static func zone_at(at: Vector2) -> StringName:
 		if (ZONES[zone] as Rect2).has_point(at):
 			return zone
 	return &""
+
+
+## So heißen die Bereiche im Spiel.
+const TITLES := {&"gang_1": "Gang 1", &"obst": "Obst", &"gang_2": "Gang 2", &"aktuell": "Aktuell", &"kuehle": "Kühle"}
 
 
 ## Plätze für Regale in einem Gang: Doppelreihen Rücken an Rücken auf den Stützenreihen, je zwei Regale links und

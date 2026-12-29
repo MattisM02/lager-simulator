@@ -27,9 +27,9 @@ const HITCH := 12.15
 const SPEED := 11.0
 const REVERSE_SPEED := 2.6
 const PUSH := 2.2
-const DOCK := Hall.NORTH - 0.55
+const DOCK := Hall.WEST - 0.55
 ## Auf der Ringstraße gleich vor dem Hof.
-const YARD_ENTRY := Hall.NORTH + 6.0
+const YARD_ENTRY := 46.0
 ## So weit draußen auf der Landstraße verschwindet er und kommt wieder.
 const FAR := 150.0
 ## Haltelinien an der Einmündung, von der Halle her und auf der Landstraße.
@@ -69,6 +69,8 @@ var _engine: AudioStreamPlayer3D
 var _beeper: AudioStreamPlayer3D
 var _loud := 0.0
 var _gate := 0.0
+## Dasselbe in der Welt: Das Tor sitzt in der Westwand.
+var _z := 0.0
 var _way := Curve3D.new()
 var _at := 0.0
 var _goal := 0.0
@@ -92,7 +94,8 @@ var _blink_time := 0.0
 func _init(index: int, gate: float) -> void:
 	add_to_group("trucks")
 	_gate = gate
-	position = Vector3(gate, Hall.YARD_Y, DOCK)
+	_z = Hall.gate_z(gate)
+	transform = _parked()
 	var name_and_color: Array = LIVERY[index % LIVERY.size()]
 	var color: Color = name_and_color[2]
 	var light := color.get_luminance() > 0.6
@@ -349,11 +352,10 @@ func _physics_process(delta: float) -> void:
 func _leave() -> void:
 	Noises.play(self, &"hiss", global_position + Vector3.UP)
 	state = State.LEAVING
-	# Nach Westen vom Hof, rechts auf der Ringstraße nach Süden, dann hinaus auf die Landstraße.
+	# Gerade vom Tor weg, dann rechts auf der Zufahrt nach Süden und hinaus auf die Landstraße.
 	var lane := Grounds.DRIVE_X - 1.75
-	_draw_way([Vector2(_gate, DOCK + 4.0), Vector2(_gate, DOCK - 28.0), Vector2(lane, DOCK - 28.0),
-			Vector2(lane, _road_lane()), Vector2(signf(_gate) * -FAR, _road_lane())])
-	_start(_way.get_closest_offset(Vector3(_gate, 0, DOCK - AXLES)), _way.get_baked_length() - LENGTH)
+	_draw_way([Vector2(DOCK + 4.0, _z), Vector2(lane, _z), Vector2(lane, _road_lane()), Vector2(signf(_gate) * -FAR, _road_lane())])
+	_start(_way.get_closest_offset(Vector3(DOCK - AXLES, 0, _z)), _way.get_baked_length() - LENGTH)
 
 
 func _arrive() -> void:
@@ -365,22 +367,27 @@ func _arrive() -> void:
 				pallet.queue_free()
 			_freight.clear()
 			var lane := Grounds.DRIVE_X + 1.75
-			_draw_way([Vector2(signf(_gate) * FAR, _road_lane()), Vector2(lane, _road_lane()),
-					Vector2(lane, DOCK - 28.0), Vector2(_gate + 50.0, DOCK - 28.0)])
-			_start(0.0, _way.get_closest_offset(Vector3(_gate + 13.0, 0, DOCK - 28.0)))
+			_draw_way([Vector2(signf(_gate) * FAR, _road_lane()), Vector2(lane, _road_lane()), Vector2(lane, _z - 50.0)])
+			_start(0.0, _way.get_closest_offset(Vector3(lane, 0, _z - 13.0)))
 			# Er kommt angefahren und steht nicht erst auf der Straße.
 			_speed = SPEED
 			reset_physics_interpolation.call_deferred()
 		State.RETURNING:
 			state = State.REVERSING
-			_draw_way([Vector2(_gate, DOCK + 4.0), Vector2(_gate, DOCK - 28.0), Vector2(_gate + 50.0, DOCK - 28.0)])
+			var lane := Grounds.DRIVE_X + 1.75
+			_draw_way([Vector2(DOCK + 4.0, _z), Vector2(lane, _z), Vector2(lane, _z - 50.0)])
 			_start(_way.get_closest_offset(global_transform * Vector3(0, 0, -AXLES)),
-					_way.get_closest_offset(Vector3(_gate, 0, DOCK - AXLES)))
+					_way.get_closest_offset(Vector3(DOCK - AXLES, 0, _z)))
 		State.REVERSING:
 			state = State.DOCKED
 			_speed = 0.0
 			Noises.play(self, &"hiss", global_position + Vector3.UP, -2.0, 0.92)
-			transform = Transform3D(Basis.IDENTITY, Vector3(_gate, Hall.YARD_Y, DOCK))
+			transform = _parked()
+
+
+## Am Tor, das Heck zur Halle.
+func _parked() -> Transform3D:
+	return Transform3D(Hall.DOCKS.basis, Vector3(DOCK, Hall.YARD_Y, _z))
 
 
 func _start(from: float, to: float) -> void:

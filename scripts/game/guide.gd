@@ -635,7 +635,7 @@ static func _is_spare(player: Player, open: Array[Order], pallet: Pallet) -> boo
 static func _aside(game: Game, vehicle: Vehicle) -> Vector3:
 	return _asked("abseits", [vehicle, vehicle.load_pallet], func() -> Vector3:
 		var planner: Planner = game.get_node("Planner")
-		var area := game.hall.floor_rect().grow(-2.5)
+		var area := Hall.room_rect().grow(-2.5)
 		var best := Vector3.INF
 		for x in range(int(area.position.x), int(area.end.x), 2):
 			for z in range(int(area.position.y), int(area.end.y), 2):
@@ -736,15 +736,11 @@ static func _handiest_stack(hall: Hall, vehicle: Vehicle) -> Vector3:
 	var best := Hall.EMPTY_STACK
 	var least := INF
 	for stack in hall.empty_stacks():
-		# An den ersten kommt man nur von Süden, an den zweiten von beiden Enden.
-		var ends: Array[float] = [1.0]
-		if stack.origin == Hall.EMPTY_ASIDE:
-			ends.append(-1.0)
-		for end in ends:
-			var away := vehicle.global_position.distance_to(stack.origin + stack.basis.z * STACK_RUN * end)
-			if away < least:
-				least = away
-				best = stack.origin
+		# An beide kommt man von Osten.
+		var away := vehicle.global_position.distance_to(stack.origin + stack.basis.z * STACK_RUN)
+		if away < least:
+			least = away
+			best = stack.origin
 	return best
 
 

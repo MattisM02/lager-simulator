@@ -154,7 +154,7 @@ func _run() -> void:
 	if "einstapel" in args:
 		_game.hall.keep_aside(false)
 	# Ohne Personal kennt noch niemand die Wege zu Fuß.
-	_game.crew._grid.scan(_game.hall.floor_rect())
+	_game.crew._grid.scan(Hall.room_rect())
 	if "regal" in args:
 		# Gleich mit Regalware anfangen, statt erst das Obst zu verladen.
 		_game.orders.clear()

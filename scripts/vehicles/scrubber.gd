@@ -4,7 +4,7 @@ extends Vehicle
 ## und Sauglippe; dann nimmt sie vorwärts Flüssigkeit und Schmutz in ihrer Breite auf.
 
 ## Stellplatz am Ladegerät, siehe CleaningStation.
-const HOME := Vector3(21.55, 0, 0.9)
+const HOME := Vector3(21.55, 0, 29.9)
 const HOME_YAW := PI / 2
 const SALT := 71
 ## Weiter weg fallen Lenkrad, Bürstenscheiben und Lippe weg, zu sehen sind sie dort nicht mehr.

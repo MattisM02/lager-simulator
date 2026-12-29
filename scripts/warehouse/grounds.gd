@@ -4,22 +4,24 @@ extends Node3D
 ## Hält Abstand zur größten Ausbaustufe und muss deshalb nur einmal gebaut werden.
 
 ## Ringstraße: Mitte links, rechts (dahinter liegen Eingang und Bürohaus) und im Süden.
-const RING_X := 33.0
+const RING_X := 70.0
 const RING_EAST := 49.0
 const ROAD_WIDTH := 7.0
-## Über die westliche Straße kommen und gehen die Lkw, hier münden sie in die Landstraße.
+## Die westliche Straße führt nur vom Hof nach Süden. Über sie kommen und gehen die Lkw, hier münden sie in die Landstraße.
 const DRIVE_X := -RING_X
 ## Großer Parkplatz vor der Südwand, eben auf Hofhöhe. An der Westseite geht er in die Ringstraße über,
 ## nach Osten fällt er über Entrance.RAMP zu den Stellplätzen der Belegschaft ab.
 const SOUTH_YARD := Rect2(-RING_X + ROAD_WIDTH / 2, Hall.MAX_SOUTH + 0.94, 8.0 + RING_X - ROAD_WIDTH / 2, 86.0 - Hall.MAX_SOUTH - 0.94)
 const ISLAND := Rect2(-19.0, 63.2, 25.5, 4.4)
 ## Stellplätze am Südrand: erster von Westen, Abstand, Anzahl.
-const SOUTH_BAYS := Vector3(-27.4, 2.7, 6)
+const SOUTH_BAYS := Vector3(-43.6, 2.7, 12)
 const PUBLIC_ROAD := 92.0
 ## Straße hinter dem Zaun, an der auch die Nachbarn im Norden liegen.
-const NORTH_ROAD := -75.0
+const NORTH_ROAD := -99.0
 const BRAKE_RED := Color(0.85, 0.012, 0.006)
-const PARKING := Rect2(-66.0, -4.0, 29.6, 34.0)
+const PARKING := Rect2(-103.1, 51.2, 29.6, 34.0)
+## Südende des Lkw-Hofs.
+const YARD_SOUTH := 51.0
 const TREES := 260
 ## Abstellplatz für Auflieger im Osten.
 const TRAILER_LOT := Rect2(52.4, -4.0, 25.2, 46.0)
@@ -27,8 +29,8 @@ const TRAILER := Vector3(2.5, 2.75, 13.4)
 ## Äcker: Fläche, Farbe.
 const FIELDS := [
 	[Rect2(62, 50, 134, 36), Color(0.25, 0.33, 0.14)],
-	[Rect2(-190, -70, 108, 62), Color(0.5, 0.42, 0.23)],
-	[Rect2(-190, 0, 108, 82), Color(0.36, 0.29, 0.21), "concrete"],
+	[Rect2(-190, -92, 92, 84), Color(0.5, 0.42, 0.23)],
+	[Rect2(-190, 0, 102, 46), Color(0.36, 0.29, 0.21), "concrete"],
 ]
 ## Kühlaggregate: Gehäuse und Maße.
 const COOLER := Color(0.8, 0.81, 0.82)
@@ -39,8 +41,8 @@ const ATTIC := 1.9
 const PIPE_STEP := 12.0
 ## Nachbarhallen: Mitte (x/z), Größe, Drehung in Grad (0 = Tore nach Süden), Farbe, Schriftzug.
 const NEIGHBOURS := [
-	[Vector2(-36, -98), Vector3(58, 10, 26), 0.0, Color(0.13, 0.3, 0.5), "KÜHLHAUS WEST"],
-	[Vector2(34, -101), Vector3(46, 8.5, 24), 0.0, Color(0.55, 0.16, 0.08), "MÖBEL-DEPOT"],
+	[Vector2(-36, -122), Vector3(58, 10, 26), 0.0, Color(0.13, 0.3, 0.5), "KÜHLHAUS WEST"],
+	[Vector2(34, -125), Vector3(46, 8.5, 24), 0.0, Color(0.55, 0.16, 0.08), "MÖBEL-DEPOT"],
 	[Vector2(108, 14), Vector3(64, 11, 30), -90.0, Color(0.12, 0.36, 0.24), "PAKETZENTRUM"],
 	[Vector2(-52, 122), Vector3(52, 9, 26), 180.0, Color(0.5, 0.33, 0.06), "BAUSTOFFE"],
 	[Vector2(44, 124), Vector3(60, 10, 28), 180.0, Color(0.2, 0.24, 0.3), "GETRÄNKELOGISTIK"],
@@ -80,7 +82,7 @@ func _ready() -> void:
 	for side: float in [-1.0, 1.0]:
 		var probe := ReflectionProbe.new()
 		probe.size = Vector3(80, 40, 110)
-		probe.position = Vector3(side * (-Hall.WEST + 0.1 + 40.0), 15, 37)
+		probe.position = Vector3((Hall.EAST if side > 0.0 else Hall.WEST) + side * 40.1, 15, 37)
 		probe.origin_offset = Vector3(side * -28.0, -10, -30)
 		probe.blend_distance = 0.05
 		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
@@ -127,9 +129,9 @@ func _build_roads() -> void:
 	var concrete := Geo.textured("concrete", Color(0.7, 0.7, 0.68), 0.3, 1.0, 0.0, true)
 	var line := Geo.material(Color(0.8, 0.8, 0.77), 0.8)
 	var geo := Geo.new()
-	var north := Hall.NORTH - 0.3
 	var end := PUBLIC_ROAD - 4.0
 	for side: float in [-1.0, 1.0]:
+		var north := Hall.NORTH - 0.3 if side > 0.0 else YARD_SOUTH
 		var inner := absf(ring_x(side)) - ROAD_WIDTH / 2
 		var outer := inner + ROAD_WIDTH
 		geo.box(asphalt, Vector3(ROAD_WIDTH, 0.02, end - north), Vector3(ring_x(side), -0.014, (end + north) / 2))
@@ -143,7 +145,7 @@ func _build_roads() -> void:
 		for gap: Array in gaps:
 			for part: Vector2 in [Vector2(north, gap[1]), Vector2(gap[2], end)]:
 				geo.box(concrete, Vector3(0.2, 0.14, part.y - part.x), Vector3(side * gap[0], 0.04, (part.x + part.y) / 2))
-		for i in 17:
+		for i in int((end - north - 4.0) / 6.0):
 			geo.box(line, Vector3(0.12, 0.004, 2.6), Vector3(ring_x(side), 0.0, north + 4.0 + i * 6.0))
 	_build_south_yard(geo)
 	# Landstraßen
@@ -457,7 +459,6 @@ static func earth(area: Rect2, color: Color, growth: float, rows := 1.0) -> Shad
 	return look
 
 
-## Drei Firmenfahnen hinter dem Hofzaun, in der Achse des großen Tors.
 ## Laternen an der Ringstraße. Nachts leuchten sie.
 func _build_street_lamps() -> void:
 	const TALL := 7.2
@@ -467,7 +468,8 @@ func _build_street_lamps() -> void:
 	var body := _body()
 	for side: float in [-1.0, 1.0]:
 		var geo := Geo.new()
-		for z: float in [-10.0, 12.0, 34.0, 50.0 if side < 0.0 else 56.0]:
+		# Im Westen steht nur eine, zwischen Hof und Parkplatz.
+		for z: float in ([52.0] if side < 0.0 else [-32.0, -10.0, 12.0, 34.0, 56.0]):
 			var at := Vector3(ring_x(side) - side * (ROAD_WIDTH / 2 + 0.8), 0, z)
 			var head := at + Vector3(side * 1.7, TALL + 0.25, 0)
 			geo.cylinder(foot, 0.2, 0.24, at + Vector3.UP * 0.1)
@@ -480,28 +482,31 @@ func _build_street_lamps() -> void:
 			_spot(head + Vector3.DOWN * 0.1, -90, 44, 14, Color(1.0, 0.82, 0.56))
 		geo.instance(self, "StreetLamps")
 	# Flutlicht von der Hallenwand auf den Hof
+	var docks := Node3D.new()
+	docks.transform = Hall.DOCKS
+	add_child(docks)
 	for x: float in [-15.0, 0.0, 15.0]:
-		_spot(Vector3(x, 6.6, Hall.NORTH - 0.8), -42, 62, 30, Color(0.95, 0.96, 1.0))
+		_spot(Vector3(x, 6.6, Hall.FRONT - 0.8), -42, 62, 30, Color(0.95, 0.96, 1.0), 16.0, docks)
 	# Warmes Licht aus den Leuchten neben jedem Tor, an der Wand entlang nach unten
 	for x: float in Hall.INBOUND_GATES + Hall.outbound_gates():
 		for side: float in [-1.5, 1.5]:
-			_spot(Vector3(x + side, 4.4, Hall.NORTH - 0.75), -84, 50, 6.5, Color(1.0, 0.78, 0.5), 7.0)
+			_spot(Vector3(x + side, 4.4, Hall.FRONT - 0.75), -84, 50, 6.5, Color(1.0, 0.78, 0.5), 7.0, docks)
 
 
 ## Flutlichtmasten an Hof, Parkplatz und Aufliegerplatz: [Fuß, worauf sie zielen].
 const MASTS := [
-	[Vector3(-20, 0, Hall.NORTH - 40.4), Vector3(-9, 0, Hall.NORTH - 20)], [Vector3(20, 0, Hall.NORTH - 40.4), Vector3(9, 0, Hall.NORTH - 20)],
-	[Vector3(-51, 0, -5.5), Vector3(-51, 0, 12)], [Vector3(65, 0, -5.5), Vector3(64, 0, 13)],
+	[Vector3(-80.4, 0, 36), Vector3(-60, 0, 25)], [Vector3(-80.4, 0, -4), Vector3(-60, 0, 7)],
+	[Vector3(-88, 0, 50.3), Vector3(-88, 0, 68)], [Vector3(65, 0, -5.5), Vector3(64, 0, 13)],
 ]
 
 
 ## Laternen an der Landstraße, der Ausfahrt und den Plätzen: Fuß (x, z) und Richtung des Auslegers in Grad.
 const ROAD_LAMPS := [
-	[Vector2(-100, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-70, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-40, PUBLIC_ROAD - 5.6), 180.0],
+	[Vector2(-100, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-61, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-40, PUBLIC_ROAD - 5.6), 180.0],
 	[Vector2(-11, PUBLIC_ROAD - 5.6), 180.0], [Vector2(20, PUBLIC_ROAD - 5.6), 180.0], [Vector2(57, PUBLIC_ROAD - 5.6), 180.0],
-	[Vector2(80, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-37.5, 76), -90.0],
+	[Vector2(80, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-50, 74), 0.0],
 	[Vector2(-14, 64.3), 0.0], [Vector2(1.5, 66.5), 180.0],
-	[Vector2(-59, 30.9), 0.0], [Vector2(-44, 30.9), 0.0], [Vector2(65, 42.9), 0.0],
+	[Vector2(-81, 86.1), 0.0], [Vector2(65, 42.9), 0.0],
 ]
 
 
@@ -546,12 +551,14 @@ func _build_masts() -> void:
 		var geo := Geo.new()
 		geo.cylinder(foot, 0.38, 0.5, at + Vector3.UP * 0.2)
 		geo.cylinder(steel, 0.17, TALL, at + Vector3.UP * TALL / 2, Vector3.ZERO, 0.09)
-		geo.box(steel, Vector3(2.6, 0.12, 0.12), top)
 		# Drei Strahler, die nach unten auf den Platz blicken
-		var tilt := rad_to_deg(atan2(way.y, absf(way.z)))
-		var turn := 180.0 if way.z > 0.0 else 0.0
+		var level := Vector3(way.x, 0, way.z)
+		var tilt := rad_to_deg(atan2(way.y, level.length()))
+		var turn := rad_to_deg(atan2(-way.x, -way.z))
+		var facing := Basis(Vector3.UP, deg_to_rad(turn))
+		geo.box(steel, Vector3(2.6, 0.12, 0.12), top, Vector3(0, turn, 0))
 		for x: float in [-0.95, 0.0, 0.95]:
-			var head := top + Vector3(x, 0.12, signf(way.z) * 0.16)
+			var head := top + facing * Vector3(x, 0.12, -0.16)
 			geo.box(steel, Vector3(0.72, 0.5, 0.16), head, Vector3(tilt, turn, 0), 0.03)
 			geo.box(lens, Vector3(0.62, 0.4, 0.02), head + way.normalized() * 0.09, Vector3(tilt, turn, 0))
 		geo.instance(self, "Mast")
@@ -600,7 +607,7 @@ static func headlights(parent: Node3D, at: Vector3) -> Node3D:
 	return mount
 
 
-func _spot(at: Vector3, tilt: float, angle: float, reach: float, color: Color, energy := 16.0) -> void:
+func _spot(at: Vector3, tilt: float, angle: float, reach: float, color: Color, energy := 16.0, parent: Node3D = self) -> void:
 	var light := SpotLight3D.new()
 	light.position = at
 	light.rotation_degrees.x = tilt
@@ -610,9 +617,10 @@ func _spot(at: Vector3, tilt: float, angle: float, reach: float, color: Color, e
 	light.spot_angle = angle
 	light.spot_attenuation = 0.8
 	Daylight.lamp(light)
-	add_child(light)
+	parent.add_child(light)
 
 
+## Drei Firmenfahnen hinter dem Hofzaun, in der Achse des großen Tors.
 func _build_flags() -> void:
 	var metal := Geo.material(Color(0.8, 0.81, 0.82), 0.3, 0.8)
 	var concrete := Geo.textured("concrete", Color(0.7, 0.7, 0.68), 0.5, 1.0, 0.0, true)
@@ -623,7 +631,7 @@ func _build_flags() -> void:
 	cloth.subdivide_depth = 6
 	var geo := Geo.new()
 	for i in 3:
-		var at := Vector3(-4.6 + i * 4.0, 0, Hall.NORTH - 43.0)
+		var at := Hall.from_docks(Vector3(-4.6 + i * 4.0, 0, Hall.FRONT - 43.0))
 		geo.cylinder(concrete, 0.32, 0.24, at + Vector3(0, 0.08, 0), Vector3.ZERO, -1.0, 20)
 		geo.cylinder(metal, 0.07, 9.0, at + Vector3(0, 4.5, 0), Vector3.ZERO, 0.04, 14)
 		geo.sphere(metal, 0.09, at + Vector3(0, 9.05, 0))
@@ -794,7 +802,7 @@ static func wheel_pair(geo: Geo, radius: float, out: float, width: float, at := 
 
 ## Frei von Straßen, Parkplatz, Hof und Nachbarhallen?
 static func _is_free(at: Vector2) -> bool:
-	if Rect2(-42, -64, 100, 152).has_point(at) or PARKING.grow(4.0).has_point(at) or TRAILER_LOT.grow(4.0).has_point(at) or Wing.PLOT.grow(4.0).has_point(at):
+	if Rect2(-84, -64, 142, 152).has_point(at) or PARKING.grow(4.0).has_point(at) or TRAILER_LOT.grow(4.0).has_point(at) or Wing.PLOT.grow(4.0).has_point(at):
 		return false
 	if FIELDS.any(func(field: Array) -> bool: return field[0].grow(3.0).has_point(at)):
 		return false

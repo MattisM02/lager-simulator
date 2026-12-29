@@ -124,7 +124,7 @@ func _process(_delta: float) -> void:
 		return
 	var ear := camera.global_position
 	# Durch die Hallenwand kommt nur ein leises Rauschen.
-	var inside := absf(ear.x) < Hall.EAST and ear.z > Hall.NORTH and ear.y < Hall.HEIGHT
+	var inside := ear.x > Hall.WEST and ear.x < Hall.EAST and ear.z > Hall.NORTH and ear.y < Hall.HEIGHT
 	for list in lanes:
 		for car: Car in list:
 			car.sound(ear, 0.3 if inside else 1.0)

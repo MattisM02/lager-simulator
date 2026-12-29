@@ -382,7 +382,7 @@ func _full_warehouse() -> Dictionary:
 	for i in 14:
 		orders.append([i + 1, i % 3, 200, {goods[i % goods.size()]: Stack.grip(goods[i % goods.size()]) if _shelves else 4, goods[(i + 1) % goods.size()]: Stack.grip(goods[(i + 1) % goods.size()]) if _shelves else 3}, 0.0])
 	return {
-		"version": Game.SAVE_VERSION, "pack": Repack.NOW, "time": Time.get_unix_time_from_system(), "money": 1000000, "south": Hall.MAX_SOUTH,
+		"version": Game.SAVE_VERSION, "pack": Repack.NOW, "time": Time.get_unix_time_from_system(), "money": 1000000, "layout": Hall.LAYOUT, "zones": Areas.ZONES.keys(),
 		"order_count": orders.size(), "orders": orders, "pallets": [], "racks": racks if _shelves else [], "floors": [] if _shelves else racks, "vehicles": vehicles, "carried": [] as Array[StringName],
 		"progress": {"pack": Repack.NOW, "level": 20, "owned": owned, "goal": Progress.GOALS.size(), "learned": {&"folge": 0.0},
 				"stats": {&"shipped": 260, &"crates": 1500, &"earned": 1200000, &"own": 60, &"stored": 80, &"bought": 100}},

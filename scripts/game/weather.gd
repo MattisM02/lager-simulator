@@ -181,8 +181,8 @@ func _cover() -> void:
 	if wing.has_area():
 		roofs.append(Vector4(wing.position.x, wing.position.y, wing.end.x, wing.end.y))
 	for truck: Truck in get_tree().get_nodes_in_group("trucks"):
-		if roofs.size() < 10 and absf(truck.global_position.z - Truck.DOCK) < 1.0:
-			roofs.append(Vector4(truck.global_position.x - 1.35, Truck.DOCK - Truck.LENGTH, truck.global_position.x + 1.35, Truck.DOCK + 1.0))
+		if roofs.size() < 10 and absf(truck.global_position.x - Truck.DOCK) < 1.0:
+			roofs.append(Vector4(Truck.DOCK - Truck.LENGTH, truck.global_position.z - 1.35, Truck.DOCK + 1.0, truck.global_position.z + 1.35))
 	_look.set_shader_parameter("roof_count", roofs.size())
 	roofs.resize(10)
 	_look.set_shader_parameter("roofs", roofs)

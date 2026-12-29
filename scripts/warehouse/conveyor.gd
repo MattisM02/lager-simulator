@@ -17,11 +17,11 @@ const GRILLE := 1.1
 const CLEARANCE := 0.85
 const LOOKAHEAD := 0.3
 const TURN_PARTS := 14
-const FIRST := Hall.NORTH + 9.0
+## Vom Obst bis kurz vor die Südwand.
+const FIRST := -9.0
 
 var _game: Game
 var _steps := 0
-var _south := 0.0
 var _track: Node3D
 var _hangers: MeshInstance3D
 var _crates: Array[MultiMeshInstance3D] = []
@@ -41,10 +41,9 @@ func _process(delta: float) -> void:
 	var steps := _game.progress.count(&"bahn")
 	if steps == 0 and _steps == 0:
 		return
-	if steps != _steps or _south != _game.hall.south:
+	if steps != _steps:
 		_steps = steps
-		if _south != _game.hall.south or _track == null or steps == 0:
-			_south = _game.hall.south
+		if _track == null or steps == 0:
 			_build()
 		_load()
 	if _track == null:
@@ -60,7 +59,7 @@ func _process(delta: float) -> void:
 	_move()
 	# Das Surren kommt von der nächsten Stelle der Schiene.
 	var ear := get_viewport().get_camera_3d().global_position
-	_noise.position = Vector3(signf(ear.x) * SIDE, TOP, clampf(ear.z, FIRST + SIDE, _south - 4.0 - SIDE))
+	_noise.position = Vector3(signf(ear.x) * SIDE, TOP, clampf(ear.z, FIRST + SIDE, Hall.MAX_SOUTH - 4.0 - SIDE))
 	_noise.pitch_scale = 0.6 + 0.4 * _speed / SPEED
 	Noises.set_level(_noise, 0.16 * (1.0 - open) * _speed / SPEED)
 
@@ -124,7 +123,7 @@ func _bend(angle: float, z: float) -> Transform3D:
 
 
 func _straight() -> float:
-	return _south - 4.0 - FIRST - 2.0 * SIDE
+	return Hall.MAX_SOUTH - 4.0 - FIRST - 2.0 * SIDE
 
 
 func _build() -> void:
@@ -187,7 +186,7 @@ func _batch(mesh: Mesh) -> MultiMeshInstance3D:
 	node.multimesh.mesh = mesh
 	RenderingServer.multimesh_set_physics_interpolated(node.multimesh.get_rid(), false)
 	# Die Kisten wandern, der Rahmen umfasst deshalb gleich die ganze Bahn.
-	node.custom_aabb = AABB(Vector3(-SIDE - 0.5, TOP - 0.6, FIRST - 0.5), Vector3(2.0 * SIDE + 1.0, 0.8, _south - FIRST))
+	node.custom_aabb = AABB(Vector3(-SIDE - 0.5, TOP - 0.6, FIRST - 0.5), Vector3(2.0 * SIDE + 1.0, 0.8, Hall.MAX_SOUTH - FIRST))
 	_track.add_child(node)
 	_show(node)
 	return node

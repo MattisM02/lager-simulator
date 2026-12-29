@@ -1087,7 +1087,7 @@ func aimed_upgrade() -> StringName:
 
 ## Steht man am Tisch des Leitstands und blickt darauf? Was man direkt anschaut, geht vor.
 func at_desk() -> bool:
-	if vehicle or not Hall.DESK_SPOT.has_point(Vector2(global_position.x, global_position.z)) or _gaze().z > -0.5:
+	if vehicle or not Hall.DESK_SPOT.has_point(Vector2(global_position.x, global_position.z)) or _gaze().x > -0.5:
 		return false
 	var hit := _look(_gaze(), REACH)
 	return hit.is_empty() or not _usable(hit.collider)
