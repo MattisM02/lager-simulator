@@ -28,6 +28,8 @@ func _run() -> void:
 		await _inside(folder)
 	if wanted.is_empty() or "strasse" in wanted:
 		await _street(folder)
+	if wanted.is_empty() or "bahn" in wanted:
+		await _crossing(folder)
 	quit()
 
 
@@ -159,6 +161,24 @@ func _street(folder: String) -> void:
 	_sun.rotation_degrees = Vector3(-8, 150, 0)
 	var eye: Transform3D = spot.call(6, 1.75)
 	await _photo(folder + "/strasse.png", eye.origin + Vector3(0, 1.3, 0), (spot.call(30, 0.8) as Transform3D).origin + Vector3(0, 1.9, 0), 62)
+	var cockpit := Cockpit.new()
+	cockpit.lights = true
+	cockpit.speed = 8.0
+	cockpit.transform = spot.call(6, 1.75)
+	_stage.add_child(cockpit)
+	var follower := CarModel.make(&"klein", CarModel.COLORS[6])
+	follower.lights = true
+	_put(follower, spot.call(-3, 1.75))
+	_stage.add_child(RoadKit.surface(spot, -60, 0))
+	await _photo(folder + "/fahrt.png", cockpit.transform * Cockpit.EYE, cockpit.transform * (Cockpit.EYE + Vector3(0.05, -0.1, -1)), 70)
+	await _cost("mit Spiegeln und Laternen", cockpit._rear)
+	for glow: SpotLight3D in _stage.find_children("*", "SpotLight3D", true, false):
+		glow.hide()
+	await _cost("ohne Laternen", cockpit._rear)
+	for glow: SpotLight3D in _stage.find_children("*", "SpotLight3D", true, false):
+		glow.show()
+	cockpit.free()
+	follower.free()
 	eye = spot.call(24, 0)
 	await _photo(folder + "/haus.png", eye.origin + Vector3(0, 1.8, 0), (spot.call(33, 14) as Transform3D).origin + Vector3(0, 3.0, 0), 62)
 	_clear()
@@ -175,6 +195,42 @@ func _street(folder: String) -> void:
 	_put(RoadKit.hall_block(1), Transform3D(Basis.IDENTITY, Vector3(-22, 0, -30)))
 	_put(RoadKit.hall_block(2), Transform3D(Basis.IDENTITY, Vector3(16, 0, -30)))
 	await _photo(folder + "/schilder.png", Vector3(0, 2.0, 11), Vector3(0, 1.9, 0), 50)
+
+
+func _crossing(folder: String) -> void:
+	_clear()
+	_ground()
+	_put(RoadKit.rails(), Transform3D(Basis.IDENTITY, Vector3(0, 0, -6)))
+	var train := RoadKit.train()
+	_put(train, Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-3, 0.1, -6)))
+	for side: float in [1.0, -1.0]:
+		var barrier := RoadKit.barrier()
+		_put(barrier, Transform3D(Basis(Vector3.UP, 0.0 if side > 0 else PI), Vector3(side * 4.0, 0, -6 + side * 3.4)))
+		RoadKit.move_barrier(barrier, 0.0 if side > 0 else 0.6, true)
+	var tractor := CarModel.make(&"trecker", CarModel.COLORS[5], 0.8)
+	tractor.lights = true
+	_put(tractor, Transform3D(Basis(Vector3.UP, 0.9), Vector3(-6.0, 0, 3.4)))
+	_put(RoadKit.balloon(true), Transform3D(Basis.IDENTITY, Vector3(-34, 22, -70)))
+	await _photo(folder + "/bahn.png", Vector3(1.4, 1.7, 10.5), Vector3(-1.4, 2.0, -6), 62)
+	await _photo(folder + "/trecker.png", Vector3(-9.8, 1.9, -1.6), Vector3(-5.6, 1.1, 3.4), 55)
+	await _photo(folder + "/ballon.png", Vector3(-20, 18, -40), Vector3(-34, 33, -70), 50)
+
+
+## Grafikzeit im Mittel über 60 Bilder, das Bild nach hinten getrennt.
+func _cost(title: String, rear: SubViewport) -> void:
+	var views := [root.get_viewport_rid(), rear.get_viewport_rid()]
+	var sums := [0.0, 0.0]
+	for view: RID in views:
+		RenderingServer.viewport_set_measure_render_time(view, true)
+	for i in 90:
+		# Beim Messen in jedem Bild neu, sonst zählen die ausgelassenen als null.
+		rear.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+		await process_frame
+		if i >= 30:
+			for k in 2:
+				sums[k] += RenderingServer.viewport_get_measured_render_time_gpu(views[k]) / 60.0
+	print("%s: Bild %.2f ms, Blick nach hinten %.2f ms je Erneuerung, %d Zeichenaufrufe" % [title, sums[0], sums[1],
+			RenderingServer.viewport_get_render_info(views[1], RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)])
 
 
 func _put(node: Node3D, at: Transform3D, turn := Basis.IDENTITY) -> void:
