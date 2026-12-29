@@ -470,13 +470,12 @@ static func flood(parent: Node3D, at: Vector3, way: Vector3, angle: float, reach
 	parent.add_child(light)
 
 
-## Abblendlicht eines fahrenden Wagens. Nur nachts, sonst null.
-static func headlights(parent: Node3D, at: Vector3) -> SpotLight3D:
-	if not Site.value("night"):
-		return null
+## Abblendlicht eines fahrenden Wagens. Brennt mit den Hoflampen; ganz aus geht es über die Halterung.
+static func headlights(parent: Node3D, at: Vector3) -> Node3D:
+	var mount := Node3D.new()
+	mount.name = "Headlights"
+	mount.position = at
 	var beam := SpotLight3D.new()
-	beam.name = "Headlights"
-	beam.position = at
 	beam.rotation_degrees.x = -7.0
 	beam.light_color = Color(1.0, 0.94, 0.82)
 	beam.light_energy = 9.0
@@ -487,8 +486,10 @@ static func headlights(parent: Node3D, at: Vector3) -> SpotLight3D:
 	beam.distance_fade_enabled = true
 	beam.distance_fade_begin = 90.0
 	beam.distance_fade_length = 20.0
-	parent.add_child(beam)
-	return beam
+	Daylight.lamp(beam)
+	mount.add_child(beam)
+	parent.add_child(mount)
+	return mount
 
 
 func _spot(at: Vector3, tilt: float, angle: float, reach: float, color: Color, energy := 16.0) -> void:

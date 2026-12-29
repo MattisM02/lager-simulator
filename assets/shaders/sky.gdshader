@@ -1,7 +1,7 @@
 shader_type sky;
 // Derselbe Himmel für alle Standorte: umgefärbt je Tageszeit, nachts mit Sternen.
 
-uniform sampler2D panorama : source_color, filter_linear, repeat_enable;
+#include "res://assets/shaders/sky_picture.gdshaderinc"
 uniform vec3 tint = vec3(0.9);
 // 1 = die warmen Farben der Aufnahme bleiben, 0 = nur ihre Helligkeit zählt.
 uniform float warmth = 1.0;
@@ -23,7 +23,7 @@ float hash(vec3 p) {
 }
 
 void sky() {
-	vec3 color = textureLod(panorama, SKY_COORDS, 0.0).rgb;
+	vec3 color = sky_picture(SKY_COORDS);
 	// Die Sonne der Aufnahme ist hundertfach heller als der Himmel; ohne Wärme wäre sie ein weißes Loch.
 	vec3 plain = vec3(min(dot(color, vec3(0.3, 0.5, 0.2)), 1.2));
 	vec3 hue = tint * day_sky.rgb;

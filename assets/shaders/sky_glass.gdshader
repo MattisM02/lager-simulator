@@ -1,7 +1,7 @@
 shader_type spatial;
 // Fenster und Lichtkuppeln von drinnen: Dahinter steht derselbe Himmel wie draußen, statt einer hellblauen Fläche.
 
-uniform sampler2D panorama : source_color, filter_linear, repeat_enable;
+#include "res://assets/shaders/sky_picture.gdshaderinc"
 uniform vec3 tint = vec3(0.9);
 uniform float warmth = 1.0;
 /** So weit ist der Himmel der Szene um die Senkrechte gedreht. */
@@ -14,8 +14,6 @@ uniform float clear = 1.0;
 global uniform float rain;
 global uniform float clouds;
 global uniform vec4 day_sky;
-/** Schräge der Strahlen und Drehung des Himmels zur Tageszeit, siehe daylight.gd */
-global uniform vec2 day_lean;
 
 varying vec3 at;
 
@@ -25,10 +23,9 @@ void vertex() {
 
 void fragment() {
 	vec3 ray = normalize(at - CAMERA_POSITION_WORLD);
-	float around = turned - day_lean.y;
-	ray = vec3(ray.x * cos(around) + ray.z * sin(around), ray.y, ray.z * cos(around) - ray.x * sin(around));
+	ray = vec3(ray.x * cos(turned) + ray.z * sin(turned), ray.y, ray.z * cos(turned) - ray.x * sin(turned));
 	vec2 spot = vec2(fract(atan(ray.x, -ray.z) / TAU + 1.0), acos(clamp(ray.y, -1.0, 1.0)) / PI);
-	vec3 color = textureLod(panorama, spot, 0.0).rgb;
+	vec3 color = sky_picture(spot);
 	// Umgefärbt wie in sky.gdshader. Die Sonne selbst darf nur gleißen, nicht alles überstrahlen.
 	vec3 plain = vec3(min(dot(color, vec3(0.3, 0.5, 0.2)), 1.2));
 	vec3 hue = tint * day_sky.rgb;

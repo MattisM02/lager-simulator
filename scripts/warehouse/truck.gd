@@ -76,8 +76,8 @@ var _backing: MeshInstance3D
 var _door := Node3D.new()
 var _closed := 0.0
 var _blinkers: Array[Array] = [[], []]
-## Scheinwerfer, nur an Standorten mit Nachtbetrieb.
-var _beam: SpotLight3D
+## Halterung der Scheinwerfer. Ob sie bei der Helligkeit brennen, weiß Daylight.
+var _beam: Node3D
 var _lit := 0.0
 var _blink_time := 0.0
 
