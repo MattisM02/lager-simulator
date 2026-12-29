@@ -7,6 +7,8 @@ extends RefCounted
 
 enum Stuff { WALL, ROOF, CHIMNEY, WOOD, HALL }
 
+## Helligkeit einer Laterne.
+const LAMP_POWER := 5.0
 const LIT := Color(1.0, 0.8, 0.52)
 const WALLS: Array[Color] = [Color(0.86, 0.8, 0.68), Color(0.8, 0.78, 0.74), Color(0.76, 0.55, 0.38), Color(0.68, 0.73, 0.7), Color(0.84, 0.66, 0.42)]
 const ROOFS: Array[Color] = [Color(0.42, 0.15, 0.09), Color(0.29, 0.12, 0.08), Color(0.13, 0.135, 0.15)]
@@ -90,7 +92,21 @@ static func lamp(lit: bool) -> Node3D:
 		geo.box(Geo.material(LIT, 0.4, 0.0, 5.0 if lit else 0.0), Vector3(0.56, 0.03, 0.19), Vector3(-1.75, 6.625, 0), Vector3(0, 0, -3), 0.012)
 		return geo.mesh_with_lods())
 	if lit:
-		node.add_child(pool(9.0, Vector3(-1.75, 0.05, 0)))
+		# Ohne Schatten kostet so ein Licht fast nichts, und Bordstein, Hecke und Autos bekommen es auch ab.
+		var light := SpotLight3D.new()
+		light.position = Vector3(-1.75, 6.55, 0)
+		light.rotation_degrees.x = -90.0
+		light.spot_range = 15.0
+		light.spot_angle = 68.0
+		light.spot_angle_attenuation = 0.7
+		light.spot_attenuation = 0.7
+		light.light_color = Color(1.0, 0.74, 0.44)
+		light.light_energy = LAMP_POWER
+		light.light_specular = 0.4
+		light.distance_fade_enabled = true
+		light.distance_fade_begin = 90.0
+		light.distance_fade_length = 30.0
+		node.add_child(light)
 	return node
 
 
@@ -298,17 +314,199 @@ static func hedge(length: float, height := 1.1) -> MeshInstance3D:
 	var node := _piece(["hecke", meters], "Hedge", func(geo: Geo) -> void:
 		var dice := RandomNumberGenerator.new()
 		dice.seed = 5
-		geo.box(Geo.material(Color(0.025, 0.045, 0.015), 1.0), Vector3(0.44, 0.9, meters - 0.1), Vector3(0, 0.45, 0), Vector3.ZERO, 0.08)
+		geo.box(Geo.material(Color(0.03, 0.06, 0.018), 1.0), Vector3(0.28, 0.76, meters - 0.3), Vector3(0, 0.4, 0), Vector3.ZERO, 0.1)
 		var leaves := Grounds.leaf_material()
-		for i in meters * 44:
-			# Laub auf den beiden Seiten und oben
-			var top := dice.randf() < 0.36
+		for i in meters * 130 + 50:
+			# Rundum: gleichmäßig auf einem Rahmen quer zur Hecke, oben mal höher, mal tiefer
 			var z := dice.randf_range(-0.5, 0.5) * meters
-			var side := signf(dice.randf() - 0.5)
-			var at := Vector3(dice.randf_range(-0.24, 0.24), 0.93, z) if top else Vector3(side * 0.26, dice.randf_range(0.06, 0.92), z)
-			var turn := Vector3(-90, dice.randf() * 360.0, 0) if top else Vector3(dice.randf_range(-35, 10), side * 90.0 + dice.randf_range(-35, 35), dice.randf() * 360.0)
-			geo.sheet(leaves, Vector2.ONE * dice.randf_range(0.3, 0.46), at, turn))
+			var bump := 0.07 * sin(z * 2.3) + 0.05 * sin(z * 5.1 + 1.0)
+			var around := dice.randf()
+			var at := Vector3(dice.randf_range(-0.24, 0.24), 0.93 + bump, z)
+			var turn := Vector3(dice.randf_range(-115, -45), dice.randf() * 360.0, 0)
+			if i < 50:
+				var end := signf(i - 24.5)
+				at = Vector3(dice.randf_range(-0.24, 0.24), dice.randf_range(0.08, 0.95), end * (meters / 2.0 - 0.06))
+				turn = Vector3(dice.randf_range(-35, 20), (0.0 if end > 0.0 else 180.0) + dice.randf_range(-40, 40), dice.randf() * 360.0)
+			elif around > 0.3:
+				var side := 1.0 if around > 0.65 else -1.0
+				at = Vector3(side * (0.27 + bump * 0.4), dice.randf_range(0.05, 0.96), z)
+				turn = Vector3(dice.randf_range(-40, 15), side * 90.0 + dice.randf_range(-40, 40), dice.randf() * 360.0)
+			geo.sheet(leaves, Vector2.ONE * dice.randf_range(0.34, 0.54), at + Vector3(dice.randf_range(-0.05, 0.05), 0, 0), turn), false)
 	node.scale.y = height
+	return node
+
+
+# --- Bahnübergang und Himmel --------------------------------------------------------------------
+
+
+## Halbschranke mit Blinklicht und Andreaskreuz; der Baum reicht nach −X über die Fahrbahn.
+## move_barrier(schranke, 0 zu … 1 offen, blinkt, welches Licht).
+static func barrier(reach := 3.7) -> Node3D:
+	var node := _piece(["schranke"], "Barrier", func(geo: Geo) -> void:
+		var grey := Wear.lacquer(Color(0.55, 0.57, 0.57))
+		var steel := Geo.material(Color(0.42, 0.44, 0.44), 0.45, 0.6)
+		var white := Wear.lacquer(Color(0.84, 0.84, 0.82))
+		var red := Wear.lacquer(Color(0.66, 0.03, 0.02))
+		var dark := Geo.material(Color(0.015, 0.015, 0.016), 0.6)
+		geo.box(Geo.textured("concrete", Color(0.6, 0.59, 0.56), 0.8), Vector3(0.7, 0.1, 0.8), Vector3(0.1, 0.05, 0))
+		geo.box(grey, Vector3(0.42, 1.12, 0.5), Vector3(0.1, 0.62, 0), Vector3.ZERO, 0.04)
+		geo.box(dark, Vector3(0.012, 0.03, 0.12), Vector3(0.316, 0.75, 0))
+		# Mast mit Kreuz, Blinklichttafel und Glocke
+		geo.rod(steel, 0.05, Vector3(0.7, 0, 0), Vector3(0.7, 3.5, 0), 12)
+		for turn: float in [-35.0, 35.0]:
+			geo.box(white, Vector3(1.24, 0.17, 0.025), Vector3(0.7, 3.12, 0.07 + turn * 0.0004), Vector3(0, 0, turn), 0.005)
+			for end: float in [-1.0, 1.0]:
+				geo.box(red, Vector3(0.3, 0.172, 0.027), Vector3(0.7, 3.12, 0.07 + turn * 0.0004) + Vector3(cos(deg_to_rad(turn)), sin(deg_to_rad(turn)), 0) * end * 0.472, Vector3(0, 0, turn))
+		geo.box(dark, Vector3(0.7, 0.32, 0.05), Vector3(0.7, 2.4, 0.07), Vector3.ZERO, 0.02)
+		for i in 2:
+			geo.cylinder(Geo.material(Color(0.1, 0.01, 0.008), 0.25), 0.105, 0.015, Vector3(0.53 + i * 0.34, 2.4, 0.1), Vector3(90, 0, 0), -1.0, 20)
+			geo.ring(dark, 0.115, 0.012, Vector3(0.53 + i * 0.34, 2.4, 0.12), Vector3(90, 0, 0))
+		geo.sphere(steel, 0.12, Vector3(0.7, 3.56, 0), Vector3(1, 0.6, 1), 14))
+	var boom := _piece(["schrankenbaum", reach], "Boom", func(geo: Geo) -> void:
+		var white := Wear.lacquer(Color(0.84, 0.84, 0.82))
+		var red := Wear.lacquer(Color(0.66, 0.03, 0.02))
+		var parts := maxi(roundi(reach / 0.6), 1)
+		for i in parts:
+			geo.box(red if i % 2 == 0 else white, Vector3(reach / parts, 0.13 - 0.05 * i / parts, 0.045), Vector3(-0.15 - (i + 0.5) * reach / parts, 0, 0))
+		# Gegengewicht hinter der Achse
+		geo.box(Geo.material(Color(0.1, 0.1, 0.1), 0.6), Vector3(0.42, 0.2, 0.1), Vector3(0.34, 0, 0), Vector3.ZERO, 0.02)
+		geo.cylinder(Geo.material(Color(1.0, 0.1, 0.05), 0.3, 0.0, 2.0), 0.035, 0.06, Vector3(-0.1 - reach, 0.05, 0.03), Vector3(90, 0, 0), -1.0, 12))
+	boom.position = Vector3(-0.02, 1.02, 0.31)
+	node.add_child(boom)
+	for i in 2:
+		var light := _piece(["schrankenlicht", i], "Light%d" % i, func(geo: Geo) -> void:
+			geo.cylinder(Geo.material(Color(1.0, 0.06, 0.03), 0.3, 0.0, 5.0), 0.1, 0.01, Vector3(0.53 + i * 0.34, 2.4, 0.112), Vector3(90, 0, 0), -1.0, 20))
+		light.visible = false
+		node.add_child(light)
+	return node
+
+
+static func move_barrier(node: Node3D, open: float, blinks: bool, which := 0) -> void:
+	(node.get_node("Boom") as Node3D).rotation.z = -1.42 * clampf(open, 0.0, 1.0)
+	for i in 2:
+		(node.get_node("Light%d" % i) as Node3D).visible = blinks and which == i
+
+
+## Gleis quer zur Straße: Schotter, Schwellen, Schienen, Bohlen im Übergang. Läuft längs der X-Achse.
+static func rails(length := 160.0, half_road := 3.4) -> MeshInstance3D:
+	return _piece(["gleis", length, half_road], "Rails", func(geo: Geo) -> void:
+		var steel := Geo.material(Color(0.4, 0.33, 0.28), 0.4, 0.7)
+		var stone := Geo.textured("concrete", Color(0.3, 0.27, 0.24), 1.3)
+		var wood := Geo.textured("wood", Color(0.24, 0.19, 0.15), 0.8)
+		for side: float in [-1.0, 1.0]:
+			var wide := length / 2 - half_road
+			geo.box(stone, Vector3(wide, 0.16, 3.2), Vector3(side * (half_road + wide / 2), -0.03, 0), Vector3.ZERO, 0.05)
+			for i in int(minf(wide, 40.0) / 0.65):
+				geo.box(wood, Vector3(0.26, 0.05, 2.5), Vector3(side * (half_road + 0.3 + i * 0.65), 0.06, 0))
+			geo.box(steel, Vector3(length, 0.1, 0.07), Vector3(0, 0.055, side * 0.75))
+		# Im Übergang liegen Gummiplatten bündig mit der Schiene
+		for z: float in [-1.15, 0.0, 1.15]:
+			geo.box(Geo.material(Color(0.04, 0.04, 0.042), 0.9), Vector3(half_road * 2, 0.1, 1.3 if z == 0.0 else 0.64), Vector3(0, 0.045, z), Vector3.ZERO, 0.01))
+
+
+## Triebwagenzug, erfunden, Front nach −Z, Ursprung an der Spitze auf dem Gleis. lit: Licht in den Fenstern.
+static func train(cars := 3, lit := true) -> MeshInstance3D:
+	return _piece(["zug", cars, lit], "Train", func(geo: Geo) -> void:
+		const LONG := 18.0
+		var red := Wear.lacquer(Color(0.5, 0.045, 0.03))
+		var pale := Wear.lacquer(Color(0.75, 0.74, 0.7))
+		var dark := Geo.material(Color(0.03, 0.032, 0.035), 0.6)
+		var glass := Geo.material(Color(0.02, 0.025, 0.03), 0.06)
+		var pane := Geo.material(Color(1.0, 0.8, 0.52), 0.3, 0.0, 0.9) if lit else glass
+		for i in cars:
+			var from := i * (LONG + 0.7)
+			var to := from + LONG
+			# Kopf und Schluss sind geneigt, dazwischen gerade
+			var nose := 1.5 if i == 0 else 0.0
+			var tail := 1.5 if i == cars - 1 else 0.0
+			geo.hull(red, [Vector2(from, 0.75), Vector2(from, 1.5), Vector2(from + nose * 0.25, 2.1), Vector2(from + nose, 3.35), Vector2(from + nose + 0.5, 3.75), Vector2(to - tail - 0.5, 3.75), Vector2(to - tail, 3.35), Vector2(to - tail * 0.25, 2.1), Vector2(to, 1.5), Vector2(to, 0.75)],
+					2.8, Vector3.ZERO, 0.22, 0.2)
+			for side: float in [-1.0, 1.0]:
+				var x := side * 1.402
+				geo.box(pale, Vector3(0.01, 0.26, LONG - 0.5), Vector3(x, 1.42, from + LONG / 2))
+				geo.box(glass, Vector3(0.012, 1.0, LONG - 5.0), Vector3(x, 2.55, from + LONG / 2), Vector3.ZERO, 0.004)
+				for k in 9:
+					var z := from + 3.4 + k * 1.4
+					if k in [2, 6]:
+						# Doppeltür
+						geo.box(pale, Vector3(0.03, 2.2, 1.24), Vector3(x, 2.0, z), Vector3.ZERO, 0.01)
+						for leaf: float in [-0.3, 0.3]:
+							geo.box(pane, Vector3(0.036, 1.05, 0.42), Vector3(x, 2.45, z + leaf), Vector3.ZERO, 0.01)
+						geo.box(dark, Vector3(0.036, 2.2, 0.02), Vector3(x, 2.0, z))
+					else:
+						geo.box(pane, Vector3(0.02, 0.86, 1.2), Vector3(x, 2.55, z), Vector3.ZERO, 0.006)
+			geo.box(dark, Vector3(2.3, 0.5, LONG - 1.6), Vector3(0, 0.62, from + LONG / 2), Vector3.ZERO, 0.05)
+			geo.box(dark, Vector3(1.7, 0.28, 5.0), Vector3(0, 3.86, from + LONG / 2), Vector3.ZERO, 0.08)
+			for z: float in [from + 2.6, to - 2.6]:
+				for axle: float in [-1.0, 1.0]:
+					for side: float in [-1.0, 1.0]:
+						geo.cylinder(dark, 0.42, 0.13, Vector3(side * 0.75, 0.46, z + axle), Vector3(0, 0, 90), -1.0, 18)
+			if i < cars - 1:
+				geo.box(dark, Vector3(2.2, 2.5, 0.8), Vector3(0, 2.2, to + 0.35))
+		var last := cars * (LONG + 0.7) - 0.7
+		for end: Array in [[0.0, -1.0, 0.0], [last, 1.0, 180.0]]:
+			# Frontscheibe folgt der Neigung, darunter Lichter
+			geo.box(glass, Vector3(2.2, 1.12, 0.03), Vector3(0, 2.78, end[0] - end[1] * 0.98), Vector3(end[1] * -42.0, 0, 0), 0.01)
+			for side: float in [-1.0, 1.0]:
+				geo.box(Geo.material(Color(1.0, 0.94, 0.8), 0.3, 0.0, 5.0) if end[1] < 0.0 else Geo.material(Color(1.0, 0.05, 0.03), 0.3, 0.0, 3.0), Vector3(0.34, 0.12, 0.04), Vector3(side * 0.95, 1.28, end[0] + end[1] * 0.01), Vector3.ZERO, 0.02)
+			geo.box(dark, Vector3(0.3, 0.3, 0.4), Vector3(0, 0.85, end[0] + end[1] * 0.18), Vector3.ZERO, 0.03))
+
+
+## Heißluftballon, Ursprung am Korbboden, 21 m hoch. Bei lit glimmt er von innen.
+static func balloon(lit := false) -> MeshInstance3D:
+	var node := MeshInstance3D.new()
+	node.name = "Balloon"
+	node.mesh = _once(["ballon", lit], func() -> Mesh:
+		const GORES := 24
+		const TOP := 21.0
+		# Umriss von der Öffnung bis zum Scheitel: Höhe, Halbmesser
+		var line: Array[Vector2] = [Vector2(4.6, 1.1), Vector2(6.2, 2.1), Vector2(8.4, 3.9), Vector2(10.8, 5.7), Vector2(13.4, 6.9), Vector2(15.8, 7.0), Vector2(18.0, 6.0), Vector2(19.7, 4.1), Vector2(20.7, 1.9), Vector2(TOP, 0.0)]
+		var tints: Array[Color] = [Color(0.62, 0.07, 0.035), Color(0.92, 0.6, 0.1), Color(0.86, 0.8, 0.66)]
+		var skin := StandardMaterial3D.new()
+		skin.vertex_color_use_as_albedo = true
+		skin.roughness = 0.65
+		skin.cull_mode = BaseMaterial3D.CULL_DISABLED
+		skin.emission_enabled = lit
+		skin.emission = Color(1.0, 0.5, 0.18)
+		skin.emission_energy_multiplier = 0.3
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		tool.set_material(skin)
+		tool.set_smooth_group(0)
+		for gore in GORES:
+			for i in line.size() - 1:
+				for piece in 2:
+					var a := TAU * (gore + piece * 0.5) / GORES
+					var b := TAU * (gore + piece * 0.5 + 0.5) / GORES
+					# Jede Bahn wölbt sich zwischen den Nähten.
+					var ra := 1.0 + 0.03 * piece
+					var rb := 1.0 + 0.03 * (1 - piece)
+					var corner := func(at: Vector2, angle: float, bulge: float) -> Vector3: return Vector3(cos(angle) * at.y * bulge, at.x, sin(angle) * at.y * bulge)
+					var quad := [corner.call(line[i], a, ra), corner.call(line[i], b, rb), corner.call(line[i + 1], b, rb), corner.call(line[i + 1], a, ra)]
+					tool.set_color(tints[2] if i == 5 or i == 0 else tints[gore % 2])
+					for k: int in [0, 1, 2, 0, 2, 3]:
+						tool.add_vertex(quad[k])
+		tool.generate_normals()
+		var mesh := tool.commit()
+		var geo := Geo.new()
+		geo.box(Geo.textured("wood", Color(0.42, 0.26, 0.13), 1.2), Vector3(1.5, 1.15, 1.2), Vector3(0, 0.58, 0), Vector3.ZERO, 0.08)
+		geo.box(Geo.material(Color(0.08, 0.04, 0.02), 0.7), Vector3(1.56, 0.1, 1.26), Vector3(0, 1.17, 0), Vector3.ZERO, 0.04)
+		var rope := Geo.material(Color(0.12, 0.1, 0.08), 0.9)
+		for x: float in [-1.0, 1.0]:
+			for z: float in [-1.0, 1.0]:
+				geo.rod(rope, 0.03, Vector3(x * 0.7, 1.15, z * 0.55), Vector3(x * 0.45, 2.4, z * 0.4), 6)
+				geo.rod(rope, 0.015, Vector3(x * 0.45, 2.4, z * 0.4), Vector3(x * 0.8, 4.65, z * 0.8), 5)
+			# Zwei Leute im Korb
+			geo.sphere(Geo.material(Color(0.6, 0.4, 0.3), 0.7), 0.12, Vector3(x * 0.35, 1.78, 0.1), Vector3(1, 1.2, 1), 12)
+			geo.cylinder(Geo.material([Color(0.1, 0.2, 0.35), Color(0.45, 0.3, 0.08)][int(x > 0)], 0.9), 0.2, 0.6, Vector3(x * 0.35, 1.35, 0.1), Vector3.ZERO, 0.15, 12)
+		geo.box(Geo.material(Color(0.4, 0.42, 0.44), 0.3, 0.8), Vector3(0.9, 0.12, 0.3), Vector3(0, 2.4, 0), Vector3.ZERO, 0.03)
+		if lit:
+			geo.cylinder(Geo.material(Color(1.0, 0.6, 0.2), 0.5, 0.0, 6.0), 0.12, 1.5, Vector3(0, 3.2, 0), Vector3.ZERO, 0.02, 10)
+		var basket := geo.mesh()
+		for i in basket.get_surface_count():
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, basket.surface_get_arrays(i))
+			mesh.surface_set_material(mesh.get_surface_count() - 1, basket.surface_get_material(i))
+		return mesh)
 	return node
 
 
@@ -465,11 +663,12 @@ static func _once(key: Array, make: Callable) -> Mesh:
 	return _cache[key]
 
 
-static func _piece(key: Array, title: String, make: Callable) -> MeshInstance3D:
+## lods false: Für lose Blätter, beim Vereinfachen verschwänden sie zuerst.
+static func _piece(key: Array, title: String, make: Callable, lods := true) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.name = title
 	node.mesh = _once(key, func() -> Mesh:
 		var geo := Geo.new()
 		make.call(geo)
-		return geo.mesh_with_lods())
+		return geo.mesh_with_lods() if lods else geo.mesh())
 	return node

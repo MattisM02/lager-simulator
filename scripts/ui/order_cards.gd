@@ -62,7 +62,7 @@ class Card extends PanelContainer:
 			_signs.append(Glyph.new(&"folge", 15, Ui.ACCENT))
 			top.add_child(_signs[i])
 		for i in Order.MOST_KINDS:
-			var mini := Ui.row(top, 1)
+			var mini := Ui.row(top, 3)
 			mini.add_child(_picture(18))
 			Ui.label(mini, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 			_minis.append(mini)

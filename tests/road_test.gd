@@ -82,3 +82,43 @@ func test_road_kit_pieces_are_shared() -> void:
 		var sign := RoadKit.sign(kind, "30")
 		check(sign.mesh.get_aabb().position.y > -0.05 and sign.mesh.get_aabb().size.y > 2.0, "Schild %s: %s" % [kind, sign.mesh.get_aabb()])
 		sign.free()
+
+
+## Trecker, Zug, Ballon und Gleis sind je ein Netz mit bezahlbarer Dreieckszahl, der Trecker so lang wie angegeben.
+func test_crossing_pieces_are_cheap_single_meshes() -> void:
+	var tractor := CarModel.make(&"trecker", Color.DARK_GREEN)
+	check(absf(tractor.mesh.get_aabb().size.z - CarModel.length_of(&"trecker")) < 0.3, "Trecker ist %.2f m lang" % tractor.mesh.get_aabb().size.z)
+	check(tractor.mesh.get_surface_count() == 1, "Der Trecker braucht mehr als einen Zeichenaufruf")
+	for piece: MeshInstance3D in [tractor, RoadKit.train(), RoadKit.balloon(), RoadKit.rails()]:
+		var triangles := 0
+		for i in piece.mesh.get_surface_count():
+			triangles += piece.mesh.surface_get_array_index_len(i) / 3 if piece.mesh.surface_get_array_index_len(i) else piece.mesh.surface_get_array_len(i) / 3
+		check(triangles < 25000, "%s hat %d Dreiecke" % [piece.name, triangles])
+		piece.free()
+
+
+## Zu liegt der Baum quer über der Fahrbahn, offen ragt er nach oben, und es blinkt nur ein Licht zur Zeit.
+func test_barrier_closes_and_blinks() -> void:
+	var barrier := RoadKit.barrier(3.7)
+	add_child(barrier)
+	var boom: Node3D = barrier.get_node("Boom")
+	RoadKit.move_barrier(barrier, 0.0, true, 1)
+	var tip := boom.transform * Vector3(-3.8, 0, 0)
+	check(tip.x < -3.5 and tip.y < 1.2, "Zu, aber die Spitze ist bei %s" % tip)
+	check(not barrier.get_node("Light0").visible and barrier.get_node("Light1").visible, "Falsches Blinklicht")
+	RoadKit.move_barrier(barrier, 1.0, false)
+	tip = boom.transform * Vector3(-3.8, 0, 0)
+	check(tip.y > 4.0 and tip.x > -1.0, "Offen, aber die Spitze ist bei %s" % tip)
+	check(not barrier.get_node("Light0").visible and not barrier.get_node("Light1").visible, "Offen und doch Blinklicht")
+
+
+## Der Blick nach hinten wird nur jedes REAR_EVERY-te Bild erneuert und zeigt den Innenraum nicht.
+func test_mirrors_share_one_rare_picture() -> void:
+	var cockpit := Cockpit.new()
+	add_child(cockpit)
+	await physics_frames(2)
+	var views := cockpit.find_children("*", "SubViewport", true, false)
+	check(views.size() == 1 and (views[0] as SubViewport).render_target_update_mode != SubViewport.UPDATE_ALWAYS, "Spiegel zeichnen dauernd")
+	check(cockpit.find_children("Mirror*", "MeshInstance3D", true, false).size() >= 1, "Kein Spiegel")
+	for part: VisualInstance3D in cockpit.find_children("*", "VisualInstance3D", true, false):
+		check(part.layers & cockpit._rear_camera.cull_mask == 0, "%s steht im Spiegel" % part.name)

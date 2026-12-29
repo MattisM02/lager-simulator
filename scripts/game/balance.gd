@@ -31,7 +31,7 @@ const GRIP_CRATES := 4
 
 # --- Stapeln von Regalware ---
 
-## &"normal" oder &"leicht": welche der beiden Spalten in STACK_RULES gilt.
+## Wie schwer das Stapeln ist: &"leicht", &"normal" oder &"schwer". Nur hier umstellen, alles Übrige steht in STACK_RULES.
 const STACK_MODE := &"normal"
 ## snap: So nah (m) zieht ein Rand oder Nachbar die Packung an.
 ## overhang: So weit (m) darf sie über die Palette ragen.
@@ -41,18 +41,20 @@ const STACK_MODE := &"normal"
 ## delay: Sekunden vom ersten Knarzen bis zum Einsturz. ride: So schnell schaukelt sich ein wackeliger Stapel beim Fahren auf.
 ## topple: Schwerpunkthöhe (m), ab der einseitiges Beladen gefährlich wird; größer verzeiht mehr.
 ## assist: Passt es am angesehenen Platz nicht gut, springt die Vorschau so weit (m) auf den nächsten guten.
+## behind: Ebenso weit, wenn es dort schon zu hoch ist. Sonst käme man an eine Lücke hinter einer vollen Säule nicht heran.
 ## ahead: Dabei meidet sie Plätze, nach denen der Rest des Auftrags nicht mehr passte.
+## rescue: So viele Sekunden bleiben unterwegs, einen aufgeschaukelten Stapel zu beruhigen.
+## first: So viele der ersten Paletten gelten die leichten Regeln. level: So viele Lagerstufen knifflige Mischungen früher (+) oder später (−).
 const STACK_RULES := {
-	&"normal": {"snap": 0.1, "overhang": 0.03, "least_support": 0.3, "level_gap": 0.035, "bears": 1.0, "load_warning": 0.8, "delay": 3.0, "ride": 1.0, "topple": 0.5, "assist": 0.25, "ahead": false},
-	&"leicht": {"snap": 0.16, "overhang": 0.06, "least_support": 0.2, "level_gap": 0.06, "bears": 1.6, "load_warning": 0.9, "delay": 5.0, "ride": 0.4, "topple": 0.8, "assist": 9.0, "ahead": true},
+	&"normal": {"snap": 0.1, "overhang": 0.03, "least_support": 0.3, "level_gap": 0.035, "bears": 1.0, "load_warning": 0.8, "delay": 3.0, "ride": 1.0, "topple": 0.5, "assist": 0.25, "behind": 0.9, "ahead": false, "rescue": 1.2, "first": 3, "level": 0},
+	&"leicht": {"snap": 0.16, "overhang": 0.06, "least_support": 0.2, "level_gap": 0.06, "bears": 1.6, "load_warning": 0.9, "delay": 5.0, "ride": 0.4, "topple": 0.8, "assist": 9.0, "behind": 9.0, "ahead": true, "rescue": 2.5, "first": 3, "level": -3},
+	&"schwer": {"snap": 0.06, "overhang": 0.02, "least_support": 0.4, "level_gap": 0.03, "bears": 0.9, "load_warning": 0.75, "delay": 2.2, "ride": 1.3, "topple": 0.42, "assist": 0.0, "behind": 0.6, "ahead": false, "rescue": 0.8, "first": 1, "level": 3},
 }
 ## Ein Griff Regalware: höchstens so hoch (m) und so viele Packungen.
 const GRIP_HEIGHT := 0.62
 const GRIP_PACKS := 12
 ## So viele Griffe hat ein Auftrag höchstens.
-const MOST_GRIPS := 18
-## So viele der ersten Paletten mit Regalware gelten die leichten Regeln.
-const EASY_STACKS := 3
+const MOST_GRIPS := 16
 ## Eine volle, ebene Lage bringt sofort so viel Trinkgeld (€, wächst mit dem Lohn).
 const LAYER_PAY := 4.0
 ## Beim Setzen hält man den Griff so, dass er nur bis hier reicht (m), aber höchstens so viel tiefer als sonst.
@@ -63,8 +65,14 @@ const SET_THROUGH := 0.6
 const SET_BULKY := 0.3
 ## So schnell (m/s) klingt es, wenn man eine Packung ordentlich absetzt.
 const SET_DOWN := 0.5
+## So viel näher (m) zählt eine Packung am Boden gegenüber Scherben daneben.
+const HEAP_FIRST := 0.6
 ## So viele Griffe trägt man ohne Tragegurt; er bringt je zwei Kisten einen dazu.
 const CARRIED_GRIPS := 2
+## Der Wegweiser schickt erst das Fahrzeug nachholen, wenn die Ware so weit davon weg liegt (m) und es bei allem,
+## was noch fehlt, zusammen so viel Weg spart (m, je Gang einmal gezählt).
+const RIDE_FROM := 12.0
+const RIDE_WORTH := 36.0
 ## Höher als das (m, ab Holzfläche) lässt sich nichts stellen, und so hoch (m, ab Boden) sind Aufträge geplant.
 const STACK_TOP := 1.856
 const STACK_PLAN := Vector2(1.8, 1.95)
@@ -81,8 +89,10 @@ const PACK_DENT := Vector2(4.5, 6.0)
 ## Trifft eine Packung schneller als x (m/s) einen Stapel, wackelt er, ab y kippt er um.
 const HIT_STACK := Vector2(2.5, 6.0)
 ## Davon läuft dieser Anteil des Inhalts aus, je Haufen höchstens so viele Liter.
-const SPILL_SHARE := 0.25
-const SPILL_MOST := 4.0
+const SPILL_SHARE := 0.12
+const SPILL_MOST := 1.6
+## Stürzt ein Stapel, laufen zusammen höchstens so viele Liter aus. Den Rest saugt die Pappe auf.
+const SPILL_FALL := 4.5
 ## Abzug je eingedrückter Packung als Vielfaches ihres Verkaufspreises, höchstens dieser Anteil am Lohn.
 const CRUSH_COST := 2.0
 const CRUSH_MOST := 0.3
@@ -95,9 +105,7 @@ const BOND_SHARE := 0.3
 ## Ruppig ist Fahren ab dieser Beschleunigung (m/s²), quer oder beim Bremsen; ein Anstoß zählt so viel je m/s.
 const ROUGH_RIDE := 4.0
 const ROUGH_BUMP := 0.35
-## Schaukelt die Ladung sich auf, bleiben so viele Sekunden, um langsamer zu werden, ehe sie fällt. Ein Rempler allein
-## schaukelt sie höchstens so weit auf (1 = Kippgrenze), je Sekunde ruhiger Fahrt wird es so viel weniger.
-const SWING_RESCUE := 1.2
+## Ein Rempler allein schaukelt die Ladung höchstens so weit auf (1 = Kippgrenze), je Sekunde ruhiger Fahrt wird es so viel weniger.
 const SWING_MOST := 1.2
 const SWING_CALM := 0.35
 

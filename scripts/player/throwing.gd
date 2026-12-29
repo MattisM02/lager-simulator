@@ -96,11 +96,6 @@ func _physics_process(delta: float) -> void:
 		_player.throw_crate(swing)
 
 
-## Klingt nach Tempo, Gewicht und Material.
-static func thud(game: Game, crate: LooseCrate, velocity: Vector3) -> void:
-	PackNoises.hit(game, crate.good, crate.global_position, velocity.length())
-
-
 ## Eine Obstkiste prallt mit diesem Schwung auf: Hart geworfen geht sie kaputt. Regalware behandelt Game.land.
 static func land(game: Game, crate: LooseCrate, velocity: Vector3) -> void:
 	if not crate.broken and game.rng.randf() < chance(velocity.length()):

@@ -69,6 +69,8 @@ var stacker := Stacker.new()
 var hurt := {}
 ## Wer die Vorschau schon gedreht hat, braucht den Hinweis darauf nicht mehr.
 var knows_turn := false
+## Der unterste Griff in der Hand, vom Körper aus gesehen und so groß, wie er gezeigt wird.
+var _held_box := AABB()
 ## Sack für Kaputtes und Zeichen beim Aufräumen.
 var tidy := Tidy.new(self)
 var throwing := Throwing.new(self)
@@ -151,9 +153,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		if in_menu:
 			return
 		zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
-	elif event.is_action_pressed("toggle_plan"):
-		rig.toggle_plan()
-		_update_mouse()
+	elif event.is_action_pressed("toggle_plan") and not in_menu:
+		toggle_plan()
 	elif event.is_action_pressed("toggle_view") and not in_menu:
 		rig.toggle_view()
 	elif event.is_action_pressed("ui_cancel") and event is InputEventKey:
@@ -254,6 +255,7 @@ func _physics_process(delta: float) -> void:
 		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-walk.x, -walk.z), 1.0 - exp(-12.0 * delta))
 	elif rig.is_first_person():
 		_avatar.rotation.y = rig.yaw
+	_avatar.hugs = _held_box.has_surface()
 	_avatar.update(null, walk.length(), not _carry_nodes.is_empty() or _put < 1.0, rig.yaw - _avatar.rotation.y, rig.is_first_person(), rig.pitch)
 	var turn := angle_difference(_last_yaw, rig.yaw) / delta
 	_last_yaw = rig.yaw
@@ -279,10 +281,15 @@ func _physics_process(delta: float) -> void:
 		# Die rechte Hand greift nach der bewegten Kiste und geht dann zurück an die unterste.
 		var put_at := seat * _put_from.lerp(_put_to, smoothstep(0.0, 1.0, _put))
 		var lowest := put_at if _carry_nodes.is_empty() else seat * (_carry_nodes[0].global_position if not Goods.is_pack(carried[0]) \
-				else to_global(Vector3(0, 0.95, 0) + (Vector3(0, 0, -0.52) + _heft).rotated(Vector3.UP, _avatar.rotation.y)))
+				else to_global(Vector3(0, 0.95, 0) + (_held_at() + _heft).rotated(Vector3.UP, _avatar.rotation.y)))
 		var goal := put_at if _put < 1.0 else seat * _carry_nodes[-1].global_position if _grab < 1.0 else lowest
 		_right_at = goal if _carry_nodes.size() < 2 else _right_at.lerp(goal, 1.0 - exp(-20.0 * delta))
-		_avatar.hold(lowest, _right_at)
+		_avatar.hold(lowest, _right_at, _held_box.size.x / 2 if _held_box.has_surface() else Goods.CRATE_SIZE.z / 2)
+
+
+## Wo die Hände anfassen, mittig zwischen beiden: seitlich am untersten Griff, bei Flachem unten, bei Hohem weiter oben.
+func _held_at() -> Vector3:
+	return Vector3(_held_box.get_center().x, clampf(_held_box.size.y * 0.6, 0.04, 0.3) - Avatar.GRIP_UP, _held_box.end.z - minf(_held_box.size.z * 0.4, 0.14) - 0.06)
 
 
 ## So weit (m) sinkt ein hoher Griff beim Setzen, damit Palette und Vorschau frei zu sehen sind.
@@ -328,6 +335,11 @@ func _breathe(delta: float, moving: bool) -> void:
 
 
 ## Steuert die Figur gerade (und nicht die Planung)?
+func toggle_plan() -> void:
+	rig.toggle_plan()
+	_update_mouse()
+
+
 func has_control() -> bool:
 	return not rig.is_plan() and not in_menu
 
@@ -557,7 +569,7 @@ func _let_go(push: Vector3) -> LooseCrate:
 ## Regalware kommt griffweise auf den Boden, sauber gestapelt.
 func _put_down_grip() -> void:
 	var good: StringName = carried.back()
-	var count := (carried.count(good) - 1) % Goods.grip(good) + 1
+	var count := mini(carried.count(good), Goods.grip(good))
 	var facing := Basis(Vector3.UP, rig.yaw) * Vector3.FORWARD
 	var at := global_position + facing * 0.75
 	if not _has_room(Transform3D(Basis.IDENTITY, at)):
@@ -907,7 +919,7 @@ func prompt(task := {}) -> String:
 		return desk_hint.call()
 	var helper := helper_in_reach()
 	if helper:
-		return tr("E  %s anspornen   ·   %d s doppelt schnell, lernt doppelt") % [helper.title(), CrewMember.BOOST]
+		return tr("E  %s anspornen   ·   ×2 für %d s") % [helper.title(), CrewMember.BOOST]
 	var target := find_target()
 	if tidy.bin_in_reach() and (target == null or tidy.is_full()):
 		return tr("E  Wegwerfen")
@@ -953,7 +965,7 @@ func _more_after(pallet: Pallet, hint: Dictionary) -> int:
 
 func _lying_prompt(thing: Node3D, verb: String) -> String:
 	if Tidy.is_broken(thing):
-		return tr("E  Bruch einsammeln")
+		return tr("E  %s einsammeln   ·   kaputt") % Goods.title(thing.good)
 	var hint: Dictionary = good_hint.call(thing.good)
 	unwanted = hint.tone < 0
 	return tr(verb) % Goods.title(thing.good) + ("   ·   " + tr(hint.text) if hint.text else "")
@@ -1007,7 +1019,8 @@ func _show_mark() -> void:
 		# Neben dem BT zeigt der Rahmen, was Q wieder herunternähme, aber nur, wenn man es ansieht.
 		pallet = _stack_in_reach()
 	if pallet and pallet.stack:
-		var piece := piece_in_view(pallet)
+		# Kippt der Stapel schon, zählt der rote Rahmen; der gelbe stünde sonst am alten Platz.
+		var piece: Stack.Piece = null if pallet.is_warning() else piece_in_view(pallet)
 		if piece:
 			var size := piece.size()
 			mark.show_at(pallet.frame_of(AABB(piece.at + Vector3(-size.x / 2, Pallet.SIZE.y, -size.z / 2), size)), -1 if piece.risk >= 0.5 or piece.hurt else 0)
@@ -1098,6 +1111,13 @@ func find_target() -> Node3D:
 		if score < best_score:
 			best_score = score
 			best = node
+	if best is Shards:
+		# Zwischen Scherben liegen oft ganze Packungen: Die sieht man zuerst, also kommen sie auch zuerst weg.
+		for heap: Node3D in get_tree().get_nodes_in_group("lying"):
+			var score := Reach.score((heap.global_position - global_position) * Vector3(1, 0, 1), flat) - Balance.HEAP_FIRST
+			if score < best_score and _usable(heap):
+				best_score = score
+				best = heap
 	return best
 
 
@@ -1195,10 +1215,13 @@ func _show_carried() -> void:
 func _places_in_hand(shown: Array[StringName]) -> Array[Transform3D]:
 	var result: Array[Transform3D] = []
 	if shown.is_empty() or not Goods.is_pack(shown[0]):
+		if shown:
+			_held_box = AABB()
 		for i in shown.size():
 			result.append(Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0, i / 2 * Goods.CRATE_SIZE.y, -0.52 - i % 2 * (Goods.CRATE_SIZE.x + 0.01))))
 		return result
 	var y := 0.0
+	var lowest := Vector3.ZERO
 	for good in _kinds(shown):
 		var left := shown.count(good)
 		while left > 0:
@@ -1206,9 +1229,12 @@ func _places_in_hand(shown: Array[StringName]) -> Array[Transform3D]:
 			var size := Stack.block(good, many)
 			for i in many:
 				result.append(Transform3D(Basis(Vector3.UP, 0.0 if size.x >= size.z else PI / 2), Vector3(0, y, 0)) * Transform3D(Basis.IDENTITY, Stack.cell(good, i)))
+			if lowest == Vector3.ZERO:
+				lowest = Vector3(maxf(size.x, size.z), size.y, minf(size.x, size.z))
 			y += size.y
 			left -= many
 	var part := minf(1.0, HELD_HEIGHT / y)
+	_held_box = AABB(Vector3(-lowest.x / 2, 0, -0.55 - lowest.z / 2) * Vector3(part, 1, 1), lowest * part)
 	for i in result.size():
 		result[i] = Transform3D(Basis.from_scale(Vector3.ONE * part), Vector3(0, 0, -0.55)) * result[i]
 	return result

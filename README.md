@@ -92,7 +92,7 @@ Rundherum:
 | F1 | Hinweise in Worten statt in Zeichen, in der Planung dazu Ziffern auf den Kacheln und Zahlen je Ausgang |
 | H / M | Wegweiser / Ton an und aus |
 | F3 | Grafik: Hoch, Mittel, Niedrig |
-| Esc | Pause: Weiter, Einstellungen (Reiter Ton, Bild, Spielen; wechseln mit Tab, am Gamepad LB und RB), Beenden; in den Einstellungen geht es damit zurück (Gamepad: B). In der Planung legt es zuerst das Werkzeug weg |
+| Esc | Pause: Weiter, Einstellungen (Reiter Ton, Bild, Spielen; wechseln mit Tab, am Gamepad LB und RB), Beenden; in den Einstellungen geht es damit zurück (Gamepad: B). In der Planung legt es zuerst das Werkzeug weg und führt dann zurück in die Halle |
 | F11 / F12 | Vollbild / Foto ohne Anzeigen, landet im Bilderordner unter „Pick’n Pack“ |
 
 Das ist die Vorgabe. Im Spiel steht keine Tastenliste: Unter Pause → Einstellungen → Steuerung sind Tastatur, Maus und Gamepad gezeichnet, und dort lässt sich jede Aktion umbelegen (anwählen, neue Taste drücken; was dort schon lag, tauscht). Gespeichert wird bei den Einstellungen.
@@ -180,7 +180,7 @@ Mehrspieler: Tag, Uhr, Ansage und Ziel liegen nur in `Day`. Der Host schickt `da
 
 ## Gameplay einstellen
 Tempo, Preise, Löhne, Auftragsraten und Ausbauten stehen alle in `scripts/game/balance.gd`: Zahl ändern, Spiel neu starten.
-Stapelregeln (leicht und normal), Einrasten, Bruch, Prämien und die Mischung der Aufträge stehen dort unter „Regalware“.
+Stapelregeln (leicht, normal, schwer; umstellen mit `STACK_MODE`), Einrasten, Bruch, Prämien und die Mischung der Aufträge stehen dort unter „Regalware“.
 Reichweite, Zielkegel, Puffer und Lenkhilfe stehen in `scripts/player/assist.gd`.
 Ziele und Aufgaben stehen oben in `scripts/game/progress.gd`, Ein- und Verkaufspreise der Waren in `scripts/warehouse/goods.gd`.
 Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung andere Zahlen erwarten.

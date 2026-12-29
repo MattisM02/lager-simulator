@@ -38,7 +38,7 @@ const SOUNDS := {"smash": &"bottle_break", "pour": &"spill", "fizz": &"fizz", "p
 ## Anzeigename, Farbe, Deckkraft bei 2 mm, Höhe in Ruhe (mm), Fließfreude 0 bis 1, Rauheit
 ## (klein = spiegelt), "cloudy": wie trüb (0 klar, 1 deckend), wie rutschig und wie klebrig (0 bis 1), Schaum 0 bis 1, Glasfarbe der Scherben.
 const KINDS := {
-	&"rotwein": {"title": "Rotwein", "color": Color(0.16, 0.008, 0.022), "dense": 0.93, "cloudy": 0.04, "thick": 2.4, "flow": 0.9, "rough": 0.05, "slick": 0.55, "sticky": 0.5, "foam": 0.0, "glass": Color(0.03, 0.09, 0.04)},
+	&"rotwein": {"title": "Rotwein", "color": Color(0.36, 0.035, 0.12), "dense": 0.86, "cloudy": 0.04, "thick": 2.4, "flow": 0.9, "rough": 0.05, "slick": 0.55, "sticky": 0.5, "foam": 0.0, "glass": Color(0.03, 0.09, 0.04)},
 	&"weisswein": {"title": "Weißwein", "color": Color(0.5, 0.42, 0.16), "dense": 0.42, "cloudy": 0.0, "thick": 2.4, "flow": 0.9, "rough": 0.04, "slick": 0.55, "sticky": 0.45, "foam": 0.0, "glass": Color(0.2, 0.28, 0.1)},
 	&"wasser": {"title": "Wasser", "color": Color(0.16, 0.17, 0.17), "dense": 0.4, "cloudy": 0.0, "thick": 2.2, "flow": 1.0, "rough": 0.03, "slick": 0.6, "sticky": 0.0, "foam": 0.0, "glass": Color(0.5, 0.6, 0.62)},
 	&"limo": {"title": "Limo", "color": Color(0.5, 0.27, 0.06), "dense": 0.5, "cloudy": 0.12, "thick": 2.6, "flow": 0.85, "rough": 0.05, "slick": 0.45, "sticky": 0.9, "foam": 0.35, "glass": Color(0.5, 0.6, 0.62)},

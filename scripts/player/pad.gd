@@ -47,7 +47,7 @@ var _zoom_wait := 0.0
 ## In der Planung: zuletzt gewählte Kachel, und wo der Zeiger vorher über der Halle stand.
 var _tile: Control
 var _from := Vector2(-1, -1)
-## Im Laden: Richtung, in die der linke Stick gerade zeigt, und wann er weiterspringt.
+## Im Menü: Richtung, in die der linke Stick gerade zeigt, und wann er weiterspringt.
 var _way := -1
 var _way_wait := 0.0
 
@@ -67,6 +67,10 @@ func _ready() -> void:
 		var event := InputEventJoypadButton.new()
 		event.button_index = BUTTONS[action]
 		_bind(action, event)
+		# Der Stick meldet beim Auslenken viele Zwischenwerte, und jeder zählte als Druck. In Menüs läuft er über _step_menu.
+		for old in InputMap.action_get_events(action):
+			if old is InputEventJoypadMotion:
+				InputMap.action_erase_event(action, old)
 	for action: StringName in STICK:
 		var event := InputEventJoypadMotion.new()
 		event.axis = STICK[action][0]
@@ -166,11 +170,12 @@ func _process(delta: float) -> void:
 		_player.zoom(-1 if pull > 0.0 else 1)
 
 
-## Der linke Stick wirkt im Laden wie das Steuerkreuz, gehalten springt er weiter.
+## Der linke Stick wirkt in jedem Menü wie das Steuerkreuz, gehalten springt er weiter.
 func _step_menu(delta: float) -> void:
 	var stick := _stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
 	var way := -1
-	if stick.length() > 0.25:
+	# Einmal ausgelenkt, gilt er bis kurz vor der Mitte: Zittern an der Schwelle ist kein zweiter Druck.
+	if stick.length() > (0.25 if _way == -1 else 0.1):
 		if absf(stick.x) > absf(stick.y):
 			way = JOY_BUTTON_DPAD_RIGHT if stick.x > 0.0 else JOY_BUTTON_DPAD_LEFT
 		else:
@@ -211,11 +216,16 @@ func _on_tile() -> bool:
 
 ## Zur zuletzt gewählten Kachel oder von dort way Kacheln weiter.
 func _to_tiles(way: int) -> void:
-	var row := _bar().tiles()
-	row.sort_custom(func(a: Control, b: Control) -> bool: return a.global_position.x < b.global_position.x)
+	# Was es noch nicht gibt, ist unsichtbar und liegt irgendwo unter den anderen.
+	var row := _bar().in_order().filter(func(tile: Control) -> bool: return tile.is_visible_in_tree())
+	if row.is_empty():
+		return
 	if not _on_tile():
 		_from = get_viewport().get_mouse_position()
 	_tile = row[clampi(row.find(_tile) + way, 0, row.size() - 1)]
+	# Waren rollen herein, wenn sie noch außerhalb liegen; erst danach stimmt ihr Ort.
+	if _bar().bring(_tile):
+		await get_tree().process_frame
 	_point(_tile.get_global_rect().get_center())
 
 

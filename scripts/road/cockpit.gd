@@ -18,6 +18,11 @@ const REACH := 0.75
 const TOP_SPEED := 180.0 / 3.6
 ## Sekunden je Wischbewegung hin und zurück.
 const WIPE := 1.5
+## Blick nach hinten für alle drei Spiegel: Bildgröße und jedes wievielte Bild er neu gezeichnet wird. 0 = stehendes Bild.
+const REAR_SIZE := Vector2i(480, 144)
+const REAR_EVERY := 3
+## Eigene Ebene, damit der Blick nach hinten den Innenraum nicht zeigt.
+const INSIDE := 1 << 18
 
 var color := CarModel.COLORS[4]
 ## Kleidung des Fahrers wie bei Avatar.outfit; leer = zufällig.
@@ -60,6 +65,9 @@ var _arms: Avatar
 ## Nur die Angaben, wo Hände, Füße und Hüfte sitzen; steht nie in der Welt.
 var _seat := Vehicle.new()
 var _wipe := 0.0
+var _rear := SubViewport.new()
+var _rear_camera := Camera3D.new()
+var _frame := 0
 
 
 func _init() -> void:
@@ -77,11 +85,15 @@ func _ready() -> void:
 	_hood.set_instance_shader_parameter("open", true)
 	add_child(_hood)
 	_build_trim()
+	_build_frame()
+	_build_mirrors()
 	_build_gauges()
 	_build_wheel()
 	_build_wipers()
 	Geo.join_shadows(self)
 	_build_arms()
+	# Erst danach: Die Figur hängt ihren Fußschatten selbst verzögert an.
+	_hide_from_mirrors.call_deferred()
 
 
 func _process(delta: float) -> void:
@@ -94,6 +106,10 @@ func _process(delta: float) -> void:
 			_wipe = fmod(_wipe, 1.0) if wiping else 0.0
 	for wiper in _wipers:
 		wiper.rotation.z = 1.35 * (0.5 - 0.5 * cos(_wipe * TAU))
+	_rear_camera.global_transform = global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 1.25, 0.6))
+	_frame += 1
+	if REAR_EVERY > 0 and _frame % REAR_EVERY == 0:
+		_rear.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if _arms:
 		_arms.update(_seat, 0.0, false, 0.0, true)
 
@@ -102,7 +118,6 @@ func _build_trim() -> void:
 	var geo := Geo.new()
 	var soft := Geo.material(Color(0.055, 0.057, 0.062), 0.78)
 	var pale := Wear.plastic(Color(0.13, 0.13, 0.135))
-	var roof := Geo.material(Color(0.62, 0.61, 0.58), 0.95)
 	var chrome := Geo.material(Color(0.5, 0.52, 0.54), 0.3, 0.8)
 	var hole := Geo.material(Color(0.006, 0.006, 0.007), 0.9)
 	# Armaturenbrett: Profil von der Scheibe bis zu den Knien
@@ -141,27 +156,126 @@ func _build_trim() -> void:
 	geo.cylinder(soft, 0.055, 0.08, Vector3(0, 0.52, -0.16), Vector3.ZERO, 0.018, 16)
 	geo.rod(chrome, 0.007, Vector3(0, 0.53, -0.16), Vector3(0, 0.63, -0.15), 8)
 	geo.sphere(soft, 0.024, Vector3(0, 0.645, -0.149), Vector3(1, 1.2, 1), 14)
-	# Türen mit Armlehne, Holme, Dachhimmel
+	# Türen mit Armlehne
 	for side: float in [-1.0, 1.0]:
 		geo.box(soft, Vector3(0.08, 0.09, 1.9), Vector3(side * 0.83, 0.905, 0.1), Vector3(0, 0, side * 10), 0.03)
 		geo.box(pale, Vector3(0.05, 0.64, 2.2), Vector3(side * 0.84, 0.56, 0.0), Vector3.ZERO, 0.02)
 		geo.box(soft, Vector3(0.09, 0.05, 0.5), Vector3(side * 0.78, 0.71, 0.0), Vector3.ZERO, 0.02)
-		geo.hose(roof, 0.03, [Vector3(side * 0.82, 0.93, -1.06), Vector3(side * 0.69, 1.23, -0.62), Vector3(side * 0.61, 1.36, -0.32), Vector3(side * 0.6, 1.39, 0.5)] as Array[Vector3], 14)
-		geo.box(roof, Vector3(0.07, 0.5, 0.09), Vector3(side * 0.71, 1.15, 0.33), Vector3(0, 0, side * 24), 0.03)
-		# Sonnenblenden
-		geo.box(roof, Vector3(0.36, 0.014, 0.15), Vector3(side * 0.33, 1.372, -0.24), Vector3(6, 0, 0), 0.006)
-	geo.box(roof, Vector3(1.24, 0.03, 1.5), Vector3(0, 1.41, 0.42), Vector3.ZERO, 0.012)
-	geo.box(roof, Vector3(1.22, 0.035, 0.07), Vector3(0, 1.385, -0.33), Vector3(20, 0, 0), 0.015)
 	# Innenspiegel
 	geo.rod(soft, 0.008, Vector3(0, 1.375, -0.35), Vector3(0, 1.325, -0.31), 8)
 	geo.box(soft, Vector3(0.24, 0.07, 0.03), Vector3(0, 1.3, -0.3), Vector3(0, -14, 0), 0.014)
-	geo.box(Geo.material(Color(0.3, 0.34, 0.38), 0.02, 1.0), Vector3(0.222, 0.054, 0.002), Vector3(-0.0035, 1.3, -0.2843), Vector3(0, -14, 0), 0.001)
 	# Lenksäule mit Blinker- und Wischerhebel
 	var tilt := Basis.from_euler(Vector3(deg_to_rad(WHEEL_TILT), 0, 0))
 	geo.rod(soft, 0.045, WHEEL_AT + tilt * Vector3(0, 0, -0.06), WHEEL_AT + tilt * Vector3(0, 0, -0.32), 16)
 	for side: float in [-1.0, 1.0]:
 		geo.rod(soft, 0.008, WHEEL_AT + tilt * Vector3(side * 0.03, 0.01, -0.09), WHEEL_AT + tilt * Vector3(side * 0.16, 0.035, -0.075), 8)
 	geo.instance(self, "Trim")
+
+
+## Holme und Dach: flache, dunkle Verkleidung mit Dichtung zur Scheibe hin.
+func _build_frame() -> void:
+	var geo := Geo.new()
+	var cloth := Geo.material(Color(0.27, 0.265, 0.255), 0.95)
+	var seal := Geo.material(Color(0.012, 0.012, 0.013), 0.8)
+	for side: float in [-1.0, 1.0]:
+		var pillar: Array[Vector3] = [Vector3(side * 0.82, 0.9, -1.1), Vector3(side * 0.72, 1.18, -0.7), Vector3(side * 0.63, 1.355, -0.38), Vector3(side * 0.6, 1.395, -0.15), Vector3(side * 0.6, 1.4, 0.8)]
+		_sweep(geo, cloth, pillar, Vector3(-side * 0.55, -0.35, 0.75), 0.085)
+		_sweep(geo, seal, pillar.map(func(at: Vector3) -> Vector3: return at + Vector3(side * 0.03, 0.012, -0.03)), Vector3(-side * 0.55, -0.35, 0.75), 0.075)
+		geo.box(cloth, Vector3(0.05, 0.5, 0.12), Vector3(side * 0.71, 1.15, 0.36), Vector3(0, 0, side * 24), 0.02)
+		# Sonnenblenden, hochgeklappt
+		geo.box(cloth, Vector3(0.4, 0.012, 0.14), Vector3(side * 0.32, 1.375, -0.2), Vector3(5, 0, 0), 0.005)
+	geo.box(cloth, Vector3(1.24, 0.02, 1.3), Vector3(0, 1.415, 0.4))
+	geo.box(cloth, Vector3(1.26, 0.04, 0.22), Vector3(0, 1.39, -0.3), Vector3(-17, 0, 0), 0.012)
+	geo.box(seal, Vector3(1.24, 0.02, 0.02), Vector3(0, 1.35, -0.408))
+	# Kein eigener Schatten: Auf so flachem Blech zeichnet er Streifen. Das Dach verdunkelt ein unsichtbarer Deckel.
+	geo.instance(self, "Frame").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var lid := Geo.new()
+	lid.box(cloth, Vector3(1.24, 0.02, 1.4), Vector3(0, 1.47, 0.42))
+	lid.instance(self, "Lid").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+
+
+## Flaches Band entlang einer Kurve, das nach face schaut.
+static func _sweep(geo: Geo, mat: Material, points: Array, face: Vector3, wide: float) -> void:
+	const STEPS := 7
+	var way := PackedVector3Array()
+	for i in points.size() - 1:
+		for step in STEPS:
+			way.append((points[i] as Vector3).cubic_interpolate(points[i + 1], points[maxi(i - 1, 0)], points[mini(i + 2, points.size() - 1)], float(step) / STEPS))
+	way.append(points[-1])
+	var spots := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var indices := PackedInt32Array()
+	for i in way.size():
+		var along := (way[mini(i + 1, way.size() - 1)] - way[maxi(i - 1, 0)]).normalized()
+		var across := along.cross(face).normalized()
+		var out := across.cross(along).normalized()
+		# Fünf Punkte quer: in der Mitte flach, an den Kanten weggebogen
+		for k in 5:
+			var at := (k - 2) / 2.0
+			spots.append(way[i] + across * at * wide / 2.0 - out * 0.022 * pow(absf(at), 4.0))
+			normals.append((out + across * at * absf(at) * 0.7).normalized())
+			uvs.append(Vector2(at, i))
+			if i > 0 and k > 0:
+				var a := i * 5 + k
+				indices.append_array([a - 6, a - 5, a - 1, a - 1, a - 5, a])
+	var normal := (spots[1] - spots[0]).cross(spots[5] - spots[0])
+	if normal.dot(face) > 0.0:
+		indices.reverse()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = spots
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	geo.append(mat, arrays, Transform3D.IDENTITY, Basis.IDENTITY)
+
+
+## Ein kleines Bild nach hinten für alle drei Spiegel zusammen, ohne die teuren Bildeffekte.
+func _build_mirrors() -> void:
+	_rear.name = "Rear"
+	_rear.size = REAR_SIZE
+	_rear.render_target_update_mode = SubViewport.UPDATE_ONCE
+	_rear.positional_shadow_atlas_size = 0
+	_rear.mesh_lod_threshold = 6.0
+	add_child(_rear)
+	_rear_camera.fov = 32.0
+	_rear_camera.far = 160.0
+	_rear_camera.cull_mask = 0xFFFFF & ~INSIDE
+	var air := get_world_3d().environment
+	if air:
+		air = air.duplicate()
+		air.ssao_enabled = false
+		air.ssil_enabled = false
+		air.ssr_enabled = false
+		air.sdfgi_enabled = false
+		air.glow_enabled = false
+		air.volumetric_fog_enabled = false
+		_rear_camera.environment = air
+	_rear.add_child(_rear_camera)
+	var look := ShaderMaterial.new()
+	look.shader = load("res://assets/shaders/rear_mirror.gdshader")
+	look.set_shader_parameter("view", _rear.get_texture())
+	# Innen die Mitte, außen je eine Seite des Bildes; ist es gespiegelt, liegt links im Bild rechts vom Wagen.
+	for glass: Array in [[Vector3(-0.0035, 1.3, -0.282), Vector2(0.222, 0.054), -14.0, Vector4(0.2, 0.18, 0.6, 0.5)],
+			[Vector3(-1.01, 1.015, -0.709), Vector2(0.17, 0.11), 8.0, Vector4(0.62, 0.1, 0.38, 0.82)],
+			[Vector3(1.01, 1.015, -0.709), Vector2(0.17, 0.11), -8.0, Vector4(0.0, 0.1, 0.38, 0.82)]]:
+		var quad := QuadMesh.new()
+		quad.size = glass[1]
+		quad.material = look
+		var node := MeshInstance3D.new()
+		node.name = "Mirror"
+		node.mesh = quad
+		node.position = glass[0]
+		node.rotation_degrees.y = glass[2]
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.set_instance_shader_parameter("part", glass[3])
+		add_child(node)
+
+
+func _hide_from_mirrors() -> void:
+	for part: VisualInstance3D in find_children("*", "VisualInstance3D", true, false):
+		part.layers = INSIDE
 
 
 func _build_gauges() -> void:
@@ -227,7 +341,7 @@ func _build_arms() -> void:
 	_arms.position = _seat.seat
 	add_child(_arms)
 	if outfit.is_empty():
-		_arms.bare_hands()
+		_arms.wear_private()
 
 
 func _grip(parent: Node3D, at: Vector3) -> Node3D:

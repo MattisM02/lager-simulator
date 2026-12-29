@@ -81,8 +81,9 @@ func _button(parent: Node, text: String, key: String, strong: bool) -> Button:
 ## `away` wie Game.away: {gone, seconds, amount}. offers: wie viele Ausbauten damit kaufbar sind.
 func open(away: Dictionary, offers: int) -> void:
 	var full: bool = away.seconds >= Game.MAX_AWAY
-	_text.text = tr("Du warst %s weg.") % Ui.duration(away.gone) + " " + (tr("Dein Personal hat die ersten %d\u00a0Stunden davon weitergearbeitet.") % (Game.MAX_AWAY / 3600)
-			if full else tr("Dein Personal hat in der Zeit weiter Aufträge verladen."))
+	_text.text = tr("Du warst %s weg.") % Ui.duration(away.gone)
+	if full:
+		_text.text += " " + tr("Dein Personal hat die ersten %d\u00a0Stunden davon weitergearbeitet.") % (Game.MAX_AWAY / 3600)
 	_rate.text = "Ohne dich arbeitet das Lager mit halber Kraft."
 	_shift_text.text = "Schicht voll" if full else tr("%s von %d Std.") % [Ui.duration(away.seconds), Game.MAX_AWAY / 3600]
 	_spend.visible = offers > 0

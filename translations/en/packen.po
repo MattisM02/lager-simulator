@@ -345,3 +345,15 @@ msgstr "Bonded layers  %s"
 
 msgid "H-Milch"
 msgstr "UHT milk"
+
+msgid "Weiter weg: %s mitnehmen"
+msgstr "Further away: bring %s"
+
+msgid "%s kommt später: daneben abstellen"
+msgstr "%s goes on later: put it down beside"
+
+msgid "später"
+msgstr "later"
+
+msgid "umstapeln"
+msgstr "restack"

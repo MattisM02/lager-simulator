@@ -634,7 +634,7 @@ func test_handling_guide_after_ordering() -> void:
 	for slot in _game.free_inbound_slots():
 		_game._add_pallet([&"mehl", &"mehl"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
 	step = Guide.next_step(_game)
-	check(step.text == "Wareneingang voll: erst einlagern" and step.at.is_finite(), "voll: %s" % step)
+	check(step.text == "Wareneingang voll: einlagern" and step.at.is_finite(), "voll: %s" % step)
 
 
 ## „Q  drehen“ mitten im Hinweis heißt auf dem Gamepad anders.
@@ -765,7 +765,7 @@ func test_handling_broken_things_need_a_bin() -> void:
 	_scrap(FREE + Vector3(0, 0, -1.2), Assist.SACK + 3)
 	_look_at(_lying()[0].grip_point())
 	await physics_frames(2)
-	check(_player.prompt() == "E  Bruch einsammeln", _player.prompt())
+	check(_player.prompt() == "E  %s einsammeln   ·   kaputt" % Goods.title(_lying()[0].good), _player.prompt())
 	await _hold([KEY_E], 60)
 	check(_player.tidy.scraps.size() == 1, "gehalten: %d im Sack" % _player.tidy.scraps.size())
 	for i in Assist.SACK + 1:
