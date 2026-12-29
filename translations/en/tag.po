@@ -537,3 +537,6 @@ msgstr "BET"
 
 msgid "Lohn +%d %% oder −%d %%"
 msgstr "Pay +%d%% or −%d%%"
+
+msgid "Angefangene Palette hier absetzen"
+msgstr "Set the started pallet down here"

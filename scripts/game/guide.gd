@@ -321,11 +321,16 @@ static func _pack(game: Game, carrier: Vehicle, order: Order, hand: bool) -> Dic
 		return _on_foot(_step(Words.of("%d× %s holen") % [missing, Goods.title(fetch)], where.global_position, 1.0, fetch, &"", "%d×" % missing), player)
 	var high := game.sources_of(fetch)
 	if not high.is_empty():
-		var truck := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
-				func(vehicle: Vehicle) -> bool: return vehicle is Forklift and vehicle.load_pallet == null))
-		if truck:
+		# Liegt die angefangene Palette selbst auf dem einzigen Stapler, muss sie erst herunter. Sonst käme niemand an das Fach.
+		if player.vehicle is Forklift and player.vehicle == carrier:
+			var spot := _aside(game, carrier)
+			if spot != Vector3.INF:
+				return _put_there("Angefangene Palette hier absetzen", spot, &"", player.vehicle)
+		var trucks := player.get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is Forklift)
+		var idle := trucks.filter(func(vehicle: Vehicle) -> bool: return vehicle.load_pallet == null)
+		var truck := _nearest(player, idle if idle else trucks)
+		if truck and truck != player.vehicle:
 			return _step(Words.of("%s steht oben: Gabelstapler holen") % Goods.title(fetch), truck.global_position, 1.2, fetch, &"stapler")
-		return _step(Words.of("%s herunterholen (Gabelstapler)") % Goods.title(fetch), high[0].global_position, 1.0, fetch, &"stapler")
 	for slot: int in game.reserved_slots():
 		if game.reserved_good(slot) == fetch:
 			return _step(Words.of("%s unterwegs") % Goods.title(fetch), Hall.inbound_slot(slot), 1.5, fetch, &"", "kommt")
@@ -529,15 +534,20 @@ static func _lower(game: Game, open: Array[Order]) -> Dictionary:
 			var spot := _aside(game, player.vehicle)
 			if spot == Vector3.INF:
 				return {}
-			var down := _step(Words.of("%s hier abstellen") % Goods.title(good), spot, 1.5, good, &"abstellen", "absetzen")
-			# Die Taste erst am Platz, und nie am Fach: Dort käme die Palette gleich wieder hinein.
-			var under := player.vehicle.load_point() * Vector3(1, 0, 1)
-			if under.distance_to(spot) < 2.5 and player.vehicle.slot_in_reach().is_empty():
-				down["key"] = "put_down"
-			return down
+			return _put_there(Words.of("%s hier abstellen") % Goods.title(good), spot, good, player.vehicle)
 		if sources:
 			return _step(Words.of("%s herunterholen") % Goods.title(good), sources[0].global_position, 1.0, good, &"palette")
 	return brought
+
+
+## Was auf der Gabel ist, an diesen Platz stellen.
+static func _put_there(text: String, spot: Vector3, good: StringName, vehicle: Vehicle) -> Dictionary:
+	var down := _step(text, spot, 1.5, good, &"abstellen", "absetzen")
+	# Die Taste erst am Platz, und nie am Fach: Dort käme die Palette gleich wieder hinein.
+	var under := vehicle.load_point() * Vector3(1, 0, 1)
+	if under.distance_to(spot) < 2.5 and vehicle.slot_in_reach().is_empty():
+		down["key"] = "put_down"
+	return down
 
 
 ## Eine angefangene Auftragspalette, die jemand abgesetzt hat.

@@ -1142,6 +1142,42 @@ func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
 	check(Guide.next_step(_game).text == "BT holen", "Danach geht es an der angefangenen Palette weiter: %s" % Guide.next_step(_game))
 
 
+## Dasselbe, aber die angefangene Palette liegt selbst auf dem einzigen Stapler: erst aufsteigen, dann absetzen, dann zum Fach.
+func test_whole_guide_frees_the_only_forklift_for_goods_from_above() -> void:
+	await _start(true)
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 1, &"nektarinen": 3}
+	order.quirks.clear()
+	_game.orders.assign([order])
+	for pallet: Pallet in _pallets():
+		pallet.fresh = false
+		if &"nektarinen" in pallet.crates:
+			pallet.free()
+	var rack: Rack = _racks()[0]
+	for index in range(Rack.PER_LEVEL, rack.slots.size()):
+		if rack.slots[index] == null:
+			var above := _game._add_pallet([&"nektarinen", &"nektarinen", &"nektarinen", &"nektarinen"], rack.slot_transform(index))
+			rack.put(above, index)
+			above.fresh = false
+			break
+	var lift := _vehicle("Gabelstapler")
+	var begun := Pallet.create(&"aepfel", 1)
+	begun.fresh = false
+	lift.grab(begun)
+	_player.global_position = lift.global_position + Vector3(1.5, 0, 0)
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.sign == &"stapler" and step.at.distance_to(lift.global_position) < 0.1, "Zu Fuß geht es auf den Stapler: %s" % step)
+	_player.enter(lift)
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.text == "Angefangene Palette hier absetzen" and step.at.y < 0.1, "Der Stapler muss leer werden: %s" % step)
+	lift._drop(Transform3D(Basis.IDENTITY, step.at), {})
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.text == "Nektarinen herunterholen" and step.at.y > 1.0, "Dann zum Fach: %s" % step)
+
+
 ## Fehlende Ware steht nur oben im Regal: erst zum Stapler, dann zum Fach, am Boden abstellen, zurück zum BT.
 func test_whole_guide_fetches_goods_from_above_with_the_forklift() -> void:
 	await _start(true)
