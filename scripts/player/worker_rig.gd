@@ -49,6 +49,8 @@ var hide_head := true
 
 ## Haltung im Stehen und Leben im Gesicht; null bei der Spielfigur.
 var stance: WorkerStance
+## Springen, Fallen und Abfedern
+var leap: Leap
 var face: WorkerFace
 ## Ruhig stehen: Dann gilt die Haltung.
 var at_ease := false
@@ -118,6 +120,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	if stance:
 		stance.update(delta, at_ease and hands.is_empty())
 		_shift_weight(skeleton, smoothstep(0.0, 1.0, stance.weight))
+	if leap:
+		leap.apply(self, skeleton, _weights, smoothstep(0.0, 1.0, low))
 	if low > 0.0:
 		_squat(skeleton, smoothstep(0.0, 1.0, low))
 	var soft := 1.0 - exp(-9.0 * delta)

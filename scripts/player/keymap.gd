@@ -46,6 +46,8 @@ const ACTIONS := {
 	&"fork_level_1": [&"gabel", "Ebene 1", &"ebene1", LIFT],
 	&"fork_level_2": [&"gabel", "Ebene 2", &"ebene2", LIFT],
 	&"fork_level_3": [&"gabel", "Ebene 3", &"ebene3", LIFT],
+	&"fork_level_4": [&"gabel", "Ebene 4", &"ebene4", LIFT],
+	&"fork_level_5": [&"gabel", "Ebene 5", &"ebene5", LIFT],
 	&"toggle_plan": [&"planung", "Planung", &"fach", FOOT | RIDE | PLAN],
 	&"center_view": [&"planung", "Zur Figur", &"ziel", PLAN],
 	&"turn_object": [&"planung", "Objekt drehen", &"drehen", PLAN],

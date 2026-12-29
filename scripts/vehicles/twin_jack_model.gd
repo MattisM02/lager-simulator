@@ -9,7 +9,7 @@ const FORK_TIP := 2.72
 const DRIVE := Vector3(0, 0.125, -1.18)
 const AXLE_Z := 2.3
 ## Lenkgriff und Stand
-const WHEEL := Vector3(0, 1.15, -0.66)
+const WHEEL := Vector3(0, 1.115, -0.66)
 const WHEEL_TILT := 42.0
 const STAND := Vector3(0, 0.12, -0.3)
 ## Schere: ein Kreuz über die Länge der Gabel. Länge eines Arms und sein festes Ende am Rahmen.
@@ -75,7 +75,7 @@ func _build(number: String) -> void:
 	hull.hull(yellow, [Vector2(-1.12, 0.36), Vector2(-1.12, 0.88), Vector2(-1.06, 0.94), Vector2(-0.72, 0.94), Vector2(-0.67, 0.88), Vector2(-0.64, 0.36)],
 			0.78, Vector3.ZERO, 0.04, 0.06)
 	hull.box(dark, Vector3(0.6, 0.02, 0.3), Vector3(0, 0.945, -0.9), Vector3.ZERO, 0.008)
-	hull.hull(dark, [Vector2(-1.02, 0.94), Vector2(-0.96, 1.0), Vector2(-0.77, 1.14), Vector2(-0.68, 1.12), Vector2(-0.74, 0.94)], 0.11,
+	hull.hull(dark, [Vector2(-1.02, 0.94), Vector2(-0.96, 0.98), Vector2(-0.77, 1.105), Vector2(-0.68, 1.085), Vector2(-0.74, 0.94)], 0.11,
 			Vector3.ZERO, 0.02, 0.02)
 	for side: float in [-1.0, 1.0]:
 		for i in 5:

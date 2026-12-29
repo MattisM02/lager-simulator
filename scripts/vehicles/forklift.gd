@@ -11,6 +11,11 @@ const DENTS := [
 	[Vector3(-0.5, 0.5, -0.76), 0.18, Vector3(0.05, -0.03, 0.08)],
 ]
 
+## Mast: fahrbare Rahmen, Unterkante und Länge. Eingefahren bleibt er unter 3,1 m und passt durch jedes Tor.
+const MOVING := 3
+const MAST_FOOT := 0.09
+const MAST_LONG := 2.95
+
 var _wheel: Node3D
 var _display := VehicleScreen.create(Vector2(0.176, 0.126), 0.034)
 var _mirrors: Array[MeshInstance3D] = []
@@ -21,7 +26,8 @@ var _mirrors_on := false
 ## Spiegel auch ohne Fahrer zeichnen, für das Startbild.
 var warm_up := false
 var _rear: Array[Node3D] = []
-var _mast: Node3D
+## Fahrbare Rahmen des Masts, von außen nach innen
+var _frames: Array[Node3D] = []
 var laser := ForkLaser.new(self)
 
 
@@ -44,7 +50,8 @@ func _build() -> void:
 	hip = Vector3(0, 0.99, 0.36)
 	lean = 0.1
 	has_fork = true
-	fork_max = 4.9
+	# Über der höchsten Gabel muss noch eine volle Palette unter das Dach passen.
+	fork_max = minf(Balance.FORK_TOP, Hall.HEIGHT - Balance.FORK_AIR)
 	load_z = -1.5
 	fork_tip = -1.995
 	track_on_floor = false
@@ -127,33 +134,43 @@ func _build() -> void:
 		wheels.append(_rear[-1])
 
 	# Freisichtmast: Schienen weit außen, Zylinder und Ketten dahinter.
-	# Äußerer Rahmen fest, innerer fährt halb so hoch mit.
+	# Der äußere Rahmen steht fest, drei weitere fahren ineinander aus, jeder um ein Viertel des Hubs weiter als der davor.
 	var outer := Geo.new()
-	_mast = Node3D.new()
-	add_child(_mast)
-	var inner := Geo.new()
-	for x: float in [-0.415, 0.415]:
-		outer.box(steel, Vector3(0.06, 2.2, 0.13), Vector3(x, 1.18, -0.7), Vector3.ZERO, 0.01)
-		inner.box(steel, Vector3(0.04, 2.15, 0.09), Vector3(x * 0.88, 1.18, -0.72), Vector3.ZERO, 0.01)
+	var moving: Array[Geo] = []
+	for i in MOVING:
+		_frames.append(Node3D.new())
+		add_child(_frames[-1])
+		moving.append(Geo.new())
+	var middle := MAST_FOOT + MAST_LONG / 2.0
+	var top := MAST_FOOT + MAST_LONG
+	var rod := Geo.material(Color(0.8, 0.82, 0.85), 0.12, 1.0)
 	var rubber := Geo.material(Color(0.03, 0.03, 0.03), 0.9)
-	outer.box(steel, Vector3(0.88, 0.08, 0.08), Vector3(0, 0.2, -0.68))
-	inner.box(steel, Vector3(0.74, 0.06, 0.06), Vector3(0, 2.2, -0.72))
-	# Hubzylinder mit blanker Stange, Ketten
-	for x: float in [-0.4, 0.4]:
-		outer.cylinder(dark, 0.03, 1.5, Vector3(x, 0.95, -0.61))
-		inner.cylinder(Geo.material(Color(0.8, 0.82, 0.85), 0.12, 1.0), 0.016, 1.3, Vector3(x, 1.5, -0.61))
+	var inner := moving[-1]
+	for x: float in [-0.415, 0.415]:
+		var side := signf(x)
+		outer.box(steel, Vector3(0.06, MAST_LONG, 0.13), Vector3(x, middle, -0.7), Vector3.ZERO, 0.01)
+		for i in MOVING:
+			moving[i].box(steel, Vector3(0.032, MAST_LONG, 0.1 - i * 0.012), Vector3(side * (0.365 - i * 0.036), middle, -0.71 - i * 0.008), Vector3.ZERO, 0.008)
+		# Hubzylinder mit blanker Stange hinter der Schiene
+		outer.cylinder(dark, 0.03, MAST_LONG - 0.35, Vector3(side * 0.4, middle - 0.1, -0.61))
+		moving[0].cylinder(rod, 0.016, MAST_LONG - 0.2, Vector3(side * 0.4, middle + 0.05, -0.61))
+		outer.box(dark, Vector3(0.075, 0.05, 0.14), Vector3(x, 1.9, -0.7), Vector3.ZERO, 0.006)
+		VehiclePrint.put(outer, "warnung_hand", 0.05, Vector3(side * 0.4465, 1.6, -0.7), Vector3(0, side * 90, 0))
 		# Kette aus einzelnen Laschen über der Umlenkrolle
-		for i in 38:
-			inner.box(steel, Vector3(0.026 if i % 2 else 0.017, 0.046, 0.013 if i % 2 else 0.009), Vector3(x * 0.8, 0.68 + i * 0.039, -0.76), Vector3.ZERO, 0.003)
-		inner.cylinder(dark, 0.045, 0.03, Vector3(x * 0.8, 2.13, -0.72), Vector3(0, 0, 90), -1.0, 20)
-		inner.cylinder(steel, 0.016, 0.044, Vector3(x * 0.8, 2.13, -0.72), Vector3(0, 0, 90), -1.0, 12)
+		var chain := side * 0.24
+		for i in 58:
+			inner.box(steel, Vector3(0.026 if i % 2 else 0.017, 0.046, 0.013 if i % 2 else 0.009), Vector3(chain, 0.68 + i * 0.039, -0.76), Vector3.ZERO, 0.003)
+		inner.cylinder(dark, 0.045, 0.03, Vector3(chain, top - 0.1, -0.72), Vector3(0, 0, 90), -1.0, 20)
+		inner.cylinder(steel, 0.016, 0.044, Vector3(chain, top - 0.1, -0.72), Vector3(0, 0, 90), -1.0, 12)
 		# Schläuche zum Seitenschieber laufen vorn und hinten am inneren Rahmen
-		var row := x * 0.22
-		inner.hose(rubber, 0.011, [Vector3(row, 0.5, -0.66), Vector3(row, 1.3, -0.665), Vector3(row, 2.08, -0.67), Vector3(row, 2.235, -0.72), Vector3(row, 2.08, -0.77), Vector3(row, 1.2, -0.775), Vector3(row, 0.62, -0.775)], 5)
-		outer.box(dark, Vector3(0.075, 0.05, 0.14), Vector3(signf(x) * 0.415, 1.9, -0.7), Vector3.ZERO, 0.006)
-		VehiclePrint.put(outer, "warnung_hand", 0.05, Vector3(signf(x) * 0.4465, 1.6, -0.7), Vector3(0, signf(x) * 90, 0))
+		var row := side * 0.09
+		inner.hose(rubber, 0.011, [Vector3(row, 0.5, -0.66), Vector3(row, 1.6, -0.665), Vector3(row, top - 0.16, -0.67), Vector3(row, top - 0.005, -0.72),
+				Vector3(row, top - 0.16, -0.77), Vector3(row, 1.5, -0.775), Vector3(row, 0.72, -0.775)], 6, 10)
+	outer.box(steel, Vector3(0.88, 0.08, 0.08), Vector3(0, 0.2, -0.68))
+	for i in MOVING:
+		moving[i].box(steel, Vector3(0.75 - i * 0.072, 0.05, 0.05), Vector3(0, top - 0.03, -0.7 - i * 0.01))
+		moving[i].instance(_frames[i])
 	outer.instance(self, "MastOuter")
-	inner.instance(_mast)
 	var forks := Geo.new()
 	for x: float in [-0.21, 0.21]:
 		forks.box(blade, Vector3(0.11, 0.045, 1.15), Vector3(x, 0.06, -1.42), Vector3.ZERO, 0.012)
@@ -328,7 +345,8 @@ func _animate(delta: float) -> void:
 	_wheel.rotation.y = steer * 3.0
 	for wheel in _rear:
 		wheel.rotation.y = -steer
-	_mast.position.y = fork_height / 2.0
+	for i in MOVING:
+		_frames[i].position.y = fork_height * (i + 1) / (MOVING + 1)
 
 
 func _update_mirrors() -> void:
