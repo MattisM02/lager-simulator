@@ -3543,6 +3543,40 @@ func test_whole_hall_is_heard_through_the_passage_only_from_inside_the_building(
 	await physics_frames(10)
 	check(sounds._passage.playing, "Im Flur hört man die Halle nicht")
 	HallSounds.passages.clear()
+	var eye := _player.rig.camera.global_position
+	HallSounds.fans.assign([eye + Vector3(2, 1, 0), eye + Vector3(30, 1, 0)])
+	await physics_frames(5)
+	check(sounds._fan.playing and sounds._fan.global_position.distance_to(eye) < 3.0, "Der nahe Lüfter steht")
+	HallSounds.fans.assign([eye + Vector3(9, 1, 0)])
+	await physics_frames(5)
+	check(not sounds._fan.playing, "Der Lüfter ist im ganzen Haus zu hören")
+	HallSounds.fans.clear()
+
+
+func test_whole_tiles_concrete_and_dock_plates_sound_where_they_lie() -> void:
+	await _start()
+	var here := Vector3(14, 0, 4)
+	check(Noises.step_at(here) == &"step", "In der Halle klingt der Schritt falsch")
+	Noises.lay(&"probe", &"step_tile", [Rect2(13, 3, 2, 2)])
+	check(Noises.step_at(here) == &"step_tile", "Auf Fliesen klingt es wie in der Halle")
+	Noises.lay(&"probe", &"step_tile", [])
+	Noises.lay(&"probe", &"step_concrete", [Rect2(13, 3, 2, 2)])
+	Noises.lay(&"probe 2", &"step_concrete", [Rect2(0, 0, 1, 1)])
+	check(Noises.step_at(here) == &"step_concrete", "Auf der Betontreppe klingt es wie in der Halle")
+	Noises.lay(&"probe", &"step_concrete", [])
+	Noises.lay(&"probe 2", &"step_concrete", [])
+	check(Noises.step_at(here) == &"step", "Aufgeräumt klingt es noch nach Beton")
+	VehicleSounds.bridges.assign([Rect2(-50, -50, 100, 100)])
+	for vehicle: Vehicle in [_vehicle("BT"), _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)]:
+		vehicle.sounds._on_bridge.assign([false, false])
+		Noises._playing.clear()
+		vehicle.sounds._cross_bridges(2.0)
+		var wanted := &"dock_plate_big" if vehicle is LongJack else &"dock_plate"
+		check(Noises._playing.any(func(one: AudioStreamPlayer3D) -> bool: return one.stream == Noises.stream(wanted)), "%s fehlt" % wanted)
+		Noises._playing.clear()
+		vehicle.sounds._cross_bridges(2.0)
+		check(Noises._playing.is_empty(), "Auf der Brücke schlägt es dauernd")
+	VehicleSounds.bridges.clear()
 
 
 func _start(shelves := false) -> void:
