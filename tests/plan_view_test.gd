@@ -89,6 +89,14 @@ func test_plan_view_scrolls_the_same_at_every_frame_rate() -> void:
 		for i in frames:
 			_view._push_by_edge(0.5 / frames)
 		ways.append(_player.rig.plan_focus.distance_to(from))
+	var before: int = Settings.value(&"randtempo")
+	Settings.change(&"randtempo", 0)
+	_view._speed = Vector2.ZERO
+	var still := _player.rig.plan_focus
+	for i in 60:
+		_view._push_by_edge(1.0 / 60.0)
+	Settings.change(&"randtempo", before)
+	check(_player.rig.plan_focus.is_equal_approx(still), "Ausgeschaltet schiebt der Rand weiter")
 	check(ways[0] > 1.0 and absf(ways[0] - ways[1]) < ways[1] * 0.15, "20 und 144 Bilder: %s" % [ways])
 
 

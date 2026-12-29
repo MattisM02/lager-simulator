@@ -4114,7 +4114,7 @@ func test_hud_gamepad_reaches_tiles_and_staff() -> void:
 		_pad(button, false)
 	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
 	var planner: Planner = _game.get_node("Planner")
-	var row := bar.tiles()
+	var row := bar.tiles().filter(func(tile: Control) -> bool: return tile.is_visible_in_tree())
 	# Zwei Reihen, spaltenweise.
 	row.sort_custom(func(a: Control, b: Control) -> bool: return a.global_position.x < b.global_position.x or a.global_position.x == b.global_position.x and a.global_position.y < b.global_position.y)
 	var at := func() -> int:
