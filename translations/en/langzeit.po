@@ -231,3 +231,156 @@ msgstr "Day record: %d %s"
 
 msgid "Sammlung"
 msgstr "Collection"
+
+msgid "Einlagerer"
+msgstr "Stower"
+
+msgid "räumt den Wareneingang leer"
+msgstr "clears the inbound area"
+
+msgid "du lagerst selbst ein"
+msgstr "you put stock away yourself"
+
+msgid "%s räumt jetzt den Wareneingang leer"
+msgstr "%s now clears the inbound area"
+
+msgid "Kein Fach frei!"
+msgstr "No free slot!"
+
+msgid "Doppeltage"
+msgstr "Double days"
+
+msgid "%d Marken aus %d Paaren"
+msgstr "%d medals from %d pairs"
+
+msgid "Doppeltag: %d von %d Marken"
+msgstr "Double day: %d of %d medals"
+
+msgid "Geschafft"
+msgstr "Mastered"
+
+msgid "Mobilität"
+msgstr "Mobility"
+
+msgid "Ameise"
+msgstr "Pallet jack"
+
+msgid "Stapler"
+msgstr "Forklift"
+
+msgid "Halle"
+msgstr "Building"
+
+msgid "Sprinter"
+msgstr "Sprinter"
+
+msgid "Langer Atem"
+msgstr "Long breath"
+
+msgid "Flotte Ameise"
+msgstr "Fast pallet jack"
+
+msgid "Flotter Stapler"
+msgstr "Fast forklift"
+
+msgid "Schnelles Rad"
+msgstr "Fast bike"
+
+msgid "Flinke Hände"
+msgstr "Quick hands"
+
+msgid "Schneller Hub"
+msgstr "Fast lift"
+
+msgid "Staplerhub"
+msgstr "Forklift lift"
+
+msgid "Ameise auf Ruf"
+msgstr "Jack on call"
+
+msgid "Teamgeist"
+msgstr "Team spirit"
+
+msgid "Guter Lauf"
+msgstr "Good run"
+
+msgid "Starker Antritt"
+msgstr "Strong start"
+
+msgid "Enge Kurven"
+msgstr "Tight turns"
+
+msgid "Ruhige Last"
+msgstr "Steady load"
+
+msgid "Wendiger Stapler"
+msgstr "Nimble forklift"
+
+msgid "Flotter BT"
+msgstr "Fast rider truck"
+
+msgid "BT-Hub"
+msgstr "Rider lift"
+
+msgid "Zugkraft"
+msgstr "Pulling power"
+
+msgid "Starke Bremse"
+msgstr "Strong brake"
+
+msgid "+%d %% beim Rennen"
+msgstr "+%d %% when running"
+
+msgid "%d s rennen"
+msgstr "run for %d s"
+
+msgid "+%d %% Packtempo"
+msgstr "+%d %% packing speed"
+
+msgid "Ansporn hält %d s"
+msgstr "Cheering lasts %d s"
+
+msgid "Serie hält %d s"
+msgstr "Streak lasts %d s"
+
+msgid "+%d %% Antritt und Bremse"
+msgstr "+%d %% start and brakes"
+
+msgid "+%d %% Halt in Kurven"
+msgstr "+%d %% grip in turns"
+
+msgid "–%d %% Gewicht zu spüren"
+msgstr "–%d %% of the weight felt"
+
+msgid "Ladung macht träge"
+msgstr "loads slow you down"
+
+msgid "+%d %% Bremskraft"
+msgstr "+%d %% braking power"
+
+msgid "%s   ·   erst %s"
+msgstr "%s   ·   first %s"
+
+msgid "Neu: Zierstreifen"
+msgstr "New: racing stripes"
+
+msgid "Neu: Chrom"
+msgstr "New: chrome"
+
+msgid "Neu: Unterbodenlicht"
+msgstr "New: underglow"
+
+msgid "Neu: goldene Hydraulik"
+msgstr "New: golden hydraulics"
+
+msgid "Neu: Lichtkanten an der Gabel"
+msgstr "New: light strips on the forks"
+
+msgid "Neu: goldene Gabel"
+msgstr "New: golden forks"
+
+msgid "Das Fahrrad ist jetzt ein E-Bike."
+msgstr "The bike is now an e-bike."
+
+msgid "Team"
+msgstr "Team"

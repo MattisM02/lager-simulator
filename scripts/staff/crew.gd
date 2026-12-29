@@ -158,6 +158,7 @@ func _process(delta: float) -> void:
 		var order := _order_of(i) if not _game.day.is_before_work() else null
 		var needs := seconds / _game.progress.skill_pace(i)
 		member.level = _game.progress.skill_level(i)
+		member.boost_time = _game.progress.boost_time()
 		if order != member.order and _grid.is_usable():
 			if order == null:
 				_close(member)
@@ -219,6 +220,8 @@ func _make_room(delta: float) -> void:
 				others.append([places[k], _members[k].heading(), i < k])
 		if _game.player.vehicle == null:
 			others.append([to_local(_game.player.global_position), _game.player.rig.yaw, true])
+		if _game.stower and _game.stower.truck:
+			others.append([to_local(_game.stower.truck.global_position), _game.stower.truck.rotation.y, true])
 		for crate in thrown:
 			others.append([crate, member.heading(), false])
 		member.dodge(others, _grid, delta)

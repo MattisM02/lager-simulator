@@ -57,13 +57,18 @@ static func lines(effects: Dictionary, staff: int) -> Array:
 
 ## Faktoren des Tages. Zu Gast an einem anderen Standort gelten dessen.
 static func day_effects(id: StringName) -> Dictionary:
-	var day: Dictionary = Variety.DAYS[id]
-	return Variety.PLACES[day.guest].effects if day.has("guest") else day.effects
+	var day := Variety.day_data(id)
+	var result: Dictionary = day.effects.duplicate()
+	if day.has("guest"):
+		var place: Dictionary = Variety.PLACES[day.guest].effects
+		for key: StringName in place:
+			result[key] = result.get(key, 1.0) * place[key]
+	return result
 
 
 ## Was an einem Tag außer den Faktoren anders ist: [Text, was darin für %s steht].
 static func extra(id: StringName) -> Array[String]:
-	var day: Dictionary = Variety.DAYS[id]
+	var day := Variety.day_data(id)
 	if day.has("visits"):
 		return ["Heute zwei Vorfälle", ""]
 	if day.has("guest"):
@@ -83,6 +88,9 @@ static func target(focus: StringName, yesterday: Dictionary) -> int:
 static func count(progress: Progress, id: StringName) -> int:
 	if id == &"trained":
 		return progress.skill.reduce(func(sum: int, value: int) -> int: return sum + value, 0)
+	if id == &"stored":
+		# Aufs Ziel des Teams zählt auch, was der Einlagerer wegräumt.
+		return progress.stat(&"stored") + progress.stat(&"stowed")
 	if id == &"quirks":
 		return progress.variety.total()
 	return progress.stat(id)

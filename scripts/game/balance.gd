@@ -228,6 +228,9 @@ const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration
 	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.8, "curve": 0.62}
 const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6,
 	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9, "curve": 0.58}
+## Der Einlagerer (Stower). speed in m/s, turn in Grad je Sekunde, beide ohne Ausbauten. rest: Sekunden zwischen zwei Paletten.
+## patience: So lange wartet er vor einem Hindernis. keep_off: So nah an der Palette steht man, wenn man sie selbst nehmen will.
+const STOWER := {"speed": 2.2, "turn": 100.0, "rest": 1.5, "patience": 4.0, "keep_off": 2.2}
 ## Anteil vom Tempo mit ganz gehobener Gabel; was die Ladung ausmacht, steht unter LOAD_*.
 const RAISED_PACE := 0.45
 ## Die Handbremse greift so viel stärker, das Lenkrad geht so viel schneller zurück als hinein.
@@ -254,26 +257,93 @@ const FORK_SPEED := 0.75
 
 # --- Ausbauten ---
 
+## Bereiche des Ausbaubaums, in dieser Reihenfolge. words: Suchwörter deutsch und englisch, sie werden nie angezeigt.
+const AREAS := {
+	&"geschaeft": {"name": "Geschäft", "words": "geld verdienst business money"},
+	&"mobil": {"name": "Mobilität", "words": "laufen gehen fuß rad mobility walk foot"},
+	&"ameise": {"name": "Ameise", "words": "hubwagen fahrzeug pallet jack vehicle"},
+	&"stapler": {"name": "Stapler", "words": "gabelstapler fahrzeug forklift vehicle"},
+	&"team": {"name": "Team", "words": "personal leute kollegen staff crew people"},
+	&"halle": {"name": "Halle", "words": "gebäude lager building warehouse"},
+	&"bt": {"name": "BT", "words": "quersitz niederhubwagen fahrzeug drei paletten rider truck vehicle"},
+}
 ## Ein Ausbau kostet base * growth^Stufe und wird ab der Lagerstufe `level` angeboten.
-## Mit `after` erst, wenn jener andere gekauft ist; er übernimmt dann dessen Platz im Laden.
+## needs: Vorgänger und ihre nötige Stufe, alle müssen erfüllt sein; am ersten hängt er im Baum.
+## rival: Entweder-oder. Wer das eine hat, bekommt das andere erst am nächsten Standort. Steht bei beiden.
+## Neue Knoten müssen spürbar sein: lieber drei große Schritte als zehn kleine.
 const UPGRADES := {
-	&"vertraege": {"name": "Bessere Verträge", "group": "Geschäft", "base": 220, "growth": 1.5, "max": 30, "level": 1},
-	&"schuhe": {"name": "Leichte Schuhe", "group": "Selbst arbeiten", "base": 180, "growth": 1.55, "max": 8, "level": 1},
-	&"tragen": {"name": "Tragegurt", "group": "Selbst arbeiten", "base": 400, "growth": 2.6, "max": 3, "level": 2},
-	&"auftraege": {"name": "Mehr Kunden", "group": "Geschäft", "base": 450, "growth": 1.75, "max": 10, "level": 2},
-	&"personal": {"name": "Kommissionierer", "group": "Personal", "base": 900, "growth": 1.9, "max": 8, "level": 3},
-	&"einkauf": {"name": "Mengenrabatt", "group": "Geschäft", "base": 500, "growth": 1.6, "max": 10, "level": 3},
-	&"antrieb": {"name": "Stärkere Motoren", "group": "Selbst arbeiten", "base": 600, "growth": 1.8, "max": 6, "level": 4},
-	&"tor": {"name": "Express-Tor", "group": "Geschäft", "base": 2500, "growth": 1.0, "max": 1, "level": 4},
-	&"solar": {"name": "Solardach", "group": "Geschäft", "base": 20000, "growth": 1.9, "max": 10, "level": 16, "after": &"tor"},
-	&"schulung": {"name": "Schulung", "group": "Personal", "base": 800, "growth": 1.65, "max": 12, "level": 4},
-	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
+	&"vertraege": {"name": "Bessere Verträge", "area": &"geschaeft", "base": 220, "growth": 1.5, "max": 30, "level": 1,
+			"words": "erlös geld preis contracts money pay"},
+	&"schuhe": {"name": "Leichte Schuhe", "area": &"mobil", "base": 180, "growth": 1.55, "max": 8, "level": 1,
+			"words": "gehen laufen tempo schneller shoes walk speed faster"},
+	&"tragen": {"name": "Tragegurt", "area": &"mobil", "base": 400, "growth": 2.6, "max": 3, "level": 2,
+			"words": "kisten mehr packen carry crates more pack"},
+	&"auftraege": {"name": "Mehr Kunden", "area": &"geschaeft", "base": 450, "growth": 1.75, "max": 10, "level": 2, "needs": {&"vertraege": 1},
+			"words": "aufträge bestellungen orders customers"},
+	&"personal": {"name": "Kommissionierer", "area": &"team", "base": 900, "growth": 1.9, "max": 8, "level": 3,
+			"words": "einstellen leute mitarbeiter hire staff picker"},
+	&"einkauf": {"name": "Mengenrabatt", "area": &"geschaeft", "base": 500, "growth": 1.6, "max": 10, "level": 3, "needs": {&"vertraege": 1},
+			"words": "einkauf billiger ware sparen discount cheaper goods buy"},
+	&"sprint": {"name": "Sprinter", "area": &"mobil", "base": 900, "growth": 3.0, "max": 2, "level": 4, "needs": {&"schuhe": 2}, "rival": &"ausdauer",
+			"words": "rennen schneller tempo run sprint fast"},
+	&"ausdauer": {"name": "Langer Atem", "area": &"mobil", "base": 900, "growth": 3.0, "max": 2, "level": 4, "needs": {&"schuhe": 2}, "rival": &"sprint",
+			"words": "ausdauer rennen länger luft stamina breath run longer"},
+	&"ameise_tempo": {"name": "Flotte Ameise", "area": &"ameise", "base": 800, "growth": 2.4, "max": 3, "level": 4,
+			"words": "motor tempo schneller fahren antrieb speed fast drive engine"},
+	&"stapler_tempo": {"name": "Flotter Stapler", "area": &"stapler", "base": 800, "growth": 2.4, "max": 3, "level": 4,
+			"words": "motor tempo schneller fahren antrieb speed fast drive engine"},
+	&"rad_tempo": {"name": "Schnelles Rad", "area": &"mobil", "base": 400, "growth": 2.4, "max": 3, "level": 4, "needs": {&"schuhe": 1},
+			"words": "fahrrad e-bike tempo schneller bike bicycle speed fast"},
+	&"tor": {"name": "Express-Tor", "area": &"halle", "base": 2500, "growth": 1.0, "max": 1, "level": 4,
+			"words": "wa 3 ausgang verladen gate dock door"},
+	&"schulung": {"name": "Schulung", "area": &"team", "base": 800, "growth": 1.65, "max": 12, "level": 4, "needs": {&"personal": 1},
+			"words": "lernen schneller personal training faster staff"},
+	&"griff": {"name": "Flinke Hände", "area": &"mobil", "base": 700, "growth": 2.4, "max": 3, "level": 5, "needs": {&"tragen": 1},
+			"words": "packen greifen schneller kisten hands grab pack faster"},
+	&"ameise_hub": {"name": "Schneller Hub", "area": &"ameise", "base": 700, "growth": 2.4, "max": 3, "level": 5, "needs": {&"ameise_tempo": 1},
+			"words": "heben senken gabel hydraulik lift fork hydraulics"},
+	&"stapler_hub": {"name": "Staplerhub", "area": &"stapler", "base": 700, "growth": 2.4, "max": 3, "level": 5,
+			"words": "heben senken gabel hydraulik mast lift fork hydraulics"},
 	# Bequemlichkeit, kein Zeitgewinn: Gemessen dauert ein Auftrag mit Stufe 1 und 3 so lang wie ohne, man steigt nur seltener auf.
 	# Darum je Stufe etwa zweieinhalb Minuten Einkommen, so viel wie Schuhe oder Antrieb.
-	&"ruf": {"name": "BT auf Ruf", "group": "Selbst arbeiten", "base": 1200, "growth": 1.0, "max": 3, "level": 7, "after": &"tragen", "prices": [1200, 5000, 25000], "levels": [7, 12, 17]},
-	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
-	&"bahn": {"name": "Förderbahn", "group": "Personal", "base": 60000, "growth": 1.25, "max": 20, "level": 20, "after": &"einkaeufer"},
-	&"fluegel": {"name": "Zweite Halle", "group": "Personal", "base": 12000, "growth": 1.9, "max": 5, "level": 12},
+	&"ruf": {"name": "Ameise auf Ruf", "area": &"ameise", "base": 1200, "growth": 1.0, "max": 3, "level": 7, "needs": {&"ameise_tempo": 1},
+			"prices": [1200, 5000, 25000], "levels": [7, 12, 17], "words": "rufen kommt von allein folgen call summon follow"},
+	&"einkaeufer": {"name": "Einkäufer", "area": &"team", "base": 3500, "growth": 1.0, "max": 1, "level": 5,
+			"words": "bestellen ware automatisch buyer order goods automatic"},
+	&"ansporn": {"name": "Teamgeist", "area": &"team", "base": 1500, "growth": 3.0, "max": 2, "level": 6, "needs": {&"personal": 1},
+			"words": "anspornen motivation schneller cheer boost spirit"},
+	&"serie": {"name": "Guter Lauf", "area": &"geschaeft", "base": 1200, "growth": 2.6, "max": 3, "level": 6, "needs": {&"vertraege": 2},
+			"words": "serie bonus länger streak combo longer"},
+	&"ameise_antritt": {"name": "Starker Antritt", "area": &"ameise", "base": 2500, "growth": 3.0, "max": 2, "level": 8, "needs": {&"ameise_tempo": 2},
+			"rival": &"ameise_kurve", "words": "beschleunigen bremsen anfahren acceleration brake start"},
+	&"ameise_kurve": {"name": "Enge Kurven", "area": &"ameise", "base": 2500, "growth": 3.0, "max": 2, "level": 8, "needs": {&"ameise_tempo": 2},
+			"rival": &"ameise_antritt", "words": "wendekreis lenken wendig turning circle steer nimble"},
+	&"stapler_last": {"name": "Ruhige Last", "area": &"stapler", "base": 3000, "growth": 3.0, "max": 2, "level": 9, "needs": {&"stapler_tempo": 2},
+			"rival": &"stapler_kurve", "words": "schwer beladen palette heavy load loaded"},
+	&"stapler_kurve": {"name": "Wendiger Stapler", "area": &"stapler", "base": 3000, "growth": 3.0, "max": 2, "level": 9, "needs": {&"stapler_tempo": 2},
+			"rival": &"stapler_last", "words": "kurven wendekreis lenken turning circle steer nimble"},
+	&"bt_tempo": {"name": "Flotter BT", "area": &"bt", "base": 3000, "growth": 2.4, "max": 3, "level": 10,
+			"words": "motor tempo schneller fahren antrieb speed fast drive engine"},
+	&"bt_hub": {"name": "BT-Hub", "area": &"bt", "base": 2500, "growth": 2.4, "max": 3, "level": 10,
+			"words": "heben senken gabel hydraulik lift fork hydraulics"},
+	&"einlagerer": {"name": "Einlagerer", "area": &"team", "base": 45000, "growth": 1.0, "max": 1, "level": 12, "needs": {&"einkaeufer": 1},
+			"words": "wareneingang regal isabella stapler putaway shelf inbound"},
+	&"fluegel": {"name": "Zweite Halle", "area": &"halle", "base": 12000, "growth": 1.9, "max": 5, "level": 12, "needs": {&"tor": 1},
+			"words": "anbau geld nebenbei wing building income"},
+	&"bt_zug": {"name": "Zugkraft", "area": &"bt", "base": 9000, "growth": 3.0, "max": 2, "level": 13, "needs": {&"bt_tempo": 1},
+			"rival": &"bt_bremse", "words": "beschleunigen anfahren beladen drei paletten torque pull heavy load"},
+	&"bt_bremse": {"name": "Starke Bremse", "area": &"bt", "base": 9000, "growth": 3.0, "max": 2, "level": 13, "needs": {&"bt_tempo": 1},
+			"rival": &"bt_zug", "words": "bremsen anhalten kürzer brake stop shorter"},
+	&"solar": {"name": "Solardach", "area": &"halle", "base": 20000, "growth": 1.9, "max": 10, "level": 16, "needs": {&"tor": 1},
+			"words": "strom dach geld nebenbei solar roof power income"},
+	&"bahn": {"name": "Förderbahn", "area": &"halle", "base": 60000, "growth": 1.25, "max": 20, "level": 20, "needs": {&"tor": 1, &"einlagerer": 1},
+			"words": "band kisten decke geld nebenbei conveyor belt crates income"},
+}
+## So hießen Ausbauten früher, als eine Stufe für alle Fahrzeuge galt: [neue Ausbauten, alte Stufen je neuer].
+## Progress.from_save rechnet um und rundet auf, damit nichts schwächer wird.
+const OLD_UPGRADES := {
+	&"antrieb": [[&"ameise_tempo", &"stapler_tempo", &"bt_tempo", &"rad_tempo"], 2.0],
+	&"hydraulik": [[&"ameise_hub", &"stapler_hub", &"bt_hub"], 2.0],
 }
 ## Was jede Stufe eines Ausbaus bringt. Die ersten drei wirken mit jeder Stufe als Faktor auf das
 ## Ergebnis der vorigen, die übrigen zählen einfach zusammen.
@@ -281,8 +351,25 @@ const CONTRACT_STEP := 1.12
 const INTERVAL_STEP := 0.84
 const TRAINING_STEP := 0.9
 const WALK_STEP := 0.07
-const DRIVE_STEP := 0.06
-const FORK_STEP := 0.2
+const DRIVE_STEP := 0.12
+const FORK_STEP := 0.4
+## Antritt (Beschleunigung) und Bremse der Ameise, Bremse des BT.
+const START_STEP := 0.35
+const BRAKE_STEP := 0.25
+const BT_BRAKE_STEP := 0.4
+## Enge Kurven: mehr Halt, und so viel weniger bremst der volle Einschlag.
+const GRIP_STEP := 0.25
+const CURVE_STEP := 0.35
+## Ruhige Last und Zugkraft: So viel weniger ist schwere Ladung zu spüren. Mit zwei Stufen fährt es sich fast wie leer.
+const LOAD_EASE := 0.4
+## Rennen: so viel schneller, oder so viel länger am Stück.
+const SPRINT_STEP := 0.2
+const BREATH_STEP := 0.6
+## Flinke Hände: so viel schneller folgen bei gehaltener Taste die Griffe.
+const HANDS_STEP := 0.3
+## Teamgeist: so viele Sekunden länger hält Anspornen. Guter Lauf: so viele Sekunden länger hält die Serie.
+const BOOST_STEP := 15.0
+const STREAK_LONGER := 40.0
 const DISCOUNT_STEP := 0.04
 ## Geld ohne Aufträge, Euro je Sekunde und Stufe.
 const WING_INCOME := 2.0
@@ -395,6 +482,11 @@ const RARE_PAY: Array[float] = [1.5, 2.0, 3.0]
 const RECORD_OWN: Array[int] = [3, 5, 8]
 const RECORD_CLEAN: Array[int] = [2, 4, 6]
 const RECORD_QUIRKS: Array[int] = [2, 3, 5]
+## Doppeltage: zwei besondere Tage auf einmal. Ab diesem Tag, dann alle so viele Tage ein neuer. Gut 200 Paare passen zusammen.
+const TWIN_AFTER := 88
+const TWIN_EVERY := 4
+## An den Tagen dazwischen steht mit dieser Wahrscheinlichkeit einer zur Wahl, dem noch Marken fehlen.
+const TWIN_AGAIN := 0.5
 ## Wer eine Marke zum ersten Mal erreicht, bekommt diesen Anteil vom Verdienst des Tages.
 const RECORD_PAY: Array[float] = [0.1, 0.2, 0.4]
 ## So oft muss eine Fassung gelingen, bis die nächstschwerere dazukommt.

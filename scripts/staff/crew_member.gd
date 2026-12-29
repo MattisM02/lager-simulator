@@ -16,7 +16,6 @@ const ROOM := 0.85
 ## Schnellster Seitschritt in m/s.
 const SIDESTEP := 1.6
 
-const BOOST := Balance.BOOST
 const BOOST_REST := Balance.BOOST_REST
 const BOOST_PACE := Balance.BOOST_PACE
 ## So lange steht ein Satz über dem Kopf, und so lange bewegt sich dabei der Mund (Sekunden).
@@ -65,6 +64,8 @@ var _bar := MeshInstance3D.new()
 static var _bar_material: ShaderMaterial
 ## Restzeit des Ansporns und bis zum nächsten.
 var boost := 0.0
+## So lange hält das Anspornen, Crew setzt es nach dem Ausbau Teamgeist.
+var boost_time := Balance.BOOST
 var _boost_rest := 0.0
 ## Über dem Kopf: angespornt, oder in der Planung unter der Maus.
 var _spur: Label3D
@@ -249,8 +250,8 @@ func celebrate() -> void:
 
 
 func cheer() -> void:
-	boost = BOOST
-	_boost_rest = BOOST + BOOST_REST
+	boost = boost_time
+	_boost_rest = boost_time + BOOST_REST
 
 
 ## Name, ab Stufe 2 mit Stufe.

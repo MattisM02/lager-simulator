@@ -103,7 +103,7 @@ func refresh() -> void:
 	_write(&"schicht", tr("TAG %d") % number, plan)
 	_write(&"essen", tr("HEUTE IN DER KANTINE"), [tr(dish(number)), tr("11:30 bis 12:15")])
 	_write(&"sicher", tr("%d TAGE OHNE UNFALL") % (number - 1), [tr("Schuhe an, Gabeln runter.")])
-	var days := Briefing.days(progress.variety, _game.day.season()).map(func(id: StringName) -> String: return "• " + tr(Variety.DAYS[id].name))
+	var days := Briefing.days(progress.variety, _game.day.season()).map(func(id: StringName) -> String: return "• " + Variety.day_name(id))
 	_write(&"heute", tr("HEUTE MÖGLICH"), PackedStringArray(days))
 	var best := PackedStringArray([tr("Noch keine. Trau dich!")])
 	if progress.pace > 0.0:

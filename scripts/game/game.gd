@@ -116,6 +116,7 @@ var entrance := Entrance.new(self)
 var day := Day.new(self)
 var quirk_watch: QuirkWatch
 var summon: Summon
+var stower: Stower
 
 var _order_count := 0
 var _order_timer := ORDER_INTERVAL
@@ -242,6 +243,8 @@ func _ready() -> void:
 	quirk_watch = QuirkWatch.new(self)
 	add_child(quirk_watch)
 	_announce_variety()
+	stower = Stower.new(self)
+	add_child(stower)
 	summon = Summon.new(self)
 	add_child(summon)
 	summon.from_save(called)
@@ -689,9 +692,16 @@ func _add_scrubber() -> void:
 
 
 func _tune(vehicle: Vehicle) -> void:
-	vehicle.drive_factor = progress.drive_factor()
-	vehicle.fork_factor = progress.fork_factor()
-	Tuning.fit(vehicle, progress.count(&"antrieb"), progress.count(&"hydraulik"))
+	var kind := &"stapler" if vehicle is Forklift else &"bt" if vehicle is LongJack else &"rad" if vehicle is Bicycle else &"ameise"
+	var curves := progress.count(StringName(kind + "_kurve"))
+	vehicle.drive_factor = progress.drive_factor(kind)
+	vehicle.fork_factor = progress.fork_factor(kind)
+	vehicle.start_factor = 1.0 + Balance.START_STEP * progress.count(StringName(kind + "_antritt"))
+	vehicle.brake_factor = 1.0 + Balance.BRAKE_STEP * progress.count(StringName(kind + "_antritt")) + Balance.BT_BRAKE_STEP * progress.count(StringName(kind + "_bremse"))
+	vehicle.grip_factor = 1.0 + Balance.GRIP_STEP * curves
+	vehicle.curve_loss = 1.0 - Balance.CURVE_STEP * curves
+	vehicle.load_share = 1.0 - Balance.LOAD_EASE * (progress.count(StringName(kind + "_last")) + progress.count(StringName(kind + "_zug")))
+	Tuning.fit(vehicle, progress.count(StringName(kind + "_tempo")), progress.count(StringName(kind + "_hub")))
 
 
 func pay(amount: int) -> bool:
@@ -873,6 +883,8 @@ func buy_upgrade(id: StringName) -> bool:
 		message.emit(news)
 	if id == &"bahn" and progress.count(id) == 1:
 		_open_part(Vector3(0, 0, player.global_position.z), "Förderbahn läuft")
+	if id == &"einlagerer":
+		message.emit(tr("%s räumt jetzt den Wareneingang leer") % Stower.NAME)
 	return true
 
 
@@ -948,6 +960,9 @@ func _apply_upgrades() -> void:
 	_grow_wing()
 	hall.show_solar(progress.count(&"solar"), _started)
 	player.walk_factor = progress.walk_factor()
+	player.sprint_factor = progress.sprint_factor()
+	player.breath_time = progress.breath()
+	player.hands_factor = progress.hands_factor()
 	player.equip(progress.count(&"schuhe"), progress.count(&"tragen"), progress.level)
 	player.max_carried = Player.MAX_CARRIED + Balance.CARRY_STEP * progress.count(&"tragen")
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
@@ -961,7 +976,8 @@ func _let_staff_work(delta: float) -> void:
 	if staff == 0:
 		return
 	var left := {}
-	for pallet in _open_pallets():
+	# Was der Einlagerer gerade fährt, liegt gleich im Regal.
+	for pallet in _open_pallets() + stower.cargo():
 		var there := pallet.contents()
 		for good: StringName in there:
 			left[good] = left.get(good, 0) + there[good]
@@ -1035,7 +1051,7 @@ func _open_pallets() -> Array[Pallet]:
 func _ship_by_staff(order: Order) -> void:
 	for good: StringName in order.lines:
 		var missing: int = order.lines[good]
-		for pallet in sources_of(good):
+		for pallet in sources_of(good) + stower.cargo():
 			while missing > 0 and good in pallet.crates:
 				pallet.crates.remove_at(pallet.crates.rfind(good))
 				missing -= 1
@@ -1109,6 +1125,7 @@ func shelf_room(kind: StringName) -> int:
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
 		if pallet.brings_bonus() and not pallet.crates.is_empty() and Goods.store(pallet.crates[0]) == kind:
 			free -= 1
+	free -= stower.cargo().filter(func(pallet: Pallet) -> bool: return not pallet.crates.is_empty() and Goods.store(pallet.crates[0]) == kind).size() if stower else 0
 	return free - _reserved.values().filter(func(good: StringName) -> bool: return Goods.all().has(good) and Goods.store(good) == kind).size()
 
 
@@ -1173,7 +1190,7 @@ func receipt_steps(order: Order, amount: int) -> Array[String]:
 		steps.append(tr("Fahrpraxis  +%d %%") % roundi((order.practice - 1.0) * 100.0))
 	steps.append_array(order.special_lines)
 	if progress.variety.effect(&"own") > 1.0:
-		steps.append("%s  %s" % [tr(Variety.DAYS[progress.variety.today].name), Ui.times(progress.variety.effect(&"own"))])
+		steps.append("%s  %s" % [Variety.day_name(progress.variety.today), Ui.times(progress.variety.effect(&"own"))])
 	if weather.factor() > 1.0:
 		steps.append(tr("Regen  %s") % Ui.times(weather.factor()))
 	if not steps.is_empty():
@@ -1391,7 +1408,7 @@ func _announce_variety() -> void:
 		_show_storing_pay()
 		# In der Besprechung hat man ihn gerade selbst gewählt.
 		if id != &"normal" and not day.running:
-			message.emit(Variety.DAYS[id].name))
+			message.emit(Variety.day_name(id)))
 
 
 func _draw_order(sure: StringName, there: Array[StringName]) -> Order:
@@ -2277,6 +2294,9 @@ func to_save() -> Dictionary:
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
 		if pallet.rack == null and pallet.collision_layer != 0:
 			pallets.append([pallet.global_transform, pallet.data(), pallet.fresh])
+	for pallet in stower.strays() if stower else []:
+		var there := stower.truck.global_transform
+		pallets.append([Transform3D(there.basis, Vector3(there.origin.x, 0, there.origin.z)), pallet.data(), true])
 	# Bestellte Ware ist bezahlt: Sie steht beim nächsten Mal auf ihrem Platz.
 	for slot: int in _reserved:
 		var coming: Array[StringName] = []
@@ -2285,8 +2305,11 @@ func to_save() -> Dictionary:
 		pallets.append([Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot)), coming, true])
 	var stores := {&"regal": [], &"boden": []}
 	for rack: Store in get_tree().get_nodes_in_group("stores"):
-		stores[rack.kind()].append([rack.global_transform, rack.slots.map(func(pallet: Pallet) -> Variant:
-			return pallet.data() if pallet else null), rack.wear()])
+		var inside := []
+		for i in rack.slots.size():
+			var pallet := rack.slots[i] if rack.slots[i] or stower == null else stower.brings(rack, i)
+			inside.append(pallet.data() if pallet else null)
+		stores[rack.kind()].append([rack.global_transform, inside, rack.wear()])
 	var vehicles := []
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		vehicles.append([vehicle.title, vehicle.global_transform, vehicle.load_pallet.data() if vehicle.load_pallet else null,

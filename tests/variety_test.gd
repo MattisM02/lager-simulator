@@ -429,6 +429,8 @@ func test_card_shows_what_is_special() -> void:
 
 ## So viele Minuten dürfen bis Stunde 15 höchstens vergehen, ohne dass etwas Neues oder Schwereres kommt.
 const LONGEST_PAUSE := 55.0
+## Und danach bis Stunde 50.
+const LATE_PAUSE := 60.0
 
 
 ## Ausgerechnet mit den echten Preisen und Löhnen, siehe tools/curve_model.gd. Zählt nur, was sich anders spielt
@@ -442,6 +444,10 @@ func _check_curve(type: StringName) -> void:
 		var first := model.news.filter(func(entry: Dictionary) -> bool: return entry.id == "standort " + Site.LIST[1].name)
 		check(first.size() == 1 and first[0].time > 1800.0 and first[0].time < 3.0 * 3600.0, "%s: zweiter Standort zur falschen Zeit, %s" % [type, first])
 		check(model.money > 0.0, "%s ist pleite" % type)
+	var long := Model.new(type, 1)
+	long.run(50.0)
+	var late := long.longest_gap([&"gross", &"koennen"], 50.0, 15.0)
+	check(late.minutes <= LATE_PAUSE, "%s: %.0f Minuten nichts Neues ab Stunde %.1f" % [type, late.minutes, late.from])
 
 
 func test_curve_has_no_dead_stretch_when_calm() -> void:

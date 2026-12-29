@@ -794,7 +794,7 @@ func test_handling_staff_steps_aside_for_a_thrown_crate() -> void:
 func test_handling_call_upgrade_waits_for_its_level() -> void:
 	await _start()
 	var progress := _game.progress
-	progress.owned[&"tragen"] = Progress.UPGRADES[&"tragen"].max
+	progress.owned[&"ameise_tempo"] = 1
 	_game.money = 200000
 	for step in 3:
 		progress.level = [7, 12, 17][step] - 1

@@ -18,7 +18,7 @@ const SILENT := "(&|\\^|\\$|%|@\\w+\\(|\\b(instance|collider|get_node\\w*|has_no
 		+ "|_?sign_text|_?floor_text|_?wall_text|name :?=|compile|create_from_string|connect|emit_signal|add_task|contains)\\(?[^\"]*)$"
 ## Was in der Halle steht, bleibt deutsch: Das Lager steht in Deutschland. Auch Namen von Leuten, Firmen und Tasten im Code.
 const STAYS: Array[String] = ["Kistenbach", "Hofladen", "Eis", "Flohmarkt", "Blumen", "Zu verschenken", "Sauber fahren zahlt %s", "%d m ohne Anstoßen", "NORDHUB", "WA 3 EXPRESS", "Lager Simulator", "Pick’n Pack", "Lager ", "Version %s",
-	"Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami", "Deutsch", "English", "WASD", "€/s", "Bold", "Medium", "TooltipPanel", "TooltipLabel",
+	"Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami", "Isabella", "Deutsch", "English", "WASD", "€/s", "Bold", "Medium", "TooltipPanel", "TooltipLabel",
 	# Suchwörter in Shadern, Aufgaben im Hintergrund
 	"ALPHA", "VERTEX +=", "VERTEX.", "Baustelle", "Spielstand",
 	# Knochen im Gesicht
@@ -116,6 +116,9 @@ static func texts() -> Array[Dictionary]:
 				if raw == "" or file == PRINTS or found.get_string().begins_with("#") or STAYS.has(raw):
 					continue
 				var before := row.left(found.get_start())
+				# Suchwörter des Ausbaubaums stehen in beiden Sprachen da und werden nie angezeigt.
+				if before.ends_with("\"words\": "):
+					continue
 				if not call.search(before):
 					# Knochen, Farbnamen und Teile der Straßenkulisse.
 					if file == PRINTS or file.ends_with("/worker_face.gd") or file.contains("/road/"):

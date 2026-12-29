@@ -83,6 +83,8 @@ var _tabs: Array[Button] = []
 var _hint: Control
 ## Der Umzug ist erst ein Thema, wenn er in Reichweite kommt.
 const MOVE_FROM := 10
+## So viele Karten je Spalte sind ohne Schieben zu sehen.
+const ROWS := 4
 var _shown := []
 var _chosen: StringName
 ## Verdienst pro Sekunde beim Öffnen: So springen die Zahlen nicht, während man vergleicht.
@@ -177,7 +179,7 @@ func _init(game: Game) -> void:
 	_groups = Ui.row(_content, GAP)
 	var columns := {}
 	for id: StringName in Progress.UPGRADES:
-		var group: String = Progress.UPGRADES[id].group
+		var group := UpgradeCard.group_of(id)
 		if not columns.has(group):
 			columns[group] = Ui.column(_groups)
 			Ui.caption(columns[group], group, UpgradeCard.GROUP_COLORS.get(group, Ui.ACCENT))
@@ -266,45 +268,27 @@ func _fit() -> void:
 	_place.custom_minimum_size.y = frame + minf(_room().y, room)
 
 
-## Je Spalte liegt da, was freigeschaltet ist, und darunter die nächste gesperrte Karte. Der Rest kommt mit der Lagerstufe
-## unten dazu, ohne dass sich etwas verschiebt. Ist ein einmaliger Ausbau gekauft, liegt beim nächsten Öffnen sein
-## Nachfolger auf demselben Platz.
+## Übergang, bis der Ausbaubaum steht: Je Spalte liegt da, was zu haben ist, und darunter die nächste gesperrte Karte.
 func _seat() -> void:
-	_followed.clear()
-	for id: StringName in Progress.UPGRADES:
-		var before: StringName = Progress.UPGRADES[id].get("after", &"")
-		if before != &"" and _game.progress.is_maxed(before):
-			_followed[before] = id
 	_reveal()
-
-
-## Der gekaufte einmalige Ausbau und wer jetzt auf seinem Platz liegt.
-var _followed: Dictionary[StringName, StringName] = {}
 
 
 func _reveal() -> void:
 	var teased := {}
 	for id: StringName in Progress.UPGRADES:
-		var data: Dictionary = Progress.UPGRADES[id]
-		var seated: bool = id in _followed.values() if data.has("after") else not _followed.has(id)
+		var group := UpgradeCard.group_of(id)
 		var open := _game.progress.is_unlocked(id)
-		_cards[id].visible = seated and (open or not teased.has(data.group))
-		if seated and not open:
-			teased[data.group] = true
+		_cards[id].visible = open or not teased.has(group)
+		if not open:
+			teased[group] = true
 
 
 ## Platz für alle Karten: So groß sind auch die anderen Seiten und die Rückfrage zum Umzug.
 func _room() -> Vector2:
-	var rows := {}
-	for id: StringName in Progress.UPGRADES:
-		if not Progress.UPGRADES[id].has("after"):
-			var group: String = Progress.UPGRADES[id].group
-			rows[group] = rows.get(group, 0) + 1
-	var most: int = rows.values().max()
 	var caption: float = _groups.get_child(0).get_child(0).get_combined_minimum_size().y
 	# Die Umzugskarte braucht bei langen Worten mehr als die drei Spalten.
 	var wide := maxf(_groups.get_combined_minimum_size().x, _move.get_combined_minimum_size().x if _with_move else 0.0)
-	return Vector2(wide, caption + most * (UpgradeCard.SIZE.y + Ui.GAP)) \
+	return Vector2(wide, caption + ROWS * (UpgradeCard.SIZE.y + Ui.GAP)) \
 			+ Vector2(0, _move.get_combined_minimum_size().y + 14 if _with_move else 0.0)
 
 
