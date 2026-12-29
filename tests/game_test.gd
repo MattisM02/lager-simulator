@@ -4468,6 +4468,7 @@ func test_whole_grass_grows_only_on_the_lawn() -> void:
 	_player.rig.zoom_target = 0.0
 	await _frames(40)
 	check(tufts.visible, "Auf der Wiese fehlt das Gras")
+	_player.global_position = Vector3(0, 0.1, 0)
 	_player.rig.toggle_plan()
 	await _frames(150)
 	check(not tufts.visible, "Halme werden auch in der Planung gezeichnet")
