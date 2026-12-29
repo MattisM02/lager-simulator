@@ -113,6 +113,13 @@ static func _next_step(game: Game) -> Dictionary:
 	var carrier := _carrier(player)
 	if carrier:
 		_trip = []
+	# Mit leerer Palette auf der Gabel, während die angefangene auf einem anderen Fahrzeug wartet: Erst die leere weg.
+	# Sonst finge der Auftrag hier von vorn an, und wieder am Boden hieße es, den Stapler zu holen.
+	if player.vehicle is Forklift and carrier and carrier.load_pallet.crates.is_empty() and player.get_tree().get_nodes_in_group("vehicles").any(
+			func(vehicle: Vehicle) -> bool: return vehicle != carrier and vehicle.load_pallet != null and _is_begun(vehicle.load_pallet, open)):
+		var clear := _aside(game, carrier)
+		if clear != Vector3.INF:
+			return _put_there("Leere Palette hier absetzen", clear, &"", carrier)
 	# Was fehlt, wird zuerst bestellt: Es kommt, während man das Übrige holt.
 	var ahead := _order_ahead(game, Order.best_for(open, carrier.load_pallet if carrier else null, player.carried))
 	if ahead:

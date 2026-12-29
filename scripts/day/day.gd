@@ -444,7 +444,8 @@ func _at_hand() -> Array:
 	# Morgens muss man sich umziehen, abends kann man es.
 	if phase == Phase.MORNING and not changed or phase == Phase.EVENING and changed:
 		for spot: Vector3 in [Entrance.MEN_LOCKER, Entrance.WOMEN_LOCKER]:
-			if _near(spot, REACH):
+			# Nicht durch die Wand: Das Podest der Außentreppe liegt gleich hinter dem Herrenspind.
+			if _near(spot, REACH) and Entrance._zone(player.global_position) == Entrance._zone(spot):
 				return ["E  Umziehen", _change.bind(spot)]
 	if phase == Phase.MORNING and changed and bet.id != &"" and _near(Entrance.PINBOARD, REACH):
 		return ["Die Wette gilt", Callable()] if bet.taken else ["E  Wette annehmen", take_bet]
@@ -519,7 +520,6 @@ func _change(spot: Vector3) -> void:
 	var yaw := PI if spot == Entrance.MEN_LOCKER else 0.0
 	create_tween().tween_method(func(at: float) -> void: player.rig.yaw = at, player.rig.yaw, player.rig.yaw + angle_difference(player.rig.yaw, yaw), 0.25).set_trans(Tween.TRANS_SINE)
 	create_tween().tween_property(player.rig, "pitch", -0.5, 0.25)
-	Noises.play(_place, &"clothes", spot + Vector3.UP)
 	stepped.emit(&"umziehen")
 	await get_tree().create_timer(CHANGE_TIME * 0.6).timeout
 	changed = work
