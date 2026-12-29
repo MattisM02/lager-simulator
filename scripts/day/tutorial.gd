@@ -12,7 +12,7 @@ extends Node3D
 ## hail: so weit ruft er (Meter). now: sagt es gleich und nicht erst dort.
 const STEPS: Array[Dictionary] = [
 	{"id": &"empfang", "at": LANDING, "hail": 16.0, "near": 3.4},
-	{"id": &"kantine", "room": &"kantine", "stay": 0.3, "now": true},
+	{"id": &"kantine", "room": &"kantine", "stay": 0.3},
 	{"id": &"umkleide", "room": &"herren", "until": &"umgezogen", "now": true},
 	{"id": &"uhr", "at": Vector3(Entrance.CLOCK.x - 1.9, 0, Entrance.CLOCK.z + 1.6), "points": Vector3(Entrance.WEST, 1.4, Entrance.CLOCK.z), "until": &"gestempelt", "now": true},
 	{"id": &"wareneingang", "at": Vector3(-2.2, 0, -5.6), "points": Vector3(-12.0, 0.8, -14.0), "stay": 2.4, "way": Vector3(-4.6, 0, -8.2)},
