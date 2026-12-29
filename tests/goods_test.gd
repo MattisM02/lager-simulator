@@ -18,6 +18,7 @@ func _start(level := 1) -> void:
 func clean_up() -> void:
 	super()
 	Goods.level = 1
+	Goods.cool = 0
 	Goods.kept.clear()
 	Goods.unsold.clear()
 
@@ -29,6 +30,9 @@ func test_goods_table_is_complete() -> void:
 			check(Packs.CATALOG.has(good), "%s gibt es nicht" % good)
 			check(not seen.has(good), "%s steht zweimal da" % good)
 			seen[good] = true
+	for good in Goods.cool_goods(9):
+		check(Packs.CATALOG.has(good) and not seen.has(good), "%s steht zweimal da oder fehlt" % good)
+		seen[good] = true
 	check(seen.size() == Packs.CATALOG.size(), "%d von %d Waren haben eine Stufe" % [seen.size(), Packs.CATALOG.size()])
 	for id: StringName in Balance.GOOD_TRAITS:
 		check(Game.TRAIT_NAMES.has(id), "%s hat keinen Namen" % id)
@@ -109,3 +113,27 @@ func test_goods_new_ones_start_small() -> void:
 	_game.progress.sell(&"rotwein", 4)
 	_game._note_unsold()
 	check(&"rotwein" not in Goods.unsold, "Verkauftes gilt weiter als neu")
+
+
+## Kühlware gibt es erst mit der Kühle, sie steht allein auf der Palette und bringt mehr.
+func test_goods_cool_ones_need_the_cold_store() -> void:
+	await _start(12)
+	check(not Goods.listed().any(Goods.is_cool), "Kühlware ohne Kühle")
+	_game.money = 1000000
+	_game.progress.owned[&"gang"] = 2
+	check(_game.buy_upgrade(&"kuehle"), "Kühle lässt sich nicht kaufen")
+	await physics_frames(2)
+	var rng := RandomNumberGenerator.new()
+	for stage in range(1, Balance.COOL_GOODS.size() + 1):
+		Goods.cool = stage
+		var listed: Array[StringName] = Goods.listed().filter(Goods.is_pack)
+		check(listed.filter(Goods.is_cool) == Goods.cool_goods(stage), "Stufe %d: %s" % [stage, listed.filter(Goods.is_cool)])
+		var cold := 0
+		for i in 20:
+			rng.seed = i
+			var lines := Order.mix(20, rng, &"", listed, listed)
+			var chilled := lines.keys().filter(Goods.is_cool).size()
+			check(not lines.is_empty() and chilled in [0, lines.size()], "Gemischt: %s" % lines)
+			cold += int(chilled > 0)
+		check(cold > 0 and cold < 15, "Stufe %d: %d von 20 sind Kühlaufträge" % [stage, cold])
+	check(is_equal_approx(Goods.sell(&"butter"), Packs.CATALOG[&"butter"].sell * Pallet.MAX_CRATES / Goods.per_pallet(&"butter") * Balance.COOL_PAY), "Butter bringt nicht mehr")

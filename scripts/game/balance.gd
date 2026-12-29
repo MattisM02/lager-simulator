@@ -6,7 +6,7 @@ class_name Balance
 
 # --- Start und Halle ---
 
-const START_MONEY := 1500
+const START_MONEY := 1200
 ## Startgeld obendrauf je Stern nach einem Umzug.
 const STAR_MONEY := 1000
 const RACK_PRICE := 450
@@ -236,6 +236,10 @@ const JOB_BONUS: Array[float] = [0.0, 0.0, 0.1, 0.15, 0.2, 0.25, 0.3]
 const LANE_ROOM := 8
 ## Sind alle Paletten da, aber nicht alle einwandfrei, kann man so viele Sekunden noch eine zurückholen.
 const JOB_GRACE := 6.0
+## Der kleinere Auftrag zur Auswahl soll in so vielen Sekunden zu schaffen sein: etwas weniger als ein Arbeitstag.
+const SMALL_JOB_TIME := 480.0
+## So stark zählt die neueste Palette für das gemerkte Tempo.
+const PALLET_TIME_LEARNS := 0.3
 ## Unperfekt abgegeben: Bezahlt wird der gelieferte Anteil, dazu geht dieser Teil vom Fehlenden ab. Falsches zählt nicht.
 const MISSING_CUT := 0.25
 ## Ein Stapel, der so wackelt (0 fest, 1 kippt), kostet so viel vom Lohn.
@@ -322,6 +326,14 @@ const DELIVERY_CRATES := PALLET_LAYERS * 4
 ## Prämie fürs Einlagern. Wer die Fachmitte auf PRECISE Meter trifft, bekommt das Doppelte.
 const STORE_PAY := 24.0
 const PRECISE := 0.12
+## So schief (rad) darf sie dabei höchstens stehen.
+const PRECISE_ANGLE := deg_to_rad(5.0)
+## Einrasten im Fach: Höchstens so weit (m, rad) rückt eine Palette von selbst zur Mitte, sonst bleibt sie, wo man sie absetzt.
+## Nur seitlich rückt sie weiter, bis so viel (m) neben die Mitte: Daneben ist schon der Nachbarplatz.
+const SNAP_MOST := 0.15
+const SNAP_TURN := deg_to_rad(5.0)
+const SNAP_ASIDE := 0.04
+const SNAP_TIME := 0.3
 ## Tour: Wer die nächste Palette rasch einlagert, bekommt je Palette so viel mehr, bis zur TOUR_FULL-ten.
 const TOUR_TIME := 35.0
 const TOUR_STEP := 0.5
@@ -400,11 +412,18 @@ const CURVE_TIME := 0.5
 ## „curve“: So viel vom Höchsttempo bleibt bei vollem Einschlag und Vollgas; der Antrieb nimmt sich in Kurven selbst zurück.
 const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0,
 	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6, "curve": 0.8}
+const HAND_JACK := {"price": 500, "forward": 1.6, "reverse": 1.1, "acceleration": 2.6, "braking": 5.0,
+	"coasting": 2.6, "steer": 72.0, "steer_speed": 95.0, "grip": 3.4, "curve": 0.8}
+## Gehen an der Hand-Ameise. push und pull: Stand neben den Griffen, wenn man zur Gabel schaut und beide Hände nimmt oder mit
+## einer Hand hinter sich zieht. pace: So schnell (m/s) holt man die Deichsel ein, ab close Meter greift man zu, tilt neigt sie
+## (rad/s). look: Ab diesem Kosinus des Blicks dreht sich der Körper um, mit turn rad/s. body: Platz, den man dabei braucht.
+const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.36), "pace": 2.6, "close": 0.45, "tilt": 3.5, "look": 0.25,
+	"turn": 7.0, "body": Vector3(0.4, 1.6, 0.36)}
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
-	"coasting": 2.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
+	"coasting": 2.1, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
 ## BT mit Quersitz: schwerer und ruhiger als die Ameise, trägt drei Paletten. Freigabe und Kachel: Planner.ITEMS.
 const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 1.5, "braking": 3.4,
-	"coasting": 2.2, "steer": 78.0, "steer_speed": 100.0, "grip": 3.4, "curve": 0.6}
+	"coasting": 2.1, "steer": 78.0, "steer_speed": 100.0, "grip": 3.4, "curve": 0.6}
 const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6,
 	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9, "curve": 0.58}
 ## Der Einlagerer (Stower). speed in m/s, turn in Grad je Sekunde, beide ohne Ausbauten. rest: Sekunden zwischen zwei Paletten.
@@ -493,19 +512,23 @@ const AREAS := {
 # --- Bereiche der Halle, Rollen und Löhne ---
 
 ## Bereiche, die durch Investitionen dazukommen. Lage und Maße stehen in Areas. Gekauft wie ein Ausbau (game.buy_upgrade),
-## gleiche Felder wie UPGRADES, aber nicht im Ausbaubaum, sondern im Hallenplan.
+## „Sonstige ab“ gehört zu Gang 1. Gleiche Felder wie UPGRADES, aber nicht im Ausbaubaum, sondern im Hallenplan.
 const ZONES := {
 	&"gang": {"name": "Gang", "base": 400, "growth": 30.0, "max": 2, "level": 1, "levels": [1, 9]},
-	&"sonstiges": {"name": "Sonstige ab", "base": 900, "growth": 1.0, "max": 1, "level": 2, "needs": {&"gang": 1}},
 	&"obst": {"name": "Obst", "base": 1800, "growth": 1.0, "max": 1, "level": 3, "needs": {&"gang": 1}},
 	&"ladestation": {"name": "Ladestation", "base": 1200, "growth": 4.0, "max": 3, "level": 4},
 	&"presse": {"name": "Pappresse", "base": 4000, "growth": 1.0, "max": 1, "level": 6},
 	&"aktuell": {"name": "Aktuell", "base": 9000, "growth": 1.0, "max": 1, "level": 8, "needs": {&"obst": 1}},
-	&"kuehle": {"name": "Kühle", "base": 45000, "growth": 3.0, "max": 3, "level": 11, "needs": {&"gang": 2}},
-	&"rolltor": {"name": "Rolltor", "base": 30000, "growth": 1.0, "max": 1, "level": 12, "needs": {&"kuehle": 1}},
+	&"kuehle": {"name": "Kühle", "base": 32000, "growth": 3.0, "max": 3, "level": 11, "needs": {&"gang": 2}},
+	&"rolltor": {"name": "Rolltor", "base": 20000, "growth": 1.0, "max": 1, "level": 12, "needs": {&"kuehle": 1}},
 }
 ## Kühlware bringt so viel mal Verkaufspreis. Dafür ist der Kühlbereich-Spezialist der teuerste.
 const COOL_PAY := 1.5
+## Kühlware je Ausbaustufe der Kühle. Sie steht nicht in GOODS_LEVELS: Ohne Kühle gibt es sie nicht.
+const COOL_GOODS: Array[Array] = [[&"frischmilch", &"butter", &"kaese"], [&"joghurt", &"tiefkuehlpizza"], [&"eis"]]
+## Dieser Teil der Regalaufträge ist reine Kühlware, sobald es die Kühle gibt, und so gemischt.
+const COOL_SHARE := 0.3
+const COOL_STAGE := {"kinds": Vector2i(2, 3), "shapes": 1, "same": 6}
 ## Aktionsware: Mit dem Bereich „Aktuell“ zahlt die heute gefragte Ware so viel mehr Zuschlag.
 const PROMO_PAY := 1.6
 ## Die Pappresse macht aus dem Karton jeder leeren Palette so viel Anteil ihres Einkaufspreises zu Geld.
@@ -517,11 +540,11 @@ const PRESS_PAY := 0.06
 ## pace: Tempo beim Kommissionieren gegenüber der Ameise, pallets: Paletten auf einmal.
 ## „personal“ ist der Kommissionierer mit Ameise: So heißt er in alten Spielständen.
 const ROLES := {
-	&"kommi_hand": {"name": "Kommissionierer mit Hand-Ameise", "base": 500, "growth": 1.7, "max": 4, "level": 2, "share": 0.10, "pace": 0.6, "pallets": 1},
+	&"kommi_hand": {"name": "Kommissionierer mit Hand-Ameise", "base": 400, "growth": 1.7, "max": 4, "level": 2, "share": 0.10, "pace": 0.6, "pallets": 1},
 	&"personal": {"name": "Kommissionierer mit Ameise", "base": 900, "growth": 1.9, "max": 8, "level": 3, "share": 0.20, "pace": 1.0, "pallets": 1},
 	&"kommi_doppel": {"name": "Kommissionierer mit Langer Ameise", "base": 9000, "growth": 1.9, "max": 6, "level": 8, "share": 0.32, "pace": 1.6, "pallets": 2},
 	&"fahrer_stapler": {"name": "Gabelstaplerfahrer", "base": 2500, "growth": 2.2, "max": 4, "level": 5, "share": 0.18, "pace": 0.0, "pallets": 1},
-	&"fahrer_bt": {"name": "BT-Fahrer", "base": 4000, "growth": 2.2, "max": 4, "level": 6, "share": 0.18, "pace": 0.0, "pallets": 3},
+	&"fahrer_bt": {"name": "BT-Fahrer", "base": 4000, "growth": 2.2, "max": 4, "level": 6, "needs": {&"gang": 1}, "share": 0.18, "pace": 0.0, "pallets": 3},
 	&"kuehl_profi": {"name": "Kühlbereich-Spezialist", "base": 30000, "growth": 2.0, "max": 4, "level": 11, "needs": {&"kuehle": 1}, "share": 0.40, "pace": 1.0, "pallets": 1},
 }
 ## Wie viele Kommissionierer mit Ameise jede Stelle der Kette versorgen kann. self: was der Spieler nebenher schafft, solange

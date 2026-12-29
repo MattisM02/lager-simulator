@@ -54,6 +54,11 @@ class Card extends PanelContainer:
 	var _mini_lack: Glyph
 	var _work: Meter
 	var _job := JobRow.new()
+	## Kommende Aufträge: nur wie viele Paletten und Packungen.
+	var _load: HBoxContainer
+	var _pallets: Label
+	var _packs: Label
+	var _pack_sign: Glyph
 
 	func _init() -> void:
 		add_theme_stylebox_override("panel", Ui.glass(10))
@@ -80,6 +85,13 @@ class Card extends PanelContainer:
 			mini.add_child(_picture(18))
 			Ui.label(mini, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 			_minis.append(mini)
+		_load = Ui.row(top, 4)
+		_load.add_child(Glyph.new(&"palette", 17, Ui.MUTED))
+		_pallets = Ui.label(_load, Ui.SMALL, Ui.TEXT, Ui.BOLD)
+		Ui.apart(_load).custom_minimum_size.x = 4
+		_pack_sign = Glyph.new(&"kiste", 15, Ui.MUTED)
+		_load.add_child(_pack_sign)
+		_packs = Ui.label(_load, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 		Ui.spring(top)
 		_mini_lack = Glyph.new(&"einkaeufer", 16)
 		_mini_lack.visible = false
@@ -142,8 +154,9 @@ class Card extends PanelContainer:
 		picture.add_child(stripe)
 		return picture
 
+	## known: Der jetzige Auftrag zeigt seine Waren, kommende nur, wie viel Arbeit sie machen.
 	## bare: Der Auftrag steht schon auf dem Klemmbrett, hier läuft nur seine Uhr.
-	func show_order(order: Order, payout: int, pictures: Dictionary, own := {}, slim := false, hot := &"", bare := false) -> void:
+	func show_order(order: Order, payout: int, pictures: Dictionary, own := {}, slim := false, hot := &"", bare := false, known := true) -> void:
 		var mine: bool = own.get("order") == order
 		var rush := order.rush > 0.0
 		if mine != _mine or rush != _rush or slim != _slim:
@@ -170,7 +183,12 @@ class Card extends PanelContainer:
 		_kind.id = &"karton" if order.is_stacked() else &"kiste"
 		_kind.queue_redraw()
 		# In der einzelnen Zeile ist kaum Platz: Dort steht nur der Karton, und statt Mengen reichen die Bilder.
-		_kind.visible = order.is_stacked() or not slim
+		_kind.visible = known and (order.is_stacked() or not slim)
+		_load.visible = slim and not known
+		var amount := JobRow.load_of(order)
+		_pallets.text = str(amount.x)
+		_packs.text = str(amount.y)
+		_pack_sign.id = _kind.id
 		_lane.text = "WA 3 EXPRESS" if order.is_express() and not slim else "WA %d" % (order.lane + 1)
 		Ui.tint(_lane, Ui.ACCENT if order.is_express() else Ui.TEXT)
 		_payout.text = "+" + Ui.euro(payout)
@@ -200,7 +218,7 @@ class Card extends PanelContainer:
 			mark.id = lacks[i] if mark.visible else mark.id
 			mark.color = Ui.ACCENT if mark.id == &"einkaeufer" else Ui.TEXT
 		for i in _minis.size():
-			_minis[i].visible = slim and i < goods.size()
+			_minis[i].visible = slim and known and i < goods.size()
 			if _minis[i].visible:
 				(_minis[i].get_child(0) as TextureRect).texture = pictures.get(goods[i])
 				(_minis[i].get_child(0).get_child(0) as ColorRect).color = Goods.mark(goods[i])
@@ -290,6 +308,9 @@ var _unseen := GLANCE
 ## In der Halle: so viele Paletten fehlen, und wo man sie bestellt. Nur wenn wirklich etwas fehlt.
 var _lack: PanelContainer
 var _lack_text: Label
+## Die Station, die gerade alles aufhält, siehe FlowChain.
+var _stuck := {}
+var _lack_sign: Glyph
 var _supply := {}
 var _wait := 0
 var _more: PanelContainer
@@ -326,7 +347,8 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	_lack.visible = false
 	_lack.size_flags_horizontal = SIZE_SHRINK_END
 	var line := Ui.row(_lack, 6)
-	line.add_child(Glyph.new(&"einkaeufer", 18))
+	_lack_sign = Glyph.new(&"einkaeufer", 18)
+	line.add_child(_lack_sign)
 	_lack_text = Ui.label(line, Ui.BODY, Ui.ACCENT, Ui.BOLD)
 	Ui.key(line, "toggle_plan")
 	_more = Ui.panel(self, Ui.glass(SLIM))
@@ -421,13 +443,20 @@ func refresh() -> void:
 	if _wait <= 0:
 		_wait = LOOK_EVERY
 		_supply = Supply.of(_game)
+		var flow := FlowChain.look(_game)
+		_stuck = {}
+		for station: Dictionary in flow.stations:
+			if station.id == flow.stops:
+				_stuck = station
 	var pallets := 0
 	var marks := []
 	for good: StringName in _supply:
 		pallets += _supply[good].pallets
 		marks.append(_supply[good].state if _supply[good].need > 0 else 0)
-	_lack.visible = pallets > 0 and not slim and _game.player.has_control()
-	_lack_text.text = str(pallets)
+	# Fehlende Ware geht vor, sonst die Station, an der es klemmt.
+	_lack.visible = (pallets > 0 or not _stuck.is_empty()) and not slim and _game.player.has_control()
+	_lack_sign.id = &"einkaeufer" if pallets > 0 or _stuck.is_empty() else FlowChain.SIGNS.get(_stuck.id, &"einkaeufer")
+	_lack_text.text = str(pallets if pallets > 0 or _stuck.is_empty() else _stuck.amount)
 	for card in _cards:
 		card.supply = _supply
 	var now := [marks, _game.demand, _bonus.visible, slim, room, board.number if board else -1, own.order.number if own else -1, own.get("have")]
@@ -450,11 +479,18 @@ func _is_open(order: Order, own: Dictionary) -> bool:
 	return order.helper < 0 or order.rush > 0.0 or own.get("order") == order
 
 
-func _is_big(order: Order, own: Dictionary, place: int) -> bool:
-	return own.get("order") == order or place == 0 and _is_open(order, own)
+## Der jetzige Auftrag: der, an dem du packst, sonst der nächste, der auf dich wartet.
+func _current(orders: Array[Order], own: Dictionary, board: Order) -> Order:
+	if board or own.get("order"):
+		return board if board else own.order
+	for order in orders:
+		if _is_open(order, own) and not JobRow.is_closing(order):
+			return order
+	return null
 
 
 func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool, board: Order) -> void:
+	var current := _current(orders, own, board)
 	add_theme_constant_override("separation", 3 if slim else 6)
 	var gap := get_theme_constant("separation")
 	var left := room - (_bonus.get_combined_minimum_size().y if _bonus.visible else 0.0)
@@ -468,7 +504,7 @@ func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool, bo
 			move_child(_more, -1)
 		var card := _cards[i]
 		card.visible = true
-		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own, slim or orders[i] != board and (board or not _is_big(orders[i], own, i)), _game.demand, orders[i] == board)
+		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own, slim or orders[i] != board and orders[i] != current and not JobRow.is_closing(orders[i]), _game.demand, orders[i] == board, orders[i] == current)
 		var need := card.get_combined_minimum_size().y + gap
 		if card._slim and rows == (SLIM_MOST if slim else SLIM_HALL) or need + (footer if i < orders.size() - 1 else 0.0) > left:
 			break

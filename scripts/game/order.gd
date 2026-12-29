@@ -81,6 +81,14 @@ static func random(order_number: int, rng: RandomNumberGenerator, sure := &"", t
 ## Regalware: so viele Packungen, dass sie ordentlich gestapelt eine Palette füllen, von unten nach oben.
 ## Eine Mischung aus Regalware, die aufgeht: {Ware: Packungen}. Läuft auch im Hintergrund.
 static func mix(order_number: int, rng: RandomNumberGenerator, sure: StringName, listed: Array[StringName], there: Array[StringName]) -> Dictionary:
+	var chilled := listed.filter(Goods.is_cool)
+	if chilled and (Goods.is_cool(sure) or sure == &"" and rng.randf() < Balance.COOL_SHARE):
+		# Kühlware steht nie mit anderem auf einer Palette.
+		var cold := Stack.invent(chilled, Balance.COOL_STAGE, rng, sure, Balance.INVENT_LONG)
+		if cold:
+			return cold
+		sure = &""
+	listed = listed.filter(func(good: StringName) -> bool: return not Goods.is_cool(good))
 	var stage := stage_for(listed.size())
 	var kinds: Vector2i = stage.kinds
 	var pool := listed.filter(func(good: StringName) -> bool: return good in there)
@@ -170,6 +178,13 @@ static func sizes_at(level: int) -> Dictionary:
 
 static func smallest_job(level: int) -> int:
 	return sizes_at(level).keys().min()
+
+
+## So groß ist der kleinere Auftrag, den es immer zur Auswahl gibt: kleiner als die üblichen, und nie mehr, als dieses Tempo
+## (Sekunden je Palette, 0 = unbekannt) in einem Arbeitstag schafft.
+static func small_job(level: int, pallet_time := 0.0) -> int:
+	var most := maxi(smallest_job(level) - 1, 1)
+	return clampi(floori(Balance.SMALL_JOB_TIME / pallet_time), 1, most) if pallet_time > 0.0 else most
 
 
 ## Wie viele Paletten der nächste Auftrag auf dieser Lagerstufe hat.

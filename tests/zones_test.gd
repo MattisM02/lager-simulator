@@ -51,7 +51,7 @@ func test_zones_survive_saving_and_old_saves_keep_what_they_had() -> void:
 	old.erase("zones")
 	old.owned = {&"personal": 3}
 	other.from_save(old)
-	for id: StringName in [&"gang", &"obst", &"sonstiges", &"ladestation"]:
+	for id: StringName in [&"gang", &"obst", &"ladestation"]:
 		check(other.count(id) == 1, "%s fehlt im alten Spielstand" % id)
 	check(other.count(&"personal") == 3 and other.count(&"kuehle") == 0, "Personal: %s" % other.owned)
 
@@ -85,3 +85,16 @@ func test_wages_pay_off_when_busy_and_never_trap() -> void:
 	check(_progress.wages_due(0) == 0 and _progress.wages_due(-5) == 0, "Lohn macht Schulden")
 	check(_progress.wages_due(100) <= 30 and _progress.wages_due(100000000) == _progress.wages(), "Lohn nimmt die ganze Kasse")
 	check(absi(_progress.wages_due(100000000, 0.5) * 2 - _progress.wages()) <= 1, "Halber Tag, halber Lohn")
+
+
+## Phase 1 nur mit der Hand-Ameise, der Stapler kommt mit Gang 1 und nie doppelt.
+func test_zones_first_aisle_brings_the_forklift() -> void:
+	var game: Game = add_scene("res://scenes/main.tscn")
+	await physics_frames(3)
+	var lifts := func() -> int: return get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is Forklift and game.is_ancestor_of(vehicle)).size()
+	check(lifts.call() == 0 and game.progress.owned.is_empty(), "Neues Spiel beginnt mit Stapler oder Bereichen: %s" % game.progress.owned)
+	var money := game.money
+	check(game.buy_upgrade(&"gang") and game.money == money - 400, "Gang 1 lässt sich nicht kaufen")
+	check(lifts.call() == 1, "Kein Stapler zu Gang 1")
+	game.lend_forklift()
+	check(lifts.call() == 1, "Zweiter Stapler")

@@ -328,6 +328,18 @@ func summary() -> String:
 	return "\n".join(lines) if lines else tr("leer")
 
 
+## Wie weit eine Palette neben ihrem Platz steht: x = Meter von Mitte zu Mitte, y = Winkel. Zählt allein, wo sie selbst steht, nicht
+## Gabel oder Fahrzeug. Mit dem Rücken nach vorn ist so gut wie richtig herum.
+static func miss(slot: Transform3D, pallet: Transform3D) -> Vector2:
+	var way := pallet.origin - slot.origin
+	var angle := absf(wrapf(pallet.basis.get_euler().y - slot.basis.get_euler().y, -PI, PI))
+	return Vector2(Vector2(way.x, way.z).length(), minf(angle, PI - angle))
+
+
+static func is_precise(missed: float, askew: float) -> bool:
+	return missed <= Balance.PRECISE and askew <= Balance.PRECISE_ANGLE
+
+
 func slot_transform(index: int) -> Transform3D:
 	var column := index % PER_LEVEL
 	var local := Vector3((column - 1) * PLACE_STEP, levels()[index / PER_LEVEL], 0)

@@ -7,6 +7,8 @@ extends HBoxContainer
 ## Der Knopf neben der Lage wurde gedrückt.
 signal helped(advice: Dictionary)
 
+var chain := FlowChain.new()
+
 var advice := {}
 ## „Fehlendes bestellen“: Zeichen, wie viele Paletten, was es kostet. Reicht es nicht für alle, steht da, für wie viele.
 var missing := Button.new()
@@ -19,9 +21,8 @@ var _help: Button
 var _help_text: Label
 var _game: Game
 var _income: Label
-var _shelf: Label
-var _inbound: Label
 var _advice: Label
+var _place: Control
 ## Der Rat kurz: Zeichen oder Bild der Ware und eine Zahl.
 var _brief: HBoxContainer
 var _sign: Glyph
@@ -36,11 +37,10 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	add_theme_constant_override("separation", 26)
 	_income = _field(&"muenze", "Verdienst je Minute", 96)
 	Ui.tint(_income, Ui.MONEY)
-	_shelf = _field(&"fach", "Belegte Lagerplätze", 62)
-	_inbound = _field(&"abstellen", "Belegter Wareneingang", 62)
+	add_child(chain)
 	var place := Control.new()
 	place.size_flags_horizontal = SIZE_EXPAND_FILL
-	place.custom_minimum_size.x = 274
+	_place = place
 	add_child(place)
 	_brief = Ui.row(place, 8)
 	_brief.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -96,11 +96,14 @@ func refresh(stock: Dictionary, worded := false) -> void:
 	_income.text = Ui.euro(_game.report.per_minute()) + "/min"
 	var shelves := Report.shelf(_game)
 	var arrivals := Report.inbound(_game)
-	_show_use(_shelf, shelves)
-	_show_use(_inbound, arrivals)
+	chain.refresh(FlowChain.look(_game))
 	advice = Report.advice(_game, stock, shelves, arrivals)
 	_advice.text = advice.text
+	# Der Satz braucht die Breite der Kette. Gibt es nichts zu raten, bleibt sie stehen.
+	worded = worded and advice.action != &""
 	_advice.visible = worded
+	chain.visible = not worded
+	_place.custom_minimum_size.x = 340 if worded else 80
 	# Läuft alles, gibt es nichts zu sagen.
 	_brief.visible = not worded and advice.action != &""
 	_brief.tooltip_text = advice.text
@@ -134,7 +137,7 @@ func _show_missing() -> void:
 	var now: int = basket.goods.size()
 	var all: int = basket.want
 	var needed: bool = all > 0 and advice.get("action", &"") != &"order"
-	missing.modulate.a = 1.0 if needed else 0.0
+	missing.visible = needed
 	missing.disabled = now == 0
 	missing.mouse_filter = MOUSE_FILTER_STOP if needed else MOUSE_FILTER_IGNORE
 	_missing_text.text = str(all) if now == all else tr("%d von %d") % [now, all]
@@ -148,22 +151,8 @@ func help() -> void:
 		helped.emit(advice)
 
 
-## Ab so viel Belegung wird die Zahl gelb und rot.
+## Ab so viel Belegung gilt eine Station als knapp.
 const TIGHT := 0.7
-const FULL := 0.9
-
-
-func _show_use(label: Label, use: Vector2i) -> void:
-	label.text = "%d / %d" % [use.x, use.y]
-	var share := float(use.x) / maxi(use.y, 1)
-	var color := Ui.BAD if share > FULL else Ui.ACCENT if share > TIGHT else Ui.TEXT
-	Ui.tint(label, color)
-	# Dasselbe noch einmal als Form am Zeichen: umrandet heißt eng, gefüllt heißt voll.
-	var seat: PanelContainer = label.get_parent().get_child(0)
-	if seat.get_meta(&"color", Color.TRANSPARENT) != color:
-		seat.set_meta(&"color", color)
-		seat.add_theme_stylebox_override("panel", Ui.flag(color))
-		(seat.get_child(0) as Glyph).color = Ui.INK if color == Ui.BAD else color
 
 
 func _field(sign: StringName, title: String, width: float) -> Label:

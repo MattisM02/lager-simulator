@@ -64,8 +64,9 @@ static var bonus := ""
 static var precise_bonus := ""
 ## Bereitgestellt für diesen Auftrag; sie steht in der Bahn, bis er vollständig ist. Sonst null.
 var staged: Order
-## Wie weit die Gabel beim letzten Einlagern neben der Fachmitte stand, in Metern.
+## Wie weit die Palette selbst beim letzten Einlagern neben der Fachmitte stand (m) und wie schief (rad), siehe Store.miss().
 var missed := INF
+var askew := 0.0
 
 ## Alle Kisten des Stapels in der Nähe, ohne Ware
 var _near_crates: MeshInstance3D

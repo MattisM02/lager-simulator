@@ -6,6 +6,7 @@ const GRID := 0.5
 const ITEMS := {
 	&"boden": {"name": "Bodenreihe", "price": FloorBlock.PRICE, "size": Vector3(2.86, 2.0, 1.2)},
 	&"regal": {"name": "Palettenregal", "price": Rack.PRICE, "size": Vector3(2.86, 5.4, 1.2)},
+	&"hand": {"name": "Hand-Ameise", "price": Balance.HAND_JACK.price, "size": Vector3(0.8, 1.5, 2.1)},
 	&"bt": {"name": "Ameise", "price": Balance.PALLET_JACK.price, "size": Vector3(0.9, 1.6, 2.6)},
 	# middle: So weit liegt die Mitte hinter dem Ursprung des Fahrzeugs.
 	&"langer_bt": {"name": "BT", "price": Balance.LONG_JACK.price, "size": Vector3(BtModel.HALF * 2.0 + 0.08, LongJack.HULL_TOP, 5.1), "middle": 1.4},
@@ -213,6 +214,8 @@ func _part(mesh: Mesh, at: Transform3D) -> MeshInstance3D:
 
 func _new_vehicle(item: StringName) -> Vehicle:
 	match item:
+		&"hand":
+			return HandJack.new()
 		&"bt":
 			return PalletJack.new()
 		&"langer_bt":
