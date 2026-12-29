@@ -3,7 +3,7 @@ extends SceneTree
 ## wohin der Wegweiser zeigt, und drückt die Taste, die im Bild steht. Kommt es nicht an, stimmt ein Hinweis nicht.
 ## Alles geht über Eingabeereignisse, nur der Mausblick der Tastatur ruft Player.look auf, damit die Maus frei bleibt.
 ##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad] [ohne] [fest] [regal] [en]
-## ruf=1 bis 3 gibt den Ausbau „BT auf Ruf“ in dieser Stufe mit; wer zu Fuß weit vom BT weg ist, ruft ihn dann.
+## ruf=1 bis 3 gibt den Ausbau „Ameise auf Ruf“ in dieser Stufe mit; wer zu Fuß weit von der Ameise weg ist, ruft ihn dann.
 ## „ohne“ schaltet die Bedienhilfen ab, „fest“ nimmt immer denselben Auftrag, damit sich Zeiten vergleichen lassen.
 ## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge,
 ## besonders lässt alle Besonderheiten aus variety.gd vorkommen und nennt, was davon gelang,
@@ -11,7 +11,7 @@ extends SceneTree
 ## beginnt mit diesem Tag aus variety.gd. Zu Doppelfuhre und Abholfenster nennt er die Zeiten, auch wenn sie misslingen.
 ## vorgepackt stellt die zweite Palette einer Doppelfuhre fertig neben das Tor.
 ## sanft fährt langsamer und lässt ausrollen, wie mit zerbrechlicher Ladung.
-## regal beginnt mit Regalware, obst spielt nur Obst, ruf=2 ruft den BT.
+## regal beginnt mit Regalware, obst spielt nur Obst, ruf=2 ruft die Ameise.
 ## Mit --headless ohne Bilder, nur das Protokoll. Endet mit 0, wenn der Auftrag verladen ist.
 
 const TRIES := [[&"forward", &""], [&"forward", &"left"], [&"forward", &"right"], [&"back", &""], [&"back", &"left"], [&"back", &"right"]]
@@ -414,7 +414,7 @@ func _walk(step: Dictionary) -> void:
 	to.y = 0.0
 	# Greifen, sobald man davor steht, hinsieht und eine Taste leuchtet.
 	if to.length() < 2.7:
-		# Zeigt das Bild etwas anderes als gesucht, hebt und senkt er den Blick: Die Kisten liegen über dem BT.
+		# Zeigt das Bild etwas anderes als gesucht, hebt und senkt er den Blick: Die Kisten liegen über der Ameise.
 		_look_to(step.at + Vector3.UP * (0.4 if _means(step) else 0.4 + 0.2 * (_frame / 30 % 6)))
 		if _strong() and _means(step) and _frame % 20 == 0:
 			_move(&"")
@@ -429,7 +429,7 @@ func _walk(step: Dictionary) -> void:
 		return
 	_idle = 0
 	_gets_on -= 1
-	if _gets_on > 0 and tr("%s fahren") % "BT" in _player.prompt():
+	if _gets_on > 0 and tr("%s fahren") % "Ameise" in _player.prompt():
 		_gets_on = 0
 		_tap("X" if _pad else "E", 3)
 		return
@@ -678,7 +678,7 @@ func _run_up(at: Vector3) -> float:
 	return maxf(free, 3.0)
 
 
-## Zu Fuß auch um die abgestellten Fahrzeuge herum: Der Wegeplan kennt sie nicht, und zwischen Ware und BT ist
+## Zu Fuß auch um die abgestellten Fahrzeuge herum: Der Wegeplan kennt sie nicht, und zwischen Ware und Ameise ist
 ## es manchmal zu eng zum Durchgehen.
 func _path_around(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var plan: WalkGrid = _game.crew._grid

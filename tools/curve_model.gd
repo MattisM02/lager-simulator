@@ -302,8 +302,8 @@ func _own_order(seconds: float) -> void:
 	if rng.randf() < float(_type.clean):
 		pay *= Balance.CLEAN_FACTOR * progress.variety.effect(&"clean")
 		progress.stats[&"clean"] += 1
-	pay *= progress.practice_factor("BT")
-	progress.drive("BT", 45.0)
+	pay *= progress.practice_factor("Ameise")
+	progress.drive("Ameise", 45.0)
 	progress.stats[&"driven"] += 90
 	# Sieben Griffe, jeder in der Folge zahlt einen Euro mehr.
 	pay += Balance.GRIP_PAY * 28.0 * progress.income_factor()

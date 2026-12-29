@@ -64,7 +64,7 @@ func _build() -> void:
 	# Heckgewicht, Sitzkasten, Frontverkleidung
 	hull.hull(yellow, [Vector2(0.5, 0.48), Vector2(0.5, 0.96), Vector2(0.98, 0.98), Vector2(1.13, 0.89), Vector2(1.17, 0.78),
 			Vector2(1.17, 0.48)], 1.04, Vector3.ZERO, 0.07, 0.09)
-	# Graue Schürze wie bei den BTs
+	# Graue Schürze wie bei den Ameisen
 	hull.hull(grey, [Vector2(0.44, 0.29), Vector2(0.44, 0.5), Vector2(1.17, 0.5), Vector2(1.215, 0.45), Vector2(1.2, 0.35), Vector2(1.1, 0.28)],
 			1.07, Vector3.ZERO, 0.03, 0.09)
 	hull.box(grey, Vector3(1.0, 0.26, 1.5), Vector3(0, 0.3, 0.2), Vector3.ZERO, 0.04)

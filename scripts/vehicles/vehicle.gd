@@ -1,7 +1,7 @@
 class_name Vehicle
 extends CharacterBody3D
 ## Fahrzeug mit Einspur-Lenkmodell: Die starre Achse rollt immer geradeaus, die gelenkte
-## Achse dreht das Fahrzeug um sie. Dadurch schwenkt beim Stapler das Heck aus und der BT
+## Achse dreht das Fahrzeug um sie. Dadurch schwenkt beim Stapler das Heck aus und die Ameise
 ## zieht seine Gabel nach. Vorne ist -Z (Blickrichtung des Fahrers).
 
 const FORK_SPEED := Balance.FORK_SPEED
@@ -14,6 +14,11 @@ const PICK_ANGLE := deg_to_rad(14.0)
 const DEEPEST := 0.6
 
 var title := "Fahrzeug"
+## Unter diesem Namen steht es in Spielständen und in der Übung. Er bleibt, auch wenn das Fahrzeug anders heißt.
+var key := "":
+	get: return key if key else title
+## Früher hieß die Ameise BT und der BT Großer BT.
+const SHOWN := {"BT": "Ameise", "Großer BT": "BT"}
 var price := 0
 var max_forward := 3.0
 var max_reverse := 2.0
@@ -34,6 +39,10 @@ var eye_reach := 0.0
 ## Hüfte des Fahrers im Raum von body; INF = er steht.
 var hip := Vector3.INF
 var lean := 0.0
+## Quersitz: So weit ist die Figur gegenüber der Fahrtrichtung gedreht (um Y).
+var seat_turn := 0.0
+## Trittstufe, über die man auf einen hohen Sitz steigt; INF = man steht gleich darauf.
+var step := Vector3.INF
 ## Griffe und Pedale [links, rechts], an denen Hände und Füße der Figur bleiben.
 var hands: Array[Node3D] = []
 var feet: Array[Node3D] = []
@@ -122,6 +131,11 @@ var _freeing := Freeing.new()
 
 ## Abnutzung: 0 leicht, 1 mittel, -1 noch nicht gewürfelt. Bleibt für immer.
 var worn := -1
+
+
+## So heißt das Fahrzeug mit diesem Schlüssel heute.
+static func shown(of_key: String) -> String:
+	return SHOWN.get(of_key, of_key)
 
 
 func _ready() -> void:

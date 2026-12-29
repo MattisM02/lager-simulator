@@ -92,7 +92,7 @@ func _large() -> void:
 		progress.stats[id] = 1234567
 	for good: StringName in Goods.CATALOG:
 		progress.sold[good] = 5000
-	progress.practice["BT"] = 60000.0
+	progress.practice["Ameise"] = 60000.0
 	for id: StringName in Progress.UPGRADES:
 		progress.owned[id] = int(Progress.UPGRADES[id].max) / 2
 	if not _game.orders.is_empty():
@@ -116,7 +116,7 @@ func _large() -> void:
 	await _wait(1.0)
 
 
-## Was im BT und auf dem Fahrrad vom Auftrag zu sehen ist.
+## Was in der Ameise und auf dem Fahrrad vom Auftrag zu sehen ist.
 func _vehicles() -> void:
 	var jack: Vehicle = get_nodes_in_group("vehicles")[0]
 	var order := Order.random(1, _game.rng)

@@ -164,6 +164,16 @@ static func inside(name: String) -> String:
 	return text.left(1).to_lower() + text.substr(1) if is_english() else text
 
 
+const FEMININE: Array[String] = ["Ameise", "Scheuersaugmaschine"]
+
+
+## Wohin man etwas stellt: auf „die Ameise“, auf „den BT“.
+static func onto(name: String) -> String:
+	if is_english():
+		return "the " + inside(name)
+	return ("die " if name in FEMININE else "den ") + name
+
+
 ## Eine Zahl mit Nachkommastellen: 1,5 oder 1.5.
 static func decimal(value: float, digits := 1) -> String:
 	var text := "%.*f" % [digits, value]

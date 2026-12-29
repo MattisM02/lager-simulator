@@ -404,7 +404,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_rig.lean = vehicle.lean
 		if vehicle.hip.is_finite():
 			clip = "worker/sit"
-			_rig.hip = vehicle.hip - vehicle.seat
+			_rig.hip = (vehicle.hip - vehicle.seat).rotated(Vector3.UP, -vehicle.seat_turn)
 	else:
 		if carrying:
 			_rig.hands = _carry_hands
@@ -431,7 +431,12 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		# Gas, Bremse und Kurven spürt man im Sitz stärker als das Fahrzeug selbst.
 		# Auf dem Fahrrad neigt sich der Fahrer schon mit dem Rad.
 		_rig.sway = (Vector2(-vehicle.body.rotation.x, -vehicle.body.rotation.z) * 2.5).limit_length(0.2) if vehicle.has_fork else Vector2.ZERO
-		if vehicle.speed < -0.15 and not first_person and vehicle.has_fork:
+		if vehicle.seat_turn != 0.0:
+			# Quer sitzend: Der Kopf geht zur Fahrtrichtung, die Schultern ein Stück mit.
+			if absf(vehicle.speed) > 0.15 and not first_person:
+				_rig.look = 1.1 * signf(vehicle.speed)
+			_rig.twist = _rig.look * 0.3
+		elif vehicle.speed < -0.15 and not first_person and vehicle.has_fork:
 			# Schulterblick nach hinten
 			_rig.look = -1.1
 			_rig.twist = -0.55

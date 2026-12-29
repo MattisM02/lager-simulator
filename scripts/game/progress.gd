@@ -220,7 +220,7 @@ func effect(id: StringName, at: int) -> String:
 		&"antrieb": return tr("+%d %% Fahrtempo") % _percent(Balance.DRIVE_STEP * at)
 		&"schulung": return tr("%d s je Auftrag") % roundi(_work_time(at))
 		&"hydraulik": return tr("+%d %% Gabeltempo") % _percent(Balance.FORK_STEP * at)
-		&"ruf": return tr(["du holst ihn selbst", "BT kommt auf Tastendruck", "kommt von überall, fährt zügiger", "fährt beim Packen mit"][at])
+		&"ruf": return tr(["du holst sie selbst", "Ameise kommt auf Tastendruck", "kommt von überall, fährt zügiger", "fährt beim Packen mit"][at])
 		&"tor": return tr("WA 3 offen, +%d %% je Auftrag") % _percent(Order.EXPRESS - 1.0) if at else tr("zwei Ausgangstore")
 		&"fluegel": return tr("+%s €/s von allein") % Ui.amount(_wing_income(at)) if at else tr("noch ein Bauplatz")
 		&"solar": return tr("+%s €/s aus Strom") % Ui.amount(_solar_income(at)) if at else tr("leeres Dach")

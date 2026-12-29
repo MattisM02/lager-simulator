@@ -1,6 +1,6 @@
 class_name Summon
 extends Node3D
-## Der BT auf Ruf: Der zuletzt gefahrene kommt auf Tastendruck samt Palette zu einem und hält so daneben, dass man gleich
+## Die Ameise auf Ruf: Die zuletzt gefahrene kommt auf Tastendruck samt Palette zu einem und hält so daneben, dass man gleich
 ## packen kann. Er sucht sich einen Weg (siehe WayFinder), fährt langsamer als ein Mensch, bremst vor Leuten und Ware und
 ## gibt nach ein paar Versuchen auf, statt sich festzufahren. Mit der letzten Stufe fährt er beim Packen von selbst mit.
 
@@ -13,12 +13,12 @@ const PER_FRAME := 8
 const PEOPLE_WAIT := 4.0
 
 var state := STANDS
-## Der zuletzt gefahrene BT.
+## Die zuletzt gefahrene Ameise.
 var jack: PalletJack
 ## Letzte Stufe: Fährt er beim Packen mit? Der Ruf schaltet es um.
 ## Unterwegs ohne Ruf, weil er mitfährt.
 var _along := false
-## Der BT, der zuletzt selbst dorthin gefahren ist, wo er steht. Sitzt man auf, gilt das nicht mehr.
+## Die Ameise, die zuletzt selbst dorthin gefahren ist, wo sie steht. Sitzt man auf, gilt das nicht mehr.
 var came: PalletJack
 var follows := true
 var _game: Game
@@ -84,7 +84,7 @@ func call_jack() -> void:
 		return
 	if _pallet_spot().distance_to(_game.player.global_position) > Balance.CALL_REACH[level() - 1]:
 		_answer(0.7)
-		_game.message.emit("BT zu weit weg")
+		_game.message.emit("Ameise zu weit weg")
 		return
 	follows = true
 	_along = false
@@ -107,7 +107,7 @@ func _find() -> PalletJack:
 	if is_instance_valid(jack) and jack.is_inside_tree():
 		return jack
 	return Guide._nearest(_game.player, get_tree().get_nodes_in_group("vehicles").filter(
-			func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)) as PalletJack
+			func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and vehicle is not LongJack)) as PalletJack
 
 
 func _answer(pitch: float) -> void:
@@ -152,7 +152,7 @@ func _halt() -> void:
 func _physics_process(delta: float) -> void:
 	var player := _game.player
 	if player.vehicle:
-		if player.vehicle is PalletJack:
+		if player.vehicle is PalletJack and player.vehicle is not LongJack:
 			jack = player.vehicle
 		if player.vehicle == came:
 			came = null
@@ -412,4 +412,4 @@ func _give_up() -> void:
 	follows = false
 	_halt()
 	_answer(0.7)
-	_game.message.emit("BT kommt nicht durch")
+	_game.message.emit("Ameise kommt nicht durch")

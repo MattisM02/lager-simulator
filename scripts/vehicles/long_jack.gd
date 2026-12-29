@@ -1,45 +1,71 @@
 class_name LongJack
 extends PalletJack
-## Großer BT zum Nachstellen: Drei Paletten liegen hintereinander auf der langen Gabel. Aufgenommen
+## BT: hoher Niederhubwagen mit Quersitz (Aussehen: BtModel). Drei Paletten liegen hintereinander auf der langen Gabel. Aufgenommen
 ## und abgesetzt wird an der Spitze. Neue Paletten rutschen nach innen durch, die äußerste geht zuerst.
 
-const PLACES := 3
-const SPACING := 1.22
+const PLACES := BtModel.PLACES
+const SPACING := BtModel.SPACING
+## Von hier aus misst die Figur ihre Höhe; die Augen liegen bei rund 1,95 m.
+const SEAT_FLOOR := 0.6
 
 ## Paletten hinter der äußersten, die innerste zuerst. Die äußerste ist load_pallet.
 var _rest: Array[Pallet] = []
+## Bewegliche Teile des Modells.
+var _parts := {}
 ## Ein Tastendruck nimmt nur eine Palette.
 var _took := false
 
 
 func _build() -> void:
-	reach = SPACING * (PLACES - 1)
-	fork_color = Color(1.0, 0.64, 0.02)
+	title = "BT"
+	key = "Großer BT"
 	number = "85"
-	super._build()
-	title = "Großer BT"
 	_set_drive(Balance.LONG_JACK)
+	reach = SPACING * (PLACES - 1)
 	wheelbase = 2.5
 	axle_z = 1.8
-	hum_pitch = 1.05
-	shades = [Rect2(-0.72, -1.5, 1.44, 2.1), Rect2(-0.55, -1.2, 1.1, 1.0), Rect2(-0.4, 0.1, 0.34, 1.3 + reach), Rect2(0.06, 0.1, 0.34, 1.3 + reach)]
+	hum_pitch = 0.95
+	tracks = [Vector3(0, BtModel.DRIVE.z, 0.1)]
+	shades = [Rect2(-0.72, -1.5, 1.44, 2.1), Rect2(-0.55, -1.25, 1.1, 1.5), Rect2(-0.4, 0.1, 0.34, 1.3 + reach), Rect2(0.06, 0.1, 0.34, 1.3 + reach)]
+	seat = Vector3(BtModel.EYE.x, SEAT_FLOOR, BtModel.EYE.z)
+	seat_turn = BtModel.SEAT_TURN
+	eye_height = BtModel.EYE.y - SEAT_FLOOR
+	hip = BtModel.HIP
+	step = BtModel.STEP
+	lean = 0.06
+	has_fork = true
+	fork_max = 0.2
+	load_z = BtModel.LOADS[0]
+	_add_beam(self, BtModel.BEAM, -5.0)
+	_add_tail(BtModel.TAIL)
 
-	var salt := number.to_float()
-	var yellow := Wear.lacquer(fork_color, 0.0, {"reach": HOOD_REACH, "salt": salt})
-	var grey := Wear.lacquer(Color(0.36, 0.37, 0.39), 0.0, {"reach": 0.7, "tender": 1.25, "soil": 0.8, "rubber": 0.45, "bare": SCRAPED, "salt": salt})
-	var dark := Wear.plastic(Color(0.13, 0.15, 0.18), 0.6, {"reach": 0.5, "salt": salt})
-	var geo := Geo.new()
-	# Rechts ist der Stand zu, links steigt man ein. Oben läuft die gelbe Haube bis zur Lehne durch.
-	geo.box(grey, Vector3(0.05, 0.46, 0.56), Vector3(0.372, 0.3, -0.24), Vector3.ZERO, 0.02)
-	geo.hull(yellow, [Vector2(-0.56, 0.5), Vector2(-0.56, 0.8), Vector2(-0.2, 0.86), Vector2(0.14, 0.98), Vector2(0.2, 0.96), Vector2(0.2, 0.5)],
-			0.07, Vector3(0.375, 0, 0), 0.02, 0.02)
-	geo.hull(yellow, [Vector2(0.02, 0.5), Vector2(0.06, 0.93), Vector2(0.14, 0.98), Vector2(0.2, 0.96), Vector2(0.2, 0.5)],
-			0.07, Vector3(-0.375, 0, 0), 0.02, 0.02)
-	geo.box(yellow, Vector3(0.74, 0.3, 0.03), Vector3(0, 0.76, 0.195), Vector3.ZERO, 0.012)
-	# Griffmulde und Staufach in der Seitenwand
-	geo.box(dark, Vector3(0.006, 0.2, 0.3), Vector3(0.398, 0.3, -0.2), Vector3.ZERO, 0.002)
-	VehiclePrint.put(geo, "nordhub_dunkel", 0.085, Vector3(0.412, 0.7, -0.14), Vector3(0, 90, 0))
-	geo.instance(body)
+	_parts = BtModel.build(body, fork, number)
+	_tail_look = _parts.tail_lens
+	_display.free()
+	_display = VehicleScreen.create(BtModel.SCREEN_SIZE)
+	_list.transform = BtModel.BOARD.translated_local(Vector3(0, 0, 0.0015))
+	_display.transform = BtModel.SCREEN.translated_local(Vector3(0, 0, 0.002))
+	body.add_child(_list)
+	body.add_child(_display)
+	panels = {_list: PickList.PAPER, _display: _display.size}
+	screen = _display
+	board = _list
+	for at in BtModel.HANDS:
+		hands.append(_grip(body, at))
+		hands.back().rotation.y = seat_turn
+	for at in BtModel.FEET:
+		feet.append(_grip(body, at))
+		feet.back().rotation.y = seat_turn
+	# Rumpf, darüber Lehne und Fahrer: Zusammen sind sie gut 2 m hoch.
+	Geo.collider(self, Vector3(BtModel.HALF * 2.0, 1.28, BtModel.BACK - BtModel.FRONT), Vector3(0, 0.7, (BtModel.BACK + BtModel.FRONT) / 2.0))
+	Geo.collider(self, Vector3(0.6, 0.76, 0.6), Vector3(-0.06, 1.7, BtModel.EYE.z))
+
+
+func _animate(delta: float) -> void:
+	_parts.drive.rotation.y = steer
+	_parts.knob.rotation.y = steer * 2.0
+	for roller: Node3D in _parts.rollers:
+		roller.rotate_object_local(Vector3.RIGHT, -speed * delta / 0.1)
 
 
 func loads() -> Array[Pallet]:

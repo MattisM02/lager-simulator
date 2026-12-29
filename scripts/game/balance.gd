@@ -12,9 +12,9 @@ const STAR_MONEY := 1000
 const RACK_PRICE := 450
 ## Ein Stück Bodenreihe mit drei Plätzen für Obstpaletten.
 const FLOOR_PRICE := 150
-## Freier Gang zwischen zwei Bodenreihen: Hier muss der BT mit Palette durch und an den Enden wenden.
+## Freier Gang zwischen zwei Bodenreihen: Hier muss die Ameise mit Palette durch und an den Enden wenden.
 const FLOOR_AISLE := 3.8
-## So breit muss der Gang vor einem Fach sein, damit man mit Palette hineinkommt: Regal mit dem Stapler, Bodenplatz mit dem BT.
+## So breit muss der Gang vor einem Fach sein, damit man mit Palette hineinkommt: Regal mit dem Stapler, Bodenplatz mit der Ameise.
 const FORK_AISLE := 3.4
 const JACK_AISLE := 2.4
 ## Höhe der Regalböden. Dazwischen müssen eine volle Palette, der Holm und das Anheben passen.
@@ -175,7 +175,7 @@ const TOUR_STEP := 0.5
 const TOUR_FULL := 3
 ## Nach so vielen eingelagerten Paletten am Stück führt der Wegweiser zurück zum eigenen Auftrag, auch wenn noch welche warten.
 const STORE_IN_ROW := TOUR_FULL
-## Mit dem BT nur so viele: Den freien Platz füllt der Einkauf gleich wieder, sonst käme man nie zum Packen.
+## Mit der Ameise nur so viele: Den freien Platz füllt der Einkauf gleich wieder, sonst käme man nie zum Packen.
 const STORE_ON_JACK := 1
 ## So viele Plätze im Wareneingang lässt der Nachschub auf Vorrat frei (was einem Auftrag fehlt, darf sie nehmen), sonst könnte man selbst nichts mehr bestellen.
 const INBOUND_SPARE := 2
@@ -224,8 +224,9 @@ const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking"
 	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6, "curve": 0.8}
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
 	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
-const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 2.8, "braking": 5.5,
-	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.8, "curve": 0.62}
+## BT mit Quersitz: schwerer und ruhiger als die Ameise, trägt drei Paletten. Freigabe und Kachel: Planner.ITEMS.
+const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 2.0, "braking": 4.4,
+	"coasting": 1.2, "steer": 78.0, "steer_speed": 115.0, "grip": 3.4, "curve": 0.6}
 const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6,
 	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9, "curve": 0.58}
 ## Anteil vom Tempo mit ganz gehobener Gabel; was die Ladung ausmacht, steht unter LOAD_*.
@@ -270,7 +271,7 @@ const UPGRADES := {
 	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
 	# Bequemlichkeit, kein Zeitgewinn: Gemessen dauert ein Auftrag mit Stufe 1 und 3 so lang wie ohne, man steigt nur seltener auf.
 	# Darum je Stufe etwa zweieinhalb Minuten Einkommen, so viel wie Schuhe oder Antrieb.
-	&"ruf": {"name": "BT auf Ruf", "group": "Selbst arbeiten", "base": 1200, "growth": 1.0, "max": 3, "level": 7, "after": &"tragen", "prices": [1200, 5000, 25000], "levels": [7, 12, 17]},
+	&"ruf": {"name": "Ameise auf Ruf", "group": "Selbst arbeiten", "base": 1200, "growth": 1.0, "max": 3, "level": 7, "after": &"tragen", "prices": [1200, 5000, 25000], "levels": [7, 12, 17]},
 	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
 	&"bahn": {"name": "Förderbahn", "group": "Personal", "base": 60000, "growth": 1.25, "max": 20, "level": 20, "after": &"einkaeufer"},
 	&"fluegel": {"name": "Zweite Halle", "group": "Personal", "base": 12000, "growth": 1.9, "max": 5, "level": 12},
@@ -289,7 +290,7 @@ const WING_INCOME := 2.0
 const SOLAR_INCOME := 1.5
 const BELT_INCOME := 2.0
 
-# --- BT auf Ruf, je Stufe ---
+# --- Ameise auf Ruf, je Stufe ---
 
 ## So weit weg hört er den Ruf (m), und so schnell kommt er, als Anteil des Höchsttempos. Selbst fahren bleibt schneller.
 const CALL_REACH: Array[float] = [30.0, 400.0, 400.0]
@@ -407,7 +408,7 @@ const QUIRK_MUST := 2
 const BRAVURA_AFTER := 150
 ## Fristen je Stufe in Sekunden, aus Läufen von tools/play_first_order.gd mit typ= abgeleitet.
 ## Doppelfuhre, Abstand der beiden Paletten: ruhig 125–141, normal 82–100, geübt 59–65; steht die zweite fertig
-## neben dem Tor, 21–23. Darunter geht es nur mit beiden zugleich auf dem großen BT.
+## neben dem Tor, 21–23. Darunter geht es nur mit beiden zugleich auf dem BT.
 const PAIR_TIMES: Array[float] = [140.0, 100.0, 65.0, 35.0, 15.0]
 ## Abholfenster, so lange nach dem Abholer war man da: ruhig 65–154, normal 0–85, geübt meist unter 30.
 const WINDOW_TIMES: Array[float] = [120.0, 75.0, 45.0, 25.0, 12.0]
