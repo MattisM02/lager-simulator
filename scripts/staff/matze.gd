@@ -23,6 +23,7 @@ var _tween: Tween
 
 
 func _init() -> void:
+	super()
 	nickname = "Matze"
 	outfit = LOOK
 

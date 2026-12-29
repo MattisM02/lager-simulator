@@ -498,6 +498,11 @@ func _order_of(index: int) -> Order:
 	return null
 
 
+## Was gerade im Weg steht und wer unterwegs ist, auch für Matze.
+func around() -> Surroundings:
+	return _around
+
+
 ## Auch ohne Personal: Die Besprechung sucht damit ihren Platz.
 func grid() -> WalkGrid:
 	_watch_layout()
