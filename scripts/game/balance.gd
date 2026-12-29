@@ -251,6 +251,7 @@ const UPGRADES := {
 	&"solar": {"name": "Solardach", "group": "Geschäft", "base": 20000, "growth": 1.9, "max": 10, "level": 10, "after": &"tor"},
 	&"schulung": {"name": "Schulung", "group": "Personal", "base": 800, "growth": 1.65, "max": 12, "level": 4},
 	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
+	# Bequemlichkeit, kein Zeitgewinn: Gemessen dauert ein Auftrag mit Stufe 1 und 3 so lang wie ohne, man steigt nur seltener auf.
 	&"ruf": {"name": "BT auf Ruf", "group": "Selbst arbeiten", "base": 6000, "growth": 1.0, "max": 3, "level": 7, "after": &"tragen", "prices": [6000, 25000, 90000], "levels": [7, 12, 17]},
 	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
 	&"bahn": {"name": "Förderbahn", "group": "Personal", "base": 60000, "growth": 1.25, "max": 20, "level": 14, "after": &"einkaeufer"},
