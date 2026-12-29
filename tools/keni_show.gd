@@ -56,6 +56,9 @@ func _run() -> void:
 	keni._gaze = Vector2(0.06, 0.0)
 	keni._gaze_for = 9.0
 	await _shoot("gesicht_vorn", at + Vector3(0.08, 1.33, -0.62), at + Vector3(0.0, 1.27, 0.1), 26.0)
+	await _shoot("asche_oben", at + Vector3(0.35, 2.5, -0.45), at + Vector3(0.35, 0.0, -0.1), 50.0)
+	await _shoot("asche_vorn", at + Vector3(0.35, 1.1, -2.2), at + Vector3(0.35, 0.55, 0), 42.0)
+	await _shoot("asche_nah", at + Vector3(0.75, 1.35, -0.75), at + Vector3(0.75, 0.85, -0.2), 40.0)
 	keni._next = 0.0
 	await _wait(0.1)
 	await _wait(1.0)

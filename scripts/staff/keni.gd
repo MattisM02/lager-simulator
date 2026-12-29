@@ -16,7 +16,11 @@ const SIZE := 0.985
 const BENCH := Vector2(1.4, 0.4)
 const SEAT := 0.44
 const BACK := 0.84
-const ASHTRAY := Vector3(-0.62, 0, 0.12)
+## Keni sitzt nicht in der Mitte: So weit rückt die Bank zur Seite, damit der Aschenbecher frei daneben steht.
+const BENCH_SHIFT := 0.18
+const ASHTRAY := Vector3(-0.75, 0, 0.2)
+## Halbmesser von Fuß und Schale (mit Rand), Höhe.
+const ASHTRAY_SIZE := Vector2(0.14, 0.91)
 ## Hüfte und Füße im Raum der Figur (−z vorn).
 const HIP := Vector3(0, SEAT + 0.105, 0.0)
 const FEET: Array[Vector3] = [Vector3(-0.17, 0.01, -0.66), Vector3(0.15, 0.01, -0.5)]
@@ -93,43 +97,45 @@ func _build() -> void:
 	var steel := OuterStairs.steel()
 	var wood := Geo.textured("wood", Color(0.42, 0.27, 0.16), 2.0, 0.8)
 	for side: float in [-1.0, 1.0]:
-		var x := side * (BENCH.x / 2 - 0.14)
+		var x := BENCH_SHIFT + side * (BENCH.x / 2 - 0.14)
 		geo.rod(steel, 0.018, Vector3(x, 0, 0.17), Vector3(x, SEAT - 0.03, 0.17))
 		geo.rod(steel, 0.018, Vector3(x, 0, -0.2), Vector3(x, SEAT - 0.03, -0.17))
 		geo.rod(steel, 0.018, Vector3(x, SEAT - 0.03, 0.19), Vector3(x, SEAT - 0.03, -0.18))
 		geo.rod(steel, 0.018, Vector3(x, SEAT - 0.03, -0.18), Vector3(x, BACK, -0.27))
 	for i in 4:
-		geo.box(wood, Vector3(BENCH.x, 0.03, 0.085), Vector3(0, SEAT - 0.005, 0.155 - i * 0.1), Vector3.ZERO, 0.006)
+		geo.box(wood, Vector3(BENCH.x, 0.03, 0.085), Vector3(BENCH_SHIFT, SEAT - 0.005, 0.155 - i * 0.1), Vector3.ZERO, 0.006)
 	for i in 3:
-		geo.box(wood, Vector3(BENCH.x, 0.085, 0.024), Vector3(0, SEAT + 0.15 + i * 0.105, -0.19 - i * 0.022), Vector3(-12, 0, 0), 0.006)
-	_ashtray(geo)
-	var shown := geo.instance(self, "Bench")
-	shown.layers = Layers.OUTDOOR
+		geo.box(wood, Vector3(BENCH.x, 0.085, 0.024), Vector3(BENCH_SHIFT, SEAT + 0.15 + i * 0.105, -0.19 - i * 0.022), Vector3(-12, 0, 0), 0.006)
+	geo.instance(self, "Bench").layers = Layers.OUTDOOR
+	var stand := Geo.new()
+	_ashtray(stand)
+	stand.instance(self, "Ashtray").layers = Layers.OUTDOOR
 	var body := StaticBody3D.new()
 	body.collision_layer = Layers.WORLD
 	body.collision_mask = 0
 	add_child(body)
-	Geo.collider(body, Vector3(BENCH.x, BACK, 0.46), Vector3(0, BACK / 2, -0.04))
+	Geo.collider(body, Vector3(BENCH.x, BACK, 0.46), Vector3(BENCH_SHIFT, BACK / 2, -0.04))
 	Geo.collider(body, Vector3(0.46, 1.3, 0.36), Vector3(0, 0.65, -0.02))
 	Geo.collider(body, Vector3(0.46, 0.55, 0.65), Vector3(0, 0.275, 0.42))
-	Geo.collider(body, Vector3(0.26, 0.95, 0.26), ASHTRAY + Vector3.UP * 0.475)
+	Geo.collider(body, Vector3(ASHTRAY_SIZE.x * 2, ASHTRAY_SIZE.y, ASHTRAY_SIZE.x * 2), ASHTRAY + Vector3.UP * ASHTRAY_SIZE.y / 2)
 
 
 func _ashtray(geo: Geo) -> void:
 	var steel := Geo.material(Color(0.55, 0.56, 0.58), 0.35, 0.85)
 	var dark := Geo.material(Color(0.06, 0.06, 0.065), 0.6, 0.4)
-	geo.cylinder(dark, 0.14, 0.03, ASHTRAY + Vector3.UP * 0.015, Vector3.ZERO, -1.0, 24)
+	geo.cylinder(dark, ASHTRAY_SIZE.x, 0.03, ASHTRAY + Vector3.UP * 0.015, Vector3.ZERO, -1.0, 24)
 	geo.cylinder(steel, 0.04, 0.78, ASHTRAY + Vector3.UP * 0.42, Vector3.ZERO, -1.0, 16)
 	geo.cylinder(steel, 0.06, 0.1, ASHTRAY + Vector3.UP * 0.85, Vector3.ZERO, 0.125, 24)
-	geo.ring(steel, 0.125, 0.007, ASHTRAY + Vector3.UP * 0.9)
-	geo.cylinder(Geo.textured("concrete", Color(0.62, 0.55, 0.43), 2.0), 0.116, 0.012, ASHTRAY + Vector3.UP * 0.89, Vector3.ZERO, -1.0, 24)
+	geo.ring(steel, 0.125, 0.007, ASHTRAY + Vector3.UP * 0.906)
+	geo.cylinder(Geo.textured("concrete", Color(0.62, 0.55, 0.43), 2.0), 0.116, 0.012, ASHTRAY + Vector3.UP * 0.897, Vector3.ZERO, -1.0, 24)
 	var white := Geo.material(Color(0.86, 0.85, 0.81), 0.9)
 	var filter := Geo.material(Color(0.72, 0.4, 0.14), 0.9)
 	var ash := Geo.material(Color(0.07, 0.065, 0.06), 1.0)
 	for i in 8:
 		var turn := i * 2.4
-		var at := ASHTRAY + Vector3(cos(turn), 0, sin(turn)) * (0.025 + 0.0095 * i) + Vector3.UP * 0.899
 		var way := Vector3(cos(i * 1.7), 0.0 if i % 3 else 1.6, sin(i * 1.7)).normalized()
+		# Die Mitte jeder Kippe liegt höchstens 7,5 cm außen, so bleibt sie ganz im Sand (11,6 cm).
+		var at := ASHTRAY + Vector3(cos(turn), 0, sin(turn)) * (0.022 + 0.0075 * i) + Vector3.UP * 0.906 - Vector3(way.x, 0, way.z) * 0.017
 		geo.rod(ash, 0.0042, at, at + way * 0.004, 6)
 		geo.rod(white, 0.004, at + way * 0.004, at + way * 0.014, 6)
 		geo.rod(filter, 0.0041, at + way * 0.014, at + way * 0.034, 6)

@@ -55,6 +55,67 @@ func test_keni_keeps_his_elbow_on_the_backrest() -> void:
 	check(off[1] < 4.0, "Der Unterarm hängt %.0f Grad daneben" % off[1])
 
 
+func test_keni_ashtray_stands_clear_of_everything() -> void:
+	await _open()
+	var stand: MeshInstance3D = _keni.get_node("Ashtray")
+	var box := stand.global_transform * stand.get_aabb()
+	check(box.size.x < Keni.ASHTRAY_SIZE.x * 2 + 0.01 and box.size.z < Keni.ASHTRAY_SIZE.x * 2 + 0.01, "Kippen ragen heraus: %s" % box.size)
+	var around := box.grow(0.05)
+	var seen := 0
+	# Jedes Dreieck von Bank, Geländer, Wand und allem anderen am Eingang, nur nicht der Boden darunter
+	for other: MeshInstance3D in _game.entrance.find_children("*", "MeshInstance3D", true, false):
+		if other == stand or other.mesh == null or _keni._avatar.is_ancestor_of(other) or not (other.global_transform * other.get_aabb()).intersects(around):
+			continue
+		seen += 1
+		var faces := other.mesh.get_faces()
+		for i in range(0, faces.size(), 3):
+			var part := AABB(other.global_transform * faces[i], Vector3.ZERO)
+			part = part.expand(other.global_transform * faces[i + 1]).expand(other.global_transform * faces[i + 2])
+			if part.end.y > 0.02 and part.intersects(around):
+				check(false, "Zu dicht am Aschenbecher: %s bei %s" % [other.name, part])
+				break
+	check(seen > 0, "Nichts in der Nähe geprüft")
+	# Fest für Spieler und getragene Kisten
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = BoxShape3D.new()
+	(query.shape as BoxShape3D).size = Vector3(0.05, 0.05, 0.05)
+	query.collision_mask = Layers.WORLD
+	for high: float in [0.1, 0.5, 0.88]:
+		query.transform = Transform3D(Basis.IDENTITY, _keni.to_global(Keni.ASHTRAY + Vector3(0, high, 0.12)))
+		check(not _player.get_world_3d().direct_space_state.intersect_shape(query).is_empty(), "Der Aschenbecher ist bei %.2f m durchlässig" % high)
+
+
+func test_keni_never_touches_the_ashtray() -> void:
+	await _open()
+	await _stand(_keni.global_position + Vector3(-0.3, 0.02, -1.5))
+	await _until(func() -> bool: return _keni._avatar.visible)
+	var rig := _keni._avatar._rig
+	var skeleton := rig.get_skeleton()
+	var bones: Array[int] = []
+	for bone in skeleton.get_bone_count():
+		var title := skeleton.get_bone_name(bone)
+		if title.contains(" R ") and ["Forearm", "Hand", "Finger", "Calf", "Foot", "Toe"].any(func(part: String) -> bool: return title.contains(part)):
+			bones.append(bone)
+	var closest := [INF, 0, INF]
+	rig.modification_processed.connect(func() -> void:
+		var points: Array[Vector3] = [_keni._smoke.global_position]
+		for bone in bones:
+			points.append(skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin)
+		for at in points:
+			var away := _keni.to_local(at) - Keni.ASHTRAY
+			if away.y < Keni.ASHTRAY_SIZE.y + 0.06:
+				closest[0] = minf(closest[0], Vector2(away.x, away.z).length() - Keni.ASHTRAY_SIZE.x)
+		closest[1] += 1
+		closest[2] = minf(closest[2], (skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 R Hand")).origin).distance_to(_keni.to_global(_keni._breath.position))))
+	# Ein ganzer Zug: hoch, ziehen, wieder herunter
+	_keni._next = 0.0
+	await physics_frames(260)
+	check(closest[1] > 100 and closest[2] < 0.3, "Kein ganzer Zug: %s" % [closest])
+	# Knochen liegen bis zu 5 cm unter der Haut.
+	check(closest[0] > 0.1, "Kenis Arm oder Bein kommt dem Aschenbecher bis auf %.2f m nahe" % closest[0])
+	print("Abstand Arm/Bein zum Aschenbecher: %.2f m" % closest[0])
+
+
 func test_keni_leaves_the_way_to_the_door_free() -> void:
 	await _open()
 	check(Entrance.LANDING.get_area() > 8.5 and Entrance.LANDING.get_area() < 10.0, "Podest: %.1f m²" % Entrance.LANDING.get_area())
