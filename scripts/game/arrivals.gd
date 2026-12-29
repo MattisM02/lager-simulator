@@ -52,7 +52,7 @@ func _create(slot: int) -> Dictionary:
 	on_floor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	on_floor.position = Hall.inbound_slot(slot) + Vector3.UP * 0.03
 	add_child(on_floor)
-	var label := Geo.sign_text(self, "", Hall.inbound_slot(slot), 0.26, color.lerp(Color.WHITE, 0.55))
+	var label := Geo.sign_text(self, "", Hall.inbound_slot(slot), Lettering.GATE, color.lerp(Color.WHITE, 0.55))
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.outline_size = 30
 	label.outline_modulate = Color(0.04, 0.05, 0.08)

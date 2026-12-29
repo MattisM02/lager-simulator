@@ -1,0 +1,119 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "NÄCHSTER AUFTRAG"
+msgstr "NEXT ORDER"
+
+msgid "Team packt %d"
+msgstr "Team packing %d"
+
+msgid "Team packt"
+msgstr "Team is packing"
+
+msgid "Alles verladen"
+msgstr "All loaded"
+
+msgid "LISTE VOLL"
+msgstr "LIST FULL"
+
+msgid "Das Team packt"
+msgstr "The team is packing"
+
+msgid "alle Aufträge"
+msgstr "all orders"
+
+msgid "Frei"
+msgstr "Free"
+
+msgid "kein Ziel"
+msgstr "no target"
+
+msgid "GABEL"
+msgstr "FORK"
+
+msgid "leere Palette"
+msgstr "empty pallet"
+
+msgid "AB ZU WA %d"
+msgstr "OFF TO WA %d"
+
+msgid "LADUNG"
+msgstr "LOAD"
+
+msgid "Stopp"
+msgstr "Stop"
+
+msgid "ZURÜCK"
+msgstr "REVERSE"
+
+msgid "Platz hinten"
+msgstr "space behind"
+
+msgid "EILAUFTRAG %d"
+msgstr "RUSH ORDER %d"
+
+msgid "AUFTRAG %d"
+msgstr "ORDER %d"
+
+msgid "Tor WA %d"
+msgstr "Gate WA %d"
+
+msgid "Kein Auftrag"
+msgstr "No order"
+
+msgid "FERTIG"
+msgstr "DONE"
+
+msgid "Alle Fahrzeuge haben jetzt Zierstreifen."
+msgstr "All vehicles now have racing stripes."
+
+msgid "Stapler und BT glänzen in Chrom, das Fahrrad ist jetzt ein E-Bike."
+msgstr "Forklift and pallet jack shine in chrome, the bike is now an e-bike."
+
+msgid "Alle Fahrzeuge haben jetzt Unterbodenlicht."
+msgstr "All vehicles now have underglow."
+
+msgid "Die Förderbahn läuft: Kisten fahren jetzt über der Fahrgasse."
+msgstr "The conveyor is running: crates now travel above the aisle."
+
+msgid "Stapler und BT haben jetzt goldene Hydraulik."
+msgstr "Forklift and pallet jack now have golden hydraulics."
+
+msgid "Stapler und BT haben jetzt Lichtkanten an der Gabel."
+msgstr "Forklift and pallet jack now have light strips on the fork."
+
+msgid "Stapler und BT haben jetzt eine goldene Gabel."
+msgstr "Forklift and pallet jack now have a golden fork."
+
+msgid "VERDIENST JE MINUTE"
+msgstr "EARNINGS PER MINUTE"
+
+msgid "Letzte 4 Minuten"
+msgstr "Last 4 minutes"
+
+msgid "OFFENE AUFTRÄGE"
+msgstr "OPEN ORDERS"
+
+msgid "Am Leitstand kannst du Kunden anrufen"
+msgstr "You can call customers at the control desk"
+
+msgid "STUFE %d"
+msgstr "LEVEL %d"
+
+msgid "Noch %s XP bis Stufe %d"
+msgstr "%s XP to level %d"
+
+msgid "%s verladen"
+msgstr "%s loaded"
+
+msgid "Serie ×%d"
+msgstr "Streak ×%d"
+
+msgid "Beste Serie ×%d"
+msgstr "Best streak ×%d"
+
+msgid "GABELKAMERA"
+msgstr "FORK CAMERA"

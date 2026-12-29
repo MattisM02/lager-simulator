@@ -95,15 +95,15 @@ func can_buy(id: StringName) -> bool:
 ## Hinweis zum anvisierten Fach. Nur wo ein Kauf möglich ist, steht die Taste davor.
 func offer(id: StringName) -> String:
 	var progress := _game.progress
-	var title: String = Progress.UPGRADES[id].name
+	var title := tr(Progress.UPGRADES[id].name)
 	if not progress.is_unlocked(id):
-		return "%s   ·   ab Lagerstufe %d" % [title, Progress.UPGRADES[id].level]
+		return tr("%s   ·   ab Lagerstufe %d") % [title, progress.needed(id)]
 	if progress.is_maxed(id):
-		return "%s   ·   voll ausgebaut" % title
+		return tr("%s   ·   voll ausgebaut") % title
 	var price := progress.price(id)
 	if _game.money < price:
-		return "%s   ·   es fehlen noch %s" % [title, Ui.euro(price - _game.money)]
-	return "E  %s kaufen   ·   %s   ·   %s" % [title, Ui.euro(price), progress.effect(id, progress.count(id) + 1)]
+		return tr("%s   ·   es fehlen %s") % [title, Ui.euro(price - _game.money)]
+	return tr("E  %s kaufen   ·   %s   ·   %s") % [title, Ui.euro(price), progress.effect(id, progress.count(id) + 1)]
 
 
 func buy(id: StringName) -> void:
@@ -139,7 +139,7 @@ func _cheer(id: StringName) -> void:
 	var middle := _corner(id) + Vector3(CELL.x / 2, CELL.y / 2 - 0.03, 0)
 	if _gain:
 		_gain.queue_free()
-	_gain = _text(_game.progress.effect(id, _game.progress.count(id)), middle + Vector3(0, 0.1, DEPTH + 0.05), 0.12, Color(1.0, 0.8, 0.25))
+	_gain = _text(_game.progress.effect(id, _game.progress.count(id)), middle + Vector3(0, 0.1, DEPTH + 0.05), Lettering.RACK, Color(1.0, 0.8, 0.25))
 	_gain.name = "Gain"
 	_gain.no_depth_test = true
 	_gain.outline_size = 26
@@ -173,13 +173,13 @@ func _show_prices() -> void:
 		if progress.is_maxed(id):
 			text = "voll"
 		elif not progress.is_unlocked(id):
-			text = "ab Stufe %d" % Progress.UPGRADES[id].level
+			text = tr("ab Stufe %d") % progress.needed(id)
 		if label.text != text:
 			label.text = text
 		var color := AFFORDABLE if open else TOO_DEAR
 		if label.modulate != color:
 			label.modulate = color
-	var note := "%d kaufbar" % ready if ready else ""
+	var note := tr("%d kaufbar") % ready if ready else ""
 	if _header.text != note:
 		_header.text = note
 
@@ -282,13 +282,13 @@ func _build_shelves() -> void:
 	for i in 3:
 		geo.box(steel, Vector3(WIDTH, 0.025, DEPTH), Vector3(0, BOTTOM + i * CELL.y, DEPTH / 2), Vector3.ZERO, 0.004)
 	geo.box(blue, Vector3(WIDTH + 0.025, 0.17, DEPTH), Vector3(0, BOTTOM + height + 0.095, DEPTH / 2), Vector3.ZERO, 0.01)
-	_text("AUSBAUTEN", Vector3(0, BOTTOM + height + 0.095, DEPTH + 0.014), 0.12, Color.WHITE)
+	_text("AUSBAUTEN", Vector3(0, BOTTOM + height + 0.095, DEPTH + 0.014), Lettering.RACK, Color.WHITE)
 	for id: StringName in GRID:
 		var corner := _corner(id)
 		geo.box(blue, Vector3(CELL.x - 0.03, 0.09, 0.012), corner + Vector3(CELL.x / 2, CELL.y - 0.06, DEPTH - 0.01))
-		var title := _text(Progress.UPGRADES[id].name, corner + Vector3(0.04, CELL.y - 0.06, DEPTH + 0.012), 0.062, Color.WHITE)
+		var title := _text(Progress.UPGRADES[id].name, corner + Vector3(0.04, CELL.y - 0.06, DEPTH + 0.012), Lettering.NOTICE, Color.WHITE)
 		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		_counts[id] = _text("", corner + Vector3(CELL.x - 0.04, CELL.y - 0.06, DEPTH + 0.012), 0.062, Color.WHITE)
+		_counts[id] = _text("", corner + Vector3(CELL.x - 0.04, CELL.y - 0.06, DEPTH + 0.012), Lettering.NOTICE, Color.WHITE)
 		_counts[id].horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		var grid: Vector2i = GRID[id]
 		# Zwischenböden, wo Dinge stehen; Papier und Medaillen hängen an der Rückwand.
@@ -299,8 +299,8 @@ func _build_shelves() -> void:
 				geo.rod(steel, 0.008, _place(id, i) + Vector3(0, 0.62, -DEPTH / 2), _place(id, i) + Vector3(0, 0.64, -0.02))
 		# Preisschild an der Vorderkante des Fachbodens
 		geo.box(dark, Vector3(0.4, 0.09, 0.008), corner + Vector3(CELL.x / 2, 0.058, DEPTH + 0.004), Vector3.ZERO, 0.003)
-		_prices[id] = _text("", corner + Vector3(CELL.x / 2, 0.058, DEPTH + 0.012), 0.066, Color.WHITE)
-	_header = _text("", Vector3(WIDTH / 2 - 0.05, BOTTOM + height + 0.095, DEPTH + 0.014), 0.085, AFFORDABLE)
+		_prices[id] = _text("", corner + Vector3(CELL.x / 2, 0.058, DEPTH + 0.012), Lettering.NOTICE, Color.WHITE)
+	_header = _text("", Vector3(WIDTH / 2 - 0.05, BOTTOM + height + 0.095, DEPTH + 0.014), Lettering.NOTICE, AFFORDABLE)
 	_header.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	geo.instance(self, "Shelves").layers = Layers.INDOOR
 	_body = StaticBody3D.new()
