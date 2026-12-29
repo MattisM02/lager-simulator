@@ -5162,7 +5162,7 @@ func test_plan_opens_with_few_tiles() -> void:
 	_tap(KEY_2)
 	await _frames(2)
 	check(planner.tool == &"", "Eine Ziffer wählt eine Kachel, die nicht da ist")
-	_tap(KEY_5)
+	_tap(KEY_4)
 	await _frames(2)
 	check(planner.tool == &"bt", "Die Ziffer der Ameise hat sich verschoben: %s" % planner.tool)
 	planner.tool = &""
