@@ -4,7 +4,7 @@ extends RefCounted
 ## Neue Packung: Zeile in Packs.CATALOG, Zeile in LOOKS, dann tools/pack_prints.gd laufen lassen.
 ##   form   karton, regalkarton (vorn ausgeschnitten), tablett, folie, sechser (bedruckte Folie um Runde),
 ##          weinkarton, kasten, sack
-##   item   was darin steckt: dose, glas, flasche, rolle, block, beutel, flakon, eier
+##   item   was darin steckt: dose, glas, flasche, rolle, block, beutel, flakon, eier, becher
 ##   grid   Stück nebeneinander, übereinander, hintereinander
 ##   board  Farbe von Pappe oder Kasten; paper, accent Farben des Aufdrucks; tint Inhalt; cap Deckel
 ##   low    Höhe des Ausschnitts bzw. des Randes als Anteil der Höhe
@@ -52,6 +52,12 @@ const LOOKS := {
 	&"apfelsaft": {"form": "folie", "item": "block", "grid": Vector3i(4, 1, 2), "paper": Color(0.62, 0.78, 0.24), "accent": Color(0.75, 0.1, 0.1), "motif": "apfel", "brand": "Saftmops", "note": "8 × 1 l"},
 	&"milch": {"form": "tablett", "item": "block", "grid": Vector3i(4, 1, 3), "low": 0.28, "board": WHITE, "paper": Color(0.95, 0.96, 0.98), "accent": Color(0.14, 0.4, 0.75), "motif": "kuh", "brand": "Kuhnigunde", "note": "12 × 1 l"},
 	&"eier": {"form": "tablett", "item": "eier", "grid": Vector3i(2, 3, 3), "low": 0.2, "board": KRAFT, "paper": Color(0.94, 0.88, 0.5), "accent": Color(0.6, 0.28, 0.1), "tint": Color(0.46, 0.47, 0.45), "motif": "ei", "brand": "Gackerliese", "note": "18 × 10 Stück"},
+	&"joghurt": {"form": "tablett", "item": "becher", "grid": Vector3i(4, 2, 4), "low": 0.2, "board": WHITE, "paper": Color(0.97, 0.95, 0.96), "accent": Color(0.86, 0.16, 0.36), "cap": Color(0.93, 0.42, 0.56), "motif": "beere", "brand": "Cremelda", "note": "32 × 150 g"},
+	&"butter": {"form": "regalkarton", "item": "block", "grid": Vector3i(4, 2, 5), "low": 0.5, "board": Color(0.98, 0.8, 0.2), "paper": Color(0.99, 0.9, 0.5), "accent": Color(0.08, 0.32, 0.6), "motif": "butter", "brand": "Streichfried", "note": "40 × 250 g"},
+	&"kaese": {"form": "karton", "board": Color(0.96, 0.62, 0.12), "accent": Color(0.7, 0.14, 0.08), "motif": "kaese", "brand": "Löcherich", "note": "24 × 400 g"},
+	&"frischmilch": {"form": "kasten", "item": "flasche", "grid": Vector3i(4, 1, 3), "low": 0.42, "board": Color(0.3, 0.62, 0.86), "paper": Color(0.3, 0.66, 0.3), "accent": Color(0.98, 0.98, 0.96), "tint": Color(0.95, 0.95, 0.92), "cap": Color(0.16, 0.55, 0.2), "motif": "kuh", "brand": "Kuhnigunde", "note": "12 × 1 l"},
+	&"tiefkuehlpizza": {"form": "karton", "board": Color(0.1, 0.34, 0.22), "accent": Color(0.95, 0.9, 0.78), "motif": "pizza", "brand": "Ofenfritz", "note": "10 × 380 g"},
+	&"eis": {"form": "tablett", "item": "becher", "grid": Vector3i(3, 2, 2), "low": 0.16, "board": Color(0.62, 0.86, 0.94), "paper": Color(0.7, 0.9, 0.96), "accent": Color(0.93, 0.36, 0.56), "cap": Color(0.98, 0.95, 0.86), "motif": "eis", "brand": "Schleckmatz", "note": "12 × 900 ml"},
 	&"bierkasten": {"form": "kasten", "item": "flasche", "grid": Vector3i(5, 1, 4), "low": 0.6, "board": Color(0.52, 0.09, 0.08), "paper": Color(0.94, 0.9, 0.78), "accent": Color(0.97, 0.85, 0.5), "tint": Color(0.16, 0.06, 0.015), "cap": Color(0.85, 0.7, 0.3), "motif": "hopfen", "brand": "Hopfenkauz", "note": "20 × 0,5 l"},
 	&"bierdosen": {"form": "tablett", "item": "dose", "grid": Vector3i(6, 1, 4), "low": 0.24, "board": KRAFT, "paper": Color(0.92, 0.9, 0.84), "accent": Color(0.12, 0.34, 0.2), "motif": "hopfen", "brand": "Hopfenkauz", "note": "24 × 0,5 l"},
 	&"rotwein": {"form": "weinkarton", "item": "flasche", "grid": Vector3i(3, 1, 2), "board": WHITE, "accent": Color(0.48, 0.05, 0.13), "tint": Color(0.03, 0.05, 0.02), "cap": Color(0.45, 0.04, 0.1), "motif": "traube", "brand": "Rebentraut", "note": "6 × 0,75 l"},
@@ -501,6 +507,8 @@ func _item(cell: Vector3, foot: Vector3, hide: String, from: float, stuff: float
 			rings = [[r * 0.98, 0.0, r * 0.98, h * 0.16, tint, GLASS], [r * 0.985, h * 0.16, r * 0.985, h * 0.68, tint, PAPER, "label"], [r * 0.98, h * 0.68, r * 0.78, h * 0.82, tint, GLASS], [r * 0.84, h * 0.82, r * 0.84, h, cap, METAL], [r * 0.84, h, 0.0, h, cap, METAL]]
 		"flasche":
 			rings = [[r * 0.97, 0.0, r * 0.97, h * 0.2, tint, GLASS], [r * 0.98, h * 0.2, r * 0.98, h * 0.5, tint, PAPER, "label"], [r * 0.97, h * 0.5, r * 0.9, h * 0.62, tint, GLASS], [r * 0.9, h * 0.62, r * 0.34, h * 0.8, tint, GLASS], [r * 0.34, h * 0.8, r * 0.32, h * 0.91, tint, GLASS], [r * 0.38, h * 0.91, r * 0.38, h, cap, PAPER], [r * 0.38, h, 0.0, h, cap, PAPER]]
+		"becher":
+			rings = [[r * 0.76, 0.0, r * 0.94, h * 0.86, tint, PAPER, "label"], [r * 0.99, h * 0.86, r * 0.99, h * 0.97, cap, PAPER], [r * 0.99, h * 0.97, 0.0, h * 0.985, cap, PAPER]]
 		"rolle":
 			var layer: float = h / _look.layers
 			for i: int in _look.layers:

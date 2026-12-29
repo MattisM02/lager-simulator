@@ -225,6 +225,7 @@ func _ready() -> void:
 		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70))
 	var fresh_start := not _saved.has("racks")
 	Goods.level = 1
+	Goods.cool = 0
 	Goods.kept.clear()
 	Goods.unsold.clear()
 	add_child(spills)
@@ -236,6 +237,7 @@ func _ready() -> void:
 		progress.variety.start(rng.randi())
 		progress.from_save(_saved.get("progress", {}))
 		Goods.level = progress.level
+		Goods.cool = progress.count(&"kuehle")
 		_set_up()
 		arrived = progress.site > 0
 		day.from_save(_saved.get("day", {}))
@@ -904,6 +906,8 @@ func buy_upgrade(id: StringName) -> bool:
 		message.emit(news)
 	if id == &"bahn" and progress.count(id) == 1:
 		_open_part(Vector3(0, 0, player.global_position.z), "Förderbahn läuft")
+	if id == &"kuehle":
+		_grow_listing(Goods.level)
 	if id == &"gang" and progress.count(id) == 1:
 		lend_forklift()
 		message.emit("Gang 1 ist offen, der Stapler gehört dazu")
@@ -2202,7 +2206,7 @@ func _keep_goods() -> void:
 	for order in orders + jobs.list.reduce(func(all: Array[Order], job: Job) -> Array[Order]: return all + job.ahead, [] as Array[Order]):
 		there.merge(order.lines)
 	for good: StringName in there:
-		if Goods.is_pack(good) and Goods.level_of(good) > Goods.level:
+		if Goods.is_pack(good) and Goods.level_of(good) > Goods.level and not Goods.is_cool(good):
 			Goods.kept.append(good)
 
 
@@ -2216,6 +2220,7 @@ func _note_unsold() -> void:
 func _grow_listing(level: int) -> void:
 	var before := Goods.listed()
 	Goods.level = level
+	Goods.cool = progress.count(&"kuehle")
 	var fresh := Goods.listed().filter(func(good: StringName) -> bool: return good not in before)
 	if fresh:
 		message.emit(tr("Neu im Sortiment: %s") % ", ".join(fresh.map(_with_trait)))
@@ -2632,6 +2637,7 @@ func from_save(data: Dictionary) -> void:
 			progress.owned[role] = maxi(progress.count(role), 1)
 	flow.from_save(data.get("flow", {}))
 	Goods.level = progress.level
+	Goods.cool = progress.count(&"kuehle")
 	day.from_save(data.get("day", {}))
 	if data.south > hall.south:
 		hall.south = minf(data.south, Hall.MAX_SOUTH)
