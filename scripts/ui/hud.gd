@@ -274,7 +274,8 @@ func _process(delta: float) -> void:
 	var menu := _shop.is_open or _welcome.visible or _day.is_open or _day.drive != null or _meeting.is_open
 	if _welcome.visible and not _game.curtained:
 		_welcome.count_up()
-	_notices.hold = _shop.is_open
+	# Vor einem Fenster in der Bildmitte tritt alles andere zurück, auch Feiern warten.
+	_notices.hold = menu
 	if _shop.warm != _game.warm_up:
 		_shop.warm = _game.warm_up
 		_status.warm = _game.warm_up
@@ -314,9 +315,8 @@ func _process(delta: float) -> void:
 	_fork_view.tick(delta, null if menu else shown, player.rig.zoom < lerpf(CameraRig.THIRD_NEAR, CameraRig.THIRD, 0.6))
 	# Der Flug zur Ankunft gehört dem neuen Standort.
 	var arriving := player.rig.is_arriving()
-	# Unter dem Laden steht dasselbe noch einmal: Halb verdeckt wäre es nur Unruhe.
-	_status.visible = not _shop.is_open
-	_orders.visible = not _shop.is_open and _game.day.is_working()
+	_status.visible = not menu
+	_orders.visible = not menu and _game.day.is_working()
 	_day.tick(delta, _shop.is_open or _welcome.visible)
 	_meeting.tick(delta)
 	if not menu:

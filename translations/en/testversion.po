@@ -6,3 +6,7 @@ msgstr ""
 
 msgid "auf dem Weg zur Schicht"
 msgstr "on the way to work"
+
+#: scripts/player/keymap.gd
+msgid "BT rufen"
+msgstr "Call pallet jack"

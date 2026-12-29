@@ -6,6 +6,12 @@ extends SceneTree
 const CODE := "res://scripts"
 ## In diesen Aufrufen stehen Texte für den Spieler.
 const CALLS := "(\\btr|\\btr_n|Words\\.of|Words\\.many)\\($"
+## Daran erkennt man deutschen Text: Umlaute, Großschreibung, mehrere Wörter, Prozent, Euro.
+const GERMAN := "[äöüßÄÖÜ]|^[^a-zA-Z]*[A-Z][a-z]+|[a-z] [a-zA-Z]|[A-Z] [a-zäöü]{2}|[A-Z]{3}|%%|.€|€."
+## Ein kleines Wort wie „selbst“ sieht aus wie eine Kennung. Text ist es, wenn es gleich angezeigt wird ...
+const SHOWN := "\\.(text|tooltip_text) = $"
+## ... oder wenn es in einer Liste aus lauter Texten neben einem steht, der sicher einer ist: ["Aufträge", "selbst", "Kisten"]
+const LIST := "\\[\"[^\"]*\"(, \"[^\"]*\")+\\]"
 ## Nach diesen Anfängen steht kein Text für den Spieler: Namen von Knoten, Dateien, Gruppen, Schilder an der Wand.
 const SILENT := "(&|\\^|\\$|%|@\\w+\\(|\\b(instance|collider|get_node\\w*|has_node|find_child\\w*|load|set_shader_parameter|is_action\\w*" \
 		+ "|get_action\\w*|assert|push_\\w+|print\\w*|get_setting|get_environment|has_section_key|set_meta|get_meta|has_meta|add_theme_\\w+|get_theme_\\w+" \
@@ -97,7 +103,7 @@ static func texts() -> Array[Dictionary]:
 	var literal := RegEx.create_from_string("\"((?:[^\"\\\\]|\\\\.)*)\"|#.*$")
 	var call := RegEx.create_from_string(CALLS)
 	var silent := RegEx.create_from_string(SILENT)
-	var german := RegEx.create_from_string("[äöüßÄÖÜ]|^[^a-zA-Z]*[A-Z][a-z]+|[a-z] [a-zA-Z]|[A-Z]{3}|%%|.€|€.")
+	var german := RegEx.create_from_string(GERMAN)
 	var form := RegEx.create_from_string("%[-+0-9.*]*[a-z]")
 	for file in _files(CODE):
 		if file.ends_with("/words.gd"):
@@ -114,11 +120,26 @@ static func texts() -> Array[Dictionary]:
 					if file == PRINTS:
 						continue
 					var bare := form.sub(raw, "", true)
-					if not german.search(bare) or silent.search(before) or ClassDB.class_exists(raw) or raw.begins_with("Bip01") \
+					if not german.search(bare) and not is_small_text(row, found.get_start()) or silent.search(before) or ClassDB.class_exists(raw) or raw.begins_with("Bip01") \
 							or raw == raw.to_upper() and PAINTED.any(func(folder: String) -> bool: return file.begins_with(folder)):
 						continue
 				result.append({"file": file.trim_prefix("res://"), "line": at, "raw": raw, "text": _plain(raw)})
 	return result
+
+
+## Ob das kleingeschriebene Wort an dieser Stelle der Zeile doch ein Text für den Spieler ist.
+static func is_small_text(row: String, at: int) -> bool:
+	if not RegEx.create_from_string("^\"[a-zäöüß]{2,}\"").search(row.substr(at)):
+		return false
+	if RegEx.create_from_string(SHOWN).search(row.left(at)):
+		return true
+	var german := RegEx.create_from_string(GERMAN)
+	for group in RegEx.create_from_string(LIST).search_all(row):
+		if group.get_start() < at and at < group.get_end():
+			for other in RegEx.create_from_string("\"([^\"]*)\"").search_all(group.get_string()):
+				if german.search(other.get_string(1)):
+					return true
+	return false
 
 
 static func _files(folder: String) -> PackedStringArray:
