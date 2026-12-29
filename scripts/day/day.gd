@@ -13,6 +13,10 @@ signal began(number: int)
 signal leaving(drive: Drive)
 ## An der Tafel im Büro: die Ausbauten zeigen.
 signal board_used
+## Am Funkgerät im Büro: Die Ansage lässt sich ändern.
+signal radio_used
+## Vor den Andenken an die Meilensteine.
+signal trophies_used
 
 ## MORNING: vom Auto bis zur Stempeluhr. WORK: eingestempelt. EVENING: ausgestempelt, auf dem Weg
 ## zum Auto. HOME: Der Tag ist abgerechnet, bis es weitergeht.
@@ -38,6 +42,10 @@ var running := false
 ## Schwerpunkt aus der Ansage und wie viel davon heute das Ziel ist. Leer an Tagen ohne Ansage.
 var focus := &""
 var goal := 0
+## Stand der Zählung, als die Ansage geändert wurde; davor zählt nichts für das neue Ziel.
+var goal_from := 0
+## Heute schon gefunkt? Einmal am Tag hört das Team zu.
+var radioed := false
 var meeting: Meeting
 ## Was man auf Heimfahrten mitgebracht hat (Drive.STANDS); steht auf dem Armaturenbrett.
 var gifts: Array[StringName] = []
@@ -54,7 +62,6 @@ var _last := {}
 var _said_end := false
 var _nodding := false
 var _busy := 0.0
-var _sun_shown := -100.0
 
 var _game: Game
 var _place: Entrance
@@ -130,15 +137,6 @@ func part() -> float:
 	return clampf((minutes - Balance.DAY_START) / (Balance.DAY_END - Balance.DAY_START), 0.0, 1.0)
 
 
-## Die Sonne steht mittags am kräftigsten, morgens und abends etwas schwächer und wärmer.
-func sun_strength() -> float:
-	return lerpf(0.82, 1.0, sin(part() * PI)) if running else 1.0
-
-
-func sun_tint() -> Color:
-	return Color(1.0, 0.93, 0.84).lerp(Color.WHITE, sin(part() * PI)) if running else Color.WHITE
-
-
 # --- Ablauf -------------------------------------------------------------------------------------
 
 
@@ -151,6 +149,8 @@ func arrive() -> void:
 	_said_end = false
 	focus = &""
 	goal = 0
+	goal_from = 0
+	radioed = false
 	_game.progress.variety.clocked = false
 	incidents.begin(number)
 	_count()
@@ -222,15 +222,7 @@ func _process(delta: float) -> void:
 	_place.show_time(minutes)
 	_place.show_lunch(is_lunch())
 	_skip(delta)
-	_drift()
-
-
-## Das Licht wandert kaum merklich mit der Uhr.
-func _drift() -> void:
-	if absf(minutes - _sun_shown) < 8.0:
-		return
-	_sun_shown = minutes
-	_game.weather.show_light()
+	_game.weather.daylight.minutes = minutes
 
 
 func _skip(delta: float) -> void:
@@ -290,6 +282,24 @@ func _begin(at: int, day: StringName, on: StringName) -> void:
 	_game.crew.dismiss()
 
 
+## Neue Ansage über Funk, einmal am Tag. Das neue Ziel verlangt so viel, wie vom Tag noch übrig ist.
+func change_focus(on: StringName) -> void:
+	if not can_radio() or on == focus or not Briefing.FOCUS.has(on):
+		return
+	radioed = true
+	var left := clampf((Balance.DAY_END - minutes) / (Balance.DAY_END - Balance.DAY_START), 0.0, 1.0)
+	focus = on
+	goal_from = 0
+	goal_from = reached_goal()
+	goal = maxi(ceili(Briefing.target(on, _last) * left), 1)
+	_apply_focus()
+	stepped.emit(&"funk")
+
+
+func can_radio() -> bool:
+	return phase == Phase.WORK and not radioed and not is_over() and focus != &""
+
+
 func _apply_focus() -> void:
 	_game.progress.variety.focus = Briefing.FOCUS[focus].effects if Briefing.FOCUS.has(focus) else {}
 
@@ -301,7 +311,7 @@ func earned_before() -> int:
 
 ## So viel ist vom Tagesziel geschafft.
 func reached_goal() -> int:
-	return Briefing.count(_game.progress, Briefing.FOCUS[focus].goal) - int(_before.get(Briefing.FOCUS[focus].goal, 0)) if focus != &"" else 0
+	return Briefing.count(_game.progress, Briefing.FOCUS[focus].goal) - int(_before.get(Briefing.FOCUS[focus].goal, 0)) - goal_from if focus != &"" else 0
 
 
 ## Kisten in der Hand kommen zurück zu ihrer Ware ins Regal. Wo kein Platz ist, bleiben sie in der Hand: Verloren geht nichts.
@@ -421,6 +431,12 @@ func _at_hand() -> Array:
 	var errand := incidents.at_hand() if phase == Phase.WORK else []
 	if errand:
 		return errand
+	if phase == Phase.WORK and _near(Office.RADIO, 1.0):
+		if can_radio():
+			return ["E  Ansage ändern", radio_used.emit]
+		return ["Heute schon gefunkt", Callable()] if radioed else []
+	if phase == Phase.WORK and _near(Office.TROPHIES + Vector3(0, 0, 0.8), 1.3):
+		return ["E  Meilensteine", trophies_used.emit]
 	if phase == Phase.WORK and _near(Office.DESK, REACH):
 		return ["E  Planen", player.rig.toggle_plan]
 	if phase == Phase.WORK and _near(Office.BOARD - Vector3(0, 0, 1.4), REACH):
@@ -503,7 +519,8 @@ func _has_work() -> bool:
 
 
 func _open_work() -> bool:
-	return _game.player.vehicle != null and not Guide.own_work(_game).is_empty() or not _game.player.carried.is_empty()
+	# Nur ein angefangener Auftrag hält auf; lose Kisten legt _put_back() beim Ausstempeln zurück.
+	return (_game.player.vehicle != null or not _game.player.carried.is_empty()) and not Guide.own_work(_game).is_empty()
 
 
 func _step(text: String, at: Vector3, sign: StringName) -> Dictionary:
@@ -517,7 +534,7 @@ func _step(text: String, at: Vector3, sign: StringName) -> Dictionary:
 
 
 func to_save() -> Dictionary:
-	return {"number": number, "phase": phase, "minutes": minutes, "changed": changed, "before": _before.duplicate(), "last": _last.duplicate(), "focus": focus, "goal": goal,
+	return {"number": number, "phase": phase, "minutes": minutes, "changed": changed, "before": _before.duplicate(), "last": _last.duplicate(), "focus": focus, "goal": goal, "goal_from": goal_from, "radioed": radioed,
 			"gifts": gifts.duplicate(), "rides": rides, "incidents": incidents.to_save()}
 
 
@@ -533,6 +550,8 @@ func from_save(data: Dictionary) -> void:
 	if not Briefing.FOCUS.has(focus):
 		focus = &""
 	goal = data.get("goal", 0)
+	goal_from = data.get("goal_from", 0)
+	radioed = data.get("radioed", false)
 	rides = data.get("rides", true)
 	gifts.assign((data.get("gifts", []) as Array).filter(func(id: Variant) -> bool: return Drive.STANDS.has(id)))
 	incidents.from_save(data.get("incidents", {}))
@@ -550,7 +569,7 @@ func from_save(data: Dictionary) -> void:
 ## Der Host schickt das, sooft er will; entschieden wird nur in open_shift(), _stamp_out() und go_on().
 func shared() -> Dictionary:
 	var variety := _game.progress.variety
-	return {"number": number, "minutes": minutes, "working": is_working(), "season": variety.day, "today": variety.today, "focus": focus, "goal": goal, "incidents": incidents.to_save()}
+	return {"number": number, "minutes": minutes, "working": is_working(), "season": variety.day, "today": variety.today, "focus": focus, "goal": goal, "goal_from": goal_from, "radioed": radioed, "incidents": incidents.to_save()}
 
 
 ## Beim Gast: übernimmt den Stand des Hosts. Beginnt dort die Schicht, beginnt sie hier auch.
@@ -560,6 +579,11 @@ func follow(state: Dictionary) -> void:
 		arrive()
 	minutes = state.minutes
 	goal = state.goal
+	goal_from = state.get("goal_from", 0)
+	radioed = state.get("radioed", false)
+	if is_working() and state.focus != focus:
+		focus = state.focus
+		_apply_focus()
 	incidents.from_save(state.get("incidents", {}))
 	if state.working and phase in [Phase.MORNING, Phase.MEETING]:
 		changed = true

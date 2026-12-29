@@ -19,9 +19,9 @@ const STICK := {
 	&"move_forward": [JOY_AXIS_LEFT_Y, -1.0], &"move_back": [JOY_AXIS_LEFT_Y, 1.0],
 }
 ## Feste Tasten und wie sie auf dem Gamepad heißen.
-const CAPS := {"WASD": "LS", "Esc": "B", "Enter": "A", "Mausrad": "LT RT"}
+const CAPS := {"WASD": "LS", "Esc": "B", "Enter": "A", "Mausrad": "LT RT", "A": "LS", "D": "LS", "W": "LS", "Gas": "RT", "Bremse": "LT"}
 ## Im Spiel steht überall die Taste der Vorgabe; hier steht, welche Aktion gemeint ist. Eine Aktion darf auch selbst dastehen.
-const MEANT := {"E": &"interact", "R": &"fork_up", "Q": &"turn_pack", "F": &"fork_down", "U": &"toggle_shop", "B": &"quick_buy", "V": &"toggle_view", "H": &"toggle_guide",
+const MEANT := {"W": &"move_forward", "A": &"move_left", "D": &"move_right", "Gas": &"move_forward", "Bremse": &"move_back", "E": &"interact", "R": &"fork_up", "Q": &"turn_pack", "F": &"fork_down", "U": &"toggle_shop", "B": &"quick_buy", "V": &"toggle_view", "H": &"toggle_guide",
 		"Tab": &"toggle_plan", "F1": &"toggle_help", "Leertaste": &"jump", "Umschalt": &"sprint"}
 const WALK: Array[StringName] = [&"move_forward", &"move_left", &"move_back", &"move_right"]
 const DEADZONE := 0.18
@@ -85,11 +85,13 @@ func _bind(action: StringName, event: InputEvent) -> void:
 
 
 static func cap(key: String) -> String:
+	if active and CAPS.has(key):
+		return CAPS[key]
 	var action: StringName = MEANT.get(key, StringName(key))
 	if Keymap.ACTIONS.has(action):
 		return Keymap.key_name(Keymap.PAD if active else Keymap.BOARD, Keymap.key_of(Keymap.PAD if active else Keymap.BOARD, action))
 	if active:
-		return CAPS.get(key, Words.of(key))
+		return Words.of(key)
 	if key == "WASD":
 		return "".join(WALK.map(func(way: StringName) -> String: return Keymap.key_name(Keymap.BOARD, Keymap.key_of(Keymap.BOARD, way))))
 	return Words.of(key)
@@ -217,22 +219,16 @@ func _on_tile() -> bool:
 ## Zur zuletzt gewählten Kachel oder von dort way Kacheln weiter.
 func _to_tiles(way: int) -> void:
 	# Was es noch nicht gibt, ist unsichtbar und liegt irgendwo unter den anderen.
-	var row := _bar().tiles().filter(func(tile: Control) -> bool: return tile.is_visible_in_tree())
-	row.sort_custom(func(a: Control, b: Control) -> bool: return a.global_position.x < b.global_position.x)
+	var row := _bar().in_order().filter(func(tile: Control) -> bool: return tile.is_visible_in_tree())
 	if row.is_empty():
 		return
 	if not _on_tile():
 		_from = get_viewport().get_mouse_position()
 	_tile = row[clampi(row.find(_tile) + way, 0, row.size() - 1)]
-	# In einer rollenden Leiste kommt die Kachel erst herein, sonst zeigte der Zeiger auf ihren alten Platz.
-	var roll := _tile.get_parent().get_parent() as ScrollContainer
-	var at := _tile.get_global_rect().get_center()
-	if roll:
-		var before := roll.scroll_horizontal
-		roll.ensure_control_visible(_tile)
-		# Die Kacheln rücken erst nach diesem Bild nach.
-		at.x -= (roll.scroll_horizontal - before) * roll.get_global_transform().get_scale().x
-	_point(at)
+	# Waren rollen herein, wenn sie noch außerhalb liegen; erst danach stimmt ihr Ort.
+	if _bar().bring(_tile):
+		await get_tree().process_frame
+	_point(_tile.get_global_rect().get_center())
 
 
 func _to_hall() -> void:

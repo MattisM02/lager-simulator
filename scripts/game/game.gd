@@ -220,7 +220,7 @@ func _ready() -> void:
 		day.from_save(_saved.get("day", {}))
 	var called: Array = _saved.get("call", [-1, true])
 	_saved = {}
-	Stack.easy = progress.stats[&"stacked"] < Balance.EASY_STACKS
+	Stack.easy = progress.stats[&"stacked"] < Stack.strict().first
 	add_child(_wing)
 	marks = PlanMarks.new(self)
 	add_child(marks)
@@ -693,7 +693,7 @@ func look_at_spot(at: Vector3) -> void:
 ## Bestellt eine volle Palette. Sie kommt nach kurzer Zeit im Wareneingang an.
 func order_goods(good: StringName, by_hand := true) -> bool:
 	if _free_inbound_slot() < 0:
-		message.emit("Wareneingang voll: einlagern")
+		message.emit("Wareneingang voll: erst einlagern")
 		return false
 	var price := delivery_price(good)
 	if not pay(price):
@@ -1038,7 +1038,8 @@ func _show_emptied() -> void:
 ## Der Einkäufer bestellt, bis alle offenen Aufträge gedeckt sind und noch eine halbe Palette übrig bleibt.
 func _restock(there: Dictionary) -> void:
 	var short := {}
-	var lacking := {}
+	var asked := 0
+	var urgent: Array[StringName] = []
 	for good in Goods.listed():
 		var wanted := 0
 		for order in orders:
@@ -1046,24 +1047,23 @@ func _restock(there: Dictionary) -> void:
 		# Regalware gibt es zu viel verschiedene, um alles vorzuhalten: nur, was schon da ist oder jemand will.
 		if wanted == 0 and Goods.is_pack(good) and not there.has(good):
 			continue
-		lacking[good] = wanted > there.get(good, 0) + Goods.per_pallet(good) * _reserved.values().count(good)
-		wanted += Goods.per_pallet(good) / 2
-		# In Paletten, damit große und kleine Packungen vergleichbar sind.
-		short[good] = float(wanted - there.get(good, 0)) / Goods.per_pallet(good) - _reserved.values().count(good)
+		asked += 1
+		if wanted > there.get(good, 0) + crates_coming(good):
+			urgent.append(good)
+		wanted += Goods.per_pallet(good) / 2 - there.get(good, 0) - Goods.per_pallet(good) * _reserved.values().count(good)
+		if wanted > 0:
+			short[good] = float(wanted) / Goods.per_pallet(good)
 	# Jede Ware höchstens ihren Anteil am Wareneingang: Sonst stehen dort drei Sorten, und alle Aufträge warten auf die vierte.
-	var most := maxi(Report.INBOUND_SLOTS / maxi(short.size(), 1), 1)
+	var most := maxi(Report.INBOUND_SLOTS / maxi(asked, 1), 1)
 	var placed := _reserved.values()
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
 		if pallet.brings_bonus() and not pallet.crates.is_empty():
 			placed.append(pallet.crates[0])
-	var goods := short.keys().filter(func(good: StringName) -> bool: return short[good] > 0.0 and placed.count(good) < most)
-	# Was am meisten fehlt, zuerst: Sonst nimmt die erste Ware der letzten jeden freien Platz weg.
+	# Was am meisten fehlt, zuerst: Sonst nimmt die erste Ware im Katalog der letzten jeden freien Platz weg.
+	var goods := short.keys()
 	goods.sort_custom(func(one: StringName, other: StringName) -> bool: return short[one] > short[other])
 	for good: StringName in goods:
-		# Die letzten Plätze sind für das, worauf ein Auftrag wartet. Vorrat könnte sie sonst für lange belegen.
-		if not lacking[good] and free_inbound_slots().size() <= Balance.INBOUND_SPARE:
-			continue
-		if money >= delivery_price(good) and _free_inbound_slot() >= 0:
+		if placed.count(good) < most and money >= delivery_price(good) and free_inbound_slots().size() > (0 if good in urgent else Balance.INBOUND_SPARE):
 			order_goods(good, false)
 
 
@@ -1072,7 +1072,7 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 		progress.extend_streak()
 		if order.is_stacked():
 			progress.stats[&"stacked"] += 1
-			Stack.easy = progress.stats[&"stacked"] < Balance.EASY_STACKS
+			Stack.easy = progress.stats[&"stacked"] < Stack.strict().first
 	var amount := reward_for(order, by_hand)
 	# Vor der Zahlung: Die kann eine Stufe bringen, und die hebt den Lohn schon wieder.
 	var steps := receipt_steps(order, amount)
@@ -1911,6 +1911,7 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 		out += Vector3(piece.at.x, 0, piece.at.z)
 	var angle := atan2(out.x, out.z) if out.length() > 0.05 else PI / 2
 	var shards := false
+	var wet := Balance.SPILL_FALL
 	for i in pieces.size():
 		var piece := pieces[i]
 		for n in piece.count:
@@ -1929,7 +1930,7 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 		if broken > 0:
 			# Ein Rest je Griff ist gut zu greifen, der Inhalt läuft aus.
 			Fallen.drop(self, piece.good, 1, 1, at + Vector3(0.3, 0, 0.25), places.slice(0, 1), true)
-			Breakage.pour(at, piece.good, broken, (at - pallet.global_position).normalized(), not shards and Breakage.is_glass(piece.good))
+			wet -= Breakage.pour(at, piece.good, broken, (at - pallet.global_position).normalized(), not shards and Breakage.is_glass(piece.good), wet)
 			shards = shards or Breakage.is_glass(piece.good)
 			_replace(piece.good)
 	Dust.puff(self, pallet.global_position, Vector2(1.6, 2.0), pallet.global_rotation.y, 0.7)
@@ -1949,7 +1950,7 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 func land(crate: LooseCrate, velocity: Vector3) -> void:
 	if not is_instance_valid(crate) or crate.is_queued_for_deletion():
 		return
-	Throwing.thud(self, crate, velocity)
+	PackNoises.hit(self, crate.good, crate.global_position, velocity.length())
 	if not Goods.is_pack(crate.good):
 		Throwing.land(self, crate, velocity)
 		return
@@ -1961,6 +1962,7 @@ func land(crate: LooseCrate, velocity: Vector3) -> void:
 			pallet.collapse(null)
 			pallet = null
 		elif velocity.length() >= Balance.HIT_STACK.x:
+			pallet.jolted = true
 			pallet.shake(inverse_lerp(Balance.HIT_STACK.x, Balance.HIT_STACK.y, velocity.length()))
 	if rng.randf() < Breakage.chance(good, velocity.length()):
 		crate.take()
@@ -1968,6 +1970,7 @@ func land(crate: LooseCrate, velocity: Vector3) -> void:
 		Breakage.pour(foot * Vector3(1, 0, 1), good, 1, Vector3(velocity.x, 0, velocity.z).normalized())
 		_replace(good)
 		return
+	crate.damage = maxi(crate.damage, Breakage.damage(velocity.length()))
 	if pallet == null or not pallet.accepts(good):
 		return
 	var into := pallet.to_local(foot)
@@ -2256,7 +2259,7 @@ func to_save() -> Dictionary:
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush,
 				order.quirks.map(func(quirk: Quirk) -> Array: return quirk.to_save()), order.held, order.rare, order.rare_tier]),
 		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "hurt": player.hurt.duplicate(), "scraps": player.tidy.scraps.duplicate(), "guide": guide_on,
-		"lying": _lying(false).map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good, Tidy.is_broken(crate)]),
+		"lying": _lying(false).map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good, Tidy.is_broken(crate), crate.damage if crate is LooseCrate else 0]),
 		"fallen": _lying(true).map(func(heap: Fallen) -> Array: return [heap.good, heap.count, heap.hurt, heap.position, heap.broken, heap.neat]),
 		"call": summon.to_save(),
 		# Wo man steht oder sitzt und wohin man blickt.
@@ -2313,6 +2316,8 @@ func from_save(data: Dictionary) -> void:
 		var crate := LooseCrate.drop(self, entry[1], entry[0])
 		if entry.size() > 2 and entry[2]:
 			crate.crush()
+		if entry.size() > 3:
+			crate.damage = entry[3]
 	player.tidy.fill(data.get("scraps", []))
 	var seats: Array[Vehicle] = []
 	var has_scrubber := false

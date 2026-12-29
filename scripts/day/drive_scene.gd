@@ -82,7 +82,7 @@ func show_drive(delta: float) -> void:
 	var push := clampf(_drive.push, -7.0, 4.0)
 	_sway = _sway.lerp(Vector2(-push * 0.012, _steer * _drive.speed * 0.002), 1.0 - exp(-6.0 * delta))
 	camera.position = Cockpit.EYE + Vector3(_sway.y * 0.6, sin(_drive.at * 1.9) * (0.009 if _drive.aside > 5.0 else 0.0016) * minf(_drive.speed / 10.0, 1.0), push * 0.006)
-	camera.rotation = Vector3(-0.09 - _sway.x * 0.5, _steer * 0.12, -_sway.y * 0.5)
+	camera.rotation = Vector3(-0.14 - _sway.x * 0.5, _steer * 0.12, -_sway.y * 0.5)
 	_car.blinker = 1 if _drive.blinks() or _drive.aside > 0.3 and _drive.aside < 3.5 else -1 if _drive.aside < -0.3 and _drive.aside > -2.5 else 0
 	_show_others(delta)
 	_show_guest()
@@ -176,8 +176,8 @@ func _build_light() -> void:
 	world.environment = air
 	add_child(world)
 	var sun := DirectionalLight3D.new()
-	# Tief stehend, von schräg vorn: lange Schatten über der Straße.
-	sun.rotation_degrees = Vector3(lerpf(-19.0, -3.0, _dusk), 138.0 + _dice.randf_range(-20, 20), 0)
+	# Tief stehend und da, wo sie am Himmel zu sehen ist: lange Schatten über der Straße.
+	sun.rotation_degrees = Vector3(lerpf(-19.0, -3.0, _dusk), _game.sun().rotation_degrees.y + _dice.randf_range(-3, 3), 0)
 	sun.light_color = Color(1.0, 0.8, 0.57).lerp(Color(1.0, 0.5, 0.32), _dusk)
 	sun.light_energy = lerpf(2.1, 0.25, _dusk) * (1.0 - cloudy * 0.8)
 	sun.shadow_enabled = true

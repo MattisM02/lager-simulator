@@ -58,6 +58,10 @@ var _bound := Vector3.INF
 var _last := Vector3.ZERO
 var _press := 0
 var _aside := 0
+var _corner := Vector3.INF
+var _cornered := 0
+var _escape := 0
+var _bend := -0.9
 var _try := -1
 var _idle := 0
 var _side := &"right"
@@ -293,7 +297,7 @@ func _play() -> void:
 		# Bestellt wird sonst mit einem Klick in der Planung.
 		print("%5.1f s      bestellt %s" % [_frame / 60.0, step.good])
 		_game.order_goods(step.good)
-	if step.get("note", "") == "umstapeln" and step.key == "put_down" and _player.carried:
+	if step.get("key", "") == "put_down" and _player.carried:
 		print("%5.1f s      stellt ab" % (_frame / 60.0))
 		_tap("LB" if _pad else "F", 20)
 		return
@@ -356,16 +360,32 @@ func _walk(step: Dictionary) -> void:
 			return
 	# Nah dran, aber im Blick liegt etwas anderes: ein paar Schritte zur Seite, wie man es selbst täte.
 	if to.length() < 1.3:
+		_corner = Vector3.INF
 		_idle += 1
 		var swing := _idle % 160 > 80
 		_move(&"back" if swing else &"", (&"left" if _idle % 320 > 160 else &"right") if swing else &"")
 		return
 	_idle = 0
 	_gets_on -= 1
-	if _gets_on > 0 and tr("%s fahren").trim_prefix("%s") in _player.prompt():
+	if _gets_on > 0 and tr("%s fahren") % "BT" in _player.prompt():
 		_gets_on = 0
 		_tap("X" if _pad else "E", 3)
 		return
+	# Zweieinhalb Sekunden kaum vom Fleck: aus der Ecke zurück, mal links, mal rechts herum, und neu planen.
+	if _escape > 0:
+		_escape -= 1
+		if _escape == 0:
+			_path = PackedVector3Array()
+		_look_to(_player.global_position - to.normalized().rotated(Vector3.UP, _bend) * 3.0 + Vector3.UP * 1.2)
+		_move(&"forward")
+		return
+	if _corner.distance_to(_player.global_position) > 0.4:
+		_corner = _player.global_position
+		_cornered = _frame
+	elif _frame - _cornered > 150:
+		_corner = Vector3.INF
+		_escape = 50
+		_bend = -0.9 if _bend > 0.0 else 0.9
 	var next := _next_point(step.at)
 	if to.length() >= 2.7:
 		_look_to(next + Vector3.UP * 1.2)
@@ -440,7 +460,7 @@ func _stack(step: Dictionary) -> void:
 	else:
 		_wait += 10
 	var ghost := _player.stacker
-	if ghost.pallet == pallet and _wait > 6 and (ghost.piece.at.distance_to(goal.at) < 0.06 or _tries > 6) and (ghost.verdict.state == Stack.GOOD or _tries > 12 and ghost.can_put()) and _strong():
+	if ghost.pallet == pallet and _wait > 6 and (ghost.piece.at.distance_to(goal.at) < 0.06 or _tries > 6) and (ghost.verdict.state == Stack.GOOD or (_state_of(pallet, goal) != Stack.GOOD or _tries > 12) and ghost.can_put()) and _strong():
 		_wait = 0
 		_tries = 0
 		_tap(_hud._prompt_key.text, 3)
@@ -456,6 +476,11 @@ func _next_place(pallet: Pallet, good: StringName) -> Stack.Piece:
 	var stack := pallet.stack.copy() if pallet.stack else Stack.new()
 	var order := Order.best_for(_game.orders, pallet, _player.carried)
 	return stack.place(good, mini(_player.carried.count(good), Stack.grip(good)), 0, order.lines if order and order.is_stacked() else {})
+
+
+## Der Plan kennt manchmal nur noch einen wackligen Platz. Dann wartet man dort nicht auf Grün.
+func _state_of(pallet: Pallet, goal: Stack.Piece) -> int:
+	return (pallet.stack if pallet.stack else Stack.new()).check(goal).state
 
 
 ## Sucht mit dem Blick, bis die Vorschau dort läge, wie man es mit der Maus täte. INF, wenn der Platz verdeckt ist.
@@ -500,7 +525,13 @@ func _drive(step: Dictionary) -> void:
 			_tap(_hud._waypoint._key.text, 3)
 		return
 	# Fertig gepackt und unterwegs zum Tor: An der Palettenausgabe nichts mehr auf- oder absetzen.
-	if _strong() and (step.sign != &"verladen" or step.get("ready", false)):
+	# Eben eingelagert: Dieselbe Palette nimmt man nicht gleich wieder mit, wenn man eine leere will.
+	if _strong() and vehicle.load_pallet == null and step.text == "Leere Palette aufnehmen" and tr("Leere Palette") not in _hud._prompt_text.text:
+		_steer_to(_next_point(step.at), false)
+		return
+	# Eine leere Palette, die in einer Ausgabe stand, wollte man eben mitnehmen und nicht wieder hinstellen.
+	var starting: bool = step.good != &"" and vehicle.load_pallet != null and vehicle.load_pallet.crates.is_empty()
+	if _strong() and not starting and (step.sign != &"verladen" or step.get("ready", false)):
 		if absf(vehicle.speed) > 0.05 or step.sign == &"verladen" and _is_early():
 			_move(&"brake")
 		else:

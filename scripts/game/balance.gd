@@ -31,7 +31,7 @@ const GRIP_CRATES := 4
 
 # --- Stapeln von Regalware ---
 
-## &"normal" oder &"leicht": welche der beiden Spalten in STACK_RULES gilt.
+## Wie schwer das Stapeln ist: &"leicht", &"normal" oder &"schwer". Nur hier umstellen, alles Übrige steht in STACK_RULES.
 const STACK_MODE := &"normal"
 ## snap: So nah (m) zieht ein Rand oder Nachbar die Packung an.
 ## overhang: So weit (m) darf sie über die Palette ragen.
@@ -41,18 +41,20 @@ const STACK_MODE := &"normal"
 ## delay: Sekunden vom ersten Knarzen bis zum Einsturz. ride: So schnell schaukelt sich ein wackeliger Stapel beim Fahren auf.
 ## topple: Schwerpunkthöhe (m), ab der einseitiges Beladen gefährlich wird; größer verzeiht mehr.
 ## assist: Passt es am angesehenen Platz nicht gut, springt die Vorschau so weit (m) auf den nächsten guten.
+## behind: Ebenso weit, wenn es dort schon zu hoch ist. Sonst käme man an eine Lücke hinter einer vollen Säule nicht heran.
 ## ahead: Dabei meidet sie Plätze, nach denen der Rest des Auftrags nicht mehr passte.
+## rescue: So viele Sekunden bleiben unterwegs, einen aufgeschaukelten Stapel zu beruhigen.
+## first: So viele der ersten Paletten gelten die leichten Regeln. level: So viele Lagerstufen knifflige Mischungen früher (+) oder später (−).
 const STACK_RULES := {
-	&"normal": {"snap": 0.1, "overhang": 0.03, "least_support": 0.3, "level_gap": 0.035, "bears": 1.0, "load_warning": 0.8, "delay": 3.0, "ride": 1.0, "topple": 0.5, "assist": 0.25, "ahead": false},
-	&"leicht": {"snap": 0.16, "overhang": 0.06, "least_support": 0.2, "level_gap": 0.06, "bears": 1.6, "load_warning": 0.9, "delay": 5.0, "ride": 0.4, "topple": 0.8, "assist": 9.0, "ahead": true},
+	&"normal": {"snap": 0.1, "overhang": 0.03, "least_support": 0.3, "level_gap": 0.035, "bears": 1.0, "load_warning": 0.8, "delay": 3.0, "ride": 1.0, "topple": 0.5, "assist": 0.25, "behind": 0.9, "ahead": false, "rescue": 1.2, "first": 3, "level": 0},
+	&"leicht": {"snap": 0.16, "overhang": 0.06, "least_support": 0.2, "level_gap": 0.06, "bears": 1.6, "load_warning": 0.9, "delay": 5.0, "ride": 0.4, "topple": 0.8, "assist": 9.0, "behind": 9.0, "ahead": true, "rescue": 2.5, "first": 3, "level": -3},
+	&"schwer": {"snap": 0.06, "overhang": 0.02, "least_support": 0.4, "level_gap": 0.03, "bears": 0.9, "load_warning": 0.75, "delay": 2.2, "ride": 1.3, "topple": 0.42, "assist": 0.0, "behind": 0.6, "ahead": false, "rescue": 0.8, "first": 1, "level": 3},
 }
 ## Ein Griff Regalware: höchstens so hoch (m) und so viele Packungen.
 const GRIP_HEIGHT := 0.62
 const GRIP_PACKS := 12
 ## So viele Griffe hat ein Auftrag höchstens.
-const MOST_GRIPS := 18
-## So viele der ersten Paletten mit Regalware gelten die leichten Regeln.
-const EASY_STACKS := 3
+const MOST_GRIPS := 16
 ## Eine volle, ebene Lage bringt sofort so viel Trinkgeld (€, wächst mit dem Lohn).
 const LAYER_PAY := 4.0
 ## Beim Setzen hält man den Griff so, dass er nur bis hier reicht (m), aber höchstens so viel tiefer als sonst.
@@ -63,8 +65,14 @@ const SET_THROUGH := 0.6
 const SET_BULKY := 0.3
 ## So schnell (m/s) klingt es, wenn man eine Packung ordentlich absetzt.
 const SET_DOWN := 0.5
+## So viel näher (m) zählt eine Packung am Boden gegenüber Scherben daneben.
+const HEAP_FIRST := 0.6
 ## So viele Griffe trägt man ohne Tragegurt; er bringt je zwei Kisten einen dazu.
 const CARRIED_GRIPS := 2
+## Der Wegweiser schickt erst das Fahrzeug nachholen, wenn die Ware so weit davon weg liegt (m) und es bei allem,
+## was noch fehlt, zusammen so viel Weg spart (m, je Gang einmal gezählt).
+const RIDE_FROM := 12.0
+const RIDE_WORTH := 36.0
 ## Höher als das (m, ab Holzfläche) lässt sich nichts stellen, und so hoch (m, ab Boden) sind Aufträge geplant.
 const STACK_TOP := 1.856
 const STACK_PLAN := Vector2(1.8, 1.95)
@@ -76,11 +84,15 @@ const CRUSH_CHANCE := 0.15
 ## dazwischen steigt die Gefahr gleichmäßig. Was überhaupt bricht, steht in Packs.BREAKS.
 const BREAK_GLASS := Vector2(2.0, 7.0)
 const BREAK_SOFT := Vector2(4.0, 12.0)
+## Was heil bleibt, sieht man trotzdem an: ab so viel Tempo (m/s) verbeult, ab so viel aufgerissen. Nur Aussehen, verkauft wird es normal.
+const PACK_DENT := Vector2(4.5, 6.0)
 ## Trifft eine Packung schneller als x (m/s) einen Stapel, wackelt er, ab y kippt er um.
 const HIT_STACK := Vector2(2.5, 6.0)
 ## Davon läuft dieser Anteil des Inhalts aus, je Haufen höchstens so viele Liter.
-const SPILL_SHARE := 0.25
-const SPILL_MOST := 4.0
+const SPILL_SHARE := 0.12
+const SPILL_MOST := 1.6
+## Stürzt ein Stapel, laufen zusammen höchstens so viele Liter aus. Den Rest saugt die Pappe auf.
+const SPILL_FALL := 4.5
 ## Abzug je eingedrückter Packung als Vielfaches ihres Verkaufspreises, höchstens dieser Anteil am Lohn.
 const CRUSH_COST := 2.0
 const CRUSH_MOST := 0.3
@@ -93,9 +105,7 @@ const BOND_SHARE := 0.3
 ## Ruppig ist Fahren ab dieser Beschleunigung (m/s²), quer oder beim Bremsen; ein Anstoß zählt so viel je m/s.
 const ROUGH_RIDE := 4.0
 const ROUGH_BUMP := 0.35
-## Schaukelt die Ladung sich auf, bleiben so viele Sekunden, um langsamer zu werden, ehe sie fällt. Ein Rempler allein
-## schaukelt sie höchstens so weit auf (1 = Kippgrenze), je Sekunde ruhiger Fahrt wird es so viel weniger.
-const SWING_RESCUE := 1.2
+## Ein Rempler allein schaukelt die Ladung höchstens so weit auf (1 = Kippgrenze), je Sekunde ruhiger Fahrt wird es so viel weniger.
 const SWING_MOST := 1.2
 const SWING_CALM := 0.35
 
@@ -117,8 +127,6 @@ const MORE_KINDS_FROM := 9
 ## Die ersten Aufträge sind Obst, dann kommt sicher einer mit Regalware, danach ist es dieser Anteil.
 const FRUIT_FIRST := 2
 const SHELF_SHARE := 0.4
-## So viele Plätze im Wareneingang hält der Einkäufer frei für Ware, auf die ein Auftrag wartet.
-const INBOUND_SPARE := 4
 ## So viele Verpackungen gibt es am ersten Tag, und so viele kommen je Lagerstufe dazu.
 const FIRST_PACKS := 10
 const PACKS_PER_LEVEL := 4
@@ -198,22 +206,29 @@ const RECOVER := 5.0
 # ausrollen (coasting, klein = weit), wie weit und wie schnell sie einschlagen (Grad, Grad je Sekunde)
 # und wie viel Querbeschleunigung sie halten (grip, klein = bei Tempo nur weite Kurven) ---
 
+## „curve“: So viel vom Höchsttempo bleibt bei vollem Einschlag und Vollgas; der Antrieb nimmt sich in Kurven selbst zurück.
 const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0,
-	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6}
+	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6, "curve": 0.8}
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
-	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4}
+	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
 const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 2.8, "braking": 5.5,
-	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.8}
+	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.8, "curve": 0.62}
 const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6,
-	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9}
-## Anteil vom Tempo mit Ladung und mit ganz gehobener Gabel.
-const LOADED_PACE := 0.82
+	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9, "curve": 0.58}
+## Anteil vom Tempo mit ganz gehobener Gabel.
 const RAISED_PACE := 0.45
 ## Die Handbremse greift so viel stärker, das Lenkrad geht so viel schneller zurück als hinein.
 const HARD_BRAKE := 1.5
 const STEER_BACK := 1.35
 ## Scheuersaugmaschine: schwerfällig. Wendekreis über den Einschlag (Grad), Saugbreite und Tank in m und l.
-const SCRUBBER := {"forward": 1.7, "reverse": 0.9, "acceleration": 0.7, "braking": 2.6, "steer": 34.0, "breadth": 0.82, "tank": 60.0,
+## Ladung: ab so viel Kilo ist sie voll zu spüren, und was dann vom leeren Fahrzeug übrig bleibt.
+const LOAD_FULL := 450.0
+const LOAD_CRATE := 12.0
+const LOAD_SPEED := Vector2(0.96, 0.8)
+const LOAD_START := 0.7
+const LOAD_BRAKE := 0.68
+const LOAD_GRIP := 0.85
+const SCRUBBER := {"forward": 1.7, "reverse": 0.9, "acceleration": 1.0, "braking": 2.6, "steer": 34.0, "breadth": 0.82, "tank": 60.0,
 		"use": 0.03, "drain": 25.0}
 ## So viel Halt nimmt die rutschigste Flüssigkeit Fahrzeugen beim Bremsen und Lenken; 0 schaltet es ab.
 const SPILL_SLIP := 0.45
@@ -453,6 +468,8 @@ const DAY_START := 6 * 60
 const DAY_LAST_ORDER := 14 * 60 + 30
 const DAY_END := 15 * 60
 ## Bis dahin führt der Wegweiser noch durch angefangene eigene Arbeit, danach zur Stempeluhr. Sie bleibt über Nacht stehen.
+## So viele Plätze im Wareneingang lässt der Nachschub auf Vorrat frei (was einem Auftrag fehlt, darf sie nehmen), sonst könnte man selbst nichts mehr bestellen.
+const INBOUND_SPARE := 2
 const DAY_OVERTIME := 16 * 60 + 30
 ## Wer überzieht, für den bleibt die Uhr hier stehen.
 const DAY_LATEST := 18 * 60

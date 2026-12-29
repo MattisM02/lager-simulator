@@ -137,6 +137,9 @@ func _ready() -> void:
 	_meeting.toggled.connect(_update_menu)
 	_game.day.stepped.connect(_hear_day)
 	_game.day.board_used.connect(toggle_shop)
+	_game.day.trophies_used.connect(func() -> void:
+		toggle_shop()
+		_shop.show_milestones())
 	_pause = PauseMenu.new(_game)
 	_root.add_child(_pause)
 	var photo := Photo.new(self)
@@ -192,13 +195,14 @@ func show_message(text: String) -> void:
 
 ## Klang zu den Schritten des Tages.
 func _hear_day(what: StringName) -> void:
-	_sounds.play({&"umziehen": &"open", &"stempeln": &"precise", &"ausstempeln": &"precise", &"feierabend": &"goal", &"heimfahrt": &"close", &"ansage": &"goal"}[what])
+	_sounds.play({&"umziehen": &"open", &"stempeln": &"precise", &"ausstempeln": &"precise", &"feierabend": &"goal", &"heimfahrt": &"close", &"ansage": &"goal", &"funk": &"goal"}[what])
 
 
 func toggle_shop() -> void:
 	if _shop.is_open:
 		_shop.close()
-	elif not _welcome.visible:
+	# Über Ansage, Bilanz oder Fahrt geht er nicht auf.
+	elif not _game.player.in_menu:
 		_shop.open()
 		_update_menu()
 
@@ -231,7 +235,7 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_accept") or event.is_action_pressed("interact"):
 			_day.proceed()
 			get_viewport().set_input_as_handled()
-		elif event.is_action_pressed("move_forward"):
+		elif event.is_action_pressed("ui_up") or event.is_action_pressed("move_forward") and event is not InputEventJoypadMotion:
 			_day.switch_ride()
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("toggle_shop"):
@@ -493,6 +497,8 @@ func _show_prompt(text: String, aim := {}) -> void:
 		_prompt_arrow.id = &"haken" if aim.fits else &"hydraulik" if ForkAim.lifts(aim) else &"pfeil"
 		_prompt_arrow.color = Ui.MONEY if aim.fits else Ui.ACCENT
 		_prompt_arrow.turn = 0.0 if aim.fits else ForkAim.turn(aim, _game.player.rig.yaw)
+	# Auch die zweite Taste im Satz heißt so, wie sie auf dem Gerät in der Hand gerade heißt.
+	text = _second_key(text)
 	if text == _prompt_shown:
 		return
 	_prompt_shown = text
@@ -509,6 +515,12 @@ func _show_prompt(text: String, aim := {}) -> void:
 	_prompt_text.visible = _prompt_text.text != ""
 	# Grün, wenn der Handgriff Geld bringt.
 	Ui.tint(_prompt_text, Ui.MONEY if _pays.search(text) else Ui.TEXT)
+
+
+## „E  Mehl abstellen   ·   Q  drehen“: Das Q hinter dem Punkt ist Text, keine Tastenkappe.
+func _second_key(text: String) -> String:
+	var at := text.find("·   Q  ")
+	return text if at < 0 else text.left(at) + "·   %s  " % Pad.cap("Q") + text.substr(at + "·   Q  ".length())
 
 
 ## Vom Rennen steht nirgends etwas: Wer es nach ein paar Wegen nicht gefunden hat, erfährt es einmal.

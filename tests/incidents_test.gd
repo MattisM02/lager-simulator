@@ -108,3 +108,14 @@ func test_the_day_and_its_choices_survive_a_save() -> void:
 	check(not _day.rides and _day.gifts == ([&"eis"] as Array[StringName]), "Fahrt oder Mitbringsel vergessen")
 	_day.from_save({"number": 4})
 	check(_day.rides and _day.gifts.is_empty() and not _incidents.is_open(), "Ein älterer Stand lädt nicht sauber")
+
+
+func test_incidents_guests_have_a_body_and_look_different() -> void:
+	var seen := {}
+	for id: StringName in Incidents.LIST:
+		check(Incidents.LIST[id].has("person") == Incidents.GUESTS.has(id), "Wer kommt bei %s?" % id)
+		for look: Dictionary in Incidents.GUESTS.get(id, []):
+			for part: String in [look.body + "_body", look.head + "_head"]:
+				check(ResourceLoader.exists(Avatar.FOLDER + "parts/%s.res" % part), "%s fehlt" % part)
+			check(not seen.has(look.jacket), "Zwei Gäste tragen dieselbe Jacke")
+			seen[look.jacket] = true

@@ -23,19 +23,29 @@ static func build(look: Material) -> ArrayMesh:
 
 static func _engine(geo: Geo, look: Material) -> void:
 	CarModel.stamp(geo, look, CarModel.Stuff.PAINT, func(part: Geo, mat: Material) -> void:
-		part.hull(mat, [Vector2(-3.52, 0.82), Vector2(-3.56, 1.34), Vector2(-3.42, 1.46), Vector2(-1.75, 1.56), Vector2(-1.7, 0.86)], 0.62, Vector3.ZERO, 0.07, 0.09)
-		part.box(mat, Vector3(0.66, 0.55, 0.36), Vector3(0, 1.28, -1.62), Vector3.ZERO, 0.05)
+		# Haube: abgerundeter Bug, Falz in der Mitte, Seitenbleche etwas eingerückt
+		part.hull(mat, [Vector2(-3.5, 0.98), Vector2(-3.56, 1.2), Vector2(-3.53, 1.36), Vector2(-3.4, 1.46), Vector2(-3.1, 1.5), Vector2(-1.75, 1.56), Vector2(-1.7, 1.02)], 0.6, Vector3.ZERO, 0.11, 0.07)
+		part.hull(mat, [Vector2(-3.46, 0.8), Vector2(-3.48, 1.02), Vector2(-1.75, 1.04), Vector2(-1.72, 0.84)], 0.54, Vector3.ZERO, 0.05, 0.04)
+		part.hull(mat, [Vector2(-3.42, 1.44), Vector2(-3.36, 1.485), Vector2(-3.1, 1.52), Vector2(-1.76, 1.58), Vector2(-1.76, 1.54)], 0.07, Vector3.ZERO, 0.02, 0.02)
+		# Armaturenbrett
+		part.hull(mat, [Vector2(-1.78, 1.0), Vector2(-1.78, 1.57), Vector2(-1.66, 1.6), Vector2(-1.46, 1.5), Vector2(-1.44, 1.0)], 0.58, Vector3.ZERO, 0.06, 0.04)
 		# Kotflügel über den großen Rädern
 		for side: float in [-1.0, 1.0]:
-			for i in 7:
-				var angle := deg_to_rad(20.0 + i * 24.0)
-				part.box(mat, Vector3(0.4, 0.025, 0.36), Vector3(side * 0.8, BIG + sin(angle) * (BIG + 0.08), -0.95 + cos(angle) * (BIG + 0.08)), Vector3(90.0 - rad_to_deg(angle), 0, 0), 0.008))
+			for i in 13:
+				var angle := deg_to_rad(20.0 + i * 12.0)
+				part.box(mat, Vector3(0.4, 0.025, 0.185), Vector3(side * 0.8, BIG + sin(angle) * (BIG + 0.08), -0.95 + cos(angle) * (BIG + 0.08)), Vector3(90.0 - rad_to_deg(angle), 0, 0), 0.008))
 	CarModel.stamp(geo, look, CarModel.Stuff.TRIM, func(part: Geo, mat: Material) -> void:
 		part.box(mat, Vector3(0.42, 0.42, 2.7), Vector3(0, 0.72, -2.1), Vector3.ZERO, 0.05)
 		part.box(mat, Vector3(1.3, 0.1, 0.12), Vector3(0, SMALL, -2.95))
 		part.box(mat, Vector3(1.4, 0.2, 0.2), Vector3(0, BIG, -0.95), Vector3.ZERO, 0.04)
 		# Kühlergrill und seitliche Lüftungsschlitze
-		part.box(mat, Vector3(0.44, 0.42, 0.03), Vector3(0, 1.1, -3.55), Vector3.ZERO, 0.02)
+		part.box(mat, Vector3(0.44, 0.4, 0.05), Vector3(0, 1.13, -3.54), Vector3.ZERO, 0.03)
+		# Fuge zwischen Haube und Seitenblech, Haubenverschluss
+		for side: float in [-1.0, 1.0]:
+			part.box(mat, Vector3(0.01, 0.012, 1.6), Vector3(side * 0.297, 1.03, -2.6))
+			part.box(mat, Vector3(0.02, 0.09, 0.03), Vector3(side * 0.3, 1.07, -1.95), Vector3.ZERO, 0.006)
+			part.rod(mat, 0.012, Vector3(side * 0.27, 1.5, -1.6), Vector3(side * 0.34, 1.85, -1.62), 6)
+			part.box(mat, Vector3(0.13, 0.19, 0.03), Vector3(side * 0.37, 1.93, -1.62), Vector3(0, side * 12, 0), 0.012)
 		for side: float in [-1.0, 1.0]:
 			for i in 7:
 				part.box(mat, Vector3(0.012, 0.24, 0.05), Vector3(side * 0.31, 1.2, -3.2 + i * 0.13), Vector3(0, 0, 0), 0.004)
@@ -65,18 +75,34 @@ static func _seat(geo: Geo, look: Material) -> void:
 		for x: float in [-0.56, 0.56]:
 			for z: float in [-1.55, -0.3]:
 				part.rod(mat, 0.028, Vector3(x, 1.1, z), Vector3(x * 0.98, 2.46, z), 8)
-		# Arbeitskleidung, Haltung leicht nach vorn
-		part.hull(mat, [Vector2(-0.85, 1.22), Vector2(-0.93, 1.74), Vector2(-0.8, 1.82), Vector2(-0.62, 1.76), Vector2(-0.58, 1.22)], 0.42, Vector3.ZERO, 0.06, 0.1)
-		for x: float in [-0.22, 0.22]:
-			part.hose(mat, 0.05, [Vector3(x, 1.7, -0.78), Vector3(x * 1.25, 1.5, -0.95), Vector3(x * 0.75, 1.66, -1.2)] as Array[Vector3], 4)
-			part.hose(mat, 0.07, [Vector3(x * 0.6, 1.26, -0.75), Vector3(x * 0.8, 1.28, -1.15), Vector3(x * 0.8, 0.86, -1.3)] as Array[Vector3], 4))
+		# Arbeitshose und Stiefel; die Knie knicken über der Sitzkante
+		for x: float in [-0.12, 0.12]:
+			part.hose(mat, 0.075, [Vector3(x, 1.27, -0.7), Vector3(x * 1.25, 1.3, -0.95), Vector3(x * 1.4, 1.26, -1.14), Vector3(x * 1.4, 1.0, -1.2), Vector3(x * 1.4, 0.76, -1.22)] as Array[Vector3], 4)
+			part.box(mat, Vector3(0.1, 0.09, 0.27), Vector3(x * 1.4, 0.73, -1.29), Vector3.ZERO, 0.035))
+	# Karohemd in Holzbraun, dazu Latz und Träger dunkel
+	CarModel.stamp(geo, look, CarModel.Stuff.SHIRT, func(part: Geo, mat: Material) -> void:
+		part.sphere(mat, 0.2, Vector3(0, 1.4, -0.72), Vector3(0.95, 1.25, 0.72), 18)
+		part.sphere(mat, 0.2, Vector3(0, 1.63, -0.77), Vector3(1.1, 0.95, 0.66), 18)
+		for x: float in [-1.0, 1.0]:
+			part.sphere(mat, 0.085, Vector3(x * 0.205, 1.7, -0.78), Vector3.ONE, 12)
+			part.hose(mat, 0.055, [Vector3(x * 0.215, 1.7, -0.78), Vector3(x * 0.27, 1.5, -0.86), Vector3(x * 0.24, 1.47, -0.98), Vector3(x * 0.18, 1.62, -1.16)] as Array[Vector3], 4))
+	CarModel.stamp(geo, look, CarModel.Stuff.TRIM, func(part: Geo, mat: Material) -> void:
+		part.box(mat, Vector3(0.24, 0.27, 0.03), Vector3(0, 1.5, -0.91), Vector3(-6, 0, 0), 0.012)
+		for x: float in [-0.1, 0.1]:
+			part.hose(mat, 0.018, [Vector3(x, 1.62, -0.92), Vector3(x * 1.2, 1.78, -0.84), Vector3(x, 1.7, -0.63)] as Array[Vector3], 4))
+	CarModel.stamp(geo, look, CarModel.Stuff.SKIN, func(part: Geo, mat: Material) -> void:
+		part.cylinder(mat, 0.058, 0.13, Vector3(0, 1.82, -0.79), Vector3(-10, 0, 0), -1.0, 12)
+		part.sphere(mat, 0.1, Vector3(0, 1.965, -0.8), Vector3(0.82, 1.18, 1.0), 20)
+		part.sphere(mat, 0.06, Vector3(0, 1.895, -0.85), Vector3(0.9, 0.75, 0.85), 12)
+		part.hull(mat, [Vector2(-0.895, 1.985), Vector2(-0.925, 1.94), Vector2(-0.89, 1.935)], 0.03, Vector3.ZERO, 0.008, 0.008)
+		for x: float in [-1.0, 1.0]:
+			part.sphere(mat, 0.024, Vector3(x * 0.084, 1.955, -0.79), Vector3(0.5, 1.2, 0.8), 8)
+			part.sphere(mat, 0.047, Vector3(x * 0.175, 1.645, -1.19), Vector3(0.8, 0.8, 1.1), 10))
 	CarModel.stamp(geo, look, CarModel.Stuff.PAINT, func(part: Geo, mat: Material) -> void:
 		part.hull(mat, [Vector2(-1.72, 2.44), Vector2(-1.68, 2.5), Vector2(-0.9, 2.56), Vector2(-0.12, 2.5), Vector2(-0.08, 2.44)], 1.34, Vector3.ZERO, 0.03, 0.04)
 		# Mütze
-		part.sphere(mat, 0.125, Vector3(0, 2.02, -0.8), Vector3(1, 0.75, 1.08), 14)
-		part.box(mat, Vector3(0.18, 0.015, 0.12), Vector3(0, 2.0, -0.95), Vector3(10, 0, 0), 0.005))
-	CarModel.stamp(geo, look, CarModel.Stuff.WOOD, func(part: Geo, mat: Material) -> void:
-		part.sphere(mat, 0.11, Vector3(0, 1.95, -0.8), Vector3(0.95, 1.2, 1.0), 14))
+		part.sphere(mat, 0.1, Vector3(0, 2.015, -0.795), Vector3(0.93, 0.78, 1.12), 18)
+		part.box(mat, Vector3(0.14, 0.01, 0.09), Vector3(0, 2.015, -0.93), Vector3(-10, 0, 0), 0.004))
 	for side: float in [-1.0, 1.0]:
 		CarModel.stamp(geo, look, CarModel.Stuff.TAIL, func(part: Geo, mat: Material) -> void: part.box(mat, Vector3(0.12, 0.12, 0.04), Vector3(side * 0.86, 1.5, -0.12), Vector3.ZERO, 0.02))
 

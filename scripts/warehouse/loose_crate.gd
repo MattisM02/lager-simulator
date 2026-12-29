@@ -20,11 +20,18 @@ var good := &""
 var size := Goods.CRATE_SIZE
 ## Kaputt geworfen: gehört in den Sack und dann in den Behälter.
 var broken := false
+## Beule oder Riss einer Packung (PackModels.Damage), nur zu sehen.
+var damage := 0:
+	set(value):
+		damage = value
+		if _look and Goods.is_pack(good):
+			_look.mesh = Packs.damaged(good, damage as PackModels.Damage) if damage else Goods.crate_mesh(good)
 ## Fliegt oder rollt noch nach einem Wurf.
 var flying := false
 var _safe := Vector3.INF
 var _was := Vector3.ZERO
 var _still := 0
+var _look: MeshInstance3D
 
 
 ## Legt eine Kiste in die Welt: at ist ihr Fuß, push ihr Schwung.
@@ -33,7 +40,7 @@ static func drop(parent: Node, kind: StringName, at: Transform3D, push := Vector
 	crate.good = kind
 	if Goods.is_pack(kind):
 		crate.size = Packs.CATALOG[kind].size
-		crate.mass = Packs.CATALOG[kind].weight
+		crate.mass = Goods.kilo(kind)
 	parent.add_child(crate)
 	crate.global_transform = at.orthonormalized().translated_local(Vector3.UP * crate.size.y / 2)
 	crate.linear_velocity = push
@@ -73,7 +80,7 @@ func _init() -> void:
 	add_to_group("lying")
 	collision_layer = Layers.LOOSE
 	collision_mask = Layers.SOLID | Layers.LOOSE
-	mass = 12.0
+	mass = Balance.LOAD_CRATE
 	linear_damp = 0.4
 	angular_damp = 1.5
 	continuous_cd = true
@@ -84,11 +91,11 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	var look := MeshInstance3D.new()
-	look.mesh = Goods.crate_mesh(good)
-	look.layers = Layers.INDOOR
-	look.position.y = -size.y / 2
-	add_child(look)
+	_look = MeshInstance3D.new()
+	_look.mesh = Goods.crate_mesh(good)
+	_look.layers = Layers.INDOOR
+	_look.position.y = -size.y / 2
+	add_child(_look)
 	Geo.collider(self, size, Vector3.ZERO)
 
 

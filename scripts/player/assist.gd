@@ -8,6 +8,9 @@ class_name Assist
 const LOOK_WIDTH := 0.4
 ## Ohne Zielhilfe muss man die Kiste selbst treffen.
 const LOOK_WIDTH_EXACT := 0.18
+## Ware, die niemand bestellt hat, lässt der Blick aus, wenn so knapp daneben die bestellte liegt. Seite und Höhe, nächstes zuerst.
+const BESIDE_ANGLE := deg_to_rad(7.0)
+const BESIDE := [Vector2(0.5, 0), Vector2(-0.5, 0), Vector2(0, 0.5), Vector2(0, -0.5), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
 ## So weit reicht der Arm zu einer Kiste am Boden, gemessen vom Auge.
 const FLOOR_REACH := 3.2
 ## Vom Fahrzeug aus reicht er etwas weiter, dafür muss man hinsehen.
@@ -40,6 +43,18 @@ const STUCK_AGAIN := 6.0
 
 ## So lange holt man bis zum weitesten Wurf aus; länger halten bringt nichts mehr.
 const THROW_HOLD := 0.8
+## Schweres braucht zum Ausholen länger: leicht und ab THROW_WEIGHTY Kilo, als Anteil davon.
+const THROW_WIND := Vector2(0.55, 1.2)
+const THROW_WEIGHTY := 17.0
+## So viel vom eigenen Lauftempo nimmt die Kiste mit.
+const THROW_RUN := 0.9
+## Punkte zeigen beim Ausholen den Anfang der Flugbahn, so viele im Abstand von so vielen Sekunden. Wo sie landet, schätzt man selbst.
+const THROW_DOTS := 7
+const THROW_DOT_TIME := 0.055
+## Beim Ausholen zieht sich der Blick zusammen (Grad), beim Loslassen schnellt er auf und federt so schnell zurück.
+const THROW_SQUEEZE := 3.5
+const THROW_KICK := 4.0
+const THROW_SETTLE := 7.0
 ## Tempo (m/s) bei kurzem Druck und voll ausgeholt, für eine Packung von THROW_KILO (kg).
 const THROW_SPEED := Vector2(1.2, 6.5)
 const THROW_KILO := 4.0

@@ -408,9 +408,9 @@ static func rate(value: float) -> String:
 	return Words.of("+%s €/s") % amount(value)
 
 
-## "×2" oder "×1,5"
+## "×2", "×1,5" oder "×1,05": So viele Stellen, wie der Faktor braucht, sonst zeigte ein kleiner Bonus zu viel oder nichts.
 static func times(factor: float) -> String:
-	return "×" + Words.decimal(factor).trim_suffix(",0").trim_suffix(".0")
+	return "×" + Words.decimal(factor, 2).rstrip("0").rstrip(",.")
 
 
 static func duration(seconds: float) -> String:

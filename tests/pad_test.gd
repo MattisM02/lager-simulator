@@ -179,6 +179,17 @@ func test_pad_planning() -> void:
 		check(not _player.rig.is_plan() and not _hud._pause.is_open, "B führt nicht aus der Planung")
 
 
+## Solange eine Ansicht den ganzen Schirm braucht, öffnen Start und View dahinter nichts.
+func test_pad_opens_nothing_behind_a_menu() -> void:
+	await _start()
+	_player.in_menu = true
+	for button: JoyButton in [JOY_BUTTON_START, JOY_BUTTON_BACK]:
+		_press(button)
+		await _wait(30)
+	check(not _hud._shop.is_open, "Der Laden geht hinter der Ansicht auf")
+	check(not _player.rig.is_plan(), "Die Planung geht hinter der Ansicht auf")
+
+
 func _shown(frame: Control) -> bool:
 	return frame.is_visible_in_tree()
 

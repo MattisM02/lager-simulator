@@ -13,6 +13,9 @@ msgstr "Graphics: %s (automatic)"
 msgid "Zu teuer"
 msgstr "Too expensive"
 
+msgid "Wareneingang voll: erst einlagern"
+msgstr "Goods in is full: store something first"
+
 msgid "%s bestellt"
 msgstr "%s ordered"
 
@@ -343,17 +346,17 @@ msgstr "You are standing here"
 msgid "Hier steht etwas im Weg"
 msgstr "Something is in the way"
 
-msgid "Es gibt nichts rückgängig zu machen."
-msgstr "Nothing to undo."
+msgid "Nichts rückgängig zu machen"
+msgstr "Nothing to undo"
 
-msgid "Dort steht jetzt etwas anderes."
-msgstr "Something else is there now."
+msgid "Dort steht jetzt etwas anderes"
+msgstr "Something else is there now"
 
 msgid "%s zurückgenommen: +%s"
 msgstr "%s undone: +%s"
 
-msgid "Das Fahrzeug hat schon Ware geladen, es bleibt hier."
-msgstr "The vehicle is already loaded, so it stays."
+msgid "Das Fahrzeug ist beladen, es bleibt hier"
+msgstr "The vehicle is already loaded, so it stays"
 
 msgid "Bessere Verträge"
 msgstr "Better contracts"
@@ -466,7 +469,7 @@ msgstr "Drive %d metres"
 msgid "Schaffe %d Punktlandungen"
 msgstr "Get %d spot-on landings"
 
-msgid "Verschicke %d Kisten"
+msgid "Verlade %d Kisten"
 msgstr "Load %d crates"
 
 msgid "Verlade %d Eilaufträge selbst"
@@ -499,7 +502,7 @@ msgstr "Reach warehouse level 15"
 msgid "Aufträge verladen"
 msgstr "Orders loaded"
 
-msgid "Kisten verschickt"
+msgid "Kisten verladen"
 msgstr "Crates loaded"
 
 msgid "Paletten eingelagert"
@@ -850,3 +853,9 @@ msgstr "from level %d"
 
 msgid "%d kaufbar"
 msgstr "%d available"
+
+msgid "Wareneingang voll: %s holen und einlagern"
+msgstr "Goods in is full: get the %s and store"
+
+msgid "Kein Fach frei: hier absetzen"
+msgstr "No free rack space: set it down here"

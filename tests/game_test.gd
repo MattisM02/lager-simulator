@@ -634,12 +634,12 @@ func test_whole_guide_leads_to_storing_when_staff_packs_everything() -> void:
 			seen.append(at)
 	check(seen.size() > 1 and back == 0, "%d Fächer gezeigt, %d-mal zurückgesprungen" % [seen.size(), back])
 	jack.set_physics_process(true)
-	# Unten alles voll: Der BT hat kein Ziel, der Stapler schon.
+	# Unten alles voll: Der BT hat kein Ziel und stellt ab; der Stapler hat eins.
 	for rack: Rack in _racks():
 		for index in Rack.PER_LEVEL:
 			if rack.slots[index] == null:
 				rack.put(_game._add_pallet([&"aepfel"], rack.slot_transform(index)), index)
-	check(Guide.next_step(_game).is_empty(), "BT soll in ein volles Regal: %s" % Guide.next_step(_game))
+	check(Guide.next_step(_game).get("key", "") == "fork_down", "BT soll in ein volles Regal: %s" % Guide.next_step(_game))
 	check(Guide._free_place(_vehicle("Gabelstapler")).y > 1.0, "Der Stapler findet oben kein Fach")
 
 
@@ -924,6 +924,9 @@ func test_building_rain_comes_and_goes() -> void:
 	check(dry.call(truck.global_position + Vector3(0, 0, -6)), "Es regnet in den Lkw")
 	check(not dry.call(Vector3(0, 0, Hall.NORTH - 6)), "Der Hof bleibt trocken")
 	weather._left = 0.01
+	await _frames(3)
+	# Wie wolkig es danach ist, würfelt das Wetter; hier geht es um das Licht bei klarem Himmel.
+	weather.cover = 0.0
 	await _frames(int(Weather.GATHER * 60) + 60)
 	check(weather.rain == 0.0 and weather.wet > 0.5, "Nach dem Schauer ist der Hof sofort trocken: %.2f" % weather.wet)
 	check(is_equal_approx(_game.sun().light_energy, sun) and _game.environment().fog_light_color.is_equal_approx(fog), "Das Licht kommt nicht zurück")
@@ -983,10 +986,11 @@ func test_building_lights_change_at_night() -> void:
 		add_child(game)
 		await physics_frames(3)
 		check(Site.current == site, "Falscher Standort: %d" % Site.current)
-		var beams := game.find_children("Headlights*", "SpotLight3D", true, false)
+		var burning := func(light: Light3D) -> bool: return light.visible and light.light_energy > 0.0
+		var beams := game.find_children("Headlights*", "SpotLight3D", true, false).filter(burning)
 		check(beams.size() > 5 if site == 3 else beams.is_empty(), "Scheinwerfer am Standort %d: %d" % [site, beams.size()])
-		var floods := get_tree().get_node_count_in_group("floods")
-		var lanterns := get_tree().get_node_count_in_group("lanterns")
+		var floods := get_tree().get_nodes_in_group("floods").filter(burning).size()
+		var lanterns := get_tree().get_nodes_in_group("lanterns").filter(burning).size()
 		check(floods >= 4 and lanterns == 4 if site == 3 else floods + lanterns == 0,
 				"Außenlicht am Standort %d: %d Strahler, %d Laternen" % [site, floods, lanterns])
 		energy[site] = (get_tree().get_first_node_in_group("lamps") as Light3D).light_energy
@@ -1096,6 +1100,77 @@ func test_whole_first_crate_picks_the_right_order() -> void:
 	pallet.remove_crate(&"gurken")
 	check(Order.best_for(_game.orders, pallet) == small, "Der kleine Auftrag wird nicht erkannt")
 	pallet.queue_free()
+
+
+## Voller Wareneingang: „bestellen“ ginge nicht, also erst Platz schaffen und danach zurück zur angefangenen Palette.
+func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
+	await _start(true)
+	var order := _game.orders[0]
+	order.lines = {&"nektarinen": 3}
+	_game.orders.assign([order])
+	for pallet: Pallet in _pallets():
+		pallet.fresh = false
+		if &"nektarinen" in pallet.crates:
+			pallet.queue_free()
+	var jack := _vehicle("BT")
+	jack.grab(Pallet.create())
+	await physics_frames(3)
+	check(Guide.next_step(_game).get("key") == "Tab", "Ohne Ware wird bestellt: %s" % Guide.next_step(_game))
+	_player.rig.toggle_plan()
+	await _frames(90)
+	var bar := (_game.get_node("Hud") as Hud)._plan
+	check(bar._roll.get_global_rect().encloses((bar._goods[&"nektarinen"] as Control).get_global_rect()), "Die Kachel der fehlenden Ware ist nicht zu sehen")
+	_player.rig.toggle_plan()
+	await _frames(60)
+	for slot in _game.free_inbound_slots():
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.text == "Wareneingang voll: Gabelstapler holen und einlagern", "Voll: %s" % step)
+	var truck := _vehicle("Gabelstapler")
+	_player.enter(truck)
+	step = Guide.next_step(_game)
+	check(step.text == "Palette aufnehmen", "Auf dem Stapler: %s" % step)
+	truck.global_position = Vector3(-15, 0, -17.5)
+	truck.reset_physics_interpolation()
+	await physics_frames(2)
+	check(Guide.next_step(_game).at.z > -13.5, "Führt zu einer Palette in der hinteren Reihe, vor der eine andere steht: %s" % Guide.next_step(_game))
+	for pallet: Pallet in _pallets():
+		pallet.fresh = false
+	check(Guide.next_step(_game).text == "BT holen", "Danach geht es an der angefangenen Palette weiter: %s" % Guide.next_step(_game))
+
+
+## Alle Regale voll und Ware auf der Gabel: Der Wegweiser sagt absetzen, statt zu schweigen.
+func test_whole_guide_speaks_up_when_all_racks_are_full() -> void:
+	await _start(true)
+	for rack: Store in get_tree().get_nodes_in_group("stores"):
+		for index in rack.slots.size():
+			if rack.slots[index] == null:
+				rack.put(_game._add_pallet([&"aepfel", &"aepfel"], rack.slot_transform(index)), index)
+	var jack := _vehicle("BT")
+	_player.enter(jack)
+	var fresh := Pallet.create(&"gurken", 28)
+	jack.grab(fresh)
+	fresh.fresh = true
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.get("key", "") == "fork_down" and step.text == "Kein Fach frei: hier absetzen", "Voll beladen, voll belegt: %s" % step)
+	var down := jack.global_transform
+	down.origin += Vector3(0, 0, -2)
+	jack._drop(down, {})
+	await physics_frames(3)
+	check(fresh.brings_bonus() and Guide.next_step(_game).get("text", "") != "Palette aufnehmen", "Abgesetzt, gleich wieder aufnehmen: %s" % Guide.next_step(_game))
+
+
+## Der Nachschub nimmt sich nie den letzten Platz: Bestellen von Hand muss immer gehen.
+func test_whole_restock_leaves_room_for_orders_by_hand() -> void:
+	await _start(true)
+	_game.money = 1000000
+	_game.orders.clear()
+	for i in 12:
+		_game._restock({})
+	check(_game.free_inbound_slots().size() >= Balance.INBOUND_SPARE, "Nur noch %d Plätze frei" % _game.free_inbound_slots().size())
+	check(_game.order_goods(&"aepfel"), "Von Hand geht keine Bestellung mehr")
 
 
 func test_whole_guide_leads_through_an_order() -> void:

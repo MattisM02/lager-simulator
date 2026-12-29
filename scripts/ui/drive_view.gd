@@ -20,7 +20,8 @@ var _game: Game
 var _drive: Drive
 var _scene: DriveScene
 var _view: SubViewport
-var _calm: Meter
+var _cup: CoffeeCup
+var _coin: Glyph
 var _teach: PanelContainer
 ## Was gerade zur Wahl steht, und danach kurz, was daraus wurde.
 var _ask: PanelContainer
@@ -98,27 +99,24 @@ func _exit_tree() -> void:
 func _build_hud() -> void:
 	var pill := Ui.panel(self, Ui.glass(10))
 	pill.mouse_filter = MOUSE_FILTER_IGNORE
-	Ui.place(pill, PRESET_CENTER_BOTTOM, Rect2(-85, -Ui.MARGIN - 38, 170, 38))
+	Ui.place(pill, PRESET_BOTTOM_LEFT, Rect2(Ui.MARGIN, -Ui.MARGIN - 60, 108, 60))
 	var row := Ui.row(pill, 9)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_child(Glyph.new(&"stern", 20))
-	_calm = Meter.new(5)
-	_calm.color = Ui.MONEY
-	_calm.size_flags_horizontal = SIZE_EXPAND_FILL
-	_calm.size_flags_vertical = SIZE_SHRINK_CENTER
-	row.add_child(_calm)
-	_calm.show_value(1.0, false)
+	_cup = CoffeeCup.new()
+	row.add_child(_cup)
+	_coin = Glyph.new(&"muenze", 20)
+	row.add_child(_coin)
 	_teach = Ui.panel(self, Ui.glass(10))
 	_teach.mouse_filter = MOUSE_FILTER_IGNORE
-	Ui.place(_teach, PRESET_CENTER_BOTTOM, Rect2(-120, -Ui.MARGIN - 38 - Ui.GAP - 40, 240, 40))
+	Ui.place(_teach, PRESET_CENTER_BOTTOM, Rect2(-120, -Ui.MARGIN - 40, 240, 40))
 	var keys := Ui.row(_teach, 7)
 	keys.alignment = BoxContainer.ALIGNMENT_CENTER
-	for entry: Array in [["W", "Gas"], ["S", "Bremse"]]:
-		Ui.key(keys, entry[0])
-		Ui.label(keys, Ui.SMALL, Ui.MUTED).text = entry[1]
+	for entry: String in ["Gas", "Bremse"]:
+		Ui.key(keys, entry)
+		Ui.label(keys, Ui.SMALL, Ui.MUTED).text = entry
 	var middle := CenterContainer.new()
 	middle.mouse_filter = MOUSE_FILTER_IGNORE
-	Ui.place(middle, PRESET_CENTER_BOTTOM, Rect2(-300, -Ui.MARGIN - 38 - Ui.GAP - 48, 600, 48))
+	Ui.place(middle, PRESET_CENTER_BOTTOM, Rect2(-300, -Ui.MARGIN - 48, 600, 48))
 	add_child(middle)
 	_ask = Ui.panel(middle, Ui.glass(12))
 	_ask.mouse_filter = MOUSE_FILTER_IGNORE
@@ -156,7 +154,8 @@ func _hear(id: StringName, level: float, pitch := 1.0) -> void:
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.1)
 	var gas := Input.get_action_strength(&"move_forward")
-	var brake := maxf(Input.get_action_strength(&"move_back"), Input.get_action_strength(&"jump"))
+	# A am Gamepad ist auch „Abkürzen“ und bremst deshalb nicht.
+	var brake := maxf(Input.get_action_strength(&"move_back"), 0.0 if Pad.active else Input.get_action_strength(&"jump"))
 	# Am Pad fährt man mit den Schultertasten, wie auf jedem Fahrzeug.
 	for pad in Input.get_connected_joypads():
 		gas = maxf(gas, Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT))
@@ -179,8 +178,8 @@ func _process(delta: float) -> void:
 		if skipping >= 1.0:
 			_finish(false)
 	_scene.show_drive(delta)
-	_calm.show_value(_drive.calm)
-	_calm.color = Ui.MONEY if _drive.calm >= Balance.DRIVE_CALM else Ui.MUTED
+	_cup.tick(delta, _drive.calm, _drive.push)
+	_coin.modulate.a = 1.0 if _drive.calm >= Balance.DRIVE_CALM else 0.25
 	_show_ask(delta)
 	# Wer das Gas noch nicht gefunden hat, sieht die Tasten weiter.
 	_teach.visible = not _ask.visible and (_used.x < 0.1 or _drive.seconds < TEACH and _used.y < 0.1)

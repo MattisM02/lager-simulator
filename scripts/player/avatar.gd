@@ -5,6 +5,10 @@ extends Node3D
 const FOLDER := "res://assets/characters/worker/"
 ## Ab diesem Tempo wird aus Gehen Laufen.
 const RUN_FROM := 2.4
+## So hoch über der Unterkante einer Kiste sitzt der Griff.
+const GRIP_UP := 0.08
+## So weit steht der Körper aus den eigenen Augen zurück, wenn er Packungen seitlich hält: geradeaus, und mehr je Radiant nach unten.
+const HUG := Vector2(0.08, 0.08)
 ## [ab Stufe von „Leichte Schuhe“, Farbe]
 const SHOES := [[1, Color(0.04, 0.2, 0.75)], [4, Color(0.75, 0.04, 0.03)], [7, Color(0.95, 0.6, 0.08)]]
 const GLOW_FROM := 6
@@ -21,6 +25,8 @@ const NEWS := {
 ## Handschuhe und Arbeitsschmutz der Spielfigur
 const GLOVES := Color(0.2, 0.3, 0.34)
 const SOIL := 0.55
+## Haaransatz ohne Kopfbedeckung, Höhe in der Ruhepose (siehe worker.gdshader)
+const HAIRLINE := 1.722
 ## Handgelenk in der Ruhepose, je Körper: m, f (siehe worker.gdshader)
 const WRIST := {"m": -0.362, "f": -0.468}
 ## Was jemand am Kopf oder am Gürtel trägt, sieht man nur von nahem.
@@ -29,7 +35,8 @@ const GEAR_RANGE := 22.0
 ## Farben dieser Person, siehe worker.gdshader. "helmet" färbt den Helm, "body" und "head" wählen
 ## Teile aus parts/. Dazu, was sie unverwechselbar macht: "gloves", "soil", "girth", "beard",
 ## "stance" (Vorlage, Neigung zur Seite, Kopf gesenkt), "habit" (siehe WorkerStance), "mood" (siehe WorkerFace)
-## und "gear" (siehe _add_gear). Leer = die Spielfigur.
+## und "gear" (siehe _add_gear). "hat": &"muetze", &"kappe" oder &"ohne" statt des Helms, in "hat_color".
+## Fürs Gesicht "hair" (Farbe), "age", "freckles", für die Kleidung "bulk", "worn", "plaid". Leer = die Spielfigur.
 var outfit := {}
 
 var _player: AnimationPlayer
@@ -38,6 +45,8 @@ var _agree := 0.0
 var _model: Node3D
 var _pace := 0.0
 var _heading := 0.0
+## Hält Packungen seitlich statt Kisten am Griff.
+var hugs := false
 var _carry_hands: Array[Node3D] = []
 ## Hände über dem Kopf, und wie lange noch gejubelt wird.
 var _cheer_hands: Array[Node3D] = []
@@ -81,6 +90,10 @@ func _ready() -> void:
 		_wear(body, "body", body)
 		_wear(outfit.head, "head", outfit.head)
 		_wear("f101" if woman else "m107", "helmet", "m107")
+		if outfit.has("hat"):
+			(_model.get_node("Skeleton3D").get_child(-1) as MeshInstance3D).hide()
+			if outfit.hat != &"ohne":
+				_add_gear(outfit.hat)
 	_player = _model.find_children("*", "AnimationPlayer", true, false)[0]
 	_player.add_animation_library("worker", load(FOLDER + "worker_animations.res"))
 	_rig = WorkerRig.new()
@@ -123,10 +136,21 @@ func _add_gear(item: StringName) -> void:
 				geo.rod(dark, 0.004, Vector3(side * 0.106, 1.69, -0.012), Vector3(side * 0.112, 1.728, -0.008), 8)
 				geo.cylinder(dark, 0.036, 0.022, Vector3(side * 0.088, 1.668, -0.012), Vector3(0, 0, 90 + side * 5), -1.0, 20)
 				geo.cylinder(shell, 0.034, 0.024, Vector3(side * 0.108, 1.668, -0.012), Vector3(0, 0, 90 + side * 5), 0.026 if side < 0.0 else 0.034, 20)
+		&"muetze":
+			# Strickmütze mit Umschlag
+			var wool := Geo.material(outfit.get("hat_color", outfit.helmet), 0.95)
+			geo.sphere(wool, 0.1, Vector3(0, 1.745, 0.0), Vector3(0.91, 0.95, 1.1), 28)
+			geo.sphere(wool, 0.1, Vector3(0, 1.738, 0.003), Vector3(0.945, 0.3, 1.135), 28)
+		&"kappe":
+			var cotton := Geo.material(outfit.get("hat_color", outfit.helmet), 0.9)
+			geo.sphere(cotton, 0.1, Vector3(0, 1.735, 0.0), Vector3(0.91, 0.92, 1.1), 28)
+			geo.box(cotton, Vector3(0.145, 0.006, 0.085), Vector3(0, 1.734, 0.13), Vector3(12, 0, 0), 0.003)
+			geo.sphere(cotton, 0.007, Vector3(0, 1.828, 0.0))
 		&"brille":
 			# Schutzbrille: Rahmen rund um jedes Glas, Nasensteg, Bügel bis hinter das Ohr
 			var glass := Geo.material(Color(0.75, 0.82, 0.85, 0.13), 0.04)
 			glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			glass.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_OPAQUE_ONLY
 			for side: float in [-1.0, 1.0]:
 				var rim: Array[Vector3] = []
 				for corner: Vector2 in [Vector2(0.010, 1.697), Vector2(0.016, 1.706), Vector2(0.050, 1.707), Vector2(0.063, 1.699),
@@ -158,7 +182,9 @@ func _add_gear(item: StringName) -> void:
 	# Die Frauen sind kleiner, ihr Kopf sitzt tiefer und weiter hinten.
 	var shift := Vector3(0, -0.073, -0.064) if woman and bone == "Bip01 Head" else Vector3.ZERO
 	piece.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * Transform3D(Basis.IDENTITY, shift)
-	piece.visibility_range_end = GEAR_RANGE
+	# Was statt des Helms auf dem Kopf sitzt, bleibt auch von weitem.
+	if item != outfit.get("hat", &""):
+		piece.visibility_range_end = GEAR_RANGE
 	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -179,9 +205,10 @@ func dress(for_work: bool) -> void:
 ## Zeigt die Ausbauten an der Spielfigur: Schuhe, Tragegurt und ab Lagerstufe 10 den goldenen Helm.
 func equip(shoes: int, harness: int, level: int) -> void:
 	_gear = [shoes, harness, level]
-	_body_look.set_shader_parameter("vest", Color(0, 0, 0, 0) if _works else HOME_JACKET)
+	_body_look.set_shader_parameter("vest", Color(0, 0, 0, 0) if _works else outfit.get("jacket", HOME_JACKET))
 	_body_look.set_shader_parameter("plain", not _works)
-	_body_look.set_shader_parameter("cloth", Color(0, 0, 0, 0) if _works else HOME_CLOTH)
+	_body_look.set_shader_parameter("cloth", Color(0, 0, 0, 0) if _works else outfit.get("jacket", HOME_CLOTH))
+	_body_look.set_shader_parameter("legs", Color(0, 0, 0, 0) if _works else outfit.get("trousers", Color(0, 0, 0, 0)))
 	_helmet_look.set_shader_parameter("stowed", not _works)
 	if not _works:
 		shoes = 0
@@ -199,10 +226,10 @@ func equip(shoes: int, harness: int, level: int) -> void:
 
 
 ## Wo die Kisten gerade sind, im Raum der Figur: Die linke Hand hält die untere,
-## die rechte ist an der Kiste bei right.
-func hold(lowest: Vector3, right: Vector3) -> void:
-	_carry_hands[0].position = lowest + Vector3(-0.29, 0.08, 0.06)
-	_carry_hands[1].position = right + Vector3(0.29, 0.08, 0.06)
+## die rechte ist an der Kiste bei right. half: halbe Breite dessen, was sie halten.
+func hold(lowest: Vector3, right: Vector3, half: float) -> void:
+	_carry_hands[0].position = lowest + Vector3(-half, GRIP_UP, 0.06)
+	_carry_hands[1].position = right + Vector3(half, GRIP_UP, 0.06)
 
 
 func _hold_cup() -> void:
@@ -335,9 +362,16 @@ func _material(look: String, part: String) -> ShaderMaterial:
 		material.set_shader_parameter("gloves", GLOVES if outfit.is_empty() else outfit.get("gloves", Color(0, 0, 0, 0)))
 		material.set_shader_parameter("soil", outfit.get("soil", SOIL))
 		material.set_shader_parameter("girth", outfit.get("girth", 0.0))
+		for feature: String in ["bulk", "worn"]:
+			material.set_shader_parameter(feature, outfit.get(feature, 0.0))
+		material.set_shader_parameter("plaid", outfit.get("plaid", Color(0, 0, 0, 0)))
 	elif part == "head":
 		material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
-	material.set_shader_parameter("pressed", part == "head" and not outfit.is_empty())
+		for feature: String in ["age", "freckles"]:
+			material.set_shader_parameter(feature, outfit.get(feature, 0.0))
+		material.set_shader_parameter("hair_tint", outfit.get("hair", Color(0, 0, 0, 0)))
+		material.set_shader_parameter("hairline", HAIRLINE if outfit.get("hat", &"") == &"ohne" else 0.0)
+	material.set_shader_parameter("pressed", part == "head" and not outfit.is_empty() and outfit.get("hat", &"") != &"ohne")
 	if outfit.is_empty() or part == "head":
 		return material
 	material.set_shader_parameter("vest", outfit.helmet if part == "helmet" else outfit.vest)
@@ -418,6 +452,9 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	# Innen sitzt die Kamera in den Augen, also etwas vor dem Hals.
 	# Beim Blick nach unten rückt der Körper zurück, sonst sieht man in den Kragen.
 	_model.position.z = 0.13 + 0.2 * maxf(0.0, -pitch) if first_person else 0.0
+	# Mit Packungen im Arm bleibt er näher dran, sonst reichen die Hände nicht hin.
+	if first_person and hugs and carrying:
+		_model.position.z = HUG.x + HUG.y * maxf(0.0, -pitch)
 	# Lehnt sich das Auge zurück, geht der Körper halb mit; weiter reichen die Arme nicht.
 	if first_person and vehicle:
 		_model.position.z += maxf(0.0, -vehicle.eye_reach) / 2.0

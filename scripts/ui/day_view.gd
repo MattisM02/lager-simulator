@@ -188,7 +188,7 @@ func _build_card() -> void:
 func tick(delta: float, quiet: bool) -> void:
 	var day := _game.day
 	_waited += delta
-	clock.visible = not quiet and drive == null
+	clock.visible = not quiet and drive == null and not is_open
 	hint.visible = drive != null and not quiet or not quiet and not is_open and day.running and day.phase in [Day.Phase.MORNING, Day.Phase.MEETING, Day.Phase.EVENING] \
 			and _game.player.has_control() and not _veil.visible
 	if hint.visible:
@@ -267,9 +267,12 @@ func _show_goal(goal: Dictionary) -> void:
 	var focus: Dictionary = Briefing.FOCUS[goal.focus]
 	for old in _goal_sign.get_children():
 		old.queue_free()
-	_goal_sign.add_child(Glyph.new(focus.sign, 22))
 	_goal_text.text = tr("%d von %d %s") % [goal.done, goal.target, tr(focus.unit)]
 	var done: bool = goal.done >= goal.target
+	# Verfehlt: grau, sonst sagt der Haken der Sorgfalt das Gegenteil vom Wort daneben.
+	var sign := Glyph.new(focus.sign, 22)
+	sign.modulate = Color.WHITE if done else Color(0.6, 0.6, 0.65, 0.55)
+	_goal_sign.add_child(sign)
 	_goal_pay.text = "+" + Ui.euro(goal.bonus) if done else tr("verfehlt")
 	Ui.tint(_goal_pay, Ui.MONEY if done else Ui.BAD)
 

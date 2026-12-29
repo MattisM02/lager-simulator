@@ -34,6 +34,9 @@ const VIEWS := {
 	"luft": [Vector3(-10, 45, 75), -30.0, -30.0, 60.0, false],
 	"buero": [Vector3(30.9, 5.6, 8.3), -7.0, 60.0, 80.0, false],
 	"buero_ost": [Vector3(25.0, 5.6, 8.2), -8.0, -65.0, 80.0, false],
+	"andenken": [Vector3(28.8, 5.55, 0.85), -22.0, 0.0, 70.0, false],
+	"andenken_neu": [Vector3(28.8, 5.55, 0.85), -22.0, 0.0, 70.0, false],
+	"funk": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"ausblick": [Vector3(26.5, 5.6, 3.6), -8.0, 90.0, 75.0, false],
 	"bueroscheibe": [Vector3(24.9, 5.6, 5.6), -18.0, 90.0, 80.0, false],
 	"buerotreppe": [Vector3(32.4, 2.65, -1.9), 12.0, 90.0, 75.0, false],
@@ -171,6 +174,21 @@ func _run() -> void:
 			await _errands(game, args[0])
 			camera.make_current()
 			continue
+		for arg in args:
+			if arg.begins_with("uhr="):
+				game.weather.daylight.minutes = float(arg.get_slice("=", 1)) * 60.0
+		if name == "andenken":
+			var tiers := [7, 9, 4, 2, 5, 1, 8, 0]
+			for i in tiers.size():
+				game.progress._tiers[Progress.MILESTONES.keys()[i]] = tiers[i]
+			(game.find_child("Trophies", true, false) as Trophies).refresh()
+		elif name == "andenken_neu":
+			game.progress._tiers.clear()
+			(game.find_child("Trophies", true, false) as Trophies).refresh()
+		if name == "funk":
+			await _radio(game, args[0])
+			camera.make_current()
+			continue
 		if name == "mittag":
 			game.progress.owned[&"personal"] = 7
 			game.orders.clear()
@@ -206,12 +224,31 @@ func _run() -> void:
 	quit()
 
 
+## Am Funkgerät: der Hinweis und die Wahl der neuen Ansage.
+func _radio(game: Game, folder: String) -> void:
+	game.get_node("Hud").show()
+	game.day.running = true
+	game.day.changed = true
+	game.player.dress(true)
+	game.day.open_shift(&"normal", &"tempo")
+	game.player.rig.camera.make_current()
+	game.day._put(Office.RADIO, 0.0)
+	game.player.rig.yaw = PI * 0.42
+	game.player.rig.pitch = -0.25
+	for view: String in ["funk", "funk_wahl"]:
+		for i in 90:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(folder.path_join(view + ".png"))
+		game.day.use()
+
+
 ## Jeder kleine Vorfall und das Mittagessen, so wie man davorsteht, mit allem auf dem Bildschirm.
 func _errands(game: Game, folder: String) -> void:
 	game.progress.owned[&"personal"] = 3
 	game.get_node("Hud").show()
 	game.day.running = true
-	game.day.number = 4
+	game.day.number = 11 if "andere" in OS.get_cmdline_user_args() else 4
 	game.day.changed = true
 	game.player.dress(true)
 	game.day.open_shift(&"ernte", &"tempo")
@@ -220,14 +257,14 @@ func _errands(game: Game, folder: String) -> void:
 		await process_frame
 	var from := {&"besuch": Vector3(-1.3, 0, -0.9), &"lkw": Vector3(0.9, 0, 1.4), &"handschuh": Vector3(0.6, 0, 1.4), &"kaffee": Vector3(-1.6, 0, 0),
 			&"post": Vector3(-1.0, 0, -0.9), &"karte": Vector3(-1.0, 0, -0.5), &"hilfe": Vector3(1.0, 0, 1.2)}
-	var only := OS.get_cmdline_user_args().slice(2)
+	var only := Array(OS.get_cmdline_user_args().slice(2)).filter(func(arg: String) -> bool: return arg != "andere")
 	for id: StringName in Incidents.LIST.keys() + [&"mittag"]:
 		if only and String(id) not in only:
 			continue
 		var errand := game.day.incidents
 		errand.today = id if id != &"mittag" else &""
 		errand.step = -1
-		game.day.minutes = Incidents.starts(4) + 1.0 if id != &"mittag" else Balance.DAY_LUNCH.x + 2.0
+		game.day.minutes = Incidents.starts(game.day.number) + 1.0 if id != &"mittag" else Balance.DAY_LUNCH.x + 2.0
 		await process_frame
 		await process_frame
 		var at := errand.place(Incidents.LIST[id].steps[0][0] if id != &"mittag" else &"theke")

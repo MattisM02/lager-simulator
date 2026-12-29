@@ -372,7 +372,13 @@ func _tell() -> void:
 	_crew_there = 0
 	_crew_busy = 0
 	_crew_waits = 0
-	print("  Eingelagert %d" % _stored)
+	var there := _game.stock()
+	var lacking := {}
+	for order in _game.orders:
+		for good: StringName in order.lines:
+			if order.helper < 0 and there.get(good, 0) < order.lines[good]:
+				lacking[good] = "%d von %d" % [there.get(good, 0), order.lines[good]]
+	print("  Eingelagert %d, offen %d, unterwegs %s, es fehlt %s" % [_stored, _game.orders.size(), _game._reserved.values(), lacking])
 	_stored = 0
 	print("  Wareneingang %d frei, neu %d, %d s ohne Ware" % [_game.free_inbound_slots().size(), get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size(), _sold_out / 60])
 	print("STAND %.2f h  Konto %d  Stufe %d  Sterne %d  je Minute %d  eigene %d (%.0f s)  Personal %d Leute %d Aufträge  Reihen %d  Ware %s" % [

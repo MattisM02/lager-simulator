@@ -487,13 +487,19 @@ func test_places_have_their_own_rules() -> void:
 		return range(400).filter(func(i: int) -> bool: return Order.random(i + 10, rng).kind() == &"regal").size() / 400.0
 	var shelf: Array = range(5).map(share)
 	check(shelf[1] < 0.2 and shelf[0] > 0.25 and shelf[0] < 0.45 and shelf[4] > 0.65, "Anteil Regalware: %s" % [shelf])
-	Goods.moved = {}
+
+
+func test_harbour_orders_have_more_goods() -> void:
 	var sorts := func(site: int) -> int:
 		Site.current = site
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 5
 		return range(100).reduce(func(sum: int, i: int) -> int: return sum + Order.random(i + 10, rng).lines.size(), 0)
 	check(sorts.call(1) > sorts.call(0) + 30, "Paletten am Hafen: %d statt %d Sorten" % [sorts.call(1), sorts.call(0)])
+
+
+## Jeder Standort hat seine eigene Besonderheit: Sie ist dort die häufigste und kommt auch von selbst.
+func test_places_have_their_own_quirk() -> void:
 	for site in range(1, Variety.PLACES.size()):
 		Site.current = site
 		var local: StringName = Variety.PLACES[site].quirk
