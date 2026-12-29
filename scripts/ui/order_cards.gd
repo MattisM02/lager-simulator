@@ -56,7 +56,7 @@ class Card extends PanelContainer:
 		_lane.add_theme_stylebox_override("normal", chip)
 		_chip = chip
 		for i in Order.MOST_KINDS:
-			var mini := Ui.row(top, 5)
+			var mini := Ui.row(top, 3)
 			mini.add_child(_picture(18))
 			Ui.label(mini, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 			_minis.append(mini)

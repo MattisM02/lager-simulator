@@ -949,10 +949,13 @@ func test_breakage_is_cleaned_up_and_the_order_finished() -> void:
 		_stand_at(shards.global_position + Vector3(0, 0, 0.8), shards.global_position)
 		await physics_frames(3)
 		var target := _player.find_target()
-		if target is Fallen:
-			_player.carry([])
-			(target as Fallen).global_position.x += 3.0
-			await physics_frames(2)
+		for step in 6:
+			# Mehrere Packungen können übereinander davor liegen.
+			if target is Fallen:
+				_player.carry([])
+				(target as Fallen).global_position.x += 3.0
+				await physics_frames(2)
+				target = _player.find_target()
 		check(_player.find_target() is Shards, "Vor den Scherben: %s" % _player.find_target())
 		_key(KEY_E)
 		await physics_frames(3)
