@@ -7112,56 +7112,19 @@ func test_hud_celebrates_level_and_goal() -> void:
 	check("Meldung 4" in texts_of(hud._notices), "wartende Meldungen kommen nicht nach: %s" % texts_of(hud._notices))
 
 
-func test_hud_welcomes_back_after_absence() -> void:
-	_game = add_scene("res://scenes/main.tscn")
-	_player = _game.get_node("Player")
-	_game.away = {"gone": 8040.0, "seconds": 8040.0, "amount": 12345}
-	_game.money += 12345
-	_game.curtained = true
-	await _frames(8)
-	var hud: Hud = _game.get_node("Hud")
-	_tap(KEY_ENTER)
-	await _frames(2)
-	check(hud._welcome.visible and hud._welcome._amount.text == "+0 €", "Hinter dem Vorhang läuft die Karte schon ab")
-	_game.curtained = false
-	check(hud._welcome.is_visible_in_tree() and _player.in_menu, "keine Begrüßung nach der Abwesenheit")
-	var before := hud._welcome._amount.get_global_rect()
-	await _frames(90)
-	check(hud._welcome._amount.get_global_rect() == before, "Die Karte wächst, während der Betrag hochzählt")
-	var text := texts_of(hud._welcome)
-	check("2 Std. 14 Min." in text and "+12.345 €" in text, "Begrüßung ohne Dauer und Betrag: %s" % text)
-	# Das Konto steht so lange nicht im Bild, und wenn es wiederkommt, fehlt ihm der Verdienst noch.
-	check(not hud._status.visible and hud._status._money.text == "1.200 €", "Verdienst steht schon vor dem Abholen auf dem Konto: %s" % hud._status._money.text)
-	check_fits(hud._welcome)
-	_tap(KEY_ENTER)
-	await _frames(240)
-	check(not hud._welcome.visible and not _player.in_menu, "Enter schließt die Begrüßung nicht")
-	check("13.545 €" in texts_of(hud._status), "Verdienst zählt nicht aufs Konto: %s" % texts_of(hud._status))
-
-
-func test_hud_absence_leads_to_the_shop() -> void:
-	# Zwanzig Stunden weg: gezählt werden acht, gesagt wird beides.
-	_game = add_scene("res://scenes/main.tscn")
-	_player = _game.get_node("Player")
-	_game.progress.owned[&"personal"] = 2
+## Das Lager arbeitet nur, während das Spiel läuft.
+func test_nothing_is_earned_while_the_game_is_off() -> void:
+	await _start(true)
+	_game.progress.owned[&"personal"] = 3
+	var data := _game.to_save()
+	data.time = Time.get_unix_time_from_system() - 20 * 3600.0
 	var money := _game.money
-	_game._pay_absence(20 * 3600.0)
-	check(_game.away.amount == roundi(_game.progress.idle_income() * 0.5 * Game.MAX_AWAY), "Verdienst: %s" % _game.away)
-	check(_game.money == money + _game.away.amount, "Verdienst nicht auf dem Konto")
-	await _frames(100)
-	var hud: Hud = _game.get_node("Hud")
-	var text := texts_of(hud._welcome)
-	check("20 Std. 0 Min. weg" in text and "ersten 8\u00a0Stunden" in text and "Schicht voll" in text, "Begrüßung: %s" % text)
-	check(hud._welcome._spend.is_visible_in_tree(), "Kein Weg zu den Ausbauten")
-	check_fits(hud._welcome)
-	_tap(KEY_U)
-	await _frames(3)
-	check(not hud._welcome.visible and hud._shop.is_open and _player.in_menu, "U führt nicht zu den Ausbauten")
-	_tap(KEY_U)
-	await _frames(3)
-	check(not hud._shop.is_open and not _player.in_menu, "Nach dem Laden bleibt die Steuerung gesperrt")
-	hud._welcome.open(_game.away, 0)
-	check(not hud._welcome._spend.visible, "Knopf zu den Ausbauten, obwohl nichts kaufbar ist")
+	_game.free()
+	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_game._saved = data
+	add_child(_game)
+	await physics_frames(3)
+	check(_game.money == money, "Geld in Abwesenheit: %d statt %d" % [_game.money, money])
 	check(Ui.duration(100 * 3600.0) == "4 Tage 4 Std." and Ui.duration(24 * 3600.0) == "1 Tag 0 Std.", "Dauer: %s" % Ui.duration(100 * 3600.0))
 
 

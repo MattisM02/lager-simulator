@@ -89,7 +89,6 @@ const SAVE_INTERVAL := 20.0
 const BIN := Vector3(-23.1, 0, -0.8)
 ## So viele heruntergefallene Griffe bleiben höchstens liegen, die ältesten verschwinden.
 const MOST_FALLEN := 24
-const MAX_AWAY := Balance.MAX_AWAY
 
 ## Tests ohne Fenster brauchen bei gleichem Zufall immer dieselben Aufträge.
 var mixes_ahead := DisplayServer.get_name() != "headless"
@@ -108,8 +107,6 @@ var rack_rows := RackRows.new(self)
 var spills := Spills.new()
 ## Angefangener Meter am Steuer.
 var _driven := 0.0
-## Nach dem Laden: {seconds, amount}, was das Personal inzwischen verdient hat. Sonst leer.
-var away := {}
 var rng := RandomNumberGenerator.new()
 ## Hinter dem Startbild: Alles zeigen, was sonst erst in der Planung oder im Fahrzeug erscheint.
 var warm_up := false
@@ -232,7 +229,6 @@ func _ready() -> void:
 	if not fresh_start:
 		from_save(_saved)
 		rack_rows.count()
-		_pay_absence(Time.get_unix_time_from_system() - float(_saved.time))
 	else:
 		progress.variety.start(rng.randi())
 		progress.from_save(_saved.get("progress", {}))
@@ -2839,16 +2835,6 @@ func read_save() -> Dictionary:
 		DirAccess.rename_absolute(SAVE_PATH, SAVE_PATH + ".alt")
 		return {}
 	return data
-
-
-## In Abwesenheit arbeitet das Personal mit halber Kraft weiter, höchstens MAX_AWAY lang.
-func _pay_absence(seconds: float) -> void:
-	var counted := clampf(seconds, 0.0, MAX_AWAY)
-	var amount := roundi(progress.idle_income() * Balance.AWAY_SHARE * counted)
-	if counted < 60.0 or amount <= 0:
-		return
-	money += amount
-	away = {"gone": seconds, "seconds": counted, "amount": amount}
 
 
 func _add_pallet(crates: Array, at: Transform3D) -> Pallet:

@@ -64,10 +64,6 @@ func _run() -> void:
 	_game.message.emit(tr("Auftrag #%d verladen: +%s") % [9, Ui.euro(1500)])
 	await _wait(1.0)
 	await _shot("g_aufstieg")
-	_hud._welcome.open({"gone": 8040.0, "seconds": 8040.0, "amount": 12345}, 2)
-	await _wait(2.5)
-	await _shot("i_begruessung")
-	_hud._welcome.hide()
 	await _large()
 	var layer := CanvasLayer.new()
 	layer.layer = 100

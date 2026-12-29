@@ -732,9 +732,6 @@ const SKILL_PACE := 0.08
 const BOOST := 25.0
 const BOOST_REST := 35.0
 const BOOST_PACE := 2.0
-## Bei geschlossenem Spiel arbeitet das Personal höchstens so lange weiter, mit diesem Anteil des Verdiensts.
-const MAX_AWAY := 8 * 3600
-const AWAY_SHARE := 0.5
 
 # --- Stufen und dauerhafte Boni ---
 
