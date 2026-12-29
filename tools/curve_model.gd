@@ -70,6 +70,7 @@ var _type: Dictionary
 var _seen := {}
 var _extras := 0
 var _halls := 0
+var player := &""
 var _drawn: Array[Order] = []
 ## Der Vorschlag, der mitgerechnet wird (TRIALS), und ob er an diesem Standort schon steht.
 var trial := {}
@@ -87,7 +88,8 @@ var _rush_left := Balance.RUSH_PAUSE.x
 var _timed := 0
 
 
-func _init(player: StringName, seed_value := 1) -> void:
+func _init(who: StringName, seed_value := 1) -> void:
+	player = who
 	_type = PLAYERS[player]
 	rng.seed = seed_value
 	Hall.express = false
@@ -184,10 +186,15 @@ func income_per_minute() -> float:
 	return sum / maxi(_rates.size(), 1) * 60.0
 
 
+## So lange packt dieser Spielertyp an einem Auftrag, mit allem, was er ausgebaut hat.
+static func packing_time(who: StringName, now: Progress, halls: int) -> float:
+	return PLAYERS[who].order * SECOND_STACK * (DRIVING / now.drive_factor() + WALKING / now.walk_factor()
+			+ (1.0 - DRIVING - WALKING) / (1.0 + 0.25 * now.count(&"tragen"))) * (1.0 + LONGER_WAY * halls)
+
+
 ## Ein eigener Auftrag samt allem, was währenddessen nebenher läuft.
 func _cycle() -> void:
-	var packing: float = _type.order * SECOND_STACK * (DRIVING / progress.drive_factor() + WALKING / progress.walk_factor()
-			+ (1.0 - DRIVING - WALKING) / (1.0 + 0.25 * progress.count(&"tragen"))) * (1.0 + LONGER_WAY * _halls)
+	var packing := packing_time(player, progress, _halls)
 	var storing: float = float(_type.store) / lerpf(1.0, progress.drive_factor() * progress.fork_factor(), 0.5)
 	if _has_trial:
 		storing *= 1.0 - float(trial.store)

@@ -30,7 +30,11 @@ var _sold_out := 0
 var _hung := 0
 var _lowered := 0
 var _to_store := 1
+var _owes := false
 var _stored := 0
+## "gerechnet": Packen und Einlagern dauern so lange wie in tools/curve_model.gd, statt dass er es wirklich tut.
+## Halle, Personal, Lkw, Ware und Arbeitstage sind trotzdem die echten.
+var _by_sum := false
 var _hung_at := ""
 ## Der Auftrag, an dem er gerade packt.
 var _doing: Order
@@ -51,6 +55,8 @@ func _run() -> void:
 			hours = float(arg.get_slice("=", 1))
 		elif arg.begins_with("saat="):
 			_seed = int(arg.get_slice("=", 1))
+		elif arg == "gerechnet":
+			_by_sum = true
 		elif arg.begins_with("typ="):
 			_kind = StringName(arg.get_slice("=", 1))
 	_type = TYPES[_kind]
@@ -67,7 +73,10 @@ func _run() -> void:
 			_crew_waits += mini(there - busy, open)
 		_frame += 1
 		if not _between_shifts():
-			_turn()
+			if _by_sum and not _game.day.is_over():
+				_reckon()
+			else:
+				_turn()
 		if _clock % 60 == 0 and _game.day.is_working():
 			_order_goods()
 			_shop()
@@ -261,6 +270,64 @@ func _fresh() -> Pallet:
 
 
 ## Die Palette steht nach der angenommenen Zeit im Fach; bezahlt wird wie im Spiel.
+func _reckon() -> void:
+	_moved_at = _clock
+	_begun = _clock
+	if _pause > 0:
+		_pause -= 1
+		return
+	var now := _game.progress
+	var lazy := 1.0 - float(_means_of.idle)
+	var waiting := get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size()
+	var there := _game.stock()
+	var ready := _game.orders.filter(func(order: Order) -> bool:
+		return order.helper < 0 and order.lines.keys().all(func(good: StringName) -> bool: return there.get(good, 0) >= order.lines[good]))
+	# Einer nach dem anderen, und wenn der Wareneingang volläuft oder etwas fehlt, erst einlagern.
+	if waiting > 0 and (_owes or waiting > 6 or ready.is_empty()):
+		_owes = false
+		_store_one()
+		_pause = roundi(_storing_time() / lazy * 60.0)
+	elif ready:
+		_owes = true
+		var span := Model.packing_time(_kind, now, roundi((_game.hall.south - 12.0) / Hall.EXTENSION))
+		_pack(ready[0], span)
+		_spans.append(span)
+		_pause = roundi(span / lazy * 60.0)
+	else:
+		_sold_out += 1
+
+
+func _pack(order: Order, span: float) -> void:
+	for good: StringName in order.lines:
+		var missing: int = order.lines[good]
+		for pallet in _game.sources_of(good):
+			while missing > 0 and good in pallet.crates:
+				pallet.crates.remove_at(pallet.crates.rfind(good))
+				missing -= 1
+			pallet._refresh()
+			if pallet.crates.is_empty():
+				pallet.remove_from_group("pallets")
+				pallet.set_carried(true)
+				pallet.queue_free()
+			if missing == 0:
+				break
+	order.seconds = span
+	order.haste = Balance.HASTE[1].factor if randf() < float(_means_of.haste) else 1.0
+	order.clean = Balance.CLEAN_FACTOR if randf() < float(_means_of.clean) else 1.0
+	var variety := _game.progress.variety
+	var met := 0
+	for quirk: Quirk in order.quirks:
+		if randf() < float(_means_of.quirk) * pow(Model.HARDER, quirk.grade):
+			variety.succeed(quirk.id, quirk.grade)
+			order.bond *= Variety.QUIRKS[quirk.id].pay[quirk.grade]
+			met += 1
+	if order.rare != &"" and met == order.quirks.size():
+		order.bond *= Balance.RARE_PAY[order.rare_tier]
+		variety.win_rare(order.rare, order.rare_tier)
+	_game.progress.drive("BT", 45.0)
+	_game._settle_order(order, MAIN_WAY, true)
+
+
 func _store_one() -> void:
 	var waiting := get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus())
 	for pallet: Pallet in waiting:
