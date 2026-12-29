@@ -1180,7 +1180,7 @@ func receipt_steps(order: Order, amount: int) -> Array[String]:
 		steps.append(tr("Fahrpraxis  +%d %%") % roundi((order.practice - 1.0) * 100.0))
 	steps.append_array(order.special_lines)
 	if progress.variety.effect(&"own") > 1.0:
-		steps.append("%s  %s" % [tr(Variety.DAYS[progress.variety.today].name), Ui.times(progress.variety.effect(&"own"))])
+		steps.append("%s  %s" % [Variety.day_name(progress.variety.today), Ui.times(progress.variety.effect(&"own"))])
 	if weather.factor() > 1.0:
 		steps.append(tr("Regen  %s") % Ui.times(weather.factor()))
 	if not steps.is_empty():
@@ -1398,7 +1398,7 @@ func _announce_variety() -> void:
 		_show_storing_pay()
 		# In der Besprechung hat man ihn gerade selbst gewählt.
 		if id != &"normal" and not day.running:
-			message.emit(Variety.DAYS[id].name))
+			message.emit(Variety.day_name(id)))
 
 
 func _draw_order(sure: StringName, there: Array[StringName]) -> Order:

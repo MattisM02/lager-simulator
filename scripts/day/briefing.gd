@@ -57,13 +57,18 @@ static func lines(effects: Dictionary, staff: int) -> Array:
 
 ## Faktoren des Tages. Zu Gast an einem anderen Standort gelten dessen.
 static func day_effects(id: StringName) -> Dictionary:
-	var day: Dictionary = Variety.DAYS[id]
-	return Variety.PLACES[day.guest].effects if day.has("guest") else day.effects
+	var day := Variety.day_data(id)
+	var result: Dictionary = day.effects.duplicate()
+	if day.has("guest"):
+		var place: Dictionary = Variety.PLACES[day.guest].effects
+		for key: StringName in place:
+			result[key] = result.get(key, 1.0) * place[key]
+	return result
 
 
 ## Was an einem Tag außer den Faktoren anders ist: [Text, was darin für %s steht].
 static func extra(id: StringName) -> Array[String]:
-	var day: Dictionary = Variety.DAYS[id]
+	var day := Variety.day_data(id)
 	if day.has("visits"):
 		return ["Heute zwei Vorfälle", ""]
 	if day.has("guest"):

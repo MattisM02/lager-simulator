@@ -39,12 +39,13 @@ const EXTRAS: Array[Dictionary] = [
 	{"id": &"halle_4", "price": Balance.EXTENSION_PRICE, "level": 14},
 ]
 ## Vorschläge, die es im Spiel nicht gibt, nur zum Durchrechnen mit curve.gd probe=<Name>. Je Standort einmal zu kaufen.
-## store: so viel vom eigenen Einlagern fällt weg. supply: so viel mehr schafft das Personal. Einlagerer: ein Lauf
-## mit play_long.gd einlagerer, zwei Schichten, 39 statt 28 Aufträge. Tor: Obergrenze, 77 statt 56 bei immer leerem Wareneingang.
+## store: so viel vom eigenen Einlagern fällt weg. supply: so viel mehr schafft das Personal.
+## Tor: Obergrenze, 77 statt 56 bei immer leerem Wareneingang.
 const TRIALS := {
-	&"einlagerer": {"price": 45000, "level": 12, "store": 0.8, "supply": 1.4},
 	&"tor3": {"price": 250000, "level": 16, "store": 0.0, "supply": 77.0 / 56.0},
 }
+## Dasselbe für den Einlagerer, den es gibt (Stower), gemessen mit play_long.gd.
+const STOWER := {"store": 0.8, "supply": 1.4}
 ## Ausbauten, die nur beim Selberarbeiten helfen: Der Kaufberater kann sie nicht bewerten. Gekauft wird,
 ## was höchstens diesen Anteil des Geldes kostet.
 const HANDY := 0.3
@@ -133,13 +134,14 @@ func _pass_day(span: float) -> void:
 		return
 	_shift -= Balance.DAY_LENGTH
 	var variety := progress.variety
-	var counted := {&"own": progress.stat(&"own"), &"clean": progress.stat(&"clean"), &"quirks": variety.total()}
-	var value: int = counted[DayRecords.counts(variety.today)] - int(_morning.get(DayRecords.counts(variety.today), 0))
-	var fresh := variety.note(variety.today, value)
-	var medals := DayRecords.medals(variety.today, variety.records.get(variety.today, 0))
-	for at in range(medals - fresh, medals):
-		_note("rekord %s %d" % [variety.today, at], &"stempel")
-	_morning = counted
+	var now := {&"own": progress.stat(&"own"), &"clean": progress.stat(&"clean"), &"quirks": variety.total()}
+	var counted := {}
+	for id: StringName in now:
+		counted[id] = now[id] - int(_morning.get(id, 0))
+	for score in variety.score(counted):
+		for at in range(score.medals - score.fresh, score.medals):
+			_note("rekord %s %d" % [score.day, at], &"stempel")
+	_morning = now
 	variety.next_day(_choose_day())
 
 
@@ -200,6 +202,8 @@ func _cycle() -> void:
 	var storing: float = float(_type.store) / lerpf(1.0, progress.drive_factor() * progress.fork_factor(), 0.5)
 	var pallets := clampi(progress.count(&"personal"), 1, STORING_MOST)
 	storing *= pallets
+	if progress.count(&"einlagerer"):
+		storing *= 1.0 - float(STOWER.store)
 	if _has_trial:
 		storing *= 1.0 - float(trial.store)
 	var span := (packing + storing) / (1.0 - float(_type.idle))
@@ -379,7 +383,7 @@ func _staff(span: float) -> void:
 	for i in people:
 		pace += progress.skill_pace(i)
 	_due += maxf(minf(span * pace * progress.variety.effect(&"staff") / progress.work_time(),
-			span * minf(1.0 / (progress.order_interval() * progress.variety.effect(&"interval")), SUPPLY * (float(trial.supply) if _has_trial else 1.0)) - 1.0), 0.0)
+			span * minf(1.0 / (progress.order_interval() * progress.variety.effect(&"interval")), SUPPLY * (float(trial.supply) if _has_trial else 1.0) * (float(STOWER.supply) if progress.count(&"einlagerer") else 1.0)) - 1.0), 0.0)
 	while _due >= 1.0:
 		_due -= 1.0
 		var order := _order()
@@ -425,6 +429,9 @@ static func wish(progress: Progress, money: float, save: float, seen: Dictionary
 	for id: StringName in Progress.UPGRADES:
 		if progress.is_open(id) and not seen.has("ausbau %s" % id) and progress.price(id) * save <= money:
 			return id
+	# Was er bringt, sieht der Kaufberater nicht: Er rechnet, als käme immer genug herein.
+	if progress.is_open(&"einlagerer") and progress.price(&"einlagerer") * save <= money:
+		return &"einlagerer"
 	for id: StringName in [&"tragen", &"antrieb", &"schuhe", &"hydraulik", &"ruf"]:
 		if progress.is_open(id) and progress.price(id) <= money * HANDY:
 			return id

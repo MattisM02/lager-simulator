@@ -99,7 +99,7 @@ static func starts(number: int) -> float:
 
 ## Die Uhrzeiten von heute.
 func times() -> Array:
-	return Variety.DAYS[_game.progress.variety.today].get("visits", [starts(_game.day.number)])
+	return Variety.day_data(_game.progress.variety.today).get("visits", [starts(_game.day.number)])
 
 
 ## Was danach noch kommt: jemand von draußen, der heute noch nicht da war.

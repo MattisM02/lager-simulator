@@ -158,7 +158,7 @@ func _fill() -> void:
 func _card(index: int) -> Button:
 	var id := ids[index]
 	var staff := _game.crew.members().size()
-	var data: Dictionary = Briefing.FOCUS[id] if _second else Variety.DAYS[id]
+	var data: Dictionary = Briefing.FOCUS[id] if _second else Variety.day_data(id)
 	var button := Button.new()
 	button.focus_mode = FOCUS_NONE
 	button.custom_minimum_size = CARD
@@ -178,7 +178,7 @@ func _card(index: int) -> Button:
 		var sign := Glyph.new(data.sign, 22)
 		sign.size_flags_vertical = SIZE_SHRINK_CENTER
 		head.add_child(sign)
-	Ui.label(head, Ui.BODY, Ui.TEXT, Ui.BOLD).text = data.name
+	Ui.label(head, Ui.BODY, Ui.TEXT, Ui.BOLD).text = data.name if _second else Variety.day_name(id)
 	var say := Ui.label(lines, Ui.SMALL, Ui.MUTED)
 	# Was die Wirkung schon sagt, steht nicht noch einmal da.
 	if not _second:

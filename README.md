@@ -203,7 +203,7 @@ Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung 
 - Fristen von Doppelfuhre und Abholfenster: `PAIR_TIMES` und `WINDOW_TIMES` in `balance.gd`, dahinter das Ziel `DEADLINE_EASY`/`DEADLINE_HARD`
 - Der Arbeitstag gibt den Takt vor: `Day.season()` ist der Tag der Langzeitkurve, `Day.open_shift(tag, schwerpunkt)` beginnt ihn nach der Ansage. Alle Fristen laufen nur in der Schicht (`Game._run_shift`).
 - Kurve ausrechnen, ohne zu spielen: `godot --headless --path . -s res://tools/curve.gd -- stunden=50 liste`. Zeigt je Spielertyp Einkommen, Käufe, Neues und die längste Strecke ohne Neues; Annahmen oben in `tools/curve_model.gd`
-- Mit `saat=2` anderer Zufall, mit `probe=einlagerer` oder `probe=tor3` ein Ausbau, den es noch nicht gibt (`TRIALS`)
+- Mit `saat=2` anderer Zufall, mit `probe=tor3` ein Ausbau, den es noch nicht gibt (`TRIALS`)
 - Den Bot mit Besonderheiten spielen lassen: `tools/play_first_order.gd -- <ordner> auftraege=10 saat=1 besonders typ=normal tag=zwilling`; Bilder der Anzeige: `tools/quirk_pictures.gd -- <ordner>`
 - Den Bot ganze Arbeitstage lang Stunden am Stück spielen lassen, mit Ansage, Einkaufen, Ausbauen, Personal und Umzug: `tools/play_long.gd -- <ordner> stunden=4 typ=normal saat=1`. Er kauft nach derselben Regel wie die Rechnung; was nachgestellt ist, steht oben in der Datei
 - Stürzt Godot ohne jede Meldung ab: `tools/crash_trap.py` startet es unter Aufsicht und schreibt ein Abbild (nur Windows, Aufruf oben in der Datei)

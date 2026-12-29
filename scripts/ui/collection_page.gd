@@ -1,8 +1,10 @@
 class_name CollectionPage
 extends VBoxContainer
-## Die Sammlung im Laden: Stempel seltener Kunden und die Rekorde der besonderen Tage. Was noch fehlt, bleibt blass.
+## Die Sammlung im Laden: Stempel seltener Kunden, die Rekorde der besonderen Tage und die Doppeltage. Was noch fehlt, bleibt blass.
 
 const COLUMNS := 6
+## So viele Doppeltage passen darunter: die, denen am wenigsten fehlt.
+const TWINS := 3
 
 
 class Tile extends PanelContainer:
@@ -39,6 +41,9 @@ var _rare_sum: Label
 var _day_sum: Label
 var _rare := {}
 var _days := {}
+var _twins: Array[Tile] = []
+var _twin_head: Control
+var _twin_sum: Label
 var _shown := 0
 
 
@@ -56,6 +61,13 @@ func _init() -> void:
 		if DayRecords.has(id):
 			_days[id] = Tile.new()
 			grid.add_child(_days[id])
+	_twin_sum = _head("Doppeltage")
+	_twin_head = _twin_sum.get_parent()
+	grid = _grid()
+	grid.columns = TWINS
+	for i in TWINS:
+		_twins.append(Tile.new())
+		grid.add_child(_twins[i])
 
 
 func _head(text: String) -> Label:
@@ -94,3 +106,20 @@ func refresh(progress: Progress) -> void:
 		# Bei „Zu Gast: …“ reicht hier der Ort.
 		(_days[id] as Tile).show_state(tr(Variety.DAYS[id].name).get_slice(": ", tr(Variety.DAYS[id].name).get_slice_count(": ") - 1) if variety.seen.has(id) else "?", have, str(best) if best > 0 else "")
 	_day_sum.text = "%d / %d" % [sum, _days.size() * Rarities.MEDALS.size()]
+	_show_twins(variety)
+
+
+func _show_twins(variety: Variety) -> void:
+	var met := variety.seen.keys().filter(func(id: StringName) -> bool: return Variety.is_twin(id) and Variety.is_day(id))
+	var best := func(id: StringName) -> int: return variety.records.get(id, 0)
+	_twin_head.visible = not met.is_empty()
+	_twin_sum.text = tr("%d Marken aus %d Paaren") % [met.reduce(func(sum: int, id: StringName) -> int: return sum + best.call(id), 0), met.size()]
+	# Angefangene zuerst, ganz Geschafftes zuletzt.
+	var open := met.filter(func(id: StringName) -> bool: return best.call(id) < Rarities.MEDALS.size())
+	open.reverse()
+	open.sort_custom(func(one: StringName, other: StringName) -> bool: return best.call(one) > best.call(other))
+	open.append_array(met.filter(func(id: StringName) -> bool: return id not in open))
+	for i in _twins.size():
+		_twins[i].visible = i < open.size()
+		if _twins[i].visible:
+			_twins[i].show_state(Variety.day_name(open[i]), best.call(open[i]))

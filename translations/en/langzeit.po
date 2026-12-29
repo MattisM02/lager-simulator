@@ -246,3 +246,15 @@ msgstr "%s now clears the inbound area"
 
 msgid "Kein Fach frei!"
 msgstr "No free slot!"
+
+msgid "Doppeltage"
+msgstr "Double days"
+
+msgid "%d Marken aus %d Paaren"
+msgstr "%d medals from %d pairs"
+
+msgid "Doppeltag: %d von %d Marken"
+msgstr "Double day: %d of %d medals"
+
+msgid "Geschafft"
+msgstr "Mastered"
