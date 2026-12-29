@@ -1,0 +1,545 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Tempo"
+msgstr "Pace"
+
+msgid "flott gepackt"
+msgstr "packed fast"
+
+msgid "Los geht's!"
+msgstr "Let's go!"
+
+msgid "Gib Gummi!"
+msgstr "Step on it!"
+
+msgid "Puh …"
+msgstr "Phew …"
+
+msgid "Sorgfalt"
+msgstr "Care"
+
+msgid "sauber gefahren"
+msgstr "driven cleanly"
+
+msgid "Endlich!"
+msgstr "Finally!"
+
+msgid "Mit Ruhe."
+msgstr "Nice and easy."
+
+msgid "Geht klar."
+msgstr "Will do."
+
+msgid "Auffüllen"
+msgstr "Restock"
+
+msgid "Machen wir."
+msgstr "We're on it."
+
+msgid "Voll bis oben!"
+msgstr "Full to the top!"
+
+msgid "Alles klar."
+msgstr "All right."
+
+msgid "Anlernen"
+msgstr "Training"
+
+msgid "Wieder was gelernt."
+msgstr "Learned something new."
+
+msgid "Gerne!"
+msgstr "Gladly!"
+
+msgid "Ich zeig's dir."
+msgstr "I'll show you."
+
+msgid "Alles klar, Chef!"
+msgstr "All right, boss!"
+
+msgid "Na dann!"
+msgstr "Here we go!"
+
+msgid "Machen wir!"
+msgstr "We're on it!"
+
+msgid "Wartezeit auf Aufträge"
+msgstr "wait for orders"
+
+msgid "Lohn"
+msgstr "pay"
+
+msgid "Lohn für eigene Fuhren"
+msgstr "pay for your own loads"
+
+msgid "Tempo im Team"
+msgstr "team pace"
+
+msgid "Lohn fürs Einlagern"
+msgstr "pay for storing"
+
+msgid "Einkaufspreis"
+msgstr "purchase price"
+
+msgid "Lohn für saubere Fahrt"
+msgstr "pay for clean driving"
+
+msgid "Lohn für flottes Packen"
+msgstr "pay for fast packing"
+
+msgid "Prämie voller Lkw"
+msgstr "full truck bonus"
+
+msgid "Eilaufträge"
+msgstr "rush orders"
+
+msgid "Besondere Aufträge"
+msgstr "special orders"
+
+msgid "Erfahrung im Team"
+msgstr "team experience"
+
+msgid "Alles an ein Tor"
+msgstr "Everything to one gate"
+
+msgid "Besonders ist nur: %s"
+msgstr "Only special: %s"
+
+msgid "Immer die schwerste Fassung"
+msgstr "Always the hardest version"
+
+msgid "Feierabend · Angefangenes noch fertig machen, dann ausstempeln"
+msgstr "End of shift · Finish what you started, then clock out"
+
+msgid "Kisten zurück ins Regal gestellt"
+msgstr "Crates put back on the rack"
+
+msgid "E  Tür öffnen"
+msgstr "E  Open door"
+
+msgid "Erst umziehen"
+msgstr "Get changed first"
+
+msgid "Ausstempeln ab %s"
+msgstr "Clock out from %s"
+
+msgid "E  Nach Hause fahren"
+msgstr "E  Drive home"
+
+msgid "E  Umziehen"
+msgstr "E  Get changed"
+
+msgid "E  Planen"
+msgstr "E  Plan"
+
+msgid "E  Ausbauen"
+msgstr "E  Upgrade"
+
+msgid "E  Einstempeln"
+msgstr "E  Clock in"
+
+msgid "E  Ausstempeln"
+msgstr "E  Clock out"
+
+msgid "Umziehen"
+msgstr "Get changed"
+
+msgid "Einstempeln"
+msgstr "Clock in"
+
+msgid "Ausstempeln"
+msgstr "Clock out"
+
+msgid "Ins Lager"
+msgstr "To the warehouse"
+
+msgid "Besprechung"
+msgstr "Briefing"
+
+msgid "Nach Hause"
+msgstr "Go home"
+
+msgid "Tag %d"
+msgstr "Day %d"
+
+msgid "Linsensuppe mit Brot"
+msgstr "Lentil soup"
+
+msgid "Nudeln mit Tomatensoße"
+msgstr "Pasta with tomato sauce"
+
+msgid "Kartoffelpuffer"
+msgstr "Potato pancakes"
+
+msgid "Gemüsepfanne mit Reis"
+msgstr "Veggies with rice"
+
+msgid "Reste der Woche"
+msgstr "Leftovers"
+
+msgid "Wer hat meinen Joghurt gegessen?\nIch finde es heraus.\nJonas"
+msgstr "Who ate my yoghurt?\nI will find out.\nJonas"
+
+msgid "Fahrrad zu verkaufen.\nFast alle Teile dabei."
+msgstr "Bicycle for sale.\nNearly all parts included."
+
+msgid "Bitte keine Rennen\nmit der Ameise!\n(Rekord: 41 Sekunden)"
+msgstr "No racing with\nthe pallet jack!\n(Record: 41 seconds)"
+
+msgid "Suche Mitfahrgelegenheit.\nBringe Brötchen mit."
+msgstr "Looking for a lift to work.\nWill bring fresh rolls."
+
+msgid "Gefunden: ein linker Handschuh.\nGesucht: der rechte."
+msgstr "Found: one left glove.\nWanted: the right one."
+
+msgid "Die Kaffeekasse ist leer.\nDer Kaffee auch."
+msgstr "The coffee fund is empty.\nSo is the coffee."
+
+msgid "Fußball am Donnerstag.\nWir brauchen ein Tor.\nUnd einen Torwart."
+msgstr "Football on Thursday.\nWe need a goal.\nAnd a goalkeeper."
+
+msgid "Wer Paletten umwirft,\nbringt Kuchen mit."
+msgstr "Knock over a pallet,\nbring a cake."
+
+msgid "Leitung: du"
+msgstr "In charge: you"
+
+msgid "und %d weitere"
+msgstr "and %d more"
+
+msgid "Lager: auch du"
+msgstr "Warehouse: also you"
+
+msgid "Putzen: rate mal"
+msgstr "Cleaning: take a guess"
+
+msgid "HEUTE MÖGLICH"
+msgstr "POSSIBLE TODAY"
+
+msgid "Noch keine. Trau dich!"
+msgstr "None yet. Give it a try!"
+
+msgid "Längste Serie: %d"
+msgstr "Longest streak: %d"
+
+msgid "Absetzen   ·   Auftrag #%d gehört an WA %d"
+msgstr "Set down   ·   Order #%d belongs at WA %d"
+
+msgid "Abkürzen"
+msgstr "Skip"
+
+msgid "Aufträge"
+msgstr "Orders"
+
+msgid "Kisten"
+msgstr "Crates"
+
+msgid "Nächster Tag"
+msgstr "Next day"
+
+msgid "Feierabend"
+msgstr "End of shift"
+
+msgid "Tag %d geschafft"
+msgstr "Day %d done"
+
+msgid "%s%d %% zu gestern"
+msgstr "%s%d%% vs yesterday"
+
+msgid "%d von %d %s"
+msgstr "%d of %d %s"
+
+msgid "verfehlt"
+msgstr "missed"
+
+msgid "Ansagen"
+msgstr "Announce"
+
+msgid "Was steht heute an?"
+msgstr "What's on today?"
+
+msgid "Und worauf achten wir?"
+msgstr "And what do we focus on?"
+
+msgid "Alles wie immer"
+msgstr "Business as usual"
+
+msgid "%s%d %%"
+msgstr "%s%d%%"
+
+msgid "Platz für das Chefbüro"
+msgstr "Room for the manager's office"
+
+msgid "Eingang freihalten"
+msgstr "Keep the entrance clear"
+
+msgid "TAG %d"
+msgstr "DAY %d"
+
+msgid "HEUTE IN DER KANTINE"
+msgstr "TODAY IN THE CANTEEN"
+
+msgid "%d TAGE OHNE UNFALL"
+msgstr "%d DAYS WITHOUT AN ACCIDENT"
+
+msgid "Schuhe an, Gabeln runter."
+msgstr "Shoes on, forks down."
+
+msgid "24 Kisten: %s"
+msgstr "24 crates: %s"
+
+msgid "BESTZEIT"
+msgstr "BEST TIME"
+
+msgid "Ruhige Heimfahrt"
+msgstr "Smooth drive home"
+
+msgid "Bremse"
+msgstr "Brake"
+
+msgid "Selbst"
+msgstr "By you"
+
+msgid "Vorlassen"
+msgstr "Let them in"
+
+msgid "Überholen"
+msgstr "Overtake"
+
+msgid "Feldweg nehmen"
+msgstr "Take the dirt track"
+
+msgid "Anhalten"
+msgstr "Pull over"
+
+msgid "Dem Zug winken"
+msgstr "Wave at the train"
+
+msgid "Ein Kürbis fährt jetzt mit"
+msgstr "A pumpkin now rides along"
+
+msgid "Der Eisbecher bleibt als Stifthalter"
+msgstr "The ice cream cup stays as a pen holder"
+
+msgid "Ein Wackelhund für 50 Cent"
+msgstr "A nodding dog for 50 cents"
+
+msgid "Eine Sonnenblume für die Fahrt"
+msgstr "A sunflower for the road"
+
+msgid "Eine Quietscheente, geschenkt"
+msgstr "A rubber duck, for free"
+
+msgid "Besuch am Empfang"
+msgstr "Visitor at reception"
+
+msgid "Morgen kommt Besuch.\nBitte freundlich gucken."
+msgstr "Visitor tomorrow.\nPlease look friendly."
+
+msgid "Schönes Lager!\nZeigen Sie mal?"
+msgstr "Nice warehouse!\nShow me around?"
+
+msgid "E  Begrüßen"
+msgstr "E  Say hello"
+
+msgid "Zum Empfang"
+msgstr "To reception"
+
+msgid "Guter Eindruck"
+msgstr "Good impression"
+
+msgid "Jemand vermisst einen Handschuh"
+msgstr "Someone is missing a glove"
+
+msgid "Rechter Handschuh weg.\nWer ihn findet:\nzum Empfang!"
+msgstr "Right glove missing.\nIf you find it:\nreception, please!"
+
+msgid "E  Handschuh aufheben"
+msgstr "E  Pick up the glove"
+
+msgid "Handschuh"
+msgstr "Glove"
+
+msgid "Finderlohn"
+msgstr "Finder's reward"
+
+msgid "Lkw ist zu früh da"
+msgstr "A truck is early"
+
+msgid "Morgen könnte ein Lkw\nzu früh kommen."
+msgstr "A truck might be\nearly tomorrow."
+
+msgid "Bin zu früh.\nStört das?"
+msgstr "I'm early.\nIs that a problem?"
+
+msgid "E  Früh annehmen"
+msgstr "E  Accept early"
+
+msgid "Zum Wareneingang"
+msgstr "To goods-in"
+
+msgid "Früh entladen, Ware günstiger"
+msgstr "Unloaded early, goods cheaper"
+
+msgid "Der Kaffee ist alle"
+msgstr "We're out of coffee"
+
+msgid "Kaffee reicht bis morgen.\nVielleicht."
+msgstr "Coffee lasts until tomorrow.\nMaybe."
+
+msgid "E  Bohnen holen"
+msgstr "E  Get beans"
+
+msgid "Zum Vorrat"
+msgstr "To the pantry"
+
+msgid "E  Auffüllen"
+msgstr "E  Refill"
+
+msgid "Zur Kaffeemaschine"
+msgstr "To the coffee machine"
+
+msgid "Kaffee läuft"
+msgstr "Coffee is running"
+
+msgid "Jemand aus dem Team braucht dich"
+msgstr "Someone on the team needs you"
+
+msgid "Morgen lernen wir\nwieder was dazu."
+msgstr "Tomorrow we'll learn\nsomething new."
+
+msgid "Kannst du mal kurz?"
+msgstr "Got a second?"
+
+msgid "E  Kurz zeigen"
+msgstr "E  Show them how"
+
+msgid "Zum Kollegen"
+msgstr "To your colleague"
+
+msgid "Jetzt klappt's"
+msgstr "Now it works"
+
+msgid "Post am Empfang"
+msgstr "Mail at reception"
+
+msgid "Morgen kommt Post.\nBitte nicht als\nUntersetzer nehmen."
+msgstr "Mail arrives tomorrow.\nPlease don't use it\nas a coaster."
+
+msgid "E  Brief mitnehmen"
+msgstr "E  Take the letter"
+
+msgid "E  Brief öffnen"
+msgstr "E  Open the letter"
+
+msgid "Ins Büro"
+msgstr "To the office"
+
+msgid "Dankesbrief mit Scheck"
+msgstr "Thank-you letter with a cheque"
+
+msgid "Geburtstagskarte an der Pinnwand"
+msgstr "Birthday card on the pinboard"
+
+msgid "Morgen hat wer Geburtstag.\nKarte hängt dann hier."
+msgstr "Someone's birthday tomorrow.\nThe card will hang here."
+
+msgid "Zur Pinnwand"
+msgstr "To the pinboard"
+
+msgid "Das Team freut sich"
+msgstr "The team is happy"
+
+msgid "Mittag: Die Kantine hat auf"
+msgstr "Lunch: the canteen is open"
+
+msgid "Guten Appetit"
+msgstr "Enjoy your meal"
+
+msgid "E  Essen: %s"
+msgstr "E  Eat: %s"
+
+msgid "11:30 bis 12:15"
+msgstr "11:30 to 12:15"
+
+msgid "Morgen selbst nach Hause fahren"
+msgstr "Drive home myself tomorrow"
+
+msgid "Der Lokführer hupt zurück"
+msgstr "The train driver honks back"
+
+msgid "Danke!"
+msgstr "Thank you!"
+
+msgid "E  Ansage ändern"
+msgstr "E  Change focus"
+
+msgid "Heute schon gefunkt"
+msgstr "Already radioed today"
+
+msgid "Neue Ansage für heute?"
+msgstr "New focus for today?"
+
+msgid "Markttag"
+msgstr "Market day"
+
+msgid "Tag der offenen Tür"
+msgstr "Open day"
+
+msgid "Schulungstag"
+msgstr "Training day"
+
+msgid "Öfter %s"
+msgstr "Often %s"
+
+msgid "Lohn für eine Ware"
+msgstr "pay for one item"
+
+msgid "Heute zwei Vorfälle"
+msgstr "Two incidents today"
+
+msgid "\nZu eng für den Gabelstapler"
+msgstr "\nToo tight for the forklift"
+
+msgid "\nZu eng für den BT"
+msgstr "\nToo tight for the pallet jack"
+
+msgid "Heute ohne Anstoßen"
+msgstr "No bumps today"
+
+msgid "Angestoßen: Wette verloren"
+msgstr "Bumped: bet lost"
+
+msgid "Heute kippt nichts um"
+msgstr "Nothing tips over today"
+
+msgid "Umgekippt: Wette verloren"
+msgstr "Tipped over: bet lost"
+
+msgid "Heute %d Aufträge selbst"
+msgstr "%d orders by yourself today"
+
+msgid "Die Wette gilt"
+msgstr "The bet is on"
+
+msgid "E  Wette annehmen"
+msgstr "E  Take the bet"
+
+msgid "DIE WETTE GILT"
+msgstr "THE BET IS ON"
+
+msgid "WETTE"
+msgstr "BET"
+
+msgid "Lohn +%d %% oder −%d %%"
+msgstr "Pay +%d%% or −%d%%"
+
+msgid "Leere Palette hier absetzen"
+msgstr "Set the empty pallet down here"
+
+msgid "Angefangene Palette hier absetzen"
+msgstr "Set the started pallet down here"

@@ -1,0 +1,8 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "auf dem Weg zur Schicht"
+msgstr "on the way to work"

@@ -1,0 +1,113 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Vor WA 3 ist ein Lagerplatz"
+msgstr "There is a storage spot in front of WA 3"
+
+msgid "Spielstand"
+msgstr "Saved game"
+
+msgid "Bodenreihe"
+msgstr "Floor row"
+
+
+msgid "die Bodenreihe"
+msgstr "the floor row"
+
+msgid "Hier ist eine Bodenreihe"
+msgstr "There is a floor row here"
+
+
+msgid "das Regal"
+msgstr "the rack"
+
+msgid "Ziehen versetzt %s"
+msgstr "Drag to move %s"
+
+msgid "%s verkauft: +%s"
+msgstr "%s sold: +%s"
+
+msgid "Verlade 200 Kisten"
+msgstr "Load 200 crates"
+
+msgid "Verlade 4.000 Kisten"
+msgstr "Load 4,000 crates"
+
+msgid "Reihe voll: jetzt +%s Erlös durch volle Reihen."
+msgstr "Row complete: now +%s revenue from full rows."
+
+msgid "Reihe unterbrochen: noch +%s Erlös durch volle Reihen."
+msgstr "Row broken: still +%s revenue from full rows."
+
+msgid "put_down  %s abstellen"
+msgstr "put_down  Put down %s"
+
+msgid "F  Einlagern"
+msgstr "F  Store"
+
+msgid "F  Einlagern   ·   Punktlandung! %s"
+msgstr "F  Store   ·   Spot on! %s"
+
+msgid "Volle Reihen"
+msgstr "Full rows"
+
+msgid "Halle, Lagerplätze, Fahrzeuge und Ware"
+msgstr "Hall, storage, vehicles and goods"
+
+msgid "Greifen"
+msgstr "Grabbing"
+
+msgid "Großzügig"
+msgstr "Generous"
+
+msgid "Allein"
+msgstr "On your own"
+
+msgid "Rennen, mehr Kisten"
+msgstr "Run, more crates"
+
+msgid "Halten"
+msgstr "Hold"
+
+msgid "Antippen"
+msgstr "Tap"
+
+msgid "Bild beim Bewegen"
+msgstr "Camera motion"
+
+msgid "Ruhig"
+msgstr "Calm"
+
+msgid "Lebendig"
+msgstr "Lively"
+
+msgid "+%s je Palette"
+msgstr "+%s per pallet"
+
+msgid "Einkauf %s, Verkauf %s je Palette. %s"
+msgstr "Buy at %s, sell at %s per pallet. %s"
+
+msgid "+½ Preis"
+msgstr "+½ price"
+
+msgid "je Lagerplatz zurück. Er muss leer sein."
+msgstr "back per storage spot. It must be empty."
+
+msgid "Belegte Lagerplätze"
+msgstr "Occupied storage spots"
+
+msgid "Licht über den Reihen"
+msgstr "Lights above the rows"
+
+msgid "%d Regal"
+msgid_plural "%d Regale"
+msgstr[0] "%d rack"
+msgstr[1] "%d racks"
+
+msgid "%d Bodenreihe"
+msgid_plural "%d Bodenreihen"
+msgstr[0] "%d floor row"
+msgstr[1] "%d floor rows"

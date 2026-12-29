@@ -1,0 +1,207 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "BT auf Ruf"
+msgstr "Pallet jack on call"
+
+msgid "Obst steht jetzt in Bodenreihen"
+msgstr "Fruit now stands in floor rows"
+
+msgid "Bruch wegwerfen"
+msgstr "Throw away the breakage"
+
+msgid "Auf den Platz stellen"
+msgstr "Put it on the spot"
+
+msgid "Bodenreihe"
+msgstr "Floor row"
+
+msgid "die Bodenreihe"
+msgstr "the floor row"
+
+msgid "Hier ist eine Bodenreihe"
+msgstr "There is a floor row here"
+
+msgid "das Regal"
+msgstr "the rack"
+
+msgid "Ziehen versetzt %s"
+msgstr "Drag to move %s"
+
+msgid "%s steht wieder am alten Platz"
+msgstr "%s is back in its old place"
+
+msgid "Hier liegt schon Ware, %s bleibt"
+msgstr "There are goods here already, %s stays"
+
+msgid "%s steht wieder"
+msgstr "%s is back"
+
+msgid "Erst %s leer räumen"
+msgstr "Empty %s first"
+
+msgid "%s verkauft: +%s"
+msgstr "%s sold: +%s"
+
+msgid "Verlade 200 Kisten"
+msgstr "Load 200 crates"
+
+msgid "Verlade 4.000 Kisten"
+msgstr "Load 4,000 crates"
+
+msgid "du holst ihn selbst"
+msgstr "you fetch it yourself"
+
+msgid "BT kommt auf Tastendruck"
+msgstr "comes when you call"
+
+msgid "kommt von überall, fährt zügiger"
+msgstr "comes from anywhere, drives faster"
+
+msgid "fährt beim Packen mit"
+msgstr "follows while you pack"
+
+msgid "WA 3 offen, +%d %% je Auftrag"
+msgstr "WA 3 open, +%d%% per order"
+
+msgid "Reihe voll: jetzt +%s Erlös durch volle Reihen."
+msgstr "Row complete: now +%s revenue from full rows."
+
+msgid "Reihe unterbrochen: noch +%s Erlös durch volle Reihen."
+msgstr "Row broken: still +%s revenue from full rows."
+
+msgid "Kein Lagerplatz frei"
+msgstr "No free storage spot"
+
+msgid "Reihe bauen"
+msgstr "Build row"
+
+msgid "Kiste abstellen"
+msgstr "Put crate down"
+
+msgid "E  Wegwerfen"
+msgstr "E  Throw away"
+
+msgid "put_down  %s abstellen"
+msgstr "put_down  Put down %s"
+
+msgid "E  %s einsammeln   ·   kaputt"
+msgstr "E  Collect %s   ·   broken"
+
+msgid "F  Einlagern"
+msgstr "F  Store"
+
+msgid "F  Einlagern   ·   Punktlandung! %s"
+msgstr "F  Store   ·   Spot on! %s"
+
+msgid "F  Einlagern   ·   %s   ·   Mitte: %d cm %s"
+msgstr "F  Store   ·   %s   ·   centre: %d cm %s"
+
+msgid "Volle Reihen"
+msgstr "Full rows"
+
+msgid "Je %d Stück Seite an Seite +%s"
+msgstr "Every %d side by side +%s"
+
+msgid "Halle, Lagerplätze, Fahrzeuge und Ware"
+msgstr "Hall, storage, vehicles and goods"
+
+msgid "Hilfen"
+msgstr "Aids"
+
+msgid "Greifen"
+msgstr "Grabbing"
+
+msgid "Genau zielen"
+msgstr "Precise"
+
+msgid "Großzügig"
+msgstr "Generous"
+
+msgid "In Paletten einfahren"
+msgstr "Driving into pallets"
+
+msgid "Allein"
+msgstr "On your own"
+
+msgid "Lenkhilfe"
+msgstr "Steering aid"
+
+msgid "Rennen, mehr Kisten"
+msgstr "Run, more crates"
+
+msgid "Halten"
+msgstr "Hold"
+
+msgid "Antippen"
+msgstr "Tap"
+
+msgid "Bild beim Bewegen"
+msgstr "Camera motion"
+
+msgid "Ruhig"
+msgstr "Calm"
+
+msgid "Lebendig"
+msgstr "Lively"
+
+msgid "Abreißen"
+msgstr "Tear down"
+
+msgid "+%s je Palette"
+msgstr "+%s per pallet"
+
+msgid "Einkauf %s, Verkauf %s je Palette. %s"
+msgstr "Buy at %s, sell at %s per pallet. %s"
+
+msgid "Mehr Platz für Ware. Noch %d-mal möglich."
+msgstr "More room for goods. %d more times."
+
+msgid "+½ Preis"
+msgstr "+½ price"
+
+msgid "je Lagerplatz zurück. Er muss leer sein."
+msgstr "back per storage spot. It must be empty."
+
+msgid "Belegte Lagerplätze"
+msgstr "Occupied storage spots"
+
+msgid "BT zu weit weg"
+msgstr "Pallet jack too far away"
+
+msgid "BT kommt nicht durch"
+msgstr "Pallet jack can't get through"
+
+msgid "Licht über den Reihen"
+msgstr "Lights above the rows"
+
+msgid "E  %s aufladen"
+msgstr "E  Load %s"
+
+msgid "E  %s nehmen"
+msgstr "E  Take %s"
+
+msgid "%s aufheben"
+msgstr "Pick up %s"
+
+msgid "%d Bodenreihe"
+msgid_plural "%d Bodenreihen"
+msgstr[0] "%d floor row"
+msgstr[1] "%d floor rows"
+
+msgid "%d Regal"
+msgid_plural "%d Regale"
+msgstr[0] "%d rack"
+msgstr[1] "%d racks"
+
+msgid "Kiste werfen"
+msgstr "Throw crate"
+
+msgid "%s unterwegs"
+msgstr "%s on the way"
+
+msgid "BT rufen"
+msgstr "Call pallet jack"

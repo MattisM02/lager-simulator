@@ -3,18 +3,16 @@ extends Node3D
 ## Paketrunde: Ab und zu liegen verlorene Päckchen in der Halle. Wer sie einsammelt, bekommt Finderlohn,
 ## auf dem Fahrrad das Doppelte, und für alle zusammen eine Prämie.
 
-const COUNT := 5
-const TIME := 70.0
-const PAUSE := Vector2(110.0, 190.0)
-const PAY := 15.0
-## Jede dritte Runde liegt draußen auf dem Hof: weitere Wege, mehr Zeit, mehr Lohn.
-const YARD_EVERY := 3
-const YARD_TIME := 95.0
-const YARD_PAY := 1.5
-const YARD := Rect2(-24.0, Hall.NORTH - 30.0, 48.0, 25.0)
-const BIKE := 2.0
-## Prämie für die ganze Runde, in Päckchen gerechnet.
-const FULL := 5.0
+const COUNT := Balance.PARCEL_COUNT
+const TIME := Balance.PARCEL_TIME
+const PAUSE := Balance.PARCEL_PAUSE
+const PAY := Balance.PARCEL_PAY
+const YARD_EVERY := Balance.PARCEL_YARD_EVERY
+const YARD_TIME := Balance.PARCEL_YARD_TIME
+const YARD_PAY := Balance.PARCEL_YARD_PAY
+const YARD := Rect2(Hall.WEST - 30.0, -8.0, 25.0, 48.0)
+const BIKE := Balance.PARCEL_BIKE
+const FULL := Balance.PARCEL_FULL
 const REACH := 1.5
 ## Mindestabstand voneinander und vom Spieler.
 const APART := 6.0
@@ -48,9 +46,12 @@ func _process(delta: float) -> void:
 	var planning := _game.player.rig.is_plan()
 	_show(planning)
 	# Von oben kann man nichts aufheben, also wartet die Uhr.
-	if planning or _game.warm_up:
+	if planning or _game.warm_up or not _game.day.is_working():
 		return
 	if not is_running():
+		# Kurz vor Feierabend beginnt keine Runde mehr.
+		if not _game.day.takes_orders():
+			return
 		# Erst wenn man weiß, wie das Verladen geht.
 		_pause -= delta if _game.progress.stat(&"shipped") >= 2 else 0.0
 		if _pause <= 0.0:
@@ -58,12 +59,12 @@ func _process(delta: float) -> void:
 		return
 	left -= delta
 	if left <= 0.0:
-		_game.message.emit("Die übrigen Päckchen hat jemand anderes gefunden.")
+		_game.message.emit("Die übrigen Päckchen sind weg")
 		_finish()
 		return
 	var at := _collector().global_position
 	for parcel in _parcels.duplicate():
-		if Vector2(parcel.position.x - at.x, parcel.position.z - at.z).length() < REACH and absf(at.y) < 1.0:
+		if Vector2(parcel.position.x - at.x, parcel.position.z - at.z).length() < REACH and absf(at.y - parcel.position.y) < 1.0:
 			_collect(parcel)
 
 
@@ -80,8 +81,8 @@ func start() -> void:
 	_rounds += 1
 	left = YARD_TIME if outside else TIME
 	_show_in_basket()
-	_game.message.emit(("Hofrunde: %d Päckchen liegen draußen und bringen mehr. Nimm das Fahrrad!" if outside
-			else "%d Päckchen liegen in der Halle. Mit dem Fahrrad zählen sie doppelt.") % COUNT)
+	_game.message.emit((tr("Hofrunde: %d Päckchen draußen, ab aufs Fahrrad") if outside
+			else tr("%d Päckchen in der Halle, mit dem Fahrrad doppelt")) % COUNT)
 
 
 ## Weg zum nächsten Päckchen, sonst leer.
@@ -93,7 +94,8 @@ func way() -> Dictionary:
 	for parcel in _parcels:
 		if parcel.position.distance_squared_to(at) < nearest.position.distance_squared_to(at):
 			nearest = parcel
-	return Guide._step("Päckchen %d/%d · %d s" % [found + 1, COUNT, ceili(left)], nearest.position, 0.9)
+	var count := "%d/%d · %d s" % [found + 1, COUNT, ceili(left)]
+	return Guide._step(tr("Päckchen %s") % count, nearest.position, 0.9, &"", &"kiste", count)
 
 
 func _collector() -> Node3D:
@@ -108,7 +110,7 @@ func _collect(parcel: Node3D) -> void:
 	_parcels.erase(parcel)
 	found += 1
 	_game.progress.stats[&"parcels"] += 1
-	_game.pay_finder(PAY * _factor(), "Päckchen %d/%d" % [found, COUNT], parcel.position + Vector3.UP * 0.9)
+	_game.pay_finder(PAY * _factor(), tr("Päckchen %d/%d") % [found, COUNT], parcel.position + Vector3.UP * 0.9)
 	# Jedes klingt etwas höher als das vorige.
 	Noises.play(self, &"crate", parcel.position, -2.0, 0.9 + 0.12 * found)
 	Pad.rumble.call_deferred(0.4, 0.1)
@@ -135,7 +137,7 @@ func _show_in_basket() -> void:
 
 func _free_places() -> Array[Vector3]:
 	var result: Array[Vector3] = []
-	var floor_area := YARD if outside else _game.hall.floor_rect().grow(-2.0)
+	var floor_area := YARD if outside else Hall.room_rect().grow(-2.0)
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(1.6, 1.6, 1.6)
 	var query := PhysicsShapeQueryParameters3D.new()
@@ -148,6 +150,7 @@ func _free_places() -> Array[Vector3]:
 			break
 		var at := Vector3(_rng.randf_range(floor_area.position.x, floor_area.end.x), 0,
 				_rng.randf_range(floor_area.position.y, floor_area.end.y))
+		at.y = Hall.ground_at(at)
 		if at.distance_to(player) < APART or result.any(func(other: Vector3) -> bool: return other.distance_to(at) < APART):
 			continue
 		query.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.9)

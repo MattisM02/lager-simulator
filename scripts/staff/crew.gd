@@ -5,19 +5,36 @@ extends Node3D
 ## Luft um den Namen auf seiner Karte, in Buchstabenhöhen.
 const CARD_PAD := Vector2(0.9, 0.62)
 const NAMES: Array[String] = ["Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami"]
-## [Weste, Stoff, Helm, Hautton der Hände, Größe, Körper, Kopf], in der Reihenfolge der Namen
+## [Weste, Stoff, Helm, Hautton der Hände, Größe, Körper, Kopf, Besonderheiten], in der Reihenfolge
+## der Namen. Besonderheiten siehe Avatar.outfit; was fehlt, ist unauffällig.
 const LOOKS := [
-	[Color(0.72, 0.95, 0.08), Color(0.09, 0.11, 0.17), Color(0.95, 0.95, 0.92), Color(1.0, 1.0, 1.0), 1.0, "f101", "sf004"],
-	[Color(1.0, 0.33, 0.05), Color(0.2, 0.21, 0.23), Color(0.98, 0.75, 0.05), Color(1.0, 1.0, 1.0), 1.03, "m107", "m105"],
-	[Color(1.0, 0.33, 0.05), Color(0.05, 0.2, 0.5), Color(0.1, 0.3, 0.75), Color(1.0, 1.0, 1.0), 1.02, "f101", "f101"],
-	[Color(0.72, 0.95, 0.08), Color(0.16, 0.26, 0.13), Color(0.95, 0.95, 0.92), Color(1.0, 1.0, 1.0), 1.0, "m108", "m108"],
-	[Color(0.72, 0.95, 0.08), Color(0.3, 0.06, 0.07), Color(0.98, 0.75, 0.05), Color(1.0, 1.0, 1.0), 0.98, "f101", "sf003"],
-	[Color(1.0, 0.33, 0.05), Color(0.09, 0.11, 0.17), Color(0.75, 0.06, 0.05), Color(1.0, 0.95, 0.92), 0.99, "m107", "m101"],
-	[Color(1.0, 0.33, 0.05), Color(0.25, 0.2, 0.13), Color(0.1, 0.5, 0.2), Color(1.0, 1.0, 1.0), 1.01, "f101", "f170"],
-	[Color(0.72, 0.95, 0.08), Color(0.05, 0.2, 0.5), Color(0.1, 0.3, 0.75), Color(1.0, 1.0, 1.0), 1.02, "m108", "m102"],
+	[Color(0.72, 0.95, 0.08), Color(0.09, 0.11, 0.17), Color(0.95, 0.95, 0.92), Color(1.0, 1.0, 1.0), 1.0, "f101", "sf004",
+		{"worn": 0.35, "hat": &"ohne", "bulk": -0.004, "soil": 0.35, "gear": [&"ausweis", &"scanner"], "stance": Vector3(-0.02, 0.0, 0.0),
+		"habit": &"vorn", "mood": {"smile": 0.6, "brows": 0.2}}],
+	[Color(1.0, 0.33, 0.05), Color(0.2, 0.21, 0.23), Color(0.98, 0.75, 0.05), Color(1.0, 1.0, 1.0), 1.05, "m107", "m105",
+		{"worn": 0.9, "age": 0.35, "bulk": 0.012, "soil": 0.9, "girth": 0.045, "beard": 0.8, "gloves": Color(0.75, 0.32, 0.05), "gear": [&"gehoerschutz"], "stance": Vector3(-0.05, 0.02, 0.02),
+		"habit": &"huefte_rechts", "mood": {"smile": -0.25, "brows": -0.4, "squint": 0.5}}],
+	[Color(1.0, 0.33, 0.05), Color(0.05, 0.2, 0.5), Color(0.1, 0.3, 0.75), Color(1.0, 1.0, 1.0), 1.02, "f101", "f101",
+		{"worn": 0.5, "hair": Color(0.42, 0.14, 0.05, 0.85), "freckles": 0.9, "plaid": Color(0.3, 0.03, 0.03), "soil": 0.5, "gloves": Color(0.15, 0.4, 0.2), "gear": [&"brille", &"ausweis"], "stance": Vector3(0.0, -0.03, 0.0),
+		"habit": &"huefte_links", "mood": {"smile": 0.35, "brows": 0.1}}],
+	[Color(0.72, 0.95, 0.08), Color(0.16, 0.26, 0.13), Color(0.95, 0.95, 0.92), Color(1.0, 1.0, 1.0), 0.97, "m108", "m108",
+		{"worn": 0.7, "hat": &"kappe", "hat_color": Color(0.05, 0.075, 0.12), "age": 0.3, "bulk": 0.016, "soil": 0.7, "beard": 1.0, "gear": [&"scanner"], "stance": Vector3(0.05, 0.02, 0.06),
+		"habit": &"verschraenkt", "mood": {"smile": 0.1, "brows": -0.3, "squint": 0.3}}],
+	[Color(0.72, 0.95, 0.08), Color(0.3, 0.06, 0.07), Color(0.98, 0.75, 0.05), Color(1.0, 1.0, 1.0), 0.95, "f101", "sf003",
+		{"worn": 0.8, "hair": Color(0.5, 0.5, 0.5, 0.9), "age": 1.0, "girth": 0.03, "bulk": 0.008, "soil": 0.6, "gloves": Color(0.5, 0.5, 0.52), "gear": [&"gehoerschutz"], "stance": Vector3(0.03, 0.0, 0.03),
+		"habit": &"", "mood": {"smile": 0.2, "brows": 0.5}}],
+	[Color(1.0, 0.33, 0.05), Color(0.09, 0.11, 0.17), Color(0.75, 0.06, 0.05), Color(1.0, 0.95, 0.92), 0.98, "m107", "m101",
+		{"worn": 1.0, "hair": Color(0.55, 0.55, 0.54, 0.8), "age": 0.8, "bulk": 0.012, "plaid": Color(0.06, 0.12, 0.28), "soil": 1.0, "girth": 0.055, "beard": 1.9, "gloves": Color(0.7, 0.62, 0.2), "gear": [&"brille"], "stance": Vector3(-0.04, -0.03, 0.05),
+		"habit": &"huefte", "mood": {"smile": 0.45, "brows": 0.3, "squint": 0.6}}],
+	[Color(1.0, 0.33, 0.05), Color(0.25, 0.2, 0.13), Color(0.1, 0.5, 0.2), Color(1.0, 1.0, 1.0), 1.04, "f101", "f170",
+		{"worn": 0.3, "hat": &"ohne", "hair": Color(0.07, 0.035, 0.02, 0.92), "bulk": -0.003, "soil": 0.4, "girth": 0.02, "gloves": Color(0.2, 0.3, 0.6), "gear": [&"scanner", &"ausweis"], "stance": Vector3(-0.02, 0.03, 0.0),
+		"habit": &"verschraenkt", "mood": {"smile": 0.7, "brows": 0.0}}],
+	[Color(0.72, 0.95, 0.08), Color(0.05, 0.2, 0.5), Color(0.1, 0.3, 0.75), Color(1.0, 1.0, 1.0), 1.06, "m108", "m102",
+		{"worn": 0.6, "hat": &"muetze", "hat_color": Color(0.16, 0.17, 0.19), "bulk": -0.002, "soil": 0.75, "girth": 0.015, "gloves": Color(0.35, 0.36, 0.38), "gear": [&"ausweis"], "stance": Vector3(0.07, 0.0, 0.08),
+		"habit": &"ruecken", "mood": {"smile": 0.3, "brows": 0.2, "squint": 0.2}}],
 ]
-## Stehtische der Pausenecke an der Westwand neben der Ladestation, je vier Leute.
-const TABLES: Array[Vector3] = [Vector3(-21.0, 0, -6.4), Vector3(-21.0, 0, -4.1)]
+## Stehtische der Pausenecke an der Westwand neben den Warenausgängen, je vier Leute.
+const TABLES: Array[Vector3] = [Vector3(-37.0, 0, -13.9), Vector3(-37.0, 0, -11.6)]
 
 ## So viele Stufen Schulung bringen einen Rang, den man an Weste und Helm sieht.
 const RANK_STEP := 3
@@ -26,12 +43,17 @@ const TALK := 2.8
 const RANK_NEWS: Array[String] = ["", "einen Winkel", "zwei Winkel", "drei Winkel", "goldene Winkel"]
 
 var _members: Array[CrewMember] = []
+var _lunch := false
 var _rank := 0
 var _grid := WalkGrid.new()
 var _layout := []
 var _break_tag: Label3D
 ## Schild -> die dunkle Karte dahinter.
 var _cards := {}
+## Schild -> genaue Verschiebung; tag.offset folgt in Schritten, die man sieht.
+var _offsets := {}
+## Wege, die gerade geplant werden: {order, index, stops, trips, at} oder leer.
+var _plan := {}
 ## Dateien, die gerade im Hintergrund laden, und die fertigen: Sonst ruckelt es beim Einstellen.
 var _loading: Array[String] = []
 var _loaded: Array[Resource] = []
@@ -68,7 +90,7 @@ func pace(index: int) -> float:
 ## Auftrag fertig: Das bringt Erfahrung, angespornt doppelt so viel.
 func learn(index: int) -> void:
 	var spurred := index < _members.size() and _members[index].boost > 0.0
-	if _game.progress.train(index, 2 if spurred else 1) and index < _members.size():
+	if _game.progress.train(index, roundi((2 if spurred else 1) * _game.progress.variety.effect(&"learn"))) and index < _members.size():
 		_game.show_promotion(_members[index], _game.progress.skill_level(index))
 
 
@@ -116,43 +138,84 @@ func _process(delta: float) -> void:
 		fresh.nickname = NAMES[_members.size() % NAMES.size()]
 		fresh.outfit = outfit(_members.size())
 		fresh.scale = Vector3.ONE * LOOKS[_members.size() % LOOKS.size()][4]
-		fresh.position = _break_spot(_members.size())
+		# Wer mitten am Tag anfängt, kommt aus der Kantine herein.
+		var comes_in := _grid.is_usable() and not _game.warm_up and _game.day.running and is_seen(_break_spot(_members.size()))
+		fresh.position = canteen_spot(_members.size()) if comes_in else _break_spot(_members.size())
 		fresh.rest_look = _table_of(_members.size())
 		add_child(fresh)
 		fresh.show_rank(_rank)
 		_members.append(fresh)
+		if comes_in and not _game.day.is_before_work():
+			_send_to_break(_members.size() - 1)
 	var rank := rank_of(_game.progress.count(&"schulung"))
 	if rank != _rank:
 		_rank = rank
 		for member in _members:
 			member.show_rank(rank)
+	_watch_lunch()
 	var seconds := _game.progress.work_time()
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, _game.player.rig.global_position.y) * (1.0 - _game.player.rig.aerial())
+	var stacked := false
 	for i in _members.size():
 		var member := _members[i]
-		var order := _order_of(i)
+		# Vor der Ansage ruht auch, was gestern liegen blieb.
+		var order := _order_of(i) if not _game.day.is_before_work() else null
 		var needs := seconds / _game.progress.skill_pace(i)
 		member.level = _game.progress.skill_level(i)
 		if order != member.order and _grid.is_usable():
-			_close(member)
-			if order:
+			if order == null:
+				_close(member)
+				_send_to_break(i)
+			elif _is_planned(order, i):
+				_close(member)
 				_open(member, order, i)
-				member.start(order, _stops(order, i), _grid, needs)
-			else:
-				member.rest(_grid.path(member.position, _break_spot(i)))
+				member.start(order, _plan.stops, _plan.trips, needs)
+				_plan.clear()
+		member.hands_off = stacked
+		var before := member.pallet.crates.size() if member.pallet else 0
 		member.work(delta, needs)
+		stacked = stacked or member.pallet and member.pallet.crates.size() > before
 		member.show_tag(height)
 	_make_room(delta)
 	_show_break(height)
 	_spread_tags(delta)
 
 
+## Plant die Wege für einen Auftrag, je Bild höchstens einen: Alle auf einmal hielten das Bild an.
+## Wahr, sobald alle feststehen. Wer noch wartet, kommt danach an die Reihe.
+func _is_planned(order: Order, index: int) -> bool:
+	var member := _members[index]
+	# Ein Plan verfällt, wenn sein Auftrag inzwischen weg oder bei jemand anderem ist.
+	if _plan and _order_of(_plan.index) != _plan.order:
+		_plan.clear()
+	if _plan.is_empty():
+		_plan = {"order": order, "index": index, "stops": _stops(order, index), "trips": [], "at": member.position}
+		return false
+	if _plan.index != index:
+		return false
+	# Wer in der Pause noch zum Tisch schlendert, startet von dort, wo er jetzt ist.
+	if _plan.trips.size() == _plan.stops.size() and _plan.at.distance_to(member.position) > 0.05:
+		_plan.trips.remove_at(0)
+		_plan.at = member.position
+		_plan.trips.push_front(way(_plan.at, _plan.stops[0][0]))
+		return true
+	if _plan.trips.size() < _plan.stops.size():
+		var from: Vector3 = _plan.trips[-1][-1] if _plan.trips else _plan.at
+		_plan.trips.append(way(from, _plan.stops[_plan.trips.size()][0]))
+	return _plan.trips.size() == _plan.stops.size() and _plan.at.distance_to(member.position) <= 0.05
+
+
 ## Wer unterwegs ist, weicht den anderen und der Spielfigur aus.
 func _make_room(delta: float) -> void:
 	var places := _members.map(func(member: CrewMember) -> Vector3: return member.position)
+	var thrown := []
+	for thing: Node3D in get_tree().get_nodes_in_group("lying"):
+		if thing is LooseCrate and thing.flying:
+			thrown.append(to_local(thing.global_position))
+			thrown.append(to_local(thing.global_position + thing.linear_velocity * Balance.DODGE_AHEAD))
 	for i in _members.size():
 		var member := _members[i]
-		if member.is_resting():
+		if member.is_resting() or Entrance.covers(member.position):
 			continue
 		var others := []
 		for k in _members.size():
@@ -160,15 +223,22 @@ func _make_room(delta: float) -> void:
 				others.append([places[k], _members[k].heading(), i < k])
 		if _game.player.vehicle == null:
 			others.append([to_local(_game.player.global_position), _game.player.rig.yaw, true])
+		for crate in thrown:
+			others.append([crate, member.heading(), false])
 		member.dodge(others, _grid, delta)
+
+
+static func _goods_of(order: Order) -> Array[StringName]:
+	var result: Array[StringName] = []
+	for good: StringName in order.lines:
+		for i in order.lines[good]:
+			result.append(good)
+	return result
 
 
 ## Stellt die leere Palette für einen Auftrag an die Rampe.
 func _open(member: CrewMember, order: Order, index: int) -> void:
-	member.goods.clear()
-	for good: StringName in order.lines:
-		for i in order.lines[good]:
-			member.goods.append(good)
+	member.goods.assign(_goods_of(order))
 	member.pallet = Pallet.create()
 	member.pallet.position = bay(order.lane, index)
 	add_child(member.pallet)
@@ -180,15 +250,12 @@ func _open(member: CrewMember, order: Order, index: int) -> void:
 ## Fertig gepackt rollt sie in den Lkw. Hat sich der Auftrag erledigt, verschwindet sie.
 func _close(member: CrewMember) -> void:
 	var pallet := member.pallet
-	member.pallet = null
-	if pallet == null:
-		return
-	if member.order.work < 1.0:
+	if pallet and member.order.work < 1.0:
 		pallet.queue_free()
-		return
-	while pallet.crates.size() < member.goods.size():
-		pallet.add_crate(member.goods[pallet.crates.size()])
-	_game.send_off(pallet, member.order.lane)
+	elif pallet:
+		member.pack(member.goods.size())
+		_game.send_off(pallet, member.order.lane)
+	member.pallet = null
 
 
 static func rank_of(training: int) -> int:
@@ -199,19 +266,19 @@ static func rank_of(training: int) -> int:
 static func news(training: int) -> String:
 	if training == 0 or training % RANK_STEP != 0:
 		return ""
-	return "Dein Personal ist besser geschult und trägt jetzt %s." % RANK_NEWS[rank_of(training)]
+	return Words.of("Dein Personal ist besser geschult und trägt jetzt %s.") % Words.of(RANK_NEWS[rank_of(training)])
 
 
 static func outfit(index: int) -> Dictionary:
 	var look: Array = LOOKS[index % LOOKS.size()]
 	return {"vest": look[0], "cloth": look[1], "helmet": look[2], "skin": Vector3(look[3].r, look[3].g, look[3].b),
-		"body": look[5], "head": look[6]}
+		"body": look[5], "head": look[6]}.merged(look[7])
 
 
 ## Packplatz an der Rampe, hinten am Tor beginnend. Vorn bleibt Platz für eigene Paletten.
 static func bay(lane: int, index: int) -> Vector3:
 	var area := Hall.outbound_lane(lane)
-	return Vector3(area.get_center().x + (index % 3 - 1) * 0.95, 0, area.position.y + 0.75 + index / 3 * 1.8)
+	return Vector3(area.position.x + 0.75 + index / 3 * 1.8, 0, area.get_center().y + (index % 3 - 1) * 0.95)
 
 
 ## Ein Regal steht woanders: Die Wege stimmen nicht mehr.
@@ -221,10 +288,14 @@ func find_new_ways() -> void:
 
 ## Neue Wege, sobald sich Halle oder Regale ändern.
 func _watch_layout() -> void:
-	var now := [_game.hall.south, get_tree().get_node_count_in_group("racks")]
+	var now := [_game.hall.open_zones.size(), get_tree().get_node_count_in_group("stores")]
 	if now != _layout and not _game.hall.is_building:
 		_layout = now
-		_grid.scan(_game.hall.floor_rect())
+		# Das Rolltor der Kühle geht vor jedem auf und ist für die Wege offen.
+		_grid.skip.clear()
+		if _game.hall.cool_room:
+			_grid.skip.append(_game.hall.cool_room.door())
+		_grid.scan(Hall.room_rect())
 
 
 func _order_of(index: int) -> Order:
@@ -234,26 +305,29 @@ func _order_of(index: int) -> Order:
 	return null
 
 
-## Immer zwei Kisten auf einmal zur Laderampe. Bei großen Aufträgen sieht man nur einen Teil der
-## Wege, sonst müssten alle rennen.
+## Von jeder Sorte ein Griff zur Laderampe, in der Reihenfolge des Wegs durch die Reihen. Man sieht nur
+## einen Teil der Wege, sonst müssten alle rennen.
 func _stops(order: Order, index: int) -> Array:
 	const TRIPS := 3
-	var goods := _members[index].goods
+	var goods := _goods_of(order)
 	var place := bay(order.lane, index)
 	# Nebeneinander statt ineinander, wenn mehrere dasselbe Ziel haben.
 	var aside := Vector3((index % 4 - 1.5) * 0.6, 0, 0)
 	var ramp := place + Vector3(0, 0, 1.0)
 	var result := []
-	var trips := mini(ceili(goods.size() / 2.0), TRIPS)
+	var trips := mini(order.lines.size(), TRIPS)
+	var there := 0
 	for trip in trips:
-		var good := goods[trip * 2]
+		var good: StringName = order.lines.keys()[trip]
+		var before := there
+		there += order.lines[good]
 		var sources := _game.sources_of(good)
 		if sources.is_empty():
 			continue
 		var pallet := sources[0].global_position
 		pallet.y = 0.0
-		result.append([_beside(sources[0], aside), pallet, mini(goods.size() - trip * 2, 2), good, trip * 2])
-		result.append([ramp, place, 0, &"", goods.size() if trip == trips - 1 else trip * 2 + 2])
+		result.append([_beside(sources[0], aside), pallet, mini(mini(order.lines[good], CrewMember.HANDFUL), Goods.grip(good)), good, before])
+		result.append([ramp, place, 0, &"", goods.size() if trip == trips - 1 else there])
 	if result.is_empty():
 		result.append([ramp, place, 0, &"", goods.size()])
 	return result
@@ -269,6 +343,94 @@ func _beside(pallet: Pallet, aside: Vector3) -> Vector3:
 	return Vector3(pallet.global_position.x, 0, pallet.global_position.z)
 
 
+## Auch ohne Personal: Die Besprechung sucht damit ihren Platz.
+func grid() -> WalkGrid:
+	_watch_layout()
+	return _grid
+
+
+## Am Morgen vom Eingang in den Kreis. Alle sind verschieden weit: Die einen stehen noch an der Pinnwand, andere sind schon auf dem Flur.
+func gather(index: int, place: Vector3, centre: Vector3, wait: float) -> void:
+	var member := _members[index]
+	if member.order:
+		_close(member)
+	var start := Entrance.CREW_START[index % Entrance.CREW_START.size()]
+	if not is_seen(member.position) and not is_seen(start):
+		member.position = start
+	member.gather(way(member.position, place), centre, wait)
+
+
+## Könnte jemand sehen, was hier geschieht? Vom Parkplatz aus sieht man nicht hinein, bei verdunkeltem Bild auch nicht.
+func is_seen(at: Vector3) -> bool:
+	if _game.curtained:
+		return false
+	for who: Node3D in get_tree().get_nodes_in_group("player"):
+		if Entrance._zone(who.global_position) != &"draussen" or who.global_position.distance_to(at) < Balance.CREW_SEEN:
+			return true
+	return false
+
+
+## Wer noch zur Besprechung unterwegs ist: ungesehen gleich da, sonst zügig zu Fuß.
+func call_together() -> void:
+	for member in _members:
+		if not is_seen(member.position) and not is_seen(member.destination()):
+			member.arrive_now()
+		else:
+			member.hurry()
+
+
+## Mittags und nach Feierabend geht in die Kantine, wer frei hat; danach zurück an den Stehtisch.
+func _watch_lunch() -> void:
+	var lunch := _game.day.is_lunch() or _game.day.phase == Day.Phase.EVENING
+	if _game.day.is_before_work():
+		_lunch = false
+		return
+	if lunch == _lunch or not _grid.is_usable():
+		return
+	_lunch = lunch
+	for i in _members.size():
+		if _members[i].order == null:
+			_send_to_break(i, i * Balance.CREW_STAGGER)
+
+
+func _send_to_break(index: int, wait := 0.0) -> void:
+	var member := _members[index]
+	var to := canteen_spot(index) if _lunch else _break_spot(index)
+	member.rest_look = _canteen_table(index) if _lunch else _table_of(index)
+	member.rest(way(member.position, to), wait)
+
+
+## Nach der Besprechung an die Arbeit: Wer noch keinen Auftrag hat, geht an den Stehtisch.
+func dismiss() -> void:
+	for i in _members.size():
+		if _members[i].order == null:
+			_send_to_break(i, i * Balance.CREW_STAGGER)
+
+
+func _canteen_table(index: int) -> Vector3:
+	return Entrance.CANTEEN_TABLES[index / 4 % Entrance.CANTEEN_TABLES.size()]
+
+
+func canteen_spot(index: int) -> Vector3:
+	return _canteen_table(index) + Vector3(0.95 if index % 2 else -0.95, 0, 0.3 if index % 4 < 2 else -0.3)
+
+
+## Fußweg, auch durch den Eingang: Dort führt ein fester Weg zur Tür, in der Halle das Raster.
+func way(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	if Entrance.covers(from):
+		result.append_array(Entrance.way_out(from))
+		from = Entrance.HALL_SPOT
+	if Entrance.covers(to):
+		var back := Entrance.way_out(to)
+		back.reverse()
+		result.append_array(_grid.path(from, Entrance.HALL_SPOT) if not result else PackedVector3Array())
+		result.append_array(back)
+	else:
+		result.append_array(_grid.path(from, to))
+	return result
+
+
 func _break_spot(index: int) -> Vector3:
 	return _table_of(index) + Vector3(0, 0, 0.9).rotated(Vector3.UP, (index % 4 + 0.5) * PI / 2)
 
@@ -282,13 +444,16 @@ func _show_break(amount: float) -> void:
 	var resting := _members.filter(func(member: CrewMember) -> bool: return member.is_resting()).size()
 	_break_tag.visible = amount > 0.01 and resting > 0
 	_break_tag.transparency = 1.0 - amount
-	_break_tag.text = "Pause: %d" % resting
+	_break_tag.text = tr("Pause: %d") % resting
+
+
+static func tag_font(tag: Label3D) -> Font:
+	return tag.font if tag.font else ThemeDB.get_project_theme().default_font if ThemeDB.get_project_theme() else ThemeDB.fallback_font
 
 
 ## Größe des Texts in Metern. get_aabb() taugt nicht: Es enthält bei mitdrehenden Schildern die Verschiebung.
 static func tag_size(tag: Label3D) -> Vector2:
-	var font := tag.font if tag.font else ThemeDB.get_project_theme().default_font if ThemeDB.get_project_theme() else ThemeDB.fallback_font
-	return font.get_multiline_string_size(tag.text, HORIZONTAL_ALIGNMENT_CENTER, -1, tag.font_size) * tag.pixel_size
+	return tag_font(tag).get_multiline_string_size(tag.text, HORIZONTAL_ALIGNMENT_CENTER, -1, tag.font_size) * tag.pixel_size
 
 
 ## Bildpunkte je Meter an dieser Stelle.
@@ -331,22 +496,29 @@ func _spread_tags(delta: float) -> void:
 		if tag.visible and not camera.is_position_behind(tag.global_position):
 			var scale_px := scale_at(tag.global_position, camera)
 			# Auch von ganz oben noch lesbar: nie kleiner als ein Fünfundvierzigstel der Bildhöhe.
-			tag.pixel_size = maxf(0.42, camera.get_viewport().get_visible_rect().size.y / 45.0 / scale_px) / tag.font_size
+			var pixel := maxf(0.42, camera.get_viewport().get_visible_rect().size.y / 45.0 / scale_px) / tag.font_size
+			# Jede Änderung baut den Text neu: Unter einem halben Prozent sieht man keinen Unterschied.
+			if absf(pixel / tag.pixel_size - 1.0) > 0.005:
+				tag.pixel_size = pixel
 			shown.append({"tag": tag, "at": camera.unproject_position(tag.global_position), "size": tag_size(tag) * scale_px,
 					"scale": scale_px})
 	# Wessen Schild schon oben hängt, bleibt oben: Sonst tauschten zwei, die gleichauf gehen, ständig.
 	for item: Dictionary in shown:
-		item.rank = item.at.y - item.tag.offset.y * item.tag.pixel_size * item.scale
+		item.rank = item.at.y - (_offsets.get(item.tag, Vector2.ZERO) as Vector2).y * item.tag.pixel_size * item.scale
 	shown.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.rank > b.rank)
 	var placed: Array[Rect2] = []
 	var fixed: Array[Rect2] = []
-	for rack: Rack in get_tree().get_nodes_in_group("racks"):
-		if not rack.tag.visible or camera.is_position_behind(rack.tag.global_position):
+	var spots := PackedVector3Array(shown.map(func(item: Dictionary) -> Vector3: return item.tag.global_position))
+	for rack: Store in get_tree().get_nodes_in_group("stores") if shown else []:
+		if not rack.tag.visible:
 			continue
+		var there := rack.tag.global_position
 		# Weiter weg stehende Regale können keinem Schild im Weg sein.
-		if not shown.any(func(item: Dictionary) -> bool: return item.tag.global_position.distance_squared_to(rack.tag.global_position) < 144.0):
-			continue
-		fixed.append(rack.tag_rect(camera))
+		for spot in spots:
+			if spot.distance_squared_to(there) < 144.0:
+				if not camera.is_position_behind(there):
+					fixed.append(rack.tag_rect(camera))
+				break
 	for item: Dictionary in shown:
 		var size: Vector2 = item.size
 		var tag: Label3D = item.tag
@@ -367,7 +539,11 @@ func _spread_tags(delta: float) -> void:
 		placed.append(rect)
 		var wanted: float = (home.position.y - rect.position.y) / item.scale / item.tag.pixel_size
 		var soft := 1.0 - exp(-12.0 * delta)
-		tag.offset = tag.offset.lerp(Vector2(aside / item.scale / tag.pixel_size, wanted), soft)
+		var offset: Vector2 = (_offsets.get(tag, Vector2.ZERO) as Vector2).lerp(Vector2(aside / item.scale / tag.pixel_size, wanted), soft)
+		_offsets[tag] = offset
+		# Auch hier: erst ab einem halben Bildpunkt neu bauen.
+		if offset.distance_to(tag.offset) * tag.pixel_size * item.scale > 0.5:
+			tag.offset = offset
 		_fit_card(tag, size / item.scale + CARD_PAD * letter)
 
 

@@ -18,20 +18,16 @@ func _build() -> void:
 	number = "85"
 	super._build()
 	title = "Großer BT"
-	price = 6000
-	max_forward = 5.0
-	max_reverse = 3.0
-	acceleration = 2.8
-	braking = 5.5
+	_set_drive(Balance.LONG_JACK)
 	wheelbase = 2.5
 	axle_z = 1.8
-	grip = 3.8
 	hum_pitch = 1.05
 	shades = [Rect2(-0.72, -1.5, 1.44, 2.1), Rect2(-0.55, -1.2, 1.1, 1.0), Rect2(-0.4, 0.1, 0.34, 1.3 + reach), Rect2(0.06, 0.1, 0.34, 1.3 + reach)]
 
-	var yellow := Geo.paint(fork_color)
-	var grey := Geo.paint(Color(0.36, 0.37, 0.39))
-	var dark := Geo.material(Color(0.13, 0.15, 0.18), 0.6)
+	var salt := number.to_float()
+	var yellow := Wear.lacquer(fork_color, 0.0, {"reach": HOOD_REACH, "salt": salt})
+	var grey := Wear.lacquer(Color(0.36, 0.37, 0.39), 0.0, {"reach": 0.7, "tender": 1.25, "soil": 0.8, "rubber": 0.45, "bare": SCRAPED, "salt": salt})
+	var dark := Wear.plastic(Color(0.13, 0.15, 0.18), 0.6, {"reach": 0.5, "salt": salt})
 	var geo := Geo.new()
 	# Rechts ist der Stand zu, links steigt man ein. Oben läuft die gelbe Haube bis zur Lehne durch.
 	geo.box(grey, Vector3(0.05, 0.46, 0.56), Vector3(0.372, 0.3, -0.24), Vector3.ZERO, 0.02)
@@ -42,8 +38,8 @@ func _build() -> void:
 	geo.box(yellow, Vector3(0.74, 0.3, 0.03), Vector3(0, 0.76, 0.195), Vector3.ZERO, 0.012)
 	# Griffmulde und Staufach in der Seitenwand
 	geo.box(dark, Vector3(0.006, 0.2, 0.3), Vector3(0.398, 0.3, -0.2), Vector3.ZERO, 0.002)
+	VehiclePrint.put(geo, "nordhub_dunkel", 0.085, Vector3(0.412, 0.7, -0.14), Vector3(0, 90, 0))
 	geo.instance(body)
-	Geo.sign_text(body, "NORDHUB", Vector3(0.412, 0.7, -0.14), 0.07, Color(0.05, 0.05, 0.05), 90.0)
 
 
 func loads() -> Array[Pallet]:
