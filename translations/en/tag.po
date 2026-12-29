@@ -274,6 +274,9 @@ msgstr "Business as usual"
 msgid "%s%d %%"
 msgstr "%s%d%%"
 
+msgid "Platz für das Chefbüro"
+msgstr "Room for the manager's office"
+
 msgid "Eingang freihalten"
 msgstr "Keep the entrance clear"
 

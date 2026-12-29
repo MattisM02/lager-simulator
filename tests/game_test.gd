@@ -3385,6 +3385,35 @@ func test_up_and_down_between_yard_and_hall() -> void:
 		await physics_frames(2)
 
 
+func test_boss_office_keeps_its_place() -> void:
+	await _start()
+	var hall := _game.hall
+	hall.south = Hall.MAX_SOUTH
+	var middle := Hall.BOSS_OFFICE.get_center()
+	var at := Vector3(middle.x, 0, middle.y)
+	var planner: Planner = _game.get_node("Planner")
+	check(planner.problem(&"regal", at, 0.0) != "" and planner.problem(&"boden", at, 0.0) != "", "Der Platz des Chefbüros ist nicht gesperrt")
+	# Ein älterer Spielstand mit gefüllter Bodenreihe und Regal genau dort
+	var save := _game.to_save()
+	var crates: Array = save.pallets[0][1]
+	save.floors.append([Transform3D(Basis.IDENTITY, at), [crates]])
+	save.racks.append([Transform3D(Basis(Vector3.UP, PI / 2), at + Vector3(2, 0, 2)), [crates], RackWear.USED])
+	var before: int = save.floors.size() + save.racks.size()
+	for store in get_tree().get_nodes_in_group("stores"):
+		store.free()
+	_game.from_save(save)
+	await physics_frames(3)
+	var stores := get_tree().get_nodes_in_group("stores")
+	check(stores.size() == before, "%d statt %d Lagerplätze" % [stores.size(), before])
+	for i in stores.size():
+		var area := Planner.area_of(stores[i])
+		check(not area.grow(-0.05).intersects(Hall.BOSS_OFFICE) and hall.floor_rect().encloses(area), "%s steht im Weg" % stores[i].name)
+		for j in i:
+			check(not area.grow(-0.05).intersects(Planner.area_of(stores[j])), "Zwei Lagerplätze stehen ineinander")
+	var moved := stores.filter(func(store: Store) -> bool: return store.global_position.z > 5.0 and store.slots.any(func(pallet: Pallet) -> bool: return pallet != null))
+	check(moved.size() >= 2, "Die Ware ist beim Umräumen verschwunden")
+
+
 func test_steps_lead_up_to_the_emergency_exits() -> void:
 	await _start()
 	for place: Array in [[Vector3(Hall.SOUTH_EXITS[0], 0, Hall.MAX_SOUTH + 0.6), 0.0], [Vector3(Hall.WEST - 0.6, 0, Hall.SIDE_EXITS[0]), -PI / 2]]:

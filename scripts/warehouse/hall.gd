@@ -79,6 +79,8 @@ const EMPTY_STACK := Vector3(6.5, 0, -9.0)
 ## Zweiter Stapel, quer zwischen den Warenausgängen: Nach dem Verladen biegt man aus der Ladebahn und setzt gerade zurück,
 ## von beiden Seiten.
 const EMPTY_ASIDE := Vector3(15.0, 0, -9.0)
+## Hier steht das Chefbüro mit seiner Treppe, in jeder Ausbaustufe frei von Regalen und Bodenreihen.
+const BOSS_OFFICE := Rect2(EAST - 7.5, 12.2, 7.5, 9.6)
 ## Bleibt davor frei: Stapel und ein Stück Anfahrt.
 const ASIDE_AREA := Rect2(11.0, -9.7, 8.0, 1.4)
 ## Platz der Scheuersaugmaschine mit Ladegerät und Ablauf
