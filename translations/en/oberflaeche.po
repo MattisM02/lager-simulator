@@ -590,9 +590,6 @@ msgstr "Chilled goods pay more"
 msgid "Mehr Platz für Obst"
 msgstr "More room for fruit"
 
-msgid "Mehr Platz für Nachschub"
-msgstr "More room for restocking"
-
 msgid "Aktionsware steht direkt am Versand"
 msgstr "Special offers right by shipping"
 

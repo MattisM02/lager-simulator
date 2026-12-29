@@ -189,6 +189,10 @@ class Card extends PanelContainer:
 		_pallets.text = str(amount.x)
 		_packs.text = str(amount.y)
 		_pack_sign.id = _kind.id
+		if order.packed:
+			# Fertig gepackt, wartet nur noch auf den Transport zur Abgabe.
+			_packs.text = ""
+			_pack_sign.id = &"unterwegs"
 		_lane.text = "WA 3 EXPRESS" if order.is_express() and not slim else "WA %d" % (order.lane + 1)
 		Ui.tint(_lane, Ui.ACCENT if order.is_express() else Ui.TEXT)
 		_payout.text = "+" + Ui.euro(payout)
@@ -462,7 +466,7 @@ func refresh() -> void:
 	var now := [marks, _game.demand, _bonus.visible, slim, room, board.number if board else -1, own.order.number if own else -1, own.get("have")]
 	var factor := _game.reward_factor(true)
 	for order in orders:
-		now.append([order.number, order.lane, _game.reward_for(order, true, factor), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id), order.rare, JobRow.key(order)])
+		now.append([order.number, order.packed, order.lane, _game.reward_for(order, true, factor), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id), order.rare, JobRow.key(order)])
 	if now != _shown:
 		_shown = now
 		_lay_out(orders, room, own, slim, board)
@@ -476,7 +480,7 @@ func refresh() -> void:
 
 ## Braucht der Auftrag dich noch? Den Rest packt das Personal allein.
 func _is_open(order: Order, own: Dictionary) -> bool:
-	return order.helper < 0 or order.rush > 0.0 or own.get("order") == order
+	return not order.packed and (order.helper < 0 or order.rush > 0.0) or own.get("order") == order
 
 
 ## Der jetzige Auftrag: der, an dem du packst, sonst der nächste, der auf dich wartet.

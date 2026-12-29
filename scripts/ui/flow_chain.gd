@@ -88,27 +88,14 @@ func _init() -> void:
 
 ## Ein Teil des Spiels, den es nicht in jedem Stand gibt: als Feld oder als Kind dieses Namens.
 static func part(game: Game, called: String) -> Object:
-	var there: Variant = game.get(called)
-	return there if there else game.get_node_or_null(called)
+	var there := game.get_node_or_null(called)
+	return there if there else game.get(called)
 
 
-## {stations: [{id, amount, most, state, at, remedy}], stops: id der Station, die alles aufhält}. Führt das Spiel Buch über
-## seinen Warenfluss, gilt das; sonst reicht, was Lage und Aufträge hergeben.
+## {stations: [{id, amount, most, state, at, remedy}], stops: id der Station, die alles aufhält}, siehe Flow.stations().
 static func look(game: Game) -> Dictionary:
 	var flow := part(game, "flow")
-	if flow:
-		return {"stations": flow.stations(), "stops": flow.bottleneck()}
-	var arrivals := Report.inbound(game)
-	var shelves := Report.shelf(game)
-	var waiting := game.orders.filter(func(order: Order) -> bool: return order.helper < 0).size()
-	return {"stops": &"", "stations": [
-		{"id": &"annahme", "amount": arrivals.x, "most": arrivals.y, "state": _tight(arrivals), "at": Vector3.INF, "remedy": &""},
-		{"id": &"reserve", "amount": shelves.x, "most": shelves.y, "state": _tight(shelves), "at": Vector3.INF, "remedy": &""},
-		{"id": &"packen", "amount": waiting, "most": 0, "state": CALM, "at": Vector3.INF, "remedy": &""}]}
-
-
-static func _tight(use: Vector2i) -> int:
-	return TIGHT if use.x > use.y * ReportRow.TIGHT else CALM
+	return {"stations": flow.stations(), "stops": flow.bottleneck()}
 
 
 func refresh(now: Dictionary) -> void:

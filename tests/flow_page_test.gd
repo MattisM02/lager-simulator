@@ -4,7 +4,7 @@ extends TestCase
 var _game: Game
 
 
-class Flow extends Node:
+class FakeFlow extends Node:
 	var stops := &"greifplatz"
 
 	func stations() -> Array[Dictionary]:
@@ -22,7 +22,7 @@ func _start(flow := true) -> Hud:
 	_game = add_scene("res://scenes/main.tscn")
 	_game.player.capture_mouse = false
 	if flow:
-		var part := Flow.new()
+		var part := FakeFlow.new()
 		part.name = "flow"
 		_game.add_child(part)
 	await physics_frames(20)
@@ -126,7 +126,7 @@ func test_flow_staff_page_hires() -> void:
 	check(shop._staff._rows[&"kuehl_profi"].plus.disabled, "Gesperrte Rolle lässt sich einstellen")
 
 
-class Staff extends Node:
+class FakeStaff extends Node:
 	var counts := {&"hand": 2, &"stapler": 0}
 
 	func posts() -> Array[Dictionary]:
@@ -148,7 +148,7 @@ class Staff extends Node:
 ## Kopf anklicken, Pfeil in der anderen Zeile: Umteilen kostet nichts.
 func test_flow_staff_page_moves_people() -> void:
 	var hud := await _start(false)
-	var staff := Staff.new()
+	var staff := FakeStaff.new()
 	staff.name = "staff"
 	_game.add_child(staff)
 	hud.toggle_shop()
@@ -162,3 +162,14 @@ func test_flow_staff_page_moves_people() -> void:
 	page.take(&"hand")
 	page.take(&"hand")
 	check(page.taken == &"", "Zweiter Klick setzt nicht zurück")
+
+
+## Vom Personal fertig gepackt: Der Auftrag zeigt den Transport und ist nicht mehr der nächste zum Packen.
+func test_flow_packed_order_waits_for_transport() -> void:
+	var hud := await _start(false)
+	var order := _game.orders[0]
+	order.packed = true
+	check(hud._orders._current(_game.orders, {}, null) != order, "Fertiger Auftrag wird zum Packen angeboten")
+	var card := hud._orders.cards()[0]
+	card.show_order(order, 100, {}, {}, true, &"", false, false)
+	check(card._load.visible and card._pack_sign.id == &"unterwegs" and card._packs.text == "", "Transport nicht zu sehen")

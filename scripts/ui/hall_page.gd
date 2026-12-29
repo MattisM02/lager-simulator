@@ -7,13 +7,12 @@ signal wanted(id: StringName)
 signal picked
 
 ## Je Feld: Lage in der Halle (siehe Areas), der Bereich aus Balance.ZONES und ab welcher seiner Stufen das Feld steht.
-## under: so viel vom unteren Rand ist schon von einem anderen Feld belegt.
+## part: was fest dazugehört, unten links im Feld.
 const AREAS := {
-	&"gang_1": {"at": Areas.AISLE_1, "zone": &"gang", "step": 1, "under": Areas.STAGING.size.y, "sign": &"fach", "name": "Gang 1", "gain": "Mehr Regale, mehr Aufträge", "color": Color(0.36, 0.72, 1.0)},
+	&"gang_1": {"at": Areas.AISLE_1, "zone": &"gang", "step": 1, "part": Areas.STAGING, "part_sign": &"bereit", "sign": &"fach", "name": "Gang 1", "gain": "Mehr Regale, mehr Aufträge", "color": Color(0.36, 0.72, 1.0)},
 	&"gang_2": {"at": Areas.AISLE_2, "zone": &"gang", "step": 2, "sign": &"fach", "name": "Gang 2", "gain": "Mehr Regale, mehr Aufträge", "color": Color(0.36, 0.72, 1.0)},
 	&"kuehle": {"at": Areas.COOL, "zone": &"kuehle", "sign": &"kuehle", "name": "Kühle", "gain": "Kühlware bringt mehr Geld", "color": Color(0.48, 0.9, 0.95)},
 	&"obst": {"at": Areas.FRUIT, "zone": &"obst", "sign": &"obst", "name": "Obst", "gain": "Mehr Platz für Obst", "color": Color(0.45, 0.93, 0.55)},
-	&"sonstiges": {"at": Areas.STAGING, "zone": &"sonstiges", "sign": &"bereit", "name": "Sonstige ab", "gain": "Mehr Platz für Nachschub", "color": Color(1.0, 0.7, 0.1)},
 	&"aktuell": {"at": Areas.PROMO, "zone": &"aktuell", "sign": &"palette", "name": "Aktuell", "gain": "Aktionsware steht direkt am Versand", "color": Color(0.95, 0.6, 0.86)},
 	&"ladestation": {"at": Areas.CHARGING, "zone": &"ladestation", "sign": &"laden", "name": "Ladestation", "gain": "Lädt die Ameisen über Nacht", "color": Color(0.76, 0.62, 1.0)},
 	&"presse": {"at": Areas.WASTE, "zone": &"presse", "sign": &"tonne", "name": "Pappresse", "gain": "Aus Pappe wird Geld", "color": Color(0.8, 0.74, 0.62)},
@@ -70,7 +69,14 @@ class Spot extends Button:
 		# Zeichen, Name und Preis als eine Gruppe in der Mitte.
 		var names := not small and Ui.width(tr(look.name), Ui.BODY, Ui.font(Ui.BOLD)) < size.x - 8
 		var tall := 26.0 + (20.0 if names else 0.0) + (20.0 if (words or lock) and not small else 0.0)
-		var y: float = (size.y * (1.0 - look.get("under", 0.0) / look.at.size.y) - tall) / 2
+		var room := size.y
+		if look.has("part"):
+			var one: float = size.x / look.at.size.x
+			var seat := Rect2(3, size.y - 3 - look.part.size.y * one, look.part.size.x * one, look.part.size.y * one)
+			draw_style_box(Ui.box(Color(Ui.ACCENT, 0.25 if there else 0.06), 3, 0, Color(Ui.ACCENT, 0.8 if there else 0.35)), seat)
+			_glyph(look.part_sign, Rect2(seat.get_center() - Vector2(8, 8), Vector2(16, 16)), Ui.ACCENT if there else Ui.MUTED)
+			room = seat.position.y
+		var y := (room - tall) / 2
 		_glyph(look.sign, Rect2(size.x / 2 - 12, y + 1, 24, 24), ink)
 		y += 26
 		if names:
@@ -165,14 +171,14 @@ static func states_of(progress: Progress) -> Dictionary:
 			state.most = 1
 			if count < step - 1:
 				state.open = false
-				state.before = AREAS[state.before = "Gang %d" % (step - 1)"gang_1"].name
+				state.before = AREAS.keys()[step - 2]
 		result[id] = state
 	return result
 
 
 ## Warum es noch nicht geht: Stufe oder Bereich davor.
 static func why(state: Dictionary) -> String:
-	return TranslationServer.translate(state.before) if state.before else TranslationServer.translate("Stufe %d") % state.level
+	return TranslationServer.translate(AREAS[state.before].name if AREAS.has(state.before) else state.before) if state.before else TranslationServer.translate("Stufe %d") % state.level
 
 
 func refresh(states: Dictionary, money: int) -> void:
@@ -201,9 +207,12 @@ func refresh(states: Dictionary, money: int) -> void:
 
 
 func choose(id: StringName) -> void:
-	if _states.has(id):
-		chosen = id
-		refresh(_states, _money)
+	# Ein Bereich mit mehreren Feldern: das erste, das noch fehlt.
+	for tile: StringName in _states:
+		if tile == id or (AREAS[tile].zone == id and _states[tile].count == 0):
+			chosen = tile
+			refresh(_states, _money)
+			return
 
 
 func buy() -> void:
