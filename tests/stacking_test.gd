@@ -1095,6 +1095,18 @@ func test_the_soft_pull_steadies_a_shaky_aim() -> void:
 	check(jumps[true] < jumps[false] * 0.6, "Vorschau springt mit Sog zu oft: %s" % jumps)
 
 
+## Wird ein anderer Auftrag eilig, während man den ersten Griff trägt, gehört der noch zu seinem Auftrag.
+func test_a_rush_does_not_orphan_the_first_grip() -> void:
+	var mine := Order.new()
+	mine.lines = {&"tomaten": 24}
+	var other := Order.new()
+	other.lines = {&"zitronen": 12}
+	other.rush = 60.0
+	var orders: Array[Order] = [mine, other]
+	check(Order.best_for(orders, null, [&"tomaten", &"tomaten"]) == mine, "Der eilige nimmt einem den Griff aus der Hand")
+	check(Order.best_for(orders, null) == other, "Mit leeren Händen geht der eilige vor")
+
+
 ## Der durchscheinende Griff schreibt Tiefe, sonst leuchten alle Lagen übereinander, und die Bodenschrift liegt nicht darüber.
 func test_the_see_through_grip_hides_what_is_behind_it() -> void:
 	await _start()
