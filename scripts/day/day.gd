@@ -147,9 +147,16 @@ func arrive() -> void:
 	_count()
 	meeting.call_in()
 	_game.player.dress(false)
-	_put(Entrance.CAR_SPOT, Entrance.CAR_YAW)
+	_put(car_spot(NetSession.current.me if NetSession.shares_day() else 0), Entrance.CAR_YAW)
 	Noises.play(_place, &"car_door", Entrance.CAR + Vector3.UP)
 	began.emit(number)
+
+
+## Zu mehreren steht man morgens nebeneinander längs am Auto, nicht darin.
+static func car_spot(peer: int) -> Vector3:
+	var peers := NetSession.current.people.keys() if NetSession.current else [peer]
+	peers.sort()
+	return Entrance.CAR_SPOT - Vector3(maxi(peers.find(peer), 0), 0, 0)
 
 
 ## Ein geladener Stand mitten am Tag, oder ein älterer ohne Tag: gleich in der Schicht.
@@ -167,7 +174,10 @@ func resume() -> void:
 		Phase.EVENING:
 			_put(Entrance.CLOCK, 0.0)
 		Phase.HOME:
-			_next()
+			if NetSession.is_guest():
+				phase = Phase.EVENING
+			else:
+				_next()
 
 
 func _count() -> void:
@@ -200,7 +210,7 @@ func _process(delta: float) -> void:
 			meeting.tick()
 		Phase.MEETING:
 			meeting.tick()
-			if not meeting.is_open and _game.player.has_control() and meeting.reached():
+			if not NetSession.is_guest() and not meeting.is_open and _game.player.has_control() and meeting.reached():
 				_open_meeting()
 		Phase.WORK:
 			minutes = minf(minutes + delta * (Balance.DAY_END - Balance.DAY_START) / Balance.DAY_LENGTH, Balance.DAY_LATEST)
@@ -229,12 +239,27 @@ func _skip(delta: float) -> void:
 	if phase == Phase.EVENING:
 		_go_home(rides)
 		return
+	if NetSession.is_guest():
+		changed = true
+		_game.player.dress(true)
+		(NetSession.current.world as GuestWorld).ask(&"skip", [])
+		return
 	# Die Ansage selbst macht man immer; mit zweimal Bestätigen ist sie fertig.
 	if phase == Phase.MORNING:
 		changed = true
 		_game.player.dress(true)
 		_stamp()
 	_put(meeting.spot(), PI / 2)
+
+
+## An der Uhr. Zu mehreren gilt das Einstempeln für alle, und Feierabend ist, wenn alle ausgestempelt haben.
+func _punch() -> void:
+	if NetSession.shares_day():
+		NetSession.current.together.stamp()
+	elif phase == Phase.MORNING:
+		_stamp()
+	else:
+		_stamp_out()
 
 
 func _stamp() -> void:
@@ -277,6 +302,11 @@ func _begin(at: int, day: StringName, on: StringName) -> void:
 func change_focus(on: StringName) -> void:
 	if not can_radio() or on == focus or not Briefing.FOCUS.has(on):
 		return
+	if NetSession.is_guest():
+		NetSession.current.plans.ask(PlansTogether.RADIO, on)
+		return
+	for id: StringName in Briefing.FOCUS:
+		PlansTogether.done(PlansTogether.RADIO, id)
 	radioed = true
 	var left := clampf((Balance.DAY_END - minutes) / (Balance.DAY_END - Balance.DAY_START), 0.0, 1.0)
 	focus = on
@@ -306,9 +336,9 @@ func reached_goal() -> int:
 
 
 ## Kisten in der Hand kommen zurück zu ihrer Ware ins Regal. Wo kein Platz ist, bleiben sie in der Hand: Verloren geht nichts.
-func _put_back() -> void:
+func _put_back(player: Player) -> void:
 	var left: Array[StringName] = []
-	for good: StringName in _game.player.carried:
+	for good: StringName in player.carried:
 		var home := func(pallet: Pallet) -> bool: return pallet != null and not pallet.crates.is_empty() and not pallet.is_full() \
 				and pallet.crates.all(func(crate: StringName) -> bool: return crate == good)
 		var found := false
@@ -319,14 +349,17 @@ func _put_back() -> void:
 				break
 		if not found:
 			left.append(good)
-	if left.size() < _game.player.carried.size():
+	if left.size() < player.carried.size() and player == _game.player:
 		_game.message.emit("Kisten zurück ins Regal gestellt")
-	_game.player.carry(left)
+	player.carry(left)
 
 
 func _stamp_out() -> void:
-	_put_back()
+	for player: Player in get_tree().get_nodes_in_group("player"):
+		_put_back(player)
 	phase = Phase.EVENING
+	if NetSession.shares_day():
+		NetSession.current.together.result = settle()
 	_place.punch()
 	Noises.play(_place, &"punch_clock", Entrance.CLOCK + Vector3.UP * 1.3)
 	stepped.emit(&"ausstempeln")
@@ -355,7 +388,36 @@ func _go_home(ride := true) -> void:
 
 
 ## Der Tag wird abgerechnet. calm: wie ruhig die Fahrt war, −1 ohne Fahrt. Weiter geht es mit go_on().
-func come_home(calm := -1.0) -> void:
+func come_home(calm := -1.0, way := 1.0) -> void:
+	if NetSession.shares_day():
+		# Jeder fährt für sich, abgerechnet wurde beim Ausstempeln, und die ruhige Fahrt zahlt anteilig.
+		var together := NetSession.current.together
+		if together.result.is_empty() and not NetSession.is_guest():
+			together.result = settle()
+		var mine := together.result.duplicate()
+		var kindness := _take_along(calm)
+		var share := together.ride_share(calm, kindness, way)
+		if share > 0:
+			mine["ride"] = share
+		together.home(calm, kindness, way)
+		ended.emit(mine)
+		return
+	ended.emit(settle(calm, _take_along(calm)))
+
+
+## Was von der Fahrt bleibt: ob man wieder fahren will und was am Straßenstand mitkam. Zurück kommen die netten Gesten.
+func _take_along(calm: float) -> int:
+	if _drive == null:
+		return 0
+	if calm < 0.0:
+		rides = false
+	if _drive.found != &"" and _drive.found not in gifts:
+		gifts.append(_drive.found)
+	return _drive.gestures
+
+
+## Was der Tag brachte, dazu die Prämie fürs Tagesziel.
+func settle(calm := -1.0, kindness := 0) -> Dictionary:
 	var result := {"number": number, "before": _last}
 	if focus != &"":
 		var done := reached_goal()
@@ -363,11 +425,7 @@ func come_home(calm := -1.0) -> void:
 		if bonus > 0:
 			_game.pay_goal(bonus)
 		result["goal"] = {"focus": focus, "done": done, "target": goal, "bonus": bonus}
-	if _drive and calm < 0.0:
-		rides = false
-	if _drive and _drive.found != &"" and _drive.found not in gifts:
-		gifts.append(_drive.found)
-	var extra := Drive.bonus(calm, _game.progress.stat(&"earned") - int(_before.get(&"earned", 0)), _drive.gestures if _drive else 0)
+	var extra := Drive.bonus(calm, _game.progress.stat(&"earned") - int(_before.get(&"earned", 0)), kindness)
 	if extra > 0:
 		_game.pay_goal(extra)
 		result["ride"] = extra
@@ -377,10 +435,9 @@ func come_home(calm := -1.0) -> void:
 		_last[id] = Briefing.count(_game.progress, id) - int(_before.get(id, 0))
 	for id in COUNTED:
 		result[id] = _last[id]
-	ended.emit(result)
+	return result
 
 
-## Von der Tagesbilanz in den nächsten Morgen.
 ## Tagesrekord: Jede neue Marke zahlt einmal einen Teil vom Verdienst des Tages.
 func _note_record(result: Dictionary) -> void:
 	var variety := _game.progress.variety
@@ -402,10 +459,19 @@ func _note_record(result: Dictionary) -> void:
 	result["record"] = {"day": today, "value": value, "medals": medals, "fresh": fresh, "pay": pay}
 
 
+## Von der Tagesbilanz in den nächsten Morgen.
 func go_on() -> void:
-	if phase == Phase.HOME:
-		_next()
-		_game.store_now()
+	if phase != Phase.HOME:
+		return
+	if NetSession.shares_day():
+		NetSession.current.together.finish()
+	else:
+		next_morning()
+
+
+func next_morning() -> void:
+	_next()
+	_game.store_now()
 
 
 func _next() -> void:
@@ -423,7 +489,8 @@ func _at_hand() -> Array:
 		return []
 	if _near(_place.front.global_position, REACH) and not _place.front.is_open() and _place.front.to_local(player.global_position).z > 0.0:
 		return ["E  Tür öffnen", func() -> void: _place.front.open(player.global_position)]
-	if phase == Phase.MORNING and not changed:
+	# Zu mehreren kann schon gestempelt sein, während man noch vor dem Spind steht.
+	if phase in [Phase.MORNING, Phase.MEETING] and not changed:
 		for spot: Vector3 in [Entrance.MEN_LOCKER, Entrance.WOMEN_LOCKER]:
 			if _near(spot, REACH):
 				return ["E  Umziehen", _change.bind(spot)]
@@ -441,10 +508,12 @@ func _at_hand() -> Array:
 	if phase == Phase.WORK and _near(Office.BOARD - Vector3(0, 0, 1.4), REACH):
 		return ["E  Ausbauen", board_used.emit]
 	if _near(Entrance.CLOCK, REACH):
+		if NetSession.shares_day() and NetSession.current.together.stamped.has(NetSession.current.me):
+			return [NetSession.current.together.waiting_text(NetSession.current.together.stamped), Callable()]
 		if phase == Phase.MORNING:
-			return ["E  Einstempeln", _stamp] if changed else ["Erst umziehen", Callable()]
+			return ["E  Einstempeln", _punch] if changed else ["Erst umziehen", Callable()]
 		if phase == Phase.WORK and is_over():
-			return ["E  Ausstempeln", _stamp_out]
+			return ["E  Ausstempeln", _punch]
 		if phase == Phase.WORK:
 			return [tr("Ausstempeln ab %s") % clock_text(Balance.DAY_END), Callable()]
 	if phase == Phase.EVENING and _near(Entrance.CAR_SPOT, 2.4):

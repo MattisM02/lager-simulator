@@ -20,7 +20,7 @@ func test_pad_title() -> void:
 	_player.in_menu = true
 	await _frames(3)
 	var seen := {}
-	for button: JoyButton in [JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP]:
+	for button: JoyButton in [JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_RIGHT, JOY_BUTTON_DPAD_UP]:
 		seen[menu._at] = true
 		check(menu._frames[0].filter(_shown).size() == 1, "Titel: nicht genau ein Rahmen bei %d" % menu._at)
 		_press(button)
@@ -33,7 +33,7 @@ func test_pad_title() -> void:
 	check(menu._page == 1, "Titel: A öffnet die Rückfrage nicht")
 	_press(JOY_BUTTON_B)
 	check(menu._page == 0, "Titel: B führt nicht aus der Rückfrage")
-	menu._choose(2)
+	menu._choose(3)
 	_press(JOY_BUTTON_A)
 	await _frames(2)
 	check(menu._settings.is_open, "Titel: A öffnet die Einstellungen nicht")
@@ -41,7 +41,7 @@ func test_pad_title() -> void:
 	await _push_stick(JOY_AXIS_LEFT_Y, -1.0)
 	check(menu._settings._at == first - 1, "Einstellungen am Titel: Ein Druck am Stick führt von %d zu %d" % [first, menu._settings._at])
 	_press(JOY_BUTTON_B)
-	check(not menu._settings.is_open and menu._at == 2, "Titel: B führt nicht aus den Einstellungen")
+	check(not menu._settings.is_open and menu._at == 3, "Titel: B führt nicht aus den Einstellungen")
 
 
 func test_pad_pause_settings_and_controls() -> void:
@@ -59,7 +59,8 @@ func test_pad_pause_settings_and_controls() -> void:
 	pause._choose(1)
 	await _accept()
 	check(pause._page == 1, "Pause: A öffnet die Einstellungen nicht")
-	for tab in pause._tabs.size():
+	# „Stimme“ gibt es nur in einer Runde.
+	for tab in pause._tab_buttons.filter(func(button: Button) -> bool: return button.visible).size():
 		check(pause._open_tab == tab, "Reiter %d nicht erreicht" % tab)
 		for i in 20:
 			_press(JOY_BUTTON_DPAD_UP)

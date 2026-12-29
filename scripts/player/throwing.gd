@@ -116,7 +116,7 @@ static func settle(game: Game, crate: LooseCrate) -> void:
 	if foot.basis.y.angle_to(Vector3.UP) > Balance.LAND_TILT:
 		return
 	for pallet in Pallet.near(game.get_tree(), foot.origin, 1.5):
-		if pallet.rack or pallet.stack or pallet.is_full():
+		if pallet.rack or pallet.stack or pallet.is_full() or NetSession.is_enough(game, pallet, crate.good):
 			continue
 		var gap := pallet.next_place().origin - foot.origin
 		if absf(gap.y) < 0.1 and Vector2(gap.x, gap.z).length() < Balance.LAND_SIDE:
@@ -130,7 +130,7 @@ static func settle(game: Game, crate: LooseCrate) -> void:
 ## Nie eine Sackgasse: Fehlt die Ware für die offenen Aufträge und das Geld für Nachschub, kommt eine Kiste auf Kulanz.
 static func _replace(game: Game, crate: LooseCrate) -> void:
 	var good := crate.good
-	var there: int = game.stock().get(good, 0) + game.crates_coming(good) + game.player.carried.count(good)
+	var there: int = game.stock().get(good, 0) + game.crates_coming(good) + Guide.in_hands(game, good)
 	for thing: Node3D in game.get_tree().get_nodes_in_group("lying"):
 		if thing.good == good and not Tidy.is_broken(thing):
 			there += 1

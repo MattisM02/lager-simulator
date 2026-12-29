@@ -62,6 +62,9 @@ var chosen := false:
 ## Hebt die gedämpfte Schrift kurz auf ein kräftiges Gold.
 const GOLDEN := Color(1.6, 1.12, 0.16, 1.6)
 
+## Wer es im Mehrspieler vorschlägt.
+var askers := PeerChips.new()
+
 var _pulse: Tween
 var _state := State.NONE
 var _color: Color
@@ -103,6 +106,8 @@ func _init(upgrade: StringName) -> void:
 	var top := Ui.row(lines)
 	var title := Ui.label(top, Ui.BODY, Ui.TEXT, Ui.BOLD)
 	title.text = data.name
+	Ui.spring(top)
+	top.add_child(askers)
 	_now = Ui.label(lines, Ui.SMALL, Ui.MUTED)
 	_now.clip_text = true
 	# Der Pfeil kommt aus einer höheren Schrift. Der Platz dafür steht immer da, sonst rückt die Zeile von Karte zu Karte.

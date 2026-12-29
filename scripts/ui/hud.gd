@@ -63,6 +63,7 @@ func _ready() -> void:
 	_root.add_child(_aim)
 	_waypoint = Waypoint.new(pictures.goods)
 	_root.add_child(_waypoint)
+	_root.add_child(PointSigns.new(_game, pictures.goods))
 	_status = StatusColumn.new(_game)
 	_root.add_child(_status)
 	_status.position = Vector2(Ui.MARGIN, Ui.MARGIN)
@@ -106,6 +107,9 @@ func _ready() -> void:
 	_root.add_child(_crosshair)
 	Ui.place(_crosshair, Control.PRESET_CENTER, Rect2(-3, -3, 6, 6))
 
+	var mic := VoiceSign.new()
+	_root.add_child(mic)
+	Ui.place(mic, Control.PRESET_BOTTOM_LEFT, Rect2(Ui.MARGIN, -Ui.MARGIN - VoiceSign.SIDE, VoiceSign.SIDE, VoiceSign.SIDE))
 	_plan = PlanBar.new(_game, pictures)
 	_root.add_child(_plan)
 	_seat_plan()
@@ -271,7 +275,7 @@ func _step_back(event: InputEvent) -> bool:
 		var planner: Planner = _game.get_node("Planner")
 		if event is InputEventJoypadButton:
 			# B ist dort die rechte Maustaste: weglegen, abbestellen. Gibt es nichts abzubrechen, führt es zurück in die Halle.
-			if planner.tool == &"" and not planner.holds() and not _plan.can_take_back():
+			if planner.tool == &"" and not planner.holds() and not _plan.can_take_back() and planner.pointed_plan() == 0:
 				_game.player.toggle_plan()
 				return true
 			return false

@@ -22,6 +22,7 @@ var _frames: Array = [[], []]
 var _page := 0
 var _at := 0
 var _settings: PauseMenu
+var _together: TogetherMenu
 var _stand: Label
 var _lost: Label
 var _languages: Array[Button] = []
@@ -53,6 +54,7 @@ func _init(game: Game, begun: bool) -> void:
 		stand.anchor_bottom = 0.25
 		stand.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_button(0, "Neu anfangen", _turn.bind(1))
+	_button(0, "Zusammen spielen", func() -> void: _together.open())
 	_button(0, "Einstellungen", _open_settings)
 	_button(0, "Beenden", _quit)
 
@@ -74,9 +76,17 @@ func _init(game: Game, begun: bool) -> void:
 	_tell()
 	_settings = PauseMenu.new(game, true)
 	add_child(_settings)
+	_together = TogetherMenu.new(game)
+	add_child(_together)
+	_together.entered.connect(entered.emit)
+	_together.visibility_changed.connect(func() -> void: _pages[0].visible = _page == 0 and not _together.is_open)
 	for button in _languages:
 		_frames[0].append(Ui.ring(button))
 	_choose(0)
+	if NetSession.notice:
+		_together.open(NetSession.notice, NetSession.lost)
+		NetSession.lost = false
+		NetSession.notice = ""
 
 
 ## Unten links, jede Sprache in ihren eigenen Worten: So findet sie auch, wer die andere nicht liest.
@@ -115,7 +125,7 @@ func _tell() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _settings.is_open or not is_visible_in_tree():
+	if _settings.is_open or _together.is_open or not is_visible_in_tree():
 		return
 	if event.is_action_pressed("ui_accept"):
 		_reach()[_at].pressed.emit()

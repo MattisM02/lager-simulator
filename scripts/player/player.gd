@@ -7,6 +7,8 @@ extends CharacterBody3D
 signal packed(pallet: Pallet)
 signal series_learned
 signal desk_used
+## Ein Handgriff ist getan, für den Mehrspieler (GuestWorld): was, und woran.
+signal did(what: StringName, args: Array)
 ## Der BT soll kommen.
 signal called
 
@@ -64,6 +66,8 @@ var crate_hint := func(pallet: Pallet, _puts: bool) -> Dictionary: return {"text
 var spare_hint := func(_good: StringName) -> bool: return false
 ## Dasselbe wie crate_hint für eine Kiste, die am Boden liegt.
 var good_hint := func(_good: StringName) -> Dictionary: return {"text": "", "tone": 0, "back": false}
+## (Pallet, StringName) -> int: So viele davon dürfen noch darauf. Nur zu mehreren begrenzt, siehe NetSession.
+var put_limit := func(_pallet: Pallet, _good: StringName) -> int: return 1000
 var mark := CrateMark.new()
 ## Vorschau beim Stapeln von Regalware.
 var stacker := Stacker.new()
@@ -375,6 +379,7 @@ func get_look_angles() -> Vector2:
 
 
 func enter(target: Vehicle) -> void:
+	did.emit(&"enter", [target])
 	vehicle = target
 	vehicle.driver = self
 	getting_off = false
@@ -394,6 +399,7 @@ func leave() -> void:
 		if not _is_free(spot) or offset not in usual and _wall_between(spot):
 			continue
 		var facing := vehicle.global_rotation.y + rig.yaw
+		did.emit(&"leave", [vehicle, spot])
 		vehicle.driver = null
 		vehicle.speed = 0.0
 		vehicle = null
@@ -475,6 +481,8 @@ func interact() -> void:
 	if day and day.use():
 		return
 	var upgrade := aimed_upgrade()
+	if upgrade == &"" and not at_desk() and helper_in_reach() and NetSession.refuses():
+		return
 	if upgrade != &"":
 		upgrade_wall.buy(upgrade)
 		return
@@ -493,6 +501,7 @@ func interact() -> void:
 	elif target is Pallet and (target as Pallet).stack:
 		_take_piece(target)
 	elif target is Shards:
+		did.emit(&"sweep", [target.global_position])
 		(target as Shards).pick_up()
 	elif target is Pallet:
 		_series = target
@@ -502,6 +511,7 @@ func interact() -> void:
 		_move_crate(_series, _series_puts)
 	elif tidy.bin_in_reach() and (target == null or tidy.is_full()):
 		_stop_series()
+		did.emit(&"empty", [])
 		tidy.empty_into(tidy.bin_in_reach())
 	elif target:
 		_pick_up(target)
@@ -519,9 +529,14 @@ func _pick_up(thing: Node3D) -> void:
 	var broken := Tidy.is_broken(thing)
 	Noises.play(get_parent(), &"sweep" if broken else &"crate", from.origin, 0.0 if broken else -5.0, 1.0 if broken else 1.1)
 	if broken:
+		did.emit(&"scrap", [thing])
 		tidy.toss_in(thing)
 		return
+	if vehicle and put_limit.call(vehicle.load_pallet, thing.good) <= 0:
+		_refuse(from.origin)
+		return
 	var good: StringName = thing.take()
+	did.emit(&"pick", [thing])
 	if vehicle:
 		var pallet := vehicle.load_pallet
 		if pallet.add_crate(good):
@@ -545,7 +560,8 @@ func put_down() -> void:
 	if Goods.is_pack(carried.back()):
 		_put_down_grip()
 		return
-	_let_go(Basis(Vector3.UP, rig.yaw) * Vector3.FORWARD * 0.5)
+	var crate := _let_go(Basis(Vector3.UP, rig.yaw) * Vector3.FORWARD * 0.5)
+	did.emit(&"drop", [crate, crate.frame().orthonormalized(), crate.linear_velocity])
 	Noises.play(get_parent(), &"crate", global_position, -6.0, 0.8)
 
 
@@ -556,9 +572,11 @@ func throw_crate(swing: float) -> void:
 	Pad.rumble(lerpf(0.25, 0.7, swing), lerpf(0.07, 0.14, swing))
 	var push := throwing.push(swing, Goods.kilo(carried.back()))
 	var crate := _let_go(Vector3.ZERO)
+	var at := crate.frame().orthonormalized()
 	crate.linear_velocity = Vector3.ZERO
 	crate.launch(push, Basis(Vector3.UP, rig.yaw).x * -Assist.THROW_SPIN * swing * randf_range(0.3, 1.0))
 	throwing.kick(swing)
+	did.emit(&"throw", [crate, at, crate.linear_velocity, crate.angular_velocity])
 	Noises.play(get_parent(), &"crate", crate.global_position, -10.0, 1.2)
 
 
@@ -594,7 +612,7 @@ func _put_down_grip() -> void:
 	var broken := mini(hurt.get(good, 0), count)
 	hurt[good] = hurt.get(good, 0) - broken
 	carried.resize(carried.size() - count)
-	Fallen.drop(get_parent(), good, count, broken, at, from, false, true)
+	did.emit(&"lay", [Fallen.drop(get_parent(), good, count, broken, at, from, false, true), at])
 	PackNoises.hit(get_parent(), good, at, Balance.SET_DOWN)
 	_grab = 1.0
 	_show_carried()
@@ -719,12 +737,11 @@ func eye() -> Vector3:
 
 
 func _put_piece() -> void:
-	if not stacker.can_put():
-		# Dort hält es nicht: Es bleibt in der Hand.
-		Pad.rumble(0.2, 0.15)
-		Noises.play(get_parent(), &"wood", stacker.global_position, -12.0, 1.6)
-		return
 	var good: StringName = carried.back()
+	if not stacker.can_put() or put_limit.call(stacker.pallet, good) <= 0:
+		# Dort hält es nicht, oder es ist schon genug darauf: Es bleibt in der Hand.
+		_refuse(stacker.global_position)
+		return
 	var pallet := stacker.pallet
 	var filled := stacker.fills != null
 	var count := stacker.piece.count - (stacker.fills.count if filled else 0)
@@ -736,6 +753,7 @@ func _put_piece() -> void:
 	_put = 0.0
 	var broken := mini(hurt.get(good, 0), count)
 	hurt[good] = hurt.get(good, 0) - broken
+	did.emit(&"set", [pallet, good, count, stacker.piece.at, stacker.piece.turned])
 	stacker.put(broken)
 	carried.resize(carried.size() - count)
 	if not filled:
@@ -746,6 +764,12 @@ func _put_piece() -> void:
 	_show_carried()
 
 
+func _refuse(at: Vector3) -> void:
+	Pad.rumble(0.2, 0.15)
+	Noises.play(get_parent(), &"wood", at, -12.0, 1.6)
+	_stop_series()
+
+
 func _take_piece(pallet: Pallet) -> void:
 	var piece := piece_in_view(pallet)
 	if piece == null:
@@ -753,6 +777,7 @@ func _take_piece(pallet: Pallet) -> void:
 	var from: Array[Transform3D] = []
 	for i in piece.count:
 		from.append(pallet.global_transform * Transform3D(Basis.IDENTITY, Vector3.UP * Pallet.SIZE.y) * PackView.spot(piece, i))
+	did.emit(&"unset", [pallet, piece.good, piece.count, piece.at])
 	pallet.take_piece(piece)
 	_receive(piece.good, piece.count, piece.hurt, from)
 
@@ -772,6 +797,7 @@ func _pick_up_heap(heap: Fallen) -> void:
 	var from: Array[Transform3D] = []
 	for i in count:
 		from.append(Transform3D(Basis.IDENTITY, heap.grip_point()))
+	did.emit(&"pick", [heap])
 	_receive(heap.good, count, heap.take_some(count), from)
 
 
@@ -810,6 +836,11 @@ func _grip_now(pallet: Pallet, puts: bool, hint: Dictionary) -> int:
 func _move_crate(pallet: Pallet, puts: bool) -> void:
 	var hint: Dictionary = crate_hint.call(pallet, puts)
 	var count := _grip_now(pallet, puts, hint)
+	if puts:
+		count = mini(count, put_limit.call(pallet, carried[-1]))
+		if count <= 0:
+			_refuse(pallet.global_position)
+			return
 	Pad.rumble(0.35, 0.09)
 	var good: StringName = carried[-1] if puts else pallet.crates[-1]
 	if Goods.is_pack(good):
@@ -822,6 +853,7 @@ func _move_crate(pallet: Pallet, puts: bool) -> void:
 		for i in count:
 			from.append(_carry_nodes[-1 - i].global_transform)
 		if pallet.add_crates(carried[-1], count):
+			did.emit(&"put", [pallet, count, carried[-1]])
 			carried.resize(carried.size() - count)
 			# Eingedrücktes tauscht man am Lagerplatz gegen heile Ware.
 			hurt[good] = maxi(hurt.get(good, 0) - count, 0)
@@ -846,6 +878,8 @@ func _move_crate(pallet: Pallet, puts: bool) -> void:
 				carried.append(good)
 			pallet.crates.resize(pallet.crates.size() - count)
 			pallet._refresh()
+		did.emit(&"take", [pallet, count, wrong if wrong else good])
+		if not wrong:
 			_sort_carried()
 	_show_carried()
 
@@ -1162,7 +1196,8 @@ func _wrong_load(hit: Dictionary) -> Object:
 
 func _usable(node: Object) -> bool:
 	if node is Vehicle:
-		return carried.is_empty()
+		# Am Steuer sitzt immer nur eine Person.
+		return carried.is_empty() and (node as Vehicle).driver == null
 	if node is Shards:
 		return true
 	if node is Pallet:

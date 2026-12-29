@@ -20,7 +20,7 @@ jobs:
   teil:
     name: teil ${{ matrix.teil }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -49,6 +49,14 @@ jobs:
 
       - name: Tests
         run: ~/godot/"$GODOT_NAME" --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tests/run_tests.gd -- teil=${{ matrix.teil }}/4
+
+      # Zwei Spiele in getrennten Programmen, über eine schlechte Leitung.
+      - name: Zusammen spielen
+        if: matrix.teil == 1
+        run: |
+          ~/godot/"$GODOT_NAME" --headless --path . -s res://tools/play_together.gd -- paar "$RUNNER_TEMP/kurz" kurz
+          ~/godot/"$GODOT_NAME" --headless --path . -s res://tools/play_together.gd -- paar "$RUNNER_TEMP/tag" tag
+          ~/godot/"$GODOT_NAME" --headless --path . -s res://tools/play_together.gd -- paar "$RUNNER_TEMP/ganz" verzug=80 verlust=5
 
   # Der Jobname "tests" ist fest: Branch-Schutz und Worker verlassen sich darauf. Grün nur, wenn alle Teile grün sind.
   tests:

@@ -79,6 +79,10 @@ func _process(delta: float) -> void:
 	if risk >= 1.0 and _left == INF:
 		_left = Stack.rules().delay
 	_left -= delta
+	if NetSession.is_guest():
+		# Ob es fällt, entscheidet der Gastgeber; bis dahin schwankt es weiter.
+		_left = maxf(_left, 0.05)
+		swing = minf(swing, 0.95)
 	_over = _over + delta if swing >= 1.0 else 0.0
 	if _left <= 0.0 or _over >= Stack.rules().rescue:
 		_left = INF

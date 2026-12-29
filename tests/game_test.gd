@@ -6726,6 +6726,26 @@ func test_hud_level_waits_with_other_step_banners() -> void:
 		await clean_up()
 
 
+## Vor dem Laden steht höchstens eine Meldung, und auch eine lange verdeckt weder Reiter noch Geld.
+func test_ui_messages_stay_clear_of_the_shop() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	for i in 3:
+		hud.show_message("Neu im Sortiment: Gewürzgurken, Speiseöl, Orangenlimo, Eier, Spaghetti, Salz %d" % i)
+	for level in [1, 12]:
+		_game.progress.level = level
+		hud.toggle_shop()
+		await _frames(6)
+		check(hud._notices.toasts().size() == 1, "%d Meldungen vor dem Laden" % hud._notices.toasts().size())
+		var toast := hud._notices.toasts()[0].get_global_rect()
+		for part: Control in hud._shop.find_children("*", "Button", true, false) + hud._shop.find_children("*", "Label", true, false):
+			if part.is_visible_in_tree() and part.get_global_rect().has_area():
+				check(not part.get_global_rect().grow(-1).intersects(toast), "Stufe %d: Meldung %s liegt auf %s %s" % [level, toast, part.get("text"), part.get_global_rect()])
+		hud.toggle_shop()
+		await _frames(4)
+	check(hud._notices.toasts().size() == Notices.MOST, "Danach fehlen Meldungen: %d" % hud._notices.toasts().size())
+
+
 func test_hud_celebrates_level_and_goal() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")

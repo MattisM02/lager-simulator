@@ -268,7 +268,7 @@ func _process(delta: float) -> void:
 		_note.modulate = Color(0.45, 0.95, 0.55) if trouble == "" else Color(1.0, 0.86, 0.82)
 		# Im Bild unter der Vorschau, egal wie die Karte gedreht ist.
 		_note.global_position = _ghost.global_position - rig.camera.global_basis.y * 2.3
-		if trouble == "" and STORES.has(tool) and not _game.progress.learned.has(&"reihe"):
+		if trouble == "" and STORES.has(tool) and not NetSession.is_guest() and not _game.progress.learned.has(&"reihe"):
 			_note.text += tr("\nZiehen baut eine Reihe")
 		if trouble == "" and STORES.has(tool):
 			_note.text += _row_note(at, _yaw)
@@ -419,6 +419,9 @@ func move_rack(rack: Store, at: Vector3, yaw: float) -> bool:
 	if trouble != "":
 		_game.message.emit(trouble)
 		return false
+	if NetSession.is_guest():
+		NetSession.current.plans.suggest(PlansTogether.MOVE, rack.kind(), at, yaw, rack.global_position)
+		return false
 	var from := rack.global_transform
 	_put_rack(rack, Transform3D(Basis(Vector3.UP, yaw), at))
 	_steps.append({"item": &"versetzt", "node": rack, "from": from})
@@ -504,6 +507,11 @@ func _notification(what: int) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not is_active() or _game.player.in_menu:
 		return
+	if event is InputEventMouseButton and event.is_pressed() and event.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+		var nr := pointed_plan()
+		if nr and _decide(nr, event.button_index == MOUSE_BUTTON_LEFT):
+			get_viewport().set_input_as_handled()
+			return
 	if (event is InputEventKey and event.keycode == KEY_Z and event.is_command_or_control_pressed() and event.is_pressed() and not event.is_echo()) \
 			or (event is InputEventJoypadButton and event.button_index == JOY_BUTTON_X and event.is_pressed()):
 		undo()
@@ -536,6 +544,27 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif event.button_index == MOUSE_BUTTON_RIGHT:
 			tool = &""
 			_row.clear()
+
+
+## Der Vorschlag eines Gasts unter dem Zeiger, 0 = keiner.
+func pointed_plan() -> int:
+	if NetSession.current == null or tool != &"" or _held or get_viewport().gui_get_hovered_control():
+		return 0
+	var signs := NetSession.current.world.get_node_or_null("PlanSigns") as PlanSigns if NetSession.current.world else null
+	var nr := signs.under(_mouse()) if signs else 0
+	return nr if nr else NetSession.current.plans.at(mouse_on_floor())
+
+
+## Der Host nimmt an oder lehnt ab, ein Gast nimmt den eigenen zurück.
+func _decide(nr: int, yes: bool) -> bool:
+	var plans := NetSession.current.plans
+	if NetSession.is_guest():
+		return not yes and plans.take_back(nr)
+	if yes:
+		plans.accept(nr)
+	else:
+		plans.decline(nr)
+	return true
 
 
 func mouse_on_floor(height := 0.0) -> Vector3:
@@ -629,7 +658,7 @@ func problem(item: StringName, at: Vector3, yaw: float, moved: Store = null) -> 
 	if there is Pallet:
 		return "Hier steht Ware"
 	if there is Player:
-		return "Hier stehst du"
+		return "Hier stehst du" if there == _game.player else "Hier steht jemand"
 	return "Hier steht etwas im Weg"
 
 
@@ -717,6 +746,9 @@ func place(item: StringName, at: Vector3, yaw: float, quiet := false) -> bool:
 	if trouble != "":
 		_game.message.emit(trouble)
 		return false
+	if NetSession.is_guest():
+		NetSession.current.plans.suggest(PlansTogether.BUILD, item, at, yaw)
+		return false
 	if not _game.pay(ITEMS[item].price):
 		return false
 	var step := {"item": item, "at": at, "yaw": yaw}
@@ -749,6 +781,8 @@ func can_undo() -> bool:
 func undo() -> bool:
 	_row.clear()
 	_let_go()
+	if NetSession.is_guest() and NetSession.current.plans.take_back():
+		return true
 	if _steps.is_empty():
 		_game.message.emit("Nichts rückgängig zu machen")
 		return false
@@ -881,6 +915,9 @@ func demolish(at: Vector3) -> bool:
 	if not rack.is_empty():
 		_game.message.emit(tr("Erst %s leer räumen") % tr(STORES[rack.kind()].the))
 		return false
+	if NetSession.is_guest():
+		NetSession.current.plans.suggest(PlansTogether.DEMOLISH, rack.kind(), rack.global_position, rack.global_rotation.y)
+		return true
 	_forget(rack)
 	rack.dismantle()
 	Dust.puff(_game, rack.position, Vector2(Store.LENGTH, rack.depth()), rack.rotation.y)

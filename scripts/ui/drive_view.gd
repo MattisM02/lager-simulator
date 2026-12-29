@@ -3,7 +3,8 @@ extends Control
 ## Heimfahrt auf dem Bildschirm: Blick aus dem Auto, dazu nur, wie ruhig man fährt. Gas, Bremse und Hupe liegen
 ## auf denselben Tasten wie im Lager. Enter halten führt gleich nach Hause.
 
-signal arrived(calm: float)
+## way: Wie viel des Wegs gefahren ist, 0 bis 1.
+signal arrived(calm: float, way: float)
 
 const FADE := 0.5
 ## So lange stehen Gas und Bremse als Tasten da, wenn man sie nicht schon benutzt.
@@ -249,9 +250,15 @@ func _honk() -> void:
 	_answer(0.8, -15.0, 1.18)
 
 
+## Die anderen sind fertig, gleich beginnt der Tag: Die Fahrt endet hier, was sie eingebracht hat, bleibt.
+func call_it_a_day() -> void:
+	if not _over:
+		_finish(true)
+
+
 func _finish(whole: bool) -> void:
 	_over = true
-	if whole:
+	if whole and _drive.is_home():
 		_shot(&"car_door", -4.0)
 	var veil := ColorRect.new()
 	veil.color = Color(0.01, 0.012, 0.016)
@@ -263,4 +270,4 @@ func _finish(whole: bool) -> void:
 	tween.parallel().tween_method(func(level: float) -> void:
 		for player: AudioStreamPlayer in _sounds.values():
 			player.volume_db = minf(player.volume_db, linear_to_db(level)), 1.0, 0.001, FADE)
-	tween.tween_callback(func() -> void: arrived.emit(_drive.calm if whole else -1.0))
+	tween.tween_callback(func() -> void: arrived.emit(_drive.calm if whole else -1.0, 1.0 if _drive.is_home() else _drive.share()))

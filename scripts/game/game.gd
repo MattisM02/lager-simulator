@@ -36,6 +36,7 @@ const SUN_CASTERS := ~(Layers.SUN_SHIELD | Layers.TREES) & 0xFFFFFFFF
 const QUALITY_NAMES: Array[String] = ["Hoch", "Mittel", "Niedrig"]
 
 const START_MONEY := Balance.START_MONEY
+const JACK_SPOT := Vector3(5.5, 0, 7)
 const RUSH_TIME := Balance.RUSH_TIME
 const RUSH_FACTOR := Balance.RUSH_FACTOR
 const DEMAND_TIME := Balance.DEMAND_TIME
@@ -243,6 +244,7 @@ func _ready() -> void:
 	add_child(quirk_watch)
 	_announce_variety()
 	summon = Summon.new(self)
+	summon.said.connect(message.emit)
 	add_child(summon)
 	summon.from_save(called)
 	($Player as Player).crew = crew
@@ -294,6 +296,8 @@ func _ready() -> void:
 	add_child(fittings)
 	add_child(Conveyor.new(self))
 	add_child(WindowView.new(self))
+	if NetSession.current:
+		NetSession.current.attach(self)
 	# Einmal unter dem Boden: So sind Staub und Regalteile übersetzt, bevor man sie braucht.
 	Rack.steps()
 	Pallet.warm_up()
@@ -325,7 +329,7 @@ func _set_up() -> void:
 		_store(racks[i / 2], i % 2 * 2, shelved[i], Goods.per_pallet(shelved[i]))
 	if shelved:
 		_store(racks[1], 4, shelved[0], Goods.per_pallet(shelved[0]))
-	add_vehicle(PalletJack.new(), Vector3(5.5, 0, 7), 0.0)
+	add_vehicle(PalletJack.new(), JACK_SPOT, 0.0)
 	add_vehicle(Forklift.new(), Vector3(10.5, 0, 7), 0.0)
 	add_vehicle(Bicycle.new(), Vector3(3.6, 0, 4.0), 0.25)
 	_add_scrubber()
@@ -341,6 +345,10 @@ func _enter_tree() -> void:
 	if _keeps_save():
 		_saved = read_save()
 		loaded = not _saved.is_empty()
+		Settings.open()
+	elif NetSession.is_guest():
+		_saved = NetSession.current.snapshot
+		loaded = true
 		Settings.open()
 	Store.counters.clear()
 	Hall.express = _saved.get("progress", {}).get("owned", {}).get("tor", 0) > 0
@@ -371,10 +379,13 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	if day.is_working():
+	# Im Mehrspieler rechnet nur der Gastgeber.
+	var guest := NetSession.is_guest()
+	if day.is_working() and not guest:
 		_run_shift(delta)
 	report.tick(delta, maxi(progress.count(&"personal") - Report.packing(self), 0))
-	_run_wing(delta)
+	if not guest:
+		_run_wing(delta)
 	grip_left = maxf(grip_left - delta, 0.0)
 	if grip_left == 0.0:
 		grips = 0
@@ -427,8 +438,9 @@ func _process(delta: float) -> void:
 	_clock += delta
 	if DisplayServer.get_name() != "headless" and get_window().has_focus():
 		watch_speed(delta, _own_work())
-	progress.check_goal()
-	progress.check_milestones()
+	if not guest:
+		progress.check_goal()
+		progress.check_milestones()
 	if player.vehicle != _seat:
 		# Die Prämie an den Paletten hängt davon ab, womit man sie holt.
 		_seat = player.vehicle
@@ -505,7 +517,7 @@ func pause_note() -> Dictionary:
 
 ## Nur das laufende Spiel hat einen Spielstand, nicht Tests und Werkzeuge, die die Szene einbauen.
 func _keeps_save() -> bool:
-	return get_tree().current_scene == self
+	return get_tree().current_scene == self and not NetSession.is_guest()
 
 
 func environment() -> Environment:
@@ -668,6 +680,11 @@ func add_store(kind: StringName, at: Vector3, yaw: float, use := RackWear.USED) 
 	return store
 
 
+## Ohne die Leih-BT einer Runde. In dieser Reihenfolge stehen sie im Spielstand.
+func own_vehicles() -> Array:
+	return get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return not vehicle.loan)
+
+
 func add_vehicle(vehicle: Vehicle, at: Vector3, yaw: float) -> Vehicle:
 	vehicle.position = at
 	vehicle.rotation.y = yaw
@@ -695,6 +712,8 @@ func _tune(vehicle: Vehicle) -> void:
 
 
 func pay(amount: int) -> bool:
+	if NetSession.refuses():
+		return false
 	if money < amount:
 		message.emit("Zu teuer")
 		return false
@@ -721,11 +740,15 @@ func order_goods(good: StringName, by_hand := true) -> bool:
 	if _free_inbound_slot() < 0:
 		message.emit("Wareneingang voll: einlagern")
 		return false
+	if NetSession.is_guest():
+		NetSession.current.plans.ask(PlansTogether.GOOD, good)
+		return false
 	var price := delivery_price(good)
 	if not pay(price):
 		return false
 	var slot := _free_inbound_slot()
 	_reserved[slot] = good
+	PlansTogether.done(PlansTogether.GOOD, good)
 	message.emit(tr("%s bestellt") % Goods.title(good))
 	var timer := get_tree().create_timer(DELIVERY_TIME, false, true)
 	var delivery := {"good": good, "slot": slot, "paid": price, "timer": timer, "by_hand": by_hand}
@@ -744,6 +767,8 @@ func open_delivery(good: StringName) -> Dictionary:
 
 ## Nimmt sie zurück und zahlt den vollen Preis aus.
 func take_back(good: StringName) -> bool:
+	if NetSession.refuses():
+		return false
 	var delivery := open_delivery(good)
 	if delivery.is_empty():
 		return false
@@ -760,9 +785,13 @@ func extend_hall() -> bool:
 	if hall.south >= Hall.MAX_SOUTH:
 		message.emit("Halle voll ausgebaut")
 		return false
+	if NetSession.is_guest():
+		NetSession.current.plans.ask(PlansTogether.HALL)
+		return false
 	if not pay(EXTENSION_PRICE):
 		return false
 	_grow_hall()
+	PlansTogether.done(PlansTogether.HALL)
 	message.emit("Halle +10 m")
 	return true
 
@@ -862,12 +891,17 @@ func reward_for(order: Order, by_hand := false, factor := 0.0) -> int:
 func buy_upgrade(id: StringName) -> bool:
 	if not progress.is_unlocked(id) or progress.is_maxed(id):
 		return false
+	if NetSession.is_guest():
+		NetSession.current.together.want(id)
+		return false
 	if id == &"tor" and _is_lane_blocked(Hall.EXPRESS_LANE):
 		message.emit("Vor WA 3 ist ein Lagerplatz")
 		return false
 	if not pay(progress.price(id)):
 		return false
 	progress.add(id)
+	if NetSession.current:
+		NetSession.current.together.wants.erase(id)
 	var news := Tuning.news(id, progress.count(id))
 	if news != "":
 		message.emit(news)
@@ -1311,6 +1345,8 @@ func call_hint() -> String:
 		return tr("Leitung besetzt   ·   frei in %s") % Order.clock(call_left)
 	if orders.size() > progress.max_orders():
 		return "Kunden anrufen   ·   erst einen Auftrag verladen"
+	if NetSession.current and PlansTogether.who(PlansTogether.CALL):
+		return tr("E  Kunden anrufen   ·   Wunsch von %s") % NetSession.current.names(PlansTogether.who(PlansTogether.CALL))
 	return tr("E  Kunden anrufen   ·   Auftrag %s") % Ui.times(CALL_FACTOR)
 
 
@@ -1324,6 +1360,10 @@ func call_customer() -> bool:
 	if not can_call():
 		called.emit(false)
 		return false
+	if NetSession.is_guest():
+		NetSession.current.plans.ask(PlansTogether.CALL)
+		return false
+	PlansTogether.done(PlansTogether.CALL)
 	_new_order(false)
 	var there := stock()
 	var in_stock := func(order: Order) -> bool:
@@ -1559,6 +1599,26 @@ func seconds_until(slot: int) -> float:
 	return 0.0
 
 
+## Bestelltes für die Gäste: [Stellplatz, Ware, Sekunden bis zum Tor].
+func shared_deliveries() -> Array:
+	return _reserved.keys().map(func(slot: int) -> Array: return [slot, _reserved[slot], ceili(seconds_until(slot))])
+
+
+## Beim Gast: Die Zeit läuft hier weiter, ausgeladen wird beim Host.
+func follow_deliveries(now: Array) -> void:
+	var known := {}
+	for delivery in _coming:
+		known[[delivery.slot, delivery.good]] = delivery
+	_coming.clear()
+	_reserved.clear()
+	for entry: Array in now:
+		_reserved[entry[0]] = entry[1]
+		var delivery: Dictionary = known.get([entry[0], entry[1]], {})
+		if delivery.is_empty():
+			delivery = {"good": entry[1], "slot": entry[0], "paid": 0, "timer": get_tree().create_timer(maxf(entry[2], 0.01), false, true), "by_hand": false}
+		_coming.append(delivery)
+
+
 func free_inbound_slots() -> Array[int]:
 	var area := AABB(Hall.inbound_slot(0), Vector3.ZERO)
 	for slot in Report.INBOUND_SLOTS:
@@ -1588,6 +1648,8 @@ func pay_goal(amount: int) -> void:
 
 func _tip(base: float) -> int:
 	var amount := tip_amount(base)
+	if NetSession.is_guest():
+		return amount
 	money += amount
 	report.note(amount)
 	progress.earn(amount)
@@ -1722,6 +1784,8 @@ func _on_pallet_dropped(pallet: Pallet) -> void:
 	if pallet.rack == null:
 		Dust.puff(self, pallet.global_position, Vector2(1.25, 1.65), pallet.global_rotation.y, 0.4 + 0.4 * weight)
 	Pad.rumble(0.25 + 0.35 * weight, 0.1)
+	if NetSession.is_guest():
+		return
 	if pallet.rack and pallet.fresh:
 		_reward_storing(pallet)
 	var lane := lane_at(pallet.global_position)
@@ -1883,7 +1947,7 @@ func full_truck_bonus(lane: int) -> int:
 
 ## Prämie, sobald die letzte Palette in den Lkw rollt.
 func _pay_full_truck(lane: int) -> void:
-	if truck_at(lane).loads < Truck.CAPACITY:
+	if truck_at(lane).loads < Truck.CAPACITY or NetSession.is_guest():
 		return
 	var bonus := full_truck_bonus(lane)
 	var own := _lane_own[lane]
@@ -1997,6 +2061,8 @@ func land(crate: LooseCrate, velocity: Vector3) -> void:
 	if not is_instance_valid(crate) or crate.is_queued_for_deletion():
 		return
 	PackNoises.hit(self, crate.good, crate.global_position, velocity.length())
+	if NetSession.is_guest():
+		return
 	if not Goods.is_pack(crate.good):
 		Throwing.land(self, crate, velocity)
 		return
@@ -2017,7 +2083,7 @@ func land(crate: LooseCrate, velocity: Vector3) -> void:
 		_replace(good)
 		return
 	crate.damage = maxi(crate.damage, Breakage.damage(velocity.length()))
-	if pallet == null or not pallet.accepts(good):
+	if pallet == null or not pallet.accepts(good) or NetSession.is_enough(self, pallet, good):
 		return
 	var into := pallet.to_local(foot)
 	var piece := Stack.Piece.new(good, 1)
@@ -2044,7 +2110,7 @@ func _pallet_below(at: Vector3) -> Pallet:
 ## Nie eine Sackgasse: Reicht der Vorrat für die offenen Aufträge nicht mehr und das Geld auch nicht für
 ## Nachschub, liefert der Händler eine Palette auf Kulanz.
 func _replace(good: StringName) -> void:
-	var there: int = stock().get(good, 0) + crates_coming(good) + player.carried.count(good)
+	var there: int = stock().get(good, 0) + crates_coming(good) + Guide.in_hands(self, good)
 	for heap: Node3D in get_tree().get_nodes_in_group("lying"):
 		if heap is Fallen and heap.good == good and not heap.broken:
 			there += heap.count
@@ -2071,7 +2137,7 @@ func _free_floor(pallet: Pallet, angle: float, i: int) -> Vector3:
 		if not hall.floor_rect().grow(-0.5).has_point(Vector2(at.x, at.z)):
 			continue
 		var query := PhysicsRayQueryParameters3D.create(pallet.global_position + Vector3.UP * 0.5, at + Vector3.UP * 0.3, Layers.SOLID)
-		query.exclude = [player.get_rid(), pallet.get_rid()] + get_tree().get_nodes_in_group("vehicles").map(func(each: Vehicle) -> RID: return each.get_rid())
+		query.exclude = [pallet.get_rid()] + get_tree().get_nodes_in_group("player").map(func(each: Player) -> RID: return each.get_rid()) + get_tree().get_nodes_in_group("vehicles").map(func(each: Vehicle) -> RID: return each.get_rid())
 		if space.intersect_ray(query).is_empty():
 			return at
 	return pallet.global_position
@@ -2206,14 +2272,16 @@ func is_spare(good: StringName) -> bool:
 
 ## Eine geworfene Kiste ist zur Ruhe gekommen, siehe Throwing.
 func settle(crate: LooseCrate) -> void:
-	Throwing.settle(self, crate)
+	if not NetSession.is_guest():
+		Throwing.settle(self, crate)
 
 
 ## Nach jedem Griff zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
-func _show_packed(pallet: Pallet) -> void:
+## who: wer die Kiste gestellt hat, sonst die eigene Figur.
+func _show_packed(pallet: Pallet, who: Player = null) -> void:
 	if pallet.begun < 0.0 and pallet.crates and pallet.crates.size() <= Goods.grip(pallet.crates.back()):
 		pallet.begun = _clock
-	var work := Guide.own_work(self)
+	var work := Guide.own_work(self, who)
 	if work.is_empty() or work.pallet != pallet:
 		return
 	var order: Order = work.order
@@ -2289,6 +2357,11 @@ func to_save() -> Dictionary:
 			return pallet.data() if pallet else null), rack.wear()])
 	var vehicles := []
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
+		if vehicle.loan:
+			# Der Leih-BT gehört nicht zum Lager, was darauf steht schon.
+			for held in vehicle.loads():
+				pallets.append([Transform3D(vehicle.global_basis, held.global_position * Vector3(1, 0, 1)), held.data(), held.fresh])
+			continue
 		vehicles.append([vehicle.title, vehicle.global_transform, vehicle.load_pallet.data() if vehicle.load_pallet else null,
 				vehicle.load_pallet != null and vehicle.load_pallet.fresh,
 				# Nur der große BT trägt mehr als eine.
@@ -2310,7 +2383,7 @@ func to_save() -> Dictionary:
 		"fallen": _lying(true).map(func(heap: Fallen) -> Array: return [heap.good, heap.count, heap.hurt, heap.position, heap.broken, heap.neat]),
 		"call": summon.to_save(),
 		# Wo man steht oder sitzt und wohin man blickt.
-		"player": [player.global_position, player.rig.yaw, player.rig.pitch, get_tree().get_nodes_in_group("vehicles").find(player.vehicle)],
+		"player": [player.global_position, player.rig.yaw, player.rig.pitch, own_vehicles().find(player.vehicle)],
 		"demand": demand, "demand_left": demand_left, "call_left": call_left, "day": day.to_save(),
 		"spills": spills.to_save(), "floor_care": FloorCare.to_save(),
 	}

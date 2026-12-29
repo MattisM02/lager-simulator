@@ -33,6 +33,7 @@ class Tile extends Button:
 	## Zifferntaste, die dasselbe tut wie ein Klick.
 	var _cap: KeyCap
 	var _flash: Tween
+	var _peers: PeerChips
 
 	func _init(title: String, picture: Texture2D, action: Callable, toggles := false) -> void:
 		toggle_mode = toggles
@@ -60,6 +61,16 @@ class Tile extends Button:
 		_write(_title, title, Ui.SMALL)
 		_badge = Ui.label(self, Ui.TINY, Ui.MUTED, Ui.BOLD)
 		_badge.grow_horizontal = GROW_DIRECTION_BEGIN
+
+	## Wer das gerade vorschlägt.
+	func show_peers(peers: Array) -> void:
+		if _peers == null:
+			if peers.is_empty():
+				return
+			_peers = PeerChips.new()
+			add_child(_peers)
+			_peers.set_anchors_and_offsets_preset(PRESET_TOP_WIDE, PRESET_MODE_MINSIZE, 3)
+		_peers.show_peers(peers)
 
 	func show_key(text: String) -> void:
 		_cap = Ui.key(self, text, Ui.TINY)
@@ -475,10 +486,12 @@ func refresh() -> void:
 		var tile: Tile = _goods[good]
 		tile.price = _game.delivery_price(good)
 		tile.show_hot(good == _game.demand)
+		tile.show_peers(PlansTogether.who(PlansTogether.GOOD, good))
 		_show_way_back(tile, good)
 		tile.show_rank(tile == _pointed, _game.progress.good_level(good), _game.progress.good_part(good))
 		_show_supply(tile, good, stock.get(good, 0) + _game.player.carried.count(good))
 	_show_ask()
+	_hall.show_peers(PlansTogether.who(PlansTogether.HALL))
 	for tile: Tile in tiles():
 		tile.show_dear(_game.money < tile.price)
 	if _pointed:

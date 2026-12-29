@@ -106,6 +106,17 @@ func choose_focus(id: StringName) -> void:
 	closed.emit()
 
 
+## Beim Gast: Der Host hat begonnen, den Tag gewählt oder ist fertig.
+func follow(on: bool, day: StringName) -> void:
+	if on and not is_open:
+		open()
+	if day != choice and day != &"":
+		choose_day(day)
+	if not on and is_open:
+		is_open = false
+		closed.emit()
+
+
 ## Antwort auf eine Ansage über Funk, von da, wo jeder gerade steht.
 func answer(id: StringName) -> void:
 	_react(Briefing.FOCUS[id].reply, false)

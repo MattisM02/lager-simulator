@@ -129,6 +129,9 @@ func _keep_buying(aimed: StringName, delta: float) -> void:
 
 func _try(id: StringName) -> void:
 	var done := _game.buy_upgrade(id)
+	if NetSession.is_guest():
+		_holding = &""
+		return
 	_game.wall_used.emit(done)
 	if done:
 		_cheer(id)

@@ -94,6 +94,7 @@ Rundherum:
 | H / M | Wegweiser / Ton an und aus |
 | F3 | Grafik: Hoch, Mittel, Niedrig |
 | Esc | Pause: Weiter, Einstellungen (Reiter Ton, Bild, Spielen; wechseln mit Tab, am Gamepad LB und RB), Beenden; in den Einstellungen geht es damit zurück (Gamepad: B). In der Planung legt es zuerst das Werkzeug weg und führt dann zurück in die Halle |
+| T | sprechen, nur in einer Runde: halten, bei „Automatisch“ stumm schalten |
 | F11 / F12 | Vollbild / Foto ohne Anzeigen, landet im Bilderordner unter „Pick’n Pack“ |
 
 Das ist die Vorgabe. Im Spiel steht keine Tastenliste: Unter Pause → Einstellungen → Steuerung sind Tastatur, Maus und Gamepad gezeichnet, und dort lässt sich jede Aktion umbelegen (anwählen, neue Taste drücken; was dort schon lag, tauscht). Gespeichert wird bei den Einstellungen.
@@ -181,7 +182,7 @@ Wozu ins Büro: Nur am Funkgerät lässt sich die Ansage noch einmal am Tag änd
 
 Das Licht folgt der Uhr: `Day` setzt jedes Bild `weather.daylight.minutes`.
 
-Mehrspieler: Tag, Uhr, Ansage und Ziel liegen nur in `Day`. Der Host schickt `day.shared()`, der Gast ruft damit `day.follow()`. Entschieden wird allein beim Host: `open_shift()`, `_stamp_out()`, `go_on()`. Die Heimfahrt fährt jeder für sich (`Drive` ist je Tag für alle gleich). Den Zuschlag zahlt `come_home(calm)`, gemeinsam also nur beim Host; `go_on()` erst, wenn alle zu Hause sind.
+Mehrspieler: Tag, Uhr, Ansage und Ziel liegen nur in `Day`, entschieden wird allein beim Host. Wer gestempelt hat, sich etwas wünscht oder fertig ist, steht in `DayTogether` (`scripts/net/day_together.gd`), für alle gleich. Abgerechnet wird einmal in `settle()`, die Heimfahrt fährt jeder für sich.
 
 ## Gameplay einstellen
 Tempo, Preise, Löhne, Auftragsraten und Ausbauten stehen alle in `scripts/game/balance.gd`: Zahl ändern, Spiel neu starten.
@@ -236,6 +237,22 @@ Begriffe, damit alles gleich heißt:
 
 „WE 1“ und „WA 2“ bleiben in beiden Sprachen, denn so steht es an den Toren.
 
+## Zusammen spielen
+Zwei bis vier Leute in einem Lager, bisher im lokalen Netz. Vom Titelbild „Zusammen spielen“: hosten und den sechsstelligen Code weitersagen, oder beitreten und ihn eintippen. Plan und Stand: `entwuerfe/mehrspieler.md`.
+
+- Der Host führt die Welt, Gäste spiegeln sie und bitten um Handgriffe (`scripts/net/`). Alle Stellwerte stehen in `net_rules.gd`.
+- Zwei Spiele auf einem Rechner spielen zusammen einen Auftrag: `godot --headless --path . -s res://tools/play_together.gd -- paar <Ordner> verzug=80 verlust=5` (`kurz`: Tragen, Leitung weg und zurück auf den Platz, Wischen, Fahren, Absturz; `bild`: Fenster und Bilder; `ton`: echter Tontreiber, stumm, sonst der grob abholende von Godot; `tag`: ein ganzer Arbeitstag; `leute=4`: so viele Bots arbeiten vier Minuten, gemessen wird, wie lange jemand nichts zu tun hat). Host und Gast bekommen eigene Spielstandordner; damit auch das Protokoll des startenden Prozesses nicht in den eigenen gerät, vorher `APPDATA` auf einen Probeordner setzen
+- Stimme (`scripts/net/voice*.gd`): Mikrofon ist bei jedem Start aus und geht nur in der Pause unter „Stimme“ an, nichts wird aufgezeichnet. Der Host reicht nur an die in Hörweite weiter. Tests und Werkzeuge bekommen nie ein Mikrofon, sondern `ToneSource`; messen mit `godot --headless --path . -s res://tools/voice_measure.gd`
+- Online über den eigenen Dienst (`dienst/`, Cloudflare), auf diesem Rechner: in `dienst/` einmal `npm install`, dann `npm run lokal`; zwei Spiele darüber mit `paar <Ordner> online=ws://127.0.0.1:8787`. Schlechte Leitung dazwischen: `node test/leitung.js 8788 8787 40 2`. Eingetragen wird die Adresse nur in `NetRules.RELAY`
+
+So bleibt ein neuer Teil im Mehrspieler führbar:
+1. Zustand gehört dem Host: Was Geld, Waren, Aufträge oder Zufall ändert, läuft nur, wenn `not NetSession.is_guest()`.
+2. Handgriffe der Spieler als eine Funktion mit klaren Werten (wer, was, wohin) bauen, nicht mitten in `_input`; so kann der Host sie für einen Gast ausführen.
+3. Nie „den“ Spieler annehmen: `get_nodes_in_group("player")` oder den Fahrer bzw. Träger übergeben. `game.player` ist nur, wer hier am Bildschirm sitzt.
+4. Dinge in der Halle in eine Gruppe (`pallets`, `lying`, `vehicles` …) und ihren Zustand in wenige einfache Werte (Zahl, Text, Vektor), nie in Objekte oder Lambdas.
+5. Aussehen, Ton und Kamera aus dem Zustand ableiten, damit sie bei jedem von selbst entstehen. Physik und Einsturz rechnet der Host, Gäste bekommen das Ergebnis.
+6. Kostet es Geld oder ändert es die Halle, schlägt ein Gast es nur vor: `NetSession.plans`.
+7. Noch nicht synchron? Am Anfang `if NetSession.refuses(): return`, das sagt es dem Gast. `get_tree().paused` nie selbst setzen.
 
 ## Ordner
 - `assets/textures/HERKUNFT.md` nennt Quelle und Lizenz der Texturen, `assets/sounds/HERKUNFT.md` die der Geräusche

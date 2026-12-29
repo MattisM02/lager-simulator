@@ -1,0 +1,245 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Das macht der Host"
+msgstr "The host does that"
+
+msgid "Code nicht gefunden · Hat der Host online geöffnet?"
+msgstr "Code not found · has the host gone online?"
+
+msgid "Keine Runde in deinem Netz gefunden"
+msgstr "No game found on your network"
+
+msgid "Online gerade nicht erreichbar"
+msgstr "Online play cannot be reached"
+
+msgid "Online heute ausgelastet"
+msgstr "Online play is used up for today"
+
+msgid "Online ist gerade alles voll"
+msgstr "Online play is full right now"
+
+msgid "Zu viele Versuche, warte eine Minute"
+msgstr "Too many tries, wait a minute"
+
+msgid "Online geschlossen, weil lange niemand kam"
+msgstr "Closed online, nobody joined for a while"
+
+msgid "Online: %s"
+msgstr "Online: %s"
+
+msgid "Nur im selben WLAN"
+msgstr "Only on the same Wi-Fi"
+
+msgid "Online öffnen · über Cloudflare"
+msgstr "Go online · via Cloudflare"
+
+msgid "Öffne online …"
+msgstr "Going online …"
+
+msgid "Online · läuft über Cloudflare"
+msgstr "Online · runs via Cloudflare"
+
+msgid "Die Windows-Firewall blockiert das Spiel"
+msgstr "Windows Firewall is blocking the game"
+
+msgid "Adresse kopieren"
+msgstr "Copy address"
+
+msgid "Kopiert · Nur an Freunde schicken"
+msgstr "Copied · only send it to friends"
+
+msgid "Adresse einfügen"
+msgstr "Paste address"
+
+msgid "Erst Adresse und Code vom Host kopieren"
+msgstr "First copy address and code from the host"
+
+msgid "Die Runde ist voll"
+msgstr "The game is full"
+
+msgid "Verschiedene Versionen · Ihr braucht beide dieselbe"
+msgstr "Different versions · you both need the same one"
+
+msgid "Der Host ist nicht zu erreichen"
+msgstr "The host cannot be reached"
+
+msgid "Der Host hat die Runde beendet"
+msgstr "The host ended the game"
+
+msgid "Verbindung zum Host verloren"
+msgstr "Lost connection to the host"
+
+msgid "Der Host hat dich entfernt"
+msgstr "The host removed you"
+
+msgid "Kolli"
+msgstr "Buddy"
+
+msgid "%s ist gegangen"
+msgstr "%s left"
+
+msgid "%s ist dabei"
+msgstr "%s joined"
+
+msgid "Runde verlassen"
+msgstr "Leave game"
+
+msgid "Zusammen spielen"
+msgstr "Play together"
+
+msgid "Code eingeben"
+msgstr "Enter code"
+
+msgid "Dein Code"
+msgstr "Your code"
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Hosten"
+msgstr "Host"
+
+msgid "Beitreten"
+msgstr "Join"
+
+msgid "Los geht's"
+msgstr "Let's go"
+
+msgid "Kein Anschluss ist frei"
+msgstr "No free network port"
+
+msgid "Freier Platz"
+msgstr "Open spot"
+
+msgid "Der Code hat sechs Ziffern"
+msgstr "The code has six digits"
+
+msgid "Suche …"
+msgstr "Searching …"
+
+msgid "Gefunden, lädt …"
+msgstr "Found, loading …"
+
+msgid "Davon ist genug auf der Palette"
+msgstr "That's enough of this on the pallet"
+
+msgid "Stimme"
+msgstr "Voice"
+
+msgid "Mikrofon"
+msgstr "Microphone"
+
+msgid "Sprechtaste"
+msgstr "Push to talk"
+
+msgid "Automatisch"
+msgstr "Automatic"
+
+msgid "Gerät"
+msgstr "Device"
+
+msgid "Standard"
+msgstr "Default"
+
+msgid "Hört ab"
+msgstr "Picks up from"
+
+msgid "Andere"
+msgstr "Others"
+
+msgid "Alle"
+msgstr "Everyone"
+
+msgid "Stumm"
+msgstr "Muted"
+
+msgid "Sprechen"
+msgstr "Talk"
+
+msgid "Mikrofon aus · Pause, Einstellungen, Stimme"
+msgstr "Microphone off · Pause, Settings, Voice"
+
+msgid "Das Mikrofon liefert nichts"
+msgstr "The microphone sends nothing"
+
+msgid "Kein Mikrofon gefunden"
+msgstr "No microphone found"
+
+msgid "Aus"
+msgstr "Off"
+
+msgid "%s ist wieder da"
+msgstr "%s is back"
+
+msgid "Verbindung weg, versuche es wieder …"
+msgstr "Connection lost, trying again …"
+
+msgid "Hinzeigen"
+msgstr "Point"
+
+msgid "Warten auf %s · %d"
+msgstr "Waiting for %s · %d"
+
+msgid "%s hat ausgestempelt"
+msgstr "%s has clocked out"
+
+msgid "%s hat gekauft: %s"
+msgstr "%s bought: %s"
+
+msgid "%s schlägt vor: %s"
+msgstr "%s suggests: %s"
+
+msgid "Wünschen"
+msgstr "Wish for"
+
+msgid "Gäste schlagen Einkäufe vor"
+msgstr "Guests suggest purchases"
+
+msgid "Gäste kaufen selbst ein"
+msgstr "Guests buy freely"
+
+msgid "%s grüßt dich"
+msgstr "%s greets you"
+
+msgid "E  Kunden anrufen   ·   Wunsch von %s"
+msgstr "E  Call customers   ·   %s asked for it"
+
+msgid "Hier steht jemand"
+msgstr "Someone is standing here"
+
+msgid "Halle ausbauen"
+msgstr "Extend the hall"
+
+msgid "Kunden anrufen"
+msgstr "Call customers"
+
+msgid "%s versetzen"
+msgstr "Move %s"
+
+msgid "%s abreißen"
+msgstr "Demolish %s"
+
+msgid "Abgelehnt: %s"
+msgstr "Declined: %s"
+
+msgid "Hier steht nichts"
+msgstr "Nothing here"
+
+msgid "Klick: ja · Rechtsklick: nein"
+msgstr "Click: yes · Right-click: no"
+
+msgid "A: ja · B: nein"
+msgstr "A: yes · B: no"
+
+msgid "Rechtsklick: zurücknehmen"
+msgstr "Right-click: take back"
+
+msgid "B: zurücknehmen"
+msgstr "B: take back"
+
+msgid "Neuer Tag in %d s"
+msgstr "New day in %d s"

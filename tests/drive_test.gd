@@ -122,7 +122,7 @@ func test_a_calm_ride_is_on_the_card_and_paid_once() -> void:
 	var money := _game.money
 	_day._go_home()
 	await physics_frames(3)
-	_view.drive.arrived.emit(1.0)
+	_view.drive.arrived.emit(1.0, 1.0)
 	check(_game.money == money + Balance.DRIVE_BONUS_LEAST, "Zuschlag: %d" % (_game.money - money))
 	check(_view._ride_line.visible and _view.is_open, "Der Zuschlag steht nicht in der Bilanz")
 	_day.go_on()

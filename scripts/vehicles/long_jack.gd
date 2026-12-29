@@ -91,6 +91,22 @@ func grab(pallet: Pallet) -> void:
 	super.grab(pallet)
 
 
+func release(pallet: Pallet) -> void:
+	_rest.erase(pallet)
+	if pallet == load_pallet:
+		load_pallet = _rest.pop_back()
+		pallet.reparent(get_parent())
+		if load_pallet == null:
+			_load_shape.set_deferred("disabled", true)
+		return
+	super(pallet)
+
+
+## Für andere Fahrer zählt nur der Platz, nicht der Tastendruck.
+func can_take_more() -> bool:
+	return loads().size() < PLACES
+
+
 ## Ins Regal geht die äußerste Palette, auf den Boden alle.
 func _drop(at: Transform3D, slot: Dictionary) -> void:
 	if slot.is_empty():

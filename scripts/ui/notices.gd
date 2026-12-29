@@ -7,6 +7,8 @@ const WIDTH := 600.0
 const MOST := 3
 const TOAST_TIME := 3.4
 const BANNER_TIME := 4.2
+## Vor einem Fenster steht nur eine Meldung, so schmal, dass sie zwischen dessen Knöpfe oben links und rechts passt.
+const NARROW := 330.0
 
 var _toasts: Array[PanelContainer] = []
 var _waiting: Array[String] = []
@@ -16,6 +18,15 @@ var hold := false:
 		if value == hold:
 			return
 		hold = value
+		if hold:
+			while _toasts.size() > 1:
+				var last: PanelContainer = _toasts.pop_back()
+				_waiting.push_front(last.get_meta(&"text"))
+				last.queue_free()
+		for toast in _toasts:
+			_wrap(toast.find_children("*", "Label", true, false)[0], _room())
+		if not hold:
+			_catch_up()
 		if _banner:
 			_banner.visible = not hold
 			if hold:
@@ -72,6 +83,8 @@ func _notification(what: int) -> void:
 
 ## So breit darf eine Meldung sein, ohne die Karten links und rechts zu berühren.
 func _room() -> float:
+	if hold:
+		return NARROW
 	return clampf(get_viewport_rect().size.x - 2.0 * (maxf(StatusColumn.WIDTH, OrderCards.WIDTH) + Ui.MARGIN + Ui.GAP) - 40.0, 200.0, WIDTH - 60.0)
 
 
@@ -92,7 +105,7 @@ func show_message(text: String) -> void:
 		if (toast.get_meta(&"text") as String) == text:
 			_run(toast)
 			return
-	if _toasts.size() < MOST:
+	if _toasts.size() < (1 if hold else MOST):
 		_add_toast(text)
 	elif text not in _waiting:
 		_waiting.append(text)
@@ -185,8 +198,12 @@ func _run(toast: PanelContainer) -> void:
 	tween.tween_callback(func() -> void:
 		_toasts.erase(toast)
 		toast.queue_free()
-		if not _waiting.is_empty():
-			_add_toast(_waiting.pop_front()))
+		_catch_up())
+
+
+func _catch_up() -> void:
+	while not _waiting.is_empty() and _toasts.size() < (1 if hold else MOST):
+		_add_toast(_waiting.pop_front())
 
 
 ## first: vor alles, was noch wartet. Das erste Banner kommt erst am Ende des Bildes,

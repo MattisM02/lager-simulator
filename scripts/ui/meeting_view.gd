@@ -25,6 +25,8 @@ var _choosing: Array[Control] = []
 var _second := false
 var _radio := false
 var _waited := 0.0
+var _say: Label
+var _chips: Array[PeerChips] = []
 
 
 func _init(game: Game) -> void:
@@ -51,7 +53,7 @@ func _init(game: Game) -> void:
 	(_choosing[2] as Label).text = "Wählen"
 	_choosing.append(Ui.apart(hint))
 	Ui.key(hint, "E")
-	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Ansagen"
+	_say = Ui.label(hint, Ui.SMALL, Ui.MUTED)
 	hide()
 	_meeting.opened.connect(open)
 	game.day.radio_used.connect(open_radio)
@@ -62,6 +64,7 @@ func open() -> void:
 	_second = false
 	ids = Briefing.days(_game.progress.variety, _game.day.season())
 	_title.text = "Was steht heute an?"
+	_say.text = "Wünschen" if NetSession.is_guest() else "Ansagen"
 	_fill()
 	show()
 	_panel.modulate.a = 0.0
@@ -78,6 +81,7 @@ func open_radio() -> void:
 	if _game.day.focus not in ids:
 		ids[-1] = _game.day.focus
 	_title.text = "Neue Ansage für heute?"
+	_say.text = "Wünschen" if NetSession.is_guest() and not NetSession.current.together.free else "Ansagen"
 	_fill()
 	_pick(ids.find(_game.day.focus))
 	show()
@@ -91,6 +95,24 @@ func tick(delta: float) -> void:
 	for i in _choosing.size():
 		# Am Gamepad ist beides derselbe Stick.
 		_choosing[i].visible = ids.size() > 1 and not (i == 1 and Pad.active)
+	if not is_open or not NetSession.shares_day():
+		return
+	if _radio:
+		for i in _chips.size():
+			_chips[i].show_peers(PlansTogether.who(PlansTogether.RADIO, ids[i]))
+		return
+	var together := NetSession.current.together
+	if NetSession.is_guest():
+		if not _meeting.is_open:
+			_shut()
+			return
+		if together.cards and together.cards != Array(ids):
+			_second = _meeting.choice != &""
+			ids.assign(together.cards)
+			_title.text = "Und worauf achten wir?" if _second else "Was steht heute an?"
+			_fill()
+	for i in _chips.size():
+		_chips[i].show_peers(together.wishes.keys().filter(func(peer: int) -> bool: return together.wishes[peer] == ids[i]))
 
 
 ## Tasten für Auswahl und Ansage. Wahr, wenn sie hier etwas bewirkt.
@@ -112,6 +134,10 @@ func take_key(event: InputEvent) -> bool:
 func choose(index: int) -> void:
 	if not is_open or _waited < PATIENCE:
 		return
+	if NetSession.is_guest() and not _radio:
+		# Der Host entscheidet, Gäste zeigen, was sie gern hätten.
+		NetSession.current.together.wish(ids[index])
+		return
 	if not _second:
 		_meeting.choose_day(ids[index])
 		_second = true
@@ -119,17 +145,22 @@ func choose(index: int) -> void:
 		_title.text = "Und worauf achten wir?"
 		_fill()
 		return
-	is_open = false
-	hide()
 	if _radio:
 		_radio = false
 		if ids[index] != _game.day.focus:
 			_game.day.change_focus(ids[index])
-			_meeting.answer(ids[index])
-		toggled.emit()
+			if not NetSession.is_guest():
+				_meeting.answer(ids[index])
+		_shut()
 		return
 	_meeting.choose_focus(ids[index])
 	_game.day.open_shift(_meeting.choice, ids[index])
+	_shut()
+
+
+func _shut() -> void:
+	is_open = false
+	hide()
 	toggled.emit()
 
 
@@ -145,6 +176,10 @@ func _fill() -> void:
 		_cards.remove_child(card)
 		card.queue_free()
 	_rings.clear()
+	_chips.clear()
+	if NetSession.shares_day() and not NetSession.is_guest():
+		NetSession.current.together.cards = Array(ids)
+		NetSession.current.together.wishes = {}
 	var least := CARD
 	for i in ids.size():
 		var card := _card(i)
@@ -201,6 +236,13 @@ func _card(index: int) -> Button:
 		record.add_child(star)
 		Ui.label(record, Ui.SMALL, Ui.MUTED).text = DayRecords.line(id, best)
 	_rings.append(Ui.ring(button))
+	# Auf dem oberen Rand der Karte: wer sie sich wünscht.
+	var chips := PeerChips.new()
+	button.add_child(chips)
+	chips.set_anchors_preset(PRESET_CENTER_TOP)
+	chips.grow_horizontal = GROW_DIRECTION_BOTH
+	chips.grow_vertical = GROW_DIRECTION_BOTH
+	_chips.append(chips)
 	button.mouse_entered.connect(_pick.bind(index))
 	button.pressed.connect(choose.bind(index))
 	return button

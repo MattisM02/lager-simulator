@@ -82,23 +82,25 @@ func test_escape_only_closes_the_shop() -> void:
 	check(not hud._shop.is_open and not _pause.is_open, "Esc im Laden öffnet die Pause")
 
 
-func test_pause_offers_three_buttons_and_hides_the_sliders() -> void:
+func test_pause_offers_four_buttons_and_hides_the_sliders() -> void:
 	await _start()
 	_tap(KEY_ESCAPE)
 	await _frames(3)
-	check(_pause._buttons.map(func(button: Button) -> String: return button.text) == ["Weiter", "Einstellungen", "Beenden"], "Knöpfe: %s" % [_pause._buttons])
+	check(_pause._buttons.map(func(button: Button) -> String: return button.text) == ["Weiter", "Einstellungen", "Zusammen spielen", "Beenden"], "Knöpfe: %s" % [_pause._buttons])
 	check(not _pause._rows.values().any(func(row: Control) -> bool: return row.is_visible_in_tree()), "Regler schon vor dem Klick")
 	var places := _button_places()
 	await _open_settings()
 	for id: StringName in _pause._rows:
 		_pause.show_tab(_pause.tab_of(id))
-		check(_pause._rows[id].is_visible_in_tree(), "%s steht unter keinem Reiter" % id)
+		# „Stimme“ gibt es nur in einer Runde.
+		var alone: bool = _pause._tabs.keys()[_pause.tab_of(id)] == PauseMenu.VOICE
+		check(_pause._rows[id].is_visible_in_tree() != alone, "%s steht unter keinem Reiter" % id)
 	_pause.show_tab(0)
 	check(not _pause._page_buttons[0][0].is_visible_in_tree(), "beide Seiten zugleich")
 	# Esc geht eine Seite zurück, erst das zweite setzt fort.
 	_tap(KEY_ESCAPE)
 	await _frames(3)
-	check(_pause.is_open and _pause._page == 0 and _pause._at == 1, "Esc führt nicht zurück zu den drei Knöpfen")
+	check(_pause.is_open and _pause._page == 0 and _pause._at == 1, "Esc führt nicht zurück zu den Knöpfen")
 	check(_button_places() == places, "Knöpfe stehen nach den Einstellungen woanders: %s statt %s" % [_button_places(), places])
 	_tap(KEY_ESCAPE)
 	await _frames(3)

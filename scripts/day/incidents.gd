@@ -117,6 +117,9 @@ func _process(_delta: float) -> void:
 		if _shown != "":
 			_show()
 		return
+	if NetSession.is_guest():
+		_show()
+		return
 	var all := times()
 	if step == DONE and turn + 1 < all.size() and day.minutes >= all[turn + 1]:
 		turn += 1
@@ -265,14 +268,33 @@ func at_hand() -> Array:
 	if now and _near(place(now[0])):
 		return [now[1], _use]
 	if _game.day.is_lunch() and not ate and _near(place(&"theke")):
-		return [tr("E  Essen: %s") % tr(Pinboard.dish(_game.day.number)), eat]
+		return [tr("E  Essen: %s") % tr(Pinboard.dish(_game.day.number)), _wish.bind(&"eat", [])]
 	return []
 
 
 func _use() -> void:
 	var spot := place(_current()[0]) + Vector3.UP
 	Noises.play(_game.entrance, &"clothes", spot)
-	advance()
+	_wish(&"errand", [step])
+
+
+## In einer Runde erledigt jeder mit: Gäste fragen den Host, der die Meldung dazu an alle gibt.
+func _wish(what: StringName, args: Array) -> void:
+	if NetSession.is_guest():
+		(NetSession.current.world as GuestWorld).ask(what, args)
+	else:
+		act(what, args)
+
+
+## near sagt, ob der Mensch dort steht. Ein Schritt zählt nur, solange er noch dran ist.
+func act(what: StringName, args: Array, near := Callable()) -> void:
+	if not _game.day.is_working():
+		return
+	if what == &"eat":
+		if not near.is_valid() or near.call(place(&"theke")):
+			eat()
+	elif is_open() and args[0] == step and (not near.is_valid() or near.call(place(_current()[0]))):
+		advance()
 
 
 ## Wer schon etwas trägt, dem zeigt der Wegweiser, wohin damit: [Text, Ort, Zeichen] oder leer.

@@ -21,7 +21,11 @@ var _along := false
 ## Der BT, der zuletzt selbst dorthin gefahren ist, wo er steht. Sitzt man auf, gilt das nicht mehr.
 var came: PalletJack
 var follows := true
+## Was die rufende Person wissen soll.
+signal said(text: String)
 var _game: Game
+## Wer ruft. Im Mehrspieler hat beim Gastgeber jeder seinen eigenen Ruf.
+var _who: Player
 var _grid := WalkGrid.new(ROOM, Layers.SOLID, 500)
 var _finder: WayFinder
 ## Zusammenhängende Stücke in eine Richtung: {way, points, bend}. Dazwischen hält er an und kehrt um.
@@ -42,9 +46,10 @@ var _light := OmniLight3D.new()
 var _blink := 0.0
 
 
-func _init(game: Game) -> void:
+func _init(game: Game, who: Player = null) -> void:
 	name = "Summon"
 	_game = game
+	_who = who if who else game.player
 
 
 func _ready() -> void:
@@ -63,7 +68,7 @@ func _ready() -> void:
 	_lamp.add_child(_light)
 	_lamp.hide()
 	add_child(_lamp)
-	_game.player.called.connect(call_jack)
+	_who.called.connect(call_jack)
 
 
 func level() -> int:
@@ -72,7 +77,10 @@ func level() -> int:
 
 ## Der Tastendruck: kommen, oder anhalten, wenn er schon unterwegs ist oder mitfährt.
 func call_jack() -> void:
-	if level() == 0 or _game.player.vehicle:
+	if level() == 0 or _who.vehicle:
+		return
+	if NetSession.is_guest():
+		_who.did.emit(&"call", [])
 		return
 	if state != STANDS:
 		follows = false
@@ -82,9 +90,9 @@ func call_jack() -> void:
 	jack = _find()
 	if jack == null:
 		return
-	if _pallet_spot().distance_to(_game.player.global_position) > Balance.CALL_REACH[level() - 1]:
+	if _pallet_spot().distance_to(_who.global_position) > Balance.CALL_REACH[level() - 1]:
 		_answer(0.7)
-		_game.message.emit("BT zu weit weg")
+		said.emit("BT zu weit weg")
 		return
 	follows = true
 	_along = false
@@ -93,7 +101,7 @@ func call_jack() -> void:
 
 
 func to_save() -> Array:
-	return [get_tree().get_nodes_in_group("vehicles").find(jack), follows]
+	return [_game.own_vehicles().find(jack), follows]
 
 
 func from_save(data: Array) -> void:
@@ -104,10 +112,25 @@ func from_save(data: Array) -> void:
 
 
 func _find() -> PalletJack:
-	if is_instance_valid(jack) and jack.is_inside_tree():
+	if is_instance_valid(jack) and jack.is_inside_tree() and _is_mine(jack):
 		return jack
-	return Guide._nearest(_game.player, get_tree().get_nodes_in_group("vehicles").filter(
-			func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)) as PalletJack
+	return Guide._nearest(_who, get_tree().get_nodes_in_group("vehicles").filter(
+			func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and _is_mine(vehicle))) as PalletJack
+
+
+## Niemandem unter den Füßen weg, und nicht dem Ruf eines anderen.
+func _is_mine(vehicle: Vehicle) -> bool:
+	return vehicle.driver == null and (vehicle.pilot == null or vehicle.pilot == self)
+
+
+## Beim Gast fährt ihn der Gastgeber, hier leuchtet nur die Lampe.
+func show_on(vehicle: PalletJack) -> void:
+	if is_instance_valid(jack) and jack.pilot == self:
+		jack.pilot = null
+	jack = vehicle
+	state = COMES if vehicle else STANDS
+	if vehicle:
+		vehicle.pilot = self
 
 
 func _answer(pitch: float) -> void:
@@ -150,7 +173,9 @@ func _halt() -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var player := _game.player
+	if NetSession.is_guest():
+		return
+	var player := _who
 	if player.vehicle:
 		if player.vehicle is PalletJack:
 			jack = player.vehicle
@@ -161,6 +186,9 @@ func _physics_process(delta: float) -> void:
 	if not is_instance_valid(jack):
 		state = STANDS
 		return
+	if state != STANDS and (jack.driver or jack.pilot != self):
+		# Jemand anders ist aufgestiegen.
+		_halt()
 	match state:
 		LOOKS:
 			if not _grid.is_scanning():
@@ -199,28 +227,28 @@ func _process(delta: float) -> void:
 
 ## Beim Packen bleibt er in der Nähe. Ist fertig gepackt oder gibt es nichts zu tun, bleibt er stehen.
 func _should_follow() -> bool:
-	var player := _game.player
+	var player := _who
 	if level() < 3 or not follows or player.vehicle or player.in_menu or jack.load_pallet == null:
 		return false
 	if not _game.hall.floor_rect().has_point(Vector2(player.global_position.x, player.global_position.z)):
 		return false
-	var work := Guide.own_work(_game)
+	var work := Guide.own_work(_game, _who)
 	if work.is_empty() or work.pallet != jack.load_pallet or (work.order as Order).matches(jack.load_pallet):
 		return false
 	var left := 0
 	if player.carried.is_empty():
 		# Umstellen lohnt nur, wenn man dort noch mehrmals greift.
-		var good: StringName = Guide.next_step(_game).get("good", &"")
+		var good: StringName = Guide.next_step(_game, _who).get("good", &"")
 		left = work.order.lines.get(good, 0) - work.have.get(good, 0)
 	return _pallet_spot().distance_to(_target(true)) > (Balance.CALL_CLOSE if left > player.max_carried else Balance.CALL_FOLLOW)
 
 
 ## Wohin er fährt: zum Rufenden, beim Mitfahren mit leeren Händen dorthin, wo man für die nächste Ware stehen wird.
 func _target(along: bool) -> Vector3:
-	var player := _game.player
+	var player := _who
 	if not along or not player.carried.is_empty():
 		return player.global_position
-	var step := Guide.next_step(_game)
+	var step := Guide.next_step(_game, _who)
 	if step.get("good", &"") == &"" or step.has("wrong") or not (step.at as Vector3).is_finite():
 		return player.global_position
 	var best := player.global_position
@@ -243,7 +271,7 @@ func _target(along: bool) -> Vector3:
 
 ## Wohin die Palette danach muss: vor das Tor des Auftrags.
 func _gate() -> Vector3:
-	var work := Guide.own_work(_game)
+	var work := Guide.own_work(_game, _who)
 	if work.is_empty():
 		return Vector3.INF
 	var lane := Hall.outbound_lane((work.order as Order).lane).get_center()
@@ -260,7 +288,7 @@ func _axle() -> Vector3:
 
 ## Weg bis neben den Rufenden, auf die Seite, auf die er nicht blickt.
 func _plan() -> void:
-	var player := _game.player
+	var player := _who
 	var goal := _target(_along)
 	if _finder and goal.distance_to(_goal_for) > 1.0:
 		_finder = null
@@ -290,7 +318,7 @@ func _plan() -> void:
 
 ## Gas, Lenkung und Bremse (z > 0) für das Fahrzeug, siehe Vehicle.pilot.
 func steer(delta: float) -> Vector3:
-	if state != COMES:
+	if state != COMES or NetSession.is_guest():
 		return Vector3(0, 0, 1)
 	if _legs.is_empty():
 		_arrive()
@@ -309,7 +337,7 @@ func steer(delta: float) -> Vector3:
 	if _someone_ahead():
 		_waits += delta
 		# Steht man selbst davor, ist er angekommen.
-		if not _along and _waits > 1.0 and _pallet_spot().distance_to(_game.player.global_position) < Balance.CALL_FOLLOW:
+		if not _along and _waits > 1.0 and _pallet_spot().distance_to(_who.global_position) < Balance.CALL_FOLLOW:
 			_arrive()
 		elif _waits > PEOPLE_WAIT:
 			_waits = 0.0
@@ -374,12 +402,12 @@ func _left(axle: Vector3) -> float:
 
 func _someone_ahead() -> bool:
 	var stop := 0.7 + jack.speed * jack.speed / (2.0 * jack.braking)
-	var people: Array[Node3D] = [_game.player]
+	var people := get_tree().get_nodes_in_group("player")
 	people.append_array(_game.crew.members())
 	return people.any(func(who: Node3D) -> bool:
 		var at := jack.to_local(who.global_position)
 		# Um den Rufenden führt der Weg herum, solange er dort stehen bleibt: Dann zählt nur, was wirklich knapp wird.
-		var known := who == _game.player and who.global_position.distance_to(_goal_for) < 0.3
+		var known := who == _who and who.global_position.distance_to(_goal_for) < 0.3
 		var gap := -at.z - 1.13 if _way > 0.0 else at.z - (jack.load_z + jack.reach + 0.65)
 		return absf(at.x) < (0.5 if known else 0.62) and gap > -0.4 and gap < (0.2 if known else stop))
 
@@ -412,4 +440,4 @@ func _give_up() -> void:
 	follows = false
 	_halt()
 	_answer(0.7)
-	_game.message.emit("BT kommt nicht durch")
+	said.emit("BT kommt nicht durch")

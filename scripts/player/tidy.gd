@@ -137,6 +137,8 @@ func _show_sack() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	if NetSession.is_guest():
+		return
 	_clock += delta
 	_wait -= delta
 	if _wait > 0.0:
@@ -201,7 +203,8 @@ func _bring_out(thing: Node3D) -> void:
 	if at.distance_to(known[0]) < 0.1 and _clock < known[1]:
 		return
 	# Was einem vor den Füßen liegt, rutscht nicht weg.
-	var near := _player.global_position.distance_to(Vector3(at.x, _player.global_position.y, at.z)) < 0.9
+	var near := get_tree().get_nodes_in_group("player").any(func(who: Player) -> bool:
+			return who.global_position.distance_to(Vector3(at.x, who.global_position.y, at.z)) < 0.9)
 	if near or can_be_reached(at):
 		_fine[thing.get_instance_id()] = [at, _clock + Assist.STUCK_AGAIN]
 		return
