@@ -1728,7 +1728,7 @@ func _is_wanted(pallet: Pallet) -> bool:
 
 
 func _on_jolted(force: float, vehicle: Vehicle) -> void:
-	Noises.play(self, &"impact", vehicle.global_position, clampf(-13.0 + force * 3.0, -11.0, 0.0))
+	Noises.play(self, &"impact", vehicle.global_position, clampf(-13.0 + force * 3.0, -11.0, 0.0), 0.78 if vehicle is LongJack else 1.0)
 	Pad.rumble(clampf(force / 4.0, 0.2, 1.0), 0.18)
 	day.upset(&"sanft")
 	var lost := false
