@@ -40,8 +40,10 @@ var _seen := &""
 var _news := ""
 
 
-func _init(game: Game, drive: Drive) -> void:
+## scene: schon gebaut, siehe RidePrep.
+func _init(game: Game, drive: Drive, scene: DriveScene = null) -> void:
 	name = "DriveView"
+	_scene = scene if scene else DriveScene.new(game, drive)
 	_game = game
 	_drive = drive
 	set_anchors_preset(PRESET_FULL_RECT)
@@ -69,8 +71,8 @@ func _ready() -> void:
 	frame.set_anchors_preset(PRESET_FULL_RECT)
 	frame.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(frame)
-	_scene = DriveScene.new(_game, _drive)
 	_view.add_child(_scene)
+	_scene.finish()
 	# Das Lager ruht so lange: nicht zu sehen, nicht zu hören.
 	root.disable_3d = true
 	root.audio_listener_enable_3d = false

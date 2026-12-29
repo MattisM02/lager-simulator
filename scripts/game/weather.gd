@@ -188,7 +188,12 @@ func _cover() -> void:
 	_look.set_shader_parameter("roofs", roofs)
 
 
+static var _thread_mesh: ArrayMesh
+
+
 static func _threads() -> ArrayMesh:
+	if _thread_mesh:
+		return _thread_mesh
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 7
 	var tool := SurfaceTool.new()
@@ -201,4 +206,5 @@ static func _threads() -> ArrayMesh:
 			tool.set_uv2(chance)
 			tool.add_vertex(seat)
 	tool.index()
-	return tool.commit()
+	_thread_mesh = tool.commit()
+	return _thread_mesh

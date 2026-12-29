@@ -33,6 +33,9 @@ var _gifts: MeshInstance3D
 ## Wer am Stand steht, siehe DriveStands.
 var seller: Avatar
 var _gifts_shown := -1
+## Was noch zu bauen ist, der Reihe nach. RidePrep baut je Bild eins, sonst entsteht alles auf einmal.
+var _left: Array[Callable] = []
+var _rain_then := 0.0
 
 
 func _init(game: Game, drive: Drive) -> void:
@@ -41,23 +44,40 @@ func _init(game: Game, drive: Drive) -> void:
 	_drive = drive
 	_dice.seed = hash(["fahrt", game.day.number])
 	# 0 am Nachmittag, 1 wenn man erst spät losfährt.
-	_dusk = clampf((game.day.minutes - Balance.DAY_END) / (Balance.DAY_LATEST - Balance.DAY_END), 0.0, 1.0)
+	_dusk = _dusk_now()
+	_rain_then = game.weather.rain
+	_left = [_build_light, _build_ground, _build_road, _build_town, _build_village, _build_land, _build_trees, _build_stops, _build_home,
+			DriveStands.build.bind(self, _drive), _build_car, _build_rain]
+	for other in _drive.others:
+		_left.append(func() -> void: _others[other] = _build_other(other))
+	_left.append(show_drive.bind(0.0))
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_build_light()
-	_build_ground()
-	_build_road()
-	_build_town()
-	_build_village()
-	_build_land()
-	_build_stops()
-	_build_home()
-	DriveStands.build(self, _drive)
-	_build_car()
-	_build_rain()
-	show_drive(0.0)
+
+
+func build_next() -> void:
+	if _left:
+		_left.pop_front().call()
+
+
+func finish() -> void:
+	while _left:
+		build_next()
+
+
+func shows(drive: Drive) -> bool:
+	return drive == _drive
+
+
+## Licht und Wetter sind eingebaut: Hat sich beides seitdem merklich geändert, gilt die Szene nicht mehr.
+func is_dated() -> bool:
+	return absf(_dusk_now() - _dusk) > 0.03 or absf(_game.weather.rain - _rain_then) > 0.1
+
+
+func _dusk_now() -> float:
+	return clampf((_game.day.minutes - Balance.DAY_END) / (Balance.DAY_LATEST - Balance.DAY_END), 0.0, 1.0)
 
 
 # --- Bild für Bild ------------------------------------------------------------------------------
@@ -340,6 +360,11 @@ func _build_land() -> void:
 		var bale := _drive.spot(_dice.randf_range(from + 30.0, to - 20.0), (1.0 if i % 2 else -1.0) * _dice.randf_range(16.0, 42.0))
 		geo.cylinder(Geo.textured("grass", Color(0.85, 0.68, 0.32), 0.8), 0.75, 1.3, bale * Vector3(0, 0.75, 0), Vector3(90, _dice.randf_range(0, 180), 0), -1.0, 18)
 	_instance(geo, &"Land")
+
+
+func _build_trees() -> void:
+	var from: float = _drive.parts[1][0]
+	var to: float = _drive.parts[1][1]
 	var spots: Array[Array] = [[], [], []]
 	for i in 190:
 		# An der Straße stehen sie in Reihe, dahinter in Gruppen.

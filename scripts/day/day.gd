@@ -54,6 +54,7 @@ var rides := true
 var incidents: Incidents
 ## Die laufende Heimfahrt
 var _drive: Drive
+var _route: Drive
 ## Wie lange die Taste zum Überspringen schon gehalten wird, 0 bis 1.
 var skipping := 0.0
 ## Zahlen vom Morgen und die Bilanz des Vortags.
@@ -331,13 +332,21 @@ func _stamp_out() -> void:
 	stepped.emit(&"ausstempeln")
 
 
+## Der Heimweg von heute. Er steht fest, bevor man losfährt.
+func route() -> Drive:
+	if _route == null or _route.day != number:
+		_route = Drive.new(number)
+	return _route
+
+
 ## Ab ins Auto. Ohne Fahrt, oder wenn niemand sie zeigt, steht man gleich in der Bilanz.
 func _go_home(ride := true) -> void:
 	phase = Phase.HOME
 	stepped.emit(&"heimfahrt")
 	_drive = null
 	if ride and rides and not leaving.get_connections().is_empty():
-		_drive = Drive.new(number)
+		_drive = route()
+		_route = null
 		leaving.emit(_drive)
 		return
 	for id: StringName in [&"keys", &"car_door", &"car_start"]:

@@ -142,3 +142,25 @@ func test_a_guest_follows_the_day_of_the_host() -> void:
 	_day.follow(state)
 	check(_day.number == state.number, "Tag %d statt %d" % [_day.number, state.number])
 	check(_day.is_working() and _day.minutes == 600.0 and _day.focus == state.focus, "Gast steht bei %s" % [_day.shared()])
+
+
+## Beim Losfahren steht die Welt schon: Sonst übersetzt die Grafikkarte dann alles auf einmal, und das Bild steht.
+func test_the_ride_is_built_before_leaving() -> void:
+	await _start()
+	await physics_frames(60)
+	var ahead := _view._prep._scene
+	check(ahead != null and ahead._left.is_empty(), "Am Auto ist die Fahrt nicht fertig gebaut")
+	_day._go_home()
+	await physics_frames(2)
+	check(_view.drive._scene == ahead and ahead._drive == _day._drive, "Die Fahrt wurde noch einmal gebaut")
+
+
+## Wird es inzwischen dunkel, stimmt das Licht der gebauten Welt nicht mehr.
+func test_a_ride_built_too_early_is_built_again() -> void:
+	await _start()
+	await physics_frames(60)
+	var ahead := _view._prep._scene
+	_day.minutes = Balance.DAY_LATEST
+	_day._go_home()
+	await physics_frames(2)
+	check(_view.drive._scene != ahead and _view.drive._scene._dusk == 1.0, "Es wird nicht dunkel")

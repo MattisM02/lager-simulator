@@ -47,6 +47,7 @@ var _again: Button
 var _again_mark: Glyph
 ## Die laufende Heimfahrt oder null.
 var drive: DriveView
+var _prep: RidePrep
 var _count: Tween
 
 
@@ -71,6 +72,8 @@ func _init(game: Game) -> void:
 
 
 func _ready() -> void:
+	_prep = RidePrep.new(_game)
+	add_child(_prep)
 	_game.day.ended.connect(open)
 	_game.day.leaving.connect(_ride)
 	_game.day.stepped.connect(func(what: StringName) -> void:
@@ -175,6 +178,7 @@ func _build_card() -> void:
 
 ## Jedes Bild. quiet: Laden oder Planung brauchen den Platz.
 func tick(delta: float, quiet: bool) -> void:
+	_prep.tick()
 	var day := _game.day
 	_waited += delta
 	clock.visible = not quiet and drive == null and not is_open
@@ -199,7 +203,7 @@ func tick(delta: float, quiet: bool) -> void:
 
 ## Von hier an fährt man selbst nach Hause, bis die Bilanz aufgeht.
 func _ride(route: Drive) -> void:
-	drive = DriveView.new(_game, route)
+	drive = DriveView.new(_game, route, _prep.take(route))
 	add_child(drive)
 	move_child(drive, 0)
 	Ui.place(hint, PRESET_BOTTOM_RIGHT, Rect2(-WIDTH - Ui.MARGIN, -Ui.MARGIN - HEIGHT, WIDTH, HEIGHT))
