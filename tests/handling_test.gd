@@ -638,7 +638,7 @@ func test_handling_guide_after_ordering() -> void:
 	_game._reserved.clear()
 	_game._coming.clear()
 	for slot in _game.free_inbound_slots():
-		_game._add_pallet([&"mehl", &"mehl"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+		_game._add_pallet([&"mehl", &"mehl"], Hall.inbound_place(slot)).fresh = true
 	step = Guide.next_step(_game)
 	check(step.text == "Wareneingang voll: Gabelstapler holen und einlagern" and step.at.is_finite(), "voll: %s" % step)
 
@@ -1284,7 +1284,7 @@ func test_handling_nobody_is_walled_in() -> void:
 	_player.rig.yaw = PI / 2
 	await _hold([KEY_W], 90)
 	check(_player.global_position.distance_to(FREE) > 0.9, "bleibt eingebaut: %s" % _player.global_position)
-	check(_game.hall.floor_rect().has_point(Vector2(_player.global_position.x, _player.global_position.z)), "steht draußen")
+	check(Hall.room_rect().has_point(Vector2(_player.global_position.x, _player.global_position.z)), "steht draußen")
 
 
 ## In einer engen Durchfahrt steht der BT: Selbst geparkt prallt man ab, auf Ruf gekommen lässt er vorbei.

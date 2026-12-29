@@ -326,9 +326,9 @@ func _set_up() -> void:
 		_store(racks[i / 2], i % 2 * 2, shelved[i], Goods.per_pallet(shelved[i]))
 	if shelved:
 		_store(racks[1], 4, shelved[0], Goods.per_pallet(shelved[0]))
-	add_vehicle(PalletJack.new(), Vector3(7.4, 0, 8.0), 0.0)
-	add_vehicle(Forklift.new(), Vector3(10.0, 0, 8.0), 0.0)
-	add_vehicle(Bicycle.new(), Vector3(5.4, 0, 7.4), 0.25)
+	add_vehicle(PalletJack.new(), Vector3(4.4, 0, 21.8), 0.0)
+	add_vehicle(Forklift.new(), Vector3(7.4, 0, 21.8), 0.0)
+	add_vehicle(Bicycle.new(), Vector3(2.2, 0, 21.4), 0.25)
 	_add_scrubber()
 	_spawn_inbound(fruit[1] if fruit.size() > 1 else Goods.listed()[1])
 	for i in 2:
@@ -2453,7 +2453,7 @@ func _is_built_over(place: Transform3D, old: bool) -> bool:
 	var lanes := range(Hall.EXPRESS_LANE + 1).map(Hall.outbound_lane)
 	if old:
 		# Fahrwege und Plätze am Tor lagen früher woanders.
-		lanes += Hall.WAYS + [Hall.INBOUND_AREA, Hall.ASIDE_AREA, Areas.STAGING]
+		lanes += Hall.WAYS + [Hall.INBOUND_AREA, Hall.ASIDE_AREA, Areas.STAGING, Areas.SHIPPING]
 	return (Hall.KEPT_CLEAR + lanes).any(func(kept: Rect2) -> bool: return kept.intersects(area))
 
 

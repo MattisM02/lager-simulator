@@ -566,12 +566,16 @@ func can_place(item: StringName, at: Vector3, yaw: float) -> bool:
 func _kept_free() -> Array[Array]:
 	var stack := Rect2(Hall.EMPTY_STACK.x - 1.0, Hall.EMPTY_STACK.z - 0.9, 2.0, 1.8)
 	var result: Array[Array] = [[Hall.INBOUND_AREA, "Wareneingang freihalten"], [stack, "Leere Paletten freihalten"], [Hall.CLEANING_AREA, "Reinigungsplatz freihalten"],
-			[Hall.WAYS[0], "Fahrweg freihalten"], [Hall.WAYS[1], "Fahrweg freihalten"], [Areas.STAGING, "Bereitstellplatz freihalten"],
+			[Hall.WAYS[0], "Fahrweg freihalten"], [Hall.WAYS[1], "Fahrweg freihalten"], [Areas.STAGING, "Bereitstellplatz freihalten"], [Areas.SHIPPING, "Versandplatz freihalten"],
 			[Areas.CHARGING, "Ladestation freihalten"], [Areas.WASTE, "Müllplatz freihalten"],
 			[Rect2(Hall.EAST - 2.0, Hall.EAST_DOOR - Hall.EAST_OPENING.x / 2 - 2.0, 2.0, Hall.EAST_OPENING.x + 4.0), "Eingang freihalten"],
 			[Hall.BOSS_OFFICE, "Platz für das Chefbüro"]]
 	if _game.hall and _game.hall.has_aside:
 		result.append([Hall.ASIDE_AREA, "Leere Paletten freihalten"])
+	if _game.hall and _game.hall.cool_room:
+		result.append([Rect2(CoolRoom.DOOR.x - 2.5, CoolRoom.DOOR.z - 3.0, 5.0, 6.0), "Rolltor freihalten"])
+		for wall in CoolRoom.walls():
+			result.append([wall, "Hier steht die Wand der Kühle"])
 	for lane in Hall.EXPRESS_LANE + 1:
 		result.append([Hall.outbound_lane(lane), "Ladebahn freihalten"])
 	return result

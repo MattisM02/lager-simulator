@@ -271,7 +271,7 @@ func _init(game: Game, pictures: Pictures) -> void:
 	_tools[&"abriss"] = Tile.new("Abreißen", pictures.of(pictures.rack(red, red), side) if Goods.of(&"regal") else pictures.of(pictures.floor_row(Geo.material(red, 0.6)), Vector3(-0.9, 0.9, 1.0)), planner.select.bind(&"abriss"), true)
 	_tools[&"abriss"].show_sub("½ Preis zurück")
 	build.add_child(_tools[&"abriss"])
-	_hall = Tile.new("Halle +10 m", pictures.of(pictures.hall(), Vector3(0.5, 0.9, 0.9)), _ask_hall)
+	_hall = Tile.new("Halle erweitern", pictures.of(pictures.hall(), Vector3(0.5, 0.9, 0.9)), _ask_hall)
 	_hall.price = Game.EXTENSION_PRICE
 	_hall.show_sub(Ui.euro(_hall.price))
 	build.add_child(_hall)

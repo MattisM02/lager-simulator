@@ -60,7 +60,7 @@ func test_whole_solar_roof_follows_the_express_gate() -> void:
 	check(rate > 0.0 and _game.progress.wing_income() == 0.0, "Kein Strom")
 	await physics_frames(330)
 	check(_game.money - before >= roundi(rate * 4.0), "Strom bringt nur %d" % (_game.money - before))
-	await _game.hall.extend_south()
+	_game.hall.open_zone(&"gang_2")
 	await _frames(3)
 	check(panels.call() == 2, "Nach dem Hallenausbau %d Reihen" % panels.call())
 
@@ -228,8 +228,8 @@ func test_camera_never_flies_through_walls() -> void:
 	await _start()
 	var camera := get_viewport().get_camera_3d()
 	var room := Hall.room_rect()
-	for place: Array in [[Vector3(0, 0, Hall.MAX_SOUTH - 1.5), 0.0], [Vector3(-22.5, 0, 0.5), -PI / 2], [Vector3(22.5, 0, 0.5), PI / 2],
-			[Vector3(5, 0, -16.5), PI], [Vector3(0, 0, -26), 0.0]]:
+	for place: Array in [[Vector3(0, 0, Hall.MAX_SOUTH - 1.5), 0.0], [Vector3(-38.5, 0, 0.5), -PI / 2], [Vector3(22.5, 0, 0.5), PI / 2],
+			[Vector3(5, 0, Hall.NORTH + 1.5), PI], [Vector3(Hall.WEST - 8, 0, 16), PI / 2]]:
 		_player.global_position = place[0]
 		_player.reset_physics_interpolation()
 		_player.rig.yaw = place[1]
@@ -243,7 +243,7 @@ func test_camera_never_flies_through_walls() -> void:
 				var now := camera.global_transform
 				var at := now.origin
 				# Durch das offene Einfahrtstor darf sie sehen, das ist keine Wand.
-				var in_gate := absf(at.x) < 1.5 and at.y < 3.0 and absf(at.z - Hall.NORTH) < 0.5
+				var in_gate := absf(at.z - Areas.DRIVE_GATE) < 1.5 and at.y < 3.0 and absf(at.x - Hall.WEST) < 0.5
 				if at.y < 5.5 and not in_gate:
 					check(room.has_point(Vector2(at.x, at.z)) == inside, "Kamera fliegt bei %s durch die Wand: %s" % [place[0], at])
 				check(at.distance_to(last.origin) < 1.7, "Kamera springt bei %s um %.1f m" % [place[0], at.distance_to(last.origin)])
@@ -480,7 +480,7 @@ func test_whole_packing_marks_the_crate_that_counts() -> void:
 	order.lines = {&"aepfel": 1, &"gurken": 1}
 	_game.orders.assign([order])
 	var jack := _vehicle("BT")
-	_put(jack, Hall.EMPTY_STACK - Vector3(0, 0, jack.load_z), 0.0)
+	_put(jack, Hall.EMPTY_STACK - Vector3(jack.load_z, 0, 0), PI / 2)
 	_player.enter(jack)
 	await _hold([KEY_R], 20)
 	_put(jack, Vector3(-5, 0, 4.5), 0.0)
@@ -567,7 +567,7 @@ func test_whole_order_from_empty_pallet_to_truck() -> void:
 	order.lane = 1
 	_game.orders.assign([order])
 	var jack := _vehicle("BT")
-	_put(jack, Hall.EMPTY_STACK - Vector3(0, 0, jack.load_z), 0.0)
+	_put(jack, Hall.EMPTY_STACK - Vector3(jack.load_z, 0, 0), PI / 2)
 	_player.enter(jack)
 	await _hold([KEY_R], 20)
 	check(jack.load_pallet != null, "keine leere Palette vom Stapel")
@@ -628,7 +628,7 @@ func test_whole_guide_leads_to_storing_when_staff_packs_everything() -> void:
 	var seen: Array[Vector3] = []
 	var back := 0
 	for n in 200:
-		jack.global_position = Vector3(-19.0 + n * 0.14 + sin(n * 0.6) * 1.2, 0, 4.5)
+		jack.global_position = Vector3(-4.0 + n * 0.14 + sin(n * 0.6) * 1.2, 0, 4.5)
 		var at: Vector3 = Guide.next_step(_game).at
 		if at in seen and at != seen[-1]:
 			back += 1
@@ -924,7 +924,7 @@ func test_building_rain_comes_and_goes() -> void:
 	var truck := _game.truck_at(0)
 	check(dry.call(_player.global_position), "Es regnet in die Halle")
 	check(dry.call(truck.global_position + Vector3(0, 0, -6)), "Es regnet in den Lkw")
-	check(not dry.call(Vector3(0, 0, Hall.NORTH - 6)), "Der Hof bleibt trocken")
+	check(not dry.call(Vector3(Hall.WEST - 6, 0, 16)), "Der Hof bleibt trocken")
 	weather._left = 0.01
 	await _frames(3)
 	# Wie wolkig es danach ist, würfelt das Wetter; hier geht es um das Licht bei klarem Himmel.
@@ -956,11 +956,11 @@ func test_building_rain_pays_more_and_leaves_tracks() -> void:
 	# Vom nassen Hof in die Halle: Räder und Sohlen ziehen eine Spur, die nach ein paar Metern endet.
 	var marks: SkidMarks = _game.get_node("SkidMarks")
 	var bike := _vehicle("Fahrrad")
-	_put(bike, Vector3(0, 0, Hall.NORTH - 5), PI)
+	_put(bike, Vector3(Hall.WEST - 5, 0, 16), -PI / 2)
 	_player.enter(bike)
 	var before := marks.laid
 	await _hold([KEY_W], 60)
-	while bike.global_position.z < 8.0 and absf(bike.speed) > 0.1:
+	while bike.global_position.x < -14.0 and absf(bike.speed) > 0.1:
 		await _hold([KEY_W], 10)
 	var laid := marks.laid - before
 	check(laid > 20 and laid < Weather.WET_WAY / Weather.WET_STEP + 5, "Nasse Reifen: %d Stücke" % laid)
@@ -969,10 +969,10 @@ func test_building_rain_pays_more_and_leaves_tracks() -> void:
 	check(_player.vehicle == null, "Kommt nicht vom Rad")
 	await physics_frames(5)
 	before = marks.laid
-	_player.global_position = Vector3(0, 0.05, Hall.NORTH - 2)
+	_player.global_position = Vector3(Hall.WEST - 2, 0.05, 16)
 	await physics_frames(3)
 	for i in 100:
-		_player.global_position.z += 0.1
+		_player.global_position.x += 0.1
 		await physics_frames(1)
 	check(marks.laid - before in range(8, 16), "Nasse Sohlen: %d Abdrücke" % (marks.laid - before))
 	weather._left = 0.01
@@ -1125,7 +1125,7 @@ func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
 	_player.rig.toggle_plan()
 	await _frames(60)
 	for slot in _game.free_inbound_slots():
-		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Hall.inbound_place(slot)).fresh = true
 	await physics_frames(3)
 	var step := Guide.next_step(_game)
 	check(step.text == "Wareneingang voll: Gabelstapler holen und einlagern", "Voll: %s" % step)
@@ -1242,7 +1242,7 @@ func test_whole_guide_fetches_goods_from_above_with_the_forklift() -> void:
 	check(step.sign == &"stapler" and step.at.distance_to(lift.global_position) < 0.1, "Zuerst zum Stapler: %s" % step)
 	# Auch mit frischer Ware im Wareneingang bleibt er beim Gesuchten (Testversion 4, Startwert 8).
 	for slot in _game.free_inbound_slots().slice(0, 4):
-		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Hall.inbound_place(slot)).fresh = true
 	await physics_frames(3)
 	check(Guide.next_step(_game).good == &"nektarinen", "Lässt sich vom Wareneingang ablenken: %s" % Guide.next_step(_game))
 	_player.enter(lift)
@@ -1318,7 +1318,7 @@ func test_plan_warns_of_tight_aisles() -> void:
 func test_whole_guide_returns_to_the_order_after_storing() -> void:
 	await _start(true)
 	for slot in _game.free_inbound_slots():
-		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Hall.inbound_place(slot)).fresh = true
 	_player.enter(_vehicle("BT"))
 	await physics_frames(3)
 	check(Guide.next_step(_game).text == "Palette aufnehmen", "Zuerst wird eingelagert: %s" % Guide.next_step(_game))
@@ -1339,7 +1339,7 @@ func test_whole_guide_keeps_its_mind_on_the_way() -> void:
 	await _start(true)
 	var there: Array[Pallet] = []
 	for slot in _game.free_inbound_slots():
-		var pallet := _game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot)))
+		var pallet := _game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Hall.inbound_place(slot))
 		pallet.fresh = true
 		there.append(pallet)
 	_player.enter(_vehicle("BT"))
@@ -1495,7 +1495,7 @@ func test_hall_roof_shows_its_name() -> void:
 	check(names.size() == 2, "Schriftzug auf dem Dach: %d Teile" % names.size())
 	for label: Label3D in names:
 		var size := label.get_aabb().size
-		check(absf(label.position.x) + size.x / 2 < Hall.EAST - 0.5 and absf(label.position.x) - size.x / 2 > 0.6, "%s ragt über Rand oder Laufsteg: %.1f" % [label.text, size.x])
+		check(absf(label.position.x) + size.x / 2 < Hall.HALF - 0.5 and absf(label.position.x) - size.x / 2 > 0.6, "%s ragt über Rand oder Laufsteg: %.1f" % [label.text, size.x])
 	var fields := hall._solar_fields()
 	check(fields.size() >= Hall.SOLAR_STEPS, "Zu wenig Platz für Solar: %d" % fields.size())
 	for at in fields:
@@ -1519,7 +1519,7 @@ func test_hall_floor_is_coated_where_goods_stand() -> void:
 	var look := Hall._floor_look
 	var fields: Array = look.get_shader_parameter("outbound")
 	check(fields.size() == 3 and fields[2] == Vector4.ZERO, "Vor dem Express-Tor liegt Farbe, obwohl es fehlt: %s" % [fields])
-	check(is_equal_approx(fields[0].x, Hall.OUTBOUND_GATES[0]) and is_equal_approx(fields[1].x, Hall.OUTBOUND_GATES[1]), "Farbe neben den Toren: %s" % [fields])
+	check(is_equal_approx(fields[0].y, Areas.OUTBOUND_GATES[0]) and is_equal_approx(fields[1].y, Areas.OUTBOUND_GATES[1]), "Farbe neben den Toren: %s" % [fields])
 	_game.progress.owned[&"tor"] = 1
 	_game.progress.changed.emit()
 	for i in 600:
@@ -1527,7 +1527,7 @@ func test_hall_floor_is_coated_where_goods_stand() -> void:
 		fields = look.get_shader_parameter("outbound")
 		if fields[2] != Vector4.ZERO:
 			break
-	check(is_equal_approx(fields[2].x, Hall.EXPRESS_GATE), "Das gekaufte Express-Tor bekommt keine Farbe")
+	check(is_equal_approx(fields[2].y, Areas.EXPRESS_GATE), "Das gekaufte Express-Tor bekommt keine Farbe")
 
 
 func test_hall_lamps_stop_glaring_without_the_roof() -> void:
@@ -1540,7 +1540,7 @@ func test_hall_lamps_stop_glaring_without_the_roof() -> void:
 	await _frames(120)
 	check(lamps.all(func(lamp: Light3D) -> bool: return lamp.light_specular < 0.2), "Von oben blenden die Leuchten")
 	# Nach einem Ausbau in der Planung sind die neuen Leuchten genauso ruhig.
-	_game.hall.south += Hall.EXTENSION
+	_game.hall.open_zone(&"gang_2")
 	await _game.hall.rebuild()
 	await _frames(5)
 	check(_game.hall._lamps.all(func(lamp: Light3D) -> bool: return lamp.light_specular < 0.2), "Neue Leuchten blenden von oben")
@@ -1600,8 +1600,8 @@ func test_hall_desk_screens_show_the_real_figures() -> void:
 func test_hall_desk_call_brings_a_better_order() -> void:
 	await _start()
 	var before := _game.orders.size()
-	_player.global_position = Vector3(Hall.OFFICE_X - 0.7, 0.05, Hall.NORTH + 1.6)
-	_player.rig.yaw = 0.0
+	_player.global_position = Hall.from_docks(Vector3(Hall.OFFICE_X - 0.7, 0.05, Hall.FRONT + 1.6))
+	_player.rig.yaw = PI / 2
 	_player.rig.pitch = -0.2
 	await physics_frames(3)
 	check(_player.at_desk(), "Am Tisch wird der Leitstand nicht erkannt")
@@ -1635,8 +1635,8 @@ func test_hall_desk_call_brings_a_better_order() -> void:
 	# Vom Tisch abgewandt oder weiter weg gilt die Taste wieder anderem.
 	_player.rig.yaw = PI
 	check(not _player.at_desk(), "Leitstand reagiert im Rücken")
-	_player.rig.yaw = 0.0
-	_player.global_position.z = Hall.NORTH + 4.0
+	_player.rig.yaw = PI / 2
+	_player.global_position.x = Hall.WEST + 4.0
 	check(not _player.at_desk(), "Leitstand reagiert aus der Ferne")
 
 
@@ -1662,7 +1662,7 @@ func test_hall_floor_mirrors_no_sun_through_the_roof() -> void:
 	_player.global_position = Vector3(4, 0, 4)
 	await _frames(10)
 	check(sun.light_specular < 0.01, "Sonnenfleck unter dem Dach: %.2f" % sun.light_specular)
-	_player.global_position = Vector3(0, 0, Hall.NORTH - 10.0)
+	_player.global_position = Vector3(Hall.WEST - 10.0, 0, 16)
 	await _frames(10)
 	check(sun.light_specular > 0.8, "auf dem Hof glänzt die Sonne nicht: %.2f" % sun.light_specular)
 
@@ -1791,10 +1791,10 @@ func test_hall_truck_leaves_full_and_comes_back() -> void:
 		facing = truck.global_basis.z
 		for z: float in [0.5, -8.0, -15.5]:
 			var spot := truck.to_global(Vector3(0, 0, z))
-			if not truck.is_docked() and spot.z > Hall.NORTH + 1.0 and _game.hall.floor_rect().has_point(Vector2(spot.x, spot.z)):
+			if not truck.is_docked() and spot.x > Hall.WEST + 1.0 and Hall.room_rect().has_point(Vector2(spot.x, spot.z)):
 				hits["Halle"] = spot
 			for other in _game.hall.trucks:
-				if other != truck and absf(spot.x - other.global_position.x) < 2.9 and spot.z < Hall.NORTH and spot.z > Hall.NORTH - 17.5:
+				if other != truck and absf(spot.z - other.global_position.z) < 2.9 and spot.x < Hall.WEST and spot.x > Hall.WEST - 17.5:
 					hits["Lkw"] = spot
 	print("Lkw: Runde %.0f s, Sprung %.2f m, Drehung %.2f Grad" % [ticks / 60.0, jump, turn])
 	check(left and truck.is_docked(), "nicht zurück nach %d s, Zustand %s" % [ticks / 60, truck.state])
@@ -1809,7 +1809,7 @@ func test_hall_truck_leaves_full_and_comes_back() -> void:
 func test_hall_extension_keeps_the_trucks() -> void:
 	await _start()
 	var before := _game.hall.trucks.duplicate()
-	await _game.hall.extend_south()
+	_game.hall.open_zone(&"gang_2")
 	await physics_frames(3)
 	check(_game.hall.trucks == before and before.size() == 4, "Lkw nach dem Ausbau: %d" % _game.hall.trucks.size())
 	check(before.all(func(truck: Variant) -> bool: return is_instance_valid(truck)), "Lkw beim Ausbau gelöscht")
@@ -1820,14 +1820,14 @@ func test_hall_truck_waits_for_people_in_the_way() -> void:
 	var truck := _game.hall.trucks[2]
 	truck.loads = Truck.CAPACITY
 	truck._leave()
-	var ahead := truck.global_position + Vector3(0, 0, -Truck.LENGTH - 4.0)
+	var ahead := truck.global_position + Vector3(-Truck.LENGTH - 4.0, 0, 0)
 	_player.global_position = ahead
 	await physics_frames(240)
-	check(truck.global_position.z > ahead.z + Truck.LENGTH, "fährt den Spieler um: %s" % truck.global_position)
+	check(truck.global_position.x > ahead.x + Truck.LENGTH, "fährt den Spieler um: %s" % truck.global_position)
 	check(truck._speed < 0.01, "rollt mit %.2f m/s weiter" % truck._speed)
 	_player.global_position = Vector3(0, 0, 0)
 	await physics_frames(240)
-	check(truck.global_position.z < ahead.z + Truck.LENGTH, "fährt nicht weiter: %s" % truck.global_position)
+	check(truck.global_position.x < ahead.x + Truck.LENGTH, "fährt nicht weiter: %s" % truck.global_position)
 	check(not truck.is_docked(), "ist nicht losgefahren")
 
 
@@ -1873,7 +1873,7 @@ func test_hall_pallets_wait_stacked_at_the_gate() -> void:
 	for i in there.size():
 		for k in range(i + 1, there.size()):
 			var apart: Vector3 = (there[i].global_position - there[k].global_position).abs()
-			check(apart.x > 1.19 or apart.z > 0.79 or apart.y > there[i].height() - 0.01, "Palette %d und %d stecken ineinander: %s" % [i, k, apart])
+			check(apart.z > 1.19 or apart.x > 0.79 or apart.y > there[i].height() - 0.01, "Palette %d und %d stecken ineinander: %s" % [i, k, apart])
 	truck.state = Truck.State.DOCKED
 	truck.loads = 0
 	await physics_frames(5)
@@ -2242,11 +2242,11 @@ func _step(data: PackedVector2Array, from: int, to: int) -> float:
 
 func test_whole_only_loud_and_far_noises_echo() -> void:
 	await _start()
-	_player.global_position = Vector3(0, 0, Hall.NORTH + 2.0)
+	_player.global_position = Vector3(0, 0, -14.0)
 	await physics_frames(3)
 	var eye := _player.rig.camera.global_position
-	var near := Vector3(0, 0, Hall.NORTH + 5.0)
-	var far := Vector3(0, 0, _game.hall.south - 1.0)
+	var near := Vector3(0, 0, -11.0)
+	var far := Vector3(0, 0, 26.0)
 	check(far.distance_to(eye) > 25.0, "Halle zu kurz für die Probe: %.1f m" % far.distance_to(eye))
 	for probe: Array in [[&"pallet_down", near, false], [&"pallet_down", far, true], [&"collapse", far, true], [&"crate", near, false], [&"step", near, false]]:
 		Noises._playing.clear()
@@ -2259,7 +2259,7 @@ func test_whole_only_loud_and_far_noises_echo() -> void:
 		var next := Noises.echo_share(&"collapse", near, metres)
 		check(next >= share and next - share < 0.4, "Hall springt bei %d m: %.2f nach %.2f" % [metres, share, next])
 		share = next
-	check(Noises.echo_share(&"collapse", Vector3(0, 0, Hall.NORTH - 12.0), 40.0) == 0.0, "Auf dem Hof hallt es")
+	check(Noises.echo_share(&"collapse", Vector3(Hall.WEST - 12.0, 0, 16), 40.0) == 0.0, "Auf dem Hof hallt es")
 	for id: StringName in [&"crate", &"crate_put", &"step", &"brake", &"put_shrink", &"joint", &"pallet_up", &"rattle_hit"]:
 		check(Noises.echo_share(id, near, 40.0) == 0.0, "%s hallt" % id)
 	check(_vehicle("BT").sounds.motor.bus == &"Betrieb", "Der Motor hallt")
@@ -2267,7 +2267,7 @@ func test_whole_only_loud_and_far_noises_echo() -> void:
 
 func test_whole_far_noises_fade_and_walls_muffle() -> void:
 	await _start()
-	_player.global_position = Vector3(0, 0, Hall.NORTH + 2.0)
+	_player.global_position = Vector3(0, 0, -14.0)
 	await physics_frames(3)
 	var camera := _player.rig.camera
 	for group: StringName in SoundMix.GROUPS:
@@ -2279,7 +2279,7 @@ func test_whole_far_noises_fade_and_walls_muffle() -> void:
 		check(SoundMix.far_db(group, 2.0) == 0.0 and last < -1.5, "%s: nah leiser oder fern nicht" % group)
 	# Vom Tor weg zur Seite steht die Hallenwand dazwischen, nach vorn ist frei.
 	check(SoundMix.wall_between(camera, camera.global_position + Vector3(0, 0, 6)) == 0.0, "Freie Sicht dämpft")
-	check(SoundMix.wall_between(camera, Vector3(Hall.EAST + 8.0, 1.0, Hall.NORTH + 4.0)) == 1.0, "Die Hallenwand dämpft nicht")
+	check(SoundMix.wall_between(camera, Vector3(Hall.EAST + 8.0, 1.0, -12.0)) == 1.0, "Die Hallenwand dämpft nicht")
 	check(SoundMix.cutoff(20.0, 1.0) < SoundMix.cutoff(20.0, 0.0) and SoundMix.cutoff(20.0, 0.0) < SoundMix.cutoff(2.0, 0.0), "Fernes klingt nicht dumpfer")
 
 
@@ -2393,7 +2393,7 @@ func test_vehicle_bicycle_collects_lost_parcels() -> void:
 	await _frames(3)
 	check(parcels.is_running() and parcels._parcels.size() == Parcels.COUNT, "Runde beginnt nicht")
 	for parcel in parcels._parcels:
-		check(_game.hall.floor_rect().has_point(Vector2(parcel.position.x, parcel.position.z)), "Päckchen draußen: %s" % parcel.position)
+		check(Hall.room_rect().has_point(Vector2(parcel.position.x, parcel.position.z)), "Päckchen draußen: %s" % parcel.position)
 	# Zu Fuß einfach, auf dem Fahrrad doppelt.
 	var money := _game.money
 	_player.global_position = parcels._parcels[0].position + Vector3(0.8, 0.05, 0)
@@ -2433,7 +2433,7 @@ func test_vehicle_bicycle_collects_lost_parcels() -> void:
 	parcels.start()
 	check(parcels.outside and parcels._parcels.size() == Parcels.COUNT, "keine Hofrunde")
 	for parcel in parcels._parcels:
-		check(Parcels.YARD.has_point(Vector2(parcel.position.x, parcel.position.z)) and parcel.position.z < Hall.NORTH - 4.0,
+		check(Parcels.YARD.has_point(Vector2(parcel.position.x, parcel.position.z)) and parcel.position.x < Hall.WEST - 4.0,
 				"Päckchen nicht auf dem Hof: %s" % parcel.position)
 	money = _game.money
 	expected = _game.tip_amount(Parcels.PAY * Parcels.BIKE * Parcels.YARD_PAY)
@@ -2566,7 +2566,7 @@ func test_vehicle_horn_on_the_pad_and_heads_turn() -> void:
 
 func test_whole_yard_is_wet_after_rain() -> void:
 	await _start()
-	var yard := Vector3(0, 0, Hall.NORTH - 12.0)
+	var yard := Vector3(Hall.WEST - 12.0, 0, 16)
 	_game.weather.wet = 0.0
 	await _frames(2)
 	check(Noises.step_at(yard) == &"step_out" and Noises.step_at(Vector3.ZERO) == &"step", "Trockene Schritte falsch")
@@ -3258,11 +3258,11 @@ func test_hall_skips_the_outside_only_when_no_gate_shows() -> void:
 	await _hold([], 40)
 	for view: Array in [
 		[Vector3(0, 1.7, 0), PI, false, "mitten in der Halle nach Süden"],
-		[Vector3(0, 1.7, 0), 0.0, true, "zum Fahrtor"],
-		[Vector3(-18, 1.7, -8), 0.0, true, "in den Lkw"],
-		[Vector3(0, 1.7, 0), 1.0, true, "schräg zu den linken Toren"],
-		[Vector3(0, 1.7, -30), PI, true, "vom Hof"],
-		[Vector3(0, 9.0, 0), PI, true, "über dem Dach"],
+		[Vector3(0, 1.7, 16), PI / 2, true, "zum Fahrtor"],
+		[Vector3(-30, 1.7, 4), PI / 2, true, "in den Lkw"],
+		[Vector3(-10, 1.7, 0), 2.2, true, "schräg zu den Toren"],
+		[Vector3(Hall.WEST - 12, 1.7, 16), -PI / 2, true, "vom Hof"],
+		[Vector3(0, Hall.HEIGHT + 2, 0), PI, true, "über dem Dach"],
 	]:
 		camera.global_position = view[0]
 		camera.rotation.y = view[1]
@@ -3271,7 +3271,7 @@ func test_hall_skips_the_outside_only_when_no_gate_shows() -> void:
 	camera.position = Vector3(0, 1.7, 0)
 	hall.set_open(0.3)
 	check(hall.sees_outside(camera), "Außenwelt fehlt, während das Dach ausblendet")
-	camera.position = Vector3(0, 1.7, -30)
+	camera.position = Vector3(Hall.WEST - 12, 1.7, 16)
 	check(not hall.hides_inside(camera), "Halle fehlt, während das Dach ausblendet")
 	hall.set_open(0.0)
 	camera.queue_free()
@@ -3296,49 +3296,77 @@ func test_hall_fades_without_popping() -> void:
 func test_whole_hall_stands_and_can_be_walked() -> void:
 	await _start()
 	_game.money = 3000
-	check(_game.hall.south < Hall.MAX_SOUTH and _game.hall.floor_rect().end.y == _game.hall.south, "Alles schon freigeschaltet")
+	var zone := _game.hall.next_zone()
+	check(zone == Hall.ZONE_ORDER[0], "Alles schon freigeschaltet")
 	# Gesperrte Fläche ist leere, begehbare Halle.
-	_player.global_position = Vector3(4, 0, 11)
+	var area: Rect2 = Areas.ZONES[&"aktuell"]
+	_player.global_position = Vector3(-4, 0, area.position.y - 1.5)
 	_player.rig.yaw = PI
 	await _hold([KEY_W], 90)
-	check(_player.global_position.z > 14.0, "An der Grenze steht etwas: %s" % _player.global_position)
+	check(_player.global_position.z > area.position.y + 1.0, "An der Grenze steht etwas: %s" % _player.global_position)
 	_player.global_position = Vector3(4, 0, 50)
 	await _hold([KEY_W], 90)
 	check(_player.global_position.z < Hall.MAX_SOUTH and absf(_player.global_position.y) < 0.05, "Südwand hält nicht: %s" % _player.global_position)
 	# Gebaut wird erst, wenn die Fläche frei ist.
 	var planner: Planner = _game.get_node("Planner")
-	var spot := Vector3(-10.0, 0, _game.hall.south + 5.0)
-	check(not _game.hall.floor_rect().has_point(Vector2(spot.x, spot.z)), "Gesperrte Fläche zählt schon mit")
+	var spot := Areas.rack_spots(zone)[0]
 	check(planner.problem(&"regal", spot, 0.0) == "Noch nicht freigeschaltet", "Auf gesperrter Fläche darf gebaut werden")
 	check(_game.extend_hall(), "Erweiterung abgelehnt")
-	check(_game.hall.floor_rect().has_point(Vector2(spot.x, spot.z)), "Fläche nach dem Kauf nicht frei")
+	check(planner.problem(&"regal", spot, 0.0) == "", "Nach dem Kauf: %s" % planner.problem(&"regal", spot, 0.0))
 	check(not _game.extend_hall(), "Erweiterung ohne Geld")
 
 
-func test_every_step_opens_its_gate_and_lights_its_floor() -> void:
+func test_every_step_opens_its_area_and_lights_its_floor() -> void:
 	await _start()
 	var hall := _game.hall
 	var lit := func() -> float: return hall._lamps.reduce(func(sum: float, lamp: Light3D) -> float: return sum + lamp.light_energy, 0.0)
 	var walls := hall._content
 	var trucks := hall.trucks.duplicate()
-	var open := 0
-	while hall.south < Hall.MAX_SOUTH:
-		check(hall._edge.visible and hall._edge.position.z == hall.south, "Grenze liegt falsch bei %.0f m" % hall.south)
-		check(hall._side_gates.filter(func(gate: SideGate) -> bool: return gate.open).size() == open, "Falsche Tore offen bei %.0f m" % hall.south)
+	while hall.next_zone() != &"":
+		var zone := hall.next_zone()
+		check(hall._edges[zone].visible and not hall.is_open((Areas.ZONES[zone] as Rect2).grow(-1.0)), "%s ist schon offen" % zone)
 		var before: float = lit.call()
-		hall.extend_south()
-		open += 1
-		check(lit.call() > before + 0.1, "Licht bleibt gedimmt bei %.0f m" % hall.south)
+		hall.open_zone(zone)
+		check(not hall._edges[zone].visible and hall.is_open((Areas.ZONES[zone] as Rect2).grow(-1.0)), "%s bleibt zu" % zone)
+		check(lit.call() > before + 0.1, "Licht bleibt gedimmt in %s" % zone)
 		check(hall._lamps.all(func(lamp: Light3D) -> bool: return lamp.get_meta("energy") == lamp.light_energy), "Nach der goldenen Welle wird es wieder dunkel")
-	check(hall._side_gates.all(func(gate: SideGate) -> bool: return gate.open) and not hall._edge.visible, "Am Ende noch etwas gesperrt")
+	check(hall._edges.values().all(func(edge: Node3D) -> bool: return not edge.visible), "Am Ende noch etwas gesperrt")
 	check(hall._content == walls and hall.trucks == trucks, "Freischalten baut die Halle neu")
-	hall.extend_south()
-	check(hall.south == Hall.MAX_SOUTH, "Weiter als die Halle")
-	for gate in hall._side_gates:
-		gate.open = false
-		gate.open = true
-	await _frames(roundi(SideGate.TRAVEL * 60) + 30)
-	check(hall._side_gates.all(func(gate: SideGate) -> bool: return gate._leaf.scale.y < 0.1 and gate._bridge.visible), "Tore gehen nicht auf")
+
+
+## Die Kühle bekommt beim Freischalten Wände und ein Rolltor, das nur für Leute und Fahrzeuge aufgeht.
+func test_whole_cool_room_opens_its_shutter() -> void:
+	await _start()
+	var hall := _game.hall
+	check(hall.cool_room == null, "Die Kühle steht schon")
+	hall.open_zone(&"kuehle")
+	var room := hall.cool_room
+	check(room != null and room.high.all(func(part: GeometryInstance3D) -> bool: return part in hall._shown_fading), "Kühle fehlt oder verdeckt die Planung")
+	_player.global_position = CoolRoom.DOOR + Vector3(0, 0.05, 12)
+	await physics_frames(10)
+	check(room.opened == 0.0 and not room._stop.disabled, "Tor steht ohne Grund offen")
+	_player.rig.yaw = 0.0
+	await _hold([KEY_W], 420)
+	check(_player.global_position.z < Areas.COOL.end.y - 4.0, "Kommt nicht hinein: %s" % _player.global_position)
+	_player.global_position = Vector3(0, 0.05, 16)
+	await physics_frames(120)
+	check(room.opened == 0.0 and not room._stop.disabled, "Tor geht nicht wieder zu")
+
+
+## Jedes vorgesehene Regal passt, ohne eine Säule, einen Weg oder ein anderes zu berühren.
+func test_whole_rack_spots_are_all_free() -> void:
+	await _start()
+	var planner: Planner = _game.get_node("Planner")
+	for store in get_tree().get_nodes_in_group("stores"):
+		store.free()
+	for vehicle in get_tree().get_nodes_in_group("vehicles"):
+		vehicle.free()
+	await physics_frames(2)
+	for zone: StringName in [&"gang_1", &"gang_2"]:
+		_game.hall.open_zone(zone)
+		for at in Areas.rack_spots(zone):
+			check(planner.problem(&"regal", at, 0.0) == "", "%s bei %s: %s" % [zone, at, planner.problem(&"regal", at, 0.0)])
+			_game.add_rack(at, 0.0)
 
 
 func test_truck_beds_are_flush_with_the_hall_floor() -> void:
@@ -3356,31 +3384,32 @@ func test_up_and_down_between_yard_and_hall() -> void:
 	for truck: Truck in _game.hall.trucks:
 		truck.set_physics_process(false)
 	# Zu Fuß hinaus und wieder hinein
-	_player.global_position = Vector3(1, 0.05, Hall.NORTH + 2.0)
-	_player.rig.yaw = 0.0
+	_player.global_position = Vector3(Hall.WEST + 2.0, 0.05, 17)
+	_player.rig.yaw = PI / 2
 	await _hold([KEY_W], 420)
-	check(_player.global_position.z < Hall.NORTH - 12.0 and absf(_player.global_position.y - Hall.YARD_Y) < 0.06, "Nicht unten im Hof: %s" % _player.global_position)
-	_player.rig.yaw = PI
+	check(_player.global_position.x < Hall.WEST - 12.0 and absf(_player.global_position.y - Hall.YARD_Y) < 0.06, "Nicht unten im Hof: %s" % _player.global_position)
+	_player.rig.yaw = -PI / 2
 	await _hold([KEY_W], 480)
-	check(_player.global_position.z > Hall.NORTH and absf(_player.global_position.y) < 0.06, "Nicht wieder oben: %s" % _player.global_position)
+	check(_player.global_position.x > Hall.WEST and absf(_player.global_position.y) < 0.06, "Nicht wieder oben: %s" % _player.global_position)
 	# Jedes Fahrzeug folgt der Schräge, ohne an ihren Kanten hängen zu bleiben.
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
-		_put(vehicle, Vector3(0, 0, Hall.NORTH + 4.0), 0.0)
+		_put(vehicle, Vector3(Hall.WEST + 4.0, 0, 16), PI / 2)
 		_player.enter(vehicle)
 		await _hold([KEY_W], 600)
-		check(vehicle.global_position.z < Hall.NORTH - 11.0 and absf(vehicle.global_position.y - Hall.YARD_Y) < 0.01, "%s nicht im Hof: %s" % [vehicle.name, vehicle.global_position])
-		_put(vehicle, Vector3(0, 0, Hall.NORTH - 14.0), PI)
+		check(vehicle.global_position.x < Hall.WEST - 11.0 and absf(vehicle.global_position.y - Hall.YARD_Y) < 0.01, "%s nicht im Hof: %s" % [vehicle.name, vehicle.global_position])
+		_put(vehicle, Vector3(Hall.WEST - 14.0, 0, 16), -PI / 2)
 		await _hold([KEY_W], 600)
-		check(vehicle.global_position.z > Hall.NORTH + 1.0 and absf(vehicle.global_position.y) < 0.01, "%s nicht wieder oben: %s" % [vehicle.name, vehicle.global_position])
+		check(vehicle.global_position.x > Hall.WEST + 1.0 and absf(vehicle.global_position.y) < 0.01, "%s nicht wieder oben: %s" % [vehicle.name, vehicle.global_position])
 		_player.leave()
-		_put(vehicle, Vector3(-20, 0, 40), 0.0)
+		_put(vehicle, Vector3(-10, 0, 40), 0.0)
 		await physics_frames(2)
 
 
 func test_boss_office_keeps_its_place() -> void:
 	await _start()
 	var hall := _game.hall
-	hall.south = Hall.MAX_SOUTH
+	for zone in Hall.ZONE_ORDER:
+		hall.open_zone(zone)
 	var middle := Hall.BOSS_OFFICE.get_center()
 	var at := Vector3(middle.x, 0, middle.y)
 	var planner: Planner = _game.get_node("Planner")
@@ -3399,7 +3428,7 @@ func test_boss_office_keeps_its_place() -> void:
 	check(stores.size() == before, "%d statt %d Lagerplätze" % [stores.size(), before])
 	for i in stores.size():
 		var area := Planner.area_of(stores[i])
-		check(not area.grow(-0.05).intersects(Hall.BOSS_OFFICE) and hall.floor_rect().encloses(area), "%s steht im Weg" % stores[i].name)
+		check(not area.grow(-0.05).intersects(Hall.BOSS_OFFICE) and Hall.room_rect().encloses(area), "%s steht im Weg" % stores[i].name)
 		for j in i:
 			check(not area.grow(-0.05).intersects(Planner.area_of(stores[j])), "Zwei Lagerplätze stehen ineinander")
 	var moved := stores.filter(func(store: Store) -> bool: return store.global_position.z > 5.0 and store.slots.any(func(pallet: Pallet) -> bool: return pallet != null))
@@ -3408,15 +3437,15 @@ func test_boss_office_keeps_its_place() -> void:
 
 func test_hall_stays_calm_and_uncluttered() -> void:
 	await _start()
-	# Tornamen am Boden, Säulenschilder und Regalplätze reichen; kein Text steht zweimal.
+	# Tornamen und zwei Abstellflächen am Boden, Säulenschilder und Regalplätze reichen; kein Text steht zweimal.
 	var texts := {}
 	for label: Label3D in _game.hall.find_children("*", "Label3D", true, false):
 		if Hall.room_rect().grow(-0.05).has_point(Vector2(label.global_position.x, label.global_position.z)) and label.global_position.y < Hall.HEIGHT:
 			var text := label.text
 			texts[text] = texts.get(text, 0) + 1
-			check(RegEx.create_from_string("^(WE|WA) \\d$|^[AB]\\d$").search(text) != null, "Überflüssiger Text in der Halle: %s" % text)
+			check(RegEx.create_from_string("^(WE|WA) \\d$|^[ABC]\\d\\d?$|^Sonstige ab$|^Versand$").search(text) != null, "Überflüssiger Text in der Halle: %s" % text)
 	for text: String in texts:
-		check(texts[text] <= (2 if text[0] in "AB" else 1), "%s hängt %d mal" % [text, texts[text]])
+		check(texts[text] <= (2 if text[0] in "ABC" else 1), "%s hängt %d mal" % [text, texts[text]])
 
 
 func test_evening_sun_is_only_drawn_where_it_shines() -> void:
@@ -3460,19 +3489,16 @@ func test_south_gates_stay_shut() -> void:
 
 func test_way_from_the_entrance_is_bright_on_the_first_day() -> void:
 	await _start()
-	check(_game.hall.south < Hall.MORNING_WALK.end.y, "Halle ist schon ausgebaut")
-	var lit := _game.hall._lamps.filter(func(lamp: Light3D) -> bool: return lamp.position.x > Hall.MORNING_LIGHT)
+	check(_game.hall.next_zone() != &"", "Halle ist schon ausgebaut")
 	var per_row := func(lamp: Light3D) -> float: return lamp.light_energy / lamp.get_meta("rows")
 	var brightest: float = _game.hall._lamps.map(per_row).max()
-	check(not lit.is_empty() and lit.all(func(lamp: Light3D) -> bool: return is_equal_approx(per_row.call(lamp), brightest)), "Weg vom Eingang ist gedimmt")
-	for lamp: AreaLight3D in _game.hall._lamps:
-		var long := lamp.area_size.y
-		check(not Hall.BOSS_OFFICE.has_point(Vector2(lamp.position.x, lamp.position.z + long / 2 - 0.2)), "Leuchte hängt im Chefbüro")
+	for walk in Hall.WALKS:
+		var over := _game.hall._lamps.filter(func(lamp: Light3D) -> bool: return (lamp.get_meta("area") as Rect2).intersects(walk))
+		check(not over.is_empty() and over.any(func(lamp: Light3D) -> bool: return per_row.call(lamp) > brightest * 0.7), "Weg vom Eingang ist gedimmt")
 
 
 func test_old_saves_leave_the_new_rooms_free() -> void:
 	await _start()
-	_game.hall.south = Hall.MAX_SOUTH
 	var save := _game.to_save()
 	check(save.layout == Hall.LAYOUT, "Spielstand kennt den Umbau nicht")
 	save.erase("layout")
@@ -3480,10 +3506,10 @@ func test_old_saves_leave_the_new_rooms_free() -> void:
 	var gate := Hall.KEPT_CLEAR[1].get_center()
 	var crates: Array = save.pallets[0][1]
 	var pallets: int = save.pallets.size() + 3
-	for at: Vector2 in [room, room + Vector2(5, 3), gate]:
+	for at: Vector2 in [room, room + Vector2(2, 3), gate]:
 		save.pallets.append([Transform3D(Basis.IDENTITY, Vector3(at.x, 0, at.y)), crates, false])
 	for entry: Array in save.vehicles:
-		entry[1].origin = Vector3(room.x + 5.5, 0, room.y)
+		entry[1].origin = Vector3(room.x + 2.5, 0, room.y)
 	save.player[0] = Vector3(30, 0.05, 0)
 	for pallet in get_tree().get_nodes_in_group("pallets"):
 		pallet.free()
@@ -3504,7 +3530,7 @@ func test_old_saves_leave_the_new_rooms_free() -> void:
 
 func test_steps_lead_up_to_the_emergency_exits() -> void:
 	await _start()
-	for place: Array in [[Vector3(Hall.SOUTH_EXITS[0], 0, Hall.MAX_SOUTH + 0.6), 0.0], [Vector3(Hall.WEST - 0.6, 0, Hall.SIDE_EXITS[0]), -PI / 2]]:
+	for place: Array in [[Vector3(Hall.SOUTH_EXITS[0], 0, Hall.MAX_SOUTH + 0.6), 0.0], [Vector3(Hall.WEST - 0.6, 0, Hall.WEST_EXIT), -PI / 2]]:
 		var out := Basis(Vector3.UP, place[1]) * Vector3.BACK
 		_player.global_position = place[0] + out * 3.2 + Vector3(0, Hall.YARD_Y + 0.05, 0)
 		_player.rig.yaw = place[1]
@@ -3519,18 +3545,18 @@ func test_steps_lead_up_to_the_emergency_exits() -> void:
 func test_old_save_with_things_in_the_yard_lands_on_its_ground() -> void:
 	await _start()
 	var save := _game.to_save()
-	var out := Transform3D(Basis.IDENTITY, Vector3(-3.5, 0, Hall.NORTH - 14.0))
+	var out := Transform3D(Basis.IDENTITY, Vector3(Hall.WEST - 14.0, 0, 12.5))
 	for entry: Array in save.vehicles:
 		if entry[0] == "Fahrrad":
 			entry[1] = out
-	save.pallets.append([out.translated(Vector3(6, 0, 0)), save.pallets[0][1], false])
-	save.player[0] = Vector3(0, 0, Hall.NORTH - 14.0)
+	save.pallets.append([out.translated(Vector3(0, 0, 6)), save.pallets[0][1], false])
+	save.player[0] = Vector3(Hall.WEST - 14.0, 0, 16)
 	_game.from_save(save)
 	await physics_frames(5)
-	var bikes := get_tree().get_nodes_in_group("vehicles").filter(func(each: Vehicle) -> bool: return each is Bicycle and each.global_position.z < Hall.NORTH)
+	var bikes := get_tree().get_nodes_in_group("vehicles").filter(func(each: Vehicle) -> bool: return each is Bicycle and each.global_position.x < Hall.WEST)
 	check(bikes.size() == 1 and is_equal_approx(bikes[0].global_position.y, Hall.YARD_Y), "Fahrrad schwebt über dem Hof")
 	check(get_tree().get_nodes_in_group("pallets").any(func(each: Pallet) -> bool:
-		return each.global_position.z < Hall.NORTH - 10.0 and is_equal_approx(each.global_position.y, Hall.YARD_Y)), "Palette schwebt über dem Hof")
+		return each.global_position.x < Hall.WEST - 10.0 and is_equal_approx(each.global_position.y, Hall.YARD_Y)), "Palette schwebt über dem Hof")
 
 
 func test_nobody_falls_out_of_an_empty_dock() -> void:
@@ -3538,12 +3564,12 @@ func test_nobody_falls_out_of_an_empty_dock() -> void:
 	var truck: Truck = _game.hall.trucks[2]
 	truck._leave()
 	truck.set_physics_process(false)
-	truck.global_position += Vector3(0, 0, -30)
+	truck.global_position += Vector3(-30, 0, 0)
 	await _frames(120)
-	_player.global_position = Vector3(truck._gate, 0.05, Hall.NORTH + 2.0)
-	_player.rig.yaw = 0.0
+	_player.global_position = Vector3(Hall.WEST + 2.0, 0.05, truck._z)
+	_player.rig.yaw = PI / 2
 	await _hold([KEY_W], 120)
-	check(_player.global_position.z > Hall.NORTH - 0.3 and absf(_player.global_position.y) < 0.05, "Aus dem Tor gefallen: %s" % _player.global_position)
+	check(_player.global_position.x > Hall.WEST - 0.3 and absf(_player.global_position.y) < 0.05, "Aus dem Tor gefallen: %s" % _player.global_position)
 
 
 func test_ground_leaves_room_for_the_sunken_parking() -> void:
@@ -3572,7 +3598,7 @@ func test_unlocking_floor_is_celebrated_in_plan() -> void:
 	check(_game.extend_hall(), "Erweiterung abgelehnt")
 	check(seen.is_empty(), "Gefeiert, bevor die Fläche frei ist")
 	await physics_frames(280)
-	check(seen == (["+480 m²"] as Array[String]), "Kein Abschluss gefeiert: %s" % [seen])
+	check(seen == (["+%d m²" % roundi((Areas.ZONES[Hall.ZONE_ORDER[0]] as Rect2).get_area())] as Array[String]), "Kein Abschluss gefeiert: %s" % [seen])
 	# Dieselbe Halle ohne Bewegung gebaut: Alles muss an derselben Stelle stehen.
 	var place := func(part: Node) -> Array:
 		return [(part as Node3D).position, (part as Node3D).visible] if part is Node3D else []
@@ -3602,7 +3628,7 @@ func test_delivery_arrives() -> void:
 	await physics_frames(330)
 	check(_pallets().size() == before + 1, "Lieferung fehlt")
 	var fresh: Pallet = _pallets()[-1]
-	check(fresh.global_position.z < Hall.NORTH, "Lieferung kommt nicht aus dem Lkw")
+	check(fresh.global_position.x < Hall.WEST, "Lieferung kommt nicht aus dem Lkw")
 	await physics_frames(330)
 	var slots := range(12).map(func(slot: int) -> Vector3: return Hall.inbound_slot(slot))
 	check(slots.any(func(at: Vector3) -> bool: return at.distance_to(fresh.global_position) < 0.01), "Lieferung steht nicht auf ihrem Platz")
@@ -4055,7 +4081,6 @@ func test_hall_gets_furnished_with_the_level() -> void:
 	check("Licht über den Reihen" in texts_of(hud._notices), "Nicht gemeldet: %s" % texts_of(hud._notices))
 	_game.progress.level = 15
 	await _frames(180)
-	var high: float = fittings._high.map(func(part: GeometryInstance3D) -> float: return part.get_aabb().size.z).max()
 	check(Fittings.LIST.all(func(one: Dictionary) -> bool: return fittings.has(one.id)), "Auf Stufe 15 fehlt etwas")
 	check(Hall._polish == 1.0, "Boden nicht versiegelt")
 	for part in fittings._high:
@@ -4065,9 +4090,6 @@ func test_hall_gets_furnished_with_the_level() -> void:
 	_player.rig.toggle_plan()
 	await _frames(150)
 	check(fittings._high.all(func(part: GeometryInstance3D) -> bool: return not part.visible), "Ausstattung verdeckt die Planung")
-	_game.hall.south += Hall.EXTENSION
-	await _frames(5)
-	check(fittings._high.map(func(part: GeometryInstance3D) -> float: return part.get_aabb().size.z).max() > high and Hall._polish == 1.0, "Der Ausbau bleibt leer")
 	_game.progress.level = 1
 	await _frames(5)
 	check(fittings._parts.is_empty() and Hall._polish == 0.0, "Neuer Standort beginnt nicht leer")
@@ -4281,13 +4303,20 @@ func test_plan_zooms_out_to_the_aerial_view() -> void:
 func test_old_saves_load_at_every_hall_size() -> void:
 	await _start()
 	var save := _game.to_save()
+	check(save.zones == Hall.START_ZONES, "Gespeichert sind %s" % [save.zones])
+	save.erase("zones")
+	save.layout = 2
 	for step in 5:
-		var south := 12.0 + step * Hall.EXTENSION
-		_game.hall.south = 12.0
-		save.south = south
+		_game.hall.open_zones = Hall.START_ZONES.duplicate()
+		save.south = 12.0 + step * 10.0
 		_game.from_save(save)
-		check(_game.hall.south == south, "Halle bis %.0f statt %.0f" % [_game.hall.south, south])
-		check(_game.hall._side_gates.filter(func(gate: SideGate) -> bool: return gate.open).size() == step, "Falsche Tore offen bei %.0f m" % south)
+		check(_game.hall.open_zones == Hall.START_ZONES + Hall.ZONE_ORDER.slice(0, step), "Stufe %d: %s" % [step, _game.hall.open_zones])
+	# Wo schon etwas steht, ist offen.
+	_game.hall.open_zones = Hall.START_ZONES.duplicate()
+	save.south = 12.0
+	save.floors.append([Transform3D(Basis.IDENTITY, Vector3(-12, 0, 30)), [null]])
+	_game.from_save(save)
+	check(&"aktuell" in _game.hall.open_zones and &"gang_2" not in _game.hall.open_zones, "Offen: %s" % [_game.hall.open_zones])
 
 
 func test_whole_express_gate_opens_and_pays_more() -> void:
@@ -4312,7 +4341,7 @@ func test_whole_express_gate_opens_and_pays_more() -> void:
 		if truck.is_docked():
 			break
 	Engine.time_scale = 1.0
-	check(truck.is_docked() and absf(truck.global_position.x - Hall.EXPRESS_GATE) < 0.01, "Lkw kommt nicht am Express-Tor an")
+	check(truck.is_docked() and absf(truck.global_position.z - Areas.EXPRESS_GATE) < 0.01, "Lkw kommt nicht am Express-Tor an")
 	var order := Order.new()
 	while not order.is_express():
 		order = Order.random(1, _game.rng)
@@ -4618,17 +4647,14 @@ func test_whole_conveyor_carries_more_crates_with_every_step() -> void:
 	check(count.call() == 2 * Conveyor.CRATES_PER_STEP, "%d Kisten auf der Bahn" % count.call())
 	check(_game.progress.passive_income() > 0.0 and _game.progress.gain(&"bahn", 0.0) > 0.0, "Förderbahn bringt nichts")
 	# Der Rundkurs ist geschlossen, bleibt in der Halle, und die Kisten schauen in Fahrtrichtung.
-	for south: float in [_game.hall.south, Hall.MAX_SOUTH]:
-		_game.hall.south = south
-		await _frames(2)
-		var way := 0.0
-		while way < belt.length():
-			var here := belt.place(way)
-			var ahead := belt.place(way + 0.05).origin - here.origin
-			if absf(ahead.length() - 0.05) > 0.002 or here.basis.z.dot(ahead.normalized()) < 0.99 or here.origin.z > south - 1.5:
-				check(false, "Sprung nach %.1f m: %s" % [way, here])
-				break
-			way += 0.5
+	var way := 0.0
+	while way < belt.length():
+		var here := belt.place(way)
+		var ahead := belt.place(way + 0.05).origin - here.origin
+		if absf(ahead.length() - 0.05) > 0.002 or here.basis.z.dot(ahead.normalized()) < 0.99 or here.origin.z > Hall.MAX_SOUTH - 1.5:
+			check(false, "Sprung nach %.1f m: %s" % [way, here])
+			break
+		way += 0.5
 	_game.progress.owned[&"bahn"] = Progress.UPGRADES[&"bahn"].max
 	await _frames(3)
 	check(count.call() == 20 * Conveyor.CRATES_PER_STEP, "voll: %d Kisten" % count.call())
@@ -4922,7 +4948,7 @@ func test_whole_windows_show_the_real_stock() -> void:
 	for i in 20:
 		pallet.add_crate(&"zitronen")
 	rack.put(pallet, 7)
-	_player.global_position = Vector3(-34, 0.1, 9.0)
+	_player.global_position = Vector3(Hall.WEST - 10, 0.1, 9.0)
 	_player.reset_physics_interpolation()
 	view._wait = 0.0
 	await _frames(5)
@@ -4943,21 +4969,19 @@ func test_whole_windows_show_the_real_stock() -> void:
 func test_whole_solar_panels_keep_clear_of_the_roof_units() -> void:
 	await _start()
 	var hall := _game.hall
-	hall.south = Hall.MAX_SOUTH
-	hall.rebuild()
 	var fields := hall._solar_fields()
 	check(fields.size() > 100, "nur %d Solarfelder auf dem großen Dach" % fields.size())
 	for at: Vector3 in fields:
 		var field := Rect2(at.x - 3.3, at.z - 0.65, 6.6, 1.3)
 		var z := Hall.NORTH + 5.0
-		while z < hall.south - 2.0:
+		while z < Hall.MAX_SOUTH - 2.0:
 			for x in Hall.SKYLIGHTS:
 				check(not field.intersects(Rect2(x - 0.9, z - 1.2, 1.8, 2.4)), "Solarfeld auf der Lichtkuppel bei %s" % at)
 			z += 9.0
 		z = Hall.NORTH + Hall.ROOF_UNIT_Z
-		while z < hall.south - 2.5:
+		while z < Hall.MAX_SOUTH - 2.5:
 			for x: float in [-Hall.ROOF_UNIT_X, Hall.ROOF_UNIT_X]:
-				check(not field.intersects(Rect2(x - 1.5, z - 0.85, 3.0, 1.7)), "Solarfeld auf der Lüftung bei %s" % at)
+				check(not field.intersects(Rect2(Hall.MIDDLE + x - 1.5, z - 0.85, 3.0, 1.7)), "Solarfeld auf der Lüftung bei %s" % at)
 			z += Hall.ROOF_UNIT_STEP
 
 
@@ -6689,7 +6713,7 @@ func test_delivery_rush_pays_double_by_hand() -> void:
 
 func test_delivery_receipt_leaves_the_sign_readable() -> void:
 	await _start()
-	_player.global_position = Vector3(Hall.outbound_gates()[1], 0.1, -9)
+	_player.global_position = Vector3(-31, 0.1, Areas.OUTBOUND_GATES[1])
 	_player.rig.toggle_plan()
 	await _frames(120)
 	_game.progress.goal = Progress.GOALS.size()
@@ -6701,7 +6725,7 @@ func test_delivery_receipt_leaves_the_sign_readable() -> void:
 		var camera := _player.rig.camera
 		var sign_at := camera.unproject_position(_game.marks.lane_spot(order.lane)).y
 		_game.progress.streak = 3
-		_game._show_receipt(_game.receipt_steps(order, 500), Vector3(Hall.outbound_gates()[order.lane], 0, -14))
+		_game._show_receipt(_game.receipt_steps(order, 500), Hall.from_docks(Vector3(Hall.outbound_gates()[order.lane], 0, -14)))
 		var lines := _game.get_children().filter(func(n: Node) -> bool: return n is Label3D and n.name.begins_with("Receipt"))
 		check(lines.size() == 4, "%d Zeilen" % lines.size())
 		var above := sign_at + 20.0
@@ -6804,9 +6828,9 @@ func test_plan_hall_asks_before_building() -> void:
 	_player.rig.toggle_plan()
 	await _frames(90)
 	var bar := get_tree().get_first_node_in_group("plan_bar") as PlanBar
-	var south := _game.hall.south
+	var zone := _game.hall.next_zone()
 	bar._hall.push()
-	check(_game.hall.south == south and _game.money == 9000, "Baut beim ersten Druck")
+	check(_game.hall.next_zone() == zone and _game.money == 9000, "Baut beim ersten Druck")
 	check(bar._hall._sub.text == "Nochmal: bauen", "Kachel: '%s'" % bar._hall._sub.text)
 	check_fits(bar)
 	bar._hall_ask = null
@@ -7419,19 +7443,19 @@ func _seconds(time: float) -> void:
 func test_whole_guide_sticks_to_the_pallet_while_turning() -> void:
 	await _start(true)
 	for slot in _game.free_inbound_slots():
-		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Hall.inbound_place(slot)).fresh = true
 	var lift := _vehicle("Gabelstapler")
 	_player.enter(lift)
 	await physics_frames(3)
 	var first: Vector3 = Guide.next_step(_game).at
 	check(Guide.next_step(_game).text == "Palette aufnehmen", "Zuerst wird eingelagert: %s" % Guide.next_step(_game))
-	for off: Vector3 in [Vector3(1.5, 0, 4), Vector3(-1.5, 0, 4), Vector3(1.0, 0, 6)]:
+	for off: Vector3 in [Vector3(4, 0, 1.5), Vector3(4, 0, -1.5), Vector3(6, 0, 1.0)]:
 		_player.global_position = first + off
 		check(Guide.next_step(_game).at == first, "Das Ziel springt bei %s: %s" % [off, Guide.next_step(_game)])
 	var last := first
 	for slot in Report.INBOUND_SLOTS:
-		if Hall.inbound_slot(slot).distance_to(first) > last.distance_to(first):
-			last = Hall.inbound_slot(slot)
+		if Hall.inbound_place(slot).origin.distance_to(first) > last.distance_to(first):
+			last = Hall.inbound_place(slot).origin
 	check(last.distance_to(first) > Guide.LOYALTY + 1.0, "Der Wareneingang ist zu klein für diesen Test")
 	_player.global_position = last
 	check(Guide.next_step(_game).at != first, "Weit weg bleibt es trotzdem dabei")
@@ -7460,7 +7484,7 @@ func test_whole_buyer_serves_the_begun_pallet_first() -> void:
 	begun.fresh = false
 	jack.grab(begun)
 	for slot in _game.free_inbound_slots().slice(1):
-		_game._add_pallet([&"gurken", &"gurken", &"gurken", &"gurken"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+		_game._add_pallet([&"gurken", &"gurken", &"gurken", &"gurken"], Hall.inbound_place(slot)).fresh = true
 	await physics_frames(3)
 	check(_game.free_inbound_slots().size() == 1, "Frei: %s" % [_game.free_inbound_slots()])
 	_game._restock({&"aepfel": 50, &"gurken": 50})

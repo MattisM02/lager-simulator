@@ -484,7 +484,7 @@ static func _to_store(player: Player, full := true, vehicle: Vehicle = null) -> 
 	var open := fresh.filter(func(pallet: Pallet) -> bool:
 			return not all.any(func(other: Pallet) -> bool:
 				var off := other.global_position - pallet.global_position
-				return other != pallet and absf(off.x) < 1.0 and off.z > 0.5 and off.z < IN_FRONT and absf(off.y) < 1.0))
+				return other != pallet and absf(off.z) < 1.0 and off.x > 0.5 and off.x < IN_FRONT and absf(off.y) < 1.0))
 	var choice := open if open else fresh
 	var best := _nearest(player, choice) as Pallet
 	# Beim Rangieren ist ständig eine andere die nächste: Es bleibt bei der gezeigten, bis eine deutlich näher liegt.

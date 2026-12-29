@@ -93,7 +93,7 @@ func test_planning_from_above_starts_only_in_the_hall() -> void:
 	await _start()
 	var rig := _player.rig
 	var outside := {"Parkplatz": Entrance.CAR_SPOT, "Podest": Vector3(Entrance.LANDING.get_center().x, 0, Entrance.FRONT_DOOR), "Flur": Vector3(Entrance.HALLWAY, 0, 40.0),
-			"Flur vor der Öffnung": Vector3(Entrance.HALLWAY, 0, Entrance.HALL_DOOR), "Lagerraum": Vector3(21.6, 0, 44.0), "Umkleide": Entrance.MEN_LOCKER, "Kantine": Entrance.CANTEEN_TABLES[0]}
+			"Flur vor der Öffnung": Vector3(Entrance.HALLWAY, 0, Entrance.HALL_DOOR), "Lagerraum": Vector3(21.6, 0, Entrance.STORE_DOOR), "Umkleide": Entrance.MEN_LOCKER, "Kantine": Entrance.CANTEEN_TABLES[0]}
 	for place: String in outside:
 		await _stand(outside[place])
 		rig.zoom_target = 0.0
@@ -103,7 +103,7 @@ func test_planning_from_above_starts_only_in_the_hall() -> void:
 			_player.zoom(1)
 		check(not rig.is_plan() and rig.zoom_target == CameraRig.THIRD_FAR, "%s: Rad endet nicht bei der Außenansicht: %.2f" % [place, rig.zoom_target])
 		check(not "Planen" in _day.offer(), "%s: Planung angeboten" % place)
-	var inside := {"Halle": Vector3(0, 0, 0), "An der Öffnung": Entrance.HALL_SPOT, "Stempeluhr": Entrance.CLOCK, "Büro": Office.DESK, "Ladehof": Vector3(0, Hall.YARD_Y, Hall.NORTH - 6.0)}
+	var inside := {"Halle": Vector3(0, 0, 16), "An der Öffnung": Entrance.HALL_SPOT, "Stempeluhr": Entrance.CLOCK, "Büro": Office.DESK, "Ladehof": Vector3(Hall.WEST - 6.0, Hall.YARD_Y, 16)}
 	for place: String in inside:
 		_player.global_position = inside[place]
 		rig.zoom_target = 0.0

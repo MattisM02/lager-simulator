@@ -126,6 +126,8 @@ static var _floor_look: ShaderMaterial
 var _lamps: Array[Light3D] = []
 ## Gestrichelter Umriss je Bereich, der noch nicht freigeschaltet ist.
 var _edges := {}
+## Steht, sobald die Kühle freigeschaltet ist.
+var cool_room: CoolRoom
 ## Grundflächen der Stufen vor den Notausgängen
 var _steps: Array[Rect2] = []
 var _gleam := 1.0
@@ -228,6 +230,7 @@ func _show_open() -> void:
 		return
 	for zone: StringName in _edges:
 		(_edges[zone] as Node3D).visible = zone not in open_zones
+	_show_cool_room()
 	var gleam := Site.value("lamps") as float
 	for lamp: Light3D in _lamps:
 		# Wie viel der Fläche darunter offen ist. Vom Eingang bis zu den Toren ist es vom ersten Tag an hell.
@@ -239,6 +242,27 @@ func _show_open() -> void:
 		lamp.light_energy = LAMP_ENERGY * lamp.get_meta("rows") * gleam * lerpf(DIMMED, 1.0, free)
 		# Danach richtet sich auch die goldene Welle, wenn sie wieder abklingt.
 		lamp.set_meta(&"energy", lamp.light_energy)
+		if cool_room and Areas.COOL.has_point(area.get_center()):
+			lamp.light_color = CoolRoom.LIGHT
+
+
+func _show_cool_room() -> void:
+	var wanted := &"kuehle" in open_zones
+	if wanted == (cool_room != null):
+		return
+	if wanted:
+		cool_room = CoolRoom.new()
+		add_child(cool_room)
+		for part in cool_room.high:
+			_fade(part)
+		_fixed_fading.append_array(cool_room.high)
+	else:
+		for part in cool_room.high:
+			_fixed_fading.erase(part)
+			_shown_fading.erase(part)
+			_fading.erase(part)
+		cool_room.queue_free()
+		cool_room = null
 
 
 ## Gestrichelte Umrisse der Bereiche, die noch nicht freigeschaltet sind.
@@ -522,6 +546,17 @@ func _build_floor() -> void:
 				var from: Vector3 = stack * line[0]
 				var to: Vector3 = stack * line[1]
 				_line(lines, yellow, Vector2(from.x, from.z), Vector2(to.x, to.z))
+	for field in Areas.FIELDS:
+		var area: Rect2 = field[1]
+		var cells := Vector2i(area.size / Areas.PITCH + Vector2(0.01, 0.01))
+		var last := area.position + Vector2(cells) * Areas.PITCH
+		for i in cells.x + 1:
+			var x := area.position.x + i * Areas.PITCH.x
+			_line(lines, yellow, Vector2(x, area.position.y), Vector2(x, last.y))
+		for i in cells.y + 1:
+			var z := area.position.y + i * Areas.PITCH.y
+			_line(lines, yellow, Vector2(area.position.x, z), Vector2(last.x, z))
+		lines.box(yellow, Vector3(1.0, 0.008, last.y - area.position.y), Vector3(field[2], 0.003, (area.position.y + last.y) / 2))
 	# Farbfelder hinter der dunklen Bodenschrift
 	for x: float in INBOUND_GATES + outbound_gates():
 		lines.box(yellow, Vector3(1.0, 0.008, 2.5), from_docks(Vector3(x, 0.003, _gate_label(x))))
@@ -1376,6 +1411,10 @@ func _build_signs() -> void:
 		names[outbound_gates()[i]] = "WA %d" % (i + 1)
 	for x: float in names:
 		_floor_text(names[x], from_docks(Vector3(x, 0, _gate_label(x))), Lettering.GROUND, FLOOR_INK)
+	for field in Areas.FIELDS:
+		var area: Rect2 = field[1]
+		var rows := floorf(area.size.y / Areas.PITCH.y + 0.01)
+		_floor_text(field[0], Vector3(field[2], 0, area.position.y + rows * Areas.PITCH.y / 2), Lettering.GROUND, FLOOR_INK)
 	# Bereiche an den Stützen
 	var blue := Geo.paint(Site.color("sign"))
 	var row_z := COLUMN_FROM
