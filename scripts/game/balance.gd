@@ -58,11 +58,18 @@ const LAYER_PAY := 4.0
 ## Beim Setzen hält man den Griff so, dass er nur bis hier reicht (m), aber höchstens so viel tiefer als sonst.
 const SET_VIEW := 1.0
 const SET_LOWEST := 0.38
+## Beim Zielen auf die Palette ist der Griff in den Händen so durchsichtig, wenn er groß ist (über so vielen Metern).
+const SET_THROUGH := 0.6
+const SET_BULKY := 0.3
+## So schnell (m/s) klingt es, wenn man eine Packung ordentlich absetzt.
+const SET_DOWN := 0.5
 ## So viele Griffe trägt man ohne Tragegurt; er bringt je zwei Kisten einen dazu.
 const CARRIED_GRIPS := 2
 ## Höher als das (m, ab Holzfläche) lässt sich nichts stellen, und so hoch (m, ab Boden) sind Aufträge geplant.
 const STACK_TOP := 1.856
 const STACK_PLAN := Vector2(1.8, 1.95)
+## So viel tiefer (m) darf die oberste Lage stellenweise enden: Oben muss nicht alles eben sein.
+const STACK_STEP := 0.3
 ## Stürzt etwas herunter, ist jede Packung mit dieser Wahrscheinlichkeit eingedrückt.
 const CRUSH_CHANCE := 0.15
 ## Bruch nach Tempo beim Aufprall (m/s), für jede lose Packung, ob gestürzt oder geworfen: Bis x hält sie immer, ab y nie,
@@ -82,9 +89,17 @@ const CRUSH_MOST := 0.3
 ## Prämie für einen Stapel, der fest steht, dicht ist (Anteil am Raum) und nichts Eingedrücktes enthält.
 const NEAT_FACTOR := 1.15
 const NEAT_DENSITY := 0.55
+## Im Verband gestapelt: So viele Griffe über der ersten Lage liegen auf mindestens zweien.
+const BOND_FACTOR := 1.05
+const BOND_SHARE := 0.3
 ## Ruppig ist Fahren ab dieser Beschleunigung (m/s²), quer oder beim Bremsen; ein Anstoß zählt so viel je m/s.
 const ROUGH_RIDE := 4.0
 const ROUGH_BUMP := 0.35
+## Schaukelt die Ladung sich auf, bleiben so viele Sekunden, um langsamer zu werden, ehe sie fällt. Ein Rempler allein
+## schaukelt sie höchstens so weit auf (1 = Kippgrenze), je Sekunde ruhiger Fahrt wird es so viel weniger.
+const SWING_RESCUE := 1.2
+const SWING_MOST := 1.2
+const SWING_CALM := 0.35
 
 # --- Aufträge ---
 
@@ -105,13 +120,19 @@ const MORE_KINDS_FROM := 9
 const FRUIT_FIRST := 2
 const SHELF_SHARE := 0.4
 ## So viele Verpackungen gibt es am ersten Tag, und so viele kommen je Lagerstufe dazu.
-const FIRST_PACKS := 8
+const FIRST_PACKS := 10
 const PACKS_PER_LEVEL := 4
-## Sorten in einem Auftrag mit Regalware, zuerst und ab MORE_KINDS_FROM.
-const SHELF_KINDS: Array[Vector2i] = [Vector2i(3, 4), Vector2i(3, 5)]
+## So knifflig ist ein Auftrag mit Regalware ab dieser Lagerstufe: wie viele Sorten, wie viele verschiedene Formen
+## (Viertel, halbes Viertel, langer Riegel) mindestens, und wie viele gleiche Griffe höchstens.
+const SHELF_STAGES: Array[Dictionary] = [
+	{"level": 1, "kinds": Vector2i(3, 4), "shapes": 2, "same": 6},
+	{"level": 3, "kinds": Vector2i(4, 4), "shapes": 2, "same": 5},
+	{"level": 6, "kinds": Vector2i(4, 5), "shapes": 3, "same": 5},
+	{"level": 10, "kinds": Vector2i(5, 5), "shapes": 3, "same": 4},
+]
 ## Regalware packt sich langsamer als Obst: so viel mehr Zeit rechnet die Bestzeit, und so viel mehr zahlt der Kunde.
 const SHELF_EFFORT := 1.5
-const SHELF_FACTOR := 1.3
+const SHELF_FACTOR := 1.0
 ## So viel mehr zahlt der Kunde am Express-Tor.
 const EXPRESS := 1.5
 ## Fährt ein Lkw voll ab, gibt es diesen Anteil vom Lohn seiner Aufträge obendrauf.

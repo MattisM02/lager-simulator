@@ -74,9 +74,27 @@ func test_a_pack_without_a_look_becomes_a_plain_carton() -> void:
 
 
 func test_prints_belong_to_the_catalog() -> void:
+	check(FileAccess.get_file_as_string("res://assets/textures/pack_faces.key") == PackModels.print_key(), "Fernansichten veraltet: tools/pack_faces.gd laufen lassen")
 	check(FileAccess.get_file_as_string("res://assets/textures/packs.key") == PackModels.print_key(), "Aufdrucke veraltet: tools/pack_prints.gd laufen lassen")
 	var sheet: Texture2D = load(PackModels.PRINTS)
 	check(sheet.get_size() == Vector2(PackModels.COLUMNS, PackModels.rows()) * PackModels.CELL, "Bild ist %s groß" % sheet.get_size())
+
+
+## Ferne Paletten sind wenige Dreiecke und teilen sich Netz und Schatten, sonst fasst der Renderer sie nicht zusammen.
+func test_far_pallets_are_cheap_and_shared() -> void:
+	for good in Packs.listing():
+		var mesh := Packs.far_mesh(good)
+		check(mesh.get_aabb().size.is_equal_approx(Packs.CATALOG[good].size), "%s: Kasten für die Ferne hat falsches Maß" % good)
+		check(mesh.surface_get_array_index_len(0) == 30, "%s: Kasten hat zu viele Dreiecke" % good)
+	var a := PackView.new()
+	var b := PackView.new()
+	a.show_sorted(&"marmelade", 120)
+	b.show_sorted(&"marmelade", 120)
+	check(a._block.mesh == b._block.mesh and a._block_shadow.mesh == b._block_shadow.mesh, "Gleiche Paletten haben eigene Netze")
+	b.show_sorted(&"marmelade", 60)
+	check(a._block.mesh != b._block.mesh and b._block.mesh.get_aabb().size.y < a._block.mesh.get_aabb().size.y, "Halbe Palette sieht in der Ferne voll aus")
+	a.free()
+	b.free()
 
 
 func test_every_pack_has_a_voice_and_harder_is_louder() -> void:

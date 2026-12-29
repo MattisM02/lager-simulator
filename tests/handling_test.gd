@@ -740,7 +740,11 @@ func test_handling_sorts_a_mess_piece_by_piece() -> void:
 		await get_tree().process_frame
 		var signs := _player.tidy._signs.filter(func(it: GlyphSprite) -> bool: return it.visible)
 		var broken := signs.filter(func(it: GlyphSprite) -> bool: return it.id == &"tonne" and it.modulate == Tidy.BROKEN)
-		check(signs.size() == 9 and broken.size() == 5, "%d Zeichen, %d davon für Kaputtes" % [signs.size(), broken.size()])
+		# Nur über dem Nächsten: Ein ganzer Haufen Zeichen verdeckt, was da liegt.
+		var near := _lying().map(func(thing: Node3D) -> float: return _player.tidy._far(thing))
+		near.sort()
+		check(signs.size() == Assist.SIGNS and broken.size() == 2, "%d Zeichen, %d davon für Kaputtes" % [signs.size(), broken.size()])
+		check(signs.all(func(it: GlyphSprite) -> bool: return Vector2(it.global_position.x - FREE.x, it.global_position.z - FREE.z).length() < near[Assist.SIGNS] + 0.1), "Zeichen über Entferntem")
 		var presses := 0
 		while not _lying().is_empty() and presses < 20:
 			_look_at(_lying()[0].grip_point())

@@ -144,6 +144,8 @@ class Card extends PanelContainer:
 		_grid.visible = not slim and not bare
 		# Lange Namen der Regalware brauchen die ganze Breite.
 		_grid.columns = 1 if order.is_stacked() else 2
+		for cell: Control in _grid.get_children():
+			cell.custom_minimum_size.x = (WIDTH - 28.0) / _grid.columns
 		for i in _minis.size():
 			_minis[i].visible = slim and i < goods.size()
 			if _minis[i].visible:

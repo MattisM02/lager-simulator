@@ -4,9 +4,9 @@ extends PanelContainer
 ## sieht gedämpft aus, lässt sich aber anklicken - dann sagt das Spiel, was fehlt.
 
 ## Bleibt nach allen Aufträgen weniger als eine halbe Palette übrig, wird die Ware knapp.
-## So viele Waren stehen nebeneinander; die übrigen auf weiteren Seiten. Jede behält ihren Platz.
-const PER_PAGE := 4
-const TILE := Vector2(114, 90)
+## So viele Waren sind mindestens zu sehen; die übrigen rollt das Mausrad herbei. Jede behält ihren Platz.
+const LEAST := 4
+const TILE := Vector2(104, 90)
 const UNDO := "Strg+Z"
 ## Tasten stehen nur da, solange man etwas in der Hand hat.
 const TOOL_HINTS := [["turn_object", "Drehen"], [UNDO, "Rückgängig"], ["Rechtsklick", "Weglegen"]]
@@ -159,9 +159,7 @@ var _tools := {}
 var _goods := {}
 var _pictures: Pictures
 var _supply: HBoxContainer
-var _pager: Control
-var _page_text: Label
-var _page := 0
+var _roll := ScrollContainer.new()
 var _hall: Tile
 ## Läuft nach dem ersten Druck auf die Halle: Erst der zweite baut.
 var _hall_ask: SceneTreeTimer
@@ -236,39 +234,21 @@ func _init(game: Game, pictures: Pictures) -> void:
 
 	_pictures = pictures
 	_supply = _group("Ware bestellen · je Palette")
-	# Das Blättern steht neben der Überschrift: Die Leiste wird davon weder breiter noch höher.
-	var pager := Control.new()
-	pager.mouse_filter = MOUSE_FILTER_IGNORE
-	pager.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	_supply.get_parent().get_child(0).add_child(pager)
-	for step: int in [-1, 1]:
-		var arrow := Button.new()
-		arrow.text = "‹" if step < 0 else "›"
-		arrow.focus_mode = FOCUS_NONE
-		arrow.add_theme_font_size_override("font_size", Ui.BODY)
-		arrow.set_anchors_and_offsets_preset(PRESET_CENTER_RIGHT)
-		arrow.offset_left = -84.0 if step < 0 else -26.0
-		arrow.offset_right = arrow.offset_left + 26.0
-		arrow.offset_top = -12.0
-		arrow.offset_bottom = 12.0
-		for state: String in ["normal", "hover", "pressed"]:
-			arrow.add_theme_stylebox_override(state, Ui.box(Ui.RAISED if state == "normal" else Color(1, 1, 1, 0.16), 5, 0, Ui.EDGE))
-		arrow.pressed.connect(turn_page.bind(step))
-		pager.add_child(arrow)
-	_page_text = Ui.label(pager, Ui.SMALL, Ui.MUTED)
-	_page_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_page_text.set_anchors_and_offsets_preset(PRESET_CENTER_RIGHT)
-	_page_text.offset_left = -58.0
-	_page_text.offset_right = -26.0
-	_page_text.offset_top = -12.0
-	_page_text.offset_bottom = 12.0
-	_page_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_pager = pager
+	var shelf := _supply.get_parent()
+	shelf.remove_child(_supply)
+	_roll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	_roll.size_flags_vertical = SIZE_EXPAND_FILL
+	_roll.scroll_horizontal_custom_step = TILE.x + 6.0
+	shelf.add_child(_roll)
+	_roll.add_child(_supply)
 	_add_goods()
 	visibility_changed.connect(_open_needed)
 	var row := in_order()
 	for i in mini(row.size(), 10):
-		(row[i] as Tile).show_key(str((i + 1) % 10))
+		# Bei den Waren steht dort die Stufe.
+		if row[i] not in _goods.values():
+			(row[i] as Tile).show_key(str((i + 1) % 10))
 	# Wer die Planung mit der Maus auf einer Ware verlässt, soll sie nicht weiter suchen.
 	visibility_changed.connect(point_at.bind(null))
 	for tile: Tile in tiles():
@@ -285,7 +265,6 @@ func _watch(tile: Tile) -> void:
 
 ## Kacheln für alles, was neu im Sortiment ist.
 func _add_goods() -> void:
-	var first := in_order().filter(func(tile: Tile) -> bool: return tile not in _goods.values()).size()
 	for good in Goods.listed():
 		if _goods.has(good) or not _pictures.goods.has(good):
 			continue
@@ -293,31 +272,16 @@ func _add_goods() -> void:
 		tile.gui_input.connect(_take_back.bind(good))
 		_goods[good] = tile
 		_supply.add_child(tile)
-		var key := first + (_goods.size() - 1) % PER_PAGE
-		if key < 10:
-			tile.show_key(str((key + 1) % 10))
 		_watch(tile)
-	_show_page()
+		# Wer auf eine angeschnittene Kachel zeigt, holt sie ganz herein. So geht es auch mit dem Gamepad.
+		tile.mouse_entered.connect(_roll.ensure_control_visible.bind(tile))
+	var shown := mini(_goods.size(), LEAST)
+	_roll.custom_minimum_size.x = shown * (TILE.x + 6.0) - 6.0
+	# Was sonst leer bliebe, gehört den Waren.
+	_roll.get_parent().size_flags_horizontal = SIZE_EXPAND_FILL if _goods.size() > LEAST else SIZE_FILL
 
 
-func pages() -> int:
-	return ceili(float(_goods.size()) / PER_PAGE)
-
-
-func turn_page(step: int) -> void:
-	_page = posmod(_page + step, pages())
-	_show_page()
-
-
-func _show_page() -> void:
-	var tiles_there := _goods.values()
-	for i in tiles_there.size():
-		tiles_there[i].visible = i / PER_PAGE == _page
-	_page_text.text = "%d/%d" % [_page + 1, pages()]
-	_pager.visible = pages() > 1
-
-
-## Beim Öffnen steht die Seite da, auf der einem Auftrag etwas fehlt.
+## Beim Öffnen steht da, was einem Auftrag fehlt.
 func _open_needed() -> void:
 	if not is_visible_in_tree():
 		return
@@ -330,8 +294,9 @@ func _open_needed() -> void:
 
 
 func show_good(good: StringName) -> void:
-	_page = _goods.keys().find(good) / PER_PAGE
-	_show_page()
+	# Neue Kacheln haben erst nach dem nächsten Bild ihren Platz.
+	await get_tree().process_frame
+	_roll.ensure_control_visible(_goods[good])
 
 
 func _hint_row(rows: Node, list: Array) -> HBoxContainer:
@@ -368,7 +333,8 @@ func tiles() -> Array:
 func in_order() -> Array:
 	var result := []
 	for group in _row.get_children():
-		result.append_array(group.get_child(1).get_children().filter(func(tile: Node) -> bool: return tile is Tile and (tile not in _goods.values() or tile.visible)))
+		var tiles_there: Node = group.get_child(1) if group.get_child(1) != _roll else _supply
+		result.append_array(tiles_there.get_children().filter(func(tile: Node) -> bool: return tile is Tile))
 	return result
 
 

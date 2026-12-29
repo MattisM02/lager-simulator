@@ -72,6 +72,9 @@ var _tries := 0
 var _wait := 0
 var _from_side := 1.0
 var _blocked := 0
+## So oft festgehangen, seit es zuletzt weiterging.
+var _jammed := 0
+var _gets_on := 0
 var _walked := 0.0
 var _was := Vector3.INF
 var _called := -600
@@ -295,6 +298,10 @@ func _play() -> void:
 		# Bestellt wird sonst mit einem Klick in der Planung.
 		print("%5.1f s      bestellt %s" % [_frame / 60.0, step.good])
 		_game.order_goods(step.good)
+	if step.get("note", "") == "umstapeln" and step.key == "put_down" and _player.carried:
+		print("%5.1f s      stellt ab" % (_frame / 60.0))
+		_tap("LB" if _pad else "F", 20)
+		return
 	if step.get("note", "") == "umstapeln" and "wieder nehmen" in _player.prompt():
 		print("%5.1f s      stapelt um" % [_frame / 60.0])
 		_tap("Q", 3)
@@ -375,6 +382,11 @@ func _walk(step: Dictionary) -> void:
 		_corner = Vector3.INF
 		_escape = 50
 		_bend = -0.9 if _bend > 0.0 else 0.9
+	_gets_on -= 1
+	if _gets_on > 0 and tr("%s fahren").trim_prefix("%s") in _player.prompt():
+		_gets_on = 0
+		_tap("X" if _pad else "E", 3)
+		return
 	var next := _next_point(step.at)
 	if to.length() >= 2.7:
 		_look_to(next + Vector3.UP * 1.2)
@@ -391,6 +403,10 @@ func _walk(step: Dictionary) -> void:
 		_aside = 60 + 30 * mini(_tight, 8)
 		_wedged = _frame
 		_side = &"left" if _side == &"right" else &"right"
+		_jammed += 1
+		if _jammed % 4 == 0:
+			# Zwischen Regal und Fahrzeug eingeklemmt: aufsteigen und damit weiter.
+			_gets_on = 60
 	_aside -= 1
 	if _aside > 0 and _tight >= 2:
 		_move(&"back", _side)
@@ -456,9 +472,11 @@ func _stack(step: Dictionary) -> void:
 		_tries += 1
 
 
-## Wohin der nächste Griff gehört: in die tiefste Lücke, die ihn gut trägt.
+## Wohin der nächste Griff gehört: in die tiefste Lücke, die ihn gut trägt und nach der auch der Rest noch passt.
 func _next_place(pallet: Pallet, good: StringName) -> Stack.Piece:
-	return (pallet.stack.copy() if pallet.stack else Stack.new()).place(good, mini(_player.carried.count(good), Stack.grip(good)))
+	var stack := pallet.stack.copy() if pallet.stack else Stack.new()
+	var order := Order.best_for(_game.orders, pallet, _player.carried)
+	return stack.place(good, mini(_player.carried.count(good), Stack.grip(good)), 0, order.lines if order and order.is_stacked() else {})
 
 
 ## Sucht mit dem Blick, bis die Vorschau dort läge, wie man es mit der Maus täte. INF, wenn der Platz verdeckt ist.
