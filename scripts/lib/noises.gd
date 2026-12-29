@@ -172,7 +172,6 @@ const LOOPS := {
 	&"beep": {"volume": -10.0, "reach": 50.0},
 	&"road": {"volume": -1.0, "reach": 60.0},
 	&"belt": {"volume": 3.0, "reach": 16.0},
-	&"fan": {"volume": 0.0, "reach": 20.0},
 	&"train": {"volume": -1.0, "reach": 380.0},
 	&"jet": {"volume": -1.0, "reach": 380.0},
 	&"horn": {"volume": 3.0, "reach": 380.0},

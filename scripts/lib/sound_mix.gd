@@ -17,7 +17,7 @@ const GROUPS := {
 ## Was hier fehlt, gehört zu "arbeit".
 const MEMBERS := {
 	&"leise": [&"duck", &"tap", &"tap_turn", &"flush", &"soap", &"paper_towel", &"wc_fan", &"hanger", &"step_tile", &"step_concrete", &"matze_grumble",
-			&"matze_throat", &"matze_sigh", &"matze_keys", &"matze_tap", &"handle_wood", &"handle_steel", &"handle_glass", &"swing_wood", &"swing_steel", &"swing_glass", &"door_closer", &"step", &"step_out", &"step_wet", &"step_spill", &"drip", &"clothes", &"keys", &"coffee", &"film", &"office", &"fan", &"belt",
+			&"matze_throat", &"matze_sigh", &"matze_keys", &"matze_tap", &"handle_wood", &"handle_steel", &"handle_glass", &"swing_wood", &"swing_steel", &"swing_glass", &"door_closer", &"step", &"step_out", &"step_wet", &"step_spill", &"drip", &"clothes", &"keys", &"coffee", &"film", &"office", &"belt",
 			&"agree", &"meeting", &"typing", &"chair", &"jack_stop"],
 	&"weithin": [&"collapse"],
 	&"laut": [&"bt_honk", &"pallet_down_full", &"pallet_ram", &"pallet_down", &"pallet_rack", &"impact", &"honk", &"hiss", &"shutter", &"bottle_break", &"bottles_break", &"bin_glass", &"beep", &"lights_on", &"shift_bell"],

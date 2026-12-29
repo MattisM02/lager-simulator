@@ -20,8 +20,7 @@ func test_the_hall_uses_only_the_named_heights() -> void:
 
 func test_lit_boards_hold_their_longest_line() -> void:
 	var face := Ui.hall_font()
-	for line: Array in [["LKW FÜLLEN: PRÄMIE", Lettering.HALL, GateBoards.SIZE.x], ["NOCH 2 BIS +€1,500", Lettering.HALL, GateBoards.SIZE.x],
-			["EILAUFTRAG", Lettering.HALL, RushSign.SIZE.x], ["0:00  ×2", Lettering.GROUND, RushSign.SIZE.x]]:
+	for line: Array in [["EILAUFTRAG", Lettering.HALL, RushSign.SIZE.x], ["0:00  ×2", Lettering.GROUND, RushSign.SIZE.x]]:
 		var wide: float = face.get_string_size(line[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 100).x / 100.0 * line[1]
 		check(wide < line[2] - 0.15, "„%s“ braucht %.2f von %.2f m" % [line[0], wide, line[2]])
 

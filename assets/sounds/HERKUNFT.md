@@ -81,7 +81,6 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | drop_sack_1 … _3.wav | 178846 | – |
 | drop_shrink_1 … _3.wav | 215476, 388572 | – |
 | duck_1 … _3.ogg | 221650 | – |
-| fan.ogg | 362431 | Aufnahme im Takt der Flügel moduliert |
 | far_1 … _6.ogg | 153362, 215476, 386172, 386173, 386222, 386223, 386224, 386226, 414820, 415333 | dazu ausschwingender Körper oder Körnung |
 | far_beep_1 … _2.ogg | 340707 | – |
 | film_1 … _4.ogg | 431211, 431213 | – |

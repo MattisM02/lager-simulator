@@ -72,8 +72,6 @@ const DOOR_HEIGHT := 2.05
 const EAST_OPENING := Vector2(3.8, CUT)
 ## Tür vom Flur in den Lagerraum, der als Einbau in der Halle steht (Mitte).
 const STORE_DOOR := 49.3
-## Schwarze Bretter an beiden Längswänden.
-const NOTICES: Array[float] = [22.6, 33.2, 44.0, 53.0]
 const SOUTH_EXITS: Array[float] = [-12.5, 7.0]
 ## Tore zum großen Parkplatz, nur Kulisse: Sie bleiben zu, außen steht je eine Wechselbrücke davor.
 const SOUTH_GATES: Array[float] = [-16.0, 3.5]
@@ -429,7 +427,6 @@ func _build_floor() -> void:
 	# Farbfelder hinter der dunklen Bodenschrift
 	for x: float in INBOUND_GATES + outbound_gates():
 		lines.box(yellow, Vector3(2.5, 0.008, 1.0), Vector3(x, 0.003, _gate_label(x)))
-	lines.box(yellow, Vector3(2.1, 0.008, 0.36), EMPTY_STACK + Vector3(0, 0.003, 1.36))
 	# Pfeile auf dem Fahrweg: rechts fahren
 	var white := yellow.duplicate() as ShaderMaterial
 	white.set_shader_parameter("color", Color(0.9, 0.9, 0.88))
@@ -451,7 +448,6 @@ func _build_floor() -> void:
 	var walker := NORTH + 6.0
 	while walker < MAX_SOUTH - 2.0:
 		_walker(lines, white, Vector3(3.35, 0.003, walker))
-		_floor_text("FUSSWEG", Vector3(3.35, 0, walker + 0.95), Lettering.GATE, Color(0.93, 0.93, 0.9))
 		walker += 9.0
 	var walk := MORNING_WALK.get_center()
 	lines.box(green, Vector3(MORNING_WALK.size.x, 0.008, MORNING_WALK.size.y), Vector3(walk.x, 0.001, walk.y))
@@ -651,9 +647,6 @@ func _build_wall_fittings() -> void:
 	var steel := Geo.material(Color(0.6, 0.62, 0.64), 0.4, 0.7)
 	var gray := Wear.plastic(Color(0.7, 0.71, 0.71), 0.5)
 	var dark := Geo.material(Color(0.07, 0.07, 0.08), 0.7)
-	var red := Geo.paint(Color(0.75, 0.04, 0.03))
-	var green := Geo.paint(Color(0.02, 0.45, 0.22))
-	var white := Geo.material(Color(0.92, 0.92, 0.9), 0.6)
 	var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
 	var low := Geo.new()
 	var high := Geo.new()
@@ -665,37 +658,11 @@ func _build_wall_fittings() -> void:
 		high.box(steel, Vector3(0.24, 0.015, length - 0.4), at.call(0.14, 4.1, middle))
 		for edge: float in [0.02, 0.26]:
 			high.box(steel, Vector3(0.012, 0.08, length - 0.4), at.call(edge, 4.14, middle))
-		for i in 4:
-			high.rod([dark, gray, dark, red][i], 0.016, at.call(0.07 + i * 0.045, 4.125, NORTH + 0.3), at.call(0.07 + i * 0.045, 4.125, MAX_SOUTH - 0.3), 6)
-		high.rod(red, 0.045, at.call(0.12, 3.82, NORTH + 0.1), at.call(0.12, 3.82, MAX_SOUTH - 0.1))
+		for i in 3:
+			high.rod([dark, gray, dark][i], 0.016, at.call(0.07 + i * 0.045, 4.125, NORTH + 0.3), at.call(0.07 + i * 0.045, 4.125, MAX_SOUTH - 0.3), 6)
 		for i in int(length / 2.5):
 			var z := NORTH + 1.2 + i * 2.5
 			high.box(steel, Vector3(0.26, 0.03, 0.04), at.call(0.13, 4.08, z))
-			high.box(steel, Vector3(0.14, 0.04, 0.03), at.call(0.07, 3.76, z))
-			high.cylinder(red, 0.06, 0.05, at.call(0.12, 3.82, z + 1.25), Vector3(90, 0, 0), -1.0, 10)
-		# Heizlüfter blasen schräg in die Halle
-		var heater := NORTH + 8.0
-		while heater < MAX_SOUTH - 1.0:
-			if _at_gate(side, heater) or side > 0.0 and heater > STORE_ROOM.position.y - 1.0:
-				heater += 14.0
-				continue
-			high.box(gray, Vector3(0.42, 0.72, 0.86), at.call(0.36, 3.2, heater), Vector3.ZERO, 0.04)
-			high.box(dark, Vector3(0.02, 0.56, 0.7), at.call(0.575, 3.2, heater))
-			for i in 7:
-				high.box(gray, Vector3(0.05, 0.012, 0.7), at.call(0.59, 2.96 + i * 0.08, heater), Vector3(0, 0, side * 30))
-			high.box(steel, Vector3(0.3, 0.04, 0.05), at.call(0.15, 3.6, heater))
-			for i: float in [-0.25, 0.25]:
-				high.rod(steel, 0.025, at.call(0.2, 3.5, heater + i), at.call(0.2, 4.1, heater + i), 8)
-			heater += 14.0
-		var letter := NORTH + 3.6
-		while letter < MAX_SOUTH - 1.0:
-			if _at_gate(side, letter):
-				letter += 14.0
-				continue
-			var label := Geo.sign_text(_content, "A" if side < 0 else "B", at.call(0.012, 3.05, letter), Lettering.GROUND, Site.color("wall"), -side * 90.0)
-			label.shaded = true
-			_fade(label)
-			letter += 14.0
 		# Leitung mit Schaltkasten
 		# Im Osten rücken sie von der Öffnung zum Flur, der Stempeluhr und dem Lagerraum weg.
 		for z: float in [-9.5, 3.5, 20.5, 30.5, 40.5, 50.5] if side < 0 else [-7.0, 10.9, 20.5, 35.5]:
@@ -704,28 +671,6 @@ func _build_wall_fittings() -> void:
 				low.rod(gray, 0.018, at.call(0.02, 1.5, z), at.call(0.02, CUT, z), 6)
 				low.box(gray, Vector3(0.1, 0.3, 0.2), at.call(0.05, 1.5, z), Vector3.ZERO, 0.015)
 				low.box(dark, Vector3(0.012, 0.05, 0.05), at.call(0.105, 1.55, z))
-		for z: float in [-14.0, 16.0, 26.0, 36.0, 46.0] if side < 0 else [-14.0, 16.0, 29.4]:
-			if z > MAX_SOUTH - 2.0 or _at_gate(side, z, 0.0) or _at_gate(side, z + 1.3, 0.0):
-				continue
-			# Wandhydrant mit Schild
-			low.box(red, Vector3(0.2, 0.8, 0.74), at.call(0.1, 1.5, z), Vector3.ZERO, 0.015)
-			low.box(dark, Vector3(0.006, 0.7, 0.008), at.call(0.203, 1.5, z - 0.33))
-			low.box(steel, Vector3(0.03, 0.12, 0.03), at.call(0.21, 1.5, z + 0.28), Vector3.ZERO, 0.008)
-			low.box(red, Vector3(0.012, 0.28, 0.28), at.call(0.008, 2.14, z), Vector3.ZERO, 0.003)
-			low.ring(white, 0.065, 0.014, at.call(0.012, 2.15, z), Vector3(0, 0, 90))
-			low.box(white, Vector3(0.012, 0.025, 0.1), at.call(0.012, 2.06, z + 0.05))
-			# Verbandskasten
-			low.box(green, Vector3(0.16, 0.42, 0.42), at.call(0.08, 1.52, z + 1.3), Vector3.ZERO, 0.015)
-			low.box(green, Vector3(0.012, 0.28, 0.28), at.call(0.008, 2.14, z + 1.3), Vector3.ZERO, 0.003)
-			for spot in [[0.162, 1.52, 0.2], [0.014, 2.14, 0.17]]:
-				low.box(white, Vector3(0.006, spot[2], spot[2] * 0.32), at.call(spot[0], spot[1], z + 1.3))
-				low.box(white, Vector3(0.006, spot[2] * 0.32, spot[2]), at.call(spot[0], spot[1], z + 1.3))
-		_ram_guard(low, side)
-		for z: float in NOTICES:
-			# Im Osten hängt nichts an der Öffnung zum Flur und im Lagerraum.
-			var taken := side > 0.0 and (absf(z - EAST_DOOR) < 4.5 or z > STORE_ROOM.position.y - 1.0)
-			if z < MAX_SOUTH - 1.5 and not taken and not _at_gate(side, z, 0.8):
-				_notice_board(low, side, z)
 		# Schaltschrank in der Nordecke
 		low.box(gray, Vector3(0.28, 1.9, 0.9), at.call(0.14, 1.0, NORTH + 1.4), Vector3.ZERO, 0.02)
 		low.box(dark, Vector3(0.006, 1.8, 0.01), at.call(0.283, 1.0, NORTH + 1.4))
@@ -739,38 +684,7 @@ func _build_wall_fittings() -> void:
 	_fade(_indoor(high.instance(_content, "FittingsHigh")))
 
 
-## Gelbes Rohr auf Pfosten am Fuß der Längswand, mit Lücke an der Tür.
-func _ram_guard(geo: Geo, side: float) -> void:
-	var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
-	var black := Geo.paint(Color(0.05, 0.05, 0.055))
-	var door := SIDE_EXITS[0 if side < 0 else 1]
-	# Im Osten bleibt auch die Stempeluhr neben der Öffnung frei.
-	var gap := Vector2(door - 1.0, door + 1.0) if side < 0 else Vector2(minf(door - EAST_OPENING.x / 2, Entrance.CLOCK.z - 1.0) - 0.1, maxf(door + EAST_OPENING.x / 2, Entrance.CLOCK.z + 1.0) + 0.1)
-	for part: Vector2 in [Vector2(NORTH + 2.2, gap.x), Vector2(gap.y, STORE_ROOM.position.y - 0.2)] if side > 0.0 else _guarded_west():
-		var x := side * (EAST - 0.13)
-		for y: float in [0.24, 0.48]:
-			geo.rod(yellow, 0.045, Vector3(x, y, part.x), Vector3(x, y, part.y), 10)
-		var count := maxi(roundi((part.y - part.x) / 2.4), 1)
-		for i in count + 1:
-			var z := lerpf(part.x + 0.06, part.y - 0.06, float(i) / count)
-			geo.box(yellow, Vector3(0.1, 0.62, 0.12), Vector3(side * (EAST - 0.07), 0.31, z), Vector3.ZERO, 0.015)
-			geo.box(black, Vector3(0.104, 0.1, 0.124), Vector3(side * (EAST - 0.07), 0.36, z), Vector3.ZERO, 0.015)
-			geo.box(black, Vector3(0.2, 0.015, 0.2), Vector3(side * (EAST - 0.1), 0.008, z))
-
-
-## Die Westwand ohne Notausgang und Tore.
-static func _guarded_west() -> Array[Vector2]:
-	var result: Array[Vector2] = [Vector2(NORTH + 2.2, SIDE_EXITS[0] - 1.0)]
-	var from: float = SIDE_EXITS[0] + 1.0
-	for z in SIDE_GATES:
-		result.append(Vector2(from, z - DOCK_WIDTH / 2 - 0.6))
-		from = z + DOCK_WIDTH / 2 + 0.6
-	result.append(Vector2(from, MAX_SOUTH - 0.4))
-	return result
-
-
-## Schwarzes Brett: Rahmen, Kork und angepinnte Zettel, jedes Brett anders belegt.
-## Leitstand an der Nordwand: Steharbeitsplatz mit Bildschirmen, Etikettendrucker und Regal, daneben die Sicherheitstafel.
+## Leitstand an der Nordwand: Steharbeitsplatz mit Bildschirmen, Etikettendrucker und Regal.
 func _build_office() -> void:
 	var gray := Wear.plastic(Color(0.68, 0.7, 0.71), 0.45)
 	var steel := Geo.material(Color(0.6, 0.62, 0.64), 0.4, 0.7)
@@ -827,64 +741,8 @@ func _build_office() -> void:
 	geo.cylinder(dark, 0.17, 0.4, at.call(1.32, 0.2, 0.35), Vector3.ZERO, 0.2, 20)
 	# Matte gegen kalte Füße
 	geo.box(dark, Vector3(2.2, 0.014, 0.75), at.call(-0.5, 0.007, 1.35), Vector3.ZERO, 0.005)
-	# Tafel daneben: Gebotszeichen, darunter der Hinweis auf den Zuschlag
-	geo.box(white, Vector3(1.5, 1.5, 0.02), at.call(2.65, 1.5, 0.055), Vector3.ZERO, 0.004)
-	geo.box(blue, Vector3(1.5, 0.3, 0.022), at.call(2.65, 2.1, 0.057), Vector3.ZERO, 0.004)
-	for i in 3:
-		var u := 2.17 + i * 0.48
-		geo.cylinder(blue, 0.19, 0.012, at.call(u, 1.7, 0.069), Vector3(90, 0, 0), -1.0, 28)
-	# Weste, Schuh, Helm
-	geo.box(white, Vector3(0.15, 0.19, 0.006), at.call(2.17, 1.69, 0.078), Vector3.ZERO, 0.002)
-	geo.box(blue, Vector3(0.035, 0.19, 0.008), at.call(2.17, 1.69, 0.079))
-	geo.box(blue, Vector3(0.16, 0.02, 0.008), at.call(2.17, 1.66, 0.079))
-	geo.box(white, Vector3(0.09, 0.14, 0.006), at.call(2.62, 1.73, 0.078))
-	geo.box(white, Vector3(0.18, 0.07, 0.006), at.call(2.665, 1.64, 0.078))
-	geo.cylinder(white, 0.09, 0.006, at.call(3.13, 1.71, 0.078), Vector3(90, 0, 0), -1.0, 20)
-	geo.box(blue, Vector3(0.2, 0.1, 0.01), at.call(3.13, 1.645, 0.079))
-	geo.box(white, Vector3(0.22, 0.025, 0.006), at.call(3.13, 1.69, 0.080))
 	geo.instance(_content, "Office").layers = Layers.INDOOR
-	for line: Array in [["LEITSTAND", -0.75, 2.62, Lettering.HALL, Site.color("wall"), 0.012], ["SICHERHEIT", 2.65, 2.1, Lettering.RACK, Color.WHITE, 0.073],
-			["Sauber fahren zahlt %s" % Ui.times(Progress.CLEAN_FACTOR), 2.65, 1.27, Lettering.RACK, Color(0.08, 0.1, 0.16), 0.071],
-			["%d m ohne Anstoßen" % roundi(Progress.CLEAN_WAY), 2.65, 0.93, Lettering.NOTICE, Color(0.3, 0.32, 0.36), 0.071]]:
-		var label := Geo.sign_text(_content, line[0], at.call(line[1], line[2], line[5]), line[3], line[4])
-		label.name = "OfficeText"
-		label.uppercase = true
-		if line[1] > 1.0:
-			label.autowrap_mode = TextServer.AUTOWRAP_WORD
-			label.width = 1.4 / label.pixel_size
-		label.shaded = true
-		label.text = Words.turn(line[0])
-		if line[2] > CUT:
-			_fade(label)
 	_body(Vector3(3.6, 2.1, 0.86), at.call(-0.75, 1.05, 0.43))
-
-
-func _notice_board(geo: Geo, side: float, z: float) -> void:
-	var frame := Geo.material(Color(0.6, 0.62, 0.64), 0.4, 0.7)
-	var cork := Geo.material(Color(0.42, 0.27, 0.14), 0.95)
-	var paper := Geo.material(Color(0.93, 0.93, 0.9), 0.8)
-	var ink := Geo.material(Color(0.25, 0.26, 0.3), 0.8)
-	var heads: Array[Color] = [Site.color("wall"), Color(0.75, 0.04, 0.03), Color(0.02, 0.45, 0.22), Color(1.0, 0.72, 0.03)]
-	# u läuft an der Wand entlang, depth von ihr weg
-	var at := func(depth: float, y: float, u: float) -> Vector3: return Vector3(side * (EAST - depth), 1.78 + y, z + u)
-	geo.box(frame, Vector3(0.05, 1.0, 1.7), at.call(0.025, 0, 0), Vector3.ZERO, 0.01)
-	geo.box(cork, Vector3(0.012, 0.92, 1.62), at.call(0.048, 0, 0))
-	var rng := RandomNumberGenerator.new()
-	rng.seed = roundi(z * 10.0 + side)
-	for i in 8:
-		if rng.randf() < 0.15:
-			continue
-		var y := 0.23 if i < 4 else -0.23
-		var u := -0.6 + (i % 4) * 0.4
-		var tall := rng.randf_range(0.3, 0.38)
-		var tilt := Vector3(rng.randf_range(-3.0, 3.0), 0, 0)
-		var head := Geo.paint(heads[rng.randi_range(0, heads.size() - 1)])
-		geo.box(paper, Vector3(0.004, tall, 0.27), at.call(0.056, y, u), tilt)
-		geo.box(head, Vector3(0.004, 0.06, 0.23), at.call(0.058, y + tall / 2 - 0.05, u), tilt)
-		for line in 5:
-			var width := rng.randf_range(0.1, 0.22)
-			geo.box(ink, Vector3(0.004, 0.009, width), at.call(0.058, y + tall / 2 - 0.12 - line * 0.036, u), tilt)
-		geo.sphere(Geo.paint(Color(0.75, 0.04, 0.03)), 0.011, at.call(0.062, y + tall / 2 - 0.012, u))
 
 
 ## Verwittertes Blech für Außenwände bis zur Höhe top, auch für die Nachbarhallen.
@@ -1421,8 +1279,6 @@ func _walker(geo: Geo, paint: Material, at: Vector3) -> void:
 
 
 func _build_signs() -> void:
-	var white := Wear.plastic(Color(0.95, 0.95, 0.93), 0.8, {"tender": 0.3})
-	var wire := Geo.material(Color(0.75, 0.75, 0.75), 0.6)
 	var plates := Geo.new()
 	var names := {}
 	for i in INBOUND_GATES.size():
@@ -1430,12 +1286,8 @@ func _build_signs() -> void:
 	for i in outbound_gates().size():
 		names[outbound_gates()[i]] = "WA %d" % (i + 1)
 	for x: float in names:
-		plates.box(white, Vector3(1.5, 0.7, 0.03), Vector3(x, 4.2, -11.0))
-		for face: float in [-1.0, 1.0]:
-			_fade(Geo.sign_text(_content, names[x], Vector3(x, 4.2, -11.0 + face * 0.02), Lettering.HALL, Color(0.08, 0.1, 0.16), 0.0 if face > 0 else 180.0))
-		plates.rod(wire, 0.008, Vector3(x, 4.5, -11), Vector3(x, HEIGHT, -11))
 		_floor_text(names[x], Vector3(x, 0, _gate_label(x)), Lettering.GROUND, FLOOR_INK)
-	# Bereiche an den Stützen, Hallenschild an der Südwand
+	# Bereiche an den Stützen
 	var blue := Geo.paint(Site.color("sign"))
 	var row_z := NORTH + 9.0
 	var number := 1
@@ -1447,11 +1299,7 @@ func _build_signs() -> void:
 						Vector3(side * 8.0, 3.5, row_z + face * 0.262), Lettering.HALL, Color.WHITE, 0.0 if face > 0 else 180.0))
 		number += 1
 		row_z += 9.0
-	plates.box(blue, Vector3(9.0, 1.7, 0.06), Vector3(-6, 4.7, MAX_SOUTH - 0.04), Vector3.ZERO, 0.02)
-	_fade(Geo.sign_text(_content, "NORDHUB", Vector3(-7.6, 4.7, MAX_SOUTH - 0.08), Lettering.GROUND, Color.WHITE, 180.0))
-	_fade(Geo.sign_text(_content, "HALLE 09", Vector3(-3.4, 4.7, MAX_SOUTH - 0.08), Lettering.HALL, Color(1.0, 0.75, 0.1), 180.0))
 	_fade(_indoor(plates.instance(_content, "Signs")))
-	_floor_text("LEERPALETTEN", EMPTY_STACK + Vector3(0, 0, 1.36), Lettering.GATE, FLOOR_INK)
 
 
 func _build_outside() -> void:
@@ -1760,20 +1608,17 @@ func _build_charging() -> void:
 	var screen := Geo.material(Color(0.35, 0.7, 1.0), 0.3, 0.0, 1.2)
 	var night := Geo.material(Color(0.03, 0.08, 0.16), 0.4)
 	var plate := Geo.material(Color(0.75, 0.77, 0.79), 0.4, 0.6)
-	var blue := Geo.paint(Site.color("sign"))
-	var ink := Color(0.93, 0.94, 0.95)
 	for i in 3:
 		var at := Vector3(WEST + 0.24, 0, -3.4 + i * 1.2)
 		geo.box(dark, Vector3(0.44, 0.1, 0.74), at + Vector3(0, 0.05, 0))
 		geo.box(grey, Vector3(0.44, 1.35, 0.74), at + Vector3(0, 0.77, 0), Vector3.ZERO, 0.03)
 		geo.box(dark, Vector3(0.01, 0.3, 0.5), at + Vector3(0.221, 1.2, 0))
 		geo.box(screen, Vector3(0.01, 0.14, 0.24), at + Vector3(0.227, 1.24, -0.09))
-		# Anzeige: Ladestand als Balken, darunter Klartext; Typenschild und Not-Aus
+		# Anzeige: Ladestand als Balken; Typenschild und Not-Aus
 		var level: float = [1.0, 0.64, 0.0][i]
 		geo.box(night, Vector3(0.004, 0.036, 0.2), at + Vector3(0.232, 1.272, -0.09))
 		if level > 0.0:
 			geo.box(green, Vector3(0.004, 0.026, 0.19 * level), at + Vector3(0.2345, 1.272, 0.005 - 0.095 * level))
-		Geo.sign_text(_content, ["VOLL 100 %", "LÄDT 64 %", "BEREIT"][i], at + Vector3(0.234, 1.212, -0.09), Lettering.SCREEN, Color(0.02, 0.06, 0.12), 90.0)
 		geo.box(Geo.material(Color(0.95, 0.75, 0.05), 0.6), Vector3(0.004, 0.1, 0.1), at + Vector3(0.227, 1.1, 0.26))
 		geo.box(plate, Vector3(0.004, 0.09, 0.2), at + Vector3(0.227, 0.78, 0.2))
 		for line in 4:
@@ -1791,20 +1636,6 @@ func _build_charging() -> void:
 			last = next
 		geo.box(Geo.paint(Color(0.75, 0.08, 0.05)), Vector3(0.06, 0.13, 0.08), last, Vector3.ZERO, 0.01)
 		_body(Vector3(0.44, 1.45, 0.74), at + Vector3(0, 0.73, 0))
-	geo.box(blue, Vector3(0.03, 0.42, 3.6), Vector3(WEST + 0.03, 1.95, -2.2), Vector3.ZERO, 0.01)
-	Geo.sign_text(_content, "LADESTATION", Vector3(WEST + 0.05, 1.95, -2.2), Lettering.GATE, Color.WHITE, 90.0)
-	# Infotafel mit Aushängen
-	var board := Vector3(WEST + 0.04, 1.62, 2.2)
-	geo.box(Geo.material(Color(0.62, 0.64, 0.66), 0.4, 0.7), Vector3(0.05, 1.12, 2.1), board, Vector3.ZERO, 0.01)
-	geo.box(Geo.material(Color(0.2, 0.27, 0.36), 0.95), Vector3(0.01, 1.02, 2.0), board + Vector3(0.026, 0, 0))
-	var heads: Array[Color] = [Color(0.05, 0.4, 0.2), Color(0.8, 0.5, 0.03), Color(0.7, 0.07, 0.05), Color(0.05, 0.22, 0.55)]
-	for i in 4:
-		var sheet := board + Vector3(0.034, 0.02, 0.72 - i * 0.48)
-		geo.box(Geo.material(ink, 0.85), Vector3(0.004, 0.62, 0.42), sheet)
-		geo.box(Geo.material(heads[i], 0.8), Vector3(0.004, 0.12, 0.42), sheet + Vector3(0.002, 0.25, 0))
-		for line in 7:
-			geo.box(Geo.material(Color(0.35, 0.37, 0.4), 0.9), Vector3(0.002, 0.012, 0.34 if line % 3 else 0.22), sheet + Vector3(0.003, 0.13 - line * 0.055, 0))
-		Geo.sign_text(_content, ["ERSTE HILFE", "SCHICHTPLAN", "SICHERHEIT", "HALLENPLAN"][i], sheet + Vector3(0.007, 0.25, 0), Lettering.NOTICE, Color.WHITE, 90.0)
 	geo.instance(_content, "Charging").layers = Layers.INDOOR
 
 
@@ -1843,10 +1674,7 @@ func _build_sun_shield() -> void:
 func _build_props() -> void:
 	var red := Geo.paint(Color(0.85, 0.05, 0.03))
 	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.6)
-	var white := Geo.material(Color(0.92, 0.92, 0.9), 0.6)
-	var exit := Geo.material(Color(0.02, 0.6, 0.28), 0.4, 0.0, 1.3)
 	var geo := Geo.new()
-	var high := Geo.new()
 	# Leergut-Türme und Palettenstapel an der Südwand
 	var pallets: Array[Transform3D] = []
 	var crates: Array[Transform3D] = []
@@ -1881,18 +1709,12 @@ func _build_props() -> void:
 			geo.sphere(red, 0.075, at + Vector3(0, 1.26, 0), Vector3(1, 0.6, 1))
 			geo.cylinder(dark, 0.02, 0.1, at + Vector3(0, 1.34, 0))
 			geo.rod(dark, 0.01, at + Vector3(0.02, 1.36, 0), at + Vector3(0.1, 1.05, 0.02))
-			_extinguisher_sign(geo, red, white, at + Vector3(0, 1.85, -0.09))
 			# Gelb-schwarzer Anfahrschutz
 			for stripe in 5:
 				geo.box(dark if stripe % 2 else Geo.paint(Color(1.0, 0.72, 0.03)), Vector3(0.47, 0.12, 0.47),
 						Vector3(side * 8.0, 0.56 + stripe * 0.12, z), Vector3.ZERO, 0.02)
 		z += 9.0
-	# Fluchtwegschilder an der Südwand
-	for x: float in SOUTH_EXITS:
-		high.box(exit, Vector3(0.9, 0.34, 0.05), Vector3(x, 2.75, MAX_SOUTH - 0.05), Vector3.ZERO, 0.01)
-		_fade(Geo.sign_text(_content, "AUSGANG", Vector3(x, 2.75, MAX_SOUTH - 0.08), Lettering.RACK, Color.WHITE, 180.0))
 	geo.instance(_content, "Props")
-	_fade(_indoor(high.instance(_content, "PropsHigh")))
 
 
 func _build_litter() -> void:
@@ -1902,21 +1724,6 @@ func _build_litter() -> void:
 	# Wo die Obstreihen anfangen, fällt am meisten herunter.
 	busy.append(Rect2(-19.0, -6.5, 10.0, 13.5))
 	_content.add_child(Litter.new(room_rect(), busy))
-
-
-## Brandschutzzeichen „Feuerlöscher“ mit weißem Rand, zeigt nach +Z. Nur flache Körper: Es hängt an jeder Stütze.
-func _extinguisher_sign(geo: Geo, red: Material, white: Material, at: Vector3) -> void:
-	geo.box(white, Vector3(0.3, 0.3, 0.008), at)
-	geo.box(red, Vector3(0.28, 0.28, 0.01), at + Vector3(0, 0, 0.001))
-	# Flasche mit Schulter, Hals, Griff und Schlauch, daneben die Flamme
-	var on := at + Vector3(0.035, -0.02, 0.006)
-	var face := Vector3(90, 0, 0)
-	for part: Array in [[Vector2(0.075, 0.15), Vector2(0, -0.015), 0.0], [Vector2(0.02, 0.03), Vector2(0, 0.105), 0.0],
-			[Vector2(0.06, 0.012), Vector2(-0.012, 0.122), 14.0], [Vector2(0.008, 0.07), Vector2(-0.056, 0.085), -14.0],
-			[Vector2(0.036, 0.036), Vector2(-0.113, -0.028), 45.0], [Vector2(0.024, 0.024), Vector2(-0.077, -0.046), 45.0]]:
-		geo.box(white, Vector3(part[0].x, part[0].y, 0.002), on + Vector3(part[1].x, part[1].y, 0), Vector3(0, 0, part[2]))
-	for spot: Vector3 in [Vector3(0, 0.06, 0.0375), Vector3(-0.113, -0.052, 0.027), Vector3(-0.077, -0.064, 0.018)]:
-		geo.cylinder(white, spot.z, 0.002, on + Vector3(spot.x, spot.y, 0), face, -1.0, 12)
 
 
 ## Zerknüllte Stretchfolie: ein flacher Haufen mit scharfen Graten und dunklen Tälern.
@@ -1983,7 +1790,6 @@ func _build_break_corner() -> void:
 	geo.box(red, Vector3(0.66, 1.75, 0.76), machine + Vector3(0, 0.955, 0), Vector3.ZERO, 0.03)
 	var front := machine + Vector3(0.332, 0, 0)
 	geo.box(Geo.material(Color(1.0, 0.85, 0.6), 0.4, 0.0, 1.1), Vector3(0.006, 0.42, 0.62), front + Vector3(0, 1.52, 0), Vector3.ZERO, 0.002)
-	Geo.sign_text(_content, "KAFFEE", front + Vector3(0.008, 1.52, 0), Lettering.RACK, Color(0.25, 0.08, 0.03), 90.0)
 	geo.box(dark, Vector3(0.006, 0.36, 0.3), front + Vector3(0, 0.95, 0.12))
 	geo.cylinder(Geo.paint(cups[0]), 0.03, 0.08, front + Vector3(0.02, 0.83, 0.12), Vector3.ZERO, 0.036, 14)
 	for i in 6:
@@ -1993,20 +1799,11 @@ func _build_break_corner() -> void:
 	geo.instance(_content, "BreakCorner").layers = Layers.INDOOR
 
 
-## Was beim Ausbau stehen bleibt: Werkstattecke, Container, Kartons, Uhr und Kameras.
+## Was beim Ausbau stehen bleibt: Container, Kartons, Uhr und Kameras.
 func _build_fixed_props() -> void:
 	var dark := Geo.material(Color(0.05, 0.05, 0.055), 0.6)
-	var exit := Geo.material(Color(0.02, 0.6, 0.28), 0.4, 0.0, 1.3)
 	var bin := Geo.paint(Color(0.1, 0.3, 0.55))
 	var geo := Geo.new()
-	var high := Geo.new()
-	# Fluchtwegschilder über dem Tor und an den Seiten
-	high.box(exit, Vector3(0.9, 0.34, 0.05), Vector3(0, 5.0, NORTH + 0.1), Vector3.ZERO, 0.01)
-	_fade(Geo.sign_text(_content, "AUSGANG", Vector3(0, 5.0, NORTH + 0.13), Lettering.RACK, Color.WHITE))
-	for side: float in [-1.0, 1.0]:
-		var spot := Vector3(side * 23.95, 2.75, SIDE_EXITS[0 if side < 0 else 1])
-		high.box(exit, Vector3(0.05, 0.34, 0.9), spot, Vector3.ZERO, 0.01)
-		_fade(Geo.sign_text(_content, "AUSGANG", spot - Vector3(side * 0.03, 0, 0), Lettering.RACK, Color.WHITE, -side * 90.0))
 	# Folien-Container und Folienrollen neben dem Leerpaletten-Platz
 	var corner := Vector3(22.7, 0, -7.5)
 	geo.box(bin, Vector3(1.44, 0.96, 1.04), corner + Vector3(0, 0.6, 0), Vector3.ZERO, 0.04)
@@ -2022,19 +1819,11 @@ func _build_fixed_props() -> void:
 			geo.box(bin, Vector3(0.05, 0.86, 0.03), corner + Vector3(-0.6 + i * 0.3, 0.6, side * 0.53), Vector3.ZERO, 0.01)
 		for z: float in [-0.35, 0.35]:
 			geo.box(bin, Vector3(0.03, 0.86, 0.05), corner + Vector3(side * 0.73, 0.6, z), Vector3.ZERO, 0.01)
-	geo.box(Geo.material(Color(0.93, 0.94, 0.95), 0.6), Vector3(0.012, 0.24, 0.62), corner + Vector3(-0.75, 0.62, 0), Vector3.ZERO, 0.004)
-	Geo.sign_text(_content, "NUR FOLIE", corner + Vector3(-0.758, 0.62, 0), Lettering.RACK, Color(0.03, 0.2, 0.5), -90.0)
 	_film_heap(geo, corner + Vector3(0, 1.08, 0), Vector2(1.46, 1.06))
 	for x: float in [-0.6, 0.6]:
 		for dz: float in [-0.4, 0.4]:
 			geo.cylinder(dark, 0.07, 0.05, corner + Vector3(x, 0.07, dz), Vector3(0, 0, 90))
 	_body(Vector3(1.5, 1.3, 1.1), corner + Vector3(0, 0.65, 0))
-	# Werkstattecke an der Ostwand, Müll, Kartons
-	_model("metal_tool_chest", Vector3(23.3, 0, 5.2), -90.0, 1.25)
-	_model("tool_cart", Vector3(22.9, 0, 7.0), -90.0)
-	_model("industrial_storage_cart", Vector3(22.7, 0, 9.0), 0.0)
-	_body(Vector3(1.4, 1.3, 5.2), Vector3(23.2, 0.65, 7.1))
-	_model("utility_box_02", Vector3(23.75, 1.0, 3.4), -90.0)
 	_model("ladder_sectioned_01", Vector3(23.6, 0, -6.35), -90.0, 1.3)
 	# Der Besen lehnt an der Wand.
 	var broom := _model("plastic_broom", Vector3(23.6, 0.01, -5.7), -90.0)
@@ -2050,7 +1839,6 @@ func _build_fixed_props() -> void:
 		_fade_model(_model("security_camera_01", Vector3(side * 7.7, 4.6, NORTH + 9.0), side * -90.0, 1.4))
 	_fade_model(_model("wall_clock", Vector3(9.1, 3.6, NORTH + 0.05), 0.0, 1.8))
 	geo.instance(_content, "FixedProps")
-	_fade(_indoor(high.instance(_content, "FixedPropsHigh")))
 
 
 ## Viele gleiche Dinge in einem Zeichenaufruf.

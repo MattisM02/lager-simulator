@@ -171,7 +171,6 @@ var _tags_left := 0
 @onready var hall: Hall = $Warehouse
 @onready var player: Player = $Player
 var _packed_text: Label3D
-var _board: ScoreBoard
 var fittings: Fittings
 var _celebrated := -10000
 var _opening := false
@@ -261,7 +260,6 @@ func _ready() -> void:
 	else:
 		_greet()
 	add_child(Arrivals.new(self))
-	add_child(GateBoards.new(self))
 	add_child(weather)
 	add_child(HallSounds.new(self))
 	parcels = Parcels.new(self)
@@ -276,9 +274,6 @@ func _ready() -> void:
 	player.drop_hint = drop_hint
 	player.desk_hint = call_hint
 	player.desk_used.connect(call_customer)
-	_board = ScoreBoard.new(self)
-	_board.position = Vector3(0, 6.06, Hall.NORTH + 0.1)
-	add_child(_board)
 	var screens := DeskScreens.new(self)
 	screens.position = Vector3(Hall.OFFICE_X, 0, Hall.NORTH)
 	add_child(screens)
@@ -2093,7 +2088,6 @@ func _celebrate(level: int) -> void:
 	if Time.get_ticks_msec() - _celebrated < 1500:
 		return
 	_celebrated = Time.get_ticks_msec()
-	_board.flash()
 	var from := player.global_position
 	if player.rig.is_plan():
 		from = player.rig.plan_focus

@@ -548,17 +548,6 @@ def belt():
     return circle(band(clip(232882, 3.0, 9.0), 90, 9000), 8.0)
 
 
-def fan():
-    """Deckenventilator: zehn Flügel je Runde schieben Luft vorbei, der Motor brummt leise. 0,476 s je Flügel wie Fittings.blade_time()."""
-    count = int(round(10 * 2 * np.pi / 6 / 2.2 * SR))
-    air = grains(count / SR, [band(clip(362431, 0.5, 13.0), 60, 5000)], 0.4)[:count]
-    air = np.pad(air, (0, count - len(air)))
-    turn = np.arange(count) / count * 10
-    push = (0.5 - 0.5 * np.cos(2 * np.pi * turn))**1.5
-    hum = np.sin(2 * np.pi * round(50 * count / SR) * np.arange(count) / count) + 0.6 * np.sin(2 * np.pi * round(100 * count / SR) * np.arange(count) / count)
-    return air / rms(air) * (0.35 + 0.9 * push * wander(count, 10, 0.2)) + 0.25 * hum
-
-
 def train():
     """Güterzug von Weitem."""
     return grains(10.0, [band(clip(434714, 10.9, 4.0), 50, 4000)], 1.4, (0.98, 1.02), 0.6)

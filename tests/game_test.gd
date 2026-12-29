@@ -1555,9 +1555,6 @@ func test_hall_office_fits_beside_the_gates() -> void:
 	var desk := (hall.find_child("Office", true, false) as MeshInstance3D).get_aabb()
 	check(desk.end.x < -Hall.DRIVE_GATE_WIDTH / 2 - 0.3, "Leitstand steht im Fahrtor: x bis %.1f" % desk.end.x)
 	check(desk.position.x > Hall.INBOUND_GATES[1] + 1.8, "Leitstand steht vor dem Wareneingang: x ab %.1f" % desk.position.x)
-	for label: Label3D in hall.find_children("OfficeText*", "Label3D", true, false):
-		var room := 3.6 if label.text == "LEITSTAND" else 1.4
-		check(label.get_aabb().size.x < room, "'%s' ist %.2f m breit" % [label.text, label.get_aabb().size.x])
 
 
 func test_hall_desk_screens_show_the_real_figures() -> void:
@@ -1659,25 +1656,6 @@ func test_hall_desk_call_asks_for_goods_in_stock() -> void:
 	check(fits >= 10, "Nur %d von 12 Aufträgen sind auf Lager: %s" % [fits, _game.stock()])
 
 
-func test_hall_ram_guard_leaves_the_doors_free() -> void:
-	await _start()
-	var fittings: MeshInstance3D = _game.hall.find_child("FittingsLow", true, false)
-	var guard := Geo.paint(Color(1.0, 0.72, 0.03))
-	# Die Streifen auf dem Boden vor der Tür haben dieselbe Farbe.
-	var seen := 0
-	for surface in fittings.mesh.get_surface_count():
-		if fittings.mesh.surface_get_material(surface) != guard:
-			continue
-		for spot: Vector3 in fittings.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
-			if spot.y > 0.7 or spot.y < 0.02 or absf(spot.x) < Hall.EAST - 0.3:
-				continue
-			seen += 1
-			check(absf(spot.x) < Hall.EAST and spot.z < Hall.MAX_SOUTH, "Rammschutz steckt in der Wand: %s" % spot)
-			var door: float = Hall.SIDE_EXITS[0 if spot.x < 0 else 1]
-			check(absf(spot.z - door) > 0.9, "Rammschutz versperrt die Tür: %s" % spot)
-	check(seen > 100, "Kein Rammschutz gefunden")
-
-
 func test_hall_floor_mirrors_no_sun_through_the_roof() -> void:
 	await _start()
 	var sun: Light3D = _game.get_node("Sun")
@@ -1764,24 +1742,13 @@ func test_save_written_aside_is_whole_and_from_one_moment() -> void:
 	DirAccess.remove_absolute(path)
 
 
-func test_hall_gate_boards_promise_the_truck_bonus() -> void:
+func test_plan_gates_promise_the_truck_bonus() -> void:
 	await _start(true)
-	var boards: GateBoards = _game.get_node("GateBoards")
 	var truck := _game.truck_at(0)
 	await _frames(20)
-	check(boards._boards.size() == _game.served_lanes(), "Tafeln: %d" % boards._boards.size())
-	check(boards._labels[0].text == "Lkw füllen: Prämie", boards._labels[0].text)
 	truck.loads = 4
 	_game._lane_pay[0] = 900
 	await _frames(20)
-	check(boards._labels[0].text == "noch 2 bis +90 €", boards._labels[0].text)
-	check(boards._labels[1].text == "Lkw füllen: Prämie", "Tafeln vertauscht")
-	# Auch der längste Text bleibt beim Aufspringen auf der Tafel.
-	var font := ThemeDB.fallback_font
-	for text in ["Lkw füllen: Prämie", "noch 5 bis +12.500 €"]:
-		var label := boards._labels[0]
-		var width := (label.font if label.font else font).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x * label.pixel_size
-		check(width * 1.12 < GateBoards.SIZE.x - 0.1, "%s ragt über die Tafel: %.2f m" % [text, width])
 	_tap(KEY_TAB)
 	await _frames(120)
 	check(_game.marks._signs[0].text.ends_with("+90 €") and &"verladen" in _icons(_game.marks._signs[0]), _game.marks._signs[0].text)
@@ -1792,7 +1759,6 @@ func test_hall_gate_boards_promise_the_truck_bonus() -> void:
 	truck._leave()
 	await _frames(30)
 	check(_game.marks._signs[0].text.ends_with("Lkw unterwegs"), _game.marks._signs[0].text)
-	check(boards.describe(0)[0] == "Lkw unterwegs", "Tafel ohne Lkw: %s" % boards.describe(0)[0])
 	check(PlanMarks.load_colors(truck)[0] == Rack.FREE, "Ladung angezeigt, obwohl kein Lkw da ist")
 
 
@@ -2495,17 +2461,6 @@ func test_vehicle_e_bike_whirrs_only_while_pedalling() -> void:
 	Input.action_release("move_forward")
 	await physics_frames(40)
 	check(not bike._whirr.playing, "E-Bike surrt beim Rollen weiter")
-
-
-func test_whole_fans_are_heard_under_the_roof() -> void:
-	await _start()
-	_game.progress.level = 3
-	await _frames(5)
-	var fittings: Fittings = _game.fittings
-	check(fittings._fan_noises.size() == fittings._spinning.size() and fittings._fan_noises[0].playing, "Ventilatoren stumm")
-	_player.rig.toggle_plan()
-	await _frames(150)
-	check(_game.hall.openness() > 0.99 and not fittings._fan_noises[0].playing, "Ventilatoren rauschen in der Planung")
 
 
 func test_vehicle_fork_is_heard_while_it_moves() -> void:
@@ -3451,6 +3406,19 @@ func test_boss_office_keeps_its_place() -> void:
 	check(moved.size() >= 2, "Die Ware ist beim Umräumen verschwunden")
 
 
+func test_hall_stays_calm_and_uncluttered() -> void:
+	await _start()
+	# Tornamen am Boden, Säulenschilder und Regalplätze reichen; kein Text steht zweimal.
+	var texts := {}
+	for label: Label3D in _game.hall.find_children("*", "Label3D", true, false):
+		if Hall.room_rect().grow(-0.05).has_point(Vector2(label.global_position.x, label.global_position.z)) and label.global_position.y < Hall.HEIGHT:
+			var text := label.text
+			texts[text] = texts.get(text, 0) + 1
+			check(RegEx.create_from_string("^(WE|WA) \\d$|^[AB]\\d$").search(text) != null, "Überflüssiger Text in der Halle: %s" % text)
+	for text: String in texts:
+		check(texts[text] <= (2 if text[0] in "AB" else 1), "%s hängt %d mal" % [text, texts[text]])
+
+
 func test_south_yard_leads_down_to_the_parking() -> void:
 	await _start()
 	var ramp := Entrance.RAMP
@@ -3976,13 +3944,13 @@ func test_hall_gets_furnished_with_the_level() -> void:
 	var hud: Hud = _game.get_node("Hud")
 	await _frames(5)
 	check(Fittings.LIST.all(func(one: Dictionary) -> bool: return not fittings.has(one.id)), "Stufe 1 ist schon ausgestattet")
-	_game.progress.level = 3
+	_game.progress.level = 5
 	await _frames(5)
-	check(fittings.has(&"fans") and not fittings.has(&"floor"), "Falsche Ausstattung auf Stufe 3")
-	check("Deckenventilatoren" in texts_of(hud._notices), "Nicht gemeldet: %s" % texts_of(hud._notices))
-	var fans := fittings._spinning.size()
+	check(fittings.has(&"racks") and not fittings.has(&"floor"), "Falsche Ausstattung auf Stufe 5")
+	check("Licht über den Reihen" in texts_of(hud._notices), "Nicht gemeldet: %s" % texts_of(hud._notices))
 	_game.progress.level = 15
 	await _frames(180)
+	var high: float = fittings._high.map(func(part: GeometryInstance3D) -> float: return part.get_aabb().size.z).max()
 	check(Fittings.LIST.all(func(one: Dictionary) -> bool: return fittings.has(one.id)), "Auf Stufe 15 fehlt etwas")
 	check(Hall._polish == 1.0, "Boden nicht versiegelt")
 	for part in fittings._high:
@@ -3994,10 +3962,10 @@ func test_hall_gets_furnished_with_the_level() -> void:
 	check(fittings._high.all(func(part: GeometryInstance3D) -> bool: return not part.visible), "Ausstattung verdeckt die Planung")
 	_game.hall.south += Hall.EXTENSION
 	await _frames(5)
-	check(fittings._spinning.size() > fans and Hall._polish == 1.0, "Der Ausbau bleibt leer")
+	check(fittings._high.map(func(part: GeometryInstance3D) -> float: return part.get_aabb().size.z).max() > high and Hall._polish == 1.0, "Der Ausbau bleibt leer")
 	_game.progress.level = 1
 	await _frames(5)
-	check(not fittings.has(&"fans") and Hall._polish == 0.0, "Neuer Standort beginnt nicht leer")
+	check(fittings._parts.is_empty() and Hall._polish == 0.0, "Neuer Standort beginnt nicht leer")
 
 
 func test_whole_upgrade_wall_sells_what_you_look_at() -> void:
@@ -4164,12 +4132,10 @@ func test_whole_racks_light_up_with_the_level() -> void:
 
 func test_whole_level_up_is_celebrated() -> void:
 	await _start()
-	var board: ScoreBoard = _game.get_node("ScoreBoard")
 	var lamps := get_tree().get_nodes_in_group("lamps")
 	var before := lamps.map(func(lamp: Light3D) -> float: return lamp.light_energy)
 	_player.global_position = Vector3(0, 0, 0)
 	await physics_frames(3)
-	check(board._level.text == "STUFE 1", "Tafel: %s" % board._level.text)
 	_game.progress.add_xp(_game.progress.xp_needed() + _game.progress.xp_needed(2))
 	check(_game.progress.level == 3, "Stufe %d" % _game.progress.level)
 	await physics_frames(12)
@@ -4177,13 +4143,6 @@ func test_whole_level_up_is_celebrated() -> void:
 	check(range(lamps.size()).any(func(i: int) -> bool: return lamps[i].light_energy > before[i] * 1.1), "Licht bleibt gleich")
 	check(_game.find_children("Cannon*", "CPUParticles3D", false, false).size() == 2, "Kanonen fehlen oder kommen doppelt")
 	check(_player._avatar._rig.hands == _player._avatar._cheer_hands, "Figur jubelt nicht")
-	check(board._level.text == "STUFE 3", "Tafel: %s" % board._level.text)
-	_game.progress.level = 188
-	_game.progress.stats[&"shipped"] = 88888
-	_game.progress.stats[&"best_streak"] = 888
-	await physics_frames(3)
-	for text: Label3D in [board._level, board._missing]:
-		check(text.position.x + text.get_aabb().size.x < board._shipped.position.x - board._shipped.get_aabb().size.x, "Texte der Tafel stoßen zusammen")
 	await physics_frames(400)
 	check(range(lamps.size()).all(func(i: int) -> bool: return is_equal_approx(lamps[i].light_energy, before[i])), "Licht bleibt verändert")
 	check(_game.find_children("Confetti*", "CPUParticles3D", false, false).is_empty(), "Konfetti verschwindet nicht")
