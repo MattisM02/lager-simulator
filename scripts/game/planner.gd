@@ -550,7 +550,9 @@ func _unhandled_input(event: InputEvent) -> void:
 func pointed_plan() -> int:
 	if NetSession.current == null or tool != &"" or _held or get_viewport().gui_get_hovered_control():
 		return 0
-	return NetSession.current.plans.at(mouse_on_floor())
+	var signs := NetSession.current.world.get_node_or_null("PlanSigns") as PlanSigns if NetSession.current.world else null
+	var nr := signs.under(_mouse()) if signs else 0
+	return nr if nr else NetSession.current.plans.at(mouse_on_floor())
 
 
 ## Der Host nimmt an oder lehnt ab, ein Gast nimmt den eigenen zurück.

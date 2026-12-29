@@ -1,16 +1,28 @@
 class_name LoanJacks
 extends Node
 ## Zusammen braucht jeder einen eigenen BT, sonst sehen alle bis auf einen nur zu. Fehlen welche, stellt der Host
-## Leih-BT hin. Sie kosten nichts, stehen nie im Spielstand und verschwinden, sobald sie leer und überzählig sind.
+## Leih-BT hin. Sie kosten Balance.HANDS_JACK_RENT, stehen nie im Spielstand und verschwinden, sobald sie leer und überzählig sind.
 
 const LOOK := 1.0
 
 var _game: Game
 var _wait := 0.0
+var rent := Balance.HANDS_JACK_RENT
 
 
 func _init(game: Game) -> void:
 	_game = game
+
+
+func _ready() -> void:
+	_game.day.began.connect(_charge)
+
+
+## Reicht das Geld nicht, bleibt er trotzdem: Ohne BT könnte niemand welches verdienen.
+func _charge(_number: int) -> void:
+	for jack: Vehicle in get_tree().get_nodes_in_group("vehicles"):
+		if jack.loan and rent > 0:
+			_game.pay(mini(rent, _game.money))
 
 
 ## Bleibt nach der Runde in der Halle, bis der letzte Leih-BT weg ist.
@@ -41,6 +53,8 @@ func _bring() -> void:
 				var jack := PalletJack.new()
 				jack.loan = true
 				_game.add_vehicle(jack, at, 0.0)
+				if rent > 0:
+					_game.pay(mini(rent, _game.money))
 				return
 
 

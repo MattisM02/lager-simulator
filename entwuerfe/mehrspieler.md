@@ -34,10 +34,10 @@ Wo der Zustand liegt und was am einen Spieler hing.
    - Laden, Ausbau und Personal: Gäste schlagen vor, der Host sieht den Namen auf der Karte und kauft. In der Pause kann er freien Einkauf erlauben.
    - X auf jemanden grüßt ihn, X auf alles andere zeigt hin.
 6. **Runde 5:** Planung und Arbeit für alle.
-   - Gäste schlagen in der Planung vor (bauen, versetzen, abreißen, Ware, Halle), ebenso den Anruf am Leitstand und die Ansage über Funk. Der Umriss steht in der Farbe der Person da, der Host nimmt an oder lehnt ab. Bei freiem Einkauf geschieht es sofort (`PlansTogether`).
+   - Gäste schlagen in der Planung vor (bauen, versetzen, abreißen, Ware, Halle), ebenso den Anruf am Leitstand und die Ansage über Funk. Umriss und Schild stehen in der Farbe der Person da, der Host nimmt an oder lehnt ab. Bei freiem Einkauf geschieht es sofort (`PlansTogether`).
    - Päckchen sammelt ein, wer darüber läuft oder fährt.
    - Beginnt der nächste Tag, während jemand noch fährt, steht 20 s vorher die Restzeit da. 7 s vorher endet die Fahrt mit Bilanz, der gefahrene Teil zählt für den Bonus.
-   - Mehr Leute, mehr Aufträge: `HANDS_*` in `balance.gd`. Jeder hat einen BT, notfalls einen geliehenen (`LoanJacks`), und der Wegweiser führt jeden zu einem eigenen Auftrag.
+   - Mehr Leute, mehr Aufträge: `HANDS_*` in `balance.gd`. Jeder hat einen BT, notfalls einen geliehenen (`LoanJacks`, Miete `HANDS_JACK_RENT`, zurzeit 0), und der Wegweiser führt jeden zu einem eigenen Auftrag.
    - Beim Host bleiben: Umzug, Bestellung zurücknehmen, Personal anspornen.
 7. Umzug zusammen, weitere Gesten, Belohnung je Person.
 

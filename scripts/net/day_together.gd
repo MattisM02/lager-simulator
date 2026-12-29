@@ -173,7 +173,7 @@ func _buy(peer: int, id: StringName) -> void:
 	# Wer schnell hintereinander tippt, füllt dem Host nicht den Bildschirm.
 	if _net.clock - _told.get(peer, -INF) > NetRules.WANT_EVERY:
 		_told[peer] = _net.clock
-		game().message.emit(tr("%s schlägt vor: %s") % [who, tr(Progress.UPGRADES[id].name)])
+		(_net.world as HostWorld).suggested(peer, tr("%s schlägt vor: %s") % [who, tr(Progress.UPGRADES[id].name)])
 
 
 func shared() -> Array:

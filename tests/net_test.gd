@@ -1035,6 +1035,13 @@ func test_net_everyone_gets_a_jack() -> void:
 	check(jacks.call() == 2, "Leih-BT ist samt Palette weg")
 	loan.load_pallet = null
 	held.queue_free()
+	var loans: LoanJacks = _game.get_node("LoanJacks")
+	var money := _game.money
+	loans._charge(2)
+	check(_game.money == money, "Kostenlos, zahlt aber")
+	loans.rent = 40
+	loans._charge(3)
+	check(_game.money == money - 40, "Miete fehlt: %d" % (money - _game.money))
 	_game.player.global_position = loan.global_position + Vector3(8, 0, 0)
 	await physics_frames(140)
 	check(jacks.call() == had, "Leih-BT bleibt stehen")

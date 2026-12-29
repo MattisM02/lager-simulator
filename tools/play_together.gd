@@ -65,7 +65,7 @@ func _run() -> void:
 
 func _start_both(args: PackedStringArray) -> void:
 	DirAccess.make_dir_recursive_absolute(_net_folder)
-	for old: String in ["code.txt", "bereit.txt", "stand.txt", "gesehen.txt", "los.txt", "bereit1.txt", "bereit2.txt", "bereit3.txt"]:
+	for old: String in ["code.txt", "bereit.txt", "stand.txt", "gesehen.txt", "los.txt", "an_den_funk.txt", "an_den_leitstand.txt", "bereit1.txt", "bereit2.txt", "bereit3.txt"]:
 		DirAccess.remove_absolute(_net_folder.path_join(old))
 	var pids := {}
 	for role: String in ["host", "gast", "gast2", "gast3"].slice(0, maxi(_many, 2)):
@@ -432,10 +432,34 @@ func _day_host(session: NetSession, ada: int) -> void:
 	_expect(await _wait_for(func() -> bool: return PlansTogether.who(PlansTogether.GOOD, &"aepfel") == [ada]), "Warenvorschlag da")
 	await create_timer(0.5).timeout
 	await _snap("planung")
-	var racks := get_nodes_in_group("stores").size()
 	_game.money = 5000
-	_expect(session.plans.accept(session.plans.plans.keys()[0]) and get_nodes_in_group("stores").size() == racks + 1, "Angenommen und gebaut")
+	# Mit echter Eingabe: Maus links ja, rechts nein, am Gamepad A und B.
+	for how: Array in [[MOUSE_BUTTON_LEFT, true, "Linksklick"], [MOUSE_BUTTON_RIGHT, false, "Rechtsklick"], [JOY_BUTTON_A, true, "A"], [JOY_BUTTON_B, false, "B"]]:
+		_expect(await _wait_for(func() -> bool: return not session.plans.plans.is_empty()), "Nächster Vorschlag da")
+		await create_timer(1.2).timeout
+		var racks := get_nodes_in_group("stores").size()
+		var nr: int = session.plans.plans.keys()[0]
+		await _point_at(session.plans.plans[nr][3])
+		_expect((_game.get_node("Planner") as Planner).pointed_plan() == nr, "Zeigt auf den Vorschlag")
+		if how[2] == "Linksklick":
+			await _snap("zeigen")
+		_send(how[0], how[2].length() == 1)
+		await create_timer(0.3).timeout
+		_expect(not session.plans.plans.has(nr) and get_nodes_in_group("stores").size() == racks + int(how[1]), "%s: %s" % [how[2], "gebaut" if how[1] else "abgelehnt"])
+		_expect(_player.rig.is_plan(), "Bleibt in der Planung")
 	_player.toggle_plan()
+	# Der Gast nimmt selbst zurück, dann geht er an Funkgerät und Leitstand.
+	var step := func(file: String) -> bool: return FileAccess.file_exists(_net_folder.path_join(file))
+	_expect(await _wait_for(step.bind("an_den_funk.txt")), "Gast ist mit der Planung fertig")
+	world._place(world.people[ada], Office.RADIO, 0.0)
+	_expect(await _wait_for(func() -> bool: return day.focus != &"" and session.plans.asks.keys().any(func(key: String) -> bool: return key.begins_with("funk"))), "Wunsch über Funk da: %s" % [session.plans.asks])
+	_expect(await _wait_for(step.bind("an_den_leitstand.txt")), "Gast ist am Funk fertig")
+	_game.progress.stats[&"shipped"] = Game.CALL_AFTER
+	_game.call_left = 0.0
+	_game.orders.resize(1)
+	var desk := Hall.DESK_SPOT.get_center()
+	world._place(world.people[ada], Vector3(desk.x, 0, desk.y), 0.0)
+	_expect(await _wait_for(func() -> bool: return PlansTogether.who(PlansTogether.CALL) == [ada]), "Wunsch nach einem Anruf da")
 	await create_timer(1.0).timeout
 	_game.progress.earn(1000)
 	day.minutes = Balance.DAY_END + 1.0
@@ -493,16 +517,59 @@ func _day_guest(session: NetSession) -> void:
 	_hud.toggle_shop()
 	_player.toggle_plan()
 	var planner: Planner = _game.get_node("Planner")
-	var spot := _free_spot(planner)
 	var racks := get_nodes_in_group("stores").size()
-	planner.place(&"regal", spot, 0.0)
-	_expect(await _wait_for(func() -> bool: return session.plans.plans.size() == 1), "Eigener Umriss steht in der Planung")
-	_game.order_goods(&"aepfel")
-	await create_timer(3.0).timeout
-	await _snap("planung")
-	_expect(await _wait_for(func() -> bool: return get_nodes_in_group("stores").size() == racks + 1), "Regal steht auch hier")
-	_expect(await _wait_for(func() -> bool: return session.plans.plans.is_empty()), "Umriss ist weg")
+	for i in 6:
+		planner.place(&"regal", _free_spot(planner), 0.0)
+		_expect(await _wait_for(func() -> bool: return session.plans.plans.size() == 1), "Eigener Umriss steht in der Planung")
+		if i == 0:
+			_expect(not _hud._notices.toasts().any(func(each: Control) -> bool: return "schlägt vor" in each.get_meta(&"text", "")), "Keine Meldung über den eigenen Vorschlag")
+			_game.order_goods(&"aepfel")
+			_game.look_at_spot(session.plans.plans.values()[0][3])
+			await create_timer(3.0).timeout
+			await _snap("planung")
+		elif i > 3:
+			_game.look_at_spot(session.plans.plans.values()[0][3])
+			await create_timer(1.2).timeout
+			await _point_at(session.plans.plans.values()[0][3])
+			await _snap("zeigen")
+			_send(JOY_BUTTON_B if i == 5 else MOUSE_BUTTON_RIGHT, i == 5)
+		_expect(await _wait_for(func() -> bool: return session.plans.plans.is_empty()), "Umriss %d ist weg" % i)
+	await create_timer(0.5).timeout
+	_expect(get_nodes_in_group("stores").size() == racks + 2, "Zwei Regale stehen auch hier")
 	_player.toggle_plan()
+	await create_timer(1.0).timeout
+	_say_done("an_den_funk.txt")
+	_expect(await _wait_for(func() -> bool: return _player.global_position.distance_to(Office.RADIO) < 1.0), "Am Funkgerät")
+	await create_timer(0.5).timeout
+	_expect("Ansage" in day.offer(), "Angebot: %s" % day.offer())
+	_key(KEY_E, true)
+	_key(KEY_E, false)
+	_expect(await _wait_for(func() -> bool: return _hud._meeting.is_open), "Funkansicht offen")
+	await create_timer(0.7).timeout
+	var other := 0 if _hud._meeting.ids[0] != day.focus else 1
+	var focus := day.focus
+	_hud._meeting.choose(other)
+	_expect(await _wait_for(func() -> bool: return not PlansTogether.who(PlansTogether.RADIO, _hud._meeting.ids[other]).is_empty()), "Eigener Wunsch ist angekommen")
+	_expect(day.focus == focus, "Ansage bleibt, bis der Host zustimmt")
+	if not _hud._meeting.is_open:
+		_key(KEY_E, true)
+		_key(KEY_E, false)
+	await create_timer(0.9).timeout
+	await _snap("funk")
+	if _hud._meeting.is_open:
+		# Die laufende Ansage ist vorgewählt und ändert nichts.
+		_key(KEY_E, true)
+		_key(KEY_E, false)
+	_expect(await _wait_for(func() -> bool: return _player.has_control()), "Funk zu, frei beweglich")
+	_say_done("an_den_leitstand.txt")
+	_expect(await _wait_for(func() -> bool: return _player.at_desk() and _game.can_call()), "Am Leitstand")
+	await create_timer(0.7).timeout
+	_key(KEY_E, true)
+	_key(KEY_E, false)
+	_expect(await _wait_for(func() -> bool: return not PlansTogether.who(PlansTogether.CALL).is_empty()), "Anruf vorgeschlagen")
+	await create_timer(0.4).timeout
+	await _snap("leitstand")
+	print("Leitstand: %s" % _game.call_hint())
 	_expect(await _wait_for(func() -> bool: return day.is_over()), "Feierabend auf der Uhr")
 	await _go_to(Entrance.CLOCK)
 	await create_timer(0.3).timeout
@@ -579,3 +646,37 @@ func _work_for(seconds: int) -> void:
 	_release()
 	print("LAST ohne Arbeit %d %%, Aufträge offen im Mittel %.1f von %d, Bilder %d" % [100.0 * idle / frames, float(open) / frames, _game.progress.max_orders(), frames])
 	print("LAST warum: %s" % [reasons])
+
+
+func _say_done(file: String) -> void:
+	FileAccess.open(_net_folder.path_join(file), FileAccess.WRITE).close()
+
+
+## Die Maus auf eine Stelle am Boden, als Ereignis wie von der Hand.
+func _point_at(at: Vector3) -> void:
+	for i in 2:
+		var event := InputEventMouseMotion.new()
+		event.position = root.get_final_transform() * _player.rig.camera.unproject_position(at)
+		event.global_position = event.position
+		event.relative = Vector2(5, 5)
+		Input.parse_input_event(event)
+		await process_frame
+		await process_frame
+
+
+func _send(button: int, pad: bool) -> void:
+	if pad and _pictures:
+		# Im Fenster klickt das Gamepad am echten Mauszeiger, und der gehört dem, der davorsitzt.
+		pad = false
+		button = MOUSE_BUTTON_LEFT if button == JOY_BUTTON_A else MOUSE_BUTTON_RIGHT
+	for down: bool in [true, false]:
+		var event: InputEvent
+		if pad:
+			event = InputEventJoypadButton.new()
+		else:
+			event = InputEventMouseButton.new()
+			event.position = root.get_final_transform() * (_game.get_node("Planner") as Planner)._mouse()
+			event.global_position = event.position
+		event.button_index = button
+		event.pressed = down
+		Input.parse_input_event(event)

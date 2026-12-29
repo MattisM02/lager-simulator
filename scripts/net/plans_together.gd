@@ -227,7 +227,7 @@ func _drop(id: Variant) -> void:
 func _tell(peer: int, text: String) -> void:
 	if _net.clock - _told.get(peer, -INF) > NetRules.WANT_EVERY:
 		_told[peer] = _net.clock
-		_game().message.emit(tr("%s schlägt vor: %s") % [_net.people.get(peer, ""), text])
+		_world().suggested(peer, tr("%s schlägt vor: %s") % [_net.people.get(peer, ""), text])
 
 
 func _world() -> HostWorld:

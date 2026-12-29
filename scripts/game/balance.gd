@@ -122,6 +122,8 @@ const HANDS_ORDERS := 2
 const HANDS_INTERVAL: Array[float] = [1.0, 0.55, 0.4, 0.32]
 ## Wer keinen BT hat, kann nicht packen: Fehlen welche, stehen Leih-BT da, siehe LoanJacks.
 const HANDS_JACKS := true
+## So viel (€) kostet ein Leih-BT beim Hinstellen und an jedem weiteren Morgen. 0: kostenlos.
+const HANDS_JACK_RENT := 0
 ## Grundgebühr je Auftrag und je Sorte darin; dazu kommt der Verkaufspreis der Kisten.
 const ORDER_FEE := 5
 const KIND_FEE := 14

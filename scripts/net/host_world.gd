@@ -71,6 +71,16 @@ func _tell_one(peer: int, text: String) -> void:
 	_net.tell(peer, [NetSession.EVENT, &"message", tr(text), TranslationServer.get_locale()])
 
 
+## Wer etwas vorschlägt, weiß es selbst: Die Meldung bekommen nur die anderen.
+func suggested(peer: int, text: String) -> void:
+	_private = true
+	_game.message.emit(text)
+	_private = false
+	for other: int in _guests:
+		if other != peer and _guests[other].ready:
+			_tell_one(other, text)
+
+
 ## Kommen und Gehen, hier wie bei den Gästen.
 func announce(text: String, who: String) -> void:
 	_game.message.emit.call_deferred(tr(text) % who)
