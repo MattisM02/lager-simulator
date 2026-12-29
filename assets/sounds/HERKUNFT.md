@@ -35,6 +35,20 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | bottle_break_1 … _5.wav | 127543, 164539, 194698, 331925, 331927, 378285, 378321, 389804, 401619 | dazu synthetischer Schwall und einzeln gesetzte Splitter |
 | bottles_break_1 … _3.ogg | 127543, 164539, 194698, 331925, 331927, 378285, 378321, 389804, 401619 | dazu synthetischer Schwall und einzeln gesetzte Splitter |
 | brake_1 … _3.wav | 386402 | Synthese mit etwas Aufnahme |
+| bt_brake_1 … _3.ogg | 340494, 386218, 386402 | – |
+| bt_empty.ogg | 340494, 386218 | – |
+| bt_fork_1 … _4.wav | 340494, 386218 | – |
+| bt_heavy.ogg | 386222, 386223, 386224, 386226, 398683 | – |
+| bt_honk_1 … _2.ogg | – | – |
+| bt_joint_1 … _4.wav | 54850, 105055 | – |
+| bt_motor.ogg | 133751, 364866 | – |
+| bt_off_1 … _2.ogg | 386402 | – |
+| bt_on_1 … _2.ogg | 340686, 386402, 433669 | – |
+| bt_pump.ogg | 327900, 340686 | – |
+| bt_roll.ogg | 105053, 105059, 398683 | – |
+| bt_seat_1 … _2.ogg | 371023, 386402, 400385 | – |
+| bt_step_1 … _4.ogg | 421134, 421141, 421147 | – |
+| bt_thud_1 … _4.wav | 215472, 215473, 386222, 386223, 386224, 386226, 426266 | – |
 | bustle.ogg | 105053, 215476, 260122, 260123, 386222, 386223, 386224, 386226, 426266, 431902 | aus eigenen Geräuschen und Schnipseln gesetzt |
 | canteen.ogg | 105053, 105059, 214850, 260122, 260123 | – |
 | car_door_1 … _3.ogg | 157257, 387983, 404300 | – |
@@ -63,6 +77,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | drop_pouch_1 … _3.wav | 178846, 400927 | – |
 | drop_sack_1 … _3.wav | 178846 | – |
 | drop_shrink_1 … _3.wav | 215476, 388572 | – |
+| duck_1 … _3.ogg | 221650 | – |
 | fan.ogg | 362431 | Aufnahme im Takt der Flügel moduliert |
 | far_1 … _6.ogg | 153362, 215476, 386172, 386173, 386222, 386223, 386224, 386226, 414820, 415333 | dazu ausschwingender Körper oder Körnung |
 | far_beep_1 … _2.ogg | 340707 | – |
@@ -123,9 +138,11 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | shift_bell_1 … _2.ogg | – | ganz synthetisch |
 | shutter_1 … _2.ogg | 153362, 334683, 340494, 383828, 403546 | – |
 | sink.ogg | – | nur Synthese: gefiltertes Rauschen |
+| slide.ogg | 221650 | – |
 | slide_carton_1 … _3.wav | 364734 | – |
 | slide_crate_1 … _3.wav | 188204 | – |
 | slide_foil_1 … _3.wav | 388572 | – |
+| slide_wet.ogg | 221650, 249911 | – |
 | spill_1 … _3.ogg | 202529 | – |
 | squeal.ogg | 128317, 128331 | – |
 | squeegee_1 … _3.ogg | 249911, 340494, 386222, 386223, 386224, 386226 | – |
@@ -177,6 +194,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [127543](https://freesound.org/s/127543/) | Glass-Hit.wav | romulofs | CC0 1.0 | dev |
 | [128317](https://freesound.org/s/128317/) | Yogamat.16.wav | Plexant | CC0 1.0 | dev |
 | [128331](https://freesound.org/s/128331/) | Yogamat.7.wav | Plexant | CC0 1.0 | dev |
+| [133751](https://freesound.org/s/133751/) | electric car | wishniak | CC0 1.0 | dev |
 | [136251](https://freesound.org/s/136251/) | Office Air-Con unit (Wind) | JaimeLopes | CC0 1.0 | dev |
 | [141680](https://freesound.org/s/141680/) | Tins and Bottles being thrown into box_onto floor.aif | DJ Burnham | CC0 1.0 | dev |
 | [146200](https://freesound.org/s/146200/) | Vacuum Cleaner.wav | brumbar | CC0 1.0 | dev |
@@ -199,6 +217,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [215472](https://freesound.org/s/215472/) | CardboardBoxes_04.wav | JoeNovice | CC0 1.0 | dev |
 | [215473](https://freesound.org/s/215473/) | CardboardBoxes_03.wav | JoeNovice | CC0 1.0 | dev |
 | [215476](https://freesound.org/s/215476/) | CardboardBoxes_05.wav | JoeNovice | CC0 1.0 | dev |
+| [221650](https://freesound.org/s/221650/) | Footstep Drag Indoors .wav | abbahoot | CC0 1.0 | dev |
 | [232882](https://freesound.org/s/232882/) | cardboard_factory_machine-014.wav | lagezon | CC0 1.0 | dev |
 | [249911](https://freesound.org/s/249911/) | footsteps in a water puddle | hintringer | CC0 1.0 | dev |
 | [253337](https://freesound.org/s/253337/) | Wine bottles clinking on a concrete floor | jmayoff | CC0 1.0 | dev |
@@ -217,11 +236,13 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [335760](https://freesound.org/s/335760/) | wet_rubber_footsteps.wav | j1987 | CC0 1.0 | dev |
 | [337692](https://freesound.org/s/337692/) | Soft Wind Blowing.wav | Aeonemi | CC0 1.0 | dev |
 | [340494](https://freesound.org/s/340494/) | Steel_Sheet_Hitting.wav | mickyman5000 | CC0 1.0 | dev |
+| [340686](https://freesound.org/s/340686/) | JCB_Hydraulic_Power_Steering.wav | mickyman5000 | CC0 1.0 | dev |
 | [340707](https://freesound.org/s/340707/) | Forklift_Engine_Turning_Reverse_Mode.wav | mickyman5000 | CC0 1.0 | dev |
 | [349188](https://freesound.org/s/349188/) | Car Windshield Wipers | weaveofk | CC0 1.0 | dev |
 | [360497](https://freesound.org/s/360497/) | Office door | chrillz3r | CC0 1.0 | dev |
 | [362431](https://freesound.org/s/362431/) | basement Pravdi st. 24 160928_0260.wav | AlexanderChe | CC0 1.0 | dev |
 | [364734](https://freesound.org/s/364734/) | handle-tear-cardboard-box.wav | newagesoup | CC0 1.0 | dev |
+| [364866](https://freesound.org/s/364866/) | Japan_Tokyo_Train_Departing_Engine.wav | RutgerMuller | CC0 1.0 | dev |
 | [370189](https://freesound.org/s/370189/) | Stationary truck.wav | 238310 | CC0 1.0 | dev |
 | [371023](https://freesound.org/s/371023/) | Squeaking Chair.wav | theshuggie | CC0 1.0 | dev |
 | [377987](https://freesound.org/s/377987/) | Glass bottles in the box.WAV | 13GPanska_Gorbusinova_Anna | CC0 1.0 | dev |
@@ -249,6 +270,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [396488](https://freesound.org/s/396488/) | Cars driving on a wet road (3).MP3 | macdaddyno1 | CC0 1.0 | eval |
 | [396489](https://freesound.org/s/396489/) | Cars driving on a wet road (2).MP3 | macdaddyno1 | CC0 1.0 | eval |
 | [398077](https://freesound.org/s/398077/) | Steam.wav | SukritSen | CC0 1.0 | dev |
+| [398683](https://freesound.org/s/398683/) | Tram going over a bridge (recorded from below) | Dominik_W | CC0 1.0 | dev |
 | [398981](https://freesound.org/s/398981/) | soda - can - crunch 04.wav | Anthousai | CC0 1.0 | dev |
 | [400112](https://freesound.org/s/400112/) | Natural Metal Coin Sound 4.wav | shnur_ | CC0 1.0 | dev |
 | [400115](https://freesound.org/s/400115/) | Natural Metal Coin Sound 1.wav | shnur_ | CC0 1.0 | dev |

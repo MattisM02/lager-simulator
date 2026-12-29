@@ -154,7 +154,7 @@ HIGHER = {"gull": 5, "ui_rush": 5, "jack_answer": 5, "jack_stop": 5, "blinker": 
 # Seltenes und Schleifen werden OGG, das ist etwa ein Sechstel so groß.
 PLAIN = {"crate", "crate_put", "crate_wood", "step", "step_out", "step_wet", "step_spill", "joint", "drip", "brake", "clank", "wood",
          "put_box", "put_carton", "put_cans", "put_rolls", "put_sack", "put_shrink", "collapse", "impact", "carton", "rattle_hit",
-         "glass", "stair", "bottle_break", "wobble",
+         "glass", "stair", "bottle_break", "wobble", "bt_joint", "bt_fork", "bt_thud",
          "drop_carton", "put_empty", "put_glass", "drop_glass", "drop_box", "drop_crate", "drop_shrink", "drop_cans", "drop_sack", "put_pouch", "drop_pouch", "slide_carton", "slide_crate", "slide_foil"}
 
 
@@ -1374,6 +1374,171 @@ def slide_foil():
         yield mix(0.55, (0.0, 0.5, scrape(k, 900, 7000, 0.4, 24)), (0.0, 0.6, fade(unit(band(clip(388572, 3.0 + i, 0.5), 1200, 11000)), 0.09, 0.2)))
 
 
+# ---- Runde 7: der BT, ein Quersitz-Niederhubwagen von gut zwei Tonnen ----
+
+STEEL = [0.11, 0.48, 0.83, 1.17]
+
+
+def calm(x):
+    """Dreht die Schleife so, dass die Naht an der ruhigsten Stelle liegt."""
+    quiet = int(np.argmin(np.convolve(np.concatenate([x, x[:2400]])**2, np.ones(2400), "valid")[:len(x)])) + 1200
+    return np.concatenate([x[quiet:], x[:quiet]])
+
+
+def bt_motor():
+    """Fahrmotor des BT unter Last: ein echtes Elektroauto, darüber das Knurren eines anfahrenden Zugs."""
+    x = grains(9.0, [band(clip(133751, 1.2, 3.2), 45, 5000)], 0.7, (0.98, 1.02), 0.9)
+    train = grains(9.0, [band(clip(364866, 1.2, 3.4), 150, 6000)], 0.55, (0.72, 0.76), 0.8)
+    return x / rms(x) + 0.9 * train / rms(train) + 0.1 * noise_loop(9.0, 600, 4000)
+
+
+def bt_roll():
+    """Zwei Tonnen auf Vulkollan: dasselbe Rollen wie bei der Ameise, tiefer, darunter das Grollen einer Straßenbahn."""
+    wheels = grains(9.0, [speed(band(clip(105053, 0.4, 1.9), 60, 9000), 0.62), speed(band(clip(105059, 0.05, 1.45), 60, 9000), 0.62)], 0.4, (0.9, 1.05))
+    tram = grains(9.0, [band(clip(398683, 7.0, 6.0), 50, 1800)], 0.7, (0.75, 0.85))
+    return (wheels / rms(wheels) + 0.9 * tram / rms(tram)) * wander(9 * SR, 34, 0.16)
+
+
+def bt_pump():
+    """Hydraulikpumpe des BT: große Pumpe, die gegen den Druck arbeitet."""
+    x = grains(6.0, [band(clip(340686, 4.2, 1.3), 80, 6000), band(clip(340686, 8.8, 1.4), 80, 6000)], 0.5, (0.96, 1.02), 0.9)
+    small = grains(6.0, [speed(band(clip(327900, 1.3, 6.2), 110, 8000), 0.7)], 0.5, (0.98, 1.02), 0.9)
+    return x / rms(x) + 0.8 * small / rms(small)
+
+
+def steel(i, k, length=0.4):
+    """Lange Stahlgabel schlägt an."""
+    return fade(mix(length, (0, 0.7, hit(340494, STEEL[i % 4], length, 0.5 * k, 80, 6500)), (0, 0.35, hit(386218, 0.02, length, 0.6 * k, 250, 6000))), 0.0, length * 0.4)
+
+
+def bt_empty():
+    """Leere Gabel in Fahrt: Die beiden langen Zinken klappern in ihren Lagern."""
+    count = 9 * SR
+    x, dense = np.zeros(count), wander(count, 13, 0.5)
+    at = 0
+    while at < count:
+        tap = steel(rng.integers(4), rng.uniform(1.1, 1.6), 0.25) * rng.uniform(0.12, 1.0)**1.6
+        x[(at + np.arange(len(tap))) % count] += tap
+        at += int(rng.exponential(0.075) / dense[at] * SR) + 700
+    x = x / rms(x) + 0.09 * noise_loop(9.0, 250, 2500)
+    return calm(x)
+
+
+def bt_heavy():
+    """Beladen: Die Ladung drückt, Holz und Rahmen arbeiten, alles klingt dumpf und satt."""
+    count = 9 * SR
+    low = grains(9.0, [speed(band(clip(398683, 7.0, 6.0), 60, 900), 0.7)], 0.8, (0.92, 1.05))
+    x, dense = np.zeros(count), wander(count, 11, 0.4)
+    at = 0
+    while at < count:
+        tap = mix(0.3, (0, 0.8, slab(rng.uniform(0.55, 0.8))), (0, 0.4, plastic(rng.uniform(0.6, 0.9)))) * rng.uniform(0.15, 1.0)**1.5
+        x[(at + np.arange(len(tap))) % count] += tap
+        at += int(rng.exponential(0.11) / dense[at] * SR) + 700
+    return low / rms(low) + 0.8 * x / rms(x)
+
+
+def bt_joint():
+    """Der BT fährt über Fuge oder Stoßkante: ein kurzer, tiefer Doppelschlag, der Rumpf wummert nach."""
+    for i in range(4):
+        k = [1.0, 0.92, 1.08, 0.96][i]
+        wheel = hit(105055, [0.413, 0.372, 0.435][i % 3], 0.2, 0.55 * k, 50, 7000)
+        yield mix(0.42, (0, 0.9, wheel), (0, 0.45, modes(0.3, [[62 * k, 0.8, 18], [104 * k, 0.6, 24], [188 * k, 0.3, 32]])), (rng.uniform(0.035, 0.05), 0.5, wheel),
+                  (0.012, 0.2, hit(54850, [0.18, 1.5, 2.92, 4.36][i], 0.25, 0.55 * k, 80, 3500)))
+
+
+def bt_fork():
+    """Leere Gabel schlägt nach der Fuge nach."""
+    for i in range(4):
+        k = [1.0, 0.93, 1.08, 1.03][i]
+        yield mix(0.55, (0, 0.9, steel(i, k)), (rng.uniform(0.06, 0.09), 0.5, steel(i + 1, 1.12 * k)), (rng.uniform(0.14, 0.19), 0.22, steel(i + 2, 1.25 * k)))
+
+
+def bt_thud():
+    """Schwere Paletten setzen nach der Fuge auf: dumpf, die Kisten rucken einmal."""
+    for i in range(4):
+        k = [1.0, 0.92, 1.07, 0.96][i]
+        yield mix(0.5, (0, 0.8, slab(0.6 * k)), (0, 0.5, hit(*FALLS[i], 0.35, 0.75 * k, 50, 4000)), (rng.uniform(0.03, 0.06), 0.4, slab(0.72 * k)),
+                  (rng.uniform(0.05, 0.08), 0.25, hit(426266, DRAWER[i], 0.15, 0.8 * k, 150)))
+
+
+def bt_brake():
+    """Haltebremse des BT: großer Magnet, das Getriebe setzt sich."""
+    for i, k in enumerate([1.0, 0.92, 1.07]):
+        yield mix(0.45, (0, 0.7, hit(386402, 0.28, 0.12, 0.6 * k, 120, 7000)), (0, 0.6, modes(0.25, [[84 * k, 0.9, 22], [171 * k, 0.5, 30]])),
+                  (0.05, 0.6, steel(i, 0.8 * k, 0.3)))
+
+
+def bt_on():
+    """Einschalten: Schlüssel, dann zieht das große Schütz an und der Lüfter läuft hoch."""
+    for k, wait in ((1.0, 0.3), (0.86, 0.42)):
+        t = np.arange(int(0.9 * SR)) / SR
+        fan = unit(band(clip(340686, 5.7, 0.9), 200, 3500)) * np.minimum(t / 0.5, 1) * np.minimum((0.9 - t) / 0.35, 1)
+        clack = mix(0.3, (0, 0.9, hit(386402, 0.0, 0.12, 0.55 * k, 90)), (0, 0.7, modes(0.28, [[71 * k, 1, 17], [142 * k, 0.5, 24], [530 * k, 0.15, 60]])), (0.018, 0.5, hit(386402, 0.28, 0.1, 0.7 * k, 150)))
+        yield mix(1.4, (0.0, 0.25, hit(433669, 0.42, 0.14, k, 700)), (wait, 0.9, clack), (wait + 0.1, 0.16, speed(fan, k)))
+
+
+def bt_off():
+    """Ausschalten: Das Schütz fällt ab."""
+    for k in (1.0, 0.94):
+        yield mix(0.45, (0, 0.8, hit(386402, 0.0, 0.12, 0.65 * k, 100)), (0, 0.5, modes(0.25, [[88 * k, 1, 22], [176 * k, 0.4, 30]])))
+
+
+def bt_step():
+    """Fuß auf der Trittstufe: geriffeltes Blech, der hohle Rumpf klingt mit."""
+    for i in range(4):
+        k = [1.0, 0.93, 1.07, 0.97][i]
+        number, at = [(421134, 0.04), (421147, 0.02), (421141, 0.78)][i % 3]
+        yield mix(0.5, (0.0, 0.9, hit(number, at, 0.33, 0.72 * k, 60, 7000)), (0.0, 0.35, modes(0.35, [[96 * k, 0.8, 15], [163 * k, 0.5, 20], [287 * k, 0.25, 28]], 0.05)))
+
+
+def bt_seat():
+    """In den Fahrersitz fallen: Polster und Federung, dann rastet die Armlehne ein."""
+    for i, (number, at, length) in enumerate([(371023, 0.62, 0.65), (400385, 3.3, 0.6)]):
+        puff = unit(fade(band(noise(0.4), 110, 1000), 0.03, 0.3))
+        yield mix(1.0, (0.0, 0.7, puff), (0.02, 0.6, thump(0.8)), (0.1, 0.35, unit(fade(band(clip(number, at, length), 200, 6000), 0.05, 0.25))), (0.6, 0.4, hit(386402, 0.28, 0.1, 0.9, 200)))
+
+
+def bt_honk():
+    """Hupe des BT: zwei große Fanfaren, tiefer als die der Ameise."""
+    for length in (0.6, 0.42):
+        t = np.arange(int(length * SR)) / SR
+        x = np.zeros(len(t))
+        for hertz, level in ((277.0, 1.0), (349.0, 0.8)):
+            phase = np.cumsum(hertz * (1 + 0.02 * (1 - np.exp(-t / 0.03)))) / SR * 2 * np.pi
+            x += level * np.tanh(2.8 * np.sin(phase) + 1.0 * np.sin(2 * phase + 0.6))
+        yield fade(band(x, 220, 4200) * np.minimum(t / 0.012, 1), 0.004, 0.09)
+
+
+# ---- Zu Fuß rutschen ----
+
+def drags():
+    """Echte Sohle, die über den Boden schleift, viermal."""
+    return [band(clip(221650, at, length), 110, 12000) for at, length in [(1.45, 0.7), (3.6, 0.85), (5.8, 0.9), (8.0, 1.0)]]
+
+
+def slide():
+    """Aus dem Sprint über den Hallenboden rutschen: Sohle und Hosenbein auf Beton."""
+    sole = grains(4.0, drags(), 0.4, (0.82, 0.95), 0.8)
+    cloth = noise_loop(4.0, 900, 5000) * wander(4 * SR, 26, 0.5)
+    return calm(sole / rms(sole) + 0.3 * cloth / rms(cloth))
+
+
+def slide_wet():
+    """Dasselbe auf nassem Boden: Das Wasser zischt vor der Sohle weg und spritzt, die Reibung ist fast fort."""
+    sole = grains(4.0, drags(), 0.4, (0.8, 0.9), 0.8)
+    water = grains(4.0, [band(clip(249911, at, 0.3), 700, 12000) for at in PUDDLE], 0.2, (0.8, 1.15), 0.8)
+    hiss = noise_loop(4.0, 1600, 9000) * wander(4 * SR, 60, 0.7)
+    return 0.45 * sole / rms(sole) + 0.7 * water / rms(water) + 0.5 * hiss / rms(hiss)
+
+
+def duck():
+    """In die Hocke gehen: Stoff raschelt kurz, die Sohle setzt nach."""
+    for i, k in enumerate([1.0, 0.9, 1.1]):
+        t = np.arange(int(0.36 * SR)) / SR
+        cloth = unit(band(noise(0.36) * wander(len(t), 16, 0.6), 350 * k, 4200 * k)) * np.sin(np.pi * np.minimum(t / 0.36, 1))**1.5
+        yield mix(0.45, (0.0, 0.8, cloth), (0.12, 0.35, fade(unit(band(clip(221650, [1.6, 3.8, 6.0][i], 0.22), 200, 7000)), 0.04, 0.12)))
+
+
 SHOTS = [crate, crate_put, crate_wood, wood, pallet_up, pallet_down, pallet_rack, step, step_out, joint, brake, impact, clank, honk, hiss, shutter,
          far, far_beep, carton, glass, film, creak, collapse]
 SHOTS += [rattle_hit, step_wet, bird, gull, door_open, door_close, glass_door, locker_open, locker_close, clothes, punch_clock, coffee, car_door,
@@ -1383,8 +1548,9 @@ SHOTS += [bottle_break, bottles_break, shards, spill, drip, fizz, step_spill, wh
 SHOTS += [agree, typing, chair, lights_on, shift_bell, jack_answer, jack_stop]
 SHOTS += [drop_carton, put_empty, put_glass, drop_glass, drop_box, drop_crate, drop_shrink, drop_cans, drop_sack,
           put_pouch, drop_pouch, slide_carton, slide_crate, slide_foil]
+SHOTS += [bt_joint, bt_fork, bt_thud, bt_brake, bt_on, bt_off, bt_step, bt_seat, bt_honk, duck]
 UI = [ui_open, ui_close, ui_buy, ui_denied, ui_coin, ui_grip, ui_precise, ui_goal, ui_rush, ui_level]
-LOOPS = [meeting, bustle, car_inside, rain_car, wipers, blinker, jack_drive, scrub_motor, scrub_brush, scrub_vac, scrub_vac_wet, tank_drain, rattle, roll_wet, wind, crickets, canteen, office,
+LOOPS = [slide, slide_wet, bt_motor, bt_roll, bt_pump, bt_empty, bt_heavy, meeting, bustle, car_inside, rain_car, wipers, blinker, jack_drive, scrub_motor, scrub_brush, scrub_vac, scrub_vac_wet, tank_drain, rattle, roll_wet, wind, crickets, canteen, office,
          motor, roll, roll_out, fork, sink, squeal, freewheel, whirr, diesel, beep, road, belt, fan, train, jet, rain, rain_roof, hall, horn]
 
 if __name__ == "__main__":

@@ -136,6 +136,8 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 | Geräusch | Wohin damit |
 | --- | --- |
 | `bottles_break` | mehrere Flaschen auf einmal, statt vieler `Spills.smash` beim Einsturz |
+| `slide`, `slide_wet`, `duck` | zu Fuß rutschen, trocken und auf nassem Boden: Schleifen mit `Noises.loop`, `set_level` folgt dem Tempo; `duck` einmal beim Hinhocken |
+| BT: `bt_*` | spielt `VehicleSounds` für jedes `LongJack` von selbst aus Tempo, Last, Hub und Fahrer; Lautstärke in der Tabelle `Noises`, in Fahrt 9 bis 10 dB über der Ameise |
 | Packungen: `put_*`, `drop_*`, `slide_*`, `creak`, `wobble`, `collapse` | nie einzeln, immer über `PackNoises`: `hit(Knoten, Ware, Ort, Tempo)` bei jedem Aufsetzen oder Aufprall (0,5 = sanft abgesetzt, ab 1,6 m/s hart; Gewicht kommt aus dem Sortiment), `slide(…)` und `wobble(Knoten, Ort, 0…1)` in jedem Bild, solange es rutscht oder wankt, `collapse(Knoten, Ort, Waren)` einmal je Einsturz (`false` dahinter, wenn jede Packung ihren Aufprall selbst meldet) |
 | `layer_full` | eine Lage ist voll |
 | `sweep` | Besenstrich beim Zusammenkehren |
