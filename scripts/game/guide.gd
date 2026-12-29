@@ -388,9 +388,10 @@ static func _on_way(player: Player, sources: Array[Pallet], from: Pallet = null)
 
 
 ## Die nächste Palette zum Einlagern, an die man auch herankommt: Im vollen Wareneingang versperrt die vordere Reihe die hintere.
-static func _to_store(player: Player, full := true) -> Pallet:
+static func _to_store(player: Player, full := true, vehicle: Vehicle = null) -> Pallet:
 	var all := player.get_tree().get_nodes_in_group("pallets")
-	var fresh := all.filter(func(other: Pallet) -> bool: return other.brings_bonus())
+	# Mit diesem Fahrzeug muss es dafür auch ein Fach geben, sonst hebt man sie auf und stellt sie gleich wieder ab.
+	var fresh := all.filter(func(other: Pallet) -> bool: return other.brings_bonus() and (vehicle == null or _free_place(vehicle, Vector3.INF, other) != Vector3.INF))
 	if fresh.is_empty() and full:
 		# Angebrochene Ware belegt den Wareneingang genauso.
 		fresh = all.filter(func(other: Pallet) -> bool:
@@ -502,12 +503,15 @@ static func _store(game: Game) -> Dictionary:
 		return way
 	if carrier or player.vehicle and not player.vehicle.has_fork:
 		return {}
-	var pallet := _to_store(player, game.free_inbound_slots().is_empty())
+	var full := game.free_inbound_slots().is_empty()
+	var pallet := _to_store(player, full, player.vehicle)
+	if pallet == null and full:
+		pallet = _to_store(player)
 	if pallet == null:
 		return {}
 	if player.vehicle:
 		# Ohne freies Fach nimmt man nur etwas auf, wenn der Wareneingang sonst voll bliebe.
-		if _free_place(player.vehicle, Vector3.INF, pallet) == Vector3.INF and game.free_inbound_slots():
+		if _free_place(player.vehicle, Vector3.INF, pallet) == Vector3.INF and not full:
 			return {}
 		return _step("Palette aufnehmen", pallet.global_position, 1.0, &"", &"palette")
 	var truck := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(

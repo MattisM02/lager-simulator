@@ -1157,6 +1157,11 @@ func test_whole_guide_speaks_up_when_all_racks_are_full() -> void:
 	await physics_frames(3)
 	var step := Guide.next_step(_game)
 	check(step.get("key", "") == "put_down" and step.text == "Kein Fach frei: hier zur Seite stellen", "Voll beladen, voll belegt: %s" % step)
+	var down := jack.global_transform
+	down.origin += Vector3(0, 0, -2)
+	jack._drop(down, {})
+	await physics_frames(3)
+	check(fresh.brings_bonus() and Guide.next_step(_game).get("text", "") != "Palette aufnehmen", "Abgesetzt, gleich wieder aufnehmen: %s" % Guide.next_step(_game))
 
 
 ## Der Nachschub nimmt sich nie den letzten Platz: Bestellen von Hand muss immer gehen.
