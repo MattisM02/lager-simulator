@@ -15,7 +15,7 @@ const VOLUMES := {
 	&"rush": -11.0,
 	&"level": -5.0,
 	# Aufträge: Palette steht bereit, Auszahlung voll oder wegen Mängeln kleiner.
-	&"ready": -13.0,
+	&"ready": -17.0,
 	&"payout": -3.0,
 	&"payout_less": -9.0,
 	# Skilltree: auswählen, kaufen, ein Zweig wird frei. Die Suche bleibt still.

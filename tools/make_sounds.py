@@ -147,7 +147,7 @@ def rms(x):
 
 
 # Gleichmäßige Töne haben kaum Spitzen und lägen sonst zu nah am Rauschen. In den Tabellen im Spiel abgezogen.
-HIGHER = {"gull": 5, "ui_rush": 5, "jack_answer": 5, "jack_stop": 5, "blinker": -8}
+HIGHER = {"ui_ready": 4, "gull": 5, "ui_rush": 5, "jack_answer": 5, "jack_stop": 5, "blinker": -8}
 
 
 # Was oft oder mehrfach zugleich losgeht, bleibt WAV: Ein OGG zu starten kostet Godot bis zu 0,7 ms, ein WAV fast nichts.
