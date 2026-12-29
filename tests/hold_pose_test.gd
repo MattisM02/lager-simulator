@@ -60,7 +60,6 @@ func test_player_uses_the_same_hold() -> void:
 	var game: Game = add_scene("res://scenes/main.tscn")
 	await physics_frames(3)
 	var player := game.player
-	player.max_carried = 99
 	for id: StringName in SAMPLES:
 		player.carry([])
 		player.carry(_many(SAMPLES[id][0], SAMPLES[id][1]))

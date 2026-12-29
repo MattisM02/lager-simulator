@@ -416,11 +416,29 @@ func put_piece(piece: Stack.Piece) -> void:
 	_refresh()
 
 
-## Stand etwas darauf, rutscht es nach und der Rest wackelt; ob er hält, entscheiden die Regeln des Stapels.
-func take_piece(piece: Stack.Piece) -> void:
+## Nimmt eine Packung aus dem Block, eingedrückte zuerst. Steht dieselbe Ware darauf, rutscht von dort eine nach: Der Block
+## bleibt voll und nichts kippt. Gibt zurück, wie viele davon eingedrückt sind.
+func take_from(piece: Stack.Piece) -> int:
+	for over in stack.above(piece):
+		if over.good == piece.good and stack.is_free(over):
+			piece = over
+			break
+	var broken := mini(piece.hurt, 1)
+	take_piece(piece, 1)
+	return broken
+
+
+## Nimmt count Packungen aus dem Block, sonst den ganzen. Stand etwas darauf, rutscht es nach und der Rest wackelt; ob er
+## hält, entscheiden die Regeln des Stapels.
+func take_piece(piece: Stack.Piece, count := piece.count) -> void:
 	var over := stack.above(piece)
 	var before := over.map(func(each: Stack.Piece) -> float: return each.at.y)
-	stack.remove(piece)
+	if count < piece.count:
+		piece.count -= count
+		piece.hurt = maxi(piece.hurt - count, 0)
+		stack.settle()
+	else:
+		stack.remove(piece)
 	crates = stack.flat()
 	if crates.is_empty():
 		stack = null

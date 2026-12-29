@@ -11,6 +11,11 @@ const LOOK_WIDTH_EXACT := 0.18
 ## Ware, die niemand bestellt hat, lässt der Blick aus, wenn so knapp daneben die bestellte liegt. Seite und Höhe, nächstes zuerst.
 const BESIDE_ANGLE := deg_to_rad(7.0)
 const BESIDE := [Vector2(0.5, 0), Vector2(-0.5, 0), Vector2(0, 0.5), Vector2(0, -0.5), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
+## Zurücklegen: So weit (m) steht die Palette der Ware höchstens weg, und so weit daneben darf man schauen. Sieht man dabei
+## andere Ware an, gilt der kleinere Winkel.
+const HOME_REACH := 3.2
+const HOME_ANGLE := deg_to_rad(50.0)
+const HOME_BESIDE := deg_to_rad(25.0)
 ## So weit reicht der Arm zu einer Kiste am Boden, gemessen vom Auge.
 const FLOOR_REACH := 3.2
 ## Vom Fahrzeug aus reicht er etwas weiter, dafür muss man hinsehen.

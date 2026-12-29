@@ -309,8 +309,6 @@ func _ready() -> void:
 	add_child(parcels)
 	player.packed.connect(_show_packed)
 	player.packed.connect(func(_pallet: Pallet) -> void: player.stored_in_row = 0)
-	player.knows_series = progress.learned.has(&"folge")
-	player.series_learned.connect(func() -> void: progress.learned[&"folge"] = 0.0)
 	player.crate_hint = crate_hint
 	player.spare_hint = is_spare
 	player.good_hint = good_hint
@@ -1060,9 +1058,9 @@ func _apply_upgrades() -> void:
 	player.sprint_factor = progress.sprint_factor()
 	player.breath_time = progress.breath()
 	player.slide_factor = progress.slide_factor()
-	player.hands_factor = progress.hands_factor()
+	player.laden_factor = progress.laden_factor()
+	player.longer_arm = progress.longer_arm()
 	player.equip(progress.count(&"schuhe"), progress.count(&"tragen"), progress.level)
-	player.max_carried = Player.MAX_CARRIED + Balance.CARRY_STEP * progress.count(&"tragen")
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		_tune(vehicle)
 
@@ -2601,9 +2599,8 @@ func _celebrate(level: int) -> void:
 			tween.tween_property(lamp, "light_energy", normal, 0.34)
 
 
-## Was die nächste Kiste für den eigenen Auftrag bedeutet: {text, tone, back, count}.
+## Was die nächste Kiste für den eigenen Auftrag bedeutet: {text, tone, back}.
 ## tone: 1 gebraucht, 0 egal, -1 falsch. left: so viele fehlen noch. back: Man nähme sie von der eigenen Palette zurück.
-## count: So viele Kisten umfasst der Griff höchstens; fehlt es, gilt Player.grip.
 ## seen: die angesehene Ware, wenn man genau die nähme.
 func crate_hint(pallet: Pallet, puts: bool, seen := &"") -> Dictionary:
 	var work := Guide.own_work(self)
@@ -2622,33 +2619,23 @@ func crate_hint(pallet: Pallet, puts: bool, seen := &"") -> Dictionary:
 			for wrong: StringName in contents:
 				var extra: int = contents[wrong] - order.lines.get(wrong, 0)
 				if extra > 0 and wrong != good:
-					return {"text": "zu viel" if order.lines.has(wrong) else "nicht bestellt", "tone": 1, "back": true, "good": wrong,
-							"left": extra, "count": mini(mini(extra, Balance.GRIP_CRATES), player.max_carried - player.carried.size())}
+					return {"text": "zu viel" if order.lines.has(wrong) else "nicht bestellt", "tone": 1, "back": true, "good": wrong}
 		var over := there + int(puts) > wanted
-		# Ein Griff füllt nur auf, was fehlt, und nimmt nur, was zu viel ist.
-		var most := wanted - there if puts else there - wanted
-		var count := player.grip(pallet, puts, most if most > 0 else INF)
-		var text := "%d/%d" % [there + count * int(puts), wanted]
+		var text := "%d/%d" % [there + int(puts), wanted]
 		if puts and wanted > 0 and not over and _comes_early(work, good):
-			return {"text": "später", "tone": -1, "back": false, "count": count}
+			return {"text": "später", "tone": -1, "back": false, "own": true}
 		if wanted == 0:
 			text = "nicht bestellt"
 		elif over:
 			text = "zu viel"
-		var hint_here := {"text": text, "tone": (-1 if puts else 1) if over else int(puts), "back": not puts, "count": count}
+		var hint_here := {"text": text, "tone": (-1 if puts else 1) if over else int(puts), "back": not puts, "own": true}
 		if order.is_stacked():
 			hint_here["lines"] = order.lines
 		return hint_here
 	if puts:
-		# Was der Auftrag noch braucht, gehört auf die Ameise und nicht zurück auf den Vorrat.
-		if wanted > 0 and work.get("have", {}).get(good, 0) <= wanted:
-			return {"text": pallet.describe(), "tone": -1, "back": false}
 		# Fremde Ware auf einer Vorratspalette wäre ein Durcheinander.
 		return {"text": pallet.describe(), "tone": 0 if pallet.crates.is_empty() or good in pallet.crates else -1, "back": false}
-	var hint := _fetch_hint(work, good)
-	if hint.has("left"):
-		hint["count"] = player.grip(pallet, false, hint.left)
-	return hint
+	return _fetch_hint(work, good)
 
 
 ## Dasselbe für eine Kiste, die irgendwo am Boden liegt.
@@ -2694,6 +2681,29 @@ func is_spare(good: StringName) -> bool:
 	return work.have.get(good, 0) > (work.order as Order).lines.get(good, 0)
 
 
+## In älteren Ständen hatte man mehrere Einheiten in der Hand. Eine bleibt, der Rest kommt zurück zu seiner Ware; wo kein
+## Platz ist, steht er neben einem am Boden.
+func _carry_one(crates: Array, hurt: Dictionary) -> void:
+	var rest: Array[StringName] = []
+	rest.assign(crates.slice(0, -1))
+	player.carry(crates.slice(-1))
+	var kept: StringName = player.carried.back() if player.carried else &""
+	if kept and hurt.get(kept, 0) > 0:
+		player.hurt[kept] = 1
+	for good in rest:
+		# Eingedrücktes tauscht man am Lagerplatz gegen heile Ware.
+		if not return_goods(good):
+			Fallen.drop(self, good, 1, 0, player.global_position + Vector3(0.8, 0, 0))
+
+
+## Legt eine Einheit zurück auf eine Palette mit derselben Ware. false: Nirgends ist Platz.
+func return_goods(good: StringName) -> bool:
+	for pallet in Pallet.near(get_tree(), Vector3.ZERO, INF):
+		if pallet.stack == null and pallet.crates and not pallet.is_full() and pallet.begun < 0.0 and pallet.contents().keys() == [good]:
+			return pallet.add_crate(good)
+	return false
+
+
 ## Eine geworfene Kiste ist zur Ruhe gekommen, siehe Throwing.
 func settle(crate: LooseCrate) -> void:
 	Throwing.settle(self, crate)
@@ -2701,7 +2711,7 @@ func settle(crate: LooseCrate) -> void:
 
 ## Nach jedem Griff zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
 func _show_packed(pallet: Pallet) -> void:
-	if pallet.begun < 0.0 and pallet.crates and pallet.crates.size() <= Goods.grip(pallet.crates.back()):
+	if pallet.begun < 0.0 and pallet.crates and pallet.crates.size() == 1:
 		pallet.begun = _clock
 	var work := Guide.own_work(self)
 	if work.is_empty() or work.pallet != pallet:
@@ -2909,12 +2919,10 @@ func from_save(data: Dictionary) -> void:
 			truck_at(lane).stow(pallet)
 		if not (trucks[lane][0] as Array).is_empty():
 			_pay_full_truck(lane)
-	player.carry(data.carried)
+	_carry_one(data.carried, data.get("hurt", {}))
 	spills.from_save(data.get("spills", {}))
 	FloorCare.from_save(data.get("floor_care", PackedByteArray()))
 	get_tree().call_group("litter", "tidy")
-	player.hurt = data.get("hurt", {})
-	player._show_carried()
 	# Ältere Spielstände beginnen am Tor.
 	if data.has("player"):
 		var seat: int = data.player[3]

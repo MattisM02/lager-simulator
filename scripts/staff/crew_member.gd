@@ -62,8 +62,6 @@ var _speed := 0.0
 var _own_pace := 1.0
 var _size := 1.0
 var _avatar := Avatar.new()
-## So viele Kisten trägt man vom Personal zu sehen.
-const HANDFUL := Balance.GRIP_CRATES
 var _far_shadow := FarShadow.new(self)
 ## Wohin man in der Pause schaut.
 var rest_look := Vector3.INF
