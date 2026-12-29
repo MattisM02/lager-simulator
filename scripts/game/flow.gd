@@ -135,9 +135,10 @@ static func _static_init() -> void:
 	if not ResourceLoader.exists(PLAN):
 		return
 	var known: Dictionary = (load(PLAN) as Script).get_script_constant_map()
-	for pair: Array in [[BEREIT, "STAGING"], [VERSAND, "SHIPPING"]]:
-		if known.get(pair[1]) is Rect2:
-			areas[pair[0]] = known[pair[1]]
+	for pair: Array in [[BEREIT, "staging"], [VERSAND, "shipping"]]:
+		var area: Variant = known.get((pair[1] as String).to_upper())
+		if area is Rect2:
+			areas[pair[0]] = area
 
 
 # --- Flächen ---
