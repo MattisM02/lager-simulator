@@ -47,6 +47,7 @@ func _build() -> void:
 	has_fork = true
 	fork_max = 4.9
 	load_z = -1.5
+	fork_tip = -1.995
 	_add_beam(self, Vector3(0, 2.17, -0.85), -16.0)
 	_add_tail(Vector3(0, 0.66, 1.2))
 	hum_pitch = 0.85

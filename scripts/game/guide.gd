@@ -613,7 +613,7 @@ static func _free_place(vehicle: Vehicle, kept := Vector3.INF, what: Pallet = nu
 			if rack.slots[index] == null:
 				var at := rack.slot_transform(index).origin
 				var away := vehicle.global_position.distance_to(at) - (LOYALTY if at == kept else 0.0)
-				if away < least:
+				if away < least and not Shoving.is_covered(vehicle.get_tree(), rack.slot_transform(index)):
 					least = away
 					best = at
 	return best

@@ -5,11 +5,10 @@ extends CharacterBody3D
 ## zieht seine Gabel nach. Vorne ist -Z (Blickrichtung des Fahrers).
 
 const FORK_SPEED := Balance.FORK_SPEED
-const PICK_SIDE := 0.24
 ## Kürzer gedrückt ist es ein Antippen: Dann fährt die Gabel von selbst bis zur passenden Höhe.
 const TAP := 0.22
-const PICK_ALONG := 0.4
-const PICK_ANGLE := deg_to_rad(14.0)
+## Schief über ein Fach gehalten passt die Last bis zu diesem Winkel hinein.
+const STORE_ANGLE := deg_to_rad(14.0)
 ## Tiefer klingt keine Palette: Mit über 130 Packungen wäre die Tonhöhe sonst unter null.
 const DEEPEST := 0.6
 
@@ -111,6 +110,12 @@ var screen: VehicleScreen
 var page := {}
 var _load_shape: CollisionShape3D
 var _shapes: Array[CollisionShape3D] = []
+## Gabel, Rumpf und Last gegen Paletten.
+var contact := ForkContact.new(self)
+## Z-Lage der Gabelspitze.
+var fork_tip := 0.0
+## So lange kippelt es nach einem zu frühen Hub nicht noch einmal.
+var _slipping := 0.0
 var _fork_target := -1.0
 ## Richtung und Dauer des laufenden Tastendrucks an der Gabel; 0, wenn er schon etwas bewirkt hat.
 var _press := 0.0
@@ -258,17 +263,28 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	steer = move_toward(steer, turn * limit, rate * delta)
 
 	var yaw_step := speed * tan(steer) / wheelbase * delta
+	if absf(speed) > 0.001 and not contact.step(_after(yaw_step, delta), delta):
+		# Die Palette gibt nicht nach. Geradeaus geht es vielleicht trotzdem.
+		if yaw_step == 0.0 or not contact.step(_after(0.0, delta), delta):
+			if absf(speed) > JOLT:
+				jolted.emit(absf(speed))
+			_tilt_velocity.x += speed * 0.25
+			speed = 0.0
+		yaw_step = 0.0
 	if yaw_step != 0.0 and not _can_turn(yaw_step):
 		yaw_step = 0.0
 		speed = move_toward(speed, 0.0, braking * delta)
-	var axle := to_global(Vector3(0, 0, axle_z))
-	var forward := -global_basis.z.rotated(Vector3.UP, yaw_step / 2.0)
-	var new_axle := axle + forward * speed * delta
+	var motion := _after(yaw_step, delta).origin - global_position
 	rotate_y(yaw_step)
-	var motion := new_axle - global_basis * Vector3(0, 0, axle_z) - global_position
 	velocity = Vector3(motion.x, 0, motion.z) / delta
 	if velocity.length_squared() > 0.000001:
+		# Die Physik sieht eine geschobene Palette noch einen Schritt lang am alten Ort.
+		var pushed := contact.pushes
+		if pushed:
+			add_collision_exception_with(pushed)
 		move_and_slide()
+		if pushed:
+			remove_collision_exception_with(pushed)
 		global_position.y = 0.0
 		if get_slide_collision_count() > 0:
 			var real := get_real_velocity().dot(-global_basis.z)
@@ -289,6 +305,13 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var slide := clampf(absf(speed) / 3.0, 0.0, 1.0) if hard and absf(speed) > 0.8 else clampf(absf(lateral) / grip * 4.0 - 3.3, 0.0, 0.6)
 	_leave_marks(slide)
 	slip = slide
+
+
+## Wo das Fahrzeug nach diesem Schritt stünde.
+func _after(yaw_step: float, delta: float) -> Transform3D:
+	var axle := to_global(Vector3(0, 0, axle_z)) - global_basis.z.rotated(Vector3.UP, yaw_step / 2.0) * speed * delta
+	var turned := global_basis.rotated(Vector3.UP, yaw_step)
+	return Transform3D(turned, axle - turned * Vector3(0, 0, axle_z))
 
 
 ## Wie schwer die Ladung zieht, 0 = leer bis 1 = volle Palette Schweres.
@@ -398,6 +421,8 @@ func fork_task() -> Dictionary:
 		return {"do": &"pick", "pallet": pallet}
 	if empty_stack_in_reach():
 		return {"do": &"pick_empty"}
+	if load_pallet == null and contact.shallow():
+		return {"do": &"deeper"}
 	if not has_fork or fork_travels():
 		return {"do": &"idle"}
 	if level_suits():
@@ -487,14 +512,14 @@ func pallet_in_reach() -> Pallet:
 	if not has_fork or not _has_room():
 		return null
 	for pallet in Pallet.near(get_tree(), load_point(), 4.0):
-		if pallet.collision_layer != 0 and _reaches(pallet.global_position, pallet.global_rotation.y):
+		if pallet.collision_layer != 0 and holds_up(pallet.global_transform):
 			return pallet
 	return null
 
 
 func empty_stack_in_reach() -> bool:
 	return has_fork and _has_room() and empty_stacks().any(
-			func(stack: Transform3D) -> bool: return _reaches(stack.origin, stack.basis.get_euler().y))
+			func(stack: Transform3D) -> bool: return holds_up(stack))
 
 
 func empty_stacks() -> Array[Transform3D]:
@@ -534,18 +559,19 @@ func grab(pallet: Pallet) -> void:
 	if pallet.is_inside_tree():
 		fork_height = maxf(fork_height, pallet.global_position.y)
 	fork.position.y = fork_height
+	# Sie bleibt liegen, wie die Gabel sie trifft. Nur eine neue oder von weit her gegebene kommt an ihren Platz.
+	var stays := pallet.is_inside_tree() and holds_up(pallet.global_transform)
 	pallet.set_carried(true)
 	if pallet.is_inside_tree():
 		pallet.reparent(fork)
 	else:
 		fork.add_child(pallet)
+	if stays:
+		pallet.position.y = 0.0
+	else:
 		pallet.position = Vector3(0, 0, _load_z())
-	# Genau auf die Gabel ziehen, Ausrichtung auf die nächste halbe Drehung.
-	var turn := PI if absf(wrapf(pallet.rotation.y, -PI, PI)) > PI / 2 else 0.0
-	pallet.rotation.y = turn + wrapf(pallet.rotation.y - turn, -PI, PI)
-	var tween := create_tween().set_parallel().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	tween.tween_property(pallet, "position", Vector3(0, 0, _load_z()), 0.25).set_trans(Tween.TRANS_SINE)
-	tween.tween_property(pallet, "rotation", Vector3(0, turn, 0), 0.25).set_trans(Tween.TRANS_SINE)
+		pallet.rotation = Vector3.ZERO
+	pallet.reset_physics_interpolation()
 	_place_load_shape()
 	_load_shape.set_deferred("disabled", false)
 
@@ -693,6 +719,8 @@ func _move_fork(lift: float, delta: float) -> void:
 			grab(pallet)
 			_press = 0.0
 			_pressed_for = TAP
+		else:
+			_slip_off(delta)
 	if lift < 0.0 and load_pallet and _fork_target < 0.0:
 		var slot := slot_in_reach()
 		if not slot.is_empty():
@@ -704,6 +732,9 @@ func _move_fork(lift: float, delta: float) -> void:
 		next = move_toward(fork_height, _fork_target, step)
 		if is_equal_approx(next, _fork_target):
 			_fork_target = -1.0
+	if next != fork_height and not contact.fork_free(next):
+		_fork_target = -1.0
+		return
 	if next < fork_height and load_pallet and _load_blocked(next):
 		_fork_target = -1.0
 		return
@@ -712,6 +743,20 @@ func _move_fork(lift: float, delta: float) -> void:
 	_place_load_shape()
 	if load_pallet and lift < 0.0 and fork_height <= 0.0:
 		_drop(Transform3D(Basis(Vector3.UP, load_pallet.global_rotation.y), load_point()), {})
+
+
+## Zu wenig weit drin: Die Palette kippelt auf den Gabelspitzen und bleibt stehen.
+func _slip_off(delta: float) -> void:
+	_slipping -= delta
+	var pallet := contact.shallow()
+	if pallet == null or _slipping > 0.0:
+		return
+	_slipping = 0.8
+	_tilt_velocity.x += 0.3
+	pallet.shake(0.2)
+	pallet.rock(signf(to_local(pallet.global_position).z) * signf(pallet.global_basis.z.dot(global_basis.z)))
+	Pad.rumble(0.3, 0.12)
+	Noises.play(self, &"wood", load_point(), -6.0, 0.8)
 
 
 func _drop(at: Transform3D, slot: Dictionary) -> void:
@@ -736,24 +781,31 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 	pallet_dropped.emit(pallet)
 
 
+## Wo die Last liegt, ohne Last die Mitte der Gabel.
 func load_point() -> Vector3:
+	if load_pallet and load_pallet.get_parent() == fork:
+		return to_global(Vector3(load_pallet.position.x, fork_height, load_pallet.position.z))
 	return to_global(Vector3(0, fork_height, load_z))
 
 
-func _reaches(at: Vector3, yaw: float) -> bool:
-	var offset := to_local(at) - Vector3(0, fork_height, load_z)
-	return absf(offset.x) < PICK_SIDE and absf(offset.z) < PICK_ALONG and absf(offset.y) < 0.3 and _aligned(yaw)
+## Hebt die Gabel eine Palette, die so steht? Sie muss gerade, auf passender Höhe und weit genug darunter sein.
+func holds_up(at: Transform3D) -> bool:
+	var offset := to_local(at.origin)
+	var along := offset.z * signf(load_z) - absf(load_z)
+	# Ein Haar mehr als beim Einfahren, damit sich jede hebt, in der die Gabel steckt.
+	return absf(offset.x) < Balance.FORK_SIDE + 0.02 and along > -0.12 and along < reach + Balance.FORK_DEEP \
+			and ForkContact.opens(fork_height - offset.y) and _aligned(at.basis.get_euler().y, Balance.FORK_ANGLE + 0.02)
 
 
-func _aligned(yaw: float) -> bool:
+func _aligned(yaw: float, most := STORE_ANGLE) -> bool:
 	var angle := absf(wrapf(yaw - global_rotation.y, -PI, PI))
-	return minf(angle, PI - angle) < PICK_ANGLE
+	return minf(angle, PI - angle) < most
 
 
 func _place_load_shape() -> void:
 	var size := Vector3(0.74, (load_pallet.height() if load_pallet else 0.2) - 0.04, 1.1)
 	(_load_shape.shape as BoxShape3D).size = size
-	_load_shape.position = Vector3(0, fork_height + size.y / 2.0 + 0.04, load_z)
+	_load_shape.position = Vector3(0, fork_height + size.y / 2.0 + 0.04, load_pallet.position.z if load_pallet else load_z)
 
 
 func _load_blocked(height: float) -> bool:

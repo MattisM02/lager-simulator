@@ -20,6 +20,9 @@ var _wet := {}
 var _spills_seen := 0
 
 
+## Felder mit losen Paletten und der Stand, von dem sie sind.
+var _piled := {}
+var _piles_seen := 0
 ## Was als Hindernis gilt, und wer dabei nicht zählt.
 var _mask := Layers.WORLD
 var _pace := PER_FRAME
@@ -102,6 +105,7 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var goal := _free_cell(to)
 	var result := PackedVector3Array([from])
 	_note_spills()
+	_note_pallets()
 	if _ready_once and start != goal:
 		var cells := _grid.get_id_path(start, goal, true)
 		# Geradeaus, wo nichts im Weg steht, statt im Zickzack von Feld zu Feld.
@@ -118,6 +122,32 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 
 
 ## Um eine Lache geht man herum, wenn es geht.
+## Um lose Paletten geht es herum, wenn der Umweg nicht zu weit ist. Gesperrt sind sie nicht, sonst käme bei vollem
+## Wareneingang niemand mehr durch.
+func _note_pallets() -> void:
+	var there := []
+	for pallet: Node3D in get_tree().get_nodes_in_group("loose"):
+		if pallet is Pallet and (pallet as Pallet).collision_layer != 0 and pallet.global_position.y < 0.5:
+			there.append(pallet.global_transform)
+	var seen := hash([there, _spills_seen])
+	if seen == _piles_seen:
+		return
+	_piles_seen = seen
+	for cell: Vector2i in _piled:
+		if _grid.is_in_boundsv(cell):
+			_grid.set_point_weight_scale(cell, Balance.SPILL_DETOUR if _wet.has(cell) else 1.0)
+	_piled.clear()
+	for at: Transform3D in there:
+		var middle := _cell(at.origin)
+		for x in range(-2, 3):
+			for y in range(-2, 3):
+				var cell := middle + Vector2i(x, y)
+				var off := (at.affine_inverse() * _place(cell)).abs()
+				if off.x < Pallet.SIZE.x / 2 + 0.25 and off.z < Pallet.SIZE.z / 2 + 0.25 and _grid.is_in_boundsv(cell):
+					_piled[cell] = true
+					_grid.set_point_weight_scale(cell, Balance.PALLET_DETOUR)
+
+
 func _note_spills() -> void:
 	if _spills_seen == Spills.changes():
 		return
@@ -182,7 +212,7 @@ func _sees(from: Vector2i, to: Vector2i) -> bool:
 	for i in range(1, steps):
 		var at := Vector2(from).lerp(Vector2(to), i / float(steps))
 		var cell := Vector2i(at.round())
-		if _grid.is_point_solid(cell) or (_wet.has(cell) and not _wet.has(from)):
+		if _grid.is_point_solid(cell) or (_wet.has(cell) and not _wet.has(from)) or (_piled.has(cell) and not _piled.has(from)):
 			return false
 	return true
 

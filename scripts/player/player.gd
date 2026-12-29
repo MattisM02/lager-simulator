@@ -281,6 +281,7 @@ func _physics_process(delta: float) -> void:
 	velocity = Vector3(walk.x, velocity.y, walk.z)
 	var from := global_position
 	move_and_slide()
+	_push_pallets(walk, delta)
 	if is_on_floor() and not is_on_wall() and walk.length() > 1.0 and global_position.distance_to(from) < 0.001:
 		# Die Physik rechnet sich selten an einer Stelle des ebenen Bodens fest: ein Haar anheben, und es geht weiter.
 		global_position.y += 0.005
@@ -964,6 +965,8 @@ func prompt(task := {}) -> String:
 				return tr("R  Aufnehmen   ·   %s") % (task.pallet as Pallet).describe()
 			&"pick_empty":
 				return tr("R  Leere Palette aufnehmen")
+			&"deeper":
+				return tr("Weiter einfahren: Die Gabel ist noch nicht weit genug drin")
 			&"lift":
 				return tr("R  Antippen hebt auf Ebene %d   ·   %s") % [task.level + 1, tr("Platz frei" if vehicle.load_pallet else "Ware da")]
 			&"enter":
@@ -1316,3 +1319,17 @@ func _is_free(at: Vector3) -> bool:
 func _update_mouse() -> void:
 	if capture_mouse:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if rig.is_plan() or in_menu else Input.MOUSE_MODE_CAPTURED
+
+
+## Leere Paletten gibt der Boden auch zu Fuß her, volle nicht.
+func _push_pallets(walk: Vector3, delta: float) -> void:
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		var pallet := hit.get_collider() as Pallet
+		if pallet == null or hit.get_normal().y > 0.9 or Shoving.kilo(pallet) > Balance.PUSH_FOOT:
+			continue
+		var way := Vector3(-hit.get_normal().x, 0, -hit.get_normal().z).normalized()
+		var force := way.dot(walk.limit_length(Balance.PUSH_FOOT_PACE))
+		if force > 0.1:
+			Shoving.shove(pallet, way * force * delta, hit.get_position(), [get_rid()])
+		return

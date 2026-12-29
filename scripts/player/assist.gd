@@ -71,12 +71,14 @@ const THROW_SPIN := 2.5
 
 ## Ab diesem Abstand zwischen Gabel und Palette lenkt sie mit, bei höchstens so viel Versatz und Schräglage.
 const DOCK_RANGE := 2.6
-const DOCK_SIDE := 0.75
-const DOCK_ANGLE := deg_to_rad(24.0)
+const DOCK_SIDE := 0.4
+const DOCK_ANGLE := deg_to_rad(15.0)
 ## Auf so weit voraus liegenden Punkt der Palettenachse zielt sie.
 const DOCK_AHEAD := 1.0
 ## So viel des Lenkeinschlags nutzt sie höchstens; wer selbst lenkt, übersteuert sie sofort.
-const DOCK_FORCE := 0.6
+const DOCK_FORCE := 0.5
+## Schneller (m/s) hilft sie nicht: Sie richtet nur beim langsamen Einfahren aus.
+const DOCK_PACE := 1.3
 ## R zu früh angetippt: So lange nimmt die Gabel die Palette noch auf, sobald sie sitzt.
 const PICK_WAIT := 1.5
 ## Verkeilt ist, wer so lange Gas gibt, vor und zurück, und dabei nicht so weit kommt. So weit rutscht er höchstens heraus.

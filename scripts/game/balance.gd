@@ -108,6 +108,36 @@ const BOND_SHARE := 0.3
 ## Ruppig ist Fahren ab dieser Beschleunigung (m/s²), quer oder beim Bremsen; ein Anstoß zählt so viel je m/s.
 const ROUGH_RIDE := 4.0
 const ROUGH_BUMP := 0.35
+
+# --- Gabel, Paletten und Schieben (ForkContact, Shoving) ---
+
+## Breite der Gabel und ihre Dicke; so hoch über dem Boden der Palette passt sie noch in die Öffnungen (m).
+const FORK_WIDE := 0.54
+const FORK_THICK := 0.07
+const FORK_OPENING := 0.1
+## Höchstens so weit neben der Mitte (m) und so schräg (rad) fährt sie hinein; drinnen führt sie die Palette in diesen Grenzen mit.
+const FORK_SIDE := 0.14
+const FORK_ANGLE := deg_to_rad(9.0)
+## So weit (m) darf die Palette über die Gabelspitze ragen, damit sie sich heben lässt.
+const FORK_DEEP := 0.25
+## Eine leere Palette, und ab diesem Gewicht (kg) schiebt sie sich am zähesten.
+const PALLET_KILO := 25.0
+const PUSH_FULL := 450.0
+## So schnell (m/s) lässt sie sich leer und voll schieben.
+const PUSH_PACE := Vector2(1.7, 0.45)
+## Ab diesem Tempo (m/s) ist es ein Rempler, und so stark rüttelt er je m/s an der Ware.
+const PUSH_RAM := 1.9
+const PUSH_SHAKE := 0.3
+## Zu Fuß bewegt man höchstens so viel (kg), so schnell (m/s).
+const PUSH_FOOT := 40.0
+const PUSH_FOOT_PACE := 1.1
+## So weit neben ihrem Platz (quer, längs) gehört eine Palette nicht mehr dorthin.
+const PUSH_LEAVES := Vector2(0.4, 0.5)
+## So weit rings um ein Fahrzeug wird nach Paletten gesehen (m).
+const PUSH_LOOK := 2.6
+## Um lose Paletten macht das Personal einen Bogen: So viel weiter darf der Umweg sein.
+const PALLET_DETOUR := 6.0
+
 ## Ein Rempler allein schaukelt die Ladung höchstens so weit auf (1 = Kippgrenze), je Sekunde ruhiger Fahrt wird es so viel weniger.
 const SWING_MOST := 1.2
 const SWING_CALM := 0.35
