@@ -1314,8 +1314,8 @@ func test_plan_warns_of_tight_aisles() -> void:
 	check(planner.tight_for(&"regal", first + Vector3(0, 0, 1.2), 0.0) == &"", "Rücken an Rücken ist nicht eng")
 	check(planner.place(&"regal", first + Vector3(0, 0, 1.2), 0.0), "Zweites Regal geht nicht")
 	# Zwischen zwei Regalreihen passen vier Ameisen nebeneinander.
-	check(is_equal_approx(Balance.RACK_AISLE, 4.8), "Gang ist %.2f m breit" % Balance.RACK_AISLE)
-	check(planner.tight_for(&"regal", first + Vector3(0, 0, 1.2 + 1.1 + Balance.RACK_AISLE + 0.1), 0.0) == &"", "Vier Ameisen breit ist breit genug")
+	check(is_equal_approx(Areas.AISLE_GAP, 4.8), "Gang ist %.2f m breit" % Areas.AISLE_GAP)
+	check(planner.tight_for(&"regal", first + Vector3(0, 0, 1.2 + 1.1 + Areas.AISLE_GAP + 0.1), 0.0) == &"", "Vier Ameisen breit ist breit genug")
 	var close := first + Vector3(0, 0, 1.2 + 1.1 + 3.6)
 	check(planner.tight_for(&"regal", close, 0.0) == &"regal", "3,6 m sind zu eng für den Nachbarn")
 	check(planner.tight_for(&"boden", first + Vector3(6, 0, 0), 0.0) == &"", "Daneben stört nichts")

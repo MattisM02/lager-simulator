@@ -5,6 +5,7 @@ const PATH := "user://test_schutz.dat"
 
 
 func clean_up() -> void:
+	SaveGuard.copy = DirAccess.copy_absolute
 	for file in DirAccess.get_files_at("user://"):
 		if file.begins_with(PATH.get_file()):
 			DirAccess.remove_absolute("user://" + file)
@@ -12,9 +13,10 @@ func clean_up() -> void:
 
 
 ## Ein Spiel, das diesen Stand lädt wie beim Start.
-func _load(data: Dictionary) -> Game:
+func _load(data: Dictionary, backed_up := true) -> Game:
 	var game: Game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	game._saved = data
+	game._backed_up = backed_up
 	add_child(game)
 	return game
 
@@ -74,3 +76,23 @@ func test_a_new_edition_keeps_a_copy_of_the_old_save() -> void:
 	check(SaveGuard.back_up(PATH, old) and _read(PATH + ".sicherung").money == 1234 and _read(PATH + ".sicherung2").money == 99, "Ältere Kopie überschrieben")
 	old.edition = SaveGuard.edition()
 	check(SaveGuard.back_up(PATH, old) and not FileAccess.file_exists(PATH + ".sicherung3"), "Kopie ohne neue Fassung")
+
+
+func test_without_a_copy_nothing_is_saved() -> void:
+	var first: Game = add_scene("res://scenes/main.tscn")
+	await physics_frames(5)
+	var old := first.to_save()
+	first.free()
+	old.edition = "alt"
+	Game._write_file(old, PATH)
+	SaveGuard.copy = func(_from: String, _to: String) -> Error: return ERR_CANT_CREATE
+	var copied := SaveGuard.back_up(PATH, old)
+	check(not copied and not FileAccess.file_exists(PATH + ".sicherung"), "Misslungene Kopie fällt nicht auf")
+	var game := _load(old.duplicate(true), copied)
+	await physics_frames(5)
+	check(not game.may_save, "Ohne Kopie darf gesichert werden")
+	game.money += 500
+	game._write_save(game.to_save(), PATH)
+	game._save_aside(game.to_save(), PATH)
+	game._finish_saving()
+	check(_read(PATH) == old, "Alter Stand verändert")

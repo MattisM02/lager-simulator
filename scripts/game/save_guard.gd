@@ -3,6 +3,9 @@ extends Logger
 ## Schützt den Spielstand beim Laden: Bricht es ab oder fehlt danach etwas, darf niemand über den alten Stand schreiben.
 ## Vor dem ersten Speichern mit einer neuen Fassung liegt außerdem eine Kopie des alten Stands daneben.
 
+## Der Kopierschritt. Tests lassen ihn misslingen.
+static var copy: Callable = DirAccess.copy_absolute
+
 var _mutex := Mutex.new()
 var _slips := 0
 
@@ -33,7 +36,7 @@ static func edition() -> String:
 
 ## Kopiert den Stand, wenn ihn eine andere Fassung geschrieben hat. Falsch, wenn die Kopie nicht gelang.
 static func back_up(path: String, data: Dictionary) -> bool:
-	return data.get("edition", "") == edition() or DirAccess.copy_absolute(path, spare(path, ".sicherung")) == OK
+	return data.get("edition", "") == edition() or copy.call(path, spare(path, ".sicherung")) == OK
 
 
 ## Ein Name neben der Datei, den es noch nicht gibt: Ältere Kopien bleiben liegen.

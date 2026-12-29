@@ -17,12 +17,6 @@ const FLOOR_AISLE := 3.8
 ## So breit muss der Gang vor einem Fach sein, damit man mit Palette hineinkommt: Regal mit dem Stapler, Bodenplatz mit der Ameise.
 const FORK_AISLE := 3.4
 const JACK_AISLE := 2.4
-## Gang zwischen zwei Regalreihen: So viele Ameisen mit Palette (JACK_WIDTH breit) passen nebeneinander, mit AISLE_AIR
-## Luft dazwischen und zu den Regalen. 4 × 0,8 + 5 × 0,32 = 4,8 m. Engere Regale von früher bleiben stehen und nutzbar.
-const AISLE_JACKS := 4
-const JACK_WIDTH := 0.8
-const AISLE_AIR := 0.32
-const RACK_AISLE := AISLE_JACKS * JACK_WIDTH + (AISLE_JACKS + 1) * AISLE_AIR
 ## Greifplatz unten im Regal: Mit höchstens diesem Anteil einer vollen Palette gilt er als knapp.
 const REFILL_AT := 0.25
 ## Zeichen am leeren Greifplatz: Reserve steht bereit (nachstellen), oder es ist nirgends Nachschub da (bestellen).

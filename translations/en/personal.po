@@ -23,7 +23,58 @@ msgid "Verladen"
 msgstr "Loading"
 
 msgid "Lange Ameise"
-msgstr "Long pallet jack"
+msgstr "Twin jack"
 
 msgid "R  %s: %s  →  %s"
 msgstr "R  %s: %s  →  %s"
+
+msgid "Tarek"
+msgstr "Tarek"
+
+msgid "Greta"
+msgstr "Greta"
+
+msgid "Anton"
+msgstr "Anton"
+
+msgid "Bruno"
+msgstr "Bruno"
+
+msgid "Deniz"
+msgstr "Deniz"
+
+msgid "Elif"
+msgstr "Elif"
+
+msgid "Fiete"
+msgstr "Fiete"
+
+msgid "Hanna"
+msgstr "Hanna"
+
+msgid "Henri"
+msgstr "Henri"
+
+msgid "Karl"
+msgstr "Karl"
+
+msgid "Leyla"
+msgstr "Leyla"
+
+msgid "Milan"
+msgstr "Milan"
+
+msgid "Noor"
+msgstr "Noor"
+
+msgid "Oskar"
+msgstr "Oskar"
+
+msgid "Ronja"
+msgstr "Ronja"
+
+msgid "Smilla"
+msgstr "Smilla"
+
+msgid "Yara"
+msgstr "Yara"

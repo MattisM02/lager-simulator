@@ -137,7 +137,7 @@ var _leave_at := {}
 var summon: Summon
 var stower: Stower
 ## Einteilung des Personals: Rollen, Aufgaben, Geräte, Wartegründe.
-var staff := Staffing.new(self)
+var staff: Staffing
 
 var _order_count := 0
 var _order_timer := ORDER_INTERVAL
@@ -251,13 +251,13 @@ func _ready() -> void:
 	else:
 		progress.variety.start(rng.randi())
 		progress.from_save(_saved.get("progress", {}))
-		staff.from_save(_saved.get("staff", {}))
 		Goods.level = progress.level
 		Goods.cool = progress.count(&"kuehle")
 		_set_up()
 		arrived = progress.site > 0
 		day.from_save(_saved.get("day", {}))
 	var called: Array = _saved.get("call", [-1, true])
+	var employed: Dictionary = _saved.get("staff", {})
 	_saved = {}
 	Stack.easy = progress.stats[&"stacked"] < Stack.strict().first
 	_wing.position.y = Hall.YARD_Y
@@ -283,7 +283,11 @@ func _ready() -> void:
 	_announce_variety()
 	stower = Stower.new(self)
 	add_child(stower)
+	staff = Staffing.new()
 	add_child(staff)
+	# Erst jetzt: Vorher gibt es weder Belegschaft noch Stapler, an die sich die Einteilung hängt.
+	if not fresh_start:
+		staff.from_save(employed)
 	summon = Summon.new(self)
 	add_child(summon)
 	summon.from_save(called)
@@ -2782,7 +2786,6 @@ func from_save(data: Dictionary) -> void:
 	Goods.level = progress.level
 	Goods.cool = progress.count(&"kuehle")
 	day.from_save(data.get("day", {}))
-	staff.from_save(data.get("staff", {}))
 	_open_zones(data)
 	_order_count = data.order_count
 	for entry: Array in data.orders:
