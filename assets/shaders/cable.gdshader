@@ -9,7 +9,11 @@ uniform vec3 side[MOST];
 uniform int count = 2;
 uniform float share = 1.0;
 uniform float radius = 0.011;
+// Doppelleitung: halber Abstand der beiden Leitungen, 0 = eine. UV2.x sagt, welche (-1 oder 1).
+uniform float twin = 0.0;
 uniform vec3 tint : source_color = vec3(0.03, 0.03, 0.035);
+uniform vec3 tint_right : source_color = vec3(0.55, 0.03, 0.02);
+varying float right;
 
 vec3 spot(int i) {
 	i = clamp(i, 0, count - 1);
@@ -28,11 +32,12 @@ void vertex() {
 	out_ = normalize(out_ - along * dot(out_, along));
 	float turn = UV.y * TAU;
 	NORMAL = cos(turn) * out_ + sin(turn) * cross(along, out_);
-	VERTEX = b + f * (one + f * (two + f * three)) + NORMAL * radius;
+	VERTEX = b + f * (one + f * (two + f * three)) + NORMAL * radius + out_ * twin * UV2.x;
+	right = step(0.5, UV2.x);
 }
 
 void fragment() {
-	ALBEDO = tint;
+	ALBEDO = mix(tint, tint_right, step(0.5, right));
 	ROUGHNESS = 0.62;
 	SPECULAR = 0.4;
 }

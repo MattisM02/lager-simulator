@@ -92,45 +92,96 @@ func test_cable_lies_over_a_box() -> void:
 	check(deepest < 0.005, "Kabel steckt %.3f m in der Kiste" % deepest)
 
 
-func test_plug_needs_the_open_lid() -> void:
+## Geht alle Schritte wie ein Spieler oder Mitarbeiter und gibt sie zurück.
+func _steps(charger: Charger, port: ChargePort, charge: bool, hand: Node3D) -> Array[StringName]:
+	var done: Array[StringName] = []
+	while done.size() < 12:
+		var step := charger.next_step(port, charge, hand)
+		if step == &"":
+			break
+		hand.global_transform = charger.step_at(step, port)
+		for i in 120:
+			if charger.do_step(step, port, hand):
+				break
+			await physics_frames(1)
+		done.append(step)
+		await physics_frames(20)
+	return done
+
+
+func test_battery_plug_goes_to_the_charger_and_back() -> void:
 	var charger := _charger()
 	var jack := _jack(charger)
 	var port := jack.port
-	check(not charger.plug_in(port), "Stecker geht durch die geschlossene Haube")
-	port.set_open(true)
-	await physics_frames(90)
-	check(port.is_open(), "Haube geht nicht auf")
-	check(charger.plug_in(port) and charger.charging(), "Stecker rastet nicht ein")
-	await physics_frames(60)
-	check(charger.cable.tip().distance_to(port.socket.global_position) < 0.005, "Stecker sitzt nicht in der Buchse")
-	port.set_open(false)
-	check(port.is_open(), "Haube schließt durch den Stecker")
+	var hand := Node3D.new()
+	add_child(hand)
+	check(port.can_drive(), "Frisch ist die Ameise nicht fahrbereit")
+	check(not charger.plug_in(port), "Der Ladestecker passt auf die Buchse, die noch im Gerät steckt")
+	var evening := await _steps(charger, port, true, hand)
+	check(evening == [&"open", &"pull", &"take", &"mate"], "Abends: %s" % [evening])
+	check(charger.charging() and port.link == ChargePort.Link.CHARGE and not port.can_drive(), "Sie lädt nicht oder fährt dabei noch")
+	check(not port.connect_drive() and not port.pull(hand), "Laden und fahrbereit zugleich")
+	check(not port.set_open(false), "Haube schließt über dem Ladestecker")
 	await _settle(charger.cable)
-	check(charger.cable.asleep, "Eingestecktes Kabel kommt nicht zur Ruhe")
-	_check_sane(charger.cable, "eingesteckt")
-	charger.hang_up()
-	port.set_open(false)
+	await _settle(port.lead)
+	check(charger.cable.asleep and port.lead.asleep, "Beim Laden kommen die Kabel nicht zur Ruhe")
+	check(charger.cable.tip().distance_to(port.lead.tip()) < 0.005, "Buchse und Ladestecker sind auseinander")
+	_check_sane(charger.cable, "lädt")
+	_check_sane(port.lead, "Batteriekabel")
+	var morning := await _steps(charger, port, false, hand)
+	check(morning == [&"part", &"hang", &"lift", &"connect", &"shut"], "Morgens: %s" % [morning])
 	await physics_frames(120)
-	check(port.is_shut(), "Haube geht nicht zu")
+	check(port.is_shut() and port.can_drive(), "Morgens nicht fahrbereit")
+	check(not port.inside.visible and not port.lead.is_physics_processing(), "Unter der geschlossenen Haube rechnet das Kabel weiter")
 
 
-func test_cable_stops_the_jack() -> void:
+func test_loose_battery_plug_hangs_calmly() -> void:
 	var charger := _charger()
 	var jack := _jack(charger)
+	var hand := Node3D.new()
+	add_child(hand)
 	jack.port.set_open(true)
 	await physics_frames(90)
-	charger.plug_in(jack.port)
+	hand.global_transform = jack.port.lead.plug.global_transform
+	jack.port.pull(hand)
+	for i in 60:
+		hand.global_position += Vector3(0, 0.002, -0.02)
+		await physics_frames(1)
+	var lead := jack.port.lead
+	check(lead.tip().distance_to(jack.port.outlet.global_position) < lead.length + 0.02, "Die Buchse folgt weiter, als ihr Kabel reicht")
+	jack.port.let_go()
+	await _settle(lead)
+	check(lead.asleep, "Losgelassene Buchse kommt nicht zur Ruhe")
+	_check_sane(lead, "lose Buchse")
+	check(not jack.port.set_open(false), "Haube geht zu, obwohl die Buchse lose ist")
+
+
+func test_jack_needs_its_battery_and_a_shut_lid() -> void:
+	var charger := _charger()
+	var jack := _jack(charger)
 	jack.set_physics_process(false)
-	for i in 400:
-		jack.drive(-1.0, 0.0, false, 1.0 / 60.0)
+	var hand := Node3D.new()
+	add_child(hand)
+	var drive := func(count: int) -> float:
+		var from := jack.position
+		for i in count:
+			jack.drive(-1.0, 0.0, false, 1.0 / 60.0)
+			await physics_frames(1)
+		return jack.position.distance_to(from)
+	jack.port.set_open(true)
+	await physics_frames(90)
+	check(await drive.call(30) < 0.001, "Mit offener Haube fährt sie")
+	await _steps(charger, jack.port, true, hand)
+	check(await drive.call(30) < 0.001, "Beim Laden fährt sie")
+	# Geschoben hält das Kabel sie am Ende fest.
+	for i in 300:
+		jack.speed = -1.0
+		jack.drive(0.0, 0.0, false, 1.0 / 60.0)
 		await physics_frames(1)
 	var gone := jack.position.z - 2.1
-	check(gone > 0.3 and gone < 2.8, "Mit Kabel fährt die Ameise %.2f m weit" % gone)
-	check(charger.cable.pull_at(jack.port.socket.global_transform) > 0.95, "Das Kabel hängt noch durch, wenn die Ameise steht")
-	check(is_zero_approx(jack.speed), "Am straffen Kabel fährt sie weiter")
+	check(gone > 0.3 and gone < 2.8 and charger.cable.pull_at(jack.port.mate.global_transform) > 0.95, "Geschoben kommt sie %.2f m weit" % gone)
 	_check_sane(charger.cable, "straff")
-	charger.hang_up()
-	for i in 60:
-		jack.drive(-1.0, 0.0, false, 1.0 / 60.0)
-		await physics_frames(1)
-	check(jack.position.z - 2.1 > gone + 0.3, "Ohne Kabel fährt sie nicht los")
+	jack.speed = 0.0
+	await _steps(charger, jack.port, false, hand)
+	await physics_frames(120)
+	check(await drive.call(60) > 0.3, "Morgens fährt sie nicht los")

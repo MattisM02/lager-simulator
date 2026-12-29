@@ -292,6 +292,11 @@ func _set_drive(values: Dictionary) -> void:
 ## Ein Fahrschritt. throttle und turn von -1 bis 1, turn > 0 lenkt nach links.
 func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var old_speed := speed
+	if port and not port.can_drive() and throttle != 0.0:
+		# Ohne Strom oder mit offener Haube fährt nichts.
+		throttle = 0.0
+		if driver:
+			port.show_why()
 	var slick := Spills.hold(global_position)
 	var hold := slick
 	_brakes = absf(speed) > 0.1 and (brake or speed * throttle < 0.0)
@@ -322,12 +327,8 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 		var left := 1.0 - absf(speed / target)
 		speed = move_toward(speed, target, acceleration * drive_factor * start_factor * lerpf(1.0, Balance.LOAD_START, heavy) * lerpf(0.35, 1.25, left) * delta)
 
-	if port and port.charger:
-		var held := port.leash(speed, _after(0.0, delta), self)
-		if held == 0.0 and absf(speed) > 0.05:
-			# Das Kabel ist straff: ein Ruck, und es steht.
-			_tilt_velocity.x += speed * 0.4
-		speed = held
+	if port:
+		speed = port.leash(speed, _after(0.0, delta), self)
 	var limit := minf(max_steer, atan(grip * grip_factor * slick * lerpf(1.0, Balance.LOAD_GRIP, heavy) * wheelbase / maxf(speed * speed, 0.01)))
 	var rate := steer_speed * (Balance.STEER_BACK if is_zero_approx(turn) or turn * steer < 0.0 else 1.0)
 	_turn_wheel(turn * limit, rate, delta)

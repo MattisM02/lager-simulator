@@ -243,7 +243,7 @@ func _fittings(hull: Geo, dark: Material, steel: Material, rubber: Material) -> 
 const LID_Z := -0.985
 const LID_GAP := 0.004
 const LID_HINGE := Vector3(0, 0.8, LID_Z)
-const SOCKET := Vector3(0.17, 0.555, -0.905)
+const SOCKET := Vector3(0.18, 0.57, -0.92)
 
 
 ## Unter der Klappe: Batterie, Buchse mit ihren Leitungen und Ladeleuchte. Die Klappe hängt oben am Scharnier.
@@ -252,6 +252,10 @@ func _build_port(lid: Geo) -> void:
 	port.name = "ChargePort"
 	body.add_child(port)
 	port.lid.position = LID_HINGE
+	# Die Buchse zeigt ins Gerät, ihr Kabel nach vorn; in der Ablage liegt sie quer.
+	port.seat.transform = Transform3D(Basis(Vector3.UP, PI), SOCKET)
+	port.cradle.transform = Transform3D(Basis(Vector3.UP, PI / 2), Vector3(-0.03, 0.42, -1.0))
+	port.outlet.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(155.0)), Vector3(0.0, 0.5, -0.95))
 	Wear.dent(lid, DENTS)
 	lid.instance(port.lid, "Lid").position = -LID_HINGE
 	var steel := Geo.material(Color(0.7, 0.71, 0.73), 0.35, 0.85)
@@ -264,21 +268,16 @@ func _build_port(lid: Geo) -> void:
 	inside.box(black, Vector3(0.342, 0.03, 0.092), Vector3(-0.12, 0.655, -0.895), Vector3.ZERO, 0.01)
 	VehiclePrint.put(inside, "liion", 0.11, Vector3(-0.17, 0.55, -0.9405), Vector3(0, 180, 0))
 	VehiclePrint.put(inside, "warnung_strom", 0.06, Vector3(-0.03, 0.55, -0.9405), Vector3(0, 180, 0))
-	# Rahmen der Buchse, vier Seiten um die Öffnung
-	for side: float in [-1.0, 1.0]:
-		inside.box(orange, Vector3(0.016, 0.082, 0.06), SOCKET + Vector3(side * 0.041, 0, 0.0), Vector3.ZERO, 0.004)
-		inside.box(orange, Vector3(0.066, 0.016, 0.06), SOCKET + Vector3(0, side * 0.033, 0.0), Vector3.ZERO, 0.004)
-		inside.hose(red if side < 0.0 else black, 0.008, [Vector3(-0.02 + side * 0.03, 0.665, -0.9), Vector3(0.03 + side * 0.02, 0.705, -0.905),
-				Vector3(0.12 + side * 0.012, 0.69, -0.895), Vector3(SOCKET.x + side * 0.015, 0.6, -0.885)])
-	inside.box(black, Vector3(0.07, 0.055, 0.01), SOCKET + Vector3(0, 0, 0.026))
-	inside.cylinder(port.lamp(), 0.009, 0.008, SOCKET + Vector3(0, 0.07, 0.015), Vector3(90, 0, 0), -1.0, 12)
+	BatteryPlug.fixed(inside, Transform3D(Basis.IDENTITY, SOCKET))
+	# Ablage für Buchse und Ladestecker beim Laden
+	for x: float in [-0.13, 0.05]:
+		inside.box(black, Vector3(0.03, 0.02, 0.1), Vector3(x, 0.38, -1.0), Vector3.ZERO, 0.004)
+	inside.cylinder(orange, 0.022, 0.03, port.outlet.position, Vector3(90, -25, 0), -1.0, 14)
+	inside.cylinder(port.lamp(), 0.009, 0.008, Vector3(-0.12, 0.7, -0.93), Vector3(90, 0, 0), -1.0, 12)
 	# Gasdruckfeder-Halter und Scharniere
 	for side: float in [-1.0, 1.0]:
 		inside.cylinder(steel, 0.007, 0.07, LID_HINGE + Vector3(side * 0.2, -0.008, 0.006), Vector3(0, 0, 90), -1.0, 10)
 	inside.instance(port.inside, "Battery")
-	# Die Spitze des Steckers zeigt ins Gerät.
-	port.socket.position = SOCKET + Vector3(0, 0, 0.012)
-	port.socket.rotation.y = PI
 
 
 ## Genauer als die Kollision: Das Kabel liegt auf der Haube, der Schürze und den Gabeln auf, nicht in der Luft darüber.
@@ -292,6 +291,7 @@ func cable_blocks() -> Array[PowerCable.Block]:
 		[body, Vector3(0, 0.11, -0.22), Vector3(0.76, 0.1, 0.5)],
 		[body, Vector3(0, 0.73, 0.15), Vector3(0.78, 1.36, 0.1)],
 		[body, Vector3(0, 0.97, -0.78), Vector3(0.17, 0.34, 0.33)],
+		[body, Vector3(-0.12, 0.555, -0.895), Vector3(0.34, 0.29, 0.09)],
 		[port.lid, Vector3(0, -0.215, -0.045), Vector3(0.74, 0.43, 0.09)],
 		[fork, Vector3(-0.19, 0.07, 0.86 + reach / 2.0), Vector3(0.16, 0.055, 1.28 + reach)],
 		[fork, Vector3(0.19, 0.07, 0.86 + reach / 2.0), Vector3(0.16, 0.055, 1.28 + reach)],

@@ -3,7 +3,8 @@ extends SceneTree
 ## Film:   godot --path . --audio-driver Dummy --resolution 1280x720 --fixed-fps 60 --write-movie <Datei.avi> -s res://tools/cable_show.gd
 ## Kosten: godot --path . --audio-driver Dummy --headless -s res://tools/cable_show.gd -- kosten [Anzahl]
 
-const PARKED := Vector3(0.05, 0, 2.05)
+const PARKED := Vector3(0.05, 0, 2.2)
+const STAND := Vector3(0.42, 0, 0.5)
 
 var _stage := Node3D.new()
 var _camera := Camera3D.new()
@@ -14,10 +15,12 @@ var _worker := Avatar.new()
 var _hand := Node3D.new()
 var _free_grip: HandGrip
 var _plug_grip: HandGrip
+var _lead_grip: HandGrip
 var _left := Node3D.new()
-var _grips := false
 var _reaches := false
 var _throttle := 0.0
+var _turn := PI
+var _low := 0.0
 var _pace := 0.0
 
 
@@ -34,18 +37,19 @@ func _run() -> void:
 		quit()
 		return
 	_stage.add_child(_charger)
-	_jack.position = PARKED + Vector3(0, 0, 1.6)
+	_jack.position = PARKED
 	_jack.worn = 0
 	_stage.add_child(_jack)
 	_jack.set_physics_process(false)
 	_worker.outfit = Crew.outfit(1)
-	_worker.position = Vector3(2.2, 0, 0.62)
-	_worker.rotation.y = PI / 2
+	_worker.position = STAND
+	_worker.rotation.y = PI
 	_stage.add_child(_worker)
 	_stage.add_child(_hand)
 	_stage.add_child(_left)
 	_free_grip = HandGrip.create(_hand, Vector3.ZERO, Vector3.FORWARD, Vector3.UP, 0.02)
-	_plug_grip = HandGrip.create(_charger.cable.plug, Vector3(0, 0, 0.085), Vector3.FORWARD, Vector3.UP, 0.02)
+	_plug_grip = BatteryPlug.grip(_charger.cable.plug)
+	_lead_grip = BatteryPlug.grip(_jack.port.lead.plug)
 	physics_frame.connect(_tick)
 	process_frame.connect(_pose)
 	await _show()
@@ -57,98 +61,96 @@ func _tick() -> void:
 
 
 func _pose() -> void:
+	if _pace == 0.0:
+		_worker.rotation.y = lerp_angle(_worker.rotation.y, _turn, 0.12)
+	_worker.low = lerpf(_worker.low, _low, 0.12)
 	_worker.update(null, _pace, false, 0.0, false)
 	if _reaches:
 		_left.global_position = _worker.to_global(Vector3(-0.24, 0.95, -0.12))
-		_worker._rig.hands = [_left, _plug_grip if _grips else _free_grip] as Array[Node3D]
+		_worker._rig.hands = [_left, _held()] as Array[Node3D]
+
+
+## Greifstelle: am Stecker, den die Hand hält, sonst frei im Raum.
+func _held() -> HandGrip:
+	if _charger.cable.grip == _hand:
+		return _plug_grip
+	return _lead_grip if _jack.port.lead.grip == _hand else _free_grip
+
+
+## Ein Handgriff: Hand hinführen, ausführen.
+func _step(step: StringName, seconds: float) -> void:
+	var from := _hand.global_transform
+	var steps := roundi(seconds * 60.0)
+	for i in steps:
+		var share := smoothstep(0.0, 1.0, (i + 1.0) / steps)
+		_hand.global_transform = from.interpolate_with(_charger.step_at(step, _jack.port), share)
+		_hand.global_position += Vector3(0, 0.1, -0.16) * sin(share * PI) if step in [&"mate", &"connect", &"hang"] else Vector3.ZERO
+		await physics_frame
+	while not _charger.do_step(step, _jack.port, _hand):
+		await physics_frame
+	if step == &"open":
+		for i in 26:
+			_hand.global_transform = _charger.step_at(step, _jack.port)
+			await physics_frame
+	else:
+		await _wait(0.12)
 
 
 func _show() -> void:
-	_look(Vector3(2.7, 1.55, 2.0), Vector3(0.1, 0.65, 0.8), 52)
-	await _wait(0.7)
-	_throttle = 0.6
-	while _jack.position.z > PARKED.z + 0.32:
-		await physics_frame
-	_throttle = 0.0
-	while _jack.speed != 0.0:
-		await physics_frame
-	await _walk(Vector3(0.72, 0, 0.72))
-	# Haube auf
-	_hand.global_transform = Transform3D(Basis.IDENTITY, _jack.port.lid.to_global(Vector3(0.25, -0.4, -0.12)))
+	var port := _jack.port
+	const FAR := [Vector3(-1.75, 1.5, 0.95), Vector3(0.15, 0.8, 0.75), 60.0]
+	const NEAR := [Vector3(-0.85, 0.95, 0.55), Vector3(0.15, 0.55, 1.05), 54.0]
+	_look(FAR[0], FAR[1], FAR[2])
+	_hand.global_position = _worker.to_global(Vector3(0.25, 0.9, -0.2))
+	await _wait(0.5)
 	_reaches = true
-	await _wait(0.35)
-	_jack.port.set_open(true)
-	for i in 24:
-		_hand.global_position = _jack.port.lid.to_global(Vector3(0.25, -0.4, -0.12))
-		await physics_frame
-	# Stecker holen
-	await _move(_charger.cable.plug.global_transform, 0.4)
-	_charger.take(_hand)
-	_grips = true
-	var socket := _jack.port.socket.global_transform
-	await _move(socket.translated(Vector3(0.05, 0.42, -0.3)), 0.55)
-	_look(Vector3(0.95, 1.25, -0.02), Vector3(0.12, 0.6, 1.0), 58)
-	await _move(socket.translated(Vector3(0, 0.03, -0.12)), 0.4)
-	_charger.plug_in(_jack.port)
-	await _wait(0.35)
-	_grips = false
+	# Abends
+	await _step(&"open", 0.4)
+	_look(NEAR[0], NEAR[1], NEAR[2])
+	_low = 0.55
+	await _step(&"pull", 0.55)
+	await _move(port.seat.global_transform.translated(Vector3(-0.05, 0.03, -0.17)), 0.4)
+	port.let_go()
+	await _wait(0.6)
+	_look(FAR[0], FAR[1], FAR[2])
+	_low = 0.0
+	_turn = PI / 2 - 0.4
+	await _step(&"take", 0.6)
+	_turn = PI
+	_low = 0.55
+	await _move(_charger.step_at(&"mate", port).translated(Vector3(-0.1, 0.15, -0.15)), 0.6)
+	_look(NEAR[0], NEAR[1], NEAR[2])
+	await _step(&"mate", 0.45)
 	_reaches = false
-	await _wait(1.2)
-	await _walk(Vector3(2.0, 0, 0.45))
-	_look(Vector3(3.3, 1.25, 2.6), Vector3(0.0, 0.45, 1.6), 56)
-	await _wait(1.4)
-	# Losfahren mit steckendem Kabel
+	_low = 0.0
+	await _wait(1.3)
+	# Fahren geht nicht: Die Buchse meldet sich.
+	port.show_why()
 	_throttle = -1.0
-	await _wait(5.2)
-	_throttle = 0.4
-	while _jack.position.z > PARKED.z + 0.1:
-		await physics_frame
+	await _wait(1.0)
 	_throttle = 0.0
-	await _wait(0.8)
-	await _walk(Vector3(0.72, 0, 0.72))
-	# Abstecken, den Stecker fallen lassen
-	_hand.global_transform = _charger.cable.plug.global_transform
+	# Morgens
 	_reaches = true
-	_grips = true
+	_low = 0.55
+	await _step(&"part", 0.6)
+	_look(FAR[0], FAR[1], FAR[2])
+	_low = 0.0
+	_turn = PI / 2 - 0.4
+	await _step(&"hang", 0.7)
+	_turn = PI
+	_low = 0.55
+	await _step(&"lift", 0.6)
+	_look(NEAR[0], NEAR[1], NEAR[2])
+	await _step(&"connect", 0.5)
 	await _wait(0.3)
-	_charger.take(_hand)
-	await _move(Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0.45, 1.15, 0.75)), 0.6)
-	await _wait(0.4)
-	_charger.drop()
-	_grips = false
+	_look(FAR[0], FAR[1], FAR[2])
+	_low = 0.0
+	await _step(&"shut", 0.4)
 	_reaches = false
-	_look(Vector3(-0.75, 0.95, 0.35), Vector3(0.4, 0.3, 0.55), 62)
-	await _wait(2.6)
-	# Aufheben und aufhängen
-	_reaches = true
-	_worker.low = 0.6
-	await _move(_charger.cable.plug.global_transform, 0.45)
-	_grips = true
-	_charger.take(_hand)
-	_worker.low = 0.0
-	_look(Vector3(2.7, 1.55, 2.0), Vector3(0.1, 0.65, 0.8), 52)
-	await _move(_charger.holder.global_transform.translated(Vector3(0, 0.05, 0.12)), 0.7)
-	_charger.hang_up()
-	await _wait(0.25)
-	_grips = false
-	_reaches = false
-	_jack.port.set_open(false)
-	await _wait(2.2)
-	# Quer über Gabeln und Haube
-	_worker.hide()
-	_jack.position = Vector3(-0.35, 0, 0.75)
-	_jack.rotation.y = PI / 2
-	_jack.reset_physics_interpolation()
-	_look(Vector3(1.9, 1.9, 2.5), Vector3(0.25, 0.35, 0.65), 50)
-	_hand.global_transform = _charger.holder.global_transform
-	_charger.take(_hand)
-	await _move(Transform3D(Basis(Vector3.UP, PI), Vector3(0.75, 1.2, 1.35)), 0.9)
-	_charger.drop()
-	await _wait(3.0)
-	_throttle = 0.5
-	await _wait(2.5)
-	_throttle = 0.0
-	await _wait(1.5)
+	await _wait(0.8)
+	await _walk(Vector3(1.6, 0, 0.6))
+	_throttle = -1.0
+	await _wait(1.6)
 
 
 ## Kosten von wachen und schlafenden Kabeln, dazu ein Lauf mit Gerät daneben.
@@ -165,6 +167,21 @@ func _measure(count: int) -> void:
 		jack.set_physics_process(false)
 	for i in 30:
 		await physics_frame
+	var leads := _stage.find_children("*", "PowerCable", true, false).filter(func(each: PowerCable) -> bool: return each.values == Balance.BATTERY_LEAD)
+	for lead: PowerCable in leads:
+		lead.get_parent().show()
+		lead.pause(false)
+	await physics_frame
+	var took := 0
+	for step in 100:
+		var start := Time.get_ticks_usec()
+		for lead: PowerCable in leads:
+			lead.wake()
+			lead._physics_process(1.0 / 60.0)
+		took += Time.get_ticks_usec() - start
+	print("%d Batteriekabel wach: %.3f ms je Physikschritt" % [leads.size(), took / 100000.0])
+	for lead: PowerCable in leads:
+		lead.pause(true)
 	for name: String in ["wach", "schlafend"]:
 		for charger in chargers:
 			charger.cable.set_physics_process(false)
@@ -200,7 +217,6 @@ func _move(to: Transform3D, seconds: float) -> void:
 
 func _walk(to: Vector3) -> void:
 	var from := _worker.position
-	var turn := _worker.rotation.y
 	_worker.look_at(to)
 	_pace = 1.5
 	var steps := roundi(from.distance_to(to) / _pace * 60.0)
@@ -208,7 +224,7 @@ func _walk(to: Vector3) -> void:
 		_worker.position = from.lerp(to, (i + 1.0) / steps)
 		await physics_frame
 	_pace = 0.0
-	_worker.rotation.y = turn
+	_turn = PI * 0.75
 
 
 func _look(from: Vector3, to: Vector3, angle: float) -> void:
