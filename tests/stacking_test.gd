@@ -620,7 +620,7 @@ func test_orders_alternate_and_grow_with_the_warehouse() -> void:
 	for level: int in [1, 2, 5, 14, 40]:
 		Goods.level = level
 		var many := _packs().size()
-		check(many == mini(Balance.FIRST_PACKS + (level - 1) * Balance.PACKS_PER_LEVEL, Packs.CATALOG.size()) and many >= last, "Stufe %d: %d Sorten" % [level, many])
+		check(many == Goods.packs_at(level).size() and many >= last, "Stufe %d: %d Sorten" % [level, many])
 		last = many
 	check(last == Packs.CATALOG.size(), "Nicht alles wird je verkauft")
 	Goods.level = 1
@@ -1638,7 +1638,7 @@ func test_orders_mix_shapes_and_grow_harder() -> void:
 	var all := 0
 	for stage: Dictionary in Balance.SHELF_STAGES:
 		var listed: Array[StringName] = []
-		listed.assign(Packs.listing().slice(0, Balance.FIRST_PACKS + (stage.level - 1) * Balance.PACKS_PER_LEVEL))
+		listed.assign(Goods.packs_at(stage.level))
 		check(Order.stage_for(listed.size()) == stage, "Lagerstufe %d bekommt eine andere Schwierigkeit" % stage.level)
 		for i in 8:
 			var lines := Order.mix(20, rng, &"", listed, listed)

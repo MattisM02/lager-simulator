@@ -27,6 +27,8 @@ const INVENT_TRIES := 100
 const CORNERS: Array[Vector2] = [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]
 const MIX_RETRIES := 14
 const MIX_GRIPS := 15
+## Steht überall schon so viel (m), kommt die verlangte Ware an die Reihe, falls sie noch fehlt.
+const SURE_FROM := 0.7
 const TILES: Array[Vector2i] = [Vector2i(1, 2), Vector2i(1, 1), Vector2i(2, 1)]
 
 
@@ -893,7 +895,9 @@ static func _mix(goods: Array[StringName], stage: Dictionary, rng: RandomNumberG
 	while true:
 		var kinds_left: int = kinds - now.lines.size()
 		# Neue Ware, wenn es genug von der alten gibt, und so oft, dass am Ende alle Sorten dabei sind.
-		var fresh: bool = now.at < 0 or now.many >= stage.same or rng.randf() * maxi(MIX_GRIPS - now.grips, 1) < kinds_left
+		# Leichtes und Empfindliches steht oben. Ohne diesen Sprung wäre die Palette voll, bevor es an die Reihe kommt.
+		var due: bool = sure != &"" and not now.lines.has(sure) and now.lines.size() > 0 and now.tops.min() >= _sure_from(sure)
+		var fresh: bool = due or now.at < 0 or now.many >= stage.same or rng.randf() * maxi(MIX_GRIPS - now.grips, 1) < kinds_left
 		if fresh and kinds_left == 0 or now.grips >= Balance.MOST_GRIPS or not _mix_step(now, goods, fresh, kinds, before, rng, sure):
 			if before.is_empty() or retries == 0:
 				return {}
@@ -918,7 +922,14 @@ static func _mix_step(now: Dictionary, goods: Array[StringName], fresh: bool, ki
 				return false
 			index = rng.randi_range(now.at + 1, mini(now.at + 1 + goods.size() / kinds, goods.size() - 1))
 			if sure and not now.lines.has(sure):
-				index = mini(index, goods.find(sure))
+				var at := goods.find(sure)
+				# Die letzte Sorte muss es sein, und ab halber Höhe wird es Zeit.
+				if now.tops.min() >= _sure_from(sure) or now.lines.size() == kinds - 1 and _bears_itself(sure):
+					index = at
+				elif now.lines.size() == kinds - 1:
+					return false
+				else:
+					index = mini(index, at)
 		var good := goods[index]
 		var many := cells(good)
 		var size: Vector3 = Packs.CATALOG[good].size
@@ -942,6 +953,15 @@ static func _mix_step(now: Dictionary, goods: Array[StringName], fresh: bool, ki
 		now.grips += 1
 		return true
 	return false
+
+
+## Trägt die Ware eine zweite Lage von sich selbst? Eier nicht: Sie kommen nur ganz obenauf.
+static func _bears_itself(good: StringName) -> bool:
+	return bears(good) >= Packs.CATALOG[good].weight
+
+
+static func _sure_from(good: StringName) -> float:
+	return SURE_FROM if _bears_itself(good) else Balance.STACK_PLAN.x - Pallet.SIZE.y - Packs.CATALOG[good].size.y - 0.15
 
 
 static func _fields(spot: Vector3, tile: Vector2i) -> Array:

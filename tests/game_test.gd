@@ -659,7 +659,8 @@ func test_whole_drop_hint_says_what_happens_at_the_gate() -> void:
 	_player.enter(jack)
 	jack.grab(Pallet.create(&"aepfel", 1))
 	await physics_frames(30)
-	check("Auftrag #7: 2× Gurken fehlt" in _player.prompt() and not "€" in _player.prompt(), "unfertig: %s" % _player.prompt())
+	# Unfertig darf man abgeben, für weniger Geld: Betrag und Mangel stehen da, bevor man absetzt.
+	check("Abgeben" in _player.prompt() and "nur +" in _player.prompt() and "2 fehlen" in _player.prompt(), "unfertig: %s" % _player.prompt())
 	var hud: Hud = _game.get_children().filter(func(node: Node) -> bool: return node is Hud)[0]
 	hud._show_prompt(_player.prompt())
 	check(hud._prompt_text.get_theme_color("font_color") == Ui.TEXT, "unfertig, aber grün")
@@ -6455,7 +6456,8 @@ func test_delivery_rush_pays_double_by_hand() -> void:
 	check(hurried != null, "Kein Eilauftrag")
 	if hurried == null:
 		return
-	check(hurried == _game.orders.back(), "Es eilt nicht der neueste Auftrag, sondern #%d" % hurried.number)
+	var single := _game.orders.filter(func(order: Order) -> bool: return order.job == null)
+	check(hurried == single.back(), "Es eilt nicht der neueste einzelne Auftrag, sondern #%d" % hurried.number)
 	# Beide Beträge sind für sich auf ganze Euro gerundet.
 	var normal := _game.reward_for(hurried)
 	check(absi(_game.reward_for(hurried, true) - 2 * normal) <= 1, "Zahlt nicht doppelt: %d statt %d" % [_game.reward_for(hurried, true), 2 * normal])

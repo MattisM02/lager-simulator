@@ -527,8 +527,8 @@ func _show_prompt(text: String, aim := {}) -> void:
 	else:
 		_prompt_text.text = text
 	_prompt_text.visible = _prompt_text.text != ""
-	# Grün, wenn der Handgriff Geld bringt.
-	Ui.tint(_prompt_text, Ui.MONEY if _pays.search(text) else Ui.TEXT)
+	# Grün, wenn der Handgriff Geld bringt und nichts dabei verschenkt wird.
+	Ui.tint(_prompt_text, Ui.MONEY if _pays.search(text) and not _game.player.unwanted else Ui.TEXT)
 
 
 ## Zweite Taste im Hinweis und was sie zu Fuß tut.

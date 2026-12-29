@@ -88,15 +88,41 @@ static func mix(order_number: int, rng: RandomNumberGenerator, sure: StringName,
 	for good in listed:
 		if good not in pool and pool.size() < kinds.y:
 			pool.append(good)
-	var result := Stack.invent(pool, stage, rng, sure)
+	if sure == &"":
+		# Reihum, sonst kämen fast nur schwere Waren vor: Leichtes und Empfindliches passt erst oben darauf.
+		var news := listed.filter(func(good: StringName) -> bool: return good in Goods.unsold)
+		var picks: Array = news if news and rng.randf() < Balance.NEW_GOOD_SHARE else pool
+		sure = picks[rng.randi_range(0, picks.size() - 1)]
+	var result := _gentle(pool, stage, rng, sure)
 	if result.is_empty():
-		result = Stack.invent(listed, stage, rng, sure)
+		result = _gentle(listed, stage, rng, sure)
 	return result if result else Stack.invent(listed, {"kinds": Vector2i(2, MOST_KINDS), "shapes": 1, "same": Balance.MOST_GRIPS}, rng, sure)
+
+
+## Eine Mischung, in der noch nie Verkauftes nur in kleiner Menge vorkommt, wenn sich in ein paar Versuchen eine findet.
+static func _gentle(pool: Array[StringName], stage: Dictionary, rng: RandomNumberGenerator, sure: StringName) -> Dictionary:
+	var best := {}
+	var least := INF
+	for attempt in Balance.NEW_GOOD_TRIES if pool.any(func(good: StringName) -> bool: return good in Goods.unsold) else 1:
+		var lines := Stack.invent(pool, stage, rng, sure)
+		var most := 0.0
+		for good: StringName in lines:
+			if good in Goods.unsold:
+				most = maxf(most, float(lines[good]) / Goods.grip(good))
+		if lines and most < least:
+			best = lines
+			least = most
+		if lines.is_empty() or least <= Balance.NEW_GOOD_GRIPS:
+			break
+	return best
 
 
 ## Wie knifflig es ist, wächst mit dem Sortiment und damit mit der Lagerstufe.
 static func stage_for(listed: int) -> Dictionary:
-	var level := 1 + (listed - Balance.FIRST_PACKS) / Balance.PACKS_PER_LEVEL + int(Stack.strict().level)
+	var level := 1
+	while level < Balance.GOODS_LEVELS.size() and Goods.packs_at(level).size() < listed:
+		level += 1
+	level += int(Stack.strict().level)
 	return Balance.SHELF_STAGES.filter(func(stage: Dictionary) -> bool: return stage.level <= maxi(level, 1)).back()
 
 

@@ -213,9 +213,38 @@ const MORE_KINDS_FROM := 9
 ## Die ersten Aufträge sind Obst, dann kommt sicher einer mit Regalware, danach ist es dieser Anteil.
 const FRUIT_FIRST := 2
 const SHELF_SHARE := 0.4
-## So viele Verpackungen gibt es am ersten Tag, und so viele kommen je Lagerstufe dazu.
-const FIRST_PACKS := 10
-const PACKS_PER_LEVEL := 4
+## Regalware je Lagerstufe, ab 1: Damit fängt das Lager an, danach kommt mit jeder Stufe eine Zeile dazu. Erst Festes,
+## das alles trägt; Schwieriges (GOOD_TRAITS) später und immer neben etwas Einfachem.
+const GOODS_LEVELS: Array[Array] = [
+	[&"mehl", &"reis", &"wasser", &"penne", &"milch", &"muesli", &"toastbrot", &"toilettenpapier", &"zucker", &"tomaten"],
+	[&"spaghetti", &"mais", &"spiralnudeln", &"salz"],
+	[&"ravioli", &"cola", &"kuechenrolle", &"erbsen"],
+	[&"marmelade", &"katzenfutter", &"haferflocken", &"orangenlimo"],
+	[&"waschpulver", &"kaffee", &"apfelsaft", &"taschentuecher"],
+	[&"nudelsosse", &"thunfisch", &"energydrink", &"schokolade"],
+	[&"wasserkasten", &"gurkenglas", &"orangensaft", &"kekse"],
+	[&"rotwein", &"fluessigwaschmittel", &"zahnpasta", &"muellbeutel"],
+	[&"cornflakes", &"bierkasten", &"weisswein", &"tee"],
+	[&"oel", &"hundefutter", &"shampoo", &"nusscreme"],
+	[&"salzstangen", &"essig", &"bierdosen", &"katzenstreu"],
+	[&"eier", &"rosewein", &"spuelmittel", &"fruchtgummi"],
+	[&"chips", &"windeln", &"ketchup", &"knaeckebrot"],
+	[&"sekt", &"gummistiefel", &"kaffeebohnen"],
+	[&"akkuschrauber", &"pfannen"],
+]
+## Was schwerer zu packen ist und darum mehr bringt: so viel mal Verkaufspreis. Schwer macht es der Stapel selbst: Glas
+## zerspringt beim Sturz, Empfindliches trägt fast nichts, Schweres gehört nach unten, Sperriges lässt wenig Partner zu.
+const GOOD_TRAITS := {
+	&"zerbrechlich": {"pay": 1.25, "goods": [&"marmelade", &"nudelsosse", &"gurkenglas", &"rotwein", &"weisswein", &"rosewein", &"sekt", &"oel", &"essig"]},
+	&"schwer": {"pay": 1.15, "goods": [&"waschpulver", &"wasserkasten", &"bierkasten"]},
+	&"empfindlich": {"pay": 1.35, "goods": [&"cornflakes", &"salzstangen", &"eier", &"chips"]},
+	&"sperrig": {"pay": 1.2, "goods": [&"hundefutter", &"windeln", &"gummistiefel", &"akkuschrauber"]},
+}
+## Von einer Ware, die man noch nie verladen hat, verlangt der erste Auftrag möglichst höchstens so viele Griffe.
+const NEW_GOOD_GRIPS := 2
+const NEW_GOOD_TRIES := 3
+## So oft fragt ein Auftrag ausdrücklich nach etwas, das noch nie verladen wurde.
+const NEW_GOOD_SHARE := 0.35
 ## So knifflig ist ein Auftrag mit Regalware ab dieser Lagerstufe: wie viele Sorten, wie viele verschiedene Formen
 ## (Viertel, halbes Viertel, langer Riegel) mindestens, und wie viele gleiche Griffe höchstens.
 const SHELF_STAGES: Array[Dictionary] = [

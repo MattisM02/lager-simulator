@@ -73,9 +73,6 @@ const CATALOG := {
 	&"gummistiefel": {"title": "Gummistiefel", "group": "Aktionsware", "size": Vector3(0.58, 0.37, 0.4), "weight": 9.4, "bears": 40.0, "buy": 2.8, "sell": 6.0},
 }
 
-## Damit fängt das Regallager an; danach kommt aus jeder Gruppe reihum eine dazu.
-const FIRST: Array[StringName] = [&"mehl", &"rotwein", &"wasser", &"penne", &"milch", &"muesli", &"toastbrot", &"toilettenpapier", &"zucker", &"tomaten"]
-
 ## Diese greift man nur als halbes Viertel: die kleinen Steine, mit denen man Lücken füllt.
 const SMALL: Array[StringName] = [&"tee", &"schokolade", &"salz", &"nusscreme", &"sekt", &"gurkenglas", &"zahnpasta", &"zucker", &"kaffee", &"erbsen"]
 
@@ -100,15 +97,8 @@ static var _pause := 0.0
 ## Alle Packungen in der Reihenfolge, in der sie ins Sortiment kommen.
 static func listing() -> Array[StringName]:
 	if _listing.is_empty():
-		_listing.assign(FIRST)
-		var groups := {}
-		for id: StringName in CATALOG:
-			if id not in FIRST:
-				groups.get_or_add(CATALOG[id].group, []).append(id)
-		while _listing.size() < CATALOG.size():
-			for group: String in groups:
-				if groups[group]:
-					_listing.append(groups[group].pop_front())
+		for row in Balance.GOODS_LEVELS:
+			_listing.append_array(row)
 	return _listing
 
 

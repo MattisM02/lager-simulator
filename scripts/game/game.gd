@@ -95,6 +95,8 @@ const MAX_AWAY := Balance.MAX_AWAY
 var mixes_ahead := DisplayServer.get_name() != "headless"
 var _ahead := MixAhead.new()
 var money := START_MONEY
+const TRAIT_NAMES := {&"zerbrechlich": "zerbrechlich", &"schwer": "schwer", &"empfindlich": "trägt nichts", &"sperrig": "sperrig"}
+
 var orders: Array[Order] = []
 var progress := Progress.new()
 var report := Report.new()
@@ -221,6 +223,8 @@ func _ready() -> void:
 		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70))
 	var fresh_start := not _saved.has("racks")
 	Goods.level = 1
+	Goods.kept.clear()
+	Goods.unsold.clear()
 	add_child(spills)
 	if not fresh_start:
 		from_save(_saved)
@@ -740,6 +744,9 @@ func look_at_spot(at: Vector3) -> void:
 
 ## Bestellt eine volle Palette. Sie kommt nach kurzer Zeit im Wareneingang an.
 func order_goods(good: StringName, by_hand := true) -> bool:
+	if good in Goods.locked():
+		message.emit(tr("%s gibt es ab Lagerstufe %d") % [Goods.title(good), Goods.level_of(good)])
+		return false
 	if _free_inbound_slot() < 0:
 		message.emit("Wareneingang voll: einlagern")
 		return false
@@ -1539,6 +1546,7 @@ func _announce_variety() -> void:
 
 
 func _draw_order(sure: StringName, there: Array[StringName]) -> Order:
+	_note_unsold()
 	var mix := _ahead.take(there, sure)
 	var order := Order.random(_order_count, rng, sure, there, mix)
 	if mix and order.lines != mix:
@@ -1562,6 +1570,7 @@ func _think_ahead() -> void:
 	_ahead.collect()
 	var sure := demand if Goods.is_pack(demand) else &""
 	if _ahead.wants_more(sure):
+		_note_unsold()
 		var listed := _listed_packs()
 		if listed:
 			_ahead.start(_order_count + 1, listed, _packs_there(stock()), rng.randi(), sure)
@@ -2121,16 +2130,39 @@ func _below_sign(lane: int, far: float) -> Vector3:
 	return marks.lane_spot(lane) - player.rig.camera.global_basis.y * far
 
 
+## Was in einem älteren Spielstand schon da oder bestellt ist, bleibt zu haben, auch wenn es heute erst später käme.
+func _keep_goods() -> void:
+	Goods.kept.clear()
+	var there := stock()
+	for order in orders + jobs.list.reduce(func(all: Array[Order], job: Job) -> Array[Order]: return all + job.ahead, [] as Array[Order]):
+		there.merge(order.lines)
+	for good: StringName in there:
+		if Goods.is_pack(good) and Goods.level_of(good) > Goods.level:
+			Goods.kept.append(good)
+
+
+## Neues verlangen Kunden beim ersten Mal nur in kleiner Menge. Am Anfang ist alles neu, dann gilt das nicht.
+func _note_unsold() -> void:
+	Goods.unsold.assign(Goods.listed().filter(func(good: StringName) -> bool:
+		return Goods.is_pack(good) and Goods.level_of(good) > 1 and not progress.sold.has(good)))
+
+
 ## Mit der Lagerstufe wächst das Sortiment. Die neuen Netze entstehen eines je Bild.
 func _grow_listing(level: int) -> void:
 	var before := Goods.listed()
 	Goods.level = level
 	var fresh := Goods.listed().filter(func(good: StringName) -> bool: return good not in before)
 	if fresh:
-		message.emit(tr("Neu im Sortiment: %s") % ", ".join(fresh.map(Goods.title)))
+		message.emit(tr("Neu im Sortiment: %s") % ", ".join(fresh.map(_with_trait)))
 	for good: StringName in fresh:
 		await get_tree().process_frame
 		Packs.mesh(good)
+
+
+## „Rotwein (zerbrechlich)“
+func _with_trait(good: StringName) -> String:
+	var kind := Goods.trait_of(good)
+	return "%s (%s)" % [Goods.title(good), Words.of(TRAIT_NAMES[kind])] if kind else Goods.title(good)
 
 
 ## Ein Stapel hat nachgegeben: Die Packungen landen neben der Palette, einzelne sind eingedrückt.
@@ -2549,6 +2581,7 @@ func from_save(data: Dictionary) -> void:
 		pallet.fresh = entry.size() > 2 and entry[2]
 		placed.append(pallet)
 	jobs.from_save(data.get("jobs", []), placed)
+	_keep_goods()
 	for entry: Array in data.get("fallen", []):
 		Fallen.drop(self, entry[0], entry[1], entry[2], entry[3], [], entry[4], entry[5])
 	for entry: Array in data.get("lying", []):

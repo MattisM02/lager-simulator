@@ -417,3 +417,18 @@ msgstr "%d broken"
 
 msgid "wackelt"
 msgstr "wobbly"
+
+msgid "%s gibt es ab Lagerstufe %d"
+msgstr "%s unlocks at warehouse level %d"
+
+msgid "zerbrechlich"
+msgstr "fragile"
+
+msgid "schwer"
+msgstr "heavy"
+
+msgid "trägt nichts"
+msgstr "carries nothing"
+
+msgid "sperrig"
+msgstr "bulky"
