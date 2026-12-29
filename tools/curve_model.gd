@@ -287,7 +287,7 @@ func _base(order: Order) -> float:
 	var known := 0
 	for good: StringName in order.lines:
 		known += order.extra_for(good, progress.good_factor(good))
-	var hot := order.extra_for(_hot, Balance.DEMAND_FACTOR) * progress.good_factor(_hot) if _hot else 0.0
+	var hot := order.extra_for(_hot, Balance.DEMAND_FACTOR) * (Balance.PROMO_PAY if progress.count(&"aktuell") else 1.0) * progress.good_factor(_hot) if _hot else 0.0
 	var rain := _middle(Balance.RAIN_LENGTH) / (_middle(Balance.RAIN_LENGTH) + _middle(Balance.RAIN_PAUSE))
 	return (order.reward + known + hot) * progress.income_factor() * (1.0 + rain * (Balance.RAIN_PAY - 1.0))
 
@@ -452,6 +452,11 @@ func _staff(span: float) -> void:
 		if rng.randf() < progress.count(&"kuehl_profi") / links[&"packen"]:
 			pay *= Balance.COOL_PAY
 		money += pay
+		# Eine Palette hinaus heißt eine leere im Lager: Ihren Karton kauft die Pappresse an.
+		if progress.count(&"presse"):
+			var cardboard := maxi(roundi(Progress.USUAL_PROFIT * progress.income_factor() * Balance.PRESS_PAY), 1)
+			money += cardboard
+			progress.earn(cardboard)
 		progress.ship(order.sold(), roundi(pay), false)
 		if people:
 			progress.train(rng.randi_range(0, people - 1), 1)

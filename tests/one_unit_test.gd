@@ -142,3 +142,17 @@ func test_throws_the_whole_unit() -> void:
 	check(_player.carried.is_empty(), "Bruch liegt wurfbereit in der Hand")
 	_player.throw_crate(1.0)
 	check(get_tree().get_nodes_in_group("lying").filter(func(node: Node) -> bool: return node is LooseCrate).is_empty(), "Bruch fliegt")
+
+
+## Das Personal packt Regalware Stück für Stück: Auch ein erst angefangener Block liegt auf der Palette und zählt.
+func test_staff_pallet_keeps_a_begun_block() -> void:
+	var plan := Stack.pack({&"mais": 24, &"tomaten": 24})
+	var pallet := Pallet.create()
+	add_child(pallet)
+	for i in range(1, 49):
+		pallet.show_part(plan, pallet.crates.size() + 1)
+		check(pallet.crates.size() == i, "Nach %d Packungen liegen %d darauf" % [i, pallet.crates.size()])
+		if pallet.crates.size() != i:
+			break
+	check(plan.flat().size() == 48, "Der Plan selbst hat sich verändert")
+	pallet.free()

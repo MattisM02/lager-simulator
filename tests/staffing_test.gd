@@ -32,6 +32,14 @@ func _until(done: Callable, frames := MINUTE * 2) -> bool:
 	return done.call()
 
 
+## Was die Einstellung in die Rolle kostet, wenn dort schon so viele arbeiten: aus der Preisliste, damit die Proben nicht
+## an einzelnen Zahlen hängen.
+func _hire_price(post: StringName, heads := 0) -> int:
+	var fresh := Progress.new()
+	fresh.owned[post] = heads
+	return fresh.price(post)
+
+
 func _person(post: StringName) -> Dictionary:
 	var found := _staff.people().filter(func(one: Dictionary) -> bool: return one.post == post)
 	return found[0] if found else {}
@@ -114,7 +122,7 @@ func test_moving_someone_walks_to_the_new_job() -> void:
 	# Der Aufpreis zur teureren Rolle steht vorher fest: was die Einstellung kostet, weniger was für ihn schon bezahlt ist.
 	var paid: int = _staff.people()[1].worth
 	var due := _staff.move_price(&"personal", &"fahrer_stapler")
-	check(paid == 1580 and due == _game.progress.price(&"fahrer_stapler") - paid and _staff.posts(&"personal")[3].move_price == due and _staff.posts()[3].move_prices == {&"personal": due}, "Aufpreis %d, bezahlt %d" % [due, paid])
+	check(paid == _hire_price(&"personal", 1) and due == _game.progress.price(&"fahrer_stapler") - paid and _staff.posts(&"personal")[3].move_price == due and _staff.posts()[3].move_prices == {&"personal": due}, "Aufpreis %d, bezahlt %d" % [due, paid])
 	check(_staff.move(&"personal", &"fahrer_stapler"), "Umteilen geht nicht")
 	check(_staff.count_of(&"personal") == 1 and _staff.count_of(&"fahrer_stapler") == 1, "Köpfe stimmen nicht")
 	check(_game.money == money - due and _staff.gear[&"stapler"] == 1, "Aufpreis mit Gerät stimmt nicht: %d" % (money - _game.money))
@@ -178,7 +186,7 @@ func test_talking_to_someone_changes_the_job() -> void:
 	var hud: Hud = _game.get_node("Hud")
 	var money := _game.money
 	var due := _staff.price_to(0, &"fahrer_stapler")
-	check(due == 2200 - 900 and _staff.choices(0) == [[&"personal", &""]], "Aufpreis %d, Wahl %s" % [due, _staff.choices(0)])
+	check(due == _hire_price(&"fahrer_stapler") - _hire_price(&"personal") and due > 0 and _staff.choices(0) == [[&"personal", &""]], "Aufpreis %d, Wahl %s" % [due, _staff.choices(0)])
 	check(_staff.offer(0).contains("Ayla") and _staff.offer(0).contains("Stapler") and _staff.offer(0).contains(Ui.euro(due)), "Zeile: %s" % _staff.offer(0))
 	check(not _staff.choose_next(0) and _game.money == money and _staff.count_of(&"personal") == 1, "R teilt um oder bucht ab")
 	check(asked == [&"stapler"] and hud._shop.is_open, "R führt nicht zur Personalseite: %s" % [asked])
@@ -192,14 +200,14 @@ func test_talking_to_someone_changes_the_job() -> void:
 	# Dort bezahlt, gilt nur noch die neue Rolle. Zurück und wieder hin kostet nichts mehr.
 	check(_staff.move(&"personal", &"fahrer_stapler") and _game.money == money - due, "Umteilen auf der Personalseite geht nicht")
 	var he := _person(&"fahrer_stapler")
-	check(he.get("name") == "Ayla" and he.worth == 2200 and not he.fixed, "Falsch umgestellt: %s" % [he])
+	check(he.get("name") == "Ayla" and he.worth == _hire_price(&"fahrer_stapler") and not he.fixed, "Falsch umgestellt: %s" % [he])
 	check(_staff.choices(he.index) == [[&"personal", &""], [&"fahrer_stapler", &""], [&"fahrer_stapler", &"nachstellen"], [&"fahrer_stapler", &"einlagern"]], "Wahl: %s" % [_staff.choices(he.index)])
 	check(_staff.price_to(he.index, &"personal") == 0 and not _staff.offer(he.index).contains("€"), "Zurück kostet: %s" % _staff.offer(he.index))
 	money = _game.money
 	check(_staff.choose_next(he.index) and _person(&"fahrer_stapler").task == &"nachstellen" and _game.money == money, "Feste Aufgabe fehlt")
 	var saved := _staff.to_save()
 	_staff.from_save(saved)
-	check(_person(&"fahrer_stapler").task == &"nachstellen" and _person(&"fahrer_stapler").worth == 2200, "Spielstand verliert die Wahl")
+	check(_person(&"fahrer_stapler").task == &"nachstellen" and _person(&"fahrer_stapler").worth == _hire_price(&"fahrer_stapler"), "Spielstand verliert die Wahl")
 
 
 func test_nobody_switches_on_their_own() -> void:
@@ -237,7 +245,7 @@ func test_old_saves_keep_everyone_in_their_role() -> void:
 	var money := _game.money
 	var people := _staff.people()
 	check(people.size() == 3 and people[1].post == &"fahrer_stapler" and people[1].get("name") == "Jonas" and people[2].task == &"einlagern", "Leute: %s" % [people])
-	check(people[0].worth == 900 and people[1].worth == 2200 and people[2].worth == 4400, "Bezahlt gilt nicht: %s" % [people.map(func(one: Dictionary) -> int: return one.worth)])
+	check(people[0].worth == _hire_price(&"personal") and people[1].worth == _hire_price(&"fahrer_stapler") and people[2].worth == _hire_price(&"fahrer_stapler", 1), "Bezahlt gilt nicht: %s" % [people.map(func(one: Dictionary) -> int: return one.worth)])
 	await physics_frames(60 * 12)
 	check(_staff.count_of(&"fahrer_stapler") == 2 and _staff.count_of(&"personal") == 1 and _game.money == money, "Jemand wechselt von selbst oder zahlt nach")
 	# Der zuerst Gekommene geht packen und kommt zurück: Sein Platz ist bezahlt, auch wenn ein zweiter Fahrer da ist.
