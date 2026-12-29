@@ -585,7 +585,7 @@ func _drive(step: Dictionary) -> void:
 		return
 	# Fertig gepackt und unterwegs zum Tor: An der Palettenausgabe nichts mehr auf- oder absetzen.
 	# Eben eingelagert: Dieselbe Palette nimmt man nicht gleich wieder mit, wenn man eine leere will.
-	if _strong() and vehicle.load_pallet == null and step.text == "Leere Palette aufnehmen" and tr("Leere Palette") not in _hud._prompt_text.text:
+	if _strong() and vehicle.load_pallet == null and step.text == "Leere Palette aufnehmen" and tr("Leere Palette").to_lower() not in _hud._prompt_text.text.to_lower():
 		_steer_to(_next_point(step.at), false)
 		return
 	# Eine leere Palette, die in einer Ausgabe stand, wollte man eben mitnehmen und nicht wieder hinstellen.
