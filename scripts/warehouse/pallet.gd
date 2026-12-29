@@ -60,6 +60,8 @@ var fresh := false:
 static var bonus := ""
 ## Dasselbe für eine Punktlandung.
 static var precise_bonus := ""
+## Bereitgestellt für diesen Auftrag; sie steht in der Bahn, bis er vollständig ist. Sonst null.
+var staged: Order
 ## Wie weit die Gabel beim letzten Einlagern neben der Fachmitte stand, in Metern.
 var missed := INF
 

@@ -524,7 +524,7 @@ static func _lower(game: Game, open: Array[Order]) -> Dictionary:
 ## Eine angefangene Auftragspalette, die jemand abgesetzt hat.
 static func _started(player: Player, open: Array[Order]) -> Pallet:
 	return _nearest(player, player.get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool:
-			return pallet.rack == null and pallet.collision_layer != 0 and not _blocks_inbound(pallet) and _is_begun(pallet, open))) as Pallet
+			return pallet.rack == null and pallet.collision_layer != 0 and pallet.staged == null and not _blocks_inbound(pallet) and _is_begun(pallet, open))) as Pallet
 
 
 ## Liegt nur darauf, was einer der Aufträge will?

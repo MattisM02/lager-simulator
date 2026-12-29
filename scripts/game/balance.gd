@@ -173,6 +173,25 @@ const SWING_CALM := 0.35
 ## So viele Aufträge liegen höchstens an, und so oft kommt ein neuer (jeweils ohne Ausbau).
 const MAX_ORDERS := 4
 const ORDER_INTERVAL := 45.0
+## So viele Paletten hat ein Auftrag ab dieser Lagerstufe: {Paletten: Gewicht}. Der allererste und jeder eilige hat eine.
+## Mehr als ein Lkw fasst (Truck.CAPACITY), darf es nie sein.
+const JOB_SIZES: Array[Dictionary] = [
+	{"level": 1, "sizes": {2: 1}},
+	{"level": 3, "sizes": {2: 1, 3: 1}},
+	{"level": 6, "sizes": {3: 1, 4: 1}},
+	{"level": 9, "sizes": {3: 3, 4: 3, 5: 2, 6: 2}},
+]
+## So viel mehr zahlt jede Palette, je mehr der Auftrag hat; bezahlt wird alles auf einmal, wenn die letzte dasteht.
+const JOB_BONUS: Array[float] = [0.0, 0.0, 0.1, 0.15, 0.2, 0.25, 0.3]
+## So viele Paletten verträgt eine Bahn, bereitgestellte und erwartete zusammen; darüber wird der nächste Auftrag kleiner.
+const LANE_ROOM := 8
+## Sind alle Paletten da, aber nicht alle einwandfrei, kann man so viele Sekunden noch eine zurückholen.
+const JOB_GRACE := 6.0
+## Unperfekt abgegeben: Bezahlt wird der gelieferte Anteil, dazu geht dieser Teil vom Fehlenden ab. Falsches zählt nicht.
+const MISSING_CUT := 0.25
+## Ein Stapel, der so wackelt (0 fest, 1 kippt), kostet so viel vom Lohn.
+const SHAKY_RISK := 0.75
+const SHAKY_CUT := 0.05
 ## Grundgebühr je Auftrag und je Sorte darin; dazu kommt der Verkaufspreis der Kisten.
 const ORDER_FEE := 5
 const KIND_FEE := 14
@@ -207,7 +226,7 @@ const FULL_TRUCK := 0.1
 ## Eilaufträge: Dauer, Lohn und Pause dazwischen.
 const RUSH_TIME := 150.0
 const RUSH_FACTOR := 2.0
-const RUSH_PAUSE := Vector2(90.0, 170.0)
+const RUSH_PAUSE := Vector2(200.0, 360.0)
 ## Eine gefragte Ware zahlt so lange ein Mehrfaches.
 const DEMAND_TIME := 120.0
 const DEMAND_FACTOR := 4.0

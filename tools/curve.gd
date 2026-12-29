@@ -59,6 +59,28 @@ func _tell(type: StringName, hours: float, full: bool) -> void:
 				model.progress.stats[&"bought"], model.count_news([&"gross"], from, to), model.count_news([&"koennen"], from, to),
 				model.count_news([&"stempel"], from, to), model.count_news([&"zahl"], from, to), model.longest_gap(FRESH, to).minutes,
 				model.longest_gap(FRESH + [&"stempel"], to, from).minutes])
+	for step in Balance.JOB_SIZES.size():
+		var low: int = Balance.JOB_SIZES[step].level
+		var high: int = Balance.JOB_SIZES[step + 1].level if step + 1 < Balance.JOB_SIZES.size() else 999
+		var done := model.jobs.filter(func(job: Dictionary) -> bool: return job.level >= low and job.level < high and job.time < 3.0 * 3600.0)
+		if done:
+			var mean := func(key: String) -> float: return done.reduce(func(sum: float, job: Dictionary) -> float: return sum + float(job[key]), 0.0) / done.size()
+			print("  AUFTRAG ab Stufe %d: %.1f Paletten, %.0f €, %.1f min (%d Aufträge)" % [low, mean.call("size"), mean.call("pay"), mean.call("seconds") / 60.0, done.size()])
+	var gaps := range(1, model.payouts.size()).map(func(i: int) -> float: return (model.payouts[i] - model.payouts[i - 1]) / 60.0)
+	for part: Array in [[0.0, 1.0], [1.0, 3.0], [3.0, 15.0]]:
+		var some := []
+		for i in gaps.size():
+			if model.payouts[i + 1] >= part[0] * 3600.0 and model.payouts[i + 1] < part[1] * 3600.0:
+				some.append(gaps[i])
+		some.sort()
+		if some:
+			print("  PAUSE zwischen Auszahlungen, Stunde %d bis %d: Mitte %.1f, neun von zehn bis %.1f, längste %.1f min" % [part[0], part[1], some[some.size() / 2], some[some.size() * 9 / 10], some[-1]])
+	print("  STUFEN " + ", ".join([3, 6, 9, 12].map(func(level: int) -> String:
+			for key: int in model.level_at:
+				if key >= level:
+					return "%d: %.0f min" % [level, model.level_at[key] / 60.0]
+			return "")))
+	print("  GELD " + ", ".join(model.jobs.slice(0, 6).map(func(job: Dictionary) -> String: return "%.1f min: %d Pal. %d €" % [job.time / 60.0, job.size, job.pay])))
 	print("  Eigene Aufträge %d, im Schnitt %d € (Personal: %d)" % [model.own_orders, model.own_pay / maxi(model.own_orders, 1), model.staff_orders])
 	for until: float in [2.0, 15.0]:
 		if until <= hours:

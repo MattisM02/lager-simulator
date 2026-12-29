@@ -152,6 +152,8 @@ func _ready() -> void:
 
 	_game.message.connect(show_message)
 	_game.paid.connect(_on_paid)
+	# Jede bereitgestellte Palette klingt etwas höher als die vorige.
+	_game.staged.connect(func(order: Order) -> void: _sounds.coin(order.job.staged.size(), order.by_hand))
 	_game.gripped.connect(_sounds.grip)
 	_game.stored.connect(func(precise: bool) -> void: 
 			if precise:

@@ -44,6 +44,20 @@ var rare := &""
 var rare_tier := 0
 ## So lange wartet ein besonderer Auftrag schon auf dich, statt ans Personal zu gehen.
 var held := 0.0
+## Der größere Auftrag, zu dem diese Palette gehört, oder null: Dann ist es der ganze.
+var job: Job
+## Aus dem Spielstand: seine Nummer, −1 = keiner.
+var job_number := -1
+## Bereitgestellt: wo die Palette steht, was darauf war, was sie einbringt und ob man sie selbst gepackt hat.
+var place: Pallet
+var contents := {}
+var earned := 0
+var by_hand := false
+## Serie, Bestzeit und Besonderheiten zählen je Palette nur einmal, auch wenn man sie zurückholt.
+var counted := false
+## Welcher Teil des Lohns nach Abzug der Mängel bleibt, und welche es sind: missing, wrong, broken (Anzahl), shaky.
+var share := 1.0
+var flaws := {}
 
 
 ## sure: Diese Ware ist auf jeden Fall dabei. ready: schon ausgedachte Mischung aus Regalware, siehe MixAhead. there: Regalware, die auf Lager ist; der Kunde nimmt zuerst davon.
@@ -115,6 +129,30 @@ static func _kind_for(order_number: int, rng: RandomNumberGenerator, sure: Strin
 
 
 ## Obst (&"boden") oder Regalware (&"regal").
+## Auftragsgrößen auf dieser Lagerstufe: {Paletten: Gewicht}.
+static func sizes_at(level: int) -> Dictionary:
+	var result := {1: 1}
+	for step in Balance.JOB_SIZES:
+		if level >= int(step.level):
+			result = step.sizes
+	return result
+
+
+static func smallest_job(level: int) -> int:
+	return sizes_at(level).keys().min()
+
+
+## Wie viele Paletten der nächste Auftrag auf dieser Lagerstufe hat.
+static func job_size(level: int, rng: RandomNumberGenerator) -> int:
+	var sizes := sizes_at(level)
+	var left := rng.randi_range(1, sizes.values().reduce(func(sum: int, weight: int) -> int: return sum + weight, 0))
+	for size: int in sizes:
+		left -= int(sizes[size])
+		if left <= 0:
+			return size
+	return 1
+
+
 func kind() -> StringName:
 	return Goods.store(lines.keys()[0]) if lines else &"boden"
 
@@ -137,6 +175,95 @@ func rate(pallet: Pallet) -> void:
 		neat = Balance.NEAT_FACTOR
 		if pallet.stack.bond() >= Balance.BOND_SHARE:
 			bond = Balance.BOND_FACTOR
+
+
+## Was an der Palette nicht stimmt und was das kostet. Bezahlt wird, was richtig daraufsteht, nach Wert und nach Arbeit,
+## je nachdem, was weniger ist: Nur das Teure oder nur das Einfache abzugeben lohnt sich nie.
+func check(pallet: Pallet) -> void:
+	share = 1.0
+	flaws = {}
+	var there := pallet.contents()
+	var value := Vector2.ZERO
+	var effort_done := Vector2.ZERO
+	var missing := 0
+	var wrong := 0
+	for good: StringName in lines:
+		var right := mini(there.get(good, 0), lines[good])
+		missing += int(lines[good]) - right
+		value += Vector2(right, lines[good]) * Goods.sell(good)
+		effort_done += Vector2(Goods.in_crates(good, right), Goods.in_crates(good, lines[good]))
+	for good: StringName in there:
+		wrong += maxi(there[good] - lines.get(good, 0), 0)
+	if missing:
+		flaws.missing = missing
+		var part := minf(value.x / value.y, effort_done.x / effort_done.y)
+		share = maxf(part - Balance.MISSING_CUT * (1.0 - part), 0.0)
+	if wrong:
+		flaws.wrong = wrong
+	if pallet.stack and pallet.stack.hurt() > 0:
+		flaws.broken = pallet.stack.hurt()
+	if pallet.stack and pallet.stack.risk() >= Balance.SHAKY_RISK:
+		flaws.shaky = true
+		share *= 1.0 - Balance.SHAKY_CUT
+	if missing or wrong:
+		# Alle Zuschläge gibt es nur für eine vollständige Palette.
+		haste = 1.0
+		clean = 1.0
+		neat = 1.0
+		bond = 1.0
+		special = 1.0
+		special_lines = []
+
+
+## Die Mängel in wenigen Worten.
+func flaw_text() -> String:
+	var parts: PackedStringArray = []
+	if flaws.has("missing"):
+		parts.append(tr("%d fehlen") % flaws.missing)
+	if flaws.has("wrong"):
+		parts.append(tr("%d zu viel") % flaws.wrong)
+	if flaws.has("broken"):
+		parts.append(tr("%d kaputt") % flaws.broken)
+	if flaws.has("shaky"):
+		parts.append(tr("wackelt"))
+	return ", ".join(parts)
+
+
+## Zuschlag, weil die Palette zu einem größeren Auftrag gehört.
+func size_factor() -> float:
+	return 1.0 + Balance.JOB_BONUS[job.size] if job else 1.0
+
+
+func to_save() -> Array:
+	return [number, lane, reward, lines.duplicate(), rush, quirks.map(func(quirk: Quirk) -> Array: return quirk.to_save()),
+			held, rare, rare_tier, job.number if job else -1]
+
+
+static func from_save(entry: Array) -> Order:
+	var order := Order.new()
+	order.number = entry[0]
+	order.lane = entry[1]
+	order.reward = entry[2]
+	order.lines = entry[3]
+	# Ältere Spielstände kennen den Eilauftrag noch nicht.
+	order.rush = entry[4] if entry.size() > 4 else 0.0
+	for quirk: Array in entry[5] if entry.size() > 5 else []:
+		if Quirk.from_save(quirk):
+			order.quirks.append(Quirk.from_save(quirk))
+	order.held = entry[6] if entry.size() > 6 else 0.0
+	if entry.size() > 8 and Rarities.LIST.has(entry[7]):
+		order.rare = entry[7]
+		order.rare_tier = clampi(entry[8], 0, Rarities.MEDALS.size() - 1)
+	order.job_number = entry[9] if entry.size() > 9 else -1
+	return order
+
+
+## An ein anderes Tor. Der Aufpreis fürs Express-Tor steckt im Grundlohn und wandert mit.
+func move_to(new_lane: int) -> void:
+	var before := is_express()
+	lane = new_lane
+	if is_express() != before:
+		reward = roundi(reward * EXPRESS if is_express() else reward / EXPRESS)
 
 
 ## Arbeit in Kisten gerechnet, für die Bestzeit.
