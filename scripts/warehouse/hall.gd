@@ -1188,6 +1188,7 @@ func _build_site(spread: bool) -> void:
 func _floor_text(text: String, at: Vector3, height: float, color: Color) -> void:
 	var label := Geo.sign_text(_content, text, at + Vector3(0, 0.014, 0), height, color)
 	label.rotation_degrees.x = -90
+	# Nach dem durchscheinenden Griff in der Hand gemalt: Der schreibt Tiefe, und die Schrift bleibt dahinter verborgen.
 	label.render_priority = 1
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

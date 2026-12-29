@@ -307,6 +307,19 @@ func _see_through(delta: float) -> void:
 	for node in _carry_nodes:
 		for part: GeometryInstance3D in node.find_children("*", "GeometryInstance3D", true, false) + ([node] if node is GeometryInstance3D else []):
 			part.transparency = _through
+			part.material_overlay = _veil() if _through > 0.0 else null
+
+
+## Schreibt nur Tiefe: Vom durchscheinenden Griff sieht man so bloß die vorderste Fläche. Sonst leuchteten bei weißer Ware
+## zehn Lagen übereinander.
+static var _depth_only: ShaderMaterial
+static func _veil() -> ShaderMaterial:
+	if _depth_only == null:
+		_depth_only = ShaderMaterial.new()
+		_depth_only.shader = Shader.new()
+		_depth_only.shader.code = "shader_type spatial;\nrender_mode unshaded, depth_draw_always, shadows_disabled;\nvoid fragment() { ALBEDO = vec3(0.0); ALPHA = 0.0; }"
+		_depth_only.render_priority = -1
+	return _depth_only
 
 
 func _held_top() -> float:
@@ -998,7 +1011,7 @@ func _show_mark() -> void:
 		return
 	stacker.fade()
 	if target and target.is_in_group("lying"):
-		mark.show_at(target.frame(), -1 if Tidy.is_broken(target) else good_hint.call(target.good).tone)
+		mark.show_at(target.frame(), CrateMark.BROKEN if Tidy.is_broken(target) else good_hint.call(target.good).tone)
 		return
 	if pallet == null and carried.is_empty() and not (vehicle or in_menu or rig.is_plan()):
 		# Neben dem BT zeigt der Rahmen, was Q wieder herunternähme, aber nur, wenn man es ansieht.

@@ -42,6 +42,8 @@ func _init() -> void:
 	top_level = true
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	for look: StandardMaterial3D in [_look, _bars_look]:
+		# Vor dem Griff in der Hand gemalt, damit sie durch ihn hindurch zu sehen ist.
+		look.render_priority = -2
 		look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_ghost.material_override = _look
