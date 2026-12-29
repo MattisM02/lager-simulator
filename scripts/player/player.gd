@@ -993,6 +993,7 @@ func _show_mark() -> void:
 	if pallet and carried and Stacker.takes(pallet, carried.back()):
 		mark.fade()
 		var there: Dictionary = crate_hint.call(pallet, true)
+		stacker.soft = Pad.active and Assist.aims()
 		stacker.aim(pallet, carried.back(), maxi(there.get("count", grip(pallet, true)), 1), eye(), _gaze(), there.get("lines", {}))
 		return
 	stacker.fade()

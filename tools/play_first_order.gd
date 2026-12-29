@@ -49,6 +49,7 @@ var _wait := 0
 var _from_side := 1.0
 var _blocked := 0
 var _wedged := 0
+var _settling := 0
 var _gets_on := 0
 var _walked := 0.0
 var _was := Vector3.INF
@@ -329,6 +330,12 @@ func _stack(step: Dictionary) -> void:
 	var aim := _gaze_at(pallet, goal)
 	if aim.is_finite():
 		_look_to(aim, _player.eye())
+		# Der Stick braucht länger als die Maus, bis der Blick da ist; gewartet wird erst danach.
+		if _pad and _settling < 90 and (aim - _player.eye()).angle_to(_player._gaze()) > 0.05:
+			_settling += 1
+			_wait -= 1
+			return
+		_settling = 0
 	else:
 		_wait += 10
 	var ghost := _player.stacker

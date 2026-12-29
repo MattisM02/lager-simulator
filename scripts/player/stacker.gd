@@ -22,12 +22,18 @@ var verdict := {}
 var fills: Stack.Piece
 ## Gegenüber der üblichen Lage gedreht, je Ware.
 var _turned := {}
+## Mit dem Gamepad und eingeschalteter Zielhilfe: Der nächste passende Platz zieht sanft an. Welcher, entscheidet der Blick.
+var soft := false
+## Der Platz, an dem die Vorschau gerade hängt.
+var _seat := Vector2.INF
 var _ghost := MultiMeshInstance3D.new()
 var _look := StandardMaterial3D.new()
 var _bars_look := StandardMaterial3D.new()
 var _frame := MeshInstance3D.new()
 var _cross := MeshInstance3D.new()
 var _key := []
+var _tested := {}
+var _tested_for := []
 var _time := 0.0
 
 
@@ -80,6 +86,9 @@ func aim(on: Pallet, good: StringName, count: int, eye: Vector3, gaze: Vector3, 
 		next.count = fills.count + count
 	else:
 		next.at = _snapped(stack, next, spot)
+		_seat = _pulled(stack, next, spot) if soft else Vector2.INF
+		if _seat.is_finite():
+			next.at = Vector3(_seat.x, 0, _seat.y)
 	var key := [on, good, count, next.at.snapped(Vector3.ONE * 0.001), next.turned, stack.pieces.size(), fills]
 	if key != _key:
 		_key = key
@@ -104,6 +113,7 @@ static func looked_at(on: Pallet, eye: Vector3, gaze: Vector3) -> Vector2:
 
 func fade() -> void:
 	visible = false
+	_seat = Vector2.INF
 	pallet = null
 	piece = null
 	verdict = {}
@@ -193,6 +203,40 @@ static func _open_grip(stack: Stack, spot: Vector2, good: StringName, count: int
 		if each.good == good and each.count + count <= Stack.grip(good) and each.rect().has_point(spot) and stack.is_free(each):
 			return each
 	return null
+
+
+## Der nächste Platz im Raster, der gut trägt, wenn der Blick nahe genug liegt. Wo die Vorschau schon hängt, hält er etwas
+## länger: Sonst spränge sie bei jedem Zittern des Sticks.
+func _pulled(stack: Stack, next: Stack.Piece, spot: Vector2) -> Vector2:
+	if next.turned != bool(Stack.shape(next.good).turned):
+		return Vector2.INF
+	var best := Vector2.INF
+	var least := Assist.PAD_SNAP
+	for seat in Stack._spots(Stack.shape(next.good).tile):
+		var away := seat.distance_to(spot) - (Assist.PAD_HOLD if seat.is_equal_approx(_seat) else 0.0)
+		if away < least and _carries(stack, next, seat):
+			least = away
+			best = seat
+	return best
+
+
+## Merkt sich die Antworten, bis sich der Stapel oder der Griff ändert: Gefragt wird in jedem Bild.
+func _carries(stack: Stack, next: Stack.Piece, seat: Vector2) -> bool:
+	var now := [stack.mark(), next.good, next.count]
+	if now != _tested_for:
+		_tested_for = now
+		_tested.clear()
+	if not _tested.has(seat):
+		var there := Stack.Piece.new(next.good, next.count)
+		there.turned = next.turned
+		there.at = Vector3(seat.x, 0, seat.y)
+		_tested[seat] = stack.check(there).state == Stack.GOOD
+	return _tested[seat]
+
+
+## Hängt die Vorschau an einem passenden Platz?
+func holds() -> bool:
+	return visible and soft and _seat.is_finite()
 
 
 ## Zieht die Ränder an die der Palette und der Nachbarn heran, je Richtung an den nächsten.

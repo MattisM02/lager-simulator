@@ -1038,6 +1038,31 @@ func _free_floor(shelf: StringName) -> Vector3:
 	return Vector3.INF
 
 
+## Mit dem Gamepad zieht ein passender Platz die Vorschau an, aber nur der, auf den man blickt. Ohne Zielhilfe nicht.
+func test_a_good_gap_pulls_softly_with_the_pad() -> void:
+	await _start()
+	var pallet := _shelf_order({&"rotwein": 30})
+	var stacker := _player.stacker
+	var eye := pallet.global_position + Vector3(1.2, 1.6, 0)
+	for soft: bool in [true, false]:
+		stacker.soft = soft
+		var places := {}
+		for seat in Stack._spots(Stack.shape(&"rotwein").tile):
+			stacker.fade()
+			var off := Vector2(0.06, 0.11)
+			var at := pallet.global_transform * Vector3(seat.x + off.x, Pallet.SIZE.y, seat.y + off.y)
+			stacker.aim(pallet, &"rotwein", 5, eye, (at - eye).normalized())
+			var got := Vector2(stacker.piece.at.x, stacker.piece.at.z)
+			places[got.snapped(Vector2.ONE * 0.01)] = true
+			if soft:
+				check(got.distance_to(seat + off) < Assist.PAD_SNAP + 0.03 and stacker.verdict.state == Stack.GOOD, "Springt zu weit: %s statt %s" % [got, seat])
+				check(Stack._spots(Stack.shape(&"rotwein").tile).any(func(each: Vector2) -> bool: return each.distance_to(got) < 0.01), "Nicht im Raster: %s" % got)
+		check(places.size() > 2, "Der Blick entscheidet nicht mehr: %s" % [places.keys()])
+	Settings.change(&"zielhilfe", 0)
+	check(not Assist.aims(), "Zielhilfe bleibt an")
+	Settings.change(&"zielhilfe", 1)
+
+
 ## Ein Sturz macht eine Lache, keinen See.
 func test_a_collapse_spills_a_bounded_amount() -> void:
 	await _start()

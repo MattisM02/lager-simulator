@@ -101,6 +101,15 @@ const SQUEEZE_BODY := 0.27
 const STEP_OFF := 1.2
 
 
+# --- Stapeln mit dem Gamepad ---
+
+## So weit (m) zieht ein passender Platz im Raster die Vorschau an, und so viel weiter hält er sie fest.
+const PAD_SNAP := 0.16
+const PAD_HOLD := 0.06
+## Über einem passenden Platz dreht der Stick langsamer.
+const PAD_SLOW := 0.55
+
+
 static func aims() -> bool:
 	return Settings.value(&"zielhilfe") == 1
 

@@ -149,7 +149,7 @@ func _process(delta: float) -> void:
 	var rig := _player.rig
 	if _player.has_control():
 		if stick != Vector2.ZERO:
-			rig.look(stick * LOOK_SPEED * delta, 1.0)
+			rig.look(stick * LOOK_SPEED * delta * (Assist.PAD_SLOW if _player.stacker.holds() else 1.0), 1.0)
 	elif stick != Vector2.ZERO:
 		_move_pointer(stick, delta)
 	if _player.in_menu:
