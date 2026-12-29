@@ -583,6 +583,9 @@ func _search_gaze(pallet: Pallet, goal: Stack.Piece) -> Vector3:
 ## Gilt der Hinweis unten dem Ding, zu dem der Wegweiser schickt? Wer daneben steht, sieht den der Nachbarpalette.
 func _means(step: Dictionary) -> bool:
 	var text := _hud._prompt_text.text
+	# Beim Stapler nennt der Schritt die Ware, für die er gebraucht wird, der Hinweis aber das Fahrzeug.
+	if step.sign == &"stapler":
+		return tr("%s fahren") % tr("Gabelstapler") in text
 	var wanted := "E  %s abstellen   ·   %s%s" if step.sign == &"abstellen" else "E  %s zurücknehmen   ·   %s%s" if step.get("wrong", false) else "E  %s nehmen   ·   %s%s" if step.good != &"" else "E  %s fahren"
 	# Derselbe Satz, den das Spiel schreibt, in der eingestellten Sprache; ohne Taste und ohne das, was dahinter steht.
 	var words := tr(wanted).trim_prefix("E  ").get_slice("   ·   ", 0)
