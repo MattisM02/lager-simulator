@@ -40,11 +40,15 @@ var _slow := 0.0
 var _started := false
 ## Verdienst aus der Abwesenheit: zählt erst nach "Weiter" sichtbar aufs Konto.
 var _held := 0
+var _ask := false
+var _asked := ""
+var _asked_in: Vehicle
 
 @onready var _game: Game = get_parent()
 
 
 func _ready() -> void:
+	UiScale.follow(get_window())
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -79,7 +83,7 @@ func _ready() -> void:
 	_prompt_arrow = Glyph.new(&"pfeil", 22)
 	_prompt_arrow.hide()
 	line.add_child(_prompt_arrow)
-	_prompt_text = Ui.label(line, Ui.BODY + 1)
+	_prompt_text = Ui.label(line, Ui.BODY)
 
 	_gauge = Gauge.new()
 	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -105,6 +109,10 @@ func _ready() -> void:
 	_plan.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(Ui.MARGIN))
 	_plan.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_plan.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_plan.resized.connect(_fit_plan)
+	_root.resized.connect(_fit_plan)
+	# Startet das Spiel schon in dieser Größe, meldet sich keines von beiden.
+	_fit_plan.call_deferred()
 	_effects = Control.new()
 	_effects.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_effects)
@@ -249,7 +257,14 @@ func _process(delta: float) -> void:
 	_status.quick.tick(delta, not menu and not _game.curtained and not (planning and Pad.active))
 	_status.fade(not planning and not menu, delta)
 	var task := player.vehicle.fork_task() if player.vehicle and not planning and not menu else {}
-	var prompt := "" if planning or menu else player.prompt(task)
+	# Suchen, was in Reichweite liegt, kostet am meisten: Jedes zweite Bild genügt.
+	_ask = not _ask or player.vehicle != _asked_in
+	_asked_in = player.vehicle
+	if planning or menu:
+		_asked = ""
+	elif _ask:
+		_asked = player.prompt(task)
+	var prompt := _asked
 	# Unterwegs ist Absetzen immer möglich, aber nie dran: Es steht nur da, wenn man hält und keine andere Taste dran ist.
 	if prompt == Player.IDLE_DROP and (absf(player.vehicle.speed) > STANDING or _waypoint.step().has("key")):
 		prompt = ""
@@ -286,6 +301,12 @@ func _process(delta: float) -> void:
 		_refresh()
 
 
+## Zehn Kacheln nebeneinander brauchen ihre Breite. Bei großer Schrift im engen Bild schrumpft die Leiste zum unteren Rand hin.
+func _fit_plan() -> void:
+	_plan.pivot_offset = Vector2(_plan.size.x / 2, _plan.size.y)
+	Ui.shrink(_plan, _plan.size, Vector2(_root.size.x - 2 * Ui.MARGIN, INF))
+
+
 ## Erst im ersten Bild: Dann hat das Spiel seinen Stand geladen.
 func _start() -> void:
 	_started = true
@@ -301,8 +322,8 @@ func _refresh() -> void:
 	var progress := _game.progress
 	_status.refresh(_offers())
 	if _plan.visible:
-		_game.player.rig.covered = _plan.size.y / get_viewport().get_visible_rect().size.y
-	_orders.below = _plan.size.y + _plan.strip.size.y + Ui.GAP + 2 * Ui.MARGIN if _plan.visible else 180.0 + _fork_view.size.y + Ui.GAP if _fork_view.visible else OrderCards.BELOW
+		_game.player.rig.covered = _plan.get_global_rect().size.y / get_viewport().get_visible_rect().size.y
+	_orders.below = _plan.get_global_rect().size.y + _plan.strip.get_global_rect().size.y + Ui.GAP + 2 * Ui.MARGIN if _plan.visible else 180.0 + _fork_view.size.y + Ui.GAP if _fork_view.visible else OrderCards.BELOW
 	_orders.refresh()
 	_game.marks.full = _help_full
 	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _plan.get_global_rect()]

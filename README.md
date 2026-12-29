@@ -198,6 +198,7 @@ Begriffe, damit alles gleich heißt:
 
 ## Ordner
 - `assets/textures/HERKUNFT.md` nennt Quelle und Lizenz der Texturen, `assets/sounds/HERKUNFT.md` die der Geräusche
+- `assets/fonts/HERKUNFT.md` nennt Quelle und Lizenz der Schriften: Asap für Text und Zahlen, Barlow für Überschriften und Halle, beide OFL. Schriften und Größen stehen an einer Stelle in `scripts/ui/ui.gd`
 - `scenes/` Szenen, `scripts/` Spiel-Code, `assets/` Modelle, Texturen, Töne
 - `tests/` Test-Runner und Tests, `tools/` Entwickler-Werkzeuge
 - `entwuerfe/` Screenshots und Entwürfe (wird von Godot nicht importiert)
