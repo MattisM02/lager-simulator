@@ -629,7 +629,7 @@ func test_handling_guide_after_ordering() -> void:
 	for slot in _game.free_inbound_slots():
 		_game._add_pallet([&"mehl", &"mehl"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
 	step = Guide.next_step(_game)
-	check(step.text == "Wareneingang voll: erst einlagern" and step.at.is_finite(), "voll: %s" % step)
+	check(step.text == "Wareneingang voll: einlagern" and step.at.is_finite(), "voll: %s" % step)
 
 
 ## „Q  drehen“ mitten im Hinweis heißt auf dem Gamepad anders.
