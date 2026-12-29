@@ -231,8 +231,12 @@ func choices(index: int) -> Array:
 	for choice in CHOICES:
 		var post := choice
 		if post in PICKERS:
-			post = person.post if person.post in PICKERS else person.home if person.home in PICKERS else post
-		if not _can_take(person, post):
+			# Packen mit dem Gerät, das sie hat oder hatte, sonst mit einem, das frei ist.
+			post = &""
+			for candidate: StringName in [person.post, person.home, &"personal", &"kommi_hand", &"kommi_doppel"]:
+				if post == &"" and candidate in PICKERS and _can_take(person, candidate):
+					post = candidate
+		if post == &"" or not _can_take(person, post):
 			continue
 		result.append([post, &""])
 		if tasks_of(post).size() > 1:
