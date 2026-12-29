@@ -24,7 +24,7 @@ func test_every_sign_sits_in_its_optical_middle() -> void:
 
 
 func test_letters_sit_in_the_middle_of_their_line() -> void:
-	for face: FontVariation in [Ui.font(), Ui.font(Ui.BOLD), Ui.sign_font(), Ui.caption_font()]:
+	for face: FontVariation in [Ui.font(), Ui.font(Ui.BOLD), Ui.sign_font(), Ui.caption_font(), Ui.title_font(), Ui.hall_font()]:
 		var high := face.base_font.get_ascent(1000) + face.base_font.get_descent(1000)
 		var base := face.base_font.get_ascent(1000) + face.baseline_offset * high
 		check(absf(base - Ui.CAPS * 500 - high / 2) < 5.0, "Versalien liegen %.1f ‰ neben der Zeilenmitte" % (base - Ui.CAPS * 500 - high / 2))

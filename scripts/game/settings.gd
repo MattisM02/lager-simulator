@@ -5,15 +5,15 @@ extends Object
 
 const PATH := "user://einstellungen.cfg"
 const SECTION := "spiel"
-## Automatik der Grafikstufe; sonst steht dort eine Game.Quality.
+## Automatik: bei der Grafikstufe sonst eine Game.Quality, bei der Größe eine Stufe aus UiScale.
 const AUTO := -1
 ## Lautstärken und Maus in Prozent, Sichtfeld in Grad.
 const DEFAULTS := {&"gesamt": 100, &"welt": 100, &"oberflaeche": 100, &"maus": 100, &"umkehren": 0,
-		&"sichtfeld": 75, &"vollbild": 0, &"grafik": AUTO,
+		&"sichtfeld": 75, &"vollbild": 0, &"grafik": AUTO, &"groesse": AUTO,
 		&"zielhilfe": 1, &"einfahren": 1, &"tasten": 0, &"bewegung": 1, &"sprache": 0}
 ## Kleinster und größter Wert.
 const LIMITS := {&"gesamt": [0, 100], &"welt": [0, 100], &"oberflaeche": [0, 100], &"maus": [20, 300],
-		&"umkehren": [0, 1], &"sichtfeld": [60, 100], &"vollbild": [0, 1], &"grafik": [AUTO, 2],
+		&"umkehren": [0, 1], &"sichtfeld": [60, 100], &"vollbild": [0, 1], &"grafik": [AUTO, 2], &"groesse": [AUTO, 2],
 		&"zielhilfe": [0, 1], &"einfahren": [0, 1], &"tasten": [0, 1], &"bewegung": [0, 1], &"sprache": [0, 1]}
 const BUSES := {&"gesamt": &"Master", &"welt": &"Welt", &"oberflaeche": &"Oberflaeche"}
 
@@ -35,6 +35,7 @@ static func open(path := PATH) -> void:
 		_values[&"sprache"] = Words.of_system()
 	_apply(&"sprache")
 	Keymap.read(file)
+	_apply(&"groesse")
 	for id: StringName in BUSES:
 		_apply(id)
 	if _values[&"vollbild"]:
@@ -47,6 +48,7 @@ static func close() -> void:
 	_values = DEFAULTS.duplicate()
 	Keymap.reset_all()
 	_apply(&"sprache")
+	_apply(&"groesse")
 	for id: StringName in BUSES:
 		_apply(id)
 
@@ -95,5 +97,7 @@ static func _apply(id: StringName) -> void:
 		# Quadratisch: Halb am Regler klingt auch halb so laut.
 		var part: float = _values[id] / 100.0
 		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(BUSES[id]), linear_to_db(maxf(part * part, 0.0001)))
+	elif id == &"groesse":
+		UiScale.refresh()
 	elif id == &"vollbild" and DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if _values[id] else DisplayServer.WINDOW_MODE_WINDOWED)
