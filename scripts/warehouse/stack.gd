@@ -23,6 +23,8 @@ const FIELDS := Vector2i(2, 4)
 ## Ein Auftrag wird ausprobiert: aus so vielen Waren je Form und so oft von vorn. MIX_GRIPS: so viele Griffe hat er ungefähr.
 const INVENT_GOODS := 5
 const INVENT_TRIES := 60
+## Richtungen, aus denen sich eine Lage füllen lässt.
+const CORNERS: Array[Vector2] = [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]
 const MIX_RETRIES := 14
 const MIX_GRIPS := 15
 const TILES: Array[Vector2i] = [Vector2i(1, 2), Vector2i(1, 1), Vector2i(2, 1)]
@@ -84,6 +86,13 @@ static var easy := false
 
 static func rules() -> Dictionary:
 	return Balance.STACK_RULES[&"leicht" if easy else Balance.STACK_MODE]
+
+
+## Schlägt alle Formen einmal nach. Danach darf auch ein anderer Faden rechnen.
+static func warm() -> void:
+	if _shapes.size() < Packs.CATALOG.size():
+		for good: StringName in Packs.CATALOG:
+			shape(good)
 
 
 ## Form eines vollen Griffs: {cells: Packungen nach rechts, oben und hinten, tile: belegte Felder, turned}.
@@ -399,18 +408,35 @@ static func _overlap(a: Rect2, b: Rect2) -> float:
 # --- Von allein packen ---
 
 ## Stellt einen Griff auf den besten freien Platz: möglichst niedrig und fest, in das Raster.
-## null, wenn er nirgends sicher steht.
-func place(good: StringName, count: int, hurt_packs := 0) -> Piece:
+## null, wenn er nirgends sicher steht. lines: Auftrag, dessen Rest danach möglichst noch passen soll.
+## corner: Von dieser Ecke aus füllt es sich, 0 bis 3.
+func place(good: StringName, count: int, hurt_packs := 0, lines := {}, corner := 0) -> Piece:
+	if lines:
+		for from in CORNERS.size():
+			var usual := copy()
+			var piece := usual.place(good, count, hurt_packs, {}, from)
+			if piece and usual.takes_rest(lines):
+				add(piece)
+				return piece
+		var ways := tries_for(good, count)
+		ways.sort_custom(func(a: Piece, b: Piece) -> bool: return a.at.y < b.at.y)
+		# Erst die festen Plätze, zur Not ein wackeliger.
+		for state: int in [GOOD, SHAKY]:
+			for piece in ways:
+				if check(piece).state != state or piece.risk >= 1.0:
+					continue
+				pieces.append(piece)
+				if takes_rest(lines):
+					piece.hurt = hurt_packs
+					settle()
+					return piece
+				pieces.pop_back()
 	var best: Piece = null
 	var least := INF
-	var tries: Array[Piece] = []
-	for at in _spots(shape(good).tile):
-		var piece := Piece.new(good, count)
-		piece.turned = shape(good).turned
-		piece.at = Vector3(at.x, 0, at.y)
-		piece.at.y = rest_height(piece.rect())
-		tries.append(piece)
-	tries.sort_custom(func(a: Piece, b: Piece) -> bool: return a.at.y < b.at.y if a.at.y != b.at.y else a.at.z < b.at.z if a.at.z != b.at.z else a.at.x < b.at.x)
+	var tries := tries_for(good, count)
+	var way := CORNERS[corner]
+	tries.sort_custom(func(a: Piece, b: Piece) -> bool:
+		return a.at.y < b.at.y if a.at.y != b.at.y else a.at.z * way.y < b.at.z * way.y if a.at.z != b.at.z else a.at.x * way.x < b.at.x * way.x)
 	for piece in tries:
 		# Tiefer geht vor: Was schon höher anfängt als der beste Fund, braucht niemand mehr zu prüfen.
 		if piece.at.y >= least - 0.001:
@@ -426,6 +452,18 @@ func place(good: StringName, count: int, hurt_packs := 0) -> Piece:
 		best.hurt = hurt_packs
 		add(best)
 	return best
+
+
+## Ein Griff auf jedem Platz im Raster, jeweils so tief, wie er dort kommt.
+func tries_for(good: StringName, count: int) -> Array[Piece]:
+	var tries: Array[Piece] = []
+	for at in _spots(shape(good).tile):
+		var piece := Piece.new(good, count)
+		piece.turned = shape(good).turned
+		piece.at = Vector3(at.x, 0, at.y)
+		piece.at.y = rest_height(piece.rect())
+		tries.append(piece)
+	return tries
 
 
 func copy() -> Stack:
@@ -457,7 +495,11 @@ func takes_rest(lines: Dictionary) -> bool:
 	for good: StringName in rest.keys():
 		if rest[good] <= 0:
 			rest.erase(good)
-	return grips_of(rest).all(func(each: Array) -> bool: return plan.place(each[0], each[1]) != null)
+	var grips := grips_of(rest)
+	# Wer in einer anderen Ecke angefangen hat, kommt vielleicht nur von dort aus hin.
+	return range(CORNERS.size()).any(func(corner: int) -> bool:
+		var here := plan.copy()
+		return grips.all(func(each: Array) -> bool: return here.place(each[0], each[1], 0, {}, corner) != null))
 
 
 ## Mitten aller Plätze, die ein Stein im Raster haben kann.

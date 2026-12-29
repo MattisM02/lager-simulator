@@ -13,6 +13,9 @@ const AT_PALLET := 2.2
 
 ## Das zuletzt gezeigte Fach. Sonst spränge das Ziel beim Fahren ständig zwischen gleich nahen hin und her.
 static var _aimed := Vector3.INF
+static var _rest_task := -1
+static var _rest_key := []
+static var _rest_fits := [true]
 static var _answers := {}
 
 
@@ -107,10 +110,12 @@ static func next_step(game: Game) -> Dictionary:
 			var back := _step(Words.of("%d× %s zu viel") % [extra, Goods.title(good)], pallet.global_position, 1.0, good, &"", "−%d" % extra)
 			back["wrong"] = true
 			return _on_foot(back, player)
-	if order.is_stacked() and pallet.stack and player.carried.is_empty() and not _asked("rest", [pallet, pallet.crates.size(), order], func() -> bool:
-			return pallet.stack.takes_rest(order.lines)):
+	if order.is_stacked() and pallet.stack and not _fits_rest(pallet, order):
 		var again := _step("So passt nicht alles darauf: wieder herunternehmen", pallet.global_position, 1.0, &"", &"abstellen", "umstapeln")
 		again["key"] = "turn_pack"
+		if player.carried:
+			again.text = "So passt nicht alles darauf: daneben abstellen"
+			again["key"] = "put_down"
 		return again
 	# Was heruntergefallen ist, liegt näher als das Regal.
 	for heap: Node3D in player.get_tree().get_nodes_in_group("lying"):
@@ -164,6 +169,32 @@ static func next_step(game: Game) -> Dictionary:
 
 
 ## Merkt sich die letzte Antwort: Der Wegweiser fragt in jedem Bild, gerechnet wird nur, wenn sich etwas geändert hat.
+## Passt der Rest noch darauf? Das Probieren dauert bis zu einer Zehntelsekunde und läuft darum im Hintergrund.
+## Bis die Antwort da ist, gilt: ja.
+static func _fits_rest(pallet: Pallet, order: Order) -> bool:
+	if DisplayServer.get_name() == "headless":
+		return _asked("rest", [pallet, pallet.crates.size(), order], func() -> bool: return pallet.stack.takes_rest(order.lines))
+	if _rest_task >= 0 and WorkerThreadPool.is_task_completed(_rest_task):
+		finish()
+	var key := [pallet.get_instance_id(), pallet.crates.size(), order.get_instance_id()]
+	if key == _rest_key:
+		return _rest_task >= 0 or _rest_fits[0]
+	if _rest_task < 0:
+		_rest_key = key
+		var plan := pallet.stack.copy()
+		var lines := order.lines.duplicate()
+		var answer := _rest_fits
+		_rest_task = WorkerThreadPool.add_task(func() -> void: answer[0] = plan.takes_rest(lines))
+	return true
+
+
+## Wartet auf eine laufende Rechnung, etwa vor dem Beenden.
+static func finish() -> void:
+	if _rest_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_rest_task)
+		_rest_task = -1
+
+
 static func _asked(what: String, key: Array, answer: Callable) -> bool:
 	key = key.map(func(each: Variant) -> Variant: return each.get_instance_id() if each is Object else each)
 	if _answers.get(what, [[]])[0] != key:

@@ -31,7 +31,6 @@ var _raining := false
 var _left := randf_range(FIRST.x, FIRST.y)
 var _drops := MeshInstance3D.new()
 var _look := ShaderMaterial.new()
-var _sound := AudioStreamPlayer.new()
 ## Regenstärke, bei der die Spiegelbilder aufgenommen sind.
 var _mirrored := 0.0
 var _shown := Vector2(-1, -1)
@@ -53,9 +52,6 @@ func _ready() -> void:
 	_drops.custom_aabb = AABB(Vector3(-500, -500, -500), Vector3(1000, 1000, 1000))
 	_drops.visible = false
 	add_child(_drops)
-	_sound.stream = Noises.stream(&"rain")
-	_sound.bus = &"Welt"
-	add_child(_sound)
 	_show()
 
 
@@ -81,7 +77,6 @@ func _process(delta: float) -> void:
 	_drops.visible = rain > 0.0 or _game.warm_up
 	if rain > 0.0:
 		_cover()
-	_hear()
 	if _paying != (factor() > 1.0):
 		_paying = not _paying
 		_game.message.emit("Regen: +25 % auf jeden Auftrag" if _paying else "Der Regen hat aufgehört")
@@ -188,22 +183,6 @@ func _cover() -> void:
 	_look.set_shader_parameter("roof_count", roofs.size())
 	roofs.resize(10)
 	_look.set_shader_parameter("roofs", roofs)
-
-
-## Draußen rauscht es, unter dem Dach trommelt es gedämpft, hoch oben ist es leise.
-func _hear() -> void:
-	if rain <= 0.0:
-		if _sound.playing:
-			_sound.stop()
-		return
-	var eye := _game.player.rig.camera.global_position
-	var hall := _game.hall.floor_rect().grow(-1.0)
-	var near := Vector2(clampf(eye.x, hall.position.x, hall.end.x), clampf(eye.z, hall.position.y, hall.end.y))
-	var outside := smoothstep(0.0, 3.0, near.distance_to(Vector2(eye.x, eye.z)))
-	_sound.volume_db = linear_to_db(rain * lerpf(0.09, 0.22, outside) * lerpf(1.0, 0.35, smoothstep(8.0, 40.0, eye.y)))
-	_sound.pitch_scale = lerpf(0.6, 1.0, outside)
-	if not _sound.playing:
-		_sound.play()
 
 
 static func _threads() -> ArrayMesh:

@@ -28,6 +28,8 @@ var haste := 1.0
 var clean := 1.0
 ## Zuschlag für einen festen, dichten Stapel ohne Eingedrücktes, nur bei Regalware.
 var neat := 1.0
+## Zuschlag für einen Stapel im Verband.
+var bond := 1.0
 ## Abzug für Eingedrücktes, als Anteil am Lohn.
 var damage := 0.0
 ## Zuschlag durch deine Fahrpraxis mit dem Fahrzeug, das die Palette trägt.
@@ -42,7 +44,7 @@ static func random(order_number: int, rng: RandomNumberGenerator, sure := &"", t
 	var goods := Goods.of(_kind_for(order_number, rng, sure))
 	var packs := goods.filter(Goods.is_pack)
 	if packs and (Goods.is_pack(sure) if sure else packs.size() == goods.size()):
-		order.lines = ready if ready and sure == &"" else mix(order_number, rng, sure, packs, there)
+		order.lines = ready if ready else mix(order_number, rng, sure, packs, there)
 	else:
 		order.lines = _crates(order_number, rng, sure, goods.filter(func(good: StringName) -> bool: return not Goods.is_pack(good)))
 	var pay := Balance.ORDER_FEE + Balance.KIND_FEE * order.lines.size() + Balance.FEE_GROWTH * clampi(order_number - 1, 0, Balance.GROWTH_ORDERS)
@@ -115,6 +117,7 @@ func is_stacked() -> bool:
 ## Wie gut der Stapel ist: Prämie für fest, dicht und heil, Abzug für Eingedrücktes.
 func rate(pallet: Pallet) -> void:
 	neat = 1.0
+	bond = 1.0
 	damage = 0.0
 	if not is_stacked() or pallet.stack == null:
 		return
@@ -122,6 +125,8 @@ func rate(pallet: Pallet) -> void:
 	damage = minf(Balance.CRUSH_COST * broken / maxi(crates(), 1), Balance.CRUSH_MOST)
 	if broken == 0 and pallet.stack.risk() < 0.5 and pallet.stack.density() >= Balance.NEAT_DENSITY:
 		neat = Balance.NEAT_FACTOR
+		if pallet.stack.bond() >= Balance.BOND_SHARE:
+			bond = Balance.BOND_FACTOR
 
 
 ## Arbeit in Kisten gerechnet, für die Bestzeit.

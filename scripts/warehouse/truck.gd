@@ -130,7 +130,7 @@ func _process(delta: float) -> void:
 		_beam.visible = runs
 	_engine.pitch_scale = 0.8 + 0.9 * _speed / SPEED
 	Noises.set_level(_engine, _loud)
-	Noises.set_level(_beeper, 0.16 if state == State.REVERSING and _speed > 0.1 else 0.0)
+	Noises.set_level(_beeper, 1.0 if state == State.REVERSING and _speed > 0.1 else 0.0)
 
 
 func _build_lights() -> void:
@@ -178,7 +178,7 @@ func _move_door(delta: float) -> void:
 	if _closed == wanted:
 		return
 	if _closed == 1.0 - wanted:
-		Noises.play(self, &"shutter", _door.global_position, -8.0, 1.0 if shut else 1.08)
+		Noises.play(self, &"shutter", _door.global_position)
 	_closed = move_toward(_closed, wanted, delta / 1.6)
 	_door.visible = _closed > 0.01
 	_door.scale.y = maxf(_closed, 0.01)
@@ -336,7 +336,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _leave() -> void:
-	Noises.play(self, &"hiss", global_position + Vector3.UP, -6.0)
+	Noises.play(self, &"hiss", global_position + Vector3.UP)
 	state = State.LEAVING
 	# Auf der Seite des Tors vom Hof, rechts auf der Ringstraße nach Süden, dann hinaus.
 	var side := signf(_gate)
@@ -372,7 +372,7 @@ func _arrive() -> void:
 		State.REVERSING:
 			state = State.DOCKED
 			_speed = 0.0
-			Noises.play(self, &"hiss", global_position + Vector3.UP, -6.0, 0.85)
+			Noises.play(self, &"hiss", global_position + Vector3.UP, -2.0, 0.92)
 			transform = Transform3D(Basis.IDENTITY, Vector3(_gate, 0, DOCK))
 
 

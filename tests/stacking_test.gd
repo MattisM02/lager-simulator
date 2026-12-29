@@ -882,14 +882,30 @@ func test_orders_mix_shapes_and_grow_harder() -> void:
 func test_next_mix_is_thought_out_in_the_background() -> void:
 	var ahead := MixAhead.new()
 	var goods := _packs()
-	ahead.start(5, goods, goods, 3)
-	ahead.finish()
+	for i in MixAhead.AHEAD:
+		check(ahead.wants_more(), "Hört nach %d auf" % i)
+		ahead.start(5, goods, goods, i)
+		ahead.finish()
+	check(not ahead.wants_more() and ahead.wants_more(&"gibtesnicht"), "Denkt immer weiter oder vergisst die gefragte Ware")
 	var lines := ahead.take(goods)
 	check(lines.size() >= 2 and Stack.new().takes_rest(lines), "Keine brauchbare Mischung: %s" % lines)
-	check(ahead.take(goods).is_empty(), "Dieselbe Mischung kommt zweimal")
-	ahead.start(5, goods, goods, 3)
+	check(ahead.take(goods, &"gibtesnicht").is_empty(), "Mischung ohne die gefragte Ware")
+	ahead.start(5, goods, goods, 9, goods[2])
 	ahead.finish()
-	check(ahead.take([]).is_empty(), "Bestellt, was es nicht mehr gibt")
+	check(ahead.take(goods, goods[2]).has(goods[2]), "Die gefragte Ware fehlt")
+
+
+func test_orders_never_wait_for_the_mix() -> void:
+	await _start()
+	_game.mixes_ahead = true
+	_game.orders.clear()
+	_game._order_timer = 0.0
+	for i in 600:
+		await physics_frames(1)
+		if _game.orders:
+			break
+	check(_game.orders.size() == 1, "Kein Auftrag gekommen")
+	_game.mixes_ahead = false
 
 
 func test_a_bonded_stack_is_recognised() -> void:
@@ -902,3 +918,43 @@ func test_a_bonded_stack_is_recognised() -> void:
 	loose.add(_piece(&"mehl", 0.2, 0.3))
 	bonded.add(_piece(&"rotwein", 0.0, 0.15))
 	check(loose.bond() == 0.0 and bonded.bond() == 1.0, "Verband falsch erkannt: %.1f und %.1f" % [loose.bond(), bonded.bond()])
+
+
+# --- Faires Kippen ---
+
+func test_relieving_the_marked_block_saves_the_stack() -> void:
+	await _start()
+	var pallet := _shelf_order({&"mehl": 36, &"penne": 24})
+	var goods := Packs.CATALOG.keys().filter(func(good: StringName) -> bool: return Stack.shape(good).tile == Stack.shape(&"mehl").tile)
+	goods.sort_custom(func(a: StringName, b: StringName) -> bool: return Stack.bears(a) < Stack.bears(b))
+	pallet.put_piece(_piece(goods[0], 0.2, 0.3))
+	while pallet.stack.risk() < 1.0:
+		pallet.put_piece(_piece(&"mehl", 0.2, 0.3))
+	await physics_frames(60)
+	check(pallet._wobble._mark.visible, "Die Stelle ist nicht markiert")
+	while pallet.stack.risk() >= 1.0:
+		pallet.take_piece(pallet.stack.pieces[-1])
+	var left := pallet.crates.size()
+	await physics_frames(300)
+	check(pallet.crates.size() == left and _group("lying").is_empty() and not pallet.is_warning(), "Entlastet und trotzdem gefallen")
+	check(not pallet._wobble._mark.visible, "Die Markierung bleibt stehen")
+
+
+func test_a_swinging_load_can_be_saved_by_calming_down() -> void:
+	await _start()
+	for calm: bool in [true, false]:
+		var pallet := _shelf_order({&"mehl": 36, &"penne": 24})
+		pallet.put_piece(_piece(&"mehl", 0.2, 0.3))
+		pallet.put_piece(_piece(&"mehl", 0.2, 0.3))
+		while pallet.stack.risk() < 0.5 and pallet.stack.tilt() < 0.5:
+			pallet.put_piece(_piece(&"mehl", 0.2, 0.3))
+		check(pallet.stack.risk() < 1.0 and pallet.stack.tilt() < 1.0, "Kippt schon im Stehen")
+		var there := pallet.crates.size()
+		pallet.shake(50.0)
+		await physics_frames(30)
+		check(pallet.crates.size() == there and pallet.is_warning(), "Fällt ohne Vorwarnung")
+		for i in 150:
+			if not calm:
+				pallet.shake(0.1)
+			await physics_frames(1)
+		check((pallet.crates.size() == there) == calm, "Ruhig %s: %d von %d" % [calm, pallet.crates.size(), there])

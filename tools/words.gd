@@ -11,13 +11,16 @@ const SILENT := "(&|\\^|\\$|%|@\\w+\\(|\\b(instance|collider|get_node\\w*|has_no
 		+ "|get_action\\w*|assert|push_\\w+|print\\w*|get_setting|has_section_key|set_meta|get_meta|has_meta|add_theme_\\w+|get_theme_\\w+" \
 		+ "|_?sign_text|_?floor_text|_?wall_text|name :?=|compile|create_from_string|connect|emit_signal|add_task|contains)\\(?[^\"]*)$"
 ## Was in der Halle steht, bleibt deutsch: Das Lager steht in Deutschland. Auch Namen von Leuten, Firmen und Tasten im Code.
-const STAYS: Array[String] = ["Sauber fahren zahlt %s", "%d m ohne Anstoßen", "NORDHUB", "WA 3 EXPRESS", "Lager Simulator", "Lager ", "Version %s",
+const STAYS: Array[String] = ["Sauber fahren zahlt %s", "%d m ohne Anstoßen", "NORDHUB", "WA 3 EXPRESS", "Lager Simulator", "Pick’n Pack", "Lager ", "Version %s",
 	"Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami", "Deutsch", "English", "WASD", "€/s", "Bold", "Medium", "TooltipPanel", "TooltipLabel",
-	"ALPHA", "VERTEX +=", "VERTEX.", "Spielstand", "Pick’n Pack"]
+	# Suchwörter in Shadern, Aufgaben im Hintergrund
+	"ALPHA", "VERTEX +=", "VERTEX.", "Baustelle", "Spielstand",
+	# Knochen im Gesicht
+	"EyeBlinkTop", "EyeBlinkBottom", "Eye", "MouthCorner", "Cheek", "InnerEyebrow", "OuterEyebrow"]
 ## Gemalte Schilder, Gebäude und Lkw stehen in Großbuchstaben unter warehouse/.
 const PAINTED := "res://scripts/warehouse"
-## Aufdrucke auf den Verpackungen, von erfundenen Marken.
-const PRINTS := "res://scripts/warehouse/pack_models.gd"
+## Der Aufdruck der Packungen bleibt deutsch wie die Schilder, die Namen darauf sind erfunden.
+const PRINTED := "res://scripts/warehouse/pack_models.gd"
 
 
 func _initialize() -> void:
@@ -104,12 +107,10 @@ static func texts() -> Array[Dictionary]:
 			at += 1
 			for found in literal.search_all(row):
 				var raw := found.get_string(1)
-				if raw == "" or found.get_string().begins_with("#") or STAYS.has(raw):
+				if raw == "" or file == PRINTED or found.get_string().begins_with("#") or STAYS.has(raw):
 					continue
 				var before := row.left(found.get_start())
 				if not call.search(before):
-					if file == PRINTS:
-						continue
 					var bare := form.sub(raw, "", true)
 					if not german.search(bare) or silent.search(before) or ClassDB.class_exists(raw) or raw.begins_with("Bip01") \
 							or file.begins_with(PAINTED) and raw == raw.to_upper():

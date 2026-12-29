@@ -27,9 +27,10 @@ const SACK := 6
 const TOSS := 0.2
 ## So weit trifft man in den Behälter, wenn man ihn ansieht.
 const BIN_REACH := 3.4
-## Zeichen über dem, was herumliegt: bis zu dieser Entfernung, höchstens so viele.
+## Zeichen über dem, was herumliegt: bis zu dieser Entfernung, höchstens so viele, nur beim Nächsten auch weiter weg.
 const SIGN_RANGE := 7.0
-const SIGNS := 14
+const SIGN_NEAR := 3.0
+const SIGNS := 3
 ## So oft wird nachgesehen, ob etwas Unerreichbares herumliegt.
 const STUCK_LOOK := 0.2
 ## Was erreichbar war und noch dort liegt, wird erst nach dieser Zeit wieder geprüft.

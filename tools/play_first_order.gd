@@ -42,6 +42,8 @@ var _tries := 0
 var _wait := 0
 var _from_side := 1.0
 var _blocked := 0
+var _wedged := 0
+var _gets_on := 0
 var _walked := 0.0
 var _was := Vector3.INF
 var _called := -600
@@ -182,6 +184,10 @@ func _play() -> void:
 		# Bestellt wird sonst mit einem Klick in der Planung.
 		print("%5.1f s      bestellt %s" % [_frame / 60.0, step.good])
 		_game.order_goods(step.good)
+	if step.get("note", "") == "umstapeln" and step.key == "put_down" and _player.carried:
+		print("%5.1f s      stellt ab" % (_frame / 60.0))
+		_tap("LB" if _pad else "F", 20)
+		return
 	if step.get("note", "") == "umstapeln" and "wieder nehmen" in _player.prompt():
 		print("%5.1f s      stapelt um" % [_frame / 60.0])
 		_tap("Q", 3)
@@ -232,6 +238,11 @@ func _walk(step: Dictionary) -> void:
 		_move(&"back" if swing else &"", (&"left" if _idle % 320 > 160 else &"right") if swing else &"")
 		return
 	_idle = 0
+	_gets_on -= 1
+	if _gets_on > 0 and tr("%s fahren").trim_prefix("%s") in _player.prompt():
+		_gets_on = 0
+		_tap("X" if _pad else "E", 3)
+		return
 	var next := _next_point(step.at)
 	if to.length() >= 2.7:
 		_look_to(next + Vector3.UP * 1.2)
@@ -244,6 +255,10 @@ func _walk(step: Dictionary) -> void:
 		_aside = 60
 		_stuck = 0
 		_side = &"left" if _side == &"right" else &"right"
+		_wedged += 1
+		if _wedged % 4 == 0:
+			# Zwischen Regal und Fahrzeug eingeklemmt: aufsteigen und damit weiter.
+			_gets_on = 60
 	_aside -= 1
 	_move(&"forward" if absf(off) < 0.5 else &"", _side if _aside > 0 else &"")
 
@@ -306,9 +321,11 @@ func _stack(step: Dictionary) -> void:
 		_tries += 1
 
 
-## Wohin der nächste Griff gehört: in die tiefste Lücke, die ihn gut trägt.
+## Wohin der nächste Griff gehört: in die tiefste Lücke, die ihn gut trägt und nach der auch der Rest noch passt.
 func _next_place(pallet: Pallet, good: StringName) -> Stack.Piece:
-	return (pallet.stack.copy() if pallet.stack else Stack.new()).place(good, mini(_player.carried.count(good), Stack.grip(good)))
+	var stack := pallet.stack.copy() if pallet.stack else Stack.new()
+	var order := Order.best_for(_game.orders, pallet, _player.carried)
+	return stack.place(good, mini(_player.carried.count(good), Stack.grip(good)), 0, order.lines if order and order.is_stacked() else {})
 
 
 ## Sucht mit dem Blick, bis die Vorschau dort läge, wie man es mit der Maus täte. INF, wenn der Platz verdeckt ist.
@@ -345,7 +362,8 @@ func _drive(step: Dictionary) -> void:
 		else:
 			_tap(_hud._waypoint._key.text, 3)
 		return
-	if _strong():
+	# Unterwegs an einem fremden Tor vorbei: Dort setzt niemand ab.
+	if _strong() and not (step.sign == &"verladen" and not step.get("ready", false)):
 		if absf(vehicle.speed) > 0.05:
 			_move(&"brake")
 		else:
