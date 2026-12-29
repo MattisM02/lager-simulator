@@ -47,12 +47,12 @@ func test_keni_keeps_his_elbow_on_the_backrest() -> void:
 		var hand := skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 L Hand")).origin
 		var way := (hand - elbow).normalized()
 		off[0] = maxf(off[0], elbow.distance_to(Vector3(-Keni.ELBOW.x, Keni.ELBOW.y, -Keni.ELBOW.z)))
-		off[1] = maxf(off[1], absf(rad_to_deg(asin(-way.y)) - 45.0))
+		off[1] = maxf(off[1], absf(rad_to_deg(asin(-way.y)) - 30.0))
 		off[2] += 1)
 	_keni.use(_player)
 	await physics_frames(150)
 	check(off[2] > 50 and off[0] < 0.005, "Der Ellbogen wandert um %.3f m (%d Bilder)" % [off[0], off[2]])
-	check(off[1] < 8.0, "Der Unterarm hängt %.0f Grad daneben" % off[1])
+	check(off[1] < 4.0, "Der Unterarm hängt %.0f Grad daneben" % off[1])
 
 
 func test_keni_leaves_the_way_to_the_door_free() -> void:

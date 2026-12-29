@@ -11,9 +11,9 @@ const WRIST_UP := 0.035
 ## So weit (m) geht die Schulter höchstens mit, wenn der Arm nicht reicht.
 const SHOULDER_GIVES := 0.1
 
-## Aufgestützter linker Arm: Der Unterarm hängt 45 Grad nach vorn unten, die Hand locker daran. Richtungen von Unterarm, Fingern
+## Aufgestützter linker Arm: Der Unterarm hängt 30 Grad unter der Waagerechten nach vorn außen, die Hand locker daran. Richtungen von Unterarm, Fingern
 ## und Handfläche, Krümmung der Finger.
-const HANGING := [Vector3(-0.12, -1.0, 1.0), Vector3(-0.15, -1.0, 0.5), Vector3(-0.8, -0.1, -0.6), 0.3]
+const HANGING := [Vector3(0.43, -0.5, 0.75), Vector3(0.37, -0.75, 0.55), Vector3(-0.85, -0.48, -0.21), 0.3]
 ## Die rechte Hand beim Gruß, siehe WorkerStance.HANDS.
 const GREETING := [Vector3(-0.17, 1.4, 0.42), Vector3(-0.08, 1.0, 0.05), Vector3(0.1, 0.0, 1.0), Vector3(-0.6, -1.0, -0.1), -0.3]
 
