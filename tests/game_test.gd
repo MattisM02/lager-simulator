@@ -3610,6 +3610,56 @@ func test_whole_big_jack_is_louder_and_deeper_than_the_small_one() -> void:
 	check(not big.sounds.motor.playing, "Abgestellt brummt der BT weiter")
 
 
+func test_whole_crank_turns_load_creaks_and_empty_jack_coasts_without_motor() -> void:
+	await _start()
+	var small: PalletJack = _vehicle("BT")
+	var big: LongJack = _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)
+	_player.enter(big)
+	await physics_frames(5)
+	check(not big.sounds.crank.playing, "Die Kurbel läuft ohne Einschlag")
+	for i in 6:
+		# Der Fahrer stellt je Bild einen Schritt zurück.
+		big.steer += 3.0 * big.steer_speed / 60.0
+		await physics_frames(1)
+	check(big.sounds._cranking > 0.1, "Die Kurbel hört den Einschlag nicht")
+	_player.leave()
+	await physics_frames(60)
+	check(not big.sounds.crank.playing, "Die Kurbel läuft weiter")
+	small.sounds.sway = 1.0
+	await physics_frames(5)
+	check(not small.sounds.creak.playing, "Die leere Gabel knarrt")
+	small.grab(Pallet.create(&"aepfel", Pallet.MAX_CRATES))
+	await physics_frames(5)
+	check(small.sounds.creak.playing, "Kippelnde Ladung ist stumm")
+	small.sounds.sway = 0.0
+	_player.enter(small)
+	await physics_frames(5)
+	small.speed = small.max_forward
+	await physics_frames(3)
+	check(small.sounds._power == 1.0 and small.sounds.motor.playing, "Der Motor zieht nicht")
+	small.speed = 0.0
+	_player.leave()
+	check(small.driver == null, "Nicht abgestiegen")
+	for i in 30:
+		small.speed = small.max_forward
+		await physics_frames(1)
+	check(small.sounds._power == 0.0 and small.sounds._roll.playing and not small.sounds.motor.playing, "Leer rollt sie nicht ohne Motor aus")
+	check(not small.sounds.creak.playing, "Ruhige Ladung knarrt")
+
+
+func test_hud_pallets_of_an_order_rise_and_less_money_is_quieter() -> void:
+	var sounds := Sounds.new()
+	add_child(sounds)
+	var last := 0.0
+	for number in range(1, 7):
+		sounds.pallet_ready(number)
+		var pitch: float = sounds._players[&"ready"].pitch_scale
+		check(pitch > last, "Palette %d klingt nicht höher" % number)
+		last = pitch
+	check(Sounds.VOLUMES[&"payout_less"] < Sounds.VOLUMES[&"payout"], "Weniger Geld klingt genauso groß")
+	sounds.queue_free()
+
+
 func test_whole_pushed_pallet_scrapes_empty_and_drags_full_then_falls_silent() -> void:
 	await _start()
 	for many: int in [0, Pallet.MAX_CRATES]:
