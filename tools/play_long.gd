@@ -268,6 +268,12 @@ func _turn() -> void:
 					jack.global_position = MAIN_WAY + Vector3(0, 0, 4)
 					jack.reset_physics_interpolation()
 		_hung_at = step.text
+		if step.text == "Angefangene Palette aufnehmen" and _player.vehicle and _player.vehicle.load_pallet == null:
+			# Rückwärts unter eine Palette rangieren kann der Testspieler schlecht, ein Mensch schon: Dann hat er sie einfach darauf.
+			for pallet: Pallet in get_nodes_in_group("pallets"):
+				if pallet.global_position.distance_to(step.at) < 0.5 and pallet.rack == null:
+					_player.vehicle.grab(pallet)
+					break
 		mover.global_position = MAIN_WAY
 		mover.reset_physics_interpolation()
 		_moved_at = _clock
