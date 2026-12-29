@@ -62,11 +62,11 @@ const DAYS := {
 	&"allein": {"name": "Betriebsausflug", "sign": &"personal", "after": 59, "effects": {&"staff": 0.0, &"own": 2.0}},
 	&"notbesetzung": {"name": "Notbesetzung", "sign": &"personal", "after": 62, "effects": {&"staff": 0.3, &"interval": 0.7, &"own": 1.5}},
 	&"saison": {"name": "Hochsaison", "sign": &"serie", "after": 65, "effects": {&"interval": 0.5, &"rush": 2.0, &"truck": 3.0}},
-	&"stosszeit": {"name": "Stoßzeit am Tor", "sign": &"tor", "after": 69, "effects": {&"quirks": 2.5, &"truck": 3.0}, "quirk": &"fenster", "one_gate": true},
-	&"meister": {"name": "Meisterprüfung", "sign": &"ziel", "after": 73, "effects": {&"quirks": 2.5, &"own": 1.2}, "top": true},
-	&"doppelschicht": {"name": "Alles im Doppel", "sign": &"paar", "after": 78, "effects": {&"quirks": 2.5, &"own": 1.2, &"interval": 0.7}, "quirk": &"paar", "top": true},
-	&"raeumung": {"name": "Räumungsverkauf", "sign": &"einkauf", "after": 83, "effects": {&"buy": 0.4, &"store": 1.5}},
-	&"kunststueck": {"name": "Kunststück", "sign": &"stern", "after": 88, "effects": {&"quirks": 3.0, &"clean": 1.3, &"haste": 1.3}, "top": true},
+	&"stosszeit": {"name": "Stoßzeit am Tor", "sign": &"tor", "after": 68, "effects": {&"quirks": 2.5, &"truck": 3.0}, "quirk": &"fenster", "one_gate": true},
+	&"meister": {"name": "Meisterprüfung", "sign": &"ziel", "after": 72, "effects": {&"quirks": 2.5, &"own": 1.2}, "top": true},
+	&"doppelschicht": {"name": "Alles im Doppel", "sign": &"paar", "after": 76, "effects": {&"quirks": 2.5, &"own": 1.2, &"interval": 0.7}, "quirk": &"paar", "top": true},
+	&"raeumung": {"name": "Räumungsverkauf", "sign": &"einkauf", "after": 80, "effects": {&"buy": 0.4, &"store": 1.5}},
+	&"kunststueck": {"name": "Kunststück", "sign": &"stern", "after": 84, "effects": {&"quirks": 3.0, &"clean": 1.3, &"haste": 1.3}, "top": true},
 }
 
 ## Eigenheiten der Standorte, in der Reihenfolge von Site.LIST. effects wie bei den Tagen, beides malt sich mal.
