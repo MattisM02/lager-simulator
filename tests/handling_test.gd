@@ -644,6 +644,96 @@ func test_handling_second_key_is_named_for_the_pad() -> void:
 	check(Pad.active and "Q" not in hud._second_key(text) and Pad.cap("Q") in hud._second_key(text), "Gamepad: %s" % hud._second_key(text))
 
 
+## Der Stapel zwischen den Warenausgängen: von beiden Enden zu greifen, der Wegweiser schickt nach dem Verladen dorthin,
+## gebaut wird dort nichts.
+func test_handling_empty_pallets_wait_beside_the_gates() -> void:
+	await _start()
+	var jack := _vehicle("BT")
+	for side: float in [-1.0, 1.0]:
+		_put(jack, Hall.EMPTY_ASIDE + Vector3(side * jack.load_z, 0, 0), -side * PI / 2)
+		await physics_frames(2)
+		check(jack.empty_stack_in_reach(), "von der Seite %d nicht zu greifen" % side)
+		check(jack.fork_task().do == &"pick_empty", "Aufgabe: %s" % jack.fork_task())
+	_put(jack, Hall.EMPTY_ASIDE + Vector3(0, 0, -jack.load_z), 0.0)
+	await physics_frames(2)
+	check(not jack.empty_stack_in_reach(), "quer zu den Brettern gegriffen")
+	_player.enter(jack)
+	_put(jack, Vector3(Hall.OUTBOUND_GATES[1], 0, -12), PI)
+	check(Guide.next_step(_game).at == Hall.EMPTY_ASIDE, "nach dem Verladen: %s" % Guide.next_step(_game))
+	_put(jack, Vector3(3, 0, -3), PI)
+	check(Guide.next_step(_game).at == Hall.EMPTY_STACK, "aus der Halle: %s" % Guide.next_step(_game))
+	var planner: Planner = _game.get_node("Planner")
+	check(planner.problem(&"regal", Hall.EMPTY_ASIDE + Vector3(3, 0, 0), 0.0) != "", "Regal vor dem Stapel erlaubt")
+
+
+## Wer dort schon ein Regal stehen hat, behält es; der Stapel weicht.
+func test_handling_old_racks_keep_their_place_beside_the_gates() -> void:
+	await _start()
+	_game.add_store(&"regal", Hall.EMPTY_ASIDE, 0.0)
+	await _restart(_game.to_save())
+	check(not _game.hall.has_aside and _game.hall.empty_stacks().size() == 1, "Stapel steht im Regal")
+	for store: Store in get_tree().get_nodes_in_group("stores"):
+		if store.global_position.distance_to(Hall.EMPTY_ASIDE) < 0.5:
+			store.free()
+	await _restart(_game.to_save())
+	check(_game.hall.has_aside, "Der Platz ist frei, der Stapel fehlt")
+
+
+## Kurzes Gegenlenken und Rückwärtsfahren kosten kein Tempo, erst ein gehaltener Einschlag. Ladung wackelt nicht
+## schon in der Kurve, wohl aber, wer darin hart bremst.
+func test_handling_only_held_curves_slow_down() -> void:
+	await _start()
+	var jack := _vehicle("BT")
+	jack.set_physics_process(false)
+	_put(jack, FREE, 0.0)
+	for i in 240:
+		await physics_frames(1)
+		jack.global_transform = Transform3D(Basis.IDENTITY, FREE)
+		jack.drive(1.0, 1.0 if i % 40 < 6 else 0.0, false, 1.0 / 60)
+	check(jack.speed > jack.max_forward * 0.88, "Antippen bremst auf %.2f" % jack.speed)
+	jack.speed = 0.0
+	for i in 240:
+		await physics_frames(1)
+		jack.global_transform = Transform3D(Basis.IDENTITY, FREE)
+		jack.drive(-1.0, 1.0, false, 1.0 / 60)
+	check(jack.speed < -jack.max_reverse * 0.95, "rückwärts nur %.2f" % jack.speed)
+	jack.grab(_pallet(FREE + Vector3(3, 0, 0), &"wasser", 40))
+	jack.speed = 0.0
+	var worst := 0.0
+	for i in 240:
+		await physics_frames(1)
+		jack.global_transform = Transform3D(Basis.IDENTITY, FREE)
+		jack.drive(1.0, 1.0, false, 1.0 / 60)
+		worst = maxf(worst, jack.force)
+	check(worst < Balance.ROUGH_RIDE, "Schon die Kurve rüttelt: %.1f" % worst)
+	jack.drive(0.0, 1.0, true, 1.0 / 60)
+	check(jack.force > Balance.ROUGH_RIDE, "Vollbremsung in der Kurve rüttelt nicht: %.1f" % jack.force)
+
+
+## Der Stick zielt in der Mitte ruhig und dreht bei vollem Ausschlag nach kurzer Zeit schneller.
+func test_handling_full_stick_turns_faster() -> void:
+	await _start()
+	var turned: Array[float] = []
+	for push: float in [0.85, 1.0]:
+		await _stand(FREE)
+		var event := InputEventJoypadMotion.new()
+		event.axis = JOY_AXIS_RIGHT_X
+		event.axis_value = push
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		for i in 30:
+			await get_tree().process_frame
+		var before := _player.rig.yaw
+		for i in 10:
+			await get_tree().process_frame
+		turned.append(absf(wrapf(_player.rig.yaw - before, -PI, PI)))
+		event.axis_value = 0.0
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+		await physics_frames(2)
+	check(turned[1] > turned[0] * 1.9, "85 %%: %.2f, voll: %.2f" % turned)
+
+
 ## Schwere Ladung fährt träger an und bremst länger als leichte, und bei vollem Einschlag wird jedes Fahrzeug von selbst langsamer.
 func test_handling_load_and_curves_are_felt() -> void:
 	await _start()
