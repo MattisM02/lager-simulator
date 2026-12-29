@@ -109,13 +109,14 @@ static func listing() -> Array[StringName]:
 		_listing.assign(FIRST)
 		var groups := {}
 		for id: StringName in CATALOG:
-			# Kühlware kommt erst mit dem Kühlbereich.
 			if id not in FIRST and CATALOG[id].group != "Kühlware":
 				groups.get_or_add(CATALOG[id].group, []).append(id)
 		while groups.values().any(func(rest: Array) -> bool: return not rest.is_empty()):
 			for group: String in groups:
 				if groups[group]:
 					_listing.append(groups[group].pop_front())
+		# Kühlware kommt ganz zum Schluss.
+		_listing.append_array(CATALOG.keys().filter(func(id: StringName) -> bool: return CATALOG[id].group == "Kühlware"))
 	return _listing
 
 
