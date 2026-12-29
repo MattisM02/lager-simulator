@@ -142,6 +142,8 @@ class Tile extends Button:
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_TRANSLATION_CHANGED and _title:
 			_tell()
+			if price > 0:
+				show_sub(Ui.euro(price))
 
 	func _tint_title() -> void:
 		Ui.tint(_title, Ui.ACCENT if _hot else Ui.MUTED if _dear else Ui.TEXT)
