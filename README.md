@@ -172,7 +172,7 @@ Arbeitstag: `scripts/day/` (`day.gd` Ablauf, `entrance.gd` Gebäude, `rooms.gd` 
 Anzeige in `scripts/ui/day_view.gd` und `meeting_view.gd`. Eine neue Ansage ist eine Zeile in `briefing.gd` (FOCUS), ein neuer Tag eine in `variety.gd` (DAYS), ein neuer Aushang eine in `pinboard.gd` (NOTES);
 Zeiten in `balance.gd` unter „Arbeitstag". Ganze Tage spielt `tools/play_day.gd`, Bilder der Räume macht `tools/day_pictures.gd`.
 
-Mehrspieler: Tag, Uhr, Ansage und Ziel liegen nur in `Day`. Der Host schickt `day.shared()`, der Gast ruft damit `day.follow()`. Entschieden wird allein beim Host: `open_shift()`, `_stamp_out()`, `go_on()`.
+Mehrspieler: Tag, Uhr, Ansage und Ziel liegen nur in `Day`. Der Host schickt `day.shared()`, der Gast ruft damit `day.follow()`. Entschieden wird allein beim Host: `open_shift()`, `_stamp_out()`, `go_on()`. Die Heimfahrt fährt jeder für sich (`Drive` ist je Tag für alle gleich). Den Zuschlag zahlt `come_home(calm)`, gemeinsam also nur beim Host; `go_on()` erst, wenn alle zu Hause sind.
 
 ## Gameplay einstellen
 Tempo, Preise, Löhne, Auftragsraten und Ausbauten stehen alle in `scripts/game/balance.gd`: Zahl ändern, Spiel neu starten.
