@@ -38,7 +38,7 @@ func test_a_new_key_works_at_once_and_the_hints_follow() -> void:
 	check(_label(&"interact") == "G", "Liste zeigt %s" % _label(&"interact"))
 	await _leave_page()
 	var hud: Hud = _game.get_node("Hud")
-	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(one: Vehicle) -> bool: return one.title == "BT")[0]
+	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(one: Vehicle) -> bool: return one.title == "Ameise")[0]
 	_game.player.global_position = jack.global_position + jack.global_basis.z * 1.6
 	_game.player.rig.yaw = jack.global_rotation.y
 	await physics_frames(5)

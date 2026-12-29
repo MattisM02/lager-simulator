@@ -5,11 +5,11 @@ extends Store
 
 const DEPTH := 1.2
 const PRICE := Balance.FLOOR_PRICE
-const TAG_HEIGHT := 2.6
+const TAG_HEIGHT := 3.0
 ## Mitte der hängenden Schilder: über der vollen Palette, unter den Leuchten.
-const SIGN_Y := 2.62
+const SIGN_Y := 3.02
 ## Leuchte über den Schildern, siehe strips().
-const LAMP_Y := 2.95
+const LAMP_Y := 3.35
 const SIGN_SIZE := Vector2(0.62, 0.27)
 ## Bis hier sind Schilder und Nummern zu lesen.
 const SIGN_RANGE := 34.0

@@ -12,9 +12,9 @@ const STAR_MONEY := 1000
 const RACK_PRICE := 450
 ## Ein Stück Bodenreihe mit drei Plätzen für Obstpaletten.
 const FLOOR_PRICE := 150
-## Freier Gang zwischen zwei Bodenreihen: Hier muss der BT mit Palette durch und an den Enden wenden.
+## Freier Gang zwischen zwei Bodenreihen: Hier muss die Ameise mit Palette durch und an den Enden wenden.
 const FLOOR_AISLE := 3.8
-## So breit muss der Gang vor einem Fach sein, damit man mit Palette hineinkommt: Regal mit dem Stapler, Bodenplatz mit dem BT.
+## So breit muss der Gang vor einem Fach sein, damit man mit Palette hineinkommt: Regal mit dem Stapler, Bodenplatz mit der Ameise.
 const FORK_AISLE := 3.4
 const JACK_AISLE := 2.4
 ## Höhe der Regalböden. Dazwischen müssen eine volle Palette, der Holm und das Anheben passen.
@@ -108,6 +108,36 @@ const BOND_SHARE := 0.3
 ## Ruppig ist Fahren ab dieser Beschleunigung (m/s²), quer oder beim Bremsen; ein Anstoß zählt so viel je m/s.
 const ROUGH_RIDE := 4.0
 const ROUGH_BUMP := 0.35
+
+# --- Gabel, Paletten und Schieben (ForkContact, Shoving) ---
+
+## Breite der Gabel und ihre Dicke; so hoch über dem Boden der Palette passt sie noch in die Öffnungen (m).
+const FORK_WIDE := 0.54
+const FORK_THICK := 0.07
+const FORK_OPENING := 0.1
+## Höchstens so weit neben der Mitte (m) und so schräg (rad) fährt sie hinein; drinnen führt sie die Palette in diesen Grenzen mit.
+const FORK_SIDE := 0.14
+const FORK_ANGLE := deg_to_rad(9.0)
+## So weit (m) darf die Palette über die Gabelspitze ragen, damit sie sich heben lässt.
+const FORK_DEEP := 0.25
+## Eine leere Palette, und ab diesem Gewicht (kg) schiebt sie sich am zähesten.
+const PALLET_KILO := 25.0
+const PUSH_FULL := 450.0
+## So schnell (m/s) lässt sie sich leer und voll schieben.
+const PUSH_PACE := Vector2(1.7, 0.45)
+## Ab diesem Tempo (m/s) ist es ein Rempler, und so stark rüttelt er je m/s an der Ware.
+const PUSH_RAM := 1.9
+const PUSH_SHAKE := 0.3
+## Zu Fuß bewegt man höchstens so viel (kg), so schnell (m/s).
+const PUSH_FOOT := 40.0
+const PUSH_FOOT_PACE := 1.1
+## So weit neben ihrem Platz (quer, längs) gehört eine Palette nicht mehr dorthin.
+const PUSH_LEAVES := Vector2(0.4, 0.5)
+## So weit rings um ein Fahrzeug wird nach Paletten gesehen (m).
+const PUSH_LOOK := 2.6
+## Um lose Paletten macht das Personal einen Bogen: So viel weiter darf der Umweg sein.
+const PALLET_DETOUR := 6.0
+
 ## Ein Rempler allein schaukelt die Ladung höchstens so weit auf (1 = Kippgrenze), je Sekunde ruhiger Fahrt wird es so viel weniger.
 const SWING_MOST := 1.2
 const SWING_CALM := 0.35
@@ -175,7 +205,7 @@ const TOUR_STEP := 0.5
 const TOUR_FULL := 3
 ## Nach so vielen eingelagerten Paletten am Stück führt der Wegweiser zurück zum eigenen Auftrag, auch wenn noch welche warten.
 const STORE_IN_ROW := TOUR_FULL
-## Mit dem BT nur so viele: Den freien Platz füllt der Einkauf gleich wieder, sonst käme man nie zum Packen.
+## Mit der Ameise nur so viele: Den freien Platz füllt der Einkauf gleich wieder, sonst käme man nie zum Packen.
 const STORE_ON_JACK := 1
 ## So viele Plätze im Wareneingang lässt der Nachschub auf Vorrat frei (was einem Auftrag fehlt, darf sie nehmen), sonst könnte man selbst nichts mehr bestellen.
 const INBOUND_SPARE := 2
@@ -224,8 +254,9 @@ const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking"
 	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6, "curve": 0.8}
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
 	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
-const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 2.8, "braking": 5.5,
-	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.8, "curve": 0.62}
+## BT mit Quersitz: schwerer und ruhiger als die Ameise, trägt drei Paletten. Freigabe und Kachel: Planner.ITEMS.
+const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 1.5, "braking": 3.4,
+	"coasting": 0.9, "steer": 78.0, "steer_speed": 100.0, "grip": 3.4, "curve": 0.6}
 const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6,
 	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9, "curve": 0.58}
 ## Der Einlagerer (Stower). speed in m/s, turn in Grad je Sekunde, beide ohne Ausbauten. rest: Sekunden zwischen zwei Paletten.
@@ -383,7 +414,7 @@ const WING_INCOME := 2.0
 const SOLAR_INCOME := 1.5
 const BELT_INCOME := 2.0
 
-# --- BT auf Ruf, je Stufe ---
+# --- Ameise auf Ruf, je Stufe ---
 
 ## So weit weg hört er den Ruf (m), und so schnell kommt er, als Anteil des Höchsttempos. Selbst fahren bleibt schneller.
 const CALL_REACH: Array[float] = [30.0, 400.0, 400.0]
@@ -506,7 +537,7 @@ const QUIRK_MUST := 2
 const BRAVURA_AFTER := 150
 ## Fristen je Stufe in Sekunden, aus Läufen von tools/play_first_order.gd mit typ= abgeleitet.
 ## Doppelfuhre, Abstand der beiden Paletten: ruhig 125–141, normal 82–100, geübt 59–65; steht die zweite fertig
-## neben dem Tor, 21–23. Darunter geht es nur mit beiden zugleich auf dem großen BT.
+## neben dem Tor, 21–23. Darunter geht es nur mit beiden zugleich auf dem BT.
 const PAIR_TIMES: Array[float] = [140.0, 100.0, 65.0, 35.0, 15.0]
 ## Abholfenster, so lange nach dem Abholer war man da: ruhig 65–154, normal 0–85, geübt meist unter 30.
 const WINDOW_TIMES: Array[float] = [120.0, 75.0, 45.0, 25.0, 12.0]

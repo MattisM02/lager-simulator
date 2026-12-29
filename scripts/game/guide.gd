@@ -47,7 +47,7 @@ static func own_work(game: Game) -> Dictionary:
 	return {"order": order, "have": have, "pallet": pallet}
 
 
-## Wie own_work, auch wenn man gerade auf einem anderen Fahrzeug sitzt: Die angefangene Palette wartet auf dem BT
+## Wie own_work, auch wenn man gerade auf einem anderen Fahrzeug sitzt: Die angefangene Palette wartet auf der Ameise
 ## oder abgesetzt am Boden, und ihr Auftrag bleibt der eigene.
 static func left_work(game: Game) -> Dictionary:
 	var own := own_work(game)
@@ -120,11 +120,11 @@ static func _next_step(game: Game) -> Dictionary:
 			var storing := _store(game)
 			if storing:
 				return storing
-		# Ein BT mit angefangener Palette wartet schon: zurück zu ihm, statt eine neue anzufangen.
+		# Eine Ameise mit angefangener Palette wartet schon: zurück zu ihr, statt eine neue anzufangen.
 		var begun := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
 				func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and vehicle.load_pallet != null))
 		if player.vehicle and player.vehicle.has_fork and begun:
-			return _step("BT holen", begun.global_position, 1.2, &"", &"bt")
+			return _step("Ameise holen", begun.global_position, 1.2, &"", &"bt")
 		# Oder sie steht abgesetzt am Boden, weil man zum Einlagern die Gabel brauchte.
 		var left := _started(player, open)
 		if player.vehicle and player.vehicle.has_fork and left:
@@ -133,7 +133,7 @@ static func _next_step(game: Game) -> Dictionary:
 			return _step("Leere Palette aufnehmen", _handiest_stack(game.hall, player.vehicle), 1.0, &"", &"palette")
 		var jack := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
 				func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and vehicle != player.vehicle))
-		return _step("BT holen", jack.global_position, 1.2, &"", &"bt") if jack else {}
+		return _step("Ameise holen", jack.global_position, 1.2, &"", &"bt") if jack else {}
 	# Sack voll oder alles Kaputte aufgesammelt: weg damit.
 	if not player.tidy.scraps.is_empty() and not player.tidy.more_scrap_near() and player.tidy.nearest_bin():
 		return _step("Bruch wegwerfen", player.tidy.nearest_bin().global_position, 1.2, &"", &"tonne")
@@ -159,7 +159,7 @@ static func _next_step(game: Game) -> Dictionary:
 			if way.ready:
 				way.text = "Hier absetzen"
 			return way
-		return _step(Words.of("Fertig gepackt: %s fahren") % Words.inside(carrier.title), carrier.global_position, 1.2, &"", _sign_of(carrier))
+		return _step(Words.of("Fertig gepackt: %s fahren") % Words.onto(carrier.title), carrier.global_position, 1.2, &"", _sign_of(carrier))
 	var contents := pallet.contents()
 	for good: StringName in contents:
 		var extra: int = contents[good] - order.lines.get(good, 0)
@@ -295,10 +295,10 @@ static func _pack(game: Game, carrier: Vehicle, order: Order, hand: bool) -> Dic
 			var aside := _step("Passt nirgends mehr: erst auf den Boden, dann umstapeln", pallet.global_position, 1.0, top, &"abstellen", "umstapeln")
 			aside["key"] = "put_down"
 			return aside
-		return _step(Words.of("Packungen auf den %s stellen" if order.is_stacked() else "Kisten auf den %s stellen") % Words.inside(carrier.title), pallet.global_position, 1.0, &"", &"abstellen")
+		return _step(Words.of("Packungen auf %s stellen" if order.is_stacked() else "Kisten auf %s stellen") % Words.onto(carrier.title), pallet.global_position, 1.0, &"", &"abstellen")
 	if where:
 		if order.is_stacked() and _too_far(game, carrier, where, order):
-			return _step(Words.of("Weiter weg: %s mitnehmen") % Words.inside(carrier.title), carrier.global_position, 1.2, &"", _sign_of(carrier))
+			return _step(Words.of("Weiter weg: %s mitnehmen") % Words.onto(carrier.title), carrier.global_position, 1.2, &"", _sign_of(carrier))
 		return _on_foot(_step(Words.of("%d× %s holen") % [missing, Goods.title(fetch)], where.global_position, 1.0, fetch, &"", "%d×" % missing), player)
 	var high := game.sources_of(fetch)
 	if not high.is_empty():
@@ -455,7 +455,7 @@ static func _make_room(game: Game, carrier: Vehicle) -> Dictionary:
 	if pallet == null:
 		return {}
 	if player.carried:
-		return _step(Words.of("Packungen auf den %s stellen" if Goods.is_pack(player.carried.back()) else "Kisten auf den %s stellen") % Words.inside(carrier.title),
+		return _step(Words.of("Packungen auf %s stellen" if Goods.is_pack(player.carried.back()) else "Kisten auf %s stellen") % Words.onto(carrier.title),
 				carrier.load_pallet.global_position, 1.0, &"", &"abstellen")
 	var forks := player.get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool:
 			return vehicle.has_fork and (vehicle.load_pallet == null or vehicle == carrier))
@@ -470,7 +470,7 @@ static func _make_room(game: Game, carrier: Vehicle) -> Dictionary:
 	var empty := fits.filter(func(vehicle: Vehicle) -> bool: return vehicle != carrier)
 	if empty.is_empty() and carrier in fits:
 		if player.vehicle != carrier:
-			return _step(Words.of("Wareneingang voll: %s holen und einlagern") % Words.inside(carrier.title), carrier.global_position, 1.2, &"", _sign_of(carrier))
+			return _step(Words.of("Wareneingang voll: %s holen und einlagern") % Words.onto(carrier.title), carrier.global_position, 1.2, &"", _sign_of(carrier))
 		var down := _step("Angefangene Palette hier absetzen, dann einlagern", carrier.global_position, 3.0, &"", &"abstellen", "absetzen")
 		down["key"] = "put_down"
 		return down
@@ -567,7 +567,7 @@ static func _store(game: Game) -> Dictionary:
 		if idle and not carrier.load_pallet.fresh and carrier.load_pallet.crates.size() < Goods.per_pallet(carrier.load_pallet.crates[0]) / 2:
 			return {}
 		if player.vehicle != carrier:
-			return _step(Words.of("Palette einlagern: auf den %s") % Words.inside(carrier.title), carrier.global_position, 1.2, &"", _sign_of(carrier))
+			return _step(Words.of("Palette einlagern: auf %s") % Words.onto(carrier.title), carrier.global_position, 1.2, &"", _sign_of(carrier))
 		var place := _free_place(carrier, _aimed)
 		_aimed = place
 		if place == Vector3.INF:
@@ -613,7 +613,7 @@ static func _free_place(vehicle: Vehicle, kept := Vector3.INF, what: Pallet = nu
 			if rack.slots[index] == null:
 				var at := rack.slot_transform(index).origin
 				var away := vehicle.global_position.distance_to(at) - (LOYALTY if at == kept else 0.0)
-				if away < least:
+				if away < least and not Shoving.is_covered(vehicle.get_tree(), rack.slot_transform(index)):
 					least = away
 					best = at
 	return best

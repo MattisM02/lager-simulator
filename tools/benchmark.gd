@@ -375,8 +375,8 @@ func _full_warehouse() -> Dictionary:
 				slots.append(null if (racks.size() * 9 + i) % 8 == 0 else crates)
 			racks.append([Transform3D(Basis.IDENTITY, Vector3(x, 0, z)), slots])
 	var vehicles := []
-	for entry: Array in [["BT", Vector3(4, 0, -4)], ["Gabelstapler", Vector3(1.5, 0, 26)], ["Fahrrad", Vector3(-3, 0, -3)],
-			["Großer BT", Vector3(8, 0, -5)], ["Gabelstapler", Vector3(-2, 0, 40)]]:
+	for entry: Array in [["Ameise", Vector3(4, 0, -4)], ["Gabelstapler", Vector3(1.5, 0, 26)], ["Fahrrad", Vector3(-3, 0, -3)],
+			["BT", Vector3(8, 0, -5)], ["Gabelstapler", Vector3(-2, 0, 40)]]:
 		vehicles.append([entry[0], Transform3D(Basis.IDENTITY, entry[1]), null, false, []])
 	var orders := []
 	for i in 14:

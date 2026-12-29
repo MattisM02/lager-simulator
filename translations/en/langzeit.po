@@ -296,7 +296,7 @@ msgid "Staplerhub"
 msgstr "Forklift lift"
 
 msgid "Ameise auf Ruf"
-msgstr "Jack on call"
+msgstr "Pallet jack on call"
 
 msgid "Teamgeist"
 msgstr "Team spirit"
@@ -317,10 +317,10 @@ msgid "Wendiger Stapler"
 msgstr "Nimble forklift"
 
 msgid "Flotter BT"
-msgstr "Fast rider truck"
+msgstr "Fast ride-on truck"
 
 msgid "BT-Hub"
-msgstr "Rider lift"
+msgstr "Ride-on lift"
 
 msgid "Zugkraft"
 msgstr "Pulling power"

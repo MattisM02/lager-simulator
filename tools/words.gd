@@ -21,6 +21,8 @@ const STAYS: Array[String] = ["Kistenbach", "Hofladen", "Eis", "Flohmarkt", "Blu
 	"Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami", "Isabella", "Deutsch", "English", "WASD", "€/s", "Bold", "Medium", "TooltipPanel", "TooltipLabel",
 	# Suchwörter in Shadern, Aufgaben im Hintergrund
 	"ALPHA", "VERTEX +=", "VERTEX.", "Baustelle", "Spielstand",
+	# Schlüssel im Spielstand
+	"Großer BT",
 	# Knochen im Gesicht
 	"EyeBlinkTop", "EyeBlinkBottom", "Eye", "MouthCorner", "Cheek", "InnerEyebrow", "OuterEyebrow"]
 ## Gemalte Schilder, Gebäude und Lkw stehen in Großbuchstaben unter warehouse/ und day/.

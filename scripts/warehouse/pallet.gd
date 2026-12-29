@@ -41,6 +41,7 @@ static var _far_plastic: StandardMaterial3D
 var crates: Array[StringName] = []
 ## Frei gestapelte Regalware, sonst null. Solange es sie gibt, folgt crates daraus.
 var stack: Stack
+var _rocks: Tween
 ## Lagerplatz im Regal oder in der Bodenreihe, auf dem die Palette steht (oder null).
 var rack: Store:
 	set(value):
@@ -633,6 +634,15 @@ func set_carried(carried: bool) -> void:
 		rack = null
 		rack_slot = -1
 	show_bonus()
+
+
+## Kippelt kurz auf einer Gabel, die nicht weit genug darunter ist. way: Seite der eigenen Länge, die sich hebt.
+func rock(way: float) -> void:
+	if _rocks and _rocks.is_running():
+		return
+	_rocks = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_rocks.tween_property(self, "rotation:x", way * 0.035, 0.14).set_trans(Tween.TRANS_SINE)
+	_rocks.tween_property(self, "rotation:x", 0.0, 0.22).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 
 func brings_bonus() -> bool:

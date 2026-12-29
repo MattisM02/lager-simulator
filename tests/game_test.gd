@@ -115,7 +115,7 @@ func test_whole_player_wears_the_upgrades() -> void:
 func test_vehicle_shows_its_upgrades() -> void:
 	await _start()
 	var lift := _vehicle("Gabelstapler")
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	var bike: Bicycle = _vehicle("Fahrrad")
 	check(lift.extras.is_empty() and jack.extras.is_empty() and bike.extras.is_empty(), "Schon ohne Ausbau verziert")
 	var said: Array[String] = []
@@ -144,13 +144,13 @@ func test_vehicle_shows_its_upgrades() -> void:
 	bike.speed = 0.0
 	# Auch ein neu gekauftes Fahrzeug kommt gleich so.
 	var fresh := _game.add_vehicle(PalletJack.new(), Vector3(15, 0, 6), 0.0)
-	check(fresh.tuned == Vector2i(3, 3), "Neuer BT kommt ohne Ausbauten")
+	check(fresh.tuned == Vector2i(3, 3), "Neue Ameise kommt ohne Ausbauten")
 
 
 func test_vehicle_hard_braking_leaves_marks() -> void:
 	await _start()
 	var marks: SkidMarks = _game.get_node("SkidMarks")
-	for title: String in ["Gabelstapler", "BT"]:
+	for title: String in ["Gabelstapler", "Ameise"]:
 		var vehicle := _vehicle(title)
 		_put(vehicle, Vector3(0, 0, 8), 0.0)
 		_player.enter(vehicle)
@@ -373,7 +373,7 @@ func test_plan_pad_pointer_shows_what_tiles_bring() -> void:
 	Input.parse_input_event(event)
 	await _frames(4)
 	check(bar._pointed == tile and bar._info.visible and not bar._pad_work.visible, "Kachel erklärt sich am Gamepad nicht")
-	check("3 Paletten" in bar._info_text.text, "Großer BT: %s" % bar._info_text.text)
+	check("3 Paletten" in bar._info_text.text, "BT: %s" % bar._info_text.text)
 	Pad.active = false
 
 
@@ -481,7 +481,7 @@ func test_whole_packing_marks_the_crate_that_counts() -> void:
 	var order := _game.orders[0]
 	order.lines = {&"aepfel": 1, &"gurken": 1}
 	_game.orders.assign([order])
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, Hall.EMPTY_STACK - Vector3(0, 0, jack.load_z), 0.0)
 	_player.enter(jack)
 	await _hold([KEY_R], 20)
@@ -568,7 +568,7 @@ func test_whole_order_from_empty_pallet_to_truck() -> void:
 	order.lines = {&"aepfel": 2, &"gurken": 1}
 	order.lane = 1
 	_game.orders.assign([order])
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, Hall.EMPTY_STACK - Vector3(0, 0, jack.load_z), 0.0)
 	_player.enter(jack)
 	await _hold([KEY_R], 20)
@@ -615,15 +615,15 @@ func test_whole_guide_leads_to_storing_when_staff_packs_everything() -> void:
 	fresh.fresh = true
 	var step := Guide.next_step(_game)
 	check(step.text.begins_with("Einlagern: ") and step.text.ends_with(" holen"), "zu Fuß: %s" % step)
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_player.enter(jack)
 	step = Guide.next_step(_game)
-	check(step.text == "Palette aufnehmen" and step.at == fresh.global_position, "auf dem BT: %s" % step)
+	check(step.text == "Palette aufnehmen" and step.at == fresh.global_position, "auf der Ameise: %s" % step)
 	jack.grab(fresh)
 	await physics_frames(2)
 	step = Guide.next_step(_game)
 	check(step.text == "Auf den Platz stellen · +%s" % Ui.euro(_game.storing_pay()) and not step.ready, "mit Last: %s" % step)
-	check(absf(step.at.y) < 0.3, "Der BT kommt nicht in dieses Fach: %s" % step.at)
+	check(absf(step.at.y) < 0.3, "Die Ameise kommt nicht in dieses Fach: %s" % step.at)
 	# Beim Vorbeifahren springt das Ziel nicht zwischen den Fächern hin und her.
 	_game.add_rack(Vector3(4, 0, 1), 0.0)
 	jack.set_physics_process(false)
@@ -638,12 +638,12 @@ func test_whole_guide_leads_to_storing_when_staff_packs_everything() -> void:
 			seen.append(at)
 	check(seen.size() > 1 and back == 0, "%d Fächer gezeigt, %d-mal zurückgesprungen" % [seen.size(), back])
 	jack.set_physics_process(true)
-	# Unten alles voll: Der BT hat kein Ziel und stellt ab; der Stapler hat eins.
+	# Unten alles voll: Die Ameise hat kein Ziel und stellt ab; der Stapler hat eins.
 	for rack: Rack in _racks():
 		for index in Rack.PER_LEVEL:
 			if rack.slots[index] == null:
 				rack.put(_game._add_pallet([&"aepfel"], rack.slot_transform(index)), index)
-	check(Guide.next_step(_game).get("key", "") == "put_down", "BT soll in ein volles Regal: %s" % Guide.next_step(_game))
+	check(Guide.next_step(_game).get("key", "") == "put_down", "Ameise soll in ein volles Regal: %s" % Guide.next_step(_game))
 	check(Guide._free_place(_vehicle("Gabelstapler")).y > 1.0, "Der Stapler findet oben kein Fach")
 
 
@@ -660,7 +660,7 @@ func test_whole_drop_hint_says_what_happens_at_the_gate() -> void:
 	second.lines = {&"zitronen": 1}
 	second.reward = 80
 	_game.orders.assign([first, second])
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	var lane := Hall.outbound_lane(0).get_center()
 	_put(jack, Vector3(lane.x, 0, lane.y - jack.load_z), 0.0)
 	_player.enter(jack)
@@ -691,7 +691,7 @@ func test_whole_drop_hint_says_what_happens_at_the_gate() -> void:
 	for i in 2:
 		big.grab(Pallet.create(&"zitronen", 1))
 		await physics_frames(25)
-	check(_player.prompt() == "F  Alle 2 Paletten absetzen   ·   1 davon verladen", "großer BT: %s" % _player.prompt())
+	check(_player.prompt() == "F  Alle 2 Paletten absetzen   ·   1 davon verladen", "BT: %s" % _player.prompt())
 	var money := _game.money
 	await _hold([KEY_F], 40)
 	check(_game.orders == [first] and _game.money > money, "Der Hinweis verspricht etwas anderes, als passiert")
@@ -786,7 +786,7 @@ func test_building_survives_saving() -> void:
 	var before := _pallets().filter(func(pallet: Pallet) -> bool: return pallet.fresh).size()
 	var held := Pallet.create(&"gurken", 3)
 	held.fresh = true
-	_vehicle("BT").grab(held)
+	_vehicle("Ameise").grab(held)
 	_game._spawn_inbound(&"aepfel", 3)
 	_player.carry([&"aepfel"])
 	await physics_frames(5)
@@ -1016,7 +1016,7 @@ func test_hud_goal_card_leads_through_the_first_order() -> void:
 	var order := _game.orders[0]
 	order.lines = {&"nektarinen": 10, &"aepfel": 10}
 	_game.orders.assign([order])
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	var steps := []
 	status.stepped.connect(func() -> void: steps.append(int(Guide.first_order(_game).x)))
 	var row := status._first
@@ -1061,7 +1061,7 @@ func test_hands_leftover_crate_finds_its_way_back() -> void:
 	other.lines = {&"zitronen": 1, &"aepfel": 1}
 	for one in _game.orders:
 		one.helper = -1
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, Vector3(6, 0, 4), 0.0)
 	jack.grab(Pallet.create(&"aepfel", 1))
 	var home: Pallet = _game._add_pallet([&"zitronen", &"zitronen"], Transform3D(Basis.IDENTITY, Vector3(0, 0, 3)))
@@ -1116,7 +1116,7 @@ func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
 		pallet.fresh = false
 		if &"nektarinen" in pallet.crates:
 			pallet.queue_free()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	jack.grab(Pallet.create())
 	await physics_frames(3)
 	check(Guide.next_step(_game).get("key") == "Tab", "Ohne Ware wird bestellt: %s" % Guide.next_step(_game))
@@ -1143,10 +1143,10 @@ func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
 		pallet.fresh = false
 		if Guide._blocks_inbound(pallet):
 			pallet.free()
-	check(Guide.next_step(_game).text == "BT holen", "Danach geht es an der angefangenen Palette weiter: %s" % Guide.next_step(_game))
+	check(Guide.next_step(_game).text == "Ameise holen", "Danach geht es an der angefangenen Palette weiter: %s" % Guide.next_step(_game))
 
 
-## Fehlende Ware steht nur oben im Regal: erst zum Stapler, dann zum Fach, am Boden abstellen, zurück zum BT.
+## Fehlende Ware steht nur oben im Regal: erst zum Stapler, dann zum Fach, am Boden abstellen, zurück zur Ameise.
 func test_whole_guide_fetches_goods_from_above_with_the_forklift() -> void:
 	await _start(true)
 	var order := _game.orders[0]
@@ -1163,7 +1163,7 @@ func test_whole_guide_fetches_goods_from_above_with_the_forklift() -> void:
 			rack.put(above, index)
 			above.fresh = false
 			break
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	jack.grab(Pallet.create())
 	var lift := _vehicle("Gabelstapler")
 	await physics_frames(3)
@@ -1209,7 +1209,7 @@ func test_whole_guide_speaks_up_when_all_racks_are_full() -> void:
 		for index in rack.slots.size():
 			if rack.slots[index] == null:
 				rack.put(_game._add_pallet([&"aepfel", &"aepfel"], rack.slot_transform(index)), index)
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_player.enter(jack)
 	var fresh := Pallet.create(&"gurken", 28)
 	jack.grab(fresh)
@@ -1248,7 +1248,7 @@ func test_whole_guide_returns_to_the_order_after_storing() -> void:
 	await _start(true)
 	for slot in _game.free_inbound_slots():
 		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
-	_player.enter(_vehicle("BT"))
+	_player.enter(_vehicle("Ameise"))
 	await physics_frames(3)
 	check(Guide.next_step(_game).text == "Palette aufnehmen", "Zuerst wird eingelagert: %s" % Guide.next_step(_game))
 	for i in Balance.STORE_ON_JACK:
@@ -1299,8 +1299,8 @@ func test_whole_guide_leads_through_an_order() -> void:
 	var order := _game.orders[0]
 	order.lines = {&"aepfel": 3}
 	_game.orders.assign([order])
-	var jack := _vehicle("BT")
-	check(Guide.next_step(_game).text == "BT holen", "Anfang: %s" % Guide.next_step(_game))
+	var jack := _vehicle("Ameise")
+	check(Guide.next_step(_game).text == "Ameise holen", "Anfang: %s" % Guide.next_step(_game))
 	_player.enter(jack)
 	check(Guide.next_step(_game).at == Hall.EMPTY_STACK, "führt nicht zu den leeren Paletten")
 	jack.grab(Pallet.create())
@@ -1320,7 +1320,7 @@ func test_whole_guide_leads_through_an_order() -> void:
 	check(waypoint.color == Ui.ACCENT and not waypoint._picture.visible and waypoint._text.text == "Zum Tor", "Wegweiser behält die Ware")
 	_player.leave()
 	_player.carry([&"aepfel", &"aepfel", &"aepfel"])
-	check(Guide.next_step(_game).text == "Kisten auf den BT stellen", "Hände voll: %s" % Guide.next_step(_game))
+	check(Guide.next_step(_game).text == "Kisten auf die Ameise stellen", "Hände voll: %s" % Guide.next_step(_game))
 	_player.carry([])
 	for i in 3:
 		jack.load_pallet.add_crate(&"aepfel")
@@ -1337,7 +1337,7 @@ func test_hud_idle_drop_steps_back() -> void:
 	var order := _game.orders[0]
 	order.lines = {&"aepfel": 3}
 	_game.orders.assign([order])
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, Vector3(0, 0, 4), 0.0)
 	_player.enter(jack)
 	jack.grab(Pallet.create())
@@ -1363,7 +1363,7 @@ func test_hud_waypoint_covers_nothing() -> void:
 	var hud: Hud = _game.get_node("Hud")
 	var way := hud._waypoint
 	var met := 0
-	for title: String in ["BT", "Fahrrad", "Gabelstapler"]:
+	for title: String in ["Ameise", "Fahrrad", "Gabelstapler"]:
 		var vehicle := _vehicle(title)
 		_put(vehicle, Vector3(0, 0, 4), 0.0)
 		_player.enter(vehicle)
@@ -2199,7 +2199,7 @@ func test_whole_only_loud_and_far_noises_echo() -> void:
 	check(Noises.echo_share(&"collapse", Vector3(0, 0, Hall.NORTH - 12.0), 40.0) == 0.0, "Auf dem Hof hallt es")
 	for id: StringName in [&"crate", &"crate_put", &"step", &"brake", &"film", &"joint", &"pallet_up", &"rattle_hit"]:
 		check(Noises.echo_share(id, near, 40.0) == 0.0, "%s hallt" % id)
-	check(_vehicle("BT").sounds.motor.bus == &"Betrieb", "Der Motor hallt")
+	check(_vehicle("Ameise").sounds.motor.bus == &"Betrieb", "Der Motor hallt")
 
 
 func test_whole_far_noises_fade_and_walls_muffle() -> void:
@@ -2274,7 +2274,7 @@ func test_whole_collapse_of_thirty_packs_stays_within_limits() -> void:
 
 func test_vehicle_rolls_over_floor_joints_and_brakes_with_a_clack() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, Vector3(0, 0, 8), 0.0)
 	_player.enter(jack)
 	await physics_frames(5)
@@ -2432,7 +2432,7 @@ func test_hud_card_counts_own_crates() -> void:
 	_game.orders.assign([order])
 	await _frames(12)
 	check("2× Äpfel" in texts_of(hud._orders), "ohne Palette: %s" % texts_of(hud._orders))
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_player.enter(jack)
 	jack.grab(Pallet.create())
 	jack.load_pallet.add_crate(&"aepfel")
@@ -2459,9 +2459,9 @@ func test_hud_sounds_are_clean() -> void:
 
 func test_vehicle_load_rattles_and_only_the_forklift_beeps() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	var lift := _vehicle("Gabelstapler")
-	check(jack.sounds.beeper == null, "Der BT piept beim Zurücksetzen")
+	check(jack.sounds.beeper == null, "Die Ameise piept beim Zurücksetzen")
 	_put(lift, Vector3(0, 0, 0), 0.0)
 	lift.speed = -1.0
 	lift.sounds._process(0.1)
@@ -2703,7 +2703,7 @@ func test_hands_hint_lights_only_for_wanted_crates() -> void:
 	var order := _game.orders[0]
 	order.helper = -1
 	_game.orders.assign([order])
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, Vector3(4, 0, 4), 0.0)
 	jack.grab(Pallet.create())
 	_player.max_carried = 8
@@ -2741,7 +2741,7 @@ func test_hands_second_kind_joins_the_first() -> void:
 	order.helper = -1
 	order.lines = {&"zitronen": 1, &"aepfel": 1}
 	_game.orders.assign([order])
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, Vector3(6, 0, 4), 0.0)
 	jack.grab(Pallet.create())
 	# Angebrochene Palette: Nur auf ihr wäre noch Platz für die Zitrone.
@@ -2758,7 +2758,7 @@ func test_hands_second_kind_joins_the_first() -> void:
 	# Volle Hände: Abladen geht, leuchtet aber nicht, wenn es die falsche Palette ist.
 	_player.carry([&"aepfel", &"zitronen"])
 	check(_player.prompt().begins_with("E  Zitronen abstellen") and _player.unwanted, "Zitrone auf Äpfel leuchtet: %s" % _player.prompt())
-	# Auch dieselbe Ware gehört jetzt auf den BT, nicht zurück auf den Vorrat.
+	# Auch dieselbe Ware gehört jetzt auf die Ameise, nicht zurück auf den Vorrat.
 	_player.carry([&"aepfel"])
 	_player.max_carried = 1
 	check(_player.prompt().begins_with("E  Äpfel abstellen") and _player.unwanted and not _player.prompt().contains("halten"), "Zurücklegen leuchtet: %s" % _player.prompt())
@@ -2819,7 +2819,7 @@ func test_hands_holding_the_key_keeps_packing() -> void:
 
 func test_hands_holding_the_key_puts_down_what_is_needed() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_player.enter(jack)
 	var pallet := Pallet.create()
 	jack.grab(pallet)
@@ -2848,7 +2848,7 @@ func test_hands_driver_looks_back_when_reversing() -> void:
 	await _start()
 	_player.rig.zoom_target = CameraRig.THIRD
 	await _frames(60)
-	for title: String in ["Gabelstapler", "BT", "Fahrrad"]:
+	for title: String in ["Gabelstapler", "Ameise", "Fahrrad"]:
 		var vehicle := _vehicle(title)
 		_put(vehicle, Vector3(0, 0, 4), 0.0)
 		_player.enter(vehicle)
@@ -2921,7 +2921,7 @@ func test_pallet_draws_the_flying_crate_and_counts() -> void:
 	order.lines = {&"aepfel": 2}
 	order.lane = 1
 	_game.orders.assign([order])
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, Vector3(-3, 0, 4.5), 0.0)
 	var pallet := Pallet.create(&"gurken", 0)
 	_game.add_child(pallet)
@@ -3086,7 +3086,7 @@ func test_vehicle_bike_shows_the_way() -> void:
 
 func test_vehicle_wheel_is_in_the_drivers_view() -> void:
 	await _start()
-	for title: String in ["BT", "Fahrrad", "Gabelstapler"]:
+	for title: String in ["Ameise", "Fahrrad", "Gabelstapler"]:
 		var vehicle := _vehicle(title)
 		_put(vehicle, Vector3(0, 0, 6), 0.0)
 		_player.enter(vehicle)
@@ -3327,6 +3327,72 @@ func test_delivery_rolls_between_full_slots() -> void:
 
 ## shelves: Alle Waren gehören ins Regal, für die Tests rund um Regale, Hubmast und Fachanzeige.
 ## Die Szenen hier stellen Obstaufträge nach; Regalware in eigenen Verpackungen prüft pack_order_test.
+func test_whole_big_jack_is_louder_and_deeper_than_the_small_one() -> void:
+	await _start()
+	var small: PalletJack = _vehicle("Ameise")
+	var big: LongJack = _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)
+	_player.global_position = Vector3(12, 0, 4)
+	await physics_frames(5)
+	check(small.sounds.motor.stream == Noises.stream(&"motor") and big.sounds.motor.stream == Noises.stream(&"bt_motor"), "Beide klingen gleich")
+	for part: String in ["motor", "roll"]:
+		check(Noises.LOOPS["bt_" + part].volume >= Noises.LOOPS[part].volume + 4.0, "%s des BT ist nicht lauter" % part)
+	check(not big.sounds.motor.playing, "Der leere BT brummt")
+	Noises._playing.clear()
+	_player.enter(big)
+	await physics_frames(110)
+	check(Noises._playing.any(func(one: Variant) -> bool: return is_instance_valid(one) and one.stream == Noises.stream(&"bt_on")), "Das Schütz zieht nicht an")
+	check(big.sounds.motor.playing, "Eingeschaltet ist der BT stumm")
+	big.speed = big.max_forward
+	await physics_frames(4)
+	check(big.sounds.empty.playing and not big.sounds.heavy.playing, "Leere Gabel klappert nicht")
+	big.speed = 0.0
+	for i in 3:
+		big.grab(Pallet.create(&"aepfel", Pallet.MAX_CRATES))
+		check(is_equal_approx(big.sounds._weight(), (i + 1) / 3.0), "%d Paletten wiegen %.2f" % [i + 1, big.sounds._weight()])
+	big.speed = big.max_forward
+	await physics_frames(4)
+	check(big.sounds.heavy.playing and not big.sounds.empty.playing, "Volle Gabel klappert leer")
+	big.speed = 0.0
+	_player.leave()
+	await physics_frames(90)
+	check(not big.sounds.motor.playing, "Abgestellt brummt der BT weiter")
+
+
+func test_whole_pushed_pallet_scrapes_empty_and_drags_full_then_falls_silent() -> void:
+	await _start()
+	for many: int in [0, Pallet.MAX_CRATES]:
+		var pallet := Pallet.create(&"aepfel", many) if many else Pallet.create()
+		_game.add_child(pallet)
+		pallet.global_position = _player.global_position + Vector3(0, 0, -2)
+		for i in 30:
+			PalletNoises.push(pallet, 1.2)
+			await physics_frames(1)
+		var noises: PalletNoises = pallet.get_node("PalletNoises")
+		check(noises._scrape.playing and noises._drag.playing == (many > 0), "%d Kisten: falsches Schaben" % many)
+		if many:
+			check(noises._drag.level > noises._scrape.level + 3.0, "Voll schabt es wie leer")
+		await physics_frames(40)
+		check(pallet.get_node_or_null("PalletNoises") == null, "Es schabt weiter, obwohl niemand schiebt")
+		Noises._playing.clear()
+		PalletNoises.set_down(pallet)
+		check(Noises._playing[0].stream == Noises.stream(&"pallet_down_full" if many else &"pallet_down"), "Falsch abgesetzt")
+		pallet.queue_free()
+
+
+func test_whole_hall_is_heard_through_the_passage_only_from_inside_the_building() -> void:
+	await _start()
+	var sounds: HallSounds = _game.get_node("HallSounds")
+	var room: Rect2 = Entrance.AREAS[0]
+	HallSounds.passages.assign([Vector3(room.end.x, 1.5, room.get_center().y)])
+	_player.global_position = Vector3(0, 0, 6)
+	await physics_frames(5)
+	check(sounds._passage and not sounds._passage.playing, "In der Halle rauscht der Durchgang")
+	_player.global_position = Vector3(room.get_center().x, 0, room.get_center().y)
+	await physics_frames(10)
+	check(sounds._passage.playing, "Im Flur hört man die Halle nicht")
+	HallSounds.passages.clear()
+
+
 func _start(shelves := false) -> void:
 	Goods.moved = {}
 	Goods.only_fruit = true
@@ -3944,7 +4010,7 @@ func test_hud_gamepad_walks_looks_and_drives() -> void:
 	check(angle_difference(yaw, _player.rig.yaw) < -0.3, "Der rechte Stick dreht den Blick nicht nach rechts")
 	var caps := get_tree().get_nodes_in_group("keycaps")
 	check(caps.any(func(label: KeyCap) -> bool: return label.text == "≡"), "Die Tastenkappen zeigen nicht das Gamepad")
-	var bt := _vehicle("BT")
+	var bt := _vehicle("Ameise")
 	_player.enter(bt)
 	await physics_frames(3)
 	_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)
@@ -4086,7 +4152,7 @@ func test_camera_glances_at_the_handlebar_when_mounting() -> void:
 
 func test_vehicle_displays_show_what_the_team_packs() -> void:
 	await _start()
-	var jack: PalletJack = _vehicle("BT")
+	var jack: PalletJack = _vehicle("Ameise")
 	var bike: Bicycle = _vehicle("Fahrrad")
 	_game.progress.owned[&"personal"] = 2
 	_game.orders.clear()
@@ -4641,7 +4707,7 @@ func test_building_hull_lights_hollows_from_outside() -> void:
 
 func test_hands_quick_grips_pay_more_and_only_once() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_player.enter(jack)
 	var pallet := Pallet.create()
 	jack.grab(pallet)
@@ -4678,7 +4744,7 @@ func test_hands_fresh_pallets_show_their_bonus() -> void:
 	_game.progress.owned[&"vertraege"] = 9
 	_game.progress.changed.emit()
 	check(tag.text != "Einlagern\n+24 €" and tag.text.ends_with(Pallet.bonus), "Schild zeigt alten Betrag: %s" % tag.text)
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	jack.grab(pallet)
 	check(not tag.visible, "Schild stört auf der Gabel")
 	pallet.set_carried(false)
@@ -4823,7 +4889,7 @@ func test_forklift_laser_marks_slot_and_pallet() -> void:
 
 func test_vehicle_light_burns_while_driving() -> void:
 	await _start()
-	for title: String in ["Gabelstapler", "BT", "Fahrrad"]:
+	for title: String in ["Gabelstapler", "Ameise", "Fahrrad"]:
 		var vehicle := _vehicle(title)
 		await _frames(2)
 		check(not vehicle._beam.visible, "%s: Licht im Stand" % title)
@@ -4944,7 +5010,7 @@ func test_plan_opens_with_few_tiles() -> void:
 	check(planner.tool == &"", "Eine Ziffer wählt eine Kachel, die nicht da ist")
 	_tap(KEY_4)
 	await _frames(2)
-	check(planner.tool == &"bt", "Die Ziffer des BT hat sich verschoben: %s" % planner.tool)
+	check(planner.tool == &"bt", "Die Ziffer der Ameise hat sich verschoben: %s" % planner.tool)
 	planner.tool = &""
 	_tap(KEY_F1)
 	await _frames(12)
@@ -5039,7 +5105,7 @@ func test_plan_undo_takes_back_the_last_steps() -> void:
 	await _frames(4)
 	_undo_key()
 	await _frames(4)
-	check(get_tree().get_nodes_in_group("vehicles").size() == vehicles and _game.money == 10000 - Rack.PRICE, "BT nicht zurück, Geld %d" % _game.money)
+	check(get_tree().get_nodes_in_group("vehicles").size() == vehicles and _game.money == 10000 - Rack.PRICE, "Ameise nicht zurück, Geld %d" % _game.money)
 	check(_game.find_children("ShippingCrate*", "", true, false).is_empty(), "Kiste bleibt stehen")
 	_undo_key()
 	await physics_frames(3)
@@ -5271,7 +5337,7 @@ func test_hud_clipboard_replaces_the_own_card() -> void:
 		order.lane = 0
 	_game.orders[0].lines = {&"aepfel": 2}
 	_game.orders[1].lines = {&"gurken": 3}
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	jack.grab(Pallet.create(&"aepfel", 1))
 	_put(jack, Vector3(0, 0, 4), 0.0)
 	var numbers := func() -> Array: return hud._orders.cards().map(func(card: OrderCards.Card) -> int: return card.number)
@@ -6233,7 +6299,7 @@ func test_delivery_receipt_leaves_the_sign_readable() -> void:
 
 func test_delivery_clean_ride_pays_more() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_player.enter(jack)
 	var order := _game.orders[0]
 	order.lines = {&"aepfel": 2}
@@ -6339,7 +6405,7 @@ func test_plan_hall_asks_before_building() -> void:
 func test_delivery_driving_practice_pays_more() -> void:
 	await _start()
 	var progress := _game.progress
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_player.enter(jack)
 	await _frames(3)
 	var seen := []
@@ -6448,7 +6514,7 @@ func test_delivery_wanted_goods_pay_more() -> void:
 
 func test_delivery_fast_packing_beats_the_own_record() -> void:
 	await _start()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_player.enter(jack)
 	var pallet := Pallet.create()
 	jack.grab(pallet)

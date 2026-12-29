@@ -31,7 +31,7 @@ func _run() -> void:
 		await _tidy_up(aid)
 	for aid: int in [0, 1]:
 		await _get_off(aid)
-	for title: String in ["BT", "Gabelstapler"]:
+	for title: String in ["Ameise", "Gabelstapler"]:
 		for aid: int in [0, 1]:
 			await _dock(title, aid)
 	quit()
@@ -150,7 +150,7 @@ func _tidy_up(aid: int) -> void:
 
 
 func _get_off(aid: int) -> void:
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	_put(jack, FREE + Vector3(0, 0, 9), 0.0)
 	_player.enter(jack)
 	_key(KEY_W, true)

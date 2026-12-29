@@ -33,7 +33,7 @@ const ACTIONS := {
 	&"interact": [&"packen", "Greifen, einsteigen", &"hand", FOOT | RIDE],
 	&"put_down": [&"packen", "Kiste abstellen", &"abstellen", FOOT],
 	&"throw": [&"packen", "Kiste werfen", &"wurf", FOOT],
-	&"call_jack": [&"packen", "BT rufen", &"ruf", FOOT],
+	&"call_jack": [&"packen", "Ameise rufen", &"ruf", FOOT],
 	&"turn_pack": [&"packen", "Packung drehen", &"drehen", FOOT],
 	&"toggle_guide": [&"packen", "Wegweiser", &"ziel", FOOT | RIDE | PLAN],
 	&"toggle_shop": [&"packen", "Ausbauten", &"einkaeufer", FOOT | RIDE | PLAN],

@@ -99,7 +99,7 @@ func test_fruit_stands_on_the_floor_in_rows() -> void:
 	check(stored.size() >= 9, "Nur %d Paletten in den Reihen" % stored.size())
 	for pallet: Pallet in stored:
 		check(pallet.rack is FloorBlock and absf(pallet.global_position.y) < 0.01, "%s steht auf %.2f m" % [pallet.describe(), pallet.global_position.y])
-	# Alle Paletten einer Reihe stehen dicht an dicht, zwischen den Reihen passt der BT samt Last quer hindurch.
+	# Alle Paletten einer Reihe stehen dicht an dicht, zwischen den Reihen passt die Ameise samt Last quer hindurch.
 	var rows := {}
 	for block: FloorBlock in _group("floors"):
 		rows.get_or_add(snappedf(block.global_position.z, 0.1), []).append(block.global_position.x)

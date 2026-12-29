@@ -505,5 +505,5 @@ msgstr "Two incidents today"
 msgid "\nZu eng für den Gabelstapler"
 msgstr "\nToo tight for the forklift"
 
-msgid "\nZu eng für den BT"
+msgid "\nZu eng für die Ameise"
 msgstr "\nToo tight for the pallet jack"
