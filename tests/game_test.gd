@@ -1259,6 +1259,32 @@ func test_whole_guide_returns_to_the_order_after_storing() -> void:
 	check(Guide.next_step(_game).text == "Palette aufnehmen", "Danach geht es wieder ans Einlagern: %s" % Guide.next_step(_game))
 
 
+## Räumt das Personal unterwegs einen Platz frei oder kommt ein Lkw, bleibt es bei dem, wohin man schon fährt.
+func test_whole_guide_keeps_its_mind_on_the_way() -> void:
+	await _start(true)
+	var there: Array[Pallet] = []
+	for slot in _game.free_inbound_slots():
+		var pallet := _game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot)))
+		pallet.fresh = true
+		there.append(pallet)
+	_player.enter(_vehicle("BT"))
+	await physics_frames(3)
+	check(Guide.next_step(_game).text == "Palette aufnehmen", "Zuerst wird eingelagert: %s" % Guide.next_step(_game))
+	var last := there[-1].global_position
+	there[-1].global_position += Vector3(0, 0, 30)
+	await physics_frames(2)
+	check(not _game.free_inbound_slots().is_empty(), "Kein Platz frei geworden")
+	check(Guide.next_step(_game).text == "Palette aufnehmen", "Umentschieden, weil ein Platz frei wurde: %s" % Guide.next_step(_game))
+	# Neu aufgestiegen, neue Fahrt: Jetzt ist Platz, also erst packen. Eine Lieferung ändert daran nichts.
+	_player.leave()
+	Guide.next_step(_game)
+	_player.enter(_vehicle("BT"))
+	check(Guide.next_step(_game).text == "Leere Palette aufnehmen", "Platz ist da, trotzdem: %s" % Guide.next_step(_game))
+	there[-1].global_position = last
+	await physics_frames(2)
+	check(Guide.next_step(_game).text == "Leere Palette aufnehmen", "Umentschieden, weil ein Lkw kam: %s" % Guide.next_step(_game))
+
+
 ## Sind die Fächer voll, kauft der Einkäufer nur noch, was ein Auftrag braucht.
 func test_whole_restock_fits_the_free_shelves() -> void:
 	await _start(true)

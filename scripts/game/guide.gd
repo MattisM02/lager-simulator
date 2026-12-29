@@ -22,6 +22,8 @@ static var _aimed := Vector3.INF
 static var _rest_task := -1
 static var _rest_key := []
 static var _rest_found := {}
+## Die Entscheidung für diese Fahrt: [Fahrzeug und wie oft eingelagert, erst einlagern].
+static var _trip := []
 ## Der letzte Schritt an dieser Palette. Er bleibt stehen, solange die Antwort zum neuen Stapel noch gerechnet wird.
 static var _kept := {}
 ## Stapel, von denen schon etwas herunter musste, und bis auf wie viele Griffe abgeräumt wird.
@@ -107,6 +109,8 @@ static func _next_step(game: Game) -> Dictionary:
 	if open.is_empty():
 		return _store(game)
 	var carrier := _carrier(player)
+	if carrier:
+		_trip = []
 	# Was fehlt, wird zuerst bestellt: Es kommt, während man das Übrige holt.
 	var ahead := _order_ahead(game, Order.best_for(open, carrier.load_pallet if carrier else null, player.carried))
 	if ahead:
@@ -116,7 +120,7 @@ static func _next_step(game: Game) -> Dictionary:
 		return lowered
 	if carrier == null:
 		# Auf dem Stapler liegt Einlagern näher als Packen. Nach ein paar Paletten am Stück geht der eigene Auftrag vor.
-		if player.stored_in_row < (Balance.STORE_IN_ROW if player.vehicle is Forklift else Balance.STORE_ON_JACK) and (player.vehicle is Forklift or player.vehicle and player.vehicle.has_fork and game.free_inbound_slots().is_empty() and game.reserved_slots().is_empty()):
+		if _stores_first(game):
 			var storing := _store(game)
 			if storing:
 				return storing
@@ -191,6 +195,21 @@ static func _next_step(game: Game) -> Dictionary:
 			again["key"] = "put_down"
 		return _keep(again, pallet, order)
 	return _keep(_pack(game, carrier, order, plan.hand), pallet, order)
+
+
+## Erst einlagern oder erst packen? Entschieden wird einmal je Fahrt mit leerer Gabel: Räumt das Personal unterwegs einen
+## Platz im Wareneingang frei oder kommt ein Lkw, schickte der Wegweiser sonst mitten auf dem Weg woandershin und wieder zurück.
+static func _stores_first(game: Game) -> bool:
+	var player := game.player
+	if player.vehicle == null or not player.vehicle.has_fork:
+		_trip = []
+		return false
+	var key := [player.vehicle.get_instance_id(), player.stored_in_row]
+	if _trip.is_empty() or _trip[0] != key:
+		var lifts := player.vehicle is Forklift
+		_trip = [key, player.stored_in_row < (Balance.STORE_IN_ROW if lifts else Balance.STORE_ON_JACK)
+				and (lifts or game.free_inbound_slots().is_empty() and game.reserved_slots().is_empty())]
+	return _trip[1]
 
 
 static func _keep(step: Dictionary, pallet: Pallet, order: Order) -> Dictionary:

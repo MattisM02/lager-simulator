@@ -169,6 +169,15 @@ func _watch_goal() -> void:
 	_goal_since = _frame
 	var vehicle := _player.vehicle
 	print("%5.1f s  VERFAHREN bei %s, Ziel %s: %s" % [_frame / 60.0, _player.global_position.snappedf(0.1), to.snappedf(0.1), step.text])
+	# Was steht da herum? Daran sieht man, ob auch ein Mensch hängen bliebe.
+	var around := {"Fahrzeug": get_nodes_in_group("vehicles"), "Palette": get_nodes_in_group("pallets"), "Kollege": _game.crew.members()}
+	for kind: String in around:
+		for other: Node3D in around[kind]:
+			var off := other.global_position - _player.global_position
+			if other != vehicle and absf(off.y) < 1.0 and off.length() < 4.0 and not (vehicle and other == vehicle.load_pallet):
+				print("     daneben: %s bei %s" % [kind, other.global_position.snappedf(0.1)])
+	if vehicle:
+		print("     Drehung %.2f, Tempo %.2f, ausgerichtet %s, am Tor %s, Lenkversuche %d" % [vehicle.global_rotation.y, vehicle.speed, _lined_up, _at_gate, _tight])
 	_happens("Verfahren", "abgekürzt, %s" % step.text)
 	if vehicle and vehicle.has_fork and vehicle.load_pallet == null and step.sign == &"palette":
 		var there := get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.global_position.distance_to(to) < 0.8)
