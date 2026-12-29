@@ -258,6 +258,12 @@ func send_away(index: int, to: Vector3) -> CrewMember:
 	_members.remove_at(index)
 	for order in _game.orders:
 		order.helper = -1 if order.helper == index else order.helper - 1 if order.helper > index else order.helper
+	# Auch die Plätze am Versandstellplatz zählen nach der Nummer.
+	var bays := {}
+	for number: int in Flow.bays:
+		if number != index:
+			bays[number - 1 if number > index else number] = Flow.bays[number]
+	Flow.bays = bays
 	member.rest(way(member.position, to) if _grid.is_usable() else PackedVector3Array([member.position, to]))
 	member.remove_from_group("crew")
 	_leaving.append([member, 40.0])
@@ -289,7 +295,8 @@ func _open(member: CrewMember, order: Order, index: int) -> void:
 ## Fertig gepackt rollt sie in den Lkw. Hat sich der Auftrag erledigt, verschwindet sie.
 func _close(member: CrewMember) -> void:
 	var pallet := member.pallet
-	if pallet and member.order.work < 1.0:
+	if pallet and (member.order.work < 1.0 or Flow.dispatch):
+		# Am Versandstellplatz steht längst die echte Palette, siehe Flow.pack().
 		pallet.queue_free()
 	elif pallet:
 		member.pack(member.goods.size())
@@ -316,6 +323,8 @@ static func outfit(index: int) -> Dictionary:
 
 ## Packplatz an der Rampe, hinten am Tor beginnend. Vorn bleibt Platz für eigene Paletten.
 static func bay(lane: int, index: int) -> Vector3:
+	if Flow.dispatch:
+		return Flow.slot(Flow.VERSAND, Flow.bays.get(index, index % maxi(Flow.room(Flow.VERSAND), 1)))
 	var area := Hall.outbound_lane(lane)
 	return Vector3(area.get_center().x + (index % 3 - 1) * 0.95, 0, area.position.y + 0.75 + index / 3 * 1.8)
 

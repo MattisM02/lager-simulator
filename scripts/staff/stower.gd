@@ -15,6 +15,8 @@ const ROOM := Vector3(1.4, 1.2, 1.4)
 const MASK := Layers.SOLID | Layers.LOOSE | Layers.PLAYER
 ## So weit vor der Palette richtet er sich aus. Die Lastmitte liegt 1,5 m vor seiner Mitte.
 const RUN_UP := 1.45
+## Stellplätze der Stapler, wenn die Ladestation sie vorgibt; leer: HOMES. Dort steht das Gerät nach Feierabend.
+static var parking: Array[Vector3] = []
 ## Wo er wartet: der erste freie Platz. Auf dem letzten, im Fahrweg, darf nie ein Regal stehen.
 const HOMES: Array[Vector3] = [Vector3(-7.4, 0, -14.6), Vector3(-7.4, 0, -11.0), Vector3(-1.6, 0, -14.6)]
 const TRAVEL_HEIGHT := 0.15
@@ -89,6 +91,10 @@ func is_hired() -> bool:
 	return hired
 
 
+static func homes() -> Array[Vector3]:
+	return parking if parking else HOMES
+
+
 ## Hat ein Kollege diese Palette oder dieses Fach schon vor?
 func _is_claimed(pallet: Pallet) -> bool:
 	return _all.any(func(other: Stower) -> bool: return other != self and other._pallet == pallet and other._steps)
@@ -99,7 +105,7 @@ func _is_slot_claimed(store: Store, index: int) -> bool:
 
 
 func _is_home() -> bool:
-	return HOMES.any(func(home: Vector3) -> bool: return home.distance_to(truck.position) < 1.0)
+	return homes().any(func(home: Vector3) -> bool: return home.distance_to(truck.position) < 1.0)
 
 
 ## Was er gerade auf der Gabel hat, als Liste.
@@ -261,7 +267,7 @@ func _think() -> void:
 			_tell_full(full)
 			if full:
 				waits = &"platz"
-	for home in HOMES:
+	for home in homes():
 		if not _grid.is_free(home):
 			continue
 		if truck.position.distance_to(home) > 1.0:
@@ -337,8 +343,8 @@ func _shed() -> void:
 	var pallet := truck.load_pallet
 	truck.load_pallet = null
 	if is_instance_valid(pallet):
-		pallet.remove_from_group("pallets")
-		pallet.queue_free()
+		# Sie kommt zurück auf den Stapel der Leerpaletten.
+		_game.flow.clear_away(pallet)
 		Noises.play(_game, &"crate_wood", truck.global_position)
 
 
@@ -357,7 +363,8 @@ func _plan_drop() -> void:
 func _waiting() -> Array[Pallet]:
 	var result: Array[Pallet] = []
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
-		if pallet.brings_bonus() and not pallet.crates.is_empty() and Hall.INBOUND_AREA.grow(Balance.STOWER.around).has_point(Vector2(pallet.global_position.x, pallet.global_position.z)) \
+		if pallet.brings_bonus() and not pallet.crates.is_empty() and (Hall.INBOUND_AREA.grow(Balance.STOWER.around).has_point(Vector2(pallet.global_position.x, pallet.global_position.z))
+				or Flow.station_at(pallet.global_position) == Flow.BEREIT) \
 				and not is_needed(pallet) and not _is_claimed(pallet):
 			result.append(pallet)
 	var at := truck.position

@@ -514,6 +514,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if tool == &"":
+		# Rechtsklick auf jemanden vom Personal: nächste Aufgabe.
+		if event is InputEventMouseButton and event.is_pressed() and event.button_index == MOUSE_BUTTON_RIGHT \
+				and _game.staff.choose_next(_game.staff.person_under(_mouse(), _game.player.rig.camera)):
+			get_viewport().set_input_as_handled()
+			return
 		if _helper and event is InputEventMouseButton and event.is_pressed() and event.button_index == MOUSE_BUTTON_LEFT:
 			_game.crew.cheer(_helper)
 			get_viewport().set_input_as_handled()
