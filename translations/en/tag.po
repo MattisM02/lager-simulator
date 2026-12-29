@@ -505,11 +505,8 @@ msgstr "pay for one item"
 msgid "Heute zwei Vorfälle"
 msgstr "Two incidents today"
 
-msgid "\nZu eng für den Gabelstapler"
-msgstr "\nToo tight for the forklift"
-
-msgid "\nZu eng für die Ameise"
-msgstr "\nToo tight for the pallet jack"
+msgid "Zu eng für den Gabelstapler"
+msgstr "Too tight for the forklift"
 
 msgid "Heute ohne Anstoßen"
 msgstr "No bumps today"
@@ -546,3 +543,6 @@ msgstr "Set the empty pallet down here"
 
 msgid "Angefangene Palette hier absetzen"
 msgstr "Set the started pallet down here"
+
+msgid "Zu eng für die Ameise"
+msgstr "Too tight for the pallet jack"

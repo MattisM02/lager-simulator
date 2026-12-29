@@ -213,7 +213,7 @@ func tick(delta: float, quiet: bool) -> void:
 	if _time.text != text:
 		_time.text = text
 		_part.show_value(day.part())
-	var sign: StringName = Variety.DAYS[_game.progress.variety.today].sign
+	var sign: StringName = Variety.day_data(_game.progress.variety.today).sign
 	_sign.visible = sign != &"" and day.is_working()
 	if _sign.visible:
 		_sign.id = sign
@@ -277,7 +277,10 @@ func _show_record(record: Dictionary) -> void:
 		return
 	_record_sign.color = Rarities.MEDALS[record.medals - 1].color if record.medals > 0 else Ui.MUTED
 	_record_sign.queue_redraw()
-	_record_text.text = tr("Tagesrekord: %d %s") % [record.value, tr(DayRecords.COUNTS[DayRecords.counts(record.day)].unit)]
+	if Variety.is_twin(record.day):
+		_record_text.text = tr("Doppeltag: %d von %d Marken") % [record.value, Rarities.MEDALS.size()]
+	else:
+		_record_text.text = tr("Tagesrekord: %d %s") % [record.value, tr(DayRecords.COUNTS[DayRecords.counts(record.day)].unit)]
 	_record_pay.text = "+" + Ui.euro(record.pay) if record.pay > 0 else ""
 
 

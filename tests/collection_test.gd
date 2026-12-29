@@ -234,8 +234,8 @@ func test_the_collection_opens_in_the_shop() -> void:
 	await physics_frames(3)
 	var page := shop._collection
 	check(page.visible and page._rare_sum.text.begins_with("2 /") and page._day_sum.text.begins_with("1 /"), "%s, %s" % [page._rare_sum.text, page._day_sum.text])
-	check(page._days[&"ernte"]._name.text == Words.of("Erntetag") and page._days[&"andrang"]._name.text == "?", "Verrät, was man noch nicht kennt")
-	check(shop._fits_whole(page), "Passt nicht ohne Schieben: %.0f von %.0f" % [page.get_minimum_size().y, shop._height()])
+	check(page._days[&"ernte"]._name.text == Words.of("Erntetag") and page._days[&"andrang"]._name.text == "?" and not page._days[&"andrang"]._row.visible, "Verrät, was man noch nicht kennt")
+	check(not shop._scroll.clip_contents, "Passt nicht ohne Schieben: %.0f von %.0f" % [page.get_minimum_size().y, shop._room().y])
 
 
 func test_the_morning_shows_what_to_beat() -> void:
@@ -282,3 +282,144 @@ func test_the_order_on_the_board_keeps_its_customer() -> void:
 	var card := cards.cards()[1]
 	check(card._rare.visible and card._quirks[0].visible and not card._top.visible, "Die Karte ist leer")
 	check(cards.cards()[0]._slim, "Der andere Auftrag ist nicht schmal")
+
+
+# --- Doppeltage ---------------------------------------------------------------------------------
+
+
+## Alle einzelnen Tage sind bekannt, Doppeltage noch keiner.
+func _seasoned(value := 3) -> Variety:
+	var variety := Variety.new()
+	variety.start(value)
+	for id: StringName in Variety.DAYS:
+		variety.seen[id] = true
+	return variety
+
+
+func test_a_double_day_is_both_at_once() -> void:
+	var variety := _seasoned()
+	variety.begin_day(90, &"ernte+weile")
+	check(variety.today == &"ernte+weile", "Nicht gewählt: %s" % variety.today)
+	for key: StringName in [&"store", &"buy", &"rush", &"clean"]:
+		var wanted: float = Variety.DAYS[&"ernte"].effects.get(key, 1.0) * Variety.DAYS[&"weile"].effects.get(key, 1.0)
+		check(is_equal_approx(variety.effect(key), wanted), "%s: %.2f statt %.2f" % [key, variety.effect(key), wanted])
+	variety.begin_day(91, &"andrang+saison")
+	check(is_equal_approx(variety.effect(&"interval"), 0.6 * 0.5), "Gleiche Faktoren malnehmen sich nicht")
+	variety.begin_day(92, &"glas+gast_hafen")
+	check(Variety.guest == 1 and is_equal_approx(Briefing.day_effects(&"glas+gast_hafen").get(&"clean", 1.0),
+			1.25 * Variety.PLACES[1].effects.get(&"clean", 1.0)), "Der Gast fehlt")
+	check(not Variety.is_day(&"ernte+quatsch") and not Variety.is_day(&"quatsch"), "Kennt Tage, die es nicht gibt")
+
+
+## Beide zählen für ihren eigenen Rekord, das Paar nur, soweit am selben Tag beides reicht.
+func test_a_double_day_counts_for_all_three() -> void:
+	var variety := _seasoned()
+	variety.begin_day(90, &"ernte+glas")
+	variety.score({&"own": Balance.RECORD_OWN[2], &"clean": Balance.RECORD_CLEAN[0], &"quirks": 0})
+	check(variety.records == {&"ernte+glas": 1, &"ernte": Balance.RECORD_OWN[2], &"glas": Balance.RECORD_CLEAN[0]}, "%s" % variety.records)
+	variety.score({&"own": 0, &"clean": Balance.RECORD_CLEAN[2], &"quirks": 0})
+	check(variety.records[&"ernte+glas"] == 1, "Zwei halbe Tage gelten als ein ganzer")
+	var last := variety.score({&"own": Balance.RECORD_OWN[2], &"clean": Balance.RECORD_CLEAN[2], &"quirks": 0})
+	check(last[0].day == &"ernte+glas" and last[0].medals == 3 and last[0].fresh == 2, "Gold zählt nicht: %s" % [last])
+	check(last[1].fresh == 0 and last[2].fresh == 0, "Marken zweimal bezahlt")
+
+
+func test_double_days_come_one_after_another() -> void:
+	var variety := _seasoned()
+	for number in range(1, Balance.TWIN_AFTER):
+		check(not variety.offers(number, 4).any(Variety.is_twin), "Schon am Tag %d" % number)
+	var last := Balance.TWIN_AFTER - Balance.TWIN_EVERY
+	for number in range(Balance.TWIN_AFTER, 400):
+		var days := Briefing.days(variety, number)
+		check(days.size() == 3 and days.all(func(id: StringName) -> bool: return days.count(id) == 1), "Tag %d: %s" % [number, days])
+		var fresh := days.filter(func(id: StringName) -> bool: return not variety.seen.has(id))
+		if fresh:
+			var both := Variety.parts(fresh[0])
+			check(both.size() == 2 and DayRecords.counts(both[0]) != DayRecords.counts(both[1]), "Zählt zweimal dasselbe: %s" % fresh[0])
+			check(number - last <= Balance.TWIN_EVERY, "%d Tage nichts Neues" % (number - last))
+			last = number
+		variety.begin_day(number, fresh[0] if fresh else days[0])
+	check(400 - last <= Balance.TWIN_EVERY and variety.twins_seen() == (399 - Balance.TWIN_AFTER) / Balance.TWIN_EVERY + 1, "Nur %d" % variety.twins_seen())
+
+
+## Wer einen neuen auslässt, verliert ihn nicht. Und jedes Spiel mischt anders, dasselbe aber immer gleich.
+func test_a_skipped_double_day_waits() -> void:
+	var variety := _seasoned()
+	var first := variety._twins_for(Balance.TWIN_AFTER)
+	for number in range(Balance.TWIN_AFTER, Balance.TWIN_AFTER + 12):
+		check(variety._twins_for(number) == first, "Weg am Tag %d" % number)
+		variety.begin_day(number, &"ernte")
+	check(_seasoned()._twins_for(Balance.TWIN_AFTER) == first, "Derselbe Startwert, anderer Tag")
+	check(range(4, 12).any(func(value: int) -> bool: return _seasoned(value)._twins_for(Balance.TWIN_AFTER) != first), "In jedem Spiel dasselbe")
+
+
+func test_a_double_day_survives_saving() -> void:
+	var variety := _seasoned()
+	variety.begin_day(90, &"ernte+glas")
+	variety.score({&"own": 9, &"clean": 9, &"quirks": 0})
+	var other := Variety.new()
+	other.from_save(variety.to_save())
+	check(other.today == &"ernte+glas" and other.records == variety.records and other.twins_seen() == 1, "Verloren")
+	var data := variety.to_save()
+	data.today = &"ernte+gibtsnicht"
+	data.records[&"ernte+gibtsnicht"] = 2
+	other.from_save(data)
+	check(other.today == &"normal" and other.records == variety.records, "Unbekanntes nicht verworfen")
+
+
+## Karte am Morgen, Bilanz am Abend und Sammlung zeigen ihn, und die Bilanz zahlt jede neue Marke.
+func test_a_double_day_is_shown() -> void:
+	await _start()
+	var variety := _game.progress.variety
+	var id := &"grossmarkt+kunststueck"
+	var view: MeetingView = (_game.get_node("Hud") as Hud)._meeting
+	view.ids.assign([id, &"ernte", &"glas"])
+	view._second = false
+	view._fill()
+	var texts := view._cards.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+	check("Großmarkt + Kunststück" in texts and DayRecords.line(id, 0) in texts, "Karte: %s" % [texts])
+	check(DayRecords.line(id, 0) == "Bronze: %d selbst verladen + %d Besonderheiten" % [Balance.RECORD_OWN[0], Balance.RECORD_QUIRKS[0]], DayRecords.line(id, 0))
+	check(DayRecords.line(id, 3).begins_with("Geschafft"), DayRecords.line(id, 3))
+	variety.begin_day(90, &"ernte+glas")
+	_game.day._count()
+	_game.progress.stats[&"own"] += Balance.RECORD_OWN[0]
+	_game.progress.stats[&"clean"] += Balance.RECORD_CLEAN[0]
+	_game.progress.stats[&"earned"] += 1000
+	var money := _game.money
+	var result := {}
+	_game.day._note_record(result)
+	check(result.record.day == &"ernte+glas" and result.record.pay == roundi(1000 * Balance.RECORD_PAY[0]) * 3, "%s" % [result])
+	check(_game.money - money == result.record.pay, "Nicht gezahlt")
+	var page := CollectionPage.new()
+	_game.add_child(page)
+	page.refresh(_game.progress)
+	check(page._twins[0].visible and not page._twins[1].visible and page._twins[0]._name.text == "Erntetag + Schontag", "Fehlt in der Sammlung")
+	page.queue_free()
+	var shop: Shop = (_game.get_node("Hud") as Hud)._shop
+	for number in range(100, 100 + 3 * Balance.TWIN_EVERY):
+		variety.begin_day(number, variety.offers(number, 4).filter(Variety.is_twin).front() if variety.offers(number, 4).any(Variety.is_twin) else &"ernte")
+	shop.open()
+	shop._show_page(3)
+	await physics_frames(5)
+	check_fits(shop)
+
+
+## Die Karte bleibt kurz: höchstens drei Wirkungen, ein Nachteil ist immer dabei. Alles steht im Hinweis und in der Sammlung.
+func test_day_cards_show_three_effects() -> void:
+	var days: Array = Variety.DAYS.keys()
+	var cut := 0
+	for one: StringName in days:
+		for other: StringName in days:
+			var id := one if one == other else StringName("%s+%s" % [one, other])
+			if not Variety.is_day(id):
+				continue
+			var effects := Briefing.day_effects(id)
+			var all := Briefing.lines(effects, 4)
+			var top := Briefing.top_lines(effects, 4)
+			check(top.size() == mini(all.size(), Briefing.MOST_LINES), "%s: %d Zeilen" % [id, top.size()])
+			check(top.all(func(line: Array) -> bool: return line in all), "%s: Karte sagt etwas anderes" % id)
+			var bad := func(line: Array) -> bool: return not line[2]
+			check(all.any(bad) == top.any(bad), "%s verschweigt den Nachteil" % id)
+			check(Briefing.whole(id, 4).split("\n", false).size() == all.size(), "%s: Der Hinweis ist nicht vollständig" % id)
+			cut += int(all.size() > Briefing.MOST_LINES)
+	check(cut > 20, "Nur %d Karten sind gekürzt" % cut)

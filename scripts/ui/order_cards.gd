@@ -14,6 +14,8 @@ const SLIM_MOST := 4
 const SLIM_HALL := 3
 ## So viele Auffrischungen (zehn je Sekunde) darf das Klemmbrett aus dem Blick sein, bevor seine Karte wiederkommt.
 const GLANCE := 6
+## Bestand und Bedarf werden nur bei jeder wievielten Auffrischung neu gezählt.
+const LOOK_EVERY := 5
 
 
 class Card extends PanelContainer:
@@ -47,7 +49,11 @@ class Card extends PanelContainer:
 	var _rare_mini: Glyph
 	## Dieselben Zeichen in der einzeiligen Karte.
 	var _signs: Array[Glyph] = []
+	## Ware, die fehlt oder unterwegs ist, trägt dasselbe Zeichen wie in der Planung.
+	var supply := {}
+	var _mini_lack: Glyph
 	var _work: Meter
+	var _job := JobRow.new()
 
 	func _init() -> void:
 		add_theme_stylebox_override("panel", Ui.glass(10))
@@ -70,11 +76,14 @@ class Card extends PanelContainer:
 			_signs.append(Glyph.new(&"folge", 15, Ui.ACCENT))
 			top.add_child(_signs[i])
 		for i in Order.MOST_KINDS:
-			var mini := Ui.row(top, 1)
+			var mini := Ui.row(top, 2)
 			mini.add_child(_picture(18))
 			Ui.label(mini, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 			_minis.append(mini)
 		Ui.spring(top)
+		_mini_lack = Glyph.new(&"einkaeufer", 16)
+		_mini_lack.visible = false
+		top.add_child(_mini_lack)
 		_payout = Ui.label(top, Ui.BODY, Ui.MONEY, Ui.BOLD)
 		var grid := GridContainer.new()
 		_grid = grid
@@ -84,7 +93,7 @@ class Card extends PanelContainer:
 		grid.mouse_filter = MOUSE_FILTER_IGNORE
 		lines.add_child(grid)
 		for i in Order.MOST_KINDS:
-			var cell := Ui.row(grid, 2)
+			var cell := Ui.row(grid, 5)
 			cell.custom_minimum_size.x = (WIDTH - 24.0) / 2
 			cell.add_child(_picture(18))
 			# Zweistellige Mengen und der längste Name müssen in die halbe Karte passen.
@@ -92,7 +101,12 @@ class Card extends PanelContainer:
 			text.size_flags_horizontal = SIZE_EXPAND_FILL
 			text.clip_text = true
 			text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			var mark := Glyph.new(&"einkaeufer", 16)
+			mark.visible = false
+			cell.add_child(mark)
+			cell.move_child(mark, 1)
 			_cells.append(cell)
+		lines.add_child(_job)
 		_rare = Ui.row(lines, 6)
 		_rare_sign = Glyph.new(&"stern", QuirkRow.SIDE)
 		_rare.add_child(_rare_sign)
@@ -106,6 +120,13 @@ class Card extends PanelContainer:
 		_worker = Ui.caption(_work_row, "")
 		_work = Meter.new(5, Ui.MONEY)
 		_work_row.add_child(_work)
+
+	## Wagen, wenn die Ware fehlt, Lkw, wenn sie unterwegs ist, sonst nichts.
+	func _lack(good: StringName) -> StringName:
+		var now: Dictionary = supply.get(good, {})
+		if now and now.state == Supply.MISSING:
+			return &"einkaeufer"
+		return &"unterwegs" if now and now.state == Supply.COMING and now.need > now.have else &""
 
 	func _picture(side: float) -> TextureRect:
 		var picture := TextureRect.new()
@@ -155,11 +176,29 @@ class Card extends PanelContainer:
 		_payout.text = "+" + Ui.euro(payout)
 		var goods := order.lines.keys()
 		_top.visible = not bare
-		_grid.visible = not slim and not bare
+		var job := JobRow.job_of(order)
+		_job.visible = job != null
+		if job:
+			_job.show_job(job, order, slim)
+		# Alle Paletten stehen, nur die Mängel sind noch offen: Dann zählt der Lohn, nicht mehr die Ware.
+		var closing: bool = job != null and job.closing > 0.0
+		if closing:
+			_payout.text = "+" + Ui.euro(job.amount())
+		_grid.visible = not slim and not bare and not closing
 		# Lange Namen der Regalware brauchen die ganze Breite.
 		_grid.columns = 1 if order.is_stacked() else 2
 		for cell: Control in _grid.get_children():
 			cell.custom_minimum_size.x = (WIDTH - 28.0) / _grid.columns
+		# In der schmalen Karte ein Zeichen für alles zusammen, sonst verdeckt es die Bilder.
+		var lacks := goods.map(_lack)
+		_mini_lack.id = &"einkaeufer" if &"einkaeufer" in lacks else &"unterwegs"
+		_mini_lack.color = Ui.ACCENT if _mini_lack.id == &"einkaeufer" else Ui.TEXT
+		_mini_lack.visible = slim and lacks.any(func(id: StringName) -> bool: return id != &"")
+		for i in mini(_cells.size(), goods.size()):
+			var mark: Glyph = _cells[i].get_child(1)
+			mark.visible = lacks[i] != &""
+			mark.id = lacks[i] if mark.visible else mark.id
+			mark.color = Ui.ACCENT if mark.id == &"einkaeufer" else Ui.TEXT
 		for i in _minis.size():
 			_minis[i].visible = slim and i < goods.size()
 			if _minis[i].visible:
@@ -172,7 +211,7 @@ class Card extends PanelContainer:
 			if i < goods.size():
 				(_cells[i].get_child(0) as TextureRect).texture = pictures.get(goods[i])
 				(_cells[i].get_child(0).get_child(0) as ColorRect).color = Goods.mark(goods[i])
-				var text := _cells[i].get_child(1) as Label
+				var text := _cells[i].get_child(2) as Label
 				var wanted: int = order.lines[goods[i]]
 				var have: int = own.have.get(goods[i], 0) if mine else 0
 				# Fertiges tritt zurück, damit das Fehlende auffällt.
@@ -248,6 +287,11 @@ var below := BELOW
 
 ## Seit so vielen Auffrischungen ist das Klemmbrett nicht im Blick.
 var _unseen := GLANCE
+## In der Halle: so viele Paletten fehlen, und wo man sie bestellt. Nur wenn wirklich etwas fehlt.
+var _lack: PanelContainer
+var _lack_text: Label
+var _supply := {}
+var _wait := 0
 var _more: PanelContainer
 ## Zeichen des heutigen Tages, links neben dem Zuschlag.
 var _more_text: Label
@@ -278,6 +322,13 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	_hot.mouse_filter = MOUSE_FILTER_IGNORE
 	_rain.add_child(_hot)
 	_rain_text = Ui.label(_rain, Ui.SMALL, RAIN, Ui.BOLD)
+	_lack = Ui.panel(self, Ui.glass(SLIM))
+	_lack.visible = false
+	_lack.size_flags_horizontal = SIZE_SHRINK_END
+	var line := Ui.row(_lack, 6)
+	line.add_child(Glyph.new(&"einkaeufer", 18))
+	_lack_text = Ui.label(line, Ui.BODY, Ui.ACCENT, Ui.BOLD)
+	Ui.key(line, "toggle_plan")
 	_more = Ui.panel(self, Ui.glass(SLIM))
 	_more_text = Ui.label(_more, Ui.SMALL, Ui.MUTED, Ui.BOLD)
 	_more_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -356,14 +407,33 @@ func refresh() -> void:
 		orders = orders.duplicate()
 		orders.erase(hurried)
 		orders.push_front(hurried)
+	# Zeit zum Nachbessern: Diese Aufträge haben keine offene Palette mehr, brauchen aber noch eine Karte.
+	var jobs: Object = _game.get("jobs")
+	if jobs:
+		var closing: Array[Order] = []
+		closing.assign(jobs.list.filter(func(job: Object) -> bool: return job.closing > 0.0 and job.staged).map(func(job: Object) -> Order: return job.staged[-1]))
+		orders = closing + orders
 	var board := null if slim else _on_board()
 	# Eine Uhr hat das Klemmbrett nicht: Läuft eine, bleibt sie als schmale Karte stehen.
 	if board and board.rush <= 0.0 and board.quirks.is_empty() and (board.seconds < 0.0 or own.get("order") != board):
 		orders = orders.filter(func(order: Order) -> bool: return order != board)
-	var now := [_game.demand, _bonus.visible, slim, room, board.number if board else -1, own.order.number if own else -1, own.get("have")]
+	_wait -= 1
+	if _wait <= 0:
+		_wait = LOOK_EVERY
+		_supply = Supply.of(_game)
+	var pallets := 0
+	var marks := []
+	for good: StringName in _supply:
+		pallets += _supply[good].pallets
+		marks.append(_supply[good].state if _supply[good].need > 0 else 0)
+	_lack.visible = pallets > 0 and not slim and _game.player.has_control()
+	_lack_text.text = str(pallets)
+	for card in _cards:
+		card.supply = _supply
+	var now := [marks, _game.demand, _bonus.visible, slim, room, board.number if board else -1, own.order.number if own else -1, own.get("have")]
 	var factor := _game.reward_factor(true)
 	for order in orders:
-		now.append([order.number, order.lane, _game.reward_for(order, true, factor), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id), order.rare])
+		now.append([order.number, order.lane, _game.reward_for(order, true, factor), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id), order.rare, JobRow.key(order)])
 	if now != _shown:
 		_shown = now
 		_lay_out(orders, room, own, slim, board)

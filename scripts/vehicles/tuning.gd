@@ -3,10 +3,12 @@ class_name Tuning
 
 ## [Ausbau, Stufe, was dazukommt]
 const STEPS := [
-	[&"antrieb", 1, "Alle Fahrzeuge haben jetzt Zierstreifen."], [&"antrieb", 3, "Stapler, BT und Ameise glänzen in Chrom, das Fahrrad ist jetzt ein E-Bike."], [&"antrieb", 5, "Alle Fahrzeuge haben jetzt Unterbodenlicht."],
 	[&"bahn", 1, "Die Förderbahn läuft: Kisten fahren jetzt über der Fahrgasse."],
-	[&"hydraulik", 2, "Stapler, BT und Ameise haben jetzt goldene Hydraulik."], [&"hydraulik", 4, "Stapler, BT und Ameise haben jetzt Lichtkanten an der Gabel."], [&"hydraulik", 6, "Stapler, BT und Ameise haben jetzt eine goldene Gabel."],
+	[&"rad_tempo", 1, "Neu: Zierstreifen"], [&"rad_tempo", 2, "Das Fahrrad ist jetzt ein E-Bike."], [&"rad_tempo", 3, "Neu: Unterbodenlicht"],
 ]
+## Was mit den drei Stufen von Motor und Hub an Ameise, Stapler und BT dazukommt.
+const MOTOR := ["Neu: Zierstreifen", "Neu: Chrom", "Neu: Unterbodenlicht"]
+const LIFT := ["Neu: goldene Hydraulik", "Neu: Lichtkanten an der Gabel", "Neu: goldene Gabel"]
 const ICE := Color(0.25, 0.65, 1.0)
 
 static var _halo: StandardMaterial3D
@@ -17,13 +19,15 @@ static func news(id: StringName, count: int) -> String:
 	for step: Array in STEPS:
 		if step[0] == id and step[1] == count:
 			return step[2]
+	for looks: Array in ([MOTOR] if id.ends_with("_tempo") else [LIFT] if id.ends_with("_hub") else []):
+		return looks[count - 1]
 	if id == &"schulung":
 		return Crew.news(count)
 	var worn: String = Avatar.NEWS.get(id, {}).get(count, "")
 	return Words.of("Du trägst jetzt %s.") % worn if worn != "" else ""
 
 
-## Baut die Teile für diese Stufen an; bisherige verschwinden.
+## Baut die Teile für diese Stufen (0 bis 3) an; bisherige verschwinden.
 static func fit(vehicle: Vehicle, motor: int, lift: int) -> void:
 	if not vehicle.has_fork:
 		lift = 0
@@ -41,35 +45,35 @@ static func fit(vehicle: Vehicle, motor: int, lift: int) -> void:
 	var fork := Geo.new()
 	if motor >= 1:
 		_stripes(body, heavy)
-	if motor >= 3:
+	if motor >= 2:
 		_chrome(body, vehicle, heavy)
-	if motor >= 5:
+	if motor >= 3:
 		_underglow(body, vehicle, heavy)
 	var gold := Geo.material(Color(1.0, 0.72, 0.2), 0.3, 0.6, 0.12)
-	if lift >= 2:
+	if lift >= 1:
 		for side: float in [-1.0, 1.0]:
 			if heavy:
 				body.cylinder(gold, 0.035, 1.46, Vector3(side * 0.4, 0.95, -0.61))
 			else:
 				fork.cylinder(gold, 0.028, 0.34, Vector3(side * 0.24, 0.3, 0.215))
 				fork.box(gold, Vector3(0.09, 0.03, 0.05), Vector3(side * 0.24, 0.265, 0.215), Vector3.ZERO, 0.006)
-	if lift >= 4:
+	if lift >= 2:
 		var line := Geo.material(ICE, 0.4, 0.0, 2.4)
 		for side: float in [-1.0, 1.0]:
 			if heavy:
 				fork.box(line, Vector3(0.006, 0.014, 1.0), Vector3(side * 0.268, 0.062, -1.38))
 			else:
 				fork.box(line, Vector3(0.006, 0.014, 1.1 + vehicle.reach), Vector3(side * 0.273, 0.072, 0.83 + vehicle.reach / 2))
-	if lift >= 6:
+	if lift >= 3:
 		for side: float in [-1.0, 1.0]:
 			if heavy:
 				fork.box(gold, Vector3(0.112, 0.004, 1.08), Vector3(side * 0.21, 0.085, -1.44))
 				fork.box(gold, Vector3(0.112, 0.46, 0.004), Vector3(side * 0.21, 0.33, -0.877))
 			else:
 				fork.box(gold, Vector3(0.155, 0.004, 1.12 + vehicle.reach), Vector3(side * 0.19, 0.098, 0.8 + vehicle.reach / 2))
-	if motor >= 1 or lift >= 2:
+	if motor >= 1 or lift >= 1:
 		_add(vehicle, body, vehicle.body)
-	if lift >= (4 if heavy else 2):
+	if lift >= (2 if heavy else 1):
 		_add(vehicle, fork, vehicle.fork)
 
 
@@ -140,7 +144,7 @@ static func _bike(bike: Bicycle, motor: int) -> void:
 	for side: float in [-1.0, 1.0]:
 		body.box(blue, Vector3(0.003, 0.04, 0.44), Vector3(side * 0.1905, 0.872, 0.64))
 		body.box(blue, Vector3(0.378, 0.04, 0.003), Vector3(0, 0.872, 0.64 + side * 0.2395))
-	if motor >= 3:
+	if motor >= 2:
 		var dark := Geo.material(Color(0.03, 0.033, 0.04), 0.35, 0.3)
 		var chrome := Geo.material(Color(0.88, 0.9, 0.93), 0.1, 1.0)
 		var lamp := Geo.material(ICE, 0.4, 0.0, 2.4)
@@ -161,7 +165,7 @@ static func _bike(bike: Bicycle, motor: int) -> void:
 		bike.display = Geo.sign_text(bike.front, "0", screen + Vector3(0, 0.0065, 0.0055), 0.04, ICE * 1.6)
 		bike.display.rotation_degrees.x = -50
 		bike.extras.append(bike.display)
-	if motor >= 5:
+	if motor >= 3:
 		for wheel in bike.wheels:
 			var rim := Geo.new()
 			rim.ring(Geo.material(ICE, 0.4, 0.0, 3.0), Bicycle.WHEEL_RADIUS - 0.06, 0.006, Vector3.ZERO, Vector3(0, 0, 90))

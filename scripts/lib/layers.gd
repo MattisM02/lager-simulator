@@ -11,6 +11,8 @@ const LOOSE := 16
 const SLOPE := 64
 ## Das Personal: Fahrzeuge und Leute stoßen an, für alles andere ist es Luft.
 const STAFF := 128
+## Genaue Umrisse in Traghöhe, siehe LoadRoom.trace: Nur die Kisten in der Hand stoßen daran, Leute und Fahrzeuge nicht.
+const LOAD := 256
 const SOLID := WORLD | VEHICLE | GOODS
 ## Hier kommen Leute durch, Fahrzeuge nicht: der offene Durchgang zum Eingang.
 const WALKERS_ONLY := 32

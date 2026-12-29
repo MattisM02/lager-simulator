@@ -400,23 +400,24 @@ func come_home(calm := -1.0) -> void:
 ## Von der Tagesbilanz in den nächsten Morgen.
 ## Tagesrekord: Jede neue Marke zahlt einmal einen Teil vom Verdienst des Tages.
 func _note_record(result: Dictionary) -> void:
-	var variety := _game.progress.variety
-	var today := variety.today
-	if not DayRecords.has(today):
-		return
-	var counted := DayRecords.counts(today)
-	var value := Briefing.count(_game.progress, counted) - int(_before.get(counted, 0))
-	var old: int = variety.records.get(today, 0)
-	var fresh := variety.note(today, value)
-	if value <= old:
-		return
-	var medals := DayRecords.medals(today, value)
+	var counted := {}
+	for id: StringName in DayRecords.COUNTS:
+		counted[id] = Briefing.count(_game.progress, id) - int(_before.get(id, 0))
+	var earned := _game.progress.stat(&"earned") - int(_before.get(&"earned", 0))
+	var shown := {}
 	var pay := 0
-	for at in range(medals - fresh, medals):
-		pay += roundi((_game.progress.stat(&"earned") - int(_before.get(&"earned", 0))) * Balance.RECORD_PAY[at])
+	for score in _game.progress.variety.score(counted):
+		for at in range(score.medals - score.fresh, score.medals):
+			pay += roundi(earned * Balance.RECORD_PAY[at])
+		# Beim Doppeltag steht das Ganze vorn. Gelang nur eine Hälfte, zeigt die Bilanz sie.
+		if score.better and shown.is_empty():
+			shown = score
+	if shown.is_empty():
+		return
 	if pay > 0:
 		_game.pay_goal(pay)
-	result["record"] = {"day": today, "value": value, "medals": medals, "fresh": fresh, "pay": pay}
+	shown["pay"] = pay
+	result["record"] = shown
 
 
 func go_on() -> void:

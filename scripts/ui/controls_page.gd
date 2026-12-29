@@ -171,7 +171,7 @@ class Line extends Control:
 	func _draw() -> void:
 		if chosen:
 			draw_style_box(Ui.box(Color(1, 1, 1, 0.1), Ui.RADIUS_SMALL, 0, Color(1, 1, 1, 0.5)), Rect2(Vector2.ZERO, size))
-		var color: Color = COLORS[Keymap.group(action)]
+		var color: Color = COLORS[Keymap.group(action)] if action else Ui.MUTED
 		var text := "…" if waits else key_text
 		var wide := maxf(Ui.width(text, Ui.SMALL, Ui.sign_font()) + 12.0, 27.0)
 		var cap := Rect2(4 + (CAP - 6 - wide) / 2, 3, wide, size.y - 6)
@@ -186,7 +186,7 @@ class Line extends Control:
 			var spot := Vector2(size.x - 12, size.y / 2)
 			draw_circle(spot, 8.0, Ui.BAD, true, -1.0, true)
 			Ui.write_sign(self, "!", Rect2(spot - Vector2(8, 8), Vector2(16, 16)), Ui.SMALL, Ui.INK)
-		Ui.write(self, Keymap.title(action), Rect2(CAP + 4, 0, size.x - CAP - (26 if clash else 6), size.y), HORIZONTAL_ALIGNMENT_LEFT, Ui.SMALL, Ui.TEXT if chosen else Color(Ui.TEXT, 0.82))
+		Ui.write(self, Keymap.title(action) if action else tr("Seite im Laden"), Rect2(CAP + 4, 0, size.x - CAP - (26 if clash else 6), size.y), HORIZONTAL_ALIGNMENT_LEFT, Ui.SMALL, Ui.TEXT if chosen else Color(Ui.TEXT, 0.82))
 
 
 func _init() -> void:
@@ -309,8 +309,9 @@ func _draw_body() -> void:
 	if device == Keymap.BOARD:
 		var mouse := _mouse_rect()
 		_picture.draw_style_box(Ui.box(shell, 44, 0, Color(1, 1, 1, 0.2)), mouse)
-		_note("Bewegen", "Umsehen", Rect2(mouse.position.x + 26, mouse.position.y + 112, mouse.size.x - 40, 50), HORIZONTAL_ALIGNMENT_CENTER)
-		_note("Rad", "Zoom", Rect2(mouse.position.x + 26, mouse.position.y + 172, mouse.size.x - 40, 50), HORIZONTAL_ALIGNMENT_CENTER)
+		_note("Bewegen", "Umsehen", Rect2(mouse.position.x + 26, mouse.position.y + 100, mouse.size.x - 40, 50), HORIZONTAL_ALIGNMENT_CENTER)
+		_note("Rad", "Zoom", Rect2(mouse.position.x + 26, mouse.position.y + 148, mouse.size.x - 40, 50), HORIZONTAL_ALIGNMENT_CENTER)
+		_note("Rad drücken", "Karte schieben", Rect2(mouse.position.x + 26, mouse.position.y + 196, mouse.size.x - 40, 50), HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	var middle := Vector2(WIDTH / 2, BOARD_HIGH / 2 + 4)
 	var line := Color(1, 1, 1, 0.2)
@@ -335,7 +336,7 @@ func _draw_body() -> void:
 		Ui.write_sign(_picture, "LT" if side < 0 else "RT", trigger, Ui.SMALL, Ui.MUTED)
 	# Was fest ist, steht außen mit einem Strich zum Knopf.
 	var notes := [[Vector2(-196, -117), -1, -117, "Zurück, bremsen", "Zoom"], [Vector2(-184, -22), -1, -22, "Gehen, lenken", "linker Stick"],
-			[Vector2(196, -117), 1, -117, "Gas", "Zoom"], [Vector2(207, -6), 1, -6, "Pause, zurück", "immer"], [Vector2(106, 54), 1, 54, "Umsehen, Zeiger", "rechter Stick"]]
+			[Vector2(196, -117), 1, -117, "Gas", "Zoom"], [Vector2(207, -6), 1, -6, "Pause, zurück", "immer"], [Vector2(106, 54), 1, 54, "Umsehen, Karte", "rechter Stick"]]
 	for note: Array in notes:
 		var end := Vector2(note[1] * 290, note[2])
 		_picture.draw_line(middle + note[0], middle + end, Color(1, 1, 1, 0.28), 1.5, true)
@@ -369,6 +370,12 @@ func _build_list() -> void:
 					_choose_action(action))
 			lines.append(line)
 		_columns.append(lines)
+		if group == &"anzeige":
+			# Gilt nur im Laden und ist fest, steht aber da, wo man nachschlägt.
+			var pages := Line.new(&"")
+			pages.key_text = "LB RB" if device == Keymap.PAD else "Tab"
+			pages.mouse_default_cursor_shape = CURSOR_ARROW
+			column.add_child(pages)
 
 
 ## Beschriftung, Farben und Doppeltes nach der jetzigen Belegung.

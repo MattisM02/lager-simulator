@@ -5,14 +5,16 @@ extends PanelContainer
 
 ## Bleibt nach allen Aufträgen weniger als eine halbe Palette übrig, wird die Ware knapp.
 ## So viele Waren sind mindestens zu sehen; die übrigen rollt das Mausrad herbei. Jede behält ihren Platz.
-const LEAST := 4
-## Oben ein Streifen für Stufe und Vorrat, darunter das Bild: So liegt auch eine dreistellige Zahl nie auf der Ware.
-const HEAD := 18.0
-const TILE := Vector2(114, 90 + HEAD)
+const LEAST := 3
+## So viele gesperrte Waren stehen als Ausblick am Ende.
+const PREVIEW := 8
+## Bild links, daneben Name, Preis und Bestand.
+const TILE := Vector2(139, 51)
 const UNDO := "Strg+Z"
 ## Tasten stehen nur da, solange man etwas in der Hand hat.
 const TOOL_HINTS := [["turn_object", "Drehen"], [UNDO, "Rückgängig"], ["Rechtsklick", "Weglegen"]]
-const PAD_TOOL_HINTS := [["A", "Setzen"], ["turn_object", "Drehen"], ["B", "Weglegen"]]
+## Tasten der Vorgabe wie überall: Am Gamepad heißen sie A und B.
+const PAD_TOOL_HINTS := [["Enter", "Setzen"], ["turn_object", "Drehen"], ["Esc", "Weglegen"]]
 
 
 class Tile extends Button:
@@ -33,6 +35,18 @@ class Tile extends Button:
 	## Zifferntaste, die dasselbe tut wie ein Klick.
 	var _cap: KeyCap
 	var _flash: Tween
+	const MARK := 15.0
+	var _back := ""
+	var _level := 0
+	var _mark: Glyph
+	var _marked := &""
+	var _needs := false
+	## Bedarfsbalken: Bestand, unterwegs, Bedarf.
+	var _gauge: Control
+	var _use := Vector3i.ZERO
+	var _short := false
+	var _kind: Glyph
+	var _lock: Glyph
 
 	func _init(title: String, picture: Texture2D, action: Callable, toggles := false) -> void:
 		toggle_mode = toggles
@@ -43,23 +57,28 @@ class Tile extends Button:
 		add_theme_stylebox_override("hover", Ui.box(Color(1, 1, 1, 0.13), Ui.RADIUS_SMALL, 4, Color(Ui.ACCENT, 0.8)))
 		var lines := Ui.column(self, 0)
 		lines.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 4)
-		lines.offset_top = 4 + HEAD
+		lines.offset_left = 41
+		lines.offset_right = 0
+		lines.alignment = BoxContainer.ALIGNMENT_CENTER
 		_picture = TextureRect.new()
 		_picture.texture = picture
 		_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		_picture.size_flags_vertical = SIZE_EXPAND_FILL
 		_picture.mouse_filter = MOUSE_FILTER_IGNORE
-		lines.add_child(_picture)
+		add_child(_picture)
+		_picture.position = Vector2(3, 7)
+		_picture.size = Vector2(36, 37)
 		_title = Ui.label(lines, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 		_name = title
 		_sub = Ui.label(lines, Ui.SMALL)
 		for line: Label in [_title, _sub]:
-			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			line.clip_text = true
 		_write(_title, title, Ui.SMALL)
 		_badge = Ui.label(self, Ui.TINY, Ui.MUTED, Ui.BOLD)
 		_badge.grow_horizontal = GROW_DIRECTION_BEGIN
+		_badge.grow_vertical = GROW_DIRECTION_BEGIN
 
 	func show_key(text: String) -> void:
 		_cap = Ui.key(self, text, Ui.TINY)
@@ -84,7 +103,7 @@ class Tile extends Button:
 			_countdown.color = Ui.ACCENT
 			_countdown.mouse_filter = MOUSE_FILTER_IGNORE
 			add_child(_countdown)
-		_countdown.position = Vector2(8, size.y - 5)
+		_countdown.position = Vector2(8, size.y - 4)
 		_countdown.size = Vector2((size.x - 16) * part, 3)
 
 	func show_rank(shown: bool, level: int, part: float) -> void:
@@ -100,7 +119,7 @@ class Tile extends Button:
 			add_child(_way)
 		_rank.text = str(level)
 		_rank.visible = shown
-		_way.position = Vector2(8, size.y - 5)
+		_way.position = Vector2(8, size.y - 4)
 		_way.size = Vector2((size.x - 16) * part, 3)
 		# Beim Zurücknehmen läuft hier die Uhr.
 		_way.visible = shown and (_countdown == null or _countdown.size.x < 1.0)
@@ -116,45 +135,142 @@ class Tile extends Button:
 		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		label.add_theme_font_size_override("font_size", size)
 
-	func show_badge(text: String, color: Color) -> void:
-		if text == _badge.text and color == _urgency:
+	func show_badge(text: String, color: Color, sign_id := &"") -> void:
+		if text == _badge.text and color == _urgency and sign_id == _marked:
 			return
+		var same := sign_id == _marked
+		_marked = sign_id
 		_badge.text = text
-		if color != _urgency:
+		if color != _urgency or not same:
 			_urgency = color
-			Ui.tint(_badge, Ui.INK if color == Ui.BAD else color)
-			_badge.add_theme_stylebox_override("normal", Ui.flag(color))
+			var filled := sign_id == &"einkaeufer"
+			Ui.tint(_badge, Ui.INK if color == Ui.BAD or filled else color)
+			var look := Ui.flag(color)
+			if filled:
+				look.bg_color = color
+			look.expand_margin_top = 0
+			look.expand_margin_bottom = 0
+			if sign_id:
+				look.content_margin_left = MARK + 3
+			_badge.add_theme_stylebox_override("normal", look)
+			if _mark == null:
+				_mark = Glyph.new(&"", MARK)
+				_mark.size = Vector2(MARK, MARK)
+				_badge.add_child(_mark)
+			_mark.visible = sign_id != &""
+			_mark.id = sign_id
+			_mark.color = Ui.INK if filled else color
 		# Genau so groß wie die Zahl, damit sie in ihrem Rahmen mittig steht.
-		_badge.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 8)
+		_badge.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 8)
+		_badge.position.y -= 1.5
+		if _mark:
+			_mark.position = Vector2(0, (_badge.size.y - MARK) / 2)
+
+	## Fehlt etwas, bekommt die Kachel einen Rahmen.
+	func show_need(needs: bool) -> void:
+		if needs != _needs:
+			_needs = needs
+			_frame()
+
+	## Balken unter dem Preis: Wie viel vom Bedarf da ist. Strich = Bedarf, schraffiert = unterwegs.
+	func show_use(have: int, coming: int, need: int, short: bool) -> void:
+		if _gauge == null:
+			_gauge = Control.new()
+			_gauge.mouse_filter = MOUSE_FILTER_IGNORE
+			_gauge.position = Vector2(41, TILE.y - 5)
+			_gauge.size = Vector2(TILE.x - 49, 4)
+			_gauge.draw.connect(_draw_use)
+			add_child(_gauge)
+		_gauge.visible = need > 0 and (_countdown == null or _countdown.size.x < 1.0)
+		if _use != Vector3i(have, coming, need) or _short != short:
+			_use = Vector3i(have, coming, need)
+			_short = short
+			_gauge.queue_redraw()
+
+	func _draw_use() -> void:
+		var wide := _gauge.size.x
+		var all := float(maxi(_use.x + _use.y, maxi(_use.z, 1)))
+		_gauge.draw_rect(Rect2(0, 0, wide, 3), Color(1, 1, 1, 0.16))
+		var there := wide * _use.x / all
+		_gauge.draw_rect(Rect2(0, 0, there, 3), Ui.ACCENT if _short else Color(Ui.TEXT, 0.7))
+		var x := there + 1.0
+		while x < there + wide * _use.y / all:
+			_gauge.draw_rect(Rect2(x, 0, 2, 3), Ui.ACCENT)
+			x += 4.0
+		_gauge.draw_rect(Rect2(minf(wide * _use.z / all, wide) - 2, -1.5, 2, 5), Ui.TEXT)
+
+	## Zerbrechlich, schwer, nur aufrecht: ein Zeichen auf dem Bild.
+	func show_kind(id: StringName) -> void:
+		if id == &"" and _kind == null:
+			return
+		if _kind == null:
+			_kind = Glyph.new(id, 15, Ui.TEXT)
+			_kind.position = Vector2(3, TILE.y - 19)
+			_kind.size = Vector2(15, 15)
+			add_child(_kind)
+		_kind.visible = id != &""
+		_kind.id = id
+
+	## Gibt es erst später: blass, mit Schloss und Stufe.
+	func close(level: int) -> void:
+		disabled = true
+		mouse_default_cursor_shape = CURSOR_ARROW
+		add_theme_stylebox_override("disabled", Ui.box(Color(1, 1, 1, 0.02), Ui.RADIUS_SMALL, 4, Color(1, 1, 1, 0.06)))
+		_picture.modulate = Color(0.5, 0.5, 0.5, 0.4)
+		Ui.tint(_title, Ui.FAINT)
+		Ui.tint(_sub, Ui.MUTED)
+		_level = level
+		show_sub(tr("Stufe %d") % level)
+		_lock = Glyph.new(&"schloss", 16, Ui.MUTED)
+		_lock.size = Vector2(16, 16)
+		_lock.position = Vector2(13, (TILE.y - 16) / 2)
+		add_child(_lock)
+
+	func _frame() -> void:
+		if _needs:
+			add_theme_stylebox_override("normal", Ui.box(Color(Ui.ACCENT, 0.12), Ui.RADIUS_SMALL, 4, Ui.ACCENT, 2))
+		elif _hot:
+			add_theme_stylebox_override("normal", Ui.box(Color(Ui.ACCENT, 0.16), Ui.RADIUS_SMALL, 4))
+		else:
+			remove_theme_stylebox_override("normal")
 
 	## Zu teuer: roter Preis, blasses Bild.
 	func show_dear(dear: bool) -> void:
 		if dear == _dear:
 			return
 		_dear = dear
-		Ui.tint(_sub, Ui.BAD if dear else Ui.TEXT)
+		_tint_sub()
 		_tint_title()
 		_picture.modulate = Color(1, 1, 1, 0.45) if dear else Color.WHITE
 
-	## Gefragte Ware: goldener Rahmen und das Mehrfache hinter dem Namen.
+	## Gefragte Ware: goldener Grund und das Mehrfache hinter dem Namen.
 	func show_hot(hot: bool) -> void:
 		if hot == _hot:
 			return
 		_hot = hot
 		_tell()
 		_tint_title()
-		if hot:
-			add_theme_stylebox_override("normal", Ui.box(Color(Ui.ACCENT, 0.16), Ui.RADIUS_SMALL, 4, Ui.ACCENT))
-		else:
-			remove_theme_stylebox_override("normal")
+		_frame()
+
+	## Solange man noch zurücknehmen kann, steht unter der Maus, womit, und was es wieder gibt.
+	func show_way_back(how: String) -> void:
+		_back = how
+		_tell()
+		show_sub(("+%s" if how else "%s") % Ui.euro(price))
+		_tint_sub()
+
+	func _tint_sub() -> void:
+		Ui.tint(_sub, Ui.MONEY if _back else Ui.BAD if _dear else Ui.TEXT)
 
 	func _tell() -> void:
-		_write(_title, "%s %s" % [tr(_name), Ui.times(Game.DEMAND_FACTOR)] if _hot else _name, Ui.SMALL)
+		_write(_title, _back if _back else "%s %s" % [tr(_name), Ui.times(Game.DEMAND_FACTOR)] if _hot else _name, Ui.SMALL)
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_TRANSLATION_CHANGED and _title:
 			_tell()
-			if price > 0:
+			if _level > 0:
+				show_sub(tr("Stufe %d") % _level)
+			elif price > 0:
 				show_sub(Ui.euro(price))
 
 	func _tint_title() -> void:
@@ -163,40 +279,57 @@ class Tile extends Button:
 
 ## Mehr Kacheln als diese und die Waren gibt es erst nach dem ersten Auftrag.
 
-## Liegt links oder rechts noch mehr, läuft der Rand dort weich aus und ein Pfeil zeigt hin, wie im Laden.
-class Edges extends Control:
-	const WIDE := 30.0
-	var _scroll: ScrollContainer
-	var _fade := GradientTexture2D.new()
-	var _shown := Vector2.ZERO
+## Kacheln liegen in zwei Reihen, gezählt wird spaltenweise: Was vorn steht, ist ohne Blättern zu sehen.
+class Shelf extends Container:
+	const ROWS := 2
+	const GAP := 6.0
 
-	func _init(scroll: ScrollContainer) -> void:
-		_scroll = scroll
-		mouse_filter = MOUSE_FILTER_IGNORE
-		var colors := Gradient.new()
-		colors.colors = [Color(Ui.SOLID, 1.0), Color(Ui.SOLID, 0.0)]
-		colors.offsets = [0.2, 1.0]
-		_fade.gradient = colors
+	static func columns(count: int) -> int:
+		return ceili(count / float(ROWS))
 
-	func _process(_delta: float) -> void:
-		var now := left()
-		if (now.x > 1.0) != (_shown.x > 1.0) or (now.y > 1.0) != (_shown.y > 1.0):
-			_shown = now
-			queue_redraw()
+	func shown() -> Array:
+		return get_children().filter(func(tile: Control) -> bool: return tile.visible)
 
-	## Wie viel links (x) und rechts (y) außerhalb liegt.
-	func left() -> Vector2:
-		return Vector2(_scroll.scroll_horizontal, (_scroll.get_child(0) as Control).size.x - _scroll.size.x - _scroll.scroll_horizontal)
+	func _get_minimum_size() -> Vector2:
+		return Vector2(maxi(columns(shown().size()), 1) * (TILE.x + GAP) - GAP, ROWS * (TILE.y + GAP) - GAP)
+
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_SORT_CHILDREN:
+			var tiles := shown()
+			for i in tiles.size():
+				fit_child_in_rect(tiles[i], Rect2(Vector2(i / ROWS, i % ROWS) * (TILE + Vector2.ONE * GAP), TILE))
+
+
+## Pfeil neben den Waren, so hoch wie beide Reihen. Am Ende ist er weg, sein Platz bleibt.
+class Arrow extends Button:
+	const WIDE := 24.0
+	const AIR := 4.0
+	var _way := 1
+	var _glide: Glide
+
+	func _init(way: int, glide: Glide) -> void:
+		_way = way
+		_glide = glide
+		focus_mode = FOCUS_NONE
+		custom_minimum_size.x = WIDE
+		mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		button_down.connect(func() -> void: glide.press(way, page()))
+		button_up.connect(glide.release)
+
+	## Eine Seite, und wo Platz ist, bleibt eine Spalte zum Wiedererkennen stehen.
+	func page() -> int:
+		var shown := roundi((_glide.get_parent() as Control).size.x / _glide.step)
+		return mini(shown, maxi(shown - 1, 3))
+
+	func more() -> bool:
+		return _glide.goal() < _glide.far() - 1.0 if _way > 0 else _glide.goal() > 1.0
+
+	func _process(delta: float) -> void:
+		modulate.a = move_toward(modulate.a, 1.0 if more() else 0.0, delta * 8.0)
 
 	func _draw() -> void:
-		var middle := roundf(size.y / 2)
-		if _shown.x > 1.0:
-			draw_texture_rect(_fade, Rect2(0, 0, WIDE, size.y), false)
-			draw_polyline([Vector2(15, middle - 9), Vector2(7, middle), Vector2(15, middle + 9)], Ui.TEXT, 2.5, true)
-		if _shown.y > 1.0:
-			# Umgedreht gezeichnet: Die Breite ist negativ.
-			draw_texture_rect(_fade, Rect2(size.x - WIDE, 0, -WIDE, size.y), false)
-			draw_polyline([Vector2(size.x - 15, middle - 9), Vector2(size.x - 7, middle), Vector2(size.x - 15, middle + 9)], Ui.TEXT, 2.5, true)
+		var tip := size / 2 + Vector2(_way * 4.5, 0)
+		draw_polyline([tip + Vector2(-_way * 9, -10), tip, tip + Vector2(-_way * 9, 10)], Ui.TEXT, 2.5, true)
 
 
 const FIRST_TOOLS: Array[StringName] = [&"boden", &"regal", &"bt"]
@@ -207,8 +340,13 @@ var _game: Game
 var _tools := {}
 var _goods := {}
 var _pictures: Pictures
-var _supply: HBoxContainer
+var _supply := Shelf.new()
+## Ware, die es erst ab einer höheren Lagerstufe gibt.
+var _locked: Dictionary[StringName, Tile] = {}
+var _basket := {}
 var _roll := ScrollContainer.new()
+var _glide := Glide.new(_roll, TILE.x + Shelf.GAP)
+var _arrows: Array[Arrow] = []
 var _hall: Tile
 ## Läuft nach dem ersten Druck auf die Halle: Erst der zweite baut.
 var _hall_ask: SceneTreeTimer
@@ -233,6 +371,7 @@ func _init(game: Game, pictures: Pictures) -> void:
 	_game = game
 	var rows := Ui.column(self, 10)
 	_report = ReportRow.new(game, pictures.goods)
+	_report.missing.pressed.connect(order_missing)
 	rows.add_child(_report)
 	var over := Control.new()
 	over.mouse_filter = MOUSE_FILTER_IGNORE
@@ -262,7 +401,7 @@ func _init(game: Game, pictures: Pictures) -> void:
 	var red := Color(0.9, 0.1, 0.06)
 	var side := Vector3(0.9, 0.5, -0.8)
 
-	var build := _group("Bauen")
+	var build := _shelf("Bauen")
 	# Regale gibt es erst zu kaufen, wenn eine Ware hineingehört.
 	if Goods.of(&"boden"):
 		_tool(build, &"boden", pictures.of(pictures.floor_row(), Vector3(-0.9, 0.9, 1.0)), planner)
@@ -276,25 +415,23 @@ func _init(game: Game, pictures: Pictures) -> void:
 	_hall.show_sub(Ui.euro(_hall.price))
 	build.add_child(_hall)
 
-	var vehicles := _group("Fahrzeuge")
+	var vehicles := _shelf("Fahrzeuge")
 	for item: StringName in Planner.ITEMS:
 		if not Planner.STORES.has(item):
 			_tool(vehicles, item, pictures.of(planner.model(item), side), planner)
 
 	_pictures = pictures
-	_supply = _group("Ware bestellen · je Palette")
-	var shelf := _supply.get_parent()
-	shelf.remove_child(_supply)
+	var shelf := _group("Ware bestellen · je Palette")
 	_roll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	_roll.size_flags_vertical = SIZE_EXPAND_FILL
-	_roll.scroll_horizontal_custom_step = TILE.x + 6.0
-	var window := MarginContainer.new()
-	window.size_flags_vertical = SIZE_EXPAND_FILL
-	shelf.add_child(window)
-	window.add_child(_roll)
+	_arrows = [Arrow.new(-1, _glide), Arrow.new(1, _glide)]
+	shelf.add_theme_constant_override("separation", int(Arrow.AIR))
+	shelf.add_child(_arrows[0])
+	shelf.add_child(_roll)
+	shelf.add_child(_arrows[1])
 	_roll.add_child(_supply)
-	window.add_child(Edges.new(_roll))
+	# Das Rad blättert auch, wenn der Zeiger knapp daneben auf der Leiste liegt.
+	gui_input.connect(_glide.take)
 	_add_goods()
 	visibility_changed.connect(_open_needed)
 	var row := in_order()
@@ -321,55 +458,104 @@ func _add_goods() -> void:
 	for good in Goods.listed():
 		if _goods.has(good) or not _pictures.goods.has(good):
 			continue
-		var tile := Tile.new(Goods.all()[good].name, _pictures.goods[good], _game.order_goods.bind(good))
+		var tile := Tile.new(Goods.all()[good].name, _pictures.goods[good], _order.bind(good))
+		tile.show_kind(Goods.trait_of(good))
 		tile.gui_input.connect(_take_back.bind(good))
 		_goods[good] = tile
 		_supply.add_child(tile)
 		_watch(tile)
-		# Wer auf eine angeschnittene Kachel zeigt, holt sie ganz herein. So geht es auch mit dem Gamepad.
-		tile.mouse_entered.connect(bring.bind(tile))
-	# Was sonst leer bliebe, gehört den Waren.
-	_roll.get_parent().get_parent().size_flags_horizontal = SIZE_EXPAND_FILL if _goods.size() > LEAST else SIZE_FILL
+	# Was erst später kommt, steht am Ende, damit man sieht, worauf man hinarbeitet.
+	for tile: Tile in _locked.values():
+		_supply.remove_child(tile)
+		tile.queue_free()
+	_locked.clear()
+	for good: StringName in Goods.locked().slice(0, PREVIEW):
+		if _pictures.goods.has(good):
+			var tile := Tile.new(Goods.all()[good].name, _pictures.goods[good], func() -> void: pass)
+			tile.close(Goods.level_of(good))
+			tile.show_kind(Goods.trait_of(good))
+			_locked[good] = tile
+			_supply.add_child(tile)
+	_sort_goods()
 	_fit_goods()
 
 
-## Alle Waren nebeneinander, solange der Rand sie lässt. Erst dann rollt die Leiste, und die angeschnittene Kachel zeigt es.
+## So viele Spalten, wie der Rand lässt, immer ganze. Fehlt Platz, stehen die Pfeile daneben.
 func _fit_goods() -> void:
 	if not is_inside_tree():
 		return
-	var all := _goods.size() * (TILE.x + 6.0) - 6.0
-	var others := _row.get_combined_minimum_size().x - _roll.custom_minimum_size.x
-	var frame := get_theme_stylebox("panel").get_minimum_size().x
-	var free := get_parent_area_size().x - 2 * Ui.MARGIN - frame - others
-	var wide := clampf(free, minf(all, LEAST * (TILE.x + 6.0) - 6.0), all)
+	var all := Shelf.columns(_goods.size() + _locked.size())
+	var others := 0.0
+	for group: Control in _row.get_children():
+		if not group.is_ancestor_of(_supply):
+			others += group.get_combined_minimum_size().x + _row.get_theme_constant("separation")
+	var free := get_parent_area_size().x - 2 * Ui.MARGIN - get_theme_stylebox("panel").get_minimum_size().x - others + Shelf.GAP
+	var fits := int(free / _glide.step) >= all
+	for arrow in _arrows:
+		arrow.visible = not fits
+	if not fits:
+		free -= 2 * (Arrow.WIDE + Arrow.AIR)
+	var wide := clampi(int(free / _glide.step), mini(all, LEAST), maxi(all, 1)) * _glide.step - Shelf.GAP
 	if not is_equal_approx(wide, _roll.custom_minimum_size.x):
 		_roll.custom_minimum_size.x = wide
 
 
-## Beim Öffnen steht da, was einem Auftrag fehlt.
-func _open_needed() -> void:
-	if not is_visible_in_tree():
-		return
-	# Zuerst die Ware, zu der der Wegweiser schickt.
+## Vorn liegt, was gebraucht wird: wohin der Wegweiser schickt, was Aufträgen fehlt, was gefragt ist, dann was knapp ist.
+## Nur beim Öffnen und wenn Neues dazukommt, damit unter dem Zeiger nichts wandert.
+func _sort_goods() -> void:
+	var supply := Supply.of(_game)
 	var step := Guide.next_step(_game) if _game.player else {}
-	if step.get("note", "") == "bestellen" and _goods.has(step.good):
-		show_good(step.good)
-		return
-	var there := _game.stock()
-	for order in _game.orders:
-		for good: StringName in order.lines:
-			if there.get(good, 0) + _game.crates_coming(good) < order.lines[good] and _goods.has(good):
-				show_good(good)
-				return
+	var rank := func(good: StringName) -> int:
+		if step.get("note", "") == "bestellen" and step.good == good:
+			return 0
+		var state: int = supply[good].state if supply.has(good) else Supply.CALM
+		return 1 if state == Supply.MISSING else 2 if state == Supply.COMING and supply[good].need > supply[good].have else 3 if good == _game.demand \
+				else 4 if state == Supply.TIGHT else 5 if supply.has(good) and supply[good].need > 0 else 6
+	var line := _goods.keys()
+	var place := {}
+	for i in line.size():
+		place[line[i]] = rank.call(line[i]) * 1000 + i
+	line.sort_custom(func(one: StringName, other: StringName) -> bool: return place[one] < place[other])
+	for i in line.size():
+		_supply.move_child(_goods[line[i]], i)
 
 
-## Rollt eine Ware ganz ins Bild, auch unter dem weichen Rand hervor. Wahr, wenn sich dafür etwas bewegt hat.
+## Ein Klick holt alles, was von dieser Ware fehlt, sonst eine Palette.
+func _order(good: StringName) -> void:
+	for i in maxi(Supply.of(_game)[good].pallets, 1):
+		if (i > 0 and _game.money < _game.delivery_price(good)) or not _game.order_goods(good):
+			break
+	refresh()
+
+
+## Alles, was offenen Aufträgen fehlt, auf einmal.
+func order_missing(good_at_hand := &"") -> void:
+	var goods: Array = Supply.basket(_game, Supply.of(_game)).goods
+	if goods.is_empty() and good_at_hand:
+		goods = [good_at_hand]
+	for good: StringName in goods:
+		if not _game.order_goods(good):
+			break
+	refresh()
+
+
+## Wohin das Steuerkreuz springt: alle Kacheln, dann der Knopf für alles Fehlende.
+func stops() -> Array:
+	return in_order() + ([_report.missing] if _report.missing.mouse_filter == MOUSE_FILTER_STOP else [])
+
+
+func _open_needed() -> void:
+	if is_visible_in_tree():
+		_sort_goods()
+		_glide.jump(0)
+
+
+## Holt eine Ware ins Bild. Wahr, wenn sich dafür etwas bewegt hat.
 func bring(tile: Control) -> bool:
-	var before := _roll.scroll_horizontal
+	var before := _glide.at()
 	if tile in _goods.values():
-		var from := tile.position.x
-		_roll.scroll_horizontal = int(clampf(before, from + tile.size.x + Edges.WIDE - _roll.size.x, from - Edges.WIDE))
-	return _roll.scroll_horizontal != before
+		_glide.jump(clampf(_glide.goal(), tile.position.x + tile.size.x - _roll.size.x, tile.position.x))
+	return _glide.at() != before
 
 
 func show_good(good: StringName) -> void:
@@ -412,8 +598,9 @@ func tiles() -> Array:
 func in_order() -> Array:
 	var result := []
 	for group in _row.get_children():
-		var tiles_there: Node = group.get_child(1) if not group.get_child(1).is_ancestor_of(_supply) else _supply
-		result.append_array(tiles_there.get_children().filter(func(tile: Node) -> bool: return tile is Tile))
+		var inside: Node = group.get_child(1)
+		var tiles_there: Node = _supply if inside.is_ancestor_of(_supply) else inside.get_child(0)
+		result.append_array(tiles_there.get_children().filter(func(tile: Node) -> bool: return tile is Tile and not tile.disabled))
 	return result
 
 
@@ -467,8 +654,10 @@ func _show_ask() -> void:
 
 func refresh() -> void:
 	var stock := _game.stock()
-	if _goods.size() < Goods.listed().size():
+	if _goods.size() < Goods.listed().size() or _locked.size() < mini(PREVIEW, Goods.locked().size()):
 		_add_goods()
+	var supply := Supply.of(_game)
+	_report.basket = Supply.basket(_game, supply)
 	_report.refresh(stock, full)
 	_show_first_tools()
 	for good: StringName in _goods:
@@ -477,7 +666,7 @@ func refresh() -> void:
 		tile.show_hot(good == _game.demand)
 		_show_way_back(tile, good)
 		tile.show_rank(tile == _pointed, _game.progress.good_level(good), _game.progress.good_part(good))
-		_show_supply(tile, good, stock.get(good, 0) + _game.player.carried.count(good))
+		_show_supply(tile, supply[good])
 	_show_ask()
 	for tile: Tile in tiles():
 		tile.show_dear(_game.money < tile.price)
@@ -537,9 +726,9 @@ func _benefit() -> Array[String]:
 		var places := Planner.places(kind)
 		return [tr("+%d Plätze") % places, tr("%d frei") % free, tr("%d von %d belegt%s. Je %d in einer Reihe +%s Erlös, jetzt +%s.") % [shelves.x, shelves.y,
 				tr(", es wird eng") if free < places else "", RackRows.GROUP, RackRows.percent(1), RackRows.percent(_game.progress.rows)]]
-	var title: String = Planner.ITEMS[_tools.find_key(_pointed)].name
+	var title: String = Planner.ITEMS[kind].name
 	var there := get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle.title == title).size()
-	if title == "BT":
+	if kind == &"langer_bt":
 		return ["+1 %s" % tr(title), "3 Paletten", tr("3 Paletten auf einmal, schneller als die Ameise. Du hast %d.") % there]
 	return ["+1 %s" % tr(title), tr("%d da") % there, tr("Du hast %d. Dein Personal braucht nichts davon.") % there]
 
@@ -563,10 +752,10 @@ func _more_crates(count: int) -> String:
 func _show_way_back(tile: Tile, good: StringName) -> void:
 	var delivery := _game.open_delivery(good)
 	if delivery.is_empty():
-		tile.show_sub(Ui.euro(tile.price))
+		tile.show_way_back("")
 		tile.show_countdown(0.0)
 	else:
-		tile.show_sub("Zurück: B" if Pad.active else "Rechtsklick: weg")
+		tile.show_way_back("" if tile != _pointed else "Zurück: B" if Pad.active else "Rechtsklick")
 		tile.show_countdown((delivery.timer as SceneTreeTimer).time_left / Game.DELIVERY_TIME)
 
 
@@ -585,21 +774,25 @@ func report_row() -> ReportRow:
 	return _report
 
 
-## Vorrat gegen alle offenen Aufträge gerechnet: Was fehlt, steht rot da, was knapp wird, gelb.
-func _show_supply(tile: Tile, good: StringName, there: int) -> void:
-	var wanted := 0
-	for order in _game.orders:
-		wanted += order.lines.get(good, 0)
-	var left := there - wanted
-	if left < 0:
-		if _game.crates_coming(good) > 0:
-			tile.show_badge("kommt", Ui.ACCENT)
-		else:
-			tile.show_badge("−%d" % -left, Ui.BAD)
-	elif _game.crates_coming(good) > 0:
-		tile.show_badge("%d + %d" % [there, _game.crates_coming(good)], Ui.ACCENT)
-	else:
-		tile.show_badge(str(there), Ui.BAD if there == 0 else Ui.ACCENT if left < Goods.per_pallet(good) / 2 else Ui.MUTED)
+## Vorrat gegen alle offenen Aufträge gerechnet: Was fehlt, trägt den Wagen und die Zahl der Paletten, was kommt, den Lkw.
+func _show_supply(tile: Tile, now: Dictionary) -> void:
+	match now.state:
+		Supply.MISSING: tile.show_badge(str(now.pallets), Ui.ACCENT, &"einkaeufer")
+		Supply.COMING: tile.show_badge(str(_pallets(now.coming, tile)), Ui.TEXT, &"unterwegs")
+		Supply.TIGHT: tile.show_badge(str(now.have), Ui.WARN)
+		_: tile.show_badge(str(now.have), Ui.MUTED)
+	tile.show_need(now.state == Supply.MISSING)
+	tile.show_use(now.have, now.coming, now.need, now.state in [Supply.MISSING, Supply.TIGHT])
+
+
+func _pallets(crates: int, tile: Tile) -> int:
+	return ceili(crates / float(Goods.per_pallet(_goods.find_key(tile))))
+
+
+func _shelf(title: String) -> Shelf:
+	var result := Shelf.new()
+	_group(title).add_child(result)
+	return result
 
 
 func _group(title: String) -> HBoxContainer:
@@ -608,7 +801,7 @@ func _group(title: String) -> HBoxContainer:
 	return Ui.row(lines, 6)
 
 
-func _tool(group: HBoxContainer, item: StringName, picture: Texture2D, planner: Planner) -> void:
+func _tool(group: Container, item: StringName, picture: Texture2D, planner: Planner) -> void:
 	var data: Dictionary = Planner.ITEMS[item]
 	var tile := Tile.new(data.name, picture, planner.select.bind(item), true)
 	tile.price = data.price

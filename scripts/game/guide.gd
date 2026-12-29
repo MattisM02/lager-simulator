@@ -191,7 +191,7 @@ static func _next_step(game: Game) -> Dictionary:
 		# Gestapelte Packungen gehen nur von oben herunter: Was über der falschen steht, kommt erst daneben.
 		if extra > 0 and pallet.stack and (player.carried or pallet.stack.pieces[-1].good != good):
 			var under := _step(Words.of("%d× %s zu viel") % [extra, Goods.title(good)], pallet.global_position, 1.0, &"", &"abstellen", "umstapeln")
-			under["key"] = "turn_pack"
+			under["key"] = "interact"
 			if player.carried:
 				under.text = Words.of("%d× %s zu viel: daneben abstellen") % [extra, Goods.title(good)]
 				under["key"] = "put_down"
@@ -210,7 +210,7 @@ static func _next_step(game: Game) -> Dictionary:
 	var stuck: bool = plan.rest and not plan.hand and _heavier(order, contents, player.carried.back()).is_empty()
 	if _must_clear(pallet, order, plan.rest, stuck):
 		var again := _step("So passt nicht alles darauf: wieder herunternehmen", pallet.global_position, 1.0, &"", &"abstellen", "umstapeln")
-		again["key"] = "turn_pack"
+		again["key"] = "interact"
 		if player.carried:
 			again.text = "So passt nicht alles darauf: daneben abstellen"
 			again["key"] = "put_down"
@@ -613,7 +613,7 @@ static func _put_there(text: String, spot: Vector3, good: StringName, vehicle: V
 ## Eine angefangene Auftragspalette, die jemand abgesetzt hat.
 static func _started(player: Player, open: Array[Order]) -> Pallet:
 	return _nearest(player, player.get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool:
-			return pallet.rack == null and pallet.collision_layer != 0 and not _blocks_inbound(pallet) and _is_begun(pallet, open))) as Pallet
+			return pallet.rack == null and pallet.collision_layer != 0 and pallet.staged == null and not _blocks_inbound(pallet) and _is_begun(pallet, open))) as Pallet
 
 
 ## Liegt nur darauf, was einer der Aufträge will?

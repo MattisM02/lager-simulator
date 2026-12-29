@@ -57,7 +57,15 @@ var hum_pitch := 1.0
 var has_motor := true
 ## Ausbauten: schnellerer Antrieb und schnellere Gabel.
 var drive_factor := 1.0
+## So viel mehr Querbeschleunigung hält die Ladung aus (Ausbau „Ladung sichern“), siehe RideLoad.
+var load_hold := 1.0
 var fork_factor := 1.0
+## Weitere Ausbauten: Antritt, Bremse, Halt in Kurven, wie viel der volle Einschlag noch bremst und wie viel man von schwerer Ladung spürt.
+var start_factor := 1.0
+var brake_factor := 1.0
+var grip_factor := 1.0
+var curve_loss := 1.0
+var load_share := 1.0
 ## Sichtbare Stufen von Motor und Hydraulik und ihre Teile, siehe Tuning.
 var tuned := Vector2i.ZERO
 var extras: Array[Node3D] = []
@@ -74,6 +82,8 @@ var lifting := 0
 var fork_height := 0.0
 var load_pallet: Pallet
 var driver: Player
+## Wer vom Personal darauf sitzt, siehe StaffDrive.
+var worker: Node3D
 ## So viel vom Höchsttempo bleibt bei vollem Einschlag, siehe Balance.
 var curve := 1.0
 var _bend := 0.0
@@ -173,6 +183,7 @@ func _ready() -> void:
 		worn = int(Wear.is_medium(Vector2(position.x, position.z), hash(title)))
 	Wear.build(worn == 1, _build)
 	Geo.far_twins(self, FAR_LOOK)
+	LoadRoom.trace(self, false)
 	Geo.join_shadows(self)
 	if not shades.is_empty():
 		var spots := Geo.new()
@@ -199,13 +210,15 @@ func _physics_process(delta: float) -> void:
 	var turn := 0.0
 	var brake := false
 	var lift := 0.0
-	if driver and driver.has_control():
-		throttle = _press_wish(clampf(Input.get_axis("move_back", "move_forward") + Pad.triggers(), -1.0, 1.0), delta)
+	if driver and driver.can_move():
+		# Von oben gehören die Schultertasten dem Zoom und R und F der Planung.
+		var near := driver.has_control()
+		throttle = _press_wish(clampf(Input.get_axis("move_back", "move_forward") + (Pad.triggers() if near else 0.0), -1.0, 1.0), delta)
 		turn = Input.get_axis("move_right", "move_left")
 		brake = Input.is_action_pressed("jump") or driver.getting_off
 		if Assist.docks():
 			turn = Docking.steer(self, throttle, turn)
-		lift = Input.get_axis("fork_down", "fork_up")
+		lift = Input.get_axis("fork_down", "fork_up") if near else 0.0
 		_freeing.watch(self, throttle, delta)
 	elif pilot:
 		var will := pilot.steer(delta)
@@ -280,14 +293,14 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var hold := slick
 	_brakes = absf(speed) > 0.1 and (brake or speed * throttle < 0.0)
 	# Schwere Ladung fährt langsamer an, bremst länger und rutscht in Kurven eher; Leichtes merkt man kaum.
-	var heavy := heft()
+	var heavy := heft() * load_share
 	var loaded := lerpf(Balance.LOAD_SPEED.x, Balance.LOAD_SPEED.y, heavy) if heavy > 0.0 else 1.0
-	hold *= lerpf(1.0, Balance.LOAD_BRAKE, heavy)
+	hold *= lerpf(1.0, Balance.LOAD_BRAKE, heavy) * brake_factor
 	# Erst wer länger einschlägt, wird langsamer: Kurzes Gegenlenken und Rückwärtsfahren kosten kein Tempo.
 	_bend = move_toward(_bend, absf(turn), delta / Balance.CURVE_TIME)
 	# Mit hoher Gabel fährt man langsam.
 	var lifted := remap(clampf(fork_height, 0.6, 2.5), 0.6, 2.5, 1.0, Balance.RAISED_PACE)
-	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted * drive_factor * (lerpf(1.0, curve, _bend) if throttle > 0.0 else 1.0)
+	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted * drive_factor * (1.0 - (1.0 - curve) * _bend * curve_loss if throttle > 0.0 else 1.0)
 	if rolling > 0.0 and (driver or pilot or is_zero_approx(speed)):
 		rolling = 0.0
 	if rolling > 0.0:
@@ -304,7 +317,7 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	else:
 		# Kräftiger Antritt, der zum Höchsttempo hin sanft ausläuft.
 		var left := 1.0 - absf(speed / target)
-		speed = move_toward(speed, target, acceleration * drive_factor * lerpf(1.0, Balance.LOAD_START, heavy) * lerpf(0.35, 1.25, left) * delta)
+		speed = move_toward(speed, target, acceleration * drive_factor * start_factor * lerpf(1.0, Balance.LOAD_START, heavy) * lerpf(0.35, 1.25, left) * delta)
 
 	if port and port.charger:
 		var held := port.leash(speed, _after(0.0, delta), self)
@@ -312,7 +325,7 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 			# Das Kabel ist straff: ein Ruck, und es steht.
 			_tilt_velocity.x += speed * 0.4
 		speed = held
-	var limit := minf(max_steer, atan(grip * slick * lerpf(1.0, Balance.LOAD_GRIP, heavy) * wheelbase / maxf(speed * speed, 0.01)))
+	var limit := minf(max_steer, atan(grip * grip_factor * slick * lerpf(1.0, Balance.LOAD_GRIP, heavy) * wheelbase / maxf(speed * speed, 0.01)))
 	var rate := steer_speed * (Balance.STEER_BACK if is_zero_approx(turn) or turn * steer < 0.0 else 1.0)
 	_turn_wheel(turn * limit, rate, delta)
 

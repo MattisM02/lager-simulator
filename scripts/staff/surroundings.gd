@@ -52,7 +52,10 @@ func refresh(game: Game, members: Array[CrewMember]) -> void:
 	blocks.clear()
 	walkers.clear()
 	var parked := []
-	for vehicle: Vehicle in game.get_tree().get_nodes_in_group("vehicles"):
+	var vehicles := game.get_tree().get_nodes_in_group("vehicles")
+	if game.stower and game.stower.truck:
+		vehicles.append(game.stower.truck)
+	for vehicle: Vehicle in vehicles:
 		var block := _of_vehicle(vehicle)
 		if block:
 			blocks.append(block)

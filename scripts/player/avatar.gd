@@ -54,7 +54,12 @@ var _pace := 0.0
 var _heading := 0.0
 ## Hält Packungen seitlich statt Kisten am Griff.
 var hugs := false
-var _carry_hands: Array[Node3D] = []
+var _carry_hands: Array[PalmRest] = []
+var _free: Array[bool] = [false, false]
+## Lehnt sich gegen das Gewicht zurück (rad) und geht unter der Last in die Knie (0 bis 1).
+var strain := 0.0
+## Bückt sich nach etwas am Boden (0 bis 1).
+var stoop := 0.0
 ## Hände über dem Kopf, und wie lange noch gejubelt wird.
 var _cheer_hands: Array[Node3D] = []
 var _cheer := 0.0
@@ -112,8 +117,8 @@ func _ready() -> void:
 		_rig.face = WorkerFace.new(_model.get_node("Skeleton3D"))
 		_rig.face.mood.merge(outfit.get("mood", {}), true)
 	for side: float in [-1.0, 1.0]:
-		var hand := Node3D.new()
-		hand.position = Vector3(side * 0.29, 1.03, -0.46)
+		var hand := PalmRest.new()
+		hand.transform = Transform3D(Basis(Vector3(0, 0, side), Vector3(side, 0, 0), Vector3(0, -1, 0)) * Basis(), Vector3(side * 0.29, 1.03, -0.46))
 		add_child(hand)
 		_carry_hands.append(hand)
 		var high := Node3D.new()
@@ -253,11 +258,13 @@ func equip(shoes: int, harness: int, level: int) -> void:
 	_helmet_look.set_shader_parameter("rough", 0.18 if level >= GOLD_HELMET else 0.35)
 
 
-## Wo die Kisten gerade sind, im Raum der Figur: Die linke Hand hält die untere,
-## die rechte ist an der Kiste bei right. half: halbe Breite dessen, was sie halten.
-func hold(lowest: Vector3, right: Vector3, half: float) -> void:
-	_carry_hands[0].position = lowest + Vector3(-half, GRIP_UP, 0.06)
-	_carry_hands[1].position = right + Vector3(half, GRIP_UP, 0.06)
+## Wo die Hände an der Ware liegen, im Raum der Figur: [links, rechts] wie aus HoldPose.hands, {} = freie Hand.
+func hold(rests: Array[Dictionary]) -> void:
+	for i in 2:
+		_free[i] = rests[i].is_empty()
+		if rests[i]:
+			_carry_hands[i].transform = rests[i].at
+			_carry_hands[i].bend = rests[i].bend
 
 
 func _hold_cup() -> void:
@@ -428,7 +435,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	if _cup:
 		_cup.hide()
 	_rig.on_floor = vehicle == null
-	_rig.low = low if vehicle == null else 0.0
+	_rig.low = maxf(low, stoop if not first_person else 0.0) if vehicle == null else 0.0
 	_rig.flat = flat
 	_rig.at_ease = vehicle == null and low <= 0.0 and speed < 0.1 and not carrying and not has_break and _cheer <= 0.0
 	if vehicle:
@@ -440,7 +447,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 			_rig.hip = (vehicle.hip - vehicle.seat).rotated(Vector3.UP, -vehicle.seat_turn)
 	else:
 		if carrying:
-			_rig.hands = _carry_hands
+			_rig.hands = [null if _free[0] else _carry_hands[0], null if _free[1] else _carry_hands[1]] as Array[Node3D]
 		elif _cheer > 0.0:
 			for i in 2:
 				# Die Fäuste pumpen zweimal nach oben.
@@ -481,6 +488,8 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		var stance: Vector3 = outfit.get("stance", Vector3.ZERO)
 		_rig.sway += Vector2(stance.x, stance.y)
 		_rig.nod += stance.z
+		if carrying:
+			_rig.sway.x -= strain
 	if first_person:
 		_rig.sway = _rig.sway.limit_length(FIRST_SWAY)
 	_pace = speed

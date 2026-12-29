@@ -8,6 +8,8 @@ const SOLID := Color(0.06, 0.075, 0.1, 0.97)
 const RAISED := Color(1, 1, 1, 0.065)
 const EDGE := Color(1, 1, 1, 0.11)
 const ACCENT := Color(1.0, 0.7, 0.1)
+## Reicht nur knapp.
+const WARN := Color(0.95, 0.86, 0.5)
 const MONEY := Color(0.45, 0.93, 0.55)
 const BAD := Color(1.0, 0.45, 0.38)
 const TEXT := Color(0.95, 0.96, 0.98)
