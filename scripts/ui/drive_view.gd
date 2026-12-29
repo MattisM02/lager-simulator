@@ -19,6 +19,7 @@ var pedals := Vector2.INF
 var _game: Game
 var _drive: Drive
 var _scene: DriveScene
+var _view: SubViewport
 var _calm: Meter
 var _teach: PanelContainer
 ## Was gerade zur Wahl steht, und danach kurz, was daraus wurde.
@@ -48,20 +49,27 @@ func _init(game: Game, drive: Drive) -> void:
 
 func _ready() -> void:
 	var root := get_viewport()
-	var frame := SubViewportContainer.new()
+	_view = SubViewport.new()
+	_view.own_world_3d = true
+	_view.msaa_3d = root.msaa_3d
+	# Das FSR 2 der Halle bräuchte hier eigene Shader; SMAA mit FSR 1 glättet genug und hält nicht auf.
+	_view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if root.scaling_3d_scale < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	_view.scaling_3d_scale = root.scaling_3d_scale
+	_view.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if root.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED else root.screen_space_aa
+	_view.handle_input_locally = false
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_view)
+	# In den Bildpunkten des Fensters, nicht in denen der Oberfläche: Ein SubViewportContainer rechnete nur 720 Zeilen.
+	_fit()
+	get_window().size_changed.connect(_fit)
+	var frame := TextureRect.new()
+	frame.texture = _view.get_texture()
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	frame.set_anchors_preset(PRESET_FULL_RECT)
-	frame.stretch = true
 	frame.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(frame)
-	var view := SubViewport.new()
-	view.own_world_3d = true
-	view.msaa_3d = root.msaa_3d
-	view.screen_space_aa = root.screen_space_aa
-	view.scaling_3d_scale = root.scaling_3d_scale
-	view.handle_input_locally = false
-	frame.add_child(view)
 	_scene = DriveScene.new(_game, _drive)
-	view.add_child(_scene)
+	_view.add_child(_scene)
 	# Das Lager ruht so lange: nicht zu sehen, nicht zu hören.
 	root.disable_3d = true
 	root.audio_listener_enable_3d = false
@@ -75,6 +83,10 @@ func _ready() -> void:
 		_sounds[id] = player
 	for id: StringName in [&"keys", &"car_door", &"car_start"]:
 		_shot(id)
+
+
+func _fit() -> void:
+	_view.size = Vector2i(get_viewport_rect().size * get_viewport().get_screen_transform().get_scale()).max(Vector2i(64, 64))
 
 
 func _exit_tree() -> void:

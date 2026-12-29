@@ -77,6 +77,12 @@ func _ride(game: Game, args: PackedStringArray) -> void:
 	var next := 0.5
 	var shot := 0
 	var worst := 0.0
+	# Die Zeit der Grafikkarte zählt auch dann, wenn auf dem Rechner nebenbei viel läuft.
+	var card := 0.0
+	var screens: Array[RID] = []
+	for screen: SubViewport in view.drive.find_children("*", "SubViewport", true, false):
+		screens.append(screen.get_viewport_rid())
+		RenderingServer.viewport_set_measure_render_time(screens[-1], true)
 	var sum := 0.0
 	var frames := 0
 	while view.drive:
@@ -93,15 +99,17 @@ func _ride(game: Game, args: PackedStringArray) -> void:
 		await process_frame
 		var spent := (Time.get_ticks_usec() - start) / 1000.0
 		frames += 1
-		if frames > 60:
+		if frames > 60 and view.drive:
 			sum += spent
+			for screen in screens:
+				card += RenderingServer.viewport_get_measured_render_time_gpu(screen)
 			worst = maxf(worst, spent)
 		if view.drive and route.seconds >= next:
 			next += 1.0 if route.seconds >= dense.x and route.seconds < dense.y else 5.0
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(args[0].path_join("fahrt_%02d.png" % shot))
 			shot += 1
-	print("Fahrt %s: %.1f ms im Schnitt, schlimmstes Bild %.0f ms" % [game.day.number, sum / maxf(frames - 60, 1), worst])
+	print("Fahrt %s: %.1f ms im Schnitt, davon Grafikkarte %.1f ms, schlimmstes Bild %.0f ms" % [game.day.number, sum / maxf(frames - 60, 1), card / maxf(frames - 60, 1), worst])
 	for i in 60:
 		await process_frame
 	await RenderingServer.frame_post_draw
