@@ -1003,7 +1003,8 @@ func _show_mark() -> void:
 		# Neben dem BT zeigt der Rahmen, was Q wieder herunternähme, aber nur, wenn man es ansieht.
 		pallet = _stack_in_reach()
 	if pallet and pallet.stack:
-		var piece := piece_in_view(pallet)
+		# Kippt der Stapel schon, zählt der rote Rahmen; der gelbe stünde sonst am alten Platz.
+		var piece: Stack.Piece = null if pallet.is_warning() else piece_in_view(pallet)
 		if piece:
 			var size := piece.size()
 			mark.show_at(pallet.frame_of(AABB(piece.at + Vector3(-size.x / 2, Pallet.SIZE.y, -size.z / 2), size)), -1 if piece.risk >= 0.5 or piece.hurt else 0)

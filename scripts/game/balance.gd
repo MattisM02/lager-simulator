@@ -72,7 +72,7 @@ const CARRIED_GRIPS := 2
 ## Der Wegweiser schickt erst das Fahrzeug nachholen, wenn die Ware so weit davon weg liegt (m) und es bei allem,
 ## was noch fehlt, zusammen so viel Weg spart (m, je Gang einmal gezählt).
 const RIDE_FROM := 12.0
-const RIDE_WORTH := 45.0
+const RIDE_WORTH := 36.0
 ## Höher als das (m, ab Holzfläche) lässt sich nichts stellen, und so hoch (m, ab Boden) sind Aufträge geplant.
 const STACK_TOP := 1.856
 const STACK_PLAN := Vector2(1.8, 1.95)

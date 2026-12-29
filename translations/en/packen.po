@@ -354,3 +354,6 @@ msgstr "%s goes on later: put it down beside"
 
 msgid "später"
 msgstr "later"
+
+msgid "umstapeln"
+msgstr "restack"
