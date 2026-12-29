@@ -223,10 +223,15 @@ func cheapest() -> StringName:
 
 
 func price(id: StringName) -> int:
+	return price_at(id, count(id))
+
+
+## Preis der nächsten Stufe oder Kraft, wenn schon so viele da sind.
+func price_at(id: StringName, had: int) -> int:
 	if entry(id).has("prices"):
 		var prices: Array = entry(id).prices
-		return prices[mini(count(id), prices.size() - 1)]
-	var exact := float(entry(id).base) * pow(entry(id).growth, count(id))
+		return prices[mini(had, prices.size() - 1)]
+	var exact := float(entry(id).base) * pow(entry(id).growth, had)
 	return roundi(exact / 10.0) * 10
 
 
