@@ -163,11 +163,13 @@ func _next_point(to: Vector3) -> Vector3:
 	return to
 
 
-## So viele Bilder sucht der Bot mit den Gabeln nach der Palette; ein Mensch braucht dafür höchstens so lange.
+## So viele Bilder (gezählt über _frame, auch während einer Taste) sucht der Bot mit den Gabeln nach der Palette; ein Mensch braucht dafür höchstens so lange.
 const PATIENT := 40 * 60
 const LIFTING := 12 * 60
 var _fumbles := 0
 var _had_load := false
+var _since_fumble := 0
+var _drove := 0
 
 
 ## In engen Reihen rangiert der Bot schlechter als jeder Mensch: Dann steht die Palette nach der Zeit von selbst im Regal.
@@ -191,12 +193,17 @@ func _store_by_hand() -> void:
 			return
 
 
+	var free := get_nodes_in_group("stores").map(func(rack: Store) -> String: return "%s %d" % [rack.kind(), rack.slots.count(null)])
+	print("%5.1f s  NICHT abgekürzt: %s, Fächer frei %s" % [_frame / 60.0, pallet.contents() if pallet else {}, free])
+
+
 ## Umstapeln und ausstempeln geht nur zu Fuß.
 func _drive(step: Dictionary) -> void:
 	var storing: bool = step.get("text", "") == "Palette aufnehmen" or step.sign == &"fach"
 	# Die Gabel ins obere Fach heben kann der Testspieler nicht: Nach kurzer Zeit hat er die Palette einfach darauf.
 	var lowering: bool = step.sign == &"palette" and step.good != &"" and step.at.y > Guide.HAND_HEIGHT
 	if lowering and _fumbles > LIFTING:
+		_since_fumble = _frame
 		_fumbles = 0
 		_player.vehicle.grab(_game.sources_of(step.good)[0])
 		_happens("Heruntergeholt", "abgekürzt")
@@ -213,9 +220,13 @@ func _drive(step: Dictionary) -> void:
 		return
 	# Aufnehmen und Abstellen zählen getrennt: Die Zeit misst ein Festhängen, nicht die ganze Fuhre.
 	var loaded := _player.vehicle.load_pallet != null
-	_fumbles = _fumbles + 1 if (storing or lowering) and loaded == _had_load else 0
+	if not (storing or lowering) or loaded != _had_load or _frame - _drove > 600:
+		_since_fumble = _frame
+	_drove = _frame
+	_fumbles = _frame - _since_fumble
 	_had_load = loaded
 	if _fumbles > PATIENT:
+		_since_fumble = _frame
 		_fumbles = 0
 		_store_by_hand()
 	if step.get("note", "") != "umstapeln" and step.sign != &"uhr":
