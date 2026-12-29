@@ -28,6 +28,7 @@ var _crew_waits := 0
 var _begun := 0
 var _sold_out := 0
 var _hung := 0
+var _lowered := 0
 var _moved_at := 0
 var _stood := Vector3.INF
 var _shipped := 0
@@ -71,7 +72,7 @@ func _run() -> void:
 			_tell()
 		await physics_frame
 	_release()
-	print("FERTIG nach %.2f h: %d Hänger, %d s ohne Ware" % [_clock / 216000.0, _hung, _sold_out / 60])
+	print("FERTIG nach %.2f h: %d Hänger, %d s ohne Ware, %d Paletten heruntergeholt" % [_clock / 216000.0, _hung, _sold_out / 60, _lowered])
 	quit()
 
 
@@ -184,6 +185,12 @@ func _turn() -> void:
 		# Es fehlt Ware: Solange der Wareneingang voll steht, kommt keine. Also einlagern statt warten.
 		if _fresh():
 			_pause = roundi(_storing_time() * 60.0)
+	elif step.sign == &"stapler" and _player.carried.is_empty() and _player.vehicle == null:
+		# Liegt nur noch oben etwas: mit dem Stapler herunterholen, so lange wie Einlagern.
+		_lowered += 1
+		_pause = roundi(_storing_time() * 60.0)
+		_lower(step.good)
+		return
 	_play()
 	var mover: PhysicsBody3D = _player.vehicle if _player.vehicle else _player
 	if step.is_empty() or not (step.at as Vector3).is_finite() or mover.global_position.distance_to(_stood) > 2.0:
@@ -249,6 +256,36 @@ func _store_one() -> void:
 		_game.money -= price
 		_game.add_store(&"boden", spots[0], 0.0)
 		_game.crew.find_new_ways()
+
+
+## Tauscht die oberste Palette dieser Ware mit der leersten am Boden desselben Regals.
+func _lower(good: StringName) -> void:
+	var high := _game.sources_of(good)
+	if high.is_empty():
+		return
+	for store: Store in get_nodes_in_group("stores"):
+		var from := store.slots.find(high[0])
+		if from < 0:
+			continue
+		var to := -1
+		for i in store.slots.size():
+			if store.slot_transform(i).origin.y < 0.5 and (to < 0 or _amount(store.slots[i]) < _amount(store.slots[to])):
+				to = i
+		if to < 0 or to == from:
+			return
+		var other: Pallet = store.slots[to]
+		store.slots[from] = null
+		store.slots[to] = null
+		for move: Array in [[high[0], to], [other, from]]:
+			if move[0]:
+				(move[0] as Pallet).global_transform = store.slot_transform(move[1])
+				(move[0] as Pallet).reset_physics_interpolation()
+				store.put(move[0], move[1])
+		return
+
+
+func _amount(pallet: Pallet) -> int:
+	return pallet.crates.size() if pallet else -1
 
 
 func _shop() -> void:
