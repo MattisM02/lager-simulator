@@ -4,6 +4,8 @@ extends Node3D
 ## Jede Erweiterung lässt weniger davon übrig.
 
 const HALF := 27.4
+## Im Osten endet der Sand an der Zufahrt zum Eingang.
+const RIGHT := 25.3
 const END := 57.0
 const STEP := 0.8
 ## Erdhügel: x, z, Halbmesser, Höhe.
@@ -12,6 +14,8 @@ const MOUNDS: Array[Vector4] = [Vector4(-16, 20, 4.2, 1.7), Vector4(-1, 26, 5.0,
 
 var _south: float
 var _noise := FastNoiseLite.new()
+## Die Sandfläche als Netzdaten, sobald sie gerechnet ist.
+var _ground := []
 
 
 static func sand() -> ShaderMaterial:
@@ -23,6 +27,17 @@ func _init(south: float) -> void:
 	_south = south
 	_noise.seed = 4
 	_noise.frequency = 0.09
+
+
+## Rechnet die Sandfläche nebenher, bevor die Baustelle ins Bild kommt: In einem Zug hielt sie es an.
+func prepare(tree: SceneTree) -> void:
+	var task := WorkerThreadPool.add_task(_shape_ground, false, "Baustelle")
+	# Spätestens nach ein paar Bildern geht es weiter, auch wenn der Rechner gerade überlastet ist.
+	for i in 6:
+		if WorkerThreadPool.is_task_completed(task):
+			break
+		await tree.process_frame
+	WorkerThreadPool.wait_for_task_completion(task)
 
 
 func _ready() -> void:
@@ -37,7 +52,7 @@ func _ready() -> void:
 	var rust := Geo.material(Color(0.32, 0.15, 0.08), 0.8, 0.3)
 	for i in 9:
 		geo.rod(rust, 0.05, Vector3(-9.5 + (i % 5) * 0.14, 0.15 + (i / 5) * 0.12, 47.0), Vector3(-9.5 + (i % 5) * 0.14, 0.15 + (i / 5) * 0.12, 51.0), 6)
-	var cabin := Vector3(25.8, 0, 54.0)
+	var cabin := Vector3(22.4, 0, 54.4)
 	geo.box(Geo.paint(Color(0.85, 0.86, 0.84)), Vector3(2.5, 2.6, 5.4), cabin + Vector3(0, 1.35, 0), Vector3.ZERO, 0.04)
 	geo.box(Geo.paint(Color(0.1, 0.25, 0.5)), Vector3(2.54, 0.3, 5.44), cabin + Vector3(0, 2.45, 0))
 	geo.box(Geo.material(Color(0.05, 0.07, 0.09), 0.1), Vector3(0.04, 0.9, 1.4), cabin + Vector3(-1.26, 1.5, 1.2))
@@ -49,15 +64,15 @@ func _ready() -> void:
 
 
 ## Sandfläche als Höhenfeld mit ausgefranstem Rand; Farbe je Punkt: feucht, trocken, Fahrspuren.
-func _build_ground() -> void:
+func _shape_ground() -> void:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var from := _south + 0.4
-	var columns := int(HALF * 2 / STEP)
+	var columns := ceili((HALF + RIGHT) / STEP)
 	var rows := ceili((END - from) / STEP)
 	for row in rows + 1:
 		for column in columns + 1:
-			var at := Vector2(-HALF + column * STEP, minf(from + row * STEP, END))
+			var at := Vector2(minf(-HALF + column * STEP, RIGHT), minf(from + row * STEP, END))
 			tool.set_color(_color(at))
 			tool.set_uv(at * 0.2)
 			tool.add_vertex(Vector3(at.x, height(at), at.y))
@@ -67,17 +82,26 @@ func _build_ground() -> void:
 			for corner: int in [i, i + 1, i + columns + 1, i + 1, i + columns + 2, i + columns + 1]:
 				tool.add_index(corner)
 	tool.generate_normals()
+	_ground = tool.commit_to_arrays()
+
+
+func _build_ground() -> void:
+	if _ground.is_empty():
+		_shape_ground()
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _ground)
+	_ground = []
 	var look := sand()
 	look.set_shader_parameter("dug", 1.0)
 	var ground := MeshInstance3D.new()
 	ground.name = "Sand"
-	ground.mesh = tool.commit()
+	ground.mesh = mesh
 	ground.material_override = look
 	add_child(ground)
 
 
 func height(at: Vector2) -> float:
-	var edge := minf(minf(at.x + HALF, HALF - at.x), END - at.y) + _noise.get_noise_2dv(at * 3.0) * 2.5
+	var edge := minf(minf(at.x + HALF, RIGHT - at.x), END - at.y) + _noise.get_noise_2dv(at * 3.0) * 2.5
 	var result := lerpf(0.01, 0.035, smoothstep(0.2, 1.6, edge)) + 0.018 * _noise.get_noise_2dv(at * 2.0)
 	for mound in MOUNDS:
 		if _has_mound(mound):

@@ -74,8 +74,8 @@ func _find() -> Dictionary:
 	var best := {}
 	var least := INF
 	if _vehicle.load_pallet:
-		for rack: Rack in get_tree().get_nodes_in_group("racks"):
-			if rack.global_position.distance_to(_vehicle.global_position) > 7.0:
+		for rack: Store in get_tree().get_nodes_in_group("stores"):
+			if rack.global_position.distance_to(_vehicle.global_position) > 7.0 or not rack.takes(_vehicle.load_pallet):
 				continue
 			for index in rack.slots.size():
 				if rack.slots[index]:
@@ -84,9 +84,9 @@ func _find() -> Dictionary:
 				var score := _score(at)
 				if score < least:
 					least = score
-					best = {"at": at, "high": 1.3}
+					best = {"at": at, "high": Pallet.TALL}
 	else:
-		for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		for pallet in Pallet.near(get_tree(), _vehicle.load_point(), AHEAD + 1.0):
 			if pallet.collision_layer == 0:
 				continue
 			var score := _score(pallet.global_transform)

@@ -16,4 +16,10 @@ Einige Farbtexturen sind entfärbt oder aufgehellt, damit sie sich einfärben la
 | soil | brown_mud_02 |
 | sky | freight_station |
 
+Aus `sky.hdr` ist die Landschaft über dem Horizont herausgenommen und liegt in `land.png`
+(`tools/split_sky.py`, aus derselben Aufnahme): So wandert die Sonne, und der Kran bleibt stehen.
+
 `leaves.png` ist selbst gezeichnet, mit `tools/make_leaves.py`.
+
+`packs.png` (Aufdrucke der Handelsverpackungen) ist selbst gemalt, mit `tools/pack_prints.gd`. Marken und Bilder sind
+frei erfunden. `packs.key` hält fest, zu welchem Stand von `PackModels.LOOKS` das Bild gehört.

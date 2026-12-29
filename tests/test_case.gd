@@ -35,3 +35,56 @@ func clean_up() -> void:
 	for child in get_children():
 		child.queue_free()
 	await get_tree().process_frame
+
+
+## Was wirklich zu lesen ist: übersetzt und, wo eingestellt, in Großbuchstaben.
+func seen(part: Node) -> String:
+	var text: String = part.atr(part.text)
+	return text.to_upper() if part.get("uppercase") else text
+
+
+## Kein Text läuft über seinen Rahmen, nichts ragt aus dem Bild.
+func check_fits(part: Control) -> void:
+	var screen := part.get_viewport_rect().grow(1)
+	var labels := part.find_children("*", "Label", true, false)
+	check(not labels.is_empty(), "%s ohne Text" % part)
+	for label: Label in labels:
+		if not label.is_visible_in_tree() or label.text == "":
+			continue
+		var rect := label.get_global_rect()
+		var wide := label.get_theme_font("font").get_string_size(seen(label), HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+		wide += label.get_theme_stylebox("normal").get_minimum_size().x
+		check(label.autowrap_mode != TextServer.AUTOWRAP_OFF or wide <= label.size.x + 1.0,
+				"„%s“ ist %d breit, hat aber nur %d" % [seen(label), wide, label.size.x])
+		if not _rolls_out(label):
+			check(screen.encloses(rect), "„%s“ ragt aus dem Bild: %s" % [seen(label), rect])
+		var frame := label.get_parent_control()
+		while frame and not (frame is PanelContainer or frame is Button):
+			frame = frame.get_parent_control()
+		if frame:
+			check(frame.get_global_rect().grow(1).encloses(rect), "„%s“ ragt aus seinem Rahmen: %s in %s" % [seen(label), rect, frame.get_global_rect()])
+
+
+## Was in einer Rollfläche gerade außerhalb liegt, ist nicht zu sehen und lässt sich herbeirollen.
+func _rolls_out(part: Control) -> bool:
+	var above := part.get_parent()
+	while above is Control:
+		if above is ScrollContainer:
+			return not (above as Control).get_global_rect().encloses(part.get_global_rect())
+		above = above.get_parent()
+	return false
+
+
+## Aller sichtbare Text eines Teils der Anzeige.
+func texts_of(part: Control) -> String:
+	var result: PackedStringArray = []
+	for label: Label in part.find_children("*", "Label", true, false):
+		if label.is_visible_in_tree():
+			result.append(seen(label))
+	for button: Button in part.find_children("*", "Button", true, false):
+		if button.is_visible_in_tree():
+			result.append(seen(button))
+	for cap: KeyCap in part.find_children("*", "KeyCap", true, false):
+		if cap.is_visible_in_tree():
+			result.append(cap.text)
+	return "\n".join(result)
