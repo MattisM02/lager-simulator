@@ -1220,6 +1220,25 @@ func test_whole_guide_speaks_up_when_all_racks_are_full() -> void:
 	check(fresh.brings_bonus() and Guide.next_step(_game).get("text", "") != "Palette aufnehmen", "Abgesetzt, gleich wieder aufnehmen: %s" % Guide.next_step(_game))
 
 
+## Zu enge Gasse: ein Hinweis in der Planung, gebaut werden darf trotzdem. Eine freie Längsseite reicht.
+func test_plan_warns_of_tight_aisles() -> void:
+	await _start(true)
+	_game.money = 100000
+	var planner: Planner = _game.get_node("Planner")
+	for rack: Rack in _racks():
+		rack.free()
+	await physics_frames(2)
+	var first := Vector3(-8, 0, 1)
+	check(planner.place(&"regal", first, 0.0), "Erstes Regal geht nicht")
+	check(planner.tight_for(&"regal", first + Vector3(0, 0, 1.2), 0.0) == &"", "Rücken an Rücken ist nicht eng")
+	check(planner.place(&"regal", first + Vector3(0, 0, 1.2), 0.0), "Zweites Regal geht nicht")
+	check(planner.tight_for(&"regal", first + Vector3(0, 0, 1.2 + 1.1 + 3.6), 0.0) == &"", "3,6 m sind breit genug")
+	var close := first + Vector3(0, 0, 1.2 + 1.1 + 2.5)
+	check(planner.tight_for(&"regal", close, 0.0) == &"regal", "2,5 m sind zu eng für den Nachbarn")
+	check(planner.tight_for(&"boden", first + Vector3(6, 0, 0), 0.0) == &"", "Daneben stört nichts")
+	check(planner.place(&"regal", close, 0.0), "Bauen muss erlaubt bleiben")
+
+
 ## Voller Wareneingang: Nach ein paar Paletten am Stück geht es zurück zum eigenen Auftrag, nach dem Packen darf wieder eingelagert werden.
 func test_whole_guide_returns_to_the_order_after_storing() -> void:
 	await _start(true)

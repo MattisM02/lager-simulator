@@ -14,6 +14,9 @@ const RACK_PRICE := 450
 const FLOOR_PRICE := 150
 ## Freier Gang zwischen zwei Bodenreihen: Hier muss der BT mit Palette durch und an den Enden wenden.
 const FLOOR_AISLE := 3.8
+## So breit muss der Gang vor einem Fach sein, damit man mit Palette hineinkommt: Regal mit dem Stapler, Bodenplatz mit dem BT.
+const FORK_AISLE := 3.4
+const JACK_AISLE := 2.4
 ## Höhe der Regalböden. Dazwischen müssen eine volle Palette, der Holm und das Anheben passen.
 const RACK_LEVELS: Array[float] = [0.0, 2.3, 4.6]
 const EXTENSION_PRICE := 3000

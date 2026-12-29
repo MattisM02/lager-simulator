@@ -112,6 +112,8 @@ func _build_hud() -> void:
 	var keys := Ui.row(_teach, 7)
 	keys.alignment = BoxContainer.ALIGNMENT_CENTER
 	for entry: String in ["Gas", "Bremse"]:
+		if entry != "Gas":
+			Ui.apart(keys)
 		Ui.key(keys, entry)
 		Ui.label(keys, Ui.SMALL, Ui.MUTED).text = entry
 	var middle := CenterContainer.new()

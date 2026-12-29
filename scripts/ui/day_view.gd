@@ -157,9 +157,9 @@ func _build_card() -> void:
 	choice.add_child(Glyph.new(&"auto", 22))
 	Ui.label(choice, Ui.BODY, Ui.TEXT).text = "Morgen selbst nach Hause fahren"
 	Ui.spring(choice)
-	Ui.key(choice, "W")
 	_again_mark = Glyph.new(&"haken", 20, Ui.MONEY)
 	choice.add_child(_again_mark)
+	Ui.key(choice, "W")
 	for part in choice.get_children():
 		(part as Control).size_flags_vertical = SIZE_SHRINK_CENTER
 		(part as Control).mouse_filter = MOUSE_FILTER_IGNORE

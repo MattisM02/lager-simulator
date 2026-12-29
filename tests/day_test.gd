@@ -758,3 +758,10 @@ func test_the_clock_makes_room_for_the_balance() -> void:
 	check(missed.a < 0.8 and (_view._goal_sign.get_child(-1) as Glyph).modulate == Color.WHITE, "Verfehlt sieht aus wie geschafft")
 	_view.is_open = false
 
+
+## Jede Tageskarte sagt, was sie bewirkt: „Alles wie immer“ steht nur beim normalen Tag.
+func test_every_day_card_says_what_it_does() -> void:
+	for id: StringName in Variety.DAYS:
+		var says := Briefing.extra(id)[0] != "" or not Briefing.lines(Briefing.day_effects(id), 0).is_empty()
+		check(says == (id != &"normal"), "%s sagt nicht, was los ist" % id)
+	check(Ui.times(Balance.DEMAND_FACTOR) in Briefing.lines({&"demand": 2.5}, 0)[0][0], "Am Markttag fehlt, was gefragte Ware bringt")

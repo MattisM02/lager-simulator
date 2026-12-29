@@ -49,7 +49,8 @@ func _half(y: float) -> float:
 
 func _draw() -> void:
 	var middle := size.x / 2.0 - 2.5 * SCALE
-	var shift := (size.y - SIZE.y * SCALE) / 2.0
+	# Mitte des sichtbaren Bechers, nicht der Fläche: Oben ist Platz für Tropfen.
+	var shift := size.y / 2.0 - (TOP + BOTTOM) / 2.0 * SCALE
 	draw_set_transform(Vector2(middle, shift), 0.0, Vector2.ONE * SCALE)
 	var good := level >= mark
 	var brim := lerpf(BOTTOM - 2.0, TOP + 4.0, level)

@@ -302,6 +302,15 @@ static func row(parent: Node, gap := GAP) -> HBoxContainer:
 	return result
 
 
+## Trennt in einer Reihe zwei Paare aus Taste und Wort: Der Abstand dazwischen ist gut doppelt so groß wie der im Paar.
+static func apart(parent: Node) -> Control:
+	var result := Control.new()
+	result.custom_minimum_size.x = 4
+	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(result)
+	return result
+
+
 static func column(parent: Node, gap := GAP) -> VBoxContainer:
 	var result := VBoxContainer.new()
 	result.add_theme_constant_override("separation", gap)
