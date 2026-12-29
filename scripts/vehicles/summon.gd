@@ -88,7 +88,7 @@ func call_jack() -> void:
 		return
 	follows = true
 	_along = false
-	_answer(1.6)
+	_answer(1.0)
 	_set_off()
 
 
@@ -112,7 +112,7 @@ func _find() -> PalletJack:
 
 func _answer(pitch: float) -> void:
 	if jack:
-		Noises.play(_game, &"honk", jack.global_position, -13.0, pitch)
+		Noises.play(_game, &"jack_answer", jack.global_position, 0.0, pitch)
 
 
 func _set_off() -> void:
@@ -131,6 +131,13 @@ func _look_for_way() -> void:
 	_last = jack.global_position
 	_grid.skip = [jack.get_rid()]
 	_grid.scan(_game.hall.floor_rect())
+
+
+## Gerufen und da: Er sagt es, denn oft schaut man gerade woanders hin.
+func _arrive() -> void:
+	if not _along:
+		Noises.play(_game, &"jack_stop", jack.global_position)
+	_halt()
 
 
 func _halt() -> void:
@@ -286,7 +293,7 @@ func steer(delta: float) -> Vector3:
 	if state != COMES:
 		return Vector3(0, 0, 1)
 	if _legs.is_empty():
-		_halt()
+		_arrive()
 		return Vector3(0, 0, 1)
 	var axle := _axle()
 	_path = _legs[0].points
@@ -303,7 +310,7 @@ func steer(delta: float) -> Vector3:
 		_waits += delta
 		# Steht man selbst davor, ist er angekommen.
 		if not _along and _waits > 1.0 and _pallet_spot().distance_to(_game.player.global_position) < Balance.CALL_FOLLOW:
-			_halt()
+			_arrive()
 		elif _waits > PEOPLE_WAIT:
 			_waits = 0.0
 			_try_again()

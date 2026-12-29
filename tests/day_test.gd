@@ -594,6 +594,20 @@ func test_an_older_save_keeps_its_special_days() -> void:
 # --- Hilfen -------------------------------------------------------------------------------------
 
 
+## Was am Tag besonders ist, wechselt mit dem Arbeitstag und nicht mehr nach eigener Uhr.
+func test_special_days_follow_the_working_day() -> void:
+	await _start()
+	_day.number = 4
+	_day.arrive()
+	var variety := _game.progress.variety
+	var before := variety.day
+	variety.tick(Balance.VARIETY_DAY * 2.0)
+	check(variety.day == before, "Die eigene Uhr läuft neben dem Arbeitstag weiter")
+	_day.changed = true
+	_begin()
+	check(variety.day == 4, "Nach der Ansage gilt Tag %d statt 4" % variety.day)
+
+
 func _start() -> void:
 	_game = add_scene("res://scenes/main.tscn")
 	_player = _game.get_node("Player")

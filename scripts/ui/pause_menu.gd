@@ -92,6 +92,7 @@ func _init(game: Game, plain := false) -> void:
 	lines = _tab("Bild")
 	_add(lines, &"sichtfeld", SettingRow.slider("Sichtfeld", 60, 100, 1, "°"))
 	_add(lines, &"grafik", SettingRow.choice("Grafik", ["Auto", "Hoch", "Mittel", "Niedrig"], Settings.AUTO))
+	_add(lines, &"glaettung", SettingRow.choice("Kantenglättung", ["SMAA", "FSR 2"]))
 	_add(lines, &"vollbild", SettingRow.choice("Anzeige", ["Fenster", "Vollbild"]))
 	_add(lines, &"groesse", SettingRow.choice("Größe", ["Auto", "Klein", "Normal", "Groß"], Settings.AUTO))
 	_add(lines, &"sprache", SettingRow.choice("Sprache", LANGUAGE_NAMES))
@@ -279,6 +280,8 @@ func _set_value(id: StringName, to: int) -> void:
 	match id:
 		&"grafik":
 			_game.choose_quality(to)
+		&"glaettung":
+			_game.set_quality(_game._quality)
 		&"sichtfeld":
 			_game.player.rig.set_view(_game.player.vehicle)
 		&"gesamt", &"welt", &"oberflaeche":

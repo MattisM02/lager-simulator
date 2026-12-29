@@ -666,6 +666,9 @@ func _refresh() -> void:
 	_sync_stack()
 	show_bonus()
 	if stack or is_sorted():
+		if stack:
+			for piece in stack.pieces:
+				Packs.prepare(piece.good)
 		_show_packs()
 		_fit()
 		return

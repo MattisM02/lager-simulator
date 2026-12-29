@@ -131,7 +131,7 @@ msgid "Nusscreme"
 msgstr "Nut spread"
 
 msgid "Tomatenstücke"
-msgstr "Tomato chunks"
+msgstr "Diced tomatoes"
 
 msgid "Konserven"
 msgstr "Tins"

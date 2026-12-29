@@ -49,6 +49,8 @@ const CALL_AFTER := Balance.CALL_AFTER
 const MAX_ORDERS := Balance.MAX_ORDERS
 ## So viele Zeilen rechnet das 3D-Bild mindestens; bei 720 Zeilen ändert das nichts.
 const LEAST_LINES := 480.0
+## Bis zu so vielen Zeilen rechnet Hoch jeden Bildpunkt; darüber füllt FSR 1 den Rest auf.
+const FULL_LINES := 1440.0
 ## Alle so viele Sekunden rechnet die zweite Halle ab.
 const WING_PAYOUT := 5.0
 const GRIP_TIME := Balance.GRIP_TIME
@@ -377,6 +379,7 @@ func _process(delta: float) -> void:
 		if tour_left == 0.0:
 			tour = 0
 			_show_storing_pay()
+	Packs.prepare_next(delta)
 	_load_waiting()
 	_show_emptied()
 	_grow_wing()
@@ -605,26 +608,37 @@ func set_quality(quality: Quality) -> void:
 	for lamp: Light3D in get_tree().get_nodes_in_group("lamps"):
 		lamp.visible = quality != Quality.LOW
 		lamp.shadow_enabled = quality == Quality.HIGH
-	# FSR 2 glättet die Kanten selbst und rechnet dafür weniger Bildpunkte.
 	var viewport := get_viewport()
-	var upscale := quality != Quality.LOW
+	var rich := quality != Quality.LOW
 	viewport.msaa_3d = Viewport.MSAA_DISABLED
-	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if upscale else Viewport.SCALING_3D_MODE_BILINEAR
-	viewport.scaling_3d_scale = [0.77, 0.67, 1.0][quality]
-	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if upscale else Viewport.SCREEN_SPACE_AA_FXAA
-	if _fewer_pixels and not upscale:
-		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
-		viewport.scaling_3d_scale = 0.67
-	_lines_scale = viewport.scaling_3d_scale
+	if _uses_fsr2():
+		viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		_lines_scale = [0.77, 0.67][quality]
+	else:
+		viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if rich else Viewport.SCREEN_SPACE_AA_FXAA
+		_lines_scale = [0.77, 0.77, 0.67 if _fewer_pixels else 1.0][quality]
 	_fit_lines()
 	# Ohne Lampen gäbe es nur gleichmäßiges Licht; die Aufnahme der Halle macht die Decke dunkler.
 	for probe: ReflectionProbe in get_tree().get_nodes_in_group("hall_probe"):
-		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED if upscale else ReflectionProbe.AMBIENT_ENVIRONMENT
+		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED if rich else ReflectionProbe.AMBIENT_ENVIRONMENT
+
+
+## FSR 2 braucht zu jedem Programm der Grafikkarte ein zweites, zusammen rund 2,4 GB. Sie entstehen
+## erst, wenn man es einschaltet.
+func _uses_fsr2() -> bool:
+	return _quality != Quality.LOW and Settings.value(&"glaettung") == Settings.FSR2
 
 
 ## Ein kleines Fenster hat ohnehin wenig Bildpunkte: Dort bleiben Schilder und Klemmbrett lesbar.
 func _fit_lines() -> void:
-	get_viewport().scaling_3d_scale = clampf(LEAST_LINES / maxf(get_window().size.y, 1.0), _lines_scale, 1.0)
+	var viewport := get_viewport()
+	var least := FULL_LINES if _quality == Quality.HIGH and not _uses_fsr2() else LEAST_LINES
+	var scale := clampf(least / maxf(get_window().size.y, 1.0), _lines_scale, 1.0)
+	viewport.scaling_3d_scale = scale
+	if _uses_fsr2():
+		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
+	else:
+		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if scale < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 
 
 func add_rack(at: Vector3, yaw: float, use := RackWear.USED) -> Rack:
@@ -656,7 +670,7 @@ func add_vehicle(vehicle: Vehicle, at: Vector3, yaw: float) -> Vehicle:
 ## kommt sie davor zu stehen.
 func _add_scrubber() -> void:
 	var at := Scrubber.HOME
-	var things := get_tree().get_nodes_in_group("racks") + get_tree().get_nodes_in_group("pallets") + get_tree().get_nodes_in_group("vehicles")
+	var things := get_tree().get_nodes_in_group("stores") + get_tree().get_nodes_in_group("pallets") + get_tree().get_nodes_in_group("vehicles")
 	while at.x > 4.0 and things.any(func(thing: Node3D) -> bool: return is_ancestor_of(thing) and thing.global_position.distance_to(at) < 2.3):
 		at.x -= 1.0
 	add_vehicle(Scrubber.new(), at, Scrubber.HOME_YAW)
@@ -693,7 +707,7 @@ func look_at_spot(at: Vector3) -> void:
 ## Bestellt eine volle Palette. Sie kommt nach kurzer Zeit im Wareneingang an.
 func order_goods(good: StringName, by_hand := true) -> bool:
 	if _free_inbound_slot() < 0:
-		message.emit("Wareneingang voll: erst einlagern")
+		message.emit("Wareneingang voll: einlagern")
 		return false
 	var price := delivery_price(good)
 	if not pay(price):
@@ -1900,11 +1914,11 @@ func _grow_listing(level: int) -> void:
 ## Ein Stapel hat nachgegeben: Die Packungen landen neben der Palette, einzelne sind eingedrückt.
 func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 	var from := pallet.global_transform * Transform3D(Basis.IDENTITY, Vector3.UP * Pallet.SIZE.y)
-	var goods := []
+	var falling: Array[StringName] = []
 	for piece in pieces:
-		for i in piece.count:
-			goods.append(piece.good)
-	PackNoises.collapse(self, pallet.global_position, goods)
+		for n in piece.count:
+			falling.append(piece.good)
+	PackNoises.collapse(self, pallet.global_position, falling)
 	Pad.rumble(0.8, 0.35)
 	var out := Vector3.ZERO
 	for piece in pieces:
@@ -2182,6 +2196,7 @@ func _show_packed(pallet: Pallet) -> void:
 			pallet.evened = even
 			text = tr("Lage voll!  +%s\n%s") % [Ui.euro(_tip(Balance.LAYER_PAY)), text]
 			_run_wave(pallet.global_position, 0.0, Color(0.35, 1.0, 0.5), 3.0, 0.5)
+			Noises.play(self, &"layer_full", pallet.global_position)
 	var color := Color(0.98, 0.98, 0.95)
 	if order.matches(pallet):
 		text = tr("Komplett! Ab zu WA %d") % (order.lane + 1)
@@ -2307,6 +2322,8 @@ func from_save(data: Dictionary) -> void:
 		_fill_store(add_store(&"regal", entry[0].origin, entry[0].basis.get_euler().y, entry[2] if entry.size() > 2 else RackWear.USED), entry[1])
 	for entry: Array in data.get("floors", []):
 		_fill_store(add_store(&"boden", entry[0].origin, entry[0].basis.get_euler().y), entry[1])
+	hall.keep_aside(get_tree().get_nodes_in_group("stores").all(
+			func(store: Store) -> bool: return not Planner.area_of(store).intersects(Hall.ASIDE_AREA)))
 	for entry: Array in data.pallets:
 		# Ältere Spielstände kennen die Prämie noch nicht.
 		_add_pallet(entry[1], entry[0]).fresh = entry.size() > 2 and entry[2]
@@ -2355,14 +2372,15 @@ func from_save(data: Dictionary) -> void:
 		if not (trucks[lane][0] as Array).is_empty():
 			_pay_full_truck(lane)
 	player.carry(data.carried)
+	spills.from_save(data.get("spills", {}))
+	FloorCare.from_save(data.get("floor_care", PackedByteArray()))
+	get_tree().call_group("litter", "tidy")
 	player.hurt = data.get("hurt", {})
 	player._show_carried()
 	# Ältere Spielstände beginnen am Tor.
 	if data.has("player"):
 		var seat: int = data.player[3]
 		player.resume(data.player[0], data.player[1], data.player[2], seats[seat] if seat >= 0 and seat < seats.size() else null)
-	spills.from_save(data.get("spills", {}))
-	FloorCare.from_save(data.get("floor_care", PackedByteArray()))
 	get_tree().call_group("litter", "tidy")
 	if old or not data.has("fallen"):
 		_move_in(old, data.has("fallen"))

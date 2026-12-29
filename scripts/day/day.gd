@@ -75,16 +75,6 @@ func _init(game: Game) -> void:
 
 
 func _ready() -> void:
-	if not InputMap.has_action(&"skip_way"):
-		InputMap.add_action(&"skip_way")
-		for code: Key in [KEY_ENTER, KEY_KP_ENTER]:
-			var key := InputEventKey.new()
-			key.physical_keycode = code
-			InputMap.action_add_event(&"skip_way", key)
-		var button := InputEventJoypadButton.new()
-		button.button_index = JOY_BUTTON_A
-		button.device = -1
-		InputMap.action_add_event(&"skip_way", button)
 	_place = _game.entrance
 	add_child(meeting)
 	add_child(incidents)

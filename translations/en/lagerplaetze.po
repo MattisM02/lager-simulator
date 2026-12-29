@@ -4,6 +4,9 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "Vor WA 3 ist ein Lagerplatz"
+msgstr "There is a storage spot in front of WA 3"
+
 msgid "Spielstand"
 msgstr "Saved game"
 

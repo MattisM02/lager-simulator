@@ -18,6 +18,15 @@ func test_words_nothing_is_missing() -> void:
 	check(stale.is_empty(), "Übersetzt, steht aber nicht mehr im Code: %s" % stale)
 
 
+## „selbst“ sieht aus wie eine Kennung und blieb deshalb schon einmal deutsch.
+func test_words_small_ones_are_noticed_too() -> void:
+	check(RegEx.create_from_string(_tool.GERMAN).search("BT rufen") != null, "„BT rufen“ gilt nicht als Text")
+	for row: String in ['for text: String in ["Aufträge", "selbst", "Kisten"]:', 'label.text = "selbst"']:
+		check(_tool.is_small_text(row, row.find('"selbst"')), "Nicht bemerkt: %s" % row)
+	for row: String in ['for side: String in ["left", "selbst", "top"]:', 'data.get("selbst")', '[["selbst", "Drehen"], ["B", "Weg"]]'.replace("selbst", "selbst_drehen")]:
+		check(not _tool.is_small_text(row, row.find('"selbst')), "Kennung für Text gehalten: %s" % row)
+
+
 ## Die Namen auf der Seite „Steuerung“ stehen in einer Liste, die tools/words.gd nicht vollständig erkennt.
 func test_words_every_key_has_an_english_name() -> void:
 	var known := ""
@@ -27,15 +36,6 @@ func test_words_every_key_has_an_english_name() -> void:
 	for action: StringName in Keymap.ACTIONS:
 		if action not in Keymap.HIDDEN:
 			check('msgid "%s"' % Keymap.ACTIONS[action][1] in known, "„%s“ fehlt auf Englisch" % Keymap.ACTIONS[action][1])
-
-
-## „selbst“ sieht aus wie eine Kennung und blieb deshalb schon einmal deutsch.
-func test_words_small_ones_are_noticed_too() -> void:
-	check(RegEx.create_from_string(_tool.GERMAN).search("BT rufen") != null, "„BT rufen“ gilt nicht als Text")
-	for row: String in ['for text: String in ["Aufträge", "selbst", "Kisten"]:', 'label.text = "selbst"']:
-		check(_tool.is_small_text(row, row.find('"selbst"')), "Nicht bemerkt: %s" % row)
-	for row: String in ['for side: String in ["left", "selbst", "top"]:', 'data.get("selbst")', '[["selbst", "Drehen"], ["B", "Weg"]]'.replace("selbst", "selbst_drehen")]:
-		check(not _tool.is_small_text(row, row.find('"selbst')), "Kennung für Text gehalten: %s" % row)
 
 
 func test_words_fill_in_the_same_values() -> void:

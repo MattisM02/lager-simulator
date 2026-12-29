@@ -7,9 +7,6 @@ msgstr ""
 msgid "BT auf Ruf"
 msgstr "Pallet jack on call"
 
-msgid "Vor WA 3 ist ein Lagerplatz"
-msgstr "A storage spot blocks WA 3"
-
 msgid "Obst steht jetzt in Bodenreihen"
 msgstr "Fruit now stands in floor rows"
 
@@ -61,8 +58,8 @@ msgstr "you fetch it yourself"
 msgid "BT kommt auf Tastendruck"
 msgstr "comes when you call"
 
-msgid "schneller, von überall"
-msgstr "faster, from anywhere"
+msgid "kommt von überall, fährt zügiger"
+msgstr "comes from anywhere, drives faster"
 
 msgid "fährt beim Packen mit"
 msgstr "follows while you pack"

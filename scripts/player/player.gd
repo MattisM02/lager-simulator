@@ -184,10 +184,11 @@ func _unhandled_input(event: InputEvent) -> void:
 func _process(delta: float) -> void:
 	_eye = lerpf(_eye, vehicle.eye_height if vehicle else EYE_HEIGHT, 1.0 - exp(-9.0 * delta))
 	var reach := vehicle.eye_reach if vehicle else 0.0
-	if vehicle is PalletJack and rig.is_first_person():
-		# Wer im Stehen steil nach unten schaut, beugt sich vor, sonst sieht er in den eigenen Kragen.
+	if (vehicle is PalletJack or vehicle is Forklift) and rig.is_first_person():
+		# Wer steil nach unten schaut, beugt sich vor, sonst sieht er in den eigenen Kragen.
 		reach += 0.3 * smoothstep(0.25, 0.85, -rig.pitch)
 	_reach = lerpf(_reach, reach, 1.0 - exp(-9.0 * delta))
+	_avatar.eye_lag = Vector3(0, minf(_eye - (vehicle.eye_height if vehicle else EYE_HEIGHT), 0.0), maxf(reach - _reach, 0.0))
 	var exclude: Array[RID] = [get_rid()]
 	if vehicle:
 		exclude.append(vehicle.get_rid())
@@ -312,6 +313,18 @@ func _see_through(delta: float) -> void:
 	for node in _carry_nodes:
 		for part: GeometryInstance3D in node.find_children("*", "GeometryInstance3D", true, false) + ([node] if node is GeometryInstance3D else []):
 			part.transparency = _through
+			part.material_overlay = _veil() if _through > 0.0 else null
+
+
+## Schreibt nur Tiefe: Vom durchscheinenden Griff sieht man so bloß die vorderste Fläche. Sonst leuchteten bei weißer Ware
+## zehn Lagen übereinander.
+static var _depth_only: ShaderMaterial
+static func _veil() -> ShaderMaterial:
+	if _depth_only == null:
+		_depth_only = ShaderMaterial.new()
+		_depth_only.shader = load("res://assets/shaders/grip_veil.gdshader")
+		_depth_only.render_priority = -1
+	return _depth_only
 
 
 func _held_top() -> float:
@@ -501,8 +514,8 @@ func _pick_up(thing: Node3D) -> void:
 		return
 	Pad.rumble(0.35, 0.09)
 	var from: Transform3D = thing.frame().orthonormalized()
-	Noises.play(get_parent(), &"crate", from.origin, -5.0, 1.1)
 	var broken := Tidy.is_broken(thing)
+	Noises.play(get_parent(), &"sweep" if broken else &"crate", from.origin, 0.0 if broken else -5.0, 1.0 if broken else 1.1)
 	if broken:
 		tidy.toss_in(thing)
 		return
@@ -1008,11 +1021,12 @@ func _show_mark() -> void:
 	if pallet and carried and Stacker.takes(pallet, carried.back()):
 		mark.fade()
 		var there: Dictionary = crate_hint.call(pallet, true)
+		stacker.soft = Pad.active and Assist.aims()
 		stacker.aim(pallet, carried.back(), maxi(there.get("count", grip(pallet, true)), 1), eye(), _gaze(), there.get("lines", {}))
 		return
 	stacker.fade()
 	if target and target.is_in_group("lying"):
-		mark.show_at(target.frame(), -1 if Tidy.is_broken(target) else good_hint.call(target.good).tone)
+		mark.show_at(target.frame(), CrateMark.BROKEN if Tidy.is_broken(target) else good_hint.call(target.good).tone)
 		return
 	if pallet == null and carried.is_empty() and not (vehicle or in_menu or rig.is_plan()):
 		# Neben dem BT zeigt der Rahmen, was Q wieder herunternähme, aber nur, wenn man es ansieht.
@@ -1126,7 +1140,7 @@ func _ordered_beside(pallet: Pallet, forward: Vector3) -> Pallet:
 		return pallet
 	var side := forward.cross(Vector3.UP).normalized()
 	for turn: Vector2 in Assist.BESIDE:
-		var way := forward.rotated(Vector3.UP, turn.x * Assist.BESIDE_ANGLE).rotated(side, turn.y * Assist.BESIDE_ANGLE)
+		var way := forward.rotated(Vector3.UP, turn.x * Assist.beside()).rotated(side, turn.y * Assist.beside())
 		var other := _look(way, REACH).get("collider") as Pallet
 		if other and other != pallet and other.stack == null and not other.crates.is_empty() and _usable(other) and not _should_put(other) \
 				and crate_hint.call(other, false).tone > 0:

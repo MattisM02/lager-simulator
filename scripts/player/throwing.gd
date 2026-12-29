@@ -116,7 +116,7 @@ static func settle(game: Game, crate: LooseCrate) -> void:
 	if foot.basis.y.angle_to(Vector3.UP) > Balance.LAND_TILT:
 		return
 	for pallet in Pallet.near(game.get_tree(), foot.origin, 1.5):
-		if pallet.rack or pallet.is_full():
+		if pallet.rack or pallet.stack or pallet.is_full():
 			continue
 		var gap := pallet.next_place().origin - foot.origin
 		if absf(gap.y) < 0.1 and Vector2(gap.x, gap.z).length() < Balance.LAND_SIDE:

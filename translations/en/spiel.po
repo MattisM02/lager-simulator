@@ -13,9 +13,6 @@ msgstr "Graphics: %s (automatic)"
 msgid "Zu teuer"
 msgstr "Too expensive"
 
-msgid "Wareneingang voll: erst einlagern"
-msgstr "Goods in is full: store something first"
-
 msgid "%s bestellt"
 msgstr "%s ordered"
 
@@ -857,5 +854,20 @@ msgstr "%d available"
 msgid "Wareneingang voll: %s holen und einlagern"
 msgstr "Goods in is full: get the %s and store"
 
-msgid "Kein Fach frei: hier absetzen"
-msgstr "No free rack space: set it down here"
+msgid "Angefangene Palette aufnehmen"
+msgstr "Pick up the started pallet"
+
+msgid "Angefangene Palette hier absetzen, dann einlagern"
+msgstr "Set the started pallet down here, then store"
+
+msgid "Kein Platz mehr: %s bauen"
+msgstr "No room left: build %s"
+
+msgid "Kein Fach frei: hier zur Seite stellen"
+msgstr "No free storage spot: set it aside here"
+
+msgid "bauen"
+msgstr "build"
+
+msgid "absetzen"
+msgstr "set down"

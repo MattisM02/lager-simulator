@@ -62,10 +62,17 @@ const NOTICES: Array[float] = [22.6, 33.2, 44.0, 53.0]
 const SOUTH_EXITS: Array[float] = [-12.5, 10.0]
 const FLOOR_INK := Color(0.05, 0.05, 0.06)
 const EMPTY_STACK := Vector3(6.5, 0, -9.0)
+## Zweiter Stapel, quer zwischen den Warenausgängen: Nach dem Verladen biegt man aus der Ladebahn und setzt gerade zurück,
+## von beiden Seiten.
+const EMPTY_ASIDE := Vector3(15.0, 0, -9.0)
+## Bleibt davor frei: Stapel und ein Stück Anfahrt.
+const ASIDE_AREA := Rect2(11.0, -9.7, 8.0, 1.4)
 ## Platz der Scheuersaugmaschine mit Ladegerät und Ablauf
 const CLEANING_AREA := Rect2(EAST - 3.6, -0.2, 3.6, 2.2)
 
 var south := 12.0
+## Steht in einem älteren Spielstand schon ein Regal auf dem zweiten Stapelplatz, bleibt er weg.
+var has_aside := true
 ## Je Tor ein Lkw: erst Wareneingang, dann Warenausgang.
 static var express := false
 static var _floor_look: ShaderMaterial
@@ -92,6 +99,7 @@ var _warm_up := 0
 
 
 func _ready() -> void:
+	add_to_group("hall")
 	Wear.apply()
 	var grounds := Grounds.new()
 	add_child(grounds)
@@ -126,6 +134,14 @@ static func outbound_gates() -> Array[float]:
 	var result := OUTBOUND_GATES.duplicate()
 	if express:
 		result.append(EXPRESS_GATE)
+	return result
+
+
+## Wo leere Paletten stehen. Die Gabel fährt je Stapel entlang seiner z-Achse hinein.
+func empty_stacks() -> Array[Transform3D]:
+	var result: Array[Transform3D] = [Transform3D(Basis.IDENTITY, EMPTY_STACK)]
+	if has_aside:
+		result.append(Transform3D(Basis(Vector3.UP, PI / 2), EMPTY_ASIDE))
 	return result
 
 
@@ -184,6 +200,13 @@ func _notification(what: int) -> void:
 	# Der wartende Lkw hängt nicht im Baum, also räumt ihn sonst niemand weg.
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(_spare):
 		_spare.free()
+
+
+## Der zweite Stapel braucht seinen Platz, sonst verschwindet er.
+func keep_aside(free: bool) -> void:
+	if has_aside != free:
+		has_aside = free
+		rebuild()
 
 
 func rebuild(spread := false, rise := false) -> void:
@@ -337,10 +360,12 @@ func _build_floor() -> void:
 	# Fahrweg vom Tor durch die Halle
 	for x: float in [-2.5, 2.5]:
 		_line(lines, yellow, Vector2(x, NORTH), Vector2(x, south - 1.0))
-	var stack := Vector2(EMPTY_STACK.x, EMPTY_STACK.z)
-	for side: float in [-0.8, 0.8]:
-		_line(lines, yellow, stack + Vector2(side, -0.9), stack + Vector2(side, 0.9))
-		_line(lines, yellow, stack + Vector2(-0.8, side * 1.125), stack + Vector2(0.8, side * 1.125))
+	for stack in empty_stacks():
+		for side: float in [-0.8, 0.8]:
+			for line: Array in [[Vector3(side, 0, -0.9), Vector3(side, 0, 0.9)], [Vector3(-0.8, 0, side * 1.125), Vector3(0.8, 0, side * 1.125)]]:
+				var from: Vector3 = stack * line[0]
+				var to: Vector3 = stack * line[1]
+				_line(lines, yellow, Vector2(from.x, from.z), Vector2(to.x, to.z))
 	# Farbfelder hinter der dunklen Bodenschrift
 	for x: float in INBOUND_GATES + outbound_gates():
 		lines.box(yellow, Vector3(2.5, 0.008, 1.0), Vector3(x, 0.003, -10.45))
@@ -370,11 +395,12 @@ func _build_floor() -> void:
 		walker += 9.0
 	var instance := lines.instance(_content, "Lines")
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in 3:
-		var pallet := MeshInstance3D.new()
-		pallet.mesh = Pallet.wood_mesh()
-		pallet.position = EMPTY_STACK + Vector3(0, i * Pallet.SIZE.y, 0)
-		_content.add_child(pallet)
+	for stack in empty_stacks():
+		for i in 3:
+			var pallet := MeshInstance3D.new()
+			pallet.mesh = Pallet.wood_mesh()
+			pallet.transform = stack.translated(Vector3(0, i * Pallet.SIZE.y, 0))
+			_content.add_child(pallet)
 
 
 ## Die Ostwand links und rechts der Tür zum Eingang: von/bis in z.
@@ -1243,6 +1269,7 @@ func _build_site(spread: bool) -> void:
 func _floor_text(text: String, at: Vector3, height: float, color: Color) -> void:
 	var label := Geo.sign_text(_content, text, at + Vector3(0, 0.014, 0), height, color)
 	label.rotation_degrees.x = -90
+	# Nach dem durchscheinenden Griff in der Hand gemalt: Der schreibt Tiefe, und die Schrift bleibt dahinter verborgen.
 	label.render_priority = 1
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 

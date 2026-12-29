@@ -109,6 +109,9 @@ func _choose() -> void:
 	match 60 * 25 - _wait_order:
 		10, 200:
 			_game.player.rig.toggle_plan()
+		100:
+			# Wie ein Mensch am Mausrad: Die Kachel kann außerhalb der Leiste liegen.
+			_hud._plan._roll.ensure_control_visible(_hud._plan._goods[_good])
 		120, 124:
 			var tile: Control = _hud._plan._goods[_good]
 			var click := InputEventMouseButton.new()
@@ -215,7 +218,7 @@ func _walk(step: Dictionary) -> void:
 		super(step)
 		return
 	# Neben dem eigenen Fahrzeug steht dessen Hinweis, wieder aufsteigen will man nicht.
-	# Unterwegs durch die Halle leuchtet manches andere: Nur am Ziel ist die Taste gemeint.
+	# Unterwegs leuchtet manches andere: Nur am Ziel ist die Taste gemeint.
 	if _strong() and _frame % 20 == 0 and _player.global_position.distance_to(step.at) < 3.0 and not _is_ride(_hud._prompt_text.text) and " nehmen" not in _hud._prompt_text.text:
 		_move(&"")
 		_tap(_hud._prompt_key.text, 3)

@@ -61,6 +61,7 @@ var load_pallet: Pallet
 var driver: Player
 ## So viel vom Höchsttempo bleibt bei vollem Einschlag, siehe Balance.
 var curve := 1.0
+var _bend := 0.0
 var _heft := Vector2(-1, 0)
 ## Fährt gerade von selbst: steer(delta) nennt Gas, Lenkung und Bremse. Siehe Summon.
 var pilot: Summon
@@ -205,7 +206,7 @@ func _set_drive(values: Dictionary) -> void:
 	max_steer = deg_to_rad(values.steer)
 	steer_speed = deg_to_rad(values.steer_speed)
 	grip = values.grip
-	curve = values.curve
+	curve = lerpf(1.0, values.curve, Balance.CURVE_SLOW)
 
 
 ## Ein Fahrschritt. throttle und turn von -1 bis 1, turn > 0 lenkt nach links.
@@ -218,9 +219,11 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var heavy := heft()
 	var loaded := lerpf(Balance.LOAD_SPEED.x, Balance.LOAD_SPEED.y, heavy) if heavy > 0.0 else 1.0
 	hold *= lerpf(1.0, Balance.LOAD_BRAKE, heavy)
+	# Erst wer länger einschlägt, wird langsamer: Kurzes Gegenlenken und Rückwärtsfahren kosten kein Tempo.
+	_bend = move_toward(_bend, absf(turn), delta / Balance.CURVE_TIME)
 	# Mit hoher Gabel fährt man langsam.
 	var lifted := remap(clampf(fork_height, 0.6, 2.5), 0.6, 2.5, 1.0, Balance.RAISED_PACE)
-	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted * drive_factor * lerpf(1.0, curve, absf(turn))
+	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted * drive_factor * (lerpf(1.0, curve, _bend) if throttle > 0.0 else 1.0)
 	if brake:
 		speed = move_toward(speed, 0.0, braking * Balance.HARD_BRAKE * hold * delta)
 	elif is_zero_approx(throttle):
@@ -474,7 +477,13 @@ func pallet_in_reach() -> Pallet:
 
 
 func empty_stack_in_reach() -> bool:
-	return has_fork and _has_room() and _reaches(Hall.EMPTY_STACK, 0.0)
+	return has_fork and _has_room() and empty_stacks().any(
+			func(stack: Transform3D) -> bool: return _reaches(stack.origin, stack.basis.get_euler().y))
+
+
+func empty_stacks() -> Array[Transform3D]:
+	var hall := get_tree().get_first_node_in_group("hall") as Hall
+	return hall.empty_stacks() if hall else [] as Array[Transform3D]
 
 
 ## Freier Lagerplatz unter der Last, der zur Ware passt: {rack, index} oder leer.
@@ -706,7 +715,7 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 		(slot.rack as Store).put(pallet, slot.index)
 		if slot.rack is Rack:
 			(slot.rack as Rack).strain(RackWear.STORE)
-	Noises.play(get_parent(), &"pallet_down" if slot.is_empty() else &"pallet_rack", pallet.global_position,
+	Noises.play(get_parent(), &"pallet_down" if slot.is_empty() or slot.rack is FloorBlock else &"pallet_rack", pallet.global_position,
 			pallet.crates.size() * 0.15 - 3.0, 1.06 - pallet.crates.size() * 0.008)
 	pallet_dropped.emit(pallet)
 

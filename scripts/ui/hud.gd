@@ -195,7 +195,9 @@ func show_message(text: String) -> void:
 
 ## Klang zu den Schritten des Tages.
 func _hear_day(what: StringName) -> void:
-	_sounds.play({&"umziehen": &"open", &"stempeln": &"precise", &"ausstempeln": &"precise", &"feierabend": &"goal", &"heimfahrt": &"close", &"ansage": &"goal", &"funk": &"goal"}[what])
+	# Spind, Stempeluhr und Auto klingen selbst, von dort, wo sie stehen.
+	if what in [&"feierabend", &"ansage", &"funk"]:
+		_sounds.play(&"goal")
 
 
 func toggle_shop() -> void:
@@ -339,7 +341,7 @@ func _process(delta: float) -> void:
 	if not menu:
 		_tell_of_sprint(delta)
 	_signs.refresh(not planning and not menu and not arriving)
-	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _gauge, _fork_view, _signs, _day.clock, _day.hint])
+	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _gauge, _fork_view, _day.clock, _day.hint, _signs])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")
 		_plan.full = _help_full

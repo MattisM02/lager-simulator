@@ -22,22 +22,3 @@ const STEPS: Array[float] = [SCREEN, NOTICE, RACK, GATE, HALL, GROUND]
 const FACADE := 1.5
 const ROOF := 7.5
 
-const FACE := "res://assets/fonts/BarlowSemiCondensed-Bold.ttf"
-## Höhe der Großbuchstaben, als Anteil der Schrifthöhe.
-const CAPS := 0.7
-
-static var _face: FontVariation
-
-
-## Die Schrift aller Schilder, auch über Ui.hall_font().
-static func face() -> Font:
-	if _face == null:
-		var server := TextServerManager.get_primary_interface()
-		_face = FontVariation.new()
-		_face.base_font = load(FACE)
-		_face.opentype_features = {server.name_to_tag("tnum"): 1}
-		# Großbuchstaben sitzen in der Mitte des Schilds, nicht die Zeile samt Unterlängen.
-		var up := _face.base_font.get_ascent(1000)
-		var down := _face.base_font.get_descent(1000)
-		_face.baseline_offset = ((up + down) / 2 - (up - 1000 * CAPS / 2)) / (up + down)
-	return _face

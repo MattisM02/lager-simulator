@@ -102,7 +102,7 @@ func _build_clock() -> void:
 	Ui.place(hint, PRESET_TOP_RIGHT, Rect2(-WIDTH - Ui.MARGIN, BELOW, WIDTH, HEIGHT))
 	var rows := Ui.column(hint, 5)
 	var row := Ui.row(rows, 7)
-	Ui.key(row, "Enter")
+	Ui.key(row, "skip_way")
 	Ui.label(row, Ui.SMALL, Ui.MUTED).text = "Abkürzen"
 	_hold = Meter.new(3)
 	rows.add_child(_hold)
@@ -288,7 +288,7 @@ func proceed() -> void:
 		return
 	is_open = false
 	_count.kill()
-	_veil_text.text = "Tag %d" % (_game.day.number + 1)
+	_veil_text.text = tr("Tag %d") % (_game.day.number + 1)
 	_veil.show()
 	var tween := create_tween()
 	tween.tween_property(_veil, "modulate:a", 1.0, FADE)

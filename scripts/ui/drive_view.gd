@@ -53,7 +53,7 @@ func _ready() -> void:
 	_view = SubViewport.new()
 	_view.own_world_3d = true
 	_view.msaa_3d = root.msaa_3d
-	# Das FSR 2 der Halle bräuchte hier eigene Shader; SMAA mit FSR 1 glättet genug und hält nicht auf.
+	# Wie die Halle, nur nie mit FSR 2: Das bräuchte hier eigene Shader und hielte auf.
 	_view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if root.scaling_3d_scale < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 	_view.scaling_3d_scale = root.scaling_3d_scale
 	_view.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if root.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED else root.screen_space_aa

@@ -30,7 +30,7 @@ var _sold_out := 0
 var _hung := 0
 var _lowered := 0
 var _to_store := 1
-var _owes := false
+var _owes := 0
 var _stored := 0
 ## "gerechnet": Packen und Einlagern dauern so lange wie in tools/curve_model.gd, statt dass er es wirklich tut.
 ## Halle, Personal, Lkw, Ware und Arbeitstage sind trotzdem die echten.
@@ -282,13 +282,13 @@ func _reckon() -> void:
 	var there := _game.stock()
 	var ready := _game.orders.filter(func(order: Order) -> bool:
 		return order.helper < 0 and order.lines.keys().all(func(good: StringName) -> bool: return there.get(good, 0) >= order.lines[good]))
-	# Einer nach dem anderen, und wenn der Wareneingang volläuft oder etwas fehlt, erst einlagern.
-	if waiting > 0 and (_owes or waiting > 6 or ready.is_empty()):
-		_owes = false
+	# Eine Palette je Auftrag, bis zu drei, wenn der Wareneingang volläuft, und einlagern statt warten.
+	if waiting > 0 and (_owes > 0 or ready.is_empty()):
+		_owes -= 1
 		_store_one()
 		_pause = roundi(_storing_time() / lazy * 60.0)
 	elif ready:
-		_owes = true
+		_owes = clampi(waiting - 4, 1, 3)
 		var span := Model.packing_time(_kind, now, roundi((_game.hall.south - 12.0) / Hall.EXTENSION))
 		_pack(ready[0], span)
 		_spans.append(span)

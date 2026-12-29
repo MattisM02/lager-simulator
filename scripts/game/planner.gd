@@ -340,7 +340,7 @@ func _pull_row(to: Vector3, delta: float) -> void:
 		return
 	_ghost.visible = false
 	_note.visible = true
-	_note.text = "%s  ·  %s" % [_count(tool, _row.size()), Ui.euro(_row.size() * ITEMS[tool].price)]
+	_note.text = "%s  ·  %s" % [Planner.count_of(tool, _row.size()), Ui.euro(_row.size() * ITEMS[tool].price)]
 	if trouble:
 		_note.text += "\n" + tr(trouble)
 	_note.modulate = Color(1.0, 0.86, 0.82) if trouble else Color(0.45, 0.95, 0.55)
@@ -565,6 +565,8 @@ func _kept_free() -> Array[Array]:
 	var result: Array[Array] = [[Hall.INBOUND_AREA, "Wareneingang freihalten"], [stack, "Leere Paletten freihalten"], [Hall.CLEANING_AREA, "Reinigungsplatz freihalten"],
 			[Rect2(-2.5, Hall.NORTH, 5.0, 100.0), "Fahrweg freihalten"],
 			[Rect2(Hall.EAST - 1.8, Hall.EAST_DOOR - 0.9, 1.8, 1.8), "Eingang freihalten"]]
+	if _game.hall and _game.hall.has_aside:
+		result.append([Hall.ASIDE_AREA, "Leere Paletten freihalten"])
 	for lane in Hall.EXPRESS_LANE + 1:
 		result.append([Hall.outbound_lane(lane), "Ladebahn freihalten"])
 	return result
@@ -601,7 +603,7 @@ func problem(item: StringName, at: Vector3, yaw: float, moved: Store = null) -> 
 				return kept[1]
 	# Eine leere Bodenreihe ist kein Hindernis zum Anstoßen, hier zählt ihre Fläche.
 	for store: Store in get_tree().get_nodes_in_group("stores"):
-		if store != moved and _footprint(store).grow(-0.05).intersects(footprint):
+		if store != moved and area_of(store).grow(-0.05).intersects(footprint):
 			return STORES[store.kind()].there
 	var shape := BoxShape3D.new()
 	shape.size = size - Vector3(0.0, 0.2, 0.0)
@@ -632,14 +634,19 @@ func problem(item: StringName, at: Vector3, yaw: float, moved: Store = null) -> 
 func has_aisle(at: Vector3) -> bool:
 	var reach := Vector2(Store.LENGTH, FloorBlock.DEPTH + 2.0 * (Balance.FLOOR_AISLE - 1.4))
 	var area := Rect2(Vector2(at.x, at.z) - reach / 2, reach)
-	return get_tree().get_nodes_in_group("racks").all(func(rack: Rack) -> bool: return not _footprint(rack).intersects(area))
+	return get_tree().get_nodes_in_group("racks").all(func(rack: Rack) -> bool: return not area_of(rack).intersects(area))
 
 
-func _footprint(store: Store) -> Rect2:
+static func area_of(store: Store) -> Rect2:
 	var flat := Vector2(Store.LENGTH, store.depth())
 	if absf(sin(store.global_rotation.y)) > 0.5:
 		flat = Vector2(flat.y, flat.x)
 	return Rect2(Vector2(store.global_position.x, store.global_position.z) - flat / 2, flat)
+
+
+## „3 Regale“, „1 Bodenreihe“
+static func count_of(kind: StringName, count: int) -> String:
+	return Words.many("%d Regal", "%d Regale", count) % count if kind == &"regal" else Words.many("%d Bodenreihe", "%d Bodenreihen", count) % count
 
 
 ## So viele Palettenplätze bringt ein Lagerplatz dieser Art.
@@ -727,7 +734,7 @@ func _undo_row(row: int) -> bool:
 	if blocked:
 		# Warum der Rest bleibt, steht schon da.
 		return true
-	_game.message.emit(tr("%s zurückgenommen: +%s") % [tr(STORES[kind].one) if count == 1 else _count(kind, count), Ui.euro(count * price)])
+	_game.message.emit(tr("%s zurückgenommen: +%s") % [tr(STORES[kind].one) if count == 1 else Planner.count_of(kind, count), Ui.euro(count * price)])
 	return true
 
 
@@ -831,7 +838,3 @@ func demolish(at: Vector3) -> bool:
 func _fit_note() -> void:
 	_note_card.set_shader_parameter("size", Crew.tag_size(_note) + Vector2(0.8, 0.4))
 	_note_card.set_shader_parameter("tint", _note.modulate)
-
-
-static func _count(kind: StringName, count: int) -> String:
-	return (Words.many("%d Regal", "%d Regale", count) if kind == &"regal" else Words.many("%d Bodenreihe", "%d Bodenreihen", count)) % count

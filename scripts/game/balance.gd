@@ -61,7 +61,7 @@ const LAYER_PAY := 4.0
 const SET_VIEW := 1.0
 const SET_LOWEST := 0.38
 ## Beim Zielen auf die Palette ist der Griff in den Händen so durchsichtig, wenn er groß ist (über so vielen Metern).
-const SET_THROUGH := 0.6
+const SET_THROUGH := 0.36
 const SET_BULKY := 0.3
 ## So schnell (m/s) klingt es, wenn man eine Packung ordentlich absetzt.
 const SET_DOWN := 0.5
@@ -206,6 +206,10 @@ const RECOVER := 5.0
 # ausrollen (coasting, klein = weit), wie weit und wie schnell sie einschlagen (Grad, Grad je Sekunde)
 # und wie viel Querbeschleunigung sie halten (grip, klein = bei Tempo nur weite Kurven) ---
 
+## Wie stark sich Fahrzeuge in Kurven zurücknehmen: 0 = gar nicht (weite Bögen wie früher), 0.5 = Zwischenstufe, 1 = voll.
+const CURVE_SLOW := 1.0
+## So viele Sekunden dauert es von geradeaus bis zur vollen Zurücknahme.
+const CURVE_TIME := 0.5
 ## „curve“: So viel vom Höchsttempo bleibt bei vollem Einschlag und Vollgas; der Antrieb nimmt sich in Kurven selbst zurück.
 const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0,
 	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6, "curve": 0.8}
@@ -215,7 +219,7 @@ const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration
 	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.8, "curve": 0.62}
 const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6,
 	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9, "curve": 0.58}
-## Anteil vom Tempo mit ganz gehobener Gabel.
+## Anteil vom Tempo mit ganz gehobener Gabel; was die Ladung ausmacht, steht unter LOAD_*.
 const RAISED_PACE := 0.45
 ## Die Handbremse greift so viel stärker, das Lenkrad geht so viel schneller zurück als hinein.
 const HARD_BRAKE := 1.5
@@ -255,7 +259,8 @@ const UPGRADES := {
 	&"solar": {"name": "Solardach", "group": "Geschäft", "base": 20000, "growth": 1.9, "max": 10, "level": 16, "after": &"tor"},
 	&"schulung": {"name": "Schulung", "group": "Personal", "base": 800, "growth": 1.65, "max": 12, "level": 4},
 	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
-	# Spart gemessen keine Zeit, ist also reine Bequemlichkeit: je Stufe etwa zweieinhalb Minuten Einkommen, so viel wie Schuhe oder Antrieb.
+	# Bequemlichkeit, kein Zeitgewinn: Gemessen dauert ein Auftrag mit Stufe 1 und 3 so lang wie ohne, man steigt nur seltener auf.
+	# Darum je Stufe etwa zweieinhalb Minuten Einkommen, so viel wie Schuhe oder Antrieb.
 	&"ruf": {"name": "BT auf Ruf", "group": "Selbst arbeiten", "base": 1200, "growth": 1.0, "max": 3, "level": 7, "after": &"tragen", "prices": [1200, 5000, 25000], "levels": [7, 12, 17]},
 	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
 	&"bahn": {"name": "Förderbahn", "group": "Personal", "base": 60000, "growth": 1.25, "max": 20, "level": 20, "after": &"einkaeufer"},
@@ -282,9 +287,8 @@ const CALL_REACH: Array[float] = [30.0, 400.0, 400.0]
 const CALL_PACE: Array[float] = [0.6, 0.85, 0.9]
 ## So weit neben einem hält die Palette (m).
 const CALL_BESIDE := 1.45
-## Letzte Stufe: Mit leeren Händen fährt er schon zur nächsten Ware voraus. Ziel: Aufträge um diesen Anteil kürzer,
-## gemessen mit tools/play_first_order.gd (ruf=3 gegen ruf=0).
-const CALL_GAIN := 0.1
+## So viele Meter Umweg ist es ihm je Längsseite wert, dass man zum Packen herankommt und kein Regal davor steht.
+const CALL_SIDES := 3.0
 ## Kam er beim Mitfahren nicht durch, wartet er so lange (s), bis er es wieder versucht.
 const CALL_REST := 8.0
 ## Letzte Stufe: Erst wenn man so weit von der Palette weg ist (m), und das so lange (s), fährt er nach.
@@ -452,14 +456,6 @@ const RAIN_LENGTH := Vector2(75, 125)
 ## Solange es richtig regnet, zahlt jeder Auftrag mehr.
 const RAIN_PAY := 1.25
 
-## Werfen: Bis x (m/s) übersteht eine Obstkiste jeden Aufprall, ab y keinen, dazwischen steigt die Gefahr gleichmäßig.
-const CRATE_BREAK := Vector2(4.5, 8.5)
-## Auf der Palette zählt sie, wenn sie so nah (m) am nächsten Platz und so aufrecht liegen bleibt.
-const LAND_SIDE := 0.2
-const LAND_TILT := deg_to_rad(12.0)
-## Kommt eine Kiste geflogen, tritt das Personal ihr aus dem Weg: So weit (s) sieht es voraus.
-const DODGE_AHEAD := 0.35
-
 # --- Arbeitstag ---
 
 ## Uhrzeiten in Minuten seit Mitternacht: Man steht am Auto, Schichtbeginn, letzter neuer Auftrag, Feierabend.
@@ -486,6 +482,13 @@ const DAY_GOAL_SHARE := 0.9
 const DAY_GOAL_BONUS := 0.1
 ## Zwischen diesen Uhrzeiten geht in die Kantine, wer gerade nichts zu tun hat.
 const DAY_LUNCH := Vector2(11 * 60 + 30, 12 * 60 + 15)
+## Werfen: Bis x (m/s) übersteht eine Obstkiste jeden Aufprall, ab y keinen, dazwischen steigt die Gefahr gleichmäßig.
+const CRATE_BREAK := Vector2(4.5, 8.5)
+## Auf der Palette zählt sie, wenn sie so nah (m) am nächsten Platz und so aufrecht liegen bleibt.
+const LAND_SIDE := 0.2
+const LAND_TILT := deg_to_rad(12.0)
+## Kommt eine Kiste geflogen, tritt das Personal ihr aus dem Weg: So weit (s) sieht es voraus.
+const DODGE_AHEAD := 0.35
 ## So laut ist es in der Kantine: sonst und zur Mittagszeit.
 const CANTEEN_LEVEL := Vector2(0.16, 0.5)
 ## Kleine Vorfälle (Incidents): Uhrzeiten, zu denen reihum einer beginnt, so viele Minuten wartet er, so lange

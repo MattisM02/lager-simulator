@@ -17,11 +17,15 @@ const SILENT := "(&|\\^|\\$|%|@\\w+\\(|\\b(instance|collider|get_node\\w*|has_no
 		+ "|get_action\\w*|assert|push_\\w+|print\\w*|get_setting|get_environment|has_section_key|set_meta|get_meta|has_meta|add_theme_\\w+|get_theme_\\w+" \
 		+ "|_?sign_text|_?floor_text|_?wall_text|name :?=|compile|create_from_string|connect|emit_signal|add_task|contains)\\(?[^\"]*)$"
 ## Was in der Halle steht, bleibt deutsch: Das Lager steht in Deutschland. Auch Namen von Leuten, Firmen und Tasten im Code.
-const STAYS: Array[String] = ["Kistenbach", "Hofladen", "Eis", "Flohmarkt", "Blumen", "Zu verschenken", "Sauber fahren zahlt %s", "%d m ohne Anstoßen", "NORDHUB", "WA 3 EXPRESS", "Pick’n Pack", "Lager Simulator", "Lager ", "Version %s", "Spielstand", "Baustelle", "EyeBlinkTop", "EyeBlinkBottom", "Eye", "MouthCorner", "Cheek", "InnerEyebrow", "OuterEyebrow", "ALPHA", "VERTEX.", "VERTEX +=", "Lager Simulator", "Lager ", "Version %s",
-	"Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami", "Deutsch", "English", "WASD", "€/s", "Bold", "Medium", "TooltipPanel", "TooltipLabel"]
-## Gemalte Schilder, Gebäude und Lkw stehen in Großbuchstaben unter warehouse/, die der Räume in rooms.gd.
-const PAINTED: Array[String] = ["res://scripts/warehouse", "res://scripts/day/rooms.gd"]
-## Aufdrucke auf den Verpackungen, von erfundenen Marken.
+const STAYS: Array[String] = ["Kistenbach", "Hofladen", "Eis", "Flohmarkt", "Blumen", "Zu verschenken", "Sauber fahren zahlt %s", "%d m ohne Anstoßen", "NORDHUB", "WA 3 EXPRESS", "Lager Simulator", "Pick’n Pack", "Lager ", "Version %s",
+	"Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami", "Deutsch", "English", "WASD", "€/s", "Bold", "Medium", "TooltipPanel", "TooltipLabel",
+	# Suchwörter in Shadern, Aufgaben im Hintergrund
+	"ALPHA", "VERTEX +=", "VERTEX.", "Baustelle", "Spielstand",
+	# Knochen im Gesicht
+	"EyeBlinkTop", "EyeBlinkBottom", "Eye", "MouthCorner", "Cheek", "InnerEyebrow", "OuterEyebrow"]
+## Gemalte Schilder, Gebäude und Lkw stehen in Großbuchstaben unter warehouse/ und day/.
+const PAINTED: Array[String] = ["res://scripts/warehouse", "res://scripts/day"]
+## Die Marken auf den Verpackungen sind aufgedruckt.
 const PRINTS := "res://scripts/warehouse/pack_models.gd"
 
 
@@ -109,7 +113,7 @@ static func texts() -> Array[Dictionary]:
 			at += 1
 			for found in literal.search_all(row):
 				var raw := found.get_string(1)
-				if raw == "" or found.get_string().begins_with("#") or STAYS.has(raw):
+				if raw == "" or file == PRINTS or found.get_string().begins_with("#") or STAYS.has(raw):
 					continue
 				var before := row.left(found.get_start())
 				if not call.search(before):
@@ -117,7 +121,7 @@ static func texts() -> Array[Dictionary]:
 						continue
 					var bare := form.sub(raw, "", true)
 					if not german.search(bare) and not is_small_text(row, found.get_start()) or silent.search(before) or ClassDB.class_exists(raw) or raw.begins_with("Bip01") \
-							or PAINTED.any(file.begins_with) and raw == raw.to_upper():
+							or raw == raw.to_upper() and PAINTED.any(func(folder: String) -> bool: return file.begins_with(folder)):
 						continue
 				result.append({"file": file.trim_prefix("res://"), "line": at, "raw": raw, "text": _plain(raw)})
 	return result
