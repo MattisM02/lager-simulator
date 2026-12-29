@@ -329,7 +329,7 @@ const LEVEL_BONUS := 0.05
 const TIER_BONUS := 0.02
 const STAR_BONUS := 0.25
 ## Umsatz für den ersten Stern. Für n Sterne braucht es über alle Standorte n hoch STAR_POWER mal so viel.
-const STAR_PRICE := 1500000.0
+const STAR_PRICE := 1200000.0
 const STAR_POWER := 3.0
 ## Früher kosteten n Sterne n² mal so viel. Damit rechnen ältere Spielstände um, was ihre Sterne wert sind.
 const OLD_STAR_PRICE := 120000.0
