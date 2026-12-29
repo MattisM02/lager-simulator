@@ -10,7 +10,7 @@ in die dritte Person und die Ich-Perspektive.
 
 ## Stand
 Spielbarer Prototyp mit einem kompletten Ablauf:
-1. Leere Palette mit dem BT vom Stapel „Leerpaletten" holen (rückwärts einfahren, R).
+1. Leere Palette mit dem BT vom Stapel „Leerpaletten" holen (rückwärts einfahren, R). Ein zweiter Stapel steht quer zwischen den Warenausgängen: nach dem Verladen kurz ausfahren und gerade zurücksetzen.
 2. Mit dem BT die Obstreihen in Schlangenlinie abfahren, absteigen und Kisten laut Auftrag auf die Palette packen (E, bis zu vier auf einen Griff). Zettel und Wegweiser folgen dem Weg.
 3. In der Bahn des Auftrags (WA 1 oder WA 2) absetzen (F) - es gibt Geld.
 4. In der Planung (Tab) Ware nachbestellen, Bodenreihen und Fahrzeuge kaufen, die Halle erweitern.
@@ -60,10 +60,11 @@ Rundherum:
 - Ein Rahmen zeigt beim Packen die Kiste, um die es geht: grün, wenn der Auftrag sie braucht, rot, wenn nicht
 - Kisten am Boden: überall abstellen und wieder aufheben, je Druck auf E das eine Teil, das man ansieht; vom Fahrzeug aus kommt Bestelltes gleich auf die eigene Palette
 - Werfen: Kisten fliegen je nach Gewicht 2 bis 4 m. Sauber auf dem nächsten Platz der Palette gelandet zählen sie, hart aufgeprallt gehen sie kaputt; Mitarbeiter treten zur Seite Schweres holt langsamer aus, Punkte zeigen nur den Anfang der Bahn (Zielhilfe aus: keine), Anlauf trägt weiter. Je nach Aufprall ist die Packung verbeult, aufgerissen oder geplatzt.
-- Fahren: Unter Last fährt alles träger, in vollem Einschlag wird jedes Fahrzeug von selbst langsamer. Werte (`curve`, `LOAD_…`) in `balance.gd`
+- Fahren: Unter Last fährt alles träger, in vollem Einschlag wird jedes Fahrzeug von selbst langsamer. Kurzes Gegenlenken und Rückwärtsfahren kosten kein Tempo. Werte (`curve`, `LOAD_…`) in `balance.gd`; `CURVE_SLOW` stellt alle Fahrzeuge zugleich: 0 weite Bögen, 0.5 Zwischenstufe, 1 voll
+- Gamepad: Voller Ausschlag dreht nach kurzer Zeit schneller, der Griff daneben und das Einrasten beim Stapeln reichen etwas weiter (`BOOST` in `pad.gd`, `…_PAD` in `assist.gd`)
 - Aufräumen: Stück für Stück, Heiles in die Hände, Kaputtes in den Sack an der Hüfte; der ist schnell voll und wird am Behälter mit einem Griff leer. Zeichen darüber sagen, was wohin gehört, und was hinter Regalen landet, rutscht heraus
 - Falsch Gepacktes kommt mit einem Griff wieder heraus, auch wenn es unten im Stapel steckt
-- BT auf Ruf: Ausbau ab Lagerstufe 7, 12 und 17 (6.000, 25.000, 90.000 €), sobald der Tragegurt voll ausgebaut ist. Der zuletzt gefahrene BT kommt samt Palette; in der letzten Stufe fährt er beim Packen mit und mit leeren Händen schon zur nächsten Ware voraus
+- BT auf Ruf: Ausbau ab Lagerstufe 7, 12 und 17 (6.000, 25.000, 90.000 €), sobald der Tragegurt voll ausgebaut ist. Der zuletzt gefahrene BT kommt samt Palette; in der letzten Stufe fährt er beim Packen mit und mit leeren Händen schon zur nächsten Ware voraus. Das ist Bequemlichkeit: Man steigt seltener auf, der Auftrag dauert gleich lang
 - Bedienhilfen, einzeln abschaltbar: großzügiges Greifen, Lenkhilfe beim Einfahren mit leerer Gabel, Antippen statt Halten, ruhiges Bild. E bremst das Fahrzeug und steigt ab
 - Weiterspielen genau dort, wo man stand oder saß
 - Titelbild mit Weiterspielen, Neu anfangen (der alte Stand bleibt als `spielstand.dat.vorher` liegen), Einstellungen und Beenden
@@ -118,7 +119,7 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 - Prüfbogen der Oberfläche: misst jeden Baustein in allen Zuständen und vier Auflösungen gegen seine optische Mitte und vergrößert ihn mit Fadenkreuz: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/ui_proof.gd -- <ordner>`
 - Den ersten Auftrag nur nach den Anzeigen spielen lassen, mit Protokoll jeder Anzeige: `godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <ordner> [pad]`
 - Bedienhilfen messen (Sekunden und Tastendrücke mit und ohne): `godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/measure_handling.gd`
-- Fahrzeuge vergleichen (Tempo, Anfahren, Bremsweg, Kreis, leer und schwer): `godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/measure_driving.gd`
+- Fahrzeuge vergleichen (Tempo, Anfahren, Bremsweg, Kreis, leer und schwer): `godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/measure_driving.gd` (mit `-- lenken`: Kurven je Einschlag)
 - Einzelne Tests: hinten `-- <Teil des Namens>` anhängen
 - Spielszenen fotografieren: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/tour.gd -- entwuerfe/<ordner>`
 - Grafik vergleichen: `godot --path . --audio-driver Dummy --screen 1 --resolution 1920x1080 -s res://tools/gallery.gd -- entwuerfe/<ordner>` zeigt ein volles Lager aus festen Blickwinkeln und misst je Bild Draw Calls, Dreiecke und Grafikzeit (`stufe=0..2`, `standort=0..4`, `regen=1`, `uhr=7.5`, `wolken=0.75`, `nur=halle,hof`)

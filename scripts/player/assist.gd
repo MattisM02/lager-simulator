@@ -107,6 +107,23 @@ const SQUEEZE_BODY := 0.34
 const STEP_OFF := 1.2
 
 
+# --- Zielen mit dem Gamepad: alle Werte dazu stehen hier ---
+
+## Mit dem Stick zielt niemand so genau wie mit der Maus: So viel weiter reicht der Griff daneben (1 = wie mit der Maus).
+const PAD_BESIDE := 1.6
+## Beim Stapeln zieht ein passender Platz im Raster die Vorschau an, als Vielfaches von snap in Balance.STACK_RULES, und
+## so viel weiter (m) hält er sie fest.
+const PAD_SNAP := 1.6
+const PAD_HOLD := 0.1
+## Über einem passenden Platz dreht der Stick langsamer, wenn man ihn nur antippt.
+const PAD_SLOW := 0.55
+## Voller Ausschlag dreht nach kurzer Zeit schneller, damit weite Drehungen nicht dauern:
+## ab so viel Ausschlag, nach so vielen Sekunden, so viel schneller (1 = aus).
+const PAD_BOOST_FROM := 0.9
+const PAD_BOOST_TIME := 0.25
+const PAD_BOOST := 1.7
+
+
 static func aims() -> bool:
 	return Settings.value(&"zielhilfe") == 1
 
@@ -123,3 +140,8 @@ static func taps() -> bool:
 ## Ruhiges Bild: Das Sichtfeld bleibt fest, und das Fahrzeug wiegt den Kopf nicht mit.
 static func calm() -> bool:
 	return Settings.value(&"bewegung") == 0
+
+
+## Wie weit daneben noch gemeint ist (Bogenmaß).
+static func beside() -> float:
+	return BESIDE_ANGLE * (PAD_BESIDE if Pad.active else 1.0)

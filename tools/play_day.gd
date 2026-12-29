@@ -195,9 +195,7 @@ func _drive(step: Dictionary) -> void:
 	if _fumbles > PATIENT:
 		_fumbles = 0
 		_store_by_hand()
-	if step.get("key", "") == "fork_down":
-		_tap("F", 45)
-	elif step.get("note", "") != "umstapeln" and step.sign != &"uhr":
+	if step.get("note", "") != "umstapeln" and step.sign != &"uhr":
 		super(step)
 	elif absf(_player.vehicle.speed) > 0.2:
 		_move(&"brake")
