@@ -10,6 +10,12 @@ var _step := -2
 var _lazy := 0
 
 
+## Auf dem Parkplatz und seiner Treppe führt der Wegweiser selbst, das Raster der Halle kennt sie nicht.
+func _next_point(to: Vector3) -> Vector3:
+	var at := _player.global_position
+	return to if Entrance.PIT.grow(0.3).has_point(Vector2(at.x, at.z)) else super(to)
+
+
 func _run() -> void:
 	await process_frame
 	var args := OS.get_cmdline_user_args()

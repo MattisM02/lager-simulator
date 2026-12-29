@@ -26,7 +26,7 @@ const STEPS: Array[Dictionary] = [
 ]
 ## Platz am Stehtisch der Kantine, an dem er später seinen Kaffee trinkt.
 const SEAT := Vector3(Entrance.CANTEEN_TABLES[2].x - 0.9, 0, Entrance.CANTEEN_TABLES[2].z)
-const LANDING := Vector3(Entrance.LANDING.position.x + 0.6, 0, Entrance.LANDING.position.y + 0.6)
+const LANDING := Vector3(Entrance.LANDING.position.x + 0.6, 0, Entrance.LANDING.position.y + 0.4)
 ## So weit neben dem, worum es geht, steht er.
 const ASIDE := 2.7
 ## So lange zeigt er auf etwas (Sekunden).
@@ -281,7 +281,7 @@ func _go_on(delta: float) -> void:
 	if not _told:
 		# Die nächste Anweisung wartet nicht auf die letzte, die ist ja getan.
 		var may := _quiet > 0.7 if now.has("now") else matze.is_resting() and not matze.is_talking()
-		if may and not _holding and gap < now.get("hail", 9.0):
+		if may and not _holding and gap < now.get("hail", 14.0 if now.has("now") else 9.0):
 			_told = true
 			_quiet = 0.0
 			_say(now.id)
@@ -395,7 +395,7 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var at := from
 	for i in 16:
 		var here := Entrance._zone(at)
-		var next := to if here == Entrance._zone(to) else Entrance.route(at, to)
+		var next := to if here == Entrance._zone(to) and here != &"flur" else Entrance.route(at, to)
 		if here == &"lager" and next.x < Entrance.WEST:
 			result.append_array(_game.crew.grid().path(at, next).slice(1))
 		else:

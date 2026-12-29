@@ -293,7 +293,6 @@ static func sink(mirror := true) -> Geo:
 	# Einhandhahn
 	geo.cylinder(steel(), 0.022, 0.1, Vector3(0, 0.925, 0.065), Vector3.ZERO, 0.019, 16)
 	geo.hose(steel(), 0.012, [Vector3(0, 0.945, 0.07), Vector3(0, 0.965, 0.13), Vector3(0, 0.945, 0.185), Vector3(0, 0.925, 0.19)], 4)
-	geo.box(steel(), Vector3(0.016, 0.01, 0.075), Vector3(0, 0.99, 0.085), Vector3(-18, 0, 0), 0.004)
 	# Siphon und Eckventile
 	geo.hose(steel(), 0.016, [Vector3(0, 0.72, 0.17), Vector3(0, 0.56, 0.17), Vector3(0, 0.51, 0.13), Vector3(0, 0.55, 0.09), Vector3(0, 0.58, 0.05), Vector3(0, 0.58, 0.0)], 4)
 	geo.cylinder(steel(), 0.032, 0.008, Vector3(0, 0.58, 0.004), Vector3(90, 0, 0), -1.0, 16)
@@ -313,7 +312,6 @@ static func soap_dispenser() -> Geo:
 	var geo := Geo.new()
 	geo.box(white(), Vector3(0.1, 0.2, 0.09), Vector3(0, 1.22, 0.046), Vector3.ZERO, 0.02)
 	geo.box(Geo.material(Color(0.2, 0.5, 0.35), 0.2), Vector3(0.03, 0.09, 0.004), Vector3(0, 1.24, 0.092), Vector3.ZERO, 0.002)
-	geo.box(Geo.material(Color(0.55, 0.57, 0.58), 0.4), Vector3(0.075, 0.045, 0.02), Vector3(0, 1.15, 0.092), Vector3(-10, 0, 0), 0.006)
 	geo.cylinder(dark(), 0.007, 0.012, Vector3(0, 1.117, 0.075), Vector3.ZERO, -1.0, 8)
 	return geo
 
@@ -324,8 +322,33 @@ static func towel_dispenser() -> Geo:
 	geo.box(white(), Vector3(0.28, 0.36, 0.11), Vector3(0, 1.4, 0.055), Vector3.ZERO, 0.018)
 	geo.box(Geo.material(Color(0.12, 0.2, 0.28), 0.2), Vector3(0.03, 0.16, 0.003), Vector3(0, 1.45, 0.11), Vector3.ZERO, 0.001)
 	geo.box(dark(), Vector3(0.2, 0.012, 0.07), Vector3(0, 1.219, 0.055))
-	geo.box(Geo.material(Color(0.78, 0.76, 0.68), 0.95), Vector3(0.17, 0.1, 0.003), Vector3(0.004, 1.175, 0.06), Vector3(12, 0, 2))
 	geo.cylinder(steel(), 0.009, 0.004, Vector3(0, 1.56, 0.111), Vector3(90, 0, 0), -1.0, 10)
+	return geo
+
+
+## Händetrockner: Gehäuse mit Düse unten, darunter ein feuchter Fleck an der Wand.
+static func hand_dryer() -> Geo:
+	var geo := Geo.new()
+	geo.box(white(), Vector3(0.27, 0.25, 0.15), Vector3(0, 1.22, 0.075), Vector3.ZERO, 0.03)
+	geo.box(steel(), Vector3(0.2, 0.03, 0.09), Vector3(0, 1.09, 0.08), Vector3.ZERO, 0.008)
+	geo.box(dark(), Vector3(0.15, 0.004, 0.03), Vector3(0, 1.074, 0.08))
+	for i in 5:
+		geo.box(dark(), Vector3(0.004, 0.09, 0.005), Vector3(-0.1345, 1.24, 0.05 + i * 0.012))
+	geo.sheet(Rooms.stain(Color(0.2, 0.18, 0.13), 0.35), Vector2(0.35, 0.5), Vector3(0, 0.85, 0.002))
+	return geo
+
+
+## Rollwagen mit Ladefläche und Schiebebügel, Bügel bei -X.
+static func trolley(color: Color) -> Geo:
+	var geo := Geo.new()
+	var frame := Geo.material(Color(0.55, 0.57, 0.6), 0.35, 0.6)
+	geo.box(Wear.plastic(color), Vector3(0.9, 0.045, 0.55), Vector3(0, 0.185, 0), Vector3.ZERO, 0.016)
+	geo.box(Geo.material(Color(0.1, 0.1, 0.11), 0.95), Vector3(0.84, 0.004, 0.49), Vector3(0, 0.209, 0))
+	for x: float in [-0.36, 0.36]:
+		for z: float in [-0.2, 0.2]:
+			_castor(geo, Vector3(x, 0, z), 0.06)
+	geo.hose(frame, 0.014, [Vector3(-0.42, 0.2, -0.24), Vector3(-0.43, 0.85, -0.24), Vector3(-0.45, 0.96, -0.2), Vector3(-0.45, 0.96, 0.2), Vector3(-0.43, 0.85, 0.24), Vector3(-0.42, 0.2, 0.24)], 5)
+	geo.rod(frame, 0.01, Vector3(-0.425, 0.55, -0.24), Vector3(-0.425, 0.55, 0.24), 8)
 	return geo
 
 
@@ -400,8 +423,7 @@ static func toilet(open_lid: bool) -> Geo:
 		geo.cylinder(steel(), 0.013, 0.04, Vector3(x, 0.422, 0.09), Vector3(0, 0, 90), -1.0, 10)
 	# Drückerplatte
 	geo.box(white(), Vector3(0.24, 0.16, 0.012), Vector3(0, 0.98, 0.006), Vector3.ZERO, 0.005)
-	for part: Array in [[-0.04, 0.12], [0.065, 0.07]]:
-		geo.box(steel(), Vector3(part[1], 0.11, 0.008), Vector3(part[0], 0.98, 0.014), Vector3.ZERO, 0.003)
+	geo.box(steel(), Vector3(0.12, 0.11, 0.008), Vector3(-0.04, 0.98, 0.014), Vector3.ZERO, 0.003)
 	# Bürste im Halter
 	loft(geo, white(), [[0.0, 0.045, 0.045], [0.12, 0.05, 0.05], [0.13, 0.045, 0.045], [0.12, 0.02, 0.02]], at(0.33, 0, 0.09), 14)
 	geo.rod(white(), 0.008, Vector3(0.33, 0.1, 0.09), Vector3(0.335, 0.4, 0.085), 8)
@@ -434,7 +456,6 @@ static func urinal() -> Geo:
 		geo.cylinder(dark(), 0.003, 0.006, Vector3(0.012 * cos(i * TAU / 5), 0.74 + 0.012 * sin(i * TAU / 5), 0.099), Vector3(70, 0, 0), -1.0, 6)
 	geo.cylinder(steel(), 0.012, 0.14, Vector3(0, 1.26, 0.05), Vector3.ZERO, -1.0, 12)
 	geo.box(steel(), Vector3(0.09, 0.09, 0.03), Vector3(0, 1.38, 0.02), Vector3.ZERO, 0.008)
-	geo.cylinder(steel(), 0.024, 0.02, Vector3(0, 1.38, 0.042), Vector3(90, 0, 0), -1.0, 18)
 	geo.hose(steel(), 0.016, [Vector3(0, 0.56, 0.07), Vector3(0, 0.46, 0.08), Vector3(0, 0.43, 0.05), Vector3(0, 0.46, 0.0)], 4)
 	return geo
 
@@ -447,13 +468,11 @@ static func panel(wide: float, color: Color, low := 0.15, high := 2.0) -> Geo:
 
 
 ## Kabinentür, Angel links im Ursprung. busy: Riegel steht auf besetzt.
-static func stall_door(wide: float, busy: bool) -> Geo:
+static func stall_door(wide: float) -> Geo:
 	var geo := Geo.new()
 	geo.box(Geo.material(Color(0.5, 0.63, 0.64), 0.35), Vector3(wide, 1.82, 0.028), Vector3(wide / 2, 1.06, 0), Vector3.ZERO, 0.004)
 	for side: float in [-1.0, 1.0]:
 		geo.cylinder(steel(), 0.028, 0.012, Vector3(wide - 0.06, 1.05, side * 0.02), Vector3(90, 0, 0), -1.0, 18)
-		geo.box(steel(), Vector3(0.012, 0.045, 0.02), Vector3(wide - 0.06, 1.05, side * 0.034), Vector3(0, 0, 90.0 if busy else 0.0), 0.004)
-	RoomPrint.put(geo, "besetzt" if busy else "frei", 0.024, at(wide - 0.06, 1.1, 0.0147))
 	geo.cylinder(steel(), 0.018, 0.006, Vector3(wide - 0.06, 1.1, 0.0125), Vector3(90, 0, 0), -1.0, 16)
 	for y: float in [0.4, 1.7]:
 		geo.cylinder(steel(), 0.01, 0.09, Vector3(0.0, y, 0.016), Vector3.ZERO, -1.0, 10)

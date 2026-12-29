@@ -12,10 +12,10 @@ func test_tutorial_leads_from_the_stairs_to_the_first_pay() -> void:
 	check(_id() == &"empfang" and _tour.matze.position.distance_to(Tutorial.LANDING) < 0.1, "Matze wartet nicht an der Treppe")
 	await physics_frames(20)
 	check(_tour.matze.is_talking(), "Matze begrüßt niemanden")
-	await _stand(Vector3(30.2, 0, Entrance.FRONT_DOOR + 0.5))
+	await _stand(Tutorial.LANDING + Vector3(0.6, 0, 1.2))
 	await _until(func() -> bool: return _id() == &"kantine")
 	check(_id() == &"kantine", "Nach der Begrüßung geht es nicht weiter: %s" % _id())
-	await _stand(Vector3(Entrance.HALLWAY, 0, Entrance.FRONT_DOOR))
+	await _stand(Vector3(Entrance.HALLWAY, 0, Entrance.CANTEEN_DOOR + 1.0))
 	await _until(func() -> bool: return _id() == &"umkleide")
 	check(_id() == &"umkleide", "An der Kantine geht es nicht vorbei: %s" % _id())
 	_day.changed = true
@@ -53,7 +53,7 @@ func test_tutorial_leads_from_the_stairs_to_the_first_pay() -> void:
 
 func test_tutorial_waits_for_slow_ones_and_nags() -> void:
 	await _start()
-	await _stand(Vector3(30.2, 0, Entrance.FRONT_DOOR + 0.5))
+	await _stand(Tutorial.LANDING + Vector3(0.6, 0, 1.2))
 	await _until(func() -> bool: return _id() == &"kantine")
 	_day.changed = true
 	# Er geht voraus, bleibt aber unterwegs stehen, wenn niemand kommt.
@@ -181,11 +181,13 @@ func test_tutorial_ways_go_through_the_doors() -> void:
 			for i in way.size() - 1:
 				for part in 20:
 					var at := way[i].lerp(way[i + 1], part / 20.0)
-					# Durch die Hallenwand nur in der Öffnung, in den Flur nur an der Tür.
+					# In den Flur nur durch die Öffnung zur Halle oder den Vorraum, in den nur durch die Haustür.
 					if absf(at.x - Entrance.WEST) < 0.3:
-						check(absf(at.z - Entrance.HALL_DOOR) < Hall.EAST_OPENING.x / 2, "Durch die Hallenwand bei %s" % at)
-					if absf(at.x - Entrance.HALLWAY_WEST) < 0.3 and at.z > Entrance.PASSAGE_SOUTH:
-						check(absf(at.z - Entrance.FRONT_DOOR) < 0.7, "Durch die Flurwand bei %s" % at)
+						check(absf(at.z - Entrance.HALL_DOOR) < Hall.EAST_OPENING.x / 2 or at.z > Entrance.PORCH.position.y, "Durch die Hallenwand bei %s" % at)
+					if absf(at.x - Entrance.PORCH.position.x) < 0.2 and at.z > Entrance.PORCH.position.y:
+						check(absf(at.z - Entrance.FRONT_DOOR) < 0.7, "Durch die Wand am Vorraum bei %s" % at)
+					if absf(at.x - Entrance.HALLWAY_EAST) < 0.3:
+						check(absf(at.z - Entrance.CANTEEN_DOOR) < 1.2, "Durch die Kantinenwand bei %s" % at)
 
 
 ## Mattis: „Er sagt nur, was man tun muss, und ist sonst sehr kurz angebunden.“
