@@ -139,5 +139,7 @@ const GREET_RANGE := 25.0
 ## Der gemeinsame Tag: so lange (s) wird nach dem ersten Ausstempeln und nach dem ersten „Nächster Tag“ auf die anderen gewartet.
 const STAMP_WAIT := 60.0
 const DAY_WAIT := 60.0
+## So viele nette Gesten auf der Heimfahrt zahlt der Host einem Gast höchstens.
+const RIDE_KIND_MOST := 3
 ## Vorschläge derselben Person meldet das Spiel dem Host höchstens so oft (s).
 const WANT_EVERY := 3.0

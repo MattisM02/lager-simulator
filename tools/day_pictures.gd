@@ -34,11 +34,15 @@ const VIEWS := {
 	"luft": [Vector3(-10, 45, 75), -30.0, -30.0, 60.0, false],
 	"buero": [Vector3(30.9, 5.6, 8.3), -7.0, 60.0, 80.0, false],
 	"buero_ost": [Vector3(25.0, 5.6, 8.2), -8.0, -65.0, 80.0, false],
+	"andenken": [Vector3(28.8, 5.55, 0.85), -22.0, 0.0, 70.0, false],
+	"andenken_neu": [Vector3(28.8, 5.55, 0.85), -22.0, 0.0, 70.0, false],
+	"funk": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"ausblick": [Vector3(26.5, 5.6, 3.6), -8.0, 90.0, 75.0, false],
 	"bueroscheibe": [Vector3(24.9, 5.6, 5.6), -18.0, 90.0, 80.0, false],
 	"buerotreppe": [Vector3(32.4, 2.65, -1.9), 12.0, 90.0, 75.0, false],
 	"treppe_ab": [Vector3(25.2, 5.6, -1.9), -22.0, -90.0, 75.0, false],
 	"hallenblick": [Vector3(12.0, 1.65, 6.0), 10.0, -90.0, 75.0, false],
+	"vorfaelle": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"fahrt": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"besprechung": [Vector3(0, 1.65, 0), -6.0, 90.0, 75.0, false],
 	"mittag": [Vector3(34.4, 2.65, 15.6), -8.0, -45.0, 80.0, false],
@@ -50,7 +54,8 @@ func _initialize() -> void:
 	_run()
 
 
-## Die Heimfahrt mit einem ruhigen Fuß, alle fünf Sekunden ein Bild. tag=8 wählt den Tag, spaet fährt um 17:30, regen im Schauer.
+## Die Heimfahrt mit einem ruhigen Fuß, alle fünf Sekunden ein Bild. tag=8 wählt den Tag, spaet fährt um 17:30, regen im Schauer,
+## ja nimmt jede Gelegenheit wahr, von=20 bis=40 macht in diesen Sekunden jede Sekunde ein Bild.
 func _ride(game: Game, args: PackedStringArray) -> void:
 	for arg in args:
 		if arg.begins_with("tag="):
@@ -65,26 +70,49 @@ func _ride(game: Game, args: PackedStringArray) -> void:
 	game.day.phase = Day.Phase.EVENING
 	game.day._go_home()
 	var view := (game.get_node("Hud") as Hud)._day
+	var dense := Vector2.ZERO
+	for arg in args:
+		if arg.begins_with("von="):
+			dense.x = float(arg.get_slice("=", 1))
+		elif arg.begins_with("bis="):
+			dense.y = float(arg.get_slice("=", 1))
+	var since := -1.0
+	var next := 0.5
 	var shot := 0
 	var worst := 0.0
+	# Die Zeit der Grafikkarte zählt auch dann, wenn auf dem Rechner nebenbei viel läuft.
+	var card := 0.0
+	var screens: Array[RID] = []
+	for screen: SubViewport in view.drive.find_children("*", "SubViewport", true, false):
+		screens.append(screen.get_viewport_rid())
+		RenderingServer.viewport_set_measure_render_time(screens[-1], true)
 	var sum := 0.0
 	var frames := 0
 	while view.drive:
 		var route := view.drive._drive
 		var need := route.need()
 		view.drive.pedals = Vector2(1.0, clampf(need / 5.0, 0.0, 1.0) if need > 1.0 else 0.0)
+		if route.offered() == null:
+			since = -1.0
+		elif since < 0.0:
+			since = route.seconds
+		if since >= 0.0 and route.seconds > since + 1.2 and "ja" in args:
+			view.drive.decide()
 		var start := Time.get_ticks_usec()
 		await process_frame
 		var spent := (Time.get_ticks_usec() - start) / 1000.0
 		frames += 1
-		if frames > 60:
+		if frames > 60 and view.drive:
 			sum += spent
+			for screen in screens:
+				card += RenderingServer.viewport_get_measured_render_time_gpu(screen)
 			worst = maxf(worst, spent)
-		if view.drive and route.seconds >= shot * 5.0 + 0.5:
+		if view.drive and route.seconds >= next:
+			next += 1.0 if route.seconds >= dense.x and route.seconds < dense.y else 5.0
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(args[0].path_join("fahrt_%02d.png" % shot))
 			shot += 1
-	print("Fahrt %s: %.1f ms im Schnitt, schlimmstes Bild %.0f ms" % [game.day.number, sum / maxf(frames - 60, 1), worst])
+	print("Fahrt %s: %.1f ms im Schnitt, davon Grafikkarte %.1f ms, schlimmstes Bild %.0f ms" % [game.day.number, sum / maxf(frames - 60, 1), card / maxf(frames - 60, 1), worst])
 	for i in 60:
 		await process_frame
 	await RenderingServer.frame_post_draw
@@ -142,6 +170,25 @@ func _run() -> void:
 			await _ride(game, args)
 			camera.make_current()
 			continue
+		if name == "vorfaelle":
+			await _errands(game, args[0])
+			camera.make_current()
+			continue
+		for arg in args:
+			if arg.begins_with("uhr="):
+				game.weather.daylight.minutes = float(arg.get_slice("=", 1)) * 60.0
+		if name == "andenken":
+			var tiers := [7, 9, 4, 2, 5, 1, 8, 0]
+			for i in tiers.size():
+				game.progress._tiers[Progress.MILESTONES.keys()[i]] = tiers[i]
+			(game.find_child("Trophies", true, false) as Trophies).refresh()
+		elif name == "andenken_neu":
+			game.progress._tiers.clear()
+			(game.find_child("Trophies", true, false) as Trophies).refresh()
+		if name == "funk":
+			await _radio(game, args[0])
+			camera.make_current()
+			continue
 		if name == "mittag":
 			game.progress.owned[&"personal"] = 7
 			game.orders.clear()
@@ -175,3 +222,62 @@ func _run() -> void:
 		if view[4]:
 			RenderingServer.frame_pre_draw.disconnect(lift)
 	quit()
+
+
+## Am Funkgerät: der Hinweis und die Wahl der neuen Ansage.
+func _radio(game: Game, folder: String) -> void:
+	game.get_node("Hud").show()
+	game.day.running = true
+	game.day.changed = true
+	game.player.dress(true)
+	game.day.open_shift(&"normal", &"tempo")
+	game.player.rig.camera.make_current()
+	game.day._put(Office.RADIO, 0.0)
+	game.player.rig.yaw = PI * 0.42
+	game.player.rig.pitch = -0.25
+	for view: String in ["funk", "funk_wahl"]:
+		for i in 90:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(folder.path_join(view + ".png"))
+		game.day.use()
+
+
+## Jeder kleine Vorfall und das Mittagessen, so wie man davorsteht, mit allem auf dem Bildschirm.
+func _errands(game: Game, folder: String) -> void:
+	game.progress.owned[&"personal"] = 3
+	game.get_node("Hud").show()
+	game.day.running = true
+	game.day.number = 11 if "andere" in OS.get_cmdline_user_args() else 4
+	game.day.changed = true
+	game.player.dress(true)
+	game.day.open_shift(&"ernte", &"tempo")
+	game.player.rig.camera.make_current()
+	for i in 90:
+		await process_frame
+	var from := {&"besuch": Vector3(-1.3, 0, -0.9), &"lkw": Vector3(0.9, 0, 1.4), &"handschuh": Vector3(0.6, 0, 1.4), &"kaffee": Vector3(-1.6, 0, 0),
+			&"post": Vector3(-1.0, 0, -0.9), &"karte": Vector3(-1.0, 0, -0.5), &"hilfe": Vector3(1.0, 0, 1.2)}
+	var only := Array(OS.get_cmdline_user_args().slice(2)).filter(func(arg: String) -> bool: return arg != "andere")
+	for id: StringName in Incidents.LIST.keys() + [&"mittag"]:
+		if only and String(id) not in only:
+			continue
+		var errand := game.day.incidents
+		errand.today = id if id != &"mittag" else &""
+		errand.step = -1
+		game.day.minutes = Incidents.starts(game.day.number) + 1.0 if id != &"mittag" else Balance.DAY_LUNCH.x + 2.0
+		await process_frame
+		await process_frame
+		var at := errand.place(Incidents.LIST[id].steps[0][0] if id != &"mittag" else &"theke")
+		var off: Vector3 = from.get(id, Vector3(-0.6, 0, 1.2))
+		game.player.global_position = at + off + Vector3.UP * 0.02
+		game.player.reset_physics_interpolation()
+		game.player.rig.yaw = atan2(off.x, off.z)
+		game.player.rig.pitch = -0.75 if id == &"handschuh" else -0.12
+		for i in 40:
+			await process_frame
+			if id == &"hilfe":
+				# Geht mit, bis das Bild steht.
+				game.player.global_position = errand.place(&"kollege") + off
+				game.player.reset_physics_interpolation()
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(folder.path_join("vorfall_%s.png" % id))

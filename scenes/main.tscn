@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://scripts/game/planner.gd" id="Planner"]
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="Hud"]
 [ext_resource type="Texture2D" path="res://assets/textures/sky.hdr" id="SkyImage"]
+[ext_resource type="Texture2D" path="res://assets/textures/land.png" id="LandImage"]
 [ext_resource type="Shader" path="res://assets/shaders/sky.gdshader" id="SkyShader"]
 [ext_resource type="Texture2D" path="res://assets/textures/grass_diff.jpg" id="GrassColor"]
 [ext_resource type="Texture2D" path="res://assets/textures/grass_nor.jpg" id="GrassNormal"]
@@ -15,6 +16,7 @@
 [sub_resource type="ShaderMaterial" id="SkyMaterial"]
 shader = ExtResource("SkyShader")
 shader_parameter/panorama = ExtResource("SkyImage")
+shader_parameter/land = ExtResource("LandImage")
 
 [sub_resource type="Sky" id="Sky"]
 sky_material = SubResource("SkyMaterial")

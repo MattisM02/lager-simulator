@@ -4,7 +4,7 @@ extends VBoxContainer
 ## dich wartet. Alle anderen sind eine Zeile, die vom Personal stehen unten. In der Planung ist jeder eine Zeile.
 ## Es sind höchstens vier Zeilen, in der Halle drei, damit sie frei bleibt; die letzte zählt den Rest.
 
-const WIDTH := 320.0
+const WIDTH := 308.0
 const RAIN := Color(0.5, 0.78, 1.0)
 ## So viel bleibt unten für Tacho und Werkzeugleiste frei.
 const BELOW := 182.0
@@ -228,7 +228,6 @@ var below := BELOW
 var _unseen := GLANCE
 var _more: PanelContainer
 ## Zeichen des heutigen Tages, links neben dem Zuschlag.
-var _day: Glyph
 var _more_text: Label
 var _shown := []
 ## Höchste Auftragsnummer, die schon zu sehen war: Neuere blenden ein.
@@ -248,8 +247,6 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	_bonus.visible = false
 	_bonus.size_flags_horizontal = SIZE_SHRINK_END
 	_rain = Ui.row(_bonus, 5)
-	_day = Glyph.new(&"stern", 16, Ui.ACCENT)
-	_rain.add_child(_day)
 	_rain_drop = Glyph.new(&"tropfen", 15, RAIN)
 	_rain.add_child(_rain_drop)
 	_hot = TextureRect.new()
@@ -274,8 +271,6 @@ func _show_rain() -> void:
 		hot = &""
 	_hot.visible = hot != &""
 	_rain_drop.visible = not _hot.visible and left > 0.0
-	_day.visible = Variety.DAYS[_game.progress.variety.today].sign != &""
-	_day.id = Variety.DAYS[_game.progress.variety.today].sign
 	_rain_text.visible = left > 0.0 or hot != &""
 	Ui.tint(_rain_text, Ui.ACCENT if hot else RAIN)
 	if hot:
@@ -283,7 +278,7 @@ func _show_rain() -> void:
 		_rain_text.text = "%s · %s" % [Ui.times(Game.DEMAND_FACTOR), Order.clock(_game.demand_left)]
 	elif left > 0.0:
 		_rain_text.text = tr("+%d %% · %d s") % [roundi((Weather.PAY - 1.0) * 100.0), ceili(left)]
-	_bonus.visible = left > 0.0 or hot != &"" or _day.visible
+	_bonus.visible = left > 0.0 or hot != &""
 
 
 ## Nach dem Anordnen: Jede Karte startet, wo ihr Auftrag eben noch zu sehen war. Nur gezeichnet, nicht verschoben.

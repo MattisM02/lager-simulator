@@ -57,12 +57,12 @@ const GOALS: Array[Dictionary] = [
 ## Nach dem letzten Ziel folgen reihum Aufgaben ohne Ende. Gezählt wird ab Beginn der Aufgabe,
 ## `worth` ist der Lohn in durchschnittlichen Aufträgen.
 const TASKS: Array[Dictionary] = [
-	{"text": "Verlade %d Aufträge von Hand", "stat": &"own", "target": 3, "worth": 2.0},
+	{"text": "Verlade %d Aufträge selbst", "stat": &"own", "target": 3, "worth": 2.0},
 	{"text": "Lagere %d Paletten ein", "stat": &"stored", "target": 4, "worth": 2.5},
 	{"text": "Greife %d richtige Kisten", "stat": &"gripped", "target": 80, "worth": 2.0},
 	{"text": "Fahre %d Meter", "stat": &"driven", "target": 500, "worth": 2.0},
 	{"text": "Schaffe %d Punktlandungen", "stat": &"precise", "target": 2, "worth": 3.0},
-	{"text": "Verschicke %d Kisten", "stat": &"crates", "target": 240, "worth": 2.0},
+	{"text": "Verlade %d Kisten", "stat": &"crates", "target": 240, "worth": 2.0},
 	{"text": "Verlade %d Eilaufträge selbst", "stat": &"rushed", "target": 2, "worth": 4.0},
 	{"text": "Lagere %d-mal 3 rasch nacheinander ein", "stat": &"tours", "target": 2, "worth": 3.0},
 	{"text": "Sammle %d Päckchen ein", "stat": &"parcels", "target": 5, "worth": 2.0},
@@ -85,7 +85,7 @@ const TASK_PATIENCE := 600.0
 ## Meilensteine hören nicht auf: Jede Stufe verlangt etwa das Doppelte und hebt alle Erlöse dauerhaft.
 const MILESTONES := {
 	&"shipped": {"name": "Aufträge verladen", "first": 10},
-	&"crates": {"name": "Kisten verschickt", "first": 200},
+	&"crates": {"name": "Kisten verladen", "first": 200},
 	&"stored": {"name": "Paletten eingelagert", "first": 10},
 	&"precise": {"name": "Punktlandungen", "first": 5},
 	&"gripped": {"name": "Richtig gegriffen", "first": 200},
@@ -220,12 +220,12 @@ func effect(id: StringName, at: int) -> String:
 		&"antrieb": return tr("+%d %% Fahrtempo") % _percent(Balance.DRIVE_STEP * at)
 		&"schulung": return tr("%d s je Auftrag") % roundi(_work_time(at))
 		&"hydraulik": return tr("+%d %% Gabeltempo") % _percent(Balance.FORK_STEP * at)
-		&"ruf": return tr(["du holst ihn selbst", "BT kommt auf Tastendruck", "schneller, von überall", "fährt beim Packen mit"][at])
+		&"ruf": return tr(["du holst ihn selbst", "BT kommt auf Tastendruck", "kommt von überall, fährt zügiger", "fährt beim Packen mit"][at])
 		&"tor": return tr("WA 3 offen, +%d %% je Auftrag") % _percent(Order.EXPRESS - 1.0) if at else tr("zwei Ausgangstore")
 		&"fluegel": return tr("+%s €/s von allein") % Ui.amount(_wing_income(at)) if at else tr("noch ein Bauplatz")
 		&"solar": return tr("+%s €/s aus Strom") % Ui.amount(_solar_income(at)) if at else tr("leeres Dach")
 		&"bahn": return tr("+%s €/s von der Bahn") % Ui.amount(_belt_income(at)) if at else tr("freie Hallendecke")
-		&"einkaeufer": return tr("bestellt fehlende Ware" if at else "du bestellst selbst")
+		&"einkaeufer": return tr("bestellt fehlende Ware") if at else tr("du bestellst selbst")
 	return ""
 
 

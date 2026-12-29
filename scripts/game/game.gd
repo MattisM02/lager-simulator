@@ -222,7 +222,7 @@ func _ready() -> void:
 		day.from_save(_saved.get("day", {}))
 	var called: Array = _saved.get("call", [-1, true])
 	_saved = {}
-	Stack.easy = progress.stats[&"stacked"] < Balance.EASY_STACKS
+	Stack.easy = progress.stats[&"stacked"] < Stack.strict().first
 	add_child(_wing)
 	marks = PlanMarks.new(self)
 	add_child(marks)
@@ -720,7 +720,7 @@ func look_at_spot(at: Vector3) -> void:
 ## Bestellt eine volle Palette. Sie kommt nach kurzer Zeit im Wareneingang an.
 func order_goods(good: StringName, by_hand := true) -> bool:
 	if _free_inbound_slot() < 0:
-		message.emit("Wareneingang voll: erst einlagern")
+		message.emit("Wareneingang voll: einlagern")
 		return false
 	var price := delivery_price(good)
 	if not pay(price):
@@ -761,12 +761,12 @@ func extend_hall() -> bool:
 	if hall.is_building:
 		return false
 	if hall.south >= Hall.MAX_SOUTH:
-		message.emit("Größer geht die Halle nicht.")
+		message.emit("Halle voll ausgebaut")
 		return false
 	if not pay(EXTENSION_PRICE):
 		return false
 	_grow_hall()
-	message.emit("Halle um 10 m erweitert.")
+	message.emit("Halle +10 m")
 	return true
 
 
@@ -935,7 +935,7 @@ func _grow_wing() -> void:
 		var party := create_tween()
 		party.tween_interval(1.6)
 		party.tween_callback(_open_part.bind(Vector3(Wing.EAST - Wing.WIDTH / 2, Wing.HEIGHT, Wing._middle(_wing.built - 1)), tr("+%s/min") % Ui.euro(roundi(progress.wing_income() * 60.0 / _wing.built))))
-		message.emit(tr("Halle 2: Abschnitt %d von %d arbeitet") % [_wing.built, Wing.SECTIONS])
+		message.emit(tr("Halle 2: Abschnitt %d von %d") % [_wing.built, Wing.SECTIONS])
 
 
 func _run_wing(delta: float) -> void:
@@ -1071,6 +1071,9 @@ func _show_emptied() -> void:
 
 ## Der Einkäufer bestellt, bis alle offenen Aufträge gedeckt sind und noch eine halbe Palette übrig bleibt.
 func _restock(there: Dictionary) -> void:
+	var short := {}
+	var asked := 0
+	var urgent: Array[StringName] = []
 	for good in Goods.listed():
 		var wanted := 0
 		for order in orders:
@@ -1078,9 +1081,23 @@ func _restock(there: Dictionary) -> void:
 		# Regalware gibt es zu viel verschiedene, um alles vorzuhalten: nur, was schon da ist oder jemand will.
 		if wanted == 0 and Goods.is_pack(good) and not there.has(good):
 			continue
-		wanted += Goods.per_pallet(good) / 2
-		if there.get(good, 0) + Goods.per_pallet(good) * _reserved.values().count(good) < wanted \
-				and money >= delivery_price(good) and _free_inbound_slot() >= 0:
+		asked += 1
+		if wanted > there.get(good, 0) + crates_coming(good):
+			urgent.append(good)
+		wanted += Goods.per_pallet(good) / 2 - there.get(good, 0) - Goods.per_pallet(good) * _reserved.values().count(good)
+		if wanted > 0:
+			short[good] = float(wanted) / Goods.per_pallet(good)
+	# Jede Ware höchstens ihren Anteil am Wareneingang: Sonst stehen dort drei Sorten, und alle Aufträge warten auf die vierte.
+	var most := maxi(Report.INBOUND_SLOTS / maxi(asked, 1), 1)
+	var placed := _reserved.values()
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.brings_bonus() and not pallet.crates.is_empty():
+			placed.append(pallet.crates[0])
+	# Was am meisten fehlt, zuerst: Sonst nimmt die erste Ware im Katalog der letzten jeden freien Platz weg.
+	var goods := short.keys()
+	goods.sort_custom(func(one: StringName, other: StringName) -> bool: return short[one] > short[other])
+	for good: StringName in goods:
+		if placed.count(good) < most and money >= delivery_price(good) and free_inbound_slots().size() > (0 if good in urgent else Balance.INBOUND_SPARE):
 			order_goods(good, false)
 
 
@@ -1089,7 +1106,7 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 		progress.extend_streak()
 		if order.is_stacked():
 			progress.stats[&"stacked"] += 1
-			Stack.easy = progress.stats[&"stacked"] < Balance.EASY_STACKS
+			Stack.easy = progress.stats[&"stacked"] < Stack.strict().first
 	var amount := reward_for(order, by_hand)
 	# Vor der Zahlung: Die kann eine Stufe bringen, und die hebt den Lohn schon wieder.
 	var steps := receipt_steps(order, amount)
@@ -1113,7 +1130,7 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 	else:
 		show_amount(amount, at)
 	if by_hand:
-		message.emit((tr("Eilauftrag #%d geschafft, doppelter Lohn: +%s") if order.rush > 0.0 else tr("Auftrag #%d verladen: +%s")) % [order.number, Ui.euro(amount)])
+		message.emit((tr("Eilauftrag #%d verladen: +%s") if order.rush > 0.0 else tr("Auftrag #%d verladen: +%s")) % [order.number, Ui.euro(amount)])
 	if orders.is_empty():
 		_order_timer = minf(_order_timer, 3.0)
 
@@ -1278,12 +1295,12 @@ func stock() -> Dictionary:
 ## Was die Taste am Leitstand gerade bringt.
 func call_hint() -> String:
 	if progress.stat(&"shipped") < CALL_AFTER:
-		return tr("Kunden anrufen   ·   ab %d verladenen Aufträgen") % CALL_AFTER
+		return tr("Kunden anrufen   ·   erst %d Aufträge verladen") % CALL_AFTER
 	if call_left > 0.0:
 		return tr("Leitung besetzt   ·   frei in %s") % Order.clock(call_left)
 	if orders.size() > progress.max_orders():
 		return "Kunden anrufen   ·   erst einen Auftrag verladen"
-	return tr("E  Kunden anrufen   ·   Auftrag sofort, zahlt %s") % Ui.times(CALL_FACTOR)
+	return tr("E  Kunden anrufen   ·   Auftrag %s") % Ui.times(CALL_FACTOR)
 
 
 func can_call() -> bool:
@@ -1328,24 +1345,35 @@ func _new_wave(count: int) -> void:
 	for order: Order in orders.slice(had + 1) if count > 1 else []:
 		if order.is_express() == lead.is_express():
 			order.lane = lead.lane
-	# Ein einzelner zeigt sich mit seiner Karte, erst mehrere auf einmal sind eine Meldung wert.
-	if orders.size() > had + 1:
-		message.emit(tr("%d neue Aufträge") % (orders.size() - had))
 
 
 ## quirky: vielleicht mit Besonderheit. Zu einer Doppelfuhre kommt der zweite Auftrag gleich mit.
 func _new_order(quirky := true) -> void:
 	_order_count += 1
-	var packs := _packs_there(stock())
-	var order := _draw_order(demand, packs)
+	var there := _packs_there(stock())
+	var order := _draw_order(demand, there)
 	orders.append(order)
 	if not quirky:
 		return
 	var open := orders.filter(func(other: Order) -> bool: return not other.quirks.is_empty()).size()
 	if progress.variety.dress(order, progress.stat(&"own"), open):
 		_order_count += 1
-		orders.append(_draw_order(demand, packs))
+		orders.append(_draw_order(demand, there))
 		progress.variety.join(order, orders[-1])
+
+
+## Neues und Schwereres sagt sich einmal an, jeder Tag am Anfang.
+func _announce_variety() -> void:
+	var variety := progress.variety
+	variety.appeared.connect(func(id: StringName) -> void:
+		message.emit("%s: %s" % [tr(Variety.QUIRKS[id].name), tr(Variety.QUIRKS[id].hint)]))
+	variety.grade_reached.connect(func(id: StringName, grade: int) -> void:
+		message.emit(tr("%s, Stufe %d: zahlt %s") % [tr(Variety.QUIRKS[id].name), grade + 1, Ui.times(Variety.QUIRKS[id].pay[grade])]))
+	variety.day_began.connect(func(id: StringName) -> void:
+		_show_storing_pay()
+		# In der Besprechung hat man ihn gerade selbst gewählt.
+		if id != &"normal" and not day.running:
+			message.emit(Variety.DAYS[id].name))
 
 
 func _draw_order(sure: StringName, there: Array[StringName]) -> Order:
@@ -1375,20 +1403,6 @@ func _think_ahead() -> void:
 		var listed := _listed_packs()
 		if listed:
 			_ahead.start(_order_count + 1, listed, _packs_there(stock()), rng.randi(), sure)
-
-
-## Neues und Schwereres sagt sich einmal an, jeder Tag am Anfang.
-func _announce_variety() -> void:
-	var variety := progress.variety
-	variety.appeared.connect(func(id: StringName) -> void:
-		message.emit("%s: %s" % [tr(Variety.QUIRKS[id].name), tr(Variety.QUIRKS[id].hint)]))
-	variety.grade_reached.connect(func(id: StringName, grade: int) -> void:
-		message.emit(tr("%s, Stufe %d: zahlt %s") % [tr(Variety.QUIRKS[id].name), grade + 1, Ui.times(Variety.QUIRKS[id].pay[grade])]))
-	variety.day_began.connect(func(id: StringName) -> void:
-		_show_storing_pay()
-		# In der Besprechung hat man ihn gerade selbst gewählt.
-		if id != &"normal" and not day.running:
-			message.emit(Variety.DAYS[id].name))
 
 
 ## Regalware, von der genug für einen Auftrag da ist.
@@ -1486,7 +1500,16 @@ func _roll_in(pallet: Pallet, slot: int) -> void:
 
 func _free_inbound_slot() -> int:
 	var free := free_inbound_slots()
-	return free[0] if free else -1
+	# Lieber an ein Tor, an dem gerade ein Lkw mit Ware steht: Am anderen hielte die Bestellung den Platz nur besetzt.
+	# Und erst den einen ganz ausladen, dann den anderen. Sonst sind beide zugleich unterwegs, und es kommt gar nichts.
+	var best := -1
+	var most := -1
+	for slot in free:
+		var truck := hall.trucks[Hall.INBOUND_GATES.find(_inbound_gate(slot))]
+		if truck.has_room() and truck.loads > most:
+			best = slot
+			most = truck.loads
+	return best if best >= 0 or free.is_empty() else free[0]
 
 
 func is_on_the_way(good: StringName) -> bool:
@@ -1673,7 +1696,7 @@ func _on_jolted(force: float, vehicle: Vehicle) -> void:
 		pallet.jolted = true
 		pallet.shake(force * Balance.ROUGH_BUMP)
 	if lost:
-		message.emit("Angestoßen: kein Zuschlag für saubere Fahrt")
+		message.emit("Angestoßen: keine saubere Fahrt")
 
 
 func _on_pallet_dropped(pallet: Pallet) -> void:
@@ -1695,7 +1718,7 @@ func _on_pallet_dropped(pallet: Pallet) -> void:
 			_ship(order, pallet)
 			return
 	if here.is_empty():
-		message.emit(tr("Für WA %d ist kein Auftrag offen.") % (lane + 1))
+		message.emit(tr("Kein Auftrag für WA %d") % (lane + 1))
 	else:
 		message.emit(tr("Auftrag #%d: %s") % [here[0].number, here[0].difference(pallet)])
 
@@ -1762,9 +1785,9 @@ func _ship(order: Order, pallet: Pallet) -> void:
 	progress.note_time(order.effort(), order.seconds)
 	if record:
 		Confetti.rain(self, pallet.global_position + Vector3.UP * 4.5, 6.0, 140)
-		message.emit(tr("Neue Bestzeit: Auftrag #%d in %s verladen") % [order.number, Order.clock(order.seconds)])
+		message.emit(tr("Neue Bestzeit: %s") % Order.clock(order.seconds))
 	elif first:
-		message.emit(tr("Auftrag #%d in %s verladen: schneller zahlt mehr") % [order.number, Order.clock(order.seconds)])
+		message.emit(tr("Verladen in %s: schneller zahlt mehr") % Order.clock(order.seconds))
 	pallet.remove_from_group("pallets")
 	pallet.set_carried(true)
 	send_off(pallet, order.lane)
@@ -1860,7 +1883,7 @@ func _pay_full_truck(lane: int) -> void:
 	show_amount(bonus, gate)
 	if own:
 		_run_wave(gate, 0.0, Color(0.1, 1.0, 0.35), 5.0, 1.2)
-		message.emit(tr("Lkw an WA %d ist voll: +%s Prämie") % [lane + 1, Ui.euro(bonus)])
+		message.emit(tr("Lkw an WA %d voll: +%s") % [lane + 1, Ui.euro(bonus)])
 
 
 ## Ausgänge mit Lkw. Während das Express-Tor entsteht, ist seiner noch nicht da.
@@ -1919,6 +1942,7 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 		out += Vector3(piece.at.x, 0, piece.at.z)
 	var angle := atan2(out.x, out.z) if out.length() > 0.05 else PI / 2
 	var shards := false
+	var wet := Balance.SPILL_FALL
 	for i in pieces.size():
 		var piece := pieces[i]
 		for n in piece.count:
@@ -1937,7 +1961,7 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 		if broken > 0:
 			# Ein Rest je Griff ist gut zu greifen, der Inhalt läuft aus.
 			Fallen.drop(self, piece.good, 1, 1, at + Vector3(0.3, 0, 0.25), places.slice(0, 1), true)
-			Breakage.pour(at, piece.good, broken, (at - pallet.global_position).normalized(), not shards and Breakage.is_glass(piece.good))
+			wet -= Breakage.pour(at, piece.good, broken, (at - pallet.global_position).normalized(), not shards and Breakage.is_glass(piece.good), wet)
 			shards = shards or Breakage.is_glass(piece.good)
 			_replace(piece.good)
 	Dust.puff(self, pallet.global_position, Vector2(1.6, 2.0), pallet.global_rotation.y, 0.7)
@@ -1957,7 +1981,7 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 func land(crate: LooseCrate, velocity: Vector3) -> void:
 	if not is_instance_valid(crate) or crate.is_queued_for_deletion():
 		return
-	Throwing.thud(self, crate, velocity)
+	PackNoises.hit(self, crate.good, crate.global_position, velocity.length())
 	if NetSession.is_guest():
 		return
 	if not Goods.is_pack(crate.good):
@@ -1971,6 +1995,7 @@ func land(crate: LooseCrate, velocity: Vector3) -> void:
 			pallet.collapse(null)
 			pallet = null
 		elif velocity.length() >= Balance.HIT_STACK.x:
+			pallet.jolted = true
 			pallet.shake(inverse_lerp(Balance.HIT_STACK.x, Balance.HIT_STACK.y, velocity.length()))
 	if rng.randf() < Breakage.chance(good, velocity.length()):
 		crate.take()
@@ -2315,6 +2340,8 @@ func from_save(data: Dictionary) -> void:
 		_fill_store(add_store(&"regal", entry[0].origin, entry[0].basis.get_euler().y, entry[2] if entry.size() > 2 else RackWear.USED), entry[1])
 	for entry: Array in data.get("floors", []):
 		_fill_store(add_store(&"boden", entry[0].origin, entry[0].basis.get_euler().y), entry[1])
+	hall.keep_aside(get_tree().get_nodes_in_group("stores").all(
+			func(store: Store) -> bool: return not Planner.area_of(store).intersects(Hall.ASIDE_AREA)))
 	for entry: Array in data.pallets:
 		# Ältere Spielstände kennen die Prämie noch nicht.
 		_add_pallet(entry[1], entry[0]).fresh = entry.size() > 2 and entry[2]

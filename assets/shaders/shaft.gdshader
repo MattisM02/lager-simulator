@@ -6,7 +6,16 @@ render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabl
 uniform vec3 tint : source_color = vec3(1.0, 0.94, 0.82);
 uniform float strength = 1.0;
 global uniform float rain;
+global uniform float clouds;
+/** Farbe und Stärke zur Tageszeit, siehe daylight.gd */
+global uniform vec4 day_shaft;
+/** x: So weit wandert der Fleck am Boden zur Seite, in Metern. */
+global uniform vec2 day_lean;
 uniform sampler2D depth_texture : hint_depth_texture, filter_nearest;
+
+void vertex() {
+	VERTEX.x += day_lean.x * (UV2.x > 0.5 ? 1.0 : UV.y);
+}
 
 void fragment() {
 	float light;
@@ -24,6 +33,6 @@ void fragment() {
 		light = side * streaks * facing * mix(1.0, 0.3, UV.y) * 0.14;
 		light *= smoothstep(0.0, 1.2, gap) * smoothstep(0.4, 2.5, -VERTEX.z);
 	}
-	ALBEDO = tint;
-	ALPHA = light * strength * (1.0 - 0.8 * rain);
+	ALBEDO = tint * day_shaft.rgb;
+	ALPHA = light * strength * day_shaft.a * (1.0 - 0.8 * max(rain, clouds));
 }

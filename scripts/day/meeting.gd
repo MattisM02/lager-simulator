@@ -117,6 +117,11 @@ func follow(on: bool, day: StringName) -> void:
 		closed.emit()
 
 
+## Antwort auf eine Ansage über Funk, von da, wo jeder gerade steht.
+func answer(id: StringName) -> void:
+	_react(Briefing.FOCUS[id].reply, false)
+
+
 ## Die Ansage steht den Tag über an der Tafel, bis der Kreis sich auflöst.
 func dismiss() -> void:
 	_chart.hide()

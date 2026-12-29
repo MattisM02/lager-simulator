@@ -272,6 +272,8 @@ func refresh(offers: int) -> void:
 	var value := mini(progress.goal_value(), goal.target)
 	_goal_value.text = "%s / %s" % [Ui.short(value), Ui.short(goal.target)]
 	_first.visible = progress.goal == 0
+	# Erst einstempeln, dann der erste Auftrag.
+	_goal_card.visible = not (_first.visible and _game.day.is_before_work())
 	_goal_lines.visible = not _first.visible
 	if _first.visible:
 		value = _show_first_order()
@@ -309,6 +311,12 @@ func money_spot() -> Vector2:
 func pop_money() -> void:
 	_pop(_coin, 1.35)
 	_pop(_money, 1.08)
+
+
+## Beträge sehen je Sprache anders aus. Das Konto schreibt sich sonst erst neu, wenn sich der Betrag ändert.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and _money:
+		_write_money()
 
 
 func _write_money() -> void:

@@ -3,17 +3,17 @@ extends RefCounted
 ## Die Ansage am Morgen: welcher besondere Tag (Variety.DAYS) und worauf das Team heute achtet.
 ## Reine Tabelle und Rechnung. Eine neue Ansage ist eine neue Zeile in FOCUS.
 
-## say: So steht es zur Wahl. effects: Faktoren wie in Variety.DAYS, dazu learn (Erfahrung des Personals).
+## effects: Faktoren wie in Variety.DAYS, dazu learn (Erfahrung des Personals).
 ## goal: diese Zahl der Statistik zählt fürs Tagesziel. base: mindestens so viele. unit: Einheit auf der Karte.
 ## staff: nur mit Personal. reply: was dem Team dazu einfällt.
 const FOCUS := {
-	&"tempo": {"name": "Tempo", "say": "Heute zählt Tempo!", "sign": &"antrieb", "effects": {&"haste": 1.15, &"staff": 1.15, &"clean": 0.88},
+	&"tempo": {"name": "Tempo", "sign": &"antrieb", "effects": {&"haste": 1.15, &"staff": 1.15, &"clean": 0.88},
 			"goal": &"swift", "base": 3, "unit": "flott gepackt", "reply": ["Los geht's!", "Gib Gummi!", "Puh …"]},
-	&"sorgfalt": {"name": "Sorgfalt", "say": "Sauber geht vor.", "sign": &"haken", "effects": {&"clean": 1.15, &"haste": 0.92, &"staff": 0.9},
+	&"sorgfalt": {"name": "Sorgfalt", "sign": &"haken", "effects": {&"clean": 1.15, &"haste": 0.92, &"staff": 0.9},
 			"goal": &"clean", "base": 4, "unit": "sauber gefahren", "reply": ["Endlich!", "Mit Ruhe.", "Geht klar."]},
-	&"auffuellen": {"name": "Auffüllen", "say": "Regale voll machen!", "sign": &"palette", "effects": {&"store": 1.6, &"buy": 0.92, &"staff": 0.88},
+	&"auffuellen": {"name": "Auffüllen", "sign": &"palette", "effects": {&"store": 1.6, &"buy": 0.92, &"staff": 0.88},
 			"goal": &"stored", "base": 5, "unit": "eingelagert", "reply": ["Machen wir.", "Voll bis oben!", "Alles klar."]},
-	&"anlernen": {"name": "Anlernen", "say": "Zeigt euch, wie es geht.", "sign": &"schulung", "effects": {&"learn": 2.0, &"staff": 0.88}, "staff": true,
+	&"anlernen": {"name": "Anlernen", "sign": &"schulung", "effects": {&"learn": 2.0, &"staff": 0.88}, "staff": true,
 			"goal": &"trained", "base": 6, "unit": "gelernt", "reply": ["Wieder was gelernt.", "Gerne!", "Ich zeig's dir."]},
 }
 const DAY_REPLY := ["Alles klar, Chef!", "Geht klar.", "Na dann!", "Machen wir!"]
@@ -47,7 +47,7 @@ static func lines(effects: Dictionary, staff: int) -> Array:
 		var factor: float = effects[id]
 		var change := roundi((factor - 1.0) * 100.0)
 		if change != 0 and EFFECTS.has(id):
-			var amount := Ui.times(factor) if factor >= 2.0 else "%s%d %%" % ["+" if change > 0 else "−", absi(change)]
+			var amount := Ui.times(factor) if factor >= 2.0 else Words.of("%s%d %%") % ["+" if change > 0 else "−", absi(change)]
 			result.append([amount, EFFECTS[id][0], (change > 0) == EFFECTS[id][1]])
 	return result
 

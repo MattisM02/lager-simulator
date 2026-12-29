@@ -379,6 +379,11 @@ func _ask_move(asking: bool) -> void:
 
 
 ## Auch diese Seite nimmt genau den Platz der Karten ein.
+## Öffnet gleich bei den Meilensteinen, für die Andenken im Büro.
+func show_milestones() -> void:
+	_show_page(1)
+
+
 func _show_page(page: int) -> void:
 	if page > 0 and _page == 0:
 		_seat_pages()
@@ -466,6 +471,9 @@ func take_key(event: InputEvent) -> bool:
 		return _answer_by_key(event)
 	if event.is_action_pressed("fork_up"):
 		_show_page((_page + 1) % _tabs.size())
+		return true
+	if event.is_action_pressed("fork_down"):
+		_show_page(posmod(_page - 1, _tabs.size()))
 		return true
 	if _page > 0:
 		for action: String in ["move_forward", "ui_up", "move_back", "ui_down"]:

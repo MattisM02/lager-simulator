@@ -500,7 +500,7 @@ func _grant(person: RemotePlayer, what: StringName, args: Array) -> bool:
 	const SHAPES := {
 		&"take": [TYPE_INT, TYPE_INT, TYPE_STRING_NAME], &"put": [TYPE_INT, TYPE_INT, TYPE_STRING_NAME], &"pick": [TYPE_INT],
 		&"drop": [TYPE_TRANSFORM3D, TYPE_VECTOR3], &"enter": [TYPE_INT], &"leave": [TYPE_VECTOR3], &"fork": [TYPE_INT],
-		&"lower": [TYPE_INT, TYPE_INT], &"jolt": [TYPE_FLOAT], &"horn": [], &"call": [], &"scrub": [TYPE_BOOL], &"stamp": [], &"skip": [], &"ready": [], &"home": [TYPE_FLOAT],
+		&"lower": [TYPE_INT, TYPE_INT], &"jolt": [TYPE_FLOAT], &"horn": [], &"call": [], &"scrub": [TYPE_BOOL], &"stamp": [], &"skip": [], &"ready": [], &"home": [TYPE_FLOAT, TYPE_INT], &"errand": [TYPE_INT], &"eat": [],
 		&"wish": [TYPE_STRING_NAME], &"buy": [TYPE_STRING_NAME], &"greet": [TYPE_INT], &"point": [TYPE_VECTOR3, TYPE_INT], &"empty": [], &"scrap": [TYPE_INT], &"sweep": [TYPE_VECTOR3],
 		&"lay": [TYPE_VECTOR3], &"throw": [TYPE_TRANSFORM3D, TYPE_VECTOR3, TYPE_VECTOR3],
 		&"set": [TYPE_INT, TYPE_STRING_NAME, TYPE_INT, TYPE_VECTOR3, TYPE_BOOL], &"unset": [TYPE_INT, TYPE_STRING_NAME, TYPE_INT, TYPE_VECTOR3],
@@ -563,6 +563,8 @@ func _grant(person: RemotePlayer, what: StringName, args: Array) -> bool:
 				_net.together.act(people.find_key(person), what, args)
 		&"home", &"ready", &"wish", &"buy":
 			_net.together.act(people.find_key(person), what, args)
+		&"errand", &"eat":
+			_game.day.incidents.act(what, args, func(at: Vector3) -> bool: return _is_near(person, at, Incidents.REACH))
 		&"greet":
 			var greeter: int = people.find_key(person)
 			if _net.clock - person.get_meta(&"greeted", -INF) > NetRules.GREET_EVERY / 2 and args[0] != greeter:

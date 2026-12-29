@@ -66,7 +66,10 @@ func test_escape_puts_the_tool_away_first() -> void:
 	check(planner.tool == &"" and not _pause.is_open, "Esc legt das Werkzeug nicht weg")
 	_tap(KEY_ESCAPE)
 	await _frames(2)
-	check(_pause.is_open, "zweites Esc macht keine Pause")
+	check(not _pause.is_open and not _game.player.rig.is_plan(), "zweites Esc führt nicht in die Halle")
+	_tap(KEY_ESCAPE)
+	await _frames(2)
+	check(_pause.is_open, "drittes Esc macht keine Pause")
 
 
 func test_escape_only_closes_the_shop() -> void:

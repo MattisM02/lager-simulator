@@ -107,7 +107,7 @@ func _point_out() -> void:
 		return
 	if player.global_position.distance_to(global_position) < 14.0:
 		_game.progress.learned[&"anruf"] = 0.0
-		_game.message.emit("Tipp: Am Leitstand kannst du einen Kunden anrufen.")
+		_game.message.emit("Am Leitstand kannst du Kunden anrufen")
 
 
 func refresh() -> void:

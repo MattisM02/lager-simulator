@@ -6,7 +6,8 @@ extends Object
 ## So viele Sekunden steht eine Anzeige noch da, nachdem sich auf ihr etwas getan hat.
 const AFTER := 6.0
 ## Ab dieser Lagerstufe, oder nach dem ersten Umzug, gilt man als eingearbeitet: Dann ruhen auch Geld, offene Angebote und Tempo.
-const LEVEL := 10
+## Stufe 15 hat man bei normalem Tempo nach etwa einer Stunde.
+const LEVEL := 15
 ## Wie deutlich eine ruhende Anzeige noch zu sehen ist: 0 = gar nicht, 1 = wie immer.
 const MONEY := 0.5
 const GOAL := 0.0

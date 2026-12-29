@@ -521,7 +521,7 @@ func _fit_lying(id: int, state: Array, first: bool) -> void:
 	var before: Vector3 = crate.get_meta(&"way", Vector3.ZERO)
 	crate.set_meta(&"way", way)
 	if before.length() - way.length() > NetRules.THUD:
-		Throwing.thud(_game, crate, before)
+		PackNoises.hit(_game, crate.good, crate.global_position, before.length())
 	_glide(crate, goal)
 
 

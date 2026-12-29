@@ -7,9 +7,6 @@ msgstr ""
 msgid "Tempo"
 msgstr "Pace"
 
-msgid "Heute zählt Tempo!"
-msgstr "Speed counts today!"
-
 msgid "flott gepackt"
 msgstr "packed fast"
 
@@ -24,9 +21,6 @@ msgstr "Phew …"
 
 msgid "Sorgfalt"
 msgstr "Care"
-
-msgid "Sauber geht vor."
-msgstr "Clean work comes first."
 
 msgid "sauber gefahren"
 msgstr "driven cleanly"
@@ -43,9 +37,6 @@ msgstr "Will do."
 msgid "Auffüllen"
 msgstr "Restock"
 
-msgid "Regale voll machen!"
-msgstr "Fill up those racks!"
-
 msgid "Machen wir."
 msgstr "We're on it."
 
@@ -57,9 +48,6 @@ msgstr "All right."
 
 msgid "Anlernen"
 msgstr "Training"
-
-msgid "Zeigt euch, wie es geht."
-msgstr "Show each other how it's done."
 
 msgid "Wieder was gelernt."
 msgstr "Learned something new."
@@ -263,7 +251,7 @@ msgid "Tag %d geschafft"
 msgstr "Day %d done"
 
 msgid "%s%d %% zu gestern"
-msgstr "%s%d %% vs yesterday"
+msgstr "%s%d%% vs yesterday"
 
 msgid "%d von %d %s"
 msgstr "%d of %d %s"
@@ -284,7 +272,7 @@ msgid "Alles wie immer"
 msgstr "Business as usual"
 
 msgid "%s%d %%"
-msgstr "%s%d %%"
+msgstr "%s%d%%"
 
 msgid "Eingang freihalten"
 msgstr "Keep the entrance clear"
@@ -315,3 +303,183 @@ msgstr "Brake"
 
 msgid "Selbst"
 msgstr "By you"
+
+msgid "Vorlassen"
+msgstr "Let them in"
+
+msgid "Überholen"
+msgstr "Overtake"
+
+msgid "Feldweg nehmen"
+msgstr "Take the dirt track"
+
+msgid "Anhalten"
+msgstr "Pull over"
+
+msgid "Dem Zug winken"
+msgstr "Wave at the train"
+
+msgid "Ein Kürbis fährt jetzt mit"
+msgstr "A pumpkin now rides along"
+
+msgid "Der Eisbecher bleibt als Stifthalter"
+msgstr "The ice cream cup stays as a pen holder"
+
+msgid "Ein Wackelhund für 50 Cent"
+msgstr "A nodding dog for 50 cents"
+
+msgid "Eine Sonnenblume für die Fahrt"
+msgstr "A sunflower for the road"
+
+msgid "Eine Quietscheente, geschenkt"
+msgstr "A rubber duck, for free"
+
+msgid "Besuch am Empfang"
+msgstr "Visitor at reception"
+
+msgid "Morgen kommt Besuch.\nBitte freundlich gucken."
+msgstr "Visitor tomorrow.\nPlease look friendly."
+
+msgid "Schönes Lager!\nZeigen Sie mal?"
+msgstr "Nice warehouse!\nShow me around?"
+
+msgid "E  Begrüßen"
+msgstr "E  Say hello"
+
+msgid "Zum Empfang"
+msgstr "To reception"
+
+msgid "Guter Eindruck"
+msgstr "Good impression"
+
+msgid "Jemand vermisst einen Handschuh"
+msgstr "Someone is missing a glove"
+
+msgid "Rechter Handschuh weg.\nWer ihn findet:\nzum Empfang!"
+msgstr "Right glove missing.\nIf you find it:\nreception, please!"
+
+msgid "E  Handschuh aufheben"
+msgstr "E  Pick up the glove"
+
+msgid "Handschuh"
+msgstr "Glove"
+
+msgid "Finderlohn"
+msgstr "Finder's reward"
+
+msgid "Lkw ist zu früh da"
+msgstr "A truck is early"
+
+msgid "Morgen könnte ein Lkw\nzu früh kommen."
+msgstr "A truck might be\nearly tomorrow."
+
+msgid "Bin zu früh.\nStört das?"
+msgstr "I'm early.\nIs that a problem?"
+
+msgid "E  Früh annehmen"
+msgstr "E  Accept early"
+
+msgid "Zum Wareneingang"
+msgstr "To goods-in"
+
+msgid "Früh entladen, Ware günstiger"
+msgstr "Unloaded early, goods cheaper"
+
+msgid "Der Kaffee ist alle"
+msgstr "We're out of coffee"
+
+msgid "Kaffee reicht bis morgen.\nVielleicht."
+msgstr "Coffee lasts until tomorrow.\nMaybe."
+
+msgid "E  Bohnen holen"
+msgstr "E  Get beans"
+
+msgid "Zum Vorrat"
+msgstr "To the pantry"
+
+msgid "E  Auffüllen"
+msgstr "E  Refill"
+
+msgid "Zur Kaffeemaschine"
+msgstr "To the coffee machine"
+
+msgid "Kaffee läuft"
+msgstr "Coffee is running"
+
+msgid "Jemand aus dem Team braucht dich"
+msgstr "Someone on the team needs you"
+
+msgid "Morgen lernen wir\nwieder was dazu."
+msgstr "Tomorrow we'll learn\nsomething new."
+
+msgid "Kannst du mal kurz?"
+msgstr "Got a second?"
+
+msgid "E  Kurz zeigen"
+msgstr "E  Show them how"
+
+msgid "Zum Kollegen"
+msgstr "To your colleague"
+
+msgid "Jetzt klappt's"
+msgstr "Now it works"
+
+msgid "Post am Empfang"
+msgstr "Mail at reception"
+
+msgid "Morgen kommt Post.\nBitte nicht als\nUntersetzer nehmen."
+msgstr "Mail arrives tomorrow.\nPlease don't use it\nas a coaster."
+
+msgid "E  Brief mitnehmen"
+msgstr "E  Take the letter"
+
+msgid "E  Brief öffnen"
+msgstr "E  Open the letter"
+
+msgid "Ins Büro"
+msgstr "To the office"
+
+msgid "Dankesbrief mit Scheck"
+msgstr "Thank-you letter with a cheque"
+
+msgid "Geburtstagskarte an der Pinnwand"
+msgstr "Birthday card on the pinboard"
+
+msgid "Morgen hat wer Geburtstag.\nKarte hängt dann hier."
+msgstr "Someone's birthday tomorrow.\nThe card will hang here."
+
+msgid "Zur Pinnwand"
+msgstr "To the pinboard"
+
+msgid "Das Team freut sich"
+msgstr "The team is happy"
+
+msgid "Mittag: Die Kantine hat auf"
+msgstr "Lunch: the canteen is open"
+
+msgid "Guten Appetit"
+msgstr "Enjoy your meal"
+
+msgid "E  Essen: %s"
+msgstr "E  Eat: %s"
+
+msgid "11:30 bis 12:15"
+msgstr "11:30 to 12:15"
+
+msgid "Morgen selbst nach Hause fahren"
+msgstr "Drive home myself tomorrow"
+
+msgid "Der Lokführer hupt zurück"
+msgstr "The train driver honks back"
+
+msgid "Danke!"
+msgstr "Thank you!"
+
+msgid "E  Ansage ändern"
+msgstr "E  Change focus"
+
+msgid "Heute schon gefunkt"
+msgstr "Already radioed today"
+
+msgid "Neue Ansage für heute?"
+msgstr "New focus for today?"

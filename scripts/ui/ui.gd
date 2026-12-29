@@ -216,6 +216,21 @@ static func theme() -> Theme:
 	return result
 
 
+## So blass steht da, was noch nichts bringt.
+const WAITING := 0.45
+
+
+## Wie dringend eine Zahl ist, auch ohne Farbe zu sehen: Rot ist gefüllt, Bernstein umrandet, sonst steht sie frei.
+## Der Rahmen wächst nach außen, damit nichts rückt.
+static func flag(color: Color) -> StyleBoxFlat:
+	var result := box(color if color == BAD else Color(SOLID, 0.8) if color == ACCENT else Color.TRANSPARENT, 5, 0, color if color == ACCENT else Color.TRANSPARENT)
+	result.expand_margin_left = 4
+	result.expand_margin_right = 4
+	result.expand_margin_top = 1
+	result.expand_margin_bottom = 1
+	return result
+
+
 static func box(color: Color, radius := RADIUS, margin := 0.0, edge := Color.TRANSPARENT, edge_width := 1) -> StyleBoxFlat:
 	var result := StyleBoxFlat.new()
 	result.bg_color = color
@@ -396,9 +411,9 @@ static func rate(value: float) -> String:
 	return Words.of("+%s €/s") % amount(value)
 
 
-## "×2" oder "×1,5"
+## "×2", "×1,5" oder "×1,05": So viele Stellen, wie der Faktor braucht, sonst zeigte ein kleiner Bonus zu viel oder nichts.
 static func times(factor: float) -> String:
-	return "×" + Words.decimal(factor).trim_suffix(",0").trim_suffix(".0")
+	return "×" + Words.decimal(factor, 2).rstrip("0").rstrip(",.")
 
 
 static func duration(seconds: float) -> String:

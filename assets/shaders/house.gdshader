@@ -56,6 +56,8 @@ void window(vec2 p, vec2 size, float id, float share, inout vec3 color, inout fl
 }
 
 void fragment() {
+	// Gerundet: Interpoliert schwankt die Größe um ein Haar, und bei glatten Teilern flimmert die Zahl der Fenster.
+	vec2 area = floor(UV2 * 100.0 + 0.5) * 0.01 + 0.001;
 	int stuff = int(COLOR.r * 8.0 + 0.5);
 	// Gerundet: Interpoliert schwankt der Wert, und mit ihm der Würfel für jedes Fenster.
 	float side = floor(COLOR.b * 100.0 + 0.5);
@@ -70,16 +72,16 @@ void fragment() {
 		// Sockel, Spritzwasser, Regenfahnen
 		color = mix(color, vec3(0.2, 0.19, 0.18), inside(0.4 - UV.y));
 		color *= 1.0 - 0.3 * smoothstep(1.2, 0.3, UV.y + blot * 0.6);
-		float floors = max(floor((UV2.y + 0.2) / 2.7), 1.0);
+		float floors = max(floor((area.y + 0.2) / 2.7), 1.0);
 		float level = floor((UV.y - 0.35) / 2.7);
 		bool gable = COLOR.g > 0.3 && COLOR.g < 0.7;
 		bool front = COLOR.g > 0.7;
-		float count = max(floor(UV2.x / (gable ? 3.6 : 2.6)), 1.0);
+		float count = max(floor(area.x / (gable ? 3.6 : 2.6)), 1.0);
 		if (gable && level >= floors) {
 			// Ein Fenster unterm Dach
 			count = 1.0;
 		}
-		float step_x = UV2.x / count;
+		float step_x = area.x / count;
 		float column = floor(UV.x / step_x);
 		vec2 p = vec2(UV.x - (column + 0.5) * step_x, UV.y - 0.35 - level * 2.7 - 1.5);
 		float id = column + level * 17.0 + side * 113.0;
@@ -96,7 +98,7 @@ void fragment() {
 			color = mix(color, vec3(0.6), inside(0.03 - length(d - vec2(0.4, -0.05))));
 			// Lampe über der Tür
 			glow += vec3(1.0, 0.72, 0.42) * wall.rgb * step(0.01, lit) * exp(-length((UV - vec2((column + 0.5) * step_x, 2.6)) * vec2(1.0, 0.8)) * 2.4) * 0.9;
-		} else if (level >= 0.0 && (level < floors || (gable && UV.y < UV2.y + 2.3)) && level < floors + 1.0) {
+		} else if (level >= 0.0 && (level < floors || (gable && UV.y < area.y + 2.3)) && level < floors + 1.0) {
 			vec2 size = vec2(0.52, 0.62);
 			float away = abs(p.x) - size.x;
 			if (shutters > 0.5 && !gable) {
@@ -128,11 +130,11 @@ void fragment() {
 		float rib = fract(UV.x * 3.3);
 		color *= 0.9 + 0.12 * smoothstep(0.0, 0.15, rib) * smoothstep(0.62, 0.45, rib) * clamp(1.0 - fwidth(UV.x) * 5.0, 0.0, 1.0);
 		color *= 1.0 - 0.22 * smoothstep(1.6, 0.2, UV.y + blot) - 0.1 * blot;
-		color = mix(color, roof.rgb, inside(0.4 - abs(UV.y - UV2.y + 0.75)));
+		color = mix(color, roof.rgb, inside(0.4 - abs(UV.y - area.y + 0.75)));
 		rough = 0.6;
 		if (COLOR.g > 0.3) {
-			float count = max(floor(UV2.x / 5.0), 1.0);
-			float step_x = UV2.x / count;
+			float count = max(floor(area.x / 5.0), 1.0);
+			float step_x = area.x / count;
 			float column = floor(UV.x / step_x);
 			vec2 p = vec2(UV.x - (column + 0.5) * step_x, UV.y);
 			if (COLOR.g > 0.7 && luck(vec2(column, 2.0)) < 0.45) {

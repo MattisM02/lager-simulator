@@ -668,3 +668,64 @@ func test_staff_leaves_your_own_order_alone() -> void:
 	jack.load_pallet.crates.clear()
 	await physics_frames(20)
 	check(mine.helper >= 0, "Nicht Angefangenes nimmt niemand")
+
+
+## Gefunden im langen Lauf: Die erste Ware im Katalog nahm der letzten den letzten freien Platz weg, und alle warteten.
+func test_buyer_orders_what_is_missing_most() -> void:
+	await _start()
+	_game.money = 999999
+	_order(60, {&"aepfel": 20, Goods.CATALOG.keys().back(): 400})
+	for slot in Report.INBOUND_SLOTS - 1:
+		_game._reserved[slot] = &"nichts"
+	_game._restock({})
+	check(_game._reserved.size() == Report.INBOUND_SLOTS, "Der letzte Platz bleibt leer")
+	check(_game._reserved.values().back() == Goods.CATALOG.keys().back(), "Auf dem letzten Platz kommt %s" % [_game._reserved.values().back()])
+
+
+## Paletten stehen im Lkw zu dritt nebeneinander: achtzehn, bis er neue holt.
+func test_inbound_truck_brings_three_pallets_per_row() -> void:
+	await _start()
+	var truck: Truck = _game.hall.trucks[0]
+	truck.loads = 0
+	truck._row_left = 0
+	for i in Truck.CAPACITY * Truck.PER_ROW:
+		check(truck.has_room(), "Nach %d Paletten schon leer" % i)
+		truck.unload()
+	check(not truck.has_room(), "Er bringt immer weiter Ware")
+
+
+## Der Eilauftrag steht auf seiner Karte. Eine Feier daneben sagte dasselbe noch einmal.
+func test_rush_shows_on_its_card_only() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var order := _order(70, {&"aepfel": 8})
+	await physics_frames(30)
+	var before := [hud._notices._banner, hud._notices._banners.size(), hud._notices._toasts.size()]
+	order.rush = 60.0
+	_game.rushed.emit(order)
+	var after := [hud._notices._banner, hud._notices._banners.size(), hud._notices._toasts.size()]
+	check(after == before, "Eilauftrag meldet sich doppelt: %s statt %s" % [after, before])
+	await physics_frames(30)
+	check(hud._orders.cards()[0]._worker.visible, "Die Karte zeigt den Eilauftrag nicht")
+
+
+## Gefunden im langen Lauf: Drei Sorten belegten alle Plätze, die vierte fehlte, und das ganze Personal stand still.
+func test_no_good_fills_the_whole_inbound() -> void:
+	await _start()
+	_game.money = 999999
+	_order(61, {&"aepfel": 900})
+	for i in 20:
+		_game._restock({})
+	var most := Report.INBOUND_SLOTS / Goods.CATALOG.size()
+	check(_game._reserved.values().count(&"aepfel") == most, "%d Plätze für eine Sorte, höchstens %d" % [_game._reserved.values().count(&"aepfel"), most])
+	check(_game._reserved.size() < Report.INBOUND_SLOTS, "Kein Platz mehr für anderes")
+
+
+## Bestelltes wartet nicht am leeren Tor, solange am anderen ein Lkw mit Ware steht.
+func test_goods_come_where_a_truck_stands() -> void:
+	await _start()
+	var gone: Truck = _game.hall.trucks[Hall.INBOUND_GATES.find(_game._inbound_gate(_game._free_inbound_slot()))]
+	gone.loads = Truck.CAPACITY
+	gone._leave()
+	var there: Truck = _game.hall.trucks[Hall.INBOUND_GATES.find(_game._inbound_gate(_game._free_inbound_slot()))]
+	check(there != gone and there.has_room(), "Die Bestellung wartet auf den Lkw, der weg ist")

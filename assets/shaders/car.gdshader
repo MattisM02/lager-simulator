@@ -30,6 +30,8 @@ uniform vec2 ends = vec2(-2.2, 2.2);
 /** Unlackierter Kunststoff bis zu dieser Höhe. */
 uniform float skirt = 0.3;
 
+// Heller Dunst heißt Tag: Dann blendet eine Lampe nicht.
+global uniform vec4 haze;
 instance uniform vec4 coat : source_color = vec4(0.5, 0.5, 0.52, 1.0);
 /** Tempo der Räder: gerollte Strecke in m. */
 instance uniform float roll = 0.0;
@@ -47,11 +49,16 @@ varying flat int stuff;
 void vertex() {
 	stuff = int(COLOR.r * 16.0 + 0.5);
 	if (stuff == 6 || stuff == 7) {
-		float turn = -roll / axles.z;
+		// Der Trecker hat vorn kleinere Räder: Dann steht der Halbmesser in COLOR.g.
+		float turn = -roll / (COLOR.g > 0.0 ? COLOR.g : axles.z);
 		vec2 hub = UV2;
 		mat2 spin = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn)));
 		VERTEX.yz = hub + spin * (VERTEX.yz - hub);
 		NORMAL.yz = spin * NORMAL.yz;
+	}
+	if (open && stuff == 0) {
+		// Aus dem Fahrersitz verschwände die abfallende Haube ganz: Vorn liegt sie dort höher.
+		VERTEX.y += 0.16 * smoothstep(end_glass.x, ends.x + 0.35, VERTEX.z) * smoothstep(0.6, 0.85, VERTEX.y);
 	}
 	at = VERTEX;
 }
@@ -266,11 +273,43 @@ void fragment() {
 		rough = 0.22;
 		metal = 0.9;
 		gloss = 0.0;
+	} else if (stuff == 3) {
+		// Lackiertes Blech ohne Karosserie, etwa am Trecker
+		color *= 0.9 + 0.2 * fine;
+		rough = 0.38;
+		gloss = 0.5;
+		grime = dirt * clamp(1.5 - at.y * 0.75 + (speck - 0.5), 0.0, 1.0);
+	} else if (stuff == 4) {
+		// Heu: Halme längs, dunkle Lücken
+		float straw = texture(stains, vec2(at.z * 0.9 + at.x * 3.0, at.y * 9.0 + at.x * 5.0)).r;
+		color = mix(vec3(0.2, 0.13, 0.035), vec3(0.62, 0.47, 0.2), smoothstep(0.2, 0.75, straw));
+		rough = 1.0;
+		gloss = 0.0;
+		grime = 0.0;
+	} else if (stuff == 5) {
+		// Bretter
+		float board = fract(at.y * 5.5);
+		color = vec3(0.3, 0.19, 0.1) * (0.65 + 0.6 * texture(stains, vec2(at.z * 0.25 + at.x * 0.25, floor(at.y * 5.5) * 0.37)).r) * mix(0.35, 1.0, step(0.05, board));
+		rough = 0.9;
+		gloss = 0.0;
+	} else if (stuff == 12) {
+		color = vec3(0.6, 0.62, 0.64);
+		glow = vec3(1.0, 0.9, 0.7) * lights * mix(6.0, 0.22, smoothstep(0.02, 0.12, haze.g));
+		rough = 0.1;
+	} else if (stuff == 13) {
+		vec2 check = step(0.5, fract(vec2(at.x + at.z, at.y) * 13.0));
+		color = mix(vec3(0.3, 0.05, 0.035), vec3(0.42, 0.38, 0.32), (check.x + check.y) * 0.4);
+		rough = 0.95;
+		gloss = 0.0;
+	} else if (stuff == 14) {
+		color = vec3(0.5, 0.27, 0.17);
+		rough = 0.6;
+		gloss = 0.2;
 	} else if (stuff == 6) {
 		// Reifen: Flanke matt, Lauffläche mit Rillen
 		float rim_away = length(at.yz - UV2);
 		color = vec3(0.018) * (0.8 + 0.5 * fine);
-		color *= 1.0 - 0.5 * step(axles.z * 0.96, rim_away) * step(0.5, fract(at.x * 28.0));
+		color *= 1.0 - 0.5 * step(axles.z * 0.96, rim_away) * step(COLOR.g, 0.0) * step(0.5, fract(at.x * 28.0));
 		rough = 0.9;
 		gloss = 0.0;
 		grime = dirt * 0.45 * speck;

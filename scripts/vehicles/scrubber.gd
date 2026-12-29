@@ -349,6 +349,10 @@ static func _skin() -> StandardMaterial3D:
 		_leather.albedo_color = Color(0.035, 0.034, 0.034)
 		_leather.roughness = 0.4
 		_leather.uv1_triplanar = true
+		# Dieselben Schalter wie Geo.textured
+		_leather.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
+		_leather.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_leather.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_GREEN
 		_leather.uv1_scale = Vector3.ONE * 5.0
 		var cracks := FastNoiseLite.new()
 		cracks.noise_type = FastNoiseLite.TYPE_CELLULAR

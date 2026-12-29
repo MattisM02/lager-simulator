@@ -224,8 +224,9 @@ func _place_hands() -> void:
 	for i in _carry_nodes.size():
 		_carry_nodes[i].transform = Transform3D(Basis(Vector3.UP, _avatar.rotation.y), Vector3.UP * 0.95) * _carry_places[i]
 	var room := _avatar.global_transform.affine_inverse()
-	var lowest := _carry_nodes[0].global_position if not Goods.is_pack(carried[0]) else to_global(Vector3.UP * 0.95 + Vector3(0, 0, -0.52).rotated(Vector3.UP, _avatar.rotation.y))
-	_avatar.hold(room * lowest, room * _carry_nodes[-1].global_position)
+	var pack := Goods.is_pack(carried[0])
+	var lowest := room * (to_global(Vector3.UP * 0.95 + _held_at().rotated(Vector3.UP, _avatar.rotation.y)) if pack else _carry_nodes[0].global_position)
+	_avatar.hold(lowest, lowest if pack else room * _carry_nodes[-1].global_position, _held_box.size.x / 2 if pack else Goods.CRATE_SIZE.z / 2)
 
 
 # --- Handgriffe, nur beim Gastgeber und erst nach dessen Prüfung ------------------------------------

@@ -42,8 +42,8 @@ void fragment() {
 	vec2 spot = fract(vec2(UV.x * 0.55, UV.y * 0.11));
 	float patch_on = step(0.88, luck) * step(0.08, spot.x) * step(spot.x, 0.9) * step(0.12, spot.y) * step(spot.y, 0.3 + luck * 0.5);
 	color *= 1.0 - 0.28 * patch_on;
-	float crack = smoothstep(0.02, 0.008, abs(sin(UV.y * 0.31 + fine * 1.6) * 0.8 + UV.x - 0.6 * sin(UV.y * 0.05))) * step(0.52, blot);
-	color *= 1.0 - 0.6 * crack;
+	float crack = smoothstep(0.016, 0.004, abs(sin(UV.y * 0.31 + fine * 1.6) * 0.8 + UV.x - 0.6 * sin(UV.y * 0.05))) * step(0.52, blot);
+	color *= 1.0 - 0.32 * crack;
 	float rough = 0.93 - 0.12 * tracks;
 
 	float paint = 0.0;

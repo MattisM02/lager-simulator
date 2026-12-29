@@ -62,10 +62,17 @@ const NOTICES: Array[float] = [22.6, 33.2, 44.0, 53.0]
 const SOUTH_EXITS: Array[float] = [-12.5, 10.0]
 const FLOOR_INK := Color(0.05, 0.05, 0.06)
 const EMPTY_STACK := Vector3(6.5, 0, -9.0)
+## Zweiter Stapel, quer zwischen den Warenausgängen: Nach dem Verladen biegt man aus der Ladebahn und setzt gerade zurück,
+## von beiden Seiten.
+const EMPTY_ASIDE := Vector3(15.0, 0, -9.0)
+## Bleibt davor frei: Stapel und ein Stück Anfahrt.
+const ASIDE_AREA := Rect2(11.0, -9.7, 8.0, 1.4)
 ## Platz der Scheuersaugmaschine mit Ladegerät und Ablauf
 const CLEANING_AREA := Rect2(EAST - 3.6, -0.2, 3.6, 2.2)
 
 var south := 12.0
+## Steht in einem älteren Spielstand schon ein Regal auf dem zweiten Stapelplatz, bleibt er weg.
+var has_aside := true
 ## Je Tor ein Lkw: erst Wareneingang, dann Warenausgang.
 static var express := false
 static var _floor_look: ShaderMaterial
@@ -92,6 +99,7 @@ var _warm_up := 0
 
 
 func _ready() -> void:
+	add_to_group("hall")
 	Wear.apply()
 	var grounds := Grounds.new()
 	add_child(grounds)
@@ -126,6 +134,14 @@ static func outbound_gates() -> Array[float]:
 	var result := OUTBOUND_GATES.duplicate()
 	if express:
 		result.append(EXPRESS_GATE)
+	return result
+
+
+## Wo leere Paletten stehen. Die Gabel fährt je Stapel entlang seiner z-Achse hinein.
+func empty_stacks() -> Array[Transform3D]:
+	var result: Array[Transform3D] = [Transform3D(Basis.IDENTITY, EMPTY_STACK)]
+	if has_aside:
+		result.append(Transform3D(Basis(Vector3.UP, PI / 2), EMPTY_ASIDE))
 	return result
 
 
@@ -184,6 +200,13 @@ func _notification(what: int) -> void:
 	# Der wartende Lkw hängt nicht im Baum, also räumt ihn sonst niemand weg.
 	if what == NOTIFICATION_PREDELETE and is_instance_valid(_spare):
 		_spare.free()
+
+
+## Der zweite Stapel braucht seinen Platz, sonst verschwindet er.
+func keep_aside(free: bool) -> void:
+	if has_aside != free:
+		has_aside = free
+		rebuild()
 
 
 func rebuild(spread := false, rise := false) -> void:
@@ -337,10 +360,12 @@ func _build_floor() -> void:
 	# Fahrweg vom Tor durch die Halle
 	for x: float in [-2.5, 2.5]:
 		_line(lines, yellow, Vector2(x, NORTH), Vector2(x, south - 1.0))
-	var stack := Vector2(EMPTY_STACK.x, EMPTY_STACK.z)
-	for side: float in [-0.8, 0.8]:
-		_line(lines, yellow, stack + Vector2(side, -0.9), stack + Vector2(side, 0.9))
-		_line(lines, yellow, stack + Vector2(-0.8, side * 1.125), stack + Vector2(0.8, side * 1.125))
+	for stack in empty_stacks():
+		for side: float in [-0.8, 0.8]:
+			for line: Array in [[Vector3(side, 0, -0.9), Vector3(side, 0, 0.9)], [Vector3(-0.8, 0, side * 1.125), Vector3(0.8, 0, side * 1.125)]]:
+				var from: Vector3 = stack * line[0]
+				var to: Vector3 = stack * line[1]
+				_line(lines, yellow, Vector2(from.x, from.z), Vector2(to.x, to.z))
 	# Farbfelder hinter der dunklen Bodenschrift
 	for x: float in INBOUND_GATES + outbound_gates():
 		lines.box(yellow, Vector3(2.5, 0.008, 1.0), Vector3(x, 0.003, -10.45))
@@ -370,11 +395,12 @@ func _build_floor() -> void:
 		walker += 9.0
 	var instance := lines.instance(_content, "Lines")
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for i in 3:
-		var pallet := MeshInstance3D.new()
-		pallet.mesh = Pallet.wood_mesh()
-		pallet.position = EMPTY_STACK + Vector3(0, i * Pallet.SIZE.y, 0)
-		_content.add_child(pallet)
+	for stack in empty_stacks():
+		for i in 3:
+			var pallet := MeshInstance3D.new()
+			pallet.mesh = Pallet.wood_mesh()
+			pallet.transform = stack.translated(Vector3(0, i * Pallet.SIZE.y, 0))
+			_content.add_child(pallet)
 
 
 ## Die Ostwand links und rechts der Tür zum Eingang: von/bis in z.
@@ -431,7 +457,7 @@ func _build_walls() -> void:
 	pane.set_shader_parameter("south", south)
 	pane.set_shader_parameter("side", EAST)
 	pane.set_shader_parameter("top", HEIGHT)
-	pane.set_shader_parameter("night", 1.0 if Site.value("night") else 0.0)
+	pane.set_shader_parameter("night", Daylight.lamps())
 	var bar := Geo.material(Color(0.5, 0.52, 0.54), 0.45, 0.6)
 	var frame := Geo.paint(Color(1.0, 0.72, 0.03))
 	var door := Geo.textured("shutter", Color(0.95, 0.97, 1.0), 0.5, 1.0, 0.1, true)
@@ -1243,6 +1269,7 @@ func _build_site(spread: bool) -> void:
 func _floor_text(text: String, at: Vector3, height: float, color: Color) -> void:
 	var label := Geo.sign_text(_content, text, at + Vector3(0, 0.014, 0), height, color)
 	label.rotation_degrees.x = -90
+	# Nach dem durchscheinenden Griff in der Hand gemalt: Der schreibt Tiefe, und die Schrift bleibt dahinter verborgen.
 	label.render_priority = 1
 	label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -1339,8 +1366,7 @@ func _build_outside() -> void:
 		_model("shrub_03", Vector3(-34 + i * 8.5, 0, NORTH - 42.4), i * 77.0, 2.6 + (i % 3) * 0.5)
 	for i in 4:
 		var lantern := _model("street_lamp_01", Vector3(-30 + i * 20.0, 0, NORTH - 39.6), 0.0, 1.7)
-		if Site.value("night"):
-			_light_lantern(lantern)
+		_light_lantern(lantern)
 	for i in 4:
 		_model("concrete_road_barrier", Vector3([-5.4, 3.7 if express else 5.4][i % 2], 0, NORTH - 3.0 - (i / 2) * 1.8), 90.0)
 	fence.instance(_content, "Fence")
@@ -1393,13 +1419,18 @@ func _model(model: String, at: Vector3, turn_y := 0.0, size := 1.0) -> Node3D:
 	# Die Scans sind sehr fein; auf Abstand reicht viel weniger.
 	for mesh: GeometryInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 		mesh.lod_bias = 0.3
+		# Wie in _fade: Dann teilen sich ausblendbare und feste Modelle einen Shader.
+		for i in (mesh as MeshInstance3D).mesh.get_surface_count():
+			var look := (mesh as MeshInstance3D).mesh.surface_get_material(i) as BaseMaterial3D
+			if look and look.transparency in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS]:
+				look.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
 	_content.add_child(node)
 	return node
 
 
 ## Nachts brennt die Laterne: Glas und Birne glühen, darunter liegt ein warmer Lichtfleck.
 func _light_lantern(lantern: Node3D) -> void:
-	var glow := Geo.material(Color(1.0, 0.8, 0.5), 0.4, 0.0, 5.0)
+	var glow := Daylight.lens(Color(1.0, 0.8, 0.5), 5.0)
 	for mesh: MeshInstance3D in lantern.find_children("*", "MeshInstance3D", true, false):
 		for i in mesh.mesh.get_surface_count():
 			var part := mesh.mesh.surface_get_material(i).resource_name
@@ -1415,6 +1446,7 @@ func _light_lantern(lantern: Node3D) -> void:
 	light.distance_fade_begin = 90.0
 	light.distance_fade_length = 20.0
 	light.add_to_group("lanterns")
+	Daylight.lamp(light)
 	_content.add_child(light)
 
 

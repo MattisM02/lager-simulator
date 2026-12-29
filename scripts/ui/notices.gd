@@ -70,6 +70,11 @@ func _notification(what: int) -> void:
 			_wrap(label, label.get_meta(&"wide"))
 
 
+## So breit darf eine Meldung sein, ohne die Karten links und rechts zu berühren.
+func _room() -> float:
+	return clampf(get_viewport_rect().size.x - 2.0 * (maxf(StatusColumn.WIDTH, OrderCards.WIDTH) + Ui.MARGIN + Ui.GAP) - 40.0, 200.0, WIDTH - 60.0)
+
+
 ## Zu lange Zeilen brechen um. Die Breite bleibt gemerkt, in der anderen Sprache kann es anders ausgehen.
 func _wrap(label: Label, wide: float) -> void:
 	label.set_meta(&"wide", wide)
@@ -80,7 +85,9 @@ func _wrap(label: Label, wide: float) -> void:
 		label.custom_minimum_size.x = wide
 
 
+## Meldungen stehen ohne Punkt da, egal wer sie schickt.
 func show_message(text: String) -> void:
+	text = Words.of(text).trim_suffix(".")
 	for toast in _toasts:
 		if (toast.get_meta(&"text") as String) == text:
 			_run(toast)
@@ -130,11 +137,6 @@ func show_arrival(progress: Progress) -> void:
 			"reward": tr("%s Erlös") % Site.star_gain(progress.stars)})
 
 
-func show_rush(order: Order) -> void:
-	_queue({"glyph": &"antrieb", "number": "", "caption": "Eilauftrag", "title": tr("#%d zu WA %d") % [order.number, order.lane + 1],
-			"reward": "×2"})
-
-
 func show_practice(title: String, level: int) -> void:
 	_queue({"glyph": &"stufe", "number": str(level), "caption": "Fahrpraxis", "title": tr("%s: Stufe %d") % [tr(title), level],
 			"reward": tr("+%d %% Lohn") % roundi(Progress.PRACTICE_BONUS * (level - 1) * 100.0)})
@@ -165,7 +167,7 @@ func _add_toast(text: String) -> void:
 	var label := Ui.label(line, Ui.BODY)
 	label.text = text
 	# Lange Meldungen brechen um, statt über den Rand zu laufen.
-	_wrap(label, WIDTH - 60.0)
+	_wrap(label, _room())
 	_toasts.append(toast)
 	toast.modulate.a = 0.0
 	_run(toast)

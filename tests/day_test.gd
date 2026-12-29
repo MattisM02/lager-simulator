@@ -297,7 +297,45 @@ func test_holding_enter_skips_the_way() -> void:
 	_key(KEY_ENTER, true)
 	await physics_frames(roundi(Balance.DAY_SKIP * 60) + 10)
 	_key(KEY_ENTER, false)
-	check(_day.phase == Day.Phase.HOME and _view.is_open, "Der Heimweg lässt sich nicht überspringen")
+	check(_day.phase == Day.Phase.HOME and _view.drive != null, "Enter führt nicht ins Auto")
+	_key(KEY_ENTER, true)
+	await physics_frames(roundi(Balance.DAY_SKIP * 60) + 60)
+	_key(KEY_ENTER, false)
+	check(_view.is_open, "Die Fahrt lässt sich nicht überspringen")
+	# Das gilt auch für die nächsten Abende, bis man es in der Bilanz zurücknimmt.
+	check(not _day.rides and _view._again.visible, "Das Überspringen wird nicht gemerkt")
+	_view.is_open = false
+	_view._shade.hide()
+	_view.toggled.emit()
+	_day.phase = Day.Phase.EVENING
+	await physics_frames(5)
+	_key(KEY_ENTER, true)
+	await physics_frames(roundi(Balance.DAY_SKIP * 60) + 10)
+	_key(KEY_ENTER, false)
+	check(_day.phase == Day.Phase.HOME and _view.is_open and _view.drive == null, "Am nächsten Abend steht man wieder im Auto")
+	_tap(KEY_W)
+	await physics_frames(3)
+	check(_day.rides, "In der Bilanz lässt sich die Fahrt nicht zurückholen")
+
+
+func test_from_the_card_to_work_in_ten_seconds() -> void:
+	await _start()
+	_day.number = 2
+	_day._go_home(false)
+	await physics_frames(30)
+	var frames := 0
+	_view.proceed()
+	_key(KEY_ENTER, true)
+	while _day.phase != Day.Phase.MEETING and frames < 900:
+		await physics_frames(1)
+		frames += 1
+	_key(KEY_ENTER, false)
+	while not _day.is_working() and frames < 900:
+		await physics_frames(20)
+		_tap(KEY_ENTER)
+		frames += 20
+	check(frames < 600, "Von der Bilanz bis zur Arbeit %.1f s" % (frames / 60.0))
+	print("  Bilanz bis Arbeit: %.1f s" % (frames / 60.0))
 
 
 func test_the_day_is_saved_and_old_saves_still_load() -> void:
@@ -642,3 +680,95 @@ func _key(key: Key, pressed: bool) -> void:
 	event.pressed = pressed
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
+
+
+func test_the_radio_changes_the_focus_once_and_counts_from_there() -> void:
+	await _start()
+	_day.arrive()
+	_begin()
+	_day.focus = &"tempo"
+	_game.progress.stats[&"clean"] = _game.progress.stat(&"clean") + 9
+	_day.minutes = (Balance.DAY_START + Balance.DAY_END) / 2.0
+	await _stand(Office.RADIO + Vector3.UP * 0.02)
+	check(_day.use(), "Am Funkgerät geht nichts")
+	var view := (_game.get_node("Hud") as Hud)._meeting
+	check(view.is_open and view.ids[view.picked] == &"tempo", "Die laufende Ansage ist nicht vorgewählt")
+	view._waited = 1.0
+	view.choose(view.ids.find(&"tempo"))
+	check(not view.is_open and _day.can_radio(), "Wer nichts ändert, hat schon gefunkt")
+	_day.use()
+	view._waited = 1.0
+	view.choose(view.ids.find(&"sorgfalt"))
+	check(_day.focus == &"sorgfalt" and _game.progress.variety.focus == Briefing.FOCUS[&"sorgfalt"].effects, "Die neue Ansage wirkt nicht")
+	check(_day.reached_goal() == 0, "Was vorher geschafft war, zählt für das neue Ziel: %d" % _day.reached_goal())
+	check(_day.goal >= 1 and _day.goal <= Briefing.target(&"sorgfalt", {}), "Ziel %d" % _day.goal)
+	check(not _day.can_radio(), "Zweimal am Tag gefunkt")
+	var saved := _day.to_save()
+	_day.radioed = false
+	_day.from_save(saved)
+	check(_day.radioed and _day.focus == &"sorgfalt" and _day.reached_goal() == 0, "Der Funkspruch fehlt im Spielstand")
+	_day.arrive()
+	check(not _day.radioed and _day.goal_from == 0, "Am nächsten Tag gilt es nicht neu")
+
+
+func test_trophies_follow_the_milestones() -> void:
+	await _start()
+	_day.arrive()
+	_begin()
+	var shown: Trophies = _game.find_child("Trophies", true, false)
+	check(shown != null and shown.get_child_count() == Progress.MILESTONES.size(), "Nicht für jeden Meilenstein ein Platz")
+	var before := (shown.get_node("crates") as MeshInstance3D).get_aabb().size.y
+	_game.progress.stats[&"crates"] = 100000
+	_game.progress.check_milestones()
+	await physics_frames(2)
+	check((shown.get_node("crates") as MeshInstance3D).get_aabb().size.y > before + 0.05, "Nach dem Meilenstein steht nichts auf dem Sockel")
+	check(Trophies.metal_of(0) == 0 and Trophies.metal_of(20) == Trophies.METALS.size() - 1, "Metall je Stufe")
+	await _stand(Office.TROPHIES + Vector3(0, 0.02, 0.8))
+	check(_day.use(), "Vor den Andenken geht nichts")
+	await physics_frames(4)
+	check((_game.get_node("Hud") as Hud)._shop._page == 1, "Es öffnen sich nicht die Meilensteine")
+
+
+func test_the_day_names_the_pad_buttons() -> void:
+	await _start()
+	var before := Pad.active
+	Pad.active = true
+	check(Pad.cap("A") == "LS" and Pad.cap("Gas") == "RT" and Pad.cap("Bremse") == "LT" and Pad.cap("W") == "LS", "Am Gamepad stehen Buchstaben der Tastatur")
+	Pad.active = false
+	check(Pad.cap("A") == "A" and Pad.cap("Gas") == "W" and Pad.cap("Bremse") == "S", "An der Tastatur: %s %s" % [Pad.cap("A"), Pad.cap("Gas")])
+	var view := (_game.get_node("Hud") as Hud)._meeting
+	_day.arrive()
+	_day._stamp()
+	view.open()
+	view.ids.assign([&"normal"])
+	view.tick(0.1)
+	check(view._choosing.all(func(part: Control) -> bool: return not part.visible), "Bei nur einer Karte steht „Wählen“")
+	view.ids.assign([&"normal", &"ernte"])
+	view.tick(0.1)
+	check(view._choosing.all(func(part: Control) -> bool: return part.visible), "Bei zwei Karten fehlt der Hinweis")
+	Pad.active = true
+	view.tick(0.1)
+	check(not view._choosing[1].visible, "Am Gamepad steht der Stick doppelt")
+	view._fill()
+	var event := InputEventJoypadMotion.new()
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = 0.8
+	check(not view.take_key(event) and view.picked == 0, "Jeder Zwischenwert des Sticks zählt als Druck")
+	Pad.active = before
+
+
+func test_the_clock_makes_room_for_the_balance() -> void:
+	await _start()
+	_day.arrive()
+	_begin()
+	_view.tick(0.1, false)
+	check(_view.clock.visible, "Während der Schicht fehlt die Uhr")
+	_view.is_open = true
+	_view.tick(0.1, false)
+	check(not _view.clock.visible, "Die Uhr steht hinter der Bilanz")
+	_view._show_goal({"focus": &"sorgfalt", "done": 1, "target": 4, "bonus": 0})
+	var missed := (_view._goal_sign.get_child(-1) as Glyph).modulate
+	_view._show_goal({"focus": &"sorgfalt", "done": 4, "target": 4, "bonus": 50})
+	check(missed.a < 0.8 and (_view._goal_sign.get_child(-1) as Glyph).modulate == Color.WHITE, "Verfehlt sieht aus wie geschafft")
+	_view.is_open = false
+

@@ -83,6 +83,7 @@ static func glass(clear: float, power: float) -> ShaderMaterial:
 	var look := ShaderMaterial.new()
 	look.shader = load("res://assets/shaders/sky_glass.gdshader")
 	look.set_shader_parameter("panorama", load("res://assets/textures/sky.hdr"))
+	look.set_shader_parameter("land", load("res://assets/textures/land.png"))
 	look.set_shader_parameter("tint", value("sky"))
 	look.set_shader_parameter("warmth", value("warmth"))
 	look.set_shader_parameter("milk", color("glass"))

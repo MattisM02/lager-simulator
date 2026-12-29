@@ -97,7 +97,7 @@ func _large() -> void:
 		progress.owned[id] = int(Progress.UPGRADES[id].max) / 2
 	if not _game.orders.is_empty():
 		_game.orders[-1].rush = Game.RUSH_TIME * 0.6
-		_hud._notices.show_rush(_game.orders[-1])
+		_hud._notices.show_practice("Gabelstapler", 3)
 	_hud._status.set_money(_game.money)
 	await _wait(1.2)
 	await _shot("k_spaet")

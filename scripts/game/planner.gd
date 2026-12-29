@@ -291,10 +291,10 @@ func _process(delta: float) -> void:
 			_note.text = tr("Ziehen versetzt %s") % tr(STORES[_hovered.kind()].the)
 			_note.modulate = Color.WHITE
 			_note.global_position = _hovered.global_position - rig.camera.global_basis.y * 2.3
-			# Läge das hinter der Leiste, steht es über dem Regal statt darunter.
+			# Läge das hinter der Leiste, steht es über dem Schild des Regals statt darunter.
 			var bar := get_tree().get_first_node_in_group("plan_bar") as PlanBar
 			if bar and Crew.tag_rect(_note, rig.camera).end.y > bar.get_global_rect().position.y - Ui.GAP - bar.strip.size.y:
-				_note.global_position = _hovered.global_position + rig.camera.global_basis.y * 2.3
+				_note.global_position = _hovered.global_position + rig.camera.global_basis.y * 5.8
 			_fit_note()
 	else:
 		_mark_doomed(rack_at(mouse_on_floor()) if tool == &"abriss" else null)
@@ -357,6 +357,20 @@ func grab(rack: Store, at: Vector3) -> void:
 	_shown_yaw = _yaw
 
 
+## Hängt gerade ein Regal am Zeiger?
+func holds() -> bool:
+	return _held != null
+
+
+## Legt weg, was am Zeiger hängt. Gibt zurück, ob da etwas war.
+func put_away() -> bool:
+	var had := tool != &"" or holds()
+	tool = &""
+	_row.clear()
+	_let_go()
+	return had
+
+
 func _let_go() -> void:
 	_held = null
 	_moving = false
@@ -400,7 +414,7 @@ func _show_move(delta: float) -> void:
 func move_rack(rack: Store, at: Vector3, yaw: float) -> bool:
 	var trouble := problem(rack.kind(), at, yaw, rack)
 	if trouble != "":
-		_game.message.emit(tr(trouble) + ".")
+		_game.message.emit(trouble)
 		return false
 	var from := rack.global_transform
 	_put_rack(rack, Transform3D(Basis(Vector3.UP, yaw), at))
@@ -551,6 +565,8 @@ func _kept_free() -> Array[Array]:
 	var result: Array[Array] = [[Hall.INBOUND_AREA, "Wareneingang freihalten"], [stack, "Leere Paletten freihalten"], [Hall.CLEANING_AREA, "Reinigungsplatz freihalten"],
 			[Rect2(-2.5, Hall.NORTH, 5.0, 100.0), "Fahrweg freihalten"],
 			[Rect2(Hall.EAST - 1.8, Hall.EAST_DOOR - 0.9, 1.8, 1.8), "Eingang freihalten"]]
+	if _game.hall and _game.hall.has_aside:
+		result.append([Hall.ASIDE_AREA, "Leere Paletten freihalten"])
 	for lane in Hall.EXPRESS_LANE + 1:
 		result.append([Hall.outbound_lane(lane), "Ladebahn freihalten"])
 	return result
@@ -587,7 +603,7 @@ func problem(item: StringName, at: Vector3, yaw: float, moved: Store = null) -> 
 				return kept[1]
 	# Eine leere Bodenreihe ist kein Hindernis zum Anstoßen, hier zählt ihre Fläche.
 	for store: Store in get_tree().get_nodes_in_group("stores"):
-		if store != moved and _footprint(store).grow(-0.05).intersects(footprint):
+		if store != moved and area_of(store).grow(-0.05).intersects(footprint):
 			return STORES[store.kind()].there
 	var shape := BoxShape3D.new()
 	shape.size = size - Vector3(0.0, 0.2, 0.0)
@@ -618,10 +634,10 @@ func problem(item: StringName, at: Vector3, yaw: float, moved: Store = null) -> 
 func has_aisle(at: Vector3) -> bool:
 	var reach := Vector2(Store.LENGTH, FloorBlock.DEPTH + 2.0 * (Balance.FLOOR_AISLE - 1.4))
 	var area := Rect2(Vector2(at.x, at.z) - reach / 2, reach)
-	return get_tree().get_nodes_in_group("racks").all(func(rack: Rack) -> bool: return not _footprint(rack).intersects(area))
+	return get_tree().get_nodes_in_group("racks").all(func(rack: Rack) -> bool: return not area_of(rack).intersects(area))
 
 
-func _footprint(store: Store) -> Rect2:
+static func area_of(store: Store) -> Rect2:
 	var flat := Vector2(Store.LENGTH, store.depth())
 	if absf(sin(store.global_rotation.y)) > 0.5:
 		flat = Vector2(flat.y, flat.x)
@@ -642,7 +658,7 @@ static func places(item: StringName) -> int:
 func place(item: StringName, at: Vector3, yaw: float, quiet := false) -> bool:
 	var trouble := problem(item, at, yaw)
 	if trouble != "":
-		_game.message.emit(tr(trouble) + ".")
+		_game.message.emit(trouble)
 		return false
 	if not _game.pay(ITEMS[item].price):
 		return false
@@ -677,7 +693,7 @@ func undo() -> bool:
 	_row.clear()
 	_let_go()
 	if _steps.is_empty():
-		_game.message.emit("Es gibt nichts rückgängig zu machen.")
+		_game.message.emit("Nichts rückgängig zu machen")
 		return false
 	var step: Dictionary = _steps.back()
 	if step.item == &"abriss":
@@ -686,10 +702,10 @@ func undo() -> bool:
 	elif step.item == &"versetzt" and is_instance_valid(step.node):
 		var from: Transform3D = step.from
 		if problem((step.node as Store).kind(), from.origin, from.basis.get_euler().y, step.node) != "":
-			_game.message.emit("Dort steht jetzt etwas anderes.")
+			_game.message.emit("Dort steht jetzt etwas anderes")
 			return false
 		_put_rack(step.node, from)
-		_game.message.emit(tr("%s steht wieder am alten Platz.") % tr(STORES[(step.node as Store).kind()].one))
+		_game.message.emit(tr("%s steht wieder am alten Platz") % tr(STORES[(step.node as Store).kind()].one))
 	elif not is_instance_valid(step.node):
 		_steps.pop_back()
 		return undo()
@@ -728,7 +744,7 @@ func _take_back(step: Dictionary, quiet := false) -> bool:
 	if STORES.has(step.item):
 		var rack: Store = step.node
 		if not rack.is_empty():
-			_game.message.emit(tr("Hier liegt schon Ware, %s bleibt.") % tr(STORES[step.item].the))
+			_game.message.emit(tr("Hier liegt schon Ware, %s bleibt") % tr(STORES[step.item].the))
 			return false
 		if rack.number() == Store.counters[step.item]:
 			Store.counters[step.item] -= 1
@@ -736,7 +752,7 @@ func _take_back(step: Dictionary, quiet := false) -> bool:
 	else:
 		var vehicle: Vehicle = step.node
 		if vehicle.load_pallet:
-			_game.message.emit("Das Fahrzeug hat schon Ware geladen, es bleibt hier.")
+			_game.message.emit("Das Fahrzeug ist beladen, es bleibt hier")
 			return false
 		if is_instance_valid(step.crate):
 			step.crate.queue_free()
@@ -752,7 +768,7 @@ func _take_back(step: Dictionary, quiet := false) -> bool:
 
 func _rebuild(step: Dictionary) -> bool:
 	if not can_place(step.kind, step.at, step.yaw):
-		_game.message.emit("Dort steht jetzt etwas anderes.")
+		_game.message.emit("Dort steht jetzt etwas anderes")
 		return false
 	var back: int = ITEMS[step.kind].price / 2
 	if not _game.pay(back):
@@ -765,7 +781,7 @@ func _rebuild(step: Dictionary) -> bool:
 	_settle(rack)
 	rack.assemble()
 	_game.show_amount(-back, step.at)
-	_game.message.emit(tr("%s steht wieder.") % tr(STORES[step.kind].one))
+	_game.message.emit(tr("%s steht wieder") % tr(STORES[step.kind].one))
 	return true
 
 
@@ -806,7 +822,7 @@ func demolish(at: Vector3) -> bool:
 	if rack == null:
 		return false
 	if not rack.is_empty():
-		_game.message.emit(tr("Erst %s leer räumen.") % tr(STORES[rack.kind()].the))
+		_game.message.emit(tr("Erst %s leer räumen") % tr(STORES[rack.kind()].the))
 		return false
 	_forget(rack)
 	rack.dismantle()

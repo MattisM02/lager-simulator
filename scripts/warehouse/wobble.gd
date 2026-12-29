@@ -84,7 +84,7 @@ func _process(delta: float) -> void:
 		_left = maxf(_left, 0.05)
 		swing = minf(swing, 0.95)
 	_over = _over + delta if swing >= 1.0 else 0.0
-	if _left <= 0.0 or _over >= Balance.SWING_RESCUE:
+	if _left <= 0.0 or _over >= Stack.rules().rescue:
 		_left = INF
 		_over = 0.0
 		_mark.hide()
@@ -120,18 +120,21 @@ func _show_mark(worst: Stack.Piece, near: float, tilt: Transform3D) -> void:
 
 
 ## Kanten eines Würfels mit der Seite 1, für alle Stapel derselbe.
+const THICK := 0.05
 static var _edges: Mesh
 static func _frame() -> Mesh:
 	if _edges == null:
 		var look := StandardMaterial3D.new()
 		look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		look.albedo_color = WARN
+		# Auch durch Ware hindurch zu sehen: Oft steht gerade davor etwas.
+		look.no_depth_test = true
 		var geo := Geo.new()
 		for a: float in [-0.5, 0.5]:
 			for b: float in [-0.5, 0.5]:
-				geo.box(look, Vector3(1, 0.03, 0.03), Vector3(0, a, b))
-				geo.box(look, Vector3(0.03, 1, 0.03), Vector3(a, 0, b))
-				geo.box(look, Vector3(0.03, 0.03, 1), Vector3(a, b, 0))
+				geo.box(look, Vector3(1, THICK, THICK), Vector3(0, a, b))
+				geo.box(look, Vector3(THICK, 1, THICK), Vector3(a, 0, b))
+				geo.box(look, Vector3(THICK, THICK, 1), Vector3(a, b, 0))
 		_edges = geo.mesh()
 	return _edges
 

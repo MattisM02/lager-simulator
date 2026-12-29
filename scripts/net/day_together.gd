@@ -51,8 +51,8 @@ func finish() -> void:
 	_act(&"ready", [])
 
 
-func home(calm: float) -> void:
-	_act(&"home", [calm])
+func home(calm: float, kindness := 0) -> void:
+	_act(&"home", [calm, kindness])
 
 
 ## Dieselbe Karte noch einmal nimmt den Wunsch zurück.
@@ -64,8 +64,8 @@ func want(id: StringName) -> void:
 	_act(&"buy", [id])
 
 
-func ride_share(calm: float) -> int:
-	return roundi(Drive.bonus(calm, int(result.get("earned", 0))) / float(_net.people.size()))
+func ride_share(calm: float, kindness := 0) -> int:
+	return roundi(Drive.bonus(calm, int(result.get("earned", 0)), clampi(kindness, 0, NetRules.RIDE_KIND_MOST)) / float(_net.people.size()))
 
 
 func _act(what: StringName, args: Array) -> void:
@@ -96,7 +96,7 @@ func act(peer: int, what: StringName, args: Array) -> void:
 		&"home":
 			if day.phase in [Day.Phase.EVENING, Day.Phase.HOME] and result and not _paid.has(peer):
 				_paid[peer] = true
-				var share := ride_share(args[0])
+				var share := ride_share(args[0], args[1])
 				if share > 0:
 					game().pay_goal(share)
 		&"ready":

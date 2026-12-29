@@ -757,6 +757,29 @@ func test_net_day_guests_wish_and_the_host_decides() -> void:
 
 
 ## Feierabend ist, wenn alle ausgestempelt haben; der Tag wechselt, wenn alle fertig sind.
+## Vorfall und Mittag: Wer dort steht, erledigt es für alle, entschieden wird beim Host.
+func test_net_guest_does_the_errand() -> void:
+	await _open()
+	_game.day.running = true
+	var incidents := _game.day.incidents
+	incidents.today = &"besuch"
+	incidents.step = 0
+	_game.day.minutes = Incidents.starts(_game.day.number) + 1.0
+	var ada := await _join()
+	await _stand_at(ada, Entrance.CLOCK + Vector3(0, 0, 30))
+	await _ask(ada, &"errand", [0])
+	check(incidents.step == 0, "Von weit weg erledigt")
+	await _stand_at(ada, incidents.place(Incidents.LIST[&"besuch"].steps[0][0]))
+	await _ask(ada, &"errand", [1])
+	check(incidents.step == 0, "Falscher Schritt zählt")
+	await _ask(ada, &"errand", [0])
+	check(incidents.step == Incidents.DONE, "Schritt nicht erledigt: %d" % incidents.step)
+	_game.day.minutes = Balance.DAY_LUNCH.x + 1.0
+	await _stand_at(ada, incidents.place(&"theke"))
+	await _ask(ada, &"eat", [])
+	check(incidents.ate, "Gast kann nicht essen")
+
+
 func test_net_day_ends_together() -> void:
 	await _open()
 	var day := _game.day
@@ -777,8 +800,8 @@ func test_net_day_ends_together() -> void:
 	check(await _until(ada, func() -> bool: return _day(ada)[7].get("earned") == 1000), "Bilanz fehlt beim Gast")
 	# Die Heimfahrt zahlt anteilig und nur einmal.
 	var money := _game.money
-	await _ask(ada, &"home", [1.0])
-	await _ask(ada, &"home", [1.0])
+	await _ask(ada, &"home", [1.0, 0])
+	await _ask(ada, &"home", [1.0, 0])
 	check(_game.money - money == roundi(Drive.bonus(1.0, 1000) / 2.0), "Heimfahrt: %d" % (_game.money - money))
 	var number := day.number
 	await _ask(ada, &"ready", [])

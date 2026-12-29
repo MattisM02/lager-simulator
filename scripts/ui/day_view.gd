@@ -20,6 +20,8 @@ var _game: Game
 var clock: PanelContainer
 var _time: Label
 var _name: Label
+## Zeichen des besonderen Tages, sobald er angesagt ist.
+var _sign: Glyph
 var _part: Meter
 var hint: PanelContainer
 var _hold: Meter
@@ -40,6 +42,9 @@ var _waited := 0.0
 ## Zuschlag für die ruhige Heimfahrt
 var _ride_line: PanelContainer
 var _ride_pay: Label
+## Wer die Fahrt übersprungen hat, holt sie hier zurück.
+var _again: Button
+var _again_mark: Glyph
 ## Die laufende Heimfahrt oder null.
 var drive: DriveView
 var _count: Tween
@@ -86,6 +91,9 @@ func _build_clock() -> void:
 	var lines := Ui.column(clock, 5)
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
 	var line := Ui.row(lines, 6)
+	_sign = Glyph.new(&"stern", 16, Ui.ACCENT)
+	_sign.size_flags_vertical = SIZE_SHRINK_CENTER
+	line.add_child(_sign)
 	_name = Ui.label(line, Ui.SMALL, Ui.MUTED)
 	Ui.spring(line)
 	_time = Ui.label(line, Ui.BODY, Ui.TEXT, Ui.BOLD)
@@ -140,6 +148,27 @@ func _build_card() -> void:
 	Ui.label(ride, Ui.BODY, Ui.TEXT).text = "Ruhige Heimfahrt"
 	Ui.spring(ride)
 	_ride_pay = Ui.label(ride, Ui.BODY, Ui.MONEY, Ui.BOLD)
+	_again = Button.new()
+	_again.focus_mode = FOCUS_NONE
+	_again.custom_minimum_size.y = 40
+	_again.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	Ui.dress(_again, false)
+	_again.pressed.connect(switch_ride)
+	lines.add_child(_again)
+	var choice := Ui.row(_again, 9)
+	choice.set_anchors_preset(PRESET_FULL_RECT)
+	choice.offset_left = 10
+	choice.offset_right = -10
+	choice.mouse_filter = MOUSE_FILTER_IGNORE
+	choice.add_child(Glyph.new(&"auto", 22))
+	Ui.label(choice, Ui.BODY, Ui.TEXT).text = "Morgen selbst nach Hause fahren"
+	Ui.spring(choice)
+	Ui.key(choice, "W")
+	_again_mark = Glyph.new(&"haken", 20, Ui.MONEY)
+	choice.add_child(_again_mark)
+	for part in choice.get_children():
+		(part as Control).size_flags_vertical = SIZE_SHRINK_CENTER
+		(part as Control).mouse_filter = MOUSE_FILTER_IGNORE
 	var button := Button.new()
 	_onward = button
 	button.focus_mode = FOCUS_NONE
@@ -162,7 +191,7 @@ func tick(delta: float, quiet: bool) -> void:
 			# Die Runde ist zu Ende, allein geht es gleich weiter.
 			_waits = false
 			_onward.text = "Nächster Tag"
-	clock.visible = not quiet and drive == null
+	clock.visible = not quiet and drive == null and not is_open
 	hint.visible = drive != null and not quiet or not quiet and not is_open and day.running and day.phase in [Day.Phase.MORNING, Day.Phase.MEETING, Day.Phase.EVENING] \
 			and _game.player.has_control() and not _veil.visible
 	if hint.visible:
@@ -172,6 +201,10 @@ func tick(delta: float, quiet: bool) -> void:
 	if _time.text != text:
 		_time.text = text
 		_part.show_value(day.part())
+	var sign: StringName = Variety.DAYS[_game.progress.variety.today].sign
+	_sign.visible = sign != &"" and day.is_working()
+	if _sign.visible:
+		_sign.id = sign
 	var name_now := tr("Feierabend") if day.is_over() and day.is_working() else tr("Tag %d") % day.number
 	if _name.text != name_now:
 		_name.text = name_now
@@ -207,6 +240,8 @@ func open(result: Dictionary) -> void:
 	_ride_line.visible = result.has("ride")
 	if result.has("ride"):
 		_ride_pay.text = "+" + Ui.euro(result.ride)
+	_again.visible = not _game.day.rides
+	_again_mark.modulate.a = 0.0
 	_shade.show()
 	_shade.modulate.a = 0.0
 	_count = create_tween()
@@ -222,11 +257,20 @@ func _show_goal(goal: Dictionary) -> void:
 	var focus: Dictionary = Briefing.FOCUS[goal.focus]
 	for old in _goal_sign.get_children():
 		old.queue_free()
-	_goal_sign.add_child(Glyph.new(focus.sign, 22))
 	_goal_text.text = tr("%d von %d %s") % [goal.done, goal.target, tr(focus.unit)]
 	var done: bool = goal.done >= goal.target
+	# Verfehlt: grau, sonst sagt der Haken der Sorgfalt das Gegenteil vom Wort daneben.
+	var sign := Glyph.new(focus.sign, 22)
+	sign.modulate = Color.WHITE if done else Color(0.6, 0.6, 0.65, 0.55)
+	_goal_sign.add_child(sign)
 	_goal_pay.text = "+" + Ui.euro(goal.bonus) if done else tr("verfehlt")
 	Ui.tint(_goal_pay, Ui.MONEY if done else Ui.BAD)
+
+
+func switch_ride() -> void:
+	if is_open and _again.visible:
+		_game.day.rides = not _game.day.rides
+		_again_mark.modulate.a = 1.0 if _game.day.rides else 0.0
 
 
 func proceed() -> void:

@@ -85,6 +85,10 @@ func _notification(what: int) -> void:
 		refresh()
 
 
+static func dish(number: int) -> String:
+	return MENU[(number - 1) % MENU.size()]
+
+
 ## Neuer Tag, neue Zettel.
 func refresh() -> void:
 	var number := _game.day.number
@@ -97,7 +101,7 @@ func refresh() -> void:
 	if team.is_empty():
 		plan.append_array([tr("Lager: auch du"), tr("Putzen: rate mal")])
 	_write(&"schicht", tr("TAG %d") % number, plan)
-	_write(&"essen", tr("HEUTE IN DER KANTINE"), [tr(MENU[(number - 1) % MENU.size()])])
+	_write(&"essen", tr("HEUTE IN DER KANTINE"), [tr(dish(number)), tr("11:30 bis 12:15")])
 	_write(&"sicher", tr("%d TAGE OHNE UNFALL") % (number - 1), [tr("Schuhe an, Gabeln runter.")])
 	var days := Briefing.days(progress.variety, _game.day.season()).map(func(id: StringName) -> String: return "• " + tr(Variety.DAYS[id].name))
 	_write(&"heute", tr("HEUTE MÖGLICH"), PackedStringArray(days))
@@ -105,8 +109,10 @@ func refresh() -> void:
 	if progress.pace > 0.0:
 		best = [tr("24 Kisten: %s") % Order.clock(progress.pace * (24 + Progress.WAY_CRATES)), tr("Längste Serie: %d") % progress.stat(&"best_streak")]
 	_write(&"zeiten", tr("BESTZEIT"), best)
-	for i in 2:
-		_write(StringName("zettel%d" % i), "", [tr(NOTES[(number * 2 + i) % NOTES.size()])])
+	_write(&"zettel0", "", [tr(NOTES[number % NOTES.size()])])
+	# Der andere Zettel verrät, was morgen los ist.
+	var next := _game.day.incidents.tomorrow
+	_write(&"zettel1", "", [tr(Incidents.LIST[next].note if next != &"" else NOTES[(number + 3) % NOTES.size()])])
 
 
 ## Überschrift oben, der Text darunter, zusammen mittig auf dem Zettel. Was nicht passt, wird kleiner geschrieben.

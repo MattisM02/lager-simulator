@@ -223,11 +223,14 @@ msgstr "+%d%% for every tier reached"
 msgid "Jeder Stern +%d %%, ab Lagerstufe %d umziehen"
 msgstr "+%d%% per star, move from level %d"
 
-msgid "%s Stufe %d. Jede verkaufte Kiste zählt"
-msgstr "%s level %d. Every crate sold counts"
+msgid "%s Stufe %d. %s"
+msgstr "%s level %d. %s"
 
-msgid "%s Stufe %d. Mit Palette fahren"
-msgstr "%s level %d. Drive with a pallet"
+msgid "Jede verkaufte Kiste zählt"
+msgstr "Every crate sold counts"
+
+msgid "Mit Palette fahren"
+msgstr "Drive with a pallet"
 
 msgid "Selbst verladen, bis ×2 ohne lange Pause"
 msgstr "Load it yourself, up to ×2 without a long break"
@@ -250,8 +253,8 @@ msgstr "All tiers reached"
 msgid "+%d %% Erlös"
 msgstr "+%d%% revenue"
 
-msgid "Zählt alles, was du und dein Personal schaffen. Bleibt auch nach einem Umzug."
-msgstr "Counts everything you and your staff get done. Stays after a move."
+msgid "Jede Stufe bringt +%d %%. Dein Personal zählt mit, und alles bleibt nach einem Umzug."
+msgstr "Each tier adds +%d%%. Your staff counts too, and it all stays after a move."
 
 msgid "Umzug: neuer Standort %s"
 msgstr "Move: new site %s"
@@ -346,12 +349,6 @@ msgstr "Brought along: %s"
 msgid "%s Erlös"
 msgstr "%s revenue"
 
-msgid "Eilauftrag"
-msgstr "Rush order"
-
-msgid "#%d zu WA %d"
-msgstr "#%d to WA %d"
-
 msgid "%s: Stufe %d"
 msgstr "%s: level %d"
 
@@ -415,8 +412,8 @@ msgstr "Again: build"
 msgid "noch %s"
 msgstr "%s left"
 
-msgid "Gefragt: Sie zahlt noch %s lang vierfach, und jeder neue Auftrag enthält sie."
-msgstr "In demand: pays four times as much for another %s, and every new order includes it."
+msgid "Gefragt: noch %s vierfacher Lohn, in jedem neuen Auftrag."
+msgstr "In demand: four times the pay for %s, in every new order."
 
 msgid "volle Größe"
 msgstr "full size"
@@ -445,14 +442,14 @@ msgstr ", getting tight"
 msgid "3 Paletten"
 msgstr "3 pallets"
 
-msgid "Nimmt 3 Paletten auf einmal und ist schneller als der BT. Du hast %d."
-msgstr "Takes 3 pallets at once and is faster than the pallet jack. You have %d."
+msgid "3 Paletten auf einmal, schneller als der BT. Du hast %d."
+msgstr "3 pallets at once, faster than the pallet jack. You have %d."
 
 msgid "%d da"
 msgstr "have %d"
 
-msgid "Du hast %d. Einer mehr spart dir Wege, dein Personal braucht keinen."
-msgstr "You have %d. One more saves you walking, your staff do not need any."
+msgid "Du hast %d. Dein Personal braucht keinen."
+msgstr "You have %d. Your staff do not need any."
 
 msgid "Warenkunde: höchste Stufe erreicht."
 msgstr "Product knowledge: top level reached."
@@ -477,8 +474,8 @@ msgstr "Right-click: undo"
 msgid "kommt"
 msgstr "coming"
 
-msgid "Für „%s“ fehlen noch %s."
-msgstr "“%s” needs %s more."
+msgid "%s: es fehlen %s"
+msgstr "%s: %s short"
 
 msgid "Verdienst je Minute"
 msgstr "Earnings per minute"
@@ -500,9 +497,6 @@ msgstr "You were away for %s."
 
 msgid "Dein Personal hat die ersten %d Stunden davon weitergearbeitet."
 msgstr "Your staff kept working for the first %d hours."
-
-msgid "Dein Personal hat in der Zeit weiter Aufträge verladen."
-msgstr "Your staff kept loading orders."
 
 msgid "Ohne dich arbeitet das Lager mit halber Kraft."
 msgstr "Without you the warehouse runs at half speed."

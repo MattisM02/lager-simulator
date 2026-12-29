@@ -27,18 +27,6 @@ msgstr "the rack"
 msgid "Ziehen versetzt %s"
 msgstr "Drag to move %s"
 
-msgid "%s steht wieder am alten Platz."
-msgstr "%s is back in its old place."
-
-msgid "Hier liegt schon Ware, %s bleibt."
-msgstr "There are goods here already, %s stays."
-
-msgid "%s steht wieder."
-msgstr "%s is back."
-
-msgid "Erst %s leer räumen."
-msgstr "Empty %s first."
-
 msgid "%s verkauft: +%s"
 msgstr "%s sold: +%s"
 
@@ -107,6 +95,9 @@ msgstr "+½ price"
 
 msgid "je Lagerplatz zurück. Er muss leer sein."
 msgstr "back per storage spot. It must be empty."
+
+msgid "Belegte Lagerplätze"
+msgstr "Occupied storage spots"
 
 msgid "Baustelle"
 msgstr "Building site"
