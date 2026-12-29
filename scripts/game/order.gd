@@ -201,14 +201,15 @@ func crates() -> int:
 
 
 ## Der Auftrag, zu dem die Palette am besten passt; solange nichts gepackt ist, der eilige oder
-## der älteste. Oder null. hand: Kisten, die man schon für die Palette trägt.
+## der älteste. Oder null. hand: Kisten, die man schon für die Palette trägt. Ist die Palette noch leer, muss der Auftrag
+## wenigstens sie wollen: Sonst hielte man, sobald ein anderer eilig wird, Ware in der Hand, die nirgends mehr hingehört.
 static func best_for(orders: Array[Order], pallet: Pallet, hand: Array = []) -> Order:
 	var best: Order = null
 	var least := INF
 	var started := pallet != null and not pallet.crates.is_empty()
 	for order in orders:
 		# Bei Gleichstand gewinnt, was drängt.
-		var wrong := (order.misfit(pallet, hand) if started else 0) - order.pull()
+		var wrong := (order.misfit(pallet, hand) if started else order.unwanted(hand)) - order.pull()
 		if wrong < least:
 			least = wrong
 			best = order
@@ -225,6 +226,10 @@ func pull() -> float:
 	if window and window.wait <= Balance.WINDOW_LEAD:
 		return 0.6
 	return 0.5 if rush > 0.0 else 0.0
+
+
+func unwanted(hand: Array) -> int:
+	return hand.filter(func(good: StringName) -> bool: return not lines.has(good)).size()
 
 
 ## Wie schlecht die Palette passt. Fehlendes legt man noch dazu, was nicht hineingehört, wiegt schwer:

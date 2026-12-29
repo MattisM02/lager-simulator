@@ -614,7 +614,7 @@ func test_handling_ordered_goods_win_beside_others() -> void:
 	_look_at(FREE + Vector3(-0.16, 0.5, -1.2))
 	check(_player.find_target() == other, "Maus: greift zu weit herüber")
 	Pad.active = true
-	check(_player.find_target() == wanted and Assist.snap() > 1.0, "Gamepad: greift daneben")
+	check(_player.find_target() == wanted and Assist.PAD_SNAP > 1.0, "Gamepad: greift daneben")
 	Pad.active = false
 
 

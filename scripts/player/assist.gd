@@ -10,10 +10,6 @@ const LOOK_WIDTH := 0.4
 const LOOK_WIDTH_EXACT := 0.18
 ## Ware, die niemand bestellt hat, lässt der Blick aus, wenn so knapp daneben die bestellte liegt. Seite und Höhe, nächstes zuerst.
 const BESIDE_ANGLE := deg_to_rad(7.0)
-## Mit dem Stick zielt niemand so genau wie mit der Maus: So viel weiter reicht beides mit dem Gamepad, der Griff daneben
-## und das Einrasten beim Stapeln (1 = wie mit der Maus).
-const BESIDE_PAD := 1.6
-const SNAP_PAD := 1.4
 const BESIDE := [Vector2(0.5, 0), Vector2(-0.5, 0), Vector2(0, 0.5), Vector2(0, -0.5), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
 ## So weit reicht der Arm zu einer Kiste am Boden, gemessen vom Auge.
 const FLOOR_REACH := 3.2
@@ -105,6 +101,23 @@ const SQUEEZE_BODY := 0.27
 const STEP_OFF := 1.2
 
 
+# --- Zielen mit dem Gamepad: alle Werte dazu stehen hier ---
+
+## Mit dem Stick zielt niemand so genau wie mit der Maus: So viel weiter reicht der Griff daneben (1 = wie mit der Maus).
+const PAD_BESIDE := 1.6
+## Beim Stapeln zieht ein passender Platz im Raster die Vorschau an, als Vielfaches von snap in Balance.STACK_RULES, und
+## so viel weiter (m) hält er sie fest.
+const PAD_SNAP := 1.6
+const PAD_HOLD := 0.1
+## Über einem passenden Platz dreht der Stick langsamer, wenn man ihn nur antippt.
+const PAD_SLOW := 0.55
+## Voller Ausschlag dreht nach kurzer Zeit schneller, damit weite Drehungen nicht dauern:
+## ab so viel Ausschlag, nach so vielen Sekunden, so viel schneller (1 = aus).
+const PAD_BOOST_FROM := 0.9
+const PAD_BOOST_TIME := 0.25
+const PAD_BOOST := 1.7
+
+
 static func aims() -> bool:
 	return Settings.value(&"zielhilfe") == 1
 
@@ -125,9 +138,4 @@ static func calm() -> bool:
 
 ## Wie weit daneben noch gemeint ist (Bogenmaß).
 static func beside() -> float:
-	return BESIDE_ANGLE * (BESIDE_PAD if Pad.active else 1.0)
-
-
-## So viel weiter rastet eine Packung am nächsten Platz ein.
-static func snap() -> float:
-	return SNAP_PAD if Pad.active and aims() else 1.0
+	return BESIDE_ANGLE * (PAD_BESIDE if Pad.active else 1.0)

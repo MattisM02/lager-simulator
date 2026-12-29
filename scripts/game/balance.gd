@@ -61,7 +61,7 @@ const LAYER_PAY := 4.0
 const SET_VIEW := 1.0
 const SET_LOWEST := 0.38
 ## Beim Zielen auf die Palette ist der Griff in den Händen so durchsichtig, wenn er groß ist (über so vielen Metern).
-const SET_THROUGH := 0.6
+const SET_THROUGH := 0.36
 const SET_BULKY := 0.3
 ## So schnell (m/s) klingt es, wenn man eine Packung ordentlich absetzt.
 const SET_DOWN := 0.5

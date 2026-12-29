@@ -313,6 +313,18 @@ func _see_through(delta: float) -> void:
 	for node in _carry_nodes:
 		for part: GeometryInstance3D in node.find_children("*", "GeometryInstance3D", true, false) + ([node] if node is GeometryInstance3D else []):
 			part.transparency = _through
+			part.material_overlay = _veil() if _through > 0.0 else null
+
+
+## Schreibt nur Tiefe: Vom durchscheinenden Griff sieht man so bloß die vorderste Fläche. Sonst leuchteten bei weißer Ware
+## zehn Lagen übereinander.
+static var _depth_only: ShaderMaterial
+static func _veil() -> ShaderMaterial:
+	if _depth_only == null:
+		_depth_only = ShaderMaterial.new()
+		_depth_only.shader = load("res://assets/shaders/grip_veil.gdshader")
+		_depth_only.render_priority = -1
+	return _depth_only
 
 
 func _held_top() -> float:
@@ -1009,11 +1021,12 @@ func _show_mark() -> void:
 	if pallet and carried and Stacker.takes(pallet, carried.back()):
 		mark.fade()
 		var there: Dictionary = crate_hint.call(pallet, true)
+		stacker.soft = Pad.active and Assist.aims()
 		stacker.aim(pallet, carried.back(), maxi(there.get("count", grip(pallet, true)), 1), eye(), _gaze(), there.get("lines", {}))
 		return
 	stacker.fade()
 	if target and target.is_in_group("lying"):
-		mark.show_at(target.frame(), -1 if Tidy.is_broken(target) else good_hint.call(target.good).tone)
+		mark.show_at(target.frame(), CrateMark.BROKEN if Tidy.is_broken(target) else good_hint.call(target.good).tone)
 		return
 	if pallet == null and carried.is_empty() and not (vehicle or in_menu or rig.is_plan()):
 		# Neben dem BT zeigt der Rahmen, was Q wieder herunternähme, aber nur, wenn man es ansieht.

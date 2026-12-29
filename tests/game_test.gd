@@ -639,7 +639,7 @@ func test_whole_guide_leads_to_storing_when_staff_packs_everything() -> void:
 		for index in Rack.PER_LEVEL:
 			if rack.slots[index] == null:
 				rack.put(_game._add_pallet([&"aepfel"], rack.slot_transform(index)), index)
-	check(Guide.next_step(_game).get("key", "") == "fork_down", "BT soll in ein volles Regal: %s" % Guide.next_step(_game))
+	check(Guide.next_step(_game).get("key", "") == "put_down", "BT soll in ein volles Regal: %s" % Guide.next_step(_game))
 	check(Guide._free_place(_vehicle("Gabelstapler")).y > 1.0, "Der Stapler findet oben kein Fach")
 
 
@@ -1137,6 +1137,8 @@ func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
 	check(Guide.next_step(_game).at.z > -13.5, "Führt zu einer Palette in der hinteren Reihe, vor der eine andere steht: %s" % Guide.next_step(_game))
 	for pallet: Pallet in _pallets():
 		pallet.fresh = false
+		if Guide._blocks_inbound(pallet):
+			pallet.free()
 	check(Guide.next_step(_game).text == "BT holen", "Danach geht es an der angefangenen Palette weiter: %s" % Guide.next_step(_game))
 
 
@@ -1154,7 +1156,7 @@ func test_whole_guide_speaks_up_when_all_racks_are_full() -> void:
 	fresh.fresh = true
 	await physics_frames(3)
 	var step := Guide.next_step(_game)
-	check(step.get("key", "") == "fork_down" and step.text == "Kein Fach frei: hier absetzen", "Voll beladen, voll belegt: %s" % step)
+	check(step.get("key", "") == "put_down" and step.text == "Kein Fach frei: hier zur Seite stellen", "Voll beladen, voll belegt: %s" % step)
 
 
 ## Der Nachschub nimmt sich nie den letzten Platz: Bestellen von Hand muss immer gehen.

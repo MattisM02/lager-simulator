@@ -196,6 +196,8 @@ func _run() -> void:
 		for hit: Dictionary in _player.get_world_3d().direct_space_state.intersect_shape(query, 8):
 			print("  steckt in %s bei %s, Form %s" % [hit.collider, hit.collider.global_position, hit.shape])
 		print("  Tasten %s, Versuche %d, blockiert %d, warten %d, trägt %s, Griff %s" % [_held, _tries, _blocked, _wait, _player.carried.size(), _player.has_control()])
+		for each: Node3D in get_nodes_in_group("vehicles"):
+			print("  %s bei %s, Drehung %.2f" % [each.name, each.global_position, each.global_rotation.y])
 		print("steht bei %s, Drehung %.2f, Ziel %s, Weg %s, Anlauf fertig: %s" % [where.global_position, where.global_rotation.y, _goal, _path, _lined_up])
 		_tell_around()
 	quit(0 if done else 1)
@@ -590,7 +592,9 @@ func _drive(step: Dictionary) -> void:
 		return
 	# Eine leere Palette, die in einer Ausgabe stand, wollte man eben mitnehmen und nicht wieder hinstellen.
 	var starting: bool = step.good != &"" and vehicle.load_pallet != null and vehicle.load_pallet.crates.is_empty()
-	if _strong() and not starting and (step.sign != &"verladen" or step.get("ready", false)):
+	# Unterwegs an einem fremden Tor vorbei: Dort setzt niemand ab.
+	var foreign: bool = step.sign == &"palette" and vehicle.fork_task().do == &"pick"
+	if _strong() and not foreign and not starting and (step.sign != &"verladen" or step.get("ready", false)):
 		if absf(vehicle.speed) > 0.05 or step.sign == &"verladen" and _is_early():
 			_move(&"brake")
 		else:
@@ -676,7 +680,10 @@ func _steer_to(point: Vector3, back: bool) -> void:
 	# Festgefahren oder das Ziel liegt hinter einem: ein Stück in die andere Richtung.
 	# Angestoßen: der Reihe nach probieren, was man am Steuer auch probierte.
 	if _stuck > 40:
-		_aside = 110
+		# Kurz hintereinander wieder fest: jedes Mal weiter weg, sonst pendelt er vor demselben Hindernis.
+		_tight = mini(_tight + 1, 12) if _frame - _wedged_at < 500 else 0
+		_wedged_at = _frame
+		_aside = 110 + 40 * maxi(_tight - 6, 0)
 		_stuck = 0
 		_try += 1
 	_aside -= 1
