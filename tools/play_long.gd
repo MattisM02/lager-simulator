@@ -8,6 +8,7 @@ extends "res://tools/play_day.gd"
 const Model := preload("res://tools/curve_model.gd")
 ## Kommt er so viele Bilder nicht vom Fleck, zählt das als Hänger, und er geht zurück in den Hauptgang.
 const STUCK := 60 * 30
+const HELPER_PACE := 60 * 30
 const MAIN_WAY := Vector3(0, 0, 7)
 ## Nach so vielen Bildern an einem Auftrag räumt er seine Palette leer und fängt neu an.
 const GIVE_UP := 60 * 300
@@ -31,6 +32,9 @@ var _hung := 0
 var _lowered := 0
 var _to_store := 1
 var _owes := 0
+## "einlagerer": Probe für einen Ausbau, den es noch nicht gibt. Er räumt alle HELPER_PACE Bilder eine Palette weg.
+var _wants_helper := false
+var _helper := false
 var _stored := 0
 ## "gerechnet": Packen und Einlagern dauern so lange wie in tools/curve_model.gd, statt dass er es wirklich tut.
 ## Halle, Personal, Lkw, Ware und Arbeitstage sind trotzdem die echten.
@@ -55,6 +59,8 @@ func _run() -> void:
 			hours = float(arg.get_slice("=", 1))
 		elif arg.begins_with("saat="):
 			_seed = int(arg.get_slice("=", 1))
+		elif arg == "einlagerer":
+			_wants_helper = true
 		elif arg == "gerechnet":
 			_by_sum = true
 		elif arg.begins_with("typ="):
@@ -77,6 +83,8 @@ func _run() -> void:
 				_reckon()
 			else:
 				_turn()
+		if _helper and _clock % HELPER_PACE == 0 and _game.day.is_working() and not _game.day.is_over():
+			_store_one()
 		if _clock % 60 == 0 and _game.day.is_working():
 			_order_goods()
 			_shop()
@@ -111,6 +119,7 @@ func _open(progress: Dictionary) -> void:
 		if id != &"normal":
 			_new("tag %s" % id))
 	_extras = 0
+	_helper = false
 	_begun = _clock
 	_shipped = now.stat(&"own")
 	_game.crew._grid.scan(_game.hall.floor_rect())
@@ -405,6 +414,11 @@ func _shop() -> void:
 				_game.add_vehicle(LongJack.new(), Vector3(7.5, 0, 7), 0.0)
 		_new("anschaffung " + id)
 		_extras += 1
+	var helper: Dictionary = Model.TRIALS.einlagerer
+	if _wants_helper and not _helper and progress.level >= int(helper.level) and _game.money >= int(helper.price):
+		_game.money -= int(helper.price)
+		_helper = true
+		_new("probe einlagerer")
 	var rate := 0.0
 	for one in _rates:
 		rate += one / _rates.size()

@@ -25,9 +25,11 @@ const WALKING := 0.3
 ## So viel der gemessenen Arbeit an der ersten Palette entfällt auf den Weg: Mit jeder Halle wird er länger.
 ## Gemessen mit tools/play_long.gd: Trotz Motoren und Schuhen blieb es in drei Läufen über zwei Stunden bei 100 bis 130 s.
 const LONGER_WAY := 0.15
-## Mehr Aufträge je Sekunde gibt der Wareneingang nicht her: 12 Plätze, und die Lkw sind die halbe Zeit unterwegs.
-## Gemessen mit sieben Leuten, zehn Stufen Kundschaft und ohne Geldsorgen: 56 in zehn Minuten.
-const SUPPLY := 56.0 / 600.0
+## Mehr Aufträge je Sekunde schafft das Personal nicht: Der Wareneingang steht voll, bis jemand einlagert.
+## Gemessen mit tools/play_long.gd gerechnet, vier Läufe über fünf Stunden: ab vier Leuten im Schnitt 24 je Schicht.
+const SUPPLY := 24.0 / 600.0
+## So viele Paletten lagert man je eigenem Auftrag höchstens ein, sobald Leute mitpacken. Gemessen: 8 bis 9 je Schicht.
+const STORING_MOST := 3
 ## Was man sich neben den Ausbauten einmal anschafft: Preis und ab welcher Lagerstufe der Spieler daran denkt.
 const EXTRAS: Array[Dictionary] = [
 	{"id": &"halle_1", "price": Balance.EXTENSION_PRICE, "level": 4},
@@ -196,6 +198,8 @@ static func packing_time(who: StringName, now: Progress, halls: int) -> float:
 func _cycle() -> void:
 	var packing := packing_time(player, progress, _halls)
 	var storing: float = float(_type.store) / lerpf(1.0, progress.drive_factor() * progress.fork_factor(), 0.5)
+	var pallets := clampi(progress.count(&"personal"), 1, STORING_MOST)
+	storing *= pallets
 	if _has_trial:
 		storing *= 1.0 - float(trial.store)
 	var span := (packing + storing) / (1.0 - float(_type.idle))
@@ -207,7 +211,7 @@ func _cycle() -> void:
 	time += span
 	_pass_day(span)
 	_own_order(span)
-	if _type.store > 0.0:
+	for i in pallets if _type.store > 0.0 else 0:
 		_store_pallet()
 	_staff(span)
 	var passive := progress.passive_income() * span
