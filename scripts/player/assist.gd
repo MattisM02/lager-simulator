@@ -27,13 +27,30 @@ const SACK := 6
 const TOSS := 0.2
 ## So weit trifft man in den Behälter, wenn man ihn ansieht.
 const BIN_REACH := 3.4
-## Zeichen über dem, was herumliegt: bis zu dieser Entfernung, höchstens so viele.
+## Zeichen über dem, was herumliegt: bis zu dieser Entfernung, höchstens so viele, nur beim Nächsten auch weiter weg.
 const SIGN_RANGE := 7.0
-const SIGNS := 14
+const SIGN_NEAR := 3.0
+const SIGNS := 3
 ## So oft wird nachgesehen, ob etwas Unerreichbares herumliegt.
 const STUCK_LOOK := 0.2
 ## Was erreichbar war und noch dort liegt, wird erst nach dieser Zeit wieder geprüft.
 const STUCK_AGAIN := 6.0
+
+# --- Werfen ---
+
+## So lange holt man bis zum weitesten Wurf aus; länger halten bringt nichts mehr.
+const THROW_HOLD := 0.8
+## Tempo (m/s) bei kurzem Druck und voll ausgeholt, für eine Packung von THROW_KILO (kg).
+const THROW_SPEED := Vector2(1.2, 6.5)
+const THROW_KILO := 4.0
+## Einfluss des Gewichts (0 = keiner), und dieser Anteil am Tempo bleibt mindestens.
+const THROW_HEAVY := 0.3
+const THROW_LEAST := 0.5
+## Der Arm wirft so viel höher, als man blickt (rad), höchstens bis hierher.
+const THROW_LIFT := 0.35
+const THROW_STEEP := 1.0
+## Überschlag bei vollem Schwung (rad/s).
+const THROW_SPIN := 2.5
 
 # --- Andocken der leeren Gabel (Einstellung „Einfahrhilfe“) ---
 
@@ -51,6 +68,17 @@ const PICK_WAIT := 1.5
 const WEDGE_TIME := 1.6
 const WEDGE_MOVE := 0.12
 const WEDGE_FAR := 0.6
+
+# --- Eingeklemmt zu Fuß ---
+
+## Wer so lange (s) laufen will, kaum vorankommt und keinen Ausweg über diese Strecke (m) hat, den lassen Fahrzeuge durch.
+const SQUEEZE_TIME := 0.7
+const SQUEEZE_MOVE := 0.3
+const SQUEEZE_WAY := 2.2
+## Der BT auf Ruf lässt vorbei, wenn er in diesem Umkreis (m) etwas zustellt, das ungefähr in Laufrichtung liegt (1 = genau).
+const SQUEEZE_PAST := 3.5
+const SQUEEZE_AHEAD := 0.3
+const SQUEEZE_BODY := 0.27
 
 # --- Absteigen ---
 

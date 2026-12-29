@@ -154,10 +154,10 @@ func test_vehicle_hard_braking_leaves_marks() -> void:
 		await _hold([KEY_W], 150)
 		check(marks.laid == before, "%s: Spuren schon beim Anfahren" % title)
 		await _hold([KEY_SPACE], 12)
-		check(vehicle._squeal.playing, "%s quietscht nicht" % title)
+		check(vehicle.sounds.squeal.playing, "%s quietscht nicht" % title)
 		await _hold([KEY_SPACE], 90)
 		check(marks.laid > before + 5, "%s: Vollbremsung ohne Spur" % title)
-		check(not vehicle._squeal.playing, "%s quietscht im Stand weiter" % title)
+		check(not vehicle.sounds.squeal.playing, "%s quietscht im Stand weiter" % title)
 		var after := marks.laid
 		await _hold([KEY_W], 20)
 		await _hold([], 60)
@@ -905,11 +905,12 @@ func test_building_rain_comes_and_goes() -> void:
 	var weather := _game.weather
 	var sun := _game.sun().light_energy
 	var fog := _game.environment().fog_light_color
-	check(weather.rain == 0.0 and not weather._drops.visible and not weather._sound.playing, "Es regnet schon beim Start")
+	var sounds: HallSounds = _game.get_node("HallSounds")
+	check(weather.rain == 0.0 and not weather._drops.visible and not sounds._rain.playing and not sounds._rain_roof.playing, "Es regnet schon beim Start")
 	weather._left = 0.01
 	await _frames(int((Weather.GATHER + Weather.SOAK) * 60) + 60)
 	check(weather.rain == 1.0 and weather.wet == 1.0, "Schauer: Regen %.2f, Nässe %.2f" % [weather.rain, weather.wet])
-	check(weather._drops.visible and weather._sound.playing, "Schauer ohne Tropfen oder ohne Rauschen")
+	check(weather._drops.visible and sounds._rain.playing and sounds._rain_roof.playing, "Schauer ohne Tropfen oder ohne Rauschen")
 	check(_game.sun().light_energy < sun * 0.2, "Die Sonne scheint durch den Regen: %.2f" % _game.sun().light_energy)
 	# Halle und Lkw am Tor halten trocken, der Hof dazwischen nicht.
 	var roofs: PackedVector4Array = weather._look.get_shader_parameter("roofs")
@@ -926,7 +927,7 @@ func test_building_rain_comes_and_goes() -> void:
 	await _frames(int(Weather.GATHER * 60) + 60)
 	check(weather.rain == 0.0 and weather.wet > 0.5, "Nach dem Schauer ist der Hof sofort trocken: %.2f" % weather.wet)
 	check(is_equal_approx(_game.sun().light_energy, sun) and _game.environment().fog_light_color.is_equal_approx(fog), "Das Licht kommt nicht zurück")
-	check(not weather._drops.visible and not weather._sound.playing, "Es regnet weiter")
+	check(not weather._drops.visible and not sounds._rain.playing and not sounds._rain_roof.playing, "Es regnet weiter")
 
 
 func test_building_rain_pays_more_and_leaves_tracks() -> void:
@@ -1931,23 +1932,179 @@ func test_whole_crew_has_its_own_faces() -> void:
 
 
 func test_hud_noises_are_clean() -> void:
-	var begin := Time.get_ticks_msec()
-	for id in Noises.ALL:
-		var stream := Noises.stream(id)
-		var peak := 0
-		var step := 0
-		var count := stream.data.size() / 2
-		for i in count:
-			var value := stream.data.decode_s16(i * 2)
-			peak = maxi(peak, absi(value))
-			if i > 0:
-				step = maxi(step, absi(value - stream.data.decode_s16(i * 2 - 2)))
-		check(peak > 5000 and peak < 31300, "%s: Spitze %d" % [id, peak])
-		if id in Noises.LOOPS:
-			var seam := absi(stream.data.decode_s16(0) - stream.data.decode_s16(count * 2 - 2))
-			check(seam <= step, "%s knackt an der Naht: %d, sonst höchstens %d" % [id, seam, step])
-		else:
-			check(absi(stream.data.decode_s16(count * 2 - 2)) < 80, "%s endet mit einem Knacks" % id)
+	for id: StringName in Noises.SHOTS:
+		var variants := Noises.stream(id) as AudioStreamRandomizer
+		check(variants.streams_count >= 2, "%s hat nur %d Varianten" % [id, variants.streams_count])
+		for i in variants.streams_count:
+			var sound := variants.get_stream(i)
+			var data := _heard(sound, sound.get_length())
+			var peak := _peak(data)
+			check(peak > 0.15 and peak < 0.96, "%s_%d: Spitze %.2f" % [id, i + 1, peak])
+			check(_peak(data.slice(0, 2)) < 0.05 and _peak(data.slice(-200)) < 0.01, "%s_%d knackt am Rand" % [id, i + 1])
+	for id: StringName in Noises.LOOPS:
+		var sound := Noises.stream(id) as AudioStreamOggVorbis
+		var length := sound.get_length()
+		var data := _heard(sound, length + 0.1)
+		check(_peak(data) > 0.15 and _peak(data) < 0.96, "%s: Spitze %.2f" % [id, _peak(data)])
+		if id in Noises.ONCE:
+			continue
+		# Über die Naht hinweg darf kein Sprung größer sein als sonst in der Schleife.
+		var seam := int(length * AudioServer.get_mix_rate())
+		var inside := _step(data, 1000, seam - 1000)
+		var across := _step(data, seam - 100, seam + 100)
+		check(across <= inside, "%s knackt an der Naht: %.3f, sonst höchstens %.3f" % [id, across, inside])
+		check(_peak(data.slice(seam + 10)) > 0.0, "%s endet, statt weiterzulaufen" % id)
+
+
+func _heard(sound: AudioStream, seconds: float) -> PackedVector2Array:
+	var playback := sound.instantiate_playback()
+	playback.start()
+	return playback.mix_audio(1.0, int(seconds * AudioServer.get_mix_rate()))
+
+
+func _peak(data: PackedVector2Array) -> float:
+	var peak := 0.0
+	for value in data:
+		peak = maxf(peak, absf(value.x))
+	return peak
+
+
+func _step(data: PackedVector2Array, from: int, to: int) -> float:
+	var step := 0.0
+	for i in range(from, to):
+		step = maxf(step, absf(data[i].x - data[i - 1].x))
+	return step
+
+
+func test_whole_only_loud_and_far_noises_echo() -> void:
+	await _start()
+	_player.global_position = Vector3(0, 0, Hall.NORTH + 2.0)
+	await physics_frames(3)
+	var eye := _player.rig.camera.global_position
+	var near := Vector3(0, 0, Hall.NORTH + 5.0)
+	var far := Vector3(0, 0, _game.hall.south - 1.0)
+	check(far.distance_to(eye) > 25.0, "Halle zu kurz für die Probe: %.1f m" % far.distance_to(eye))
+	for probe: Array in [[&"pallet_down", near, false], [&"pallet_down", far, true], [&"collapse", far, true], [&"crate", near, false], [&"step", near, false]]:
+		Noises._playing.clear()
+		Noises._last.clear()
+		Noises.play(_game, probe[0], probe[1])
+		var echoes := Noises._playing.any(func(player: AudioStreamPlayer3D) -> bool: return player.bus == &"Halle")
+		check(not Noises._playing.is_empty() and echoes == probe[2], "%s bei %s: Hall %s" % [probe[0], probe[1], echoes])
+	var share := 0.0
+	for metres in range(0, 45, 5):
+		var next := Noises.echo_share(&"collapse", near, metres)
+		check(next >= share and next - share < 0.4, "Hall springt bei %d m: %.2f nach %.2f" % [metres, share, next])
+		share = next
+	check(Noises.echo_share(&"collapse", Vector3(0, 0, Hall.NORTH - 12.0), 40.0) == 0.0, "Auf dem Hof hallt es")
+	for id: StringName in [&"crate", &"crate_put", &"step", &"brake", &"film", &"joint", &"pallet_up", &"rattle_hit"]:
+		check(Noises.echo_share(id, near, 40.0) == 0.0, "%s hallt" % id)
+	check(_vehicle("BT").sounds.motor.bus == &"Betrieb", "Der Motor hallt")
+
+
+func test_whole_far_noises_fade_and_walls_muffle() -> void:
+	await _start()
+	_player.global_position = Vector3(0, 0, Hall.NORTH + 2.0)
+	await physics_frames(3)
+	var camera := _player.rig.camera
+	for group: StringName in SoundMix.GROUPS:
+		var last := 0.0
+		for metres: float in [1.0, 2.0, 5.0, 10.0, 20.0, 40.0, 80.0]:
+			var loss := SoundMix.far_db(group, metres)
+			check(loss <= last and loss > -40.0, "%s bei %d m: %.1f dB nach %.1f" % [group, metres, loss, last])
+			last = loss
+		check(SoundMix.far_db(group, 2.0) == 0.0 and last < -1.5, "%s: nah leiser oder fern nicht" % group)
+	# Vom Tor weg zur Seite steht die Hallenwand dazwischen, nach vorn ist frei.
+	check(SoundMix.wall_between(camera, camera.global_position + Vector3(0, 0, 6)) == 0.0, "Freie Sicht dämpft")
+	check(SoundMix.wall_between(camera, Vector3(Hall.EAST + 8.0, 1.0, Hall.NORTH + 4.0)) == 1.0, "Die Hallenwand dämpft nicht")
+	check(SoundMix.cutoff(20.0, 1.0) < SoundMix.cutoff(20.0, 0.0) and SoundMix.cutoff(20.0, 0.0) < SoundMix.cutoff(2.0, 0.0), "Fernes klingt nicht dumpfer")
+
+
+func test_whole_important_noises_duck_the_rest() -> void:
+	await _start()
+	await physics_frames(3)
+	var air := AudioServer.get_bus_index(&"Umgebung")
+	check(AudioServer.get_bus_volume_db(air) == 0.0, "Die Umgebung ist schon vorher gedämpft")
+	Noises.play(_game, &"collapse", _player.rig.camera.global_position + Vector3(2, 0, 0))
+	await _frames(15)
+	check(AudioServer.get_bus_volume_db(air) < -5.0, "Beim Einsturz tritt nichts zurück: %.1f dB" % AudioServer.get_bus_volume_db(air))
+	await _frames(120)
+	check(AudioServer.get_bus_volume_db(air) == 0.0, "Danach kommt die Umgebung nicht wieder: %.1f dB" % AudioServer.get_bus_volume_db(air))
+
+
+func test_whole_hall_wakes_up_with_the_day_and_the_crew() -> void:
+	await _start()
+	var sounds: HallSounds = _game.get_node("HallSounds")
+	check(sounds.daytime == &"betrieb" and sounds.staffing() == 0.0, "Ohne Personal ist die Halle zu %.2f belegt" % sounds.staffing())
+	_player.global_position = Vector3(0, 0, Hall.NORTH + 5.0)
+	await _frames(int(HallSounds.TURN * 60) + 10)
+	check(not sounds._bustle.playing and sounds._air.playing, "Ohne Personal klingt es nach Betrieb")
+	var loud := sounds._air.volume_db
+	sounds.daytime = &"morgen"
+	await _frames(int(HallSounds.TURN * 60) + 10)
+	check(sounds._air.volume_db < loud - 3.0, "Morgens ist die Halle nicht leiser: %.1f nach %.1f dB" % [sounds._air.volume_db, loud])
+	for time: StringName in HallSounds.DAYTIMES:
+		var part: Dictionary = HallSounds.DAYTIMES[time]
+		check(part.bustle <= HallSounds.DAYTIMES[&"betrieb"].bustle and part.calm >= 1.0, "%s ist lauter als der Betrieb" % time)
+
+
+func test_whole_collapse_of_thirty_packs_stays_within_limits() -> void:
+	await _start()
+	await physics_frames(3)
+	Noises._playing.clear()
+	var ear := _player.rig.camera.global_position
+	Noises.play(_game, &"collapse", ear + Vector3(2, 0, 0))
+	for i in 30:
+		Noises.play(_game, [&"put_carton", &"put_cans", &"put_box"][i % 3], ear + Vector3(2, 0, 0.1 * (i % 5)), 3.0, 0.7)
+		if i % 3 == 2:
+			await physics_frames(3)
+	var count := func(id: StringName) -> int: return Noises._playing.filter(func(player: Variant) -> bool:
+			return is_instance_valid(player) and player.stream == Noises.stream(id) and not player.is_queued_for_deletion()).size()
+	check(count.call(&"put_carton") in range(2, Noises.SAME + 1), "%d Kartons zugleich" % count.call(&"put_carton"))
+	check(Noises._playing.size() <= Noises.VOICES, "%d Stimmen" % Noises._playing.size())
+	# Ferne gleiche Geräusche dürfen das eigene nicht verdrängen.
+	Noises._playing.clear()
+	for i in Noises.SAME:
+		Noises.play(_game, &"step", ear + Vector3(9.0 + 0.1 * i, 0, 0))
+		await physics_frames(3)
+	Noises.play(_game, &"step", ear + Vector3.DOWN * 1.6)
+	var steps := Noises._playing.filter(func(player: Variant) -> bool: return is_instance_valid(player) and player.global_position.distance_to(ear) < 2.0)
+	check(steps.size() == 1, "Der eigene Schritt fehlt neben fünf fernen")
+
+
+func test_vehicle_rolls_over_floor_joints_and_brakes_with_a_clack() -> void:
+	await _start()
+	var jack := _vehicle("BT")
+	_put(jack, Vector3(0, 0, 8), 0.0)
+	_player.enter(jack)
+	await physics_frames(5)
+	check(not jack.sounds.motor.playing, "Motor läuft im Stand")
+	Noises._playing.clear()
+	Input.action_press("move_forward")
+	await physics_frames(60)
+	var slow := jack.sounds.motor.pitch_scale
+	check(jack.sounds.motor.playing, "Motor bleibt beim Fahren stumm")
+	await physics_frames(60)
+	check(jack.sounds.motor.pitch_scale > slow, "Motor dreht mit dem Tempo nicht höher")
+	Input.action_release("move_forward")
+	check(_was_played(&"joint"), "Rollen fahren stumm über die Fuge")
+	await _hold([KEY_SPACE], 90)
+	check(_was_played(&"brake"), "Bremse fällt stumm ein")
+
+
+func _was_played(id: StringName) -> bool:
+	return Noises._playing.any(func(player: Variant) -> bool: return is_instance_valid(player) and player.stream == Noises.stream(id))
+
+
+func test_whole_noises_have_a_limited_number_of_voices() -> void:
+	await _start()
+	await physics_frames(2)
+	var ear := get_viewport().get_camera_3d().global_position
+	for id: StringName in Noises.SHOTS:
+		Noises.play(_game, id, ear)
+	check(Noises._playing.size() == Noises.VOICES, "%d Stimmen zugleich" % Noises._playing.size())
+	Noises._playing.clear()
+	Noises.play(_game, &"crate", ear + Vector3.RIGHT * 200.0)
+	check(Noises._playing.is_empty(), "Unhörbar Fernes belegt eine Stimme")
 
 
 func test_building_traffic_is_heard_only_nearby() -> void:
@@ -2058,12 +2215,12 @@ func test_vehicle_fork_is_heard_while_it_moves() -> void:
 	var lift := _vehicle("Gabelstapler")
 	_player.enter(lift)
 	await physics_frames(5)
-	check(not lift._fork_noise.playing, "Gabel summt im Stand")
+	check(not lift.sounds.pump.playing, "Gabel summt im Stand")
 	lift.set_fork_level(1)
 	await physics_frames(30)
-	check(lift._fork_noise.playing, "Gabel bleibt beim Heben stumm")
+	check(lift.sounds.pump.playing, "Gabel bleibt beim Heben stumm")
 	await physics_frames(600)
-	check(not lift._fork_noise.playing, "Gabel summt oben weiter")
+	check(not lift.sounds.pump.playing, "Gabel summt oben weiter")
 
 
 func test_hud_card_counts_own_crates() -> void:
@@ -2091,13 +2248,79 @@ func test_hud_card_counts_own_crates() -> void:
 
 
 func test_hud_sounds_are_clean() -> void:
-	for id: StringName in Sounds.VOICES:
-		var data := Sounds.stream(id).data
-		var peak := 0
-		for i in range(0, data.size(), 2):
-			peak = maxi(peak, absi(data.decode_s16(i)))
-		check(peak > 6000 and peak < 31000, "%s: Spitze %d" % [id, peak])
-		check(absi(data.decode_s16(data.size() - 2)) < 60, "%s endet mit einem Knacks" % id)
+	for id: StringName in Sounds.VOLUMES:
+		var sound := Sounds.stream(id)
+		var data := _heard(sound, sound.get_length())
+		var peak := _peak(data)
+		check(peak > 0.18 and peak < 0.95, "%s: Spitze %.2f" % [id, peak])
+		check(_peak(data.slice(-2)) < 0.002, "%s endet mit einem Knacks" % id)
+
+
+func test_vehicle_load_rattles_and_only_the_forklift_beeps() -> void:
+	await _start()
+	var jack := _vehicle("BT")
+	var lift := _vehicle("Gabelstapler")
+	check(jack.sounds.beeper == null, "Der BT piept beim Zurücksetzen")
+	_put(lift, Vector3(0, 0, 0), 0.0)
+	lift.speed = -1.0
+	lift.sounds._process(0.1)
+	check(lift.sounds.beeper.playing, "Der Stapler setzt stumm zurück")
+	lift.speed = 1.0
+	lift.sounds._process(0.1)
+	check(not lift.sounds.beeper.playing, "Der Stapler piept vorwärts")
+	_put(jack, Vector3(4, 0, 0), 0.0)
+	jack.speed = 2.0
+	jack.sounds._process(0.1)
+	check(not jack.sounds.rattle.playing, "Leere Gabel klappert wie eine Ladung")
+	var pallet := Pallet.create()
+	for i in 10:
+		pallet.crates.append(&"aepfel")
+	jack.grab(pallet)
+	jack.speed = 1.0
+	jack.sounds._process(0.1)
+	var slow := jack.sounds.rattle.volume_db
+	check(jack.sounds.rattle.playing, "Ladung klappert nicht")
+	jack.speed = 2.5
+	jack.sounds._process(0.1)
+	check(jack.sounds.rattle.volume_db > slow + 3.0, "Schnelle Fahrt klappert nicht lauter")
+
+
+func test_vehicle_horn_on_the_pad_and_heads_turn() -> void:
+	await _start()
+	var lift := _vehicle("Gabelstapler")
+	_player.enter(lift)
+	await physics_frames(2)
+	for action: StringName in [&"fork_up", &"fork_down"]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = Pad.BUTTONS[action]
+		event.pressed = true
+		Noises._playing.clear()
+		Input.parse_input_event(event)
+		await _frames(2)
+		var honks := Noises._playing.any(func(player: AudioStreamPlayer3D) -> bool: return player.stream == Noises.stream(&"honk"))
+		check(honks == (action == &"fork_down"), "Hupe bei %s: %s" % [action, honks])
+	for action: StringName in [&"fork_up", &"fork_down"]:
+		var event := InputEventJoypadButton.new()
+		event.button_index = Pad.BUTTONS[action]
+		Input.parse_input_event(event)
+	await _frames(2)
+	var member := CrewMember.new()
+	_game.add_child(member)
+	member.hear_horn(member.position + Vector3(0, 0, 6))
+	member.work(0.1, 1.0)
+	check(is_equal_approx(absf(member.heading()), PI), "Schaut nicht zur Hupe: %.2f" % member.heading())
+
+
+func test_whole_yard_is_wet_after_rain() -> void:
+	await _start()
+	var yard := Vector3(0, 0, Hall.NORTH - 12.0)
+	_game.weather.wet = 0.0
+	await _frames(2)
+	check(Noises.step_at(yard) == &"step_out" and Noises.step_at(Vector3.ZERO) == &"step", "Trockene Schritte falsch")
+	Noises.wet = 1.0
+	check(Noises.step_at(yard) == &"step_wet" and Noises.step_at(Vector3.ZERO) == &"step", "Nasse Schritte falsch")
+	var sounds: HallSounds = _game.get_node("HallSounds")
+	check(sounds._wind.playing and not sounds._crickets.playing, "Abends weht kein Wind oder es zirpt schon")
 
 
 func test_wrong_pallet_is_not_paid() -> void:
@@ -2160,6 +2383,69 @@ func test_quality_drops_only_when_it_stays_slow() -> void:
 	run.call(1.0 / 25.0, 20.0)
 	check(_game._quality == Game.Quality.HIGH, "überstimmt die eigene Wahl")
 	get_window().size = before
+
+
+## Füttert die Regelung mit gleichen Bildern und zählt die Wechsel: [hinunter, hinauf].
+func _watch(watch: QualityWatch, seconds: float, delta: float, work: float, low := false) -> Array:
+	var changes := [0, 0]
+	for i in ceili(seconds / delta):
+		var change := watch.feed(delta, work, 1.0 / 60.0, low)
+		changes[0] += int(change > 0)
+		changes[1] += int(change < 0)
+	return changes
+
+
+func test_quality_watch_ignores_other_programs() -> void:
+	var watch := QualityWatch.new()
+	check(_watch(watch, 120.0, 1.0 / 25.0, 0.011) == [0, 0], "schaltet um, obwohl andere Programme bremsen")
+	check(_watch(watch, 20.0, 1.0 / 50.0, 0.0) == [0, 0], "schaltet ohne Messwert schon bei 50 Bildern")
+	# Ladepausen und verschobene Fenster.
+	check(_watch(watch, 60.0, 2.0, 2.0) == [0, 0], "zählt Ladepausen")
+	# Jedes dritte Bild zu lang: noch im Schnitt flüssig.
+	var changed := 0
+	for i in 4000:
+		changed += absi(watch.feed(0.03 if i % 3 == 0 else 1.0 / 60.0, 0.028 if i % 3 == 0 else 0.013, 1.0 / 60.0))
+	check(changed == 0, "schaltet wegen einzelner Bilder")
+
+
+func test_quality_watch_holds_sixty() -> void:
+	var watch := QualityWatch.new()
+	check(_watch(watch, 5.0, 0.021, 0.0205) == [0, 0], "schaltet zu früh")
+	check(_watch(watch, 1.0, 0.021, 0.0205) == [1, 0], "hält 48 eigene Bilder für schnell genug")
+	# Nach Niedrig nur, wenn viel fehlt oder es lange so bleibt.
+	check(_watch(watch, 15.0, 0.0195, 0.019, true) == [0, 0], "zu früh auf Niedrig")
+	check(_watch(watch, 10.0, 0.0195, 0.019, true) == [1, 0], "bleibt auf Dauer unter 60 Bildern")
+	check(_watch(QualityWatch.new(), 6.0, 0.03, 0.03, true) == [1, 0], "wartet bei 33 Bildern zu lange")
+
+
+func test_quality_watch_rises_once_without_flicker() -> void:
+	var watch := QualityWatch.new()
+	check(_watch(watch, 6.0, 0.03, 0.03) == [1, 0], "geht nicht hinunter")
+	check(_watch(watch, 50.0, 1.0 / 60.0, 0.007) == [0, 0], "steigt zu früh")
+	check(_watch(watch, 15.0, 1.0 / 60.0, 0.007) == [0, 1], "steigt nicht wieder")
+	# Oben reicht es doch nicht: wieder hinunter, und dann bleibt es dabei.
+	check(_watch(watch, 10.0, 0.03, 0.03)[0] == 1, "bleibt oben, obwohl es ruckelt")
+	check(_watch(watch, 600.0, 1.0 / 60.0, 0.007) == [0, 0], "Stufe wechselt hin und her")
+	# Knapp genug für die jetzige Stufe ist zu knapp für die nächste.
+	var other := QualityWatch.new()
+	_watch(other, 6.0, 0.03, 0.03)
+	check(_watch(other, 300.0, 1.0 / 60.0, 0.011) == [0, 0], "steigt ohne genug Luft")
+
+
+func test_quality_follows_the_watch_through_all_levels() -> void:
+	await _start()
+	_game.choose_quality(Settings.AUTO)
+	var seen := [0]
+	var run := func(delta: float, work: float, seconds: float) -> void:
+		for i in ceili(seconds / delta):
+			var before := _game._quality
+			_game.watch_speed(delta, work)
+			if _game._quality != before:
+				seen.append(_game._quality)
+	run.call(0.04, 0.04, 40.0)
+	check(seen == [0, 1, 2] and _game._fewer_pixels, "Stufen hinunter: %s" % [seen])
+	run.call(1.0 / 60.0, 0.006, 200.0)
+	check(seen == [0, 1, 2, 1, 0] and not _game._fewer_pixels, "Stufen hinauf: %s" % [seen])
 
 
 func test_quality_applies_from_the_start() -> void:
@@ -2635,6 +2921,25 @@ func test_vehicle_mirrors_only_run_for_the_driver() -> void:
 	await physics_frames(60)
 	check(not await _mirrors_draw(lift), "Spiegel zeichnen in der Planung weiter")
 	check(not lift._mirrors_on, "Spiegelbild bleibt in der Planung stehen")
+
+
+func test_vehicle_mirrors_rest_after_the_curtain() -> void:
+	await _start()
+	_game.add_vehicle(Forklift.new(), Vector3(3, 0, 6), 0.0)
+	_game.add_vehicle(Forklift.new(), Vector3(-3, 0, 6), 0.0)
+	var curtain := Curtain.new()
+	_game.add_child(curtain)
+	var lifted := [false]
+	curtain.lifted.connect(func() -> void: lifted[0] = true)
+	for i in 300:
+		if lifted[0]:
+			break
+		# Ohne Fenster zeichnet niemand, der Vorhang wartet aber auf gezeichnete Bilder.
+		RenderingServer.frame_post_draw.emit()
+		await get_tree().process_frame
+	check(lifted[0] and not _game.warm_up, "Startbild geht nicht weg")
+	for lift: Forklift in _game.find_children("*", "Forklift", true, false):
+		check(not lift.warm_up, "Spiegel laufen nach dem Startbild weiter")
 
 
 ## Fordert der Stapler in den nächsten Bildern ein neues Spiegelbild an?

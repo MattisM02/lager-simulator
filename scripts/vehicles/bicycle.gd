@@ -23,18 +23,11 @@ var _load: Array[MeshInstance3D] = []
 
 func _build() -> void:
 	title = "Fahrrad"
-	max_forward = Balance.BICYCLE.forward
-	max_reverse = Balance.BICYCLE.reverse
-	acceleration = Balance.BICYCLE.acceleration
-	braking = Balance.BICYCLE.braking
-	coasting = 0.55
+	_set_drive(Balance.BICYCLE)
 	wheelbase = 1.08
 	shades = [Rect2(-0.15, 0.13, 0.3, 0.74), Rect2(-0.15, -0.95, 0.3, 0.74), Rect2(-0.4, -0.95, 0.8, 1.9)]
 	axle_z = 0.5
 	tracks = [Vector3(0, 0.5, 0.032)]
-	max_steer = deg_to_rad(48.0)
-	steer_speed = deg_to_rad(130.0)
-	grip = 4.6
 	seat = Vector3(0, 0, 0.27)
 	eye_height = 1.62
 	hip = Vector3(0, 1.03, 0.27)
@@ -236,7 +229,7 @@ func _animate(delta: float) -> void:
 	_push = move_toward(_push, 1.0 if pedals and is_instance_valid(display) else 0.0, delta * 2.5)
 	var pace := clampf(absf(speed) / max_forward, 0.0, 1.2)
 	_whirr.pitch_scale = 0.55 + 0.75 * pace
-	Noises.set_level(_whirr, 0.13 * _push * (0.3 + 0.7 * minf(pace, 1.0)))
+	Noises.set_level(_whirr, _push * (0.3 + 0.7 * minf(pace, 1.0)))
 	if pedals:
 		pedal_angle = wrapf(pedal_angle - speed * 1.5 * delta, -PI, PI)
 	_cranks.rotation.x = pedal_angle

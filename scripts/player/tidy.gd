@@ -161,7 +161,7 @@ func _process(_delta: float) -> void:
 			near.sort_custom(func(a: Node3D, b: Node3D) -> bool: return _far(a) < _far(b))
 			for thing: Node3D in near:
 				var broken := is_broken(thing)
-				if shown == Assist.SIGNS:
+				if shown == Assist.SIGNS or shown > 0 and _far(thing) > Assist.SIGN_NEAR:
 					break
 				if not broken:
 					if not tones.has(thing.good):

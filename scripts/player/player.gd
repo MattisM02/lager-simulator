@@ -69,6 +69,7 @@ var hurt := {}
 var knows_turn := false
 ## Sack für Kaputtes und Zeichen beim Aufräumen.
 var tidy := Tidy.new(self)
+var throwing := Throwing.new(self)
 ## Ausbauten: Gehtempo und Kisten auf einmal.
 var walk_factor := 1.0
 var max_carried := MAX_CARRIED
@@ -84,6 +85,8 @@ var _stride := 0.0
 var _carry_nodes: Array[MeshInstance3D] = []
 ## Wo jede davon in den Händen sitzt.
 var _carry_places: Array[Transform3D] = []
+## Wie durchsichtig der Griff gerade ist.
+var _through := 0.0
 ## Woher die oberste Kiste gerade in die Hände wandert und wie weit sie ist (1 = da).
 var _grab_from: Array[Transform3D] = []
 var _grab := 1.0
@@ -127,6 +130,8 @@ func _ready() -> void:
 	add_child(mark)
 	add_child(stacker)
 	add_child(tidy)
+	add_child(throwing)
+	add_child(WayOut.new(self))
 	collision_layer = Layers.PLAYER
 	collision_mask = Layers.SOLID
 	process_physics_priority = 10
@@ -162,6 +167,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		turn_pack()
 	elif event.is_action_pressed("call_jack") and not vehicle:
 		called.emit()
+	elif event.is_action_pressed("throw") and not vehicle:
+		throwing.begin()
 	elif event.is_action_pressed("put_down") and not vehicle:
 		_drop_wait = HOLD
 		put_down()
@@ -234,7 +241,8 @@ func _physics_process(delta: float) -> void:
 		_stride += Vector2(velocity.x, velocity.z).length() * delta
 		if _stride > STRIDE * (1.25 if sprinting else 1.0):
 			_stride = 0.0
-			Noises.play(self, &"step", global_position, -15.0, 0.9 if carried else 1.0)
+			Noises.play(self, Noises.step_at(global_position), global_position,
+					(3.0 if sprinting else 0.0) + carried.size() * 0.5, 0.93 if carried else 1.0)
 
 	if walk.length() > 0.3 and not rig.is_first_person():
 		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-walk.x, -walk.z), 1.0 - exp(-12.0 * delta))
@@ -247,6 +255,10 @@ func _physics_process(delta: float) -> void:
 	_heft = _heft.lerp(Vector3(clampf(turn * 0.012, -0.05, 0.05), bob - _lowered(), _lowered() * 0.35), 1.0 - exp(-9.0 * delta))
 	for i in _carry_nodes.size():
 		_carry_nodes[i].transform = Transform3D(Basis(Vector3.UP, _avatar.rotation.y), Vector3.UP * 0.95).translated_local(_heft) * _carry_places[i]
+	_see_through(delta)
+	if not _carry_nodes.is_empty():
+		# Zum Wurf ausgeholt: die oberste kommt hoch und zurück.
+		_carry_nodes[-1].position += Vector3(0, 0.14, 0.16).rotated(Vector3.UP, _avatar.rotation.y) * throwing.power()
 	if _grab < 1.0 and not _carry_nodes.is_empty():
 		_grab = minf(_grab + delta / 0.26, 1.0)
 		for i in mini(_grab_from.size(), _carry_nodes.size()):
@@ -269,12 +281,32 @@ func _physics_process(delta: float) -> void:
 
 ## So weit (m) sinkt ein hoher Griff beim Setzen, damit Palette und Vorschau frei zu sehen sind.
 func _lowered() -> float:
-	if not stacker.visible or carried.is_empty() or not Goods.is_pack(carried[0]) or not rig.is_first_person():
+	if not _sets():
 		return 0.0
+	return clampf(_held_top() - Balance.SET_VIEW, 0.0, Balance.SET_LOWEST)
+
+
+## Zielt man gerade aus den eigenen Augen mit Regalware auf eine Palette?
+func _sets() -> bool:
+	return stacker.visible and carried and Goods.is_pack(carried[0]) and rig.is_first_person()
+
+
+## Ein großer Griff wird beim Zielen durchsichtig, sonst verdeckt er die Palette.
+func _see_through(delta: float) -> void:
+	var goal := Balance.SET_THROUGH if _sets() and _held_top() - 0.95 > Balance.SET_BULKY else 0.0
+	if is_equal_approx(goal, _through):
+		return
+	_through = move_toward(_through, goal, delta * 4.0)
+	for node in _carry_nodes:
+		for part: GeometryInstance3D in node.find_children("*", "GeometryInstance3D", true, false) + ([node] if node is GeometryInstance3D else []):
+			part.transparency = _through
+
+
+func _held_top() -> float:
 	var top := 0.95
 	for i in _carry_places.size():
 		top = maxf(top, 0.95 + _carry_places[i].origin.y + Packs.CATALOG[carried[mini(i, carried.size() - 1)]].size.y)
-	return clampf(top - Balance.SET_VIEW, 0.0, Balance.SET_LOWEST)
+	return top
 
 
 ## Umschalt halten: rennen, bis die Puste ausgeht. Mit Kisten auf dem Arm geht sie doppelt so schnell aus.
@@ -444,7 +476,7 @@ func _pick_up(thing: Node3D) -> void:
 		_pick_up_heap(thing)
 		return
 	Pad.rumble(0.35, 0.09)
-	var from: Transform3D = thing.frame()
+	var from: Transform3D = thing.frame().orthonormalized()
 	Noises.play(get_parent(), &"crate", from.origin, -5.0, 1.1)
 	var broken := Tidy.is_broken(thing)
 	if broken:
@@ -469,20 +501,37 @@ func _pick_up(thing: Node3D) -> void:
 func put_down() -> void:
 	if carried.is_empty() or vehicle:
 		return
-	_stop_series()
 	Pad.rumble(0.25, 0.07)
+	_stop_series()
 	if Goods.is_pack(carried.back()):
 		_put_down_grip()
 		return
+	_let_go(Basis(Vector3.UP, rig.yaw) * Vector3.FORWARD * 0.5)
+	Noises.play(get_parent(), &"crate", global_position, -6.0, 0.8)
+
+
+## Wirft die oberste Kiste dorthin, wohin man blickt; swing von 0 (fallen lassen) bis 1 (voll ausgeholt).
+func throw_crate(swing: float) -> void:
+	if carried.is_empty() or vehicle:
+		return
+	Pad.rumble(lerpf(0.25, 0.7, swing), lerpf(0.07, 0.14, swing))
+	var way := Basis.from_euler(Vector3(minf(rig.pitch + Assist.THROW_LIFT, Assist.THROW_STEEP), rig.yaw, 0))
+	var crate := _let_go(Vector3.ZERO)
+	crate.launch(way * Vector3.FORWARD * Throwing.speed(swing, crate.mass), way.x * -Assist.THROW_SPIN * swing * randf_range(0.3, 1.0))
+	Noises.play(get_parent(), &"crate", crate.global_position, -10.0, 1.2)
+
+
+func _let_go(push: Vector3) -> LooseCrate:
+	_stop_series()
 	var at := _carry_nodes[-1].global_transform.orthonormalized()
 	if not _has_room(at):
 		# Vor der Wand oder einem Regal: genau dort, wo man selbst steht.
 		at.origin = Vector3(global_position.x, maxf(at.origin.y, global_position.y + 0.1), global_position.z)
-	var facing := Basis(Vector3.UP, rig.yaw) * Vector3.FORWARD
-	LooseCrate.drop(get_parent(), carried.pop_back(), at, Vector3(velocity.x, 0, velocity.z) * 0.5 + facing * 0.5)
-	Noises.play(get_parent(), &"crate", at.origin, -6.0, 0.8)
+	var crate := LooseCrate.drop(get_parent(), carried.pop_back(), at, Vector3(velocity.x, 0, velocity.z) * 0.5 + push)
+	hurt[crate.good] = mini(hurt.get(crate.good, 0), carried.count(crate.good))
 	_grab = 1.0
 	_show_carried()
+	return crate
 
 
 ## Regalware kommt griffweise auf den Boden, sauber gestapelt.
@@ -500,7 +549,7 @@ func _put_down_grip() -> void:
 	hurt[good] = hurt.get(good, 0) - broken
 	carried.resize(carried.size() - count)
 	Fallen.drop(get_parent(), good, count, broken, at, from, false, true)
-	PackSounds.play(get_parent(), PackSounds.of(good), at)
+	PackNoises.hit(get_parent(), good, at, Balance.SET_DOWN)
 	_grab = 1.0
 	_show_carried()
 
@@ -646,7 +695,7 @@ func _put_piece() -> void:
 	if not filled:
 		pallet.fly_in(from)
 	Pad.rumble(0.35, 0.09)
-	PackSounds.play(get_parent(), PackSounds.of(good), _put_to)
+	PackNoises.hit(get_parent(), good, _put_to, Balance.SET_DOWN)
 	packed.emit(pallet)
 	_show_carried()
 
@@ -687,7 +736,7 @@ func _receive(good: StringName, count: int, broken: int, from: Array[Transform3D
 	_grab_from = from
 	_grab = 0.0
 	Pad.rumble(0.35, 0.09)
-	PackSounds.play(get_parent(), PackSounds.of(good), from[0].origin)
+	PackNoises.hit(get_parent(), good, from[0].origin, Balance.SET_DOWN)
 	_sort_carried()
 	_show_carried()
 
@@ -718,9 +767,10 @@ func _move_crate(pallet: Pallet, puts: bool) -> void:
 	Pad.rumble(0.35, 0.09)
 	var good: StringName = carried[-1] if puts else pallet.crates[-1]
 	if Goods.is_pack(good):
-		PackSounds.play(get_parent(), PackSounds.of(good), pallet.global_position + Vector3.UP * 0.6)
+		PackNoises.hit(get_parent(), good, pallet.global_position + Vector3.UP * 0.6, Balance.SET_DOWN)
 	else:
-		Noises.play(get_parent(), &"crate", pallet.global_position + Vector3.UP * 0.6, -5.0, 0.85 if puts else 1.1)
+		Noises.play(get_parent(), &"crate" if not puts else &"crate_wood" if pallet.crates.is_empty() else &"crate_put",
+				pallet.global_position + Vector3.UP * 0.6)
 	if puts:
 		var from: Array[Transform3D] = []
 		for i in count:
@@ -1099,6 +1149,7 @@ func _show_carried() -> void:
 			add_child(node)
 			_carry_nodes.append(node)
 		_carry_nodes[i].mesh = Goods.crate_mesh(shown[i])
+	_through = 0.0
 	_carry_places = _places_in_hand(shown)
 
 

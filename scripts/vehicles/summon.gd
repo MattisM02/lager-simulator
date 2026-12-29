@@ -18,6 +18,8 @@ var jack: PalletJack
 ## Letzte Stufe: Fährt er beim Packen mit? Der Ruf schaltet es um.
 ## Unterwegs ohne Ruf, weil er mitfährt.
 var _along := false
+## Der BT, der zuletzt selbst dorthin gefahren ist, wo er steht. Sitzt man auf, gilt das nicht mehr.
+var came: PalletJack
 var follows := true
 var _game: Game
 var _grid := WalkGrid.new(ROOM, Layers.SOLID, 500)
@@ -34,6 +36,7 @@ var _last := Vector3.INF
 var _tries := 0
 var _waits := 0.0
 var _apart := 0.0
+var _rest := 0.0
 var _lamp := Node3D.new()
 var _light := OmniLight3D.new()
 var _blink := 0.0
@@ -109,7 +112,7 @@ func _find() -> PalletJack:
 
 func _answer(pitch: float) -> void:
 	if jack:
-		Noises.play(_game, &"horn", jack.global_position, -13.0, pitch)
+		Noises.play(_game, &"honk", jack.global_position, -13.0, pitch)
 
 
 func _set_off() -> void:
@@ -120,6 +123,7 @@ func _set_off() -> void:
 
 func _look_for_way() -> void:
 	state = LOOKS
+	came = jack
 	jack.pilot = self
 	_finder = null
 	_legs.clear()
@@ -143,6 +147,8 @@ func _physics_process(delta: float) -> void:
 	if player.vehicle:
 		if player.vehicle is PalletJack:
 			jack = player.vehicle
+		if player.vehicle == came:
+			came = null
 		if state != STANDS:
 			_halt()
 	if not is_instance_valid(jack):
@@ -153,12 +159,23 @@ func _physics_process(delta: float) -> void:
 			if not _grid.is_scanning():
 				_plan()
 		COMES:
-			# Wer nach dem Ruf weitergegangen ist, zu dem kommt er dorthin. Fährt er nur mit, bringt er erst diesen Weg zu Ende.
+			# Wer nach dem Ruf weitergegangen ist, zu dem kommt er dorthin. Fährt er nur mit, zählt nicht jeder Schritt.
 			if not _along and player.global_position.distance_to(_goal_for) > Balance.CALL_AGAIN:
 				_look_for_way()
+			elif _along and player.carried.is_empty() and _target(true).distance_to(_goal_for) > Balance.CALL_AGAIN and _should_follow():
+				# Die nächste Ware ist eine andere: gleich dorthin, statt erst hier fertig zu rangieren.
+				_apart += delta
+				if _apart > Balance.CALL_PATIENCE:
+					_apart = 0.0
+					_look_for_way()
+			else:
+				_apart = 0.0
 		STANDS:
 			# Erst wenn man irgendwo steht und greift, nicht schon beim Gehen.
-			_apart = _apart + delta if _should_follow() and Vector2(player.velocity.x, player.velocity.z).length() < 1.0 else 0.0
+			# Mit leeren Händen weiß er, wohin es geht, und fährt gleich voraus.
+			_rest = maxf(_rest - delta, 0.0)
+			var settled := player.carried.is_empty() or Vector2(player.velocity.x, player.velocity.z).length() < 1.0
+			_apart = _apart + delta if _rest == 0.0 and settled and _should_follow() else 0.0
 			if _apart > Balance.CALL_PATIENCE:
 				_along = true
 				_set_off()
@@ -183,7 +200,47 @@ func _should_follow() -> bool:
 	var work := Guide.own_work(_game)
 	if work.is_empty() or work.pallet != jack.load_pallet or (work.order as Order).matches(jack.load_pallet):
 		return false
-	return _pallet_spot().distance_to(player.global_position) > Balance.CALL_FOLLOW
+	var left := 0
+	if player.carried.is_empty():
+		# Umstellen lohnt nur, wenn man dort noch mehrmals greift.
+		var good: StringName = Guide.next_step(_game).get("good", &"")
+		left = work.order.lines.get(good, 0) - work.have.get(good, 0)
+	return _pallet_spot().distance_to(_target(true)) > (Balance.CALL_CLOSE if left > player.max_carried else Balance.CALL_FOLLOW)
+
+
+## Wohin er fährt: zum Rufenden, beim Mitfahren mit leeren Händen dorthin, wo man für die nächste Ware stehen wird.
+func _target(along: bool) -> Vector3:
+	var player := _game.player
+	if not along or not player.carried.is_empty():
+		return player.global_position
+	var step := Guide.next_step(_game)
+	if step.get("good", &"") == &"" or step.has("wrong") or not (step.at as Vector3).is_finite():
+		return player.global_position
+	var best := player.global_position
+	var least := INF
+	var query := PhysicsShapeQueryParameters3D.new()
+	var body := BoxShape3D.new()
+	body.size = Vector3(0.6, 1.2, 0.6)
+	query.shape = body
+	query.collision_mask = Layers.SOLID
+	query.exclude = [jack.get_rid()]
+	for i in 8:
+		var at: Vector3 = Vector3(step.at.x, 0, step.at.z) + Vector3(1.3, 0, 0).rotated(Vector3.UP, i * TAU / 8)
+		query.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.8)
+		var far := at.distance_to(player.global_position)
+		if far < least and player.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty():
+			least = far
+			best = at
+	return best
+
+
+## Wohin die Palette danach muss: vor das Tor des Auftrags.
+func _gate() -> Vector3:
+	var work := Guide.own_work(_game)
+	if work.is_empty():
+		return Vector3.INF
+	var lane := Hall.outbound_lane((work.order as Order).lane).get_center()
+	return Vector3(lane.x, 0, lane.y)
 
 
 func _pallet_spot() -> Vector3:
@@ -197,13 +254,14 @@ func _axle() -> Vector3:
 ## Weg bis neben den Rufenden, auf die Seite, auf die er nicht blickt.
 func _plan() -> void:
 	var player := _game.player
-	if _finder and player.global_position.distance_to(_goal_for) > 1.0:
+	var goal := _target(_along)
+	if _finder and goal.distance_to(_goal_for) > 1.0:
 		_finder = null
 	if _finder == null:
 		if absf(jack.speed) > 0.01:
 			return
-		_goal_for = player.global_position
-		_finder = WayFinder.new(jack, _goal_for, Basis(Vector3.UP, player.rig.yaw) * Vector3.FORWARD, _grid)
+		_goal_for = goal
+		_finder = WayFinder.new(jack, _goal_for, Basis(Vector3.UP, player.rig.yaw) * Vector3.FORWARD, _grid, _gate())
 	_finder.search(PER_FRAME)
 	if _finder.state == WayFinder.FAILED:
 		_give_up()
@@ -244,7 +302,7 @@ func steer(delta: float) -> Vector3:
 	if _someone_ahead():
 		_waits += delta
 		# Steht man selbst davor, ist er angekommen.
-		if _waits > 1.0 and _pallet_spot().distance_to(_game.player.global_position) < Balance.CALL_FOLLOW:
+		if not _along and _waits > 1.0 and _pallet_spot().distance_to(_game.player.global_position) < Balance.CALL_FOLLOW:
 			_halt()
 		elif _waits > PEOPLE_WAIT:
 			_waits = 0.0
@@ -261,12 +319,13 @@ func steer(delta: float) -> Vector3:
 		bend = maxf(bend, absf(_legs[0].bends[i]))
 	var pace: float = Balance.CALL_PACE[maxi(level(), 1) - 1] * most * (0.85 if jack.load_pallet else 1.0)
 	pace = minf(pace, sqrt(Balance.CALL_LEAN / maxf(bend, 0.01)))
-	pace = clampf(sqrt(2.0 * 0.8 * left), 0.15, pace)
+	pace = clampf(sqrt(2.0 * Balance.CALL_BRAKE * left), 0.15, pace)
 	var wheel := _wheel(axle)
 	var turn := _turn(wheel)
-	# Erst einschlagen, dann rollen: Sonst holt er in engen Bögen zu weit aus.
-	if absf(jack.steer - wheel) > 0.2:
-		return Vector3(0, turn, 1) if absf(jack.speed) < 0.4 else Vector3(0.05 * _way, turn, 0)
+	# Solange das Rad noch dreht, rollt er langsamer: Sonst holt er in engen Bögen zu weit aus.
+	pace *= clampf(1.0 - (absf(jack.steer - wheel) - 0.2) / 0.6, 0.0, 1.0)
+	if pace < 0.1:
+		return Vector3(0, turn, 1)
 	var ahead := 0.03 + absf(jack.speed) * 0.05
 	if jack.would_hit(ahead * _way * tan(wheel) / jack.wheelbase, Vector3(0, 0, -_way * ahead)):
 		return Vector3(0, turn, 1)
@@ -338,6 +397,11 @@ func _try_again() -> void:
 
 
 func _give_up() -> void:
+	if _along:
+		# Niemand hat gerufen: Er bleibt still stehen und versucht es später wieder.
+		_halt()
+		_rest = Balance.CALL_REST
+		return
 	follows = false
 	_halt()
 	_answer(0.7)
