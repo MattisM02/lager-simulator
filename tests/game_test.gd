@@ -6986,3 +6986,55 @@ func _send_keys(keys: Array, pressed: bool) -> void:
 
 func _seconds(time: float) -> void:
 	await get_tree().create_timer(time).timeout
+
+
+## Beim Rangieren ist mal die eine, mal die andere Palette näher. Das Ziel springt deshalb nicht.
+func test_whole_guide_sticks_to_the_pallet_while_turning() -> void:
+	await _start(true)
+	for slot in _game.free_inbound_slots():
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+	var lift := _vehicle("Gabelstapler")
+	_player.enter(lift)
+	await physics_frames(3)
+	var first: Vector3 = Guide.next_step(_game).at
+	check(Guide.next_step(_game).text == "Palette aufnehmen", "Zuerst wird eingelagert: %s" % Guide.next_step(_game))
+	for off: Vector3 in [Vector3(1.5, 0, 4), Vector3(-1.5, 0, 4), Vector3(1.0, 0, 6)]:
+		_player.global_position = first + off
+		check(Guide.next_step(_game).at == first, "Das Ziel springt bei %s: %s" % [off, Guide.next_step(_game)])
+	var last := first
+	for slot in Report.INBOUND_SLOTS:
+		if Hall.inbound_slot(slot).distance_to(first) > last.distance_to(first):
+			last = Hall.inbound_slot(slot)
+	check(last.distance_to(first) > Guide.LOYALTY + 1.0, "Der Wareneingang ist zu klein für diesen Test")
+	_player.global_position = last
+	check(Guide.next_step(_game).at != first, "Weit weg bleibt es trotzdem dabei")
+
+
+## Ein Platz wird frei, zwei Waren fehlen: Zuerst kommt, was auf der eigenen angefangenen Palette fehlt.
+func test_whole_buyer_serves_the_begun_pallet_first() -> void:
+	await _start(true)
+	var own := _game.orders[0]
+	own.quirks.clear()
+	own.helper = -1
+	own.lines = {&"aepfel": 1, &"nektarinen": 1}
+	var other := _game.orders[1]
+	other.quirks.clear()
+	other.helper = 0
+	other.lines = {&"zitronen": 40}
+	_game.orders.assign([own, other])
+	_game.money = 100000
+	for pallet: Pallet in _pallets():
+		if &"nektarinen" in pallet.crates or &"zitronen" in pallet.crates:
+			pallet.free()
+	var jack := _vehicle("BT")
+	if jack.load_pallet:
+		jack.load_pallet.free()
+	var begun := Pallet.create(&"aepfel", 1)
+	begun.fresh = false
+	jack.grab(begun)
+	for slot in _game.free_inbound_slots().slice(1):
+		_game._add_pallet([&"gurken", &"gurken", &"gurken", &"gurken"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+	await physics_frames(3)
+	check(_game.free_inbound_slots().size() == 1, "Frei: %s" % [_game.free_inbound_slots()])
+	_game._restock({&"aepfel": 50, &"gurken": 50})
+	check(_game._reserved.values().has(&"nektarinen"), "Bestellt wurde %s" % [_game._reserved.values()])

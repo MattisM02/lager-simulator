@@ -1088,7 +1088,12 @@ func _restock(there: Dictionary) -> void:
 			placed.append(pallet.crates[0])
 	# Was am meisten fehlt, zuerst: Sonst nimmt die erste Ware im Katalog der letzten jeden freien Platz weg.
 	var goods := short.keys()
-	goods.sort_custom(func(one: StringName, other: StringName) -> bool: return short[one] > short[other])
+	# Und davor, was auf der eigenen angefangenen Palette fehlt: Sonst räumt man Platz frei, und es kommt immer etwas für andere.
+	var own := Guide.left_work(self)
+	var mine: Array = own.order.lines.keys().filter(func(good: StringName) -> bool:
+			return good in urgent and own.have.get(good, 0) < own.order.lines[good]) if own else []
+	goods.sort_custom(func(one: StringName, other: StringName) -> bool:
+			return short[one] > short[other] if (one in mine) == (other in mine) else one in mine)
 	# Vorrat nur, solange für alles, was schon wartet oder kommt, ein Fach frei ist.
 	var room := {&"regal": shelf_room(&"regal"), &"boden": shelf_room(&"boden")}
 	for good: StringName in goods:

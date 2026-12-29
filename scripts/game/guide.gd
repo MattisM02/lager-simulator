@@ -19,6 +19,8 @@ const STACK_RUN := 4.0
 static var _counted := []
 static var _short := &""
 static var _aimed := Vector3.INF
+## Die Palette, zu der er zuletzt zum Einlagern geschickt hat.
+static var _sought := 0
 static var _rest_task := -1
 static var _rest_key := []
 static var _rest_found := {}
@@ -470,7 +472,14 @@ static func _to_store(player: Player, full := true, vehicle: Vehicle = null) -> 
 			return not all.any(func(other: Pallet) -> bool:
 				var off := other.global_position - pallet.global_position
 				return other != pallet and absf(off.x) < 1.0 and off.z > 0.5 and off.z < IN_FRONT and absf(off.y) < 1.0))
-	return _nearest(player, open if open else fresh) as Pallet
+	var choice := open if open else fresh
+	var best := _nearest(player, choice) as Pallet
+	# Beim Rangieren ist ständig eine andere die nächste: Es bleibt bei der gezeigten, bis eine deutlich näher liegt.
+	for pallet: Pallet in choice:
+		if pallet.get_instance_id() == _sought and sqrt(_far(player, pallet)) < sqrt(_far(player, best)) + LOYALTY:
+			best = pallet
+	_sought = best.get_instance_id() if best else 0
+	return best
 
 
 static func _blocks_inbound(pallet: Pallet) -> bool:

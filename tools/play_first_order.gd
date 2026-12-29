@@ -523,7 +523,9 @@ func _stack(step: Dictionary) -> void:
 			# Zweimal vergeblich: dann von der anderen Seite.
 			_tries += int(_blocked % 2 == 0)
 		_aside -= 1
-		_move(&"forward" if absf(off) < 0.5 else &"", _side if _aside > 0 else &"")
+		# Zwischen Fahrzeug und Palette kommt er vorwärts nicht hinaus: jedes dritte Mal erst zurück.
+		var ahead := &"back" if _aside > 0 and _blocked % 3 == 0 else &"forward"
+		_move(ahead if absf(off) < 0.5 else &"", _side if _aside > 0 else &"")
 		return
 	_wait += 1
 	_move(&"")
