@@ -98,6 +98,8 @@ var _lamps: Array[Light3D] = []
 ## Grenze der freigeschalteten Fläche.
 var _edge: Node3D
 var _side_gates: Array[SideGate] = []
+## Grundflächen der Stufen vor den Notausgängen
+var _steps: Array[Rect2] = []
 var _gleam := 1.0
 static var _polish := 0.0
 static var _solar: StandardMaterial3D
@@ -294,6 +296,7 @@ func keep_aside(free: bool) -> void:
 func rebuild(spread := false) -> void:
 	var old := _content
 	is_building = true
+	_steps.clear()
 	_fading = _fixed_fading.duplicate()
 	_solar_shown = 0
 	_content = Node3D.new()
@@ -310,6 +313,7 @@ func rebuild(spread := false) -> void:
 		await get_tree().process_frame
 	_content.show()
 	_show_open()
+	_lay_sounds()
 	if old:
 		old.hide()
 		if spread:
@@ -1022,6 +1026,15 @@ func _inner_door(low: Geo, at: Vector3, yaw: float) -> void:
 		low.box(yellow, Vector3(0.09, 0.006, 1.0), put.call(-0.5 + i * 0.25, 0.002, 0.62), turn + Vector3(0, 30, 0))
 
 
+## Beton der Stufen und die Bleche an den Toren klingen anders als der Hallenboden.
+func _lay_sounds() -> void:
+	Noises.lay(&"halle", &"step_concrete", _steps)
+	var plates: Array[Rect2] = []
+	for x: float in INBOUND_GATES + outbound_gates():
+		plates.append(Rect2(x - 1.1, NORTH - 1.05, 2.2, 1.9))
+	VehicleSounds.bridges.assign(plates)
+
+
 ## Stahltür mit Vordach und Lampe. yaw 0 zeigt nach Süden, 90 nach Osten.
 func _exit_door(low: Geo, high: Geo, at: Vector3, yaw: float) -> void:
 	var leaf := Geo.paint(Color(0.16, 0.2, 0.25))
@@ -1038,7 +1051,16 @@ func _exit_door(low: Geo, high: Geo, at: Vector3, yaw: float) -> void:
 	for i in STEPS:
 		var tall := -YARD_Y * (STEPS - i) / (STEPS + 1.0)
 		low.box(step, Vector3(1.6, tall, 0.28), put.call(0, YARD_Y + tall / 2, 1.04 + i * 0.28), turn, 0.01)
-	_body(Vector3(1.6, -YARD_Y, 0.9 + STEPS * 0.28), put.call(0, YARD_Y / 2, 0.45 + STEPS * 0.14)).rotation.y = deg_to_rad(yaw)
+	_body(Vector3(1.6, -YARD_Y, 0.9), put.call(0, YARD_Y / 2, 0.45)).rotation.y = deg_to_rad(yaw)
+	# Unter den Stufen liegt eine Schräge, so geht man ohne Sprung hinauf und hinunter.
+	var run := STEPS * 0.28
+	var tilt := atan2(-YARD_Y, run)
+	var ramp := _body(Vector3(1.6, 0.2, Vector2(run, YARD_Y).length()), put.call(0, YARD_Y / 2 - 0.1 * cos(tilt), 0.9 + run / 2 - 0.1 * sin(tilt)))
+	ramp.rotation = Vector3(tilt, deg_to_rad(yaw), 0)
+	ramp.collision_layer = Layers.SLOPE
+	var far := put.call(0.8, 0, 0.9 + run) as Vector3
+	var near := put.call(-0.8, 0, 0) as Vector3
+	_steps.append(Rect2(near.x, near.z, far.x - near.x, far.z - near.z).abs())
 	low.box(frame, Vector3(1.2, 2.2, 0.06), put.call(0, 1.18, 0.02), turn)
 	low.box(leaf, Vector3(1.04, 2.08, 0.05), put.call(0, 1.13, 0.05), turn, 0.01)
 	low.box(steel, Vector3(0.05, 0.2, 0.02), put.call(0.42, 1.12, 0.08), turn)

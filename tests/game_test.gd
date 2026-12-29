@@ -3385,6 +3385,20 @@ func test_up_and_down_between_yard_and_hall() -> void:
 		await physics_frames(2)
 
 
+func test_steps_lead_up_to_the_emergency_exits() -> void:
+	await _start()
+	for place: Array in [[Vector3(Hall.SOUTH_EXITS[0], 0, Hall.MAX_SOUTH + 0.6), 0.0], [Vector3(Hall.WEST - 0.6, 0, Hall.SIDE_EXITS[0]), -PI / 2]]:
+		var out := Basis(Vector3.UP, place[1]) * Vector3.BACK
+		_player.global_position = place[0] + out * 3.2 + Vector3(0, Hall.YARD_Y + 0.05, 0)
+		_player.rig.yaw = place[1]
+		await physics_frames(10)
+		check(absf(_player.global_position.y - Hall.YARD_Y) < 0.06, "Steht nicht unten: %s" % _player.global_position)
+		await _hold([KEY_W], 150)
+		check(absf(_player.global_position.y) < 0.12, "Kommt die Stufen nicht hinauf: %s" % _player.global_position)
+		check(Noises.step_at(_player.global_position) == &"step_concrete", "Beton klingt wie Hallenboden")
+	check(VehicleSounds.bridges.size() == _game.hall.trucks.size(), "Nicht jedes Tor hat ein klingendes Blech")
+
+
 func test_old_save_with_things_in_the_yard_lands_on_its_ground() -> void:
 	await _start()
 	var save := _game.to_save()
