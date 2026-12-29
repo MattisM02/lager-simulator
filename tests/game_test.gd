@@ -1970,6 +1970,7 @@ func test_plan_names_the_bottleneck() -> void:
 	var hud: Hud = _game.get_node("Hud")
 	var row := hud._plan.report_row()
 	_player.rig.toggle_plan()
+	hud._help_full = true
 	await _frames(120)
 	var progress := _game.progress
 	progress.level = 5
@@ -2044,8 +2045,12 @@ func test_plan_help_button_solves_the_problem() -> void:
 	order.lines = {&"nektarinen": 900}
 	_game._reserved.clear()
 	await _frames(20)
+	hud._help_full = true
+	await _frames(20)
 	check(row._advice.get_theme_font("font").get_string_size(row._advice.text, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x <= row._advice.size.x,
 			"Lage ist abgeschnitten: %s" % row._advice.text)
+	hud._help_full = false
+	await _frames(20)
 	check(row._help.get_global_rect() == place and hud._plan.get_global_rect() == bar, "Leiste verschiebt sich")
 	order.lines = {&"aepfel": 1}
 	await _frames(20)
@@ -5507,6 +5512,7 @@ func test_hud_orders_fit_their_panel() -> void:
 	while _game.orders.size() < Game.MAX_ORDERS:
 		_game.orders.append(Order.random(_game.orders.size() + 1, _game.rng))
 	for order: Order in _game.orders:
+		order.job = null
 		for good: StringName in Goods.CATALOG:
 			order.lines[good] = 5
 	await _frames(12)
@@ -5514,11 +5520,13 @@ func test_hud_orders_fit_their_panel() -> void:
 	check(cards.size() == _game.orders.size(), "Aufträge unvollständig: %d Karten" % cards.size())
 	for card in cards:
 		var text := texts_of(card)
-		# Nur der nächste ist groß, die übrigen sind Zeilen mit Bild und Zahl.
+		# Nur der nächste ist groß und zeigt Waren, die übrigen sagen, wie viel Arbeit kommt.
 		check(card._slim == (card != cards[0]), "Auftrag #%d hat die falsche Größe" % card.number)
+		if card != cards[0]:
+			check(card._load.visible and card._packs.text == str(Goods.CATALOG.size() * 5), "Kommender Auftrag zeigt seinen Umfang nicht: %s" % text)
+			continue
 		for good: StringName in Goods.CATALOG:
-			check(("5× %s" % Goods.title(good) if card == cards[0] else "5") in text, "Auftrag ohne %s: %s" % [good, text])
-		check(card._slim == false or card._minis.filter(func(mini: Control) -> bool: return mini.visible).size() == Goods.CATALOG.size(), "Zeile ohne alle Waren")
+			check("5× %s" % Goods.title(good) in text, "Auftrag ohne %s: %s" % [good, text])
 	check_fits(hud._orders)
 	check(is_equal_approx(hud._orders.size.x, OrderCards.WIDTH), "Aufträge zu breit: %d" % hud._orders.size.x)
 	check(hud._orders.get_global_rect().end.y < hud._gauge.get_global_rect().position.y,
@@ -6970,6 +6978,11 @@ func test_hud_shop_shows_milestones_in_place() -> void:
 	await _frames(20)
 	var window := hud._shop._window.get_global_rect()
 	var tabs := hud._shop._tabs.map(func(tab: Button) -> Rect2: return tab.get_global_rect())
+	# Davor liegen Halle und Personal.
+	_tap(KEY_TAB)
+	await _frames(3)
+	_tap(KEY_TAB)
+	await _frames(3)
 	_tap(KEY_TAB)
 	await _frames(20)
 	check(hud._shop._milestones.visible, "Tab öffnet die Meilensteine nicht")
