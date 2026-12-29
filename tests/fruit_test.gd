@@ -322,14 +322,17 @@ func test_staff_and_buyer_keep_the_rows_going() -> void:
 			break
 		await physics_frames(1)
 	check(member.order == _game.orders[0], "Auftrag nicht begonnen")
-	var pallet := member.pallet
+	var wanted := member.order.crates()
+	var most := 0
 	for i in 60 * 130:
 		await physics_frames(1)
-		if member.pallet != pallet or pallet.crates.size() == Pallet.MAX_CRATES:
+		if crew.finished > 0 or member.order == null:
 			break
+		if member.picking and is_instance_valid(member.picking.pallet):
+			most = maxi(most, member.picking.pallet.crates.size())
 		for block: FloorBlock in _group("floors"):
 			for slot: Variant in block.slots:
 				if slot:
 					var local: Vector3 = slot.to_local(member.position)
 					check(absf(local.x) > 0.4 or absf(local.z) > 0.6, "läuft bei %.2f durch eine Palette" % member.order.work)
-	check(is_instance_valid(pallet) and pallet.crates.size() == Pallet.MAX_CRATES, "Personal packt die Palette nicht voll")
+	check(most == wanted, "Personal packt die Palette nicht voll: %d" % most)

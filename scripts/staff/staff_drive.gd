@@ -10,6 +10,11 @@ const MASK := Layers.SOLID | Layers.LOOSE | Layers.PLAYER | Layers.STAFF
 const SIGHT: Array[float] = [0.6, 1.3, 2.1]
 ## So viel Weg zum Ausrichten vor einem Platz.
 const RUN_UP := 1.45
+## So viele Punkte seiner Spur setzt er zurück, und so weit liegen sie auseinander (m).
+const BACK := 8
+const TRAIL := 0.2
+## So weit gerade heraus, bevor er wieder dreht (m).
+const CREEP := 0.9
 const TRAVEL_HEIGHT := 0.12
 ## So hoch über das Fach, bevor er hineinfährt.
 const CLEARANCE := 0.08
@@ -27,6 +32,17 @@ var _way := PackedVector3Array()
 var _speed := 0.0
 var _blocked := 0.0
 var _tries := 0
+## Beim Drehen gestreift: so lange schon, und ob er es gerade andersherum versucht.
+var _stopped := 0.0
+var _other_way := false
+## Woher er kam: Geht es vor ihm nicht weiter, setzt er auf demselben Weg zurück.
+var _trail: Array[Transform3D] = []
+var _retreat := 0
+var _tugs := 0
+var _creep := Vector3.ZERO
+## So lange kommt er schon nicht vom Fleck, gemessen von _held_at.
+var _held := 0.0
+var _held_at := Vector3.ZERO
 var _box := BoxShape3D.new()
 var _query := PhysicsShapeQueryParameters3D.new()
 
@@ -95,7 +111,7 @@ func lift(height: float) -> void:
 
 func grab(pallet: Pallet) -> void:
 	_begin()
-	var ends := _ends(pallet.global_transform, vehicle._load_z())
+	var ends := _ends(pallet.global_transform, _deep())
 	if ends.is_empty():
 		result = Duty.NO_WAY
 		return
@@ -128,7 +144,19 @@ func _begin() -> void:
 	_end = Duty.DONE
 	_way.clear()
 	_blocked = 0.0
+	_stopped = 0.0
+	_other_way = false
+	_retreat = 0
+	_tugs = 0
+	_creep = Vector3.ZERO
 	_tries = 0
+
+
+## Wo die Palette auf der Gabel sitzt. Eine einzelne trägt der BT an der Spitze: Dann fährt er nicht unter die dahinter.
+func _deep() -> float:
+	if cargo():
+		return vehicle.to_local(cargo().global_position).z
+	return BtModel.LOADS[-1] if vehicle is LongJack else vehicle._load_z()
 
 
 static func _is_open(slot: Dictionary) -> bool:
@@ -166,6 +194,10 @@ func step(delta: float) -> void:
 	var turned := angle_difference(before.basis.get_euler().y, vehicle.global_rotation.y) / delta
 	# Räder, Lenkrad und Hände folgen der Kurve, die er wirklich fährt.
 	var bend := clampf(atan2(turned * vehicle.wheelbase, maxf(absf(vehicle.speed), 0.4)) * (1.0 if vehicle.speed >= 0.0 else -1.0), -vehicle.max_steer, vehicle.max_steer)
+	var led := vehicle as HandJack
+	if led and not led._room_at(led._goal(lerpf(led.steer, bend, 1.0 - exp(-8.0 * delta) + 0.15))):
+		# Wer zieht, schwenkt nicht ins Regal: Dann bleibt er vor dem Gerät.
+		bend = 0.0
 	vehicle.steer = lerpf(vehicle.steer, bend, 1.0 - exp(-8.0 * delta))
 	vehicle.wish = move_toward(vehicle.wish, clampf(vehicle.speed / maxf(_top(), 0.1), -1.0, 1.0), delta * 3.0)
 	vehicle.global_position.y = Hall.ground_at(vehicle.global_position)
@@ -205,6 +237,20 @@ func _brake(delta: float) -> void:
 
 
 func _drive(goal: Vector3, delta: float) -> void:
+	_held += delta
+	if vehicle.position.distance_to(_held_at) > 1.0:
+		_held = 0.0
+		_held_at = vehicle.position
+	if _creep:
+		_creep_on(delta)
+		return
+	if _retreat > 0:
+		_back_off(delta)
+		return
+	if _trail.is_empty() or _trail[-1].origin.distance_to(vehicle.position) > TRAIL:
+		_trail.append(vehicle.transform)
+		if _trail.size() > BACK * 3:
+			_trail.pop_front()
 	if vehicle.position.distance_to(goal) < 0.04:
 		_speed = 0.0
 		_way.clear()
@@ -237,6 +283,67 @@ func _drive(goal: Vector3, delta: float) -> void:
 		_way.clear()
 
 
+## Kein Platz zum Drehen: erst gerade ein Stück heraus, vorwärts oder rückwärts, sonst auf der eigenen Spur zurück.
+func _get_loose() -> void:
+	_tugs += 1
+	if _moves[0][0] != Move.DRIVE:
+		_other_way = not _other_way
+		_tries += 1
+		if _tries > Balance.CREW_DRIVE.tries:
+			result = Duty.NO_WAY
+		return
+	var known := _touches(vehicle.rotation.y)
+	for way: float in [-1.0, 1.0]:
+		var there := vehicle.basis.z * way
+		if _touches(vehicle.rotation.y, known, vehicle.position + there * CREEP).is_empty() and _touches(vehicle.rotation.y, known, vehicle.position + there * CREEP * 0.5).is_empty():
+			_creep = there * CREEP
+			return
+	_retreat = BACK
+
+
+func _creep_on(delta: float) -> void:
+	var by := _creep.limit_length(_top() * 0.5 * delta)
+	if _touches(vehicle.rotation.y, _touches(vehicle.rotation.y), vehicle.position + by):
+		_creep = Vector3.ZERO
+	else:
+		vehicle.position += by
+		_creep -= by
+	if _creep.length() < 0.005:
+		_creep = Vector3.ZERO
+		_way.clear()
+
+
+## Ein Stück der eigenen Spur zurück, dort war eben noch Platz.
+func _back_off(delta: float) -> void:
+	if _trail.is_empty():
+		_retreat = 0
+		return
+	var goal := _trail[-1]
+	var gap := goal.origin - vehicle.position
+	gap.y = 0.0
+	var at := vehicle.position + gap.normalized() * minf(_top() * 0.4 * delta, gap.length())
+	var yaw := rotate_toward(vehicle.rotation.y, goal.basis.get_euler().y, deg_to_rad(Balance.CREW_DRIVE.turn) * delta)
+	if _touches(yaw, _touches(vehicle.rotation.y), at):
+		_retreat = 0
+		_way.clear()
+		return
+	vehicle.position = at
+	vehicle.rotation.y = yaw
+	_speed = 0.0
+	if gap.length() < 0.01:
+		_trail.pop_back()
+		_retreat -= 1
+		if _retreat == 0:
+			_way.clear()
+
+
+## Verkeilt sich alles, geht der Betrieb vor: Nach langem Stillstand lassen sich Kollegen gegenseitig durch.
+func _counts(hit: Dictionary) -> bool:
+	if _held < Balance.CREW_DRIVE.jam:
+		return true
+	return not (who.get_parent() as Crew).is_ours(hit.collider)
+
+
 func _find_way(goal: Vector3) -> bool:
 	_tries += 1
 	if _tries > Balance.CREW_DRIVE.tries:
@@ -259,6 +366,8 @@ func _is_blocked(delta: float) -> bool:
 	if _blocked > Balance.CREW_DRIVE.patience + who.get_index() % 4 * 0.6:
 		_blocked = 0.0
 		grid.bar(thing.global_position, 1.3)
+		if _tries % 2 == 1:
+			_retreat = BACK
 		_way.clear()
 	return true
 
@@ -284,7 +393,7 @@ func _hit(at: Vector3, yaw: float, room: Vector3) -> Node3D:
 	_query.collision_mask = MASK & ~Layers.WORLD
 	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
 	_query.transform = Transform3D(Basis(Vector3.UP, yaw), at + Vector3.UP * 0.75)
-	var hits := vehicle.get_world_3d().direct_space_state.intersect_shape(_query, 1)
+	var hits := vehicle.get_world_3d().direct_space_state.intersect_shape(_query, 4).filter(_counts)
 	return hits[0].collider if hits else null
 
 
@@ -311,9 +420,47 @@ func _slide(goal: Vector3, delta: float) -> void:
 	vehicle.position += gap.normalized() * minf(_speed * delta, gap.length())
 
 
+## Auf der Stelle schwenkt die Last weit aus: Streift sie dabei etwas, wartet er und dreht dann andersherum.
 func _turn_to(yaw: float, delta: float) -> bool:
-	vehicle.rotation.y = rotate_toward(vehicle.rotation.y, yaw, deg_to_rad(Balance.CREW_DRIVE.turn) * delta)
-	return absf(angle_difference(vehicle.rotation.y, yaw)) < 0.005
+	var left := angle_difference(vehicle.rotation.y, yaw)
+	if absf(left) < 0.005:
+		_other_way = false
+		return true
+	var turn := minf(deg_to_rad(Balance.CREW_DRIVE.turn) * delta, absf(left)) * signf(left)
+	if _other_way:
+		turn = -deg_to_rad(Balance.CREW_DRIVE.turn) * delta * signf(left)
+		if absf(left) > PI - 0.1:
+			# Halb herum: Ab hier ist es die kurze Seite.
+			_other_way = false
+	if _touches(vehicle.rotation.y + turn, _touches(vehicle.rotation.y)):
+		_stopped += delta
+		if _stopped > Balance.CREW_DRIVE.wedged:
+			_stopped = 0.0
+			_get_loose()
+		return false
+	vehicle.rotation.y += turn
+	return false
+
+
+## Woran Fahrzeug und Last stoßen, wenn es so steht; was in known steht, zählt nicht mehr.
+func _touches(yaw: float, known: Array = [], at := vehicle.position) -> Array:
+	var deep := _deep()
+	# Von der Stirn bis hinter die Last.
+	var tip := deep + signf(deep) * (0.7 if cargo() else 0.3)
+	var nose := BtModel.FRONT if vehicle is LongJack else -signf(deep) * 0.3
+	_box.size = Vector3(BtModel.HALF * 2.0 if vehicle is LongJack else 0.84, 1.0, absf(tip - nose))
+	_query.collision_mask = MASK & ~Layers.WORLD
+	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
+	var turned := Basis(Vector3.UP, yaw)
+	_query.transform = Transform3D(turned, at + turned * Vector3(0, 0.75, (tip + nose) * 0.5))
+	var space := vehicle.get_world_3d().direct_space_state
+	var hits := space.intersect_shape(_query, 6)
+	if vehicle is HandJack and _tugs < 2:
+		# Wer sie zieht, geht weit vor ihr und schwenkt mit. Findet sich so kein Weg, zählt nur noch das Gerät.
+		_box.size = Vector3(0.44, 1.0, 0.44)
+		_query.transform = Transform3D(turned, at + turned * (vehicle.seat * Vector3(1, 0, 1) + Vector3.UP * 0.75))
+		hits += space.intersect_shape(_query, 4)
+	return hits.filter(_counts).map(func(hit: Dictionary) -> RID: return hit.rid).filter(func(rid: RID) -> bool: return rid not in known)
 
 
 func _grab(pallet: Variant, from: Vector3) -> void:
@@ -322,6 +469,7 @@ func _grab(pallet: Variant, from: Vector3) -> void:
 		_moves.pop_front()
 		return
 	vehicle.grab(pallet)
+	_trail.clear()
 	_moves.pop_front()
 
 

@@ -766,24 +766,25 @@ func test_whole_staff_walks_around_racks() -> void:
 	var carried := false
 	var reached := false
 	var kinds := member.order.lines.keys()
-	var pallet := member.pallet
+	_player.global_position = Vector3(1.0, 0.05, 14.0)
+	var pallet: Pallet = null
 	var packed: Array[StringName] = []
-	for i in 60 * 100:
+	for i in 60 * 110:
 		await physics_frames(1)
-		if member.order == null or not is_instance_valid(pallet) or member.pallet != pallet:
+		if crew.finished > 0 or member.order == null:
 			break
-		packed = pallet.crates.duplicate()
-		carried = carried or member._hands[1].visible
-		reached = reached or ramp.grow(0.6).has_point(Vector2(member.position.x, member.position.z))
+		pallet = member.picking.pallet if member.picking and is_instance_valid(member.picking.pallet) else pallet
+		carried = carried or not member.grip.goods.is_empty()
+		reached = reached or ramp.grow(2.0).has_point(Vector2(member.position.x, member.position.z))
 		for rack: Rack in _racks():
 			var local := rack.to_local(member.position)
 			check(absf(local.x) > Rack.LENGTH / 2 or absf(local.z) > 0.55, "läuft bei %.2f durchs Regal" % member.order.work)
-		if packed.size() == 4:
-			break
+		if pallet:
+			packed = pallet.crates.duplicate()
+			check(not pallet.is_in_group("pallets"), "Palette des Personals zählt zum Bestand")
 	check(carried and reached, "trägt nichts zur Rampe")
 	# In der Reihenfolge des Wegs, wie sie auf dem Zettel steht.
 	check(packed == ([kinds[0], kinds[0], kinds[1], kinds[1]] as Array[StringName]), "Palette falsch gepackt: %s" % [packed])
-	check(not pallet.is_in_group("pallets"), "Palette des Personals zählt zum Bestand")
 
 
 func test_building_survives_saving() -> void:

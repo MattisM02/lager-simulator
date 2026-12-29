@@ -798,13 +798,20 @@ const CREW_BESIDE := 0.36
 const CREW_REACH := 0.5
 ## Geübte gehen höchstens so viel schneller.
 const CREW_BRISK := 1.25
+## Ab so viel Zeit auf einmal (s) wird vorgespult statt gegangen.
+const CREW_SKIPS := 1.0
+## Unter dieser Nummer melden sich BT-Fahrer bei der Kette (Flow), damit sie niemand mit Packern verwechselt.
+const HAULER_NUMBER := 1000
+## So schnell geht das Personal beim Wenden um die Deichsel (m/s).
+const CREW_AT_THE_DRAWBAR := 2.0
 ## So lange überlegt jemand, wenn es nicht weitergeht (s).
 const CREW_THINKS := 1.0
 ## Auf- und Absteigen (s).
 const CREW_CLIMB := 0.6
 ## Fahren: pace = Teil des Höchsttempos, turn = Grad/s, ahead = so weit voraus (m) zielt man in die Kurve, patience = Sekunden
-## vor einem Hindernis bis zum nächsten Weg, tries = so viele Wege, bis man aufgibt.
-const CREW_DRIVE := {"pace": 0.75, "turn": 95.0, "ahead": 0.7, "patience": 2.0, "tries": 12}
+## vor einem Hindernis bis zum nächsten Weg, tries = so viele Wege, bis man aufgibt,
+## wedged = so lange probiert er zu drehen, bevor er sich Platz verschafft, jam = nach so vielen Sekunden Stillstand lassen sich Kollegen gegenseitig durch.
+const CREW_DRIVE := {"pace": 0.75, "turn": 95.0, "ahead": 0.7, "patience": 2.0, "tries": 12, "jam": 15.0, "wedged": 0.4}
 ## So viel später als der Vordermann geht jeder nach der Ansage oder zur Pause los (Sekunden).
 const CREW_STAGGER := 0.3
 ## Näher als so viele Meter sieht man das Team auch von draußen, etwa durch die Glastür.
