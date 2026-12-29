@@ -9,8 +9,8 @@ extends Node
 ## Zahlen oder Einteilung haben sich geändert.
 signal changed
 
-## Dieselben Namen wie am Stehtisch; wer mehr Leute hat, hat Namen doppelt.
-const NAMES: Array[String] = Crew.NAMES
+const NAMES: Array[String] = ["Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami", "Isabella", "Tarek", "Greta", "Milan",
+		"Hanna", "Deniz", "Ronja", "Oskar", "Yara", "Bruno", "Elif", "Karl", "Smilla", "Anton", "Leyla", "Fiete", "Noor", "Henri"]
 ## Rollen, die packen: Sie teilen sich die Leute des Crew-Knotens, in dieser Reihenfolge.
 const PICKERS: Array[StringName] = [&"personal", &"kommi_hand", &"kommi_doppel", &"kuehl_profi"]
 ## So oft je Sekunde wird nachgesehen, wer wartet.
@@ -37,6 +37,8 @@ var gear := {}
 ## So viele alte Ausbauten „einlagerer“ sind schon zu Gabelstaplerfahrern geworden.
 var _legacy := 0
 var _old_hands := 0
+## Ist _legacy schon bestimmt, aus dem Spielstand oder beim ersten Abgleich?
+var _seen := false
 ## Lohn, der zuletzt zum Feierabend abging.
 var last_wages := 0
 var _stowers: Array[Stower] = []
@@ -55,15 +57,11 @@ var bodies := true:
 			_arrange()
 var _marks: Array[Label3D] = []
 
-var _game: Game
-
-
-func _init(game: Game) -> void:
-	name = "Staff"
-	_game = game
+@onready var _game: Game = get_parent()
 
 
 func _ready() -> void:
+	name = "Staff"
 	_game.day.ended.connect(_pay_wages)
 
 
@@ -438,6 +436,7 @@ func from_save(data: Dictionary) -> void:
 	gear = (data.get("gear", {}) as Dictionary).duplicate()
 	# Wer aus einem alten Spielstand schon einen Staplerfahrer mitbringt, bekommt für den Einlagerer keinen zweiten.
 	_legacy = data.get("legacy", mini(_game.progress.count(&"einlagerer"), count_of(&"fahrer_stapler")))
+	_seen = true
 	_old_hands = 0
 	_named = data.get("named", _people.size())
 	_sync()
@@ -469,6 +468,11 @@ func _sync() -> void:
 		return
 	var progress := _game.progress
 	var legacy := progress.count(&"einlagerer")
+	if not _seen:
+		# Ohne Spielstand der Einteilung (neues Spiel, neuer Standort): Wer schon einen Staplerfahrer mitbringt, bekommt für
+		# den alten Einlagerer keinen zweiten.
+		_seen = true
+		_legacy = mini(legacy, count_of(&"fahrer_stapler"))
 	if legacy != _legacy:
 		progress.owned[&"fahrer_stapler"] = maxi(count_of(&"fahrer_stapler") + legacy - _legacy, 0)
 		_old_hands = maxi(_old_hands + legacy - _legacy, 0)
