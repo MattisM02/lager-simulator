@@ -279,10 +279,10 @@ const CURVE_TIME := 0.5
 const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0,
 	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6, "curve": 0.8}
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
-	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
+	"coasting": 2.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
 ## BT mit Quersitz: schwerer und ruhiger als die Ameise, trägt drei Paletten. Freigabe und Kachel: Planner.ITEMS.
 const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 1.5, "braking": 3.4,
-	"coasting": 0.9, "steer": 78.0, "steer_speed": 100.0, "grip": 3.4, "curve": 0.6}
+	"coasting": 2.2, "steer": 78.0, "steer_speed": 100.0, "grip": 3.4, "curve": 0.6}
 const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6,
 	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9, "curve": 0.58}
 ## Anteil vom Tempo mit ganz gehobener Gabel; was die Ladung ausmacht, steht unter LOAD_*.
@@ -310,10 +310,29 @@ const CRANK_TURNS := 1.25
 ## So weit gehen Pedale und Gabelhebel (rad).
 const PEDAL_DOWN := deg_to_rad(21.0)
 const LEVER_TILT := deg_to_rad(16.0)
+## Helligkeit der Leuchte im Fußraum des BT.
+const FOOT_LIGHT := 0.7
 ## Wie weit die Handrücken am Lenkgriff nach oben gedreht sind (0 = genau nach außen), und welcher Anteil vom Einschlag
 ## des Antriebsrads am Griff zu sehen ist.
 const HAND_TILT := 0.85
-const TILLER_TURN := 0.55
+const TILLER_TURN := 1.3
+## So lange (s) braucht eine Hand zum Umgreifen, und so weit (m) öffnet sie sich dabei.
+const REGRIP_TIME := 0.24
+const REGRIP_OPEN := 0.035
+## Handgelenk, gilt für jede Hand jeder Figur (WorkerRig._place_hand). Härteste Grenzen (rad): Beugen und Strecken, zur
+## Daumenseite, zur Kleinfingerseite. Verdreht wird nie das Gelenk, sondern der Unterarm.
+const WRIST_BEND := deg_to_rad(60.0)
+const WRIST_THUMB := deg_to_rad(20.0)
+const WRIST_LITTLE := deg_to_rad(30.0)
+## Ab hier weicht die Hand schon am Griff aus: rollt um das Rohr und liegt schräger darauf, höchstens so weit.
+const WRIST_FREE := Vector2(0.35, 0.15)
+const WRIST_ROLL := Vector2(1.3, 0.5)
+## So stark (m) zieht es den Ellbogen nach unten außen, weg vom Körper, statt in Verlängerung der Hand.
+const ELBOW_OUT := 0.1
+## So viel Abstand hält er vom Oberkörper: 1 = berührt ihn.
+const ELBOW_ROOM := 1.35
+## Anteil der Drehung des Unterarms, den der Oberarm übernimmt, damit der Ärmel sich nicht einschnürt.
+const ARM_SHARE := 0.4
 ## Scheuersaugmaschine: schwerfällig. Wendekreis über den Einschlag (Grad), Saugbreite und Tank in m und l.
 ## Ladung: ab so viel Kilo ist sie voll zu spüren, und was dann vom leeren Fahrzeug übrig bleibt.
 const LOAD_FULL := 450.0

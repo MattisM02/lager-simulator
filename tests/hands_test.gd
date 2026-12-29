@@ -122,8 +122,72 @@ func test_hands_wheel_starts_and_stops_softly() -> void:
 		_place(vehicle, Vector3(18, 0, 6))
 
 
+## Handgelenke bleiben an jedem Fahrzeug, über den ganzen Lenkweg, beim Heben und Hupen in ihren Grenzen, ohne dass die Regel
+## in WorkerRig._place_hand hart eingreifen muss. Sonst läge die Hand nicht mehr am Griff.
+func test_hands_wrists_on_the_jack() -> void:
+	await _start()
+	await _wrists(_vehicle("Ameise"))
+
+
+func test_hands_wrists_on_the_bt() -> void:
+	await _start()
+	await _wrists(_game.add_vehicle(LongJack.new(), FREE, 0.0))
+
+
+func test_hands_wrists_on_the_forklift() -> void:
+	await _start()
+	await _wrists(_vehicle("Gabelstapler"))
+
+
+func test_hands_wrists_on_the_bicycle() -> void:
+	await _start()
+	await _wrists(_vehicle("Fahrrad"))
+
+
+func test_hands_wrists_on_the_scrubber() -> void:
+	await _start()
+	await _wrists(_vehicle("Scheuersaugmaschine"))
+
+
+## Das Rad der Ameise dreht um seine Mitte. Nur die innere Hand greift um, die äußere behält das Gas.
+func test_hands_wheel_turns_like_a_car() -> void:
+	await _start()
+	var jack := _vehicle("Ameise") as PalletJack
+	await _board(jack)
+	var middle := jack._tiller.global_transform * Tiller.CENTRE
+	_send(KEY_A, true)
+	var loose := 0
+	for i in 60:
+		await physics_frames(1)
+		check(jack._tiller.holds.open(0) < 0.01 or jack._tiller.holds.open(1) < 0.01, "beide Hände los")
+		loose += int(jack._tiller.holds.open(0) > 0.01)
+	check((jack._tiller.global_transform * Tiller.CENTRE).distance_to(middle) < 0.001, "Rad schwenkt")
+	check(jack._tiller.turned > deg_to_rad(90.0), "Rad dreht nur %.0f Grad" % rad_to_deg(jack._tiller.turned))
+	check(loose > 5 and loose < 20 and jack._tiller.holds.at_home(0) < 0.01, "linke Hand greift nicht um")
+	check(jack._tiller.holds.at_home(1) > 0.99, "rechte Hand verlässt den Schalter")
+	_send(KEY_A, false)
+	await _seconds(0.9)
+	check(is_zero_approx(jack._tiller.turned) and jack._tiller.holds.at_home(0) > 0.99, "Rad oder Hand kommt nicht zurück")
+
+
+## Losgelassen bremst das Fahrzeug von selbst: Ameise in höchstens 3, BT in höchstens 6 Metern aus voller Fahrt.
+func test_hands_letting_go_brakes() -> void:
+	await _start()
+	var bt: LongJack = _game.add_vehicle(LongJack.new(), FREE + Vector3(6, 0, 0), 0.0)
+	for pair: Array in [[_vehicle("Ameise"), 3.0], [bt, 6.0]]:
+		var vehicle: Vehicle = pair[0]
+		vehicle.set_physics_process(false)
+		vehicle.speed = vehicle.max_forward
+		var way := 0.0
+		while vehicle.speed > 0.0 and way < 30.0:
+			vehicle.drive(0.0, 0.0, false, 1.0 / 60)
+			way += vehicle.speed / 60
+		print("    Ausrollen %s: %.1f m" % [vehicle.title, way])
+		check(way < pair[1], "%s rollt %.1f m" % [vehicle.title, way])
+
+
 func clean_up() -> void:
-	for key: Key in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_R]:
+	for key: Key in [KEY_W, KEY_A, KEY_S, KEY_D, KEY_R, KEY_F, KEY_G]:
 		_send(key, false)
 	Pad.active = false
 
@@ -164,6 +228,41 @@ func _measure(vehicle: Vehicle, i: int) -> Dictionary:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	return result
+
+
+func _wrists(vehicle: Vehicle) -> void:
+	await _board(vehicle)
+	var rig: WorkerRig = _player.find_children("*", "WorkerRig", true, false)[0]
+	# Die Ellbogen bleiben außerhalb des Oberkörpers.
+	var near := INF
+	var near_now := [INF, INF]
+	var skeleton := rig.get_skeleton()
+	var look := func() -> void:
+		for i in 2:
+			var elbow := skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Forearm" % ["L", "R"][i])).origin
+			near_now[i] = WorkerRig.clear_of_body(skeleton, elbow)
+	skeleton.skeleton_updated.connect(look)
+	await physics_frames(2)
+	var most := 0.0
+	var little := 0.0
+	var thumb := 0.0
+	for key: Key in [KEY_A, KEY_D, KEY_W, KEY_S, KEY_R, KEY_F, KEY_G]:
+		_send(key, true)
+		for i in 40:
+			await physics_frames(1)
+			for side in 2:
+				most = maxf(most, absf(rig.strain[side].x))
+				little = maxf(little, rig.strain[side].y)
+				thumb = maxf(thumb, -rig.strain[side].y)
+				near = minf(near, near_now[side])
+		_send(key, false)
+		await _seconds(0.3)
+	print("    Gelenk %s: beugt %.0f, Daumenseite %.0f, Kleinfingerseite %.0f Grad" % [vehicle.title, rad_to_deg(most), rad_to_deg(thumb), rad_to_deg(little)])
+	skeleton.skeleton_updated.disconnect(look)
+	print("    Ellbogen %s: Abstand %.2f (1 = am Körper)" % [vehicle.title, near])
+	check(near > 1.1, "Ellbogen im Körper: %.2f" % near)
+	check(most > 0.0 and most <= Balance.WRIST_BEND, "Handgelenk beugt %.0f Grad" % rad_to_deg(most))
+	check(thumb <= Balance.WRIST_THUMB and little <= Balance.WRIST_LITTLE, "Handgelenk knickt zur Seite: %.0f / %.0f Grad" % [rad_to_deg(thumb), rad_to_deg(little)])
 
 
 func _board(vehicle: Vehicle) -> void:
