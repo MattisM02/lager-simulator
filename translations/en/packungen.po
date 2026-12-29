@@ -49,17 +49,11 @@ msgstr "Jam"
 msgid "Nusscreme"
 msgstr "Nut spread"
 
-msgid "Tomaten in Stücken"
-msgstr "Chopped tomatoes"
-
 msgid "Konserven"
 msgstr "Tinned food"
 
 msgid "Mais"
 msgstr "Sweetcorn"
-
-msgid "Erbsen und Möhren"
-msgstr "Peas and carrots"
 
 msgid "Ravioli"
 msgstr "Ravioli"
@@ -79,17 +73,11 @@ msgstr "Pasta sauce"
 msgid "Ketchup"
 msgstr "Ketchup"
 
-msgid "Sonnenblumenöl"
-msgstr "Sunflower oil"
-
 msgid "Öl und Essig"
 msgstr "Oil and vinegar"
 
 msgid "Essig"
 msgstr "Vinegar"
-
-msgid "Mineralwasser"
-msgstr "Mineral water"
 
 msgid "Getränke"
 msgstr "Drinks"
@@ -103,9 +91,6 @@ msgstr "Cola"
 msgid "Energydrink"
 msgstr "Energy drink"
 
-msgid "Wasser im Kasten"
-msgstr "Crate of water"
-
 msgid "Orangensaft"
 msgstr "Orange juice"
 
@@ -117,9 +102,6 @@ msgstr "Milk and eggs"
 
 msgid "Eier"
 msgstr "Eggs"
-
-msgid "Bier im Kasten"
-msgstr "Crate of beer"
 
 msgid "Bier, Wein und Sekt"
 msgstr "Beer, wine and sparkling"
@@ -138,9 +120,6 @@ msgstr "Rosé wine"
 
 msgid "Sekt"
 msgstr "Sparkling wine"
-
-msgid "Gemahlener Kaffee"
-msgstr "Ground coffee"
 
 msgid "Kaffee und Tee"
 msgstr "Coffee and tea"
@@ -195,9 +174,6 @@ msgstr "Washing powder"
 
 msgid "Waschen und Putzen"
 msgstr "Laundry and cleaning"
-
-msgid "Flüssigwaschmittel"
-msgstr "Liquid detergent"
 
 msgid "Spülmittel"
 msgstr "Washing-up liquid"

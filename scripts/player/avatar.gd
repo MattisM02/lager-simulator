@@ -31,8 +31,8 @@ const GEAR_RANGE := 22.0
 ## "stance" (Vorlage, Neigung zur Seite, Kopf gesenkt), "habit" (siehe WorkerStance), "mood" (siehe WorkerFace)
 ## und "gear" (siehe _add_gear). Leer = die Spielfigur.
 var outfit := {}
-## Das Auge gleitet beim Auf- und Absteigen nach: So weit ist es noch von seinem Platz weg. Der Körper gleitet mit, sonst
-## sieht man kurz in den eigenen Kragen.
+## Das Auge gleitet beim Auf- und Absteigen nach. Steckt es dabei noch zu tief oder zu weit hinten, weicht der Körper so
+## weit nach unten und hinten aus, sonst sieht man kurz in den eigenen Kragen.
 var eye_lag := Vector3.ZERO
 
 var _player: AnimationPlayer

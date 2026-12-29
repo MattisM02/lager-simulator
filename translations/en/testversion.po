@@ -4,14 +4,5 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgid "Bodenreihen"
-msgstr "Floor rows"
-
-msgid "Regale"
-msgstr "Racks"
-
 msgid "auf dem Weg zur Schicht"
 msgstr "on the way to work"
-
-msgid "Scheuern"
-msgstr "Scrub"

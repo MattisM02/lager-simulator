@@ -43,9 +43,6 @@ msgstr "on the floor scrubber"
 msgid "Packung drehen"
 msgstr "Turn pack"
 
-msgid "Bürsten senken"
-msgstr "Lower brushes"
-
 msgid "E  Scherben aufheben"
 msgstr "E  Pick up shards"
 

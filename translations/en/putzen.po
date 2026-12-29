@@ -28,11 +28,5 @@ msgstr "Tank is draining"
 msgid "Tank voll   ·   Zum Ablauf am Ladegerät fahren"
 msgstr "Tank full   ·   Drive to the drain by the charger"
 
-msgid "R  Bürsten heben"
-msgstr "R  Raise brushes"
-
-msgid "R  Bürsten senken"
-msgstr "R  Lower brushes"
-
 msgid "Reinigungsplatz freihalten"
 msgstr "Keep the cleaning bay clear"
