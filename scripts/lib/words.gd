@@ -164,7 +164,7 @@ static func inside(name: String) -> String:
 	return text.left(1).to_lower() + text.substr(1) if is_english() else text
 
 
-const FEMININE: Array[String] = ["Ameise", "Scheuersaugmaschine"]
+const FEMININE: Array[String] = ["Ameise", "Hand-Ameise", "Lange Ameise", "Scheuersaugmaschine"]
 
 
 ## Wohin man etwas stellt: auf „die Ameise“, auf „den BT“.
