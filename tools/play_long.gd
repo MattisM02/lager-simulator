@@ -19,6 +19,10 @@ var _seen_news := {}
 var _extras := 0
 var _wait := 0
 var _fresh_start := false
+## Sekunden mal Leute: da, beschäftigt, und ohne Auftrag, obwohl noch einer offen ist (dann fehlt Ware).
+var _crew_there := 0
+var _crew_busy := 0
+var _crew_waits := 0
 var _begun := 0
 var _sold_out := 0
 var _hung := 0
@@ -46,6 +50,12 @@ func _run() -> void:
 	await _open({})
 	while _clock < hours * 3600.0 * 60.0:
 		_clock += 1
+		if _clock % 60 == 0:
+			var there := _game.progress.count(&"personal")
+			var busy := _game.orders.filter(func(order: Order) -> bool: return order.helper >= 0).size()
+			_crew_there += there
+			_crew_busy += busy
+			_crew_waits += mini(there - busy, _game.orders.size() - busy)
 		_frame += 1
 		_turn()
 		if _clock % 60 == 0:
@@ -137,11 +147,17 @@ func _turn() -> void:
 	if _clock - _begun > GIVE_UP and _player.vehicle == null:
 		_hung += 1
 		print("AUFGEGEBEN %.3f h, Schritt %s" % [_clock / 216000.0, step.get("text", "-")])
+		var doing := Guide.own_work(_game)
+		print("  Steht %s, Ziel %s, Hand %s, Palette %s, Auftrag %s" % [_player.global_position, step.get("at"), _player.carried, doing.get("have"), doing.order.lines if doing.get("order") else {}])
+		_tell_around()
 		_player.carry([])
 		for jack: Vehicle in get_nodes_in_group("vehicles"):
 			if jack.load_pallet:
 				jack.load_pallet.crates.clear()
 				jack.load_pallet._refresh()
+		_release()
+		mover.global_position = MAIN_WAY
+		mover.reset_physics_interpolation()
 		_begun = _clock
 	if _clock - _still > STUCK:
 		_hung += 1
@@ -233,6 +249,10 @@ func _tell() -> void:
 	var sum := 0.0
 	for span in _spans:
 		sum += span
+	print("  Personal zu %d %% beschäftigt, %d %% ohne Ware" % [100 * _crew_busy / maxi(_crew_there, 1), 100 * _crew_waits / maxi(_crew_there, 1)])
+	_crew_there = 0
+	_crew_busy = 0
+	_crew_waits = 0
 	print("  Wareneingang %d frei, neu %d, %d s ohne Ware" % [_game.free_inbound_slots().size(), get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size(), _sold_out / 60])
 	print("STAND %.2f h  Konto %d  Stufe %d  Sterne %d  je Minute %d  eigene %d (%.0f s)  Personal %d Leute %d Aufträge  Reihen %d  Ware %s" % [
 			_clock / 216000.0, _game.money, now.level, now.stars, (now.stat(&"earned") - int(_mark.earned)) / 10, now.stat(&"own") - int(_mark.own), sum / maxi(_spans.size(), 1),

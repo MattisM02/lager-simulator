@@ -48,6 +48,8 @@ const HOSES: Array[Color] = [Color(0.7, 0.04, 0.03), Color(0.95, 0.7, 0.05), Col
 enum State { DOCKED, LEAVING, RETURNING, REVERSING }
 
 var state := State.DOCKED
+## Im Eingang: Die erste Palette der angefangenen Reihe ist schon draußen.
+var _half_row := false
 var loads := 0
 
 var _freight: Array[Pallet] = []
@@ -257,16 +259,19 @@ func is_docked() -> bool:
 	return state == State.DOCKED
 
 
-## Eine Lieferung rollt heraus. Nach der letzten holt der Lkw neue Ware.
+## Eine Lieferung rollt heraus. Nach der letzten holt der Lkw neue Ware. Ware steht zu zweit nebeneinander, also ist
+## eine Reihe erst mit der zweiten leer: Mit einer je Reihe stand ab dem fünften Kommissionierer das halbe Personal ohne Ware da.
 func unload() -> void:
-	loads += 1
-	if loads >= CAPACITY:
+	_half_row = not _half_row
+	if _half_row:
+		loads += 1
+	elif loads >= CAPACITY:
 		_wait = 8.0
 
 
 ## Voll beladen im Ausgang oder leer im Eingang: Dann geht hier bis zur Rückkehr nichts.
 func has_room() -> bool:
-	return is_docked() and loads < CAPACITY
+	return is_docked() and (loads < CAPACITY or _half_row)
 
 
 ## Rollt eine Palette auf den nächsten Platz, vorn beginnend. Mit der letzten fährt der Lkw ab.

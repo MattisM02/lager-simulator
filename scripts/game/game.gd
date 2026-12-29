@@ -924,12 +924,19 @@ func _show_emptied() -> void:
 
 ## Der Einkäufer bestellt, bis alle offenen Aufträge gedeckt sind und noch eine halbe Palette übrig bleibt.
 func _restock(there: Dictionary) -> void:
+	var short := {}
 	for good: StringName in Goods.CATALOG:
 		var wanted := DELIVERY_CRATES / 2
 		for order in orders:
 			wanted += order.lines.get(good, 0)
-		if there.get(good, 0) + DELIVERY_CRATES * _reserved.values().count(good) < wanted \
-				and money >= delivery_price(good) and _free_inbound_slot() >= 0:
+		wanted -= there.get(good, 0) + DELIVERY_CRATES * _reserved.values().count(good)
+		if wanted > 0:
+			short[good] = wanted
+	# Was am meisten fehlt, zuerst: Sonst nimmt die erste Ware im Katalog der letzten jeden freien Platz weg.
+	var goods := short.keys()
+	goods.sort_custom(func(one: StringName, other: StringName) -> bool: return short[one] > short[other])
+	for good: StringName in goods:
+		if money >= delivery_price(good) and _free_inbound_slot() >= 0:
 			order_goods(good, false)
 
 

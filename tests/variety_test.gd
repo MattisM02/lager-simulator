@@ -668,3 +668,26 @@ func test_staff_leaves_your_own_order_alone() -> void:
 	jack.load_pallet.crates.clear()
 	await physics_frames(20)
 	check(mine.helper >= 0, "Nicht Angefangenes nimmt niemand")
+
+
+## Gefunden im langen Lauf: Die erste Ware im Katalog nahm der letzten den letzten freien Platz weg, und alle warteten.
+func test_buyer_orders_what_is_missing_most() -> void:
+	await _start()
+	_game.money = 999999
+	_order(60, {&"aepfel": 20, Goods.CATALOG.keys().back(): 400})
+	for slot in Report.INBOUND_SLOTS - 1:
+		_game._reserved[slot] = &"nichts"
+	_game._restock({})
+	check(_game._reserved.values().back() == Goods.CATALOG.keys().back(), "Auf dem letzten Platz kommt %s" % [_game._reserved.values().back()])
+
+
+## Ware steht im Lkw zu zweit nebeneinander: zwölf Paletten, bis er neue holt.
+func test_inbound_truck_brings_two_pallets_per_row() -> void:
+	await _start()
+	var truck: Truck = _game.hall.trucks[0]
+	truck.loads = 0
+	truck._half_row = false
+	for i in Truck.CAPACITY * 2:
+		check(truck.has_room(), "Nach %d Paletten schon leer" % i)
+		truck.unload()
+	check(not truck.has_room(), "Er bringt immer weiter Ware")
