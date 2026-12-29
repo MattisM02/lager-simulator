@@ -76,6 +76,20 @@ func test_getting_into_the_car_shows_the_ride_and_enter_skips_it() -> void:
 	check(_game.money == money and not _view._ride_line.visible, "Überspringen zahlt einen Zuschlag")
 
 
+func test_oncoming_traffic_stays_off_the_own_driveway() -> void:
+	await _start()
+	_day._go_home()
+	await physics_frames(3)
+	var drive := _view.drive._drive
+	var scene := _view.drive._scene
+	var coming: Drive.Other = drive.others.filter(func(other: Drive.Other) -> bool: return other.way < 0)[0]
+	var home := drive.spot(drive.length).origin
+	for i in 60:
+		coming.at = drive.length + 20.0 - i
+		scene._show_others()
+		check((scene._others[coming] as Node3D).position.distance_to(home) > 6.0, "Gegenverkehr in der Einfahrt bei %.0f" % coming.at)
+
+
 func test_a_calm_ride_is_on_the_card_and_paid_once() -> void:
 	await _start()
 	var money := _game.money

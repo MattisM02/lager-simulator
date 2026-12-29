@@ -92,7 +92,9 @@ func _show_others() -> void:
 		if other.way > 0:
 			node.transform = _drive.spot(other.at, LANE + _drive.shift(other.at))
 		else:
-			var place := _drive.spot(other.at, -LANE + minf(_drive.shift(other.at), 0.0) * 0.12)
+			# Nicht aus der eigenen Einfahrt, sondern von der Straße dahinter.
+			node.visible = other.at < _drive.length + 65.0
+			var place := _after(other.at, -LANE + minf(_drive.shift(other.at), 0.0) * 0.12)
 			node.transform = Transform3D(place.basis.rotated(Vector3.UP, PI), place.origin)
 		(node.get_node("Brakes") as Node3D).visible = other.braking and other.way > 0
 	for other: Drive.Other in _others.keys():
