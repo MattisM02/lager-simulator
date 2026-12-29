@@ -127,7 +127,18 @@ func cheer(member: CrewMember) -> void:
 	_game.show_cheer(member)
 
 
+## Rechenzeit des letzten Bilds in Mikrosekunden und fertige Aufträge, für tools/check_crew.gd.
+var spent := 0
+var finished := 0
+
+
 func _process(delta: float) -> void:
+	var began := Time.get_ticks_usec()
+	_run(delta)
+	spent = Time.get_ticks_usec() - began
+
+
+func _run(delta: float) -> void:
 	_collect_loaded()
 	var wanted := _game.progress.count(&"personal")
 	if wanted == 0:
@@ -253,6 +264,7 @@ func _close(member: CrewMember) -> void:
 	if pallet and member.order.work < 1.0:
 		pallet.queue_free()
 	elif pallet:
+		finished += 1
 		member.pack(member.goods.size())
 		_game.send_off(pallet, member.order.lane)
 	member.pallet = null

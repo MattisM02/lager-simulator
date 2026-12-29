@@ -259,6 +259,26 @@ func hear_horn(at: Vector3) -> void:
 	_alarmed = 1.6
 
 
+## Hat gerade ein Stück Weg vor sich, sollte also vorankommen.
+func is_on_the_way() -> bool:
+	if order == null:
+		return _home.size() > 1 and _wait <= 0.0
+	var from := _first
+	for leg: Array in _legs:
+		if _shown <= leg[0]:
+			return leg[1] != leg[2]
+		from = leg[0]
+	return false
+
+
+## Was man in den Händen trägt, sonst leer.
+func held_good() -> StringName:
+	for leg: Array in _legs:
+		if _shown <= leg[0]:
+			return leg[4]
+	return &""
+
+
 func is_resting() -> bool:
 	return order == null and _home.size() <= 1
 
