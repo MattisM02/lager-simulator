@@ -407,7 +407,8 @@ func _process(delta: float) -> void:
 	var brief := player.rig.zoom > 0.76 and not marks.full
 	_show_rack_tags(racks, 1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), brief)
 	marks.show_marks(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), delta)
-	player.rig.room = hall.room_rect()
+	player.rig.room = Hall.room_rect()
+	player.rig.used = hall.floor_rect()
 	# Wer aus der Halle versetzt wird, etwa in den nächsten Morgen, plant nicht weiter.
 	if player.rig.is_plan() and not player.rig.is_arriving() and not may_plan(player):
 		player.toggle_plan()
@@ -695,6 +696,7 @@ func add_vehicle(vehicle: Vehicle, at: Vector3, yaw: float) -> Vehicle:
 	vehicle.jolted.connect(_on_jolted.bind(vehicle))
 	add_child(vehicle)
 	_tune(vehicle)
+	vehicle.rest_on_ground()
 	return vehicle
 
 
@@ -2361,8 +2363,12 @@ func from_save(data: Dictionary) -> void:
 	hall.keep_aside(get_tree().get_nodes_in_group("stores").all(
 			func(store: Store) -> bool: return not Planner.area_of(store).intersects(Hall.ASIDE_AREA)))
 	for entry: Array in data.pallets:
+		# Draußen liegt der Boden tiefer als in älteren Spielständen.
+		var place: Transform3D = entry[0]
+		if not Hall.room_rect().has_point(Vector2(place.origin.x, place.origin.z)):
+			place.origin.y = Hall.ground_at(place.origin)
 		# Ältere Spielstände kennen die Prämie noch nicht.
-		_add_pallet(entry[1], entry[0]).fresh = entry.size() > 2 and entry[2]
+		_add_pallet(entry[1], place).fresh = entry.size() > 2 and entry[2]
 	for entry: Array in data.get("fallen", []):
 		Fallen.drop(self, entry[0], entry[1], entry[2], entry[3], [], entry[4], entry[5])
 	for entry: Array in data.get("lying", []):

@@ -99,9 +99,6 @@ msgstr "back per storage spot. It must be empty."
 msgid "Belegte Lagerplätze"
 msgstr "Occupied storage spots"
 
-msgid "Baustelle"
-msgstr "Building site"
-
 msgid "Licht über den Reihen"
 msgstr "Lights above the rows"
 
