@@ -30,6 +30,11 @@ uniform bool hollow = false;
 uniform bool stowed = false;
 // Eigene Jacke statt Weste: ohne Reflexstreifen.
 uniform bool plain = false;
+/** Nummer eines Mitspielers auf Rücken, Brust und Helm, 0 = keine. */
+uniform int badge = 0;
+uniform vec3 badge_tint : source_color = vec3(1.0);
+/** Wie tief der Stoff an Ellbogen, Knien und Bund Falten wirft, in Metern. */
+uniform float folds = 0.006;
 // Kopf: Poren, Röte, fettiger Glanz auf Stirn und Nase, feuchte Augen.
 uniform bool face = false;
 /** Wie stark Poren und feine Fältchen die Haut aufrauen. */
@@ -54,6 +59,34 @@ varying vec3 rest;
 /** Weg entlang des schräg ausgestreckten Arms, zur Hand hin größer. */
 float arm(vec3 at) {
 	return dot(vec2(abs(at.x), at.z), vec2(0.683, -0.730));
+}
+
+/** Ziffer 1 bis 9 aus sieben Balken; at: x von -1 bis 1, y von -1.7 bis 1.7. y des Ergebnisses: dunkler Rand */
+vec2 digit(vec2 at, int number) {
+	const int LIT[10] = int[10](63, 6, 91, 79, 102, 109, 125, 7, 127, 111);
+	const vec4 BARS[7] = vec4[7](vec4(0.0, 1.35, 0.72, 0.0), vec4(0.72, 0.68, 0.0, 0.68), vec4(0.72, -0.68, 0.0, 0.68),
+			vec4(0.0, -1.35, 0.72, 0.0), vec4(-0.72, -0.68, 0.0, 0.68), vec4(-0.72, 0.68, 0.0, 0.68), vec4(0.0, 0.0, 0.72, 0.0));
+	float away = 9.0;
+	for (int i = 0; i < 7; i++) {
+		if (((LIT[clamp(number, 0, 9)] >> i) & 1) == 1) {
+			vec2 off = max(abs(at - BARS[i].xy) - BARS[i].zw, vec2(0.0));
+			away = min(away, length(off));
+		}
+	}
+	float soft = max(fwidth(at.y), 0.02);
+	return vec2(1.0 - smoothstep(0.27 - soft, 0.27 + soft, away), 1.0 - smoothstep(0.45 - soft, 0.45 + soft, away));
+}
+
+/** Höhe der Stofffalten: quer zu den Gelenken und gestaucht über Bund und Schuh. */
+float wrinkle(vec3 at, float along) {
+	float loose = 1.7 * sin(at.x * 19.0 + at.z * 11.0) + 1.5 * sin(at.y * 27.0 - at.z * 7.0) + sin(at.x * 41.0 - at.y * 33.0);
+	float elbow = exp(-pow((along - wrist + 0.27) / 0.075, 2.0)) * step(0.25, abs(at.x));
+	float fore = exp(-pow((along - wrist + 0.07) / 0.05, 2.0)) * step(0.3, abs(at.x)) * 0.6;
+	float leg = step(at.z, 0.86) * step(abs(at.x), 0.3);
+	float knee = exp(-pow((at.z - 0.52) / 0.09, 2.0)) * leg * 0.8;
+	float hem = exp(-pow((at.z - 0.15) / 0.06, 2.0)) * leg;
+	float waist = exp(-pow((at.z - 0.97) / 0.07, 2.0)) * step(abs(at.x), 0.24) * 0.35;
+	return (elbow + fore) * sin(along * 105.0 + loose) + (knee + hem) * sin(at.z * 92.0 + at.x * 30.0 + loose) + waist * sin(at.z * 95.0 + at.x * 22.0 + loose);
 }
 
 void vertex() {
@@ -99,7 +132,8 @@ void fragment() {
 	float blue = smoothstep(0.3, 0.55, strong) * step(color.r, color.b) * step(color.g, color.b);
 	float warm = smoothstep(0.12, 0.25, strong) * step(color.g, color.r) * (1.0 - orange);
 	color *= mix(vec3(1.0), skin, warm);
-	color = mix(color, vest.rgb * color.r * 1.15, orange * vest.a);
+	// Am Lenker liegt der Armausschnitt der Weste dicht vor den Augen: Dort zählt sie als Ärmel.
+	color = mix(color, hollow ? vec3(0.014, 0.085, 0.34) * min(high, 0.8) : vest.rgb * color.r * 1.15, orange * (hollow ? 1.0 : vest.a));
 	color = mix(color, cloth.rgb * color.b * 2.6, blue * cloth.a);
 	if (plain && rest.z > 0.86 && rest.z < 1.42 && abs(rest.x) < 0.22) {
 		color = mix(color, vest.rgb * 0.62, (1.0 - blue) * (1.0 - orange) * smoothstep(0.1, 0.25, high));
@@ -114,6 +148,19 @@ void fragment() {
 		color *= mix(1.0, mix(1.06, 0.7, fold), cloth_only);
 		NORMAL_MAP_DEPTH = 1.35;
 		float along = arm(rest);
+		// Neigung aus der Höhe der Nachbarpixel; von weitem verschwinden die Falten.
+		float seen = 1.0 - smoothstep(0.006, 0.018, length(fwidth(rest)));
+		if (seen > 0.0 && cloth_only > 0.0) {
+			float height = wrinkle(rest, along);
+			vec3 right = dFdx(VERTEX);
+			vec3 down = dFdy(VERTEX);
+			vec3 a = cross(down, NORMAL);
+			vec3 b = cross(NORMAL, right);
+			float det = dot(right, a);
+			vec3 lean = sign(det) * (dFdx(height) * a + dFdy(height) * b) * folds * seen * cloth_only;
+			NORMAL = normalize(max(abs(det), 1e-9) * NORMAL - lean);
+			color *= 1.0 + 0.16 * height * seen * cloth_only;
+		}
 		float hand = smoothstep(-0.045, -0.035, along - wrist) * step(0.42, abs(rest.x));
 		if (gloves.a > 0.0) {
 			// Strickhandschuh: Handfläche und Finger beschichtet, Bund farbig abgesetzt
@@ -163,6 +210,14 @@ void fragment() {
 		SPECULAR = mix(0.42, 0.6, eyes);
 		// Licht dringt in die Haut: Schattenkanten werden warm statt grau.
 		BACKLIGHT = color * vec3(0.12, 0.05, 0.035) * skin_only * (1.0 - eyes);
+	}
+	if (face) {
+		// Haare: Strähnen von oben nach unten mit eigenem Glanz statt einer matten Fläche
+		float hair = (1.0 - smoothstep(0.35, 0.6, strong) * step(0.16, high)) * smoothstep(-0.055, -0.02, rest.y) * (1.0 - smoothstep(0.22, 0.4, high));
+		hair *= smoothstep(1.6, 1.63, rest.z);
+		float strand = texture(stains, vec2(atan(rest.x, rest.y) * 7.0, rest.z * 1.6)).r;
+		color *= mix(1.0, mix(0.55, 1.6, strand), hair);
+		ROUGHNESS = mix(ROUGHNESS, mix(0.36, 0.6, strand), hair);
 	}
 	if (beard > 0.0) {
 		float jaw = smoothstep(1.632, 1.605, rest.z) * smoothstep(1.52, 1.545, rest.z) * smoothstep(0.0, -0.03, rest.y);
@@ -221,6 +276,19 @@ void fragment() {
 		color = mix(mix(color, vec3(0.015, 0.02, 0.035), edge), thread, mark);
 		EMISSION += thread * mark * 0.12;
 		ROUGHNESS = mix(ROUGHNESS, 0.35, mark);
+	}
+	if (badge > 0) {
+		// Wie ein Trikot: groß auf dem Rücken, klein auf der Brust; auf dem Helm vorn, hinten und als Streifen.
+		vec2 number = vec2(0.0);
+		if (shell) {
+			number = digit(vec2(rest.x * -sign(rest.y), rest.z - 1.765) / 0.016, badge) * step(0.06, abs(rest.y));
+			number = max(number, vec2(band(rest.x, 0.012), band(rest.x, 0.017)) * step(1.812, rest.z));
+		} else if (fabric) {
+			number = rest.y > 0.0 ? digit(vec2(-rest.x, rest.z - 1.29) / 0.062, badge) : digit(vec2(rest.x + 0.095, rest.z - 1.3) / 0.021, badge);
+			number *= step(abs(rest.x), 0.2);
+		}
+		color = mix(mix(color, vec3(0.012, 0.015, 0.025), number.y), badge_tint, number.x);
+		ROUGHNESS = mix(ROUGHNESS, 0.5, number.y);
 	}
 	ALBEDO = min(color, vec3(1.0));
 }

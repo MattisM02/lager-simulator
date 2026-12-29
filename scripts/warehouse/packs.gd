@@ -137,3 +137,8 @@ static func spot(id: StringName, i: int) -> Transform3D:
 ## Alle Packungen teilen sich ein Material. crushed: eingedrückt, wenn zu viel darauf steht.
 static func mesh(id: StringName, crushed := false) -> ArrayMesh:
 	return PackModels.mesh(id, CATALOG[id].size, crushed)
+
+
+## Beschädigt nach Sturz oder Wurf: verbeult, aufgerissen oder geplatzt.
+static func damaged(id: StringName, stage: PackModels.Damage) -> ArrayMesh:
+	return PackModels.damaged(id, CATALOG[id].size, stage)

@@ -153,7 +153,7 @@ func _build_road_signs() -> void:
 		# Achteck mit gerader Oberkante
 		var turned := Basis(Vector3.BACK, PI / 8) * Basis(Vector3.RIGHT, PI / 2)
 		geo.append(ring[0], Geo._cylinder(ring[1], ring[1], 0.02, 8), Transform3D(turned, post + Vector3(0, 2.4, -0.05 - ring[2])), turned)
-	Geo.sign_text(self, "STOP", post + Vector3(0, 2.4, -0.075), 0.27, Color(0.95, 0.95, 0.93), 180.0)
+	Geo.sign_text(self, "STOP", post + Vector3(0, 2.4, -0.075), Lettering.GATE, Color(0.95, 0.95, 0.93), 180.0)
 	Geo.collider(body, Vector3(0.12, 2.8, 0.12), post + Vector3.UP * 1.4)
 	# Wegweiser für beide Richtungen, je am rechten Rand
 	var board := Geo.material(Color(0.95, 0.62, 0.02), 0.5)
@@ -165,7 +165,7 @@ func _build_road_signs() -> void:
 		geo.box(black, Vector3(0.04, 0.86, 2.86), at + Vector3(0, 2.2, 0), Vector3.ZERO, 0.01)
 		geo.box(board, Vector3(0.05, 0.8, 2.8), at + Vector3(0, 2.2, 0), Vector3.ZERO, 0.01)
 		var face := at + Vector3(-way * 0.03, 2.2, 0)
-		Geo.sign_text(self, "NORDHUB", face + Vector3(0, 0, 0.36), 0.36, Color(0.03, 0.03, 0.035), -way * 90.0)
+		Geo.sign_text(self, "NORDHUB", face + Vector3(0, 0, 0.36), Lettering.GATE, Color(0.03, 0.03, 0.035), -way * 90.0)
 		# Pfeil zur Einfahrt: Sie liegt für die einen links, für die anderen rechts, beides Mal nach Norden.
 		var tip := face + Vector3(0, 0, -1.2)
 		geo.box(black, Vector3(0.012, 0.07, 0.42), tip + Vector3(0, 0, 0.22))
@@ -233,7 +233,7 @@ func _build_trailers() -> void:
 ## Firmenname auf beiden Längsseiten, z = Mitte des Aufliegers.
 static func letter(parent: Node3D, firm: Array, z: float) -> void:
 	for face: float in [-1.0, 1.0]:
-		var label := Geo.sign_text(parent, firm[0], Vector3(face * (TRAILER.x / 2 + 0.03), 2.95, z), 1.0, firm[2], face * 90.0)
+		var label := Geo.sign_text(parent, firm[0], Vector3(face * (TRAILER.x / 2 + 0.03), 2.95, z), Lettering.GROUND, firm[2], face * 90.0)
 		label.shaded = true
 		label.layers = Layers.OUTDOOR
 
@@ -558,7 +558,7 @@ func _build_neighbours() -> void:
 		add_child(hall)
 		Geo.collider(hall, size, Vector3(0, size.y / 2, 0))
 		_neighbour(size, entry[3]).instance(hall).layers = Layers.TREES
-		var label := Geo.sign_text(hall, entry[4], Vector3(-size.x * 0.22, size.y - 1.75, size.z / 2 + 0.2), 1.7, Color(0.95, 0.95, 0.92))
+		var label := Geo.sign_text(hall, entry[4], Vector3(-size.x * 0.22, size.y - 1.75, size.z / 2 + 0.2), Lettering.FACADE, Color(0.95, 0.95, 0.92))
 		# Nachts leuchtet der Schriftzug
 		label.shaded = not Site.value("night")
 		if Site.value("night"):

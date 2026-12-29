@@ -46,25 +46,31 @@ void fragment() {
 	float solid = here.a * (1.0 - exp(-here.r * 1.5 * here.a * tone.a));
 	solid = max(solid, here.a * 0.75 * cover.y);
 	vec3 color = tone.rgb;
-	// Schaum: weiche Inseln aus Blasen, dicht in der Mitte, zum Rand hin nur noch einzelne
+	// Trübes hat Tiefe: am Rand dünner und kühler, in der Mitte satt.
+	float full = smoothstep(EDGE, 3.4, here.r);
+	color *= mix(vec3(1.0), mix(vec3(0.76, 0.8, 0.86), vec3(1.0, 0.995, 0.98), full), here.a * cover.x);
+	// Schaum: feine Blasen, durch die man die Flüssigkeit sieht. Er hängt am Rand und in dünnen Schlieren,
+	// frisch auch um die Bruchstelle, und löst sich von selbst auf (Spills._settle_foam).
 	float foam = 0.0;
-	vec2 near = vec2(1.0);
-	if (here.g > 0.02) {
-		near = bubble(spot * 170.0);
-		vec2 tiny = bubble(spot * 380.0 + 9.0);
-		float isles = soft_noise(at * 9.0) * 0.6 + soft_noise(at * 26.0 + 13.0) * 0.4;
-		float reach = isles + 0.42 * here.g - 0.6;
-		foam = smoothstep(-0.03, 0.1, reach - 0.3 * near.x * near.x - 0.12 * tiny.x);
-		// Von nahem hat jede Blase einen dunkleren Rand, von weitem ist es eine helle Haut.
-		float fine = 1.0 - smoothstep(0.002, 0.008, fwidth(spot.x) + fwidth(spot.y));
-		color = mix(color, mix(vec3(0.5, 0.43, 0.29), tone.rgb, here.a) * mix(0.9, 1.08 - 0.36 * near.x * near.x - 0.16 * tiny.x, fine), foam);
-		solid = mix(solid, mix(0.7, 0.95, smoothstep(0.0, 0.3, reach)), foam);
+	if (here.g > 0.015) {
+		float veins = 1.0 - abs(soft_noise(at * 8.0) + 0.5 * soft_noise(at * 21.0 + 13.0) - 0.75) * 4.0;
+		float lace = smoothstep(EDGE - 0.1, EDGE + 0.15, here.r) * (1.0 - smoothstep(EDGE + 0.2, EDGE + 1.1, here.r));
+		float reach = here.g * here.g * 1.1 + here.g * (0.5 * veins + 1.0 * lace) - 0.36;
+		float dense = smoothstep(0.0, 0.7, reach);
+		vec2 big = bubble(spot * 260.0);
+		float fine = 1.0 - smoothstep(0.0008, 0.0035, max(fwidth(spot.x), fwidth(spot.y)));
+		// Jede Blase ist ein heller Ring um ein klares Loch, von weitem bleibt nur ein Schleier.
+		float ring = smoothstep(0.12, 0.5, big.x) * (0.55 + 0.45 * big.y);
+		foam = dense * mix(0.62, ring, 0.75 * fine) * cover.x * mix(1.0, 0.25, here.a);
+		color = mix(color, mix(mix(tone.rgb, vec3(0.72, 0.62, 0.44), 0.75), tone.rgb, here.a), foam);
+		solid = max(solid, foam * 0.72);
 	}
 	ALBEDO = color * solid;
 	// Dünner Film liegt auf rauem Beton und spiegelt matter als die tiefe Mitte.
 	float shallow = 1.0 - smoothstep(EDGE, 2.2, here.r);
 	ROUGHNESS = mix(here.b + 0.14 + 0.2 * shallow, 0.55, foam);
-	SPECULAR = mirror * mix(1.0, 0.5, max(foam, 0.6 * shallow));
+	// Auf heller Flüssigkeit sieht man den Spiegel erst, wenn er kräftiger ist.
+	SPECULAR = mirror * mix(1.0, 2.0, here.a) * mix(1.0, 0.5, max(foam, 0.6 * shallow));
 	ALPHA = all * solid;
 	// Helle Tore und Fenster spiegeln sich sonst so stark, dass dunkler Wein milchig wirkt.
 	AO = mix(haze, 1.0, solid);

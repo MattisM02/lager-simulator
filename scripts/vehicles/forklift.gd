@@ -252,7 +252,7 @@ func _details(hull: Geo, dark: Material, steel: Material) -> void:
 		for i in 5:
 			hull.box(seam, Vector3(pedal[1] - 0.01, 0.008, 0.014), at + tilt * Vector3(0, 0.009, -0.056 + i * 0.028), Vector3(42, 0, 0))
 		hull.rod(dark, 0.009, at + tilt * Vector3(0, -0.005, -0.05), at + Vector3(0, 0.05, -0.12))
-	for i in 7:
+	for i in 5:
 		hull.box(seam, Vector3(0.5, 0.011, 0.006), Vector3(0, 0.535 + i * 0.026, 1.171))
 	# Hebel, Gurt, Lehnenpolster
 	for i in 3:
@@ -302,8 +302,8 @@ func _fittings(hull: Geo, dark: Material, steel: Material, rubber: Material) -> 
 	hull.box(dark, Vector3(0.16, 0.09, 0.03), Vector3(0, 0.42, 1.21), Vector3.ZERO, 0.01)
 	hull.cylinder(steel, 0.014, 0.14, Vector3(0, 0.44, 1.235), Vector3.ZERO, -1.0, 12)
 	hull.sphere(steel, 0.02, Vector3(0, 0.52, 1.235))
-	VehiclePrint.put(hull, "verbot_mitfahren", 0.075, Vector3(-0.4, 0.71, 1.174))
-	VehiclePrint.put(hull, "inventar", 0.06, Vector3(0.36, 0.71, 1.174))
+	VehiclePrint.put(hull, "verbot_mitfahren", 0.075, Vector3(-0.32, 0.71, 1.174))
+	VehiclePrint.put(hull, "inventar", 0.04, Vector3(0.318, 0.71, 1.174))
 
 
 func _tire(at: Vector3, radius: float) -> Node3D:

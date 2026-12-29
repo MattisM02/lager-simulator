@@ -1,7 +1,9 @@
 class_name DriveScene
 extends Node3D
 ## Die Welt der Heimfahrt aus dem Auto gesehen: Gewerbegebiet, Landstraße, Dorf, eigene Einfahrt.
-## Alles steht dort, wo Drive es rechnet. Lebt in einem eigenen SubViewport und nur für die Fahrt.
+## Alles steht dort, wo Drive es rechnet. Die Modelle sind Platzhalter und einzeln zu tauschen, ohne die Fahrt anzufassen:
+## _build_car() füllt _car (Blick nach −Z, Auge bei EYE) samt _wheel, _needle, _arrows und _wipers;
+## _build_other() gibt ein Fahrzeug mit Kind "Brakes"; _build_road() legt Streifen über _strip(). Lebt in einem eigenen SubViewport und nur für die Fahrt.
 
 const LANE := Drive.LANE
 const HALF := 3.4
@@ -318,7 +320,7 @@ func _build_village() -> void:
 	for x: float in [-0.5, 0.5]:
 		geo.rod(steel, 0.03, sign * Vector3(x, 0, 0), sign * Vector3(x, 2.5, 0), 8)
 	geo.box(Geo.material(Color(0.95, 0.72, 0.05), 0.6), Vector3(1.7, 0.9, 0.03), sign * Vector3(0, 2.2, 0.04), Vector3(0, yaw, 0), 0.01)
-	Geo.sign_text(self, "Kistenbach", sign * Vector3(0, 2.2, 0.06), 0.3, Color(0.04, 0.04, 0.04), yaw)
+	Geo.sign_text(self, "Kistenbach", sign * Vector3(0, 2.2, 0.06), Lettering.GATE, Color(0.04, 0.04, 0.04), yaw)
 	_instance(geo, &"Village")
 
 

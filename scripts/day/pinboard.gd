@@ -5,7 +5,7 @@ extends Node3D
 
 const SIZE := Vector2(3.3, 1.35)
 ## Schrifthöhe in Metern und Tinte.
-const EM := 0.06
+const EM := Lettering.NOTICE
 const INK := Color(0.05, 0.06, 0.09)
 
 ## Speiseplan, reihum je Tag.

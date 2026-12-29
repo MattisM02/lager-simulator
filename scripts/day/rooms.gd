@@ -325,8 +325,8 @@ func _hallway() -> void:
 	_seat(Vector2(east - 0.24, 5.1), 1.7)
 	_geo.rod(_dark, 0.02, Vector3(east - 0.05, FLOOR + 0.02, 6.12), Vector3(east - 0.03, FLOOR + 0.8, 6.08), 8)
 	_notice(Vector3(west, 1.62, 6.0), 90.0, Vector2(0.42, 0.3), "FLUCHTPLAN", Color(0.02, 0.45, 0.24), true)
-	_notice(Vector3(west, 1.6, 7.0), 90.0, Vector2(0.3, 0.42), "HAUSORDNUNG", Color(0.15, 0.2, 0.3))
-	_notice(Vector3(west, 1.6, 7.9), 90.0, Vector2(0.3, 0.42), "ERSTE HILFE", Color(0.02, 0.45, 0.24))
+	_notice(Vector3(west, 1.6, 7.0), 90.0, Vector2(0.4, 0.52), "HAUSORDNUNG", Color(0.15, 0.2, 0.3))
+	_notice(Vector3(west, 1.6, 7.9), 90.0, Vector2(0.4, 0.52), "ERSTE HILFE", Color(0.02, 0.45, 0.24))
 	_notice(Vector3(west, 1.6, 0.6), 90.0, Vector2(0.42, 0.3), "SCHUHE AN?", Color(0.75, 0.4, 0.02))
 	# Handlauf, blank gegriffen
 	for part: Vector2 in [Vector2(3.4, 9.9), Vector2(-2.3, 1.9)]:
@@ -607,8 +607,8 @@ func _notice(at: Vector3, yaw: float, size: Vector2, title: String, tone: Color,
 	var turn := Vector3(0, yaw, tilt)
 	var put := func(x: float, y: float, z: float) -> Vector3: return Vector3(at.x, FLOOR + at.y, at.z) + basis * Vector3(x, y, z)
 	_geo.box(_paper_white, Vector3(size.x, size.y, 0.004), put.call(0, 0, 0.003), turn)
-	_geo.box(Geo.material(tone, 0.8), Vector3(size.x - 0.02, 0.06, 0.001), put.call(0, size.y / 2 - 0.042, 0.0055), turn)
-	var label := Geo.sign_text(_home.inside(), title, put.call(0, size.y / 2 - 0.042, 0.0072), 0.042 if size.x < 0.4 else 0.05, Color.WHITE)
+	_geo.box(Geo.material(tone, 0.8), Vector3(size.x - 0.02, 0.068, 0.001), put.call(0, size.y / 2 - 0.042, 0.0055), turn)
+	var label := Geo.sign_text(_home.inside(), title, put.call(0, size.y / 2 - 0.042, 0.0072), Lettering.NOTICE, Color.WHITE)
 	label.basis = basis
 	label.layers = Layers.INDOOR
 	var ink := Geo.material(Color(0.32, 0.33, 0.35), 0.9)
@@ -624,7 +624,7 @@ func _notice(at: Vector3, yaw: float, size: Vector2, title: String, tone: Color,
 	else:
 		for i in int(low / 0.032):
 			if i % 4 != 3:
-				_geo.box(ink, Vector3(size.x * _dice.randf_range(0.5, 0.8), 0.007, 0.001), put.call(-size.x * 0.03, size.y / 2 - 0.1 - i * 0.032, 0.0052), turn)
+				_geo.box(ink, Vector3(size.x * _dice.randf_range(0.5, 0.8), 0.007, 0.001), put.call(-size.x * 0.03, size.y / 2 - 0.105 - i * 0.032, 0.0052), turn)
 	for side: float in [-1.0, 1.0]:
 		_geo.box(_tape, Vector3(0.05, 0.018, 0.001), put.call(side * (size.x / 2 - 0.012), size.y / 2 - 0.01, 0.0062), turn + Vector3(0, 0, side * -40.0))
 
@@ -635,7 +635,7 @@ func _foyer() -> void:
 	var west := area.position.x + 0.07
 	var east := area.end.x - 0.06
 	var navy := Color(0.1, 0.16, 0.26)
-	Geo.sign_text(_home.inside(), "NORDHUB", Vector3(east - 0.012, FLOOR + 1.95, 17.65), 0.55, navy, -90.0).layers = Layers.INDOOR
+	Geo.sign_text(_home.inside(), "NORDHUB", Vector3(east - 0.012, FLOOR + 1.95, 17.65), Lettering.HALL, navy, -90.0).layers = Layers.INDOOR
 	_box(Geo.paint(Site.color("wall")), Vector3(0.012, 0.07, 2.5), east - 0.006, 1.62, 17.65)
 	_seat(Vector2(33.3, area.end.y - 0.36), 1.7, true)
 	_reception(Vector2(35.0, 16.98))
@@ -645,11 +645,11 @@ func _foyer() -> void:
 	var blue := Geo.paint(Site.color("sign"))
 	var middle := (Entrance.HALLWAY_WEST + Entrance.HALLWAY_EAST) / 2
 	_box(blue, Vector3(1.5, 0.24, 0.014), middle, 2.6, Entrance.SOUTH + 0.08, 0.0, 0.003)
-	Geo.sign_text(_home.inside(), "Kantine · Lager", Vector3(middle, FLOOR + 2.6, Entrance.SOUTH + 0.092), 0.15, Color.WHITE).layers = Layers.INDOOR
+	Geo.sign_text(_home.inside(), "Kantine · Lager", Vector3(middle, FLOOR + 2.6, Entrance.SOUTH + 0.092), Lettering.RACK, Color.WHITE).layers = Layers.INDOOR
 	_box(blue, Vector3(1.35, 0.24, 0.014), Entrance.OFFICE_DOOR, 2.3, area.end.y - 0.108, 0.0, 0.003)
-	Geo.sign_text(_home.inside(), "VERWALTUNG", Vector3(Entrance.OFFICE_DOOR, FLOOR + 2.3, area.end.y - 0.12), 0.15, Color.WHITE, 180.0).layers = Layers.INDOOR
+	Geo.sign_text(_home.inside(), "VERWALTUNG", Vector3(Entrance.OFFICE_DOOR, FLOOR + 2.3, area.end.y - 0.12), Lettering.RACK, Color.WHITE, 180.0).layers = Layers.INDOOR
 	_mat(Vector2(35.4, 19.1), Vector2(1.2, 0.8))
-	_notice(Vector3(west, 1.6, 16.72), 90.0, Vector2(0.3, 0.42), "BESUCHER", Color(0.1, 0.25, 0.5))
+	_notice(Vector3(west, 1.6, 16.72), 90.0, Vector2(0.4, 0.52), "BESUCHER", Color(0.1, 0.25, 0.5))
 
 
 ## Anmeldung: Tresen mit Klingel, Besucherbuch und Bildschirm. Der Stuhl dahinter ist meistens leer.
@@ -663,7 +663,7 @@ func _reception(at: Vector2) -> void:
 	_box(_dark, Vector3(0.09, 0.09, 1.5), at.x - 0.2, 0.045, at.y)
 	_solid(Vector3(0.8, 1.08, 1.6), Vector3(at.x + 0.12, FLOOR + 0.54, at.y))
 	_box(Geo.paint(Site.color("sign")), Vector3(0.01, 0.2, 1.2), at.x - 0.25, 0.82, at.y)
-	Geo.sign_text(_home.inside(), "ANMELDUNG", Vector3(at.x - 0.257, FLOOR + 0.82, at.y), 0.15, Color.WHITE, -90.0).layers = Layers.INDOOR
+	Geo.sign_text(_home.inside(), "ANMELDUNG", Vector3(at.x - 0.257, FLOOR + 0.82, at.y), Lettering.RACK, Color.WHITE, -90.0).layers = Layers.INDOOR
 	# Klingel, Buch mit Stift, Bildschirm, Becher
 	_geo.cylinder(_dark, 0.045, 0.012, Vector3(at.x - 0.16, FLOOR + 1.084, at.y + 0.5), Vector3.ZERO, -1.0, 16)
 	_geo.sphere(_steel, 0.038, Vector3(at.x - 0.16, FLOOR + 1.092, at.y + 0.5), Vector3(1, 0.7, 1), 16)
@@ -709,7 +709,7 @@ func _signs() -> void:
 		var out := 1.0 if entry[1] == west else -1.0
 		var wide: float = 0.24 + (entry[0] as String).length() * 0.088
 		_box(Geo.paint(Site.color("sign")), Vector3(0.014, 0.2, wide), entry[1] + out * 0.007, 2.36, entry[2], 0.0, 0.003)
-		Geo.sign_text(_home.inside(), entry[0], Vector3(entry[1] + out * 0.018, FLOOR + 2.36, entry[2]), 0.15, Color.WHITE, out * 90.0).layers = Layers.INDOOR
+		Geo.sign_text(_home.inside(), entry[0], Vector3(entry[1] + out * 0.018, FLOOR + 2.36, entry[2]), Lettering.RACK, Color.WHITE, out * 90.0).layers = Layers.INDOOR
 	# Wegweiser neben der Stempeluhr: Links geht es hinunter ins Lager.
 	_box(Geo.paint(Color(0.02, 0.45, 0.24)), Vector3(0.95, 0.22, 0.014), 30.7, 2.1, Entrance.NORTH + 0.108, 0.0, 0.003)
-	Geo.sign_text(_home.inside(), "‹  LAGER", Vector3(30.7, FLOOR + 2.1, Entrance.NORTH + 0.12), 0.15, Color.WHITE).layers = Layers.INDOOR
+	Geo.sign_text(_home.inside(), "‹  LAGER", Vector3(30.7, FLOOR + 2.1, Entrance.NORTH + 0.12), Lettering.RACK, Color.WHITE).layers = Layers.INDOOR

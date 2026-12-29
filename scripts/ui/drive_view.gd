@@ -123,6 +123,10 @@ func _process(delta: float) -> void:
 	delta = minf(delta, 0.1)
 	var gas := Input.get_action_strength(&"move_forward")
 	var brake := maxf(Input.get_action_strength(&"move_back"), Input.get_action_strength(&"jump"))
+	# Am Pad fährt man mit den Schultertasten, wie auf jedem Fahrzeug.
+	for pad in Input.get_connected_joypads():
+		gas = maxf(gas, Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT))
+		brake = maxf(brake, Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT))
 	if pedals.is_finite():
 		gas = pedals.x
 		brake = pedals.y
@@ -141,7 +145,8 @@ func _process(delta: float) -> void:
 	_scene.show_drive(delta)
 	_calm.show_value(_drive.calm)
 	_calm.color = Ui.MONEY if _drive.calm >= Balance.DRIVE_CALM else Ui.MUTED
-	_teach.visible = _drive.seconds < TEACH and minf(_used.x, _used.y) < 0.1
+	# Wer das Gas noch nicht gefunden hat, sieht die Tasten weiter.
+	_teach.visible = _used.x < 0.1 or _drive.seconds < TEACH and _used.y < 0.1
 	var rain := _game.weather.rain
 	_hear(&"car_inside", 0.35 + _drive.speed / Balance.DRIVE_LAND * 0.65, 0.78 + _drive.speed / Balance.DRIVE_LAND * 0.42)
 	_hear(&"rain_car", rain)

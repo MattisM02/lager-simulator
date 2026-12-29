@@ -266,7 +266,7 @@ func _ready() -> void:
 	player.desk_hint = call_hint
 	player.desk_used.connect(call_customer)
 	_board = ScoreBoard.new(self)
-	_board.position = Vector3(0, 5.93, Hall.NORTH + 0.1)
+	_board.position = Vector3(0, 6.06, Hall.NORTH + 0.1)
 	add_child(_board)
 	var screens := DeskScreens.new(self)
 	screens.position = Vector3(Hall.OFFICE_X, 0, Hall.NORTH)
