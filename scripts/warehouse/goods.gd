@@ -341,6 +341,7 @@ static func _plastic() -> StandardMaterial3D:
 		_black.albedo_color = PLASTIC
 		_black.roughness = 0.5
 		_black.vertex_color_use_as_albedo = true
+		Geo.like_all(_black)
 	return _black
 
 
