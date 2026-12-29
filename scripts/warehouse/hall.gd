@@ -7,6 +7,8 @@ const WEST := -24.0
 const EAST := 24.0
 const NORTH := -18.0
 const HEIGHT := 8.0
+## Hof, Straßen und Wiese liegen so tief unter dem Hallenboden, dass die Ladeflächen mit ihm abschließen.
+const YARD_Y := -1.0
 const CUT := 2.4
 const EXTENSION := 10.0
 const LAMP_ENERGY := 2.26
