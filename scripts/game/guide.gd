@@ -395,9 +395,10 @@ static func _on_way(player: Player, sources: Array[Pallet], from: Pallet = null)
 
 
 ## Die nächste Palette zum Einlagern, an die man auch herankommt: Im vollen Wareneingang versperrt die vordere Reihe die hintere.
-static func _to_store(player: Player, full := true) -> Pallet:
+static func _to_store(player: Player, full := true, vehicle: Vehicle = null) -> Pallet:
 	var all := player.get_tree().get_nodes_in_group("pallets")
-	var fresh := all.filter(func(other: Pallet) -> bool: return other.brings_bonus())
+	# Mit diesem Fahrzeug muss es dafür auch ein Fach geben, sonst hebt man sie auf und stellt sie gleich wieder ab.
+	var fresh := all.filter(func(other: Pallet) -> bool: return other.brings_bonus() and (vehicle == null or _free_place(vehicle, Vector3.INF, other) != Vector3.INF))
 	if fresh.is_empty() and full:
 		# Angebrochene Ware belegt den Wareneingang genauso.
 		fresh = all.filter(func(other: Pallet) -> bool:
@@ -455,28 +456,35 @@ static func _lower(game: Game, open: Array[Order]) -> Dictionary:
 	if load and (load.fresh or load.stack or load.contents().size() != 1):
 		return {}
 	var begun := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
-			func(vehicle: Vehicle) -> bool: return vehicle != player.vehicle and vehicle.load_pallet != null)) as Vehicle
+			func(vehicle: Vehicle) -> bool: return vehicle != player.vehicle and vehicle.load_pallet != null and not vehicle.load_pallet.fresh)) as Vehicle
 	var pallet := begun.load_pallet if begun else _started(player, open)
 	if pallet == null:
 		return {}
 	var there := pallet.contents()
 	var order := Order.best_for(open, pallet)
+	# Steht alles unten, geht es zu dem weiter, was eben heruntergeholt wurde.
+	var brought := {}
 	for good: StringName in order.lines:
 		if there.get(good, 0) >= order.lines[good] or load and load.crates[0] != good:
 			continue
 		var sources := game.sources_of(good)
 		if sources and sources[0].global_position.y < HAND_HEIGHT:
+			if load == null and sources[0].rack == null and not _blocks_inbound(sources[0]):
+				var missing: int = order.lines[good] - there.get(good, 0)
+				brought = _on_foot(_step(Words.of("%d× %s holen") % [missing, Goods.title(good)], sources[0].global_position, 1.0, good, &"", "%d×" % missing), player)
 			continue
 		if load:
 			var spot := _aside(game, player.vehicle)
 			if spot == Vector3.INF:
 				return {}
 			var down := _step(Words.of("%s hier abstellen") % Goods.title(good), spot, 1.5, good, &"abstellen", "absetzen")
-			down["key"] = "put_down"
+			# Die Taste erst am Platz: Vor dem Fach käme die Palette sonst gleich wieder hinein.
+			if player.global_position.distance_to(spot) < 3.0:
+				down["key"] = "put_down"
 			return down
 		if sources:
 			return _step(Words.of("%s herunterholen") % Goods.title(good), sources[0].global_position, 1.0, good, &"palette")
-	return {}
+	return brought
 
 
 ## Eine angefangene Auftragspalette, die jemand abgesetzt hat.
@@ -529,7 +537,7 @@ static func _store(game: Game) -> Dictionary:
 		var place := _free_place(carrier, _aimed)
 		_aimed = place
 		if place == Vector3.INF:
-			var spot := _aside(game, carrier) if not idle else Vector3.INF
+			var spot := _aside(game, carrier)
 			if spot == Vector3.INF:
 				return {}
 			var aside := _step("Kein Fach frei: hier zur Seite stellen", spot, 1.5, &"", &"abstellen", "absetzen")
@@ -542,12 +550,15 @@ static func _store(game: Game) -> Dictionary:
 		return way
 	if carrier or player.vehicle and not player.vehicle.has_fork:
 		return {}
-	var pallet := _to_store(player, game.free_inbound_slots().is_empty())
+	var full := game.free_inbound_slots().is_empty()
+	var pallet := _to_store(player, full, player.vehicle)
+	if pallet == null and full:
+		pallet = _to_store(player)
 	if pallet == null:
 		return {}
 	if player.vehicle:
 		# Ohne freies Fach nimmt man nur etwas auf, wenn der Wareneingang sonst voll bliebe.
-		if _free_place(player.vehicle, Vector3.INF, pallet) == Vector3.INF and game.free_inbound_slots():
+		if _free_place(player.vehicle, Vector3.INF, pallet) == Vector3.INF and not full:
 			return {}
 		return _step("Palette aufnehmen", pallet.global_position, 1.0, &"", &"palette")
 	var truck := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(

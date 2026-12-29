@@ -10,6 +10,8 @@ const PICK_SIDE := 0.24
 const TAP := 0.22
 const PICK_ALONG := 0.4
 const PICK_ANGLE := deg_to_rad(14.0)
+## Tiefer klingt keine Palette: Mit über 130 Packungen wäre die Tonhöhe sonst unter null.
+const DEEPEST := 0.6
 
 var title := "Fahrzeug"
 var price := 0
@@ -513,7 +515,7 @@ func offset_to(slot: Dictionary) -> Vector3:
 
 func grab(pallet: Pallet) -> void:
 	if is_inside_tree():
-		Noises.play(self, &"pallet_up", load_point(), 0.0, 1.05 - pallet.crates.size() * 0.008)
+		Noises.play(self, &"pallet_up", load_point(), 0.0, maxf(1.05 - pallet.crates.size() * 0.008, DEEPEST))
 	load_pallet = pallet
 	if pallet.is_inside_tree():
 		fork_height = maxf(fork_height, pallet.global_position.y)
@@ -716,7 +718,7 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 		if slot.rack is Rack:
 			(slot.rack as Rack).strain(RackWear.STORE)
 	Noises.play(get_parent(), &"pallet_down" if slot.is_empty() else &"pallet_rack", pallet.global_position,
-			pallet.crates.size() * 0.15 - 3.0, 1.06 - pallet.crates.size() * 0.008)
+			pallet.crates.size() * 0.15 - 3.0, maxf(1.06 - pallet.crates.size() * 0.008, DEEPEST))
 	pallet_dropped.emit(pallet)
 
 

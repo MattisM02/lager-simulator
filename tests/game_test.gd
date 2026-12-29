@@ -634,12 +634,12 @@ func test_whole_guide_leads_to_storing_when_staff_packs_everything() -> void:
 			seen.append(at)
 	check(seen.size() > 1 and back == 0, "%d Fächer gezeigt, %d-mal zurückgesprungen" % [seen.size(), back])
 	jack.set_physics_process(true)
-	# Unten alles voll: Der BT hat kein Ziel, der Stapler schon.
+	# Unten alles voll: Der BT hat kein Ziel und stellt ab; der Stapler hat eins.
 	for rack: Rack in _racks():
 		for index in Rack.PER_LEVEL:
 			if rack.slots[index] == null:
 				rack.put(_game._add_pallet([&"aepfel"], rack.slot_transform(index)), index)
-	check(Guide.next_step(_game).is_empty(), "BT soll in ein volles Regal: %s" % Guide.next_step(_game))
+	check(Guide.next_step(_game).get("key", "") == "put_down", "BT soll in ein volles Regal: %s" % Guide.next_step(_game))
 	check(Guide._free_place(_vehicle("Gabelstapler")).y > 1.0, "Der Stapler findet oben kein Fach")
 
 
@@ -1165,6 +1165,11 @@ func test_whole_guide_fetches_goods_from_above_with_the_forklift() -> void:
 	await physics_frames(3)
 	var step := Guide.next_step(_game)
 	check(step.sign == &"stapler" and step.at.distance_to(lift.global_position) < 0.1, "Zuerst zum Stapler: %s" % step)
+	# Auch mit frischer Ware im Wareneingang bleibt er beim Gesuchten (Testversion 4, Startwert 8).
+	for slot in _game.free_inbound_slots().slice(0, 4):
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+	await physics_frames(3)
+	check(Guide.next_step(_game).good == &"nektarinen", "Lässt sich vom Wareneingang ablenken: %s" % Guide.next_step(_game))
 	_player.enter(lift)
 	await physics_frames(3)
 	step = Guide.next_step(_game)
@@ -1173,11 +1178,38 @@ func test_whole_guide_fetches_goods_from_above_with_the_forklift() -> void:
 	lift.grab(goods)
 	await physics_frames(3)
 	step = Guide.next_step(_game)
-	check(step.text == "Nektarinen hier abstellen" and step.key == "put_down" and step.at.y < 0.1, "Unten abstellen, nicht wieder einlagern: %s" % step)
+	check(step.text == "Nektarinen hier abstellen" and step.at.y < 0.1, "Unten abstellen, nicht wieder einlagern: %s" % step)
+	check((step.get("key", "") == "put_down") == (_player.global_position.distance_to(step.at) < 3.0), "Taste zur falschen Zeit: %s" % step)
 	lift._drop(Transform3D(Basis.IDENTITY, step.at), {})
 	await physics_frames(3)
 	step = Guide.next_step(_game)
-	check(step.text == "BT holen", "Zurück zur Auftragspalette: %s" % step)
+	check(step.good == &"nektarinen" and step.at.y < 0.6, "Verliert die Ware aus den Augen: %s" % step)
+	_player.leave()
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.good == &"nektarinen" and step.note == "3×" and step.at.y < 0.6, "Danach packen: %s" % step)
+
+
+## Alle Regale voll und Ware auf der Gabel: Der Wegweiser sagt absetzen, statt zu schweigen.
+func test_whole_guide_speaks_up_when_all_racks_are_full() -> void:
+	await _start(true)
+	for rack: Store in get_tree().get_nodes_in_group("stores"):
+		for index in rack.slots.size():
+			if rack.slots[index] == null:
+				rack.put(_game._add_pallet([&"aepfel", &"aepfel"], rack.slot_transform(index)), index)
+	var jack := _vehicle("BT")
+	_player.enter(jack)
+	var fresh := Pallet.create(&"gurken", 28)
+	jack.grab(fresh)
+	fresh.fresh = true
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.get("key", "") == "put_down" and step.text == "Kein Fach frei: hier zur Seite stellen", "Voll beladen, voll belegt: %s" % step)
+	var down := jack.global_transform
+	down.origin += Vector3(0, 0, -2)
+	jack._drop(down, {})
+	await physics_frames(3)
+	check(fresh.brings_bonus() and Guide.next_step(_game).get("text", "") != "Palette aufnehmen", "Abgesetzt, gleich wieder aufnehmen: %s" % Guide.next_step(_game))
 
 
 ## Der Nachschub nimmt sich nie den letzten Platz: Bestellen von Hand muss immer gehen.
