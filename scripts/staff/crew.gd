@@ -62,12 +62,15 @@ var _lanes := WalkGrid.new(Vector3(1.4, 1.2, 1.4), Layers.SOLID | Layers.LOOSE, 
 var _checked := {}
 ## So viele Stellplätze hat eine Ladebahn fürs Personal.
 const BAYS := 9
-## Nummer -> Gerät und wo es steht, wenn es niemand braucht.
-var _jacks := {}
-var _homes := {}
+## Alle Geräte der Packer.
+var _jacks: Array[Vehicle] = []
 ## Dateien, die gerade im Hintergrund laden, und die fertigen: Sonst ruckelt es beim Einstellen.
 var _loading: Array[String] = []
 var _loaded: Array[Resource] = []
+## Wer die Packer verlässt und noch zu Fuß unterwegs ist: [Person, Sekunden bis er spätestens weg ist].
+var _leaving: Array[Array] = []
+## Hier erscheint der Nächste, der zu den Packern kommt, statt am Stehtisch.
+var arrive_at := Vector3.INF
 
 @onready var _game: Game = get_parent()
 
@@ -174,7 +177,10 @@ func _process(delta: float) -> void:
 
 func _run(delta: float) -> void:
 	_collect_loaded()
-	var wanted := _game.progress.count(&"personal")
+	_see_off(delta)
+	var wanted := _game.staff.pickers() if _game.staff else _game.progress.count(&"personal")
+	while _members.size() > wanted:
+		send_away(_members.size() - 1, Entrance.HALL_SPOT)
 	if wanted == 0:
 		return
 	_watch_layout()
@@ -203,7 +209,13 @@ func _run(delta: float) -> void:
 				_send_to_break(index, Balance.CREW_STAGGER))
 		fresh.show_rank(_rank)
 		_members.append(fresh)
-		if comes_in and not _game.day.is_before_work():
+		if arrive_at.is_finite():
+			# Wer von seinem Gerät steigt, kommt von dort zu Fuß.
+			fresh.position = arrive_at
+			arrive_at = Vector3.INF
+			if _grid.is_usable():
+				_send_to_break(_members.size() - 1)
+		elif comes_in and not _game.day.is_before_work():
 			_send_to_break(_members.size() - 1)
 	var rank := rank_of(_game.progress.count(&"schulung"))
 	if rank != _rank:
@@ -247,9 +259,10 @@ func _watch_lanes() -> void:
 func _find_a_way() -> void:
 	if not _grid.is_usable():
 		return
-	for i in _members.size():
-		_turn = (_turn + 1) % _members.size()
-		var member := _members[_turn]
+	var all := _members + _leaving.map(func(entry: Array) -> CrewMember: return entry[0])
+	for i in all.size():
+		_turn = (_turn + 1) % all.size()
+		var member: CrewMember = all[_turn]
 		if not member.needs_way() and _checked.get(member) != _around.version and member.gait.way:
 			_checked[member] = _around.version
 			member.gait.wants_way = not Entrance.covers(member.position) and _grid.is_cut(member.gait.way, member.position)
@@ -267,9 +280,39 @@ func _let_pick(index: int, delta: float) -> void:
 	if member.picking == null:
 		if not _lanes.is_usable():
 			return
-		member.picking = Picking.new(_game, member, _jack_of(index), member.order)
+		member.picking = Picking.new(_game, member, _jack_of(member), member.order)
 	member.picking.step(delta)
 	member.pallet = member.picking.pallet
+
+
+## Jemand gehört nicht mehr zu den Packern: Er legt ab, geht zu Fuß nach to (sein neues Gerät oder der Ausgang) und ist
+## dann weg. Wer nach ihm kam, rückt eine Nummer auf.
+func send_away(index: int, to: Vector3) -> CrewMember:
+	var member := _members[index]
+	if member.order:
+		_close(member)
+		member.order = null
+	_members.remove_at(index)
+	for order in _game.orders:
+		order.helper = -1 if order.helper == index else order.helper - 1 if order.helper > index else order.helper
+	member.rest(to)
+	member.remove_from_group("crew")
+	_leaving.append([member, 40.0])
+	return member
+
+
+func _see_off(delta: float) -> void:
+	for i in range(_leaving.size() - 1, -1, -1):
+		var member: CrewMember = _leaving[i][0]
+		_leaving[i][1] -= delta
+		member.work(delta)
+		member.show_tag(0.0)
+		if member.is_resting() or _leaving[i][1] <= 0.0:
+			if member.jack:
+				_jacks.erase(member.jack)
+				member.jack.queue_free()
+			member.queue_free()
+			_leaving.remove_at(i)
 
 
 ## Fertig gepackt rollt die Palette in den Lkw. Hat sich der Auftrag erledigt, bleibt die angefangene stehen: Die Ware
@@ -302,27 +345,26 @@ func _close(member: CrewMember) -> void:
 ## Ohne Auftrag: das Gerät wegstellen und an den Stehtisch.
 func _go_home(index: int) -> void:
 	var member := _members[index]
-	var jack: Vehicle = _jacks.get(index)
-	if member.duty == null and jack and _homes.has(index) and _lanes.is_usable():
-		member.give(Duty.new(&"parken").mount(jack).drive(_homes[index]))
+	if member.duty == null and member.jack and _lanes.is_usable():
+		member.give(Duty.new(&"parken").mount(member.jack).drive(member.home))
 	elif member.duty == null:
 		_send_to_break(index)
 
 
-## Die Geräte des Personals. Sie gehören nicht zum Fuhrpark, der Spieler führt sie nicht.
-func jacks() -> Array:
-	return _jacks.values()
+## Die Geräte der Packer. Sie gehören nicht zum Fuhrpark, der Spieler führt sie nicht.
+func jacks() -> Array[Vehicle]:
+	return _jacks
 
 
-func _jack_of(index: int) -> Vehicle:
-	if not _jacks.has(index):
-		_homes[index] = _free_floor(_game.hall.empty_stacks()[0].origin, 3.4).origin
-		var jack := HandJack.new()
-		jack.position = _homes[index]
-		add_child(jack)
-		jack.remove_from_group("vehicles")
-		_jacks[index] = jack
-	return _jacks[index]
+func _jack_of(member: CrewMember) -> Vehicle:
+	if member.jack == null:
+		member.home = _free_floor(_game.hall.empty_stacks()[0].origin, 3.4).origin
+		member.jack = HandJack.new()
+		member.jack.position = member.home
+		add_child(member.jack)
+		member.jack.remove_from_group("vehicles")
+		_jacks.append(member.jack)
+	return member.jack
 
 
 ## Der nächste freie Platz auf dem Boden, mindestens so weit weg, nicht auf einer Ladebahn und nicht auf einem Stellplatz.
@@ -335,7 +377,7 @@ func _free_floor(from: Vector3, least := 0.0) -> Transform3D:
 			var far := at.distance_to(from)
 			if far < least or far >= nearest or not _lanes.is_free(at) or not _lanes.is_free(at + Vector3(0, 0, 1.0)):
 				continue
-			if _is_on_a_lane(at) or _homes.values().any(func(home: Vector3) -> bool: return home.distance_to(at) < 1.45):
+			if _is_on_a_lane(at) or _members.any(func(member: CrewMember) -> bool: return member.jack != null and member.home.distance_to(at) < 1.45):
 				continue
 			if _around.blocks.any(func(block: Surroundings.Block) -> bool: return block.gap(Surroundings.flat(at)) < 0.8):
 				continue

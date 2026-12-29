@@ -124,7 +124,7 @@ func _handful(from: int) -> int:
 func _source(good: StringName, amount: int) -> Pallet:
 	var best: Pallet = null
 	var least := INF
-	for found in game.sources_of(good):
+	for found in game.pick_sources(good):
 		if not is_within_reach(found) or found.contents().get(good, 0) < mini(amount, order.lines[good]):
 			continue
 		# Angebrochene zuerst, sonst die nächste.

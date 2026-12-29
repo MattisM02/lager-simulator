@@ -32,6 +32,9 @@ var outfit := {}
 var pallet: Pallet
 ## Wie sie den laufenden Auftrag packt.
 var picking: Picking
+## Das eigene Gerät und wo es steht, wenn es niemand braucht.
+var jack: Vehicle
+var home := Vector3.ZERO
 ## Erfahrung und Schulung: So viel flotter als am ersten Tag.
 var skill := 1.0
 

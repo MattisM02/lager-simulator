@@ -17,6 +17,17 @@ const FLOOR_AISLE := 3.8
 ## So breit muss der Gang vor einem Fach sein, damit man mit Palette hineinkommt: Regal mit dem Stapler, Bodenplatz mit der Ameise.
 const FORK_AISLE := 3.4
 const JACK_AISLE := 2.4
+## Gang zwischen zwei Regalreihen: So viele Ameisen mit Palette (JACK_WIDTH breit) passen nebeneinander, mit AISLE_AIR
+## Luft dazwischen und zu den Regalen. 4 × 0,8 + 5 × 0,32 = 4,8 m. Engere Regale von früher bleiben stehen und nutzbar.
+const AISLE_JACKS := 4
+const JACK_WIDTH := 0.8
+const AISLE_AIR := 0.32
+const RACK_AISLE := AISLE_JACKS * JACK_WIDTH + (AISLE_JACKS + 1) * AISLE_AIR
+## Greifplatz unten im Regal: Mit höchstens diesem Anteil einer vollen Palette gilt er als knapp.
+const REFILL_AT := 0.25
+## Zeichen am leeren Greifplatz: Reserve steht bereit (nachstellen), oder es ist nirgends Nachschub da (bestellen).
+const NEED_REFILL := Color(1.0, 0.62, 0.05, 0.95)
+const NEED_MISSING := Color(1.0, 0.16, 0.1, 0.95)
 ## Höhe der Regalböden. Dazwischen müssen eine volle Palette, der Holm und das Anheben passen.
 const RACK_LEVELS: Array[float] = [0.0, 2.3, 4.6]
 const EXTENSION_PRICE := 3000
@@ -543,6 +554,21 @@ const CHAIN := {
 	&"bt": {"self": 2.0, &"fahrer_bt": 4.0},
 	&"platz": {"self": 1.0, &"gang": 5.0, &"obst": 2.0, &"aktuell": 2.0},
 }
+## Einteilung des Personals (Staffing): je Rolle, wie die Oberfläche sie nennt, ihr Gerät und was sie übernehmen kann.
+## Die Reihenfolge der Aufgaben ist der Vorrang für Springer: Wer keine feste Aufgabe hat, hilft zuerst bei der ersten.
+const STAFF := {
+	&"kommi_hand": {"role": &"kommissionierer", "device": &"hand", "tasks": [&"packen"]},
+	&"personal": {"role": &"kommissionierer", "device": &"bt", "tasks": [&"packen"]},
+	&"kommi_doppel": {"role": &"kommissionierer", "device": &"lange_ameise", "tasks": [&"packen"]},
+	&"fahrer_stapler": {"role": &"stapler", "device": &"stapler", "tasks": [&"nachstellen", &"einlagern"]},
+	&"fahrer_bt": {"role": &"bt", "device": &"langer_bt", "tasks": [&"annahme", &"verladen"]},
+	&"kuehl_profi": {"role": &"kuehle", "device": &"bt", "tasks": [&"packen"]},
+}
+## Geräte fürs Personal: Wer eingestellt wird, bringt seines mit. Fehlt beim Umteilen eines dieser Art, kostet es so viel.
+const STAFF_GEAR := {&"hand": 300, &"bt": 1500, &"lange_ameise": 3000, &"langer_bt": 6000, &"stapler": 4000}
+## Tempo eines Packers, dem das Gerät fehlt, gegenüber dem Kommissionierer mit Ameise.
+const STAFF_ON_FOOT := 0.4
+
 ## Der Lohn nimmt höchstens diesen Teil der Kasse. Der Rest ist erlassen: keine Schulden, niemand kündigt, keine Sackgasse.
 const WAGES_MOST := 0.3
 
