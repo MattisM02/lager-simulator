@@ -388,7 +388,7 @@ func _stack(step: Dictionary) -> void:
 	else:
 		_wait += 10
 	var ghost := _player.stacker
-	if ghost.pallet == pallet and maxi(_wait, _slow) > 6 and (ghost.piece.at.distance_to(goal.at) < 0.06 or _tries > 6) and (ghost.verdict.state == Stack.GOOD or _tries > 12 and ghost.can_put()) and _strong():
+	if ghost.pallet == pallet and _wait > 6 and (ghost.piece.at.distance_to(goal.at) < 0.06 or _tries > 6) and (ghost.verdict.state == Stack.GOOD or _tries > 12 and ghost.can_put()) and _strong():
 		_wait = 0
 		_slow = 0
 		_tries = 0
