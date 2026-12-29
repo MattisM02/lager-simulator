@@ -2305,8 +2305,14 @@ func test_vehicle_rolls_over_floor_joints_and_brakes_with_a_clack() -> void:
 	check(jack.sounds.motor.pitch_scale > slow, "Motor dreht mit dem Tempo nicht höher")
 	Input.action_release("move_forward")
 	check(_was_played(&"joint"), "Rollen fahren stumm über die Fuge")
-	await _hold([KEY_SPACE], 90)
-	check(_was_played(&"brake"), "Bremse fällt stumm ein")
+	# Das kurze Klacken ist auf einem langsamen Rechner nach 90 Bildern schon wieder vorbei: in jedem Bild hinhören.
+	_send_keys([KEY_SPACE], true)
+	var clacked := false
+	for i in 90:
+		await physics_frames(1)
+		clacked = clacked or _was_played(&"brake")
+	_send_keys([KEY_SPACE], false)
+	check(clacked, "Bremse fällt stumm ein")
 
 
 func _was_played(id: StringName) -> bool:
