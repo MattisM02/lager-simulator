@@ -10,6 +10,7 @@ func test_mast_reaches_the_fifth_level_in_time() -> void:
 	await physics_frames(10)
 	game._order_timer = 1000.0
 	player.crew = null
+	game.lend_forklift()
 	var lift: Forklift = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v is Forklift)[0]
 	check(lift.fork_max + 2.0 < Hall.HEIGHT, "Die Last stößt ans Dach")
 	lift.fork_max = Balance.FORK_TOP
