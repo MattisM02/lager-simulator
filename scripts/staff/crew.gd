@@ -278,7 +278,7 @@ static func outfit(index: int) -> Dictionary:
 ## Packplatz an der Rampe, hinten am Tor beginnend. Vorn bleibt Platz für eigene Paletten.
 static func bay(lane: int, index: int) -> Vector3:
 	if Flow.dispatch:
-		return Flow.slot(Flow.VERSAND, Flow.bays.get(index, index % maxi(Flow.room(Flow.VERSAND), 1)))
+		return Flow.bay_place(index).origin
 	var area := Hall.outbound_lane(lane)
 	return Vector3(area.get_center().x + (index % 3 - 1) * 0.95, 0, area.position.y + 0.75 + index / 3 * 1.8)
 
