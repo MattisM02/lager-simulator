@@ -580,7 +580,7 @@ const STAFF := {
 }
 ## Geräte fürs Personal, einzeln gekauft: rund die Hälfte der ersten Einstellung. Wer eingestellt wird, bringt seines mit.
 ## So viel kostet es, wenn bei einem Wechsel, der sonst nichts kostet, nur das Gerät fehlt.
-const STAFF_GEAR := {&"hand": 200, &"bt": 450, &"lange_ameise": 3500, &"langer_bt": 1750, &"stapler": 1100}
+const STAFF_GEAR := {&"hand": 200, &"bt": 450, &"lange_ameise": 3000, &"langer_bt": 1750, &"stapler": 1100}
 ## Umteilen in eine teurere Rolle kostet einmalig den Aufpreis zur direkten Einstellung, Gerät inklusive
 ## (Staffing.price_to, Progress.switch_price). false: Umteilen kostet nie etwas, nur ein fehlendes Gerät wird gekauft.
 const STAFF_SWITCH_PAYS := true
