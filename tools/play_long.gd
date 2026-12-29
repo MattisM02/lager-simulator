@@ -414,17 +414,11 @@ func _amount(pallet: Pallet) -> int:
 
 func _shop() -> void:
 	var progress := _game.progress
-	if _extras < Model.EXTRAS.size() and progress.level >= Model.EXTRAS[_extras].level and _game.money >= Model.EXTRAS[_extras].price * 2.0:
-		var id := String(Model.EXTRAS[_extras].id)
-		if id.begins_with("halle"):
-			# Andere Standorte beginnen mit größerer Halle: Dann gibt es weniger zu erweitern.
-			if _game.hall.south < Hall.MAX_SOUTH and not _game.extend_hall():
-				return
-		else:
-			_game.money -= int(Model.EXTRAS[_extras].price)
-			if id == "grosser_bt":
-				_game.add_vehicle(LongJack.new(), Vector3(7.5, 0, 7), 0.0)
-		_new("anschaffung " + id)
+	if _extras < Model.EXTRAS.size() and progress.level >= Model.EXTRAS[_extras].level and _game.money >= Model.EXTRAS[_extras].price * (2.0 if _extras else 1.1):
+		var id: StringName = Model.EXTRAS[_extras].id
+		_game.money -= int(Model.EXTRAS[_extras].price)
+		_game.add_vehicle(PalletJack.new() if id == &"ameise" else TwinJack.new() if id == &"lange_ameise" else LongJack.new(), Vector3(7.5, 0, 7), 0.0)
+		_new("anschaffung %s" % id)
 		_extras += 1
 	var rate := 0.0
 	for one in _rates:
@@ -433,7 +427,17 @@ func _shop() -> void:
 	_earned = progress.stat(&"earned")
 	if _rates.size() > 600:
 		_rates.pop_front()
-	var wish := Model.wish(progress, _game.money, _means_of.save, _seen_news, rate)
+	if _extras == 0:
+		# Erst Gang 1, dann die Ameise zum Mitfahren, dann alles andere.
+		if progress.count(&"gang") == 0 and progress.stat(&"shipped") > 0 and _game.money >= progress.price(&"gang") and _game.buy_upgrade(&"gang"):
+			_new("bereich gang")
+		return
+	var zone := Model.next_zone(progress, _game.money, _means_of.save, rate * 60.0)
+	if zone and _game.buy_upgrade(zone):
+		_new("bereich %s %d" % [zone, progress.count(zone)])
+		return
+	var saving := Model.saves_up(progress, _game.money, _means_of.save, rate * 60.0)
+	var wish := Model.wish(progress, _game.money * (Model.SMALL_CHANGE if saving else 1.0), _means_of.save, _seen_news, rate)
 	if wish == &"einlagerer" and _alone:
 		wish = &""
 	if wish and _game.money >= progress.price(wish) * float(_means_of.save) and _game.buy_upgrade(wish):

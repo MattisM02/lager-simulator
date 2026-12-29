@@ -429,7 +429,7 @@ func _walk(step: Dictionary) -> void:
 		return
 	_idle = 0
 	_gets_on -= 1
-	if _gets_on > 0 and tr("%s fahren") % "Ameise" in _player.prompt():
+	if _gets_on > 0 and ("Ameise fahren" in _player.prompt() or "Ameise führen" in _player.prompt()):
 		_gets_on = 0
 		_tap("X" if _pad else "E", 3)
 		return
