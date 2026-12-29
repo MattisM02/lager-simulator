@@ -58,7 +58,7 @@ func leave() -> void:
 		vehicle.wish = 0.0
 		vehicle.worker = null
 		if vehicle is HandJack:
-			(vehicle as HandJack).staffed = false
+			(vehicle as HandJack).let_go()
 		vehicle.set_physics_process(true)
 		vehicle.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	vehicle = null

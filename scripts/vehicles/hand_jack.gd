@@ -61,6 +61,12 @@ func _goal(swing := steer) -> Vector3:
 	return (at + Basis(Vector3.UP, swing) * beside) * Vector3(1, 0, 1)
 
 
+## Das Personal lässt los. Sein Platz an der Deichsel ist sofort wieder frei, sonst schöbe er ihn selbst zur Seite.
+func let_go() -> void:
+	staffed = false
+	_walker.disabled = true
+
+
 ## Losgelassen steht sie sofort, statt auszurollen.
 func roll_out() -> void:
 	rolling = braking if speed != 0.0 else 0.0

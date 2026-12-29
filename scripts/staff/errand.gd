@@ -406,7 +406,7 @@ func _climb_down() -> void:
 	if drive.vehicle is HandJack:
 		# Sie steht schon am Boden und lässt nur los.
 		who.global_position.y = Hall.ground_at(who.global_position)
-		(drive.vehicle as HandJack).staffed = false
+		(drive.vehicle as HandJack).let_go()
 		who.gait.body.collision_layer = Layers.STAFF
 		who.gait.stop()
 		return

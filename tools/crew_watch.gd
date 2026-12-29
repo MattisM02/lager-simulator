@@ -184,7 +184,7 @@ func _watch_crates(member: CrewMember, last: Dictionary, delta: float) -> void:
 		packed_before += packed
 	if held > last.held:
 		for i in range(last.held, held):
-			if _off_shelf(spots[i].origin) > CRATE_OFF:
+			if _off_shelf(spots[i].origin, last.get("shelf", [])) > CRATE_OFF:
 				_note(member, "kiste_neu", "in der Hand", member.global_position)
 	elif held < last.held and member.grip.phase == Grip.Phase.RELEASE:
 		for i in range(held, last.held):
@@ -201,6 +201,11 @@ func _watch_crates(member: CrewMember, last: Dictionary, delta: float) -> void:
 			if grown > 0 and _off_pallet(last.spots[i].origin, pallet) > CRATE_OFF:
 				_note(member, "kiste_springt", "beim Ablegen", member.global_position)
 		grown -= gone
+	elif member.grip.phase == Grip.Phase.RELEASE:
+		# Gebucht ist schon, die Hände zeigen es ein Bild später.
+		grown -= held
+	var source := member.grip._pallet
+	last.shelf = range(source.crates.size()).map(func(i: int) -> Vector3: return (source.global_transform * source._place_of(i)).origin) if member.grip.phase == Grip.Phase.REACH and is_instance_valid(source) else []
 	for i in maxi(grown, 0):
 		_note(member, "kiste_neu", "auf der Palette", pallet.global_position)
 	for i in mini(held, last.held):
@@ -232,12 +237,9 @@ func _watch_grip(member: CrewMember, last: Dictionary, spots: Array[Transform3D]
 
 
 ## Abstand zur nächsten Kiste, die auf irgendeiner Palette steht.
-func _off_shelf(at: Vector3) -> float:
-	var least := INF
-	for pallet: Pallet in game.get_tree().get_nodes_in_group("pallets"):
-		if pallet.global_position.distance_squared_to(at) < 6.0:
-			least = minf(least, _off_pallet(at, pallet))
-	return least
+## Abstand zu dem Platz, an dem die Kiste eben noch stand.
+func _off_shelf(at: Vector3, shelf: Array) -> float:
+	return shelf.reduce(func(least: float, spot: Vector3) -> float: return minf(least, spot.distance_to(at)), INF)
 
 
 func _off_pallet(at: Vector3, pallet: Pallet) -> float:

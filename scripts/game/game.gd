@@ -1057,8 +1057,8 @@ func _let_staff_work(delta: float) -> void:
 	var finished: Array[Order] = []
 	for order in orders:
 		if order.helper >= 0:
-			order.work += delta * crew.pace(order.helper) * staff.picker_pace(order.helper) * progress.variety.effect(&"staff") / progress.work_time()
-			order.work = minf(order.work, crew.most_done(order))
+			# Fertig ist, was wirklich auf der Palette liegt; Tempo und Schulung stecken im Gehen und Greifen.
+			order.work = crew.most_done(order)
 			if order.work >= 1.0:
 				finished.append(order)
 	for order in finished:

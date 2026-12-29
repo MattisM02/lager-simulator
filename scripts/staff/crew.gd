@@ -232,7 +232,7 @@ func _run(delta: float) -> void:
 		var member := _members[i]
 		# Vor der Ansage ruht auch, was gestern liegen blieb.
 		var order := _order_of(i) if not _game.day.is_before_work() else null
-		member.skill = _game.progress.skill_pace(i) * Balance.WORK_TIME / seconds
+		member.skill = _game.progress.skill_pace(i) * _game.staff.picker_pace(i) * _game.progress.variety.effect(&"staff") * Balance.WORK_TIME / seconds
 		member.level = _game.progress.skill_level(i)
 		member.boost_time = _game.progress.boost_time()
 		if order != member.order and _grid.is_usable():
