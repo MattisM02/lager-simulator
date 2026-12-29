@@ -108,8 +108,8 @@ const CANTEEN_TABLES: Array[Vector3] = [Vector3(TABLES_X[0], FLOOR, TABLES_Z[1])
 const CREW_WAY: Array[Vector3] = [Vector3(34.45, FLOOR, 50.35), Vector3(30.4, FLOOR, 50.5), Vector3(HALLWAY + 0.4, FLOOR, 50.2), Vector3(HALLWAY, FLOOR, HALL_DOOR + 0.8),
 		Vector3(WEST + 0.8, FLOOR, HALL_DOOR), HALL_SPOT]
 
-## Wo die Ersten am Morgen loslaufen: verteilt im Flur.
-const CREW_START: Array[Vector3] = [Vector3(26.6, FLOOR, 28.5), Vector3(27.4, FLOOR, 33.5), Vector3(26.9, FLOOR, 39.5)]
+## Wo das Team am Morgen losläuft: verteilt im Flur, der Letzte steht noch an der Pinnwand.
+const CREW_START: Array[Vector3] = [Vector3(26.6, FLOOR, 28.5), Vector3(27.4, FLOOR, 33.5), Vector3(26.9, FLOOR, 39.5), Vector3(28.2, FLOOR, 45.8)]
 
 static var _glass: StandardMaterial3D
 
@@ -259,13 +259,16 @@ static func route(from: Vector3, to: Vector3) -> Vector3:
 ## Von draußen herein: das Gefälle hinunter zu den Buchten, die Treppe hinauf, durch die Haustür.
 static func _way_in(from: Vector3, to: Vector3, there: StringName) -> Vector3:
 	var spot := Vector2(from.x, from.z)
-	var foot := Vector3(STEPS_END - 0.5, PARKING_Y, LANDING.get_center().y)
+	var foot := Vector3(STEPS_END - 1.2, PARKING_Y, LANDING.get_center().y)
 	if not PIT.grow(0.3).has_point(spot):
 		var middle := RAMP.get_center().y
 		return Vector3(PIT.position.x + 1.5, PARKING_Y, middle) if RAMP.has_point(spot) else Vector3(RAMP.position.x + 0.5, Hall.YARD_Y, middle)
-	var raised := from.y > PARKING_Y + 0.3 and from.x > STEPS_END and from.z < LANDING.end.y + 0.2
+	var raised := from.x > STEPS_END - 0.3 and from.z < LANDING.end.y + 0.1
 	if there == &"draussen":
-		return foot if raised else to
+		# Unten erst am Geländer vorbei, dann zum Auto.
+		if raised:
+			return foot
+		return Vector3(foot.x, PARKING_Y, LANDING.end.y + 0.9) if from.z < LANDING.end.y + 0.5 and to.z > LANDING.end.y else to
 	if LANDING.has_point(spot) and from.y > FLOOR - 0.5:
 		return Vector3(PORCH.position.x + 0.7, FLOOR, FRONT_DOOR)
 	if raised or Vector2(from.x - foot.x, from.z - foot.z).length() < 1.0:
@@ -741,6 +744,8 @@ func _ramp(top: Vector3, foot: Vector3, wide: float) -> void:
 		normal = Vector3(-sin(angle), cos(angle), 0) * signf(cos(angle))
 		_solid(Vector3(way.length(), 0.3, wide), middle - normal * 0.15, atan2(-way.y, -way.x) if way.x < 0.0 else angle)
 	else:
+		if way.z < 0.0:
+			way = -way
 		var angle := atan2(-way.y, way.z)
 		normal = Vector3(0, cos(angle), sin(angle))
 		_solid(Vector3(wide, 0.3, way.length()), middle - normal * 0.15, 0.0, angle)
@@ -964,11 +969,12 @@ func add_locker(leaf: Node3D, inside: Node3D) -> void:
 ## Umziehen am Spind bei near: Erst hängt dort, was man anziehen will. Während der Blick abgedunkelt ist,
 ## wechselt es gegen das, was man anhatte. seconds: bis zum Wechsel. Beides wie von Avatar.clothes().
 func swing_locker(near: Vector3, hanging: Dictionary, left: Dictionary, seconds: float) -> void:
-	for entry in _lockers:
+	# Herren- und Damenspind stehen Rücken an Rücken, gemeint ist der nähere.
+	_lockers.sort_custom(func(a: Array, b: Array) -> bool:
+		return (a[0] as Node3D).global_position.distance_to(near) < (b[0] as Node3D).global_position.distance_to(near))
+	for entry: Array in _lockers.slice(0, 1):
 		var leaf: Node3D = entry[0]
 		var inside: Node3D = entry[1]
-		if leaf.global_position.distance_to(near) > 3.0:
-			continue
 		_hang(inside, hanging)
 		Noises.play(self, &"locker_open", leaf.global_position)
 		var tween := leaf.create_tween()
