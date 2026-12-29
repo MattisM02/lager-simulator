@@ -40,7 +40,9 @@ const AISLE_2 := Rect2(4.0, -42.0, 20.0, 20.0)
 ## Mittelweg der Gänge: Mitte (x) und Breite.
 const AISLE_WAY := 14.0
 const AISLE_WAY_WIDTH := 8.0
-## So viel Platz bleibt zwischen zwei Regalreihen: vier Ameisen nebeneinander.
+## Abstand der Doppelreihen, gleich dem der Stützen.
+const ROW_STEP := 9.0
+## So viel Platz bleibt mindestens zwischen zwei Regalreihen: vier Ameisen nebeneinander.
 const AISLE_GAP := 4.8
 ## Ladestation der Ameisen, rechts wenn man hereinkommt.
 const CHARGING := Rect2(18.6, 5.0, 5.4, 11.0)
@@ -62,21 +64,21 @@ static func zone_at(at: Vector2) -> StringName:
 	return &""
 
 
-## Plätze für Regale in einem Gang: je Reihe zwei Regale nebeneinander links und rechts vom Mittelweg,
-## Rücken an Rücken, dazwischen AISLE_GAP. Von Süden nach Norden, die nächsten zuerst.
+## Plätze für Regale in einem Gang: Doppelreihen Rücken an Rücken auf den Stützenreihen, je zwei Regale links und
+## rechts vom Mittelweg bis an die Wand. Dazwischen bleiben gut 6 m. Von Süden nach Norden, die nächsten zuerst.
 static func rack_spots(zone: StringName) -> Array[Vector3]:
-	const STEP := Rack.DEPTH * 2 + 0.2 + AISLE_GAP
+	const HALF_ROW := 0.3 + Rack.DEPTH
 	var result: Array[Vector3] = []
 	var area: Rect2 = ZONES[zone]
-	var z := area.end.y - Rack.DEPTH / 2 - 0.2
-	while z - Rack.DEPTH - 0.8 > area.position.y:
-		for back: float in [0.0, Rack.DEPTH + 0.2]:
+	var row := floorf((area.end.y - HALF_ROW) / ROW_STEP) * ROW_STEP
+	while row - HALF_ROW > area.position.y:
+		for back: float in [1.0, -1.0]:
 			for side: float in [1.0, -1.0]:
 				for place in 2:
 					var out := AISLE_WAY_WIDTH / 2 + 0.15 + Store.LENGTH / 2 + place * (Store.LENGTH + 0.1)
-					var at := Vector3(AISLE_WAY + side * out, 0, z - back)
-					# Vor „Sonstige ab“ bleibt Platz für den Stapler.
-					if not STAGING.grow_side(SIDE_TOP, AISLE_GAP - 0.1).has_point(Vector2(at.x, at.z + Rack.DEPTH / 2)):
+					var at := Vector3(AISLE_WAY + side * out, 0, row + back * (0.3 + Rack.DEPTH / 2))
+					# An „Sonstige ab“ steht nur ein Regal, das man von Norden anfährt.
+					if not STAGING.grow_side(SIDE_TOP, 2.7).has_point(Vector2(at.x, at.z)):
 						result.append(at)
-		z -= STEP
+		row -= ROW_STEP
 	return result
