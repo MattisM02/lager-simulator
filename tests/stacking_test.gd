@@ -817,17 +817,18 @@ func test_the_pad_reaches_every_good_in_the_plan() -> void:
 	check(pad._tile == row[0] and pad._tile.get_global_rect().has_point(pad._pointer), "Kommt nicht zurück")
 
 
-## Die Hände liegen seitlich an dem, was man trägt, ob schmal oder breit, auch wenn es zum Setzen tiefer hängt.
-func test_hands_hold_the_pack_by_its_sides() -> void:
+## Die Hände liegen an dem, was man trägt, ob schmal oder breit, auch wenn es zum Setzen tiefer hängt.
+func test_hands_stay_on_what_they_hold() -> void:
 	await _start()
 	for good: StringName in [&"toilettenpapier", &"mehl", &"nudelsosse", &"rotwein", &"toastbrot"]:
 		if not Packs.CATALOG.has(good):
 			continue
 		_player.carry(range(Goods.grip(good)).map(func(_i: int) -> StringName: return good))
 		await physics_frames(60)
-		var width := _player._held_box.size.x
-		var hands := _player._avatar._carry_hands
-		check(absf(hands[0].global_position.distance_to(hands[1].global_position) - width) < 0.02, "%s ist %.2f breit, Hände %.2f auseinander" % [good, width, hands[0].global_position.distance_to(hands[1].global_position)])
+		var held := _player._held_box
+		for hand: Node3D in _player._avatar._carry_hands:
+			var at := hand.position - Vector3.UP * _player.carry_height() - _player._heft - _player.load_room.offset(0)
+			check(held.grow(0.02).has_point(at) and not held.grow(-0.02).has_point(at), "%s: Hand %s, Ware %s" % [good, at, held])
 
 
 ## Steht vorn alles bis oben, kommt man trotzdem an die Lücke dahinter, ohne um die Palette zu gehen.

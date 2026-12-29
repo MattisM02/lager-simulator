@@ -14,7 +14,7 @@ const SHOULDER_GIVES := 0.1
 ## Hüfte im Raum der Figur oder INF, wenn die Aufnahme gilt.
 var hip := Vector3.INF
 var lean := 0.0
-## [links, rechts]; leer = Aufnahme.
+## [links, rechts]; leer = Aufnahme, null = nur diese Hand ist frei. PalmRest: Hand liegt flach an.
 var hands: Array[Node3D] = []
 var feet: Array[Node3D] = []
 ## Handflächen zueinander (Kiste) statt nach unten (Lenker).
@@ -39,7 +39,10 @@ var at_ease := false
 ## So viel kleiner ist das Skelett (Frauen).
 var smaller := 0.0
 
-var _weight := 0.0
+## Wie fest jede Hand zufasst, [links, rechts].
+var _weights: Array[float] = [0.0, 0.0]
+## [Handflächenrichtung, Fingerrichtung, Krümmung] je Hand im Raum des Skeletts; leer = wie es der Arm vorgibt.
+var _rests: Array[Array] = [[], []]
 var _look := 0.0
 var _sway := Vector2.ZERO
 ## Geduckt (0 bis 1), und davon rutschend.
@@ -114,17 +117,22 @@ func _process_modification_with_delta(delta: float) -> void:
 		calm = Vector3(0.022 * sin(_calm_time * 0.43) + 0.012 * sin(_calm_time * 1.07), 0.05 * sin(_calm_time * 0.29) * sin(_calm_time * 0.17 + 1.0), 0.026 * sin(_calm_time * 0.23 + 2.0))
 	_turn(skeleton, HEAD, Basis(Vector3.UP, _look * 0.6 + calm.y) * Basis.from_euler(Vector3(_nod + calm.x, 0, calm.z)))
 
-	_weight = move_toward(_weight, 1.0 if hands.size() == 2 else 0.0, delta * 9.0)
 	for i in 2:
 		var side := "L" if i == 0 else "R"
-		if hands.size() == 2:
-			_hand_points[i] = to_skeleton * hands[i].get_global_transform_interpolated().origin
-		if _weight > 0.0:
-			_grab(skeleton, side, _hand_points[i], smoothstep(0.0, 1.0, _weight))
-		if _weight < 1.0:
-			_loosen(skeleton, side, 0.45 * (1.0 - _weight))
-		if stance and stance.weight > 0.0 and _weight < 1.0:
-			_rest_hand(skeleton, side, stance.hand(i), smoothstep(0.0, 1.0, stance.weight) * (1.0 - _weight))
+		var busy := hands.size() == 2 and hands[i] != null
+		_weights[i] = move_toward(_weights[i], 1.0 if busy else 0.0, delta * 9.0)
+		var weight := _weights[i]
+		if busy:
+			var there := to_skeleton * hands[i].get_global_transform_interpolated()
+			_hand_points[i] = there.origin
+			var rest := hands[i] as PalmRest
+			_rests[i] = [-there.basis.y.normalized(), -there.basis.z.normalized(), rest.bend] if rest else []
+		if weight > 0.0:
+			_grab(skeleton, side, _hand_points[i], smoothstep(0.0, 1.0, weight), _rests[i])
+		if weight < 1.0:
+			_loosen(skeleton, side, 0.45 * (1.0 - weight))
+		if stance and stance.weight > 0.0 and weight < 1.0:
+			_rest_hand(skeleton, side, stance.hand(i), smoothstep(0.0, 1.0, stance.weight) * (1.0 - weight))
 		if feet.size() == 2:
 			var foot := skeleton.find_bone("Bip01 %s Foot" % side)
 			var at := to_skeleton * feet[i].get_global_transform_interpolated().origin
@@ -233,13 +241,18 @@ func _animate_face(skeleton: Skeleton3D, to_skeleton: Transform3D, delta: float)
 
 
 ## Führt eine Hand an den Griff, richtet sie aus und schließt die Finger.
-func _grab(skeleton: Skeleton3D, side: String, point: Vector3, weight: float) -> void:
+func _grab(skeleton: Skeleton3D, side: String, point: Vector3, weight: float, rest := []) -> void:
 	var outward := 1.0 if side == "L" else -1.0
 	var hand := skeleton.find_bone("Bip01 %s Hand" % side)
 	var palm := Vector3(-outward, 0, 0) if palms_inward else Vector3.DOWN
 	var shoulder := skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s UpperArm" % side)).origin
 	var fingers := point - shoulder
 	fingers = (fingers - palm * fingers.dot(palm)).normalized()
+	var bend := 0.8
+	if rest:
+		palm = rest[0]
+		fingers = rest[1]
+		bend = rest[2]
 	var wrist := point - fingers * WRIST_BACK - palm * WRIST_UP
 	var pose := skeleton.get_bone_global_pose(hand)
 	# Reicht der Arm nicht, geht die Schulter mit, wie bei jedem, der sich nach etwas streckt.
@@ -255,7 +268,7 @@ func _grab(skeleton: Skeleton3D, side: String, point: Vector3, weight: float) ->
 			Vector3(0.55 * outward, -1.0, -0.35))
 
 	_aim_hand(skeleton, side, fingers, palm, weight)
-	var curl := Basis(fingers.cross(palm).normalized(), 0.8 * weight)
+	var curl := Basis(fingers.cross(palm).normalized(), bend * weight)
 	for finger: String in FINGERS:
 		var bone_name := "Bip01 %s Finger%s" % [side, finger]
 		var bone := skeleton.find_bone(bone_name)
