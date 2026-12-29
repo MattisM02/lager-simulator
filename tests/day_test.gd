@@ -636,7 +636,7 @@ func test_nobody_in_the_team_ever_jumps() -> void:
 			if where.has(member) and (crew.is_seen(at) or crew.is_seen(where[member])):
 				var step: float = at.distance_to(where[member])
 				walked[0] += step
-				var over: float = step - (CrewMember.HURRY * CrewMember.BOOST_PACE + CrewMember.SIDESTEP) * last[0]
+				var over: float = step - (Balance.CREW_DODGE + 0.5) * last[0]
 				if over > worst[0]:
 					worst.assign([over, "%s springt %.2f m bei %s, %s" % [member.nickname, step, at, Day.Phase.find_key(_day.phase)]])
 			where[member] = at

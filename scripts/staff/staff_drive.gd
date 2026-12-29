@@ -1,0 +1,339 @@
+class_name StaffDrive
+extends RefCounted
+## Wie das Personal ein Fahrzeug bewegt: auf Wegen aus dem Wegenetz für Fahrzeuge, vorausschauend und nie durch jemanden
+## hindurch. Aufnehmen und Absetzen laufen als kleine Schritte: ausrichten, heben, hinein, greifen, zurück.
+
+enum Move {DRIVE, LIFT, SLIDE, GRAB, DROP}
+
+const MASK := Layers.SOLID | Layers.LOOSE | Layers.PLAYER | Layers.STAFF
+## So weit voraus schaut er auf seinem Weg (m).
+const SIGHT: Array[float] = [0.6, 1.3, 2.1]
+## So viel Weg zum Ausrichten vor einem Platz.
+const RUN_UP := 1.45
+const TRAVEL_HEIGHT := 0.12
+## So hoch über das Fach, bevor er hineinfährt.
+const CLEARANCE := 0.08
+
+var vehicle: Vehicle
+var who: Node3D
+var grid: WalkGrid
+## Leer, solange es läuft; danach Duty.DONE oder warum es nicht geht.
+var result := &""
+
+## Womit es endet, wenn die Schritte durch sind: Ging etwas schief, fährt er erst wieder heraus.
+var _end := &""
+var _moves: Array[Array] = []
+var _way := PackedVector3Array()
+var _speed := 0.0
+var _blocked := 0.0
+var _tries := 0
+var _box := BoxShape3D.new()
+var _query := PhysicsShapeQueryParameters3D.new()
+
+
+func _init(member: Node3D, lanes: WalkGrid) -> void:
+	who = member
+	grid = lanes
+
+
+func board(target: Vehicle) -> void:
+	vehicle = target
+	vehicle.worker = who
+	vehicle.set_physics_process(false)
+	vehicle.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if vehicle.get_rid() not in grid.skip:
+		grid.skip.append(vehicle.get_rid())
+	var led := vehicle as HandJack
+	if led:
+		# Sie geht das letzte Stück selbst an die Deichsel.
+		led.staffed = true
+		led.seat = led.to_local(who.global_position) * Vector3(1, 0, 1)
+	_query.shape = _box
+
+
+func leave() -> void:
+	if is_instance_valid(vehicle):
+		grid.skip.erase(vehicle.get_rid())
+		vehicle.speed = 0.0
+		vehicle.wish = 0.0
+		vehicle.worker = null
+		if vehicle is HandJack:
+			(vehicle as HandJack).let_go()
+		vehicle.set_physics_process(true)
+		vehicle.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	vehicle = null
+	_moves.clear()
+
+
+func is_idle() -> bool:
+	return _moves.is_empty()
+
+
+## Steckt gerade unter einer Palette oder im Regal: Das bringt er erst zu Ende.
+func is_committed() -> bool:
+	return not _moves.is_empty() and result == &"" and _moves[0][0] != Move.DRIVE
+
+
+func cargo() -> Pallet:
+	return vehicle.load_pallet if is_instance_valid(vehicle) and is_instance_valid(vehicle.load_pallet) else null
+
+
+# --- Aufträge -----------------------------------------------------------------------------------
+
+
+func drive(to: Vector3, look := Vector3.INF) -> void:
+	_begin()
+	_moves = [[Move.DRIVE, to]]
+	if look.is_finite():
+		_moves.append([Move.LIFT, vehicle.fork_height, atan2(to.x - look.x, to.z - look.z)])
+
+
+func lift(height: float) -> void:
+	_begin()
+	_moves = [[Move.LIFT, clampf(height, 0.0, vehicle.fork_max), vehicle.rotation.y]]
+
+
+func grab(pallet: Pallet) -> void:
+	_begin()
+	var ends := _ends(pallet.global_transform, vehicle._load_z())
+	if ends.is_empty():
+		result = Duty.NO_WAY
+		return
+	var end := ends[0]
+	var high := maxf(pallet.global_position.y, 0.0)
+	_moves = [[Move.DRIVE, end.at], [Move.LIFT, high, end.yaw], [Move.SLIDE, end.goal], [Move.GRAB, pallet, pallet.global_position],
+			[Move.LIFT, minf(high + TRAVEL_HEIGHT, vehicle.fork_max), end.yaw], [Move.SLIDE, end.at], [Move.LIFT, TRAVEL_HEIGHT, end.yaw]]
+
+
+## slot: {rack, index} oder leer für den Boden.
+func drop(place: Transform3D, slot := {}) -> void:
+	_begin()
+	if cargo() == null:
+		result = Duty.NO_GOODS
+		return
+	if not _is_open(slot):
+		result = Duty.NO_SPACE
+		return
+	var ends := _ends(place, vehicle.to_local(cargo().global_position).z)
+	if ends.is_empty():
+		result = Duty.NO_WAY
+		return
+	var end := ends[0]
+	_moves = [[Move.DRIVE, end.at], [Move.LIFT, minf(maxf(place.origin.y, 0.0) + CLEARANCE, vehicle.fork_max), end.yaw], [Move.SLIDE, end.goal],
+			[Move.DROP, place, slot], [Move.SLIDE, end.at], [Move.LIFT, 0.0, end.yaw]]
+
+
+func _begin() -> void:
+	result = &""
+	_end = Duty.DONE
+	_way.clear()
+	_blocked = 0.0
+	_tries = 0
+
+
+static func _is_open(slot: Dictionary) -> bool:
+	return slot.is_empty() or is_instance_valid(slot.rack) and (slot.rack as Store).is_inside_tree() and (slot.rack as Store).slots[slot.index] == null
+
+
+## Von welcher Seite er herankommt, die nächste zuerst: [{at, goal, yaw}]. deep: Lage der Last am Fahrzeug.
+func _ends(place: Transform3D, deep: float) -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for side: float in [1.0, -1.0]:
+		var out := (place.basis.z * side).normalized()
+		out = Vector3(out.x, 0, out.z).normalized()
+		# So zeigt die Gabel zur Palette, ob sie vorn oder hinten am Fahrzeug sitzt.
+		var back := out * -signf(deep)
+		var goal := Vector3(place.origin.x, 0, place.origin.z) - back * deep
+		var at := goal + out * RUN_UP
+		if grid.is_free(at):
+			found.append({"at": at, "goal": goal, "yaw": atan2(back.x, back.z)})
+	found.sort_custom(func(one: Dictionary, other: Dictionary) -> bool:
+		return vehicle.position.distance_squared_to(one.at) < vehicle.position.distance_squared_to(other.at))
+	return found
+
+
+# --- Fahren -------------------------------------------------------------------------------------
+
+
+func step(delta: float) -> void:
+	var before := vehicle.global_transform
+	if _moves and result == &"":
+		_do(_moves[0], delta)
+	else:
+		_brake(delta)
+	var moved := vehicle.global_position - before.origin
+	vehicle.speed = moved.dot(-vehicle.global_basis.z) / delta
+	var turned := angle_difference(before.basis.get_euler().y, vehicle.global_rotation.y) / delta
+	# Räder, Lenkrad und Hände folgen der Kurve, die er wirklich fährt.
+	var bend := clampf(atan2(turned * vehicle.wheelbase, maxf(absf(vehicle.speed), 0.4)) * (1.0 if vehicle.speed >= 0.0 else -1.0), -vehicle.max_steer, vehicle.max_steer)
+	vehicle.steer = lerpf(vehicle.steer, bend, 1.0 - exp(-8.0 * delta))
+	vehicle.wish = move_toward(vehicle.wish, clampf(vehicle.speed / maxf(_top(), 0.1), -1.0, 1.0), delta * 3.0)
+	vehicle.global_position.y = Hall.ground_at(vehicle.global_position)
+	vehicle._animate(delta)
+	if _moves.is_empty() and result == &"":
+		result = _end
+
+
+func _do(move: Array, delta: float) -> void:
+	match move[0]:
+		Move.DRIVE:
+			_drive(move[1], delta)
+		Move.LIFT:
+			_brake(delta)
+			var turns := _turn_to(move[2], delta)
+			var height := move_toward(vehicle.fork_height, move[1], Vehicle.FORK_SPEED * vehicle.fork_factor * delta)
+			vehicle.lifting = signi(roundi((height - vehicle.fork_height) * 100000.0))
+			vehicle.fork_height = height
+			vehicle.fork.position.y = height
+			if turns and is_equal_approx(height, move[1]):
+				vehicle.lifting = 0
+				_moves.pop_front()
+		Move.SLIDE:
+			_slide(move[1], delta)
+		Move.GRAB:
+			_grab(move[1], move[2])
+		Move.DROP:
+			_drop(move[1], move[2])
+
+
+func _top() -> float:
+	return vehicle.max_forward * vehicle.drive_factor * Balance.CREW_DRIVE.pace * clampf((who as CrewMember).errand.haste(), 0.8, 1.3)
+
+
+func _brake(delta: float) -> void:
+	_speed = move_toward(_speed, 0.0, vehicle.braking * delta)
+
+
+func _drive(goal: Vector3, delta: float) -> void:
+	if vehicle.position.distance_to(goal) < 0.04:
+		_speed = 0.0
+		_way.clear()
+		_moves.pop_front()
+		return
+	if _way.is_empty():
+		if not _find_way(goal):
+			result = Duty.NO_WAY
+		return
+	if _is_blocked(delta):
+		return
+	while _way.size() > 1 and vehicle.position.distance_to(_way[0]) < Balance.CREW_DRIVE.ahead:
+		_way.remove_at(0)
+	var next := _way[0]
+	var gap := next - vehicle.position
+	gap.y = 0.0
+	var yaw := atan2(-gap.x, -gap.z)
+	# Ganz kurze Stücke rollt er so, wie er steht.
+	var turns := gap.length() > 0.3
+	if turns:
+		_turn_to(yaw, delta)
+	var off := absf(angle_difference(vehicle.rotation.y, yaw)) if turns else 0.0
+	var left := gap.length()
+	for i in range(1, _way.size()):
+		left += _way[i - 1].distance_to(_way[i])
+	var want := minf(_top() * clampf(1.0 - off / 0.7, 0.0, 1.0), sqrt(2.0 * vehicle.braking * 0.5 * left) + 0.05)
+	_speed = move_toward(_speed, want, (vehicle.acceleration if want > _speed else vehicle.braking) * delta)
+	vehicle.position += gap.normalized() * minf(_speed * delta, gap.length())
+	if _way.size() == 1 and gap.length() <= 0.04:
+		_way.clear()
+
+
+func _find_way(goal: Vector3) -> bool:
+	_tries += 1
+	if _tries > Balance.CREW_DRIVE.tries:
+		return false
+	var way := grid.path(vehicle.position, goal)
+	way.remove_at(0)
+	_way = way if way else PackedVector3Array([goal])
+	return true
+
+
+## Hält an, bevor es eng wird, und sucht nach einer Weile einen Weg außen herum.
+func _is_blocked(delta: float) -> bool:
+	var thing := _in_sight()
+	if thing == null:
+		_blocked = maxf(_blocked - delta * 0.5, 0.0)
+		return false
+	_brake(delta)
+	_blocked += delta
+	# Stehen sich zwei gegenüber, gibt einer zuerst nach.
+	if _blocked > Balance.CREW_DRIVE.patience + who.get_index() % 4 * 0.6:
+		_blocked = 0.0
+		grid.bar(thing.global_position, 1.3)
+		_way.clear()
+	return true
+
+
+func _in_sight() -> Node3D:
+	for far in SIGHT:
+		var at := vehicle.position
+		for next in _way:
+			var length := at.distance_to(next)
+			at = at.move_toward(next, far)
+			far -= length
+			if far <= 0.0:
+				break
+		var way := at - vehicle.position
+		var thing := _hit(at, atan2(-way.x, -way.z), Vector3(1.0, 1.0, 1.0))
+		if thing:
+			return thing
+	return null
+
+
+func _hit(at: Vector3, yaw: float, room: Vector3) -> Node3D:
+	_box.size = room
+	_query.collision_mask = MASK & ~Layers.WORLD
+	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
+	_query.transform = Transform3D(Basis(Vector3.UP, yaw), at + Vector3.UP * 0.75)
+	var hits := vehicle.get_world_3d().direct_space_state.intersect_shape(_query, 1)
+	return hits[0].collider if hits else null
+
+
+## Gerade hinein oder heraus, langsam. Vor Leuten hält er immer.
+func _slide(goal: Vector3, delta: float) -> void:
+	var gap := goal - vehicle.position
+	gap.y = 0.0
+	if gap.length() < 0.008:
+		vehicle.position = goal
+		_speed = 0.0
+		_moves.pop_front()
+		return
+	_box.size = Vector3(0.9, 1.0, 0.8)
+	_query.collision_mask = Layers.PLAYER | Layers.STAFF | Layers.VEHICLE
+	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
+	_query.transform = Transform3D(vehicle.global_basis, vehicle.position + gap.normalized() * 1.5 + Vector3.UP * 0.75)
+	if vehicle.get_world_3d().direct_space_state.intersect_shape(_query, 1):
+		_brake(delta)
+		_blocked += delta
+		if _blocked > Balance.CREW_DRIVE.patience * 5.0:
+			result = Duty.NO_WAY
+		return
+	_speed = move_toward(_speed, minf(_top() * 0.4, sqrt(1.5 * gap.length()) + 0.03), vehicle.acceleration * delta)
+	vehicle.position += gap.normalized() * minf(_speed * delta, gap.length())
+
+
+func _turn_to(yaw: float, delta: float) -> bool:
+	vehicle.rotation.y = rotate_toward(vehicle.rotation.y, yaw, deg_to_rad(Balance.CREW_DRIVE.turn) * delta)
+	return absf(angle_difference(vehicle.rotation.y, yaw)) < 0.005
+
+
+func _grab(pallet: Variant, from: Vector3) -> void:
+	if not is_instance_valid(pallet) or not (pallet as Pallet).is_inside_tree() or (pallet as Pallet).global_position.distance_to(from) > 0.08:
+		_end = Duty.NO_GOODS
+		_moves.pop_front()
+		return
+	vehicle.grab(pallet)
+	_moves.pop_front()
+
+
+func _drop(place: Transform3D, slot: Dictionary) -> void:
+	if cargo() == null or not _is_open(slot):
+		_end = Duty.NO_GOODS if cargo() == null else Duty.NO_SPACE
+		_moves.pop_front()
+		return
+	var pallet := cargo()
+	# Die Meldung ans Spiel gilt dem Spieler: Punktlandung und Prämie sind seine.
+	vehicle.set_block_signals(true)
+	vehicle._drop(place, slot)
+	vehicle.set_block_signals(false)
+	pallet.reset_physics_interpolation()
+	_moves.pop_front()

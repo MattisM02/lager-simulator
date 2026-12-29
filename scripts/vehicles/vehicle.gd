@@ -87,6 +87,8 @@ var lifting := 0
 var fork_height := 0.0
 var load_pallet: Pallet
 var driver: Player
+## Wer vom Personal darauf sitzt, siehe StaffDrive.
+var worker: Node3D
 ## So viel vom Höchsttempo bleibt bei vollem Einschlag, siehe Balance.
 var curve := 1.0
 var _bend := 0.0
@@ -175,7 +177,7 @@ func _ready() -> void:
 	add_to_group("vehicles")
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	collision_layer = Layers.VEHICLE
-	collision_mask = Layers.SOLID | Layers.WALKERS_ONLY
+	collision_mask = Layers.SOLID | Layers.WALKERS_ONLY | Layers.STAFF
 	body = Node3D.new()
 	add_child(body)
 	fork = Node3D.new()

@@ -761,20 +761,25 @@ func test_whole_staff_walks_around_racks() -> void:
 	var ramp: Rect2 = Flow.areas[Flow.VERSAND] if Flow.dispatch else Hall.outbound_lane(_game.orders[0].lane)
 	var carried := false
 	var reached := false
-	for i in 200:
-		member.order.work = i / 200.0
-		member._shown = member.order.work
-		member.work(0.001, 1000.0)
+	var kinds := member.order.lines.keys()
+	var pallet := member.pallet
+	var packed: Array[StringName] = []
+	for i in 60 * 100:
+		await physics_frames(1)
+		if member.order == null or not is_instance_valid(pallet) or member.pallet != pallet:
+			break
+		packed = pallet.crates.duplicate()
 		carried = carried or member._hands[1].visible
 		reached = reached or ramp.grow(0.6).has_point(Vector2(member.position.x, member.position.z))
 		for rack: Rack in _racks():
 			var local := rack.to_local(member.position)
 			check(absf(local.x) > Rack.LENGTH / 2 or absf(local.z) > 0.55, "läuft bei %.2f durchs Regal" % member.order.work)
+		if packed.size() == 4:
+			break
 	check(carried and reached, "trägt nichts zur Rampe")
 	# In der Reihenfolge des Wegs, wie sie auf dem Zettel steht.
-	var kinds := member.order.lines.keys()
-	check(member.pallet.crates == ([kinds[0], kinds[0], kinds[1], kinds[1]] as Array[StringName]), "Palette falsch gepackt: %s" % [member.pallet.crates])
-	check(not member.pallet.is_in_group("pallets"), "Palette des Personals zählt zum Bestand")
+	check(packed == ([kinds[0], kinds[0], kinds[1], kinds[1]] as Array[StringName]), "Palette falsch gepackt: %s" % [packed])
+	check(not pallet.is_in_group("pallets"), "Palette des Personals zählt zum Bestand")
 
 
 func test_building_survives_saving() -> void:
@@ -1222,7 +1227,6 @@ func test_whole_guide_gets_rid_of_an_empty_pallet_on_the_forklift() -> void:
 	check(step.text == "Nektarinen herunterholen" and step.at.y > 1.0, "Dann zum Fach: %s" % step)
 
 
-## Fehlende Ware steht nur oben im Regal: erst zum Stapler, dann zum Fach, am Boden abstellen, zurück zum BT.
 ## Fehlende Ware steht nur oben im Regal: erst zum Stapler, dann zum Fach, am Boden abstellen, zurück zur Ameise.
 func test_whole_guide_fetches_goods_from_above_with_the_forklift() -> void:
 	await _start(true)
@@ -1360,7 +1364,7 @@ func test_whole_guide_keeps_its_mind_on_the_way() -> void:
 		var pallet := _game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Hall.inbound_place(slot))
 		pallet.fresh = true
 		there.append(pallet)
-	_player.enter(_vehicle("BT"))
+	_player.enter(_vehicle("Ameise"))
 	await physics_frames(3)
 	check(Guide.next_step(_game).text == "Palette aufnehmen", "Zuerst wird eingelagert: %s" % Guide.next_step(_game))
 	var last := there[-1].global_position
@@ -1371,7 +1375,7 @@ func test_whole_guide_keeps_its_mind_on_the_way() -> void:
 	# Neu aufgestiegen, neue Fahrt: Jetzt ist Platz, also erst packen. Eine Lieferung ändert daran nichts.
 	_player.leave()
 	Guide.next_step(_game)
-	_player.enter(_vehicle("BT"))
+	_player.enter(_vehicle("Ameise"))
 	check(Guide.next_step(_game).text == "Leere Palette aufnehmen", "Platz ist da, trotzdem: %s" % Guide.next_step(_game))
 	there[-1].global_position = last
 	await physics_frames(2)
@@ -2591,8 +2595,9 @@ func test_vehicle_horn_on_the_pad_and_heads_turn() -> void:
 	var member := CrewMember.new()
 	_game.add_child(member)
 	member.hear_horn(member.position + Vector3(0, 0, 6))
-	member.work(0.1, 1.0)
-	check(is_equal_approx(absf(member.heading()), PI), "Schaut nicht zur Hupe: %.2f" % member.heading())
+	for i in 85:
+		member.work(1.0 / 60)
+	check(absf(angle_difference(member.heading(), PI)) < 0.1, "Schaut nicht zur Hupe: %.2f" % member.heading())
 
 
 func test_whole_yard_is_wet_after_rain() -> void:
@@ -4170,34 +4175,25 @@ func test_building_staff_walks_around_each_other() -> void:
 	var crew: Crew = _game.get_children().filter(func(node: Node) -> bool: return node is Crew)[0]
 	_game.progress.owned[&"personal"] = 8
 	await _frames(20)
-	var one := crew._members[0]
-	var two := crew._members[1]
 	var resting := crew._members.filter(func(member: CrewMember) -> bool: return member.is_resting())
 	check(not resting.is_empty() and resting.all(func(member: CrewMember) -> bool: return member._avatar._cup.visible), "kein Kaffee in der Pause")
 	# Aufeinander zu, auf derselben Linie.
+	_game.orders.clear()
+	await _frames(5)
+	var one: CrewMember = resting[-1]
+	var two: CrewMember = resting[-2]
 	var a := Vector3(0, 0, 4)
 	var b := Vector3(0, 0, 10)
 	one.position = a
 	two.position = b
-	one._turn = PI
-	two._turn = 0.0
+	one.rest(b)
+	two.rest(a)
 	var nearest := INF
-	for i in 120:
-		var way := i / 119.0
-		one.position = a.lerp(b, way) + one._aside
-		two.position = b.lerp(a, way) + two._aside
-		one.dodge([[two.position, two.heading(), true]], crew._grid, 1.0 / 30)
-		two.dodge([[one.position, one.heading(), false]], crew._grid, 1.0 / 30)
+	for i in 60 * 9:
+		await physics_frames(1)
 		nearest = minf(nearest, one.position.distance_to(two.position))
-	check(one.position.distance_to(b) < 0.25, "kommt nicht auf den Weg zurück: %s" % one.position)
-	# Im echten Ablauf darf der Seitschritt weder verloren gehen noch sich aufaddieren.
-	var idle: CrewMember = resting[-1]
-	var spot := idle.track()
-	idle._aside = Vector3(0.3, 0, 0)
-	idle.position = spot + idle._aside
-	await _frames(10)
-	check(idle.position.distance_to(spot + idle._aside) < 0.01 and idle._aside.length() < 0.31, "Seitschritt verschiebt den Weg: %s" % (idle.position - spot))
-	check(nearest > 0.5, "laufen ineinander: %.2f m" % nearest)
+	check(one.position.distance_to(b) < 0.3 and two.position.distance_to(a) < 0.3, "kommen nicht an: %s, %s" % [one.position, two.position])
+	check(nearest > 0.42, "laufen ineinander: %.2f m" % nearest)
 
 
 func test_plan_staff_tags_do_not_overlap() -> void:
@@ -7652,7 +7648,7 @@ func test_whole_buyer_serves_the_begun_pallet_first() -> void:
 	for pallet: Pallet in _pallets():
 		if &"nektarinen" in pallet.crates or &"zitronen" in pallet.crates:
 			pallet.free()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	if jack.load_pallet:
 		jack.load_pallet.free()
 	var begun := Pallet.create(&"aepfel", 1)
@@ -7677,7 +7673,7 @@ func test_whole_guide_puts_the_last_spare_goods_on_the_floor() -> void:
 	for pallet: Pallet in _pallets():
 		if &"aepfel" in pallet.crates:
 			pallet.free()
-	var jack := _vehicle("BT")
+	var jack := _vehicle("Ameise")
 	if jack.load_pallet:
 		jack.load_pallet.free()
 	var begun := Pallet.create(&"aepfel", 2)

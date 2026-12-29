@@ -7,10 +7,12 @@ const VEHICLE := 4
 const GOODS := 8
 ## Lose Kisten: Sie stoßen überall an, halten aber weder Leute noch Fahrzeuge auf.
 const LOOSE := 16
-## Genaue Umrisse in Traghöhe, siehe LoadRoom.trace: Nur die Kisten in der Hand stoßen daran, Leute und Fahrzeuge nicht.
-const LOAD := 32
 ## Schrägen: Leute und lose Kisten gehen darauf. Fahrzeuge kennen ihre Höhe aus Hall.ground_at().
 const SLOPE := 64
+## Das Personal: Fahrzeuge und Leute stoßen an, für alles andere ist es Luft.
+const STAFF := 128
+## Genaue Umrisse in Traghöhe, siehe LoadRoom.trace: Nur die Kisten in der Hand stoßen daran, Leute und Fahrzeuge nicht.
+const LOAD := 256
 const SOLID := WORLD | VEHICLE | GOODS
 ## Hier kommen Leute durch, Fahrzeuge nicht: der offene Durchgang zum Eingang.
 const WALKERS_ONLY := 32

@@ -747,8 +747,47 @@ const CALL_TRIES := 4
 
 ## Sekunden je Auftrag für jemanden ohne Schulung.
 const WORK_TIME := 80.0
+## Gehtempo ohne Eile (m/s), mit Ware in der Hand der Anteil davon, und um so viel geht jeder anders als der andere.
+const CREW_WALK := 1.45
+const CREW_LADEN := 0.9
+const CREW_OWN_PACE := 0.07
 ## Schneller geht im Team niemand (m/s).
-const CREW_HURRY := 2.6
+const CREW_HURRY := 2.3
+## So kommt man in Gang (m/s²), und so schnell dreht man sich höchstens (rad/s).
+const CREW_START := 4.0
+const CREW_TURN := 4.2
+## Halbe Breite des Körpers beim Gehen (Meter), und ab diesem Abstand zur Ecke geht es schon in den nächsten Abschnitt.
+const CREW_BODY := 0.23
+const CREW_CORNER := 0.5
+## Fahrzeuge: ab dieser Entfernung im Blick (Meter), so viel Abstand hält man, so schnell springt man weg (m/s, m/s²).
+const CREW_SEES := 6.0
+const CREW_CLEARANCE := 0.3
+const CREW_DODGE := 3.0
+const CREW_DODGE_START := 14.0
+## Umwege: So viel länger zählt ein Meter neben Regal oder Wand und einer dort, wo etwas im Weg steht.
+const CREW_WALL_DETOUR := 1.8
+const CREW_BLOCK_DETOUR := 40.0
+## So viel länger als die Luftlinie ist ein Weg im Schnitt.
+const CREW_DETOUR := 1.25
+## So oft sucht man einen anderen Weg, bevor man sich mit dem Platz begnügt.
+const CREW_TRIES := 4
+## Sekunden für hinlangen, anheben, absetzen, loslassen, nach Grip.Phase.
+const CREW_GRIP: Array[float] = [1.0, 0.45, 0.55, 0.6, 0.25]
+## So weit auseinander (m) greifen die Hände höchstens.
+const CREW_SPAN := 0.62
+## So nah (m) tritt man an eine Palette heran, von ihrem Rand.
+const CREW_BESIDE := 0.36
+## Bis zu dieser Höhe (m) nimmt man Ware von Hand, darüber braucht es den Stapler.
+const CREW_REACH := 0.5
+## Geübte gehen höchstens so viel schneller.
+const CREW_BRISK := 1.25
+## So lange überlegt jemand, wenn es nicht weitergeht (s).
+const CREW_THINKS := 1.0
+## Auf- und Absteigen (s).
+const CREW_CLIMB := 0.6
+## Fahren: pace = Teil des Höchsttempos, turn = Grad/s, ahead = so weit voraus (m) zielt man in die Kurve, patience = Sekunden
+## vor einem Hindernis bis zum nächsten Weg, tries = so viele Wege, bis man aufgibt.
+const CREW_DRIVE := {"pace": 0.75, "turn": 95.0, "ahead": 0.7, "patience": 2.0, "tries": 12}
 ## So viel später als der Vordermann geht jeder nach der Ansage oder zur Pause los (Sekunden).
 const CREW_STAGGER := 0.3
 ## Näher als so viele Meter sieht man das Team auch von draußen, etwa durch die Glastür.

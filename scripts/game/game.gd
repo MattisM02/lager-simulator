@@ -1088,7 +1088,8 @@ func _let_staff_work(delta: float) -> void:
 	var finished: Array[Order] = []
 	for order in orders:
 		if order.helper >= 0:
-			order.work += delta * crew.pace(order.helper) * staff.picker_pace(order.helper) * progress.variety.effect(&"staff") / progress.work_time()
+			# Fertig ist, was wirklich auf der Palette liegt; Tempo und Schulung stecken im Gehen und Greifen.
+			order.work = crew.most_done(order)
 			if order.work >= 1.0:
 				finished.append(order)
 	for order in finished:
@@ -1097,11 +1098,12 @@ func _let_staff_work(delta: float) -> void:
 
 ## Verplant die Ware für einen Auftrag, wenn genug davon übrig ist.
 func _take(order: Order, left: Dictionary) -> bool:
+	var there := crew.picked(order)
 	for good: StringName in order.lines:
-		if left.get(good, 0) < order.lines[good]:
+		if left.get(good, 0) < order.lines[good] - there.get(good, 0):
 			return false
 	for good: StringName in order.lines:
-		left[good] -= order.lines[good]
+		left[good] = left.get(good, 0) - (order.lines[good] - there.get(good, 0))
 	return true
 
 
@@ -1240,10 +1242,18 @@ func _all_pallets() -> Array[Pallet]:
 	return result
 
 
+## Räumt eine leere Palette weg.
+func tidy(pallet: Pallet) -> void:
+	pallet.remove_from_group("pallets")
+	pallet.set_carried(true)
+	pallet.queue_free()
+
+
 ## Gebucht wird alles sofort. Nur das Aussehen der Paletten folgt nach und nach, siehe _show_emptied().
 func _ship_by_staff(order: Order) -> void:
+	var there := crew.picked(order)
 	for good: StringName in order.lines:
-		var missing: int = order.lines[good]
+		var missing: int = order.lines[good] - there.get(good, 0)
 		for pallet in pick_sources(good) + staff_cargo():
 			while missing > 0 and good in pallet.crates:
 				pallet.crates.remove_at(pallet.crates.rfind(good))
@@ -1253,15 +1263,13 @@ func _ship_by_staff(order: Order) -> void:
 			if pallet.crates.is_empty() and not flow.keeps_empty(pallet):
 				# Leere Paletten räumt das Personal weg, sonst wäre der Platz verloren. Ab Phase 2 bleiben sie im Fach
 				# stehen, bis der Stapler sie holt.
-				pallet.remove_from_group("pallets")
-				pallet.set_carried(true)
-				pallet.queue_free()
+				tidy(pallet)
 			if missing == 0:
 				break
 	if Flow.dispatch:
 		# Fertig gepackt steht sie am Versandstellplatz. Geld gibt es erst an der Warenabgabe, siehe hand_over().
 		var helper := order.helper
-		flow.pack(order)
+		flow.pack(order, crew.hand_off(order))
 		crew.learn(helper)
 		return
 	if order.job:

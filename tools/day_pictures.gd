@@ -212,8 +212,8 @@ func _run() -> void:
 				await process_frame
 			for i in game.crew.members().size():
 				var member := game.crew.members()[i]
-				member._home = PackedVector3Array([game.crew.canteen_spot(i)])
 				member.position = game.crew.canteen_spot(i)
+				member.rest(member.position)
 		camera.position = view[0]
 		camera.rotation_degrees = Vector3(view[1], view[2], 0)
 		camera.fov = view[3]

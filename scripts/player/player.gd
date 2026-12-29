@@ -175,7 +175,7 @@ func _ready() -> void:
 	add_child(plan_view)
 	add_child(WayOut.new(self))
 	collision_layer = Layers.PLAYER
-	collision_mask = Layers.SOLID | Layers.SLOPE
+	collision_mask = Layers.SOLID | Layers.SLOPE | Layers.STAFF
 	process_physics_priority = 10
 	rig.yaw = global_rotation.y
 	rig.follow(global_position + Vector3.UP * _eye, null, [], 0.0)
@@ -1441,7 +1441,7 @@ func _load_in_view(hit: Dictionary) -> Object:
 func _usable(node: Object) -> bool:
 	if node is Vehicle:
 		# In den Stapler des Einlagerers steigt niemand ein.
-		return carried.is_empty() and (node as Vehicle).is_in_group("vehicles")
+		return carried.is_empty() and (node as Vehicle).worker == null and (node as Vehicle).is_in_group("vehicles")
 	if node is Shards:
 		return true
 	if node is Pallet:
