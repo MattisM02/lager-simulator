@@ -7,14 +7,15 @@ extends RefCounted
 ## order: Sekunden je eigenem Auftrag ohne Ausbau, vom Holen der Palette bis zum Tor. Der Bot misst 54 s im
 ## eingerichteten Lager ohne Umwege; Menschen schauen, planen und verfahren sich.
 ## store: Sekunden je selbst eingelagerter Palette. idle: Anteil der Zeit für Planung, Laden und Umsehen.
+## around: Sekunden je Arbeitstag vor und nach der Schicht, also Umziehen, Ansage, Heimweg und Bilanz.
 ## haste, clean, precise, rush, call: Anteil der Gelegenheiten, die gelingen. keep: Anteil der Aufträge, bei
 ## denen die Serie hält. quirk: Anteil der Besonderheiten, die auf der leichtesten Stufe gelingen.
 const PLAYERS := {
-	&"ruhig": {"order": 150.0, "store": 60.0, "idle": 0.35, "haste": 0.15, "clean": 0.5, "precise": 0.1, "rush": 0.4, "call": 0.2, "keep": 0.3, "quirk": 0.5, "save": 1.6},
-	&"normal": {"order": 95.0, "store": 40.0, "idle": 0.25, "haste": 0.35, "clean": 0.7, "precise": 0.25, "rush": 0.7, "call": 0.5, "keep": 0.65, "quirk": 0.7, "save": 1.3},
-	&"geuebt": {"order": 62.0, "store": 28.0, "idle": 0.12, "haste": 0.6, "clean": 0.9, "precise": 0.5, "rush": 0.9, "call": 0.8, "keep": 0.9, "quirk": 0.85, "save": 1.1},
+	&"ruhig": {"order": 150.0, "store": 60.0, "idle": 0.35, "haste": 0.15, "clean": 0.5, "precise": 0.1, "rush": 0.4, "call": 0.2, "keep": 0.3, "quirk": 0.5, "save": 1.6, "around": 170.0},
+	&"normal": {"order": 95.0, "store": 40.0, "idle": 0.25, "haste": 0.35, "clean": 0.7, "precise": 0.25, "rush": 0.7, "call": 0.5, "keep": 0.65, "quirk": 0.7, "save": 1.3, "around": 130.0},
+	&"geuebt": {"order": 62.0, "store": 28.0, "idle": 0.12, "haste": 0.6, "clean": 0.9, "precise": 0.5, "rush": 0.9, "call": 0.8, "keep": 0.9, "quirk": 0.85, "save": 1.1, "around": 60.0},
 	# Nur zum Abgleich mit tools/play_first_order.gd: Der packt und fährt, kauft aber nichts und lagert nichts ein.
-	&"bot": {"order": 54.0, "store": 0.0, "idle": 0.0, "haste": 0.75, "clean": 1.0, "precise": 0.0, "rush": 1.0, "call": 0.0, "keep": 1.0, "quirk": 0.0, "save": INF},
+	&"bot": {"order": 54.0, "store": 0.0, "idle": 0.0, "haste": 0.75, "clean": 1.0, "precise": 0.0, "rush": 1.0, "call": 0.0, "keep": 1.0, "quirk": 0.0, "save": INF, "around": 0.0},
 }
 ## Woraus die Zeit für einen Auftrag besteht. Fahren wird mit Motoren kürzer, Gehen mit Schuhen, Greifen mit dem Tragegurt.
 const DRIVING := 0.45
@@ -93,6 +94,7 @@ func _init(player: StringName, seed_value := 1) -> void:
 	progress.variety.appeared.connect(func(id: StringName) -> void: _note("besonders %s" % id, &"koennen"))
 	progress.variety.grade_reached.connect(func(id: StringName, grade: int) -> void: _note("besonders %s Stufe %d" % [id, grade + 1], &"koennen"))
 	progress.variety.day_began.connect(func(id: StringName) -> void:
+		time += float(_type.around)
 		if id != &"normal":
 			_note("tag %s" % id, &"koennen"))
 	progress.good_leveled.connect(func(good: StringName, level: int) -> void: _note("ware %s %d" % [good, level], &"zahl"))

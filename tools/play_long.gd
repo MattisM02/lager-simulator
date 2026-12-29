@@ -13,6 +13,8 @@ const MAIN_WAY := Vector3(5.5, 0, 7)
 const GIVE_UP := 60 * 300
 
 var _means_of: Dictionary
+var _days := 0
+var _off_since := 0
 var _kind := &"normal"
 var _clock := 0
 var _seen_news := {}
@@ -58,8 +60,9 @@ func _run() -> void:
 			var open := _game.orders.filter(func(order: Order) -> bool: return order.helper < 0 and order.quirks.is_empty() and order.rush <= 0.0).size()
 			_crew_waits += mini(there - busy, open)
 		_frame += 1
-		_turn()
-		if _clock % 60 == 0:
+		if not _between_shifts():
+			_turn()
+		if _clock % 60 == 0 and _game.day.is_working():
 			_order_goods()
 			_shop()
 			if Model.wants_to_move(_game.progress) and _player.carried.is_empty():
@@ -78,7 +81,7 @@ func _open(progress: Dictionary) -> void:
 	_player = _game.get_node("Player")
 	_player.capture_mouse = false
 	if progress:
-		_game._saved = {"progress": progress}
+		_game._saved = {"progress": progress, "day": {"number": _days + 1}}
 	root.add_child(_game)
 	_hud = _game.get_node("Hud")
 	_game.rng.seed = _seed + _game.progress.site * 100
@@ -99,8 +102,44 @@ func _open(progress: Dictionary) -> void:
 	_shipped = now.stat(&"own")
 	_game.crew._grid.scan(_game.hall.floor_rect())
 	_mark = {"earned": now.stat(&"earned"), "own": now.stat(&"own"), "all": now.stat(&"shipped")}
+	_game.day.rides = false
+	_game.day.arrive()
 	for i in 60:
 		await physics_frame
+
+
+## Zwischen Feierabend und Ansage: Er überspringt die Wege und zählt dafür die Zeit, die sein Spielertyp braucht.
+## Falsch, solange gearbeitet wird; ausstempeln geht er wie jeder über die Wegweiser.
+func _between_shifts() -> bool:
+	var day := _game.day
+	if day.is_working():
+		if _off_since > 0:
+			_key(KEY_ENTER, false)
+			_release()
+			var around := roundi(float(_means_of.around) * 60.0) - (_clock - _off_since)
+			_clock += maxi(around, 0)
+			_off_since = 0
+			_days = day.number
+			_begun = _clock
+			_still = _clock
+			_goal = Vector3.INF
+			print("TAG %d um %.3f h: %s" % [day.number, _clock / 216000.0, _game.progress.variety.today])
+		return false
+	if _off_since == 0:
+		_off_since = _clock
+		_release()
+	if _hud._meeting.is_open:
+		_key(KEY_ENTER, false)
+		if _clock % 60 == 0:
+			_tap("E", 3)
+	elif day.phase == Day.Phase.HOME:
+		day.go_on()
+	else:
+		_key(KEY_ENTER, true)
+	if _clock - _off_since > GIVE_UP:
+		print("TAG HÄNGT %.3f h in Abschnitt %d" % [_clock / 216000.0, day.phase])
+		quit(1)
+	return true
 
 
 func _new(id: String) -> void:
@@ -120,7 +159,7 @@ func _turn() -> void:
 		var storing := _storing_time() if _fresh() else 0.0
 		_pause = roundi((storing + (span + storing) * float(_means_of.idle) / (1.0 - float(_means_of.idle))) * 60.0)
 		_release()
-	if _pause > 0:
+	if _pause > 0 and not _game.day.is_over():
 		_pause -= 1
 		_still = _clock
 		if _player.vehicle and absf(_player.vehicle.speed) > 0.05:
