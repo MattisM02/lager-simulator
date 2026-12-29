@@ -18,6 +18,7 @@ var _rest: Array[Pallet] = []
 var _parts := {}
 ## Ein Tastendruck hebt nur einmal.
 var _took := false
+var _foot_light: OmniLight3D
 
 
 func _build() -> void:
@@ -62,6 +63,14 @@ func _build() -> void:
 		feet.append(_grip(pedal, Vector3(BtModel.PEDAL_BACK, 0.012, 0)))
 		feet.back().rotation.y = seat_turn
 		feet.back().set_meta(WorkerRig.TILTS, true)
+	# Kleine Leuchte im Fußraum, an nur für den eigenen Blick aus der Kabine.
+	_foot_light = OmniLight3D.new()
+	_foot_light.position = Vector3(BtModel.FEET[0].x - 0.1, BtModel.FLOOR + 0.42, BtModel.SEAT.z)
+	_foot_light.omni_range = 0.85
+	_foot_light.light_energy = Balance.FOOT_LIGHT
+	_foot_light.light_color = Color(1.0, 0.95, 0.86)
+	_foot_light.visible = false
+	body.add_child(_foot_light)
 	# Rumpf, darüber Lehne und Fahrer: Zusammen sind sie gut 2,7 m hoch.
 	const LOW := 0.06
 	var top := BtModel.EYE.y + HELMET
@@ -71,6 +80,7 @@ func _build() -> void:
 
 
 func _animate(delta: float) -> void:
+	_foot_light.visible = driver != null and driver.rig.is_first_person()
 	_parts.drive.rotation.y = steer
 	_parts.knob.rotation.y = _crank()
 	hands[0].position = _parts.knob.transform * BtModel.CRANK

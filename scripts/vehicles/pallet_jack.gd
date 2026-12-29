@@ -252,5 +252,5 @@ func show_orders(orders: Array[Order], pay := Callable()) -> void:
 
 
 func _animate(delta: float) -> void:
-	_wheel.rotation.y = steer * Balance.TILLER_TURN
+	_tiller.turned = steer * Balance.TILLER_TURN
 	_tiller.set_state(wish, lifting, sounds.is_honking(), delta)

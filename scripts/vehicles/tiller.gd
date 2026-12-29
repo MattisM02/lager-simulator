@@ -12,7 +12,11 @@ const SWITCH := Vector3(0.157, 0, -0.034)
 const SWITCH_SIZE := 0.025
 ## So weit vor dem höchsten Punkt des Schalters liegt die Daumenkuppe (rad).
 const THUMB_AT := 0.05
-const GRIP := Vector3(0.167, 0, 0.027)
+## Mitte des Bügels: Um sie dreht er sich wie ein Lenkrad.
+const CENTRE := Vector3(0, 0, -0.02)
+## Freie Stellen für die linke Hand, siehe WheelHands: der Griff und das Stück zwischen Tastenfeld und gegenüberliegendem Schalter.
+const HOME := 1.84
+const FREE := -0.88
 ## Tasten: x links und rechts, z für heben und senken, Höhe der Oberfläche.
 const KEYS := Vector3(0.0225, 0.023, -0.088)
 const KEY_DOWN := -0.04
@@ -26,6 +30,9 @@ var _thumbs: Array[Node3D] = []
 var _press := 0.0
 var _goal := Vector3.ZERO
 var _stay := 0.0
+## Winkel des Rads, positiv nach links.
+var turned := 0.0
+var holds := WheelHands.new(HOME, [HOME, FREE])
 
 
 func _init() -> void:
@@ -120,6 +127,11 @@ func _key(at: Vector3, up: bool) -> Node3D:
 
 ## wish: Fahrwunsch von −1 (zurück) bis 1 (vor), lift: 1 hebt, −1 senkt, horn: Hupe gedrückt.
 func set_state(wish: float, lift: int, horn: bool, delta: float) -> void:
+	basis = Basis(Vector3.UP, turned)
+	position = CENTRE - basis * CENTRE
+	holds.update(turned, delta)
+	# So steht, was zum Fahrer hin ausgerichtet bleibt, im gedrehten Rad.
+	var upright := Basis(Vector3.UP, -turned)
 	for i in 2:
 		# Beide Schalter sitzen auf einer Welle.
 		_switches[i].rotation.x = -wish * Balance.THUMB_TURN
@@ -135,16 +147,39 @@ func set_state(wish: float, lift: int, horn: bool, delta: float) -> void:
 	for i in 2:
 		var side := -1.0 if i == 0 else 1.0
 		var on_switch := to_local_of(_switches[i], Vector3(side * -0.004, cos(THUMB_AT), sin(THUMB_AT)) * Vector3(1, SWITCH_SIZE + 0.005, SWITCH_SIZE + 0.005))
-		var at := GRIP * Vector3(side, 1, 1)
-		var hold := HandGrip.frame(Vector3(side * -0.1, 0, -1), Vector3(side, Balance.HAND_TILT, 0))
+		var place := holds.place(i)
+		var home := holds.at_home(i)
+		var mirror := Vector3(-side, 1, 1)
+		var out := Vector3(-sin(place), 0, -cos(place)) * mirror
+		var at := _rim(place) * mirror
+		var along := Vector3(cos(place), 0, -sin(place)) * mirror
+		# Oben liegt die Hand von oben auf dem Kranz, an der Seite von außen.
+		var level := sin(clampf(place - side * turned, 0.0, PI))
+		var hold := HandGrip.frame(along, out * lerpf(0.15, 1.0, level) + Vector3.UP * Balance.HAND_TILT)
+		on_switch = (at + along * 0.052 + hold.y * (TUBE + 0.008)).lerp(on_switch, home)
+		grips[i].radius = TUBE + holds.open(i) * Balance.REGRIP_OPEN
 		if i == 0 and _press > 0.0:
 			# Nur die linke Hand verlässt den Griff, die rechte fährt weiter.
 			var part := smoothstep(0.0, 1.0, _press)
-			at = at.lerp(Vector3(_goal.x - 0.05, 0.014, _goal.z + 0.042), part)
-			on_switch = on_switch.lerp(_goal + Vector3(0, 0.0065, 0.004), part)
-			hold = hold.slerp(HandGrip.frame(Vector3(0.35, 0, -1), Vector3(-1, 0.7, 0)), part)
+			at = at.lerp(_goal + upright * Vector3(-0.05, 0.014 - _goal.y, 0.042), part)
+			on_switch = on_switch.lerp(_goal + upright * Vector3(0, 0.0065, 0.004), part)
+			hold = hold.slerp(upright * HandGrip.frame(Vector3(0.35, 0, -1), Vector3(-1, 0.7, 0)), part)
 		grips[i].transform = Transform3D(hold, at)
 		_thumbs[i].position = on_switch
+
+
+## Mitte des Rohrs an einer Stelle des Kranzes, gezählt wie für die linke Hand.
+static func _rim(place: float) -> Vector3:
+	var side := -1.0 if place >= 0.0 else 1.0
+	var from := LOOP[0]
+	for point in LOOP.slice(1):
+		var a := atan2(from.x, CENTRE.z - from.y)
+		var b := atan2(point.x, CENTRE.z - point.y)
+		if absf(place) <= b:
+			var part := from.lerp(point, inverse_lerp(a, b, absf(place)))
+			return Vector3(side * part.x, 0, part.y)
+		from = point
+	return Vector3(side * from.x, 0, from.y)
 
 
 ## Punkt eines Schalters im Raum des Griffs, auch wenn der noch nicht im Baum hängt.

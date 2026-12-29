@@ -22,13 +22,13 @@ const HIP := SEAT + Vector3(-0.04, 0.105, 0)
 ## Links, rechts. Links vom Fahrer liegt die Stirnseite.
 const FEET: Array[Vector3] = [SEAT + Vector3(0.38, -0.325, -0.19), SEAT + Vector3(0.38, -0.325, 0.07)]
 ## Beides vor dem linken Arm, damit man es auch beim Blick in Fahrtrichtung sieht.
-const HANDS: Array[Vector3] = [SEAT + Vector3(0.31, 0.312, -0.33), SEAT + Vector3(0.33, 0.312, -0.08)]
+const HANDS: Array[Vector3] = [SEAT + Vector3(0.31, 0.42, -0.36), SEAT + Vector3(0.33, 0.312, -0.08)]
 const EYE := SEAT + Vector3(0.07, 0.885, 0)
 ## So weit ist die Figur gegenüber der Fahrtrichtung gedreht (um Y).
 const SEAT_TURN := -PI / 2
-const KNOB := SEAT + Vector3(0.31, 0.265, -0.33)
+const KNOB := SEAT + Vector3(0.31, 0.35, -0.36)
 ## Der Knauf sitzt am Rand der Kurbel; so liegt seine Mitte in ihrem Raum.
-const CRANK := Vector3(0, 0.052, -0.072)
+const CRANK := Vector3(0, 0.07, -0.078)
 ## Gelenk des Gabelhebels und der Kugel darauf; Ferse und Sohle auf den Pedalen, links geht es zur Stirnseite, rechts zur Gabel.
 const LEVER := SEAT + Vector3(0.33, 0.25, -0.08)
 const LEVER_BALL := Vector3(0, 0.064, 0)
@@ -398,7 +398,8 @@ static func _seat(hull: Geo, look: Dictionary) -> void:
 static func _desk(hull: Geo, look: Dictionary) -> void:
 	# Schmal gehalten, damit man zwischen ihnen auf Füße und Pedale sieht.
 	var crank := HANDS[0] - SEAT
-	hull.cylinder(look.dark, 0.05, 0.05, Vector3(crank.x, 0.232, crank.z), Vector3.ZERO, 0.036, 24)
+	hull.cylinder(look.dark, 0.05, 0.05, Vector3(crank.x, KNOB.y - SEAT.y - 0.033, crank.z), Vector3.ZERO, 0.036, 24)
+	hull.cylinder(look.dark, 0.03, 0.1, Vector3(crank.x, 0.25, crank.z), Vector3.ZERO, -1.0, 20)
 	hull.box(look.dark, Vector3(0.2, 0.04, 0.085), Vector3(crank.x + 0.1, 0.2, crank.z), Vector3.ZERO, 0.016)
 	hull.box(look.dark, Vector3(0.24, 0.05, 0.15), Vector3(0.42, 0.22, HANDS[1].z - SEAT.z), Vector3.ZERO, 0.02)
 	for z: float in [crank.z, HANDS[1].z - SEAT.z]:
@@ -509,7 +510,7 @@ static func _moving(body: Node3D, look: Dictionary) -> Dictionary:
 		disc.rod(look.steel, 0.006, way * 0.02 + Vector3.UP * 0.014, way * 0.082 + Vector3.UP * 0.014, 8)
 	disc.cylinder(Geo.material(YELLOW, 0.4), 0.014, 0.003, Vector3(0, 0.0235, 0), Vector3.ZERO, -1.0, 18)
 	# Drehknauf, den die Hand umfasst
-	disc.cylinder(look.steel, 0.007, 0.02, Vector3(0, 0.027, CRANK.z), Vector3.ZERO, -1.0, 10)
+	disc.cylinder(look.steel, 0.008, 0.04, Vector3(0, 0.034, CRANK.z), Vector3.ZERO, -1.0, 10)
 	disc.cylinder(rim, 0.019, 0.026, Vector3(0, CRANK.y - 0.006, CRANK.z), Vector3.ZERO, 0.025, 20)
 	disc.sphere(rim, 0.025, CRANK + Vector3(0, 0.007, 0), Vector3(1, 0.66, 1), 20)
 	disc.instance(knob, "Disc")
