@@ -105,6 +105,8 @@ func refresh(progress: Progress) -> void:
 		# Einen Tag, den es noch nie gab, verrät die Sammlung nicht.
 		# Bei „Zu Gast: …“ reicht hier der Ort.
 		(_days[id] as Tile).show_state(tr(Variety.DAYS[id].name).get_slice(": ", tr(Variety.DAYS[id].name).get_slice_count(": ") - 1) if variety.seen.has(id) else "?", have, str(best) if best > 0 else "")
+	for id: StringName in _days:
+		(_days[id] as Tile).tooltip_text = Briefing.whole(id, 1) if variety.seen.has(id) else ""
 	_day_sum.text = "%d / %d" % [sum, _days.size() * Rarities.MEDALS.size()]
 	_show_twins(variety)
 
@@ -123,3 +125,4 @@ func _show_twins(variety: Variety) -> void:
 		_twins[i].visible = i < open.size()
 		if _twins[i].visible:
 			_twins[i].show_state(Variety.day_name(open[i]), best.call(open[i]))
+			_twins[i].tooltip_text = Briefing.whole(open[i], 1)

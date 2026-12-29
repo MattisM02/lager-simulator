@@ -402,3 +402,24 @@ func test_a_double_day_is_shown() -> void:
 	shop._show_page(3)
 	await physics_frames(5)
 	check_fits(shop)
+
+
+## Die Karte bleibt kurz: höchstens drei Wirkungen, ein Nachteil ist immer dabei. Alles steht im Hinweis und in der Sammlung.
+func test_day_cards_show_three_effects() -> void:
+	var days: Array = Variety.DAYS.keys()
+	var cut := 0
+	for one: StringName in days:
+		for other: StringName in days:
+			var id := one if one == other else StringName("%s+%s" % [one, other])
+			if not Variety.is_day(id):
+				continue
+			var effects := Briefing.day_effects(id)
+			var all := Briefing.lines(effects, 4)
+			var top := Briefing.top_lines(effects, 4)
+			check(top.size() == mini(all.size(), Briefing.MOST_LINES), "%s: %d Zeilen" % [id, top.size()])
+			check(top.all(func(line: Array) -> bool: return line in all), "%s: Karte sagt etwas anderes" % id)
+			var bad := func(line: Array) -> bool: return not line[2]
+			check(all.any(bad) == top.any(bad), "%s verschweigt den Nachteil" % id)
+			check(Briefing.whole(id, 4).split("\n", false).size() == all.size(), "%s: Der Hinweis ist nicht vollständig" % id)
+			cut += int(all.size() > Briefing.MOST_LINES)
+	check(cut > 20, "Nur %d Karten sind gekürzt" % cut)

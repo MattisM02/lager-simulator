@@ -38,6 +38,10 @@ static func focuses(number: int, staff: int) -> Array[StringName]:
 	return [&"tempo", &"sorgfalt", &"anlernen" if staff > 0 and number % 2 == 0 else &"auffuellen"]
 
 
+## So viele Wirkungen stehen höchstens auf einer Karte.
+const MOST_LINES := 3
+
+
 ## [Betrag, Text, gut?] je Wirkung, so wie sie auf der Karte steht. Ohne Personal fällt weg, was nur das Personal betrifft.
 static func lines(effects: Dictionary, staff: int) -> Array:
 	var result := []
@@ -53,6 +57,26 @@ static func lines(effects: Dictionary, staff: int) -> Array:
 			var amount := Ui.times(factor) if factor >= 2.0 else Words.of("%s%d %%") % ["+" if change > 0 else "−", absi(change)]
 			result.append([amount, EFFECTS[id][0], (change > 0) == EFFECTS[id][1]])
 	return result
+
+
+## Die stärksten Wirkungen für die Karte, in alter Reihenfolge. Gibt es einen Nachteil, ist immer einer dabei.
+static func top_lines(effects: Dictionary, staff: int) -> Array:
+	var ids := effects.keys().filter(func(id: StringName) -> bool: return not lines({id: effects[id]}, staff).is_empty())
+	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return absf(log(effects[a])) > absf(log(effects[b])))
+	var is_bad := func(id: StringName) -> bool: return not lines({id: effects[id]}, staff)[0][2]
+	var top := ids.slice(0, MOST_LINES)
+	if ids.any(is_bad) and not top.any(is_bad):
+		top[-1] = ids.filter(is_bad)[0]
+	var shown := {}
+	for id: StringName in effects:
+		if id in top:
+			shown[id] = effects[id]
+	return lines(shown, staff)
+
+
+## Alles zusammen, je Wirkung eine Zeile: als Hinweis an der Karte und in der Sammlung.
+static func whole(id: StringName, staff: int) -> String:
+	return "\n".join(lines(day_effects(id), staff).map(func(line: Array) -> String: return "%s %s" % [line[0], Words.of(line[1])]))
 
 
 ## Faktoren des Tages. Zu Gast an einem anderen Standort gelten dessen.
