@@ -484,6 +484,10 @@ const DAY_MORNING := 45.0
 const DAY_FIRST_ORDER := 4.0
 ## Taste so lange halten, um den Weg am Morgen oder zum Auto zu überspringen.
 const DAY_SKIP := 0.7
+## In die Planung von oben kommt man nur aus der Halle. So weit (m) um sie herum zählt noch dazu, im Norden der Ladehof.
+const PLAN_ONLY_IN_HALL := true
+const PLAN_AROUND := 2.5
+const PLAN_YARD := 16.0
 ## Tagesziel zur Ansage: so viel vom Vortag muss es werden, und so viel vom Verdienst des Tages gibt es dafür dazu.
 const DAY_GOAL_SHARE := 0.9
 const DAY_GOAL_BONUS := 0.1

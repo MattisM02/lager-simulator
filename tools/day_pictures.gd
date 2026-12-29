@@ -8,7 +8,7 @@ const VIEWS := {
 	"oben": [Vector3(32, 49, 12.0), -90.0, -90.0, 50.0, true],
 	"schraeg": [Vector3(20, 26, 40), -42.0, -28.0, 55.0, true],
 	"aussen": [Vector3(26.0, 2.4, 37.0), -8.0, -20.0, 70.0, false],
-	"auto": [Vector3(31.8, -1.35, 22.4), 4.0, 14.0, 75.0, false],
+	"auto": [Vector3(30.9, -1.35, 22.7), 9.0, 7.0, 75.0, false],
 	"treppe": [Vector3(28.4, -1.35, 25.0), 6.0, -22.0, 75.0, false],
 	"flur": [Vector3(33.2, 1.65, 17.0), -4.0, 0.0, 75.0, false],
 	"flur_sued": [Vector3(33.2, 1.65, 9.5), -2.0, 180.0, 75.0, false],
@@ -48,6 +48,7 @@ const VIEWS := {
 	"planung": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"bilanz": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"wette": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
+	"umziehen": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"besprechung": [Vector3(0, 1.65, 0), -6.0, 90.0, 75.0, false],
 	"mittag": [Vector3(35.4, 1.65, 17.3), -8.0, -45.0, 80.0, false],
 	"zufahrt": [Vector3(27.2, 1.2, 58.5), -8.0, 0.0, 65.0, false],
@@ -177,7 +178,7 @@ func _run() -> void:
 			await _ride(game, args)
 			camera.make_current()
 			continue
-		if name in ["karten", "planung", "bilanz", "wette"]:
+		if name in ["karten", "planung", "bilanz", "wette", "umziehen"]:
 			await _show(game, args[0], name)
 			camera.make_current()
 			continue
@@ -267,6 +268,19 @@ func _show(game: Game, folder: String, name: String) -> void:
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(folder.path_join("wette_%d.png" % taken))
 			game.day.use()
+		return
+	if name == "umziehen":
+		# Vor dem Wechsel und danach
+		game.day.number = 3
+		game.day.arrive()
+		game.day._put(Entrance.MEN_LOCKER, 0.0)
+		game.day.use()
+		for after in 2:
+			var until := game.day._busy - (Day.CHANGE_TIME * 0.33 if after == 0 else Day.CHANGE_TIME - 0.45)
+			while game.day._busy > until and game.day._busy > 0.0:
+				await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(folder.path_join("umziehen_%d.png" % after))
 		return
 	if name == "bilanz":
 		game.day.bet.offer(3, 0)

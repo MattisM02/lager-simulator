@@ -83,10 +83,10 @@ const PLOT := Rect2(24.9, -6.0, 20.6, 65.6)
 
 ## Eigener Wagen und die Stelle neben der Fahrertür.
 const CAR := Vector3(32.75, PARKING_Y, BAYS_NORTH + BAY / 2)
-const CAR_SPOT := Vector3(32.4, PARKING_Y, BAYS_NORTH - 0.05)
-const CAR_YAW := 0.32
-const MEN_LOCKER := Vector3(29.6, FLOOR, 13.05)
-const WOMEN_LOCKER := Vector3(37.6, FLOOR, -4.85)
+const CAR_SPOT := Vector3(30.9, PARKING_Y, BAYS_NORTH + 0.1)
+const CAR_YAW := 0.12
+const MEN_LOCKER := Vector3(29.6, FLOOR, 12.6)
+const WOMEN_LOCKER := Vector3(37.6, FLOOR, -4.4)
 ## Die Stempeluhr hängt in der Halle neben der Öffnung: 1 = links, wenn man aus dem Flur hereinkommt, -1 = rechts.
 const CLOCK_SIDE := 1.0
 const CLOCK := Vector3(23.1, 0, HALL_DOOR + CLOCK_SIDE * (Hall.EAST_OPENING.x / 2 + 1.2))
@@ -122,7 +122,7 @@ var _game: Game
 var _car: MeshInstance3D
 var _canteen: SoundMix.Loop
 var _canteen_level := Balance.CANTEEN_LEVEL.x
-var _lockers: Array[Node3D] = []
+var _lockers: Array[Array] = []
 var _hand: Node3D
 
 
@@ -947,20 +947,34 @@ func inside() -> Node3D:
 	return _inside
 
 
-## Offene Spindtüren, zum Zeigen beim Umziehen.
-func add_locker(leaf: Node3D) -> void:
-	_lockers.append(leaf)
+## Eigener Spind: die Tür und wo seine Sachen hängen.
+func add_locker(leaf: Node3D, inside: Node3D) -> void:
+	_lockers.append([leaf, inside])
 
 
-func swing_locker(near: Vector3) -> void:
-	for leaf in _lockers:
-		if leaf.global_position.distance_to(near) < 3.0:
-			Noises.play(self, &"locker_open", leaf.global_position)
-			var tween := leaf.create_tween()
-			tween.tween_property(leaf, "rotation:y", leaf.get_meta("open"), 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			tween.tween_interval(0.8)
-			tween.tween_property(leaf, "rotation:y", 0.0, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-			tween.tween_callback(func() -> void: Noises.play(self, &"locker_close", leaf.global_position))
+## Umziehen am Spind bei near: Erst hängt dort, was man anziehen will. Während der Blick abgedunkelt ist,
+## wechselt es gegen das, was man anhatte. seconds: bis zum Wechsel. Beides wie von Avatar.clothes().
+func swing_locker(near: Vector3, hanging: Dictionary, left: Dictionary, seconds: float) -> void:
+	for entry in _lockers:
+		var leaf: Node3D = entry[0]
+		var inside: Node3D = entry[1]
+		if leaf.global_position.distance_to(near) > 3.0:
+			continue
+		_hang(inside, hanging)
+		Noises.play(self, &"locker_open", leaf.global_position)
+		var tween := leaf.create_tween()
+		tween.tween_property(leaf, "rotation:y", leaf.get_meta("open"), 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tween.tween_interval(maxf(seconds - 0.3, 0.0))
+		tween.tween_callback(_hang.bind(inside, left))
+		tween.tween_interval(1.2)
+		tween.tween_property(leaf, "rotation:y", 0.0, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tween.tween_callback(func() -> void: Noises.play(self, &"locker_close", leaf.global_position))
+
+
+func _hang(inside: Node3D, look: Dictionary) -> void:
+	for old in inside.get_children():
+		old.free()
+	inside.add_child(Clothes.new(look))
 
 
 ## Zeiger der großen Uhr über der Stempeluhr.

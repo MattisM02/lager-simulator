@@ -124,11 +124,6 @@ func _locker(at: Vector3, yaw: float, own := false) -> void:
 	for y: float in [0.06, 1.48, LOCKER.y - 0.01]:
 		_geo.box(body, Vector3(LOCKER.x - 0.01, 0.014, LOCKER.z), put.call(0, y, 0), turn)
 	_geo.box(body, Vector3(LOCKER.x, LOCKER.y, 0.01), put.call(0, LOCKER.y / 2, -front), turn)
-	_geo.box(Geo.paint(Color(1.0, 0.35, 0.02)), Vector3(0.09, 0.62, 0.32), put.call(0.05, 1.08, -0.02), turn, 0.03)
-	_geo.box(Geo.material(Color(0.8, 0.82, 0.8), 0.3), Vector3(0.094, 0.05, 0.325), put.call(0.05, 0.98, -0.02), turn, 0.01)
-	for x: float in [-0.08, 0.07]:
-		_geo.box(_dark, Vector3(0.1, 0.1, 0.27), put.call(x, 0.12, 0.02), turn, 0.03)
-	_geo.sphere(Geo.material(Color(0.92, 0.75, 0.1), 0.35), 0.13, put.call(0, 1.56, 0), Vector3(0.9, 0.75, 1.1))
 	var hinge := Node3D.new()
 	_home.inside().add_child(hinge)
 	hinge.transform = Transform3D(basis, put.call(-LOCKER.x / 2 + 0.01, 0, front))
@@ -140,7 +135,11 @@ func _locker(at: Vector3, yaw: float, own := false) -> void:
 	leaf.box(_steel, Vector3(0.02, 0.09, 0.02), Vector3(LOCKER.x - 0.05, 0.98, 0.022), Vector3.ZERO, 0.004)
 	leaf.instance(swing).layers = Layers.INDOOR
 	swing.set_meta("open", -1.9)
-	_home.add_locker(swing)
+	# Hier hängt, was beim Umziehen zu sehen ist, siehe Entrance.swing_locker().
+	var inside := Node3D.new()
+	inside.transform = Transform3D(basis, at)
+	_home.inside().add_child(inside)
+	_home.add_locker(swing, inside)
 
 
 ## Stahlrohrregal mit Kartons und Kanistern.
@@ -424,6 +423,7 @@ func _canteen() -> void:
 
 
 func _passage() -> void:
+	HallSounds.passages.assign([Vector3(Hall.EAST + 0.2, 1.5, Entrance.HALL_DOOR)])
 	# Letzter Blick vor dem Lager: Hinweis auf Weste und Schuhe, Gummimatte
 	_geo.box(Geo.material(Color(0.07, 0.07, 0.075), 1.0), Vector3(1.8, 0.012, 2.2), Vector3(25.7, 0.006, Entrance.HALL_DOOR))
 	# Gelbe Kante an der Öffnung: Hier hören die Fahrwege auf, die Laibung ist angestoßen.

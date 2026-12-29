@@ -23,7 +23,7 @@ func test_a_morning_leads_from_the_car_to_the_hall() -> void:
 	await _follow(func() -> bool: return "Umziehen" in _day.offer())
 	check("Umziehen" in _day.offer(), "Am Spind fehlt der Hinweis, steht bei %s" % _player.global_position)
 	_tap(KEY_E)
-	await physics_frames(70)
+	await physics_frames(roundi(Day.CHANGE_TIME * 60.0) + 10)
 	check(_day.changed, "Nicht umgezogen")
 	await _follow(func() -> bool: return "Einstempeln" in _day.offer())
 	check("Einstempeln" in _day.offer(), "An der Uhr fehlt der Hinweis, steht bei %s" % _player.global_position)
@@ -55,8 +55,70 @@ func test_both_changing_rooms_work() -> void:
 		await _stand(spot)
 		check(_day.offer() == "E  Umziehen", "Kein Spind bei %s: %s" % [spot, _day.offer()])
 		_tap(KEY_E)
-		await physics_frames(70)
+		await physics_frames(roundi(Day.CHANGE_TIME * 60.0) + 10)
 		check(_day.changed, "Umziehen klappt nicht bei %s" % spot)
+
+
+func test_the_locker_shows_what_one_is_not_wearing() -> void:
+	await _start()
+	_day.arrive()
+	await _stand(Entrance.MEN_LOCKER)
+	var hung := func() -> Color: return _clothes()[0].get_meta("top") if _clothes().size() == 1 else Color.BLACK
+	var private: Color = _player.clothes(false).top
+	var work: Color = _player.clothes(true).top
+	check(private != work, "Straßen- und Arbeitskleidung sehen gleich aus")
+	_tap(KEY_E)
+	await physics_frames(20)
+	check(hung.call() == work, "Morgens hängt die Arbeitskleidung nicht im Spind")
+	await physics_frames(130)
+	check(_day.changed and hung.call() == private, "Nach dem Umziehen hängen die eigenen Sachen nicht im Spind")
+	_day.phase = Day.Phase.EVENING
+	check(_day.offer() == "E  Umziehen", "Abends kann man sich nicht umziehen: %s" % _day.offer())
+	_tap(KEY_E)
+	await physics_frames(20)
+	check(hung.call() == private, "Abends hängen die eigenen Sachen nicht mehr da")
+	await physics_frames(130)
+	check(not _day.changed and hung.call() == work, "Abends bleibt die Arbeitskleidung nicht im Spind")
+	check(_day.offer() == "", "Zweimal umziehen: %s" % _day.offer())
+
+
+func _clothes() -> Array[Node]:
+	return _game.entrance.find_children("*", "Clothes", true, false)
+
+
+func test_planning_from_above_starts_only_in_the_hall() -> void:
+	await _start()
+	var rig := _player.rig
+	var outside := {"Parkplatz": Entrance.CAR_SPOT, "Podest": Vector3(30.2, 0, Entrance.FRONT_DOOR), "Flur": Vector3(Entrance.HALLWAY, 0, 6.0), "Durchgang": Vector3(26.0, 0, Entrance.HALL_DOOR),
+			"Umkleide": Entrance.MEN_LOCKER, "Kantine": Entrance.CANTEEN_TABLES[0], "Büro": Office.DESK}
+	for place: String in outside:
+		await _stand(outside[place])
+		rig.zoom_target = 0.0
+		_player.toggle_plan()
+		check(not rig.is_plan(), "%s: Taste führt in die Planung" % place)
+		for i in 12:
+			_player.zoom(1)
+		check(not rig.is_plan() and rig.zoom_target == CameraRig.THIRD_FAR, "%s: Rad endet nicht bei der Außenansicht: %.2f" % [place, rig.zoom_target])
+		check(not "Planen" in _day.offer(), "%s: Planung angeboten" % place)
+	var inside := {"Halle": Vector3(0, 0, 0), "An der Öffnung": Entrance.HALL_SPOT, "Stempeluhr": Entrance.CLOCK, "Ladehof": Vector3(0, Hall.YARD_Y, Hall.NORTH - 6.0)}
+	for place: String in inside:
+		_player.global_position = inside[place]
+		rig.zoom_target = 0.0
+		for i in 12:
+			_player.zoom(1)
+		check(rig.is_plan(), "%s: Das Rad führt nicht in die Planung" % place)
+		_player.toggle_plan()
+		_player.toggle_plan()
+		check(rig.is_plan(), "%s: Die Taste führt nicht in die Planung" % place)
+		_player.toggle_plan()
+	# Wer aus der Planung in den nächsten Morgen kommt, steht am Auto und nicht in der Luft.
+	await _stand(Vector3.ZERO)
+	_player.toggle_plan()
+	await physics_frames(10)
+	check(rig.is_plan(), "Aus der Planung gefallen, obwohl man in der Halle steht")
+	_day.arrive()
+	await physics_frames(3)
+	check(not rig.is_plan(), "Am Parkplatz noch in der Planung")
 
 
 func test_nobody_stamps_in_without_changing() -> void:
@@ -551,17 +613,13 @@ func test_the_team_stands_in_a_circle_and_goes_to_work() -> void:
 	check(members.any(func(member: CrewMember) -> bool: return Entrance.covers(member.position)), "Mittags sitzt niemand in der Kantine")
 
 
-func test_office_desk_and_board_open_planning_and_shop() -> void:
+func test_the_office_board_opens_the_shop_and_the_desk_no_planning() -> void:
 	await _start()
 	_day.arrive()
 	_begin()
 	await _stand(Office.DESK)
-	check(_day.offer() == "E  Planen", "Am Schreibtisch: %s" % _day.offer())
-	_tap(KEY_E)
-	await physics_frames(2)
-	check(_player.rig.zoom_target > CameraRig.THIRD_FAR, "Die Planung geht nicht auf")
-	_player.rig.toggle_plan()
-	await physics_frames(60)
+	# In die Planung geht es nur aus der Halle, siehe Balance.PLAN_ONLY_IN_HALL.
+	check(_day.offer() == "", "Am Schreibtisch: %s" % _day.offer())
 	await _stand(Office.BOARD - Vector3(0, 0, 1.4))
 	check(_day.offer() == "E  Ausbauen", "An der Tafel: %s" % _day.offer())
 	_tap(KEY_E)
