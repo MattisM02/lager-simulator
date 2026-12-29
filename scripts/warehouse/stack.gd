@@ -48,14 +48,28 @@ class Piece:
 	## Grundfläche und Oberkante, nur während weigh() gültig: Dort fragt jeder Block nach allen anderen.
 	var area := Rect2()
 	var upper := 0.0
+	## Woher die Last darauf drückt, Ort mal Gewicht. Auch nur für weigh().
+	var moment := Vector2.ZERO
+	## Maß und Gewicht für diese Ware und Anzahl, siehe _look_up().
+	var _what := &""
+	var _many := -1
+	var _box := Vector3.ZERO
+	var _weight := 0.0
 
 	func _init(what := &"", many := 1) -> void:
 		good = what
 		count = many
 
 	func size() -> Vector3:
-		var box := Stack.block(good, count)
-		return Vector3(box.z, box.y, box.x) if turned else box
+		if count != _many or good != _what:
+			_look_up()
+		return Vector3(_box.z, _box.y, _box.x) if turned else _box
+
+	func _look_up() -> void:
+		_what = good
+		_many = count
+		_box = Stack.block(good, count)
+		_weight = Packs.CATALOG[good].weight * count
 
 	func rect() -> Rect2:
 		var box := size()
@@ -65,7 +79,9 @@ class Piece:
 		return at.y + size().y
 
 	func weight() -> float:
-		return Packs.CATALOG[good].weight * count
+		if count != _many or good != _what:
+			_look_up()
+		return _weight
 
 	func to_data() -> Array:
 		return [good, count, at, turned, hurt]
@@ -200,8 +216,11 @@ func flat() -> Array[StringName]:
 func rest_height(area: Rect2, skip: Piece = null) -> float:
 	var result := 0.0
 	for piece in pieces:
-		if piece != skip and _overlap(piece.rect(), area) > 0.0:
-			result = maxf(result, piece.top())
+		if piece == skip:
+			continue
+		var top := piece.top()
+		if top > result and _overlap(piece.rect(), area) > 0.0:
+			result = top
 	return result
 
 
@@ -224,20 +243,17 @@ func _probe(piece: Piece) -> Dictionary:
 		result.why = &"rand"
 	elif piece.top() > Balance.STACK_TOP + TOUCH:
 		result.why = &"hoch"
-	elif _carried_share(piece) < limits.least_support or not _is_centred(piece):
+	elif not _is_carried(piece, limits.least_support):
 		result.why = &"auflage"
 	else:
 		pieces.append(piece)
 		var worst := weigh()
-		pieces.pop_back()
-		var before := tilt()
-		pieces.append(piece)
 		var after := tilt()
 		pieces.pop_back()
 		result.state = GOOD if worst.risk < 0.5 or not _touches(piece, worst) else SHAKY
 		result.risk = worst.risk if result.state == SHAKY else piece.risk
 		result.why = worst.why if result.state == SHAKY else &""
-		if after >= 0.5 and after > before and after > result.risk:
+		if after >= 0.5 and after > result.risk and after > tilt():
 			result.state = SHAKY
 			result.risk = after
 			result.why = &"schwerpunkt"
@@ -272,50 +288,71 @@ func settle() -> void:
 
 
 ## Rechnet für jeden Block aus, wie sicher er steht, und gibt den wackeligsten zurück (oder null).
+## Wer einen Platz sucht, ruft das hundertfach in einem Bild: Darum stehen die Auflagen hier ausgeschrieben statt über _supports().
 func weigh() -> Piece:
 	var limits := rules()
+	var least: float = limits.least_support
+	var gap: float = limits.level_gap
+	var warn: float = limits.load_warning
 	var order := pieces.duplicate()
 	order.sort_custom(func(a: Piece, b: Piece) -> bool: return a.at.y > b.at.y)
-	var moments := {}
 	for piece in pieces:
 		piece.load = 0.0
 		piece.area = piece.rect()
 		piece.upper = piece.top()
-		moments[piece] = Vector2.ZERO
+		piece.moment = Vector2.ZERO
 	var worst: Piece = null
+	var under: Array[Piece] = []
+	var shared: Array[Rect2] = []
 	# Von oben nach unten: Jeder gibt sein Gewicht samt allem, was auf ihm steht, an die unter ihm weiter.
 	for piece: Piece in order:
-		var weight := piece.weight() + piece.load
-		var middle: Vector2 = (Vector2(piece.at.x, piece.at.z) * piece.weight() + moments[piece]) / weight
-		var parts := _supports(piece, true)
-		var carried := 0.0
-		var ground := Rect2()
-		for part: Array in parts:
-			ground = part[1] if carried == 0.0 else ground.merge(part[1])
-			carried += part[1].get_area()
+		var own := piece.weight()
+		var weight := own + piece.load
+		var middle := (Vector2(piece.at.x, piece.at.z) * own + piece.moment) / weight
 		var area := piece.area
+		var foot := piece.at.y
+		var ground := Rect2()
+		var carried := 0.0
+		var held := false
+		under.clear()
+		shared.clear()
+		if foot < TOUCH:
+			ground = area.intersection(Rect2(-DECK / 2, DECK))
+			carried = ground.get_area()
+			held = true
+		else:
+			for other in pieces:
+				if other == piece or other.at.y >= foot - TOUCH or absf(other.upper - foot) >= gap:
+					continue
+				var both := other.area.intersection(area)
+				if both.size.x > TOUCH and both.size.y > TOUCH:
+					under.append(other)
+					shared.append(both)
+					ground = ground.merge(both) if held else both
+					carried += both.get_area()
+					held = true
 		var share := carried / area.get_area()
-		var risks := {
-			&"auflage": (1.0 - share) / (1.0 - limits.least_support) if share < 0.99 else 0.0,
-			# Liegt er ringsum auf, hält er auch eine einseitige Last aus.
-			&"schwerpunkt": (1.0 - _margin(middle, ground, area)) * (FIRM if share > 0.99 else 1.0) if parts else 1.0,
-			&"last": _load_risk(piece.load / bears(piece.good)),
-		}
 		piece.risk = 0.0
 		piece.why = &""
-		for why: StringName in risks:
-			if risks[why] > piece.risk:
-				piece.risk = risks[why]
-				piece.why = why
+		if share < 0.99:
+			piece.risk = maxf((1.0 - share) / (1.0 - least), 0.0)
+			piece.why = &"auflage"
+		# Liegt er ringsum auf, hält er auch eine einseitige Last aus.
+		var lean := (1.0 - _margin(middle, ground, area)) * (FIRM if share > 0.99 else 1.0) if held else 1.0
+		if lean > piece.risk:
+			piece.risk = lean
+			piece.why = &"schwerpunkt"
+		var pressing := _load_risk(piece.load / bears(piece.good), warn)
+		if pressing > piece.risk:
+			piece.risk = pressing
+			piece.why = &"last"
 		if worst == null or piece.risk > worst.risk:
 			worst = piece
-		for part: Array in parts:
-			var under: Piece = part[0]
-			if under:
-				var pressed: float = weight * part[1].get_area() / carried
-				under.load += pressed
-				var spot := middle.clamp(part[1].position, part[1].end)
-				moments[under] += spot * pressed
+		for i in under.size():
+			var part := shared[i]
+			var pressed := weight * part.get_area() / carried
+			under[i].load += pressed
+			under[i].moment += middle.clamp(part.position, part.end) * pressed
 	return worst
 
 
@@ -404,18 +441,14 @@ func _supports(piece: Piece, known := false) -> Array:
 	return result
 
 
-func _carried_share(piece: Piece) -> float:
+## Liegt genug vom Boden auf, und die Mitte über der Auflage?
+func _is_carried(piece: Piece, least: float) -> bool:
 	var sum := 0.0
-	for part: Array in _supports(piece):
-		sum += part[1].get_area()
-	return sum / piece.rect().get_area()
-
-
-func _is_centred(piece: Piece) -> bool:
 	var ground := Rect2()
 	for part: Array in _supports(piece):
+		sum += part[1].get_area()
 		ground = part[1] if ground.size == Vector2.ZERO else ground.merge(part[1])
-	return ground.has_point(Vector2(piece.at.x, piece.at.z))
+	return sum / piece.rect().get_area() >= least and ground.has_point(Vector2(piece.at.x, piece.at.z))
 
 
 ## Abstand des Schwerpunkts zum nächsten Rand der Auflage: 1 = genau in der Mitte, 0 = auf der Kante.
@@ -425,8 +458,7 @@ static func _margin(middle: Vector2, ground: Rect2, area: Rect2) -> float:
 
 
 ## Bis zur Warnschwelle ist die Last unauffällig, danach geht es schnell.
-static func _load_risk(share: float) -> float:
-	var warn: float = rules().load_warning
+static func _load_risk(share: float, warn: float) -> float:
 	return share / warn * 0.49 if share < warn else 0.5 + (share - warn) / (1.0 - warn) * 0.5
 
 
@@ -476,11 +508,24 @@ func place(good: StringName, count: int, hurt_packs := 0, lines := {}, corner :=
 ## Ein Griff auf jedem Platz im Raster, jeweils so tief, wie er dort kommt.
 func tries_for(good: StringName, count: int) -> Array[Piece]:
 	var tries: Array[Piece] = []
+	var areas: Array[Rect2] = []
+	var tops := PackedFloat64Array()
+	for piece in pieces:
+		areas.append(piece.rect())
+		tops.append(piece.top())
 	for at in _spots(shape(good).tile):
 		var piece := Piece.new(good, count)
 		piece.turned = shape(good).turned
 		piece.at = Vector3(at.x, 0, at.y)
-		piece.at.y = rest_height(piece.rect())
+		var area := piece.rect()
+		# Wie rest_height(), nur mit einmal für alle Plätze berechneten Flächen.
+		var high := 0.0
+		for i in tops.size():
+			if tops[i] > high:
+				var both := areas[i].intersection(area)
+				if both.size.x > TOUCH and both.size.y > TOUCH:
+					high = tops[i]
+		piece.at.y = high
 		tries.append(piece)
 	return tries
 

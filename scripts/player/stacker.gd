@@ -33,7 +33,14 @@ var _frame := MeshInstance3D.new()
 var _cross := MeshInstance3D.new()
 var _key := []
 var _tested := {}
+var _fitting := {}
 var _tested_for := []
+var _drawn_for := []
+## Laufende Rechnung und wohin ihre Antwort gehört: [Verzeichnis, Platz, Antwort]
+var _task := -1
+var _answer := []
+## Ohne Fenster gibt es nichts, was stocken könnte.
+var _at_once := DisplayServer.get_name() == "headless"
 var _time := 0.0
 
 
@@ -81,6 +88,7 @@ func aim(on: Pallet, good: StringName, count: int, eye: Vector3, gaze: Vector3, 
 	var next := Stack.Piece.new(good, count)
 	# Von allein liegt sie so, wie sie ins Raster passt.
 	next.turned = bool(Stack.shape(good).turned) != bool(_turned.get(good, false))
+	_forget_old(stack, next, lines)
 	fills = _open_grip(stack, spot, good, count)
 	if fills:
 		next.at = fills.at
@@ -94,8 +102,12 @@ func aim(on: Pallet, good: StringName, count: int, eye: Vector3, gaze: Vector3, 
 	var key := [on, good, count, next.at.snapped(Vector3.ONE * 0.001), next.turned, stack.pieces.size(), fills]
 	if key != _key:
 		_key = key
-		if fills == null:
-			_assist(stack, next, lines)
+		if fills == null and not _assist(stack, next, lines):
+			# Nächstes Bild geht es weiter. Solange sich sonst nichts geändert hat, bleibt die Vorschau, wo sie ist.
+			_key = []
+			if _drawn_for == _tested_for:
+				visible = true
+				return
 		if fills:
 			stack.pieces.erase(fills)
 		verdict = stack.check(next)
@@ -103,6 +115,7 @@ func aim(on: Pallet, good: StringName, count: int, eye: Vector3, gaze: Vector3, 
 			stack.pieces.append(fills)
 			stack.weigh()
 		piece = next
+		_drawn_for = _tested_for
 		_draw()
 	visible = true
 
@@ -118,6 +131,7 @@ func fade() -> void:
 	_seat = Vector2.INF
 	pallet = null
 	piece = null
+	_drawn_for = []
 	verdict = {}
 	_key = []
 
@@ -222,18 +236,67 @@ func _pulled(stack: Stack, next: Stack.Piece, spot: Vector2) -> Vector2:
 	return best
 
 
-## Merkt sich die Antworten, bis sich der Stapel oder der Griff ändert: Gefragt wird in jedem Bild.
 func _carries(stack: Stack, next: Stack.Piece, seat: Vector2) -> bool:
-	var now := [stack.mark(), next.good, next.count]
+	var there := Stack.Piece.new(next.good, next.count)
+	there.turned = next.turned
+	there.at = Vector3(seat.x, 0, seat.y)
+	return _judge(stack, there).state == Stack.GOOD
+
+
+## Prüft einen Platz und merkt sich die Antwort, bis sich der Stapel, der Griff oder der Auftrag ändert: Gefragt wird in
+## jedem Bild, solange der Blick wandert, und fast immer nach denselben Plätzen.
+func _judge(stack: Stack, next: Stack.Piece) -> Dictionary:
+	var place := _place(next)
+	if not _tested.has(place):
+		_tested[place] = stack.check(next)
+	return _tested[place]
+
+
+## Passt der Rest des Auftrags noch, wenn der Griff dort steht? next: null fragt nach dem Stapel, wie er ist.
+## Das dauert bis zu 30 ms und läuft darum im Hintergrund. Falsch, solange die Antwort noch nicht in _fitting steht.
+func _knows_room(stack: Stack, next: Stack.Piece, lines: Dictionary) -> bool:
+	_collect(false)
+	var place := _place(next)
+	if _fitting.has(place):
+		return true
+	if _task >= 0:
+		return false
+	var trial := stack.copy()
+	if next:
+		next.at.y = _judge(stack, next).y
+		trial.pieces.append(Stack.Piece.from_data(next.to_data()))
+	if _at_once:
+		_fitting[place] = trial.takes_rest(lines)
+		return true
+	var wanted := lines.duplicate()
+	var answer := [_fitting, place, false]
+	_answer = answer
+	_task = WorkerThreadPool.add_task(func() -> void: answer[2] = trial.takes_rest(wanted))
+	return false
+
+
+func _collect(wait: bool) -> void:
+	if _task >= 0 and (wait or WorkerThreadPool.is_task_completed(_task)):
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+		_answer[0][_answer[1]] = _answer[2]
+
+
+static func _place(next: Stack.Piece) -> Array:
+	return [next.at.x, next.at.z, next.turned] if next else []
+
+
+func _exit_tree() -> void:
+	_collect(true)
+
+
+func _forget_old(stack: Stack, next: Stack.Piece, lines: Dictionary) -> void:
+	var now := [stack.mark(), next.good, next.count, lines.hash(), Stack.mode, Stack.easy]
 	if now != _tested_for:
 		_tested_for = now
 		_tested.clear()
-	if not _tested.has(seat):
-		var there := Stack.Piece.new(next.good, next.count)
-		there.turned = next.turned
-		there.at = Vector3(seat.x, 0, seat.y)
-		_tested[seat] = stack.check(there).state == Stack.GOOD
-	return _tested[seat]
+		# Ein neues Verzeichnis: In das alte schreibt vielleicht noch eine laufende Rechnung.
+		_fitting = {}
 
 
 ## Hängt die Vorschau an einem passenden Platz?
@@ -278,32 +341,38 @@ static func _snapped(stack: Stack, next: Stack.Piece, spot: Vector2) -> Vector3:
 
 ## Geht es dort nicht gut, wandert die Vorschau auf den nächsten guten Platz in der Nähe. Nach leichten Regeln sucht sie
 ## überall und meidet auch Plätze, nach denen der Rest des Auftrags nicht mehr passte.
-func _assist(stack: Stack, next: Stack.Piece, lines: Dictionary) -> void:
+## Falsch, solange dafür noch gerechnet wird.
+func _assist(stack: Stack, next: Stack.Piece, lines: Dictionary) -> bool:
 	var wish := next.at
 	# Ist die Säule dort schon voll, verdeckt sie oft die Lücke dahinter: dann sucht die Vorschau weiter.
-	var reach: float = Stack.rules().assist if stack.check(next).why != &"hoch" else Stack.rules().behind
+	var reach: float = Stack.rules().assist if _judge(stack, next).why != &"hoch" else Stack.rules().behind
 	var places: Array[Vector3] = []
 	for spot in Stack._spots(Stack.shape(next.good).tile):
 		if spot.distance_to(Vector2(wish.x, wish.z)) <= reach:
 			places.append(Vector3(spot.x, 0, spot.y))
 	places.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(wish) < b.distance_squared_to(wish))
 	places.push_front(wish)
-	var ahead: bool = Stack.rules().ahead and not lines.is_empty() and stack.takes_rest(lines)
+	var ahead: bool = Stack.rules().ahead and not lines.is_empty()
+	if ahead:
+		if not _knows_room(stack, null, lines):
+			return false
+		ahead = _fitting[[]]
 	var good := Vector3.INF
 	for place in places:
 		next.at = place
-		if stack.check(next).state != Stack.GOOD:
+		if _judge(stack, next).state != Stack.GOOD:
 			continue
 		if not good.is_finite():
 			good = place
 		if ahead:
-			stack.pieces.append(next)
-			var fits := stack.takes_rest(lines)
-			stack.pieces.pop_back()
-			if not fits:
+			if not _knows_room(stack, next, lines):
+				next.at = good
+				return false
+			if not _fitting[_place(next)]:
 				continue
-		return
+		return true
 	next.at = good if good.is_finite() else wish
+	return true
 
 
 func _draw() -> void:
