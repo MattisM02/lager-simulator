@@ -1,5 +1,5 @@
 extends SceneTree
-## Hörprobe: spielt im echten Spiel Paletten und Türen durch und nimmt den fertigen Klang auf.
+## Hörprobe: spielt im echten Spiel die Geräusche der letzten Runde durch und nimmt den fertigen Klang auf.
 ## Zu hören ist dabei nichts. Läuft in Echtzeit, rund eine Minute:
 ##   godot --headless --audio-driver Dummy --path . -s res://tools/sound_walk.gd -- <Datei.wav>
 ## Für 5.1 und 7.1 siehe speaker_check.gd.
@@ -32,51 +32,55 @@ func _run() -> void:
 	_recorder = (load("res://tools/channel_recorder.gd") as GDScript).new(OS.get_cmdline_user_args()[0])
 	root.add_child(_recorder)
 
-	var empty := Pallet.create()
-	var full := Pallet.create(&"aepfel", Pallet.MAX_CRATES)
-	for pallet: Pallet in [empty, full]:
-		_game.add_child(pallet)
-		pallet.global_position = Vector3(0, 0, 3.6)
-		_mark("%s Palette: schieben, anstoßen, Gabel fährt ein, heben, absetzen, rammen" % ("Leere" if pallet == empty else "Volle"))
-		for i in 130:
-			PalletNoises.push(pallet, 1.5 * sin(PI * i / 130.0))
-			await physics_frame
-		await _wait(0.3)
-		PalletNoises.bump(pallet, pallet.global_position, 1.0)
-		await _wait(0.7)
-		PalletNoises.enter(pallet, pallet.global_position, 1.0)
-		await _wait(0.9)
-		PalletNoises.lift(pallet)
-		await _wait(1.2)
-		PalletNoises.set_down(pallet, 0.4)
-		await _wait(0.9)
-		PalletNoises.ram(pallet, pallet.global_position, 3.0)
-		await _wait(1.1)
-		pallet.queue_free()
-	var kinds := ["Stahltür", "Holztür", "Glastür"]
-	var spot := _front(1.2) + Vector3.UP * 0.4
-	for kind in 3:
-		_mark("%s: Klinke, auf, Türschließer, zu" % kinds[kind])
-		DoorNoises.open(_game, kind, spot)
-		await _wait(0.9)
-		var closer := Noises.loop(_game, &"door_closer")
-		closer.global_position = spot
-		Noises.set_level(closer, 1.0)
-		await _wait(1.3)
-		closer.queue_free()
-		DoorNoises.shut(_game, kind, spot, 0.35)
-		await _wait(0.9)
-	var room: Rect2 = Entrance.AREAS[0]
-	_place(Vector3(room.get_center().x, 0, room.get_center().y), 0.0)
-	await _wait(0.3)
-	HallSounds.passages.assign([_front(5.0) + Vector3.UP])
+	var spot := _front(1.4) + Vector3.UP * 0.4
+	_mark("WC: Lüfter, Spülung, Hahn, Seife, Papiertuch, Händetrockner, Schritte auf Fliesen")
+	var fan := _loop(&"wc_fan", spot + Vector3.UP)
+	Noises.play(_game, &"flush", spot)
+	await _wait(3.2)
+	Noises.play(_game, &"tap_turn", spot)
+	var tap := _loop(&"tap", spot)
 	await _wait(0.6)
-	_mark("Im Gebäude, 5 m vor dem offenen Durchgang")
-	await _wait(3.0)
-	HallSounds.passages.clear()
+	Noises.play(_game, &"soap", spot)
+	await _wait(1.0)
+	tap.queue_free()
+	await _several([&"tap_turn", &"paper_towel"], spot, 0.7)
+	var dryer := _loop(&"hand_dryer", spot)
+	await _wait(1.2)
+	dryer.queue_free()
+	Noises.play(_game, &"hand_dryer_stop", spot)
+	await _wait(1.6)
+	fan.queue_free()
+	await _several([&"step_tile", &"step_tile", &"step_tile"], _front(0.2), 0.45)
+	_mark("Umkleide: Spind auf, Kleiderbügel zweimal, Spind zu")
+	await _several([&"locker_open", &"hanger", &"hanger", &"locker_close"], spot, 0.6)
+	_mark("Rampe: Betontreppe, dann Ameise und BT über die Überladebrücke")
+	await _several([&"step_concrete", &"step_concrete", &"step_concrete"], _front(0.2), 0.45)
+	await _several([&"dock_plate", &"dock_plate"], _front(3.0), 0.55)
+	await _several([&"dock_plate_big", &"dock_plate_big"], _front(3.0), 0.85)
+	_mark("Skilltree: zweimal auswählen, kaufen, Zweig frei")
+	var clicks := Sounds.new()
+	root.add_child(clicks)
+	for id: StringName in [&"pick", &"pick", &"learn", &"branch"]:
+		clicks.play(id)
+		await _wait(0.4 if id == &"pick" else 1.1)
+	_mark("Matze: zweimal brummen, räuspern, seufzen, Schlüssel, Fuß tippt")
+	await _several([&"matze_grumble", &"matze_grumble", &"matze_throat", &"matze_sigh", &"matze_keys", &"matze_tap"], spot, 1.25)
 	_mark("Ende")
 	_recorder.finish()
 	quit()
+
+
+func _several(ids: Array[StringName], at: Vector3, pause: float) -> void:
+	for id in ids:
+		Noises.play(_game, id, at)
+		await _wait(pause)
+
+
+func _loop(id: StringName, at: Vector3) -> SoundMix.Loop:
+	var player := Noises.loop(_game, id)
+	player.global_position = at
+	Noises.set_level(player, 1.0)
+	return player
 
 
 func _front(metres: float) -> Vector3:
