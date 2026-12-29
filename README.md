@@ -43,7 +43,7 @@ Rundherum:
 - Lagen, Kisten je Griff, Gangbreite, Sorten und Löhne: benannte Werte in `scripts/game/balance.gd`
 - Die Planung beginnt mit Bodenreihe, Ameise und Ware; nach dem ersten Auftrag kommen die übrigen Kacheln dazu
 - Zielhilfe am Stapler: Pfeile an der Gabel zeigen, wohin die Last muss; ein Haken heißt Punktlandung
-- BT: Quersitz-Niederhubwagen, rund 2 m hoch. Man sitzt oben quer zur Fahrtrichtung; er fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware
+- BT: Quersitz-Niederhubwagen, rund 2 m hoch. Man sitzt oben quer zur Fahrtrichtung; er fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware. Wechselt die Fahrtrichtung, geht der Blick einmal mit (Einstellung „Einfahrhilfe“). „Ameise rufen“ holt ihn nicht
 - Abrechnung am Tor: Beim eigenhändigen Verladen zählen Lohn, Serie und Eilauftrag sichtbar zur Summe hoch
 - Einlager-Tour: Die nächste Palette innerhalb von 35 Sekunden bringt das 1,5-Fache, jede weitere das Doppelte
 - Schilder in der Planung: Wo an einem Ausgang Aufträge warten oder ein Lkw lädt, stehen Zeichen und Betrag. Reihen und Regale zeigen einen Balken je Platz; Worte, Zahlen und Verdienst je Ausgang kommen mit F1

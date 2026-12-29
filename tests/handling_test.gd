@@ -1602,3 +1602,51 @@ func test_handling_call_never_brings_the_truck() -> void:
 	await _tap(KEY_C)
 	await _seconds(0.5)
 	check(truck.pilot == null, "der BT fährt von allein")
+
+
+## Wo der Rumpf hindurchpasst, stößt auch der Fahrer oben nicht an: Gänge, Tore und Rampen sind hoch genug für den BT.
+func test_handling_truck_fits_wherever_its_hull_fits() -> void:
+	await _start()
+	var space := _player.get_world_3d().direct_space_state
+	var low := PhysicsShapeQueryParameters3D.new()
+	var high := PhysicsShapeQueryParameters3D.new()
+	for query: PhysicsShapeQueryParameters3D in [low, high]:
+		query.shape = BoxShape3D.new()
+		query.collision_mask = Layers.WORLD
+	(low.shape as BoxShape3D).size = Vector3(0.82, 1.2, 0.82)
+	(high.shape as BoxShape3D).size = Vector3(0.6, 0.76, 0.6)
+	var free := 0
+	var shut: Array[Vector3] = []
+	for x in range(-40, 41):
+		for z in range(-30, 61):
+			var at := Vector3(x * 0.5, 0, z * 0.5)
+			low.transform.origin = at + Vector3.UP * 0.75
+			high.transform.origin = at + Vector3.UP * 1.72
+			if space.intersect_shape(low, 1).is_empty():
+				free += 1
+				if not space.intersect_shape(high, 1).is_empty():
+					shut.append(at)
+	check(free > 1000, "nur %d freie Stellen geprüft" % free)
+	check(shut.is_empty(), "zu niedrig bei %s" % [shut.slice(0, 8)])
+
+
+## Rückwärts gerade auf eine Palette zu, etwas daneben und ohne zu lenken: Die lange Gabel trifft trotzdem.
+func test_handling_truck_fork_finds_the_pallet() -> void:
+	await _start()
+	for aside: float in [-0.15, 0.0, 0.15]:
+		var truck: LongJack = _game.add_vehicle(LongJack.new(), Vector3(0, 0, 3), 0.0)
+		var pallet := Pallet.create()
+		_game.add_child(pallet)
+		pallet.global_position = Vector3(aside, 0, 3.0 + truck.load_z + truck.reach + 3.5)
+		_player.enter(truck)
+		await _seconds(0.9)
+		Input.action_press("move_back")
+		for i in 600:
+			await physics_frames(1)
+			if truck.pallet_in_reach() == pallet:
+				break
+		Input.action_release("move_back")
+		check(truck.pallet_in_reach() == pallet, "Gabel verfehlt die Palette bei %.2f m Versatz" % aside)
+		_player.leave()
+		truck.free()
+		pallet.free()

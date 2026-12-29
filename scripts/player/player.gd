@@ -213,9 +213,13 @@ func _process(delta: float) -> void:
 
 ## Über die Trittstufe auf den Sitz: Der Blick geht erst zur Stufe und dann hinauf.
 func _climb(eye: Vector3, delta: float) -> Vector3:
-	if vehicle == null or not vehicle.step.is_finite() or _climbed >= 1.0 or not rig.is_first_person():
+	if vehicle == null or _climbed >= 1.0:
 		return eye
-	_climbed = minf(_climbed + delta / Assist.CLIMB_TIME, 1.0)
+	_climbed = minf(_climbed + delta / Assist.CLIMB_TIME, 1.0) if vehicle.step.is_finite() and rig.is_first_person() else 1.0
+	# Die Figur sitzt schon oben: Von unten sähe man sie ohne Kopf.
+	_avatar.visible = _climbed >= 1.0
+	if _climbed >= 1.0:
+		return eye
 	var over := vehicle.to_global(vehicle.step) + Vector3.UP * EYE_HEIGHT
 	var part := smoothstep(0.0, 1.0, _climbed)
 	return _climb_from.lerp(over, part).lerp(over.lerp(eye, part), part)
@@ -436,6 +440,7 @@ func leave() -> void:
 		vehicle.driver = null
 		vehicle.speed = 0.0
 		vehicle = null
+		_avatar.show()
 		getting_off = false
 		_shape.set_deferred("disabled", false)
 		global_transform = Transform3D(Basis.IDENTITY, spot + Vector3.UP * 0.01)
