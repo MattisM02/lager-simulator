@@ -122,13 +122,17 @@ func test_vehicle_shows_its_upgrades() -> void:
 	_game.message.connect(func(text: String) -> void: said.append(text))
 	_game.progress.level = 10
 	_game.money = 10000000
-	for i in 6:
-		check(_game.buy_upgrade(&"antrieb") and _game.buy_upgrade(&"hydraulik"), "Kauf %d abgelehnt" % i)
-	var steps := Tuning.STEPS.filter(func(step: Array) -> bool: return step[0] in [&"antrieb", &"hydraulik"]).size()
+	_game.progress.owned[&"schuhe"] = 1
+	var bought: Array[StringName] = [&"stapler_tempo", &"stapler_hub", &"ameise_tempo", &"ameise_hub", &"rad_tempo"]
+	for i in 3:
+		for id in bought:
+			check(_game.buy_upgrade(id), "Kauf %s %d abgelehnt" % [id, i])
+	# Jede Stufe ist am Fahrzeug zu sehen und sagt, was neu ist.
+	var steps := 3 * bought.size()
 	check(said.size() == steps, "%d Meldungen statt %d" % [said.size(), steps])
 	await _frames(3)
 	for vehicle: Vehicle in [lift, jack, bike]:
-		check(vehicle.tuned == Vector2i(6, 0 if vehicle == bike else 6) and vehicle.extras.size() >= 3, "%s zeigt nichts" % vehicle.title)
+		check(vehicle.tuned == Vector2i(3, 0 if vehicle == bike else 3) and vehicle.extras.size() >= 3, "%s zeigt nichts" % vehicle.title)
 		check(vehicle.find_children("Tuning*", "", true, false).size() <= vehicle.extras.size(), "%s: Alte Teile bleiben hängen" % vehicle.title)
 		# Nichts davon schleift am Boden oder steht über das Fahrzeug hinaus.
 		for part: GeometryInstance3D in vehicle.extras:
@@ -140,7 +144,7 @@ func test_vehicle_shows_its_upgrades() -> void:
 	bike.speed = 0.0
 	# Auch ein neu gekauftes Fahrzeug kommt gleich so.
 	var fresh := _game.add_vehicle(PalletJack.new(), Vector3(15, 0, 6), 0.0)
-	check(fresh.tuned == Vector2i(6, 6), "Neuer BT kommt ohne Ausbauten")
+	check(fresh.tuned == Vector2i(3, 3), "Neuer BT kommt ohne Ausbauten")
 
 
 func test_vehicle_hard_braking_leaves_marks() -> void:
@@ -701,7 +705,7 @@ func test_whole_streak_raises_the_reward() -> void:
 		_game.progress.extend_streak()
 	check(_game.reward_for(order, true) == roundi(order.reward * 1.2), "3er-Serie bringt nicht 20 %%")
 	check(_game.reward_for(order) == order.reward, "Serie gilt auch für das Personal")
-	_game.progress.tick(Progress.STREAK_TIME + 1.0)
+	_game.progress.tick(Balance.STREAK_TIME + 1.0)
 	check(_game.progress.streak == 0, "Serie läuft nicht ab")
 
 
@@ -2386,7 +2390,7 @@ func test_vehicle_e_bike_whirrs_only_while_pedalling() -> void:
 	await physics_frames(5)
 	await _hold([KEY_W], 40)
 	check(not bike._whirr.playing, "Surrt ohne Motor")
-	_game.progress.owned[&"antrieb"] = 3
+	_game.progress.owned[&"rad_tempo"] = 2
 	_game.progress.changed.emit()
 	Input.action_press("move_forward")
 	await physics_frames(30)
@@ -3517,7 +3521,7 @@ func test_delivery_contents_follow_every_change_of_the_crates() -> void:
 func test_whole_upgrade_wall_fills_when_someone_looks() -> void:
 	await _start()
 	var wall: UpgradeWall = _game.get_node("UpgradeWall")
-	check(UpgradeWall.GRID.size() == Progress.UPGRADES.size() - 6, "%d Fächer für %d Ausbauten" % [UpgradeWall.GRID.size(), Progress.UPGRADES.size()])
+	check(UpgradeWall.GRID.size() == 2 * UpgradeWall.COLUMNS and UpgradeWall.GRID.keys().all(func(id: StringName) -> bool: return Progress.UPGRADES.has(id)), "Wand passt nicht zu den Ausbauten")
 	_player.global_position = Vector3(15, 0, 5)
 	for id: StringName in UpgradeWall.GRID:
 		var most: int = Progress.UPGRADES[id].max
@@ -5432,12 +5436,14 @@ func test_hud_shop_shows_only_what_is_next() -> void:
 			if progress.is_unlocked(card.id):
 				check(card.visible, "Stufe %d: %s ist frei, fehlt aber" % [level, card.id])
 			elif card.visible:
-				check(not locked.has(data.group), "Stufe %d: %s zeigt mehr als die nächste Karte" % [level, data.group])
-				locked[data.group] = data.level
+				var group := UpgradeCard.group_of(card.id)
+				check(not locked.has(group), "Stufe %d: %s zeigt mehr als die nächste Karte" % [level, group])
+				locked[group] = data.level
 		for id: StringName in Progress.UPGRADES:
 			var data: Dictionary = Progress.UPGRADES[id]
-			if not progress.is_unlocked(id) and not data.has("after"):
-				check(locked.has(data.group) and int(locked[data.group]) <= int(data.level), "Stufe %d: %s zeigt nicht die nächste Stufe" % [level, data.group])
+			var group := UpgradeCard.group_of(id)
+			if not progress.is_unlocked(id):
+				check(locked.has(group) and int(locked[group]) <= int(data.level), "Stufe %d: %s zeigt nicht die nächste Stufe" % [level, group])
 		# Reiter und Schließen bleiben stehen, egal wie viele Karten da sind und welche Seite offen ist.
 		if top == Vector2.INF:
 			top = shop._tabs[0].global_position
@@ -5558,7 +5564,7 @@ func test_hud_shop_marks_the_best_buy() -> void:
 		hud.toggle_shop()
 		await _frames(5)
 	# Leute und Aufträge brauchen einander: Einzeln wertlos, zusammen lohnend, und die Karte sagt es.
-	progress.owned = {&"personal": 3, &"tor": 1}
+	progress.owned = {&"vertraege": 1, &"personal": 3, &"tor": 1}
 	check(progress.gain(&"personal", 0.0) < 0.001, "drei Leute haben noch Luft")
 	check(progress.partner(&"personal", 0.0) == &"auftraege" and is_finite(progress.payback(&"personal", 0.0)), "Personal ohne Partner")
 	check(progress.owned == {&"personal": 3, &"tor": 1}, "Rechnen verändert den Besitz")
@@ -6071,7 +6077,7 @@ func test_hud_big_numbers_fit() -> void:
 	progress.goal = Progress.GOALS.size() - 1
 	progress.stats[&"earned"] = 999999
 	progress.streak = Progress.MAX_STREAK
-	progress.streak_left = Progress.STREAK_TIME
+	progress.streak_left = Balance.STREAK_TIME
 	progress.stars = 99
 	progress.site_earned = 2000000000
 	while _game.orders.size() < progress.max_orders():

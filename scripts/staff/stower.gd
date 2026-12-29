@@ -7,7 +7,7 @@ extends Node3D
 
 enum Step {DRIVE, LIFT, SLIDE, GRAB, DROP}
 
-const NAME := "Rosa"
+const NAME := "Isabella"
 ## So viel Platz braucht er ringsum.
 const ROOM := Vector3(1.4, 1.2, 1.4)
 const MASK := Layers.SOLID | Layers.LOOSE | Layers.PLAYER
@@ -316,7 +316,7 @@ func _work(delta: float) -> void:
 		Step.LIFT:
 			if _waits(truck.position, Vector3(1.6, 1.0, 1.6), delta) or not _turn_to(step[2], delta):
 				return
-			_set_fork(move_toward(truck.fork_height, step[1], Vehicle.FORK_SPEED * _game.progress.fork_factor() * delta))
+			_set_fork(move_toward(truck.fork_height, step[1], Vehicle.FORK_SPEED * _game.progress.fork_factor(&"stapler") * delta))
 			if is_equal_approx(truck.fork_height, step[1]):
 				_steps.pop_front()
 		Step.SLIDE:
@@ -369,7 +369,7 @@ func _move(goal: Vector3, pace: float, delta: float) -> void:
 
 
 func _pace() -> float:
-	return Balance.STOWER.speed * _game.progress.drive_factor()
+	return Balance.STOWER.speed * _game.progress.drive_factor(&"stapler")
 
 
 func _turn_to(yaw: float, delta: float) -> bool:

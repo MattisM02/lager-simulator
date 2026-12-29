@@ -692,9 +692,16 @@ func _add_scrubber() -> void:
 
 
 func _tune(vehicle: Vehicle) -> void:
-	vehicle.drive_factor = progress.drive_factor()
-	vehicle.fork_factor = progress.fork_factor()
-	Tuning.fit(vehicle, progress.count(&"antrieb"), progress.count(&"hydraulik"))
+	var kind := &"stapler" if vehicle is Forklift else &"bt" if vehicle is LongJack else &"rad" if vehicle is Bicycle else &"ameise"
+	var curves := progress.count(StringName(kind + "_kurve"))
+	vehicle.drive_factor = progress.drive_factor(kind)
+	vehicle.fork_factor = progress.fork_factor(kind)
+	vehicle.start_factor = 1.0 + Balance.START_STEP * progress.count(StringName(kind + "_antritt"))
+	vehicle.brake_factor = 1.0 + Balance.BRAKE_STEP * progress.count(StringName(kind + "_antritt")) + Balance.BT_BRAKE_STEP * progress.count(StringName(kind + "_bremse"))
+	vehicle.grip_factor = 1.0 + Balance.GRIP_STEP * curves
+	vehicle.curve_loss = 1.0 - Balance.CURVE_STEP * curves
+	vehicle.load_share = 1.0 - Balance.LOAD_EASE * (progress.count(StringName(kind + "_last")) + progress.count(StringName(kind + "_zug")))
+	Tuning.fit(vehicle, progress.count(StringName(kind + "_tempo")), progress.count(StringName(kind + "_hub")))
 
 
 func pay(amount: int) -> bool:
@@ -953,6 +960,9 @@ func _apply_upgrades() -> void:
 	_grow_wing()
 	hall.show_solar(progress.count(&"solar"), _started)
 	player.walk_factor = progress.walk_factor()
+	player.sprint_factor = progress.sprint_factor()
+	player.breath_time = progress.breath()
+	player.hands_factor = progress.hands_factor()
 	player.equip(progress.count(&"schuhe"), progress.count(&"tragen"), progress.level)
 	player.max_carried = Player.MAX_CARRIED + Balance.CARRY_STEP * progress.count(&"tragen")
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):

@@ -15,11 +15,11 @@ const AFFORDABLE := Color(0.45, 1.0, 0.5)
 const TOO_DEAR := Color(0.62, 0.66, 0.72)
 
 ## Je Ausbau: Plätze nebeneinander und übereinander.
-## Express-Tor und Einlagerer fehlen hier: Sie sind selbst in der Halle zu sehen.
+## Hier steht nur ein Teil des Ausbaubaums: was man früh oft kauft und was nicht ohnehin in der Halle zu sehen ist.
 const GRID := {
 	&"vertraege": Vector2i(10, 3), &"schuhe": Vector2i(4, 2), &"tragen": Vector2i(3, 1), &"auftraege": Vector2i(5, 2),
-	&"personal": Vector2i(4, 2), &"einkauf": Vector2i(5, 2), &"antrieb": Vector2i(3, 2), &"schulung": Vector2i(6, 2),
-	&"hydraulik": Vector2i(6, 1), &"einkaeufer": Vector2i(1, 1),
+	&"personal": Vector2i(4, 2), &"einkauf": Vector2i(5, 2), &"ameise_tempo": Vector2i(3, 1), &"schulung": Vector2i(6, 2),
+	&"ameise_hub": Vector2i(3, 1), &"einkaeufer": Vector2i(1, 1),
 }
 
 var _game: Game
@@ -96,6 +96,9 @@ func can_buy(id: StringName) -> bool:
 func offer(id: StringName) -> String:
 	var progress := _game.progress
 	var title := tr(Progress.UPGRADES[id].name)
+	var missing := progress.missing(id)
+	if progress.level >= progress.needed(id) and missing:
+		return tr("%s   ·   erst %s") % [title, tr(Progress.UPGRADES[missing[0]].name)]
 	if not progress.is_unlocked(id):
 		return tr("%s   ·   ab Lagerstufe %d") % [title, progress.needed(id)]
 	if progress.is_maxed(id):
@@ -391,7 +394,7 @@ static func _add_item(geo: Geo, id: StringName, i: int, at: Vector3) -> void:
 				geo.box(dark, Vector3(0.14, 0.07, 0.17), at + Vector3(0, 0.037 + layer * 0.075, 0), Vector3.ZERO, 0.008)
 			geo.box(Geo.material(tone, 0.5), Vector3(0.12, 0.02, 0.15), at + Vector3(0, 0.15, 0), Vector3.ZERO, 0.008)
 			geo.box(Geo.paint(Color(0.95, 0.8, 0.1)), Vector3(0.06, 0.035, 0.004), at + Vector3(0, 0.05, 0.087))
-		&"antrieb":
+		&"ameise_tempo":
 			geo.box(dark, Vector3(0.17, 0.02, 0.13), at + Vector3(0, 0.01, 0), Vector3.ZERO, 0.004)
 			geo.cylinder(orange, 0.068, 0.17, at + Vector3(0, 0.095, 0), Vector3(0, 0, 90), -1.0, 24)
 			for fin in 6:
@@ -405,7 +408,7 @@ static func _add_item(geo: Geo, id: StringName, i: int, at: Vector3) -> void:
 				geo.box(ribbon, Vector3(0.022, 0.15, 0.004), at + Vector3(side * 0.017, 0.11, 0.002), Vector3(0, 0, side * -12.0))
 			geo.cylinder(gold, 0.045, 0.01, at + Vector3(0, 0.02, 0.008), Vector3(90, 0, 0), -1.0, 28)
 			geo.cylinder(chrome, 0.03, 0.012, at + Vector3(0, 0.02, 0.009), Vector3(90, 0, 0), -1.0, 28)
-		&"hydraulik":
+		&"ameise_hub":
 			geo.box(dark, Vector3(0.09, 0.03, 0.12), at + Vector3(0, 0.015, 0), Vector3.ZERO, 0.005)
 			geo.cylinder(Geo.paint(Color(0.95, 0.7, 0.05)), 0.034, 0.36, at + Vector3(0, 0.21, 0), Vector3.ZERO, -1.0, 20)
 			geo.cylinder(dark, 0.038, 0.03, at + Vector3(0, 0.4, 0), Vector3.ZERO, -1.0, 20)

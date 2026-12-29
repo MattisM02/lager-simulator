@@ -275,7 +275,7 @@ func _turn() -> void:
 
 
 func _storing_time() -> float:
-	return float(_means_of.store) / lerpf(1.0, _game.progress.drive_factor() * _game.progress.fork_factor(), 0.5)
+	return float(_means_of.store) / lerpf(1.0, _game.progress.drive_factor(&"stapler") * _game.progress.fork_factor(&"stapler"), 0.5)
 
 
 func _fresh() -> Pallet:

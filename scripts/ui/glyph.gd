@@ -51,6 +51,13 @@ var _mass := Vector3.ZERO
 var _outline := Rect2()
 
 
+## Knoten im Ausbaubaum, die ein vorhandenes Zeichen tragen.
+const SAME := {&"ameise_tempo": &"antrieb", &"stapler_tempo": &"antrieb", &"bt_tempo": &"antrieb", &"rad_tempo": &"antrieb",
+		&"ameise_hub": &"hydraulik", &"stapler_hub": &"hydraulik", &"bt_hub": &"hydraulik", &"sprint": &"schuhe", &"ausdauer": &"uhr",
+		&"griff": &"hand", &"ansporn": &"worte", &"ameise_antritt": &"pfeil", &"ameise_kurve": &"drehen", &"stapler_kurve": &"drehen",
+		&"stapler_last": &"palette", &"bt_zug": &"palette", &"bt_bremse": &"bremse"}
+
+
 func _init(what: StringName, side := 24.0, tint := Ui.ACCENT) -> void:
 	id = what
 	color = tint
@@ -108,7 +115,7 @@ func _weigh_line(line: PackedVector2Array) -> void:
 
 
 func _shape() -> void:
-	match id:
+	match SAME.get(id, id):
 		&"muenze":
 			_dot(0.5, 0.5, 0.48, color.darkened(0.35))
 			_dot(0.5, 0.5, 0.4, color)

@@ -200,7 +200,7 @@ static func packing_time(who: StringName, now: Progress, halls: int) -> float:
 ## Ein eigener Auftrag samt allem, was währenddessen nebenher läuft.
 func _cycle() -> void:
 	var packing := packing_time(player, progress, _halls)
-	var storing: float = float(_type.store) / lerpf(1.0, progress.drive_factor() * progress.fork_factor(), 0.5)
+	var storing: float = float(_type.store) / lerpf(1.0, progress.drive_factor(&"stapler") * progress.fork_factor(&"stapler"), 0.5)
 	var pallets := clampi(progress.count(&"personal"), 1, STORING_MOST)
 	storing *= pallets
 	if progress.count(&"einlagerer"):
@@ -433,7 +433,7 @@ static func wish(progress: Progress, money: float, save: float, seen: Dictionary
 	# Was er bringt, sieht der Kaufberater nicht: Er rechnet, als käme immer genug herein.
 	if progress.is_open(&"einlagerer") and progress.price(&"einlagerer") * save <= money:
 		return &"einlagerer"
-	for id: StringName in [&"tragen", &"antrieb", &"schuhe", &"hydraulik", &"ruf"]:
+	for id: StringName in [&"tragen", &"ameise_tempo", &"schuhe", &"stapler_hub", &"griff", &"stapler_tempo", &"ruf", &"serie", &"ameise_hub", &"rad_tempo", &"ansporn", &"sprint", &"ameise_kurve", &"stapler_last", &"bt_tempo", &"bt_hub", &"bt_zug"]:
 		if progress.is_open(id) and progress.price(id) <= money * HANDY:
 			return id
 	return progress.best_buy(roundi(money), per_second)

@@ -11,6 +11,8 @@ signal released
 signal hovered(id: StringName)
 
 enum State { NONE, OPEN, DEAR, LOCKED, MAXED }
+## Übergang, bis der Ausbaubaum steht: Die Bereiche liegen in drei Spalten.
+const GROUPS := {&"geschaeft": "Geschäft", &"halle": "Geschäft", &"team": "Personal"}
 const GROUP_COLORS := {"Geschäft": Ui.ACCENT, "Selbst arbeiten": Color(0.45, 0.76, 1.0), "Personal": Color(0.78, 0.68, 1.0)}
 ## Etwas höher als der Inhalt: Fremde Zeichen machen eine Zeile höher, der Knopf bleibt trotzdem unten.
 const SIZE := Vector2(316, 102)
@@ -85,10 +87,14 @@ var _gained := 0.0
 var _rise: Tween
 
 
+static func group_of(what: StringName) -> String:
+	return GROUPS.get(Progress.UPGRADES[what].area, "Selbst arbeiten")
+
+
 func _init(upgrade: StringName) -> void:
 	id = upgrade
 	var data: Dictionary = Progress.UPGRADES[id]
-	_color = GROUP_COLORS.get(data.group, Ui.ACCENT)
+	_color = GROUP_COLORS.get(group_of(id), Ui.ACCENT)
 	custom_minimum_size = SIZE
 	add_theme_stylebox_override("panel", Ui.box(Ui.RAISED, Ui.RADIUS, 10))
 	var all := Ui.column(self, 0)

@@ -158,6 +158,7 @@ func _process(delta: float) -> void:
 		var order := _order_of(i) if not _game.day.is_before_work() else null
 		var needs := seconds / _game.progress.skill_pace(i)
 		member.level = _game.progress.skill_level(i)
+		member.boost_time = _game.progress.boost_time()
 		if order != member.order and _grid.is_usable():
 			if order == null:
 				_close(member)

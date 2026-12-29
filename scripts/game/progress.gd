@@ -11,7 +11,6 @@ signal good_leveled(good: StringName, level: int)
 signal practice_leveled(title: String, level: int)
 
 const UPGRADES := Balance.UPGRADES
-const STREAK_TIME := Balance.STREAK_TIME
 const HASTE := Balance.HASTE
 const SKILL_STEPS := Balance.SKILL_STEPS
 const SKILL_PACE := Balance.SKILL_PACE
@@ -157,7 +156,22 @@ func count(id: StringName) -> int:
 
 func is_unlocked(id: StringName) -> bool:
 	# Mitgebrachtes lässt sich gleich weiter ausbauen, außer jede Stufe hat ihre eigene Lagerstufe.
-	return (level >= needed(id) or count(id) > 0 and (is_maxed(id) or not UPGRADES[id].has("levels"))) and (not UPGRADES[id].has("after") or is_maxed(UPGRADES[id].after))
+	return (level >= needed(id) or count(id) > 0 and (is_maxed(id) or not UPGRADES[id].has("levels"))) and missing(id).is_empty() and blocked_by(id) == &""
+
+
+## Vorgänger, die noch fehlen. Was man schon hat, darf man immer weiter ausbauen.
+func missing(id: StringName) -> Array[StringName]:
+	var result: Array[StringName] = []
+	var needs: Dictionary = UPGRADES[id].get("needs", {})
+	if count(id) == 0:
+		result.assign(needs.keys().filter(func(before: StringName) -> bool: return count(before) < int(needs[before])))
+	return result
+
+
+## Der gekaufte Rivale, der diesen Ausbau bis zum Umzug ausschließt, sonst leer.
+func blocked_by(id: StringName) -> StringName:
+	var rival: StringName = UPGRADES[id].get("rival", &"")
+	return rival if rival != &"" and count(rival) > 0 and count(id) == 0 else &""
 
 
 ## Ab welcher Lagerstufe es den nächsten Schritt gibt.
@@ -217,14 +231,23 @@ func effect(id: StringName, at: int) -> String:
 		&"auftraege": return tr("%d Aufträge, alle %d s") % [Game.MAX_ORDERS + at, roundi(_interval(at))]
 		&"personal": return tr("%d eingestellt") % at
 		&"einkauf": return tr("–%d %% Einkaufspreis") % _percent(Balance.DISCOUNT_STEP * at) if at else tr("voller Einkaufspreis")
-		&"antrieb": return tr("+%d %% Fahrtempo") % _percent(Balance.DRIVE_STEP * at)
+		&"ameise_tempo", &"stapler_tempo", &"bt_tempo", &"rad_tempo": return tr("+%d %% Fahrtempo") % _percent(Balance.DRIVE_STEP * at)
+		&"sprint": return tr("+%d %% beim Rennen") % _percent(Balance.SPRINT_STEP * at)
+		&"ausdauer": return tr("%d s rennen") % roundi(Balance.BREATH * (1.0 + Balance.BREATH_STEP * at))
+		&"griff": return tr("+%d %% Packtempo") % _percent(Balance.HANDS_STEP * at)
+		&"ansporn": return tr("Ansporn hält %d s") % roundi(Balance.BOOST + Balance.BOOST_STEP * at)
+		&"serie": return tr("Serie hält %d s") % roundi(Balance.STREAK_TIME + Balance.STREAK_LONGER * at)
+		&"ameise_antritt": return tr("+%d %% Antritt und Bremse") % _percent(Balance.BRAKE_STEP * at)
+		&"ameise_kurve", &"stapler_kurve": return tr("+%d %% Halt in Kurven") % _percent(Balance.GRIP_STEP * at)
+		&"stapler_last", &"bt_zug": return tr("–%d %% Gewicht zu spüren") % _percent(Balance.LOAD_EASE * at) if at else tr("Ladung macht träge")
+		&"bt_bremse": return tr("+%d %% Bremskraft") % _percent(Balance.BT_BRAKE_STEP * at)
 		&"schulung": return tr("%d s je Auftrag") % roundi(_work_time(at))
-		&"hydraulik": return tr("+%d %% Gabeltempo") % _percent(Balance.FORK_STEP * at)
+		&"ameise_hub", &"stapler_hub", &"bt_hub": return tr("+%d %% Gabeltempo") % _percent(Balance.FORK_STEP * at)
 		&"ruf": return tr(["du holst ihn selbst", "BT kommt auf Tastendruck", "kommt von überall, fährt zügiger", "fährt beim Packen mit"][at])
 		&"tor": return tr("WA 3 offen, +%d %% je Auftrag") % _percent(Order.EXPRESS - 1.0) if at else tr("zwei Ausgangstore")
 		&"fluegel": return tr("+%s €/s von allein") % Ui.amount(_wing_income(at)) if at else tr("noch ein Bauplatz")
 		&"solar": return tr("+%s €/s aus Strom") % Ui.amount(_solar_income(at)) if at else tr("leeres Dach")
-		&"bahn": return tr("+%s €/s von der Bahn") % Ui.amount(_belt_income(at)) if at else tr("freie Hallendecke")
+		&"bahn": return tr("+%s €/s") % Ui.amount(_belt_income(at)) if at else tr("freie Hallendecke")
 		&"einlagerer": return tr("räumt den Wareneingang leer") if at else tr("du lagerst selbst ein")
 		&"einkaeufer": return tr("bestellt fehlende Ware") if at else tr("du bestellst selbst")
 	return ""
@@ -256,12 +279,35 @@ func walk_factor() -> float:
 	return 1.0 + Balance.WALK_STEP * count(&"schuhe")
 
 
-func drive_factor() -> float:
-	return 1.0 + Balance.DRIVE_STEP * count(&"antrieb")
+## kind: ameise, stapler, bt oder rad.
+func drive_factor(kind := &"ameise") -> float:
+	return 1.0 + Balance.DRIVE_STEP * count(StringName(kind + "_tempo"))
 
 
-func fork_factor() -> float:
-	return 1.0 + Balance.FORK_STEP * count(&"hydraulik")
+func fork_factor(kind := &"ameise") -> float:
+	return 1.0 + Balance.FORK_STEP * count(StringName(kind + "_hub"))
+
+
+func sprint_factor() -> float:
+	return Balance.SPRINT + Balance.SPRINT_STEP * count(&"sprint")
+
+
+## Sekunden, die man am Stück rennen kann.
+func breath() -> float:
+	return Balance.BREATH * (1.0 + Balance.BREATH_STEP * count(&"ausdauer"))
+
+
+## So viel schneller folgen die Griffe aufeinander.
+func hands_factor() -> float:
+	return 1.0 + Balance.HANDS_STEP * count(&"griff")
+
+
+func boost_time() -> float:
+	return Balance.BOOST + Balance.BOOST_STEP * count(&"ansporn")
+
+
+func streak_time() -> float:
+	return Balance.STREAK_TIME + Balance.STREAK_LONGER * count(&"serie")
 
 
 func buy_factor() -> float:
@@ -516,7 +562,7 @@ func note_time(crates: int, seconds: float) -> void:
 ## Vor dem Auszahlen: verlängert die Serie, damit ihr Zuschlag schon für diesen Auftrag gilt.
 func extend_streak() -> void:
 	streak += 1
-	streak_left = STREAK_TIME
+	streak_left = streak_time()
 
 
 func tick(delta: float) -> void:
@@ -789,14 +835,17 @@ func from_save(data: Dictionary) -> void:
 	owned.clear()
 	for id: StringName in data.get("owned", {}):
 		if UPGRADES.has(id):
-			owned[id] = clampi(data.owned[id], 0, UPGRADES[id].max)
+			owned[id] = clampi(maxi(data.owned[id], count(id)), 0, UPGRADES[id].max)
+		for heir: StringName in Balance.OLD_UPGRADES.get(id, [[]])[0]:
+			owned[heir] = clampi(maxi(ceili(data.owned[id] / float(Balance.OLD_UPGRADES[id][1])), count(heir)), 0, UPGRADES[heir].max)
 	stats.merge(data.get("stats", {}), true)
 	if Repack.is_old(data):
 		_repack()
 	learned = data.get("learned", {}).duplicate()
 	variety.from_save(data.get("variety", {}))
 	# Ältere Spielstände kennen diesen Zähler noch nicht.
-	stats[&"bought"] = maxi(stats[&"bought"], stat(&"upgrades"))
+	if not data.get("stats", {}).has(&"bought"):
+		stats[&"bought"] = stat(&"upgrades")
 	_tiers.clear()
 	for id: StringName in MILESTONES:
 		while _is_tier_due(id):

@@ -35,8 +35,6 @@ const HELD_HEIGHT := 0.5
 const HOLD := 0.4
 const NEXT := 0.4
 
-const SPRINT := Balance.SPRINT
-const BREATH := Balance.BREATH
 const RECOVER := Balance.RECOVER
 ## Wer ganz außer Puste war, rennt erst ab diesem Rest wieder. Sonst stottert es.
 const SECOND_WIND := 0.3
@@ -78,6 +76,10 @@ var tidy := Tidy.new(self)
 var throwing := Throwing.new(self)
 ## Ausbauten: Gehtempo und Kisten auf einmal.
 var walk_factor := 1.0
+var sprint_factor := Balance.SPRINT
+## Sekunden, die der Atem beim Rennen reicht.
+var breath_time := Balance.BREATH
+var hands_factor := 1.0
 var max_carried := MAX_CARRIED
 ## Solange ein Menü offen ist, steuert die Tastatur die Figur nicht und die Maus ist frei.
 var in_menu := false:
@@ -234,7 +236,7 @@ func _physics_process(delta: float) -> void:
 	if input != Vector2.ZERO:
 		rig.hurry()
 	_breathe(delta, input != Vector2.ZERO)
-	var target := Basis(Vector3.UP, rig.yaw) * Vector3(input.x, 0.0, input.y) * WALK_SPEED * walk_factor * (SPRINT if sprinting else 1.0)
+	var target := Basis(Vector3.UP, rig.yaw) * Vector3(input.x, 0.0, input.y) * WALK_SPEED * walk_factor * (sprint_factor if sprinting else 1.0)
 	var acceleration := ACCELERATION if is_on_floor() else AIR_ACCELERATION
 	var walk := Vector3(velocity.x, 0.0, velocity.z).move_toward(target, acceleration * delta)
 	velocity = Vector3(walk.x, velocity.y, walk.z)
@@ -344,7 +346,7 @@ func _breathe(delta: float, moving: bool) -> void:
 	else:
 		_runs = Input.is_action_pressed("sprint")
 	sprinting = moving and not _winded and _runs
-	breath = clampf(breath + (-delta / BREATH * (2.0 if carried else 1.0) if sprinting else delta / RECOVER), 0.0, 1.0)
+	breath = clampf(breath + (-delta / breath_time * (2.0 if carried else 1.0) if sprinting else delta / RECOVER), 0.0, 1.0)
 	rig.sprint = move_toward(rig.sprint, 1.0 if sprinting else 0.0, delta * 4.0)
 
 
@@ -605,7 +607,7 @@ func _keep_dropping(delta: float) -> void:
 		return
 	_drop_wait -= delta
 	if _drop_wait <= 0.0:
-		_drop_wait = NEXT
+		_drop_wait = NEXT / hands_factor
 		put_down()
 
 
@@ -875,7 +877,7 @@ func _go_on(delta: float) -> void:
 	if find_target() != _series or _should_put(_series) != _series_puts or not _fits_on(_series, _series_puts):
 		_stop_series()
 		return
-	_series_wait = NEXT
+	_series_wait = NEXT / hands_factor
 	if not knows_series:
 		knows_series = true
 		series_learned.emit()
@@ -933,7 +935,7 @@ func prompt(task := {}) -> String:
 		return desk_hint.call()
 	var helper := helper_in_reach()
 	if helper:
-		return tr("E  %s anspornen   ·   ×2 für %d s") % [helper.title(), CrewMember.BOOST]
+		return tr("E  %s anspornen   ·   ×2 für %d s") % [helper.title(), helper.boost_time]
 	var target := find_target()
 	if tidy.bin_in_reach() and (target == null or tidy.is_full()):
 		return tr("E  Wegwerfen")

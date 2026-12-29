@@ -382,9 +382,6 @@ msgstr "Order picker"
 msgid "Mengenrabatt"
 msgstr "Bulk discount"
 
-msgid "Stärkere Motoren"
-msgstr "Stronger motors"
-
 msgid "Express-Tor"
 msgstr "Express gate"
 
@@ -393,9 +390,6 @@ msgstr "Solar roof"
 
 msgid "Schulung"
 msgstr "Training"
-
-msgid "Schnelle Hydraulik"
-msgstr "Fast hydraulics"
 
 msgid "Einkäufer"
 msgstr "Buyer"
@@ -591,9 +585,6 @@ msgstr "+€%s/s from power"
 
 msgid "leeres Dach"
 msgstr "empty roof"
-
-msgid "+%s €/s von der Bahn"
-msgstr "+€%s/s from the conveyor"
 
 msgid "freie Hallendecke"
 msgstr "free hall ceiling"

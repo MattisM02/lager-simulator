@@ -50,6 +50,12 @@ var has_motor := true
 ## Ausbauten: schnellerer Antrieb und schnellere Gabel.
 var drive_factor := 1.0
 var fork_factor := 1.0
+## Weitere Ausbauten: Antritt, Bremse, Halt in Kurven, wie viel der volle Einschlag noch bremst und wie viel man von schwerer Ladung spürt.
+var start_factor := 1.0
+var brake_factor := 1.0
+var grip_factor := 1.0
+var curve_loss := 1.0
+var load_share := 1.0
 ## Sichtbare Stufen von Motor und Hydraulik und ihre Teile, siehe Tuning.
 var tuned := Vector2i.ZERO
 var extras: Array[Node3D] = []
@@ -218,14 +224,14 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var hold := slick
 	_brakes = absf(speed) > 0.1 and (brake or speed * throttle < 0.0)
 	# Schwere Ladung fährt langsamer an, bremst länger und rutscht in Kurven eher; Leichtes merkt man kaum.
-	var heavy := heft()
+	var heavy := heft() * load_share
 	var loaded := lerpf(Balance.LOAD_SPEED.x, Balance.LOAD_SPEED.y, heavy) if heavy > 0.0 else 1.0
-	hold *= lerpf(1.0, Balance.LOAD_BRAKE, heavy)
+	hold *= lerpf(1.0, Balance.LOAD_BRAKE, heavy) * brake_factor
 	# Erst wer länger einschlägt, wird langsamer: Kurzes Gegenlenken und Rückwärtsfahren kosten kein Tempo.
 	_bend = move_toward(_bend, absf(turn), delta / Balance.CURVE_TIME)
 	# Mit hoher Gabel fährt man langsam.
 	var lifted := remap(clampf(fork_height, 0.6, 2.5), 0.6, 2.5, 1.0, Balance.RAISED_PACE)
-	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted * drive_factor * (lerpf(1.0, curve, _bend) if throttle > 0.0 else 1.0)
+	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted * drive_factor * (1.0 - (1.0 - curve) * _bend * curve_loss if throttle > 0.0 else 1.0)
 	if brake:
 		speed = move_toward(speed, 0.0, braking * Balance.HARD_BRAKE * hold * delta)
 	elif is_zero_approx(throttle):
@@ -237,9 +243,9 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	else:
 		# Kräftiger Antritt, der zum Höchsttempo hin sanft ausläuft.
 		var left := 1.0 - absf(speed / target)
-		speed = move_toward(speed, target, acceleration * drive_factor * lerpf(1.0, Balance.LOAD_START, heavy) * lerpf(0.35, 1.25, left) * delta)
+		speed = move_toward(speed, target, acceleration * drive_factor * start_factor * lerpf(1.0, Balance.LOAD_START, heavy) * lerpf(0.35, 1.25, left) * delta)
 
-	var limit := minf(max_steer, atan(grip * slick * lerpf(1.0, Balance.LOAD_GRIP, heavy) * wheelbase / maxf(speed * speed, 0.01)))
+	var limit := minf(max_steer, atan(grip * grip_factor * slick * lerpf(1.0, Balance.LOAD_GRIP, heavy) * wheelbase / maxf(speed * speed, 0.01)))
 	var rate := steer_speed * (Balance.STEER_BACK if is_zero_approx(turn) or turn * steer < 0.0 else 1.0)
 	steer = move_toward(steer, turn * limit, rate * delta)
 
