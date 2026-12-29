@@ -125,6 +125,9 @@ func _meet(game: Game, folder: String) -> void:
 	game.get_node("Hud").show()
 	game.progress.owned[&"personal"] = 7
 	game.day.number = 24
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("tag="):
+			game.day.number = int(arg.get_slice("=", 1))
 	game.day.arrive()
 	for i in 90:
 		await process_frame
