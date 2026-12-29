@@ -1161,6 +1161,7 @@ func test_whole_guide_speaks_up_when_all_racks_are_full() -> void:
 func test_whole_restock_leaves_room_for_orders_by_hand() -> void:
 	await _start(true)
 	_game.money = 1000000
+	_game.orders.clear()
 	for i in 12:
 		_game._restock({})
 	check(_game.free_inbound_slots().size() >= Balance.INBOUND_SPARE, "Nur noch %d Plätze frei" % _game.free_inbound_slots().size())
