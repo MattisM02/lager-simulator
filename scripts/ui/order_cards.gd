@@ -4,7 +4,7 @@ extends VBoxContainer
 ## dich wartet. Alle anderen sind eine Zeile, die vom Personal stehen unten. In der Planung ist jeder eine Zeile.
 ## Es sind höchstens vier Zeilen, in der Halle drei, damit sie frei bleibt; die letzte zählt den Rest.
 
-const WIDTH := 284.0
+const WIDTH := 320.0
 const RAIN := Color(0.5, 0.78, 1.0)
 ## So viel bleibt unten für Tacho und Werkzeugleiste frei.
 const BELOW := 182.0

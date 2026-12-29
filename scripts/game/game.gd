@@ -225,13 +225,14 @@ func _ready() -> void:
 	add_child(SkidMarks.new())
 	add_child(Traffic.new())
 	add_child(Pad.new($Player))
+	crew = Crew.new()
+	add_child(crew)
+	# Erst mit Belegschaft: Der Tag hängt gleich deren Namen an die Pinnwand.
 	if _keeps_save():
 		if fresh_start:
 			day.arrive()
 		else:
 			day.resume()
-	crew = Crew.new()
-	add_child(crew)
 	quirk_watch = QuirkWatch.new(self)
 	add_child(quirk_watch)
 	_announce_variety()
