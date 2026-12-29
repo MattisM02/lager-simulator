@@ -19,6 +19,9 @@ const SIDESTEP := 1.6
 const BOOST := Balance.BOOST
 const BOOST_REST := Balance.BOOST_REST
 const BOOST_PACE := Balance.BOOST_PACE
+## So lange steht ein Satz über dem Kopf, und so lange bewegt sich dabei der Mund (Sekunden).
+const SPEECH_TIME := 1.8
+const TALK_TIME := 0.9
 const GOLD := Color(1.0, 0.8, 0.25)
 
 var order: Order
@@ -48,6 +51,10 @@ var _far_shadow := FarShadow.new(self)
 var _hands: Array[MeshInstance3D] = []
 ## Wohin man in der Pause schaut.
 var rest_look := Vector3.INF
+## Dorthin wendet sich in der Besprechung der Kopf. Unendlich heißt geradeaus.
+var heeds := Vector3.INF
+var _in_meeting := false
+var _head := 0.0
 var tag: Label3D
 ## Zu Fuß: kleines Namensschild mit Balken, nur in der Nähe und nicht durch Regale hindurch.
 var badge: Label3D
@@ -62,10 +69,13 @@ var _boost_rest := 0.0
 ## Über dem Kopf: angespornt, oder in der Planung unter der Maus.
 var _spur: Label3D
 var pointed := false
+var _speech: Speech
+var _wait := 0.0
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_to_group("crew")
 	_avatar.outfit = outfit
 	add_child(_avatar)
 	for i in HANDFUL:
@@ -136,8 +146,45 @@ func heading() -> float:
 func rest(way: PackedVector3Array) -> void:
 	order = null
 	_aside = Vector3.ZERO
+	_wait = 0.0
 	_legs.clear()
 	_home = way
+	_in_meeting = false
+	heeds = Vector3.INF
+
+
+## Am Morgen in den Kreis, nach so vielen Sekunden. centre: wohin man dort schaut.
+func gather(path: PackedVector3Array, centre: Vector3, wait: float) -> void:
+	rest(path)
+	rest_look = centre
+	_wait = wait
+	_in_meeting = true
+
+
+## Der Rest des Wegs entfällt.
+func arrive_now() -> void:
+	_wait = 0.0
+	if order == null and _home.size() > 1:
+		position = _home[-1]
+		_home = PackedVector3Array([position])
+
+
+## Kurzer Satz über dem Kopf.
+func say(text: String, wait := 0.0) -> void:
+	if _speech == null:
+		_speech = Speech.new()
+		_speech.position.y = 2.12
+		add_child(_speech)
+	_speech.show_text(text)
+	var tween := create_tween()
+	tween.tween_interval(maxf(wait, 0.01))
+	tween.tween_callback(_avatar.talk.bind(true))
+	tween.tween_method(_speech.fade, 0.0, 1.0, 0.15)
+	tween.tween_interval(TALK_TIME)
+	tween.tween_callback(_avatar.talk.bind(false))
+	tween.tween_interval(SPEECH_TIME - TALK_TIME)
+	tween.tween_method(_speech.fade, 1.0, 0.0, 0.3)
+	tween.tween_callback(_speech.hide)
 
 
 func show_rank(rank: int) -> void:
@@ -193,6 +240,10 @@ func can_be_cheered() -> bool:
 
 
 ## Aufgestiegen: Arme hoch.
+func agree() -> void:
+	_avatar.agree()
+
+
 func celebrate() -> void:
 	_avatar.cheer()
 
@@ -262,6 +313,8 @@ func work(delta: float, seconds: float) -> void:
 					Noises.play(self, &"crate_put", pallet.global_position + Vector3.UP * 0.6, -3.0)
 				break
 			from = leg[0]
+	elif _wait > 0.0:
+		_wait -= delta
 	elif _home.size() > 1:
 		position = position.move_toward(_home[1], STROLL * delta)
 		if position.is_equal_approx(_home[1]):
@@ -290,8 +343,18 @@ func work(delta: float, seconds: float) -> void:
 			_hands[i].transform = Transform3D(Basis.IDENTITY, Vector3(0, 0.95, -0.52)) * Transform3D(Basis.IDENTITY, Stack.cell(good, i)) if Goods.is_pack(good) \
 					else _crate_in_hand(i)
 	_far_shadow.update()
-	_avatar.has_break = is_resting()
-	_avatar.update(null, minf(speed, 5.0), held > 0, 0.0, false)
+	# In der Besprechung steht jeder in seiner Haltung da, ohne Becher vor dem Gesicht.
+	_avatar.has_break = is_resting() and not _in_meeting
+	_avatar.update(null, minf(speed, 5.0), held > 0, _head_turn(delta) if _in_meeting else 0.0, false)
+
+
+## Kopfdrehung zu dem, dem man zuhört.
+func _head_turn(delta: float) -> float:
+	var goal := 0.0
+	if heeds.is_finite() and _home.size() <= 1:
+		goal = clampf(angle_difference(rotation.y, atan2(position.x - heeds.x, position.z - heeds.z)), -1.0, 1.0)
+	_head = lerpf(_head, goal, 1.0 - exp(-5.0 * delta))
+	return _head
 
 
 static func _crate_in_hand(i: int) -> Transform3D:

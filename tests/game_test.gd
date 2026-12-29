@@ -634,12 +634,12 @@ func test_whole_guide_leads_to_storing_when_staff_packs_everything() -> void:
 			seen.append(at)
 	check(seen.size() > 1 and back == 0, "%d Fächer gezeigt, %d-mal zurückgesprungen" % [seen.size(), back])
 	jack.set_physics_process(true)
-	# Unten alles voll: Der BT hat kein Ziel, der Stapler schon.
+	# Unten alles voll: Der BT hat kein Ziel und stellt ab; der Stapler hat eins.
 	for rack: Rack in _racks():
 		for index in Rack.PER_LEVEL:
 			if rack.slots[index] == null:
 				rack.put(_game._add_pallet([&"aepfel"], rack.slot_transform(index)), index)
-	check(Guide.next_step(_game).is_empty(), "BT soll in ein volles Regal: %s" % Guide.next_step(_game))
+	check(Guide.next_step(_game).get("key", "") == "put_down", "BT soll in ein volles Regal: %s" % Guide.next_step(_game))
 	check(Guide._free_place(_vehicle("Gabelstapler")).y > 1.0, "Der Stapler findet oben kein Fach")
 
 
@@ -842,7 +842,7 @@ func test_building_a_second_site_keeps_the_stars() -> void:
 	var progress := _game.progress
 	check(not _game.move_on(), "Umzug am ersten Tag")
 	progress.level = Progress.MOVE_LEVEL
-	progress.site_earned = 500000
+	progress.site_earned = roundi(Balance.STAR_PRICE * 8.0)
 	progress.owned[&"schuhe"] = 3
 	progress.goal = 4
 	check(_game.move_on(), "Umzug nicht möglich")
@@ -856,11 +856,11 @@ func test_building_a_second_site_keeps_the_stars() -> void:
 	check(Progress.luggage(18).size() == 5 and Progress.luggage(18).any(func(item: Dictionary) -> bool: return item.id == &"personal" and item.count == 4),
 			"Mit 18 Sternen: %s" % Progress.luggage_text(18))
 	check(Progress.next_luggage(18) == "" and Progress.luggage(0).is_empty(), "Gepäck hört nicht auf oder beginnt zu früh")
-	# Mit zwei Sternen kostet der nächste mehr: 3² − 2² = 5-mal der erste.
-	progress.site_earned = 599000
+	# Mit zwei Sternen kostet der nächste mehr: 3³ − 2³ = 19-mal der erste.
+	progress.site_earned = roundi(Balance.STAR_PRICE * 19.0) - 1000
 	check(progress.stars_ahead() == 0 and progress.star_left() == 1000 and progress.star_part() > 0.99, "dritter Stern: %d fehlen" % progress.star_left())
-	progress.site_earned = 600000
-	check(progress.stars_ahead() == 1 and progress.star_left() == 7 * 120000 and progress.star_part() < 0.01, "danach fehlen %d" % progress.star_left())
+	progress.site_earned = roundi(Balance.STAR_PRICE * 19.0)
+	check(progress.stars_ahead() == 1 and progress.star_left() == roundi(37 * Balance.STAR_PRICE) and progress.star_part() < 0.01, "danach fehlen %d" % progress.star_left())
 	progress.site_earned = 0
 	var copy := Progress.new()
 	copy.from_save(progress.to_save())
@@ -924,6 +924,9 @@ func test_building_rain_comes_and_goes() -> void:
 	check(dry.call(truck.global_position + Vector3(0, 0, -6)), "Es regnet in den Lkw")
 	check(not dry.call(Vector3(0, 0, Hall.NORTH - 6)), "Der Hof bleibt trocken")
 	weather._left = 0.01
+	await _frames(3)
+	# Wie wolkig es danach ist, würfelt das Wetter; hier geht es um das Licht bei klarem Himmel.
+	weather.cover = 0.0
 	await _frames(int(Weather.GATHER * 60) + 60)
 	check(weather.rain == 0.0 and weather.wet > 0.5, "Nach dem Schauer ist der Hof sofort trocken: %.2f" % weather.wet)
 	check(is_equal_approx(_game.sun().light_energy, sun) and _game.environment().fog_light_color.is_equal_approx(fog), "Das Licht kommt nicht zurück")
@@ -1097,6 +1100,194 @@ func test_whole_first_crate_picks_the_right_order() -> void:
 	pallet.remove_crate(&"gurken")
 	check(Order.best_for(_game.orders, pallet) == small, "Der kleine Auftrag wird nicht erkannt")
 	pallet.queue_free()
+
+
+## Voller Wareneingang: „bestellen“ ginge nicht, also erst Platz schaffen und danach zurück zur angefangenen Palette.
+func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
+	await _start(true)
+	var order := _game.orders[0]
+	order.lines = {&"nektarinen": 3}
+	_game.orders.assign([order])
+	for pallet: Pallet in _pallets():
+		pallet.fresh = false
+		if &"nektarinen" in pallet.crates:
+			pallet.queue_free()
+	var jack := _vehicle("BT")
+	jack.grab(Pallet.create())
+	await physics_frames(3)
+	check(Guide.next_step(_game).get("key") == "Tab", "Ohne Ware wird bestellt: %s" % Guide.next_step(_game))
+	_player.rig.toggle_plan()
+	await _frames(90)
+	var bar := (_game.get_node("Hud") as Hud)._plan
+	check(bar._roll.get_global_rect().encloses((bar._goods[&"nektarinen"] as Control).get_global_rect()), "Die Kachel der fehlenden Ware ist nicht zu sehen")
+	_player.rig.toggle_plan()
+	await _frames(60)
+	for slot in _game.free_inbound_slots():
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.text == "Wareneingang voll: Gabelstapler holen und einlagern", "Voll: %s" % step)
+	var truck := _vehicle("Gabelstapler")
+	_player.enter(truck)
+	step = Guide.next_step(_game)
+	check(step.text == "Palette aufnehmen", "Auf dem Stapler: %s" % step)
+	truck.global_position = Vector3(-15, 0, -17.5)
+	truck.reset_physics_interpolation()
+	await physics_frames(2)
+	check(Guide.next_step(_game).at.z > -13.5, "Führt zu einer Palette in der hinteren Reihe, vor der eine andere steht: %s" % Guide.next_step(_game))
+	for pallet: Pallet in _pallets():
+		pallet.fresh = false
+		if Guide._blocks_inbound(pallet):
+			pallet.free()
+	check(Guide.next_step(_game).text == "BT holen", "Danach geht es an der angefangenen Palette weiter: %s" % Guide.next_step(_game))
+
+
+## Fehlende Ware steht nur oben im Regal: erst zum Stapler, dann zum Fach, am Boden abstellen, zurück zum BT.
+func test_whole_guide_fetches_goods_from_above_with_the_forklift() -> void:
+	await _start(true)
+	var order := _game.orders[0]
+	order.lines = {&"nektarinen": 3}
+	_game.orders.assign([order])
+	for pallet: Pallet in _pallets():
+		pallet.fresh = false
+		if &"nektarinen" in pallet.crates:
+			pallet.free()
+	var rack: Rack = _racks()[0]
+	for index in range(Rack.PER_LEVEL, rack.slots.size()):
+		if rack.slots[index] == null:
+			var above := _game._add_pallet([&"nektarinen", &"nektarinen", &"nektarinen", &"nektarinen"], rack.slot_transform(index))
+			rack.put(above, index)
+			above.fresh = false
+			break
+	var jack := _vehicle("BT")
+	jack.grab(Pallet.create())
+	var lift := _vehicle("Gabelstapler")
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.sign == &"stapler" and step.at.distance_to(lift.global_position) < 0.1, "Zuerst zum Stapler: %s" % step)
+	# Auch mit frischer Ware im Wareneingang bleibt er beim Gesuchten (Testversion 4, Startwert 8).
+	for slot in _game.free_inbound_slots().slice(0, 4):
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+	await physics_frames(3)
+	check(Guide.next_step(_game).good == &"nektarinen", "Lässt sich vom Wareneingang ablenken: %s" % Guide.next_step(_game))
+	_player.enter(lift)
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.text == "Nektarinen herunterholen" and step.at.y > 1.0, "Dann zum Fach: %s" % step)
+	var goods := _game.sources_of(&"nektarinen")[0]
+	lift.grab(goods)
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.text == "Nektarinen hier abstellen" and step.at.y < 0.1, "Unten abstellen, nicht wieder einlagern: %s" % step)
+	_put(lift, step.at + Vector3(0, 0, -lift.load_z), 0.0)
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.get("key", "") == "put_down", "Am Platz fehlt die Taste: %s" % step)
+	_put(lift, rack.slot_transform(Rack.PER_LEVEL).origin * Vector3(1, 0, 1) + Vector3(0, 0, -lift.load_z), 0.0)
+	lift.fork_height = 2.4
+	await physics_frames(3)
+	check(Guide.next_step(_game).get("key", "") == "" or lift.slot_in_reach().is_empty(), "Am Fach steht die Taste zum Absetzen: %s" % Guide.next_step(_game))
+	step = Guide.next_step(_game)
+	lift._drop(Transform3D(Basis.IDENTITY, step.at), {})
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.good == &"nektarinen" and step.at.y < 0.6, "Verliert die Ware aus den Augen: %s" % step)
+	_player.leave()
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.good == &"nektarinen" and step.note == "3×" and step.at.y < 0.6, "Danach packen: %s" % step)
+
+
+## Alle Regale voll und Ware auf der Gabel: Der Wegweiser sagt absetzen, statt zu schweigen.
+func test_whole_guide_speaks_up_when_all_racks_are_full() -> void:
+	await _start(true)
+	for rack: Store in get_tree().get_nodes_in_group("stores"):
+		for index in rack.slots.size():
+			if rack.slots[index] == null:
+				rack.put(_game._add_pallet([&"aepfel", &"aepfel"], rack.slot_transform(index)), index)
+	var jack := _vehicle("BT")
+	_player.enter(jack)
+	var fresh := Pallet.create(&"gurken", 28)
+	jack.grab(fresh)
+	fresh.fresh = true
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.get("key", "") == "put_down" and step.text == "Kein Fach frei: hier zur Seite stellen", "Voll beladen, voll belegt: %s" % step)
+	var down := jack.global_transform
+	down.origin += Vector3(0, 0, -2)
+	jack._drop(down, {})
+	await physics_frames(3)
+	check(fresh.brings_bonus() and Guide.next_step(_game).get("text", "") != "Palette aufnehmen", "Abgesetzt, gleich wieder aufnehmen: %s" % Guide.next_step(_game))
+
+
+## Zu enge Gasse: ein Hinweis in der Planung, gebaut werden darf trotzdem. Eine freie Längsseite reicht.
+func test_plan_warns_of_tight_aisles() -> void:
+	await _start(true)
+	_game.money = 100000
+	var planner: Planner = _game.get_node("Planner")
+	for rack: Rack in _racks():
+		rack.free()
+	await physics_frames(2)
+	var first := Vector3(-8, 0, 1)
+	check(planner.place(&"regal", first, 0.0), "Erstes Regal geht nicht")
+	check(planner.tight_for(&"regal", first + Vector3(0, 0, 1.2), 0.0) == &"", "Rücken an Rücken ist nicht eng")
+	check(planner.place(&"regal", first + Vector3(0, 0, 1.2), 0.0), "Zweites Regal geht nicht")
+	check(planner.tight_for(&"regal", first + Vector3(0, 0, 1.2 + 1.1 + 3.6), 0.0) == &"", "3,6 m sind breit genug")
+	var close := first + Vector3(0, 0, 1.2 + 1.1 + 2.5)
+	check(planner.tight_for(&"regal", close, 0.0) == &"regal", "2,5 m sind zu eng für den Nachbarn")
+	check(planner.tight_for(&"boden", first + Vector3(6, 0, 0), 0.0) == &"", "Daneben stört nichts")
+	check(planner.place(&"regal", close, 0.0), "Bauen muss erlaubt bleiben")
+
+
+## Voller Wareneingang: Nach ein paar Paletten am Stück geht es zurück zum eigenen Auftrag, nach dem Packen darf wieder eingelagert werden.
+func test_whole_guide_returns_to_the_order_after_storing() -> void:
+	await _start(true)
+	for slot in _game.free_inbound_slots():
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+	_player.enter(_vehicle("BT"))
+	await physics_frames(3)
+	check(Guide.next_step(_game).text == "Palette aufnehmen", "Zuerst wird eingelagert: %s" % Guide.next_step(_game))
+	for i in Balance.STORE_ON_JACK:
+		var stored := Pallet.create(&"gurken", 4)
+		_game.add_child(stored)
+		_game._reward_storing(stored)
+		stored.free()
+	check(Guide.next_step(_game).text == "Leere Palette aufnehmen", "Zurück zum Auftrag: %s" % Guide.next_step(_game))
+	var packing := Pallet.create()
+	_game.add_child(packing)
+	_player.packed.emit(packing)
+	check(Guide.next_step(_game).text == "Palette aufnehmen", "Danach geht es wieder ans Einlagern: %s" % Guide.next_step(_game))
+
+
+## Sind die Fächer voll, kauft der Einkäufer nur noch, was ein Auftrag braucht.
+func test_whole_restock_fits_the_free_shelves() -> void:
+	await _start(true)
+	_game.money = 1000000
+	_game.orders.clear()
+	for rack: Store in get_tree().get_nodes_in_group("stores"):
+		for index in rack.slots.size():
+			if rack.slots[index] == null:
+				rack.put(_game._add_pallet([&"aepfel"], rack.slot_transform(index)), index)
+	await physics_frames(2)
+	check(_game.shelf_room(&"regal") <= 0, "Noch %d Fächer frei" % _game.shelf_room(&"regal"))
+	_game._restock({})
+	check(_game._reserved.is_empty(), "Kauft Vorrat ohne freies Fach: %s" % [_game._reserved.values()])
+	var order := Order.new()
+	order.lines = {&"gurken": 8}
+	_game.orders.append(order)
+	_game._restock({})
+	check(&"gurken" in _game._reserved.values(), "Kauft nicht, was ein Auftrag braucht")
+
+
+## Der Nachschub nimmt sich nie den letzten Platz: Bestellen von Hand muss immer gehen.
+func test_whole_restock_leaves_room_for_orders_by_hand() -> void:
+	await _start(true)
+	_game.money = 1000000
+	_game.orders.clear()
+	for i in 12:
+		_game._restock({})
+	check(_game.free_inbound_slots().size() >= Balance.INBOUND_SPARE, "Nur noch %d Plätze frei" % _game.free_inbound_slots().size())
+	check(_game.order_goods(&"aepfel"), "Von Hand geht keine Bestellung mehr")
 
 
 func test_whole_guide_leads_through_an_order() -> void:
@@ -1579,11 +1770,15 @@ func test_hall_truck_stops_from_full_speed() -> void:
 	truck.loads = Truck.CAPACITY
 	truck._leave()
 	var ticks := 0
-	while ticks < 3600 and not (truck._speed > Truck.SPEED - 0.1 and truck._bend() < 0.0001):
+	var cab := truck._tractor_unit
+	var ahead := func() -> Vector3: return cab.to_global(Vector3(0, 0, -3.6 - 17.0))
+	# Der Mensch steht wirklich auf der Strecke und nicht hinter der nächsten Kurve.
+	var on_way := func() -> bool: return truck._way.get_closest_point(ahead.call() * Vector3(1, 0, 1)).distance_to(ahead.call() * Vector3(1, 0, 1)) < 0.5
+	while ticks < 3600 and not (truck._speed > Truck.SPEED - 0.1 and truck._bend() < 0.0001 and on_way.call()):
 		await physics_frames(1)
 		ticks += 1
-	var cab := truck._tractor_unit
-	_player.global_position = cab.to_global(Vector3(0, 0, -3.6 - 17.0))
+	check(on_way.call(), "Kein gerades Stück bei voller Fahrt")
+	_player.global_position = ahead.call()
 	await physics_frames(300)
 	var gap := -cab.to_local(_player.global_position).z - 3.6
 	print("Lkw aus voller Fahrt: hält %.1f m vor dem Spieler" % gap)
@@ -1898,8 +2093,9 @@ func test_hall_two_trucks_share_the_yard() -> void:
 func test_delivery_waits_for_the_truck() -> void:
 	await _start()
 	var truck := _game.hall.trucks[Hall.INBOUND_GATES.find(_game._inbound_gate(_game._free_inbound_slot()))]
-	truck.loads = Truck.CAPACITY
-	truck._leave()
+	for other: Truck in _game.hall.trucks.slice(0, Hall.INBOUND_GATES.size()):
+		other.loads = Truck.CAPACITY
+		other._leave()
 	var before := get_tree().get_node_count_in_group("pallets")
 	_game.order_goods(&"zitronen")
 	await physics_frames(int(Game.DELIVERY_TIME * 60) + 30)
@@ -2454,12 +2650,36 @@ func test_quality_applies_from_the_start() -> void:
 	var before := get_window().size
 	get_window().size = Vector2i(1280, 720)
 	# Erst verstellen, damit ein früherer Test das Ergebnis nicht vorwegnimmt.
-	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	get_viewport().scaling_3d_scale = 1.0
+	var view := get_viewport()
+	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
+	view.scaling_3d_scale = 0.5
+	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	await _start()
-	check(get_viewport().scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR2, "FSR 2 ist beim Start aus")
-	check(get_viewport().scaling_3d_scale < 1.0, "Start rechnet in voller Auflösung")
+	check(view.scaling_3d_mode == Viewport.SCALING_3D_MODE_BILINEAR and view.scaling_3d_scale == 1.0, "Hoch rechnet nicht jeden Bildpunkt")
+	check(view.screen_space_aa == Viewport.SCREEN_SPACE_AA_SMAA, "Kanten bleiben beim Start hart")
+	get_window().size = Vector2i(3840, 2160)
+	_game.set_quality(Game.Quality.HIGH)
+	check(view.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR and is_equal_approx(view.scaling_3d_scale, 0.77), "4K: %.2f" % view.scaling_3d_scale)
+	get_window().size = Vector2i(1280, 720)
+	_game.set_quality(Game.Quality.MEDIUM)
+	check(view.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR and view.scaling_3d_scale < 1.0, "Mittel spart keine Bildpunkte")
 	get_window().size = before
+
+
+## Die Shader dafür kosten Gigabytes: Nur wer FSR 2 wählt, bekommt sie, und Niedrig nie.
+func test_fsr2_only_when_chosen() -> void:
+	await _start()
+	var view := get_viewport()
+	for quality: Game.Quality in Game.Quality.values():
+		_game.set_quality(quality)
+		check(view.scaling_3d_mode != Viewport.SCALING_3D_MODE_FSR2 and not view.use_taa, "Stufe %d lädt FSR 2 ungefragt" % quality)
+	Settings.change(&"glaettung", Settings.FSR2)
+	_game.set_quality(Game.Quality.HIGH)
+	check(view.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR2 and view.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED, "FSR 2 lässt sich nicht wählen")
+	_game.set_quality(Game.Quality.LOW)
+	check(view.scaling_3d_mode != Viewport.SCALING_3D_MODE_FSR2, "Niedrig nimmt FSR 2")
+	Settings.change(&"glaettung", 0)
+	_game.set_quality(Game.Quality.HIGH)
 
 
 func test_film_comes_off_with_the_first_crate() -> void:
@@ -3899,7 +4119,7 @@ func test_vehicle_displays_show_what_the_team_packs() -> void:
 func test_whole_conveyor_carries_more_crates_with_every_step() -> void:
 	await _start()
 	var belt: Conveyor = _game.get_node("Conveyor")
-	_game.progress.level = 14
+	_game.progress.level = Balance.UPGRADES[&"bahn"].level
 	_game.money = 1000000
 	check(not _game.buy_upgrade(&"bahn"), "Förderbahn ohne Einkäufer")
 	check(belt.find_children("*", "GeometryInstance3D", true, false).is_empty(), "Bahn hängt schon")
@@ -4024,7 +4244,7 @@ func test_whole_grass_grows_only_on_the_lawn() -> void:
 	var covered := func(at: Vector2) -> bool: return bare.any(func(area: Rect2) -> bool: return area.has_point(at))
 	for at: Vector2 in [Vector2(0, 0), Vector2(20, 50), Vector2(0, -30), Vector2(33, 10), Wing.APPROACH.get_center(), Vector2(-33, 60), Vector2(0, 63), Vector2(0, 80), Vector2(-50, 10), Vector2(50, 20), Vector2(100, 92)]:
 		check(covered.call(at), "Gras wächst auf %s" % at)
-	for at: Vector2 in [Vector2(-27, 20), Vector2(-45, 45), Vector2(42, -25)]:
+	for at: Vector2 in [Vector2(-27, 20), Vector2(-45, 45), Vector2(64, -25)]:
 		check(not covered.call(at), "Kein Gras auf %s" % at)
 	var tufts: Tufts = _game.find_children("Tufts", "", true, false)[0]
 	_player.global_position = Vector3(-45, 0.1, 45)
@@ -4072,7 +4292,7 @@ func test_whole_staff_learns_with_every_order() -> void:
 
 func test_whole_trailers_stand_on_asphalt_with_their_name() -> void:
 	await _start()
-	check(Grounds.TRAILER_LOT.position.x <= Grounds.RING_X + Grounds.ROAD_WIDTH / 2, "Zwischen Straße und Stellplatz wächst Gras")
+	check(Grounds.TRAILER_LOT.position.x <= Grounds.RING_EAST + Grounds.ROAD_WIDTH / 2, "Zwischen Straße und Stellplatz wächst Gras")
 	var firms := Grounds.TRAILERS.map(func(firm: Array) -> String: return firm[0])
 	var labels := _game.find_children("*", "Label3D", true, false).filter(func(label: Label3D) -> bool:
 		return label.text in firms and Grounds.TRAILER_LOT.has_point(Vector2(label.global_position.x, label.global_position.z)))
@@ -4171,8 +4391,8 @@ func test_whole_fruit_shows_its_outside() -> void:
 
 
 func test_whole_cars_are_rounded() -> void:
-	for shape in 3:
-		var car := Grounds.car(Color.RED, false, shape)
+	for shape: StringName in [&"klein", &"limousine", &"kombi"]:
+		var car := CarModel.body(shape)
 		var nose := 0.0
 		var waist := 0.0
 		var count := 0
@@ -4182,14 +4402,14 @@ func test_whole_cars_are_rounded() -> void:
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 			for j in points.size():
-				if points[j].z < -2.05:
+				if points[j].z < CarModel.length_of(shape) / -2 + 0.15:
 					nose = maxf(nose, absf(points[j].x))
 				elif absf(points[j].z) < 0.3 and points[j].y < 0.9:
 					waist = maxf(waist, absf(points[j].x))
 				if not is_equal_approx(normals[j].length(), 1.0):
-					check(false, "Kaputte Normale in Modell %d: %s" % [shape, normals[j]])
+					check(false, "Kaputte Normale in Modell %s: %s" % [shape, normals[j]])
 					return
-		check(nose < waist - 0.08, "Nase %d so breit wie die Türen: %.2f, %.2f" % [shape, nose, waist])
+		check(nose < waist - 0.08, "Nase %s so breit wie die Türen: %.2f, %.2f" % [shape, nose, waist])
 		check(count < 13000, "%d Dreiecke für ein Auto" % count)
 
 
@@ -4255,7 +4475,7 @@ func test_whole_solar_panels_keep_clear_of_the_roof_units() -> void:
 func test_whole_purchase_on_foot_shows_its_gain() -> void:
 	await _start()
 	var wall := _player.upgrade_wall
-	_game.progress.level = 9
+	_game.progress.level = Balance.UPGRADES[&"fluegel"].level
 	_game.money = 100
 	wall.buy(&"schuhe")
 	check(not wall.has_node("Gain") and not wall._flash.visible, "Ohne Geld wird gefeiert")
@@ -4281,7 +4501,7 @@ func test_whole_purchase_on_foot_shows_its_gain() -> void:
 func test_whole_building_waits_until_the_shop_closes() -> void:
 	await _start()
 	var wing: Wing = _game._wing
-	_game.progress.level = 8
+	_game.progress.level = Balance.UPGRADES[&"fluegel"].level
 	_game.money = 100000
 	_player.rig.toggle_plan()
 	await _frames(90)
@@ -4306,7 +4526,7 @@ func test_whole_second_hall_grows_and_earns() -> void:
 	await _start()
 	var wing: Wing = _game.get_children().filter(func(node: Node) -> bool: return node is Wing)[0]
 	check(wing.built == 0, "Die zweite Halle steht schon am Anfang")
-	_game.progress.level = 8
+	_game.progress.level = Balance.UPGRADES[&"fluegel"].level
 	_game.money = 100000
 	check(_game.buy_upgrade(&"fluegel") and _game.buy_upgrade(&"fluegel"), "Kauf abgelehnt")
 	check(wing.built == 2, "%d Abschnitte statt 2" % wing.built)
@@ -5108,7 +5328,7 @@ func test_hud_orders_are_single_lines_while_planning() -> void:
 	for order: Order in _game.orders:
 		order.number += 90
 		for good: StringName in Goods.CATALOG:
-			order.lines[good] = 12
+			order.lines[good] = 120
 	_game.orders[1].work = 0.5
 	await _frames(12)
 	var tall := hud._orders.cards()[0].size.y
@@ -5450,8 +5670,18 @@ func test_plan_names_keys_only_with_a_tool() -> void:
 	_tap(KEY_F1)
 	await _frames(15)
 	check(not bar.strip.visible and bar.in_order()[0]._cap.visible, "F1 zeigt keine Ziffern oder bringt die Tastenzeile zurück")
-	check(bar.get_global_rect() == place, "Leiste verrutscht: %s statt %s" % [bar.get_global_rect(), place])
+	# Vor dem ersten Auftrag bringt F1 weitere Kacheln: Die Leiste wächst nach beiden Seiten, bleibt aber auf ihrer Höhe.
+	var wide := bar.get_global_rect()
+	check(wide.position.y == place.position.y and wide.size.y == place.size.y and is_equal_approx(wide.get_center().x, place.get_center().x), "Leiste verrutscht: %s statt %s" % [wide, place])
 	check_fits(bar)
+	_tap(KEY_F1)
+	await _frames(15)
+	_game.progress.goal = 1
+	await _frames(15)
+	place = bar.get_global_rect()
+	_tap(KEY_F1)
+	await _frames(15)
+	check(bar.get_global_rect() == place, "Leiste verrutscht: %s statt %s" % [bar.get_global_rect(), place])
 	_tap(KEY_F1)
 	await _frames(15)
 	check(not bar.in_order()[0]._cap.visible, "Ziffern bleiben stehen")
@@ -5482,11 +5712,62 @@ func test_hud_upgrade_card_shows_only_what_changes() -> void:
 		hud.toggle_shop()
 
 
+func test_hud_steps_back_for_the_skilled() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var status := hud._status
+	_game.progress.goal = 5
+	_game.money = 999999999
+	status.set_money(_game.money)
+	hud.set_process(false)
+	var rest := func() -> void:
+		status.fade(true, Rest.AFTER)
+		status.fade(true, 1.0)
+	_game.progress.level = Rest.LEVEL - 1
+	status.refresh(3)
+	rest.call()
+	check(status._money_card.modulate.a == 1.0 and status._shop.modulate.a == 1.0, "Neulingen fehlt etwas")
+	_game.progress.level = Rest.LEVEL
+	status.refresh(3)
+	rest.call()
+	check(status._money_card.modulate.a == Rest.MONEY and status._shop.modulate.a == Rest.SHOP, "Nichts tritt zurück")
+	# Von allein hereinkommendes Geld weckt nichts, eigenes und ausgegebenes schon.
+	status.tick(0.01, _game.money + 100)
+	status.pop_money()
+	status.fade(true, 1.0)
+	check(status._money_card.modulate.a == Rest.MONEY, "Fremdes Geld weckt das Konto")
+	status.tick(0.01, _game.money - 5000)
+	status.fade(true, 1.0)
+	check(status._money_card.modulate.a == 1.0, "Beim Ausgeben fehlt das Konto")
+	status.set_money(_game.money)
+	status.tick(0.01, _game.money)
+	rest.call()
+	hud._on_paid(50, Vector3.ZERO, true)
+	status.fade(true, 1.0)
+	check(status._money_card.modulate.a == 1.0, "Eigener Lohn fliegt ins Leere")
+	status.refresh(4)
+	status.fade(true, 1.0)
+	check(status._shop.modulate.a == 1.0, "Neues Angebot bleibt verborgen")
+	rest.call()
+	status.fade(false, 1.0)
+	check(status._shop.modulate.a == 1.0 and status._money_card.modulate.a == 1.0, "Planung ohne Karten")
+	var gauge := hud._gauge
+	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max <= 1.0).front()
+	gauge.show_vehicle(jack, _game.progress)
+	for i in 2:
+		gauge.rest(true, Rest.AFTER)
+	check(gauge.modulate.a == Rest.SPEED, "Tempo steht im Stehen da")
+	jack.speed = 2.0
+	gauge.show_vehicle(jack, _game.progress)
+	gauge.rest(true, 1.0)
+	check(gauge.modulate.a == 1.0, "Tempo fehlt beim Fahren")
+
+
 func test_hud_calms_down_while_playing() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
 	var status := hud._status
-	var cards: Array = status._awake.keys()
+	var cards: Array = [status._goal_card, status._shop]
 	var alphas := func() -> Array: return cards.map(func(card: Control) -> float: return card.modulate.a)
 	# Zu wenig für jeden Ausbau: Sonst bleibt der Hinweis auf den Laden stehen.
 	_game.money = 20
@@ -5495,21 +5776,21 @@ func test_hud_calms_down_while_playing() -> void:
 	await _frames(60)
 	check(_player.rig.is_first_person(), "nicht in der Ich-Ansicht")
 	var spots := cards.map(func(card: Control) -> Vector2: return card.global_position)
-	status.fade(true, StatusColumn.CALM)
+	status.fade(true, Rest.AFTER)
 	status.fade(true, 1.0)
 	check(alphas.call() == [0.0, 0.0], "Karten bleiben stehen: %s" % [alphas.call()])
 	check(status._money.is_visible_in_tree() and status._badge.is_visible_in_tree(), "Geld oder Stufe fehlt")
 	check(cards.map(func(card: Control) -> Vector2: return card.global_position) == spots, "Karten verrutschen")
 	# Wer etwas leistet, sieht nur die Karte, die es betrifft.
 	status.refresh(2)
-	status.fade(true, StatusColumn.CALM * 2.0)
+	status.fade(true, Rest.AFTER * 2.0)
 	status.fade(true, 1.0)
 	check(status._shop.modulate.a == 1.0 and status._goal_card.modulate.a == 0.0 and status._offers.text == "2", "Angebote nicht zu sehen: %s" % [alphas.call()])
 	status.refresh(0)
 	_tap(KEY_F1)
 	status.fade(true, 0.5)
 	check(alphas.call() == [1.0, 1.0], "F1 holt die Karten nicht zurück: %s" % [alphas.call()])
-	status.fade(true, StatusColumn.CALM)
+	status.fade(true, Rest.AFTER)
 	status.fade(true, 1.0)
 	_player.rig.zoom_target = CameraRig.THIRD
 	await _frames(60)
@@ -5519,11 +5800,11 @@ func test_hud_calms_down_while_playing() -> void:
 	check(alphas.call() == [1.0, 1.0], "Planung ohne Karten: %s" % [alphas.call()])
 	# Der erste Auftrag bleibt für Neue immer sichtbar.
 	_game.progress.goal = 0
-	status.fade(true, StatusColumn.CALM * 2.0)
+	status.fade(true, Rest.AFTER * 2.0)
 	status.fade(true, 1.0)
 	check(status._goal_card.modulate.a == 1.0, "Neue sehen ihr Ziel nicht")
 	status.refresh(2)
-	status.fade(true, StatusColumn.CALM * 2.0)
+	status.fade(true, Rest.AFTER * 2.0)
 	status.fade(true, 1.0)
 	check(status._shop.modulate.a == 0.0, "Der Laden lenkt vom ersten Auftrag ab")
 	_game.money = 999999999
@@ -5550,9 +5831,10 @@ func test_hud_move_asks_before_it_happens() -> void:
 	await _frames(12)
 	check(card.state() == MoveCard.State.EARLY and "Mehr Umsatz nötig" in texts_of(card), "Umzug ohne Umsatz: %s" % texts_of(card))
 	progress.stars = 1
-	progress.site_earned = 960000
+	progress.star_earned = Balance.STAR_PRICE
+	progress.site_earned = roundi(Balance.STAR_PRICE * 26.0)
 	await _frames(12)
-	check(card.state() == MoveCard.State.READY and "jetzt 2 Sterne" in texts_of(card) and "840.000 €" in texts_of(card), "Umzug nicht angeboten: %s" % texts_of(card))
+	check(card.state() == MoveCard.State.READY and "jetzt 2 Sterne" in texts_of(card) and Ui.euro(roundi(37 * Balance.STAR_PRICE)) in texts_of(card), "Umzug nicht angeboten: %s" % texts_of(card))
 	check(Site.title(1) in texts_of(card), "Umzug nennt das Ziel nicht")
 	check_fits(hud._shop)
 	var window := hud._shop._window.get_global_rect()
@@ -5646,7 +5928,7 @@ func test_hud_move_works_with_keys() -> void:
 	check(not shop.confirm().visible, "Umzug ohne Umsatz angeboten")
 	_tap(KEY_W)
 	check(not card.chosen and shop._cards[shop.chosen()].chosen, "Zurück zu den Ausbauten geht nicht")
-	progress.site_earned = 600000
+	progress.site_earned = roundi(Balance.STAR_PRICE)
 	await _frames(12)
 	_tap(KEY_S)
 	await _frames(2)
@@ -5671,7 +5953,7 @@ func test_hud_move_works_with_the_gamepad() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
 	_game.progress.level = Progress.MOVE_LEVEL
-	_game.progress.site_earned = 600000
+	_game.progress.site_earned = roundi(Balance.STAR_PRICE)
 	hud.toggle_shop()
 	await _frames(20)
 	for i in 8:
@@ -6227,7 +6509,7 @@ func test_hud_new_site_starts_with_small_steps() -> void:
 	progress.goal = 14
 	progress.stats[&"shipped"] = 100
 	progress.stats[&"bought"] = 60
-	progress.site_earned = 700000
+	progress.site_earned = roundi(Balance.STAR_PRICE)
 	progress.level = Progress.MOVE_LEVEL
 	progress.move()
 	await _frames(12)
@@ -6268,8 +6550,9 @@ func test_hud_level_banner_names_only_what_is_new() -> void:
 	var text := texts_of(notices.banner())
 	var signs := _glyphs(notices.banner())
 	check(&"einkauf" in signs and &"personal" not in signs, "Mitgebrachtes gilt als neu: %s %s" % [text, signs])
-	progress.level = 14
-	notices.show_level(14, progress)
+	var late: int = Balance.UPGRADES[&"bahn"].level
+	progress.level = late
+	notices.show_level(late, progress)
 	await _seconds(6.5)
 	check(notices.banner() != null and &"bahn" in _glyphs(notices.banner()), "Förderbahn wird nicht angekündigt")
 
@@ -6344,7 +6627,7 @@ func test_hud_milestones_pay_and_never_end() -> void:
 	copy.from_save(progress.to_save())
 	copy.check_milestones()
 	check(copy.tier(&"shipped") == 1 and cheers[0] == 0, "Spielstand verliert oder wiederholt Meilensteine")
-	progress.site_earned = 200000
+	progress.site_earned = roundi(Balance.STAR_PRICE)
 	progress.level = Progress.MOVE_LEVEL
 	progress.move()
 	check(progress.tier(&"shipped") == 1, "Umzug nimmt Meilensteine weg")
@@ -6403,6 +6686,9 @@ func test_hud_shop_shows_milestones_in_place() -> void:
 	_tap(KEY_E)
 	await _frames(4)
 	check(progress.owned == owned, "E kauft auf der Seite der Boni")
+	_tap(KEY_R)
+	await _frames(4)
+	check(hud._shop._collection.visible and not hud._shop._bonuses.visible, "R führt nicht zur Sammlung")
 	_tap(KEY_R)
 	await _frames(4)
 	check(not hud._shop._milestones.visible and hud._shop._groups.visible, "R führt nicht zurück")
@@ -6491,7 +6777,8 @@ func test_hud_welcomes_back_after_absence() -> void:
 	check(hud._welcome._amount.get_global_rect() == before, "Die Karte wächst, während der Betrag hochzählt")
 	var text := texts_of(hud._welcome)
 	check("2 Std. 14 Min." in text and "+12.345 €" in text, "Begrüßung ohne Dauer und Betrag: %s" % text)
-	check("1.500 €" in texts_of(hud._status), "Verdienst steht schon vor dem Abholen auf dem Konto: %s" % texts_of(hud._status))
+	# Das Konto steht so lange nicht im Bild, und wenn es wiederkommt, fehlt ihm der Verdienst noch.
+	check(not hud._status.visible and hud._status._money.text == "1.500 €", "Verdienst steht schon vor dem Abholen auf dem Konto: %s" % hud._status._money.text)
 	check_fits(hud._welcome)
 	_tap(KEY_ENTER)
 	await _frames(240)

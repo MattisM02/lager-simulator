@@ -14,7 +14,9 @@ const LIFT := 2
 const SCRUB := 8
 const RIDE := LIFT | SCRUB
 const PLAN := 4
-const PLACES := {FOOT: "zu Fuß", RIDE: "im Fahrzeug", LIFT: "mit Gabel", SCRUB: "auf der Scheuersaugmaschine", PLAN: "in der Planung"}
+## Morgens bis zur Stempeluhr und abends zum Auto. Halten kürzt ab, Antippen bleibt beim Springen.
+const WAY := 16
+const PLACES := {FOOT: "zu Fuß", RIDE: "im Fahrzeug", LIFT: "mit Gabel", SCRUB: "auf der Scheuersaugmaschine", PLAN: "in der Planung", WAY: "auf dem Weg zur Schicht"}
 
 const GROUPS := [&"gehen", &"packen", &"gabel", &"planung", &"anzeige"]
 const GROUP_NAMES := {&"gehen": "Gehen und fahren", &"packen": "Packen", &"gabel": "Gabel", &"planung": "Planung", &"anzeige": "Anzeige"}
@@ -26,6 +28,7 @@ const ACTIONS := {
 	&"move_right": [&"gehen", "Rechts", &"rechts", FOOT | RIDE | PLAN],
 	&"sprint": [&"gehen", "Rennen", &"schuhe", FOOT],
 	&"jump": [&"gehen", "Springen / Bremse", &"bremse", FOOT | RIDE],
+	&"skip_way": [&"gehen", "Abkürzen", &"antrieb", WAY],
 	&"horn": [&"gehen", "Hupe", &"hupe", RIDE],
 	&"interact": [&"packen", "Greifen, einsteigen", &"hand", FOOT | RIDE],
 	&"put_down": [&"packen", "Kiste abstellen", &"abstellen", FOOT],
@@ -84,6 +87,7 @@ static var _changed := [{}, {}]
 static var _defaults := []
 ## Nur für Tests: ein anderes Tastaturlayout, physische Taste -> Beschriftung.
 static var layout := Callable()
+static var _labels := {}
 
 
 ## Alle Aktionen, die der Spieler kennt, in der Reihenfolge der Steuerung.
@@ -284,6 +288,20 @@ static func key_name(device: int, key: int) -> String:
 		return Words.of(NAMES[key])
 	if key >= KEY_KP_0 and key <= KEY_KP_9:
 		return Words.of("Num %d") % (key - KEY_KP_0)
+	if layout.is_valid():
+		return _label(key)
+	if not _labels.has(key):
+		_labels[key] = _label(key)
+	return _labels[key]
+
+
+## Wer die Tastatur umstellt, tut das meist in einem anderen Fenster.
+static func forget_labels() -> void:
+	_labels.clear()
+
+
+## Fragt Windows. Das dauert manchmal mehrere Bilder lang, darum merkt sich key_name() die Antwort.
+static func _label(key: int) -> String:
 	var label := key
 	if layout.is_valid():
 		label = layout.call(key)

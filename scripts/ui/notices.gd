@@ -10,7 +10,7 @@ const BANNER_TIME := 4.2
 
 var _toasts: Array[PanelContainer] = []
 var _waiting: Array[String] = []
-## Der Laden ist offen: Feiern warten, statt seine Kopfzeile zu verdecken.
+## Ein Fenster ist offen: Feiern warten, statt es zu verdecken.
 var hold := false:
 	set(value):
 		if value == hold:
@@ -70,6 +70,11 @@ func _notification(what: int) -> void:
 			_wrap(label, label.get_meta(&"wide"))
 
 
+## So breit darf eine Meldung sein, ohne die Karten links und rechts zu berühren.
+func _room() -> float:
+	return clampf(get_viewport_rect().size.x - 2.0 * (maxf(StatusColumn.WIDTH, OrderCards.WIDTH) + Ui.MARGIN + Ui.GAP) - 40.0, 200.0, WIDTH - 60.0)
+
+
 ## Zu lange Zeilen brechen um. Die Breite bleibt gemerkt, in der anderen Sprache kann es anders ausgehen.
 func _wrap(label: Label, wide: float) -> void:
 	label.set_meta(&"wide", wide)
@@ -80,7 +85,9 @@ func _wrap(label: Label, wide: float) -> void:
 		label.custom_minimum_size.x = wide
 
 
+## Meldungen stehen ohne Punkt da, egal wer sie schickt.
 func show_message(text: String) -> void:
+	text = Words.of(text).trim_suffix(".")
 	for toast in _toasts:
 		if (toast.get_meta(&"text") as String) == text:
 			_run(toast)
@@ -125,14 +132,9 @@ func show_milestone(id: StringName, tier: int) -> void:
 
 
 func show_arrival(progress: Progress) -> void:
-	_queue({"glyph": &"stern", "number": "", "caption": "Neuer Standort", "title": Site.title(progress.site),
-			"detail": tr("Mitgebracht: %s") % Progress.luggage_text(progress.stars) if progress.stars else "",
+	_queue({"glyph": &"stern", "number": "", "caption": Variety.place(&"motto", "", progress.site) if Variety.place(&"motto", "", progress.site) else "Neuer Standort",
+			"title": Site.title(progress.site), "detail": tr("Mitgebracht: %s") % Progress.luggage_text(progress.stars) if progress.stars else "",
 			"reward": tr("%s Erlös") % Site.star_gain(progress.stars)})
-
-
-func show_rush(order: Order) -> void:
-	_queue({"glyph": &"antrieb", "number": "", "caption": "Eilauftrag", "title": tr("#%d zu WA %d") % [order.number, order.lane + 1],
-			"reward": "×2"})
 
 
 func show_practice(title: String, level: int) -> void:
@@ -165,7 +167,7 @@ func _add_toast(text: String) -> void:
 	var label := Ui.label(line, Ui.BODY)
 	label.text = text
 	# Lange Meldungen brechen um, statt über den Rand zu laufen.
-	_wrap(label, WIDTH - 60.0)
+	_wrap(label, _room())
 	_toasts.append(toast)
 	toast.modulate.a = 0.0
 	_run(toast)

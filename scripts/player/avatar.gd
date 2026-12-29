@@ -5,12 +5,17 @@ extends Node3D
 const FOLDER := "res://assets/characters/worker/"
 ## Ab diesem Tempo wird aus Gehen Laufen.
 const RUN_FROM := 2.4
+## So hoch über der Unterkante einer Kiste sitzt der Griff.
+const GRIP_UP := 0.08
+## So weit steht der Körper aus den eigenen Augen zurück, wenn er Packungen seitlich hält: geradeaus, und mehr je Radiant nach unten.
+const HUG := Vector2(0.08, 0.08)
 ## [ab Stufe von „Leichte Schuhe“, Farbe]
 const SHOES := [[1, Color(0.04, 0.2, 0.75)], [4, Color(0.75, 0.04, 0.03)], [7, Color(0.95, 0.6, 0.08)]]
 const GLOW_FROM := 6
 const GLOW_SOLE := Color(0.25, 0.65, 1.0)
 const GOLD_HELMET := 10
 const CHEER_TIME := 1.8
+const NOD_TIME := 1.1
 ## Was man an der Spielfigur neu sieht: Ausbau -> Stufe -> Text.
 const NEWS := {
 	&"schuhe": {1: "blaue Schuhe", 4: "rote Schuhe", 6: "Schuhe mit leuchtender Sohle", 7: "goldene Schuhe"},
@@ -33,12 +38,18 @@ const GEAR_RANGE := 22.0
 ## und "gear" (siehe _add_gear). "hat": &"muetze", &"kappe" oder &"ohne" statt des Helms, in "hat_color".
 ## Fürs Gesicht "hair" (Farbe), "age", "freckles", für die Kleidung "bulk", "worn", "plaid". Leer = die Spielfigur.
 var outfit := {}
+## Das Auge gleitet beim Auf- und Absteigen nach. Steckt es dabei noch zu tief oder zu weit hinten, weicht der Körper so
+## weit nach unten und hinten aus, sonst sieht man kurz in den eigenen Kragen.
+var eye_lag := Vector3.ZERO
 
 var _player: AnimationPlayer
 var _rig: WorkerRig
+var _agree := 0.0
 var _model: Node3D
 var _pace := 0.0
 var _heading := 0.0
+## Hält Packungen seitlich statt Kisten am Griff.
+var hugs := false
 var _carry_hands: Array[Node3D] = []
 ## Hände über dem Kopf, und wie lange noch gejubelt wird.
 var _cheer_hands: Array[Node3D] = []
@@ -180,9 +191,32 @@ func _add_gear(item: StringName) -> void:
 	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+## Eigene Sachen: Jacke, Hose und Straßenschuhe statt Weste, Helm und Sicherheitsschuhen.
+const HOME_JACKET := Color(0.13, 0.17, 0.25)
+const HOME_CLOTH := Color(0.2, 0.21, 0.24)
+const HOME_SHOES := Color(0.75, 0.75, 0.72)
+var _works := true
+var _gear := [0, 0, 1]
+
+
+func dress(for_work: bool) -> void:
+	if for_work != _works:
+		_works = for_work
+		equip.callv(_gear)
+
+
 ## Zeigt die Ausbauten an der Spielfigur: Schuhe, Tragegurt und ab Lagerstufe 10 den goldenen Helm.
 func equip(shoes: int, harness: int, level: int) -> void:
-	var color := Color(0, 0, 0, 0)
+	_gear = [shoes, harness, level]
+	_body_look.set_shader_parameter("vest", Color(0, 0, 0, 0) if _works else outfit.get("jacket", HOME_JACKET))
+	_body_look.set_shader_parameter("plain", not _works)
+	_body_look.set_shader_parameter("cloth", Color(0, 0, 0, 0) if _works else outfit.get("jacket", HOME_CLOTH))
+	_body_look.set_shader_parameter("legs", Color(0, 0, 0, 0) if _works else outfit.get("trousers", Color(0, 0, 0, 0)))
+	_helmet_look.set_shader_parameter("stowed", not _works)
+	if not _works:
+		shoes = 0
+		harness = 0
+	var color := Color(0, 0, 0, 0) if _works else HOME_SHOES
 	for step: Array in SHOES:
 		if shoes >= step[0]:
 			color = step[1]
@@ -195,10 +229,10 @@ func equip(shoes: int, harness: int, level: int) -> void:
 
 
 ## Wo die Kisten gerade sind, im Raum der Figur: Die linke Hand hält die untere,
-## die rechte ist an der Kiste bei right.
-func hold(lowest: Vector3, right: Vector3) -> void:
-	_carry_hands[0].position = lowest + Vector3(-0.29, 0.08, 0.06)
-	_carry_hands[1].position = right + Vector3(0.29, 0.08, 0.06)
+## die rechte ist an der Kiste bei right. half: halbe Breite dessen, was sie halten.
+func hold(lowest: Vector3, right: Vector3, half: float) -> void:
+	_carry_hands[0].position = lowest + Vector3(-half, GRIP_UP, 0.06)
+	_carry_hands[1].position = right + Vector3(half, GRIP_UP, 0.06)
 
 
 func _hold_cup() -> void:
@@ -221,6 +255,11 @@ func _hold_cup() -> void:
 	for i in 2:
 		_cup_hands[i].position = at + Vector3(-0.045 + 0.09 * i, 0, 0.01)
 	_rig.hands = _cup_hands
+
+
+## Nickt zweimal kurz.
+func agree() -> void:
+	_agree = NOD_TIME
 
 
 ## Reißt kurz die Arme hoch. Wer trägt oder fährt, behält die Hände, wo sie sind.
@@ -385,6 +424,9 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	_rig.look = clampf(wrapf(look, -PI, PI), -1.1, 1.1)
 	_rig.twist = 0.0
 	_rig.nod = clampf(-pitch, -0.35, 0.5) * 0.6
+	if _agree > 0.0:
+		_agree = maxf(_agree - get_process_delta_time(), 0.0)
+		_rig.nod += 0.5 * absf(sin(_agree / NOD_TIME * TAU))
 	if vehicle:
 		# Gas, Bremse und Kurven spürt man im Sitz stärker als das Fahrzeug selbst.
 		# Auf dem Fahrrad neigt sich der Fahrer schon mit dem Rad.
@@ -413,6 +455,11 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	# Innen sitzt die Kamera in den Augen, also etwas vor dem Hals.
 	# Beim Blick nach unten rückt der Körper zurück, sonst sieht man in den Kragen.
 	_model.position.z = 0.13 + 0.2 * maxf(0.0, -pitch) if first_person else 0.0
+	# Mit Packungen im Arm bleibt er näher dran, sonst reichen die Hände nicht hin.
+	if first_person and hugs and carrying:
+		_model.position.z = HUG.x + HUG.y * maxf(0.0, -pitch)
 	# Lehnt sich das Auge zurück, geht der Körper halb mit; weiter reichen die Arme nicht.
 	if first_person and vehicle:
 		_model.position.z += maxf(0.0, -vehicle.eye_reach) / 2.0
+	_model.position.y = eye_lag.y if first_person else 0.0
+	_model.position.z += eye_lag.z if first_person else 0.0

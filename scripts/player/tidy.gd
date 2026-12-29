@@ -8,7 +8,7 @@ extends Node3D
 
 signal emptied(count: int)
 
-const BROKEN := Color(1.0, 0.36, 0.24)
+const BROKEN := Color(0.95, 0.62, 0.48, 0.85)
 const WANTED := Color(0.35, 1.0, 0.5)
 ## Größe des vollen Sacks und wo er hängt, im Raum der Figur.
 const SACK := Vector3(0.3, 0.42, 0.24)
@@ -99,9 +99,10 @@ func nearest_bin() -> Node3D:
 func empty_into(bin: Node3D) -> void:
 	var from := _sack.global_transform
 	var count := scraps.size()
+	var clinks := scraps.any(func(good: StringName) -> bool: return PackNoises.material(good) in [&"glas", &"kasten"])
 	fill([])
 	Pad.rumble(0.5, 0.12)
-	Noises.play(_player.get_parent(), &"crate", bin.global_position, -4.0, 0.7)
+	Noises.play(_player.get_parent(), &"bin_glass" if clinks else &"bin_throw", bin.global_position)
 	var thrown := MeshInstance3D.new()
 	thrown.mesh = _sack.mesh
 	thrown.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -176,7 +177,7 @@ func _process(_delta: float) -> void:
 
 func _sign(index: int, at: Vector3, broken: bool) -> void:
 	if index == _signs.size():
-		var fresh := GlyphSprite.new(0.16)
+		var fresh := GlyphSprite.new(0.1)
 		fresh.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		fresh.no_depth_test = true
 		fresh.layers = Layers.FLOATING
@@ -187,7 +188,7 @@ func _sign(index: int, at: Vector3, broken: bool) -> void:
 	var it := _signs[index]
 	it.id = &"tonne" if broken else &"hand"
 	it.modulate = BROKEN if broken else WANTED
-	it.global_position = at + Vector3.UP * 0.34
+	it.global_position = at + Vector3.UP * 0.3
 	it.show()
 
 

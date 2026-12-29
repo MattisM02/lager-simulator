@@ -361,6 +361,8 @@ var begun := -1.0
 ## So viele Meter fuhr sie auf einer Gabel, und ob dabei etwas im Weg war.
 var driven := 0.0
 var jolted := false
+## Wie stark die Ladung unterwegs höchstens gedrückt wurde, in m/s². Misst QuirkWatch.
+var strain := 0.0
 ## Titel des Fahrzeugs, das sie zuletzt bewegt hat, dessen Fahrpraxis zählt beim Lohn.
 var carrier := ""
 
@@ -664,6 +666,9 @@ func _refresh() -> void:
 	_sync_stack()
 	show_bonus()
 	if stack or is_sorted():
+		if stack:
+			for piece in stack.pieces:
+				Packs.prepare(piece.good)
 		_show_packs()
 		_fit()
 		return

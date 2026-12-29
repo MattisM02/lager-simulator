@@ -251,7 +251,7 @@ func _fill() -> void:
 	var goods := Goods.CATALOG.keys()
 	for z in ROWS:
 		for x in COLUMNS:
-			_game.add_store(&"boden", Vector3(x, 0, z), 0.0)
+			_game.add_store(&"boden", Vector3(x, 0, z), 0.0, int(_options.alter))
 	var place := 0
 	for rack: Store in get_nodes_in_group("stores"):
 		for slot in rack.slots.size():

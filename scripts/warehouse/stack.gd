@@ -45,14 +45,31 @@ class Piece:
 	var why := &""
 	## Was darauf lastet, in kg.
 	var load := 0.0
+	## Grundfläche und Oberkante, nur während weigh() gültig: Dort fragt jeder Block nach allen anderen.
+	var area := Rect2()
+	var upper := 0.0
+	## Woher die Last darauf drückt, Ort mal Gewicht. Auch nur für weigh().
+	var moment := Vector2.ZERO
+	## Maß und Gewicht für diese Ware und Anzahl, siehe _look_up().
+	var _what := &""
+	var _many := -1
+	var _box := Vector3.ZERO
+	var _weight := 0.0
 
 	func _init(what := &"", many := 1) -> void:
 		good = what
 		count = many
 
 	func size() -> Vector3:
-		var box := Stack.block(good, count)
-		return Vector3(box.z, box.y, box.x) if turned else box
+		if count != _many or good != _what:
+			_look_up()
+		return Vector3(_box.z, _box.y, _box.x) if turned else _box
+
+	func _look_up() -> void:
+		_what = good
+		_many = count
+		_box = Stack.block(good, count)
+		_weight = Packs.CATALOG[good].weight * count
 
 	func rect() -> Rect2:
 		var box := size()
@@ -62,7 +79,9 @@ class Piece:
 		return at.y + size().y
 
 	func weight() -> float:
-		return Packs.CATALOG[good].weight * count
+		if count != _many or good != _what:
+			_look_up()
+		return _weight
 
 	func to_data() -> Array:
 		return [good, count, at, turned, hurt]
@@ -76,16 +95,27 @@ class Piece:
 
 
 static var _shapes := {}
+## Ware -> Außenmaß je Anzahl: Wer einen Platz sucht, fragt tausendfach danach.
+static var _blocks := {}
 
 var pieces: Array[Piece] = []
 
 
 ## Die ersten Paletten verzeihen mehr; das Spiel setzt es.
 static var easy := false
+## Zeile aus Balance.STACK_RULES. Eine Einstellung im Menü müsste nur das hier setzen.
+static var mode := Balance.STACK_MODE
+## In diesem Faden entsteht gerade ein Auftrag. Er muss nach den strengen Regeln aufgehen: Bis er dran ist, gelten sie vielleicht.
+static var _mixes := -1
 
 
 static func rules() -> Dictionary:
-	return Balance.STACK_RULES[&"leicht" if easy else Balance.STACK_MODE]
+	return Balance.STACK_RULES[&"leicht"] if easy and OS.get_thread_caller_id() != _mixes else strict()
+
+
+## Die eingestellte Schwierigkeit, auch solange die ersten Paletten noch leicht gehen.
+static func strict() -> Dictionary:
+	return Balance.STACK_RULES[mode]
 
 
 ## Schlägt alle Formen einmal nach. Danach darf auch ein anderer Faden rechnen.
@@ -136,9 +166,12 @@ static func grip(good: StringName) -> int:
 
 ## Außenmaß eines Griffs, auch eines angebrochenen: Er füllt sich Lage für Lage.
 static func block(good: StringName, count: int) -> Vector3:
-	var many := cells(good)
-	var size: Vector3 = Packs.CATALOG[good].size
-	return Vector3(many.x * size.x, ceilf(float(count) / (many.x * many.z)) * size.y, many.z * size.z)
+	var known: Dictionary = _blocks.get_or_add(good, {})
+	if not known.has(count):
+		var many := cells(good)
+		var size: Vector3 = Packs.CATALOG[good].size
+		known[count] = Vector3(many.x * size.x, ceilf(float(count) / (many.x * many.z)) * size.y, many.z * size.z)
+	return known[count]
 
 
 ## Wo die Packung i eines Griffs steht, vom Boden der Blockmitte aus.
@@ -183,13 +216,24 @@ func flat() -> Array[StringName]:
 func rest_height(area: Rect2, skip: Piece = null) -> float:
 	var result := 0.0
 	for piece in pieces:
-		if piece != skip and _overlap(piece.rect(), area) > 0.0:
-			result = maxf(result, piece.top())
+		if piece == skip:
+			continue
+		var top := piece.top()
+		if top > result and _overlap(piece.rect(), area) > 0.0:
+			result = top
 	return result
 
 
 ## Prüft einen Platz, ohne etwas zu ändern: {state, risk, why, y}. Bei BAD geht es dort nicht.
 func check(piece: Piece) -> Dictionary:
+	var result := _probe(piece)
+	if not pieces.is_empty():
+		weigh()
+	return result
+
+
+## Wie check, die Werte der stehenden Blöcke gelten danach aber noch mit dem geprüften.
+func _probe(piece: Piece) -> Dictionary:
 	var limits := rules()
 	var area := piece.rect()
 	piece.at.y = rest_height(area)
@@ -199,24 +243,20 @@ func check(piece: Piece) -> Dictionary:
 		result.why = &"rand"
 	elif piece.top() > Balance.STACK_TOP + TOUCH:
 		result.why = &"hoch"
-	elif _carried_share(piece) < limits.least_support or not _is_centred(piece):
+	elif not _is_carried(piece, limits.least_support):
 		result.why = &"auflage"
 	else:
 		pieces.append(piece)
 		var worst := weigh()
-		pieces.pop_back()
-		var before := tilt()
-		pieces.append(piece)
 		var after := tilt()
 		pieces.pop_back()
 		result.state = GOOD if worst.risk < 0.5 or not _touches(piece, worst) else SHAKY
 		result.risk = worst.risk if result.state == SHAKY else piece.risk
 		result.why = worst.why if result.state == SHAKY else &""
-		if after >= 0.5 and after > before and after > result.risk:
+		if after >= 0.5 and after > result.risk and after > tilt():
 			result.state = SHAKY
 			result.risk = after
 			result.why = &"schwerpunkt"
-		weigh()
 	return result
 
 
@@ -248,48 +288,71 @@ func settle() -> void:
 
 
 ## Rechnet für jeden Block aus, wie sicher er steht, und gibt den wackeligsten zurück (oder null).
+## Wer einen Platz sucht, ruft das hundertfach in einem Bild: Darum stehen die Auflagen hier ausgeschrieben statt über _supports().
 func weigh() -> Piece:
 	var limits := rules()
+	var least: float = limits.least_support
+	var gap: float = limits.level_gap
+	var warn: float = limits.load_warning
 	var order := pieces.duplicate()
 	order.sort_custom(func(a: Piece, b: Piece) -> bool: return a.at.y > b.at.y)
-	var moments := {}
 	for piece in pieces:
 		piece.load = 0.0
-		moments[piece] = Vector2.ZERO
+		piece.area = piece.rect()
+		piece.upper = piece.top()
+		piece.moment = Vector2.ZERO
 	var worst: Piece = null
+	var under: Array[Piece] = []
+	var shared: Array[Rect2] = []
 	# Von oben nach unten: Jeder gibt sein Gewicht samt allem, was auf ihm steht, an die unter ihm weiter.
 	for piece: Piece in order:
-		var weight := piece.weight() + piece.load
-		var middle: Vector2 = (Vector2(piece.at.x, piece.at.z) * piece.weight() + moments[piece]) / weight
-		var parts := _supports(piece)
-		var carried := 0.0
+		var own := piece.weight()
+		var weight := own + piece.load
+		var middle := (Vector2(piece.at.x, piece.at.z) * own + piece.moment) / weight
+		var area := piece.area
+		var foot := piece.at.y
 		var ground := Rect2()
-		for part: Array in parts:
-			ground = part[1] if carried == 0.0 else ground.merge(part[1])
-			carried += part[1].get_area()
-		var area := piece.rect()
+		var carried := 0.0
+		var held := false
+		under.clear()
+		shared.clear()
+		if foot < TOUCH:
+			ground = area.intersection(Rect2(-DECK / 2, DECK))
+			carried = ground.get_area()
+			held = true
+		else:
+			for other in pieces:
+				if other == piece or other.at.y >= foot - TOUCH or absf(other.upper - foot) >= gap:
+					continue
+				var both := other.area.intersection(area)
+				if both.size.x > TOUCH and both.size.y > TOUCH:
+					under.append(other)
+					shared.append(both)
+					ground = ground.merge(both) if held else both
+					carried += both.get_area()
+					held = true
 		var share := carried / area.get_area()
-		var risks := {
-			&"auflage": (1.0 - share) / (1.0 - limits.least_support) if share < 0.99 else 0.0,
-			# Liegt er ringsum auf, hält er auch eine einseitige Last aus.
-			&"schwerpunkt": (1.0 - _margin(middle, ground, area)) * (FIRM if share > 0.99 else 1.0) if parts else 1.0,
-			&"last": _load_risk(piece.load / bears(piece.good)),
-		}
 		piece.risk = 0.0
 		piece.why = &""
-		for why: StringName in risks:
-			if risks[why] > piece.risk:
-				piece.risk = risks[why]
-				piece.why = why
+		if share < 0.99:
+			piece.risk = maxf((1.0 - share) / (1.0 - least), 0.0)
+			piece.why = &"auflage"
+		# Liegt er ringsum auf, hält er auch eine einseitige Last aus.
+		var lean := (1.0 - _margin(middle, ground, area)) * (FIRM if share > 0.99 else 1.0) if held else 1.0
+		if lean > piece.risk:
+			piece.risk = lean
+			piece.why = &"schwerpunkt"
+		var pressing := _load_risk(piece.load / bears(piece.good), warn)
+		if pressing > piece.risk:
+			piece.risk = pressing
+			piece.why = &"last"
 		if worst == null or piece.risk > worst.risk:
 			worst = piece
-		for part: Array in parts:
-			var under: Piece = part[0]
-			if under:
-				var pressed: float = weight * part[1].get_area() / carried
-				under.load += pressed
-				var spot := middle.clamp(part[1].position, part[1].end)
-				moments[under] += spot * pressed
+		for i in under.size():
+			var part := shared[i]
+			var pressed := weight * part.get_area() / carried
+			under[i].load += pressed
+			under[i].moment += middle.clamp(part.position, part.end) * pressed
 	return worst
 
 
@@ -361,30 +424,31 @@ func density() -> float:
 	return volume / (DECK.x * DECK.y * height())
 
 
-## Was ist worauf: [[Block oder null für das Holz, gemeinsame Fläche]].
-func _supports(piece: Piece) -> Array:
-	var area := piece.rect()
-	if piece.at.y < TOUCH:
+## Was ist worauf: [[Block oder null für das Holz, gemeinsame Fläche]]. known: Die Flächen sind frisch berechnet, siehe weigh().
+func _supports(piece: Piece, known := false) -> Array:
+	var area := piece.area if known else piece.rect()
+	var foot := piece.at.y
+	if foot < TOUCH:
 		return [[null, area.intersection(Rect2(-DECK / 2, DECK))]]
 	var result := []
+	var gap: float = rules().level_gap
 	for other in pieces:
-		if other != piece and absf(other.top() - piece.at.y) < rules().level_gap and other.at.y < piece.at.y - TOUCH and _overlap(other.rect(), area) > 0.0:
-			result.append([other, other.rect().intersection(area)])
+		if other == piece or other.at.y >= foot - TOUCH or absf((other.upper if known else other.top()) - foot) >= gap:
+			continue
+		var under := other.area if known else other.rect()
+		if _overlap(under, area) > 0.0:
+			result.append([other, under.intersection(area)])
 	return result
 
 
-func _carried_share(piece: Piece) -> float:
+## Liegt genug vom Boden auf, und die Mitte über der Auflage?
+func _is_carried(piece: Piece, least: float) -> bool:
 	var sum := 0.0
-	for part: Array in _supports(piece):
-		sum += part[1].get_area()
-	return sum / piece.rect().get_area()
-
-
-func _is_centred(piece: Piece) -> bool:
 	var ground := Rect2()
 	for part: Array in _supports(piece):
+		sum += part[1].get_area()
 		ground = part[1] if ground.size == Vector2.ZERO else ground.merge(part[1])
-	return ground.has_point(Vector2(piece.at.x, piece.at.z))
+	return sum / piece.rect().get_area() >= least and ground.has_point(Vector2(piece.at.x, piece.at.z))
 
 
 ## Abstand des Schwerpunkts zum nächsten Rand der Auflage: 1 = genau in der Mitte, 0 = auf der Kante.
@@ -394,8 +458,7 @@ static func _margin(middle: Vector2, ground: Rect2, area: Rect2) -> float:
 
 
 ## Bis zur Warnschwelle ist die Last unauffällig, danach geht es schnell.
-static func _load_risk(share: float) -> float:
-	var warn: float = rules().load_warning
+static func _load_risk(share: float, warn: float) -> float:
 	return share / warn * 0.49 if share < warn else 0.5 + (share - warn) / (1.0 - warn) * 0.5
 
 
@@ -412,15 +475,11 @@ static func _overlap(a: Rect2, b: Rect2) -> float:
 ## corner: Von dieser Ecke aus füllt es sich, 0 bis 3.
 func place(good: StringName, count: int, hurt_packs := 0, lines := {}, corner := 0) -> Piece:
 	if lines:
-		var next: Piece = plan_rest(lines).get("next")
-		if next and next.good == good:
-			var piece := Piece.new(good, count)
-			piece.turned = next.turned
-			piece.at = next.at
-			if check(piece).state != BAD:
-				piece.hurt = hurt_packs
-				add(piece)
-				return piece
+		var kept := place_for(good, count, lines)
+		if kept:
+			kept.hurt = hurt_packs
+			add(kept)
+			return kept
 	var best: Piece = null
 	var least := INF
 	var tries := tries_for(good, count)
@@ -431,7 +490,7 @@ func place(good: StringName, count: int, hurt_packs := 0, lines := {}, corner :=
 		# Tiefer geht vor: Was schon höher anfängt als der beste Fund, braucht niemand mehr zu prüfen.
 		if piece.at.y >= least - 0.001:
 			break
-		var found := check(piece)
+		var found := _probe(piece)
 		if found.state == BAD or found.risk >= 1.0:
 			continue
 		var cost: float = found.y + found.risk * 0.3 + (2.0 if found.state == SHAKY else 0.0)
@@ -441,17 +500,32 @@ func place(good: StringName, count: int, hurt_packs := 0, lines := {}, corner :=
 	if best:
 		best.hurt = hurt_packs
 		add(best)
+	else:
+		weigh()
 	return best
 
 
 ## Ein Griff auf jedem Platz im Raster, jeweils so tief, wie er dort kommt.
 func tries_for(good: StringName, count: int) -> Array[Piece]:
 	var tries: Array[Piece] = []
+	var areas: Array[Rect2] = []
+	var tops := PackedFloat64Array()
+	for piece in pieces:
+		areas.append(piece.rect())
+		tops.append(piece.top())
 	for at in _spots(shape(good).tile):
 		var piece := Piece.new(good, count)
 		piece.turned = shape(good).turned
 		piece.at = Vector3(at.x, 0, at.y)
-		piece.at.y = rest_height(piece.rect())
+		var area := piece.rect()
+		# Wie rest_height(), nur mit einmal für alle Plätze berechneten Flächen.
+		var high := 0.0
+		for i in tops.size():
+			if tops[i] > high:
+				var both := areas[i].intersection(area)
+				if both.size.x > TOUCH and both.size.y > TOUCH:
+					high = tops[i]
+		piece.at.y = high
 		tries.append(piece)
 	return tries
 
@@ -470,6 +544,48 @@ func has_room(good: StringName, count: int) -> bool:
 			or copy().place(good, count) != null
 
 
+## Wohin dieser Griff kann, sodass danach auch der Rest des Auftrags noch passt. null, wenn er jetzt nirgends hin soll:
+## Dann kommt erst etwas anderes dran. Geprüft wird jeder Platz mit takes_rest, damit Wegweiser und Stapel nie
+## Verschiedenes sagen.
+func place_for(good: StringName, count: int, lines: Dictionary) -> Piece:
+	var next: Piece = plan_rest(lines, true).get("next")
+	var tries: Array[Piece] = []
+	if next and next.good == good:
+		var piece := Piece.new(good, count)
+		piece.turned = next.turned
+		piece.at = next.at
+		tries.append(piece)
+	for corner in CORNERS.size():
+		var found := copy().place(good, count, 0, {}, corner)
+		if found and not tries.any(func(piece: Piece) -> bool: return piece.at.is_equal_approx(found.at)):
+			tries.append(found)
+	for piece in tries:
+		if check(piece).state == BAD:
+			continue
+		var after := copy()
+		after.add(Piece.from_data(piece.to_data()))
+		if after.takes_rest(lines):
+			return piece
+	return null
+
+
+## Findet dieser Griff einen Platz, nach dem der Rest noch passt? Ein angebrochener Griff derselben Ware zählt mit.
+func takes_next(good: StringName, count: int, lines: Dictionary) -> bool:
+	for i in pieces.size():
+		if pieces[i].good == good and pieces[i].count + count <= grip(good) and is_free(pieces[i]):
+			var after := copy()
+			after.pieces[i].count += count
+			after.settle()
+			if after.takes_rest(lines):
+				return true
+	return place_for(good, count, lines) != null
+
+
+## Woran man erkennt, ob sich der Stapel geändert hat.
+func mark() -> int:
+	return pieces.map(func(piece: Piece) -> Array: return [piece.good, piece.count, piece.at.snapped(Vector3.ONE * 0.01), piece.turned]).hash()
+
+
 ## Passt alles, was vom Auftrag noch fehlt, darauf, wenn man es ordentlich weiterpackt?
 func takes_rest(lines: Dictionary) -> bool:
 	return not plan_rest(lines).is_empty()
@@ -477,7 +593,9 @@ func takes_rest(lines: Dictionary) -> bool:
 
 ## So geht der Auftrag auf: {stack: fertiger Stapel, next: der nächste neue Griff}, leer, wenn es so nicht geht.
 ## Dieselbe Reihenfolge wie im Wegweiser: das Schwerste zuerst, angebrochene Griffe vor neuen.
-func plan_rest(lines: Dictionary) -> Dictionary:
+## firm sucht weiter, solange etwas wackelt, und nimmt notfalls das erste, das hält.
+func plan_rest(lines: Dictionary, firm := false) -> Dictionary:
+	var spare := {}
 	# Wer in einer anderen Ecke angefangen hat, kommt vielleicht nur von dort aus hin.
 	for corner in CORNERS.size():
 		var plan := copy()
@@ -503,8 +621,11 @@ func plan_rest(lines: Dictionary) -> Dictionary:
 			if not fits:
 				break
 		if fits and plan.pieces.all(func(piece: Piece) -> bool: return piece.risk < 1.0):
-			return {"stack": plan, "next": next}
-	return {}
+			if not firm or plan.pieces.all(func(piece: Piece) -> bool: return piece.risk < 0.5):
+				return {"stack": plan, "next": next}
+			if spare.is_empty():
+				spare = {"stack": plan, "next": next}
+	return spare
 
 
 ## Mitten aller Plätze, die ein Stein im Raster haben kann.
@@ -590,6 +711,7 @@ static func _tiled(grips: Array) -> Stack:
 static func invent(pool: Array[StringName], stage: Dictionary, rng: RandomNumberGenerator, sure := &"") -> Dictionary:
 	# Aus jeder Form gleich viele, sonst sind es fast nur Viertel.
 	var by_shape := TILES.map(func(tile: Vector2i) -> Array: return pool.filter(func(good: StringName) -> bool: return shape(good).tile == tile))
+	_mixes = OS.get_thread_caller_id()
 	for attempt in INVENT_TRIES:
 		var some := {}
 		for each: Array in by_shape:
@@ -605,7 +727,9 @@ static func invent(pool: Array[StringName], stage: Dictionary, rng: RandomNumber
 			continue
 		# Es muss auch aufgehen, wenn man einfach immer die tiefste Lücke füllt: Kein Auftrag ist eine Falle.
 		if Stack.new().takes_rest(lines):
+			_mixes = -1
 			return lines
+	_mixes = -1
 	return {}
 
 
@@ -684,7 +808,7 @@ static func _bears_more(columns: Array, spot: Vector3, good: StringName, layers:
 	var more: float = Packs.CATALOG[good].weight * layers * cells(good).x * cells(good).z / (tile.x * tile.y)
 	for field: int in _fields(spot, tile):
 		for below: Array in columns[field]:
-			if below[0] + more > below[1] * Balance.STACK_RULES[&"normal"].load_warning * 0.8:
+			if below[0] + more > below[1] * strict().load_warning * 0.8:
 				return false
 	return true
 

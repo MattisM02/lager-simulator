@@ -34,6 +34,16 @@ var bond := 1.0
 var damage := 0.0
 ## Zuschlag durch deine Fahrpraxis mit dem Fahrzeug, das die Palette trägt.
 var practice := 1.0
+## Zuschlag für erfüllte Besonderheiten.
+var special := 1.0
+## Ihre Zeilen in der Abrechnung.
+var special_lines: Array[String] = []
+var quirks: Array[Quirk] = []
+## Der seltene Kunde dahinter (Rarities.LIST) oder leer, und um welchen Stempel es geht, ab 0.
+var rare := &""
+var rare_tier := 0
+## So lange wartet ein besonderer Auftrag schon auf dich, statt ans Personal zu gehen.
+var held := 0.0
 
 
 ## sure: Diese Ware ist auf jeden Fall dabei. ready: schon ausgedachte Mischung aus Regalware, siehe MixAhead. there: Regalware, die auf Lager ist; der Kunde nimmt zuerst davon.
@@ -72,7 +82,7 @@ static func mix(order_number: int, rng: RandomNumberGenerator, sure: StringName,
 
 ## Wie knifflig es ist, wächst mit dem Sortiment und damit mit der Lagerstufe.
 static func stage_for(listed: int) -> Dictionary:
-	var level := 1 + (listed - Balance.FIRST_PACKS) / Balance.PACKS_PER_LEVEL
+	var level := 1 + (listed - Balance.FIRST_PACKS) / Balance.PACKS_PER_LEVEL + int(Stack.strict().level)
 	return Balance.SHELF_STAGES.filter(func(stage: Dictionary) -> bool: return stage.level <= maxi(level, 1)).back()
 
 
@@ -81,7 +91,7 @@ static func _crates(order_number: int, rng: RandomNumberGenerator, sure: StringN
 	var lines := {}
 	# Mit der Zeit kommen mehr Sorten auf eine Palette.
 	var span := Balance.ORDER_KINDS
-	var kinds := mini(rng.randi_range(span.x + int(order_number >= Balance.MORE_KINDS_FROM), clampi(span.x + order_number / 3, span.x, span.y)), goods.size())
+	var kinds := mini(rng.randi_range(span.x + int(order_number >= Balance.MORE_KINDS_FROM), clampi(span.x + order_number / 3, span.x, span.y)) + int(Variety.place(&"kinds", 0)), goods.size())
 	for i in kinds:
 		lines[goods.pop_at(goods.find(sure) if i == 0 and sure else rng.randi_range(0, goods.size() - 1))] = Balance.GRIP_CRATES
 	# Die übrigen Lagen verteilen sich auf die Sorten.
@@ -101,7 +111,7 @@ static func _kind_for(order_number: int, rng: RandomNumberGenerator, sure: Strin
 		return &"regal"
 	if order_number <= Balance.FRUIT_FIRST:
 		return &"boden"
-	return &"regal" if order_number == Balance.FRUIT_FIRST + 1 or rng.randf() < Balance.SHELF_SHARE else &"boden"
+	return &"regal" if order_number == Balance.FRUIT_FIRST + 1 or rng.randf() < Variety.place(&"shelf", Balance.SHELF_SHARE) else &"boden"
 
 
 ## Obst (&"boden") oder Regalware (&"regal").
@@ -152,7 +162,11 @@ func sort_lines(ways: Dictionary) -> void:
 	if is_stacked():
 		return
 	var goods := lines.keys()
+	var fixed := fixed_goods()
 	goods.sort_custom(func(a: StringName, b: StringName) -> bool:
+		# Was unten liegen muss, kommt zuerst, auch wenn der Weg länger wird.
+		if a in fixed or b in fixed:
+			return a in fixed and (b not in fixed or fixed.find(a) < fixed.find(b))
 		var first: float = ways.get(a, INF)
 		var second: float = ways.get(b, INF)
 		return first < second if first != second else Goods.all().keys().find(a) < Goods.all().keys().find(b))
@@ -190,18 +204,35 @@ func crates() -> int:
 
 
 ## Der Auftrag, zu dem die Palette am besten passt; solange nichts gepackt ist, der eilige oder
-## der älteste. Oder null. hand: Kisten, die man schon für die Palette trägt.
+## der älteste. Oder null. hand: Kisten, die man schon für die Palette trägt. Ist die Palette noch leer, muss der Auftrag
+## wenigstens sie wollen: Sonst hielte man, sobald ein anderer eilig wird, Ware in der Hand, die nirgends mehr hingehört.
 static func best_for(orders: Array[Order], pallet: Pallet, hand: Array = []) -> Order:
 	var best: Order = null
 	var least := INF
 	var started := pallet != null and not pallet.crates.is_empty()
 	for order in orders:
-		# Bei Gleichstand gewinnt der eilige.
-		var wrong := (order.misfit(pallet, hand) if started else 0) - (0.5 if order.rush > 0.0 else 0.0)
+		# Bei Gleichstand gewinnt, was drängt.
+		var wrong := (order.misfit(pallet, hand) if started else order.unwanted(hand)) - order.pull()
 		if wrong < least:
 			least = wrong
 			best = order
 	return best
+
+
+## Wie sehr der Auftrag drängt, unter 1: die zweite Palette einer begonnenen Doppelfuhre zuerst, dann ein
+## Abholer, für den man jetzt losfahren muss, dann der Eilauftrag.
+func pull() -> float:
+	var pair := quirk(&"paar")
+	if pair and pair.left > 0.0:
+		return 0.8
+	var window := quirk(&"fenster")
+	if window and window.wait <= Balance.WINDOW_LEAD:
+		return 0.6
+	return 0.5 if rush > 0.0 else 0.0
+
+
+func unwanted(hand: Array) -> int:
+	return hand.filter(func(good: StringName) -> bool: return not lines.has(good)).size()
 
 
 ## Wie schlecht die Palette passt. Fehlendes legt man noch dazu, was nicht hineingehört, wiegt schwer:
@@ -231,6 +262,43 @@ func _off(contents: Dictionary) -> int:
 		if not lines.has(good):
 			result += contents[good]
 	return result
+
+
+## Die Besonderheit dieser Art oder null.
+func quirk(id: StringName) -> Quirk:
+	for each in quirks:
+		if each.id == id:
+			return each
+	return null
+
+
+## Sorten, deren Reihenfolge auf der Palette festliegt, von unten nach oben.
+func fixed_goods() -> Array[StringName]:
+	var stacked := quirk(&"folge")
+	return stacked.goods if stacked else ([] as Array[StringName])
+
+
+## Liegt alles bisher Gepackte in der verlangten Reihenfolge?
+func in_sequence(pallet: Pallet) -> bool:
+	var at := 0
+	for good in fixed_goods():
+		for i in int(lines[good]):
+			if at >= pallet.crates.size():
+				return true
+			if pallet.crates[at] != good:
+				return false
+			at += 1
+	return true
+
+
+## Käme diese Ware jetzt zu früh, weil darunter noch etwas fehlt?
+func is_early(good: StringName, contents: Dictionary) -> bool:
+	for below in fixed_goods():
+		if below == good:
+			return false
+		if contents.get(below, 0) < lines[below]:
+			return true
+	return false
 
 
 func matches(pallet: Pallet) -> bool:

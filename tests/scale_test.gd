@@ -95,16 +95,32 @@ func _everything_fits(language: int) -> void:
 			var screen := _hud._root.get_viewport_rect().grow(1)
 			_apart([_hud._status, _hud._orders], screen, where)
 			_hud.toggle_shop()
+			# Beim Öffnen federt das Fenster kurz.
+			await _frames(20)
+			var head := Vector2.ZERO
 			for page in 3:
 				_hud._shop._show_page(page)
 				await _frames(4)
+				var tab := _hud._shop._tabs[0].global_position
+				check(page == 0 or absf(tab.x - head.x) < 1.0 and absf(tab.y - head.y) < 1.0, "Reiter rückt beim Umblättern, Seite %d bei %s: %s statt %s" % [page, where, tab, head])
+				head = tab if page == 0 else head
+				if page:
+					# Auch wenn sich die Größe ändert, während diese Seite offen ist.
+					Settings.change(&"groesse", 1)
+					await _frames(3)
+					Settings.change(&"groesse", choice)
+					await _frames(3)
 				check(screen.encloses(_hud._shop._window.get_global_rect()),
 						"Laden ragt hinaus, Seite %d bei %s: %s in %s" % [page, where, _hud._shop._window.get_global_rect(), screen])
+				check(page != 1 or not _hud._shop._scroll.clip_contents, "Meilensteine angeschnitten bei %s" % where)
+				var more: Shop.More = _hud._shop.find_children("*", "", true, false).filter(func(part: Node) -> bool: return part is Shop.More).front()
+				check((more.modulate.a == 1.0) == (more.left() > 1.0), "Anschnitt ohne Hinweis, Seite %d bei %s" % [page, where])
 			_hud.toggle_shop()
 			_game.player.rig.toggle_plan()
 			await _frames(30)
 			_apart([_hud._status, _hud._orders, _hud._plan], screen, where + " Planung")
 			check_fits(_hud._plan)
+			check(absf(_hud._plan.size.x - _hud._plan.get_combined_minimum_size().x) < 1.0, "Leere Ränder an der Leiste bei %s" % where)
 			_game.player.rig.toggle_plan()
 			await _frames(30)
 			_hud._pause.open()
@@ -123,6 +139,152 @@ func _apart(parts: Array[Control], screen: Rect2, where: String) -> void:
 		check(screen.encloses(mine), "%s ragt hinaus bei %s: %s in %s" % [parts[i], where, mine, screen])
 		for other: Control in parts.slice(i + 1):
 			check(not mine.intersects(other.get_global_rect()), "%s überdeckt %s bei %s: %s %s" % [parts[i], other, where, mine, other.get_global_rect()])
+
+
+## Vor der Begrüßung tritt alles andere zurück.
+func test_scale_welcome_stands_alone() -> void:
+	await _start()
+	_hud._notices.show_level(5, _game.progress)
+	_hud._welcome.open({"gone": 8040.0, "seconds": 8040.0, "amount": 12345}, 2)
+	await _frames(3)
+	check(not _hud._status.visible and not _hud._orders.visible and not _hud._notices.banner().visible, "Hinter der Begrüßung steht noch etwas")
+	_hud._welcome.hide()
+	await _frames(3)
+	check(_hud._status.visible and _hud._orders.visible and _hud._notices.banner().visible, "Nach der Begrüßung fehlt etwas")
+
+
+## Was noch nichts bringt, tritt zurück, und was für alle gilt, steht nur einmal da.
+func test_shop_pages_do_not_repeat_themselves() -> void:
+	await _start()
+	_hud.toggle_shop()
+	await _frames(20)
+	var shop := _hud._shop
+	shop._show_page(1)
+	await _frames(3)
+	var texts := shop._milestones.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+	check(texts.filter(func(text: String) -> bool: return "+2 %" in text).size() == 1, "Der Lohn einer Stufe steht nicht genau einmal da: %s" % [texts])
+	check(not texts.has("Stufe 0") and texts.has("0 / 10"), "Stufe 0 steht da oder das Ziel fehlt: %s" % [texts])
+	shop._show_page(2)
+	await _frames(3)
+	var lines: Dictionary = shop._bonuses._lines
+	for id: StringName in lines:
+		var line: BonusPage.Line = lines[id]
+		check(line.value.text != "×1,00" and line.how.text != "", "%s: „%s“, „%s“" % [id, line.value.text, line.how.text])
+	var place: Vector2 = lines[&"level"].how.global_position
+	_game.progress.level = 6
+	shop._bonuses.refresh(_game.progress)
+	await _frames(3)
+	check(lines[&"level"].value.text == "×1,25" and lines[&"level"].meter.modulate.a == 1.0, "Lagerstufe: %s" % lines[&"level"].value.text)
+	check(lines[&"level"].how.global_position.is_equal_approx(place), "Die Zeile springt, sobald sie etwas bringt")
+
+
+## Der Aufstieg kommt erst nach der Zahl, die ihn auslöst. Die offene Seite darf nicht bei „25 / 25“ stehen bleiben.
+func test_milestones_follow_the_tier_while_open() -> void:
+	await _start()
+	_hud.toggle_shop()
+	var page := _hud._shop._milestones
+	_hud._shop._show_page(1)
+	_game.progress.stats[&"shipped"] = 10
+	page.refresh(_game.progress)
+	_game.progress.check_milestones()
+	page.refresh(_game.progress)
+	var card: MilestonePage.Card = page._cards.filter(func(each: MilestonePage.Card) -> bool: return each.id == &"shipped")[0]
+	check(card._value.text == "10 / 25" and card._tier.text == "Stufe 1", "Seite zeigt „%s“ auf „%s“" % [card._value.text, card._tier.text])
+
+
+## Sprachwechsel mitten im Spiel: Nichts bleibt in der alten Sprache oder im alten Zahlenformat stehen, auch wenn sich
+## sein Wert nicht ändert. Gilt auch für verborgene Fenster und Schilder in der Halle.
+func test_every_text_follows_the_language() -> void:
+	await _start()
+	_late()
+	await _frames(40)
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		pallet.bonus = "+12 €"
+		pallet.show_bonus()
+	var german := {}
+	for good: StringName in Goods.CATALOG:
+		german[Goods.CATALOG[good].name] = true
+	var words := RegEx.create_from_string("\\b(Einlagern|Sauber|Auftrag|Stufe|Serie|noch|Kisten|zahlt|und|oder|der|die|das|frei|fehlen|Schicht|Halle)\\b|\\d (€|Mio|Mrd)|\\d,\\d( |$|\\D)|\\d\\.\\d{3}\\b")
+	var numbers := RegEx.create_from_string("€\\d|\\dM\\b|\\dB\\b|\\d,\\d{3}\\b|\\d\\.\\d( |$|\\D)")
+	for plan: bool in [false, true]:
+		if plan:
+			_game.player.rig.toggle_plan()
+			await _frames(30)
+		# Einmal hin und zurück: Manche Aushänge schreiben sich dabei auf den neuesten Stand.
+		Settings.change(&"sprache", 1)
+		Settings.change(&"sprache", 0)
+		var before := _texts()
+		Settings.change(&"sprache", 1)
+		var left := []
+		for said: String in _texts().values():
+			if words.search(said) or german.keys().any(func(name: String) -> bool: return Words.of(name) != name and name in said):
+				left.append(said)
+		check(left.is_empty(), "Auf Englisch steht noch da:\n%s" % "\n".join(left))
+		Settings.change(&"sprache", 0)
+		var after := _texts()
+		var changed := before.keys().filter(func(part: Node) -> bool: return after.get(part, before[part]) != before[part])
+		check(changed.is_empty(), "Zurück auf Deutsch steht etwas anderes da:\n%s" % "\n".join(changed.map(func(part: Node) -> String: return "%s -> %s" % [before[part], after[part]])))
+		left = after.values().filter(func(said: String) -> bool: return numbers.search(said) != null)
+		check(left.is_empty(), "Auf Deutsch englische Zahlen:\n%s" % "\n".join(left))
+
+
+func _texts() -> Dictionary:
+	var result := {}
+	for type: String in ["Label", "Label3D", "Button"]:
+		for part: Node in _game.find_children("*", type, true, false):
+			result[part] = part.atr(part.text)
+	return result
+
+
+func test_messages_end_without_a_full_stop() -> void:
+	await _start()
+	_hud.show_message("Erst das Regal leer räumen.")
+	check((_hud._notices._toasts[-1].get_meta(&"text") as String) == "Erst das Regal leer räumen", "Meldung endet mit Punkt")
+
+
+## Lange Meldungen brechen in kleinen Fenstern um, statt über Konto oder Aufträge zu laufen.
+func test_long_messages_stay_between_the_cards() -> void:
+	await _start()
+	Settings.change(&"groesse", 2)
+	get_window().size = Vector2i(960, 540)
+	await _frames(10)
+	_hud.show_message("Feierabend · Angefangenes noch fertig machen, dann ausstempeln")
+	await _frames(20)
+	var toast := _hud._notices._toasts[-1].get_global_rect()
+	for card: Control in [_hud._status, _hud._orders]:
+		var side := card.get_global_rect()
+		check(toast.position.x >= side.end.x or toast.end.x <= side.position.x, "Meldung %s liegt auf der Karte %s" % [toast, side])
+	Settings.change(&"groesse", 1)
+	get_window().size = Vector2i(1280, 720)
+
+
+func test_plan_bar_has_one_left_edge() -> void:
+	await _start()
+	_game.get_node("Player").rig.toggle_plan()
+	for goal: int in [0, 5]:
+		_game.progress.goal = goal
+		await _frames(30)
+		var top := _hud._plan.report_row().get_global_rect().position.x
+		var tile := _hud._plan.tiles().map(func(each: Control) -> float: return each.global_position.x if each.is_visible_in_tree() else INF)
+		check(absf(tile.min() - top) < 0.6, "Ziel %d: Kacheln beginnen bei %.1f, die Zeile darüber bei %.1f" % [goal, tile.min(), top])
+
+
+## Fehlt, knapp und da unterscheiden sich auch ohne Farbe, und keine Zahl rückt dabei.
+func test_urgency_has_a_shape() -> void:
+	await _start()
+	_game.get_node("Player").rig.toggle_plan()
+	await _frames(10)
+	var tile: PlanBar.Tile = _hud._plan._goods.values()[0]
+	var looks := []
+	var places := []
+	for color: Color in [Ui.MUTED, Ui.ACCENT, Ui.BAD]:
+		tile.show_badge("4", color)
+		var look := tile._badge.get_theme_stylebox("normal") as StyleBoxFlat
+		looks.append([look.bg_color == Ui.BAD, look.border_color.a > 0.5 and look.get_border_width(SIDE_LEFT) > 0])
+		places.append(tile._badge.get_global_rect())
+		check(tile.get_global_rect().encloses(tile._badge.get_global_rect().grow(4)), "Der Rahmen ragt aus der Kachel")
+	check(looks == [[false, false], [false, true], [true, false]], "Formen: %s" % [looks])
+	check(places[0] == places[1] and places[1] == places[2], "Die Zahl rückt: %s" % [places])
 
 
 ## Macht die Schriften der Oberfläche um ein Fünftel breiter und gibt die alten zurück.

@@ -8,6 +8,9 @@ class_name Assist
 const LOOK_WIDTH := 0.4
 ## Ohne Zielhilfe muss man die Kiste selbst treffen.
 const LOOK_WIDTH_EXACT := 0.18
+## Ware, die niemand bestellt hat, lässt der Blick aus, wenn so knapp daneben die bestellte liegt. Seite und Höhe, nächstes zuerst.
+const BESIDE_ANGLE := deg_to_rad(7.0)
+const BESIDE := [Vector2(0.5, 0), Vector2(-0.5, 0), Vector2(0, 0.5), Vector2(0, -0.5), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
 ## So weit reicht der Arm zu einer Kiste am Boden, gemessen vom Auge.
 const FLOOR_REACH := 3.2
 ## Vom Fahrzeug aus reicht er etwas weiter, dafür muss man hinsehen.
@@ -40,6 +43,18 @@ const STUCK_AGAIN := 6.0
 
 ## So lange holt man bis zum weitesten Wurf aus; länger halten bringt nichts mehr.
 const THROW_HOLD := 0.8
+## Schweres braucht zum Ausholen länger: leicht und ab THROW_WEIGHTY Kilo, als Anteil davon.
+const THROW_WIND := Vector2(0.55, 1.2)
+const THROW_WEIGHTY := 17.0
+## So viel vom eigenen Lauftempo nimmt die Kiste mit.
+const THROW_RUN := 0.9
+## Punkte zeigen beim Ausholen den Anfang der Flugbahn, so viele im Abstand von so vielen Sekunden. Wo sie landet, schätzt man selbst.
+const THROW_DOTS := 7
+const THROW_DOT_TIME := 0.055
+## Beim Ausholen zieht sich der Blick zusammen (Grad), beim Loslassen schnellt er auf und federt so schnell zurück.
+const THROW_SQUEEZE := 3.5
+const THROW_KICK := 4.0
+const THROW_SETTLE := 7.0
 ## Tempo (m/s) bei kurzem Druck und voll ausgeholt, für eine Packung von THROW_KILO (kg).
 const THROW_SPEED := Vector2(1.2, 6.5)
 const THROW_KILO := 4.0
@@ -71,19 +86,42 @@ const WEDGE_FAR := 0.6
 
 # --- Eingeklemmt zu Fuß ---
 
-## Wer so lange (s) laufen will, kaum vorankommt und keinen Ausweg über diese Strecke (m) hat, den lassen Fahrzeuge durch.
+## Wer so lange (s) laufen will, kaum vorankommt und keinen Ausweg über diese Strecke (m) hat, den lassen Fahrzeuge und Paletten durch.
 const SQUEEZE_TIME := 0.7
 const SQUEEZE_MOVE := 0.3
-const SQUEEZE_WAY := 2.2
+const SQUEEZE_WAY := 12.0
+## So nah (m) sind die, die durchlassen.
+const SQUEEZE_NEAR := 3.2
+## Kommt man nicht einmal so weit (m), und Durchlassen hilft nicht: Umsetzen auf den nächsten freien Fleck, höchstens so weit weg.
+const SQUEEZE_TIGHT := 2.2
+const SQUEEZE_FAR := 8.0
 ## Der BT auf Ruf lässt vorbei, wenn er in diesem Umkreis (m) etwas zustellt, das ungefähr in Laufrichtung liegt (1 = genau).
 const SQUEEZE_PAST := 3.5
 const SQUEEZE_AHEAD := 0.3
-const SQUEEZE_BODY := 0.27
+## Halbe Breite, mit der gerechnet wird: knapp unter der des Spielers (0,35).
+const SQUEEZE_BODY := 0.34
 
 # --- Absteigen ---
 
 ## Langsamer als das steigt man ab. Ist man schneller, bremst E das Fahrzeug zuerst.
 const STEP_OFF := 1.2
+
+
+# --- Zielen mit dem Gamepad: alle Werte dazu stehen hier ---
+
+## Mit dem Stick zielt niemand so genau wie mit der Maus: So viel weiter reicht der Griff daneben (1 = wie mit der Maus).
+const PAD_BESIDE := 1.6
+## Beim Stapeln zieht ein passender Platz im Raster die Vorschau an, als Vielfaches von snap in Balance.STACK_RULES, und
+## so viel weiter (m) hält er sie fest.
+const PAD_SNAP := 1.6
+const PAD_HOLD := 0.1
+## Über einem passenden Platz dreht der Stick langsamer, wenn man ihn nur antippt.
+const PAD_SLOW := 0.55
+## Voller Ausschlag dreht nach kurzer Zeit schneller, damit weite Drehungen nicht dauern:
+## ab so viel Ausschlag, nach so vielen Sekunden, so viel schneller (1 = aus).
+const PAD_BOOST_FROM := 0.9
+const PAD_BOOST_TIME := 0.25
+const PAD_BOOST := 1.7
 
 
 static func aims() -> bool:
@@ -102,3 +140,8 @@ static func taps() -> bool:
 ## Ruhiges Bild: Das Sichtfeld bleibt fest, und das Fahrzeug wiegt den Kopf nicht mit.
 static func calm() -> bool:
 	return Settings.value(&"bewegung") == 0
+
+
+## Wie weit daneben noch gemeint ist (Bogenmaß).
+static func beside() -> float:
+	return BESIDE_ANGLE * (PAD_BESIDE if Pad.active else 1.0)

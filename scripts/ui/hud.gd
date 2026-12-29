@@ -11,6 +11,8 @@ var _sounds := Sounds.new()
 var _waypoint: Waypoint
 var _status: StatusColumn
 var _orders: OrderCards
+var _day: DayView
+var _meeting: MeetingView
 var _notices: Notices
 ## Was die Pause aus dem Bild genommen hat.
 var _put_away: Array[CanvasItem] = []
@@ -68,7 +70,7 @@ func _ready() -> void:
 	_status.quick.bought.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
 	_orders = OrderCards.new(_game, pictures.goods)
 	_root.add_child(_orders)
-	Ui.place(_orders, Control.PRESET_TOP_RIGHT, Rect2(-OrderCards.WIDTH - Ui.MARGIN, Ui.MARGIN, OrderCards.WIDTH, 0))
+	Ui.place(_orders, Control.PRESET_TOP_RIGHT, Rect2(-OrderCards.WIDTH - Ui.MARGIN, DayView.BELOW, OrderCards.WIDTH, 0))
 
 	var middle := CenterContainer.new()
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -106,7 +108,8 @@ func _ready() -> void:
 
 	_plan = PlanBar.new(_game, pictures)
 	_root.add_child(_plan)
-	_plan.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(Ui.MARGIN))
+	_seat_plan()
+	_plan.minimum_size_changed.connect(_seat_plan)
 	_plan.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_plan.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_plan.resized.connect(_fit_plan)
@@ -126,6 +129,17 @@ func _ready() -> void:
 	_welcome = Welcome.new()
 	_root.add_child(_welcome)
 	_welcome.proceeded.connect(_collect_absence)
+	_day = DayView.new(_game)
+	_root.add_child(_day)
+	_day.toggled.connect(_update_menu)
+	_meeting = MeetingView.new(_game)
+	_root.add_child(_meeting)
+	_meeting.toggled.connect(_update_menu)
+	_game.day.stepped.connect(_hear_day)
+	_game.day.board_used.connect(toggle_shop)
+	_game.day.trophies_used.connect(func() -> void:
+		toggle_shop()
+		_shop.show_milestones())
 	_pause = PauseMenu.new(_game)
 	_root.add_child(_pause)
 	var photo := Photo.new(self)
@@ -154,7 +168,6 @@ func _ready() -> void:
 	_game.progress.leveled.connect(func(_level: int) -> void: _sounds.play(&"level"))
 	_game.progress.goal_reached.connect(func(_goal: Dictionary) -> void: _sounds.play(&"goal"))
 	_game.progress.milestone_reached.connect(func(_id: StringName, _tier: int) -> void: _sounds.play(&"goal"))
-	_game.rushed.connect(_notices.show_rush)
 	_game.demanded.connect(_notices.show_demand)
 	_game.progress.practice_leveled.connect(_notices.show_practice)
 	_game.progress.practice_leveled.connect(func(_title: String, _level: int) -> void: _sounds.play(&"goal"))
@@ -163,6 +176,7 @@ func _ready() -> void:
 	_game.demanded.connect(func(_good: StringName) -> void: _sounds.play(&"rush"))
 	_game.moved_in.connect(func() -> void: _notices.show_arrival(_game.progress))
 	_game.furnished.connect(_notices.show_fitting)
+	# Keine Meldung: Die Auftragskarte zeigt den Eilauftrag schon, mit Uhr und Lohn.
 	_game.rushed.connect(func(_order: Order) -> void: _sounds.play(&"rush"))
 	_shop.opened.connect(_sounds.play.bind(&"open"))
 	_shop.closed.connect(_sounds.play.bind(&"close"))
@@ -179,10 +193,18 @@ func show_message(text: String) -> void:
 	_notices.show_message(text)
 
 
+## Klang zu den Schritten des Tages.
+func _hear_day(what: StringName) -> void:
+	# Spind, Stempeluhr und Auto klingen selbst, von dort, wo sie stehen.
+	if what in [&"feierabend", &"ansage", &"funk"]:
+		_sounds.play(&"goal")
+
+
 func toggle_shop() -> void:
 	if _shop.is_open:
 		_shop.close()
-	elif not _welcome.visible:
+	# Über Ansage, Bilanz oder Fahrt geht er nicht auf.
+	elif not _game.player.in_menu:
 		_shop.open()
 		_update_menu()
 
@@ -195,6 +217,7 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_help") and not _shop.is_open:
 		_help_full = not _help_full
 		_status.wake()
+		_gauge.rest(false, 1.0)
 	elif event.is_action_pressed("toggle_guide"):
 		_game.guide_on = not _game.guide_on
 		show_message("Wegweiser an" if _game.guide_on else "Wegweiser aus")
@@ -206,6 +229,18 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("toggle_shop"):
 			_welcome.proceed(true)
+			get_viewport().set_input_as_handled()
+	elif _meeting.is_open:
+		if _meeting.take_key(event) or event.is_action_pressed("toggle_shop"):
+			get_viewport().set_input_as_handled()
+	elif _day.is_open:
+		if event.is_action_pressed("ui_accept") or event.is_action_pressed("interact"):
+			_day.proceed()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("ui_up") or event.is_action_pressed("move_forward") and event is not InputEventJoypadMotion:
+			_day.switch_ride()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("toggle_shop"):
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("take_advice") and _plan.visible and _game.player.rig.is_plan() and not _shop.is_open:
 		_plan.report_row().help()
@@ -224,17 +259,26 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Esc legt erst das Werkzeug der Planung weg, sonst macht es Pause.
+## Womit man die Planung verlässt: Esc führt wie B zurück in die Halle. Mit false macht Esc dort gleich Pause.
+const ESC_LEAVES_PLAN := true
+
+
+## Zurück heißt überall ein Schritt: erst weglegen, dann aus der Planung in die Halle, von dort in die Pause.
 func _step_back(event: InputEvent) -> bool:
 	if _shop.is_open or _game.get_children().any(func(node: Node) -> bool: return node is Curtain):
 		return false
 	if _game.player.rig.is_plan():
-		# B auf dem Gamepad ist dort die rechte Maustaste.
-		if event is InputEventJoypadButton:
-			return false
 		var planner: Planner = _game.get_node("Planner")
-		if planner.tool != &"":
-			planner.tool = &""
+		if event is InputEventJoypadButton:
+			# B ist dort die rechte Maustaste: weglegen, abbestellen. Gibt es nichts abzubrechen, führt es zurück in die Halle.
+			if planner.tool == &"" and not planner.holds() and not _plan.can_take_back():
+				_game.player.toggle_plan()
+				return true
+			return false
+		if planner.put_away():
+			return true
+		if ESC_LEAVES_PLAN:
+			_game.player.toggle_plan()
 			return true
 	_pause.open()
 	return true
@@ -245,10 +289,11 @@ func _process(delta: float) -> void:
 		_start()
 	var player := _game.player
 	var planning := player.rig.is_plan()
-	var menu := _shop.is_open or _welcome.visible
+	var menu := _shop.is_open or _welcome.visible or _day.is_open or _day.drive != null or _meeting.is_open
 	if _welcome.visible and not _game.curtained:
 		_welcome.count_up()
-	_notices.hold = _shop.is_open
+	# Vor einem Fenster in der Bildmitte tritt alles andere zurück, auch Feiern warten.
+	_notices.hold = menu
 	if _shop.warm != _game.warm_up:
 		_shop.warm = _game.warm_up
 		_status.warm = _game.warm_up
@@ -265,6 +310,10 @@ func _process(delta: float) -> void:
 	elif _ask:
 		_asked = player.prompt(task)
 	var prompt := _asked
+	# Eine fertige Palette gehört ans Tor. Ein freier Lagerplatz daneben ist nicht dran, auch wenn sie hineinpasst.
+	if prompt != "" and task.get("do") == &"store" and _game.finished_order(player.vehicle.load_pallet):
+		prompt = Player.IDLE_DROP
+		task = {}
 	# Unterwegs ist Absetzen immer möglich, aber nie dran: Es steht nur da, wenn man hält und keine andere Taste dran ist.
 	if prompt == Player.IDLE_DROP and (absf(player.vehicle.speed) > STANDING or _waypoint.step().has("key")):
 		prompt = ""
@@ -280,17 +329,19 @@ func _process(delta: float) -> void:
 	if _game.warm_up:
 		shown = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max > 1.0).front()
 	_gauge.show_vehicle(shown, _game.progress)
+	_gauge.rest(Rest.knows_the_job(_game.progress) and not _game.warm_up, delta)
 	_fork_view.warm = _game.warm_up
 	_fork_view.tick(delta, null if menu else shown, player.rig.zoom < lerpf(CameraRig.THIRD_NEAR, CameraRig.THIRD, 0.6))
 	# Der Flug zur Ankunft gehört dem neuen Standort.
 	var arriving := player.rig.is_arriving()
-	# Unter dem Laden steht dasselbe noch einmal: Halb verdeckt wäre es nur Unruhe.
-	_status.visible = not _shop.is_open
-	_orders.visible = not _shop.is_open
+	_status.visible = not menu
+	_orders.visible = not menu and _game.day.is_working()
+	_day.tick(delta, _shop.is_open or _welcome.visible)
+	_meeting.tick(delta)
 	if not menu:
 		_tell_of_sprint(delta)
 	_signs.refresh(not planning and not menu and not arriving)
-	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _gauge, _fork_view, _signs])
+	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _gauge, _fork_view, _day.clock, _day.hint, _signs])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")
 		_plan.full = _help_full
@@ -299,6 +350,11 @@ func _process(delta: float) -> void:
 	if _slow <= 0.0:
 		_slow = SLOW
 		_refresh()
+
+
+## So breit wie ihr Inhalt, nicht wie ihr breitester Stand: Neben wenigen Kacheln sieht man die Halle.
+func _seat_plan() -> void:
+	_plan.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(Ui.MARGIN))
 
 
 ## Zehn Kacheln nebeneinander brauchen ihre Breite. Bei großer Schrift im engen Bild schrumpft die Leiste zum unteren Rand hin.
@@ -326,7 +382,7 @@ func _refresh() -> void:
 	_orders.below = _plan.get_global_rect().size.y + _plan.strip.get_global_rect().size.y + Ui.GAP + 2 * Ui.MARGIN if _plan.visible else 180.0 + _fork_view.size.y + Ui.GAP if _fork_view.visible else OrderCards.BELOW
 	_orders.refresh()
 	_game.marks.full = _help_full
-	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _plan.get_global_rect()]
+	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _day.clock.get_global_rect(), _plan.get_global_rect()]
 	if _plan.strip.visible:
 		_game.marks.panels.append(_plan.strip.get_global_rect())
 	_game.marks.messages = _notices.areas()
@@ -377,7 +433,7 @@ func _back_from_pause() -> void:
 
 
 func _update_menu() -> void:
-	_game.player.in_menu = _shop.is_open or _welcome.visible or _pause.is_open
+	_game.player.in_menu = _shop.is_open or _welcome.visible or _pause.is_open or _day.is_open or _day.drive != null or _meeting.is_open
 
 
 func _collect_absence(spend: bool) -> void:
@@ -443,6 +499,8 @@ func _show_prompt(text: String, aim := {}) -> void:
 		_prompt_arrow.id = &"haken" if aim.fits else &"hydraulik" if ForkAim.lifts(aim) else &"pfeil"
 		_prompt_arrow.color = Ui.MONEY if aim.fits else Ui.ACCENT
 		_prompt_arrow.turn = 0.0 if aim.fits else ForkAim.turn(aim, _game.player.rig.yaw)
+	# Auch die zweite Taste im Satz heißt so, wie sie auf dem Gerät in der Hand gerade heißt.
+	text = _second_key(text)
 	if text == _prompt_shown:
 		return
 	_prompt_shown = text
@@ -459,6 +517,12 @@ func _show_prompt(text: String, aim := {}) -> void:
 	_prompt_text.visible = _prompt_text.text != ""
 	# Grün, wenn der Handgriff Geld bringt.
 	Ui.tint(_prompt_text, Ui.MONEY if _pays.search(text) else Ui.TEXT)
+
+
+## „E  Mehl abstellen   ·   Q  drehen“: Das Q hinter dem Punkt ist Text, keine Tastenkappe.
+func _second_key(text: String) -> String:
+	var at := text.find("·   Q  ")
+	return text if at < 0 else text.left(at) + "·   %s  " % Pad.cap("Q") + text.substr(at + "·   Q  ".length())
 
 
 ## Vom Rennen steht nirgends etwas: Wer es nach ein paar Wegen nicht gefunden hat, erfährt es einmal.

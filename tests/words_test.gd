@@ -18,6 +18,26 @@ func test_words_nothing_is_missing() -> void:
 	check(stale.is_empty(), "Übersetzt, steht aber nicht mehr im Code: %s" % stale)
 
 
+## „selbst“ sieht aus wie eine Kennung und blieb deshalb schon einmal deutsch.
+func test_words_small_ones_are_noticed_too() -> void:
+	check(RegEx.create_from_string(_tool.GERMAN).search("BT rufen") != null, "„BT rufen“ gilt nicht als Text")
+	for row: String in ['for text: String in ["Aufträge", "selbst", "Kisten"]:', 'label.text = "selbst"']:
+		check(_tool.is_small_text(row, row.find('"selbst"')), "Nicht bemerkt: %s" % row)
+	for row: String in ['for side: String in ["left", "selbst", "top"]:', 'data.get("selbst")', '[["selbst", "Drehen"], ["B", "Weg"]]'.replace("selbst", "selbst_drehen")]:
+		check(not _tool.is_small_text(row, row.find('"selbst')), "Kennung für Text gehalten: %s" % row)
+
+
+## Die Namen auf der Seite „Steuerung“ stehen in einer Liste, die tools/words.gd nicht vollständig erkennt.
+func test_words_every_key_has_an_english_name() -> void:
+	var known := ""
+	for file in DirAccess.get_files_at("res://translations/en"):
+		if file.ends_with(".po"):
+			known += FileAccess.get_file_as_string("res://translations/en/" + file)
+	for action: StringName in Keymap.ACTIONS:
+		if action not in Keymap.HIDDEN:
+			check('msgid "%s"' % Keymap.ACTIONS[action][1] in known, "„%s“ fehlt auf Englisch" % Keymap.ACTIONS[action][1])
+
+
 func test_words_fill_in_the_same_values() -> void:
 	var places := RegEx.create_from_string("%[-+0-9.*]*[a-z]|%%|\\n")
 	var entries: Dictionary = _tool.entries()
@@ -44,7 +64,7 @@ func test_words_mean_the_same_in_every_file() -> void:
 
 func test_words_numbers_follow_the_language() -> void:
 	check(Ui.euro(1500) == "1.500 €" and Ui.euro(-1500) == "−1.500 €" and Ui.euro(1234567) == "1,23 Mio. €", "Deutsch: %s, %s" % [Ui.euro(1500), Ui.euro(1234567)])
-	check(Ui.times(1.5) == "×1,5" and Ui.times(2.0) == "×2" and Ui.rate(3) == "+3 €/s" and Ui.rate(3.08) == "+3,08 €/s" and Ui.rate(375.5) == "+376 €/s" and Ui.euro(12500000) == "12,50 Mio. €", "Deutsch: %s %s" % [Ui.times(1.5), Ui.rate(3)])
+	check(Ui.times(1.05) == "×1,05" and Ui.times(10.0) == "×10" and Ui.times(1.5) == "×1,5" and Ui.times(2.0) == "×2" and Ui.rate(3) == "+3 €/s" and Ui.rate(3.08) == "+3,08 €/s" and Ui.rate(375.5) == "+376 €/s" and Ui.euro(12500000) == "12,50 Mio. €", "Deutsch: %s %s" % [Ui.times(1.5), Ui.rate(3)])
 	Settings.change(&"sprache", 1)
 	check(Ui.euro(1500) == "€1,500" and Ui.euro(-1500) == "−€1,500" and Ui.euro(1234567) == "€1.23M" and Ui.euro(2000000000) == "€2.00B",
 			"Englisch: %s, %s, %s" % [Ui.euro(1500), Ui.euro(-1500), Ui.euro(1234567)])
@@ -155,12 +175,14 @@ func test_words_nothing_visible_slips_past_the_translation() -> void:
 	_hud._notices._toasts.clear()
 	_hud._notices.show()
 	_hud._welcome.open({"gone": 8040.0, "seconds": 8040.0, "amount": 12345}, 2)
-	_hud._notices.show_level(5, _game.progress)
-	_hud._notices.show_rush(_game.orders[0])
-	_game.message.emit(tr("Neuer Auftrag #%d") % 9)
 	await _frames(8)
-	_check_marked(_hud, "Begrüßung und Meldungen")
+	_check_marked(_hud, "Begrüßung")
 	_hud._welcome.hide()
+	_hud._notices.show_level(5, _game.progress)
+	_hud._notices.show_practice("Gabelstapler", 3)
+	_game.message.emit(tr("Auftrag #%d verladen: +%s") % [9, Ui.euro(1500)])
+	await _frames(8)
+	_check_marked(_hud, "Meldungen")
 	var pause: PauseMenu = _game.find_children("*", "PauseMenu", true, false)[0]
 	pause.open()
 	for tab in 4:
@@ -258,10 +280,11 @@ func _mark_all() -> void:
 	TranslationServer.add_translation(marked)
 	for pair in Words._pairs:
 		pair[1] = "‹%s›" % pair[0]
+	Words._shapes.clear()
 	Settings.change(&"sprache", 1)
 
 
-## painted: Gemalte Schilder bleiben deutsch und werden übergangen, sie stehen in Großbuchstaben oder an der Tafel fürs saubere Fahren.
+## painted: Gemalte Schilder bleiben deutsch und werden übergangen, sie stehen in Großbuchstaben.
 func _check_marked(part: Node, where: String, painted := false) -> void:
 	var inner := RegEx.create_from_string("‹[^‹›]*›")
 	var letters := RegEx.create_from_string("[A-Za-zÄÖÜäöüß]{2,}")
@@ -270,7 +293,7 @@ func _check_marked(part: Node, where: String, painted := false) -> void:
 			if not one.is_visible_in_tree() or one.text == "":
 				continue
 			var rest := seen(one)
-			if painted and one is Label3D and (rest == rest.to_upper() and not "‹" in rest or "Sauber fahren" in rest or "ohne Anstoßen" in rest):
+			if painted and one is Label3D and (rest == rest.to_upper() and not "‹" in rest):
 				continue
 			while inner.search(rest):
 				rest = inner.sub(rest, "", true)

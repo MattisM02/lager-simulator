@@ -26,6 +26,12 @@ uniform int rank = 0;
 uniform float raise = 0.0;
 // Aus den eigenen Augen über dem Lenker: Rumpf und Hals fehlen, Arme und Beine bleiben.
 uniform bool hollow = false;
+// Der Helm hängt noch im Spind.
+uniform bool stowed = false;
+// Eigene Jacke statt Weste: ohne Reflexstreifen.
+uniform bool plain = false;
+/** Eigene Farbe der Hose, a = 0: wie die Ärmel. */
+uniform vec4 legs : source_color = vec4(0.0);
 /** Nummer eines Mitspielers auf Rücken, Brust und Helm, 0 = keine. */
 uniform int badge = 0;
 uniform vec3 badge_tint : source_color = vec3(1.0);
@@ -127,6 +133,9 @@ float band(float away, float half_width) {
 }
 
 void fragment() {
+	if (stowed) {
+		discard;
+	}
 	// Der Schatten bleibt ganz.
 	if (hollow && !IN_SHADOW_PASS && rest.z > 0.92 && abs(rest.x) < 0.245) {
 		discard;
@@ -151,7 +160,11 @@ void fragment() {
 	color *= mix(vec3(1.0), skin, warm);
 	// Am Lenker liegt der Armausschnitt der Weste dicht vor den Augen: Dort zählt sie als Ärmel.
 	color = mix(color, hollow ? vec3(0.014, 0.085, 0.34) * min(high, 0.8) : vest.rgb * color.r * 1.15, orange * (hollow ? 1.0 : vest.a));
-	color = mix(color, cloth.rgb * color.b * 2.6, blue * cloth.a);
+	vec3 dyed = mix(cloth.rgb, legs.rgb, legs.a * step(rest.z, 0.98) * step(abs(rest.x), 0.24));
+	color = mix(color, dyed * color.b * 2.6, blue * cloth.a);
+	if (plain && rest.z > 0.86 && rest.z < 1.42 && abs(rest.x) < 0.22) {
+		color = mix(color, vest.rgb * 0.62, (1.0 - blue) * (1.0 - orange) * smoothstep(0.1, 0.25, high));
+	}
 	if (plaid.a > 0.0) {
 		vec2 weave = vec2(abs(rest.x) < 0.25 ? rest.x + rest.y : arm(rest), abs(rest.x) < 0.25 ? rest.z : rest.y * 1.6) * 15.0;
 		vec2 stripe = smoothstep(0.24, 0.27, abs(fract(weave) - 0.5));

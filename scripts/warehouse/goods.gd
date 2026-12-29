@@ -54,6 +54,11 @@ static func listed() -> Array[StringName]:
 	return result
 
 
+## So schwer ist eine Kiste oder Packung (kg).
+static func kilo(good: StringName) -> float:
+	return Packs.CATALOG[good].weight if is_pack(good) else Balance.LOAD_CRATE
+
+
 static func is_pack(good: StringName) -> bool:
 	return Packs.CATALOG.has(good)
 

@@ -57,12 +57,12 @@ const GOALS: Array[Dictionary] = [
 ## Nach dem letzten Ziel folgen reihum Aufgaben ohne Ende. Gezählt wird ab Beginn der Aufgabe,
 ## `worth` ist der Lohn in durchschnittlichen Aufträgen.
 const TASKS: Array[Dictionary] = [
-	{"text": "Verlade %d Aufträge von Hand", "stat": &"own", "target": 3, "worth": 2.0},
+	{"text": "Verlade %d Aufträge selbst", "stat": &"own", "target": 3, "worth": 2.0},
 	{"text": "Lagere %d Paletten ein", "stat": &"stored", "target": 4, "worth": 2.5},
 	{"text": "Greife %d richtige Kisten", "stat": &"gripped", "target": 80, "worth": 2.0},
 	{"text": "Fahre %d Meter", "stat": &"driven", "target": 500, "worth": 2.0},
 	{"text": "Schaffe %d Punktlandungen", "stat": &"precise", "target": 2, "worth": 3.0},
-	{"text": "Verschicke %d Kisten", "stat": &"crates", "target": 240, "worth": 2.0},
+	{"text": "Verlade %d Kisten", "stat": &"crates", "target": 240, "worth": 2.0},
 	{"text": "Verlade %d Eilaufträge selbst", "stat": &"rushed", "target": 2, "worth": 4.0},
 	{"text": "Lagere %d-mal 3 rasch nacheinander ein", "stat": &"tours", "target": 2, "worth": 3.0},
 	{"text": "Sammle %d Päckchen ein", "stat": &"parcels", "target": 5, "worth": 2.0},
@@ -85,7 +85,7 @@ const TASK_PATIENCE := 600.0
 ## Meilensteine hören nicht auf: Jede Stufe verlangt etwa das Doppelte und hebt alle Erlöse dauerhaft.
 const MILESTONES := {
 	&"shipped": {"name": "Aufträge verladen", "first": 10},
-	&"crates": {"name": "Kisten verschickt", "first": 200},
+	&"crates": {"name": "Kisten verladen", "first": 200},
 	&"stored": {"name": "Paletten eingelagert", "first": 10},
 	&"precise": {"name": "Punktlandungen", "first": 5},
 	&"gripped": {"name": "Richtig gegriffen", "first": 200},
@@ -107,6 +107,7 @@ const LUGGAGE: Array[Dictionary] = [
 ]
 const MOST_TIERS := 18
 
+var variety := Variety.new()
 var level := 1
 ## Erfahrung seit der letzten Stufe.
 var xp := 0
@@ -117,11 +118,13 @@ var learned := {}
 var rows := 0
 var stats := {&"shipped": 0, &"stacked": 0, &"crates": 0, &"earned": 0, &"best_streak": 0,
 		&"stored": 0, &"precise": 0, &"gripped": 0, &"driven": 0, &"bought": 0,
-		&"own": 0, &"rushed": 0, &"tours": 0, &"parcels": 0}
+		&"own": 0, &"rushed": 0, &"tours": 0, &"parcels": 0, &"swift": 0, &"clean": 0}
 ## Wie oft man schon umgezogen ist, die dabei gesammelten Sterne und der Umsatz am jetzigen Ort.
 var site := 0
 var stars := 0
 var site_earned := 0
+## Umsatz aller verlassenen Standorte, soweit er für Sterne zählt.
+var star_earned := 0.0
 ## Erfahrung jeder Arbeitskraft: verladene Aufträge, angespornt zählen sie doppelt.
 var skill: Array[int] = []
 ## Verkaufte Kisten je Sorte.
@@ -217,7 +220,7 @@ func effect(id: StringName, at: int) -> String:
 		&"antrieb": return tr("+%d %% Fahrtempo") % _percent(Balance.DRIVE_STEP * at)
 		&"schulung": return tr("%d s je Auftrag") % roundi(_work_time(at))
 		&"hydraulik": return tr("+%d %% Gabeltempo") % _percent(Balance.FORK_STEP * at)
-		&"ruf": return tr(["du holst ihn selbst", "BT kommt auf Tastendruck", "schneller, von überall", "fährt beim Packen mit"][at])
+		&"ruf": return tr(["du holst ihn selbst", "BT kommt auf Tastendruck", "kommt von überall, fährt zügiger", "fährt beim Packen mit"][at])
 		&"tor": return tr("WA 3 offen, +%d %% je Auftrag") % _percent(Order.EXPRESS - 1.0) if at else tr("zwei Ausgangstore")
 		&"fluegel": return tr("+%s €/s von allein") % Ui.amount(_wing_income(at)) if at else tr("noch ein Bauplatz")
 		&"solar": return tr("+%s €/s aus Strom") % Ui.amount(_solar_income(at)) if at else tr("leeres Dach")
@@ -412,7 +415,12 @@ func skill_level(index: int) -> int:
 
 
 func good_level(good: StringName) -> int:
-	return 1 + GOOD_STEPS.filter(func(step: int) -> bool: return sold.get(good, 0) >= step).size()
+	# Läuft für jede Zeile jeder Auftragskarte, deshalb ohne Zwischenliste.
+	var count_sold: int = sold.get(good, 0)
+	var level_now := 1
+	for step: int in GOOD_STEPS:
+		level_now += int(count_sold >= step)
+	return level_now
 
 
 func good_factor(good: StringName) -> float:
@@ -511,6 +519,7 @@ func extend_streak() -> void:
 
 
 func tick(delta: float) -> void:
+	variety.tick(delta)
 	_watch_task(delta)
 	if streak == 0:
 		return
@@ -533,7 +542,11 @@ func add_xp(amount: int) -> void:
 ## Sterne, die ein Umzug jetzt brächte. Je mehr man schon hat, desto teurer wird der nächste:
 ## Sonst zöge man bald alle paar Minuten um.
 func stars_ahead() -> int:
-	return floori(sqrt(stars * stars + site_earned / STAR_PRICE) + 0.000001) - stars
+	return _stars_for(star_earned + site_earned) - _stars_for(star_earned)
+
+
+func _stars_for(sum: float) -> int:
+	return floori(pow(sum / STAR_PRICE, 1.0 / Balance.STAR_POWER) + 0.000001)
 
 
 ## Umsatz, der am jetzigen Ort noch bis zum nächsten Stern fehlt.
@@ -543,13 +556,13 @@ func star_left() -> int:
 
 ## Wie weit der nächste Stern schon verdient ist, 0 bis 1.
 func star_part() -> float:
-	var from := _star_cost(stars_ahead())
+	var from := maxf(_star_cost(stars_ahead()), 0.0)
 	return clampf((site_earned - from) / (_star_cost(stars_ahead() + 1) - from), 0.0, 1.0)
 
 
 ## Umsatz an diesem Ort, ab dem es so viele neue Sterne gibt.
 func _star_cost(more: int) -> float:
-	return ((stars + more) * (stars + more) - stars * stars) * STAR_PRICE
+	return pow(_stars_for(star_earned) + more, Balance.STAR_POWER) * STAR_PRICE - star_earned
 
 
 func can_move() -> bool:
@@ -560,6 +573,7 @@ func can_move() -> bool:
 func move() -> void:
 	stars += stars_ahead()
 	site += 1
+	star_earned += site_earned
 	site_earned = 0
 	level = 1
 	xp = 0
@@ -745,7 +759,7 @@ func _is_tier_due(id: StringName) -> bool:
 
 func to_save() -> Dictionary:
 	return {"pack": Repack.NOW, "level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
-		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "skill": skill.duplicate(), "practice": practice.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "learned": learned.duplicate()}
+		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "skill": skill.duplicate(), "practice": practice.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "star_earned": star_earned, "learned": learned.duplicate(), "variety": variety.to_save()}
 
 
 func from_save(data: Dictionary) -> void:
@@ -765,6 +779,12 @@ func from_save(data: Dictionary) -> void:
 	sold = data.get("sold", {}).duplicate()
 	practice = data.get("practice", {}).duplicate()
 	site_earned = data.get("site_earned", 0)
+	star_earned = data.get("star_earned", stars * stars * Balance.OLD_STAR_PRICE)
+	if not data.has("star_earned"):
+		# Was an diesem Standort nach alter Rechnung schon verdient war, bleibt verdient.
+		var due := floori(sqrt(stars * stars + site_earned / Balance.OLD_STAR_PRICE) + 0.000001) - stars
+		if due > 0:
+			site_earned = maxi(site_earned, ceili(_star_cost(due)))
 	owned.clear()
 	for id: StringName in data.get("owned", {}):
 		if UPGRADES.has(id):
@@ -773,6 +793,7 @@ func from_save(data: Dictionary) -> void:
 	if Repack.is_old(data):
 		_repack()
 	learned = data.get("learned", {}).duplicate()
+	variety.from_save(data.get("variety", {}))
 	# Ältere Spielstände kennen diesen Zähler noch nicht.
 	stats[&"bought"] = maxi(stats[&"bought"], stat(&"upgrades"))
 	_tiers.clear()

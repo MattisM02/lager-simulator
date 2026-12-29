@@ -56,7 +56,7 @@ static func _grow(crates: Array) -> float:
 
 
 ## Wo in dieser Halle Platz für Bodenreihen ist: in Reihen mit Gängen dazwischen, höchstens most Stück.
-static func free_spots(game: Game, planner: Planner, most: int) -> Array[Vector3]:
+static func free_spots(game: Game, planner: Planner, most: int, kind := &"boden") -> Array[Vector3]:
 	var result: Array[Vector3] = []
 	var pitch := FloorBlock.DEPTH + Balance.FLOOR_AISLE
 	var z := Game.FIRST_FLOOR.z + pitch * floorf((game.hall.south - Game.FIRST_FLOOR.z - 2.0) / pitch)
@@ -64,7 +64,7 @@ static func free_spots(game: Game, planner: Planner, most: int) -> Array[Vector3
 		var x := Game.FIRST_FLOOR.x
 		while x < Hall.EAST - 5.0 and result.size() < most:
 			var at := Vector3(x, 0, z)
-			if planner.can_place(&"boden", at, 0.0) and planner.has_aisle(at):
+			if planner.can_place(kind, at, 0.0) and planner.has_aisle(at):
 				result.append(at)
 			x += Planner.ROW_STEP
 		z -= pitch

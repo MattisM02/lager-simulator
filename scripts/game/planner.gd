@@ -272,6 +272,7 @@ func _process(delta: float) -> void:
 			_note.text += tr("\nZiehen baut eine Reihe")
 		if trouble == "" and STORES.has(tool):
 			_note.text += _row_note(at, _yaw)
+			_warn_tight(tool, at, _yaw)
 		_fit_note()
 		_hologram.set_shader_parameter("tint", tint)
 		_marking.set_shader_parameter("tint", tint)
@@ -291,10 +292,10 @@ func _process(delta: float) -> void:
 			_note.text = tr("Ziehen versetzt %s") % tr(STORES[_hovered.kind()].the)
 			_note.modulate = Color.WHITE
 			_note.global_position = _hovered.global_position - rig.camera.global_basis.y * 2.3
-			# Läge das hinter der Leiste, steht es über dem Regal statt darunter.
+			# Läge das hinter der Leiste, steht es über dem Schild des Regals statt darunter.
 			var bar := get_tree().get_first_node_in_group("plan_bar") as PlanBar
 			if bar and Crew.tag_rect(_note, rig.camera).end.y > bar.get_global_rect().position.y - Ui.GAP - bar.strip.size.y:
-				_note.global_position = _hovered.global_position + rig.camera.global_basis.y * 2.3
+				_note.global_position = _hovered.global_position + rig.camera.global_basis.y * 5.8
 			_fit_note()
 	else:
 		_mark_doomed(rack_at(mouse_on_floor()) if tool == &"abriss" else null)
@@ -340,7 +341,7 @@ func _pull_row(to: Vector3, delta: float) -> void:
 		return
 	_ghost.visible = false
 	_note.visible = true
-	_note.text = "%s  ·  %s" % [_count(tool, _row.size()), Ui.euro(_row.size() * ITEMS[tool].price)]
+	_note.text = "%s  ·  %s" % [Planner.count_of(tool, _row.size()), Ui.euro(_row.size() * ITEMS[tool].price)]
 	if trouble:
 		_note.text += "\n" + tr(trouble)
 	_note.modulate = Color(1.0, 0.86, 0.82) if trouble else Color(0.45, 0.95, 0.55)
@@ -355,6 +356,20 @@ func grab(rack: Store, at: Vector3) -> void:
 	_moving = false
 	_yaw = rack.global_rotation.y
 	_shown_yaw = _yaw
+
+
+## Hängt gerade ein Regal am Zeiger?
+func holds() -> bool:
+	return _held != null
+
+
+## Legt weg, was am Zeiger hängt. Gibt zurück, ob da etwas war.
+func put_away() -> bool:
+	var had := tool != &"" or holds()
+	tool = &""
+	_row.clear()
+	_let_go()
+	return had
 
 
 func _let_go() -> void:
@@ -392,6 +407,8 @@ func _show_move(delta: float) -> void:
 	_note.visible = true
 	_note.text = tr(trouble) if trouble else tr("Hierher versetzen") + _row_note(at, _yaw, _held)
 	_note.modulate = Color(0.45, 0.95, 0.55) if trouble == "" else Color(1.0, 0.86, 0.82)
+	if trouble == "":
+		_warn_tight(_held.kind(), at, _yaw, _held)
 	_note.global_position = _ghost.global_position - _game.player.rig.camera.global_basis.y * 2.3
 	_fit_note()
 
@@ -400,7 +417,7 @@ func _show_move(delta: float) -> void:
 func move_rack(rack: Store, at: Vector3, yaw: float) -> bool:
 	var trouble := problem(rack.kind(), at, yaw, rack)
 	if trouble != "":
-		_game.message.emit(tr(trouble) + ".")
+		_game.message.emit(trouble)
 		return false
 	var from := rack.global_transform
 	_put_rack(rack, Transform3D(Basis(Vector3.UP, yaw), at))
@@ -549,7 +566,10 @@ func can_place(item: StringName, at: Vector3, yaw: float) -> bool:
 func _kept_free() -> Array[Array]:
 	var stack := Rect2(Hall.EMPTY_STACK.x - 0.9, Hall.EMPTY_STACK.z - 1.0, 1.8, 2.0)
 	var result: Array[Array] = [[Hall.INBOUND_AREA, "Wareneingang freihalten"], [stack, "Leere Paletten freihalten"], [Hall.CLEANING_AREA, "Reinigungsplatz freihalten"],
-			[Rect2(-2.5, Hall.NORTH, 5.0, 100.0), "Fahrweg freihalten"]]
+			[Rect2(-2.5, Hall.NORTH, 5.0, 100.0), "Fahrweg freihalten"],
+			[Rect2(Hall.EAST - 1.8, Hall.EAST_DOOR - 0.9, 1.8, 1.8), "Eingang freihalten"]]
+	if _game.hall and _game.hall.has_aside:
+		result.append([Hall.ASIDE_AREA, "Leere Paletten freihalten"])
 	for lane in Hall.EXPRESS_LANE + 1:
 		result.append([Hall.outbound_lane(lane), "Ladebahn freihalten"])
 	return result
@@ -586,7 +606,7 @@ func problem(item: StringName, at: Vector3, yaw: float, moved: Store = null) -> 
 				return kept[1]
 	# Eine leere Bodenreihe ist kein Hindernis zum Anstoßen, hier zählt ihre Fläche.
 	for store: Store in get_tree().get_nodes_in_group("stores"):
-		if store != moved and _footprint(store).grow(-0.05).intersects(footprint):
+		if store != moved and area_of(store).grow(-0.05).intersects(footprint):
 			return STORES[store.kind()].there
 	var shape := BoxShape3D.new()
 	shape.size = size - Vector3(0.0, 0.2, 0.0)
@@ -613,18 +633,77 @@ func problem(item: StringName, at: Vector3, yaw: float, moved: Store = null) -> 
 	return "Hier steht etwas im Weg"
 
 
+## Nur ein Hinweis, gebaut werden darf trotzdem.
+func _warn_tight(item: StringName, at: Vector3, yaw: float, moved: Store = null) -> void:
+	var kind := tight_for(item, at, yaw, moved)
+	if kind != &"":
+		_note.text += tr("\nZu eng für den Gabelstapler" if kind == &"regal" else "\nZu eng für den BT")
+		_note.modulate = Color(1.0, 0.85, 0.5)
+
+
+## Lagerart, an deren Fächer man danach nicht mehr mit Palette kommt, hier oder beim Nachbarn. Sonst leer.
+func tight_for(item: StringName, at: Vector3, yaw: float, moved: Store = null) -> StringName:
+	var size: Vector3 = ITEMS[item].size
+	var sideways := absf(sin(yaw)) > 0.5
+	var flat := Vector2(size.z, size.x) if sideways else Vector2(size.x, size.z)
+	var area := Rect2(Vector2(at.x, at.z) - flat / 2, flat)
+	var others: Array[Rect2] = []
+	var stores := get_tree().get_nodes_in_group("stores").filter(func(store: Store) -> bool: return store != moved)
+	for store: Store in stores:
+		others.append(area_of(store))
+	if _aisle(area, sideways, others) < _needs(item):
+		return item
+	for i in stores.size():
+		var store: Store = stores[i]
+		var across := absf(sin(store.global_rotation.y)) > 0.5
+		var rest := others.duplicate()
+		rest.remove_at(i)
+		# Was vorher schon zu eng war, liegt nicht an diesem Bau.
+		if _aisle(others[i], across, rest) >= _needs(store.kind()) and _aisle(others[i], across, rest + ([area] as Array[Rect2])) < _needs(store.kind()):
+			return store.kind()
+	return &""
+
+
+static func _needs(kind: StringName) -> float:
+	return Balance.FORK_AISLE if kind == &"regal" else Balance.JACK_AISLE
+
+
+## Freie Breite vor der besseren der beiden Längsseiten: Eine reicht, Fächer gehen von vorn und hinten.
+func _aisle(area: Rect2, sideways: bool, others: Array[Rect2]) -> float:
+	var hall := _game.hall.floor_rect()
+	var before := area.position.x - hall.position.x if sideways else area.position.y - hall.position.y
+	var behind := hall.end.x - area.end.x if sideways else hall.end.y - area.end.y
+	for other in others:
+		var shared := minf(area.end.y, other.end.y) - maxf(area.position.y, other.position.y) if sideways \
+				else minf(area.end.x, other.end.x) - maxf(area.position.x, other.position.x)
+		if shared < 0.3:
+			continue
+		var ahead := area.position.x - other.end.x if sideways else area.position.y - other.end.y
+		var back := other.position.x - area.end.x if sideways else other.position.y - area.end.y
+		if ahead > -0.1:
+			before = minf(before, ahead)
+		elif back > -0.1:
+			behind = minf(behind, back)
+	return maxf(before, behind)
+
+
 ## Bleibt vor und hinter einer liegenden Bodenreihe an dieser Stelle ein Gang zu jedem Regal?
 func has_aisle(at: Vector3) -> bool:
 	var reach := Vector2(Store.LENGTH, FloorBlock.DEPTH + 2.0 * (Balance.FLOOR_AISLE - 1.4))
 	var area := Rect2(Vector2(at.x, at.z) - reach / 2, reach)
-	return get_tree().get_nodes_in_group("racks").all(func(rack: Rack) -> bool: return not _footprint(rack).intersects(area))
+	return get_tree().get_nodes_in_group("racks").all(func(rack: Rack) -> bool: return not area_of(rack).intersects(area))
 
 
-func _footprint(store: Store) -> Rect2:
+static func area_of(store: Store) -> Rect2:
 	var flat := Vector2(Store.LENGTH, store.depth())
 	if absf(sin(store.global_rotation.y)) > 0.5:
 		flat = Vector2(flat.y, flat.x)
 	return Rect2(Vector2(store.global_position.x, store.global_position.z) - flat / 2, flat)
+
+
+## „3 Regale“, „1 Bodenreihe“
+static func count_of(kind: StringName, count: int) -> String:
+	return Words.many("%d Regal", "%d Regale", count) % count if kind == &"regal" else Words.many("%d Bodenreihe", "%d Bodenreihen", count) % count
 
 
 ## So viele Palettenplätze bringt ein Lagerplatz dieser Art.
@@ -636,7 +715,7 @@ static func places(item: StringName) -> int:
 func place(item: StringName, at: Vector3, yaw: float, quiet := false) -> bool:
 	var trouble := problem(item, at, yaw)
 	if trouble != "":
-		_game.message.emit(tr(trouble) + ".")
+		_game.message.emit(trouble)
 		return false
 	if not _game.pay(ITEMS[item].price):
 		return false
@@ -671,7 +750,7 @@ func undo() -> bool:
 	_row.clear()
 	_let_go()
 	if _steps.is_empty():
-		_game.message.emit("Es gibt nichts rückgängig zu machen.")
+		_game.message.emit("Nichts rückgängig zu machen")
 		return false
 	var step: Dictionary = _steps.back()
 	if step.item == &"abriss":
@@ -680,10 +759,10 @@ func undo() -> bool:
 	elif step.item == &"versetzt" and is_instance_valid(step.node):
 		var from: Transform3D = step.from
 		if problem((step.node as Store).kind(), from.origin, from.basis.get_euler().y, step.node) != "":
-			_game.message.emit("Dort steht jetzt etwas anderes.")
+			_game.message.emit("Dort steht jetzt etwas anderes")
 			return false
 		_put_rack(step.node, from)
-		_game.message.emit(tr("%s steht wieder am alten Platz.") % tr(STORES[(step.node as Store).kind()].one))
+		_game.message.emit(tr("%s steht wieder am alten Platz") % tr(STORES[(step.node as Store).kind()].one))
 	elif not is_instance_valid(step.node):
 		_steps.pop_back()
 		return undo()
@@ -712,7 +791,7 @@ func _undo_row(row: int) -> bool:
 	if blocked:
 		# Warum der Rest bleibt, steht schon da.
 		return true
-	_game.message.emit(tr("%s zurückgenommen: +%s") % [tr(STORES[kind].one) if count == 1 else _count(kind, count), Ui.euro(count * price)])
+	_game.message.emit(tr("%s zurückgenommen: +%s") % [tr(STORES[kind].one) if count == 1 else Planner.count_of(kind, count), Ui.euro(count * price)])
 	return true
 
 
@@ -722,7 +801,7 @@ func _take_back(step: Dictionary, quiet := false) -> bool:
 	if STORES.has(step.item):
 		var rack: Store = step.node
 		if not rack.is_empty():
-			_game.message.emit(tr("Hier liegt schon Ware, %s bleibt.") % tr(STORES[step.item].the))
+			_game.message.emit(tr("Hier liegt schon Ware, %s bleibt") % tr(STORES[step.item].the))
 			return false
 		if rack.number() == Store.counters[step.item]:
 			Store.counters[step.item] -= 1
@@ -730,7 +809,7 @@ func _take_back(step: Dictionary, quiet := false) -> bool:
 	else:
 		var vehicle: Vehicle = step.node
 		if vehicle.load_pallet:
-			_game.message.emit("Das Fahrzeug hat schon Ware geladen, es bleibt hier.")
+			_game.message.emit("Das Fahrzeug ist beladen, es bleibt hier")
 			return false
 		if is_instance_valid(step.crate):
 			step.crate.queue_free()
@@ -746,7 +825,7 @@ func _take_back(step: Dictionary, quiet := false) -> bool:
 
 func _rebuild(step: Dictionary) -> bool:
 	if not can_place(step.kind, step.at, step.yaw):
-		_game.message.emit("Dort steht jetzt etwas anderes.")
+		_game.message.emit("Dort steht jetzt etwas anderes")
 		return false
 	var back: int = ITEMS[step.kind].price / 2
 	if not _game.pay(back):
@@ -759,7 +838,7 @@ func _rebuild(step: Dictionary) -> bool:
 	_settle(rack)
 	rack.assemble()
 	_game.show_amount(-back, step.at)
-	_game.message.emit(tr("%s steht wieder.") % tr(STORES[step.kind].one))
+	_game.message.emit(tr("%s steht wieder") % tr(STORES[step.kind].one))
 	return true
 
 
@@ -800,7 +879,7 @@ func demolish(at: Vector3) -> bool:
 	if rack == null:
 		return false
 	if not rack.is_empty():
-		_game.message.emit(tr("Erst %s leer räumen.") % tr(STORES[rack.kind()].the))
+		_game.message.emit(tr("Erst %s leer räumen") % tr(STORES[rack.kind()].the))
 		return false
 	_forget(rack)
 	rack.dismantle()
@@ -816,7 +895,3 @@ func demolish(at: Vector3) -> bool:
 func _fit_note() -> void:
 	_note_card.set_shader_parameter("size", Crew.tag_size(_note) + Vector2(0.8, 0.4))
 	_note_card.set_shader_parameter("tint", _note.modulate)
-
-
-static func _count(kind: StringName, count: int) -> String:
-	return (Words.many("%d Regal", "%d Regale", count) if kind == &"regal" else Words.many("%d Bodenreihe", "%d Bodenreihen", count)) % count

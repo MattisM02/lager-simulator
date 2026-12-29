@@ -14,6 +14,9 @@ const RACK_PRICE := 450
 const FLOOR_PRICE := 150
 ## Freier Gang zwischen zwei Bodenreihen: Hier muss der BT mit Palette durch und an den Enden wenden.
 const FLOOR_AISLE := 3.8
+## So breit muss der Gang vor einem Fach sein, damit man mit Palette hineinkommt: Regal mit dem Stapler, Bodenplatz mit dem BT.
+const FORK_AISLE := 3.4
+const JACK_AISLE := 2.4
 ## Höhe der Regalböden. Dazwischen müssen eine volle Palette, der Holm und das Anheben passen.
 const RACK_LEVELS: Array[float] = [0.0, 2.3, 4.6]
 const EXTENSION_PRICE := 3000
@@ -31,7 +34,7 @@ const GRIP_CRATES := 4
 
 # --- Stapeln von Regalware ---
 
-## &"normal" oder &"leicht": welche der beiden Spalten in STACK_RULES gilt.
+## Wie schwer das Stapeln ist: &"leicht", &"normal" oder &"schwer". Nur hier umstellen, alles Übrige steht in STACK_RULES.
 const STACK_MODE := &"normal"
 ## snap: So nah (m) zieht ein Rand oder Nachbar die Packung an.
 ## overhang: So weit (m) darf sie über die Palette ragen.
@@ -41,30 +44,38 @@ const STACK_MODE := &"normal"
 ## delay: Sekunden vom ersten Knarzen bis zum Einsturz. ride: So schnell schaukelt sich ein wackeliger Stapel beim Fahren auf.
 ## topple: Schwerpunkthöhe (m), ab der einseitiges Beladen gefährlich wird; größer verzeiht mehr.
 ## assist: Passt es am angesehenen Platz nicht gut, springt die Vorschau so weit (m) auf den nächsten guten.
+## behind: Ebenso weit, wenn es dort schon zu hoch ist. Sonst käme man an eine Lücke hinter einer vollen Säule nicht heran.
 ## ahead: Dabei meidet sie Plätze, nach denen der Rest des Auftrags nicht mehr passte.
+## rescue: So viele Sekunden bleiben unterwegs, einen aufgeschaukelten Stapel zu beruhigen.
+## first: So viele der ersten Paletten gelten die leichten Regeln. level: So viele Lagerstufen knifflige Mischungen früher (+) oder später (−).
 const STACK_RULES := {
-	&"normal": {"snap": 0.1, "overhang": 0.03, "least_support": 0.3, "level_gap": 0.035, "bears": 1.0, "load_warning": 0.8, "delay": 3.0, "ride": 1.0, "topple": 0.5, "assist": 0.25, "ahead": false},
-	&"leicht": {"snap": 0.16, "overhang": 0.06, "least_support": 0.2, "level_gap": 0.06, "bears": 1.6, "load_warning": 0.9, "delay": 5.0, "ride": 0.4, "topple": 0.8, "assist": 9.0, "ahead": true},
+	&"normal": {"snap": 0.1, "overhang": 0.03, "least_support": 0.3, "level_gap": 0.035, "bears": 1.0, "load_warning": 0.8, "delay": 3.0, "ride": 1.0, "topple": 0.5, "assist": 0.25, "behind": 0.9, "ahead": false, "rescue": 1.2, "first": 3, "level": 0},
+	&"leicht": {"snap": 0.16, "overhang": 0.06, "least_support": 0.2, "level_gap": 0.06, "bears": 1.6, "load_warning": 0.9, "delay": 5.0, "ride": 0.4, "topple": 0.8, "assist": 9.0, "behind": 9.0, "ahead": true, "rescue": 2.5, "first": 3, "level": -3},
+	&"schwer": {"snap": 0.06, "overhang": 0.02, "least_support": 0.4, "level_gap": 0.03, "bears": 0.9, "load_warning": 0.75, "delay": 2.2, "ride": 1.3, "topple": 0.42, "assist": 0.0, "behind": 0.6, "ahead": false, "rescue": 0.8, "first": 1, "level": 3},
 }
 ## Ein Griff Regalware: höchstens so hoch (m) und so viele Packungen.
 const GRIP_HEIGHT := 0.62
 const GRIP_PACKS := 12
 ## So viele Griffe hat ein Auftrag höchstens.
-const MOST_GRIPS := 18
-## So viele der ersten Paletten mit Regalware gelten die leichten Regeln.
-const EASY_STACKS := 3
+const MOST_GRIPS := 16
 ## Eine volle, ebene Lage bringt sofort so viel Trinkgeld (€, wächst mit dem Lohn).
 const LAYER_PAY := 4.0
 ## Beim Setzen hält man den Griff so, dass er nur bis hier reicht (m), aber höchstens so viel tiefer als sonst.
 const SET_VIEW := 1.0
 const SET_LOWEST := 0.38
 ## Beim Zielen auf die Palette ist der Griff in den Händen so durchsichtig, wenn er groß ist (über so vielen Metern).
-const SET_THROUGH := 0.6
+const SET_THROUGH := 0.36
 const SET_BULKY := 0.3
 ## So schnell (m/s) klingt es, wenn man eine Packung ordentlich absetzt.
 const SET_DOWN := 0.5
+## So viel näher (m) zählt eine Packung am Boden gegenüber Scherben daneben.
+const HEAP_FIRST := 0.6
 ## So viele Griffe trägt man ohne Tragegurt; er bringt je zwei Kisten einen dazu.
 const CARRIED_GRIPS := 2
+## Der Wegweiser schickt erst das Fahrzeug nachholen, wenn die Ware so weit davon weg liegt (m) und es bei allem,
+## was noch fehlt, zusammen so viel Weg spart (m, je Gang einmal gezählt).
+const RIDE_FROM := 12.0
+const RIDE_WORTH := 36.0
 ## Höher als das (m, ab Holzfläche) lässt sich nichts stellen, und so hoch (m, ab Boden) sind Aufträge geplant.
 const STACK_TOP := 1.856
 const STACK_PLAN := Vector2(1.8, 1.95)
@@ -76,11 +87,15 @@ const CRUSH_CHANCE := 0.15
 ## dazwischen steigt die Gefahr gleichmäßig. Was überhaupt bricht, steht in Packs.BREAKS.
 const BREAK_GLASS := Vector2(2.0, 7.0)
 const BREAK_SOFT := Vector2(4.0, 12.0)
+## Was heil bleibt, sieht man trotzdem an: ab so viel Tempo (m/s) verbeult, ab so viel aufgerissen. Nur Aussehen, verkauft wird es normal.
+const PACK_DENT := Vector2(4.5, 6.0)
 ## Trifft eine Packung schneller als x (m/s) einen Stapel, wackelt er, ab y kippt er um.
 const HIT_STACK := Vector2(2.5, 6.0)
 ## Davon läuft dieser Anteil des Inhalts aus, je Haufen höchstens so viele Liter.
-const SPILL_SHARE := 0.25
-const SPILL_MOST := 4.0
+const SPILL_SHARE := 0.12
+const SPILL_MOST := 1.6
+## Stürzt ein Stapel, laufen zusammen höchstens so viele Liter aus. Den Rest saugt die Pappe auf.
+const SPILL_FALL := 4.5
 ## Abzug je eingedrückter Packung als Vielfaches ihres Verkaufspreises, höchstens dieser Anteil am Lohn.
 const CRUSH_COST := 2.0
 const CRUSH_MOST := 0.3
@@ -93,9 +108,7 @@ const BOND_SHARE := 0.3
 ## Ruppig ist Fahren ab dieser Beschleunigung (m/s²), quer oder beim Bremsen; ein Anstoß zählt so viel je m/s.
 const ROUGH_RIDE := 4.0
 const ROUGH_BUMP := 0.35
-## Schaukelt die Ladung sich auf, bleiben so viele Sekunden, um langsamer zu werden, ehe sie fällt. Ein Rempler allein
-## schaukelt sie höchstens so weit auf (1 = Kippgrenze), je Sekunde ruhiger Fahrt wird es so viel weniger.
-const SWING_RESCUE := 1.2
+## Ein Rempler allein schaukelt die Ladung höchstens so weit auf (1 = Kippgrenze), je Sekunde ruhiger Fahrt wird es so viel weniger.
 const SWING_MOST := 1.2
 const SWING_CALM := 0.35
 
@@ -160,6 +173,12 @@ const PRECISE := 0.12
 const TOUR_TIME := 35.0
 const TOUR_STEP := 0.5
 const TOUR_FULL := 3
+## Nach so vielen eingelagerten Paletten am Stück führt der Wegweiser zurück zum eigenen Auftrag, auch wenn noch welche warten.
+const STORE_IN_ROW := TOUR_FULL
+## Mit dem BT nur so viele: Den freien Platz füllt der Einkauf gleich wieder, sonst käme man nie zum Packen.
+const STORE_ON_JACK := 1
+## So viele Plätze im Wareneingang lässt der Nachschub auf Vorrat frei (was einem Auftrag fehlt, darf sie nehmen), sonst könnte man selbst nichts mehr bestellen.
+const INBOUND_SPARE := 2
 
 # --- Selbst packen und fahren ---
 
@@ -196,22 +215,33 @@ const RECOVER := 5.0
 # ausrollen (coasting, klein = weit), wie weit und wie schnell sie einschlagen (Grad, Grad je Sekunde)
 # und wie viel Querbeschleunigung sie halten (grip, klein = bei Tempo nur weite Kurven) ---
 
+## Wie stark sich Fahrzeuge in Kurven zurücknehmen: 0 = gar nicht (weite Bögen wie früher), 0.5 = Zwischenstufe, 1 = voll.
+const CURVE_SLOW := 1.0
+## So viele Sekunden dauert es von geradeaus bis zur vollen Zurücknahme.
+const CURVE_TIME := 0.5
+## „curve“: So viel vom Höchsttempo bleibt bei vollem Einschlag und Vollgas; der Antrieb nimmt sich in Kurven selbst zurück.
 const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0,
-	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6}
+	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6, "curve": 0.8}
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
-	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4}
+	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
 const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 2.8, "braking": 5.5,
-	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.8}
+	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.8, "curve": 0.62}
 const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6,
-	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9}
-## Anteil vom Tempo mit Ladung und mit ganz gehobener Gabel.
-const LOADED_PACE := 0.82
+	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9, "curve": 0.58}
+## Anteil vom Tempo mit ganz gehobener Gabel; was die Ladung ausmacht, steht unter LOAD_*.
 const RAISED_PACE := 0.45
 ## Die Handbremse greift so viel stärker, das Lenkrad geht so viel schneller zurück als hinein.
 const HARD_BRAKE := 1.5
 const STEER_BACK := 1.35
 ## Scheuersaugmaschine: schwerfällig. Wendekreis über den Einschlag (Grad), Saugbreite und Tank in m und l.
-const SCRUBBER := {"forward": 1.7, "reverse": 0.9, "acceleration": 0.7, "braking": 2.6, "steer": 34.0, "breadth": 0.82, "tank": 60.0,
+## Ladung: ab so viel Kilo ist sie voll zu spüren, und was dann vom leeren Fahrzeug übrig bleibt.
+const LOAD_FULL := 450.0
+const LOAD_CRATE := 12.0
+const LOAD_SPEED := Vector2(0.96, 0.8)
+const LOAD_START := 0.7
+const LOAD_BRAKE := 0.68
+const LOAD_GRIP := 0.85
+const SCRUBBER := {"forward": 1.7, "reverse": 0.9, "acceleration": 1.0, "braking": 2.6, "steer": 34.0, "breadth": 0.82, "tank": 60.0,
 		"use": 0.03, "drain": 25.0}
 ## So viel Halt nimmt die rutschigste Flüssigkeit Fahrzeugen beim Bremsen und Lenken; 0 schaltet es ab.
 const SPILL_SLIP := 0.45
@@ -235,13 +265,15 @@ const UPGRADES := {
 	&"einkauf": {"name": "Mengenrabatt", "group": "Geschäft", "base": 500, "growth": 1.6, "max": 10, "level": 3},
 	&"antrieb": {"name": "Stärkere Motoren", "group": "Selbst arbeiten", "base": 600, "growth": 1.8, "max": 6, "level": 4},
 	&"tor": {"name": "Express-Tor", "group": "Geschäft", "base": 2500, "growth": 1.0, "max": 1, "level": 4},
-	&"solar": {"name": "Solardach", "group": "Geschäft", "base": 20000, "growth": 1.9, "max": 10, "level": 10, "after": &"tor"},
+	&"solar": {"name": "Solardach", "group": "Geschäft", "base": 20000, "growth": 1.9, "max": 10, "level": 16, "after": &"tor"},
 	&"schulung": {"name": "Schulung", "group": "Personal", "base": 800, "growth": 1.65, "max": 12, "level": 4},
 	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
-	&"ruf": {"name": "BT auf Ruf", "group": "Selbst arbeiten", "base": 6000, "growth": 1.0, "max": 3, "level": 7, "after": &"tragen", "prices": [6000, 25000, 90000], "levels": [7, 12, 17]},
+	# Bequemlichkeit, kein Zeitgewinn: Gemessen dauert ein Auftrag mit Stufe 1 und 3 so lang wie ohne, man steigt nur seltener auf.
+	# Darum je Stufe etwa zweieinhalb Minuten Einkommen, so viel wie Schuhe oder Antrieb.
+	&"ruf": {"name": "BT auf Ruf", "group": "Selbst arbeiten", "base": 1200, "growth": 1.0, "max": 3, "level": 7, "after": &"tragen", "prices": [1200, 5000, 25000], "levels": [7, 12, 17]},
 	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
-	&"bahn": {"name": "Förderbahn", "group": "Personal", "base": 60000, "growth": 1.25, "max": 20, "level": 14, "after": &"einkaeufer"},
-	&"fluegel": {"name": "Zweite Halle", "group": "Personal", "base": 12000, "growth": 1.9, "max": 5, "level": 8},
+	&"bahn": {"name": "Förderbahn", "group": "Personal", "base": 60000, "growth": 1.25, "max": 20, "level": 20, "after": &"einkaeufer"},
+	&"fluegel": {"name": "Zweite Halle", "group": "Personal", "base": 12000, "growth": 1.9, "max": 5, "level": 12},
 }
 ## Was jede Stufe eines Ausbaus bringt. Die ersten drei wirken mit jeder Stufe als Faktor auf das
 ## Ergebnis der vorigen, die übrigen zählen einfach zusammen.
@@ -264,9 +296,8 @@ const CALL_REACH: Array[float] = [30.0, 400.0, 400.0]
 const CALL_PACE: Array[float] = [0.6, 0.85, 0.9]
 ## So weit neben einem hält die Palette (m).
 const CALL_BESIDE := 1.45
-## Letzte Stufe: Mit leeren Händen fährt er schon zur nächsten Ware voraus. Ziel: Aufträge um diesen Anteil kürzer,
-## gemessen mit tools/play_first_order.gd (ruf=3 gegen ruf=0).
-const CALL_GAIN := 0.1
+## So viele Meter Umweg ist es ihm je Längsseite wert, dass man zum Packen herankommt und kein Regal davor steht.
+const CALL_SIDES := 3.0
 ## Kam er beim Mitfahren nicht durch, wartet er so lange (s), bis er es wieder versucht.
 const CALL_REST := 8.0
 ## Letzte Stufe: Erst wenn man so weit von der Palette weg ist (m), und das so lange (s), fährt er nach.
@@ -301,13 +332,17 @@ const AWAY_SHARE := 0.5
 
 ## Erfahrung für die zweite Lagerstufe; jede weitere braucht so viel mal mehr.
 const XP_FIRST := 200.0
-const XP_GROWTH := 1.42
+const XP_GROWTH := 1.6
 ## Aufschlag auf alle Erlöse je Lagerstufe, je Meilensteinstufe und je Stern.
 const LEVEL_BONUS := 0.05
 const TIER_BONUS := 0.02
 const STAR_BONUS := 0.25
-## Umsatz für den ersten Stern, und ab welcher Lagerstufe man umziehen kann.
-const STAR_PRICE := 120000.0
+## Umsatz für den ersten Stern. Für n Sterne braucht es über alle Standorte n hoch STAR_POWER mal so viel.
+const STAR_PRICE := 1100000.0
+const STAR_POWER := 3.0
+## Früher kosteten n Sterne n² mal so viel. Damit rechnen ältere Spielstände um, was ihre Sterne wert sind.
+const OLD_STAR_PRICE := 120000.0
+## Ab welcher Lagerstufe man umziehen kann.
 const MOVE_LEVEL := 15
 ## Warenkunde: ab so vielen verkauften Kisten steigt eine Sorte auf. Jede Stufe hebt ihren Preis.
 const GOOD_STEPS: Array[int] = [80, 240, 560, 1200, 2400, 4800, 9600, 19200, 38400]
@@ -335,6 +370,92 @@ const PARCEL_YARD_EVERY := 3
 const PARCEL_YARD_TIME := 95.0
 const PARCEL_YARD_PAY := 1.5
 
+# --- Abwechslung: Besonderheiten von Aufträgen und Tagen (die Tabellen stehen in variety.gd) ---
+
+## So viele Sekunden dauert ein Tag nach eigener Uhr, solange kein Arbeitstag ihn vorgibt.
+const VARIETY_DAY := 600.0
+## Nach höchstens so vielen Tagen steht wieder einer zur Wahl, den man noch nicht kennt, solange es welche gibt.
+const NEW_DAY_LATEST := 4
+## Anteil der neuen Aufträge mit einer Besonderheit, und wie viele davon höchstens zugleich offen sind.
+const QUIRK_SHARE := 0.4
+const QUIRK_MOST := 2
+## So viele der besonderen Aufträge haben die Eigenheit des Standorts (siehe Variety.PLACES).
+const PLACE_SHARE := 0.5
+## So oft kommt die schwerste Fassung, die man schon kann, und so oft zwei Besonderheiten auf einmal.
+const QUIRK_TOP := 0.65
+const QUIRK_PAIRS := 0.35
+## Seltene Kunden (Rarities): ab so vielen selbst verladenen Aufträgen, dann nach je so vielen der nächste.
+const RARE_AFTER := 60
+const RARE_EVERY := 8
+## Aus so vielen, bei denen am meisten fehlt, wird gelost.
+const RARE_CHOICE := 6
+## Faktor auf den ganzen Lohn je Stempel: Bronze, Silber, Gold.
+const RARE_PAY: Array[float] = [1.5, 2.0, 3.0]
+## Tagesrekorde (DayRecords): Marken für Bronze, Silber und Gold, je nachdem, was der Tag zählt.
+const RECORD_OWN: Array[int] = [3, 5, 8]
+const RECORD_CLEAN: Array[int] = [2, 4, 6]
+const RECORD_QUIRKS: Array[int] = [2, 3, 5]
+## Wer eine Marke zum ersten Mal erreicht, bekommt diesen Anteil vom Verdienst des Tages.
+const RECORD_PAY: Array[float] = [0.1, 0.2, 0.4]
+## So oft muss eine Fassung gelingen, bis die nächstschwerere dazukommt.
+const QUIRK_GRADES: Array[int] = [3, 7, 13, 22]
+## So lange lässt das Personal einen besonderen Auftrag für dich liegen.
+const QUIRK_HOLD := 240.0
+## Verlangt wird höchstens diese Stufe (ab 0). Alles darüber ist Kür: Es bringt mehr, wer es lässt, verliert nichts.
+const QUIRK_MUST := 2
+## Kür gibt es erst nach so vielen selbst verladenen Aufträgen, bei normalem Tempo etwa ab der sechsten Stunde.
+const BRAVURA_AFTER := 150
+## Fristen je Stufe in Sekunden, aus Läufen von tools/play_first_order.gd mit typ= abgeleitet.
+## Doppelfuhre, Abstand der beiden Paletten: ruhig 125–141, normal 82–100, geübt 59–65; steht die zweite fertig
+## neben dem Tor, 21–23. Darunter geht es nur mit beiden zugleich auf dem großen BT.
+const PAIR_TIMES: Array[float] = [140.0, 100.0, 65.0, 35.0, 15.0]
+## Abholfenster, so lange nach dem Abholer war man da: ruhig 65–154, normal 0–85, geübt meist unter 30.
+const WINDOW_TIMES: Array[float] = [120.0, 75.0, 45.0, 25.0, 12.0]
+## Das Ziel dahinter, als Anteil der Zeit, die der angenommene Spielertyp für einen Auftrag braucht (siehe
+## CurveModel.PLAYERS): Die erste Stufe lässt Normalen Luft, die letzte verlangt von Geübten Vorbereitung.
+const DEADLINE_EASY := 1.25
+const DEADLINE_HARD := 0.25
+## Nach so vielen Sekunden kommt der Abholer.
+const WINDOW_WAIT := Vector2(100.0, 170.0)
+## Heimfahrt, siehe Drive. Geschwindigkeiten in m/s: Ort, Landstraße, Baustelle, Einfahrt, Trecker, Stau.
+const DRIVE_TOWN := 13.9
+const DRIVE_LAND := 22.0
+const DRIVE_WORKS := 8.5
+const DRIVE_YARD := 3.5
+const DRIVE_TRACTOR := 9.0
+const DRIVE_JAM := 4.5
+## Meter im Gewerbegebiet, über Land und im Ort.
+const DRIVE_LENGTHS := Vector3(120.0, 300.0, 150.0)
+## m/s²: Gas, volle Bremse, Ausrollen ohne Gas, Ausrollen vor einem Schild.
+const DRIVE_GAS := 2.8
+const DRIVE_BRAKE := 6.5
+const DRIVE_ROLL := 1.1
+const DRIVE_COAST := 1.8
+## So schnell geht das Bremspedal durch, in ganzen Wegen je Sekunde. Antippen bremst also sanft.
+const DRIVE_PEDAL := 0.5
+## Bis zu dieser Verzögerung bleibt die Fahrt ruhig; darüber kostet jedes m/s² je Sekunde DRIVE_JOLT.
+const DRIVE_COMFORT := 2.6
+const DRIVE_JOLT := 0.09
+## Ab hier bremst das Auto selbst, höchstens so stark.
+const DRIVE_HELP := 3.6
+const DRIVE_HELP_MOST := 9.0
+## Sekunden Gelb, Rot (von, bis) und geschlossene Schranke.
+const DRIVE_YELLOW := 2.0
+const DRIVE_RED := Vector2(3.5, 6.0)
+const DRIVE_TRAIN := 9.0
+## Ab dieser Ruhe gibt es einen Zuschlag auf die Einnahmen des Tages, mindestens so viel Euro.
+const DRIVE_CALM := 0.7
+const DRIVE_BONUS := 0.02
+const DRIVE_BONUS_LEAST := 10
+## Unterwegs entschieden: Tempo auf dem Feldweg, Halt am Stand, so lange fährt ein Vorgelassener heraus,
+## und so viel vom Tagesverdienst bringt eine nette Geste.
+const DRIVE_TRACK := 11.0
+const DRIVE_STAND := 3.5
+const DRIVE_LET := 2.0
+const DRIVE_KIND := 0.01
+## So lange vorher schlägt der Wegweiser den Auftrag vor: etwa so lange, wie man zum Packen braucht.
+const WINDOW_LEAD := 60.0
+
 # --- Regen ---
 
 ## Wann der erste Schauer kommt, Pause danach und Dauer.
@@ -344,6 +465,30 @@ const RAIN_LENGTH := Vector2(75, 125)
 ## Solange es richtig regnet, zahlt jeder Auftrag mehr.
 const RAIN_PAY := 1.25
 
+# --- Arbeitstag ---
+
+## Uhrzeiten in Minuten seit Mitternacht: Man steht am Auto, Schichtbeginn, letzter neuer Auftrag, Feierabend.
+const DAY_ARRIVE := 5 * 60 + 45
+const DAY_START := 6 * 60
+const DAY_LAST_ORDER := 14 * 60 + 30
+const DAY_END := 15 * 60
+## Bis dahin führt der Wegweiser noch durch angefangene eigene Arbeit, danach zur Stempeluhr. Sie bleibt über Nacht stehen.
+const DAY_OVERTIME := 16 * 60 + 30
+## Wer überzieht, für den bleibt die Uhr hier stehen.
+const DAY_LATEST := 18 * 60
+## So viele Sekunden dauert die Schicht von DAY_START bis DAY_END.
+const DAY_LENGTH := 600.0
+## So viele Sekunden braucht die Uhr am Morgen vom Auto bis zum Schichtbeginn.
+const DAY_MORNING := 45.0
+## Nach dem Stempeln kommt der erste neue Auftrag des Tages so bald.
+const DAY_FIRST_ORDER := 4.0
+## Taste so lange halten, um den Weg am Morgen oder zum Auto zu überspringen.
+const DAY_SKIP := 0.7
+## Tagesziel zur Ansage: so viel vom Vortag muss es werden, und so viel vom Verdienst des Tages gibt es dafür dazu.
+const DAY_GOAL_SHARE := 0.9
+const DAY_GOAL_BONUS := 0.1
+## Zwischen diesen Uhrzeiten geht in die Kantine, wer gerade nichts zu tun hat.
+const DAY_LUNCH := Vector2(11 * 60 + 30, 12 * 60 + 15)
 ## Werfen: Bis x (m/s) übersteht eine Obstkiste jeden Aufprall, ab y keinen, dazwischen steigt die Gefahr gleichmäßig.
 const CRATE_BREAK := Vector2(4.5, 8.5)
 ## Auf der Palette zählt sie, wenn sie so nah (m) am nächsten Platz und so aufrecht liegen bleibt.
@@ -351,3 +496,12 @@ const LAND_SIDE := 0.2
 const LAND_TILT := deg_to_rad(12.0)
 ## Kommt eine Kiste geflogen, tritt das Personal ihr aus dem Weg: So weit (s) sieht es voraus.
 const DODGE_AHEAD := 0.35
+## So laut ist es in der Kantine: sonst und zur Mittagszeit.
+const CANTEEN_LEVEL := Vector2(0.16, 0.5)
+## Kleine Vorfälle (Incidents): Uhrzeiten, zu denen reihum einer beginnt, so viele Minuten wartet er, so lange
+## wirkt er nach. Dank in Geld ist ein Teil vom Verdienst des Vortags.
+const INCIDENT_STARTS: Array[float] = [8 * 60.0, 13 * 60.0, 9 * 60.0 + 15]
+const INCIDENT_WAITS := 105.0
+const INCIDENT_LASTS := 120.0
+const INCIDENT_THANKS := 0.03
+const INCIDENT_THANKS_LEAST := 15

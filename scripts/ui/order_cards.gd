@@ -4,7 +4,7 @@ extends VBoxContainer
 ## dich wartet. Alle anderen sind eine Zeile, die vom Personal stehen unten. In der Planung ist jeder eine Zeile.
 ## Es sind höchstens vier Zeilen, in der Halle drei, damit sie frei bleibt; die letzte zählt den Rest.
 
-const WIDTH := 284.0
+const WIDTH := 308.0
 const RAIN := Color(0.5, 0.78, 1.0)
 ## So viel bleibt unten für Tacho und Werkzeugleiste frei.
 const BELOW := 182.0
@@ -38,6 +38,15 @@ class Card extends PanelContainer:
 	var _work_row: HBoxContainer
 	var _worker: Label
 	var _who := ""
+	var _quirks: Array[QuirkRow] = []
+	## Seltener Kunde: Stern in der Farbe des Stempels, Name und Zuschlag.
+	var _rare: HBoxContainer
+	var _rare_sign: Glyph
+	var _rare_name: Label
+	var _rare_pay: Label
+	var _rare_mini: Glyph
+	## Dieselben Zeichen in der einzeiligen Karte.
+	var _signs: Array[Glyph] = []
 	var _work: Meter
 
 	func _init() -> void:
@@ -55,6 +64,11 @@ class Card extends PanelContainer:
 		chip.content_margin_right = 7
 		_lane.add_theme_stylebox_override("normal", chip)
 		_chip = chip
+		_rare_mini = Glyph.new(&"stern", 15)
+		top.add_child(_rare_mini)
+		for i in Variety.QUIRKS.size():
+			_signs.append(Glyph.new(&"folge", 15, Ui.ACCENT))
+			top.add_child(_signs[i])
 		for i in Order.MOST_KINDS:
 			var mini := Ui.row(top, 1)
 			mini.add_child(_picture(18))
@@ -65,19 +79,29 @@ class Card extends PanelContainer:
 		var grid := GridContainer.new()
 		_grid = grid
 		grid.columns = 2
-		grid.add_theme_constant_override("h_separation", 8)
+		grid.add_theme_constant_override("h_separation", 4)
 		grid.add_theme_constant_override("v_separation", 3)
 		grid.mouse_filter = MOUSE_FILTER_IGNORE
 		lines.add_child(grid)
 		for i in Order.MOST_KINDS:
-			var cell := Ui.row(grid, 4)
-			cell.custom_minimum_size.x = (WIDTH - 28.0) / 2
-			cell.add_child(_picture(20))
+			var cell := Ui.row(grid, 2)
+			cell.custom_minimum_size.x = (WIDTH - 24.0) / 2
+			cell.add_child(_picture(18))
 			# Zweistellige Mengen und der längste Name müssen in die halbe Karte passen.
-			var text := Ui.label(cell, Ui.SMALL - 1)
+			var text := Ui.label(cell, Ui.SMALL)
 			text.size_flags_horizontal = SIZE_EXPAND_FILL
 			text.clip_text = true
+			text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			_cells.append(cell)
+		_rare = Ui.row(lines, 6)
+		_rare_sign = Glyph.new(&"stern", QuirkRow.SIDE)
+		_rare.add_child(_rare_sign)
+		_rare_name = Ui.label(_rare, Ui.SMALL, Ui.TEXT, Ui.BOLD)
+		Ui.spring(_rare)
+		_rare_pay = Ui.label(_rare, Ui.SMALL, Ui.MONEY, Ui.BOLD)
+		for i in Variety.QUIRKS.size():
+			_quirks.append(QuirkRow.new())
+			lines.add_child(_quirks[i])
 		_work_row = Ui.row(lines)
 		_worker = Ui.caption(_work_row, "")
 		_work = Meter.new(5, Ui.MONEY)
@@ -154,9 +178,20 @@ class Card extends PanelContainer:
 				# Fertiges tritt zurück, damit das Fehlende auffällt.
 				_cells[i].modulate.a = 0.55 if mine and have == wanted else 1.0
 				text.text = "%d/%d %s" % [have, wanted, Goods.title(goods[i])] if mine else "%d× %s" % [wanted, Goods.title(goods[i])]
-				# Lange Namen in der halben Karte: eine Spur kleiner statt abgeschnitten.
-				text.add_theme_font_size_override("font_size", Ui.SMALL - (2 if not mine and Goods.title(goods[i]).length() > 12 else 1))
 				Ui.tint(text, (Ui.ACCENT if goods[i] == hot else Ui.TEXT) if have < wanted else Ui.MONEY if have == wanted else Ui.BAD)
+		_rare.visible = order.rare != &"" and not slim
+		_rare_mini.visible = order.rare != &"" and slim
+		if order.rare:
+			for star: Glyph in [_rare_sign, _rare_mini]:
+				star.color = Rarities.MEDALS[order.rare_tier].color
+				star.queue_redraw()
+			_rare_name.text = Rarities.title(order)
+			_rare_pay.text = Ui.times(Balance.RARE_PAY[order.rare_tier])
+		for i in _signs.size():
+			_signs[i].visible = slim and i < order.quirks.size()
+			if _signs[i].visible:
+				_signs[i].id = order.quirks[i].sign_id()
+			_quirks[i].visible = not slim and i < order.quirks.size()
 		_timed = mine and order.seconds >= 0.0 and not rush and not slim
 		_work_row.visible = order.work > 0.0 or rush or _timed
 		_worker.visible = rush or not slim
@@ -167,6 +202,12 @@ class Card extends PanelContainer:
 		var who := Crew.NAMES[order.helper % Crew.NAMES.size()] if order.helper >= 0 else tr("Personal")
 		_who = (tr("%s packt") % who).to_upper()
 		_worker.text = _who
+
+	## pallet: woran man für diesen Auftrag gerade packt, oder null.
+	func show_quirks(order: Order, pallet: Pallet, pictures: Dictionary) -> void:
+		for i in mini(order.quirks.size(), _quirks.size()):
+			if _quirks[i].visible:
+				_quirks[i].show_quirk(order.quirks[i], order, pallet, pictures)
 
 	func show_work(order: Order, progress: Progress, pace := 1.0) -> void:
 		if order.rush > 0.0:
@@ -208,6 +249,7 @@ var below := BELOW
 ## Seit so vielen Auffrischungen ist das Klemmbrett nicht im Blick.
 var _unseen := GLANCE
 var _more: PanelContainer
+## Zeichen des heutigen Tages, links neben dem Zuschlag.
 var _more_text: Label
 var _shown := []
 ## Höchste Auftragsnummer, die schon zu sehen war: Neuere blenden ein.
@@ -250,7 +292,8 @@ func _show_rain() -> void:
 	if hot and left > 0.0 and int(_game.demand_left) % 8 < 3:
 		hot = &""
 	_hot.visible = hot != &""
-	_rain_drop.visible = not _hot.visible
+	_rain_drop.visible = not _hot.visible and left > 0.0
+	_rain_text.visible = left > 0.0 or hot != &""
 	Ui.tint(_rain_text, Ui.ACCENT if hot else RAIN)
 	if hot:
 		_hot.texture = _pictures.get(hot)
@@ -262,6 +305,10 @@ func _show_rain() -> void:
 
 ## Nach dem Anordnen: Jede Karte startet, wo ihr Auftrag eben noch zu sehen war. Nur gezeichnet, nicht verschoben.
 func _glide() -> void:
+	# Ausgeblendet liegen alle übereinander, davon soll beim Einblenden nichts herausgleiten.
+	if not is_visible_in_tree():
+		_places = {}
+		return
 	var now := {}
 	for card in cards():
 		now[card.number] = card.position.y
@@ -299,7 +346,7 @@ func refresh() -> void:
 	_show_rain()
 	var orders := _game.orders
 	var hurried := _game.rush_order()
-	var room := get_viewport_rect().size.y - Ui.MARGIN - below
+	var room := get_viewport_rect().size.y - DayView.BELOW - below
 	var own := Guide.own_work(_game)
 	var slim := _game.player.rig.is_plan()
 	if not slim:
@@ -311,11 +358,12 @@ func refresh() -> void:
 		orders.push_front(hurried)
 	var board := null if slim else _on_board()
 	# Eine Uhr hat das Klemmbrett nicht: Läuft eine, bleibt sie als schmale Karte stehen.
-	if board and board.rush <= 0.0 and (board.seconds < 0.0 or own.get("order") != board):
+	if board and board.rush <= 0.0 and board.quirks.is_empty() and (board.seconds < 0.0 or own.get("order") != board):
 		orders = orders.filter(func(order: Order) -> bool: return order != board)
 	var now := [_game.demand, _bonus.visible, slim, room, board.number if board else -1, own.order.number if own else -1, own.get("have")]
+	var factor := _game.reward_factor(true)
 	for order in orders:
-		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper])
+		now.append([order.number, order.lane, _game.reward_for(order, true, factor), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id), order.rare])
 	if now != _shown:
 		_shown = now
 		_lay_out(orders, room, own, slim, board)
@@ -323,6 +371,7 @@ func refresh() -> void:
 		if card.visible:
 			for order in orders:
 				if order.number == card.number:
+					card.show_quirks(order, own.pallet if own.get("order") == order else null, _pictures)
 					card.show_work(order, _game.progress, _game.crew.pace(order.helper) if order.helper >= 0 else 1.0)
 
 
@@ -349,7 +398,7 @@ func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool, bo
 			move_child(_more, -1)
 		var card := _cards[i]
 		card.visible = true
-		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own, slim or not _is_big(orders[i], own, i) or board and orders[i] != board, _game.demand, orders[i] == board)
+		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own, slim or orders[i] != board and (board or not _is_big(orders[i], own, i)), _game.demand, orders[i] == board)
 		var need := card.get_combined_minimum_size().y + gap
 		if card._slim and rows == (SLIM_MOST if slim else SLIM_HALL) or need + (footer if i < orders.size() - 1 else 0.0) > left:
 			break

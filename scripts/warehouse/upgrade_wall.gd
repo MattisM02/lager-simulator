@@ -102,7 +102,7 @@ func offer(id: StringName) -> String:
 		return tr("%s   ·   voll ausgebaut") % title
 	var price := progress.price(id)
 	if _game.money < price:
-		return tr("%s   ·   es fehlen noch %s") % [title, Ui.euro(price - _game.money)]
+		return tr("%s   ·   es fehlen %s") % [title, Ui.euro(price - _game.money)]
 	return tr("E  %s kaufen   ·   %s   ·   %s") % [title, Ui.euro(price), progress.effect(id, progress.count(id) + 1)]
 
 

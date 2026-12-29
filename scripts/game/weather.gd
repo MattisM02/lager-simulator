@@ -88,7 +88,7 @@ func _process(delta: float) -> void:
 		_cover()
 	if _paying != (factor() > 1.0):
 		_paying = not _paying
-		_game.message.emit("Regen: +25 % auf jeden Auftrag" if _paying else "Der Regen hat aufgehört")
+		_game.message.emit("Regen: +25 % je Auftrag" if _paying else "Regen vorbei")
 
 
 func _physics_process(_delta: float) -> void:
@@ -108,6 +108,9 @@ func _physics_process(_delta: float) -> void:
 
 ## Was auf dem nassen Hof war, zieht drinnen eine Spur, bis es trocken gelaufen ist.
 func _carry_in(who: Node3D, at: Vector3, points: Array[Vector3]) -> void:
+	# Der Flur am Eingang ist trocken, aber die Sohlen sind es dort noch nicht.
+	if Entrance.covers(at):
+		return
 	if not _game.hall.floor_rect().has_point(Vector2(at.x, at.z)):
 		if wet > 0.3:
 			_soaked[who] = [WET_WAY, points]
@@ -173,6 +176,7 @@ func _show() -> void:
 func _cover() -> void:
 	var hall := _game.hall.floor_rect()
 	var roofs := PackedVector4Array([Vector4(hall.position.x - 0.3, hall.position.y - 0.4, hall.end.x + 0.3, hall.end.y + 0.3)])
+	roofs.append_array(PackedVector4Array(Entrance.roofs()))
 	var wing := _game.wing_rect()
 	if wing.has_area():
 		roofs.append(Vector4(wing.position.x, wing.position.y, wing.end.x, wing.end.y))
@@ -184,7 +188,12 @@ func _cover() -> void:
 	_look.set_shader_parameter("roofs", roofs)
 
 
+static var _thread_mesh: ArrayMesh
+
+
 static func _threads() -> ArrayMesh:
+	if _thread_mesh:
+		return _thread_mesh
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 7
 	var tool := SurfaceTool.new()
@@ -197,4 +206,5 @@ static func _threads() -> ArrayMesh:
 			tool.set_uv2(chance)
 			tool.add_vertex(seat)
 	tool.index()
-	return tool.commit()
+	_thread_mesh = tool.commit()
+	return _thread_mesh

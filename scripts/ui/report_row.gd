@@ -58,6 +58,7 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	_help.custom_minimum_size = Vector2(140, 36)
 	_help.size_flags_vertical = SIZE_SHRINK_CENTER
 	Ui.dress(_help, true)
+	_help.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	_help.pressed.connect(help)
 	add_child(_help)
 	var line := Ui.row(_help, 7)
@@ -78,7 +79,8 @@ func refresh(stock: Dictionary, worded := false) -> void:
 	advice = Report.advice(_game, stock, shelves, arrivals)
 	_advice.text = advice.text
 	_advice.visible = worded
-	_brief.visible = not worded
+	# Läuft alles, gibt es nichts zu sagen.
+	_brief.visible = not worded and advice.action != &""
 	_brief.tooltip_text = advice.text
 	var good: StringName = advice.get("good", &"")
 	_sign.visible = good == &""
@@ -89,7 +91,7 @@ func refresh(stock: Dictionary, worded := false) -> void:
 	var tint := Ui.ACCENT if advice.urgent else Ui.TEXT
 	Ui.tint(_advice, tint)
 	Ui.tint(_note, tint)
-	_sign.color = Ui.MONEY if advice.action == &"" else tint
+	_sign.color = tint
 	_help_text.text = advice.button
 	# Behält seinen Platz, damit nichts wandert.
 	_help.modulate.a = 1.0 if advice.action != &"" else 0.0
@@ -111,14 +113,24 @@ const FULL := 0.9
 func _show_use(label: Label, use: Vector2i) -> void:
 	label.text = "%d / %d" % [use.x, use.y]
 	var share := float(use.x) / maxi(use.y, 1)
-	Ui.tint(label, Ui.BAD if share > FULL else Ui.ACCENT if share > TIGHT else Ui.TEXT)
+	var color := Ui.BAD if share > FULL else Ui.ACCENT if share > TIGHT else Ui.TEXT
+	Ui.tint(label, color)
+	# Dasselbe noch einmal als Form am Zeichen: umrandet heißt eng, gefüllt heißt voll.
+	var seat: PanelContainer = label.get_parent().get_child(0)
+	if seat.get_meta(&"color", Color.TRANSPARENT) != color:
+		seat.set_meta(&"color", color)
+		seat.add_theme_stylebox_override("panel", Ui.flag(color))
+		(seat.get_child(0) as Glyph).color = Ui.INK if color == Ui.BAD else color
 
 
 func _field(sign: StringName, title: String, width: float) -> Label:
-	var line := Ui.row(self, 7)
+	var line := Ui.row(self, 10)
 	line.mouse_filter = MOUSE_FILTER_STOP
 	line.tooltip_text = title
-	line.add_child(Glyph.new(sign, 22))
+	var seat := Ui.panel(line, Ui.box(Color.TRANSPARENT, 5))
+	seat.size_flags_vertical = SIZE_SHRINK_CENTER
+	seat.mouse_filter = MOUSE_FILTER_IGNORE
+	seat.add_child(Glyph.new(sign, 22))
 	var value := Ui.label(line, Ui.BODY, Ui.TEXT, Ui.BOLD)
 	value.custom_minimum_size.x = width
 	return value

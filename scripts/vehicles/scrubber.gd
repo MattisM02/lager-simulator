@@ -18,7 +18,6 @@ const LIP_Z := 0.98
 const LIFTED := 0.055
 const LOWERING := 0.6
 const BRUSH_SPIN := 9.0
-## Klänge; der Klang-Agent kann hier eigene eintragen.
 const SOUNDS := {"key": &"scrub_key", "switch": &"wood", "lip": &"squeegee", "brushes": &"scrub_brush", "suction": &"scrub_vac", "slurp": &"scrub_vac_wet",
 		"stop": &"scrub_stop", "drain": &"tank_drain"}
 ## So weit sitzt das Armaturenbrett hinter dem Bug zum Fahrer hin.
@@ -46,8 +45,8 @@ var _dull := Geo.material(Color(0.03, 0.12, 0.05), 0.4)
 var _alarm := Geo.material(Color(1.0, 0.1, 0.04), 0.4, 0.0, 2.4)
 var _suction: AudioStreamPlayer3D
 var _slurp: AudioStreamPlayer3D
-var _scrub: AudioStreamPlayer3D
 var _drain: AudioStreamPlayer3D
+var _scrub: AudioStreamPlayer3D
 var _wiped := Vector3.INF
 var _draining := false
 ## Wie nass es im Saugrohr ist: 0 = nur Luft, 1 = es schlürft.
