@@ -387,6 +387,7 @@ func clear_away(pallet: Pallet) -> void:
 	pallet.set_carried(true)
 	pallet.queue_free()
 	empties += 1
+	_game.pay_cardboard()
 
 
 ## Leer am Stapel abgesetzt: Sie gehört wieder dazu. Wahr, wenn sie verschwunden ist.
@@ -918,7 +919,8 @@ func _time(work: Work) -> float:
 	var role: StringName = TASKS[work.task].role
 	var per_trip := float(Balance.ROLES[&"fahrer_bt"].pallets) if role == &"bt" else 1.0
 	var way := work.from.distance_to(work.to) if work.from.is_finite() else 10.0
-	return float(Balance.FLOW_HANDLING[work.task]) + 2.0 * way / float(Balance.FLOW_SPEED[role]) / per_trip
+	var pace := Balance.GATE_PACE if role == &"bt" and _game.progress.count(&"rolltor") else 1.0
+	return (float(Balance.FLOW_HANDLING[work.task]) + 2.0 * way / float(Balance.FLOW_SPEED[role]) / per_trip) / pace
 
 
 ## Die Palette steht jetzt am Ziel.
