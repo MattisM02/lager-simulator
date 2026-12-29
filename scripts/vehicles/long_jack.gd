@@ -143,7 +143,7 @@ func grab(pallet: Pallet) -> void:
 		super.grab(each)
 
 
-## Ins Regal geht die äußerste Palette, auf den Boden alle.
+## Ins Regal geht die Palette über dem Platz, auf den Boden alle.
 func _drop(at: Transform3D, slot: Dictionary) -> void:
 	if slot.is_empty():
 		while load_pallet:
@@ -151,24 +151,20 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 			super._drop(Transform3D(Basis(Vector3.UP, load_pallet.global_rotation.y), spot), {})
 			load_pallet = _rest.pop_back()
 		return
-	var pallet := load_pallet
-	var start := pallet.global_position
-	pallet.position = Vector3(0, 0, load_z + reach)
+	# Die anderen bleiben oben.
+	var others := loads()
+	others.erase(slot.pallet)
 	super._drop(at, slot)
-	var goal := pallet.global_position
-	pallet.global_position = start
-	pallet.reset_physics_interpolation()
-	pallet.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS) \
-			.tween_property(pallet, "global_position", goal, 0.3).set_trans(Tween.TRANS_SINE)
-	load_pallet = _rest.pop_back()
+	load_pallet = others.pop_back()
+	_rest.assign(others)
 	if load_pallet:
 		_place_load_shape()
 		_load_shape.disabled = false
 
 
-## Eingelagert und angezeigt wird an der Gabelspitze.
+## Mit Last die äußerste Palette, wo immer sie liegt; leer die Gabelspitze, mit der man zielt.
 func load_point() -> Vector3:
-	return to_global(Vector3(0, fork_height, load_z + reach))
+	return super.load_point() if load_pallet else to_global(Vector3(0, fork_height, load_z + reach))
 
 
 func _load_z(place := _rest.size()) -> float:

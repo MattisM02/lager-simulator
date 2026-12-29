@@ -174,7 +174,7 @@ func test_hands_wheel_turns_like_a_car() -> void:
 func test_hands_letting_go_brakes() -> void:
 	await _start()
 	var bt: LongJack = _game.add_vehicle(LongJack.new(), FREE + Vector3(6, 0, 0), 0.0)
-	for pair: Array in [[_vehicle("Ameise"), 3.0], [bt, 6.0]]:
+	for pair: Array in [[_vehicle("Ameise"), 3.4], [bt, 6.0]]:
 		var vehicle: Vehicle = pair[0]
 		vehicle.set_physics_process(false)
 		vehicle.speed = vehicle.max_forward

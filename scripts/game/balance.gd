@@ -315,6 +315,14 @@ const DELIVERY_CRATES := PALLET_LAYERS * 4
 ## Prämie fürs Einlagern. Wer die Fachmitte auf PRECISE Meter trifft, bekommt das Doppelte.
 const STORE_PAY := 24.0
 const PRECISE := 0.12
+## So schief (rad) darf sie dabei höchstens stehen.
+const PRECISE_ANGLE := deg_to_rad(5.0)
+## Einrasten im Fach: Höchstens so weit (m, rad) rückt eine Palette von selbst zur Mitte, sonst bleibt sie, wo man sie absetzt.
+## Nur seitlich rückt sie weiter, bis so viel (m) neben die Mitte: Daneben ist schon der Nachbarplatz.
+const SNAP_MOST := 0.15
+const SNAP_TURN := deg_to_rad(5.0)
+const SNAP_ASIDE := 0.04
+const SNAP_TIME := 0.3
 ## Tour: Wer die nächste Palette rasch einlagert, bekommt je Palette so viel mehr, bis zur TOUR_FULL-ten.
 const TOUR_TIME := 35.0
 const TOUR_STEP := 0.5
@@ -393,11 +401,18 @@ const CURVE_TIME := 0.5
 ## „curve“: So viel vom Höchsttempo bleibt bei vollem Einschlag und Vollgas; der Antrieb nimmt sich in Kurven selbst zurück.
 const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0,
 	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6, "curve": 0.8}
+const HAND_JACK := {"price": 500, "forward": 1.6, "reverse": 1.1, "acceleration": 2.6, "braking": 5.0,
+	"coasting": 2.6, "steer": 72.0, "steer_speed": 95.0, "grip": 3.4, "curve": 0.8}
+## Gehen an der Hand-Ameise. push und pull: Stand neben den Griffen, wenn man zur Gabel schaut und beide Hände nimmt oder mit
+## einer Hand hinter sich zieht. pace: So schnell (m/s) holt man die Deichsel ein, ab close Meter greift man zu, tilt neigt sie
+## (rad/s). look: Ab diesem Kosinus des Blicks dreht sich der Körper um, mit turn rad/s. body: Platz, den man dabei braucht.
+const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.36), "pace": 2.6, "close": 0.45, "tilt": 3.5, "look": 0.25,
+	"turn": 7.0, "body": Vector3(0.4, 1.6, 0.36)}
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
-	"coasting": 2.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
+	"coasting": 2.1, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
 ## BT mit Quersitz: schwerer und ruhiger als die Ameise, trägt drei Paletten. Freigabe und Kachel: Planner.ITEMS.
 const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 1.5, "braking": 3.4,
-	"coasting": 2.2, "steer": 78.0, "steer_speed": 100.0, "grip": 3.4, "curve": 0.6}
+	"coasting": 2.1, "steer": 78.0, "steer_speed": 100.0, "grip": 3.4, "curve": 0.6}
 const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6,
 	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9, "curve": 0.58}
 ## Der Einlagerer (Stower). speed in m/s, turn in Grad je Sekunde, beide ohne Ausbauten. rest: Sekunden zwischen zwei Paletten.

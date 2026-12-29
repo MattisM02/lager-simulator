@@ -29,8 +29,8 @@ static func read(player: Player, task: Dictionary) -> Dictionary:
 	match task.get("do"):
 		&"store":
 			var way := vehicle.offset_to(task.slot)
-			var fresh := vehicle.load_pallet.fresh
-			var fits := not fresh or way.length() <= Game.PRECISE
+			var fresh: bool = task.slot.pallet.fresh
+			var fits := not fresh or vehicle.fits_exactly(task.slot)
 			return _step("F", vehicle.global_basis * way, fits, (Pallet.precise_bonus if fits else Pallet.bonus) if fresh else "")
 		&"enter":
 			return _step("W", vehicle.global_basis * Vector3(0, 0, signf(vehicle.load_z)))
