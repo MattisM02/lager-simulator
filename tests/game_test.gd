@@ -6103,7 +6103,8 @@ func test_hud_welcomes_back_after_absence() -> void:
 	check(hud._welcome._amount.get_global_rect() == before, "Die Karte wächst, während der Betrag hochzählt")
 	var text := texts_of(hud._welcome)
 	check("2 Std. 14 Min." in text and "+12.345 €" in text, "Begrüßung ohne Dauer und Betrag: %s" % text)
-	check("1.500 €" in texts_of(hud._status), "Verdienst steht schon vor dem Abholen auf dem Konto: %s" % texts_of(hud._status))
+	# Das Konto steht so lange nicht im Bild, und wenn es wiederkommt, fehlt ihm der Verdienst noch.
+	check(not hud._status.visible and hud._status._money.text == "1.500 €", "Verdienst steht schon vor dem Abholen auf dem Konto: %s" % hud._status._money.text)
 	check_fits(hud._welcome)
 	_tap(KEY_ENTER)
 	await _frames(240)

@@ -78,7 +78,8 @@ func refresh(stock: Dictionary, worded := false) -> void:
 	advice = Report.advice(_game, stock, shelves, arrivals)
 	_advice.text = advice.text
 	_advice.visible = worded
-	_brief.visible = not worded
+	# Läuft alles, gibt es nichts zu sagen.
+	_brief.visible = not worded and advice.action != &""
 	_brief.tooltip_text = advice.text
 	var good: StringName = advice.get("good", &"")
 	_sign.visible = good == &""
@@ -89,7 +90,7 @@ func refresh(stock: Dictionary, worded := false) -> void:
 	var tint := Ui.ACCENT if advice.urgent else Ui.TEXT
 	Ui.tint(_advice, tint)
 	Ui.tint(_note, tint)
-	_sign.color = Ui.MONEY if advice.action == &"" else tint
+	_sign.color = tint
 	_help_text.text = advice.button
 	# Behält seinen Platz, damit nichts wandert.
 	_help.modulate.a = 1.0 if advice.action != &"" else 0.0

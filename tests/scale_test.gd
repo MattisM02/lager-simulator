@@ -98,6 +98,12 @@ func _everything_fits(language: int) -> void:
 			for page in 3:
 				_hud._shop._show_page(page)
 				await _frames(4)
+				if page:
+					# Auch wenn sich die Größe ändert, während diese Seite offen ist.
+					Settings.change(&"groesse", 1)
+					await _frames(3)
+					Settings.change(&"groesse", choice)
+					await _frames(3)
 				check(screen.encloses(_hud._shop._window.get_global_rect()),
 						"Laden ragt hinaus, Seite %d bei %s: %s in %s" % [page, where, _hud._shop._window.get_global_rect(), screen])
 			_hud.toggle_shop()
@@ -123,6 +129,18 @@ func _apart(parts: Array[Control], screen: Rect2, where: String) -> void:
 		check(screen.encloses(mine), "%s ragt hinaus bei %s: %s in %s" % [parts[i], where, mine, screen])
 		for other: Control in parts.slice(i + 1):
 			check(not mine.intersects(other.get_global_rect()), "%s überdeckt %s bei %s: %s %s" % [parts[i], other, where, mine, other.get_global_rect()])
+
+
+## Vor der Begrüßung tritt alles andere zurück.
+func test_scale_welcome_stands_alone() -> void:
+	await _start()
+	_hud._notices.show_level(5, _game.progress)
+	_hud._welcome.open({"gone": 8040.0, "seconds": 8040.0, "amount": 12345}, 2)
+	await _frames(3)
+	check(not _hud._status.visible and not _hud._orders.visible and not _hud._notices.banner().visible, "Hinter der Begrüßung steht noch etwas")
+	_hud._welcome.hide()
+	await _frames(3)
+	check(_hud._status.visible and _hud._orders.visible and _hud._notices.banner().visible, "Nach der Begrüßung fehlt etwas")
 
 
 ## Macht die Schriften der Oberfläche um ein Fünftel breiter und gibt die alten zurück.

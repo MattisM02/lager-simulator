@@ -371,7 +371,6 @@ func _process(delta: float) -> void:
 		_order_timer = progress.order_interval()
 		if orders.size() < progress.max_orders():
 			_new_order()
-			message.emit(tr("Neuer Auftrag #%d") % orders.back().number)
 
 
 func _notification(what: int) -> void:
