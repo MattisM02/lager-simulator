@@ -124,7 +124,7 @@ static func _next_step(game: Game) -> Dictionary:
 		var begun := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
 				func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and vehicle.load_pallet != null))
 		if player.vehicle and player.vehicle.has_fork and begun:
-			return _step("Ameise holen", begun.global_position, 1.2, &"", &"bt")
+			return _step("Hand-Ameise holen" if begun is HandJack else "Ameise holen", begun.global_position, 1.2, &"", &"bt")
 		# Oder sie steht abgesetzt am Boden, weil man zum Einlagern die Gabel brauchte.
 		var left := _started(player, open)
 		if player.vehicle and player.vehicle.has_fork and left:
@@ -133,7 +133,7 @@ static func _next_step(game: Game) -> Dictionary:
 			return _step("Leere Palette aufnehmen", _handiest_stack(game.hall, player.vehicle), 1.0, &"", &"palette")
 		var jack := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
 				func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and vehicle != player.vehicle))
-		return _step("Ameise holen", jack.global_position, 1.2, &"", &"bt") if jack else {}
+		return _step("Hand-Ameise holen" if jack is HandJack else "Ameise holen", jack.global_position, 1.2, &"", &"bt") if jack else {}
 	# Sack voll oder alles Kaputte aufgesammelt: weg damit.
 	if not player.tidy.scraps.is_empty() and not player.tidy.more_scrap_near() and player.tidy.nearest_bin():
 		return _step("Bruch wegwerfen", player.tidy.nearest_bin().global_position, 1.2, &"", &"tonne")

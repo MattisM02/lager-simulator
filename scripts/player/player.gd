@@ -202,7 +202,7 @@ func eye_height() -> float:
 func _process(delta: float) -> void:
 	_eye = lerpf(_eye, eye_height(), 1.0 - exp((-9.0 if vehicle else -14.0) * delta))
 	var reach := vehicle.eye_reach if vehicle else 0.0
-	if (vehicle is PalletJack or vehicle is Forklift) and rig.is_first_person():
+	if (vehicle is PalletJack or vehicle is Forklift) and not vehicle.walks and rig.is_first_person():
 		# Wer steil nach unten schaut, beugt sich vor, sonst sieht er in den eigenen Kragen.
 		reach += 0.3 * smoothstep(0.25, 0.85, -rig.pitch)
 	_reach = lerpf(_reach, reach, 1.0 - exp(-9.0 * delta))
@@ -256,7 +256,7 @@ func _turn_view() -> void:
 ## Wer im Fahrzeug nach hinten schaut, beugt sich über die Schulter. Bliebe das Auge vorn,
 ## blickte man in den eigenen Kragen.
 func _over_shoulder(basis_now: Basis) -> Vector3:
-	if not vehicle or vehicle.seat_turn != 0.0 or rig.zoom >= CameraRig.THIRD_NEAR:
+	if not vehicle or vehicle.walks or vehicle.seat_turn != 0.0 or rig.zoom >= CameraRig.THIRD_NEAR:
 		return Vector3.ZERO
 	var turned := (1.0 - cos(rig.yaw)) / 2.0
 	var first_person := 1.0 - rig.zoom / CameraRig.THIRD_NEAR
@@ -297,8 +297,9 @@ func _physics_process(delta: float) -> void:
 	if vehicle:
 		_breathe(delta, false)
 		global_transform = vehicle.body.global_transform * Transform3D(Basis.IDENTITY, vehicle.seat)
-		_avatar.rotation = Vector3(0, vehicle.seat_turn, 0)
-		_avatar.update(vehicle, 0.0, false, rig.yaw - vehicle.seat_turn, rig.is_first_person())
+		var turn := vehicle.seat_turn + vehicle.walker_turn
+		_avatar.rotation = Vector3(0, turn, 0)
+		_avatar.update(vehicle, 0.0, false, rig.yaw - turn, rig.is_first_person())
 		return
 
 	if not is_on_floor():
@@ -482,9 +483,12 @@ func leave() -> void:
 	# In Fahrt zu der Seite, von der das Fahrzeug wegschwenkt.
 	var side := vehicle.drifts_to()
 	usual += [Vector3(-1.05 if side >= 0.0 else 1.05, 0, 0), Vector3(1.05 if side >= 0.0 else -1.05, 0, 0), Vector3(0, 0, 1.9), Vector3(0, 0, -1.9)]
+	if vehicle.walks:
+		# Wer nebenher geht, lässt einfach los.
+		usual.push_front(Vector3(vehicle.seat.x, 0, 0))
 	for offset: Vector3 in usual + _wider_steps():
 		var spot := vehicle.to_global(offset + Vector3(0, 0, vehicle.seat.z))
-		if not _is_free(spot) or offset not in usual and _wall_between(spot):
+		if not (vehicle.walks and offset == usual[0]) and not _is_free(spot) or offset not in usual and _wall_between(spot):
 			continue
 		var facing := vehicle.global_rotation.y + rig.yaw
 		vehicle.driver = null

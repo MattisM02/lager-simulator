@@ -56,6 +56,8 @@ var at_ease := false
 var smaller := 0.0
 
 var _weight := 0.0
+## Dasselbe je Hand: Führt nur eine, steht in hands für die andere null, und sie schwingt frei.
+var _each: Array[float] = [0.0, 0.0]
 var _look := 0.0
 var _sway := Vector2.ZERO
 ## Geduckt (0 bis 1), und davon rutschend.
@@ -136,19 +138,22 @@ func _process_modification_with_delta(delta: float) -> void:
 	_weight = move_toward(_weight, 1.0 if hands.size() == 2 else 0.0, delta * 9.0)
 	for i in 2:
 		var side := "L" if i == 0 else "R"
-		if hands.size() == 2:
+		var busy := hands.size() == 2 and hands[i] != null
+		_each[i] = move_toward(_each[i], 1.0 if busy else 0.0, delta * 9.0)
+		if busy:
 			var grip := hands[i] as HandGrip
 			_hand_points[i] = to_skeleton * hands[i].get_global_transform_interpolated().origin
 			_tubes[i] = {"frame": to_skeleton * grip.get_global_transform_interpolated(), "radius": grip.radius, "slant": grip.slant,
 					"thumb": to_skeleton * grip.thumb.get_global_transform_interpolated().origin if grip.thumb else Vector3.INF} if grip else {}
-		if _weight > 0.0 and _tubes[i]:
-			_grasp(skeleton, side, _tubes[i], smoothstep(0.0, 1.0, _weight))
-		elif _weight > 0.0:
-			_grab(skeleton, side, _hand_points[i], smoothstep(0.0, 1.0, _weight))
-		if _weight < 1.0:
-			_loosen(skeleton, side, 0.45 * (1.0 - _weight))
-		if stance and stance.weight > 0.0 and _weight < 1.0:
-			_rest_hand(skeleton, side, stance.hand(i), smoothstep(0.0, 1.0, stance.weight) * (1.0 - _weight))
+		var held := _each[i]
+		if held > 0.0 and _tubes[i]:
+			_grasp(skeleton, side, _tubes[i], smoothstep(0.0, 1.0, held))
+		elif held > 0.0:
+			_grab(skeleton, side, _hand_points[i], smoothstep(0.0, 1.0, held))
+		if held < 1.0:
+			_loosen(skeleton, side, 0.45 * (1.0 - held))
+		if stance and stance.weight > 0.0 and held < 1.0:
+			_rest_hand(skeleton, side, stance.hand(i), smoothstep(0.0, 1.0, stance.weight) * (1.0 - held))
 		if feet.size() == 2:
 			var foot := skeleton.find_bone("Bip01 %s Foot" % side)
 			var at := to_skeleton * feet[i].get_global_transform_interpolated().origin
