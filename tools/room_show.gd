@@ -54,24 +54,26 @@ func _run() -> void:
 		game.set_process(title != "oben")
 		game.hall.set_open(1.0 if title == "oben" else 0.0)
 		await create_timer(1.6).timeout
-		# Erst ohne, dann mit RoomDetails, damit andere Last auf dem Rechner beide Werte gleich trifft.
+		# Abwechselnd ohne und mit RoomDetails, davon das schnellste Fünftel: So stört andere Last auf dem Rechner kaum.
 		var details := game.find_children("RoomDetails", "", true, false)[0] as Node3D
+		var times := {false: [[], []], true: [[], []]}
+		var counts := {}
+		for turn in 6:
+			var shown := turn % 2 == 1
+			details.visible = shown
+			for i in 8:
+				await process_frame
+			for i in 25:
+				await process_frame
+				times[shown][0].append(RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()))
+				times[shown][1].append(RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid()))
+			counts[shown] = [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+					RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]
 		var line := "%-15s" % title
 		for shown: bool in [false, true]:
-			details.visible = shown
-			for i in 10:
-				await process_frame
-			var gpu: Array[float] = []
-			var cpu: Array[float] = []
-			for i in 60:
-				await process_frame
-				gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(root.get_viewport_rid()))
-				cpu.append(RenderingServer.viewport_get_measured_render_time_cpu(root.get_viewport_rid()))
-			gpu.sort()
-			cpu.sort()
-			line += "  %s: GPU %5.2f CPU %5.2f ms %d Aufrufe %d Tsd. Dreiecke" % ["mit" if shown else "ohne", gpu[30], cpu[30],
-					RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
-					RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME) / 1000]
+			for list: Array in times[shown]:
+				list.sort()
+			line += "  %s: GPU %5.2f CPU %5.2f ms %d Aufrufe %d Tsd. Dreiecke" % ["mit" if shown else "ohne", times[shown][0][15], times[shown][1][15], counts[shown][0], counts[shown][1]]
 		print(line)
 		root.get_texture().get_image().save_png(args[0].path_join(title + ".png"))
 	quit()
