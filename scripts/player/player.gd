@@ -568,6 +568,10 @@ func interact() -> void:
 	elif target is Pallet:
 		_series = target
 		_series_puts = _should_put(_series)
+		if not _series_puts and _crate_seen(_series) >= 0:
+			_series = null
+			_take_crate(target)
+			return
 		_series_wait = HOLD
 		_latched = Assist.taps()
 		_move_crate(_series, _series_puts)
@@ -804,13 +808,18 @@ func _carry_meshes() -> Array[Mesh]:
 	return result
 
 
-## Nimmt mit freien Händen das Angesehene wieder vom Stapel.
+## Zweite Taste für dasselbe wie E mit freien Händen: nimmt das Angesehene wieder von der Palette. Anders als E steigt sie
+## nie auf.
 func take_back() -> void:
-	if carried and Goods.is_pack(carried.back()):
+	var pallet := find_target() as Pallet
+	if pallet == null and carried.is_empty():
+		pallet = _stack_in_reach()
+	if pallet == null or carried and Goods.is_pack(carried.back()):
 		return
-	var pallet := _stack_in_reach()
-	if pallet:
+	if pallet.stack:
 		_take_piece(pallet)
+	elif _crate_seen(pallet) >= 0:
+		_take_crate(pallet)
 
 
 ## Der angefangene Stapel, vor dem man steht, auch auf einem Fahrzeug.
@@ -869,6 +878,24 @@ func _take_piece(pallet: Pallet) -> void:
 		from.append(pallet.global_transform * Transform3D(Basis.IDENTITY, Vector3.UP * Pallet.SIZE.y) * PackView.spot(piece, i))
 	pallet.take_piece(piece)
 	_receive(piece.good, piece.count, piece.hurt, from)
+
+
+## Gepacktes Obst: die Kiste, die man ansieht und nehmen kann, sonst -1. Vom Vorrat nimmt man weiter die oberste.
+func _crate_seen(pallet: Pallet) -> int:
+	if pallet.stack or pallet.rack or pallet.is_sorted() or pallet.crates.is_empty() or carried.size() >= max_carried \
+			or carried and Goods.is_pack(carried[0]) or not _on_vehicle(pallet) and not crate_hint.call(pallet, false, pallet.crates.back()).back:
+		return -1
+	return pallet.crate_seen(eye(), _gaze(), REACH)
+
+
+func _take_crate(pallet: Pallet) -> void:
+	var i := _crate_seen(pallet)
+	Pad.rumble(0.35, 0.09)
+	Noises.play(get_parent(), &"crate", pallet.global_position + Vector3.UP * 0.6)
+	_grab_from = [pallet.global_transform * pallet._place_of(i)] as Array[Transform3D]
+	_grab = 0.0
+	carried.append(pallet.take_seen(i))
+	_show_carried()
 
 
 ## Der Block, den man von diesem Stapel nehmen kann, oder null.
@@ -1071,8 +1098,11 @@ func prompt(task := {}) -> String:
 			var there: Dictionary = crate_hint.call(pallet, true)
 			unwanted = there.tone < 0
 			return tr("E  %s abstellen   ·   %s%s") % [Goods.title(carried.back()), tr(there.text), "" if unwanted else _series_hint(carried.size() - Goods.grip(carried.back()) + 1)]
-		var hint: Dictionary = crate_hint.call(pallet, false)
+		var seen := _crate_seen(pallet)
+		var hint: Dictionary = crate_hint.call(pallet, false, pallet.crates[seen]) if seen >= 0 else crate_hint.call(pallet, false)
 		unwanted = hint.tone < 0
+		if seen >= 0:
+			return tr("E  %s zurücknehmen   ·   %s%s") % [Goods.title(pallet.crates[seen]), tr(hint.text), ""]
 		return tr("E  %s zurücknehmen   ·   %s%s" if hint.back else "E  %s nehmen   ·   %s%s") % [Goods.title(hint.get("good", pallet.crates.back())), tr(hint.text),
 				"" if hint.back or hint.tone < 0 else _series_hint(_more_after(pallet, hint))]
 	if target:
@@ -1160,6 +1190,11 @@ func _show_mark() -> void:
 		mark.fade()
 		return
 	var puts := _should_put(pallet)
+	var seen := -1 if puts else _crate_seen(pallet)
+	if seen >= 0:
+		var wrong: bool = crate_hint.call(pallet, false, pallet.crates[seen]).tone > 0
+		mark.show_at((pallet.global_transform * pallet._place_of(seen)).translated_local(Vector3.UP * Goods.CRATE_SIZE.y / 2), -1 if wrong else 0)
+		return
 	var hint: Dictionary = crate_hint.call(pallet, puts)
 	# Was richtig auf der eigenen Palette steht, soll niemand wieder wegnehmen.
 	if hint.back and hint.tone == 0:
@@ -1216,7 +1251,7 @@ func find_target() -> Node3D:
 	var forward := _gaze()
 	var hit := _look(forward, REACH)
 	if not hit.is_empty() and hit.collider is Vehicle and carried.is_empty():
-		hit.collider = _wrong_load(hit)
+		hit.collider = _load_in_view(hit)
 	var clear := hit.is_empty() or not _usable(hit.collider)
 	# Vor Ware, die man ansieht, muss die Kiste am Boden schon genau gemeint sein.
 	var seen := Reach.looked_at(get_tree(), eye(), forward, _look_width() if clear else Assist.LOOK_WIDTH_EXACT, Assist.FLOOR_REACH, _usable)
@@ -1264,13 +1299,14 @@ func _ordered_beside(pallet: Pallet, forward: Vector3) -> Pallet:
 	return pallet
 
 
-## Blickt man auf die Ladung eines Fahrzeugs und gehört davon etwas nicht dorthin, meint man die Ware, sonst das Fahrzeug.
-func _wrong_load(hit: Dictionary) -> Object:
+## Blickt man auf die Ladung eines Fahrzeugs, meint man die Ware, sonst das Fahrzeug. Volle Vorratspaletten fährt man nur.
+func _load_in_view(hit: Dictionary) -> Object:
 	var on: Vehicle = hit.collider
-	if on.load_pallet and not on.load_pallet.crates.is_empty() and on.shape_owner_get_owner(on.shape_find_owner(hit.shape)) == on._load_shape:
-		var hint: Dictionary = crate_hint.call(on.load_pallet, false)
-		if hint.back and hint.tone > 0:
-			return on.load_pallet
+	if on.shape_owner_get_owner(on.shape_find_owner(hit.shape)) != on._load_shape:
+		return on
+	for pallet: Pallet in on.loads():
+		if piece_in_view(pallet) if pallet.stack else _crate_seen(pallet) >= 0:
+			return pallet
 	return on
 
 
@@ -1281,7 +1317,7 @@ func _usable(node: Object) -> bool:
 		return true
 	if node is Pallet:
 		var pallet := node as Pallet
-		return _should_put(pallet) or (not pallet.crates.is_empty() and room_for(pallet.crates.back()) > 0 and (pallet.stack == null or carried.is_empty() and not _on_vehicle(pallet)))
+		return _should_put(pallet) or (not pallet.crates.is_empty() and room_for(pallet.crates.back()) > 0 and (pallet.stack == null or carried.is_empty()))
 	if not (node is Node and (node as Node).is_in_group("lying")):
 		return false
 	return not tidy.is_full() if Tidy.is_broken(node) else room_for(node.get("good")) > 0

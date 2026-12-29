@@ -22,7 +22,7 @@ const FIELD := Vector2(0.4, 0.3)
 const FIELDS := Vector2i(2, 4)
 ## Ein Auftrag wird ausprobiert: aus so vielen Waren je Form und so oft von vorn. MIX_GRIPS: so viele Griffe hat er ungefähr.
 const INVENT_GOODS := 5
-const INVENT_TRIES := 60
+const INVENT_TRIES := 100
 ## Richtungen, aus denen sich eine Lage füllen lässt.
 const CORNERS: Array[Vector2] = [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]
 const MIX_RETRIES := 14
@@ -50,6 +50,8 @@ class Piece:
 	var upper := 0.0
 	## Woher die Last darauf drückt, Ort mal Gewicht. Auch nur für weigh().
 	var moment := Vector2.ZERO
+	## Hängt eine einzelne Packung darin in der Luft? Dann hält der ganze Griff nicht. Rechnet Stack.weigh() aus.
+	var loose := false
 	## Maß und Gewicht für diese Ware und Anzahl, siehe _look_up().
 	var _what := &""
 	var _many := -1
@@ -77,6 +79,43 @@ class Piece:
 
 	func top() -> float:
 		return at.y + size().y
+
+	## Oberseiten als [Fläche, Höhe]. Ist die oberste Lage angebrochen, liegt der Rest eine Packung tiefer oder ist leer.
+	func tops() -> Array:
+		var many := Stack.cells(good)
+		var layer := many.x * many.z
+		var over := count % layer
+		if over == 0:
+			return [[rect(), top()]]
+		var result := _rows(0, over, top())
+		if count > layer:
+			result.append_array(_rows(over, layer, top() - Packs.CATALOG[good].size.y))
+		return result
+
+	## Grundfläche: eine, bei weniger als einer Lage auch zwei.
+	func feet() -> Array:
+		var many := Stack.cells(good)
+		return [rect()] if count >= many.x * many.z else _rows(0, count, 0.0).map(func(part: Array) -> Rect2: return part[0])
+
+	## Die Packungen from bis to einer Lage, zu möglichst wenigen Flächen zusammengefasst.
+	func _rows(from: int, to: int, high: float) -> Array:
+		var wide := Stack.cells(good).x
+		var result := []
+		while from < to:
+			var across := mini(wide - from % wide, to - from)
+			var deep := (to - from) / wide if across == wide else 1
+			result.append([cells_at(from % wide, from / wide, across, deep), high])
+			from += across * deep
+		return result
+
+	## Fläche, die so viele Packungen einer Lage ab Spalte x, Reihe z einnehmen.
+	func cells_at(x: int, z: int, wide := 1, deep := 1) -> Rect2:
+		var many := Stack.cells(good)
+		var one: Vector3 = Packs.CATALOG[good].size
+		var own := Rect2((x - many.x / 2.0) * one.x, (z - many.z / 2.0) * one.z, wide * one.x, deep * one.z)
+		if turned:
+			own = Rect2(own.position.y, -own.end.x, own.size.y, own.size.x)
+		return Rect2(own.position + Vector2(at.x, at.z), own.size)
 
 	func weight() -> float:
 		if count != _many or good != _what:
@@ -212,15 +251,22 @@ func flat() -> Array[StringName]:
 	return result
 
 
-## Wie hoch ein Block mit dieser Grundfläche zu stehen kommt.
+## Wie hoch etwas mit dieser Grundfläche zu stehen kommt.
 func rest_height(area: Rect2, skip: Piece = null) -> float:
 	var result := 0.0
 	for piece in pieces:
-		if piece == skip:
+		if piece == skip or piece.top() <= result or _overlap(piece.rect(), area) <= 0.0:
 			continue
-		var top := piece.top()
-		if top > result and _overlap(piece.rect(), area) > 0.0:
-			result = top
+		for part: Array in piece.tops():
+			if part[1] > result and _overlap(part[0], area) > 0.0:
+				result = part[1]
+	return result
+
+
+func _rest_of(piece: Piece) -> float:
+	var result := 0.0
+	for foot: Rect2 in piece.feet():
+		result = maxf(result, rest_height(foot, piece))
 	return result
 
 
@@ -236,7 +282,7 @@ func check(piece: Piece) -> Dictionary:
 func _probe(piece: Piece) -> Dictionary:
 	var limits := rules()
 	var area := piece.rect()
-	piece.at.y = rest_height(area)
+	piece.at.y = _rest_of(piece)
 	var result := {"state": BAD, "risk": 1.0, "why": &"", "y": piece.at.y}
 	var out := maxf(maxf(-DECK.x / 2 - area.position.x, area.end.x - DECK.x / 2), maxf(-DECK.y / 2 - area.position.y, area.end.y - DECK.y / 2))
 	if out > limits.overhang + TOUCH:
@@ -266,7 +312,7 @@ func _touches(piece: Piece, worst: Piece) -> bool:
 
 
 func add(piece: Piece) -> void:
-	piece.at.y = rest_height(piece.rect())
+	piece.at.y = _rest_of(piece)
 	pieces.append(piece)
 	weigh()
 
@@ -282,9 +328,45 @@ func settle() -> void:
 	waiting.sort_custom(func(a: Piece, b: Piece) -> bool: return a.at.y < b.at.y)
 	pieces.clear()
 	for piece: Piece in waiting:
-		piece.at.y = rest_height(piece.rect())
+		piece.at.y = _rest_of(piece)
 		pieces.append(piece)
 	weigh()
+
+
+## Stellt nach dem Laden um, was nach den heutigen Regeln nicht hielte: Alte Spielstände ließen Packungen in der Luft hängen.
+## Was nirgends mehr hinpasst, bleibt stehen und fällt dann.
+func mend() -> void:
+	weigh()
+	if not pieces.any(func(piece: Piece) -> bool: return piece.loose):
+		return
+	var fresh := Stack.new()
+	var order := pieces.duplicate()
+	order.sort_custom(func(a: Piece, b: Piece) -> bool: return a.at.y < b.at.y)
+	for piece: Piece in order:
+		var loose := piece.loose
+		var found := fresh.check(piece)
+		if not loose and found.state != BAD and found.risk < 1.0 or fresh.place(piece.good, piece.count, piece.hurt) == null:
+			fresh.add(piece)
+	if fresh.pieces.any(func(piece: Piece) -> bool: return piece.loose):
+		fresh = _packed_anew()
+	pieces = fresh.pieces
+	weigh()
+
+
+## Dieselbe Ware ganz neu gepackt, oder alles, wie es ist, wenn das nicht aufgeht.
+func _packed_anew() -> Stack:
+	var lines := {}
+	var damage := {}
+	for piece in pieces:
+		lines[piece.good] = lines.get(piece.good, 0) + piece.count
+		damage[piece.good] = damage.get(piece.good, 0) + piece.hurt
+	var result := pack(lines)
+	if result.flat().size() < flat().size() or result.risk() >= 1.0:
+		return self
+	for piece in result.pieces:
+		piece.hurt = mini(damage[piece.good], piece.count)
+		damage[piece.good] -= piece.hurt
+	return result
 
 
 ## Rechnet für jeden Block aus, wie sicher er steht, und gibt den wackeligsten zurück (oder null).
@@ -296,7 +378,9 @@ func weigh() -> Piece:
 	var warn: float = limits.load_warning
 	var order := pieces.duplicate()
 	order.sort_custom(func(a: Piece, b: Piece) -> bool: return a.at.y > b.at.y)
+	var faces := []
 	for piece in pieces:
+		faces.append(piece.tops())
 		piece.load = 0.0
 		piece.area = piece.rect()
 		piece.upper = piece.top()
@@ -314,24 +398,34 @@ func weigh() -> Piece:
 		var ground := Rect2()
 		var carried := 0.0
 		var held := false
+		var whole := area.get_area()
 		under.clear()
 		shared.clear()
+		if piece.count < cells(piece.good).x * cells(piece.good).z:
+			whole = 0.0
+			for part: Rect2 in piece.feet():
+				whole += part.get_area()
 		if foot < TOUCH:
 			ground = area.intersection(Rect2(-DECK / 2, DECK))
-			carried = ground.get_area()
+			carried = minf(ground.get_area(), whole)
 			held = true
 		else:
-			for other in pieces:
-				if other == piece or other.at.y >= foot - TOUCH or absf(other.upper - foot) >= gap:
+			for i in pieces.size():
+				var other := pieces[i]
+				if other == piece or other.at.y >= foot - TOUCH or not other.area.intersects(area):
 					continue
-				var both := other.area.intersection(area)
-				if both.size.x > TOUCH and both.size.y > TOUCH:
-					under.append(other)
-					shared.append(both)
-					ground = ground.merge(both) if held else both
-					carried += both.get_area()
-					held = true
-		var share := carried / area.get_area()
+				for part: Array in faces[i]:
+					if absf(part[1] - foot) >= gap:
+						continue
+					var both := (part[0] as Rect2).intersection(area)
+					if both.size.x > TOUCH and both.size.y > TOUCH:
+						under.append(other)
+						shared.append(both)
+						ground = ground.merge(both) if held else both
+						carried += both.get_area()
+						held = true
+		var share := minf(carried / whole, 1.0)
+		piece.loose = share < 0.99 and foot >= TOUCH and _hangs(piece, shared)
 		piece.risk = 0.0
 		piece.why = &""
 		if share < 0.99:
@@ -342,6 +436,9 @@ func weigh() -> Piece:
 		if lean > piece.risk:
 			piece.risk = lean
 			piece.why = &"schwerpunkt"
+		if piece.loose:
+			piece.risk = maxf(piece.risk, 1.0)
+			piece.why = &"auflage"
 		var pressing := _load_risk(piece.load / bears(piece.good), warn)
 		if pressing > piece.risk:
 			piece.risk = pressing
@@ -433,11 +530,11 @@ func _supports(piece: Piece, known := false) -> Array:
 	var result := []
 	var gap: float = rules().level_gap
 	for other in pieces:
-		if other == piece or other.at.y >= foot - TOUCH or absf((other.upper if known else other.top()) - foot) >= gap:
+		if other == piece or other.at.y >= foot - TOUCH or not (other.area if known else other.rect()).intersects(area):
 			continue
-		var under := other.area if known else other.rect()
-		if _overlap(under, area) > 0.0:
-			result.append([other, under.intersection(area)])
+		for part: Array in other.tops():
+			if absf(part[1] - foot) < gap and _overlap(part[0], area) > 0.0:
+				result.append([other, (part[0] as Rect2).intersection(area)])
 	return result
 
 
@@ -445,10 +542,34 @@ func _supports(piece: Piece, known := false) -> Array:
 func _is_carried(piece: Piece, least: float) -> bool:
 	var sum := 0.0
 	var ground := Rect2()
-	for part: Array in _supports(piece):
+	var parts := _supports(piece)
+	if piece.at.y >= TOUCH and _hangs(piece, parts.map(func(part: Array) -> Rect2: return part[1])):
+		return false
+	for part: Array in parts:
 		sum += part[1].get_area()
 		ground = part[1] if ground.size == Vector2.ZERO else ground.merge(part[1])
-	return sum / piece.rect().get_area() >= least and ground.has_point(Vector2(piece.at.x, piece.at.z))
+	var whole := 0.0
+	for foot: Rect2 in piece.feet():
+		whole += foot.get_area()
+	return sum / whole >= least and ground.has_point(Vector2(piece.at.x, piece.at.z))
+
+
+## Hängt eine einzelne Packung der untersten Lage in der Luft? Jede braucht genug eigene Auflage und ihre Mitte darüber:
+## Ein Griff ist nur gestapelt, nicht verklebt.
+static func _hangs(piece: Piece, shared: Array) -> bool:
+	var many := cells(piece.good)
+	for i in mini(piece.count, many.x * many.z):
+		var own := piece.cells_at(i % many.x, i / many.x)
+		var sum := 0.0
+		var ground := Rect2()
+		for part: Rect2 in shared:
+			var both := part.intersection(own)
+			if both.has_area():
+				ground = both if sum == 0.0 else ground.merge(both)
+				sum += both.get_area()
+		if sum < own.get_area() * Balance.PACK_SUPPORT or not ground.grow(TOUCH).has_point(own.get_center()):
+			return true
+	return false
 
 
 ## Abstand des Schwerpunkts zum nächsten Rand der Auflage: 1 = genau in der Mitte, 0 = auf der Kante.
@@ -505,6 +626,12 @@ func place(good: StringName, count: int, hurt_packs := 0, lines := {}, corner :=
 	return best
 
 
+## Stünde dieser Griff viel höher als der tiefste Platz, der noch frei ist? So entsteht ein Turm auf der halben Palette.
+func towers(piece: Piece) -> bool:
+	var high := _rest_of(piece)
+	return high > Balance.TOWER_LEAD and tries_for(piece.good, piece.count).any(func(other: Piece) -> bool: return other.at.y < high - Balance.TOWER_LEAD)
+
+
 ## Ein Griff auf jedem Platz im Raster, jeweils so tief, wie er dort kommt.
 func tries_for(good: StringName, count: int) -> Array[Piece]:
 	var tries: Array[Piece] = []
@@ -513,7 +640,7 @@ func tries_for(good: StringName, count: int) -> Array[Piece]:
 	for piece in pieces:
 		areas.append(piece.rect())
 		tops.append(piece.top())
-	for at in _spots(shape(good).tile):
+	for at in seats(good):
 		var piece := Piece.new(good, count)
 		piece.turned = shape(good).turned
 		piece.at = Vector3(at.x, 0, at.y)
@@ -628,6 +755,21 @@ func plan_rest(lines: Dictionary, firm := false) -> Dictionary:
 	return spare
 
 
+## Mitten aller Plätze, die ein Griff dieser Ware im Raster haben kann. Er sitzt bündig an der Kante der Palette und nicht
+## in der Mitte seines Feldes: So schließen auch verschieden große Griffe übereinander ab.
+static func seats(good: StringName) -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	for spot in _spots(shape(good).tile):
+		result.append(_flush(good, spot))
+	return result
+
+
+static func _flush(good: StringName, spot: Vector2) -> Vector2:
+	var lie := block(good, grip(good))
+	var free := (Vector2(shape(good).tile) * FIELD - (Vector2(lie.z, lie.x) if shape(good).turned else Vector2(lie.x, lie.z))) / 2
+	return spot + Vector2(signf(snappedf(spot.x, 0.001)), signf(snappedf(spot.y, 0.001))) * free
+
+
 ## Mitten aller Plätze, die ein Stein im Raster haben kann.
 static func _spots(tile: Vector2i) -> Array[Vector2]:
 	var result: Array[Vector2] = []
@@ -698,7 +840,7 @@ static func _tiled(grips: Array) -> Stack:
 			return null
 		var piece := Piece.new(each[0], each[1])
 		piece.turned = shape(each[0]).turned
-		var middle := (Vector2(best) + Vector2(tile) / 2) * FIELD - DECK / 2
+		var middle := _flush(each[0], (Vector2(best) + Vector2(tile) / 2) * FIELD - DECK / 2)
 		piece.at = Vector3(middle.x, lowest, middle.y)
 		_raise(tops, best, tile, lowest + piece.size().y)
 		result.pieces.append(piece)

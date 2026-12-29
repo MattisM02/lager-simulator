@@ -3799,7 +3799,9 @@ func test_building_site_shrinks_with_the_hall() -> void:
 		check(sites[0]._south == hall.south, "Baustelle ragt in die Halle")
 		var floor := hall.floor_rect()
 		for shape: CollisionShape3D in sites[0].find_children("*", "CollisionShape3D", true, false):
-			check(not floor.has_point(Vector2(shape.global_position.x, shape.global_position.z)), "Baustelle steht in der Halle")
+			# Umrisse für getragene Kisten haben ihren Ursprung am Netz, nicht dort, wo sie stehen.
+			if (shape.get_parent() as CollisionObject3D).collision_layer != Layers.LOAD:
+				check(not floor.has_point(Vector2(shape.global_position.x, shape.global_position.z)), "Baustelle steht in der Halle")
 		await hall.extend_south()
 		await physics_frames(2)
 	check(hall.find_children("*", "BuildingSite", true, false).is_empty(), "Baustelle bleibt, obwohl die Halle fertig ist")
