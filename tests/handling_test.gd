@@ -1246,13 +1246,13 @@ func test_handling_jack_drives_ahead_to_the_next_good() -> void:
 	var jack := _far_jack(Vector3(0, 0, 2), 0.0)
 	_order({&"aepfel": 6, &"gurken": 8})
 	_game.progress.owned[&"ruf"] = 3
-	await _stand(Vector3(1.5, 0, 2))
+	await _stand(Vector3(-1.5, 0, 2))
 	var step := Guide.next_step(_game)
 	check(step.good == &"gurken" and jack.load_point().distance_to(step.at) > 6.0, "Aufbau: %s" % step)
 	await _seconds(1.5)
 	await _until_it_stands(1800)
 	check(jack.load_point().distance_to(step.at) < Balance.CALL_FOLLOW, "steht %.1f m daneben" % jack.load_point().distance_to(step.at))
-	check(_player.global_position.distance_to(Vector3(1.5, 0, 2)) < 0.1, "schiebt den Spieler")
+	check(_player.global_position.distance_to(Vector3(-1.5, 0, 2)) < 0.1, "schiebt den Spieler")
 
 
 ## Zwischen Regalwand und abgestelltem Ameise eingeklemmt: Wer laufen will, kommt heraus. Wer herumgehen kann, geht nicht hindurch.
@@ -1288,11 +1288,13 @@ func test_handling_nobody_is_shut_in_by_pallets() -> void:
 		for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
 			pallet.free()
 		for i in 13 if not open else 12:
-			_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(-22.9 + i * 1.1, 0, -15.9)))
-		await _stand(Vector3(-13.0, 0, -16.95))
+			_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(-39.9 + i * 1.1, 0, -39.9)))
+		# Am offenen Ende schließt eine quer zur Nordwand ab.
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(-25.7, 0, -41.0)))
+		await _stand(Vector3(-30.0, 0, -40.95))
 		_player.rig.yaw = PI
 		await _hold([KEY_W], 150)
-		check((_player.global_position.z > -15.0) == not open, "Lücke offen %s: steht bei %s" % [open, _player.global_position])
+		check((_player.global_position.z > -39.0) == not open, "Lücke offen %s: steht bei %s" % [open, _player.global_position])
 		await physics_frames(20)
 		check(_player.get_collision_exceptions().is_empty(), "geht weiter durch Paletten")
 

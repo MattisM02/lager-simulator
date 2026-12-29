@@ -46,6 +46,8 @@ const AISLE_2 := Rect2(4.0, -42.0, 20.0, 20.0)
 ## Mittelweg der Gänge: Mitte (x) und Breite.
 const AISLE_WAY := 14.0
 const AISLE_WAY_WIDTH := 8.0
+## Abstand von Regal zu Regal quer über den Mittelweg: Sie zählen als eine Reihe.
+const ACROSS := AISLE_WAY_WIDTH + 0.3 + Store.LENGTH
 ## Abstand der Doppelreihen, gleich dem der Stützen.
 const ROW_STEP := 9.0
 ## So viel Platz bleibt mindestens zwischen zwei Regalreihen: vier Ameisen nebeneinander.

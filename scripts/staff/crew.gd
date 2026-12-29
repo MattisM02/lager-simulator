@@ -107,7 +107,7 @@ func most_done(order: Order) -> float:
 ## Was für diesen Auftrag schon aus den Regalen ist: Ware -> Kisten.
 func picked(order: Order) -> Dictionary:
 	var member := _member_of(order)
-	return member.picking.picked() if member and member.picking else {}
+	return member.picking.picked() if member and member.picking and _game.staff.bodies else {}
 
 
 ## Die fertig abgestellte Palette dieses Auftrags. Ab jetzt ist sie eine wie jede andere.

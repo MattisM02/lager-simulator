@@ -4,7 +4,7 @@ extends Node
 ## von draußen das echte Lager, ohne dass es dafür gezeichnet wird.
 
 const CELL := 0.25
-const TALLEST := 7.0
+const TALLEST := 11.6
 const POST := 5.6
 const POST_COLOR := Color(0.03, 0.08, 0.36)
 const PAUSE := 1.5

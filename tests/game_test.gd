@@ -261,7 +261,7 @@ func test_plan_signs_dodge_the_panels() -> void:
 	var messages := 0
 	for i in 3:
 		hud._notices.show_goal({"text": "Verlade 25 Aufträge", "reward": 1000 + i})
-	for at: Vector3 in [_player.rig.plan_focus, Vector3(-10, 0, -8), Vector3(12, 0, -10), Vector3(4, 0, 2)]:
+	for at: Vector3 in [_player.rig.plan_focus, Vector3(-32, 0, 2), Vector3(-30, 0, 14), Vector3(-26, 0, 6)]:
 		_player.rig.plan_focus = at
 		await _frames(90)
 		var boxes: Array[Rect2] = [hud._status.get_global_rect(), hud._orders.get_global_rect(), hud._plan.get_global_rect()]
@@ -756,6 +756,10 @@ func test_whole_staff_walks_around_racks() -> void:
 	await physics_frames(30)
 	var crew: Crew = _game.get_children().filter(func(node: Node) -> bool: return node is Crew)[0]
 	var member := crew.members()[0]
+	for i in 300:
+		if member.order:
+			break
+		await physics_frames(1)
 	check(member.order == _game.orders[0], "Auftrag nicht begonnen")
 	# Seit es den Versandstellplatz gibt, stellt das Personal dort ab und nicht mehr am Tor.
 	var ramp: Rect2 = Flow.areas[Flow.VERSAND] if Flow.dispatch else Hall.outbound_lane(_game.orders[0].lane)
@@ -788,7 +792,7 @@ func test_building_survives_saving() -> void:
 	check(not _game._keeps_save(), "Test schreibt in den echten Spielstand")
 	_game.money = 5000
 	_game.buy_upgrade(&"vertraege")
-	_game.get_node("Planner").place(&"regal", Vector3(16, 0, 0), 0.0)
+	_game.get_node("Planner").place(&"regal", Vector3(4, 0, 30), 0.0)
 	_game.order_goods(&"zitronen")
 	var before := _pallets().filter(func(pallet: Pallet) -> bool: return pallet.fresh).size()
 	var held := Pallet.create(&"gurken", 3)
@@ -889,17 +893,17 @@ func test_building_every_site_has_its_own_view() -> void:
 		view._process(0.5)
 		if view._noise:
 			var mover := view._movers[0]
-			view._sound(Vector3(5, 2, -40), 0.1)
+			view._sound(Vector3(5, 2, Hall.NORTH - 20), 0.1)
 			check(view._noise.playing == (mover.pause == 0.0), "%s: Geräusch passt nicht zur Pause" % Site.title())
 			mover.wait = 0.0
-			view._sound(Vector3(5, 2, -40), 0.1)
+			view._sound(Vector3(5, 2, Hall.NORTH - 20), 0.1)
 			var outside := view._noise.volume_db
 			check(view._noise.playing and view._noise.global_position.is_finite(), "%s bleibt stumm" % Site.title())
 			view._sound(Vector3(5, 2, 0), 0.1)
 			check(view._noise.volume_db < outside - 6.0, "%s ist in der Halle so laut wie draußen" % Site.title())
 		elif site == 1:
 			view._horn_wait = 0.0
-			view._sound(Vector3(5, 2, -40), 0.1)
+			view._sound(Vector3(5, 2, Hall.NORTH - 20), 0.1)
 			check(view._horn.playing and view._horn_wait >= Landmarks.HORN_PAUSE.x, "Schiff tutet nicht")
 		for mover in view._movers:
 			check(mover.node.position.x == -Landmarks.REACH, "%s: Am Ende der Strecke geht es nicht von vorn los" % Site.title())
@@ -1004,7 +1008,7 @@ func test_building_lights_change_at_night() -> void:
 		var lanterns := get_tree().get_nodes_in_group("lanterns").filter(burning).size()
 		check(floods >= 4 and lanterns == 4 if site == 3 else floods + lanterns == 0,
 				"Außenlicht am Standort %d: %d Strahler, %d Laternen" % [site, floods, lanterns])
-		energy[site] = (get_tree().get_first_node_in_group("lamps") as Light3D).light_energy
+		energy[site] = get_tree().get_nodes_in_group("lamps").map(func(lamp: Light3D) -> float: return lamp.light_energy).max()
 		if site == 3:
 			var truck: Truck = get_tree().get_first_node_in_group("trucks")
 			check(not truck._beam.visible, "Licht an, obwohl der Lkw am Tor steht")
@@ -2629,15 +2633,15 @@ func test_building_rules() -> void:
 	var planner: Planner = _game.get_node("Planner")
 	_game.money = 1000
 	var count := _racks().size()
-	check(planner.place(&"regal", Vector3(16, 0, 0), 0.0), "freier Platz abgelehnt")
+	check(planner.place(&"regal", Vector3(4, 0, 30), 0.0), "freier Platz abgelehnt")
 	await physics_frames(2)
 	check(_game.money == 550 and _racks().size() == count + 1, "Regal nicht gekauft")
-	for blocked: Vector3 in [Vector3(16, 0, 0), Vector3(-15, 0, -14), Vector3(12, 0, -14), Vector3(0, 0, 0), Vector3(24, 0, 0)]:
+	for blocked: Vector3 in [Vector3(4, 0, 30), Vector3(6, 0, -4), Vector3(18, 0, 40), Vector3(0, 0, 16), Vector3(24, 0, 0)]:
 		check(not planner.can_place(&"regal", blocked, 0.0), "Regal bei %s erlaubt" % blocked)
 	_game.money = 100
-	check(not planner.place(&"regal", Vector3(16, 0, 5), 0.0), "Kauf ohne Geld")
-	check(planner.demolish(Vector3(16, 0, 0)), "leeres Regal nicht abgerissen")
-	check(not planner.demolish(Vector3(-16, 0, 1)), "volles Regal abgerissen")
+	check(not planner.place(&"regal", Vector3(4, 0, 34), 0.0), "Kauf ohne Geld")
+	check(planner.demolish(Vector3(4, 0, 30)), "leeres Regal nicht abgerissen")
+	check(not planner.demolish(_racks()[0].global_position), "volles Regal abgerissen")
 	check(_game.money == 325, "Geld nach Abriss: %d" % _game.money)
 
 
@@ -3494,8 +3498,8 @@ func test_evening_sun_is_only_drawn_where_it_shines() -> void:
 	_game.add_child(camera)
 	await _hold([], 40)
 	var sun: Node3D = _game.get_node("EveningSun")
-	sun.rotation_degrees = Vector3(-14, 200, 0)
-	for case: Array in [[Vector3(0, 1.7, 2), PI, false], [Vector3(0, 1.7, 2), 0.0, true], [Vector3(0, 1.7, -14), PI, true], [Vector3(-15, 1.7, 30), PI, false], [Vector3(0, 1.7, -30), PI, true]]:
+	sun.rotation_degrees = Vector3(-14, 290, 0)
+	for case: Array in [[Vector3(0, 1.7, 16), -PI / 2, false], [Vector3(0, 1.7, 16), PI / 2, true], [Vector3(-36, 1.7, 16), -PI / 2, true], [Vector3(-10, 1.7, 40), PI, false], [Vector3(Hall.WEST - 12, 1.7, 16), -PI / 2, true]]:
 		camera.global_transform = Transform3D(Basis(Vector3.UP, case[1]), case[0])
 		check(_game.hall.sees_evening_sun(camera, sun) == case[2], "Abendsonne bei %s, Blick %.0f°: nicht %s" % [case[0], rad_to_deg(case[1]), case[2]])
 	camera.queue_free()
@@ -3769,6 +3773,8 @@ func test_whole_hand_jack_walks_along_and_its_tiller_snaps_up() -> void:
 	var jack: PalletJack = _vehicle("Ameise")
 	# Die Klasse HandJack kommt aus einem anderen Zweig.
 	jack.sounds._hand = true
+	_player.global_position = jack.global_position + Vector3(1.2, 0.05, 0)
+	await physics_frames(3)
 	var heard := func(id: StringName) -> bool:
 		return Noises._playing.any(func(one: Variant) -> bool: return is_instance_valid(one) and one.stream == Noises.stream(id))
 	Noises._playing.clear()
@@ -4000,9 +4006,10 @@ func test_plan_tags_fit_their_rack() -> void:
 	var rack: Rack = get_tree().get_first_node_in_group("racks")
 	var tag: Label3D = rack.get_node("Tag")
 	check(not tag.visible, "Regalschild ist zu Fuß zu sehen")
-	for view: Array in [[0.0, Rack.LENGTH], [PI / 2, Rack.DEPTH], [PI, Rack.LENGTH], [-PI / 2, Rack.DEPTH]]:
+	# Rücken an Rücken stehen die Mitten 2 m auseinander.
+	for view: Array in [[0.0, Rack.LENGTH], [PI / 2, 1.95], [PI, Rack.LENGTH], [-PI / 2, 1.95]]:
 		rack.show_tag(1.0, rack.global_rotation.y + view[0])
-		check(tag.visible and "/9" in tag.text, "Belegung fehlt: %s" % tag.text)
+		check(tag.visible and "/15" in tag.text, "Belegung fehlt: %s" % tag.text)
 		var font := tag.font if tag.font else ThemeDB.fallback_font
 		var size := font.get_multiline_string_size(tag.text, HORIZONTAL_ALIGNMENT_CENTER, -1, tag.font_size).x
 		var width := (size + tag.outline_size) * tag.pixel_size
@@ -4017,14 +4024,14 @@ func test_plan_racks_show_bars_and_numbers_on_demand() -> void:
 	check(rack.tag.visible and rack.tag.text == "" and rack._bar.is_visible_in_tree(), "Regal zeigt '%s'" % rack.tag.text)
 	_tap(KEY_F1)
 	await physics_frames(10)
-	check("/9" in rack.tag.text, "F1 zeigt keine Zahl: '%s'" % rack.tag.text)
+	check("/15" in rack.tag.text, "F1 zeigt keine Zahl: '%s'" % rack.tag.text)
 	_tap(KEY_F1)
 	await physics_frames(10)
 	var spot := rack.tag_rect(_player.rig.camera)
 	check(spot.size.is_finite() and spot.size.y > 1.0 and spot.size.x > spot.size.y, "Platz des Balkens: %s" % spot)
 	rack.hovered = true
 	await physics_frames(2)
-	check("/9" in rack.tag.text, "Gezeigtes Regal ohne Text: '%s'" % rack.tag.text)
+	check("/15" in rack.tag.text, "Gezeigtes Regal ohne Text: '%s'" % rack.tag.text)
 	rack.hovered = false
 	Rack.sought = &"aepfel"
 	await physics_frames(2)
@@ -4033,7 +4040,7 @@ func test_plan_racks_show_bars_and_numbers_on_demand() -> void:
 	Rack.sought = &""
 	_player.rig.zoom_target = CameraRig.PLAN_NEAR
 	await physics_frames(90)
-	check("/9" in rack.tag.text, "Nah dran fehlt der Text")
+	check("/15" in rack.tag.text, "Nah dran fehlt der Text")
 
 
 func test_plan_built_rack_glows_even_if_its_goods_vanish() -> void:
@@ -4093,7 +4100,7 @@ func test_whole_upgrade_wall_fills_when_someone_looks() -> void:
 		_game.progress.owned[id] = most
 	await physics_frames(5)
 	check(wall.shown(&"schuhe") == 0, "füllt sich, obwohl niemand hinsieht")
-	_player.global_position = Vector3(-18, 0, 6)
+	_player.global_position = Vector3(19.5, 0, 33.8)
 	await physics_frames(60)
 	for id: StringName in UpgradeWall.GRID:
 		check(wall.shown(id) == Progress.UPGRADES[id].max, "%s: %d im Fach" % [id, wall.shown(id)])
@@ -4106,7 +4113,7 @@ func test_whole_upgrade_wall_fills_when_someone_looks() -> void:
 
 func _aim_at(wall: UpgradeWall, id: StringName) -> void:
 	var spot := wall.to_global(UpgradeWall._corner(id) + Vector3(UpgradeWall.CELL.x / 2, UpgradeWall.CELL.y / 2, UpgradeWall.DEPTH))
-	_player.global_position = Vector3(spot.x + 1.5, 0, spot.z)
+	_player.global_position = Vector3(spot.x, 0, spot.z) + wall.global_basis.z * 1.5
 	var way := spot - (_player.global_position + Vector3.UP * Player.EYE_HEIGHT)
 	_player.rig.yaw = atan2(-way.x, -way.z)
 	_player.rig.pitch = atan2(way.y, Vector2(way.x, way.z).length())
@@ -4718,7 +4725,12 @@ func test_whole_conveyor_waits_for_a_raised_mast() -> void:
 		lift.fork_height = 4.4 if high else 0.0
 		lift._fork_target = -1.0
 		# Der Raum unter der Schiene ist frei, wenn der Mast hochfährt.
+		# Eine Kiste ist gerade noch drei Meter davor.
 		belt._way = 0.0
+		while not range(belt.crates()).any(func(n: int) -> bool:
+				var soon := belt.place(belt._way + 3.0 + belt.length() / belt.crates() * n).origin
+				return soon.x > 0.0 and absf(soon.z - 2.0) < 0.1):
+			belt._way += 0.1
 		var came := 0
 		var stood := false
 		for i in 500:
@@ -4796,10 +4808,10 @@ func test_whole_grass_grows_only_on_the_lawn() -> void:
 	var covered := func(at: Vector2) -> bool: return bare.any(func(area: Rect2) -> bool: return area.has_point(at))
 	for at: Vector2 in [Vector2(0, 0), Vector2(20, 50), Vector2(0, -30), Vector2(36, 30), Vector2(30, 70), Vector2(14, 60), Wing.APPROACH.get_center(), Vector2(-33, 60), Vector2(0, 63), Vector2(0, 80), Vector2(-50, 10), Vector2(50, 20), Vector2(100, 92)]:
 		check(covered.call(at), "Gras wächst auf %s" % at)
-	for at: Vector2 in [Vector2(-27, 20), Vector2(-45, 45), Vector2(64, -25)]:
+	for at: Vector2 in [Vector2(-20, -60), Vector2(40, -30), Vector2(-100, -15)]:
 		check(not covered.call(at), "Kein Gras auf %s" % at)
 	var tufts: Tufts = _game.find_children("Tufts", "", true, false)[0]
-	_player.global_position = Vector3(-45, 0.1, 45)
+	_player.global_position = Vector3(40, -0.9, -30)
 	_player.rig.zoom_target = 0.0
 	await _frames(40)
 	check(tufts.visible, "Auf der Wiese fehlt das Gras")
@@ -5542,7 +5554,7 @@ func test_plan_says_why_something_does_not_fit() -> void:
 	_player.rig.toggle_plan()
 	await _frames(60)
 	var rack: Rack = _racks()[0]
-	for expected: Array in [["Fahrweg freihalten", Vector3(0, 0, 8)], ["Nur in der Halle", Vector3(90, 0, 0)],
+	for expected: Array in [["Fahrweg freihalten", Vector3(0, 0, 16)], ["Nur in der Halle", Vector3(90, 0, 0)],
 			["Hier steht ein Regal", rack.global_position], ["Hier steht ein Fahrzeug", lift.global_position]]:
 		check(planner.problem(&"regal", expected[1], rack.global_rotation.y) == expected[0],
 				"%s: %s" % [expected[0], planner.problem(&"regal", expected[1], rack.global_rotation.y)])
@@ -5556,12 +5568,14 @@ func test_plan_says_why_something_does_not_fit() -> void:
 	check(planner._zones.all(func(zone: MeshInstance3D) -> bool: return zone.visible), "gesperrte Flächen fehlen")
 	# Gleich nach dem Bauen liegt keine rote Vorschau auf dem neuen Regal.
 	# Ohne Fenster zeigt die Maus fest ins Freie: Dort gilt etwas als eben gebaut.
-	check(planner.place(&"regal", Vector3(14, 0, 3), 0.0), "Regal lässt sich nicht aufstellen")
+	check(planner.place(&"regal", Vector3(4, 0, 30), 0.0), "Regal lässt sich nicht aufstellen")
 	await _frames(150)
+	# Die Maus zeigt auf freien Boden: Erst das fehlende Geld macht die Vorschau dort rot.
+	_game.money = 10
 	planner._steps[-1].at = planner.snapped_position(planner.mouse_on_floor())
 	await _frames(10)
 	check(not planner._ghost.visible and not planner._note.visible, "Vorschau liegt auf dem neuen Regal")
-	planner._steps[-1].at = Vector3(14, 0, 3)
+	planner._steps[-1].at = Vector3(4, 0, 30)
 	await _frames(10)
 	check(planner._ghost.visible and planner._note.visible, "Vorschau kommt nicht wieder")
 	planner.select(&"stapler")
@@ -5585,7 +5599,7 @@ func test_plan_undo_takes_back_the_last_steps() -> void:
 	var vehicles := get_tree().get_nodes_in_group("vehicles").size()
 	var counter: int = Store.counters[&"regal"]
 	check(not planner.undo() and not planner.can_undo(), "Rückgängig ohne Schritt")
-	check(planner.place(&"regal", Vector3(16, 0, 0), 0.0) and planner.place(&"bt", Vector3(16, 0, 8), 0.0), "Kauf klappt nicht")
+	check(planner.place(&"regal", Vector3(4, 0, 30), 0.0) and planner.place(&"bt", Vector3(4, 0, 25), 0.0), "Kauf klappt nicht")
 	await _frames(4)
 	_undo_key()
 	await _frames(4)
@@ -5595,22 +5609,22 @@ func test_plan_undo_takes_back_the_last_steps() -> void:
 	await physics_frames(3)
 	check(_racks().size() == racks and _game.money == 10000 and Store.counters[&"regal"] == counter, "Regal nicht zurück, Geld %d" % _game.money)
 	# Erst gekauft, dann abgerissen: der volle Preis kommt nicht noch obendrauf.
-	planner.place(&"regal", Vector3(16, 0, 0), 0.0)
-	var number: int = (planner.rack_at(Vector3(16, 0, 0)) as Rack).number()
+	planner.place(&"regal", Vector3(4, 0, 30), 0.0)
+	var number: int = (planner.rack_at(Vector3(4, 0, 30)) as Rack).number()
 	await physics_frames(2)
-	planner.demolish(Vector3(16, 0, 0))
+	planner.demolish(Vector3(4, 0, 30))
 	await physics_frames(3)
 	check(planner.undo(), "Abriss lässt sich nicht zurücknehmen")
-	check(_game.money == 10000 - Rack.PRICE and planner.rack_at(Vector3(16, 0, 0)).number() == number, "Regal steht falsch wieder da, Geld %d" % _game.money)
+	check(_game.money == 10000 - Rack.PRICE and planner.rack_at(Vector3(4, 0, 30)).number() == number, "Regal steht falsch wieder da, Geld %d" % _game.money)
 	check(not planner.can_undo(), "Kauf zählt nach dem Abriss noch")
 	# Volles Regal bleibt, und außerhalb der Planung verfällt alles.
-	planner.place(&"regal", Vector3(16, 0, 8), 0.0)
-	planner.rack_at(Vector3(16, 0, 8)).put(_game._add_pallet([&"aepfel"], Transform3D.IDENTITY), 0)
+	planner.place(&"regal", Vector3(4, 0, 34), 0.0)
+	planner.rack_at(Vector3(4, 0, 34)).put(_game._add_pallet([&"aepfel"], Transform3D.IDENTITY), 0)
 	check(not planner.undo() and planner.can_undo(), "volles Regal zurückgenommen")
-	planner.place(&"regal", Vector3(10, 0, 8), 0.0)
+	planner.place(&"regal", Vector3(7.5, 0, 34), 0.0)
 	await physics_frames(2)
 	_press_pad(JOY_BUTTON_X)
-	check(planner.rack_at(Vector3(10, 0, 8)) == null, "X am Gamepad nimmt nichts zurück")
+	check(planner.rack_at(Vector3(7.5, 0, 34)) == null, "X am Gamepad nimmt nichts zurück")
 	_player.rig.toggle_plan()
 	await _frames(5)
 	check(not planner.can_undo(), "Rückgängig gilt noch nach der Planung")
@@ -5744,7 +5758,7 @@ func test_plan_new_rack_settles_on_the_floor() -> void:
 	var planner: Planner = _game.get_node("Planner")
 	_game.money = 100000
 	var before := get_tree().get_nodes_in_group("racks")
-	check(planner.place(&"regal", Vector3(14, 0, 3), 0.0), "Regal lässt sich nicht aufstellen")
+	check(planner.place(&"regal", Vector3(4, 0, 30), 0.0), "Regal lässt sich nicht aufstellen")
 	var rack: Rack = get_tree().get_nodes_in_group("racks").filter(func(each: Node) -> bool: return each not in before)[0]
 	await _hold([], 60)
 	for part: MeshInstance3D in rack.find_children("*", "MeshInstance3D", true, false):
@@ -5753,10 +5767,10 @@ func test_plan_new_rack_settles_on_the_floor() -> void:
 		check(part.visible, "Teil des fertigen Regals fehlt: %s" % part.name)
 	check(rack.find_children("*", "MeshInstance3D", true, false).size() == before[0].find_children("*", "MeshInstance3D", true, false).size(),
 			"Teile vom Aufbau bleiben im Regal")
-	check(planner.demolish(Vector3(14, 0, 3)), "Regal lässt sich nicht abreißen")
-	check(planner.rack_at(Vector3(14, 0, 3)) == null, "abgerissenes Regal zählt noch mit")
+	check(planner.demolish(Vector3(4, 0, 30)), "Regal lässt sich nicht abreißen")
+	check(planner.rack_at(Vector3(4, 0, 30)) == null, "abgerissenes Regal zählt noch mit")
 	await physics_frames(2)
-	check(planner.place(&"regal", Vector3(14, 0, 3), 0.0), "Platz bleibt nach dem Abreißen gesperrt")
+	check(planner.place(&"regal", Vector3(4, 0, 30), 0.0), "Platz bleibt nach dem Abreißen gesperrt")
 	await _hold([], 90)
 	check(not is_instance_valid(rack), "abgerissenes Regal verschwindet nicht")
 	await _hold([], 90)
@@ -6946,14 +6960,14 @@ func test_plan_full_rack_rows_raise_the_pay() -> void:
 	var sizes: Array = RackRows.rows(places).map(func(row: Array) -> int: return row.size())
 	sizes.sort()
 	check(sizes == [1, 1, 7], "Reihen: %s" % [sizes])
-	# Im Spiel: zwei Regale stehen schon nebeneinander, zwei kommen dazu.
+	# Im Spiel: zwei Regale stehen schon nebeneinander, zwei kommen jenseits vom Mittelweg dazu.
 	_game.money = 50000
 	_game.rack_rows.count()
 	check(_game.progress.rows == 0, "Der erste Tag beginnt mit %d vollen Reihen" % _game.progress.rows)
 	var planner: Planner = _game.get_node("Planner")
 	var base := _game.progress.income_factor()
-	var third := Vector3(-13.12 + step, 0, 8)
-	var fourth := Vector3(-13.12 + 2 * step, 0, 8)
+	var third := Vector3(8.45, 0, 1)
+	var fourth := Vector3(5.55, 0, 1)
 	check(_game.rack_rows.length_with(third, 0.0) == 3, "Vorschau zählt %d" % _game.rack_rows.length_with(third, 0.0))
 	check(not _game.rack_rows.visible, "Schilder sind auch zu Fuß zu sehen")
 	# Nur was in der laufenden Planung gebaut ist, lässt sich zurücknehmen.
@@ -6976,7 +6990,7 @@ func test_plan_full_rack_rows_raise_the_pay() -> void:
 func test_plan_rack_rows_count_right_after_loading() -> void:
 	await _start(true)
 	for i in 2:
-		_game.add_rack(Vector3(-13.12 + (i + 1) * Planner.ROW_STEP, 0, 8), 0.0)
+		_game.add_rack(Vector3(8.45 - i * 2.9, 0, 1), 0.0)
 	var data := _game.to_save()
 	var game: Game = load("res://scenes/main.tscn").instantiate()
 	game._saved = data
