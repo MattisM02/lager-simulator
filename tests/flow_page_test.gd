@@ -221,3 +221,26 @@ func test_flow_saved_staff_comes_back() -> void:
 		check(again.staff.people().size() == 2, "Belegschaft: %s" % [again.staff.people()])
 		if not old:
 			check(again.staff.people().map(func(one: Dictionary) -> String: return one.name) == names, "Andere Leute als vorher")
+
+
+## Umteilen nennt den Preis für genau den Herausgehobenen. Reicht das Geld nicht, ist der Pfeil gesperrt.
+func test_flow_staff_page_prices_a_move() -> void:
+	var hud := await _start(false)
+	_game.progress.level = 8
+	_game.progress.owned[&"gang"] = 1
+	_game.money = 50000
+	_game.staff.hire(&"kommi_hand")
+	hud.toggle_shop()
+	hud._shop._show_page(Shop.STAFF)
+	var page := hud._shop._staff
+	var row := page._rows[&"fahrer_stapler"]
+	var price: int = _game.staff.move_price(&"kommi_hand", &"fahrer_stapler")
+	page.take(&"kommi_hand")
+	check(price > 0 and row.plus.text.ends_with(Ui.euro(price)) and not row.plus.disabled, "Preis %d, Knopf „%s“" % [price, row.plus.text])
+	_game.money = price - 1
+	hud._shop._refresh_hall()
+	check(row.plus.disabled, "Zu teuer, aber anklickbar")
+	_game.money = price
+	hud._shop._refresh_hall()
+	row.plus.pressed.emit()
+	check(_game.money == 0 and _game.staff.count_of(&"fahrer_stapler") == 1, "Nicht umgeteilt, Geld %d" % _game.money)

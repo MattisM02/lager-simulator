@@ -59,8 +59,9 @@ func test_he_clears_the_inbound() -> void:
 	await _start()
 	var pallets := [_game._spawn_inbound(&"aepfel", 0), _game._spawn_inbound(&"gurken", 6), _game._spawn_inbound(&"zitronen", 3)]
 	var money := _game.money
-	check(await _until(func() -> bool: return pallets.all(func(one: Pallet) -> bool: return one.rack != null)),
-			"Nach zwei Minuten eingelagert: %s" % [pallets.map(func(one: Pallet) -> bool: return one.rack != null)])
+	# Der Wareneingang liegt im Südwesten: Für drei Fahrten braucht er gemessen 144 s, ohne je zu stehen.
+	check(await _until(func() -> bool: return pallets.all(func(one: Pallet) -> bool: return one.rack != null), MINUTE * 3),
+			"Nach drei Minuten eingelagert: %s" % [pallets.map(func(one: Pallet) -> bool: return one.rack != null)])
 	# Das letzte Stück rutscht eine Palette sichtbar an ihren Platz.
 	await physics_frames(40)
 	for pallet: Pallet in pallets:

@@ -569,7 +569,7 @@ const CHAIN := {
 	&"platz": {"self": 1.0, &"gang": 5.0, &"obst": 2.0, &"aktuell": 2.0},
 }
 ## Einteilung des Personals (Staffing): je Rolle, wie die Oberfläche sie nennt, ihr Gerät und was sie übernehmen kann.
-## Die Reihenfolge der Aufgaben ist der Vorrang für Springer: Wer keine feste Aufgabe hat, hilft zuerst bei der ersten.
+## Die Reihenfolge der Aufgaben ist der Vorrang: Wer keine feste Aufgabe hat, macht zuerst die erste.
 const STAFF := {
 	&"kommi_hand": {"role": &"kommissionierer", "device": &"hand", "tasks": [&"packen"]},
 	&"personal": {"role": &"kommissionierer", "device": &"bt", "tasks": [&"packen"]},
@@ -578,12 +578,14 @@ const STAFF := {
 	&"fahrer_bt": {"role": &"bt", "device": &"langer_bt", "tasks": [&"annahme", &"verladen"]},
 	&"kuehl_profi": {"role": &"kuehle", "device": &"bt", "tasks": [&"packen"]},
 }
-## Geräte fürs Personal: Wer eingestellt wird, bringt seines mit. Fehlt beim Umteilen eines dieser Art, kostet es so viel.
-const STAFF_GEAR := {&"hand": 300, &"bt": 1500, &"lange_ameise": 3000, &"langer_bt": 6000, &"stapler": 4000}
+## Geräte fürs Personal, einzeln gekauft: rund die Hälfte der ersten Einstellung. Wer eingestellt wird, bringt seines mit.
+## So viel kostet es, wenn bei einem Wechsel, der sonst nichts kostet, nur das Gerät fehlt.
+const STAFF_GEAR := {&"hand": 200, &"bt": 450, &"lange_ameise": 3500, &"langer_bt": 1750, &"stapler": 1100}
+## Umteilen in eine teurere Rolle kostet einmalig den Aufpreis zur direkten Einstellung, Gerät inklusive
+## (Staffing.price_to, Progress.switch_price). false: Umteilen kostet nie etwas, nur ein fehlendes Gerät wird gekauft.
+const STAFF_SWITCH_PAYS := true
 ## Tempo eines Packers, dem das Gerät fehlt, gegenüber dem Kommissionierer mit Ameise.
 const STAFF_ON_FOOT := 0.4
-## Springer: Nach so vielen Sekunden ohne Arbeit hilft jemand dort aus, wo welche liegt und ein Gerät frei ist.
-const STAFF_HELP_AFTER := 10.0
 
 ## Der Lohn nimmt höchstens diesen Teil der Kasse. Der Rest ist erlassen: keine Schulden, niemand kündigt, keine Sackgasse.
 const WAGES_MOST := 0.2
