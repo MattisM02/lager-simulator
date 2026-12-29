@@ -856,3 +856,6 @@ msgstr "%d available"
 
 msgid "Wareneingang voll: %s holen und einlagern"
 msgstr "Goods in is full: get the %s and store"
+
+msgid "Kein Fach frei: hier absetzen"
+msgstr "No free rack space: set it down here"

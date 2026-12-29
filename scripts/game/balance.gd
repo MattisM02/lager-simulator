@@ -444,6 +444,8 @@ const DAY_START := 6 * 60
 const DAY_LAST_ORDER := 14 * 60 + 30
 const DAY_END := 15 * 60
 ## Bis dahin führt der Wegweiser noch durch angefangene eigene Arbeit, danach zur Stempeluhr. Sie bleibt über Nacht stehen.
+## So viele Plätze im Wareneingang lässt der Nachschub auf Vorrat frei (was einem Auftrag fehlt, darf sie nehmen), sonst könnte man selbst nichts mehr bestellen.
+const INBOUND_SPARE := 2
 const DAY_OVERTIME := 16 * 60 + 30
 ## Wer überzieht, für den bleibt die Uhr hier stehen.
 const DAY_LATEST := 18 * 60

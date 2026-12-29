@@ -1053,6 +1053,7 @@ func _show_emptied() -> void:
 func _restock(there: Dictionary) -> void:
 	var short := {}
 	var asked := 0
+	var urgent: Array[StringName] = []
 	for good in Goods.listed():
 		var wanted := 0
 		for order in orders:
@@ -1061,6 +1062,8 @@ func _restock(there: Dictionary) -> void:
 		if wanted == 0 and Goods.is_pack(good) and not there.has(good):
 			continue
 		asked += 1
+		if wanted > there.get(good, 0) + crates_coming(good):
+			urgent.append(good)
 		wanted += Goods.per_pallet(good) / 2 - there.get(good, 0) - Goods.per_pallet(good) * _reserved.values().count(good)
 		if wanted > 0:
 			short[good] = float(wanted) / Goods.per_pallet(good)
@@ -1074,7 +1077,7 @@ func _restock(there: Dictionary) -> void:
 	var goods := short.keys()
 	goods.sort_custom(func(one: StringName, other: StringName) -> bool: return short[one] > short[other])
 	for good: StringName in goods:
-		if placed.count(good) < most and money >= delivery_price(good) and _free_inbound_slot() >= 0:
+		if placed.count(good) < most and money >= delivery_price(good) and free_inbound_slots().size() > (0 if good in urgent else Balance.INBOUND_SPARE):
 			order_goods(good, false)
 
 

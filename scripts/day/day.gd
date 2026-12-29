@@ -487,7 +487,8 @@ func _has_work() -> bool:
 
 
 func _open_work() -> bool:
-	return _game.player.vehicle != null and not Guide.own_work(_game).is_empty() or not _game.player.carried.is_empty()
+	# Nur ein angefangener Auftrag hält auf; lose Kisten legt _put_back() beim Ausstempeln zurück.
+	return (_game.player.vehicle != null or not _game.player.carried.is_empty()) and not Guide.own_work(_game).is_empty()
 
 
 func _step(text: String, at: Vector3, sign: StringName) -> Dictionary:
