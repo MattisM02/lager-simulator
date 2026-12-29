@@ -84,6 +84,9 @@ const BIN := Vector3(-23.1, 0, -0.8)
 const MOST_FALLEN := 24
 const MAX_AWAY := Balance.MAX_AWAY
 
+## Tests ohne Fenster brauchen bei gleichem Zufall immer dieselben Aufträge.
+var mixes_ahead := DisplayServer.get_name() != "headless"
+var _ahead := MixAhead.new()
 var money := START_MONEY
 var orders: Array[Order] = []
 var progress := Progress.new()
@@ -201,9 +204,9 @@ func _ready() -> void:
 	progress.goal_reached.connect(func(goal: Dictionary) -> void:
 		money += goal.reward
 		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70))
+	var fresh_start := not _saved.has("racks")
 	Goods.level = 1
 	add_child(spills)
-	var fresh_start := not _saved.has("racks")
 	if not fresh_start:
 		from_save(_saved)
 		rack_rows.count()
@@ -267,7 +270,7 @@ func _ready() -> void:
 	player.desk_hint = call_hint
 	player.desk_used.connect(call_customer)
 	_board = ScoreBoard.new(self)
-	_board.position = Vector3(0, 5.93, Hall.NORTH + 0.1)
+	_board.position = Vector3(0, 6.06, Hall.NORTH + 0.1)
 	add_child(_board)
 	var screens := DeskScreens.new(self)
 	screens.position = Vector3(Hall.OFFICE_X, 0, Hall.NORTH)
@@ -362,6 +365,8 @@ func _greet() -> void:
 
 
 func _exit_tree() -> void:
+	_ahead.finish()
+	Guide.finish()
 	_finish_saving()
 	RenderingServer.frame_pre_draw.disconnect(_skip_outside)
 
@@ -460,7 +465,9 @@ func _run_shift(delta: float) -> void:
 	if not day.takes_orders():
 		return
 	_order_timer -= delta
-	if _order_timer <= 0.0:
+	_think_ahead()
+	# Fehlt noch die Mischung, kommt der Auftrag ein paar Bilder später.
+	if _order_timer <= 0.0 and (_has_mix() or orders.size() >= progress.max_orders()):
 		var wave: int = Variety.place(&"wave", 1)
 		_order_timer = progress.order_interval() * progress.variety.effect(&"interval") * wave
 		_new_wave(wave)
@@ -536,12 +543,12 @@ func _skip_outside() -> void:
 	_script_time = (Time.get_ticks_usec() - _frame_begun) / 1000.0
 	var camera := player.rig.camera
 	camera.cull_mask = EVERYTHING if hall.sees_outside(camera) else EVERYTHING & ~Layers.OUTSIDE
+	spare_inside(hall.hides_inside(camera))
 	var lift := player.vehicle as Forklift
 	var eye := lift.rear_eye() if lift else null
 	if eye:
 		var at := Vector2(eye.global_position.x, eye.global_position.z)
 		eye.cull_mask = (EVERYTHING if hall.sees_outside(eye) else EVERYTHING & ~Layers.OUTSIDE) & (~Layers.EVENING if hall.floor_rect().has_point(at) else EVERYTHING)
-	spare_inside(hall.hides_inside(camera))
 
 
 ## Vom Hof aus: Was die Hallenwand verdeckt, wird nicht gezeichnet, und Einrichtung wirft im Grundlicht keinen Schatten.
@@ -838,7 +845,7 @@ func reward_factor(by_hand := false) -> float:
 ## Was dieser Auftrag jetzt einbringt. factor: reward_factor(), wenn man es für viele Aufträge auf einmal braucht.
 func reward_for(order: Order, by_hand := false, factor := 0.0) -> int:
 	return roundi((order.reward + _known_extra(order) + _demand_extra(order)) * (factor if factor > 0.0 else reward_factor(by_hand)) * (order.special if by_hand else 1.0)
-			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0) * (order.haste * order.clean * order.practice * order.neat * (1.0 - order.damage) if by_hand else 1.0))
+			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0) * (order.haste * order.clean * order.practice * order.neat * order.bond * (1.0 - order.damage) if by_hand else 1.0))
 
 
 func buy_upgrade(id: StringName) -> bool:
@@ -954,6 +961,12 @@ func _let_staff_work(delta: float) -> void:
 	var hurried := rush_order()
 	if hurried:
 		_take(hurried, left)
+	# Was man selbst angefangen hat, nimmt einem niemand weg, auch nicht die Ware, die dafür noch fehlt.
+	var own := Guide.own_work(self)
+	var begun: Order = own.get("order")
+	if begun and begun != hurried:
+		for good: StringName in begun.lines:
+			left[good] = maxi(left.get(good, 0) - maxi(begun.lines[good] - int(own.have.get(good, 0)), 0), 0)
 	for order in orders:
 		if order == hurried:
 			continue
@@ -962,7 +975,7 @@ func _let_staff_work(delta: float) -> void:
 		else:
 			order.helper = -1
 	for order in orders:
-		if day.takes_orders() and order != hurried and order.quirks.is_empty() and order.helper < 0 and not free.is_empty() and _take(order, left):
+		if day.takes_orders() and order != hurried and order != begun and order.quirks.is_empty() and order.helper < 0 and not free.is_empty() and _take(order, left):
 			order.helper = free.pop_front()
 	var finished: Array[Order] = []
 	for order in orders:
@@ -1105,6 +1118,8 @@ func receipt_steps(order: Order, amount: int) -> Array[String]:
 		steps.append(tr("Saubere Fahrt  %s") % Ui.times(order.clean))
 	if order.neat > 1.0:
 		steps.append(tr("Sauber gestapelt  %s") % Ui.times(order.neat))
+	if order.bond > 1.0:
+		steps.append(tr("Im Verband  %s") % Ui.times(order.bond))
 	if order.damage > 0.0:
 		steps.append(tr("Eingedrückt  −%d %%") % ceili(order.damage * 100.0))
 	if order.practice > 1.0:
@@ -1269,7 +1284,10 @@ func call_customer() -> bool:
 	for attempt in 40:
 		if in_stock.call(orders[-1]):
 			break
-		orders[-1] = Order.random(_order_count, rng, demand if attempt < 20 else &"", _packs_there(there))
+		# Neue Mischungen auszudenken hielte das Bild an: Es gilt, was bereitliegt.
+		if mixes_ahead and _listed_packs() and not _ahead.has():
+			break
+		orders[-1] = _draw_order(demand if attempt < 20 and _has_mix() else &"", _packs_there(there))
 	var order := orders[-1]
 	order.reward = roundi(order.reward * CALL_FACTOR)
 	call_left = CALL_PAUSE
@@ -1291,22 +1309,53 @@ func _new_wave(count: int) -> void:
 	for order: Order in orders.slice(had + 1) if count > 1 else []:
 		if order.is_express() == lead.is_express():
 			order.lane = lead.lane
-	message.emit(tr("Neuer Auftrag #%d") % lead.number if orders.size() == had + 1 else tr("%d neue Aufträge") % (orders.size() - had))
+	# Ein einzelner zeigt sich mit seiner Karte, erst mehrere auf einmal sind eine Meldung wert.
+	if orders.size() > had + 1:
+		message.emit(tr("%d neue Aufträge") % (orders.size() - had))
 
 
 ## quirky: vielleicht mit Besonderheit. Zu einer Doppelfuhre kommt der zweite Auftrag gleich mit.
 func _new_order(quirky := true) -> void:
 	_order_count += 1
 	var packs := _packs_there(stock())
-	var order := Order.random(_order_count, rng, demand, packs)
+	var order := _draw_order(demand, packs)
 	orders.append(order)
 	if not quirky:
 		return
 	var open := orders.filter(func(other: Order) -> bool: return not other.quirks.is_empty()).size()
 	if progress.variety.dress(order, progress.stat(&"own"), open):
 		_order_count += 1
-		orders.append(Order.random(_order_count, rng, demand, packs))
+		orders.append(_draw_order(demand, packs))
 		progress.variety.join(order, orders[-1])
+
+
+func _draw_order(sure: StringName, there: Array[StringName]) -> Order:
+	var mix := _ahead.take(there, sure)
+	var order := Order.random(_order_count, rng, sure, there, mix)
+	if mix and order.lines != mix:
+		_ahead.give_back(mix)
+	return order
+
+
+## Liegt eine Mischung für den nächsten Auftrag bereit, oder braucht er keine?
+func _has_mix() -> bool:
+	return not mixes_ahead or _listed_packs().is_empty() or demand and not Goods.is_pack(demand) or _ahead.has(demand)
+
+
+func _listed_packs() -> Array[StringName]:
+	return Goods.of(&"regal").filter(Goods.is_pack)
+
+
+func _think_ahead() -> void:
+	if not mixes_ahead:
+		return
+	Stack.warm()
+	_ahead.collect()
+	var sure := demand if Goods.is_pack(demand) else &""
+	if _ahead.wants_more(sure):
+		var listed := _listed_packs()
+		if listed:
+			_ahead.start(_order_count + 1, listed, _packs_there(stock()), rng.randi(), sure)
 
 
 ## Neues und Schwereres sagt sich einmal an, jeder Tag am Anfang.
@@ -1716,6 +1765,7 @@ func _time(order: Order, pallet: Pallet) -> void:
 	if order.neat > 1.0 and get_tree().get_nodes_in_group("lying").any(func(heap: Node) -> bool: return heap is Fallen and heap.broken):
 		# Solange Bruch in der Halle liegt, lobt niemand die Ordnung.
 		order.neat = 1.0
+		order.bond = 1.0
 
 
 func _time_own_work() -> void:
@@ -1730,6 +1780,7 @@ func _time_own_work() -> void:
 			order.practice = 1.0
 			order.special = 1.0
 			order.neat = 1.0
+			order.bond = 1.0
 			order.damage = 0.0
 
 
@@ -1908,6 +1959,7 @@ func land(crate: LooseCrate, velocity: Vector3) -> void:
 		Breakage.pour(foot * Vector3(1, 0, 1), good, 1, Vector3(velocity.x, 0, velocity.z).normalized())
 		_replace(good)
 		return
+	crate.damage = maxi(crate.damage, Breakage.damage(velocity.length()))
 	if pallet == null or not pallet.accepts(good) or NetSession.is_enough(self, pallet, good):
 		return
 	var into := pallet.to_local(foot)
@@ -2121,6 +2173,7 @@ func _show_packed(pallet: Pallet, who: Player = null) -> void:
 			pallet.evened = even
 			text = tr("Lage voll!  +%s\n%s") % [Ui.euro(_tip(Balance.LAYER_PAY)), text]
 			_run_wave(pallet.global_position, 0.0, Color(0.35, 1.0, 0.5), 3.0, 0.5)
+			Noises.play(self, &"layer_full", pallet.global_position)
 	var color := Color(0.98, 0.98, 0.95)
 	if order.matches(pallet):
 		text = tr("Komplett! Ab zu WA %d") % (order.lane + 1)
@@ -2198,7 +2251,7 @@ func to_save() -> Dictionary:
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush,
 				order.quirks.map(func(quirk: Quirk) -> Array: return quirk.to_save()), order.held]),
 		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "hurt": player.hurt.duplicate(), "scraps": player.tidy.scraps.duplicate(), "guide": guide_on,
-		"lying": _lying(false).map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good, Tidy.is_broken(crate)]),
+		"lying": _lying(false).map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good, Tidy.is_broken(crate), crate.damage if crate is LooseCrate else 0]),
 		"fallen": _lying(true).map(func(heap: Fallen) -> Array: return [heap.good, heap.count, heap.hurt, heap.position, heap.broken, heap.neat]),
 		"call": summon.to_save(),
 		# Wo man steht oder sitzt und wohin man blickt.
@@ -2219,8 +2272,8 @@ func from_save(data: Dictionary) -> void:
 	demand_left = data.get("demand_left", 0.0)
 	call_left = data.get("call_left", 0.0)
 	progress.from_save(data.progress)
-	day.from_save(data.get("day", {}))
 	Goods.level = progress.level
+	day.from_save(data.get("day", {}))
 	if data.south > hall.south:
 		hall.south = minf(data.south, Hall.MAX_SOUTH)
 		hall.rebuild()
@@ -2252,6 +2305,8 @@ func from_save(data: Dictionary) -> void:
 		var crate := LooseCrate.drop(self, entry[1], entry[0])
 		if entry.size() > 2 and entry[2]:
 			crate.crush()
+		if entry.size() > 3:
+			crate.damage = entry[3]
 	player.tidy.fill(data.get("scraps", []))
 	var seats: Array[Vehicle] = []
 	var has_scrubber := false
@@ -2324,7 +2379,7 @@ func _move_in(old: bool, knows_packs: bool) -> void:
 ## den Wareneingang.
 func _welcome_packs() -> void:
 	var there := stock()
-	for good: StringName in Goods.of(&"regal").filter(Goods.is_pack).slice(0, Balance.SHELF_KINDS[0].y):
+	for good: StringName in Goods.of(&"regal").filter(Goods.is_pack).slice(0, Balance.SHELF_STAGES[0].kinds.y):
 		if there.get(good, 0) > 0:
 			continue
 		var crates: Array[StringName] = []

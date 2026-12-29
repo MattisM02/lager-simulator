@@ -5,12 +5,13 @@ extends SceneTree
 ##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad] [ohne] [fest] [regal] [en]
 ## ruf=1 bis 3 gibt den Ausbau „BT auf Ruf“ in dieser Stufe mit; wer zu Fuß weit vom BT weg ist, ruft ihn dann.
 ## „ohne“ schaltet die Bedienhilfen ab, „fest“ nimmt immer denselben Auftrag, damit sich Zeiten vergleichen lassen.
-## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge, regal beginnt mit Regalware, obst spielt nur Obst,
+## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge,
 ## besonders lässt alle Besonderheiten aus variety.gd vorkommen und nennt, was davon gelang,
 ## typ=ruhig|normal|geuebt schaut vor jedem Schritt und fährt wie dieser Spielertyp (siehe TYPES), tag=zwilling
 ## beginnt mit diesem Tag aus variety.gd. Zu Doppelfuhre und Abholfenster nennt er die Zeiten, auch wenn sie misslingen.
 ## vorgepackt stellt die zweite Palette einer Doppelfuhre fertig neben das Tor.
 ## sanft fährt langsamer und lässt ausrollen, wie mit zerbrechlicher Ladung.
+## regal beginnt mit Regalware, obst spielt nur Obst, ruf=2 ruft den BT.
 ## Mit --headless ohne Bilder, nur das Protokoll. Endet mit 0, wenn der Auftrag verladen ist.
 
 const TRIES := [[&"forward", &""], [&"forward", &"left"], [&"forward", &"right"], [&"back", &""], [&"back", &"left"], [&"back", &"right"]]
@@ -57,19 +58,26 @@ var _bound := Vector3.INF
 var _last := Vector3.ZERO
 var _press := 0
 var _aside := 0
+var _corner := Vector3.INF
+var _cornered := 0
+var _escape := 0
+var _bend := -0.9
 var _try := -1
 var _idle := 0
 var _side := &"right"
+## Wann man zuletzt festhing und wie oft kurz hintereinander.
+var _wedged := -1000
+var _tight := 0
 var _tries := 0
 var _wait := 0
 var _from_side := 1.0
 var _blocked := 0
+## So oft festgehangen, seit es zuletzt weiterging.
+var _jammed := 0
+var _gets_on := 0
 var _walked := 0.0
 var _was := Vector3.INF
 var _called := -600
-## Wann man zuletzt festhing und wie oft kurz hintereinander.
-var _wedged := -1000
-var _tight := 0
 
 
 func _initialize() -> void:
@@ -85,15 +93,15 @@ func _run() -> void:
 			wanted = int(arg.get_slice("=", 1))
 		elif arg.begins_with("saat="):
 			_seed = int(arg.get_slice("=", 1))
-		elif arg.begins_with("ruf="):
-			_call = int(arg.get_slice("=", 1))
 		elif arg.begins_with("typ="):
 			_type = TYPES[arg.get_slice("=", 1)]
+		elif arg.begins_with("ruf="):
+			_call = int(arg.get_slice("=", 1))
 	_folder = args[0]
 	_pad = "pad" in args
-	Goods.only_fruit = "obst" in args
 	_gentle = "sanft" in args
 	_ready_made = "vorgepackt" in args
+	Goods.only_fruit = "obst" in args
 	if "ohne" in args:
 		Settings.change(&"zielhilfe", 0)
 		Settings.change(&"einfahren", 0)
@@ -146,10 +154,12 @@ func _run() -> void:
 			_only("regal" in args)
 		while _frame < begun + LIMIT and _game.progress.stat(&"shipped") < number:
 			_frame += 1
+			_watch_times()
 			if not _player.vehicle and _was.is_finite() and _was.distance_to(_player.global_position) < 0.5:
 				_walked += _was.distance_to(_player.global_position)
 			_was = _player.global_position
-			_watch_times()
+			if _frame % 60 == 0:
+				_order_goods()
 			_play()
 			await _note()
 			await physics_frame
@@ -177,6 +187,7 @@ func _run() -> void:
 			print("  steckt in %s bei %s, Form %s" % [hit.collider, hit.collider.global_position, hit.shape])
 		print("  Tasten %s, Versuche %d, blockiert %d, warten %d, trägt %s, Griff %s" % [_held, _tries, _blocked, _wait, _player.carried.size(), _player.has_control()])
 		print("steht bei %s, Drehung %.2f, Ziel %s, Weg %s, Anlauf fertig: %s" % [where.global_position, where.global_rotation.y, _goal, _path, _lined_up])
+		_tell_around()
 	quit(0 if done else 1)
 
 
@@ -185,6 +196,23 @@ func _only(shelves: bool) -> void:
 	for i in _game.orders.size():
 		while _game.orders[i].is_stacked() != shelves:
 			_game.orders[i] = Order.random(_game.orders[i].number + Balance.FRUIT_FIRST, _game.rng, &"", _game._packs_there(_game.stock()))
+
+
+## Woran die Figur anstößt, damit man sieht, ob das Spiel sie einsperrt oder nur der Bot nicht weiterweiß.
+func _tell_around() -> void:
+	print("  Blick %.2f, Versuche %s" % [_player.rig.yaw, [_stuck, _aside, _tight, _idle, _held]])
+	print("  Bedenkzeit %d, Taste %s, Hinweis %s %s" % [_think, _hud._waypoint._key.text if _hud._waypoint._key.visible else "-", _hud._prompt_text.text if _hud._prompt.visible else "-", _strong()])
+	var mover: PhysicsBody3D = _player.vehicle if _player.vehicle else _player
+	# Knapp über dem Boden, sonst stößt jede Richtung an ihn.
+	var from := mover.global_transform.translated(Vector3.UP * 0.05)
+	for i in 8:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 8)
+		var hit := KinematicCollision3D.new()
+		if mover.test_move(from, way, hit):
+			var body := hit.get_collider() as Node3D
+			print("  Richtung %s: nach %.2f m %s" % [way.snappedf(0.1), hit.get_travel().length(), "%s (%s) %s" % [body.name, body.get_class(), body.global_position] if body else "?"])
+		else:
+			print("  Richtung %s: frei" % way.snappedf(0.1))
 
 
 ## Was gerade angezeigt wird, in einer Zeile; neue Zeilen kommen ins Protokoll und ins Bild.
@@ -242,6 +270,19 @@ func _park(number: int) -> void:
 					_parked.add_crate(good)
 
 
+## Wie der Einkäufer im Spiel, nur von Hand: was die offenen Aufträge brauchen und eine halbe Palette dazu.
+func _order_goods() -> void:
+	if _game.progress.count(&"einkaeufer"):
+		return
+	var there := _game.stock()
+	for good: StringName in Goods.CATALOG:
+		var wanted := Game.DELIVERY_CRATES / 2
+		for order in _game.orders:
+			wanted += order.lines.get(good, 0)
+		if there.get(good, 0) + _game.crates_coming(good) < wanted and _game.money >= _game.delivery_price(good) and _game._free_inbound_slot() >= 0:
+			_game.order_goods(good)
+
+
 func _strong() -> bool:
 	return _hud._prompt.visible and _hud._prompt_key.visible and _hud._prompt_key.strong
 
@@ -257,6 +298,10 @@ func _play() -> void:
 		# Bestellt wird sonst mit einem Klick in der Planung.
 		print("%5.1f s      bestellt %s" % [_frame / 60.0, step.good])
 		_game.order_goods(step.good)
+	if step.get("note", "") == "umstapeln" and step.key == "put_down" and _player.carried:
+		print("%5.1f s      stellt ab" % (_frame / 60.0))
+		_tap("LB" if _pad else "F", 20)
+		return
 	if step.get("note", "") == "umstapeln" and "wieder nehmen" in _player.prompt():
 		print("%5.1f s      stapelt um" % [_frame / 60.0])
 		_tap("Q", 3)
@@ -308,18 +353,40 @@ func _walk(step: Dictionary) -> void:
 	to.y = 0.0
 	# Greifen, sobald man davor steht, hinsieht und eine Taste leuchtet.
 	if to.length() < 2.7:
-		_look_to(step.at + Vector3.UP * 0.4)
+		# Zeigt das Bild etwas anderes als gesucht, hebt und senkt er den Blick: Die Kisten liegen über dem BT.
+		_look_to(step.at + Vector3.UP * (0.4 if _means(step) else 0.4 + 0.2 * (_frame / 30 % 6)))
 		if _strong() and _means(step) and _frame % 20 == 0:
 			_move(&"")
 			_tap(_hud._prompt_key.text, 3)
 			return
 	# Nah dran, aber im Blick liegt etwas anderes: ein paar Schritte zur Seite, wie man es selbst täte.
 	if to.length() < 1.3:
+		_corner = Vector3.INF
 		_idle += 1
 		var swing := _idle % 160 > 80
 		_move(&"back" if swing else &"", (&"left" if _idle % 320 > 160 else &"right") if swing else &"")
 		return
 	_idle = 0
+	# Zweieinhalb Sekunden kaum vom Fleck: aus der Ecke zurück, mal links, mal rechts herum, und neu planen.
+	if _escape > 0:
+		_escape -= 1
+		if _escape == 0:
+			_path = PackedVector3Array()
+		_look_to(_player.global_position - to.normalized().rotated(Vector3.UP, _bend) * 3.0 + Vector3.UP * 1.2)
+		_move(&"forward")
+		return
+	if _corner.distance_to(_player.global_position) > 0.4:
+		_corner = _player.global_position
+		_cornered = _frame
+	elif _frame - _cornered > 150:
+		_corner = Vector3.INF
+		_escape = 50
+		_bend = -0.9 if _bend > 0.0 else 0.9
+	_gets_on -= 1
+	if _gets_on > 0 and tr("%s fahren").replace("%s", "") in _player.prompt():
+		_gets_on = 0
+		_tap("X" if _pad else "E", 3)
+		return
 	var next := _next_point(step.at)
 	if to.length() >= 2.7:
 		_look_to(next + Vector3.UP * 1.2)
@@ -330,11 +397,16 @@ func _walk(step: Dictionary) -> void:
 	_last = _player.global_position
 	# Hilft das nicht, einen Schritt zurück: Zwischen Fahrzeug und Pfosten kommt man nur so wieder heraus.
 	if _stuck > 40:
-		_aside = 60
 		_stuck = 0
-		_tight = _tight + 1 if _frame - _wedged < 300 else 0
+		_tight = _tight + 1 if _frame - _wedged < 300 + 40 * _tight else 0
+		# Jedes Mal weiter, sonst pendelt er ewig vor demselben Hindernis hin und her.
+		_aside = 60 + 30 * mini(_tight, 8)
 		_wedged = _frame
 		_side = &"left" if _side == &"right" else &"right"
+		_jammed += 1
+		if _jammed % 4 == 0:
+			# Zwischen Regal und Fahrzeug eingeklemmt: aufsteigen und damit weiter.
+			_gets_on = 60
 	_aside -= 1
 	if _aside > 0 and _tight >= 2:
 		_move(&"back", _side)
@@ -400,9 +472,11 @@ func _stack(step: Dictionary) -> void:
 		_tries += 1
 
 
-## Wohin der nächste Griff gehört: in die tiefste Lücke, die ihn gut trägt.
+## Wohin der nächste Griff gehört: in die tiefste Lücke, die ihn gut trägt und nach der auch der Rest noch passt.
 func _next_place(pallet: Pallet, good: StringName) -> Stack.Piece:
-	return (pallet.stack.copy() if pallet.stack else Stack.new()).place(good, mini(_player.carried.count(good), Stack.grip(good)))
+	var stack := pallet.stack.copy() if pallet.stack else Stack.new()
+	var order := Order.best_for(_game.orders, pallet, _player.carried)
+	return stack.place(good, mini(_player.carried.count(good), Stack.grip(good)), 0, order.lines if order and order.is_stacked() else {})
 
 
 ## Sucht mit dem Blick, bis die Vorschau dort läge, wie man es mit der Maus täte. INF, wenn der Platz verdeckt ist.
@@ -422,7 +496,7 @@ func _gaze_at(pallet: Pallet, goal: Stack.Piece) -> Vector3:
 ## Gilt der Hinweis unten dem Ding, zu dem der Wegweiser schickt? Wer daneben steht, sieht den der Nachbarpalette.
 func _means(step: Dictionary) -> bool:
 	var text := _hud._prompt_text.text
-	var wanted := "E  %s abstellen   ·   %s%s" if step.sign == &"abstellen" else "E  %s nehmen   ·   %s%s" if step.good != &"" else "E  %s fahren"
+	var wanted := "E  %s abstellen   ·   %s%s" if step.sign == &"abstellen" else "E  %s zurücknehmen   ·   %s%s" if step.get("wrong", false) else "E  %s nehmen   ·   %s%s" if step.good != &"" else "E  %s fahren"
 	# Derselbe Satz, den das Spiel schreibt, in der eingestellten Sprache; ohne Taste und ohne das, was dahinter steht.
 	var words := tr(wanted).trim_prefix("E  ").get_slice("   ·   ", 0)
 	if step.good != &"":
@@ -446,7 +520,8 @@ func _drive(step: Dictionary) -> void:
 		else:
 			_tap(_hud._waypoint._key.text, 3)
 		return
-	if _strong():
+	# Fertig gepackt und unterwegs zum Tor: An der Palettenausgabe nichts mehr auf- oder absetzen.
+	if _strong() and (step.sign != &"verladen" or step.get("ready", false)):
 		if absf(vehicle.speed) > 0.05 or step.sign == &"verladen" and _is_early():
 			_move(&"brake")
 		else:

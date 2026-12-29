@@ -99,3 +99,36 @@ msgstr "The driver won't wait"
 
 msgid "Empfindliche Ware"
 msgstr "Fragile goods"
+
+msgid "Zu Gast: Hafen"
+msgstr "Guest day: Port"
+
+msgid "Zu Gast: Güterbahnhof"
+msgstr "Guest day: Freight yard"
+
+msgid "Zu Gast: Flughafen"
+msgstr "Guest day: Airport"
+
+msgid "Zu Gast: Autobahnkreuz"
+msgstr "Guest day: Interchange"
+
+msgid "Eile mit Weile"
+msgstr "More haste, less speed"
+
+msgid "Großmarkt"
+msgstr "Wholesale day"
+
+msgid "Endspurt"
+msgstr "Final sprint"
+
+msgid "Notbesetzung"
+msgstr "Skeleton staff"
+
+msgid "Stoßzeit am Tor"
+msgstr "Rush hour at the gate"
+
+msgid "Alles im Doppel"
+msgstr "Everything twice"
+
+msgid "Kunststück"
+msgstr "Showpiece"

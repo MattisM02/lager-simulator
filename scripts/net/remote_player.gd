@@ -35,7 +35,7 @@ static func enter_world(game: Node, number: int, title: String, at: Vector3) -> 
 	var person := body as RemotePlayer
 	person.peer = number
 	person.shown_name = title
-	person._color = NetRules.COLORS[posmod(number, NetRules.COLORS.size())]
+	person._color = PlayerLook.of(number).vest
 	person.position = at
 	person.claimed = at
 	person.name = "Mitspieler%d" % number
@@ -89,12 +89,11 @@ func tag_height() -> float:
 	return _tag.position.y
 
 
-## Jeder hat seine Farbe an Helm und Weste.
+## Jeder hat seine Farben und seine Nummer an Helm und Weste.
 func equip(shoes: int, harness: int, level: int) -> void:
 	super(shoes, harness, level)
 	if _avatar._works:
-		_avatar._body_look.set_shader_parameter("vest", _color)
-		_avatar._helmet_look.set_shader_parameter("vest", _color)
+		_avatar.mark_player(peer)
 
 
 func dress(for_work: bool) -> void:

@@ -22,8 +22,8 @@ msgstr "The supplier replaces %s as a goodwill gesture"
 msgid "Lage voll!  +%s\n%s"
 msgstr "Layer full!  +%s\n%s"
 
-msgid "Scheuersaugmaschine"
-msgstr "Floor scrubber"
+msgid "So passt nicht alles darauf: daneben abstellen"
+msgstr "Not everything fits this way: set it down beside"
 
 msgid "So passt nicht alles darauf: wieder herunternehmen"
 msgstr "Not everything will fit like this: take some off again"
@@ -36,9 +36,6 @@ msgstr "Put the packs on the %s"
 
 msgid "Reinigungsplatz freihalten"
 msgstr "Keep the cleaning bay clear"
-
-msgid "auf der Scheuersaugmaschine"
-msgstr "on the floor scrubber"
 
 msgid "Packung drehen"
 msgstr "Turn pack"
@@ -134,7 +131,7 @@ msgid "Nusscreme"
 msgstr "Nut spread"
 
 msgid "Tomatenstücke"
-msgstr "Chopped tomatoes"
+msgstr "Diced tomatoes"
 
 msgid "Konserven"
 msgstr "Tins"
@@ -342,3 +339,9 @@ msgstr "Juice"
 
 msgid "kippt"
 msgstr "tips over"
+
+msgid "Im Verband  %s"
+msgstr "Bonded layers  %s"
+
+msgid "H-Milch"
+msgstr "UHT milk"

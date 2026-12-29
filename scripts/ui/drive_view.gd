@@ -1,0 +1,197 @@
+class_name DriveView
+extends Control
+## Heimfahrt auf dem Bildschirm: Blick aus dem Auto, dazu nur, wie ruhig man fährt. Gas, Bremse und Hupe liegen
+## auf denselben Tasten wie im Lager. Enter halten führt gleich nach Hause.
+
+signal arrived(calm: float)
+
+const FADE := 0.5
+## So lange stehen Gas und Bremse als Tasten da, wenn man sie nicht schon benutzt.
+const TEACH := 9.0
+const STEP := 1.0 / 60.0
+const LOOPED: Array[StringName] = [&"car_inside", &"rain_car", &"wipers", &"blinker"]
+
+## 0 bis 1, solange die Taste zum Überspringen gehalten wird.
+var skipping := 0.0
+## Bots und Tests lenken hiermit: Gas und Bremse, je 0 bis 1.
+var pedals := Vector2.INF
+
+var _game: Game
+var _drive: Drive
+var _scene: DriveScene
+var _view: SubViewport
+var _calm: Meter
+var _teach: PanelContainer
+var _sounds := {}
+var _rest := 0.0
+var _owed := 0.0
+var _over := false
+var _used := Vector2.ZERO
+var _greeted := false
+
+
+func _init(game: Game, drive: Drive) -> void:
+	name = "DriveView"
+	_game = game
+	_drive = drive
+	set_anchors_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_STOP
+
+
+func _ready() -> void:
+	var root := get_viewport()
+	_view = SubViewport.new()
+	_view.own_world_3d = true
+	_view.msaa_3d = root.msaa_3d
+	# Das FSR 2 der Halle bräuchte hier eigene Shader; SMAA mit FSR 1 glättet genug und hält nicht auf.
+	_view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if root.scaling_3d_scale < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	_view.scaling_3d_scale = root.scaling_3d_scale
+	_view.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if root.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED else root.screen_space_aa
+	_view.handle_input_locally = false
+	_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_view)
+	# In den Bildpunkten des Fensters, nicht in denen der Oberfläche: Ein SubViewportContainer rechnete nur 720 Zeilen.
+	_fit()
+	get_window().size_changed.connect(_fit)
+	var frame := TextureRect.new()
+	frame.texture = _view.get_texture()
+	frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	frame.set_anchors_preset(PRESET_FULL_RECT)
+	frame.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(frame)
+	_scene = DriveScene.new(_game, _drive)
+	_view.add_child(_scene)
+	# Das Lager ruht so lange: nicht zu sehen, nicht zu hören.
+	root.disable_3d = true
+	root.audio_listener_enable_3d = false
+	_build_hud()
+	for id in LOOPED:
+		var player := AudioStreamPlayer.new()
+		player.stream = Noises.stream(id)
+		player.bus = &"Umgebung"
+		player.volume_db = -80.0
+		add_child(player)
+		_sounds[id] = player
+	for id: StringName in [&"keys", &"car_door", &"car_start"]:
+		_shot(id)
+
+
+func _fit() -> void:
+	_view.size = Vector2i(get_viewport_rect().size * get_viewport().get_screen_transform().get_scale()).max(Vector2i(64, 64))
+
+
+func _exit_tree() -> void:
+	var root := get_viewport()
+	root.disable_3d = false
+	root.audio_listener_enable_3d = true
+
+
+func _build_hud() -> void:
+	var pill := Ui.panel(self, Ui.glass(10))
+	pill.mouse_filter = MOUSE_FILTER_IGNORE
+	Ui.place(pill, PRESET_CENTER_BOTTOM, Rect2(-85, -Ui.MARGIN - 38, 170, 38))
+	var row := Ui.row(pill, 9)
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_child(Glyph.new(&"stern", 20))
+	_calm = Meter.new(5)
+	_calm.color = Ui.MONEY
+	_calm.size_flags_horizontal = SIZE_EXPAND_FILL
+	_calm.size_flags_vertical = SIZE_SHRINK_CENTER
+	row.add_child(_calm)
+	_calm.show_value(1.0, false)
+	_teach = Ui.panel(self, Ui.glass(10))
+	_teach.mouse_filter = MOUSE_FILTER_IGNORE
+	Ui.place(_teach, PRESET_CENTER_BOTTOM, Rect2(-120, -Ui.MARGIN - 38 - Ui.GAP - 40, 240, 40))
+	var keys := Ui.row(_teach, 7)
+	keys.alignment = BoxContainer.ALIGNMENT_CENTER
+	for entry: Array in [["W", "Gas"], ["S", "Bremse"]]:
+		Ui.key(keys, entry[0])
+		Ui.label(keys, Ui.SMALL, Ui.MUTED).text = entry[1]
+
+
+func _shot(id: StringName, volume := 0.0, pitch := 1.0) -> void:
+	var player := AudioStreamPlayer.new()
+	player.stream = Noises.stream(id)
+	player.volume_db = Noises.SHOTS[id].volume + volume
+	player.pitch_scale = pitch
+	player.bus = &"Umgebung"
+	player.finished.connect(player.queue_free)
+	add_child(player)
+	player.play()
+
+
+func _hear(id: StringName, level: float, pitch := 1.0) -> void:
+	var player: AudioStreamPlayer = _sounds[id]
+	if level < 0.01:
+		player.stop()
+		return
+	player.volume_db = Noises.LOOPS[id].volume + linear_to_db(level)
+	player.pitch_scale = pitch
+	if not player.playing:
+		player.play()
+
+
+func _process(delta: float) -> void:
+	delta = minf(delta, 0.1)
+	var gas := Input.get_action_strength(&"move_forward")
+	var brake := maxf(Input.get_action_strength(&"move_back"), Input.get_action_strength(&"jump"))
+	# Am Pad fährt man mit den Schultertasten, wie auf jedem Fahrzeug.
+	for pad in Input.get_connected_joypads():
+		gas = maxf(gas, Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT))
+		brake = maxf(brake, Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT))
+	if pedals.is_finite():
+		gas = pedals.x
+		brake = pedals.y
+	_used = _used.max(Vector2(gas, brake))
+	if not _over:
+		# In gleichen Schritten, sonst führe es sich bei wenig Bildern ruppiger.
+		_owed += delta
+		while _owed >= STEP:
+			_owed -= STEP
+			_drive.step(STEP, gas, brake)
+		if Input.is_action_just_pressed(&"horn"):
+			_honk()
+		skipping = minf(skipping + delta / Balance.DAY_SKIP, 1.0) if Input.is_action_pressed(&"skip_way") else 0.0
+		if skipping >= 1.0:
+			_finish(false)
+	_scene.show_drive(delta)
+	_calm.show_value(_drive.calm)
+	_calm.color = Ui.MONEY if _drive.calm >= Balance.DRIVE_CALM else Ui.MUTED
+	# Wer das Gas noch nicht gefunden hat, sieht die Tasten weiter.
+	_teach.visible = _used.x < 0.1 or _drive.seconds < TEACH and _used.y < 0.1
+	var rain := _game.weather.rain
+	_hear(&"car_inside", 0.35 + _drive.speed / Balance.DRIVE_LAND * 0.65, 0.78 + _drive.speed / Balance.DRIVE_LAND * 0.42)
+	_hear(&"rain_car", rain)
+	_hear(&"wipers", 1.0 if rain > 0.15 else 0.0)
+	_hear(&"blinker", 1.0 if _drive.blinks() else 0.0)
+	if _drive.is_home() and not _over:
+		_rest += delta
+		if _rest > 0.9:
+			_finish(true)
+
+
+## Wer vorn fährt, kennt einen und hupt zurück.
+func _honk() -> void:
+	_shot(&"honk", -6.0)
+	if _greeted:
+		return
+	_greeted = true
+	await get_tree().create_timer(0.8).timeout
+	_shot(&"honk", -15.0, 1.18)
+
+
+func _finish(whole: bool) -> void:
+	_over = true
+	if whole:
+		_shot(&"car_door", -4.0)
+	var veil := ColorRect.new()
+	veil.color = Color(0.01, 0.012, 0.016)
+	veil.set_anchors_preset(PRESET_FULL_RECT)
+	veil.modulate.a = 0.0
+	add_child(veil)
+	var tween := create_tween()
+	tween.tween_property(veil, "modulate:a", 1.0, FADE)
+	tween.parallel().tween_method(func(level: float) -> void:
+		for player: AudioStreamPlayer in _sounds.values():
+			player.volume_db = minf(player.volume_db, linear_to_db(level)), 1.0, 0.001, FADE)
+	tween.tween_callback(func() -> void: arrived.emit(_drive.calm if whole else -1.0))

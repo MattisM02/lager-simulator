@@ -225,7 +225,7 @@ func effect(id: StringName, at: int) -> String:
 		&"fluegel": return tr("+%s €/s von allein") % Ui.amount(_wing_income(at)) if at else tr("noch ein Bauplatz")
 		&"solar": return tr("+%s €/s aus Strom") % Ui.amount(_solar_income(at)) if at else tr("leeres Dach")
 		&"bahn": return tr("+%s €/s von der Bahn") % Ui.amount(_belt_income(at)) if at else tr("freie Hallendecke")
-		&"einkaeufer": return tr("bestellt fehlende Ware") if at else tr("du bestellst selbst")
+		&"einkaeufer": return tr("bestellt fehlende Ware" if at else "du bestellst selbst")
 	return ""
 
 

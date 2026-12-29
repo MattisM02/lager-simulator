@@ -345,7 +345,7 @@ func _lying() -> Dictionary:
 			result[id] = [heap.good, heap.global_position, heap.broken, heap.count, heap.hurt, heap.neat, heap.get_meta(&"start")]
 		else:
 			var crate := thing as LooseCrate
-			result[id] = [crate.good, _steady(&"lying", id, 1, crate.frame().orthonormalized()), crate.broken]
+			result[id] = [crate.good, _steady(&"lying", id, 1, crate.frame().orthonormalized()), crate.broken, crate.damage]
 	return result
 
 

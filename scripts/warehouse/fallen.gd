@@ -101,7 +101,7 @@ func _scatter() -> void:
 			continue
 		var node := MultiMeshInstance3D.new()
 		node.layers = Layers.INDOOR
-		node.multimesh = PackView.multi(Packs.mesh(good, crushed), places)
+		node.multimesh = PackView.multi(Packs.damaged(good, PackModels.Damage.BURST if broken else PackModels.Damage.DENTED) if crushed else Packs.mesh(good), places)
 		node.set_meta("first", count - hurt if crushed else 0)
 		add_child(node)
 		_nodes.append(node)

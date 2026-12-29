@@ -48,6 +48,8 @@ var _arriving := false
 var _pause := 0.0
 ## Was vom Blick auf den Lenker noch fehlt.
 var _nod := 0.0
+## Zusätzliches Sichtfeld (Grad) beim Ausholen und Loslassen, siehe Throwing.
+var strain := 0.0
 var _before_plan := 0.0
 var _vehicle_yaw := 0.0
 var _idle := 0.0
@@ -234,7 +236,7 @@ func set_view(vehicle: Vehicle) -> void:
 	if Assist.calm():
 		rush = 0.0
 	var wide := float(Settings.value(&"sichtfeld"))
-	camera.fov = lerpf(lerpf(wide, wide - 9.0, third) + rush, 50.0, smoothstep(THIRD_FAR, PLAN_NEAR, zoom))
+	camera.fov = lerpf(lerpf(wide, wide - 9.0, third) + rush + strain, 50.0, smoothstep(THIRD_FAR, PLAN_NEAR, zoom))
 
 
 ## So weit rückt die Kamera zurück, damit plan_focus mitten im freien Bild liegt und nicht hinter der Leiste.

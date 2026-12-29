@@ -5,6 +5,8 @@ extends RefCounted
 var id: StringName
 ## Schwierigkeit ab 0, Stelle in steps und pay.
 var grade := 0
+## Bis zu dieser Stufe zahlt es mehr, wenn man besser ist als verlangt (Kür). Sonst gleich grade.
+var reach := 0
 ## folge: die Sorten von unten nach oben, die festliegen.
 var goods: Array[StringName] = []
 ## paar: Nummer des anderen Auftrags.
@@ -17,11 +19,31 @@ var left := 0.0
 
 func _init(what: StringName, at := 0) -> void:
 	id = what
-	grade = clampi(at, 0, (Variety.QUIRKS[id].steps as Array).size() - 1)
+	reach = clampi(at, 0, (Variety.QUIRKS[id].steps as Array).size() - 1)
+	grade = mini(reach, Balance.QUIRK_MUST)
 
 
-func step() -> float:
-	return Variety.QUIRKS[id].steps[grade]
+## Was für diese Stufe verlangt ist, ohne Angabe für die Pflicht.
+func step(at := grade) -> float:
+	return Variety.QUIRKS[id].steps[at]
+
+
+## Die beste Stufe, die man jetzt noch schafft, mindestens die Pflicht.
+func best(pallet: Pallet = null) -> int:
+	for at in range(reach, grade, -1):
+		if id == &"ruhig" and (pallet == null or pallet.strain <= step(at)) or id in [&"paar", &"fenster"] and _spent() <= step(at):
+			return at
+	return grade
+
+
+## So viel Zeit bleibt noch für die beste Stufe.
+func time_left() -> float:
+	return step(best()) - _spent() if left > 0.0 else 0.0
+
+
+## Sekunden, seit die Frist läuft.
+func _spent() -> float:
+	return step() - left if left > 0.0 else 0.0
 
 
 func sign_id() -> StringName:
@@ -29,8 +51,8 @@ func sign_id() -> StringName:
 
 
 ## Der Faktor auf den Lohn. Bei der Doppelfuhre zahlt die zweite Palette den Zuschlag für beide.
-func pay() -> float:
-	var factor: float = Variety.QUIRKS[id].pay[grade]
+func pay(pallet: Pallet = null) -> float:
+	var factor: float = Variety.QUIRKS[id].pay[best(pallet)]
 	return 1.0 + (factor - 1.0) * 2.0 if id == &"paar" else factor
 
 
@@ -53,7 +75,7 @@ func is_lost(order: Order, pallet: Pallet) -> bool:
 
 
 func to_save() -> Array:
-	return [id, grade, goods.duplicate(), twin, wait, left]
+	return [id, grade, goods.duplicate(), twin, wait, left, reach]
 
 
 ## Oder null, wenn es sie nicht mehr gibt.
@@ -64,5 +86,7 @@ static func from_save(data: Array) -> Quirk:
 	result.goods.assign(data[2])
 	result.twin = data[3]
 	result.wait = data[4]
-	result.left = data[5]
+	result.left = minf(data[5], result.step()) if result.id != &"folge" else 0.0
+	# Ältere Stände kennen die Kür nicht: Was dort eine schwere Pflicht war, ist jetzt eine.
+	result.reach = data[6] if data.size() > 6 else result.reach
 	return result

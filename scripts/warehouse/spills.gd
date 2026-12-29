@@ -19,6 +19,8 @@ const SPLASH := 0.06
 const DROPS := 26
 ## So lange läuft eine Flasche aus (s).
 const EMPTYING := 0.9
+## Anteil des Schaums, der nach je 0,2 s noch steht: Nach gut acht Sekunden ist er weg.
+const FOAM_KEEP := 0.93
 ## Fugen im Boden alle so viele Meter; darin steht die Flüssigkeit tiefer (mm).
 const JOINT_STEP := 6.0
 const JOINT_DEEP := 1.6
@@ -41,7 +43,7 @@ const KINDS := {
 	&"wasser": {"title": "Wasser", "color": Color(0.16, 0.17, 0.17), "dense": 0.4, "cloudy": 0.0, "thick": 2.2, "flow": 1.0, "rough": 0.03, "slick": 0.6, "sticky": 0.0, "foam": 0.0, "glass": Color(0.5, 0.6, 0.62)},
 	&"limo": {"title": "Limo", "color": Color(0.5, 0.27, 0.06), "dense": 0.5, "cloudy": 0.12, "thick": 2.6, "flow": 0.85, "rough": 0.05, "slick": 0.45, "sticky": 0.9, "foam": 0.35, "glass": Color(0.5, 0.6, 0.62)},
 	&"bier": {"title": "Bier", "color": Color(0.5, 0.29, 0.05), "dense": 0.6, "cloudy": 0.08, "thick": 2.5, "flow": 0.9, "rough": 0.06, "slick": 0.5, "sticky": 0.55, "foam": 1.0, "glass": Color(0.2, 0.08, 0.02)},
-	&"milch": {"title": "Milch", "color": Color(0.8, 0.79, 0.74), "dense": 0.98, "cloudy": 0.97, "thick": 2.9, "flow": 0.75, "rough": 0.12, "slick": 0.6, "sticky": 0.3, "foam": 0.12, "glass": Color(0.5, 0.6, 0.62)},
+	&"milch": {"title": "Milch", "color": Color(0.74, 0.73, 0.68), "dense": 0.98, "cloudy": 0.97, "thick": 2.9, "flow": 0.75, "rough": 0.12, "slick": 0.6, "sticky": 0.3, "foam": 0.12, "glass": Color(0.5, 0.6, 0.62)},
 	&"oel": {"title": "Öl", "color": Color(0.6, 0.45, 0.06), "dense": 0.55, "cloudy": 0.06, "thick": 3.6, "flow": 0.4, "rough": 0.02, "slick": 1.0, "sticky": 0.2, "foam": 0.0, "glass": Color(0.16, 0.22, 0.08)},
 	&"saft": {"title": "Saft", "color": Color(0.6, 0.35, 0.08), "dense": 0.8, "cloudy": 0.6, "thick": 2.7, "flow": 0.8, "rough": 0.08, "slick": 0.45, "sticky": 0.8, "foam": 0.0, "glass": Color(0.5, 0.6, 0.62)},
 }
@@ -148,8 +150,10 @@ static func smash(at: Vector3, kind: StringName, liters: float, direction := Vec
 	if _here == null:
 		return
 	pour(at, kind, liters, direction)
-	Noises.play(_here, SOUNDS.smash, at)
-	Shards.scatter(_here, at + Vector3(direction.x, 0, direction.z) * 0.06, KINDS[kind].glass)
+	Noises.play(_here, SOUNDS.smash, at, 0.0, 1.9)
+	var middle := at + Vector3(direction.x, 0, direction.z) * 0.06
+	Shards.scatter(_here, middle, KINDS[kind].glass, _here._landing)
+	GlassDust.put(_here, _here._landing(at, middle), KINDS[kind].glass)
 
 
 ## Höhe der Flüssigkeit in mm.
@@ -294,6 +298,19 @@ func _pour(at: Vector3, kind: StringName, liters: float, direction: Vector3) -> 
 	if float(KINDS[kind].foam) > 0.2:
 		Noises.play(self, SOUNDS.fizz, at)
 	spilled.emit(at, kind, liters)
+
+
+## Wo ein Bruchstück liegen bleibt: möglichst bei to, aber nie unter einer Palette oder hinter einer Wand.
+func _landing(from: Vector3, to: Vector3) -> Vector3:
+	var start := _open_spot(from)
+	if start < 0:
+		return Vector3(from.x, 0, from.z)
+	for part: float in [1.0, 0.5]:
+		var at := _place(start).lerp(to, part)
+		var cell := _cell(at)
+		if cell >= 0 and _is_free(cell) and _line_is_free(start, cell):
+			return Vector3(at.x, 0, at.z)
+	return _place(start) * Vector3(1, 0, 1)
 
 
 ## Das nächste freie Feld: Bricht die Flasche auf der Palette, läuft es daneben auf den Boden.
@@ -487,9 +504,9 @@ func _settle_foam(delta: float) -> void:
 	_foam_wait -= delta
 	if _foam_wait > 0.0 or _foamy.is_empty():
 		return
-	_foam_wait = 0.4
+	_foam_wait = 0.2
 	for cell: int in _foamy.keys():
-		_foam[cell] *= 0.985
+		_foam[cell] *= FOAM_KEEP
 		if _foam[cell] < 0.05 or _high[cell] <= 0.0:
 			_foam[cell] = 0.0
 			_foamy.erase(cell)
@@ -664,13 +681,19 @@ func to_save() -> Dictionary:
 		more.append(_sort[cell])
 		more.append(int(_foam[cell] * 255.0))
 	return {"cells": cells, "high": high, "tones": tones, "more": more,
-			"shards": Shards.to_save(self)}
+			"shards": Shards.to_save(self), "dust": GlassDust.to_save(self)}
 
 
 func from_save(data: Dictionary) -> void:
 	_clear()
 	for entry: Array in data.get("shards", []):
-		Shards.put(self, entry[0], entry[1])
+		if entry.size() > 2:
+			Shards.put(self, entry[0], entry[1], entry[2])
+		else:
+			# Alter Spielstand: ein Haufen statt einzelner Teile
+			Shards.scatter(self, entry[0].origin, entry[1])
+	for entry: Array in data.get("dust", []):
+		GlassDust.put(self, entry[0], entry[1], entry[2])
 	if data.get("cells", PackedInt32Array()).is_empty():
 		return
 	_allocate()

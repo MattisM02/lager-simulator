@@ -90,6 +90,10 @@ const PLAIN := {"form": "karton", "board": KRAFT, "accent": Color(0.2, 0.2, 0.2)
 
 ## Bild mit allen Aufdrucken: je Packung ein Feld aus CELL Punkten, das letzte Feld ist weiß.
 const PRINTS := "res://assets/textures/packs.png"
+## Ansichten für die Ferne aus tools/pack_faces.gd: je Packung vorn, hinten, Seite, oben.
+const FACES := "res://assets/textures/pack_faces.png"
+const FACE_COLUMNS := 16
+const FACE_CELL := 128
 const CELL := 512
 const COLUMNS := 8
 ## Bereiche eines Feldes: Vorderseite, Schmalseite, Etikett und Oberseite des einzelnen Produkts.
@@ -105,6 +109,23 @@ const INSET := 3.0
 const SOFT := 0.004
 const TAPE := Color(0.7, 0.58, 0.38)
 
+static var _far := {}
+static var _far_material: StandardMaterial3D
+## Schadensstufen nach einem Sturz oder Wurf.
+enum Damage { WHOLE, DENTED, TORN, BURST }
+## Wie ein Stoff nachgibt: dent = Tiefe der Beule, fold = Knicke, sag = wie weit er geplatzt zusammensackt,
+## gap = Breite des Risses, fill = was darin zu sehen ist (0 dunkles Inneres, 1 heller Inhalt wie Streu).
+const GIVE := {
+	"karton": {"dent": 1.0, "fold": 1.0, "sag": 0.2, "gap": 1.0, "fill": 0.0},
+	"regalkarton": {"dent": 0.9, "fold": 1.0, "sag": 0.18, "gap": 1.0, "fill": 0.0},
+	"tablett": {"dent": 0.8, "fold": 0.6, "sag": 0.14, "gap": 0.9, "fill": 0.0},
+	"weinkarton": {"dent": 0.8, "fold": 1.0, "sag": 0.16, "gap": 1.1, "fill": 0.0},
+	"folie": {"dent": 0.9, "fold": 0.2, "sag": 0.16, "gap": 0.8, "fill": 0.3},
+	"sechser": {"dent": 1.0, "fold": 0.2, "sag": 0.16, "gap": 0.8, "fill": 0.3},
+	"kasten": {"dent": 0.45, "fold": 0.0, "sag": 0.06, "gap": 0.14, "fill": 0.0},
+	"sack": {"dent": 1.0, "fold": 0.0, "sag": 0.3, "gap": 1.3, "fill": 1.0},
+}
+
 static var _meshes := {}
 static var _material: ShaderMaterial
 
@@ -114,12 +135,25 @@ var _geo := Geo.new()
 var _look: Dictionary
 var _cell := 0
 var _crushed := false
+var _stage := Damage.WHOLE
 
 
 static func mesh(id: StringName, size: Vector3, crushed := false) -> ArrayMesh:
 	var key := [id, size, crushed]
 	if not _meshes.has(key):
 		_meshes[key] = PackModels.new().build(id, size, crushed)
+	return _meshes[key]
+
+
+## Nach einem Sturz: derselbe Körper mit Schaden, siehe Damage. Jede Stufe wird nur einmal gebaut, das Material ist dasselbe.
+static func damaged(id: StringName, size: Vector3, stage: Damage) -> ArrayMesh:
+	if stage == Damage.WHOLE:
+		return mesh(id, size)
+	var key := [id, size, "s%d" % stage]
+	if not _meshes.has(key):
+		var models := PackModels.new()
+		models._stage = stage
+		_meshes[key] = models.build(id, size)
 	return _meshes[key]
 
 
@@ -130,6 +164,46 @@ static func material() -> ShaderMaterial:
 		_material.set_shader_parameter("prints", load(PRINTS))
 		_material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 	return _material
+
+
+## Die Packung als Kasten aus fünf Bildern, für die Ferne.
+static func far_mesh(id: StringName, size: Vector3) -> ArrayMesh:
+	if _far.has(id):
+		return _far[id]
+	if _far_material == null:
+		_far_material = StandardMaterial3D.new()
+		_far_material.albedo_texture = load(FACES)
+		_far_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		_far_material.roughness = 0.8
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var index := PackedInt32Array()
+	var first := LOOKS.keys().find(id) * 4
+	# Bild, Blickrichtung aus dem Bild heraus, rechts im Bild
+	for face: Array in [[0, Vector3.BACK, Vector3.RIGHT], [1, Vector3.FORWARD, Vector3.LEFT], [2, Vector3.RIGHT, Vector3.FORWARD],
+			[2, Vector3.LEFT, Vector3.BACK], [3, Vector3.UP, Vector3.RIGHT]]:
+		var out: Vector3 = face[1]
+		var right: Vector3 = face[2]
+		var up := out.cross(right)
+		var cell: int = first + face[0]
+		var base := points.size()
+		for corner: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+			points.append((out + right * corner.x + up * corner.y) * size / 2 + Vector3.UP * size.y / 2)
+			normals.append(out)
+			uvs.append((Vector2(cell % FACE_COLUMNS, cell / FACE_COLUMNS) + Vector2(0.5, 0.5) + Vector2(corner.x, -corner.y) * 0.48) / FACE_COLUMNS)
+		index.append_array([base, base + 1, base + 2, base, base + 2, base + 3])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = index
+	var result := ArrayMesh.new()
+	result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	result.surface_set_material(0, _far_material)
+	_far[id] = result
+	return result
 
 
 static func rows() -> int:
@@ -159,7 +233,64 @@ func build(id: StringName, size: Vector3, crushed := false) -> ArrayMesh:
 	_fit(size)
 	if crushed:
 		_geo.bend(_crush.bind(size))
+	if _stage != Damage.WHOLE:
+		_break(size)
 	return _geo.mesh_with_lods()
+
+
+## Schaden an der vorderen oberen Ecke, je nach Stoff: Pappe knickt und reißt faserig auf, Folie dehnt sich weiter
+## und reißt an der Kante entlang, ein Sack sackt zusammen und wird am Bauch aufgeschlitzt.
+func _break(size: Vector3) -> void:
+	var part := _part()
+	var soft: Dictionary = GIVE.get(_look.form, GIVE.karton)
+	var least := minf(size.x, minf(size.y, size.z))
+	var side := 1.0 if posmod(_cell, 2) == 0 else -1.0
+	var corner := Vector3(side * size.x / 2, size.y, size.z / 2)
+	var radius: float = least * [0.0, 0.75, 0.95, 1.1][_stage]
+	var push: Vector3 = Vector3(-side * 0.55, -0.75, -0.6) * least * float(soft.dent) * [0.0, 0.3, 0.42, 0.5][_stage]
+	var zone := AABB(corner - Vector3.ONE * radius, Vector3.ONE * radius * 2.0)
+	Geo._split(part, maxf(radius / 5.5, 0.022), zone)
+	if _stage == Damage.BURST:
+		_geo.bend(_burst.bind(size, float(soft.sag)))
+	# Der Riss läuft von der Ecke die Kante hinunter und quer über die Vorderseite.
+	var from := corner
+	var to := Vector3(side * size.x * 0.5, size.y * 0.35, size.z / 2)
+	var over := Vector3(-side * size.x * (0.05 if _stage == Damage.TORN else 0.32), size.y * 0.92, size.z / 2)
+	var sack: bool = _look.form == "sack"
+	if sack:
+		Geo._split(part, 0.045, AABB(Vector3(-size.x * 0.25, size.y * 0.5, -size.z * 0.3), Vector3(size.x * 0.65, size.y, size.z * 0.6)))
+		from = Vector3(side * size.x * 0.3, size.y, size.z * 0.12)
+		to = Vector3(-side * size.x * 0.1, size.y, -size.z * 0.1)
+		over = from
+	var width := least * float(soft.gap) * (0.16 if _stage == Damage.TORN else 0.3)
+	part.marks.resize(part.points.size())
+	var rest := part.points.duplicate()
+	for i in part.points.size():
+		var at := rest[i]
+		var give := pow(maxf(1.0 - at.distance_squared_to(corner) / (radius * radius), 0.0), 1.5)
+		# Kein glatter Trichter: Pappe faltet sich in Stufen.
+		give *= 1.0 + 0.22 * sin(at.x * 90.0 + at.y * 60.0) * float(soft.fold)
+		part.points[i] = at + push * give
+		if give > 0.0:
+			part.normals[i] = (part.normals[i] + push.normalized() * give * 0.9).normalized()
+		if _stage >= Damage.TORN:
+			if sack and at.y > size.y * 0.4:
+				at.y = size.y
+			var away := minf(_off_line(at, from, to), _off_line(at, from, over))
+			part.marks[i] = Vector2(clampf(1.0 - away / (width * 3.0), 0.0, 1.0), float(soft.fill))
+
+
+static func _off_line(at: Vector3, from: Vector3, to: Vector3) -> float:
+	return at.distance_to(Geometry3D.get_closest_point_to_segment(at, from, to))
+
+
+## Geplatzt: sackt zusammen, die Seiten quellen, der Deckel steht schief.
+static func _burst(at: Vector3, size: Vector3, sag: float) -> Vector3:
+	var t := at.y / size.y
+	var u := at.x / size.x * 2.0
+	var v := at.z / size.z * 2.0
+	var bulge := 1.0 + 0.09 * sin(t * PI) + 0.015 * sin(t * 17.0 + u * 4.0)
+	return Vector3(at.x * bulge, at.y * (1.0 - t * sag * (0.7 + 0.2 * u + 0.25 * maxf(1.0 - v * v, 0.0))), at.z * bulge)
 
 
 ## Zieht das Modell auf den letzten halben Millimeter genau auf das Maß aus dem Katalog.

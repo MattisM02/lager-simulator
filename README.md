@@ -18,7 +18,7 @@ Spielbarer Prototyp mit einem kompletten Ablauf:
 
 Ein Tag im Lager: Um kurz vor sechs steht man am Auto, geht über die Außentreppe hinein, zieht sich um (E am gelben Spind) und
 stempelt ein. Erst dann laufen Aufträge, Fristen und Personal. Um 15 Uhr ist Feierabend: Angefangenes fertig machen, ausstempeln,
-nach Hause fahren, Tagesbilanz. Wege am Morgen und Abend überspringt gedrückt gehaltenes Enter (Pad: A). Die Uhr steht oben rechts.
+nach Hause fahren (knapp eine Minute am Steuer, wer ruhig fährt, bekommt 2 % des Tages dazu), Tagesbilanz. Wege am Morgen und Abend überspringt gedrückt gehaltenes Enter (Pad: A). Die Uhr steht oben rechts.
 
 Rundherum:
 - Ausbauten im Laden (U), Lagerstufen, Ziele, Meilensteine und endlose Aufgaben
@@ -36,7 +36,9 @@ Rundherum:
 - Regalware: 63 Artikel, jeder in seiner eigenen Verpackung, liegt im Regal und kommt mit der Lagerstufe ins Sortiment (`scripts/warehouse/packs.gd`). Ein Auftrag ist entweder Obst oder Regalware, das Zeichen auf der Karte sagt es
 - Regalware stapelt man selbst: Vorschau in Grün, Gelb oder Rot mit eigener Form, Q dreht, E setzt, mit leeren Händen nimmt E sie wieder. Es zählen Auflage, Belastbarkeit, Schwerpunkt und Überstand; die ersten drei Paletten sind nachsichtig
 - Schlechte Stapel neigen sich und knarzen, dann fällt nur, was betroffen ist. Heiles hebt man auf, Bruch und Scherben kommen in den Müllbehälter, die Lache saugt die Scheuersaugmaschine auf. Der Auftrag bleibt immer erfüllbar
-- Volle, ebene Lagen bringen Trinkgeld, ein dichter, heiler Stapel eine Prämie; Eingedrücktes kostet
+- Vor dem Sturz pocht ein roter Rahmen um die Stelle, an der es liegt. Wer entlastet oder beim Fahren langsamer wird, rettet den Stapel
+- Volle, ebene Lagen bringen Trinkgeld, ein dichter, heiler Stapel eine Prämie, im Verband etwas mehr; Eingedrücktes kostet
+- Aufträge mischen mit der Lagerstufe mehr Formen und Sorten und weniger Gleiches
 - Lagerart je Ware: `"store"` in `scripts/warehouse/goods.gd` steht auf `&"boden"` oder `&"regal"`. Regale gibt es zu kaufen, sobald eine Ware hineingehört
 - Lagen, Kisten je Griff, Gangbreite, Sorten und Löhne: benannte Werte in `scripts/game/balance.gd`
 - Die Planung beginnt mit Bodenreihe, BT und Ware; nach dem ersten Auftrag kommen die übrigen Kacheln dazu
@@ -57,7 +59,8 @@ Rundherum:
 - Beim Bauen steht an der Vorschau, warum etwas nicht passt; Flächen, die frei bleiben müssen, sind schraffiert
 - Ein Rahmen zeigt beim Packen die Kiste, um die es geht: grün, wenn der Auftrag sie braucht, rot, wenn nicht
 - Kisten am Boden: überall abstellen und wieder aufheben, je Druck auf E das eine Teil, das man ansieht; vom Fahrzeug aus kommt Bestelltes gleich auf die eigene Palette
-- Werfen: Kisten fliegen je nach Gewicht 2 bis 4 m. Sauber auf dem nächsten Platz der Palette gelandet zählen sie, hart aufgeprallt gehen sie kaputt; Mitarbeiter treten zur Seite
+- Werfen: Kisten fliegen je nach Gewicht 2 bis 4 m. Sauber auf dem nächsten Platz der Palette gelandet zählen sie, hart aufgeprallt gehen sie kaputt; Mitarbeiter treten zur Seite Schweres holt langsamer aus, Punkte zeigen nur den Anfang der Bahn (Zielhilfe aus: keine), Anlauf trägt weiter. Je nach Aufprall ist die Packung verbeult, aufgerissen oder geplatzt.
+- Fahren: Unter Last fährt alles träger, in vollem Einschlag wird jedes Fahrzeug von selbst langsamer. Werte (`curve`, `LOAD_…`) in `balance.gd`
 - Aufräumen: Stück für Stück, Heiles in die Hände, Kaputtes in den Sack an der Hüfte; der ist schnell voll und wird am Behälter mit einem Griff leer. Zeichen darüber sagen, was wohin gehört, und was hinter Regalen landet, rutscht heraus
 - Falsch Gepacktes kommt mit einem Griff wieder heraus, auch wenn es unten im Stapel steckt
 - BT auf Ruf: Ausbau ab Lagerstufe 7, 12 und 17 (6.000, 25.000, 90.000 €), sobald der Tragegurt voll ausgebaut ist. Der zuletzt gefahrene BT kommt samt Palette; in der letzten Stufe fährt er beim Packen mit und mit leeren Händen schon zur nächsten Ware voraus
@@ -116,6 +119,7 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 - Prüfbogen der Oberfläche: misst jeden Baustein in allen Zuständen und vier Auflösungen gegen seine optische Mitte und vergrößert ihn mit Fadenkreuz: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/ui_proof.gd -- <ordner>`
 - Den ersten Auftrag nur nach den Anzeigen spielen lassen, mit Protokoll jeder Anzeige: `godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <ordner> [pad]`
 - Bedienhilfen messen (Sekunden und Tastendrücke mit und ohne): `godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/measure_handling.gd`
+- Fahrzeuge vergleichen (Tempo, Anfahren, Bremsweg, Kreis, leer und schwer): `godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/measure_driving.gd`
 - Einzelne Tests: hinten `-- <Teil des Namens>` anhängen
 - Spielszenen fotografieren: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/tour.gd -- entwuerfe/<ordner>`
 - Grafik vergleichen: `godot --path . --audio-driver Dummy --screen 1 --resolution 1920x1080 -s res://tools/gallery.gd -- entwuerfe/<ordner>` zeigt ein volles Lager aus festen Blickwinkeln und misst je Bild Draw Calls, Dreiecke und Grafikzeit (`stufe=0..2`, `standort=0..4`, `regen=1`, `nur=halle,hof`)
@@ -169,9 +173,11 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 Ein neuer Test ist eine Methode `test_*` in `tests/<name>_test.gd` (`extends TestCase`).
 Engine-Fehler und Warnungen machen einen Test ebenfalls rot.
 
-Arbeitstag: `scripts/day/` (`day.gd` Ablauf, `entrance.gd` Gebäude, `rooms.gd` Einrichtung, `office.gd` Chefbüro, `pinboard.gd` Pinnwand, `meeting.gd` Stehkreis, `day_sounds.gd` Geräusche, `swing_door.gd` Türen),
+Arbeitstag: `scripts/day/` (`day.gd` Ablauf, `entrance.gd` Gebäude, `rooms.gd` Einrichtung, `office.gd` Chefbüro, `pinboard.gd` Pinnwand, `meeting.gd` Stehkreis, `swing_door.gd` Türen, `drive.gd` Heimfahrt als Rechnung, `drive_scene.gd` ihre Welt, `ui/drive_view.gd` Bild und Tasten; Werte `DRIVE_*`),
 Anzeige in `scripts/ui/day_view.gd` und `meeting_view.gd`. Eine neue Ansage ist eine Zeile in `briefing.gd` (FOCUS), ein neuer Tag eine in `variety.gd` (DAYS), ein neuer Aushang eine in `pinboard.gd` (NOTES);
 Zeiten in `balance.gd` unter „Arbeitstag". Ganze Tage spielt `tools/play_day.gd`, Bilder der Räume macht `tools/day_pictures.gd`.
+
+Mehrspieler: Tag, Uhr, Ansage und Ziel liegen nur in `Day`. Der Host schickt `day.shared()`, der Gast ruft damit `day.follow()`. Entschieden wird allein beim Host: `open_shift()`, `_stamp_out()`, `go_on()`. Die Heimfahrt fährt jeder für sich (`Drive` ist je Tag für alle gleich). Den Zuschlag zahlt `come_home(calm)`, gemeinsam also nur beim Host; `go_on()` erst, wenn alle zu Hause sind.
 
 ## Gameplay einstellen
 Tempo, Preise, Löhne, Auftragsraten und Ausbauten stehen alle in `scripts/game/balance.gd`: Zahl ändern, Spiel neu starten.
@@ -181,14 +187,17 @@ Ziele und Aufgaben stehen oben in `scripts/game/progress.gd`, Ein- und Verkaufsp
 Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung andere Zahlen erwarten.
 
 ## Abwechslung und Langzeitkurve
-- Aufträge haben manchmal eine Besonderheit (Zeichen auf der Auftragskarte): **Stapelfolge** (Reihenfolge von unten), **Zerbrechlich** (sanft bremsen, weite Kurven), **Doppelfuhre** (zwei Paletten kurz nacheinander), **Abholfenster** (verladen, solange der Abholer da ist). Gelingt sie, zahlt der Auftrag mehr; sonst gibt es den normalen Lohn. Wer sie oft schafft, bekommt sie schwerer, später mehrere zugleich.
+- Aufträge haben manchmal eine Besonderheit (Zeichen auf der Auftragskarte): **Stapelfolge** (Reihenfolge von unten), **Zerbrechlich** (sanft bremsen, weite Kurven), **Doppelfuhre** (zwei Paletten kurz nacheinander), **Abholfenster** (verladen, solange der Abholer da ist). Gelingt sie, zahlt der Auftrag mehr; sonst gibt es den normalen Lohn. Wer sie oft schafft, bekommt sie schwerer, später mehrere zugleich. Verlangt wird höchstens Stufe 3; darüber ist Kür (goldener Zuschlag): Wer schneller oder ruhiger ist, bekommt mehr, sonst bleibt der normale Zuschlag. `QUIRK_MUST` und `BRAVURA_AFTER` in `balance.gd`
 - Jeder Tag kann eine eigene Regel haben (Zeichen oben rechts), etwa Erntetag, Großkunde oder Betriebsausflug.
 - Alles steht als Tabelle in `scripts/game/variety.gd`: `QUIRKS`, `PAIRS`, `DAYS`. Eine neue Zeile ist neuer Inhalt; nur eine ganz neue Art Besonderheit braucht dazu eine Prüfung in `quirk.gd`. Häufigkeit, Tageslänge und Schwellen: Abschnitt „Abwechslung“ in `balance.gd`
+- „Zu Gast“ ist ein Tag mit der Eigenheit eines anderen Standorts (`guest` in `DAYS`)
+- Geworfene Kisten: Trifft eine hart auf eine Palette, muss nur `pallet.jolted = true` gesetzt werden, dann ist „Zerbrechlich“ verspielt wie nach einem Anstoßen
 - Jeder Standort arbeitet anders (`PLACES` in derselben Datei): Hafen mit vielen Sorten und Stapelfolge, Güterbahnhof mit drei Aufträgen auf einmal zum selben Tor, Flughafen mit Abholfenstern und mehr Eile, Autobahnkreuz mit empfindlicher Ware
 - Fristen von Doppelfuhre und Abholfenster: `PAIR_TIMES` und `WINDOW_TIMES` in `balance.gd`, dahinter das Ziel `DEADLINE_EASY`/`DEADLINE_HARD`
 - Der Arbeitstag gibt den Takt vor: `Day.season()` ist der Tag der Langzeitkurve, `Day.open_shift(tag, schwerpunkt)` beginnt ihn nach der Ansage. Alle Fristen laufen nur in der Schicht (`Game._run_shift`).
 - Kurve ausrechnen, ohne zu spielen: `godot --headless --path . -s res://tools/curve.gd -- stunden=50 liste`. Zeigt je Spielertyp Einkommen, Käufe, Neues und die längste Strecke ohne Neues; Annahmen oben in `tools/curve_model.gd`
 - Den Bot mit Besonderheiten spielen lassen: `tools/play_first_order.gd -- <ordner> auftraege=10 saat=1 besonders typ=normal tag=zwilling`; Bilder der Anzeige: `tools/quirk_pictures.gd -- <ordner>`
+- Den Bot Stunden am Stück spielen lassen, mit Einkaufen, Ausbauen, Personal und Umzug: `tools/play_long.gd -- <ordner> stunden=4 typ=normal saat=1`. Er kauft nach derselben Regel wie die Rechnung; was nachgestellt ist, steht oben in der Datei
 - Konzept für die Zeit danach: `entwuerfe/langzeit.md`
 
 ### Deutsch und Englisch

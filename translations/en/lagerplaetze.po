@@ -48,9 +48,6 @@ msgstr "Load 200 crates"
 msgid "Verlade 4.000 Kisten"
 msgstr "Load 4,000 crates"
 
-msgid "WA 3 offen, +%d %% je Auftrag"
-msgstr "WA 3 open, +%d%% per order"
-
 msgid "Reihe voll: jetzt +%s Erlös durch volle Reihen."
 msgstr "Row complete: now +%s revenue from full rows."
 

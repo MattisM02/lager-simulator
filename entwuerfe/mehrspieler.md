@@ -51,9 +51,6 @@ Wo der Zustand liegt und was am einen Spieler hing.
 5. A: „Los geht's“. Zum Reden auf beiden Pause, Einstellungen, Stimme, „Sprechtaste“ wählen und T halten.
 6. Kopfhörer aufsetzen, sonst hört jeder sich selbst über den anderen. Findet B die Runde nicht, steht das Netz in Windows meist auf „Öffentlich“.
 
-## Offen beim nächsten Hereinholen von testversion
-- Westen und Helme mit Nummer aus dem Grafik-Zweig: in `RemotePlayer.equip` nach jedem `equip()` `_avatar.mark_player(nummer)`, Namensschild und Liste mit `PlayerLook.of(nummer).vest`. `NetRules.COLORS` entfällt.
-
 ## Übers Internet: drei Wege
 Im lokalen Netz reicht der Code allein. Draußen muss jemand den Code kennen und beiden die Adresse nennen, und viele Router lassen eine direkte Verbindung nicht zu. Preise nachgesehen am 28.12.2026.
 

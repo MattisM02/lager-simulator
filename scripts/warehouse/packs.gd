@@ -74,7 +74,7 @@ const CATALOG := {
 }
 
 ## Damit fängt das Regallager an; danach kommt aus jeder Gruppe reihum eine dazu.
-const FIRST: Array[StringName] = [&"mehl", &"rotwein", &"wasser", &"penne", &"milch", &"muesli", &"toastbrot", &"toilettenpapier"]
+const FIRST: Array[StringName] = [&"mehl", &"rotwein", &"wasser", &"penne", &"milch", &"muesli", &"toastbrot", &"toilettenpapier", &"zucker", &"tomaten"]
 
 ## Diese greift man nur als halbes Viertel: die kleinen Steine, mit denen man Lücken füllt.
 const SMALL: Array[StringName] = [&"tee", &"schokolade", &"salz", &"nusscreme", &"sekt", &"gurkenglas", &"zahnpasta", &"zucker", &"kaffee", &"erbsen"]
@@ -134,6 +134,16 @@ static func spot(id: StringName, i: int) -> Transform3D:
 			i / layer * size.y, (column / how[1] - (how[2] - 1) / 2.0) * step.y))
 
 
+## Ein Kasten mit Bildern statt des Modells, für die Ferne.
+static func far_mesh(id: StringName) -> ArrayMesh:
+	return PackModels.far_mesh(id, CATALOG[id].size)
+
+
 ## Alle Packungen teilen sich ein Material. crushed: eingedrückt, wenn zu viel darauf steht.
 static func mesh(id: StringName, crushed := false) -> ArrayMesh:
 	return PackModels.mesh(id, CATALOG[id].size, crushed)
+
+
+## Beschädigt nach Sturz oder Wurf: verbeult, aufgerissen oder geplatzt.
+static func damaged(id: StringName, stage: PackModels.Damage) -> ArrayMesh:
+	return PackModels.damaged(id, CATALOG[id].size, stage)

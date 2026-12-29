@@ -463,6 +463,15 @@ func test_net_guide_counts_what_others_carry() -> void:
 	check(Guide.next_step(_game).get("note") == "1×", "Zu zweit: %s" % [Guide.next_step(_game)])
 	person.carried.append(good)
 	check(Guide.next_step(_game).is_empty(), "Schickt trotzdem los: %s" % [Guide.next_step(_game)])
+	# Jemand ist schneller aufgestiegen, das Letzte hat man aber selbst in der Hand: Es gehört noch darauf.
+	jack.load_pallet.add_crate(good)
+	person.carried.clear()
+	jack.driver = person
+	_game.player.carried.assign([good, good, good])
+	check(Guide.next_step(_game).get("sign") == &"abstellen", "Rest in der Hand vergessen: %s" % [Guide.next_step(_game)])
+	_game.player.carried.clear()
+	check(Guide.next_step(_game).get("sign") != &"abstellen", "Ohne Ware zum fremden BT: %s" % [Guide.next_step(_game)])
+	jack.driver = null
 
 
 func test_net_leaving_sets_everything_free() -> void:

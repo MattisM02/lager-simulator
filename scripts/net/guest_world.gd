@@ -464,7 +464,7 @@ func _turned(pallet: Pallet, at: Transform3D) -> Transform3D:
 
 
 func _fit_lying(id: int, state: Array, first: bool) -> void:
-	if state.size() > 3:
+	if state.size() > 4:
 		_fit_heap(id, state, first)
 		return
 	var crate := _known(id) as LooseCrate
@@ -479,6 +479,8 @@ func _fit_lying(id: int, state: Array, first: bool) -> void:
 		_learn(id, crate)
 	if state[2] and not crate.broken:
 		crate.crush()
+	if state[3] != crate.damage:
+		crate.damage = state[3]
 	if _own_throws.has(id):
 		return
 	# Fallen und rollen rechnet nur der Gastgeber.
@@ -713,7 +715,7 @@ func _fit_shards(list: Array) -> void:
 			shards.remove_from_group("shards")
 			shards.queue_free()
 	for entry: Array in there:
-		Shards.put(_game.spills, entry[0], entry[1])
+		Shards.put(_game.spills, entry[0], entry[1], entry[2])
 		Noises.play(_game, Spills.SOUNDS.smash, entry[0].origin)
 
 

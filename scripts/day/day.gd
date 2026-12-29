@@ -9,6 +9,8 @@ signal stepped(what: StringName)
 signal ended(result: Dictionary)
 ## Ein neuer Morgen am Auto.
 signal began(number: int)
+## Man steigt ins Auto: Wer die Fahrt zeigt, meldet sich danach mit come_home().
+signal leaving(drive: Drive)
 ## An der Tafel im Büro: die Ausbauten zeigen.
 signal board_used
 
@@ -124,7 +126,6 @@ func sun_tint() -> Color:
 ## Neuer Tag am Auto.
 func arrive() -> void:
 	running = true
-	_game.progress.variety.clocked = false
 	phase = Phase.MORNING
 	minutes = Balance.DAY_ARRIVE
 	changed = false
@@ -136,7 +137,7 @@ func arrive() -> void:
 	meeting.call_in()
 	_game.player.dress(false)
 	_put(Entrance.CAR_SPOT, Entrance.CAR_YAW)
-	DaySounds.play(_place, &"car_door", Entrance.CAR + Vector3.UP)
+	Noises.play(_place, &"car_door", Entrance.CAR + Vector3.UP)
 	began.emit(number)
 
 
@@ -192,6 +193,8 @@ func _process(delta: float) -> void:
 				_open_meeting()
 		Phase.WORK:
 			minutes = minf(minutes + delta * (Balance.DAY_END - Balance.DAY_START) / Balance.DAY_LENGTH, Balance.DAY_LATEST)
+			if _nodding:
+				meeting.tick()
 			if is_over() and not _said_end:
 				_said_end = true
 				stepped.emit(&"feierabend")
@@ -220,7 +223,7 @@ func _skip(delta: float) -> void:
 		return
 	skipping = 0.0
 	if phase == Phase.EVENING:
-		_go_home()
+		_go_home(false)
 		return
 	# Die Ansage selbst macht man immer; mit zweimal Bestätigen ist sie fertig.
 	if phase == Phase.MORNING:
@@ -234,7 +237,7 @@ func _stamp() -> void:
 	phase = Phase.MEETING
 	minutes = Balance.DAY_START
 	_place.punch()
-	DaySounds.play(_place, &"punch_clock", Entrance.CLOCK + Vector3.UP * 1.3)
+	Noises.play(_place, &"punch_clock", Entrance.CLOCK + Vector3.UP * 1.3)
 	stepped.emit(&"stempeln")
 
 
@@ -247,10 +250,14 @@ func _open_meeting() -> void:
 
 ## Die Ansage ist gemacht: Der gewählte Tag beginnt, siehe Variety und Briefing.
 func open_shift(day: StringName, on: StringName) -> void:
+	goal = Briefing.target(on, _last)
+	_begin(season(), day, on)
+
+
+func _begin(at: int, day: StringName, on: StringName) -> void:
 	focus = on
-	goal = Briefing.target(focus, _last)
 	_apply_focus()
-	_game.progress.variety.begin_day(season(), day)
+	_game.progress.variety.begin_day(at, day)
 	phase = Phase.WORK
 	_game.start_shift()
 	stepped.emit(&"ansage")
@@ -294,15 +301,24 @@ func _stamp_out() -> void:
 	_put_back()
 	phase = Phase.EVENING
 	_place.punch()
-	DaySounds.play(_place, &"punch_clock", Entrance.CLOCK + Vector3.UP * 1.3)
+	Noises.play(_place, &"punch_clock", Entrance.CLOCK + Vector3.UP * 1.3)
 	stepped.emit(&"ausstempeln")
 
 
-## Der Tag wird abgerechnet. Weiter geht es mit go_on().
-func _go_home() -> void:
+## Ab ins Auto. Ohne Fahrt, oder wenn niemand sie zeigt, steht man gleich in der Bilanz.
+func _go_home(ride := true) -> void:
 	phase = Phase.HOME
+	stepped.emit(&"heimfahrt")
+	if ride and not leaving.get_connections().is_empty():
+		leaving.emit(Drive.new(number))
+		return
 	for id: StringName in [&"keys", &"car_door", &"car_start"]:
-		DaySounds.play(_place, id, Entrance.CAR + Vector3.UP)
+		Noises.play(_place, id, Entrance.CAR + Vector3.UP)
+	come_home()
+
+
+## Der Tag wird abgerechnet. calm: wie ruhig die Fahrt war, −1 ohne Fahrt. Weiter geht es mit go_on().
+func come_home(calm := -1.0) -> void:
 	var result := {"number": number, "before": _last}
 	if focus != &"":
 		var done := reached_goal()
@@ -310,12 +326,15 @@ func _go_home() -> void:
 		if bonus > 0:
 			_game.pay_goal(bonus)
 		result["goal"] = {"focus": focus, "done": done, "target": goal, "bonus": bonus}
+	var extra := Drive.bonus(calm, _game.progress.stat(&"earned") - int(_before.get(&"earned", 0)))
+	if extra > 0:
+		_game.pay_goal(extra)
+		result["ride"] = extra
 	_last = {}
 	for id in COUNTED + MEASURED:
 		_last[id] = Briefing.count(_game.progress, id) - int(_before.get(id, 0))
 	for id in COUNTED:
 		result[id] = _last[id]
-	stepped.emit(&"heimfahrt")
 	ended.emit(result)
 
 
@@ -386,13 +405,13 @@ func use() -> bool:
 func _change(spot: Vector3) -> void:
 	_busy = CHANGE_TIME
 	_place.swing_locker(spot)
-	DaySounds.play(_place, &"locker_open", spot + Vector3.UP)
-	DaySounds.play(_place, &"clothes", spot + Vector3.UP)
+	Noises.play(_place, &"locker_open", spot + Vector3.UP)
+	Noises.play(_place, &"clothes", spot + Vector3.UP)
 	stepped.emit(&"umziehen")
 	await get_tree().create_timer(CHANGE_TIME * 0.6).timeout
 	changed = true
 	_game.player.dress(true)
-	DaySounds.play(_place, &"locker_close", spot + Vector3.UP)
+	Noises.play(_place, &"locker_close", spot + Vector3.UP)
 
 
 ## Nächster Schritt des Tages für den Wegweiser, leer während der Arbeit.
@@ -458,3 +477,28 @@ func from_save(data: Dictionary) -> void:
 	if _before.is_empty():
 		_count()
 	_said_end = minutes >= Balance.DAY_END
+
+
+# --- Mehrspieler --------------------------------------------------------------------------------
+
+
+## Was für alle gleich ist: Tag, Uhr, Ansage und Ziel. Wer umgezogen ist oder schon im Kreis steht, weiß jeder selbst.
+## Der Host schickt das, sooft er will; entschieden wird nur in open_shift(), _stamp_out() und go_on().
+func shared() -> Dictionary:
+	var variety := _game.progress.variety
+	return {"number": number, "minutes": minutes, "working": is_working(), "season": variety.day, "today": variety.today, "focus": focus, "goal": goal}
+
+
+## Beim Gast: übernimmt den Stand des Hosts. Beginnt dort die Schicht, beginnt sie hier auch.
+func follow(state: Dictionary) -> void:
+	if state.number > number:
+		number = state.number
+		arrive()
+	minutes = state.minutes
+	goal = state.goal
+	if state.working and phase in [Phase.MORNING, Phase.MEETING]:
+		changed = true
+		_game.player.dress(true)
+		meeting.is_open = false
+		meeting.closed.emit()
+		_begin(state.season, state.today, state.focus)

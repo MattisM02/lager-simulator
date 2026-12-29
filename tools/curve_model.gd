@@ -267,8 +267,13 @@ func _quirk_pay(order: Order) -> float:
 			_note("verbunden %s" % id, &"koennen")
 	for quirk in order.quirks:
 		if rng.randf() < float(_type.quirk) * pow(HARDER, quirk.grade):
-			result *= quirk.pay()
-			progress.variety.succeed(quirk.id, quirk.grade)
+			# Kür: Jede Stufe darüber gelingt seltener, versucht wird sie immer.
+			var at := quirk.grade
+			while at < quirk.reach and rng.randf() < float(_type.quirk) * HARDER:
+				at += 1
+			var factor: float = Variety.QUIRKS[quirk.id].pay[at]
+			result *= 1.0 + (factor - 1.0) * (2.0 if quirk.id == &"paar" else 1.0)
+			progress.variety.succeed(quirk.id, at)
 	return result
 
 
@@ -325,17 +330,26 @@ func _shop() -> void:
 
 ## Neues zuerst, sonst der Rat des Kaufberaters, dazwischen Handliches.
 func _wish() -> StringName:
+	return wish(progress, money, _type.save, _seen, income_per_minute() / 60.0)
+
+
+## Auch für den Bot, der dieselben Stunden wirklich spielt (tools/play_long.gd): Beide kaufen gleich ein.
+static func wish(progress: Progress, money: float, save: float, seen: Dictionary, per_second: float) -> StringName:
 	for id: StringName in Progress.UPGRADES:
-		if progress.is_open(id) and not _seen.has("ausbau %s" % id) and progress.price(id) * float(_type.save) <= money:
+		if progress.is_open(id) and not seen.has("ausbau %s" % id) and progress.price(id) * save <= money:
 			return id
 	for id: StringName in [&"tragen", &"antrieb", &"schuhe", &"hydraulik"]:
 		if progress.is_open(id) and progress.price(id) <= money * HANDY:
 			return id
-	return progress.best_buy(roundi(money), income_per_minute() / 60.0)
+	return progress.best_buy(roundi(money), per_second)
+
+
+static func wants_to_move(progress: Progress) -> bool:
+	return progress.can_move() and progress.stars_ahead() >= maxi(1, ceili(progress.stars * 0.25))
 
 
 func _maybe_move() -> void:
-	if not progress.can_move() or progress.stars_ahead() < maxi(1, ceili(progress.stars * 0.25)):
+	if not wants_to_move(progress):
 		return
 	var had := Progress.luggage(progress.stars)
 	progress.move()

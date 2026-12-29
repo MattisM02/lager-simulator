@@ -95,16 +95,32 @@ func _everything_fits(language: int) -> void:
 			var screen := _hud._root.get_viewport_rect().grow(1)
 			_apart([_hud._status, _hud._orders], screen, where)
 			_hud.toggle_shop()
+			# Beim Öffnen federt das Fenster kurz.
+			await _frames(20)
+			var head := Vector2.ZERO
 			for page in 3:
 				_hud._shop._show_page(page)
 				await _frames(4)
+				var tab := _hud._shop._tabs[0].global_position
+				check(page == 0 or absf(tab.x - head.x) < 1.0 and absf(tab.y - head.y) < 1.0, "Reiter rückt beim Umblättern, Seite %d bei %s: %s statt %s" % [page, where, tab, head])
+				head = tab if page == 0 else head
+				if page:
+					# Auch wenn sich die Größe ändert, während diese Seite offen ist.
+					Settings.change(&"groesse", 1)
+					await _frames(3)
+					Settings.change(&"groesse", choice)
+					await _frames(3)
 				check(screen.encloses(_hud._shop._window.get_global_rect()),
 						"Laden ragt hinaus, Seite %d bei %s: %s in %s" % [page, where, _hud._shop._window.get_global_rect(), screen])
+				check(page != 1 or not _hud._shop._scroll.clip_contents, "Meilensteine angeschnitten bei %s" % where)
+				var more: Shop.More = _hud._shop.find_children("*", "", true, false).filter(func(part: Node) -> bool: return part is Shop.More).front()
+				check((more.modulate.a == 1.0) == (more.left() > 1.0), "Anschnitt ohne Hinweis, Seite %d bei %s" % [page, where])
 			_hud.toggle_shop()
 			_game.player.rig.toggle_plan()
 			await _frames(30)
 			_apart([_hud._status, _hud._orders, _hud._plan], screen, where + " Planung")
 			check_fits(_hud._plan)
+			check(absf(_hud._plan.size.x - _hud._plan.get_combined_minimum_size().x) < 1.0, "Leere Ränder an der Leiste bei %s" % where)
 			_game.player.rig.toggle_plan()
 			await _frames(30)
 			_hud._pause.open()
@@ -123,6 +139,18 @@ func _apart(parts: Array[Control], screen: Rect2, where: String) -> void:
 		check(screen.encloses(mine), "%s ragt hinaus bei %s: %s in %s" % [parts[i], where, mine, screen])
 		for other: Control in parts.slice(i + 1):
 			check(not mine.intersects(other.get_global_rect()), "%s überdeckt %s bei %s: %s %s" % [parts[i], other, where, mine, other.get_global_rect()])
+
+
+## Vor der Begrüßung tritt alles andere zurück.
+func test_scale_welcome_stands_alone() -> void:
+	await _start()
+	_hud._notices.show_level(5, _game.progress)
+	_hud._welcome.open({"gone": 8040.0, "seconds": 8040.0, "amount": 12345}, 2)
+	await _frames(3)
+	check(not _hud._status.visible and not _hud._orders.visible and not _hud._notices.banner().visible, "Hinter der Begrüßung steht noch etwas")
+	_hud._welcome.hide()
+	await _frames(3)
+	check(_hud._status.visible and _hud._orders.visible and _hud._notices.banner().visible, "Nach der Begrüßung fehlt etwas")
 
 
 ## Macht die Schriften der Oberfläche um ein Fünftel breiter und gibt die alten zurück.

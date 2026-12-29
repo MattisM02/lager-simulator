@@ -291,6 +291,10 @@ func _process(delta: float) -> void:
 			_note.text = tr("Ziehen versetzt %s") % tr(STORES[_hovered.kind()].the)
 			_note.modulate = Color.WHITE
 			_note.global_position = _hovered.global_position - rig.camera.global_basis.y * 2.3
+			# Läge das hinter der Leiste, steht es über dem Regal statt darunter.
+			var bar := get_tree().get_first_node_in_group("plan_bar") as PlanBar
+			if bar and Crew.tag_rect(_note, rig.camera).end.y > bar.get_global_rect().position.y - Ui.GAP - bar.strip.size.y:
+				_note.global_position = _hovered.global_position + rig.camera.global_basis.y * 2.3
 			_fit_note()
 	else:
 		_mark_doomed(rack_at(mouse_on_floor()) if tool == &"abriss" else null)

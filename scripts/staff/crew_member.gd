@@ -19,6 +19,9 @@ const SIDESTEP := 1.6
 const BOOST := Balance.BOOST
 const BOOST_REST := Balance.BOOST_REST
 const BOOST_PACE := Balance.BOOST_PACE
+## So lange steht ein Satz über dem Kopf, und so lange bewegt sich dabei der Mund (Sekunden).
+const SPEECH_TIME := 1.8
+const TALK_TIME := 0.9
 const GOLD := Color(1.0, 0.8, 0.25)
 
 var order: Order
@@ -48,6 +51,10 @@ var _far_shadow := FarShadow.new(self)
 var _hands: Array[MeshInstance3D] = []
 ## Wohin man in der Pause schaut.
 var rest_look := Vector3.INF
+## Dorthin wendet sich in der Besprechung der Kopf. Unendlich heißt geradeaus.
+var heeds := Vector3.INF
+var _in_meeting := false
+var _head := 0.0
 var tag: Label3D
 ## Zu Fuß: kleines Namensschild mit Balken, nur in der Nähe und nicht durch Regale hindurch.
 var badge: Label3D
@@ -62,7 +69,7 @@ var _boost_rest := 0.0
 ## Über dem Kopf: angespornt, oder in der Planung unter der Maus.
 var _spur: Label3D
 var pointed := false
-var _speech: Label3D
+var _speech: Speech
 var _wait := 0.0
 
 
@@ -142,6 +149,8 @@ func rest(way: PackedVector3Array) -> void:
 	_wait = 0.0
 	_legs.clear()
 	_home = way
+	_in_meeting = false
+	heeds = Vector3.INF
 
 
 ## Am Morgen in den Kreis, nach so vielen Sekunden. centre: wohin man dort schaut.
@@ -149,6 +158,7 @@ func gather(path: PackedVector3Array, centre: Vector3, wait: float) -> void:
 	rest(path)
 	rest_look = centre
 	_wait = wait
+	_in_meeting = true
 
 
 ## Der Rest des Wegs entfällt.
@@ -162,19 +172,18 @@ func arrive_now() -> void:
 ## Kurzer Satz über dem Kopf.
 func say(text: String, wait := 0.0) -> void:
 	if _speech == null:
-		_speech = make_tag(self, Vector3(0, 2.08, 0))
-		_speech.pixel_size *= 0.34
-	_speech.text = text
-	_speech.modulate.a = 0.0
-	_speech.outline_modulate.a = 0.0
-	_speech.show()
+		_speech = Speech.new()
+		_speech.position.y = 2.12
+		add_child(_speech)
+	_speech.show_text(text)
 	var tween := create_tween()
 	tween.tween_interval(maxf(wait, 0.01))
-	tween.tween_property(_speech, "modulate:a", 1.0, 0.15)
-	tween.parallel().tween_property(_speech, "outline_modulate:a", 1.0, 0.15)
-	tween.tween_interval(1.7)
-	tween.tween_property(_speech, "modulate:a", 0.0, 0.3)
-	tween.parallel().tween_property(_speech, "outline_modulate:a", 0.0, 0.3)
+	tween.tween_callback(_avatar.talk.bind(true))
+	tween.tween_method(_speech.fade, 0.0, 1.0, 0.15)
+	tween.tween_interval(TALK_TIME)
+	tween.tween_callback(_avatar.talk.bind(false))
+	tween.tween_interval(SPEECH_TIME - TALK_TIME)
+	tween.tween_method(_speech.fade, 1.0, 0.0, 0.3)
 	tween.tween_callback(_speech.hide)
 
 
@@ -334,8 +343,18 @@ func work(delta: float, seconds: float) -> void:
 			_hands[i].transform = Transform3D(Basis.IDENTITY, Vector3(0, 0.95, -0.52)) * Transform3D(Basis.IDENTITY, Stack.cell(good, i)) if Goods.is_pack(good) \
 					else _crate_in_hand(i)
 	_far_shadow.update()
-	_avatar.has_break = is_resting()
-	_avatar.update(null, minf(speed, 5.0), held > 0, 0.0, false)
+	# In der Besprechung steht jeder in seiner Haltung da, ohne Becher vor dem Gesicht.
+	_avatar.has_break = is_resting() and not _in_meeting
+	_avatar.update(null, minf(speed, 5.0), held > 0, _head_turn(delta) if _in_meeting else 0.0, false)
+
+
+## Kopfdrehung zu dem, dem man zuhört.
+func _head_turn(delta: float) -> float:
+	var goal := 0.0
+	if heeds.is_finite() and _home.size() <= 1:
+		goal = clampf(angle_difference(rotation.y, atan2(position.x - heeds.x, position.z - heeds.z)), -1.0, 1.0)
+	_head = lerpf(_head, goal, 1.0 - exp(-5.0 * delta))
+	return _head
 
 
 static func _crate_in_hand(i: int) -> Transform3D:
@@ -390,8 +409,11 @@ func show_tag(amount: float) -> void:
 	if tag.visible:
 		tag.transparency = 1.0 - amount
 		# Wie weit die Arbeit ist, zeigt der Balken der Karte.
-		tag.text = tr("%s anspornen") % title() if boost <= 0.0 and pointed and can_be_cheered() \
-				else (nickname if order else tr("%s: Pause") % nickname) + ("  ×2" if boost > 0.0 else "")
+		tag.text = nickname if order else tr("%s: Pause") % nickname
+		if boost > 0.0:
+			tag.text += "  ×2"
+		elif pointed and can_be_cheered():
+			tag.text = tr("%s anspornen") % title()
 	_spur.visible = boost > 0.0 and amount < 0.5
 	_show_badge(amount)
 	_spur.text = "×2  %d s" % ceili(boost)

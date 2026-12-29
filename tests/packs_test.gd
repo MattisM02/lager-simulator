@@ -49,15 +49,52 @@ func test_crushed_packs_sag_but_keep_their_place() -> void:
 		check(box.size.x < size.x * 1.2 and box.size.z < size.z * 1.12, "%s quillt auf %s auf" % [id, box.size])
 
 
+func test_damage_grows_in_stages() -> void:
+	for id: StringName in Packs.CATALOG:
+		var size: Vector3 = Packs.CATALOG[id].size
+		var whole := Packs.damaged(id, PackModels.Damage.WHOLE)
+		for stage: PackModels.Damage in [PackModels.Damage.DENTED, PackModels.Damage.TORN, PackModels.Damage.BURST]:
+			var mesh := Packs.damaged(id, stage)
+			var box := mesh.get_aabb().size
+			check(mesh.get_surface_count() == 1 and mesh.surface_get_material(0) == whole.surface_get_material(0), "%s Stufe %d braucht ein eigenes Material" % [id, stage])
+			check(box.y > size.y * 0.4 and box.y < size.y * 1.15, "%s Stufe %d ist %.2f statt %.2f hoch" % [id, stage, box.y, size.y])
+			check(box.x < size.x * 1.35 and box.z < size.z * 1.35, "%s Stufe %d quillt auf %s auf" % [id, stage, box])
+			check(Packs.damaged(id, stage) == mesh, "%s Stufe %d wird jedes Mal neu gebaut" % [id, stage])
+			var torn := 0.0
+			var marks: Variant = mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+			if marks != null:
+				for mark: Vector2 in marks:
+					torn = maxf(torn, mark.x)
+			check((torn > 0.5) == (stage > PackModels.Damage.DENTED), "%s Stufe %d: Riss %.2f" % [id, stage, torn])
+
+
 func test_a_pack_without_a_look_becomes_a_plain_carton() -> void:
 	var mesh := PackModels.mesh(&"gibt_es_nicht", Vector3(0.4, 0.3, 0.2))
 	check(mesh.get_aabb().size.is_equal_approx(Vector3(0.4, 0.3, 0.2)), "schlichter Karton hat falsches Maß")
 
 
 func test_prints_belong_to_the_catalog() -> void:
+	check(FileAccess.get_file_as_string("res://assets/textures/pack_faces.key") == PackModels.print_key(), "Fernansichten veraltet: tools/pack_faces.gd laufen lassen")
 	check(FileAccess.get_file_as_string("res://assets/textures/packs.key") == PackModels.print_key(), "Aufdrucke veraltet: tools/pack_prints.gd laufen lassen")
 	var sheet: Texture2D = load(PackModels.PRINTS)
 	check(sheet.get_size() == Vector2(PackModels.COLUMNS, PackModels.rows()) * PackModels.CELL, "Bild ist %s groß" % sheet.get_size())
+
+
+## Ferne Paletten sind wenige Dreiecke und teilen sich Netz und Schatten, sonst fasst der Renderer sie nicht zusammen.
+func test_far_pallets_are_cheap_and_shared() -> void:
+	for good in Packs.listing():
+		var mesh := Packs.far_mesh(good)
+		check(mesh.get_aabb().size.is_equal_approx(Packs.CATALOG[good].size), "%s: Kasten für die Ferne hat falsches Maß" % good)
+		check(mesh.surface_get_array_index_len(0) == 30, "%s: Kasten hat zu viele Dreiecke" % good)
+	var a := PackView.new()
+	var b := PackView.new()
+	a.show_sorted(&"marmelade", 120)
+	b.show_sorted(&"marmelade", 120)
+	check(a._block.mesh == b._block.mesh and a._block_shadow.mesh == b._block_shadow.mesh, "Gleiche Paletten haben eigene Netze")
+	b.show_sorted(&"marmelade", 60)
+	check(a._block.mesh != b._block.mesh and b._block.mesh.get_aabb().size.y < a._block.mesh.get_aabb().size.y, "Halbe Palette sieht in der Ferne voll aus")
+	a.free()
+	b.free()
 
 
 func test_every_pack_has_a_voice_and_harder_is_louder() -> void:

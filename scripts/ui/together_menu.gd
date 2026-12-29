@@ -244,7 +244,7 @@ static func show_people(list: VBoxContainer, session: NetSession) -> void:
 		var dot := Panel.new()
 		dot.custom_minimum_size = Vector2(12, 12)
 		dot.size_flags_vertical = SIZE_SHRINK_CENTER
-		dot.add_theme_stylebox_override("panel", Ui.box(NetRules.COLORS[posmod(peers[i], NetRules.COLORS.size())] if here else Color.TRANSPARENT, 6, 0,
+		dot.add_theme_stylebox_override("panel", Ui.box(PlayerLook.of(peers[i]).vest if here else Color.TRANSPARENT, 6, 0,
 				Color.TRANSPARENT if here else Ui.FAINT))
 		row.add_child(dot)
 		var who := Ui.label(row, Ui.BODY, Ui.TEXT if here else Ui.FAINT)

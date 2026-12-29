@@ -2,7 +2,7 @@ class_name NetRules
 ## Alle Stellwerte des Mehrspielermodus an einem Ort. Zeiten in Sekunden, Längen in Metern, Größen in Bytes.
 
 ## Ändert sich, was über die Leitung geht, steigt diese Zahl: Verschiedene Stände spielen nicht zusammen.
-const PROTOCOL := 3
+const PROTOCOL := 4
 ## Mit dem Gastgeber.
 const MAX_PLAYERS := 4
 const CODE_LENGTH := 6
@@ -110,5 +110,3 @@ const WET_EVERY := 3.0
 const OWN_THROW := 2.5
 ## Verliert eine fremde Kiste zwischen zwei Ständen so viel Tempo (m/s), hört man den Aufprall.
 const THUD := 1.5
-## Helm und Weste je Platz, der Gastgeber zuerst.
-const COLORS: Array[Color] = [Color(1.0, 0.7, 0.1), Color(0.15, 0.5, 1.0), Color(0.95, 0.25, 0.2), Color(0.3, 0.85, 0.4)]
