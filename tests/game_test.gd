@@ -3395,7 +3395,7 @@ func test_whole_crank_turns_load_creaks_and_empty_jack_coasts_without_motor() ->
 
 func test_whole_hand_jack_walks_along_and_its_tiller_snaps_up() -> void:
 	await _start()
-	var jack: PalletJack = _vehicle("BT")
+	var jack: PalletJack = _vehicle("Ameise")
 	# Die Klasse HandJack kommt aus einem anderen Zweig.
 	jack.sounds._hand = true
 	var heard := func(id: StringName) -> bool:

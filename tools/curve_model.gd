@@ -32,12 +32,19 @@ const SUPPLY := 24.0 / 600.0
 const STORING_MOST := 3
 ## Was man sich neben den Ausbauten einmal anschafft: Preis und ab welcher Lagerstufe der Spieler daran denkt.
 const EXTRAS: Array[Dictionary] = [
-	{"id": &"halle_1", "price": Balance.EXTENSION_PRICE, "level": 4},
-	{"id": &"grosser_bt", "price": Balance.LONG_JACK.price, "level": 6},
-	{"id": &"halle_2", "price": Balance.EXTENSION_PRICE, "level": 8},
-	{"id": &"halle_3", "price": Balance.EXTENSION_PRICE, "level": 11},
-	{"id": &"halle_4", "price": Balance.EXTENSION_PRICE, "level": 14},
+	{"id": &"ameise", "price": Balance.PALLET_JACK.price, "level": 1},
+	{"id": &"lange_ameise", "price": 3500, "level": 5},
+	{"id": &"grosser_bt", "price": Balance.LONG_JACK.price, "level": 8},
 ]
+## So viele Minuten spart man höchstens auf einen neuen Bereich.
+const SAVES_FOR := 12.0
+## So viel länger dauert eine Palette mit der Hand-Ameise.
+const HAND_JACK := 1.35
+## Wer an der knappsten Stelle hilft, in der Reihenfolge, in der man es versucht.
+const HELP := {
+	&"packen": [&"kommi_doppel", &"kuehl_profi", &"personal", &"kommi_hand"], &"stapler": [&"fahrer_stapler"],
+	&"bt": [&"fahrer_bt"], &"platz": [&"gang", &"obst", &"aktuell"], &"kunden": [&"auftraege"],
+}
 ## Vorschläge, die es im Spiel nicht gibt, nur zum Durchrechnen mit curve.gd probe=<Name>. Je Standort einmal zu kaufen.
 ## store: so viel vom eigenen Einlagern fällt weg. supply: so viel mehr schafft das Personal.
 ## Tor: Obergrenze, 77 statt 56 bei immer leerem Wareneingang.
@@ -68,12 +75,12 @@ var news: Array[Dictionary] = []
 var hours: Array[Dictionary] = []
 var own_orders := 0
 var own_pay := 0.0
+var wages := 0.0
 var staff_orders := 0
 
 var _type: Dictionary
 var _seen := {}
 var _extras := 0
-var _halls := 0
 var player := &""
 var _drawn: Array[Order] = []
 ## Der Vorschlag, der mitgerechnet wird (TRIALS), und ob er an diesem Standort schon steht.
@@ -199,7 +206,7 @@ static func packing_time(who: StringName, now: Progress, halls: int) -> float:
 
 ## Ein eigener Auftrag samt allem, was währenddessen nebenher läuft.
 func _cycle() -> void:
-	var packing := packing_time(player, progress, _halls)
+	var packing := packing_time(player, progress, progress.count(&"gang")) * (HAND_JACK if _extras == 0 else 1.0)
 	var storing: float = float(_type.store) / lerpf(1.0, progress.drive_factor(&"stapler") * progress.fork_factor(&"stapler"), 0.5)
 	var pallets := clampi(progress.count(&"personal"), 1, STORING_MOST)
 	storing *= pallets
@@ -215,6 +222,9 @@ func _cycle() -> void:
 	var before := money
 	time += span
 	_pass_day(span)
+	var due := progress.wages_due(roundi(money), span / Balance.DAY_LENGTH)
+	money -= due
+	wages += due
 	_own_order(span)
 	for i in pallets if _type.store > 0.0 else 0:
 		_store_pallet()
@@ -338,7 +348,11 @@ func _own_order(seconds: float) -> void:
 		payouts.append(time)
 		return
 	if _job_left == 0:
-		_job_size = 1 if own_orders == 1 else maxi(Order.smallest_job(progress.level) - 1, 1) if rng.randf() < 0.33 else Order.job_size(progress.level, rng)
+		_job_size = 1 if own_orders == 1 else Order.job_size(progress.level, rng)
+		# Wer absieht, dass der große heute nicht mehr fertig wird, nimmt den kleineren.
+		var since: float = time - (payouts.back() if payouts else 0.0)
+		if own_orders > 1 and (rng.randf() < 0.33 or since + _job_size * seconds > Balance.DAY_LENGTH * 1.3):
+			_job_size = Order.small_job(progress.level, seconds)
 		_job_left = _job_size
 		_job_pay = 0.0
 		_job_from = time - seconds
@@ -412,11 +426,11 @@ func _store_pallet() -> void:
 ## Was das Personal in dieser Zeit schafft: höchstens, was es packen kann, und höchstens, was hereinkommt.
 func _staff(span: float) -> void:
 	var people := progress.count(&"personal")
-	if people == 0:
+	var links := progress.chain()
+	links.erase(&"kunden")
+	if links[&"packen"] <= 0.0:
 		return
-	var pace := 0.0
-	for i in people:
-		pace += progress.skill_pace(i)
+	var pace: float = links.values().min()
 	_due += maxf(minf(span * pace * progress.variety.effect(&"staff") / progress.work_time(),
 			span * minf(1.0 / (progress.order_interval() * progress.variety.effect(&"interval")), SUPPLY * (float(trial.supply) if _has_trial else 1.0) * (float(STOWER.supply) if progress.count(&"einlagerer") else 1.0)) - 1.0), 0.0)
 	while _due >= 1.0:
@@ -425,24 +439,35 @@ func _staff(span: float) -> void:
 		_buy_goods(order)
 		var size := Order.job_size(progress.level, rng)
 		var pay := _base(order) * (1.0 + _truck(size)) * (1.0 + Balance.JOB_BONUS[size])
+		# Kühlware packen nur die Spezialisten.
+		if rng.randf() < progress.count(&"kuehl_profi") / links[&"packen"]:
+			pay *= Balance.COOL_PAY
 		money += pay
 		progress.ship(order.sold(), roundi(pay), false)
-		progress.train(rng.randi_range(0, people - 1), 1)
+		if people:
+			progress.train(rng.randi_range(0, people - 1), 1)
 		staff_orders += 1
 
 
 func _shop() -> void:
 	if is_inf(_type.save):
 		return
-	if _extras < EXTRAS.size() and progress.level >= EXTRAS[_extras].level and money >= EXTRAS[_extras].price * 2.0:
+	if _extras < EXTRAS.size() and progress.level >= EXTRAS[_extras].level and money >= EXTRAS[_extras].price * (2.0 if _extras else 1.1):
 		money -= EXTRAS[_extras].price
 		_note("anschaffung %s" % EXTRAS[_extras].id, &"gross")
-		_halls += int(String(EXTRAS[_extras].id).begins_with("halle"))
 		_extras += 1
 	if trial and not _has_trial and progress.level >= int(trial.level) and money >= float(trial.price) * float(_type.save):
 		money -= trial.price
 		_has_trial = true
 		_note("vorschlag", &"gross")
+	if _extras == 0:
+		# Erst Gang 1, dann die Ameise zum Mitfahren, dann alles andere.
+		if progress.count(&"gang") == 0 and progress.stat(&"shipped") > 0 and money >= progress.price(&"gang"):
+			_acquire(&"gang")
+		return
+	_shop_zones()
+	if _saves_up():
+		return
 	for i in 5:
 		var id := _wish()
 		if id == &"" or money < progress.price(id) * float(_type.save):
@@ -453,6 +478,44 @@ func _shop() -> void:
 			Hall.express = true
 		_note("ausbau %s" % id, &"gross")
 		_note("ausbau %s %d" % [id, progress.count(id)], &"zahl")
+
+
+## Bereiche und Rollen: Neues, sobald es bequem geht, sonst Hilfe an der knappsten Stelle.
+func _shop_zones() -> void:
+	for table: Dictionary in [Balance.ZONES, Balance.ROLES]:
+		for id: StringName in table:
+			if progress.count(id) == 0 and progress.is_open(id) and money >= progress.price(id) * float(_type.save):
+				_acquire(id)
+			elif id == &"gang" and progress.is_open(id) and money >= progress.price(id) * float(_type.save):
+				_acquire(id)
+	if _saves_up():
+		return
+	for i in 3:
+		var help: Array = HELP[progress.bottleneck()].filter(func(id: StringName) -> bool:
+			return progress.is_open(id) and money >= progress.price(id) * float(_type.save))
+		if help.is_empty():
+			return
+		_acquire(help[0])
+
+
+## Auf einen neuen Bereich spart man, wenn er in ein paar Minuten zu haben ist.
+func _saves_up() -> bool:
+	for id: StringName in Balance.ZONES:
+		if progress.is_open(id) and (progress.count(id) == 0 or id == &"gang"):
+			var short := progress.price(id) * float(_type.save) - money
+			if short > 0.0 and short < income_per_minute() * SAVES_FOR:
+				return true
+	return false
+
+
+func _acquire(id: StringName) -> void:
+	money -= progress.price(id)
+	progress.add(id)
+	_note("bereich %s" % id, &"gross")
+	if Balance.ZONES.has(id):
+		_note("bereich %s %d" % [id, progress.count(id)], &"gross")
+	else:
+		_note("rolle %s %d" % [id, progress.count(id)], &"zahl")
 
 
 ## Neues zuerst, sonst der Rat des Kaufberaters, dazwischen Handliches.
@@ -490,7 +553,6 @@ func _maybe_move() -> void:
 	money = Balance.START_MONEY + Balance.STAR_MONEY * progress.stars
 	Hall.express = progress.count(&"tor") > 0
 	_extras = 0
-	_halls = 0
 	_has_trial = false
 	_number = 0
 	_timed = 0

@@ -6,7 +6,7 @@ class_name Balance
 
 # --- Start und Halle ---
 
-const START_MONEY := 1500
+const START_MONEY := 1200
 ## Startgeld obendrauf je Stern nach einem Umzug.
 const STAR_MONEY := 1000
 const RACK_PRICE := 450
@@ -225,6 +225,10 @@ const JOB_BONUS: Array[float] = [0.0, 0.0, 0.1, 0.15, 0.2, 0.25, 0.3]
 const LANE_ROOM := 8
 ## Sind alle Paletten da, aber nicht alle einwandfrei, kann man so viele Sekunden noch eine zurückholen.
 const JOB_GRACE := 6.0
+## Der kleinere Auftrag zur Auswahl soll in so vielen Sekunden zu schaffen sein: etwas weniger als ein Arbeitstag.
+const SMALL_JOB_TIME := 480.0
+## So stark zählt die neueste Palette für das gemerkte Tempo.
+const PALLET_TIME_LEARNS := 0.3
 ## Unperfekt abgegeben: Bezahlt wird der gelieferte Anteil, dazu geht dieser Teil vom Fehlenden ab. Falsches zählt nicht.
 const MISSING_CUT := 0.25
 ## Ein Stapel, der so wackelt (0 fest, 1 kippt), kostet so viel vom Lohn.
@@ -482,16 +486,15 @@ const AREAS := {
 # --- Bereiche der Halle, Rollen und Löhne ---
 
 ## Bereiche, die durch Investitionen dazukommen. Lage und Maße stehen in Areas. Gekauft wie ein Ausbau (game.buy_upgrade),
-## gleiche Felder wie UPGRADES, aber nicht im Ausbaubaum, sondern im Hallenplan.
+## „Sonstige ab“ gehört zu Gang 1. Gleiche Felder wie UPGRADES, aber nicht im Ausbaubaum, sondern im Hallenplan.
 const ZONES := {
 	&"gang": {"name": "Gang", "base": 400, "growth": 30.0, "max": 2, "level": 1, "levels": [1, 9]},
-	&"sonstiges": {"name": "Sonstige ab", "base": 900, "growth": 1.0, "max": 1, "level": 2, "needs": {&"gang": 1}},
 	&"obst": {"name": "Obst", "base": 1800, "growth": 1.0, "max": 1, "level": 3, "needs": {&"gang": 1}},
 	&"ladestation": {"name": "Ladestation", "base": 1200, "growth": 4.0, "max": 3, "level": 4},
 	&"presse": {"name": "Pappresse", "base": 4000, "growth": 1.0, "max": 1, "level": 6},
 	&"aktuell": {"name": "Aktuell", "base": 9000, "growth": 1.0, "max": 1, "level": 8, "needs": {&"obst": 1}},
-	&"kuehle": {"name": "Kühle", "base": 45000, "growth": 3.0, "max": 3, "level": 11, "needs": {&"gang": 2}},
-	&"rolltor": {"name": "Rolltor", "base": 30000, "growth": 1.0, "max": 1, "level": 12, "needs": {&"kuehle": 1}},
+	&"kuehle": {"name": "Kühle", "base": 32000, "growth": 3.0, "max": 3, "level": 11, "needs": {&"gang": 2}},
+	&"rolltor": {"name": "Rolltor", "base": 20000, "growth": 1.0, "max": 1, "level": 12, "needs": {&"kuehle": 1}},
 }
 ## Kühlware bringt so viel mal Verkaufspreis. Dafür ist der Kühlbereich-Spezialist der teuerste.
 const COOL_PAY := 1.5
@@ -506,11 +509,11 @@ const PRESS_PAY := 0.06
 ## pace: Tempo beim Kommissionieren gegenüber der Ameise, pallets: Paletten auf einmal.
 ## „personal“ ist der Kommissionierer mit Ameise: So heißt er in alten Spielständen.
 const ROLES := {
-	&"kommi_hand": {"name": "Kommissionierer mit Hand-Ameise", "base": 500, "growth": 1.7, "max": 4, "level": 2, "share": 0.10, "pace": 0.6, "pallets": 1},
+	&"kommi_hand": {"name": "Kommissionierer mit Hand-Ameise", "base": 400, "growth": 1.7, "max": 4, "level": 2, "share": 0.10, "pace": 0.6, "pallets": 1},
 	&"personal": {"name": "Kommissionierer mit Ameise", "base": 900, "growth": 1.9, "max": 8, "level": 3, "share": 0.20, "pace": 1.0, "pallets": 1},
 	&"kommi_doppel": {"name": "Kommissionierer mit Langer Ameise", "base": 9000, "growth": 1.9, "max": 6, "level": 8, "share": 0.32, "pace": 1.6, "pallets": 2},
 	&"fahrer_stapler": {"name": "Gabelstaplerfahrer", "base": 2500, "growth": 2.2, "max": 4, "level": 5, "share": 0.18, "pace": 0.0, "pallets": 1},
-	&"fahrer_bt": {"name": "BT-Fahrer", "base": 4000, "growth": 2.2, "max": 4, "level": 6, "share": 0.18, "pace": 0.0, "pallets": 3},
+	&"fahrer_bt": {"name": "BT-Fahrer", "base": 4000, "growth": 2.2, "max": 4, "level": 6, "needs": {&"gang": 1}, "share": 0.18, "pace": 0.0, "pallets": 3},
 	&"kuehl_profi": {"name": "Kühlbereich-Spezialist", "base": 30000, "growth": 2.0, "max": 4, "level": 11, "needs": {&"kuehle": 1}, "share": 0.40, "pace": 1.0, "pallets": 1},
 }
 ## Wie viele Kommissionierer mit Ameise jede Stelle der Kette versorgen kann. self: was der Spieler nebenher schafft, solange
