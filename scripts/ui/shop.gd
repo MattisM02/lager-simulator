@@ -220,6 +220,8 @@ func _fit() -> void:
 	for card: UpgradeCard in _cards.values():
 		card.custom_minimum_size.x = wide
 	_rate.visible = _rate.visible and not _narrow()
+	if _page > 0:
+		_seat_pages()
 	var frame := _window.get_combined_minimum_size().y - _scroll.custom_minimum_size.y
 	var room := size.y - 2 * Ui.MARGIN - frame
 	var need := _content.get_combined_minimum_size().y
@@ -337,9 +339,7 @@ func _ask_move(asking: bool) -> void:
 ## Auch diese Seite nimmt genau den Platz der Karten ein.
 func _show_page(page: int) -> void:
 	if page > 0 and _page == 0:
-		var room := _room()
-		_milestones.custom_minimum_size = room
-		_bonuses.custom_minimum_size = room
+		_seat_pages()
 	_let_go()
 	_ask_move(false)
 	_page = page
@@ -353,6 +353,11 @@ func _show_page(page: int) -> void:
 		_milestones.refresh(_game.progress)
 	elif page == 2:
 		_bonuses.refresh(_game.progress)
+
+
+func _seat_pages() -> void:
+	_milestones.custom_minimum_size = _room()
+	_bonuses.custom_minimum_size = _milestones.custom_minimum_size
 
 
 func _dress_tabs() -> void:
