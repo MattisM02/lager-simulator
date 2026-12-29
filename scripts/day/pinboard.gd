@@ -74,7 +74,7 @@ func _card(geo: Geo, id: StringName, at: Vector2, size: Vector2, turn: float, to
 
 ## Andere Sprache, andere Zettel.
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready() and not _texts.is_empty() and _game:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready() and not _texts.is_empty() and _game and _game.crew:
 		refresh()
 
 
