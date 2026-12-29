@@ -22,7 +22,7 @@ const REACH := 2.6
 ## Was man nicht ansieht, ist bis hier gemeint; genau voraus reicht es 0,7 m weiter.
 const NEAR := 1.9
 const MAX_CARRIED := Balance.MAX_CARRIED
-const FORK_LEVELS: Array[StringName] = [&"fork_level_1", &"fork_level_2", &"fork_level_3"]
+const FORK_LEVELS: Array[StringName] = [&"fork_level_1", &"fork_level_2", &"fork_level_3", &"fork_level_4", &"fork_level_5"]
 
 ## Aus für Werkzeuge, die die Szene zeigen, ohne die Maus zu übernehmen.
 @export var capture_mouse := true

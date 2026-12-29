@@ -70,6 +70,12 @@ msgstr "Level 2"
 msgid "Ebene 3"
 msgstr "Level 3"
 
+msgid "Ebene 4"
+msgstr "Level 4"
+
+msgid "Ebene 5"
+msgstr "Level 5"
+
 msgid "Objekt drehen"
 msgstr "Rotate object"
 

@@ -52,6 +52,8 @@ var has_fork := false
 ## Was Displays und Klemmbrett zeigen, wenn für einen selbst nichts zu packen ist (Game.pause_note).
 var pause_note := {"page": {"head": "NORDHUB", "big": "Pause", "rows": [["Alles verladen", &""]]}, "team": [], "free": false}
 var fork_max := 0.0
+var _fork_pace := FORK_SPEED
+var _fork_for := 0.0
 ## Zwischen diesen Höhen der Gabel sinkt das Tempo bis auf Balance.RAISED_PACE.
 var raised := Vector2(0.6, 2.5)
 ## Z-Lage der Lastmitte auf der Gabel.
@@ -803,6 +805,8 @@ func _move_fork(lift: float, delta: float) -> void:
 	if is_zero_approx(lift):
 		_fork_latched = false
 		if _fork_target < 0.0:
+			_fork_pace = FORK_SPEED
+			_fork_for = 0.0
 			return
 		lift = signf(_fork_target - fork_height)
 	else:
@@ -826,12 +830,14 @@ func _move_fork(lift: float, delta: float) -> void:
 		if not slot.is_empty():
 			_drop(slot.rack.slot_transform(slot.index), slot)
 			return
-	var step := FORK_SPEED * fork_factor * delta
+	_hasten(delta)
+	var step := _fork_pace * fork_factor * delta
 	var next := clampf(fork_height + lift * step, 0.0, fork_max)
 	if _fork_target >= 0.0:
 		next = move_toward(fork_height, _fork_target, step)
 		if is_equal_approx(next, _fork_target):
 			_fork_target = -1.0
+			_fork_for = 0.0
 	if next != fork_height and not contact.fork_free(next):
 		_fork_target = -1.0
 		return
@@ -843,6 +849,19 @@ func _move_fork(lift: float, delta: float) -> void:
 	_place_load_shape()
 	if load_pallet and lift < 0.0 and fork_height <= 0.0:
 		_drop(Transform3D(Basis(Vector3.UP, load_pallet.global_rotation.y), load_point()), {})
+
+
+## Kurze Hübe bleiben fein, auf langen holt die hohe Gabel auf.
+func _hasten(delta: float) -> void:
+	_fork_for += delta
+	if fork_max <= 1.0 or _fork_target < 0.0 and _fork_for < Balance.FORK_FINE:
+		_fork_pace = FORK_SPEED
+		return
+	var most := Balance.FORK_FAST
+	# Von selbst bremst sie vor der Ebene, und von Hand vor dem Boden und dem Anschlag.
+	var left := absf(_fork_target - fork_height) if _fork_target >= 0.0 else minf(fork_height, fork_max - fork_height) + 0.4
+	most = clampf(left * Balance.FORK_EASE, FORK_SPEED, most)
+	_fork_pace = minf(_fork_pace + Balance.FORK_GAIN * delta, most)
 
 
 ## Zu wenig weit drin: Die Palette kippelt auf den Gabelspitzen und bleibt stehen.

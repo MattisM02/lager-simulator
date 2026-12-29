@@ -379,6 +379,15 @@ const SPILL_DETOUR := 8.0
 const DIRT_RETURNS := 0.02
 ## So schnell heben und senken die Gabeln.
 const FORK_SPEED := 0.75
+## Stapler: höchster Hub (m) und so viel Luft bleibt darüber bis unters Dach, für eine volle Palette.
+const FORK_TOP := 9.5
+const FORK_AIR := 2.3
+## Auf langen Hüben wird die Gabel des Staplers schneller: Endtempo (m/s), Anlauf (m/s²), erst nach so viel Sekunden Taste.
+## Kurz vor der gewählten Ebene bremst sie wieder ab: höchstens Restweg mal FORK_EASE, nie langsamer als FORK_SPEED.
+const FORK_FAST := 1.8
+const FORK_GAIN := 1.6
+const FORK_FINE := 0.5
+const FORK_EASE := 2.4
 
 # --- Ausbauten ---
 

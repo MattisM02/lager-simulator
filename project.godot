@@ -162,6 +162,14 @@ fork_level_3={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":51)]
 }
+fork_level_4={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":52)]
+}
+fork_level_5={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"device":-1,"physical_keycode":53)]
+}
 scrub={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"device":-1,"physical_keycode":82)]
