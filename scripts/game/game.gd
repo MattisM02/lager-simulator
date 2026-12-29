@@ -874,7 +874,7 @@ func _known_extra(order: Order) -> int:
 
 
 func _demand_extra(order: Order) -> int:
-	return roundi(order.extra_for(demand, DEMAND_FACTOR) * progress.good_factor(demand))
+	return roundi(order.extra_for(demand, DEMAND_FACTOR) * progress.good_factor(demand) * (Balance.PROMO_PAY if progress.count(&"aktuell") else 1.0))
 
 
 ## Was auf jeden Auftrag gleich wirkt. Mit Serie, wenn man ihn selbst verlädt.

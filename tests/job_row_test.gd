@@ -2,27 +2,15 @@ extends TestCase
 ## Zeile der Auftragskarte für Aufträge über mehrere Paletten.
 
 
-class Part extends Order:
-	pass
-
-
-class Work extends RefCounted:
-	var size := 4
-	var staged: Array[Order] = []
-	var closing := 0.0
-
-	func amount() -> int:
-		return staged.size() * 120
-
-
-func _part(flaws := {}) -> Part:
-	var result := Part.new()
+func _part(flaws := {}) -> Order:
+	var result := Order.new()
 	result.flaws = flaws
 	return result
 
 
 func test_job_row_shows_each_pallet() -> void:
-	var job := Work.new()
+	var job := Job.new()
+	job.size = 4
 	var open := _part()
 	job.staged = [_part(), _part({"missing": 2})] as Array[Order]
 	check(JobRow.marks_of(job, open) == [JobRow.Mark.DONE, JobRow.Mark.FLAWED, JobRow.Mark.NOW, JobRow.Mark.OPEN], "Zeichen: %s" % [JobRow.marks_of(job, open)])
