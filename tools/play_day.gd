@@ -150,7 +150,7 @@ func _watch_still() -> void:
 ## Bei den Handgriffen des Tages zählt jeder Hinweis, sie liegen nie neben Paletten.
 func _means(step: Dictionary) -> bool:
 	# Hände voll, aber es liegt etwas zu viel: erst abstellen.
-	return step.sign in DAY_SIGNS or step.get("wrong", false) and not _player.carried.is_empty() or super(step)
+	return step.sign in DAY_SIGNS or step.get("wrong", false) and not _player.carried.is_empty() or not (step.get("note", "") == "umstapeln" and _is_ride(_hud._prompt_text.text)) and super(step)
 
 
 func _next_point(to: Vector3) -> Vector3:
@@ -161,6 +161,41 @@ func _next_point(to: Vector3) -> Vector3:
 	if _player.vehicle or not Entrance.covers(at) and at.x < Hall.EAST and at.distance_to(Entrance.HALL_SPOT) > 1.5 and to.y < 0.5:
 		return super(to if to.x < Hall.EAST else Entrance.HALL_SPOT)
 	return to
+
+
+## So viele Bilder sucht der Bot mit den Gabeln nach der Palette; ein Mensch braucht dafür höchstens so lange.
+const PATIENT := 40 * 60
+var _fumbles := 0
+
+
+## In engen Reihen rangiert der Bot schlechter als jeder Mensch: Dann steht die Palette nach der Zeit von selbst im Regal.
+func _store_by_hand() -> void:
+	var pallet := Guide._to_store(_player)
+	for rack: Store in get_nodes_in_group("stores"):
+		var index := rack.slots.find(null)
+		if pallet and index >= 0 and rack.takes(pallet):
+			pallet.global_transform = rack.slot_transform(index)
+			pallet.reset_physics_interpolation()
+			rack.put(pallet, index)
+			pallet.fresh = false
+			_game.progress.stats[&"stored"] = _game.progress.stat(&"stored") + 1
+			_happens("Eingelagert", "abgekürzt, %d frei" % _game.free_inbound_slots().size())
+			return
+
+
+## Umstapeln und ausstempeln geht nur zu Fuß.
+func _drive(step: Dictionary) -> void:
+	var storing: bool = step.get("text", "") == "Palette aufnehmen"
+	_fumbles = _fumbles + 1 if storing else 0
+	if _fumbles > PATIENT:
+		_fumbles = 0
+		_store_by_hand()
+	if step.get("note", "") != "umstapeln" and step.sign != &"uhr":
+		super(step)
+	elif absf(_player.vehicle.speed) > 0.2:
+		_move(&"brake")
+	else:
+		_tap("E", 3)
 
 
 static func _is_ride(text: String) -> bool:

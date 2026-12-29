@@ -924,6 +924,9 @@ func test_building_rain_comes_and_goes() -> void:
 	check(dry.call(truck.global_position + Vector3(0, 0, -6)), "Es regnet in den Lkw")
 	check(not dry.call(Vector3(0, 0, Hall.NORTH - 6)), "Der Hof bleibt trocken")
 	weather._left = 0.01
+	await _frames(3)
+	# Wie wolkig es danach ist, würfelt das Wetter; hier geht es um das Licht bei klarem Himmel.
+	weather.cover = 0.0
 	await _frames(int(Weather.GATHER * 60) + 60)
 	check(weather.rain == 0.0 and weather.wet > 0.5, "Nach dem Schauer ist der Hof sofort trocken: %.2f" % weather.wet)
 	check(is_equal_approx(_game.sun().light_energy, sun) and _game.environment().fog_light_color.is_equal_approx(fog), "Das Licht kommt nicht zurück")
