@@ -5,22 +5,55 @@ extends Node3D
 const CELL := 0.5
 ## So viele Felder je Bild, damit das Abtasten nicht ruckelt.
 const PER_FRAME := 500
+const RACKS_PER_FRAME := 12
 const HEAD_ROOM := Vector3(0.7, 1.2, 0.7)
 
 var _grid := AStarGrid2D.new()
 var _next := 0
 var _ready_once := false
+## Felder unter Regalen und Bodenreihen, für das laufende Abtasten, und Lagerplätze, die dafür noch fehlen.
+var _racked := {}
+var _racks: Array[Node] = []
 var _body := BoxShape3D.new()
+## Felder mit einer Lache und der Stand, von dem sie sind.
+var _wet := {}
+var _spills_seen := 0
 
 
-func _init() -> void:
-	_body.size = HEAD_ROOM
+## Felder mit losen Paletten und der Stand, von dem sie sind.
+var _piled := {}
+var _piles_seen := 0
+## Was als Hindernis gilt, und wer dabei nicht zählt.
+var _mask := Layers.WORLD
+var _pace := PER_FRAME
+var skip: Array[RID] = []
+## Was herumsteht und sich verschieben lässt: Darum führt jeder Weg herum. Ohne das gelten nur lose Paletten.
+var avoid: Surroundings
+var _blocked := {}
+## So viel Abstand halten Wege von dem, was herumsteht.
+var margin := Balance.CREW_BODY + 0.05
+var _blocks_seen := -1
+## Hält Abstand von Wänden und Regalen, wo Platz ist: Felder direkt daneben, und bis wohin sie bestimmt sind.
+var roomy := false
+var _edges := {}
+var _edge_next := 0
+
+
+## room: So viel Platz braucht, wer hier unterwegs ist; per_frame: Felder je Bild.
+func _init(room := HEAD_ROOM, mask := Layers.WORLD, per_frame := PER_FRAME) -> void:
+	_body.size = room
+	_mask = mask
+	_pace = per_frame
 	_grid.cell_size = Vector2(CELL, CELL)
 	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 
 
 func is_usable() -> bool:
 	return _ready_once
+
+
+func is_scanning() -> bool:
+	return _next < _grid.region.get_area()
 
 
 ## Nach jedem Umbau: alles neu abtasten. Bis dahin gelten die alten Wege weiter.
@@ -31,29 +64,134 @@ func scan(area: Rect2) -> void:
 		_grid.region = region
 		_grid.offset = Vector2.ZERO
 		_grid.update()
+		_spills_seen = -1
 	_next = 0
+	_racked.clear()
+	_racks = get_tree().get_nodes_in_group("stores")
+
+
+func _note_rack() -> void:
+	# Seit dem Umbau kann ein Lagerplatz wieder weg sein.
+	var found: Variant = _racks.pop_back()
+	if not is_instance_valid(found) or not found.is_inside_tree():
+		return
+	var rack: Store = found
+	var middle := _cell(rack.global_position)
+	var most := ceili((Store.LENGTH / 2 + 0.3) / CELL)
+	for x in range(-most, most + 1):
+		for y in range(-most, most + 1):
+			var cell := middle + Vector2i(x, y)
+			var local := rack.to_local(_place(cell)).abs()
+			if local.x < Store.LENGTH / 2 + 0.3 and local.z < rack.depth() / 2 + 0.3:
+				_racked[cell] = true
 
 
 func _physics_process(_delta: float) -> void:
 	var count := _grid.region.get_area()
 	if _next >= count:
+		if roomy and _edge_next < count:
+			_note_edges(count)
+		return
+	if _racks:
+		for i in mini(RACKS_PER_FRAME, _racks.size()):
+			_note_rack()
 		return
 	var space := get_world_3d().direct_space_state
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = _body
-	query.collision_mask = Layers.WORLD
-	# Unten stößt man nur an die Pfosten, zwischen den Paletten geht trotzdem niemand durch.
-	var racks := get_tree().get_nodes_in_group("racks")
-	for i in mini(PER_FRAME, count - _next):
+	query.collision_mask = _mask
+	query.exclude = skip
+	for i in mini(_pace, count - _next):
 		var cell := _grid.region.position + Vector2i(_next % _grid.region.size.x, _next / _grid.region.size.x)
 		query.transform.origin = _place(cell) + Vector3.UP * (0.15 + HEAD_ROOM.y / 2.0)
-		var in_rack := racks.any(func(rack: Rack) -> bool:
-			var local := (rack.to_local(_place(cell))).abs()
-			return local.x < Rack.LENGTH / 2 + 0.3 and local.z < Rack.DEPTH / 2 + 0.3)
-		_grid.set_point_solid(cell, in_rack or not space.intersect_shape(query, 1).is_empty())
+		# Unten stößt man nur an die Pfosten, zwischen den Paletten geht trotzdem niemand durch.
+		_grid.set_point_solid(cell, _racked.has(cell) or not space.intersect_shape(query, 1).is_empty())
 		_next += 1
 	if _next >= count:
 		_ready_once = true
+		_edge_next = 0
+
+
+## Felder neben etwas Festem kosten mehr: Niemand streift freiwillig am Regal entlang.
+func _note_edges(count: int) -> void:
+	for i in mini(_pace, count - _edge_next):
+		var cell := _grid.region.position + Vector2i(_edge_next % _grid.region.size.x, _edge_next / _grid.region.size.x)
+		_edge_next += 1
+		var beside := false
+		if not _grid.is_point_solid(cell):
+			for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				beside = beside or not _grid.is_in_boundsv(cell + way) or _grid.is_point_solid(cell + way)
+		if beside != _edges.has(cell):
+			if beside:
+				_edges[cell] = true
+			else:
+				_edges.erase(cell)
+			_weigh(cell)
+
+
+func _weigh(cell: Vector2i) -> void:
+	if not _grid.is_in_boundsv(cell):
+		return
+	var weight := Balance.CREW_WALL_DETOUR if _edges.has(cell) else 1.0
+	if _wet.has(cell):
+		weight = maxf(weight, Balance.SPILL_DETOUR)
+	if _piled.has(cell):
+		weight = maxf(weight, Balance.PALLET_DETOUR)
+	if _blocked.has(cell):
+		weight = maxf(weight, Balance.CREW_BLOCK_DETOUR)
+	_grid.set_point_weight_scale(cell, weight)
+
+
+## Trägt ein, wo Fahrzeuge und Paletten gerade stehen. Gesperrt ist nichts, sonst fände sich eingeparkt kein Weg.
+func _note_blocks() -> void:
+	if _blocks_seen == avoid.version:
+		return
+	_blocks_seen = avoid.version
+	var old := _blocked
+	_blocked = {}
+	for block in avoid.blocks:
+		if block.drives:
+			continue
+		var reach := ceili((block.half.length() + margin) / CELL)
+		var middle := _cell(Vector3(block.middle.x, 0, block.middle.y))
+		for x in range(-reach, reach + 1):
+			for y in range(-reach, reach + 1):
+				var cell := middle + Vector2i(x, y)
+				if block.gap(Vector2(cell) * CELL) < margin:
+					_blocked[cell] = true
+	for cell: Vector2i in old:
+		if not _blocked.has(cell):
+			_weigh(cell)
+	for cell: Vector2i in _blocked:
+		if not old.has(cell):
+			_weigh(cell)
+
+
+## Hier kam gerade jemand nicht durch: Bis sich das nächste Mal etwas verschiebt, führen Wege außen herum.
+func bar(at: Vector3, radius: float) -> void:
+	if avoid:
+		_note_blocks()
+	var middle := _cell(at)
+	var most := ceili(radius / CELL)
+	for x in range(-most, most + 1):
+		for y in range(-most, most + 1):
+			var cell := middle + Vector2i(x, y)
+			if _place(cell).distance_to(Vector3(at.x, 0, at.z)) < radius:
+				_blocked[cell] = true
+				_weigh(cell)
+
+
+## Steht inzwischen etwas auf diesem Weg?
+func is_cut(way: PackedVector3Array, from: Vector3) -> bool:
+	_note_blocks()
+	var at := from
+	for point in way:
+		var steps := ceili(at.distance_to(point) / CELL)
+		for i in range(1, steps):
+			if _blocked.has(_cell(at.lerp(point, i / float(steps)))):
+				return true
+		at = point
+	return false
 
 
 ## Wegpunkte auf dem Boden, Start und Ziel eingeschlossen. Ohne Weg geht es geradeaus.
@@ -61,6 +199,11 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var start := _free_cell(from)
 	var goal := _free_cell(to)
 	var result := PackedVector3Array([from])
+	_note_spills()
+	if _ready_once:
+		_note_pallets()
+		if avoid:
+			_note_blocks()
 	if _ready_once and start != goal:
 		var cells := _grid.get_id_path(start, goal, true)
 		# Geradeaus, wo nichts im Weg steht, statt im Zickzack von Feld zu Feld.
@@ -76,13 +219,81 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	return result
 
 
+## Um eine Lache geht man herum, wenn es geht.
+## Um lose Paletten geht es herum, wenn der Umweg nicht zu weit ist. Gesperrt sind sie nicht, sonst käme bei vollem
+## Wareneingang niemand mehr durch.
+func _note_pallets() -> void:
+	var there := []
+	for pallet: Node3D in get_tree().get_nodes_in_group("loose"):
+		if pallet is Pallet and (pallet as Pallet).collision_layer != 0 and pallet.global_position.y < 0.5:
+			there.append(pallet.global_transform)
+	var seen := hash([there, _spills_seen])
+	if seen == _piles_seen:
+		return
+	_piles_seen = seen
+	for cell: Vector2i in _piled:
+		if _grid.is_in_boundsv(cell):
+			_grid.set_point_weight_scale(cell, Balance.SPILL_DETOUR if _wet.has(cell) else 1.0)
+	_piled.clear()
+	for at: Transform3D in there:
+		var middle := _cell(at.origin)
+		for x in range(-2, 3):
+			for y in range(-2, 3):
+				var cell := middle + Vector2i(x, y)
+				var off := (at.affine_inverse() * _place(cell)).abs()
+				if off.x < Pallet.SIZE.x / 2 + 0.25 and off.z < Pallet.SIZE.z / 2 + 0.25 and _grid.is_in_boundsv(cell):
+					_piled[cell] = true
+					_grid.set_point_weight_scale(cell, Balance.PALLET_DETOUR)
+
+
+func _note_spills() -> void:
+	if _spills_seen == Spills.changes():
+		return
+	_spills_seen = Spills.changes()
+	var dry := _wet.keys()
+	_wet.clear()
+	for cell: Vector2i in dry:
+		_weigh(cell)
+	for place in Spills.wet_places(CELL):
+		var cell := _cell(place)
+		if _grid.is_in_boundsv(cell):
+			_wet[cell] = true
+			_weigh(cell)
+
+
 func is_free(at: Vector3) -> bool:
 	var cell := _cell(at)
 	return _grid.is_in_boundsv(cell) and not _grid.is_point_solid(cell)
 
 
+## Wie weit es von den Feldern ringsum bis to ist, in Metern: Feld -> Weg. Hört auf, sobald from sicher erreicht ist.
+func distances(to: Vector3, from: Vector3) -> Dictionary:
+	var first := _free_cell(to)
+	var last := _free_cell(from)
+	var result := {first: 0.0}
+	var row: Array[Vector2i] = [first]
+	var most := INF
+	while not row.is_empty():
+		var next: Array[Vector2i] = []
+		for cell in row:
+			var far: float = result[cell] + CELL
+			if far > most:
+				continue
+			for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				var other := cell + way
+				if not result.has(other) and _grid.is_in_boundsv(other) and not _grid.is_point_solid(other):
+					result[other] = far
+					next.append(other)
+					if other == last:
+						most = far + 6.0
+		row = next
+	return result
+
+
 func _free_cell(at: Vector3) -> Vector2i:
 	var cell := _cell(at).clamp(_grid.region.position, _grid.region.end - Vector2i.ONE)
+	if not _grid.is_point_solid(cell):
+		return cell
 	var best := cell
 	var least := INF
 	for x in range(-4, 5):
@@ -98,7 +309,9 @@ func _sees(from: Vector2i, to: Vector2i) -> bool:
 	var steps := maxi(absi(to.x - from.x), absi(to.y - from.y)) * 2
 	for i in range(1, steps):
 		var at := Vector2(from).lerp(Vector2(to), i / float(steps))
-		if _grid.is_point_solid(Vector2i(at.round())):
+		var cell := Vector2i(at.round())
+		if _grid.is_point_solid(cell) or (_wet.has(cell) and not _wet.has(from)) or (_piled.has(cell) and not _piled.has(from)) \
+				or (_blocked.has(cell) and not _blocked.has(from)) or (_edges.has(cell) and not _edges.has(from)):
 			return false
 	return true
 

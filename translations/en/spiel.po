@@ -1,0 +1,858 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Grafik: %s"
+msgstr "Graphics: %s"
+
+msgid "Grafik: %s (automatisch)"
+msgstr "Graphics: %s (automatic)"
+
+msgid "Zu teuer"
+msgstr "Too expensive"
+
+msgid "%s bestellt"
+msgstr "%s ordered"
+
+msgid "%s abbestellt: +%s"
+msgstr "%s cancelled: +%s"
+
+msgid "Halle voll ausgebaut"
+msgstr "Hall fully extended"
+
+msgid "Förderbahn läuft"
+msgstr "Conveyor running"
+
+msgid "Express-Tor WA 3 ist offen"
+msgstr "Express gate WA 3 is open"
+
+msgid "WA 3 offen"
+msgstr "WA 3 open"
+
+msgid "+%s/min"
+msgstr "+%s/min"
+
+msgid "Halle 2: Abschnitt %d von %d"
+msgstr "Hall 2: section %d of %d"
+
+msgid "Eilauftrag #%d verladen: +%s"
+msgstr "Rush order #%d loaded: +%s"
+
+msgid "Auftrag #%d verladen: +%s"
+msgstr "Order #%d loaded: +%s"
+
+msgid "Warenkunde  +%s"
+msgstr "Product knowledge  +%s"
+
+msgid "%s gefragt  +%s"
+msgstr "%s in demand  +%s"
+
+msgid "%d. in Serie  %s"
+msgstr "%d in a row  %s"
+
+msgid "Eilauftrag  %s"
+msgstr "Rush order  %s"
+
+msgid "Saubere Fahrt  %s"
+msgstr "Clean drive  %s"
+
+msgid "Fahrpraxis  +%d %%"
+msgstr "Driving practice  +%d%%"
+
+msgid "Regen  %s"
+msgstr "Rain  %s"
+
+msgid "Lohn  %s"
+msgstr "Pay  %s"
+
+msgid "Auftrag #%d eilt nicht mehr"
+msgstr "Order #%d is no longer a rush"
+
+msgid "%s: nicht mehr gefragt"
+msgstr "%s: no longer in demand"
+
+msgid "Kunden anrufen   ·   erst %d Aufträge verladen"
+msgstr "Call a customer   ·   load %d orders first"
+
+msgid "Leitung besetzt   ·   frei in %s"
+msgstr "Line busy   ·   free in %s"
+
+msgid "Kunden anrufen   ·   erst einen Auftrag verladen"
+msgstr "Call a customer   ·   load an order first"
+
+msgid "E  Kunden anrufen   ·   Auftrag %s"
+msgstr "E  Call a customer   ·   order %s"
+
+msgid "Stammkunde: Auftrag #%d zahlt %s"
+msgstr "Regular customer: order #%d pays %s"
+
+msgid "%s kommen mit dem nächsten Lkw"
+msgstr "%s arrive with the next truck"
+
+msgid "%s sind da"
+msgstr "%s are here"
+
+msgid "Auf geht's!"
+msgstr "Here we go!"
+
+msgid "Volle Kraft!"
+msgstr "Full power!"
+
+msgid "Los, %s!"
+msgstr "Go, %s!"
+
+msgid "%s, Stufe %d: packt %d %% schneller"
+msgstr "%s, level %d: packs %d%% faster"
+
+msgid "Stufe %d!"
+msgstr "Level %d!"
+
+msgid "Punktlandung!"
+msgstr "Spot on!"
+
+msgid "Volle Tour!"
+msgstr "Full round!"
+
+msgid "Eingelagert"
+msgstr "Stored"
+
+msgid "Angestoßen: keine saubere Fahrt"
+msgstr "Bumped: no clean drive"
+
+msgid "Kein Auftrag für WA %d"
+msgstr "No order for WA %d"
+
+msgid "Auftrag #%d: %s"
+msgstr "Order #%d: %s"
+
+msgid "Alle %d Paletten absetzen"
+msgstr "Set down all %d pallets"
+
+msgid "kein Auftrag für WA %d"
+msgstr "no order for WA %d"
+
+msgid "%s   ·   %d davon verladen"
+msgstr "%s   ·   %d of them loaded"
+
+msgid "Verladen   ·   +%s"
+msgstr "Load   ·   +%s"
+
+msgid "Neue Bestzeit: %s"
+msgstr "New best time: %s"
+
+msgid "Verladen in %s: schneller zahlt mehr"
+msgstr "Loaded in %s: faster pays more"
+
+msgid "Lkw an WA %d voll: +%s"
+msgstr "Truck at WA %d full: +%s"
+
+msgid "Du trägst jetzt einen goldenen Helm."
+msgstr "You are now wearing a golden helmet."
+
+msgid "nicht bestellt"
+msgstr "not ordered"
+
+msgid "zu viel"
+msgstr "too many"
+
+msgid "noch %d"
+msgstr "%d more"
+
+msgid "für Auftrag #%d"
+msgstr "for order #%d"
+
+msgid "genug"
+msgstr "enough"
+
+msgid "Komplett! Ab zu WA %d"
+msgstr "Complete! Off to WA %d"
+
+msgid "%s: nicht bestellt"
+msgstr "%s: not ordered"
+
+msgid "Lkw unterwegs"
+msgstr "Truck on its way"
+
+msgid "Leere Palette aufnehmen"
+msgstr "Pick up an empty pallet"
+
+msgid "Ameise holen"
+msgstr "Get the pallet jack"
+
+msgid "%s zurückstellen"
+msgstr "Put back %s"
+
+msgid "Auftrag #%d zu WA %d"
+msgstr "Order #%d to WA %d"
+
+msgid "Hier absetzen"
+msgstr "Set down here"
+
+msgid "Fertig gepackt: %s fahren"
+msgstr "All packed: drive the %s"
+
+msgid "%d× %s zu viel"
+msgstr "%d× %s too many"
+
+msgid "%d× %s zu viel: daneben abstellen"
+msgstr "%d× %s too many: set down beside"
+
+msgid "Kisten auf %s stellen"
+msgstr "Put the crates on %s"
+
+msgid "%d× %s holen"
+msgstr "Get %d× %s"
+
+msgid "%s fehlen: in der Planung bestellen"
+msgstr "%s missing: order in planning"
+
+msgid "bestellen"
+msgstr "order"
+
+msgid "Palette einlagern: auf %s"
+msgstr "Store the pallet: get on %s"
+
+msgid "Hier einlagern"
+msgstr "Store here"
+
+msgid "Palette aufnehmen"
+msgstr "Pick up the pallet"
+
+msgid "Einlagern: %s holen"
+msgstr "Store: get the %s"
+
+msgid "%d× %s fehlt"
+msgstr "%d× %s missing"
+
+msgid "Die übrigen Päckchen sind weg"
+msgstr "The remaining parcels are gone"
+
+msgid "Hofrunde: %d Päckchen draußen, ab aufs Fahrrad"
+msgstr "Yard round: %d parcels outside, hop on the bike"
+
+msgid "%d Päckchen in der Halle, mit dem Fahrrad doppelt"
+msgstr "%d parcels in the hall, double by bike"
+
+msgid "Päckchen %s"
+msgstr "Parcel %s"
+
+msgid "Päckchen %d/%d"
+msgstr "Parcel %d/%d"
+
+msgid "Alle gefunden!"
+msgstr "Found them all!"
+
+msgid ": %d offen"
+msgstr ": %d open"
+
+msgid "%s/min"
+msgstr "%s/min"
+
+msgid "Lkw voll: +%s"
+msgstr "Truck full: +%s"
+
+msgid "%d× einlagern"
+msgstr "store %d×"
+
+msgid "Halle 2\n%s/min"
+msgstr "Hall 2\n%s/min"
+
+msgid "Palettenregal"
+msgstr "Pallet rack"
+
+msgid "Ameise"
+msgstr "Pallet jack"
+
+msgid "BT"
+msgstr "Ride-on truck"
+
+msgid "Gabelstapler"
+msgstr "Forklift"
+
+msgid "Fahrrad"
+msgstr "Bike"
+
+msgid "Fahrzeug"
+msgstr "Vehicle"
+
+msgid "Es fehlen %s"
+msgstr "%s short"
+
+msgid "+%d Plätze"
+msgstr "+%d spots"
+
+msgid "Ziehen baut eine Reihe"
+msgstr "Drag to build a row"
+
+msgid "Reihe voll: +%s Erlös"
+msgstr "Row complete: +%s revenue"
+
+msgid "Reihe %d von %d"
+msgstr "Row %d of %d"
+
+msgid "Das Geld ist alle"
+msgstr "Out of money"
+
+msgid "Regal"
+msgstr "Rack"
+
+msgid "Hierher versetzen"
+msgstr "Move it here"
+
+msgid "Wareneingang freihalten"
+msgstr "Keep goods in clear"
+
+msgid "Leere Paletten freihalten"
+msgstr "Keep the empty pallets clear"
+
+msgid "Fahrweg freihalten"
+msgstr "Keep the driveway clear"
+
+msgid "Ladebahn freihalten"
+msgstr "Keep the loading lane clear"
+
+msgid "Nur in der Halle"
+msgstr "Only inside the hall"
+
+msgid "Noch nicht freigeschaltet"
+msgstr "Not unlocked yet"
+
+msgid "Hier steht ein Regal"
+msgstr "There is a rack here"
+
+msgid "Hier steht ein Fahrzeug"
+msgstr "There is a vehicle here"
+
+msgid "Hier steht Ware"
+msgstr "There are goods here"
+
+msgid "Hier stehst du"
+msgstr "You are standing here"
+
+msgid "Hier steht etwas im Weg"
+msgstr "Something is in the way"
+
+msgid "Nichts rückgängig zu machen"
+msgstr "Nothing to undo"
+
+msgid "Dort steht jetzt etwas anderes"
+msgstr "Something else is there now"
+
+msgid "%s zurückgenommen: +%s"
+msgstr "%s undone: +%s"
+
+msgid "Das Fahrzeug ist beladen, es bleibt hier"
+msgstr "The vehicle is already loaded, so it stays"
+
+msgid "Bessere Verträge"
+msgstr "Better contracts"
+
+msgid "Leichte Schuhe"
+msgstr "Light shoes"
+
+msgid "Tragegurt"
+msgstr "Carrying strap"
+
+msgid "Mehr Kunden"
+msgstr "More customers"
+
+msgid "Kommissionierer"
+msgstr "Order picker"
+
+msgid "Mengenrabatt"
+msgstr "Bulk discount"
+
+msgid "Express-Tor"
+msgstr "Express gate"
+
+msgid "Solardach"
+msgstr "Solar roof"
+
+msgid "Schulung"
+msgstr "Training"
+
+msgid "Einkäufer"
+msgstr "Buyer"
+
+msgid "Förderbahn"
+msgstr "Conveyor"
+
+msgid "Zweite Halle"
+msgstr "Second hall"
+
+msgid "Neue Bestzeit"
+msgstr "New best time"
+
+msgid "Bestzeit"
+msgstr "Best time"
+
+msgid "Flott gepackt"
+msgstr "Packed quickly"
+
+msgid "Flott"
+msgstr "Quick"
+
+msgid "Verlade deinen ersten Auftrag"
+msgstr "Load your first order"
+
+msgid "Kaufe einen Ausbau"
+msgstr "Buy an upgrade"
+
+msgid "Verlade 3 Aufträge"
+msgstr "Load 3 orders"
+
+msgid "Schaffe eine 3er-Serie"
+msgstr "Get a streak of 3"
+
+msgid "Stelle jemanden ein"
+msgstr "Hire someone"
+
+msgid "Verdiene 5.000 €"
+msgstr "Earn €5,000"
+
+msgid "Verlade 25 Aufträge"
+msgstr "Load 25 orders"
+
+msgid "Erreiche Lagerstufe 8"
+msgstr "Reach warehouse level 8"
+
+msgid "Beschäftige 4 Leute"
+msgstr "Employ 4 people"
+
+msgid "Verdiene 50.000 €"
+msgstr "Earn €50,000"
+
+msgid "Eröffne einen zweiten Standort"
+msgstr "Open a second site"
+
+msgid "Schaffe eine 10er-Serie"
+msgstr "Get a streak of 10"
+
+msgid "Verlade 250 Aufträge"
+msgstr "Load 250 orders"
+
+msgid "Verdiene 1.000.000 €"
+msgstr "Earn €1,000,000"
+
+msgid "Verlade %d Aufträge selbst"
+msgstr "Load %d orders yourself"
+
+msgid "Lagere %d Paletten ein"
+msgstr "Store %d pallets"
+
+msgid "Greife %d richtige Kisten"
+msgstr "Grab %d correct crates"
+
+msgid "Fahre %d Meter"
+msgstr "Drive %d metres"
+
+msgid "Schaffe %d Punktlandungen"
+msgstr "Get %d spot-on landings"
+
+msgid "Verlade %d Kisten"
+msgstr "Load %d crates"
+
+msgid "Verlade %d Eilaufträge selbst"
+msgstr "Load %d rush orders yourself"
+
+msgid "Lagere %d-mal 3 rasch nacheinander ein"
+msgstr "Store 3 in quick succession, %d times"
+
+msgid "Sammle %d Päckchen ein"
+msgstr "Collect %d parcels"
+
+msgid "Verlade 5 Aufträge"
+msgstr "Load 5 orders"
+
+msgid "Kaufe 5 Ausbauten"
+msgstr "Buy 5 upgrades"
+
+msgid "Erreiche Lagerstufe 5"
+msgstr "Reach warehouse level 5"
+
+msgid "Stelle 2 Leute ein"
+msgstr "Hire 2 people"
+
+msgid "Erreiche Lagerstufe 10"
+msgstr "Reach warehouse level 10"
+
+msgid "Erreiche Lagerstufe 15"
+msgstr "Reach warehouse level 15"
+
+msgid "Aufträge verladen"
+msgstr "Orders loaded"
+
+msgid "Kisten verladen"
+msgstr "Crates loaded"
+
+msgid "Paletten eingelagert"
+msgstr "Pallets stored"
+
+msgid "Punktlandungen"
+msgstr "Spot-on landings"
+
+msgid "Richtig gegriffen"
+msgstr "Correct grabs"
+
+msgid "Meter gefahren"
+msgstr "Metres driven"
+
+msgid "Euro verdient"
+msgstr "Euros earned"
+
+msgid "Ausbauten gekauft"
+msgstr "Upgrades bought"
+
+msgid "ein Kommissionierer"
+msgstr "an order picker"
+
+msgid "das Express-Tor"
+msgstr "the express gate"
+
+msgid "der Einkäufer"
+msgstr "the buyer"
+
+msgid "zwei Kommissionierer"
+msgstr "two order pickers"
+
+msgid "drei Schulungen"
+msgstr "three trainings"
+
+msgid "zwei Stammkunden"
+msgstr "two regular customers"
+
+msgid "vier Kommissionierer"
+msgstr "four order pickers"
+
+msgid "+%d %% Gehtempo"
+msgstr "+%d%% walking speed"
+
+msgid "%d Kisten tragen"
+msgstr "Carry %d crates"
+
+msgid "%d Aufträge, alle %d s"
+msgstr "%d orders, every %d s"
+
+msgid "%d eingestellt"
+msgstr "%d hired"
+
+msgid "–%d %% Einkaufspreis"
+msgstr "–%d%% purchase price"
+
+msgid "voller Einkaufspreis"
+msgstr "full purchase price"
+
+msgid "+%d %% Fahrtempo"
+msgstr "+%d%% driving speed"
+
+msgid "%d s je Auftrag"
+msgstr "%d s per order"
+
+msgid "+%d %% Gabeltempo"
+msgstr "+%d%% fork speed"
+
+msgid "zwei Ausgangstore"
+msgstr "two dispatch gates"
+
+msgid "+%s €/s von allein"
+msgstr "+€%s/s on its own"
+
+msgid "noch ein Bauplatz"
+msgstr "still a building site"
+
+msgid "+%s €/s aus Strom"
+msgstr "+€%s/s from power"
+
+msgid "leeres Dach"
+msgstr "empty roof"
+
+msgid "freie Hallendecke"
+msgstr "free hall ceiling"
+
+msgid "bestellt fehlende Ware"
+msgstr "orders missing goods"
+
+msgid "du bestellst selbst"
+msgstr "you order yourself"
+
+msgid "Ab %d Stern"
+msgid_plural "Ab %d Sternen"
+msgstr[0] "From %d star"
+msgstr[1] "From %d stars"
+
+msgid "kommt %s mit"
+msgstr "you also bring %s"
+
+msgid "kommen %s mit"
+msgstr "you also bring %s"
+
+msgid "%d %%"
+msgstr "%d%%"
+
+msgid "Zeigen"
+msgstr "Show"
+
+msgid "Auftrag #%d eilt: doppelter Lohn"
+msgstr "Rush order #%d: double pay"
+
+msgid "Wareneingang voll: einlagern"
+msgstr "Goods in full: store pallets"
+
+msgid "voll"
+msgstr "full"
+
+msgid "%s fehlen für Auftrag #%d"
+msgstr "%s missing for order #%d"
+
+msgid "Bestellen"
+msgstr "Order"
+
+msgid "Wareneingang fast voll: einlagern"
+msgstr "Goods in almost full: store pallets"
+
+msgid "fast voll"
+msgstr "almost full"
+
+msgid "Leerlauf: mehr Kunden werben"
+msgstr "Idle: attract more customers"
+
+msgid "Werben"
+msgstr "Advertise"
+
+msgid "frei"
+msgstr "free"
+
+msgid "Alles läuft"
+msgstr "All running"
+
+msgid "Aufträge warten auf Personal"
+msgstr "Orders are waiting for staff"
+
+msgid "Einstellen"
+msgstr "Hire"
+
+msgid "Personal kommt nicht hinterher"
+msgstr "Staff cannot keep up"
+
+msgid "Schulen"
+msgstr "Train"
+
+msgid "%d Auftrag wartet auf dich"
+msgid_plural "%d Aufträge warten auf dich"
+msgstr[0] "%d order is waiting for you"
+msgstr[1] "%d orders are waiting for you"
+
+msgid "Stammhaus"
+msgstr "Headquarters"
+
+msgid "Hafen"
+msgstr "Port"
+
+msgid "Güterbahnhof"
+msgstr "Freight yard"
+
+msgid "Flughafen"
+msgstr "Airport"
+
+msgid "Autobahnkreuz"
+msgstr "Interchange"
+
+msgid "Regen: +25 % je Auftrag"
+msgstr "Rain: +25% per order"
+
+msgid "Regen vorbei"
+msgstr "Rain is over"
+
+msgid "blaue Schuhe"
+msgstr "blue shoes"
+
+msgid "rote Schuhe"
+msgstr "red shoes"
+
+msgid "Schuhe mit leuchtender Sohle"
+msgstr "shoes with glowing soles"
+
+msgid "goldene Schuhe"
+msgstr "golden shoes"
+
+msgid "einen Tragegurt"
+msgstr "a carrying strap"
+
+msgid "Schultergurte"
+msgstr "shoulder straps"
+
+msgid "goldene Schnallen am Gurt"
+msgstr "golden buckles on the strap"
+
+msgid "Du trägst jetzt %s."
+msgstr "You are now wearing %s."
+
+msgid "Absetzen"
+msgstr "Set down"
+
+msgid "Absetzen   ·   %s"
+msgstr "Set down   ·   %s"
+
+msgid "R  Aufnehmen   ·   %s"
+msgstr "R  Pick up   ·   %s"
+
+msgid "R  Leere Palette aufnehmen"
+msgstr "R  Pick up an empty pallet"
+
+msgid "R  Antippen hebt auf Ebene %d   ·   %s"
+msgstr "R  Tap to raise to level %d   ·   %s"
+
+msgid "Platz frei"
+msgstr "spot free"
+
+msgid "Ware da"
+msgstr "goods here"
+
+msgid "W  Hineinfahren   ·   %s"
+msgstr "W  Drive in   ·   %s"
+
+msgid "Fach ist frei"
+msgstr "slot is free"
+
+msgid "Palette liegt vor dir"
+msgstr "pallet ahead"
+
+msgid "F  Antippen senkt die Gabel"
+msgstr "F  Tap to lower the fork"
+
+msgid "E  %s anspornen   ·   ×2 für %d s"
+msgstr "E  Cheer on %s   ·   ×2 for %d s"
+
+msgid "E  %s fahren"
+msgstr "E  Drive the %s"
+
+msgid "E  %s abstellen   ·   %s%s"
+msgstr "E  Put down %s   ·   %s%s"
+
+msgid "E  %s zurücknehmen   ·   %s%s"
+msgstr "E  Take back %s   ·   %s%s"
+
+msgid "E  %s nehmen   ·   %s%s"
+msgstr "E  Take %s   ·   %s%s"
+
+msgid "halten für mehr"
+msgstr "hold for more"
+
+msgid "nach rechts"
+msgstr "to the right"
+
+msgid "nach links"
+msgstr "to the left"
+
+msgid "tiefer"
+msgstr "further in"
+
+msgid "zurück"
+msgstr "back"
+
+msgid "einen Winkel"
+msgstr "one chevron"
+
+msgid "zwei Winkel"
+msgstr "two chevrons"
+
+msgid "drei Winkel"
+msgstr "three chevrons"
+
+msgid "goldene Winkel"
+msgstr "golden chevrons"
+
+msgid "Dein Personal ist besser geschult und trägt jetzt %s."
+msgstr "Your staff are better trained and now wear %s."
+
+msgid "Pause: %d"
+msgstr "Break: %d"
+
+msgid "%s · Stufe %d"
+msgstr "%s · level %d"
+
+msgid "%s: Pause"
+msgstr "%s: break"
+
+msgid "%s anspornen"
+msgstr "Cheer on %s"
+
+msgid "Frisch versiegelter Boden"
+msgstr "Freshly sealed floor"
+
+msgid "Lichtbänder an den Säulen"
+msgstr "Light strips on the columns"
+
+msgid "Die goldene Palette"
+msgstr "The golden pallet"
+
+msgid "Äpfel"
+msgstr "Apples"
+
+msgid "Gurken"
+msgstr "Cucumbers"
+
+msgid "Nektarinen"
+msgstr "Nectarines"
+
+msgid "Zitronen"
+msgstr "Lemons"
+
+msgid "Leere Palette"
+msgstr "Empty pallet"
+
+msgid "Einlagern"
+msgstr "Store"
+
+msgid "leer"
+msgstr "empty"
+
+msgid "%s   ·   ab Lagerstufe %d"
+msgstr "%s   ·   from level %d"
+
+msgid "%s   ·   voll ausgebaut"
+msgstr "%s   ·   fully upgraded"
+
+msgid "%s   ·   es fehlen %s"
+msgstr "%s   ·   %s short"
+
+msgid "E  %s kaufen   ·   %s   ·   %s"
+msgstr "E  Buy %s   ·   %s   ·   %s"
+
+msgid "ab Stufe %d"
+msgstr "from level %d"
+
+msgid "%d kaufbar"
+msgstr "%d available"
+
+msgid "Wareneingang voll: %s holen und einlagern"
+msgstr "Goods in is full: get the %s and store"
+
+msgid "Angefangene Palette aufnehmen"
+msgstr "Pick up the started pallet"
+
+msgid "Angefangene Palette hier absetzen, dann einlagern"
+msgstr "Set the started pallet down here, then store"
+
+msgid "Kein Platz mehr: %s bauen"
+msgstr "No room left: build %s"
+
+msgid "Kein Fach frei: hier zur Seite stellen"
+msgstr "No free storage spot: set it aside here"
+
+msgid "bauen"
+msgstr "build"
+
+msgid "absetzen"
+msgstr "set down"
+
+msgid "%s steht oben: Gabelstapler holen"
+msgstr "%s is up on the rack: get the forklift"
+
+msgid "%s herunterholen"
+msgstr "Bring down %s"
+
+msgid "%s hier abstellen"
+msgstr "Set %s down here"

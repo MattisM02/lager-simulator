@@ -35,7 +35,7 @@ func _init() -> void:
 	lines.size_flags_horizontal = SIZE_EXPAND_FILL
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
 	var top := Ui.row(lines, 10)
-	_title = Ui.label(top, Ui.BODY + 1, Ui.TEXT, Ui.BOLD)
+	_title = Ui.label(top, Ui.BODY, Ui.TEXT, Ui.BOLD)
 	_stars = Ui.label(top, Ui.SMALL, Ui.ACCENT, Ui.BOLD)
 	_text = Ui.label(lines, Ui.SMALL, Ui.MUTED)
 	_text.clip_text = true
@@ -50,10 +50,11 @@ func _init() -> void:
 	lines.add_child(_way)
 	_go = Button.new()
 	_go.focus_mode = FOCUS_NONE
+	_go.disabled = true
 	_go.custom_minimum_size = BUTTON_SIZE
 	_go.size_flags_vertical = SIZE_SHRINK_CENTER
 	_go.clip_text = true
-	_go.add_theme_font_override("font", Ui.font(Ui.BOLD))
+	_go.add_theme_font_override("font", Ui.body_font(Ui.BOLD))
 	_go.pressed.connect(wanted.emit)
 	_body.add_child(_go)
 
@@ -75,22 +76,22 @@ func refresh(progress: Progress) -> void:
 	if now != _state:
 		_state = now
 		_dress()
-	_title.text = "Umzug: neuer Standort %s" % Site.title(progress.site + 1)
-	var have := "Du hast %d %s" % [progress.stars, "Stern" if progress.stars == 1 else "Sterne"] if progress.stars else ""
+	_title.text = tr("Umzug: neuer Standort %s") % Site.title(progress.site + 1)
+	var have := tr_n("Du hast %d Stern", "Du hast %d Sterne", progress.stars) % progress.stars if progress.stars else ""
 	_stars.text = " · ".join([have, Progress.next_luggage(progress.stars)].filter(func(part: String) -> bool: return part != ""))
 	var bonus := roundi(Progress.STAR_BONUS * 100.0)
 	_way.value = progress.star_part()
 	match now:
 		State.LOCKED:
-			_text.text = "Neuanfang an einem größeren Standort. Dafür gibt es Sterne: je +%d %% Erlös, für immer." % bonus
-			_go.text = "Ab Lagerstufe %d" % Progress.MOVE_LEVEL
+			_text.text = tr("Neuanfang an einem größeren Standort. Dafür gibt es Sterne: je +%d %% Erlös, für immer.") % bonus
+			_go.text = tr("Ab Lagerstufe %d") % Progress.MOVE_LEVEL
 		State.EARLY:
-			_text.text = "Noch %s Umsatz an diesem Standort bis zum nächsten Stern. Jeder bringt +%d %% Erlös, für immer." % [Ui.euro(progress.star_left()), bonus]
+			_text.text = tr("Noch %s Umsatz an diesem Standort bis zum nächsten Stern. Jeder bringt +%d %% Erlös, für immer.") % [Ui.euro(progress.star_left()), bonus]
 			_go.text = "Mehr Umsatz nötig"
 		State.READY:
 			var ahead := progress.stars_ahead()
-			_text.text = "Umzug bringt jetzt %d %s, je +%d %% Erlös. Der nächste kommt nach %s mehr Umsatz." % [
-					ahead, "Stern" if ahead == 1 else "Sterne", bonus, Ui.euro(progress.star_left())]
+			_text.text = tr_n("Umzug bringt jetzt %d Stern, je +%d %% Erlös. Der nächste kommt nach %s mehr Umsatz.",
+					"Umzug bringt jetzt %d Sterne, je +%d %% Erlös. Der nächste kommt nach %s mehr Umsatz.", ahead) % [ahead, bonus, Ui.euro(progress.star_left())]
 			_go.text = "Umziehen …"
 
 

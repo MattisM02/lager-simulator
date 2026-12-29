@@ -1,10 +1,10 @@
 class_name RackRows
 extends Node3D
-## Regale, die Seite an Seite stehen, bilden eine Reihe. Je vier davon bringen mehr Erlös.
+## Regale oder Bodenreihen, die Seite an Seite stehen, bilden eine Reihe. Je vier davon bringen mehr Erlös.
 ## In der Planung trägt jede volle Vierergruppe ein Schild am Boden.
 
-const GROUP := 4
-const BONUS := 0.02
+const GROUP := Balance.ROW_GROUP
+const BONUS := Balance.ROW_BONUS
 ## So genau müssen die Regale aneinander stehen.
 const SLACK := 0.2
 const GOLD := Color(1.0, 0.76, 0.3)
@@ -44,17 +44,17 @@ func count() -> void:
 	if _counted and groups.size() != before:
 		_game.progress.changed.emit()
 		_game.row_done.emit(groups.size() > before)
-		_game.message.emit(("Reihe voll: jetzt +%s Erlös durch Regalreihen." if groups.size() > before
-				else "Reihe unterbrochen: noch +%s Erlös durch Regalreihen.") % percent(groups.size()))
+		_game.message.emit((tr("Reihe voll: jetzt +%s Erlös durch volle Reihen.") if groups.size() > before
+				else tr("Reihe unterbrochen: noch +%s Erlös durch volle Reihen.")) % percent(groups.size()))
 	_counted = true
 
 
 static func percent(groups: int) -> String:
-	return "%d %%" % roundi(groups * BONUS * 100.0)
+	return Words.of("%d %%") % roundi(groups * BONUS * 100.0)
 
 
 ## Wie lang die Reihe mit einem Regal an dieser Stelle wäre. without zählt nicht mit.
-func length_with(at: Vector3, yaw: float, without: Rack = null) -> int:
+func length_with(at: Vector3, yaw: float, without: Store = null) -> int:
 	var spot := Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, 0, at.z))
 	var places := _places(without)
 	places.append(spot)
@@ -64,9 +64,9 @@ func length_with(at: Vector3, yaw: float, without: Rack = null) -> int:
 	return 1
 
 
-func _places(without: Rack = null) -> Array[Transform3D]:
+func _places(without: Store = null) -> Array[Transform3D]:
 	var result: Array[Transform3D] = []
-	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+	for rack: Store in get_tree().get_nodes_in_group("stores"):
 		if rack != without and not rack.is_queued_for_deletion() and _game.is_ancestor_of(rack):
 			result.append(Transform3D(Basis(Vector3.UP, rack.rotation.y), Vector3(rack.position.x, 0, rack.position.z)))
 	return result
@@ -94,8 +94,12 @@ static func rows(places: Array[Transform3D]) -> Array[Array]:
 
 static func _beside(from: Transform3D, side: float, others: Array[Transform3D]) -> int:
 	var spot := from * Vector3(side * Planner.ROW_STEP, 0, 0)
+	# In den Gängen läuft die Reihe über den Mittelweg weiter.
+	var across := from * Vector3(side * Areas.ACROSS, 0, 0)
+	if absf((from.origin.x + across.x) / 2 - Areas.AISLE_WAY) > SLACK or from.origin.z > Areas.AISLE_1.end.y:
+		across = spot
 	for i in others.size():
-		if others[i].origin.distance_to(spot) < SLACK and absf(others[i].basis.x.dot(from.basis.x)) > 0.99:
+		if minf(others[i].origin.distance_to(spot), others[i].origin.distance_to(across)) < SLACK and absf(others[i].basis.x.dot(from.basis.x)) > 0.99:
 			return i
 	return -1
 
@@ -115,11 +119,11 @@ func _draw(groups: Array[Array]) -> void:
 			turn += PI
 		var middle: Vector3 = (first.origin + (group[-1] as Transform3D).origin) / 2
 		var out := Vector3(0, 0, Rack.DEPTH / 2 + 0.8).rotated(Vector3.UP, turn)
-		var length := GROUP * Planner.ROW_STEP - 0.3
+		var length := first.origin.distance_to((group[-1] as Transform3D).origin) + Store.LENGTH - 0.2
 		var along := Vector3(length / 2 + 1.6, 0, 0).rotated(Vector3.UP, turn)
 		for side: float in [-1.0, 1.0]:
 			geo.box(gold, Vector3(length / 2 - 1.6, 0.012, 0.14), middle + out + side * along / 2 + Vector3.UP * 0.02, Vector3(0, rad_to_deg(turn), 0))
-		var label := Geo.sign_text(self, "+%s" % percent(1), middle + out + Vector3.UP * 0.03, 1.05, GOLD)
+		var label := Geo.sign_text(self, "+%s" % percent(1), middle + out + Vector3.UP * 0.03, Lettering.GROUND, GOLD)
 		label.name = "RowBonus"
 		label.rotation = Vector3(-PI / 2, turn, 0)
 		label.outline_size = 22

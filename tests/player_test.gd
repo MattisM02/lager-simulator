@@ -73,13 +73,13 @@ func test_walls_stop_player() -> void:
 	await _start()
 	# Startpunkt, Blickrichtung (Grad), Achse, erwartete Position an der Wand
 	var cases := [
-		[Vector3(-22, 0, 0), 90.0, "x", Hall.WEST + RADIUS],
+		[Vector3(-38, 0, -12), 90.0, "x", Hall.WEST + RADIUS],
 		[Vector3(22, 0, 0), -90.0, "x", Hall.EAST - RADIUS],
-		[Vector3(0, 0, 10), 180.0, "z", 12.0 - RADIUS],
-		[Vector3(-4, 0, -16), 0.0, "z", Hall.NORTH + RADIUS],
+		[Vector3(0, 0, Hall.MAX_SOUTH - 2.0), 180.0, "z", Hall.MAX_SOUTH - RADIUS],
+		[Vector3(-4, 0, -40), 0.0, "z", Hall.NORTH + RADIUS],
 		# Der Tisch des Leitstands ist 0,86 m tief.
-		[Vector3(-7, 0, -15), 0.0, "z", Hall.NORTH + 0.86 + RADIUS],
-		[Vector3(6, 0, -16), 0.0, "z", Hall.NORTH + RADIUS],
+		[Hall.from_docks(Vector3(-7, 0, -15)), 90.0, "x", Hall.WEST + 0.86 + RADIUS],
+		[Vector3(14, 0, -40), 0.0, "z", Hall.NORTH + RADIUS],
 	]
 	for case: Array in cases:
 		await _place(case[0])

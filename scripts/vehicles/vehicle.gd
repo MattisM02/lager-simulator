@@ -1,17 +1,23 @@
 class_name Vehicle
 extends CharacterBody3D
 ## Fahrzeug mit Einspur-Lenkmodell: Die starre Achse rollt immer geradeaus, die gelenkte
-## Achse dreht das Fahrzeug um sie. Dadurch schwenkt beim Stapler das Heck aus und der BT
+## Achse dreht das Fahrzeug um sie. Dadurch schwenkt beim Stapler das Heck aus und die Ameise
 ## zieht seine Gabel nach. Vorne ist -Z (Blickrichtung des Fahrers).
 
-const FORK_SPEED := 0.75
-const PICK_SIDE := 0.24
+const FORK_SPEED := Balance.FORK_SPEED
 ## Kürzer gedrückt ist es ein Antippen: Dann fährt die Gabel von selbst bis zur passenden Höhe.
 const TAP := 0.22
-const PICK_ALONG := 0.4
-const PICK_ANGLE := deg_to_rad(14.0)
+## Schief über ein Fach gehalten passt die Last bis zu diesem Winkel hinein.
+const STORE_ANGLE := deg_to_rad(14.0)
+## Tiefer klingt keine Palette: Mit über 130 Packungen wäre die Tonhöhe sonst unter null.
+const DEEPEST := 0.6
 
 var title := "Fahrzeug"
+## Unter diesem Namen steht es in Spielständen und in der Übung. Er bleibt, auch wenn das Fahrzeug anders heißt.
+var key := "":
+	get: return key if key else title
+## Früher hieß die Ameise BT und der BT Großer BT.
+const SHOWN := {"BT": "Ameise", "Großer BT": "BT"}
 var price := 0
 var max_forward := 3.0
 var max_reverse := 2.0
@@ -32,6 +38,13 @@ var eye_reach := 0.0
 ## Hüfte des Fahrers im Raum von body; INF = er steht.
 var hip := Vector3.INF
 var lean := 0.0
+## Quersitz: So weit ist die Figur gegenüber der Fahrtrichtung gedreht (um Y).
+var seat_turn := 0.0
+## Geht man daneben her, statt aufzusteigen? seat ist dann die Stelle am Boden, walker_turn die Drehung des Körpers.
+var walks := false
+var walker_turn := 0.0
+## Trittstufen zu einem hohen Sitz, die unterste zuerst; leer = man steht gleich darauf.
+var steps: Array[Vector3] = []
 ## Griffe und Pedale [links, rechts], an denen Hände und Füße der Figur bleiben.
 var hands: Array[Node3D] = []
 var feet: Array[Node3D] = []
@@ -39,6 +52,10 @@ var has_fork := false
 ## Was Displays und Klemmbrett zeigen, wenn für einen selbst nichts zu packen ist (Game.pause_note).
 var pause_note := {"page": {"head": "NORDHUB", "big": "Pause", "rows": [["Alles verladen", &""]]}, "team": [], "free": false}
 var fork_max := 0.0
+var _fork_pace := FORK_SPEED
+var _fork_for := 0.0
+## Zwischen diesen Höhen der Gabel sinkt das Tempo bis auf Balance.RAISED_PACE.
+var raised := Vector2(0.6, 2.5)
 ## Z-Lage der Lastmitte auf der Gabel.
 var load_z := 0.0
 ## Um so viel ist die Gabel länger als für eine Palette.
@@ -47,7 +64,15 @@ var hum_pitch := 1.0
 var has_motor := true
 ## Ausbauten: schnellerer Antrieb und schnellere Gabel.
 var drive_factor := 1.0
+## So viel mehr Querbeschleunigung hält die Ladung aus (Ausbau „Ladung sichern“), siehe RideLoad.
+var load_hold := 1.0
 var fork_factor := 1.0
+## Weitere Ausbauten: Antritt, Bremse, Halt in Kurven, wie viel der volle Einschlag noch bremst und wie viel man von schwerer Ladung spürt.
+var start_factor := 1.0
+var brake_factor := 1.0
+var grip_factor := 1.0
+var curve_loss := 1.0
+var load_share := 1.0
 ## Sichtbare Stufen von Motor und Hydraulik und ihre Teile, siehe Tuning.
 var tuned := Vector2i.ZERO
 var extras: Array[Node3D] = []
@@ -56,9 +81,22 @@ var wheels: Array[Node3D] = []
 
 var speed := 0.0
 var steer := 0.0
+## Fahrwunsch von −1 (zurück) bis 1 (vor): Stellung von Daumenschalter oder Pedal. Danach richten sich Antrieb und Figur.
+var wish := 0.0
+var _wheel_pace := 0.0
+## 1 = die Gabel hebt sich gerade, −1 = sie senkt sich.
+var lifting := 0
 var fork_height := 0.0
 var load_pallet: Pallet
 var driver: Player
+## Wer vom Personal darauf sitzt, siehe StaffDrive.
+var worker: Node3D
+## So viel vom Höchsttempo bleibt bei vollem Einschlag, siehe Balance.
+var curve := 1.0
+var _bend := 0.0
+var _heft := Vector2(-1, 0)
+## Fährt gerade von selbst: steer(delta) nennt Gas, Lenkung und Bremse. Siehe Summon.
+var pilot: Summon
 var _beam: SpotLight3D
 ## Schein der Rückleuchten: rot, beim Bremsen heller, beim Zurücksetzen weiß.
 var _tail: SpotLight3D
@@ -72,6 +110,9 @@ signal pallet_dropped(pallet: Pallet)
 ## Angestoßen, mit so viel Tempo.
 signal jolted(force: float)
 
+## Beschleunigung, die gerade auf die Ladung wirkt, in m/s².
+var force := 0.0
+
 ## Neigt sich beim Beschleunigen und in Kurven.
 ## Kontaktschatten auf dem Boden (x/z), weich auslaufend.
 var shades: Array[Rect2] = []
@@ -82,40 +123,73 @@ var body: Node3D
 var fork: Node3D
 ## Zettel und Bildschirme für den Fahrer mit ihrer Größe; der Wegweiser verdeckt sie nicht.
 var panels: Dictionary[Node3D, Vector2] = {}
+## Klemmbrett und der Auftrag, der gerade darauf steht. Die Karte im Bild wiederholt ihn dann nicht.
+var board: Node3D
+var board_order: Order
 var path: PathHint
+## Zeigt es beim Zurücksetzen die blaue Spur auf dem Boden? Der Bildschirm nennt den Platz auch ohne sie.
+var track_on_floor := true
 ## Bildschirm für den Fahrer und die Seite, die er sonst zeigt.
 var screen: VehicleScreen
 var page := {}
 var _load_shape: CollisionShape3D
 var _shapes: Array[CollisionShape3D] = []
+## Gabel, Rumpf und Last gegen Paletten.
+var contact := ForkContact.new(self)
+## Z-Lage der Gabelspitze.
+var fork_tip := 0.0
+## So schnell (m/s) darf es noch sein, wenn man absteigt. Darüber bremst es zuerst.
+var leave_speed := Assist.STEP_OFF
+## Rollt ohne Fahrer aus: So stark bremst es dabei (m/s²), 0 = tut es nicht.
+var rolling := 0.0
+## So lange kippelt es nach einem zu frühen Hub nicht noch einmal.
+var _slipping := 0.0
 var _fork_target := -1.0
 ## Richtung und Dauer des laufenden Tastendrucks an der Gabel; 0, wenn er schon etwas bewirkt hat.
 var _press := 0.0
 var _pressed_for := 0.0
 var _tilt := Vector2.ZERO
 var _tilt_velocity := Vector2.ZERO
-var _hum: AudioStreamPlayer3D
-var _fork_noise: AudioStreamPlayer3D
-var _squeal: AudioStreamPlayer3D
-var _slip := 0.0
-var _squeal_level := 0.0
-var _heard_fork := 0.0
-var _fork_moves := false
-var _fork_level := 0.0
+var sounds: VehicleSounds
+## Wie stark die Reifen gerade rutschen, 0 bis 1.
+var slip := 0.0
 ## Taste erst wieder wirksam, wenn sie losgelassen wurde (sonst nimmt man sofort wieder auf).
 var _fork_latched := false
+## Zu früh angetippt: So lange wartet die leere Gabel noch auf eine Palette.
+var _pick_wait := 0.0
+## Sitzt die leere Gabel richtig unter einer Palette?
+var _seated := false
+var _freeing := Freeing.new()
+
+
+## Abnutzung: 0 leicht, 1 mittel, -1 noch nicht gewürfelt. Bleibt für immer.
+var worn := -1
+
+
+## So heißt das Fahrzeug mit diesem Schlüssel heute.
+static func shown(of_key: String) -> String:
+	return SHOWN.get(of_key, of_key)
+
+
+const HALF_BASE := 0.8
+var _pitch := 0.0
 
 
 func _ready() -> void:
 	add_to_group("vehicles")
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	collision_layer = Layers.VEHICLE
-	collision_mask = Layers.SOLID
+	collision_mask = Layers.SOLID | Layers.WALKERS_ONLY | Layers.STAFF
 	body = Node3D.new()
 	add_child(body)
 	fork = Node3D.new()
 	add_child(fork)
-	_build()
+	if worn < 0:
+		worn = int(Wear.is_medium(Vector2(position.x, position.z), hash(title)))
+	Wear.build(worn == 1, _build)
+	Geo.far_twins(self, FAR_LOOK)
+	LoadRoom.trace(self, false)
+	Geo.join_shadows(self)
 	if not shades.is_empty():
 		var spots := Geo.new()
 		for i in shades.size():
@@ -132,88 +206,152 @@ func _ready() -> void:
 	for child in get_children():
 		if child is CollisionShape3D:
 			_shapes.append(child)
-	_squeal = Noises.loop(self, &"squeal")
-	_hum = AudioStreamPlayer3D.new()
-	_hum.bus = &"Welt"
-	_hum.stream = _hum_stream() if has_motor else Noises.stream(&"freewheel")
-	_hum.volume_db = -80.0
-	_hum.max_distance = 30.0
-	add_child(_hum)
-	_hum.play()
-	if has_fork:
-		_fork_noise = Noises.loop(self, &"fork", 24.0)
+	sounds = VehicleSounds.new(self)
+	add_child(sounds)
 
 
 func _physics_process(delta: float) -> void:
-	_fork_moves = not is_equal_approx(_heard_fork, fork_height)
-	_heard_fork = fork_height
 	var throttle := 0.0
 	var turn := 0.0
 	var brake := false
 	var lift := 0.0
-	if driver and driver.has_control():
-		throttle = clampf(Input.get_axis("move_back", "move_forward") + Pad.triggers(), -1.0, 1.0)
+	if driver and driver.can_move():
+		# Von oben gehören die Schultertasten dem Zoom und R und F der Planung.
+		var near := driver.has_control()
+		throttle = _press_wish(clampf(Input.get_axis("move_back", "move_forward") + (Pad.triggers() if near else 0.0), -1.0, 1.0), delta)
 		turn = Input.get_axis("move_right", "move_left")
-		brake = Input.is_action_pressed("jump")
-		lift = Input.get_axis("fork_down", "fork_up")
+		brake = Input.is_action_pressed("jump") or driver.getting_off
+		if Assist.docks():
+			turn = Docking.steer(self, throttle, turn)
+		lift = Input.get_axis("fork_down", "fork_up") if near else 0.0
+		_freeing.watch(self, throttle, delta)
+	elif pilot:
+		var will := pilot.steer(delta)
+		throttle = will.x
+		turn = will.y
+		brake = will.z > 0.0
+		wish = throttle
+	else:
+		_press_wish(0.0, delta)
 	drive(throttle, turn, brake, delta)
 	if path:
 		var steers := driver != null and driver.has_control()
-		path.update(steers and (speed < -0.05 or throttle < 0.0), delta)
-		if not steers:
-			path.hide()
+		path.update(speed, throttle if steers else 1.0, delta)
 	refresh_screen()
 	if has_fork:
+		var height := fork_height
 		_move_fork(lift, delta)
+		lifting = signi(roundi((fork_height - height) * 100000.0))
 		_notice_tap(lift, delta)
+		_feel_seat(delta)
 	_animate(delta)
+
+
+## Tasten kennen nur ganz oder gar nicht: Der Schalter läuft weich an und federt zurück. Stick und Trigger gelten direkt.
+func _press_wish(wanted: float, delta: float) -> float:
+	if wish * wanted < 0.0:
+		wish = 0.0
+	if absf(wanted) > 0.02 and absf(wanted) < 0.98 or Pad.active:
+		wish = wanted
+	else:
+		wish = move_toward(wish, wanted, delta * (Balance.THUMB_BACK if is_zero_approx(wanted) else Balance.THUMB_PUSH))
+	return wish
+
+
+## Führt den Einschlag ans Ziel, mit weichem Anfang und Ende statt mit einem Ruck.
+func _turn_wheel(goal: float, rate: float, delta: float) -> void:
+	var push := rate / Balance.STEER_SOFT
+	var left := goal - steer
+	_wheel_pace = move_toward(_wheel_pace, signf(left) * minf(rate, sqrt(2.0 * push * absf(left))), push * delta)
+	if _wheel_pace * left >= 0.0 and absf(_wheel_pace) * delta >= absf(left):
+		steer = goal
+		_wheel_pace = 0.0
+	else:
+		steer += _wheel_pace * delta
 
 
 ## Beim Zurücksetzen zeigt der Bildschirm den Platz hinter dem Heck, sonst seine eigene Seite.
 func refresh_screen() -> void:
-	var next := path.page() if path and path.visible else page
+	var next := path.page() if path and path.active else page
 	if screen and next:
 		screen.show_page(next)
+
+
+## Übernimmt die Fahrwerte aus Balance.
+func _set_drive(values: Dictionary) -> void:
+	price = values.get("price", 0)
+	max_forward = values.forward
+	max_reverse = values.reverse
+	acceleration = values.acceleration
+	braking = values.braking
+	coasting = values.coasting
+	max_steer = deg_to_rad(values.steer)
+	steer_speed = deg_to_rad(values.steer_speed)
+	grip = values.grip
+	curve = lerpf(1.0, values.curve, Balance.CURVE_SLOW)
 
 
 ## Ein Fahrschritt. throttle und turn von -1 bis 1, turn > 0 lenkt nach links.
 func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var old_speed := speed
+	var slick := Spills.hold(global_position)
+	var hold := slick
 	_brakes = absf(speed) > 0.1 and (brake or speed * throttle < 0.0)
-	var loaded := 0.82 if load_pallet and not load_pallet.crates.is_empty() else 1.0
+	# Schwere Ladung fährt langsamer an, bremst länger und rutscht in Kurven eher; Leichtes merkt man kaum.
+	var heavy := heft() * load_share
+	var loaded := lerpf(Balance.LOAD_SPEED.x, Balance.LOAD_SPEED.y, heavy) if heavy > 0.0 else 1.0
+	hold *= lerpf(1.0, Balance.LOAD_BRAKE, heavy) * brake_factor
+	# Erst wer länger einschlägt, wird langsamer: Kurzes Gegenlenken und Rückwärtsfahren kosten kein Tempo.
+	_bend = move_toward(_bend, absf(turn), delta / Balance.CURVE_TIME)
 	# Mit hoher Gabel fährt man langsam.
-	var lifted := remap(clampf(fork_height, 0.6, 2.5), 0.6, 2.5, 1.0, 0.45)
-	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted * drive_factor
-	if brake:
-		speed = move_toward(speed, 0.0, braking * 1.5 * delta)
+	var lifted := remap(clampf(fork_height, raised.x, raised.y), raised.x, raised.y, 1.0, Balance.RAISED_PACE)
+	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted * drive_factor * (lerpf(1.0, curve, _bend * curve_loss) if throttle > 0.0 else 1.0)
+	if rolling > 0.0 and (driver or pilot or is_zero_approx(speed)):
+		rolling = 0.0
+	if rolling > 0.0:
+		speed = move_toward(speed, 0.0, rolling * (1.0 if _way_is_clear() else 8.0) * delta)
+		turn = steer / maxf(max_steer, 0.01)
+	elif brake:
+		speed = move_toward(speed, 0.0, braking * Balance.HARD_BRAKE * hold * delta)
 	elif is_zero_approx(throttle):
 		speed = move_toward(speed, 0.0, coasting * delta)
 	elif speed * throttle < 0.0:
-		speed = move_toward(speed, 0.0, braking * delta)
+		speed = move_toward(speed, 0.0, braking * hold * delta)
 	elif absf(speed) > absf(target):
 		speed = move_toward(speed, target, coasting * 1.5 * delta)
 	else:
 		# Kräftiger Antritt, der zum Höchsttempo hin sanft ausläuft.
 		var left := 1.0 - absf(speed / target)
-		speed = move_toward(speed, target, acceleration * drive_factor * loaded * lerpf(0.35, 1.25, left) * delta)
+		speed = move_toward(speed, target, acceleration * drive_factor * start_factor * lerpf(1.0, Balance.LOAD_START, heavy) * lerpf(0.35, 1.25, left) * delta)
 
-	var limit := minf(max_steer, atan(grip * wheelbase / maxf(speed * speed, 0.01)))
-	var rate := steer_speed * (1.35 if is_zero_approx(turn) or turn * steer < 0.0 else 1.0)
-	steer = move_toward(steer, turn * limit, rate * delta)
+	var limit := minf(max_steer, atan(grip * grip_factor * slick * lerpf(1.0, Balance.LOAD_GRIP, heavy) * wheelbase / maxf(speed * speed, 0.01)))
+	var rate := steer_speed * (Balance.STEER_BACK if is_zero_approx(turn) or turn * steer < 0.0 else 1.0)
+	_turn_wheel(turn * limit, rate, delta)
 
 	var yaw_step := speed * tan(steer) / wheelbase * delta
+	if absf(speed) > 0.001 and not contact.step(_after(yaw_step, delta), delta):
+		# Die Palette gibt nicht nach. Geradeaus geht es vielleicht trotzdem.
+		if yaw_step == 0.0 or not contact.step(_after(0.0, delta), delta):
+			if absf(speed) > JOLT:
+				jolted.emit(absf(speed))
+			_tilt_velocity.x += speed * 0.25
+			speed = 0.0
+		yaw_step = 0.0
 	if yaw_step != 0.0 and not _can_turn(yaw_step):
 		yaw_step = 0.0
 		speed = move_toward(speed, 0.0, braking * delta)
-	var axle := to_global(Vector3(0, 0, axle_z))
-	var forward := -global_basis.z.rotated(Vector3.UP, yaw_step / 2.0)
-	var new_axle := axle + forward * speed * delta
+	var motion := _after(yaw_step, delta).origin - global_position
 	rotate_y(yaw_step)
-	var motion := new_axle - global_basis * Vector3(0, 0, axle_z) - global_position
 	velocity = Vector3(motion.x, 0, motion.z) / delta
 	if velocity.length_squared() > 0.000001:
+		# Die Physik sieht eine geschobene Palette noch einen Schritt lang am alten Ort.
+		var pushed := contact.pushes
+		if pushed:
+			add_collision_exception_with(pushed)
 		move_and_slide()
-		global_position.y = 0.0
+		if pushed:
+			remove_collision_exception_with(pushed)
+		rest_on_ground()
 		if get_slide_collision_count() > 0:
 			var real := get_real_velocity().dot(-global_basis.z)
 			if absf(real) < absf(speed):
@@ -221,18 +359,94 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 				_tilt_velocity.x += (speed - real) * 0.25
 				if absf(speed - real) > JOLT:
 					jolted.emit(absf(speed - real))
+					var rack := get_last_slide_collision().get_collider() as Rack
+					if rack:
+						rack.strain(roundi(absf(speed - real) * RackWear.BUMP))
 				speed = real
 	var lateral := speed * yaw_step / delta
+	force = Vector2((speed - old_speed) / delta, lateral).length()
 	_sway(Vector2((speed - old_speed) / delta, lateral), delta)
 	var hard := brake or speed * throttle < 0.0
 	# Erst ab Schritttempo; in Kurven nur, wenn die Reifen fast wegrutschen.
-	var slip := clampf(absf(speed) / 3.0, 0.0, 1.0) if hard and absf(speed) > 0.8 else clampf(absf(lateral) / grip * 4.0 - 3.3, 0.0, 0.6)
-	_leave_marks(slip)
-	_slip = slip
+	var slide := clampf(absf(speed) / 3.0, 0.0, 1.0) if hard and absf(speed) > 0.8 else clampf(absf(lateral) / grip * 4.0 - 3.3, 0.0, 0.6)
+	_leave_marks(slide)
+	slip = slide
 
 
-func _leave_marks(slip: float) -> void:
-	if slip <= 0.0:
+## Ohne Fahrer rollt es aus, bei vollem Tempo höchstens Balance.ROLL_MOST weit, auch mit schnellerem Antrieb.
+func roll_out() -> void:
+	var full := max_forward if speed > 0.0 else max_reverse
+	var most := Balance.ROLL_MOST * 0.97 * minf(absf(speed) / maxf(full, 0.1), 1.0)
+	rolling = speed * speed / (2.0 * maxf(most * minf(absf(speed) / maxf(full, 0.1), 1.0), 0.05)) if absf(speed) > 0.05 else 0.0
+	if rolling == 0.0:
+		speed = 0.0
+
+
+## Wohin der Fahrerplatz in der Kurve quer wandert: über 0 nach rechts.
+func drifts_to() -> float:
+	return speed * tan(steer) * (seat.z - axle_z)
+
+
+## Rollt es gleich gegen jemanden, oder hört der Hallenboden auf?
+func _way_is_clear() -> bool:
+	var way := signf(speed)
+	var tip := 0.0
+	for shape in _shapes:
+		if not shape.disabled:
+			tip = maxf(tip, -shape.position.z * way + (shape.shape as BoxShape3D).size.z / 2.0)
+	if fork_tip * -way > 0.0:
+		tip = maxf(tip, absf(fork_tip))
+	for group: StringName in [&"player", &"crew"]:
+		for who: Node3D in get_tree().get_nodes_in_group(group):
+			var at := to_local(who.global_position)
+			var gap := -at.z * way - tip
+			if absf(at.y) < 1.0 and absf(at.x) < 0.75 and gap > -1.0 and gap < 0.6:
+				return false
+	var edge := to_global(Vector3(0, 0, -(tip + 0.3) * way))
+	return not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(edge + Vector3.UP * 0.3, edge + Vector3.DOWN * 0.3, Layers.WORLD)).is_empty()
+
+
+## Wo das Fahrzeug nach diesem Schritt stünde.
+func _after(yaw_step: float, delta: float) -> Transform3D:
+	var axle := to_global(Vector3(0, 0, axle_z)) - global_basis.z.rotated(Vector3.UP, yaw_step / 2.0) * speed * delta
+	var turned := global_basis.rotated(Vector3.UP, yaw_step)
+	return Transform3D(turned, axle - turned * Vector3(0, 0, axle_z))
+
+
+## Wie schwer die Ladung zieht, 0 = leer bis 1 = volle Palette Schweres.
+func heft() -> float:
+	if load_pallet == null or load_pallet.crates.is_empty():
+		_heft.x = -1.0
+		return 0.0
+	if _heft.x != load_pallet.crates.size():
+		var kilo := 0.0
+		for good in load_pallet.crates:
+			kilo += Goods.kilo(good)
+		_heft = Vector2(load_pallet.crates.size(), clampf(kilo / Balance.LOAD_FULL, 0.05, 1.0))
+	return _heft.y
+
+
+## Zieht hinter sich gerade alles trocken und hinterlässt darum keine nassen Reifenspuren.
+func wipes() -> bool:
+	return false
+
+
+## Tastenhinweis für den Fahrer, wenn es nichts zu laden gibt.
+func hint() -> String:
+	return ""
+
+
+## Was ein Fahrzeug außer seiner Ladung noch zu speichern hat.
+func to_save() -> Dictionary:
+	return {}
+
+
+func from_save(_data: Dictionary) -> void:
+	pass
+
+
+func _leave_marks(slide: float) -> void:
+	if slide <= 0.0:
 		_last_tracks.clear()
 		return
 	var marks := get_tree().get_first_node_in_group("skid_marks") as SkidMarks
@@ -245,7 +459,7 @@ func _leave_marks(slip: float) -> void:
 	for i in tracks.size():
 		var spot := to_global(Vector3(tracks[i].x, 0, tracks[i].y))
 		if spot.distance_to(_last_tracks[i]) >= SkidMarks.STEP:
-			marks.lay(_last_tracks[i], spot, tracks[i].z, slip)
+			marks.lay(_last_tracks[i], spot, tracks[i].z, slide)
 			_last_tracks[i] = spot
 
 
@@ -269,13 +483,53 @@ func _notice_tap(lift: float, delta: float) -> void:
 		var level := next_level()
 		if level >= 0:
 			set_fork_level(level)
+		elif _has_room() and Assist.docks():
+			_pick_wait = Assist.PICK_WAIT
 	elif tapped < 0.0 and can_sink():
 		_fork_target = 0.0
+
+
+## Sitzt die Gabel unter der Palette, ruckt es kurz, klackt und das Gamepad zittert: Jetzt R. Wer R schon angetippt hat, hat sie damit.
+func _feel_seat(delta: float) -> void:
+	_pick_wait = maxf(_pick_wait - delta, 0.0)
+	var pallet := pallet_in_reach() if driver and driver.has_control() else null
+	var now := pallet != null or driver != null and driver.has_control() and empty_stack_in_reach()
+	if now and not _seated and Assist.docks():
+		_tilt_velocity.x += 0.12
+		Pad.rumble(0.55, 0.09)
+		Noises.play(self, &"wood", load_point(), -13.0, 1.7)
+	_seated = now
+	if now and _pick_wait > 0.0:
+		_pick_wait = 0.0
+		grab(pallet if pallet else Pallet.create())
 
 
 ## Leere Gabel weit oben, unter der nichts zu greifen ist: Antippen senkt sie ganz.
 func can_sink() -> bool:
 	return has_fork and load_pallet == null and fork_height > 0.4 and pallet_in_reach() == null
+
+
+## Was an der Gabel gerade dran ist. Hinweis (Player.prompt) und Zielhilfe (ForkAim) lesen beide hier, damit sie nie Verschiedenes sagen.
+## do: store (slot), pick (pallet), pick_empty, lift (level), enter, sink oder idle.
+func fork_task() -> Dictionary:
+	var slot := slot_in_reach() if load_pallet else {}
+	if not slot.is_empty():
+		return {"do": &"store", "slot": slot}
+	var pallet := pallet_in_reach()
+	if pallet:
+		return {"do": &"pick", "pallet": pallet}
+	if empty_stack_in_reach():
+		return {"do": &"pick_empty"}
+	if load_pallet == null and contact.shallow():
+		return {"do": &"deeper"}
+	if not has_fork or fork_travels():
+		return {"do": &"idle"}
+	if level_suits():
+		return {"do": &"enter" if fork_height > 1.0 else &"idle"}
+	var level := next_level()
+	if level >= 0:
+		return {"do": &"lift", "level": level}
+	return {"do": &"sink" if can_sink() else &"idle"}
 
 
 ## Fährt die Gabel gerade von selbst?
@@ -292,8 +546,9 @@ func next_level() -> int:
 	if column.is_empty():
 		return -1
 	var gap := 0.2 if load_pallet else 0.03
-	for level in Rack.LEVELS.size():
-		var height: float = Rack.LEVELS[level] + gap
+	var levels := (column.rack as Store).levels()
+	for level in levels.size():
+		var height := levels[level] + gap
 		if height > fork_height + 0.3 and height <= fork_max + 0.01 and _suits(column, level):
 			return level
 	return -1
@@ -304,24 +559,28 @@ func level_suits() -> bool:
 	var column := _column_ahead()
 	if column.is_empty():
 		return false
-	for level in Rack.LEVELS.size():
-		if absf(fork_height - Rack.LEVELS[level]) < 0.35 and _suits(column, level):
+	var levels := (column.rack as Store).levels()
+	for level in levels.size():
+		if absf(fork_height - levels[level]) < 0.35 and _suits(column, level):
 			return true
 	return false
 
 
 func _suits(column: Dictionary, level: int) -> bool:
-	return ((column.rack as Rack).slots[level * Rack.PER_LEVEL + column.column] == null) == (load_pallet != null)
+	var store: Store = column.rack
+	if load_pallet and not store.takes(load_pallet):
+		return false
+	return (store.slots[level * Store.PER_LEVEL + column.column] == null) == (load_pallet != null)
 
 
-## Regalsäule, auf die die Gabel zeigt: {rack, column} oder leer.
+## Plätze übereinander, auf die die Gabel zeigt: {rack, column} oder leer.
 func _column_ahead() -> Dictionary:
 	var result := {}
 	var nearest := 3.0
-	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+	for rack: Store in get_tree().get_nodes_in_group("stores"):
 		if rack.global_position.distance_to(global_position) > 7.0 or not _aligned(rack.global_rotation.y):
 			continue
-		for column in Rack.PER_LEVEL:
+		for column in Store.PER_LEVEL:
 			var at := to_local(rack.slot_transform(column).origin)
 			var ahead := at.z * signf(load_z) - absf(load_z)
 			if absf(at.x) < 0.45 and ahead > -0.6 and ahead < nearest:
@@ -351,23 +610,38 @@ func _load_z() -> float:
 func pallet_in_reach() -> Pallet:
 	if not has_fork or not _has_room():
 		return null
-	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
-		if pallet.collision_layer != 0 and _reaches(pallet.global_position, pallet.global_rotation.y):
+	for pallet in Pallet.near(get_tree(), load_point(), 4.0):
+		if pallet.collision_layer != 0 and holds_up(pallet.global_transform):
 			return pallet
 	return null
 
 
 func empty_stack_in_reach() -> bool:
-	return has_fork and _has_room() and _reaches(Hall.EMPTY_STACK, 0.0)
+	return has_fork and _has_room() and empty_stacks().any(
+			func(stack: Transform3D) -> bool: return holds_up(stack))
 
 
-## Freies Regalfach unter der Last: {rack, index} oder leer.
+func empty_stacks() -> Array[Transform3D]:
+	var hall := get_tree().get_first_node_in_group("hall") as Hall
+	return hall.empty_stacks() if hall else [] as Array[Transform3D]
+
+
+## Freier Lagerplatz unter der Last, der zur Ware passt: {rack, index} oder leer.
+## Von mehreren zählt die äußerste, die über einem Platz steht. {rack, index, pallet}
 func slot_in_reach() -> Dictionary:
-	if load_pallet == null:
-		return {}
-	var at := load_point()
-	for rack: Rack in get_tree().get_nodes_in_group("racks"):
-		if rack.global_position.distance_to(global_position) > 6.0:
+	var on := loads()
+	on.reverse()
+	for pallet in on:
+		var slot := _slot_under(pallet)
+		if not slot.is_empty():
+			return slot
+	return {}
+
+
+func _slot_under(pallet: Pallet) -> Dictionary:
+	var at := load_point() if pallet == load_pallet else pallet.global_position
+	for rack: Store in get_tree().get_nodes_in_group("stores"):
+		if rack.global_position.distance_to(global_position) > 6.0 or not rack.takes(pallet):
 			continue
 		for index in rack.slots.size():
 			if rack.slots[index]:
@@ -376,37 +650,49 @@ func slot_in_reach() -> Dictionary:
 			var offset := slot.affine_inverse() * at
 			var above := offset.y > -0.05 and offset.y < 0.5
 			if above and absf(offset.x) < 0.36 and absf(offset.z) < 0.45 and _aligned(slot.basis.get_euler().y):
-				return {"rack": rack, "index": index}
+				return {"rack": rack, "index": index, "pallet": pallet}
 	return {}
 
 
-## Wie weit die Last neben der Mitte des Fachs steht, aus Sicht des Fahrzeugs.
+## Steht die Palette, die gleich abgesetzt wird, genau auf ihrem Platz?
+func fits_exactly(slot: Dictionary) -> bool:
+	var off := Store.miss((slot.rack as Store).slot_transform(slot.index), (slot.pallet as Pallet).global_transform)
+	return Store.is_precise(off.x, off.y)
+
+
+## Wohin die Palette bis zur Mitte des Fachs noch muss, aus Sicht des Fahrzeugs.
 func offset_to(slot: Dictionary) -> Vector3:
-	var way: Vector3 = global_basis.inverse() * ((slot.rack as Rack).slot_transform(slot.index).origin - load_point())
+	var way: Vector3 = global_basis.inverse() * ((slot.rack as Store).slot_transform(slot.index).origin - (slot.pallet as Pallet).global_position)
 	return Vector3(way.x, 0, way.z)
 
 
 func grab(pallet: Pallet) -> void:
-	if is_inside_tree():
-		Noises.play(self, &"wood", load_point(), -9.0, 1.35)
 	load_pallet = pallet
 	if pallet.is_inside_tree():
 		fork_height = maxf(fork_height, pallet.global_position.y)
 	fork.position.y = fork_height
+	# Sie bleibt liegen, wie die Gabel sie trifft. Nur eine neue oder von weit her gegebene kommt an ihren Platz.
+	var stays := pallet.is_inside_tree() and holds_up(pallet.global_transform)
 	pallet.set_carried(true)
 	if pallet.is_inside_tree():
 		pallet.reparent(fork)
 	else:
 		fork.add_child(pallet)
+	if stays:
+		pallet.position.y = 0.0
+	else:
 		pallet.position = Vector3(0, 0, _load_z())
-	# Genau auf die Gabel ziehen, Ausrichtung auf die nächste halbe Drehung.
-	var turn := PI if absf(wrapf(pallet.rotation.y, -PI, PI)) > PI / 2 else 0.0
-	pallet.rotation.y = turn + wrapf(pallet.rotation.y - turn, -PI, PI)
-	var tween := create_tween().set_parallel().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
-	tween.tween_property(pallet, "position", Vector3(0, 0, _load_z()), 0.25).set_trans(Tween.TRANS_SINE)
-	tween.tween_property(pallet, "rotation", Vector3(0, turn, 0), 0.25).set_trans(Tween.TRANS_SINE)
+		pallet.rotation = Vector3.ZERO
+	pallet.reset_physics_interpolation()
+	if is_inside_tree():
+		PalletNoises.lift(pallet)
 	_place_load_shape()
 	_load_shape.set_deferred("disabled", false)
+
+
+## Stellung einer Lenkkurbel: Bis zum Anschlag sind es mehrere Umdrehungen.
+func _crank() -> float:
+	return steer / max_steer * Balance.CRANK_TURNS * TAU
 
 
 func _grip(parent: Node3D, at: Vector3) -> Node3D:
@@ -414,6 +700,21 @@ func _grip(parent: Node3D, at: Vector3) -> Node3D:
 	node.position = at
 	parent.add_child(node)
 	return node
+
+
+## Ab so vielen Metern ist ein Fahrzeug nur noch ein Netz je bewegtem Teil.
+const FAR_LOOK := 24.0
+## So weit führen die Hände ein Lenkrad mit, dann greifen sie nach und bleiben dort (Bogenmaß).
+const WHEEL_FOLLOW := 0.35
+
+
+## Beide Hände auf den Kranz: tilt ist die Neigung des Lenkrads in Grad, up die Höhe über dem Kranz,
+## ahead wie weit vor der Mitte sie greifen (Bogenmaß).
+func _hold_wheel(wheel: Node3D, tilt: float, turned: float, radius: float, up: float, ahead: float) -> void:
+	turned = clampf(turned, -WHEEL_FOLLOW, WHEEL_FOLLOW)
+	for i in 2:
+		var angle := turned + (ahead if i else PI - ahead)
+		hands[i].position = wheel.position + Basis(Vector3.RIGHT, deg_to_rad(tilt)) * Vector3(cos(angle) * radius, up, -sin(angle) * radius)
 
 
 ## Vom Fahrzeug-Typ gebaut: Maße, Modell und Kollision.
@@ -498,41 +799,37 @@ func _add_tail(at: Vector3) -> void:
 	add_child(_tail)
 
 
+func _is_on() -> bool:
+	return driver != null or pilot != null
+
+
 func _light_tail() -> void:
-	_tail.visible = driver != null
-	_tail_look.emission_energy_multiplier = 0.8 if not driver else 5.0 if _brakes else 1.6
+	_tail.visible = _is_on()
+	_tail_look.emission_energy_multiplier = 0.8 if not _is_on() else 5.0 if _brakes else 1.6
 	var back := speed < -0.1 and not _brakes
 	_tail.light_color = Color(1.0, 0.97, 0.9) if back else Color(1.0, 0.06, 0.03)
 	_tail.light_energy = (5.0 if back or _brakes else 1.2) * (1.0 if Site.value("night") else 0.4)
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if _beam:
-		_beam.visible = driver != null
+		_beam.visible = _is_on()
 	if _tail:
 		_light_tail()
-	# Setzt schnell ein und klingt weich aus; schmale Fahrradreifen quietschen höher und leiser.
-	var wanted := _slip * (0.2 if has_motor else 0.07)
-	_squeal_level = move_toward(_squeal_level, wanted, delta * (2.0 if wanted > _squeal_level else 0.9))
-	_squeal.pitch_scale = (0.85 if has_motor else 1.35) + _slip * 0.25
-	Noises.set_level(_squeal, _squeal_level)
-	if _fork_noise:
-		_fork_level = move_toward(_fork_level, 0.3 if _fork_moves else 0.0, delta * 3.0)
-		_fork_noise.pitch_scale = 0.8 + _fork_level + (0.0 if load_pallet else 0.15)
-		Noises.set_level(_fork_noise, _fork_level)
-	var volume := clampf(absf(speed) / max_forward, 0.0, 1.0)
-	_hum.volume_db = linear_to_db(volume * 0.22 + 0.0001)
-	_hum.pitch_scale = hum_pitch * (0.6 + volume * 0.9)
 
 
 func _move_fork(lift: float, delta: float) -> void:
 	if is_zero_approx(lift):
 		_fork_latched = false
 		if _fork_target < 0.0:
+			_fork_pace = FORK_SPEED
+			_fork_for = 0.0
 			return
 		lift = signf(_fork_target - fork_height)
 	else:
 		_fork_target = -1.0
+		if lift < 0.0:
+			_pick_wait = 0.0
 	if _fork_latched:
 		return
 	if lift > 0.0 and _has_room() and _fork_target < 0.0:
@@ -543,17 +840,24 @@ func _move_fork(lift: float, delta: float) -> void:
 			grab(pallet)
 			_press = 0.0
 			_pressed_for = TAP
+		else:
+			_slip_off(delta)
 	if lift < 0.0 and load_pallet and _fork_target < 0.0:
 		var slot := slot_in_reach()
 		if not slot.is_empty():
 			_drop(slot.rack.slot_transform(slot.index), slot)
 			return
-	var step := FORK_SPEED * fork_factor * delta
+	_hasten(delta)
+	var step := _fork_pace * fork_factor * delta
 	var next := clampf(fork_height + lift * step, 0.0, fork_max)
 	if _fork_target >= 0.0:
 		next = move_toward(fork_height, _fork_target, step)
 		if is_equal_approx(next, _fork_target):
 			_fork_target = -1.0
+			_fork_for = 0.0
+	if next != fork_height and not contact.fork_free(next):
+		_fork_target = -1.0
+		return
 	if next < fork_height and load_pallet and _load_blocked(next):
 		_fork_target = -1.0
 		return
@@ -564,43 +868,112 @@ func _move_fork(lift: float, delta: float) -> void:
 		_drop(Transform3D(Basis(Vector3.UP, load_pallet.global_rotation.y), load_point()), {})
 
 
+## Kurze Hübe bleiben fein, auf langen holt die hohe Gabel auf.
+func _hasten(delta: float) -> void:
+	_fork_for += delta
+	if fork_max <= 1.0 or _fork_target < 0.0 and _fork_for < Balance.FORK_FINE:
+		_fork_pace = FORK_SPEED
+		return
+	var most := Balance.FORK_FAST
+	# Von selbst bremst sie vor der Ebene, und von Hand vor dem Boden und dem Anschlag.
+	var left := absf(_fork_target - fork_height) if _fork_target >= 0.0 else minf(fork_height, fork_max - fork_height) + 0.4
+	most = clampf(left * Balance.FORK_EASE, FORK_SPEED, most)
+	_fork_pace = minf(_fork_pace + Balance.FORK_GAIN * delta, most)
+
+
+## Zu wenig weit drin: Die Palette kippelt auf den Gabelspitzen und bleibt stehen.
+func _slip_off(delta: float) -> void:
+	_slipping -= delta
+	var pallet := contact.shallow()
+	if pallet == null or _slipping > 0.0:
+		return
+	_slipping = 0.8
+	_tilt_velocity.x += 0.3
+	pallet.shake(0.2)
+	pallet.rock(signf(to_local(pallet.global_position).z) * signf(pallet.global_basis.z.dot(global_basis.z)))
+	Pad.rumble(0.3, 0.12)
+	PalletNoises.bump(pallet, to_global(Vector3(0, fork_height, fork_tip)), 0.4)
+
+
 func _drop(at: Transform3D, slot: Dictionary) -> void:
-	var pallet := load_pallet
+	var pallet: Pallet = slot.get("pallet", load_pallet)
 	load_pallet = null
 	_load_shape.disabled = true
 	_fork_latched = true
 	pallet.reparent(get_parent())
 	var turned := absf(wrapf(pallet.global_rotation.y - at.basis.get_euler().y, -PI, PI)) > PI / 2
-	pallet.missed = Vector2(pallet.global_position.x - at.origin.x, pallet.global_position.z - at.origin.z).length()
-	pallet.global_transform = at.rotated_local(Vector3.UP, PI) if turned else at
+	var start := pallet.global_transform
+	if slot.is_empty():
+		pallet.global_transform = at
+	else:
+		var off := Store.miss(at, start)
+		pallet.missed = off.x
+		pallet.askew = off.y
+		pallet.global_transform = _settled(at.rotated_local(Vector3.UP, PI) if turned else at, start)
 	pallet.reset_physics_interpolation()
 	pallet.set_carried(false)
 	if slot.is_empty():
-		pallet.global_position.y = 0.0
+		pallet.global_position.y = Hall.ground_at(pallet.global_position)
 	else:
-		(slot.rack as Rack).put(pallet, slot.index)
-	Noises.play(get_parent(), &"wood", pallet.global_position, -4.0, 1.0 - pallet.crates.size() * 0.01)
+		(slot.rack as Store).put(pallet, slot.index)
+		if slot.rack is Rack:
+			(slot.rack as Rack).strain(RackWear.STORE)
+	if slot.is_empty() or slot.rack is FloorBlock:
+		PalletNoises.set_down(pallet)
+	else:
+		Noises.play(get_parent(), &"pallet_rack", pallet.global_position, pallet.crates.size() * 0.15 - 3.0,
+				maxf(1.06 - pallet.crates.size() * 0.008, DEEPEST))
 	pallet_dropped.emit(pallet)
+	if not slot.is_empty() and is_instance_valid(pallet) and pallet.is_inside_tree():
+		_slide_in(pallet, start)
 
 
+## Wo eine Palette im Fach zum Stehen kommt: ein kleines Stück zur Mitte gerückt, siehe Balance.SNAP_*.
+static func _settled(slot: Transform3D, now: Transform3D) -> Transform3D:
+	var way := slot.basis.inverse() * (now.origin - slot.origin)
+	var rest := Vector3(way.x, 0, way.z)
+	rest -= rest.limit_length(Balance.SNAP_MOST)
+	rest.x = clampf(rest.x, -Balance.SNAP_ASIDE, Balance.SNAP_ASIDE)
+	var askew := wrapf(now.basis.get_euler().y - slot.basis.get_euler().y, -PI, PI)
+	askew -= clampf(askew, -Balance.SNAP_TURN, Balance.SNAP_TURN)
+	return Transform3D(slot.basis * Basis(Vector3.UP, askew), slot * rest)
+
+
+## Das letzte Stück rutscht sie sichtbar, statt zu springen.
+func _slide_in(pallet: Pallet, start: Transform3D) -> void:
+	var goal := pallet.global_transform
+	start.origin.y = maxf(start.origin.y, goal.origin.y)
+	pallet.global_transform = start
+	pallet.reset_physics_interpolation()
+	pallet.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS) \
+			.tween_property(pallet, "global_transform", goal, Balance.SNAP_TIME).set_trans(Tween.TRANS_SINE)
+
+
+## Wo die Last liegt, ohne Last die Mitte der Gabel.
 func load_point() -> Vector3:
+	if load_pallet and load_pallet.get_parent() == fork:
+		return to_global(Vector3(load_pallet.position.x, fork_height, load_pallet.position.z))
 	return to_global(Vector3(0, fork_height, load_z))
 
 
-func _reaches(at: Vector3, yaw: float) -> bool:
-	var offset := to_local(at) - Vector3(0, fork_height, load_z)
-	return absf(offset.x) < PICK_SIDE and absf(offset.z) < PICK_ALONG and absf(offset.y) < 0.3 and _aligned(yaw)
+## Hebt die Gabel eine Palette, die so steht? Sie muss gerade, auf passender Höhe und weit genug darunter sein.
+func holds_up(at: Transform3D) -> bool:
+	var offset := to_local(at.origin)
+	var along := offset.z * signf(load_z) - absf(load_z)
+	# Ein Haar mehr als beim Einfahren, damit sich jede hebt, in der die Gabel steckt.
+	return absf(offset.x) < Balance.FORK_SIDE + 0.02 and along > -0.12 and along < reach + Balance.FORK_DEEP \
+			and ForkContact.opens(fork_height - offset.y) and _aligned(at.basis.get_euler().y, Balance.FORK_ANGLE + 0.02)
 
 
-func _aligned(yaw: float) -> bool:
+func _aligned(yaw: float, most := STORE_ANGLE) -> bool:
 	var angle := absf(wrapf(yaw - global_rotation.y, -PI, PI))
-	return minf(angle, PI - angle) < PICK_ANGLE
+	return minf(angle, PI - angle) < most
 
 
 func _place_load_shape() -> void:
 	var size := Vector3(0.74, (load_pallet.height() if load_pallet else 0.2) - 0.04, 1.1)
 	(_load_shape.shape as BoxShape3D).size = size
-	_load_shape.position = Vector3(0, fork_height + size.y / 2.0 + 0.04, load_z)
+	_load_shape.position = Vector3(0, fork_height + size.y / 2.0 + 0.04, load_pallet.position.z if load_pallet else load_z)
 
 
 func _load_blocked(height: float) -> bool:
@@ -637,9 +1010,20 @@ func _overlaps(shape: Shape3D, at: Transform3D) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = shape
 	query.transform = at
-	query.collision_mask = Layers.SOLID
+	query.collision_mask = Layers.SOLID | Layers.WALKERS_ONLY
 	query.exclude = [get_rid()]
 	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+## Auf den Boden, auch auf der Auffahrt. Der Körper bleibt über dem höheren Ende, sonst eckt er an der Kante an;
+## gezeigt wird das Fahrzeug so geneigt wie die Schräge.
+func rest_on_ground() -> void:
+	var forward := -global_basis.z * HALF_BASE
+	var front := Hall.ground_at(global_position + forward)
+	var rear := Hall.ground_at(global_position - forward)
+	global_position.y = maxf(front, rear)
+	_pitch = atan2(front - rear, HALF_BASE * 2.0)
+	body.position.y = (front + rear) / 2.0 - global_position.y
 
 
 ## Feder-Dämpfer für Nicken (x) und Wanken (y).
@@ -648,24 +1032,5 @@ func _sway(force: Vector2, delta: float) -> void:
 	_tilt_velocity += ((target - _tilt) * 140.0 - _tilt_velocity * 13.0) * delta
 	_tilt += _tilt_velocity * delta
 	_tilt = _tilt.clampf(-0.12, 0.12)
-	body.rotation.x = _tilt.x
+	body.rotation.x = _tilt.x + _pitch
 	body.rotation.z = -_tilt.y
-
-
-static func _hum_stream() -> AudioStreamWAV:
-	const RATE := 22050
-	const LENGTH := 2205
-	var data := PackedByteArray()
-	data.resize(LENGTH * 2)
-	for i in LENGTH:
-		# Ganze Perioden (110/220/550 Hz), damit die Schleife nicht knackt.
-		var t := TAU * i / float(LENGTH)
-		var value := 0.5 * sin(t * 11) + 0.28 * sin(t * 22) + 0.12 * sin(t * 55)
-		data.encode_s16(i * 2, int(value * 20000))
-	var stream := AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = RATE
-	stream.data = data
-	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_end = LENGTH
-	return stream

@@ -4,16 +4,16 @@ extends Node3D
 ## Förderbrücke verbindet sie über die Ringstraße mit der Haupthalle. Die Rampen liegen außen,
 ## im Hof rangieren die Lkw.
 
-const EAST := -38.4
+const EAST := -54.4
 const WIDTH := 24.0
-const SOUTH := -8.0
+const SOUTH := -35.0
 ## Länge und Zahl der Abschnitte.
 const SECTION := 10.4
 const SECTIONS := 5
 const HEIGHT := 8.4
 ## Wandleuchten zum Hof, je Abschnitt.
 const LAMPS: Array[float] = [-3.1, 2.1]
-const BRIDGE_Z := -13.2
+const BRIDGE_Z := -39.6
 const BRIDGE_LOW := 4.75
 ## Hier bleibt alles frei: Bauplatz, Halle, Rampen und Auflieger.
 const PLOT := Rect2(EAST - WIDTH - 17.0, SOUTH - SECTION * SECTIONS - 1.0, WIDTH + 18.0, SECTION * SECTIONS + 2.0)
@@ -44,8 +44,8 @@ func _ready() -> void:
 	for side: float in [-1.6, 1.6]:
 		board.box(Geo.material(Color(0.5, 0.52, 0.54), 0.45, 0.6), Vector3(0.08, 2.7, 0.08), Vector3(-0.08, 1.35, side))
 	board.instance(_sign, "Board").layers = Layers.OUTDOOR
-	Geo.sign_text(_sign, "HIER ENTSTEHT", Vector3(0.05, 2.25, 0), 0.4, Color.WHITE, 90.0).shaded = true
-	Geo.sign_text(_sign, "HALLE 2", Vector3(0.05, 1.65, 0), 0.62, Color.WHITE, 90.0).shaded = true
+	Geo.sign_text(_sign, "HIER ENTSTEHT", Vector3(0.05, 2.25, 0), Lettering.GATE, Color.WHITE, 90.0).shaded = true
+	Geo.sign_text(_sign, "HALLE 2", Vector3(0.05, 1.65, 0), Lettering.HALL, Color.WHITE, 90.0).shaded = true
 	_finish()
 
 
@@ -139,15 +139,19 @@ func _section(index: int) -> Node3D:
 		part.add_child(trailer)
 		Geo.collider(body, Vector3(Grounds.TRAILER.z, 4.0, Grounds.TRAILER.x), trailer.position + Vector3(0, 2.0, 0), "Trailer")
 	if index == 0:
-		# Zufahrt über den Parkplatz, mit abgesenktem Bordstein
-		var gap := Grounds.PARKING.position.y - SOUTH
+		# Zufahrt vom Hof, mit abgesenktem Bordstein
+		var gap := 1.0
 		geo.box(Geo.asphalt(), Vector3(4.6, 0.02, gap), Vector3(-half - 1.3, -0.012, SECTION / 2 + gap / 2))
 		geo.box(plinth, Vector3(4.6, 0.15, 0.5), Vector3(-half - 1.3, 0.045, SECTION / 2 + gap))
 		_bridge(geo, half, wall, blue, Site.lit_pane(Hall.HEIGHT - 0.3, BRIDGE_LOW, 2.5, false), steel)
 		geo.box(blue, Vector3(WIDTH + 0.3, 0.5, 0.3), Vector3(0, HEIGHT - 0.2, SECTION / 2))
 		geo.box(plinth, Vector3(WIDTH, 0.9, 0.1), Vector3(0, 0.45, SECTION / 2))
-		Geo.sign_text(part, "HALLE 2", Vector3(0, 5.2, SECTION / 2 + 0.04), 1.5, Site.color("wall")).shaded = true
+		Geo.sign_text(part, "HALLE 2", Vector3(0, 5.2, SECTION / 2 + 0.04), Lettering.FACADE, Site.color("wall")).shaded = true
 	geo.instance(part, "Mesh", true).layers = Layers.OUTDOOR
+	# Ein Schatten je Abschnitt statt einem je Material
+	for node: Node in part.get_children():
+		if node is MeshInstance3D:
+			Geo.join_shadow(node, false)
 	return part
 
 

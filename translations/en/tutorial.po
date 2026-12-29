@@ -1,0 +1,107 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Mitkommen."
+msgstr "Follow me."
+
+msgid "Kantine."
+msgstr "Canteen."
+
+msgid "Umziehen."
+msgstr "Get changed."
+
+msgid "Stempeln."
+msgstr "Clock in."
+
+msgid "Wareneingang."
+msgstr "Goods in."
+
+msgid "Ameise. Aufsteigen."
+msgstr "Pallet jack. Get on."
+
+msgid "Deichsel nehmen."
+msgstr "Take the handle."
+
+msgid "Palette. Gerade rein."
+msgstr "Pallet. Straight in."
+
+msgid "Anheben."
+msgstr "Lift."
+
+msgid "Ware holen."
+msgstr "Get the goods."
+
+msgid "Stapeln."
+msgstr "Stack them."
+
+msgid "Versand. Später."
+msgstr "Shipping. Later."
+
+msgid "Verladen."
+msgstr "Load it."
+
+msgid "Gang 1 kaufen."
+msgstr "Buy aisle 1."
+
+msgid "Gut. Arbeiten."
+msgstr "Good. Work."
+
+msgid "Weiter."
+msgstr "Move."
+
+msgid "Los."
+msgstr "Go."
+
+msgid "Hierher."
+msgstr "Over here."
+
+msgid "Zurück."
+msgstr "Back."
+
+msgid "Falsch."
+msgstr "Wrong."
+
+msgid "Abstand."
+msgstr "Back off."
+
+msgid "Bremsen."
+msgstr "Brake."
+
+msgid "Langsam."
+msgstr "Slow down."
+
+msgid "Aufräumen."
+msgstr "Clean it up."
+
+msgid "Dann arbeiten."
+msgstr "Then work."
+
+msgid "Nochmal."
+msgstr "Again."
+
+msgid "Arbeiten."
+msgstr "Work."
+
+msgid "Matze"
+msgstr "Matze"
+
+msgid "Überspringen"
+msgstr "Skip"
+
+msgid "Rundgang mit Matze"
+msgstr "Tour with Matze"
+
+msgid "Rundgang beenden"
+msgstr "End the tour"
+
+msgid "Wareneingang"
+msgstr "Goods in"
+
+msgid "Gang 1 öffnen"
+msgstr "Open aisle 1"
+
+msgid "E  Gang 1 öffnen"
+msgstr "E  Open aisle 1"

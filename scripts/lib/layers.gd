@@ -5,7 +5,17 @@ const WORLD := 1
 const PLAYER := 2
 const VEHICLE := 4
 const GOODS := 8
+## Lose Kisten: Sie stoßen überall an, halten aber weder Leute noch Fahrzeuge auf.
+const LOOSE := 16
+## Schrägen: Leute und lose Kisten gehen darauf. Fahrzeuge kennen ihre Höhe aus Hall.ground_at().
+const SLOPE := 64
+## Das Personal: Fahrzeuge und Leute stoßen an, für alles andere ist es Luft.
+const STAFF := 128
+## Genaue Umrisse in Traghöhe, siehe LoadRoom.trace: Nur die Kisten in der Hand stoßen daran, Leute und Fahrzeuge nicht.
+const LOAD := 256
 const SOLID := WORLD | VEHICLE | GOODS
+## Hier kommen Leute durch, Fahrzeuge nicht: der offene Durchgang zum Eingang.
+const WALKERS_ONLY := 32
 
 ## Sichtebenen: Die Abendsonne lässt INDOOR aus, das Grundlicht wirft von SUN_SHIELD
 ## und TREES keinen Schatten.
@@ -18,3 +28,6 @@ const OUTDOOR := 64
 ## Schwebende Beträge.
 const FLOATING := 128
 const OUTSIDE := OUTDOOR | TREES
+## Die Abendsonne selbst. In der Halle fällt sie in den kleinen Rückspiegeln kaum auf, ihr Schatten
+## kostet dort aber bis zu 800 Zeichenaufrufe.
+const EVENING := 512

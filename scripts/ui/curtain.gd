@@ -7,6 +7,8 @@ extends CanvasLayer
 signal lifted
 
 const COLOR := Color(0.045, 0.06, 0.09)
+const LOGO := preload("res://assets/logo.png")
+const LOGO_HEIGHT := 112.0
 ## Blickpunkte: Planung, Regalgang, Tore, Hof, Straße. [von, nach]
 const VIEWS := [
 	[Vector3(0, 30, 24), Vector3(0, 0, 0)], [Vector3(6, 1.7, 9), Vector3(-14, 1.5, 4)],
@@ -16,6 +18,16 @@ const VIEWS := [
 
 @onready var _game: Game = get_parent()
 var _loading: Label
+var _place: Label
+
+
+func _place_text() -> String:
+	return tr("Standort %d · %s") % [Site.current + 1, Site.title()]
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and _place:
+		_place.text = _place_text()
 
 
 func _ready() -> void:
@@ -36,17 +48,24 @@ func _ready() -> void:
 	var rows := VBoxContainer.new()
 	rows.alignment = BoxContainer.ALIGNMENT_CENTER
 	rows.set_anchors_preset(Control.PRESET_FULL_RECT)
-	# Im Himmel über der Halle, nicht auf den Lkw.
-	rows.anchor_bottom = 0.32
+	# Im Himmel über der Halle, nicht auf den Lkw, und über der Zeile mit dem Spielstand im Menü.
+	rows.anchor_bottom = 0.28
 	back.add_child(rows)
-	for line in [["NORDHUB", 64, Color.WHITE], ["Standort %d · %s" % [Site.current + 1, Site.title()], 18, Color(0.98, 0.7, 0.1)]]:
-		var label := Label.new()
-		label.text = line[0]
-		label.add_theme_font_override("font", Ui.font(Ui.BOLD))
-		label.add_theme_font_size_override("font_size", line[1])
-		label.add_theme_color_override("font_color", line[2])
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		rows.add_child(label)
+	var logo := TextureRect.new()
+	logo.texture = LOGO
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	logo.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	logo.custom_minimum_size.y = LOGO_HEIGHT
+	rows.add_child(logo)
+	var place := Label.new()
+	place.text = _place_text()
+	_place = place
+	place.add_theme_font_override("font", Ui.title_font())
+	place.add_theme_font_size_override("font_size", Ui.TITLE)
+	place.add_theme_color_override("font_color", Color(0.98, 0.7, 0.1))
+	place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rows.add_child(place)
 	# Der erste Start dauert am längsten; ohne ein Wort sähe das Bild eingefroren aus.
 	_loading = Ui.label(back, Ui.BODY, Ui.TEXT)
 	_loading.text = "Lädt …"
@@ -73,10 +92,11 @@ func _warm_up(back: Control) -> void:
 	eye.add_child(samples)
 	samples.position = Vector3(0, -1.5, -9)
 	var views := VIEWS.duplicate()
-	var lift: Forklift
+	var lifts: Array[Forklift] = []
 	for vehicle in get_tree().get_nodes_in_group("vehicles"):
 		if vehicle is Forklift:
-			lift = vehicle
+			var lift: Forklift = vehicle
+			lifts.append(lift)
 			lift.warm_up = true
 			var seat := lift.to_global(lift.seat + Vector3.UP * 0.8)
 			views.append([seat, seat - lift.global_basis.z * 5.0 + Vector3.DOWN])
@@ -87,9 +107,11 @@ func _warm_up(back: Control) -> void:
 	if eye.current and is_instance_valid(before):
 		before.make_current()
 	eye.queue_free()
-	if lift:
+	# Bliebe einer an, zeichnete er seine Spiegel das ganze Spiel über, auch ohne Fahrer.
+	for lift in lifts:
 		lift.warm_up = false
 	_game.warm_up = false
+	LodStore.save()
 	for i in 2:
 		await RenderingServer.frame_post_draw
 	_loading.hide()
