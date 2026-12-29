@@ -390,6 +390,7 @@ func _material(look: String, part: String) -> ShaderMaterial:
 
 ## look: Blickrichtung relativ zum Körper.
 ## Geduckt und rutschend, je 0 bis 1.
+var leap := Leap.new()
 var low := 0.0
 var flat := 0.0
 
@@ -409,7 +410,8 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	_rig.on_floor = vehicle == null or led != null
 	_rig.low = low if vehicle == null else 0.0
 	_rig.flat = flat
-	_rig.at_ease = vehicle == null and low <= 0.0 and speed < 0.1 and not carrying and not has_break and _cheer <= 0.0
+	_rig.leap = leap if vehicle == null else null
+	_rig.at_ease = vehicle == null and low <= 0.0 and speed < 0.1 and not carrying and not has_break and _cheer <= 0.0 and leap.state == Leap.GROUND
 	if vehicle:
 		_rig.hands = vehicle.hands
 		_rig.feet = vehicle.feet
@@ -435,7 +437,8 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 			pace = speed / float(_player.get_animation(clip).get_meta("speed"))
 	if _player.current_animation != clip:
 		_player.play(clip, 0.22)
-	_player.speed_scale = pace
+	# In der Luft läuft niemand weiter.
+	_player.speed_scale = pace * (1.0 - 0.9 * leap.weight) if vehicle == null else pace
 	_rig.look = clampf(wrapf(look, -PI, PI), -1.1, 1.1)
 	_rig.twist = 0.0
 	_rig.nod = clampf(-pitch, -0.35, 0.5) * 0.6

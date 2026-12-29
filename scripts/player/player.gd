@@ -219,7 +219,7 @@ func _process(delta: float) -> void:
 		# Quer sitzend beugt man sich dorthin, wohin man schaut.
 		ahead = ahead.rotated(Vector3.UP, rig.yaw)
 	_turn_view()
-	rig.follow(_climb(here.origin + Vector3.UP * _eye + ahead * _reach + _over_shoulder(here.basis) + _past_load(here, delta), delta), vehicle, exclude, delta)
+	rig.follow(_climb(here.origin + Vector3.UP * (_eye - _give()) + ahead * _reach + _over_shoulder(here.basis) + _past_load(here, delta), delta), vehicle, exclude, delta)
 
 
 ## Über die Trittstufen auf den Sitz.
@@ -266,6 +266,30 @@ func _over_shoulder(basis_now: Basis) -> Vector3:
 	return (basis_now.z * (BACK_REACH + _reach) - basis_now.x * sin(rig.yaw) * 0.16) * weight + Vector3.UP * over
 
 
+## Sprung und Landung am Körper; fall ist das Tempo vor dem Aufkommen (nach oben positiv).
+func _leap(fall: float, delta: float) -> void:
+	var leap := _avatar.leap
+	var flew := leap.state == Leap.AIR
+	var gap := 0.0
+	if not is_on_floor():
+		var query := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.1, global_position + Vector3.DOWN * 4.0, Layers.SOLID, [get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		gap = global_position.y - hit.position.y if hit else 4.0
+	leap.update(delta, is_on_floor(), Vector3(velocity.x, fall, velocity.z), gap, minf(carried.size() / 4.0, 1.0))
+	if flew and is_on_floor():
+		LandNoises.land(self, fall, carried.size())
+		if fall < -Balance.LEAP.soft_from:
+			# Die Ware sackt beim Aufkommen kurz durch.
+			_heft.y -= minf(-fall * 0.012, 0.09)
+
+
+## So weit geben die Augen beim Aufkommen nach.
+func _give() -> float:
+	if vehicle or Assist.calm() or _avatar.leap.state != Leap.LANDING:
+		return 0.0
+	return _avatar.leap.sink * Balance.LEAP.camera
+
+
 ## Hohe Last im Blick: Man lehnt sich zur Seite und schaut an ihr vorbei, statt nur auf Kartons.
 func _past_load(here: Transform3D, delta: float) -> Vector3:
 	var wanted := 0.0
@@ -305,7 +329,8 @@ func _physics_process(delta: float) -> void:
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 	elif has_control() and Input.is_action_just_pressed("jump") and crouching.state == Crouching.STANDS:
-		velocity.y = JUMP_VELOCITY
+		velocity.y = JUMP_VELOCITY * (1.0 - minf(carried.size() * Balance.JUMP_PER_CRATE, Balance.JUMP_LOADED))
+		Noises.play(self, &"jump", global_position)
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if has_control() else Vector2.ZERO
 	if input != Vector2.ZERO:
 		rig.hurry()
@@ -318,7 +343,9 @@ func _physics_process(delta: float) -> void:
 		walk = crouching.way
 	velocity = Vector3(walk.x, velocity.y, walk.z)
 	var from := global_position
+	var fall := velocity.y
 	move_and_slide()
+	_leap(fall, delta)
 	_push_pallets(walk, delta)
 	crouching.after_move()
 	if is_on_floor() and not is_on_wall() and walk.length() > 1.0 and global_position.distance_to(from) < 0.001:

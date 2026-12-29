@@ -267,6 +267,15 @@ const CLEAN_FACTOR := 1.2
 
 const WALK_SPEED := 4.5
 const JUMP_VELOCITY := 4.2
+## Mit Ware springt man flacher: so viel weniger je Kiste, höchstens JUMP_LOADED.
+const JUMP_PER_CRATE := 0.05
+const JUMP_LOADED := 0.25
+## Bewegung beim Springen, siehe Leap. Längen in m, Zeiten in s, Winkel in rad.
+## dip: Kniebeuge, push: so lange stößt man sich ab, tuck: Füße im Flug angezogen, reach: so früh strecken sich die Beine zum Boden,
+## soft_from: ab diesem Falltempo (m/s) federt man, depth: Tiefe je m/s darüber, give und rise: hinunter und wieder hoch.
+const LEAP := {"dip": 0.13, "push": 0.2, "tuck": 0.27, "tuck_run": 0.2, "split": 0.75, "reach": 0.24, "toes": 0.55,
+	"arms_back": 0.7, "arms_up": 1.7, "follow": 13.0, "sprint": 4.5,
+	"soft_from": 1.4, "depth": 0.05, "deepest": 0.36, "give": 0.1, "rise": 0.22, "camera": 0.35}
 ## So viele Kisten trägt man ohne Tragegurt, und so viele mehr mit jeder Stufe davon.
 const MAX_CARRIED := 4
 const CARRY_STEP := 2
