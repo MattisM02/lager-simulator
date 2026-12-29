@@ -13,6 +13,12 @@ const CELL := Vector2(48, 62)
 ## Zwischen den beiden Dreiergruppen kommt das zum üblichen Abstand dazu.
 const GROUP_GAP := 8.0
 
+## Danach hilft kein neuer Versuch.
+const FINAL: Array[StringName] = [&"version", &"raus", &"ausgelastet", &"besetzt", &"oft"]
+
+## Woher eingefügt wird. Tests setzen hier etwas Eigenes ein.
+static var paste := func() -> String: return DisplayServer.clipboard_get()
+
 var is_open := false
 var page := Page.START
 
@@ -29,6 +35,8 @@ var _cell := 0
 var _status: Label
 var _big: CodeSign
 var _guests: VBoxContainer
+## Unter dem Code: Wer kann hier beitreten?
+var _reach: Label
 var _note: Label
 ## Die Leitung riss: So lange (s) wird es noch von selbst versucht, das nächste Mal in _again.
 var _tries := 0.0
@@ -119,14 +127,18 @@ func _build_join(rows: VBoxContainer) -> void:
 	_status.custom_minimum_size.y = _status.get_line_height() * 2 + _status.get_theme_constant("line_spacing")
 	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_button(rows, Page.JOIN, "Beitreten", _join, true)
+	_button(rows, Page.JOIN, "Adresse einfügen", _join_by_address)
 	_button(rows, Page.JOIN, "Zurück", _back)
 
 
 func _build_host(rows: VBoxContainer) -> void:
 	_big = CodeSign.new(Ui.HERO)
 	rows.add_child(_big)
+	_reach = _line(rows, Ui.MUTED)
 	_guests = Ui.column(rows, 4)
 	_button(rows, Page.HOST, "Los geht's", _go, true)
+	_button(rows, Page.HOST, "Online öffnen · über Cloudflare", _go_online)
+	_button(rows, Page.HOST, "Adresse kopieren", _copy_address)
 	_button(rows, Page.HOST, "Abbrechen", _back)
 
 
@@ -179,7 +191,7 @@ func _process(delta: float) -> void:
 		return
 	_again -= delta
 	if _again <= 0.0:
-		_again = NetRules.RETRY_EVERY
+		_again = NetRules.RELAY_RETRY if NetSession.relay else NetRules.RETRY_EVERY
 		_join()
 
 
@@ -213,7 +225,11 @@ func _back() -> void:
 
 
 func _choose(at: int) -> void:
+	# Versteckte Knöpfe überspringen, in der Richtung, in die es geht.
+	var way := 1 if at >= _at else -1
 	_at = clampi(at, 0, _buttons[page].size() - 1)
+	while not _buttons[page][_at].visible:
+		_at += way
 	for i in _buttons[page].size():
 		(_buttons[page][i].get_meta(&"ring") as Panel).visible = i == _at
 
@@ -235,6 +251,9 @@ func _host() -> void:
 		return
 	session.attach(_game)
 	session.changed.connect(_show_round)
+	Firewall.look(func() -> void:
+		if is_inside_tree():
+			_show_round())
 	_turn(Page.HOST)
 	_show_round()
 
@@ -244,7 +263,37 @@ func _show_round() -> void:
 	if session == null or not session.hosts:
 		return
 	_big.code = session.code
+	_reach.text = reach_of(session)
+	_reach.add_theme_color_override("font_color", Ui.MONEY if session.online == &"an" else Ui.MUTED)
+	_buttons[Page.HOST][1].visible = can_go_online(session)
+	if not _buttons[Page.HOST][_at].visible:
+		_choose(0)
 	show_people(_guests, session)
+
+
+func _go_online() -> void:
+	NetSession.current.go_online()
+
+
+func _copy_address() -> void:
+	CodeSign.copy.call(NetSession.current.way_text())
+	_reach.text = "Kopiert · Nur an Freunde schicken"
+
+
+static func can_go_online(session: NetSession) -> bool:
+	return session.hosts and NetSession.relay != "" and session.online not in [&"sucht", &"an"]
+
+
+## Wer die Runde gerade finden kann, in einer Zeile.
+static func reach_of(session: NetSession) -> String:
+	match session.online:
+		&"an":
+			return "Online · läuft über Cloudflare"
+		&"sucht":
+			return "Öffne online …"
+		&"":
+			return "Die Windows-Firewall blockiert das Spiel" if Firewall.blocked else "Nur im selben WLAN"
+	return NetSession.REASONS[session.online]
 
 
 ## Zwei Dreiergruppen liest man leichter vor.
@@ -335,7 +384,22 @@ func _is_busy() -> bool:
 	return NetSession.current != null
 
 
-func _join() -> void:
+## Der zweite Weg, für virtuelle Netze und Portfreigaben: Was der Host kopiert hat, steckt in der Zwischenablage.
+func _join_by_address() -> void:
+	if _is_busy():
+		return
+	var way := NetSession.read_way(paste.call())
+	if way.code:
+		_code = way.code
+		_pick_cell(NetRules.CODE_LENGTH - 1)
+	if way.ways.is_empty() or not NetSession.is_code(_code):
+		_status.text = "Erst Adresse und Code vom Host kopieren"
+		_status.add_theme_color_override("font_color", Ui.MUTED)
+		return
+	_join(way.ways)
+
+
+func _join(ways: Array = []) -> void:
 	if _is_busy():
 		return
 	if not NetSession.is_code(_code):
@@ -343,9 +407,9 @@ func _join() -> void:
 		return
 	_status.text = "Verbindung weg, versuche es wieder …" if _tries > 0.0 else "Suche …"
 	_status.add_theme_color_override("font_color", Ui.MUTED)
-	var session := NetSession.join(get_tree(), _code, _my_name())
+	var session := NetSession.join(get_tree(), _code, _my_name(), null, ways)
 	session.failed.connect(func(text: String) -> void:
-		if text in [NetSession.REASONS[&"version"], NetSession.REASONS[&"raus"]]:
+		if text in FINAL.map(func(reason: StringName) -> String: return NetSession.REASONS[reason]):
 			_tries = 0.0
 		if _tries > 0.0:
 			return
@@ -395,7 +459,10 @@ func _take_digit(event: InputEvent) -> bool:
 		elif event.keycode == KEY_BACKSPACE:
 			_erase()
 		elif event.is_action_pressed("ui_paste"):
-			for sign in DisplayServer.clipboard_get().left(32):
+			if NetSession.read_way(paste.call()).ways:
+				_join_by_address()
+				return true
+			for sign: String in (paste.call() as String).left(32):
 				if sign >= "0" and sign <= "9" and not _is_busy():
 					_type(sign)
 		else:

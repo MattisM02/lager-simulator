@@ -18,7 +18,7 @@ Wo der Zustand liegt und was am einen Spieler hing.
 - **Host führt.** Er tastet die Gruppen zehnmal je Sekunde ab und schickt nur, was sich geändert hat. Fremde Teile müssen dafür nichts melden.
 - **Gast läuft selbst.** Eigene Figur und eigenes Fahrzeug ohne Verzögerung. Handgriffe passieren sofort und gehen als Wunsch an den Host. Sagt er nein, gilt sein Stand.
 - **Host prüft:** Reichweite, Menge, Besitz, freies Steuer, Tempo. Zu viele oder unbrauchbare Pakete beenden die Leitung. Objekte werden nie gelesen, nur einfache Werte (`net_pack.gd`).
-- **Austauschbar:** `Transport` (heute ENet, im Test eine Leitung im Programm) und `Finder` (heute lokales Netz, dazu eine Vermittlung).
+- **Austauschbar:** `Transport` (heute ENet, im Test eine Leitung im Programm) und `Finder` (lokales Netz); online geht es über `RelayTransport` und den Dienst in `dienst/`.
 - **Stellwerte** alle in `net_rules.gd`.
 
 ## Was wann synchron ist
@@ -47,6 +47,8 @@ Wo der Zustand liegt und was am einen Spieler hing.
    - Haltung: Stehen, Ducken, Rutschen reisen mit der Bewegung. Die Tempoprüfung kennt Rutschen und die neuen Ausbauten.
    - Türen: Nur das Öffnen wird gemeldet (Nummer der Tür, von wo), zufallen lässt sie jeder selbst.
    - Isabella: Ort, Drehung und Gabel aus `Stower.shared()`, ihre Palette über den Abgleich der Paletten.
+   - Hände, Daumen, Pedale, Kurbel und Hupe: `wish`, `steer` und `lifting` je Fahrzeug mitschicken. Neue Geräte „Hand-Ameise“ und „Lange Ameise“ (zwei Paletten), Zuordnung nach `key`.
+   - Rundgang mit Matze: nur allein. `NetSession.attach()` ruft `game.day.tour.stand_down()`, nach dem Ende der Runde `tour.alone = true`.
    - Ausbaubaum: Vorschläge wie bisher. Ist eins von beiden gekauft, verschwindet der Vorschlag für das andere.
    - Packen: Entnehmen läuft beim Host über `Pallet.take_piece()` und `take_seen()`, Drehung und Höhe der getragenen Last reisen mit der Haltung. `Stack.mend()` darf beim Gast nichts anders legen als beim Host, dafür ein Test.
 8. Umzug zusammen, weitere Gesten, Belohnung je Person.
@@ -77,16 +79,13 @@ Gezählt wird an Empfang, Puffer und Lautsprecher (`VoiceStream.ledger()`), jede
 5. A: „Los geht's“. Zum Reden auf beiden Pause, Einstellungen, Stimme, „Sprechtaste“ wählen und T halten.
 6. Kopfhörer aufsetzen, sonst hört jeder sich selbst über den anderen. Findet B die Runde nicht, steht das Netz in Windows meist auf „Öffentlich“.
 
-## Übers Internet: drei Wege
-Im lokalen Netz reicht der Code allein. Draußen muss jemand den Code kennen und beiden die Adresse nennen, und viele Router lassen eine direkte Verbindung nicht zu. Preise nachgesehen am 28.12.2026.
+## Übers Internet: Weiterleitung bei Cloudflare
+Host und Gäste verbinden sich beide zum Dienst in `dienst/` (Worker und Durable Objects), er reicht nur weiter. Kein Port am Router, keiner sieht die Adresse des anderen. Preise nachgesehen am 28.12.2026.
 
-| | Eigener kleiner Server | WebRTC mit STUN/TURN | Steam |
-| --- | --- | --- | --- |
-| Kosten | ab 5,99 € im Monat ohne MwSt. mit IPv4 (Hetzner CX23, 20 TB Verkehr dabei) | STUN frei, TURN bei Cloudflare 1.000 GB im Monat frei, dann 0,05 $ je GB. Dazu eine kleine Vermittlung | 100 $ einmal je Spiel, wird ab 1.000 $ Umsatz verrechnet |
-| Aufwand | klein: Vermittlung ist gebaut, Weiterleitung für strenge Router fehlt | mittel: Erweiterung von Godot (WebRTC) und neue Leitung | mittel bis groß: Steamworks-Erweiterung, Konto, neue Leitung |
-| Vorteil | sechs Ziffern bleiben, unabhängig von einem Laden, alles in eigener Hand | kommt durch fast jeden Router, kaum laufende Kosten | Einladen über Freunde, Weiterleitung im Netz von Valve verbirgt Adressen |
-| Nachteil | Server pflegen, fällt er aus, geht nur lokales Netz. Ohne Weiterleitung kommt nicht jeder durch | fremder Dienst, Zugangsdaten müssen kurzlebig vom Server kommen | nur mit Steam, Veröffentlichung dort nötig |
+- **Warum nicht direkt (WebRTC mit TURN):** bräuchte eine Erweiterung für Godot und trotzdem einen Dienst für den Code. Lohnt sich erst, wenn das Tageskontingent nicht reicht oder die Stimme bei schlechter Leitung zu sehr stockt.
+- **Kosten:** kostenloser Plan, 100.000 Anfragen am Tag, 20 ankommende Nachrichten zählen als eine. Ist es aufgebraucht, gibt es Fehler statt einer Rechnung. Der Dienst hört vorher selbst auf, bei 1 Mio. Nachrichten.
+- **Verbrauch:** Das Spiel bündelt alles, höchstens 12 Nachrichten je Sekunde und Person. Gemessen zu zweit rund 14 je Sekunde zusammen.
+- **Schutz:** höchstens 40 Runden zugleich, begrenzte Versuche je Anschluss, Größe und Menge begrenzt, leere Runden enden nach 30 Minuten. Nichts wird gespeichert oder mitgeschrieben, außer dem Zähler für den Tag.
+- **Schwäche:** läuft über TCP. Geht ein Paket verloren, stockt kurz alles; der Puffer der Stimme fängt nur einen Teil auf.
 
-Vorschlag: eigener kleiner Server, solange das Spiel nicht auf Steam ist. Kommt es dorthin, wird Steam eine zweite Leitung neben dem Code.
-
-Quellen: [Hetzner](https://www.hetzner.com/cloud/), [Cloudflare](https://developers.cloudflare.com/realtime/turn/faq/), [Steam-Gebühr](https://partner.steamgames.com/doc/gettingstarted/appfee), [Steam-Weiterleitung](https://partner.steamgames.com/doc/features/multiplayer/steamdatagramrelay)
+Quellen: [Preise Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/), [Grenzen Workers](https://developers.cloudflare.com/workers/platform/limits/)

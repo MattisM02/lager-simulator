@@ -16,15 +16,25 @@ const GAME_PORT := 47810
 const FIND_PORTS: Array[int] = [47811, 47812, 47813, 47814]
 const FIND_EVERY := 0.4
 const FIND_TIME := 4.0
-## Adresse der eigenen Vermittlung fürs Internet, "" = es gibt keine. Siehe entwuerfe/mehrspieler.md.
-const MATCHMAKER := ""
-const MATCHMAKER_PORT := 47820
-## So lange gilt ein Code in der Vermittlung, wenn sich der Gastgeber nicht mehr meldet.
-const CODE_LIFE := 30.0
-## Runden zugleich in der Vermittlung, insgesamt und je Adresse.
-const MOST_ROUNDS := 2000
-const ROUNDS_PER_ADDRESS := 8
-const MARK_LENGTH := 16
+## Adresse des eigenen Online-Diensts, etwa "wss://picknpack-online.<Name>.workers.dev". "" = es gibt keinen, dann findet man
+## sich nur im eigenen Netz. Das ist die einzige Stelle dafür, siehe dienst/README.md.
+const RELAY := ""
+## So oft je Sekunde geht online höchstens ein Brief hinaus. Jeder zählt im Tageskontingent des Diensts.
+const RELAY_RATE := 12.0
+## Wer nichts zu sagen hat, meldet sich trotzdem nach so vielen Sekunden.
+const RELAY_ALIVE := 2.5
+## Liegen so viele Bytes noch unverschickt, bleiben Bewegungen und Stimme weg, bis es wieder läuft.
+const RELAY_STUCK := 16384
+## Riss dem Gastgeber die Leitung zum Dienst, versucht er es nach so vielen Sekunden wieder, dann immer seltener.
+const RELAY_AGAIN := 3.0
+const RELAY_AGAIN_MOST := 20.0
+## Ein Gast klopft online höchstens so oft (s) an, der Dienst lässt je Anschluss 20 Versuche in der Minute zu.
+const RELAY_RETRY := 6.0
+## Erst so lange (s) im eigenen Netz suchen, dann online.
+const LAN_FIRST := 1.2
+## So lange (s) darf eine eingefügte Adresse brauchen, dann kommt die nächste dran.
+const ADDRESS_TIME := 4.0
+const MOST_ADDRESSES := 6
 const JOIN_TIME := 8.0
 ## So lange darf die Gegenseite schweigen, dann gilt sie als weg. Beim Laden dürfen es LOAD_TIME sein.
 const SILENCE := 8.0

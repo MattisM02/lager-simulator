@@ -225,8 +225,17 @@ func _send_moves() -> void:
 		if pose:
 			list.append([peer, pose[0], pose[1]])
 	for peer: int in _guests:
-		if _guests[peer].ready:
-			_net.tell(peer, [NetSession.MOVES, list.filter(func(entry: Array) -> bool: return entry[0] != peer)], Transport.LATEST)
+		var guest: Dictionary = _guests[peer]
+		if not guest.ready:
+			continue
+		var others := list.filter(func(entry: Array) -> bool: return entry[0] != peer)
+		# Stehen alle still, reicht ab und zu ein Zeichen.
+		var poses := others.map(func(entry: Array) -> Array: return entry[2])
+		if poses == guest.get("posed") and _net.clock - guest.moved < 0.5:
+			continue
+		guest.posed = poses
+		guest.moved = _net.clock
+		_net.tell(peer, [NetSession.MOVES, others], Transport.LATEST)
 
 
 ## [am Steuer?, Zahlen] einer Figur mit eigenen Tasten, siehe RemotePlayer.

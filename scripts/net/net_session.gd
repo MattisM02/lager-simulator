@@ -14,7 +14,10 @@ enum Stage { SEARCH, CONNECT, LOAD, PLAY }
 enum { HELLO, READY, POSE, WISH, NO, WELCOME, WORLD, MOVES, EVENT, PLACE, WAIT, VOICE }
 
 const REASONS := {
-	&"code": "Diesen Code gibt es nicht", &"voll": "Die Runde ist voll", &"version": "Verschiedene Versionen · Ihr braucht beide dieselbe",
+	&"code": "Code nicht gefunden · Hat der Host online geöffnet?", &"netz": "Keine Runde in deinem Netz gefunden",
+	&"offline": "Online gerade nicht erreichbar", &"ausgelastet": "Online heute ausgelastet", &"besetzt": "Online ist gerade alles voll",
+	&"oft": "Zu viele Versuche, warte eine Minute", &"leer": "Online geschlossen, weil lange niemand kam",
+	&"voll": "Die Runde ist voll", &"version": "Verschiedene Versionen · Ihr braucht beide dieselbe",
 	&"weg": "Der Host ist nicht zu erreichen", &"ende": "Der Host hat die Runde beendet", &"abbruch": "Verbindung zum Host verloren",
 	&"raus": "Der Host hat dich entfernt",
 }
@@ -28,9 +31,10 @@ static var notice := ""
 static var local := false
 ## Hier steht der eigene Name; Tests und Werkzeuge nehmen "" und speichern nichts.
 static var name_path := NAMES_PATH
-## Adresse und Anschluss der Vermittlung fürs Internet; leer: nur lokales Netz.
-static var matchmaker := NetRules.MATCHMAKER
-static var matchmaker_port := NetRules.MATCHMAKER_PORT
+## Adresse des Online-Diensts; leer: nur eigenes Netz.
+static var relay := NetRules.RELAY
+## Für Proben auf einem Rechner: nicht im eigenen Netz suchen, sonst fände man sich dort zuerst.
+static var only_online := false
 
 ## Die Leitung riss mitten im Spiel: Das Titelbild versucht es von selbst noch einmal.
 static var lost := false
@@ -60,6 +64,13 @@ var _greeted := -INF
 var together := DayTogether.new(self)
 var plans := PlansTogether.new(self)
 
+## Beim Host: &"" = nur im eigenen Netz, &"sucht", &"an", sonst der Grund aus REASONS, warum online nicht (mehr) geht.
+var online := &""
+var _road: RelayTransport
+## Adressen, die der Gast der Reihe nach versucht: [Adresse, Anschluss]
+var _ways: Array = []
+## Über diese Adressen kam man in die letzte Runde: [Code, Adressen]. Nur im Arbeitsspeicher.
+static var _last_ways := ["", []]
 var _finders: Array[Finder] = []
 var _left := 0.0
 var _version := "%d %s" % [NetRules.PROTOCOL, ProjectSettings.get_setting("application/config/version", "")]
@@ -110,20 +121,49 @@ static func open(tree: SceneTree, who: String, line: Transport = null) -> NetSes
 		return session
 	var enet := EnetTransport.new()
 	session.port = enet.host(NetRules.GAME_PORT, NetRules.MAX_PLAYERS - 1, local)
-	session._use(enet)
-	session._add_finders()
-	for finder in session._finders:
-		finder.named.connect(func(given: String) -> void:
-			session.code = given
-			session._finders[0].stop()
-			session._finders[0].announce(given, enet, session.port, session._seats)
-			session.changed.emit())
-		finder.announce(session.code, enet, session.port, session._seats)
+	var roads := HostRoads.new()
+	roads.add(enet)
+	session._use(roads)
+	session._announce()
 	return session
 
 
-## Sucht den Gastgeber zu diesem Code und tritt bei. Klappt es, lädt die Szene als Gast neu.
-static func join(tree: SceneTree, to_code: String, who: String, line: Transport = null) -> NetSession:
+## Macht die eigene Runde auch übers Internet auf. Das tut nur der Host selbst, nie das Spiel von allein.
+func go_online() -> void:
+	if not hosts or relay == "" or online in [&"sucht", &"an"] or not transport is HostRoads:
+		return
+	online = &"sucht"
+	_road = RelayTransport.new()
+	_road.opened.connect(func(given: String) -> void:
+		online = &"an"
+		if code != given:
+			code = given
+			_announce()
+		changed.emit())
+	_road.closed.connect(func(reason: StringName) -> void:
+		online = reason if REASONS.has(reason) else &"offline"
+		say("Online: %s", tr(REASONS[online]))
+		changed.emit())
+	(transport as HostRoads).add(_road)
+	_road.host(relay, _version, code)
+	changed.emit()
+
+
+## Sagt im eigenen Netz an, unter welchem Code die Runde zu finden ist.
+func _announce() -> void:
+	for finder in _finders:
+		finder.stop()
+	_finders.clear()
+	if only_online:
+		return
+	_add_finders()
+	for finder in _finders:
+		finder.announce(code, transport, port, _seats)
+
+
+## Sucht den Gastgeber zu diesem Code und tritt bei: erst im eigenen Netz, dann online. Mit ways direkt an diese Adressen.
+## Klappt es, lädt die Szene als Gast neu.
+static func join(tree: SceneTree, to_code: String, who: String, line: Transport = null, ways: Array = []) -> NetSession:
 	var session := NetSession.new()
 	session.my_name = clean_name(who)
 	session.code = to_code
@@ -135,18 +175,79 @@ static func join(tree: SceneTree, to_code: String, who: String, line: Transport 
 		session._left = NetRules.JOIN_TIME
 		session._use(line)
 		return session
+	if ways.is_empty() and _last_ways[0] == to_code:
+		ways = _last_ways[1]
+	_last_ways = [to_code, ways]
 	var enet := EnetTransport.new()
 	session._use(enet)
+	session._ways = ways.duplicate()
+	if session._ways:
+		session._try_next_way()
+		return session
+	if only_online:
+		session._join_online()
+		return session
 	session._add_finders()
 	for finder in session._finders:
 		finder.found.connect(func(address: String, at: int) -> void:
 			if session.stage == Stage.SEARCH:
-				session.stage = Stage.CONNECT
-				session._left = NetRules.JOIN_TIME
-				enet.join(address, at))
+				session._ways = [[address, at]]
+				session._try_next_way())
 		finder.refused.connect(session.fail)
 		finder.seek(to_code, enet)
 	return session
+
+
+func _try_next_way() -> void:
+	var way: Array = _ways.pop_front()
+	stage = Stage.CONNECT
+	_left = NetRules.ADDRESS_TIME if _ways else NetRules.JOIN_TIME
+	(transport as EnetTransport).join(way[0], way[1])
+
+
+func _join_online() -> void:
+	for finder in _finders:
+		finder.stop()
+	_finders.clear()
+	var old := transport
+	old.joined.disconnect(_on_joined)
+	old.left.disconnect(_on_left)
+	old.received.disconnect(_on_received)
+	old.close()
+	stage = Stage.CONNECT
+	_left = NetRules.JOIN_TIME
+	_road = RelayTransport.new()
+	_use(_road)
+	_road.join(relay, _version, code)
+
+
+## Liest Adressen und Code aus einem eingefügten Text: „192.0.2.7:47810 123456“, auch IPv6 und mehrere hintereinander.
+static func read_way(text: String) -> Dictionary:
+	var ways := []
+	var found := ""
+	for word: String in text.strip_edges().replace("\n", " ").replace(",", " ").left(400).split(" ", false):
+		var address := word
+		var at := NetRules.GAME_PORT
+		if word.begins_with("["):
+			address = word.get_slice("]", 0).trim_prefix("[")
+			if "]:" in word:
+				at = word.get_slice("]:", 1).to_int()
+		elif word.count(":") == 1:
+			address = word.get_slice(":", 0)
+			at = word.get_slice(":", 1).to_int()
+		if is_code(word):
+			found = word
+		elif address.is_valid_ip_address() and at > 0 and at < 65536 and ways.size() < NetRules.MOST_ADDRESSES:
+			ways.append([address, at])
+	return {"ways": ways, "code": found}
+
+
+## Adressen dieses Rechners mit Code, zum Einfügen beim Gast. Sie sind persönlich: nur auf Klick kopieren, nie zeigen.
+func way_text() -> String:
+	var words := []
+	for address in LanFinder.own_addresses():
+		words.append(("[%s]:%d" if ":" in address else "%s:%d") % [address, port])
+	return " ".join(words.slice(0, NetRules.MOST_ADDRESSES) + [code])
 
 
 static func new_code() -> String:
@@ -244,8 +345,6 @@ func _add_finders() -> void:
 	var lan := LanFinder.new()
 	lan.local = local
 	_finders.append(lan)
-	if matchmaker:
-		_finders.append(NetFinder.new(matchmaker, matchmaker_port))
 
 
 func _seats() -> int:
@@ -265,8 +364,12 @@ func _physics_process(delta: float) -> void:
 		_watch_lines(delta)
 	elif stage != Stage.PLAY and stage != Stage.LOAD:
 		_left -= delta
-		if _left <= 0.0:
-			fail(&"code" if stage == Stage.SEARCH else &"weg")
+		if stage == Stage.SEARCH and relay and _left < NetRules.FIND_TIME - NetRules.LAN_FIRST:
+			_join_online()
+		elif _left <= 0.0 and _ways:
+			_try_next_way()
+		elif _left <= 0.0:
+			fail(&"netz" if stage == Stage.SEARCH else &"offline" if _road and not _road.is_ready() else &"weg")
 
 
 ## Wer sich nicht vorstellt, fliegt; wer zu viel schickt, wartet.
@@ -338,6 +441,12 @@ func _on_joined(peer: int) -> void:
 
 func _on_left(peer: int) -> void:
 	if not hosts:
+		if stage == Stage.CONNECT and _ways:
+			_try_next_way()
+			return
+		if _road and _road.why and _road.why != &"weg":
+			fail(_road.why)
+			return
 		fail(&"ende" if transport.ended else &"weg" if stage == Stage.CONNECT else &"abbruch")
 		return
 	_lines.erase(peer)

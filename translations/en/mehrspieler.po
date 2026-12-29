@@ -7,8 +7,56 @@ msgstr ""
 msgid "Das macht der Host"
 msgstr "The host does that"
 
-msgid "Diesen Code gibt es nicht"
-msgstr "No game with this code"
+msgid "Code nicht gefunden · Hat der Host online geöffnet?"
+msgstr "Code not found · has the host gone online?"
+
+msgid "Keine Runde in deinem Netz gefunden"
+msgstr "No game found on your network"
+
+msgid "Online gerade nicht erreichbar"
+msgstr "Online play cannot be reached"
+
+msgid "Online heute ausgelastet"
+msgstr "Online play is used up for today"
+
+msgid "Online ist gerade alles voll"
+msgstr "Online play is full right now"
+
+msgid "Zu viele Versuche, warte eine Minute"
+msgstr "Too many tries, wait a minute"
+
+msgid "Online geschlossen, weil lange niemand kam"
+msgstr "Closed online, nobody joined for a while"
+
+msgid "Online: %s"
+msgstr "Online: %s"
+
+msgid "Nur im selben WLAN"
+msgstr "Only on the same Wi-Fi"
+
+msgid "Online öffnen · über Cloudflare"
+msgstr "Go online · via Cloudflare"
+
+msgid "Öffne online …"
+msgstr "Going online …"
+
+msgid "Online · läuft über Cloudflare"
+msgstr "Online · runs via Cloudflare"
+
+msgid "Die Windows-Firewall blockiert das Spiel"
+msgstr "Windows Firewall is blocking the game"
+
+msgid "Adresse kopieren"
+msgstr "Copy address"
+
+msgid "Kopiert · Nur an Freunde schicken"
+msgstr "Copied · only send it to friends"
+
+msgid "Adresse einfügen"
+msgstr "Paste address"
+
+msgid "Erst Adresse und Code vom Host kopieren"
+msgstr "First copy address and code from the host"
 
 msgid "Die Runde ist voll"
 msgstr "The game is full"

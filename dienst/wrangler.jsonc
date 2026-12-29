@@ -1,0 +1,23 @@
+{
+  // Online-Dienst für Pick'n Pack, siehe README.md. Läuft im kostenlosen Plan: Ist das Kontingent weg, kommt ein Fehler, keine Rechnung.
+  "name": "picknpack-online",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Nichts mitschreiben.
+  "observability": { "enabled": false },
+  "send_metrics": false,
+  "durable_objects": {
+    "bindings": [
+      { "name": "RUNDE", "class_name": "Runde" },
+      { "name": "WACHE", "class_name": "Wache" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Runde", "Wache"] }],
+  // Je Anschluss und Minute. Die Adresse zählt nur im Arbeitsspeicher von Cloudflare.
+  "ratelimits": [
+    { "name": "HOSTEN", "namespace_id": "4781", "simple": { "limit": 6, "period": 60 } },
+    { "name": "BEITRETEN", "namespace_id": "4782", "simple": { "limit": 20, "period": 60 } }
+  ]
+}

@@ -1,6 +1,8 @@
 extends TestCase
 ## „Zusammen spielen“ auf dem Titelbild und das Pausemenü im Mehrspieler.
 
+const NetTest := preload("res://tests/net_test.gd")
+
 var _game: Game
 var _menu: TogetherMenu
 
@@ -88,8 +90,61 @@ func test_together_typing_an_unknown_code() -> void:
 	_tap(KEY_6)
 	check(_menu._code == "103456" and NetSession.current != null, "Sucht nicht: %s" % _menu._code)
 	await physics_frames(int(NetRules.FIND_TIME * 60) + 20)
-	check(NetSession.current == null and _menu._status.text == NetSession.REASONS[&"code"], "Meldung: %s" % _menu._status.text)
+	check(NetSession.current == null and _menu._status.text == NetSession.REASONS[&"netz"], "Meldung: %s" % _menu._status.text)
 	check(get_tree().get_nodes_in_group("player").size() == 1 and is_instance_valid(_game), "Das eigene Lager ist weg")
+
+
+func test_together_says_who_can_join() -> void:
+	await _start()
+	_menu._host()
+	var online: Button = _menu._buttons[TogetherMenu.Page.HOST][1]
+	check(_menu._reach.text == "Nur im selben WLAN" and not online.visible, "Ohne Dienst: %s" % _menu._reach.text)
+	NetSession.relay = "ws://127.0.0.1:9"
+	NetSession.current.changed.emit()
+	check(online.visible, "Kein Weg nach draußen")
+	_menu._go_online()
+	check(_menu._reach.text == "Öffne online …" and not online.visible, "Öffnet: %s" % _menu._reach.text)
+	NetSession.current._road.closed.emit(&"ausgelastet")
+	check(_menu._reach.text == NetSession.REASONS[&"ausgelastet"] and online.visible, "Ausgelastet: %s" % _menu._reach.text)
+	check(NetSession.current != null and _menu.page == TogetherMenu.Page.HOST, "Die Runde ist weg")
+	NetSession.relay = NetRules.RELAY
+
+
+## Erst im eigenen Netz, dann beim Dienst. Kennt auch der den Code nicht, steht genau das da.
+func test_together_looks_online_after_the_own_network() -> void:
+	await _start()
+	var service := NetTest.Service.new()
+	service.refuses = "code"
+	NetSession.relay = service.url
+	_menu._turn(TogetherMenu.Page.JOIN)
+	_menu._code = "424242"
+	_menu._join()
+	check(NetSession.current != null and NetSession.current._road == null, "Fragt nicht zuerst im eigenen Netz")
+	for i in 400:
+		service.poll()
+		await physics_frames(1)
+		OS.delay_msec(2)
+		if NetSession.current == null:
+			break
+	NetSession.relay = NetRules.RELAY
+	check(NetSession.current == null and _menu._status.text == NetSession.REASONS[&"code"], "Meldung: %s" % _menu._status.text)
+
+
+func test_together_joins_by_pasted_address() -> void:
+	await _start()
+	var real := TogetherMenu.paste
+	TogetherMenu.paste = func() -> String: return "hallo"
+	_menu._turn(TogetherMenu.Page.JOIN)
+	_menu._join_by_address()
+	check(NetSession.current == null and "kopieren" in _menu._status.text, "Unsinn: %s" % _menu._status.text)
+	TogetherMenu.paste = func() -> String: return "127.0.0.1:9 [::1]:9 123456"
+	_menu._join_by_address()
+	var session := NetSession.current
+	check(session != null and session.code == "123456" and session.stage == NetSession.Stage.CONNECT and session._ways == [["::1", 9]],
+			"Verbindet nicht")
+	await physics_frames(int(NetRules.ADDRESS_TIME * 60) + 5)
+	check(NetSession.current == session and session._ways.is_empty(), "Nimmt die zweite Adresse nicht")
+	TogetherMenu.paste = real
 
 
 func test_together_code_is_copied() -> void:

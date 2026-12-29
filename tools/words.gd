@@ -19,6 +19,8 @@ const SILENT := "(&|\\^|\\$|%|@\\w+\\(|\\b(instance|collider|get_node\\w*|has_no
 ## Was in der Halle steht, bleibt deutsch: Das Lager steht in Deutschland. Auch Namen von Leuten, Firmen und Tasten im Code.
 const STAYS: Array[String] = ["Kistenbach", "Hofladen", "Eis", "Flohmarkt", "Blumen", "Zu verschenken", "Sauber fahren zahlt %s", "%d m ohne Anstoßen", "NORDHUB", "WA 3 EXPRESS", "Lager Simulator", "Pick’n Pack", "Lager ", "Version %s",
 	"Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami", "Deutsch", "English", "WASD", "€/s", "Bold", "Medium", "TooltipPanel", "TooltipLabel",
+	# Windows und seine Firewallregeln
+	"Windows", "|App=",
 	# Suchwörter in Shadern, Aufgaben im Hintergrund
 	"ALPHA", "VERTEX +=", "VERTEX.", "Baustelle", "Spielstand",
 	# Knochen im Gesicht

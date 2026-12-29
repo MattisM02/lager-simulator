@@ -213,53 +213,183 @@ func test_net_lan_search_finds_only_the_right_code() -> void:
 	check(results == [["123456", "127.0.0.1", 4711]], "Gefunden: %s" % [results])
 
 
-## Vermittlung, Gastgeber und Gast auf diesem Rechner: Der Code führt zum richtigen Anschluss.
-func test_net_matchmaker_brings_two_together() -> void:
-	var maker := Matchmaker.new()
-	check(maker.open(0, true), "Kein Anschluss")
-	var host_line := EnetTransport.new()
-	var port := host_line.host(0, 3, true)
-	var host := NetFinder.new("127.0.0.1", maker.port)
-	var codes := []
-	host.named.connect(func(code: String) -> void: codes.append(code))
-	host.announce("", host_line, port, Callable())
-	var run := func(finders: Array, rounds: int) -> void:
-		for i in rounds:
-			for finder: Finder in finders:
-				finder.poll(0.05)
-			maker.poll(0.05)
-			OS.delay_msec(1)
-	run.call([host], 20)
-	check(codes.size() == 1 and NetSession.is_code(codes[0]), "Code: %s" % [codes])
-	if codes.is_empty():
-		return
-	var guest_line := EnetTransport.new()
-	var guest := NetFinder.new("127.0.0.1", maker.port)
-	var results := []
-	guest.found.connect(func(address: String, at: int) -> void: results.append([address, at]))
-	guest.seek(codes[0], guest_line)
-	run.call([host, guest], 40)
-	check(results == [["127.0.0.1", port]], "Gefunden: %s, erwartet %d" % [results, port])
-	# Und die Leitung kommt über genau diese Anschlüsse zustande.
-	var joined := []
-	host_line.joined.connect(func(peer: int) -> void: joined.append(peer))
-	guest_line.join("127.0.0.1", port)
+func test_net_lan_search_calls_from_every_card() -> void:
+	check(LanFinder.calls_for("192.168.178.20") == ["255.255.255.255", "192.168.178.255", "192.168.255.255", "192.255.255.255"],
+			"Ruft: %s" % [LanFinder.calls_for("192.168.178.20")])
+	for address in LanFinder.own_addresses(false):
+		check(address.is_valid_ip_address() and not address.begins_with("127.") and not address.begins_with("169.254."), "Unbrauchbare Karte")
+
+
+func test_net_pasted_address() -> void:
+	check(NetSession.read_way("192.0.2.7:47999 123456") == {"ways": [["192.0.2.7", 47999]], "code": "123456"}, "Mit Anschluss")
+	check(NetSession.read_way(" 654321\n192.0.2.7, 2001:db8::7 [2001:db8::8]:5 ") == {"ways": [["192.0.2.7", NetRules.GAME_PORT],
+			["2001:db8::7", NetRules.GAME_PORT], ["2001:db8::8", 5]], "code": "654321"}, "Mehrere")
+	check(NetSession.read_way("hallo 1.2.3 1.2.3.4:99999 12345") == {"ways": [], "code": ""}, "Unsinn")
+	check(NetSession.read_way("1.2.3.4 ".repeat(40)).ways.size() == NetRules.MOST_ADDRESSES, "Zu viele")
+
+
+## Erste Adresse tot, zweite richtig: So kommt man auch über IPv6 oder ein virtuelles Netz zum Host.
+func test_net_second_address_gets_through() -> void:
+	var host := EnetTransport.new()
+	var port := host.host(0, 1, true)
+	var guest := EnetTransport.new()
+	var here := [0]
+	guest.joined.connect(func(_peer: int) -> void: here[0] += 1)
+	check(guest.join("127.0.0.1", 9), "Erste Adresse")
+	guest.poll()
+	check(guest.join("127.0.0.1", port), "Zweite Adresse")
 	for i in 200:
-		host_line.poll()
-		guest_line.poll()
-		OS.delay_msec(1)
-	check(joined.size() == 1, "Keine Leitung: %s" % [joined])
-	# Meldet sich der Gastgeber nicht mehr, verfällt der Code.
-	host.stop()
-	maker.poll(NetRules.CODE_LIFE + 1.0)
-	check(maker._codes.is_empty() and maker._hosts.is_empty() and maker._knocks.is_empty(), "Vermittlung vergisst nicht")
-	guest.stop()
-	host_line.close()
-	guest_line.close()
-	maker.close()
+		host.poll()
+		guest.poll()
+		if here[0]:
+			break
+		OS.delay_msec(5)
+	check(here[0] == 1, "Kommt nicht durch")
+	guest.close()
+	host.close()
 
 
-## Wer ohne Abschied verschwindet, ist nach der eingestellten Zeit weg, nicht erst, wenn ENet es merkt.
+func test_net_firewall_rules_are_read_right() -> void:
+	var exe := "C:/Spiele/PicknPack.exe"
+	var rule := "v2.32|Action=%s|Active=%s|Dir=In|Protocol=17|App=C:\\Spiele\\PicknPack.exe|Name=Spiel|"
+	check(Firewall.shuts_out("x\r\n" + rule % ["Block", "TRUE"], exe), "Sperre übersehen")
+	check(not Firewall.shuts_out(rule % ["Allow", "TRUE"] + "\n" + rule % ["Block", "FALSE"], exe), "Erlaubt gilt als gesperrt")
+	check(not Firewall.shuts_out(rule % ["Block", "TRUE"], "C:/Anderswo/PicknPack.exe"), "Fremde Regel")
+
+
+## Steht im Test für den Dienst: spricht dieselbe Sprache wie dienst/src/index.js, für einen Host und einen Gast.
+class Service:
+	var url := ""
+	var host: WebSocketPeer
+	var guest: WebSocketPeer
+	var letters := 0
+	## Damit kommt jeder an die Tür: Antwort statt Einlass.
+	var refuses := ""
+	var _server := TCPServer.new()
+	var _new: Array[WebSocketPeer] = []
+
+	func _init() -> void:
+		_server.listen(0, "127.0.0.1")
+		url = "ws://127.0.0.1:%d" % _server.get_local_port()
+
+	func poll() -> void:
+		while _server.is_connection_available():
+			var line := WebSocketPeer.new()
+			line.inbound_buffer_size = 1 << 22
+			line.outbound_buffer_size = 1 << 22
+			line.max_queued_packets = 4096
+			line.accept_stream(_server.take_connection())
+			_new.append(line)
+		for line in _new.duplicate():
+			line.poll()
+			if line.get_ready_state() != WebSocketPeer.STATE_OPEN:
+				continue
+			_new.erase(line)
+			if refuses:
+				line.send_text(JSON.stringify({"t": "zu", "grund": refuses}))
+				guest = line
+			elif host == null or host.get_ready_state() != WebSocketPeer.STATE_OPEN:
+				host = line
+				host.send_text('{"t":"offen","code":"424242","key":"k"}')
+			else:
+				guest = line
+				guest.send_text('{"t":"da"}')
+				host.send_text('{"t":"kommt","n":7}')
+		for line: WebSocketPeer in [host, guest]:
+			if line == null:
+				continue
+			line.poll()
+			while line.get_available_packet_count() > 0:
+				var data := line.get_packet()
+				if line.was_string_packet():
+					continue
+				letters += 1
+				if line == guest and host and host.get_ready_state() == WebSocketPeer.STATE_OPEN:
+					host.put_packet(PackedByteArray([7]) + data)
+				elif line == host and guest and guest.get_ready_state() == WebSocketPeer.STATE_OPEN:
+					guest.put_packet(data.slice(5))
+
+
+func _relay_pair(service: Service, post: Array) -> Array[RelayTransport]:
+	var lines: Array[RelayTransport] = [RelayTransport.new(), RelayTransport.new()]
+	for i in 2:
+		lines[i].joined.connect(func(peer: int) -> void: post.append([i, "da", peer]))
+		lines[i].left.connect(func(peer: int) -> void: post.append([i, "weg", peer]))
+		lines[i].received.connect(func(peer: int, data: PackedByteArray, lane: int) -> void: post.append([i, peer, data.get_string_from_utf8(), lane]))
+	lines[0].host(service.url, "8 1", "111111")
+	await _turn(service, lines, func() -> bool: return lines[0].is_ready())
+	lines[1].join(service.url, "8 1", "424242")
+	await _turn(service, lines, func() -> bool: return post.size() >= 2)
+	return lines
+
+
+func _turn(service: Service, lines: Array, done: Callable) -> bool:
+	for i in 400:
+		service.poll()
+		for line: RelayTransport in lines:
+			line.poll()
+		if done.call():
+			return true
+		OS.delay_msec(5)
+	return false
+
+
+func test_net_online_line_bundles_letters() -> void:
+	var service := Service.new()
+	var post := []
+	var lines := await _relay_pair(service, post)
+	check(post == [[0, "da", 7], [1, "da", 0]] or post == [[1, "da", 0], [0, "da", 7]], "Beide da: %s" % [post])
+	post.clear()
+	await _turn(service, lines, func() -> bool: return Time.get_ticks_msec() - lines[0]._last > 200)
+	var before := service.letters
+	for i in 5:
+		lines[0].send(7, ("lage %d" % i).to_utf8_buffer(), Transport.LATEST)
+	lines[0].send(7, "sicher".to_utf8_buffer())
+	lines[0].send(7, "ton".to_utf8_buffer(), Transport.VOICE)
+	lines[0].send(3, "niemand".to_utf8_buffer())
+	check(await _turn(service, lines, func() -> bool: return post.size() >= 3), "Nichts kommt an: %s" % [post])
+	check(post == [[1, 0, "lage 4", Transport.LATEST], [1, 0, "sicher", Transport.SURE], [1, 0, "ton", Transport.VOICE]], "Kam an: %s" % [post])
+	check(service.letters - before <= 2, "%d Briefe" % (service.letters - before))
+	lines[1].send(0, "zurück".to_utf8_buffer())
+	await _turn(service, lines, func() -> bool: return post.size() >= 4)
+	check(post[-1] == [0, 7, "zurück", Transport.SURE], "Vom Gast: %s" % [post[-1]])
+	# Kaputte Briefe tun nichts.
+	service.guest.put_packet(PackedByteArray([0, 255, 255, 255, 255, 1]))
+	service.guest.put_packet(PackedByteArray([1, 2]))
+	service.guest.send_text("kein json")
+	service.host.put_packet(PackedByteArray())
+	await _turn(service, lines, func() -> bool: return false if post.size() < 5 else true)
+	check(post.size() == 4 and lines[1].why == &"", "Unsinn wirkt: %s" % [post])
+	# Der Dienst macht für heute zu.
+	service.guest.send_text('{"t":"zu","grund":"ausgelastet"}')
+	service.host.send_text('{"t":"zu","grund":"ausgelastet"}')
+	await _turn(service, lines, func() -> bool: return post.size() >= 6)
+	check(lines[0].why == &"ausgelastet" and lines[1].why == &"ausgelastet" and [0, "weg", 7] in post and [1, "weg", 0] in post, "Schluss: %s" % [post])
+
+
+func test_net_online_host_gets_the_code_back() -> void:
+	var service := Service.new()
+	var post := []
+	var lines := await _relay_pair(service, post)
+	service.host.close(4999)
+	check(await _turn(service, lines, func() -> bool: return [0, "weg", 7] in post), "Host merkt den Abriss nicht")
+	lines[0]._again = 1
+	check(await _turn(service, lines, func() -> bool: return lines[0].is_ready()) and lines[0].why == &"", "Kommt nicht wieder")
+	for line in lines:
+		line.close()
+
+
+func test_net_online_refusals_are_told() -> void:
+	var service := Service.new()
+	service.refuses = "version"
+	var line := RelayTransport.new()
+	var gone := [0]
+	line.left.connect(func(_peer: int) -> void: gone[0] += 1)
+	line.join(service.url, "7 1", "424242")
+	await _turn(service, [line], func() -> bool: return line.why != &"")
+	check(line.why == &"version" and gone[0] == 1, "Grund: %s, %d-mal" % [line.why, gone[0]])
+
+
 func test_net_silence_ends_the_line_in_time() -> void:
 	var host := EnetTransport.new()
 	var guest := EnetTransport.new()
@@ -283,31 +413,6 @@ func test_net_silence_ends_the_line_in_time() -> void:
 	check(seen == ["da", "weg"], "Verstummt: %s" % [seen])
 	host.close()
 	guest.close()
-
-
-func test_net_matchmaker_stops_guessing_and_garbage() -> void:
-	var maker := Matchmaker.new()
-	maker.open(0, true)
-	var mark := PackedByteArray()
-	mark.resize(NetRules.MARK_LENGTH)
-	maker._hear([Matchmaker.HOST, mark, NetRules.PROTOCOL], "127.0.0.1", 9)
-	maker._hear([Matchmaker.KNOCK, mark], "127.0.0.1", 9)
-	var code: String = maker._codes.keys()[0]
-	for i in NetRules.WRONG_CODES + 5:
-		maker._hear([Matchmaker.ASK, mark, "x%d" % i, NetRules.PROTOCOL], "127.0.0.2", 9)
-	check(maker._wrong["127.0.0.2"][0].size() == NetRules.WRONG_CODES, "Rateversuche: %s" % [maker._wrong])
-	for i in 20:
-		var other := mark.duplicate()
-		other[0] = i + 1
-		maker._hear([Matchmaker.HOST, other, NetRules.PROTOCOL], "127.0.0.1", 9)
-	check(maker._hosts.size() == NetRules.ROUNDS_PER_ADDRESS, "%d Runden von einer Adresse" % maker._hosts.size())
-	for junk: Array in [[Matchmaker.HOST], [Matchmaker.ASK, 1, 2, 3], [Matchmaker.HOST, mark, "x"], [77, mark], [Matchmaker.ASK, mark, code]]:
-		maker._hear(junk, "127.0.0.3", 9)
-	check(maker._codes.has(code), "Unfug wirft Runden hinaus")
-	maker.close()
-
-
-# --- Beitreten ------------------------------------------------------------------------------------
 
 
 func test_net_joining_shows_everyone_the_world() -> void:

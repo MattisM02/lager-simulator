@@ -29,6 +29,7 @@ var _page_buttons: Array[Array] = [[], [], []]
 var controls := ControlsPage.new()
 ## Mehrspieler: Code und wer dabei ist.
 var _round: VBoxContainer
+var _reach: Label
 var _code: CodeSign
 var _head: Label
 var _people: VBoxContainer
@@ -81,6 +82,8 @@ func _init(game: Game, plain := false) -> void:
 	_round = Ui.column(main, 6)
 	_code = CodeSign.new(Ui.TITLE)
 	_round.add_child(_code)
+	_reach = Ui.label(_round, Ui.SMALL, Ui.MUTED)
+	_reach.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_people = Ui.column(_round, 4)
 	_button(main, 0, "Weiter", close)
 	_button(main, 0, "Einstellungen", _turn.bind(1))
@@ -88,6 +91,7 @@ func _init(game: Game, plain := false) -> void:
 	_button(main, 0, "Gäste schlagen Einkäufe vor", _free_buying)
 	_button(main, 0, "Runde verlassen", _leave_round)
 	_button(main, 0, "Zusammen spielen", _open_round)
+	_button(main, 0, "Online öffnen · über Cloudflare", func() -> void: NetSession.current.go_online())
 	_button(main, 0, "Beenden", _quit)
 	_page_buttons[0][2].hide()
 	_cards[1].custom_minimum_size.x = WIDTH
@@ -190,6 +194,10 @@ func _show_round() -> void:
 	_page_buttons[0][2].visible = _round.visible and session.hosts
 	_page_buttons[0][3].visible = _round.visible
 	_page_buttons[0][4].visible = session == null and not _plain
+	_page_buttons[0][5].visible = _round.visible and TogetherMenu.can_go_online(session)
+	_reach.visible = _round.visible and session.hosts
+	if _reach.visible:
+		_reach.text = TogetherMenu.reach_of(session)
 	if session:
 		_page_buttons[0][2].text = "Gäste kaufen selbst ein" if session.together.free else "Gäste schlagen Einkäufe vor"
 		_code.code = session.code

@@ -35,6 +35,11 @@ func host(port: int, guests: int, local := false) -> int:
 
 
 func join(address: String, port: int) -> bool:
+	if _peers.has(0):
+		# Die vorige Adresse war es nicht. ENet verbindet sich je Anschluss nur einmal.
+		_enet.destroy()
+		_peers.erase(0)
+		_open = false
 	if not _open:
 		_open = _enet.create_host(1, 3) == OK
 	if not _open:
@@ -45,14 +50,6 @@ func join(address: String, port: int) -> bool:
 	_peers[0] = peer
 	allow_silence(0, NetRules.SILENCE)
 	return true
-
-
-## Schickt ein loses Paket vom selben Anschluss wie das Spiel: So lernt der Router den Weg zurück.
-func knock(address: String, port: int, data: PackedByteArray) -> void:
-	if not _open:
-		_open = _enet.create_host(1, 3) == OK
-	if _open:
-		_enet.socket_send(address, port, data)
 
 
 func poll() -> void:

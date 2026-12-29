@@ -33,6 +33,10 @@ func _run() -> void:
 			EnetTransport.lag = int(arg.get_slice("=", 1)) / 1000.0
 		elif arg.begins_with("verlust="):
 			EnetTransport.loss = int(arg.get_slice("=", 1)) / 100.0
+		elif arg.begins_with("online="):
+			# Beide gehen über den Dienst, etwa „npm run lokal“ in dienst/.
+			NetSession.relay = arg.get_slice("=", 1)
+			NetSession.only_online = true
 		elif arg.begins_with("leute="):
 			_many = int(arg.get_slice("=", 1))
 	if _role == "paar":
@@ -54,6 +58,8 @@ func _run() -> void:
 		await _play_host()
 	else:
 		await _play_guest()
+	if NetSession.only_online:
+		print("Online: %.1f Briefe/s in %.0f s" % [RelayTransport.letters / (Time.get_ticks_msec() / 1000.0), Time.get_ticks_msec() / 1000.0])
 	for problem in _problems:
 		print("FEHLER %s" % problem)
 	if current_scene is Game and is_instance_valid(_player) and not _short:
@@ -157,6 +163,9 @@ func _play_host() -> void:
 	_game._order_timer = 100000.0
 	_game.crew._grid.scan(_game.hall.floor_rect())
 	var session := NetSession.open(self, "Bo")
+	if NetSession.only_online:
+		session.go_online()
+		_expect(await _wait_for(func() -> bool: return session.online != &"sucht") and session.online == &"an", "Online offen: %s" % session.online)
 	session.attach(_game)
 	_expect(Voice.mode == Voice.Mode.OFF, "Mikrofon aus beim Hosten")
 	if not _many:
@@ -303,7 +312,10 @@ func _come_back() -> void:
 	var number := old.me
 	var held := _player.carried.duplicate()
 	var stood := _player.global_position
-	(old.transport as EnetTransport)._peers[0].reset()
+	if old.transport is EnetTransport:
+		(old.transport as EnetTransport)._peers[0].reset()
+	else:
+		(old.transport as RelayTransport)._ws.close(4999)
 	old.fail(&"abbruch")
 	var began := Time.get_ticks_msec()
 	if DisplayServer.get_name() == "headless":

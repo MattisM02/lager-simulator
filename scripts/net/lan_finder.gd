@@ -6,6 +6,9 @@ extends Finder
 const MAGIC := &"PNP?"
 
 var _udp := PacketPeerUDP.new()
+## Beim Suchen je Netzwerkkarte eine Leitung und wohin sie ruft: [Leitung, Adressen]. Windows schickt einen Rundruf sonst nur
+## über eine Karte, und das ist mit VPN oft die falsche.
+var _cards: Array[Array] = []
 var _code := ""
 var _port := 0
 var _seats: Callable
@@ -34,6 +37,42 @@ func seek(code: String, _transport: Transport) -> void:
 	_wait = 0.0
 	_udp.bind(0, "127.0.0.1" if local else "0.0.0.0")
 	_udp.set_broadcast_enabled(not local)
+	_cards = [[_udp, ["127.0.0.1"] if local else ["127.0.0.1", "255.255.255.255"]]]
+	if local:
+		return
+	for address in own_addresses(false):
+		var card := PacketPeerUDP.new()
+		if card.bind(0, address) == OK:
+			card.set_broadcast_enabled(true)
+			_cards.append([card, calls_for(address)])
+
+
+## Wohin man von dieser Adresse aus ruft. Wie groß das Netz ist, verrät Godot nicht: Darum für die drei üblichen Größen.
+static func calls_for(address: String) -> Array[String]:
+	var part := address.split(".")
+	return ["255.255.255.255", "%s.%s.%s.255" % [part[0], part[1], part[2]], "%s.%s.255.255" % [part[0], part[1]], "%s.255.255.255" % part[0]]
+
+
+## Eigene Adressen, unter denen andere einen erreichen könnten: virtuelle Netze zuerst, dann das eigene Netz. far: auch eine
+## öffentliche IPv6. Ohne Karten, die gerade nirgends angeschlossen sind.
+static func own_addresses(far := true) -> Array[String]:
+	var virtual: Array[String] = []
+	var home: Array[String] = []
+	var public: Array[String] = []
+	for address: String in IP.get_local_addresses():
+		if ":" in address:
+			# 2000::/3 ist das öffentliche Internet.
+			if far and public.is_empty() and address.length() > 4 and address[0] in ["2", "3"]:
+				public.append(address)
+			continue
+		var part := address.split(".")
+		var second := int(part[1])
+		if part[0] in ["25", "26"] or part[0] == "100" and second >= 64 and second < 128:
+			# Hamachi, Radmin, Tailscale
+			virtual.append(address)
+		elif part[0] == "10" or part[0] == "192" and second == 168 or part[0] == "172" and second >= 16 and second < 32:
+			home.append(address)
+	return virtual + home + public
 
 
 func poll(delta: float) -> void:
@@ -48,14 +87,16 @@ func poll(delta: float) -> void:
 		_wrong[address][1] -= delta
 		if _wrong[address][1] <= 0.0:
 			_wrong.erase(address)
-	while _udp.is_bound() and _udp.get_available_packet_count() > 0:
-		var data := _udp.get_packet()
-		if data.size() < 4 or data.slice(0, 4) != MAGIC.to_ascii_buffer():
-			continue
-		if _seeking:
-			_hear_answer(data, _udp.get_packet_ip())
-		else:
-			_answer(data, _udp.get_packet_ip(), _udp.get_packet_port())
+	for card: Array in _cards if _seeking else [[_udp]]:
+		var line: PacketPeerUDP = card[0]
+		while line.is_bound() and line.get_available_packet_count() > 0:
+			var data := line.get_packet()
+			if data.size() < 4 or data.slice(0, 4) != MAGIC.to_ascii_buffer():
+				continue
+			if _seeking:
+				_hear_answer(data, line.get_packet_ip())
+			else:
+				_answer(data, line.get_packet_ip(), line.get_packet_port())
 
 
 func _call_out() -> void:
@@ -63,10 +104,11 @@ func _call_out() -> void:
 	question.put_data(MAGIC.to_ascii_buffer())
 	question.put_u16(NetRules.PROTOCOL)
 	question.put_data(_code.to_ascii_buffer())
-	for address: String in ["127.0.0.1"] if local else ["127.0.0.1", "255.255.255.255"]:
-		for port in NetRules.FIND_PORTS:
-			_udp.set_dest_address(address, port)
-			_udp.put_packet(question.data_array)
+	for card: Array in _cards:
+		for address: String in card[1]:
+			for port in NetRules.FIND_PORTS:
+				card[0].set_dest_address(address, port)
+				card[0].put_packet(question.data_array)
 
 
 func _answer(data: PackedByteArray, address: String, port: int) -> void:
@@ -105,3 +147,5 @@ func _hear_answer(data: PackedByteArray, address: String) -> void:
 
 func stop() -> void:
 	_udp.close()
+	for card in _cards:
+		card[0].close()

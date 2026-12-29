@@ -210,8 +210,20 @@ func _send(block: PackedFloat32Array, last: bool) -> void:
 	var data := _codec.pack(block)
 	if _net.hosts:
 		_relay(0, _number, last, data)
-	else:
+	elif last or _is_heard():
 		_net.tell(0, [NetSession.VOICE, _number, last, data], Transport.VOICE)
+
+
+## Beim Gast: Ist jemand in Hörweite? Sonst bleibt die Stimme gleich hier. Reichlich bemessen, genau rechnet der Gastgeber.
+func _is_heard() -> bool:
+	var world := _net.world as GuestWorld
+	if world == null:
+		return true
+	for peer: int in _net.people:
+		var other := world.person(peer) if peer != _net.me else null
+		if other and other.global_position.distance_to(world._game.player.global_position) < NetRules.VOICE_RANGE + NetRules.VOICE_EXTRA * 3.0:
+			return true
+	return false
 
 
 # --- Ankommen -------------------------------------------------------------------------------------
