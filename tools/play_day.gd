@@ -102,6 +102,9 @@ func _choose() -> void:
 	match 60 * 25 - _wait_order:
 		10, 200:
 			_game.player.rig.toggle_plan()
+		100:
+			# Wie ein Mensch am Mausrad: Die Kachel kann außerhalb der Leiste liegen.
+			_hud._plan._roll.ensure_control_visible(_hud._plan._goods[_good])
 		120, 124:
 			var tile: Control = _hud._plan._goods[_good]
 			var click := InputEventMouseButton.new()
