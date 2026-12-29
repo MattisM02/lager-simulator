@@ -1501,6 +1501,13 @@ func test_begun_order_stays_own_on_the_forklift() -> void:
 	_player.enter(fork)
 	await physics_frames(2)
 	check(Guide.own_work(_game).is_empty() and Guide.left_work(_game).get("order") == order, "Der angefangene Auftrag gilt nicht als eigener")
+	_player.stored_in_row = Balance.STORE_IN_ROW
+	fork.global_position = jack.global_position + Vector3(20, 0, 0)
+	_player.global_position = fork.global_position
+	check(Guide.next_step(_game).sign == &"bt" and not Guide.next_step(_game).has("key"), "Zurück zum BT: %s" % Guide.next_step(_game))
+	fork.global_position = jack.global_position + Vector3(3, 0, 0)
+	_player.global_position = fork.global_position
+	check(Guide.next_step(_game).get("key") == "E", "Vor dem BT steht nicht, dass man absteigt")
 	_game.progress.owned[&"personal"] = 2
 	_game._let_staff_work(0.1)
 	check(order.helper < 0, "Das Personal nimmt den angefangenen Auftrag weg")

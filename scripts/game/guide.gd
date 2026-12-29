@@ -85,6 +85,16 @@ static func first_grip(game: Game) -> Dictionary:
 ## Leer, wenn man gerade etwas anderes macht, sonst {text, at, radius, good, sign, note, key}. Der Wegweiser zeigt
 ## Zeichen (sign), Bild der Ware (good), eine kurze Angabe (note) und die nötige Taste (key); den Satz nur mit F1.
 static func next_step(game: Game) -> Dictionary:
+	var step := _next_step(game)
+	var own := game.player.vehicle
+	# Auf ein anderes Fahrzeug umsteigen: Davor heißt es absteigen.
+	if own and step.get("sign", &"") in [&"bt", &"stapler"] and game.get_tree().get_nodes_in_group("vehicles").any(
+			func(vehicle: Vehicle) -> bool: return vehicle != own and vehicle.global_position.distance_to(step.at) < 0.5):
+		return _on_foot(step, game.player)
+	return step
+
+
+static func _next_step(game: Game) -> Dictionary:
 	var player := game.player
 	if player.vehicle is Bicycle and game.parcels and game.parcels.is_running():
 		return game.parcels.way()
