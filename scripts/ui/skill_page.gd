@@ -133,6 +133,7 @@ func _build_detail() -> void:
 	_worth = Ui.label(row, Ui.SMALL, Ui.MUTED)
 	_worth.size_flags_vertical = SIZE_SHRINK_CENTER
 	_price = Button.new()
+	_price.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	_price.focus_mode = FOCUS_NONE
 	_price.custom_minimum_size = Vector2(170, 44)
 	_price.size_flags_vertical = SIZE_SHRINK_CENTER
@@ -253,6 +254,7 @@ func _tell() -> void:
 	Ui.tint(_worth, Ui.MONEY if id == _best else Ui.MUTED)
 	_price.disabled = state != SkillTree.Knot.State.OPEN
 	Ui.dress(_price, not _price.disabled)
+	_price.mouse_default_cursor_shape = CURSOR_ARROW if _price.disabled else CURSOR_POINTING_HAND
 	var early: bool = state == SkillTree.Knot.State.LOCKED and _progress.level < _progress.needed(id)
 	_price.text = "MAX" if full else "Nach dem Umzug" if state == SkillTree.Knot.State.BLOCKED \
 			else tr("Ab Lagerstufe %d") % _progress.needed(id) if early else Ui.euro(_progress.price(id))
