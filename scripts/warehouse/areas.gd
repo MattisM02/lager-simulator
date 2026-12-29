@@ -48,7 +48,12 @@ const AISLE_GAP := 4.8
 const CHARGING := Rect2(18.6, 5.0, 5.4, 11.0)
 ## Müll und Pappresse.
 const WASTE := Rect2(-9.5, 44.0, 9.0, 8.0)
-const BOSS_OFFICE := Rect2(10.0, 36.9, 14.0, 15.1)
+const BOSS_OFFICE := Rect2(14.5, 36.9, 9.5, 15.1)
+## Palettenwerkstatt im Erdgeschoss darunter, Tor nach Norden (Mitte x, Breite, Höhe). Dahinter liegt der Lagerraum,
+## den man vom Flur aus betritt. Am Arbeitsplatz werden Paletten repariert.
+const WORKSHOP := Rect2(16.3, 37.0, 7.7, 9.2)
+const WORKSHOP_GATE := Vector3(20.1, 4.4, 3.3)
+const WORKBENCH := Vector3(20.1, 0, 43.4)
 ## Öffnung vom Flur in der Ostwand (Mitte z).
 const ENTRY := 24.5
 

@@ -100,7 +100,7 @@ const EMPTY_ASIDE := Vector3(-31.0, 0, -7.4)
 ## Hier steht das Chefbüro mit seiner Treppe, in jeder Ausbaustufe frei von Regalen und Bodenreihen.
 const BOSS_OFFICE := Areas.BOSS_OFFICE
 ## Davon der Lagerraum, vom Flur aus zu betreten (siehe Entrance.STORE).
-const STORE_ROOM := Rect2(19.3, BOSS_OFFICE.position.y, EAST - 19.3, BOSS_OFFICE.size.y)
+const STORE_ROOM := Rect2(Areas.WORKSHOP.position.x, Areas.WORKSHOP.end.y, Areas.WORKSHOP.size.x, BOSS_OFFICE.end.y - Areas.WORKSHOP.end.y)
 ## Steht hier in älteren Spielständen etwas, rückt es beim Laden zur Seite: Chefbüro, Platz vor dem Eingang, Ladestation, Müll.
 const KEPT_CLEAR: Array[Rect2] = [BOSS_OFFICE, Rect2(20.0, 20.5, 4.0, 8.0), Areas.CHARGING, Areas.WASTE, CLEANING_AREA]
 ## Steigt mit jedem Umbau der Wände und steht im Spielstand.
@@ -1231,7 +1231,7 @@ func _build_shafts() -> void:
 	while z < MAX_SOUTH - 2.0:
 		for x in SKYLIGHTS:
 			# Nicht durch das Chefbüro und nicht in die Kühle.
-			if [BOSS_OFFICE, Areas.COOL].any(func(area: Rect2) -> bool: return area.intersects(Rect2(x - 1.0, z - 1.4, 4.4, 4.4))):
+			if [Areas.WORKSHOP, Areas.COOL].any(func(area: Rect2) -> bool: return area.intersects(Rect2(x - 1.0, z - 1.4, 4.4, 4.4))):
 				continue
 			var top := Vector3(x, HEIGHT - 0.05, z)
 			var bottom := Vector3(x, 0.02, z) + LEAN

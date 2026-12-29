@@ -235,7 +235,7 @@ func _stand(piece: Callable, x: float, z: float, yaw: float, size: Vector3, midd
 func _build_office() -> void:
 	var area := Rect2(Office.WEST, Office.NORTH, Office.EAST - Office.WEST, Office.SOUTH - Office.NORTH)
 	_by._floor = Office.FLOOR
-	var room := _by._room(&"Office", area, Vector2(Office.EAST, Office.DOOR), _office, _by._home.upper)
+	var room := _by._room(&"Office", area, Vector2(Office.WEST, Office.DOOR), _office, _by._home.upper)
 	# Durch die Fensterbänder sieht man aus der ganzen Halle hinein, von unten nur Hohes.
 	room.gaps = [[area.get_center(), Rect2(area.get_center() - Vector2.ONE * 40.0, Vector2.ONE * 80.0)]]
 	room.low = -1.0
@@ -250,7 +250,7 @@ func _office() -> void:
 	var east := Office.EAST - 0.085
 	var south := Office.SOUTH - 0.085
 	var area := Rect2(Office.WEST, Office.NORTH, Office.EAST - Office.WEST, Office.SOUTH - Office.NORTH)
-	_by._use(RoomThings.Switch.new(_by._home, area, Office.FLOOR, Office.CEILING - Office.FLOOR, OFFICE_TILE), RoomParts.at(east, Office.FLOOR, Office.DOOR - 0.72, Vector3(0, -90, 0)))
+	_by._use(RoomThings.Switch.new(_by._home, area, Office.FLOOR, Office.CEILING - Office.FLOOR, OFFICE_TILE), RoomParts.at(west, Office.FLOOR, Office.DOOR - 0.72, Vector3(0, 90, 0)))
 	# Schreibtisch vor dem Fenster, Sessel beiseitegeschoben
 	var desk := _stand(OfficeParts.desk, Office.DESK.x - 0.95, Office.DESK.z, 90.0, Vector3(2.6, 1.1, 0.95), 0.001)
 	_by._use(StaffThings.DeskLamp.new(), desk)
@@ -261,7 +261,7 @@ func _office() -> void:
 	_stand(OfficeParts.sofa.bind(Color(0.2, 0.09, 0.05)), east - 2.0, north + 0.22, 0.0, Vector3(1.7, 0.8, 0.85))
 	_stand(OfficeParts.side_table, east - 0.72, north + 0.72, 20.0, Vector3(0.5, 0.45, 0.5), 0.001)
 	_plant(west + 0.5, north + 0.5, 0, 1.8)
-	# Ostwand: Schlüssel, Tür, Garderobe, Akten, Drucker
+	# Ostwand: Schlüssel, Garderobe, Akten, Drucker
 	_by._put(OfficeParts.key_box, east, Office.DOOR - 1.25, -90.0, 1.5)
 	var stand := _by._put(OfficeParts.coat_stand, east - 0.4, Office.DOOR + 1.05, -40.0)
 	_by._shade(stand, 0.6, 0.6, 0.001)
@@ -289,13 +289,14 @@ func _office() -> void:
 			_by._geo.sheet(Geo.shade(), Vector2(0.6, 0.6), seat * Vector3(0, 0.013, 0), Vector3(-90, 90, 0))
 	_plant(west + 0.45, south - 1.3, 1, 1.3)
 	# Heizkörper und Rollos an den Fenstern, jedes hängt anders
-	var long := Office.SOUTH - Office.NORTH - 0.8
-	for i in 6:
-		_by._put(OfficeParts.blind.bind(long / 6 - 0.06, [0.3, 0.22, 0.22, 0.3, 0.75, 0.4][i]), west + 0.09, Office.NORTH + 0.4 + (i + 0.5) * long / 6, 90.0, Office.LINTEL - Office.FLOOR + 0.1)
+	for part: Array in [[Office.NORTH + 0.4, Office.DOOR - 0.9, [0.3, 0.22, 0.22]], [Office.DOOR + 0.9, Office.SOUTH - 0.4, [0.3, 0.75, 0.4]]]:
+		var long: float = (part[1] - part[0]) / 3
+		for i in 3:
+			_by._put(OfficeParts.blind.bind(long - 0.06, part[2][i]), west + 0.09, part[0] + (i + 0.5) * long, 90.0, Office.LINTEL - Office.FLOOR + 0.1)
 	var broad := Office.EAST - Office.WEST - 0.8
 	for i in 3:
 		_by._put(OfficeParts.blind.bind(broad / 3 - 0.06, [0.22, 0.22, 0.5][i]), Office.WEST + 0.4 + (i + 0.5) * broad / 3, north + 0.09, 0.0, Office.LINTEL - Office.FLOOR + 0.1)
-	for z: float in [7.3, 9.6, 12.0]:
+	for z: float in [6.3, 10.1, 12.4]:
 		_by._radiator(west, Office.NORTH + z, 90.0, 1.6)
 
 

@@ -1,24 +1,23 @@
 class_name Office
 extends RefCounted
-## Das Büro des Chefs: ein aufgeständerter Raum in der Halle, links vom Durchgang an der Südwand. Eine Stahltreppe führt
-## hinauf, die Fensterfront überblickt die ganze Halle, darunter bleibt es offen. Blendet von oben gesehen mit dem Dach aus.
+## Das Büro des Chefs in der Südostecke der Halle, darunter die Palettenwerkstatt mit offenem Tor (Areas.WORKSHOP). Eine
+## Stahltreppe führt außen an der Westwand hinauf, die Fensterfront überblickt die ganze Halle. Blendet von oben gesehen mit dem Dach aus.
 
-## Lage und Maße stehen nur hier. Der Raum, die Treppe daneben und der Lagerraum füllen zusammen Hall.BOSS_OFFICE.
+## Lage und Maße stehen nur hier. Der Raum und die Treppe daneben füllen zusammen Hall.BOSS_OFFICE.
 const AREA := Hall.BOSS_OFFICE
-const WIDTH := 7.6
 const FLOOR := 4.0
 const CEILING := 6.9
 const ROOF := 7.02
-const NORTH := AREA.position.y + 0.1
-## Vor der Hallenwand bleibt Platz für deren Gerüst.
-const SOUTH := AREA.position.y + AREA.size.y - 0.2
-const WEST := AREA.position.x + 0.1
-const EAST := AREA.position.x + WIDTH
+const NORTH := Areas.WORKSHOP.position.y
+## Bündig an Süd- und Ostwand der Halle.
+const SOUTH := AREA.position.y + AREA.size.y - 0.09
+const WEST := Areas.WORKSHOP.position.x
+const EAST := AREA.position.x + AREA.size.x - 0.09
 const MIDDLE := Vector3((WEST + EAST) / 2, FLOOR, (NORTH + SOUTH) / 2)
-## Die Tür sitzt in der Ostwand, davor das Podest. Die Treppe läuft an der Wand entlang.
+## Die Tür sitzt in der Westwand, davor das Podest. Die Treppe läuft an der Wand entlang.
 const DOOR := NORTH + 8.2
 const STAIR_WIDTH := 1.5
-const STAIR_MIDDLE := EAST + 0.1 + STAIR_WIDTH / 2
+const STAIR_MIDDLE := WEST - 0.1 - STAIR_WIDTH / 2
 ## Vor der untersten Stufe bleibt Platz, der noch zu Hall.BOSS_OFFICE gehört: Dort stellt niemand etwas hin.
 const STAIR_FOOT := NORTH + 1.5
 const STAIR_TOP := DOOR - 0.75
@@ -51,7 +50,7 @@ func _init(home: Entrance) -> void:
 
 
 static func on_stairs(at: Vector3) -> bool:
-	return at.x > EAST + 0.05 and at.x < STAIR_MIDDLE + STAIR_WIDTH / 2 + 0.1 and at.z > STAIR_FOOT - 0.1 and at.z < DECK_END + 0.1 and at.y > 0.08
+	return at.x < WEST - 0.05 and at.x > STAIR_MIDDLE - STAIR_WIDTH / 2 - 0.1 and at.z > STAIR_FOOT - 0.1 and at.z < DECK_END + 0.1 and at.y > 0.08
 
 
 ## Im Büro oder auf seiner Treppe. Darunter ist Halle.
@@ -77,10 +76,10 @@ func _shell() -> void:
 	var dado := Geo.textured("concrete", Color(0.42, 0.53, 0.56), 0.35, 0.7, 0.0, true)
 	var door := [DOOR - 0.5, DOOR + 0.5, FLOOR, FLOOR + 2.08]
 	# Je Seite: quer?, von/bis, wo sie steht, wohin draußen ist, Öffnungen
-	var sides := [[false, Vector2(NORTH, SOUTH), WEST, -1.0, [[NORTH + 0.4, SOUTH - 0.4, SILL, LINTEL]]],
+	var sides := [[false, Vector2(NORTH, SOUTH), WEST, -1.0, [[NORTH + 0.4, DOOR - 0.9, SILL, LINTEL], door, [DOOR + 0.9, SOUTH - 0.4, SILL, LINTEL]]],
 			[true, Vector2(WEST, EAST), NORTH, -1.0, [[WEST + 0.4, EAST - 0.4, SILL, LINTEL]]],
 			[true, Vector2(WEST, EAST), SOUTH, 1.0, []],
-			[false, Vector2(NORTH, SOUTH), EAST, 1.0, [door]]]
+			[false, Vector2(NORTH, SOUTH), EAST, 1.0, []]]
 	var inner := Entrance.Wall.new()
 	var outer := Entrance.Wall.new()
 	var geo := Geo.new()
@@ -111,7 +110,7 @@ func _shell() -> void:
 	var carpet := Geo.textured("floor", Color(0.75, 0.79, 0.84), 0.8, 1.0, 0.0, true)
 	var size := Vector3(EAST - WEST, 0.05, SOUTH - NORTH)
 	geo.box(carpet, size, MIDDLE + Vector3.DOWN * 0.025)
-	geo.sheet(Rooms.stain(Color(0.08, 0.08, 0.08), 0.35), Vector2(4.4, 1.4), Vector3(EAST - 2.4, FLOOR + 0.003, DOOR), Vector3(-90, 0, 0))
+	geo.sheet(Rooms.stain(Color(0.08, 0.08, 0.08), 0.35), Vector2(4.4, 1.4), Vector3(WEST + 2.4, FLOOR + 0.003, DOOR), Vector3(-90, 0, 0))
 	geo.box(Rooms.tiles(Color(0.86, 0.86, 0.83), 1.6), size, Vector3(MIDDLE.x, CEILING + 0.03, MIDDLE.z))
 	_home._fade(geo.instance(_up, "Front"), Layers.INDOOR)
 	_home._solid(Vector3(EAST - WEST, 0.25, SOUTH - NORTH), MIDDLE + Vector3.DOWN * 0.125)
@@ -149,37 +148,46 @@ func _window(geo: Geo, frame: Material, pane: Material, turned: bool, hole: Arra
 	put.call(_wood, Vector3(0.3, 0.035, length), middle, hole[2] - 0.005)
 
 
-## Was den Raum trägt: Stützen mit Anfahrschutz an der Hallenseite, Träger unter dem Boden. Bleibt auch von oben stehen.
+## Das Erdgeschoss: feste Wände bis zum Boden, nach Norden das breite Tor der Werkstatt. Ost und Süd sind Hallenwand.
 func _frame() -> void:
-	var post := Wear.lacquer(Color(0.28, 0.31, 0.35), 0.4)
+	var beam := Wear.lacquer(Color(0.28, 0.31, 0.35), 0.4)
 	var yellow := Wear.lacquer(Color(1.0, 0.72, 0.03), 0.6)
-	var geo := Geo.new()
+	var panel := Wear.lacquer(Color(0.72, 0.74, 0.75), 0.35)
+	var plaster := Geo.textured("concrete", Color(0.78, 0.78, 0.75), 0.35, 1.0, 0.0, true)
 	var under := FLOOR - 0.25
-	for z: float in [NORTH + 0.12, (NORTH + SOUTH) / 2, SOUTH - 0.12]:
-		for x: float in [WEST + 0.12, EAST - 0.12]:
-			var at := Vector3(x, 0, z)
-			for flange: float in [-0.09, 0.09]:
-				geo.box(post, Vector3(0.02, under, 0.2), at + Vector3(flange, under / 2, 0))
-			geo.box(post, Vector3(0.18, under, 0.015), at + Vector3.UP * under / 2)
-			geo.box(post, Vector3(0.36, 0.025, 0.36), at + Vector3.UP * 0.0125)
-			# Anfahrschutz rundum
-			for y: float in [0.16, 0.52]:
-				geo.box(yellow, Vector3(0.46, 0.12, 0.46), at + Vector3.UP * y, Vector3.ZERO, 0.03)
-			_home._solid(Vector3(0.46, 0.6, 0.46), at + Vector3.UP * 0.3)
-			_home._solid(Vector3(0.22, under, 0.22), at + Vector3.UP * under / 2)
-		geo.box(post, Vector3(EAST - WEST, 0.26, 0.12), Vector3(MIDDLE.x, under - 0.13, z))
-	for x: float in [WEST + 0.12, EAST - 0.12]:
-		geo.box(post, Vector3(0.12, 0.2, SOUTH - NORTH), Vector3(x, under - 0.1, MIDDLE.z))
-	geo.instance(_home, "BossFrame", true)
-	# Leuchten unter dem Boden: Dort kommt vom Hallenlicht wenig an.
-	var lamps := Geo.new()
+	var gate := Areas.WORKSHOP_GATE
+	var hole := [gate.x - gate.y / 2, gate.x + gate.y / 2, 0.0, gate.z]
+	var inner := Entrance.Wall.new()
+	var outer := Entrance.Wall.new()
+	for side: Array in [[false, Vector2(NORTH, SOUTH), WEST, []], [true, Vector2(WEST, EAST), NORTH, [hole]]]:
+		inner.add([[under, plaster]], side[0], side[1], side[2] + 0.04, 0.08, 0.0, side[3])
+		outer.add([[1.0, Geo.textured("concrete", Color(0.42, 0.43, 0.45), 0.35, 1.0, 0.0, true)], [under, panel]], side[0], side[1] + Vector2(-0.08, 0.08), side[2] - 0.04, 0.08, 0.0, side[3])
+	# Torrahmen mit Anfahrschutz
+	for side: float in [-1.0, 1.0]:
+		var x := gate.x + side * gate.y / 2
+		outer.low.box(yellow, Vector3(0.14, Hall.CUT, 0.26), Vector3(x, Hall.CUT / 2, NORTH), Vector3.ZERO, 0.02)
+		outer.high.box(yellow, Vector3(0.14, gate.z - Hall.CUT, 0.26), Vector3(x, (gate.z + Hall.CUT) / 2, NORTH), Vector3.ZERO, 0.02)
+		var post: float = WEST if side < 0.0 else EAST
+		_home._solid(Vector3(absf(post - x), under, 0.16), Vector3((post + x) / 2, under / 2, NORTH))
+	outer.high.box(yellow, Vector3(gate.y + 0.14, 0.14, 0.26), Vector3(gate.x, gate.z, NORTH), Vector3.ZERO, 0.02)
+	_home._solid(Vector3(gate.y, under - gate.z, 0.16), Vector3(gate.x, (under + gate.z) / 2, NORTH))
+	_home._solid(Vector3(0.16, under, SOUTH - NORTH), Vector3(WEST, under / 2, MIDDLE.z))
+	for wall: Entrance.Wall in [inner, outer]:
+		wall.low.instance(_home, "WorkshopLow", true)
+		_home._fade(wall.high.instance(_up, "WorkshopHigh"), 1)
+	# Träger und Leuchten unter dem Boden des Büros
+	var geo := Geo.new()
+	var room := Areas.WORKSHOP
+	for i in 4:
+		geo.box(beam, Vector3(EAST - WEST, 0.26, 0.12), Vector3(MIDDLE.x, under - 0.13, room.position.y + 0.3 + i * (room.size.y - 0.6) / 3.0))
 	var glow := Geo.material(Color(1.0, 0.97, 0.9), 0.5, 0.0, 2.4)
-	for part: float in [0.2, 0.5, 0.8]:
-		var at := Vector3(MIDDLE.x, under - 0.05, lerpf(NORTH, SOUTH, part))
-		lamps.box(_white, Vector3(1.3, 0.06, 0.16), at, Vector3.ZERO, 0.01)
-		lamps.box(glow, Vector3(1.24, 0.012, 0.1), at + Vector3.DOWN * 0.034)
-		_home._lamp(at + Vector3.DOWN * 0.4, 6.0, 0.8, true)
-	_home._fade(lamps.instance(_up, "LampsBelow"), 1)
+	for z: float in [0.2, 0.5, 0.8]:
+		for x: float in [0.27, 0.73]:
+			var at := Vector3(lerpf(WEST, EAST, x), under - 0.05, lerpf(room.position.y, room.end.y, z))
+			geo.box(_white, Vector3(1.3, 0.06, 0.16), at, Vector3.ZERO, 0.01)
+			geo.box(glow, Vector3(1.24, 0.012, 0.1), at + Vector3.DOWN * 0.034)
+		_home._lamp(Vector3(MIDDLE.x, under - 0.45, lerpf(room.position.y, room.end.y, z)), 7.0, 1.3, true)
+	_home._fade(geo.instance(_up, "LampsBelow"), 1)
 
 
 ## Stahltreppe längs am Raum: Gitterstufen zwischen zwei Wangen, Geländer auf beiden Seiten, oben ein Podest.
@@ -204,19 +212,19 @@ func _stairs() -> void:
 		var edge := Vector3(side * (wide / 2 + 0.03), 0, 0)
 		geo.box(cheek, Vector3(0.04, 0.24, foot.distance_to(top)), (foot + top) / 2 + edge + Vector3.UP * 0.02, Vector3(-slope, 0, 0))
 		# Zum Raum hin braucht oben keiner ein Geländer, dort ist die Wand mit der Tür.
-		_home._rail(geo, _steel, (Vector3(top.x, FLOOR, DECK_END - 0.05) if side > 0.0 else top) + edge, top + edge, foot + edge)
+		_home._rail(geo, _steel, (Vector3(top.x, FLOOR, DECK_END - 0.05) if side < 0.0 else top) + edge, top + edge, foot + edge)
 	var deck := Vector3(STAIR_MIDDLE, FLOOR, (STAIR_TOP + DECK_END) / 2)
 	var long := DECK_END - STAIR_TOP
 	geo.box(grate, Vector3(STAIR_WIDTH, 0.05, long), deck + Vector3.DOWN * 0.025)
-	geo.box(cheek, Vector3(0.05, 0.2, long), deck + Vector3(STAIR_WIDTH / 2 - 0.03, -0.15, 0))
+	geo.box(cheek, Vector3(0.05, 0.2, long), deck + Vector3(0.03 - STAIR_WIDTH / 2, -0.15, 0))
 	geo.box(cheek, Vector3(STAIR_WIDTH, 0.2, 0.05), Vector3(deck.x, FLOOR - 0.15, DECK_END - 0.03))
 	for z: float in [STAIR_TOP + 0.08, DECK_END - 0.08]:
-		var at := Vector3(STAIR_MIDDLE + STAIR_WIDTH / 2 - 0.08, (FLOOR - 0.05) / 2, z)
+		var at := Vector3(STAIR_MIDDLE - STAIR_WIDTH / 2 + 0.08, (FLOOR - 0.05) / 2, z)
 		geo.box(cheek, Vector3(0.1, FLOOR - 0.05, 0.1), at)
 		_home._solid(Vector3(0.12, FLOOR - 0.1, 0.12), at)
 	_home._solid(Vector3(STAIR_WIDTH, 0.2, long), deck + Vector3.DOWN * 0.1)
 	for y: float in [0.5, 0.95]:
-		geo.rod(_steel, 0.022, Vector3(EAST + 0.08, FLOOR + y, DECK_END - 0.05), Vector3(deck.x + wide / 2 + 0.03, FLOOR + y, DECK_END - 0.05), 10)
+		geo.rod(_steel, 0.022, Vector3(WEST - 0.08, FLOOR + y, DECK_END - 0.05), Vector3(deck.x - wide / 2 - 0.03, FLOOR + y, DECK_END - 0.05), 10)
 	_home._solid(Vector3(STAIR_WIDTH, 1.1, 0.06), Vector3(deck.x, FLOOR + 0.55, DECK_END - 0.03))
 	_home._ramp(top, foot, wide)
 	geo.instance(_home, "BossStairs", true)

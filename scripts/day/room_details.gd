@@ -542,53 +542,31 @@ func _store() -> void:
 	var north := room.position.y + 0.15
 	var west := room.position.x + 0.15
 	var east := room.end.x - 0.1
-	# Regalgang: Westwand ganz, Ostwand bis zum Palettenstapel
-	for i in 6:
-		_shelf(west, north + 1.25 + i * 2.37, 90.0, SHELF, _store_load, i + 1)
+	# Nordwand Regale, im Westen der Palettenstapel
 	for i in 3:
-		_shelf(east, north + 1.25 + i * 2.37, -90.0, SHELF, _store_load, i + 8)
-	var stack := _put(RoomParts.pallets.bind(6), east - 0.02, north + 8.15, -90.0)
+		_shelf(west + 1.25 + i * 2.37, north, 0.0, SHELF, _store_load, i + 1)
+	var stack := _put(RoomParts.pallets.bind(6), west + 0.02, north + 3.2, 90.0)
 	_solid(stack, Vector3(1.25, 0.9, 0.85))
 	_shade(stack, 1.5, 1.1, 0.42)
-	stack = _put(RoomParts.pallets.bind(3), east - 0.02, north + 9.55, -90.0)
-	_solid(stack, Vector3(1.25, 0.45, 0.85))
-	_shade(stack, 1.5, 1.1, 0.42)
-	# Westen neben der Tür
+	# Osten neben der Tür
 	var rail := _put(RoomParts.hook_rail.bind(1.1), east, Entrance.STORE_DOOR - 1.5, -90.0)
 	for part: Array in [[-0.45, RoomParts.VEST], [-0.23, RoomParts.VEST_YELLOW], [0.21, RoomParts.VEST]]:
 		RoomParts.pour(_geo, _part(RoomParts.jacket.bind(part[1], true)), rail * RoomParts.at(part[0], 1.695, 0.085, Vector3(0, 0, _dice.randf_range(-3, 3))))
 	# Südwand und Ecke: Sicherungen, Leiter, Putzzeug
-	_put(RoomParts.fuse_box, west + 1.5, south, 180.0)
-	var steps := _put(RoomParts.ladder, west + 2.4, south, 180.0)
+	_put(RoomParts.fuse_box, west + 2.6, south, 180.0)
+	var steps := _put(RoomParts.ladder, west + 3.5, south, 180.0)
 	_solid(steps, Vector3(0.55, 2.0, 0.45))
 	_shade(steps, 0.8, 0.6, 0.3)
 	for i in 3:
-		_put(RoomParts.broom.bind(i), west + 3.05 + i * 0.35, south, 180.0)
+		_put(RoomParts.broom.bind(i), west + 4.15 + i * 0.35, south, 180.0)
 	var cart := _put(RoomParts.mop_cart, east - 0.35, south - 0.75, 92.0)
 	_solid(cart, Vector3(0.95, 0.95, 0.48), 0.001)
 	_shade(cart, 1.2, 0.8, 0.001)
-	_put(RoomParts.wet_sign, west + 3.1, south - 0.55, 160.0)
-	_put(RoomParts.bucket.bind(Color(0.1, 0.28, 0.62)), west + 3.55, south - 0.3, 40.0)
-	_put(RoomParts.bucket.bind(Color(0.1, 0.28, 0.62)), west + 3.55, south - 0.3, 65.0, 0.06)
-	# Im Gang: angebrochene Palette und Rollwagen
-	_opened_pallet(west + 2.35, north + 3.3, 82.0)
-	_trolley(west + 1.95, north + 9.4, 78.0, Color(0.1, 0.25, 0.5), [[RoomParts.carton.bind(Vector3(0.44, 0.32, 0.34), 0, "KLEBEBAND"), -0.15, 0.0, 4.0],
+	_put(RoomParts.wet_sign, west + 4.2, south - 0.55, 160.0)
+	_put(RoomParts.bucket.bind(Color(0.1, 0.28, 0.62)), west + 4.65, south - 0.3, 40.0)
+	_put(RoomParts.bucket.bind(Color(0.1, 0.28, 0.62)), west + 4.65, south - 0.3, 65.0, 0.06)
+	_trolley(west + 2.9, north + 2.6, 12.0, Color(0.1, 0.25, 0.5), [[RoomParts.carton.bind(Vector3(0.44, 0.32, 0.34), 0, "KLEBEBAND"), -0.15, 0.0, 4.0],
 			[RoomParts.film_rolls.bind(2), 0.27, 0.0, 86.0], [RoomParts.gloves.bind(4), -0.15, 0.322, -12.0]])
-	# Halb ausgepackter Karton
-	_put(RoomParts.carton.bind(Vector3(0.44, 0.32, 0.34), 1, "HANDSCHUHE", true), west + 0.95, north + 7.2, 74.0)
-	_shade(RoomParts.at(west + 0.95, 0, north + 7.2), 0.7, 0.6, 0.001)
-	_put(RoomParts.gloves.bind(3), west + 1.35, north + 7.5, 30.0)
-
-
-## Angebrochene Palette Kartons, längs in x.
-func _opened_pallet(x: float, z: float, yaw: float) -> void:
-	var base := _put(RoomParts.pallets.bind(1), x, z, yaw)
-	_solid(base, Vector3(1.3, 0.9, 1.0), 0.42)
-	_shade(base, 1.5, 1.1, 0.42)
-	for i in 11:
-		var layer := i / 6
-		RoomParts.pour(_geo, _part(RoomParts.carton.bind(Vector3(0.38, 0.28, 0.38), (i + layer) % 3, RoomPrint.STORE_GOODS[2 if i == 8 else 7], i == 10)),
-				base * RoomParts.at(-0.4 + (i % 6 % 3) * 0.4, 0.146 + layer * 0.282, 0.62 - (i % 6 / 3) * 0.4, Vector3(0, _dice.randf_range(-2, 2), 0)))
 
 
 ## Rollwagen. load: [Teil, Stelle längs, Höhe über der Fläche, Drehung]

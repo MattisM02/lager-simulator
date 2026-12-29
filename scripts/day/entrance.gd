@@ -214,7 +214,7 @@ static func route(from: Vector3, to: Vector3) -> Vector3:
 	if here == &"draussen":
 		return _way_in(from, to, there)
 	if here == &"buero":
-		var inside := Vector3(Office.EAST - 0.7, Office.FLOOR, Office.DOOR)
+		var inside := Vector3(Office.WEST + 0.7, Office.FLOOR, Office.DOOR)
 		if Office.on_stairs(from):
 			if there != &"buero":
 				return Office.FOOT
