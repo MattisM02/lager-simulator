@@ -20,14 +20,27 @@ var _wet := {}
 var _spills_seen := 0
 
 
-func _init() -> void:
-	_body.size = HEAD_ROOM
+## Was als Hindernis gilt, und wer dabei nicht zählt.
+var _mask := Layers.WORLD
+var _pace := PER_FRAME
+var skip: Array[RID] = []
+
+
+## room: So viel Platz braucht, wer hier unterwegs ist; per_frame: Felder je Bild.
+func _init(room := HEAD_ROOM, mask := Layers.WORLD, per_frame := PER_FRAME) -> void:
+	_body.size = room
+	_mask = mask
+	_pace = per_frame
 	_grid.cell_size = Vector2(CELL, CELL)
 	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 
 
 func is_usable() -> bool:
 	return _ready_once
+
+
+func is_scanning() -> bool:
+	return _next < _grid.region.get_area()
 
 
 ## Nach jedem Umbau: alles neu abtasten. Bis dahin gelten die alten Wege weiter.
@@ -71,8 +84,9 @@ func _physics_process(_delta: float) -> void:
 	var space := get_world_3d().direct_space_state
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = _body
-	query.collision_mask = Layers.WORLD
-	for i in mini(PER_FRAME, count - _next):
+	query.collision_mask = _mask
+	query.exclude = skip
+	for i in mini(_pace, count - _next):
 		var cell := _grid.region.position + Vector2i(_next % _grid.region.size.x, _next / _grid.region.size.x)
 		query.transform.origin = _place(cell) + Vector3.UP * (0.15 + HEAD_ROOM.y / 2.0)
 		# Unten stößt man nur an die Pfosten, zwischen den Paletten geht trotzdem niemand durch.
@@ -122,6 +136,30 @@ func _note_spills() -> void:
 func is_free(at: Vector3) -> bool:
 	var cell := _cell(at)
 	return _grid.is_in_boundsv(cell) and not _grid.is_point_solid(cell)
+
+
+## Wie weit es von den Feldern ringsum bis to ist, in Metern: Feld -> Weg. Hört auf, sobald from sicher erreicht ist.
+func distances(to: Vector3, from: Vector3) -> Dictionary:
+	var first := _free_cell(to)
+	var last := _free_cell(from)
+	var result := {first: 0.0}
+	var row: Array[Vector2i] = [first]
+	var most := INF
+	while not row.is_empty():
+		var next: Array[Vector2i] = []
+		for cell in row:
+			var far: float = result[cell] + CELL
+			if far > most:
+				continue
+			for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				var other := cell + way
+				if not result.has(other) and _grid.is_in_boundsv(other) and not _grid.is_point_solid(other):
+					result[other] = far
+					next.append(other)
+					if other == last:
+						most = far + 6.0
+		row = next
+	return result
 
 
 func _free_cell(at: Vector3) -> Vector2i:

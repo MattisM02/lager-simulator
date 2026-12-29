@@ -137,6 +137,8 @@ func _play_host() -> void:
 	_game.day.changed = true
 	_player.dress(true)
 	_game.day._stamp()
+	# Die Besprechung kennt day_test; hier geht es gleich an die Arbeit.
+	_game.day.open_shift(&"normal", &"tempo")
 	_game.day._put(Vector3(7.5, 0, 9.5), 0.0)
 	_game.orders.resize(1)
 	_game.orders[0].lines = {&"aepfel": 6, &"zitronen": 6}

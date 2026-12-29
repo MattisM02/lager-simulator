@@ -1,6 +1,6 @@
 # Langzeit: warum man nach 15 und nach 150 Stunden noch spielt
 
-Stand Runde 1. **Gerechnet** heißt: `tools/curve.gd` mit den echten Preisen und Löhnen und angenommenen Spielertypen. **Bot** heißt: im echten Spiel gefahren. Ob es Spaß macht, weiß erst ein Mensch.
+Stand Runde 2. **Gerechnet** heißt: `tools/curve.gd` mit den echten Preisen und Löhnen und angenommenen Spielertypen. **Bot** heißt: im echten Spiel gefahren. Ob es Spaß macht, weiß erst ein Mensch.
 
 ## Wo das Spiel stand (gerechnet)
 | | ruhig | normal | geübt |
@@ -11,7 +11,7 @@ Stand Runde 1. **Gerechnet** heißt: `tools/curve.gd` mit den echten Preisen und
 
 Danach wuchsen nur Zahlen. Die Arbeit am BT war in Stunde 100 dieselbe wie in Stunde 1.
 
-Mit Runde 1 sind es noch 68, 64 und 63 Minuten; die fünf Standorte reichen bis Stunde 8, 6 und 4. Nach etwa Stunde 15 bis 20 kommt aber auch jetzt kaum noch Neues: Dafür ist der Vorschlag unten.
+Jetzt sind es noch 67, 64 und 63 Minuten; die fünf Standorte reichen bis Stunde 8, 6 und 4. Nach etwa Stunde 15 bis 20 kommt aber auch jetzt kaum noch Neues: Dafür ist der Vorschlag unten.
 
 ## Was andere Spiele lehren
 - Zuwachsspiele halten, solange sie nach und nach neue *Möglichkeiten* zeigen. Ein Neuanfang muss sich sofort schneller anfühlen ([Tutsplus](https://code.tutsplus.com/numbers-getting-bigger-what-are-incremental-games-and-why-are-they-fun--cms-23925a), [Wikipedia](https://en.wikipedia.org/wiki/Incremental_game)).
@@ -33,7 +33,7 @@ Gelesen wurden Suchauszüge, nicht die ganzen Texte. Belastbare Zahlen zur Spiel
 |---|---|---|---|
 | Endlosmodus mit schweren Zielen | billig, klar | dieselbe Arbeit mit größeren Zahlen | nur als Schluss eines Laufs |
 | **Sonderschichten** (Runs) | jede anders, Können entscheidet, Ende absehbar | neue Regeln, neue Anzeige | **Kern ab Stunde 15** |
-| Neuanfang am neuen Standort | gibt es schon | Abwechslung nur, wenn der Ort andere Regeln hat | bleibt; Orte bekommen Eigenheiten |
+| Neuanfang am neuen Standort | gibt es schon | Abwechslung nur, wenn der Ort andere Regeln hat | bleibt; Orte haben jetzt Eigenheiten |
 | Variabilität im Alltag | wirkt ab Minute 15, nützt allen anderen | trägt allein nicht hundert Stunden | **zuerst gebaut** |
 
 ## Der Kern: Sonderschicht
@@ -41,7 +41,7 @@ Man fährt freiwillig in ein fremdes Lager und hilft dort aus. Das eigene Lager 
 
 - **Ablauf:** fünf Runden zu etwa vier Minuten. Je Runde ein Ziel (so viele Paletten, so viel Lohn). Zwischen den Runden wählt man einen von drei Gegenständen und einen von zwei Wegen: leichter mit wenig Lohn oder schwerer mit einem besseren Gegenstand.
 - **Können:** Alle beginnen gleich. Eigene Ausbauten und Sterne zählen nicht, eigenes Fahren, Packen und Planen schon.
-- **Gegenstände** ändern, *wie* man arbeitet: „Lange Gabel“ (zwei Paletten, breite Kurven), „Glatte Reifen“ (schneller, rutscht), „Fester Stapel“ (ein Einsturz frei), „Zweiter Zettel“ (zwei Aufträge auf einer Palette), „Pfeife“ (die Ameise kommt sofort).
+- **Gegenstände** ändern, *wie* man arbeitet: „Lange Gabel“ (zwei Paletten, breite Kurven), „Glatte Reifen“ (schneller, rutscht), „Fester Stapel“ (ein Einsturz frei), „Zweiter Zettel“ (ein Auftrag mehr zur Wahl), „Pfeife“ (die Ameise kommt sofort).
 - **Run-Arten:** Nachtschicht (nur Scheinwerfer), Kühlhaus (glatter Boden), Glashütte (alles bricht), Umzug (die Halle wird jede Runde anders), Inventur (Mengen nur einmal sehen).
 - **Bleibt danach:** neue Gegenstände, Run-Arten, Lackierungen und Schilder fürs eigene Lager. Nie mehr Stärke.
 - **Ab 50 Stunden:** zehn Erschwernisse, die man einzeln zuschaltet; danach „weiter, solange es geht“. Eine Wochenschicht mit gleichem Startwert für alle; wer sie auslässt, verliert nichts und kann sie nachholen.
@@ -53,5 +53,25 @@ Kein Warten als Inhalt. Keine Käufe mit echtem Geld. Keine Strafe fürs Aufhör
 
 ## Nächste Schritte
 1. Eine Sonderschicht zum Ausprobieren: eine Run-Art, acht Gegenstände, fünf Runden. Erst wenn die Spaß macht, die übrigen.
-2. Standorte mit Eigenheiten (Hafen: große Lieferungen in Wellen, Flughafen: enge Abholfenster).
+2. Standorte mit Eigenheiten: erste Fassung ist da (`Variety.PLACES`); nach dem fünften Standort zwei Eigenheiten zugleich.
 3. Mehr Besonderheiten: kurze Wege, punktgenau absetzen, bruchfrei.
+
+## Anhang: die Sonderschicht im Einzelnen (Papier, noch nicht gebaut)
+**Ein Lauf.** Am Schreibtisch „Sonderschicht“ wählen, das eigene Lager wird gesichert und steht still. Start im fremden Lager mit BT, Stapler und Schuhen auf Grundstufe. Runde: Tafel mit drei Aufträgen, vier Minuten Uhr, Ziel in Paletten (2, 2, 3, 3, zuletzt eine Meisterpalette mit allem zugleich). Ziel erreicht: überzählige Zeit wird zu Punkten, dann ein Gegenstand aus dreien und einer von zwei Wegen (leichter: Punkte ×1; schwerer: eine Besonderheit auf jedem Auftrag, Punkte ×1,5 und ein seltener Gegenstand). Ziel verfehlt: der Lauf endet mit den Punkten bis dahin, ohne Verlust. Nach Runde 5: Wertung oder „weiter, solange es geht“. Dauer 20 bis 25 Minuten, Abbruch jederzeit, Zwischenstand nach jeder Runde gesichert.
+
+| Gegenstand | Ändert das Vorgehen so |
+|---|---|
+| Lange Gabel | zwei Paletten zugleich, dafür weite Kurven: Touren planen |
+| Glatte Reifen | deutlich schneller, rutscht: früh ausrollen |
+| Fester Stapel | ein Einsturz je Runde bleibt folgenlos: hoch und schief wagen |
+| Zweiter Zettel | ein Auftrag mehr zur Wahl, einen darf man liegen lassen: die passende Tour aussuchen |
+| Pfeife | die Ameise kommt auf Tastendruck: zu Fuß vorausgehen |
+| Kreide | drei Stellplätze am Tor zählen als vorbereitet: vorpacken lohnt |
+| Tragegurt | acht Kisten je Griff, aber nur eine Sorte: Wege nach Sorte legen |
+| Stoppuhr | steht, solange man zu Fuß ist: wenig fahren, viel laufen |
+
+**Drei Run-Arten zum Start.** *Nachtschicht*: nur Scheinwerfer, Regalschilder dunkel; man merkt sich Plätze. *Glashütte*: jeder Auftrag ist zerbrechlich, ein Bruch muss aufgewischt werden; langsam ist schnell. *Umzug*: nach jeder Runde stehen die Regale anders; wer umsieht, bevor er fährt, gewinnt.
+
+**Bildschirme.** (1) Schreibtisch: Karte mit Run-Art, Bestwert, Erschwernisse als Zeichen. (2) Ladebild mit Ort und Regel in einem Zeichen. (3) Im Spiel: oben Uhr und Paletten 1/3, unten die Gegenstände als Zeichen, sonst die gewohnte Anzeige. (4) Rundenende: drei Gegenstandskarten, darunter zwei Wege; eine Taste je Karte. (5) Schluss: Punkte, neue Freischaltung, „Nochmal“ und „Nach Hause“.
+
+**Technik.** Ein Lauf ist ein Startwert plus Liste der Entscheidungen; Aufträge und Wege kommen aus `Variety._dice`, Run-Arten sind Zeilen wie `Variety.PLACES`, Gegenstände Zeilen mit denselben Schlüsseln wie `effects`. Eigene Spielstanddatei, damit das Lager unberührt bleibt.

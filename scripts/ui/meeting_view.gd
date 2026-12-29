@@ -1,0 +1,155 @@
+class_name MeetingView
+extends Control
+## Die Ansage am Morgen: erst die Karten für den Tag, dann die für den Schwerpunkt. Das Team bleibt darüber zu sehen.
+
+signal toggled
+
+const CARD := Vector2(226, 138)
+## So lange nimmt eine neue Reihe Karten noch keine Taste an.
+const PATIENCE := 0.3
+
+var is_open := false
+var ids: Array[StringName] = []
+var picked := 0
+
+var _game: Game
+var _meeting: Meeting
+var _panel: PanelContainer
+var _title: Label
+var _cards: HBoxContainer
+var _rings: Array[Panel] = []
+var _second := false
+var _waited := 0.0
+
+
+func _init(game: Game) -> void:
+	_game = game
+	_meeting = game.day.meeting
+	set_anchors_preset(PRESET_FULL_RECT)
+	mouse_filter = MOUSE_FILTER_IGNORE
+	_panel = Ui.panel(self, Ui.glass(18))
+	_panel.set_anchors_preset(PRESET_CENTER_BOTTOM)
+	_panel.grow_horizontal = GROW_DIRECTION_BOTH
+	_panel.grow_vertical = GROW_DIRECTION_BEGIN
+	_panel.offset_top = -Ui.MARGIN * 2
+	_panel.offset_bottom = -Ui.MARGIN * 2
+	var lines := Ui.column(_panel, 14)
+	_title = Ui.label(lines, Ui.TITLE, Ui.TEXT, Ui.BOLD)
+	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_cards = Ui.row(lines, 14)
+	_cards.alignment = BoxContainer.ALIGNMENT_CENTER
+	var hint := Ui.row(lines, 7)
+	hint.alignment = BoxContainer.ALIGNMENT_CENTER
+	for text: String in ["A", "D"]:
+		Ui.key(hint, text)
+	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Wählen"
+	Ui.key(hint, "E")
+	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Ansagen"
+	hide()
+	_meeting.opened.connect(open)
+
+
+func open() -> void:
+	is_open = true
+	_second = false
+	ids = Briefing.days(_game.progress.variety, _game.day.season())
+	_title.text = "Was steht heute an?"
+	_fill()
+	show()
+	_panel.modulate.a = 0.0
+	create_tween().tween_property(_panel, "modulate:a", 1.0, 0.2)
+	toggled.emit()
+
+
+func tick(delta: float) -> void:
+	_waited += delta
+
+
+## Tasten für Auswahl und Ansage. Wahr, wenn sie hier etwas bewirkt.
+func take_key(event: InputEvent) -> bool:
+	if event.is_action_pressed("move_left") or event.is_action_pressed("ui_left"):
+		_pick(picked - 1)
+	elif event.is_action_pressed("move_right") or event.is_action_pressed("ui_right"):
+		_pick(picked + 1)
+	elif event.is_action_pressed("interact") or event.is_action_pressed("ui_accept"):
+		choose(picked)
+	else:
+		return false
+	return true
+
+
+func choose(index: int) -> void:
+	if not is_open or _waited < PATIENCE:
+		return
+	if not _second:
+		_meeting.choose_day(ids[index])
+		_second = true
+		ids = Briefing.focuses(_game.day.number, _game.crew.members().size())
+		_title.text = "Und worauf achten wir?"
+		_fill()
+		return
+	is_open = false
+	hide()
+	_meeting.choose_focus(ids[index])
+	_game.day.open_shift(_meeting.choice, ids[index])
+	toggled.emit()
+
+
+func _pick(index: int) -> void:
+	picked = wrapi(index, 0, ids.size())
+	for i in _rings.size():
+		_rings[i].visible = i == picked
+
+
+func _fill() -> void:
+	_waited = 0.0
+	for card in _cards.get_children():
+		_cards.remove_child(card)
+		card.queue_free()
+	_rings.clear()
+	for i in ids.size():
+		_cards.add_child(_card(i))
+	_pick(0)
+
+
+func _card(index: int) -> Button:
+	var id := ids[index]
+	var staff := _game.crew.members().size()
+	var data: Dictionary = Briefing.FOCUS[id] if _second else Variety.DAYS[id]
+	var button := Button.new()
+	button.focus_mode = FOCUS_NONE
+	button.custom_minimum_size = CARD
+	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	Ui.dress(button, false)
+	var frame := MarginContainer.new()
+	frame.set_anchors_preset(PRESET_FULL_RECT)
+	frame.mouse_filter = MOUSE_FILTER_IGNORE
+	for side: String in ["left", "right", "top", "bottom"]:
+		frame.add_theme_constant_override("margin_" + side, 13)
+	button.add_child(frame)
+	var lines := Ui.column(frame, 3)
+	lines.mouse_filter = MOUSE_FILTER_IGNORE
+	var head := Ui.row(lines, 8)
+	head.mouse_filter = MOUSE_FILTER_IGNORE
+	if data.sign != &"":
+		var sign := Glyph.new(data.sign, 22)
+		sign.size_flags_vertical = SIZE_SHRINK_CENTER
+		head.add_child(sign)
+	Ui.label(head, Ui.BODY, Ui.TEXT, Ui.BOLD).text = data.name
+	var say := Ui.label(lines, Ui.SMALL, Ui.MUTED)
+	if _second:
+		say.text = tr(data.say)
+	else:
+		var extra := Briefing.extra(id)
+		say.text = tr(extra[0]) % tr(extra[1]) if "%s" in extra[0] else tr(extra[0])
+	say.visible = not say.text.is_empty()
+	Ui.spring(lines)
+	var effects := Briefing.lines(data.effects, staff)
+	for effect: Array in effects:
+		Ui.label(lines, Ui.SMALL, Ui.MONEY if effect[2] else Ui.BAD, Ui.BOLD).text = "%s %s" % [effect[0], tr(effect[1])]
+	if effects.is_empty() and say.text.is_empty():
+		Ui.label(lines, Ui.SMALL, Ui.MUTED).text = "Alles wie immer"
+	_rings.append(Ui.ring(button))
+	button.mouse_entered.connect(_pick.bind(index))
+	button.pressed.connect(choose.bind(index))
+	return button

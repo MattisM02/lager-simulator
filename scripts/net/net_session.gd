@@ -32,6 +32,8 @@ static var name_path := NAMES_PATH
 static var matchmaker := NetRules.MATCHMAKER
 static var matchmaker_port := NetRules.MATCHMAKER_PORT
 
+const ENOUGH := "Davon ist genug auf der Palette"
+
 var hosts := false
 var code := ""
 var my_name := ""
@@ -224,6 +226,11 @@ func _watch_lines(delta: float) -> void:
 func attach(game: Game) -> void:
 	world = HostWorld.new(self, game) if hosts else GuestWorld.new(self, game)
 	game.add_child(world)
+	game.player.put_limit = func(pallet: Pallet, good: StringName) -> int:
+		var room := Guide.room_on(game, pallet, good, game.player.carried)
+		if room == 0:
+			game.message.emit(ENOUGH)
+		return room
 	if hosts:
 		# Gäste einer Runde, deren Lager neu lädt (Umzug), laden mit.
 		for peer: int in people:
@@ -239,6 +246,11 @@ func detach(from: Node) -> void:
 		for peer: int in people:
 			tell(peer, [WAIT])
 		transport.poll()
+
+
+## Zu mehreren kommt nie mehr auf eine Auftragspalette, als bestellt ist: Greifen zwei im selben Augenblick, gilt der erste.
+static func is_enough(game: Game, pallet: Pallet, good: StringName) -> bool:
+	return current != null and Guide.room_on(game, pallet, good, []) == 0
 
 
 # --- Senden -------------------------------------------------------------------------------------

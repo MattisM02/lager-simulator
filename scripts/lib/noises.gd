@@ -38,7 +38,7 @@ const SHOTS := {
 	&"glass": {"volume": -5.0, "reach": 28.0, "pitch": 0.8, "sway": 1.5},
 	&"film": {"volume": -9.0, "reach": 18.0, "pitch": 1.0, "sway": 1.5},
 	&"creak": {"volume": -5.0, "reach": 25.0, "pitch": 1.0, "sway": 1.5},
-	&"collapse": {"volume": 5.0, "reach": 60.0, "pitch": 0.6, "sway": 0.5, "echo": 1.0},
+	&"collapse": {"volume": 5.0, "reach": 110.0, "pitch": 0.6, "sway": 0.5, "echo": 1.0},
 	# Fürs Ankommen und den Arbeitstag vorgesehen
 	&"door_open": {"volume": -8.0, "reach": 20.0, "pitch": 0.4, "sway": 1.0},
 	&"door_close": {"volume": -3.0, "reach": 30.0, "pitch": 0.4, "sway": 1.0},
@@ -53,10 +53,10 @@ const SHOTS := {
 	&"keys": {"volume": -14.0, "reach": 10.0, "pitch": 0.8, "sway": 1.5},
 	&"stair": {"volume": -9.0, "reach": 25.0, "pitch": 0.9, "sway": 2.0},
 	# Bruch, Pfützen und Aufräumen
-	&"bottle_break": {"volume": 2.0, "reach": 40.0, "pitch": 0.8, "sway": 1.0, "echo": 0.5},
-	&"bottles_break": {"volume": 4.0, "reach": 50.0, "pitch": 0.6, "sway": 0.5, "echo": 0.8},
+	&"bottle_break": {"volume": 5.0, "reach": 40.0, "pitch": 0.8, "sway": 1.0, "echo": 0.5},
+	&"bottles_break": {"volume": 6.0, "reach": 50.0, "pitch": 0.6, "sway": 0.5, "echo": 0.8},
 	&"shards": {"volume": -9.0, "reach": 20.0, "pitch": 1.0, "sway": 2.0},
-	&"spill": {"volume": -7.0, "reach": 18.0, "pitch": 0.8, "sway": 1.0},
+	&"spill": {"volume": -2.0, "reach": 18.0, "pitch": 0.8, "sway": 1.0},
 	&"drip": {"volume": -16.0, "reach": 9.0, "pitch": 1.5, "sway": 3.0},
 	&"fizz": {"volume": -10.0, "reach": 14.0, "pitch": 0.6, "sway": 1.0},
 	&"step_spill": {"volume": -11.0, "reach": 15.0, "pitch": 1.0, "sway": 2.0},
@@ -66,10 +66,24 @@ const SHOTS := {
 	&"bin_glass": {"volume": -1.0, "reach": 32.0, "pitch": 0.6, "sway": 1.0},
 	# Aufsitz-Scheuersaugmaschine
 	&"scrub_key": {"volume": -8.0, "reach": 14.0, "pitch": 0.3, "sway": 1.0},
-	&"squeegee": {"volume": -6.0, "reach": 18.0, "pitch": 0.5, "sway": 1.0},
+	&"squeegee": {"volume": -11.0, "reach": 18.0, "pitch": 0.5, "sway": 1.0},
 	&"scrub_stop": {"volume": -8.0, "reach": 28.0, "pitch": 0.2, "sway": 0.5},
-	&"tank_drain": {"volume": -7.0, "reach": 20.0, "pitch": 0.3, "sway": 0.5},
 	# Stapeln je Bauform; tiefer und lauter gespielt ist es der Aufprall beim Einsturz
+	# Packungen gehen über PackNoises
+	&"put_empty": {"volume": -9.0, "reach": 18.0, "pitch": 1.0, "sway": 1.5},
+	&"put_glass": {"volume": -4.0, "reach": 26.0, "pitch": 0.7, "sway": 1.5},
+	&"put_pouch": {"volume": -9.0, "reach": 18.0, "pitch": 1.0, "sway": 1.5},
+	&"drop_carton": {"volume": 0.0, "reach": 40.0, "pitch": 0.8, "sway": 1.5},
+	&"drop_glass": {"volume": 1.0, "reach": 42.0, "pitch": 0.6, "sway": 1.5},
+	&"drop_box": {"volume": 2.0, "reach": 45.0, "pitch": 0.6, "sway": 1.5},
+	&"drop_crate": {"volume": 1.0, "reach": 42.0, "pitch": 0.7, "sway": 1.5},
+	&"drop_shrink": {"volume": 0.0, "reach": 38.0, "pitch": 0.8, "sway": 1.5},
+	&"drop_cans": {"volume": 1.0, "reach": 42.0, "pitch": 0.7, "sway": 1.5},
+	&"drop_sack": {"volume": -2.0, "reach": 38.0, "pitch": 0.8, "sway": 1.5},
+	&"drop_pouch": {"volume": -4.0, "reach": 28.0, "pitch": 0.9, "sway": 1.5},
+	&"slide_carton": {"volume": -9.0, "reach": 20.0, "pitch": 0.8, "sway": 1.5},
+	&"slide_crate": {"volume": -8.0, "reach": 24.0, "pitch": 0.8, "sway": 1.5},
+	&"slide_foil": {"volume": -11.0, "reach": 18.0, "pitch": 0.8, "sway": 1.5},
 	&"put_carton": {"volume": -4.0, "reach": 26.0, "pitch": 1.0, "sway": 1.5},
 	&"put_shrink": {"volume": -4.0, "reach": 26.0, "pitch": 1.0, "sway": 1.5},
 	&"put_box": {"volume": -2.0, "reach": 28.0, "pitch": 0.7, "sway": 1.5},
@@ -78,6 +92,15 @@ const SHOTS := {
 	&"put_rolls": {"volume": -8.0, "reach": 18.0, "pitch": 1.2, "sway": 1.5},
 	&"layer_full": {"volume": -3.0, "reach": 24.0, "pitch": 0.6, "sway": 1.0},
 	&"wobble": {"volume": -5.0, "reach": 22.0, "pitch": 0.8, "sway": 1.0},
+	# Tagesablauf, Besprechung und Büro
+	&"agree": {"volume": -11.0, "reach": 20.0, "pitch": 0.6, "sway": 1.5},
+	&"typing": {"volume": -14.0, "reach": 12.0, "pitch": 0.4, "sway": 1.5},
+	&"chair": {"volume": -12.0, "reach": 12.0, "pitch": 0.6, "sway": 1.5},
+	&"lights_on": {"volume": -1.0, "reach": 50.0, "pitch": 0.2, "sway": 0.5, "echo": 0.4},
+	&"shift_bell": {"volume": 3.0, "reach": 60.0, "pitch": 0.0, "sway": 0.5, "echo": 0.6},
+	# Ameise, die auf Ruf allein kommt; unterwegs jack_drive statt motor
+	&"jack_answer": {"volume": -9.0, "reach": 45.0, "pitch": 0.0, "sway": 0.5},
+	&"jack_stop": {"volume": -18.0, "reach": 20.0, "pitch": 0.0, "sway": 0.5},
 }
 ## Dauergeräusche. volume gilt bei voller Stärke, siehe set_level.
 const LOOPS := {
@@ -106,10 +129,19 @@ const LOOPS := {
 	&"rattle": {"volume": -9.0, "reach": 26.0},
 	&"roll_wet": {"volume": -17.0, "reach": 34.0},
 	&"hall": {"volume": -26.0},
-	&"scrub_motor": {"volume": -13.0, "reach": 34.0},
-	&"scrub_brush": {"volume": -14.0, "reach": 26.0},
-	&"scrub_vac": {"volume": -11.0, "reach": 36.0},
-	&"scrub_vac_wet": {"volume": -11.0, "reach": 32.0},
+	&"scrub_motor": {"volume": -25.0, "reach": 34.0},
+	&"scrub_brush": {"volume": -22.0, "reach": 26.0},
+	&"scrub_vac": {"volume": -9.0, "reach": 36.0},
+	&"scrub_vac_wet": {"volume": -9.0, "reach": 32.0},
+	&"tank_drain": {"volume": -10.0, "reach": 20.0},
+	&"bustle": {"volume": -30.0},
+	&"meeting": {"volume": -14.0, "reach": 16.0},
+	&"jack_drive": {"volume": -21.0, "reach": 22.0},
+	# Im Auto, rings um den Hörer
+	&"car_inside": {"volume": -12.0},
+	&"rain_car": {"volume": -14.0},
+	&"wipers": {"volume": -21.0},
+	&"blinker": {"volume": -12.0},
 }
 ## Bis so viele Meter klingt auch Lautes ganz trocken, ab ECHO_FULL hallt es mit dem vollen Anteil aus der Tabelle.
 const ECHO_FROM := 8.0
@@ -255,8 +287,10 @@ static func room_at(at: Vector3) -> int:
 	return -1
 
 
-## Der passende Schritt für einen Ort: Halle, Hof oder nasser Hof.
+## Der passende Schritt für einen Ort: Lache, Halle, Hof oder nasser Hof.
 static func step_at(at: Vector3) -> StringName:
+	if Spills.is_wet(at):
+		return &"step_spill"
 	return &"step" if indoors(at) else &"step_wet" if wet > 0.35 else &"step_out"
 
 

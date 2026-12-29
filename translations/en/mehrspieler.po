@@ -78,3 +78,6 @@ msgstr "Searching …"
 
 msgid "Gefunden, lädt …"
 msgstr "Found, loading …"
+
+msgid "Davon ist genug auf der Palette"
+msgstr "That's enough of this on the pallet"

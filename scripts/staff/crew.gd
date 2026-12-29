@@ -9,21 +9,29 @@ const NAMES: Array[String] = ["Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr",
 ## der Namen. Besonderheiten siehe Avatar.outfit; was fehlt, ist unauffällig.
 const LOOKS := [
 	[Color(0.72, 0.95, 0.08), Color(0.09, 0.11, 0.17), Color(0.95, 0.95, 0.92), Color(1.0, 1.0, 1.0), 1.0, "f101", "sf004",
-		{"soil": 0.35, "gear": [&"ausweis", &"scanner"], "stance": Vector3(-0.02, 0.0, 0.0)}],
+		{"soil": 0.35, "gear": [&"ausweis", &"scanner"], "stance": Vector3(-0.02, 0.0, 0.0),
+		"habit": &"vorn", "mood": {"smile": 0.6, "brows": 0.2}}],
 	[Color(1.0, 0.33, 0.05), Color(0.2, 0.21, 0.23), Color(0.98, 0.75, 0.05), Color(1.0, 1.0, 1.0), 1.03, "m107", "m105",
-		{"soil": 0.9, "girth": 0.045, "beard": 0.8, "gloves": Color(0.75, 0.32, 0.05), "gear": [&"gehoerschutz"], "stance": Vector3(-0.05, 0.02, 0.02)}],
+		{"soil": 0.9, "girth": 0.045, "beard": 0.8, "gloves": Color(0.75, 0.32, 0.05), "gear": [&"gehoerschutz"], "stance": Vector3(-0.05, 0.02, 0.02),
+		"habit": &"huefte_rechts", "mood": {"smile": -0.25, "brows": -0.4, "squint": 0.5}}],
 	[Color(1.0, 0.33, 0.05), Color(0.05, 0.2, 0.5), Color(0.1, 0.3, 0.75), Color(1.0, 1.0, 1.0), 1.02, "f101", "f101",
-		{"soil": 0.5, "gloves": Color(0.15, 0.4, 0.2), "gear": [&"brille", &"ausweis"], "stance": Vector3(0.0, -0.03, 0.0)}],
+		{"soil": 0.5, "gloves": Color(0.15, 0.4, 0.2), "gear": [&"brille", &"ausweis"], "stance": Vector3(0.0, -0.03, 0.0),
+		"habit": &"huefte_links", "mood": {"smile": 0.35, "brows": 0.1}}],
 	[Color(0.72, 0.95, 0.08), Color(0.16, 0.26, 0.13), Color(0.95, 0.95, 0.92), Color(1.0, 1.0, 1.0), 1.0, "m108", "m108",
-		{"soil": 0.7, "beard": 0.55, "gear": [&"scanner"], "stance": Vector3(0.05, 0.02, 0.06)}],
+		{"soil": 0.7, "beard": 0.55, "gear": [&"scanner"], "stance": Vector3(0.05, 0.02, 0.06),
+		"habit": &"verschraenkt", "mood": {"smile": 0.1, "brows": -0.3, "squint": 0.3}}],
 	[Color(0.72, 0.95, 0.08), Color(0.3, 0.06, 0.07), Color(0.98, 0.75, 0.05), Color(1.0, 1.0, 1.0), 0.98, "f101", "sf003",
-		{"soil": 0.6, "gloves": Color(0.5, 0.5, 0.52), "gear": [&"gehoerschutz"], "stance": Vector3(0.03, 0.0, 0.03)}],
+		{"soil": 0.6, "gloves": Color(0.5, 0.5, 0.52), "gear": [&"gehoerschutz"], "stance": Vector3(0.03, 0.0, 0.03),
+		"habit": &"", "mood": {"smile": 0.2, "brows": 0.5}}],
 	[Color(1.0, 0.33, 0.05), Color(0.09, 0.11, 0.17), Color(0.75, 0.06, 0.05), Color(1.0, 0.95, 0.92), 0.99, "m107", "m101",
-		{"soil": 1.0, "girth": 0.055, "beard": 0.35, "gloves": Color(0.7, 0.62, 0.2), "gear": [&"brille"], "stance": Vector3(-0.04, -0.03, 0.05)}],
+		{"soil": 1.0, "girth": 0.055, "beard": 0.35, "gloves": Color(0.7, 0.62, 0.2), "gear": [&"brille"], "stance": Vector3(-0.04, -0.03, 0.05),
+		"habit": &"huefte", "mood": {"smile": 0.45, "brows": 0.3, "squint": 0.6}}],
 	[Color(1.0, 0.33, 0.05), Color(0.25, 0.2, 0.13), Color(0.1, 0.5, 0.2), Color(1.0, 1.0, 1.0), 1.01, "f101", "f170",
-		{"soil": 0.4, "girth": 0.02, "gloves": Color(0.2, 0.3, 0.6), "gear": [&"scanner", &"ausweis"], "stance": Vector3(-0.02, 0.03, 0.0)}],
+		{"soil": 0.4, "girth": 0.02, "gloves": Color(0.2, 0.3, 0.6), "gear": [&"scanner", &"ausweis"], "stance": Vector3(-0.02, 0.03, 0.0),
+		"habit": &"verschraenkt", "mood": {"smile": 0.7, "brows": 0.0}}],
 	[Color(0.72, 0.95, 0.08), Color(0.05, 0.2, 0.5), Color(0.1, 0.3, 0.75), Color(1.0, 1.0, 1.0), 1.02, "m108", "m102",
-		{"soil": 0.75, "girth": 0.015, "gloves": Color(0.35, 0.36, 0.38), "gear": [&"ausweis"], "stance": Vector3(0.07, 0.0, 0.08)}],
+		{"soil": 0.75, "girth": 0.015, "gloves": Color(0.35, 0.36, 0.38), "gear": [&"ausweis"], "stance": Vector3(0.07, 0.0, 0.08),
+		"habit": &"ruecken", "mood": {"smile": 0.3, "brows": 0.2, "squint": 0.2}}],
 ]
 ## Stehtische der Pausenecke an der Westwand neben der Ladestation, je vier Leute.
 const TABLES: Array[Vector3] = [Vector3(-21.0, 0, -6.4), Vector3(-21.0, 0, -4.1)]
@@ -35,6 +43,7 @@ const TALK := 2.8
 const RANK_NEWS: Array[String] = ["", "einen Winkel", "zwei Winkel", "drei Winkel", "goldene Winkel"]
 
 var _members: Array[CrewMember] = []
+var _lunch := false
 var _rank := 0
 var _grid := WalkGrid.new()
 var _layout := []
@@ -81,7 +90,7 @@ func pace(index: int) -> float:
 ## Auftrag fertig: Das bringt Erfahrung, angespornt doppelt so viel.
 func learn(index: int) -> void:
 	var spurred := index < _members.size() and _members[index].boost > 0.0
-	if _game.progress.train(index, 2 if spurred else 1) and index < _members.size():
+	if _game.progress.train(index, roundi((2 if spurred else 1) * _game.progress.variety.effect(&"learn"))) and index < _members.size():
 		_game.show_promotion(_members[index], _game.progress.skill_level(index))
 
 
@@ -139,18 +148,20 @@ func _process(delta: float) -> void:
 		_rank = rank
 		for member in _members:
 			member.show_rank(rank)
+	_watch_lunch()
 	var seconds := _game.progress.work_time()
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, _game.player.rig.global_position.y) * (1.0 - _game.player.rig.aerial())
 	var stacked := false
 	for i in _members.size():
 		var member := _members[i]
-		var order := _order_of(i)
+		# Vor der Ansage ruht auch, was gestern liegen blieb.
+		var order := _order_of(i) if not _game.day.is_before_work() else null
 		var needs := seconds / _game.progress.skill_pace(i)
 		member.level = _game.progress.skill_level(i)
 		if order != member.order and _grid.is_usable():
 			if order == null:
 				_close(member)
-				member.rest(_grid.path(member.position, _break_spot(i)))
+				_send_to_break(i)
 			elif _is_planned(order, i):
 				_close(member)
 				_open(member, order, i)
@@ -182,20 +193,25 @@ func _is_planned(order: Order, index: int) -> bool:
 	if _plan.trips.size() == _plan.stops.size() and _plan.at.distance_to(member.position) > 0.05:
 		_plan.trips.remove_at(0)
 		_plan.at = member.position
-		_plan.trips.push_front(_grid.path(_plan.at, _plan.stops[0][0]))
+		_plan.trips.push_front(way(_plan.at, _plan.stops[0][0]))
 		return true
 	if _plan.trips.size() < _plan.stops.size():
 		var from: Vector3 = _plan.trips[-1][-1] if _plan.trips else _plan.at
-		_plan.trips.append(_grid.path(from, _plan.stops[_plan.trips.size()][0]))
+		_plan.trips.append(way(from, _plan.stops[_plan.trips.size()][0]))
 	return _plan.trips.size() == _plan.stops.size() and _plan.at.distance_to(member.position) <= 0.05
 
 
 ## Wer unterwegs ist, weicht den anderen und der Spielfigur aus.
 func _make_room(delta: float) -> void:
 	var places := _members.map(func(member: CrewMember) -> Vector3: return member.position)
+	var thrown := []
+	for thing: Node3D in get_tree().get_nodes_in_group("lying"):
+		if thing is LooseCrate and thing.flying:
+			thrown.append(to_local(thing.global_position))
+			thrown.append(to_local(thing.global_position + thing.linear_velocity * Balance.DODGE_AHEAD))
 	for i in _members.size():
 		var member := _members[i]
-		if member.is_resting():
+		if member.is_resting() or Entrance.covers(member.position):
 			continue
 		var others := []
 		for k in _members.size():
@@ -203,6 +219,8 @@ func _make_room(delta: float) -> void:
 				others.append([places[k], _members[k].heading(), i < k])
 		if _game.player.vehicle == null:
 			others.append([to_local(_game.player.global_position), _game.player.rig.yaw, true])
+		for crate in thrown:
+			others.append([crate, member.heading(), false])
 		member.dodge(others, _grid, delta)
 
 
@@ -300,7 +318,7 @@ func _stops(order: Order, index: int) -> Array:
 			continue
 		var pallet := sources[0].global_position
 		pallet.y = 0.0
-		result.append([_beside(sources[0], aside), pallet, mini(order.lines[good], CrewMember.HANDFUL), good, before])
+		result.append([_beside(sources[0], aside), pallet, mini(mini(order.lines[good], CrewMember.HANDFUL), Goods.grip(good)), good, before])
 		result.append([ramp, place, 0, &"", goods.size() if trip == trips - 1 else there])
 	if result.is_empty():
 		result.append([ramp, place, 0, &"", goods.size()])
@@ -315,6 +333,70 @@ func _beside(pallet: Pallet, aside: Vector3) -> Vector3:
 		if _grid.is_free(at):
 			return Vector3(at.x, 0, at.z)
 	return Vector3(pallet.global_position.x, 0, pallet.global_position.z)
+
+
+## Auch ohne Personal: Die Besprechung sucht damit ihren Platz.
+func grid() -> WalkGrid:
+	_watch_layout()
+	return _grid
+
+
+## Am Morgen vom Eingang in den Kreis. Alle sind verschieden weit: Die einen trinken noch aus, andere sind schon auf dem Flur.
+func gather(index: int, place: Vector3, centre: Vector3, wait: float) -> void:
+	var member := _members[index]
+	if member.order:
+		_close(member)
+	member.position = canteen_spot(index) if index % 4 == 3 else Entrance.CREW_START[index % 4]
+	member.gather(way(member.position, place), centre, wait)
+
+
+## Mittags geht in die Kantine, wer frei hat; danach zurück an den Stehtisch.
+func _watch_lunch() -> void:
+	var lunch := _game.day.is_lunch()
+	if lunch == _lunch or not _grid.is_usable():
+		return
+	_lunch = lunch
+	for i in _members.size():
+		if _members[i].order == null:
+			_send_to_break(i)
+
+
+func _send_to_break(index: int) -> void:
+	var member := _members[index]
+	var to := canteen_spot(index) if _lunch else _break_spot(index)
+	member.rest_look = _canteen_table(index) if _lunch else _table_of(index)
+	member.rest(way(member.position, to))
+
+
+## Nach der Besprechung an die Arbeit: Wer noch keinen Auftrag hat, geht an den Stehtisch.
+func dismiss() -> void:
+	for i in _members.size():
+		if _members[i].order == null:
+			_send_to_break(i)
+
+
+func _canteen_table(index: int) -> Vector3:
+	return Entrance.CANTEEN_TABLES[index / 4 % Entrance.CANTEEN_TABLES.size()]
+
+
+func canteen_spot(index: int) -> Vector3:
+	return _canteen_table(index) + Vector3(0.95 if index % 2 else -0.95, 0, 0.3 if index % 4 < 2 else -0.3)
+
+
+## Fußweg, auch durch den Eingang: Dort führt ein fester Weg zur Tür, in der Halle das Raster.
+func way(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var result := PackedVector3Array()
+	if Entrance.covers(from):
+		result.append_array(Entrance.way_out(from))
+		from = Entrance.HALL_SPOT
+	if Entrance.covers(to):
+		var back := Entrance.way_out(to)
+		back.reverse()
+		result.append_array(_grid.path(from, Entrance.HALL_SPOT) if not result else PackedVector3Array())
+		result.append_array(back)
+	else:
+		result.append_array(_grid.path(from, to))
+	return result
 
 
 func _break_spot(index: int) -> Vector3:

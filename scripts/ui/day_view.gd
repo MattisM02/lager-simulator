@@ -29,6 +29,11 @@ var _title: Label
 var _earned: Label
 var _trend: Label
 var _facts: Array[Label] = []
+## Tagesziel: ob die Ansage vom Morgen aufging.
+var _goal: PanelContainer
+var _goal_sign: CenterContainer
+var _goal_text: Label
+var _goal_pay: Label
 var _veil: ColorRect
 var _veil_text: Label
 var _waited := 0.0
@@ -71,7 +76,7 @@ func _build_clock() -> void:
 	var line := Ui.row(lines, 6)
 	_name = Ui.label(line, Ui.SMALL, Ui.MUTED)
 	Ui.spring(line)
-	_time = Ui.label(line, Ui.BODY + 1, Ui.TEXT, Ui.BOLD)
+	_time = Ui.label(line, Ui.BODY, Ui.TEXT, Ui.BOLD)
 	_part = Meter.new(3)
 	lines.add_child(_part)
 	hint = Ui.panel(self, Ui.glass(8))
@@ -101,7 +106,7 @@ func _build_card() -> void:
 	var lines := Ui.column(_card, 14)
 	_title = Ui.caption(lines, "")
 	var sum := Ui.column(lines, 0)
-	_earned = Ui.label(sum, Ui.HERO + 8, Ui.MONEY, Ui.BOLD)
+	_earned = Ui.label(sum, Ui.HERO, Ui.MONEY, Ui.BOLD)
 	_trend = Ui.label(sum, Ui.SMALL, Ui.MUTED)
 	var facts := Ui.row(lines, 10)
 	for text: String in ["Aufträge", "selbst", "Kisten"]:
@@ -110,6 +115,13 @@ func _build_card() -> void:
 		var cell := Ui.column(box, 0)
 		_facts.append(Ui.label(cell, Ui.TITLE, Ui.TEXT, Ui.BOLD))
 		Ui.label(cell, Ui.SMALL, Ui.MUTED).text = text
+	_goal = Ui.panel(lines, Ui.box(Ui.RAISED, Ui.RADIUS_SMALL, 10))
+	var row := Ui.row(_goal, 8)
+	_goal_sign = CenterContainer.new()
+	row.add_child(_goal_sign)
+	_goal_text = Ui.label(row, Ui.BODY, Ui.TEXT)
+	Ui.spring(row)
+	_goal_pay = Ui.label(row, Ui.BODY, Ui.MONEY, Ui.BOLD)
 	var button := Button.new()
 	button.focus_mode = FOCUS_NONE
 	button.custom_minimum_size.y = 42
@@ -125,7 +137,7 @@ func tick(delta: float, quiet: bool) -> void:
 	var day := _game.day
 	_waited += delta
 	clock.visible = not quiet
-	hint.visible = not quiet and not is_open and day.running and day.phase in [Day.Phase.MORNING, Day.Phase.EVENING] \
+	hint.visible = not quiet and not is_open and day.running and day.phase in [Day.Phase.MORNING, Day.Phase.MEETING, Day.Phase.EVENING] \
 			and _game.player.has_control() and not _veil.visible
 	if hint.visible:
 		_hold.show_value(day.skipping, false)
@@ -134,7 +146,7 @@ func tick(delta: float, quiet: bool) -> void:
 	if _time.text != text:
 		_time.text = text
 		_part.show_value(day.part())
-	var name_now := "Feierabend" if day.is_over() and day.is_working() else tr("Tag %d") % day.number
+	var name_now := tr("Feierabend") if day.is_over() and day.is_working() else tr("Tag %d") % day.number
 	if _name.text != name_now:
 		_name.text = name_now
 		Ui.tint(_name, Ui.ACCENT if day.is_over() and day.is_working() else Ui.MUTED)
@@ -153,12 +165,27 @@ func open(result: Dictionary) -> void:
 		var change := roundi((float(result.earned) / before - 1.0) * 100.0)
 		_trend.text = tr("%s%d %% zu gestern") % ["+" if change >= 0 else "−", absi(change)]
 		Ui.tint(_trend, Ui.MONEY if change >= 0 else Ui.BAD)
+	_show_goal(result.get("goal", {}))
 	_shade.show()
 	_shade.modulate.a = 0.0
 	_count = create_tween()
 	_count.tween_property(_shade, "modulate:a", 1.0, 0.2)
 	_count.tween_method(func(value: float) -> void: _earned.text = "+" + Ui.euro(roundi(value)), 0.0, float(result.earned), 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	toggled.emit()
+
+
+func _show_goal(goal: Dictionary) -> void:
+	_goal.visible = not goal.is_empty()
+	if goal.is_empty():
+		return
+	var focus: Dictionary = Briefing.FOCUS[goal.focus]
+	for old in _goal_sign.get_children():
+		old.queue_free()
+	_goal_sign.add_child(Glyph.new(focus.sign, 22))
+	_goal_text.text = tr("%d von %d %s") % [goal.done, goal.target, tr(focus.unit)]
+	var done: bool = goal.done >= goal.target
+	_goal_pay.text = "+" + Ui.euro(goal.bonus) if done else tr("verfehlt")
+	Ui.tint(_goal_pay, Ui.MONEY if done else Ui.BAD)
 
 
 func proceed() -> void:

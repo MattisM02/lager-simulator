@@ -4,7 +4,7 @@ extends SceneTree
 ## Angaben: 1440p oder 1080p, hoch, mittel oder niedrig, klein (Lager vom ersten Tag),
 ## bilder (speichert je Szene ein Foto unter user://benchmark), sonst Teile von Szenennamen.
 ## Eigene Szenen: je eine Datei in tools/benchmark_scenes, siehe benchmark_scene.gd.
-## regal: Alle Ware liegt in Regalen statt in Bodenreihen, das sind doppelt so viele Paletten.
+## regal: Regalware in ihren Verpackungen statt Obst in Bodenreihen, das sind doppelt so viele Paletten.
 ## skripte: statt der Szenen, was jedes Skript je Bild und je Physikschritt kostet.
 ## werte=<Datei>: schreibt alle Bilder einzeln heraus, für benchmark_compare.gd.
 ##
@@ -341,8 +341,7 @@ func _full_warehouse() -> Dictionary:
 		owned[id] = Progress.UPGRADES[id].max
 	var goods := Goods.CATALOG.keys()
 	if _shelves:
-		for good: StringName in goods:
-			Goods.moved[good] = &"regal"
+		goods = Packs.listing()
 	var racks := []
 	for z in ROWS if _shelves else FLOOR_ROWS:
 		for x in COLUMNS:
@@ -350,8 +349,9 @@ func _full_warehouse() -> Dictionary:
 			for i in 9 if _shelves else Store.PER_LEVEL:
 				# Volle, angebrochene und einige leere Plätze.
 				var crates: Array[StringName] = []
-				crates.resize([28, 28, 20, 28, 10][(racks.size() + i) % 5])
-				crates.fill(goods[(racks.size() + i / 3) % goods.size()])
+				var good: StringName = goods[(racks.size() * 3 + i / 3) % goods.size()]
+				crates.resize(maxi(int(Goods.per_pallet(good) * [1.0, 1.0, 0.7, 1.0, 0.35][(racks.size() + i) % 5]), 1))
+				crates.fill(good)
 				slots.append(null if (racks.size() * 9 + i) % 8 == 0 else crates)
 			racks.append([Transform3D(Basis.IDENTITY, Vector3(x, 0, z)), slots])
 	var vehicles := []
@@ -360,7 +360,7 @@ func _full_warehouse() -> Dictionary:
 		vehicles.append([entry[0], Transform3D(Basis.IDENTITY, entry[1]), null, false, []])
 	var orders := []
 	for i in 14:
-		orders.append([i + 1, i % 3, 200, {goods[i % goods.size()]: 4, goods[(i + 1) % goods.size()]: 3}, 0.0])
+		orders.append([i + 1, i % 3, 200, {goods[i % goods.size()]: Stack.grip(goods[i % goods.size()]) if _shelves else 4, goods[(i + 1) % goods.size()]: Stack.grip(goods[(i + 1) % goods.size()]) if _shelves else 3}, 0.0])
 	return {
 		"version": Game.SAVE_VERSION, "pack": Repack.NOW, "time": Time.get_unix_time_from_system(), "money": 1000000, "south": Hall.MAX_SOUTH,
 		"order_count": orders.size(), "orders": orders, "pallets": [], "racks": racks if _shelves else [], "floors": [] if _shelves else racks, "vehicles": vehicles, "carried": [] as Array[StringName],

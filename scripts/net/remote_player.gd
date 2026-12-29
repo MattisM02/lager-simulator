@@ -18,6 +18,9 @@ var _seat := MotionBuffer.new([SEAT_YAW, LOOK, TILT])
 var _time := 0.0
 var _tag: Label3D
 var _gaze_at := Vector2.ZERO
+var _strain := 0.0
+var _speed_was := 0.0
+var _yaw_was := 0.0
 
 
 static func enter_world(game: Node, number: int, title: String, at: Vector3) -> RemotePlayer:
@@ -25,7 +28,8 @@ static func enter_world(game: Node, number: int, title: String, at: Vector3) -> 
 	(body.get_node("Head/Camera") as Camera3D).current = false
 	body.get_node("Head").process_mode = Node.PROCESS_MODE_DISABLED
 	# Der Tausch des Skripts legt alles neu an, der Rahmen der alten Figur bliebe sonst übrig.
-	(body as Player).mark.free()
+	for spare: Node in [body.mark, body.stacker, body.tidy, body.throwing]:
+		spare.free()
 	body.set_script(RemotePlayer)
 	var person := body as RemotePlayer
 	person.peer = number
@@ -41,7 +45,11 @@ static func enter_world(game: Node, number: int, title: String, at: Vector3) -> 
 func _ready() -> void:
 	# In der Gruppe der Spieler: Lkw halten für jeden an, und Türen gehen für jeden auf.
 	add_to_group("player")
-	mark.free()
+	for spare: Node in [mark, stacker, throwing]:
+		spare.free()
+	# Vom Aufräumen bleibt nur der Sack an der Hüfte.
+	add_child(tidy)
+	tidy.process_mode = Node.PROCESS_MODE_DISABLED
 	collision_layer = Layers.PLAYER
 	collision_mask = 0
 	process_physics_priority = 10
@@ -100,6 +108,9 @@ func enter(target: Vehicle) -> void:
 	var at := vehicle.global_position
 	# Der Schritt auf den Sitz ist kein Weg, der gegen das Tempo zählt.
 	claimed = Vector3(at.x, 0, at.z)
+	_strain = 0.0
+	_speed_was = 0.0
+	_yaw_was = vehicle.global_rotation.y
 	_seat.jump(PackedFloat32Array([at.x, at.z, vehicle.global_rotation.y, 0.0, 0.0, vehicle.fork_height, 0.0, 0.0]))
 
 
@@ -137,6 +148,22 @@ func move_vehicle(target: Vehicle) -> void:
 	_set_vehicle(target, _seat.sample(_time))
 
 
+## Was die Ladung bei dieser Fahrt aushält: Bremsen und Kurven, gemessen wie in QuirkWatch.
+func measure(delta: float) -> void:
+	var slowing := maxf(absf(_speed_was) - absf(vehicle.speed), 0.0) / delta if absf(_speed_was) > QuirkWatch.SLOW else 0.0
+	var turning := absf(vehicle.speed * angle_difference(_yaw_was, vehicle.global_rotation.y)) / delta
+	var pull := absf(vehicle.speed - _speed_was) / delta
+	_speed_was = vehicle.speed
+	_yaw_was = vehicle.global_rotation.y
+	# Über die Leitung kommt es stufig an: erst glätten, dann werten.
+	var way := minf(delta / QuirkWatch.SMOOTH, 1.0)
+	_strain = lerpf(_strain, Vector2(slowing, turning).length(), way)
+	vehicle.force = lerpf(vehicle.force, Vector2(pull, turning).length(), way)
+	for pallet: Pallet in vehicle.loads():
+		if not pallet.crates.is_empty():
+			pallet.strain = maxf(pallet.strain, _strain)
+
+
 func _set_vehicle(target: Vehicle, state: PackedFloat32Array) -> void:
 	target.global_transform = Transform3D(Basis(Vector3.UP, state[SEAT_YAW]), Vector3(state[SEAT_X], 0, state[SEAT_Z]))
 	target.speed = state[SPEED]
@@ -163,6 +190,7 @@ func _physics_process(delta: float) -> void:
 	var before := global_position
 	global_position = Vector3(state[X], state[Y], state[Z])
 	_gaze_at = Vector2(state[YAW], state[PITCH])
+	rig.yaw = _gaze_at.x
 	velocity = (global_position - before) / delta
 	var walk := Vector3(velocity.x, 0, velocity.z)
 	if walk.length() > 0.3:
@@ -174,40 +202,70 @@ func _physics_process(delta: float) -> void:
 	elif absf(angle_difference(_avatar.rotation.y, _gaze_at.x)) > 0.9:
 		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, _gaze_at.x, 1.0 - exp(-6.0 * delta))
 	_avatar.update(null, minf(walk.length(), WALK_SPEED * SPRINT * 1.5), not carried.is_empty(), angle_difference(_avatar.rotation.y, _gaze_at.x), false, _gaze_at.y)
+	tidy.rotation.y = _avatar.rotation.y
+	_place_hands()
+
+
+func _place_hands() -> void:
+	if _carry_nodes.is_empty():
+		return
 	for i in _carry_nodes.size():
-		_carry_nodes[i].position = Vector3(0, 0.95 + i / 2 * Goods.CRATE_SIZE.y, 0) \
-				+ Vector3(0, 0, -0.52 - i % 2 * (Goods.CRATE_SIZE.x + 0.01)).rotated(Vector3.UP, _avatar.rotation.y)
-		_carry_nodes[i].rotation = Vector3(0, _avatar.rotation.y + PI / 2, 0)
-	if not _carry_nodes.is_empty():
-		var room := _avatar.global_transform.affine_inverse()
-		_avatar.hold(room * _carry_nodes[0].global_position, room * _carry_nodes[-1].global_position)
+		_carry_nodes[i].transform = Transform3D(Basis(Vector3.UP, _avatar.rotation.y), Vector3.UP * 0.95) * _carry_places[i]
+	var room := _avatar.global_transform.affine_inverse()
+	var lowest := _carry_nodes[0].global_position if not Goods.is_pack(carried[0]) else to_global(Vector3.UP * 0.95 + Vector3(0, 0, -0.52).rotated(Vector3.UP, _avatar.rotation.y))
+	_avatar.hold(room * lowest, room * _carry_nodes[-1].global_position)
 
 
 # --- Handgriffe, nur beim Gastgeber und erst nach dessen Prüfung ------------------------------------
 
 
-func take_from(pallet: Pallet, count: int) -> void:
+## Von oben, oder Falsches aus der Mitte.
+func take_from(pallet: Pallet, count: int, good: StringName) -> void:
 	for i in count:
-		carried.append(pallet.take_crate())
+		pallet.remove_crate(good)
+		carried.append(good)
+	_sort_carried()
 	_show_carried()
 	Noises.play(get_parent(), &"crate", pallet.global_position + Vector3.UP * 0.6)
 
 
 func put_on(pallet: Pallet, count: int) -> void:
-	var from: Array[Transform3D] = []
-	for i in count:
-		from.append(_carry_nodes[-1 - i].global_transform)
-	Noises.play(get_parent(), &"crate_wood" if pallet.crates.is_empty() else &"crate_put", pallet.global_position + Vector3.UP * 0.6)
-	pallet.add_crates(carried.back(), count)
-	carried.resize(carried.size() - count)
-	pallet.fly_in(from)
+	var from := _from_hands(count)
+	var good: StringName = carried.back()
+	if pallet.add_crates(good, count):
+		Noises.play(get_parent(), &"crate_wood" if pallet.crates.size() == count else &"crate_put", pallet.global_position + Vector3.UP * 0.6)
+		_hand_over(good, count)
+		pallet.fly_in(from)
 	_show_carried()
 
 
-func pick(crate: Node3D) -> void:
-	var from: Transform3D = crate.frame()
+## Stellt die obersten Packungen als Block genau dorthin. fills: der angebrochene Griff, den sie auffüllen.
+func set_piece(pallet: Pallet, piece: Stack.Piece, fills: Stack.Piece) -> void:
+	var count := piece.count - (fills.count if fills else 0)
+	var from := _from_hands(count)
+	piece.hurt = mini(_hand_over(piece.good, count) + (fills.hurt if fills else 0), piece.count)
+	if fills:
+		pallet.stack.pieces.erase(fills)
+	pallet.put_piece(piece)
+	if fills == null:
+		pallet.fly_in(from)
+	PackNoises.hit(get_parent(), piece.good, pallet.global_position + piece.at, 0.8)
+	_show_carried()
+
+
+func take_piece(pallet: Pallet, piece: Stack.Piece) -> void:
+	pallet.take_piece(piece)
+	_receive(piece.good, piece.count, piece.hurt, [pallet.global_transform])
+
+
+func pick(thing: Node3D) -> void:
+	if thing is Fallen:
+		var many := mini(room_for(thing.good), thing.count)
+		_receive(thing.good, many, thing.take_some(many), [thing.global_transform])
+		return
+	var from: Transform3D = thing.frame()
 	Noises.play(get_parent(), &"crate", from.origin, -5.0, 1.1)
-	var good: StringName = crate.take()
+	var good: StringName = thing.take()
 	if vehicle:
 		vehicle.load_pallet.add_crate(good)
 		var way: Array[Transform3D] = [from]
@@ -217,7 +275,33 @@ func pick(crate: Node3D) -> void:
 	_show_carried()
 
 
-func let_fall(at: Transform3D, push: Vector3) -> void:
-	LooseCrate.drop(get_parent(), carried.pop_back(), at, push.limit_length(LooseCrate.FASTEST))
-	Noises.play(get_parent(), &"crate", at.origin, -6.0, 0.8)
+func let_fall(at: Transform3D, push: Vector3) -> LooseCrate:
+	var crate := LooseCrate.drop(get_parent(), carried.pop_back(), at, push)
+	hurt[crate.good] = mini(hurt.get(crate.good, 0), carried.count(crate.good))
 	_show_carried()
+	return crate
+
+
+## Den obersten Griff Regalware auf den Boden.
+func lay(at: Vector3) -> void:
+	var good: StringName = carried.back()
+	var count := (carried.count(good) - 1) % Goods.grip(good) + 1
+	var from := _from_hands(count)
+	Fallen.drop(get_parent(), good, count, _hand_over(good, count), at, from, false, true)
+	PackNoises.hit(get_parent(), good, at, 0.5)
+	_show_carried()
+
+
+func _from_hands(count: int) -> Array[Transform3D]:
+	var result: Array[Transform3D] = []
+	for i in count:
+		result.append(_carry_nodes[-1 - i].global_transform)
+	return result
+
+
+## Gibt so viele aus der Hand und nennt, wie viele davon eingedrückt sind.
+func _hand_over(good: StringName, count: int) -> int:
+	var broken := mini(hurt.get(good, 0), count)
+	hurt[good] = hurt.get(good, 0) - broken
+	carried.resize(carried.size() - count)
+	return broken

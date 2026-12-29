@@ -12,6 +12,7 @@ var _waypoint: Waypoint
 var _status: StatusColumn
 var _orders: OrderCards
 var _day: DayView
+var _meeting: MeetingView
 var _notices: Notices
 ## Was die Pause aus dem Bild genommen hat.
 var _put_away: Array[CanvasItem] = []
@@ -29,6 +30,7 @@ var _aim: ForkAim
 var _pays := RegEx.create_from_string("\\+(€[\\d.,]+|[\\d.,]+( Mio\\.)? €)")
 var _prompt_shown := ""
 var _gauge: Gauge
+var _signs: StackSigns
 var _fork_view := ForkView.new()
 ## F1: Hinweise in Worten statt nur in Zeichen. Welche Taste was tut, steht in den Einstellungen unter Steuerung.
 var _help_full := false
@@ -40,11 +42,15 @@ var _slow := 0.0
 var _started := false
 ## Verdienst aus der Abwesenheit: zählt erst nach "Weiter" sichtbar aufs Konto.
 var _held := 0
+var _ask := false
+var _asked := ""
+var _asked_in: Vehicle
 
 @onready var _game: Game = get_parent()
 
 
 func _ready() -> void:
+	UiScale.follow(get_window())
 	_root = Control.new()
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -79,12 +85,17 @@ func _ready() -> void:
 	_prompt_arrow = Glyph.new(&"pfeil", 22)
 	_prompt_arrow.hide()
 	line.add_child(_prompt_arrow)
-	_prompt_text = Ui.label(line, Ui.BODY + 1)
+	_prompt_text = Ui.label(line, Ui.BODY)
 
 	_gauge = Gauge.new()
 	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_gauge)
 	Ui.place(_gauge, Control.PRESET_BOTTOM_RIGHT, Rect2(Vector2(-Ui.MARGIN, -Ui.MARGIN) - Gauge.SIZE, Gauge.SIZE))
+	_signs = StackSigns.new(_game, pictures.goods)
+	_root.add_child(_signs)
+	_signs.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, int(Ui.MARGIN))
+	_signs.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_signs.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_root.add_child(_fork_view)
 	_game.storing_paid.connect(_fork_view.show_pay)
 	var wide := ForkView.SIZE + Vector2i(8, 8)
@@ -100,6 +111,10 @@ func _ready() -> void:
 	_plan.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(Ui.MARGIN))
 	_plan.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_plan.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_plan.resized.connect(_fit_plan)
+	_root.resized.connect(_fit_plan)
+	# Startet das Spiel schon in dieser Größe, meldet sich keines von beiden.
+	_fit_plan.call_deferred()
 	_effects = Control.new()
 	_effects.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_effects)
@@ -116,7 +131,11 @@ func _ready() -> void:
 	_day = DayView.new(_game)
 	_root.add_child(_day)
 	_day.toggled.connect(_update_menu)
+	_meeting = MeetingView.new(_game)
+	_root.add_child(_meeting)
+	_meeting.toggled.connect(_update_menu)
 	_game.day.stepped.connect(_hear_day)
+	_game.day.board_used.connect(toggle_shop)
 	_pause = PauseMenu.new(_game)
 	_root.add_child(_pause)
 	var photo := Photo.new(self)
@@ -173,7 +192,7 @@ func show_message(text: String) -> void:
 ## Klang zu den Schritten des Tages.
 func _hear_day(what: StringName) -> void:
 	# Spind, Stempeluhr und Auto klingen selbst, von dort, wo sie stehen.
-	if what == &"feierabend":
+	if what in [&"feierabend", &"ansage"]:
 		_sounds.play(&"goal")
 
 
@@ -206,6 +225,9 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("toggle_shop"):
 			_welcome.proceed(true)
+			get_viewport().set_input_as_handled()
+	elif _meeting.is_open:
+		if _meeting.take_key(event) or event.is_action_pressed("toggle_shop"):
 			get_viewport().set_input_as_handled()
 	elif _day.is_open:
 		if event.is_action_pressed("ui_accept") or event.is_action_pressed("interact"):
@@ -251,7 +273,7 @@ func _process(delta: float) -> void:
 		_start()
 	var player := _game.player
 	var planning := player.rig.is_plan()
-	var menu := _shop.is_open or _welcome.visible or _day.is_open
+	var menu := _shop.is_open or _welcome.visible or _day.is_open or _meeting.is_open
 	if _welcome.visible and not _game.curtained:
 		_welcome.count_up()
 	_notices.hold = _shop.is_open
@@ -263,7 +285,18 @@ func _process(delta: float) -> void:
 	_status.quick.tick(delta, not menu and not _game.curtained and not (planning and Pad.active))
 	_status.fade(not planning and not menu, delta)
 	var task := player.vehicle.fork_task() if player.vehicle and not planning and not menu else {}
-	var prompt := "" if planning or menu else player.prompt(task)
+	# Suchen, was in Reichweite liegt, kostet am meisten: Jedes zweite Bild genügt.
+	_ask = not _ask or player.vehicle != _asked_in
+	_asked_in = player.vehicle
+	if planning or menu:
+		_asked = ""
+	elif _ask:
+		_asked = player.prompt(task)
+	var prompt := _asked
+	# Eine fertige Palette gehört ans Tor. Ein freier Lagerplatz daneben ist nicht dran, auch wenn sie hineinpasst.
+	if prompt != "" and task.get("do") == &"store" and _game.finished_order(player.vehicle.load_pallet):
+		prompt = Player.IDLE_DROP
+		task = {}
 	# Unterwegs ist Absetzen immer möglich, aber nie dran: Es steht nur da, wenn man hält und keine andere Taste dran ist.
 	if prompt == Player.IDLE_DROP and (absf(player.vehicle.speed) > STANDING or _waypoint.step().has("key")):
 		prompt = ""
@@ -272,6 +305,8 @@ func _process(delta: float) -> void:
 	_aim.show_aim(aim, player)
 	_plan.visible = planning or _game.warm_up
 	_ring.visible = not planning and not menu
+	_crosshair.pivot_offset = _crosshair.size / 2
+	_crosshair.scale = Vector2.ONE * (1.0 + player.throwing.power() * 1.5)
 	_crosshair.visible = not planning and not menu and player.vehicle == null and player.rig.zoom < CameraRig.THIRD_FAR + 0.02
 	var shown: Vehicle = null if planning else player.vehicle
 	if _game.warm_up:
@@ -285,9 +320,11 @@ func _process(delta: float) -> void:
 	_status.visible = not _shop.is_open
 	_orders.visible = not _shop.is_open and _game.day.is_working()
 	_day.tick(delta, _shop.is_open or _welcome.visible)
+	_meeting.tick(delta)
 	if not menu:
 		_tell_of_sprint(delta)
-	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _gauge, _fork_view, _day.clock, _day.hint])
+	_signs.refresh(not planning and not menu and not arriving)
+	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _gauge, _fork_view, _day.clock, _day.hint, _signs])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")
 		_plan.full = _help_full
@@ -296,6 +333,12 @@ func _process(delta: float) -> void:
 	if _slow <= 0.0:
 		_slow = SLOW
 		_refresh()
+
+
+## Zehn Kacheln nebeneinander brauchen ihre Breite. Bei großer Schrift im engen Bild schrumpft die Leiste zum unteren Rand hin.
+func _fit_plan() -> void:
+	_plan.pivot_offset = Vector2(_plan.size.x / 2, _plan.size.y)
+	Ui.shrink(_plan, _plan.size, Vector2(_root.size.x - 2 * Ui.MARGIN, INF))
 
 
 ## Erst im ersten Bild: Dann hat das Spiel seinen Stand geladen.
@@ -313,8 +356,8 @@ func _refresh() -> void:
 	var progress := _game.progress
 	_status.refresh(_offers())
 	if _plan.visible:
-		_game.player.rig.covered = _plan.size.y / get_viewport().get_visible_rect().size.y
-	_orders.below = _plan.size.y + _plan.strip.size.y + Ui.GAP + 2 * Ui.MARGIN if _plan.visible else 180.0 + _fork_view.size.y + Ui.GAP if _fork_view.visible else OrderCards.BELOW
+		_game.player.rig.covered = _plan.get_global_rect().size.y / get_viewport().get_visible_rect().size.y
+	_orders.below = _plan.get_global_rect().size.y + _plan.strip.get_global_rect().size.y + Ui.GAP + 2 * Ui.MARGIN if _plan.visible else 180.0 + _fork_view.size.y + Ui.GAP if _fork_view.visible else OrderCards.BELOW
 	_orders.refresh()
 	_game.marks.full = _help_full
 	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _day.clock.get_global_rect(), _plan.get_global_rect()]
@@ -368,7 +411,7 @@ func _back_from_pause() -> void:
 
 
 func _update_menu() -> void:
-	_game.player.in_menu = _shop.is_open or _welcome.visible or _pause.is_open or _day.is_open
+	_game.player.in_menu = _shop.is_open or _welcome.visible or _pause.is_open or _day.is_open or _meeting.is_open
 
 
 func _collect_absence(spend: bool) -> void:

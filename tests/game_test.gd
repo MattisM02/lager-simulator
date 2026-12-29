@@ -2035,6 +2035,22 @@ func test_whole_important_noises_duck_the_rest() -> void:
 	check(AudioServer.get_bus_volume_db(air) == 0.0, "Danach kommt die Umgebung nicht wieder: %.1f dB" % AudioServer.get_bus_volume_db(air))
 
 
+func test_whole_hall_wakes_up_with_the_day_and_the_crew() -> void:
+	await _start()
+	var sounds: HallSounds = _game.get_node("HallSounds")
+	check(sounds.daytime == &"betrieb" and sounds.staffing() == 0.0, "Ohne Personal ist die Halle zu %.2f belegt" % sounds.staffing())
+	_player.global_position = Vector3(0, 0, Hall.NORTH + 5.0)
+	await _frames(int(HallSounds.TURN * 60) + 10)
+	check(not sounds._bustle.playing and sounds._air.playing, "Ohne Personal klingt es nach Betrieb")
+	var loud := sounds._air.volume_db
+	sounds.daytime = &"morgen"
+	await _frames(int(HallSounds.TURN * 60) + 10)
+	check(sounds._air.volume_db < loud - 3.0, "Morgens ist die Halle nicht leiser: %.1f nach %.1f dB" % [sounds._air.volume_db, loud])
+	for time: StringName in HallSounds.DAYTIMES:
+		var part: Dictionary = HallSounds.DAYTIMES[time]
+		check(part.bustle <= HallSounds.DAYTIMES[&"betrieb"].bustle and part.calm >= 1.0, "%s ist lauter als der Betrieb" % time)
+
+
 func test_whole_collapse_of_thirty_packs_stays_within_limits() -> void:
 	await _start()
 	await physics_frames(3)
@@ -2978,9 +2994,12 @@ func test_hall_skips_the_outside_only_when_no_gate_shows() -> void:
 		camera.global_position = view[0]
 		camera.rotation.y = view[1]
 		check(hall.sees_outside(camera) == view[2], "Außenwelt falsch beim Blick %s" % view[3])
+		check(hall.hides_inside(camera) == (view[3] == "vom Hof"), "Hallenwand verdeckt falsch beim Blick %s" % view[3])
 	camera.position = Vector3(0, 1.7, 0)
 	hall.set_open(0.3)
 	check(hall.sees_outside(camera), "Außenwelt fehlt, während das Dach ausblendet")
+	camera.position = Vector3(0, 1.7, -30)
+	check(not hall.hides_inside(camera), "Halle fehlt, während das Dach ausblendet")
 	hall.set_open(0.0)
 	camera.queue_free()
 
@@ -3086,8 +3105,10 @@ func test_delivery_rolls_between_full_slots() -> void:
 
 
 ## shelves: Alle Waren gehören ins Regal, für die Tests rund um Regale, Hubmast und Fachanzeige.
+## Die Szenen hier stellen Obstaufträge nach; Regalware in eigenen Verpackungen prüft pack_order_test.
 func _start(shelves := false) -> void:
 	Goods.moved = {}
+	Goods.only_fruit = true
 	if shelves:
 		for good: StringName in Goods.CATALOG:
 			Goods.moved[good] = &"regal"
@@ -3112,6 +3133,7 @@ func _pallets() -> Array:
 
 func clean_up() -> void:
 	Goods.moved = {}
+	Goods.only_fruit = false
 	await super()
 
 
@@ -3278,7 +3300,7 @@ func test_delivery_contents_follow_every_change_of_the_crates() -> void:
 func test_whole_upgrade_wall_fills_when_someone_looks() -> void:
 	await _start()
 	var wall: UpgradeWall = _game.get_node("UpgradeWall")
-	check(UpgradeWall.GRID.size() == Progress.UPGRADES.size() - 4, "%d Fächer für %d Ausbauten" % [UpgradeWall.GRID.size(), Progress.UPGRADES.size()])
+	check(UpgradeWall.GRID.size() == Progress.UPGRADES.size() - 5, "%d Fächer für %d Ausbauten" % [UpgradeWall.GRID.size(), Progress.UPGRADES.size()])
 	_player.global_position = Vector3(15, 0, 5)
 	for id: StringName in UpgradeWall.GRID:
 		var most: int = Progress.UPGRADES[id].max
@@ -5230,8 +5252,8 @@ func test_hud_shop_works_with_keys() -> void:
 			if not seen.has(now):
 				seen[now] = true
 				queue.append(now)
-	# Der Nachfolger des Express-Tors liegt noch darunter.
-	check(seen.size() == Progress.UPGRADES.size() - 2, "nur %d Karten mit Tasten erreichbar" % seen.size())
+	# Nachfolger liegen noch unter dem, was sie ablösen.
+	check(seen.size() == Progress.UPGRADES.values().filter(func(data: Dictionary) -> bool: return not data.has("after")).size(), "nur %d Karten mit Tasten erreichbar" % seen.size())
 	var id := &"auftraege"
 	hud._shop.choose(id)
 	var before := _game.progress.count(id)
@@ -5769,7 +5791,7 @@ func test_hud_big_numbers_fit() -> void:
 		order.work = 0.3
 	hud._status.set_money(_game.money)
 	_tap(KEY_TAB)
-	check(Ui.euro(999999999) == "999 Mio. €" and Ui.euro(1250000) == "1,25 Mio. €" and Ui.euro(12500000) == "12,5 Mio. €"
+	check(Ui.euro(999999999) == "999 Mio. €" and Ui.euro(1250000) == "1,25 Mio. €" and Ui.euro(12500000) == "12,50 Mio. €"
 			and Ui.euro(999999) == "999.999 €" and Ui.euro(2000000000) == "2,00 Mrd. €", "Beträge falsch gekürzt: %s" % Ui.euro(1250000))
 	for size: Vector2i in [Vector2i(1280, 720), Vector2i(2560, 1440), Vector2i(1920, 1200), Vector2i(2560, 1080)]:
 		get_window().size = size

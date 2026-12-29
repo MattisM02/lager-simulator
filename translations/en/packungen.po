@@ -1,0 +1,221 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Spaghetti"
+msgstr "Spaghetti"
+
+msgid "Nudeln und Reis"
+msgstr "Pasta and rice"
+
+msgid "Penne"
+msgstr "Penne"
+
+msgid "Spiralnudeln"
+msgstr "Fusilli"
+
+msgid "Reis"
+msgstr "Rice"
+
+msgid "Mehl"
+msgstr "Flour"
+
+msgid "Backen"
+msgstr "Baking"
+
+msgid "Zucker"
+msgstr "Sugar"
+
+msgid "Salz"
+msgstr "Salt"
+
+msgid "Haferflocken"
+msgstr "Oats"
+
+msgid "Frühstück"
+msgstr "Breakfast"
+
+msgid "Müsli"
+msgstr "Muesli"
+
+msgid "Cornflakes"
+msgstr "Cornflakes"
+
+msgid "Marmelade"
+msgstr "Jam"
+
+msgid "Nusscreme"
+msgstr "Nut spread"
+
+msgid "Mais"
+msgstr "Sweetcorn"
+
+msgid "Ravioli"
+msgstr "Ravioli"
+
+msgid "Thunfisch"
+msgstr "Tuna"
+
+msgid "Gläser"
+msgstr "Jars"
+
+msgid "Nudelsoße"
+msgstr "Pasta sauce"
+
+msgid "Ketchup"
+msgstr "Ketchup"
+
+msgid "Öl und Essig"
+msgstr "Oil and vinegar"
+
+msgid "Essig"
+msgstr "Vinegar"
+
+msgid "Getränke"
+msgstr "Drinks"
+
+msgid "Orangenlimo"
+msgstr "Orange soda"
+
+msgid "Cola"
+msgstr "Cola"
+
+msgid "Energydrink"
+msgstr "Energy drink"
+
+msgid "Orangensaft"
+msgstr "Orange juice"
+
+msgid "Apfelsaft"
+msgstr "Apple juice"
+
+msgid "Milch und Eier"
+msgstr "Milk and eggs"
+
+msgid "Eier"
+msgstr "Eggs"
+
+msgid "Bier, Wein und Sekt"
+msgstr "Beer, wine and sparkling"
+
+msgid "Dosenbier"
+msgstr "Canned beer"
+
+msgid "Rotwein"
+msgstr "Red wine"
+
+msgid "Weißwein"
+msgstr "White wine"
+
+msgid "Roséwein"
+msgstr "Rosé wine"
+
+msgid "Sekt"
+msgstr "Sparkling wine"
+
+msgid "Kaffee und Tee"
+msgstr "Coffee and tea"
+
+msgid "Kaffeebohnen"
+msgstr "Coffee beans"
+
+msgid "Kräutertee"
+msgstr "Herbal tea"
+
+msgid "Butterkekse"
+msgstr "Butter biscuits"
+
+msgid "Süßes und Salziges"
+msgstr "Sweets and snacks"
+
+msgid "Schokolade"
+msgstr "Chocolate"
+
+msgid "Fruchtgummi"
+msgstr "Fruit gums"
+
+msgid "Chips"
+msgstr "Crisps"
+
+msgid "Salzstangen"
+msgstr "Pretzel sticks"
+
+msgid "Brot"
+msgstr "Bread"
+
+msgid "Knäckebrot"
+msgstr "Crispbread"
+
+msgid "Toilettenpapier"
+msgstr "Toilet paper"
+
+msgid "Papier"
+msgstr "Paper"
+
+msgid "Küchenrolle"
+msgstr "Kitchen roll"
+
+msgid "Taschentücher"
+msgstr "Tissues"
+
+msgid "Waschpulver"
+msgstr "Washing powder"
+
+msgid "Waschen und Putzen"
+msgstr "Laundry and cleaning"
+
+msgid "Spülmittel"
+msgstr "Washing-up liquid"
+
+msgid "Müllbeutel"
+msgstr "Bin bags"
+
+msgid "Windeln"
+msgstr "Nappies"
+
+msgid "Shampoo"
+msgstr "Shampoo"
+
+msgid "Zahnpasta"
+msgstr "Toothpaste"
+
+msgid "Hundefutter"
+msgstr "Dog food"
+
+msgid "Tierbedarf"
+msgstr "Pet supplies"
+
+msgid "Katzenfutter"
+msgstr "Cat food"
+
+msgid "Katzenstreu"
+msgstr "Cat litter"
+
+msgid "Akkuschrauber"
+msgstr "Cordless drill"
+
+msgid "Pfannen"
+msgstr "Frying pans"
+
+msgid "Gummistiefel"
+msgstr "Wellies"
+
+msgid "Wasser"
+msgstr "Water"
+
+msgid "Limo"
+msgstr "Soda"
+
+msgid "Bier"
+msgstr "Beer"
+
+msgid "Milch"
+msgstr "Milk"
+
+msgid "Öl"
+msgstr "Oil"
+
+msgid "Saft"
+msgstr "Juice"

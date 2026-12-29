@@ -7,6 +7,8 @@ extends Node
 
 ## Nur ankommen, nicht gezeigt: kleiner als das ist keine Bewegung.
 const STILL := 0.01
+## Was nur die Person am Bildschirm des Gastgebers angeht.
+const OWN: Array[String] = ["BT zu weit weg", "BT kommt nicht durch", NetSession.ENOUGH]
 
 var people := {}
 
@@ -21,6 +23,10 @@ var _world_wait := 0.0
 var _move_wait := 0.0
 var _slow_wait := 0.0
 var _slow := {}
+var _summons := {}
+var _puddles := {}
+var _wet := -1
+var _wet_wait := 0.0
 
 
 func _init(net: NetSession, game: Game) -> void:
@@ -31,7 +37,10 @@ func _init(net: NetSession, game: Game) -> void:
 
 
 func _ready() -> void:
-	_game.message.connect(func(text: String) -> void: _tell_all([NetSession.EVENT, &"message", text, TranslationServer.get_locale()]))
+	_game.message.connect(func(text: String) -> void:
+		if text not in OWN:
+			_tell_all([NetSession.EVENT, &"message", text, TranslationServer.get_locale()]))
+	_game.spills.spilled.connect(func(at: Vector3, kind: StringName, liters: float) -> void: _tell_all([NetSession.EVENT, &"spill", at, kind, liters]))
 	_game.paid.connect(func(amount: int, at: Vector3, by_hand: bool) -> void: _tell_all([NetSession.EVENT, &"paid", amount, at, by_hand]))
 
 
@@ -43,6 +52,10 @@ func _tell_all(message: Array, lane := Transport.SURE) -> void:
 	for peer: int in _guests:
 		if _guests[peer].ready:
 			_net.tell(peer, message, lane)
+
+
+func _tell_one(peer: int, text: String) -> void:
+	_net.tell(peer, [NetSession.EVENT, &"message", tr(text), TranslationServer.get_locale()])
 
 
 ## Kommen und Gehen, hier wie bei den Gästen.
@@ -59,10 +72,16 @@ func snapshot_for(peer: int) -> Dictionary:
 	if not people.has(peer):
 		people[peer] = RemotePlayer.enter_world(_game, peer, _net.people[peer], at)
 		_dress(people[peer])
+		var summon := Summon.new(_game, people[peer])
+		summon.said.connect(func(text: String) -> void: _tell_one(peer, text))
+		_game.add_child(summon)
+		_summons[peer] = summon
 	_guests[peer] = {"ready": false, "ack": 0, "told": -1, "way": NetRules.JUMP_FREE, "clock": _net.clock}
 	var data := _game.to_save()
-	for list: String in ["pallets", "racks", "floors", "vehicles", "lying", "carried"]:
+	for list: String in ["pallets", "racks", "floors", "vehicles", "lying", "fallen", "carried", "scraps"]:
 		data[list] = []
+	data.hurt = {}
+	data.call = [-1, true]
 	data.player = [at, _game.player.rig.yaw if _game.player.vehicle == null else 0.0, 0.0, -1]
 	return data
 
@@ -81,14 +100,21 @@ func _spot_beside(host: Player) -> Vector3:
 ## Ein Gast ist weg: Kisten fallen, wo er stand, sein Fahrzeug ist frei.
 func release(peer: int) -> void:
 	_guests.erase(peer)
+	if is_instance_valid(_summons.get(peer)):
+		(_summons[peer] as Summon)._halt()
+		_summons[peer].queue_free()
+	_summons.erase(peer)
 	var person: RemotePlayer = people.get(peer)
 	people.erase(peer)
 	if not is_instance_valid(person):
 		return
 	person.get_off(person.vehicle.to_global(Vector3(-1.05, 0, person.vehicle.seat.z)) if person.vehicle else person.claimed)
 	var i := 0
-	for good in person.carried:
-		LooseCrate.drop(_game, good, Transform3D(Basis.IDENTITY, person.claimed + Vector3(0, 0.1 + i * Goods.CRATE_SIZE.y, 0)))
+	while person.carried:
+		if Goods.is_pack(person.carried.back()):
+			person.lay(person.claimed + Vector3(0.7, 0, 0).rotated(Vector3.UP, i * 1.3))
+		else:
+			person.let_fall(Transform3D(Basis.IDENTITY, person.claimed + Vector3(0, 0.1 + i * Goods.CRATE_SIZE.y, 0)), Vector3.ZERO)
 		i += 1
 	person.queue_free()
 
@@ -120,6 +146,7 @@ func _physics_process(delta: float) -> void:
 		guest.way = minf(guest.way + _fastest(people[peer]) * NetRules.PACE_EXTRA * delta, NetRules.JUMP_FREE)
 	for person: RemotePlayer in people.values():
 		if person.vehicle and not get_tree().paused:
+			person.measure(delta)
 			_game._ride(person.vehicle, delta)
 	_world_wait -= delta
 	_slow_wait -= delta
@@ -208,9 +235,18 @@ func _id(node: Node) -> int:
 	if not node.has_meta(&"net"):
 		node.set_meta(&"net", _next)
 		_next += 1
+		if node is Pallet:
+			(node as Pallet).collapsed.connect(_on_collapsed.bind(node))
 	var id: int = node.get_meta(&"net")
 	_nodes[id] = node
 	return id
+
+
+func _on_collapsed(pieces: Array[Stack.Piece], pallet: Pallet) -> void:
+	var goods := []
+	for piece in pieces:
+		goods.append_array([piece.good, piece.count])
+	_tell_all([NetSession.EVENT, &"fell", _id(pallet), goods])
 
 
 ## Der alte Stand, solange sich nur Bruchteile rühren.
@@ -226,7 +262,7 @@ func _steady(kind: StringName, id: int, slot: int, now: Transform3D) -> Transfor
 func _stores() -> Dictionary:
 	var result := {}
 	for store: Store in get_tree().get_nodes_in_group("stores"):
-		result[_id(store)] = [store.kind(), store.global_transform, store.use]
+		result[_id(store)] = [store.kind(), store.global_transform, store.wear()]
 	return result
 
 
@@ -241,11 +277,19 @@ func _vehicles() -> Dictionary:
 		var before: Variant = _last[&"vehicles"].get(id)
 		var moves: bool = driver >= 0 and before != null
 		result[id] = [vehicle.title, before[1] if moves else _steady(&"vehicles", id, 1, vehicle.global_transform), driver, vehicle.worn,
-				before[4] if moves else vehicle.fork_height]
+				before[4] if moves else vehicle.fork_height, _caller_of(vehicle)]
 	return result
 
 
-## [Kisten als Ware, Anzahl, …; frisch; wo; Fahrt] mit wo: [0, Lage, unterwegs?], [1, Lagerplatz, Fach] oder [2, Fahrzeug, wievielte]]
+## Zu wem er gerade von selbst fährt, -1 zu niemandem.
+func _caller_of(vehicle: Vehicle) -> int:
+	if vehicle.pilot == null:
+		return -1
+	var peer: Variant = _summons.find_key(vehicle.pilot)
+	return peer if peer != null else 0
+
+
+## [Kisten als Ware, Anzahl, … oder je Block eine Liste; frisch; wo; Fahrt] mit wo: [0, Lage, unterwegs?], [1, Lagerplatz, Fach] oder [2, Fahrzeug, wievielte]]
 func _pallets() -> Dictionary:
 	var result := {}
 	var on_forks := {}
@@ -267,7 +311,7 @@ func _pallets() -> Dictionary:
 				at = before[2][1]
 			where = [0, at, pallet.collision_layer == 0]
 		# Woran der Lohn hängt, grob gerundet: Sonst ginge jede Palette unterwegs zehnmal je Sekunde hinaus.
-		result[id] = [_in_runs(pallet.crates), pallet.fresh, where,
+		result[id] = [pallet.data() if pallet.stack else _in_runs(pallet.crates), pallet.fresh, where,
 				[pallet.begun, pallet.rides_clean(), pallet.jolted, snappedf(pallet.strain, 0.1), pallet.carrier]]
 	return result
 
@@ -282,11 +326,19 @@ static func _in_runs(crates: Array[StringName]) -> Array:
 	return result
 
 
+## Kisten: [Ware, Lage, kaputt]. Haufen: [Ware, Ort, Bruch, Anzahl, eingedrückt, hingestellt, von wo sie fielen].
 func _lying() -> Dictionary:
 	var result := {}
-	for crate: Node3D in get_tree().get_nodes_in_group("lying"):
-		var id := _id(crate)
-		result[id] = [crate.good, _steady(&"lying", id, 1, crate.frame())]
+	for thing: Node3D in get_tree().get_nodes_in_group("lying"):
+		var id := _id(thing)
+		if thing is Fallen:
+			var heap := thing as Fallen
+			if not heap.has_meta(&"start"):
+				heap.set_meta(&"start", heap._from[0].origin if heap._from else heap.global_position)
+			result[id] = [heap.good, heap.global_position, heap.broken, heap.count, heap.hurt, heap.neat, heap.get_meta(&"start")]
+		else:
+			var crate := thing as LooseCrate
+			result[id] = [crate.good, _steady(&"lying", id, 1, crate.frame().orthonormalized()), crate.broken]
 	return result
 
 
@@ -298,7 +350,11 @@ func _people() -> Dictionary:
 
 
 func _person(title: String, who: Player) -> Array:
-	return [title, who.carried.duplicate(), _id(who.vehicle) if who.vehicle else 0]
+	var broken := {}
+	for good: StringName in who.hurt:
+		if who.hurt[good] > 0:
+			broken[good] = who.hurt[good]
+	return [title, who.carried.duplicate(), _id(who.vehicle) if who.vehicle else 0, broken, who.tidy.scraps.duplicate()]
 
 
 ## Zahlen und Listen aus dem Spiel. Was nur mitläuft (Uhren, Fristen), geht seltener hinaus.
@@ -307,7 +363,8 @@ func _numbers() -> Dictionary:
 		# Rückt in Zehnerschritten vor und stimmt darum genau im Augenblick des Wechsels.
 		&"clock": floorf(_game._clock / 10.0) * 10.0,
 		&"money": _game.money, &"demand": _game.demand, &"tour": _game.tour, &"south": _game.hall.south,
-		&"phase": [_game.day.phase, _game.day.number], &"rain": _game.weather._raining,
+		&"phase": [_game.day.phase, _game.day.number, _game.day.focus, _game.day.goal], &"easy": Stack.easy,
+		&"shards": Shards.to_save(_game.spills), &"rain": _game.weather._raining,
 		&"orders": _game.orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(),
 				order.quirks.map(func(quirk: Quirk) -> Array: return [quirk.id, quirk.grade]), order.helper, order.gripped, order.rush > 0.0]),
 	}
@@ -327,6 +384,13 @@ func _numbers() -> Dictionary:
 			&"trucks": range(Hall.INBOUND_GATES.size()).map(func(i: int) -> int: return _game.hall.trucks[i].loads),
 			&"lanes": [_game._lane_pay.duplicate(), _game._lane_own.duplicate()],
 		}
+	_wet_wait -= 1.0 / NetRules.WORLD_RATE
+	if _wet_wait <= 0.0 and _game.spills.version != _wet and Spills.is_calm():
+		_wet_wait = NetRules.WET_EVERY
+		_wet = _game.spills.version
+		_puddles = _game.spills.to_save()
+		_puddles.erase("shards")
+	result[&"puddles"] = _puddles
 	result.merge(_slow)
 	return result
 
@@ -395,7 +459,9 @@ func _grant(person: RemotePlayer, what: StringName, args: Array) -> bool:
 	const SHAPES := {
 		&"take": [TYPE_INT, TYPE_INT, TYPE_STRING_NAME], &"put": [TYPE_INT, TYPE_INT, TYPE_STRING_NAME], &"pick": [TYPE_INT],
 		&"drop": [TYPE_TRANSFORM3D, TYPE_VECTOR3], &"enter": [TYPE_INT], &"leave": [TYPE_VECTOR3], &"fork": [TYPE_INT],
-		&"lower": [TYPE_INT, TYPE_INT], &"jolt": [TYPE_FLOAT], &"horn": [],
+		&"lower": [TYPE_INT, TYPE_INT], &"jolt": [TYPE_FLOAT], &"horn": [], &"call": [], &"empty": [], &"scrap": [TYPE_INT], &"sweep": [TYPE_VECTOR3],
+		&"lay": [TYPE_VECTOR3], &"throw": [TYPE_TRANSFORM3D, TYPE_VECTOR3, TYPE_VECTOR3],
+		&"set": [TYPE_INT, TYPE_STRING_NAME, TYPE_INT, TYPE_VECTOR3, TYPE_BOOL], &"unset": [TYPE_INT, TYPE_STRING_NAME, TYPE_INT, TYPE_VECTOR3],
 	}
 	if not SHAPES.has(what) or not NetPack.fits(args, SHAPES[what]):
 		return false
@@ -407,8 +473,35 @@ func _grant(person: RemotePlayer, what: StringName, args: Array) -> bool:
 			_move_crates(person, _known(args[0]) as Pallet, what == &"put", args[1], args[2])
 		&"pick":
 			_pick(person, _known(args[0]))
+		&"set":
+			_set_piece(person, _known(args[0]) as Pallet, args[1], args[2], args[3], args[4])
+		&"unset":
+			_unset_piece(person, _known(args[0]) as Pallet, args[1], args[2], args[3])
 		&"drop":
 			_let_fall(person, args[0], args[1])
+		&"throw":
+			_throw(person, args[0], args[1], args[2])
+		&"lay":
+			if person.vehicle == null and person.carried and Goods.is_pack(person.carried.back()) and _is_near(person, args[0]):
+				person.lay(args[0])
+		&"scrap":
+			var scrap := _known(args[0]) as Node3D
+			if scrap and scrap.is_in_group("lying") and Tidy.is_broken(scrap) and not person.tidy.is_full() and _is_near(person, scrap.global_position):
+				person.tidy.fill(person.tidy.scraps + [scrap.take()])
+		&"empty":
+			var bin := person.tidy.nearest_bin()
+			if bin and _is_near(person, bin.global_position):
+				person.tidy.fill([])
+				Noises.play(_game, &"crate", bin.global_position, -4.0, 0.7)
+		&"sweep":
+			for shards: Shards in get_tree().get_nodes_in_group("shards"):
+				if shards.global_position.distance_to(args[0]) < 0.05 and _is_near(person, args[0]):
+					shards.pick_up()
+					break
+		&"call":
+			var peer: int = people.find_key(person)
+			if is_instance_valid(_summons.get(peer)):
+				_summons[peer].call_jack()
 		&"enter":
 			var vehicle := _known(args[0]) as Vehicle
 			if vehicle and vehicle.driver == null and not vehicle is Scrubber and person.vehicle == null and person.carried.is_empty() \
@@ -427,6 +520,7 @@ func _grant(person: RemotePlayer, what: StringName, args: Array) -> bool:
 				Noises.play(_game, &"impact", person.vehicle.global_position, clampf(-13.0 + args[0] * 3.0, -11.0, 0.0))
 				for pallet in person.vehicle.loads():
 					pallet.jolted = true
+					pallet.shake(clampf(args[0], 0.0, person.vehicle.max_forward) * Balance.ROUGH_BUMP)
 	return true
 
 
@@ -440,35 +534,99 @@ func _is_near(person: RemotePlayer, at: Vector3, more := 0.0) -> bool:
 
 
 func _move_crates(person: RemotePlayer, pallet: Pallet, puts: bool, count: int, good: StringName) -> void:
-	if pallet == null or person.vehicle or not pallet.is_in_group("pallets") or not _is_near(person, pallet.global_position):
-		return
-	var from := person.carried if puts else pallet.crates
-	# Hat inzwischen jemand anders hier zugegriffen, gilt der Griff nicht mehr.
-	if count < 1 or from.is_empty() or from.back() != good or person.grip(pallet, puts, count) != count:
+	if not _can_reach(person, pallet) or count < 1:
 		return
 	if puts:
-		person.put_on(pallet, count)
+		count = mini(count, _room_on(person, pallet, good))
+		if count > 0 and person.carried and person.carried.back() == good and person.grip(pallet, true, count) == count and not Stacker.takes(pallet, good):
+			person.put_on(pallet, count)
+			_game._show_packed(pallet, person)
+	elif pallet.crates and pallet.stack == null and person.room_for(good) >= count:
+		# Hat inzwischen jemand anders hier zugegriffen, gilt der Griff nicht mehr. Falsches darf auch von unten heraus.
+		if pallet.crates.back() == good and person.grip(pallet, false, count) == count \
+				or not Goods.is_pack(good) and count <= Balance.GRIP_CRATES and pallet.contents().get(good, 0) >= count:
+			person.take_from(pallet, count, good)
+
+
+func _can_reach(person: RemotePlayer, pallet: Pallet) -> bool:
+	return pallet != null and person.vehicle == null and pallet.is_in_group("pallets") and _is_near(person, pallet.global_position)
+
+
+## Was von dieser Ware noch auf die Palette darf. Die Wünsche kommen nacheinander an: Greifen zwei zugleich, ist der zweite zu viel.
+func _room_on(person: RemotePlayer, pallet: Pallet, good: StringName) -> int:
+	var room := Guide.room_on(_game, pallet, good, person.carried)
+	if room == 0:
+		_tell_one(people.find_key(person), NetSession.ENOUGH)
+	return room
+
+
+## Setzt einen Block Regalware, wenn er dort auch nach der Rechnung des Gastgebers hält.
+func _set_piece(person: RemotePlayer, pallet: Pallet, good: StringName, count: int, at: Vector3, turned: bool) -> void:
+	if not _can_reach(person, pallet) or person.carried.is_empty() or person.carried.back() != good or not Goods.is_pack(good) or not Stacker.takes(pallet, good):
+		return
+	count = mini(count, _room_on(person, pallet, good))
+	if count < 1 or count > mini(person.carried.count(good), Goods.grip(good)):
+		return
+	var stack := pallet.stack if pallet.stack else Stack.new()
+	var piece := Stack.Piece.new(good, count)
+	piece.at = Vector3(at.x, 0, at.z)
+	piece.turned = turned
+	var fills: Stack.Piece = null
+	for each in stack.pieces:
+		if each.good == good and each.at.distance_to(at) < STILL and each.count + count <= Goods.grip(good) and stack.is_free(each):
+			fills = each
+	if fills:
+		piece.at = fills.at
+		piece.turned = fills.turned
+		piece.count += fills.count
+		stack.pieces.erase(fills)
+	var holds: bool = stack.check(piece).state != Stack.BAD
+	if fills:
+		stack.pieces.append(fills)
+		stack.weigh()
+	if holds:
+		person.set_piece(pallet, piece, fills)
 		_game._show_packed(pallet, person)
-	else:
-		person.take_from(pallet, count)
 
 
-func _pick(person: RemotePlayer, crate: Node) -> void:
-	if crate == null or not crate.is_in_group("lying") or not _is_near(person, (crate as Node3D).global_position, NetRules.VEHICLE_REACH_EXTRA if person.vehicle else 0.0):
+func _unset_piece(person: RemotePlayer, pallet: Pallet, good: StringName, count: int, at: Vector3) -> void:
+	if not _can_reach(person, pallet) or pallet.stack == null:
+		return
+	for piece in pallet.stack.pieces:
+		if piece.good == good and piece.count == count and piece.at.distance_to(at) < STILL:
+			if pallet.stack.is_free(piece) and piece.count <= person._room_whole(piece):
+				person.take_piece(pallet, piece)
+			return
+
+
+func _pick(person: RemotePlayer, thing: Node) -> void:
+	if thing == null or not thing.is_in_group("lying") or Tidy.is_broken(thing) or not _is_near(person, (thing as Node3D).global_position, NetRules.VEHICLE_REACH_EXTRA if person.vehicle else 0.0):
 		return
 	if person.vehicle:
-		if person.vehicle.load_pallet and not person.vehicle.load_pallet.is_full():
-			person.pick(crate)
-			_game._show_packed(person.vehicle.load_pallet, person)
-	elif person.carried.size() < person.max_carried:
-		person.pick(crate)
+		var pallet := person.vehicle.load_pallet
+		if thing is LooseCrate and pallet and not pallet.is_full() and pallet.accepts(thing.good) and _room_on(person, pallet, thing.good) > 0:
+			person.pick(thing)
+			_game._show_packed(pallet, person)
+	elif person.room_for(thing.good) > 0:
+		person.pick(thing)
 
 
 func _let_fall(person: RemotePlayer, at: Transform3D, push: Vector3) -> void:
-	if person.vehicle or person.carried.is_empty() or not _is_near(person, at.origin) or at.origin.y < -0.5 or at.origin.y > 3.0 \
-			or absf(at.basis.determinant() - 1.0) > 0.1:
-		return
-	person.let_fall(at.orthonormalized(), push)
+	if _is_in_hand(person, at):
+		person.let_fall(at.orthonormalized(), push.limit_length(LooseCrate.FASTEST))
+		Noises.play(_game, &"crate", at.origin, -6.0, 0.8)
+
+
+func _throw(person: RemotePlayer, at: Transform3D, push: Vector3, spin: Vector3) -> void:
+	if _is_in_hand(person, at):
+		var crate := person.let_fall(at.orthonormalized(), Vector3.ZERO)
+		# Nicht weiter, als es von Hand geht.
+		crate.launch(push.limit_length(Throwing.speed(1.0, crate.mass) + _fastest(person) * 0.5), spin.limit_length(Assist.THROW_SPIN))
+
+
+func _is_in_hand(person: RemotePlayer, at: Transform3D) -> bool:
+	return person.vehicle == null and not person.carried.is_empty() and _is_near(person, at.origin) and at.origin.y > -0.5 and at.origin.y < 3.0 \
+			and absf(at.basis.determinant() - 1.0) < 0.1
 
 
 func _lift(person: RemotePlayer, id: int) -> void:

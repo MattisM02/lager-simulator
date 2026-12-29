@@ -442,7 +442,7 @@ func test_net_a_vehicle_has_one_driver() -> void:
 func test_net_guide_counts_what_others_carry() -> void:
 	await _open()
 	_game.day.changed = true
-	_game.day._stamp()
+	_game.day.phase = Day.Phase.WORK
 	var ada := await _join()
 	var good: StringName = _stocked().crates.back()
 	_game.orders.resize(1)
@@ -522,6 +522,157 @@ func test_net_a_guest_ships_an_order_over_a_bad_line() -> void:
 	await _until(ada, func() -> bool: return ada.truth[&"game"][&"money"] == _game.money)
 	check(ada.truth[&"game"][&"money"] == _game.money, "Der Gast sieht den Lohn nicht")
 	check(ada.heard.any(func(message: Array) -> bool: return message[0] == NetSession.EVENT and message[1] == &"paid"), "Keine Meldung vom Lohn")
+
+
+# --- Stapeln, Werfen, Rufen ------------------------------------------------------------------------
+
+
+## Ein Auftrag und dafür eine leere Palette auf einem BT in der Hallenmitte.
+func _work(lines: Dictionary) -> Vehicle:
+	_game.orders.resize(1)
+	_game.orders[0].lines = lines
+	_game.orders[0].quirks.clear()
+	_game.orders[0].helper = -1
+	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0]
+	jack.grab(Pallet.create())
+	await physics_frames(10)
+	return jack
+
+
+func _give(guest: Guest, crates: Array, broken := {}) -> RemotePlayer:
+	var person: RemotePlayer = (_host.world as HostWorld).people[guest.number]
+	person.carry(crates)
+	person.hurt = broken
+	return person
+
+
+func test_net_two_at_once_never_pack_too_much() -> void:
+	await _open()
+	var ada := await _join("Ada")
+	var bob := await _join("Bob")
+	var good: StringName = _stocked().crates.back()
+	var jack := await _work({good: 4})
+	var id: int = jack.load_pallet.get_meta(&"net")
+	var people: Array[RemotePlayer] = []
+	for guest: Guest in [ada, bob]:
+		people.append(_give(guest, [good, good, good]))
+		await _stand_at(guest, jack.load_pallet.global_position)
+	# Beide sehen eine leere Palette und stellen im selben Augenblick ab, der Host danach auch noch.
+	ada.wish(&"put", [id, 2, good])
+	bob.wish(&"put", [id, 2, good])
+	ada.wish(&"put", [id, 1, good])
+	bob.wish(&"put", [id, 1, good])
+	for guest: Guest in [ada, bob]:
+		await _until(guest, guest.is_answered)
+	check(jack.load_pallet.crates.size() == 4, "Auf der Palette: %d von 4" % jack.load_pallet.crates.size())
+	check(people[0].carried.size() + people[1].carried.size() == 2, "In den Händen: %s %s" % [people[0].carried, people[1].carried])
+	check(bob.heard.any(func(message: Array) -> bool: return message[0] == NetSession.EVENT and message[1] == &"message"), "Niemand sagt, warum")
+	_game.player.global_position = jack.load_pallet.global_position + Vector3(1.2, 0, 0)
+	_game.player.carry([good])
+	_game.player._move_crate(jack.load_pallet, true)
+	check(jack.load_pallet.crates.size() == 4 and _game.player.carried.size() == 1, "Der Host stellt zu viel darauf")
+
+
+func test_net_stacking_packs_together() -> void:
+	await _open()
+	var ada := await _join("Ada")
+	var bob := await _join("Bob")
+	var good := &"milch"
+	var grip := Goods.grip(good)
+	var jack := await _work({good: grip * 8})
+	var pallet := jack.load_pallet
+	var id: int = pallet.get_meta(&"net")
+	var crates := []
+	crates.resize(grip)
+	crates.fill(good)
+	var person := _give(ada, crates, {good: 1})
+	_give(bob, crates)
+	for guest: Guest in [ada, bob]:
+		await _stand_at(guest, pallet.global_position)
+	await _ask(ada, &"set", [id, good, grip, Vector3(5, 0, 0), false])
+	check(pallet.crates.is_empty() and person.carried.size() == grip, "Stellt neben die Palette")
+	var spot: Vector2 = Stack._spots(Stack.shape(good).tile)[0]
+	var at := Vector3(spot.x, 0, spot.y)
+	# Beide auf denselben Platz: Der zweite Block kommt obenauf oder gar nicht, nie ineinander.
+	ada.wish(&"set", [id, good, grip, at, bool(Stack.shape(good).turned)])
+	bob.wish(&"set", [id, good, grip, at, bool(Stack.shape(good).turned)])
+	for guest: Guest in [ada, bob]:
+		await _until(guest, guest.is_answered)
+	check(pallet.stack != null and pallet.stack.pieces[0].hurt == 1, "Eingedrücktes ist wieder heil")
+	for i in pallet.stack.pieces.size():
+		for k in i:
+			check(pallet.stack.pieces[i].at.y >= pallet.stack.pieces[k].top() - 0.01, "Zwei Blöcke stecken ineinander")
+	check(ada.truth[&"pallets"][id][0] == pallet.data(), "Ada sieht einen anderen Stapel: %s" % [ada.truth[&"pallets"][id][0]])
+	var top: Stack.Piece = pallet.stack.pieces.back()
+	await _ask(bob, &"unset", [id, good, top.count, top.at])
+	var held: int = pallet.crates.size() + get_tree().get_nodes_in_group("player").reduce(func(sum: int, who: Player) -> int: return sum + who.carried.size(), 0)
+	check(held == grip * 2, "Aus %d Packungen wurden %d" % [grip * 2, held])
+
+
+func test_net_a_collapse_is_the_same_for_all() -> void:
+	await _open()
+	var ada := await _join()
+	var good := &"mehl" if Packs.CATALOG.has(&"mehl") else &"milch"
+	var grip := Goods.grip(good)
+	var jack := await _work({good: grip * 4})
+	var pallet := jack.load_pallet
+	pallet.add_crates(good, grip * 2)
+	await physics_frames(10)
+	pallet.collapse(null)
+	await _until(ada, func() -> bool: return ada.truth.get(&"lying", {}).values().any(func(state: Variant) -> bool: return state is Array))
+	var there := func() -> int: return get_tree().get_nodes_in_group("lying").reduce(func(sum: int, heap: Fallen) -> int: return sum + (0 if heap.broken else heap.count), 0)
+	var seen: int = ada.truth[&"lying"].values().reduce(func(sum: int, state: Variant) -> int: return sum + (state[3] if state is Array and not state[2] else 0), 0)
+	check(there.call() > 0 and seen == there.call(), "Der Gast sieht %d liegen, der Host %d" % [seen, there.call()])
+	check(ada.heard.any(func(message: Array) -> bool: return message[0] == NetSession.EVENT and message[1] == &"fell"), "Ohne Krach")
+	var id := ada.id_of(&"lying", func(state: Array) -> bool: return not state[2])
+	var heap := (_host.world as HostWorld)._known(id) as Fallen
+	var many := mini(heap.count, grip)
+	await _stand_at(ada, heap.global_position)
+	await _ask(ada, &"pick", [id])
+	check((_host.world as HostWorld).people[ada.number].carried.size() == many, "Hebt den Haufen nicht auf")
+	await _ask(ada, &"lay", [heap.global_position if is_instance_valid(heap) else (_host.world as HostWorld).people[ada.number].claimed])
+	check((_host.world as HostWorld).people[ada.number].carried.is_empty(), "Legt ihn nicht wieder hin")
+
+
+func test_net_throwing_has_a_limit() -> void:
+	await _open()
+	var ada := await _join()
+	var good: StringName = _stocked().crates.back()
+	var person := _give(ada, [good, good])
+	var hand := Transform3D(Basis.IDENTITY, person.claimed + Vector3(0, 1.2, 0))
+	await _ask(ada, &"throw", [hand.translated(Vector3(30, 0, 0)), Vector3(0, 0, 3), Vector3.ZERO])
+	check(person.carried.size() == 2, "Wirft von woanders")
+	ada.wish(&"throw", [hand, Vector3(0, 0, 500), Vector3(900, 0, 0)])
+	var fastest := 0.0
+	for i in 60:
+		ada.line.poll()
+		await get_tree().physics_frame
+		for crate: Node in get_tree().get_nodes_in_group("lying"):
+			fastest = maxf(fastest, (crate as LooseCrate).linear_velocity.length())
+	check(person.carried.size() == 1 and fastest > 1.0 and fastest < LooseCrate.THROWN, "Fliegt mit %.1f m/s" % fastest)
+
+
+func test_net_everyone_calls_their_own_jack() -> void:
+	await _open()
+	var ada := await _join("Ada")
+	var bob := await _join("Bob")
+	_game.progress.owned[&"ruf"] = 1
+	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0]
+	var id: int = jack.get_meta(&"net")
+	await _stand_at(ada, jack.global_position + Vector3(0, 0, 5))
+	await _stand_at(bob, jack.global_position + Vector3(1, 0, 0))
+	await physics_frames(20)
+	await _ask(ada, &"call", [])
+	var start := jack.global_position
+	check(jack.pilot != null and jack.pilot != _game.summon, "Kommt nicht zu Ada")
+	await _until(ada, func() -> bool: return jack.global_position.distance_to(start) > 0.3)
+	check(jack.global_position.distance_to(start) > 0.3, "Fährt nicht los")
+	check(ada.truth[&"vehicles"][id][5] == ada.number, "Niemand sieht, zu wem er fährt")
+	_game.summon.call_jack()
+	check(jack.pilot != _game.summon, "Der Host nimmt Ada den BT weg")
+	await _ask(bob, &"enter", [id])
+	await physics_frames(3)
+	check(jack.driver != null and jack.pilot == null, "Fährt von selbst, obwohl Bob aufsitzt")
 
 
 # --- Unfug ----------------------------------------------------------------------------------------

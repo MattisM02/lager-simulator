@@ -1,0 +1,23 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "mit Gabel"
+msgstr "with a fork"
+
+msgid "Bürsten"
+msgstr "Brushes"
+
+msgid "E  Scherben aufheben"
+msgstr "E  Pick up shards"
+
+msgid "Tank läuft leer"
+msgstr "Tank is draining"
+
+msgid "Tank voll   ·   Zum Ablauf am Ladegerät fahren"
+msgstr "Tank full   ·   Drive to the drain by the charger"
+
+msgid "Reinigungsplatz freihalten"
+msgstr "Keep the cleaning bay clear"

@@ -55,6 +55,8 @@ const SIDE_EXITS: Array[float] = [-8.6, -4.0]
 const EAST_DOOR: float = SIDE_EXITS[1]
 const DOOR_WIDTH := 1.1
 const DOOR_HEIGHT := 2.05
+## Fensterfront des Büros in der Ostwand: z von/bis, unten/oben. Hier unterbricht sie das Fensterband.
+const OFFICE_GLASS := Rect2(-0.8, 4.72, 9.0, 1.98)
 ## Schwarze Bretter an beiden Längswänden.
 const NOTICES: Array[float] = [22.6, 33.2, 44.0, 53.0]
 const SOUTH_EXITS: Array[float] = [-12.5, 10.0]
@@ -321,7 +323,7 @@ func _build_floor() -> void:
 	yellow.shader = load("res://assets/shaders/floor_paint.gdshader")
 	yellow.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 	# Die Farben sind leicht durchsichtig: Ohne feste Reihenfolge wechselt, welche oben liegt.
-	yellow.render_priority = -2
+	yellow.render_priority = -5
 	var lines := Geo.new()
 	for column in 7:
 		_line(lines, yellow, Vector2(-21 + column * 2, -17.2), Vector2(-21 + column * 2, -11.2))
@@ -346,7 +348,7 @@ func _build_floor() -> void:
 	# Pfeile auf dem Fahrweg: rechts fahren
 	var white := yellow.duplicate() as ShaderMaterial
 	white.set_shader_parameter("color", Color(0.9, 0.9, 0.88))
-	white.render_priority = -1
+	white.render_priority = -4
 	var arrow := NORTH + 6.0
 	while arrow < south - 3.0:
 		for side: float in [-1.0, 1.0]:
@@ -357,7 +359,7 @@ func _build_floor() -> void:
 	# Grüner Fußweg neben dem Fahrweg
 	var green := yellow.duplicate() as ShaderMaterial
 	green.set_shader_parameter("color", Color(0.06, 0.4, 0.17))
-	green.render_priority = -3
+	green.render_priority = -6
 	lines.box(green, Vector3(1.04, 0.008, length - 1.5), Vector3(3.35, 0.001, middle - 0.25))
 	for x: float in [2.78, 3.92]:
 		lines.box(white, Vector3(0.08, 0.008, length - 1.5), Vector3(x, 0.003, middle - 0.25))
@@ -380,6 +382,22 @@ func _beside_door(length: float, middle: float) -> Array[Vector2]:
 	return [Vector2(middle - length / 2 - 0.3, EAST_DOOR - DOOR_WIDTH / 2), Vector2(EAST_DOOR + DOOR_WIDTH / 2, middle + length / 2 + 0.3)]
 
 
+## Was hinter geschlossener Wand liegt, muss vom Hof aus nicht gezeichnet werden, siehe hides_inside().
+func _blind(size: Vector3, at: Vector3) -> void:
+	var box := BoxOccluder3D.new()
+	box.size = size
+	var blind := OccluderInstance3D.new()
+	blind.occluder = box
+	blind.position = at
+	_content.add_child(blind)
+
+
+## Steht die Kamera draußen unter Dachhöhe, verdecken die Wände das Innere bis auf den Blick durch die Tore.
+func hides_inside(camera: Camera3D) -> bool:
+	var at := camera.global_position
+	return at.y < HEIGHT - 0.5 and _shown_fading[0].transparency == 0.0 and not floor_rect().grow(1.0).has_point(Vector2(at.x, at.z))
+
+
 func _build_walls() -> void:
 	var length := south - NORTH
 	var middle := (south + NORTH) / 2
@@ -395,6 +413,16 @@ func _build_walls() -> void:
 		_body(Vector3(part, HEIGHT, 0.3), Vector3(side * (gate + part / 2), HEIGHT / 2, NORTH - 0.15))
 	_body(Vector3(DRIVE_GATE_WIDTH, HEIGHT - 4.5, 0.3), Vector3(0, (HEIGHT + 4.5) / 2, NORTH - 0.15))
 
+	_blind(Vector3(0.02, HEIGHT, length), Vector3(WEST - 0.15, HEIGHT / 2, middle))
+	# Im Osten bleiben die Tür zum Eingang und das Bürofenster frei, dort schaut man hindurch.
+	var view := OFFICE_GLASS
+	var north_side := _beside_door(length, middle)[0]
+	var south_side := _beside_door(length, middle)[1]
+	for wall: Rect2 in [Rect2(north_side.x, 0, north_side.y - north_side.x, HEIGHT), Rect2(EAST_DOOR - DOOR_WIDTH / 2, DOOR_HEIGHT, DOOR_WIDTH, HEIGHT - DOOR_HEIGHT),
+			Rect2(south_side.x, 0, view.position.x - south_side.x, HEIGHT), Rect2(view.end.x, 0, south_side.y - view.end.x, HEIGHT),
+			Rect2(view.position.x, 0, view.size.x, view.position.y), Rect2(view.position.x, view.end.y, view.size.x, HEIGHT - view.end.y)]:
+		_blind(Vector3(0.02, wall.size.y, wall.size.x), Vector3(EAST + 0.15, wall.get_center().y, wall.get_center().x))
+	_blind(Vector3(width, HEIGHT, 0.02), Vector3(0, HEIGHT / 2, south + 0.15))
 	var panel := _lining()
 	var plinth := Wear.concrete(PLINTH, 0.35)
 	var glass := Site.glass(1.0, 1.1)
@@ -421,19 +449,36 @@ func _build_walls() -> void:
 			low.box(blue, Vector3(0.33, 0.28, part.y - part.x), Vector3(x, 1.14, at))
 		if x > 0.0:
 			low.box(panel, Vector3(0.3, CUT - DOOR_HEIGHT, DOOR_WIDTH), Vector3(x, (CUT + DOOR_HEIGHT) / 2, EAST_DOOR))
-		high.box(panel, Vector3(0.3, HEIGHT - CUT, length + 0.6), Vector3(x, (HEIGHT + CUT) / 2, middle))
-		high.box(glass, Vector3(0.34, 1.1, length - 2), Vector3(x, 5.0, middle))
+		var strips: Array[Vector2] = [Vector2(NORTH + 1.0, south - 1.0)]
+		if x > 0.0:
+			var gap := OFFICE_GLASS
+			for part: Vector2 in [Vector2(NORTH - 0.3, gap.position.x), Vector2(gap.end.x, south + 0.3)]:
+				high.box(panel, Vector3(0.3, HEIGHT - CUT, part.y - part.x), Vector3(x, (HEIGHT + CUT) / 2, (part.x + part.y) / 2))
+			for part: Vector2 in [Vector2(CUT, gap.position.y), Vector2(gap.end.y, HEIGHT)]:
+				high.box(panel, Vector3(0.3, part.y - part.x, gap.size.x), Vector3(x, (part.x + part.y) / 2, gap.get_center().x))
+			strips = [Vector2(NORTH + 1.0, gap.position.x - 0.4)]
+			if south - 1.0 > gap.end.x + 2.4:
+				strips.append(Vector2(gap.end.x + 0.4, south - 1.0))
+		else:
+			high.box(panel, Vector3(0.3, HEIGHT - CUT, length + 0.6), Vector3(x, (HEIGHT + CUT) / 2, middle))
 		# Außen spiegelt das Glas; Rahmen und Sprossen auf beiden Seiten, Regenrinne mit Fallrohren
 		var out := signf(x)
-		high.box(pane, Vector3(0.02, 1.1, length - 2), Vector3(x + out * 0.175, 5.0, middle))
-		for edge: float in [-0.56, 0.56]:
-			high.box(bar, Vector3(0.42, 0.07, length - 1.9), Vector3(x, 5.0 + edge, middle))
-		var bars := roundi((length - 2) / 2.0)
-		for i in bars + 1:
-			high.box(bar, Vector3(0.4, 1.1, 0.06), Vector3(x, 5.0, middle + (length - 2) * (float(i) / bars - 0.5)))
+		for strip in strips:
+			var wide := strip.y - strip.x
+			var at := (strip.x + strip.y) / 2
+			high.box(glass, Vector3(0.34, 1.1, wide), Vector3(x, 5.0, at))
+			high.box(pane, Vector3(0.02, 1.1, wide), Vector3(x + out * 0.175, 5.0, at))
+			for edge: float in [-0.56, 0.56]:
+				high.box(bar, Vector3(0.42, 0.07, wide + 0.1), Vector3(x, 5.0 + edge, at))
+			var bars := roundi(wide / 2.0)
+			for i in bars + 1:
+				high.box(bar, Vector3(0.4, 1.1, 0.06), Vector3(x, 5.0, at + wide * (float(i) / bars - 0.5)))
 		high.box(bar, Vector3(0.18, 0.16, length + 0.8), Vector3(x + out * 0.26, HEIGHT - 0.1, middle), Vector3.ZERO, 0.03)
 		for i in 1 + int(length / 10.0):
 			var z := NORTH + 0.6 + i * (length - 1.2) / int(length / 10.0)
+			# Wo das Büro an die Halle stößt, läuft kein Rohr vor der Scheibe herunter.
+			if x > 0.0 and z > Office.NORTH and z < Office.SOUTH:
+				continue
 			high.cylinder(bar, 0.06, HEIGHT - CUT, Vector3(x + out * 0.24, (HEIGHT + CUT) / 2, z), Vector3.ZERO, -1.0, 8)
 			low.cylinder(bar, 0.06, CUT, Vector3(x + out * 0.24, CUT / 2, z), Vector3.ZERO, -1.0, 8)
 	low.box(plinth, Vector3(width, 1.0, 0.34), Vector3(0, 0.5, south + 0.15))
@@ -459,6 +504,7 @@ func _build_walls() -> void:
 		low.box(blue, Vector3(part, 0.28, 0.33), Vector3(x, 1.14, NORTH - 0.15))
 		low.box(panel, Vector3(part, CUT - 1.0, 0.3), Vector3(x, (CUT + 1.0) / 2, NORTH - 0.15))
 		high.box(panel, Vector3(part, HEIGHT - CUT, 0.3), Vector3(x, (HEIGHT + CUT) / 2, NORTH - 0.15))
+		_blind(Vector3(part, HEIGHT, 0.02), Vector3(x, HEIGHT / 2, NORTH - 0.15))
 		from = opening.y
 	for side: float in [-1.0, 1.0]:
 		low.box(frame, Vector3(0.2, CUT, 0.44), Vector3(side * gate, CUT / 2, NORTH - 0.15))
@@ -749,8 +795,16 @@ func _outer_skin(low: Geo, high: Geo) -> void:
 		high.sheet(skin, Vector2(size, HEIGHT - from), at + Vector3(0, (HEIGHT + from) / 2, 0), Vector3(0, turn, 0))
 	var length := south - NORTH + 0.6
 	for side: float in [-1.0, 1.0]:
-		for part: Vector2 in _beside_door(length - 0.6, (south + NORTH) / 2) if side > 0.0 else [Vector2(NORTH - 0.3, south + 0.3)]:
-			piece.call(part.y - part.x, Vector3(side * (EAST + GAP), 0, (part.x + part.y) / 2), side * 90.0, 1.0)
+		if side < 0.0:
+			piece.call(length, Vector3(side * (EAST + GAP), 0, (south + NORTH) / 2), side * 90.0, 1.0)
+			continue
+		# Im Osten bleiben Tür und Fensterfront des Büros frei.
+		var gap := OFFICE_GLASS
+		for part: Vector2 in [Vector2(NORTH - 0.3, EAST_DOOR - DOOR_WIDTH / 2), Vector2(EAST_DOOR + DOOR_WIDTH / 2, gap.position.x), Vector2(gap.end.x, south + 0.3)]:
+			piece.call(part.y - part.x, Vector3(EAST + GAP, 0, (part.x + part.y) / 2), 90.0, 1.0)
+		low.sheet(skin, Vector2(gap.size.x, CUT - 1.0), Vector3(EAST + GAP, (CUT + 1.0) / 2, gap.get_center().x), Vector3(0, 90, 0))
+		for part: Vector2 in [Vector2(CUT, gap.position.y), Vector2(gap.end.y, HEIGHT)]:
+			high.sheet(skin, Vector2(gap.size.x, part.y - part.x), Vector3(EAST + GAP, (part.x + part.y) / 2, gap.get_center().x), Vector3(0, 90, 0))
 	piece.call(DOOR_WIDTH, Vector3(EAST + GAP, 0, EAST_DOOR), 90.0, DOOR_HEIGHT)
 	piece.call(EAST - WEST + 0.6, Vector3(0, 0, south + GAP), 0.0, 1.0)
 	# Nordseite: zwischen den Toren bis zum Sockel, darüber nur der Sturz
@@ -1078,6 +1132,8 @@ func _build_shafts() -> void:
 		z += 9.0
 	var light := ShaderMaterial.new()
 	light.shader = load("res://assets/shaders/shaft.gdshader")
+	# Nach den Markierungen, aber vor den Lachen: Sonst läge der Lichtfleck wie Milch auf dunklem Wein.
+	light.render_priority = -3
 	light.set_shader_parameter("tint", Color(0.6, 0.7, 1.0) if Site.value("night") else Color(1.0, 0.94, 0.82))
 	light.set_shader_parameter("strength", Site.value("glass_light"))
 	tool.set_material(light)

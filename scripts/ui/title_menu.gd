@@ -80,6 +80,8 @@ func _init(game: Game, begun: bool) -> void:
 	add_child(_together)
 	_together.entered.connect(entered.emit)
 	_together.visibility_changed.connect(func() -> void: _pages[0].visible = _page == 0 and not _together.is_open)
+	for button in _languages:
+		_frames[0].append(Ui.ring(button))
 	_choose(0)
 	if NetSession.notice:
 		_together.open(NetSession.notice)
@@ -100,6 +102,7 @@ func _build_languages() -> void:
 		button.pressed.connect(func() -> void:
 			Settings.change(&"sprache", i)
 			Settings.save())
+		button.mouse_entered.connect(func() -> void: _choose(_buttons[0].size() + i))
 		row.add_child(button)
 		_languages.append(button)
 
@@ -126,16 +129,29 @@ func _input(event: InputEvent) -> void:
 	if _settings.is_open or _together.is_open or not is_visible_in_tree():
 		return
 	if event.is_action_pressed("ui_accept"):
-		(_buttons[_page][_at] as Button).pressed.emit()
+		_reach()[_at].pressed.emit()
 	elif event.is_action_pressed("ui_cancel"):
 		_turn(0)
 	elif event.is_action_pressed("ui_up", true):
 		_choose(_at - 1)
 	elif event.is_action_pressed("ui_down", true):
 		_choose(_at + 1)
+	elif event.is_action_pressed("ui_left", true) and _at > _buttons[_page].size():
+		_choose(_at - 1)
+	elif event.is_action_pressed("ui_right", true) and _at >= _buttons[_page].size():
+		_choose(_at + 1)
 	else:
 		return
 	get_viewport().set_input_as_handled()
+
+
+## Was Tastatur und Gamepad der Reihe nach erreichen: unter dem letzten Knopf kommen die Sprachen.
+func _reach() -> Array[Button]:
+	var result: Array[Button] = []
+	result.assign(_buttons[_page])
+	if _page == 0:
+		result.append_array(_languages)
+	return result
 
 
 func _turn(page: int) -> void:
@@ -146,7 +162,7 @@ func _turn(page: int) -> void:
 
 
 func _choose(at: int) -> void:
-	_at = clampi(at, 0, _buttons[_page].size() - 1)
+	_at = clampi(at, 0, _reach().size() - 1)
 	for i: int in _frames[_page].size():
 		(_frames[_page][i] as Panel).visible = i == _at
 

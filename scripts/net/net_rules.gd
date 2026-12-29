@@ -2,7 +2,7 @@ class_name NetRules
 ## Alle Stellwerte des Mehrspielermodus an einem Ort. Zeiten in Sekunden, Längen in Metern, Größen in Bytes.
 
 ## Ändert sich, was über die Leitung geht, steigt diese Zahl: Verschiedene Stände spielen nicht zusammen.
-const PROTOCOL := 1
+const PROTOCOL := 3
 ## Mit dem Gastgeber.
 const MAX_PLAYERS := 4
 const CODE_LENGTH := 6
@@ -48,7 +48,7 @@ const PATIENCE := 0.6
 
 ## Größte Nachricht eines Gasts, und wie viele je Sekunde.
 const GUEST_BYTES := 1024
-const GUEST_RATE := 90.0
+const GUEST_RATE := 150.0
 ## So viele unbrauchbare Nachrichten, dann ist die Verbindung zu.
 const MOST_BAD := 20
 ## So viel weiter als die eigene Hand darf die Figur nach Ansicht des Gastgebers weg sein, das deckt die Laufzeit der Pakete.
@@ -60,10 +60,55 @@ const JUMP_FREE := 2.0
 ## Falsche Codes je Adresse und Minute.
 const WRONG_CODES := 10
 
+# --- Stimme ---
+
+## Bis VOICE_NEAR (Meter) voll zu hören, danach je Verdopplung der Entfernung VOICE_DROP dB leiser. Ab VOICE_FADE der Reichweite
+## blendet es aus, bei VOICE_RANGE ist Ruhe. Der Gastgeber schickt nur so weit weiter, plus VOICE_EXTRA für den Weg der Figuren.
+const VOICE_RANGE := 25.0
+const VOICE_NEAR := 2.0
+const VOICE_DROP := 5.0
+const VOICE_FADE := 0.7
+const VOICE_EXTRA := 2.0
+## Lautstärke aus der Nähe.
+const VOICE_DB := 0.0
+## Hinter einer Wand so viel leiser, hinter einem Regal VOICE_RACK davon.
+const VOICE_WALL_DB := -14.0
+const VOICE_RACK := 0.3
+## Bis hier (Hz) bleiben die Höhen: nah, an der Grenze der Reichweite, hinter der Wand.
+const VOICE_CUT_NEAR := 7500.0
+const VOICE_CUT_FAR := 2600.0
+const VOICE_CUT_WALL := 650.0
+## So oft (s) wird nach Wänden gesehen.
+const VOICE_LOOK := 0.15
+## Pakete zu 20 ms, die vor dem ersten Ton bereitliegen, und höchstens. Mehr verzögert, weniger knackt.
+const VOICE_WAIT := 3
+const VOICE_MOST_WAITING := 12
+## So viele fehlende Pakete werden überbrückt, danach ist Pause.
+const VOICE_BRIDGE := 5
+## Alle so viele Blöcke wird zu viel Vorrat abgebaut.
+const VOICE_TRIM_EVERY := 100
+## So viel (s) liegt immer beim Lautsprecher bereit, das deckt ein langes Bild.
+const VOICE_LEAD := 0.05
+## Leiser als das (dB) ist Rauschen und geht auch mit gedrückter Taste nicht hinaus; nach dem letzten Laut bleibt es so lange (s) offen.
+const VOICE_GATE := -52.0
+const VOICE_HOLD := 0.35
+## So viele Blöcke vor dem ersten Laut gehen mit, damit kein Wortanfang fehlt.
+const VOICE_BEFORE := 3
+## Kommt vom Mikrofon so lange (s) gar nichts, sagt es das Spiel.
+const VOICE_DEAF := 2.5
+## So viele Sprachpakete je Sekunde nimmt der Gastgeber von einem Gast an, 50 sind es beim Reden.
+const VOICE_RATE := 65.0
+
 # --- Andere Figuren ---
 
 const TAG_RANGE := 30.0
 ## Näher als das verschwindet die Figur vor den Augen.
 const TOO_CLOSE := 0.7
+## Pfützen gehen frühestens so oft (s) als Ganzes hinaus; das Auslaufen selbst sieht jeder gleich.
+const WET_EVERY := 3.0
+## So lange (s) fliegt eine selbst geworfene Kiste nach eigener Rechnung, danach gilt der Ort beim Gastgeber.
+const OWN_THROW := 2.5
+## Verliert eine fremde Kiste zwischen zwei Ständen so viel Tempo (m/s), hört man den Aufprall.
+const THUD := 1.5
 ## Helm und Weste je Platz, der Gastgeber zuerst.
 const COLORS: Array[Color] = [Color(1.0, 0.7, 0.1), Color(0.15, 0.5, 1.0), Color(0.95, 0.25, 0.2), Color(0.3, 0.85, 0.4)]

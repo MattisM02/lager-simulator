@@ -53,6 +53,7 @@ static func create(at_size: Vector2, indent := 0.0) -> VehicleScreen:
 
 func _line(at: Vector2, height: float) -> Label3D:
 	var label := Geo.sign_text(self, "", Vector3(at.x, at.y, 0.002), height, TEXT)
+	label.font = Ui.font(Ui.BOLD)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.visibility_range_end = READABLE
 	label.set_meta("high", label.pixel_size)

@@ -5,6 +5,15 @@ extends Node3D
 ## Sekunden zwischen zwei Geräuschen aus der Tiefe der Halle.
 const PAUSE := Vector2(12.0, 38.0)
 const FAR := Vector2(14.0, 34.0)
+## Tageszeiten: air = Lüftung, bustle = Betrieb bei voller Belegschaft, calm = so viel seltener ein Geräusch aus der Tiefe.
+const DAYTIMES := {
+	&"morgen": {"air": 0.55, "bustle": 0.0, "calm": 3.0},
+	&"betrieb": {"air": 1.0, "bustle": 1.0, "calm": 1.0},
+	&"pause": {"air": 0.9, "bustle": 0.25, "calm": 2.5},
+	&"feierabend": {"air": 0.6, "bustle": 0.1, "calm": 3.0},
+}
+## Sekunden, bis eine andere Tageszeit oder neues Personal ganz zu hören ist.
+const TURN := 6.0
 ## Jedes wievielte davon ein Rückfahrwarner ist.
 const BEEPS := 0.22
 ## Sekunden zwischen zwei Tierstimmen am Tag, je Standort; wo nichts steht, gilt der ruhige Abend.
@@ -12,13 +21,20 @@ const CALLS := {"Hafen": Vector2(5.0, 18.0), "Autobahnkreuz": Vector2(15.0, 40.0
 const EVENING_CALLS := Vector2(7.0, 26.0)
 
 var _game: Game
+## Setzt der Ablauf des Arbeitstags.
+var daytime := &"betrieb"
+
 var _air := _flat(&"hall")
+var _bustle := _flat(&"bustle")
 var _rain := _flat(&"rain")
 var _rain_roof := _flat(&"rain_roof")
 var _wind := _flat(&"wind")
 var _crickets := _flat(&"crickets")
 var _wait := 6.0
 var _call_wait := 3.0
+## Laufen weich dem nach, was Tageszeit und Belegschaft vorgeben.
+var _fans := 1.0
+var _busy := 0.0
 ## Wie weit man draußen ist, 0 bis 1; blendet auch beim Sprung der Kamera weich über.
 var _outside := -1.0
 ## Bei 5.1 und 7.1 je Fläche eine zweite Stimme von hinten, an anderer Stelle der Aufnahme: So umgibt sie einen.
@@ -32,7 +48,7 @@ func _init(game: Game) -> void:
 
 func _ready() -> void:
 	Noises.warm_up()
-	for player: AudioStreamPlayer in [_air, _rain, _rain_roof, _wind, _crickets]:
+	for player: AudioStreamPlayer in [_air, _bustle, _rain, _rain_roof, _wind, _crickets]:
 		add_child(player)
 	add_child(SoundMix.new())
 
@@ -52,7 +68,12 @@ func _process(delta: float) -> void:
 		player.global_position = eye + _game.player.rig.camera.global_basis.x.cross(Vector3.UP)
 	var above := lerpf(1.0, 0.35, smoothstep(8.0, 40.0, eye.y))
 	var rain := _game.weather.rain
-	_set_level(_air, &"hall", (1.0 - outside) * above)
+	var time: Dictionary = DAYTIMES[daytime]
+	var staffed := staffing()
+	_fans = move_toward(_fans, time.air, delta / TURN)
+	_busy = move_toward(_busy, time.bustle * staffed, delta / TURN)
+	_set_level(_air, &"hall", (1.0 - outside) * above * _fans)
+	_set_level(_bustle, &"bustle", (1.0 - outside) * above * _busy)
 	_set_level(_rain, &"rain", rain * lerpf(0.12, 1.0, outside) * above)
 	_set_level(_rain_roof, &"rain_roof", rain * (1.0 - outside) * above)
 	Noises.wet = _game.weather.wet
@@ -68,9 +89,14 @@ func _process(delta: float) -> void:
 			_call(eye)
 	_wait -= delta
 	if _wait <= 0.0:
-		_wait = randf_range(PAUSE.x, PAUSE.y)
+		_wait = randf_range(PAUSE.x, PAUSE.y) * time.calm * lerpf(1.6, 0.8, staffed)
 		if outside < 0.5 and eye.y < Hall.HEIGHT:
 			_sound_far(eye, hall)
+
+
+## Wie voll die Halle besetzt ist, 0 bis 1. Die ersten Leute machen den größten Unterschied.
+func staffing() -> float:
+	return sqrt(minf(float(_game.crew.members().size()) / Crew.NAMES.size(), 1.0)) if _game.crew else 0.0
 
 
 ## Irgendwo hinten arbeitet jemand. Der Ort liegt in der Halle, damit der Raum mitklingt.

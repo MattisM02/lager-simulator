@@ -43,7 +43,7 @@ func _run() -> void:
 	_game.progress.streak_left = 30.0
 	_game.money = 5000
 	await _plan("a_planung_spaeter")
-	for item: StringName in [&"regal", &"stapler"]:
+	for item: StringName in [&"boden", &"regal", &"stapler"].filter(_hud._plan._tools.has):
 		_hud._plan.point_at(_hud._plan._tools[item])
 		await _wait(0.4)
 		await _shot("a_zeigt_" + item)
@@ -72,9 +72,12 @@ func _run() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = 100
 	root.add_child(layer)
-	layer.add_child(TitleMenu.new(_game, true))
+	var title := TitleMenu.new(_game, true)
+	layer.add_child(title)
 	await _wait(1.0)
 	await _shot("j_titel")
+	title._choose(5)
+	await _shot("j_titel_sprache")
 	quit()
 
 

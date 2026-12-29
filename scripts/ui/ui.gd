@@ -12,16 +12,25 @@ const MONEY := Color(0.45, 0.93, 0.55)
 const BAD := Color(1.0, 0.45, 0.38)
 const TEXT := Color(0.95, 0.96, 0.98)
 const MUTED := Color(0.95, 0.96, 0.98, 0.62)
-const FAINT := Color(0.95, 0.96, 0.98, 0.3)
+## Gesperrtes und Unbelegtes: blass, aber noch lesbar (4,5 zu 1).
+const FAINT := Color(0.95, 0.96, 0.98, 0.48)
 ## Schrift auf Bernstein.
 const INK := Color(0.09, 0.08, 0.05)
 
-const HERO := 32
+## Fünf Schriftgrößen, mehr nicht. Warum, steht in entwuerfe/typografie/typografie.md.
+## Groß: Tagesgewinn und Begrüßung.
+const HERO := 36
+## Überschrift einer Seite.
 const HEADLINE := 26
+## Geld, Zeit und andere Zahlen.
 const TITLE := 20
-const BODY := 15
+## Knöpfe und Namen.
+const BODY := 16
+## Nebentext. Kleiner wird nichts, danach richtet sich UiScale.
 const SMALL := 14
-const TINY := 13
+const TINY := SMALL
+## Name auf dem Startbild, eine Bildmarke statt einer Schriftgröße.
+const BANNER := 64
 
 const MARGIN := 16.0
 const GAP := 8
@@ -37,26 +46,66 @@ static var _fonts := {}
 static var _ink := {}
 
 
-## Barlow liegt dem Spiel bei, damit es auf jedem Rechner gleich aussieht und nichts überläuft.
-## Die Grundlinie rückt so weit hoch, dass Versalien und Ziffern in der Mitte der Zeile sitzen, nicht die Zeile selbst.
+## Die drei Schriften des Spiels, an dieser einen Stelle. Sie liegen bei, damit es auf jedem Rechner gleich aussieht.
+const TEXT_FACE := "res://assets/fonts/Asap.ttf"
+const TITLE_FACE := "res://assets/fonts/Barlow-Black.ttf"
+const HALL_FACE := "res://assets/fonts/BarlowSemiCondensed-Bold.ttf"
+const MEDIUM := 500
+
+
+## Text und Zahlen, normal oder fett.
 static func font(weight := 400) -> Font:
-	if not _fonts.has(weight):
-		var face := FontVariation.new()
-		face.base_font = load("res://assets/fonts/Barlow-%s.ttf" % ("Bold" if weight >= BOLD else "Medium"))
-		# Gleich breite Ziffern: Beim Hochzählen wackelt der Betrag nicht.
-		face.opentype_features = {TextServerManager.get_primary_interface().name_to_tag("tnum"): 1}
-		face.baseline_offset = _to_middle(face.base_font)
-		_fonts[weight] = face
-	return _fonts[weight]
+	var id := &"bold" if weight >= BOLD else &"text"
+	if not _fonts.has(id):
+		_fonts[id] = _face(TEXT_FACE, BOLD if weight >= BOLD else MEDIUM)
+	return _fonts[id]
+
+
+## Dieselbe Schrift für die häufigste Größe. Godot rundet dort die Zeilenmaße, und die Grundlinie fiele bei 1280 x 720
+## um ein Zehntel unter den Bildpunkt, also einen ganzen zu hoch.
+static func body_font(weight := 400) -> Font:
+	var id := &"body_bold" if weight >= BOLD else &"body"
+	if not _fonts.has(id):
+		var face := font(weight).duplicate() as FontVariation
+		var up := face.get_ascent(BODY)
+		var high := up + face.get_descent(BODY)
+		face.baseline_offset = (roundf(high / 2 + BODY * CAPS / 2) + 0.05 - up) / high
+		_fonts[id] = face
+	return _fonts[id]
+
+
+## Überschriften und große Beträge.
+static func title_font() -> Font:
+	if not _fonts.has(&"title"):
+		_fonts[&"title"] = _face(TITLE_FACE)
+	return _fonts[&"title"]
+
+
+## Alles, was in der Halle auf Wand, Boden und Schildern steht.
+static func hall_font() -> Font:
+	if not _fonts.has(&"hall"):
+		_fonts[&"hall"] = _face(HALL_FACE)
+	return _fonts[&"hall"]
+
+
+## weight gilt nur für Schriften mit Regler. even: gleich breite Ziffern, dann wackelt beim Hochzählen nichts.
+## Die Grundlinie rückt so weit hoch, dass Versalien und Ziffern in der Mitte der Zeile sitzen, nicht die Zeile selbst.
+static func _face(path: String, weight := 0, even := true) -> FontVariation:
+	var server := TextServerManager.get_primary_interface()
+	var face := FontVariation.new()
+	face.base_font = load(path)
+	if weight > 0:
+		face.variation_opentype = {server.name_to_tag("wght"): weight}
+	if even:
+		face.opentype_features = {server.name_to_tag("tnum"): 1}
+	face.baseline_offset = _to_middle(face.base_font)
+	return face
 
 
 ## Für einzelne Zeichen auf Tasten und Abzeichen: Dort säße eine Eins mit Zählerbreite sichtbar daneben.
 static func sign_font() -> Font:
 	if not _fonts.has(&"sign"):
-		var face := FontVariation.new()
-		face.base_font = (font(BOLD) as FontVariation).base_font
-		face.baseline_offset = _to_middle(face.base_font)
-		_fonts[&"sign"] = face
+		_fonts[&"sign"] = _face(TEXT_FACE, BOLD, false)
 	return _fonts[&"sign"]
 
 
@@ -70,9 +119,7 @@ static func _to_middle(face: Font) -> float:
 ## Für kleine Überschriften in Großbuchstaben: etwas gesperrt.
 static func caption_font() -> Font:
 	if not _fonts.has(&"caption"):
-		var spaced := FontVariation.new()
-		spaced.base_font = (font(BOLD) as FontVariation).base_font
-		spaced.baseline_offset = _to_middle(spaced.base_font)
+		var spaced := _face(TEXT_FACE, BOLD, false)
 		spaced.spacing_glyph = 1
 		_fonts[&"caption"] = spaced
 	return _fonts[&"caption"]
@@ -102,8 +149,10 @@ static func write_sign(on: CanvasItem, text: String, into: Rect2, size: int, col
 	var middle := seen.get_center() * size
 	var line := _line(on, into.get_center().y + size * CAPS / 2, sign_font(), size)
 	if _is_picture(text):
-		# Diese Zeichen kommen aus einer Ersatzschrift, für sie gilt der Versatz der Grundlinie nicht.
 		line = into.get_center().y - middle.y
+		# Der Versatz der Grundlinie gilt nur für Zeichen aus der eigenen Schrift, nicht für die Ersatzschrift.
+		if (sign_font() as FontVariation).base_font.has_char(text.unicode_at(0)):
+			line = _line(on, line, sign_font(), size)
 	on.draw_string(sign_font(), Vector2(into.get_center().x - middle.x, line), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
 
 
@@ -149,7 +198,7 @@ static func width(text: String, size: int, face := font()) -> float:
 
 static func theme() -> Theme:
 	var result := Theme.new()
-	result.default_font = font()
+	result.default_font = body_font()
 	result.default_font_size = BODY
 	result.set_color("font_color", "Label", TEXT)
 	result.set_stylebox("panel", "PanelContainer", glass())
@@ -199,8 +248,10 @@ static func label(parent: Node, size := BODY, color := TEXT, weight := 400) -> L
 	var result := Label.new()
 	result.add_theme_font_size_override("font_size", size)
 	result.add_theme_color_override("font_color", color)
-	if weight != 400:
-		result.add_theme_font_override("font", font(weight))
+	if size >= HEADLINE:
+		result.add_theme_font_override("font", title_font())
+	else:
+		result.add_theme_font_override("font", body_font(weight) if size == BODY else font(weight))
 	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(result)
 	return result
@@ -264,7 +315,7 @@ static func dress(button: Button, strong: bool) -> void:
 		button.add_theme_stylebox_override(state, box(fills[state], RADIUS_SMALL, 4, Color.TRANSPARENT if strong else EDGE))
 	for color in FONT_COLORS:
 		button.add_theme_color_override(color, INK if strong else BAD)
-	button.add_theme_font_override("font", font(BOLD))
+	button.add_theme_font_override("font", body_font(BOLD))
 
 
 ## Heller Rahmen um den Knopf, den Tastatur oder Gamepad angewählt haben.
@@ -285,6 +336,12 @@ static func tint(control: Control, color: Color) -> void:
 		control.add_theme_color_override("font_color", color)
 
 
+## Was seine feste Breite braucht, wird im engen Bild als Ganzes kleiner statt abgeschnitten. Größer wird es nie.
+static func shrink(control: Control, need: Vector2, room: Vector2) -> void:
+	var part := minf(minf(room.x / maxf(need.x, 1.0), room.y / maxf(need.y, 1.0)), 1.0)
+	control.scale = Vector2(part, part)
+
+
 static func place(control: Control, preset: Control.LayoutPreset, rect: Rect2) -> void:
 	control.set_anchors_preset(preset)
 	control.offset_left = rect.position.x
@@ -300,18 +357,16 @@ static func number(value: int) -> String:
 	return ("−" if value < 0 else "") + text
 
 
-## Ab einer Million auf drei Stellen gekürzt und abgerundet: 1,25 Mio., 12,5 Mio., 125 Mio.
+## Ab einer Million gekürzt und abgerundet, mit zwei Nachkommastellen oder keiner: 1,25 Mio., 12,50 Mio., 125 Mio.
 static func short(value: int) -> String:
 	var size := absi(value)
 	for unit: Array in [[1000000000000, "%s Bio."], [1000000000, "%s Mrd."], [1000000, "%s Mio."]]:
 		if size < unit[0]:
 			continue
 		var whole: int = size / unit[0]
-		var digits := 2 if whole < 10 else (1 if whole < 100 else 0)
 		var text := number(whole)
-		if digits > 0:
-			var scale := 100 if digits == 2 else 10
-			text += ("." if Words.is_english() else ",") + "%0*d" % [digits, size * scale / unit[0] % scale]
+		if whole < 100:
+			text += ("." if Words.is_english() else ",") + "%02d" % [size / (unit[0] / 100) % 100]
 		return ("−" if value < 0 else "") + Words.of(unit[1]) % text
 	return number(value)
 
@@ -320,9 +375,16 @@ static func euro(value: int) -> String:
 	return ("−" if value < 0 else "") + Words.of("%s €") % short(absi(value))
 
 
+## Kleine Beträge auf den Cent, ganze und große ohne Nachkommastellen: 3,08, 6, 375.
+static func amount(value: float) -> String:
+	if value >= 100.0 or absf(value - roundf(value)) < 0.005:
+		return short(roundi(value))
+	return Words.decimal(value, 2)
+
+
 ## Einkommen je Sekunde.
 static func rate(value: float) -> String:
-	return Words.of("+%s €/s") % (Words.decimal(value) if value < 100.0 else short(roundi(value)))
+	return Words.of("+%s €/s") % amount(value)
 
 
 ## "×2" oder "×1,5"

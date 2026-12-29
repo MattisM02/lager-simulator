@@ -130,7 +130,7 @@ class Cap extends Control:
 			draw_style_box(Ui.box(Color.TRANSPARENT, radius + 3, 0, Color.WHITE, 2), area.grow(3))
 		# Beschriftung und Zeichen stehen als eine Gruppe in der Mitte.
 		var tint := Ui.INK if strong else Ui.MUTED if fixed else Ui.FAINT
-		var letters := Ui.SMALL if text.length() > 2 else Ui.BODY + 1
+		var letters := Ui.SMALL if text.length() > 2 else Ui.BODY
 		var wide := Ui.ink(text).size.x * letters
 		const GAP := 5.5
 		# Gerechnet wird mit dem, was man vom Zeichen sieht. Reicht der Platz nicht, werden die Zeichen kleiner, nicht der Rand.

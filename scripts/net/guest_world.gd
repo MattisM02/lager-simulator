@@ -26,6 +26,8 @@ var _pay_wait := 0.0
 var _told := []
 var _quiet := 0.0
 var _said := -10.0
+## Selbst Geworfenes fliegt hier zu Ende: Nummer -> seit wann.
+var _own_throws := {}
 
 
 func _init(net: NetSession, game: Game) -> void:
@@ -70,6 +72,7 @@ func _physics_process(delta: float) -> void:
 		_fit()
 	if _started:
 		_run_clocks(delta)
+		_land_throws()
 	_pose_wait -= delta
 	_quiet += delta
 	if _started and _pose_wait <= 0.0:
@@ -106,9 +109,18 @@ func _on_did(what: StringName, args: Array) -> void:
 			if vehicle and vehicle.load_pallet:
 				_touch(&"pallets", vehicle.load_pallet)
 			_ask(what, [_touch(&"lying", args[0])])
-		&"drop":
+		&"drop", &"throw", &"lay":
 			_ghosts.append(args[0])
-			_ask(what, [args[1], args[2]])
+			_ask(what, args.slice(1))
+		&"set", &"unset":
+			_ask(what, [_touch(&"pallets", args[0])] + args.slice(1))
+		&"scrap":
+			_ask(what, [_touch(&"lying", args[0])])
+		&"sweep":
+			_open[&"game"][&"shards"] = true
+			_ask(what, args)
+		&"empty", &"call":
+			_ask(what, args)
 		&"enter":
 			_ask(what, [_touch(&"vehicles", args[0])])
 		&"leave":
@@ -170,6 +182,17 @@ func _show(message: Array) -> void:
 		&"paid":
 			_game.paid.emit(message[2], message[3], message[4])
 			_game.show_amount(message[2], message[3])
+		&"spill":
+			Spills.pour(message[2], message[3], message[4])
+		&"fell":
+			var pallet := _known(message[2]) as Pallet
+			if pallet:
+				var goods: Array[StringName] = []
+				for i in range(0, message[3].size(), 2):
+					for k: int in message[3][i + 1]:
+						goods.append(message[3][i])
+				PackNoises.collapse(_game, pallet.global_position, goods)
+				Dust.puff(_game, pallet.global_position, Vector2(1.6, 2.0), pallet.global_rotation.y, 0.7)
 
 
 func _put_back(at: Vector3) -> void:
@@ -189,13 +212,10 @@ func _fit() -> void:
 	var first := not _started
 	_started = true
 	for ghost: Variant in _ghosts:
-		if is_instance_valid(ghost):
-			if ghost is Pallet:
-				_unhand(ghost)
-				ghost.remove_from_group("pallets")
-			ghost.remove_from_group("lying")
+		if is_instance_valid(ghost) and ghost is Pallet:
+			_unhand(ghost)
+			ghost.remove_from_group("pallets")
 			ghost.queue_free()
-	_ghosts.clear()
 	for kind in KINDS:
 		var ids: Array = _open[kind].keys()
 		_open[kind] = {}
@@ -219,9 +239,15 @@ func _fit() -> void:
 				&"pallets":
 					_fit_pallet(id, state, first)
 				&"lying":
-					_fit_crate(id, state)
+					_fit_lying(id, state, first)
 				&"people":
 					_fit_person(id, state)
+	# Was der Gastgeber nicht bestätigt hat, gibt es nicht.
+	for ghost: Variant in _ghosts:
+		if is_instance_valid(ghost) and not ghost is Pallet:
+			ghost.remove_from_group("lying")
+			ghost.queue_free()
+	_ghosts.clear()
 	if first:
 		_game.rack_rows.count()
 		_game.crew.find_new_ways()
@@ -284,6 +310,9 @@ func _fit_store(id: int, state: Array) -> void:
 	if store == null:
 		var at: Transform3D = state[1]
 		_learn(id, _game.add_store(state[0], at.origin, at.basis.get_euler().y, state[2]))
+	elif store is Rack and store.wear() != state[2]:
+		(store as Rack).use = state[2]
+		RackWear.dress(store, (store as Rack)._visual)
 
 
 func _fit_vehicle(id: int, state: Array) -> void:
@@ -302,6 +331,12 @@ func _fit_vehicle(id: int, state: Array) -> void:
 			if vehicle.driver == _game.player:
 				_on_did(what, args))
 		_learn(id, vehicle)
+	if vehicle is PalletJack:
+		var summon := _game.summon
+		if state[5] >= 0 and summon.jack != vehicle:
+			summon.show_on(vehicle)
+		elif state[5] < 0 and summon.jack == vehicle:
+			summon.show_on(null)
 	if state[2] == _net.me:
 		return
 	if vehicle.driver == _game.player:
@@ -311,8 +346,12 @@ func _fit_vehicle(id: int, state: Array) -> void:
 		if vehicle.driver:
 			(vehicle.driver as RemotePlayer).get_off(vehicle.driver.global_position)
 		if vehicle.global_position.distance_to(at.origin) > HostWorld.STILL or absf(angle_difference(vehicle.global_rotation.y, at.basis.get_euler().y)) > HostWorld.STILL:
-			vehicle.global_transform = at
-			vehicle.reset_physics_interpolation()
+			if state[5] >= 0 and vehicle.global_position.distance_to(at.origin) < 1.5:
+				# Kommt von selbst: zwischen zwei Ständen gleiten.
+				_glide(vehicle, at)
+			else:
+				vehicle.global_transform = at
+				vehicle.reset_physics_interpolation()
 		vehicle.speed = 0.0
 		if vehicle.has_fork:
 			vehicle.set_fork_height(state[4])
@@ -361,8 +400,10 @@ func _is_there(pallet: Pallet, where: Array) -> bool:
 
 
 func _fit_pallet(id: int, state: Array, first: bool) -> void:
-	var crates: Array[StringName] = []
-	for i in range(0, state[0].size(), 2):
+	# Frei gestapelt je Block eine Liste, sonst Ware und Anzahl im Wechsel.
+	var stacked: bool = state[0] and state[0][0] is Array
+	var crates: Array = state[0] if stacked else []
+	for i in range(0, 0 if stacked else state[0].size(), 2):
 		for k: int in state[0][i + 1]:
 			crates.append(state[0][i])
 	var pallet := _known(id) as Pallet
@@ -370,11 +411,14 @@ func _fit_pallet(id: int, state: Array, first: bool) -> void:
 	if pallet == null:
 		pallet = _game._add_pallet(crates, where[1] if where[0] == 0 else Transform3D.IDENTITY)
 		_learn(id, pallet)
-	elif pallet.crates != crates:
-		if not first:
-			Noises.play(_game, &"crate" if crates.size() < pallet.crates.size() else &"crate_put", pallet.global_position + Vector3.UP * 0.6)
-		pallet.crates.assign(crates)
-		pallet._refresh()
+	elif pallet.data() != crates:
+		var before := pallet.crates.size()
+		pallet.fill(crates)
+		if not first and pallet.crates:
+			if Goods.is_pack(pallet.crates[0]):
+				PackNoises.hit(_game, pallet.crates[-1], pallet.global_position + Vector3.UP * 0.6, 0.6)
+			else:
+				Noises.play(_game, &"crate" if pallet.crates.size() < before else &"crate_put", pallet.global_position + Vector3.UP * 0.6)
 	if pallet.fresh != state[1]:
 		pallet.fresh = state[1]
 	pallet.begun = state[3][0]
@@ -415,26 +459,91 @@ func _turned(pallet: Pallet, at: Transform3D) -> Transform3D:
 	return at.rotated_local(Vector3.UP, PI) if absf(angle_difference(pallet.global_rotation.y, at.basis.get_euler().y)) > PI / 2 else at
 
 
-func _fit_crate(id: int, state: Array) -> void:
+func _fit_lying(id: int, state: Array, first: bool) -> void:
+	if state.size() > 3:
+		_fit_heap(id, state, first)
+		return
 	var crate := _known(id) as LooseCrate
 	var at: Transform3D = state[1]
-	if crate == null or not crate.is_in_group("lying"):
-		crate = LooseCrate.drop(_game, state[0], at)
-		# Fallen und rollen rechnet nur der Gastgeber.
-		crate.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
-		crate.freeze = true
+	var fresh := crate == null or not crate.is_in_group("lying")
+	if fresh:
+		crate = _adopt(state[0], at.origin, false) as LooseCrate
+		if crate and crate.flying:
+			_own_throws[id] = _net.clock
+		elif crate == null:
+			crate = LooseCrate.drop(_game, state[0], at)
 		_learn(id, crate)
+	if state[2] and not crate.broken:
+		crate.crush()
+	if _own_throws.has(id):
 		return
-	crate.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS) \
-			.tween_property(crate, "global_transform", at.translated_local(Vector3.UP * Goods.CRATE_SIZE.y / 2), 1.0 / NetRules.WORLD_RATE)
+	# Fallen und rollen rechnet nur der Gastgeber.
+	crate.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	crate.freeze = true
+	var goal := at.translated_local(Vector3.UP * crate.size.y / 2)
+	if fresh and crate.global_position.distance_to(goal.origin) < HostWorld.STILL:
+		return
+	var way := (goal.origin - crate.global_position) * NetRules.WORLD_RATE
+	var before: Vector3 = crate.get_meta(&"way", Vector3.ZERO)
+	crate.set_meta(&"way", way)
+	if before.length() - way.length() > NetRules.THUD:
+		Throwing.thud(_game, crate, before)
+	_glide(crate, goal)
+
+
+func _glide(node: Node3D, to: Transform3D) -> void:
+	node.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS).tween_property(node, "global_transform", to, 1.0 / NetRules.WORLD_RATE)
+
+
+## Ausgerollt: Ab jetzt gilt, wo die Kiste beim Gastgeber liegt.
+func _land_throws() -> void:
+	for id: int in _own_throws.keys():
+		var crate := _known(id) as LooseCrate
+		if crate == null or not crate.flying or _net.clock - _own_throws[id] > NetRules.OWN_THROW:
+			_own_throws.erase(id)
+			_open[&"lying"][id] = true
+			if _heard >= _asked:
+				_fit()
+
+
+func _fit_heap(id: int, state: Array, first: bool) -> void:
+	var heap := _known(id) as Fallen
+	if heap == null or not heap.is_in_group("lying"):
+		heap = _adopt(state[0], state[1], true) as Fallen
+		if heap == null:
+			var from: Array[Transform3D] = []
+			for i: int in state[3] if not first and (state[6] as Vector3).distance_to(state[1]) > 0.1 else 0:
+				from.append(Transform3D(Basis.IDENTITY, state[6] + Stack.cell(state[0], i)))
+			heap = Fallen.drop(_game, state[0], state[3], state[4], state[1], from, state[2], state[5])
+		_learn(id, heap)
+	if heap.count != state[3] or heap.hurt != state[4]:
+		heap.count = state[3]
+		heap.hurt = state[4]
+		heap._from.clear()
+		heap._scatter()
+	if heap.global_position.distance_to(state[1]) > HostWorld.STILL:
+		_glide(heap, Transform3D(heap.global_basis, state[1]))
+
+
+## Was man selbst eben hingelegt oder geworfen hat, wird zu dem Ding, das der Gastgeber daraus gemacht hat.
+func _adopt(good: StringName, at: Vector3, heap: bool) -> Node3D:
+	for ghost: Variant in _ghosts:
+		if is_instance_valid(ghost) and ghost is Fallen == heap and not ghost is Pallet and ghost.good == good \
+				and (ghost as Node3D).global_position.distance_to(at) < (1.0 if heap else 4.0):
+			_ghosts.erase(ghost)
+			return ghost
+	return null
 
 
 func _fit_person(id: int, state: Array) -> void:
 	var vehicle := _known(state[2]) as Vehicle if state[2] else null
 	if id == _net.me:
 		var player := _game.player
-		if player.carried != state[1]:
+		if player.carried != state[1] or _broken(player) != state[3]:
 			player.carry(state[1])
+			player.hurt = state[3].duplicate()
+		if player.tidy.scraps != state[4]:
+			player.tidy.fill(state[4])
 		if vehicle and player.vehicle == null and vehicle.driver == null:
 			player.enter(vehicle)
 		elif vehicle == null and player.vehicle:
@@ -449,11 +558,20 @@ func _fit_person(id: int, state: Array) -> void:
 		_net.changed.emit()
 	if person.carried != state[1]:
 		person.carry(state[1])
+	person.tidy.fill(state[4])
 	if person.vehicle != vehicle:
 		if person.vehicle:
 			person.get_off(person.global_position)
 		if vehicle and vehicle.driver == null:
 			person.enter(vehicle)
+
+
+func _broken(player: Player) -> Dictionary:
+	var result := {}
+	for good: StringName in player.hurt:
+		if player.hurt[good] > 0:
+			result[good] = player.hurt[good]
+	return result
 
 
 func _dress(person: RemotePlayer) -> void:
@@ -503,7 +621,15 @@ func _fit_game(keys: Array) -> void:
 				if now > _game.hall.south and not _game.hall.is_building:
 					_game._grow_hall()
 			&"phase":
-				_fit_day(now[0], now[1])
+				_fit_day(now[0], now[1], now[2], now[3])
+			&"easy":
+				Stack.easy = now
+			&"shards":
+				_fit_shards(now)
+			&"puddles":
+				if now:
+					# Scherben führt die Liste daneben.
+					_game.spills.from_save((now as Dictionary).merged({"shards": Shards.to_save(_game.spills)}))
 			&"rain":
 				_game.weather._raining = now
 			&"clocks":
@@ -573,7 +699,21 @@ func _fit_orders(list: Array, work: Array, clocks: bool) -> void:
 	_game.orders = next
 
 
-func _fit_day(phase: int, number: int) -> void:
+func _fit_shards(list: Array) -> void:
+	var there := list.duplicate()
+	for shards: Shards in get_tree().get_nodes_in_group("shards"):
+		var known := there.filter(func(entry: Array) -> bool: return entry[0].origin.distance_to(shards.global_position) < HostWorld.STILL)
+		if known:
+			there.erase(known[0])
+		else:
+			shards.remove_from_group("shards")
+			shards.queue_free()
+	for entry: Array in there:
+		Shards.put(_game.spills, entry[0], entry[1])
+		Noises.play(_game, Spills.SOUNDS.smash, entry[0].origin)
+
+
+func _fit_day(phase: int, number: int, focus: StringName, goal: int) -> void:
 	var day := _game.day
 	var before := day.phase
 	var new_day := number != day.number
@@ -590,3 +730,9 @@ func _fit_day(phase: int, number: int) -> void:
 		day.changed = true
 		_game.player.dress(true)
 		day.stepped.emit(&"stempeln")
+	if before == Day.Phase.MEETING and phase != Day.Phase.MEETING:
+		day.meeting.dismiss()
+		_game.crew.dismiss()
+	day.focus = focus
+	day.goal = goal
+	day._apply_focus()

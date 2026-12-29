@@ -7,6 +7,8 @@ extends Vehicle
 const HOME := Vector3(21.55, 0, 0.9)
 const HOME_YAW := PI / 2
 const SALT := 71
+## Weiter weg fallen Lenkrad, Bürstenscheiben und Lippe weg, zu sehen sind sie dort nicht mehr.
+const DETAIL_RANGE := 26.0
 const BREADTH: float = Balance.SCRUBBER.breadth
 const TANK: float = Balance.SCRUBBER.tank
 ## Lage von Bürsten und Sauglippe hinter der Mitte (m)
@@ -16,7 +18,8 @@ const LIP_Z := 0.98
 const LIFTED := 0.055
 const LOWERING := 0.6
 const BRUSH_SPIN := 9.0
-const SOUNDS := {"suction": &"scrub_vac", "brushes": &"scrub_brush", "drain": &"tank_drain", "on": &"scrub_key", "off": &"scrub_stop"}
+const SOUNDS := {"key": &"scrub_key", "switch": &"wood", "lip": &"squeegee", "brushes": &"scrub_brush", "suction": &"scrub_vac", "slurp": &"scrub_vac_wet",
+		"stop": &"scrub_stop", "drain": &"tank_drain"}
 ## So weit sitzt das Armaturenbrett hinter dem Bug zum Fahrer hin.
 const DASH_BACK := 0.23
 const RED := Color(0.68, 0.2, 0.09)
@@ -41,10 +44,20 @@ var _glow := Geo.material(Color(0.25, 1.0, 0.45), 0.4, 0.0, 2.0)
 var _dull := Geo.material(Color(0.03, 0.12, 0.05), 0.4)
 var _alarm := Geo.material(Color(1.0, 0.1, 0.04), 0.4, 0.0, 2.4)
 var _suction: AudioStreamPlayer3D
+var _slurp: AudioStreamPlayer3D
+var _drain: AudioStreamPlayer3D
 var _scrub: AudioStreamPlayer3D
-var _drain_heard := false
 var _wiped := Vector3.INF
 var _draining := false
+## Wie nass es im Saugrohr ist: 0 = nur Luft, 1 = es schlürft.
+var _wet := 0.0
+var _flow := 0.0
+## Drehzahl des Saugers. Hoch geht es in gut einer Sekunde; das Auslaufen spielt SOUNDS.stop.
+var _spin := 0.0
+var _had_driver := false
+## Auf dem Gamepad liegen Bürsten und die Hälfte der Hupe auf RB: Es zählt erst das Loslassen ohne LB.
+var _pad_asks := false
+var _by_pad := false
 
 
 func _build() -> void:
@@ -65,7 +78,7 @@ func _build() -> void:
 	eye_reach = -0.13
 	hip = Vector3(0, 0.88, 0.17)
 	lean = 0.15
-	hum_pitch = 0.7
+	hum_pitch = 1.15
 	_add_beam(self, Vector3(0, 0.62, -1.02), -14.0)
 	_add_tail(Vector3(0, 0.72, 0.98))
 
@@ -87,7 +100,9 @@ func _build() -> void:
 	Geo.collider(self, Vector3(0.94, 0.8, 1.85), Vector3(0, 0.52, -0.05))
 	Geo.collider(self, Vector3(0.7, 0.5, 0.5), Vector3(0, 1.15, 0.72), "TankShape")
 	_suction = Noises.loop(self, SOUNDS.suction)
+	_slurp = Noises.loop(self, SOUNDS.slurp)
 	_scrub = Noises.loop(self, SOUNDS.brushes)
+	_drain = Noises.loop(self, SOUNDS.drain)
 	_show_tank()
 
 
@@ -257,7 +272,7 @@ func _steering(dark: Material) -> void:
 	ring.cylinder(dark, 0.041, 0.035, Vector3(0, -0.006, 0), Vector3.ZERO, 0.036, 28)
 	ring.cylinder(worn_rim, 0.029, 0.01, Vector3(0, 0.016, 0), Vector3.ZERO, 0.024, 24)
 	ring.cylinder(dark, 0.022, 0.1, Vector3(0, -0.06, 0), Vector3.ZERO, 0.026, 16)
-	ring.instance(_wheel)
+	ring.instance(_wheel).visibility_range_end = DETAIL_RANGE
 	hands = [_grip(body, Vector3.ZERO), _grip(body, Vector3.ZERO)]
 	feet = [_grip(body, Vector3(-0.22, 0.38, -0.38)), _grip(body, Vector3(0.25, 0.42, -0.44))]
 
@@ -305,7 +320,7 @@ func _underside(red: Material, dark: Material, rubber: Material, steel: Material
 			var turn := TAU * i / 36
 			var out := Vector3(cos(turn), 0, sin(turn))
 			disc.box(bristle, Vector3(0.03, 0.058, 0.03), out * 0.225 + Vector3(0, 0.03, 0), Vector3(0, -rad_to_deg(turn), 8), 0.004)
-		disc.instance(brush)
+		disc.instance(brush).visibility_range_end = DETAIL_RANGE
 		_brushes.append(brush)
 	# Gebogene Sauglippe hinten an zwei Armen
 	body.add_child(_lip)
@@ -324,7 +339,7 @@ func _underside(red: Material, dark: Material, rubber: Material, steel: Material
 		lip.cylinder(rubber, 0.03, 0.03, Vector3(side * BREADTH * 0.6, 0.06, 0.0), Vector3.ZERO, -1.0, 14)
 		lip.cylinder(Geo.material(Color(0.7, 0.5, 0.03), 0.5), 0.018, 0.03, Vector3(side * 0.2, 0.115, 0.08), Vector3.ZERO, -1.0, 8)
 	lip.cylinder(dark, 0.034, 0.06, Vector3(-0.05, 0.12, 0.09), Vector3.ZERO, -1.0, 16)
-	lip.instance(_lip)
+	lip.instance(_lip).visibility_range_end = DETAIL_RANGE
 
 
 ## Altes Kunstleder: speckig mit feinen Rissen.
@@ -360,10 +375,10 @@ static func _skin() -> StandardMaterial3D:
 
 func hint() -> String:
 	if _draining:
-		return "Tank läuft leer"
+		return tr("Tank läuft leer")
 	if is_full():
-		return "Tank voll   ·   Zum Ablauf am Ladegerät fahren"
-	return "scrub  Bürsten heben" if working else "scrub  Bürsten senken"
+		return tr("Tank voll   ·   Zum Ablauf am Ladegerät fahren")
+	return tr("scrub  Bürsten heben" if working else "scrub  Bürsten senken")
 
 
 func is_full() -> bool:
@@ -380,19 +395,40 @@ func set_working(on: bool) -> void:
 		return
 	working = on
 	_wiped = Vector3.INF
-	Noises.play(self, SOUNDS.on if on else SOUNDS.off, global_position)
+	Noises.play(self, SOUNDS.switch, global_position, -8.0, 1.3)
+	if not on:
+		Noises.play(self, SOUNDS.stop, global_position)
 	_show_tank()
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if not event is InputEventJoypadButton or not driver or not driver.has_control():
+		return
+	if event.is_action_pressed("scrub"):
+		_by_pad = true
+		_pad_asks = not Input.is_action_pressed("fork_down")
+	elif event.is_action_pressed("fork_down"):
+		_pad_asks = false
+	elif event.is_action_released("scrub"):
+		if _pad_asks:
+			set_working(not working)
+		_pad_asks = false
+
+
 func _physics_process(delta: float) -> void:
-	if driver and driver.has_control() and Input.is_action_just_pressed("scrub"):
+	if driver and driver.has_control() and Input.is_action_just_pressed("scrub") and not _by_pad:
 		set_working(not working)
+	_by_pad = false
+	if driver and not _had_driver:
+		Noises.play(self, SOUNDS.key, global_position)
+	_had_driver = driver != null
 	super(delta)
 	_drain_tank(delta)
 	if wipes():
 		_clean()
 	else:
 		_wiped = Vector3.INF
+		_wet = move_toward(_wet, 0.0, 2.0 * delta)
 
 
 ## Ein Stück Boden, je Zentimeterweg höchstens einmal.
@@ -405,6 +441,7 @@ func _clean() -> void:
 	var way := _wiped.distance_to(lip) if _wiped.is_finite() else STEP
 	var length := way + 0.12
 	var got := Spills.soak_up(lip, across, BREADTH, length, TANK - dirty)
+	_wet = move_toward(_wet, 1.0 if got > 0.002 else 0.0, 0.25)
 	dirty = minf(dirty + got + way * float(Balance.SCRUBBER.use), TANK)
 	FloorCare.wipe(lip, across, BREADTH, length)
 	var brush := to_global(Vector3(0, 0, BRUSH_Z))
@@ -442,6 +479,7 @@ func _show_tank() -> void:
 
 
 func _animate(delta: float) -> void:
+	var before := _lowered
 	_lowered = move_toward(_lowered, float(working), delta / LOWERING)
 	var lift := LIFTED * (1.0 - smoothstep(0.0, 1.0, _lowered))
 	_deck.position.y = lift
@@ -453,18 +491,23 @@ func _animate(delta: float) -> void:
 		(mount.get_child(0) as Node3D).rotate_x(-speed * delta / mount.position.y)
 	_wheel.rotation = Vector3(deg_to_rad(32), 0, 0)
 	_wheel.rotate_object_local(Vector3.UP, steer * 4.0)
-	# Die Hände führen das Rad ein Stück mit und greifen dann nach.
-	var turned := clampf(steer * 4.0, -0.3, 0.3)
-	for i in 2:
-		var angle := turned + (0.02 if i else PI - 0.02)
-		var place := Vector3(cos(angle), 0, -sin(angle)) * 0.165 + Vector3(0, 0.035, 0)
-		hands[i].position = _wheel.position + Basis(Vector3.RIGHT, deg_to_rad(32)) * place
+	_hold_wheel(_wheel, 32.0, steer * 4.0, 0.165, 0.035, 0.02)
 	var runs := _lowered if working else 0.0
-	Noises.set_level(_suction, runs)
-	Noises.set_level(_scrub, runs * (0.5 + 0.5 * clampf(absf(speed) / max_forward, 0.0, 1.0)))
-	if _draining and not _drain_heard:
-		Noises.play(self, SOUNDS.drain, global_position)
-	_drain_heard = _draining
+	if before < 1.0 and _lowered >= 1.0:
+		Noises.play(self, SOUNDS.lip, to_global(Vector3(0, 0, LIP_Z)))
+	_spin = move_toward(_spin, float(working), delta / (1.2 if working else 0.15))
+	# Mit Wasser in der Lippe arbeitet er schwerer: etwas tiefer, dazu schlürft es.
+	var turns := lerpf(0.45, 1.0, sin(_spin * PI / 2)) if working else 1.0
+	_suction.pitch_scale = turns * lerpf(1.0, 0.95, _wet) * lerpf(1.0, 0.98, minf(absf(speed), 1.0))
+	Noises.set_level(_suction, _spin * sqrt(1.0 - 0.7 * _wet))
+	Noises.set_level(_slurp, _spin * sqrt(_wet))
+	var pace := clampf(absf(speed) / max_forward, 0.0, 1.0)
+	_scrub.pitch_scale = lerpf(0.9, 1.05, pace)
+	Noises.set_level(_scrub, runs * lerpf(0.45, 1.0, pace))
+	# Je leerer der Tank, desto heller gluckert es.
+	_drain.pitch_scale = lerpf(1.15, 0.95, dirty / TANK)
+	_flow = move_toward(_flow, float(_draining), 3.0 * delta)
+	Noises.set_level(_drain, _flow)
 
 
 func to_save() -> Dictionary:

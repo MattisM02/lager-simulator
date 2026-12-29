@@ -23,10 +23,10 @@ Wo der Zustand liegt und was am einen Spieler hing.
 
 ## Was wann synchron ist
 1. **Runde 1:** Laufen, Tragen, Fahren, Kisten, Paletten, Verladen, Geld, Aufträge, liegende Kisten. Gesperrt für Gäste: Planung, Laden, Ausbau, Leitstand, Personal, Stempeluhr, Scheuersaugmaschine, Scherben und Pfützen, Päckchen.
-2. **Runde 2:** Stimme mit Entfernung.
-3. Wiederverbinden, zeigen und markieren, Emotes.
-4. Arbeitstag und Meeting zusammen, Pfützen und Reinigen, Personal, Laden.
-5. Packspiel und Einsturz, geworfene Kisten.
+2. **Runde 2, Lager:** Stapelspiel, Einsturz, Bruch, Scherben und Pfützen, Werfen, Haufen einzeln aufheben, BT auf Ruf für jeden. Der Host rechnet Physik und Einsturz; ein Gast sieht seinen eigenen Wurf gleich und übernimmt danach den Ort vom Host. Auf eine Auftragspalette kommt nie mehr als bestellt, auch wenn zwei im selben Augenblick abstellen. Der Tag und die Besprechung laufen beim Host, Gäste sehen das Ergebnis.
+3. **Runde 2, Stimme:** aus der Figur, mit Entfernung und Wänden.
+4. Wiederverbinden, zeigen und markieren, Emotes.
+5. Arbeitstag und Besprechung zusammen, Reinigen, Personal, Laden.
 6. Belohnung je Person, Schwierigkeit nach Spielerzahl.
 
 ## Offen beim nächsten Hereinholen von testversion

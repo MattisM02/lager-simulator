@@ -21,6 +21,9 @@ var locked := false
 ## Darf man gerade von +Z her durch? Von der anderen Seite geht es immer.
 var allowed := func() -> bool: return true
 
+## Geht auch für das Personal auf.
+var for_crew := false
+
 var _leaf := Node3D.new()
 var _shape: CollisionShape3D
 var _wanted := 0.0
@@ -99,7 +102,7 @@ func open(from: Vector3) -> void:
 	if is_open():
 		return
 	_wanted = WIDE * (1.0 if to_local(from).z > 0.0 else -1.0)
-	Noises.play(self, &"glass_door" if kind == Kind.GLASS else &"door_open", global_position + Vector3.UP)
+	DaySounds.play(self, &"glass_door" if kind == Kind.GLASS else &"door_open", global_position + Vector3.UP)
 
 
 func _physics_process(delta: float) -> void:
@@ -116,14 +119,29 @@ func _physics_process(delta: float) -> void:
 			player = each
 			here = at
 			away = gap
-	if is_open():
+	var guest := _guest() if for_crew else Vector3.INF
+	if guest.is_finite():
+		away = 0.0
+	if guest.is_finite() and not is_open():
+		open(guest)
+	elif is_open():
 		if away > FAR:
 			_wanted = 0.0
-			if kind != Kind.GLASS:
-				Noises.play(self, &"door_close", global_position + Vector3.UP)
+			DaySounds.play(self, &"door_close", global_position + Vector3.UP)
 	elif away < NEAR and (here.z < 0.0 or not by_hand and allowed.call()):
 		open(player.global_position)
 	if _swing != _wanted:
 		_swing = move_toward(_swing, _wanted, SPEED * delta)
 		_leaf.rotation.y = _swing
-		_shape.disabled = openness() > 0.25
+	# Solange man selbst nicht durch darf, bleibt der Durchgang zu, auch wenn sie für andere offen steht.
+	var free: bool = openness() > 0.25 and allowed.call()
+	if _shape.disabled != free:
+		_shape.disabled = free
+
+
+## Wo jemand vom Personal gerade hindurchwill, sonst INF.
+func _guest() -> Vector3:
+	for member: Node3D in get_tree().get_nodes_in_group("crew"):
+		if member.global_position.distance_squared_to(global_position) < NEAR * NEAR:
+			return member.global_position
+	return Vector3.INF

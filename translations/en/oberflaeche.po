@@ -85,6 +85,15 @@ msgstr "Window"
 msgid "Vollbild"
 msgstr "Fullscreen"
 
+msgid "Größe"
+msgstr "Size"
+
+msgid "Klein"
+msgstr "Small"
+
+msgid "Groß"
+msgstr "Large"
+
 msgid "Sprache"
 msgstr "Language"
 
@@ -390,9 +399,6 @@ msgstr "Hall +10 m"
 
 msgid "Fahrzeuge"
 msgstr "Vehicles"
-
-msgid "Ware bestellen · %d Kisten"
-msgstr "Order goods · %d crates"
 
 msgid "Nochmal: bauen"
 msgstr "Again: build"

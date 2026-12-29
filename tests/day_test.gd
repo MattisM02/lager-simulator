@@ -29,10 +29,23 @@ func test_a_morning_leads_from_the_car_to_the_hall() -> void:
 	check("Einstempeln" in _day.offer(), "An der Uhr fehlt der Hinweis, steht bei %s" % _player.global_position)
 	_tap(KEY_E)
 	await physics_frames(3)
-	check(_day.is_working() and _day.minutes >= Balance.DAY_START, "Nicht eingestempelt")
+	check(_day.phase == Day.Phase.MEETING and _day.minutes >= Balance.DAY_START, "Nicht eingestempelt")
 	await _walk_to(Entrance.HALL_SPOT, 0.4)
 	check(_player.global_position.x < Hall.EAST, "Kein Weg ins Lager, steht bei %s" % _player.global_position)
 	check(absf(_player.global_position.y) < 0.1, "Im Lager nicht auf dem Boden")
+	var talk := _meeting()
+	await _follow(func() -> bool: return talk.is_open)
+	check(talk.is_open and _player.in_menu, "Keine Besprechung, steht bei %s" % _player.global_position)
+	await physics_frames(25)
+	_tap(KEY_E)
+	await physics_frames(25)
+	check(talk.is_open and talk._second, "Nach dem Tag fehlt die zweite Wahl")
+	_tap(KEY_D)
+	await physics_frames(2)
+	_tap(KEY_E)
+	await physics_frames(3)
+	check(_day.is_working() and not talk.is_open and not _player.in_menu, "Die Schicht beginnt nicht")
+	check(_day.focus == &"sorgfalt", "Falscher Schwerpunkt: %s" % _day.focus)
 
 
 func test_both_changing_rooms_work() -> void:
@@ -64,7 +77,7 @@ func test_every_room_can_be_entered() -> void:
 	_day.arrive()
 	var rooms := {"Herren": Entrance.MEN_LOCKER, "Lagerraum": Vector3(29.5, 1, Entrance.STORE_DOOR), "Damen": Entrance.WOMEN_LOCKER,
 			"WC": Vector3(35.6, 1, Entrance.TOILET_DOOR), "Vorrat": Vector3(35.6, 1, Entrance.LARDER_DOOR),
-			"Küche": Vector3(35.4, 1, Entrance.KITCHEN_DOOR), "Kantine": Vector3(35.4, 1, Entrance.CANTEEN_DOOR)}
+			"Küche": Vector3(35.4, 1, Entrance.KITCHEN_DOOR), "Kantine": Vector3(35.4, 1, Entrance.CANTEEN_DOOR), "Büro": Office.DESK}
 	for room: String in rooms:
 		var to: Vector3 = rooms[room]
 		await _stand(Vector3(32.7, Entrance.FLOOR + 0.02, 6.0))
@@ -93,12 +106,38 @@ func test_the_guide_never_leads_into_a_door_frame() -> void:
 
 func test_the_office_building_stays_shut_behind_glass() -> void:
 	await _start()
+	# Durch das Foyer bis vor die Glastür kommt man, weiter nicht.
 	await _stand(Vector3(32.7, Entrance.FLOOR + 0.02, 14.5))
+	await _walk_to(Vector3(33.4, Entrance.FLOOR, 17.8), 0.4)
+	await _walk_to(Vector3(Entrance.OFFICE_DOOR, Entrance.FLOOR, 18.2), 0.4)
+	check(_player.global_position.distance_to(Vector3(Entrance.OFFICE_DOOR, Entrance.FLOOR, 18.2)) < 0.6, "Kein Weg durchs Foyer: %s" % _player.global_position)
 	_aim(PI)
 	_key(KEY_W, true)
 	await physics_frames(90)
 	_key(KEY_W, false)
-	check(_player.global_position.z < Entrance.SOUTH + 0.1, "Durch die Glastür gelaufen: %s" % _player.global_position)
+	check(_player.global_position.z < Entrance.FOYER.end.y + 0.1, "Durch die Glastür gelaufen: %s" % _player.global_position)
+
+
+func test_a_door_leads_from_the_canteen_to_the_serving_area() -> void:
+	await _start()
+	await _stand(Vector3(Entrance.SERVING_DOOR, Entrance.FLOOR + 0.02, 10.4))
+	_aim(0.0)
+	_key(KEY_W, true)
+	await physics_frames(60)
+	_key(KEY_W, false)
+	check(_player.global_position.z < Entrance.COUNTER - 0.4, "Nicht zur Ausgabe gekommen: %s" % _player.global_position)
+
+
+func test_the_pinboard_shows_the_day() -> void:
+	await _start()
+	_game.progress.owned[&"personal"] = 3
+	_day.number = 4
+	await physics_frames(5)
+	_day.arrive()
+	var board := _game.entrance.inside().get_node("Pinboard") as Pinboard
+	var plan: String = board._texts[&"schicht"].text
+	check("Tag 4" in plan and _game.crew.members()[0].nickname in plan, "Schichtplan: %s" % plan)
+	check("Erntetag" in board._texts[&"heute"].text, "Heute möglich: %s" % board._texts[&"heute"].text)
 
 
 func test_vehicles_stay_in_the_hall() -> void:
@@ -127,7 +166,7 @@ func test_work_rests_until_stamped_in() -> void:
 	await physics_frames(120)
 	check(_game.orders.size() == orders, "Vor der Schicht kommen Aufträge")
 	check(_game.orders[0].rush == 50.0, "Fristen laufen vor der Schicht")
-	_day._stamp()
+	_begin()
 	_game._order_timer = 0.5
 	await physics_frames(60)
 	check(_game.orders[0].rush < 50.0, "Fristen laufen in der Schicht nicht")
@@ -170,7 +209,7 @@ func test_the_day_length_follows_the_balance() -> void:
 func test_the_day_ends_with_a_balance_and_the_next_morning() -> void:
 	await _start()
 	_day.arrive()
-	_day._stamp()
+	_begin()
 	_game.progress.stats[&"earned"] = _game.progress.stat(&"earned") + 640
 	_game.progress.stats[&"shipped"] = _game.progress.stat(&"shipped") + 3
 	await _stand(Entrance.CLOCK)
@@ -239,8 +278,13 @@ func test_holding_enter_skips_the_way() -> void:
 	await physics_frames(roundi(Balance.DAY_SKIP * 60) + 10)
 	_key(KEY_ENTER, false)
 	await physics_frames(3)
-	check(_day.is_working() and _day.changed, "Der Morgen lässt sich nicht überspringen")
-	check(_player.global_position.distance_to(Entrance.HALL_SPOT) < 0.5, "Steht nach dem Abkürzen bei %s" % _player.global_position)
+	check(_meeting().is_open and _day.changed, "Der Morgen lässt sich nicht überspringen")
+	check(_player.global_position.distance_to(_day.meeting.spot()) < 0.5, "Steht nach dem Abkürzen bei %s" % _player.global_position)
+	for i in 2:
+		await physics_frames(25)
+		_tap(KEY_ENTER)
+	await physics_frames(3)
+	check(_day.is_working(), "Zweimal Enter macht keine Ansage")
 	check(not _view.hint.visible, "Hinweis bleibt während der Arbeit stehen")
 	_day.minutes = Balance.DAY_END
 	_day._stamp_out()
@@ -253,7 +297,7 @@ func test_holding_enter_skips_the_way() -> void:
 func test_the_day_is_saved_and_old_saves_still_load() -> void:
 	await _start()
 	_day.arrive()
-	_day._stamp()
+	_begin()
 	_day.number = 4
 	_day.minutes = 611.0
 	var data: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))
@@ -279,6 +323,10 @@ func test_loading_in_the_morning_and_evening_puts_the_player_back() -> void:
 	_day.resume()
 	await physics_frames(3)
 	check(_player.global_position.distance_to(Entrance.CLOCK) < 0.3, "Abends nicht an der Stempeluhr")
+	_day.from_save({"number": 2, "phase": Day.Phase.MEETING, "minutes": 360.0, "changed": true})
+	_day.resume()
+	await physics_frames(3)
+	check(_player.global_position.distance_to(Entrance.CLOCK) < 0.3 and not _day.is_working(), "Vor der Ansage geladen: nicht an der Uhr")
 	_day.from_save({"number": 2, "phase": Day.Phase.HOME, "minutes": 905.0, "changed": true})
 	_day.resume()
 	check(_day.number == 3 and _day.phase == Day.Phase.MORNING, "Nach der Bilanz geladen: kein neuer Tag")
@@ -295,7 +343,7 @@ func test_clock_and_order_cards_share_the_corner() -> void:
 	await physics_frames(5)
 	check(not hud._orders.visible, "Aufträge stehen schon vor der Schicht da")
 	check(_view.clock.get_global_rect().end.y <= _view.hint.get_global_rect().position.y, "Uhr und Hinweis überdecken sich")
-	_day._stamp()
+	_begin()
 	await physics_frames(5)
 	check(hud._orders.visible and hud._orders.get_global_rect().position == before, "Auftragskarten springen")
 
@@ -308,6 +356,195 @@ func test_the_guide_leads_out_when_the_shift_is_over() -> void:
 	check(Guide.next_step(_game).get("sign", &"") == &"uhr", "Wegweiser führt nicht zur Stempeluhr")
 	_day._stamp_out()
 	check(Guide.next_step(_game).get("sign", &"") == &"auto", "Wegweiser führt nicht zum Auto")
+
+
+func test_the_announcement_picks_the_day_and_a_focus() -> void:
+	await _start()
+	_day.number = 14
+	_day.arrive()
+	_day._stamp()
+	var variety := _game.progress.variety
+	check(not variety.clocked, "Die besonderen Tage laufen noch nach eigener Uhr")
+	_day.open_shift(&"grosskunde", &"sorgfalt")
+	check(variety.today == &"grosskunde" and variety.day == 14, "Falscher Tag: %s" % variety.today)
+	check(is_equal_approx(variety.effect(&"clean"), Briefing.FOCUS[&"sorgfalt"].effects[&"clean"]), "Der Schwerpunkt wirkt nicht")
+	check(is_equal_approx(variety.effect(&"truck"), Variety.DAYS[&"grosskunde"].effects[&"truck"]), "Der besondere Tag wirkt nicht")
+	var data: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))
+	variety.focus = {}
+	_day.focus = &""
+	_game.from_save(data)
+	_day.resume()
+	check(_day.focus == &"sorgfalt" and variety.effect(&"clean") > 1.0 and not variety.clocked, "Die Ansage übersteht das Laden nicht")
+	_day.arrive()
+	_day.resume()
+	check(variety.effect(&"clean") == 1.0, "Der Schwerpunkt von gestern gilt weiter")
+
+
+func test_every_announcement_weighs_something_up() -> void:
+	for id: StringName in Briefing.FOCUS:
+		for staff in [0, 5]:
+			if staff == 0 and Briefing.FOCUS[id].get("staff", false):
+				continue
+			var lines := Briefing.lines(Briefing.FOCUS[id].effects, staff)
+			check(lines.any(func(line: Array) -> bool: return line[2]), "%s bringt mit %d Leuten nichts" % [id, staff])
+			if staff > 0 or id != &"auffuellen":
+				check(lines.any(func(line: Array) -> bool: return not line[2]), "%s kostet mit %d Leuten nichts" % [id, staff])
+	check(Balance.CLEAN_FACTOR * Briefing.FOCUS[&"tempo"].effects[&"clean"] > 1.0, "Bei Tempo lohnt saubere Fahrt nicht mehr")
+	for number in range(1, 90):
+		var days := Briefing.days(Variety.new(), number)
+		check(days.size() in [1, 2, 3] and (days.size() == 1 or &"normal" not in days), "Tag %d: %s" % [number, days])
+		check(&"anlernen" not in Briefing.focuses(number, 0), "Anlernen ohne Personal")
+
+
+func test_the_goal_of_the_day_pays_in_the_evening() -> void:
+	await _start()
+	_day.arrive()
+	_begin()
+	check(_day.goal == Briefing.FOCUS[&"sorgfalt"].base, "Falsches Ziel: %d" % _day.goal)
+	_game.progress.stats[&"earned"] = _game.progress.stat(&"earned") + 1000
+	_game.progress.stats[&"clean"] = _game.progress.stat(&"clean") + 7
+	var money := _game.money
+	_day._stamp_out()
+	_day._go_home()
+	check(_game.money == money + 100, "Zuschlag %d statt 100" % (_game.money - money))
+	check(_view._goal.visible and "7 von 4" in _view._goal_text.text and "100" in _view._goal_pay.text, "Ziel steht nicht in der Bilanz: %s" % _view._goal_text.text)
+	_day.go_on()
+	_begin()
+	check(_day.goal == ceili(7 * Balance.DAY_GOAL_SHARE), "Das Ziel wächst nicht mit dem Vortag: %d" % _day.goal)
+	_day._stamp_out()
+	_day._go_home()
+	check(_view._goal_pay.text == "verfehlt", "Verfehlt steht nicht da")
+
+
+func test_the_team_stands_in_a_circle_and_goes_to_work() -> void:
+	await _start()
+	_game.progress.owned[&"personal"] = 5
+	await physics_frames(30)
+	var members := _game.crew.members()
+	check(members.size() >= 5, "Nur %d Leute" % members.size())
+	_day.arrive()
+	await physics_frames(90)
+	check(members.all(func(member: CrewMember) -> bool: return Entrance.covers(member.position)), "Morgens ist jemand nicht im Eingang")
+	_day._stamp()
+	await physics_frames(60 * 40)
+	var circle := _day.meeting
+	for member in members:
+		var out := member.position.distance_to(circle.centre)
+		check(absf(out - circle.radius) < 0.4, "%s steht %.1f m von der Mitte, der Kreis hat %.1f" % [member.nickname, out, circle.radius])
+		check(member.position.distance_to(circle.spot()) > 1.2, "%s steht auf dem Platz des Chefs" % member.nickname)
+	for i in members.size():
+		for k in i:
+			check(members[i].position.distance_to(members[k].position) > 0.7, "Zwei stehen ineinander")
+	# Die Ansage endet mit einem Nicken, ohne Klatschen und Jubel.
+	circle.is_open = true
+	circle.choose_focus(&"tempo")
+	var nodded := {}
+	for i in 60:
+		await physics_frames(1)
+		for member in members:
+			check(member._avatar._cheer <= 0.0, "%s jubelt" % member.nickname)
+			if member._avatar._rig.nod > 0.2:
+				nodded[member] = true
+	check(nodded.size() == members.size(), "Nur %d von %d nicken" % [nodded.size(), members.size()])
+	_day.open_shift(&"normal", &"tempo")
+	for order in _game.orders:
+		order.helper = -1
+	_day.minutes = Balance.DAY_LUNCH.x + 1
+	_game._order_timer = INF
+	_game.orders.clear()
+	await physics_frames(60 * 50)
+	_day.minutes = Balance.DAY_LUNCH.x + 1
+	await physics_frames(10)
+	check(members.any(func(member: CrewMember) -> bool: return Entrance.covers(member.position)), "Mittags sitzt niemand in der Kantine")
+
+
+func test_office_desk_and_board_open_planning_and_shop() -> void:
+	await _start()
+	_day.arrive()
+	_begin()
+	await _stand(Office.DESK)
+	check(_day.offer() == "E  Planen", "Am Schreibtisch: %s" % _day.offer())
+	_tap(KEY_E)
+	await physics_frames(2)
+	check(_player.rig.zoom_target > CameraRig.THIRD_FAR, "Die Planung geht nicht auf")
+	_player.rig.toggle_plan()
+	await physics_frames(60)
+	await _stand(Office.BOARD - Vector3(0, 0, 1.4))
+	check(_day.offer() == "E  Ausbauen", "An der Tafel: %s" % _day.offer())
+	_tap(KEY_E)
+	await physics_frames(3)
+	check((_game.get_node("Hud") as Hud)._shop.is_open, "Die Ausbauten gehen nicht auf")
+
+
+func test_a_finished_pallet_at_the_wrong_gate_says_where_it_belongs() -> void:
+	await _start()
+	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0]
+	var right := _game.orders[0]
+	var other := _game.orders[1]
+	right.lane = 1
+	other.lane = 0
+	other.lines = {&"zitronen": 4}
+	right.lines = {&"aepfel": 8}
+	var pallet := Pallet.create()
+	_game.add_child(pallet)
+	for i in 8:
+		pallet.add_crate(&"aepfel")
+	var lane := Hall.outbound_lane(0).get_center()
+	pallet.global_position = Vector3(lane.x, 0.0, lane.y)
+	jack.load_pallet = pallet
+	var text := _game.drop_hint(jack)
+	check("#%d gehört an WA 2" % right.number in text, "Am falschen Tor steht: %s" % text)
+	check(_player.unwanted, "Die Taste leuchtet, obwohl Absetzen hier nichts bringt")
+
+
+## Neben dem Regal leuchtete F mit Haken: Wer dem folgte, setzte die fertige Palette ab und nahm sie wieder auf, ohne Ende.
+func test_a_finished_pallet_is_not_asked_into_storage() -> void:
+	await _start()
+	_game.day.phase = Day.Phase.WORK
+	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0]
+	var pallet := Pallet.create(&"aepfel", 8)
+	_game.add_child(pallet)
+	_player.enter(jack)
+	jack.load_pallet = pallet
+	# Genau vor einen freien Lagerplatz stellen.
+	for store: Store in get_tree().get_nodes_in_group("stores"):
+		var index := store.slots.find(null)
+		if index < 0 or not store.takes(pallet):
+			continue
+		var slot := store.slot_transform(index)
+		jack.global_basis = slot.basis.orthonormalized()
+		jack.global_position += slot.origin - jack.load_point()
+		jack.global_position.y = 0.0
+		if jack.fork_task().do == &"store":
+			break
+	check(jack.fork_task().do == &"store", "Kein freier Lagerplatz in Reichweite")
+	_game.set_physics_process(false)
+	jack.set_physics_process(false)
+	var hud: Hud = _game.get_node("Hud")
+	for finished: bool in [false, true]:
+		for order in _game.orders:
+			order.lines = {&"aepfel": 8} if finished and order == _game.orders[0] else {&"zitronen": 4}
+		hud._process(1.0 / 60.0)
+		var lit: bool = hud._prompt.visible and hud._prompt_key.visible and hud._prompt_key.strong
+		check(lit != finished, "Fertig %s, F leuchtet %s" % [finished, lit])
+	jack.load_pallet = null
+	pallet.queue_free()
+
+
+## Ein Spielstand von vor dem Arbeitstag: Die besonderen Tage zählen dort weiter, wo sie standen.
+func test_an_older_save_keeps_its_special_days() -> void:
+	await _start()
+	var variety := _game.progress.variety
+	variety.day = 15
+	_day.number = 1
+	_day.arrive()
+	check(_day.season() == 15, "Tag %d statt 15" % _day.season())
+	_day.open_shift(&"ernte", &"tempo")
+	check(variety.day == 15 and _day.season() == 15, "Die Ansage setzt die Tage zurück: %d" % variety.day)
+	_day.number = 2
+	_day.arrive()
+	_day.arrive()
+	check(_day.season() == 16, "Neues Laden am Morgen zählt weiter: %d" % _day.season())
 
 
 # --- Hilfen -------------------------------------------------------------------------------------
@@ -323,8 +560,8 @@ func test_special_days_follow_the_working_day() -> void:
 	variety.tick(Balance.VARIETY_DAY * 2.0)
 	check(variety.day == before, "Die eigene Uhr läuft neben dem Arbeitstag weiter")
 	_day.changed = true
-	_day._stamp()
-	check(variety.day == 4, "Nach dem Stempeln gilt Tag %d statt 4" % variety.day)
+	_begin()
+	check(variety.day == 4, "Nach der Ansage gilt Tag %d statt 4" % variety.day)
 
 
 func _start() -> void:
@@ -334,6 +571,16 @@ func _start() -> void:
 	_view = (_game.get_node("Hud") as Hud)._day
 	_game.weather._left = INF
 	await physics_frames(5)
+
+
+## Stempeln und Ansage auf einmal.
+func _begin() -> void:
+	_day._stamp()
+	_day.open_shift(&"normal", &"sorgfalt")
+
+
+func _meeting() -> MeetingView:
+	return (_game.get_node("Hud") as Hud)._meeting
 
 
 func _stand(at: Vector3) -> void:

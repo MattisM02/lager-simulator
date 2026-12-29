@@ -2,26 +2,44 @@ extends SceneTree
 ## Spielt den ersten Auftrag eines neuen Lagers ganz durch und richtet sich dabei nur nach den Anzeigen: Es läuft und fährt dorthin,
 ## wohin der Wegweiser zeigt, und drückt die Taste, die im Bild steht. Kommt es nicht an, stimmt ein Hinweis nicht.
 ## Alles geht über Eingabeereignisse, nur der Mausblick der Tastatur ruft Player.look auf, damit die Maus frei bleibt.
-##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad] [ohne] [fest]
+##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad] [ohne] [fest] [regal] [en]
+## ruf=1 bis 3 gibt den Ausbau „BT auf Ruf“ in dieser Stufe mit; wer zu Fuß weit vom BT weg ist, ruft ihn dann.
 ## „ohne“ schaltet die Bedienhilfen ab, „fest“ nimmt immer denselben Auftrag, damit sich Zeiten vergleichen lassen.
-## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge,
+## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge, regal beginnt mit Regalware, obst spielt nur Obst,
 ## besonders lässt alle Besonderheiten aus variety.gd vorkommen und nennt, was davon gelang,
+## typ=ruhig|normal|geuebt schaut vor jedem Schritt und fährt wie dieser Spielertyp (siehe TYPES), tag=zwilling
+## beginnt mit diesem Tag aus variety.gd. Zu Doppelfuhre und Abholfenster nennt er die Zeiten, auch wenn sie misslingen.
+## vorgepackt stellt die zweite Palette einer Doppelfuhre fertig neben das Tor.
 ## sanft fährt langsamer und lässt ausrollen, wie mit zerbrechlicher Ladung.
 ## Mit --headless ohne Bilder, nur das Protokoll. Endet mit 0, wenn der Auftrag verladen ist.
 
 const TRIES := [[&"forward", &""], [&"forward", &"left"], [&"forward", &"right"], [&"back", &""], [&"back", &"left"], [&"back", &"right"]]
 ## So viele Bilder je Auftrag höchstens.
 const LIMIT := 60 * 60 * 6
-const PAD_KEYS := {"X": JOY_BUTTON_X, "RB": JOY_BUTTON_RIGHT_SHOULDER, "LB": JOY_BUTTON_LEFT_SHOULDER, "A": JOY_BUTTON_A}
+## Angenommen: Sekunden zum Umschauen vor jedem neuen Schritt und Höchsttempo in m/s. So kommen die Zeiten je
+## Auftrag in die Nähe von CurveModel.PLAYERS.
+const TYPES := {"ruhig": [4.0, 1.8], "normal": [1.8, 2.4], "geuebt": [0.3, 3.0]}
+## So lange wartet er am Tor auf den Abholer.
+const PATIENCE := 30.0
+const PAD_KEYS := {"X": JOY_BUTTON_X, "RB": JOY_BUTTON_RIGHT_SHOULDER, "LB": JOY_BUTTON_LEFT_SHOULDER, "A": JOY_BUTTON_A, "Q": JOY_BUTTON_DPAD_LEFT, "↑": JOY_BUTTON_DPAD_UP}
 const WAYS := {&"forward": KEY_W, &"back": KEY_S, &"left": KEY_A, &"right": KEY_D, &"brake": KEY_SPACE}
 
 var _game: Game
 var _seed := 0
+var _call := 0
 var _player: Player
 var _hud: Hud
 var _folder := ""
 var _pad := false
 var _gentle := false
+var _type: Array = [0.0, 3.0]
+var _think := 0
+var _asked := ""
+var _ready_made := false
+## Nummer -> {twin, opens}: was zu Doppelfuhre und Abholfenster versprochen war, samt Zeitpunkt in Sekunden.
+var _promised := {}
+var _loaded := {}
+var _parked: Pallet
 var _held := {}
 var _axes := {}
 var _frame := 0
@@ -34,12 +52,24 @@ var _at_gate := false
 var _goal := Vector3.INF
 var _path := PackedVector3Array()
 var _stuck := 0
+var _since := 0
+var _bound := Vector3.INF
 var _last := Vector3.ZERO
 var _press := 0
 var _aside := 0
 var _try := -1
 var _idle := 0
 var _side := &"right"
+var _tries := 0
+var _wait := 0
+var _from_side := 1.0
+var _blocked := 0
+var _walked := 0.0
+var _was := Vector3.INF
+var _called := -600
+## Wann man zuletzt festhing und wie oft kurz hintereinander.
+var _wedged := -1000
+var _tight := 0
 
 
 func _initialize() -> void:
@@ -55,12 +85,20 @@ func _run() -> void:
 			wanted = int(arg.get_slice("=", 1))
 		elif arg.begins_with("saat="):
 			_seed = int(arg.get_slice("=", 1))
+		elif arg.begins_with("ruf="):
+			_call = int(arg.get_slice("=", 1))
+		elif arg.begins_with("typ="):
+			_type = TYPES[arg.get_slice("=", 1)]
 	_folder = args[0]
 	_pad = "pad" in args
+	Goods.only_fruit = "obst" in args
+	_gentle = "sanft" in args
+	_ready_made = "vorgepackt" in args
 	if "ohne" in args:
 		Settings.change(&"zielhilfe", 0)
 		Settings.change(&"einfahren", 0)
-	_gentle = "sanft" in args
+	if "en" in args:
+		Settings.change(&"sprache", 1)
 	DirAccess.make_dir_recursive_absolute(_folder)
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	_player = _game.get_node("Player")
@@ -76,29 +114,48 @@ func _run() -> void:
 		# Wie nach vielen Aufträgen: Alle Besonderheiten kommen vor. Der Startwert hält den Lauf wiederholbar.
 		_game.progress.stats[&"own"] = 100
 		_game.progress.variety.start(_seed)
+		for arg in args:
+			if arg.begins_with("tag="):
+				_game.progress.variety.begin_day(90, StringName(arg.get_slice("=", 1)))
 		_game.quirk_watch.settled.connect(func(order: Order, pallet: Pallet, met: Array[StringName]) -> void:
 			print("BESONDERS #%d %s, gelungen %s, Ladung gedrückt mit %.2f m/s², angestoßen: %s" % [order.number,
 					order.quirks.map(func(quirk: Quirk) -> String: return "%s %d" % [quirk.id, quirk.grade + 1]), met, pallet.strain, pallet.jolted]))
 	_hud = _game.get_node("Hud")
+	if _call:
+		_game.progress.owned[&"ruf"] = _call
 	if "fest" in args:
 		_game.orders.resize(1)
 		_game.orders[0].lines = {&"aepfel": 2, &"zitronen": 2}
 		_game.orders[0].lane = 1
 	# Ohne Personal kennt noch niemand die Wege zu Fuß.
 	_game.crew._grid.scan(_game.hall.floor_rect())
+	if "regal" in args:
+		# Gleich mit Regalware anfangen, statt erst das Obst zu verladen.
+		_game.orders.clear()
+		_game._order_count = Balance.FRUIT_FIRST
+		while _game.orders.is_empty() or not _game.orders[0].is_stacked():
+			_game.orders.clear()
+			_game._new_order()
 	for i in 60:
 		await physics_frame
 	print("Auftrag: %s" % [_game.orders.map(func(order: Order) -> String: return "#%d WA %d %s" % [order.number, order.lane + 1, order.lines])])
 	var begun := 0
 	var earned: int = _game.progress.stat(&"earned")
 	for number in range(1, wanted + 1):
+		if "regal" in args or "obst" in args:
+			_only("regal" in args)
 		while _frame < begun + LIMIT and _game.progress.stat(&"shipped") < number:
 			_frame += 1
+			if not _player.vehicle and _was.is_finite() and _was.distance_to(_player.global_position) < 0.5:
+				_walked += _was.distance_to(_player.global_position)
+			_was = _player.global_position
+			_watch_times()
 			_play()
 			await _note()
 			await physics_frame
-		print("AUFTRAG %d: %.0f s, verdient %d" % [number, (_frame - begun) / 60.0, _game.progress.stat(&"earned") - earned])
+		print("AUFTRAG %d: %.0f s, %.0f m zu Fuß, verdient %d" % [number, (_frame - begun) / 60.0, _walked, _game.progress.stat(&"earned") - earned])
 		begun = _frame
+		_walked = 0.0
 		earned = _game.progress.stat(&"earned")
 	_release()
 	for i in 90:
@@ -108,8 +165,26 @@ func _run() -> void:
 	print("%s nach %d s, Konto %s" % ["VERLADEN" if done else "NICHT GESCHAFFT", _frame / 60, Ui.euro(_game.money)])
 	if not done:
 		var where: Node3D = _player.vehicle if _player.vehicle else _player
+		for way: Vector3 in [Vector3.FORWARD, Vector3.BACK, Vector3.LEFT, Vector3.RIGHT]:
+			var hit := KinematicCollision3D.new()
+			if _player.test_move(_player.global_transform, way * 0.3, hit):
+				print("  %s versperrt: %s bei %s, Berührung %s, Richtung %s, Tiefe %.4f, %s" % [way, hit.get_collider(), (hit.get_collider() as Node3D).global_position, hit.get_position(), hit.get_normal(), hit.get_depth(), hit.get_travel()])
+		var query := PhysicsShapeQueryParameters3D.new()
+		query.shape = _player._shape.shape
+		query.transform = _player._shape.global_transform
+		query.collision_mask = _player.collision_mask
+		for hit: Dictionary in _player.get_world_3d().direct_space_state.intersect_shape(query, 8):
+			print("  steckt in %s bei %s, Form %s" % [hit.collider, hit.collider.global_position, hit.shape])
+		print("  Tasten %s, Versuche %d, blockiert %d, warten %d, trägt %s, Griff %s" % [_held, _tries, _blocked, _wait, _player.carried.size(), _player.has_control()])
 		print("steht bei %s, Drehung %.2f, Ziel %s, Weg %s, Anlauf fertig: %s" % [where.global_position, where.global_rotation.y, _goal, _path, _lined_up])
 	quit(0 if done else 1)
+
+
+## Ersetzt offene Aufträge der anderen Art, damit sich Obst und Regalware vergleichen lassen.
+func _only(shelves: bool) -> void:
+	for i in _game.orders.size():
+		while _game.orders[i].is_stacked() != shelves:
+			_game.orders[i] = Order.random(_game.orders[i].number + Balance.FRUIT_FIRST, _game.rng, &"", _game._packs_there(_game.stock()))
 
 
 ## Was gerade angezeigt wird, in einer Zeile; neue Zeilen kommen ins Protokoll und ins Bild.
@@ -132,6 +207,41 @@ func _note(always := false) -> void:
 	root.get_texture().get_image().save_png(_folder.path_join("%02d.png" % _shots))
 
 
+## Schreibt mit, wie viel Zeit zwischen zwei Paletten lag und wie weit man den Abholer verfehlt hat.
+func _watch_times() -> void:
+	var now := _frame / 60.0
+	for order in _game.orders:
+		if _promised.has(order.number):
+			continue
+		if order.quirk(&"paar"):
+			_promised[order.number] = {"twin": order.quirk(&"paar").twin}
+		elif order.quirk(&"fenster"):
+			_promised[order.number] = {"opens": now + order.quirk(&"fenster").wait}
+	for number: int in _promised:
+		if _loaded.has(number) or _game.orders.any(func(order: Order) -> bool: return order.number == number):
+			continue
+		_loaded[number] = now
+		var promise: Dictionary = _promised[number]
+		if promise.has("opens"):
+			print("ZEIT fenster %.1f" % (now - promise.opens))
+		elif _loaded.has(promise.twin):
+			print("ZEIT paar %.1f" % (now - _loaded[promise.twin]))
+		elif _ready_made:
+			_park(promise.twin)
+
+
+## Die zweite Palette steht schon fertig zwischen den Toren.
+func _park(number: int) -> void:
+	for order in _game.orders:
+		if order.number == number:
+			_parked = Pallet.new()
+			_game.add_child(_parked)
+			_parked.global_position = Vector3(15.0, 0.0, -8.0)
+			for good: StringName in order.lines:
+				for i in order.lines[good]:
+					_parked.add_crate(good)
+
+
 func _strong() -> bool:
 	return _hud._prompt.visible and _hud._prompt_key.visible and _hud._prompt_key.strong
 
@@ -143,9 +253,30 @@ func _play() -> void:
 			_release()
 		return
 	var step := _hud._waypoint.step()
+	if step.get("key", "") == "Tab" and not _game.is_on_the_way(step.good):
+		# Bestellt wird sonst mit einem Klick in der Planung.
+		print("%5.1f s      bestellt %s" % [_frame / 60.0, step.good])
+		_game.order_goods(step.good)
+	if step.get("note", "") == "umstapeln" and "wieder nehmen" in _player.prompt():
+		print("%5.1f s      stapelt um" % [_frame / 60.0])
+		_tap("Q", 3)
+		return
 	if step.is_empty() or not (step.at as Vector3).is_finite():
 		_move(&"")
 		return
+	var asked := "%s %s" % [step.sign, step.good]
+	if asked != _asked:
+		_asked = asked
+		_think = roundi(_type[0] * 60.0)
+	if _think > 0:
+		_think -= 1
+		_move(&"brake" if _player.vehicle and absf(_player.vehicle.speed) > 0.05 else &"")
+		return
+	if is_instance_valid(_parked):
+		if _player.vehicle and _player.vehicle.load_pallet == _parked:
+			_parked = null
+		elif _player.vehicle:
+			step = {"at": _parked.global_position, "sign": &"palette", "good": &""}
 	if step.at != _goal:
 		_goal = step.at
 		_path = PackedVector3Array()
@@ -157,7 +288,22 @@ func _play() -> void:
 		_walk(step)
 
 
+## Stufe 3 fährt von selbst mit, davor muss man rufen.
+func _wants_jack() -> bool:
+	var summon := _game.summon
+	return _call in [1, 2] and summon.jack != null and summon.jack.load_pallet != null and summon.state == Summon.STANDS and _frame > _called + 300 \
+			and summon.jack.load_point().distance_to(_player.global_position) > 5.0
+
+
 func _walk(step: Dictionary) -> void:
+	if _wants_jack():
+		_called = _frame
+		_tap("↑" if _pad else "C", 3)
+		return
+	if step.sign == &"abstellen" and not step.has("wrong") and _player.carried and Goods.is_pack(_player.carried.back()):
+		_stack(step)
+		return
+	_tries = 0
 	var to: Vector3 = step.at - _player.global_position
 	to.y = 0.0
 	# Greifen, sobald man davor steht, hinsieht und eine Taste leuchtet.
@@ -182,18 +328,113 @@ func _walk(step: Dictionary) -> void:
 	# Steht etwas im Weg, das der Wegeplan nicht kennt (das eigene Fahrzeug): seitlich vorbei.
 	_stuck = _stuck + 1 if _player.global_position.distance_to(_last) < 0.01 else maxi(_stuck - 1, 0)
 	_last = _player.global_position
+	# Hilft das nicht, einen Schritt zurück: Zwischen Fahrzeug und Pfosten kommt man nur so wieder heraus.
 	if _stuck > 40:
 		_aside = 60
 		_stuck = 0
+		_tight = _tight + 1 if _frame - _wedged < 300 else 0
+		_wedged = _frame
 		_side = &"left" if _side == &"right" else &"right"
 	_aside -= 1
+	if _aside > 0 and _tight >= 2:
+		_move(&"back", _side)
+		return
 	_move(&"forward" if absf(off) < 0.5 else &"", _side if _aside > 0 else &"")
+
+
+## Regalware setzen: Der Plan sagt, wohin der nächste Griff gehört. Hinsehen, warten, bis die Vorschau dort gut steht,
+## drücken. Verdeckt etwas den Platz, geht es auf eine andere Seite der Palette.
+func _stack(step: Dictionary) -> void:
+	var pallet: Pallet = null
+	for vehicle: Vehicle in get_nodes_in_group("vehicles"):
+		if vehicle.load_pallet and vehicle.load_pallet.global_position.distance_to(step.at) < 0.5:
+			pallet = vehicle.load_pallet
+	if pallet == null:
+		return
+	var good: StringName = _player.carried.back()
+	var goal := _next_place(pallet, good)
+	if goal == null:
+		print("KEIN PLATZ für %s" % good)
+		_move(&"")
+		return
+	# Erst da, wo man steht, dann von der anderen Seite.
+	var here := (pallet.global_transform.affine_inverse() * _player.global_position).x
+	if _tries == 0 and _wait == 0:
+		_from_side = signf(here)
+	var side := _from_side * (1.0 if _tries % 2 == 0 else -1.0)
+	var stand := pallet.global_transform * Vector3(side * 1.2, 0, [0.0, 0.5, -0.5][_tries / 2 % 3])
+	var away := stand - _player.global_position
+	away.y = 0.0
+	if away.length() > 0.35 and _wait <= 0:
+		_look_to(_next_point(stand) + Vector3.UP * 1.2)
+		var next := _next_point(stand) - _player.global_position
+		var off := wrapf(atan2(-next.x, -next.z) - _player.rig.yaw, -PI, PI)
+		_stuck = _stuck + 1 if _player.global_position.distance_to(_last) < 0.01 else maxi(_stuck - 1, 0)
+		_last = _player.global_position
+		if _stuck > 40:
+			_stuck = 0
+			_aside = 60
+			_side = &"left" if _side == &"right" else &"right"
+			_blocked += 1
+			# Zweimal vergeblich: dann von der anderen Seite.
+			_tries += int(_blocked % 2 == 0)
+		_aside -= 1
+		_move(&"forward" if absf(off) < 0.5 else &"", _side if _aside > 0 else &"")
+		return
+	_wait += 1
+	_move(&"")
+	var aim := _gaze_at(pallet, goal)
+	if aim.is_finite():
+		_look_to(aim, _player.eye())
+	else:
+		_wait += 10
+	var ghost := _player.stacker
+	if ghost.pallet == pallet and _wait > 6 and (ghost.piece.at.distance_to(goal.at) < 0.06 or _tries > 6) and (ghost.verdict.state == Stack.GOOD or _tries > 12 and ghost.can_put()) and _strong():
+		_wait = 0
+		_tries = 0
+		_tap(_hud._prompt_key.text, 3)
+	elif _wait > 30:
+		if ghost.piece:
+			print("%5.1f s      sieht %s bei %s statt %s, Blick %s von %s: %s" % [_frame / 60.0, good, ghost.piece.at, goal.at, aim, pallet.to_local(_player.eye()), ghost.verdict])
+		_wait = 0
+		_tries += 1
+
+
+## Wohin der nächste Griff gehört: in die tiefste Lücke, die ihn gut trägt.
+func _next_place(pallet: Pallet, good: StringName) -> Stack.Piece:
+	return (pallet.stack.copy() if pallet.stack else Stack.new()).place(good, mini(_player.carried.count(good), Stack.grip(good)))
+
+
+## Sucht mit dem Blick, bis die Vorschau dort läge, wie man es mit der Maus täte. INF, wenn der Platz verdeckt ist.
+func _gaze_at(pallet: Pallet, goal: Stack.Piece) -> Vector3:
+	var stack := pallet.stack if pallet.stack else Stack.new()
+	var middle := pallet.global_transform * (goal.at + Vector3.UP * Pallet.SIZE.y)
+	for up: float in [0.0, 0.15, 0.3, 0.45, 0.6, 0.8, 1.0, -0.2, -0.4]:
+		for aside: float in [0.0, -0.15, 0.15, -0.3, 0.3]:
+			var at := middle + Vector3(0, up, 0) + pallet.global_basis.z * aside
+			var spot := Stacker.looked_at(pallet, _player.eye(), (at - _player.eye()).normalized())
+			var there := Stacker._snapped(stack, goal, spot)
+			if Vector2(there.x - goal.at.x, there.z - goal.at.z).length() < 0.03:
+				return at
+	return Vector3.INF
 
 
 ## Gilt der Hinweis unten dem Ding, zu dem der Wegweiser schickt? Wer daneben steht, sieht den der Nachbarpalette.
 func _means(step: Dictionary) -> bool:
 	var text := _hud._prompt_text.text
-	return Goods.title(step.good) + (" abstellen" if step.sign == &"abstellen" else " nehmen") in text if step.good != &"" else "abstellen" in text if step.sign == &"abstellen" else "fahren" in text
+	var wanted := "E  %s abstellen   ·   %s%s" if step.sign == &"abstellen" else "E  %s nehmen   ·   %s%s" if step.good != &"" else "E  %s fahren"
+	# Derselbe Satz, den das Spiel schreibt, in der eingestellten Sprache; ohne Taste und ohne das, was dahinter steht.
+	var words := tr(wanted).trim_prefix("E  ").get_slice("   ·   ", 0)
+	if step.good != &"":
+		return words % Goods.title(step.good) in text
+	return Array(words.split("%s", false)).all(func(part: String) -> bool: return part in text)
+
+
+## Kommt der Abholer gleich? Dann lohnt es, am Tor stehen zu bleiben.
+func _is_early() -> bool:
+	var order: Order = Guide.own_work(_game).get("order")
+	var window := order.quirk(&"fenster") if order else null
+	return window != null and window.wait > 0.0 and window.wait < PATIENCE
 
 
 func _drive(step: Dictionary) -> void:
@@ -206,7 +447,7 @@ func _drive(step: Dictionary) -> void:
 			_tap(_hud._waypoint._key.text, 3)
 		return
 	if _strong():
-		if absf(vehicle.speed) > 0.05:
+		if absf(vehicle.speed) > 0.05 or step.sign == &"verladen" and _is_early():
 			_move(&"brake")
 		else:
 			_tap(_hud._prompt_key.text, 45)
@@ -233,11 +474,34 @@ func _drive(step: Dictionary) -> void:
 	_steer_to(Vector3(step.at.x, 0, maxf(at.z - 3.0, step.at.z - 2.0)), true)
 
 
+## Zu Fuß auch um die abgestellten Fahrzeuge herum: Der Wegeplan kennt sie nicht, und zwischen Ware und BT ist
+## es manchmal zu eng zum Durchgehen.
+func _path_around(from: Vector3, to: Vector3) -> PackedVector3Array:
+	var plan: WalkGrid = _game.crew._grid
+	var blocked: Array[Vector2i] = []
+	for vehicle: Vehicle in get_nodes_in_group("vehicles"):
+		var middle := plan._cell(vehicle.global_position)
+		for x in range(-4, 5):
+			for y in range(-4, 5):
+				var cell := middle + Vector2i(x, y)
+				var local := vehicle.to_local(plan._place(cell)).abs()
+				if local.x < 0.75 and local.z < 1.5 and plan._grid.is_in_boundsv(cell) and not plan._grid.is_point_solid(cell):
+					plan._grid.set_point_solid(cell, true)
+					blocked.append(cell)
+	var result := plan.path(from, to)
+	for cell in blocked:
+		plan._grid.set_point_solid(cell, false)
+	return result if not result.is_empty() else plan.path(from, to)
+
+
 ## Der nächste Punkt auf dem Weg um Regale und Säulen.
 func _next_point(to: Vector3) -> Vector3:
 	var from := _player.vehicle.global_position if _player.vehicle else _player.global_position
-	if _path.is_empty() or _frame % 60 == 0 or _path[-1].distance_to(Vector3(to.x, _path[-1].y, to.z)) > 1.5:
-		_path = _game.crew._grid.path(from, to)
+	# Zu Fuß lange am selben Ziel: Dann bleibt er bei seinem Weg, sonst kreist er um eine Reihe, die von beiden Seiten gleich weit ist.
+	_since = _since + 1 if not _player.vehicle and to.distance_to(_bound) < 0.1 else 0
+	_bound = to
+	if _path.is_empty() or _frame % (300 if _since > 900 else 60) == 0 or _path[-1].distance_to(Vector3(to.x, _path[-1].y, to.z)) > 1.5:
+		_path = _game.crew._grid.path(from, to) if _player.vehicle else _path_around(from, to)
 	var near := 1.6 if _player.vehicle else 0.5
 	while _path.size() > 1 and Vector2(_path[0].x - from.x, _path[0].z - from.z).length() < near:
 		_path.remove_at(0)
@@ -266,13 +530,13 @@ func _steer_to(point: Vector3, back: bool) -> void:
 	var turn := &"left" if off > 0.0 else &"right"
 	if back != other:
 		turn = &"right" if off > 0.0 else &"left"
-	var fast := absf(vehicle.speed) > ((0.9 if back or absf(off) > 0.3 else 1.8) if _gentle else 1.3 if back or absf(off) > 0.5 else 3.0)
+	var fast: bool = absf(vehicle.speed) > ((0.9 if back or absf(off) > 0.3 else 1.8) if _gentle else 1.3 if back or absf(off) > 0.5 else _type[1])
 	_move(&"" if fast else &"back" if back != other else &"forward", turn if absf(off) > 0.06 else &"")
 	_look_to(vehicle.global_position + vehicle.global_basis.z * (5.0 if back else -5.0) + Vector3.UP * 0.8)
 
 
-func _look_to(at: Vector3) -> void:
-	var way := at - _player.rig.camera.global_position
+func _look_to(at: Vector3, from := _player.rig.camera.global_position) -> void:
+	var way := at - from
 	var yaw := wrapf(atan2(-way.x, -way.z) - _player.rig.yaw, -PI, PI)
 	var pitch := atan2(way.y, Vector2(way.x, way.z).length()) - _player.rig.pitch
 	if _pad:

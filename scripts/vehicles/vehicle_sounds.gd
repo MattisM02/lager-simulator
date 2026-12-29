@@ -30,6 +30,8 @@ var _last_speed := 0.0
 var _last_fork := 0.0
 var _rolled_fast := false
 var _was_busy := true
+## Je Achse der Weg seit dem letzten Platschen, INF = zuletzt trocken.
+var _splashed: Array[float] = [INF, INF]
 ## Je Achse die Bodenplatte, auf der sie zuletzt stand.
 var _plates: Array[Vector2i] = []
 
@@ -44,7 +46,7 @@ func _ready() -> void:
 	_roll_out = Noises.loop(self, &"roll_out")
 	_roll_wet = Noises.loop(self, &"roll_wet")
 	if _vehicle.has_motor:
-		motor = Noises.loop(self, &"motor")
+		motor = Noises.loop(self, &"scrub_motor" if _vehicle is Scrubber else &"motor")
 	else:
 		freewheel = Noises.loop(self, &"freewheel")
 	if _vehicle.has_fork:
@@ -63,6 +65,8 @@ func _physics_process(delta: float) -> void:
 	_last_speed = _vehicle.speed
 	_effort = lerpf(_effort, clampf(gain, 0.0, 1.0), 1.0 - exp(-8.0 * delta))
 	_cross_joints(speed)
+	if speed > 0.2:
+		_cross_puddles(speed, speed * delta)
 	# Beim Anhalten fällt die Magnetbremse ein.
 	if speed > 0.5:
 		_rolled_fast = true
@@ -155,6 +159,19 @@ func _hear_fork(delta: float) -> void:
 
 
 ## Jede Achse schlägt einzeln in die Fuge, unbeladen klappert die Gabel dazu.
+## Reifen in einer Lache: platscht beim Hineinfahren und danach alle paar Umdrehungen, aber leiser.
+func _cross_puddles(speed: float, way: float) -> void:
+	for i in 2:
+		var at := _vehicle.to_global(Vector3(0, 0, _vehicle.axle_z - _vehicle.wheelbase * i))
+		if not Spills.is_wet(at):
+			_splashed[i] = INF
+			continue
+		_splashed[i] += way
+		if _splashed[i] > 0.9:
+			Noises.play(self, &"wheel_spill", at, lerpf(-10.0, 0.0, minf(speed / 3.0, 1.0)) - (0.0 if _splashed[i] == INF else 5.0))
+			_splashed[i] = 0.0
+
+
 func _cross_joints(speed: float) -> void:
 	for i in 2:
 		var at := _vehicle.to_global(Vector3(0, 0, _vehicle.axle_z - _vehicle.wheelbase * i))

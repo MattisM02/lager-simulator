@@ -15,6 +15,8 @@ const GROUP_COLORS := {"Geschäft": Ui.ACCENT, "Selbst arbeiten": Color(0.45, 0.
 ## Etwas höher als der Inhalt: Fremde Zeichen machen eine Zeile höher, der Knopf bleibt trotzdem unten.
 const SIZE := Vector2(316, 102)
 const PRICE_SIZE := Vector2(124, 30)
+## Luft links und rechts von der Auskunft auf grünem Grund.
+const WORTH_AIR := 7.0
 
 
 ## Stufen als Punkte; bei vielen Stufen ein durchgehender Balken.
@@ -64,12 +66,14 @@ var _pulse: Tween
 var _state := State.NONE
 var _color: Color
 var _body: HBoxContainer
+var _foot: HBoxContainer
 var _icon: Glyph
 var _now: Label
 var _pips: Pips
 ## Wann der Kauf sein Geld wieder eingespielt hat; beim lohnendsten grün hinterlegt.
 var _worth: Label
 var _worth_text := ""
+var _worth_short := ""
 var _best := false
 var _price: Button
 ## Wie nah das Geld am Preis ist, hinter dem Knopf.
@@ -87,7 +91,9 @@ func _init(upgrade: StringName) -> void:
 	_color = GROUP_COLORS.get(data.group, Ui.ACCENT)
 	custom_minimum_size = SIZE
 	add_theme_stylebox_override("panel", Ui.box(Ui.RAISED, Ui.RADIUS, 10))
-	_body = Ui.row(self, 10)
+	var all := Ui.column(self, 0)
+	_body = Ui.row(all, 10)
+	_foot = Ui.row(all, 10)
 	var tile := Ui.panel(_body, Ui.box(Color(_color, 0.14), 10, 8))
 	tile.size_flags_vertical = SIZE_SHRINK_BEGIN
 	_icon = Glyph.new(id, 30, _color)
@@ -102,7 +108,8 @@ func _init(upgrade: StringName) -> void:
 	# Der Pfeil kommt aus einer höheren Schrift. Der Platz dafür steht immer da, sonst rückt die Zeile von Karte zu Karte.
 	_now.custom_minimum_size.y = 20
 	_now.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var bottom := Ui.row(lines, 10)
+	# Unter dem Zeichen entlang: So hat die Auskunft neben dem Preis Platz.
+	var bottom := _foot
 	bottom.size_flags_vertical = SIZE_EXPAND | SIZE_SHRINK_END
 	var left := Ui.column(bottom, 4)
 	left.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -118,7 +125,7 @@ func _init(upgrade: StringName) -> void:
 	_price.custom_minimum_size = PRICE_SIZE
 	_price.clip_text = true
 	_price.add_theme_font_size_override("font_size", Ui.BODY)
-	_price.add_theme_font_override("font", Ui.font(Ui.BOLD))
+	_price.add_theme_font_override("font", Ui.body_font(Ui.BOLD))
 	_price.pressed.connect(func() -> void: wanted.emit(id))
 	_price.button_down.connect(func() -> void: held.emit(id))
 	_price.button_up.connect(released.emit)
@@ -164,7 +171,7 @@ func refresh(progress: Progress, money: int) -> void:
 	_saved.size = Vector2(PRICE_SIZE.x * clampf(float(money) / price, 0.0, 1.0), PRICE_SIZE.y)
 	match now:
 		State.LOCKED:
-			_now.text = tr("Ab Lagerstufe %d") % Progress.UPGRADES[id].level
+			_now.text = tr("Ab Lagerstufe %d") % progress.needed(id)
 		State.MAXED:
 			_now.text = progress.effect(id, count)
 			_price.text = "MAX"
@@ -195,6 +202,7 @@ const PARTNERS := {&"auftraege": "Kunden", &"personal": "Personal", &"schulung":
 func show_worth(seconds: float, best: bool, partner := &"") -> void:
 	var known := is_finite(seconds) and _state in [State.OPEN, State.DEAR]
 	_worth_text = ("+ %s: %s" % [tr(PARTNERS[partner]), Ui.span(seconds)] if partner else tr("lohnt nach %s") % Ui.span(seconds)) if known else ""
+	_worth_short = Ui.span(seconds) if known else ""
 	if best != _best:
 		_best = best
 		_dress_price()
@@ -206,6 +214,17 @@ func show_worth(seconds: float, best: bool, partner := &"") -> void:
 
 func _show_worth() -> void:
 	_worth.text = _worth_text if chosen else "Empfohlen" if _best else ""
+	# Lieber ein kürzeres Wort als ein abgeschnittenes.
+	if chosen and _worth_text != "" and _width(_worth_text) > _worth_room():
+		_worth.text = _worth_short
+
+
+func _width(text: String) -> float:
+	return Ui.width(text, Ui.TINY, Ui.font(Ui.BOLD))
+
+
+func _worth_room() -> float:
+	return custom_minimum_size.x - 20.0 - PRICE_SIZE.x - 10.0 - WORTH_AIR * 2.0
 
 
 ## Gekauft: Die Karte federt und leuchtet, die neue Wirkung wird golden,
@@ -252,7 +271,8 @@ func _show_gain(income: float) -> void:
 
 func _dress() -> void:
 	var locked := _state == State.LOCKED
-	_body.modulate.a = 0.5 if locked else 1.0
+	_body.modulate.a = 0.78 if locked else 1.0
+	_foot.modulate.a = _body.modulate.a
 	_icon.id = &"schloss" if locked else id
 	_icon.color = Ui.TEXT if locked else _color
 	_now.add_theme_color_override("font_color", Ui.MONEY if _state == State.MAXED else Ui.MUTED)

@@ -3,7 +3,7 @@
 python tools/make_sounds.py <Ordner mit <Nummer>.wav aus FSD50K> [Name ...]
 
 Welche Aufnahme wofür steht und woher sie kommt: assets/sounds/HERKUNFT.md. Im Spiel wird nichts davon gebraucht.
-Kurze Geräusche werden WAV mit Varianten (_1, _2 …), Schleifen OGG. Die Schleifen entstehen auf einem
+Kurze Geräusche haben Varianten (_1, _2 …), Häufiges als WAV, der Rest und Schleifen als OGG. Die Schleifen entstehen auf einem
 Kreis (Ende = Anfang), deshalb gibt es keine Naht. Alle sind gleich laut; das Verhältnis steht in noises.gd.
 """
 import os
@@ -147,21 +147,24 @@ def rms(x):
 
 
 # Gleichmäßige Töne haben kaum Spitzen und lägen sonst zu nah am Rauschen. In den Tabellen im Spiel abgezogen.
-HIGHER = {"gull": 5, "ui_rush": 5}
+HIGHER = {"gull": 5, "ui_rush": 5, "jack_answer": 5, "jack_stop": 5, "blinker": -8}
 
 
-# Lange Einzelgeräusche als OGG, sonst werden die Dateien zu groß.
-LONG = {"far", "far_beep", "coffee", "bird", "gull", "car_start", "clothes", "spill", "fizz", "scrub_stop", "tank_drain", "bottles_break",
-        "bottle_break", "shards", "bin_glass", "sweep", "wobble", "wheel_spill", "layer_full", "scrub_key", "bin_throw"}
+# Was oft oder mehrfach zugleich losgeht, bleibt WAV: Ein OGG zu starten kostet Godot bis zu 0,7 ms, ein WAV fast nichts.
+# Seltenes und Schleifen werden OGG, das ist etwa ein Sechstel so groß.
+PLAIN = {"crate", "crate_put", "crate_wood", "step", "step_out", "step_wet", "step_spill", "joint", "drip", "brake", "clank", "wood",
+         "put_box", "put_carton", "put_cans", "put_rolls", "put_sack", "put_shrink", "collapse", "impact", "carton", "rattle_hit",
+         "glass", "stair", "bottle_break", "wobble",
+         "drop_carton", "put_empty", "put_glass", "drop_glass", "drop_box", "drop_crate", "drop_shrink", "drop_cans", "drop_sack", "put_pouch", "drop_pouch", "slide_carton", "slide_crate", "slide_foil"}
 
 
 def save(name, x, loop):
-    ogg = loop or name.rsplit("_", 1)[0] in LONG
+    ogg = loop or not (name.startswith("ui_") or name.rsplit("_", 1)[0] in PLAIN)
     # Stille davor und dahinter, sonst läuft der Filter am Ende in den Anfang.
     x = band(x, 25.0) if loop else band(np.pad(x, SR // 4), 25.0)[SR // 4:-SR // 4]
     heard = ear(x)
     if loop:
-        x = x * 10**(-23 / 20) / rms(heard)
+        x = x * 10**((HIGHER.get(name, 0) - 23) / 20) / rms(heard)
     else:
         n = int(0.05 * SR)
         power = np.convolve(np.pad(heard, (0, n))**2, np.ones(n) / n, "valid")
@@ -289,7 +292,7 @@ def step_out():
 
 def joint():
     """Eine harte Rolle fällt in die Bodenfuge."""
-    for i in range(6):
+    for i in range(3):
         k = rng.uniform(0.9, 1.12)
         yield mix(0.22, (0, 0.8, hit(105055, [0.413, 0.372, 0.435][i % 3], 0.13, 0.85 * k, 90, 9000)), (0, 0.5, modes(0.14, [[118, 0.8, 42], [236, 0.4, 55], [610, 0.14, 90]])),
                   (0.012, 0.12, hit(386218, 0.21, 0.12, 0.8 * k, 500, 8000)))
@@ -297,10 +300,9 @@ def joint():
 
 def brake():
     """Die Magnetbremse fällt ein: zwei trockene Klacks."""
-    for i in range(3):
-        k = rng.uniform(0.94, 1.06)
-        click = modes(0.09, [[390, 0.7, 75], [1130, 0.5, 95], [2470, 0.35, 130]])
-        yield mix(0.2, (0, 0.7, click), (0, 0.3, hit(386402, 0.28, 0.09, 1.1 * k, 200, 8000)), (0.022, 0.5, click), (0.022, 0.4, modes(0.1, [[130, 0.8, 50]])))
+    for k, gap in [(1.0, 0.022), (0.86, 0.034), (1.14, 0.015)]:
+        click = modes(0.09, [[390 * k, 0.7, 75], [1130 * k, 0.5, 95], [2470 * k, 0.35, 130]])
+        yield mix(0.2, (0, 0.7, click), (0, 0.3, hit(386402, 0.28, 0.09, 1.1 * k, 200, 8000)), (gap, 0.5, click), (gap, 0.4, modes(0.1, [[130, 0.8, 50]])))
 
 
 def impact():
@@ -338,7 +340,7 @@ def honk():
 
 def hiss():
     """Druckluftbremse eines Lkw: Knall des Ventils, dann entweicht Luft."""
-    for k in (1.0, 0.86):
+    for k in (1.0, 0.72):
         t = np.arange(int(1.5 * SR)) / SR
         air = band(noise(1.5), 900 * k, 9000 * k) * (np.exp(-t * 3.4 / k) + 0.25 * np.exp(-t * 1.4)) * wander(len(t), 60, 0.2)
         soda = band(clip(398077, 0.9, 1.5), 700)
@@ -697,7 +699,7 @@ def keys():
 
 def stair():
     """Schritt auf einer Treppenstufe aus Gitterrost, das Geländer singt leise mit."""
-    for i in range(6):
+    for i in range(4):
         k = rng.uniform(0.92, 1.08)
         number, at = [(421134, 0.04), (421147, 0.02), (421141, 0.78)][i % 3]
         ring = modes(0.6, [[187 * k, 0.6, 10], [313 * k, 0.5, 12], [548 * k, 0.35, 15], [971 * k, 0.2, 20], [1730 * k, 0.1, 26]], 0.05)
@@ -867,11 +869,14 @@ def shards():
 
 
 def spill():
-    """Es läuft aus: gluckert aus dem Hals und breitet sich aus."""
-    for at, begin in [(8.2, 0.0), (1.2, 0.6), (9.6, 0.3)]:
-        glug = fade(band(clip(411761, at, 2.6), 150, 4000), 0.03, 1.2)
-        flow = fade(band(clip(417752, 0.3 + begin, 2.4), 300, 6000), 0.05, 1.8)
-        yield mix(3.0, (0.0, 0.7, unit(glug)), (0.05, 0.5, unit(flow)))
+    """Der Rest läuft auf den Beton: kurzer Schwall, dann rieselt es gleichmäßig und versiegt. Nichts gluckert."""
+    for i, (begin, k) in enumerate([(2.0, 1.0), (7.5, 0.9), (13.0, 1.1)]):
+        t = np.arange(int(2.6 * SR)) / SR
+        run = band(speed(clip(202529, begin, 3.2), k), 450, 9000)[:len(t)]
+        run = unit(run) * np.minimum(t / 0.05, 1) * (np.exp(-t * 2.4) * 0.9 + 0.12 * np.exp(-t * 0.9))
+        gush = band(noise(0.7) * wander(int(0.7 * SR), 30, 0.7), 300 * k, 4200) * np.exp(-np.arange(int(0.7 * SR)) / SR * 7)
+        drops = [(0.4 + 1.9 * rng.random()**1.4, rng.uniform(0.04, 0.14), band(noise(0.03), 1200, 7000) * np.exp(-np.arange(int(0.03 * SR)) / SR * 160)) for _ in range(14)]
+        yield fade(mix(2.6, (0.0, 0.55, unit(gush)), (0.03, 0.8, run), *[(at, level, unit(drop)) for at, level, drop in drops]), 0.004, 0.5)
 
 
 def drip():
@@ -881,13 +886,12 @@ def drip():
 
 
 def fizz():
-    """Sprudel: Druck entweicht, dann perlt es aus."""
+    """Sprudel: Druck entweicht, dann perlt es fein aus."""
     for i, k in enumerate([1.0, 1.12, 0.9]):
         t = np.arange(int(3.0 * SR)) / SR
         gas = band(noise(3.0), 2600 * k, 14000) * (0.9 * np.exp(-t * 7) + 0.12 * np.exp(-t * 1.1)) * np.minimum(t / 0.01, 1)
         pearls = np.where(rng.random(len(t)) < 0.004 * np.exp(-t * 0.8), rng.uniform(-1, 1, len(t)), 0)
-        water = fade(band(clip(386438, 4.0 + i, 2.9), 1500, 12000), 0.3, 1.5)
-        yield mix(3.0, (0, 0.7, unit(gas)), (0, 0.35, unit(band(pearls, 2500, 13000))), (0, 0.2, unit(water)))
+        yield mix(3.0, (0, 0.7, unit(gas)), (0, 0.35, unit(band(pearls, 2500, 13000))))
 
 
 def step_spill():
@@ -940,22 +944,38 @@ def squeegee():
                   (0.31, 0.3, hit(*KNOCKS[i + 1], 0.15, 0.8 * k, 80, 2000)))
 
 
+def vacuum(at, length):
+    """Echter Staubsauger, etwas tiefer als aufgenommen: ein großes Gerät. Der eine Pfeifton trägt sonst alles andere."""
+    x = speed(clip(146200, at, length), 0.92)
+    return x - 0.6 * band(x, 440, 600)
+
+
+def rush(length):
+    """Luftrauschen eines zweiten echten Saugers, das breite Zischen über dem Motorton."""
+    x = band(grains(length, [clip(386774, 1.7, 3.6)], 1.2, (0.94, 0.96)), 700, 11000)
+    # Aus dem Gehäuse kommen die Höhen leicht gedämpft.
+    return x - 0.35 * band(x, 4500, 11000)
+
+
 def scrub_stop():
-    """Der Sauger läuft aus."""
-    yield fade(band(clip(317444, 2.9, 3.0), 60, 9000), 0.02, 1.4)
-    yield fade(speed(band(clip(317444, 2.9, 3.0), 60, 9000), 0.92), 0.02, 1.5)
+    """Der Sauger läuft aus: dieselbe Aufnahme wie die Schleife, zweimal abgeschaltet."""
+    for at in (11.55, 23.1):
+        x = vacuum(at, 2.6)
+        air = rush(len(x) / SR + 0.1)[:len(x)]
+        yield fade(x / rms(x[:SR // 4]) + AIR * air / rms(air) * np.exp(-np.arange(len(x)) / SR * 2.2), 0.03, 0.8)
+
+
+# So laut ist das Luftrauschen gegen den Motor.
+AIR = 0.9
 
 
 def tank_drain():
-    """Schmutzwasser läuft aus dem Schlauch in den Abfluss und gluckert leer."""
-    for begin in (0.0, 0.5):
-        rush = fade(band(clip(417992, 0.35 + begin, 2.6), 200, 5000), 0.1, 1.2)
-        flow = fade(grains(5.0, [clip(399137, 0.5, 9.0)], 0.4), 0.3, 2.0)
-        glug = fade(band(clip(411761, 8.0 + begin, 4.0), 120, 2500), 0.8, 0.5)
-        yield mix(6.0, (0.0, 0.5, unit(rush)), (0.2, 0.5, unit(flow)), (1.8, 0.7, unit(glug)))
+    """Schmutzwasser läuft aus dem Schlauch in den Abfluss, nur ab und zu ein Gluckser."""
+    flow = band(grains(6.0, [clip(202529, 1.0, 14.0)], 0.8), 350, 6500)
+    pipe = band(grains(6.0, [clip(417992, 0.5, 2.0)], 0.6), 250, 2500)
+    glug = band(grains(6.0, [clip(411761, 8.0, 4.0)], 0.9), 150, 1800) * np.maximum(wander(6 * SR, 5, 1.2) - 0.8, 0)
+    return flow / rms(flow) + 0.5 * pipe / rms(pipe) + 0.25 * glug / rms(glug)
 
-
-# ---- Stapeln: jede Bauform sitzt anders. Dasselbe tiefer und lauter gespielt ist der Aufprall. ----
 
 def thump(k, soft=1.0):
     """Gewicht setzt sich, ohne zu klingen."""
@@ -970,8 +990,8 @@ def put_carton():
 
 def put_shrink():
     """Sechserpack in Folie: PET gibt nach, die Folie knistert."""
-    for i in range(5):
-        k = rng.uniform(0.93, 1.08)
+    for i in range(3):
+        k = [1.0, 0.86, 1.16][i]
         crackle = fade(unit(band(clip(388572, 0.4 + 0.9 * i, 0.3), 1200, 13000)), 0.01, 0.2)
         yield mix(0.45, (0.0, 0.35, crackle), (0.02, 0.7, thump(1.2 * k)), (0.02, 0.6, plastic(0.75 * k)), (0.05, 0.4, hit(13842, 1.05, 0.2, k, 300)))
 
@@ -986,8 +1006,8 @@ def put_box():
 
 def put_sack():
     """Sack Mehl oder Reis: dumpf, der Inhalt rutscht nach."""
-    for i in range(5):
-        k = rng.uniform(0.92, 1.1)
+    for i in range(3):
+        k = [1.0, 0.82, 1.2][i]
         t = np.arange(int(0.35 * SR)) / SR
         slide = unit(band(noise(0.35) * wander(len(t), 30, 0.7), 1500, 8000)) * np.minimum(t / 0.03, 1) * np.exp(-t * 14)
         yield mix(0.5, (0.0, 0.9, thump(0.85 * k, 0.7)), (0.0, 0.45, hit(409608, 0.05, 0.2, 0.7 * k, 150, 3500)), (0.02, 0.3, slide), (0.01, 0.12, hit(388650, 0.02, 0.2, 0.8 * k, 1500)))
@@ -1038,14 +1058,11 @@ def wobble():
 # ---- Schleifen der Scheuersaugmaschine ----
 
 def scrub_motor():
-    """Alter Fahrmotor: Getriebe heult, die Bürstenkohlen kratzen, im Takt eiert ein Lager."""
-    n = int(6.0 * SR)
-    turn = np.arange(n) / n * 2 * np.pi
-    howl = tones(6.0, 148, [[1, 0.7], [2, 0.6], [3, 0.45], [5.5, 0.35], [7, 0.2], [11, 0.12]], 0.006)
-    real = grains(6.0, [clip(329611)], 0.5)
-    grit = band(noise(6.0) * (0.6 + 0.4 * np.sign(np.sin(turn * 6 * 37))), 1500, 7000)
-    x = howl / rms(howl) + 0.7 * real / rms(real) + 0.22 * grit / rms(grit)
-    return x * (1 + 0.16 * np.sin(turn * 6 * 4) + 0.07 * np.sin(turn * 6 * 8 + 1))
+    """Alter Fahrmotor, fast nur Getriebe und Rollen; er steht hinter dem Sauger zurück."""
+    real = band(grains(6.0, [clip(329611, 2.65, 2.7)], 0.5, (0.8, 0.82), 0.9), 90, 2600)
+    howl = tones(6.0, 148, [[1, 0.7], [2, 0.5], [3, 0.2]], 0.006)
+    x = real / rms(real) + 0.35 * howl / rms(howl)
+    return x * (1 + 0.1 * np.sin(np.arange(len(x)) / len(x) * 2 * np.pi * 24))
 
 
 def scrub_brush():
@@ -1059,16 +1076,302 @@ def scrub_brush():
 
 
 def scrub_vac():
-    """Sauger, trocken: Turbine und Luft."""
-    return band(circle(clip(317444, 0.9, 2.1), 1.5, 0.35), 60, 9000)
+    """Sauger: Motor zehn Sekunden am Stück aus einer echten Aufnahme, darüber die Luft."""
+    x = vacuum(1.5, 10.2)
+    x = circle(x, len(x) / SR - 0.9, 0.8)
+    air = rush(len(x) / SR + 1e-6)
+    return x / rms(x) + AIR * np.resize(air, len(x)) / rms(air)
 
 
 def scrub_vac_wet():
-    """Sauger zieht Wasser: es schlürft und röchelt im Rohr."""
-    air = band(grains(8.0, [clip(317444, 1.0, 1.9)], 0.5, (0.93, 0.98)), 60, 6000)
-    slurp = grains(8.0, [clip(411761, 7.8, 4.4), clip(411761, 0.5, 4.2)], 0.45, (1.2, 1.7), 0.4)
-    spray = band(grains(8.0, [clip(417752, 0.6, 1.8)], 0.4), 900, 7000)
-    return air / rms(air) + 1.1 * slurp / rms(slurp) + 0.5 * spray / rms(spray) * wander(8 * SR, 31, 0.8)
+    """Die Lippe zieht Wasser: derselbe Sauger unter Last, im Rohr reißt die Luft ab und spritzt."""
+    x = scrub_vac()
+    n = len(x)
+    torn = np.maximum(wander(n, int(n / SR * 13), 0.9), 0)
+    spray = band(noise(n / SR + 0.1)[:n], 500, 5500) * torn**2
+    slurp = band(np.concatenate([x[SR:], x[:SR]]), 250, 1600) * np.maximum(wander(n, int(n / SR * 9), 0.9), 0)
+    y = x / rms(x) + 0.5 * spray / rms(spray) + 0.6 * slurp / rms(slurp)
+    # Die Naht an eine Stelle ohne Spritzer legen.
+    calm = int(np.argmin(np.convolve(torn[SR:-SR], np.ones(SR // 5), "valid"))) + SR + SR // 10
+    return np.concatenate([y[calm:], y[:calm]])
+
+
+# ---- Runde 4: Tagesablauf, Besprechung, Büro, Heimfahrt, gerufene Ameise ----
+
+VOWELS = {"m": [(260, 1.0), (1100, 0.05), (2200, 0.02)], "a": [(700, 1.0), (1150, 0.5), (2500, 0.12)], "o": [(430, 1.0), (820, 0.45), (2400, 0.08)],
+          "e": [(400, 1.0), (1900, 0.3), (2550, 0.15)]}
+
+
+def voice(pitch, length, first, last):
+    """Künstlicher Laut aus Stimmbandimpulsen und Resonanzen: „mhm“, „jo“. Gehört niemandem und sagt nichts."""
+    n = int(length * SR)
+    t = np.linspace(0, 1, n)
+    hertz = pitch * np.interp(t, *zip(*[(0, 1.0), (0.35, 0.9), (0.55, 0.88), (0.8, 1.12), (1, 1.02)])) * (1 + 0.012 * np.interp(t, np.linspace(0, 1, 12), rng.uniform(-1, 1, 12)))
+    cycle = np.cumsum(hertz) / SR
+    source = np.zeros(n)
+    for k in range(1, int(3800 / pitch)):
+        source += np.sin(2 * np.pi * k * cycle + rng.uniform(0, 0.4)) / k**1.25
+    source += 0.04 * rng.standard_normal(n)
+    parts = []
+    for name in (first, last):
+        f = np.maximum(np.fft.rfftfreq(n, 1 / SR), 1)
+        gain = sum(level / (1 + ((f - at) / (60 + at * 0.09))**2) for at, level in VOWELS[name])
+        parts.append(np.fft.irfft(np.fft.rfft(source) * gain, n))
+    blend = 1 / (1 + np.exp(-(t - 0.45) * 22))
+    dip = 1 - 0.75 * np.exp(-((t - 0.45) / 0.06)**2)
+    return unit(fade((parts[0] * (1 - blend) + parts[1] * blend) * dip, 0.04, 0.12))
+
+
+def agree():
+    """Das Team stimmt zu: mehrere brummen durcheinander."""
+    for people in (3, 5, 4, 6):
+        layers = []
+        for i in range(people):
+            low = rng.random() < 0.6
+            pitch = rng.uniform(95, 135) if low else rng.uniform(170, 230)
+            layers.append((rng.uniform(0, 0.4), rng.uniform(0.4, 0.9), band(voice(pitch, rng.uniform(0.32, 0.6), "m", rng.choice(["m", "m", "a", "o"])), 90, rng.uniform(1800, 3800))))
+        yield mix(1.1, *layers)
+
+
+def meeting():
+    """Kleine Runde vor der Besprechung: Gemurmel aus Schnipseln, zu kurz und zu dumpf für Worte."""
+    people = [clip(260123), speed(clip(260122), 0.94)]
+    x = band(grains(14.0, people, 0.42, (0.9, 1.1), 0.35), 130, 1500) + 0.5 * band(grains(14.0, people, 0.3, (0.96, 1.18), 0.2), 200, 1900)
+    x = x / rms(x) * wander(len(x), 11, 0.45)
+    for at in (3.1, 8.4, 11.9):
+        foot = hit(STEPS[int(at) % len(STEPS)], 0.0, 0.2, 0.9, 90, 3500) * 1.1
+        x[(int(at * SR) + np.arange(len(foot))) % len(x)] += foot
+    return x
+
+
+def typing():
+    """Ein paar Anschläge auf der Tastatur, am Ende die große Taste."""
+    for i, begin in enumerate([0.0, 0.9, 1.7]):
+        keys = band(clip(423648, [0.03, 0.55, 1.1][i], [1.35, 0.95, 1.3][i]), 180, 9000)
+        end = len(keys) / SR
+        yield mix(end + 0.5, (0.0, 0.8, unit(fade(speed(keys, [1.0, 0.94, 1.06][i]), 0.01, 0.05))), (end + 0.12, 0.6, hit(389512, 0.39, 0.2, 1.05, 150, 9000)))
+
+
+def chair():
+    """Bürostuhl: Rollen, Polster gibt nach, die Feder knarrt."""
+    for i, (number, at, length) in enumerate([(371023, 0.62, 0.65), (400385, 3.3, 0.7), (264154, 0.04, 0.42)]):
+        yield mix(1.0, (0.0, 0.4, hit(105055, 0.41, 0.15, 0.7, 80, 2500)), (0.06, 0.45, unit(fade(band(noise(0.35), 150, 1200), 0.05, 0.25))), (0.16, 0.6, unit(fade(band(clip(number, at, length), 200, 6000), 0.02, 0.2))))
+
+
+def lights_on():
+    """Hallenleuchten gehen Reihe für Reihe an: Schütz, dann brummen und klicken die Röhren."""
+    for rows in (4, 5):
+        layers = []
+        for i in range(rows):
+            start = 0.42 * i + rng.uniform(0, 0.05)
+            layers.append((start, 0.9 * 0.85**i, hit(386402, 0.0, 0.1, 0.62, 80, 3500 - 450 * i)))
+            for _ in range(3):
+                layers.append((start + rng.uniform(0.1, 0.4), 0.12, modes(0.05, [[2900, 0.6, 130], [4300, 0.4, 150]])))
+        hum = fade(tones(2.6, 100, [(1, 0.6), (2, 0.5), (3, 0.3), (5, 0.15)], 0.0), 0.8, 0.9)
+        yield mix(2.8, (0.1, 0.12, unit(hum)), *layers)
+
+
+def shift_bell():
+    """Pausenklingel an der Hallenwand, elektrisch und kurz."""
+    for i, k in enumerate([1.0, 0.93]):
+        strokes = [(0.055 * j, 0.7 + 0.2 * (j % 2), modes(0.5, [[1240 * k, 0.8, 9], [2570 * k, 0.6, 12], [3890 * k, 0.4, 16], [5480 * k, 0.2, 24]], 0.001)) for j in range(20)]
+        yield fade(mix(1.8, *strokes), 0.002, 0.5)
+
+
+def bustle():
+    """Betrieb im Hintergrund: Rollen, Stimmen und Paletten irgendwo zwischen den Regalen, alles dumpf."""
+    length = 24.0
+    n = int(length * SR)
+    rolls = band(grains(length, [clip(105053)], 0.8), 70, 700)
+    people = band(grains(length, [clip(260123), clip(260122)], 0.5, (0.9, 1.05), 0.4), 150, 900)
+    x = rolls / rms(rolls) * wander(n, 9, 0.7) + 0.5 * people / rms(people) * wander(n, 7, 0.8)
+    pieces = [band(p, 60, 1100) for p in list(crate_put()) + list(pallet_down())]
+    for at in np.arange(1.0, length, 1.9) + rng.uniform(-0.7, 0.7, len(np.arange(1.0, length, 1.9))):
+        thud = fade(unit(pieces[rng.integers(len(pieces))]), 0.01, 0.12) * rng.uniform(0.8, 2.2)
+        x[(int(at * SR) + np.arange(len(thud))) % n] += thud
+    return x
+
+
+def car_inside():
+    """Heimfahrt im Auto: Motor, Reifen und Wind, durch Blech und Dämmung."""
+    ride = band(grains(12.0, [clip(404975, 8.0, 15.0)], 2.0, (0.99, 1.01), 0.5), 45, 1400)
+    tyres = band(noise(len(ride) / SR + 0.1)[:len(ride)], 120, 700) * wander(len(ride), 17, 0.25)
+    return ride / rms(ride) + 0.35 * tyres / rms(tyres)
+
+
+def rain_car():
+    """Regen auf dem Autodach, von innen."""
+    x = band(circle(clip(420469, 5.0, 14.0), 12.0, 0.8), 90, 6000)
+    drops = np.zeros(len(x))
+    for at in rng.integers(0, len(x), 260):
+        drop = modes(0.05, [[rng.uniform(260, 620), 0.8, 90], [rng.uniform(900, 1700), 0.4, 140]], 0.05) * rng.uniform(0.1, 1)**2
+        drops[(at + np.arange(len(drop))) % len(x)] += drop
+    return x / rms(x) + 0.5 * drops / rms(drops)
+
+
+def wipers():
+    """Scheibenwischer: hin, her, Pause."""
+    n = int(6.0 * SR)
+    x = np.zeros(n)
+    for i in range(5):
+        for start, factor, level in [(0.0, 1.0, 1.0), (0.52, 0.93, 0.8)]:
+            t = np.linspace(0, 1, int(0.42 * SR))
+            rub = band(rng.standard_normal(len(t)), 250, 1500) * np.sin(np.pi * t)**1.5
+            stroke = mix(0.55, (0.0, 0.55 * level, unit(rub)), (0.38, 0.6 * level, hit(349188, 0.52, 0.12, factor, 70, 2200)))
+            x[(int((1.2 * i + start + 0.06) * SR) + np.arange(len(stroke))) % n] += stroke
+    return x
+
+
+def blinker():
+    """Blinker im Armaturenbrett: Relais an, Relais aus."""
+    n = int(2.8 * SR)
+    x = np.zeros(n)
+    for i in range(8):
+        tick = hit(414763, 0.145, 0.08, 1.25 if i % 2 else 1.0, 300, 7000) * (0.75 if i % 2 else 1.0)
+        x[(int(0.35 * i * SR) + np.arange(len(tick))) % n] += tick
+    return x
+
+
+def jack_answer():
+    """Die gerufene Ameise bestätigt: zwei kurze, freundliche Töne."""
+    for low, high in [(1320, 1760), (1245, 1865)]:
+        yield mix(0.32, (0.0, 0.7, pip(low, 0.08)), (0.13, 0.8, pip(high, 0.11)))
+
+
+def jack_stop():
+    """Sie ist da: die Bremse fällt ein, ein einzelner tiefer Ton."""
+    for i, tone in enumerate([1320, 1245]):
+        yield mix(0.45, (0.0, 0.6, list(brake())[i]), (0.12, 0.45, pip(tone, 0.16)))
+
+
+def jack_drive():
+    """Fahrton ohne Fahrer: ruhig und langsam, der Motor surrt nur, die Rollen laufen leise mit."""
+    x = band(grains(6.0, [clip(329611, 2.65, 2.7)], 0.6, (0.6, 0.62), 0.9), 90, 2200)
+    x -= 0.8 * band(x, 330, 540, 0.05)
+    tone = tones(6.0, 74, [(1, 0.5), (2, 0.5), (4, 0.2), (5.4, 0.18)], 0.001)
+    rolls = band(grains(6.0, [clip(105053)], 0.6), 90, 800)
+    return 0.6 * x / rms(x) + 0.5 * tone / rms(tone) + 0.45 * rolls / rms(rolls)
+
+
+# ---- Runde 6: Packungen fallen, prallen auf und rutschen ----
+
+# Echte Kartons, die auf den Boden fallen; Weinflaschen, die aneinanderstoßen; Dosen, die in eine Kiste fliegen; ein Plastiksack.
+FALLS = [(215473, 0.98), (215473, 4.67), (215472, 2.44), (215472, 6.83)]
+CLINKS = [(253337, 0.94), (253337, 1.87), (253337, 2.88), (253337, 5.3), (253337, 6.0), (253337, 9.77), (419471, 1.26), (419471, 5.17)]
+TINS = [(141680, 1.96), (141680, 3.76), (141680, 6.42), (141680, 9.65)]
+BAGS = [(178846, 2.03), (178846, 6.12), (178846, 8.16)]
+
+
+def clinks(count, spread, loud, k):
+    """Flaschen und Gläser stoßen im Karton aneinander, ohne zu brechen."""
+    picks = rng.permutation(len(CLINKS))
+    return [(0.012 + spread * rng.random()**1.6, loud * rng.uniform(0.5, 1), hit(*CLINKS[picks[i % len(CLINKS)]], 0.22, k * rng.uniform(0.92, 1.1), 700, 9000)) for i in range(count)]
+
+
+def drop_carton():
+    """Voller Karton knallt auf den Boden."""
+    for i, k in enumerate([1.0, 0.92, 1.06, 0.97]):
+        yield mix(0.6, (0.0, 0.9, hit(*FALLS[i], 0.5, 0.9 * k, 50)), (0.0, 0.55, thump(0.8 * k)), (0.02, 0.3, hit(*CARTON[i], 0.25, 0.8 * k, 200)))
+
+
+def put_empty():
+    """Leerer Karton: hohl und leicht, fast nur Pappe."""
+    for i, at in enumerate([0.27, 0.83, 1.27]):
+        k = [1.0, 1.1, 0.93][i]
+        yield mix(0.35, (0.0, 0.6, hit(364734, at, 0.2, 1.1 * k, 220, 8000)), (0.0, 0.5, hit(*CARTON[i + 3], 0.2, 1.35 * k, 260)), (0.0, 0.25, modes(0.12, [[210 * k, 0.7, 45], [390 * k, 0.4, 55]], 0.05)))
+
+
+def put_glass():
+    """Karton mit Flaschen oder Gläsern, abgesetzt: Pappe, dazu ein, zwei leise Klirrer."""
+    for i in range(4):
+        k = [1.0, 0.9, 1.08, 0.95][i]
+        yield mix(0.45, (0.0, 0.7, hit(*CARTON[i], 0.24, 0.85 * k, 80, 7000)), (0.0, 0.4, thump(0.95 * k)), *clinks(2, 0.06, 0.22, k))
+
+
+def drop_glass():
+    """Dasselbe hart: es klirrt durcheinander, aber nichts bricht."""
+    for i in range(4):
+        k = [1.0, 0.92, 1.07, 0.96][i]
+        yield mix(0.7, (0.0, 0.8, hit(*FALLS[(i + 1) % 4], 0.45, 0.95 * k, 60, 8000)), (0.0, 0.5, thump(0.85 * k)), *clinks(7, 0.2, 0.5, k))
+
+
+def drop_box():
+    """Getränkekasten fällt: Kunststoff schlägt auf, kippelt nach, die Flaschen scheppern."""
+    for i in range(3):
+        k = [1.0, 0.9, 1.1][i]
+        body = mix(0.3, (0.0, 0.8, hit(426266, DRAWER[i], 0.22, 0.6 * k, 80)), (0.0, 0.8, plastic(0.65 * k)), (0.0, 0.6, thump(0.75 * k)))
+        yield mix(0.8, (0.0, 0.9, body), (rng.uniform(0.13, 0.18), 0.4, speed(body, 1.15)), *clinks(8, 0.3, 0.45, 0.95 * k))
+
+
+def drop_crate():
+    """Leere oder volle Klappkiste aus Kunststoff schlägt auf und springt einmal nach."""
+    for i in range(4):
+        k = [1.0, 0.9, 1.1, 0.95][i]
+        body = mix(0.3, (0.0, 0.9, hit(426266, DRAWER[i + 1], 0.24, 0.72 * k, 90)), (0.0, 0.8, plastic(0.8 * k)), (0.0, 0.45, thump(0.85 * k)))
+        yield mix(0.65, (0.0, 0.9, body), (rng.uniform(0.11, 0.17), 0.35, speed(body, 1.2)), (rng.uniform(0.22, 0.28), 0.12, speed(body, 1.35)))
+
+
+def drop_shrink():
+    """Sechserpack Plastikflaschen prallt auf: dumpf, die Flaschen beulen, die Folie knistert."""
+    for i in range(3):
+        k = [1.0, 0.88, 1.12][i]
+        crackle = fade(unit(band(clip(388572, 2.4 + 0.9 * i, 0.4), 1200, 12000)), 0.004, 0.3)
+        dents = [(0.01 + 0.05 * j + rng.uniform(0, 0.03), 0.4 * 0.7**j, plastic(rng.uniform(0.9, 1.3) * k)) for j in range(4)]
+        yield mix(0.6, (0.0, 0.9, thump(0.9 * k)), (0.0, 0.5, hit(*CARTON[i], 0.2, 0.7 * k, 60, 2500)), (0.01, 0.35, crackle), *dents)
+
+
+def drop_cans():
+    """Tray mit Dosen knallt hin: Blech gegen Blech."""
+    for i in range(4):
+        k = [1.0, 0.93, 1.07, 0.97][i]
+        yield mix(0.65, (0.0, 0.8, hit(*TINS[i], 0.4, 0.9 * k, 90, 11000)), (0.0, 0.5, thump(0.9 * k)), (0.0, 0.45, hit(*FALLS[i], 0.3, k, 60, 5000)))
+
+
+def drop_sack():
+    """Schwerer Sack klatscht auf: dumpf und breit, der Inhalt rutscht nach."""
+    for i in range(3):
+        k = [1.0, 0.86, 1.13][i]
+        t = np.arange(int(0.5 * SR)) / SR
+        settle = unit(band(noise(0.5) * wander(len(t), 45, 0.8), 900, 6000)) * np.minimum(t / 0.04, 1) * np.exp(-t * 9)
+        yield mix(0.65, (0.0, 0.5, thump(0.85 * k, 0.8)), (0.0, 0.8, hit(*BAGS[i], 0.3, 0.7 * k, 60, 3500)), (0.02, 0.28, settle))
+
+
+def put_pouch():
+    """Beutel oder Folienpack: weich, es knistert kurz."""
+    for i, at in enumerate([1.2, 3.1, 4.6]):
+        k = [1.0, 1.1, 0.92][i]
+        yield mix(0.35, (0.0, 0.7, fade(unit(band(clip(400927, at, 0.25), 700, 12000)), 0.006, 0.18)), (0.0, 0.45, thump(1.4 * k)), (0.0, 0.2, hit(388650, 0.02, 0.15, k, 400, 6000)))
+
+
+def drop_pouch():
+    """Folienpack klatscht auf den Boden."""
+    for i, at in enumerate([3.6, 5.2, 6.3]):
+        k = [1.0, 0.9, 1.1][i]
+        yield mix(0.5, (0.0, 0.8, fade(unit(band(clip(400927, at, 0.4), 500, 12000)), 0.002, 0.3)), (0.0, 0.7, thump(1.05 * k)), (0.0, 0.5, hit(*BAGS[i], 0.25, 1.1 * k, 150, 6000)))
+
+
+def scrape(k, low, high, rough, steps):
+    """Reiben auf Beton: Rauschen, das ruckelt. Anfang und Ende weich, damit sich mehrere aneinanderreihen lassen."""
+    x = band(noise(0.55) * np.maximum(wander(int(0.55 * SR), steps, rough), 0.05), low * k, high * k)
+    return fade(unit(x), 0.09, 0.2)
+
+
+def slide_carton():
+    """Karton rutscht über den Boden."""
+    for i, k in enumerate([1.0, 0.85, 1.15]):
+        yield mix(0.55, (0.0, 0.8, scrape(k, 350, 3800, 0.7, 34)), (0.0, 0.3, fade(unit(band(clip(364734, 0.4 + 0.4 * i, 0.5), 250, 5000)), 0.09, 0.2)))
+
+
+def slide_crate():
+    """Kunststoff schabt über Beton, rauer und mit Körper."""
+    for i, k in enumerate([1.0, 0.88, 1.12]):
+        yield mix(0.55, (0.0, 0.7, scrape(k, 600, 6000, 0.95, 60)), (0.0, 0.5, fade(unit(band(speed(clip(188204, 4.0 + 2 * i, 0.6), 1.2 * k), 300, 3000)), 0.09, 0.2)))
+
+
+def slide_foil():
+    """Folie oder Beutel wischt über den Boden."""
+    for i, k in enumerate([1.0, 0.87, 1.14]):
+        yield mix(0.55, (0.0, 0.5, scrape(k, 900, 7000, 0.4, 24)), (0.0, 0.6, fade(unit(band(clip(388572, 3.0 + i, 0.5), 1200, 11000)), 0.09, 0.2)))
 
 
 SHOTS = [crate, crate_put, crate_wood, wood, pallet_up, pallet_down, pallet_rack, step, step_out, joint, brake, impact, clank, honk, hiss, shutter,
@@ -1076,9 +1379,12 @@ SHOTS = [crate, crate_put, crate_wood, wood, pallet_up, pallet_down, pallet_rack
 SHOTS += [rattle_hit, step_wet, bird, gull, door_open, door_close, glass_door, locker_open, locker_close, clothes, punch_clock, coffee, car_door,
           car_start, keys, stair]
 SHOTS += [bottle_break, bottles_break, shards, spill, drip, fizz, step_spill, wheel_spill, sweep, bin_throw, bin_glass, scrub_key, squeegee, scrub_stop,
-          tank_drain, put_carton, put_shrink, put_box, put_sack, put_cans, put_rolls, layer_full, wobble]
+          put_carton, put_shrink, put_box, put_sack, put_cans, put_rolls, layer_full, wobble]
+SHOTS += [agree, typing, chair, lights_on, shift_bell, jack_answer, jack_stop]
+SHOTS += [drop_carton, put_empty, put_glass, drop_glass, drop_box, drop_crate, drop_shrink, drop_cans, drop_sack,
+          put_pouch, drop_pouch, slide_carton, slide_crate, slide_foil]
 UI = [ui_open, ui_close, ui_buy, ui_denied, ui_coin, ui_grip, ui_precise, ui_goal, ui_rush, ui_level]
-LOOPS = [scrub_motor, scrub_brush, scrub_vac, scrub_vac_wet, rattle, roll_wet, wind, crickets, canteen, office,
+LOOPS = [meeting, bustle, car_inside, rain_car, wipers, blinker, jack_drive, scrub_motor, scrub_brush, scrub_vac, scrub_vac_wet, tank_drain, rattle, roll_wet, wind, crickets, canteen, office,
          motor, roll, roll_out, fork, sink, squeal, freewheel, whirr, diesel, beep, road, belt, fan, train, jet, rain, rain_roof, hall, horn]
 
 if __name__ == "__main__":
