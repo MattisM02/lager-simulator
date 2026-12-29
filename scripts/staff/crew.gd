@@ -113,10 +113,24 @@ func picked(order: Order) -> Dictionary:
 ## Die fertig abgestellte Palette dieses Auftrags. Ab jetzt ist sie eine wie jede andere.
 func hand_off(order: Order) -> Pallet:
 	var member := _member_of(order)
-	if member == null or member.picking == null or not member.picking.delivered:
+	if member == null or member.picking == null or not is_instance_valid(member.picking.pallet):
 		return null
-	var pallet := member.picking.pallet
-	member.picking.pallet = null
+	var picking := member.picking
+	var pallet := picking.pallet
+	if not picking.delivered:
+		# Vorgespult: Was er schon hatte, steckt im fertigen Auftrag.
+		member.grip.let_go()
+		member.errand.stop(Duty.REPLACED)
+		if picking.jack.load_pallet == pallet:
+			picking.jack.load_pallet = null
+		picking.pallet = null
+		member.pallet = null
+		pallet.queue_free()
+		return null
+	if not Flow.dispatch:
+		return pallet
+	finished += 1
+	picking.pallet = null
 	member.pallet = null
 	pallet.add_to_group("pallets")
 	pallet.set_carried(false)
@@ -373,6 +387,13 @@ func _go_home(index: int) -> void:
 ## Die Geräte der Packer. Sie gehören nicht zum Fuhrpark, der Spieler führt sie nicht.
 func jacks() -> Array[Vehicle]:
 	return _jacks
+
+
+## Eine Kraft, ihr Gerät oder die Palette, die sie gerade packt.
+func is_ours(thing: Object) -> bool:
+	if thing is Vehicle:
+		return thing in _jacks
+	return thing is CollisionObject3D and thing.collision_layer & Layers.STAFF or _members.any(func(member: CrewMember) -> bool: return thing != null and member.pallet == thing)
 
 
 func _jack_of(member: CrewMember) -> Vehicle:

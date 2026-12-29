@@ -100,12 +100,8 @@ func _next() -> Duty:
 
 ## Am Stapel ist nur für einen Platz, die anderen warten bei ihrem Gerät.
 func _is_my_turn(at: Vector3) -> bool:
-	for block in who.around.blocks:
-		if block.thing is HandJack and block.thing != jack and block.gap(Surroundings.flat(at)) < 2.5:
-			stuck = Duty.NO_SPACE
-			return false
 	for other in game.crew.members():
-		if other != who and other.duty and other.duty.kind == &"holen" and other.picking and is_instance_valid(other.picking.pallet) and other.picking.pallet.global_position.distance_to(at) < 3.0:
+		if other != who and other.duty and other.duty.kind == &"holen" and other.picking and is_instance_valid(other.picking.pallet) and other.jack.load_pallet != other.picking.pallet and other.picking.pallet.global_position.distance_to(at) < 3.0:
 			stuck = Duty.NO_SPACE
 			return false
 	return true
