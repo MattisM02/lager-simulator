@@ -46,6 +46,7 @@ func _run() -> void:
 		while results.size() == number and _frame - from < 60 * 60 * 20:
 			_frame += 1
 			_watch_still()
+			_watch_goal()
 			_tally("kauf" in args)
 			if ("kurz" in args or "bilder" in args) and day.is_working() and _frame / 60.0 - marks.get(&"stempeln", INF) > (5.0 if "bilder" in args else 120.0):
 				day.minutes = maxf(day.minutes, Balance.DAY_END - 2.0)
@@ -145,6 +146,43 @@ func _watch_still() -> void:
 	for pallet: Pallet in get_nodes_in_group("pallets"):
 		if pallet.global_position.distance_to(at) < 4.0:
 			print("    Palette %s bei %s" % [pallet.contents(), pallet.global_position])
+
+
+const LOST := 60 * 60
+var _goal_since := 0
+var _goal_was := Vector3.INF
+
+
+## Eine Minute am selben Ziel, ohne anzukommen: Der Bot hat sich verfahren. Damit die Schicht nicht daran hängt, steht er
+## dann dort. Zählt als Abkürzung und steht mit Ort im Verlauf, damit man nachsehen kann, ob ein Mensch hinkäme.
+func _watch_goal() -> void:
+	var step := _hud._waypoint.step()
+	var to: Vector3 = step.get("at", Vector3.INF)
+	if not _game.day.is_working() or not to.is_finite() or to.distance_to(_goal_was) > 1.0:
+		_goal_was = to
+		_goal_since = _frame
+	if _frame - _goal_since < LOST:
+		return
+	_goal_since = _frame
+	var vehicle := _player.vehicle
+	print("%5.1f s  VERFAHREN bei %s, Ziel %s: %s" % [_frame / 60.0, _player.global_position.snappedf(0.1), to.snappedf(0.1), step.text])
+	_happens("Verfahren", "abgekürzt, %s" % step.text)
+	if vehicle and vehicle.has_fork and vehicle.load_pallet == null and step.sign == &"palette":
+		var there := get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.global_position.distance_to(to) < 0.8)
+		vehicle.grab(there[0] if there else Pallet.create())
+		return
+	var ways := _game.crew._grid
+	for far: float in [1.6, 2.2, 3.0, 4.0]:
+		for i in 12:
+			var at := Vector3(to.x, 0, to.z) + Vector3(far, 0, 0).rotated(Vector3.UP, TAU * i / 12.0)
+			if ways.is_free(at):
+				if vehicle:
+					vehicle.global_position = at
+					vehicle.reset_physics_interpolation()
+				else:
+					_player.global_position = at
+				_path = PackedVector3Array()
+				return
 
 
 ## Bei den Handgriffen des Tages zählt jeder Hinweis, sie liegen nie neben Paletten.
