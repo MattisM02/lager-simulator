@@ -23,7 +23,6 @@ var _high: Array[GeometryInstance3D] = []
 
 func _init(game: Game) -> void:
 	name = "Fittings"
-	Store.lit = false
 	_game = game
 
 

@@ -261,7 +261,7 @@ func test_plan_signs_dodge_the_panels() -> void:
 	var messages := 0
 	for i in 3:
 		hud._notices.show_goal({"text": "Verlade 25 Aufträge", "reward": 1000 + i})
-	for at: Vector3 in [_player.rig.plan_focus, Vector3(-32, 0, 2), Vector3(-30, 0, 14), Vector3(-26, 0, 6)]:
+	for at: Vector3 in [_player.rig.plan_focus, Vector3(-32, 0, 2), Vector3(-30, 0, 14), Vector3(-26, 0, 6), Vector3(-30, 0, 24), Vector3(-34, 0, -6)]:
 		_player.rig.plan_focus = at
 		await _frames(90)
 		var boxes: Array[Rect2] = [hud._status.get_global_rect(), hud._orders.get_global_rect(), hud._plan.get_global_rect()]
@@ -3284,7 +3284,7 @@ func test_plan_preview_shows_the_real_thing() -> void:
 				bounds = bounds.merge((part as MeshInstance3D).transform * (part as MeshInstance3D).mesh.get_aabb())
 		check(planner._ghost.visible, "keine Vorschau für %s" % item)
 		# Eine Bodenreihe ist nur eine Markierung.
-		check(bounds.size.y > (0.0 if item == &"boden" else 1.0) and bounds.size.length() < 9.0, "Vorschau für %s ist %s groß" % [item, bounds.size])
+		check(bounds.size.y > (0.0 if item == &"boden" else 1.0) and bounds.size.length() < Rack.POST + 1.5, "Vorschau für %s ist %s groß" % [item, bounds.size])
 	check(_game.find_children("*", "Vehicle", true, false).size() == vehicles, "Vorschau lässt Fahrzeuge zurück")
 	var rack: Rack = get_tree().get_first_node_in_group("racks")
 	planner._mark_doomed(rack)
@@ -3395,6 +3395,11 @@ func test_whole_cool_room_opens_its_shutter() -> void:
 	_player.global_position = Vector3(0, 0.05, 16)
 	await physics_frames(120)
 	check(room.opened == 0.0 and not room._stop.disabled, "Tor geht nicht wieder zu")
+	# Die Wege des Personals führen durch das Tor.
+	_game.progress.owned[&"personal"] = 1
+	var crew: Crew = _game.get_children().filter(func(node: Node) -> bool: return node is Crew)[0]
+	await physics_frames(120)
+	check(not crew._grid.path(Vector3(-28, 0, -14), Vector3(-28, 0, -24)).is_empty(), "Das Personal findet nicht in die Kühle")
 
 
 ## Jedes vorgesehene Regal passt, ohne eine Säule, einen Weg oder ein anderes zu berühren.
@@ -5534,10 +5539,10 @@ func test_plan_tiles_say_what_they_bring() -> void:
 		check(bar.get_global_rect().is_equal_approx(place) and first.is_equal_approx(bar._tools[&"regal"].get_global_rect()),
 				"Bei %s wandert die Leiste" % tile._title.text)
 	bar._tools[&"regal"].mouse_entered.emit()
-	check(bar._info_text.text == "31 frei", "Regal kurz: %s" % bar._info_text.text)
+	check(bar._info_text.text == "55 frei", "Regal kurz: %s" % bar._info_text.text)
 	bar.full = true
 	bar._show_info()
-	check("5 von 36" in bar._info_text.text and "+9" in bar._info_gain.text, "Regal: %s %s" % [bar._info_gain.text, bar._info_text.text])
+	check("5 von 60" in bar._info_text.text and "+15" in bar._info_gain.text, "Regal: %s %s" % [bar._info_gain.text, bar._info_text.text])
 	bar.point_at(bar._goods[&"aepfel"])
 	var apple: Dictionary = Goods.CATALOG[&"aepfel"]
 	check(bar._info_gain.text == "+%s je Palette" % Ui.euro(roundi((apple.sell - apple.buy) * Pallet.MAX_CRATES)), "Äpfel: %s" % bar._info_gain.text)

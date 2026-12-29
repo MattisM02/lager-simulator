@@ -484,6 +484,10 @@ func _watch_layout() -> void:
 		if not _rooms.is_usable():
 			_scan_rooms()
 		_layout = now
+		# Das Rolltor der Kühle geht vor jedem auf und ist für die Wege offen.
+		_grid.skip.clear()
+		if _game.hall.cool_room:
+			_grid.skip.append(_game.hall.cool_room.door())
 		_grid.scan(Hall.room_rect())
 
 

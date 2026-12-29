@@ -220,6 +220,8 @@ var arrived := false
 
 
 func _ready() -> void:
+	# Vor den ersten Regalen: Das Licht vom vorigen Spiel gilt nicht mehr.
+	Store.lit = false
 	add_to_group("game")
 	rng.randomize()
 	get_window().size_changed.connect(_fit_lines)
