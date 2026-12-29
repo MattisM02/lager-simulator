@@ -637,3 +637,6 @@ msgstr "Aisle 1"
 
 msgid "Gang 2"
 msgstr "Aisle 2"
+
+msgid "Gerät kaufen"
+msgstr "Buy equipment"

@@ -339,7 +339,7 @@ func _process(delta: float) -> void:
 	_crosshair.visible = _crosshair.modulate.a > 0.0
 	var shown: Vehicle = null if planning else player.vehicle
 	if _game.warm_up:
-		shown = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max > 1.0).front()
+		shown = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max > 1.0).pop_front()
 	_gauge.show_vehicle(shown, _game.progress)
 	_gauge.rest(Rest.knows_the_job(_game.progress) and not _game.warm_up, delta)
 	_fork_view.warm = _game.warm_up
