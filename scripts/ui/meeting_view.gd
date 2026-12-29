@@ -190,6 +190,15 @@ func _card(index: int) -> Button:
 		Ui.label(lines, Ui.SMALL, Ui.MONEY if effect[2] else Ui.BAD, Ui.BOLD).text = "%s %s" % [effect[0], tr(effect[1])]
 	if effects.is_empty() and say.text.is_empty():
 		Ui.label(lines, Ui.SMALL, Ui.MUTED).text = "Alles wie immer"
+	if not _second and DayRecords.has(id):
+		var best: int = _game.progress.variety.records.get(id, 0)
+		var record := Ui.row(lines, 5)
+		record.mouse_filter = MOUSE_FILTER_IGNORE
+		var medals := DayRecords.medals(id, best)
+		var star := Glyph.new(&"stern", 14, Rarities.MEDALS[medals - 1].color if medals > 0 else Color(Ui.MUTED, 0.5))
+		star.size_flags_vertical = SIZE_SHRINK_CENTER
+		record.add_child(star)
+		Ui.label(record, Ui.SMALL, Ui.MUTED).text = DayRecords.line(id, best)
 	_rings.append(Ui.ring(button))
 	button.mouse_entered.connect(_pick.bind(index))
 	button.pressed.connect(choose.bind(index))

@@ -68,6 +68,8 @@ func run_clocks(delta: float) -> void:
 		# Hat das Personal nichts anderes zu tun, wartet der Auftrag nicht ewig auf den Chef.
 		if order.held > Balance.QUIRK_HOLD:
 			order.quirks.clear()
+		if order.rare and not Rarities.is_whole(order):
+			order.rare = &""
 
 
 ## Nach dem Verladen von Hand, bevor der Auftrag vergessen wird: zählt Erfülltes und startet die Frist der Doppelfuhre.
@@ -81,6 +83,8 @@ func settle(order: Order, pallet: Pallet) -> void:
 			for other in _game.orders:
 				if other.number == quirk.twin and other.quirk(&"paar"):
 					other.quirk(&"paar").left = quirk.step()
+	if Rarities.is_met(order, pallet):
+		_game.progress.variety.win_rare(order.rare, order.rare_tier)
 	if order.quirks:
 		settled.emit(order, pallet, met)
 
@@ -91,6 +95,8 @@ static func factor(order: Order, pallet: Pallet) -> float:
 	for quirk: Quirk in order.quirks:
 		if quirk.is_met(order, pallet):
 			result *= quirk.pay(pallet)
+	if Rarities.is_met(order, pallet):
+		result *= Balance.RARE_PAY[order.rare_tier]
 	return result
 
 
@@ -100,4 +106,6 @@ static func lines(order: Order, pallet: Pallet) -> Array[String]:
 	for quirk: Quirk in order.quirks:
 		if pallet and quirk.is_met(order, pallet):
 			result.append("%s  %s" % [Words.of(Variety.QUIRKS[quirk.id].name), Ui.times(quirk.pay(pallet))])
+	if Rarities.is_met(order, pallet):
+		result.append("%s  %s" % [Words.of(Rarities.name_of(order.rare)), Ui.times(Balance.RARE_PAY[order.rare_tier])])
 	return result

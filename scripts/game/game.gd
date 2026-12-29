@@ -1063,8 +1063,7 @@ func _show_emptied() -> void:
 ## Der Einkäufer bestellt, bis alle offenen Aufträge gedeckt sind und noch eine halbe Palette übrig bleibt.
 func _restock(there: Dictionary) -> void:
 	var short := {}
-	var asked := 0
-	var urgent: Array[StringName] = []
+	var lacking := {}
 	for good in Goods.listed():
 		var wanted := 0
 		for order in orders:
@@ -1072,23 +1071,24 @@ func _restock(there: Dictionary) -> void:
 		# Regalware gibt es zu viel verschiedene, um alles vorzuhalten: nur, was schon da ist oder jemand will.
 		if wanted == 0 and Goods.is_pack(good) and not there.has(good):
 			continue
-		asked += 1
-		if wanted > there.get(good, 0) + crates_coming(good):
-			urgent.append(good)
-		wanted += Goods.per_pallet(good) / 2 - there.get(good, 0) - Goods.per_pallet(good) * _reserved.values().count(good)
-		if wanted > 0:
-			short[good] = float(wanted) / Goods.per_pallet(good)
+		lacking[good] = wanted > there.get(good, 0) + Goods.per_pallet(good) * _reserved.values().count(good)
+		wanted += Goods.per_pallet(good) / 2
+		# In Paletten, damit große und kleine Packungen vergleichbar sind.
+		short[good] = float(wanted - there.get(good, 0)) / Goods.per_pallet(good) - _reserved.values().count(good)
 	# Jede Ware höchstens ihren Anteil am Wareneingang: Sonst stehen dort drei Sorten, und alle Aufträge warten auf die vierte.
-	var most := maxi(Report.INBOUND_SLOTS / maxi(asked, 1), 1)
+	var most := maxi(Report.INBOUND_SLOTS / maxi(short.size(), 1), 1)
 	var placed := _reserved.values()
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
 		if pallet.brings_bonus() and not pallet.crates.is_empty():
 			placed.append(pallet.crates[0])
-	# Was am meisten fehlt, zuerst: Sonst nimmt die erste Ware im Katalog der letzten jeden freien Platz weg.
-	var goods := short.keys()
+	var goods := short.keys().filter(func(good: StringName) -> bool: return short[good] > 0.0 and placed.count(good) < most)
+	# Was am meisten fehlt, zuerst: Sonst nimmt die erste Ware der letzten jeden freien Platz weg.
 	goods.sort_custom(func(one: StringName, other: StringName) -> bool: return short[one] > short[other])
 	for good: StringName in goods:
-		if placed.count(good) < most and money >= delivery_price(good) and free_inbound_slots().size() > (0 if good in urgent else Balance.INBOUND_SPARE):
+		# Die letzten Plätze sind für das, worauf ein Auftrag wartet. Vorrat könnte sie sonst für lange belegen.
+		if not lacking[good] and free_inbound_slots().size() <= Balance.INBOUND_SPARE:
+			continue
+		if money >= delivery_price(good) and _free_inbound_slot() >= 0:
 			order_goods(good, false)
 
 
@@ -1347,6 +1347,8 @@ func _new_order(quirky := true) -> void:
 	if not quirky:
 		return
 	var open := orders.filter(func(other: Order) -> bool: return not other.quirks.is_empty()).size()
+	if progress.variety.dress_rare(order, progress.stat(&"own")):
+		return
 	if progress.variety.dress(order, progress.stat(&"own"), open):
 		_order_count += 1
 		orders.append(_draw_order(demand, there))
@@ -1360,6 +1362,11 @@ func _announce_variety() -> void:
 		message.emit("%s: %s" % [tr(Variety.QUIRKS[id].name), tr(Variety.QUIRKS[id].hint)]))
 	variety.grade_reached.connect(func(id: StringName, grade: int) -> void:
 		message.emit(tr("%s, Stufe %d: zahlt %s") % [tr(Variety.QUIRKS[id].name), grade + 1, Ui.times(Variety.QUIRKS[id].pay[grade])]))
+	variety.rare_came.connect(func(id: StringName) -> void:
+		message.emit(tr("Seltener Kunde: %s") % tr(Rarities.name_of(id))))
+	variety.rare_won.connect(func(id: StringName, tier: int) -> void:
+		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70)
+		message.emit(tr("%s: Stempel in %s") % [tr(Rarities.name_of(id)), tr(Rarities.MEDALS[tier].name)]))
 	variety.day_began.connect(func(id: StringName) -> void:
 		_show_storing_pay()
 		# In der Besprechung hat man ihn gerade selbst gewählt.
@@ -2276,7 +2283,7 @@ func to_save() -> Dictionary:
 		"version": SAVE_VERSION, "pack": Repack.NOW, "time": Time.get_unix_time_from_system(), "money": money,
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush,
-				order.quirks.map(func(quirk: Quirk) -> Array: return quirk.to_save()), order.held]),
+				order.quirks.map(func(quirk: Quirk) -> Array: return quirk.to_save()), order.held, order.rare, order.rare_tier]),
 		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "hurt": player.hurt.duplicate(), "scraps": player.tidy.scraps.duplicate(), "guide": guide_on,
 		"lying": _lying(false).map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good, Tidy.is_broken(crate), crate.damage if crate is LooseCrate else 0]),
 		"fallen": _lying(true).map(func(heap: Fallen) -> Array: return [heap.good, heap.count, heap.hurt, heap.position, heap.broken, heap.neat]),
@@ -2317,6 +2324,9 @@ func from_save(data: Dictionary) -> void:
 			if Quirk.from_save(quirk):
 				order.quirks.append(Quirk.from_save(quirk))
 		order.held = entry[6] if entry.size() > 6 else 0.0
+		if entry.size() > 8 and Rarities.LIST.has(entry[7]):
+			order.rare = entry[7]
+			order.rare_tier = clampi(entry[8], 0, Rarities.MEDALS.size() - 1)
 		orders.append(order)
 	for entry: Array in data.racks:
 		# Ältere Spielstände kennen das Alter der Regale nicht, dort sind alle gebraucht.

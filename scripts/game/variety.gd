@@ -11,6 +11,9 @@ signal appeared(id: StringName)
 ## Ab jetzt kommt sie auch in der schwereren Fassung `grade` (ab 0).
 signal grade_reached(id: StringName, grade: int)
 signal day_began(id: StringName)
+## Ein seltener Kunde hat bestellt, oder er war zufrieden: der wievielte Stempel, ab 0.
+signal rare_came(id: StringName)
+signal rare_won(id: StringName, tier: int)
 
 ## Besonderheiten von Aufträgen. Wer sie erfüllt, bekommt mehr; sonst zahlt der Auftrag einfach normal.
 ## after: ab so vielen selbst verladenen Aufträgen. steps: was verlangt wird, je Schwierigkeit ein Wert.
@@ -92,6 +95,14 @@ var done := {}
 ## Was es schon einmal gab: Besonderheiten, Verbindungen und Tage.
 var seen := {}
 var day := 1
+## Stempel je seltenem Kunden, bis 3. Wann zuletzt einer da war, in selbst verladenen Aufträgen, und wer.
+var stamps := {}
+var rare_at := 0
+var rare_last := &""
+## Bestes Ergebnis je besonderem Tag, siehe DayRecords.
+var records := {}
+## An diesem Tag gab es zuletzt einen, den man noch nicht kannte.
+var fresh_day := 1
 var today := &"normal"
 var day_left := Balance.VARIETY_DAY
 ## Läuft der Tag nach eigener Uhr? Sobald jemand von außen begin_day() ruft, nicht mehr.
@@ -120,14 +131,23 @@ func _dice(what: String, number: int) -> RandomNumberGenerator:
 ## Dafür gedacht, dass eine Besprechung am Morgen es anbietet und die Wahl an begin_day() gibt.
 func offers(number: int, count := 3) -> Array[StringName]:
 	var open: Array[StringName] = []
+	# Kam lange nichts Neues, etwa weil man selbst dort wohnt, wo man zu Gast wäre, rückt der nächste Tag vor.
+	var waited := number >= fresh_day + Balance.NEW_DAY_LATEST
 	for id: StringName in DAYS:
-		if number >= int(DAYS[id].after) and not _is_home(id):
+		if _is_home(id):
+			continue
+		if number >= int(DAYS[id].after) or seen.has(id) or waited:
 			open.append(id)
+			waited = waited and (seen.has(id) or id == &"normal")
 	var result: Array[StringName] = []
-	# Neues kommt an seinem ersten Tag sicher dran.
+	# Neues kommt an seinem ersten Tag sicher dran. Was man verpasst hat, steht daneben, eines nach dem anderen.
 	for id in open:
 		if int(DAYS[id].after) == number:
 			result.append(id)
+	for id in open:
+		if id != &"normal" and not seen.has(id) and id not in result:
+			result.append(id)
+			break
 	var dice := _dice("tag", number)
 	while result.size() < count and result.size() < open.size():
 		var id := open[dice.randi_range(0, open.size() - 1)]
@@ -147,6 +167,8 @@ func begin_day(number: int, choice := &"", by_clock := false) -> void:
 	day = number
 	day_left = Balance.VARIETY_DAY
 	today = choice if DAYS.has(choice) else offers(number, 1)[0]
+	if not seen.has(today):
+		fresh_day = number
 	seen[today] = true
 	guest = DAYS[today].get("guest", -1)
 	day_began.emit(today)
@@ -223,6 +245,49 @@ func dress(order: Order, own: int, taken := 0) -> bool:
 	return order.quirk(&"paar") != null
 
 
+## Ein seltener Kunde, wenn einer an der Reihe ist und dieser Auftrag zu ihm passt. Dann kommt nichts anderes dazu.
+func dress_rare(order: Order, own: int) -> bool:
+	if own < Balance.RARE_AFTER or own < rare_at + Balance.RARE_EVERY:
+		return false
+	var open := Rarities.LIST.keys().filter(func(id: StringName) -> bool:
+		return id != rare_last and stamps.get(id, 0) < Rarities.MEDALS.size() and Rarities.LIST[id].kind == order.kind() \
+				and (Rarities.LIST[id].quirks as Array).all(func(quirk: StringName) -> bool: return seen.has(quirk)))
+	if open.is_empty():
+		return false
+	# Wo am meisten fehlt, zuerst. Bei Gleichstand bleibt die Reihenfolge der Liste.
+	var all := Rarities.LIST.keys()
+	open.sort_custom(func(one: StringName, other: StringName) -> bool:
+		return stamps.get(one, 0) * all.size() + all.find(one) < stamps.get(other, 0) * all.size() + all.find(other))
+	var dice := _dice("selten", order.number)
+	order.rare = open[dice.randi_range(0, mini(open.size(), Balance.RARE_CHOICE) - 1)]
+	order.rare_tier = stamps.get(order.rare, 0)
+	if one_gate() >= 0 and not order.is_express():
+		order.lane = one_gate()
+	for id: StringName in Rarities.LIST[order.rare].quirks:
+		_append(order, Quirk.new(id, order.rare_tier), dice)
+	rare_at = own
+	rare_last = order.rare
+	rare_came.emit(order.rare)
+	return true
+
+
+## Der Kunde ist zufrieden. Mehr als drei Stempel gibt er nicht.
+func win_rare(id: StringName, tier: int) -> void:
+	if tier < int(stamps.get(id, 0)):
+		return
+	stamps[id] = mini(tier + 1, Rarities.MEDALS.size())
+	rare_won.emit(id, tier)
+
+
+## Das Ergebnis eines Tages. Gibt zurück, wie viele Marken neu dazugekommen sind; note() merkt sich nur das Beste.
+func note(id: StringName, value: int) -> int:
+	if not DayRecords.has(id):
+		return 0
+	var had := DayRecords.medals(id, records.get(id, 0))
+	records[id] = maxi(value, records.get(id, 0))
+	return DayRecords.medals(id, records[id]) - had
+
+
 func _suits(id: StringName, order: Order) -> bool:
 	return QUIRKS[id].get("only", order.kind()) == order.kind()
 
@@ -238,7 +303,14 @@ func _add(order: Order, id: StringName, dice: RandomNumberGenerator, own: int) -
 	var quirk := Quirk.new(id, at)
 	if at == Balance.QUIRK_MUST and own >= Balance.BRAVURA_AFTER:
 		quirk.reach = grade(id)
-	match id:
+	_append(order, quirk, dice)
+	if not seen.has(id):
+		seen[id] = true
+		appeared.emit(id)
+
+
+func _append(order: Order, quirk: Quirk, dice: RandomNumberGenerator) -> void:
+	match quirk.id:
 		&"folge":
 			var goods := order.lines.keys()
 			for i in mini(int(quirk.step()), goods.size() - 1):
@@ -248,9 +320,6 @@ func _add(order: Order, id: StringName, dice: RandomNumberGenerator, own: int) -
 			quirk.left = quirk.step()
 	order.quirks.append(quirk)
 	order.sort_lines({})
-	if not seen.has(id):
-		seen[id] = true
-		appeared.emit(id)
 
 
 ## Macht zwei Aufträge zur Doppelfuhre: dasselbe Tor, dieselbe Frist.
@@ -300,7 +369,8 @@ func succeed(id: StringName, at: int) -> void:
 
 
 func to_save() -> Dictionary:
-	return {"seed": seed_value, "done": done.duplicate(true), "seen": seen.keys(), "day": day, "today": today, "day_left": day_left, "clocked": clocked}
+	return {"seed": seed_value, "done": done.duplicate(true), "seen": seen.keys(), "day": day, "today": today, "day_left": day_left, "clocked": clocked,
+			"stamps": stamps.duplicate(), "rare_at": rare_at, "rare_last": rare_last, "records": records.duplicate(), "fresh_day": fresh_day}
 
 
 ## Leer bei älteren Spielständen: Dann beginnt es mit einem neuen Startwert am ersten Tag.
@@ -317,3 +387,17 @@ func from_save(data: Dictionary) -> void:
 	guest = DAYS[today].get("guest", -1)
 	day_left = data.get("day_left", Balance.VARIETY_DAY)
 	clocked = data.get("clocked", true)
+	stamps = _known(data.get("stamps", {}), Rarities.LIST)
+	rare_at = data.get("rare_at", 0)
+	rare_last = data.get("rare_last", &"")
+	fresh_day = data.get("fresh_day", day)
+	records = _known(data.get("records", {}), DAYS)
+
+
+## Nur was es noch gibt.
+static func _known(saved: Dictionary, list: Dictionary) -> Dictionary:
+	var result := {}
+	for id: Variant in saved:
+		if list.has(StringName(id)):
+			result[StringName(id)] = int(saved[id])
+	return result

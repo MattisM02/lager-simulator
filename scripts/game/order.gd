@@ -39,6 +39,9 @@ var special := 1.0
 ## Ihre Zeilen in der Abrechnung.
 var special_lines: Array[String] = []
 var quirks: Array[Quirk] = []
+## Der seltene Kunde dahinter (Rarities.LIST) oder leer, und um welchen Stempel es geht, ab 0.
+var rare := &""
+var rare_tier := 0
 ## So lange wartet ein besonderer Auftrag schon auf dich, statt ans Personal zu gehen.
 var held := 0.0
 

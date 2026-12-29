@@ -122,7 +122,7 @@ static func texts() -> Array[Dictionary]:
 						continue
 					var bare := form.sub(raw, "", true)
 					if not german.search(bare) and not is_small_text(row, found.get_start()) or silent.search(before) or ClassDB.class_exists(raw) or raw.begins_with("Bip01") \
-							or raw == raw.to_upper() and PAINTED.any(func(folder: String) -> bool: return file.begins_with(folder)):
+							or PAINTED.any(file.begins_with) and raw == raw.to_upper():
 						continue
 				result.append({"file": file.trim_prefix("res://"), "line": at, "raw": raw, "text": _plain(raw)})
 	return result

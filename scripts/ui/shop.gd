@@ -75,6 +75,7 @@ var _confirm: MoveConfirm
 var _hint_action: Label
 var _milestones: MilestonePage
 var _bonuses: BonusPage
+var _collection: CollectionPage
 ## 0 = Ausbauten, 1 = Meilensteine, 2 = Boni.
 var _page := 0
 var _tabs: Array[Button] = []
@@ -120,12 +121,12 @@ func _init(game: Game) -> void:
 
 	var head := Ui.row(rows, 12)
 	var pages := Ui.row(head, 6)
-	for page in ["Ausbauten", "Meilensteine", "Boni"]:
+	for page in ["Ausbauten", "Meilensteine", "Boni", "Sammlung"]:
 		var tab := Button.new()
 		tab.text = page
 		tab.focus_mode = FOCUS_NONE
 		# So breit wie ihr Wort, sonst drückt die Kopfzeile das Fenster auseinander.
-		tab.custom_minimum_size = Vector2([88, 104, 70][_tabs.size()], 38)
+		tab.custom_minimum_size = Vector2([88, 104, 70, 88][_tabs.size()], 38)
 		tab.pressed.connect(_show_page.bind(_tabs.size()))
 		pages.add_child(tab)
 		_tabs.append(tab)
@@ -134,8 +135,6 @@ func _init(game: Game) -> void:
 	var hint := Ui.row(head, 6)
 	_hint = hint
 	hint.size_flags_vertical = SIZE_SHRINK_CENTER
-	Ui.key(hint, "WASD")
-	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Wählen"
 	Ui.key(hint, "E")
 	_hint_action = Ui.label(hint, Ui.SMALL, Ui.MUTED)
 	_hint_action.text = "Kaufen / halten"
@@ -198,6 +197,8 @@ func _init(game: Game) -> void:
 	_move.wanted.connect(_ask_move.bind(true))
 	_milestones = MilestonePage.new()
 	_content.add_child(_milestones)
+	_collection = CollectionPage.new()
+	_content.add_child(_collection)
 	_bonuses = BonusPage.new()
 	_content.add_child(_bonuses)
 	_show_page(0)
@@ -249,7 +250,7 @@ func _fit() -> void:
 		return
 	# Bei großer Schrift läuft rechts ein Schieber mit, mit etwas Luft zu den Karten.
 	var beside := SLIDER if _narrow() else 0
-	_beside.add_theme_constant_override("margin_right", 0 if _page > 0 and _fits_whole([_milestones, _bonuses][_page - 1]) else beside)
+	_beside.add_theme_constant_override("margin_right", 0 if _page > 0 and _fits_whole(_pages()[_page - 1]) else beside)
 	var wide := clampf(floorf((size.x - 2 * Ui.MARGIN - 2 * EDGE - 2 * GAP - 2 * beside) / 3.0), NARROWEST, UpgradeCard.SIZE.x)
 	for card: UpgradeCard in _cards.values():
 		card.custom_minimum_size.x = wide
@@ -387,6 +388,7 @@ func _show_page(page: int) -> void:
 	_scroll.scroll_vertical = 0
 	_milestones.visible = page == 1
 	_bonuses.visible = page == 2
+	_collection.visible = page == 3
 	_groups.visible = page == 0
 	_move.visible = page == 0 and _knows_move()
 	_dress_tabs()
@@ -394,6 +396,12 @@ func _show_page(page: int) -> void:
 		_milestones.refresh(_game.progress)
 	elif page == 2:
 		_bonuses.refresh(_game.progress)
+	elif page == 3:
+		_collection.refresh(_game.progress)
+
+
+func _pages() -> Array[Control]:
+	return [_milestones, _bonuses, _collection]
 
 
 ## Im engen Bild rücken ihre Karten zusammen, statt unten angeschnitten zu sein.
@@ -403,7 +411,7 @@ func _seat_pages() -> void:
 	# Gleich breit wie die Ausbauten, sonst rückt beim Umblättern die Kopfzeile. Ohne Schieber gehört dessen Platz den Karten.
 	var cards := _groups.get_combined_minimum_size().y + (_move.get_combined_minimum_size().y + 14 if _knows_move() else 0.0)
 	var bar := _scroll.get_v_scroll_bar().get_combined_minimum_size().x
-	for page: Control in [_milestones, _bonuses]:
+	for page: Control in _pages():
 		var spare := 0.0
 		if _narrow() and _fits_whole(page):
 			spare = SLIDER + (bar if cards > _height() else 0.0)

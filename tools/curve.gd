@@ -1,6 +1,6 @@
 extends SceneTree
 ## Die Kurve des Spiels in Zahlen, ohne Grafik in Sekunden gerechnet:
-##   godot --headless --path . -s res://tools/curve.gd -- [stunden=100] [typ=normal] [liste]
+##   godot --headless --path . -s res://tools/curve.gd -- [stunden=100] [typ=normal] [saat=1] [probe=tor3] [liste]
 ## "liste" zeigt jede Neuigkeit mit ihrer Zeit. Annahmen stehen in tools/curve_model.gd bei PLAYERS.
 
 const Model := preload("res://tools/curve_model.gd")
@@ -39,24 +39,32 @@ func _compare() -> void:
 
 
 func _tell(type: StringName, hours: float, full: bool) -> void:
-	var model := Model.new(type)
+	var start := 1
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("saat="):
+			start = int(arg.get_slice("=", 1))
+	var model := Model.new(type, start)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("probe="):
+			model.trial = Model.TRIALS[StringName(arg.get_slice("=", 1))]
 	print("\n== %s ==" % type)
-	print("  bis h | Netto €/min | Stufe | Sterne | Ausbauten | Neues | Können | nur Zahl | längste Pause (min)")
+	print("  bis h | Netto €/min | Stufe | Sterne | Ausbauten | Neues | Können | Stempel | nur Zahl | längste Pause (min), mit Stempeln seit der vorigen Zeile")
 	for i in range(1, MARKS.size()):
 		var to: float = MARKS[i]
 		if to > hours:
 			break
 		var from: float = MARKS[i - 1]
 		model.run(to)
-		print("  %5.1f | %11d | %5d | %6d | %9d | %5d | %6d | %8d | %.0f" % [to, model.income_per_minute(), model.progress.level, model.progress.stars,
+		print("  %5.1f | %11d | %5d | %6d | %9d | %5d | %6d | %7d | %8d | %.0f, %.0f" % [to, model.income_per_minute(), model.progress.level, model.progress.stars,
 				model.progress.stats[&"bought"], model.count_news([&"gross"], from, to), model.count_news([&"koennen"], from, to),
-				model.count_news([&"zahl"], from, to), model.longest_gap(FRESH, to).minutes])
+				model.count_news([&"stempel"], from, to), model.count_news([&"zahl"], from, to), model.longest_gap(FRESH, to).minutes,
+				model.longest_gap(FRESH + [&"stempel"], to, from).minutes])
 	print("  Eigene Aufträge %d, im Schnitt %d € (Personal: %d)" % [model.own_orders, model.own_pay / maxi(model.own_orders, 1), model.staff_orders])
 	for until: float in [2.0, 15.0]:
 		if until <= hours:
 			var gap := model.longest_gap(FRESH, until)
 			print("  Längste Pause ohne Neues bis Stunde %d: %.0f min, ab Stunde %.1f" % [until, gap.minutes, gap.from])
-	print("  Letztes Neues: Stunde %.1f, letzte neue Anforderung: Stunde %.1f, letzte neue Zahl: Stunde %.1f" % [model.last_news([&"gross"]), model.last_news([&"koennen"]), model.last_news([&"zahl"])])
+	print("  Letztes Neues: Stunde %.1f, letzte neue Anforderung: Stunde %.1f, letzte neue Zahl: Stunde %.1f, letzter Stempel: Stunde %.1f" % [model.last_news([&"gross"]), model.last_news([&"koennen"]), model.last_news([&"zahl"]), model.last_news([&"stempel"])])
 	if full:
 		for entry in model.news:
 			if entry.kind != &"zahl":

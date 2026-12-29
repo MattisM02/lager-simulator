@@ -127,6 +127,8 @@ const MORE_KINDS_FROM := 9
 ## Die ersten Aufträge sind Obst, dann kommt sicher einer mit Regalware, danach ist es dieser Anteil.
 const FRUIT_FIRST := 2
 const SHELF_SHARE := 0.4
+## So viele Plätze im Wareneingang hält der Einkäufer frei für Ware, auf die ein Auftrag wartet.
+const INBOUND_SPARE := 4
 ## So viele Verpackungen gibt es am ersten Tag, und so viele kommen je Lagerstufe dazu.
 const FIRST_PACKS := 10
 const PACKS_PER_LEVEL := 4
@@ -259,8 +261,8 @@ const UPGRADES := {
 	&"solar": {"name": "Solardach", "group": "Geschäft", "base": 20000, "growth": 1.9, "max": 10, "level": 16, "after": &"tor"},
 	&"schulung": {"name": "Schulung", "group": "Personal", "base": 800, "growth": 1.65, "max": 12, "level": 4},
 	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
-	# Bequemlichkeit, kein Zeitgewinn: Gemessen dauert ein Auftrag mit Stufe 1 und 3 so lang wie ohne, man steigt nur seltener auf.
-	&"ruf": {"name": "BT auf Ruf", "group": "Selbst arbeiten", "base": 6000, "growth": 1.0, "max": 3, "level": 7, "after": &"tragen", "prices": [6000, 25000, 90000], "levels": [7, 12, 17]},
+	# Spart gemessen keine Zeit, ist also reine Bequemlichkeit: je Stufe etwa zweieinhalb Minuten Einkommen, so viel wie Schuhe oder Antrieb.
+	&"ruf": {"name": "BT auf Ruf", "group": "Selbst arbeiten", "base": 1200, "growth": 1.0, "max": 3, "level": 7, "after": &"tragen", "prices": [1200, 5000, 25000], "levels": [7, 12, 17]},
 	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
 	&"bahn": {"name": "Förderbahn", "group": "Personal", "base": 60000, "growth": 1.25, "max": 20, "level": 20, "after": &"einkaeufer"},
 	&"fluegel": {"name": "Zweite Halle", "group": "Personal", "base": 12000, "growth": 1.9, "max": 5, "level": 12},
@@ -364,6 +366,8 @@ const PARCEL_YARD_PAY := 1.5
 
 ## So viele Sekunden dauert ein Tag nach eigener Uhr, solange kein Arbeitstag ihn vorgibt.
 const VARIETY_DAY := 600.0
+## Nach höchstens so vielen Tagen steht wieder einer zur Wahl, den man noch nicht kennt, solange es welche gibt.
+const NEW_DAY_LATEST := 4
 ## Anteil der neuen Aufträge mit einer Besonderheit, und wie viele davon höchstens zugleich offen sind.
 const QUIRK_SHARE := 0.4
 const QUIRK_MOST := 2
@@ -372,6 +376,19 @@ const PLACE_SHARE := 0.5
 ## So oft kommt die schwerste Fassung, die man schon kann, und so oft zwei Besonderheiten auf einmal.
 const QUIRK_TOP := 0.65
 const QUIRK_PAIRS := 0.35
+## Seltene Kunden (Rarities): ab so vielen selbst verladenen Aufträgen, dann nach je so vielen der nächste.
+const RARE_AFTER := 60
+const RARE_EVERY := 8
+## Aus so vielen, bei denen am meisten fehlt, wird gelost.
+const RARE_CHOICE := 6
+## Faktor auf den ganzen Lohn je Stempel: Bronze, Silber, Gold.
+const RARE_PAY: Array[float] = [1.5, 2.0, 3.0]
+## Tagesrekorde (DayRecords): Marken für Bronze, Silber und Gold, je nachdem, was der Tag zählt.
+const RECORD_OWN: Array[int] = [3, 5, 8]
+const RECORD_CLEAN: Array[int] = [2, 4, 6]
+const RECORD_QUIRKS: Array[int] = [2, 3, 5]
+## Wer eine Marke zum ersten Mal erreicht, bekommt diesen Anteil vom Verdienst des Tages.
+const RECORD_PAY: Array[float] = [0.1, 0.2, 0.4]
 ## So oft muss eine Fassung gelingen, bis die nächstschwerere dazukommt.
 const QUIRK_GRADES: Array[int] = [3, 7, 13, 22]
 ## So lange lässt das Personal einen besonderen Auftrag für dich liegen.
@@ -448,8 +465,6 @@ const DAY_START := 6 * 60
 const DAY_LAST_ORDER := 14 * 60 + 30
 const DAY_END := 15 * 60
 ## Bis dahin führt der Wegweiser noch durch angefangene eigene Arbeit, danach zur Stempeluhr. Sie bleibt über Nacht stehen.
-## So viele Plätze im Wareneingang lässt der Nachschub auf Vorrat frei (was einem Auftrag fehlt, darf sie nehmen), sonst könnte man selbst nichts mehr bestellen.
-const INBOUND_SPARE := 2
 const DAY_OVERTIME := 16 * 60 + 30
 ## Wer überzieht, für den bleibt die Uhr hier stehen.
 const DAY_LATEST := 18 * 60

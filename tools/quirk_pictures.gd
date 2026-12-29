@@ -12,7 +12,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
-	create_timer(90.0).timeout.connect(quit.bind(1))
+	create_timer(120.0).timeout.connect(quit.bind(1))
 	_folder = OS.get_cmdline_user_args()[0]
 	DirAccess.make_dir_recursive_absolute(_folder)
 	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
@@ -44,7 +44,45 @@ func _run() -> void:
 	await _wait(2.5)
 	await _show("h_planung", [first, second, pair[0], pair[1]], &"chefsache", [])
 	await _show_places()
+	await _show_collection()
 	quit()
+
+
+## Seltener Kunde auf der Karte, Marken am Morgen, Rekord in der Bilanz und die Sammlung im Laden.
+func _show_collection() -> void:
+	var hud: Hud = _game.get_node("Hud")
+	var variety := _game.progress.variety
+	hud._shop.close()
+	for id: StringName in Variety.DAYS:
+		variety.seen[id] = Variety.DAYS[id].after < 60
+	for id: StringName in variety.seen.keys():
+		if not variety.seen[id]:
+			variety.seen.erase(id)
+	variety.stamps = {&"zoo": 3, &"schule": 2, &"feuerwehr": 1, &"zirkus": 1, &"kita": 2}
+	variety.records = {&"ernte": 6, &"andrang": 3, &"glas": 7, &"eiltag": 2, &"sonder": 3}
+	var order := _order(151, 0, {&"gurken": 8, &"aepfel": 12, &"zitronen": 8}, [[&"folge", 1], [&"ruhig", 1]])
+	order.quirk(&"folge").goods.assign([&"gurken", &"aepfel"])
+	order.rare = &"hotel"
+	order.rare_tier = 1
+	var other := _order(152, 1, {&"nektarinen": 28}, [[&"fenster", 0]])
+	other.rare = &"feuerwehr"
+	await _show("k_seltener_kunde", [order, other], &"normal", [])
+	hud._shop.open()
+	hud._shop._show_page(3)
+	await _wait(0.6)
+	await _shot("l_sammlung")
+	hud._shop.close()
+	hud._meeting.ids.assign([&"ernte", &"glas", &"sonder"])
+	hud._meeting._fill()
+	hud._meeting.show()
+	hud._meeting._panel.modulate.a = 1.0
+	await _wait(0.4)
+	await _shot("m_ansage")
+	hud._meeting.hide()
+	hud._day.open({"number": 31, "before": {"earned": 9000}, "earned": 11200, "shipped": 31, "own": 6, "crates": 740,
+			"goal": {"focus": &"tempo", "done": 4, "target": 3, "bonus": 1120}, "record": {"day": &"ernte", "value": 6, "medals": 2, "fresh": 1, "pay": 2240}})
+	await _wait(1.2)
+	await _shot("n_bilanz")
 
 
 ## Die Eigenheit des nächsten Standorts in der Rückfrage zum Umzug.
@@ -105,3 +143,8 @@ func _show(title: String, orders: Array, day: StringName, packed: Array, strain 
 
 func _wait(seconds: float) -> void:
 	await create_timer(seconds).timeout
+
+
+func _shot(title: String) -> void:
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(_folder.path_join(title + ".png"))

@@ -721,6 +721,19 @@ func test_no_good_fills_the_whole_inbound() -> void:
 	check(_game._reserved.size() < Report.INBOUND_SLOTS, "Kein Platz mehr für anderes")
 
 
+## Gefunden im langen Lauf: Bei fast dreißig Sorten stand der Wareneingang voll Vorrat, und worauf die Aufträge warteten, kam nicht.
+func test_stock_leaves_room_for_what_orders_wait_for() -> void:
+	await _start()
+	_game.money = 999999
+	for slot in Report.INBOUND_SLOTS - Balance.INBOUND_SPARE:
+		_game._reserved[slot] = &"nichts"
+	_game._restock({})
+	check(_game._reserved.size() == Report.INBOUND_SLOTS - Balance.INBOUND_SPARE, "Vorrat nimmt die letzten Plätze: %s" % [_game._reserved])
+	_order(62, {&"gurken": 28})
+	_game._restock({})
+	check(_game._reserved.values().count(&"gurken") == 1 and _game._reserved.size() == Report.INBOUND_SLOTS - Balance.INBOUND_SPARE + 1, "Gurken fehlen: %s" % [_game._reserved])
+
+
 ## Bestelltes wartet nicht am leeren Tor, solange am anderen ein Lkw mit Ware steht.
 func test_goods_come_where_a_truck_stands() -> void:
 	await _start()
@@ -729,3 +742,17 @@ func test_goods_come_where_a_truck_stands() -> void:
 	gone._leave()
 	var there: Truck = _game.hall.trucks[Hall.INBOUND_GATES.find(_game._inbound_gate(_game._free_inbound_slot()))]
 	check(there != gone and there.has_room(), "Die Bestellung wartet auf den Lkw, der weg ist")
+
+
+## Am Betriebsausflug ist das Team weg: Dann braucht auch niemand daraus Hilfe.
+func test_nobody_calls_for_help_when_the_team_is_away() -> void:
+	await _start()
+	var day := _game.day
+	day.arrive()
+	for id: StringName in [&"allein", &"normal"]:
+		day.open_shift(id, &"tempo")
+		day.incidents.today = &"hilfe"
+		day.incidents.step = -1
+		day.minutes = Incidents.starts(day.number) + 1.0
+		await physics_frames(3)
+		check(day.incidents.is_open() == (id == &"normal"), "%s: Hilferuf %s" % [id, day.incidents.is_open()])

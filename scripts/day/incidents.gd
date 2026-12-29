@@ -124,8 +124,11 @@ func _process(_delta: float) -> void:
 		step = -1
 	var at: float = all[mini(turn, all.size() - 1)]
 	if step == -1 and today != &"" and day.minutes >= at:
-		step = 0
-		_game.message.emit(LIST[today].news)
+		# Ist das Team heute gar nicht da, ruft auch niemand nach Hilfe.
+		var away: bool = LIST[today].has("staff") and _game.progress.variety.effect(&"staff") == 0.0
+		step = DONE if away else 0
+		if not away:
+			_game.message.emit(LIST[today].news)
 	elif step == 0 and day.minutes > at + Balance.INCIDENT_WAITS:
 		# Es hat sich von selbst erledigt.
 		step = DONE

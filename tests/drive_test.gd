@@ -164,3 +164,21 @@ func test_a_ride_built_too_early_is_built_again() -> void:
 	_day._go_home()
 	await physics_frames(2)
 	check(_view.drive._scene != ahead and _view.drive._scene._dusk == 1.0, "Es wird nicht dunkel")
+
+
+## Vorgebaut und erst beim Losfahren gebaut sieht die Fahrt am späten Abend gleich hell aus.
+func test_the_late_ride_is_lit_the_same_when_built_ahead() -> void:
+	await _start()
+	_day.minutes = Balance.DAY_LATEST
+	await physics_frames(60)
+	var ahead := _view._prep._scene
+	check(ahead != null and ahead._left.is_empty() and ahead._dusk == 1.0, "Nicht für den Abend vorgebaut")
+	var fresh := DriveScene.new(_game, ahead._drive)
+	add_child(fresh)
+	fresh.finish()
+	var lights := func(scene: DriveScene) -> Array:
+		return scene.find_children("*", "Light3D", true, false).map(func(light: Light3D) -> Array: return [light.light_energy, light.light_color, light.visible])
+	check(lights.call(ahead) == lights.call(fresh) and lights.call(ahead).size() > 2, "Anderes Licht: %s statt %s" % [lights.call(ahead), lights.call(fresh)])
+	_day._go_home()
+	await physics_frames(2)
+	check(_view.drive._scene == ahead, "Der Vorbau gilt nicht")

@@ -11,7 +11,7 @@ Stand Runde 3. **Gerechnet** heißt: `tools/curve.gd` mit den echten Preisen und
 
 Danach wuchsen nur Zahlen. Die Arbeit am BT war in Stunde 100 dieselbe wie in Stunde 1.
 
-Jetzt sind es noch 44, 43 und 42 Minuten (ruhig, normal, geübt; gerechnet); die fünf Standorte reichen bis Stunde 8, 6 und 4. Nach etwa Stunde 15 bis 20 kommt aber auch jetzt kaum noch Neues: Dafür ist der Vorschlag unten.
+Jetzt sind es höchstens 54, 49 und 45 Minuten (ruhig, normal, geübt; gerechnet mit ganzen Arbeitstagen samt Umziehen, Ansage und Heimfahrt); die fünf Standorte reichen bis Stunde 12, 8 und 6.
 
 ## Was der lange Lauf gezeigt hat (Bot)
 Der Bot spielt mit `tools/play_long.gd` Stunden am Stück: bestellt, lagert ein, baut aus, stellt ein, zieht um. Dabei fielen Dinge auf, die keine Rechnung zeigt:
@@ -19,6 +19,40 @@ Der Bot spielt mit `tools/play_long.gd` Stunden am Stück: bestellt, lagert ein,
 - Der Lkw im Wareneingang brachte nur sechs Paletten, jetzt achtzehn, und beide fuhren zugleich weg. Jetzt wird erst einer ganz leer.
 - Personal übernahm den Auftrag, dessen Palette man selbst schon halb voll hatte. Behoben.
 - Mehr als 56 Aufträge in zehn Minuten schafft der Wareneingang nicht, egal wie viele Leute da sind. Das steht jetzt in der Rechnung. **Offen:** Diese Grenze als Ausbau verkaufen (drittes Eingangstor, oder jemand, der einlagert), statt sie still wirken zu lassen.
+
+## Nach Stunde 15: kleine Bausteine
+Alle spielen mit dem, was es schon gibt. Kein Baustein bestraft, keiner läuft ab.
+
+| Baustein | Was man tut | Aufwand | Stand |
+|---|---|---|---|
+| **Seltene Kunden** | Alle acht eigenen Aufträge kommt einer mit Namen (Zoo, Zirkus, Museum …) und verlangt mehreres zugleich. 18 Kunden, je Stempel in Bronze, Silber, Gold | klein | gebaut |
+| **Tagesrekorde** | Jeder der 27 besonderen Tage hat einen eigenen Rekord mit drei Marken. Die Ansage am Morgen wird zur Wahl: Welcher Rekord heute? | klein | gebaut |
+| Warenkunde zum Anfassen | Ab Stufe 5 einer Ware ein Kniff dazu, etwa „Gurken dürfen als Unterlage“ | mittel | Vorschlag |
+| Tagesregeln gemischt | Ab Tag 90 zwei besondere Tage auf einmal, beide zählen für ihren Rekord | klein | Vorschlag, als Nächstes |
+| Pinnwand-Wette | Freiwillig am Morgen: „heute ohne Anstoßen“, zahlt am Abend doppelt oder nichts extra | klein | Vorschlag |
+| Fotowand im Flur | Jeder Goldstempel hängt ein Bild an die Pinnwand | klein, braucht Bilder | Vorschlag |
+
+Gerechnet, längste Strecke ohne etwas Neues, ohne und mit Stempeln und Marken:
+
+| | ruhig | normal | geübt |
+|---|---|---|---|
+| Stunde 15 bis 25 | 198 → 103 min | 160 → 98 min | 270 → 97 min |
+| Stunde 25 bis 50 | 508 → 236 min | 646 → 341 min | 792 → 700 min |
+
+Wer geübt ist, hat nach etwa 30 Stunden fast alles. Für die Zeit danach fehlt weiterhin ein größerer Baustein; dafür ist der Vorschlag unten.
+
+## Wareneingang als Ausbau (nur gerechnet)
+Beides steht als Probe in `tools/curve_model.gd` (`TRIALS`), nicht im Spiel. Wie viel mehr durchkommt, ist beim Einlagerer geschätzt (+15 %), beim Tor die gemessene Obergrenze (+38 %).
+
+| Wirkung bis Stunde 25 | Einlagerer (Stufe 12, 45.000 €) | Drittes Tor (Stufe 16, 250.000 €) |
+|---|---|---|
+| Gekauft nach (ruhig, normal, geübt) | 1,9 / 1,1 / 0,7 h | 2,5 / 1,9 / 1,5 h |
+| Eigene Aufträge | +11 bis 15 % | unverändert |
+| Aufträge des Personals | +11 bis 15 % | +23 bis 33 % |
+| Fünfter Standort | 0,4 bis 0,7 h früher | 0,3 bis 0,8 h früher |
+| Längste Pause bis Stunde 15 | gleich | gleich |
+
+Beide verschieben die Kurve kaum. Der Einlagerer lässt mehr Zeit fürs Packen, nimmt aber Staplerarbeit weg; das Tor hilft nur dem Personal.
 
 ## Was andere Spiele lehren
 - Zuwachsspiele halten, solange sie nach und nach neue *Möglichkeiten* zeigen. Ein Neuanfang muss sich sofort schneller anfühlen ([Tutsplus](https://code.tutsplus.com/numbers-getting-bigger-what-are-incremental-games-and-why-are-they-fun--cms-23925a), [Wikipedia](https://en.wikipedia.org/wiki/Incremental_game)).
@@ -61,7 +95,8 @@ Kein Warten als Inhalt. Keine Käufe mit echtem Geld. Keine Strafe fürs Aufhör
 ## Nächste Schritte
 1. Eine Sonderschicht zum Ausprobieren: eine Run-Art, acht Gegenstände, fünf Runden. Erst wenn die Spaß macht, die übrigen.
 2. Standorte mit Eigenheiten: erste Fassung ist da (`Variety.PLACES`); nach dem fünften Standort zwei Eigenheiten zugleich.
-3. Mehr Besonderheiten: kurze Wege, punktgenau absetzen, bruchfrei.
+3. Zwei besondere Tage auf einmal ab Tag 90, siehe „Nach Stunde 15“.
+4. Mehr Besonderheiten: kurze Wege, punktgenau absetzen, bruchfrei.
 
 ## Anhang: die Sonderschicht im Einzelnen (Papier, noch nicht gebaut)
 *Vom Nutzer am 28.12. erst einmal zurückgestellt: nicht bauen, bis ein neues Ja kommt.*
