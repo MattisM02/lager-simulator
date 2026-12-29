@@ -643,16 +643,16 @@ func test_handling_guide_after_ordering() -> void:
 	check(step.text == "Wareneingang voll: Gabelstapler holen und einlagern" and step.at.is_finite(), "voll: %s" % step)
 
 
-## „Q  drehen“ mitten im Hinweis heißt auf dem Gamepad anders.
+## „R  drehen“ mitten im Hinweis heißt auf dem Gamepad anders.
 func test_handling_second_key_is_named_for_the_pad() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
-	var text := "E  Mehl abstellen   ·   Q  drehen"
+	var text := "E  Mehl abstellen   ·   R  drehen"
 	check(hud._second_key(text) == text, "Tastatur: %s" % hud._second_key(text))
 	_pad(JOY_BUTTON_DPAD_LEFT, true)
 	_pad(JOY_BUTTON_DPAD_LEFT, false)
 	await physics_frames(2)
-	check(Pad.active and "Q" not in hud._second_key(text) and Pad.cap("Q") in hud._second_key(text), "Gamepad: %s" % hud._second_key(text))
+	check(Pad.active and "R  " not in hud._second_key(text) and Pad.cap("turn_pack") in hud._second_key(text), "Gamepad: %s" % hud._second_key(text))
 
 
 ## Der Stapel zwischen den Warenausgängen: von beiden Enden zu greifen, der Wegweiser schickt nach dem Verladen dorthin,

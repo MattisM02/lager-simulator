@@ -46,6 +46,10 @@ const THROW_HOLD := 0.8
 ## Schweres braucht zum Ausholen länger: leicht und ab THROW_WEIGHTY Kilo, als Anteil davon.
 const THROW_WIND := Vector2(0.55, 1.2)
 const THROW_WEIGHTY := 17.0
+## Drehen der Ware in der Hand: Rest mal so viel je Sekunde, aber wenigstens und höchstens so schnell (rad/s).
+const TURN_EASE := 14.0
+const TURN_LEAST := 1.5
+const TURN_MOST := 14.0
 ## So viel vom eigenen Lauftempo nimmt die Kiste mit.
 const THROW_RUN := 0.9
 ## Punkte zeigen beim Ausholen den Anfang der Flugbahn, so viele im Abstand von so vielen Sekunden. Wo sie landet, schätzt man selbst.

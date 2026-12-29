@@ -67,12 +67,7 @@ func _ready() -> void:
 ## Neue Last: places und meshes wie gezeichnet, von der Traghöhe aus.
 func refill(places: Array[Transform3D], meshes: Array[Mesh]) -> void:
 	var before := _boxes.size()
-	_boxes.clear()
-	_far = AABB()
-	for i in places.size():
-		var box := places[i] * meshes[i].get_aabb()
-		_boxes.append(box)
-		_far = box if i == 0 else _far.merge(box)
+	_set_boxes(places, meshes)
 	if _boxes.is_empty():
 		pull = 0.0
 		raise = 0.0
@@ -134,18 +129,50 @@ func is_empty() -> bool:
 	return _boxes.is_empty()
 
 
-## Zwei Kisten trägt man hintereinander; am Körper steht die hintere auf der vorderen.
-func _climbs() -> bool:
-	return _boxes.size() == 2 and _boxes[1].end.z < _boxes[0].position.z + 0.01
+func _set_boxes(places: Array[Transform3D], meshes: Array[Mesh]) -> void:
+	_boxes.clear()
+	for i in places.size():
+		_boxes.append(places[i] * meshes[i].get_aabb())
+	_far = around(places, meshes)
 
 
-## Wohin Teil i bei diesem Zug rückt.
+## Hülle um die Last.
+static func around(places: Array[Transform3D], meshes: Array[Mesh]) -> AABB:
+	var result := AABB()
+	for i in places.size():
+		var box := places[i] * meshes[i].get_aabb()
+		result = box if i == 0 else result.merge(box)
+	return result
+
+
+## Ist für dieselbe Last in dieser Lage Platz, notfalls ein Stück zurückgewichen? Dann gilt sie ab jetzt so.
+func takes(places: Array[Transform3D], meshes: Array[Mesh]) -> bool:
+	if _shape.disabled or _boxes.is_empty():
+		_set_boxes(places, meshes)
+		return true
+	var old := _boxes.duplicate()
+	var old_far := _far
+	_look_around()
+	_set_boxes(places, meshes)
+	if _grown <= 0.0 or _yields(_tight(_grown, raise), _player._avatar.rotation.y):
+		return true
+	_boxes = old
+	_far = old_far
+	return false
+
+
+## Wohin Teil i bei diesem Zug rückt. Zwei Kisten trägt man hintereinander, am Körper steht die zweite auf der ersten:
+## erst hoch, dann heran. Das gilt für jede Drehung.
 func shift(i: int, drawn := pull) -> Vector3:
-	var near := _boxes[0].end.z if _climbs() else _far.end.z
-	var result := Vector3(0, 0, drawn * maxf(-HUG - near, 0.0))
-	if i == 1 and _climbs():
-		# Erst hoch, dann heran.
-		result += Vector3(0, (_boxes[0].size.y + 0.004) * smoothstep(0.0, 0.5, drawn), (_boxes[0].position.z - _boxes[1].position.z) * smoothstep(0.5, 1.0, drawn))
+	var result := Vector3(0, 0, drawn * maxf(-HUG - _far.end.z, 0.0))
+	if _boxes.size() != 2:
+		return result
+	var across := smoothstep(0.5, 1.0, drawn)
+	var home := Vector3(-_boxes[0].get_center().x, 0, _far.end.z - _boxes[0].end.z)
+	result += home * across
+	if i == 1:
+		var over := _boxes[0].get_center() - _boxes[1].get_center()
+		result += Vector3(over.x * across, (_boxes[0].size.y + 0.004) * smoothstep(0.0, 0.5, drawn), over.z * across)
 	return result
 
 

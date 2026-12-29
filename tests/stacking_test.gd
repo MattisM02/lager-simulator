@@ -255,10 +255,10 @@ func test_whole_grips_are_taken_turned_set_and_taken_back() -> void:
 		if pad:
 			_pad(JOY_BUTTON_DPAD_LEFT)
 		else:
-			_key(KEY_Q)
+			_key(KEY_R)
 		await physics_frames(2)
-		check(_player.stacker.piece != null and _player.stacker.piece.turned != turned, "Q dreht nicht (Pad %s)" % pad)
-		_player.stacker.turn(&"mehl")
+		check(_player.stacker.piece != null and _player.stacker.piece.turned != turned, "R dreht nicht (Pad %s)" % pad)
+		_player.turn_pack()
 		await physics_frames(2)
 		if pad:
 			_pad(JOY_BUTTON_X)
@@ -461,10 +461,10 @@ func test_guide_leads_out_of_a_bad_stack() -> void:
 	_stand_at(pallet.global_position + Vector3(1.3, 0, 0), pallet.global_position + Vector3.UP)
 	await physics_frames(2)
 	var step := Guide.next_step(_game)
-	check(step.get("key", "") == "turn_pack", "Kein Hinweis zum Umstapeln: %s" % step)
+	check(step.get("key", "") == "take_back", "Kein Hinweis zum Umstapeln: %s" % step)
 	while pallet.stack and not pallet.stack.takes_rest(lines):
 		pallet.take_piece(pallet.stack.pieces.back())
-	check(Guide.next_step(_game).get("key", "") != "turn_pack", "Der Hinweis bleibt stehen")
+	check(Guide.next_step(_game).get("key", "") != "take_back", "Der Hinweis bleibt stehen")
 
 
 # --- Lohn ---
@@ -854,7 +854,7 @@ func _follow(pallet: Pallet, chance: int) -> String:
 			_player.carried.resize(_player.carried.size() - (mini(_player.carried.count(step.good), Stack.grip(step.good))))
 		elif step.get("key", "") == "put_down":
 			_player.put_down()
-		elif step.get("key", "") == "turn_pack":
+		elif step.get("key", "") == "take_back":
 			var piece: Stack.Piece = stack.pieces.filter(stack.is_free).back()
 			pallet.take_piece(piece)
 			_player._receive(piece.good, piece.count, 0, [Transform3D.IDENTITY] as Array[Transform3D])
@@ -1572,7 +1572,7 @@ func test_guide_digs_out_what_is_too_much() -> void:
 	order.lines = {&"wasser": 8}
 	await physics_frames(2)
 	var step := Guide.next_step(_game)
-	check(step.get("key") == "turn_pack" and "zu viel" in str(step.text), "Erst herunternehmen: %s" % step)
+	check(step.get("key") == "take_back" and "zu viel" in str(step.text), "Erst herunternehmen: %s" % step)
 	_player.carry([&"wasser"])
 	step = Guide.next_step(_game)
 	check(step.get("key") == "put_down" and "zu viel" in str(step.text), "Dann daneben: %s" % step)

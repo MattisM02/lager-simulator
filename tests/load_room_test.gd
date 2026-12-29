@@ -217,11 +217,9 @@ func test_a_dead_end_lets_you_out_again() -> void:
 		var before := _player.global_position
 		_player.rig.yaw = PI
 		await physics_frames(1)
-		var spent := Time.get_ticks_usec()
 		for i in 120:
 			await physics_frames(1)
 			worst = maxf(worst, _depth())
-		print("ZEITEN ", (Time.get_ticks_usec() - spent) / 120)
 		Input.action_release("move_forward")
 		check(is_equal_approx(_player.rig.yaw, PI) or is_equal_approx(_player.rig.yaw, -PI), "Blick hängt fest")
 		check(_player.global_position.z > spot.z + 2.0, "%d× %s kommt nicht heraus: %s von %s" % [load.size(), load[0], _player.global_position, before])
@@ -273,3 +271,35 @@ func test_dropping_at_the_wall_stays_inside() -> void:
 		await physics_frames(60)
 		for thing: Node3D in get_tree().get_nodes_in_group("lying"):
 			check(thing.global_position.x < Hall.EAST, "%s liegt in der Wand: %s" % [load[0], thing.global_position])
+
+
+## R dreht um genau 90 Grad, Obst wie Regalware, überall und ohne irgendwo durchzustoßen. Abgestellt ist die Drehung vergessen.
+func test_goods_turn_in_the_hand() -> void:
+	await _start()
+	for load: Array in _loads():
+		_player.carry([] as Array[StringName])
+		await _face(Vector3(Hall.EAST, 0, 4.5))
+		await _carry(load)
+		var flat := _player.load_room.bounds(0.0).size
+		var start := _player._carry_nodes[0].global_basis.orthonormalized()
+		_player.turn_pack()
+		check(_player.stacker.turned, "Vorschau dreht nicht mit")
+		await physics_frames(30)
+		var now := _player._carry_nodes[0].global_basis.orthonormalized()
+		check(absf(rad_to_deg(start.x.angle_to(now.x)) - 90.0) < 0.5, "%s um %.1f Grad gedreht" % [load[0], rad_to_deg(start.x.angle_to(now.x))])
+		var after := _player.load_room.bounds(0.0).size
+		check(absf(after.x - flat.z) < 0.01 and absf(after.z - flat.x) < 0.01, "%s: %s wird %s" % [load[0], flat, after])
+		Input.action_press("move_forward")
+		await physics_frames(60)
+		var worst := 0.0
+		for i in 120:
+			if i % 20 == 0:
+				_player.turn_pack()
+			await physics_frames(1)
+			worst = maxf(worst, _depth())
+		Input.action_release("move_forward")
+		check(worst < DEEP, "%d× %s steckt beim Drehen %.3f m in der Wand" % [load.size(), load[0], worst])
+		_player.turn_pack()
+		await physics_frames(5)
+		_player.carry([] as Array[StringName])
+		check(not _player.stacker.turned and _player._turn == 0.0, "Drehung bleibt mit leeren Händen")

@@ -99,6 +99,11 @@ var _stride := 0.0
 var _carry_nodes: Array[MeshInstance3D] = []
 ## Wo jede davon in den Händen sitzt.
 var _carry_places: Array[Transform3D] = []
+## Wie die Last ungedreht in der Hand liegt, und wie weit sie gedreht ist und werden soll (rad).
+var _carry_base: Array[Transform3D] = []
+var _base_box := AABB()
+var _turn := 0.0
+var _turn_to := 0.0
 ## Wie durchsichtig der Griff gerade ist.
 var _through := 0.0
 ## Woher die oberste Kiste gerade in die Hände wandert und wie weit sie ist (1 = da).
@@ -177,8 +182,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("interact"):
 		interact()
-	elif event.is_action_pressed("turn_pack") and not vehicle:
+	elif event.is_action_pressed("turn_pack") and not vehicle and carried:
 		turn_pack()
+	elif event.is_action_pressed("take_back") and not vehicle:
+		take_back()
 	elif event.is_action_pressed("call_jack") and not vehicle:
 		called.emit()
 	elif event.is_action_pressed("throw") and not vehicle:
@@ -279,6 +286,7 @@ func _physics_process(delta: float) -> void:
 	var walk := Vector3(velocity.x, 0.0, velocity.z).move_toward(target, acceleration * delta)
 	velocity = Vector3(walk.x, velocity.y, walk.z)
 	var from := global_position
+	_turn_hand(delta)
 	load_room.before_move(delta, _lowered())
 	move_and_slide()
 	if is_on_floor() and not is_on_wall() and walk.length() > 1.0 and global_position.distance_to(from) < 0.001:
@@ -324,11 +332,18 @@ func _physics_process(delta: float) -> void:
 	if not _carry_nodes.is_empty() or _put < 1.0:
 		# Die rechte Hand greift nach der bewegten Kiste und geht dann zurück an die unterste.
 		var put_at := seat * _put_from.lerp(_put_to, smoothstep(0.0, 1.0, _put))
-		var lowest := put_at if _carry_nodes.is_empty() else seat * (_carry_nodes[0].global_position if not Goods.is_pack(carried[0]) \
+		var lowest := put_at if _carry_nodes.is_empty() else seat * (_fruit_grip() if not Goods.is_pack(carried[0]) \
 				else to_global(Vector3.UP * carry_height() + (_held_at() + _heft + load_room.offset(0)).rotated(Vector3.UP, _avatar.rotation.y)))
 		var goal := put_at if _put < 1.0 else seat * _carry_nodes[-1].global_position if _grab < 1.0 else lowest
 		_right_at = goal if _carry_nodes.size() < 2 else _right_at.lerp(goal, 1.0 - exp(-20.0 * delta))
-		_avatar.hold(lowest, _right_at, _held_box.size.x / 2 if _held_box.has_surface() else Goods.CRATE_SIZE.z / 2)
+		_avatar.hold(lowest, _right_at, _held_box.size.x / 2 if _held_box.has_surface() else load_room.bounds().size.x / 2)
+
+
+## Mitte der untersten Obstkisten, auch wenn gedreht zwei nebeneinander liegen.
+func _fruit_grip() -> Vector3:
+	var box := load_room.bounds()
+	var at := Vector3(box.get_center().x, _carry_places[0].origin.y, box.end.z - Goods.CRATE_SIZE.x / 2)
+	return to_global(Vector3.UP * carry_height() + (at + _heft + Vector3.UP * load_room.raise).rotated(Vector3.UP, _avatar.rotation.y))
 
 
 ## Wo die Hände anfassen, mittig zwischen beiden: seitlich am untersten Griff, bei Flachem unten, bei Hohem weiter oben.
@@ -740,12 +755,58 @@ func _kinds(of := carried) -> Array[StringName]:
 	return result
 
 
-## Taste Q: dreht die Packungen in der Hand, mit leeren Händen nimmt sie das Angesehene wieder vom Stapel.
+## Dreht die Ware in der Hand um 90 Grad, die Vorschau gleich mit. Das bleibt so, bis die Hände leer sind.
 func turn_pack() -> void:
+	if carried.is_empty():
+		return
+	knows_turn = true
+	stacker.turn()
+	_turn_to += PI / 2
+	Noises.play(get_parent(), &"crate", global_position + Vector3.UP, -10.0, 1.5)
+
+
+## Die Drehung in der Hand läuft nach. Ist es zu eng, wartet sie, bis wieder Platz ist.
+func _turn_hand(delta: float) -> void:
+	if is_equal_approx(_turn, _turn_to) or carried.is_empty():
+		return
+	var next := move_toward(_turn, _turn_to, clampf((_turn_to - _turn) * Assist.TURN_EASE, Assist.TURN_LEAST, Assist.TURN_MOST) * delta)
+	var places := _turned_places(next)
+	if not load_room.takes(places, _carry_meshes()):
+		return
+	_turn = next
+	_carry_places = places
+
+
+## Die Last um ihre Mitte gedreht. Hinten bleibt sie gleich nah am Körper.
+func _turned_places(angle: float) -> Array[Transform3D]:
+	if angle == 0.0:
+		return _carry_base
+	var meshes := _carry_meshes()
+	var before := LoadRoom.around(_carry_base, meshes)
+	var middle := before.get_center()
+	var turn := Transform3D(Basis.IDENTITY, middle) * Transform3D(Basis(Vector3.UP, angle), Vector3.ZERO) * Transform3D(Basis.IDENTITY, -middle)
+	var result: Array[Transform3D] = []
+	for place in _carry_base:
+		result.append(turn * place)
+	var back := Vector3(0, 0, before.end.z - LoadRoom.around(result, meshes).end.z)
+	for i in result.size():
+		result[i] = Transform3D(Basis.IDENTITY, back) * result[i]
+	if _held_box.has_surface():
+		var size := Transform3D(Basis(Vector3.UP, angle), Vector3.ZERO) * AABB(-_base_box.size / 2, _base_box.size)
+		_held_box = AABB(Vector3(-size.size.x / 2, _base_box.position.y, _base_box.end.z - size.size.z), Vector3(size.size.x, _base_box.size.y, size.size.z))
+	return result
+
+
+func _carry_meshes() -> Array[Mesh]:
+	var result: Array[Mesh] = []
+	for node in _carry_nodes:
+		result.append(node.mesh)
+	return result
+
+
+## Nimmt mit freien Händen das Angesehene wieder vom Stapel.
+func take_back() -> void:
 	if carried and Goods.is_pack(carried.back()):
-		knows_turn = true
-		stacker.turn(carried.back())
-		Noises.play(get_parent(), &"crate", global_position + Vector3.UP, -10.0, 1.5)
 		return
 	var pallet := _stack_in_reach()
 	if pallet:
@@ -1005,7 +1066,7 @@ func prompt(task := {}) -> String:
 			var there: Dictionary = crate_hint.call(pallet, true)
 			unwanted = there.tone < 0
 			var state := stacker.text()
-			return tr("E  %s abstellen   ·   %s%s") % [Goods.title(carried.back()), state if state else tr(there.text), "" if knows_turn else tr("   ·   Q  drehen")]
+			return tr("E  %s abstellen   ·   %s%s") % [Goods.title(carried.back()), state if state else tr(there.text), "" if knows_turn else tr("   ·   R  drehen")]
 		if _should_put(pallet):
 			var there: Dictionary = crate_hint.call(pallet, true)
 			unwanted = there.tone < 0
@@ -1275,11 +1336,14 @@ func _show_carried() -> void:
 			_carry_nodes.append(node)
 		_carry_nodes[i].mesh = Goods.crate_mesh(shown[i])
 	_through = 0.0
-	_carry_places = _places_in_hand(shown)
-	var meshes: Array[Mesh] = []
-	for node in _carry_nodes:
-		meshes.append(node.mesh)
-	load_room.refill(_carry_places, meshes)
+	_carry_base = _places_in_hand(shown)
+	_base_box = _held_box
+	if shown.is_empty():
+		_turn = 0.0
+		_turn_to = 0.0
+		stacker.turned = false
+	_carry_places = _turned_places(_turn)
+	load_room.refill(_carry_places, _carry_meshes())
 
 
 ## Kisten zwei hintereinander, dann die nächste Lage. Regalware griffweise übereinander und so weit verkleinert,

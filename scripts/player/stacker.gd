@@ -21,7 +21,7 @@ var verdict := {}
 ## Angebrochener Griff derselben Ware, den dieser Griff auffüllt, sonst null.
 var fills: Stack.Piece
 ## Gegenüber der üblichen Lage gedreht, je Ware.
-var _turned := {}
+var turned := false
 ## Mit dem Gamepad und eingeschalteter Zielhilfe: Der nächste passende Platz zieht sanft an. Welcher, entscheidet der Blick.
 var soft := false
 ## Der Platz, an dem die Vorschau gerade hängt.
@@ -75,8 +75,8 @@ static func takes(on: Pallet, good: StringName) -> bool:
 	return Goods.is_pack(good) and on.rack == null and not on.is_sorted() and on.accepts(good)
 
 
-func turn(good: StringName) -> void:
-	_turned[good] = not _turned.get(good, false)
+func turn() -> void:
+	turned = not turned
 	_key = []
 
 
@@ -87,9 +87,12 @@ func aim(on: Pallet, good: StringName, count: int, eye: Vector3, gaze: Vector3, 
 	var spot := looked_at(on, eye, gaze)
 	var next := Stack.Piece.new(good, count)
 	# Von allein liegt sie so, wie sie ins Raster passt.
-	next.turned = bool(Stack.shape(good).turned) != bool(_turned.get(good, false))
+	next.turned = bool(Stack.shape(good).turned) != turned
 	_forget_old(stack, next, lines)
 	fills = _open_grip(stack, spot, good, count)
+	# Selbst gedreht geht vor.
+	if fills and turned and fills.turned != next.turned:
+		fills = null
 	if fills:
 		next.at = fills.at
 		next.turned = fills.turned
