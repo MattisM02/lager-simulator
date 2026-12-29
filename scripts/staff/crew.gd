@@ -345,12 +345,12 @@ func grid() -> WalkGrid:
 	return _grid
 
 
-## Am Morgen vom Eingang in den Kreis. Alle sind verschieden weit: Die einen trinken noch aus, andere sind schon auf dem Flur.
+## Am Morgen vom Eingang in den Kreis. Alle sind verschieden weit: Die einen stehen noch an der Pinnwand, andere sind schon auf dem Flur.
 func gather(index: int, place: Vector3, centre: Vector3, wait: float) -> void:
 	var member := _members[index]
 	if member.order:
 		_close(member)
-	var start := canteen_spot(index) if index % 4 == 3 else Entrance.CREW_START[index % 4]
+	var start := Entrance.CREW_START[index % Entrance.CREW_START.size()]
 	if not is_seen(member.position) and not is_seen(start):
 		member.position = start
 	member.gather(way(member.position, place), centre, wait)
