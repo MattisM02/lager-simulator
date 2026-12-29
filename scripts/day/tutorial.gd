@@ -322,7 +322,8 @@ func _go_on(delta: float) -> void:
 	if not _told:
 		# Die nächste Anweisung wartet nicht auf die letzte, die ist ja getan.
 		var may := _quiet > 0.7 if now.has("now") else matze.is_resting() and not matze.is_talking()
-		if may and not _holding and gap < now.get("hail", 14.0 if now.has("now") else 9.0):
+		# Hinter dem Hallenplan sähe man ihn nicht.
+		if may and not _game.player.in_menu and not _holding and gap < now.get("hail", 14.0 if now.has("now") else 9.0):
 			_told = true
 			_quiet = 0.0
 			_say(_words(now.id))
