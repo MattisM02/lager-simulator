@@ -571,9 +571,15 @@ func show_part(whole: Stack, count: int) -> void:
 	stack = Stack.new()
 	var there := 0
 	for piece in whole.pieces:
-		there += piece.count
-		if there > count:
+		if there >= count:
 			break
+		if there + piece.count > count:
+			# Der oberste Block ist erst angefangen: Auch das liegt schon da und zählt.
+			var begun_piece := Stack.Piece.from_data(piece.to_data())
+			begun_piece.count = count - there
+			stack.pieces.append(begun_piece)
+			break
+		there += piece.count
 		stack.pieces.append(piece)
 	stack.weigh()
 	crates = stack.flat()
