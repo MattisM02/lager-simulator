@@ -53,6 +53,10 @@ var _count: Tween
 ## „Nächster Tag“, und zu mehreren danach, auf wen noch gewartet wird.
 var _onward: Button
 var _waits := false
+## „Neuer Tag in 12 s“, solange man selbst noch unterwegs ist und die anderen warten.
+var _soon: PanelContainer
+var _soon_text: Label
+var _evening := false
 
 
 func _init(game: Game) -> void:
@@ -61,6 +65,13 @@ func _init(game: Game) -> void:
 	mouse_filter = MOUSE_FILTER_IGNORE
 	_build_clock()
 	_build_card()
+	_soon = Ui.panel(self, Ui.glass(9, Ui.ACCENT))
+	_soon.mouse_filter = MOUSE_FILTER_IGNORE
+	_soon.grow_horizontal = GROW_DIRECTION_BOTH
+	Ui.place(_soon, PRESET_CENTER_TOP, Rect2(-90, Ui.MARGIN + 50, 180, 36))
+	_soon_text = Ui.label(_soon, Ui.BODY, Ui.TEXT, Ui.BOLD)
+	_soon_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_soon.hide()
 	_veil = ColorRect.new()
 	_veil.color = Color(0.01, 0.012, 0.016)
 	_veil.set_anchors_preset(PRESET_FULL_RECT)
@@ -191,6 +202,13 @@ func tick(delta: float, quiet: bool) -> void:
 			# Die Runde ist zu Ende, allein geht es gleich weiter.
 			_waits = false
 			_onward.text = "Nächster Tag"
+	_evening = day.phase in [Day.Phase.EVENING, Day.Phase.HOME]
+	var soon := NetSession.current.together.soon() if NetSession.shares_day() and _evening else -1
+	_soon.visible = soon >= 0
+	if _soon.visible:
+		_soon_text.text = tr("Neuer Tag in %d s") % soon
+		if drive and soon <= NetRules.RIDE_LAST:
+			drive.call_it_a_day()
 	clock.visible = not quiet and drive == null and not is_open
 	hint.visible = drive != null and not quiet or not quiet and not is_open and day.running and day.phase in [Day.Phase.MORNING, Day.Phase.MEETING, Day.Phase.EVENING] \
 			and _game.player.has_control() and not _veil.visible
@@ -218,9 +236,9 @@ func _ride(route: Drive) -> void:
 	move_child(drive, 0)
 	Ui.place(hint, PRESET_BOTTOM_RIGHT, Rect2(-WIDTH - Ui.MARGIN, -Ui.MARGIN - HEIGHT, WIDTH, HEIGHT))
 	toggled.emit()
-	drive.arrived.connect(func(calm: float) -> void:
+	drive.arrived.connect(func(calm: float, way: float) -> void:
 		_leave_drive()
-		_game.day.come_home(calm))
+		_game.day.come_home(calm, way))
 
 
 func open(result: Dictionary) -> void:
@@ -297,8 +315,10 @@ func proceed() -> void:
 
 ## Zu mehreren beginnt der neue Tag für alle zugleich, auch für den, der noch fährt oder in der Bilanz steht.
 func _dawn(number: int) -> void:
-	if not is_open and drive == null:
+	# Auch wer noch zum Auto läuft, wird nicht ohne Übergang versetzt.
+	if not is_open and drive == null and not (_evening and NetSession.shares_day()):
 		return
+	_evening = false
 	is_open = false
 	_waits = false
 	_onward.text = "Nächster Tag"

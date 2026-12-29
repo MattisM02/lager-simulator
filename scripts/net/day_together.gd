@@ -51,8 +51,8 @@ func finish() -> void:
 	_act(&"ready", [])
 
 
-func home(calm: float, kindness := 0) -> void:
-	_act(&"home", [calm, kindness])
+func home(calm: float, kindness := 0, way := 1.0) -> void:
+	_act(&"home", [calm, kindness, way])
 
 
 ## Dieselbe Karte noch einmal nimmt den Wunsch zurück.
@@ -64,8 +64,14 @@ func want(id: StringName) -> void:
 	_act(&"buy", [id])
 
 
-func ride_share(calm: float, kindness := 0) -> int:
-	return roundi(Drive.bonus(calm, int(result.get("earned", 0)), clampi(kindness, 0, NetRules.RIDE_KIND_MOST)) / float(_net.people.size()))
+## way: Endet die Fahrt früher, zählt der gefahrene Teil.
+func ride_share(calm: float, kindness := 0, way := 1.0) -> int:
+	return roundi(Drive.bonus(calm, int(result.get("earned", 0)), clampi(kindness, 0, NetRules.RIDE_KIND_MOST)) * clampf(way, 0.0, 1.0) / float(_net.people.size()))
+
+
+## Der nächste Tag beginnt bald, und man selbst ist noch nicht fertig: Restzeit (s), sonst −1.
+func soon() -> int:
+	return ceili(left) if ready and not ready.has(_net.me) and left <= NetRules.RIDE_WARN else -1
 
 
 func _act(what: StringName, args: Array) -> void:
@@ -96,7 +102,7 @@ func act(peer: int, what: StringName, args: Array) -> void:
 		&"home":
 			if day.phase in [Day.Phase.EVENING, Day.Phase.HOME] and result and not _paid.has(peer):
 				_paid[peer] = true
-				var share := ride_share(args[0], args[1])
+				var share := ride_share(args[0], args[1], args[2])
 				if share > 0:
 					game().pay_goal(share)
 		&"ready":

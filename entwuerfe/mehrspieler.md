@@ -33,13 +33,18 @@ Wo der Zustand liegt und was am einen Spieler hing.
    - Nach Hause fährt jeder für sich, die ruhige Fahrt zahlt anteilig. Der Tag wechselt, wenn alle fertig sind, spätestens 60 s nach dem Ersten.
    - Laden, Ausbau und Personal: Gäste schlagen vor, der Host sieht den Namen auf der Karte und kauft. In der Pause kann er freien Einkauf erlauben.
    - X auf jemanden grüßt ihn, X auf alles andere zeigt hin.
-6. Weitere Gesten, Planung und Umzug zusammen.
-7. Belohnung je Person, Schwierigkeit nach Spielerzahl.
+6. **Runde 5:** Planung und Arbeit für alle.
+   - Gäste schlagen in der Planung vor (bauen, versetzen, abreißen, Ware, Halle), ebenso den Anruf am Leitstand und die Ansage über Funk. Der Umriss steht in der Farbe der Person da, der Host nimmt an oder lehnt ab. Bei freiem Einkauf geschieht es sofort (`PlansTogether`).
+   - Päckchen sammelt ein, wer darüber läuft oder fährt.
+   - Beginnt der nächste Tag, während jemand noch fährt, steht 20 s vorher die Restzeit da. 7 s vorher endet die Fahrt mit Bilanz, der gefahrene Teil zählt für den Bonus.
+   - Mehr Leute, mehr Aufträge: `HANDS_*` in `balance.gd`. Jeder hat einen BT, notfalls einen geliehenen (`LoanJacks`), und der Wegweiser führt jeden zu einem eigenen Auftrag.
+   - Beim Host bleiben: Umzug, Bestellung zurücknehmen, Personal anspornen.
+7. Umzug zusammen, weitere Gesten, Belohnung je Person.
 
 ## Stimme
 - **Weg:** Mikrofon → 16 kHz, ein Kanal → Pausen weg → ADPCM mit 4 Bit → Paket je 20 ms → Host → nur an alle bis 27 m → Puffer → Figur.
 - **Hören:** bis 2 m voll, dann 5 dB weniger je Verdopplung, ab 25 m Ruhe. Eine Wand nimmt 14 dB und die Höhen, ein Regal knapp ein Drittel davon.
-- **Mikrofon:** nach jedem Start aus. Die Aufnahme ist im Projekt gesperrt und wird erst mit dem Einschalten im Spiel erlaubt. Gespeichert wird nur, welches Gerät gewählt ist.
+- **Mikrofon:** nach jedem Start und in jeder Runde aus, auch nach dem Wiederverbinden. Die Aufnahme ist im Projekt gesperrt und wird erst mit dem Einschalten im Spiel erlaubt. Gespeichert wird nur, welches Gerät gewählt ist.
 - **Gemessen** (`tools/voice_measure.gd`, erzeugter Ton): 8,8 kB/s je Sprecher und Hörer, 11,6 mit allen Köpfen, in Pausen nichts. Rechenzeit 0,1 ms je 20 ms Sprache auf jeder Seite.
 
 | Leitung | überbrückt | Verzögerung ohne Laufzeit |

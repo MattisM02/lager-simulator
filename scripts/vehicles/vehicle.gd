@@ -58,7 +58,15 @@ var speed := 0.0
 var steer := 0.0
 var fork_height := 0.0
 var load_pallet: Pallet
-var driver: Player
+var driver: Player:
+	set(value):
+		driver = value
+		if value:
+			keeper = value
+## Wer zuletzt damit fuhr. Zusammen packt jeder auf seinem eigenen, auch wenn er gerade abgestiegen ist.
+var keeper: Player
+## Vom Host für die Runde hingestellt, siehe LoanJacks.
+var loan := false
 ## So viel vom Höchsttempo bleibt bei vollem Einschlag, siehe Balance.
 var curve := 1.0
 var _bend := 0.0

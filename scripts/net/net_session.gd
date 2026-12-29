@@ -58,6 +58,7 @@ var port := 0
 var marks := {}
 var _greeted := -INF
 var together := DayTogether.new(self)
+var plans := PlansTogether.new(self)
 
 var _finders: Array[Finder] = []
 var _left := 0.0
@@ -82,6 +83,11 @@ static func is_guest() -> bool:
 
 
 ## Darf hier nur der Gastgeber ran? Sagt es dem Gast gleich. Vor allem, was in dieser Ausbaustufe noch gesperrt ist.
+## So viele Leute arbeiten gerade zusammen, allein 1.
+static func hands() -> int:
+	return clampi(current.people.size(), 1, Balance.HANDS_INTERVAL.size()) if current else 1
+
+
 static func refuses() -> bool:
 	if not is_guest():
 		return false
@@ -220,6 +226,8 @@ func _start(tree: SceneTree) -> void:
 	# Vor Fahrzeugen und Figuren: Was angekommen ist, gilt schon in diesem Schritt.
 	process_physics_priority = -10
 	Voice.device = saved_device()
+	# Jede Runde beginnt mit stummem Mikrofon, auch nach einem Abriss: Einschalten ist immer eine eigene Handlung.
+	Voice.mode = Voice.Mode.OFF
 	voice = Voice.new(self)
 	add_child(voice)
 	tree.root.add_child.call_deferred(self)
@@ -336,6 +344,7 @@ func _on_left(peer: int) -> void:
 	voice.forget(peer)
 	marks.erase(peer)
 	together.forget(peer)
+	plans.forget(peer)
 	if people.has(peer):
 		var gone := _let_go(peer, not transport.ended)
 		say("%s ist gegangen", gone)
@@ -574,6 +583,11 @@ static func _to_title(tree: SceneTree) -> void:
 
 
 ## Beendet die Runde und räumt auf, was von ihr in der Welt steht.
+## „Ada, Bo“
+func names(peers: Array) -> String:
+	return ", ".join(peers.map(func(peer: int) -> String: return people.get(peer, "")))
+
+
 func close() -> void:
 	if _closing:
 		return

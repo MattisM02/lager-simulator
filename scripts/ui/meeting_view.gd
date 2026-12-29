@@ -80,6 +80,7 @@ func open_radio() -> void:
 	if _game.day.focus not in ids:
 		ids[-1] = _game.day.focus
 	_title.text = "Neue Ansage für heute?"
+	_say.text = "Wünschen" if NetSession.is_guest() and not NetSession.current.together.free else "Ansagen"
 	_fill()
 	_pick(ids.find(_game.day.focus))
 	show()
@@ -94,6 +95,10 @@ func tick(delta: float) -> void:
 		# Am Gamepad ist beides derselbe Stick.
 		_choosing[i].visible = ids.size() > 1 and not (i == 1 and Pad.active)
 	if not is_open or not NetSession.shares_day():
+		return
+	if _radio:
+		for i in _chips.size():
+			_chips[i].show_peers(PlansTogether.who(PlansTogether.RADIO, ids[i]))
 		return
 	var together := NetSession.current.together
 	if NetSession.is_guest():
@@ -128,7 +133,7 @@ func take_key(event: InputEvent) -> bool:
 func choose(index: int) -> void:
 	if not is_open or _waited < PATIENCE:
 		return
-	if NetSession.is_guest():
+	if NetSession.is_guest() and not _radio:
 		# Der Host entscheidet, Gäste zeigen, was sie gern hätten.
 		NetSession.current.together.wish(ids[index])
 		return
@@ -143,7 +148,8 @@ func choose(index: int) -> void:
 		_radio = false
 		if ids[index] != _game.day.focus:
 			_game.day.change_focus(ids[index])
-			_meeting.answer(ids[index])
+			if not NetSession.is_guest():
+				_meeting.answer(ids[index])
 		_shut()
 		return
 	_meeting.choose_focus(ids[index])

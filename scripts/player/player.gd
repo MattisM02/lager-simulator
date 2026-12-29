@@ -352,8 +352,6 @@ func _breathe(delta: float, moving: bool) -> void:
 
 ## Steuert die Figur gerade (und nicht die Planung)?
 func toggle_plan() -> void:
-	if not rig.is_plan() and NetSession.refuses():
-		return
 	rig.toggle_plan()
 	_update_mouse()
 
@@ -481,7 +479,7 @@ func interact() -> void:
 	if day and day.use():
 		return
 	var upgrade := aimed_upgrade()
-	if upgrade == &"" and (at_desk() or helper_in_reach()) and NetSession.refuses():
+	if upgrade == &"" and not at_desk() and helper_in_reach() and NetSession.refuses():
 		return
 	if upgrade != &"":
 		upgrade_wall.buy(upgrade)

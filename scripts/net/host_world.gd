@@ -46,6 +46,11 @@ func _ready() -> void:
 		if text not in OWN and not _private and not text.begins_with(tr("Neu im Sortiment: %s").get_slice("%", 0)):
 			_tell_all([NetSession.EVENT, &"message", text, TranslationServer.get_locale()]))
 	_game.day.began.connect(_bring_back)
+	add_child(PlanSigns.new(_game))
+	if not _game.has_node("LoanJacks"):
+		var loans := LoanJacks.new(_game)
+		loans.name = "LoanJacks"
+		_game.add_child(loans)
 	_game.spills.spilled.connect(func(at: Vector3, kind: StringName, liters: float) -> void: _tell_all([NetSession.EVENT, &"spill", at, kind, liters]))
 	_game.paid.connect(func(amount: int, at: Vector3, by_hand: bool) -> void: _tell_all([NetSession.EVENT, &"paid", amount, at, by_hand]))
 
@@ -175,6 +180,7 @@ func _dress(person: RemotePlayer) -> void:
 func _physics_process(delta: float) -> void:
 	# Auch wenn der letzte Gast ging: Sonst wartete der Tag auf niemanden.
 	_net.together.tick(delta)
+	_net.plans.tick()
 	if people.is_empty():
 		return
 	_move_wait -= delta
@@ -405,7 +411,7 @@ func _numbers() -> Dictionary:
 		# Rückt in Zehnerschritten vor und stimmt darum genau im Augenblick des Wechsels.
 		&"clock": floorf(_game._clock / 10.0) * 10.0,
 		&"money": _game.money, &"demand": _game.demand, &"tour": _game.tour, &"south": _game.hall.south,
-		&"phase": [_game.day.phase, _game.day.number, _game.day.focus, _game.day.goal], &"round": _net.together.shared(), &"easy": Stack.easy,
+		&"phase": [_game.day.phase, _game.day.number, _game.day.focus, _game.day.goal], &"round": _net.together.shared(), &"plans": _net.plans.shared(), &"parcels": _game.parcels.shared(), &"easy": Stack.easy,
 		&"shards": Shards.to_save(_game.spills), &"rain": _game.weather._raining,
 		&"orders": _game.orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(),
 				order.quirks.map(func(quirk: Quirk) -> Array: return [quirk.id, quirk.grade]), order.helper, order.gripped, order.rush > 0.0]),
@@ -501,8 +507,9 @@ func _grant(person: RemotePlayer, what: StringName, args: Array) -> bool:
 	const SHAPES := {
 		&"take": [TYPE_INT, TYPE_INT, TYPE_STRING_NAME], &"put": [TYPE_INT, TYPE_INT, TYPE_STRING_NAME], &"pick": [TYPE_INT],
 		&"drop": [TYPE_TRANSFORM3D, TYPE_VECTOR3], &"enter": [TYPE_INT], &"leave": [TYPE_VECTOR3], &"fork": [TYPE_INT],
-		&"lower": [TYPE_INT, TYPE_INT], &"jolt": [TYPE_FLOAT], &"horn": [], &"call": [], &"scrub": [TYPE_BOOL], &"stamp": [], &"skip": [], &"ready": [], &"home": [TYPE_FLOAT, TYPE_INT], &"errand": [TYPE_INT], &"eat": [],
-		&"wish": [TYPE_STRING_NAME], &"buy": [TYPE_STRING_NAME], &"greet": [TYPE_INT], &"point": [TYPE_VECTOR3, TYPE_INT], &"empty": [], &"scrap": [TYPE_INT], &"sweep": [TYPE_VECTOR3],
+		&"lower": [TYPE_INT, TYPE_INT], &"jolt": [TYPE_FLOAT], &"horn": [], &"call": [], &"scrub": [TYPE_BOOL], &"stamp": [], &"skip": [], &"ready": [], &"home": [TYPE_FLOAT, TYPE_INT, TYPE_FLOAT], &"errand": [TYPE_INT], &"eat": [],
+		&"wish": [TYPE_STRING_NAME], &"buy": [TYPE_STRING_NAME], &"suggest": [TYPE_STRING_NAME, TYPE_STRING_NAME],
+		&"plan": [TYPE_STRING_NAME, TYPE_STRING_NAME, TYPE_VECTOR3, TYPE_FLOAT, TYPE_VECTOR3], &"unplan": [TYPE_INT], &"greet": [TYPE_INT], &"point": [TYPE_VECTOR3, TYPE_INT], &"empty": [], &"scrap": [TYPE_INT], &"sweep": [TYPE_VECTOR3],
 		&"lay": [TYPE_VECTOR3], &"throw": [TYPE_TRANSFORM3D, TYPE_VECTOR3, TYPE_VECTOR3],
 		&"set": [TYPE_INT, TYPE_STRING_NAME, TYPE_INT, TYPE_VECTOR3, TYPE_BOOL], &"unset": [TYPE_INT, TYPE_STRING_NAME, TYPE_INT, TYPE_VECTOR3],
 	}
@@ -564,6 +571,14 @@ func _grant(person: RemotePlayer, what: StringName, args: Array) -> bool:
 				_net.together.act(people.find_key(person), what, args)
 		&"home", &"ready", &"wish", &"buy":
 			_net.together.act(people.find_key(person), what, args)
+		&"plan":
+			_net.plans.on_plan(people.find_key(person), args)
+		&"unplan":
+			_net.plans.on_unplan(people.find_key(person), args[0])
+		&"suggest":
+			var spot: Vector3 = {PlansTogether.CALL: Vector3(Hall.DESK_SPOT.get_center().x, 0, Hall.DESK_SPOT.get_center().y), PlansTogether.RADIO: Office.RADIO}.get(args[0], person.claimed)
+			if _is_near(person, spot, 1.0):
+				_net.plans.on_suggest(people.find_key(person), args[0], args[1])
 		&"errand", &"eat":
 			_game.day.incidents.act(what, args, func(at: Vector3) -> bool: return _is_near(person, at, Incidents.REACH))
 		&"greet":

@@ -214,7 +214,7 @@ func effect(id: StringName, at: int) -> String:
 		&"vertraege": return tr("+%d %% Erlös") % _percent(_contracts(at) - 1.0)
 		&"schuhe": return tr("+%d %% Gehtempo") % _percent(Balance.WALK_STEP * at)
 		&"tragen": return tr("%d Kisten tragen") % (Player.MAX_CARRIED + Balance.CARRY_STEP * at)
-		&"auftraege": return tr("%d Aufträge, alle %d s") % [Game.MAX_ORDERS + at, roundi(_interval(at))]
+		&"auftraege": return tr("%d Aufträge, alle %d s") % [_most_orders(at), roundi(_interval(at))]
 		&"personal": return tr("%d eingestellt") % at
 		&"einkauf": return tr("–%d %% Einkaufspreis") % _percent(Balance.DISCOUNT_STEP * at) if at else tr("voller Einkaufspreis")
 		&"antrieb": return tr("+%d %% Fahrtempo") % _percent(Balance.DRIVE_STEP * at)
@@ -268,7 +268,11 @@ func buy_factor() -> float:
 
 
 func max_orders() -> int:
-	return Game.MAX_ORDERS + count(&"auftraege")
+	return _most_orders(count(&"auftraege"))
+
+
+func _most_orders(at: int) -> int:
+	return Game.MAX_ORDERS + at + Balance.HANDS_ORDERS * (NetSession.hands() - 1)
 
 
 func order_interval() -> float:
@@ -819,7 +823,7 @@ func _contracts(at: int) -> float:
 
 
 func _interval(at: int) -> float:
-	return Game.ORDER_INTERVAL * pow(Balance.INTERVAL_STEP, at)
+	return Game.ORDER_INTERVAL * pow(Balance.INTERVAL_STEP, at) * Balance.HANDS_INTERVAL[NetSession.hands() - 1]
 
 
 func _work_time(at: int) -> float:

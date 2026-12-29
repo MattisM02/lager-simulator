@@ -47,7 +47,7 @@ func _ready() -> void:
 		vehicle.queue_free()
 	_game.day.running = true
 	_game.player.did.connect(_on_did)
-	_game.player.rig.earthbound = true
+	add_child(PlanSigns.new(_game))
 	_net.ready_to_play()
 
 
@@ -659,6 +659,10 @@ func _fit_game(keys: Array, first: bool) -> void:
 				_fit_day(now[0], now[1], now[2], now[3])
 			&"round":
 				_net.together.follow(now)
+			&"plans":
+				_net.plans.follow(now)
+			&"parcels":
+				_game.parcels.follow(now)
 			&"easy":
 				Stack.easy = now
 			&"shards":

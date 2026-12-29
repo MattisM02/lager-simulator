@@ -46,9 +46,11 @@ func _process(delta: float) -> void:
 	var planning := _game.player.rig.is_plan()
 	_show(planning)
 	if NetSession.is_guest():
+		# Der Host sagt jede Sekunde, wie viel Zeit bleibt; dazwischen läuft sie hier weiter.
+		left = maxf(left - delta, 0.0)
 		return
 	# Von oben kann man nichts aufheben, also wartet die Uhr.
-	if planning or _game.warm_up or not _game.day.is_working():
+	if planning and not NetSession.shares_day() or _game.warm_up or not _game.day.is_working():
 		return
 	if not is_running():
 		# Kurz vor Feierabend beginnt keine Runde mehr.
@@ -64,10 +66,12 @@ func _process(delta: float) -> void:
 		_game.message.emit("Die übrigen Päckchen sind weg")
 		_finish()
 		return
-	var at := _collector().global_position
-	for parcel in _parcels.duplicate():
-		if Vector2(parcel.position.x - at.x, parcel.position.z - at.z).length() < REACH and absf(at.y) < 1.0:
-			_collect(parcel)
+	for person: Player in get_tree().get_nodes_in_group("player"):
+		var by: Node3D = person.vehicle if person.vehicle else person
+		var at := by.global_position
+		for parcel in _parcels.duplicate():
+			if parcel in _parcels and Vector2(parcel.position.x - at.x, parcel.position.z - at.z).length() < REACH and absf(at.y) < 1.0:
+				_collect(parcel, by)
 
 
 func start() -> void:
@@ -104,15 +108,15 @@ func _collector() -> Node3D:
 	return _game.player.vehicle if _game.player.vehicle else _game.player
 
 
-func _factor() -> float:
-	return (BIKE if _game.player.vehicle is Bicycle else 1.0) * (YARD_PAY if outside else 1.0)
+func _factor(by := _collector()) -> float:
+	return (BIKE if by is Bicycle else 1.0) * (YARD_PAY if outside else 1.0)
 
 
-func _collect(parcel: Node3D) -> void:
+func _collect(parcel: Node3D, by: Node3D) -> void:
 	_parcels.erase(parcel)
 	found += 1
 	_game.progress.stats[&"parcels"] += 1
-	_game.pay_finder(PAY * _factor(), tr("Päckchen %d/%d") % [found, COUNT], parcel.position + Vector3.UP * 0.9)
+	_game.pay_finder(PAY * _factor(by), tr("Päckchen %d/%d") % [found, COUNT], parcel.position + Vector3.UP * 0.9)
 	# Jedes klingt etwas höher als das vorige.
 	Noises.play(self, &"crate", parcel.position, -2.0, 0.9 + 0.12 * found)
 	Pad.rumble.call_deferred(0.4, 0.1)
@@ -120,8 +124,30 @@ func _collect(parcel: Node3D) -> void:
 	parcel.queue_free()
 	if found == COUNT:
 		Confetti.rain(self, parcel.position + Vector3.UP * 3.5, 3.0, 120)
-		_game.pay_finder(PAY * FULL * _factor(), "Alle gefunden!", parcel.position + Vector3.UP * 1.5)
+		_game.pay_finder(PAY * FULL * _factor(by), "Alle gefunden!", parcel.position + Vector3.UP * 1.5)
 		_finish()
+
+
+## Für die Gäste: Sie sehen dieselben Päckchen, eingesammelt wird beim Host.
+func shared() -> Array:
+	return [ceilf(left), found, outside, _parcels.map(func(parcel: Node3D) -> Vector3: return parcel.position)]
+
+
+func follow(state: Array) -> void:
+	var places: Array = state[3]
+	for parcel in _parcels.duplicate():
+		if not places.any(func(at: Vector3) -> bool: return at.is_equal_approx(parcel.position)):
+			if state[1] > found:
+				Noises.play(self, &"crate", parcel.position, -2.0, 0.9 + 0.12 * state[1])
+			_parcels.erase(parcel)
+			parcel.queue_free()
+	for at: Vector3 in places:
+		if not _parcels.any(func(parcel: Node3D) -> bool: return at.is_equal_approx(parcel.position)):
+			_parcels.append(_create(at))
+	left = state[0]
+	found = state[1]
+	outside = state[2]
+	_show_in_basket()
 
 
 func _finish() -> void:

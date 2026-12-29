@@ -14,6 +14,8 @@ var _short := false
 ## Höchster Lohn, der für den Auftrag angezeigt wurde.
 var _pay := 0
 var _pictures := false
+## „leute=3“: So viele Bots arbeiten gleichzeitig, gemessen wird, wie oft jemand nichts zu tun hat.
+var _many := 0
 var _problems: PackedStringArray = []
 
 
@@ -31,6 +33,8 @@ func _run() -> void:
 			EnetTransport.lag = int(arg.get_slice("=", 1)) / 1000.0
 		elif arg.begins_with("verlust="):
 			EnetTransport.loss = int(arg.get_slice("=", 1)) / 100.0
+		elif arg.begins_with("leute="):
+			_many = int(arg.get_slice("=", 1))
 	if _role == "paar":
 		await _start_both(args)
 		return
@@ -45,7 +49,6 @@ func _run() -> void:
 	NetSession.name_path = ""
 	# Beide „reden“ mit einem erzeugten Ton.
 	Voice.make_source = func() -> VoiceSource: return ToneSource.new()
-	Voice.mode = Voice.Mode.OPEN
 	TitleMenu.skip = true
 	if _role == "host":
 		await _play_host()
@@ -62,10 +65,10 @@ func _run() -> void:
 
 func _start_both(args: PackedStringArray) -> void:
 	DirAccess.make_dir_recursive_absolute(_net_folder)
-	for old: String in ["code.txt", "bereit.txt", "stand.txt", "gesehen.txt"]:
+	for old: String in ["code.txt", "bereit.txt", "stand.txt", "gesehen.txt", "los.txt", "bereit1.txt", "bereit2.txt", "bereit3.txt"]:
 		DirAccess.remove_absolute(_net_folder.path_join(old))
 	var pids := {}
-	for role: String in ["host", "gast"]:
+	for role: String in ["host", "gast", "gast2", "gast3"].slice(0, maxi(_many, 2)):
 		var home := _net_folder.path_join(HOME).path_join(role)
 		DirAccess.make_dir_recursive_absolute(home)
 		for each: String in ["APPDATA", "XDG_DATA_HOME", "HOME"]:
@@ -155,9 +158,14 @@ func _play_host() -> void:
 	_game.crew._grid.scan(_game.hall.floor_rect())
 	var session := NetSession.open(self, "Bo")
 	session.attach(_game)
+	_expect(Voice.mode == Voice.Mode.OFF, "Mikrofon aus beim Hosten")
+	Voice.mode = Voice.Mode.OPEN
 	var file := FileAccess.open(_net_folder.path_join("code.txt"), FileAccess.WRITE)
 	file.store_string(session.code)
 	file.close()
+	if _many:
+		await _load_host(session)
+		return
 	_expect(await _wait_for(func() -> bool: return session.people.size() == 2, 40), "Gast ist da")
 	var world := session.world as HostWorld
 	var guest: RemotePlayer = world.people[world.people.keys()[0]]
@@ -228,6 +236,12 @@ func _play_guest() -> void:
 	_take_over()
 	_expect(await _wait_for(func() -> bool: return (session.world as GuestWorld)._started), "Welt ist da")
 	_expect(not _game._keeps_save(), "Gast schreibt keinen Spielstand")
+	await create_timer(0.3).timeout
+	_expect(Voice.mode == Voice.Mode.OFF and session.voice._source == null, "Mikrofon aus beim Dazukommen")
+	Voice.mode = Voice.Mode.OPEN
+	if _many:
+		await _load_guest(session)
+		return
 	_game.crew._grid.scan(_game.hall.floor_rect())
 	if _short:
 		await _short_guest()
@@ -406,8 +420,20 @@ func _day_host(session: NetSession, ada: int) -> void:
 	_expect(day.phase == Day.Phase.WORK, "Schicht läuft")
 	_expect(await _wait_for(func() -> bool: return not shared.wants.is_empty()), "Vorschlag des Gasts da")
 	_hud.toggle_shop()
+	await create_timer(0.4).timeout
 	await _snap("laden")
 	_hud.toggle_shop()
+	_expect(await _wait_for(func() -> bool: return not session.plans.plans.is_empty()), "Bauvorschlag des Gasts da")
+	_player.toggle_plan()
+	await create_timer(3.0).timeout
+	_expect(await _wait_for(func() -> bool: return PlansTogether.who(PlansTogether.GOOD, &"aepfel") == [ada]), "Warenvorschlag da")
+	await create_timer(0.5).timeout
+	await _snap("planung")
+	var racks := get_nodes_in_group("stores").size()
+	_game.money = 5000
+	_expect(session.plans.accept(session.plans.plans.keys()[0]) and get_nodes_in_group("stores").size() == racks + 1, "Angenommen und gebaut")
+	_player.toggle_plan()
+	await create_timer(1.0).timeout
 	_game.progress.earn(1000)
 	day.minutes = Balance.DAY_END + 1.0
 	_expect(await _wait_for(func() -> bool: return shared.stamped.has(ada)), "Gast hat ausgestempelt")
@@ -421,8 +447,8 @@ func _day_host(session: NetSession, ada: int) -> void:
 	await _wait_for(func() -> bool: return "Ada" in _hud._day._onward.text)
 	_expect("Ada" in _hud._day._onward.text, "Knopf sagt: %s" % _hud._day._onward.text)
 	await _snap("bilanz")
-	shared.left = minf(shared.left, 6.0)
-	_expect(await _wait_for(func() -> bool: return day.number == number + 1), "Neuer Tag nach der Frist")
+	shared.left = minf(shared.left, 24.0)
+	_expect(await _wait_for(func() -> bool: return day.number == number + 1, 90), "Neuer Tag nach der Frist")
 	await create_timer(2.5).timeout
 	_expect(not _hud._day.is_open and _player.has_control(), "Host steht frei am Auto")
 	_expect(world.people[ada].claimed.distance_to(Day.car_spot(ada)) < 0.5, "Gast steht beim Host am Auto, %s" % world.people[ada].claimed)
@@ -459,8 +485,21 @@ func _day_guest(session: NetSession) -> void:
 	_hud._shop._buy(_hud._shop.chosen())
 	_expect(await _wait_for(func() -> bool: return shared.wants.has(_hud._shop.chosen())), "Eigener Vorschlag steht im Laden")
 	_expect(_game.money == money, "Nichts ausgegeben")
+	await create_timer(0.4).timeout
 	await _snap("laden")
 	_hud.toggle_shop()
+	_player.toggle_plan()
+	var planner: Planner = _game.get_node("Planner")
+	var spot := _free_spot(planner)
+	var racks := get_nodes_in_group("stores").size()
+	planner.place(&"regal", spot, 0.0)
+	_expect(await _wait_for(func() -> bool: return session.plans.plans.size() == 1), "Eigener Umriss steht in der Planung")
+	_game.order_goods(&"aepfel")
+	await create_timer(3.0).timeout
+	await _snap("planung")
+	_expect(await _wait_for(func() -> bool: return get_nodes_in_group("stores").size() == racks + 1), "Regal steht auch hier")
+	_expect(await _wait_for(func() -> bool: return session.plans.plans.is_empty()), "Umriss ist weg")
+	_player.toggle_plan()
 	_expect(await _wait_for(func() -> bool: return day.is_over()), "Feierabend auf der Uhr")
 	await _go_to(Entrance.CLOCK)
 	await create_timer(0.3).timeout
@@ -468,12 +507,72 @@ func _day_guest(session: NetSession) -> void:
 	_expect(await _wait_for(func() -> bool: return day.phase == Day.Phase.EVENING), "Feierabend für beide")
 	var results: Array = []
 	day.ended.connect(func(result: Dictionary) -> void: results.append(result))
-	day._go_home(false)
-	_expect(results.size() == 1 and results[0].get("earned", 0) >= 1000, "Bilanz: %s" % [results])
+	day._go_home()
+	_expect(_hud._day.drive != null, "Fährt selbst")
+	_hud._day.drive.pedals = Vector2(0.5, 0.0)
+	_expect(await _wait_for(func() -> bool: return _hud._day._soon.visible), "Restzeit steht da: %s" % _hud._day._soon_text.text)
+	await create_timer(3.0).timeout
+	await _snap("fahrt")
+	_expect(await _wait_for(func() -> bool: return results.size() == 1, 90), "Fahrt endet mit der Bilanz, %d s vorher" % shared.left)
+	_expect(results[0].get("earned", 0) >= 1000 and results[0].get("ride", 0) > 0, "Bilanz mit Fahrtbonus: %s" % [results])
+	await create_timer(1.2).timeout
 	_expect(_hud._day.is_open, "Bilanz ist offen")
 	await _snap("bilanz")
 	# Nicht weiterdrücken: Die Frist holt einen trotzdem in den neuen Tag.
-	_expect(await _wait_for(func() -> bool: return day.number == number + 2), "Neuer Tag ohne eigenes Zutun")
+	_expect(await _wait_for(func() -> bool: return day.number == number + 2, 90), "Neuer Tag ohne eigenes Zutun")
 	await create_timer(2.0).timeout
 	_expect(not _hud._day.is_open and _player.has_control() and day.phase == Day.Phase.MORNING, "Frei am Auto")
 	await _wait_for(func() -> bool: return FileAccess.file_exists(_net_folder.path_join("gesehen.txt")))
+
+
+## Ein Platz, an dem ein Regal stehen kann.
+func _free_spot(planner: Planner) -> Vector3:
+	var area := _game.hall.floor_rect()
+	for z in range(int(area.position.y) + 2, int(area.end.y) - 1):
+		for x in range(int(area.position.x) + 3, int(area.end.x) - 3, 2):
+			if planner.problem(&"regal", Vector3(x, 0, z), 0.0) == "":
+				return Vector3(x, 0, z)
+	return Vector3.ZERO
+
+
+## Reicht die Arbeit für alle? „leute=3“
+func _load_host(session: NetSession) -> void:
+	session.together.free = true
+	_expect(await _wait_for(func() -> bool: return session.people.size() == _many, 90), "%d Leute da" % _many)
+	_game.orders.clear()
+	_game._order_timer = 0.0
+	_game.money = 20000
+	await _wait_for(func() -> bool: return range(1, _many).all(func(i: int) -> bool: return FileAccess.file_exists(_net_folder.path_join("bereit%d.txt" % i))), 60)
+	FileAccess.open(_net_folder.path_join("los.txt"), FileAccess.WRITE).close()
+	await _work_for(240)
+	print("LAST Leute %d, verladen %d, Konto %d" % [_many, _game.progress.stat(&"shipped"), _game.money])
+	await create_timer(3.0).timeout
+
+
+func _load_guest(session: NetSession) -> void:
+	FileAccess.open(_net_folder.path_join("bereit%d.txt" % session.me), FileAccess.WRITE).close()
+	await _wait_for(func() -> bool: return FileAccess.file_exists(_net_folder.path_join("los.txt")), 90)
+	await _work_for(238)
+
+
+## Spielt so viele Sekunden und zählt, wie lange es nichts zu tun gibt.
+func _work_for(seconds: int) -> void:
+	var began := Time.get_ticks_msec()
+	var idle := 0
+	var reasons := {}
+	var open := 0
+	var frames := 0
+	while Time.get_ticks_msec() - began < seconds * 1000 and _game.day.is_working():
+		_frame += 1
+		frames += 1
+		_play()
+		var step := _hud._waypoint.step()
+		if step.is_empty() or not step.has("at") or not (step.at as Vector3).is_finite():
+			idle += 1
+			var why := "%s %s %s" % [step.get("key", ""), step.get("sign", ""), step.get("note", "")] if step else "kein Schritt"
+			reasons[why] = reasons.get(why, 0) + 1
+		open += _game.orders.size()
+		await physics_frame
+	_release()
+	print("LAST ohne Arbeit %d %%, Aufträge offen im Mittel %.1f von %d, Bilder %d" % [100.0 * idle / frames, float(open) / frames, _game.progress.max_orders(), frames])
+	print("LAST warum: %s" % [reasons])

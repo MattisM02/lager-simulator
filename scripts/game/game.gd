@@ -36,6 +36,7 @@ const SUN_CASTERS := ~(Layers.SUN_SHIELD | Layers.TREES) & 0xFFFFFFFF
 const QUALITY_NAMES: Array[String] = ["Hoch", "Mittel", "Niedrig"]
 
 const START_MONEY := Balance.START_MONEY
+const JACK_SPOT := Vector3(5.5, 0, 7)
 const RUSH_TIME := Balance.RUSH_TIME
 const RUSH_FACTOR := Balance.RUSH_FACTOR
 const DEMAND_TIME := Balance.DEMAND_TIME
@@ -326,7 +327,7 @@ func _set_up() -> void:
 		_store(racks[i / 2], i % 2 * 2, shelved[i], Goods.per_pallet(shelved[i]))
 	if shelved:
 		_store(racks[1], 4, shelved[0], Goods.per_pallet(shelved[0]))
-	add_vehicle(PalletJack.new(), Vector3(5.5, 0, 7), 0.0)
+	add_vehicle(PalletJack.new(), JACK_SPOT, 0.0)
 	add_vehicle(Forklift.new(), Vector3(10.5, 0, 7), 0.0)
 	add_vehicle(Bicycle.new(), Vector3(3.6, 0, 4.0), 0.25)
 	_add_scrubber()
@@ -667,6 +668,11 @@ func add_store(kind: StringName, at: Vector3, yaw: float, use := RackWear.USED) 
 	return store
 
 
+## Ohne die Leih-BT einer Runde. In dieser Reihenfolge stehen sie im Spielstand.
+func own_vehicles() -> Array:
+	return get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return not vehicle.loan)
+
+
 func add_vehicle(vehicle: Vehicle, at: Vector3, yaw: float) -> Vehicle:
 	vehicle.position = at
 	vehicle.rotation.y = yaw
@@ -722,11 +728,15 @@ func order_goods(good: StringName, by_hand := true) -> bool:
 	if _free_inbound_slot() < 0:
 		message.emit("Wareneingang voll: einlagern")
 		return false
+	if NetSession.is_guest():
+		NetSession.current.plans.ask(PlansTogether.GOOD, good)
+		return false
 	var price := delivery_price(good)
 	if not pay(price):
 		return false
 	var slot := _free_inbound_slot()
 	_reserved[slot] = good
+	PlansTogether.done(PlansTogether.GOOD, good)
 	message.emit(tr("%s bestellt") % Goods.title(good))
 	var timer := get_tree().create_timer(DELIVERY_TIME, false, true)
 	var delivery := {"good": good, "slot": slot, "paid": price, "timer": timer, "by_hand": by_hand}
@@ -763,9 +773,13 @@ func extend_hall() -> bool:
 	if hall.south >= Hall.MAX_SOUTH:
 		message.emit("Halle voll ausgebaut")
 		return false
+	if NetSession.is_guest():
+		NetSession.current.plans.ask(PlansTogether.HALL)
+		return false
 	if not pay(EXTENSION_PRICE):
 		return false
 	_grow_hall()
+	PlansTogether.done(PlansTogether.HALL)
 	message.emit("Halle +10 m")
 	return true
 
@@ -1300,11 +1314,13 @@ func call_hint() -> String:
 		return tr("Leitung besetzt   ·   frei in %s") % Order.clock(call_left)
 	if orders.size() > progress.max_orders():
 		return "Kunden anrufen   ·   erst einen Auftrag verladen"
+	if NetSession.current and PlansTogether.who(PlansTogether.CALL):
+		return tr("E  Kunden anrufen   ·   Wunsch von %s") % NetSession.current.names(PlansTogether.who(PlansTogether.CALL))
 	return tr("E  Kunden anrufen   ·   Auftrag %s") % Ui.times(CALL_FACTOR)
 
 
 func can_call() -> bool:
-	return not NetSession.is_guest() and progress.stat(&"shipped") >= CALL_AFTER and call_left <= 0.0 and orders.size() <= progress.max_orders()
+	return progress.stat(&"shipped") >= CALL_AFTER and call_left <= 0.0 and orders.size() <= progress.max_orders()
 
 
 ## Ein Stammkunde bestellt sofort und zahlt mehr. Er nimmt möglichst nur, was auf Lager ist,
@@ -1313,6 +1329,10 @@ func call_customer() -> bool:
 	if not can_call():
 		called.emit(false)
 		return false
+	if NetSession.is_guest():
+		NetSession.current.plans.ask(PlansTogether.CALL)
+		return false
+	PlansTogether.done(PlansTogether.CALL)
 	_new_order(false)
 	var there := stock()
 	var in_stock := func(order: Order) -> bool:
@@ -2278,6 +2298,11 @@ func to_save() -> Dictionary:
 			return pallet.data() if pallet else null), rack.wear()])
 	var vehicles := []
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
+		if vehicle.loan:
+			# Der Leih-BT gehört nicht zum Lager, was darauf steht schon.
+			for held in vehicle.loads():
+				pallets.append([Transform3D(vehicle.global_basis, held.global_position * Vector3(1, 0, 1)), held.data(), held.fresh])
+			continue
 		vehicles.append([vehicle.title, vehicle.global_transform, vehicle.load_pallet.data() if vehicle.load_pallet else null,
 				vehicle.load_pallet != null and vehicle.load_pallet.fresh,
 				# Nur der große BT trägt mehr als eine.
@@ -2299,7 +2324,7 @@ func to_save() -> Dictionary:
 		"fallen": _lying(true).map(func(heap: Fallen) -> Array: return [heap.good, heap.count, heap.hurt, heap.position, heap.broken, heap.neat]),
 		"call": summon.to_save(),
 		# Wo man steht oder sitzt und wohin man blickt.
-		"player": [player.global_position, player.rig.yaw, player.rig.pitch, get_tree().get_nodes_in_group("vehicles").find(player.vehicle)],
+		"player": [player.global_position, player.rig.yaw, player.rig.pitch, own_vehicles().find(player.vehicle)],
 		"demand": demand, "demand_left": demand_left, "call_left": call_left, "day": day.to_save(),
 		"spills": spills.to_save(), "floor_care": FloorCare.to_save(),
 	}

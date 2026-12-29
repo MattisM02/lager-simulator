@@ -301,6 +301,11 @@ func _begin(at: int, day: StringName, on: StringName) -> void:
 func change_focus(on: StringName) -> void:
 	if not can_radio() or on == focus or not Briefing.FOCUS.has(on):
 		return
+	if NetSession.is_guest():
+		NetSession.current.plans.ask(PlansTogether.RADIO, on)
+		return
+	for id: StringName in Briefing.FOCUS:
+		PlansTogether.done(PlansTogether.RADIO, id)
 	radioed = true
 	var left := clampf((Balance.DAY_END - minutes) / (Balance.DAY_END - Balance.DAY_START), 0.0, 1.0)
 	focus = on
@@ -312,7 +317,7 @@ func change_focus(on: StringName) -> void:
 
 
 func can_radio() -> bool:
-	return phase == Phase.WORK and not NetSession.is_guest() and not radioed and not is_over() and focus != &""
+	return phase == Phase.WORK and not radioed and not is_over() and focus != &""
 
 
 func _apply_focus() -> void:
@@ -374,7 +379,7 @@ func _go_home(ride := true) -> void:
 
 
 ## Der Tag wird abgerechnet. calm: wie ruhig die Fahrt war, −1 ohne Fahrt. Weiter geht es mit go_on().
-func come_home(calm := -1.0) -> void:
+func come_home(calm := -1.0, way := 1.0) -> void:
 	if NetSession.shares_day():
 		# Jeder fährt für sich, abgerechnet wurde beim Ausstempeln, und die ruhige Fahrt zahlt anteilig.
 		var together := NetSession.current.together
@@ -382,10 +387,10 @@ func come_home(calm := -1.0) -> void:
 			together.result = settle()
 		var mine := together.result.duplicate()
 		var kindness := _take_along(calm)
-		var share := together.ride_share(calm, kindness)
+		var share := together.ride_share(calm, kindness, way)
 		if share > 0:
 			mine["ride"] = share
-		together.home(calm, kindness)
+		together.home(calm, kindness, way)
 		ended.emit(mine)
 		return
 	var result := settle()

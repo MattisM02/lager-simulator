@@ -114,6 +114,11 @@ const SWING_CALM := 0.35
 ## So viele Aufträge liegen höchstens an, und so oft kommt ein neuer (jeweils ohne Ausbau).
 const MAX_ORDERS := 4
 const ORDER_INTERVAL := 45.0
+## Mehrspieler: Je weiterer Person liegen so viele Aufträge mehr an, und so viel dichter kommen sie bei 1, 2, 3 und 4 Leuten.
+const HANDS_ORDERS := 2
+const HANDS_INTERVAL: Array[float] = [1.0, 0.55, 0.4, 0.32]
+## Wer keinen BT hat, kann nicht packen: Fehlen welche, stehen Leih-BT da, siehe LoanJacks.
+const HANDS_JACKS := true
 ## Grundgebühr je Auftrag und je Sorte darin; dazu kommt der Verkaufspreis der Kisten.
 const ORDER_FEE := 5
 const KIND_FEE := 14

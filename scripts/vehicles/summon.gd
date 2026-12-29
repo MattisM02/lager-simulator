@@ -101,7 +101,7 @@ func call_jack() -> void:
 
 
 func to_save() -> Array:
-	return [get_tree().get_nodes_in_group("vehicles").find(jack), follows]
+	return [_game.own_vehicles().find(jack), follows]
 
 
 func from_save(data: Array) -> void:

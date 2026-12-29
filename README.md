@@ -237,7 +237,7 @@ Begriffe, damit alles gleich heißt:
 Zwei bis vier Leute in einem Lager, bisher im lokalen Netz. Vom Titelbild „Zusammen spielen“: hosten und den sechsstelligen Code weitersagen, oder beitreten und ihn eintippen. Plan und Stand: `entwuerfe/mehrspieler.md`.
 
 - Der Host führt die Welt, Gäste spiegeln sie und bitten um Handgriffe (`scripts/net/`). Alle Stellwerte stehen in `net_rules.gd`.
-- Zwei Spiele auf einem Rechner spielen zusammen einen Auftrag: `godot --headless --path . -s res://tools/play_together.gd -- paar <Ordner> verzug=80 verlust=5` (`kurz`: Tragen, Leitung weg und zurück auf den Platz, Wischen, Fahren, Absturz; `bild`: Fenster und Bilder; `ton`: echter Tontreiber, stumm, sonst der grob abholende von Godot; `tag`: ein ganzer Arbeitstag). Host und Gast bekommen eigene Spielstandordner; damit auch das Protokoll des startenden Prozesses nicht in den eigenen gerät, vorher `APPDATA` auf einen Probeordner setzen
+- Zwei Spiele auf einem Rechner spielen zusammen einen Auftrag: `godot --headless --path . -s res://tools/play_together.gd -- paar <Ordner> verzug=80 verlust=5` (`kurz`: Tragen, Leitung weg und zurück auf den Platz, Wischen, Fahren, Absturz; `bild`: Fenster und Bilder; `ton`: echter Tontreiber, stumm, sonst der grob abholende von Godot; `tag`: ein ganzer Arbeitstag; `leute=4`: so viele Bots arbeiten vier Minuten, gemessen wird, wie lange jemand nichts zu tun hat). Host und Gast bekommen eigene Spielstandordner; damit auch das Protokoll des startenden Prozesses nicht in den eigenen gerät, vorher `APPDATA` auf einen Probeordner setzen
 - Stimme (`scripts/net/voice*.gd`): Mikrofon ist bei jedem Start aus und geht nur in der Pause unter „Stimme“ an, nichts wird aufgezeichnet. Der Host reicht nur an die in Hörweite weiter. Tests und Werkzeuge bekommen nie ein Mikrofon, sondern `ToneSource`; messen mit `godot --headless --path . -s res://tools/voice_measure.gd`
 - Vermittlung fürs Internet, nur auf diesem Rechner: `godot --headless --path . -s res://tools/matchmaker.gd`. Im Spiel eingetragen ist keine.
 
@@ -247,7 +247,8 @@ So bleibt ein neuer Teil im Mehrspieler führbar:
 3. Nie „den“ Spieler annehmen: `get_nodes_in_group("player")` oder den Fahrer bzw. Träger übergeben. `game.player` ist nur, wer hier am Bildschirm sitzt.
 4. Dinge in der Halle in eine Gruppe (`pallets`, `lying`, `vehicles` …) und ihren Zustand in wenige einfache Werte (Zahl, Text, Vektor), nie in Objekte oder Lambdas.
 5. Aussehen, Ton und Kamera aus dem Zustand ableiten, damit sie bei jedem von selbst entstehen. Physik und Einsturz rechnet der Host, Gäste bekommen das Ergebnis.
-6. Noch nicht synchron? Am Anfang `if NetSession.refuses(): return`, das sagt es dem Gast. `get_tree().paused` nie selbst setzen.
+6. Kostet es Geld oder ändert es die Halle, schlägt ein Gast es nur vor: `NetSession.plans`.
+7. Noch nicht synchron? Am Anfang `if NetSession.refuses(): return`, das sagt es dem Gast. `get_tree().paused` nie selbst setzen.
 
 ## Ordner
 - `assets/textures/HERKUNFT.md` nennt Quelle und Lizenz der Texturen, `assets/sounds/HERKUNFT.md` die der Geräusche

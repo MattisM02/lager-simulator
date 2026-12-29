@@ -156,3 +156,42 @@ msgstr "Guests buy freely"
 
 msgid "%s grüßt dich"
 msgstr "%s greets you"
+
+msgid "E  Kunden anrufen   ·   Wunsch von %s"
+msgstr "E  Call customers   ·   %s asked for it"
+
+msgid "Hier steht jemand"
+msgstr "Someone is standing here"
+
+msgid "Halle ausbauen"
+msgstr "Extend the hall"
+
+msgid "Kunden anrufen"
+msgstr "Call customers"
+
+msgid "%s versetzen"
+msgstr "Move %s"
+
+msgid "%s abreißen"
+msgstr "Demolish %s"
+
+msgid "Abgelehnt: %s"
+msgstr "Declined: %s"
+
+msgid "Hier steht nichts"
+msgstr "Nothing here"
+
+msgid "Klick: ja · Rechtsklick: nein"
+msgstr "Click: yes · Right-click: no"
+
+msgid "A: ja · B: nein"
+msgstr "A: yes · B: no"
+
+msgid "Rechtsklick: zurücknehmen"
+msgstr "Right-click: take back"
+
+msgid "B: zurücknehmen"
+msgstr "B: take back"
+
+msgid "Neuer Tag in %d s"
+msgstr "New day in %d s"

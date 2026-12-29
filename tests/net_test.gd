@@ -809,10 +809,12 @@ func test_net_day_ends_together() -> void:
 	_host.together.stamp()
 	check(day.phase == Day.Phase.EVENING and _host.together.result.earned == 1000, "Kein Feierabend: %s" % [_host.together.result])
 	check(await _until(ada, func() -> bool: return _day(ada)[7].get("earned") == 1000), "Bilanz fehlt beim Gast")
+	# Eine abgebrochene Heimfahrt zählt so weit, wie sie kam.
+	check(_host.together.ride_share(1.0, 0, 0.5) == roundi(Drive.bonus(1.0, 1000) / 4.0), "Halber Weg: %d" % _host.together.ride_share(1.0, 0, 0.5))
 	# Die Heimfahrt zahlt anteilig und nur einmal.
 	var money := _game.money
-	await _ask(ada, &"home", [1.0, 0])
-	await _ask(ada, &"home", [1.0, 0])
+	await _ask(ada, &"home", [1.0, 0, 1.0])
+	await _ask(ada, &"home", [1.0, 0, 1.0])
 	check(_game.money - money == roundi(Drive.bonus(1.0, 1000) / 2.0), "Heimfahrt: %d" % (_game.money - money))
 	var number := day.number
 	await _ask(ada, &"ready", [])
@@ -870,6 +872,201 @@ func test_net_guests_suggest_and_the_host_buys() -> void:
 	_game.money = 0
 	await _ask(ada, &"buy", [id])
 	check(_game.progress.count(id) == had + 2 and _game.money == 0, "Kauft ohne Geld")
+
+
+## Planung: Gäste zeigen einen Umriss, der Host baut oder lehnt ab. Frei geht es sofort, und Unsinn ändert nichts.
+func test_net_guests_plan_and_the_host_builds() -> void:
+	await _open()
+	var ada := await _join()
+	var planner: Planner = _game.get_node("Planner")
+	var spot := _rack_spot(planner)
+	var racks := func() -> int: return get_tree().get_nodes_in_group("stores").size()
+	var had: int = racks.call()
+	_game.money = 100000
+	var plans := _host.plans
+	var build := func(item: StringName, at: Vector3) -> void: await _ask(ada, &"plan", [&"bauen", item, at, 0.0, Vector3.ZERO])
+	await build.call(&"unsinn", spot)
+	await build.call(&"regal", Vector3(1e6, 0, 0))
+	await _ask(ada, &"plan", [&"sprengen", &"regal", spot, 0.0, Vector3.ZERO])
+	await _ask(ada, &"plan", [&"abriss", &"regal", spot, 0.0, Vector3.ZERO])
+	await _ask(ada, &"unplan", [77])
+	check(plans.plans.is_empty(), "Unsinn steht in der Planung: %s" % [plans.plans])
+	await build.call(&"regal", spot)
+	check(plans.plans.size() == 1 and racks.call() == had and _game.money == 100000, "Vorschlag hat schon gebaut")
+	check(plans.at(spot + Vector3(0.5, 0, 0.2)) == plans.plans.keys()[0] and plans.at(spot + Vector3(0, 0, 3)) == 0, "Umriss nicht zu treffen")
+	await build.call(&"regal", spot)
+	check(plans.plans.is_empty(), "Noch einmal dasselbe nimmt nichts zurück")
+	await build.call(&"regal", spot)
+	plans.decline(plans.plans.keys()[0])
+	check(plans.plans.is_empty() and racks.call() == had, "Ablehnen geht nicht")
+	await build.call(&"regal", spot)
+	check(plans.accept(plans.plans.keys()[0]) and racks.call() == had + 1 and _game.money == 100000 - Rack.PRICE, "Annehmen baut nicht: %d" % _game.money)
+	check(plans.plans.is_empty(), "Gebaut, Umriss bleibt")
+	await physics_frames(2)
+	await _ask(ada, &"plan", [&"abriss", &"regal", spot, 0.0, Vector3.ZERO])
+	check(plans.plans.size() == 1 and plans.accept(plans.plans.keys()[0]), "Abriss nicht vorgeschlagen")
+	await _until(ada, func() -> bool: return racks.call() == had)
+	check(racks.call() == had, "Regal steht noch")
+	# Niemand kann die Planung zustellen, und mit der Person gehen ihre Vorschläge.
+	for i in NetRules.PLANS_MOST + 3:
+		plans.on_plan(ada.number, [&"bauen", &"boden", spot, i * 0.001 + (PI if i % 2 else 0.0), Vector3.ZERO])
+		plans.plans[plans.plans.keys().back()][3] = spot + Vector3(0, 0, 0.2 * (i + 1))
+	check(plans.plans.size() == NetRules.PLANS_MOST, "%d Umrisse von einer Person" % plans.plans.size())
+	_host.together.free = true
+	plans.forget(ada.number)
+	check(plans.plans.is_empty(), "Umrisse bleiben")
+	await build.call(&"regal", spot)
+	check(racks.call() == had + 1 and plans.plans.is_empty(), "Freigegeben und nicht gebaut")
+	_game.money = 0
+	await build.call(&"regal", spot + Vector3(0, 0, 30))
+	check(_game.money == 0 and racks.call() == had + 1, "Ohne Geld gebaut")
+
+
+func _rack_spot(planner: Planner) -> Vector3:
+	var area := _game.hall.floor_rect()
+	for z in range(int(area.position.y) + 2, int(area.end.y) - 1):
+		for x in range(int(area.position.x) + 3, int(area.end.x) - 3, 2):
+			if planner.problem(&"regal", Vector3(x, 0, z), 0.0) == "":
+				return Vector3(x, 0, z)
+	return Vector3.ZERO
+
+
+## Ware, Halle, Anruf und Funk: Der Vorschlag steht an der Kachel, das Tun des Hosts erledigt ihn.
+func test_net_guests_suggest_goods_calls_and_the_radio() -> void:
+	await _open()
+	var ada := await _join()
+	var asks := _host.plans.asks
+	_game.money = 100000
+	await _ask(ada, &"suggest", [&"ware", &"gold"])
+	await _ask(ada, &"suggest", [&"ware", &"aepfel"])
+	await _ask(ada, &"suggest", [&"halle", &""])
+	check(PlansTogether.who(&"ware", &"aepfel") == [ada.number] and PlansTogether.who(&"halle") == [ada.number] and asks.size() == 2 and _game.money == 100000, "Vorschläge: %s" % [asks])
+	check(_game.order_goods(&"aepfel") and PlansTogether.who(&"ware", &"aepfel").is_empty(), "Bestellt, Vorschlag bleibt")
+	_game.progress.stats[&"shipped"] = Game.CALL_AFTER
+	_game.call_left = 0.0
+	_game.orders.clear()
+	await _stand_at(ada, Vector3(20, 0, 0))
+	await _ask(ada, &"suggest", [&"anruf", &""])
+	check(PlansTogether.who(&"anruf").is_empty(), "Anruf von weit weg")
+	var desk := Hall.DESK_SPOT.get_center()
+	await _stand_at(ada, Vector3(desk.x, 0, desk.y))
+	await _ask(ada, &"suggest", [&"anruf", &""])
+	check(PlansTogether.who(&"anruf") == [ada.number] and "Ada" in _game.call_hint(), "Anruf nicht vorgeschlagen: %s" % _game.call_hint())
+	check(_game.call_customer() and PlansTogether.who(&"anruf").is_empty(), "Angerufen, Vorschlag bleibt")
+	_game.day.focus = &"tempo"
+	_game.day.minutes = Balance.DAY_START + 60.0
+	await _stand_at(ada, Office.RADIO)
+	await _ask(ada, &"suggest", [&"funk", &"sorgfalt"])
+	check(PlansTogether.who(&"funk", &"sorgfalt") == [ada.number] and _game.day.focus == &"tempo", "Funk: %s" % [asks])
+	_host.together.free = true
+	await _ask(ada, &"suggest", [&"funk", &"sorgfalt"])
+	check(_game.day.focus == &"sorgfalt" and _game.day.radioed, "Freigegeben, aber nicht umgestellt")
+
+
+## Päckchen liegen für alle da, und wer darüber läuft, sammelt sie ein.
+func test_net_guest_picks_up_parcels() -> void:
+	await _open()
+	var ada := await _join()
+	var parcels := _game.parcels
+	parcels.start()
+	check(parcels.is_running(), "Keine Runde")
+	check(await _until(ada, func() -> bool: return ada.truth[&"game"].get(&"parcels", [0, 0, 0, []])[3].size() == Parcels.COUNT), "Gast sieht keine Päckchen")
+	var money := _game.money
+	await _stand_at(ada, parcels._parcels[0].position)
+	await _until(ada, func() -> bool: return parcels.found == 1)
+	check(parcels.found == 1 and _game.money > money, "Gast sammelt nicht ein")
+
+
+## Mehr Leute, mehr Arbeit: Jede Person bringt Aufträge mit, und wer geht, nimmt sie wieder mit.
+func test_net_more_hands_more_orders() -> void:
+	await _open()
+	var alone := [Balance.MAX_ORDERS, Balance.ORDER_INTERVAL]
+	check([_game.progress.max_orders(), _game.progress.order_interval()] == alone, "Allein in der Runde ändert sich etwas")
+	var ada := await _join()
+	check(_game.progress.max_orders() == alone[0] + Balance.HANDS_ORDERS, "Zu zweit %d Aufträge" % _game.progress.max_orders())
+	check(is_equal_approx(_game.progress.order_interval(), alone[1] * Balance.HANDS_INTERVAL[1]), "Zu zweit alle %.0f s" % _game.progress.order_interval())
+	ada.line.close()
+	await physics_frames(5)
+	check([_game.progress.max_orders(), _game.progress.order_interval()] == alone, "Wieder allein, Last bleibt")
+
+
+## Das Mikrofon bleibt zu, bis man es selbst einschaltet: beim Hosten, beim Beitreten und beim Wiederverbinden.
+func test_net_microphone_starts_shut_every_time() -> void:
+	var opened := [0]
+	var before := Voice.make_source
+	Voice.make_source = func() -> VoiceSource:
+		opened[0] += 1
+		return ToneSource.new()
+	Voice.mode = Voice.Mode.OPEN
+	await _open()
+	await _join()
+	await physics_frames(20)
+	check(Voice.mode == Voice.Mode.OFF and opened[0] == 0, "Beim Hosten offen")
+	for i in 2:
+		Voice.mode = Voice.Mode.KEY if i else Voice.Mode.OPEN
+		var session := NetSession.join(get_tree(), "123456", "Ada")
+		await physics_frames(5)
+		check(Voice.mode == Voice.Mode.OFF and session.voice._source == null and opened[0] == 0, "Beim Beitreten offen")
+		session.close()
+		await physics_frames(2)
+	Voice.make_source = before
+
+
+## Jeder braucht einen BT: Der Host stellt Leih-BT hin, sie stehen nie im Spielstand und gehen wieder.
+func test_net_everyone_gets_a_jack() -> void:
+	await _open()
+	var jacks := func() -> int: return get_tree().get_nodes_in_group("vehicles").filter(func(each: Vehicle) -> bool: return each is PalletJack).size()
+	var had: int = jacks.call()
+	var saved: int = _game.to_save().vehicles.size()
+	await physics_frames(80)
+	check(jacks.call() == had, "Allein kommt ein Leih-BT")
+	var ada := await _join()
+	await _until(ada, func() -> bool: return jacks.call() == 2)
+	check(jacks.call() == 2, "%d BT für zwei" % jacks.call())
+	var loan: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(each: Vehicle) -> bool: return each.loan)[0]
+	var held := Pallet.create()
+	held.fill([&"aepfel", &"aepfel"])
+	loan.grab(held)
+	var save := _game.to_save()
+	check(save.vehicles.size() == saved, "Leih-BT im Spielstand")
+	check(save.pallets.any(func(entry: Array) -> bool: return entry[1] == held.data() and entry[0].origin.y == 0.0), "Die Palette vom Leih-BT fehlt im Spielstand")
+	ada.line.close()
+	await physics_frames(140)
+	check(jacks.call() == 2, "Leih-BT ist samt Palette weg")
+	loan.load_pallet = null
+	held.queue_free()
+	_game.player.global_position = loan.global_position + Vector3(8, 0, 0)
+	await physics_frames(140)
+	check(jacks.call() == had, "Leih-BT bleibt stehen")
+
+
+## Zusammen führt jeden sein eigener Auftrag, und wer schon packt, behält seinen.
+func test_net_everyone_is_led_to_an_own_order() -> void:
+	await _open()
+	var ada := await _join()
+	var person: Player = (_host.world as HostWorld).people[ada.number]
+	while _game.orders.size() < 2:
+		_game._new_order(false)
+	var mine := Guide._open_for(_game, _game.player)
+	var theirs := Guide._open_for(_game, person)
+	check(mine.size() == _game.orders.size() and theirs.size() == mine.size() - 1, "Beide sehen dieselben Aufträge: %d, %d" % [mine.size(), theirs.size()])
+	var first := Order.best_for(mine, null)
+	check(not theirs.has(first), "Beide werden zum selben Auftrag geführt")
+	person.carried.append(first.lines.keys()[0])
+	check(Guide._open_for(_game, person).has(first) and not Guide._open_for(_game, _game.player).has(first), "Wer schon trägt, verliert den Auftrag")
+	person.carried.clear()
+	_game.orders.resize(1)
+	check(Guide._open_for(_game, person).size() == 1, "Beim letzten Auftrag hilft niemand mehr")
+	# Die Palette der einen Person steht auf dem BT, ein zweiter ist frei: Trotzdem packt man dort mit.
+	await _until(ada, func() -> bool: return get_tree().get_nodes_in_group("vehicles").any(func(each: Vehicle) -> bool: return each.loan))
+	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(each: Vehicle) -> bool: return each is PalletJack and not each.loan)[0]
+	var held := Pallet.create()
+	held.fill([_game.orders[0].lines.keys()[0]])
+	jack.grab(held)
+	jack.keeper = person
+	check(Guide._carrier(_game.player, _game) == jack, "Führt beim letzten Auftrag vom BT des anderen weg")
+	_game._new_order(false)
+	check(Guide._carrier(_game.player, _game) == null, "Führt trotz freiem Auftrag nicht zum eigenen BT")
 
 
 func test_net_leaving_sets_everything_free() -> void:

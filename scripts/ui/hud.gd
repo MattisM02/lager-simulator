@@ -275,7 +275,7 @@ func _step_back(event: InputEvent) -> bool:
 		var planner: Planner = _game.get_node("Planner")
 		if event is InputEventJoypadButton:
 			# B ist dort die rechte Maustaste: weglegen, abbestellen. Gibt es nichts abzubrechen, führt es zurück in die Halle.
-			if planner.tool == &"" and not planner.holds() and not _plan.can_take_back():
+			if planner.tool == &"" and not planner.holds() and not _plan.can_take_back() and planner.pointed_plan() == 0:
 				_game.player.toggle_plan()
 				return true
 			return false

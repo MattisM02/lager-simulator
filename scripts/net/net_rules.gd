@@ -2,7 +2,7 @@ class_name NetRules
 ## Alle Stellwerte des Mehrspielermodus an einem Ort. Zeiten in Sekunden, Längen in Metern, Größen in Bytes.
 
 ## Ändert sich, was über die Leitung geht, steigt diese Zahl: Verschiedene Stände spielen nicht zusammen.
-const PROTOCOL := 6
+const PROTOCOL := 7
 ## Mit dem Gastgeber.
 const MAX_PLAYERS := 4
 const CODE_LENGTH := 6
@@ -139,7 +139,13 @@ const GREET_RANGE := 25.0
 ## Der gemeinsame Tag: so lange (s) wird nach dem ersten Ausstempeln und nach dem ersten „Nächster Tag“ auf die anderen gewartet.
 const STAMP_WAIT := 60.0
 const DAY_WAIT := 60.0
+## So lange vorher (s) steht die Restzeit da, und so lange vorher endet die Heimfahrt, damit die Bilanz noch zu lesen ist.
+const RIDE_WARN := 20
+const RIDE_LAST := 7
 ## So viele nette Gesten auf der Heimfahrt zahlt der Host einem Gast höchstens.
 const RIDE_KIND_MOST := 3
 ## Vorschläge derselben Person meldet das Spiel dem Host höchstens so oft (s).
 const WANT_EVERY := 3.0
+## Vorschläge aus Planung, Leitstand und Funk: so viele Umrisse je Person zugleich, und so lange (s) bleiben sie stehen.
+const PLANS_MOST := 8
+const PLAN_LIFE := 240.0
