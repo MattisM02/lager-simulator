@@ -183,7 +183,7 @@ static func next_step(game: Game) -> Dictionary:
 	if game.free_inbound_slots().is_empty():
 		var waiting := _nearest(player, player.get_tree().get_nodes_in_group("pallets").filter(func(each: Pallet) -> bool: return each.fresh and each.rack == null))
 		if waiting:
-			return _step("Wareneingang voll: erst einlagern", waiting.global_position, 1.2, &"", &"fach", "voll")
+			return _step("Wareneingang voll: einlagern", waiting.global_position, 1.2, &"", &"fach", "voll")
 	return _order_more(fetch)
 
 

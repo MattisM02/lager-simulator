@@ -62,7 +62,7 @@ const TASKS: Array[Dictionary] = [
 	{"text": "Greife %d richtige Kisten", "stat": &"gripped", "target": 80, "worth": 2.0},
 	{"text": "Fahre %d Meter", "stat": &"driven", "target": 500, "worth": 2.0},
 	{"text": "Schaffe %d Punktlandungen", "stat": &"precise", "target": 2, "worth": 3.0},
-	{"text": "Verschicke %d Kisten", "stat": &"crates", "target": 240, "worth": 2.0},
+	{"text": "Verlade %d Kisten", "stat": &"crates", "target": 240, "worth": 2.0},
 	{"text": "Verlade %d Eilaufträge selbst", "stat": &"rushed", "target": 2, "worth": 4.0},
 	{"text": "Lagere %d-mal 3 rasch nacheinander ein", "stat": &"tours", "target": 2, "worth": 3.0},
 	{"text": "Sammle %d Päckchen ein", "stat": &"parcels", "target": 5, "worth": 2.0},
@@ -85,7 +85,7 @@ const TASK_PATIENCE := 600.0
 ## Meilensteine hören nicht auf: Jede Stufe verlangt etwa das Doppelte und hebt alle Erlöse dauerhaft.
 const MILESTONES := {
 	&"shipped": {"name": "Aufträge verladen", "first": 10},
-	&"crates": {"name": "Kisten verschickt", "first": 200},
+	&"crates": {"name": "Kisten verladen", "first": 200},
 	&"stored": {"name": "Paletten eingelagert", "first": 10},
 	&"precise": {"name": "Punktlandungen", "first": 5},
 	&"gripped": {"name": "Richtig gegriffen", "first": 200},

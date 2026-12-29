@@ -4,9 +4,10 @@ extends MeshInstance3D
 ##   var car := CarModel.make(&"kombi", CarModel.COLORS[2])   fertig zum Einhängen, ein Zeichenaufruf
 ##   car.braking = true; car.lights = true; car.blinker = -1   (−1 links, 1 rechts, 2 Warnblinker, 0 aus)
 ##   car.roll(meter)                                Räder drehen sich
+## Dazu &"trecker" mit Heuwagen, siehe Tractor.
 ## Alle Maße einer Art stehen in KINDS; eine neue Zeile ist ein neues Auto.
 
-enum Stuff { BODY, TRIM, CHROME, UNUSED_3, UNUSED_4, UNUSED_5, TYRE, RIM, BOX, TAIL, AMBER, GLASS }
+enum Stuff { BODY, TRIM, CHROME, PAINT, HAY, WOOD, TYRE, RIM, BOX, TAIL, AMBER, GLASS, LAMP }
 
 const COLORS: Array[Color] = [Color(0.52, 0.54, 0.56), Color(0.028, 0.03, 0.036), Color(0.05, 0.12, 0.3), Color(0.8, 0.81, 0.79),
 	Color(0.42, 0.03, 0.03), Color(0.06, 0.2, 0.13), Color(0.55, 0.27, 0.05), Color(0.3, 0.42, 0.47)]
@@ -94,6 +95,8 @@ static func make(sort: StringName, color := COLORS[0], dirt := 0.4) -> CarModel:
 
 
 static func length_of(sort: StringName) -> float:
+	if sort == &"trecker":
+		return Tractor.LENGTH
 	return BOX.end.z + 3.55 if sort == &"lkw" else KINDS[sort].size.y
 
 
@@ -125,10 +128,12 @@ static func body(sort: StringName) -> ArrayMesh:
 
 
 static func _build(sort: StringName) -> ArrayMesh:
-	var kind: Dictionary = KINDS[sort]
 	var look := ShaderMaterial.new()
 	look.shader = load("res://assets/shaders/car.gdshader")
 	look.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+	if sort == &"trecker":
+		return Tractor.build(look)
+	var kind: Dictionary = KINDS[sort]
 	var top: Array = kind.top
 	for part: String in ["side_glass", "end_glass", "seams", "lids", "front_lamp", "rear_lamp", "grille", "intake", "skirt"]:
 		look.set_shader_parameter(part, kind[part])
@@ -287,14 +292,14 @@ static func _spread(points: PackedVector2Array, gap: float) -> PackedVector2Arra
 
 
 ## Hängt an, was make in ein leeres Geo baut, und stempelt den Baustoff darauf.
-static func _stamp(geo: Geo, look: Material, stuff: Stuff, make: Callable, mark := Vector2.ZERO) -> void:
+static func stamp(geo: Geo, look: Material, stuff: Stuff, make: Callable, mark := Vector2.ZERO, radius := 0.0) -> void:
 	var part := Geo.new()
 	make.call(part, look)
 	for arrays: Array in Geo.parts(part.mesh()):
 		var count := (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 		var colors := PackedColorArray()
 		colors.resize(count)
-		colors.fill(Color(stuff / 16.0, 0, 0))
+		colors.fill(Color(stuff / 16.0, radius, 0))
 		var marks := PackedVector2Array()
 		marks.resize(count)
 		marks.fill(mark)
@@ -312,14 +317,14 @@ static func _add_wheels(geo: Geo, look: Material, kind: Dictionary, sort: String
 			var x: float = side * (kind.size.x / 2 - broad / 2 - 0.035)
 			var hub := Vector2(radius, z)
 			var laid := Vector3(0, 0, 90)
-			_stamp(geo, look, Stuff.TYRE, func(part: Geo, mat: Material) -> void:
+			stamp(geo, look, Stuff.TYRE, func(part: Geo, mat: Material) -> void:
 				part.cylinder(mat, radius, broad * 0.72, Vector3(x, radius, z), laid, -1.0, 24)
 				# Schultern: der Reifen ist an den Flanken schmaler
 				for face: float in [-1.0, 1.0]:
 					part.cylinder(mat, radius if face < 0.0 else radius * 0.92, broad * 0.14, Vector3(x + face * broad * 0.43, radius, z), laid, radius * 0.92 if face < 0.0 else radius, 24), hub)
-			_stamp(geo, look, Stuff.TRIM, func(part: Geo, mat: Material) -> void:
+			stamp(geo, look, Stuff.TRIM, func(part: Geo, mat: Material) -> void:
 				part.cylinder(mat, radius * 0.66, 0.012, Vector3(x + side * (broad * 0.5 + 0.001), radius, z), laid, -1.0, 18), hub)
-			_stamp(geo, look, Stuff.RIM, func(part: Geo, mat: Material) -> void:
+			stamp(geo, look, Stuff.RIM, func(part: Geo, mat: Material) -> void:
 				var out := x + side * (broad * 0.5 + 0.008)
 				part.ring(mat, radius * 0.65, 0.012, Vector3(out, radius, z), laid)
 				part.cylinder(mat, radius * 0.17, 0.03, Vector3(out, radius, z), laid, -1.0, 14)
@@ -336,7 +341,7 @@ static func _add_parts(geo: Geo, look: Material, kind: Dictionary, sort: StringN
 	var back: float = kind.top[-1][0]
 	var sill: float = kind.sill
 	# Unterboden: ohne ihn sähe man durch die Radkästen hindurch.
-	_stamp(geo, look, Stuff.TRIM, func(part: Geo, mat: Material) -> void:
+	stamp(geo, look, Stuff.TRIM, func(part: Geo, mat: Material) -> void:
 		part.box(mat, Vector3(wide * 1.1, 0.3, back - front - 0.4), Vector3(0, sill + 0.13, (front + back) / 2))
 		part.box(mat, Vector3(wide * 1.7, 0.05, kind.axles.y - kind.axles.x - kind.wheel * 2.6 if sort != &"lkw" else 0.4), Vector3(0, sill + 0.03, (kind.axles.x + kind.axles.y) / 2 if sort != &"lkw" else kind.axles.x + 0.75)))
 	# Spiegel: Gehäuse in Wagenfarbe gibt es nur über die Karosserie, darum dunkel mit Glas nach hinten
@@ -346,27 +351,27 @@ static func _add_parts(geo: Geo, look: Material, kind: Dictionary, sort: StringN
 	var size := Vector3(0.19, 0.13, 0.09) if sort != &"lkw" else Vector3(0.16, 0.42, 0.08)
 	for side: float in [-1.0, 1.0]:
 		var at := mirror * Vector3(side, 1, 1)
-		_stamp(geo, look, Stuff.TRIM, func(part: Geo, mat: Material) -> void:
+		stamp(geo, look, Stuff.TRIM, func(part: Geo, mat: Material) -> void:
 			part.box(mat, size, at, Vector3(0, side * -8.0, 0), 0.03)
 			part.rod(mat, 0.02, at + Vector3(side * -0.04, -size.y * 0.3, 0), Vector3(side * (wide - 0.06), kind.belt + 0.01, at.z - 0.02), 6))
-		_stamp(geo, look, Stuff.GLASS, func(part: Geo, mat: Material) -> void:
+		stamp(geo, look, Stuff.GLASS, func(part: Geo, mat: Material) -> void:
 			part.box(mat, Vector3(size.x - 0.03, size.y - 0.03, 0.004), at + Vector3(0, 0, size.z / 2 + 0.001), Vector3(0, side * -8.0, 0), 0.001))
 		# Griffe sitzen an der Hinterkante jeder Tür.
 		for i in range(1, 4):
 			if kind.seams[i] < 8.0:
-				_stamp(geo, look, Stuff.TRIM, func(part: Geo, mat: Material) -> void:
+				stamp(geo, look, Stuff.TRIM, func(part: Geo, mat: Material) -> void:
 					part.box(mat, Vector3(0.022, 0.026, 0.17), Vector3(side * (wide * 0.978 + 0.012), kind.belt - 0.105, kind.seams[i] - 0.15), Vector3.ZERO, 0.008))
 	# Scheibenwischer
-	_stamp(geo, look, Stuff.TRIM, func(part: Geo, mat: Material) -> void:
+	stamp(geo, look, Stuff.TRIM, func(part: Geo, mat: Material) -> void:
 		var foot: float = kind.end_glass.x
 		var rise := 0.07 if sort != &"lkw" else 0.16
 		for x: float in [-0.5, 0.12]:
 			part.rod(mat, 0.008, Vector3(x * wide, _height(kind, foot) + 0.012, foot), Vector3((x + 0.62) * wide, _height(kind, foot + rise) + 0.008, foot + rise), 5))
 	if sort in [&"klein", &"limousine", &"kombi"]:
-		_stamp(geo, look, Stuff.CHROME, func(part: Geo, mat: Material) -> void:
+		stamp(geo, look, Stuff.CHROME, func(part: Geo, mat: Material) -> void:
 			part.rod(mat, 0.026, Vector3(-wide * 0.55, sill + 0.03, back - 0.24), Vector3(-wide * 0.55, sill + 0.03, back - 0.03), 10))
 	if sort == &"kombi":
-		_stamp(geo, look, Stuff.TRIM, func(part: Geo, mat: Material) -> void:
+		stamp(geo, look, Stuff.TRIM, func(part: Geo, mat: Material) -> void:
 			for side: float in [-1.0, 1.0]:
 				var x: float = side * kind.roof * 0.93
 				part.hose(mat, 0.012, [Vector3(x, 1.4, 0.0), Vector3(x, 1.49, 0.12), Vector3(x, 1.495, 1.2), Vector3(x, 1.38, 1.5)] as Array[Vector3], 4))
@@ -376,14 +381,14 @@ static func _add_parts(geo: Geo, look: Material, kind: Dictionary, sort: StringN
 
 static func _add_box(geo: Geo, look: Material) -> void:
 	var middle := BOX.get_center()
-	_stamp(geo, look, Stuff.BOX, func(part: Geo, mat: Material) -> void: part.box(mat, BOX.size, middle, Vector3.ZERO, 0.02))
-	_stamp(geo, look, Stuff.CHROME, func(part: Geo, mat: Material) -> void:
+	stamp(geo, look, Stuff.BOX, func(part: Geo, mat: Material) -> void: part.box(mat, BOX.size, middle, Vector3.ZERO, 0.02))
+	stamp(geo, look, Stuff.CHROME, func(part: Geo, mat: Material) -> void:
 		for x: float in [-1.0, 1.0]:
 			for y: float in [BOX.position.y, BOX.end.y]:
 				part.box(mat, Vector3(0.05, 0.06, BOX.size.z + 0.01), Vector3(x * BOX.size.x / 2, y, middle.z), Vector3.ZERO, 0.008)
 			part.box(mat, Vector3(0.05, BOX.size.y, 0.05), Vector3(x * BOX.size.x / 2, middle.y, BOX.end.z), Vector3.ZERO, 0.008)
 			part.rod(mat, 0.014, Vector3(x * 0.12, BOX.position.y + 0.1, BOX.end.z + 0.03), Vector3(x * 0.12, BOX.end.y - 0.1, BOX.end.z + 0.03), 6))
-	_stamp(geo, look, Stuff.TRIM, func(part: Geo, mat: Material) -> void:
+	stamp(geo, look, Stuff.TRIM, func(part: Geo, mat: Material) -> void:
 		for x: float in [-0.42, 0.42]:
 			part.box(mat, Vector3(0.1, 0.2, 5.2), Vector3(x, 0.78, 0.95))
 		part.box(mat, Vector3(2.1, 0.13, 0.1), Vector3(0, 0.6, BOX.end.z - 0.05), Vector3.ZERO, 0.02)
@@ -392,8 +397,8 @@ static func _add_box(geo: Geo, look: Material) -> void:
 				part.box(mat, Vector3(0.04, 0.09, 2.2), Vector3(side * 1.02, y, 0.05), Vector3.ZERO, 0.01)
 			part.box(mat, Vector3(0.36, 0.5, 0.02), Vector3(side * 0.9, 0.55, 2.3)))
 	for side: float in [-1.0, 1.0]:
-		_stamp(geo, look, Stuff.TAIL, func(part: Geo, mat: Material) -> void: part.box(mat, Vector3(0.2, 0.1, 0.04), Vector3(side * 0.82, 0.6, BOX.end.z + 0.01), Vector3.ZERO, 0.01))
-		_stamp(geo, look, Stuff.AMBER, func(part: Geo, mat: Material) -> void: part.box(mat, Vector3(0.1, 0.1, 0.04), Vector3(side * 0.98, 0.6, BOX.end.z + 0.01), Vector3.ZERO, 0.01))
+		stamp(geo, look, Stuff.TAIL, func(part: Geo, mat: Material) -> void: part.box(mat, Vector3(0.2, 0.1, 0.04), Vector3(side * 0.82, 0.6, BOX.end.z + 0.01), Vector3.ZERO, 0.01))
+		stamp(geo, look, Stuff.AMBER, func(part: Geo, mat: Material) -> void: part.box(mat, Vector3(0.1, 0.1, 0.04), Vector3(side * 0.98, 0.6, BOX.end.z + 0.01), Vector3.ZERO, 0.01))
 
 
 ## Höhe des Umrisses an dieser Stelle.

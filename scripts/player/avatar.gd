@@ -232,9 +232,11 @@ func show_rank(rank: int) -> void:
 		look.set_shader_parameter("rank", rank)
 
 
-## Ohne Handschuhe, etwa auf der Heimfahrt.
-func bare_hands() -> void:
+## Feierabend: bloße Hände, Strickjacke statt Arbeitszeug.
+func wear_private(cloth := Color(0.2, 0.21, 0.23)) -> void:
 	_body_look.set_shader_parameter("gloves", Color(0, 0, 0, 0))
+	_body_look.set_shader_parameter("cloth", cloth)
+	_body_look.set_shader_parameter("vest", cloth)
 
 
 ## Macht einen Mitspieler auf einen Blick erkennbar: Farbe an Weste und Helm, Nummer auf Rücken, Brust und Helm.

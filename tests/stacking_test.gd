@@ -676,6 +676,10 @@ func test_plan_bar_rolls_through_the_whole_assortment() -> void:
 	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
 	check(bar._goods.size() == Goods.listed().size(), "Nur %d von %d Waren sind bestellbar" % [bar._goods.size(), Goods.listed().size()])
 	var window := bar._roll.get_global_rect()
+	var edges: PlanBar.Edges = bar.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is PlanBar.Edges)[0]
+	bar._roll.scroll_horizontal = 0
+	await physics_frames(2)
+	check(edges.left().y > 1.0 and edges.left().x < 1.0, "Zeigt nicht, dass rechts mehr liegt: %s" % edges.left())
 	check(window.size.x >= PlanBar.LEAST * PlanBar.TILE.x, "Platz für nur %.0f Punkte Waren" % window.size.x)
 	check(bar.get_viewport_rect().encloses(bar.get_global_rect()), "Leiste ragt aus dem Bild: %s" % bar.get_global_rect())
 	for good: StringName in bar._goods:
@@ -694,7 +698,7 @@ func test_the_pad_reaches_every_good_in_the_plan() -> void:
 	await physics_frames(60)
 	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
 	var pad: Pad = _game.find_children("*", "Pad", true, false)[0]
-	var row := bar.in_order()
+	var row := bar.in_order().filter(func(tile: Control) -> bool: return tile.is_visible_in_tree())
 	var window := bar._roll.get_global_rect()
 	pad._to_tiles(0)
 	for i in range(1, row.size()):
