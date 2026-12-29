@@ -8,6 +8,7 @@ extends "res://tools/play_day.gd"
 const Model := preload("res://tools/curve_model.gd")
 ## Kommt er so viele Bilder nicht vom Fleck, zählt das als Hänger, und er geht zurück in den Hauptgang.
 const STUCK := 60 * 30
+const HELPER_PACE := 60 * 30
 const MAIN_WAY := Vector3(0, 0, 7)
 ## Nach so vielen Bildern an einem Auftrag räumt er seine Palette leer und fängt neu an.
 const GIVE_UP := 60 * 300
@@ -30,7 +31,14 @@ var _sold_out := 0
 var _hung := 0
 var _lowered := 0
 var _to_store := 1
+var _owes := 0
+## "einlagerer": Probe für einen Ausbau, den es noch nicht gibt. Er räumt alle HELPER_PACE Bilder eine Palette weg.
+var _wants_helper := false
+var _helper := false
 var _stored := 0
+## "gerechnet": Packen und Einlagern dauern so lange wie in tools/curve_model.gd, statt dass er es wirklich tut.
+## Halle, Personal, Lkw, Ware und Arbeitstage sind trotzdem die echten.
+var _by_sum := false
 var _hung_at := ""
 ## Der Auftrag, an dem er gerade packt.
 var _doing: Order
@@ -51,6 +59,10 @@ func _run() -> void:
 			hours = float(arg.get_slice("=", 1))
 		elif arg.begins_with("saat="):
 			_seed = int(arg.get_slice("=", 1))
+		elif arg == "einlagerer":
+			_wants_helper = true
+		elif arg == "gerechnet":
+			_by_sum = true
 		elif arg.begins_with("typ="):
 			_kind = StringName(arg.get_slice("=", 1))
 	_type = TYPES[_kind]
@@ -58,7 +70,7 @@ func _run() -> void:
 	await _open({})
 	while _clock < hours * 3600.0 * 60.0:
 		_clock += 1
-		if _clock % 60 == 0:
+		if _clock % 60 == 0 and _game.day.is_working() and not _game.day.is_over():
 			var there := _game.progress.count(&"personal")
 			var busy := _game.orders.filter(func(order: Order) -> bool: return order.helper >= 0).size()
 			_crew_there += there
@@ -67,14 +79,17 @@ func _run() -> void:
 			_crew_waits += mini(there - busy, open)
 		_frame += 1
 		if not _between_shifts():
-			_turn()
+			if _by_sum and not _game.day.is_over():
+				_reckon()
+			else:
+				_turn()
+		if _helper and _clock % HELPER_PACE == 0 and _game.day.is_working() and not _game.day.is_over():
+			_store_one()
 		if _clock % 60 == 0 and _game.day.is_working():
 			_order_goods()
 			_shop()
 			if Model.wants_to_move(_game.progress) and _player.carried.is_empty():
 				await _move_on()
-		if _clock % (600 * 60) == 0:
-			_tell()
 		await physics_frame
 	_release()
 	print("FERTIG nach %.2f h: %d Hänger, %d s ohne Ware, %d Paletten heruntergeholt" % [_clock / 216000.0, _hung, _sold_out / 60, _lowered])
@@ -104,6 +119,7 @@ func _open(progress: Dictionary) -> void:
 		if id != &"normal":
 			_new("tag %s" % id))
 	_extras = 0
+	_helper = false
 	_begun = _clock
 	_shipped = now.stat(&"own")
 	_game.crew._grid.scan(_game.hall.floor_rect())
@@ -134,6 +150,7 @@ func _between_shifts() -> bool:
 		return false
 	if _off_since == 0:
 		_off_since = _clock
+		_tell()
 		_release()
 	if _hud._meeting.is_open:
 		_key(KEY_ENTER, false)
@@ -261,6 +278,65 @@ func _fresh() -> Pallet:
 
 
 ## Die Palette steht nach der angenommenen Zeit im Fach; bezahlt wird wie im Spiel.
+func _reckon() -> void:
+	_moved_at = _clock
+	_begun = _clock
+	if _pause > 0:
+		_pause -= 1
+		return
+	var now := _game.progress
+	var lazy := 1.0 - float(_means_of.idle)
+	var waiting := get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size()
+	var there := _game.stock()
+	var ready := _game.orders.filter(func(order: Order) -> bool:
+		return order.helper < 0 and order.lines.keys().all(func(good: StringName) -> bool: return there.get(good, 0) >= order.lines[good]))
+	# Eine Palette je Auftrag, bis zu drei, wenn der Wareneingang volläuft, und einlagern statt warten.
+	if waiting > 0 and (_owes > 0 or ready.is_empty()):
+		_owes -= 1
+		_store_one()
+		_pause = roundi(_storing_time() / lazy * 60.0)
+	elif ready:
+		_owes = clampi(waiting - 4, 1, 3)
+		var span := Model.packing_time(_kind, now, roundi((_game.hall.south - 12.0) / Hall.EXTENSION))
+		_pack(ready[0], span)
+		_shipped = now.stat(&"own")
+		_spans.append(span)
+		_pause = roundi(span / lazy * 60.0)
+	else:
+		_sold_out += 1
+
+
+func _pack(order: Order, span: float) -> void:
+	for good: StringName in order.lines:
+		var missing: int = order.lines[good]
+		for pallet in _game.sources_of(good):
+			while missing > 0 and good in pallet.crates:
+				pallet.crates.remove_at(pallet.crates.rfind(good))
+				missing -= 1
+			pallet._refresh()
+			if pallet.crates.is_empty():
+				pallet.remove_from_group("pallets")
+				pallet.set_carried(true)
+				pallet.queue_free()
+			if missing == 0:
+				break
+	order.seconds = span
+	order.haste = Balance.HASTE[1].factor if randf() < float(_means_of.haste) else 1.0
+	order.clean = Balance.CLEAN_FACTOR if randf() < float(_means_of.clean) else 1.0
+	var variety := _game.progress.variety
+	var met := 0
+	for quirk: Quirk in order.quirks:
+		if randf() < float(_means_of.quirk) * pow(Model.HARDER, quirk.grade):
+			variety.succeed(quirk.id, quirk.grade)
+			order.bond *= Variety.QUIRKS[quirk.id].pay[quirk.grade]
+			met += 1
+	if order.rare != &"" and met == order.quirks.size():
+		order.bond *= Balance.RARE_PAY[order.rare_tier]
+		variety.win_rare(order.rare, order.rare_tier)
+	_game.progress.drive("BT", 45.0)
+	_game._settle_order(order, MAIN_WAY, true)
+
+
 func _store_one() -> void:
 	var waiting := get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus())
 	for pallet: Pallet in waiting:
@@ -338,6 +414,11 @@ func _shop() -> void:
 				_game.add_vehicle(LongJack.new(), Vector3(7.5, 0, 7), 0.0)
 		_new("anschaffung " + id)
 		_extras += 1
+	var helper: Dictionary = Model.TRIALS.einlagerer
+	if _wants_helper and not _helper and progress.level >= int(helper.level) and _game.money >= int(helper.price):
+		_game.money -= int(helper.price)
+		_helper = true
+		_new("probe einlagerer")
 	var rate := 0.0
 	for one in _rates:
 		rate += one / _rates.size()
@@ -363,6 +444,7 @@ func _move_on() -> void:
 	await _open(kept)
 
 
+## Einmal je Schicht, also immer über dieselben zehn Minuten.
 func _tell() -> void:
 	var now := _game.progress
 	var sum := 0.0
@@ -372,7 +454,13 @@ func _tell() -> void:
 	_crew_there = 0
 	_crew_busy = 0
 	_crew_waits = 0
-	print("  Eingelagert %d" % _stored)
+	var there := _game.stock()
+	var lacking := {}
+	for order in _game.orders:
+		for good: StringName in order.lines:
+			if order.helper < 0 and there.get(good, 0) < order.lines[good]:
+				lacking[good] = "%d von %d" % [there.get(good, 0), order.lines[good]]
+	print("  Eingelagert %d, offen %d, unterwegs %s, es fehlt %s" % [_stored, _game.orders.size(), _game._reserved.values(), lacking])
 	_stored = 0
 	print("  Wareneingang %d frei, neu %d, %d s ohne Ware" % [_game.free_inbound_slots().size(), get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size(), _sold_out / 60])
 	print("STAND %.2f h  Konto %d  Stufe %d  Sterne %d  je Minute %d  eigene %d (%.0f s)  Personal %d Leute %d Aufträge  Reihen %d  Ware %s" % [

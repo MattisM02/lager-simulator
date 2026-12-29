@@ -25,9 +25,11 @@ const WALKING := 0.3
 ## So viel der gemessenen Arbeit an der ersten Palette entfällt auf den Weg: Mit jeder Halle wird er länger.
 ## Gemessen mit tools/play_long.gd: Trotz Motoren und Schuhen blieb es in drei Läufen über zwei Stunden bei 100 bis 130 s.
 const LONGER_WAY := 0.15
-## Mehr Aufträge je Sekunde gibt der Wareneingang nicht her: 12 Plätze, und die Lkw sind die halbe Zeit unterwegs.
-## Gemessen mit sieben Leuten, zehn Stufen Kundschaft und ohne Geldsorgen: 56 in zehn Minuten.
-const SUPPLY := 56.0 / 600.0
+## Mehr Aufträge je Sekunde schafft das Personal nicht: Der Wareneingang steht voll, bis jemand einlagert.
+## Gemessen mit tools/play_long.gd gerechnet, vier Läufe über fünf Stunden: ab vier Leuten im Schnitt 24 je Schicht.
+const SUPPLY := 24.0 / 600.0
+## So viele Paletten lagert man je eigenem Auftrag höchstens ein, sobald Leute mitpacken. Gemessen: 8 bis 9 je Schicht.
+const STORING_MOST := 3
 ## Was man sich neben den Ausbauten einmal anschafft: Preis und ab welcher Lagerstufe der Spieler daran denkt.
 const EXTRAS: Array[Dictionary] = [
 	{"id": &"halle_1", "price": Balance.EXTENSION_PRICE, "level": 4},
@@ -70,6 +72,7 @@ var _type: Dictionary
 var _seen := {}
 var _extras := 0
 var _halls := 0
+var player := &""
 var _drawn: Array[Order] = []
 ## Der Vorschlag, der mitgerechnet wird (TRIALS), und ob er an diesem Standort schon steht.
 var trial := {}
@@ -87,7 +90,8 @@ var _rush_left := Balance.RUSH_PAUSE.x
 var _timed := 0
 
 
-func _init(player: StringName, seed_value := 1) -> void:
+func _init(who: StringName, seed_value := 1) -> void:
+	player = who
 	_type = PLAYERS[player]
 	rng.seed = seed_value
 	Hall.express = false
@@ -184,11 +188,18 @@ func income_per_minute() -> float:
 	return sum / maxi(_rates.size(), 1) * 60.0
 
 
+## So lange packt dieser Spielertyp an einem Auftrag, mit allem, was er ausgebaut hat.
+static func packing_time(who: StringName, now: Progress, halls: int) -> float:
+	return PLAYERS[who].order * SECOND_STACK * (DRIVING / now.drive_factor() + WALKING / now.walk_factor()
+			+ (1.0 - DRIVING - WALKING) / (1.0 + 0.25 * now.count(&"tragen"))) * (1.0 + LONGER_WAY * halls)
+
+
 ## Ein eigener Auftrag samt allem, was währenddessen nebenher läuft.
 func _cycle() -> void:
-	var packing: float = _type.order * SECOND_STACK * (DRIVING / progress.drive_factor() + WALKING / progress.walk_factor()
-			+ (1.0 - DRIVING - WALKING) / (1.0 + 0.25 * progress.count(&"tragen"))) * (1.0 + LONGER_WAY * _halls)
+	var packing := packing_time(player, progress, _halls)
 	var storing: float = float(_type.store) / lerpf(1.0, progress.drive_factor() * progress.fork_factor(), 0.5)
+	var pallets := clampi(progress.count(&"personal"), 1, STORING_MOST)
+	storing *= pallets
 	if _has_trial:
 		storing *= 1.0 - float(trial.store)
 	var span := (packing + storing) / (1.0 - float(_type.idle))
@@ -200,7 +211,7 @@ func _cycle() -> void:
 	time += span
 	_pass_day(span)
 	_own_order(span)
-	if _type.store > 0.0:
+	for i in pallets if _type.store > 0.0 else 0:
 		_store_pallet()
 	_staff(span)
 	var passive := progress.passive_income() * span

@@ -18,6 +18,7 @@ func _start() -> void:
 
 
 func clean_up() -> void:
+	Goods.moved = {}
 	Hall.express = false
 	Site.current = 0
 	Variety.guest = -1
@@ -487,13 +488,19 @@ func test_places_have_their_own_rules() -> void:
 		return range(400).filter(func(i: int) -> bool: return Order.random(i + 10, rng).kind() == &"regal").size() / 400.0
 	var shelf: Array = range(5).map(share)
 	check(shelf[1] < 0.2 and shelf[0] > 0.25 and shelf[0] < 0.45 and shelf[4] > 0.65, "Anteil Regalware: %s" % [shelf])
-	Goods.moved = {}
+
+
+func test_harbour_orders_have_more_goods() -> void:
 	var sorts := func(site: int) -> int:
 		Site.current = site
 		var rng := RandomNumberGenerator.new()
 		rng.seed = 5
 		return range(100).reduce(func(sum: int, i: int) -> int: return sum + Order.random(i + 10, rng).lines.size(), 0)
 	check(sorts.call(1) > sorts.call(0) + 30, "Paletten am Hafen: %d statt %d Sorten" % [sorts.call(1), sorts.call(0)])
+
+
+## Jeder Standort hat seine eigene Besonderheit: Sie ist dort die häufigste und kommt auch von selbst.
+func test_places_have_their_own_quirk() -> void:
 	for site in range(1, Variety.PLACES.size()):
 		Site.current = site
 		var local: StringName = Variety.PLACES[site].quirk
@@ -732,6 +739,23 @@ func test_stock_leaves_room_for_what_orders_wait_for() -> void:
 	_order(62, {&"gurken": 28})
 	_game._restock({})
 	check(_game._reserved.values().count(&"gurken") == 1 and _game._reserved.size() == Report.INBOUND_SLOTS - Balance.INBOUND_SPARE + 1, "Gurken fehlen: %s" % [_game._reserved])
+
+
+## Gefunden im langen Lauf: Vier letzte Äpfel im Wareneingang galten als Lieferung, und der Auftrag über acht wartete ewig.
+func test_a_few_left_do_not_stop_the_next_delivery() -> void:
+	await _start()
+	_game.money = 999999
+	Goods.level = 13
+	var rest: Array = range(4).map(func(_i: int) -> StringName: return &"aepfel")
+	_game._add_pallet(rest, Transform3D(Basis.IDENTITY, Hall.inbound_slot(0))).fresh = true
+	var there := {}
+	for good in Goods.listed():
+		there[good] = 0 if good == &"aepfel" else 999
+	there[&"aepfel"] = 4
+	_order(63, {&"aepfel": 8})
+	_game._restock(there)
+	check(_game._reserved.values() == [&"aepfel"], "Bestellt: %s" % [_game._reserved])
+	Goods.level = 1
 
 
 ## Bestelltes wartet nicht am leeren Tor, solange am anderen ein Lkw mit Ware steht.

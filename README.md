@@ -64,7 +64,7 @@ Rundherum:
 - Gamepad: Voller Ausschlag dreht nach kurzer Zeit schneller, der Griff daneben und das Einrasten beim Stapeln reichen etwas weiter (`BOOST` in `pad.gd`, `…_PAD` in `assist.gd`)
 - Aufräumen: Stück für Stück, Heiles in die Hände, Kaputtes in den Sack an der Hüfte; der ist schnell voll und wird am Behälter mit einem Griff leer. Zeichen darüber sagen, was wohin gehört, und was hinter Regalen landet, rutscht heraus
 - Falsch Gepacktes kommt mit einem Griff wieder heraus, auch wenn es unten im Stapel steckt
-- BT auf Ruf: Ausbau ab Lagerstufe 7, 12 und 17 (1.200, 5.000, 25.000 €), sobald der Tragegurt voll ausgebaut ist. Der zuletzt gefahrene BT kommt samt Palette; in der letzten Stufe fährt er beim Packen mit und mit leeren Händen schon zur nächsten Ware voraus
+- BT auf Ruf: Ausbau ab Lagerstufe 7, 12 und 17 (1.200, 5.000, 25.000 €), sobald der Tragegurt voll ausgebaut ist. Der zuletzt gefahrene BT kommt samt Palette; in der letzten Stufe fährt er beim Packen mit und mit leeren Händen schon zur nächsten Ware voraus. Das ist Bequemlichkeit: Man steigt seltener auf, der Auftrag dauert gleich lang
 - Bedienhilfen, einzeln abschaltbar: großzügiges Greifen, Lenkhilfe beim Einfahren mit leerer Gabel, Antippen statt Halten, ruhiges Bild. E bremst das Fahrzeug und steigt ab
 - Weiterspielen genau dort, wo man stand oder saß
 - Titelbild mit Weiterspielen, Neu anfangen (der alte Stand bleibt als `spielstand.dat.vorher` liegen), Einstellungen und Beenden
