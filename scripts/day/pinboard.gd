@@ -52,6 +52,7 @@ func _ready() -> void:
 		_card(geo, card[0], card[1], card[2], card[3], card[4])
 	geo.instance(self, "Board", true).layers = Layers.INDOOR
 	_game.day.began.connect(refresh.unbind(1))
+	_game.day.bet_taken.connect(refresh)
 	refresh.call_deferred()
 
 
@@ -109,7 +110,12 @@ func refresh() -> void:
 	if progress.pace > 0.0:
 		best = [tr("24 Kisten: %s") % Order.clock(progress.pace * (24 + Progress.WAY_CRATES)), tr("Längste Serie: %d") % progress.stat(&"best_streak")]
 	_write(&"zeiten", tr("BESTZEIT"), best)
-	_write(&"zettel0", "", [tr(NOTES[number % NOTES.size()])])
+	var bet := _game.day.bet
+	if bet.id == &"":
+		_write(&"zettel0", "", [tr(NOTES[number % NOTES.size()])])
+	else:
+		var stakes := tr("Lohn +%d %% oder −%d %%") % [roundi(Balance.BET_WIN * 100), roundi(Balance.BET_LOSS * 100)]
+		_write(&"zettel0", tr("DIE WETTE GILT") if bet.taken else tr("WETTE"), [bet.text(), stakes])
 	# Der andere Zettel verrät, was morgen los ist.
 	var next := _game.day.incidents.tomorrow
 	_write(&"zettel1", "", [tr(Incidents.LIST[next].note if next != &"" else NOTES[(number + 3) % NOTES.size()])])

@@ -69,7 +69,7 @@ func _init(jack: Vehicle, to: Vector3, gaze: Vector3, grid: WalkGrid, then := Ve
 	_gaze = Vector3(gaze.x, 0, gaze.z).normalized()
 	_boxes.assign(jack._shapes.filter(func(shape: CollisionShape3D) -> bool: return not shape.disabled))
 	_query.shape = _box
-	_query.collision_mask = Layers.SOLID
+	_query.collision_mask = Layers.SOLID | Layers.WALKERS_ONLY
 	_query.exclude = [jack.get_rid()]
 	var room := BoxShape3D.new()
 	room.size = SIDE_ROOM

@@ -7,6 +7,8 @@ const WEST := -24.0
 const EAST := 24.0
 const NORTH := -18.0
 const HEIGHT := 8.0
+## Hof, Straßen und Wiese liegen so tief unter dem Hallenboden, dass die Ladeflächen mit ihm abschließen.
+const YARD_Y := -1.0
 const CUT := 2.4
 const EXTENSION := 10.0
 const LAMP_ENERGY := 2.26
@@ -55,6 +57,8 @@ const SIDE_EXITS: Array[float] = [-8.6, -4.0]
 const EAST_DOOR: float = SIDE_EXITS[1]
 const DOOR_WIDTH := 1.1
 const DOOR_HEIGHT := 2.05
+## Offener Durchgang zum Eingang in der Ostwand: Breite und Höhe.
+const EAST_OPENING := Vector2(2.4, CUT)
 ## Fensterfront des Büros in der Ostwand: z von/bis, unten/oben. Hier unterbricht sie das Fensterband.
 const OFFICE_GLASS := Rect2(-0.8, 4.72, 9.0, 1.98)
 ## Schwarze Bretter an beiden Längswänden.
@@ -405,7 +409,7 @@ func _build_floor() -> void:
 
 ## Die Ostwand links und rechts der Tür zum Eingang: von/bis in z.
 func _beside_door(length: float, middle: float) -> Array[Vector2]:
-	return [Vector2(middle - length / 2 - 0.3, EAST_DOOR - DOOR_WIDTH / 2), Vector2(EAST_DOOR + DOOR_WIDTH / 2, middle + length / 2 + 0.3)]
+	return [Vector2(middle - length / 2 - 0.3, EAST_DOOR - EAST_OPENING.x / 2), Vector2(EAST_DOOR + EAST_OPENING.x / 2, middle + length / 2 + 0.3)]
 
 
 ## Was hinter geschlossener Wand liegt, muss vom Hof aus nicht gezeichnet werden, siehe hides_inside().
@@ -431,7 +435,7 @@ func _build_walls() -> void:
 	_body(Vector3(0.3, HEIGHT, length + 0.6), Vector3(WEST - 0.15, HEIGHT / 2, middle))
 	for part in _beside_door(length, middle):
 		_body(Vector3(0.3, HEIGHT, part.y - part.x), Vector3(EAST + 0.15, HEIGHT / 2, (part.x + part.y) / 2))
-	_body(Vector3(0.3, HEIGHT - DOOR_HEIGHT, DOOR_WIDTH), Vector3(EAST + 0.15, (HEIGHT + DOOR_HEIGHT) / 2, EAST_DOOR))
+	_body(Vector3(0.3, HEIGHT - EAST_OPENING.y, EAST_OPENING.x), Vector3(EAST + 0.15, (HEIGHT + EAST_OPENING.y) / 2, EAST_DOOR))
 	_body(Vector3(width, HEIGHT, 0.3), Vector3(0, HEIGHT / 2, south + 0.15))
 	var gate := DRIVE_GATE_WIDTH / 2
 	for side: float in [-1.0, 1.0]:
@@ -444,7 +448,7 @@ func _build_walls() -> void:
 	var first := middle - length / 2
 	var last := middle + length / 2
 	var sill := OFFICE_GLASS.position.y
-	for part: Rect2 in [Rect2(first, 0, EAST_DOOR - DOOR_WIDTH / 2 - first, sill), Rect2(EAST_DOOR + DOOR_WIDTH / 2, 0, last - EAST_DOOR - DOOR_WIDTH / 2, sill),
+	for part: Rect2 in [Rect2(first, 0, EAST_DOOR - EAST_OPENING.x / 2 - first, sill), Rect2(EAST_DOOR + EAST_OPENING.x / 2, 0, last - EAST_DOOR - EAST_OPENING.x / 2, sill),
 			Rect2(first, sill, OFFICE_GLASS.position.x - first, HEIGHT - sill), Rect2(OFFICE_GLASS.end.x, sill, last - OFFICE_GLASS.end.x, HEIGHT - sill)]:
 		_blind(Vector3(0.02, part.size.y, part.size.x), Vector3(EAST + 0.15, part.get_center().y, part.get_center().x))
 	_blind(Vector3(width, HEIGHT, 0.02), Vector3(0, HEIGHT / 2, south + 0.15))
@@ -472,8 +476,6 @@ func _build_walls() -> void:
 			low.box(plinth, Vector3(0.34, 1.0, part.y - part.x), Vector3(x, 0.5, at))
 			low.box(panel, Vector3(0.3, CUT - 1.0, part.y - part.x), Vector3(x, (CUT + 1.0) / 2, at))
 			low.box(blue, Vector3(0.33, 0.28, part.y - part.x), Vector3(x, 1.14, at))
-		if x > 0.0:
-			low.box(panel, Vector3(0.3, CUT - DOOR_HEIGHT, DOOR_WIDTH), Vector3(x, (CUT + DOOR_HEIGHT) / 2, EAST_DOOR))
 		var strips: Array[Vector2] = [Vector2(NORTH + 1.0, south - 1.0)]
 		if x > 0.0:
 			var gap := OFFICE_GLASS
@@ -652,7 +654,9 @@ func _ram_guard(geo: Geo, side: float) -> void:
 	var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
 	var black := Geo.paint(Color(0.05, 0.05, 0.055))
 	var door := SIDE_EXITS[0 if side < 0 else 1]
-	for part: Vector2 in [Vector2(NORTH + 2.2, door - 1.0), Vector2(door + 1.0, south - 0.4)]:
+	# Im Osten bleibt auch die Stempeluhr neben der Öffnung frei.
+	var gap := Vector2(door - 1.0, door + 1.0) if side < 0 else Vector2(minf(door - EAST_OPENING.x / 2, Entrance.CLOCK.z - 1.0) - 0.1, maxf(door + EAST_OPENING.x / 2, Entrance.CLOCK.z + 1.0) + 0.1)
+	for part: Vector2 in [Vector2(NORTH + 2.2, gap.x), Vector2(gap.y, south - 0.4)]:
 		var x := side * (EAST - 0.13)
 		for y: float in [0.24, 0.48]:
 			geo.rod(yellow, 0.045, Vector3(x, y, part.x), Vector3(x, y, part.y), 10)
@@ -830,12 +834,12 @@ func _outer_skin(low: Geo, high: Geo) -> void:
 			continue
 		# Im Osten bleiben Tür und Fensterfront des Büros frei.
 		var gap := OFFICE_GLASS
-		for part: Vector2 in [Vector2(NORTH - 0.3, EAST_DOOR - DOOR_WIDTH / 2), Vector2(EAST_DOOR + DOOR_WIDTH / 2, gap.position.x), Vector2(gap.end.x, south + 0.3)]:
+		for part: Vector2 in [Vector2(NORTH - 0.3, EAST_DOOR - EAST_OPENING.x / 2), Vector2(EAST_DOOR + EAST_OPENING.x / 2, gap.position.x), Vector2(gap.end.x, south + 0.3)]:
 			piece.call(part.y - part.x, Vector3(EAST + GAP, 0, (part.x + part.y) / 2), 90.0, 1.0)
 		low.sheet(skin, Vector2(gap.size.x, CUT - 1.0), Vector3(EAST + GAP, (CUT + 1.0) / 2, gap.get_center().x), Vector3(0, 90, 0))
 		for part: Vector2 in [Vector2(CUT, gap.position.y), Vector2(gap.end.y, HEIGHT)]:
 			high.sheet(skin, Vector2(gap.size.x, part.y - part.x), Vector3(EAST + GAP, (part.x + part.y) / 2, gap.get_center().x), Vector3(0, 90, 0))
-	piece.call(DOOR_WIDTH, Vector3(EAST + GAP, 0, EAST_DOOR), 90.0, DOOR_HEIGHT)
+	piece.call(EAST_OPENING.x, Vector3(EAST + GAP, 0, EAST_DOOR), 90.0, EAST_OPENING.y)
 	piece.call(EAST - WEST + 0.6, Vector3(0, 0, south + GAP), 0.0, 1.0)
 	# Nordseite: zwischen den Toren bis zum Sockel, darüber nur der Sturz
 	var gates: Array[Vector3] = [Vector3(0, DRIVE_GATE_WIDTH / 2, 4.5)]
@@ -1806,7 +1810,7 @@ func _build_fixed_props() -> void:
 	_model("industrial_storage_cart", Vector3(22.7, 0, 9.0), 0.0)
 	_body(Vector3(1.4, 1.3, 5.2), Vector3(23.2, 0.65, 7.1))
 	_model("utility_box_02", Vector3(23.75, 1.0, 3.4), -90.0)
-	_model("ladder_sectioned_01", Vector3(23.6, 0, -2.0), -90.0, 1.3)
+	_model("ladder_sectioned_01", Vector3(23.6, 0, -6.35), -90.0, 1.3)
 	# Der Besen lehnt an der Wand.
 	var broom := _model("plastic_broom", Vector3(23.6, 0.01, -5.7), -90.0)
 	broom.basis = Basis(Vector3.BACK, -0.21) * broom.basis

@@ -1142,6 +1142,42 @@ func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
 	check(Guide.next_step(_game).text == "BT holen", "Danach geht es an der angefangenen Palette weiter: %s" % Guide.next_step(_game))
 
 
+## Dasselbe, aber die angefangene Palette liegt selbst auf dem einzigen Stapler: erst aufsteigen, dann absetzen, dann zum Fach.
+func test_whole_guide_frees_the_only_forklift_for_goods_from_above() -> void:
+	await _start(true)
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 1, &"nektarinen": 3}
+	order.quirks.clear()
+	_game.orders.assign([order])
+	for pallet: Pallet in _pallets():
+		pallet.fresh = false
+		if &"nektarinen" in pallet.crates:
+			pallet.free()
+	var rack: Rack = _racks()[0]
+	for index in range(Rack.PER_LEVEL, rack.slots.size()):
+		if rack.slots[index] == null:
+			var above := _game._add_pallet([&"nektarinen", &"nektarinen", &"nektarinen", &"nektarinen"], rack.slot_transform(index))
+			rack.put(above, index)
+			above.fresh = false
+			break
+	var lift := _vehicle("Gabelstapler")
+	var begun := Pallet.create(&"aepfel", 1)
+	begun.fresh = false
+	lift.grab(begun)
+	_player.global_position = lift.global_position + Vector3(1.5, 0, 0)
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.sign == &"stapler" and step.at.distance_to(lift.global_position) < 0.1, "Zu Fuß geht es auf den Stapler: %s" % step)
+	_player.enter(lift)
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.text == "Angefangene Palette hier absetzen" and step.at.y < 0.1, "Der Stapler muss leer werden: %s" % step)
+	lift._drop(Transform3D(Basis.IDENTITY, step.at), {})
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.text == "Nektarinen herunterholen" and step.at.y > 1.0, "Dann zum Fach: %s" % step)
+
+
 ## Fehlende Ware steht nur oben im Regal: erst zum Stapler, dann zum Fach, am Boden abstellen, zurück zum BT.
 func test_whole_guide_fetches_goods_from_above_with_the_forklift() -> void:
 	await _start(true)
@@ -1257,6 +1293,32 @@ func test_whole_guide_returns_to_the_order_after_storing() -> void:
 	_game.add_child(packing)
 	_player.packed.emit(packing)
 	check(Guide.next_step(_game).text == "Palette aufnehmen", "Danach geht es wieder ans Einlagern: %s" % Guide.next_step(_game))
+
+
+## Räumt das Personal unterwegs einen Platz frei oder kommt ein Lkw, bleibt es bei dem, wohin man schon fährt.
+func test_whole_guide_keeps_its_mind_on_the_way() -> void:
+	await _start(true)
+	var there: Array[Pallet] = []
+	for slot in _game.free_inbound_slots():
+		var pallet := _game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot)))
+		pallet.fresh = true
+		there.append(pallet)
+	_player.enter(_vehicle("BT"))
+	await physics_frames(3)
+	check(Guide.next_step(_game).text == "Palette aufnehmen", "Zuerst wird eingelagert: %s" % Guide.next_step(_game))
+	var last := there[-1].global_position
+	there[-1].global_position += Vector3(0, 0, 30)
+	await physics_frames(2)
+	check(not _game.free_inbound_slots().is_empty(), "Kein Platz frei geworden")
+	check(Guide.next_step(_game).text == "Palette aufnehmen", "Umentschieden, weil ein Platz frei wurde: %s" % Guide.next_step(_game))
+	# Neu aufgestiegen, neue Fahrt: Jetzt ist Platz, also erst packen. Eine Lieferung ändert daran nichts.
+	_player.leave()
+	Guide.next_step(_game)
+	_player.enter(_vehicle("BT"))
+	check(Guide.next_step(_game).text == "Leere Palette aufnehmen", "Platz ist da, trotzdem: %s" % Guide.next_step(_game))
+	there[-1].global_position = last
+	await physics_frames(2)
+	check(Guide.next_step(_game).text == "Leere Palette aufnehmen", "Umentschieden, weil ein Lkw kam: %s" % Guide.next_step(_game))
 
 
 ## Sind die Fächer voll, kauft der Einkäufer nur noch, was ein Auftrag braucht.
@@ -6924,3 +6986,86 @@ func _send_keys(keys: Array, pressed: bool) -> void:
 
 func _seconds(time: float) -> void:
 	await get_tree().create_timer(time).timeout
+
+
+## Beim Rangieren ist mal die eine, mal die andere Palette näher. Das Ziel springt deshalb nicht.
+func test_whole_guide_sticks_to_the_pallet_while_turning() -> void:
+	await _start(true)
+	for slot in _game.free_inbound_slots():
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+	var lift := _vehicle("Gabelstapler")
+	_player.enter(lift)
+	await physics_frames(3)
+	var first: Vector3 = Guide.next_step(_game).at
+	check(Guide.next_step(_game).text == "Palette aufnehmen", "Zuerst wird eingelagert: %s" % Guide.next_step(_game))
+	for off: Vector3 in [Vector3(1.5, 0, 4), Vector3(-1.5, 0, 4), Vector3(1.0, 0, 6)]:
+		_player.global_position = first + off
+		check(Guide.next_step(_game).at == first, "Das Ziel springt bei %s: %s" % [off, Guide.next_step(_game)])
+	var last := first
+	for slot in Report.INBOUND_SLOTS:
+		if Hall.inbound_slot(slot).distance_to(first) > last.distance_to(first):
+			last = Hall.inbound_slot(slot)
+	check(last.distance_to(first) > Guide.LOYALTY + 1.0, "Der Wareneingang ist zu klein für diesen Test")
+	_player.global_position = last
+	check(Guide.next_step(_game).at != first, "Weit weg bleibt es trotzdem dabei")
+
+
+## Ein Platz wird frei, zwei Waren fehlen: Zuerst kommt, was auf der eigenen angefangenen Palette fehlt.
+func test_whole_buyer_serves_the_begun_pallet_first() -> void:
+	await _start(true)
+	var own := _game.orders[0]
+	own.quirks.clear()
+	own.helper = -1
+	own.lines = {&"aepfel": 1, &"nektarinen": 1}
+	var other := _game.orders[1]
+	other.quirks.clear()
+	other.helper = 0
+	other.lines = {&"zitronen": 40}
+	_game.orders.assign([own, other])
+	_game.money = 100000
+	for pallet: Pallet in _pallets():
+		if &"nektarinen" in pallet.crates or &"zitronen" in pallet.crates:
+			pallet.free()
+	var jack := _vehicle("BT")
+	if jack.load_pallet:
+		jack.load_pallet.free()
+	var begun := Pallet.create(&"aepfel", 1)
+	begun.fresh = false
+	jack.grab(begun)
+	for slot in _game.free_inbound_slots().slice(1):
+		_game._add_pallet([&"gurken", &"gurken", &"gurken", &"gurken"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+	await physics_frames(3)
+	check(_game.free_inbound_slots().size() == 1, "Frei: %s" % [_game.free_inbound_slots()])
+	_game._restock({&"aepfel": 50, &"gurken": 50})
+	check(_game._reserved.values().has(&"nektarinen"), "Bestellt wurde %s" % [_game._reserved.values()])
+
+
+## Zu viel in der Hand, und es waren die letzten: Auf die eigene Palette darf es nicht, also auf den Boden (Startwert 2, Tag 4).
+func test_whole_guide_puts_the_last_spare_goods_on_the_floor() -> void:
+	await _start(true)
+	var order := _game.orders[0]
+	order.quirks.clear()
+	order.helper = -1
+	order.lines = {&"aepfel": 2, &"gurken": 1}
+	_game.orders.assign([order])
+	for pallet: Pallet in _pallets():
+		if &"aepfel" in pallet.crates:
+			pallet.free()
+	var jack := _vehicle("BT")
+	if jack.load_pallet:
+		jack.load_pallet.free()
+	var begun := Pallet.create(&"aepfel", 2)
+	begun.fresh = false
+	jack.grab(begun)
+	_player.global_position = jack.global_position + Vector3(1.5, 0, 0)
+	_player.carried.assign([&"aepfel"])
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.get("key") == "put_down" and "zu viel" in step.text, "Wohin mit dem Rest: %s" % step)
+	_player.carried.clear()
+	# Ein Stapler mit leerer Palette steht näher: Die angefangene bleibt die eigene.
+	var lift := _vehicle("Gabelstapler")
+	lift.grab(Pallet.create())
+	_player.global_position = lift.global_position + Vector3(1.5, 0, 0)
+	await physics_frames(3)
+	check(Guide.own_work(_game).get("pallet") == begun, "Neben der leeren Palette gilt die angefangene nicht mehr")

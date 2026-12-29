@@ -123,7 +123,7 @@ func tick(delta: float, player: Player, wanted: bool, avoid: Array[Control]) -> 
 	_ring.visible = placed
 	modulate.a = _shown
 	if placed:
-		_ring.global_position = Vector3(_step.at.x, Entrance.FLOOR + 0.03 if Entrance.covers(_step.at) and _step.at.y > 0.5 else 0.03, _step.at.z)
+		_ring.global_position = Vector3(_step.at.x, _ground(_step.at) + 0.03, _step.at.z)
 		_ring.scale = Vector3(_step.radius, 1, _step.radius)
 		_material.set_shader_parameter("strength", clampf((away - 0.8) / 1.5, 0.0, 1.0))
 	if not visible or _step.is_empty():
@@ -166,3 +166,8 @@ func tick(delta: float, player: Player, wanted: bool, avoid: Array[Control]) -> 
 	else:
 		_arrow.position = held + Vector2(0, half.y + 5.0)
 		_arrow.rotation = PI / 2
+
+
+## Boden unter einem Ziel: Der Parkplatz liegt tiefer, im Büro ist man oben.
+static func _ground(at: Vector3) -> float:
+	return at.y if at.y < -0.5 or at.y > Entrance.ROOF else 0.0

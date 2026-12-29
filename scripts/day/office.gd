@@ -14,8 +14,8 @@ const EAST := Entrance.HALLWAY_WEST
 ## Treppenauge an der Nordwand: Von der Tür im Flur geht es nach Westen hinauf.
 const WELL := Entrance.STORE_NORTH
 const DOOR := -1.9
-const STAIR_FOOT := 31.1
-const STAIR_TOP := 26.3
+const STAIR_FOOT := 31.2
+const STAIR_TOP := 25.7
 ## Wo die Decke darunter offen ist, damit man sich nicht den Kopf stößt.
 const HEADROOM := 30.9
 const GLASS := Hall.OFFICE_GLASS
@@ -25,7 +25,7 @@ const BOARD := Vector3(30.6, FLOOR, 3.4)
 ## Vor dem Funkgerät am linken Ende des Schreibtischs, und die Mitte des Sideboards mit den Andenken.
 const RADIO := Vector3(26.3, FLOOR, 5.3)
 const TROPHIES := Vector3(28.8, FLOOR, WELL + 0.36)
-const LANDING := Vector3(25.4, FLOOR, -1.9)
+const LANDING := Vector3(25.1, FLOOR, -1.9)
 
 var _home: Entrance
 var _up: Node3D
@@ -134,7 +134,7 @@ func _shell() -> void:
 
 
 func _stairs() -> void:
-	const STEPS := 16
+	const STEPS := 22
 	var stone := Geo.textured("concrete", Color(0.66, 0.66, 0.64), 0.5, 1.0, 0.0, true)
 	var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
 	var geo := Geo.new()

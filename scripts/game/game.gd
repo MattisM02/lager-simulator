@@ -1088,7 +1088,12 @@ func _restock(there: Dictionary) -> void:
 			placed.append(pallet.crates[0])
 	# Was am meisten fehlt, zuerst: Sonst nimmt die erste Ware im Katalog der letzten jeden freien Platz weg.
 	var goods := short.keys()
-	goods.sort_custom(func(one: StringName, other: StringName) -> bool: return short[one] > short[other])
+	# Und davor, was auf der eigenen angefangenen Palette fehlt: Sonst räumt man Platz frei, und es kommt immer etwas für andere.
+	var own := Guide.left_work(self)
+	var mine: Array = own.order.lines.keys().filter(func(good: StringName) -> bool:
+			return good in urgent and own.have.get(good, 0) < own.order.lines[good]) if own else []
+	goods.sort_custom(func(one: StringName, other: StringName) -> bool:
+			return short[one] > short[other] if (one in mine) == (other in mine) else one in mine)
 	# Vorrat nur, solange für alles, was schon wartet oder kommt, ein Fach frei ist.
 	var room := {&"regal": shelf_room(&"regal"), &"boden": shelf_room(&"boden")}
 	for good: StringName in goods:
@@ -1707,6 +1712,7 @@ func _is_wanted(pallet: Pallet) -> bool:
 func _on_jolted(force: float, vehicle: Vehicle) -> void:
 	Noises.play(self, &"impact", vehicle.global_position, clampf(-13.0 + force * 3.0, -11.0, 0.0))
 	Pad.rumble(clampf(force / 4.0, 0.2, 1.0), 0.18)
+	day.upset(&"sanft")
 	var lost := false
 	for pallet: Pallet in vehicle.loads():
 		lost = lost or (not pallet.jolted and _is_wanted(pallet))
@@ -1951,6 +1957,7 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 		for n in piece.count:
 			falling.append(piece.good)
 	PackNoises.collapse(self, pallet.global_position, falling)
+	day.upset(&"heil")
 	Pad.rumble(0.8, 0.35)
 	var out := Vector3.ZERO
 	for piece in pieces:

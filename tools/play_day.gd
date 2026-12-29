@@ -153,6 +153,8 @@ func _watch_still() -> void:
 
 const LOST := 60 * 60
 var _goal_since := 0
+## Wo er zuletzt war und wohin er sah.
+var _trail := PackedStringArray()
 var _goal_was := Vector3.INF
 
 
@@ -164,23 +166,54 @@ func _watch_goal() -> void:
 	if not _game.day.is_working() or not to.is_finite() or to.distance_to(_goal_was) > 1.0:
 		_goal_was = to
 		_goal_since = _frame
+	if _frame % 300 == 0:
+		var at := _player.global_position
+		_trail.append("(%.1f %.1f)%.1f" % [at.x, at.z, _player.vehicle.global_rotation.y if _player.vehicle else _player.rig.yaw])
+		_trail = _trail.slice(-12)
 	if _frame - _goal_since < LOST:
 		return
 	_goal_since = _frame
 	var vehicle := _player.vehicle
 	print("%5.1f s  VERFAHREN bei %s, Ziel %s: %s" % [_frame / 60.0, _player.global_position.snappedf(0.1), to.snappedf(0.1), step.text])
+	# Was steht da herum? Daran sieht man, ob auch ein Mensch hängen bliebe.
+	var around := {"Fahrzeug": get_nodes_in_group("vehicles"), "Palette": get_nodes_in_group("pallets"), "Kollege": _game.crew.members()}
+	for kind: String in around:
+		for other: Node3D in around[kind]:
+			var off := other.global_position - _player.global_position
+			if other != vehicle and absf(off.y) < 1.0 and off.length() < 4.0 and not (vehicle and other == vehicle.load_pallet):
+				print("     daneben: %s bei %s" % [kind, other.global_position.snappedf(0.1)])
+	print("     Spur alle 5 s: %s" % " ".join(_trail))
+	if vehicle:
+		# Käme man hier von Hand heraus? So weit geht es vor, zurück und beim Drehen, bis etwas im Weg ist.
+		var pose := vehicle.global_transform
+		var room := PackedStringArray()
+		for way: Vector3 in [-pose.basis.z, pose.basis.z]:
+			var far := 0.0
+			while far < 3.0 and not vehicle.test_move(pose.translated(way * far), way * 0.1):
+				far += 0.1
+			room.append("%.1f m" % far)
+		for turn: float in [0.1, -0.1]:
+			var hit := KinematicCollision3D.new()
+			var turned := Transform3D(pose.basis.rotated(Vector3.UP, turn), pose.origin)
+			room.append("Drehen stößt an %s" % hit.get_collider() if vehicle.test_move(turned, Vector3.ZERO, hit) else "Drehen frei")
+		print("     Platz vor, zurück, links, rechts: %s" % ", ".join(room))
+		print("     Drehung %.2f, Tempo %.2f, ausgerichtet %s, am Tor %s, Lenkversuche %d" % [vehicle.global_rotation.y, vehicle.speed, _lined_up, _at_gate, _tight])
 	_happens("Verfahren", "abgekürzt, %s" % step.text)
 	if vehicle and vehicle.has_fork and vehicle.load_pallet == null and step.sign == &"palette":
 		var there := get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.global_position.distance_to(to) < 0.8)
 		vehicle.grab(there[0] if there else Pallet.create())
 		return
 	var ways := _game.crew._grid
-	for far: float in [1.6, 2.2, 3.0, 4.0]:
+	# Jedes Mal eine andere Seite: Vielleicht lag es daran. Ein Fahrzeug steht längs im Gang, mit Platz ringsum.
+	var side := randi() % 12
+	for far: float in [1.6, 2.2, 3.0, 4.0, 5.0]:
 		for i in 12:
-			var at := Vector3(to.x, 0, to.z) + Vector3(far, 0, 0).rotated(Vector3.UP, TAU * i / 12.0)
-			if ways.is_free(at):
+			var at := Vector3(to.x, 0, to.z) + Vector3(far, 0, 0).rotated(Vector3.UP, TAU * (i + side) / 12.0)
+			var room := [Vector3.ZERO] if vehicle == null else [Vector3.ZERO, Vector3(1.4, 0, 0), Vector3(-1.4, 0, 0), Vector3(0, 0, 1.1), Vector3(0, 0, -1.1)]
+			if room.all(func(off: Vector3) -> bool: return ways.is_free(at + off)):
 				if vehicle:
 					vehicle.global_position = at
+					vehicle.global_rotation.y = PI / 2
 					vehicle.reset_physics_interpolation()
 				else:
 					_player.global_position = at
