@@ -3,6 +3,7 @@ class_name Packs
 ##   size   Breite (vorn), Höhe, Tiefe in Metern; Ursprung ist die Mitte der Unterseite, vorn ist +z
 ##   weight Gewicht in kg
 ##   bears  so viele kg dürfen oben drauf stehen
+##   slip   0 bis 1: rutschige Folie, hält in Kurven schlechter (fehlt = 0)
 ##   buy, sell  Wert einer vollen Palette, geteilt durch die Kisten einer Obstpalette (siehe Goods.buy)
 ## Die Höhe geht so auf, dass eine sortenreine Palette 1,8 bis 2 m hoch wird; test_every_delivery prüft das.
 ## Das Aussehen steht unter derselben Kennung in PackModels.LOOKS; ohne Eintrag wird es ein schlichter Karton.
@@ -55,19 +56,19 @@ const CATALOG := {
 	&"salzstangen": {"title": "Salzstangen", "group": "Süßes und Salziges", "size": Vector3(0.4, 0.28, 0.2), "weight": 2.9, "bears": 12.0, "buy": 0.9, "sell": 2.2},
 	&"toastbrot": {"title": "Toastbrot", "group": "Brot", "size": Vector3(0.6, 0.23, 0.4), "weight": 7.6, "bears": 40.0, "buy": 1.2, "sell": 2.8},
 	&"knaeckebrot": {"title": "Knäckebrot", "group": "Brot", "size": Vector3(0.33, 0.17, 0.26), "weight": 3.4, "bears": 18.0, "buy": 1.0, "sell": 2.4},
-	&"toilettenpapier": {"title": "Toilettenpapier", "group": "Papier", "size": Vector3(0.6, 0.44, 0.4), "weight": 6.6, "bears": 25.0, "buy": 1.9, "sell": 4.2},
-	&"kuechenrolle": {"title": "Küchenrolle", "group": "Papier", "size": Vector3(0.48, 0.44, 0.36), "weight": 4.7, "bears": 15.0, "buy": 1.6, "sell": 3.6},
+	&"toilettenpapier": {"title": "Toilettenpapier", "group": "Papier", "size": Vector3(0.6, 0.44, 0.4), "weight": 6.6, "bears": 25.0, "slip": 0.6, "buy": 1.9, "sell": 4.2},
+	&"kuechenrolle": {"title": "Küchenrolle", "group": "Papier", "size": Vector3(0.48, 0.44, 0.36), "weight": 4.7, "bears": 15.0, "slip": 0.6, "buy": 1.6, "sell": 3.6},
 	&"taschentuecher": {"title": "Taschentücher", "group": "Papier", "size": Vector3(0.4, 0.28, 0.3), "weight": 4.3, "bears": 30.0, "buy": 1.2, "sell": 2.7},
 	&"waschpulver": {"title": "Waschpulver", "group": "Waschen und Putzen", "size": Vector3(0.4, 0.3, 0.27), "weight": 14.6, "bears": 70.0, "buy": 2.4, "sell": 5.1},
 	&"fluessigwaschmittel": {"title": "Waschmittel", "group": "Waschen und Putzen", "size": Vector3(0.4, 0.335, 0.25), "weight": 12.5, "bears": 45.0, "buy": 2.3, "sell": 5.0},
 	&"spuelmittel": {"title": "Spülmittel", "group": "Waschen und Putzen", "size": Vector3(0.35, 0.25, 0.19), "weight": 8.6, "bears": 35.0, "buy": 1.1, "sell": 2.6},
 	&"muellbeutel": {"title": "Müllbeutel", "group": "Waschen und Putzen", "size": Vector3(0.36, 0.2, 0.24), "weight": 7.5, "bears": 60.0, "buy": 1.3, "sell": 2.9},
-	&"windeln": {"title": "Windeln", "group": "Hygiene", "size": Vector3(0.6, 0.36, 0.29), "weight": 8.2, "bears": 30.0, "buy": 2.7, "sell": 5.8},
+	&"windeln": {"title": "Windeln", "group": "Hygiene", "size": Vector3(0.6, 0.36, 0.29), "weight": 8.2, "bears": 30.0, "slip": 0.6, "buy": 2.7, "sell": 5.8},
 	&"shampoo": {"title": "Shampoo", "group": "Hygiene", "size": Vector3(0.28, 0.2, 0.16), "weight": 4.9, "bears": 25.0, "buy": 1.4, "sell": 3.2},
 	&"zahnpasta": {"title": "Zahnpasta", "group": "Hygiene", "size": Vector3(0.22, 0.15, 0.19), "weight": 2.2, "bears": 30.0, "buy": 1.2, "sell": 2.8},
-	&"hundefutter": {"title": "Hundefutter", "group": "Tierbedarf", "size": Vector3(0.4, 0.14, 0.6), "weight": 10.1, "bears": 50.0, "buy": 1.9, "sell": 4.1},
+	&"hundefutter": {"title": "Hundefutter", "group": "Tierbedarf", "size": Vector3(0.4, 0.14, 0.6), "weight": 10.1, "bears": 50.0, "slip": 0.8, "buy": 1.9, "sell": 4.1},
 	&"katzenfutter": {"title": "Katzenfutter", "group": "Tierbedarf", "size": Vector3(0.3, 0.22, 0.225), "weight": 11.2, "bears": 110.0, "buy": 1.5, "sell": 3.3},
-	&"katzenstreu": {"title": "Katzenstreu", "group": "Tierbedarf", "size": Vector3(0.36, 0.15, 0.5), "weight": 10.2, "bears": 60.0, "buy": 0.9, "sell": 2.2},
+	&"katzenstreu": {"title": "Katzenstreu", "group": "Tierbedarf", "size": Vector3(0.36, 0.15, 0.5), "weight": 10.2, "bears": 60.0, "slip": 0.8, "buy": 0.9, "sell": 2.2},
 	&"akkuschrauber": {"title": "Akkuschrauber", "group": "Aktionsware", "size": Vector3(0.47, 0.335, 0.36), "weight": 9.8, "bears": 50.0, "buy": 3.4, "sell": 7.0},
 	&"pfannen": {"title": "Pfannen", "group": "Aktionsware", "size": Vector3(0.53, 0.16, 0.33), "weight": 7.1, "bears": 70.0, "buy": 2.9, "sell": 6.1},
 	&"gummistiefel": {"title": "Gummistiefel", "group": "Aktionsware", "size": Vector3(0.58, 0.37, 0.4), "weight": 9.4, "bears": 40.0, "buy": 2.8, "sell": 6.0},

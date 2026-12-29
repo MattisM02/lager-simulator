@@ -57,6 +57,8 @@ var hum_pitch := 1.0
 var has_motor := true
 ## Ausbauten: schnellerer Antrieb und schnellere Gabel.
 var drive_factor := 1.0
+## So viel mehr Querbeschleunigung hält die Ladung aus (Ausbau „Ladung sichern“), siehe RideLoad.
+var load_hold := 1.0
 var fork_factor := 1.0
 ## Sichtbare Stufen von Motor und Hydraulik und ihre Teile, siehe Tuning.
 var tuned := Vector2i.ZERO

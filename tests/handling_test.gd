@@ -725,9 +725,9 @@ func test_handling_only_held_curves_slow_down() -> void:
 		jack.global_transform = Transform3D(Basis.IDENTITY, FREE)
 		jack.drive(1.0, 1.0, false, 1.0 / 60)
 		worst = maxf(worst, jack.force)
-	check(worst < Balance.ROUGH_RIDE, "Schon die Kurve rüttelt: %.1f" % worst)
+	check(worst < Balance.RIDE_MOST * Balance.RIDE_UNBONDED, "Schon die Kurve rüttelt: %.1f" % worst)
 	jack.drive(0.0, 1.0, true, 1.0 / 60)
-	check(jack.force > Balance.ROUGH_RIDE, "Vollbremsung in der Kurve rüttelt nicht: %.1f" % jack.force)
+	check(jack.force > Balance.RIDE_MOST * Balance.RIDE_UNBONDED, "Vollbremsung in der Kurve rüttelt nicht: %.1f" % jack.force)
 
 
 ## Der Stick zielt in der Mitte ruhig und dreht bei vollem Ausschlag nach kurzer Zeit schneller.

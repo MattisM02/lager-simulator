@@ -478,6 +478,14 @@ func heavy_side() -> Vector3:
 	return Wobble.side(all)
 
 
+## Was oben steht und zu dieser Seite hin zuerst abrutscht, höchstens Balance.RIDE_SHED Griffe.
+func topmost(way: Vector3) -> Array[Piece]:
+	var high := height()
+	var result: Array[Piece] = pieces.filter(func(piece: Piece) -> bool: return above(piece).is_empty() and piece.top() > high - Balance.RIDE_TOPS)
+	result.sort_custom(func(a: Piece, b: Piece) -> bool: return a.at.dot(way) > b.at.dot(way))
+	return result.slice(0, Balance.RIDE_SHED)
+
+
 ## Lage voll und eben? Dann ihre Höhe, sonst 0.
 func even() -> float:
 	var low := INF

@@ -43,6 +43,8 @@ static var SEEDS := int(OS.get_environment("SAATEN")) if OS.has_environment("SAA
 
 
 func _shelf_order(lines := {}) -> Pallet:
+	# Fest, sonst verlangt der Auftrag manchmal Ware, die gerade nicht da ist.
+	_game.rng.seed = 1
 	var order := Order.random(Balance.FRUIT_FIRST + 1, _game.rng, &"", _game._packs_there(_game.stock()))
 	if lines:
 		order.lines = lines

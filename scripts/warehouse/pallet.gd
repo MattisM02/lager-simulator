@@ -86,6 +86,9 @@ var _variant := 0
 var _flight: Tween
 var _packs: PackView
 var _wobble: Wobble
+## Was die Fahrt mit der Ladung macht, sobald sie jemand gefahren hat.
+var ride_load: RideLoad
+var _tilts := {}
 var _wrapped := false
 ## So hoch ist die letzte volle, ebene Lage, für die es schon etwas gab.
 var evened := 0.0
@@ -465,6 +468,12 @@ func collapse(worst: Stack.Piece) -> void:
 		worst.hurt = mini(worst.hurt + 1, worst.count)
 	else:
 		falling.append(worst)
+	_let_go(falling)
+
+
+## Diese Blöcke fallen herunter. way: wohin, im Raum der Palette; ohne Angabe zu der Seite, auf der sie standen.
+func _let_go(falling: Array[Stack.Piece], way := Vector3.ZERO) -> void:
+	_tilts = {}
 	for piece in falling:
 		stack.pieces.erase(piece)
 	stack.settle()
@@ -474,7 +483,7 @@ func collapse(worst: Stack.Piece) -> void:
 	_refresh()
 	collapsed.emit(falling)
 	if is_inside_tree():
-		get_tree().call_group("game", "scatter", self, falling)
+		get_tree().call_group("game", "scatter", self, falling, way)
 
 
 ## Rempler oder ruppiges Fahren: Ein guter Stapel hält das aus.
@@ -489,8 +498,51 @@ func is_warning() -> bool:
 
 ## Zeigt den Stapel mit geneigten Blöcken, siehe Wobble.
 func bend(tilts: Dictionary) -> void:
+	_tilts = tilts
+	show_lean()
+
+
+## Zeigt die Ladung so schief, wie sie in der Kurve gerade steht.
+func show_lean() -> void:
+	var lean := ride_load.lean if ride_load else Transform3D.IDENTITY
 	if stack:
+		var tilts := _tilts
+		if lean != Transform3D.IDENTITY:
+			tilts = {}
+			for piece in stack.pieces:
+				tilts[piece] = lean * (_tilts.get(piece, Transform3D.IDENTITY) as Transform3D)
 		_packs.show_stack(stack, tilts)
+	elif _packs:
+		_packs.transform = Transform3D(Basis.IDENTITY, Vector3.UP * SIZE.y) * lean
+	for node: Node3D in [_far_crates, _near_crates, _shadow]:
+		node.transform = Transform3D(Basis.IDENTITY, Vector3.UP * SIZE.y) * lean * Transform3D(Basis.IDENTITY, Vector3.DOWN * SIZE.y)
+
+
+func is_wrapped() -> bool:
+	return _wrapped or is_full()
+
+
+## Jemand fährt sie gerade, siehe RideLoad.
+func ride(vehicle: Vehicle, delta: float) -> void:
+	if ride_load == null:
+		ride_load = RideLoad.new(self)
+		add_child(ride_load)
+	ride_load.ride(vehicle, delta)
+
+
+## Rutscht in der Kurve ab: was oben steht, oder alles. way zeigt im Raum der Palette nach außen.
+func slide_off(all: bool, way: Vector3) -> void:
+	_wrapped = false
+	if stack:
+		_let_go(stack.pieces.duplicate() if all else stack.topmost(way), way)
+		return
+	var falling: Array[StringName] = []
+	var from: Array[Transform3D] = []
+	for i in mini(Balance.RIDE_SHED * (3 if all else 1), crates.size()):
+		from.append(global_transform * _place_of(crates.size() - 1))
+		falling.append(crates.pop_back())
+	_refresh()
+	get_tree().call_group("game", "spill_crates", self, falling, from, global_basis * way)
 
 
 ## Zeigt so viel von einem fertigen Stapel, wie das Personal schon gepackt hat.

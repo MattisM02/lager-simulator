@@ -116,7 +116,35 @@ const NEAT_DENSITY := 0.55
 const BOND_FACTOR := 1.05
 const BOND_SHARE := 0.3
 ## Ruppig ist Fahren ab dieser Beschleunigung (m/s²), quer oder beim Bremsen; ein Anstoß zählt so viel je m/s.
-const ROUGH_RIDE := 4.0
+## Ladung in der Kurve (siehe RideLoad). Eine voll beladene Ameise schafft quer höchstens etwa 2,9 m/s², der BT 2,5; schneller
+## fahren heißt weitere Kurven, nicht mehr Zug. RIDE_CAP: mehr zählt nicht (Stöße hat ROUGH_BUMP), RIDE_SMOOTH: Trägheit (s).
+const RIDE_CAP := 6.0
+const RIDE_SMOOTH := 0.14
+## Langsam auf der Stelle zu drehen, kippt nichts: In der Kurve zählt der Zug erst über x m/s und ab y m/s ganz.
+const RIDE_PACE := Vector2(0.9, 1.7)
+## Mehr als RIDE_MOST hält nichts (dann rutscht es), weniger als RIDE_LEAST nie: Vorsichtiges Fahren kippt nichts.
+const RIDE_MOST := 5.0
+const RIDE_LEAST := 1.3
+## So viel davon bleibt ganz ohne Verband, bei wackeligem Stapel (risk 1), und mit Gabel auf RIDE_HIGH m. Folie hält zusätzlich.
+const RIDE_UNBONDED := 0.76
+const RIDE_SHAKY := 0.5
+const RIDE_RAISED := 0.45
+## Ganz aus rutschiger Folie (slip 1 im Warenkatalog), nach Gewicht gemittelt.
+const RIDE_SLIPPERY := 0.7
+const RIDE_HIGH := 1.5
+const RIDE_FILM := 1.35
+## Ab diesem Anteil neigt sich die Ladung sichtbar; Neigung an der Grenze und kurz vor dem Fall (rad).
+const RIDE_LEANS := 0.55
+const RIDE_LEAN := 0.035
+const RIDE_FALL := 0.1
+## Aufschaukeln über der Grenze (je s), Sockel dabei, und Beruhigen.
+const RIDE_RATE := 1.3
+const RIDE_KICK := 0.25
+const RIDE_CALM := 0.9
+## Zuerst fallen so viele Griffe oder Kisten von den obersten RIDE_TOPS m; so weit ist es danach schon wieder aufgeschaukelt.
+const RIDE_SHED := 3
+const RIDE_TOPS := 0.3
+const RIDE_AFTER := 0.4
 const ROUGH_BUMP := 0.35
 
 # --- Ducken, Rutschen und Abspringen (Crouching, Vehicle.roll_out) ---

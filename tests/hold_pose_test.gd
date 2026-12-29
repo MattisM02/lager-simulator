@@ -49,8 +49,9 @@ func test_hands_touch_and_nothing_pokes_through() -> void:
 					continue
 				var at: Vector3 = hand.at.origin
 				check(not held.grow(-0.002).has_point(at) and held.grow(0.002).has_point(at), "%s: Hand bei %s, Ware %s" % [name, at, held])
-				# Der Handrücken zeigt von der Ware weg.
-				check(not held.has_point(at + (hand.at as Transform3D).basis.y * 0.03), "%s: Hand steckt darin" % name)
+				# Handrücken und Handgelenk bleiben draußen.
+				var wrist: Vector3 = hand.at * Vector3(0, WorkerRig.WRIST_UP, WorkerRig.WRIST_BACK)
+				check(not held.has_point(wrist), "%s: Handgelenk steckt darin" % name)
 			check(free == int(pose.id in [&"locker", &"tragegriff"]), "%s: %d Hände frei" % [name, free])
 
 
