@@ -500,7 +500,7 @@ const ROAD_LAMPS := [
 	[Vector2(-100, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-70, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-40, PUBLIC_ROAD - 5.6), 180.0],
 	[Vector2(-11, PUBLIC_ROAD - 5.6), 180.0], [Vector2(20, PUBLIC_ROAD - 5.6), 180.0], [Vector2(57, PUBLIC_ROAD - 5.6), 180.0],
 	[Vector2(80, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-37.5, 76), -90.0],
-	[Vector2(-14, 65.4), 0.0], [Vector2(1.5, 65.4), 180.0],
+	[Vector2(-14, 64.3), 0.0], [Vector2(1.5, 66.5), 180.0],
 	[Vector2(-59, 30.9), 0.0], [Vector2(-44, 30.9), 0.0], [Vector2(65, 42.9), 0.0],
 ]
 

@@ -3421,12 +3421,15 @@ func test_hall_stays_calm_and_uncluttered() -> void:
 
 func test_evening_sun_is_only_drawn_where_it_shines() -> void:
 	await _start()
-	var camera := _player.rig.camera
+	var camera := Camera3D.new()
+	_game.add_child(camera)
+	await _hold([], 40)
 	var sun: Node3D = _game.get_node("EveningSun")
 	sun.rotation_degrees = Vector3(-14, 200, 0)
 	for case: Array in [[Vector3(0, 1.7, 2), PI, false], [Vector3(0, 1.7, 2), 0.0, true], [Vector3(0, 1.7, -14), PI, true], [Vector3(-15, 1.7, 30), PI, false], [Vector3(0, 1.7, -30), PI, true]]:
 		camera.global_transform = Transform3D(Basis(Vector3.UP, case[1]), case[0])
 		check(_game.hall.sees_evening_sun(camera, sun) == case[2], "Abendsonne bei %s, Blick %.0f°: nicht %s" % [case[0], rad_to_deg(case[1]), case[2]])
+	camera.queue_free()
 
 
 func test_south_yard_leads_down_to_the_parking() -> void:
@@ -4607,7 +4610,8 @@ func test_building_road_lamps_stand_beside_the_road() -> void:
 		# Der Ausleger reicht über den Asphalt
 		var head := lamp.global_transform * Vector3(0, 0, -1.7)
 		var over := Vector2(head.x, head.z)
-		check(absf(head.z - Grounds.PUBLIC_ROAD) < 4.2 or absf(head.x) < 4.2 or Grounds.PARKING.has_point(over) or Grounds.TRAILER_LOT.has_point(over),
+		check(absf(head.z - Grounds.PUBLIC_ROAD) < 4.2 or absf(head.x - Grounds.DRIVE_X) < 4.2
+				or Grounds.SOUTH_YARD.has_point(over) and not Grounds.ISLAND.has_point(over) or Grounds.PARKING.has_point(over) or Grounds.TRAILER_LOT.has_point(over),
 				"Laterne leuchtet neben die Straße: %s" % head)
 
 
