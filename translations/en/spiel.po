@@ -13,6 +13,9 @@ msgstr "Graphics: %s (automatic)"
 msgid "Zu teuer"
 msgstr "Too expensive"
 
+msgid "Wareneingang voll: erst einlagern"
+msgstr "Goods in is full: store something first"
+
 msgid "%s bestellt"
 msgstr "%s ordered"
 
