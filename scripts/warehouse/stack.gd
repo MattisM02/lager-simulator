@@ -852,12 +852,12 @@ static func _tiled(grips: Array) -> Stack:
 
 ## Denkt sich einen Auftrag aus, der aufgeht: verschiedene Formen und Höhen, Schweres zuerst, zusammen so hoch wie
 ## geplant. stage: Zeile aus Balance.SHELF_STAGES. sure: Diese Ware ist dabei. Leer, wenn sich nichts findet.
-static func invent(pool: Array[StringName], stage: Dictionary, rng: RandomNumberGenerator, sure := &"") -> Dictionary:
+static func invent(pool: Array[StringName], stage: Dictionary, rng: RandomNumberGenerator, sure := &"", tries := INVENT_TRIES) -> Dictionary:
 	# Aus jeder Form gleich viele, sonst sind es fast nur Viertel.
 	var by_shape := TILES.map(func(tile: Vector2i) -> Array: return pool.filter(func(good: StringName) -> bool: return shape(good).tile == tile))
 	_mix_mode = mode
 	_mixes = OS.get_thread_caller_id()
-	for attempt in INVENT_TRIES:
+	for attempt in tries:
 		var some := {}
 		for each: Array in by_shape:
 			for i in mini(INVENT_GOODS, each.size() * 2):

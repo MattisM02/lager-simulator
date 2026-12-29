@@ -61,7 +61,7 @@ var drop_hint := func(on: Vehicle) -> String: return tr("Absetzen   ·   %s") % 
 ## (Palette, abstellen?) -> {text, tone, back}: was die nächste Kiste für den eigenen Auftrag bedeutet.
 ## Text für die Taste am Leitstand.
 var desk_hint := func() -> String: return ""
-var crate_hint := func(pallet: Pallet, _puts: bool) -> Dictionary: return {"text": pallet.describe(), "tone": 0, "back": false}
+var crate_hint := func(pallet: Pallet, _puts: bool, _seen := &"") -> Dictionary: return {"text": pallet.describe(), "tone": 0, "back": false}
 ## Ist diese Ware in der Hand für den eigenen Auftrag übrig?
 var spare_hint := func(_good: StringName) -> bool: return false
 ## Dasselbe wie crate_hint für eine Kiste, die am Boden liegt.
@@ -366,11 +366,16 @@ func _physics_process(delta: float) -> void:
 	if not _carry_nodes.is_empty():
 		# Zum Wurf ausgeholt: die oberste kommt hoch und zurück.
 		_carry_nodes[-1].position += throwing.lift().rotated(Vector3.UP, _avatar.rotation.y) * (1.0 - load_room.pull)
+	# So weit ist die unterste noch von ihrem Platz in den Armen weg.
+	var lag := Vector3.ZERO
 	if _grab < 1.0 and not _carry_nodes.is_empty():
 		_grab = minf(_grab + delta / 0.26, 1.0)
 		for i in mini(_grab_from.size(), _carry_nodes.size()):
 			var node := _carry_nodes[-1 - i]
+			var rest := node.position
 			node.transform = (global_transform.affine_inverse() * _grab_from[-1 - i]).interpolate_with(node.transform, smoothstep(0.0, 1.0, _grab))
+			if node == _carry_nodes[0]:
+				lag = global_basis * (node.position - rest)
 		if _grab == 1.0:
 			_heft.y = -0.055
 	if _put < 1.0:
@@ -381,6 +386,8 @@ func _physics_process(delta: float) -> void:
 		var put_at := seat * _put_from.lerp(_put_to, smoothstep(0.0, 1.0, _put))
 		var lowest := put_at if _carry_nodes.is_empty() else seat * (_fruit_grip() if not Goods.is_pack(carried[0]) \
 				else to_global(Vector3.UP * carry_height() + (_held_at() + _heft + load_room.offset(0)).rotated(Vector3.UP, _avatar.rotation.y)))
+		if _carry_nodes:
+			lowest += seat.basis * lag
 		var goal := put_at if _put < 1.0 else seat * _carry_nodes[-1].global_position if _grab < 1.0 else lowest
 		_right_at = goal if _carry_nodes.size() < 2 else _right_at.lerp(goal, 1.0 - exp(-20.0 * delta))
 		_avatar.hold(lowest, _right_at, _held_box.size.x / 2 if _held_box.has_surface() else load_room.bounds().size.x / 2)
@@ -1393,6 +1400,10 @@ func _should_put(pallet: Pallet) -> bool:
 		return false
 	if Stacker.takes(pallet, carried.back()):
 		return true
+	# Mit einer falschen Kiste in der Hand vor der nächsten falschen: beide nehmen, statt die erste wieder daraufzulegen.
+	var seen := _crate_seen(pallet)
+	if seen >= 0 and crate_hint.call(pallet, false, pallet.crates[seen]).tone > 0 and crate_hint.call(pallet, true).tone < 0:
+		return false
 	# Mit freier Hand vor Ware, die dem Auftrag noch fehlt: nehmen, nicht die andere Kiste darauf abladen.
 	if room_for(pallet.crates.back() if pallet.crates else carried.back()) > 0 and not pallet.crates.is_empty() and not _on_vehicle(pallet) and crate_hint.call(pallet, false).tone > 0:
 		return false

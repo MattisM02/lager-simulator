@@ -100,7 +100,7 @@ func test_automatic_packer_fills_every_order_to_height() -> void:
 			rng.seed = number * 31 + level
 			var pool: Array[StringName] = _packs()
 			var order := Order.random(Balance.FRUIT_FIRST + number, rng, pool[number % pool.size()], pool)
-			check(order.is_stacked(), "Kein Regalauftrag: %s" % order.lines)
+			check(order.is_stacked(), "Kein Regalauftrag: %s, Stufe %d, mit %s" % [order.lines, level, pool[number % pool.size()]])
 			check(order.lines.size() in range(2, Order.MOST_KINDS + 1), "%d Sorten" % order.lines.size())
 			check(Stack.grips_of(order.lines).size() <= Balance.MOST_GRIPS, "%d Griffe" % Stack.grips_of(order.lines).size())
 			var stack := Stack.pack(order.lines)

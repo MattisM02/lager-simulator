@@ -40,6 +40,8 @@ const PACK_SUPPORT := 0.4
 const LOOSE_DELAY := 0.35
 ## So viel (m) darf eine Säule höher sein als der tiefste freie Platz, ehe die Vorschau von allein zuerst die Lage füllt.
 const TOWER_LEAD := 0.62
+## So oft wird ein Auftrag mit einer sperrigen Ware ausprobiert, bevor er ohne sie kommt.
+const INVENT_LONG := 500
 ## Wie schwer das Stapeln ist: &"leicht", &"normal" oder &"schwer". Nur hier umstellen, alles Übrige steht in STACK_RULES.
 const STACK_MODE := &"normal"
 ## snap: So nah (m) zieht ein Rand oder Nachbar die Packung an.

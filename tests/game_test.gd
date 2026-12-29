@@ -2804,7 +2804,7 @@ func test_hands_holding_the_key_keeps_packing() -> void:
 	check(_game.progress.learned.has(&"folge") and not _player.prompt().contains("halten"), "Hinweis bleibt nach dem Lernen")
 	check(full.crates.size() == 4, "Die Folge legt wieder zurück: %d auf der Palette" % full.crates.size())
 	# Beim eigenen Auftrag hört sie bei der bestellten Menge auf.
-	_player.crate_hint = func(_pallet: Pallet, _puts: bool) -> Dictionary:
+	_player.crate_hint = func(_pallet: Pallet, _puts: bool, _seen := &"") -> Dictionary:
 		return {"text": "", "tone": 1 if _player.carried.size() < 4 else -1, "back": false}
 	_player.carry([])
 	full.add_crates(&"aepfel", 8)
