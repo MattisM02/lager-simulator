@@ -281,7 +281,7 @@ class Baler extends Once:
 		add_child(_ram)
 		_ram.position.y = UP
 		var geo := Geo.new()
-		geo.box(Wear.lacquer(Color(0.1, 0.3, 0.2), 0.5), Vector3(1.12, 0.12, 0.76), Vector3(0, 0.06, 0.5), Vector3.ZERO, 0.006)
+		geo.box(Wear.lacquer(Color(0.2, 0.48, 0.34), 0.5), Vector3(1.12, 0.12, 0.76), Vector3(0, 0.06, 0.5), Vector3.ZERO, 0.006)
 		geo.cylinder(RoomParts.steel(), 0.055, 0.86, Vector3(0, 0.5, 0.5), Vector3.ZERO, -1.0, 20)
 		_show(geo, _ram).layers = 1
 		_lamp = _show(Geo.new().cylinder(Geo.material(Color(0.2, 0.9, 0.4), 0.4, 0.0, 2.0), 0.013, 0.008, Vector3(0.82, 1.51, 0.784), Vector3(90, 0, 0), -1.0, 14))

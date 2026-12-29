@@ -73,7 +73,7 @@ const EAST_OPENING := Vector2(3.8, CUT)
 const STORE_DOOR := 49.3
 ## Schwarze Bretter an beiden Längswänden.
 const NOTICES: Array[float] = [22.6, 33.2, 44.0, 53.0]
-const SOUTH_EXITS: Array[float] = [-12.5, 10.0]
+const SOUTH_EXITS: Array[float] = [-12.5, 6.0]
 const FLOOR_INK := Color(0.05, 0.05, 0.06)
 const EMPTY_STACK := Vector3(6.5, 0, -9.0)
 ## Zweiter Stapel, quer zwischen den Warenausgängen: Nach dem Verladen biegt man aus der Ladebahn und setzt gerade zurück,
@@ -951,8 +951,10 @@ func _build_facade() -> void:
 			_exit_door(low, high, Vector3(wall, 0, SIDE_EXITS[0]), side * 90.0)
 		high.box(blue, Vector3(0.36, 0.3, 0.36), Vector3(side * (EAST + 0.2), HEIGHT - 0.1, MAX_SOUTH + 0.2))
 	var back := MAX_SOUTH + 0.3
-	low.box(gravel, Vector3(width + 1.8, 0.06, 0.6), Vector3(0, YARD_Y, back + 0.3))
-	low.box(curb, Vector3(width + 1.9, 0.1, 0.08), Vector3(0, YARD_Y + 0.01, back + 0.64))
+	# Im Osten liegt der tiefere Parkplatz.
+	var edge := Vector2(WEST - 0.9, Entrance.PIT.position.x - 0.1)
+	low.box(gravel, Vector3(edge.y - edge.x, 0.06, 0.6), Vector3((edge.x + edge.y) / 2, YARD_Y, back + 0.3))
+	low.box(curb, Vector3(edge.y - edge.x + 0.05, 0.1, 0.08), Vector3((edge.x + edge.y) / 2, YARD_Y + 0.01, back + 0.64))
 	high.box(blue, Vector3(width + 0.7, 0.3, 0.1), Vector3(0, HEIGHT - 0.1, back + 0.03), Vector3.ZERO, 0.02)
 	for i in 9:
 		var x := WEST + i * 6.0
@@ -1751,12 +1753,12 @@ func _build_props() -> void:
 	var exit := Geo.material(Color(0.02, 0.6, 0.28), 0.4, 0.0, 1.3)
 	var geo := Geo.new()
 	var high := Geo.new()
-	# Leergut-Türme und Palettenstapel an der Südwand
+	# Leergut-Türme unter dem Chefbüro, Palettenstapel an der Südwand
 	var pallets: Array[Transform3D] = []
 	var crates: Array[Transform3D] = []
 	var worn: Array[Color] = []
-	for i in 5:
-		var at := Vector3(12.6 + i * 1.7, 0, MAX_SOUTH - 0.95)
+	for i in 3:
+		var at := Vector3(Office.EAST - 0.65, 0, Office.NORTH + 3.7 + i * 1.32)
 		pallets.append(Transform3D(Basis.IDENTITY, at))
 		var layers := 7 - (i * 3) % 4
 		for n in layers * 4:

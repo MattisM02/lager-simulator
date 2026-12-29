@@ -566,7 +566,6 @@ func _build_shell() -> void:
 	var bright := Geo.material(Color(0.86, 0.87, 0.86), 0.5)
 	for part: Array in [[windows_east, false, EAST, 1.0], [windows_north, true, NORTH, -1.0]]:
 		for hole: Array in part[0]:
-			# Umkleiden und WC (hohe Unterkante) bekommen Milchglas, sobald RoomDetails.frosted() da ist.
 			_window(outer, frame, bright, hole, part[1], part[2], part[3])
 	var outside := outer.low.instance(self, "SkinLow")
 	outside.layers = Layers.OUTDOOR
@@ -618,7 +617,8 @@ func _window(outer: Wall, frame: Material, bright: Material, hole: Array, turned
 		return Vector3(along, up, thick) if turned else Vector3(thick, up, along)
 	if out == 0.0:
 		out = -1.0 if across < 0.0 else 1.0
-	outer.high.box(clear_glass(), size.call(wide, tall, 0.012), put.call(middle, y))
+	# In Umkleiden und WC (hohe Unterkante) schaut niemand hinein.
+	outer.high.box(RoomDetails.frosted() if hole[2] > FLOOR + 1.5 else clear_glass(), size.call(wide, tall, 0.012), put.call(middle, y))
 	for edge: float in [hole[0] + 0.03, middle, hole[1] - 0.03]:
 		outer.high.box(frame, size.call(0.06, tall, 0.07), put.call(edge, y))
 	for edge: float in [hole[2] + 0.03, hole[3] - 0.03]:

@@ -295,9 +295,9 @@ static func counter(length: float) -> Geo:
 	var foods := [Color(0.55, 0.3, 0.08), Color(0.22, 0.38, 0.1), Color(0.78, 0.64, 0.36), Color(0.62, 0.16, 0.06), Color(0, 0, 0, 0)]
 	var hot := mini(int((length - 1.4) / 0.46), 5)
 	for i in hot:
-		pan(geo, Vector3(-length / 2 + 0.95 + i * 0.44, 1.002, -0.1), Vector2(0.4, 0.5), foods[i])
+		pan(geo, Vector3(-length / 2 + 0.95 + i * 0.44, 1.045, -0.1), Vector2(0.4, 0.5), foods[i])
 		if foods[i].a > 0.0:
-			geo.rod(mat, 0.005, Vector3(-length / 2 + 0.95 + i * 0.44, 0.98, -0.15), Vector3(-length / 2 + 1.05 + i * 0.44, 1.12, -0.38), 8)
+			geo.rod(mat, 0.005, Vector3(-length / 2 + 0.95 + i * 0.44, 1.03, -0.15), Vector3(-length / 2 + 1.05 + i * 0.44, 1.12, -0.38), 8)
 	# Tabletts, Teller, Besteck, Gläser
 	var tray := Geo.material(Color(0.5, 0.24, 0.12), 0.6)
 	for i in 11:
@@ -341,7 +341,7 @@ static func tray_cart(count: int) -> Geo:
 		var y := 0.272 + level * 0.155
 		geo.box(tray, Vector3(0.48, 0.012, 0.44), Vector3(0, y, 0.33 + 0.03 * sin(i * 3.0)), Vector3.ZERO, 0.005)
 		RoomParts.loft(geo, plate_white(), [[0.0, 0.07, 0.07], [0.012, 0.12, 0.12], [0.02, 0.125, 0.125], [0.012, 0.11, 0.11], [0.008, 0.001, 0.001]], RoomParts.at(-0.08, y + 0.006, 0.36), 20)
-		geo.cylinder(Geo.material(Color(0.5, 0.2, 0.06), 0.4), 0.05, 0.003, Vector3(-0.09, y + 0.017, 0.37), Vector3.ZERO, -1.0, 14)
+		geo.cylinder(Geo.material(Color(0.33, 0.24, 0.1), 0.6), 0.026, 0.003, Vector3(-0.09, y + 0.017, 0.37), Vector3.ZERO, -1.0, 14)
 		geo.cylinder(plate_white(), 0.03, 0.08, Vector3(0.14, y + 0.045, 0.28 + 0.05 * (i % 2)), Vector3.ZERO, 0.036, 14)
 		geo.box(mat, Vector3(0.012, 0.003, 0.17), Vector3(0.09, y + 0.009, 0.4), Vector3(0, 12, 0))
 	StaffPrint.put(geo, "tablett", 0.16, RoomParts.at(0, 1.72, 0.32, Vector3(-12, 0, 0)))
@@ -562,7 +562,7 @@ static func charger(busy: bool) -> Geo:
 ## Ballenpresse für Karton. Rahmen und Kammer; Stempel und Lampe baut StaffThings.Baler.
 static func baler() -> Geo:
 	var geo := Geo.new()
-	var body := Wear.lacquer(Color(0.1, 0.3, 0.2), 0.55)
+	var body := Wear.lacquer(Color(0.2, 0.48, 0.34), 0.5)
 	var dark := RoomParts.dark()
 	const WIDE := 1.3
 	for side: float in [-1.0, 1.0]:

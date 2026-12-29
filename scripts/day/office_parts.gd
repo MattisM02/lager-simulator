@@ -332,10 +332,8 @@ static func plant(kind: int, high := 1.5) -> Geo:
 	var pot := Geo.material([Color(0.3, 0.31, 0.33), Color(0.78, 0.76, 0.7)][kind], 0.6)
 	RoomParts.loft(geo, pot, [[0.0, 0.14, 0.14], [0.01, 0.15, 0.15], [0.33, 0.2, 0.2], [0.35, 0.2, 0.2], [0.35, 0.182, 0.182], [0.3, 0.178, 0.178]], Transform3D.IDENTITY, 28)
 	geo.cylinder(Geo.material(Color(0.1, 0.07, 0.05), 1.0), 0.179, 0.01, Vector3(0, 0.305, 0), Vector3.ZERO, -1.0, 24)
-	var green := Geo.material(Color(0.07, 0.2, 0.07), 0.35).duplicate() as StandardMaterial3D
-	green.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var pale := Geo.material(Color(0.32, 0.36, 0.1), 0.5).duplicate() as StandardMaterial3D
-	pale.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var green := _foliage(Color(0.08, 0.24, 0.08))
+	var pale := _foliage(Color(0.34, 0.38, 0.1))
 	if kind == 1:
 		for i in 13:
 			var turn := i * 137.5
@@ -348,13 +346,27 @@ static func plant(kind: int, high := 1.5) -> Geo:
 		var tall := high - 0.45 - stem * 0.16
 		var foot := lean * 0.3 + Vector3.UP * 0.3
 		geo.hose(bark, 0.013, [foot, foot + lean * 0.4 + Vector3.UP * tall * 0.5, foot + lean + Vector3.UP * tall], 5)
-		for i in 9:
-			var part := 0.28 + 0.72 * i / 8.0
+		for i in 13:
+			var part := 0.22 + 0.78 * i / 12.0
 			var at := foot + lean * part * part + Vector3.UP * tall * part
 			var turn := stem * 50.0 + i * 137.5
 			var droop := 118.0 if (i + stem * 3) % 11 == 0 else 78.0 - 45.0 * part
-			leaf(geo, pale if (i + stem * 3) % 11 == 0 else green, RoomParts.at(at.x, at.y, at.z, Vector3(0, turn, 0)) * RoomParts.at(0, 0, 0, Vector3(droop, 0, 0)), 0.3 - 0.08 * part, 0.055, 0.35)
+			leaf(geo, pale if (i + stem * 3) % 11 == 0 else green, RoomParts.at(at.x, at.y, at.z, Vector3(0, turn, 0)) * RoomParts.at(0, 0, 0, Vector3(droop, 0, 0)), 0.34 - 0.08 * part, 0.085, 0.35)
 	return geo
+
+
+static var _leaves := {}
+
+
+## Blätter sieht man von beiden Seiten.
+static func _foliage(color: Color) -> StandardMaterial3D:
+	if not _leaves.has(color):
+		var look := Geo.material(color, 0.4).duplicate() as StandardMaterial3D
+		look.cull_mode = BaseMaterial3D.CULL_DISABLED
+		# Nicht in den gemeinsamen Stoff der übrigen Teile mischen.
+		look.set_meta(Geo.FLAT, true)
+		_leaves[color] = look
+	return _leaves[color]
 
 
 ## Ein Blatt, wächst entlang +Y und biegt sich nach +Z.

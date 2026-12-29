@@ -13,13 +13,43 @@ var _home: Entrance
 var _dice := RandomNumberGenerator.new()
 var _geo: Geo
 var _made := {}
-## Je Raum: [Knoten, Fläche, Tür]
-var _rooms: Array[Array] = []
+var _rooms: Array[Room] = []
 ## Was man benutzen kann, bis sein Raum steht: [Ding, Platz]
 var _things: Array[Array] = []
+## Höhe des Fußbodens, auf dem gerade aufgestellt wird. Das Chefbüro liegt oben.
+var _floor := Entrance.FLOOR
 ## Eine Spiegelung für alle Räume: Sie zieht mit in den Raum, in dem man steht, und wird dort einmal aufgenommen.
 var _probe := ReflectionProbe.new()
-var _reflected := -1
+var _reflected: Room
+
+
+## Ein eingerichteter Raum und von wo man hineinsieht.
+class Room:
+	var node: Node3D
+	var area: Rect2
+	var low: float
+	var high: float
+	## Türen, durch die man hineinsieht, wenn sie offen sind
+	var doors: Array[SwingDoor] = []
+	## Öffnungen ohne Tür: [Mitte, von diesen Flächen aus]
+	var gaps: Array[Array] = []
+
+	func holds(at: Vector3) -> bool:
+		return at.y > low - 0.3 and at.y < high and area.has_point(Vector2(at.x, at.z))
+
+	func is_seen(eye: Vector3) -> bool:
+		if holds(eye):
+			return true
+		if eye.y < low - 0.3 or eye.y > high:
+			return false
+		var here := Vector2(eye.x, eye.z)
+		for door in doors:
+			if door.openness() > 0.0 and here.distance_to(Vector2(door.position.x, door.position.z)) < SEEN_FROM:
+				return true
+		for gap in gaps:
+			if here.distance_to(gap[0]) < SEEN_FROM and (gap[1] as Rect2).has_point(here):
+				return true
+		return false
 
 
 func _init(home: Entrance) -> void:
@@ -30,22 +60,37 @@ func _init(home: Entrance) -> void:
 
 func _ready() -> void:
 	HallSounds.fans.clear()
-	_room(&"Store", Entrance.STORE, Vector2(Entrance.HALLWAY_WEST, Entrance.STORE_DOOR), _store)
+	_room(&"Store", Entrance.STORE, Vector2(Entrance.STORE.end.x, Entrance.STORE_DOOR), _store)
 	_room(&"Men", Entrance.MEN, Vector2(Entrance.HALLWAY_EAST, Entrance.MEN_DOOR), _men)
 	_room(&"Women", Entrance.WOMEN, Vector2(Entrance.HALLWAY_EAST, Entrance.WOMEN_DOOR), _women)
 	_room(&"Toilet", Entrance.TOILET, Vector2(Entrance.HALLWAY_EAST, Entrance.TOILET_DOOR), _toilet)
 	_room(&"Larder", Entrance.LARDER, Vector2(Entrance.HALLWAY_EAST, Entrance.LARDER_DOOR), _larder)
+	StaffRooms.new(self).furnish()
 	_made.clear()
 	_build_probe()
 
 
-func _room(title: StringName, area: Rect2, door_at: Vector2, fill: Callable) -> void:
+## Richtet einen Raum ein. door_at: Mitte seiner Tür; steht dort keine, sieht man ihn nur von innen oder durch gaps.
+func _room(title: StringName, area: Rect2, door_at: Vector2, fill: Callable, parent: Node3D = self) -> Room:
+	var room := Room.new()
+	room.area = area.grow(0.15)
+	room.low = _floor
+	room.high = _floor + Entrance.ROOF
 	_geo = Geo.new()
 	fill.call()
-	_switch(area, door_at)
 	# Auf hellen Fliesen überstrahlt das Licht zarte Flecken.
-	_soil(area, door_at, 9, 0.38 if title in [&"Store", &"Larder"] else 0.6)
-	var node := _geo.instance(self, title, true)
+	_soil(area, door_at, 9, 0.6 if title in [&"Men", &"Women", &"Toilet", &"Kitchen"] else 0.38)
+	room.node = _finish(title, parent)
+	for door in _home.doors():
+		if Vector2(door.position.x, door.position.z).distance_to(door_at) < 0.4 and absf(door.position.y - _floor) < 1.0:
+			room.doors.append(door)
+	_rooms.append(room)
+	return room
+
+
+## Macht aus allem, was seit dem letzten Mal aufgestellt wurde, einen Knoten.
+func _finish(title: StringName, parent: Node3D) -> MeshInstance3D:
+	var node := _geo.instance(parent, title, true)
 	node.layers = Layers.INDOOR
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in _things.size():
@@ -57,29 +102,18 @@ func _room(title: StringName, area: Rect2, door_at: Vector2, fill: Callable) -> 
 		if thing is RoomThings.Switch:
 			thing.used.connect(_reflect)
 	_things.clear()
-	var nearest: SwingDoor
-	for door in _home.doors():
-		if Vector2(door.position.x, door.position.z).distance_to(door_at) < 0.3:
-			nearest = door
-	_rooms.append([node, area.grow(0.15), nearest])
+	return node
 
 
 func _process(_delta: float) -> void:
 	var game := _home.game()
 	var eye := get_viewport().get_camera_3d().global_position
 	var above := game.hall.openness() > 0.0 and eye.y < SEEN_FROM_ABOVE
-	var here := Vector2(eye.x, eye.z)
-	var inside := -1
-	for i in _rooms.size():
-		var room := _rooms[i]
-		var area: Rect2 = room[1]
-		if eye.y < Entrance.ROOF and area.has_point(here):
-			inside = i
-		var door: SwingDoor = room[2]
-		(room[0] as Node3D).visible = above or game.warm_up or eye.y < Entrance.ROOF and (area.has_point(here)
-				or door.openness() > 0.0 and here.distance_to(Vector2(door.position.x, door.position.z)) < SEEN_FROM)
-
-
+	var inside: Room
+	for room in _rooms:
+		if room.holds(eye):
+			inside = room
+		room.node.visible = above or game.warm_up or room.is_seen(eye)
 	if inside != _reflected and not game.warm_up:
 		_reflected = inside
 		_reflect()
@@ -94,21 +128,24 @@ func _build_probe() -> void:
 	_probe.intensity = 1.3
 	_probe.visible = false
 	add_child(_probe)
+	# Das Chefbüro sieht man auch, wenn die Räume am Eingang ausgeblendet sind.
+	_probe.top_level = true
 
 
 ## Nimmt die Spiegelung neu auf. Der Himmel von draußen spiegelt so lange nicht, seine Aufnahme liegt sonst über den Räumen.
 func _reflect() -> void:
 	for sky: ReflectionProbe in get_tree().get_nodes_in_group("sky_probes"):
-		sky.visible = _reflected < 0
-	_probe.visible = _reflected >= 0
-	if _reflected < 0:
+		sky.visible = _reflected == null
+	_probe.visible = _reflected != null
+	if _reflected == null:
 		return
-	var area: Rect2 = _rooms[_reflected][1]
+	var area := _reflected.area
 	_probe.origin_offset = Vector3(-3.4, 0.1, 0.6) if area.has_point(Entrance.TOILET.get_center()) else Vector3(0, 0.2, 0)
 	_probe.size = Vector3(area.size.x, Entrance.CEILING + 0.1, area.size.y)
 	# Ein Hauch daneben genügt, damit sie neu aufgenommen wird.
-	var lift := 0.002 if _probe.position.y < Entrance.FLOOR + Entrance.CEILING / 2 + 0.001 else 0.0
-	_probe.position = Vector3(area.get_center().x, Entrance.FLOOR + Entrance.CEILING / 2 + lift, area.get_center().y)
+	var middle := _reflected.low + Entrance.CEILING / 2
+	var lift := 0.002 if absf(_probe.position.y - middle) < 0.001 else 0.0
+	_probe.position = Vector3(area.get_center().x, middle + lift, area.get_center().y)
 
 
 # --- Aufstellen ---------------------------------------------------------------------------------
@@ -124,7 +161,7 @@ func _part(make: Callable) -> Geo:
 
 ## Stellt ein Teil auf: x, z in der Welt, y ab Fußboden. yaw 0 schaut nach +Z, 90 nach +X.
 func _put(make: Callable, x: float, z: float, yaw := 0.0, y := 0.0, tilt := Vector3.ZERO) -> Transform3D:
-	var place := RoomParts.at(x, Entrance.FLOOR + y, z, Vector3(0, yaw, 0))
+	var place := RoomParts.at(x, _floor + y, z, Vector3(0, yaw, 0))
 	RoomParts.pour(_geo, _part(make), place * RoomParts.at(0, 0, 0, tilt))
 	return place
 
@@ -140,9 +177,9 @@ func _use(thing: Usable, place: Transform3D) -> void:
 
 
 ## Lichtschalter neben der Tür, auf der Raumseite.
-func _switch(area: Rect2, door: Vector2) -> void:
+func _switch(area: Rect2, door: Vector2, inset := 0.072, beside := 0.72) -> void:
 	var east := area.get_center().x > door.x
-	_use(RoomThings.Switch.new(_home, area), RoomParts.at(area.position.x + 0.084 if east else area.end.x - 0.084, Entrance.FLOOR, door.y - 0.72, Vector3(0, 90.0 if east else -90.0, 0)))
+	_use(RoomThings.Switch.new(_home, area, _floor), RoomParts.at(area.position.x + inset if east else area.end.x - inset, _floor, door.y - beside, Vector3(0, 90.0 if east else -90.0, 0)))
 
 
 ## Milchglas für die Fenster der Umkleiden: Dort schaut niemand hinein.
@@ -173,20 +210,20 @@ func _print(item: String, height: float, place: Transform3D) -> void:
 func _soil(area: Rect2, door: Vector2, spots: int, strength: float) -> void:
 	var inside := area.grow(-0.16)
 	var way := signf(inside.get_center().x - door.x)
-	_geo.sheet(Rooms.stain(Color(0.1, 0.09, 0.08), strength), Vector2(2.6, 1.2), Vector3(door.x + way * 1.3, 0.0031, door.y), Vector3(-90, 0, 0))
+	_geo.sheet(Rooms.stain(Color(0.1, 0.09, 0.08), strength), Vector2(2.6, 1.2), Vector3(door.x + way * 1.3, _floor + 0.0031, door.y), Vector3(-90, 0, 0))
 	for i in spots:
 		var size := _dice.randf_range(0.25, 0.9)
 		_geo.sheet(Rooms.stain(_pick([Color(0.12, 0.1, 0.08), Color(0.07, 0.07, 0.08), Color(0.2, 0.15, 0.09)]), strength), Vector2(size, size * _dice.randf_range(0.5, 1.0)),
-				Vector3(_dice.randf_range(inside.position.x, inside.end.x), 0.0032 + i * 0.0001, _dice.randf_range(inside.position.y, inside.end.y)), Vector3(-90, _dice.randf_range(0, 180), 0))
+				Vector3(_dice.randf_range(inside.position.x, inside.end.x), _floor + 0.0032 + i * 0.0001, _dice.randf_range(inside.position.y, inside.end.y)), Vector3(-90, _dice.randf_range(0, 180), 0))
 	var edge := Rooms.stain(Color(0.1, 0.09, 0.07), strength * 1.15)
 	for z: float in [inside.position.y, inside.end.y]:
 		var turn := 0.0 if z < inside.get_center().y else 180.0
-		_geo.sheet(edge, Vector2(inside.size.x * 1.1, 0.5), Vector3(inside.get_center().x, 0.0034, z), Vector3(-90, 0, 0))
+		_geo.sheet(edge, Vector2(inside.size.x * 1.1, 0.5), Vector3(inside.get_center().x, _floor + 0.0034, z), Vector3(-90, 0, 0))
 		for i in 3:
 			# Hochgespritzter Dreck und Abrieb an der Wand
-			_geo.sheet(edge, Vector2(_dice.randf_range(0.6, 1.6), _dice.randf_range(0.25, 0.5)), Vector3(_dice.randf_range(inside.position.x + 0.5, inside.end.x - 0.5), 0.12, z - signf(z - inside.get_center().y) * 0.004), Vector3(0, turn, 0))
+			_geo.sheet(edge, Vector2(_dice.randf_range(0.6, 1.6), _dice.randf_range(0.25, 0.5)), Vector3(_dice.randf_range(inside.position.x + 0.5, inside.end.x - 0.5), _floor + 0.12, z - signf(z - inside.get_center().y) * 0.004), Vector3(0, turn, 0))
 	for x: float in [inside.position.x, inside.end.x]:
-		_geo.sheet(edge, Vector2(0.5, inside.size.y * 1.1), Vector3(x, 0.0035, inside.get_center().y), Vector3(-90, 0, 0))
+		_geo.sheet(edge, Vector2(0.5, inside.size.y * 1.1), Vector3(x, _floor + 0.0035, inside.get_center().y), Vector3(-90, 0, 0))
 
 
 func _pick(from: Array) -> Variant:
@@ -216,7 +253,7 @@ func _lockers(from: Vector2, step: Vector2, count: int, yaw: float, first: int, 
 		elif dice < 0.26:
 			RoomParts.pour(_geo, _part(RoomParts.sports_bag.bind(_pick(RoomParts.CLOTHS))), on_top * RoomParts.at(0.0, 0, 0, Vector3(0, 82, 0)))
 	var middle := from + step * (count - 1) / 2.0
-	var whole := RoomParts.at(middle.x, Entrance.FLOOR, middle.y, Vector3(0, yaw, 0))
+	var whole := RoomParts.at(middle.x, _floor, middle.y, Vector3(0, yaw, 0))
 	var wide := step.length() * (count - 1) + RoomParts.LOCKER.x
 	_solid(whole, Vector3(wide, RoomParts.LOCKER.y, RoomParts.LOCKER.z))
 	_shade(whole, wide + 0.2, 1.0, 0.42)
@@ -242,14 +279,14 @@ func _jackets(place: Transform3D, spots: Array, y: float, z: float) -> void:
 
 func _sinks(from: Vector2, count: int, yaw: float) -> void:
 	for i in count:
-		var place := RoomParts.at(from.x, Entrance.FLOOR, from.y, Vector3(0, yaw, 0)) * RoomParts.at(i * 0.95, 0, 0)
+		var place := RoomParts.at(from.x, _floor, from.y, Vector3(0, yaw, 0)) * RoomParts.at(i * 0.95, 0, 0)
 		RoomParts.pour(_geo, _part(RoomParts.sink), place)
 		_use(RoomThings.Tap.new(), place)
 		if i % 2 == 0:
 			var beside := place * RoomParts.at(0.475, 0, 0)
 			RoomParts.pour(_geo, _part(RoomParts.soap_dispenser), beside)
 			_use(RoomThings.Soap.new(), beside)
-	var whole := RoomParts.at(from.x, Entrance.FLOOR, from.y, Vector3(0, yaw, 0)) * RoomParts.at((count - 1) * 0.475, 0, 0)
+	var whole := RoomParts.at(from.x, _floor, from.y, Vector3(0, yaw, 0)) * RoomParts.at((count - 1) * 0.475, 0, 0)
 	_solid(whole, Vector3((count - 1) * 0.95 + 0.56, 0.9, 0.42))
 	# Spritzer vor den Becken
 	_geo.sheet(Rooms.stain(Color(0.05, 0.06, 0.07), 0.35), Vector2(count * 0.8, 0.8), whole * Vector3(0.1, 0.0035, 0.75), Vector3(-90, yaw, 0))
@@ -269,6 +306,7 @@ func _inside(room: Rect2) -> Rect2:
 
 
 func _men() -> void:
+	_switch(Entrance.MEN, Vector2(Entrance.HALLWAY_EAST, Entrance.MEN_DOOR))
 	var room := _inside(Entrance.MEN)
 	var west := room.position.x
 	var north := room.position.y
@@ -317,6 +355,7 @@ func _men() -> void:
 
 
 func _women() -> void:
+	_switch(Entrance.WOMEN, Vector2(Entrance.HALLWAY_EAST, Entrance.WOMEN_DOOR))
 	var room := _inside(Entrance.WOMEN)
 	var west := room.position.x
 	var north := room.position.y
@@ -349,7 +388,7 @@ func _women() -> void:
 ## Bank mit Haken in der Mitte: vorn und hinten hängen Jacken, towel an der Stelle spare.
 func _hook_bench(x: float, z: float, yaw: float, length: float, front: Array, back: Array, spare: float, towel: Color, things: Array) -> void:
 	_bench(x, z, yaw, length, true, things)
-	var rack := RoomParts.at(x, Entrance.FLOOR, z, Vector3(0, yaw, 0))
+	var rack := RoomParts.at(x, _floor, z, Vector3(0, yaw, 0))
 	_jackets(rack, front, 1.655, 0.082)
 	_jackets(rack, back, 1.655, -0.082)
 	RoomParts.pour(_geo, _part(RoomParts.towel.bind(towel)), rack * RoomParts.at(spare, 1.712, 0))
@@ -358,7 +397,7 @@ func _hook_bench(x: float, z: float, yaw: float, length: float, front: Array, ba
 ## Becken ab from, daneben Papiertücher mit Eimer.
 func _wash(from: Vector2, yaw: float, count: int) -> void:
 	_sinks(from, count, yaw)
-	var start := RoomParts.at(from.x, Entrance.FLOOR, from.y, Vector3(0, yaw, 0))
+	var start := RoomParts.at(from.x, _floor, from.y, Vector3(0, yaw, 0))
 	var paper := start * Vector3(count * 0.95 - 0.1, 0, 0)
 	_use(RoomThings.Towel.new(), _put(RoomParts.towel_dispenser, paper.x, paper.z, yaw))
 	var under := start * Vector3(count * 0.95 - 0.1, 0, 0.25)
@@ -377,6 +416,7 @@ func _laundry(x: float, z: float, yaw: float) -> void:
 
 
 func _toilet() -> void:
+	_switch(Entrance.TOILET, Vector2(Entrance.HALLWAY_EAST, Entrance.TOILET_DOOR))
 	var room := _inside(Entrance.TOILET)
 	var west := room.position.x
 	var north := room.position.y
@@ -492,11 +532,12 @@ func _larder_load(i: int, level: int) -> Array:
 
 
 func _store() -> void:
+	_switch(Entrance.STORE, Vector2(Entrance.STORE.end.x, Entrance.STORE_DOOR), 0.102)
 	var room := Entrance.STORE
-	var south := room.end.y - 0.06
-	var north := room.position.y + 0.06
-	var west := room.position.x + 0.06
-	var east := room.end.x - 0.06
+	var south := room.end.y - 0.1
+	var north := room.position.y + 0.15
+	var west := room.position.x + 0.15
+	var east := room.end.x - 0.1
 	# Regalgang: Westwand ganz, Ostwand bis zum Palettenstapel
 	for i in 6:
 		_shelf(west, north + 1.25 + i * 2.37, 90.0, SHELF, _store_load, i + 1)
@@ -556,6 +597,7 @@ func _trolley(x: float, z: float, yaw: float, color: Color, load: Array) -> void
 
 
 func _larder() -> void:
+	_switch(Entrance.LARDER, Vector2(Entrance.HALLWAY_EAST, Entrance.LARDER_DOOR))
 	var room := _inside(Entrance.LARDER)
 	var west := room.position.x
 	var north := room.position.y

@@ -296,8 +296,11 @@ func append(mat: Material, arrays: Array, where: Transform3D, turned: Basis, lod
 		part.uvs.append_array(arrays[Mesh.ARRAY_TEX_UV])
 	part.uvs.resize(part.points.size())
 	if arrays[Mesh.ARRAY_COLOR] != null:
+		_pad(part.colors, base)
 		part.colors.append_array(arrays[Mesh.ARRAY_COLOR])
 	if arrays[Mesh.ARRAY_TEX_UV2] != null:
+		# Was bis hierher ohne Marken dazukam, bekommt leere.
+		part.marks.resize(base)
 		part.marks.append_array(arrays[Mesh.ARRAY_TEX_UV2])
 	for index: int in arrays[Mesh.ARRAY_INDEX]:
 		part.indices.append(base + index)
@@ -307,6 +310,14 @@ func append(mat: Material, arrays: Array, where: Transform3D, turned: Basis, lod
 			coarse.append(base + index)
 		part.lods[size] = coarse
 	return self
+
+
+## Was ohne Farbe dazukam, ist weiß.
+static func _pad(colors: PackedColorArray, count: int) -> void:
+	var had := colors.size()
+	colors.resize(count)
+	for i in range(had, count):
+		colors[i] = Color.WHITE
 
 
 func mesh() -> ArrayMesh:
@@ -345,8 +356,10 @@ func _arrays(mat: Material) -> Array:
 	arrays[Mesh.ARRAY_NORMAL] = part.normals
 	arrays[Mesh.ARRAY_TEX_UV] = part.uvs
 	if not part.colors.is_empty():
+		_pad(part.colors, part.points.size())
 		arrays[Mesh.ARRAY_COLOR] = part.colors
 	if not part.marks.is_empty():
+		part.marks.resize(part.points.size())
 		arrays[Mesh.ARRAY_TEX_UV2] = part.marks
 	arrays[Mesh.ARRAY_INDEX] = part.indices
 	return arrays
