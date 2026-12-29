@@ -96,10 +96,9 @@ func _physics_process(delta: float) -> void:
 		_player.throw_crate(swing)
 
 
-## Poltern nach Tempo und Gewicht.
+## Klingt nach Tempo, Gewicht und Material.
 static func thud(game: Game, crate: LooseCrate, velocity: Vector3) -> void:
-	var loud := lerpf(-16.0, 0.0, clampf(velocity.length() / Assist.THROW_SPEED.y, 0.0, 1.0))
-	Noises.play(game, &"crate", crate.global_position, loud, lerpf(1.15, 0.75, clampf(crate.mass / 20.0, 0.0, 1.0)))
+	PackNoises.hit(game, crate.good, crate.global_position, velocity.length())
 
 
 ## Eine Obstkiste prallt mit diesem Schwung auf: Hart geworfen geht sie kaputt. Regalware behandelt Game.land.

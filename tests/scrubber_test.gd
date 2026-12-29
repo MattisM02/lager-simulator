@@ -180,3 +180,62 @@ func test_shards_are_picked_up_by_hand() -> void:
 	player.interact()
 	await physics_frames(2)
 	check(get_tree().get_nodes_in_group("shards").size() == left - 1, "Ein Griff hebt nicht genau ein Teil auf")
+
+
+func _press(action: StringName, down: bool) -> void:
+	var event := InputEventJoypadButton.new()
+	event.button_index = Pad.BUTTONS[action]
+	event.pressed = down
+	Input.parse_input_event(event)
+	await physics_frames(2)
+	await get_tree().process_frame
+
+
+func _hears(id: StringName) -> bool:
+	return Noises._playing.any(func(player: Variant) -> bool: return is_instance_valid(player) and player.stream == Noises.stream(id))
+
+
+func test_the_horn_on_the_pad_leaves_the_brushes_alone() -> void:
+	var game: Game = add_scene("res://scenes/main.tscn")
+	await get_tree().process_frame
+	var found: Scrubber = get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is Scrubber)[0]
+	game.player.enter(found)
+	await physics_frames(3)
+	for order: Array in [[&"scrub", &"fork_down"], [&"fork_down", &"scrub"]]:
+		Noises._playing.clear()
+		for action: StringName in order:
+			await _press(action, true)
+		check(_hears(&"honk"), "%s: keine Hupe" % [order])
+		for action: StringName in order:
+			await _press(action, false)
+		check(not found.working, "%s: Die Hupe senkt die Bürsten" % [order])
+	await _press(&"scrub", true)
+	await _press(&"scrub", false)
+	check(found.working, "RB allein senkt die Bürsten nicht")
+	game.player.leave()
+
+
+func test_it_slurps_only_in_a_puddle() -> void:
+	_set_up()
+	Spills.pour(Vector3(0, 0, -4.0), &"wasser", 3.0)
+	_scrubber.set_working(true)
+	await _drive(1.5)
+	check(_scrubber._suction.playing and _scrubber._scrub.playing and not _scrubber._slurp.playing, "Schlürft schon im Trockenen")
+	var slurped := false
+	for i in 12:
+		await _drive(0.25)
+		slurped = slurped or _scrubber._slurp.playing
+	check(slurped, "Schlürft in der Lache nicht")
+	_scrubber.set_working(false)
+	await _drive(0.4, 0.0)
+	check(not _scrubber._suction.playing and not _scrubber._slurp.playing, "Sauger läuft weiter")
+
+
+func test_a_breaking_bottle_and_wet_steps_are_heard() -> void:
+	_set_up()
+	Noises._playing.clear()
+	Spills.smash(Vector3(0, 0, -4.0), &"bier", 0.5)
+	for id: StringName in [&"bottle_break", &"spill", &"fizz"]:
+		check(_hears(id), "%s fehlt" % id)
+	await physics_frames(90)
+	check(Noises.step_at(Vector3(0, 0, -4.0)) == &"step_spill" and Noises.step_at(Vector3(5, 0, -4.0)) != &"step_spill", "Schritte in der Lache")

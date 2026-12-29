@@ -112,7 +112,7 @@ func _find() -> PalletJack:
 
 func _answer(pitch: float) -> void:
 	if jack:
-		Noises.play(_game, &"horn", jack.global_position, -13.0, pitch)
+		Noises.play(_game, &"honk", jack.global_position, -13.0, pitch)
 
 
 func _set_off() -> void:

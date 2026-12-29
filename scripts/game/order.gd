@@ -28,21 +28,23 @@ var haste := 1.0
 var clean := 1.0
 ## Zuschlag für einen festen, dichten Stapel ohne Eingedrücktes, nur bei Regalware.
 var neat := 1.0
+## Zuschlag für einen Stapel im Verband.
+var bond := 1.0
 ## Abzug für Eingedrücktes, als Anteil am Lohn.
 var damage := 0.0
 ## Zuschlag durch deine Fahrpraxis mit dem Fahrzeug, das die Palette trägt.
 var practice := 1.0
 
 
-## sure: Diese Ware ist auf jeden Fall dabei. there: Regalware, die auf Lager ist; der Kunde nimmt zuerst davon.
-static func random(order_number: int, rng: RandomNumberGenerator, sure := &"", there: Array[StringName] = []) -> Order:
+## sure: Diese Ware ist auf jeden Fall dabei. ready: schon ausgedachte Mischung aus Regalware, siehe MixAhead. there: Regalware, die auf Lager ist; der Kunde nimmt zuerst davon.
+static func random(order_number: int, rng: RandomNumberGenerator, sure := &"", there: Array[StringName] = [], ready := {}) -> Order:
 	var order := Order.new()
 	order.number = order_number
 	order.lane = rng.randi_range(0, Hall.outbound_gates().size() - 1)
 	var goods := Goods.of(_kind_for(order_number, rng, sure))
 	var packs := goods.filter(Goods.is_pack)
 	if packs and (Goods.is_pack(sure) if sure else packs.size() == goods.size()):
-		order.lines = _packs(order_number, rng, sure, packs, there)
+		order.lines = ready if ready else mix(order_number, rng, sure, packs, there)
 	else:
 		order.lines = _crates(order_number, rng, sure, goods.filter(func(good: StringName) -> bool: return not Goods.is_pack(good)))
 	var pay := Balance.ORDER_FEE + Balance.KIND_FEE * order.lines.size() + Balance.FEE_GROWTH * clampi(order_number - 1, 0, Balance.GROWTH_ORDERS)
@@ -53,15 +55,25 @@ static func random(order_number: int, rng: RandomNumberGenerator, sure := &"", t
 
 
 ## Regalware: so viele Packungen, dass sie ordentlich gestapelt eine Palette füllen, von unten nach oben.
-static func _packs(order_number: int, rng: RandomNumberGenerator, sure: StringName, listed: Array[StringName], there: Array[StringName]) -> Dictionary:
-	var kinds: Vector2i = Balance.SHELF_KINDS[int(order_number >= Balance.MORE_KINDS_FROM)]
+## Eine Mischung aus Regalware, die aufgeht: {Ware: Packungen}. Läuft auch im Hintergrund.
+static func mix(order_number: int, rng: RandomNumberGenerator, sure: StringName, listed: Array[StringName], there: Array[StringName]) -> Dictionary:
+	var stage := stage_for(listed.size())
+	var kinds: Vector2i = stage.kinds
 	var pool := listed.filter(func(good: StringName) -> bool: return good in there)
 	# Ist zu wenig auf Lager, fragt der Kunde auch nach anderem aus dem Sortiment.
 	for good in listed:
 		if good not in pool and pool.size() < kinds.y:
 			pool.append(good)
-	var result := Stack.invent(pool, kinds, rng, sure)
-	return result if result else Stack.invent(listed, Vector2i(2, MOST_KINDS), rng, sure)
+	var result := Stack.invent(pool, stage, rng, sure)
+	if result.is_empty():
+		result = Stack.invent(listed, stage, rng, sure)
+	return result if result else Stack.invent(listed, {"kinds": Vector2i(2, MOST_KINDS), "shapes": 1, "same": Balance.MOST_GRIPS}, rng, sure)
+
+
+## Wie knifflig es ist, wächst mit dem Sortiment und damit mit der Lagerstufe.
+static func stage_for(listed: int) -> Dictionary:
+	var level := 1 + (listed - Balance.FIRST_PACKS) / Balance.PACKS_PER_LEVEL
+	return Balance.SHELF_STAGES.filter(func(stage: Dictionary) -> bool: return stage.level <= maxi(level, 1)).back()
 
 
 ## Obst in Kisten: immer eine ganze Palette in vollen Lagen.
@@ -105,6 +117,7 @@ func is_stacked() -> bool:
 ## Wie gut der Stapel ist: Prämie für fest, dicht und heil, Abzug für Eingedrücktes.
 func rate(pallet: Pallet) -> void:
 	neat = 1.0
+	bond = 1.0
 	damage = 0.0
 	if not is_stacked() or pallet.stack == null:
 		return
@@ -112,6 +125,8 @@ func rate(pallet: Pallet) -> void:
 	damage = minf(Balance.CRUSH_COST * broken / maxi(crates(), 1), Balance.CRUSH_MOST)
 	if broken == 0 and pallet.stack.risk() < 0.5 and pallet.stack.density() >= Balance.NEAT_DENSITY:
 		neat = Balance.NEAT_FACTOR
+		if pallet.stack.bond() >= Balance.BOND_SHARE:
+			bond = Balance.BOND_FACTOR
 
 
 ## Arbeit in Kisten gerechnet, für die Bestzeit.

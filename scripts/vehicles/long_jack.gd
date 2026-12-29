@@ -18,15 +18,9 @@ func _build() -> void:
 	number = "85"
 	super._build()
 	title = "Großer BT"
-	price = Balance.LONG_JACK.price
-	max_forward = Balance.LONG_JACK.forward
-	max_reverse = Balance.LONG_JACK.reverse
-	acceleration = Balance.LONG_JACK.acceleration
-	braking = Balance.LONG_JACK.braking
-	curve = Balance.LONG_JACK.curve
+	_set_drive(Balance.LONG_JACK)
 	wheelbase = 2.5
 	axle_z = 1.8
-	grip = 3.8
 	hum_pitch = 1.05
 	shades = [Rect2(-0.72, -1.5, 1.44, 2.1), Rect2(-0.55, -1.2, 1.1, 1.0), Rect2(-0.4, 0.1, 0.34, 1.3 + reach), Rect2(0.06, 0.1, 0.34, 1.3 + reach)]
 

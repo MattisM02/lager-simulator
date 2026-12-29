@@ -66,7 +66,7 @@ static func to_save(spills: Node) -> Array:
 
 
 func pick_up() -> void:
-	Noises.play(get_parent(), Spills.SOUNDS.pick, global_position, -10.0, 2.2)
+	Noises.play(get_parent(), Spills.SOUNDS.pick, global_position)
 	remove_from_group("shards")
 	queue_free()
 

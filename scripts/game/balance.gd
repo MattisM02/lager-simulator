@@ -58,11 +58,18 @@ const LAYER_PAY := 4.0
 ## Beim Setzen hält man den Griff so, dass er nur bis hier reicht (m), aber höchstens so viel tiefer als sonst.
 const SET_VIEW := 1.0
 const SET_LOWEST := 0.38
+## Beim Zielen auf die Palette ist der Griff in den Händen so durchsichtig, wenn er groß ist (über so vielen Metern).
+const SET_THROUGH := 0.6
+const SET_BULKY := 0.3
+## So schnell (m/s) klingt es, wenn man eine Packung ordentlich absetzt.
+const SET_DOWN := 0.5
 ## So viele Griffe trägt man ohne Tragegurt; er bringt je zwei Kisten einen dazu.
 const CARRIED_GRIPS := 2
 ## Höher als das (m, ab Holzfläche) lässt sich nichts stellen, und so hoch (m, ab Boden) sind Aufträge geplant.
 const STACK_TOP := 1.856
 const STACK_PLAN := Vector2(1.8, 1.95)
+## So viel tiefer (m) darf die oberste Lage stellenweise enden: Oben muss nicht alles eben sein.
+const STACK_STEP := 0.3
 ## Stürzt etwas herunter, ist jede Packung mit dieser Wahrscheinlichkeit eingedrückt.
 const CRUSH_CHANCE := 0.15
 ## Bruch nach Tempo beim Aufprall (m/s), für jede lose Packung, ob gestürzt oder geworfen: Bis x hält sie immer, ab y nie,
@@ -82,9 +89,17 @@ const CRUSH_MOST := 0.3
 ## Prämie für einen Stapel, der fest steht, dicht ist (Anteil am Raum) und nichts Eingedrücktes enthält.
 const NEAT_FACTOR := 1.15
 const NEAT_DENSITY := 0.55
+## Im Verband gestapelt: So viele Griffe über der ersten Lage liegen auf mindestens zweien.
+const BOND_FACTOR := 1.05
+const BOND_SHARE := 0.3
 ## Ruppig ist Fahren ab dieser Beschleunigung (m/s²), quer oder beim Bremsen; ein Anstoß zählt so viel je m/s.
 const ROUGH_RIDE := 4.0
 const ROUGH_BUMP := 0.35
+## Schaukelt die Ladung sich auf, bleiben so viele Sekunden, um langsamer zu werden, ehe sie fällt. Ein Rempler allein
+## schaukelt sie höchstens so weit auf (1 = Kippgrenze), je Sekunde ruhiger Fahrt wird es so viel weniger.
+const SWING_RESCUE := 1.2
+const SWING_MOST := 1.2
+const SWING_CALM := 0.35
 
 # --- Aufträge ---
 
@@ -105,13 +120,19 @@ const MORE_KINDS_FROM := 9
 const FRUIT_FIRST := 2
 const SHELF_SHARE := 0.4
 ## So viele Verpackungen gibt es am ersten Tag, und so viele kommen je Lagerstufe dazu.
-const FIRST_PACKS := 8
+const FIRST_PACKS := 10
 const PACKS_PER_LEVEL := 4
-## Sorten in einem Auftrag mit Regalware, zuerst und ab MORE_KINDS_FROM.
-const SHELF_KINDS: Array[Vector2i] = [Vector2i(3, 4), Vector2i(3, 5)]
+## So knifflig ist ein Auftrag mit Regalware ab dieser Lagerstufe: wie viele Sorten, wie viele verschiedene Formen
+## (Viertel, halbes Viertel, langer Riegel) mindestens, und wie viele gleiche Griffe höchstens.
+const SHELF_STAGES: Array[Dictionary] = [
+	{"level": 1, "kinds": Vector2i(3, 4), "shapes": 2, "same": 6},
+	{"level": 3, "kinds": Vector2i(4, 4), "shapes": 2, "same": 5},
+	{"level": 6, "kinds": Vector2i(4, 5), "shapes": 3, "same": 5},
+	{"level": 10, "kinds": Vector2i(5, 5), "shapes": 3, "same": 4},
+]
 ## Regalware packt sich langsamer als Obst: so viel mehr Zeit rechnet die Bestzeit, und so viel mehr zahlt der Kunde.
 const SHELF_EFFORT := 1.5
-const SHELF_FACTOR := 1.3
+const SHELF_FACTOR := 1.0
 ## So viel mehr zahlt der Kunde am Express-Tor.
 const EXPRESS := 1.5
 ## Fährt ein Lkw voll ab, gibt es diesen Anteil vom Lohn seiner Aufträge obendrauf.
@@ -173,13 +194,26 @@ const SPRINT := 1.4
 const BREATH := 6.0
 const RECOVER := 5.0
 
-# --- Fahrzeuge: Preis, Höchsttempo vor und zurück, Beschleunigung, Bremse ---
+# --- Fahrzeuge: Preis, Höchsttempo vor und zurück, Beschleunigung, Bremse; dazu wie stark sie ohne Gas
+# ausrollen (coasting, klein = weit), wie weit und wie schnell sie einschlagen (Grad, Grad je Sekunde)
+# und wie viel Querbeschleunigung sie halten (grip, klein = bei Tempo nur weite Kurven) ---
 
+## Wie stark sich Fahrzeuge in Kurven zurücknehmen: 0 = gar nicht (weite Bögen wie früher), 0.5 = Zwischenstufe, 1 = voll.
+const CURVE_SLOW := 1.0
 ## „curve“: So viel vom Höchsttempo bleibt bei vollem Einschlag und Vollgas; der Antrieb nimmt sich in Kurven selbst zurück.
-const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0, "curve": 0.8}
-const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0, "curve": 0.65}
-const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 2.8, "braking": 5.5, "curve": 0.62}
-const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6, "curve": 0.58}
+const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0,
+	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6, "curve": 0.8}
+const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
+	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
+const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 2.8, "braking": 5.5,
+	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.8, "curve": 0.62}
+const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6,
+	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9, "curve": 0.58}
+## Anteil vom Tempo mit ganz gehobener Gabel. Mit Ladung: LOAD_SPEED.
+const RAISED_PACE := 0.45
+## Die Handbremse greift so viel stärker, das Lenkrad geht so viel schneller zurück als hinein.
+const HARD_BRAKE := 1.5
+const STEER_BACK := 1.35
 ## Scheuersaugmaschine: schwerfällig. Wendekreis über den Einschlag (Grad), Saugbreite und Tank in m und l.
 ## Ladung: ab so viel Kilo ist sie voll zu spüren, und was dann vom leeren Fahrzeug übrig bleibt.
 const LOAD_FULL := 450.0

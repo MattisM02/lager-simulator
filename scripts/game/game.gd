@@ -84,6 +84,9 @@ const BIN := Vector3(-23.1, 0, -0.8)
 const MOST_FALLEN := 24
 const MAX_AWAY := Balance.MAX_AWAY
 
+## Tests ohne Fenster brauchen bei gleichem Zufall immer dieselben Aufträge.
+var mixes_ahead := DisplayServer.get_name() != "headless"
+var _ahead := MixAhead.new()
 var money := START_MONEY
 var orders: Array[Order] = []
 var progress := Progress.new()
@@ -150,8 +153,13 @@ var _auto_quality := true
 var _fewer_pixels := false
 ## Auflösung des 3D-Bilds nach Grafikstufe, ehe das Fenster mitredet.
 var _lines_scale := 1.0
-var _slow_time := 0.0
-var _watched_time := 0.0
+var _quality_watch := QualityWatch.new()
+## Wann das Bild begann und wie lange die Skripte daran rechneten, für die Automatik der Grafikstufe.
+var _frame_begun := 0
+var _script_time := 0.0
+## Was die Regalschilder zeigen sollen, und wie viele Bilder es noch dauert, bis alle es tun.
+var _tags_shown := []
+var _tags_left := 0
 
 @onready var hall: Hall = $Warehouse
 @onready var player: Player = $Player
@@ -229,6 +237,7 @@ func _ready() -> void:
 	add_child(Arrivals.new(self))
 	add_child(GateBoards.new(self))
 	add_child(weather)
+	add_child(HallSounds.new(self))
 	parcels = Parcels.new(self)
 	add_child(parcels)
 	player.packed.connect(_show_packed)
@@ -304,6 +313,7 @@ func _set_up() -> void:
 
 func _enter_tree() -> void:
 	RenderingServer.frame_pre_draw.connect(_skip_outside)
+	get_tree().process_frame.connect(func() -> void: _frame_begun = Time.get_ticks_usec())
 	# Vor der Halle, die gleich in den Farben des Standorts gebaut wird.
 	if _keeps_save():
 		_saved = read_save()
@@ -329,6 +339,8 @@ func _greet() -> void:
 
 
 func _exit_tree() -> void:
+	_ahead.finish()
+	Guide.finish()
 	_finish_saving()
 	RenderingServer.frame_pre_draw.disconnect(_skip_outside)
 
@@ -362,8 +374,7 @@ func _process(delta: float) -> void:
 	var racks := get_tree().get_nodes_in_group("stores")
 	# Der Balken sagt, wie voll ein Lagerplatz ist. Zahlen gibt es näher dran, unter der Maus und mit F1.
 	var brief := player.rig.zoom > 0.76 and not marks.full
-	for rack: Store in racks:
-		rack.show_tag(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), player.rig.camera.global_rotation.y, brief)
+	_show_rack_tags(racks, 1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), brief)
 	marks.show_marks(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), delta)
 	player.rig.room = hall.floor_rect()
 	# Steil von oben gesehen spiegelt der Hallenboden sonst die hohe Sonne als weißen Fleck.
@@ -385,7 +396,7 @@ func _process(delta: float) -> void:
 			player.vehicle.show_way(Guide.next_step(self) if guide_on else {})
 	_clock += delta
 	if DisplayServer.get_name() != "headless" and get_window().has_focus():
-		watch_speed(delta)
+		watch_speed(delta, _own_work())
 	progress.tick(delta)
 	progress.check_goal()
 	progress.check_milestones()
@@ -413,7 +424,9 @@ func _process(delta: float) -> void:
 	_run_demand(delta)
 	call_left = maxf(call_left - delta, 0.0)
 	_order_timer -= delta
-	if _order_timer <= 0.0:
+	_think_ahead()
+	# Fehlt noch die Mischung, kommt der Auftrag ein paar Bilder später.
+	if _order_timer <= 0.0 and (_has_mix() or orders.size() >= progress.max_orders()):
 		_order_timer = progress.order_interval()
 		if orders.size() < progress.max_orders():
 			_new_order()
@@ -464,10 +477,32 @@ func wing_rect() -> Rect2:
 	return Rect2(Wing.EAST - Wing.WIDTH, Wing.SOUTH - Wing.SECTION * _wing.built, Wing.WIDTH, Wing.SECTION * _wing.built)
 
 
-## Unmittelbar vor dem Zeichnen, wenn die Kamera für dieses Bild schon steht.
+## Ein- und Ausblenden, Drehen und Zoomen ändern alle Schilder zugleich. Jedes neu zu setzen, kostet:
+## Darum ist je Bild nur jedes vierte dran, bis alle so weit sind.
+func _show_rack_tags(racks: Array[Node], amount: float, brief: bool) -> void:
+	const PARTS := 4
+	var yaw := player.rig.camera.global_rotation.y
+	var now := [amount, brief, absf(sin(yaw)) > 0.7, racks.size()]
+	if now != _tags_shown:
+		_tags_shown = now
+		_tags_left = PARTS
+	var part := Engine.get_process_frames() % PARTS
+	for i in racks.size():
+		if _tags_left <= 0 or warm_up or i % PARTS == part:
+			(racks[i] as Store).show_tag(amount, yaw, brief)
+	_tags_left -= 1
+
+
+## Unmittelbar vor dem Zeichnen, wenn die Kamera für dieses Bild schon steht und alle Skripte fertig sind.
 func _skip_outside() -> void:
+	_script_time = (Time.get_ticks_usec() - _frame_begun) / 1000.0
 	var camera := player.rig.camera
 	camera.cull_mask = EVERYTHING if hall.sees_outside(camera) else EVERYTHING & ~Layers.OUTSIDE
+	var lift := player.vehicle as Forklift
+	var eye := lift.rear_eye() if lift else null
+	if eye:
+		var at := Vector2(eye.global_position.x, eye.global_position.z)
+		eye.cull_mask = (EVERYTHING if hall.sees_outside(eye) else EVERYTHING & ~Layers.OUTSIDE) & (~Layers.EVENING if hall.floor_rect().has_point(at) else EVERYTHING)
 	spare_inside(hall.hides_inside(camera))
 
 
@@ -491,33 +526,37 @@ func _unhandled_input(event: InputEvent) -> void:
 func choose_quality(choice: int) -> void:
 	_auto_quality = choice == Settings.AUTO
 	_fewer_pixels = false
-	_watched_time = 0.0
-	_slow_time = 0.0
+	_quality_watch.reset()
+	if _auto_quality:
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	set_quality(Quality.HIGH if _auto_quality else choice as Quality)
 
 
-## Unter 40 Bildern pro Sekunde über fast die ganzen letzten vier Sekunden: eine Stufe herunter.
-## Einzelne Hänger (Laden, Ausbau) zählen nicht.
-func watch_speed(delta: float) -> void:
-	if not _auto_quality or delta > 0.5:
+## Schaltet die Grafikstufe herunter, wenn das Spiel selbst auf Dauer zu langsam ist, und wieder hinauf,
+## wenn reichlich Luft ist. work: eigene Arbeit am letzten Bild in Sekunden, 0 = unbekannt.
+func watch_speed(delta: float, work := 0.0) -> void:
+	if not _auto_quality:
 		return
-	_watched_time += delta
 	# Ein Bildschirm mit 30 Hz zeigt nie mehr, das ist kein Ruckeln.
 	var rate := DisplayServer.screen_get_refresh_rate()
-	if delta > 1.0 / (minf(40.0, rate * 0.8) if rate > 0.0 else 40.0):
-		_slow_time += delta
-	if _watched_time < 4.0:
+	var goal := 1.0 / (minf(60.0, rate) if rate > 0.0 else 60.0)
+	var change := _quality_watch.feed(delta, work, goal, _quality == Quality.MEDIUM)
+	# Unter Niedrig gibt es noch eine Stufe: weniger Bildpunkte.
+	var level := clampi(_quality + int(_fewer_pixels) + change, 0, Quality.LOW + 1)
+	if level == _quality + int(_fewer_pixels):
 		return
-	var slow := _slow_time > 0.8 * _watched_time
-	_watched_time = 0.0
-	_slow_time = 0.0
-	if not slow:
-		return
-	if _quality == Quality.LOW:
-		_fewer_pixels = true
-		_auto_quality = false
-	set_quality(mini(_quality + 1, Quality.LOW) as Quality)
+	_fewer_pixels = level > Quality.LOW
+	set_quality(mini(level, Quality.LOW) as Quality)
 	message.emit(tr("Grafik: %s (automatisch)") % tr(QUALITY_NAMES[_quality]))
+
+
+## Wie lange Prozessor und Grafikkarte am letzten Bild gearbeitet haben, ohne Warten; die längere Zeit zählt.
+func _own_work() -> float:
+	var view := get_viewport().get_viewport_rid()
+	var gpu := RenderingServer.viewport_get_measured_render_time_gpu(view)
+	if gpu <= 0.0:
+		return 0.0
+	return maxf(gpu, _script_time + RenderingServer.get_frame_setup_time_cpu() + RenderingServer.viewport_get_measured_render_time_cpu(view)) / 1000.0
 
 
 ## Mittel spart indirektes Licht, Niedrig zusätzlich Spiegelungen, Kantenglättung und die
@@ -752,7 +791,7 @@ func _demand_extra(order: Order) -> int:
 ## Was dieser Auftrag jetzt einbringt. Mit Serie, wenn man ihn selbst verlädt.
 func reward_for(order: Order, by_hand := false) -> int:
 	return roundi((order.reward + _known_extra(order) + _demand_extra(order)) * progress.income_factor() * weather.factor() * (progress.streak_factor() if by_hand else 1.0)
-			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0) * (order.haste * order.clean * order.practice * order.neat * (1.0 - order.damage) if by_hand else 1.0))
+			* (RUSH_FACTOR if by_hand and order.rush > 0.0 else 1.0) * (order.haste * order.clean * order.practice * order.neat * order.bond * (1.0 - order.damage) if by_hand else 1.0))
 
 
 func buy_upgrade(id: StringName) -> bool:
@@ -1015,6 +1054,8 @@ func receipt_steps(order: Order, amount: int) -> Array[String]:
 		steps.append(tr("Saubere Fahrt  %s") % Ui.times(order.clean))
 	if order.neat > 1.0:
 		steps.append(tr("Sauber gestapelt  %s") % Ui.times(order.neat))
+	if order.bond > 1.0:
+		steps.append(tr("Im Verband  %s") % Ui.times(order.bond))
 	if order.damage > 0.0:
 		steps.append(tr("Eingedrückt  −%d %%") % ceili(order.damage * 100.0))
 	if order.practice > 1.0:
@@ -1176,7 +1217,10 @@ func call_customer() -> bool:
 	for attempt in 40:
 		if in_stock.call(orders[-1]):
 			break
-		orders[-1] = Order.random(_order_count, rng, demand if attempt < 20 else &"", _packs_there(there))
+		# Neue Mischungen auszudenken hielte das Bild an: Es gilt, was bereitliegt.
+		if mixes_ahead and _listed_packs() and not _ahead.has():
+			break
+		orders[-1] = _draw_order(demand if attempt < 20 and _has_mix() else &"", _packs_there(there))
 	var order := orders[-1]
 	order.reward = roundi(order.reward * CALL_FACTOR)
 	call_left = CALL_PAUSE
@@ -1187,7 +1231,37 @@ func call_customer() -> bool:
 
 func _new_order() -> void:
 	_order_count += 1
-	orders.append(Order.random(_order_count, rng, demand, _packs_there(stock())))
+	var there := _packs_there(stock())
+	orders.append(_draw_order(demand, there))
+
+
+func _draw_order(sure: StringName, there: Array[StringName]) -> Order:
+	var mix := _ahead.take(there, sure)
+	var order := Order.random(_order_count, rng, sure, there, mix)
+	if mix and order.lines != mix:
+		_ahead.give_back(mix)
+	return order
+
+
+## Liegt eine Mischung für den nächsten Auftrag bereit, oder braucht er keine?
+func _has_mix() -> bool:
+	return not mixes_ahead or _listed_packs().is_empty() or demand and not Goods.is_pack(demand) or _ahead.has(demand)
+
+
+func _listed_packs() -> Array[StringName]:
+	return Goods.of(&"regal").filter(Goods.is_pack)
+
+
+func _think_ahead() -> void:
+	if not mixes_ahead:
+		return
+	Stack.warm()
+	_ahead.collect()
+	var sure := demand if Goods.is_pack(demand) else &""
+	if _ahead.wants_more(sure):
+		var listed := _listed_packs()
+		if listed:
+			_ahead.start(_order_count + 1, listed, _packs_there(stock()), rng.randi(), sure)
 
 
 ## Regalware, von der genug für einen Auftrag da ist.
@@ -1455,7 +1529,7 @@ func _is_wanted(pallet: Pallet) -> bool:
 
 
 func _on_jolted(force: float, vehicle: Vehicle) -> void:
-	Noises.play(self, &"wood", vehicle.global_position, clampf(-10.0 + force * 3.0, -8.0, 3.0), 0.6)
+	Noises.play(self, &"impact", vehicle.global_position, clampf(-13.0 + force * 3.0, -11.0, 0.0))
 	Pad.rumble(clampf(force / 4.0, 0.2, 1.0), 0.18)
 	var lost := false
 	for pallet: Pallet in vehicle.loads():
@@ -1554,6 +1628,7 @@ func _time(order: Order, pallet: Pallet) -> void:
 	if order.neat > 1.0 and get_tree().get_nodes_in_group("lying").any(func(heap: Node) -> bool: return heap is Fallen and heap.broken):
 		# Solange Bruch in der Halle liegt, lobt niemand die Ordnung.
 		order.neat = 1.0
+		order.bond = 1.0
 
 
 func _time_own_work() -> void:
@@ -1567,6 +1642,7 @@ func _time_own_work() -> void:
 			order.clean = 1.0
 			order.practice = 1.0
 			order.neat = 1.0
+			order.bond = 1.0
 			order.damage = 0.0
 
 
@@ -1675,7 +1751,11 @@ func _grow_listing(level: int) -> void:
 ## Ein Stapel hat nachgegeben: Die Packungen landen neben der Palette, einzelne sind eingedrückt.
 func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 	var from := pallet.global_transform * Transform3D(Basis.IDENTITY, Vector3.UP * Pallet.SIZE.y)
-	PackSounds.play(self, &"collapse", pallet.global_position)
+	var goods := []
+	for piece in pieces:
+		for i in piece.count:
+			goods.append(piece.good)
+	PackNoises.collapse(self, pallet.global_position, goods)
 	Pad.rumble(0.8, 0.35)
 	var out := Vector3.ZERO
 	for piece in pieces:
@@ -2132,7 +2212,7 @@ func _move_in(old: bool, knows_packs: bool) -> void:
 ## den Wareneingang.
 func _welcome_packs() -> void:
 	var there := stock()
-	for good: StringName in Goods.of(&"regal").filter(Goods.is_pack).slice(0, Balance.SHELF_KINDS[0].y):
+	for good: StringName in Goods.of(&"regal").filter(Goods.is_pack).slice(0, Balance.SHELF_STAGES[0].kinds.y):
 		if there.get(good, 0) > 0:
 			continue
 		var crates: Array[StringName] = []

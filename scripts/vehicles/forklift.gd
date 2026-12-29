@@ -33,20 +33,11 @@ const MIRROR_EYE := Transform3D(Basis(Vector3(-1, 0, 0), Vector3(0, 0.985, 0.174
 func _build() -> void:
 	add_child(laser)
 	title = "Gabelstapler"
-	price = Balance.FORKLIFT.price
-	max_forward = Balance.FORKLIFT.forward
-	max_reverse = Balance.FORKLIFT.reverse
-	acceleration = Balance.FORKLIFT.acceleration
-	braking = Balance.FORKLIFT.braking
-	curve = Balance.FORKLIFT.curve
-	coasting = 1.3
+	_set_drive(Balance.FORKLIFT)
 	wheelbase = 1.3
 	axle_z = -0.45
 	tracks = [Vector3(-0.47, -0.45, 0.15), Vector3(0.47, -0.45, 0.15), Vector3(-0.45, 0.85, 0.11), Vector3(0.45, 0.85, 0.11)]
 	shades = [Rect2(-1.0, -1.25, 2.0, 3.2), Rect2(-0.76, -0.88, 0.58, 0.86), Rect2(0.18, -0.88, 0.58, 0.86), Rect2(-0.73, 0.47, 0.56, 0.76), Rect2(0.17, 0.47, 0.56, 0.76)]
-	max_steer = deg_to_rad(70.0)
-	steer_speed = deg_to_rad(125.0)
-	grip = 2.9
 	seat = Vector3(0, 0.42, 0.3)
 	# Zurückgelehnt, damit das Lenkrad im Bild liegt.
 	eye_height = 1.32
@@ -376,12 +367,17 @@ func _update_mirrors() -> void:
 		prepare_mirrors()
 		# 30 Bilder pro Sekunde genügen für die kleinen Spiegel.
 		if Engine.get_physics_frames() % 2 == 0 or not _mirrors_on:
-			(_rear_view.get_child(0) as Camera3D).global_transform = body.global_transform * MIRROR_EYE
+			rear_eye().global_transform = body.global_transform * MIRROR_EYE
 			_rear_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 	if wanted != _mirrors_on:
 		_mirrors_on = wanted
 		for i in _mirrors.size():
 			_mirrors[i].material_override = _mirror_pictures[i] if wanted else Geo.material(Color(0.85, 0.88, 0.9), 0.03, 1.0)
+
+
+## Kamera der Rückspiegel oder null. Was sie sieht, bestimmt das Spiel wie bei der Kamera des Spielers.
+func rear_eye() -> Camera3D:
+	return _rear_view.get_child(0) as Camera3D if _rear_view else null
 
 
 ## Legt die Rückspiegelkamera an. Sie bleibt danach bestehen: Sie jedes Mal neu zu bauen, hakt beim Einsteigen.

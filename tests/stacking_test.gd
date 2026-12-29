@@ -345,7 +345,7 @@ func test_a_failing_stack_warns_before_it_falls() -> void:
 
 func test_rough_driving_topples_only_a_bad_stack() -> void:
 	await _start()
-	var order_lines := Stack.invent(_packs(), Vector2i(3, 4), _game.rng)
+	var order_lines := Stack.invent(_packs(), Balance.SHELF_STAGES[0], _game.rng)
 	var good := Pallet.create()
 	_game.add_child(good)
 	good.global_position = Vector3(6, 0, 9)
@@ -618,7 +618,7 @@ func test_older_saves_get_a_first_load_of_packs() -> void:
 	await physics_frames(20)
 	var stock := _game.stock()
 	var packs := stock.keys().filter(Goods.is_pack)
-	check(packs.size() >= Balance.SHELF_KINDS[0].x, "Nur %d Sorten Regalware" % packs.size())
+	check(packs.size() >= Balance.SHELF_STAGES[0].kinds.x, "Nur %d Sorten Regalware" % packs.size())
 	check(_game.money == data.money, "Das Geschenk kostet Geld")
 	var after := 0
 	for good: StringName in Goods.CATALOG:
@@ -666,25 +666,22 @@ func test_shelf_orders_fit_their_cards() -> void:
 		check("&" not in part.text, "Rohname auf der Karte: %s" % part.text)
 
 
-func test_plan_bar_pages_through_the_whole_assortment() -> void:
+func test_plan_bar_rolls_through_the_whole_assortment() -> void:
 	await _start()
 	Goods.level = 20
 	_game.progress.changed.emit()
 	_player.rig.toggle_plan()
 	await physics_frames(60)
 	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
-	var seen := {}
-	for page in ceili(Goods.listed().size() / float(PlanBar.PER_PAGE)):
-		await physics_frames(3)
-		_check_fits(bar, "Seite %d" % (page + 1))
-		var shown := 0
-		for good: StringName in bar._goods:
-			if (bar._goods[good] as Control).is_visible_in_tree():
-				seen[good] = true
-				shown += 1
-		check(shown in range(1, PlanBar.PER_PAGE + 1), "%d Waren auf Seite %d" % [shown, page + 1])
-		bar.turn_page(1)
-	check(seen.size() == Goods.listed().size(), "Nur %d von %d Waren sind bestellbar" % [seen.size(), Goods.listed().size()])
+	check(bar._goods.size() == Goods.listed().size(), "Nur %d von %d Waren sind bestellbar" % [bar._goods.size(), Goods.listed().size()])
+	var window := bar._roll.get_global_rect()
+	check(window.size.x >= PlanBar.LEAST * PlanBar.TILE.x, "Platz für nur %.0f Punkte Waren" % window.size.x)
+	check(bar.get_viewport_rect().encloses(bar.get_global_rect()), "Leiste ragt aus dem Bild: %s" % bar.get_global_rect())
+	for good: StringName in bar._goods:
+		bar.show_good(good)
+		await physics_frames(2)
+		var tile := bar._goods[good] as Control
+		check(window.grow(1.0).encloses(tile.get_global_rect()), "%s lässt sich nicht herbeirollen" % good)
 
 
 ## Der ganze Ablauf mit echten Tasten: Weinkartons stürzen, Heiles aufheben, Bruch und Scherben weg, Lache aufsaugen,
@@ -851,3 +848,168 @@ func test_signs_show_height_and_what_comes_next() -> void:
 	await physics_frames(3)
 	await get_tree().process_frame
 	check(not signs.visible, "Anzeige bleibt beim Fahren stehen")
+
+
+# --- Knifflige Aufträge ---
+
+func test_orders_mix_shapes_and_grow_harder() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var kept := 0
+	var all := 0
+	for stage: Dictionary in Balance.SHELF_STAGES:
+		var listed: Array[StringName] = []
+		listed.assign(Packs.listing().slice(0, Balance.FIRST_PACKS + (stage.level - 1) * Balance.PACKS_PER_LEVEL))
+		check(Order.stage_for(listed.size()) == stage, "Lagerstufe %d bekommt eine andere Schwierigkeit" % stage.level)
+		for i in 8:
+			var lines := Order.mix(20, rng, &"", listed, listed)
+			var shapes := {}
+			var same := 0
+			for good: StringName in lines:
+				shapes[Stack.shape(good).tile] = 1
+				same = maxi(same, ceili(float(lines[good]) / Stack.grip(good)))
+			check(lines.size() >= 2 and lines.size() <= Order.MOST_KINDS, "%d Sorten" % lines.size())
+			all += 1
+			kept += int(shapes.size() >= stage.shapes and same <= stage.same)
+			check(Stack.new().takes_rest(lines), "Auftrag geht nicht auf: %s" % lines)
+	check(kept >= all * 0.9, "Nur %d von %d Aufträgen halten Formen und Wiederholungen ein" % [kept, all])
+	check(Balance.SHELF_STAGES[-1].shapes > Balance.SHELF_STAGES[0].shapes and Balance.SHELF_STAGES[-1].same < Balance.SHELF_STAGES[0].same, "Es wird nicht kniffliger")
+
+
+func test_next_mix_is_thought_out_in_the_background() -> void:
+	var ahead := MixAhead.new()
+	var goods := _packs()
+	for i in MixAhead.AHEAD:
+		check(ahead.wants_more(), "Hört nach %d auf" % i)
+		ahead.start(5, goods, goods, i)
+		ahead.finish()
+	check(not ahead.wants_more() and ahead.wants_more(&"gibtesnicht"), "Denkt immer weiter oder vergisst die gefragte Ware")
+	var lines := ahead.take(goods)
+	check(lines.size() >= 2 and Stack.new().takes_rest(lines), "Keine brauchbare Mischung: %s" % lines)
+	check(ahead.take(goods, &"gibtesnicht").is_empty(), "Mischung ohne die gefragte Ware")
+	ahead.start(5, goods, goods, 9, goods[2])
+	ahead.finish()
+	check(ahead.take(goods, goods[2]).has(goods[2]), "Die gefragte Ware fehlt")
+
+
+func test_orders_never_wait_for_the_mix() -> void:
+	await _start()
+	_game.mixes_ahead = true
+	_game.orders.clear()
+	_game._order_timer = 0.0
+	for i in 600:
+		await physics_frames(1)
+		if _game.orders:
+			break
+	check(_game.orders.size() == 1, "Kein Auftrag gekommen")
+	_game.mixes_ahead = false
+
+
+func test_a_bonded_stack_is_recognised() -> void:
+	var loose := Stack.new()
+	var bonded := Stack.new()
+	for stack: Stack in [loose, bonded]:
+		for x: float in [-0.2, 0.2]:
+			for z: float in [-0.3, 0.3]:
+				stack.add(_piece(&"mehl", x, z))
+	loose.add(_piece(&"mehl", 0.2, 0.3))
+	bonded.add(_piece(&"rotwein", 0.0, 0.15))
+	check(loose.bond() == 0.0 and bonded.bond() == 1.0, "Verband falsch erkannt: %.1f und %.1f" % [loose.bond(), bonded.bond()])
+
+
+# --- Faires Kippen ---
+
+func test_relieving_the_marked_block_saves_the_stack() -> void:
+	await _start()
+	var pallet := _shelf_order({&"mehl": 36, &"penne": 24})
+	var goods := Packs.CATALOG.keys().filter(func(good: StringName) -> bool: return Stack.shape(good).tile == Stack.shape(&"mehl").tile)
+	goods.sort_custom(func(a: StringName, b: StringName) -> bool: return Stack.bears(a) < Stack.bears(b))
+	pallet.put_piece(_piece(goods[0], 0.2, 0.3))
+	while pallet.stack.risk() < 1.0:
+		pallet.put_piece(_piece(&"mehl", 0.2, 0.3))
+	await physics_frames(60)
+	check(pallet._wobble._mark.visible, "Die Stelle ist nicht markiert")
+	while pallet.stack.risk() >= 1.0:
+		pallet.take_piece(pallet.stack.pieces[-1])
+	var left := pallet.crates.size()
+	await physics_frames(300)
+	check(pallet.crates.size() == left and _group("lying").is_empty() and not pallet.is_warning(), "Entlastet und trotzdem gefallen")
+	check(not pallet._wobble._mark.visible, "Die Markierung bleibt stehen")
+
+
+func test_a_swinging_load_can_be_saved_by_calming_down() -> void:
+	await _start()
+	for calm: bool in [true, false]:
+		var pallet := _shelf_order({&"mehl": 36, &"penne": 24})
+		pallet.put_piece(_piece(&"mehl", 0.2, 0.3))
+		pallet.put_piece(_piece(&"mehl", 0.2, 0.3))
+		while pallet.stack.risk() < 0.5 and pallet.stack.tilt() < 0.5:
+			pallet.put_piece(_piece(&"mehl", 0.2, 0.3))
+		check(pallet.stack.risk() < 1.0 and pallet.stack.tilt() < 1.0, "Kippt schon im Stehen")
+		var there := pallet.crates.size()
+		pallet.shake(50.0)
+		await physics_frames(30)
+		check(pallet.crates.size() == there and pallet.is_warning(), "Fällt ohne Vorwarnung")
+		for i in 150:
+			if not calm:
+				pallet.shake(0.1)
+			await physics_frames(1)
+		check((pallet.crates.size() == there) == calm, "Ruhig %s: %d von %d" % [calm, pallet.crates.size(), there])
+
+
+# --- Es gibt immer einen Weg ---
+
+## Auch wer schlecht anfängt, wird fertig, wenn er dem Wegweiser folgt: herunternehmen, bis der Rest wieder passt, dann
+## das Schwerste zuerst.
+func test_a_clumsy_start_never_ends_in_a_loop() -> void:
+	var rng := RandomNumberGenerator.new()
+	for chance in 16:
+		rng.seed = chance
+		var lines := Order.mix(12, rng, &"", _packs(), _packs())
+		var stack := Stack.new()
+		# Ein paar Griffe irgendwohin, in beliebiger Reihenfolge und auch angebrochen.
+		for i in rng.randi_range(2, 7):
+			var good: StringName = lines.keys()[rng.randi_range(0, lines.size() - 1)]
+			var there: int = stack.pieces.reduce(func(sum: int, piece: Stack.Piece) -> int: return sum + (piece.count if piece.good == good else 0), 0)
+			var count := mini(rng.randi_range(1, Stack.grip(good)), lines[good] - there)
+			var ways := stack.tries_for(good, maxi(count, 1)).filter(func(piece: Stack.Piece) -> bool: return stack.check(piece).state != Stack.BAD)
+			if count > 0 and ways:
+				stack.add(ways[rng.randi_range(0, ways.size() - 1)])
+		var steps := 0
+		while steps < 120:
+			steps += 1
+			if not stack.takes_rest(lines):
+				stack.pieces.erase(stack.pieces.filter(stack.is_free).back())
+				stack.settle()
+				continue
+			var next := &""
+			var missing := 0
+			for good in Stack.in_order(lines):
+				var there: int = stack.pieces.reduce(func(sum: int, piece: Stack.Piece) -> int: return sum + (piece.count if piece.good == good else 0), 0)
+				if next == &"" and there < lines[good]:
+					next = good
+					missing = lines[good] - there
+			if next == &"":
+				break
+			var open := stack.pieces.filter(func(piece: Stack.Piece) -> bool: return piece.good == next and piece.count < Stack.grip(next) and stack.is_free(piece))
+			if open:
+				open[0].count += mini(missing, Stack.grip(next) - open[0].count)
+				stack.settle()
+			elif stack.place(next, mini(missing, Stack.grip(next)), 0, lines) == null:
+				break
+		check(steps < 60 and stack.takes_rest(lines) and stack.pieces.reduce(func(sum: int, piece: Stack.Piece) -> int: return sum + piece.count, 0) == lines.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0),
+				"Startwert %d: nach %d Schritten nicht fertig, %s" % [chance, steps, lines])
+
+
+## Fehlt das Schwerste im Lager, schickt der Wegweiser nicht zum Leichteren: Darauf passte es später nicht mehr.
+func test_the_guide_waits_for_the_heaviest() -> void:
+	await _start()
+	_shelf_order({&"rotwein": 25, &"penne": 24})
+	_player.carry([])
+	for pallet: Pallet in _group("pallets"):
+		if pallet.contents().has(&"rotwein"):
+			pallet.fill([])
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.good != &"penne", "Schickt zum Leichten: %s" % step)
+

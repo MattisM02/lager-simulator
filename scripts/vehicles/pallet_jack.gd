@@ -23,20 +23,11 @@ var _display := VehicleScreen.create(Vector2(0.105, 0.14))
 
 func _build() -> void:
 	title = "BT"
-	price = Balance.PALLET_JACK.price
-	max_forward = Balance.PALLET_JACK.forward
-	max_reverse = Balance.PALLET_JACK.reverse
-	acceleration = Balance.PALLET_JACK.acceleration
-	braking = Balance.PALLET_JACK.braking
-	curve = Balance.PALLET_JACK.curve
-	coasting = 1.6
+	_set_drive(Balance.PALLET_JACK)
 	wheelbase = 1.75
 	axle_z = 1.05
 	tracks = [Vector3(0, -0.8, 0.09), Vector3(-0.33, -0.95, 0.045), Vector3(0.33, -0.95, 0.045)]
 	shades = [Rect2(-0.72, -1.5, 1.44, 2.1), Rect2(-0.55, -1.2, 1.1, 1.0), Rect2(-0.4, 0.1, 0.34, 1.3), Rect2(0.06, 0.1, 0.34, 1.3)]
-	max_steer = deg_to_rad(78.0)
-	steer_speed = deg_to_rad(170.0)
-	grip = 3.4
 	seat = Vector3(0, 0.16, -0.24)
 	lean = 0.12
 	# Zurückgelehnt an das Polster: So liegt das Lenkrad im Bild und nicht darunter.
