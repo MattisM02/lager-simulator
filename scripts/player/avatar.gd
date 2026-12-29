@@ -24,6 +24,8 @@ const NEWS := {
 ## Handschuhe und Arbeitsschmutz der Spielfigur
 const GLOVES := Color(0.2, 0.3, 0.34)
 const SOIL := 0.55
+## Haaransatz ohne Kopfbedeckung, Höhe in der Ruhepose (siehe worker.gdshader)
+const HAIRLINE := 1.722
 ## Handgelenk in der Ruhepose, je Körper: m, f (siehe worker.gdshader)
 const WRIST := {"m": -0.362, "f": -0.468}
 ## Was jemand am Kopf oder am Gürtel trägt, sieht man nur von nahem.
@@ -338,6 +340,7 @@ func _material(look: String, part: String) -> ShaderMaterial:
 		for feature: String in ["age", "freckles"]:
 			material.set_shader_parameter(feature, outfit.get(feature, 0.0))
 		material.set_shader_parameter("hair_tint", outfit.get("hair", Color(0, 0, 0, 0)))
+		material.set_shader_parameter("hairline", HAIRLINE if outfit.get("hat", &"") == &"ohne" else 0.0)
 	material.set_shader_parameter("pressed", part == "head" and not outfit.is_empty() and outfit.get("hat", &"") != &"ohne")
 	if outfit.is_empty() or part == "head":
 		return material

@@ -17,11 +17,20 @@ func test_daylight_moves_without_jumps() -> void:
 		check(absf(now.turn - last.turn) < 1.0 and absf(now.height - last.height) < 1.0, "Die Sonne springt um %d:%02d" % [minute / 60, minute % 60])
 		last = now
 	# Morgen, Mittag, später Nachmittag und Feierabend unterscheiden sich deutlich.
-	var times := [360, 720, 840, 900]
+	var times := [360, 720, 900, 990]
 	for i in 3:
 		var a := Daylight.at(times[i])
 		var b := Daylight.at(times[i + 1])
 		check(absf(a.day - b.day) > 0.2 and (a.sky as Vector3).distance_to(b.sky) > 0.3, "%d und %d Uhr sehen gleich aus" % [times[i] / 60, times[i + 1] / 60])
+
+
+func test_daylight_stays_bright_until_the_shift_ends() -> void:
+	Site.current = 0
+	for minute in range(780, 901, 10):
+		var now := Daylight.at(minute)
+		var tint: Vector3 = now.sun_tint
+		check(now.day >= 1.0 and now.lamps == 0.0 and tint.z >= 1.0, "%d:%02d ist schon Abend: %s" % [minute / 60, minute % 60, now])
+	check(Daylight.at(990).sun_tint.z < 0.6, "Um 16:30 ist es nicht orange")
 
 
 func test_daylight_reaches_sun_and_yard_lamps() -> void:
@@ -35,6 +44,10 @@ func test_daylight_reaches_sun_and_yard_lamps() -> void:
 	light.minutes = 990
 	check(lamps.all(func(lamp: Light3D) -> bool: return lamp.visible), "In der Dämmerung ist der Hof dunkel")
 	check(noon < game.sun().rotation_degrees.x - 10.0, "Mittags steht die Sonne nicht höher")
+	# In der Dämmerung fahren Autos und Lkw mit Licht, mittags nicht. Landschaft und Kran drehen sich nie mit.
+	var beams := lamps.filter(func(lamp: Light3D) -> bool: return lamp.name.begins_with("Headlights"))
+	check(beams.size() >= 3, "Nur %d Fahrzeuge mit Scheinwerfern" % beams.size())
+	check(is_equal_approx(game.environment().sky_rotation.y, Site.SKY_TURN), "Die Landschaft dreht sich mit der Sonne")
 	# Ein ganzer Tag in kleinen Schritten darf fast nichts kosten.
 	var began := Time.get_ticks_usec()
 	for i in 1000:

@@ -52,6 +52,8 @@ uniform float girth = 0.0;
 uniform float beard = 0.0;
 /** Haarfarbe (linear), Alpha = Deckkraft; färbt auch Brauen und Bart. */
 uniform vec4 hair_tint : source_color = vec4(0.0);
+/** Haaransatz über der Stirn (Höhe in der Ruhepose), für Köpfe ohne Kopfbedeckung. 0 = wie im Kopfmodell. */
+uniform float hairline = 0.0;
 /** Alter: 0 glatt, 1 tiefe Falten an Stirn, Augen und Mund. */
 uniform float age = 0.0;
 uniform float freckles = 0.0;
@@ -273,6 +275,17 @@ void fragment() {
 			float brows = (1.0 - smoothstep(0.7, 1.1, max(off.x, off.y))) * smoothstep(0.0, -0.05, rest.y) * (1.0 - smoothstep(0.12, 0.3, high));
 			float gray = dot(color, vec3(0.3, 0.55, 0.15));
 			color = mix(color, hair_tint.rgb * (0.35 + 2.6 * gray), hair_tint.a * max(grows, brows * 0.7));
+		}
+		if (hairline > 0.0) {
+			// Das Modell endet mit einer glatten Kante. Darüber wachsen Strähnen, an den Schläfen tiefer, am Rand ausgefranst.
+			float side = abs(rest.x);
+			float comb = texture(stains, vec2(rest.x * 26.0, rest.z * 0.9)).r;
+			float fine = texture(stains, vec2(rest.x * 110.0, rest.z * 2.2)).r;
+			float over = rest.z - hairline + smoothstep(0.034, 0.07, side) * 0.03 + (comb - 0.5) * 0.008 + (fine - 0.5) * 0.02;
+			float grown = smoothstep(-0.009, 0.011, over) * (1.0 - smoothstep(0.062, 0.07, side) * smoothstep(-0.02, -0.005, rest.y) * smoothstep(1.712, 1.702, rest.z));
+			vec3 lock = (hair_tint.a > 0.0 ? hair_tint.rgb : vec3(0.022, 0.015, 0.011)) * mix(0.5, 1.9, 0.5 * comb + 0.5 * fine);
+			color = mix(color, lock, grown);
+			hair = max(hair, grown);
 		}
 		ROUGHNESS = mix(ROUGHNESS, mix(0.36, 0.6, strand), hair);
 	}
