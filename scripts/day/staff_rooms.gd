@@ -35,6 +35,7 @@ func furnish() -> void:
 	kitchen.doors.append_array(canteen.doors)
 	_build_office()
 	_build_below()
+	_build_workshop()
 
 
 # --- Flur und Vorraum ---------------------------------------------------------------------------
@@ -318,3 +319,13 @@ func _build_below() -> void:
 	node.layers = 1
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	node.visibility_range_end = 60.0
+
+
+
+## Die Palettenwerkstatt unter dem Büro, Rückwand im Süden, offen zum Tor.
+func _build_workshop() -> void:
+	var room := Areas.WORKSHOP
+	var shop := Workshop.new(room.size.x - 0.2, room.size.y - 0.1, Office.FLOOR - 0.25)
+	shop.position = Vector3(room.get_center().x - 0.05, 0, room.end.y - 0.1)
+	shop.rotation.y = PI
+	_by._home.add_child(shop)

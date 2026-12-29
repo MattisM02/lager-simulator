@@ -102,6 +102,8 @@ func _shell() -> void:
 				_window(geo, frame, pane, turned, hole, side[2])
 	_home._fade(inner.high.instance(_up, "Walls"), Layers.INDOOR)
 	outer.high.box(Wear.lacquer(Color(0.6, 0.62, 0.63), 0.5), Vector3(EAST - WEST + 0.2, 0.1, SOUTH - NORTH + 0.2), Vector3(MIDDLE.x, ROOF, MIDDLE.z))
+	# Decke der Werkstatt. Ohne sie fiele Licht durch die Fenster und den Büroboden nach unten.
+	outer.high.box(Wear.lacquer(Color(0.6, 0.62, 0.63), 0.5), Vector3(EAST - WEST, 0.08, SOUTH - NORTH), MIDDLE + Vector3.DOWN * 0.2)
 	var skin := outer.high.instance(_up, "Skin")
 	_home._fade(skin, 1)
 	# Das Licht der Hallenleuchten darf nicht durchs Dach ins Büro und auf den Boden darunter fallen.
@@ -174,7 +176,10 @@ func _frame() -> void:
 	_home._solid(Vector3(0.16, under, SOUTH - NORTH), Vector3(WEST, under / 2, MIDDLE.z))
 	for wall: Entrance.Wall in [inner, outer]:
 		wall.low.instance(_home, "WorkshopLow", true)
-		_home._fade(wall.high.instance(_up, "WorkshopHigh"), 1)
+		var high := wall.high.instance(_up, "WorkshopHigh")
+		_home._fade(high, 1)
+		# Sonst scheinen die Hallenlampen durch die Wand.
+		high.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	# Träger und Leuchten unter dem Boden des Büros
 	var geo := Geo.new()
 	var room := Areas.WORKSHOP
