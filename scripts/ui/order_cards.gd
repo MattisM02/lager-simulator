@@ -4,7 +4,7 @@ extends VBoxContainer
 ## dich wartet. Alle anderen sind eine Zeile, die vom Personal stehen unten. In der Planung ist jeder eine Zeile.
 ## Es sind höchstens vier Zeilen, in der Halle drei, damit sie frei bleibt; die letzte zählt den Rest.
 
-const WIDTH := 284.0
+const WIDTH := 296.0
 const RAIN := Color(0.5, 0.78, 1.0)
 ## So viel bleibt unten für Tacho und Werkzeugleiste frei.
 const BELOW := 182.0
@@ -76,7 +76,7 @@ class Card extends PanelContainer:
 			cell.custom_minimum_size.x = (WIDTH - 28.0) / 2
 			cell.add_child(_picture(20))
 			# Zweistellige Mengen und der längste Name müssen in die halbe Karte passen.
-			var text := Ui.label(cell, Ui.SMALL - 1)
+			var text := Ui.label(cell, Ui.SMALL)
 			text.size_flags_horizontal = SIZE_EXPAND_FILL
 			text.clip_text = true
 			_cells.append(cell)

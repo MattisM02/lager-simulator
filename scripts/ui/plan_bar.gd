@@ -38,7 +38,7 @@ class Tile extends Button:
 		pressed.connect(action)
 		add_theme_stylebox_override("hover", Ui.box(Color(1, 1, 1, 0.13), Ui.RADIUS_SMALL, 4, Color(Ui.ACCENT, 0.8)))
 		var lines := Ui.column(self, 0)
-		lines.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 6)
+		lines.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 4)
 		_picture = TextureRect.new()
 		_picture.texture = picture
 		_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -49,7 +49,7 @@ class Tile extends Button:
 		_title = Ui.label(lines, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 		_title.text = title
 		_name = title
-		_sub = Ui.label(lines, Ui.SMALL - 1)
+		_sub = Ui.label(lines, Ui.SMALL)
 		for line: Label in [_title, _sub]:
 			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			line.clip_text = true
@@ -255,7 +255,7 @@ func _hint_row(rows: Node, list: Array) -> HBoxContainer:
 	hints.alignment = BoxContainer.ALIGNMENT_CENTER
 	for hint: Array in list:
 		for cap: String in (hint[0] as String).split("  "):
-			Ui.key(hints, cap, Ui.SMALL - 1)
+			Ui.key(hints, cap, Ui.SMALL)
 		var text := Ui.label(hints, Ui.SMALL, Ui.MUTED)
 		text.text = hint[1]
 		var apart := StyleBoxEmpty.new()
