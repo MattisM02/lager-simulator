@@ -635,19 +635,19 @@ func _foyer() -> void:
 	var west := area.position.x + 0.07
 	var east := area.end.x - 0.06
 	var navy := Color(0.1, 0.16, 0.26)
-	Geo.sign_text(_home.inside(), "NORDHUB", Vector3(east - 0.012, FLOOR + 1.95, 17.65), 0.42, navy, -90.0).layers = Layers.INDOOR
-	_box(Geo.paint(Site.color("wall")), Vector3(0.012, 0.07, 1.9), east - 0.006, 1.62, 17.65)
+	Geo.sign_text(_home.inside(), "NORDHUB", Vector3(east - 0.012, FLOOR + 1.95, 17.65), 0.55, navy, -90.0).layers = Layers.INDOOR
+	_box(Geo.paint(Site.color("wall")), Vector3(0.012, 0.07, 2.5), east - 0.006, 1.62, 17.65)
 	_seat(Vector2(33.3, area.end.y - 0.36), 1.7, true)
-	_reception(Vector2(35.0, 17.35))
+	_reception(Vector2(35.0, 16.98))
 	_plant(Vector3(area.position.x + 0.45, FLOOR, 19.25), 1.3)
-	_plant(Vector3(36.05, FLOOR, 16.75), 1.0)
+	_plant(Vector3(36.05, FLOOR, 18.0), 0.9)
 	# Wegweiser über den Durchgängen
 	var blue := Geo.paint(Site.color("sign"))
 	var middle := (Entrance.HALLWAY_WEST + Entrance.HALLWAY_EAST) / 2
-	_box(blue, Vector3(2.0, 0.22, 0.014), middle, 2.6, Entrance.SOUTH + 0.08, 0.0, 0.003)
-	Geo.sign_text(_home.inside(), "Umkleiden · Kantine · Lager", Vector3(middle, FLOOR + 2.6, Entrance.SOUTH + 0.092), 0.115, Color.WHITE).layers = Layers.INDOOR
-	_box(blue, Vector3(1.0, 0.22, 0.014), Entrance.OFFICE_DOOR, 2.3, area.end.y - 0.108, 0.0, 0.003)
-	Geo.sign_text(_home.inside(), "VERWALTUNG", Vector3(Entrance.OFFICE_DOOR, FLOOR + 2.3, area.end.y - 0.12), 0.12, Color.WHITE, 180.0).layers = Layers.INDOOR
+	_box(blue, Vector3(1.5, 0.24, 0.014), middle, 2.6, Entrance.SOUTH + 0.08, 0.0, 0.003)
+	Geo.sign_text(_home.inside(), "Kantine · Lager", Vector3(middle, FLOOR + 2.6, Entrance.SOUTH + 0.092), 0.15, Color.WHITE).layers = Layers.INDOOR
+	_box(blue, Vector3(1.35, 0.24, 0.014), Entrance.OFFICE_DOOR, 2.3, area.end.y - 0.108, 0.0, 0.003)
+	Geo.sign_text(_home.inside(), "VERWALTUNG", Vector3(Entrance.OFFICE_DOOR, FLOOR + 2.3, area.end.y - 0.12), 0.15, Color.WHITE, 180.0).layers = Layers.INDOOR
 	_mat(Vector2(35.4, 19.1), Vector2(1.2, 0.8))
 	_notice(Vector3(west, 1.6, 16.72), 90.0, Vector2(0.3, 0.42), "BESUCHER", Color(0.1, 0.25, 0.5))
 
@@ -655,15 +655,15 @@ func _foyer() -> void:
 ## Anmeldung: Tresen mit Klingel, Besucherbuch und Bildschirm. Der Stuhl dahinter ist meistens leer.
 func _reception(at: Vector2) -> void:
 	var front := Wear.wood(Color(0.62, 0.47, 0.33), 0.8)
-	_box(front, Vector3(0.09, 1.04, 1.9), at.x - 0.2, 0.52, at.y, 0.0, 0.006)
-	_box(_white, Vector3(0.4, 0.035, 2.0), at.x - 0.12, 1.06, at.y, 0.0, 0.01)
-	_box(_wood, Vector3(0.6, 0.035, 1.9), at.x + 0.2, 0.74, at.y, 0.0, 0.008)
-	for side: float in [-0.93, 0.93]:
+	_box(front, Vector3(0.09, 1.04, 1.5), at.x - 0.2, 0.52, at.y, 0.0, 0.006)
+	_box(_white, Vector3(0.4, 0.035, 1.6), at.x - 0.12, 1.06, at.y, 0.0, 0.01)
+	_box(_wood, Vector3(0.6, 0.035, 1.5), at.x + 0.2, 0.74, at.y, 0.0, 0.008)
+	for side: float in [-0.73, 0.73]:
 		_box(front, Vector3(0.62, 0.74, 0.04), at.x + 0.18, 0.37, at.y + side)
-	_box(_dark, Vector3(0.09, 0.09, 1.9), at.x - 0.2, 0.045, at.y)
-	_solid(Vector3(0.8, 1.08, 2.0), Vector3(at.x + 0.12, FLOOR + 0.54, at.y))
-	_box(Geo.paint(Site.color("sign")), Vector3(0.01, 0.16, 0.95), at.x - 0.25, 0.82, at.y)
-	Geo.sign_text(_home.inside(), "ANMELDUNG", Vector3(at.x - 0.257, FLOOR + 0.82, at.y), 0.11, Color.WHITE, -90.0).layers = Layers.INDOOR
+	_box(_dark, Vector3(0.09, 0.09, 1.5), at.x - 0.2, 0.045, at.y)
+	_solid(Vector3(0.8, 1.08, 1.6), Vector3(at.x + 0.12, FLOOR + 0.54, at.y))
+	_box(Geo.paint(Site.color("sign")), Vector3(0.01, 0.2, 1.2), at.x - 0.25, 0.82, at.y)
+	Geo.sign_text(_home.inside(), "ANMELDUNG", Vector3(at.x - 0.257, FLOOR + 0.82, at.y), 0.15, Color.WHITE, -90.0).layers = Layers.INDOOR
 	# Klingel, Buch mit Stift, Bildschirm, Becher
 	_geo.cylinder(_dark, 0.045, 0.012, Vector3(at.x - 0.16, FLOOR + 1.084, at.y + 0.5), Vector3.ZERO, -1.0, 16)
 	_geo.sphere(_steel, 0.038, Vector3(at.x - 0.16, FLOOR + 1.092, at.y + 0.5), Vector3(1, 0.7, 1), 16)
@@ -672,7 +672,7 @@ func _reception(at: Vector2) -> void:
 	_box(_dark, Vector3(0.03, 0.32, 0.5), at.x + 0.12, 1.03, at.y - 0.45, 12.0, 0.006)
 	_box(_dark, Vector3(0.14, 0.02, 0.2), at.x + 0.14, 0.765, at.y - 0.45, 12.0)
 	_cup(Vector3(at.x + 0.3, FLOOR + 0.757, at.y + 0.3))
-	_box(_paper, Vector3(0.21, 0.03, 0.29), at.x + 0.24, 0.77, at.y + 0.65, -14.0)
+	_box(_paper, Vector3(0.21, 0.03, 0.29), at.x + 0.24, 0.77, at.y + 0.5, -14.0)
 	_chair(Vector2(at.x + 0.78, at.y - 0.1), 70.0)
 
 
@@ -707,9 +707,9 @@ func _signs() -> void:
 	for entry: Array in [["BÜRO", west, Office.DOOR], ["HERREN", west, Entrance.MEN_DOOR], ["LAGERRAUM", west, Entrance.STORE_DOOR], ["DAMEN", east, Entrance.WOMEN_DOOR],
 			["WC", east, Entrance.TOILET_DOOR], ["VORRAT", east, Entrance.LARDER_DOOR], ["KÜCHE", east, Entrance.KITCHEN_DOOR], ["KANTINE", east, Entrance.CANTEEN_DOOR]]:
 		var out := 1.0 if entry[1] == west else -1.0
-		var wide: float = 0.24 + (entry[0] as String).length() * 0.075
+		var wide: float = 0.24 + (entry[0] as String).length() * 0.088
 		_box(Geo.paint(Site.color("sign")), Vector3(0.014, 0.2, wide), entry[1] + out * 0.007, 2.36, entry[2], 0.0, 0.003)
-		Geo.sign_text(_home.inside(), entry[0], Vector3(entry[1] + out * 0.018, FLOOR + 2.36, entry[2]), 0.12, Color.WHITE, out * 90.0).layers = Layers.INDOOR
+		Geo.sign_text(_home.inside(), entry[0], Vector3(entry[1] + out * 0.018, FLOOR + 2.36, entry[2]), 0.15, Color.WHITE, out * 90.0).layers = Layers.INDOOR
 	# Wegweiser neben der Stempeluhr: Links geht es hinunter ins Lager.
 	_box(Geo.paint(Color(0.02, 0.45, 0.24)), Vector3(0.95, 0.22, 0.014), 30.7, 2.1, Entrance.NORTH + 0.108, 0.0, 0.003)
-	Geo.sign_text(_home.inside(), "‹  LAGER", Vector3(30.7, FLOOR + 2.1, Entrance.NORTH + 0.12), 0.13, Color.WHITE).layers = Layers.INDOOR
+	Geo.sign_text(_home.inside(), "‹  LAGER", Vector3(30.7, FLOOR + 2.1, Entrance.NORTH + 0.12), 0.15, Color.WHITE).layers = Layers.INDOOR

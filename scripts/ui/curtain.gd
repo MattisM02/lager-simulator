@@ -60,8 +60,8 @@ func _ready() -> void:
 	rows.add_child(logo)
 	var place := Label.new()
 	place.text = _place_text()
-	place.add_theme_font_override("font", Ui.font(Ui.BOLD))
-	place.add_theme_font_size_override("font_size", 18)
+	place.add_theme_font_override("font", Ui.title_font())
+	place.add_theme_font_size_override("font_size", Ui.TITLE)
 	place.add_theme_color_override("font_color", Color(0.98, 0.7, 0.1))
 	place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rows.add_child(place)

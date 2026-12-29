@@ -188,7 +188,7 @@ func _build_chart() -> void:
 	geo.box(paper, Vector3(0.72, 1.02, 0.012), Vector3(0, 1.36, 0.048), Vector3(-3, 0, 0))
 	geo.box(steel, Vector3(0.78, 0.03, 0.07), Vector3(0, 0.83, 0.08))
 	geo.instance(_chart, "Stand", true)
-	_chart_text = Geo.sign_text(_chart, "", Vector3(0, 1.42, 0.066), 0.17, Color(0.1, 0.2, 0.45))
+	_chart_text = Geo.sign_text(_chart, "", Vector3(0, 1.42, 0.066), 0.15, Color(0.1, 0.2, 0.45))
 	_chart_text.rotation_degrees.x = -3
 	_chart_text.width = CHART_WIDTH / _chart_text.pixel_size
 	_chart_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

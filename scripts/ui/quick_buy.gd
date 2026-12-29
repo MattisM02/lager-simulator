@@ -96,7 +96,7 @@ func refresh() -> void:
 	var ready_now := affordable()
 	_title.text = Progress.UPGRADES[id].name
 	_price.text = Ui.euro(price)
-	_price.add_theme_color_override("font_color", Ui.ACCENT if ready_now else Ui.MUTED)
+	Ui.tint(_price, Ui.ACCENT if ready_now else Ui.MUTED)
 
 
 func _choose() -> void:

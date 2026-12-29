@@ -135,7 +135,7 @@ func _card(index: int) -> Button:
 		var sign := Glyph.new(data.sign, 22)
 		sign.size_flags_vertical = SIZE_SHRINK_CENTER
 		head.add_child(sign)
-	Ui.label(head, Ui.BODY + 1, Ui.TEXT, Ui.BOLD).text = data.name
+	Ui.label(head, Ui.BODY, Ui.TEXT, Ui.BOLD).text = data.name
 	var say := Ui.label(lines, Ui.SMALL, Ui.MUTED)
 	if _second:
 		say.text = tr(data.say)

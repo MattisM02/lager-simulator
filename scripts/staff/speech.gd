@@ -30,7 +30,8 @@ func _init() -> void:
 
 func show_text(text: String) -> void:
 	_text.text = text
-	var size := _text.get_aabb().size
+	# Nicht get_aabb(): Das kennt noch den Satz davor.
+	var size := Crew.tag_font(_text).get_multiline_string_size(tr(text), HORIZONTAL_ALIGNMENT_CENTER, -1, _text.font_size) * _text.pixel_size
 	var extent := Vector2(size.x, size.y) / 2 + MARGIN
 	(_plate.mesh as QuadMesh).size = extent * 2 + Vector2(0.02, 0.12)
 	_plate.set_instance_shader_parameter(&"extent", extent)

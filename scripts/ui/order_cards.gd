@@ -80,9 +80,10 @@ class Card extends PanelContainer:
 			cell.custom_minimum_size.x = (WIDTH - 28.0) / 2
 			cell.add_child(_picture(20))
 			# Zweistellige Mengen und der längste Name müssen in die halbe Karte passen.
-			var text := Ui.label(cell, Ui.SMALL - 1)
+			var text := Ui.label(cell, Ui.SMALL)
 			text.size_flags_horizontal = SIZE_EXPAND_FILL
 			text.clip_text = true
+			text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			_cells.append(cell)
 		for i in Variety.QUIRKS.size():
 			_quirks.append(QuirkRow.new())
@@ -161,8 +162,6 @@ class Card extends PanelContainer:
 				# Fertiges tritt zurück, damit das Fehlende auffällt.
 				_cells[i].modulate.a = 0.55 if mine and have == wanted else 1.0
 				text.text = "%d/%d %s" % [have, wanted, Goods.title(goods[i])] if mine else "%d× %s" % [wanted, Goods.title(goods[i])]
-				# Lange Namen in der halben Karte: eine Spur kleiner statt abgeschnitten.
-				text.add_theme_font_size_override("font_size", Ui.SMALL - (2 if not mine and Goods.title(goods[i]).length() > 12 else 1))
 				Ui.tint(text, (Ui.ACCENT if goods[i] == hot else Ui.TEXT) if have < wanted else Ui.MONEY if have == wanted else Ui.BAD)
 		for i in _signs.size():
 			_signs[i].visible = slim and i < order.quirks.size()

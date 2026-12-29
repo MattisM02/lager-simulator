@@ -5,7 +5,7 @@ extends Node3D
 
 const SIZE := Vector2(3.3, 1.35)
 ## Schrifthöhe in Metern und Tinte.
-const EM := 0.075
+const EM := 0.06
 const INK := Color(0.05, 0.06, 0.09)
 
 ## Speiseplan, reihum je Tag.
@@ -73,9 +73,8 @@ func _card(geo: Geo, id: StringName, at: Vector2, size: Vector2, turn: float, to
 		label.font_size = 48
 		label.layers = Layers.INDOOR
 		labels.append(label)
-	# Die Überschrift ist mit dickem Stift nachgezogen.
-	labels[0].outline_size = 7
-	labels[0].outline_modulate = INK
+	# Die Überschrift ist mit dickem Stift geschrieben.
+	labels[0].font = Ui.hall_font()
 	_texts[id] = labels
 	_sizes[id] = [middle, size, turn]
 
@@ -127,7 +126,7 @@ func _write(id: StringName, title: String, lines: PackedStringArray) -> void:
 		var font := Crew.tag_font(label)
 		var most := room.y * 0.45 if i == 0 else room.y - heights[0] - gap
 		for attempt in 14:
-			label.pixel_size = EM * (1.12 if i == 0 else 1.0) * shares[i] / label.font_size
+			label.pixel_size = EM * shares[i] / label.font_size
 			label.width = room.x / label.pixel_size
 			var box := font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, label.width, label.font_size)
 			for word in label.text.replace("\n", " ").split(" "):

@@ -602,9 +602,9 @@ func _build_stairs() -> void:
 	cover.box(glow, Vector3(0.12, 0.02, 0.9), Vector3(31.0, FLOOR + 2.5, FRONT_DOOR))
 	for z: float in [-1.0, 1.0]:
 		cover.rod(dark, 0.018, Vector3(29.8, FLOOR + 2.55, FRONT_DOOR + z), Vector3(31.4, FLOOR + 3.0, FRONT_DOOR + z), 6)
-	cover.box(Geo.paint(Site.color("sign")), Vector3(0.03, 0.42, 1.5), Vector3(31.35, FLOOR + 2.36, FRONT_DOOR - 0.02))
+	cover.box(Geo.paint(Site.color("sign")), Vector3(0.03, 0.42, 1.7), Vector3(31.35, FLOOR + 2.36, FRONT_DOOR - 0.02))
 	_fade(cover.instance(self, "Cover"), Layers.OUTDOOR)
-	var label := Geo.sign_text(self, "EINGANG", Vector3(31.33, FLOOR + 2.36, FRONT_DOOR - 0.02), 0.26, Color.WHITE, -90.0)
+	var label := Geo.sign_text(self, "EINGANG", Vector3(31.33, FLOOR + 2.36, FRONT_DOOR - 0.02), 0.3, Color.WHITE, -90.0)
 	_fade(label, Layers.OUTDOOR)
 
 
@@ -727,7 +727,7 @@ func _build_house() -> void:
 	var low := outer.low.instance(self, "HouseLow")
 	low.layers = Layers.OUTDOOR
 	_fade(outer.high.instance(self, "HouseHigh"), Layers.OUTDOOR)
-	_fade(Geo.sign_text(self, "NORDHUB", Vector3(HOUSE.position.x - 0.215, ROOF - 0.12, 34.0), 0.5, Color.WHITE, -90.0), Layers.OUTDOOR)
+	_fade(Geo.sign_text(self, "NORDHUB", Vector3(HOUSE.position.x - 0.215, ROOF - 0.12, 34.0), 0.55, Color.WHITE, -90.0), Layers.OUTDOOR)
 
 	# Innen: Foyer, dahinter der Empfang des Bürotrakts
 	var painted := [[CEILING, plaster(true)]]

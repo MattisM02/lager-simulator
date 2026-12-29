@@ -118,6 +118,8 @@ func _run() -> void:
 	var main: Node = (load(ProjectSettings.get_setting("application/run/main_scene")) as PackedScene).instantiate()
 	if "en" in args:
 		Settings.change(&"sprache", 1)
+	if "gross" in args:
+		Settings.change(&"groesse", 2)
 	(main.get_node("Player") as Player).capture_mouse = false
 	root.add_child(main)
 	var game := main as Game

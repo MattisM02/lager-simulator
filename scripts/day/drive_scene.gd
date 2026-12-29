@@ -149,7 +149,7 @@ func _build_light() -> void:
 	add_child(sun)
 
 
-func _instance(geo: Geo, title: String, shade := true) -> MeshInstance3D:
+func _instance(geo: Geo, title: StringName, shade := true) -> MeshInstance3D:
 	var node := geo.instance(self, title)
 	if not shade:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -160,7 +160,7 @@ func _build_ground() -> void:
 	var middle := _drive.points[_drive.points.size() / 2]
 	var geo := Geo.new()
 	geo.box(Geo.textured("grass", Color(0.48, 0.78, 0.36), 0.25), Vector3(1500, 0.1, 1500), Vector3(middle.x, -0.12, middle.z))
-	_instance(geo, "Ground", false)
+	_instance(geo, &"Ground", false)
 
 
 ## Streifen längs der Straße, von/bis rechts der Mitte.
@@ -195,7 +195,7 @@ func _build_road() -> void:
 	var turn := Vector3(0, rad_to_deg(last.basis.get_euler().y), 0)
 	geo.box(Geo.asphalt(), Vector3(HALF * 2, 0.02, 90.0), last * Vector3(0, -0.011, -45.0), turn)
 	geo.box(Geo.asphalt(), Vector3(HALF * 2, 0.02, 60.0), _drive.spot(0.0) * Vector3(0, -0.011, 30.0), Vector3(0, 0, 0))
-	_instance(geo, "RoadEnds", false)
+	_instance(geo, &"RoadEnds", false)
 	_strip(Geo.textured("concrete", Color(0.55, 0.54, 0.52), 0.6), end, _drive.length, -1.5, 1.5, 0.015, 1.0)
 	for side: float in [-1.0, 1.0]:
 		var edge := side * (HALF - 0.14)
@@ -254,7 +254,7 @@ func _build_town() -> void:
 			_windows(geo, where, Vector3(size.x, 3.0, size.z), 1, int(wide / 5.0))
 			place += wide + _dice.randf_range(6.0, 12.0)
 	_street_lamps(geo, 6.0, _drive.parts[0][1])
-	_instance(geo, "Town")
+	_instance(geo, &"Town")
 
 
 func _street_lamps(geo: Geo, from: float, to: float) -> void:
@@ -318,8 +318,8 @@ func _build_village() -> void:
 	for x: float in [-0.5, 0.5]:
 		geo.rod(steel, 0.03, sign * Vector3(x, 0, 0), sign * Vector3(x, 2.5, 0), 8)
 	geo.box(Geo.material(Color(0.95, 0.72, 0.05), 0.6), Vector3(1.7, 0.9, 0.03), sign * Vector3(0, 2.2, 0.04), Vector3(0, yaw, 0), 0.01)
-	Geo.sign_text(self, "Kistenbach", sign * Vector3(0, 2.2, 0.06), 0.27, Color(0.04, 0.04, 0.04), yaw)
-	_instance(geo, "Village")
+	Geo.sign_text(self, "Kistenbach", sign * Vector3(0, 2.2, 0.06), 0.3, Color(0.04, 0.04, 0.04), yaw)
+	_instance(geo, &"Village")
 
 
 ## Wie Drive.spot, aber über die eigene Einfahrt hinaus geradeaus weiter.
@@ -361,7 +361,7 @@ func _build_land() -> void:
 	for i in 7:
 		var bale := _drive.spot(_dice.randf_range(from + 30.0, to - 20.0), (1.0 if i % 2 else -1.0) * _dice.randf_range(16.0, 42.0))
 		geo.cylinder(Geo.textured("grass", Color(0.85, 0.68, 0.32), 0.8), 0.75, 1.3, bale * Vector3(0, 0.75, 0), Vector3(90, _dice.randf_range(0, 180), 0), -1.0, 18)
-	_instance(geo, "Land")
+	_instance(geo, &"Land")
 	var spots: Array[Array] = [[], [], []]
 	for i in 190:
 		# An der Straße stehen sie in Reihe, dahinter in Gruppen.
@@ -393,7 +393,7 @@ func _build_balloon(at: Vector3) -> void:
 	for x: float in [-0.8, 0.8]:
 		for z: float in [-0.8, 0.8]:
 			geo.rod(Geo.material(Color(0.2, 0.16, 0.1), 1.0), 0.05, at + Vector3(x, -14.9, z), at + Vector3(x * 4.0, -9.0, z * 4.0), 5)
-	_instance(geo, "Balloon", false)
+	_instance(geo, &"Balloon", false)
 
 
 func _lamp(color: Color, radius: float, at: Vector3) -> MeshInstance3D:
@@ -451,7 +451,7 @@ func _build_stops() -> void:
 		for x: float in [-0.65, 0.65]:
 			geo.box(black, Vector3(0.42, 0.6, 3.2), pit * Vector3(0.3 + x, 0.3, 0), Vector3(0, turn, 0), 0.2)
 		geo.sphere(Geo.textured("concrete", Color(0.4, 0.3, 0.2), 0.7), 1.6, pit * Vector3(1.0, -0.2, 8.0), Vector3(1, 0.6, 1.5), 16)
-	_instance(geo, "Stops")
+	_instance(geo, &"Stops")
 
 
 func _build_crossing(geo: Geo, stop: Drive.Stop) -> void:
@@ -524,7 +524,7 @@ func _build_home() -> void:
 	var box := _drive.spot(_drive.length - 5.0, 2.2)
 	geo.rod(Geo.material(Color(0.3, 0.2, 0.12), 0.9), 0.04, box.origin, box * Vector3(0, 1.0, 0), 8)
 	geo.box(Geo.material(Color(0.75, 0.55, 0.06), 0.5), Vector3(0.36, 0.3, 0.24), box * Vector3(0, 1.1, 0), Vector3(0, yaw, 0), 0.04)
-	_instance(geo, "Home")
+	_instance(geo, &"Home")
 	var light := OmniLight3D.new()
 	light.position = garage * Vector3(-1.9, 2.3, 3.8)
 	light.light_color = Color(1.0, 0.75, 0.45)

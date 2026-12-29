@@ -232,7 +232,8 @@ func test_the_day_ends_with_a_balance_and_the_next_morning() -> void:
 	_view.drive.pedals = Vector2(0.0, 1.0)
 	await physics_frames(150)
 	check(_view.is_open and _player.in_menu, "Keine Tagesbilanz")
-	check("640" in _view._earned.text and _view._facts[0].text == "3", "Bilanz stimmt nicht: %s, %s" % [_view._earned.text, _view._facts[0].text])
+	# 640 verdient und 2 % für die ruhige Fahrt
+	check("653" in _view._earned.text and _view._facts[0].text == "3", "Bilanz stimmt nicht: %s, %s" % [_view._earned.text, _view._facts[0].text])
 	_tap(KEY_E)
 	await physics_frames(110)
 	check(not _view.is_open and not _player.in_menu, "Bilanz bleibt stehen")

@@ -4,14 +4,8 @@ extends RefCounted
 ## selbst, man gibt Gas und bremst. Passieren kann nichts: Kurz vor knapp bremst das Auto allein, das kostet nur Ruhe.
 ## Gebaut und gezeichnet wird in DriveScene, bedient in DriveView. Gleicher Tag, gleiche Fahrt.
 
-## Was unterwegs los ist; jeden Tag eins davon. after: ab diesem Tag.
-const EVENTS := {
-	&"frei": {"name": "Freie Fahrt", "after": 1},
-	&"trecker": {"name": "Trecker voraus", "after": 2},
-	&"bahn": {"name": "Bahnübergang", "after": 3},
-	&"baustelle": {"name": "Baustelle", "after": 4},
-	&"stau": {"name": "Feierabendverkehr", "after": 5},
-}
+## Was unterwegs los ist; jeden Tag eins davon. Dahinter steht der erste Tag, an dem es vorkommt.
+const EVENTS := {&"frei": 1, &"trecker": 2, &"bahn": 3, &"baustelle": 4, &"stau": 5}
 ## Abstand der Mitte der eigenen Spur von der Straßenmitte.
 const LANE := 1.75
 ## So lang ist ein Auto, und so viel Platz bleibt beim Anhalten.
@@ -104,7 +98,7 @@ func _init(day: int) -> void:
 
 ## Neues kommt an seinem ersten Tag, danach wechselt es ohne Wiederholung von einem Tag zum nächsten.
 static func pick(day: int) -> StringName:
-	var open := EVENTS.keys().filter(func(id: StringName) -> bool: return day >= int(EVENTS[id].after))
+	var open := EVENTS.keys().filter(func(id: StringName) -> bool: return day >= int(EVENTS[id]))
 	if open.size() < EVENTS.size():
 		return open[-1]
 	return open[(day * 2 + day / EVENTS.size()) % EVENTS.size()]

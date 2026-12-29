@@ -8,7 +8,7 @@ const CODE := "res://scripts"
 const CALLS := "(\\btr|\\btr_n|Words\\.of|Words\\.many)\\($"
 ## Nach diesen Anfängen steht kein Text für den Spieler: Namen von Knoten, Dateien, Gruppen, Schilder an der Wand.
 const SILENT := "(&|\\^|\\$|%|@\\w+\\(|\\b(instance|collider|get_node\\w*|has_node|find_child\\w*|load|set_shader_parameter|is_action\\w*" \
-		+ "|get_action\\w*|assert|push_\\w+|print\\w*|get_setting|has_section_key|set_meta|get_meta|has_meta|add_theme_\\w+|get_theme_\\w+" \
+		+ "|get_action\\w*|assert|push_\\w+|print\\w*|get_setting|get_environment|has_section_key|set_meta|get_meta|has_meta|add_theme_\\w+|get_theme_\\w+" \
 		+ "|_?sign_text|_?floor_text|_?wall_text|name :?=|compile|create_from_string|connect|emit_signal|add_task|contains)\\(?[^\"]*)$"
 ## Was in der Halle steht, bleibt deutsch: Das Lager steht in Deutschland. Auch Namen von Leuten, Firmen und Tasten im Code.
 const STAYS: Array[String] = ["Sauber fahren zahlt %s", "%d m ohne Anstoßen", "NORDHUB", "WA 3 EXPRESS", "Pick’n Pack", "Spielstand", "Baustelle", "EyeBlinkTop", "EyeBlinkBottom", "Eye", "MouthCorner", "Cheek", "InnerEyebrow", "OuterEyebrow", "ALPHA", "VERTEX.", "VERTEX +=", "Lager Simulator", "Lager ", "Version %s",

@@ -39,7 +39,7 @@ class Tile extends Button:
 		pressed.connect(action)
 		add_theme_stylebox_override("hover", Ui.box(Color(1, 1, 1, 0.13), Ui.RADIUS_SMALL, 4, Color(Ui.ACCENT, 0.8)))
 		var lines := Ui.column(self, 0)
-		lines.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 6)
+		lines.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 4)
 		_picture = TextureRect.new()
 		_picture.texture = picture
 		_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -49,7 +49,7 @@ class Tile extends Button:
 		lines.add_child(_picture)
 		_title = Ui.label(lines, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 		_name = title
-		_sub = Ui.label(lines, Ui.SMALL - 1)
+		_sub = Ui.label(lines, Ui.SMALL)
 		for line: Label in [_title, _sub]:
 			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			line.clip_text = true
@@ -103,15 +103,14 @@ class Tile extends Button:
 		_way.visible = shown and (_countdown == null or _countdown.size.x < 1.0)
 
 	func show_sub(text: String) -> void:
-		_write(_sub, text, Ui.SMALL - 1)
+		_write(_sub, text, Ui.SMALL)
 
-	## Lange Namen werden eine Spur kleiner statt abgeschnitten; die Kachel bleibt, wie sie ist.
+	## Lange Namen enden mit Punkten; die Kachel bleibt, wie sie ist.
 	func _write(label: Label, text: String, size: int) -> void:
 		if label.text == text:
 			return
 		label.text = text
-		while size > Ui.TINY - 3 and label.get_theme_font("font").get_string_size(tr(text), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > TILE.x - 12.0:
-			size -= 1
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		label.add_theme_font_size_override("font_size", size)
 
 	func show_badge(text: String, color: Color) -> void:
@@ -256,7 +255,7 @@ func _init(game: Game, pictures: Pictures) -> void:
 			arrow.add_theme_stylebox_override(state, Ui.box(Ui.RAISED if state == "normal" else Color(1, 1, 1, 0.16), 5, 0, Ui.EDGE))
 		arrow.pressed.connect(turn_page.bind(step))
 		pager.add_child(arrow)
-	_page_text = Ui.label(pager, Ui.SMALL - 1, Ui.MUTED)
+	_page_text = Ui.label(pager, Ui.SMALL, Ui.MUTED)
 	_page_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_page_text.set_anchors_and_offsets_preset(PRESET_CENTER_RIGHT)
 	_page_text.offset_left = -58.0
@@ -340,7 +339,7 @@ func _hint_row(rows: Node, list: Array) -> HBoxContainer:
 	hints.alignment = BoxContainer.ALIGNMENT_CENTER
 	for hint: Array in list:
 		for cap: String in (hint[0] as String).split("  "):
-			Ui.key(hints, cap, Ui.SMALL - 1)
+			Ui.key(hints, cap, Ui.SMALL)
 		var text := Ui.label(hints, Ui.SMALL, Ui.MUTED)
 		text.text = hint[1]
 		var apart := StyleBoxEmpty.new()
