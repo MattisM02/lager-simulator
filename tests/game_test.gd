@@ -3355,6 +3355,11 @@ func test_whole_cool_room_opens_its_shutter() -> void:
 	_player.global_position = Vector3(0, 0.05, 16)
 	await physics_frames(120)
 	check(room.opened == 0.0 and not room._stop.disabled, "Tor geht nicht wieder zu")
+	# Die Wege des Personals führen durch das Tor.
+	_game.progress.owned[&"personal"] = 1
+	var crew: Crew = _game.get_children().filter(func(node: Node) -> bool: return node is Crew)[0]
+	await physics_frames(120)
+	check(not crew._grid.path(Vector3(-28, 0, -14), Vector3(-28, 0, -24)).is_empty(), "Das Personal findet nicht in die Kühle")
 
 
 ## Jedes vorgesehene Regal passt, ohne eine Säule, einen Weg oder ein anderes zu berühren.

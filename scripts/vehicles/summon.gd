@@ -130,6 +130,8 @@ func _look_for_way() -> void:
 	_slow_for = 0.0
 	_last = jack.global_position
 	_grid.skip = [jack.get_rid()]
+	if _game.hall.cool_room:
+		_grid.skip.append(_game.hall.cool_room.door())
 	_grid.scan(_game.hall.room_rect())
 
 

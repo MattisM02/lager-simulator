@@ -30,6 +30,11 @@ static func walls() -> Array[Rect2]:
 			Rect2(area.end.x - WALL, area.position.y, WALL, area.size.y)]
 
 
+## Der Körper des Rolltors, für die Wegsuche.
+func door() -> RID:
+	return (_stop.get_parent() as StaticBody3D).get_rid()
+
+
 func _ready() -> void:
 	var low := Geo.new()
 	var upper := Geo.new()
