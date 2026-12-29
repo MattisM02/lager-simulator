@@ -679,8 +679,15 @@ func copy() -> Stack:
 
 ## Findet ein Griff dieser Ware noch irgendwo guten Halt?
 func has_room(good: StringName, count: int) -> bool:
-	return pieces.any(func(piece: Piece) -> bool: return piece.good == good and piece.count + count <= grip(good) and is_free(piece)) \
-			or copy().place(good, count) != null
+	return open_grip(good, count) != null or copy().place(good, count) != null
+
+
+## Ein angebrochener Griff dieser Ware, in den noch count Packungen passen, oder null.
+func open_grip(good: StringName, count: int) -> Piece:
+	for piece in pieces:
+		if piece.good == good and piece.count + count <= grip(good) and is_free(piece):
+			return piece
+	return null
 
 
 ## Wohin dieser Griff kann, sodass danach auch der Rest des Auftrags noch passt. null, wenn er jetzt nirgends hin soll:

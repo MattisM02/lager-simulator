@@ -559,7 +559,8 @@ func _next_place(pallet: Pallet, good: StringName) -> Stack.Piece:
 	var lines: Dictionary = order.lines if order and order.is_stacked() else {}
 	var count := mini(_player.carried.count(good), Stack.grip(good))
 	return _once(&"platz", [pallet, stack.mark(), good, count, lines.hash()], func() -> Stack.Piece:
-		return stack.place(good, count, 0, lines))
+		var begun := stack.open_grip(good, count)
+		return begun if begun else stack.place(good, count, 0, lines))
 
 
 ## Rechnet nur neu, wenn sich am Schlüssel etwas geändert hat. Sonst misst man bei den Bildzeiten den Bot statt des Spiels.

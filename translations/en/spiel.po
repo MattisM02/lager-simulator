@@ -529,9 +529,6 @@ msgstr "four order pickers"
 msgid "+%d %% Gehtempo"
 msgstr "+%d%% walking speed"
 
-msgid "%d Kisten tragen"
-msgstr "Carry %d crates"
-
 msgid "%d Aufträge, alle %d s"
 msgstr "%d orders, every %d s"
 
@@ -730,15 +727,6 @@ msgstr "E  Drive the %s"
 
 msgid "E  %s abstellen   ·   %s%s"
 msgstr "E  Put down %s   ·   %s%s"
-
-msgid "E  %s zurücknehmen   ·   %s%s"
-msgstr "E  Take back %s   ·   %s%s"
-
-msgid "E  %s nehmen   ·   %s%s"
-msgstr "E  Take %s   ·   %s%s"
-
-msgid "halten für mehr"
-msgstr "hold for more"
 
 msgid "nach rechts"
 msgstr "to the right"

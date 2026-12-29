@@ -33,7 +33,7 @@ const ROW_BONUS := 0.02
 ## Lagen je voller Palette, vier Kisten je Lage: sieben Lagen sind samt Holz 1,82 m hoch.
 ## Gepackte Paletten sind immer 1,8 bis 2 m hoch.
 const PALLET_LAYERS := 7
-## So viele Kisten nimmt oder stellt ein Griff, wenn man so viele tragen kann.
+## In solchen Schritten bestellen Kunden Obst: immer eine volle Lage.
 const GRIP_CRATES := 4
 
 # --- Stapeln von Regalware ---
@@ -82,8 +82,6 @@ const SET_BULKY := 0.3
 const SET_DOWN := 0.5
 ## So viel näher (m) zählt eine Packung am Boden gegenüber Scherben daneben.
 const HEAP_FIRST := 0.6
-## So viele Griffe trägt man ohne Tragegurt; er bringt je zwei Kisten einen dazu.
-const CARRIED_GRIPS := 2
 ## Der Wegweiser schickt erst das Fahrzeug nachholen, wenn die Ware so weit davon weg liegt (m) und es bei allem,
 ## was noch fehlt, zusammen so viel Weg spart (m, je Gang einmal gezählt).
 const RIDE_FROM := 12.0
@@ -370,9 +368,8 @@ const JUMP_LOADED := 0.25
 const LEAP := {"dip": 0.13, "push": 0.2, "tuck": 0.27, "tuck_run": 0.2, "split": 0.75, "reach": 0.24, "toes": 0.55,
 	"arms_back": 0.7, "arms_up": 1.7, "follow": 13.0, "sprint": 4.5,
 	"soft_from": 1.4, "depth": 0.05, "deepest": 0.36, "give": 0.1, "rise": 0.22, "camera": 0.35}
-## So viele Kisten trägt man ohne Tragegurt, und so viele mehr mit jeder Stufe davon.
-const MAX_CARRIED := 4
-const CARRY_STEP := 2
+## Man trägt immer genau eine Verpackungseinheit. Mit jeder Stufe Tragegurt geht man mit ihr in der Hand so viel schneller.
+const LADEN_STEP := 0.15
 ## Haltungen beim Tragen (siehe HoldPose), die erste passende gilt. Passt, wenn die Form stimmt ([] = jede), höchstens most
 ## Packungen mit zusammen höchstens kg und wide m Breite je Packung.
 ## height: Höhe des Bodens der Ware, gap: Abstand vor der Körpermitte, side: Versatz nach rechts (m). left, right: wo die Hand
@@ -658,7 +655,7 @@ const UPGRADES := {
 	&"schuhe": {"name": "Leichte Schuhe", "area": &"mobil", "base": 180, "growth": 1.55, "max": 8, "level": 1,
 			"words": "gehen laufen tempo schneller shoes walk speed faster"},
 	&"tragen": {"name": "Tragegurt", "area": &"mobil", "base": 400, "growth": 2.6, "max": 3, "level": 2,
-			"words": "kisten mehr packen carry crates more pack"},
+			"words": "kisten gehen schneller last carry crates walk faster load"},
 	&"sprint": {"name": "Sprinter", "area": &"mobil", "base": 500, "growth": 2.5, "max": 2, "level": 7, "needs": {&"schuhe": 2}, "rival": &"ausdauer",
 			"words": "rennen schneller tempo run sprint fast"},
 	&"ausdauer": {"name": "Langer Atem", "area": &"mobil", "base": 500, "growth": 2.5, "max": 2, "level": 7, "needs": {&"schuhe": 2}, "rival": &"sprint",
@@ -668,7 +665,7 @@ const UPGRADES := {
 	&"rutschen": {"name": "Weiter rutschen", "area": &"mobil", "base": 400, "growth": 2.5, "max": 2, "level": 8, "needs": {&"schuhe": 1},
 			"words": "rutschen ducken gleiten slide crouch glide"},
 	&"griff": {"name": "Flinke Hände", "area": &"mobil", "base": 400, "growth": 2.0, "max": 3, "level": 6, "needs": {&"tragen": 1},
-			"words": "packen greifen schneller kisten hands grab pack faster"},
+			"words": "packen greifen reichweite weiter kisten hands grab pack reach"},
 	# Ameise
 	&"ameise_tempo": {"name": "Flotte Ameise", "area": &"ameise", "base": 600, "growth": 2.0, "max": 3, "level": 4,
 			"words": "motor tempo schneller fahren antrieb speed fast drive engine"},
@@ -729,8 +726,8 @@ const SPRINT_STEP := 0.2
 const BREATH_STEP := 0.6
 ## Weiter rutschen: so viel weiter.
 const SLIDE_STEP := 0.4
-## Flinke Hände: so viel schneller folgen bei gehaltener Taste die Griffe.
-const HANDS_STEP := 0.3
+## Flinke Hände: so viele Meter weiter reicht man beim Nehmen und Ablegen.
+const ARM_STEP := 0.4
 ## Teamgeist: so viele Sekunden länger hält Anspornen. Guter Lauf: so viele Sekunden länger hält die Serie.
 const BOOST_STEP := 15.0
 const STREAK_LONGER := 40.0

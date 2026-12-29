@@ -11,7 +11,7 @@ in die dritte Person und die Ich-Perspektive.
 ## Stand
 Spielbarer Prototyp mit einem kompletten Ablauf:
 1. Leere Palette mit der Ameise vom Stapel „Leerpaletten" holen (rückwärts einfahren, R). Ein zweiter Stapel steht quer zwischen den Warenausgängen: nach dem Verladen kurz ausfahren und gerade zurücksetzen.
-2. Mit der Ameise die Obstreihen in Schlangenlinie abfahren, absteigen und Kisten laut Auftrag auf die Palette packen (E, bis zu vier auf einen Griff). Zettel und Wegweiser folgen dem Weg.
+2. Mit der Ameise die Obstreihen in Schlangenlinie abfahren, absteigen und Kisten laut Auftrag auf die Palette packen (E, immer genau eine Einheit in der Hand; E vor ihrer Palette legt sie zurück). Zettel und Wegweiser folgen dem Weg.
 3. In der Bahn des Auftrags (WA 1 oder WA 2) absetzen (F) - es gibt Geld.
 4. In der Planung (Tab) Ware nachbestellen, Bodenreihen und Fahrzeuge kaufen, die Halle erweitern.
 5. Lieferungen aus dem Wareneingang mit Ameise oder Stapler auf freie Plätze in den Reihen stellen.
@@ -40,7 +40,7 @@ Rundherum:
 - Volle, ebene Lagen bringen Trinkgeld, ein dichter, heiler Stapel eine Prämie, im Verband etwas mehr; Eingedrücktes kostet
 - Aufträge mischen mit der Lagerstufe mehr Formen und Sorten und weniger Gleiches
 - Lagerart je Ware: `"store"` in `scripts/warehouse/goods.gd` steht auf `&"boden"` oder `&"regal"`. Regale gibt es zu kaufen, sobald eine Ware hineingehört
-- Lagen, Kisten je Griff, Gangbreite, Sorten und Löhne: benannte Werte in `scripts/game/balance.gd`
+- Lagen, Kisten je bestellter Lage, Gangbreite, Sorten und Löhne: benannte Werte in `scripts/game/balance.gd`
 - Die Planung beginnt mit Bodenreihe, Ameise und Ware; nach dem ersten Auftrag kommen die übrigen Kacheln dazu
 - Zielhilfe am Stapler: Pfeile an der Gabel zeigen, wohin die Last muss; ein Haken heißt Punktlandung
 - BT: Quersitz-Niederhubwagen, Rumpf rund 2 m hoch und 1 m breit. Man sitzt auf 1,8 m quer zur Fahrtrichtung; er fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware. Wechselt die Fahrtrichtung, geht der Blick einmal mit (Einstellung „In Paletten einfahren: Lenkhilfe“). „Ameise rufen“ holt ihn nicht

@@ -381,3 +381,24 @@ msgstr "later"
 
 msgid "umstapeln"
 msgstr "restack"
+
+msgid "E  %s zurücknehmen   ·   %s"
+msgstr "E  Take back %s   ·   %s"
+
+msgid "E  %s nehmen   ·   %s"
+msgstr "E  Take %s   ·   %s"
+
+msgid "E  %s abstellen   ·   %s"
+msgstr "E  Put down %s   ·   %s"
+
+msgid "E  %s zurücklegen"
+msgstr "E  Put back %s"
+
+msgid "Falsche Ware: %s gehört nicht hierher"
+msgstr "Wrong goods: %s does not belong here"
+
+msgid "+%d %% Gehtempo mit Ware in der Hand"
+msgstr "+%d %% walking speed while carrying"
+
+msgid "+%s m Reichweite"
+msgstr "+%s m reach"

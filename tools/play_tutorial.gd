@@ -61,9 +61,17 @@ func _run() -> void:
 			_lazy = 60 * 25 if "traege" in args else 0
 		await _listen_to(tour.matze, "nah" in args)
 		_watch_view(tour.matze)
+		if _step >= 0 and Tutorial.STEPS[_step].id == &"verladen" and _frame % 600 == 0 and _player.vehicle:
+			print("%5.1f s  Ameise bei %s, Drehung %.0f°, Matze %s" % [_frame / 60.0, _player.vehicle.global_position.snappedf(0.1), rad_to_deg(_player.vehicle.global_rotation.y), tour.matze.position.snappedf(0.1)])
 		_lazy -= 1
 		if _lazy > 0:
 			_move(&"")
+		elif _hud._shop.is_open and not tour.sells():
+			_press -= 1
+			if _press == 0:
+				_release()
+			if _frame % 60 == 0:
+				_tap("Escape", 3)
 		elif not _buy_aisle():
 			_play()
 		await _note()
