@@ -118,7 +118,7 @@ var learned := {}
 var rows := 0
 var stats := {&"shipped": 0, &"stacked": 0, &"crates": 0, &"earned": 0, &"best_streak": 0,
 		&"stored": 0, &"precise": 0, &"gripped": 0, &"driven": 0, &"bought": 0,
-		&"own": 0, &"rushed": 0, &"tours": 0, &"parcels": 0, &"swift": 0, &"clean": 0}
+		&"own": 0, &"rushed": 0, &"tours": 0, &"parcels": 0, &"swift": 0, &"clean": 0, &"stowed": 0}
 ## Wie oft man schon umgezogen ist, die dabei gesammelten Sterne und der Umsatz am jetzigen Ort.
 var site := 0
 var stars := 0
@@ -225,6 +225,7 @@ func effect(id: StringName, at: int) -> String:
 		&"fluegel": return tr("+%s €/s von allein") % Ui.amount(_wing_income(at)) if at else tr("noch ein Bauplatz")
 		&"solar": return tr("+%s €/s aus Strom") % Ui.amount(_solar_income(at)) if at else tr("leeres Dach")
 		&"bahn": return tr("+%s €/s von der Bahn") % Ui.amount(_belt_income(at)) if at else tr("freie Hallendecke")
+		&"einlagerer": return tr("räumt den Wareneingang leer") if at else tr("du lagerst selbst ein")
 		&"einkaeufer": return tr("bestellt fehlende Ware") if at else tr("du bestellst selbst")
 	return ""
 

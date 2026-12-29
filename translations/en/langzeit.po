@@ -231,3 +231,18 @@ msgstr "Day record: %d %s"
 
 msgid "Sammlung"
 msgstr "Collection"
+
+msgid "Einlagerer"
+msgstr "Stower"
+
+msgid "räumt den Wareneingang leer"
+msgstr "clears the inbound area"
+
+msgid "du lagerst selbst ein"
+msgstr "you put stock away yourself"
+
+msgid "%s räumt jetzt den Wareneingang leer"
+msgstr "%s now clears the inbound area"
+
+msgid "Kein Fach frei!"
+msgstr "No free slot!"

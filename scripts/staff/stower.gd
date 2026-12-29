@@ -1,0 +1,450 @@
+class_name Stower
+extends Node3D
+## Der Einlagerer: fährt mit seinem Stapler Paletten aus dem Wareneingang in freie Fächer.
+## Er ist wie das übrige Personal kein Hindernis, hält aber vor Leuten, Fahrzeugen und Ware an.
+## Prämie gibt es nur fürs eigene Einlagern: Wer schneller ist als er, verdient daran.
+## Alles, was ihn ausmacht, steht hier. Der Host rechnet, beim Gast ist remote wahr und follow() zeigt nur (siehe shared()).
+
+enum Step {DRIVE, LIFT, SLIDE, GRAB, DROP}
+
+const NAME := "Rosa"
+## So viel Platz braucht er ringsum.
+const ROOM := Vector3(1.4, 1.2, 1.4)
+const MASK := Layers.SOLID | Layers.LOOSE | Layers.PLAYER
+## So weit vor der Palette richtet er sich aus. Die Lastmitte liegt 1,5 m vor seiner Mitte.
+const RUN_UP := 1.45
+## Wo er wartet: der erste freie Platz. Auf dem letzten, im Fahrweg, darf nie ein Regal stehen.
+const HOMES: Array[Vector3] = [Vector3(-7.4, 0, -14.6), Vector3(-7.4, 0, -11.0), Vector3(-1.6, 0, -14.6)]
+const TRAVEL_HEIGHT := 0.15
+## So hoch hebt er die Palette über das Fach, bevor er hineinfährt.
+const CLEARANCE := 0.1
+## Höchstens so viele Ziele prüft er auf einmal, sonst stockt das Bild.
+const TRIES := 4
+## So weit voraus schaut er auf seinem Weg, und so breit ist, was dort nicht stehen darf. Schmaler als ROOM:
+## Wo er laut Wegenetz durchkommt, hält ihn dann auch nichts auf.
+const SIGHT: Array[float] = [0.8, 1.6, 2.4]
+const FRONT := Vector3(1.0, 1.0, 1.0)
+
+var truck: Forklift
+var remote := false
+var _game: Game
+var _grid := WalkGrid.new(ROOM, MASK, 500)
+var _avatar := Avatar.new()
+var _speech := Speech.new()
+## Was noch zu tun ist, der Reihe nach: [Step, …].
+var _steps: Array[Array] = []
+## Die Palette, um die es geht, und das Fach, in das sie soll: {rack, index} oder leer.
+var _pallet: Pallet
+var _slot := {}
+var _way := PackedVector3Array()
+var _scanned := false
+var _pause := 0.0
+var _blocked := 0.0
+var _full := false
+
+
+func _init(game: Game) -> void:
+	name = "Stower"
+	_game = game
+
+
+func _ready() -> void:
+	add_child(_grid)
+
+
+func is_hired() -> bool:
+	return _game.progress.count(&"einlagerer") > 0
+
+
+## Was er gerade auf der Gabel hat, als Liste.
+func cargo() -> Array[Pallet]:
+	var result: Array[Pallet] = []
+	if truck and is_instance_valid(truck.load_pallet) and truck.load_pallet.is_in_group("pallets"):
+		result.append(truck.load_pallet)
+	return result
+
+
+## Das Fach, in das er seine Palette gerade bringt: Im Spielstand steht sie schon dort.
+func brings(rack: Store, index: int) -> Pallet:
+	return cargo()[0] if _slot and _slot.rack == rack and _slot.index == index and cargo() and _is_open(_slot) else null
+
+
+## Ohne Ziel wird sie dort gespeichert, wo er gerade steht.
+func strays() -> Array[Pallet]:
+	return [] as Array[Pallet] if _slot and _is_open(_slot) else cargo()
+
+
+## Wo er ist und was er trägt, für die Mitspieler.
+func shared() -> Dictionary:
+	if truck == null:
+		return {}
+	return {"at": truck.position, "yaw": truck.rotation.y, "fork": truck.fork_height, "load": cargo()[0].data() if cargo() else null}
+
+
+func follow(state: Dictionary) -> void:
+	if state.is_empty():
+		return
+	_hire()
+	truck.position = state.at
+	truck.rotation.y = state.yaw
+	_set_fork(state.fork)
+	if (state.load != null) != (truck.load_pallet != null):
+		if state.load == null:
+			truck.load_pallet.queue_free()
+			truck.load_pallet = null
+		else:
+			var held := Pallet.create()
+			held.fill(state.load)
+			truck.grab(held)
+			held.remove_from_group("pallets")
+
+
+func _hire() -> void:
+	if truck:
+		return
+	truck = Forklift.new()
+	truck.position = HOMES[-1]
+	truck.rotation.y = PI
+	add_child(truck)
+	# Er fährt auf Wegen statt mit Physik, und niemand sonst steigt hier auf.
+	truck.set_physics_process(false)
+	truck.collision_layer = 0
+	truck.remove_from_group("vehicles")
+	_avatar.outfit = Crew.outfit(4).merged({"hat_color": Color(0.5, 0.05, 0.05), "hat": &"kappe", "hair": Color(0.12, 0.06, 0.03, 0.9), "age": 0.35}, true)
+	_avatar.position = truck.seat
+	truck.body.add_child(_avatar)
+	_speech.position.y = 2.6
+	truck.add_child(_speech)
+	_speech.hide()
+
+
+func _process(_delta: float) -> void:
+	if truck:
+		_avatar.update(truck, 0.0, false, 0.0, false)
+
+
+func _physics_process(delta: float) -> void:
+	if truck:
+		truck._animate(delta)
+	if remote:
+		return
+	if not is_hired():
+		return
+	_hire()
+	truck.speed = 0.0
+	_pause = maxf(_pause - delta, 0.0)
+	if _steps:
+		_work(delta)
+	elif _pause == 0.0:
+		_think()
+
+
+# --- Entscheiden --------------------------------------------------------------------------------
+
+
+func _think() -> void:
+	if not _scanned:
+		_scanned = true
+		_grid.scan(_game.hall.floor_rect())
+		return
+	if _grid.is_scanning() or not _grid.is_usable():
+		return
+	_scanned = false
+	_pause = Balance.STOWER.rest
+	if cargo():
+		# Das Fach ist weg, etwa weil jemand schneller war: ein anderes suchen, sonst warten.
+		_slot = _best_slot(truck.load_pallet, truck.position)
+		if _slot:
+			_plan_drop()
+		_tell_full(_slot.is_empty())
+		return
+	_pallet = null
+	_slot = {}
+	# Vor der Ansage fängt niemand an.
+	if not _game.day.is_before_work():
+		var waiting := _waiting()
+		var tries := 0
+		var full := false
+		for pallet in waiting:
+			var slot := _best_slot(pallet, pallet.global_position)
+			full = full or slot.is_empty()
+			if slot.is_empty():
+				continue
+			var ends := _ends(pallet.global_transform)
+			for end in ends:
+				tries += 1
+				if tries > TRIES * 2:
+					break
+				var way := _way_to(end.at)
+				if way:
+					_tell_full(false)
+					_pallet = pallet
+					_slot = slot
+					_way = way
+					_steps = [[Step.DRIVE, end.at], [Step.LIFT, 0.0, end.yaw], [Step.SLIDE, end.goal], [Step.GRAB], [Step.LIFT, TRAVEL_HEIGHT, end.yaw],
+							[Step.SLIDE, end.at]]
+					return
+		if waiting:
+			_tell_full(full)
+	for home in HOMES:
+		if not _grid.is_free(home):
+			continue
+		if truck.position.distance_to(home) > 1.0:
+			_way = _way_to(home)
+			if _way:
+				_steps = [[Step.DRIVE, home], [Step.LIFT, 0.0, PI]]
+		return
+
+
+func _plan_drop() -> void:
+	var place: Transform3D = _slot.rack.slot_transform(_slot.index)
+	for end in _ends(place):
+		_way = _way_to(end.at)
+		if _way:
+			_steps = [[Step.DRIVE, end.at], [Step.LIFT, place.origin.y + CLEARANCE, end.yaw], [Step.SLIDE, end.goal], [Step.DROP], [Step.SLIDE, end.at],
+					[Step.LIFT, 0.0, end.yaw]]
+			return
+	_slot = {}
+
+
+## Was noch im Wareneingang steht und niemand braucht, das Nächste zuerst.
+func _waiting() -> Array[Pallet]:
+	var result: Array[Pallet] = []
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.brings_bonus() and not pallet.crates.is_empty() and Hall.INBOUND_AREA.has_point(Vector2(pallet.global_position.x, pallet.global_position.z)) \
+				and not is_needed(pallet):
+			result.append(pallet)
+	var at := truck.position
+	result.sort_custom(func(one: Pallet, other: Pallet) -> bool:
+		return one.global_position.distance_squared_to(at) < other.global_position.distance_squared_to(at))
+	return result
+
+
+## Steht jemand davor, oder fehlt dem eigenen angefangenen Auftrag genau diese Ware und sie liegt sonst nirgends?
+func is_needed(pallet: Pallet) -> bool:
+	if _game.player.global_position.distance_to(pallet.global_position) < Balance.STOWER.keep_off:
+		return true
+	var work := Guide.left_work(_game)
+	if work.is_empty():
+		return false
+	for good: StringName in pallet.contents():
+		if (work.order as Order).lines.get(good, 0) > work.have.get(good, 0) \
+				and not _game.sources_of(good).any(func(other: Pallet) -> bool: return other.rack != null):
+			return true
+	return false
+
+
+## Unten vor oben, damit alle ohne Stapler herankommen, dann neben gleicher Ware, dann nah.
+func _best_slot(pallet: Pallet, from: Vector3) -> Dictionary:
+	var good := pallet.crates[0] if pallet.crates else &""
+	var found := []
+	for store: Store in get_tree().get_nodes_in_group("stores"):
+		if not store.takes(pallet):
+			continue
+		var bonus := 15.0 if store.amount_of(good) > 0 else 0.0
+		for index in store.slots.size():
+			if store.slots[index] == null:
+				var place := store.slot_transform(index).origin
+				found.append([place.y * 1000.0 + Vector2(place.x - from.x, place.z - from.z).length() - bonus, store, index])
+	found.sort_custom(func(one: Array, other: Array) -> bool: return one[0] < other[0])
+	for entry: Array in found:
+		if _ends((entry[1] as Store).slot_transform(entry[2])):
+			return {"rack": entry[1], "index": entry[2]}
+	return {}
+
+
+func _is_open(slot: Dictionary) -> bool:
+	return is_instance_valid(slot.rack) and (slot.rack as Store).is_inside_tree() and (slot.rack as Store).slots[slot.index] == null
+
+
+## Von welcher Seite er an einen Platz herankommt: [{at, goal, yaw}], erst ausrichten in at, dann gerade bis goal.
+func _ends(place: Transform3D) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for side: float in [1.0, -1.0]:
+		var out := (place.basis.z * side).normalized()
+		var floor_at := Vector3(place.origin.x, 0, place.origin.z)
+		var goal := floor_at - out * truck.load_z
+		if _grid.is_free(goal + out * RUN_UP):
+			result.append({"at": goal + out * RUN_UP, "goal": goal, "yaw": atan2(out.x, out.z)})
+	return result
+
+
+## Leer, wenn es keinen freien Weg gibt: WalkGrid führt sonst notfalls quer durch die Regale.
+func _way_to(goal: Vector3) -> PackedVector3Array:
+	var way := _grid.path(truck.position, goal)
+	for i in range(1, way.size()):
+		var length := way[i - 1].distance_to(way[i])
+		for k in ceili(length / 0.3):
+			var at := way[i - 1].move_toward(way[i], k * 0.3)
+			if at.distance_to(truck.position) > 1.5 and at.distance_to(goal) > 1.0 and not _grid.is_free(at):
+				return PackedVector3Array()
+	return way
+
+
+func _tell_full(full: bool) -> void:
+	if full and not _full:
+		_speech.show_text(tr("Kein Fach frei!"))
+		_speech.show()
+		var tween := create_tween()
+		tween.tween_method(_speech.fade, 0.0, 1.0, 0.15)
+		tween.tween_interval(3.0)
+		tween.tween_method(_speech.fade, 1.0, 0.0, 0.3)
+		tween.tween_callback(_speech.hide)
+	_full = full
+
+
+# --- Fahren -------------------------------------------------------------------------------------
+
+
+func _work(delta: float) -> void:
+	var step := _steps[0]
+	# Bis er sie auf der Gabel hat, kann sie jeder nehmen: Dann lässt er sie.
+	if _pallet and not cargo() and _steps.any(func(one: Array) -> bool: return one[0] == Step.GRAB):
+		if not is_instance_valid(_pallet) or not _pallet.is_in_group("pallets") or not _pallet.brings_bonus() or is_needed(_pallet):
+			_give_up()
+			return
+	if _slot and cargo() and step[0] == Step.DRIVE and not _is_open(_slot):
+		# Unterwegs zugestellt: gleich ein anderes Fach suchen.
+		_slot = {}
+		_steps.clear()
+		_pause = 0.0
+		return
+	match step[0]:
+		Step.DRIVE:
+			_drive(step[1], delta)
+		Step.LIFT:
+			if _waits(truck.position, Vector3(1.6, 1.0, 1.6), delta) or not _turn_to(step[2], delta):
+				return
+			_set_fork(move_toward(truck.fork_height, step[1], Vehicle.FORK_SPEED * _game.progress.fork_factor() * delta))
+			if is_equal_approx(truck.fork_height, step[1]):
+				_steps.pop_front()
+		Step.SLIDE:
+			_slide(step[1], delta)
+		Step.GRAB:
+			truck.grab(_pallet)
+			_steps.pop_front()
+		Step.DROP:
+			_drop()
+
+
+func _drive(goal: Vector3, delta: float) -> void:
+	if _way.is_empty():
+		_steps.pop_front()
+		return
+	var next := _way[0]
+	var gap := next - truck.position
+	if gap.length() < 0.05:
+		_way.remove_at(0)
+		return
+	if not _is_way_clear():
+		_blocked += delta
+		if _blocked > Balance.STOWER.patience:
+			# Neu nachsehen: Der Weg führt dann um das Hindernis herum.
+			_blocked = 0.0
+			_steps.clear()
+			_pause = 0.0
+		return
+	_blocked = 0.0
+	var yaw := atan2(-gap.x, -gap.z)
+	_turn_to(yaw, delta)
+	# In der Kurve langsamer, damit er nicht seitlich rutscht.
+	var off := absf(angle_difference(truck.rotation.y, yaw))
+	_move(next, _pace() * clampf(1.0 - off / 0.7, 0.0, 1.0) * (0.5 if truck.position.distance_to(goal) < 1.5 else 1.0), delta)
+
+
+func _slide(goal: Vector3, delta: float) -> void:
+	var gap := goal - truck.position
+	if _waits(truck.position + gap.normalized() * 1.4, FRONT, delta):
+		return
+	_move(goal, _pace() * 0.4, delta)
+	if truck.position.distance_to(goal) < 0.01:
+		_steps.pop_front()
+
+
+func _move(goal: Vector3, pace: float, delta: float) -> void:
+	var before := truck.position
+	truck.position = truck.position.move_toward(goal, pace * delta)
+	truck.speed = (truck.position - before).dot(-truck.global_basis.z) / delta
+
+
+func _pace() -> float:
+	return Balance.STOWER.speed * _game.progress.drive_factor()
+
+
+func _turn_to(yaw: float, delta: float) -> bool:
+	truck.rotation.y = rotate_toward(truck.rotation.y, yaw, deg_to_rad(Balance.STOWER.turn) * delta)
+	return absf(angle_difference(truck.rotation.y, yaw)) < 0.005
+
+
+func _set_fork(height: float) -> void:
+	truck.fork_height = height
+	truck.fork.position.y = height
+
+
+## Steht auf den nächsten Metern des Wegs jemand oder etwas?
+func _is_way_clear() -> bool:
+	for far in SIGHT:
+		var at := truck.position
+		for next in _way:
+			var length := at.distance_to(next)
+			at = at.move_toward(next, far)
+			far -= length
+			if far <= 0.0:
+				break
+		if _is_taken(at, FRONT, MASK & ~Layers.WORLD):
+			return false
+		for member in _game.crew.members():
+			if not member.is_resting() and Vector2(member.global_position.x - at.x, member.global_position.z - at.z).length() < 0.9:
+				return false
+	return true
+
+
+## Beim Rangieren wartet er auf Leute und Fahrzeuge, aber nicht ewig: Sonst stünde er dort, bis man den BT wegfährt.
+func _waits(at: Vector3, room: Vector3, delta: float) -> bool:
+	if not _is_taken(at, room, Layers.PLAYER | Layers.VEHICLE):
+		_blocked = 0.0
+		return false
+	_blocked += delta
+	return _blocked < Balance.STOWER.patience * 3.0
+
+
+func _is_taken(at: Vector3, room: Vector3, mask: int) -> bool:
+	var query := PhysicsShapeQueryParameters3D.new()
+	var box := BoxShape3D.new()
+	box.size = room
+	query.shape = box
+	query.collision_mask = mask
+	query.transform = Transform3D(truck.global_basis, at + Vector3.UP * 0.75)
+	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+## Lässt den Auftrag liegen. Steckt er schon zwischen den Paletten, fährt er erst gerade zurück.
+func _give_up() -> void:
+	_pallet = null
+	_slot = {}
+	var back: Array = _steps[-1]
+	var inside: bool = _steps[0][0] in [Step.SLIDE, Step.GRAB]
+	_steps.clear()
+	if inside and back[0] == Step.SLIDE:
+		_steps = [back]
+
+
+func _drop() -> void:
+	if not cargo():
+		# Das Personal hat unterwegs die letzte Kiste davon verpackt.
+		truck.load_pallet = null
+		_steps.pop_front()
+		return
+	if not _is_open(_slot):
+		# Zurück in die Gasse, dort sucht er neu.
+		_steps = [_steps[1], [Step.LIFT, TRAVEL_HEIGHT, truck.rotation.y]]
+		_slot = {}
+		return
+	var pallet := truck.load_pallet
+	truck._drop(_slot.rack.slot_transform(_slot.index), _slot)
+	pallet.reparent(_game)
+	pallet.fresh = false
+	pallet.show_bonus()
+	_game.progress.stats[&"stowed"] = _game.progress.stat(&"stowed") + 1
+	_slot = {}
+	_steps.pop_front()

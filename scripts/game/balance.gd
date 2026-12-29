@@ -228,6 +228,9 @@ const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration
 	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.8, "curve": 0.62}
 const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6,
 	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9, "curve": 0.58}
+## Der Einlagerer (Stower). speed in m/s, turn in Grad je Sekunde, beide ohne Ausbauten. rest: Sekunden zwischen zwei Paletten.
+## patience: So lange wartet er vor einem Hindernis. keep_off: So nah an der Palette steht man, wenn man sie selbst nehmen will.
+const STOWER := {"speed": 2.2, "turn": 100.0, "rest": 1.5, "patience": 4.0, "keep_off": 2.2}
 ## Anteil vom Tempo mit ganz gehobener Gabel; was die Ladung ausmacht, steht unter LOAD_*.
 const RAISED_PACE := 0.45
 ## Die Handbremse greift so viel stärker, das Lenkrad geht so viel schneller zurück als hinein.
@@ -273,6 +276,7 @@ const UPGRADES := {
 	&"ruf": {"name": "BT auf Ruf", "group": "Selbst arbeiten", "base": 1200, "growth": 1.0, "max": 3, "level": 7, "after": &"tragen", "prices": [1200, 5000, 25000], "levels": [7, 12, 17]},
 	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
 	&"bahn": {"name": "Förderbahn", "group": "Personal", "base": 60000, "growth": 1.25, "max": 20, "level": 20, "after": &"einkaeufer"},
+	&"einlagerer": {"name": "Einlagerer", "group": "Personal", "base": 45000, "growth": 1.0, "max": 1, "level": 12},
 	&"fluegel": {"name": "Zweite Halle", "group": "Personal", "base": 12000, "growth": 1.9, "max": 5, "level": 12},
 }
 ## Was jede Stufe eines Ausbaus bringt. Die ersten drei wirken mit jeder Stufe als Faktor auf das

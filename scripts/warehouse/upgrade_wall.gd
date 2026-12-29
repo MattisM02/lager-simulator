@@ -15,7 +15,7 @@ const AFFORDABLE := Color(0.45, 1.0, 0.5)
 const TOO_DEAR := Color(0.62, 0.66, 0.72)
 
 ## Je Ausbau: Plätze nebeneinander und übereinander.
-## Das Express-Tor fehlt hier: Es ist selbst in der Halle zu sehen.
+## Express-Tor und Einlagerer fehlen hier: Sie sind selbst in der Halle zu sehen.
 const GRID := {
 	&"vertraege": Vector2i(10, 3), &"schuhe": Vector2i(4, 2), &"tragen": Vector2i(3, 1), &"auftraege": Vector2i(5, 2),
 	&"personal": Vector2i(4, 2), &"einkauf": Vector2i(5, 2), &"antrieb": Vector2i(3, 2), &"schulung": Vector2i(6, 2),
