@@ -247,10 +247,18 @@ func test_duty_restocks_from_above_with_the_forklift() -> void:
 
 
 func test_duty_picks_with_the_jack_beside_the_goods() -> void:
+	await _pick_with("Ameise")
+
+
+func test_duty_picks_with_the_hand_jack() -> void:
+	await _pick_with("Hand-Ameise")
+
+
+func _pick_with(title: String) -> void:
 	await _start(1)
 	_send_player_away()
 	var member := await _only_one(FREE + Vector3(4, 0, 3))
-	var jack := _vehicle("Ameise")
+	var jack := _vehicle(title) if title != "Hand-Ameise" else _game.add_vehicle(HandJack.new(), Vector3.ZERO, 0.0)
 	jack.position = FREE + Vector3(6, 0, 4)
 	var empty := _pallet(FREE + Vector3(-4, 0, 6), 0)
 	var source := _pallet(FREE + Vector3(0, 0, -4), 8)

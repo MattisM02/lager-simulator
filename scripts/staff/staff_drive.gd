@@ -42,6 +42,11 @@ func board(target: Vehicle) -> void:
 	vehicle.set_physics_process(false)
 	vehicle.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	grid.skip.append(vehicle.get_rid())
+	var led := vehicle as HandJack
+	if led:
+		# Sie geht das letzte Stück selbst an die Deichsel.
+		led.staffed = true
+		led.seat = led.to_local(who.global_position) * Vector3(1, 0, 1)
 	_query.shape = _box
 
 
@@ -51,6 +56,8 @@ func leave() -> void:
 		vehicle.speed = 0.0
 		vehicle.wish = 0.0
 		vehicle.worker = null
+		if vehicle is HandJack:
+			(vehicle as HandJack).staffed = false
 		vehicle.set_physics_process(true)
 		vehicle.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
 	vehicle = null

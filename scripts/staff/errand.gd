@@ -138,6 +138,9 @@ func step(delta: float) -> void:
 		_try_cancel()
 		if _duty == null:
 			return
+	if not _mounted and drive.vehicle is HandJack and not drive.vehicle.is_physics_processing():
+		# Losgelassen richtet sich die Deichsel auf.
+		drive.vehicle._animate(delta)
 	var now := _duty.step()
 	if now.is_empty():
 		_finish(_ending if _ending else Duty.DONE)
@@ -325,6 +328,11 @@ func _do_use(now: Array, delta: float) -> void:
 func _beside(vehicle: Vehicle) -> Vector3:
 	var best := Vector3.INF
 	var least := INF
+	if vehicle is HandJack:
+		var at := vehicle.to_global(vehicle.seat)
+		at.y = Hall.ground_at(at)
+		if who.grid.is_free(at):
+			return at
 	for offset: Vector3 in [Vector3(-1.05, 0, 0), Vector3(1.05, 0, 0), Vector3(0, 0, 1.9), Vector3(0, 0, -1.9)]:
 		var at := vehicle.global_transform * (offset + Vector3(vehicle.seat.x, 0, vehicle.seat.z) * 0.6)
 		at.y = Hall.ground_at(at)
@@ -356,6 +364,10 @@ func _do_mount(target: Variant) -> void:
 		return
 	if _walk(spot if not _walks else (who.wants if who.wants.is_finite() else who.position), 0.8):
 		drive.board(vehicle)
+		if vehicle is HandJack:
+			_mounted = true
+			_done_mounting()
+			return
 		_climb = 0.0
 		_climbs = 1
 		_climb_from = who.global_transform
@@ -379,10 +391,22 @@ func _climb_down() -> void:
 	var spot := _beside(drive.vehicle)
 	if not spot.is_finite():
 		return
+	_mounted = false
+	if drive.vehicle is HandJack:
+		# Sie steht schon am Boden und lässt nur los.
+		who.global_position.y = Hall.ground_at(who.global_position)
+		(drive.vehicle as HandJack).staffed = false
+		who.gait.body.collision_layer = Layers.STAFF
+		who.gait.stop()
+		return
 	_climb = 0.0
 	_climbs = -1
-	_mounted = false
 	_climb_from = Transform3D(Basis(Vector3.UP, who.gait.yaw), spot)
+
+
+func _done_mounting() -> void:
+	if _duty.step() and _duty.step()[0] == Duty.Step.MOUNT:
+		_done()
 
 
 func _do_climb(delta: float) -> void:
@@ -404,8 +428,7 @@ func _do_climb(delta: float) -> void:
 	_mounted = _climbs > 0
 	_climbs = 0
 	if _mounted:
-		if _duty.step() and _duty.step()[0] == Duty.Step.MOUNT:
-			_done()
+		_done_mounting()
 	else:
 		who.gait.body.collision_layer = Layers.STAFF
 		who.gait.stop()

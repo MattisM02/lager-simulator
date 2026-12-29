@@ -40,6 +40,9 @@ var hip := Vector3.INF
 var lean := 0.0
 ## Quersitz: So weit ist die Figur gegenüber der Fahrtrichtung gedreht (um Y).
 var seat_turn := 0.0
+## Geht man daneben her, statt aufzusteigen? seat ist dann die Stelle am Boden, walker_turn die Drehung des Körpers.
+var walks := false
+var walker_turn := 0.0
 ## Trittstufen zu einem hohen Sitz, die unterste zuerst; leer = man steht gleich darauf.
 var steps: Array[Vector3] = []
 ## Griffe und Pedale [links, rechts], an denen Hände und Füße der Figur bleiben.
@@ -620,12 +623,21 @@ func empty_stacks() -> Array[Transform3D]:
 
 
 ## Freier Lagerplatz unter der Last, der zur Ware passt: {rack, index} oder leer.
+## Von mehreren zählt die äußerste, die über einem Platz steht. {rack, index, pallet}
 func slot_in_reach() -> Dictionary:
-	if load_pallet == null:
-		return {}
-	var at := load_point()
+	var on := loads()
+	on.reverse()
+	for pallet in on:
+		var slot := _slot_under(pallet)
+		if not slot.is_empty():
+			return slot
+	return {}
+
+
+func _slot_under(pallet: Pallet) -> Dictionary:
+	var at := load_point() if pallet == load_pallet else pallet.global_position
 	for rack: Store in get_tree().get_nodes_in_group("stores"):
-		if rack.global_position.distance_to(global_position) > 6.0 or not rack.takes(load_pallet):
+		if rack.global_position.distance_to(global_position) > 6.0 or not rack.takes(pallet):
 			continue
 		for index in rack.slots.size():
 			if rack.slots[index]:
@@ -634,13 +646,19 @@ func slot_in_reach() -> Dictionary:
 			var offset := slot.affine_inverse() * at
 			var above := offset.y > -0.05 and offset.y < 0.5
 			if above and absf(offset.x) < 0.36 and absf(offset.z) < 0.45 and _aligned(slot.basis.get_euler().y):
-				return {"rack": rack, "index": index}
+				return {"rack": rack, "index": index, "pallet": pallet}
 	return {}
 
 
-## Wie weit die Last neben der Mitte des Fachs steht, aus Sicht des Fahrzeugs.
+## Steht die Palette, die gleich abgesetzt wird, genau auf ihrem Platz?
+func fits_exactly(slot: Dictionary) -> bool:
+	var off := Store.miss((slot.rack as Store).slot_transform(slot.index), (slot.pallet as Pallet).global_transform)
+	return Store.is_precise(off.x, off.y)
+
+
+## Wohin die Palette bis zur Mitte des Fachs noch muss, aus Sicht des Fahrzeugs.
 func offset_to(slot: Dictionary) -> Vector3:
-	var way: Vector3 = global_basis.inverse() * ((slot.rack as Store).slot_transform(slot.index).origin - load_point())
+	var way: Vector3 = global_basis.inverse() * ((slot.rack as Store).slot_transform(slot.index).origin - (slot.pallet as Pallet).global_position)
 	return Vector3(way.x, 0, way.z)
 
 
@@ -857,14 +875,20 @@ func _slip_off(delta: float) -> void:
 
 
 func _drop(at: Transform3D, slot: Dictionary) -> void:
-	var pallet := load_pallet
+	var pallet: Pallet = slot.get("pallet", load_pallet)
 	load_pallet = null
 	_load_shape.disabled = true
 	_fork_latched = true
 	pallet.reparent(get_parent())
 	var turned := absf(wrapf(pallet.global_rotation.y - at.basis.get_euler().y, -PI, PI)) > PI / 2
-	pallet.missed = Vector2(pallet.global_position.x - at.origin.x, pallet.global_position.z - at.origin.z).length()
-	pallet.global_transform = at.rotated_local(Vector3.UP, PI) if turned else at
+	var start := pallet.global_transform
+	if slot.is_empty():
+		pallet.global_transform = at
+	else:
+		var off := Store.miss(at, start)
+		pallet.missed = off.x
+		pallet.askew = off.y
+		pallet.global_transform = _settled(at.rotated_local(Vector3.UP, PI) if turned else at, start)
 	pallet.reset_physics_interpolation()
 	pallet.set_carried(false)
 	if slot.is_empty():
@@ -879,6 +903,29 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 		Noises.play(get_parent(), &"pallet_rack", pallet.global_position, pallet.crates.size() * 0.15 - 3.0,
 				maxf(1.06 - pallet.crates.size() * 0.008, DEEPEST))
 	pallet_dropped.emit(pallet)
+	if not slot.is_empty() and is_instance_valid(pallet) and pallet.is_inside_tree():
+		_slide_in(pallet, start)
+
+
+## Wo eine Palette im Fach zum Stehen kommt: ein kleines Stück zur Mitte gerückt, siehe Balance.SNAP_*.
+static func _settled(slot: Transform3D, now: Transform3D) -> Transform3D:
+	var way := slot.basis.inverse() * (now.origin - slot.origin)
+	var rest := Vector3(way.x, 0, way.z)
+	rest -= rest.limit_length(Balance.SNAP_MOST)
+	rest.x = clampf(rest.x, -Balance.SNAP_ASIDE, Balance.SNAP_ASIDE)
+	var askew := wrapf(now.basis.get_euler().y - slot.basis.get_euler().y, -PI, PI)
+	askew -= clampf(askew, -Balance.SNAP_TURN, Balance.SNAP_TURN)
+	return Transform3D(slot.basis * Basis(Vector3.UP, askew), slot * rest)
+
+
+## Das letzte Stück rutscht sie sichtbar, statt zu springen.
+func _slide_in(pallet: Pallet, start: Transform3D) -> void:
+	var goal := pallet.global_transform
+	start.origin.y = maxf(start.origin.y, goal.origin.y)
+	pallet.global_transform = start
+	pallet.reset_physics_interpolation()
+	pallet.create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS) \
+			.tween_property(pallet, "global_transform", goal, Balance.SNAP_TIME).set_trans(Tween.TRANS_SINE)
 
 
 ## Wo die Last liegt, ohne Last die Mitte der Gabel.

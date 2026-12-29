@@ -399,6 +399,15 @@ func work(delta: float) -> void:
 ## Auf dem Fahrzeug: Sie sitzt oder steht, wo es sie hinträgt.
 func _ride(_delta: float) -> void:
 	var vehicle := errand.drive.vehicle
+	if vehicle is HandJack:
+		global_position = vehicle.to_global(vehicle.seat)
+		rotation.y = vehicle.global_rotation.y + vehicle.walker_turn
+		gait.yaw = rotation.y
+		_far_shadow.update()
+		_avatar.has_break = false
+		_avatar.stoop = 0.0
+		_avatar.update(vehicle, 0.0, false, 0.0, false)
+		return
 	var seat := vehicle.body.global_transform * Transform3D(Basis(Vector3.UP, vehicle.seat_turn), vehicle.seat)
 	global_transform = Transform3D(seat.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * _size), seat.origin)
 	gait.yaw = vehicle.rotation.y

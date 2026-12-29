@@ -405,7 +405,8 @@ func test_delivery_long_jack_carries_three_pallets() -> void:
 	var outer := jack.loads()[2]
 	for i in 2:
 		var slot := rack.slot_transform(free[i]).origin
-		_put(jack, Vector3(slot.x, 0, slot.z - jack.load_z - jack.reach), 0.0)
+		# Die Palette steht über dem Fach, nicht die Gabelspitze.
+		_put(jack, Vector3(slot.x, 0, slot.z - jack.loads()[-1].position.z), 0.0)
 		await physics_frames(3)
 		check(_player.prompt().begins_with("F  Einlagern"), "Am Regal: %s" % _player.prompt())
 		await _hold([KEY_F], 10)
@@ -469,6 +470,8 @@ func test_forklift_stores_delivery_in_top_level() -> void:
 	check(_player.prompt().contains("Einlagern"), "kein Regalfach angeboten: '%s' bei %s" % [_player.prompt(), lift.global_position - slot])
 	await _hold([KEY_F], 10)
 	check(rack.slots[7] == pallet, "Palette steht nicht im Regal")
+	# Das letzte Stück rutscht sie.
+	await physics_frames(25)
 	check(pallet.global_position.distance_to(slot) < 0.01, "Palette sitzt schief")
 
 

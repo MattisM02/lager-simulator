@@ -10,6 +10,8 @@ const ITEMS := {
 	# middle: So weit liegt die Mitte hinter dem Ursprung des Fahrzeugs.
 	&"langer_bt": {"name": "BT", "price": Balance.LONG_JACK.price, "size": Vector3(BtModel.HALF * 2.0 + 0.08, LongJack.HULL_TOP, 5.1), "middle": 1.4},
 	&"stapler": {"name": "Gabelstapler", "price": Balance.FORKLIFT.price, "size": Vector3(1.2, 2.0, 3.2)},
+	# given: Das hat jeder von Anfang an, eine Kachel gibt es nicht.
+	&"hand": {"given": true, "name": "Hand-Ameise", "price": Balance.HAND_JACK.price, "size": Vector3(0.8, 1.5, 2.1)},
 }
 ## Wie die Lagerplätze in den Hinweisen heißen: einer, mit Artikel, und was im Weg steht.
 const STORES := {
@@ -213,6 +215,8 @@ func _part(mesh: Mesh, at: Transform3D) -> MeshInstance3D:
 
 func _new_vehicle(item: StringName) -> Vehicle:
 	match item:
+		&"hand":
+			return HandJack.new()
 		&"bt":
 			return PalletJack.new()
 		&"langer_bt":
