@@ -6,12 +6,12 @@ extends Node3D
 ##   cockpit.steer = 0.6; cockpit.speed = 13.9; cockpit.blinker = 1; cockpit.lights = true; cockpit.wiping = true
 ## Lebt auch in einem SubViewport und braucht nichts vom Spiel.
 
-const EYE := Vector3(-0.36, 1.245, 0.2)
+const EYE := Vector3(-0.36, 1.215, 0.2)
 const WHEEL_AT := Vector3(-0.36, 0.81, -0.27)
 const WHEEL_TILT := -24.0
 const WHEEL := 0.185
 ## Hände auf zehn vor zwei, Winkel über der Waagerechten.
-const HOLD := 0.5
+const HOLD := 0.72
 ## So weit gehen die Hände mit dem Lenkrad mit.
 const REACH := 0.75
 ## Vollausschlag der Tempoanzeige in m/s.

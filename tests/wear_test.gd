@@ -153,3 +153,10 @@ func test_litter_has_no_collision() -> void:
 	var litter := Litter.new(Rect2(-24, -18, 48, 30), [])
 	check(litter.find_children("*", "CollisionObject3D", true, false).is_empty(), "Kleinteile stehen im Weg")
 	litter.free()
+
+
+func test_wear_fruit_rows_share_two_sets_of_signs() -> void:
+	var fresh := FloorBlock._sign_mesh(false)
+	var hit := FloorBlock._sign_mesh(true)
+	check(fresh != hit and fresh == FloorBlock._sign_mesh(false), "Obstreihen teilen ihre Schilder nicht")
+	check(fresh.get_surface_count() == hit.get_surface_count(), "Mitgenommene Schilder kosten mehr Zeichenaufrufe")
