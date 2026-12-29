@@ -15,6 +15,11 @@ var _geo: Geo
 var _made := {}
 ## Je Raum: [Knoten, Fläche, Tür]
 var _rooms: Array[Array] = []
+## Was man benutzen kann, bis sein Raum steht: [Ding, Platz]
+var _things: Array[Array] = []
+## Eine Spiegelung für alle Räume: Sie zieht mit in den Raum, in dem man steht, und wird dort einmal aufgenommen.
+var _probe := ReflectionProbe.new()
+var _reflected := -1
 
 
 func _init(home: Entrance) -> void:
@@ -24,22 +29,34 @@ func _init(home: Entrance) -> void:
 
 
 func _ready() -> void:
+	HallSounds.fans.clear()
 	_room(&"Store", Entrance.STORE, Vector2(Entrance.HALLWAY_WEST, Entrance.STORE_DOOR), _store)
 	_room(&"Men", Entrance.MEN, Vector2(Entrance.HALLWAY_WEST, Entrance.MEN_DOOR), _men)
 	_room(&"Women", Entrance.WOMEN, Vector2(Entrance.HALLWAY_EAST, Entrance.WOMEN_DOOR), _women)
 	_room(&"Toilet", Entrance.TOILET, Vector2(Entrance.HALLWAY_EAST, Entrance.TOILET_DOOR), _toilet)
 	_room(&"Larder", Entrance.LARDER, Vector2(Entrance.HALLWAY_EAST, Entrance.LARDER_DOOR), _larder)
 	_made.clear()
+	_build_probe()
 
 
 func _room(title: StringName, area: Rect2, door_at: Vector2, fill: Callable) -> void:
 	_geo = Geo.new()
 	fill.call()
+	_switch(area, door_at)
 	# Auf hellen Fliesen überstrahlt das Licht zarte Flecken.
 	_soil(area, door_at, 9, 0.38 if title in [&"Store", &"Larder"] else 0.6)
 	var node := _geo.instance(self, title, true)
 	node.layers = Layers.INDOOR
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for i in _things.size():
+		var thing: Usable = _things[i][0]
+		thing.id = StringName("%s%d" % [title, i])
+		thing.name = thing.id
+		thing.transform = _things[i][1]
+		node.add_child(thing)
+		if thing is RoomThings.Switch:
+			thing.used.connect(_reflect)
+	_things.clear()
 	var nearest: SwingDoor
 	for door in _home.doors():
 		if Vector2(door.position.x, door.position.z).distance_to(door_at) < 0.3:
@@ -52,11 +69,46 @@ func _process(_delta: float) -> void:
 	var eye := get_viewport().get_camera_3d().global_position
 	var above := game.hall.openness() > 0.0 and eye.y < SEEN_FROM_ABOVE
 	var here := Vector2(eye.x, eye.z)
-	for room in _rooms:
+	var inside := -1
+	for i in _rooms.size():
+		var room := _rooms[i]
 		var area: Rect2 = room[1]
+		if eye.y < Entrance.ROOF and area.has_point(here):
+			inside = i
 		var door: SwingDoor = room[2]
 		(room[0] as Node3D).visible = above or game.warm_up or eye.y < Entrance.ROOF and (area.has_point(here)
 				or door.openness() > 0.0 and here.distance_to(Vector2(door.position.x, door.position.z)) < SEEN_FROM)
+
+
+	if inside != _reflected and not game.warm_up:
+		_reflected = inside
+		_reflect()
+
+
+func _build_probe() -> void:
+	_probe.interior = true
+	_probe.box_projection = true
+	_probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
+	_probe.blend_distance = 0.05
+	_probe.max_distance = 12.0
+	_probe.intensity = 1.3
+	_probe.visible = false
+	add_child(_probe)
+
+
+## Nimmt die Spiegelung neu auf. Der Himmel von draußen spiegelt so lange nicht, seine Aufnahme liegt sonst über den Räumen.
+func _reflect() -> void:
+	for sky: ReflectionProbe in get_tree().get_nodes_in_group("sky_probes"):
+		sky.visible = _reflected < 0
+	_probe.visible = _reflected >= 0
+	if _reflected < 0:
+		return
+	var area: Rect2 = _rooms[_reflected][1]
+	_probe.origin_offset = Vector3(-1.4, 0.1, 0.2) if area.has_point(Entrance.TOILET.get_center()) else Vector3(0, 0.2, 0)
+	_probe.size = Vector3(area.size.x, Entrance.CEILING + 0.1, area.size.y)
+	# Ein Hauch daneben genügt, damit sie neu aufgenommen wird.
+	var lift := 0.002 if _probe.position.y < Entrance.FLOOR + Entrance.CEILING / 2 + 0.001 else 0.0
+	_probe.position = Vector3(area.get_center().x, Entrance.FLOOR + Entrance.CEILING / 2 + lift, area.get_center().y)
 
 
 # --- Aufstellen ---------------------------------------------------------------------------------
@@ -75,6 +127,33 @@ func _put(make: Callable, x: float, z: float, yaw := 0.0, y := 0.0, tilt := Vect
 	var place := RoomParts.at(x, Entrance.FLOOR + y, z, Vector3(0, yaw, 0))
 	RoomParts.pour(_geo, _part(make), place * RoomParts.at(0, 0, 0, tilt))
 	return place
+
+
+## Deckenlüfter, man hört ihn leise aus der Nähe.
+func _fan(x: float, z: float) -> void:
+	HallSounds.fans.append(_put(RoomParts.fan, x, z, 0.0, Entrance.CEILING).origin)
+
+
+## Etwas zum Benutzen, Platz wie beim Teil daneben.
+func _use(thing: Usable, place: Transform3D) -> void:
+	_things.append([thing, place])
+
+
+## Lichtschalter neben der Tür, auf der Raumseite.
+func _switch(area: Rect2, door: Vector2) -> void:
+	var east := area.get_center().x > door.x
+	# Im Vorrat ist nördlich der Tür kein Platz, dort steht das Regal.
+	var side := 0.72 if area == Entrance.LARDER else -0.72
+	_use(RoomThings.Switch.new(_home, area), RoomParts.at(area.position.x + 0.084 if east else area.end.x - 0.084, Entrance.FLOOR, door.y + side, Vector3(0, 90.0 if east else -90.0, 0)))
+
+
+## Milchglas: In Umkleiden schaut niemand hinein.
+func _frost(size: Vector3, at: Vector3) -> void:
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.86, 0.9, 0.9, 0.94)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.roughness = 0.9
+	_geo.box(glass, size, at)
 
 
 ## Hindernis in den Achsen von place: Breite, Höhe, Tiefe und Mitte davor.
@@ -167,8 +246,11 @@ func _sinks(from: Vector2, count: int, yaw: float) -> void:
 	for i in count:
 		var place := RoomParts.at(from.x, Entrance.FLOOR, from.y, Vector3(0, yaw, 0)) * RoomParts.at(i * 0.95, 0, 0)
 		RoomParts.pour(_geo, _part(RoomParts.sink), place)
+		_use(RoomThings.Tap.new(), place)
 		if i % 2 == 0:
-			RoomParts.pour(_geo, _part(RoomParts.soap_dispenser), place * RoomParts.at(0.475 if count > 1 else 0.4, 0, 0))
+			var beside := place * RoomParts.at(0.475, 0, 0)
+			RoomParts.pour(_geo, _part(RoomParts.soap_dispenser), beside)
+			_use(RoomThings.Soap.new(), beside)
 	var whole := RoomParts.at(from.x, Entrance.FLOOR, from.y, Vector3(0, yaw, 0)) * RoomParts.at((count - 1) * 0.475, 0, 0)
 	_solid(whole, Vector3((count - 1) * 0.95 + 0.56, 0.9, 0.42))
 	# Spritzer vor den Becken
@@ -201,12 +283,12 @@ func _men() -> void:
 	_jackets(rack, [-1.05, 0.15, 1.35], 1.655, -0.082)
 	RoomParts.pour(_geo, _part(RoomParts.towel.bind(RoomParts.TOWELS[0])), rack * RoomParts.at(0.6, 1.712, 0))
 	# Waschzeile
-	_put(RoomParts.towel_dispenser, 26.55, north)
+	_use(RoomThings.Towel.new(), _put(RoomParts.towel_dispenser, 26.55, north))
 	_bin(26.55, north + 0.25, Color(0.3, 0.32, 0.34))
 	_sinks(Vector2(27.3, north), 3, 0.0)
 	_print("haende", 0.24, RoomParts.at(27.775, 1.62, north + 0.004))
 	for i in 2:
-		_put(RoomParts.hair_dryer, 29.85 + i * 0.5, north)
+		_use(RoomThings.Dryer.new(true), _put(RoomParts.hair_dryer, 29.85 + i * 0.5, north))
 	_put(RoomParts.tall_mirror, 30.95, north)
 	_solid(_put(RoomParts.laundry, 25.6, north + 0.32, 0.0), Vector3(0.52, 0.84, 0.42), 0.001)
 	_shade(RoomParts.at(25.6, 0, north + 0.32), 0.8, 0.7, 0.001)
@@ -220,7 +302,7 @@ func _men() -> void:
 	_print("ordnung", 0.18, RoomParts.at(east - 0.004, 1.5, 8.1, Vector3(0, -90, -2)))
 	_bin(east - 0.25, 6.0, Color(0.2, 0.22, 0.24), true)
 	for z: float in [6.4, 10.6]:
-		_put(RoomParts.fan, 26.6, z, 0.0, Entrance.CEILING)
+		_fan(26.6, z)
 
 
 func _women() -> void:
@@ -239,21 +321,23 @@ func _women() -> void:
 	# Waschzeile
 	_solid(_put(RoomParts.laundry, 36.95, south - 0.32, 180.0), Vector3(0.52, 0.84, 0.42), 0.001)
 	_shade(RoomParts.at(36.95, 0, south - 0.32), 0.8, 0.7, 0.001)
-	_put(RoomParts.towel_dispenser, 37.75, south, 180.0)
+	_use(RoomThings.Towel.new(), _put(RoomParts.towel_dispenser, 37.75, south, 180.0))
 	_bin(37.75, south - 0.25, Color(0.75, 0.76, 0.76))
 	_sinks(Vector2(39.5, south), 2, 180.0)
 	_print("haende", 0.24, RoomParts.at(39.025, 1.62, south - 0.004, Vector3(0, 180, 0)))
 	for i in 2:
-		_put(RoomParts.hair_dryer, 40.25 + i * 0.45, south, 180.0)
+		_use(RoomThings.Dryer.new(true), _put(RoomParts.hair_dryer, 40.25 + i * 0.45, south, 180.0))
 	_put(RoomParts.tall_mirror, 41.35, south, 180.0)
 	_put(RoomParts.floor_drain, 39.0, south - 1.25)
-	# Unter dem Fenster Heizkörper und Bank
+	_frost(Vector3(3.2, 0.54, 0.008), Vector3(38.5, 2.14, room.position.y + 0.04))
+	_frost(Vector3(0.008, 0.64, 2.2), Vector3(room.end.x - 0.04, 1.9, -3.1))
+	# Unter dem Fenster Heizkörper
 	_solid(_put(RoomParts.radiator.bind(1.8), east, -3.1, -90.0), Vector3(1.9, 0.7, 0.13))
 	var rail := _put(RoomParts.hook_rail.bind(1.5), west, -3.6, 90.0)
 	_jackets(rail, [-0.43, 0.01, 0.45], 1.695, 0.085)
 	_put(RoomParts.shoes.bind(1), west + 0.2, -3.9, 86.0)
 	_print("ordnung", 0.18, RoomParts.at(west + 0.004, 1.5, -2.45, Vector3(0, 90, 2)))
-	_put(RoomParts.fan, 40.6, -1.4, 0.0, Entrance.CEILING)
+	_fan(40.6, -1.4)
 
 
 func _toilet() -> void:
@@ -264,7 +348,7 @@ func _toilet() -> void:
 	var east := room.end.x - 0.1
 	const FRONT := 1.46
 	const WIDE := 0.94
-	const DOOR := 0.62
+	const DOOR := 0.72
 	var board := Color(0.5, 0.63, 0.64)
 	# Gefliest bis zur Höhe der Längswände, auch die Vorwand hinter den Becken
 	var tiles := Rooms.tiles(Color(0.88, 0.9, 0.9))
@@ -272,24 +356,21 @@ func _toilet() -> void:
 	for part: Array in [[north, Entrance.TOILET_DOOR - 0.56], [Entrance.TOILET_DOOR + 0.56, south]]:
 		_geo.box(tiles, Vector3(0.012, 1.6, part[1] - part[0]), Vector3(west + 0.006, 0.8, (part[0] + part[1]) / 2))
 	var left := east - 4 * WIDE
-	# offen (Winkel) oder zu, besetzt?
-	var states := [[78.0, false], [0.0, true], [0.0, false], [64.0, false]]
+	# zu, besetzt?
+	var states := [[false, false], [true, true], [true, false], [false, false]]
 	for i in 5:
 		var x := left + i * WIDE
 		if i < 4:
-			var place := _put(RoomParts.toilet.bind(i % 2 == 0), x + WIDE / 2 - 0.04, north)
+			var place := _put(RoomParts.toilet.bind(i != 1), x + WIDE / 2 - 0.04, north)
 			_solid(place, Vector3(0.36, 0.45, 0.55))
+			_use(RoomThings.Flush.new(false), place)
 			RoomParts.pour(_geo, _part(RoomParts.paper_holder), RoomParts.at(x + 0.018, 0, north + 0.72, Vector3(0, 90, 0)))
 			# Front: Pfosten, Tür, Pfosten
 			var post := (WIDE - DOOR) / 2
 			for end: float in [post / 2, WIDE - post / 2]:
 				_put(RoomParts.panel.bind(post, board), x + end, north + FRONT)
-			var angle: float = states[i][0]
-			RoomParts.pour(_geo, _part(RoomParts.stall_door.bind(DOOR - 0.01, states[i][1])), RoomParts.at(x + post + 0.005, 0, north + FRONT, Vector3(0, angle, 0)))
-			for end: float in [post / 2, WIDE - post / 2] if angle > 0.0 else [WIDE / 2]:
-				_home._solid(Vector3(post if angle > 0.0 else WIDE, 2.0, 0.05), Vector3(x + end, 1.0, north + FRONT))
-			if angle > 0.0:
-				_home._solid(Vector3(0.08, 2.0, DOOR), Vector3(x + post + 0.1, 1.0, north + FRONT - DOOR / 2))
+				_home._solid(Vector3(post, 2.0, 0.05), Vector3(x + end, 1.0, north + FRONT))
+			_use(RoomThings.Stall.new(DOOR - 0.01, states[i][0], states[i][1]), RoomParts.at(x + post + 0.005, 0, north + FRONT))
 		if i in [0, 1, 2, 3]:
 			_put(RoomParts.panel.bind(FRONT, board), x, north + FRONT / 2, 90.0)
 			_home._solid(Vector3(0.05, 2.0, FRONT), Vector3(x, 1.0, north + FRONT / 2))
@@ -297,20 +378,15 @@ func _toilet() -> void:
 				_geo.cylinder(RoomParts.steel(), 0.016, 0.15, Vector3(x, 0.075, north + z), Vector3.ZERO, -1.0, 12)
 				_geo.cylinder(RoomParts.steel(), 0.032, 0.008, Vector3(x, 0.004, north + z), Vector3.ZERO, -1.0, 14)
 	_geo.box(RoomParts.steel(), Vector3(4 * WIDE, 0.035, 0.035), Vector3(left + 2 * WIDE, 2.015, north + FRONT), Vector3.ZERO, 0.006)
-	# Gebrauchsspuren an den Trennwänden: Aufkleber, Abrieb, Rostränder
-	_print("ball", 0.09, RoomParts.at(left - 0.0148, 1.25, north + 0.9, Vector3(0, -90, 12)))
-	_print("blitz", 0.07, RoomParts.at(left - 0.0148, 1.12, north + 1.0, Vector3(0, -90, -17)))
-	_print("lachen", 0.08, RoomParts.at(left + 1.6 * WIDE, 1.5, north + FRONT + 0.0148, Vector3(0, 0, -9)))
+	# Abrieb an den Trennwänden, Ränder am Boden
 	var rub := Rooms.stain(Color(0.08, 0.1, 0.1), 0.22)
 	for i in 4:
-		if states[i][0] == 0.0:
-			_geo.sheet(rub, Vector2(0.5, 0.3), Vector3(left + (i + 0.55) * WIDE, 0.35, north + FRONT + 0.0152))
 		_geo.sheet(Rooms.stain(Color(0.35, 0.28, 0.12), 0.7), Vector2(0.55, 0.6), Vector3(left + (i + 0.45) * WIDE, 0.0045, north + 0.35), Vector3(-90, 0, 0))
 	_geo.sheet(rub, Vector2(0.9, 0.35), Vector3(left - 0.0152, 0.4, north + 0.8), Vector3(0, -90, 0))
 	# Schuhe in der besetzten Kabine
 	_put(RoomParts.shoes.bind(1), left + 1.5 * WIDE - 0.04, north + 0.78)
 	# Südwand: Becken, dann Urinale mit Blenden
-	_put(RoomParts.towel_dispenser, 35.45, south, 180.0)
+	_use(RoomThings.Towel.new(), _put(RoomParts.towel_dispenser, 35.45, south, 180.0))
 	_bin(35.45, south - 0.24, Color(0.75, 0.76, 0.76))
 	_sinks(Vector2(38.0, south), 3, 180.0)
 	_print("haende", 0.24, RoomParts.at(36.575, 1.62, south - 0.004, Vector3(0, 180, 0)))
@@ -318,16 +394,17 @@ func _toilet() -> void:
 		var x := 38.75 + i * 0.76
 		_put(RoomParts.panel.bind(0.42, board, 0.45, 1.35), x, south - 0.21, 90.0)
 		if i < 3:
-			_put(RoomParts.urinal, x + 0.38, south, 180.0)
+			_use(RoomThings.Flush.new(true), _put(RoomParts.urinal, x + 0.38, south, 180.0))
 			_geo.sheet(Rooms.stain(Color(0.35, 0.3, 0.1), 0.6), Vector2(0.5, 0.45), Vector3(x + 0.38, 0.0032, south - 0.38), Vector3(-90, 0, 0))
 	_home._solid(Vector3(2.35, 1.35, 0.42), Vector3(39.89, 0.675, south - 0.21))
 	# Nordwand vor den Kabinen
+	_use(RoomThings.Dryer.new(false), _put(RoomParts.hand_dryer, 35.8, north))
 	_print("putzplan", 0.42, RoomParts.at(36.5, 1.55, north + 0.004, Vector3(0, 0, 1)))
 	_print("ordnung", 0.16, RoomParts.at(37.1, 1.5, north + 0.004, Vector3(0, 0, -2)))
 	_solid(_put(RoomParts.radiator.bind(1.0), 37.2, north), Vector3(1.1, 0.7, 0.13))
 	_put(RoomParts.floor_drain, 38.0, north + 1.95)
 	for x: float in [36.6, 40.6]:
-		_put(RoomParts.fan, x, (north + south) / 2 + (0.75 if x > 38 else -0.6), 0.0, Entrance.CEILING)
+		_fan(x, (north + south) / 2 + (0.75 if x > 38 else -0.6))
 
 
 ## Regal mit Waren: load(Regal, Boden) gibt je Boden die Teile von links nach rechts als [Teil, Breite].
@@ -411,6 +488,19 @@ func _store() -> void:
 	_put(RoomParts.wet_sign, 27.35, south - 0.62, 160.0)
 	_put(RoomParts.bucket.bind(Color(0.1, 0.28, 0.62)), 26.95, south - 0.2, 40.0)
 	_put(RoomParts.bucket.bind(Color(0.1, 0.28, 0.62)), 26.95, south - 0.2, 65.0, 0.06)
+	# In der Mitte: angebrochene Palette und ein beladener Rollwagen
+	var base := _put(RoomParts.pallets.bind(1), 28.6, 0.6, 12.0)
+	_solid(base, Vector3(1.3, 0.9, 1.0), 0.42)
+	_shade(base, 1.5, 1.1, 0.42)
+	for i in 11:
+		var layer := i / 6
+		RoomParts.pour(_geo, _part(RoomParts.carton.bind(Vector3(0.38, 0.28, 0.38), (i + layer) % 3, RoomPrint.STORE_GOODS[2 if i == 8 else 7], i == 10)),
+				base * RoomParts.at(-0.4 + (i % 6 % 3) * 0.4, 0.146 + layer * 0.282, 0.62 - (i % 6 / 3) * 0.4, Vector3(0, _dice.randf_range(-2, 2), 0)))
+	var trolley := _put(RoomParts.trolley.bind(Color(0.1, 0.25, 0.5)), 27.2, 2.45, 24.0)
+	_solid(trolley, Vector3(1.0, 0.95, 0.75), 0.001)
+	_shade(trolley, 1.2, 0.8, 0.001)
+	for part: Array in [[RoomParts.carton.bind(Vector3(0.44, 0.32, 0.34), 0, "KLEBEBAND"), -0.15, 0.0, 4.0], [RoomParts.film_rolls.bind(2), 0.27, 0.0, 86.0], [RoomParts.gloves.bind(4), -0.15, 0.322, -12.0]]:
+		RoomParts.pour(_geo, _part(part[0]), trolley * RoomParts.at(part[1], 0.212 + part[2], 0, Vector3(0, part[3], 0)))
 	# Halb ausgepackter Karton und Folie am Boden
 	_put(RoomParts.carton.bind(Vector3(0.44, 0.32, 0.34), 1, "HANDSCHUHE", true), 25.75, 1.9, 74.0)
 	_shade(RoomParts.at(25.75, 0, 1.9), 0.7, 0.6, 0.001)
@@ -444,5 +534,12 @@ func _larder() -> void:
 	var cooler := _put(RoomParts.fridge, 39.9, south, 180.0)
 	_solid(cooler, Vector3(0.7, 1.95, 0.66))
 	_shade(cooler, 1.0, 0.9, 0.4)
-	_print("ordnung", 0.18, RoomParts.at(west + 0.004, 1.5, 5.4, Vector3(0, 90, 2)))
-	_put(RoomParts.broom.bind(0), west, 5.75, 90.0)
+	_print("ordnung", 0.18, RoomParts.at(west + 0.004, 1.5, 5.5, Vector3(0, 90, 2)))
+	_put(RoomParts.broom.bind(0), west, 5.85, 90.0)
+	# Rollwagen, mitten beim Einräumen
+	var trolley := _put(RoomParts.trolley.bind(Color(0.5, 0.1, 0.07)), 37.75, 5.3, 6.0)
+	_solid(trolley, Vector3(1.0, 0.95, 0.6), 0.001)
+	_shade(trolley, 1.2, 0.8, 0.001)
+	for part: Array in [[RoomParts.carton.bind(Vector3(0.38, 0.28, 0.32), 1, "KAFFEE"), -0.2, 0.0, -5.0], [RoomParts.carton.bind(Vector3(0.3, 0.22, 0.32), 0, "ZUCKER"), -0.21, 0.283, 7.0],
+			[RoomParts.cans.bind(9, Color(0.7, 0.1, 0.06)), 0.22, 0.0, 3.0]]:
+		RoomParts.pour(_geo, _part(part[0]), trolley * RoomParts.at(part[1], 0.212 + part[2], 0, Vector3(0, part[3], 0)))

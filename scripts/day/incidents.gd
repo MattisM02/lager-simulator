@@ -222,13 +222,13 @@ func from_save(data: Dictionary) -> void:
 func place(id: StringName) -> Vector3:
 	match id:
 		&"empfang":
-			return Vector3(34.85, Entrance.FLOOR, 19.2)
+			return Vector3(22.6, Entrance.FLOOR, Entrance.FRONT_DOOR)
 		&"rampe":
 			return Vector3(-6.6, 0, -15.6)
 		&"vorrat":
-			return Vector3(39.6, Entrance.FLOOR, 5.4)
+			return Vector3(38.0, Entrance.FLOOR, 40.4)
 		&"kaffee":
-			return Vector3(Entrance.HALLWAY_EAST + 1.0, Entrance.FLOOR, 16.5)
+			return Vector3(Entrance.HALLWAY_EAST + 1.0, Entrance.FLOOR, 53.4)
 		&"buero":
 			return Office.DESK
 		&"pinnwand":

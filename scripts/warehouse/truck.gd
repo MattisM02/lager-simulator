@@ -35,6 +35,8 @@ const FAR := 150.0
 ## Haltelinien an der Einmündung, von der Halle her und auf der Landstraße.
 const GIVE_WAY := Grounds.PUBLIC_ROAD - 9.0
 const TURN_OFF := 20.0
+## So viel Platz vor der Haltelinie überstreicht ein Auflieger, der nach links hereinbiegt.
+const SWEEP := 14.0
 ## So weit muss die Straße frei sein; wer weiter weg ist, kann noch bremsen.
 const CLEAR := 60.0
 
@@ -507,13 +509,21 @@ func _give_way() -> float:
 		_turning = (_to_line() > 0.0 or absf(global_position.x - Grounds.DRIVE_X) < Traffic.JUNCTION) if state == State.LEAVING else global_position.z > GIVE_WAY
 		return INF
 	var left := _to_line()
+	var others := get_tree().get_nodes_in_group("trucks").filter(func(other: Truck) -> bool: return other != self)
+	if state == State.LEAVING and left >= SWEEP and left < SWEEP + 20.0 \
+			and others.any(func(other: Truck) -> bool: return other.state == State.RETURNING and other.in_junction()):
+		return _stop_in(left - SWEEP)
 	if left < 0.0 or left > 20.0 or (state == State.RETURNING and _bumper().z < GIVE_WAY):
 		return INF
 	var free := _road_is_free(2.0 * Grounds.PUBLIC_ROAD - _road_lane(), Grounds.DRIVE_X, CLEAR, Traffic.JUNCTION)
 	if state == State.LEAVING:
 		free = free and _road_is_free(_road_lane(), Grounds.DRIVE_X, CLEAR, Traffic.JUNCTION)
 	# Einmündung und Straße davor teilen sich alle: einer nach dem anderen.
-	free = free and not get_tree().get_nodes_in_group("trucks").any(func(other: Truck) -> bool: return other != self and other.in_junction())
+	free = free and not others.any(func(other: Truck) -> bool: return other.in_junction())
+	if state == State.RETURNING:
+		# Wer hinauswill und schon an der Linie steht, stünde dem Auflieger im Weg und fährt zuerst.
+		free = free and not others.any(func(other: Truck) -> bool:
+			return other.state == State.LEAVING and other._to_line() > -1.0 and other._to_line() < SWEEP)
 	_turning = free
 	return INF if free else _stop_in(left)
 

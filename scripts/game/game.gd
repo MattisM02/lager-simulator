@@ -525,7 +525,8 @@ func sun() -> Light3D:
 
 ## Steht jemand an dieser Stelle im Lager? Zweite Halle und Ladehof zählen dazu, Eingang, Büro und Parkplatz nicht.
 func in_warehouse(at: Vector3) -> bool:
-	if Entrance.covers(at) or at.y < Hall.YARD_Y - 0.5:
+	# Das Chefbüro steht in der Halle und überblickt sie: Dort darf geplant werden.
+	if Entrance.covers(at) and not Office.covers(at) or at.y < Hall.YARD_Y - 0.5:
 		return false
 	var floor := Rect2(Hall.WEST, Hall.NORTH - Balance.PLAN_YARD, Hall.EAST - Hall.WEST, Hall.MAX_SOUTH - Hall.NORTH + Balance.PLAN_YARD).grow(Balance.PLAN_AROUND)
 	var spot := Vector2(at.x, at.z)
@@ -2436,7 +2437,8 @@ func from_save(data: Dictionary) -> void:
 func _is_built_over(place: Transform3D) -> bool:
 	var size := (place.basis * Vector3(Store.LENGTH, 0, 1.2)).abs()
 	var area := Rect2(place.origin.x - size.x / 2, place.origin.z - size.z / 2, size.x, size.z)
-	return Hall.KEPT_CLEAR.any(func(kept: Rect2) -> bool: return kept.intersects(area))
+	var lanes := range(Hall.EXPRESS_LANE + 1).map(Hall.outbound_lane)
+	return (Hall.KEPT_CLEAR + lanes).any(func(kept: Rect2) -> bool: return kept.intersects(area))
 
 
 ## Spielstände von vor dem Umbau: Was jetzt in einer Wand oder im geschlossenen Lagerraum stünde, rückt

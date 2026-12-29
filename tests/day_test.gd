@@ -226,7 +226,7 @@ func test_the_office_building_stays_shut_behind_glass() -> void:
 	_key(KEY_W, true)
 	await physics_frames(90)
 	_key(KEY_W, false)
-	check(_player.global_position.z < Entrance.FOYER.end.y + 0.1, "Durch die Glastür gelaufen: %s" % _player.global_position)
+	check(_player.global_position.z < Entrance.SOUTH + 0.1, "Durch die Glastür gelaufen: %s" % _player.global_position)
 
 
 func test_a_door_leads_from_the_canteen_to_the_serving_area() -> void:
