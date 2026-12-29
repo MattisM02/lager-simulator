@@ -1,7 +1,7 @@
 class_name Workshop
 extends Node3D
 ## Palettenwerkstatt unter dem Chefbüro, vorerst nur zum Ansehen. Ursprung: Mitte der Rückwand am Boden, der Raum liegt
-## in +z. Richtet sich nach Breite (mindestens 8,4 m) und Tiefe (mindestens 4,5 m); vor der Werkbank bleibt FREE frei für ein späteres Minispiel.
+## in +z. Richtet sich nach Breite (mindestens 7,5 m) und Tiefe (mindestens 4,5 m); vor der Werkbank bleibt FREE frei für ein späteres Minispiel.
 
 ## Fläche vor der Bank in eigenen Koordinaten, dort steht nichts.
 const FREE := Rect2(-1.9, 1.1, 3.8, 2.2)
@@ -50,8 +50,9 @@ func _furnish() -> void:
 	_geo.hose(Geo.material(Color(0.75, 0.5, 0.08), 0.55), 0.007, [end, end + Vector3(0.09, -0.03, -0.03), Vector3(1.33, top + 0.02, 0.55), Vector3(1.2, top, 0.34), Vector3(1.36, top, 0.22),
 			Vector3(1.53, top - 0.06, 0.3), Vector3(1.6, 0.4, 0.45), Vector3(1.55, 0.03, 0.72), Vector3(1.75, 0.012, 0.86), Vector3(2.1, 0.012, 0.8), Vector3(2.3, 0.05, 0.6), Vector3(2.28, 0.3, 0.42), Vector3(2.2, 0.5, 0.34)], 6)
 	# Links neues Holz und die Säge, rechts erst kaputt, dann repariert
-	_put(WorkshopParts.timber_rack(), Vector3(left + 0.04, 0, 1.75), 90.0)
-	_solid(Vector3(0.66, 2.0, 2.56), Vector3(left + 0.37, 1.0, 1.75))
+	var rack := 1.75 if _wide > 8.5 else 2.35
+	_put(WorkshopParts.timber_rack(), Vector3(left + 0.04, 0, rack), 90.0)
+	_solid(Vector3(0.66, 2.0, 2.56), Vector3(left + 0.37, 1.0, rack))
 	_put(WorkshopParts.saw_stand(), Vector3(-2.65, 0, 0.04))
 	_solid(Vector3(1.6, 1.0, 0.68), Vector3(-2.65, 0.5, 0.4))
 	_put(WorkshopParts.stack(5, true), Vector3(right - 0.06, 0, 1.55), -90.0)
@@ -64,12 +65,18 @@ func _furnish() -> void:
 	if _wide > 9.5:
 		_put(WorkshopParts.pallet(WorkshopParts.old(), [2], [4]), Vector3(2.95, 0.41, 0.19), 0.0, Vector3(78, 0, 0))
 		_solid(Vector3(1.2, 0.85, 0.3), Vector3(2.95, 0.42, 0.2))
+	# In einem tiefen Raum steht nach vorn hin mehr Holz, die Mitte bleibt Fahrweg.
+	if _deep > 7.0:
+		_put(WorkshopParts.stack(3, true), Vector3(right - 0.06, 0, 4.6), -90.0)
+		_solid(Vector3(0.86, 0.46, 1.26), Vector3(right - 0.48, 0.23, 4.6))
+		for i in 2:
+			_put(WorkshopParts.pallet(WorkshopParts.old(), [2], [4 - i * 3]), Vector3(left + 0.19 + i * 0.16, 0.41, 4.55 + i * 0.12), 90.0, Vector3(78 - i * 3, 0, 0))
+		_solid(Vector3(0.5, 0.85, 1.36), Vector3(left + 0.27, 0.42, 4.6))
 	_put(WorkshopParts.shavings(Vector2(2.6, 1.0), 90, 3), Vector3(0.1, 0, 1.25))
 	_put(WorkshopParts.shavings(Vector2(1.7, 1.2), 80, 8), Vector3(-2.6, 0, 0.95))
 	_put(WorkshopParts.broken_board(WorkshopParts.old(), 0.4), Vector3(right - 1.55, 0.012, 1.0), 38.0)
-	# Warmes Licht über der Bank und schwächer am Holzregal
+	# Eine warme Leuchte über der Bank, das übrige Licht gehört zum Raum
 	_lamp(Vector3(0.0, 2.5, 0.75), 5.5, 2.4)
-	_lamp(Vector3(-2.65, 2.45, 0.6), 4.0, 1.2)
 
 
 func _put(piece: Geo, at: Vector3, yaw := 0.0, lean := Vector3.ZERO) -> void:

@@ -2,12 +2,12 @@ extends SceneTree
 ## Bilder der Palettenwerkstatt vor einer schlichten Wand, dazu Flächen und Dreiecke:
 ##   godot --path . --audio-driver Dummy --screen 1 --resolution 1280x720 -s res://tools/workshop_show.gd -- <Ordner>
 
-const WIDE := 11.0
-const DEEP := 6.0
-const HIGH := 3.6
+const WIDE := 7.5
+const DEEP := 9.0
+const HIGH := 3.75
 const VIEWS := {
 	"ganz": [Vector3(0.6, 1.9, 7.4), Vector3(0, 1.0, 0.6), 72.0], "bank": [Vector3(0.5, 1.72, 2.6), Vector3(0.05, 1.12, 0.3), 70.0],
-	"links": [Vector3(-1.2, 1.7, 3.6), Vector3(-4.4, 0.9, 0.9), 70.0], "rechts": [Vector3(1.0, 1.7, 3.9), Vector3(4.4, 0.6, 1.3), 70.0],
+	"links": [Vector3(1.2, 1.7, 4.6), Vector3(-3.4, 0.8, 2.2), 74.0], "rechts": [Vector3(-1.2, 1.7, 5.6), Vector3(3.2, 0.6, 2.2), 72.0],
 	"nah": [Vector3(0.7, 1.45, 1.5), Vector3(0.55, 0.92, 0.5), 60.0],
 }
 

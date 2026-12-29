@@ -3,8 +3,9 @@ extends TestCase
 
 
 func test_workshop_keeps_the_bench_reachable_and_stays_cheap() -> void:
-	for wide: float in [8.4, 11.0, 14.0]:
-		var shop := Workshop.new(wide, 6.0)
+	for room: Vector2 in [Vector2(7.5, 9.0), Vector2(8.6, 5.0), Vector2(11.0, 6.0), Vector2(14.0, 9.0)]:
+		var wide := room.x
+		var shop := Workshop.new(room.x, room.y)
 		add_child(shop)
 		var shapes := shop.find_children("*", "CollisionShape3D", true, false)
 		if shapes.is_empty():
