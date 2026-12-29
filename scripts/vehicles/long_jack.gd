@@ -55,12 +55,13 @@ func _build() -> void:
 	panels = {_list: PickList.PAPER, _display: _display.size}
 	screen = _display
 	board = _list
-	for at in BtModel.HANDS:
-		hands.append(_grip(body, at))
-		hands.back().rotation.y = seat_turn
-	for at in BtModel.FEET:
-		feet.append(_grip(body, at))
+	# Der Fahrer schaut nach +X. Beide Hände liegen von oben auf ihrem Knauf.
+	hands = [HandGrip.create(body, BtModel.HANDS[0], Vector3.BACK, Vector3(-0.25, 1, -0.3), 0.024),
+			HandGrip.create(_parts.lever, BtModel.LEVER_BALL, Vector3.FORWARD, Vector3(-0.25, 1, 0.3), 0.023)]
+	for pedal: Node3D in _parts.pedals:
+		feet.append(_grip(pedal, Vector3(BtModel.PEDAL_BACK, 0.012, 0)))
 		feet.back().rotation.y = seat_turn
+		feet.back().set_meta(WorkerRig.TILTS, true)
 	# Rumpf, darüber Lehne und Fahrer: Zusammen sind sie gut 2,7 m hoch.
 	const LOW := 0.06
 	var top := BtModel.EYE.y + HELMET
@@ -71,7 +72,12 @@ func _build() -> void:
 
 func _animate(delta: float) -> void:
 	_parts.drive.rotation.y = steer
-	_parts.knob.rotation.y = steer * 2.0
+	_parts.knob.rotation.y = _crank()
+	hands[0].position = _parts.knob.transform * BtModel.CRANK
+	# Hebel zu sich heran hebt. Das linke Pedal fährt zur Stirnseite, das rechte zur Gabel.
+	_parts.lever.rotation.z = lerpf(_parts.lever.rotation.z, lifting * Balance.LEVER_TILT, 1.0 - exp(-16.0 * delta))
+	for i in 2:
+		_parts.pedals[i].rotation.z = Balance.PEDAL_DOWN * (1.0 - maxf(wish * (1.0 if i == 0 else -1.0), 0.0))
 	for roller: Node3D in _parts.rollers:
 		roller.rotate_object_local(Vector3.RIGHT, -speed * delta / 0.1)
 

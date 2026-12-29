@@ -350,6 +350,30 @@ const RAISED_PACE := 0.45
 ## Die Handbremse greift so viel stärker, das Lenkrad geht so viel schneller zurück als hinein.
 const HARD_BRAKE := 1.5
 const STEER_BACK := 1.35
+## So lange (s) braucht das Lenkrad bis zu seinem vollen Lenktempo und wieder heraus: klein = zackig, groß = weich.
+const STEER_SOFT := 0.07
+## Fahrschalter unter dem Daumen: Wege von der Mitte bis zum Anschlag je Sekunde beim Drücken und beim Zurückfedern (Tastatur;
+## Trigger und Stick geben den Winkel direkt vor), und wie weit er dabei sichtbar dreht.
+const THUMB_PUSH := 6.0
+const THUMB_BACK := 9.0
+const THUMB_TURN := deg_to_rad(34.0)
+## So schnell (s) geht der linke Daumen zur Taste für Gabel oder Hupe, und so lange (s) bleibt er mindestens darauf.
+const THUMB_TIME := 0.13
+const THUMB_STAY := 0.3
+## So viel von der Drehung der Griffe machen die Schultern mit, und wie weit höchstens (rad).
+const BODY_TURNS := 0.7
+const BODY_TURN_MOST := deg_to_rad(24.0)
+## Dabei beugt er sich so viel vor, bezogen auf die Drehung.
+const BODY_BOWS := 0.4
+## Umdrehungen der Lenkkurbel von geradeaus bis zum Anschlag, am BT und am Gabelstapler.
+const CRANK_TURNS := 1.25
+## So weit gehen Pedale und Gabelhebel (rad).
+const PEDAL_DOWN := deg_to_rad(21.0)
+const LEVER_TILT := deg_to_rad(16.0)
+## Wie weit die Handrücken am Lenkgriff nach oben gedreht sind (0 = genau nach außen), und welcher Anteil vom Einschlag
+## des Antriebsrads am Griff zu sehen ist.
+const HAND_TILT := 0.85
+const TILLER_TURN := 0.55
 ## Scheuersaugmaschine: schwerfällig. Wendekreis über den Einschlag (Grad), Saugbreite und Tank in m und l.
 ## Ladung: ab so viel Kilo ist sie voll zu spüren, und was dann vom leeren Fahrzeug übrig bleibt.
 const LOAD_FULL := 450.0

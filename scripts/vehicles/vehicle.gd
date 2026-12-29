@@ -72,6 +72,11 @@ var wheels: Array[Node3D] = []
 
 var speed := 0.0
 var steer := 0.0
+## Fahrwunsch von −1 (zurück) bis 1 (vor): Stellung von Daumenschalter oder Pedal. Danach richten sich Antrieb und Figur.
+var wish := 0.0
+var _wheel_pace := 0.0
+## 1 = die Gabel hebt sich gerade, −1 = sie senkt sich.
+var lifting := 0
 var fork_height := 0.0
 var load_pallet: Pallet
 var driver: Player
@@ -196,7 +201,7 @@ func _physics_process(delta: float) -> void:
 	var brake := false
 	var lift := 0.0
 	if driver and driver.has_control():
-		throttle = clampf(Input.get_axis("move_back", "move_forward") + Pad.triggers(), -1.0, 1.0)
+		throttle = _press_wish(clampf(Input.get_axis("move_back", "move_forward") + Pad.triggers(), -1.0, 1.0), delta)
 		turn = Input.get_axis("move_right", "move_left")
 		brake = Input.is_action_pressed("jump") or driver.getting_off
 		if Assist.docks():
@@ -208,16 +213,44 @@ func _physics_process(delta: float) -> void:
 		throttle = will.x
 		turn = will.y
 		brake = will.z > 0.0
+		wish = throttle
+	else:
+		_press_wish(0.0, delta)
 	drive(throttle, turn, brake, delta)
 	if path:
 		var steers := driver != null and driver.has_control()
 		path.update(speed, throttle if steers else 1.0, delta)
 	refresh_screen()
 	if has_fork:
+		var height := fork_height
 		_move_fork(lift, delta)
+		lifting = signi(roundi((fork_height - height) * 100000.0))
 		_notice_tap(lift, delta)
 		_feel_seat(delta)
 	_animate(delta)
+
+
+## Tasten kennen nur ganz oder gar nicht: Der Schalter läuft weich an und federt zurück. Stick und Trigger gelten direkt.
+func _press_wish(wanted: float, delta: float) -> float:
+	if wish * wanted < 0.0:
+		wish = 0.0
+	if absf(wanted) > 0.02 and absf(wanted) < 0.98 or Pad.active:
+		wish = wanted
+	else:
+		wish = move_toward(wish, wanted, delta * (Balance.THUMB_BACK if is_zero_approx(wanted) else Balance.THUMB_PUSH))
+	return wish
+
+
+## Führt den Einschlag ans Ziel, mit weichem Anfang und Ende statt mit einem Ruck.
+func _turn_wheel(goal: float, rate: float, delta: float) -> void:
+	var push := rate / Balance.STEER_SOFT
+	var left := goal - steer
+	_wheel_pace = move_toward(_wheel_pace, signf(left) * minf(rate, sqrt(2.0 * push * absf(left))), push * delta)
+	if _wheel_pace * left >= 0.0 and absf(_wheel_pace) * delta >= absf(left):
+		steer = goal
+		_wheel_pace = 0.0
+	else:
+		steer += _wheel_pace * delta
 
 
 ## Beim Zurücksetzen zeigt der Bildschirm den Platz hinter dem Heck, sonst seine eigene Seite.
@@ -276,7 +309,7 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 
 	var limit := minf(max_steer, atan(grip * grip_factor * slick * lerpf(1.0, Balance.LOAD_GRIP, heavy) * wheelbase / maxf(speed * speed, 0.01)))
 	var rate := steer_speed * (Balance.STEER_BACK if is_zero_approx(turn) or turn * steer < 0.0 else 1.0)
-	steer = move_toward(steer, turn * limit, rate * delta)
+	_turn_wheel(turn * limit, rate, delta)
 
 	var yaw_step := speed * tan(steer) / wheelbase * delta
 	if absf(speed) > 0.001 and not contact.step(_after(yaw_step, delta), delta):
@@ -623,6 +656,11 @@ func grab(pallet: Pallet) -> void:
 		PalletNoises.lift(pallet)
 	_place_load_shape()
 	_load_shape.set_deferred("disabled", false)
+
+
+## Stellung einer Lenkkurbel: Bis zum Anschlag sind es mehrere Umdrehungen.
+func _crank() -> float:
+	return steer / max_steer * Balance.CRANK_TURNS * TAU
 
 
 func _grip(parent: Node3D, at: Vector3) -> Node3D:
