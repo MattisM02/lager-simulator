@@ -547,6 +547,25 @@ func test_pulling_out_the_foot_of_a_wide_layer_brings_it_down() -> void:
 
 # --- Lohn ---
 
+## Ein Ergebnis für Abgabe und Lohn, auch wenn die Palette nicht fertig oder unordentlich ist. Packen darf man trotzdem alles.
+func test_any_pallet_gets_a_clear_result() -> void:
+	await _start()
+	var pallet := _shelf_order({&"mehl": 18, &"rotwein": 10})
+	var order := _game.orders[0]
+	var bare := PalletCheck.of(order, pallet)
+	check(not bare.complete and bare.ordered == 28 and bare.right == 0 and bare.missing == {&"mehl": 18, &"rotwein": 10}, "Leer: %s" % bare)
+	for x: float in [-0.2, 0.2]:
+		for z: float in [-0.3, 0.3]:
+			pallet.put_piece(_piece(&"mehl", x, z))
+	pallet.put_piece(_piece(&"rotwein", 0.0, -0.3))
+	pallet.put_piece(_piece(&"wasser", 0.2, 0.3))
+	pallet.stack.pieces[0].hurt = 2
+	var got := PalletCheck.of(order, pallet)
+	check(not got.complete and got.right == 23 and got.missing == {&"rotwein": 5} and got.extra == {&"mehl": 18} and got.wrong == {&"wasser": 4} and got.broken == 2, "Gemischt: %s" % got)
+	check(bytes_to_var(var_to_bytes(got)) == got, "Kein einfacher Wert")
+	order.lines = pallet.contents()
+	check(PalletCheck.of(order, pallet).complete and order.matches(pallet), "Vollständig gilt nicht als vollständig")
+
 func test_neat_stacks_pay_more_and_crushed_goods_less() -> void:
 	await _start()
 	var pallet := _shelf_order()
