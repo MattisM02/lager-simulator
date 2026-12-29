@@ -791,6 +791,8 @@ const CREW_BRISK := 1.25
 const CREW_SKIPS := 1.0
 ## Unter dieser Nummer melden sich BT-Fahrer bei der Kette (Flow), damit sie niemand mit Packern verwechselt.
 const HAULER_NUMBER := 1000
+## So schnell geht das Personal beim Wenden um die Deichsel (m/s).
+const CREW_AT_THE_DRAWBAR := 2.0
 ## So lange überlegt jemand, wenn es nicht weitergeht (s).
 const CREW_THINKS := 1.0
 ## Auf- und Absteigen (s).

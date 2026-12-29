@@ -211,8 +211,10 @@ func _stop_beside(source: Pallet) -> Dictionary:
 				var at := middle + along * shift - back * jack.load_z
 				if not who.lanes.is_free(at) or not who.lanes.is_free(middle + along * shift) or _is_taken(at, middle + along * shift):
 					continue
-				var far := at.distance_to(jack.position) + absf(shift) * 2.0
-				if far < 0.3 + absf(shift) * 2.0:
+				var from := at - jack.position
+				# Am liebsten so, wie er ohnehin ankommt: Wenden schwenkt im Gang weit aus.
+				var far := from.length() + absf(shift) * 2.0 + 3.0 * (1.0 + from.normalized().dot(back))
+				if from.length() < 0.3:
 					# Steht schon richtig.
 					far = -1.0
 				if far < least:

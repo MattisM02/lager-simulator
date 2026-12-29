@@ -129,7 +129,7 @@ func _animate(delta: float) -> void:
 	if led:
 		_face(delta)
 		var last := seat
-		seat = seat.move_toward(_goal(), maxf(Walk.pace * delta, seat.distance_to(_goal()) * 0.12))
+		seat = seat.move_toward(_goal(), Balance.CREW_AT_THE_DRAWBAR * delta if staffed else maxf(Walk.pace * delta, seat.distance_to(_goal()) * 0.12))
 		_pace(last, delta)
 	var close := led and seat.distance_to(_goal()) < Walk.close
 	_walker.position = _middle(seat)
