@@ -103,6 +103,11 @@ func hurry() -> void:
 	_arriving = false
 
 
+## Wohin „vorwärts“ geht: von oben ist das im Bild nach oben.
+func walk_yaw() -> float:
+	return plan_yaw if is_plan() else yaw
+
+
 func toggle_plan() -> void:
 	if is_plan():
 		zoom_target = _before_plan
@@ -268,14 +273,20 @@ func _ease_zoom(delta: float) -> void:
 
 func _enter_plan(target: float) -> void:
 	_before_plan = zoom_target
-	plan_focus = Vector3((get_parent() as Node3D).global_position.x, 0, (get_parent() as Node3D).global_position.z)
-	# Nicht zu nah an die Außenwand, sonst zeigt das halbe Bild nur den leeren Hof.
-	if room.has_area() and room.has_point(Vector2(plan_focus.x, plan_focus.z)):
-		var middle := room.grow_individual(-minf(9.0, room.size.x / 2.0), -minf(6.0, room.size.y / 2.0), -minf(9.0, room.size.x / 2.0), -minf(14.0, room.size.y / 2.0))
-		plan_focus.x = clampf(plan_focus.x, middle.position.x, middle.end.x)
-		plan_focus.z = clampf(plan_focus.z, middle.position.y, middle.end.y)
+	plan_focus = focus_near((get_parent() as Node3D).global_position)
 	plan_yaw = snappedf(global_rotation.y, PI / 2)
 	zoom_target = target
+
+
+## Blickpunkt von oben, wenn es um diese Stelle geht.
+func focus_near(at: Vector3) -> Vector3:
+	var result := Vector3(at.x, 0, at.z)
+	# Nicht zu nah an die Außenwand, sonst zeigt das halbe Bild nur den leeren Hof.
+	if room.has_area() and room.has_point(Vector2(at.x, at.z)):
+		var middle := room.grow_individual(-minf(9.0, room.size.x / 2.0), -minf(6.0, room.size.y / 2.0), -minf(9.0, room.size.x / 2.0), -minf(14.0, room.size.y / 2.0))
+		result.x = clampf(result.x, middle.position.x, middle.end.x)
+		result.z = clampf(result.z, middle.position.y, middle.end.y)
+	return result
 
 
 ## Derselbe Ort, aber auf der Seite der Hallenwände, auf der die Figur steht.

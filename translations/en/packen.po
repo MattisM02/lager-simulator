@@ -272,16 +272,16 @@ msgid "Taschentücher"
 msgstr "Tissues"
 
 msgid "Waschpulver"
-msgstr "Washing powder"
+msgstr "Detergent"
 
 msgid "Waschen und Putzen"
 msgstr "Laundry and cleaning"
 
 msgid "Waschmittel"
-msgstr "Liquid detergent"
+msgstr "Laundry gel"
 
 msgid "Spülmittel"
-msgstr "Washing-up liquid"
+msgstr "Dish soap"
 
 msgid "Müllbeutel"
 msgstr "Bin bags"

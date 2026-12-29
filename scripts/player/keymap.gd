@@ -45,6 +45,7 @@ const ACTIONS := {
 	&"fork_level_2": [&"gabel", "Ebene 2", &"ebene2", LIFT],
 	&"fork_level_3": [&"gabel", "Ebene 3", &"ebene3", LIFT],
 	&"toggle_plan": [&"planung", "Planung", &"fach", FOOT | RIDE | PLAN],
+	&"center_view": [&"planung", "Zur Figur", &"ziel", PLAN],
 	&"turn_object": [&"planung", "Objekt drehen", &"drehen", PLAN],
 	&"rotate_right": [&"planung", "Blick rechtsrum", &"rechtsrum", PLAN],
 	&"rotate_left": [&"planung", "Blick linksrum", &"linksrum", PLAN],

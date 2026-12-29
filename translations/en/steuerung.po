@@ -276,3 +276,12 @@ msgstr "Already at default"
 
 msgid "Vorgabe wiederhergestellt"
 msgstr "Defaults restored"
+
+msgid "Zur Figur"
+msgstr "Back to you"
+
+msgid "Karte am Rand schieben"
+msgstr "Edge scrolling"
+
+msgid "Aus"
+msgstr "Off"

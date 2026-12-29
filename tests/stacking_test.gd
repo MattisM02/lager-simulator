@@ -683,7 +683,7 @@ func test_plan_bar_rolls_through_the_whole_assortment() -> void:
 	bar._glide.jump(0)
 	await physics_frames(20)
 	check(bar._arrows[1].more() and bar._arrows[1].modulate.a == 1.0 and bar._arrows[0].modulate.a == 0.0, "Zeigt nicht, dass rechts mehr liegt")
-	check(window.size.x >= PlanBar.LEAST * PlanBar.GOOD.x, "Platz für nur %.0f Punkte Waren" % window.size.x)
+	check(window.size.x >= PlanBar.LEAST * PlanBar.TILE.x, "Platz für nur %.0f Punkte Waren" % window.size.x)
 	check(bar.get_viewport_rect().encloses(bar.get_global_rect()), "Leiste ragt aus dem Bild: %s" % bar.get_global_rect())
 	for good: StringName in bar._goods:
 		bar.show_good(good)
@@ -788,6 +788,21 @@ func test_plan_bar_orders_what_is_missing() -> void:
 	check(basket.goods.size() == 1 and basket.want == 3, "Wenig Geld: %s" % basket)
 	bar.order_missing()
 	check(_game.money >= 0 and _game.crates_coming(&"aepfel") == full, "Kauft nicht, was geht")
+
+
+## Kein Name endet in der Leiste mit Punkten, in keiner Sprache und bei jeder Größe; große Schrift vergrößert die ganze Leiste.
+func test_plan_bar_never_cuts_a_name() -> void:
+	var language: int = Settings.value(&"sprache")
+	var room := PlanBar.TILE.x - 41.0
+	for at in 2:
+		Settings.change(&"sprache", at)
+		for good: StringName in Goods.all():
+			var wide := Ui.width(Goods.title(good), Ui.SMALL, Ui.font(Ui.BOLD))
+			check(wide <= room, "„%s“ ist %.0f breit, hat aber nur %.0f" % [Goods.title(good), wide, room])
+		for item: StringName in Planner.ITEMS:
+			var title := Words.of(Planner.ITEMS[item].name)
+			check(Ui.width(title, Ui.SMALL, Ui.font(Ui.BOLD)) <= room, "„%s“ ist zu breit" % title)
+	Settings.change(&"sprache", language)
 
 
 ## Gesperrte Ware steht am Ende, nennt ihre Stufe und lässt sich nicht bestellen; mit der Stufe wird sie normal.

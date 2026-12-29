@@ -74,6 +74,8 @@ var _held_box := AABB()
 ## Sack für Kaputtes und Zeichen beim Aufräumen.
 var tidy := Tidy.new(self)
 var throwing := Throwing.new(self)
+## Kamera von oben.
+var plan_view := PlanView.new(self)
 ## Ausbauten: Gehtempo und Kisten auf einmal.
 var walk_factor := 1.0
 var sprint_factor := Balance.SPRINT
@@ -85,7 +87,7 @@ var max_carried := MAX_CARRIED
 var in_menu := false:
 	set(value):
 		in_menu = value
-		_update_mouse()
+		update_mouse()
 
 var _eye := EYE_HEIGHT
 var _reach := 0.0
@@ -139,6 +141,7 @@ func _ready() -> void:
 	add_child(stacker)
 	add_child(tidy)
 	add_child(throwing)
+	add_child(plan_view)
 	add_child(WayOut.new(self))
 	collision_layer = Layers.PLAYER
 	collision_mask = Layers.SOLID
@@ -232,11 +235,11 @@ func _physics_process(delta: float) -> void:
 		velocity += get_gravity() * delta
 	elif has_control() and Input.is_action_just_pressed("jump"):
 		velocity.y = JUMP_VELOCITY
-	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if has_control() else Vector2.ZERO
+	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if can_move() else Vector2.ZERO
 	if input != Vector2.ZERO:
 		rig.hurry()
 	_breathe(delta, input != Vector2.ZERO)
-	var target := Basis(Vector3.UP, rig.yaw) * Vector3(input.x, 0.0, input.y) * WALK_SPEED * walk_factor * (sprint_factor if sprinting else 1.0)
+	var target := Basis(Vector3.UP, rig.walk_yaw()) * Vector3(input.x, 0.0, input.y) * WALK_SPEED * walk_factor * (sprint_factor if sprinting else 1.0)
 	var acceleration := ACCELERATION if is_on_floor() else AIR_ACCELERATION
 	var walk := Vector3(velocity.x, 0.0, velocity.z).move_toward(target, acceleration * delta)
 	velocity = Vector3(walk.x, velocity.y, walk.z)
@@ -255,6 +258,9 @@ func _physics_process(delta: float) -> void:
 				Noises.play(self, Noises.step_at(global_position), global_position,
 						(3.0 if sprinting else 0.0) + carried.size() * 0.5, 0.93 if carried else 1.0)
 
+	if input != Vector2.ZERO and rig.is_plan():
+		# Wer wieder herunterkommt, schaut dorthin, wohin er gelaufen ist.
+		rig.yaw = lerp_angle(rig.yaw, atan2(-walk.x, -walk.z), 1.0 - exp(-12.0 * delta))
 	if walk.length() > 0.3 and not rig.is_first_person():
 		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-walk.x, -walk.z), 1.0 - exp(-12.0 * delta))
 	elif rig.is_first_person():
@@ -352,8 +358,14 @@ func _breathe(delta: float, moving: bool) -> void:
 
 ## Steuert die Figur gerade (und nicht die Planung)?
 func toggle_plan() -> void:
-	rig.toggle_plan()
-	_update_mouse()
+	if rig.is_plan() or PlanView.can_open(self):
+		rig.toggle_plan()
+	update_mouse()
+
+
+## Laufen und fahren geht auch von oben, greifen nur aus der Nähe.
+func can_move() -> bool:
+	return not in_menu
 
 
 func has_control() -> bool:
@@ -362,8 +374,11 @@ func has_control() -> bool:
 
 ## Ein Schritt näher heran (-1) oder weiter weg (1).
 func zoom(steps: int) -> void:
+	if steps > 0 and not rig.is_plan() and rig.zoom_target + CameraRig.WHEEL_STEP > CameraRig.THIRD_FAR and not PlanView.can_open(self):
+		rig.zoom_target = CameraRig.THIRD_FAR
+		return
 	rig.wheel(steps)
-	_update_mouse()
+	update_mouse()
 
 
 ## Dreht den Blick um eine Mausbewegung in Pixeln.
@@ -1265,6 +1280,6 @@ func _is_free(at: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
-func _update_mouse() -> void:
+func update_mouse() -> void:
 	if capture_mouse:
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if rig.is_plan() or in_menu else Input.MOUSE_MODE_CAPTURED
+		Input.mouse_mode = plan_view.mouse_mode()
