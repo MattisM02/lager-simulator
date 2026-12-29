@@ -24,6 +24,7 @@ func _init(home: Entrance) -> void:
 
 
 func _ready() -> void:
+	HallSounds.fans.clear()
 	_room(&"Store", Entrance.STORE, Vector2(Entrance.HALLWAY_WEST, Entrance.STORE_DOOR), _store)
 	_room(&"Men", Entrance.MEN, Vector2(Entrance.HALLWAY_WEST, Entrance.MEN_DOOR), _men)
 	_room(&"Women", Entrance.WOMEN, Vector2(Entrance.HALLWAY_EAST, Entrance.WOMEN_DOOR), _women)
@@ -75,6 +76,11 @@ func _put(make: Callable, x: float, z: float, yaw := 0.0, y := 0.0, tilt := Vect
 	var place := RoomParts.at(x, Entrance.FLOOR + y, z, Vector3(0, yaw, 0))
 	RoomParts.pour(_geo, _part(make), place * RoomParts.at(0, 0, 0, tilt))
 	return place
+
+
+## Deckenlüfter, man hört ihn leise aus der Nähe.
+func _fan(x: float, z: float) -> void:
+	HallSounds.fans.append(_put(RoomParts.fan, x, z, 0.0, Entrance.CEILING).origin)
 
 
 ## Hindernis in den Achsen von place: Breite, Höhe, Tiefe und Mitte davor.
@@ -220,7 +226,7 @@ func _men() -> void:
 	_print("ordnung", 0.18, RoomParts.at(east - 0.004, 1.5, 8.1, Vector3(0, -90, -2)))
 	_bin(east - 0.25, 6.0, Color(0.2, 0.22, 0.24), true)
 	for z: float in [6.4, 10.6]:
-		_put(RoomParts.fan, 26.6, z, 0.0, Entrance.CEILING)
+		_fan(26.6, z)
 
 
 func _women() -> void:
@@ -253,7 +259,7 @@ func _women() -> void:
 	_jackets(rail, [-0.43, 0.01, 0.45], 1.695, 0.085)
 	_put(RoomParts.shoes.bind(1), west + 0.2, -3.9, 86.0)
 	_print("ordnung", 0.18, RoomParts.at(west + 0.004, 1.5, -2.45, Vector3(0, 90, 2)))
-	_put(RoomParts.fan, 40.6, -1.4, 0.0, Entrance.CEILING)
+	_fan(40.6, -1.4)
 
 
 func _toilet() -> void:
@@ -327,7 +333,7 @@ func _toilet() -> void:
 	_solid(_put(RoomParts.radiator.bind(1.0), 37.2, north), Vector3(1.1, 0.7, 0.13))
 	_put(RoomParts.floor_drain, 38.0, north + 1.95)
 	for x: float in [36.6, 40.6]:
-		_put(RoomParts.fan, x, (north + south) / 2 + (0.75 if x > 38 else -0.6), 0.0, Entrance.CEILING)
+		_fan(x, (north + south) / 2 + (0.75 if x > 38 else -0.6))
 
 
 ## Regal mit Waren: load(Regal, Boden) gibt je Boden die Teile von links nach rechts als [Teil, Breite].
