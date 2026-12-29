@@ -52,11 +52,12 @@ func per_minute(lane := -1) -> int:
 	return roundi(sum * 60.0 / maxf((spans - 1) * SPAN + _time, 60.0))
 
 
-## Belegte und alle Regalplätze.
-static func shelf(game: Game) -> Vector2i:
+## Belegte und alle Lagerplätze, für die es Ware gibt, oder nur die einer Art.
+static func shelf(game: Game, kind := &"") -> Vector2i:
 	var result := Vector2i.ZERO
-	for rack: Rack in game.get_tree().get_nodes_in_group("racks"):
-		result += Vector2i(rack.slots.size() - rack.slots.count(null), rack.slots.size())
+	for rack: Store in game.get_tree().get_nodes_in_group("stores"):
+		if rack.kind() == kind or kind == &"" and Goods.of(rack.kind()):
+			result += Vector2i(rack.slots.size() - rack.slots.count(null), rack.slots.size())
 	return result
 
 
@@ -87,7 +88,7 @@ static func advice(game: Game, stock: Dictionary, shelves: Vector2i, arrivals: V
 				return {"text": Words.of("%s fehlen für Auftrag #%d") % [Goods.title(good), order.number], "urgent": true,
 						"action": &"order", "button": "Bestellen", "good": good, "note": "−%d" % (order.lines[good] - stock.get(good, 0))}
 	if shelves.x >= shelves.y:
-		return {"text": "Kein Regalplatz frei", "urgent": true, "action": &"rack", "button": "Regal bauen", "sign": &"fach", "note": "voll"}
+		return {"text": "Kein Lagerplatz frei", "urgent": true, "action": &"rack", "button": "Reihe bauen", "sign": &"fach", "note": "voll"}
 	if arrivals.x >= arrivals.y - 2:
 		return crowded.merged({"text": "Wareneingang fast voll: einlagern", "note": "fast voll"})
 	var progress := game.progress

@@ -1,11 +1,14 @@
 class_name Goods
-## Warenkatalog. Preise gelten pro Kiste.
+## Warenkatalog. Hier steht das Obst, das in Kisten kommt (Preise pro Kiste); die Regalware in ihren eigenen
+## Verpackungen steht in Packs. Alle fragen nur all(), of(), title() und so weiter und merken den Unterschied nicht.
+## "store" sagt, wo die Ware lagert, und damit auch, welche Art Auftrag sie braucht: &"boden" für Obst in
+## Bodenreihen, &"regal" für Regalware. Ein Auftrag hat immer nur eine Art. Umstellen heißt: dieses Wort ändern.
 
 const CATALOG := {
-	&"aepfel": {"name": "Äpfel", "color": Color(0.5, 0.018, 0.025), "ripe": Color(0.66, 0.13, 0.04), "mark": Color(0.8, 0.0, 0.13), "buy": 6, "sell": 14},
-	&"gurken": {"name": "Gurken", "color": Color(0.1, 0.27, 0.06), "ripe": Color(0.3, 0.45, 0.12), "mark": Color(0.12, 0.6, 0.14), "buy": 5, "sell": 12},
-	&"nektarinen": {"name": "Nektarinen", "color": Color(0.95, 0.4, 0.07), "ripe": Color(0.72, 0.13, 0.05), "mark": Color(1.0, 0.5, 0.08), "buy": 8, "sell": 18},
-	&"zitronen": {"name": "Zitronen", "color": Color(0.92, 0.72, 0.06), "ripe": Color(0.8, 0.76, 0.16), "mark": Color(1.0, 0.9, 0.12), "buy": 7, "sell": 16},
+	&"aepfel": {"name": "Äpfel", "color": Color(0.5, 0.018, 0.025), "ripe": Color(0.66, 0.13, 0.04), "mark": Color(0.8, 0.0, 0.13), "buy": 1.1, "sell": 2.6, "store": &"boden"},
+	&"gurken": {"name": "Gurken", "color": Color(0.1, 0.27, 0.06), "ripe": Color(0.3, 0.45, 0.12), "mark": Color(0.12, 0.6, 0.14), "buy": 0.9, "sell": 2.2, "store": &"boden"},
+	&"nektarinen": {"name": "Nektarinen", "color": Color(0.95, 0.4, 0.07), "ripe": Color(0.72, 0.13, 0.05), "mark": Color(1.0, 0.5, 0.08), "buy": 1.4, "sell": 3.3, "store": &"boden"},
+	&"zitronen": {"name": "Zitronen", "color": Color(0.92, 0.72, 0.06), "ripe": Color(0.8, 0.76, 0.16), "mark": Color(1.0, 0.9, 0.12), "buy": 1.2, "sell": 2.9, "store": &"boden"},
 }
 const CRATE_SIZE := Vector3(0.39, 0.24, 0.59)
 const PLASTIC := Color(0.21, 0.215, 0.225)
@@ -15,17 +18,92 @@ static var _fruits := {}
 static var _black: StandardMaterial3D
 
 
+## Andere Lagerart als im Katalog, für Tests: Ware -> &"boden" oder &"regal".
+static var moved := {}
+
+## Statt einer Ecke: eine einzelne offene Kiste, siehe far_load_mesh().
+const SINGLE := -1
+
+
+## Nur Obst, für Tests, die nichts mit Verpackungen zu tun haben.
+static var only_fruit := false
+## Lagerstufe, mit der das Sortiment wächst; setzt das Spiel.
+static var level := 1
+static var _all := {}
+
+
+## Der ganze Katalog, auch was erst später dazukommt: Ware -> {name, color, mark, buy, sell, store}.
+static func all() -> Dictionary:
+	if _all.is_empty():
+		_all = CATALOG.duplicate()
+		for good: StringName in Packs.CATALOG:
+			var pack: Dictionary = Packs.CATALOG[good]
+			var tint: Color = PackModels.LOOKS.get(good, PackModels.PLAIN).accent
+			# Eine volle Palette kostet so viel wie eine Obstpalette mit diesem Kistenpreis.
+			var part := float(Pallet.MAX_CRATES) / per_pallet(good)
+			_all[good] = {"name": pack.title, "color": tint, "mark": tint, "buy": pack.buy * part, "sell": pack.sell * part, "store": pack.get("store", &"regal")}
+	return _all
+
+
+## Was es auf dieser Lagerstufe zu kaufen gibt und Kunden bestellen: alles Obst und ein Teil der Regalware.
+static func listed() -> Array[StringName]:
+	var result: Array[StringName] = []
+	result.assign(CATALOG.keys())
+	if not only_fruit:
+		result.append_array(Packs.listing().slice(0, Balance.FIRST_PACKS + (level - 1) * Balance.PACKS_PER_LEVEL))
+	return result
+
+
+static func is_pack(good: StringName) -> bool:
+	return Packs.CATALOG.has(good)
+
+
+## Wo die Ware lagert: &"boden" oder &"regal".
+static func store(good: StringName) -> StringName:
+	return moved.get(good, all()[good].store)
+
+
+## Alle gelisteten Waren dieser Lagerart.
+static func of(kind: StringName) -> Array[StringName]:
+	return listed().filter(func(good: StringName) -> bool: return store(good) == kind)
+
+
 static func title(good: StringName) -> String:
-	return Words.of(CATALOG[good].name)
+	return Words.of(all()[good].name)
+
+
+static func buy(good: StringName) -> float:
+	return all()[good].buy
+
+
+static func sell(good: StringName) -> float:
+	return all()[good].sell
 
 
 ## Farbe des Streifens auf den Kisten, auch für Auftragsliste und Wegweiser.
 static func mark(good: StringName) -> Color:
-	return CATALOG[good].mark
+	return all()[good].mark
 
 
-## Schwarze Klappkiste mit Ware darin; ohne Namen ist sie leer.
+## Kisten oder Packungen auf einer vollen sortenreinen Palette.
+static func per_pallet(good: StringName) -> int:
+	return Packs.per_pallet(good) if is_pack(good) else Pallet.MAX_CRATES
+
+
+## So viele umfasst ein Griff.
+static func grip(good: StringName) -> int:
+	return Stack.grip(good) if is_pack(good) else Balance.GRIP_CRATES
+
+
+## In Kisten einer Obstpalette umgerechnet: Damit zählen Erfahrung, Warenkunde und Bestzeit für beides gleich.
+static func in_crates(good: StringName, count: int) -> float:
+	return count * float(Pallet.MAX_CRATES) / per_pallet(good)
+
+
+## Schwarze Klappkiste mit Ware darin; ohne Namen ist sie leer. Regalware ist ihre Verpackung.
 static func crate_mesh(good: StringName) -> ArrayMesh:
+	if is_pack(good):
+		return Packs.mesh(good)
 	if _meshes.has(good):
 		return _meshes[good]
 	var black := _plastic()
@@ -206,17 +284,16 @@ static func far_crate_mesh() -> ArrayMesh:
 
 
 ## Die offene Ware oben auf dem Stapel für die Ferne, ohne die Kisten: ein Netz für alle Paletten, damit
-## der Renderer sie zusammenfasst. first: Ecke, in der die unterste der höchstens vier offenen Kisten
-## steht (0 bis 3), filled: Bit je Kiste von dort an, in der diese Ware liegt.
-static func far_load_mesh(good: StringName, first: int, filled: int) -> ArrayMesh:
-	var key := ["fern", good, first, filled]
+## der Renderer sie zusammenfasst. first: Ecke, in der die unterste der vier offenen Kisten steht (0 bis 3).
+## Mit SINGLE ist es nur eine Kiste ohne Platz: Aus ihr setzen sich gemischte und angebrochene Lagen zusammen,
+## damit nicht jede neue Mischung mitten im Spiel ein eigenes Netz braucht.
+static func far_load_mesh(good: StringName, first: int) -> ArrayMesh:
+	var key := ["fern", good, first]
 	if not _meshes.has(key):
 		var fruit := _fruit_material(good, true)
 		var geo := Geo.new()
-		for i in 4:
-			if not filled & 1 << i:
-				continue
-			var at := crate_spot(first + i)
+		for i in 1 if first == SINGLE else 4:
+			var at := Vector3.ZERO if first == SINGLE else crate_spot(first + i)
 			# Die Kisten darunter stehen je Palette etwas anders, der Streifen muss vor jeder liegen.
 			_mark(geo, good, Transform3D(Basis.IDENTITY, at), 0.006)
 			if good == &"gurken":
@@ -234,8 +311,8 @@ static func far_load_mesh(good: StringName, first: int, filled: int) -> ArrayMes
 static func warm_up() -> void:
 	for good: StringName in CATALOG:
 		load_mesh(good)
-		for first in 4:
-			far_load_mesh(good, first, 15)
+		for first in range(SINGLE, 4):
+			far_load_mesh(good, first)
 
 
 ## Wo die Kiste i in einem gerade gestapelten Stapel steht: vier je Lage.

@@ -28,6 +28,7 @@ var _aim: ForkAim
 var _pays := RegEx.create_from_string("\\+(€[\\d.,]+|[\\d.,]+( Mio\\.)? €)")
 var _prompt_shown := ""
 var _gauge: Gauge
+var _signs: StackSigns
 var _fork_view := ForkView.new()
 ## F1: Hinweise in Worten statt nur in Zeichen. Welche Taste was tut, steht in den Einstellungen unter Steuerung.
 var _help_full := false
@@ -88,6 +89,11 @@ func _ready() -> void:
 	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_gauge)
 	Ui.place(_gauge, Control.PRESET_BOTTOM_RIGHT, Rect2(Vector2(-Ui.MARGIN, -Ui.MARGIN) - Gauge.SIZE, Gauge.SIZE))
+	_signs = StackSigns.new(_game, pictures.goods)
+	_root.add_child(_signs)
+	_signs.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, int(Ui.MARGIN))
+	_signs.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_signs.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_root.add_child(_fork_view)
 	_game.storing_paid.connect(_fork_view.show_pay)
 	var wide := ForkView.SIZE + Vector2i(8, 8)
@@ -281,7 +287,8 @@ func _process(delta: float) -> void:
 	_orders.visible = not _shop.is_open
 	if not menu:
 		_tell_of_sprint(delta)
-	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _gauge, _fork_view])
+	_signs.refresh(not planning and not menu and not arriving)
+	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _gauge, _fork_view, _signs])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")
 		_plan.full = _help_full
@@ -342,8 +349,8 @@ func _help_out(advice: Dictionary) -> void:
 			_refresh()
 		&"rack":
 			var planner: Planner = _game.get_node("Planner")
-			if planner.tool != &"regal":
-				planner.select(&"regal")
+			if planner.tool != &"boden":
+				planner.select(&"boden")
 		&"upgrade":
 			toggle_shop()
 			_shop.choose(advice.id)
@@ -439,7 +446,7 @@ func _show_prompt(text: String, aim := {}) -> void:
 	_prompt_shown = text
 	var parts := text.split("  ", not aim.is_empty(), 1)
 	# Ohne Taste davor ist es nur eine Auskunft.
-	_prompt_key.visible = parts.size() == 2 and parts[0].length() == 1
+	_prompt_key.visible = parts.size() == 2 and (parts[0].length() == 1 or Keymap.ACTIONS.has(StringName(parts[0])))
 	if _prompt_key.visible:
 		_prompt_key.key = parts[0]
 		# Bernstein heißt: jetzt. Grau heißt: geht, bringt hier aber nichts.

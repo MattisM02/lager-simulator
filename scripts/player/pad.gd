@@ -7,10 +7,10 @@ extends Node
 
 const BUTTONS := {
 	&"jump": JOY_BUTTON_A, &"interact": JOY_BUTTON_X, &"toggle_view": JOY_BUTTON_Y,
-	&"toggle_plan": JOY_BUTTON_BACK, &"toggle_shop": JOY_BUTTON_START, &"sprint": JOY_BUTTON_RIGHT_SHOULDER, &"quick_buy": JOY_BUTTON_DPAD_DOWN, &"toggle_guide": JOY_BUTTON_LEFT_STICK, &"toggle_help": JOY_BUTTON_RIGHT_STICK,
-	&"fork_up": JOY_BUTTON_RIGHT_SHOULDER, &"fork_down": JOY_BUTTON_LEFT_SHOULDER, &"scrub": JOY_BUTTON_RIGHT_SHOULDER,
+	&"toggle_plan": JOY_BUTTON_BACK, &"toggle_shop": JOY_BUTTON_START, &"sprint": JOY_BUTTON_RIGHT_SHOULDER, &"quick_buy": JOY_BUTTON_DPAD_DOWN, &"turn_pack": JOY_BUTTON_DPAD_LEFT, &"toggle_guide": JOY_BUTTON_LEFT_STICK, &"toggle_help": JOY_BUTTON_RIGHT_STICK,
+	&"fork_up": JOY_BUTTON_RIGHT_SHOULDER, &"fork_down": JOY_BUTTON_LEFT_SHOULDER, &"put_down": JOY_BUTTON_LEFT_SHOULDER, &"call_jack": JOY_BUTTON_DPAD_UP,
 	&"fork_level_1": JOY_BUTTON_DPAD_LEFT, &"fork_level_2": JOY_BUTTON_DPAD_UP, &"fork_level_3": JOY_BUTTON_DPAD_RIGHT,
-	&"turn_object": JOY_BUTTON_RIGHT_SHOULDER, &"take_advice": JOY_BUTTON_LEFT_SHOULDER,
+	&"scrub": JOY_BUTTON_RIGHT_SHOULDER, &"turn_object": JOY_BUTTON_RIGHT_SHOULDER, &"take_advice": JOY_BUTTON_LEFT_SHOULDER,
 	&"ui_accept": JOY_BUTTON_A, &"ui_cancel": JOY_BUTTON_B,
 	&"ui_left": JOY_BUTTON_DPAD_LEFT, &"ui_right": JOY_BUTTON_DPAD_RIGHT, &"ui_up": JOY_BUTTON_DPAD_UP, &"ui_down": JOY_BUTTON_DPAD_DOWN,
 }
@@ -21,7 +21,7 @@ const STICK := {
 ## Feste Tasten und wie sie auf dem Gamepad heißen.
 const CAPS := {"WASD": "LS", "Esc": "B", "Enter": "A", "Mausrad": "LT RT"}
 ## Im Spiel steht überall die Taste der Vorgabe; hier steht, welche Aktion gemeint ist. Eine Aktion darf auch selbst dastehen.
-const MEANT := {"E": &"interact", "R": &"fork_up", "F": &"fork_down", "U": &"toggle_shop", "B": &"quick_buy", "V": &"toggle_view", "H": &"toggle_guide",
+const MEANT := {"E": &"interact", "R": &"fork_up", "Q": &"turn_pack", "F": &"fork_down", "U": &"toggle_shop", "B": &"quick_buy", "V": &"toggle_view", "H": &"toggle_guide",
 		"Tab": &"toggle_plan", "F1": &"toggle_help", "Leertaste": &"jump", "Umschalt": &"sprint"}
 const WALK: Array[StringName] = [&"move_forward", &"move_left", &"move_back", &"move_right"]
 const DEADZONE := 0.18

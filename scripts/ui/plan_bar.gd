@@ -4,8 +4,9 @@ extends PanelContainer
 ## sieht gedämpft aus, lässt sich aber anklicken - dann sagt das Spiel, was fehlt.
 
 ## Bleibt nach allen Aufträgen weniger als eine halbe Palette übrig, wird die Ware knapp.
-const SCARCE := Game.DELIVERY_CRATES / 2
-const TILE := Vector2(114, 90)
+## So viele Waren stehen nebeneinander; die übrigen auf weiteren Seiten. Jede behält ihren Platz.
+const PER_PAGE := 4
+const TILE := Vector2(104, 90)
 const UNDO := "Strg+Z"
 ## Tasten stehen nur da, solange man etwas in der Hand hat.
 const TOOL_HINTS := [["turn_object", "Drehen"], [UNDO, "Rückgängig"], ["Rechtsklick", "Weglegen"]]
@@ -47,12 +48,12 @@ class Tile extends Button:
 		_picture.mouse_filter = MOUSE_FILTER_IGNORE
 		lines.add_child(_picture)
 		_title = Ui.label(lines, Ui.SMALL, Ui.TEXT, Ui.BOLD)
-		_title.text = title
 		_name = title
 		_sub = Ui.label(lines, Ui.SMALL)
 		for line: Label in [_title, _sub]:
 			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			line.clip_text = true
+		_write(_title, title, Ui.SMALL)
 		_badge = Ui.label(self, Ui.TINY, Ui.MUTED, Ui.BOLD)
 		_badge.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 5)
 		_badge.grow_horizontal = GROW_DIRECTION_BEGIN
@@ -102,7 +103,16 @@ class Tile extends Button:
 		_way.visible = shown and (_countdown == null or _countdown.size.x < 1.0)
 
 	func show_sub(text: String) -> void:
-		_sub.text = text
+		_write(_sub, text, Ui.SMALL - 1)
+
+	## Lange Namen werden eine Spur kleiner statt abgeschnitten; die Kachel bleibt, wie sie ist.
+	func _write(label: Label, text: String, size: int) -> void:
+		if label.text == text:
+			return
+		label.text = text
+		while size > Ui.TINY - 3 and label.get_theme_font("font").get_string_size(tr(text), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > TILE.x - 12.0:
+			size -= 1
+		label.add_theme_font_size_override("font_size", size)
 
 	func show_badge(text: String, color: Color) -> void:
 		_badge.text = text
@@ -130,7 +140,7 @@ class Tile extends Button:
 			remove_theme_stylebox_override("normal")
 
 	func _tell() -> void:
-		_title.text = "%s %s" % [tr(_name), Ui.times(Game.DEMAND_FACTOR)] if _hot else _name
+		_write(_title, "%s %s" % [tr(_name), Ui.times(Game.DEMAND_FACTOR)] if _hot else _name, Ui.SMALL)
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_TRANSLATION_CHANGED and _title:
@@ -141,19 +151,22 @@ class Tile extends Button:
 
 
 ## Mehr Kacheln als diese und die Waren gibt es erst nach dem ersten Auftrag.
-const FIRST_TOOLS: Array[StringName] = [&"regal", &"bt"]
+const FIRST_TOOLS: Array[StringName] = [&"boden", &"regal", &"bt"]
 ## So lange wartet die Halle auf den zweiten Druck.
 const ASK_TIME := 3.0
 
 var _game: Game
 var _tools := {}
 var _goods := {}
+var _pictures: Pictures
+var _supply: HBoxContainer
+var _pager: Control
+var _page_text: Label
+var _page := 0
 var _hall: Tile
 ## Läuft nach dem ersten Druck auf die Halle: Erst der zweite baut.
 var _hall_ask: SceneTreeTimer
 var _row: HBoxContainer
-## Überschrift über der Ware, mit der Zahl der Kisten darin.
-var _supply: Label
 var _report: ReportRow
 ## Schwebt über der Leiste: die Tasten zum Werkzeug oder was die Kachel unter der Maus bringt. So bleibt die Leiste flach.
 var strip: PanelContainer
@@ -204,8 +217,12 @@ func _init(game: Game, pictures: Pictures) -> void:
 	var side := Vector3(0.9, 0.5, -0.8)
 
 	var build := _group("Bauen")
-	_tool(build, &"regal", pictures.of(pictures.rack(blue, Color(1.0, 0.35, 0.05)), side), planner)
-	_tools[&"abriss"] = Tile.new("Regal abreißen", pictures.of(pictures.rack(red, red), side), planner.select.bind(&"abriss"), true)
+	# Regale gibt es erst zu kaufen, wenn eine Ware hineingehört.
+	if Goods.of(&"boden"):
+		_tool(build, &"boden", pictures.of(pictures.floor_row(), Vector3(-0.9, 0.9, 1.0)), planner)
+	if Goods.of(&"regal"):
+		_tool(build, &"regal", pictures.of(pictures.rack(blue, Color(1.0, 0.35, 0.05)), side), planner)
+	_tools[&"abriss"] = Tile.new("Abreißen", pictures.of(pictures.rack(red, red), side) if Goods.of(&"regal") else pictures.of(pictures.floor_row(Geo.material(red, 0.6)), Vector3(-0.9, 0.9, 1.0)), planner.select.bind(&"abriss"), true)
 	_tools[&"abriss"].show_sub("½ Preis zurück")
 	build.add_child(_tools[&"abriss"])
 	_hall = Tile.new("Halle +10 m", pictures.of(pictures.hall(), Vector3(0.5, 0.9, 0.9)), _ask_hall)
@@ -215,35 +232,107 @@ func _init(game: Game, pictures: Pictures) -> void:
 
 	var vehicles := _group("Fahrzeuge")
 	for item: StringName in Planner.ITEMS:
-		if item != &"regal":
+		if not Planner.STORES.has(item):
 			_tool(vehicles, item, pictures.of(planner.model(item), side), planner)
 
-	var supply := _group("")
-	_supply = supply.get_parent().get_child(0)
-	_tell()
-	for good: StringName in Goods.CATALOG:
-		_goods[good] = Tile.new(Goods.CATALOG[good].name, pictures.goods[good], game.order_goods.bind(good))
-		supply.add_child(_goods[good])
-		(_goods[good] as Tile).gui_input.connect(_take_back.bind(good))
+	_pictures = pictures
+	_supply = _group("Ware bestellen · je Palette")
+	# Das Blättern steht neben der Überschrift: Die Leiste wird davon weder breiter noch höher.
+	var pager := Control.new()
+	pager.mouse_filter = MOUSE_FILTER_IGNORE
+	pager.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_supply.get_parent().get_child(0).add_child(pager)
+	for step: int in [-1, 1]:
+		var arrow := Button.new()
+		arrow.text = "‹" if step < 0 else "›"
+		arrow.focus_mode = FOCUS_NONE
+		arrow.add_theme_font_size_override("font_size", Ui.BODY)
+		arrow.set_anchors_and_offsets_preset(PRESET_CENTER_RIGHT)
+		arrow.offset_left = -84.0 if step < 0 else -26.0
+		arrow.offset_right = arrow.offset_left + 26.0
+		arrow.offset_top = -12.0
+		arrow.offset_bottom = 12.0
+		for state: String in ["normal", "hover", "pressed"]:
+			arrow.add_theme_stylebox_override(state, Ui.box(Ui.RAISED if state == "normal" else Color(1, 1, 1, 0.16), 5, 0, Ui.EDGE))
+		arrow.pressed.connect(turn_page.bind(step))
+		pager.add_child(arrow)
+	_page_text = Ui.label(pager, Ui.SMALL - 1, Ui.MUTED)
+	_page_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_page_text.set_anchors_and_offsets_preset(PRESET_CENTER_RIGHT)
+	_page_text.offset_left = -58.0
+	_page_text.offset_right = -26.0
+	_page_text.offset_top = -12.0
+	_page_text.offset_bottom = 12.0
+	_page_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_pager = pager
+	_add_goods()
+	visibility_changed.connect(_open_needed)
 	var row := in_order()
 	for i in mini(row.size(), 10):
 		(row[i] as Tile).show_key(str((i + 1) % 10))
 	# Wer die Planung mit der Maus auf einer Ware verlässt, soll sie nicht weiter suchen.
 	visibility_changed.connect(point_at.bind(null))
 	for tile: Tile in tiles():
-		tile.mouse_entered.connect(point_at.bind(tile))
-		tile.mouse_exited.connect(func() -> void:
-			if _pointed == tile:
-				point_at(null))
+		if tile not in _goods.values():
+			_watch(tile)
 
 
-func _tell() -> void:
-	_supply.text = tr("Ware bestellen · %d Kisten") % Game.DELIVERY_CRATES
+func _watch(tile: Tile) -> void:
+	tile.mouse_entered.connect(point_at.bind(tile))
+	tile.mouse_exited.connect(func() -> void:
+		if _pointed == tile:
+			point_at(null))
 
 
-func _notification(what: int) -> void:
-	if what == NOTIFICATION_TRANSLATION_CHANGED and _supply:
-		_tell()
+## Kacheln für alles, was neu im Sortiment ist.
+func _add_goods() -> void:
+	var first := in_order().filter(func(tile: Tile) -> bool: return tile not in _goods.values()).size()
+	for good in Goods.listed():
+		if _goods.has(good) or not _pictures.goods.has(good):
+			continue
+		var tile := Tile.new(Goods.all()[good].name, _pictures.goods[good], _game.order_goods.bind(good))
+		tile.gui_input.connect(_take_back.bind(good))
+		_goods[good] = tile
+		_supply.add_child(tile)
+		var key := first + (_goods.size() - 1) % PER_PAGE
+		if key < 10:
+			tile.show_key(str((key + 1) % 10))
+		_watch(tile)
+	_show_page()
+
+
+func pages() -> int:
+	return ceili(float(_goods.size()) / PER_PAGE)
+
+
+func turn_page(step: int) -> void:
+	_page = posmod(_page + step, pages())
+	_show_page()
+
+
+func _show_page() -> void:
+	var tiles_there := _goods.values()
+	for i in tiles_there.size():
+		tiles_there[i].visible = i / PER_PAGE == _page
+	_page_text.text = "%d/%d" % [_page + 1, pages()]
+	_pager.visible = pages() > 1
+
+
+## Beim Öffnen steht die Seite da, auf der einem Auftrag etwas fehlt.
+func _open_needed() -> void:
+	if not is_visible_in_tree():
+		return
+	var there := _game.stock()
+	for order in _game.orders:
+		for good: StringName in order.lines:
+			if there.get(good, 0) + _game.crates_coming(good) < order.lines[good] and _goods.has(good):
+				show_good(good)
+				return
+
+
+func show_good(good: StringName) -> void:
+	_page = _goods.keys().find(good) / PER_PAGE
+	_show_page()
 
 
 func _hint_row(rows: Node, list: Array) -> HBoxContainer:
@@ -280,7 +369,7 @@ func tiles() -> Array:
 func in_order() -> Array:
 	var result := []
 	for group in _row.get_children():
-		result.append_array(group.get_child(1).get_children())
+		result.append_array(group.get_child(1).get_children().filter(func(tile: Node) -> bool: return tile is Tile and (tile not in _goods.values() or tile.visible)))
 	return result
 
 
@@ -334,6 +423,8 @@ func _show_ask() -> void:
 
 func refresh() -> void:
 	var stock := _game.stock()
+	if _goods.size() < Goods.listed().size():
+		_add_goods()
 	_report.refresh(stock, full)
 	_show_first_tools()
 	for good: StringName in _goods:
@@ -360,7 +451,7 @@ func _show_first_tools() -> void:
 func point_at(tile: Tile) -> void:
 	_pointed = tile
 	var good: Variant = _goods.find_key(tile) if tile else null
-	Rack.sought = good if good else &""
+	Store.sought = good if good else &""
 	if tile:
 		_show_info()
 
@@ -377,27 +468,28 @@ func _show_info() -> void:
 func _benefit() -> Array[String]:
 	for good: StringName in _goods:
 		if _goods[good] == _pointed:
-			var cost := float(_game.delivery_price(good)) / Game.DELIVERY_CRATES
-			var worth: float = Goods.CATALOG[good].sell * _game.progress.income_factor() * _game.progress.good_factor(good)
+			var cost := float(_game.delivery_price(good))
+			var worth: float = Goods.sell(good) * Goods.per_pallet(good) * _game.progress.income_factor() * _game.progress.good_factor(good)
 			if good == _game.demand:
 				worth *= Game.DEMAND_FACTOR
-			var gain := tr("+%s je Kiste") % Ui.euro(roundi(worth - cost))
+			var gain := tr("+%s je Palette") % Ui.euro(roundi(worth - cost))
 			if good == _game.demand:
 				return [gain, tr("noch %s") % Order.clock(_game.demand_left),
 						tr("Gefragt: Sie zahlt noch %s lang vierfach, und jeder neue Auftrag enthält sie.") % Order.clock(_game.demand_left)]
 			return [gain, "%s → %s" % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth))],
-					tr("Einkauf %s, Verkauf %s je Kiste. %s") % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth)), _rank_text(good)]]
+					tr("Einkauf %s, Verkauf %s je Palette. %s") % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth)), _rank_text(good)]]
 	if _pointed == _hall:
 		var left := roundi((Hall.MAX_SOUTH - _game.hall.south) / Hall.EXTENSION)
 		if left <= 0:
 			return ["", "volle Größe", "Die Halle ist schon so groß, wie es geht."]
-		return ["+10 m Halle", tr("noch %d×") % left, tr("Mehr Platz für Regale. Noch %d-mal möglich.") % left]
+		return ["+10 m Halle", tr("noch %d×") % left, tr("Mehr Platz für Ware. Noch %d-mal möglich.") % left]
 	if _pointed == _tools[&"abriss"]:
-		return ["+" + Ui.euro(Rack.PRICE / 2), "nur leere", "je Regal zurück. Es muss leer sein."]
-	if _pointed == _tools[&"regal"]:
-		var shelves := Report.shelf(_game)
+		return ["+½ Preis", "nur leere", "je Lagerplatz zurück. Er muss leer sein."]
+	var kind: Variant = _tools.find_key(_pointed)
+	if Planner.STORES.has(kind):
+		var shelves := Report.shelf(_game, kind)
 		var free := shelves.y - shelves.x
-		var places := Rack.LEVELS.size() * Rack.PER_LEVEL
+		var places := Planner.places(kind)
 		return [tr("+%d Plätze") % places, tr("%d frei") % free, tr("%d von %d belegt%s. Je %d in einer Reihe +%s Erlös, jetzt +%s.") % [shelves.x, shelves.y,
 				tr(", es wird eng") if free < places else "", RackRows.GROUP, RackRows.percent(1), RackRows.percent(_game.progress.rows)]]
 	var title: String = Planner.ITEMS[_tools.find_key(_pointed)].name
@@ -456,7 +548,7 @@ func _show_supply(tile: Tile, good: StringName, there: int) -> void:
 	elif _game.crates_coming(good) > 0:
 		tile.show_badge("%d + %d" % [there, _game.crates_coming(good)], Ui.ACCENT)
 	else:
-		tile.show_badge(str(there), Ui.BAD if there == 0 else Ui.ACCENT if left < SCARCE else Ui.MUTED)
+		tile.show_badge(str(there), Ui.BAD if there == 0 else Ui.ACCENT if left < Goods.per_pallet(good) / 2 else Ui.MUTED)
 
 
 func _group(title: String) -> HBoxContainer:

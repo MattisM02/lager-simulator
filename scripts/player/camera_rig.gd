@@ -138,6 +138,13 @@ func look(mouse_delta: Vector2, sensitivity: float) -> void:
 	_nod = 0.0
 
 
+## Blick wie beim letzten Mal, ohne das Nicken beim Aufsteigen.
+func set_look(to_yaw: float, to_pitch: float) -> void:
+	yaw = to_yaw
+	pitch = clampf(to_pitch, -MAX_PITCH, MAX_PITCH)
+	_nod = 0.0
+
+
 func pan(input: Vector2, delta: float, bounds: Rect2) -> void:
 	var step := Vector3(input.x, 0, input.y).rotated(Vector3.UP, plan_yaw) * minf(distance, 60.0) * 0.75 * delta
 	plan_focus += step
@@ -220,6 +227,8 @@ func follow(eye: Vector3, vehicle: Vehicle, exclude: Array[RID], delta: float) -
 func set_view(vehicle: Vehicle) -> void:
 	var third := smoothstep(0.0, THIRD_NEAR, zoom)
 	var rush := clampf(absf(vehicle.speed) / 6.4, 0.0, 1.0) * 6.0 if vehicle else sprint * 6.0
+	if Assist.calm():
+		rush = 0.0
 	var wide := float(Settings.value(&"sichtfeld"))
 	camera.fov = lerpf(lerpf(wide, wide - 9.0, third) + rush, 50.0, smoothstep(THIRD_FAR, PLAN_NEAR, zoom))
 

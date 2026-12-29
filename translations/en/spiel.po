@@ -31,9 +31,6 @@ msgstr "The hall cannot get any bigger."
 msgid "Halle um 10 m erweitert."
 msgstr "Hall extended by 10 m."
 
-msgid "Vor WA 3 steht ein Regal"
-msgstr "A rack is blocking WA 3"
-
 msgid "Förderbahn läuft"
 msgstr "Conveyor running"
 
@@ -241,9 +238,6 @@ msgstr "Store the pallet: get on the %s"
 msgid "Hier einlagern"
 msgstr "Store here"
 
-msgid "Ins Regalfach stellen"
-msgstr "Put it in the rack"
-
 msgid "Palette aufnehmen"
 msgstr "Pick up the pallet"
 
@@ -313,9 +307,6 @@ msgstr "+%d slots"
 msgid "\nZiehen baut eine Reihe"
 msgstr "\nDrag to build a row"
 
-msgid "Ziehen versetzt das Regal"
-msgstr "Drag to move the rack"
-
 msgid "\nReihe voll: +%s Erlös"
 msgstr "\nRow complete: +%s revenue"
 
@@ -324,14 +315,6 @@ msgstr "\nRow %d of %d"
 
 msgid "Das Geld ist alle"
 msgstr "Out of money"
-
-msgid "%d Regal"
-msgid_plural "%d Regale"
-msgstr[0] "%d rack"
-msgstr[1] "%d racks"
-
-msgid "%d Regale"
-msgstr "%d racks"
 
 msgid "Regal"
 msgstr "Rack"
@@ -375,26 +358,11 @@ msgstr "Nothing to undo."
 msgid "Dort steht jetzt etwas anderes."
 msgstr "Something else is there now."
 
-msgid "Regal steht wieder am alten Platz."
-msgstr "Rack is back in its old place."
-
 msgid "%s zurückgenommen: +%s"
 msgstr "%s undone: +%s"
 
-msgid "Im Regal liegt schon Ware, es bleibt stehen."
-msgstr "The rack already holds goods, so it stays."
-
 msgid "Das Fahrzeug hat schon Ware geladen, es bleibt hier."
 msgstr "The vehicle is already loaded, so it stays."
-
-msgid "Regal steht wieder."
-msgstr "Rack is back."
-
-msgid "Erst das Regal leer räumen."
-msgstr "Empty the rack first."
-
-msgid "Regal verkauft: +%s"
-msgstr "Rack sold: +%s"
 
 msgid "Bessere Verträge"
 msgstr "Better contracts"
@@ -462,9 +430,6 @@ msgstr "Load 3 orders"
 msgid "Schaffe eine 3er-Serie"
 msgstr "Get a streak of 3"
 
-msgid "Verlade 50 Kisten"
-msgstr "Load 50 crates"
-
 msgid "Stelle jemanden ein"
 msgstr "Hire someone"
 
@@ -482,9 +447,6 @@ msgstr "Employ 4 people"
 
 msgid "Verdiene 50.000 €"
 msgstr "Earn €50,000"
-
-msgid "Verlade 1.000 Kisten"
-msgstr "Load 1,000 crates"
 
 msgid "Eröffne einen zweiten Standort"
 msgstr "Open a second site"
@@ -615,9 +577,6 @@ msgstr "%d s per order"
 msgid "+%d %% Gabeltempo"
 msgstr "+%d%% fork speed"
 
-msgid "WA 3 offen, +%d %% je Auftrag"
-msgstr "WA 3 open, +%d%% per order"
-
 msgid "zwei Ausgangstore"
 msgstr "two dispatch gates"
 
@@ -656,12 +615,6 @@ msgstr "you also bring %s"
 msgid "kommen %s mit"
 msgstr "you also bring %s"
 
-msgid "Reihe voll: jetzt +%s Erlös durch Regalreihen."
-msgstr "Row complete: now +%s revenue from rack rows."
-
-msgid "Reihe unterbrochen: noch +%s Erlös durch Regalreihen."
-msgstr "Row broken: still +%s revenue from rack rows."
-
 msgid "%d %%"
 msgstr "%d%%"
 
@@ -682,12 +635,6 @@ msgstr "%s missing for order #%d"
 
 msgid "Bestellen"
 msgstr "Order"
-
-msgid "Kein Regalplatz frei"
-msgstr "No free rack slot"
-
-msgid "Regal bauen"
-msgstr "Build rack"
 
 msgid "Wareneingang fast voll: einlagern"
 msgstr "Goods in almost full: store pallets"
@@ -820,12 +767,6 @@ msgstr "E  Take %s   ·   %s%s"
 msgid "halten für mehr"
 msgstr "hold for more"
 
-msgid "F  Ins Regalfach stellen"
-msgstr "F  Put it in the rack"
-
-msgid "F  Ins Regalfach   ·   Punktlandung! %s"
-msgstr "F  Into the rack   ·   Spot on! %s"
-
 msgid "nach rechts"
 msgstr "to the right"
 
@@ -837,9 +778,6 @@ msgstr "further in"
 
 msgid "zurück"
 msgstr "back"
-
-msgid "F  Ins Regalfach   ·   %s   ·   Mitte: %d cm %s"
-msgstr "F  Into the rack   ·   %s   ·   Centre: %d cm %s"
 
 msgid "einen Winkel"
 msgstr "one chevron"
@@ -870,9 +808,6 @@ msgstr "Cheer on %s"
 
 msgid "Deckenventilatoren"
 msgstr "Ceiling fans"
-
-msgid "Licht in den Regalgassen"
-msgstr "Lights in the aisles"
 
 msgid "Frisch versiegelter Boden"
 msgstr "Freshly sealed floor"

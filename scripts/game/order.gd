@@ -3,6 +3,8 @@ extends RefCounted
 ## Kundenauftrag: bestimmte Kisten auf einer Palette in die richtige WA-Bahn.
 
 const EXPRESS := Balance.EXPRESS
+## Mehr Sorten hat kein Auftrag; so viele Zeilen brauchen Karte und Pickzettel.
+const MOST_KINDS := 5
 
 var number := 0
 var lines := {}
@@ -24,32 +26,132 @@ var seconds := -1.0
 var haste := 1.0
 ## Zuschlag, wenn die Palette ohne Anstoßen gefahren wurde.
 var clean := 1.0
+## Zuschlag für einen festen, dichten Stapel ohne Eingedrücktes, nur bei Regalware.
+var neat := 1.0
+## Abzug für Eingedrücktes, als Anteil am Lohn.
+var damage := 0.0
 ## Zuschlag durch deine Fahrpraxis mit dem Fahrzeug, das die Palette trägt.
 var practice := 1.0
 
 
-## sure: Diese Ware ist auf jeden Fall dabei.
-static func random(order_number: int, rng: RandomNumberGenerator, sure := &"") -> Order:
+## sure: Diese Ware ist auf jeden Fall dabei. there: Regalware, die auf Lager ist; der Kunde nimmt zuerst davon.
+static func random(order_number: int, rng: RandomNumberGenerator, sure := &"", there: Array[StringName] = []) -> Order:
 	var order := Order.new()
 	order.number = order_number
 	order.lane = rng.randi_range(0, Hall.outbound_gates().size() - 1)
-	var goods := Goods.CATALOG.keys()
-	# Aufträge werden mit der Zeit größer.
-	var kinds := rng.randi_range(1, clampi(1 + order_number / 3, 2, goods.size()))
-	for i in kinds:
-		var good: StringName = goods.pop_at(goods.find(sure) if i == 0 and sure else rng.randi_range(0, goods.size() - 1))
-		var amount := rng.randi_range(1, clampi(2 + order_number / 4, 3, 5))
-		order.lines[good] = amount
-		order.reward += amount * int(Goods.CATALOG[good].sell)
-	order.reward += Balance.ORDER_FEE + Balance.KIND_FEE * kinds
-	if order.is_express():
-		order.reward = roundi(order.reward * EXPRESS)
+	var goods := Goods.of(_kind_for(order_number, rng, sure))
+	var packs := goods.filter(Goods.is_pack)
+	if packs and (Goods.is_pack(sure) if sure else packs.size() == goods.size()):
+		order.lines = _packs(order_number, rng, sure, packs, there)
+	else:
+		order.lines = _crates(order_number, rng, sure, goods.filter(func(good: StringName) -> bool: return not Goods.is_pack(good)))
+	var pay := Balance.ORDER_FEE + Balance.KIND_FEE * order.lines.size() + Balance.FEE_GROWTH * clampi(order_number - 1, 0, Balance.GROWTH_ORDERS)
+	for good: StringName in order.lines:
+		pay += roundi(order.lines[good] * Goods.sell(good))
+	order.reward = roundi(pay * (Balance.SHELF_FACTOR if order.is_stacked() else 1.0) * (EXPRESS if order.is_express() else 1.0))
 	return order
+
+
+## Regalware: so viele Packungen, dass sie ordentlich gestapelt eine Palette füllen, von unten nach oben.
+static func _packs(order_number: int, rng: RandomNumberGenerator, sure: StringName, listed: Array[StringName], there: Array[StringName]) -> Dictionary:
+	var kinds: Vector2i = Balance.SHELF_KINDS[int(order_number >= Balance.MORE_KINDS_FROM)]
+	var pool := listed.filter(func(good: StringName) -> bool: return good in there)
+	# Ist zu wenig auf Lager, fragt der Kunde auch nach anderem aus dem Sortiment.
+	for good in listed:
+		if good not in pool and pool.size() < kinds.y:
+			pool.append(good)
+	var result := Stack.invent(pool, kinds, rng, sure)
+	return result if result else Stack.invent(listed, Vector2i(2, MOST_KINDS), rng, sure)
+
+
+## Obst in Kisten: immer eine ganze Palette in vollen Lagen.
+static func _crates(order_number: int, rng: RandomNumberGenerator, sure: StringName, goods: Array[StringName]) -> Dictionary:
+	var lines := {}
+	# Mit der Zeit kommen mehr Sorten auf eine Palette.
+	var span := Balance.ORDER_KINDS
+	var kinds := mini(rng.randi_range(span.x + int(order_number >= Balance.MORE_KINDS_FROM), clampi(span.x + order_number / 3, span.x, span.y)), goods.size())
+	for i in kinds:
+		lines[goods.pop_at(goods.find(sure) if i == 0 and sure else rng.randi_range(0, goods.size() - 1))] = Balance.GRIP_CRATES
+	# Die übrigen Lagen verteilen sich auf die Sorten.
+	var chosen := lines.keys()
+	for layer in Balance.PALLET_LAYERS - kinds:
+		lines[chosen[rng.randi_range(0, kinds - 1)]] += Balance.GRIP_CRATES
+	return lines
+
+
+## Obst oder Regalware? Gemischt wird nie. Gibt es eine der beiden nicht, bleibt die andere.
+static func _kind_for(order_number: int, rng: RandomNumberGenerator, sure: StringName) -> StringName:
+	if sure:
+		return Goods.store(sure)
+	if Goods.of(&"regal").is_empty():
+		return &"boden"
+	if Goods.of(&"boden").is_empty():
+		return &"regal"
+	if order_number <= Balance.FRUIT_FIRST:
+		return &"boden"
+	return &"regal" if order_number == Balance.FRUIT_FIRST + 1 or rng.randf() < Balance.SHELF_SHARE else &"boden"
+
+
+## Obst (&"boden") oder Regalware (&"regal").
+func kind() -> StringName:
+	return Goods.store(lines.keys()[0]) if lines else &"boden"
+
+
+## Kommt die Ware in eigenen Verpackungen, die man selbst anordnet?
+func is_stacked() -> bool:
+	return not lines.is_empty() and Goods.is_pack(lines.keys()[0])
+
+
+## Wie gut der Stapel ist: Prämie für fest, dicht und heil, Abzug für Eingedrücktes.
+func rate(pallet: Pallet) -> void:
+	neat = 1.0
+	damage = 0.0
+	if not is_stacked() or pallet.stack == null:
+		return
+	var broken := pallet.stack.hurt()
+	damage = minf(Balance.CRUSH_COST * broken / maxi(crates(), 1), Balance.CRUSH_MOST)
+	if broken == 0 and pallet.stack.risk() < 0.5 and pallet.stack.density() >= Balance.NEAT_DENSITY:
+		neat = Balance.NEAT_FACTOR
+
+
+## Arbeit in Kisten gerechnet, für die Bestzeit.
+func effort() -> int:
+	return roundi(_in_crates() * (Balance.SHELF_EFFORT if is_stacked() else 1.0))
+
+
+func _in_crates() -> float:
+	var result := 0.0
+	for good: StringName in lines:
+		result += Goods.in_crates(good, lines[good])
+	return result
+
+
+## Was als verkauft zählt.
+func sold() -> int:
+	return roundi(_in_crates())
+
+
+## Bringt die Sorten in die Reihenfolge, in der man an ihnen vorbeikommt: Alle Anzeigen folgen ihr.
+## Regalware steht so, wie man sie stapelt, das Schwere zuerst. ways: Ware -> Stelle auf dem Weg.
+func sort_lines(ways: Dictionary) -> void:
+	if is_stacked():
+		return
+	var goods := lines.keys()
+	goods.sort_custom(func(a: StringName, b: StringName) -> bool:
+		var first: float = ways.get(a, INF)
+		var second: float = ways.get(b, INF)
+		return first < second if first != second else Goods.all().keys().find(a) < Goods.all().keys().find(b))
+	if goods == lines.keys():
+		return
+	var sorted := {}
+	for good: StringName in goods:
+		sorted[good] = lines[good]
+	lines = sorted
 
 
 ## Was eine gefragte Ware auf den Grundpreis aufschlägt.
 func extra_for(good: StringName, factor: float) -> int:
-	return roundi(lines.get(good, 0) * int(Goods.CATALOG[good].sell) * (factor - 1.0) * (EXPRESS if is_express() else 1.0)) if good else 0
+	return roundi(lines.get(good, 0) * Goods.sell(good) * (factor - 1.0) * (EXPRESS if is_express() else 1.0) * (Balance.SHELF_FACTOR if is_stacked() else 1.0)) if good else 0
 
 
 func is_express() -> bool:
@@ -108,8 +210,11 @@ func crates_off(pallet: Pallet) -> int:
 
 func _off(contents: Dictionary) -> int:
 	var result := 0
-	for good: StringName in Goods.CATALOG:
-		result += absi(lines.get(good, 0) - contents.get(good, 0))
+	for good: StringName in lines:
+		result += absi(lines[good] - contents.get(good, 0))
+	for good: StringName in contents:
+		if not lines.has(good):
+			result += contents[good]
 	return result
 
 
@@ -121,7 +226,9 @@ func matches(pallet: Pallet) -> bool:
 func difference(pallet: Pallet) -> String:
 	var parts: PackedStringArray = []
 	var contents := pallet.contents()
-	for good: StringName in Goods.CATALOG:
+	var goods := lines.keys()
+	goods.append_array(contents.keys().filter(func(good: StringName) -> bool: return not lines.has(good)))
+	for good: StringName in goods:
 		var missing: int = lines.get(good, 0) - contents.get(good, 0)
 		if missing > 0:
 			parts.append(tr("%d× %s fehlt") % [missing, Goods.title(good)])

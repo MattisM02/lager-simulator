@@ -1,6 +1,6 @@
 class_name RackRows
 extends Node3D
-## Regale, die Seite an Seite stehen, bilden eine Reihe. Je vier davon bringen mehr Erlös.
+## Regale oder Bodenreihen, die Seite an Seite stehen, bilden eine Reihe. Je vier davon bringen mehr Erlös.
 ## In der Planung trägt jede volle Vierergruppe ein Schild am Boden.
 
 const GROUP := Balance.ROW_GROUP
@@ -44,8 +44,8 @@ func count() -> void:
 	if _counted and groups.size() != before:
 		_game.progress.changed.emit()
 		_game.row_done.emit(groups.size() > before)
-		_game.message.emit((tr("Reihe voll: jetzt +%s Erlös durch Regalreihen.") if groups.size() > before
-				else tr("Reihe unterbrochen: noch +%s Erlös durch Regalreihen.")) % percent(groups.size()))
+		_game.message.emit((tr("Reihe voll: jetzt +%s Erlös durch volle Reihen.") if groups.size() > before
+				else tr("Reihe unterbrochen: noch +%s Erlös durch volle Reihen.")) % percent(groups.size()))
 	_counted = true
 
 
@@ -54,7 +54,7 @@ static func percent(groups: int) -> String:
 
 
 ## Wie lang die Reihe mit einem Regal an dieser Stelle wäre. without zählt nicht mit.
-func length_with(at: Vector3, yaw: float, without: Rack = null) -> int:
+func length_with(at: Vector3, yaw: float, without: Store = null) -> int:
 	var spot := Transform3D(Basis(Vector3.UP, yaw), Vector3(at.x, 0, at.z))
 	var places := _places(without)
 	places.append(spot)
@@ -64,9 +64,9 @@ func length_with(at: Vector3, yaw: float, without: Rack = null) -> int:
 	return 1
 
 
-func _places(without: Rack = null) -> Array[Transform3D]:
+func _places(without: Store = null) -> Array[Transform3D]:
 	var result: Array[Transform3D] = []
-	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+	for rack: Store in get_tree().get_nodes_in_group("stores"):
 		if rack != without and not rack.is_queued_for_deletion() and _game.is_ancestor_of(rack):
 			result.append(Transform3D(Basis(Vector3.UP, rack.rotation.y), Vector3(rack.position.x, 0, rack.position.z)))
 	return result

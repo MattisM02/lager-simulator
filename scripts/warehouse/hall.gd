@@ -6,7 +6,7 @@ extends Node3D
 const WEST := -24.0
 const EAST := 24.0
 const NORTH := -18.0
-const HEIGHT := 7.0
+const HEIGHT := 8.0
 const CUT := 2.4
 const EXTENSION := 10.0
 const LAMP_ENERGY := 2.26
@@ -1239,16 +1239,6 @@ func _build_signs() -> void:
 	plates.box(blue, Vector3(9.0, 1.7, 0.06), Vector3(-6, 4.7, south - 0.04), Vector3.ZERO, 0.02)
 	_fade(Geo.sign_text(_content, "NORDHUB", Vector3(-7.6, 4.7, south - 0.08), Lettering.GROUND, Color.WHITE, 180.0))
 	_fade(Geo.sign_text(_content, "HALLE 09", Vector3(-3.4, 4.7, south - 0.08), Lettering.HALL, Color(1.0, 0.75, 0.1), 180.0))
-	# Platznummern an der Leine wie im Vorbild
-	for row in 2:
-		var z := 0.5 + row * 6.0
-		plates.rod(wire, 0.006, Vector3(WEST, 5.0, z), Vector3(EAST, 5.0, z))
-		for i in 15:
-			var x := -21.0 + i * 3.0
-			plates.box(white, Vector3(0.55, 0.36, 0.01), Vector3(x, 4.8, z))
-			for face: float in [-1.0, 1.0]:
-				_fade(Geo.sign_text(_content, "09-%03d" % (row * 15 + i + 1), Vector3(x, 4.8, z + face * 0.01), Lettering.RACK,
-						Color(0.08, 0.1, 0.16), 0.0 if face > 0 else 180.0))
 	_fade(_indoor(plates.instance(_content, "Signs")))
 	_floor_text("LEERPALETTEN", EMPTY_STACK + Vector3(0, 0, 1.36), Lettering.GATE, FLOOR_INK)
 
@@ -1592,6 +1582,8 @@ func _build_litter() -> void:
 	var busy: Array[Rect2] = [INBOUND_AREA]
 	for index in outbound_gates().size():
 		busy.append(outbound_lane(index))
+	# Wo die Obstreihen anfangen, fällt am meisten herunter.
+	busy.append(Rect2(-19.0, -6.5, 10.0, 13.5))
 	_content.add_child(Litter.new(floor_rect(), busy))
 
 

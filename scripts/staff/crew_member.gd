@@ -39,6 +39,8 @@ var _turn := 0.0
 ## So weit weicht sie anderen gerade aus, schon in position enthalten.
 var _aside := Vector3.ZERO
 var _avatar := Avatar.new()
+## So viele Kisten trägt man vom Personal zu sehen.
+const HANDFUL := Balance.GRIP_CRATES
 ## In diesem Bild hat schon jemand anders Kisten abgelegt.
 var hands_off := false
 var _far_shadow := FarShadow.new(self)
@@ -62,10 +64,8 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_avatar.outfit = outfit
 	add_child(_avatar)
-	for i in 2:
+	for i in HANDFUL:
 		var crate := MeshInstance3D.new()
-		crate.position = Vector3(0, 0.95 + i * Goods.CRATE_SIZE.y, -0.52)
-		crate.rotation.y = PI / 2
 		crate.visible = false
 		add_child(crate)
 		_hands.append(crate)
@@ -201,8 +201,23 @@ func pace() -> float:
 	return BOOST_PACE if boost > 0.0 else 1.0
 
 
+var _whole: Stack
+var _whole_of: Order
+var _reached := 0
+
+
 ## Füllt die eigene Palette bis zu so vielen Kisten auf.
 func pack(count: int) -> void:
+	if order and order.is_stacked():
+		# Regalware steht am Ende so da, wie ein ordentlicher Packer sie stapelt; hier wächst sie Griff für Griff.
+		if _whole_of != order:
+			_whole_of = order
+			_whole = Stack.pack(order.lines)
+			_reached = 0
+		if count > _reached:
+			_reached = count
+			pallet.show_part(_whole, count)
+		return
 	while pallet.crates.size() < count - 1:
 		pallet.crates.append(goods[pallet.crates.size()])
 	if pallet.crates.size() < count:
@@ -254,9 +269,15 @@ func work(delta: float, seconds: float) -> void:
 		_hands[i].visible = i < held
 		if i < held:
 			_hands[i].mesh = Goods.crate_mesh(good)
+			_hands[i].transform = Transform3D(Basis.IDENTITY, Vector3(0, 0.95, -0.52)) * Transform3D(Basis.IDENTITY, Stack.cell(good, i)) if Goods.is_pack(good) \
+					else _crate_in_hand(i)
 	_far_shadow.update()
 	_avatar.has_break = is_resting()
 	_avatar.update(null, minf(speed, 5.0), held > 0, 0.0, false)
+
+
+static func _crate_in_hand(i: int) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0, 0.95 + i / 2 * Goods.CRATE_SIZE.y, -0.52 - i % 2 * (Goods.CRATE_SIZE.x + 0.01)))
 
 
 static func make_tag(parent: Node, at: Vector3) -> Label3D:

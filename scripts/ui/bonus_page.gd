@@ -51,7 +51,7 @@ func _init() -> void:
 	_add(always, &"level", &"stufe", "Lagerstufe", Ui.MONEY)
 	_add(always, &"deals", &"vertraege", "Bessere Verträge", Ui.MONEY)
 	_add(always, &"tiers", &"ziel", "Meilensteine", Ui.MONEY)
-	_add(always, &"rows", &"hydraulik", "Regalreihen", Ui.MONEY)
+	_add(always, &"rows", &"hydraulik", "Volle Reihen", Ui.MONEY)
 	_add(always, &"stars", &"stern", "Umzugssterne", Ui.MONEY)
 	var more := _side(sides, "Obendrauf, je nach Auftrag")
 	_add(more, &"goods", &"auftraege", "Warenkunde", Ui.ACCENT)
@@ -91,14 +91,14 @@ func refresh(progress: Progress) -> void:
 		&"level": tr("Mit jeder Stufe +%d %%") % roundi(Progress.LEVEL_BONUS * 100.0),
 		&"deals": tr("Unter Ausbauten, noch %d-mal") % left if left > 0 else "Voll ausgebaut",
 		&"tiers": tr("Jede geschaffte Stufe +%d %%") % roundi(Progress.TIER_BONUS * 100.0),
-		&"rows": tr("Je %d Regale Seite an Seite +%s") % [RackRows.GROUP, RackRows.percent(1)],
+		&"rows": tr("Je %d Stück Seite an Seite +%s") % [RackRows.GROUP, RackRows.percent(1)],
 		&"stars": tr("Jeder Stern +%d %%, ab Lagerstufe %d umziehen") % [roundi(Progress.STAR_BONUS * 100.0), Progress.MOVE_LEVEL],
 	}
 	for id: StringName in parts:
 		# Der Balken zeigt, welchen Teil des Ganzen dieser Bonus trägt.
 		(_lines[id] as Line).show_bonus(times(parts[id]), hints[id], log(parts[id]) / log(total) if total > 1.001 else 0.0)
 	var good: StringName = Goods.CATALOG.keys()[0]
-	for each: StringName in Goods.CATALOG:
+	for each: StringName in progress.sold:
 		if progress.sold.get(each, 0) > progress.sold.get(good, 0):
 			good = each
 	_lines[&"goods"].show_bonus(times(progress.good_factor(good)), tr("%s Stufe %d. Jede verkaufte Kiste zählt") % [Goods.title(good), progress.good_level(good)],

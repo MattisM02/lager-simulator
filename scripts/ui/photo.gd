@@ -4,7 +4,7 @@ extends Node
 
 signal taken(text: String)
 
-const FOLDER := "Lager Simulator"
+const FOLDER := "Pick’n Pack"
 
 var _hud: CanvasLayer
 var _busy := false

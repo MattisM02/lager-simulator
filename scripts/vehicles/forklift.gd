@@ -53,7 +53,7 @@ func _build() -> void:
 	hip = Vector3(0, 0.99, 0.36)
 	lean = 0.1
 	has_fork = true
-	fork_max = 4.5
+	fork_max = 4.9
 	load_z = -1.5
 	_add_beam(self, Vector3(0, 2.17, -0.85), -16.0)
 	_add_tail(Vector3(0, 0.66, 1.2))
