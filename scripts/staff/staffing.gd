@@ -15,6 +15,9 @@ const NAMES: Array[String] = ["Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr",
 const PICKERS: Array[StringName] = [&"personal", &"kommi_hand", &"kommi_doppel", &"kuehl_profi"]
 ## So oft je Sekunde wird nachgesehen, wer wartet.
 const WATCH := 0.5
+## Schrifthöhe des Wartegrunds (m) aus der Ferne, und ab welcher Entfernung (m) sie voll gilt.
+const MARK_SIZE := 0.42
+const MARK_FULL := 20.0
 ## Kurz und groß über dem Kopf: warum jemand steht.
 const WAIT_NAMES := {&"ware": "Ware fehlt", &"geraet": "Kein Gerät", &"platz": "Kein Platz", &"weg": "Kein Weg", &"auftrag": "Frei"}
 const TASK_NAMES := {&"packen": "Packen", &"nachstellen": "Nachstellen", &"einlagern": "Einlagern", &"annahme": "Annahme", &"verladen": "Verladen"}
@@ -33,6 +36,9 @@ var _people: Array[Dictionary] = []
 var gear := {}
 ## So viele alte Ausbauten „einlagerer“ sind schon zu Gabelstaplerfahrern geworden.
 var _legacy := 0
+var _old_hands := 0
+## Ist _legacy schon bestimmt, aus dem Spielstand oder beim ersten Abgleich?
+var _seen := false
 ## Lohn, der zuletzt zum Feierabend abging.
 var last_wages := 0
 var _stowers: Array[Stower] = []
@@ -70,24 +76,29 @@ func _physics_process(delta: float) -> void:
 ## Über jedem, der steht, steht warum.
 func _process(_delta: float) -> void:
 	var working := _game.day.is_working()
+	var camera := get_viewport().get_camera_3d()
 	for index in maxi(_people.size(), _marks.size()):
 		if index >= _marks.size():
 			_marks.append(CrewMember.make_tag(self, Vector3.ZERO))
 			_marks[index].modulate = Color(1.0, 0.8, 0.3)
+			# Eine Zeile über dem Namensschild, auch von oben gesehen.
+			_marks[index].offset = Vector2(0, 104)
 		var mark := _marks[index]
 		var body: Variant = _bodies[index] if index < _bodies.size() and index < _people.size() else null
 		var state: Dictionary = _states[index] if index < _states.size() and index < _people.size() else {}
 		var at := Vector3.INF
 		if body != null and is_instance_valid(body) and state.get("idle", false) and working:
 			if body is Stower:
-				at = (body as Stower).truck.global_position + Vector3(0, 2.7, 0) if (body as Stower).truck else Vector3.INF
+				at = (body as Stower).truck.global_position + Vector3(0, 2.35, 0) if (body as Stower).truck else Vector3.INF
 			elif state.waits != &"auftrag":
 				# Wer am Stehtisch Pause macht, hat das schon auf dem Namensschild.
-				at = (body as Node3D).global_position + Vector3(0, 2.8, 0)
-		mark.visible = at.is_finite() and WAIT_NAMES.has(state.get("waits", &""))
+				at = (body as Node3D).global_position + Vector3(0, 2.0, 0)
+		mark.visible = camera != null and at.is_finite() and WAIT_NAMES.has(state.get("waits", &""))
 		if mark.visible:
 			mark.text = tr(WAIT_NAMES[state.waits])
 			mark.global_position = at
+			# Aus der Nähe klein, von oben so groß wie die Namensschilder.
+			mark.pixel_size = MARK_SIZE * clampf(camera.global_position.distance_to(at) / MARK_FULL, 0.3, 1.0) / mark.font_size
 
 
 # --- Zählen und einstellen --------------------------------------------------------------------------
@@ -218,8 +229,12 @@ func choices(index: int) -> Array:
 	for choice in CHOICES:
 		var post := choice
 		if post in PICKERS:
-			post = person.post if person.post in PICKERS else person.home if person.home in PICKERS else post
-		if not _can_take(person, post):
+			# Packen mit dem Gerät, das sie hat oder hatte, sonst mit einem, das frei ist.
+			post = &""
+			for candidate: StringName in [person.post, person.home, &"personal", &"kommi_hand", &"kommi_doppel"]:
+				if post == &"" and candidate in PICKERS and _can_take(person, candidate):
+					post = candidate
+		if post == &"" or not _can_take(person, post):
 			continue
 		result.append([post, &""])
 		if tasks_of(post).size() > 1:
@@ -421,6 +436,8 @@ func from_save(data: Dictionary) -> void:
 	gear = (data.get("gear", {}) as Dictionary).duplicate()
 	# Wer aus einem alten Spielstand schon einen Staplerfahrer mitbringt, bekommt für den Einlagerer keinen zweiten.
 	_legacy = data.get("legacy", mini(_game.progress.count(&"einlagerer"), count_of(&"fahrer_stapler")))
+	_seen = true
+	_old_hands = 0
 	_named = data.get("named", _people.size())
 	_sync()
 
@@ -446,17 +463,29 @@ func _needed(kind: StringName) -> int:
 
 ## Gleicht die Leute mit den Köpfen je Rolle ab: Wer neu ist, bekommt Namen und Gerät, wer geht, geht zuletzt Gekommene zuerst.
 func _sync() -> void:
+	# Ein Spielstand wird schon gelesen, bevor die Halle steht: Abgeglichen wird, sobald es Leute und Stapler geben kann.
+	if not is_node_ready():
+		return
 	var progress := _game.progress
 	var legacy := progress.count(&"einlagerer")
-	if legacy > _legacy:
-		progress.owned[&"fahrer_stapler"] = count_of(&"fahrer_stapler") + legacy - _legacy
+	if not _seen:
+		# Ohne Spielstand der Einteilung (neues Spiel, neuer Standort): Wer schon einen Staplerfahrer mitbringt, bekommt für
+		# den alten Einlagerer keinen zweiten.
+		_seen = true
+		_legacy = mini(legacy, count_of(&"fahrer_stapler"))
+	if legacy != _legacy:
+		progress.owned[&"fahrer_stapler"] = maxi(count_of(&"fahrer_stapler") + legacy - _legacy, 0)
+		_old_hands = maxi(_old_hands + legacy - _legacy, 0)
 	_legacy = legacy
 	var moved := false
 	for post: StringName in Balance.ROLES:
 		var there := _people.filter(func(person: Dictionary) -> bool: return person.post == post).size()
 		while there < count_of(post):
-			_people.append({"post": post, "task": &"", "name": NAMES[_named % NAMES.size()], "transit": null, "home": post, "idle_for": 0.0})
-			_named += 1
+			# Die Einlagerin von früher behält ihren Namen.
+			var old := post == &"fahrer_stapler" and _old_hands > 0
+			_old_hands -= 1 if old else 0
+			_people.append({"post": post, "task": &"", "name": Stower.NAME if old else NAMES[_named % NAMES.size()], "transit": null, "home": post, "idle_for": 0.0})
+			_named += 0 if old else 1
 			there += 1
 			gear[device_of(post)] = maxi(int(gear.get(device_of(post), 0)), _needed(device_of(post)))
 			moved = true
@@ -590,6 +619,9 @@ func _look() -> void:
 				state.waits = he.waits if state.idle else &""
 		elif post in PICKERS:
 			var k := _picker_number(index)
+			# Auf dem Namensschild steht, wie die Person in der Einteilung heißt.
+			if _bodies[index] is CrewMember:
+				(_bodies[index] as CrewMember).nickname = person.name
 			if _game.orders.any(func(order: Order) -> bool: return order.helper == k):
 				state = {"idle": false, "waits": &"", "doing": &"packen"}
 			elif not open.is_empty():

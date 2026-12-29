@@ -248,6 +248,7 @@ func _ready() -> void:
 		arrived = progress.site > 0
 		day.from_save(_saved.get("day", {}))
 	var called: Array = _saved.get("call", [-1, true])
+	var employed: Dictionary = _saved.get("staff", {})
 	_saved = {}
 	Stack.easy = progress.stats[&"stacked"] < Stack.strict().first
 	_wing.position.y = Hall.YARD_Y
@@ -275,6 +276,9 @@ func _ready() -> void:
 	add_child(stower)
 	staff = Staffing.new()
 	add_child(staff)
+	# Erst jetzt: Vorher gibt es weder Belegschaft noch Stapler, an die sich die Einteilung hängt.
+	if not fresh_start:
+		staff.from_save(employed)
 	summon = Summon.new(self)
 	add_child(summon)
 	summon.from_save(called)
@@ -2778,7 +2782,6 @@ func from_save(data: Dictionary) -> void:
 	Goods.level = progress.level
 	Goods.cool = progress.count(&"kuehle")
 	day.from_save(data.get("day", {}))
-	staff.from_save(data.get("staff", {}))
 	if data.south > hall.south:
 		hall.south = minf(data.south, Hall.MAX_SOUTH)
 	_order_count = data.order_count
