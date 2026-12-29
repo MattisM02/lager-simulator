@@ -40,6 +40,9 @@ func _run() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
 	NetSession.local = true
 	NetSession.name_path = ""
+	# Beide „reden“ mit einem erzeugten Ton.
+	Voice.make_source = func() -> VoiceSource: return ToneSource.new()
+	Voice.mode = Voice.Mode.OPEN
 	TitleMenu.skip = true
 	if _role == "host":
 		await _play_host()
@@ -190,6 +193,7 @@ func _play_host() -> void:
 	_expect(walked > 5.0, "Gast war unterwegs: %.0f m" % walked)
 	_expect(not guest.has_meta(&"packed") or guest.get_meta(&"packed") > 0, "Gast hat mitgepackt")
 	var seconds := (Time.get_ticks_msec() - began) / 1000.0
+	_expect(session.voice.heard > 100, "Stimme des Gasts gehört: %d Pakete, überbrückt %.1f %%" % [session.voice.heard, _bridged(guest)])
 	print("Leitung: %.1f kB/s hinaus, %.1f kB/s herein, Laufzeit %.0f ms" % [session.transport.sent / seconds / 1000.0, session.transport.got / seconds / 1000.0, session.transport.ping(1) * 1000.0])
 	await create_timer(2.0).timeout
 	print("STAND %s" % _state())
@@ -234,6 +238,8 @@ func _play_guest() -> void:
 		_expect(false, "Runde zu früh zu Ende: %s" % NetSession.notice)
 		return
 	_expect(_game.progress.stat(&"shipped") == 1, "Auftrag kommt auch hier als verladen an")
+	var host := (session.world as GuestWorld).person(0)
+	_expect(session.voice.heard > 100, "Stimme des Hosts gehört: %d Pakete, überbrückt %.1f %%" % [session.voice.heard, _bridged(host)])
 	_expect(most > 0, "Hat Kisten getragen, bis zu %d" % most)
 	var file := _net_folder.path_join("stand.txt")
 	await _wait_for(func() -> bool: return FileAccess.file_exists(file))
@@ -247,6 +253,12 @@ func _play_guest() -> void:
 	_expect(NetSession.notice == NetSession.REASONS[&"ende"], "Meldung: %s" % NetSession.notice)
 	_expect(not FileAccess.file_exists(Game.SAVE_PATH), "Kein Spielstand beim Gast")
 	await create_timer(1.0).timeout
+
+
+func _bridged(person: RemotePlayer) -> float:
+	var stream := person.mouth().voice
+	_expect(stream.played > 100, "Davon abgespielt: %d" % stream.played)
+	return 100.0 * stream.bridged / maxi(stream.played, 1)
 
 
 ## Kiste nehmen, ablegen, aufsteigen, losfahren und mitten in der Fahrt verschwinden.

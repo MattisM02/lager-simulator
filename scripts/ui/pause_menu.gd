@@ -10,6 +10,8 @@ signal closed
 
 const WIDTH := 588.0
 const BUTTON := 250.0
+## Reiter, den es nur in einer Runde gibt. Seine Werte stehen in Voice, bis auf Schwelle und Lautstärke.
+const VOICE := "Stimme"
 const LANGUAGE_NAMES: Array[String] = ["Deutsch", "English"]
 
 var is_open := false
@@ -27,7 +29,8 @@ var _page_buttons: Array[Array] = [[], [], []]
 var controls := ControlsPage.new()
 ## Mehrspieler: Code und wer dabei ist.
 var _round: VBoxContainer
-var _code: Label
+var _code: CodeSign
+var _head: Label
 var _people: VBoxContainer
 ## Reiter der Einstellungen: Name -> ihre Zeilen.
 var _tabs: Dictionary[String, Array] = {}
@@ -39,7 +42,7 @@ var _open_tab := 0
 ## Zeilen und Knöpfe der offenen Seite.
 var _lines: Array:
 	get:
-		return _tabs.values()[_open_tab] if _page == 1 else []
+		return _tabs.values()[_open_tab].filter(func(id: StringName) -> bool: return _rows[id].visible) if _page == 1 else []
 var _buttons: Array:
 	get:
 		return _page_buttons[_page].filter(func(button: Button) -> bool: return button.visible)
@@ -73,10 +76,11 @@ func _init(game: Game, plain := false) -> void:
 	for i in 3:
 		_cards.append(Ui.panel(middle, Ui.box(Ui.SOLID, Ui.RADIUS, 24, Ui.EDGE)))
 	var main := Ui.column(_cards[0], 12)
-	Ui.label(main, Ui.HEADLINE, Ui.TEXT, Ui.BOLD).text = "Pause"
+	_head = Ui.label(main, Ui.HEADLINE, Ui.TEXT, Ui.BOLD)
+	_head.text = "Pause"
 	_round = Ui.column(main, 6)
-	_code = Ui.label(_round, Ui.HERO, Ui.ACCENT, Ui.BOLD)
-	_code.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_code = CodeSign.new(Ui.TITLE)
+	_round.add_child(_code)
 	_people = Ui.column(_round, 4)
 	_button(main, 0, "Weiter", close)
 	_button(main, 0, "Einstellungen", _turn.bind(1))
@@ -115,6 +119,19 @@ func _init(game: Game, plain := false) -> void:
 	_add(lines, &"tasten", SettingRow.choice("Rennen, mehr Kisten", ["Halten", "Antippen"]))
 	_add(lines, &"bewegung", SettingRow.choice("Bild beim Bewegen", ["Ruhig", "Lebendig"]))
 
+	lines = _tab(VOICE)
+	_add(lines, &"mikrofon", SettingRow.choice("Mikrofon", ["Aus", "Sprechtaste", "Automatisch"]))
+	_add(lines, &"geraet", SettingRow.pick("Gerät", ["Standard"]))
+	_add(lines, &"schwelle", SettingRow.slider("Hört ab", -60, -20, 2, " dB"))
+	_section(lines, "Andere")
+	_add(lines, &"stimmen", SettingRow.slider("Alle", 0, 100, 5, " %"))
+	for i in NetRules.MAX_PLAYERS - 1:
+		var row := SettingRow.slider("", 0, 200, 10, " %")
+		row.zero = "Stumm"
+		row.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		_add(lines, StringName("person%d" % i), row)
+		row.tapped.connect(_mute.bind(i))
+
 	space = Control.new()
 	space.custom_minimum_size.y = 14
 	_cards[1].get_child(0).add_child(space)
@@ -145,8 +162,10 @@ func open() -> void:
 		return
 	is_open = true
 	visible = true
+	_show_voice()
 	for id in _order:
-		_rows[id].value = Settings.value(id)
+		if Settings.DEFAULTS.has(id):
+			_rows[id].value = Settings.value(id)
 	for page in _tab_pages:
 		_tab_room.custom_minimum_size.y = maxf(_tab_room.custom_minimum_size.y, page.get_combined_minimum_size().y)
 	show_tab(0)
@@ -162,12 +181,56 @@ func open() -> void:
 func _show_round() -> void:
 	var session := NetSession.current
 	_round.visible = session != null and not _plain
+	# Mit Code und Namen steht alles auf einer Achse in der Mitte.
+	_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if _round.visible else HORIZONTAL_ALIGNMENT_LEFT
 	_page_buttons[0][2].visible = _round.visible
 	if session:
-		_code.text = TogetherMenu.grouped(session.code)
+		_code.code = session.code
 		TogetherMenu.show_people(_people, session)
+		_show_voice()
 		if not session.changed.is_connected(_show_round):
 			session.changed.connect(_show_round)
+
+
+## Wer im Reiter „Stimme“ steht: Nummern der anderen, von oben.
+func _others() -> Array:
+	return NetSession.current.people.keys().filter(func(peer: int) -> bool: return peer != NetSession.current.me) if NetSession.current else []
+
+
+func _show_voice() -> void:
+	var session := NetSession.current
+	var there := session != null and not _plain
+	_tab_buttons[-1].visible = there
+	if not there:
+		if _open_tab == _tabs.size() - 1:
+			show_tab(0)
+		return
+	_rows[&"mikrofon"].value = Voice.mode
+	var devices: Array[String] = ["Standard"]
+	for each in AudioServer.get_input_device_list():
+		if each != String(VoiceSource.Mic.SYSTEM):
+			devices.append(each)
+	_rows[&"geraet"].rename("Gerät", devices)
+	_rows[&"geraet"].value = maxi(devices.find(Voice.device), 0)
+	var others := _others()
+	for i in NetRules.MAX_PLAYERS - 1:
+		var row := _rows[StringName("person%d" % i)]
+		row.visible = i < others.size()
+		if row.visible:
+			row.rename(session.people[others[i]])
+			row.value = session.voice.volume(others[i])
+
+
+func _mute(i: int) -> void:
+	NetSession.current.voice.toggle_quiet(_others()[i])
+	_show_voice()
+
+
+## Der eigene Pegel unter der Schwelle, solange der Reiter offen ist.
+func _process(_delta: float) -> void:
+	if is_open and _page == 1 and _tabs.keys()[_open_tab] == VOICE and NetSession.current:
+		var row := _rows[&"schwelle"]
+		row.meter = clampf(inverse_lerp(-60.0, -20.0, NetSession.current.voice.level), 0.0, 1.0) if Voice.mode != Voice.Mode.OFF else -1.0
 
 
 ## Der Host schließt die Runde und spielt allein weiter, ein Gast kommt zum Titelbild.
@@ -192,7 +255,7 @@ func _turn(page: int) -> void:
 
 ## Der Fuß bleibt stehen, nur die Zeilen darüber wechseln.
 func show_tab(tab: int) -> void:
-	tab = clampi(tab, 0, _tab_pages.size() - 1)
+	tab = clampi(tab, 0, _tab_pages.size() - (1 if _tab_buttons[-1].visible else 2))
 	var on_button := _at - _lines.size()
 	_open_tab = tab
 	for i in _tab_pages.size():
@@ -258,7 +321,7 @@ func _input(event: InputEvent) -> void:
 	elif _page == 1 and (event.is_action_pressed("ui_focus_next") or event is InputEventJoypadButton and event.pressed
 			and event.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]):
 		var back: bool = event is InputEventJoypadButton and event.button_index == JOY_BUTTON_LEFT_SHOULDER
-		show_tab(posmod(_open_tab + (-1 if back else 1), _tabs.size()))
+		show_tab(posmod(_open_tab + (-1 if back else 1), _tabs.size() - (0 if _tab_buttons[-1].visible else 1)))
 	elif event.is_action_pressed("ui_left", true):
 		_step(-1)
 	elif event.is_action_pressed("ui_right", true):
@@ -289,6 +352,8 @@ func _step(way: int) -> void:
 
 func _press() -> void:
 	if _at < _lines.size():
+		if _at >= 0 and _lines[_at].begins_with("person"):
+			_mute(int(String(_lines[_at]).right(1)))
 		return
 	# Die Leertaste springt auch. Erst wenn dieser Druck verarbeitet ist, läuft das Spiel weiter.
 	var button: Button = _buttons[_at - _lines.size()]
@@ -307,6 +372,9 @@ func _quit() -> void:
 
 
 func _set_value(id: StringName, to: int) -> void:
+	if not Settings.DEFAULTS.has(id):
+		_set_voice(id, to)
+		return
 	Settings.change(id, to)
 	_rows[id].value = Settings.value(id)
 	match id:
@@ -321,6 +389,21 @@ func _set_value(id: StringName, to: int) -> void:
 			_sample.stream = Noises.stream(&"crate") if id == &"welt" else Sounds.stream(&"grip")
 			_sample.volume_db = -6.0 if id == &"welt" else -15.0
 			_sample.play()
+
+
+func _set_voice(id: StringName, to: int) -> void:
+	var session := NetSession.current
+	if session == null:
+		return
+	match id:
+		&"mikrofon":
+			session.voice.set_mode(to as Voice.Mode)
+		&"geraet":
+			var title := "" if to == 0 else _rows[id].value_text()
+			session.voice.set_device(title)
+			NetSession.save_device(title)
+		_:
+			session.voice.set_volume(_others()[int(String(id).right(1))], to)
 
 
 func _tab(title: String) -> VBoxContainer:

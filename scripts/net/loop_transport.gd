@@ -62,7 +62,7 @@ func _post(peer: int, what: StringName, data: PackedByteArray, lane: int) -> voi
 	sent += data.size()
 	var away := delay + _dice.randf() * jitter
 	if _dice.randf() < loss:
-		if lane == LATEST:
+		if lane != SURE:
 			return
 		# Noch einmal schicken kostet einmal hin und her.
 		away += 2.0 * delay + 0.05

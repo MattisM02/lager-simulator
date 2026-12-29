@@ -74,6 +74,11 @@ func test_together_typing_an_unknown_code() -> void:
 	check(_menu._code == "19", "Drehen: %s" % _menu._code)
 	_tap(KEY_UP)
 	check(_menu._code == "10", "Drehen: %s" % _menu._code)
+	# Mittendrin gelöscht wird das gewählte Feld, nicht das letzte.
+	_tap(KEY_LEFT)
+	_tap(KEY_BACKSPACE)
+	check(_menu._code == " 0", "Löschen: „%s“" % _menu._code)
+	_tap(KEY_1)
 	_tap(KEY_RIGHT)
 	for key: Key in [KEY_3, KEY_4, KEY_5]:
 		_tap(key)
@@ -83,6 +88,33 @@ func test_together_typing_an_unknown_code() -> void:
 	await physics_frames(int(NetRules.FIND_TIME * 60) + 20)
 	check(NetSession.current == null and _menu._status.text == NetSession.REASONS[&"code"], "Meldung: %s" % _menu._status.text)
 	check(get_tree().get_nodes_in_group("player").size() == 1 and is_instance_valid(_game), "Das eigene Lager ist weg")
+
+
+func test_together_code_is_copied() -> void:
+	await _start()
+	_menu._host()
+	var got := [""]
+	var real := CodeSign.copy
+	CodeSign.copy = func(code: String) -> void: got[0] = code
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	_menu._big._gui_input(click)
+	CodeSign.copy = real
+	await physics_frames(2)
+	check(got[0] == NetSession.current.code and _menu._big._tick.modulate.a > 0.5, "Kopiert: %s" % got[0])
+	check(_menu._guests.get_child_count() == NetRules.MAX_PLAYERS, "Nicht alle Plätze zu sehen")
+
+
+func test_together_buttons_stay_where_they_are() -> void:
+	await _start()
+	_menu._turn(TogetherMenu.Page.JOIN)
+	await physics_frames(2)
+	var at := (_menu._buttons[1][0] as Button).global_position
+	for text: String in NetSession.REASONS.values() + ["Suche …", "Der Code hat sechs Ziffern"]:
+		_menu._status.text = text
+		await physics_frames(2)
+		check((_menu._buttons[1][0] as Button).global_position == at, "Springt bei „%s“" % text)
 
 
 func test_together_fits_small_windows() -> void:

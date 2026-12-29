@@ -17,6 +17,7 @@ var _foot := MotionBuffer.new([YAW, PITCH])
 var _seat := MotionBuffer.new([SEAT_YAW, LOOK, TILT])
 var _time := 0.0
 var _tag: Label3D
+var _mouth: VoiceMouth
 var _gaze_at := Vector2.ZERO
 var _strain := 0.0
 var _speed_was := 0.0
@@ -74,6 +75,18 @@ func _unhandled_input(_event: InputEvent) -> void:
 
 func has_control() -> bool:
 	return false
+
+
+## Woraus seine Stimme kommt; entsteht beim ersten Wort.
+func mouth() -> VoiceMouth:
+	if _mouth == null:
+		_mouth = VoiceMouth.new()
+		add_child(_mouth)
+	return _mouth
+
+
+func tag_height() -> float:
+	return _tag.position.y
 
 
 ## Jeder hat seine Farbe an Helm und Weste.

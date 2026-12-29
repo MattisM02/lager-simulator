@@ -106,6 +106,9 @@ func _ready() -> void:
 	_root.add_child(_crosshair)
 	Ui.place(_crosshair, Control.PRESET_CENTER, Rect2(-3, -3, 6, 6))
 
+	var mic := VoiceSign.new()
+	_root.add_child(mic)
+	Ui.place(mic, Control.PRESET_BOTTOM_LEFT, Rect2(Ui.MARGIN, -Ui.MARGIN - VoiceSign.SIDE, VoiceSign.SIDE, VoiceSign.SIDE))
 	_plan = PlanBar.new(_game, pictures)
 	_root.add_child(_plan)
 	_plan.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, int(Ui.MARGIN))

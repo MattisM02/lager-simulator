@@ -29,6 +29,28 @@ Wo der Zustand liegt und was am einen Spieler hing.
 5. Arbeitstag und Besprechung zusammen, Reinigen, Personal, Laden.
 6. Belohnung je Person, Schwierigkeit nach Spielerzahl.
 
+## Stimme
+- **Weg:** Mikrofon → 16 kHz, ein Kanal → Pausen weg → ADPCM mit 4 Bit → Paket je 20 ms → Host → nur an alle bis 27 m → Puffer → Figur.
+- **Hören:** bis 2 m voll, dann 5 dB weniger je Verdopplung, ab 25 m Ruhe. Eine Wand nimmt 14 dB und die Höhen, ein Regal knapp ein Drittel davon.
+- **Mikrofon:** nach jedem Start aus. Die Aufnahme ist im Projekt gesperrt und wird erst mit dem Einschalten im Spiel erlaubt. Gespeichert wird nur, welches Gerät gewählt ist.
+- **Gemessen** (`tools/voice_measure.gd`, erzeugter Ton): 8,8 kB/s je Sprecher und Hörer, 11,6 mit allen Köpfen, in Pausen nichts. Rechenzeit 0,1 ms je 20 ms Sprache auf jeder Seite.
+
+| Leitung | überbrückt | Verzögerung ohne Laufzeit |
+| --- | --- | --- |
+| ohne Verlust, 30 ms Schwankung | 0 % | rund 125 ms |
+| 5 % Verlust, 30 ms Schwankung | 5,3 % | rund 145 ms |
+| 10 % Verlust, 50 ms Schwankung | 11 % | rund 160 ms |
+
+- **Vorschlag Opus:** braucht etwa ein Drittel der Daten und verträgt Verlust besser, lohnt sich fürs Internet. Erweiterung [TwoVoIP](https://github.com/goatchurchprime/two-voip-godot-4) (MIT, gepflegt, mit Opus und RNNoise unter BSD). Nur `voice_codec.gd` würde getauscht. Nicht eingebaut.
+
+## Probe auf zwei Rechnern
+1. Beide Rechner ins selbe Heimnetz, auf beide dieselbe Fassung des Spiels.
+2. Rechner A: „Zusammen spielen“, „Hosten“.
+3. Fragt die Windows-Firewall, „Private Netzwerke“ ankreuzen und zulassen. Die Frage kann auf beiden Rechnern kommen.
+4. Rechner B: „Zusammen spielen“, „Beitreten“, sechs Ziffern eintippen.
+5. A: „Los geht's“. Zum Reden auf beiden Pause, Einstellungen, Stimme, „Sprechtaste“ wählen und T halten.
+6. Kopfhörer aufsetzen, sonst hört jeder sich selbst über den anderen. Findet B die Runde nicht, steht das Netz in Windows meist auf „Öffentlich“.
+
 ## Offen beim nächsten Hereinholen von testversion
 - Westen und Helme mit Nummer aus dem Grafik-Zweig: in `RemotePlayer.equip` nach jedem `equip()` `_avatar.mark_player(nummer)`, Namensschild und Liste mit `PlayerLook.of(nummer).vest`. `NetRules.COLORS` entfällt.
 

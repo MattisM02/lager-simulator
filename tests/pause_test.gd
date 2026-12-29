@@ -89,7 +89,9 @@ func test_pause_offers_three_buttons_and_hides_the_sliders() -> void:
 	await _open_settings()
 	for id: StringName in _pause._rows:
 		_pause.show_tab(_pause.tab_of(id))
-		check(_pause._rows[id].is_visible_in_tree(), "%s steht unter keinem Reiter" % id)
+		# „Stimme“ gibt es nur in einer Runde.
+		var alone: bool = _pause._tabs.keys()[_pause.tab_of(id)] == PauseMenu.VOICE
+		check(_pause._rows[id].is_visible_in_tree() != alone, "%s steht unter keinem Reiter" % id)
 	_pause.show_tab(0)
 	check(not _pause._page_buttons[0][0].is_visible_in_tree(), "beide Seiten zugleich")
 	# Esc geht eine Seite zurück, erst das zweite setzt fort.

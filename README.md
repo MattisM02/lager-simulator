@@ -90,6 +90,7 @@ Rundherum:
 | H / M | Wegweiser / Ton an und aus |
 | F3 | Grafik: Hoch, Mittel, Niedrig |
 | Esc | Pause: Weiter, Einstellungen (Reiter Ton, Bild, Spielen; wechseln mit Tab, am Gamepad LB und RB), Beenden; in den Einstellungen geht es damit zurück (Gamepad: B). In der Planung legt es zuerst das Werkzeug weg |
+| T | sprechen, nur in einer Runde: halten, bei „Automatisch“ stumm schalten |
 | F11 / F12 | Vollbild / Foto ohne Anzeigen, landet im Bilderordner unter „Pick’n Pack“ |
 
 Das ist die Vorgabe. Im Spiel steht keine Tastenliste: Unter Pause → Einstellungen → Steuerung sind Tastatur, Maus und Gamepad gezeichnet, und dort lässt sich jede Aktion umbelegen (anwählen, neue Taste drücken; was dort schon lag, tauscht). Gespeichert wird bei den Einstellungen.
@@ -222,6 +223,7 @@ Zwei bis vier Leute in einem Lager, bisher im lokalen Netz. Vom Titelbild „Zus
 
 - Der Host führt die Welt, Gäste spiegeln sie und bitten um Handgriffe (`scripts/net/`). Alle Stellwerte stehen in `net_rules.gd`.
 - Zwei Spiele auf einem Rechner spielen zusammen einen Auftrag: `godot --headless --path . -s res://tools/play_together.gd -- paar <Ordner> verzug=80 verlust=5` (`kurz`: nur Tragen, Fahren, Absturz; `bild`: Fenster und Bilder). Host und Gast bekommen eigene Spielstandordner; damit auch das Protokoll des startenden Prozesses nicht in den eigenen gerät, vorher `APPDATA` auf einen Probeordner setzen
+- Stimme (`scripts/net/voice*.gd`): Mikrofon ist bei jedem Start aus und geht nur in der Pause unter „Stimme“ an, nichts wird aufgezeichnet. Der Host reicht nur an die in Hörweite weiter. Tests und Werkzeuge bekommen nie ein Mikrofon, sondern `ToneSource`; messen mit `godot --headless --path . -s res://tools/voice_measure.gd`
 - Vermittlung fürs Internet, nur auf diesem Rechner: `godot --headless --path . -s res://tools/matchmaker.gd`. Im Spiel eingetragen ist keine.
 
 So bleibt ein neuer Teil im Mehrspieler führbar:

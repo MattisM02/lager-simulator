@@ -5,6 +5,8 @@ extends Control
 
 signal changed(value: int)
 signal pointed
+## Auf den Namen geklickt.
+signal tapped
 
 const HEIGHT := 34.0
 const PART := 300.0
@@ -28,6 +30,16 @@ var _unit := " %"
 ## Leer für einen Regler.
 var _names: Array[String] = []
 var _dragging := false
+## Viele oder lange Namen: Es steht immer nur einer da, mit Pfeilen daneben.
+var _single := false
+## Statt „0 %“.
+var zero := ""
+## Zweiter, dünner Balken unter dem Regler, 0 bis 1: der Pegel gerade.
+var meter := -1.0:
+	set(to):
+		if to != meter:
+			meter = to
+			queue_redraw()
 
 
 static func slider(title: String, low: int, high: int, step: int, unit: String) -> SettingRow:
@@ -47,6 +59,21 @@ static func choice(title: String, names: Array[String], low := 0) -> SettingRow:
 	return result
 
 
+static func pick(title: String, names: Array[String]) -> SettingRow:
+	var result := SettingRow.choice(title, names)
+	result._single = true
+	return result
+
+
+## Namen, die sich ändern, und Namen von Leuten: Die werden nicht übersetzt.
+func rename(title: String, names: Array[String] = []) -> void:
+	_title = title
+	if _single:
+		_names = names
+		_high = maxi(names.size() - 1, 0)
+	queue_redraw()
+
+
 func _init() -> void:
 	custom_minimum_size = Vector2(540, HEIGHT)
 	mouse_default_cursor_shape = CURSOR_POINTING_HAND
@@ -58,6 +85,8 @@ func nudge(way: int) -> void:
 
 
 func value_text() -> String:
+	if zero and value == 0:
+		return tr(zero)
 	return _names[value - _low] if not _names.is_empty() else "%d%s" % [value, tr(_unit)]
 
 
@@ -79,6 +108,8 @@ func _gui_input(event: InputEvent) -> void:
 		_dragging = event.pressed and event.position.x >= part_rect().position.x - INSET
 		if _dragging:
 			_point(event.position.x)
+		elif event.pressed:
+			tapped.emit()
 		accept_event()
 	elif event is InputEventMouseMotion and _dragging and _names.is_empty():
 		_point(event.position.x)
@@ -87,6 +118,9 @@ func _gui_input(event: InputEvent) -> void:
 
 func _point(x: float) -> void:
 	var part := part_rect()
+	if _single:
+		_set_to(posmod(value + (1 if x > part.get_center().x else -1), _names.size()))
+		return
 	if not _names.is_empty():
 		_set_to(_low + clampi(int((x - part.position.x) / part.size.x * _names.size()), 0, _names.size() - 1))
 		return
@@ -104,8 +138,18 @@ func _draw() -> void:
 		var along := inverse_lerp(_low, _high, value)
 		draw_style_box(Ui.box(Color(1, 1, 1, 0.16), 3), track)
 		draw_style_box(Ui.box(Ui.ACCENT, 3), Rect2(track.position, Vector2(track.size.x * along, 6)))
+		if meter >= 0.0:
+			draw_style_box(Ui.box(Ui.MONEY if meter >= along else Ui.FAINT, 2), Rect2(track.position + Vector2(0, 10), Vector2(track.size.x * minf(meter, 1.0), 4)))
 		draw_circle(Vector2(track.position.x + track.size.x * along, size.y / 2), 8.0, Ui.TEXT, true, -1.0, true)
 		_write(value_text(), Rect2(part.end.x - NUMBER, 0, NUMBER, size.y), HORIZONTAL_ALIGNMENT_RIGHT, Ui.TEXT, Ui.BOLD)
+		return
+	if _single:
+		draw_style_box(Ui.box(Ui.RAISED, Ui.RADIUS_SMALL, 0, Ui.EDGE), part)
+		var ends := _names.size() > 1
+		for left: bool in [true, false]:
+			if ends:
+				_write("‹" if left else "›", Rect2(part.position.x if left else part.end.x - 26, part.position.y, 26, part.size.y), HORIZONTAL_ALIGNMENT_CENTER, Ui.MUTED, Ui.BOLD)
+		_write(value_text(), part.grow_individual(-26, 0, -26, 0), HORIZONTAL_ALIGNMENT_CENTER, Ui.TEXT, 400)
 		return
 	var width := part.size.x / _names.size()
 	draw_style_box(Ui.box(Ui.RAISED, Ui.RADIUS_SMALL, 0, Ui.EDGE), part)

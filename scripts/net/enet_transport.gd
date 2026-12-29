@@ -91,7 +91,7 @@ func _take_in() -> void:
 				if id >= 0:
 					if _silent.has(id):
 						_silent[id][0] = 0.0
-					received.emit(id, data, SURE if event[3] == 0 else LATEST)
+					received.emit(id, data, event[3])
 			_:
 				return
 
@@ -129,7 +129,7 @@ func _send_now(peer: int, data: PackedByteArray, lane: int) -> void:
 	var to: ENetPacketPeer = _peers.get(peer)
 	if to and to.get_state() == ENetPacketPeer.STATE_CONNECTED:
 		sent += data.size()
-		to.send(0 if lane == SURE else 1, data, ENetPacketPeer.FLAG_RELIABLE if lane == SURE else 0)
+		to.send(lane, data, [ENetPacketPeer.FLAG_RELIABLE, 0, ENetPacketPeer.FLAG_UNSEQUENCED][lane])
 
 
 func drop(peer: int) -> void:

@@ -8,7 +8,8 @@ signal left(peer: int)
 signal received(peer: int, data: PackedByteArray, lane: int)
 
 ## SURE kommt vollständig und der Reihe nach an. LATEST darf verloren gehen, Überholtes fällt weg.
-enum { SURE, LATEST }
+## VOICE darf auch verloren gehen und kommt in beliebiger Reihenfolge; es hält das andere nie auf.
+enum { SURE, LATEST, VOICE }
 
 ## Gesendete und empfangene Bytes, zum Messen.
 var sent := 0

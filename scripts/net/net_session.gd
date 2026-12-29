@@ -10,8 +10,8 @@ signal changed
 signal failed(text: String)
 
 enum Stage { SEARCH, CONNECT, LOAD, PLAY }
-## Nachrichten. Vom Gast: HELLO, READY, POSE, WISH. Vom Gastgeber: NO, WELCOME, WORLD, MOVES, EVENT, PLACE, WAIT.
-enum { HELLO, READY, POSE, WISH, NO, WELCOME, WORLD, MOVES, EVENT, PLACE, WAIT }
+## Nachrichten. Vom Gast: HELLO, READY, POSE, WISH. Vom Gastgeber: NO, WELCOME, WORLD, MOVES, EVENT, PLACE, WAIT. Beide: VOICE.
+enum { HELLO, READY, POSE, WISH, NO, WELCOME, WORLD, MOVES, EVENT, PLACE, WAIT, VOICE }
 
 const REASONS := {
 	&"code": "Diesen Code gibt es nicht", &"voll": "Die Runde ist voll", &"version": "Ihr habt verschiedene Spielversionen",
@@ -47,6 +47,7 @@ var clock := 0.0
 ## Womit der Gast seine Welt lädt.
 var snapshot := {}
 var world: Node
+var voice: Voice
 var port := 0
 
 var _finders: Array[Finder] = []
@@ -154,9 +155,25 @@ static func saved_name() -> String:
 
 static func save_name(text: String) -> void:
 	if name_path:
-		var file := ConfigFile.new()
-		file.set_value("ich", "name", clean_name(text))
-		file.save(name_path)
+		_keep("ich", "name", clean_name(text))
+
+
+## Welches Mikrofon zuletzt gewählt war. Ob es an ist, wird nie gemerkt.
+static func saved_device() -> String:
+	var file := ConfigFile.new()
+	return str(file.get_value("stimme", "mikrofon", "")) if name_path and file.load(name_path) == OK else ""
+
+
+static func save_device(title: String) -> void:
+	if name_path:
+		_keep("stimme", "mikrofon", title)
+
+
+static func _keep(section: String, key: String, value: String) -> void:
+	var file := ConfigFile.new()
+	file.load(name_path)
+	file.set_value(section, key, value)
+	file.save(name_path)
 
 
 func _start(tree: SceneTree) -> void:
@@ -168,6 +185,9 @@ func _start(tree: SceneTree) -> void:
 	process_mode = PROCESS_MODE_ALWAYS
 	# Vor Fahrzeugen und Figuren: Was angekommen ist, gilt schon in diesem Schritt.
 	process_physics_priority = -10
+	Voice.device = saved_device()
+	voice = Voice.new(self)
+	add_child(voice)
 	tree.root.add_child.call_deferred(self)
 
 
@@ -276,6 +296,7 @@ func _on_left(peer: int) -> void:
 		fail(&"ende" if transport.ended else &"weg" if stage == Stage.CONNECT else &"abbruch")
 		return
 	_lines.erase(peer)
+	voice.forget(peer)
 	if people.has(peer):
 		var gone: String = people[peer]
 		people.erase(peer)
@@ -319,6 +340,9 @@ func _hear_guest(peer: int, data: PackedByteArray) -> void:
 			_scold(peer)
 	elif world == null:
 		pass
+	elif message[0] == VOICE:
+		if not voice.hear_guest(peer, message):
+			_scold(peer)
 	elif not (world as HostWorld).hear(peer, message):
 		_scold(peer)
 
@@ -384,6 +408,9 @@ func _hear_host(message: Array) -> void:
 			_load.call_deferred()
 		WAIT:
 			transport.allow_silence(0, NetRules.LOAD_TIME)
+		VOICE:
+			if world:
+				voice.hear_host(message)
 		_:
 			if world:
 				(world as GuestWorld).hear(message)

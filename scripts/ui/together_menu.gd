@@ -10,6 +10,8 @@ signal closed
 enum Page { START, JOIN, HOST }
 const WIDTH := 420.0
 const CELL := Vector2(48, 62)
+## Zwischen den beiden Dreiergruppen kommt das zum üblichen Abstand dazu.
+const GROUP_GAP := 8.0
 
 var is_open := false
 var page := Page.START
@@ -19,14 +21,29 @@ var _cards: Array[PanelContainer] = []
 var _buttons: Array[Array] = [[], [], []]
 var _at := 0
 var _name: LineEdit
-var _digits: Array[Label] = []
+var _digits: Array[Digit] = []
 var _cells: Array[PanelContainer] = []
+## Leerzeichen, wo noch keine Ziffer steht.
 var _code := ""
 var _cell := 0
 var _status: Label
-var _big: Label
+var _big: CodeSign
 var _guests: VBoxContainer
 var _note: Label
+
+
+## Eine Ziffer, mittig nach dem, was man sieht, nicht nach der Zeile.
+class Digit extends Control:
+	var text := "":
+		set(to):
+			text = to
+			queue_redraw()
+
+	func _init() -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func _draw() -> void:
+		Ui.write_sign(self, text, Rect2(Vector2.ZERO, size), Ui.HERO, Ui.TEXT)
 
 
 func _init(game: Game) -> void:
@@ -80,26 +97,31 @@ func _build_join(rows: VBoxContainer) -> void:
 	var row := Ui.row(rows, 8)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	for i in NetRules.CODE_LENGTH:
+		if i == NetRules.CODE_LENGTH / 2:
+			var gap := Control.new()
+			gap.custom_minimum_size.x = GROUP_GAP
+			row.add_child(gap)
 		var cell := Ui.panel(row, Ui.box(Ui.RAISED, Ui.RADIUS_SMALL, 0, Ui.EDGE))
 		cell.custom_minimum_size = CELL
 		cell.mouse_filter = MOUSE_FILTER_STOP
 		cell.gui_input.connect(func(event: InputEvent) -> void:
 			if event is InputEventMouseButton and event.pressed:
 				_pick_cell(i))
-		var digit := Ui.label(cell, Ui.HERO, Ui.TEXT, Ui.BOLD)
-		digit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		digit.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var digit := Digit.new()
+		cell.add_child(digit)
 		_digits.append(digit)
 		_cells.append(cell)
 	_status = _line(rows, Ui.MUTED)
+	# Immer Platz für zwei Zeilen, damit die Knöpfe darunter stehen bleiben.
+	_status.custom_minimum_size.y = _status.get_line_height() * 2 + _status.get_theme_constant("line_spacing")
+	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_button(rows, Page.JOIN, "Beitreten", _join, true)
 	_button(rows, Page.JOIN, "Zurück", _back)
 
 
 func _build_host(rows: VBoxContainer) -> void:
-	_big = Ui.label(rows, 60, Ui.ACCENT, Ui.BOLD)
-	_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_big.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_big = CodeSign.new(Ui.HERO)
+	rows.add_child(_big)
 	_guests = Ui.column(rows, 4)
 	_button(rows, Page.HOST, "Los geht's", _go, true)
 	_button(rows, Page.HOST, "Abbrechen", _back)
@@ -200,7 +222,7 @@ func _show_round() -> void:
 	var session := NetSession.current
 	if session == null or not session.hosts:
 		return
-	_big.text = grouped(session.code)
+	_big.code = session.code
 	show_people(_guests, session)
 
 
@@ -209,25 +231,26 @@ static func grouped(code: String) -> String:
 	return code.left(3) + " " + code.right(3)
 
 
-## Wer dabei ist, jeder in seiner Farbe, und wie viele Plätze es gibt.
+## Alle Plätze, freie blass: jeder in seiner Farbe, die Punkte untereinander, das Ganze mittig.
 static func show_people(list: VBoxContainer, session: NetSession) -> void:
+	list.size_flags_horizontal = SIZE_SHRINK_CENTER
 	for old in list.get_children():
 		list.remove_child(old)
 		old.queue_free()
-	for peer: int in session.people:
-		var row := Ui.row(list, 8)
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
+	var peers := session.people.keys()
+	for i in NetRules.MAX_PLAYERS:
+		var here := i < peers.size()
+		var row := Ui.row(list, 10)
 		var dot := Panel.new()
 		dot.custom_minimum_size = Vector2(12, 12)
 		dot.size_flags_vertical = SIZE_SHRINK_CENTER
-		dot.add_theme_stylebox_override("panel", Ui.box(NetRules.COLORS[posmod(peer, NetRules.COLORS.size())], 6))
+		dot.add_theme_stylebox_override("panel", Ui.box(NetRules.COLORS[posmod(peers[i], NetRules.COLORS.size())] if here else Color.TRANSPARENT, 6, 0,
+				Color.TRANSPARENT if here else Ui.FAINT))
 		row.add_child(dot)
-		var who := Ui.label(row, Ui.BODY, Ui.TEXT)
-		who.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		who.text = session.people[peer]
-	var free := Ui.label(list, Ui.SMALL, Ui.MUTED)
-	free.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	free.text = Words.of("%d von %d dabei") % [session.people.size(), NetRules.MAX_PLAYERS]
+		var who := Ui.label(row, Ui.BODY, Ui.TEXT if here else Ui.FAINT)
+		if here:
+			who.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		who.text = session.people[peers[i]] if here else "Freier Platz"
 
 
 func _go() -> void:
@@ -246,12 +269,13 @@ func _pick_cell(at: int) -> void:
 		_cells[i].add_theme_stylebox_override("panel", Ui.box(Ui.RAISED, Ui.RADIUS_SMALL, 0, Ui.ACCENT if i == _cell else Ui.EDGE, 2 if i == _cell else 1))
 
 
-## Setzt eine Ziffer; nach der sechsten geht es von selbst los.
+## Setzt eine Ziffer; ist es die letzte, die fehlte, oder die sechste, geht es von selbst los.
 func _type(digit: String) -> void:
 	if _is_busy():
 		return
+	var lacked := not NetSession.is_code(_code)
 	_put(digit)
-	if _cell == NetRules.CODE_LENGTH - 1 and _code.length() == NetRules.CODE_LENGTH:
+	if NetSession.is_code(_code) and (lacked or _cell == NetRules.CODE_LENGTH - 1):
 		_pick_cell(_cell)
 		_join()
 	else:
@@ -259,25 +283,31 @@ func _type(digit: String) -> void:
 
 
 func _put(digit: String) -> void:
-	_code = _code.rpad(_cell, "0")
-	_code = _code.left(_cell) + digit + _code.substr(_cell + 1)
+	_code = _code.rpad(_cell)
+	_code = (_code.left(_cell) + digit + _code.substr(_cell + 1)).rstrip(" ")
 	_status.text = ""
 
 
 func _spin(way: int) -> void:
 	if _is_busy():
 		return
-	var old := int(_code[_cell]) if _cell < _code.length() else 9 if way > 0 else 0
+	var old := int(_code[_cell]) if _has_digit() else 9 if way > 0 else 0
 	_put(str(posmod(old + way, 10)))
 	_pick_cell(_cell)
 
 
+func _has_digit() -> bool:
+	return _cell < _code.length() and _code[_cell] != " "
+
+
+## Leert das gewählte Feld; ist es schon leer, das davor.
 func _erase() -> void:
 	if _is_busy():
 		return
-	_code = _code.left(maxi(_code.length() - 1, 0))
-	_status.text = ""
-	_pick_cell(_code.length())
+	if not _has_digit():
+		_pick_cell(_cell - 1)
+	_put(" ")
+	_pick_cell(_cell)
 
 
 func _is_busy() -> bool:

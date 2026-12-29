@@ -67,8 +67,8 @@ msgstr "Let's go"
 msgid "Kein Anschluss ist frei"
 msgstr "No free network port"
 
-msgid "%d von %d dabei"
-msgstr "%d of %d here"
+msgid "Freier Platz"
+msgstr "Open spot"
 
 msgid "Der Code hat sechs Ziffern"
 msgstr "The code has six digits"
@@ -81,3 +81,48 @@ msgstr "Found, loading …"
 
 msgid "Davon ist genug auf der Palette"
 msgstr "That's enough of this on the pallet"
+
+msgid "Stimme"
+msgstr "Voice"
+
+msgid "Mikrofon"
+msgstr "Microphone"
+
+msgid "Sprechtaste"
+msgstr "Push to talk"
+
+msgid "Automatisch"
+msgstr "Automatic"
+
+msgid "Gerät"
+msgstr "Device"
+
+msgid "Standard"
+msgstr "Default"
+
+msgid "Hört ab"
+msgstr "Picks up from"
+
+msgid "Andere"
+msgstr "Others"
+
+msgid "Alle"
+msgstr "Everyone"
+
+msgid "Stumm"
+msgstr "Muted"
+
+msgid "Sprechen"
+msgstr "Talk"
+
+msgid "Mikrofon aus · Pause, Einstellungen, Stimme"
+msgstr "Microphone off · Pause, Settings, Voice"
+
+msgid "Das Mikrofon liefert nichts"
+msgstr "The microphone sends nothing"
+
+msgid "Kein Mikrofon gefunden"
+msgstr "No microphone found"
+
+msgid "Aus"
+msgstr "Off"

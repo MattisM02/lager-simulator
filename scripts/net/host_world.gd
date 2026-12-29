@@ -119,6 +119,13 @@ func release(peer: int) -> void:
 	person.queue_free()
 
 
+## Wo jemand steht, 0 ist der Gastgeber selbst. null, solange er noch lädt.
+func place_of(peer: int) -> Variant:
+	if peer == 0:
+		return _game.player.global_position
+	return (people[peer] as RemotePlayer).claimed if _guests.has(peer) and _guests[peer].ready and is_instance_valid(people.get(peer)) else null
+
+
 func release_all() -> void:
 	for peer: int in people.keys():
 		release(peer)

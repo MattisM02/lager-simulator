@@ -104,6 +104,8 @@ func _ask(guest: Guest, what: StringName, args: Array) -> void:
 
 
 func clean_up() -> void:
+	Voice.mode = Voice.Mode.OFF
+	Voice.make_source = func() -> VoiceSource: return VoiceSource.Mic.new()
 	if NetSession.current:
 		NetSession.current.close()
 	NetSession.notice = ""
@@ -673,6 +675,108 @@ func test_net_everyone_calls_their_own_jack() -> void:
 	await _ask(bob, &"enter", [id])
 	await physics_frames(3)
 	check(jack.driver != null and jack.pilot == null, "Fährt von selbst, obwohl Bob aufsitzt")
+
+
+# --- Stimme ---------------------------------------------------------------------------------------
+
+
+func _says(guest: Guest, count: int, from := 0) -> void:
+	var data := VoiceCodec.new().pack(Voice._silence())
+	for i in count:
+		guest.say([NetSession.VOICE, from + i, i == count - 1, data], Transport.VOICE)
+
+
+func _voices(guest: Guest) -> Array:
+	return guest.heard.filter(func(message: Array) -> bool: return message[0] == NetSession.VOICE)
+
+
+func test_net_voice_reaches_only_those_nearby() -> void:
+	await _open()
+	var ada := await _join("Ada")
+	var bob := await _join("Bob")
+	var cem := await _join("Cem")
+	var world := _host.world as HostWorld
+	var at: Vector3 = world.people[ada.number].claimed
+	world.people[bob.number].claimed = at + Vector3(4, 0, 0)
+	world.people[cem.number].claimed = at + Vector3(NetRules.VOICE_RANGE + NetRules.VOICE_EXTRA + 1.0, 0, 0)
+	_game.player.global_position = at + Vector3(0, 0, NetRules.VOICE_RANGE + NetRules.VOICE_EXTRA + 1.0)
+	_says(ada, 10)
+	for i in 10:
+		for guest: Guest in [ada, bob, cem]:
+			guest.line.poll()
+		await get_tree().physics_frame
+	check(_voices(bob).size() == 10 and _voices(bob)[0][1] == ada.number, "Bob hört %d von 10" % _voices(bob).size())
+	check(_voices(cem).is_empty(), "Cem hört, obwohl zu weit weg")
+	check(_voices(ada).is_empty(), "Ada hört sich selbst")
+	check(_host.voice.heard == 0, "Der Host hört, obwohl zu weit weg")
+	_game.player.global_position = at + Vector3(0, 0, 3)
+	_says(ada, 10, 20)
+	await physics_frames(12)
+	check(_host.voice.heard == 10, "Der Host hört %d von 10" % _host.voice.heard)
+	var mouth: VoiceMouth = world.people[ada.number].mouth()
+	check(mouth.bus == &"Stimmen" and mouth.global_position.distance_to(world.people[ada.number].global_position) < 2.0, "Kommt nicht aus der Figur")
+	_host.voice.toggle_quiet(ada.number)
+	_says(ada, 5, 40)
+	await physics_frames(12)
+	check(_host.voice.heard == 10 and _host.voice.volume(ada.number) == 0, "Stumm geschaltet und doch zu hören")
+
+
+func test_net_host_speaks_to_guests() -> void:
+	await _open()
+	var ada := await _join()
+	var tone := ToneSource.new()
+	Voice.make_source = func() -> VoiceSource: return tone
+	await _until(ada, func() -> bool: return not _voices(ada).is_empty() or _game.get_tree().get_frame() % 60 == 0)
+	check(_voices(ada).is_empty(), "Der Host sendet, ohne sein Mikrofon einzuschalten")
+	_host.voice.set_mode(Voice.Mode.OPEN)
+	check(await _until(ada, func() -> bool: return _voices(ada).size() > 20), "Ada hört nichts")
+	check(_voices(ada)[0][1] == 0 and _host.voice.sending, "Falsche Nummer")
+
+
+func test_net_voice_has_limits() -> void:
+	await _open()
+	var ada := await _join("Ada")
+	var bob := await _join("Bob")
+	var world := _host.world as HostWorld
+	world.people[bob.number].claimed = world.people[ada.number].claimed
+	_says(ada, 140)
+	for i in 5:
+		bob.line.poll()
+		await get_tree().physics_frame
+	check(_voices(bob).size() <= NetRules.VOICE_RATE + 6, "%d Pakete auf einmal weitergereicht" % _voices(bob).size())
+	await physics_frames(60)
+	var data := VoiceCodec.new().pack(Voice._silence())
+	for junk: Array in [[], [1], [1, false], [-1, false, data], [1, false, PackedByteArray()], [1, false, "laut"], [1.5, false, data], [1, false, PackedByteArray([1, 2, 3])]]:
+		bob.heard.clear()
+		ada.say([NetSession.VOICE] + junk)
+		await physics_frames(3)
+		bob.line.poll()
+		check(_voices(bob).is_empty(), "Reicht weiter: %s" % [junk])
+	check(not ada.gone and _host.people.has(ada.number), "Schon wenige kaputte Pakete werfen hinaus")
+
+
+func test_net_voice_page_shows_only_in_a_round() -> void:
+	await _open()
+	var ada := await _join("Ada")
+	var pause: PauseMenu = _game.get_node("Hud")._pause
+	pause.open()
+	pause._turn(1)
+	pause.show_tab(4)
+	check(pause._tabs.keys()[pause._open_tab] == PauseMenu.VOICE and pause._lines.size() == 5, "Zeilen: %s" % [pause._lines])
+	pause._rows[&"mikrofon"]._set_to(Voice.Mode.KEY)
+	check(Voice.mode == Voice.Mode.KEY, "Einschalten geht nicht")
+	pause._choose(4)
+	pause._press()
+	check(_host.voice.volume(ada.number) == 0 and pause._rows[&"person0"].value_text() == tr("Stumm"), "Enter schaltet Ada nicht stumm")
+	pause._press()
+	check(_host.voice.volume(ada.number) == 100, "Ada bleibt stumm")
+	pause.close()
+	_host.close()
+	pause.open()
+	pause._turn(1)
+	pause.show_tab(9)
+	check(pause._tabs.keys()[pause._open_tab] != PauseMenu.VOICE, "Stimme ohne Runde")
+	pause.close()
 
 
 # --- Unfug ----------------------------------------------------------------------------------------

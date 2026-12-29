@@ -173,6 +173,10 @@ func hear(message: Array) -> void:
 			_put_back(message[1])
 
 
+func person(peer: int) -> RemotePlayer:
+	return _others[peer] if is_instance_valid(_others.get(peer)) else null
+
+
 func _show(message: Array) -> void:
 	match message[1]:
 		&"message":
