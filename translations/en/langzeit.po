@@ -334,9 +334,6 @@ msgstr "+%d %% when running"
 msgid "%d s rennen"
 msgstr "run for %d s"
 
-msgid "+%d %% Packtempo"
-msgstr "+%d %% packing speed"
-
 msgid "Ansporn hält %d s"
 msgstr "Cheering lasts %d s"
 

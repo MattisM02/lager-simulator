@@ -219,7 +219,7 @@ func _should_follow() -> bool:
 		# Umstellen lohnt nur, wenn man dort noch mehrmals greift.
 		var good: StringName = Guide.next_step(_game).get("good", &"")
 		left = work.order.lines.get(good, 0) - work.have.get(good, 0)
-	return _pallet_spot().distance_to(_target(true)) > (Balance.CALL_CLOSE if left > player.max_carried else Balance.CALL_FOLLOW)
+	return _pallet_spot().distance_to(_target(true)) > (Balance.CALL_CLOSE if left > 1 else Balance.CALL_FOLLOW)
 
 
 ## Wohin er fährt: zum Rufenden, beim Mitfahren mit leeren Händen dorthin, wo man für die nächste Ware stehen wird.

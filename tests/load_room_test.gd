@@ -14,7 +14,6 @@ func _start() -> void:
 	_game = add_scene("res://scenes/main.tscn")
 	_player = _game.player
 	_game.weather._left = INF
-	_player.max_carried = 99
 	await physics_frames(5)
 
 

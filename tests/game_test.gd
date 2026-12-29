@@ -491,7 +491,7 @@ func test_whole_packing_marks_the_crate_that_counts() -> void:
 	var number := order.number
 	var apples := Pallet.create(&"aepfel", 3)
 	var lemons := Pallet.create(&"zitronen", 3)
-	check(_game.crate_hint(apples, false) == {"text": "noch 1", "tone": 1, "back": false, "left": 1, "count": 1}, "Äpfel: %s" % _game.crate_hint(apples, false))
+	check(_game.crate_hint(apples, false) == {"text": "noch 1", "tone": 1, "back": false, "left": 1}, "Äpfel: %s" % _game.crate_hint(apples, false))
 	check(_game.crate_hint(lemons, false).tone == -1, "Zitronen gelten als gebraucht")
 	_player.carry([&"aepfel"])
 	check(_game.crate_hint(own, true).text == "1/1" and _game.crate_hint(own, true).tone == 1, "Abstellen: %s" % _game.crate_hint(own, true))
@@ -509,7 +509,7 @@ func test_whole_packing_marks_the_crate_that_counts() -> void:
 	await _frames(40)
 	check(not _player.mark.visible, "Rahmen um eine Kiste, die richtig steht")
 	own.add_crate(&"aepfel")
-	check(_game.crate_hint(own, false) == {"text": "zu viel", "tone": 1, "back": true, "count": 1}, "Zu viel: %s" % _game.crate_hint(own, false))
+	check(_game.crate_hint(own, false) == {"text": "zu viel", "tone": 1, "back": true, "own": true}, "Zu viel: %s" % _game.crate_hint(own, false))
 	await physics_frames(3)
 	_player.rig.toggle_plan()
 	await _frames(60)
@@ -723,7 +723,7 @@ func test_building_upgrades_cost_more_each_time() -> void:
 	check(not _game.buy_upgrade(&"personal"), "gesperrter Ausbau gekauft")
 	progress.add_xp(progress.xp_needed())
 	check(progress.level == 2 and progress.xp == 0, "keine Stufe 2")
-	check(_game.buy_upgrade(&"tragen") and _player.max_carried == Player.MAX_CARRIED + Balance.CARRY_STEP, "Tragegurt wirkt nicht")
+	check(_game.buy_upgrade(&"tragen") and is_equal_approx(_player.laden_factor, 1.0 + Balance.LADEN_STEP), "Tragegurt wirkt nicht")
 	for id: StringName in Progress.UPGRADES:
 		check(progress.effect(id, 0) != "" and progress.effect(id, 0) != progress.effect(id, 1), "%s ohne Wirkungstext" % id)
 
@@ -1088,7 +1088,7 @@ func test_hands_leftover_crate_finds_its_way_back() -> void:
 	await physics_frames(5)
 	var step := Guide.next_step(_game)
 	check(step.sign == &"abstellen" and step.good == &"zitronen" and step.at == home.global_position, "Übrige Kiste: %s" % step)
-	check(_player.prompt().begins_with("E  Zitronen abstellen"), "Hinweis: %s" % _player.prompt())
+	check(_player.prompt().begins_with("E  Zitronen zurücklegen"), "Hinweis: %s" % _player.prompt())
 	_tap(KEY_E)
 	await physics_frames(5)
 	check(_player.carried.is_empty() and home.crates.size() == 3, "Kiste geht nicht zurück")
@@ -2798,16 +2798,15 @@ func test_hands_hint_lights_only_for_wanted_crates() -> void:
 	var jack := _vehicle("Ameise")
 	_put(jack, Vector3(4, 0, 4), 0.0)
 	jack.grab(Pallet.create())
-	_player.max_carried = 8
 	_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(0, 0, 3)))
 	_player.global_position = Vector3(0, 0, 4.5)
 	_player.rig.yaw = 0.0
-	for case: Array in [[{&"aepfel": 1}, true, false], [{&"aepfel": 4}, true, false], [{&"aepfel": 8}, true, true], [{&"gurken": 2}, false, false]]:
+	for case: Array in [[{&"aepfel": 1}, true], [{&"aepfel": 8}, true], [{&"gurken": 2}, false]]:
 		order.lines.assign(case[0])
 		await physics_frames(5)
 		await _frames(3)
 		var text := _player.prompt()
-		check(text.begins_with("E  Äpfel nehmen") and ("halten" in text) == case[2], "%s: %s" % [case[0], text])
+		check(text.begins_with("E  Äpfel nehmen") and "halten" not in text, "%s: %s" % [case[0], text])
 		check(hud._prompt_key.strong == case[1], "%s: Taste leuchtet falsch" % [case[0]])
 
 
@@ -2827,7 +2826,7 @@ func test_small_window_keeps_the_signs_readable() -> void:
 	_game.set_quality(Game.Quality.HIGH)
 
 
-func test_hands_second_kind_joins_the_first() -> void:
+func test_hands_hold_only_one_unit() -> void:
 	await _start()
 	var order := _game.orders[0]
 	order.helper = -1
@@ -2836,24 +2835,22 @@ func test_hands_second_kind_joins_the_first() -> void:
 	var jack := _vehicle("Ameise")
 	_put(jack, Vector3(6, 0, 4), 0.0)
 	jack.grab(Pallet.create())
-	# Angebrochene Palette: Nur auf ihr wäre noch Platz für die Zitrone.
 	var opened: Pallet = _game._add_pallet([&"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(0, 0, 3)))
 	_player.global_position = Vector3(0, 0, 4.5)
 	_player.rig.yaw = 0.0
+	# Mit der Zitrone in der Hand gehen Äpfel weder dazu, noch kommt sie darauf: Das sagt der Hinweis.
 	_player.carry([&"zitronen"])
 	await physics_frames(5)
-	check(_player.prompt().begins_with("E  Äpfel nehmen"), "Zitrone in der Hand, Äpfel fehlen: %s" % _player.prompt())
-	_tap(KEY_E)
+	check(_player.prompt().begins_with("Falsche Ware: Zitronen") and _player.unwanted, "Kein klares Zeichen: %s" % _player.prompt())
+	await _tap(KEY_E)
 	await physics_frames(5)
-	_player.max_carried = 2
-	check(_player.carried == [&"zitronen", &"aepfel"] and opened.crates.size() == 2, "In der Hand: %s" % [_player.carried])
-	# Volle Hände: Abladen geht, leuchtet aber nicht, wenn es die falsche Palette ist.
-	_player.carry([&"aepfel", &"zitronen"])
-	check(_player.prompt().begins_with("E  Zitronen abstellen") and _player.unwanted, "Zitrone auf Äpfel leuchtet: %s" % _player.prompt())
-	# Auch dieselbe Ware gehört jetzt auf die Ameise, nicht zurück auf den Vorrat.
+	check(_player.carried == [&"zitronen"] and opened.crates.size() == 3, "In der Hand: %s" % [_player.carried])
+	# Dieselbe Ware kommt mit einem Druck zurück, auch wenn der Auftrag sie noch braucht.
 	_player.carry([&"aepfel"])
-	_player.max_carried = 1
-	check(_player.prompt().begins_with("E  Äpfel abstellen") and _player.unwanted and not _player.prompt().contains("halten"), "Zurücklegen leuchtet: %s" % _player.prompt())
+	check(_player.prompt() == "E  Äpfel zurücklegen" and not _player.unwanted, "Zurücklegen: %s" % _player.prompt())
+	await _tap(KEY_E)
+	await physics_frames(5)
+	check(_player.carried.is_empty() and opened.crates.size() == 4, "Nicht zurückgelegt: %s" % [_player.carried])
 
 
 func test_hands_follow_the_crate() -> void:
@@ -2861,7 +2858,6 @@ func test_hands_follow_the_crate() -> void:
 	var pallet: Pallet = _game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(0, 0, 3)))
 	_player.global_position = Vector3(0, 0, 4.5)
 	_player.rig.yaw = 0.0
-	_player.max_carried = 5
 	await physics_frames(5)
 	var hands := _player._avatar._carry_hands
 	check(_player.find_target() == pallet, "Palette nicht in Reichweite")
@@ -2870,18 +2866,16 @@ func test_hands_follow_the_crate() -> void:
 	check(hands[0].position.z < -0.7, "Hand greift nicht nach der Kiste: %s" % hands[0].position)
 	await physics_frames(40)
 	check(hands[0].position.distance_to(Vector3(-0.29, 1.03, -0.46)) < 0.03, "Hand hält die Kiste nicht: %s" % hands[0].position)
-	_player.carry([&"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel"])
-	await physics_frames(40)
 	check(absf(hands[1].position.y - hands[0].position.y) < 0.02, "rechte Hand bleibt oben: %s" % hands[1].position)
 	_player.interact()
 	await physics_frames(3)
-	check(hands[1].position.y > hands[0].position.y + 0.2, "rechte Hand stellt die oberste nicht ab: %s" % hands[1].position)
+	check(hands[1].position.z < -0.6, "rechte Hand stellt die Kiste nicht ab: %s" % hands[1].position)
 	_player.carry([])
 	await physics_frames(40)
 	check(_player._avatar._rig.hands.is_empty(), "leere Hände halten noch fest")
 
 
-func test_hands_holding_the_key_keeps_packing() -> void:
+func test_hands_holding_the_key_takes_only_one() -> void:
 	await _start()
 	_game.orders.clear()
 	var full := Pallet.create(&"aepfel", 16)
@@ -2889,27 +2883,12 @@ func test_hands_holding_the_key_keeps_packing() -> void:
 	full.global_position = Vector3(0, 0, 3)
 	_player.global_position = Vector3(0, 0, 4.5)
 	_player.rig.yaw = 0.0
-	_player.max_carried = 12
 	await physics_frames(5)
-	await _hold([KEY_E], 10)
-	await physics_frames(60)
-	check(_player.prompt().contains("halten"), "Kein Hinweis aufs Halten: " + _player.prompt())
-	check(_player.carried.size() == Balance.GRIP_CRATES, "Kurzer Druck nimmt %d Kisten" % _player.carried.size())
 	await _hold([KEY_E], 150)
-	check(_player.carried.size() == 12, "Gehalten sind %d Kisten in der Hand" % _player.carried.size())
-	check(_game.progress.learned.has(&"folge") and not _player.prompt().contains("halten"), "Hinweis bleibt nach dem Lernen")
-	check(full.crates.size() == 4, "Die Folge legt wieder zurück: %d auf der Palette" % full.crates.size())
-	# Beim eigenen Auftrag hört sie bei der bestellten Menge auf.
-	_player.crate_hint = func(_pallet: Pallet, _puts: bool, _seen := &"") -> Dictionary:
-		return {"text": "", "tone": 1 if _player.carried.size() < 4 else -1, "back": false}
-	_player.carry([])
-	full.add_crates(&"aepfel", 8)
-	await physics_frames(2)
-	await _hold([KEY_E], 150)
-	check(_player.carried.size() == 4, "Folge stoppt nicht bei der bestellten Menge: %d" % _player.carried.size())
+	check(_player.carried.size() == 1 and full.crates.size() == 15, "Gehalten: %d in der Hand, %d auf der Palette" % [_player.carried.size(), full.crates.size()])
 
 
-func test_hands_holding_the_key_puts_down_what_is_needed() -> void:
+func test_hands_holding_the_key_puts_down_only_one() -> void:
 	await _start()
 	var jack := _vehicle("Ameise")
 	_player.enter(jack)
@@ -2918,8 +2897,7 @@ func test_hands_holding_the_key_puts_down_what_is_needed() -> void:
 	_player.leave()
 	_game.orders.resize(1)
 	_game.orders[0].lines = {&"aepfel": 3}
-	_player.max_carried = 5
-	_player.carry([&"aepfel", &"aepfel", &"aepfel", &"aepfel", &"aepfel"])
+	_player.carry([&"aepfel"])
 	_look_at_from(pallet, Vector3(1.4, 0, 0))
 	_player.rig.yaw = PI / 2
 	await physics_frames(5)
@@ -2932,8 +2910,7 @@ func test_hands_holding_the_key_puts_down_what_is_needed() -> void:
 	button.pressed = false
 	Input.parse_input_event(button)
 	await physics_frames(3)
-	check(pallet.crates.size() == 3, "%d statt 3 Kisten abgestellt" % pallet.crates.size())
-	check(_player.carried.size() == 2, "%d Kisten übrig" % _player.carried.size())
+	check(pallet.crates.size() == 1 and _player.carried.is_empty(), "%d Kisten auf der Palette" % pallet.crates.size())
 
 
 func test_hands_driver_looks_back_when_reversing() -> void:

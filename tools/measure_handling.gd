@@ -24,7 +24,6 @@ func _run() -> void:
 	_player.capture_mouse = false
 	root.add_child(_game)
 	await _wait(20)
-	_player.max_carried = 5
 	for aid: int in [0, 1]:
 		await _collect(aid)
 	for aid: int in [0, 1]:
