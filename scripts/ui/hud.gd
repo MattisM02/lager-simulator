@@ -531,7 +531,7 @@ func _show_prompt(text: String, aim := {}) -> void:
 	var pill: StyleBox = _prompt.get_theme_stylebox("panel")
 	pill.content_margin_left = pill.content_margin_right if not _prompt_key.visible and not _prompt_arrow.visible else 8.0
 	# Grün, wenn der Handgriff Geld bringt und nichts dabei verschenkt wird.
-	Ui.tint(_prompt_text, Ui.MONEY if _pays.search(text) and not _game.player.unwanted else Ui.TEXT)
+	Ui.tint(_prompt_text, Ui.BAD if _game.player.unwanted and _game.player.wrong_pallet() else Ui.MONEY if _pays.search(text) and not _game.player.unwanted else Ui.TEXT)
 
 
 ## Zweite Taste im Hinweis und was sie zu Fuß tut.

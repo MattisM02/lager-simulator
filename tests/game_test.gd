@@ -576,14 +576,14 @@ func test_whole_order_from_empty_pallet_to_truck() -> void:
 	await physics_frames(3)
 	_player.interact()
 	check(_player.vehicle == null, "Absteigen klappt nicht")
-	# Ein Griff nimmt genau so viele, wie dem Auftrag fehlen.
-	for good: StringName in order.lines:
+	# Ein Druck, eine Kiste.
+	for good: StringName in [&"aepfel", &"aepfel", &"gurken"]:
 		var source: Pallet = _pallets().filter(func(p: Pallet) -> bool:
 			return p.rack != null and not p.crates.is_empty() and p.crates[0] == good)[0]
 		await _look_at_from(source, Vector3(0, 0, 1.4))
 		check(_player.find_target() == source, "%s nicht anvisiert" % good)
 		_player.interact()
-		check(_player.carried.size() == order.lines[good] and good in _player.carried, "Kiste nicht in der Hand")
+		check(_player.carried == [good], "Kiste nicht in der Hand")
 		await _look_at_from(jack.load_pallet, Vector3(1.3, 0, 0))
 		_player.interact()
 		check(_player.carried.is_empty(), "Kiste nicht abgestellt")

@@ -854,13 +854,16 @@ func test_handling_sorts_a_mess_piece_by_piece() -> void:
 		check(signs.size() == Assist.SIGNS and broken.size() == 2, "%d Zeichen, %d davon für Kaputtes" % [signs.size(), broken.size()])
 		check(signs.all(func(it: GlyphSprite) -> bool: return Vector2(it.global_position.x - FREE.x, it.global_position.z - FREE.z).length() < near[Assist.SIGNS] + 0.1), "Zeichen über Entferntem")
 		var presses := 0
+		var whole: Array[StringName] = []
 		while not _lying().is_empty() and presses < 20:
 			_look_at(_lying()[0].grip_point())
 			await _press(pad, KEY_E, JOY_BUTTON_X)
 			await physics_frames(2)
 			presses += 1
+			whole.append_array(_player.carried)
+			_player.carry([])
 		check(presses == 9, "%d Griffe für 9 Teile (Gamepad %s)" % [presses, pad])
-		check(_player.carried.size() == 4 and not &"gurken" in _player.carried, "in der Hand: %s (Gamepad %s)" % [_player.carried, pad])
+		check(whole.size() == 4 and not &"gurken" in whole, "in der Hand: %s (Gamepad %s)" % [whole, pad])
 		_look_at(bin.global_position)
 		await _press(pad, KEY_E, JOY_BUTTON_X)
 		check(_player.tidy.scraps.is_empty(), "noch %d Bruch im Sack (Gamepad %s)" % [_player.tidy.scraps.size(), pad])
@@ -952,14 +955,16 @@ func test_handling_takes_back_what_is_wrong() -> void:
 			await physics_frames(3)
 			check(_player.prompt().begins_with("E  %s zurücknehmen" % Goods.title(&"zitronen")), _player.prompt())
 			await _press(pad, KEY_E, JOY_BUTTON_X)
-		check(_player.carried == ([&"zitronen", &"zitronen"] as Array[StringName]), "in der Hand: %s" % [_player.carried])
+			check(_player.carried == ([&"zitronen"] as Array[StringName]), "in der Hand: %s" % [_player.carried])
+			_player.carry([])
 		check(pallet.crates == ([&"aepfel", &"aepfel", &"aepfel", &"aepfel"] as Array[StringName]), "auf der Palette: %s" % [pallet.crates])
 	var home := _pallet(FREE + Vector3(-3.5, 0, 0.8), &"zitronen", 4)
 	await _stand(FREE + Vector3(-2.2, 0, 0.8))
+	_player.carry([&"zitronen"])
 	_look_at(home.top_place().origin)
 	await physics_frames(3)
 	await _tap(KEY_E)
-	check(_player.carried.is_empty() and home.crates.size() == 6, "nicht zurückgelegt: %s" % [_player.carried])
+	check(_player.carried.is_empty() and home.crates.size() == 5, "nicht zurückgelegt: %s" % [_player.carried])
 
 
 func test_handling_early_tap_lifts_the_pallet() -> void:
