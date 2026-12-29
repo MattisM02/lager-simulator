@@ -205,9 +205,6 @@ msgstr "Football on Thursday.\nWe need a goal.\nAnd a goalkeeper."
 msgid "Wer Paletten umwirft,\nbringt Kuchen mit."
 msgstr "Knock over a pallet,\nbring a cake."
 
-msgid "SCHICHTPLAN"
-msgstr "SHIFT PLAN"
-
 msgid "Leitung: du"
 msgstr "In charge: you"
 

@@ -171,7 +171,6 @@ var _tags_left := 0
 @onready var hall: Hall = $Warehouse
 @onready var player: Player = $Player
 var _packed_text: Label3D
-var _board: ScoreBoard
 var fittings: Fittings
 var _celebrated := -10000
 var _opening := false
@@ -263,7 +262,6 @@ func _ready() -> void:
 	else:
 		_greet()
 	add_child(Arrivals.new(self))
-	add_child(GateBoards.new(self))
 	add_child(weather)
 	add_child(HallSounds.new(self))
 	parcels = Parcels.new(self)
@@ -278,9 +276,6 @@ func _ready() -> void:
 	player.drop_hint = drop_hint
 	player.desk_hint = call_hint
 	player.desk_used.connect(call_customer)
-	_board = ScoreBoard.new(self)
-	_board.position = Vector3(0, 6.06, Hall.NORTH + 0.1)
-	add_child(_board)
 	var screens := DeskScreens.new(self)
 	screens.position = Vector3(Hall.OFFICE_X, 0, Hall.NORTH)
 	add_child(screens)
@@ -569,6 +564,8 @@ func _skip_outside() -> void:
 	_script_time = (Time.get_ticks_usec() - _frame_begun) / 1000.0
 	var camera := player.rig.camera
 	camera.cull_mask = EVERYTHING if hall.sees_outside(camera) else EVERYTHING & ~Layers.OUTSIDE
+	if not hall.sees_evening_sun(camera, $EveningSun as Node3D):
+		camera.cull_mask &= ~Layers.EVENING
 	spare_inside(hall.hides_inside(camera))
 	var lift := player.vehicle as Forklift
 	var eye := lift.rear_eye() if lift else null
@@ -2098,7 +2095,6 @@ func _celebrate(level: int) -> void:
 	if Time.get_ticks_msec() - _celebrated < 1500:
 		return
 	_celebrated = Time.get_ticks_msec()
-	_board.flash()
 	var from := player.global_position
 	if player.rig.is_plan():
 		from = player.rig.plan_focus
@@ -2315,7 +2311,7 @@ func to_save() -> Dictionary:
 		trucks.append([freight.map(func(pallet: Pallet) -> Array: return pallet.data()), _lane_pay[lane], _lane_own[lane]])
 	return {
 		"version": SAVE_VERSION, "pack": Repack.NOW, "time": Time.get_unix_time_from_system(), "money": money,
-		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
+		"progress": progress.to_save(), "south": hall.south, "layout": Hall.LAYOUT, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush,
 				order.quirks.map(func(quirk: Quirk) -> Array: return quirk.to_save()), order.held, order.rare, order.rare_tier]),
 		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "hurt": player.hurt.duplicate(), "scraps": player.tidy.scraps.duplicate(), "guide": guide_on,
@@ -2363,15 +2359,16 @@ func from_save(data: Dictionary) -> void:
 		orders.append(order)
 	var in_the_way := []
 	for entry: Array in data.racks.map(func(rack: Array) -> Array: return [&"regal"] + rack) + data.get("floors", []).map(func(row: Array) -> Array: return [&"boden"] + row):
-		if _in_boss_office(entry[1]):
+		if _is_built_over(entry[1]):
 			in_the_way.append(entry)
 		else:
 			_load_store(entry, entry[1].origin)
-	# Wo in älteren Spielständen etwas auf dem Platz des Chefbüros steht, rückt es samt Ware auf den nächsten freien.
+	# Was in älteren Spielständen dort steht, wo jetzt Räume sind, rückt samt Ware auf den nächsten freien Platz.
 	for entry: Array in in_the_way:
 		_load_store(entry, ($Planner as Planner).nearest_free(entry[0], entry[1].origin, entry[1].basis.get_euler().y))
 	hall.keep_aside(get_tree().get_nodes_in_group("stores").all(
 			func(store: Store) -> bool: return not Planner.area_of(store).intersects(Hall.ASIDE_AREA)))
+	_make_room(data)
 	for entry: Array in data.pallets:
 		# Draußen liegt der Boden tiefer als in älteren Spielständen.
 		var place: Transform3D = entry[0]
@@ -2438,9 +2435,45 @@ func from_save(data: Dictionary) -> void:
 		_move_in(old, data.has("fallen"))
 
 
-func _in_boss_office(place: Transform3D) -> bool:
+func _is_built_over(place: Transform3D) -> bool:
 	var size := (place.basis * Vector3(Store.LENGTH, 0, 1.2)).abs()
-	return Hall.BOSS_OFFICE.intersects(Rect2(place.origin.x - size.x / 2, place.origin.z - size.z / 2, size.x, size.z))
+	var area := Rect2(place.origin.x - size.x / 2, place.origin.z - size.z / 2, size.x, size.z)
+	var lanes := range(Hall.EXPRESS_LANE + 1).map(Hall.outbound_lane)
+	return (Hall.KEPT_CLEAR + lanes).any(func(kept: Rect2) -> bool: return kept.intersects(area))
+
+
+## Spielstände von vor dem Umbau: Was jetzt in einer Wand oder im geschlossenen Lagerraum stünde, rückt
+## auf den nächsten freien Platz in der Halle. Verloren geht nichts.
+func _make_room(data: Dictionary) -> void:
+	if data.get("layout", 1) >= Hall.LAYOUT:
+		return
+	# [Eintrag, Stelle darin], dort steht eine Lage oder ein Ort.
+	var things: Array[Array] = []
+	for key: Array in [["pallets", 0], ["lying", 0], ["fallen", 3], ["vehicles", 1]]:
+		for entry: Array in data.get(key[0], []):
+			things.append([entry, key[1]])
+	if data.has("player"):
+		things.append([data.player, 0])
+	var place := func(thing: Array) -> Vector3:
+		var value: Variant = thing[0][thing[1]]
+		return value.origin if value is Transform3D else value
+	var blocked := func(thing: Array) -> bool:
+		var at: Vector3 = place.call(thing)
+		var spot := Vector2(at.x, at.z)
+		return Hall.KEPT_CLEAR.any(func(kept: Rect2) -> bool: return kept.grow(1.0).has_point(spot)) \
+				or at.x > Hall.EAST - 0.4 and at.z > Hall.NORTH + 4.0 and at.z < Hall.PUBLIC_EDGE
+	var taken: Array[Vector2] = []
+	for thing in things:
+		if not blocked.call(thing):
+			var at: Vector3 = place.call(thing)
+			taken.append(Vector2(at.x, at.z))
+	for thing in things.filter(blocked):
+		var spot := ($Planner as Planner).clear_spot(place.call(thing), taken)
+		taken.append(Vector2(spot.x, spot.z))
+		if thing[0][thing[1]] is Transform3D:
+			thing[0][thing[1]].origin = spot
+		else:
+			thing[0][thing[1]] = spot
 
 
 ## entry: Art, Lage, Fächer, Abnutzung. Ältere Spielstände kennen das Alter der Regale nicht, dort sind alle gebraucht.

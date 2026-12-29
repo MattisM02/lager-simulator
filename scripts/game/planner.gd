@@ -612,6 +612,28 @@ func nearest_free(item: StringName, at: Vector3, yaw: float) -> Vector3:
 	return tight
 
 
+## Der nächste Ort in der freigeschalteten Halle, an dem weder ein Lagerplatz noch etwas aus taken steht.
+func clear_spot(at: Vector3, taken: Array[Vector2]) -> Vector3:
+	const GAP := 1.7
+	var area: Rect2 = _game.hall.floor_rect().grow(-1.2)
+	var walls: Array[Rect2] = Hall.KEPT_CLEAR.duplicate()
+	for store: Store in get_tree().get_nodes_in_group("stores"):
+		walls.append(area_of(store))
+	var best := Vector3(0, 0, Hall.NORTH + 8.0)
+	var nearest := INF
+	for x in range(ceili(area.position.x), floori(area.end.x) + 1):
+		for z in range(ceili(area.position.y), floori(area.end.y) + 1):
+			var spot := Vector2(x, z)
+			var way := spot.distance_squared_to(Vector2(at.x, at.z))
+			if way >= nearest or absf(x) < 2.5 or walls.any(func(wall: Rect2) -> bool: return wall.grow(1.0).has_point(spot)) \
+					or absf(absf(x) - 8.0) < 1.3 and absf(fposmod(z - Hall.NORTH + 4.5, 9.0) - 4.5) < 1.3 \
+					or taken.any(func(other: Vector2) -> bool: return other.distance_to(spot) < GAP):
+				continue
+			best = Vector3(x, 0, z)
+			nearest = way
+	return best
+
+
 ## Warum hier nichts stehen kann, oder leer. moved: Regal, das hierher soll und sich nicht selbst im Weg ist.
 func problem(item: StringName, at: Vector3, yaw: float, moved: Store = null) -> String:
 	var size: Vector3 = ITEMS[item].size

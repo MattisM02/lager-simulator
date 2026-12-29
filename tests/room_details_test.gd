@@ -1,5 +1,5 @@
 extends TestCase
-## Einrichtung von Lagerraum, Vorrat, Umkleiden und WC: Türen schwingen frei, Wege bleiben offen, Verborgenes kostet nichts.
+## Einrichtung der Räume am Eingang und des Chefbüros: Türen schwingen frei, Wege bleiben offen, Verborgenes kostet nichts.
 
 
 func test_room_details_leave_doors_and_ways_free() -> void:
@@ -9,20 +9,39 @@ func test_room_details_leave_doors_and_ways_free() -> void:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.collision_mask = Layers.WORLD
 	query.exclude = [game.player.get_rid()]
-	# Türen schwingen in beide Räume: vor der Öffnung bleibt ein Quadrat von Türbreite frei.
+	# Türen schwingen in beide Räume: vor und hinter der Öffnung bleibt ein Quadrat von Türbreite frei.
 	var sweep := BoxShape3D.new()
 	sweep.size = Vector3(Entrance.DOOR_WIDTH, 1.6, Entrance.DOOR_WIDTH)
-	for door: Array in [[Entrance.HALLWAY_WEST, Entrance.MEN_DOOR, -1.0], [Entrance.HALLWAY_WEST, Entrance.STORE_DOOR, -1.0], [Entrance.HALLWAY_EAST, Entrance.WOMEN_DOOR, 1.0],
-			[Entrance.HALLWAY_EAST, Entrance.TOILET_DOOR, 1.0], [Entrance.HALLWAY_EAST, Entrance.LARDER_DOOR, 1.0]]:
-		query.shape = sweep
-		query.transform.origin = Vector3(door[0] + door[2] * (0.12 + Entrance.DOOR_WIDTH / 2), 1.1, door[1])
-		check(space.intersect_shape(query, 1).is_empty(), "Tür bei %.1f / %.1f schwingt gegen etwas" % [door[0], door[1]])
+	query.shape = sweep
+	var doors := game.entrance.doors()
+	check(doors.size() >= 9, "Türen fehlen: %d" % doors.size())
+	query.exclude += doors.map(func(door: SwingDoor) -> RID: return (door.find_children("*", "CollisionObject3D", true, false)[0] as CollisionObject3D).get_rid())
+	for door in doors:
+		# Der Bürotrakt ist abgeschlossen, dahinter kommt niemand.
+		if door.locked:
+			continue
+		sweep.size.x = door.width - 0.02
+		sweep.size.z = door.width
+		for side: float in [-1.0, 1.0]:
+			query.transform = door.global_transform.translated_local(Vector3(0, 1.1, side * (0.14 + door.width / 2)))
+			for hit in space.intersect_shape(query, 4):
+				check(false, "Tür bei %s schwingt gegen etwas bei %s" % [door.global_position, (hit.collider as Node3D).global_position])
 	# Stehplätze: vor dem eigenen Spind, Zwischenfall im Vorrat, WC bis zur letzten Kabine
 	var person := CapsuleShape3D.new()
 	person.radius = 0.32
 	person.height = 1.7
 	query.shape = person
-	for spot: Vector3 in [Entrance.MEN_LOCKER + Vector3.FORWARD * 0.35, Entrance.WOMEN_LOCKER + Vector3.BACK * 0.35, Vector3(39.6, 0, 5.4), Vector3(29.5, 0, 3.4), Vector3(41.2, 0, 2.2), Vector3(37.2, 0, 2.0)]:
+	query.transform = Transform3D.IDENTITY
+	var spots: Array[Vector3] = [Entrance.MEN_LOCKER + Vector3.FORWARD * 0.35, Entrance.WOMEN_LOCKER + Vector3.BACK * 0.35, Vector3(38.0, 0, 40.4),
+			Vector3(30.6, 0, Entrance.LARDER_DOOR), Vector3(40.5, 0, Entrance.TOILET_DOOR - 0.6), Vector3(Entrance.SERVING.x + 1.0, 0, Entrance.COUNTER - 1.0),
+			Vector3(21.9, 0, 44.0), Vector3(21.9, 0, 48.0), Vector3(Entrance.LANDING.get_center().x, 0, Entrance.FRONT_DOOR),
+			Office.FOOT, Office.LANDING, Office.DESK, Office.BOARD, Office.RADIO, Office.TROPHIES + Vector3.FORWARD * 0.8]
+	for x: float in Entrance.TABLES_X:
+		for z: float in Entrance.TABLES_Z:
+			spots.append(Vector3(x + 1.5, 0, z - 1.05))
+	for z in range(ceili(Entrance.NORTH + 2.0), floori(Entrance.SOUTH - 1.0)):
+		spots.append(Vector3(Entrance.HALLWAY, 0, z))
+	for spot in spots:
 		query.transform.origin = spot + Vector3.UP * 1.0
 		check(space.intersect_shape(query, 1).is_empty(), "Kein Platz zum Stehen bei %s" % spot)
 	game.queue_free()
@@ -36,18 +55,19 @@ func test_room_details_are_hidden_behind_closed_doors() -> void:
 	var camera := Camera3D.new()
 	game.add_child(camera)
 	camera.make_current()
-	camera.global_position = Vector3(Entrance.HALLWAY, 1.6, 6.0)
+	camera.global_position = Vector3(Entrance.HALLWAY, 1.6, 28.6)
 	details._process(0.0)
-	for room: Node3D in details.get_children():
-		check(not room.visible, "%s wird hinter der geschlossenen Tür gezeichnet" % room.name)
+	for title: String in ["Men", "Women", "Toilet", "Larder", "Store"]:
+		check(not (details.get_node(title) as Node3D).visible, "%s wird hinter der geschlossenen Tür gezeichnet" % title)
+	check((details.get_node("Corridor") as Node3D).visible, "Im Flur fehlt seine Einrichtung")
 	camera.global_position = Entrance.MEN_LOCKER + Vector3.UP * 1.6
 	details._process(0.0)
 	check((details.get_node("Men") as Node3D).visible and not (details.get_node("Women") as Node3D).visible, "Im Raum sieht man die falsche Einrichtung")
 	camera.global_position = Vector3(Entrance.HALLWAY, 1.6, Entrance.STORE_DOOR)
 	# Türen fallen zu, sobald niemand mehr davor steht.
-	game.player.global_position = Vector3(Entrance.HALLWAY, 0.02, Entrance.STORE_DOOR)
+	game.player.global_position = Vector3(Entrance.WEST + 0.8, 0.02, Entrance.STORE_DOOR)
 	for door in game.entrance.doors():
-		if absf(door.position.z - Entrance.STORE_DOOR) < 0.1 and door.position.x < Entrance.HALLWAY:
+		if absf(door.position.z - Entrance.STORE_DOOR) < 0.1 and door.position.x < Entrance.HALLWAY - 1.0:
 			door.open(camera.global_position)
 	await physics_frames(20)
 	details._process(0.0)

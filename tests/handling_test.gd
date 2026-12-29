@@ -1119,7 +1119,9 @@ func test_handling_called_jack_leaves_room_on_both_sides() -> void:
 		for side: float in [-1.0, 1.0]:
 			var at := jack.load_point() + basis.x * side * (Pallet.SIZE.x / 2 + room.size.x / 2 + 0.05)
 			query.transform = Transform3D(basis, Vector3(at.x, room.size.y / 2 + 0.1, at.z))
-			check(_player.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty(), "bei %s kommt man an eine Seite nicht heran" % spot)
+			var hits := _player.get_world_3d().direct_space_state.intersect_shape(query, 1)
+			check(hits.is_empty(), "bei %s kommt man an eine Seite nicht heran: BT %s, Drehung %.2f, im Weg %s" % [spot, jack.global_position, jack.global_rotation.y,
+					"" if hits.is_empty() else str(hits[0].collider.get_path()) + str(hits[0].collider.global_position)])
 
 
 func test_handling_called_jack_goes_around_and_stops_for_people() -> void:

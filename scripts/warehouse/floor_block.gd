@@ -11,8 +11,10 @@ const SIGN_Y := 2.62
 ## Leuchte über den Schildern, siehe strips().
 const LAMP_Y := 2.95
 const SIGN_SIZE := Vector2(0.62, 0.27)
-## Bis hier sind Schilder und Nummern zu lesen.
+## Bis hier sind die Schilder zu sehen.
 const SIGN_RANGE := 34.0
+## Weiter weg sind die Nummern keine sechs Bildpunkte hoch.
+const NUMBER_RANGE := 18.0
 
 static var _mesh: ArrayMesh
 ## Schiefhängen der drei Schilder in Grad, leicht und mittel mitgenommen (Wear.is_medium).
@@ -118,7 +120,7 @@ func _ready() -> void:
 		for side: float in [-1.0, 1.0]:
 			var label := Geo.sign_text(_signs, place_name(place), at + Vector3(side * 0.0085, SIGN_Y, 0), Lettering.RACK, Color.WHITE, side * 90.0)
 			label.rotation_degrees.z = -side * TILTS[int(medium)][place]
-			label.visibility_range_end = SIGN_RANGE
+			label.visibility_range_end = NUMBER_RANGE
 	_build_tag()
 	show_light()
 

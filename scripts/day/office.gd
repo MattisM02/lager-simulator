@@ -64,9 +64,8 @@ func build() -> void:
 	_shell()
 	_frame()
 	_stairs()
-	_desk()
+	_radio()
 	_board()
-	_corner()
 	_sideboard()
 	var things := _geo.instance(_up, "Things", true)
 	_home._fade(things, Layers.INDOOR)
@@ -229,51 +228,13 @@ func _box(mat: Material, size: Vector3, x: float, y: float, z: float, turn := 0.
 	_geo.box(mat, size, Vector3(x, FLOOR + y, z), Vector3(0, turn, 0), bevel)
 
 
-## Großer Schreibtisch quer vor dem Fenster: Man sitzt mit Blick in die Halle.
-func _desk() -> void:
-	var x := DESK.x - 0.95
-	var z := DESK.z
-	_box(_wood, Vector3(0.95, 0.05, 2.6), x, 0.74, z, 0.0, 0.012)
-	for side: float in [-1.0, 1.0]:
-		_box(_dark, Vector3(0.8, 0.7, 0.05), x, 0.36, z + side * 1.2)
-	_box(_dark, Vector3(0.03, 0.4, 2.3), x - 0.4, 0.5, z)
-	var screen := Geo.material(Color(0.07, 0.13, 0.19), 0.3, 0.0, 0.8)
-	var line := Geo.material(Color(0.95, 0.62, 0.08), 0.4, 0.0, 1.3)
-	var green := Geo.material(Color(0.25, 0.75, 0.4), 0.4, 0.0, 1.1)
-	# Zwei flache Bildschirme: Hallenplan und Zahlen. Niedrig genug, dass man darüber hinwegsieht.
-	for side: float in [-1.0, 1.0]:
-		var turn := side * 14.0
-		var at := z + side * 0.42
-		_box(_dark, Vector3(0.03, 0.36, 0.7), x - 0.22, 1.0, at, turn, 0.006)
-		_box(screen, Vector3(0.004, 0.32, 0.66), x - 0.203, 1.0, at, turn)
-		_box(_dark, Vector3(0.18, 0.015, 0.24), x - 0.24, 0.775, at)
-		_box(_dark, Vector3(0.03, 0.1, 0.05), x - 0.24, 0.82, at)
-		for i in 5:
-			var tall := 0.05 + 0.04 * ((i * 7) % 5)
-			if side > 0.0:
-				_box(green if i % 2 else line, Vector3(0.003, tall, 0.06), x - 0.199, 0.87 + tall / 2, at + (i - 2) * 0.1, 0.0)
-			else:
-				_box(line if i == 2 else green, Vector3(0.003, 0.08, 0.05), x - 0.199, 0.95 + 0.11 * (i % 2), at + (i - 2) * 0.1, 0.0)
-	_box(_dark, Vector3(0.15, 0.02, 0.44), x + 0.14, 0.775, z)
-	_box(_dark, Vector3(0.11, 0.025, 0.06), x + 0.14, 0.777, z + 0.34, 0.0, 0.01)
-	_box(_white, Vector3(0.21, 0.012, 0.3), x + 0.1, 0.772, z - 0.75, 12.0)
-	_box(_white, Vector3(0.21, 0.012, 0.3), x + 0.06, 0.784, z - 0.78, -5.0)
-	_geo.cylinder(Geo.paint(Color(0.75, 0.2, 0.1)), 0.04, 0.09, Vector3(x + 0.2, FLOOR + 0.81, z + 0.8), Vector3.ZERO, -1.0, 16)
-	_geo.sheet(Rooms.stain(Color(0.12, 0.06, 0.02), 0.5), Vector2(0.14, 0.14), Vector3(x + 0.3, FLOOR + 0.767, z + 0.62), Vector3(-90, 0, 0))
-	# Funkgerät in der Ladeschale
-	_box(_dark, Vector3(0.09, 0.05, 0.09), x - 0.1, 0.79, z + 1.08, 0.0, 0.01)
-	_box(_dark, Vector3(0.04, 0.16, 0.06), x - 0.1, 0.88, z + 1.08, 0.0, 0.008)
-	_geo.rod(_dark, 0.006, Vector3(x - 0.1, FLOOR + 0.95, z + 1.1), Vector3(x - 0.1, FLOOR + 1.08, z + 1.1), 6)
-	_home._solid(Vector3(0.95, 1.1, 2.6), Vector3(x, FLOOR + 0.55, z))
-	# Drehstuhl, beiseitegeschoben
-	var chair := Vector3(DESK.x + 0.35, FLOOR, z + 1.15)
-	_geo.cylinder(_dark, 0.03, 0.4, chair + Vector3.UP * 0.26, Vector3.ZERO, -1.0, 10)
-	for i in 5:
-		var out := Vector3(0.28, 0, 0).rotated(Vector3.UP, i * TAU / 5)
-		_geo.rod(_dark, 0.018, chair + Vector3.UP * 0.09, chair + out + Vector3.UP * 0.06, 8)
-		_geo.sphere(_dark, 0.03, chair + out + Vector3.UP * 0.03, Vector3.ONE, 8)
-	_box(_dark, Vector3(0.48, 0.08, 0.48), chair.x, 0.48, chair.z, 25.0, 0.03)
-	_box(_dark, Vector3(0.07, 0.58, 0.44), chair.x + 0.25, 0.88, chair.z - 0.1, 25.0, 0.03)
+## Funkgerät in der Ladeschale am linken Ende des Schreibtischs. Den Tisch und alles Übrige stellt StaffRooms auf.
+func _radio() -> void:
+	var x := DESK.x - 1.05
+	var z := DESK.z + 1.08
+	_box(_dark, Vector3(0.09, 0.05, 0.09), x, 0.79, z, 0.0, 0.01)
+	_box(_dark, Vector3(0.04, 0.16, 0.06), x, 0.88, z, 0.0, 0.008)
+	_geo.rod(_dark, 0.006, Vector3(x, FLOOR + 0.95, z + 0.02), Vector3(x, FLOOR + 1.08, z + 0.02), 6)
 
 
 ## Tafel mit den Ausbauten an der Ostwand.
@@ -298,45 +259,6 @@ func _board() -> void:
 		_geo.rod(inks[i], 0.009, Vector3(x - 0.06, FLOOR + 0.92, z - 0.3 + i * 0.16), Vector3(x - 0.06, FLOOR + 0.92, z - 0.18 + i * 0.16), 8)
 
 
-## Besprechungstisch, Aktenregal, Kaffeemaschine, Pflanzen, Sofa.
-func _corner() -> void:
-	var at := Vector3(WEST + 3.3, FLOOR, NORTH + 10.4)
-	_box(_wood, Vector3(2.2, 0.05, 1.1), at.x, 0.74, at.z, 0.0, 0.02)
-	for side: float in [-1.0, 1.0]:
-		_box(_dark, Vector3(0.06, 0.72, 0.8), at.x + side * 0.8, 0.36, at.z)
-	_home._solid(Vector3(2.2, 0.8, 1.1), at + Vector3.UP * 0.4)
-	for i in 4:
-		var out := -1.0 if i < 2 else 1.0
-		var x := at.x + (-0.5 if i % 2 else 0.5)
-		var z := at.z + out * 0.85
-		_box(_dark, Vector3(0.44, 0.05, 0.42), x, 0.46, z, 0.0, 0.02)
-		_box(_dark, Vector3(0.42, 0.44, 0.04), x, 0.78, z + out * 0.2, 0.0, 0.015)
-		for leg in 4:
-			_geo.rod(_steel, 0.011, Vector3(x + (0.18 if leg % 2 else -0.18), FLOOR, z + (0.17 if leg < 2 else -0.17)), Vector3(x + (0.18 if leg % 2 else -0.18), FLOOR + 0.46, z + (0.17 if leg < 2 else -0.17)), 6)
-	_box(_white, Vector3(0.84, 0.004, 0.6), at.x - 0.2, 0.768, at.z, 6.0)
-	# Aktenregal an der Ostwand
-	var shelf := Vector3(EAST - 0.3, FLOOR, NORTH + 10.4)
-	for y: float in [0.05, 0.45, 0.85, 1.25, 1.65]:
-		_box(_wood, Vector3(0.36, 0.03, 1.5), shelf.x, y, shelf.z)
-	for side: float in [-0.75, 0.75]:
-		_box(_wood, Vector3(0.36, 1.7, 0.03), shelf.x, 0.85, shelf.z + side)
-	var tones := [Color(0.12, 0.2, 0.36), Color(0.45, 0.1, 0.08), Color(0.12, 0.3, 0.2), Color(0.2, 0.2, 0.22)]
-	for row in 4:
-		for i in 13:
-			if (i * 5 + row * 3) % 7 != 0:
-				_box(Geo.paint(tones[(i / 3 + row) % 4]), Vector3(0.26, 0.3, 0.07), shelf.x - 0.02, 0.22 + row * 0.4, shelf.z - 0.64 + i * 0.105, 0.0, 0.004)
-	_home._solid(Vector3(0.4, 1.7, 1.5), shelf + Vector3.UP * 0.85)
-	# Kaffeeecke
-	_box(_wood, Vector3(1.0, 0.85, 0.45), EAST - 0.7, 0.43, SOUTH - 0.36, 0.0, 0.01)
-	_box(_dark, Vector3(0.26, 0.36, 0.32), EAST - 0.9, 1.04, SOUTH - 0.36, 0.0, 0.03)
-	_box(_steel, Vector3(0.16, 0.015, 0.14), EAST - 0.9, 0.88, SOUTH - 0.56)
-	for i in 3:
-		_geo.cylinder(_white, 0.035, 0.08, Vector3(EAST - 0.55 + i * 0.11, FLOOR + 0.9, SOUTH - 0.36 + (i % 2) * 0.08), Vector3.ZERO, -1.0, 12)
-	_home._solid(Vector3(1.0, 1.2, 0.45), Vector3(EAST - 0.7, FLOOR + 0.6, SOUTH - 0.36))
-	for spot: Vector3 in [Vector3(WEST + 0.55, FLOOR, SOUTH - 0.6), Vector3(EAST - 0.55, FLOOR, NORTH + 0.6)]:
-		_plant(spot)
-
-
 ## Sideboard an der Rückwand, darauf die Andenken an die Meilensteine.
 func _sideboard() -> void:
 	var at := TROPHIES
@@ -351,16 +273,6 @@ func _sideboard() -> void:
 	shown.position = at + Vector3.UP * 0.885
 	shown.rotation.y = PI
 	_up.add_child(shown)
-
-
-func _plant(at: Vector3) -> void:
-	var leaf := Geo.material(Color(0.12, 0.3, 0.12), 0.7)
-	_geo.cylinder(Geo.material(Color(0.32, 0.33, 0.35), 0.8), 0.17, 0.36, at + Vector3.UP * 0.18, Vector3.ZERO, 0.22, 18)
-	for i in 11:
-		var turn := i * 2.4
-		var tip := Vector3(cos(turn) * 0.34, 0.75 + 0.09 * (i % 4), sin(turn) * 0.34)
-		_geo.rod(leaf, 0.006, at + Vector3.UP * 0.34, at + tip, 5)
-		_geo.box(leaf, Vector3(0.2, 0.006, 0.1), at + tip, Vector3(0, -rad_to_deg(turn), -28), 0.002)
 
 
 func _lamps() -> void:

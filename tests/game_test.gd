@@ -1555,9 +1555,6 @@ func test_hall_office_fits_beside_the_gates() -> void:
 	var desk := (hall.find_child("Office", true, false) as MeshInstance3D).get_aabb()
 	check(desk.end.x < -Hall.DRIVE_GATE_WIDTH / 2 - 0.3, "Leitstand steht im Fahrtor: x bis %.1f" % desk.end.x)
 	check(desk.position.x > Hall.INBOUND_GATES[1] + 1.8, "Leitstand steht vor dem Wareneingang: x ab %.1f" % desk.position.x)
-	for label: Label3D in hall.find_children("OfficeText*", "Label3D", true, false):
-		var room := 3.6 if label.text == "LEITSTAND" else 1.4
-		check(label.get_aabb().size.x < room, "'%s' ist %.2f m breit" % [label.text, label.get_aabb().size.x])
 
 
 func test_hall_desk_screens_show_the_real_figures() -> void:
@@ -1659,25 +1656,6 @@ func test_hall_desk_call_asks_for_goods_in_stock() -> void:
 	check(fits >= 10, "Nur %d von 12 Aufträgen sind auf Lager: %s" % [fits, _game.stock()])
 
 
-func test_hall_ram_guard_leaves_the_doors_free() -> void:
-	await _start()
-	var fittings: MeshInstance3D = _game.hall.find_child("FittingsLow", true, false)
-	var guard := Geo.paint(Color(1.0, 0.72, 0.03))
-	# Die Streifen auf dem Boden vor der Tür haben dieselbe Farbe.
-	var seen := 0
-	for surface in fittings.mesh.get_surface_count():
-		if fittings.mesh.surface_get_material(surface) != guard:
-			continue
-		for spot: Vector3 in fittings.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
-			if spot.y > 0.7 or spot.y < 0.02 or absf(spot.x) < Hall.EAST - 0.3:
-				continue
-			seen += 1
-			check(absf(spot.x) < Hall.EAST and spot.z < Hall.MAX_SOUTH, "Rammschutz steckt in der Wand: %s" % spot)
-			var door: float = Hall.SIDE_EXITS[0 if spot.x < 0 else 1]
-			check(absf(spot.z - door) > 0.9, "Rammschutz versperrt die Tür: %s" % spot)
-	check(seen > 100, "Kein Rammschutz gefunden")
-
-
 func test_hall_floor_mirrors_no_sun_through_the_roof() -> void:
 	await _start()
 	var sun: Light3D = _game.get_node("Sun")
@@ -1764,24 +1742,13 @@ func test_save_written_aside_is_whole_and_from_one_moment() -> void:
 	DirAccess.remove_absolute(path)
 
 
-func test_hall_gate_boards_promise_the_truck_bonus() -> void:
+func test_plan_gates_promise_the_truck_bonus() -> void:
 	await _start(true)
-	var boards: GateBoards = _game.get_node("GateBoards")
 	var truck := _game.truck_at(0)
 	await _frames(20)
-	check(boards._boards.size() == _game.served_lanes(), "Tafeln: %d" % boards._boards.size())
-	check(boards._labels[0].text == "Lkw füllen: Prämie", boards._labels[0].text)
 	truck.loads = 4
 	_game._lane_pay[0] = 900
 	await _frames(20)
-	check(boards._labels[0].text == "noch 2 bis +90 €", boards._labels[0].text)
-	check(boards._labels[1].text == "Lkw füllen: Prämie", "Tafeln vertauscht")
-	# Auch der längste Text bleibt beim Aufspringen auf der Tafel.
-	var font := ThemeDB.fallback_font
-	for text in ["Lkw füllen: Prämie", "noch 5 bis +12.500 €"]:
-		var label := boards._labels[0]
-		var width := (label.font if label.font else font).get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x * label.pixel_size
-		check(width * 1.12 < GateBoards.SIZE.x - 0.1, "%s ragt über die Tafel: %.2f m" % [text, width])
 	_tap(KEY_TAB)
 	await _frames(120)
 	check(_game.marks._signs[0].text.ends_with("+90 €") and &"verladen" in _icons(_game.marks._signs[0]), _game.marks._signs[0].text)
@@ -1792,7 +1759,6 @@ func test_hall_gate_boards_promise_the_truck_bonus() -> void:
 	truck._leave()
 	await _frames(30)
 	check(_game.marks._signs[0].text.ends_with("Lkw unterwegs"), _game.marks._signs[0].text)
-	check(boards.describe(0)[0] == "Lkw unterwegs", "Tafel ohne Lkw: %s" % boards.describe(0)[0])
 	check(PlanMarks.load_colors(truck)[0] == Rack.FREE, "Ladung angezeigt, obwohl kein Lkw da ist")
 
 
@@ -2294,7 +2260,7 @@ func test_whole_only_loud_and_far_noises_echo() -> void:
 		check(next >= share and next - share < 0.4, "Hall springt bei %d m: %.2f nach %.2f" % [metres, share, next])
 		share = next
 	check(Noises.echo_share(&"collapse", Vector3(0, 0, Hall.NORTH - 12.0), 40.0) == 0.0, "Auf dem Hof hallt es")
-	for id: StringName in [&"crate", &"crate_put", &"step", &"brake", &"film", &"joint", &"pallet_up", &"rattle_hit"]:
+	for id: StringName in [&"crate", &"crate_put", &"step", &"brake", &"put_shrink", &"joint", &"pallet_up", &"rattle_hit"]:
 		check(Noises.echo_share(id, near, 40.0) == 0.0, "%s hallt" % id)
 	check(_vehicle("BT").sounds.motor.bus == &"Betrieb", "Der Motor hallt")
 
@@ -2495,17 +2461,6 @@ func test_vehicle_e_bike_whirrs_only_while_pedalling() -> void:
 	Input.action_release("move_forward")
 	await physics_frames(40)
 	check(not bike._whirr.playing, "E-Bike surrt beim Rollen weiter")
-
-
-func test_whole_fans_are_heard_under_the_roof() -> void:
-	await _start()
-	_game.progress.level = 3
-	await _frames(5)
-	var fittings: Fittings = _game.fittings
-	check(fittings._fan_noises.size() == fittings._spinning.size() and fittings._fan_noises[0].playing, "Ventilatoren stumm")
-	_player.rig.toggle_plan()
-	await _frames(150)
-	check(_game.hall.openness() > 0.99 and not fittings._fan_noises[0].playing, "Ventilatoren rauschen in der Planung")
 
 
 func test_vehicle_fork_is_heard_while_it_moves() -> void:
@@ -3451,6 +3406,102 @@ func test_boss_office_keeps_its_place() -> void:
 	check(moved.size() >= 2, "Die Ware ist beim Umräumen verschwunden")
 
 
+func test_hall_stays_calm_and_uncluttered() -> void:
+	await _start()
+	# Tornamen am Boden, Säulenschilder und Regalplätze reichen; kein Text steht zweimal.
+	var texts := {}
+	for label: Label3D in _game.hall.find_children("*", "Label3D", true, false):
+		if Hall.room_rect().grow(-0.05).has_point(Vector2(label.global_position.x, label.global_position.z)) and label.global_position.y < Hall.HEIGHT:
+			var text := label.text
+			texts[text] = texts.get(text, 0) + 1
+			check(RegEx.create_from_string("^(WE|WA) \\d$|^[AB]\\d$").search(text) != null, "Überflüssiger Text in der Halle: %s" % text)
+	for text: String in texts:
+		check(texts[text] <= (2 if text[0] in "AB" else 1), "%s hängt %d mal" % [text, texts[text]])
+
+
+func test_evening_sun_is_only_drawn_where_it_shines() -> void:
+	await _start()
+	var camera := Camera3D.new()
+	_game.add_child(camera)
+	await _hold([], 40)
+	var sun: Node3D = _game.get_node("EveningSun")
+	sun.rotation_degrees = Vector3(-14, 200, 0)
+	for case: Array in [[Vector3(0, 1.7, 2), PI, false], [Vector3(0, 1.7, 2), 0.0, true], [Vector3(0, 1.7, -14), PI, true], [Vector3(-15, 1.7, 30), PI, false], [Vector3(0, 1.7, -30), PI, true]]:
+		camera.global_transform = Transform3D(Basis(Vector3.UP, case[1]), case[0])
+		check(_game.hall.sees_evening_sun(camera, sun) == case[2], "Abendsonne bei %s, Blick %.0f°: nicht %s" % [case[0], rad_to_deg(case[1]), case[2]])
+	camera.queue_free()
+
+
+func test_south_yard_leads_down_to_the_parking() -> void:
+	await _start()
+	var ramp := Entrance.RAMP
+	var middle := ramp.get_center().y
+	for step: Array in [[ramp.position.x - 1.0, Hall.YARD_Y], [ramp.get_center().x, (Hall.YARD_Y + Entrance.PARKING_Y) / 2], [ramp.end.x + 0.5, Entrance.PARKING_Y]]:
+		check(absf(Hall.ground_at(Vector3(step[0], 0, middle)) - step[1]) < 0.01, "Boden bei x %.1f: %.2f" % [step[0], Hall.ground_at(Vector3(step[0], 0, middle))])
+	# Zu Fuß trägt das Gefälle genau dort, wo man es sieht.
+	var space := _game.get_world_3d().direct_space_state
+	for x: float in [ramp.position.x + 3.0, ramp.get_center().x, ramp.end.x - 3.0]:
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(x, 2, middle), Vector3(x, -5, middle), Layers.WORLD | Layers.SLOPE)
+		var hit := space.intersect_ray(ray)
+		check(not hit.is_empty() and absf(hit.position.y - Hall.ground_at(Vector3(x, 0, middle))) < 0.06, "Gefälle bei x %.1f trägt nicht" % x)
+	# Insel und Mauern liegen auf dem Platz, nicht im Weg der Lkw.
+	check(Grounds.SOUTH_YARD.encloses(Grounds.ISLAND) and not Grounds.ISLAND.intersects(ramp), "Insel steht falsch")
+
+
+func test_south_gates_stay_shut() -> void:
+	await _start()
+	var space := _game.get_world_3d().direct_space_state
+	for x in Hall.SOUTH_GATES:
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(x, 1, Hall.MAX_SOUTH - 2), Vector3(x, 1, Hall.MAX_SOUTH + 1), Layers.WORLD)
+		check(not space.intersect_ray(ray).is_empty(), "Tor bei %.1f ist offen" % x)
+		for exit in Hall.SOUTH_EXITS:
+			check(absf(x - exit) > Hall.SOUTH_GATE.x / 2 + 0.6, "Notausgang steht im Tor")
+
+
+func test_way_from_the_entrance_is_bright_on_the_first_day() -> void:
+	await _start()
+	check(_game.hall.south < Hall.MORNING_WALK.end.y, "Halle ist schon ausgebaut")
+	var lit := _game.hall._lamps.filter(func(lamp: Light3D) -> bool: return lamp.position.x > Hall.MORNING_LIGHT)
+	var per_row := func(lamp: Light3D) -> float: return lamp.light_energy / lamp.get_meta("rows")
+	var brightest: float = _game.hall._lamps.map(per_row).max()
+	check(not lit.is_empty() and lit.all(func(lamp: Light3D) -> bool: return is_equal_approx(per_row.call(lamp), brightest)), "Weg vom Eingang ist gedimmt")
+	for lamp: AreaLight3D in _game.hall._lamps:
+		var long := lamp.area_size.y
+		check(not Hall.BOSS_OFFICE.has_point(Vector2(lamp.position.x, lamp.position.z + long / 2 - 0.2)), "Leuchte hängt im Chefbüro")
+
+
+func test_old_saves_leave_the_new_rooms_free() -> void:
+	await _start()
+	_game.hall.south = Hall.MAX_SOUTH
+	var save := _game.to_save()
+	check(save.layout == Hall.LAYOUT, "Spielstand kennt den Umbau nicht")
+	save.erase("layout")
+	var room := Hall.BOSS_OFFICE.get_center()
+	var gate := Hall.KEPT_CLEAR[1].get_center()
+	var crates: Array = save.pallets[0][1]
+	var pallets: int = save.pallets.size() + 3
+	for at: Vector2 in [room, room + Vector2(5, 3), gate]:
+		save.pallets.append([Transform3D(Basis.IDENTITY, Vector3(at.x, 0, at.y)), crates, false])
+	for entry: Array in save.vehicles:
+		entry[1].origin = Vector3(room.x + 5.5, 0, room.y)
+	save.player[0] = Vector3(30, 0.05, 0)
+	for pallet in get_tree().get_nodes_in_group("pallets"):
+		pallet.free()
+	for vehicle in get_tree().get_nodes_in_group("vehicles"):
+		vehicle.free()
+	_game.from_save(save)
+	await physics_frames(3)
+	var things := get_tree().get_nodes_in_group("pallets") + get_tree().get_nodes_in_group("vehicles")
+	check(get_tree().get_nodes_in_group("pallets").size() >= pallets, "Paletten verloren")
+	for thing: Node3D in things + [_player]:
+		var at := Vector2(thing.global_position.x, thing.global_position.z)
+		check(not Hall.KEPT_CLEAR.any(func(kept: Rect2) -> bool: return kept.has_point(at)) and Hall.room_rect().has_point(at), "%s steckt fest: %s" % [thing.name, thing.global_position])
+	for i in things.size():
+		for k in i:
+			if things[i] is Vehicle or things[k] is Vehicle:
+				check(things[i].global_position.distance_to(things[k].global_position) > 1.0, "%s steht in %s" % [things[i].name, things[k].name])
+
+
 func test_steps_lead_up_to_the_emergency_exits() -> void:
 	await _start()
 	for place: Array in [[Vector3(Hall.SOUTH_EXITS[0], 0, Hall.MAX_SOUTH + 0.6), 0.0], [Vector3(Hall.WEST - 0.6, 0, Hall.SIDE_EXITS[0]), -PI / 2]]:
@@ -3608,6 +3659,98 @@ func test_whole_big_jack_is_louder_and_deeper_than_the_small_one() -> void:
 	_player.leave()
 	await physics_frames(90)
 	check(not big.sounds.motor.playing, "Abgestellt brummt der BT weiter")
+
+
+func test_whole_crank_turns_load_creaks_and_empty_jack_coasts_without_motor() -> void:
+	await _start()
+	var small: PalletJack = _vehicle("BT")
+	var big: LongJack = _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)
+	_player.enter(big)
+	await physics_frames(5)
+	check(not big.sounds.crank.playing, "Die Kurbel läuft ohne Einschlag")
+	for i in 6:
+		# Der Fahrer stellt je Bild einen Schritt zurück.
+		big.steer += 3.0 * big.steer_speed / 60.0
+		await physics_frames(1)
+	check(big.sounds._cranking > 0.1, "Die Kurbel hört den Einschlag nicht")
+	_player.leave()
+	await physics_frames(60)
+	check(not big.sounds.crank.playing, "Die Kurbel läuft weiter")
+	small.sounds.sway = 1.0
+	await physics_frames(5)
+	check(not small.sounds.creak.playing, "Die leere Gabel knarrt")
+	small.grab(Pallet.create(&"aepfel", Pallet.MAX_CRATES))
+	await physics_frames(5)
+	check(small.sounds.creak.playing, "Kippelnde Ladung ist stumm")
+	small.sounds.sway = 0.0
+	_player.enter(small)
+	await physics_frames(5)
+	small.speed = small.max_forward
+	await physics_frames(3)
+	check(small.sounds._power == 1.0 and small.sounds.motor.playing, "Der Motor zieht nicht")
+	small.speed = 0.0
+	_player.leave()
+	check(small.driver == null, "Nicht abgestiegen")
+	for i in 30:
+		small.speed = small.max_forward
+		await physics_frames(1)
+	check(small.sounds._power == 0.0 and small.sounds._roll.playing and not small.sounds.motor.playing, "Leer rollt sie nicht ohne Motor aus")
+	check(not small.sounds.creak.playing, "Ruhige Ladung knarrt")
+
+
+func test_whole_hand_jack_walks_along_and_its_tiller_snaps_up() -> void:
+	await _start()
+	var jack: PalletJack = _vehicle("BT")
+	# Die Klasse HandJack kommt aus einem anderen Zweig.
+	jack.sounds._hand = true
+	var heard := func(id: StringName) -> bool:
+		return Noises._playing.any(func(one: Variant) -> bool: return is_instance_valid(one) and one.stream == Noises.stream(id))
+	Noises._playing.clear()
+	_player.enter(jack)
+	await physics_frames(3)
+	check(heard.call(&"tiller_grab"), "Deichsel fassen ist stumm")
+	jack.sounds._walk(VehicleSounds.STRIDE + 0.1)
+	check(heard.call(Noises.step_at(_player.global_position)), "Neben der Hand-Ameise geht niemand")
+	_player.leave()
+	await physics_frames(3)
+	check(heard.call(&"tiller_up"), "Die Deichsel schnappt stumm hoch")
+
+
+func test_whole_landing_follows_height_ground_and_goods() -> void:
+	await _start()
+	var heard := func(fall: float, load: int) -> Array:
+		Noises._playing.clear()
+		Noises._last.clear()
+		LandNoises.land(_player, fall, load)
+		var ids := []
+		for id: StringName in [&"land", &"land_wood", &"land_metal", &"land_heavy", &"land_load"]:
+			if Noises._playing.any(func(one: AudioStreamPlayer3D) -> bool: return one.stream == Noises.stream(id)):
+				ids.append(id)
+		return ids
+	_player.global_position = Vector3(12, 0, 4)
+	await physics_frames(3)
+	check(heard.call(1.0, 0) == [], "Ein Schritt klingt wie eine Landung")
+	check(heard.call(3.0, 0) == [&"land"], "Beton: %s" % [heard.call(3.0, 0)])
+	check(heard.call(7.0, 2) == [&"land", &"land_heavy", &"land_load"], "Hoch mit Ware: %s" % [heard.call(7.0, 2)])
+	var pallet := Pallet.create()
+	_game.add_child(pallet)
+	pallet.global_position = Vector3(12, 0, 8)
+	_player.global_position = Vector3(12, 0.2, 8)
+	await physics_frames(3)
+	check(LandNoises.ground(_player) == &"land_wood", "Auf der Palette: %s" % LandNoises.ground(_player))
+
+
+func test_hud_pallets_of_an_order_rise_and_less_money_is_quieter() -> void:
+	var sounds := Sounds.new()
+	add_child(sounds)
+	var last := 0.0
+	for number in range(1, 7):
+		sounds.pallet_ready(number)
+		var pitch: float = sounds._players[&"ready"].pitch_scale
+		check(pitch > last, "Palette %d klingt nicht höher" % number)
+		last = pitch
+	check(Sounds.VOLUMES[&"payout_less"] < Sounds.VOLUMES[&"payout"], "Weniger Geld klingt genauso groß")
+	sounds.queue_free()
 
 
 func test_whole_pushed_pallet_scrapes_empty_and_drags_full_then_falls_silent() -> void:
@@ -3906,13 +4049,13 @@ func test_hall_gets_furnished_with_the_level() -> void:
 	var hud: Hud = _game.get_node("Hud")
 	await _frames(5)
 	check(Fittings.LIST.all(func(one: Dictionary) -> bool: return not fittings.has(one.id)), "Stufe 1 ist schon ausgestattet")
-	_game.progress.level = 3
+	_game.progress.level = 5
 	await _frames(5)
-	check(fittings.has(&"fans") and not fittings.has(&"floor"), "Falsche Ausstattung auf Stufe 3")
-	check("Deckenventilatoren" in texts_of(hud._notices), "Nicht gemeldet: %s" % texts_of(hud._notices))
-	var fans := fittings._spinning.size()
+	check(fittings.has(&"racks") and not fittings.has(&"floor"), "Falsche Ausstattung auf Stufe 5")
+	check("Licht über den Reihen" in texts_of(hud._notices), "Nicht gemeldet: %s" % texts_of(hud._notices))
 	_game.progress.level = 15
 	await _frames(180)
+	var high: float = fittings._high.map(func(part: GeometryInstance3D) -> float: return part.get_aabb().size.z).max()
 	check(Fittings.LIST.all(func(one: Dictionary) -> bool: return fittings.has(one.id)), "Auf Stufe 15 fehlt etwas")
 	check(Hall._polish == 1.0, "Boden nicht versiegelt")
 	for part in fittings._high:
@@ -3924,10 +4067,10 @@ func test_hall_gets_furnished_with_the_level() -> void:
 	check(fittings._high.all(func(part: GeometryInstance3D) -> bool: return not part.visible), "Ausstattung verdeckt die Planung")
 	_game.hall.south += Hall.EXTENSION
 	await _frames(5)
-	check(fittings._spinning.size() > fans and Hall._polish == 1.0, "Der Ausbau bleibt leer")
+	check(fittings._high.map(func(part: GeometryInstance3D) -> float: return part.get_aabb().size.z).max() > high and Hall._polish == 1.0, "Der Ausbau bleibt leer")
 	_game.progress.level = 1
 	await _frames(5)
-	check(not fittings.has(&"fans") and Hall._polish == 0.0, "Neuer Standort beginnt nicht leer")
+	check(fittings._parts.is_empty() and Hall._polish == 0.0, "Neuer Standort beginnt nicht leer")
 
 
 func test_whole_upgrade_wall_sells_what_you_look_at() -> void:
@@ -4094,12 +4237,10 @@ func test_whole_racks_light_up_with_the_level() -> void:
 
 func test_whole_level_up_is_celebrated() -> void:
 	await _start()
-	var board: ScoreBoard = _game.get_node("ScoreBoard")
 	var lamps := get_tree().get_nodes_in_group("lamps")
 	var before := lamps.map(func(lamp: Light3D) -> float: return lamp.light_energy)
 	_player.global_position = Vector3(0, 0, 0)
 	await physics_frames(3)
-	check(board._level.text == "STUFE 1", "Tafel: %s" % board._level.text)
 	_game.progress.add_xp(_game.progress.xp_needed() + _game.progress.xp_needed(2))
 	check(_game.progress.level == 3, "Stufe %d" % _game.progress.level)
 	await physics_frames(12)
@@ -4107,13 +4248,6 @@ func test_whole_level_up_is_celebrated() -> void:
 	check(range(lamps.size()).any(func(i: int) -> bool: return lamps[i].light_energy > before[i] * 1.1), "Licht bleibt gleich")
 	check(_game.find_children("Cannon*", "CPUParticles3D", false, false).size() == 2, "Kanonen fehlen oder kommen doppelt")
 	check(_player._avatar._rig.hands == _player._avatar._cheer_hands, "Figur jubelt nicht")
-	check(board._level.text == "STUFE 3", "Tafel: %s" % board._level.text)
-	_game.progress.level = 188
-	_game.progress.stats[&"shipped"] = 88888
-	_game.progress.stats[&"best_streak"] = 888
-	await physics_frames(3)
-	for text: Label3D in [board._level, board._missing]:
-		check(text.position.x + text.get_aabb().size.x < board._shipped.position.x - board._shipped.get_aabb().size.x, "Texte der Tafel stoßen zusammen")
 	await physics_frames(400)
 	check(range(lamps.size()).all(func(i: int) -> bool: return is_equal_approx(lamps[i].light_energy, before[i])), "Licht bleibt verändert")
 	check(_game.find_children("Confetti*", "CPUParticles3D", false, false).is_empty(), "Konfetti verschwindet nicht")
@@ -4562,13 +4696,14 @@ func test_building_road_lamps_stand_beside_the_road() -> void:
 	check(lamps.size() == Grounds.ROAD_LAMPS.size(), "Laternen: %d" % lamps.size())
 	for lamp: MeshInstance3D in lamps:
 		var at := lamp.global_position
-		check(absf(at.z - Grounds.PUBLIC_ROAD) > 4.3 and not (absf(at.x) < 4.3 and at.z > Grounds.RING_SOUTH), "Laterne auf der Straße: %s" % at)
+		check(absf(at.z - Grounds.PUBLIC_ROAD) > 4.3 and absf(absf(at.x - 8.0) - 41.0) > 3.6, "Laterne auf der Straße: %s" % at)
 		var spot := Vector2(at.x, at.z)
 		check(not Grounds.PARKING.has_point(spot) and not Grounds.TRAILER_LOT.has_point(spot), "Laterne auf dem Stellplatz: %s" % at)
 		# Der Ausleger reicht über den Asphalt
 		var head := lamp.global_transform * Vector3(0, 0, -1.7)
 		var over := Vector2(head.x, head.z)
-		check(absf(head.z - Grounds.PUBLIC_ROAD) < 4.2 or absf(head.x) < 4.2 or Grounds.PARKING.has_point(over) or Grounds.TRAILER_LOT.has_point(over),
+		check(absf(head.z - Grounds.PUBLIC_ROAD) < 4.2 or absf(head.x - Grounds.DRIVE_X) < 4.2
+				or Grounds.SOUTH_YARD.has_point(over) and not Grounds.ISLAND.has_point(over) or Grounds.PARKING.has_point(over) or Grounds.TRAILER_LOT.has_point(over),
 				"Laterne leuchtet neben die Straße: %s" % head)
 
 
@@ -4950,7 +5085,7 @@ func test_whole_trucks_keep_right_and_touch_nobody() -> void:
 				continue
 			gone[truck] = true
 			var way := -truck.global_basis.z
-			if absf(way.x) > 0.99 and absf(truck.global_position.z - Grounds.PUBLIC_ROAD) < 5.0 and absf(truck._bumper().x) > 25.0:
+			if absf(way.x) > 0.99 and absf(truck.global_position.z - Grounds.PUBLIC_ROAD) < 5.0 and absf(truck._bumper().x - Grounds.DRIVE_X) > 25.0:
 				wrong += int((truck.global_position.z - Grounds.PUBLIC_ROAD) * way.x < 0.0)
 			for other: Node3D in cars + trucks:
 				if other == truck or other.global_position.distance_squared_to(truck.global_position) > 1100.0 or (other is Truck and other.is_docked()):

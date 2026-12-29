@@ -70,7 +70,6 @@ const BAYS_EAST := 19.1
 ## Senke mit den Buchten, und das Gefälle vom Ladehof dorthin (fällt nach Osten). Beides fehlt im Gelände, siehe Grounds.
 const PIT := Rect2(8.0, Hall.MAX_SOUTH + 0.3, 11.3, 33.7)
 const RAMP := Rect2(-12.0, 69.0, 20.0, 17.0)
-const LANE := Vector2(PIT.position.x, BAYS_EAST - 5.0)
 ## Zweiflüglige Glastür am Südende des Flurs in den Bürotrakt.
 const OFFICE_DOOR := HALLWAY
 ## Wand des Lagerraums zur Halle, von/bis in z.
@@ -304,6 +303,10 @@ static func roofs() -> Array[Vector4]:
 	return [Vector4(WEST, NORTH - 0.3, EAST + 0.3, SOUTH), Vector4(PORCH.position.x, PORCH.position.y, WEST, SOUTH), Vector4(HOUSE.position.x, SOUTH, EAST + 0.3, HOUSE.end.y)]
 
 
+## So weit sieht man aus der Halle die Einrichtung hinter der Öffnung.
+const THINGS_RANGE := 20.0
+
+
 static func clear_glass() -> StandardMaterial3D:
 	if not _glass:
 		_glass = StandardMaterial3D.new()
@@ -324,9 +327,15 @@ func _process(_delta: float) -> void:
 		node.visible = open < 0.99
 	# Drinnen nur zeichnen, was man sehen kann: aus der Nähe, von oben oder durch die offene Wand.
 	var near := AREAS[0].merge(WING).grow(26.0).has_point(Vector2(at.x, at.z))
-	if open == 0.0 and _game.hall.room_rect().has_point(Vector2(at.x, at.z)):
+	# Der Lagerraum steht in der Halle, gehört aber zu den Räumen.
+	if open == 0.0 and _game.hall.room_rect().has_point(Vector2(at.x, at.z)) and not STORE.has_point(Vector2(at.x, at.z)):
 		near = _sees_passage(camera)
 	_inside.visible = near or open > 0.0 and at.y < 70.0 or _game.warm_up
+	# Von weit hinten in der Halle erkennt man durch die Öffnung nur noch Boden, Wände und Licht.
+	var things := _inside.get_node_or_null("Things") as Node3D
+	if things:
+		things.visible = open > 0.0 or _game.warm_up or not _game.hall.room_rect().has_point(Vector2(at.x, at.z)) \
+				or at.distance_to(Vector3(WEST, 1.2, HALL_DOOR)) < THINGS_RANGE
 	var lit := _inside.visible and (at.y < CEILING + 4.0 or open > 0.0)
 	# Das Büro sieht man auch aus der Halle durch seine Scheiben.
 	upper.visible = open < 0.99
@@ -569,7 +578,6 @@ func _build_shell() -> void:
 	var bright := Geo.material(Color(0.86, 0.87, 0.86), 0.5)
 	for part: Array in [[windows_east, false, EAST, 1.0], [windows_north, true, NORTH, -1.0]]:
 		for hole: Array in part[0]:
-			# Umkleiden und WC (hohe Unterkante) bekommen Milchglas, sobald RoomDetails.frosted() da ist.
 			_window(outer, frame, bright, hole, part[1], part[2], part[3])
 	var outside := outer.low.instance(self, "SkinLow")
 	outside.layers = Layers.OUTDOOR
@@ -621,7 +629,8 @@ func _window(outer: Wall, frame: Material, bright: Material, hole: Array, turned
 		return Vector3(along, up, thick) if turned else Vector3(thick, up, along)
 	if out == 0.0:
 		out = -1.0 if across < 0.0 else 1.0
-	outer.high.box(clear_glass(), size.call(wide, tall, 0.012), put.call(middle, y))
+	# In Umkleiden und WC (hohe Unterkante) schaut niemand hinein.
+	outer.high.box(RoomDetails.frosted() if hole[2] > FLOOR + 1.5 else clear_glass(), size.call(wide, tall, 0.012), put.call(middle, y))
 	for edge: float in [hole[0] + 0.03, middle, hole[1] - 0.03]:
 		outer.high.box(frame, size.call(0.06, tall, 0.07), put.call(edge, y))
 	for edge: float in [hole[2] + 0.03, hole[3] - 0.03]:
@@ -688,11 +697,11 @@ func _fade(node: GeometryInstance3D, layer: int) -> void:
 
 
 func _build_stairs() -> void:
-	var stone := Geo.textured("concrete", Color(0.72, 0.72, 0.7), 0.5, 1.0, 0.0, true)
+	var stone := OuterStairs.concrete(0.5)
 	var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
-	var steel := Geo.material(Color(0.55, 0.57, 0.6), 0.35, 0.8)
+	var steel := OuterStairs.steel()
 	var outside := Geo.new()
-	var grate := Geo.textured("concrete", Color(0.66, 0.66, 0.64), 0.7, 1.0, 0.0, true)
+	var grate := OuterStairs.concrete(0.46)
 	var tall := FLOOR - PARKING_Y
 	var middle := LANDING.get_center()
 	var size := Vector3(LANDING.size.x, tall, LANDING.size.y)
@@ -712,6 +721,7 @@ func _build_stairs() -> void:
 	var wall := PORCH.position.x - 0.1
 	outside.box(Geo.material(Color(0.08, 0.08, 0.085), 0.8), Vector3(0.8, 0.012, 1.0), Vector3(wall - 0.55, FLOOR + 0.004, FRONT_DOOR))
 	outside.instance(self, "OuterStairs").layers = Layers.OUTDOOR
+	OuterStairs.dress(self)
 	var cover := Geo.new()
 	var dark := Geo.material(Color(0.16, 0.17, 0.18), 0.4, 0.6)
 	var glow := Geo.material(Color(1.0, 0.9, 0.7), 0.4, 0.0, 2.5)
@@ -743,12 +753,7 @@ func _ramp(top: Vector3, foot: Vector3, wide: float) -> void:
 
 
 func _rail(geo: Geo, steel: Material, start: Vector3, top: Vector3, foot: Vector3) -> void:
-	for y: float in [0.5, 0.95]:
-		if start != top:
-			geo.rod(steel, 0.022, start + Vector3.UP * y, top + Vector3.UP * y, 10)
-		geo.rod(steel, 0.022, top + Vector3.UP * y, foot + Vector3.UP * y, 10)
-	for at: Vector3 in [start, top, top.lerp(foot, 0.25), top.lerp(foot, 0.5), top.lerp(foot, 0.75), foot]:
-		geo.rod(steel, 0.022, at, at + Vector3.UP * 0.95, 10)
+	OuterStairs.rail(geo, steel, start, top, foot)
 	for part: Array in [[start, top], [top, top.lerp(foot, 0.5)], [top.lerp(foot, 0.5), foot]]:
 		var way: Vector3 = part[1] - part[0]
 		var middle: Vector3 = (part[0] + part[1]) / 2

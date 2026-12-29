@@ -147,7 +147,7 @@ func _physics_process(delta: float) -> void:
 					continue
 				free = minf(free, _before_truck(car, truck))
 				if turning_off(truck) and absf(car.position.z - Grounds.PUBLIC_ROAD) < 4.0 and not _follows(truck, car):
-					var line := _ahead(car, -car.way * JUNCTION)
+					var line := _ahead(car, Grounds.DRIVE_X - car.way * JUNCTION)
 					# Schon über der Linie: weiterfahren und Platz machen.
 					if line > 0.0:
 						free = minf(free, line)

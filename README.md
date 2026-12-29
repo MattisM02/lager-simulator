@@ -54,7 +54,6 @@ Rundherum:
 - Vier Zeichen führen durch den ersten Auftrag: BT, Palette, Kiste, Lkw. Der Wegweiser zeigt dieselben Zeichen, dazu Bild und Zahl der Ware, und die Taste, wenn sie dran ist
 - Personal lässt sich anspornen: hingehen und E, oder in der Planung anklicken; es arbeitet dann 25 s doppelt so schnell
 - Ab und zu liegen verlorene Päckchen in der Halle: einsammeln bringt Finderlohn, mit dem Fahrrad doppelt; jede dritte Runde liegt auf dem Hof
-- Tafeln über den Toren sagen, wie viele Paletten bis zur Prämie für den vollen Lkw fehlen und wann er unterwegs ist
 - Bestellte Ware zeigt am Boden ihren Platz und zählt herunter, bis der Lkw sie bringt
 - Beim Bauen steht an der Vorschau, warum etwas nicht passt; Flächen, die frei bleiben müssen, sind schraffiert
 - Ein Rahmen zeigt beim Packen die Kiste, um die es geht: grün, wenn der Auftrag sie braucht, rot, wenn nicht
@@ -142,6 +141,14 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 | `step_tile`, `step_concrete`, `stair` | Flächen mit `Noises.lay(Quelle, &"step_tile", [Rect2, …])` belegen, Betontreppen mit `&"step_concrete"`; jede Quelle ersetzt nur ihre eigenen, danach kommen die Schritte von selbst; `stair` ist die Treppe aus Gitterrost |
 | `dock_plate`, `dock_plate_big` | Überladebrücken in `VehicleSounds.bridges` eintragen, den Rest macht `VehicleSounds` |
 | Skilltree: `ui_pick`, `ui_learn`, `ui_branch` | `play(&"pick")`, `play(&"learn")`, `play(&"branch")` an `Sounds`; `branch` ersetzt `learn`, wenn der Kauf einen Zweig öffnet |
+| Räume: `light_switch`, `cubicle_bolt`, `coffee`, `water_cooler`, `vending` | `Noises.play` am Ort; Lichtschalter Tonhöhe 0.94 beim Ausschalten, Riegel 1.08 beim Öffnen |
+| Lenken: `hand_grip`, `thumb_spring`, `thumb_click`, `fork_button`, `bt_pedal` | `Noises.play(vehicle, id, Hand)`; Pedal loslassen mit -4 dB und Tonhöhe 1.12 |
+| Kurbel des BT `crank`, Ausrollen ohne Fahrer | von selbst in `VehicleSounds`, nach der Änderung von `steer` und nach dem Absteigen |
+| Kippelnde Ladung `load_sway` | `vehicle.sounds.sway` je Bild auf 0..1 setzen, fallende Kisten über `PackNoises` |
+| Mitarbeiter: `staff_grab`, `staff_put`, `step_load` | `Noises.play`; `step_load` zusätzlich zum Schritt, wenn jemand trägt |
+| Aufträge: `ui_ready`, `ui_payout`, `ui_payout_less` | `pallet_ready(number)` und `order_done(clean)` an `Sounds` |
+| Hand-Ameise `hj_*`, `tiller_grab`, `tiller_up`; lange Ameise `tj_*` | von selbst in `VehicleSounds`, erkannt am Klassennamen `HandJack` und `TwinJack`; die Schritte neben der Hand-Ameise auch |
+| Sprung `jump`, Landung `land`, `land_wood`, `land_metal`, `land_heavy`, `land_load` | `Noises.play` beim Absprung, `LandNoises.land(player, fall, load)` beim Aufkommen |
 | Matze: `matze_grumble`, `matze_throat`, `matze_sigh`, `matze_keys`, `matze_tap` | je einmal an seinem Kopf, seinem Gürtel oder seinem Fuß |
 | Türen: `handle_*`, `swing_*`, `shut_*`, `door_closer` | `DoorNoises.open(Tür, Art, Ort)` beim Drücken der Klinke, `DoorNoises.shut(Tür, Art, Ort, Wucht)`, wenn das Blatt anliegt; `door_closer` ist eine Schleife, solange die Tür langsam zufällt |
 | `passage` | offener Durchgang in die Halle: seine Mitte in `HallSounds.passages` eintragen, den Rest macht `HallSounds` |
