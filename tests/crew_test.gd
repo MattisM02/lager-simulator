@@ -88,11 +88,12 @@ func test_crew_watch_notices_every_fault() -> void:
 	await _look(6)
 	check(_watch.counts.wand > 0, "Körper in der Wand nicht bemerkt")
 	member.position = FREE
-	member._held = 2
-	member._good = &"aepfel"
+	member.grip.goods.assign([&"aepfel", &"aepfel"])
+	member.grip._pose = HoldPose.of(member.grip.goods)
+	member.grip._places = HoldPose.places(member.grip.goods, member.grip._pose)
 	await _look(6)
 	check(_watch.counts.kiste_neu == 2, "Kisten aus dem Nichts nicht bemerkt: %d" % _watch.counts.kiste_neu)
-	member._held = 0
+	member.grip.goods.clear()
 	await _look(6)
 	check(_watch.counts.kiste_weg == 2, "Verschwundene Kisten nicht bemerkt")
 	# Über den Boden geschoben, ohne Schritte.
@@ -279,3 +280,23 @@ func test_duty_ends_when_the_vehicle_is_taken() -> void:
 	_game.player.enter(jack)
 	var duty := Duty.new().mount(jack).dismount()
 	check(await _run_duty(member, duty, 5.0) == Duty.NO_GEAR, "„%s“" % duty.reason)
+
+
+func test_crew_packs_an_order_crate_by_crate() -> void:
+	await _start(1)
+	Checker.fill_hall(_game, 4)
+	await _look(5)
+	var member := _game.crew.members()[0]
+	var order: Order = null
+	for i in 60 * 200:
+		await _look(1)
+		if OS.has_environment("DUTY") and i % 120 == 0:
+			var pick := member.picking
+			print(i / 60, " Auftrag ", member.order.lines if member.order else {}, " ", member.order.work if member.order else 0.0, " bei ", member.position.snappedf(0.1), " ", (str(pick.stuck) + " " + str(pick.pallet.crates.size() if pick.pallet else -1) + "/" + str(pick.goods.size())) if pick else "ohne Plan", " ", member.duty.kind if member.duty else &"-", " ", member.duty.step().slice(0, 1) if member.duty else [], " ", member.errand.drive._moves.slice(0, 1), " Netz ", _game.crew._lanes.is_usable())
+		order = member.order if member.order else order
+		if _game.crew.finished > 0:
+			break
+	check(_game.crew.finished > 0, "Nicht fertig")
+	check(_watch.carried == order.crates() if order else false, "%d Kisten getragen" % _watch.carried)
+	for kind: String in BODIES + ["kiste_neu", "kiste_weg", "kiste_springt", "wagen_fest"]:
+		check(_watch.total([kind]) == 0, "%s: %d" % [kind, _watch.total([kind])])

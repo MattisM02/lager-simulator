@@ -710,18 +710,20 @@ const CREW_WALL_DETOUR := 1.8
 const CREW_BLOCK_DETOUR := 40.0
 ## So viel länger als die Luftlinie ist ein Weg im Schnitt.
 const CREW_DETOUR := 1.25
-## Greifen oder Ablegen dauert so viele Sekunden, je nach Zeit.
-const CREW_HANDLES := Vector2(1.4, 7.0)
 ## So oft sucht man einen anderen Weg, bevor man sich mit dem Platz begnügt.
 const CREW_TRIES := 4
-## Dauert ein Auftrag so viel länger als gedacht, gilt er auch ohne die letzten Handgriffe.
-const CREW_LATE := 1.6
 ## Sekunden für hinlangen, anheben, absetzen, loslassen, nach Grip.Phase.
 const CREW_GRIP: Array[float] = [1.0, 0.45, 0.55, 0.6, 0.25]
 ## So weit auseinander (m) greifen die Hände höchstens.
 const CREW_SPAN := 0.62
 ## So nah (m) tritt man an eine Palette heran, von ihrem Rand.
 const CREW_BESIDE := 0.36
+## Bis zu dieser Höhe (m) nimmt man Ware von Hand, darüber braucht es den Stapler.
+const CREW_REACH := 0.5
+## Geübte gehen höchstens so viel schneller.
+const CREW_BRISK := 1.25
+## So lange überlegt jemand, wenn es nicht weitergeht (s).
+const CREW_THINKS := 1.0
 ## Auf- und Absteigen (s).
 const CREW_CLIMB := 0.6
 ## Fahren: pace = Teil des Höchsttempos, turn = Grad/s, ahead = so weit voraus (m) zielt man in die Kurve, patience = Sekunden

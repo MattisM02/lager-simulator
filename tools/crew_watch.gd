@@ -172,9 +172,6 @@ func _watch_way(member: CrewMember, last: Dictionary, delta: float) -> void:
 
 func _watch_crates(member: CrewMember, last: Dictionary, delta: float) -> void:
 	var spots: Array[Transform3D] = []
-	for crate in member._hands:
-		if crate.visible:
-			spots.append(crate.global_transform)
 	for crate in member.grip._nodes:
 		if crate.visible:
 			spots.append(crate.global_transform)

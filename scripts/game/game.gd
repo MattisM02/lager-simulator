@@ -996,13 +996,18 @@ func _let_staff_work(delta: float) -> void:
 	if staff == 0:
 		return
 	var left := {}
+	var low := {}
 	# Was der Einlagerer gerade fährt, liegt gleich im Regal.
 	for pallet in _open_pallets() + stower.cargo():
 		var there := pallet.contents()
 		for good: StringName in there:
 			left[good] = left.get(good, 0) + there[good]
+			# Packen kann man nur, was unten liegt.
+			if Picking.is_within_reach(pallet):
+				low[good] = low.get(good, 0) + there[good]
 	if progress.count(&"einkaeufer"):
 		_restock(left)
+	left = low
 	var free := range(staff)
 	# Den eiligen packt man selbst; das Personal lässt seine Ware stehen.
 	var hurried := rush_order()
@@ -1042,11 +1047,12 @@ func _let_staff_work(delta: float) -> void:
 
 ## Verplant die Ware für einen Auftrag, wenn genug davon übrig ist.
 func _take(order: Order, left: Dictionary) -> bool:
+	var there := crew.picked(order)
 	for good: StringName in order.lines:
-		if left.get(good, 0) < order.lines[good]:
+		if left.get(good, 0) < order.lines[good] - there.get(good, 0):
 			return false
 	for good: StringName in order.lines:
-		left[good] -= order.lines[good]
+		left[good] = left.get(good, 0) - (order.lines[good] - there.get(good, 0))
 	return true
 
 
@@ -1075,8 +1081,9 @@ func _open_pallets() -> Array[Pallet]:
 
 ## Gebucht wird alles sofort. Nur das Aussehen der Paletten folgt nach und nach, siehe _show_emptied().
 func _ship_by_staff(order: Order) -> void:
+	var there := crew.picked(order)
 	for good: StringName in order.lines:
-		var missing: int = order.lines[good]
+		var missing: int = order.lines[good] - there.get(good, 0)
 		for pallet in sources_of(good) + stower.cargo():
 			while missing > 0 and good in pallet.crates:
 				pallet.crates.remove_at(pallet.crates.rfind(good))

@@ -41,7 +41,8 @@ func board(target: Vehicle) -> void:
 	vehicle.worker = who
 	vehicle.set_physics_process(false)
 	vehicle.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	grid.skip.append(vehicle.get_rid())
+	if vehicle.get_rid() not in grid.skip:
+		grid.skip.append(vehicle.get_rid())
 	var led := vehicle as HandJack
 	if led:
 		# Sie geht das letzte Stück selbst an die Deichsel.
@@ -196,7 +197,7 @@ func _do(move: Array, delta: float) -> void:
 
 
 func _top() -> float:
-	return vehicle.max_forward * vehicle.drive_factor * Balance.CREW_DRIVE.pace
+	return vehicle.max_forward * vehicle.drive_factor * Balance.CREW_DRIVE.pace * clampf((who as CrewMember).errand.haste(), 0.8, 1.3)
 
 
 func _brake(delta: float) -> void:

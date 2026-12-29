@@ -47,7 +47,7 @@ func reaches() -> bool:
 
 
 func haste() -> float:
-	return who.pace()
+	return who.pace() * who.skill
 
 
 func begin(duty: Duty) -> void:
@@ -59,6 +59,8 @@ func begin(duty: Duty) -> void:
 
 ## Aufhören, aber anständig: Der Handgriff und das Rangieren gehen zu Ende, die Ware kommt zurück, dann erst ist Schluss.
 func cancel() -> void:
+	if _duty == null:
+		return
 	_cancelled = true
 	_try_cancel()
 
@@ -107,7 +109,7 @@ func _done() -> void:
 	_duty.at += 1
 	_next()
 	if _duty.at >= _duty.steps.size():
-		if drive.vehicle:
+		if drive.vehicle and not _duty.stays:
 			# Wer das Absteigen vergisst, bleibt nicht darauf sitzen.
 			_duty.dismount()
 		else:
@@ -120,7 +122,7 @@ func _fail(reason: StringName) -> void:
 	_duty.at = _duty.steps.size()
 	if who.grip.goods and is_instance_valid(_from):
 		_duty.put(_from)
-	if drive.vehicle:
+	if drive.vehicle and not _duty.stays:
 		_duty.dismount()
 	_next()
 	if _duty.at >= _duty.steps.size():
@@ -130,6 +132,8 @@ func _fail(reason: StringName) -> void:
 
 func step(delta: float) -> void:
 	if _duty == null:
+		if _mounted and is_instance_valid(drive.vehicle):
+			drive.step(delta)
 		return
 	if _climbs != 0:
 		_do_climb(delta)
@@ -349,6 +353,13 @@ func _do_mount(target: Variant) -> void:
 	var vehicle: Vehicle = target if is_instance_valid(target) else null
 	if _mounted and drive.vehicle == vehicle:
 		_done()
+		return
+	if is_instance_valid(drive.vehicle) and drive.vehicle != vehicle:
+		# Erst vom alten herunter.
+		if _mounted:
+			_climb_down()
+		else:
+			drive.leave()
 		return
 	if vehicle == null or not vehicle.is_inside_tree() or vehicle.driver or vehicle.worker and vehicle.worker != who:
 		_fail(Duty.NO_GEAR)

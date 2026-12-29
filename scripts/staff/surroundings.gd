@@ -55,6 +55,7 @@ func refresh(game: Game, members: Array[CrewMember]) -> void:
 	var vehicles := game.get_tree().get_nodes_in_group("vehicles")
 	if game.stower and game.stower.truck:
 		vehicles.append(game.stower.truck)
+	vehicles.append_array(game.crew.jacks())
 	for vehicle: Vehicle in vehicles:
 		var block := _of_vehicle(vehicle)
 		if block:
@@ -116,7 +117,7 @@ func _note_pallets(game: Game, members: Array[CrewMember]) -> void:
 		if pallet is Pallet and pallet.collision_layer != 0 and pallet.global_position.y < 0.5:
 			_pallets.append(_block(pallet, pallet.global_transform, DECK))
 	for member in members:
-		if is_instance_valid(member.pallet):
+		if is_instance_valid(member.pallet) and member.pallet.collision_layer != 0:
 			_pallets.append(_block(member.pallet, member.pallet.global_transform, DECK))
 
 
