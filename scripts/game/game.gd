@@ -1060,7 +1060,7 @@ func _restock(there: Dictionary) -> void:
 	var goods := short.keys()
 	goods.sort_custom(func(one: StringName, other: StringName) -> bool: return short[one] > short[other])
 	for good: StringName in goods:
-		if placed.count(good) < most and money >= delivery_price(good) and _free_inbound_slot() >= 0:
+		if placed.count(good) < most and money >= delivery_price(good) and free_inbound_slots().size() > Balance.INBOUND_SPARE:
 			order_goods(good, false)
 
 

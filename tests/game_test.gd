@@ -634,12 +634,12 @@ func test_whole_guide_leads_to_storing_when_staff_packs_everything() -> void:
 			seen.append(at)
 	check(seen.size() > 1 and back == 0, "%d Fächer gezeigt, %d-mal zurückgesprungen" % [seen.size(), back])
 	jack.set_physics_process(true)
-	# Unten alles voll: Der BT hat kein Ziel, der Stapler schon.
+	# Unten alles voll: Der BT hat kein Ziel und stellt ab; der Stapler hat eins.
 	for rack: Rack in _racks():
 		for index in Rack.PER_LEVEL:
 			if rack.slots[index] == null:
 				rack.put(_game._add_pallet([&"aepfel"], rack.slot_transform(index)), index)
-	check(Guide.next_step(_game).is_empty(), "BT soll in ein volles Regal: %s" % Guide.next_step(_game))
+	check(Guide.next_step(_game).get("key", "") == "fork_down", "BT soll in ein volles Regal: %s" % Guide.next_step(_game))
 	check(Guide._free_place(_vehicle("Gabelstapler")).y > 1.0, "Der Stapler findet oben kein Fach")
 
 
@@ -1138,6 +1138,33 @@ func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
 	for pallet: Pallet in _pallets():
 		pallet.fresh = false
 	check(Guide.next_step(_game).text == "BT holen", "Danach geht es an der angefangenen Palette weiter: %s" % Guide.next_step(_game))
+
+
+## Alle Regale voll und Ware auf der Gabel: Der Wegweiser sagt absetzen, statt zu schweigen.
+func test_whole_guide_speaks_up_when_all_racks_are_full() -> void:
+	await _start(true)
+	for rack: Store in get_tree().get_nodes_in_group("stores"):
+		for index in rack.slots.size():
+			if rack.slots[index] == null:
+				rack.put(_game._add_pallet([&"aepfel", &"aepfel"], rack.slot_transform(index)), index)
+	var jack := _vehicle("BT")
+	_player.enter(jack)
+	var fresh := Pallet.create(&"gurken", 28)
+	jack.grab(fresh)
+	fresh.fresh = true
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.get("key", "") == "fork_down" and step.text == "Kein Fach frei: hier absetzen", "Voll beladen, voll belegt: %s" % step)
+
+
+## Der Nachschub nimmt sich nie den letzten Platz: Bestellen von Hand muss immer gehen.
+func test_whole_restock_leaves_room_for_orders_by_hand() -> void:
+	await _start(true)
+	_game.money = 1000000
+	for i in 12:
+		_game._restock({})
+	check(_game.free_inbound_slots().size() >= Balance.INBOUND_SPARE, "Nur noch %d Plätze frei" % _game.free_inbound_slots().size())
+	check(_game.order_goods(&"aepfel"), "Von Hand geht keine Bestellung mehr")
 
 
 func test_whole_guide_leads_through_an_order() -> void:

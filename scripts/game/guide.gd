@@ -420,7 +420,10 @@ static func _store(game: Game) -> Dictionary:
 		var place := _free_place(carrier, _aimed)
 		_aimed = place
 		if place == Vector3.INF:
-			return {}
+			# Alle Fächer voll: nicht mit der Ware auf der Gabel stehen bleiben.
+			var down := _step("Kein Fach frei: hier absetzen", player.global_position, 1.0, &"", &"abstellen")
+			down["key"] = "fork_down"
+			return down
 		var ready := not carrier.slot_in_reach().is_empty()
 		var pay := "+" + Ui.euro(game.storing_pay()) if carrier.load_pallet.fresh else ""
 		var way := _step(Words.of("Hier einlagern" if ready else "Auf den Platz stellen") + (" · " + pay if pay else ""), place, 1.0, &"", &"fach", pay)

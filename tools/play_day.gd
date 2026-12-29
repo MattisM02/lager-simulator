@@ -164,16 +164,21 @@ func _next_point(to: Vector3) -> Vector3:
 
 
 ## So viele Bilder sucht der Bot mit den Gabeln nach der Palette; ein Mensch braucht dafür höchstens so lange.
-const PATIENT := 40 * 60
+const PATIENT := 25 * 60
 var _fumbles := 0
 
 
 ## In engen Reihen rangiert der Bot schlechter als jeder Mensch: Dann steht die Palette nach der Zeit von selbst im Regal.
 func _store_by_hand() -> void:
-	var pallet := Guide._to_store(_player)
+	var vehicle := _player.vehicle
+	var pallet := vehicle.load_pallet if vehicle.load_pallet else Guide._to_store(_player)
 	for rack: Store in get_nodes_in_group("stores"):
 		var index := rack.slots.find(null)
-		if pallet and index >= 0 and rack.takes(pallet):
+		if vehicle.load_pallet and index >= 0 and rack.takes(pallet) and (vehicle is Forklift or index < Store.PER_LEVEL):
+			vehicle._drop(rack.slot_transform(index), {"rack": rack, "index": index})
+			_happens("Eingelagert", "abgekürzt")
+			return
+		if vehicle.load_pallet == null and pallet and index >= 0 and rack.takes(pallet):
 			pallet.global_transform = rack.slot_transform(index)
 			pallet.reset_physics_interpolation()
 			rack.put(pallet, index)
@@ -185,12 +190,14 @@ func _store_by_hand() -> void:
 
 ## Umstapeln und ausstempeln geht nur zu Fuß.
 func _drive(step: Dictionary) -> void:
-	var storing: bool = step.get("text", "") == "Palette aufnehmen"
+	var storing: bool = step.get("text", "") == "Palette aufnehmen" or step.sign == &"fach"
 	_fumbles = _fumbles + 1 if storing else 0
 	if _fumbles > PATIENT:
 		_fumbles = 0
 		_store_by_hand()
-	if step.get("note", "") != "umstapeln" and step.sign != &"uhr":
+	if step.get("key", "") == "fork_down":
+		_tap("F", 45)
+	elif step.get("note", "") != "umstapeln" and step.sign != &"uhr":
 		super(step)
 	elif absf(_player.vehicle.speed) > 0.2:
 		_move(&"brake")
@@ -208,7 +215,7 @@ func _walk(step: Dictionary) -> void:
 		super(step)
 		return
 	# Neben dem eigenen Fahrzeug steht dessen Hinweis, wieder aufsteigen will man nicht.
-	if _strong() and _frame % 20 == 0 and not _is_ride(_hud._prompt_text.text):
+	if _strong() and _frame % 20 == 0 and not _is_ride(_hud._prompt_text.text) and " nehmen" not in _hud._prompt_text.text:
 		_move(&"")
 		_tap(_hud._prompt_key.text, 3)
 		return
