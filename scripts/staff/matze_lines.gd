@@ -10,6 +10,8 @@ const POOLS := {
 	&"uhr": ["Stempeln."],
 	&"wareneingang": ["Wareneingang."],
 	&"ameise": ["Ameise. Aufsteigen."],
+	# Statt "ameise", wenn das Gerät eine Deichsel zum Mitgehen hat
+	&"handameise": ["Deichsel nehmen."],
 	&"palette": ["Palette. Gerade rein."],
 	&"anheben": ["Anheben."],
 	&"packen": ["Ware holen."],

@@ -100,6 +100,15 @@ func test_tutorial_first_pallet_takes_one_straight_drive() -> void:
 	check(_id() == &"packen", "Sie hebt nicht an: %s" % _id())
 
 
+## Mit dem Gerät zum Mitgehen passt „Aufsteigen“ nicht.
+func test_tutorial_names_the_first_vehicle_right() -> void:
+	await _start()
+	check(_tour._words(&"ameise") == &"ameise", "Falscher Satz zur Ameise")
+	_tour._jacks()[0].title = Tutorial.HAND_JACK
+	check(_tour._words(&"ameise") == &"handameise", "Falscher Satz zur Hand-Ameise")
+	check(_tour._words(&"palette") == &"palette", "Falscher Satz zur Palette")
+
+
 func test_tutorial_can_be_skipped() -> void:
 	await _start()
 	check(_day.can_skip(), "Kein Hinweis zum Überspringen")

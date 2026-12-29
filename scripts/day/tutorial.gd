@@ -15,7 +15,7 @@ const STEPS: Array[Dictionary] = [
 	{"id": &"kantine", "room": &"kantine", "stay": 0.3},
 	{"id": &"umkleide", "room": &"herren", "until": &"umgezogen", "now": true},
 	{"id": &"uhr", "at": Vector3(Entrance.CLOCK.x - 1.9, 0, Entrance.CLOCK.z + 1.6), "points": Vector3(Entrance.WEST, 1.4, Entrance.CLOCK.z), "until": &"gestempelt", "now": true},
-	{"id": &"wareneingang", "at": Vector3(-2.2, 0, -5.6), "points": Vector3(-12.0, 0.8, -14.0), "stay": 2.4, "way": Vector3(-4.6, 0, -8.2)},
+	{"id": &"wareneingang", "at": GOODS_IN + Vector3(6.8, 0, 5.6), "points": GOODS_IN + Vector3(-3.0, 0.8, -2.8), "stay": 2.4, "way": GOODS_IN + Vector3(4.4, 0, 3.0)},
 	{"id": &"ameise", "follow": &"ziel", "until": &"ameise", "hail": 14.0, "now": true},
 	{"id": &"palette", "follow": &"ziel", "until": &"davor", "now": true},
 	{"id": &"anheben", "follow": &"ziel", "until": &"palette", "now": true},
@@ -24,6 +24,8 @@ const STEPS: Array[Dictionary] = [
 	{"id": &"verladen", "follow": &"ziel", "until": &"verladen", "now": true},
 	{"id": &"fertig", "follow": &"spieler", "stay": 0.3, "calm": true},
 ]
+## Die Ecke des Wareneingangs, von der man aus dem Flur kommt.
+const GOODS_IN := Vector3(Hall.INBOUND_AREA.position.x + Hall.INBOUND_AREA.size.x, 0, Hall.INBOUND_AREA.position.y + Hall.INBOUND_AREA.size.y)
 ## Platz am Stehtisch der Kantine, an dem er später seinen Kaffee trinkt.
 const SEAT := Vector3(Entrance.CANTEEN_TABLES[2].x - 0.9, 0, Entrance.CANTEEN_TABLES[2].z)
 const LANDING := Vector3(Entrance.LANDING.position.x + 0.6, 0, Entrance.LANDING.position.y + 0.4)
@@ -39,6 +41,8 @@ const BUMP := Vector2(0.62, 1.7)
 const TRUCE := 7.0
 ## Mindestens so viele Sekunden zwischen zwei Lauten.
 const HUSH := 3.5
+## Dieses Gerät zieht man an der Deichsel, statt aufzusteigen.
+const HAND_JACK := &"Hand-Ameise"
 ## Was er zu einem Missgeschick sagt.
 const MISHAPS := {&"sanft": &"anstoss", &"heil": &"bruch"}
 
@@ -284,7 +288,7 @@ func _go_on(delta: float) -> void:
 		if may and not _holding and gap < now.get("hail", 14.0 if now.has("now") else 9.0):
 			_told = true
 			_quiet = 0.0
-			_say(now.id)
+			_say(_words(now.id))
 			matze.points = _pointing_at(now)
 			_pointed = POINTING if matze.points.is_finite() else 0.0
 	elif not matze.is_talking():
@@ -295,7 +299,7 @@ func _go_on(delta: float) -> void:
 	if _quiet > _patience and not matze.is_talking() and _truce == 0.0 and not now.has("calm"):
 		# Mal ein Wort, mal noch einmal, was zu tun ist.
 		_nags += 1
-		_say(&"fern" if gap > Balance.TUTORIAL_FAR else &"warten" if _nags % 2 or not _told else now.id)
+		_say(&"fern" if gap > Balance.TUTORIAL_FAR else &"warten" if _nags % 2 or not _told else _words(now.id))
 		_patience = minf(_patience * Balance.TUTORIAL_PATIENCE.y, Balance.TUTORIAL_PATIENCE.z)
 		_quiet = 0.0
 
@@ -487,6 +491,16 @@ func _voice(id: StringName) -> void:
 	_hush = HUSH
 	var up := 0.05 if id == &"matze_tap" else 1.0 if id == &"matze_keys" else 1.6
 	Noises.play(matze, id, matze.global_position + Vector3.UP * up)
+
+
+## Der Topf zu einem Schritt: Nicht auf jedes Gerät steigt man auf.
+func _words(id: StringName) -> StringName:
+	if id != &"ameise":
+		return id
+	var jacks := _jacks()
+	if _target.is_finite():
+		jacks.sort_custom(func(a: Vehicle, b: Vehicle) -> bool: return a.global_position.distance_to(_target) < b.global_position.distance_to(_target))
+	return &"handameise" if jacks and jacks[0].title == HAND_JACK else id
 
 
 func _jacks() -> Array:

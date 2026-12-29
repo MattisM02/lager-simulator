@@ -22,6 +22,9 @@ msgstr "Goods in."
 msgid "Ameise. Aufsteigen."
 msgstr "Pallet jack. Get on."
 
+msgid "Deichsel nehmen."
+msgstr "Take the handle."
+
 msgid "Palette. Gerade rein."
 msgstr "Pallet. Straight in."
 
