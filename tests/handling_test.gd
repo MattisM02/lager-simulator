@@ -1092,6 +1092,28 @@ func test_handling_called_jack_keeps_off_the_empty_places() -> void:
 	check(emptied > 3, "keine leeren Plätze geprüft")
 
 
+## Gepackt wird von beiden Längsseiten: Dicht am Regal käme man an eine davon nicht heran.
+func test_handling_called_jack_leaves_room_on_both_sides() -> void:
+	await _start()
+	_game.progress.owned[&"ruf"] = 2
+	var query := PhysicsShapeQueryParameters3D.new()
+	var room := BoxShape3D.new()
+	room.size = WayFinder.SIDE_ROOM
+	query.shape = room
+	query.collision_mask = Layers.WORLD
+	for spot: Vector3 in [Vector3(8, 0, 0.5), Vector3(8, 0, 2), Vector3(-9, 0, 0.5), FREE]:
+		var jack := _far_jack(Vector3(-8.2, 0, -2.2), 1.96)
+		await _stand(spot)
+		await _tap(KEY_C)
+		await _until_it_stands(1800)
+		check(jack.load_point().distance_to(spot) < 2.9, "kommt nicht zu %s" % spot)
+		var basis := Basis(Vector3.UP, jack.global_rotation.y)
+		for side: float in [-1.0, 1.0]:
+			var at := jack.load_point() + basis.x * side * (Pallet.SIZE.x / 2 + room.size.x / 2 + 0.05)
+			query.transform = Transform3D(basis, Vector3(at.x, room.size.y / 2 + 0.1, at.z))
+			check(_player.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty(), "bei %s kommt man an eine Seite nicht heran" % spot)
+
+
 func test_handling_called_jack_goes_around_and_stops_for_people() -> void:
 	await _start()
 	var jack := _far_jack(Vector3(0, 0, 9), 0.0)
