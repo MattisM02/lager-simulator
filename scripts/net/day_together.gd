@@ -125,6 +125,10 @@ func tick(delta: float) -> void:
 	if not game():
 		return
 	left = maxf(left - delta, 0.0)
+	# Was es nicht mehr zu kaufen gibt, etwa weil das andere von beiden gekauft ist, schlägt auch niemand mehr vor.
+	for id: StringName in wants.keys():
+		if not game().progress.is_open(id):
+			wants.erase(id)
 	var day := game().day
 	if stamped and (left <= 0.0 or missing(stamped) == ""):
 		stamped = {}

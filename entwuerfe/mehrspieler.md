@@ -39,7 +39,16 @@ Wo der Zustand liegt und was am einen Spieler hing.
    - Beginnt der nächste Tag, während jemand noch fährt, steht 20 s vorher die Restzeit da. 7 s vorher endet die Fahrt mit Bilanz, der gefahrene Teil zählt für den Bonus.
    - Mehr Leute, mehr Aufträge: `HANDS_*` in `balance.gd`. Jeder hat einen BT, notfalls einen geliehenen (`LoanJacks`, Miete `HANDS_JACK_RENT`, zurzeit 0), und der Wegweiser führt jeden zu einem eigenen Auftrag.
    - Beim Host bleiben: Umzug, Bestellung zurücknehmen, Personal anspornen.
-7. Umzug zusammen, weitere Gesten, Belohnung je Person.
+7. **Runde 7, vorbereitet:** kommt, wenn die Zweige in der Testversion stehen.
+   - Verschobene Paletten: Wer schiebt, zeigt es sofort selbst und schickt die neue Lage. Der Host prüft Nähe, Tempo und freien Platz und setzt sie mit `Shoving.move()`. Kurz nach dem Schieben gilt die eigene Lage, sonst zittert sie.
+   - Was beim Rempeln oder in der Kurve fällt, entscheidet nur der Host (`ForkContact.ram`), beim Gast wackelt es bloß. Heruntergefallenes läuft wie bisher über `collapsed`.
+   - Schief aufgenommen: Die Lage auf der Gabel gehört zum Ort der Palette. Fahrzeuge heißen im Netz nach `key`, nicht nach dem gezeigten Namen.
+   - Ausrollen: Steigt ein Gast in Fahrt ab, lässt der Host das Fahrzeug mit `roll_out()` ausrollen, alle sehen es gleiten.
+   - Haltung: Stehen, Ducken, Rutschen reisen mit der Bewegung. Die Tempoprüfung kennt Rutschen und die neuen Ausbauten.
+   - Türen: Nur das Öffnen wird gemeldet (Nummer der Tür, von wo), zufallen lässt sie jeder selbst.
+   - Isabella: Ort, Drehung und Gabel aus `Stower.shared()`, ihre Palette über den Abgleich der Paletten.
+   - Ausbaubaum: Vorschläge wie bisher. Ist eins von beiden gekauft, verschwindet der Vorschlag für das andere.
+8. Umzug zusammen, weitere Gesten, Belohnung je Person.
 
 ## Stimme
 - **Weg:** Mikrofon → 16 kHz, ein Kanal → Pausen weg → ADPCM mit 4 Bit → Paket je 20 ms → Host → nur an alle bis 27 m → Puffer → Figur.

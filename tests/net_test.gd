@@ -872,6 +872,11 @@ func test_net_guests_suggest_and_the_host_buys() -> void:
 	_game.money = 0
 	await _ask(ada, &"buy", [id])
 	check(_game.progress.count(id) == had + 2 and _game.money == 0, "Kauft ohne Geld")
+	# Was sich nicht mehr kaufen lässt, bleibt nicht als Vorschlag stehen.
+	var locked: StringName = Progress.UPGRADES.keys().filter(func(each: StringName) -> bool: return not _game.progress.is_open(each))[0]
+	_host.together.wants[locked] = [ada.number]
+	_host.together.tick(0.0)
+	check(_host.together.wants.is_empty(), "Vorschlag bleibt stehen, obwohl es ihn nicht mehr gibt")
 
 
 ## Planung: Gäste zeigen einen Umriss, der Host baut oder lehnt ab. Frei geht es sofort, und Unsinn ändert nichts.
