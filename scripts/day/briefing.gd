@@ -1,0 +1,73 @@
+class_name Briefing
+extends RefCounted
+## Die Ansage am Morgen: welcher besondere Tag (Variety.DAYS) und worauf das Team heute achtet.
+## Reine Tabelle und Rechnung. Eine neue Ansage ist eine neue Zeile in FOCUS.
+
+## effects: Faktoren wie in Variety.DAYS, dazu learn (Erfahrung des Personals).
+## goal: diese Zahl der Statistik zählt fürs Tagesziel. base: mindestens so viele. unit: Einheit auf der Karte.
+## staff: nur mit Personal. reply: was dem Team dazu einfällt.
+const FOCUS := {
+	&"tempo": {"name": "Tempo", "sign": &"antrieb", "effects": {&"haste": 1.15, &"staff": 1.15, &"clean": 0.88},
+			"goal": &"swift", "base": 3, "unit": "flott gepackt", "reply": ["Los geht's!", "Gib Gummi!", "Puh …"]},
+	&"sorgfalt": {"name": "Sorgfalt", "sign": &"haken", "effects": {&"clean": 1.15, &"haste": 0.92, &"staff": 0.9},
+			"goal": &"clean", "base": 4, "unit": "sauber gefahren", "reply": ["Endlich!", "Mit Ruhe.", "Geht klar."]},
+	&"auffuellen": {"name": "Auffüllen", "sign": &"palette", "effects": {&"store": 1.6, &"buy": 0.92, &"staff": 0.88},
+			"goal": &"stored", "base": 5, "unit": "eingelagert", "reply": ["Machen wir.", "Voll bis oben!", "Alles klar."]},
+	&"anlernen": {"name": "Anlernen", "sign": &"schulung", "effects": {&"learn": 2.0, &"staff": 0.88}, "staff": true,
+			"goal": &"trained", "base": 6, "unit": "gelernt", "reply": ["Wieder was gelernt.", "Gerne!", "Ich zeig's dir."]},
+}
+const DAY_REPLY := ["Alles klar, Chef!", "Geht klar.", "Na dann!", "Machen wir!"]
+## Was ein Faktor bewirkt, wie es auf der Karte heißt, und ob mehr gut ist.
+const EFFECTS := {
+	&"interval": ["Wartezeit auf Aufträge", false], &"pay": ["Lohn", true], &"own": ["Lohn für eigene Fuhren", true], &"staff": ["Tempo im Team", true],
+	&"store": ["Lohn fürs Einlagern", true], &"buy": ["Einkaufspreis", false], &"clean": ["Lohn für saubere Fahrt", true], &"haste": ["Lohn für flottes Packen", true],
+	&"truck": ["Prämie voller Lkw", true], &"rush": ["Eilaufträge", true], &"quirks": ["Besondere Aufträge", true], &"learn": ["Erfahrung im Team", true],
+}
+
+
+## Bis zu drei Tage zur Wahl. Der normale steht nur da, wenn es sonst nichts gibt: Er wäre nie die bessere Wahl.
+static func days(variety: Variety, number: int) -> Array[StringName]:
+	var result := variety.offers(number, 4)
+	if result.size() > 1:
+		result.erase(&"normal")
+	return result.slice(0, 3)
+
+
+## Drei Schwerpunkte. Mit Personal wechselt der dritte von Tag zu Tag.
+static func focuses(number: int, staff: int) -> Array[StringName]:
+	return [&"tempo", &"sorgfalt", &"anlernen" if staff > 0 and number % 2 == 0 else &"auffuellen"]
+
+
+## [Betrag, Text, gut?] je Wirkung, so wie sie auf der Karte steht. Ohne Personal fällt weg, was nur das Personal betrifft.
+static func lines(effects: Dictionary, staff: int) -> Array:
+	var result := []
+	for id: StringName in effects:
+		if id in [&"staff", &"learn"] and staff == 0:
+			continue
+		var factor: float = effects[id]
+		var change := roundi((factor - 1.0) * 100.0)
+		if change != 0 and EFFECTS.has(id):
+			var amount := Ui.times(factor) if factor >= 2.0 else Words.of("%s%d %%") % ["+" if change > 0 else "−", absi(change)]
+			result.append([amount, EFFECTS[id][0], (change > 0) == EFFECTS[id][1]])
+	return result
+
+
+## Was an einem Tag außer den Faktoren anders ist: [Text, was darin für %s steht].
+static func extra(id: StringName) -> Array[String]:
+	var day: Dictionary = Variety.DAYS[id]
+	if day.has("one_gate"):
+		return ["Alles an ein Tor", ""]
+	if day.has("quirk"):
+		return ["Besonders ist nur: %s", Variety.QUIRKS[day.quirk].name]
+	return ["Immer die schwerste Fassung" if day.has("top") else "", ""]
+
+
+## Das Ziel zu einem Schwerpunkt: fast so viel wie am besten Vergleich, dem Vortag, aber nie unter dem Grundwert.
+static func target(focus: StringName, yesterday: Dictionary) -> int:
+	return maxi(FOCUS[focus].base, ceili(int(yesterday.get(FOCUS[focus].goal, 0)) * Balance.DAY_GOAL_SHARE))
+
+
+static func count(progress: Progress, id: StringName) -> int:
+	if id == &"trained":
+		return progress.skill.reduce(func(sum: int, value: int) -> int: return sum + value, 0)
+	return progress.stat(id)

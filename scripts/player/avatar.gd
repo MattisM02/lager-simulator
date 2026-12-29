@@ -11,18 +11,30 @@ const GLOW_FROM := 6
 const GLOW_SOLE := Color(0.25, 0.65, 1.0)
 const GOLD_HELMET := 10
 const CHEER_TIME := 1.8
+const NOD_TIME := 1.1
 ## Was man an der Spielfigur neu sieht: Ausbau -> Stufe -> Text.
 const NEWS := {
 	&"schuhe": {1: "blaue Schuhe", 4: "rote Schuhe", 6: "Schuhe mit leuchtender Sohle", 7: "goldene Schuhe"},
 	&"tragen": {1: "einen Tragegurt", 2: "Schultergurte", 3: "goldene Schnallen am Gurt"},
 }
 
+## Handschuhe und Arbeitsschmutz der Spielfigur
+const GLOVES := Color(0.2, 0.3, 0.34)
+const SOIL := 0.55
+## Handgelenk in der Ruhepose, je Körper: m, f (siehe worker.gdshader)
+const WRIST := {"m": -0.362, "f": -0.468}
+## Was jemand am Kopf oder am Gürtel trägt, sieht man nur von nahem.
+const GEAR_RANGE := 22.0
+
 ## Farben dieser Person, siehe worker.gdshader. "helmet" färbt den Helm, "body" und "head" wählen
-## Teile aus parts/. Leer = die Spielfigur.
+## Teile aus parts/. Dazu, was sie unverwechselbar macht: "gloves", "soil", "girth", "beard",
+## "stance" (Vorlage, Neigung zur Seite, Kopf gesenkt), "habit" (siehe WorkerStance), "mood" (siehe WorkerFace)
+## und "gear" (siehe _add_gear). Leer = die Spielfigur.
 var outfit := {}
 
 var _player: AnimationPlayer
 var _rig: WorkerRig
+var _agree := 0.0
 var _model: Node3D
 var _pace := 0.0
 var _heading := 0.0
@@ -73,6 +85,12 @@ func _ready() -> void:
 	_player.add_animation_library("worker", load(FOLDER + "worker_animations.res"))
 	_rig = WorkerRig.new()
 	_model.get_node("Skeleton3D").add_child(_rig)
+	if not outfit.is_empty():
+		_rig.smaller = 0.068 if woman else 0.0
+		_rig.stance = WorkerStance.new()
+		_rig.stance.name = outfit.get("habit", &"")
+		_rig.face = WorkerFace.new(_model.get_node("Skeleton3D"))
+		_rig.face.mood.merge(outfit.get("mood", {}), true)
 	for side: float in [-1.0, 1.0]:
 		var hand := Node3D.new()
 		hand.position = Vector3(side * 0.29, 1.03, -0.46)
@@ -82,12 +100,93 @@ func _ready() -> void:
 		add_child(high)
 		_cheer_hands.append(high)
 	add_to_group("avatars")
+	for item: StringName in outfit.get("gear", []):
+		_add_gear(item)
 	_player.play("worker/idle")
+	# Nicht alle atmen im selben Takt.
+	_player.seek(randf() * _player.current_animation_length)
+
+
+## Hängt ein Stück Ausrüstung an seinen Knochen. Gebaut wird in Metern in der Ruhepose:
+## x zur linken Hand, y nach oben, z nach vorn.
+func _add_gear(item: StringName) -> void:
+	var skeleton: Skeleton3D = _model.get_node("Skeleton3D")
+	var geo := Geo.new()
+	var dark := Geo.material(Color(0.05, 0.055, 0.06), 0.6)
+	var bone := "Bip01 Head"
+	var woman: bool = (outfit.body as String).begins_with("f")
+	match item:
+		&"gehoerschutz":
+			var shell := Geo.material(Color(0.8, 0.07, 0.05), 0.4)
+			# Kapseln auf den Ohren, Bügel in den Helm gesteckt
+			for side: float in [-1.0, 1.0]:
+				geo.rod(dark, 0.004, Vector3(side * 0.106, 1.69, -0.012), Vector3(side * 0.112, 1.728, -0.008), 8)
+				geo.cylinder(dark, 0.036, 0.022, Vector3(side * 0.088, 1.668, -0.012), Vector3(0, 0, 90 + side * 5), -1.0, 20)
+				geo.cylinder(shell, 0.034, 0.024, Vector3(side * 0.108, 1.668, -0.012), Vector3(0, 0, 90 + side * 5), 0.026 if side < 0.0 else 0.034, 20)
+		&"brille":
+			# Schutzbrille: Rahmen rund um jedes Glas, Nasensteg, Bügel bis hinter das Ohr
+			var glass := Geo.material(Color(0.75, 0.82, 0.85, 0.13), 0.04)
+			glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			for side: float in [-1.0, 1.0]:
+				var rim: Array[Vector3] = []
+				for corner: Vector2 in [Vector2(0.010, 1.697), Vector2(0.016, 1.706), Vector2(0.050, 1.707), Vector2(0.063, 1.699),
+						Vector2(0.061, 1.676), Vector2(0.050, 1.663), Vector2(0.024, 1.663), Vector2(0.012, 1.676)]:
+					# Das Glas folgt der Stirn: außen liegt es weiter hinten.
+					rim.append(Vector3(side * corner.x, corner.y, 0.147 - 6.4 * corner.x * corner.x))
+				for i in rim.size():
+					geo.rod(dark, 0.0017, rim[i], rim[(i + 1) % rim.size()], 6)
+				geo.box(glass, Vector3(0.048, 0.04, 0.001), Vector3(side * 0.037, 1.685, 0.1385), Vector3(0, side * 25, 0))
+				geo.rod(dark, 0.0019, rim[3], Vector3(side * 0.081, 1.692, 0.085), 6)
+				geo.rod(dark, 0.0019, Vector3(side * 0.081, 1.692, 0.085), Vector3(side * 0.085, 1.684, -0.01), 6)
+			geo.rod(dark, 0.0018, Vector3(-0.010, 1.697, 0.1465), Vector3(0.010, 1.697, 0.1465), 6)
+		&"scanner":
+			bone = "Bip01 Pelvis"
+			geo.box(dark, Vector3(0.05, 0.1, 0.07), Vector3(-0.205, 0.94, 0.0), Vector3(0, 0, 4), 0.012)
+			geo.box(Geo.material(Color(0.0, 0.4, 0.42), 0.4), Vector3(0.04, 0.045, 0.09), Vector3(-0.208, 1.0, 0.005), Vector3(-12, 0, 4), 0.012)
+		&"ausweis":
+			bone = "Bip01 Spine2"
+			geo.box(Geo.material(Color(0.93, 0.93, 0.9), 0.4), Vector3(0.054, 0.082, 0.003), Vector3(0.095, 1.27, 0.142), Vector3(-8, 14, 0), 0.001)
+			geo.box(Geo.material(Color(0.05, 0.2, 0.5), 0.5), Vector3(0.054, 0.02, 0.004), Vector3(0.095, 1.3, 0.1385), Vector3(-8, 14, 0))
+			geo.box(dark, Vector3(0.02, 0.024, 0.004), Vector3(0.083, 1.268, 0.146), Vector3(-8, 14, 0))
+		_:
+			push_error("Unbekannte Ausrüstung: %s" % item)
+			return
+	var holder := BoneAttachment3D.new()
+	holder.bone_name = bone
+	skeleton.add_child(holder)
+	var piece := geo.instance(holder, "Gear")
+	# Die Frauen sind kleiner, ihr Kopf sitzt tiefer und weiter hinten.
+	var shift := Vector3(0, -0.073, -0.064) if woman and bone == "Bip01 Head" else Vector3.ZERO
+	piece.transform = skeleton.get_bone_global_rest(skeleton.find_bone(bone)).affine_inverse() * Transform3D(Basis.IDENTITY, shift)
+	piece.visibility_range_end = GEAR_RANGE
+	piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Eigene Sachen: Jacke, Hose und Straßenschuhe statt Weste, Helm und Sicherheitsschuhen.
+const HOME_JACKET := Color(0.13, 0.17, 0.25)
+const HOME_CLOTH := Color(0.2, 0.21, 0.24)
+const HOME_SHOES := Color(0.75, 0.75, 0.72)
+var _works := true
+var _gear := [0, 0, 1]
+
+
+func dress(for_work: bool) -> void:
+	if for_work != _works:
+		_works = for_work
+		equip.callv(_gear)
 
 
 ## Zeigt die Ausbauten an der Spielfigur: Schuhe, Tragegurt und ab Lagerstufe 10 den goldenen Helm.
 func equip(shoes: int, harness: int, level: int) -> void:
-	var color := Color(0, 0, 0, 0)
+	_gear = [shoes, harness, level]
+	_body_look.set_shader_parameter("vest", Color(0, 0, 0, 0) if _works else HOME_JACKET)
+	_body_look.set_shader_parameter("plain", not _works)
+	_body_look.set_shader_parameter("cloth", Color(0, 0, 0, 0) if _works else HOME_CLOTH)
+	_helmet_look.set_shader_parameter("stowed", not _works)
+	if not _works:
+		shoes = 0
+		harness = 0
+	var color := Color(0, 0, 0, 0) if _works else HOME_SHOES
 	for step: Array in SHOES:
 		if shoes >= step[0]:
 			color = step[1]
@@ -110,7 +209,7 @@ func _hold_cup() -> void:
 	if not _cup:
 		var geo := Geo.new()
 		var tint: Color = [Color(0.93, 0.93, 0.9), Color(0.8, 0.12, 0.08), Color(0.08, 0.25, 0.6), Color(0.95, 0.65, 0.05)].pick_random()
-		geo.cylinder(Geo.paint(tint), 0.034, 0.09, Vector3.ZERO, Vector3.ZERO, 0.04, 16)
+		geo.cylinder(Wear.lacquer(tint, 0.0, {"level": 0.0}), 0.034, 0.09, Vector3.ZERO, Vector3.ZERO, 0.04, 16)
 		geo.cylinder(Geo.material(Color(0.12, 0.05, 0.02), 0.3), 0.034, 0.002, Vector3(0, 0.0455, 0))
 		_cup = geo.instance(self)
 		for i in 2:
@@ -128,15 +227,52 @@ func _hold_cup() -> void:
 	_rig.hands = _cup_hands
 
 
+## Nickt zweimal kurz.
+func agree() -> void:
+	_agree = NOD_TIME
+
+
 ## Reißt kurz die Arme hoch. Wer trägt oder fährt, behält die Hände, wo sie sind.
 func cheer() -> void:
 	_cheer = CHEER_TIME
+
+
+## Haltung im Stehen, siehe WorkerStance; &"" lässt die Arme hängen.
+func stand(habit: StringName) -> void:
+	if _rig.stance:
+		_rig.stance.name = habit
+
+
+## Bewegt den Mund, etwa für das Team-Meeting.
+func talk(on: bool) -> void:
+	if _rig.face:
+		_rig.face.talking = on
 
 
 ## Rang des Personals, 0 bis 4.
 func show_rank(rank: int) -> void:
 	for look: ShaderMaterial in [_body_look, _helmet_look]:
 		look.set_shader_parameter("rank", rank)
+
+
+## Feierabend: bloße Hände, Strickjacke statt Arbeitszeug.
+func wear_private(cloth := Color(0.2, 0.21, 0.23)) -> void:
+	_body_look.set_shader_parameter("gloves", Color(0, 0, 0, 0))
+	_body_look.set_shader_parameter("cloth", cloth)
+	_body_look.set_shader_parameter("vest", cloth)
+
+
+## Macht einen Mitspieler auf einen Blick erkennbar: Farbe an Weste und Helm, Nummer auf Rücken, Brust und Helm.
+## Nach jedem equip() erneut aufrufen, das setzt die Helmfarbe zurück.
+func mark_player(number: int) -> void:
+	var look := PlayerLook.of(number)
+	_body_look.set_shader_parameter("vest", look.vest)
+	_body_look.set_shader_parameter("gloves", look.gloves)
+	_helmet_look.set_shader_parameter("vest", look.helmet)
+	for part: ShaderMaterial in [_body_look, _helmet_look]:
+		part.set_shader_parameter("badge", posmod(number, PlayerLook.LOOKS.size()) + 1)
+	_body_look.set_shader_parameter("badge_tint", look.ink)
+	_helmet_look.set_shader_parameter("badge_tint", look.helmet_ink)
 
 
 ## Dasselbe Netz, jeder Punkt kennt zusätzlich seine Lage in der Ruhepose.
@@ -188,6 +324,19 @@ func _material(look: String, part: String) -> ShaderMaterial:
 	material.set_shader_parameter("colors", load(FOLDER + "%s_%s_color.jpg" % [look, part]))
 	material.set_shader_parameter("bumps", load(FOLDER + "%s_%s_normal.jpg" % [look, part]))
 	material.set_shader_parameter("rough", {"body": 0.82, "head": 0.55, "helmet": 0.35}[part])
+	var body := part == "body"
+	material.set_shader_parameter("fabric", body)
+	material.set_shader_parameter("face", part == "head")
+	material.set_shader_parameter("flush", outfit.get("flush", 0.22))
+	material.set_shader_parameter("beard", outfit.get("beard", 0.0) if part == "head" else 0.0)
+	if body:
+		material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+		material.set_shader_parameter("wrist", WRIST[look[0]])
+		material.set_shader_parameter("gloves", GLOVES if outfit.is_empty() else outfit.get("gloves", Color(0, 0, 0, 0)))
+		material.set_shader_parameter("soil", outfit.get("soil", SOIL))
+		material.set_shader_parameter("girth", outfit.get("girth", 0.0))
+	elif part == "head":
+		material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 	material.set_shader_parameter("pressed", part == "head" and not outfit.is_empty())
 	if outfit.is_empty() or part == "head":
 		return material
@@ -211,6 +360,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	if _cup:
 		_cup.hide()
 	_rig.on_floor = vehicle == null
+	_rig.at_ease = vehicle == null and speed < 0.1 and not carrying and not has_break and _cheer <= 0.0
 	if vehicle:
 		_rig.hands = vehicle.hands
 		_rig.feet = vehicle.feet
@@ -237,6 +387,9 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	_rig.look = clampf(wrapf(look, -PI, PI), -1.1, 1.1)
 	_rig.twist = 0.0
 	_rig.nod = clampf(-pitch, -0.35, 0.5) * 0.6
+	if _agree > 0.0:
+		_agree = maxf(_agree - get_process_delta_time(), 0.0)
+		_rig.nod += 0.5 * absf(sin(_agree / NOD_TIME * TAU))
 	if vehicle:
 		# Gas, Bremse und Kurven spürt man im Sitz stärker als das Fahrzeug selbst.
 		# Auf dem Fahrrad neigt sich der Fahrer schon mit dem Rad.
@@ -250,6 +403,9 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		var push := clampf((speed - _pace) / delta, -8.0, 8.0)
 		var bank := clampf(angle_difference(_heading, rotation.y) / delta, -4.0, 4.0) * speed
 		_rig.sway = Vector2(0.02 * push + 0.018 * speed, clampf(-0.014 * bank, -0.16, 0.16))
+		var stance: Vector3 = outfit.get("stance", Vector3.ZERO)
+		_rig.sway += Vector2(stance.x, stance.y)
+		_rig.nod += stance.z
 	_pace = speed
 	_heading = rotation.y
 	_rig.hide_head = first_person

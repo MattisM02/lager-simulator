@@ -98,7 +98,7 @@ func show_level(level: int, progress: Progress) -> void:
 	var steps := 1
 	for id: StringName in Progress.UPGRADES:
 		# Mitgebrachtes ist nicht neu, Nachfolger zählen erst, wenn ihr Platz im Laden frei ist.
-		if Progress.UPGRADES[id].level == level and progress.is_unlocked(id) and progress.count(id) == 0:
+		if progress.needed(id) == level and progress.is_unlocked(id) and (progress.count(id) == 0 or Progress.UPGRADES[id].has("levels") and not progress.is_maxed(id)):
 			fresh.append(id)
 	# Mehrere Stufen auf einmal: eine Feier für alle.
 	if not _banners.is_empty() and _banners.front().has("steps"):

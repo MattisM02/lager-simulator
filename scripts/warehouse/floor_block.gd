@@ -15,7 +15,12 @@ const SIGN_SIZE := Vector2(0.62, 0.27)
 const SIGN_RANGE := 34.0
 
 static var _mesh: ArrayMesh
-static var _sign: ArrayMesh
+## Schiefhängen der drei Schilder in Grad, leicht und mittel mitgenommen (Wear.is_medium).
+const TILTS: Array = [[0.0, 0.8, -0.5], [-6.0, 1.2, 3.0]]
+## Gabelspitzen und Paletten haben die Schilder der zweiten Fassung getroffen: Platz, Höhe, Tiefe, Druck.
+const DENTS: Array = [[0, -0.1, 0.2, 0.05], [2, 0.08, -0.24, 0.035]]
+
+static var _sign: Array[ArrayMesh] = []
 static var _sign_site := -1
 static var _strips: ArrayMesh
 
@@ -38,7 +43,12 @@ func tag_height() -> float:
 static func model() -> ArrayMesh:
 	if _mesh == null:
 		var geo := Geo.new()
-		var white := Geo.paint(Color(0.92, 0.92, 0.88))
+		# Dieselbe abgefahrene Bodenfarbe wie die Linien der Halle
+		var white := ShaderMaterial.new()
+		white.shader = load("res://assets/shaders/floor_paint.gdshader")
+		white.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
+		white.set_shader_parameter("color", Color(0.9, 0.9, 0.88))
+		white.render_priority = -4
 		for side: float in [-1.0, 1.0]:
 			geo.box(white, Vector3(LENGTH + 0.08, 0.004, 0.06), Vector3(0, 0.004, side * (DEPTH / 2 + 0.05)))
 		for i in PER_LEVEL + 1:
@@ -48,19 +58,28 @@ static func model() -> ArrayMesh:
 
 
 ## Je Platz ein Schild an zwei Drähten, quer zur Reihe, damit man die Nummern beim Durchfahren liest.
-static func _sign_mesh() -> ArrayMesh:
+static func _sign_mesh(medium: bool) -> ArrayMesh:
 	if _sign_site != Site.current:
 		_sign_site = Site.current
-		var geo := Geo.new()
+		_sign = [_build_signs(0), _build_signs(1)]
+	return _sign[int(medium)]
+
+
+static func _build_signs(level: int) -> ArrayMesh:
+	var geo := Geo.new()
+	Wear.build(level == 1, func() -> void:
 		var wire := Geo.material(Color(0.25, 0.26, 0.28), 0.5)
 		var blue := Geo.paint(Site.color("sign"))
 		for place in PER_LEVEL:
 			var x := (place - 1) * PLACE_STEP
-			geo.box(blue, Vector3(0.014, SIGN_SIZE.y, SIGN_SIZE.x), Vector3(x, SIGN_Y, 0), Vector3.ZERO, 0.004)
+			var tilt: float = TILTS[level][place]
+			geo.box(blue, Vector3(0.014, SIGN_SIZE.y, SIGN_SIZE.x), Vector3(x, SIGN_Y, 0), Vector3(tilt, 0, 0), 0.004)
 			for side: float in [-1.0, 1.0]:
-				geo.rod(wire, 0.004, Vector3(x, SIGN_Y + SIGN_SIZE.y / 2, side * 0.25), Vector3(x, Hall.HEIGHT - 0.1, side * 0.25), 4)
-		_sign = geo.mesh()
-	return _sign
+				geo.rod(wire, 0.004, Vector3(x, SIGN_Y + SIGN_SIZE.y / 2 - side * 0.25 * sin(deg_to_rad(tilt)), side * 0.25), Vector3(x, Hall.HEIGHT - 0.1, side * 0.25), 4)
+		if level == 1:
+			for hit: Array in DENTS:
+				geo.dent(Vector3((hit[0] - 1) * PLACE_STEP + 0.007, SIGN_Y + hit[1], hit[2]), 0.09, Vector3(-hit[3], 0, 0)))
+	return geo.mesh()
 
 
 ## Eine schmale Leuchte über der Reihe, an denselben Drähten wie die Schilder.
@@ -88,7 +107,8 @@ func _ready() -> void:
 	_signs.name = "Signs"
 	add_child(_signs)
 	var plates := MeshInstance3D.new()
-	plates.mesh = _sign_mesh()
+	var medium := Wear.is_medium(Vector2(global_position.x, global_position.z), 7)
+	plates.mesh = _sign_mesh(medium)
 	plates.layers = Layers.INDOOR
 	plates.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	plates.visibility_range_end = SIGN_RANGE
@@ -96,7 +116,8 @@ func _ready() -> void:
 	for place in PER_LEVEL:
 		var at := Vector3((place - 1) * PLACE_STEP, 0, 0)
 		for side: float in [-1.0, 1.0]:
-			var label := Geo.sign_text(_signs, place_name(place), at + Vector3(side * 0.0085, SIGN_Y, 0), 0.19, Color.WHITE, side * 90.0)
+			var label := Geo.sign_text(_signs, place_name(place), at + Vector3(side * 0.0085, SIGN_Y, 0), Lettering.RACK, Color.WHITE, side * 90.0)
+			label.rotation_degrees.z = -side * TILTS[int(medium)][place]
 			label.visibility_range_end = SIGN_RANGE
 	_build_tag()
 	show_light()

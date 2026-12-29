@@ -17,7 +17,7 @@ var _kind := &"normal"
 var _clock := 0
 var _seen_news := {}
 var _extras := 0
-var _wait := 0
+var _pause := 0
 var _fresh_start := false
 ## Sekunden mal Leute: da, beschäftigt, und ohne Auftrag, obwohl noch einer offen ist (dann fehlt Ware). Besondere und eilige Aufträge zählen nicht: Die lässt es dem Spieler.
 var _crew_there := 0
@@ -118,16 +118,16 @@ func _turn() -> void:
 		_shipped = own
 		_fresh_start = true
 		var storing := _storing_time() if _fresh() else 0.0
-		_wait = roundi((storing + (span + storing) * float(_means_of.idle) / (1.0 - float(_means_of.idle))) * 60.0)
+		_pause = roundi((storing + (span + storing) * float(_means_of.idle) / (1.0 - float(_means_of.idle))) * 60.0)
 		_release()
-	if _wait > 0:
-		_wait -= 1
+	if _pause > 0:
+		_pause -= 1
 		_still = _clock
 		if _player.vehicle and absf(_player.vehicle.speed) > 0.05:
 			_move(&"brake")
 		else:
 			_release()
-		if _wait == 0:
+		if _pause == 0:
 			_store_one()
 			if _fresh_start:
 				_begun = _clock
@@ -139,7 +139,7 @@ func _turn() -> void:
 		_sold_out += 1
 		# Es fehlt Ware: Solange der Wareneingang voll steht, kommt keine. Also einlagern statt warten.
 		if _fresh():
-			_wait = roundi(_storing_time() * 60.0)
+			_pause = roundi(_storing_time() * 60.0)
 	_play()
 	var mover: PhysicsBody3D = _player.vehicle if _player.vehicle else _player
 	if step.is_empty() or not (step.at as Vector3).is_finite() or mover.global_position.distance_to(_stood) > 2.0:

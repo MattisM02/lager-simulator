@@ -23,19 +23,11 @@ var _display := VehicleScreen.create(Vector2(0.105, 0.14))
 
 func _build() -> void:
 	title = "BT"
-	price = Balance.PALLET_JACK.price
-	max_forward = Balance.PALLET_JACK.forward
-	max_reverse = Balance.PALLET_JACK.reverse
-	acceleration = Balance.PALLET_JACK.acceleration
-	braking = Balance.PALLET_JACK.braking
-	coasting = 1.6
+	_set_drive(Balance.PALLET_JACK)
 	wheelbase = 1.75
 	axle_z = 1.05
 	tracks = [Vector3(0, -0.8, 0.09), Vector3(-0.33, -0.95, 0.045), Vector3(0.33, -0.95, 0.045)]
 	shades = [Rect2(-0.72, -1.5, 1.44, 2.1), Rect2(-0.55, -1.2, 1.1, 1.0), Rect2(-0.4, 0.1, 0.34, 1.3), Rect2(0.06, 0.1, 0.34, 1.3)]
-	max_steer = deg_to_rad(78.0)
-	steer_speed = deg_to_rad(170.0)
-	grip = 3.4
 	seat = Vector3(0, 0.16, -0.24)
 	lean = 0.12
 	# Zurückgelehnt an das Polster: So liegt das Lenkrad im Bild und nicht darunter.
@@ -120,8 +112,15 @@ func _build() -> void:
 	handle.box(dark, Vector3(0.14, 0.05, 0.2), Vector3.ZERO, Vector3.ZERO, 0.02)
 	for side: float in [-1.0, 1.0]:
 		handle.box(teal, Vector3(0.065, 0.065, 0.13), Vector3(side * 0.16, 0, 0), Vector3.ZERO, 0.025)
+	# Nabe mit Tasten für Gabel und Hupe, Fahrschalter unter beiden Daumen
+	handle.box(dark, Vector3(0.12, 0.03, 0.07), Vector3(0, 0.03, 0.045), Vector3(12, 0, 0), 0.01)
+	VehiclePrint.put(handle, "tasten_lenker", 0.032, Vector3(0, 0.0462, 0.0485), Vector3(-78, 0, 0))
+	for side: float in [-1.0, 1.0]:
+		handle.box(dark, Vector3(0.05, 0.03, 0.05), Vector3(side * 0.105, 0.02, 0.01), Vector3(0, 0, side * -10), 0.008)
+		handle.box(steel, Vector3(0.018, 0.014, 0.034), Vector3(side * 0.115, 0.042, 0.02), Vector3(18, 0, side * -10), 0.005)
 	handle.instance(_wheel)
-	hands = [_grip(_wheel, Vector3(-0.16, 0.02, 0)), _grip(_wheel, Vector3(0.16, 0.02, 0))]
+	hands = [_grip(body, Vector3.ZERO), _grip(body, Vector3.ZERO)]
+	_hold_wheel(_wheel, 38.0, 0.0, 0.163, 0.022, 0.2)
 
 	var forks := Geo.new()
 	var paint := Wear.lacquer(fork_color, 0.0, {"reach": 0.3, "tender": 1.2, "salt": salt, "rubbed": Vector2(0.75 + reach, 1.45 + reach)})
@@ -131,7 +130,15 @@ func _build() -> void:
 		forks.hull(steel, [Vector2(1.38, 0.047), Vector2(1.38, 0.094), Vector2(1.43, 0.09), Vector2(1.5, 0.066), Vector2(1.5, 0.05)],
 				0.158, Vector3(side, 0, reach), 0.004, 0.004)
 		forks.box(steel, Vector3(0.05, 0.003, 1.0 + reach), Vector3(side, 0.0955, 0.86 + reach / 2))
+		# Stange des Hubzylinders, Schweißnaht und Verschraubung am Gabelrücken
+		var out := signf(side)
+		forks.cylinder(Geo.material(Color(0.8, 0.82, 0.85), 0.12, 1.0), 0.012, 0.16, Vector3(out * 0.33, 0.32, 0.215), Vector3.ZERO, -1.0, 12)
+		forks.box(steel, Vector3(0.07, 0.05, 0.05), Vector3(out * 0.32, 0.235, 0.21), Vector3.ZERO, 0.01)
+		forks.rod(paint, 0.008, Vector3(side - 0.075, 0.097, 0.234), Vector3(side + 0.075, 0.097, 0.234), 6)
+		for x: float in [-0.05, 0.05]:
+			forks.cylinder(steel, 0.011, 0.01, Vector3(side + x, 0.19, 0.233), Vector3(90, 0, 0), -1.0, 6)
 	forks.box(paint, Vector3(0.6, 0.2, 0.06), Vector3(0, 0.15, 0.2), Vector3.ZERO, 0.015)
+	VehiclePrint.put(forks, "quetschgefahr", 0.045, Vector3(0, 0.17, 0.2315))
 	forks.instance(fork)
 	Geo.collider(self, Vector3(0.78, 1.0, 1.24), Vector3(0, 0.56, -0.44))
 
@@ -169,17 +176,67 @@ func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> v
 		hull.box(light, Vector3(0.2, 0.036, 0.012), Vector3(side * 0.2, 0.722, -1.066), Vector3(-30, side * -6, side * 14), 0.006)
 	# Plakette für den Akku
 	hull.cylinder(Geo.material(Color(0.86, 0.87, 0.88), 0.5), 0.075, 0.006, Vector3(0.2, 0.56, -1.079), Vector3(94.8, 0, 0), -1.0, 32)
-	Geo.sign_text(body, "Li-Ion", Vector3(0.2, 0.56, -1.0855), 0.055, Color(0.05, 0.05, 0.05), 180.0)
-	Geo.sign_text(body, "NORDHUB", Vector3(-0.15, 0.47, -1.092), 0.06, Color(0.05, 0.05, 0.05), 180.0)
+	VehiclePrint.put(hull, "liion", 0.145, Vector3(0.2, 0.56, -1.0845), Vector3(4.8, 180, 0))
+	VehiclePrint.put(hull, "nordhub_dunkel", 0.075, Vector3(-0.13, 0.47, -1.0895), Vector3(4.8, 180, 0))
 	for i in 7:
 		hull.box(rubber, Vector3(0.68, 0.012, 0.02), Vector3(0, 0.164, -0.42 + i * 0.065))
 	hull.rod(steel, 0.014, Vector3(-0.3, 0.8, -0.98), Vector3(-0.3, 1.05, -0.98))
 	hull.box(dark, Vector3(0.13, 0.19, 0.03), Vector3(-0.3, 1.12, -0.97), Vector3(-25, 0, 0), 0.01)
 	hull.box(Geo.material(Color(0.02, 0.09, 0.14), 0.25, 0.0, 0.6), Vector3(0.105, 0.14, 0.004), Vector3(-0.3, 1.127, -0.953), Vector3(-25, 0, 0))
 	for side: float in [-1.0, 1.0]:
-		Geo.sign_text(body, number, Vector3(side * 0.383, 0.62, -0.72), 0.16, Color(0.03, 0.03, 0.03), side * 90.0)
-	Geo.sign_text(body, "NORDHUB", Vector3(0, 0.5, 0.197), 0.1, Color(0.85, 0.86, 0.87))
-	Geo.sign_text(body, "max. 2.000 kg", Vector3(0, 0.4, 0.197), 0.045, Color(0.85, 0.86, 0.87))
+		VehiclePrint.number(hull, number, 0.13, Vector3(side * 0.382, 0.63, -0.72), Vector3(0, side * 90, 0))
+	VehiclePrint.put(hull, "nordhub_hell", 0.1, Vector3(0, 0.51, 0.197))
+	VehiclePrint.put(hull, "max_2000", 0.05, Vector3(0, 0.42, 0.197))
+	_signs(hull)
+	_fittings(hull, dark, steel, rubber)
+
+
+## Vorgeschriebene Schilder, dort wo sie an echten Geräten kleben.
+func _signs(hull: Geo) -> void:
+	VehiclePrint.put(hull, "typenschild", 0.07, Vector3(-0.155, 0.65, 0.197))
+	VehiclePrint.put(hull, "warnung_fuss", 0.065, Vector3(0.12, 0.65, 0.197))
+	VehiclePrint.put(hull, "verbot_mitfahren", 0.065, Vector3(0.2, 0.65, 0.197))
+	VehiclePrint.put(hull, "pruefung", 0.055, Vector3(-0.382, 0.73, -0.6), Vector3(0, -90, 0))
+	VehiclePrint.put(hull, "pruefung", 0.055, Vector3(0.382, 0.73, -0.6), Vector3(0, 90, 0))
+	VehiclePrint.put(hull, "warnung_strom", 0.06, Vector3(0.382, 0.72, -0.9), Vector3(0, 90, 0))
+
+
+## Was am Gerät hängt, klemmt und angeschraubt ist: Schläuche, Hubzylinder, Handscanner, Schrauben.
+func _fittings(hull: Geo, dark: Material, steel: Material, rubber: Material) -> void:
+	var chrome := Geo.material(Color(0.8, 0.82, 0.85), 0.12, 1.0)
+	for side: float in [-1.0, 1.0]:
+		# Hubzylinder neben der Gabel; die blanke Stange gehört zur Gabel und fährt hinein.
+		hull.cylinder(dark, 0.024, 0.24, Vector3(side * 0.33, 0.46, 0.215))
+		hull.cylinder(steel, 0.028, 0.02, Vector3(side * 0.33, 0.345, 0.215))
+		hull.hose(rubber, 0.008, [Vector3(side * 0.33, 0.57, 0.215), Vector3(side * 0.31, 0.63, 0.225), Vector3(side * 0.25, 0.6, 0.212), Vector3(side * 0.24, 0.56, 0.18)])
+		# Verschraubung der Rückwand und der Haube
+		for y: float in [0.28, 0.735]:
+			hull.cylinder(steel, 0.009, 0.008, Vector3(side * 0.355, y, 0.197), Vector3(90, 0, 0), -1.0, 6)
+		for z: float in [-0.98, -0.53]:
+			hull.cylinder(steel, 0.008, 0.008, Vector3(side * 0.381, 0.43, z), Vector3(0, 0, 90), -1.0, 6)
+	# Kabel vom Display am Halter hinab in die Haube
+	hull.hose(rubber, 0.005, [Vector3(-0.3, 1.04, -0.985), Vector3(-0.325, 0.99, -0.99), Vector3(-0.285, 0.92, -0.985), Vector3(-0.31, 0.84, -0.965), Vector3(-0.27, 0.8, -0.95)])
+	# Bedienfeld auf der Haube vor dem Stand
+	hull.box(dark, Vector3(0.15, 0.014, 0.068), Vector3(0.09, 0.812, -0.565), Vector3.ZERO, 0.004)
+	VehiclePrint.put(hull, "tasten", 0.058, Vector3(0.09, 0.8198, -0.565), Vector3(-90, 0, 0))
+	# Handscanner in der Halterung mit Wendelkabel, daneben Klebeband, Stift und Becher in der Ablage
+	hull.box(dark, Vector3(0.07, 0.05, 0.05), Vector3(0.2, 0.85, -0.72), Vector3.ZERO, 0.01)
+	hull.box(rubber, Vector3(0.036, 0.13, 0.042), Vector3(0.2, 0.92, -0.715), Vector3(14, 0, 0), 0.012)
+	hull.box(Geo.material(Color(0.0, 0.4, 0.42), 0.4), Vector3(0.056, 0.045, 0.11), Vector3(0.2, 0.99, -0.72), Vector3(14, 0, 0), 0.014)
+	hull.box(Geo.material(Color(0.03, 0.03, 0.03), 0.9), Vector3(0.042, 0.028, 0.004), Vector3(0.2, 1.004, -0.776), Vector3(14, 0, 0))
+	var coil: Array[Vector3] = []
+	for i in 45:
+		var along := i / 44.0
+		coil.append(Vector3(0.18, 0.88 - 0.05 * sin(along * PI), -0.75).lerp(Vector3(0.09, 0.86 - 0.05 * sin(along * PI), -0.86), along)
+				+ Vector3(0, cos(i * 1.57), sin(i * 1.57)) * 0.009)
+	hull.hose(rubber, 0.0028, coil, 1)
+	hull.ring(Geo.material(Color(0.55, 0.36, 0.16), 0.35), 0.036, 0.022, Vector3(-0.2, 0.835, -0.72))
+	hull.cylinder(Geo.material(Color(0.86, 0.87, 0.88), 0.5), 0.03, 0.09, Vector3(-0.22, 0.868, -0.86), Vector3.ZERO, 0.036, 20)
+	hull.cylinder(rubber, 0.031, 0.002, Vector3(-0.22, 0.9135, -0.86), Vector3.ZERO, -1.0, 20)
+	hull.rod(chrome, 0.004, Vector3(0.12, 0.83, -0.94), Vector3(0.25, 0.83, -0.9), 8)
+	# Ladebuchse mit Klappe
+	hull.box(dark, Vector3(0.012, 0.09, 0.11), Vector3(0.384, 0.62, -0.92), Vector3.ZERO, 0.005)
+	hull.box(steel, Vector3(0.008, 0.012, 0.03), Vector3(0.391, 0.655, -0.92), Vector3.ZERO, 0.002)
 
 
 ## Klemmbrett: der Auftrag, der am besten zur Palette passt. Das Display wiederholt ihn nicht, es zeigt nur den laufenden
@@ -202,3 +259,4 @@ func show_orders(orders: Array[Order], pay := Callable()) -> void:
 
 func _animate(_delta: float) -> void:
 	_wheel.rotation.y = steer * 0.9
+	_hold_wheel(_wheel, 38.0, steer * 0.9, 0.163, 0.022, 0.2)

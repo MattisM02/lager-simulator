@@ -729,3 +729,17 @@ func test_goods_come_where_a_truck_stands() -> void:
 	gone._leave()
 	var there: Truck = _game.hall.trucks[Hall.INBOUND_GATES.find(_game._inbound_gate(_game._free_inbound_slot()))]
 	check(there != gone and there.has_room(), "Die Bestellung wartet auf den Lkw, der weg ist")
+
+
+## Am Betriebsausflug ist das Team weg: Dann braucht auch niemand daraus Hilfe.
+func test_nobody_calls_for_help_when_the_team_is_away() -> void:
+	await _start()
+	var day := _game.day
+	day.arrive()
+	for id: StringName in [&"allein", &"normal"]:
+		day.open_shift(id, &"tempo")
+		day.incidents.today = &"hilfe"
+		day.incidents.step = -1
+		day.minutes = Incidents.starts(day.number) + 1.0
+		await physics_frames(3)
+		check(day.incidents.is_open() == (id == &"normal"), "%s: Hilferuf %s" % [id, day.incidents.is_open()])

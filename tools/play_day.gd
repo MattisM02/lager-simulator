@@ -1,0 +1,180 @@
+extends "res://tools/play_first_order.gd"
+## Spielt ganze Arbeitstage durch: vom Auto zur Tür, umziehen, stempeln, Aufträge packen, ausstempeln, heimfahren.
+## Folgt wie play_first_order.gd nur den Anzeigen und drückt echte Tasten. Misst, wie lange Morgen und Tag dauern.
+##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_day.gd -- <Ordner> [pad] [skip] [kurz] [bilder] [saat=3]
+## skip: Wege am Morgen und Abend überspringen. kurz: Die Uhr springt nach zwei Minuten Arbeit auf kurz vor Feierabend.
+## bilder: Sie springt schon nach fünf Sekunden, für schnelle Bilder von Morgen und Abend.
+
+const DAYS := 2
+## Kommt man so lange nicht vom Fleck, steht im Protokoll, was im Weg ist.
+const STILL := 60 * 20
+const DAY_SIGNS := [&"tuer", &"spind", &"uhr", &"auto", &"personal"]
+
+
+func _run() -> void:
+	await process_frame
+	var args := OS.get_cmdline_user_args()
+	_folder = args[0]
+	_pad = "pad" in args
+	DirAccess.make_dir_recursive_absolute(_folder)
+	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_player = _game.get_node("Player")
+	_player.capture_mouse = false
+	root.add_child(_game)
+	_hud = _game.get_node("Hud")
+	for arg in args:
+		if arg.begins_with("saat="):
+			_game.rng.seed = int(arg.get_slice("=", 1))
+			_game.progress.variety.start(int(arg.get_slice("=", 1)))
+	var day := _game.day
+	day.arrive()
+	var marks := {}
+	day.stepped.connect(func(what: StringName) -> void:
+		marks[what] = _frame / 60.0
+		print("%5.1f s  *** %s um %s" % [_frame / 60.0, what, Day.clock_text(day.minutes)]))
+	for i in 60:
+		await physics_frame
+	var results := []
+	day.ended.connect(func(result: Dictionary) -> void: results.append(result))
+	for number in DAYS:
+		var from := _frame
+		while results.size() == number and _frame - from < 60 * 60 * 20:
+			_frame += 1
+			_watch_still()
+			if ("kurz" in args or "bilder" in args) and day.is_working() and _frame / 60.0 - marks.get(&"stempeln", INF) > (5.0 if "bilder" in args else 120.0):
+				day.minutes = maxf(day.minutes, Balance.DAY_END - 2.0)
+			if _hud._meeting.is_open or _wait_order > 0 or _is_ordering():
+				_choose()
+			elif _hud._day.drive:
+				# Wie ein Mensch: Gas, und bremsen, wenn es vorn enger wird.
+				_move(&"back" if _hud._day.drive._drive.need() > 1.0 else &"forward")
+			elif "skip" in args and not day.is_working():
+				_button(JOY_BUTTON_A, true) if _pad else _key(KEY_ENTER, true)
+			else:
+				if day.is_working() and _frame % 60 == 1:
+					_button(JOY_BUTTON_A, false) if _pad else _key(KEY_ENTER, false)
+				_play()
+			# Bilder nur von den Wegen und dem Anfang der Schicht.
+			_most = 300 if not day.is_working() or day.is_over() or _frame / 60.0 - marks[&"stempeln"] < 4.0 else 0
+			await _note()
+			await physics_frame
+		_release()
+		if results.size() == number:
+			print("TAG %d NICHT GESCHAFFT, steht bei %s, Schritt %s" % [number + 1, _player.global_position, _hud._waypoint.step()])
+			quit(1)
+			return
+		print("Tag %d: Morgen %.1f s, Schicht %.1f s, Abend %.1f s, Bilanz %s" % [number + 1, marks[&"stempeln"] - from / 60.0,
+				marks.get(&"ausstempeln", 0.0) - marks[&"stempeln"], marks[&"heimfahrt"] - marks.get(&"ausstempeln", 0.0), results[-1]])
+		_most = 300
+		for i in 80:
+			await physics_frame
+		await _note(true)
+		_tap("A" if _pad else "E", 3)
+		for i in 4:
+			await physics_frame
+		_release()
+		_press = 0
+		for i in 90:
+			await physics_frame
+		await _note(true)
+	quit()
+
+
+var _wait_order := 0
+
+
+## Fehlt Ware, bestellt es wie ein Mensch: Tab, Kachel anklicken, Tab.
+func _is_ordering() -> bool:
+	return _hud._waypoint.step().get("note", "") == "bestellen" and _game.day.is_working() and _wait_order <= 0
+
+
+func _choose() -> void:
+	_move(&"")
+	if _hud._meeting.is_open:
+		if _frame % 60 == 0:
+			_tap("A" if _pad else "E", 3)
+		return
+	if _wait_order <= 0:
+		_wait_order = 60 * 25
+		_good = _hud._waypoint.step().good
+		print("%5.1f s  bestellt %s" % [_frame / 60.0, _good])
+	_wait_order -= 1
+	match 60 * 25 - _wait_order:
+		10, 200:
+			_game.player.rig.toggle_plan()
+		120, 124:
+			var tile: Control = _hud._plan._goods[_good]
+			var click := InputEventMouseButton.new()
+			click.button_index = MOUSE_BUTTON_LEFT
+			click.pressed = 60 * 25 - _wait_order == 120
+			click.position = tile.get_global_rect().get_center()
+			click.global_position = click.position
+			root.push_input(click, true)
+	if _wait_order > 60 * 25 - 260:
+		return
+	_wait_order = 0
+
+
+var _good := &""
+var _spot := Vector3.INF
+var _still := 0
+
+
+func _watch_still() -> void:
+	var at := _player.global_position
+	_still = _still + 1 if at.distance_to(_spot) < 1.5 else 0
+	if _still == 0:
+		_spot = at
+	if _still != STILL or not _game.day.is_working():
+		return
+	var step := _hud._waypoint.step()
+	print("!!! %.0f s auf der Stelle: %s auf %s, Ziel %s, Schritt %s, Hinweis '%s', Hand %s" % [_frame / 60.0, at, _player.vehicle, step.get("at"), step, _hud._prompt_text.text, _player.carried])
+	print("    Tasten %s, Taste vor %s, Weg %s, Drehung %.2f, Menü %s, Planung %s, Steuerung %s, seitlich %d %s" % [_held, Input.is_action_pressed("move_forward"), _path,
+			_player.rig.yaw, _player.in_menu, _player.rig.is_plan(), _player.has_control(), _aside, _side])
+	for order in _game.orders:
+		print("    Auftrag %d WA %d %s Helfer %d Besonderes %s" % [order.number, order.lane + 1, order.lines, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id)])
+	for vehicle: Vehicle in get_nodes_in_group("vehicles"):
+		print("    %s bei %s, %.0f°, Paletten %s" % [vehicle.title, vehicle.global_position, vehicle.global_rotation_degrees.y, vehicle.loads().map(func(pallet: Pallet) -> Dictionary: return pallet.contents())])
+	for pallet: Pallet in get_nodes_in_group("pallets"):
+		if pallet.global_position.distance_to(at) < 4.0:
+			print("    Palette %s bei %s" % [pallet.contents(), pallet.global_position])
+
+
+## Bei den Handgriffen des Tages zählt jeder Hinweis, sie liegen nie neben Paletten.
+func _means(step: Dictionary) -> bool:
+	# Hände voll, aber es liegt etwas zu viel: erst abstellen.
+	return step.sign in DAY_SIGNS or step.get("wrong", false) and not _player.carried.is_empty() or super(step)
+
+
+func _next_point(to: Vector3) -> Vector3:
+	var ways := _game.crew._grid
+	if not ways.is_usable():
+		ways.scan(_game.hall.floor_rect())
+	var at := _player.global_position
+	if _player.vehicle or not Entrance.covers(at) and at.x < Hall.EAST and at.distance_to(Entrance.HALL_SPOT) > 1.5 and to.y < 0.5:
+		return super(to if to.x < Hall.EAST else Entrance.HALL_SPOT)
+	return to
+
+
+## Zwischenziele an Türen und Treppen: einfach darauf zugehen. Leuchtet eine Taste, drücken.
+func _walk(step: Dictionary) -> void:
+	if step.sign not in DAY_SIGNS:
+		super(step)
+		return
+	# Neben dem eigenen Fahrzeug steht dessen Hinweis, wieder aufsteigen will man nicht.
+	if _strong() and _frame % 20 == 0 and not _hud._prompt_text.text.ends_with("BT fahren") and "saugmaschine" not in _hud._prompt_text.text:
+		_move(&"")
+		_tap(_hud._prompt_key.text, 3)
+		return
+	var next := _next_point(step.at)
+	_look_to(Vector3(next.x, _player.rig.camera.global_position.y - 0.1, next.z))
+	var way := next - _player.global_position
+	var off := wrapf(atan2(-way.x, -way.z) - _player.rig.yaw, -PI, PI)
+	_stuck = _stuck + 1 if _player.global_position.distance_to(_last) < 0.01 else maxi(_stuck - 1, 0)
+	_last = _player.global_position
+	if _stuck > 40:
+		_aside = 60 + randi() % 90
+		_stuck = 0
+		_side = &"left" if _side == &"right" else &"right"
+	_aside -= 1
+	_move(&"forward" if absf(off) < 0.6 and Vector2(way.x, way.z).length() > 0.25 else &"", _side if _aside > 0 else &"")

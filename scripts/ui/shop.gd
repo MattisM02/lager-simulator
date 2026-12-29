@@ -272,7 +272,7 @@ func _seat() -> void:
 	_followed.clear()
 	for id: StringName in Progress.UPGRADES:
 		var before: StringName = Progress.UPGRADES[id].get("after", &"")
-		if before != &"" and _game.progress.count(before) > 0:
+		if before != &"" and _game.progress.is_maxed(before):
 			_followed[before] = id
 	_reveal()
 

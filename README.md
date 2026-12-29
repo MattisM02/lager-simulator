@@ -16,6 +16,10 @@ Spielbarer Prototyp mit einem kompletten Ablauf:
 4. In der Planung (Tab) Ware nachbestellen, Bodenreihen und Fahrzeuge kaufen, die Halle erweitern.
 5. Lieferungen aus dem Wareneingang mit BT oder Stapler auf freie Plätze in den Reihen stellen.
 
+Ein Tag im Lager: Um kurz vor sechs steht man am Auto, geht über die Außentreppe hinein, zieht sich um (E am gelben Spind) und
+stempelt ein. Erst dann laufen Aufträge, Fristen und Personal. Um 15 Uhr ist Feierabend: Angefangenes fertig machen, ausstempeln,
+nach Hause fahren (knapp eine Minute am Steuer, wer ruhig fährt, bekommt 2 % des Tages dazu), Tagesbilanz. Wege am Morgen und Abend überspringt gedrückt gehaltenes Enter (Pad: A). Die Uhr steht oben rechts.
+
 Rundherum:
 - Ausbauten im Laden (U), Lagerstufen, Ziele, Meilensteine und endlose Aufgaben
 - Ladeanzeige über jedem Ausgangstor: je Palette im Lkw ein Feld. Ist er voll, gibt es 10 % Prämie auf den Lohn der Ladung
@@ -29,6 +33,12 @@ Rundherum:
 - Der Laden zeigt je Spalte, was frei ist, und die nächste gesperrte Karte; der Rest kommt mit der Lagerstufe
 - Obst und Gemüse stehen auf Paletten in Reihen am Boden, nie im Regal. Darüber hängen die Platznummern, dazwischen fährt der BT hindurch
 - Jeder Auftrag füllt eine ganze Palette: sieben Lagen, samt Holz 1,82 m hoch
+- Regalware: 63 Artikel, jeder in seiner eigenen Verpackung, liegt im Regal und kommt mit der Lagerstufe ins Sortiment (`scripts/warehouse/packs.gd`). Ein Auftrag ist entweder Obst oder Regalware, das Zeichen auf der Karte sagt es
+- Regalware stapelt man selbst: Vorschau in Grün, Gelb oder Rot mit eigener Form, Q dreht, E setzt, mit leeren Händen nimmt E sie wieder. Es zählen Auflage, Belastbarkeit, Schwerpunkt und Überstand; die ersten drei Paletten sind nachsichtig
+- Schlechte Stapel neigen sich und knarzen, dann fällt nur, was betroffen ist. Heiles hebt man auf, Bruch und Scherben kommen in den Müllbehälter, die Lache saugt die Scheuersaugmaschine auf. Der Auftrag bleibt immer erfüllbar
+- Vor dem Sturz pocht ein roter Rahmen um die Stelle, an der es liegt. Wer entlastet oder beim Fahren langsamer wird, rettet den Stapel
+- Volle, ebene Lagen bringen Trinkgeld, ein dichter, heiler Stapel eine Prämie, im Verband etwas mehr; Eingedrücktes kostet
+- Aufträge mischen mit der Lagerstufe mehr Formen und Sorten und weniger Gleiches
 - Lagerart je Ware: `"store"` in `scripts/warehouse/goods.gd` steht auf `&"boden"` oder `&"regal"`. Regale gibt es zu kaufen, sobald eine Ware hineingehört
 - Lagen, Kisten je Griff, Gangbreite, Sorten und Löhne: benannte Werte in `scripts/game/balance.gd`
 - Die Planung beginnt mit Bodenreihe, BT und Ware; nach dem ersten Auftrag kommen die übrigen Kacheln dazu
@@ -48,7 +58,11 @@ Rundherum:
 - Bestellte Ware zeigt am Boden ihren Platz und zählt herunter, bis der Lkw sie bringt
 - Beim Bauen steht an der Vorschau, warum etwas nicht passt; Flächen, die frei bleiben müssen, sind schraffiert
 - Ein Rahmen zeigt beim Packen die Kiste, um die es geht: grün, wenn der Auftrag sie braucht, rot, wenn nicht
-- Kisten am Boden: überall abstellen und großzügig wieder aufheben, gehalten sammelt E mehrere ein; vom Fahrzeug aus kommt Bestelltes gleich auf die eigene Palette
+- Kisten am Boden: überall abstellen und wieder aufheben, je Druck auf E das eine Teil, das man ansieht; vom Fahrzeug aus kommt Bestelltes gleich auf die eigene Palette
+- Werfen: Kisten fliegen je nach Gewicht 2 bis 4 m. Sauber auf dem nächsten Platz der Palette gelandet zählen sie, hart aufgeprallt gehen sie kaputt; Mitarbeiter treten zur Seite
+- Aufräumen: Stück für Stück, Heiles in die Hände, Kaputtes in den Sack an der Hüfte; der ist schnell voll und wird am Behälter mit einem Griff leer. Zeichen darüber sagen, was wohin gehört, und was hinter Regalen landet, rutscht heraus
+- Falsch Gepacktes kommt mit einem Griff wieder heraus, auch wenn es unten im Stapel steckt
+- BT auf Ruf: Ausbau ab Lagerstufe 7, 12 und 17 (6.000, 25.000, 90.000 €), sobald der Tragegurt voll ausgebaut ist. Der zuletzt gefahrene BT kommt samt Palette; in der letzten Stufe fährt er beim Packen mit und mit leeren Händen schon zur nächsten Ware voraus
 - Bedienhilfen, einzeln abschaltbar: großzügiges Greifen, Lenkhilfe beim Einfahren mit leerer Gabel, Antippen statt Halten, ruhiges Bild. E bremst das Fahrzeug und steigt ab
 - Weiterspielen genau dort, wo man stand oder saß
 - Titelbild mit Weiterspielen, Neu anfangen (der alte Stand bleibt als `spielstand.dat.vorher` liegen), Einstellungen und Beenden
@@ -66,8 +80,12 @@ Rundherum:
 | V / Tab | Ich ↔ dritte Person / Planung von oben |
 | E | einsteigen, absteigen, Kiste nehmen, Kiste abstellen |
 | R / F | Gabel heben (aufnehmen) / senken (absetzen); zu Fuß stellt F die Kiste auf den Boden |
+| Q | Packung drehen, beim Fahrzeug die oberste wieder nehmen |
+| C | BT rufen und wieder anhalten (Ausbau) |
+| Rechte Maustaste | Oberste Kiste werfen: kurz legt sie vor die Füße, länger halten wirft weiter (Gamepad: Steuerkreuz rechts) |
 | 1 2 3 | Stapler: Gabel auf Regalebene |
 | Leertaste | springen, im Fahrzeug bremsen |
+| G | Hupe von BT und Stapler (Gamepad: LB und RB zusammen) |
 | U | Laden mit Ausbauten, Meilensteinen und Umzug |
 | Strg+Z | in der Planung: letzten Kauf oder Abriss zurücknehmen |
 | F1 | Hinweise in Worten statt in Zeichen, in der Planung dazu Ziffern auf den Kacheln und Zahlen je Ausgang |
@@ -102,9 +120,49 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 - Einzelne Tests: hinten `-- <Teil des Namens>` anhängen
 - Spielszenen fotografieren: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/tour.gd -- entwuerfe/<ordner>`
 - Grafik vergleichen: `godot --path . --audio-driver Dummy --screen 1 --resolution 1920x1080 -s res://tools/gallery.gd -- entwuerfe/<ordner>` zeigt ein volles Lager aus festen Blickwinkeln und misst je Bild Draw Calls, Dreiecke und Grafikzeit (`stufe=0..2`, `standort=0..4`, `regen=1`, `nur=halle,hof`)
+- Neue Verpackung: Zeile in `Packs.CATALOG`, Zeile in `PackModels.LOOKS`, dann `godot --path . --audio-driver Dummy --screen 1 -s res://tools/pack_prints.gd` und einmal `--headless --import`; `tools/pack_show.gd` fotografiert das Sortiment
 - Fotos der Standorte für Umzug und Startbild: `godot --path . --audio-driver Dummy --screen 1 --resolution 1280x720 -s res://tools/postcards.gd -- assets/sites`
 - Leistung messen: `godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/benchmark.gd` – ohne VSync durch die anspruchsvollsten Szenen eines vollen Lagers. Hinten `-- halle regen` nur einzelne Szenen, `-- mittel 1080p` andere Einstellungen. „Eigen“ ist die Rechenzeit des Spiels selbst (Skript, Physik, Zeichnen), ohne fremde Last
-- Zwei Fassungen vergleichen: abwechselnd je mehrere Läufe mit `-- werte=alt1.csv` schreiben, dann `godot --headless --path . -s res://tools/benchmark_compare.gd -- alt=alt1.csv,alt2.csv neu=neu1.csv,neu2.csv`. Mit festem Bildschritt zeigt jeder Lauf dieselben Bilder; je Bild zählt der schnellste, so fallen Störungen anderer Programme heraus
+- Zwei Fassungen vergleichen: abwechselnd je mehrere Läufe mit `-- werte=alt1.csv` schreiben, dann `godot --headless --path . -s res://tools/benchmark_compare.gd -- alt=alt1.csv,alt2.csv neu=neu1.csv,neu2.csv`. Mit festem Bildschritt zeigt jeder Lauf dieselben Bilder; je Bild zählt der schnellste, so fallen Störungen anderer Programme heraus; daneben steht der Median der einzelnen Läufe ohne diese Bereinigung
+- Eigene Szene messen: eine Datei in `tools/benchmark_scenes/` genügt, siehe `tools/benchmark_scene.gd`
+- Geräusche: Lautstärke, Reichweite und Streuung stehen in den zwei Tabellen oben in `scripts/lib/noises.gd`. Ein Geräusch austauschen: Datei in `assets/sounds` ersetzen; eine Variante mehr: die nächste Nummer dazulegen. Neu bauen mit `python tools/make_sounds.py <Ordner>`
+- Mischung: `scripts/lib/sound_mix.gd`. `GROUPS` sagt, wie schnell etwas mit der Entfernung leiser wird, `WALL_DB` und `RACK_SHARE`, was Wand und Regal wegnehmen, `VITAL` und `DUCK`, was die Umgebung kurz zurückdrängt. Neue Geräusche in `MEMBERS` eintragen, sonst gelten sie als „arbeit“.
+- 5.1 und 7.1: Godot folgt der Lautsprecher-Einstellung von Windows. Den Basskanal speist es immer mit dem vollen, ungefilterten Signal; deshalb senkt ein Filter auf dem Gesamtbus dort den Bass. Kanäle nachmessen: `tools/speaker_check.gd`.
+- Fertig, aber noch nicht eingebaut. Kurzes mit `Noises.play(Knoten, &"name", Ort, dB, Tonhöhe)`, Schleifen mit `Noises.loop` und `Noises.set_level`; ohne Angabe bleiben dB und Tonhöhe weg:
+
+| Geräusch | Wohin damit |
+| --- | --- |
+| `bottles_break` | mehrere Flaschen auf einmal, statt vieler `Spills.smash` beim Einsturz |
+| Packungen: `put_*`, `drop_*`, `slide_*`, `creak`, `wobble`, `collapse` | nie einzeln, immer über `PackNoises`: `hit(Knoten, Ware, Ort, Tempo)` bei jedem Aufsetzen oder Aufprall (0,5 = sanft abgesetzt, ab 1,6 m/s hart; Gewicht kommt aus dem Sortiment), `slide(…)` und `wobble(Knoten, Ort, 0…1)` in jedem Bild, solange es rutscht oder wankt, `collapse(Knoten, Ort, Waren)` einmal je Einsturz (`false` dahinter, wenn jede Packung ihren Aufprall selbst meldet) |
+| `layer_full` | eine Lage ist voll |
+| `sweep` | Besenstrich beim Zusammenkehren |
+| `bin_throw`, `bin_glass` | Karton oder Scherben in die Tonne |
+| `jack_answer` | `Summon._answer`, statt `horn`; ohne −13 dB, Absage mit Tonhöhe 0,7 |
+| `jack_drive` | Schleife am BT, solange `vehicle.pilot` gesetzt ist, statt `motor`; Tonhöhe und Pegel mit dem Tempo |
+| `jack_stop` | der gerufene BT ist da und hält |
+| `clank` | Gabelklick unter der Palette in `Vehicle` (Einrasten), statt `wood`: −14 dB, Tonhöhe 1,4 |
+| `pallet_up` | `Vehicle.grab`, statt `wood`: −4 dB |
+| `door_open`, `door_close` | `SwingDoor` geht auf, fällt zu (Holz, Stahl mit Tonhöhe 0,85) |
+| `glass_door` | `SwingDoor` mit `Kind.GLASS` |
+| `locker_open`, `locker_close`, `clothes` | `Day._change`: Spind auf, Umziehen, am Ende zu |
+| `punch_clock` | `Entrance.punch`, beim Kommen und Gehen |
+| `stair` | Schritte auf der Metalltreppe, statt `step` |
+| `coffee` | Automat in der Kantine |
+| `canteen` | Schleife in der Kantine |
+| `lights_on` | morgens vor dem ersten Schritt in die Halle, unter der Decke |
+| `meeting` | Schleife in der Mitte des Kreises, solange das Team wartet und redet; während der Ansage aus |
+| `agree` | nach der Ansage einmal, nach 0,6 s noch einmal leiser. Danach `meeting` 4 s lang ausblenden und alle losgehen lassen, ihre Schritte kommen von selbst. Kein Klatschen, kein Ruf |
+| `shift_bell` | Beginn und Ende der Pause, hoch an der Hallenwand |
+| `office` | Schleife im Büro oben; der Hallenklang ist darin schon gedämpft enthalten |
+| `typing`, `chair` | am Schreibtisch, ab und zu; `chair` beim Hinsetzen und Aufstehen |
+| `keys`, `car_door`, `car_start` | Feierabend am Auto, in dieser Reihenfolge |
+| `car_inside` | Heimfahrt, ohne Ort (`HallSounds._flat`) |
+| `blinker` | Heimfahrt, 3 s vor dem Abbiegen |
+| `rain_car`, `wipers` | Heimfahrt bei Regen |
+
+- Tageszeit: `HallSounds.daytime` auf `morgen`, `betrieb`, `pause` oder `feierabend` setzen, der Klang läuft weich nach. Wie viel Betrieb zu hören ist, folgt der Zahl der Leute.
+- Geräusche ohne Ohren prüfen: `python tools/check_sounds.py` findet Knackser, Gleichanteil, Übersteuern, schlechte Schleifennähte, falsche Lautheit und überflüssige Varianten.
+- Hörprobe aus dem laufenden Spiel aufnehmen, ohne dass etwas zu hören ist: `godot --headless --audio-driver Dummy --path . -s res://tools/sound_walk.gd -- <Datei.wav>`
 - Haupt-Branch: `main` (PR + Squash-Merge, grüne CI „tests").
 - Das Spiel hieß früher „Lager Simulator“. Spielstand und Einstellungen liegen weiter in dessen Ordner (`custom_user_dir_name` in `project.godot`); nicht umbenennen, sonst sind sie weg
 - Logo neu zeichnen: `python tools/logo.py assets/fonts/Barlow-Bold.ttf <Ordner>` (SVG, braucht `fonttools`)
@@ -112,8 +170,15 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 Ein neuer Test ist eine Methode `test_*` in `tests/<name>_test.gd` (`extends TestCase`).
 Engine-Fehler und Warnungen machen einen Test ebenfalls rot.
 
+Arbeitstag: `scripts/day/` (`day.gd` Ablauf, `entrance.gd` Gebäude, `rooms.gd` Einrichtung, `office.gd` Chefbüro, `pinboard.gd` Pinnwand, `meeting.gd` Stehkreis, `swing_door.gd` Türen, `drive.gd` Heimfahrt als Rechnung, `drive_scene.gd` ihre Welt, `drive_stands.gd` Feldweg und Stände, `ui/drive_view.gd` Bild und Tasten; Werte `DRIVE_*`, `incidents.gd` kleine Vorfälle; Werte `INCIDENT_*`),
+Anzeige in `scripts/ui/day_view.gd` und `meeting_view.gd`. Eine neue Ansage ist eine Zeile in `briefing.gd` (FOCUS), ein neuer Tag eine in `variety.gd` (DAYS), ein neuer Aushang eine in `pinboard.gd` (NOTES), ein Vorfall eine in `incidents.gd` (LIST), eine Gelegenheit unterwegs eine in `drive.gd` (CHANCES);
+Zeiten in `balance.gd` unter „Arbeitstag". Ganze Tage spielt `tools/play_day.gd`, Bilder der Räume macht `tools/day_pictures.gd`, eine Aufnahme aller Raumgeräusche samt Heimfahrt `tools/day_sounds.gd`.
+
+Mehrspieler: Tag, Uhr, Ansage und Ziel liegen nur in `Day`. Der Host schickt `day.shared()`, der Gast ruft damit `day.follow()`. Entschieden wird allein beim Host: `open_shift()`, `_stamp_out()`, `go_on()`. Die Heimfahrt fährt jeder für sich (`Drive` ist je Tag für alle gleich). Den Zuschlag zahlt `come_home(calm)`, gemeinsam also nur beim Host; `go_on()` erst, wenn alle zu Hause sind.
+
 ## Gameplay einstellen
 Tempo, Preise, Löhne, Auftragsraten und Ausbauten stehen alle in `scripts/game/balance.gd`: Zahl ändern, Spiel neu starten.
+Stapelregeln (leicht und normal), Einrasten, Bruch, Prämien und die Mischung der Aufträge stehen dort unter „Regalware“.
 Reichweite, Zielkegel, Puffer und Lenkhilfe stehen in `scripts/player/assist.gd`.
 Ziele und Aufgaben stehen oben in `scripts/game/progress.gd`, Ein- und Verkaufspreise der Waren in `scripts/warehouse/goods.gd`.
 Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung andere Zahlen erwarten.
@@ -126,7 +191,7 @@ Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung 
 - Geworfene Kisten: Trifft eine hart auf eine Palette, muss nur `pallet.jolted = true` gesetzt werden, dann ist „Zerbrechlich“ verspielt wie nach einem Anstoßen
 - Jeder Standort arbeitet anders (`PLACES` in derselben Datei): Hafen mit vielen Sorten und Stapelfolge, Güterbahnhof mit drei Aufträgen auf einmal zum selben Tor, Flughafen mit Abholfenstern und mehr Eile, Autobahnkreuz mit empfindlicher Ware
 - Fristen von Doppelfuhre und Abholfenster: `PAIR_TIMES` und `WINDOW_TIMES` in `balance.gd`, dahinter das Ziel `DEADLINE_EASY`/`DEADLINE_HARD`
-- Anschluss an den Arbeitstag, in `Game._ready` nach `_announce_variety()`: `progress.variety.clocked = false` und bei `day.began` einmal `progress.variety.next_day(wahl)`. Zur Wahl steht `progress.variety.offers(progress.variety.day + 1)`; ohne Wahl gilt der erste Vorschlag. Fällt die Wahl erst in der Besprechung: `begin_day(progress.variety.day, wahl)`. `quirk_watch.run_clocks(delta)` gehört in `_run_shift`, dann ruhen alle Fristen vor und nach der Schicht
+- Der Arbeitstag gibt den Takt vor: `Day.season()` ist der Tag der Langzeitkurve, `Day.open_shift(tag, schwerpunkt)` beginnt ihn nach der Ansage. Alle Fristen laufen nur in der Schicht (`Game._run_shift`).
 - Kurve ausrechnen, ohne zu spielen: `godot --headless --path . -s res://tools/curve.gd -- stunden=50 liste`. Zeigt je Spielertyp Einkommen, Käufe, Neues und die längste Strecke ohne Neues; Annahmen oben in `tools/curve_model.gd`
 - Den Bot mit Besonderheiten spielen lassen: `tools/play_first_order.gd -- <ordner> auftraege=10 saat=1 besonders typ=normal tag=zwilling`; Bilder der Anzeige: `tools/quirk_pictures.gd -- <ordner>`
 - Den Bot Stunden am Stück spielen lassen, mit Einkaufen, Ausbauen, Personal und Umzug: `tools/play_long.gd -- <ordner> stunden=4 typ=normal saat=1`. Er kauft nach derselben Regel wie die Rechnung; was nachgestellt ist, steht oben in der Datei
@@ -161,7 +226,7 @@ Begriffe, damit alles gleich heißt:
 „WE 1“ und „WA 2“ bleiben in beiden Sprachen, denn so steht es an den Toren.
 
 ## Ordner
-- `assets/textures/HERKUNFT.md` nennt Quelle und Lizenz der Texturen
+- `assets/textures/HERKUNFT.md` nennt Quelle und Lizenz der Texturen, `assets/sounds/HERKUNFT.md` die der Geräusche
 - `assets/fonts/HERKUNFT.md` nennt Quelle und Lizenz der Schriften: Asap für Text und Zahlen, Barlow für Überschriften und Halle, beide OFL. Schriften und Größen stehen an einer Stelle in `scripts/ui/ui.gd`
 - `scenes/` Szenen, `scripts/` Spiel-Code, `assets/` Modelle, Texturen, Töne
 - `tests/` Test-Runner und Tests, `tools/` Entwickler-Werkzeuge

@@ -15,12 +15,14 @@ const LIST := "\\[\"[^\"]*\"(, \"[^\"]*\")+\\]"
 ## Nach diesen Anfängen steht kein Text für den Spieler: Namen von Knoten, Dateien, Gruppen, Schilder an der Wand.
 const SILENT := "(&|\\^|\\$|%|@\\w+\\(|\\b(instance|collider|get_node\\w*|has_node|find_child\\w*|load|set_shader_parameter|is_action\\w*" \
 		+ "|get_action\\w*|assert|push_\\w+|print\\w*|get_setting|get_environment|has_section_key|set_meta|get_meta|has_meta|add_theme_\\w+|get_theme_\\w+" \
-		+ "|_?sign_text|_?floor_text|_?wall_text|name :?=|compile|create_from_string|connect|emit_signal)\\(?[^\"]*)$"
+		+ "|_?sign_text|_?floor_text|_?wall_text|name :?=|compile|create_from_string|connect|emit_signal|add_task|contains)\\(?[^\"]*)$"
 ## Was in der Halle steht, bleibt deutsch: Das Lager steht in Deutschland. Auch Namen von Leuten, Firmen und Tasten im Code.
-const STAYS: Array[String] = ["Sauber fahren zahlt %s", "%d m ohne Anstoßen", "NORDHUB", "Pick’n Pack", "ALPHA", "VERTEX +=", "VERTEX.", "WA 3 EXPRESS", "Lager Simulator", "Lager ", "Version %s",
+const STAYS: Array[String] = ["Kistenbach", "Hofladen", "Eis", "Flohmarkt", "Blumen", "Zu verschenken", "Sauber fahren zahlt %s", "%d m ohne Anstoßen", "NORDHUB", "WA 3 EXPRESS", "Pick’n Pack", "Lager Simulator", "Lager ", "Version %s", "Spielstand", "Baustelle", "EyeBlinkTop", "EyeBlinkBottom", "Eye", "MouthCorner", "Cheek", "InnerEyebrow", "OuterEyebrow", "ALPHA", "VERTEX.", "VERTEX +=", "Lager Simulator", "Lager ", "Version %s",
 	"Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami", "Deutsch", "English", "WASD", "€/s", "Bold", "Medium", "TooltipPanel", "TooltipLabel"]
-## Gemalte Schilder, Gebäude und Lkw stehen in Großbuchstaben unter warehouse/.
-const PAINTED := "res://scripts/warehouse"
+## Gemalte Schilder, Gebäude und Lkw stehen in Großbuchstaben unter warehouse/, die der Räume in rooms.gd.
+const PAINTED: Array[String] = ["res://scripts/warehouse", "res://scripts/day/rooms.gd"]
+## Aufdrucke auf den Verpackungen, von erfundenen Marken.
+const PRINTS := "res://scripts/warehouse/pack_models.gd"
 
 
 func _initialize() -> void:
@@ -111,9 +113,11 @@ static func texts() -> Array[Dictionary]:
 					continue
 				var before := row.left(found.get_start())
 				if not call.search(before):
+					if file == PRINTS or file.ends_with("/worker_face.gd") or file.contains("/road/"):
+						continue
 					var bare := form.sub(raw, "", true)
 					if not german.search(bare) and not is_small_text(row, found.get_start()) or silent.search(before) or ClassDB.class_exists(raw) or raw.begins_with("Bip01") \
-							or file.begins_with(PAINTED) and raw == raw.to_upper():
+							or PAINTED.any(file.begins_with) and raw == raw.to_upper():
 						continue
 				result.append({"file": file.trim_prefix("res://"), "line": at, "raw": raw, "text": _plain(raw)})
 	return result

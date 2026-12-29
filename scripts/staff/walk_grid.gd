@@ -15,16 +15,32 @@ var _ready_once := false
 var _racked := {}
 var _racks: Array[Node] = []
 var _body := BoxShape3D.new()
+## Felder mit einer Lache und der Stand, von dem sie sind.
+var _wet := {}
+var _spills_seen := 0
 
 
-func _init() -> void:
-	_body.size = HEAD_ROOM
+## Was als Hindernis gilt, und wer dabei nicht zählt.
+var _mask := Layers.WORLD
+var _pace := PER_FRAME
+var skip: Array[RID] = []
+
+
+## room: So viel Platz braucht, wer hier unterwegs ist; per_frame: Felder je Bild.
+func _init(room := HEAD_ROOM, mask := Layers.WORLD, per_frame := PER_FRAME) -> void:
+	_body.size = room
+	_mask = mask
+	_pace = per_frame
 	_grid.cell_size = Vector2(CELL, CELL)
 	_grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 
 
 func is_usable() -> bool:
 	return _ready_once
+
+
+func is_scanning() -> bool:
+	return _next < _grid.region.get_area()
 
 
 ## Nach jedem Umbau: alles neu abtasten. Bis dahin gelten die alten Wege weiter.
@@ -35,6 +51,7 @@ func scan(area: Rect2) -> void:
 		_grid.region = region
 		_grid.offset = Vector2.ZERO
 		_grid.update()
+		_spills_seen = -1
 	_next = 0
 	_racked.clear()
 	_racks = get_tree().get_nodes_in_group("stores")
@@ -67,8 +84,9 @@ func _physics_process(_delta: float) -> void:
 	var space := get_world_3d().direct_space_state
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = _body
-	query.collision_mask = Layers.WORLD
-	for i in mini(PER_FRAME, count - _next):
+	query.collision_mask = _mask
+	query.exclude = skip
+	for i in mini(_pace, count - _next):
 		var cell := _grid.region.position + Vector2i(_next % _grid.region.size.x, _next / _grid.region.size.x)
 		query.transform.origin = _place(cell) + Vector3.UP * (0.15 + HEAD_ROOM.y / 2.0)
 		# Unten stößt man nur an die Pfosten, zwischen den Paletten geht trotzdem niemand durch.
@@ -83,6 +101,7 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var start := _free_cell(from)
 	var goal := _free_cell(to)
 	var result := PackedVector3Array([from])
+	_note_spills()
 	if _ready_once and start != goal:
 		var cells := _grid.get_id_path(start, goal, true)
 		# Geradeaus, wo nichts im Weg steht, statt im Zickzack von Feld zu Feld.
@@ -98,9 +117,49 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	return result
 
 
+## Um eine Lache geht man herum, wenn es geht.
+func _note_spills() -> void:
+	if _spills_seen == Spills.changes():
+		return
+	_spills_seen = Spills.changes()
+	for cell: Vector2i in _wet:
+		if _grid.is_in_boundsv(cell):
+			_grid.set_point_weight_scale(cell, 1.0)
+	_wet.clear()
+	for place in Spills.wet_places(CELL):
+		var cell := _cell(place)
+		if _grid.is_in_boundsv(cell):
+			_wet[cell] = true
+			_grid.set_point_weight_scale(cell, Balance.SPILL_DETOUR)
+
+
 func is_free(at: Vector3) -> bool:
 	var cell := _cell(at)
 	return _grid.is_in_boundsv(cell) and not _grid.is_point_solid(cell)
+
+
+## Wie weit es von den Feldern ringsum bis to ist, in Metern: Feld -> Weg. Hört auf, sobald from sicher erreicht ist.
+func distances(to: Vector3, from: Vector3) -> Dictionary:
+	var first := _free_cell(to)
+	var last := _free_cell(from)
+	var result := {first: 0.0}
+	var row: Array[Vector2i] = [first]
+	var most := INF
+	while not row.is_empty():
+		var next: Array[Vector2i] = []
+		for cell in row:
+			var far: float = result[cell] + CELL
+			if far > most:
+				continue
+			for way: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+				var other := cell + way
+				if not result.has(other) and _grid.is_in_boundsv(other) and not _grid.is_point_solid(other):
+					result[other] = far
+					next.append(other)
+					if other == last:
+						most = far + 6.0
+		row = next
+	return result
 
 
 func _free_cell(at: Vector3) -> Vector2i:
@@ -122,7 +181,8 @@ func _sees(from: Vector2i, to: Vector2i) -> bool:
 	var steps := maxi(absi(to.x - from.x), absi(to.y - from.y)) * 2
 	for i in range(1, steps):
 		var at := Vector2(from).lerp(Vector2(to), i / float(steps))
-		if _grid.is_point_solid(Vector2i(at.round())):
+		var cell := Vector2i(at.round())
+		if _grid.is_point_solid(cell) or (_wet.has(cell) and not _wet.has(from)):
 			return false
 	return true
 

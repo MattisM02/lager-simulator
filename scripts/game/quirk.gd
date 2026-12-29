@@ -59,7 +59,7 @@ func pay(pallet: Pallet = null) -> float:
 ## Ist sie erfüllt, wenn man diese Palette jetzt verlädt?
 func is_met(order: Order, pallet: Pallet) -> bool:
 	match id:
-		&"folge": return order.is_stacked(pallet)
+		&"folge": return order.in_sequence(pallet)
 		&"ruhig": return not pallet.jolted and pallet.strain <= step()
 		&"paar": return left > 0.0
 		&"fenster": return wait <= 0.0 and left > 0.0
@@ -69,7 +69,7 @@ func is_met(order: Order, pallet: Pallet) -> bool:
 ## Schon verspielt? Dann verschwindet nur der Zuschlag aus der Anzeige.
 func is_lost(order: Order, pallet: Pallet) -> bool:
 	match id:
-		&"folge": return pallet != null and not order.is_stacked(pallet)
+		&"folge": return pallet != null and not order.in_sequence(pallet)
 		&"ruhig": return pallet != null and (pallet.jolted or pallet.strain > step())
 	return false
 

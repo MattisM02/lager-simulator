@@ -1,0 +1,246 @@
+extends SceneTree
+## Bilder vom Eingang, seinen Räumen und dem Arbeitstag (braucht ein Fenster):
+##   godot --path . --audio-driver Dummy --screen 1 -s res://tools/day_pictures.gd -- <Ordner> [Bild ...]
+## Mit "freie Sicht" (top) blendet das Dach aus wie in der Planung.
+
+## Name: Ort des Auges, Neigung und Drehung in Grad, Bildwinkel, Dach offen?
+const VIEWS := {
+	"oben": [Vector3(31, 47, 11.0), -90.0, -90.0, 50.0, true],
+	"schraeg": [Vector3(20, 26, 40), -42.0, -28.0, 55.0, true],
+	"aussen": [Vector3(26.5, 5.0, 33.0), -10.0, -22.0, 70.0, false],
+	"auto": [Vector3(31.0, 1.65, 20.6), 2.0, 14.0, 75.0, false],
+	"treppe": [Vector3(29.0, 2.0, 19.0), 3.0, -22.0, 75.0, false],
+	"flur": [Vector3(32.7, 2.65, 15.2), -4.0, 0.0, 75.0, false],
+	"flur_sued": [Vector3(32.7, 2.65, 8.5), -2.0, 180.0, 75.0, false],
+	"herren": [Vector3(31.0, 2.65, 10.7), -8.0, 78.0, 80.0, false],
+	"spind": [Vector3(29.6, 2.65, 10.6), -12.0, 180.0, 75.0, false],
+	"damen": [Vector3(34.4, 2.65, -0.8), -8.0, -55.0, 80.0, false],
+	"wc": [Vector3(34.3, 2.65, 1.2), -8.0, -90.0, 80.0, false],
+	"vorrat": [Vector3(34.4, 2.65, 4.4), -8.0, -80.0, 80.0, false],
+	"kueche": [Vector3(34.3, 2.65, 8.4), -8.0, -65.0, 80.0, false],
+	"kantine": [Vector3(34.4, 2.65, 15.2), -8.0, -45.0, 80.0, false],
+	"kantine2": [Vector3(39.4, 2.65, 15.8), -8.0, 40.0, 80.0, false],
+	"stempeluhr": [Vector3(32.7, 2.65, -2.6), -5.0, 0.0, 75.0, false],
+	"abgang": [Vector3(32.3, 2.65, -3.8), -10.0, 90.0, 75.0, false],
+	"lagerraum": [Vector3(31.0, 2.65, 2.9), -8.0, 60.0, 80.0, false],
+	"foyer": [Vector3(32.0, 2.65, 13.6), -4.0, 205.0, 80.0, false],
+	"foyer_flur": [Vector3(35.6, 2.65, 19.3), -4.0, 40.0, 80.0, false],
+	"buerotrakt": [Vector3(35.4, 2.65, 18.6), -4.0, 185.0, 75.0, false],
+	"ausgabe": [Vector3(37.2, 2.65, 13.2), -6.0, 0.0, 85.0, false],
+	"pinnwand": [Vector3(31.75, 2.55, 9.4), 0.0, -90.0, 80.0, false],
+	"pinnwand_nah": [Vector3(32.75, 2.6, 8.9), 0.0, -90.0, 65.0, false],
+	"parkplatz": [Vector3(27.0, 1.65, 37.0), 2.0, -35.0, 75.0, false],
+	"tuer_innen": [Vector3(19.5, 1.65, -3.0), 0.0, -100.0, 75.0, false],
+	"luft": [Vector3(-10, 45, 75), -30.0, -30.0, 60.0, false],
+	"buero": [Vector3(30.9, 5.6, 8.3), -7.0, 60.0, 80.0, false],
+	"buero_ost": [Vector3(25.0, 5.6, 8.2), -8.0, -65.0, 80.0, false],
+	"ausblick": [Vector3(26.5, 5.6, 3.6), -8.0, 90.0, 75.0, false],
+	"bueroscheibe": [Vector3(24.9, 5.6, 5.6), -18.0, 90.0, 80.0, false],
+	"buerotreppe": [Vector3(32.4, 2.65, -1.9), 12.0, 90.0, 75.0, false],
+	"treppe_ab": [Vector3(25.2, 5.6, -1.9), -22.0, -90.0, 75.0, false],
+	"hallenblick": [Vector3(12.0, 1.65, 6.0), 10.0, -90.0, 75.0, false],
+	"vorfaelle": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
+	"fahrt": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
+	"besprechung": [Vector3(0, 1.65, 0), -6.0, 90.0, 75.0, false],
+	"mittag": [Vector3(34.4, 2.65, 15.6), -8.0, -45.0, 80.0, false],
+	"zufahrt": [Vector3(27.4, 3.0, 58.0), -5.0, 0.0, 60.0, false],
+}
+
+
+func _initialize() -> void:
+	_run()
+
+
+## Die Heimfahrt mit einem ruhigen Fuß, alle fünf Sekunden ein Bild. tag=8 wählt den Tag, spaet fährt um 17:30, regen im Schauer,
+## ja nimmt jede Gelegenheit wahr, von=20 bis=40 macht in diesen Sekunden jede Sekunde ein Bild.
+func _ride(game: Game, args: PackedStringArray) -> void:
+	for arg in args:
+		if arg.begins_with("tag="):
+			game.day.number = int(arg.get_slice("=", 1))
+	game.day.running = true
+	game.day.minutes = 17 * 60 + 30 if "spaet" in args else Balance.DAY_END + 10
+	if "regen" in args:
+		game.weather.pour()
+		game.weather.rain = 1.0
+		game.weather.wet = 1.0
+	game.get_node("Hud").show()
+	game.day.phase = Day.Phase.EVENING
+	game.day._go_home()
+	var view := (game.get_node("Hud") as Hud)._day
+	var dense := Vector2.ZERO
+	for arg in args:
+		if arg.begins_with("von="):
+			dense.x = float(arg.get_slice("=", 1))
+		elif arg.begins_with("bis="):
+			dense.y = float(arg.get_slice("=", 1))
+	var since := -1.0
+	var next := 0.5
+	var shot := 0
+	var worst := 0.0
+	# Die Zeit der Grafikkarte zählt auch dann, wenn auf dem Rechner nebenbei viel läuft.
+	var card := 0.0
+	var screens: Array[RID] = []
+	for screen: SubViewport in view.drive.find_children("*", "SubViewport", true, false):
+		screens.append(screen.get_viewport_rid())
+		RenderingServer.viewport_set_measure_render_time(screens[-1], true)
+	var sum := 0.0
+	var frames := 0
+	while view.drive:
+		var route := view.drive._drive
+		var need := route.need()
+		view.drive.pedals = Vector2(1.0, clampf(need / 5.0, 0.0, 1.0) if need > 1.0 else 0.0)
+		if route.offered() == null:
+			since = -1.0
+		elif since < 0.0:
+			since = route.seconds
+		if since >= 0.0 and route.seconds > since + 1.2 and "ja" in args:
+			view.drive.decide()
+		var start := Time.get_ticks_usec()
+		await process_frame
+		var spent := (Time.get_ticks_usec() - start) / 1000.0
+		frames += 1
+		if frames > 60 and view.drive:
+			sum += spent
+			for screen in screens:
+				card += RenderingServer.viewport_get_measured_render_time_gpu(screen)
+			worst = maxf(worst, spent)
+		if view.drive and route.seconds >= next:
+			next += 1.0 if route.seconds >= dense.x and route.seconds < dense.y else 5.0
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(args[0].path_join("fahrt_%02d.png" % shot))
+			shot += 1
+	print("Fahrt %s: %.1f ms im Schnitt, davon Grafikkarte %.1f ms, schlimmstes Bild %.0f ms" % [game.day.number, sum / maxf(frames - 60, 1), card / maxf(frames - 60, 1), worst])
+	for i in 60:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(args[0].path_join("fahrt_bilanz.png"))
+
+
+## Vom Stempeln bis zur Ansage, mit sieben Leuten: der Kreis, beide Wahlen und die Antworten.
+func _meet(game: Game, folder: String) -> void:
+	game.player.rig.camera.make_current()
+	game.get_node("Hud").show()
+	game.progress.owned[&"personal"] = 7
+	game.day.number = 24
+	game.day.arrive()
+	for i in 90:
+		await process_frame
+	game.day.changed = true
+	game.player.dress(true)
+	game.day._stamp()
+	game.day._put(game.day.meeting.spot(), PI / 2)
+	for view: Array in [["1", 50, -1], ["2", 50, 0], ["3", 8, 1]]:
+		if view[2] >= 0:
+			(game.get_node("Hud") as Hud)._meeting.choose(view[2])
+		for i: int in view[1]:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(folder.path_join("besprechung_%s.png" % view[0]))
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	var main: Node = (load(ProjectSettings.get_setting("application/run/main_scene")) as PackedScene).instantiate()
+	if "en" in args:
+		Settings.change(&"sprache", 1)
+	if "gross" in args:
+		Settings.change(&"groesse", 2)
+	(main.get_node("Player") as Player).capture_mouse = false
+	root.add_child(main)
+	var game := main as Game
+	for i in 200:
+		await process_frame
+		if not game.curtained:
+			break
+	main.find_children("*", "CanvasLayer", true, false).map(func(layer: CanvasLayer) -> void: layer.hide())
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.make_current()
+	for name: String in VIEWS:
+		if args.size() > 1 and name not in args.slice(1):
+			continue
+		var view: Array = VIEWS[name]
+		if name == "besprechung":
+			await _meet(game, args[0])
+			continue
+		if name == "fahrt":
+			await _ride(game, args)
+			camera.make_current()
+			continue
+		if name == "vorfaelle":
+			await _errands(game, args[0])
+			camera.make_current()
+			continue
+		if name == "mittag":
+			game.progress.owned[&"personal"] = 7
+			game.orders.clear()
+			game._order_timer = INF
+			game.day.running = true
+			game.day.phase = Day.Phase.WORK
+			game.day.minutes = Balance.DAY_LUNCH.x + 1
+			for i in 60:
+				await process_frame
+			for i in game.crew.members().size():
+				var member := game.crew.members()[i]
+				member._home = PackedVector3Array([game.crew.canteen_spot(i)])
+				member.position = game.crew.canteen_spot(i)
+		camera.position = view[0]
+		camera.rotation_degrees = Vector3(view[1], view[2], 0)
+		camera.fov = view[3]
+		var lift := func() -> void:
+			game.hall.set_open(1.0)
+			game.entrance._process(0.0)
+		if view[4]:
+			RenderingServer.frame_pre_draw.connect(lift)
+		for i in 45:
+			await process_frame
+		var start := Time.get_ticks_usec()
+		for i in 30:
+			await process_frame
+		var spent := (Time.get_ticks_usec() - start) / 30000.0
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(args[0].path_join(name + ".png"))
+		print("%s  %.1f ms" % [name, spent])
+		if view[4]:
+			RenderingServer.frame_pre_draw.disconnect(lift)
+	quit()
+
+
+## Jeder kleine Vorfall und das Mittagessen, so wie man davorsteht, mit allem auf dem Bildschirm.
+func _errands(game: Game, folder: String) -> void:
+	game.progress.owned[&"personal"] = 3
+	game.get_node("Hud").show()
+	game.day.running = true
+	game.day.number = 4
+	game.day.changed = true
+	game.player.dress(true)
+	game.day.open_shift(&"ernte", &"tempo")
+	game.player.rig.camera.make_current()
+	for i in 90:
+		await process_frame
+	var from := {&"besuch": Vector3(-1.3, 0, -0.9), &"lkw": Vector3(0.9, 0, 1.4), &"handschuh": Vector3(0.6, 0, 1.4), &"kaffee": Vector3(-1.6, 0, 0),
+			&"post": Vector3(-1.0, 0, -0.9), &"karte": Vector3(-1.0, 0, -0.5), &"hilfe": Vector3(1.0, 0, 1.2)}
+	var only := OS.get_cmdline_user_args().slice(2)
+	for id: StringName in Incidents.LIST.keys() + [&"mittag"]:
+		if only and String(id) not in only:
+			continue
+		var errand := game.day.incidents
+		errand.today = id if id != &"mittag" else &""
+		errand.step = -1
+		game.day.minutes = Incidents.starts(4) + 1.0 if id != &"mittag" else Balance.DAY_LUNCH.x + 2.0
+		await process_frame
+		await process_frame
+		var at := errand.place(Incidents.LIST[id].steps[0][0] if id != &"mittag" else &"theke")
+		var off: Vector3 = from.get(id, Vector3(-0.6, 0, 1.2))
+		game.player.global_position = at + off + Vector3.UP * 0.02
+		game.player.reset_physics_interpolation()
+		game.player.rig.yaw = atan2(off.x, off.z)
+		game.player.rig.pitch = -0.75 if id == &"handschuh" else -0.12
+		for i in 40:
+			await process_frame
+			if id == &"hilfe":
+				# Geht mit, bis das Bild steht.
+				game.player.global_position = errand.place(&"kollege") + off
+				game.player.reset_physics_interpolation()
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(folder.path_join("vorfall_%s.png" % id))

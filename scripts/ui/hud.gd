@@ -11,6 +11,8 @@ var _sounds := Sounds.new()
 var _waypoint: Waypoint
 var _status: StatusColumn
 var _orders: OrderCards
+var _day: DayView
+var _meeting: MeetingView
 var _notices: Notices
 ## Was die Pause aus dem Bild genommen hat.
 var _put_away: Array[CanvasItem] = []
@@ -28,6 +30,7 @@ var _aim: ForkAim
 var _pays := RegEx.create_from_string("\\+(€[\\d.,]+|[\\d.,]+( Mio\\.)? €)")
 var _prompt_shown := ""
 var _gauge: Gauge
+var _signs: StackSigns
 var _fork_view := ForkView.new()
 ## F1: Hinweise in Worten statt nur in Zeichen. Welche Taste was tut, steht in den Einstellungen unter Steuerung.
 var _help_full := false
@@ -67,7 +70,7 @@ func _ready() -> void:
 	_status.quick.bought.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
 	_orders = OrderCards.new(_game, pictures.goods)
 	_root.add_child(_orders)
-	Ui.place(_orders, Control.PRESET_TOP_RIGHT, Rect2(-OrderCards.WIDTH - Ui.MARGIN, Ui.MARGIN, OrderCards.WIDTH, 0))
+	Ui.place(_orders, Control.PRESET_TOP_RIGHT, Rect2(-OrderCards.WIDTH - Ui.MARGIN, DayView.BELOW, OrderCards.WIDTH, 0))
 
 	var middle := CenterContainer.new()
 	middle.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -88,6 +91,11 @@ func _ready() -> void:
 	_gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_gauge)
 	Ui.place(_gauge, Control.PRESET_BOTTOM_RIGHT, Rect2(Vector2(-Ui.MARGIN, -Ui.MARGIN) - Gauge.SIZE, Gauge.SIZE))
+	_signs = StackSigns.new(_game, pictures.goods)
+	_root.add_child(_signs)
+	_signs.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, int(Ui.MARGIN))
+	_signs.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_signs.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_root.add_child(_fork_view)
 	_game.storing_paid.connect(_fork_view.show_pay)
 	var wide := ForkView.SIZE + Vector2i(8, 8)
@@ -121,6 +129,14 @@ func _ready() -> void:
 	_welcome = Welcome.new()
 	_root.add_child(_welcome)
 	_welcome.proceeded.connect(_collect_absence)
+	_day = DayView.new(_game)
+	_root.add_child(_day)
+	_day.toggled.connect(_update_menu)
+	_meeting = MeetingView.new(_game)
+	_root.add_child(_meeting)
+	_meeting.toggled.connect(_update_menu)
+	_game.day.stepped.connect(_hear_day)
+	_game.day.board_used.connect(toggle_shop)
 	_pause = PauseMenu.new(_game)
 	_root.add_child(_pause)
 	var photo := Photo.new(self)
@@ -174,6 +190,11 @@ func show_message(text: String) -> void:
 	_notices.show_message(text)
 
 
+## Klang zu den Schritten des Tages.
+func _hear_day(what: StringName) -> void:
+	_sounds.play({&"umziehen": &"open", &"stempeln": &"precise", &"ausstempeln": &"precise", &"feierabend": &"goal", &"heimfahrt": &"close", &"ansage": &"goal"}[what])
+
+
 func toggle_shop() -> void:
 	if _shop.is_open:
 		_shop.close()
@@ -202,6 +223,18 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("toggle_shop"):
 			_welcome.proceed(true)
+			get_viewport().set_input_as_handled()
+	elif _meeting.is_open:
+		if _meeting.take_key(event) or event.is_action_pressed("toggle_shop"):
+			get_viewport().set_input_as_handled()
+	elif _day.is_open:
+		if event.is_action_pressed("ui_accept") or event.is_action_pressed("interact"):
+			_day.proceed()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("move_forward"):
+			_day.switch_ride()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("toggle_shop"):
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("take_advice") and _plan.visible and _game.player.rig.is_plan() and not _shop.is_open:
 		_plan.report_row().help()
@@ -250,7 +283,7 @@ func _process(delta: float) -> void:
 		_start()
 	var player := _game.player
 	var planning := player.rig.is_plan()
-	var menu := _shop.is_open or _welcome.visible
+	var menu := _shop.is_open or _welcome.visible or _day.is_open or _day.drive != null or _meeting.is_open
 	if _welcome.visible and not _game.curtained:
 		_welcome.count_up()
 	# Vor einem Fenster in der Bildmitte tritt alles andere zurück, auch Feiern warten.
@@ -271,6 +304,10 @@ func _process(delta: float) -> void:
 	elif _ask:
 		_asked = player.prompt(task)
 	var prompt := _asked
+	# Eine fertige Palette gehört ans Tor. Ein freier Lagerplatz daneben ist nicht dran, auch wenn sie hineinpasst.
+	if prompt != "" and task.get("do") == &"store" and _game.finished_order(player.vehicle.load_pallet):
+		prompt = Player.IDLE_DROP
+		task = {}
 	# Unterwegs ist Absetzen immer möglich, aber nie dran: Es steht nur da, wenn man hält und keine andere Taste dran ist.
 	if prompt == Player.IDLE_DROP and (absf(player.vehicle.speed) > STANDING or _waypoint.step().has("key")):
 		prompt = ""
@@ -279,6 +316,8 @@ func _process(delta: float) -> void:
 	_aim.show_aim(aim, player)
 	_plan.visible = planning or _game.warm_up
 	_ring.visible = not planning and not menu
+	_crosshair.pivot_offset = _crosshair.size / 2
+	_crosshair.scale = Vector2.ONE * (1.0 + player.throwing.power() * 1.5)
 	_crosshair.visible = not planning and not menu and player.vehicle == null and player.rig.zoom < CameraRig.THIRD_FAR + 0.02
 	var shown: Vehicle = null if planning else player.vehicle
 	if _game.warm_up:
@@ -290,10 +329,13 @@ func _process(delta: float) -> void:
 	# Der Flug zur Ankunft gehört dem neuen Standort.
 	var arriving := player.rig.is_arriving()
 	_status.visible = not menu
-	_orders.visible = not menu
+	_orders.visible = not menu and _game.day.is_working()
+	_day.tick(delta, _shop.is_open or _welcome.visible)
+	_meeting.tick(delta)
 	if not menu:
 		_tell_of_sprint(delta)
-	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _gauge, _fork_view])
+	_signs.refresh(not planning and not menu and not arriving)
+	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _gauge, _fork_view, _signs, _day.clock, _day.hint])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")
 		_plan.full = _help_full
@@ -334,7 +376,7 @@ func _refresh() -> void:
 	_orders.below = _plan.get_global_rect().size.y + _plan.strip.get_global_rect().size.y + Ui.GAP + 2 * Ui.MARGIN if _plan.visible else 180.0 + _fork_view.size.y + Ui.GAP if _fork_view.visible else OrderCards.BELOW
 	_orders.refresh()
 	_game.marks.full = _help_full
-	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _plan.get_global_rect()]
+	_game.marks.panels = [_status.get_global_rect(), _orders.get_global_rect(), _day.clock.get_global_rect(), _plan.get_global_rect()]
 	if _plan.strip.visible:
 		_game.marks.panels.append(_plan.strip.get_global_rect())
 	_game.marks.messages = _notices.areas()
@@ -385,7 +427,7 @@ func _back_from_pause() -> void:
 
 
 func _update_menu() -> void:
-	_game.player.in_menu = _shop.is_open or _welcome.visible or _pause.is_open
+	_game.player.in_menu = _shop.is_open or _welcome.visible or _pause.is_open or _day.is_open or _day.drive != null or _meeting.is_open
 
 
 func _collect_absence(spend: bool) -> void:

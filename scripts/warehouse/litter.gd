@@ -29,6 +29,7 @@ var places := {}
 ## area: Hallenboden. busy: Flächen, auf denen gepackt und verladen wird.
 func _init(area: Rect2, busy: Array[Rect2]) -> void:
 	name = "Litter"
+	add_to_group("litter")
 	if Wear.litter <= 0.0:
 		return
 	var colors := {}
@@ -50,7 +51,7 @@ func _init(area: Rect2, busy: Array[Rect2]) -> void:
 				var pose := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(size.x, size.y))
 				var tones: Array = KINDS[kind].colors
 				var tone: Color = (tones[0] as Color).lerp(tones[1], rng.randf())
-				if area.grow(-0.12).has_point(at):
+				if area.grow(-0.12).has_point(at) and FloorCare.cleanness(Vector3(at.x, 0, at.y)) < 0.5:
 					places[kind].append(Transform3D(pose, Vector3(at.x, 0.006, at.y)))
 					colors[kind].append(tone)
 			x += FIELD
@@ -70,6 +71,32 @@ static func _amount(at: Vector2, area: Rect2, busy: Array[Rect2]) -> float:
 	if absf(at.x) < 4.0:
 		result = SWEPT
 	return result
+
+
+## Nimmt weg, was auf gewischtem Boden läge, etwa nach dem Laden.
+func tidy() -> void:
+	for node in get_children():
+		var lying: Array = places[String(node.name).to_lower()]
+		for i in lying.size():
+			if FloorCare.cleanness(lying[i].origin) >= 0.5:
+				_take(node, lying, i)
+
+
+func _take(node: Node, lying: Array, i: int) -> void:
+	lying[i].origin.y = -1.0
+	(node as MultiMeshInstance3D).multimesh.set_instance_transform(i, lying[i])
+
+
+## Die Bürsten kehren auf, was in diesem Streifen liegt.
+func sweep(middle: Vector3, across: Vector3, breadth: float, length: float) -> void:
+	var ahead := across.cross(Vector3.UP)
+	for node in get_children():
+		var kind := String(node.name).to_lower()
+		var lying: Array = places[kind]
+		for i in lying.size():
+			var off: Vector3 = lying[i].origin - middle
+			if off.length_squared() < 1.0 and absf(off.dot(across)) < breadth / 2 and absf(off.dot(ahead)) < length / 2:
+				_take(node, lying, i)
 
 
 static func _pick(luck: float) -> String:

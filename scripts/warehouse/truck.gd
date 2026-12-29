@@ -106,11 +106,11 @@ func _init(index: int, gate: float) -> void:
 	_on_tractor(front_shade.instance(_tractor_unit, "TractorShade")).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	shade.instance(self, "TruckShade").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	for side: float in [-1.0, 1.0]:
-		Geo.sign_text(self, name_and_color[0], Vector3(side * 1.43, 1.98, -5.45), 0.95, ink, side * 90.0).shaded = true
+		Geo.sign_text(self, name_and_color[0], Vector3(side * 1.43, 1.98, -5.45), Lettering.GROUND, ink, side * 90.0).shaded = true
 	# Firmenname am Hochdach (es ist um 36 Grad geneigt) und Kennzeichen
-	var roof := Geo.sign_text(_tractor_unit, name_and_color[0], Vector3(0, 3.46, -15.255), 0.225, ink, 180.0)
+	var roof := Geo.sign_text(_tractor_unit, name_and_color[0], Vector3(0, 3.46, -15.255), Lettering.GATE, ink, 180.0)
 	roof.rotation_degrees.x = -36.0
-	var plate := Geo.sign_text(_tractor_unit, name_and_color[1], Vector3(0, 0.86, -15.887), 0.1, Color(0.05, 0.05, 0.06), 180.0)
+	var plate := Geo.sign_text(_tractor_unit, name_and_color[1], Vector3(0, 0.86, -15.887), Lettering.NOTICE, Color(0.05, 0.05, 0.06), 180.0)
 	for text: Label3D in [roof, plate]:
 		_on_tractor(text)
 		text.shaded = true
@@ -134,7 +134,7 @@ func _process(delta: float) -> void:
 		_beam.visible = runs
 	_engine.pitch_scale = 0.8 + 0.9 * _speed / SPEED
 	Noises.set_level(_engine, _loud)
-	Noises.set_level(_beeper, 0.16 if state == State.REVERSING and _speed > 0.1 else 0.0)
+	Noises.set_level(_beeper, 1.0 if state == State.REVERSING and _speed > 0.1 else 0.0)
 
 
 func _build_lights() -> void:
@@ -166,7 +166,7 @@ func _build_door(plate_text: String) -> void:
 		geo.box(red, Vector3(0.4, 0.09, 0.02), Vector3(x * 0.95, -2.3, 0.045))
 		geo.box(dark, Vector3(0.08, 0.4, 0.05), Vector3(x * 0.7, -2.1, -0.005))
 	geo.box(dark, Vector3(0.3, 0.05, 0.05), Vector3(0, -1.62, 0.02), Vector3.ZERO, 0.01)
-	var number := Geo.sign_text(_door, plate_text, Vector3(0, -2.08, 0.031), 0.1, Color(0.05, 0.05, 0.06))
+	var number := Geo.sign_text(_door, plate_text, Vector3(0, -2.08, 0.031), Lettering.NOTICE, Color(0.05, 0.05, 0.06))
 	number.shaded = true
 	number.visibility_range_end = 45.0
 	geo.instance(_door, "Door").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -182,7 +182,7 @@ func _move_door(delta: float) -> void:
 	if _closed == wanted:
 		return
 	if _closed == 1.0 - wanted:
-		Noises.play(self, &"shutter", _door.global_position, -8.0, 1.0 if shut else 1.08)
+		Noises.play(self, &"shutter", _door.global_position)
 	_closed = move_toward(_closed, wanted, delta / 1.6)
 	_door.visible = _closed > 0.01
 	_door.scale.y = maxf(_closed, 0.01)
@@ -344,11 +344,11 @@ func _physics_process(delta: float) -> void:
 
 
 func _leave() -> void:
-	Noises.play(self, &"hiss", global_position + Vector3.UP, -6.0)
+	Noises.play(self, &"hiss", global_position + Vector3.UP)
 	state = State.LEAVING
 	# Auf der Seite des Tors vom Hof, rechts auf der Ringstraße nach Süden, dann hinaus.
 	var side := signf(_gate)
-	var lane := side * Grounds.RING_X - 1.75
+	var lane := Grounds.ring_x(side) - 1.75
 	_draw_way([Vector2(_gate, DOCK + 4.0), Vector2(_gate, DOCK - 28.0), Vector2(lane, DOCK - 28.0),
 			Vector2(lane, Grounds.RING_SOUTH - 1.75 * side), Vector2(-1.75, Grounds.RING_SOUTH - 1.75 * side),
 			Vector2(-1.75, _road_lane()), Vector2(side * -FAR, _road_lane())])
@@ -364,7 +364,7 @@ func _arrive() -> void:
 			for pallet in _freight:
 				pallet.queue_free()
 			_freight.clear()
-			var lane := side * Grounds.RING_X + 1.75
+			var lane := Grounds.ring_x(side) + 1.75
 			_draw_way([Vector2(side * FAR, _road_lane()), Vector2(1.75, _road_lane()),
 					Vector2(1.75, Grounds.RING_SOUTH + 1.75 * side), Vector2(lane, Grounds.RING_SOUTH + 1.75 * side),
 					Vector2(lane, DOCK - 28.0), Vector2(_gate - side * 50.0, DOCK - 28.0)])
@@ -380,7 +380,7 @@ func _arrive() -> void:
 		State.REVERSING:
 			state = State.DOCKED
 			_speed = 0.0
-			Noises.play(self, &"hiss", global_position + Vector3.UP, -6.0, 0.85)
+			Noises.play(self, &"hiss", global_position + Vector3.UP, -2.0, 0.92)
 			transform = Transform3D(Basis.IDENTITY, Vector3(_gate, 0, DOCK))
 
 
@@ -694,7 +694,7 @@ static func wheel(geo: Geo, fine: Geo, at: Vector3, radius: float, width: float,
 ## Laderaum innen: heller Himmel mit Spriegeln, Ankerschienen, Scheuerleisten, Zurrösen, Sperrbalken.
 func _cargo_space(geo: Geo, x: float, back: float, dark: Material, chrome: Material) -> void:
 	var kick := Geo.textured("paint", Color(0.5, 0.51, 0.53), 1.2, 0.8, 0.7)
-	var orange := Geo.paint(Color(0.95, 0.3, 0.03))
+	var orange := Wear.lacquer(Color(0.95, 0.3, 0.03), 0.0, {"level": 0.0})
 	var middle := back - 5.5
 	for i in 10:
 		var z := back - 0.6 - i * 1.08

@@ -162,9 +162,15 @@ func tick(delta: float) -> void:
 		begin_day(day + 1, &"", true)
 
 
-## Womit der heutige Tag und der Standort diesen Wert malnehmen.
+## Dazu der Schwerpunkt aus der Ansage am Morgen (Briefing.FOCUS), als Faktoren.
+var focus := {}
+## Und was für kurze Zeit wirkt: Mittagessen und kleine Vorfälle (Incidents).
+var moment := {}
+
+
+## Womit der heutige Tag, der Schwerpunkt und der Standort diesen Wert malnehmen.
 func effect(key: StringName) -> float:
-	return DAYS[today].effects.get(key, 1.0) * place(&"effects", {}).get(key, 1.0)
+	return DAYS[today].effects.get(key, 1.0) * place(&"effects", {}).get(key, 1.0) * focus.get(key, 1.0) * moment.get(key, 1.0)
 
 
 ## Eine Angabe aus PLACES: für Site.LIST[index], ohne index für heute und hier.

@@ -4,7 +4,7 @@ extends VBoxContainer
 ## dich wartet. Alle anderen sind eine Zeile, die vom Personal stehen unten. In der Planung ist jeder eine Zeile.
 ## Es sind höchstens vier Zeilen, in der Halle drei, damit sie frei bleibt; die letzte zählt den Rest.
 
-const WIDTH := 284.0
+const WIDTH := 308.0
 const RAIN := Color(0.5, 0.78, 1.0)
 ## So viel bleibt unten für Tacho und Werkzeugleiste frei.
 const BELOW := 182.0
@@ -25,6 +25,8 @@ class Card extends PanelContainer:
 	var _timed := false
 	var _number: Label
 	var _lane: Label
+	## Kiste oder Karton: Obst oder Regalware.
+	var _kind: Glyph
 	var _payout: Label
 	var _cells: Array[HBoxContainer] = []
 	var _grid: GridContainer
@@ -48,6 +50,8 @@ class Card extends PanelContainer:
 		var top := Ui.row(lines)
 		_top = top
 		_number = Ui.label(top, Ui.BODY, Ui.ACCENT, Ui.BOLD)
+		_kind = Glyph.new(&"kiste", 15, Ui.MUTED)
+		top.add_child(_kind)
 		_lane = Ui.label(top, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 		var chip := Ui.box(Ui.RAISED, 5, 0, Ui.EDGE)
 		chip.content_margin_left = 7
@@ -57,7 +61,7 @@ class Card extends PanelContainer:
 		for i in Variety.QUIRKS.size():
 			_signs.append(Glyph.new(&"folge", 15, Ui.ACCENT))
 			top.add_child(_signs[i])
-		for i in Goods.CATALOG.size():
+		for i in Order.MOST_KINDS:
 			var mini := Ui.row(top, 1)
 			mini.add_child(_picture(18))
 			Ui.label(mini, Ui.SMALL, Ui.TEXT, Ui.BOLD)
@@ -71,7 +75,7 @@ class Card extends PanelContainer:
 		grid.add_theme_constant_override("v_separation", 3)
 		grid.mouse_filter = MOUSE_FILTER_IGNORE
 		lines.add_child(grid)
-		for i in Goods.CATALOG.size():
+		for i in Order.MOST_KINDS:
 			var cell := Ui.row(grid, 2)
 			cell.custom_minimum_size.x = (WIDTH - 24.0) / 2
 			cell.add_child(_picture(18))
@@ -79,6 +83,7 @@ class Card extends PanelContainer:
 			var text := Ui.label(cell, Ui.SMALL)
 			text.size_flags_horizontal = SIZE_EXPAND_FILL
 			text.clip_text = true
+			text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			_cells.append(cell)
 		for i in Variety.QUIRKS.size():
 			_quirks.append(QuirkRow.new())
@@ -127,23 +132,31 @@ class Card extends PanelContainer:
 			Ui.tint(_worker, Ui.ACCENT if rush else Ui.MUTED)
 		number = order.number
 		_number.text = "#%d" % order.number
+		_kind.id = &"karton" if order.is_stacked() else &"kiste"
+		_kind.queue_redraw()
+		# In der einzelnen Zeile ist kaum Platz: Dort steht nur der Karton, und statt Mengen reichen die Bilder.
+		_kind.visible = order.is_stacked() or not slim
 		_lane.text = "WA 3 EXPRESS" if order.is_express() and not slim else "WA %d" % (order.lane + 1)
 		Ui.tint(_lane, Ui.ACCENT if order.is_express() else Ui.TEXT)
 		_payout.text = "+" + Ui.euro(payout)
 		var goods := order.lines.keys()
 		_top.visible = not bare
 		_grid.visible = not slim and not bare
+		# Lange Namen der Regalware brauchen die ganze Breite.
+		_grid.columns = 1 if order.is_stacked() else 2
+		for cell: Control in _grid.get_children():
+			cell.custom_minimum_size.x = (WIDTH - 28.0) / _grid.columns
 		for i in _minis.size():
 			_minis[i].visible = slim and i < goods.size()
 			if _minis[i].visible:
-				(_minis[i].get_child(0) as TextureRect).texture = pictures[goods[i]]
+				(_minis[i].get_child(0) as TextureRect).texture = pictures.get(goods[i])
 				(_minis[i].get_child(0).get_child(0) as ColorRect).color = Goods.mark(goods[i])
-				(_minis[i].get_child(1) as Label).text = str(order.lines[goods[i]])
+				(_minis[i].get_child(1) as Label).text = str(order.lines[goods[i]]) if not order.is_stacked() else ""
 				Ui.tint(_minis[i].get_child(1) as Label, Ui.ACCENT if goods[i] == hot else Ui.TEXT)
 		for i in _cells.size():
 			_cells[i].visible = i < goods.size()
 			if i < goods.size():
-				(_cells[i].get_child(0) as TextureRect).texture = pictures[goods[i]]
+				(_cells[i].get_child(0) as TextureRect).texture = pictures.get(goods[i])
 				(_cells[i].get_child(0).get_child(0) as ColorRect).color = Goods.mark(goods[i])
 				var text := _cells[i].get_child(1) as Label
 				var wanted: int = order.lines[goods[i]]
@@ -187,13 +200,13 @@ class Card extends PanelContainer:
 
 	## Wie lange es für den nächsten Zuschlag noch reicht. Danach läuft die Uhr nur noch mit.
 	func _show_time(order: Order, progress: Progress) -> void:
-		var step := progress.haste(order.crates(), order.seconds)
+		var step := progress.haste(order.effort(), order.seconds)
 		Ui.tint(_worker, Ui.MUTED if step.is_empty() else Ui.ACCENT)
 		if step.is_empty():
 			_worker.text = tr("ZEIT · %s") % Order.clock(order.seconds)
 			_work.show_value(0.0, false)
 			return
-		var end := progress.time_for(order.crates(), step.within)
+		var end := progress.time_for(order.effort(), step.within)
 		_worker.text = "%s · %s · %s" % [tr(step.short).to_upper(), Ui.times(step.factor), Order.clock(end - order.seconds)]
 		_work.show_value((end - order.seconds) / end, false)
 
@@ -215,7 +228,6 @@ var below := BELOW
 var _unseen := GLANCE
 var _more: PanelContainer
 ## Zeichen des heutigen Tages, links neben dem Zuschlag.
-var _day: Glyph
 var _more_text: Label
 var _shown := []
 ## Höchste Auftragsnummer, die schon zu sehen war: Neuere blenden ein.
@@ -235,8 +247,6 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	_bonus.visible = false
 	_bonus.size_flags_horizontal = SIZE_SHRINK_END
 	_rain = Ui.row(_bonus, 5)
-	_day = Glyph.new(&"stern", 16, Ui.ACCENT)
-	_rain.add_child(_day)
 	_rain_drop = Glyph.new(&"tropfen", 15, RAIN)
 	_rain.add_child(_rain_drop)
 	_hot = TextureRect.new()
@@ -261,20 +271,22 @@ func _show_rain() -> void:
 		hot = &""
 	_hot.visible = hot != &""
 	_rain_drop.visible = not _hot.visible and left > 0.0
-	_day.visible = Variety.DAYS[_game.progress.variety.today].sign != &""
-	_day.id = Variety.DAYS[_game.progress.variety.today].sign
 	_rain_text.visible = left > 0.0 or hot != &""
 	Ui.tint(_rain_text, Ui.ACCENT if hot else RAIN)
 	if hot:
-		_hot.texture = _pictures[hot]
+		_hot.texture = _pictures.get(hot)
 		_rain_text.text = "%s · %s" % [Ui.times(Game.DEMAND_FACTOR), Order.clock(_game.demand_left)]
 	elif left > 0.0:
 		_rain_text.text = tr("+%d %% · %d s") % [roundi((Weather.PAY - 1.0) * 100.0), ceili(left)]
-	_bonus.visible = left > 0.0 or hot != &"" or _day.visible
+	_bonus.visible = left > 0.0 or hot != &""
 
 
 ## Nach dem Anordnen: Jede Karte startet, wo ihr Auftrag eben noch zu sehen war. Nur gezeichnet, nicht verschoben.
 func _glide() -> void:
+	# Ausgeblendet liegen alle übereinander, davon soll beim Einblenden nichts herausgleiten.
+	if not is_visible_in_tree():
+		_places = {}
+		return
 	var now := {}
 	for card in cards():
 		now[card.number] = card.position.y
@@ -312,7 +324,7 @@ func refresh() -> void:
 	_show_rain()
 	var orders := _game.orders
 	var hurried := _game.rush_order()
-	var room := get_viewport_rect().size.y - Ui.MARGIN - below
+	var room := get_viewport_rect().size.y - DayView.BELOW - below
 	var own := Guide.own_work(_game)
 	var slim := _game.player.rig.is_plan()
 	if not slim:

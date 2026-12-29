@@ -53,6 +53,11 @@ func levels() -> Array[float]:
 	return [0.0]
 
 
+## Wie viel der Lagerplatz schon mitgemacht hat; nur Regale altern, siehe RackWear.
+func wear() -> int:
+	return 0
+
+
 ## Tiefe der Grundfläche.
 func depth() -> float:
 	return 1.1
@@ -101,7 +106,7 @@ func _sign_on(area: String) -> void:
 
 func _build_tag() -> void:
 	# Schwebt nur in der Planung darüber und schaut immer zur Kamera.
-	tag = Geo.sign_text(self, "", Vector3(0, tag_height(), 0), 0.53, Color.WHITE)
+	tag = Geo.sign_text(self, "", Vector3(0, tag_height(), 0), Lettering.HALL, Color.WHITE)
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.no_depth_test = true
 	tag.name = "Tag"
@@ -213,7 +218,7 @@ func _switch_on() -> void:
 	if _lamps == null:
 		return
 	_lamps.visible = not _in_parts
-	Noises.play(self, &"wood", global_position + Vector3.UP * lamp_height(), -10.0, 2.2)
+	Noises.play(self, &"brake", global_position + Vector3.UP * lamp_height())
 
 
 ## Kennzahl für das, was hier liegt: ändert sich mit jeder Palette und jeder Kiste.
@@ -274,7 +279,7 @@ func _show_bar(amount: float) -> void:
 
 
 func bar_colors() -> PackedColorArray:
-	var goods := Goods.CATALOG.keys()
+	var goods := Goods.all().keys()
 	var there := []
 	for pallet: Pallet in slots:
 		if pallet:
@@ -308,7 +313,7 @@ func summary() -> String:
 			for good: StringName in contents:
 				there[good] = there.get(good, 0) + contents[good]
 	var lines: PackedStringArray = []
-	for good: StringName in Goods.CATALOG:
+	for good: StringName in Goods.all():
 		if there.has(good):
 			lines.append("%d× %s" % [there[good], Goods.title(good)])
 	return "\n".join(lines) if lines else tr("leer")
