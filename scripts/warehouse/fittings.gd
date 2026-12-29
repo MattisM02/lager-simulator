@@ -117,29 +117,18 @@ func _present(id: StringName) -> void:
 		tween.parallel().tween_property(part, "scale", Vector3.ONE, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-## Dachbinder mit ihren Säulen.
-func _beams() -> Array[float]:
-	var result: Array[float] = []
-	var z := Hall.COLUMN_FROM
-	while z < Hall.MAX_SOUTH - 1.0:
-		result.append(z)
-		z += Hall.COLUMN_STEP
-	return result
-
-
 func _build_strips(root: Node3D) -> void:
 	var glow := Geo.material(Color(1.0, 0.72, 0.28), 0.4, 0.0, 2.6)
 	var rail := Geo.material(Color(0.1, 0.11, 0.13), 0.5)
 	var low := Geo.new()
 	var high := Geo.new()
-	for z in _beams():
-		for x in Hall.COLUMNS:
-			for side: float in [-1.0, 1.0]:
-				var face := x + side * 0.23
-				low.box(rail, Vector3(0.02, 1.14, 0.1), Vector3(face, 1.8, z))
-				low.box(glow, Vector3(0.03, 1.1, 0.045), Vector3(face, 1.8, z))
-				high.box(rail, Vector3(0.02, 1.74, 0.1), Vector3(face, 5.0, z))
-				high.box(glow, Vector3(0.03, 1.7, 0.045), Vector3(face, 5.0, z))
+	for at in Hall.columns():
+		for side: float in [-1.0, 1.0]:
+			var face := at.x + side * (Hall.COLUMN / 2 + 0.005)
+			low.box(rail, Vector3(0.02, 1.14, 0.1), Vector3(face, 1.8, at.y))
+			low.box(glow, Vector3(0.03, 1.1, 0.045), Vector3(face, 1.8, at.y))
+			high.box(rail, Vector3(0.02, 1.74, 0.1), Vector3(face, 5.0, at.y))
+			high.box(glow, Vector3(0.03, 1.7, 0.045), Vector3(face, 5.0, at.y))
 	var mesh := low.instance(root, "Low")
 	mesh.layers = Layers.INDOOR
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

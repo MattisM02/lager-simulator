@@ -546,8 +546,10 @@ const COOL_SHARE := 0.3
 const COOL_STAGE := {"kinds": Vector2i(2, 3), "shapes": 1, "same": 6}
 ## Aktionsware: Mit dem Bereich „Aktuell“ zahlt die heute gefragte Ware so viel mehr Zuschlag.
 const PROMO_PAY := 1.6
-## Die Pappresse macht aus dem Karton jeder leeren Palette so viel Anteil ihres Einkaufspreises zu Geld.
+## Die Pappresse macht aus dem Karton jeder leeren Palette so viel Anteil am üblichen Verdienst eines Auftrags zu Geld.
 const PRESS_PAY := 0.06
+## Mit dem Rolltor hält der BT nicht mehr an: So viel schneller sind seine Fahrten.
+const GATE_PACE := 1.3
 
 ## Rollen fürs Personal. base, growth, max, level: Einstellung wie bei einem Ausbau, je Rolle für sich gezählt.
 ## share: Lohn je Arbeitstag als Anteil dessen, was eine Kraft mit Ameise bei voller Auslastung am Tag einbringt. So bleibt der
@@ -566,11 +568,11 @@ const ROLES := {
 ## niemand dafür da ist. Die knappste Stelle bestimmt den Durchsatz, und jede ist einmal die knappste.
 const CHAIN := {
 	&"stapler": {"self": 2.0, &"fahrer_stapler": 3.0},
-	&"bt": {"self": 2.0, &"fahrer_bt": 4.0},
+	&"bt": {"self": 2.0, &"fahrer_bt": 4.0, &"rolltor": 2.0},
 	&"platz": {"self": 1.0, &"gang": 5.0, &"obst": 2.0, &"aktuell": 2.0},
 }
 ## Einteilung des Personals (Staffing): je Rolle, wie die Oberfläche sie nennt, ihr Gerät und was sie übernehmen kann.
-## Die Reihenfolge der Aufgaben ist der Vorrang für Springer: Wer keine feste Aufgabe hat, hilft zuerst bei der ersten.
+## Die Reihenfolge der Aufgaben ist der Vorrang: Wer keine feste Aufgabe hat, macht zuerst die erste.
 const STAFF := {
 	&"kommi_hand": {"role": &"kommissionierer", "device": &"hand", "tasks": [&"packen"]},
 	&"personal": {"role": &"kommissionierer", "device": &"bt", "tasks": [&"packen"]},
@@ -579,12 +581,14 @@ const STAFF := {
 	&"fahrer_bt": {"role": &"bt", "device": &"langer_bt", "tasks": [&"annahme", &"verladen"]},
 	&"kuehl_profi": {"role": &"kuehle", "device": &"bt", "tasks": [&"packen"]},
 }
-## Geräte fürs Personal: Wer eingestellt wird, bringt seines mit. Fehlt beim Umteilen eines dieser Art, kostet es so viel.
-const STAFF_GEAR := {&"hand": 300, &"bt": 1500, &"lange_ameise": 3000, &"langer_bt": 6000, &"stapler": 4000}
+## Geräte fürs Personal, einzeln gekauft: rund die Hälfte der ersten Einstellung. Wer eingestellt wird, bringt seines mit.
+## So viel kostet es, wenn bei einem Wechsel, der sonst nichts kostet, nur das Gerät fehlt.
+const STAFF_GEAR := {&"hand": 200, &"bt": 450, &"lange_ameise": 3500, &"langer_bt": 1750, &"stapler": 1100}
+## Umteilen in eine teurere Rolle kostet einmalig den Aufpreis zur direkten Einstellung, Gerät inklusive
+## (Staffing.price_to, Progress.switch_price). false: Umteilen kostet nie etwas, nur ein fehlendes Gerät wird gekauft.
+const STAFF_SWITCH_PAYS := true
 ## Tempo eines Packers, dem das Gerät fehlt, gegenüber dem Kommissionierer mit Ameise.
 const STAFF_ON_FOOT := 0.4
-## Springer: Nach so vielen Sekunden ohne Arbeit hilft jemand dort aus, wo welche liegt und ein Gerät frei ist.
-const STAFF_HELP_AFTER := 10.0
 
 ## Der Lohn nimmt höchstens diesen Teil der Kasse. Der Rest ist erlassen: keine Schulden, niemand kündigt, keine Sackgasse.
 const WAGES_MOST := 0.2
@@ -633,7 +637,7 @@ const UPGRADES := {
 	&"einlagerer": {"name": "Einlagerer", "area": &"team", "base": 45000, "growth": 1.0, "max": 1, "level": 12, "needs": {&"einkaeufer": 1},
 			"words": "wareneingang regal isabella stapler putaway shelf inbound"},
 	# Geschäft
-	&"vertraege": {"name": "Bessere Verträge", "area": &"geschaeft", "base": 200, "growth": 1.45, "max": 30, "level": 1,
+	&"vertraege": {"name": "Bessere Verträge", "area": &"geschaeft", "base": 220, "growth": 1.45, "max": 30, "level": 1,
 			"words": "erlös geld preis contracts money pay"},
 	&"auftraege": {"name": "Mehr Kunden", "area": &"geschaeft", "base": 300, "growth": 1.55, "max": 10, "level": 2, "needs": {&"vertraege": 1},
 			"words": "aufträge bestellungen orders customers"},
@@ -805,6 +809,8 @@ const HAULER_NUMBER := 1000
 ## So schnell geht das Personal beim Wenden um die Deichsel (m/s).
 const CREW_AT_THE_DRAWBAR := 2.0
 ## Neigung der Deichsel, wenn es eng ist (Bogenmaß von der Senkrechten).
+## So lange (s) darf jemand mitten in der Arbeit nicht vorankommen, dann setzt er neu an.
+const CREW_STALLS := 25.0
 const CREW_DRAWBAR_NEAR := 0.45
 ## So lange überlegt jemand, wenn es nicht weitergeht (s).
 const CREW_THINKS := 1.0
@@ -825,9 +831,6 @@ const SKILL_PACE := 0.08
 const BOOST := 25.0
 const BOOST_REST := 35.0
 const BOOST_PACE := 2.0
-## Bei geschlossenem Spiel arbeitet das Personal höchstens so lange weiter, mit diesem Anteil des Verdiensts.
-const MAX_AWAY := 8 * 3600
-const AWAY_SHARE := 0.5
 
 # --- Stufen und dauerhafte Boni ---
 
@@ -877,6 +880,8 @@ const PARCEL_YARD_PAY := 1.5
 const VARIETY_DAY := 600.0
 ## Nach höchstens so vielen Tagen steht wieder einer zur Wahl, den man noch nicht kennt, solange es welche gibt.
 const NEW_DAY_LATEST := 4
+## In den ersten Wochen, solange noch viele unbekannt sind, schon nach so vielen.
+const NEW_DAY_EARLY := {"until": 45, "latest": 3}
 ## Anteil der neuen Aufträge mit einer Besonderheit, und wie viele davon höchstens zugleich offen sind.
 const QUIRK_SHARE := 0.4
 const QUIRK_MOST := 2
@@ -997,8 +1002,9 @@ const DAY_SKIP := 0.7
 const TUTORIAL := true
 ## Schwerpunkt am ersten Tag; die Ansage entfällt, solange er führt.
 const TUTORIAL_FOCUS := &"sorgfalt"
-## Stellt er für den ersten Auftrag eine fast fertige Palette hin? So bleibt es bei einem Griff.
-const TUTORIAL_HELP := true
+## Zeitdruck im ersten Auftrag: Er eilt so viele Sekunden, ab da, wo man die Hand-Ameise nimmt. Geübte brauchen knapp die Hälfte.
+## Wer es nicht schafft, bekommt den gewöhnlichen Lohn, 0 = kein Zeitdruck.
+const TUTORIAL_TIME := 360.0
 ## Sein Tempo in m/s: gemütlich vorneweg, wenn man ihm auf den Fersen ist (schneller als der Spieler geht), und wenn man ihn überholt hat.
 const TUTORIAL_PACE: Array[float] = [2.2, 5.2, 3.9]
 ## Bei so vielen Metern Abstand geht er am schnellsten und ab so vielen gemütlich. So bleibt er vor einem und nie im Bild kleben.

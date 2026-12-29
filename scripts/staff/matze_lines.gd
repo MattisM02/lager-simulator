@@ -16,7 +16,10 @@ const POOLS := {
 	&"anheben": ["Anheben."],
 	&"packen": ["Ware holen."],
 	&"stapeln": ["Stapeln."],
+	# Im Zeigen auf den Versandstellplatz: Dorthin kommt Fertiges, sobald ein BT-Fahrer es abholt
+	&"versand": ["Versand. Später."],
 	&"verladen": ["Verladen."],
+	&"gang": ["Gang 1 kaufen."],
 	# Der erste Lohn ist da
 	&"fertig": ["Gut. Arbeiten."],
 	# Man trödelt

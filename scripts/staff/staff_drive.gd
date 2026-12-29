@@ -41,6 +41,8 @@ var _other_way := false
 var _trail: Array[Transform3D] = []
 var _retreat := 0
 var _tugs := 0
+## Drehsinn auf dem langen Weg.
+var _spin := 0.0
 var _creep := Vector3.ZERO
 ## So lange kommt er schon nicht vom Fleck, gemessen von _held_at.
 var _held := 0.0
@@ -248,7 +250,10 @@ func _is_close_in(yaw: float) -> bool:
 func _is_tight(led: HandJack) -> bool:
 	var was := led.near
 	led.near = false
-	var free := led._room_at(led._goal())
+	# Auch keine Wand dazwischen.
+	var up := Vector3.UP * 0.75
+	var ray := PhysicsRayQueryParameters3D.create(led.position + up, led.to_global(led._goal()) + up, Layers.WORLD)
+	var free := led._room_at(led._goal()) and led.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 	led.near = was
 	return not free
 
@@ -492,10 +497,14 @@ func _turn_to(yaw: float, delta: float) -> bool:
 		_other_way = false
 		return true
 	var turn := minf(deg_to_rad(Balance.CREW_DRIVE.turn) * delta, absf(left)) * signf(left)
-	if _other_way:
-		turn = -deg_to_rad(Balance.CREW_DRIVE.turn) * delta * signf(left)
-		if absf(left) > PI - 0.1:
-			# Halb herum: Ab hier ist es die kurze Seite.
+	if not _other_way:
+		_spin = 0.0
+	else:
+		if _spin == 0.0:
+			_spin = -signf(left)
+		turn = _spin * deg_to_rad(Balance.CREW_DRIVE.turn) * delta
+		if signf(left) == _spin:
+			# Über die Hälfte hinweg: Ab hier ist es die kurze Seite.
 			_other_way = false
 	if _touches(vehicle.rotation.y + turn, _touches(vehicle.rotation.y)):
 		_stopped += delta

@@ -266,6 +266,11 @@ func is_free(at: Vector3) -> bool:
 	return _grid.is_in_boundsv(cell) and not _grid.is_point_solid(cell)
 
 
+## Die nächste freie Stelle.
+func free_spot(at: Vector3) -> Vector3:
+	return _place(_free_cell(at))
+
+
 ## Wie weit es von den Feldern ringsum bis to ist, in Metern: Feld -> Weg. Hört auf, sobald from sicher erreicht ist.
 func distances(to: Vector3, from: Vector3) -> Dictionary:
 	var first := _free_cell(to)

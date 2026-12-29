@@ -1346,7 +1346,7 @@ func test_whole_guide_returns_to_the_order_after_storing() -> void:
 	await _start(true)
 	for slot in _game.free_inbound_slots():
 		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Hall.inbound_place(slot)).fresh = true
-	_player.enter(_vehicle("BT"))
+	_player.enter(_vehicle("Ameise"))
 	await physics_frames(3)
 	check(Guide.next_step(_game).text == "Palette aufnehmen", "Zuerst wird eingelagert: %s" % Guide.next_step(_game))
 	for i in Balance.STORE_ON_JACK:
@@ -3405,6 +3405,26 @@ func test_whole_cool_room_opens_its_shutter() -> void:
 	var crew: Crew = _game.get_children().filter(func(node: Node) -> bool: return node is Crew)[0]
 	await physics_frames(120)
 	check(not crew._grid.path(Vector3(-28, 0, -14), Vector3(-28, 0, -24)).is_empty(), "Das Personal findet nicht in die Kühle")
+
+
+## Wenige Stützen: gleichmäßig, keine in Fahrwegen, Stellplätzen, vor Toren oder auf den ersten Bodenplätzen.
+func test_plan_columns_keep_the_ways_clear() -> void:
+	await _start(true)
+	var posts := Hall.columns()
+	check(posts.size() == 10, "%d Stützen" % posts.size())
+	var kept: Array = Hall.KEPT_CLEAR + Hall.WAYS + [Hall.INBOUND_AREA, Hall.ASIDE_AREA, Areas.STAGING, Areas.SHIPPING, Areas.OUTBOUND, Areas.INBOUND,
+			Areas.CHARGING, Areas.WASTE, Areas.WORKSHOP, Areas.BOSS_OFFICE,
+			Rect2(Areas.AISLE_WAY - Areas.AISLE_WAY_WIDTH / 2, Areas.AISLE_2.position.y, Areas.AISLE_WAY_WIDTH, 45.0),
+			Rect2(Areas.COOL_DOOR - 2.5, Areas.COOL.end.y - 4.0, 5.0, 8.0)]
+	for store: Store in get_tree().get_nodes_in_group("stores"):
+		kept.append(Planner.area_of(store))
+	for at in posts:
+		var foot := Rect2(at, Vector2.ZERO).grow(Hall.COLUMN_FOOT / 2)
+		check(Hall.room_rect().encloses(foot), "Stütze %s steht nicht in der Halle" % at)
+		for area: Rect2 in kept:
+			check(not area.intersects(foot), "Stütze %s steht in %s" % [at, area])
+	# Ein Spielstand mit einem Regal an dieser Stelle verliert es nicht, es rückt.
+	check(_game._is_built_over(Transform3D(Basis.IDENTITY, Vector3(posts[0].x, 0, posts[0].y)), false), "Regal steht in der Stütze")
 
 
 ## Jedes vorgesehene Regal passt, ohne eine Säule, einen Weg oder ein anderes zu berühren.
@@ -6807,8 +6827,14 @@ func test_hud_big_numbers_fit() -> void:
 
 func test_hud_plan_bar_marks_what_is_too_expensive() -> void:
 	await _start(true)
+	# Als Nächstes käme Gang 2.
+	_game.progress.level = 20
+	_game.progress.goal = 1
+	_game.progress.owned.merge({&"gang": 1, &"obst": 1}, true)
 	var hud: Hud = _game.get_node("Hud")
 	_tap(KEY_TAB)
+	# Bis alle Kacheln an ihrem Platz sind.
+	await _frames(120)
 	_game.money = 500
 	await _frames(12)
 	var planner: Planner = _game.get_node("Planner")
@@ -6820,7 +6846,7 @@ func test_hud_plan_bar_marks_what_is_too_expensive() -> void:
 	await _frames(3)
 	check(planner.tool == &"stapler" and lift.button_pressed, "zu teures Werkzeug lässt sich nicht wählen")
 	hud._plan._hall.pressed.emit()
-	check(hud._notices.toasts().size() == 1 and _game.money == 500, "kein Hinweis beim zu teuren Anbau")
+	check(hud._notices.toasts().size() == 1 and _game.money == 500, "kein Hinweis beim zu teuren Anbau: %d €, %s" % [_game.money, hud._notices.toasts().map(func(toast: Control) -> String: return texts_of(toast))])
 	_game.money = 100000
 	await _frames(12)
 	check(not lift._dear, "bleibt als zu teuer markiert")
@@ -7475,56 +7501,19 @@ func test_hud_celebrates_level_and_goal() -> void:
 	check("Meldung 4" in texts_of(hud._notices), "wartende Meldungen kommen nicht nach: %s" % texts_of(hud._notices))
 
 
-func test_hud_welcomes_back_after_absence() -> void:
-	_game = add_scene("res://scenes/main.tscn")
-	_player = _game.get_node("Player")
-	_game.away = {"gone": 8040.0, "seconds": 8040.0, "amount": 12345}
-	_game.money += 12345
-	_game.curtained = true
-	await _frames(8)
-	var hud: Hud = _game.get_node("Hud")
-	_tap(KEY_ENTER)
-	await _frames(2)
-	check(hud._welcome.visible and hud._welcome._amount.text == "+0 €", "Hinter dem Vorhang läuft die Karte schon ab")
-	_game.curtained = false
-	check(hud._welcome.is_visible_in_tree() and _player.in_menu, "keine Begrüßung nach der Abwesenheit")
-	var before := hud._welcome._amount.get_global_rect()
-	await _frames(90)
-	check(hud._welcome._amount.get_global_rect() == before, "Die Karte wächst, während der Betrag hochzählt")
-	var text := texts_of(hud._welcome)
-	check("2 Std. 14 Min." in text and "+12.345 €" in text, "Begrüßung ohne Dauer und Betrag: %s" % text)
-	# Das Konto steht so lange nicht im Bild, und wenn es wiederkommt, fehlt ihm der Verdienst noch.
-	check(not hud._status.visible and hud._status._money.text == "1.200 €", "Verdienst steht schon vor dem Abholen auf dem Konto: %s" % hud._status._money.text)
-	check_fits(hud._welcome)
-	_tap(KEY_ENTER)
-	await _frames(240)
-	check(not hud._welcome.visible and not _player.in_menu, "Enter schließt die Begrüßung nicht")
-	check("13.545 €" in texts_of(hud._status), "Verdienst zählt nicht aufs Konto: %s" % texts_of(hud._status))
-
-
-func test_hud_absence_leads_to_the_shop() -> void:
-	# Zwanzig Stunden weg: gezählt werden acht, gesagt wird beides.
-	_game = add_scene("res://scenes/main.tscn")
-	_player = _game.get_node("Player")
-	_game.progress.owned[&"personal"] = 2
+## Das Lager arbeitet nur, während das Spiel läuft.
+func test_nothing_is_earned_while_the_game_is_off() -> void:
+	await _start(true)
+	_game.progress.owned[&"personal"] = 3
+	var data := _game.to_save()
+	data.time = Time.get_unix_time_from_system() - 20 * 3600.0
 	var money := _game.money
-	_game._pay_absence(20 * 3600.0)
-	check(_game.away.amount == roundi(_game.progress.idle_income() * 0.5 * Game.MAX_AWAY), "Verdienst: %s" % _game.away)
-	check(_game.money == money + _game.away.amount, "Verdienst nicht auf dem Konto")
-	await _frames(100)
-	var hud: Hud = _game.get_node("Hud")
-	var text := texts_of(hud._welcome)
-	check("20 Std. 0 Min. weg" in text and "ersten 8\u00a0Stunden" in text and "Schicht voll" in text, "Begrüßung: %s" % text)
-	check(hud._welcome._spend.is_visible_in_tree(), "Kein Weg zu den Ausbauten")
-	check_fits(hud._welcome)
-	_tap(KEY_U)
-	await _frames(3)
-	check(not hud._welcome.visible and hud._shop.is_open and _player.in_menu, "U führt nicht zu den Ausbauten")
-	_tap(KEY_U)
-	await _frames(3)
-	check(not hud._shop.is_open and not _player.in_menu, "Nach dem Laden bleibt die Steuerung gesperrt")
-	hud._welcome.open(_game.away, 0)
-	check(not hud._welcome._spend.visible, "Knopf zu den Ausbauten, obwohl nichts kaufbar ist")
+	_game.free()
+	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_game._saved = data
+	add_child(_game)
+	await physics_frames(3)
+	check(_game.money == money, "Geld in Abwesenheit: %d statt %d" % [_game.money, money])
 	check(Ui.duration(100 * 3600.0) == "4 Tage 4 Std." and Ui.duration(24 * 3600.0) == "1 Tag 0 Std.", "Dauer: %s" % Ui.duration(100 * 3600.0))
 
 

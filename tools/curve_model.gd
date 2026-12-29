@@ -494,28 +494,37 @@ func _shop() -> void:
 
 ## Bereiche und Rollen: Neues, sobald es bequem geht, sonst Hilfe an der knappsten Stelle.
 func _shop_zones() -> void:
+	for i in 8:
+		var id := next_zone(progress, money, _type.save, income_per_minute())
+		if id == &"":
+			return
+		_acquire(id)
+
+
+func _saves_up() -> bool:
+	return saves_up(progress, money, _type.save, income_per_minute())
+
+
+## Der nächste Bereich oder die nächste Rolle, leer, wenn gerade nichts passt. Auch für den Bot.
+static func next_zone(progress: Progress, money: float, save: float, per_minute: float) -> StringName:
 	for table: Dictionary in [Balance.ZONES, Balance.ROLES]:
 		for id: StringName in table:
-			if progress.count(id) == 0 and progress.is_open(id) and money >= progress.price(id) * float(_type.save):
-				_acquire(id)
-			elif id == &"gang" and progress.is_open(id) and money >= progress.price(id) * float(_type.save):
-				_acquire(id)
-	if _saves_up():
-		return
-	for i in 3:
-		var help: Array = HELP[progress.bottleneck()].filter(func(id: StringName) -> bool:
-			return progress.is_open(id) and money >= progress.price(id) * float(_type.save))
-		if help.is_empty():
-			return
-		_acquire(help[0])
+			if (progress.count(id) == 0 or id == &"gang") and progress.is_open(id) and money >= progress.price(id) * save:
+				return id
+	if saves_up(progress, money, save, per_minute):
+		return &""
+	for id: StringName in HELP[progress.bottleneck()]:
+		if progress.is_open(id) and money >= progress.price(id) * save:
+			return id
+	return &""
 
 
 ## Auf einen neuen Bereich spart man, wenn er in ein paar Minuten zu haben ist.
-func _saves_up() -> bool:
+static func saves_up(progress: Progress, money: float, save: float, per_minute: float) -> bool:
 	for id: StringName in Balance.ZONES:
 		if progress.is_open(id) and (progress.count(id) == 0 or id == &"gang"):
-			var short := progress.price(id) * float(_type.save) - money
-			if short > 0.0 and short < income_per_minute() * SAVES_FOR:
+			var short := progress.price(id) * save - money
+			if short > 0.0 and short < per_minute * SAVES_FOR:
 				return true
 	return false
 

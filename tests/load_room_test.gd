@@ -3,6 +3,8 @@ extends TestCase
 
 ## So tief (m) darf eine Kiste höchstens in etwas stecken: Rechenungenauigkeit, nicht sichtbar.
 const DEEP := 0.012
+## Ein Stück Ostwand, vor dem nichts steht.
+const BARE_WALL := Vector3(Hall.EAST, 0, 14)
 
 var _game: Game
 var _player: Player
@@ -66,12 +68,12 @@ func _carry(load: Array) -> void:
 	await physics_frames(40)
 
 
-## Stellt sich frei vor dieses Ziel und schaut hin. Falsch, wenn dort nirgends Platz ist.
+## Stellt sich frei vor dieses Ziel und schaut hin, am liebsten von Westen: So steht er gerade vor der Ostwand. Falsch, wenn dort nirgends Platz ist.
 func _face(goal: Vector3) -> bool:
 	for far: float in [2.6, 3.4]:
 		for i in 16:
-			var at := Vector3(goal.x, 0.02, goal.z) + Vector3(0, 0, far).rotated(Vector3.UP, i * TAU / 16)
-			if _player._is_free(at) and _player._is_free(at.lerp(Vector3(goal.x, 0.02, goal.z), 0.3)):
+			var at := Vector3(goal.x, 0.02, goal.z) + Vector3(0, 0, far).rotated(Vector3.UP, (i + 12) * TAU / 16)
+			if Hall.room_rect().has_point(Vector2(at.x, at.z)) and _player._is_free(at) and _player._is_free(at.lerp(Vector3(goal.x, 0.02, goal.z), 0.3)):
 				_player.global_position = at
 				_player.velocity = Vector3.ZERO
 				var way := goal - at
@@ -135,13 +137,13 @@ func test_loads_stay_out_of_racks() -> void:
 
 func test_loads_stay_out_of_walls() -> void:
 	await _start()
-	await _against("Wand", Vector3(Hall.EAST, 0, 4.5))
+	await _against("Wand", BARE_WALL)
 
 
 ## Gegenprobe: Ohne LoadRoom misst _depth deutliches Eindringen.
 func test_the_measure_finds_a_load_in_the_wall() -> void:
 	await _start()
-	await _face(Vector3(Hall.EAST, 0, 4.5))
+	await _face(BARE_WALL)
 	await _carry([&"gurken", &"gurken"])
 	_player.load_room._boxes.clear()
 	check(await _bump() > 0.1, "Messung findet nichts")
@@ -242,7 +244,7 @@ func test_crouching_keeps_the_load_off_the_floor() -> void:
 ## Ruhig vor der Wand stehen: Nichts zittert.
 func test_a_load_at_the_wall_keeps_still() -> void:
 	await _start()
-	await _face(Vector3(Hall.EAST, 0, 4.5))
+	await _face(BARE_WALL)
 	await _carry([&"gurken", &"gurken"])
 	Input.action_press("move_forward")
 	await physics_frames(90)
@@ -259,7 +261,7 @@ func test_dropping_at_the_wall_stays_inside() -> void:
 	await _start()
 	for load: Array in [[&"gurken", &"gurken"], [&"mehl", &"mehl"]]:
 		_player.carry([] as Array[StringName])
-		await _face(Vector3(Hall.EAST, 0, 4.5))
+		await _face(BARE_WALL)
 		await _carry(load)
 		Input.action_press("move_forward")
 		await physics_frames(60)
@@ -278,7 +280,7 @@ func test_goods_turn_in_the_hand() -> void:
 	await _start()
 	for load: Array in _loads():
 		_player.carry([] as Array[StringName])
-		await _face(Vector3(Hall.EAST, 0, 4.5))
+		await _face(BARE_WALL)
 		await _carry(load)
 		var flat := _player.load_room.bounds(0.0).size
 		var start := _player._carry_nodes[0].global_basis.orthonormalized()

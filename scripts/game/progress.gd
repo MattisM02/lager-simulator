@@ -257,6 +257,12 @@ func bottleneck() -> StringName:
 	return links.keys().reduce(func(least: StringName, link: StringName) -> StringName: return link if links[link] < links[least] else least)
 
 
+## Umteilen kostet nur, was die neue Rolle teurer ist als alles, was für diese Kraft schon bezahlt wurde (worth), samt Gerät.
+## Sonst wäre jede teure Rolle über eine billige Einstellung zu haben. Zurück ist immer frei.
+func switch_price(role: StringName, worth: int) -> int:
+	return maxi(price(role) - worth, 0)
+
+
 ## Lohn einer Kraft je Arbeitstag. Er wächst mit dem, was sie einbringen kann, nicht mit dem, was sie gerade einbringt.
 func wage(role: StringName) -> int:
 	var day := Balance.DAY_LENGTH / work_time() * USUAL_PROFIT * income_factor() * _known()

@@ -271,6 +271,7 @@ func _run(delta: float) -> void:
 		if i >= _pickers:
 			_let_haul(member, i - _pickers, delta)
 			member.work(delta)
+			member.errand.watch(delta)
 			member.show_tag(height)
 			continue
 		# Vor der Ansage ruht auch, was gestern liegen blieb.
@@ -285,6 +286,7 @@ func _run(delta: float) -> void:
 				_go_home(i)
 		_let_pick(i, delta)
 		member.work(delta)
+		member.errand.watch(delta)
 		member.show_tag(height)
 	_show_break(height)
 	_spread_tags(delta)
@@ -323,13 +325,6 @@ func _let_haul(member: CrewMember, number: int, delta: float) -> void:
 		member.hauling = Hauling.new(_game, member, _jack_of(member, LongJack.new()))
 	if not _lunch and not member._in_meeting:
 		member.hauling.step(delta, _game.staff.hauler_tasks(number) if _game.day.takes_orders() else [])
-
-
-## Was gerade im Weg steht; ohne Personal sieht sonst niemand nach.
-func around() -> Surroundings:
-	if _members.is_empty():
-		_around.refresh(_game, _members)
-	return _around
 
 
 func lanes() -> WalkGrid:
@@ -563,6 +558,11 @@ func _order_of(index: int) -> Order:
 		if order.helper == index:
 			return order
 	return null
+
+
+## Was gerade im Weg steht und wer unterwegs ist, auch für Matze.
+func around() -> Surroundings:
+	return _around
 
 
 ## Auch ohne Personal: Die Besprechung sucht damit ihren Platz.

@@ -26,6 +26,15 @@ var _climb_from := Transform3D.IDENTITY
 var _climbs := 0
 var _mounted := false
 var _tries := 0
+## Wie lange sie schon nicht vorankommt, seit wo und bei welchem Schritt.
+var _stall := 0.0
+var _stall_at := Vector3.ZERO
+var _stall_mark := []
+var _restarts := 0
+
+
+## Wer neu ansetzen musste, für Prüfungen.
+static var restarted: PackedStringArray = []
 
 
 func _init(member: CrewMember) -> void:
@@ -128,6 +137,31 @@ func _fail(reason: StringName) -> void:
 	if _duty.at >= _duty.steps.size():
 		_leave_goods()
 		_finish(reason)
+
+
+## Kommt sie nicht voran, legt sie zurück, was sie hat, und fängt neu an. Hilft auch das nicht, hört sie ganz auf.
+func watch(delta: float) -> void:
+	var mark := [_duty, _duty.at, who.grip.goods.size()] if _duty else []
+	if _duty == null or who.position.distance_to(_stall_at) > 0.6 or mark != _stall_mark:
+		if _stall_mark and mark and who.position.distance_to(_stall_at) > 5.0:
+			_restarts = 0
+		_stall = 0.0
+		_stall_at = who.position
+		_stall_mark = mark
+		return
+	_stall += delta
+	if _stall < Balance.CREW_STALLS:
+		return
+	_stall = 0.0
+	_restarts += 1
+	restarted.append("%s %s %s %s" % [who.nickname, _duty.kind, _duty.step().slice(0, 1), who.position.snappedf(0.1)])
+	if _restarts > 2:
+		_restarts = 0
+		stop(Duty.NO_WAY)
+	elif drive.vehicle and _mounted and not drive.is_idle():
+		drive.result = Duty.NO_WAY
+	else:
+		_fail(Duty.NO_WAY)
 
 
 func step(delta: float) -> void:
@@ -399,11 +433,13 @@ func _climb_down() -> void:
 	if absf(drive.vehicle.speed) > 0.05:
 		drive.step(who.get_process_delta_time())
 		return
-	var spot := _beside(drive.vehicle)
+	var spot := _beside(drive.vehicle) if not drive.vehicle is HandJack else who.global_position
 	if not spot.is_finite():
 		return
 	_mounted = false
 	if drive.vehicle is HandJack:
+		if _is_walled_off(drive.vehicle):
+			who.global_position = who.lanes.free_spot(drive.vehicle.global_position)
 		# Sie steht schon am Boden und lässt nur los.
 		who.global_position.y = Hall.ground_at(who.global_position)
 		(drive.vehicle as HandJack).let_go()
@@ -413,6 +449,13 @@ func _climb_down() -> void:
 	_climb = 0.0
 	_climbs = -1
 	_climb_from = Transform3D(Basis(Vector3.UP, who.gait.yaw), spot)
+
+
+## Steht eine Wand zwischen ihr und dem Gerät?
+func _is_walled_off(vehicle: Vehicle) -> bool:
+	var up := Vector3.UP * 0.9
+	var ray := PhysicsRayQueryParameters3D.create(vehicle.global_position + up, who.global_position + up, Layers.WORLD)
+	return not who.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 
 func _done_mounting() -> void:

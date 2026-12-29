@@ -98,3 +98,16 @@ func test_zones_first_aisle_brings_the_forklift() -> void:
 	check(lifts.call() == 1, "Kein Stapler zu Gang 1")
 	game.lend_forklift()
 	check(lifts.call() == 1, "Zweiter Stapler")
+
+
+## Erst billig einstellen und dann umteilen ist nie günstiger, als gleich die richtige Kraft zu nehmen.
+func test_switching_roles_is_no_shortcut() -> void:
+	var progress := Progress.new()
+	for role: StringName in Balance.ROLES:
+		for from: StringName in Balance.ROLES:
+			for count in 3:
+				progress.owned[role] = count
+				var worth := progress.price(from)
+				check(worth + progress.switch_price(role, worth) >= progress.price(role), "%s über %s ist billiger" % [role, from])
+				check(progress.switch_price(from, maxi(worth, progress.price(role))) == 0, "Zurück zu %s kostet" % from)
+				progress.owned.erase(role)
