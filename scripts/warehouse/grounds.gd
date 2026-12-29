@@ -473,9 +473,10 @@ static func flood(parent: Node3D, at: Vector3, way: Vector3, angle: float, reach
 ## Abblendlicht eines fahrenden Wagens. Brennt mit den Hoflampen; ganz aus geht es über die Halterung.
 static func headlights(parent: Node3D, at: Vector3) -> Node3D:
 	var mount := Node3D.new()
-	mount.name = "Headlights"
+	mount.name = "HeadlightMount"
 	mount.position = at
 	var beam := SpotLight3D.new()
+	beam.name = "Headlights"
 	beam.rotation_degrees.x = -7.0
 	beam.light_color = Color(1.0, 0.94, 0.82)
 	beam.light_energy = 9.0

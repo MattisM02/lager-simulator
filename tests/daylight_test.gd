@@ -45,7 +45,7 @@ func test_daylight_reaches_sun_and_yard_lamps() -> void:
 	check(lamps.all(func(lamp: Light3D) -> bool: return lamp.visible), "In der Dämmerung ist der Hof dunkel")
 	check(noon < game.sun().rotation_degrees.x - 10.0, "Mittags steht die Sonne nicht höher")
 	# In der Dämmerung fahren Autos und Lkw mit Licht, mittags nicht. Landschaft und Kran drehen sich nie mit.
-	var beams := lamps.filter(func(lamp: Light3D) -> bool: return lamp.get_parent().name.begins_with("Headlights"))
+	var beams := lamps.filter(func(lamp: Light3D) -> bool: return lamp.name.begins_with("Headlights"))
 	check(beams.size() >= 3, "Nur %d Fahrzeuge mit Scheinwerfern" % beams.size())
 	check(is_equal_approx(game.environment().sky_rotation.y, Site.SKY_TURN), "Die Landschaft dreht sich mit der Sonne")
 	# Ein ganzer Tag in kleinen Schritten darf fast nichts kosten.
