@@ -3803,7 +3803,7 @@ func test_whole_windows_show_the_sky_outside() -> void:
 
 func test_whole_leaves_are_cut_out_cleanly() -> void:
 	await _frames(1)
-	var texture: Texture2D = Grounds._leaf_material().get_shader_parameter("leaves")
+	var texture: Texture2D = Grounds.leaf_material().get_shader_parameter("leaves")
 	var image := texture.get_image()
 	if image.is_compressed():
 		image.decompress()
