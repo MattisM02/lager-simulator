@@ -41,7 +41,7 @@ func take() -> void:
 	WorkerThreadPool.wait_for_task_completion(_task)
 	_task = -1
 	_busy = false
-	taken.emit("Foto gespeichert: Bilder/%s" % FOLDER if result[0] != "" else "Das Foto ließ sich nicht speichern.")
+	taken.emit(tr("Foto gespeichert: Bilder/%s") % FOLDER if result[0] != "" else "Das Foto ließ sich nicht speichern.")
 
 
 func _exit_tree() -> void:

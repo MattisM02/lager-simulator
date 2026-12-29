@@ -61,14 +61,14 @@ func _process(delta: float) -> void:
 	var progress := _game.progress
 	_filled = lerpf(_filled, _share(), 1.0 - exp(-4.0 * delta))
 	_bar.scale.x = maxf(_filled * BAR, 0.001)
-	_level.text = "STUFE %d" % progress.level
-	_missing.text = "Noch %s XP bis Stufe %d" % [Ui.short(progress.xp_needed() - progress.xp), progress.level + 1]
-	_shipped.text = "%s verladen" % Ui.short(progress.stats[&"shipped"])
+	_level.text = tr("STUFE %d") % progress.level
+	_missing.text = tr("Noch %s XP bis Stufe %d") % [Ui.short(progress.xp_needed() - progress.xp), progress.level + 1]
+	_shipped.text = tr("%s verladen") % Ui.short(progress.stats[&"shipped"])
 	var best: int = progress.stats[&"best_streak"]
 	if progress.streak > 1:
-		_streak.text = "Serie ×%d" % progress.streak
+		_streak.text = tr("Serie ×%d") % progress.streak
 	else:
-		_streak.text = "Beste Serie ×%d" % best if best > 1 else ""
+		_streak.text = tr("Beste Serie ×%d") % best if best > 1 else ""
 
 
 ## Die Stufe blinkt nach dem Aufstieg.

@@ -13,26 +13,27 @@ const ROW := 0.033
 ## Ab hier sind die Zeilen zu klein zum Lesen.
 const READABLE := 8.0
 
-var _head := _line(Vector2(LEFT, 0.107), 0.017, PALE)
-var _gate := _line(Vector2(LEFT, 0.082), 0.03, INK)
+var _head := _line(Vector2(LEFT, 0.107), 0.017, PALE, Ui.BOLD)
+var _gate := _line(Vector2(LEFT, 0.082), 0.03, INK, Ui.BOLD)
 var _rows: Array[Label3D] = []
-var _pay := _line(Vector2(LEFT, -0.134), 0.026, DONE)
-var _stamp := _line(Vector2(0.0, -0.095), 0.03, DONE)
+var _pay := _line(Vector2(LEFT, -0.134), 0.026, DONE, Ui.BOLD)
+var _stamp := _line(Vector2(0.0, -0.095), 0.03, DONE, Ui.BOLD)
 var _marks: MeshInstance3D
 var _shown := []
 
 
 func _init() -> void:
 	for i in Goods.CATALOG.size() + 1:
-		_rows.append(_line(Vector2(LEFT + 0.042, 0.043 - i * ROW), 0.02, INK))
+		_rows.append(_line(Vector2(LEFT + 0.042, 0.043 - i * ROW), 0.02, INK, Ui.BOLD))
 	_stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_stamp.rotation_degrees.z = 9
 
 
-func _line(at: Vector2, height: float, color: Color) -> Label3D:
+func _line(at: Vector2, height: float, color: Color, weight := 400) -> Label3D:
 	var label := Geo.sign_text(self, "", Vector3(at.x, at.y, 0.002), height, color)
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	label.visibility_range_end = READABLE
+	label.font = Ui.font(weight)
 	return label
 
 
@@ -53,9 +54,9 @@ func show_order(order: Order, on_pallet: Pallet, pay := "", team := []) -> void:
 		_marks = null
 	for row in _rows:
 		row.text = ""
-	_head.text = "" if order == null else "EILAUFTRAG %d" % order.number if order.rush > 0.0 else "AUFTRAG %d" % order.number
+	_head.text = "" if order == null else tr("EILAUFTRAG %d") % order.number if order.rush > 0.0 else tr("AUFTRAG %d") % order.number
 	_head.modulate = WRONG if order and order.rush > 0.0 else PALE
-	_gate.text = "Tor WA %d" % (order.lane + 1) if order else "Kein Auftrag" if team.is_empty() else "Team packt"
+	_gate.text = tr("Tor WA %d") % (order.lane + 1) if order else "Kein Auftrag" if team.is_empty() else "Team packt"
 	_pay.text = pay if order else ""
 	_stamp.text = "FERTIG" if order and on_pallet and order.matches(on_pallet) else ""
 	if order == null:
@@ -83,6 +84,12 @@ func show_order(order: Order, on_pallet: Pallet, pay := "", team := []) -> void:
 	_marks = geo.instance(self, "Marks")
 	_marks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_marks.visibility_range_end = READABLE
+
+
+## Beim nächsten Auffrischen wird in der neuen Sprache geschrieben.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED:
+		_shown = []
 
 
 ## Eine Zeile mit Kästchen und dem Farbstreifen der Ware.

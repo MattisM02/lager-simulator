@@ -12,6 +12,8 @@ const SLIM := 8.0
 ## Mehr Zeilen gibt es nicht: Was an welchem Tor wartet, steht in der Planung dort auf dem Boden.
 const SLIM_MOST := 4
 const SLIM_HALL := 3
+## So viele Auffrischungen (zehn je Sekunde) darf das Klemmbrett aus dem Blick sein, bevor seine Karte wiederkommt.
+const GLANCE := 6
 
 
 class Card extends PanelContainer:
@@ -90,7 +92,8 @@ class Card extends PanelContainer:
 		picture.add_child(stripe)
 		return picture
 
-	func show_order(order: Order, payout: int, pictures: Dictionary, own := {}, slim := false, hot := &"") -> void:
+	## bare: Der Auftrag steht schon auf dem Klemmbrett, hier läuft nur seine Uhr.
+	func show_order(order: Order, payout: int, pictures: Dictionary, own := {}, slim := false, hot := &"", bare := false) -> void:
 		var mine: bool = own.get("order") == order
 		var rush := order.rush > 0.0
 		if mine != _mine or rush != _rush or slim != _slim:
@@ -118,7 +121,8 @@ class Card extends PanelContainer:
 		Ui.tint(_lane, Ui.ACCENT if order.is_express() else Ui.TEXT)
 		_payout.text = "+" + Ui.euro(payout)
 		var goods := order.lines.keys()
-		_grid.visible = not slim
+		_top.visible = not bare
+		_grid.visible = not slim and not bare
 		for i in _minis.size():
 			_minis[i].visible = slim and i < goods.size()
 			if _minis[i].visible:
@@ -145,13 +149,13 @@ class Card extends PanelContainer:
 		_number.visible = true
 		if slim and get_combined_minimum_size().x > WIDTH:
 			_number.visible = false
-		var who := Crew.NAMES[order.helper % Crew.NAMES.size()] if order.helper >= 0 else "Personal"
-		_who = ("%s packt" % who).to_upper()
+		var who := Crew.NAMES[order.helper % Crew.NAMES.size()] if order.helper >= 0 else tr("Personal")
+		_who = (tr("%s packt") % who).to_upper()
 		_worker.text = _who
 
 	func show_work(order: Order, progress: Progress, pace := 1.0) -> void:
 		if order.rush > 0.0:
-			_worker.text = "EILT · ×2 · %s" % order.rush_clock()
+			_worker.text = tr("EILT · ×2 · %s") % order.rush_clock()
 			_work.show_value(order.rush / Game.RUSH_TIME, false)
 		elif _timed:
 			_show_time(order, progress)
@@ -165,11 +169,11 @@ class Card extends PanelContainer:
 		var step := progress.haste(order.crates(), order.seconds)
 		Ui.tint(_worker, Ui.MUTED if step.is_empty() else Ui.ACCENT)
 		if step.is_empty():
-			_worker.text = "ZEIT · " + Order.clock(order.seconds)
+			_worker.text = tr("ZEIT · %s") % Order.clock(order.seconds)
 			_work.show_value(0.0, false)
 			return
 		var end := progress.time_for(order.crates(), step.within)
-		_worker.text = "%s · %s · %s" % [step.short.to_upper(), Ui.times(step.factor), Order.clock(end - order.seconds)]
+		_worker.text = "%s · %s · %s" % [tr(step.short).to_upper(), Ui.times(step.factor), Order.clock(end - order.seconds)]
 		_work.show_value((end - order.seconds) / end, false)
 
 
@@ -186,6 +190,8 @@ var _cards: Array[Card] = []
 ## Platz, der unten frei bleibt: für den Tacho oder die höhere Werkzeugleiste.
 var below := BELOW
 
+## Seit so vielen Auffrischungen ist das Klemmbrett nicht im Blick.
+var _unseen := GLANCE
 var _more: PanelContainer
 var _more_text: Label
 var _shown := []
@@ -235,7 +241,7 @@ func _show_rain() -> void:
 		_hot.texture = _pictures[hot]
 		_rain_text.text = "%s · %s" % [Ui.times(Game.DEMAND_FACTOR), Order.clock(_game.demand_left)]
 	elif left > 0.0:
-		_rain_text.text = "+%d %% · %d s" % [roundi((Weather.PAY - 1.0) * 100.0), ceili(left)]
+		_rain_text.text = tr("+%d %% · %d s") % [roundi((Weather.PAY - 1.0) * 100.0), ceili(left)]
 	_bonus.visible = left > 0.0 or hot != &""
 
 
@@ -263,6 +269,17 @@ func cards() -> Array[Card]:
 	return _cards.filter(func(card: Card) -> bool: return card.visible)
 
 
+## Der Auftrag, den man in der Ich-Ansicht auf dem Klemmbrett vor sich liest, oder null.
+func _on_board() -> Order:
+	var player := _game.player
+	var vehicle := player.vehicle
+	if vehicle == null or vehicle.board_order == null or not player.rig.is_first_person():
+		_unseen = GLANCE
+		return null
+	_unseen = 0 if player.rig.camera.is_position_in_frustum(vehicle.board.global_position) else _unseen + 1
+	return vehicle.board_order if _unseen < GLANCE else null
+
+
 func refresh() -> void:
 	_show_rain()
 	var orders := _game.orders
@@ -277,12 +294,16 @@ func refresh() -> void:
 		orders = orders.duplicate()
 		orders.erase(hurried)
 		orders.push_front(hurried)
-	var now := [_game.demand, _bonus.visible, slim, room, own.order.number if own else -1, own.get("have")]
+	var board := null if slim else _on_board()
+	# Eine Uhr hat das Klemmbrett nicht: Läuft eine, bleibt sie als schmale Karte stehen.
+	if board and board.rush <= 0.0 and (board.seconds < 0.0 or own.get("order") != board):
+		orders = orders.filter(func(order: Order) -> bool: return order != board)
+	var now := [_game.demand, _bonus.visible, slim, room, board.number if board else -1, own.order.number if own else -1, own.get("have")]
 	for order in orders:
 		now.append([order.number, order.lane, _game.reward_for(order, true), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper])
 	if now != _shown:
 		_shown = now
-		_lay_out(orders, room, own, slim)
+		_lay_out(orders, room, own, slim, board)
 	for card in _cards:
 		if card.visible:
 			for order in orders:
@@ -299,7 +320,7 @@ func _is_big(order: Order, own: Dictionary, place: int) -> bool:
 	return own.get("order") == order or place == 0 and _is_open(order, own)
 
 
-func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool) -> void:
+func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool, board: Order) -> void:
 	add_theme_constant_override("separation", 3 if slim else 6)
 	var gap := get_theme_constant("separation")
 	var left := room - (_bonus.get_combined_minimum_size().y if _bonus.visible else 0.0)
@@ -313,7 +334,7 @@ func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool) ->
 			move_child(_more, -1)
 		var card := _cards[i]
 		card.visible = true
-		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own, slim or not _is_big(orders[i], own, i), _game.demand)
+		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own, slim or not _is_big(orders[i], own, i) or board and orders[i] != board, _game.demand, orders[i] == board)
 		var need := card.get_combined_minimum_size().y + gap
 		if card._slim and rows == (SLIM_MOST if slim else SLIM_HALL) or need + (footer if i < orders.size() - 1 else 0.0) > left:
 			break
@@ -327,4 +348,4 @@ func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool) ->
 	for i in _cards.size():
 		_cards[i].visible = i < fit
 	_more.visible = fit < orders.size()
-	_more_text.text = "+%d weitere" % (orders.size() - fit)
+	_more_text.text = tr("+%d weitere") % (orders.size() - fit)

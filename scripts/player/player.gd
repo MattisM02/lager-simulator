@@ -20,7 +20,7 @@ const REACH := 2.6
 ## Was man nicht ansieht, ist bis hier gemeint; genau voraus reicht es 0,7 m weiter.
 const NEAR := 1.9
 const MAX_CARRIED := Balance.MAX_CARRIED
-const FORK_BUTTONS := [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_RIGHT]
+const FORK_LEVELS: Array[StringName] = [&"fork_level_1", &"fork_level_2", &"fork_level_3"]
 
 ## Aus für Werkzeuge, die die Szene zeigen, ohne die Maus zu übernehmen.
 @export var capture_mouse := true
@@ -47,11 +47,13 @@ var carried: Array[StringName] = []
 ## Wer vom Personal gerade ansprechbar ist und wie man die Person anspornt.
 var crew: Crew
 ## Was das Absetzen der Ladung hier bringt.
-var drop_hint := func(on: Vehicle) -> String: return "Absetzen   ·   %s" % on.load_pallet.describe()
+var drop_hint := func(on: Vehicle) -> String: return tr("Absetzen   ·   %s") % on.load_pallet.describe()
 ## (Palette, abstellen?) -> {text, tone, back}: was die nächste Kiste für den eigenen Auftrag bedeutet.
 ## Text für die Taste am Leitstand.
 var desk_hint := func() -> String: return ""
 var crate_hint := func(pallet: Pallet, _puts: bool) -> Dictionary: return {"text": pallet.describe(), "tone": 0, "back": false}
+## Ist diese Ware in der Hand für den eigenen Auftrag übrig?
+var spare_hint := func(_good: StringName) -> bool: return false
 var mark := CrateMark.new()
 ## Ausbauten: Gehtempo und Kisten auf einmal.
 var walk_factor := 1.0
@@ -122,15 +124,15 @@ func _unhandled_input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif rig.is_plan() or in_menu:
 		return
-	elif event.is_action_pressed("interact"):
-		interact()
-	elif vehicle and event is InputEventKey and event.is_pressed() and event.physical_keycode in [KEY_1, KEY_2, KEY_3]:
-		vehicle.set_fork_level(event.physical_keycode - KEY_1)
-	elif vehicle and event is InputEventJoypadButton and event.is_pressed() and event.button_index in FORK_BUTTONS:
-		vehicle.set_fork_level(FORK_BUTTONS.find(event.button_index))
 	elif event.is_action_pressed("capture_mouse") and capture_mouse and not captured:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("interact"):
+		interact()
+	elif vehicle:
+		for level in FORK_LEVELS.size():
+			if event.is_action_pressed(FORK_LEVELS[level]):
+				vehicle.set_fork_level(level)
 
 
 func _process(delta: float) -> void:
@@ -350,28 +352,37 @@ func _fits_on(pallet: Pallet, puts: bool) -> bool:
 	return hint.tone >= 0 and not (hint.back and hint.tone == 0)
 
 
-## Text für den Hinweis unten in der Bildmitte.
-func prompt() -> String:
+const DROP_KEY := "F  "
+## So lautet der Hinweis, wenn Absetzen möglich ist, an dieser Stelle aber nichts bringt.
+const DROP := "Absetzen"
+const IDLE_DROP := DROP_KEY + DROP
+
+
+## Der letzte Hinweis gilt einer Kiste, die der eigene Auftrag nicht braucht.
+var unwanted := false
+
+
+## Text für den Hinweis unten in der Bildmitte. task: was an der Gabel dran ist, falls schon bekannt.
+func prompt(task := {}) -> String:
+	unwanted = false
 	if vehicle:
+		if task.is_empty():
+			task = vehicle.fork_task()
+		match task.do:
+			&"store":
+				return _storing_prompt(task.slot)
+			&"pick":
+				return tr("R  Aufnehmen   ·   %s") % (task.pallet as Pallet).describe()
+			&"pick_empty":
+				return tr("R  Leere Palette aufnehmen")
+			&"lift":
+				return tr("R  Antippen hebt auf Ebene %d   ·   %s") % [task.level + 1, tr("Platz frei" if vehicle.load_pallet else "Ware da")]
+			&"enter":
+				return tr("W  Hineinfahren   ·   %s") % tr("Fach ist frei" if vehicle.load_pallet else "Palette liegt vor dir")
+			&"sink":
+				return tr("F  Antippen senkt die Gabel")
 		if vehicle.load_pallet:
-			var slot := vehicle.slot_in_reach()
-			if not slot.is_empty():
-				return _storing_prompt(slot)
-		var pallet := vehicle.pallet_in_reach()
-		if pallet:
-			return "R  Aufnehmen   ·   %s" % pallet.describe()
-		if vehicle.empty_stack_in_reach():
-			return "R  Leere Palette aufnehmen"
-		if vehicle.has_fork and not vehicle.fork_travels():
-			var level := -1 if vehicle.level_suits() else vehicle.next_level()
-			if level >= 0:
-				return "R  Antippen hebt auf Ebene %d   ·   %s" % [level + 1, "Platz frei" if vehicle.load_pallet else "Ware da"]
-			if level < 0 and vehicle.fork_height > 1.0 and vehicle.level_suits():
-				return "W  Hineinfahren   ·   %s" % ("Fach ist frei" if vehicle.load_pallet else "Palette liegt vor dir")
-			if vehicle.can_sink() and not vehicle.level_suits():
-				return "F  Antippen senkt die Gabel"
-		if vehicle.load_pallet:
-			return "F  " + drop_hint.call(vehicle)
+			return DROP_KEY + drop_hint.call(vehicle)
 		return vehicle.hint()
 	var upgrade := aimed_upgrade()
 	if upgrade != &"":
@@ -380,24 +391,27 @@ func prompt() -> String:
 		return desk_hint.call()
 	var helper := helper_in_reach()
 	if helper:
-		return "E  %s anspornen   ·   %d s doppelt schnell, lernt doppelt" % [helper.title(), CrewMember.BOOST]
+		return tr("E  %s anspornen   ·   %d s doppelt schnell, lernt doppelt") % [helper.title(), CrewMember.BOOST]
 	var target := find_target()
 	if target is Vehicle:
-		return "E  %s fahren" % (target as Vehicle).title
+		return tr("E  %s fahren") % Words.inside((target as Vehicle).title)
 	if target is Shards:
-		return "E  Scherben aufheben"
+		return tr("E  Scherben aufheben")
 	if target is Pallet:
 		var pallet := target as Pallet
 		if _should_put(pallet):
-			return "E  %s abstellen   ·   %s%s" % [Goods.title(carried.back()), crate_hint.call(pallet, true).text, _series_hint(carried.size())]
+			var there: Dictionary = crate_hint.call(pallet, true)
+			unwanted = there.tone < 0
+			return tr("E  %s abstellen   ·   %s%s") % [Goods.title(carried.back()), tr(there.text), "" if unwanted else _series_hint(carried.size())]
 		var hint: Dictionary = crate_hint.call(pallet, false)
-		return "E  %s %s   ·   %s%s" % [Goods.title(pallet.crates.back()), "zurücknehmen" if hint.back else "nehmen", hint.text,
-				"" if hint.back or hint.tone < 0 else _series_hint(mini(pallet.crates.size(), max_carried - carried.size()))]
+		unwanted = hint.tone < 0
+		return tr("E  %s zurücknehmen   ·   %s%s" if hint.back else "E  %s nehmen   ·   %s%s") % [Goods.title(pallet.crates.back()), tr(hint.text),
+				"" if hint.back or hint.tone < 0 else _series_hint(mini(mini(pallet.crates.size(), max_carried - carried.size()), hint.get("left", max_carried)))]
 	return ""
 
 
 func _series_hint(left: int) -> String:
-	return "   ·   halten für mehr" if left > 1 and not knows_series else ""
+	return "   ·   " + tr("halten für mehr") if left > 1 and not knows_series else ""
 
 
 func helper_in_reach() -> CrewMember:
@@ -431,16 +445,16 @@ func _show_mark() -> void:
 ## Zielhilfe beim Einlagern: was es gerade bringt und wohin noch.
 func _storing_prompt(slot: Dictionary) -> String:
 	if not vehicle.load_pallet.fresh:
-		return "F  Ins Regalfach stellen"
+		return tr("F  Ins Regalfach stellen")
 	var way := vehicle.offset_to(slot)
 	if way.length() <= Game.PRECISE:
-		return "F  Ins Regalfach   ·   Punktlandung! " + Pallet.precise_bonus
+		return tr("F  Ins Regalfach   ·   Punktlandung! %s") % Pallet.precise_bonus
 	# Links und rechts so, wie man es gerade sieht: Am BT blickt man oft gegen die Gabel.
 	var aside := (vehicle.global_basis * way).dot(Basis(Vector3.UP, rig.yaw).x)
 	var where := "nach rechts" if aside > 0.0 else "nach links"
 	if absf(way.z) > absf(way.x):
 		where = "tiefer" if signf(way.z) == signf(vehicle.load_z) else "zurück"
-	return "F  Ins Regalfach   ·   %s   ·   Mitte: %d cm %s" % [Pallet.bonus, ceili(way.length() * 100.0), where]
+	return tr("F  Ins Regalfach   ·   %s   ·   Mitte: %d cm %s") % [Pallet.bonus, ceili(way.length() * 100.0), tr(where)]
 
 
 ## Fach der Ausbauwand, auf das man schaut, oder leer.
@@ -504,12 +518,20 @@ func _usable(node: Object) -> bool:
 	return false
 
 
-## Auf dieselbe Ware legt man nicht zurück, solange man noch eine Hand frei hat.
+## Die oberste Kiste in der Hand, wenn der eigene Auftrag sie nicht mehr braucht, sonst leer.
+func spare_crate() -> StringName:
+	return carried.back() if not carried.is_empty() and spare_hint.call(carried.back()) else &""
+
+
+## Auf dieselbe Ware legt man nicht zurück, solange man noch eine Hand frei hat und die Kiste gebraucht wird.
 func _should_put(pallet: Pallet) -> bool:
 	if carried.is_empty() or pallet.is_full():
 		return false
+	# Mit freier Hand vor Ware, die dem Auftrag noch fehlt: nehmen, nicht die andere Kiste darauf abladen.
+	if carried.size() < max_carried and not pallet.crates.is_empty() and not _on_vehicle(pallet) and crate_hint.call(pallet, false).tone > 0:
+		return false
 	var pure := pallet.contents().size() == 1 and pallet.crates[0] == carried[0]
-	return carried.size() >= max_carried or not pure or _on_vehicle(pallet)
+	return carried.size() >= max_carried or not pure or _on_vehicle(pallet) or spare_crate() != &""
 
 
 func _on_vehicle(pallet: Pallet) -> bool:

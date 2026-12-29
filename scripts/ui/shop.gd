@@ -13,6 +13,13 @@ const HOLD_DELAY := 0.45
 const HOLD_SLOW := 0.2
 const HOLD_FAST := 0.07
 
+## Zwischen den Spalten und zum Rand des Fensters.
+const GAP := 16
+## Breite des Schiebers und seine Luft.
+const SLIDER := 8
+const EDGE := 20
+const NARROWEST := 300.0
+
 var is_open := false
 ## Hinter dem Startbild einmal zeichnen, ohne ihn zu öffnen.
 var warm := false:
@@ -27,6 +34,12 @@ var _money: Label
 var _rate: Label
 var _cards := {}
 var _groups: HBoxContainer
+## Kopf und Rand bleiben stehen; was darunter nicht ins Bild passt, lässt sich schieben.
+var _scroll: ScrollContainer
+var _beside: MarginContainer
+var _content: VBoxContainer
+## Hält den Platz des ganzen Fensters frei: So bleibt der Kopf stehen, auch wenn erst wenige Karten da sind.
+var _place: VBoxContainer
 var _move: MoveCard
 var _confirm: MoveConfirm
 var _hint_action: Label
@@ -49,6 +62,8 @@ var _holding := &""
 var _wait := 0.0
 var _repeats := 0
 var _by_key := false
+## Stand beim Öffnen: Kommt der Umzug währenddessen dazu, rückt trotzdem nichts.
+var _with_move := false
 
 
 func _init(game: Game) -> void:
@@ -66,10 +81,11 @@ func _init(game: Game) -> void:
 	middle.set_anchors_preset(PRESET_FULL_RECT)
 	middle.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(middle)
-	var style := Ui.glass(20)
+	var style := Ui.glass(EDGE)
 	style.bg_color = Ui.SOLID
 	style.shadow_size = 28
-	_window = Ui.panel(middle, style)
+	_place = Ui.column(middle)
+	_window = Ui.panel(_place, style)
 	var rows := Ui.column(_window, 14)
 
 	var head := Ui.row(rows, 12)
@@ -79,7 +95,7 @@ func _init(game: Game) -> void:
 		tab.text = page
 		tab.focus_mode = FOCUS_NONE
 		# So breit wie ihr Wort, sonst drückt die Kopfzeile das Fenster auseinander.
-		tab.custom_minimum_size = Vector2([90, 108, 58][_tabs.size()], 38)
+		tab.custom_minimum_size = Vector2([88, 104, 70][_tabs.size()], 38)
 		tab.pressed.connect(_show_page.bind(_tabs.size()))
 		pages.add_child(tab)
 		_tabs.append(tab)
@@ -116,7 +132,16 @@ func _init(game: Game) -> void:
 	Ui.key(keys, "Esc")
 	Ui.label(keys, Ui.BODY).text = "Schließen"
 
-	_groups = Ui.row(rows, 16)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	rows.add_child(_scroll)
+	_beside = MarginContainer.new()
+	_beside.size_flags_horizontal = SIZE_EXPAND_FILL
+	_scroll.add_child(_beside)
+	_content = Ui.column(_beside, 14)
+	_content.minimum_size_changed.connect(_fit)
+	resized.connect(_fit)
+	_groups = Ui.row(_content, GAP)
 	var columns := {}
 	for id: StringName in Progress.UPGRADES:
 		var group: String = Progress.UPGRADES[id].group
@@ -130,18 +155,17 @@ func _init(game: Game) -> void:
 		card.hovered.connect(choose)
 		columns[group].add_child(card)
 		_cards[id] = card
-		card.visible = not Progress.UPGRADES[id].has("after")
 	_confirm = MoveConfirm.new()
-	rows.add_child(_confirm)
+	_content.add_child(_confirm)
 	_confirm.cancelled.connect(_ask_move.bind(false))
 	_confirm.confirmed.connect(_move_on)
 	_move = MoveCard.new()
-	rows.add_child(_move)
+	_content.add_child(_move)
 	_move.wanted.connect(_ask_move.bind(true))
 	_milestones = MilestonePage.new()
-	rows.add_child(_milestones)
+	_content.add_child(_milestones)
 	_bonuses = BonusPage.new()
-	rows.add_child(_bonuses)
+	_content.add_child(_bonuses)
 	_show_page(0)
 
 
@@ -163,27 +187,86 @@ func open() -> void:
 	visible = true
 	_earning = _game.report.per_minute() / 60.0
 	_shown = []
-	_seat_followers()
+	_seat()
 	_show_hint()
 	_move.visible = _knows_move()
+	_with_move = _move.visible
 	refresh()
 	if _best != &"":
 		choose(_best)
 	elif _chosen == &"" or not _cards[_chosen].visible:
 		choose(_cards.keys()[0])
+	_scroll.scroll_vertical = 0
+	_fit()
 	_window.pivot_offset = _window.size / 2
 	var tween := _window.create_tween().set_parallel()
 	tween.tween_property(_window, "scale", Vector2.ONE, 0.16).from(Vector2(0.96, 0.96)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tween.tween_property(_window, "modulate:a", 1.0, 0.12).from(0.0)
 
 
-## Ist ein einmaliger Ausbau gekauft, liegt beim nächsten Öffnen sein Nachfolger auf demselben Platz.
-func _seat_followers() -> void:
+## Bei großer Schrift: Die Kopfzeile lässt weg, was auch das Spiel zeigt.
+func _narrow() -> bool:
+	return size.x < 1180.0
+
+
+## Teilt den Platz im Bild auf: schmalere Karten, wenn es eng ist, und darunter so viel, wie hineinpasst.
+func _fit() -> void:
+	if size.x < 1.0:
+		return
+	# Bei großer Schrift läuft rechts ein Schieber mit, mit etwas Luft zu den Karten.
+	var beside := SLIDER if _narrow() else 0
+	_beside.add_theme_constant_override("margin_right", beside)
+	var wide := clampf(floorf((size.x - 2 * Ui.MARGIN - 2 * EDGE - 2 * GAP - 2 * beside) / 3.0), NARROWEST, UpgradeCard.SIZE.x)
+	for card: UpgradeCard in _cards.values():
+		card.custom_minimum_size.x = wide
+	_rate.visible = _rate.visible and not _narrow()
+	var frame := _window.get_combined_minimum_size().y - _scroll.custom_minimum_size.y
+	var room := size.y - 2 * Ui.MARGIN - frame
+	var need := _content.get_combined_minimum_size().y
+	_scroll.custom_minimum_size.y = minf(need, room)
+	# Eine gekaufte Karte federt über den Rand hinaus; abgeschnitten wird nur, wo es sein muss.
+	_scroll.clip_contents = need > room + 0.5
+	_place.custom_minimum_size.y = frame + minf(_room().y, room)
+
+
+## Je Spalte liegt da, was freigeschaltet ist, und darunter die nächste gesperrte Karte. Der Rest kommt mit der Lagerstufe
+## unten dazu, ohne dass sich etwas verschiebt. Ist ein einmaliger Ausbau gekauft, liegt beim nächsten Öffnen sein
+## Nachfolger auf demselben Platz.
+func _seat() -> void:
+	_followed.clear()
 	for id: StringName in Progress.UPGRADES:
 		var before: StringName = Progress.UPGRADES[id].get("after", &"")
-		if before != &"":
-			_cards[id].visible = _game.progress.count(before) > 0
-			_cards[before].visible = not _cards[id].visible
+		if before != &"" and _game.progress.count(before) > 0:
+			_followed[before] = id
+	_reveal()
+
+
+## Der gekaufte einmalige Ausbau und wer jetzt auf seinem Platz liegt.
+var _followed: Dictionary[StringName, StringName] = {}
+
+
+func _reveal() -> void:
+	var teased := {}
+	for id: StringName in Progress.UPGRADES:
+		var data: Dictionary = Progress.UPGRADES[id]
+		var seated: bool = id in _followed.values() if data.has("after") else not _followed.has(id)
+		var open := _game.progress.is_unlocked(id)
+		_cards[id].visible = seated and (open or not teased.has(data.group))
+		if seated and not open:
+			teased[data.group] = true
+
+
+## Platz für alle Karten: So groß sind auch die anderen Seiten und die Rückfrage zum Umzug.
+func _room() -> Vector2:
+	var rows := {}
+	for id: StringName in Progress.UPGRADES:
+		if not Progress.UPGRADES[id].has("after"):
+			var group: String = Progress.UPGRADES[id].group
+			rows[group] = rows.get(group, 0) + 1
+	var most: int = rows.values().max()
+	var caption: float = _groups.get_child(0).get_child(0).get_combined_minimum_size().y
+	return Vector2(_groups.get_combined_minimum_size().x, caption + most * (UpgradeCard.SIZE.y + Ui.GAP)) \
+			+ Vector2(0, _move.get_combined_minimum_size().y + 14 if _with_move else 0.0)
 
 
 ## Esc: aus der Rückfrage zurück zu den Karten, sonst hinaus.
@@ -209,13 +292,14 @@ func refresh() -> void:
 		_milestones.refresh(progress)
 	if _bonuses.visible or warm:
 		_bonuses.refresh(progress)
-	var now := [_game.money, progress.level, progress.owned.hash(), progress.site, progress.stars, progress.stars_ahead()]
+	var now := [Words.is_english(), _game.money, progress.level, progress.owned.hash(), progress.site, progress.stars, progress.stars_ahead()]
 	if now == _shown:
 		return
 	_shown = now
 	_money.text = Ui.euro(_game.money)
-	_rate.visible = progress.idle_income() > 0.0
+	_rate.visible = progress.idle_income() > 0.0 and not _narrow()
 	_rate.text = Ui.rate(progress.idle_income())
+	_reveal()
 	for card: UpgradeCard in _cards.values():
 		card.refresh(progress, _game.money)
 	_weigh()
@@ -239,7 +323,7 @@ func _ask_move(asking: bool) -> void:
 	_bonuses.visible = false
 	_dress_tabs()
 	if asking:
-		_confirm.custom_minimum_size = _groups.size + Vector2(0, (_move.size.y + 14 if _knows_move() else 0.0))
+		_confirm.custom_minimum_size = _room()
 		_confirm.show_move(_game.progress)
 		# Das kürzere Wort behält den Platz des längeren, sonst wandert die Kopfzeile.
 		_hint_action.custom_minimum_size.x = _hint_action.size.x
@@ -253,12 +337,13 @@ func _ask_move(asking: bool) -> void:
 ## Auch diese Seite nimmt genau den Platz der Karten ein.
 func _show_page(page: int) -> void:
 	if page > 0 and _page == 0:
-		var room := _groups.size + Vector2(0, (_move.size.y + 14 if _knows_move() else 0.0)) if _groups.visible else _confirm.custom_minimum_size
+		var room := _room()
 		_milestones.custom_minimum_size = room
 		_bonuses.custom_minimum_size = room
 	_let_go()
 	_ask_move(false)
 	_page = page
+	_scroll.scroll_vertical = 0
 	_milestones.visible = page == 1
 	_bonuses.visible = page == 2
 	_groups.visible = page == 0
@@ -314,6 +399,10 @@ func take_key(event: InputEvent) -> bool:
 		_show_page((_page + 1) % _tabs.size())
 		return true
 	if _page > 0:
+		for action: String in ["move_forward", "ui_up", "move_back", "ui_down"]:
+			if _scroll.clip_contents and event.is_action_pressed(action, true):
+				_scroll.scroll_vertical += int(UpgradeCard.SIZE.y) * (-1 if action in ["move_forward", "ui_up"] else 1)
+				return true
 		return false
 	var ways := {"move_left": Vector2.LEFT, "move_right": Vector2.RIGHT, "move_forward": Vector2.UP, "move_back": Vector2.DOWN,
 			"ui_left": Vector2.LEFT, "ui_right": Vector2.RIGHT, "ui_up": Vector2.UP, "ui_down": Vector2.DOWN}
@@ -355,6 +444,7 @@ func _step(way: Vector2) -> void:
 		# Von der Umzugskarte geht es nur zurück nach oben.
 		if way == Vector2.UP:
 			choose(_chosen)
+			_scroll.ensure_control_visible(_cards[_chosen])
 		return
 	var from: Vector2 = _cards[_chosen].get_global_rect().get_center()
 	var best := INF
@@ -371,11 +461,13 @@ func _step(way: Vector2) -> void:
 	if next != _chosen:
 		_let_go()
 		choose(next)
+		_scroll.ensure_control_visible(_cards[next])
 	elif way == Vector2.DOWN:
 		_let_go()
 		for card: UpgradeCard in _cards.values():
 			card.chosen = false
 		_move.chosen = true
+		_scroll.ensure_control_visible(_move)
 
 
 func _hold(id: StringName, by_key: bool) -> void:

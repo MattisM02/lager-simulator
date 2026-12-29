@@ -1,0 +1,314 @@
+extends SceneTree
+## Spielt den ersten Auftrag eines neuen Lagers ganz durch und richtet sich dabei nur nach den Anzeigen: Es läuft und fährt dorthin,
+## wohin der Wegweiser zeigt, und drückt die Taste, die im Bild steht. Kommt es nicht an, stimmt ein Hinweis nicht.
+## Alles geht über Eingabeereignisse, nur der Mausblick der Tastatur ruft Player.look auf, damit die Maus frei bleibt.
+##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad] [en]
+## Mit --headless ohne Bilder, nur das Protokoll. Endet mit 0, wenn der Auftrag verladen ist.
+
+const TRIES := [[&"forward", &""], [&"forward", &"left"], [&"forward", &"right"], [&"back", &""], [&"back", &"left"], [&"back", &"right"]]
+const LIMIT := 60 * 60 * 6
+const PAD_KEYS := {"X": JOY_BUTTON_X, "RB": JOY_BUTTON_RIGHT_SHOULDER, "LB": JOY_BUTTON_LEFT_SHOULDER, "A": JOY_BUTTON_A}
+const WAYS := {&"forward": KEY_W, &"back": KEY_S, &"left": KEY_A, &"right": KEY_D, &"brake": KEY_SPACE}
+
+var _game: Game
+var _player: Player
+var _hud: Hud
+var _folder := ""
+var _pad := false
+var _held := {}
+var _axes := {}
+var _frame := 0
+var _seen := ""
+var _shots := 0
+## Zurücksetzen auf die Gabelseite: erst Anlauf nehmen, dann rückwärts.
+var _lined_up := false
+var _at_gate := false
+var _goal := Vector3.INF
+var _path := PackedVector3Array()
+var _stuck := 0
+var _last := Vector3.ZERO
+var _press := 0
+var _aside := 0
+var _try := -1
+var _idle := 0
+var _side := &"right"
+
+
+func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	await process_frame
+	var args := OS.get_cmdline_user_args()
+	_folder = args[0]
+	_pad = "pad" in args
+	if "en" in args:
+		Settings.change(&"sprache", 1)
+	DirAccess.make_dir_recursive_absolute(_folder)
+	_game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	_player = _game.get_node("Player")
+	_player.capture_mouse = false
+	root.add_child(_game)
+	_hud = _game.get_node("Hud")
+	for i in 60:
+		await physics_frame
+	print("Auftrag: %s" % [_game.orders.map(func(order: Order) -> String: return "#%d WA %d %s" % [order.number, order.lane + 1, order.lines])])
+	while _frame < LIMIT and _game.progress.stat(&"shipped") == 0:
+		_frame += 1
+		_play()
+		await _note()
+		await physics_frame
+	_release()
+	for i in 90:
+		await physics_frame
+	await _note(true)
+	var done := _game.progress.stat(&"shipped") > 0
+	print("%s nach %d s, Konto %s" % ["VERLADEN" if done else "NICHT GESCHAFFT", _frame / 60, Ui.euro(_game.money)])
+	if not done:
+		var where: Node3D = _player.vehicle if _player.vehicle else _player
+		print("steht bei %s, Drehung %.2f, Ziel %s, Weg %s, Anlauf fertig: %s" % [where.global_position, where.global_rotation.y, _goal, _path, _lined_up])
+	quit(0 if done else 1)
+
+
+## Was gerade angezeigt wird, in einer Zeile; neue Zeilen kommen ins Protokoll und ins Bild.
+func _note(always := false) -> void:
+	var way := _hud._waypoint
+	var step := way.step()
+	var line := "auf %s | Weg: %s" % [_player.vehicle.title if _player.vehicle else "Füßen", "-" if step.is_empty() else "[%s%s%s] %s%s (%s)" % [
+			step.sign, step.good, " " + way._key.text if way._key.visible else "", way._text.text, " grün" if step.get("ready", false) else "", step.text]]
+	if _hud._prompt.visible:
+		line += " | Hinweis: %s%s%s%s" % ["[%s] " % _hud._prompt_key.text if _hud._prompt_key.visible else "",
+				"<%s> " % _hud._prompt_arrow.id if _hud._prompt_arrow.visible else "", _hud._prompt_text.text, "" if _strong() else " (grau)"]
+	if line == _seen and not always:
+		return
+	_seen = line
+	print("%5.1f s  %s" % [_frame / 60.0, line])
+	if DisplayServer.get_name() == "headless" or _shots > 60:
+		return
+	await RenderingServer.frame_post_draw
+	_shots += 1
+	root.get_texture().get_image().save_png(_folder.path_join("%02d.png" % _shots))
+
+
+func _strong() -> bool:
+	return _hud._prompt.visible and _hud._prompt_key.visible and _hud._prompt_key.strong
+
+
+func _play() -> void:
+	if _press > 0:
+		_press -= 1
+		if _press == 0:
+			_release()
+		return
+	var step := _hud._waypoint.step()
+	if step.is_empty() or not (step.at as Vector3).is_finite():
+		_move(&"")
+		return
+	if step.at != _goal:
+		_goal = step.at
+		_path = PackedVector3Array()
+		_lined_up = false
+		_at_gate = false
+	if _player.vehicle:
+		_drive(step)
+	else:
+		_walk(step)
+
+
+func _walk(step: Dictionary) -> void:
+	var to: Vector3 = step.at - _player.global_position
+	to.y = 0.0
+	# Greifen, sobald man davor steht, hinsieht und eine Taste leuchtet.
+	if to.length() < 2.7:
+		_look_to(step.at + Vector3.UP * 0.4)
+		if _strong() and _means(step) and _frame % 20 == 0:
+			_move(&"")
+			_tap(_hud._prompt_key.text, 3)
+			return
+	# Nah dran, aber im Blick liegt etwas anderes: ein paar Schritte zur Seite, wie man es selbst täte.
+	if to.length() < 1.3:
+		_idle += 1
+		var swing := _idle % 160 > 80
+		_move(&"back" if swing else &"", (&"left" if _idle % 320 > 160 else &"right") if swing else &"")
+		return
+	_idle = 0
+	var next := _next_point(step.at)
+	if to.length() >= 2.7:
+		_look_to(next + Vector3.UP * 1.2)
+	var way := next - _player.global_position
+	var off := wrapf(atan2(-way.x, -way.z) - _player.rig.yaw, -PI, PI)
+	# Steht etwas im Weg, das der Wegeplan nicht kennt (das eigene Fahrzeug): seitlich vorbei.
+	_stuck = _stuck + 1 if _player.global_position.distance_to(_last) < 0.01 else maxi(_stuck - 1, 0)
+	_last = _player.global_position
+	if _stuck > 40:
+		_aside = 60
+		_stuck = 0
+		_side = &"left" if _side == &"right" else &"right"
+	_aside -= 1
+	_move(&"forward" if absf(off) < 0.5 else &"", _side if _aside > 0 else &"")
+
+
+## Gilt der Hinweis unten dem Ding, zu dem der Wegweiser schickt? Wer daneben steht, sieht den der Nachbarpalette.
+func _means(step: Dictionary) -> bool:
+	var text := _hud._prompt_text.text
+	var wanted := "E  %s abstellen   ·   %s%s" if step.sign == &"abstellen" else "E  %s nehmen   ·   %s%s" if step.good != &"" else "E  %s fahren"
+	# Derselbe Satz, den das Spiel schreibt, in der eingestellten Sprache; ohne Taste und ohne das, was dahinter steht.
+	var words := tr(wanted).trim_prefix("E  ").get_slice("   ·   ", 0)
+	if step.good != &"":
+		return words % Goods.title(step.good) in text
+	return Array(words.split("%s", false)).all(func(part: String) -> bool: return part in text)
+
+
+func _drive(step: Dictionary) -> void:
+	var vehicle := _player.vehicle
+	# Der Wegweiser sagt: absteigen.
+	if _hud._waypoint._key.visible:
+		if absf(vehicle.speed) > 0.2:
+			_move(&"brake")
+		else:
+			_tap(_hud._waypoint._key.text, 3)
+		return
+	if _strong():
+		if absf(vehicle.speed) > 0.05:
+			_move(&"brake")
+		else:
+			_tap(_hud._prompt_key.text, 45)
+		return
+	var fork: bool = step.sign in [&"palette", &"verladen"]
+	if not fork:
+		_steer_to(_next_point(step.at), false)
+		return
+	# Mit der Gabel voran: südlich davon Anlauf nehmen, dann gerade zurück.
+	var start: Vector3 = step.at + Vector3(0, 0, 9.0)
+	if not _lined_up:
+		var near := vehicle.global_position.distance_to(start)
+		var straight := absf(wrapf(vehicle.global_rotation.y - PI, -PI, PI))
+		_lined_up = near < 2.5 and straight < 0.6 or vehicle.global_position.z > start.z - 2.0 and absf(vehicle.global_position.x - start.x) < 1.2 and straight < 0.5
+		if not _lined_up:
+			var gate: Vector3 = step.at + Vector3(0, 0, 4.0)
+			# Schief angekommen: noch eine Runde.
+			if _at_gate and near < 1.8 and straight > 1.0:
+				_at_gate = false
+			_at_gate = _at_gate or vehicle.global_position.distance_to(gate) < 2.0
+			_steer_to(_next_point(start if _at_gate else gate), false)
+			return
+	var at := vehicle.global_position
+	_steer_to(Vector3(step.at.x, 0, maxf(at.z - 3.0, step.at.z - 2.0)), true)
+
+
+## Der nächste Punkt auf dem Weg um Regale und Säulen.
+func _next_point(to: Vector3) -> Vector3:
+	var from := _player.vehicle.global_position if _player.vehicle else _player.global_position
+	if _path.is_empty() or _frame % 60 == 0 or _path[-1].distance_to(Vector3(to.x, _path[-1].y, to.z)) > 1.5:
+		_path = _game.crew._grid.path(from, to)
+	var near := 1.6 if _player.vehicle else 0.5
+	while _path.size() > 1 and Vector2(_path[0].x - from.x, _path[0].z - from.z).length() < near:
+		_path.remove_at(0)
+	return _path[0] if not _path.is_empty() else to
+
+
+func _steer_to(point: Vector3, back: bool) -> void:
+	var vehicle := _player.vehicle
+	_stuck = _stuck + 1 if vehicle.global_position.distance_to(_last) < 0.004 else 0
+	_last = vehicle.global_position
+	var way := point - vehicle.global_position
+	var nose := vehicle.global_basis.z if back else -vehicle.global_basis.z
+	var off := wrapf(atan2(way.x, way.z) - atan2(nose.x, nose.z), -PI, PI)
+	# Festgefahren oder das Ziel liegt hinter einem: ein Stück in die andere Richtung.
+	# Angestoßen: der Reihe nach probieren, was man am Steuer auch probierte.
+	if _stuck > 40:
+		_aside = 110
+		_stuck = 0
+		_try += 1
+	_aside -= 1
+	if _aside > 0:
+		var ways: Array = TRIES[_try % TRIES.size()]
+		_move(ways[0], ways[1])
+		return
+	var other := not back and absf(off) > 2.0
+	var turn := &"left" if off > 0.0 else &"right"
+	if back != other:
+		turn = &"right" if off > 0.0 else &"left"
+	var fast := absf(vehicle.speed) > (1.3 if back or absf(off) > 0.5 else 3.0)
+	_move(&"" if fast else &"back" if back != other else &"forward", turn if absf(off) > 0.06 else &"")
+	_look_to(vehicle.global_position + vehicle.global_basis.z * (5.0 if back else -5.0) + Vector3.UP * 0.8)
+
+
+func _look_to(at: Vector3) -> void:
+	var way := at - _player.rig.camera.global_position
+	var yaw := wrapf(atan2(-way.x, -way.z) - _player.rig.yaw, -PI, PI)
+	var pitch := atan2(way.y, Vector2(way.x, way.z).length()) - _player.rig.pitch
+	if _pad:
+		_axis(JOY_AXIS_RIGHT_X, _stick(-yaw))
+		_axis(JOY_AXIS_RIGHT_Y, _stick(-pitch))
+	else:
+		_player.look(Vector2(-yaw, -pitch) * 0.12 / Player.MOUSE_SENSITIVITY)
+
+
+func _stick(off: float) -> float:
+	return 0.0 if absf(off) < 0.03 else signf(off) * clampf(0.3 + absf(off), 0.0, 1.0)
+
+
+func _move(way: StringName, turn := &"") -> void:
+	if _pad:
+		var drives := _player.vehicle != null
+		_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0 if drives and way == &"forward" else 0.0)
+		_axis(JOY_AXIS_TRIGGER_LEFT, 1.0 if drives and way == &"back" else 0.0)
+		_axis(JOY_AXIS_LEFT_Y, -1.0 if not drives and way == &"forward" else 0.0)
+		_axis(JOY_AXIS_LEFT_X, -1.0 if turn == &"left" else 1.0 if turn == &"right" else 0.0)
+		_button(JOY_BUTTON_A, way == &"brake")
+		return
+	for id: StringName in WAYS:
+		_key(WAYS[id], id == way or id == turn)
+
+
+## Drückt, was auf der Tastenkappe steht.
+func _tap(cap: String, frames: int) -> void:
+	_release()
+	_press = frames
+	if _pad:
+		_button(PAD_KEYS[cap], true)
+	else:
+		_key(OS.find_keycode_from_string(cap), true)
+	print("%5.1f s      drückt %s" % [_frame / 60.0, cap])
+
+
+func _release() -> void:
+	for key: Key in _held.keys().filter(func(id: Variant) -> bool: return not id is String):
+		_key(key, false)
+	for id: String in _held.keys().filter(func(id: Variant) -> bool: return id is String):
+		_button(int(id), false)
+	for axis: JoyAxis in _axes.keys():
+		_axis(axis, 0.0)
+
+
+func _key(key: Key, pressed: bool) -> void:
+	if _held.get(key, false) == pressed:
+		return
+	_held[key] = pressed
+	var event := InputEventKey.new()
+	event.keycode = key
+	event.physical_keycode = key
+	event.pressed = pressed
+	Input.parse_input_event(event)
+
+
+func _button(button: int, pressed: bool) -> void:
+	if _held.get(str(button), false) == pressed:
+		return
+	_held[str(button)] = pressed
+	var event := InputEventJoypadButton.new()
+	event.button_index = button as JoyButton
+	event.pressed = pressed
+	Input.parse_input_event(event)
+
+
+func _axis(axis: JoyAxis, value: float) -> void:
+	if is_equal_approx(_axes.get(axis, 0.0), value):
+		return
+	_axes[axis] = value
+	var event := InputEventJoypadMotion.new()
+	event.axis = axis
+	event.axis_value = value
+	Input.parse_input_event(event)

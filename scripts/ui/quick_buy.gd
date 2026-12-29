@@ -59,7 +59,7 @@ func tick(delta: float, free: bool) -> void:
 			_held = 0.0
 		else:
 			bought.emit(false)
-			_game.message.emit("Für „%s“ fehlen noch %s." % [_title.text, Ui.euro(_game.progress.price(id) - _game.money)])
+			_game.message.emit(tr("Für „%s“ fehlen noch %s.") % [tr(_title.text), Ui.euro(_game.progress.price(id) - _game.money)])
 	if _armed and (not free or not Input.is_action_pressed("quick_buy")):
 		_armed = false
 	if _armed:
@@ -96,7 +96,7 @@ func refresh() -> void:
 	var ready_now := affordable()
 	_title.text = Progress.UPGRADES[id].name
 	_price.text = Ui.euro(price)
-	_price.add_theme_color_override("font_color", Ui.ACCENT if ready_now else Ui.MUTED)
+	Ui.tint(_price, Ui.ACCENT if ready_now else Ui.MUTED)
 
 
 func _choose() -> void:
@@ -121,7 +121,7 @@ func _buy() -> bool:
 	if done:
 		_flash = 1.0
 		if Tuning.news(what, progress.count(what)) == "":
-			_game.message.emit("%s: %s" % [Progress.UPGRADES[what].name, progress.effect(what, progress.count(what))])
+			_game.message.emit("%s: %s" % [tr(Progress.UPGRADES[what].name), progress.effect(what, progress.count(what))])
 		_choose()
 		refresh()
 	return done

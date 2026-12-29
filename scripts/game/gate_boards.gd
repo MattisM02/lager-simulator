@@ -52,7 +52,7 @@ func describe(lane: int) -> Array:
 	var bonus := _game.full_truck_bonus(lane)
 	if bonus <= 0:
 		return ["Lkw füllen: Prämie", OPEN]
-	return ["noch %d bis +%s" % [Truck.CAPACITY - truck.loads, Ui.euro(bonus)], OPEN]
+	return [tr("noch %d bis +%s") % [Truck.CAPACITY - truck.loads, Ui.euro(bonus)], OPEN]
 
 
 func _create(lane: int) -> void:

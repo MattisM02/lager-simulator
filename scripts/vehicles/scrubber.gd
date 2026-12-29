@@ -364,10 +364,10 @@ static func _skin() -> StandardMaterial3D:
 
 func hint() -> String:
 	if _draining:
-		return "Tank läuft leer"
+		return tr("Tank läuft leer")
 	if is_full():
-		return "Tank voll   ·   Zum Ablauf am Ladegerät fahren"
-	return "R  Bürsten %s" % ("heben" if working else "senken")
+		return tr("Tank voll   ·   Zum Ablauf am Ladegerät fahren")
+	return tr("R  Bürsten heben" if working else "R  Bürsten senken")
 
 
 func is_full() -> bool:

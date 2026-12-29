@@ -19,22 +19,25 @@ Spielbarer Prototyp mit einem kompletten Ablauf:
 Rundherum:
 - Ausbauten im Laden (U), Lagerstufen, Ziele, Meilensteine und endlose Aufgaben
 - Ladeanzeige über jedem Ausgangstor: je Palette im Lkw ein Feld. Ist er voll, gibt es 10 % Prämie auf den Lohn der Ladung
-- Pickzettel am Klemmbrett des BT: hakt gepackte Ware ab, zeigt Falsches in Rot, dazu Tor und Lohn
+- Pickzettel am Klemmbrett des BT: hakt gepackte Ware ab, zeigt Falsches in Rot, dazu Tor und Lohn. Solange man ihn vor sich hat, verschwindet die Karte oben rechts
 - Bildschirme an den Fahrzeugen: Packfortschritt am BT, Ladung am Großen BT, Gabelhöhe mit Regalebenen am Stapler
 - Fahrrad aus der Ich-Ansicht: Lenker und Hände im Bild, am Lenker ein Wegweiser mit Pfeil und Entfernung
 - Personal: weicht einander und dir aus und trinkt in der Pause Kaffee
 - Ware suchen: Zeigt man in der Planung auf eine Ware, leuchten die Regale auf, in denen sie liegt, mit Stückzahl; volle Regale sind orange
 - Aufstieg in die nächste Lagerstufe: Konfettikanonen, eine goldene Welle durch die Halle, die Belegschaft jubelt, und das Banner nennt den neuen Bonus
 - Kaufberater im Laden: Jede Karte sagt, nach welcher Zeit sich der Ausbau geschätzt lohnt; der beste Kauf ist grün markiert und schon angewählt
+- Der Laden zeigt je Spalte, was frei ist, und die nächste gesperrte Karte; der Rest kommt mit der Lagerstufe
+- Die Planung beginnt mit Regal, BT und Ware; nach dem ersten Auftrag kommen die übrigen Kacheln dazu
+- Zielhilfe am Stapler: Pfeile an der Gabel zeigen, wohin die Last muss; ein Haken heißt Punktlandung
 - Großer BT: fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware
 - Abrechnung am Tor: Beim eigenhändigen Verladen zählen Lohn, Serie und Eilauftrag sichtbar zur Summe hoch
 - Einlager-Tour: Die nächste Palette innerhalb von 35 Sekunden bringt das 1,5-Fache, jede weitere das Doppelte
-- Schilder in der Planung: Wo an einem Ausgang Aufträge warten oder ein Lkw lädt, steht, was es bringt. Regale zeigen einen Balken je Platz; Zahlen und Verdienst je Ausgang kommen mit F1
+- Schilder in der Planung: Wo an einem Ausgang Aufträge warten oder ein Lkw lädt, stehen Zeichen und Betrag. Regale zeigen einen Balken je Platz; Worte, Zahlen und Verdienst je Ausgang kommen mit F1
 - Rücklicht, Bremslicht und weißes Licht beim Zurücksetzen an allen Fahrzeugen, nachts kräftige Scheinwerfer
 - Blauer Warnpunkt: Er eilt dem fahrenden Stapler auf dem Boden voraus, vorwärts wie rückwärts
 - Rückfahrhilfe: Eine leuchtende Spur am Boden zeigt beim Zurücksetzen den Weg und wird rot, wo man anstößt; der Bildschirm nennt den Platz hinter dem Heck
 - Regenschauer ziehen durch: nasser Hof mit Tropfenringen, graues Licht, danach trocknet es ab; solange es schüttet, zahlt jeder Auftrag 25 % mehr, und Räder und Sohlen tragen das Wasser in die Halle
-- Die Zielkarte führt in vier Schritten durch den ersten Auftrag
+- Vier Zeichen führen durch den ersten Auftrag: BT, Palette, Kiste, Lkw. Der Wegweiser zeigt dieselben Zeichen, dazu Bild und Zahl der Ware, und die Taste, wenn sie dran ist
 - Personal lässt sich anspornen: hingehen und E, oder in der Planung anklicken; es arbeitet dann 25 s doppelt so schnell
 - Ab und zu liegen verlorene Päckchen in der Halle: einsammeln bringt Finderlohn, mit dem Fahrrad doppelt; jede dritte Runde liegt auf dem Hof
 - Tafeln über den Toren sagen, wie viele Paletten bis zur Prämie für den vollen Lkw fehlen und wann er unterwegs ist
@@ -60,18 +63,34 @@ Rundherum:
 | Leertaste | springen, im Fahrzeug bremsen |
 | U | Laden mit Ausbauten, Meilensteinen und Umzug |
 | Strg+Z | in der Planung: letzten Kauf oder Abriss zurücknehmen |
-| F1 | Alle Tasten zeigen oder einklappen; sonst stehen nur die da, die man gerade braucht |
+| F1 | Hinweise in Worten statt in Zeichen, in der Planung dazu Ziffern auf den Kacheln und Zahlen je Ausgang |
 | H / M | Wegweiser / Ton an und aus |
 | F3 | Grafik: Hoch, Mittel, Niedrig |
-| Esc | Pause mit Einstellungen: Ton, Maus, Sichtfeld, Grafik, Vollbild (Gamepad: B). In der Planung legt es zuerst das Werkzeug weg |
+| Esc | Pause: Weiter, Einstellungen (Reiter Ton, Bild, Spielen; wechseln mit Tab, am Gamepad LB und RB), Beenden; in den Einstellungen geht es damit zurück (Gamepad: B). In der Planung legt es zuerst das Werkzeug weg |
 | F11 / F12 | Vollbild / Foto ohne Anzeigen, landet im Bilderordner unter „Lager Simulator“ |
 
+Das ist die Vorgabe. Im Spiel steht keine Tastenliste: Unter Pause → Einstellungen → Steuerung sind Tastatur, Maus und Gamepad gezeichnet, und dort lässt sich jede Aktion umbelegen (anwählen, neue Taste drücken; was dort schon lag, tauscht). Gespeichert wird bei den Einstellungen.
+
+Eine neue Aktion gehört in `project.godot`, ihr Knopf in `Pad.BUTTONS`, Gruppe, Name, Zeichen und Ort in `Keymap.ACTIONS`. Ohne den letzten Eintrag erscheint sie unter „Anzeige“. Hinweise nennen Tasten über `Ui.key`, dann stimmt die Beschriftung immer.
+
 ## Entwicklung
+### Mitte ist, was man sieht
+Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt statt eigene Pixel zu verschieben:
+- **Text und Zahlen** sitzen senkrecht nach Versalien und Ziffern, nie nach der Zeile oder nach g und Ü. In Labels und Knöpfen macht das `Ui.font`, beim Zeichnen `Ui.write`. So hüpft nichts, wenn sich eine Zahl ändert.
+- **Einzelne Zeichen** auf Tasten und Abzeichen: `Ui.key` und `Ui.write_sign`, waagerecht nach der sichtbaren Form.
+- **Gezeichnete Zeichen**: `Glyph` und `GlyphSprite` rücken jedes Motiv selbst in die optische Mitte. Neue Zeichen dort eintragen, nicht von Hand ausgleichen; was davon zu sehen ist, sagt `seen()`.
+- **Gruppen** aus Zeichen, Text und Balken stehen als Ganzes in der Mitte, mit gleichem Abstand dazwischen.
+- Danach den Prüfbogen laufen lassen und die vergrößerten Bilder ansehen. Die Messung ersetzt das Hinsehen nicht.
+
 - Engine: Godot 4.8 (`forward_plus`).
 - Einmalig nach dem Klonen importieren: `godot --headless --path . --import`
 - Tests: `godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tests/run_tests.gd`
 - Windows-Fassung (braucht die Exportvorlagen von Godot 4.8): Ordner `builds/windows` anlegen, dann `godot --headless --path . --export-release Windows`
 - Screenshots: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/screenshot.gd -- entwuerfe/<ordner>`
+- Der erste Auftrag in Bildern: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/first_steps.gd -- <ordner>`
+- Seltene Anzeigen in Bildern (Wegweiser, Stapler, Planung, Laden, Pause, Steuerung): dasselbe mit `res://tools/ui_scenes.gd`, kleines Fenster mit `--resolution 960x540`, `en` hinter dem Ordner macht sie auf Englisch
+- Prüfbogen der Oberfläche: misst jeden Baustein in allen Zuständen und vier Auflösungen gegen seine optische Mitte und vergrößert ihn mit Fadenkreuz: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/ui_proof.gd -- <ordner>`
+- Den ersten Auftrag nur nach den Anzeigen spielen lassen, mit Protokoll jeder Anzeige: `godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <ordner> [pad]`
 - Einzelne Tests: hinten `-- <Teil des Namens>` anhängen
 - Spielszenen fotografieren: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/tour.gd -- entwuerfe/<ordner>`
 - Grafik vergleichen: `godot --path . --audio-driver Dummy --screen 1 --resolution 1920x1080 -s res://tools/gallery.gd -- entwuerfe/<ordner>` zeigt ein volles Lager aus festen Blickwinkeln und misst je Bild Draw Calls, Dreiecke und Grafikzeit (`stufe=0..2`, `standort=0..4`, `regen=1`, `nur=halle,hof`)
@@ -89,8 +108,34 @@ Tempo, Preise, Löhne, Auftragsraten und Ausbauten stehen alle in `scripts/game/
 Ziele und Aufgaben stehen oben in `scripts/game/progress.gd`, Ein- und Verkaufspreise der Waren in `scripts/warehouse/goods.gd`.
 Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung andere Zahlen erwarten.
 
+### Deutsch und Englisch
+
+- Im Code steht Deutsch, der deutsche Text ist der Schlüssel. `label.text = "Regal bauen"` übersetzt sich selbst, mehr ist nicht zu tun.
+- Zusammengesetztes: `tr("Auftrag #%d verladen: +%s") % [nummer, Ui.euro(lohn)]`, Mehrzahl `tr_n("%d Kiste", "%d Kisten", n) % n`; in statischen Funktionen `Words.of(…)` und `Words.many(…)`. Sätze nie mit `+` zusammenstecken.
+- Geld, Zahlen und Dauer immer über `Ui.euro`, `Ui.number`, `Ui.times`, `Ui.duration` oder `Words.decimal`. Gemalte Schilder in der Halle bleiben deutsch.
+- Das Englische steht in `translations/en/`, je Bereich eine Datei. Wer etwas Neues baut, legt `translations/en/<bereich>.po` an, geladen wird sie von selbst.
+- `godot --headless --path . -s res://tools/words.gd` listet, was noch fehlt, fertig zum Einfügen. Fehlt etwas, sind die Tests rot.
+
+Begriffe, damit alles gleich heißt:
+
+| Deutsch | Englisch | Deutsch | Englisch |
+| --- | --- | --- | --- |
+| BT / Großer BT | pallet jack / long pallet jack | Auftrag / Eilauftrag | order / rush order |
+| Gabelstapler | forklift | Kommissionierer | order picker |
+| Regal / Fach | rack / slot | Personal | staff |
+| Gang | aisle | Erlös / Lohn | revenue / pay |
+| Kiste / Ware | crate / goods | Umsatz | sales |
+| Wareneingang (WE) | goods in | verladen | load |
+| Warenausgang (WA) | dispatch | einlagern | store |
+| Pickzettel | pick list | Punktlandung | spot on |
+| Lagerstufe | warehouse level | Serie | streak |
+| Ausbauten | upgrades | Umzug | move |
+
+„WE 1“ und „WA 2“ bleiben in beiden Sprachen, denn so steht es an den Toren.
+
 ## Ordner
 - `assets/textures/HERKUNFT.md` nennt Quelle und Lizenz der Texturen
+- `assets/fonts/HERKUNFT.md` nennt Quelle und Lizenz der Schriften: Asap für Text und Zahlen, Barlow für Überschriften und Halle, beide OFL. Schriften und Größen stehen an einer Stelle in `scripts/ui/ui.gd`
 - `scenes/` Szenen, `scripts/` Spiel-Code, `assets/` Modelle, Texturen, Töne
 - `tests/` Test-Runner und Tests, `tools/` Entwickler-Werkzeuge
 - `entwuerfe/` Screenshots und Entwürfe (wird von Godot nicht importiert)
