@@ -1492,3 +1492,29 @@ func test_damage_is_modelled_before_anything_falls() -> void:
 	var size: Vector3 = Packs.CATALOG[&"mehl"].size
 	for stage: PackModels.Damage in [PackModels.Damage.DENTED, PackModels.Damage.BURST]:
 		check(PackModels._meshes.has([&"mehl", size, "s%d" % stage]), "Stufe %d entsteht erst beim Einsturz" % stage)
+
+
+## Im Fenster rechnet der Rest des Auftrags im Hintergrund. Die Vorschau muss am Ende dort liegen, wo sie auch sofort läge.
+func test_the_preview_ends_up_in_the_same_place_when_it_takes_its_time() -> void:
+	Stack.easy = true
+	var pallet := Pallet.new()
+	pallet.stack = Stack.new()
+	add_child(pallet)
+	var lines := {&"mehl": Stack.grip(&"mehl") * 3, &"rotwein": Stack.grip(&"rotwein") * 3}
+	pallet.stack.place(&"rotwein", Stack.grip(&"rotwein"))
+	var ends := []
+	for at_once: bool in [true, false]:
+		var stacker := Stacker.new()
+		stacker._at_once = at_once
+		add_child(stacker)
+		var eye := pallet.global_position + Vector3(0.7, 1.7, 0.4)
+		var gaze := (pallet.global_position + Vector3(-0.1, 0.14, 0.1) - eye).normalized()
+		for i in 200:
+			stacker.aim(pallet, &"rotwein", Stack.grip(&"rotwein"), eye, gaze, lines)
+			if stacker._key:
+				break
+			await physics_frames(1)
+		check(stacker._key != [], "Die Vorschau wird nie fertig")
+		ends.append(stacker.piece.at)
+	check(ends[0].is_equal_approx(ends[1]), "Verschiedene Plätze: %s" % [ends])
+	Stack.easy = false
