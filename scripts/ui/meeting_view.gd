@@ -49,6 +49,7 @@ func _init(game: Game) -> void:
 		_choosing.append(Ui.key(hint, text))
 	_choosing.append(Ui.label(hint, Ui.SMALL, Ui.MUTED))
 	(_choosing[2] as Label).text = "Wählen"
+	_choosing.append(Ui.apart(hint))
 	Ui.key(hint, "E")
 	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Ansagen"
 	hide()
@@ -144,13 +145,13 @@ func _fill() -> void:
 		_cards.remove_child(card)
 		card.queue_free()
 	_rings.clear()
-	var high := CARD.y
+	var least := CARD
 	for i in ids.size():
 		var card := _card(i)
 		_cards.add_child(card)
-		high = maxf(high, (card.get_child(0) as Control).get_combined_minimum_size().y)
+		least = least.max((card.get_child(0) as Control).get_combined_minimum_size())
 	for card: Button in _cards.get_children():
-		card.custom_minimum_size.y = high
+		card.custom_minimum_size = least
 	_pick(0)
 
 
@@ -185,7 +186,7 @@ func _card(index: int) -> Button:
 		say.text = tr(extra[0]) % tr(extra[1]) if "%s" in extra[0] else tr(extra[0])
 	say.visible = not say.text.is_empty()
 	Ui.spring(lines)
-	var effects := Briefing.lines(data.effects, staff)
+	var effects := Briefing.lines(data.effects if _second else Briefing.day_effects(id), staff)
 	for effect: Array in effects:
 		Ui.label(lines, Ui.SMALL, Ui.MONEY if effect[2] else Ui.BAD, Ui.BOLD).text = "%s %s" % [effect[0], tr(effect[1])]
 	if effects.is_empty() and say.text.is_empty():

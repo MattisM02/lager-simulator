@@ -263,6 +263,7 @@ func _ready() -> void:
 	parcels = Parcels.new(self)
 	add_child(parcels)
 	player.packed.connect(_show_packed)
+	player.packed.connect(func(_pallet: Pallet) -> void: player.stored_in_row = 0)
 	player.knows_series = progress.learned.has(&"folge")
 	player.series_learned.connect(func() -> void: progress.learned[&"folge"] = 0.0)
 	player.crate_hint = crate_hint
@@ -972,7 +973,7 @@ func _let_staff_work(delta: float) -> void:
 	if hurried:
 		_take(hurried, left)
 	# Was man selbst angefangen hat, nimmt einem niemand weg, auch nicht die Ware, die dafür noch fehlt.
-	var own := Guide.own_work(self)
+	var own := Guide.left_work(self)
 	var begun: Order = own.get("order")
 	if begun and begun != hurried:
 		for good: StringName in begun.lines:
@@ -1063,7 +1064,8 @@ func _show_emptied() -> void:
 ## Der Einkäufer bestellt, bis alle offenen Aufträge gedeckt sind und noch eine halbe Palette übrig bleibt.
 func _restock(there: Dictionary) -> void:
 	var short := {}
-	var lacking := {}
+	var asked := 0
+	var urgent: Array[StringName] = []
 	for good in Goods.listed():
 		var wanted := 0
 		for order in orders:
@@ -1071,25 +1073,43 @@ func _restock(there: Dictionary) -> void:
 		# Regalware gibt es zu viel verschiedene, um alles vorzuhalten: nur, was schon da ist oder jemand will.
 		if wanted == 0 and Goods.is_pack(good) and not there.has(good):
 			continue
-		lacking[good] = wanted > there.get(good, 0) + Goods.per_pallet(good) * _reserved.values().count(good)
-		wanted += Goods.per_pallet(good) / 2
-		# In Paletten, damit große und kleine Packungen vergleichbar sind.
-		short[good] = float(wanted - there.get(good, 0)) / Goods.per_pallet(good) - _reserved.values().count(good)
+		asked += 1
+		if wanted > there.get(good, 0) + crates_coming(good):
+			urgent.append(good)
+		wanted += Goods.per_pallet(good) / 2 - there.get(good, 0) - Goods.per_pallet(good) * _reserved.values().count(good)
+		if wanted > 0:
+			short[good] = float(wanted) / Goods.per_pallet(good)
 	# Jede Ware höchstens ihren Anteil am Wareneingang: Sonst stehen dort drei Sorten, und alle Aufträge warten auf die vierte.
-	var most := maxi(Report.INBOUND_SLOTS / maxi(short.size(), 1), 1)
+	var most := maxi(Report.INBOUND_SLOTS / maxi(asked, 1), 1)
 	var placed := _reserved.values()
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
-		if pallet.brings_bonus() and not pallet.crates.is_empty():
+		# Angebrochene unter der Hälfte zählen nicht: Sonst käme wegen vier letzter Kisten kein Nachschub.
+		if pallet.brings_bonus() and not pallet.crates.is_empty() and pallet.crates.size() * 2 >= Goods.per_pallet(pallet.crates[0]):
 			placed.append(pallet.crates[0])
-	var goods := short.keys().filter(func(good: StringName) -> bool: return short[good] > 0.0 and placed.count(good) < most)
-	# Was am meisten fehlt, zuerst: Sonst nimmt die erste Ware der letzten jeden freien Platz weg.
+	# Was am meisten fehlt, zuerst: Sonst nimmt die erste Ware im Katalog der letzten jeden freien Platz weg.
+	var goods := short.keys()
 	goods.sort_custom(func(one: StringName, other: StringName) -> bool: return short[one] > short[other])
+	# Vorrat nur, solange für alles, was schon wartet oder kommt, ein Fach frei ist.
+	var room := {&"regal": shelf_room(&"regal"), &"boden": shelf_room(&"boden")}
 	for good: StringName in goods:
-		# Die letzten Plätze sind für das, worauf ein Auftrag wartet. Vorrat könnte sie sonst für lange belegen.
-		if not lacking[good] and free_inbound_slots().size() <= Balance.INBOUND_SPARE:
+		var kind := Goods.store(good)
+		if good not in urgent and room[kind] <= 0:
 			continue
-		if money >= delivery_price(good) and _free_inbound_slot() >= 0:
+		if placed.count(good) < most and money >= delivery_price(good) and free_inbound_slots().size() > (0 if good in urgent else Balance.INBOUND_SPARE):
 			order_goods(good, false)
+			room[kind] -= 1
+
+
+## Freie Fächer dieser Art, abzüglich der Paletten, die noch hineinsollen oder unterwegs sind.
+func shelf_room(kind: StringName) -> int:
+	var free := 0
+	for store: Store in get_tree().get_nodes_in_group("stores"):
+		if store.kind() == kind:
+			free += store.slots.count(null)
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.brings_bonus() and not pallet.crates.is_empty() and Goods.store(pallet.crates[0]) == kind:
+			free -= 1
+	return free - _reserved.values().filter(func(good: StringName) -> bool: return Goods.all().has(good) and Goods.store(good) == kind).size()
 
 
 func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
@@ -1626,6 +1646,7 @@ func _show_storing_pay() -> void:
 
 func _reward_storing(pallet: Pallet) -> void:
 	pallet.fresh = false
+	player.stored_in_row += 1
 	var precise := pallet.missed <= PRECISE
 	var factor := tour_factor()
 	var amount := _tip(STORE_PAY * factor * (2.0 if precise else 1.0) * progress.variety.effect(&"store") * progress.practice_factor(pallet.carrier))

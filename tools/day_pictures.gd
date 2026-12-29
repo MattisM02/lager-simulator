@@ -44,6 +44,9 @@ const VIEWS := {
 	"hallenblick": [Vector3(12.0, 1.65, 6.0), 10.0, -90.0, 75.0, false],
 	"vorfaelle": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"fahrt": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
+	"karten": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
+	"planung": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
+	"bilanz": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"besprechung": [Vector3(0, 1.65, 0), -6.0, 90.0, 75.0, false],
 	"mittag": [Vector3(34.4, 2.65, 15.6), -8.0, -45.0, 80.0, false],
 	"zufahrt": [Vector3(27.4, 3.0, 58.0), -5.0, 0.0, 60.0, false],
@@ -173,6 +176,10 @@ func _run() -> void:
 			await _ride(game, args)
 			camera.make_current()
 			continue
+		if name in ["karten", "planung", "bilanz"]:
+			await _show(game, args[0], name)
+			camera.make_current()
+			continue
 		if name == "vorfaelle":
 			await _errands(game, args[0])
 			camera.make_current()
@@ -225,6 +232,53 @@ func _run() -> void:
 		if view[4]:
 			RenderingServer.frame_pre_draw.disconnect(lift)
 	quit()
+
+
+## karten: alle Tage zum Lesen, je drei. planung: ein Regal vor dem nächsten, zu eng für den Stapler.
+## bilanz: ohne eigene Heimfahrt, mit Haken für morgen.
+func _show(game: Game, folder: String, name: String) -> void:
+	game.player.rig.camera.make_current()
+	var hud: Hud = game.get_node("Hud")
+	hud.show()
+	if name == "karten":
+		var view := hud._meeting
+		view.open()
+		var days := Variety.DAYS.keys()
+		for page in ceili(days.size() / 3.0):
+			view.ids.assign(days.slice(page * 3, page * 3 + 3))
+			view.picked = 0
+			view._fill()
+			for i in 25:
+				await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(folder.path_join("karten_%02d.png" % page))
+		return
+	if name == "bilanz":
+		game.day.running = true
+		game.day.rides = false
+		game.day.phase = Day.Phase.EVENING
+		game.day._go_home()
+		for i in 90:
+			await process_frame
+		hud._day.switch_ride()
+		for i in 20:
+			await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(folder.path_join("bilanz.png"))
+		return
+	var planner: Planner = game.get_node("Planner")
+	game.money = 90000
+	game.player.rig.toggle_plan()
+	for i in 90:
+		await process_frame
+	var rack: Store = get_nodes_in_group("stores").filter(func(store: Store) -> bool: return store.kind() == &"regal")[0]
+	planner.select(&"regal")
+	planner._yaw = rack.global_rotation.y
+	for i in 40:
+		planner._pointer = game.player.rig.camera.unproject_position(rack.global_transform * Vector3(0, 0, 3.6))
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(folder.path_join("planung.png"))
 
 
 ## Am Funkgerät: der Hinweis und die Wahl der neuen Ansage.

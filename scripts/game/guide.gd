@@ -47,6 +47,21 @@ static func own_work(game: Game) -> Dictionary:
 	return {"order": order, "have": have, "pallet": pallet}
 
 
+## Wie own_work, auch wenn man gerade auf einem anderen Fahrzeug sitzt: Die angefangene Palette wartet auf dem BT
+## oder abgesetzt am Boden, und ihr Auftrag bleibt der eigene.
+static func left_work(game: Game) -> Dictionary:
+	var own := own_work(game)
+	if own:
+		return own
+	var player := game.player
+	var open: Array[Order] = game.orders.filter(func(order: Order) -> bool: return order.helper < 0)
+	var begun := player.get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool:
+			return vehicle != player.vehicle and vehicle.load_pallet != null and _is_begun(vehicle.load_pallet, open))
+	var waiting := _nearest(player, begun) as Vehicle
+	var pallet := waiting.load_pallet if waiting else _started(player, open)
+	return {"order": Order.best_for(open, pallet), "have": pallet.contents(), "pallet": pallet} if pallet else {}
+
+
 ## Ist das Ware zum Einlagern und keine angefangene Auftragspalette? Frisch geliefert oder sortenrein und
 ## um mehr als einen Griff voller, als der Auftrag davon will. Angebrochene Ware, die er gar nicht will, zählt ab vier dazu.
 static func is_stock(pallet: Pallet, order: Order) -> bool:
@@ -70,6 +85,16 @@ static func first_grip(game: Game) -> Dictionary:
 ## Leer, wenn man gerade etwas anderes macht, sonst {text, at, radius, good, sign, note, key}. Der Wegweiser zeigt
 ## Zeichen (sign), Bild der Ware (good), eine kurze Angabe (note) und die nötige Taste (key); den Satz nur mit F1.
 static func next_step(game: Game) -> Dictionary:
+	var step := _next_step(game)
+	var own := game.player.vehicle
+	# Auf ein anderes Fahrzeug umsteigen: Davor heißt es absteigen.
+	if own and step.get("sign", &"") in [&"bt", &"stapler"] and game.get_tree().get_nodes_in_group("vehicles").any(
+			func(vehicle: Vehicle) -> bool: return vehicle != own and vehicle.global_position.distance_to(step.at) < 0.5):
+		return _on_foot(step, game.player)
+	return step
+
+
+static func _next_step(game: Game) -> Dictionary:
 	var player := game.player
 	if player.vehicle is Bicycle and game.parcels and game.parcels.is_running():
 		return game.parcels.way()
@@ -90,8 +115,8 @@ static func next_step(game: Game) -> Dictionary:
 	if lowered:
 		return lowered
 	if carrier == null:
-		# Auf dem Stapler liegt Einlagern näher als Packen.
-		if player.vehicle is Forklift or player.vehicle and player.vehicle.has_fork and game.free_inbound_slots().is_empty() and game.reserved_slots().is_empty():
+		# Auf dem Stapler liegt Einlagern näher als Packen. Nach ein paar Paletten am Stück geht der eigene Auftrag vor.
+		if player.stored_in_row < (Balance.STORE_IN_ROW if player.vehicle is Forklift else Balance.STORE_ON_JACK) and (player.vehicle is Forklift or player.vehicle and player.vehicle.has_fork and game.free_inbound_slots().is_empty() and game.reserved_slots().is_empty()):
 			var storing := _store(game)
 			if storing:
 				return storing
@@ -138,6 +163,14 @@ static func next_step(game: Game) -> Dictionary:
 	var contents := pallet.contents()
 	for good: StringName in contents:
 		var extra: int = contents[good] - order.lines.get(good, 0)
+		# Gestapelte Packungen gehen nur von oben herunter: Was über der falschen steht, kommt erst daneben.
+		if extra > 0 and pallet.stack and (player.carried or pallet.stack.pieces[-1].good != good):
+			var under := _step(Words.of("%d× %s zu viel") % [extra, Goods.title(good)], pallet.global_position, 1.0, &"", &"abstellen", "umstapeln")
+			under["key"] = "turn_pack"
+			if player.carried:
+				under.text = Words.of("%d× %s zu viel: daneben abstellen") % [extra, Goods.title(good)]
+				under["key"] = "put_down"
+			return _on_foot(under, player)
 		# Mit vollen Händen kann man nichts herunternehmen: Dann kommt erst das Abstellen.
 		if extra > 0 and player.carried.is_empty():
 			var back := _step(Words.of("%d× %s zu viel") % [extra, Goods.title(good)], pallet.global_position, 1.0, good, &"", "−%d" % extra)

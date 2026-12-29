@@ -164,6 +164,8 @@ func _build_card() -> void:
 	_again.pressed.connect(switch_ride)
 	lines.add_child(_again)
 	var choice := Ui.row(_again, 9)
+	# So breit wie sein Inhalt, in jeder Sprache und Schriftgröße.
+	choice.minimum_size_changed.connect(func() -> void: _again.custom_minimum_size.x = choice.get_combined_minimum_size().x + 20)
 	choice.set_anchors_preset(PRESET_FULL_RECT)
 	choice.offset_left = 10
 	choice.offset_right = -10
@@ -171,9 +173,9 @@ func _build_card() -> void:
 	choice.add_child(Glyph.new(&"auto", 22))
 	Ui.label(choice, Ui.BODY, Ui.TEXT).text = "Morgen selbst nach Hause fahren"
 	Ui.spring(choice)
-	Ui.key(choice, "W")
 	_again_mark = Glyph.new(&"haken", 20, Ui.MONEY)
 	choice.add_child(_again_mark)
+	Ui.key(choice, "W")
 	for part in choice.get_children():
 		(part as Control).size_flags_vertical = SIZE_SHRINK_CENTER
 		(part as Control).mouse_filter = MOUSE_FILTER_IGNORE

@@ -459,7 +459,8 @@ func _walk(step: Dictionary) -> void:
 	# Hilft das nicht, einen Schritt zurück: Zwischen Fahrzeug und Pfosten kommt man nur so wieder heraus.
 	if _stuck > 40:
 		_stuck = 0
-		_tight = _tight + 1 if _frame - _wedged_at < 300 + 40 * _tight else 0
+		# Nach ein paar Versuchen von vorn: In einer Nische führt Zurückweichen nur tiefer hinein.
+		_tight = _tight + 1 if _frame - _wedged_at < 300 + 40 * _tight and _tight < 5 else 0
 		# Jedes Mal weiter, sonst pendelt er ewig vor demselben Hindernis hin und her.
 		_aside = 60 + 30 * mini(_tight, 8)
 		_wedged_at = _frame
@@ -616,10 +617,13 @@ func _drive(step: Dictionary) -> void:
 		_steer_to(_next_point(step.at), false)
 		return
 	# Eine leere Palette, die in einer Ausgabe stand, wollte man eben mitnehmen und nicht wieder hinstellen.
-	var starting: bool = step.good != &"" and vehicle.load_pallet != null and vehicle.load_pallet.crates.is_empty()
+	# Ebenso eine angefangene, solange noch Ware zu holen ist, auch wenn er gerade vor einem Tor steht.
+	var starting: bool = step.good != &"" and vehicle.load_pallet != null and (vehicle.load_pallet.crates.is_empty() or step.sign == &"")
 	# Unterwegs an einer fremden Palette vorbei: Die nimmt niemand mit, nur die gesuchte.
 	var foreign: bool = step.sign == &"palette" and vehicle.fork_task().do == &"pick" and vehicle.fork_task().pallet.global_position.distance_to(step.at) > 0.8
-	if _strong() and not foreign and not starting and (step.sign != &"verladen" or step.get("ready", false)):
+	# [W] heißt nur weiterfahren, das tut er ohnehin.
+	var ahead: bool = _hud._prompt_key.text in ["W", "Gas"]
+	if _strong() and not foreign and not starting and not ahead and (step.sign != &"verladen" or step.get("ready", false)):
 		if absf(vehicle.speed) > 0.05 or step.sign == &"verladen" and _is_early():
 			_move(&"brake")
 		else:

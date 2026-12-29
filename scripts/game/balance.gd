@@ -14,6 +14,9 @@ const RACK_PRICE := 450
 const FLOOR_PRICE := 150
 ## Freier Gang zwischen zwei Bodenreihen: Hier muss der BT mit Palette durch und an den Enden wenden.
 const FLOOR_AISLE := 3.8
+## So breit muss der Gang vor einem Fach sein, damit man mit Palette hineinkommt: Regal mit dem Stapler, Bodenplatz mit dem BT.
+const FORK_AISLE := 3.4
+const JACK_AISLE := 2.4
 ## Höhe der Regalböden. Dazwischen müssen eine volle Palette, der Holm und das Anheben passen.
 const RACK_LEVELS: Array[float] = [0.0, 2.3, 4.6]
 const EXTENSION_PRICE := 3000
@@ -172,6 +175,10 @@ const PRECISE := 0.12
 const TOUR_TIME := 35.0
 const TOUR_STEP := 0.5
 const TOUR_FULL := 3
+## Nach so vielen eingelagerten Paletten am Stück führt der Wegweiser zurück zum eigenen Auftrag, auch wenn noch welche warten.
+const STORE_IN_ROW := TOUR_FULL
+## Mit dem BT nur so viele: Den freien Platz füllt der Einkauf gleich wieder, sonst käme man nie zum Packen.
+const STORE_ON_JACK := 1
 
 # --- Selbst packen und fahren ---
 

@@ -21,7 +21,7 @@ const DAY_REPLY := ["Alles klar, Chef!", "Geht klar.", "Na dann!", "Machen wir!"
 const EFFECTS := {
 	&"interval": ["Wartezeit auf Aufträge", false], &"pay": ["Lohn", true], &"own": ["Lohn für eigene Fuhren", true], &"staff": ["Tempo im Team", true],
 	&"store": ["Lohn fürs Einlagern", true], &"buy": ["Einkaufspreis", false], &"clean": ["Lohn für saubere Fahrt", true], &"haste": ["Lohn für flottes Packen", true],
-	&"demand": ["Gefragte Ware", true], &"truck": ["Prämie voller Lkw", true], &"rush": ["Eilaufträge", true], &"quirks": ["Besondere Aufträge", true], &"learn": ["Erfahrung im Team", true],
+	&"demand": ["Lohn für eine Ware", true], &"truck": ["Prämie voller Lkw", true], &"rush": ["Eilaufträge", true], &"quirks": ["Besondere Aufträge", true], &"learn": ["Erfahrung im Team", true],
 }
 
 
@@ -46,17 +46,28 @@ static func lines(effects: Dictionary, staff: int) -> Array:
 			continue
 		var factor: float = effects[id]
 		var change := roundi((factor - 1.0) * 100.0)
-		if change != 0 and EFFECTS.has(id):
+		if id == &"demand":
+			# Nicht wie oft, sondern was es bringt: Eine gefragte Ware zahlt so viel mehr.
+			result.append([Words.of("Öfter %s") % Ui.times(Balance.DEMAND_FACTOR), EFFECTS[id][0], factor > 1.0])
+		elif change != 0 and EFFECTS.has(id):
 			var amount := Ui.times(factor) if factor >= 2.0 else Words.of("%s%d %%") % ["+" if change > 0 else "−", absi(change)]
 			result.append([amount, EFFECTS[id][0], (change > 0) == EFFECTS[id][1]])
 	return result
+
+
+## Faktoren des Tages. Zu Gast an einem anderen Standort gelten dessen.
+static func day_effects(id: StringName) -> Dictionary:
+	var day: Dictionary = Variety.DAYS[id]
+	return Variety.PLACES[day.guest].effects if day.has("guest") else day.effects
 
 
 ## Was an einem Tag außer den Faktoren anders ist: [Text, was darin für %s steht].
 static func extra(id: StringName) -> Array[String]:
 	var day: Dictionary = Variety.DAYS[id]
 	if day.has("visits"):
-		return ["Zweimal ist etwas los", ""]
+		return ["Heute zwei Vorfälle", ""]
+	if day.has("guest"):
+		return [Variety.PLACES[day.guest].motto, ""]
 	if day.has("one_gate"):
 		return ["Alles an ein Tor", ""]
 	if day.has("quirk"):

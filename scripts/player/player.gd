@@ -41,6 +41,8 @@ const RECOVER := Balance.RECOVER
 ## Wer ganz außer Puste war, rennt erst ab diesem Rest wieder. Sonst stottert es.
 const SECOND_WIND := 0.3
 
+## Eingelagerte Paletten, seit zuletzt etwas gepackt wurde.
+var stored_in_row := 0
 var vehicle: Vehicle
 ## Puste zum Rennen, 0 bis 1.
 var breath := 1.0
