@@ -531,6 +531,21 @@ const CHAIN := {
 	&"bt": {"self": 2.0, &"fahrer_bt": 4.0},
 	&"platz": {"self": 1.0, &"gang": 5.0, &"obst": 2.0, &"aktuell": 2.0},
 }
+## Einteilung des Personals (Staffing): je Rolle, wie die Oberfläche sie nennt, ihr Gerät und was sie übernehmen kann.
+## Die Reihenfolge der Aufgaben ist der Vorrang für Springer: Wer keine feste Aufgabe hat, hilft zuerst bei der ersten.
+const STAFF := {
+	&"kommi_hand": {"role": &"kommissionierer", "device": &"hand", "tasks": [&"packen"]},
+	&"personal": {"role": &"kommissionierer", "device": &"bt", "tasks": [&"packen"]},
+	&"kommi_doppel": {"role": &"kommissionierer", "device": &"lange_ameise", "tasks": [&"packen"]},
+	&"fahrer_stapler": {"role": &"stapler", "device": &"stapler", "tasks": [&"nachstellen", &"einlagern"]},
+	&"fahrer_bt": {"role": &"bt", "device": &"langer_bt", "tasks": [&"annahme", &"verladen"]},
+	&"kuehl_profi": {"role": &"kuehle", "device": &"bt", "tasks": [&"packen"]},
+}
+## Geräte fürs Personal: Wer eingestellt wird, bringt seines mit. Fehlt beim Umteilen eines dieser Art, kostet es so viel.
+const STAFF_GEAR := {&"hand": 300, &"bt": 1500, &"lange_ameise": 3000, &"langer_bt": 6000, &"stapler": 4000}
+## Tempo eines Packers, dem das Gerät fehlt, gegenüber dem Kommissionierer mit Ameise.
+const STAFF_ON_FOOT := 0.4
+
 ## Der Lohn nimmt höchstens diesen Teil der Kasse. Der Rest ist erlassen: keine Schulden, niemand kündigt, keine Sackgasse.
 const WAGES_MOST := 0.3
 

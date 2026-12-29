@@ -130,6 +130,8 @@ var _load_next := {}
 var _leave_at := {}
 var summon: Summon
 var stower: Stower
+## Einteilung des Personals: Rollen, Aufgaben, Geräte, Wartegründe.
+var staff: Staffing
 
 var _order_count := 0
 var _order_timer := ORDER_INTERVAL
@@ -263,6 +265,8 @@ func _ready() -> void:
 	_announce_variety()
 	stower = Stower.new(self)
 	add_child(stower)
+	staff = Staffing.new()
+	add_child(staff)
 	summon = Summon.new(self)
 	add_child(summon)
 	summon.from_save(called)
@@ -997,13 +1001,13 @@ func _apply_upgrades() -> void:
 ## Jede Arbeitskraft bleibt an ihrem Auftrag, bis er fertig ist oder die Ware dafür fehlt.
 ## Freie nehmen den ältesten, für den alles da ist.
 func _let_staff_work(delta: float) -> void:
-	var staff := progress.count(&"personal")
-	if staff == 0:
+	var heads := staff.pickers()
+	if heads == 0:
 		return
 	var left := {}
 	# Der Einkäufer zählt alles, auch die Reserve und was der Einlagerer gerade fährt.
 	var all := {}
-	for pallet in _open_pallets() + stower.cargo():
+	for pallet in _open_pallets() + staff_cargo():
 		var there := pallet.contents()
 		for good: StringName in there:
 			all[good] = all.get(good, 0) + there[good]
@@ -1012,7 +1016,7 @@ func _let_staff_work(delta: float) -> void:
 				left[good] = left.get(good, 0) + there[good]
 	if progress.count(&"einkaeufer"):
 		_restock(all)
-	var free := range(staff)
+	var free := range(heads)
 	# Den eiligen packt man selbst; das Personal lässt seine Ware stehen.
 	var hurried := rush_order()
 	if hurried:
@@ -1041,7 +1045,7 @@ func _let_staff_work(delta: float) -> void:
 	var finished: Array[Order] = []
 	for order in orders:
 		if order.helper >= 0:
-			order.work += delta * crew.pace(order.helper) * progress.variety.effect(&"staff") / progress.work_time()
+			order.work += delta * crew.pace(order.helper) * staff.picker_pace(order.helper) * progress.variety.effect(&"staff") / progress.work_time()
 			if order.work >= 1.0:
 				finished.append(order)
 	for order in finished:
@@ -1153,6 +1157,32 @@ func _show_needs() -> void:
 		store.show_needs(tints.get(store, NONE))
 
 
+## Alle Staplerfahrer des Personals; stower ist der erste.
+func stowers() -> Array[Stower]:
+	var result: Array[Stower] = []
+	for node in get_children():
+		if node is Stower:
+			result.append(node)
+	return result
+
+
+## Was das Personal gerade auf der Gabel hat: Es liegt gleich im Regal.
+func staff_cargo() -> Array[Pallet]:
+	var result: Array[Pallet] = []
+	for he in stowers():
+		result.append_array(he.cargo())
+	return result
+
+
+## Die Palette, die gerade jemand in dieses Fach bringt, sonst null.
+func _brought(rack: Store, index: int) -> Pallet:
+	for he in stowers():
+		var pallet := he.brings(rack, index)
+		if pallet:
+			return pallet
+	return null
+
+
 ## Paletten, an die das Personal darf: nicht auf Fahrzeugen, nicht auf dem Weg.
 func _open_pallets() -> Array[Pallet]:
 	var result: Array[Pallet] = []
@@ -1166,7 +1196,7 @@ func _open_pallets() -> Array[Pallet]:
 func _ship_by_staff(order: Order) -> void:
 	for good: StringName in order.lines:
 		var missing: int = order.lines[good]
-		for pallet in pick_sources(good) + stower.cargo():
+		for pallet in pick_sources(good) + staff_cargo():
 			while missing > 0 and good in pallet.crates:
 				pallet.crates.remove_at(pallet.crates.rfind(good))
 				missing -= 1
@@ -1243,7 +1273,7 @@ func shelf_room(kind: StringName) -> int:
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
 		if pallet.brings_bonus() and not pallet.crates.is_empty() and Goods.store(pallet.crates[0]) == kind:
 			free -= 1
-	free -= stower.cargo().filter(func(pallet: Pallet) -> bool: return not pallet.crates.is_empty() and Goods.store(pallet.crates[0]) == kind).size() if stower else 0
+	free -= staff_cargo().filter(func(pallet: Pallet) -> bool: return not pallet.crates.is_empty() and Goods.store(pallet.crates[0]) == kind).size()
 	return free - _reserved.values().filter(func(good: StringName) -> bool: return Goods.all().has(good) and Goods.store(good) == kind).size()
 
 
@@ -2606,9 +2636,10 @@ func to_save() -> Dictionary:
 			if pallet.staged:
 				places[pallet] = pallets.size()
 			pallets.append([pallet.global_transform, pallet.data(), pallet.fresh])
-	for pallet in stower.strays() if stower else []:
-		var there := stower.truck.global_transform
-		pallets.append([Transform3D(there.basis, Vector3(there.origin.x, 0, there.origin.z)), pallet.data(), pallet.fresh])
+	for he in stowers():
+		for pallet in he.strays():
+			var there := he.truck.global_transform
+			pallets.append([Transform3D(there.basis, Vector3(there.origin.x, 0, there.origin.z)), pallet.data(), pallet.fresh])
 	# Bestellte Ware ist bezahlt: Sie steht beim nächsten Mal auf ihrem Platz.
 	for slot: int in _reserved:
 		var coming: Array[StringName] = []
@@ -2619,7 +2650,7 @@ func to_save() -> Dictionary:
 	for rack: Store in get_tree().get_nodes_in_group("stores"):
 		var inside := []
 		for i in rack.slots.size():
-			var pallet := rack.slots[i] if rack.slots[i] or stower == null else stower.brings(rack, i)
+			var pallet := rack.slots[i] if rack.slots[i] else _brought(rack, i)
 			inside.append(pallet.data() if pallet else null)
 		stores[rack.kind()].append([rack.global_transform, inside, rack.wear(), rack.wares.duplicate()])
 	var vehicles := []
@@ -2647,7 +2678,7 @@ func to_save() -> Dictionary:
 		# Wo man steht oder sitzt und wohin man blickt.
 		"player": [player.global_position, player.rig.yaw, player.rig.pitch, get_tree().get_nodes_in_group("vehicles").find(player.vehicle)],
 		"demand": demand, "demand_left": demand_left, "call_left": call_left, "day": day.to_save(),
-		"spills": spills.to_save(), "floor_care": FloorCare.to_save(),
+		"spills": spills.to_save(), "floor_care": FloorCare.to_save(), "staff": staff.to_save(),
 	}
 
 
@@ -2664,6 +2695,7 @@ func from_save(data: Dictionary) -> void:
 	progress.from_save(data.progress)
 	Goods.level = progress.level
 	day.from_save(data.get("day", {}))
+	staff.from_save(data.get("staff", {}))
 	if data.south > hall.south:
 		hall.south = minf(data.south, Hall.MAX_SOUTH)
 		hall.rebuild()

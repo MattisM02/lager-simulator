@@ -22,6 +22,8 @@ const TRAVEL_HEIGHT := 0.15
 const CLEARANCE := 0.1
 ## Höchstens so viele Ziele prüft er auf einmal, sonst stockt das Bild.
 const TRIES := 4
+## So viele Proben hintereinander (je 0,3 m) dürfen auf einem Weg nicht frei sein, bevor er als versperrt gilt.
+const GRAZE := 3
 ## So weit voraus schaut er auf seinem Weg, und so breit ist, was dort nicht stehen darf. Schmaler als ROOM:
 ## Wo er laut Wegenetz durchkommt, hält ihn dann auch nichts auf.
 const SIGHT: Array[float] = [0.8, 1.6, 2.4]
@@ -31,6 +33,15 @@ const BODY := Vector3(0.7, 1.0, 1.4)
 
 var truck: Forklift
 var remote := false
+## Der wievielte Staplerfahrer er ist, und ob er gerade eingeteilt ist: setzt Staffing. Wer es nicht mehr ist, bringt
+## zu Ende, was er auf der Gabel hat, stellt den Stapler ab und geht.
+var number := 0
+var hired := false
+var nickname := NAME
+static var _all: Array[Stower] = []
+var _retiring := 0.0
+## Wo er seinen Stapler zuletzt abgestellt hat.
+var left_at := Vector3.INF
 ## Was er tun darf, siehe Staffing: &"einlagern", &"nachstellen".
 var tasks: Array[StringName] = [&"einlagern", &"nachstellen"]
 ## Was er gerade tut, &"" = nichts, und warum er steht: &"" / &"platz" (kein Fach frei) / &"weg" (kein Durchkommen) /
@@ -59,17 +70,36 @@ var _yields := false
 var _tries := 0
 
 
-func _init(game: Game) -> void:
-	name = "Stower"
+func _init(game: Game, which := 0) -> void:
+	number = which
+	name = "Stower" if which == 0 else "Stower%d" % which
 	_game = game
 
 
 func _ready() -> void:
 	add_child(_grid)
+	_all.append(self)
+
+
+func _exit_tree() -> void:
+	_all.erase(self)
 
 
 func is_hired() -> bool:
-	return _game.progress.count(&"einlagerer") > 0
+	return hired
+
+
+## Hat ein Kollege diese Palette oder dieses Fach schon vor?
+func _is_claimed(pallet: Pallet) -> bool:
+	return _all.any(func(other: Stower) -> bool: return other != self and other._pallet == pallet and other._steps)
+
+
+func _is_slot_claimed(store: Store, index: int) -> bool:
+	return _all.any(func(other: Stower) -> bool: return other != self and other._slot and other._slot.rack == store and other._slot.index == index)
+
+
+func _is_home() -> bool:
+	return HOMES.any(func(home: Vector3) -> bool: return home.distance_to(truck.position) < 1.0)
 
 
 ## Was er gerade auf der Gabel hat, als Liste.
@@ -122,6 +152,8 @@ func _leave() -> void:
 	_slot = {}
 	_pallet = null
 	_full = false
+	doing = &""
+	left_at = truck.position
 	_avatar.get_parent().remove_child(_avatar)
 	truck.remove_child(_speech)
 	truck.queue_free()
@@ -160,9 +192,15 @@ func _physics_process(delta: float) -> void:
 	if remote:
 		return
 	if not is_hired():
-		_leave()
-		return
-	_hire()
+		if truck == null:
+			return
+		_retiring += delta
+		if cargo().is_empty() and _steps.is_empty() and (_is_home() or _retiring > 45.0):
+			_leave()
+			return
+	else:
+		_retiring = 0.0
+		_hire()
 	truck.speed = 0.0
 	_pause = maxf(_pause - delta, 0.0)
 	if _steps:
@@ -200,8 +238,8 @@ func _think() -> void:
 	doing = &""
 	waits = &"auftrag"
 	_tries = 0
-	# Vor der Ansage fängt niemand an.
-	if not _game.day.is_before_work():
+	# Vor der Ansage fängt niemand an, nach Feierabend auch nicht: Dann kommt das Gerät an seinen Platz.
+	if is_hired() and not _game.day.is_before_work() and not (_game.day.running and _game.day.is_over()):
 		if &"nachstellen" in tasks and _plan_refill():
 			doing = &"nachstellen"
 			waits = &""
@@ -263,6 +301,8 @@ func _plan_refill() -> bool:
 		if not is_instance_valid(store) or not store.is_inside_tree():
 			continue
 		var there := store.slots[need.column]
+		if _is_slot_claimed(store, need.column):
+			continue
 		if there:
 			if _is_free_to_take(there) and _plan_fetch(there, {}):
 				return true
@@ -278,7 +318,7 @@ func _plan_refill() -> bool:
 
 
 func _is_free_to_take(pallet: Pallet) -> bool:
-	return pallet.is_in_group("pallets") and pallet.collision_layer != 0 and pallet.staged == null and not is_needed(pallet)
+	return pallet.is_in_group("pallets") and pallet.collision_layer != 0 and pallet.staged == null and not is_needed(pallet) and not _is_claimed(pallet)
 
 
 ## Leere Paletten kommen auf den Stapel. Führt kein Weg dorthin, nimmt er sie mit: Sonst stünde er für immer damit da.
@@ -318,7 +358,7 @@ func _waiting() -> Array[Pallet]:
 	var result: Array[Pallet] = []
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
 		if pallet.brings_bonus() and not pallet.crates.is_empty() and Hall.INBOUND_AREA.grow(Balance.STOWER.around).has_point(Vector2(pallet.global_position.x, pallet.global_position.z)) \
-				and not is_needed(pallet):
+				and not is_needed(pallet) and not _is_claimed(pallet):
 			result.append(pallet)
 	var at := truck.position
 	result.sort_custom(func(one: Pallet, other: Pallet) -> bool:
@@ -358,7 +398,7 @@ func _best_slot(pallet: Pallet, from: Vector3) -> Dictionary:
 		if not store.takes(pallet):
 			continue
 		for index in store.slots.size():
-			if store.slots[index] == null and not Shoving.is_covered(get_tree(), store.slot_transform(index)):
+			if store.slots[index] == null and not _is_slot_claimed(store, index) and not Shoving.is_covered(get_tree(), store.slot_transform(index)):
 				var place := store.slot_transform(index).origin
 				var ware := store.wares[index % Store.PER_LEVEL]
 				var rank := 0
@@ -392,13 +432,17 @@ func _ends(place: Transform3D) -> Array[Dictionary]:
 
 
 ## Leer, wenn es keinen freien Weg gibt: WalkGrid führt sonst notfalls quer durch die Regale.
+## Eine gestreifte Ecke zählt nicht: Der Weg beginnt, wo der Stapler wirklich steht, nicht in der Mitte seines Felds.
+## Sonst stünde er an manchem Platz für immer, obwohl der Weg frei ist.
 func _way_to(goal: Vector3) -> PackedVector3Array:
 	var way := _grid.path(truck.position, goal)
 	for i in range(1, way.size()):
 		var length := way[i - 1].distance_to(way[i])
+		var blocked := 0
 		for k in ceili(length / 0.3):
 			var at := way[i - 1].move_toward(way[i], k * 0.3)
-			if at.distance_to(truck.position) > 1.5 and at.distance_to(goal) > 1.0 and not _grid.is_free(at):
+			blocked = blocked + 1 if at.distance_to(truck.position) > 1.5 and at.distance_to(goal) > 1.0 and not _grid.is_free(at) else 0
+			if blocked >= GRAZE:
 				return PackedVector3Array()
 	return way
 
