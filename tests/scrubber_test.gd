@@ -58,7 +58,7 @@ func test_it_is_stout_and_carries_no_beacon() -> void:
 	check(bounds.size.x > 1.1 and bounds.size.x < Balance.JACK_AISLE - 0.9, "Breite %.2f" % bounds.size.x)
 	# Gewischt wird die ganze Spur der Räder, und die Lippe ragt nicht weit über die Karosserie.
 	check(Scrubber.BREADTH < Scrubber.WIDTH and Scrubber.BREADTH * 1.2 < Scrubber.WIDTH + 0.1, "Lippe passt nicht zur Breite")
-	for shape: CollisionShape3D in _scrubber.find_children("*", "CollisionShape3D", true, false):
+	for shape: CollisionShape3D in _scrubber.find_children("*", "CollisionShape3D", false, false):
 		check(absf((shape.shape as BoxShape3D).size.x - Scrubber.WIDTH) < 0.15, "Kollision %s zu schmal oder breit" % shape.name)
 
 

@@ -254,6 +254,7 @@ func rebuild(spread := false, rise := false) -> void:
 	_shown_fading = _fading
 	_warm_up = 30
 	is_building = false
+	LoadRoom.trace(_content)
 	_join_shadows(_content, spread)
 
 

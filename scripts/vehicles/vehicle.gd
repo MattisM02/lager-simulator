@@ -151,6 +151,7 @@ func _ready() -> void:
 		worn = int(Wear.is_medium(Vector2(position.x, position.z), hash(title)))
 	Wear.build(worn == 1, _build)
 	Geo.far_twins(self, FAR_LOOK)
+	LoadRoom.trace(self, false)
 	Geo.join_shadows(self)
 	if not shades.is_empty():
 		var spots := Geo.new()

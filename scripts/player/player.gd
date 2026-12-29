@@ -18,6 +18,7 @@ const MOUSE_SENSITIVITY := 0.0022
 const MAX_PITCH := CameraRig.MAX_PITCH
 const BACK_REACH := 0.4
 const EYE_HEIGHT := 1.65
+const HANDS_HEIGHT := 0.95
 const REACH := 2.6
 ## Was man nicht ansieht, ist bis hier gemeint; genau voraus reicht es 0,7 m weiter.
 const NEAR := 1.9
@@ -76,6 +77,8 @@ var _held_box := AABB()
 ## Sack für Kaputtes und Zeichen beim Aufräumen.
 var tidy := Tidy.new(self)
 var throwing := Throwing.new(self)
+## Platz für die Kisten in der Hand
+var load_room := LoadRoom.new(self)
 ## Ausbauten: Gehtempo und Kisten auf einmal.
 var walk_factor := 1.0
 var max_carried := MAX_CARRIED
@@ -142,6 +145,7 @@ func _ready() -> void:
 	add_child(stacker)
 	add_child(tidy)
 	add_child(throwing)
+	add_child(load_room)
 	add_child(WayOut.new(self))
 	collision_layer = Layers.PLAYER
 	collision_mask = Layers.SOLID
@@ -275,6 +279,7 @@ func _physics_process(delta: float) -> void:
 	var walk := Vector3(velocity.x, 0.0, velocity.z).move_toward(target, acceleration * delta)
 	velocity = Vector3(walk.x, velocity.y, walk.z)
 	var from := global_position
+	load_room.before_move(delta, _lowered())
 	move_and_slide()
 	if is_on_floor() and not is_on_wall() and walk.length() > 1.0 and global_position.distance_to(from) < 0.001:
 		# Die Physik rechnet sich selten an einer Stelle des ebenen Bodens fest: ein Haar anheben, und es geht weiter.
@@ -290,21 +295,22 @@ func _physics_process(delta: float) -> void:
 						(3.0 if sprinting else 0.0) + carried.size() * 0.5, 0.93 if carried else 1.0)
 
 	if walk.length() > 0.3 and not rig.is_first_person():
-		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-walk.x, -walk.z), 1.0 - exp(-12.0 * delta))
+		_avatar.rotation.y = load_room.turn(_avatar.rotation.y, lerp_angle(_avatar.rotation.y, atan2(-walk.x, -walk.z), 1.0 - exp(-12.0 * delta)))
 	elif rig.is_first_person():
-		_avatar.rotation.y = rig.yaw
+		_avatar.rotation.y = load_room.turn(_avatar.rotation.y, rig.yaw)
+	load_room.after_move(delta)
 	_avatar.hugs = _held_box.has_surface()
 	_avatar.update(null, walk.length(), not _carry_nodes.is_empty() or _put < 1.0, rig.yaw - _avatar.rotation.y, rig.is_first_person(), rig.pitch)
 	var turn := angle_difference(_last_yaw, rig.yaw) / delta
 	_last_yaw = rig.yaw
 	var bob := 0.0 if Assist.calm() else sin(_stride / STRIDE * PI) * 0.022 * minf(walk.length() / WALK_SPEED, 1.0)
-	_heft = _heft.lerp(Vector3(clampf(turn * 0.012, -0.05, 0.05), bob - _lowered(), _lowered() * 0.35), 1.0 - exp(-9.0 * delta))
+	_heft = _heft.lerp(Vector3(clampf(turn * 0.012, -0.05, 0.05) * (1.0 - load_room.pull), bob, 0), 1.0 - exp(-9.0 * delta))
 	for i in _carry_nodes.size():
-		_carry_nodes[i].transform = Transform3D(Basis(Vector3.UP, _avatar.rotation.y), Vector3.UP * 0.95).translated_local(_heft) * _carry_places[i]
+		_carry_nodes[i].transform = Transform3D(Basis(Vector3.UP, _avatar.rotation.y), Vector3.UP * carry_height()).translated_local(_heft + load_room.offset(i)) * _carry_places[i]
 	_see_through(delta)
 	if not _carry_nodes.is_empty():
 		# Zum Wurf ausgeholt: die oberste kommt hoch und zurück.
-		_carry_nodes[-1].position += throwing.lift().rotated(Vector3.UP, _avatar.rotation.y)
+		_carry_nodes[-1].position += throwing.lift().rotated(Vector3.UP, _avatar.rotation.y) * (1.0 - load_room.pull)
 	if _grab < 1.0 and not _carry_nodes.is_empty():
 		_grab = minf(_grab + delta / 0.26, 1.0)
 		for i in mini(_grab_from.size(), _carry_nodes.size()):
@@ -319,7 +325,7 @@ func _physics_process(delta: float) -> void:
 		# Die rechte Hand greift nach der bewegten Kiste und geht dann zurück an die unterste.
 		var put_at := seat * _put_from.lerp(_put_to, smoothstep(0.0, 1.0, _put))
 		var lowest := put_at if _carry_nodes.is_empty() else seat * (_carry_nodes[0].global_position if not Goods.is_pack(carried[0]) \
-				else to_global(Vector3(0, 0.95, 0) + (_held_at() + _heft).rotated(Vector3.UP, _avatar.rotation.y)))
+				else to_global(Vector3.UP * carry_height() + (_held_at() + _heft + load_room.offset(0)).rotated(Vector3.UP, _avatar.rotation.y)))
 		var goal := put_at if _put < 1.0 else seat * _carry_nodes[-1].global_position if _grab < 1.0 else lowest
 		_right_at = goal if _carry_nodes.size() < 2 else _right_at.lerp(goal, 1.0 - exp(-20.0 * delta))
 		_avatar.hold(lowest, _right_at, _held_box.size.x / 2 if _held_box.has_surface() else Goods.CRATE_SIZE.z / 2)
@@ -328,6 +334,11 @@ func _physics_process(delta: float) -> void:
 ## Wo die Hände anfassen, mittig zwischen beiden: seitlich am untersten Griff, bei Flachem unten, bei Hohem weiter oben.
 func _held_at() -> Vector3:
 	return Vector3(_held_box.get_center().x, clampf(_held_box.size.y * 0.6, 0.04, 0.3) - Avatar.GRIP_UP, _held_box.end.z - minf(_held_box.size.z * 0.4, 0.14) - 0.06)
+
+
+## Höhe der Hände beim Tragen. Wer sich duckt, nimmt die Last mit hinunter.
+func carry_height() -> float:
+	return HANDS_HEIGHT + (minf(_eye - EYE_HEIGHT, 0.0) if vehicle == null else 0.0)
 
 
 ## So weit (m) sinkt ein hoher Griff beim Setzen, damit Palette und Vorschau frei zu sehen sind.
@@ -344,7 +355,7 @@ func _sets() -> bool:
 
 ## Ein großer Griff wird beim Zielen durchsichtig, sonst verdeckt er die Palette.
 func _see_through(delta: float) -> void:
-	var goal := Balance.SET_THROUGH if _sets() and _held_top() - 0.95 > Balance.SET_BULKY else 0.0
+	var goal := Balance.SET_THROUGH if _sets() and _held_top() - HANDS_HEIGHT > Balance.SET_BULKY else 0.0
 	if is_equal_approx(goal, _through):
 		return
 	_through = move_toward(_through, goal, delta * 4.0)
@@ -366,9 +377,9 @@ static func _veil() -> ShaderMaterial:
 
 
 func _held_top() -> float:
-	var top := 0.95
+	var top := HANDS_HEIGHT
 	for i in _carry_places.size():
-		top = maxf(top, 0.95 + _carry_places[i].origin.y + Packs.CATALOG[carried[mini(i, carried.size() - 1)]].size.y)
+		top = maxf(top, HANDS_HEIGHT + _carry_places[i].origin.y + Packs.CATALOG[carried[mini(i, carried.size() - 1)]].size.y)
 	return top
 
 
@@ -629,10 +640,7 @@ func _let_go(push: Vector3) -> LooseCrate:
 func _put_down_grip() -> void:
 	var good: StringName = carried.back()
 	var count := mini(carried.count(good), Goods.grip(good))
-	var facing := Basis(Vector3.UP, rig.yaw) * Vector3.FORWARD
-	var at := global_position + facing * 0.75
-	if not _has_room(Transform3D(Basis.IDENTITY, at)):
-		at = global_position
+	var at := load_room.clear_spot(Stack.block(good, count), 0.75)
 	var from: Array[Transform3D] = []
 	for i in count:
 		from.append(_carry_nodes[-1 - i].global_transform)
@@ -1268,6 +1276,10 @@ func _show_carried() -> void:
 		_carry_nodes[i].mesh = Goods.crate_mesh(shown[i])
 	_through = 0.0
 	_carry_places = _places_in_hand(shown)
+	var meshes: Array[Mesh] = []
+	for node in _carry_nodes:
+		meshes.append(node.mesh)
+	load_room.refill(_carry_places, meshes)
 
 
 ## Kisten zwei hintereinander, dann die nächste Lage. Regalware griffweise übereinander und so weit verkleinert,
