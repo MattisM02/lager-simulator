@@ -19,6 +19,12 @@ msgstr "%s ordered"
 msgid "%s abbestellt: +%s"
 msgstr "%s cancelled: +%s"
 
+msgid "Sauber fahren zahlt %s"
+msgstr "Clean driving pays %s"
+
+msgid "%d m ohne Anstoßen"
+msgstr "%d m without a bump"
+
 msgid "Halle voll ausgebaut"
 msgstr "Hall fully extended"
 
