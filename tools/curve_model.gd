@@ -20,7 +20,11 @@ const PLAYERS := {
 const DRIVING := 0.45
 const WALKING := 0.3
 ## So viel der gemessenen Arbeit an der ersten Palette entfällt auf den Weg: Mit jeder Halle wird er länger.
-const LONGER_WAY := 0.04
+## Gemessen mit tools/play_long.gd: Trotz Motoren und Schuhen blieb es in drei Läufen über zwei Stunden bei 100 bis 130 s.
+const LONGER_WAY := 0.15
+## Mehr Aufträge je Sekunde gibt der Wareneingang nicht her: 12 Plätze, und die Lkw sind die halbe Zeit unterwegs.
+## Gemessen mit sieben Leuten, zehn Stufen Kundschaft und ohne Geldsorgen: 56 in zehn Minuten.
+const SUPPLY := 56.0 / 600.0
 ## Was man sich neben den Ausbauten einmal anschafft: Preis und ab welcher Lagerstufe der Spieler daran denkt.
 ## planned: beschlossen, aber noch nicht im Spiel. Es kostet hier schon Geld, zählt aber nicht als Neues.
 const EXTRAS: Array[Dictionary] = [
@@ -276,7 +280,7 @@ func _staff(span: float) -> void:
 	for i in people:
 		pace += progress.skill_pace(i)
 	_due += maxf(minf(span * pace * progress.variety.effect(&"staff") / progress.work_time(),
-			span / (progress.order_interval() * progress.variety.effect(&"interval")) - 1.0), 0.0)
+			span * minf(1.0 / (progress.order_interval() * progress.variety.effect(&"interval")), SUPPLY) - 1.0), 0.0)
 	while _due >= 1.0:
 		_due -= 1.0
 		var order := _order()

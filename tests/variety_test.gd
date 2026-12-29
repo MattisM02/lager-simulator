@@ -678,6 +678,7 @@ func test_buyer_orders_what_is_missing_most() -> void:
 	for slot in Report.INBOUND_SLOTS - 1:
 		_game._reserved[slot] = &"nichts"
 	_game._restock({})
+	check(_game._reserved.size() == Report.INBOUND_SLOTS, "Der letzte Platz bleibt leer")
 	check(_game._reserved.values().back() == Goods.CATALOG.keys().back(), "Auf dem letzten Platz kommt %s" % [_game._reserved.values().back()])
 
 
@@ -706,3 +707,15 @@ func test_rush_shows_on_its_card_only() -> void:
 	check(after == before, "Eilauftrag meldet sich doppelt: %s statt %s" % [after, before])
 	await physics_frames(30)
 	check(hud._orders.cards()[0]._worker.visible, "Die Karte zeigt den Eilauftrag nicht")
+
+
+## Gefunden im langen Lauf: Drei Sorten belegten alle Plätze, die vierte fehlte, und das ganze Personal stand still.
+func test_no_good_fills_the_whole_inbound() -> void:
+	await _start()
+	_game.money = 999999
+	_order(61, {&"aepfel": 900})
+	for i in 20:
+		_game._restock({})
+	var most := Report.INBOUND_SLOTS / Goods.CATALOG.size()
+	check(_game._reserved.values().count(&"aepfel") == most, "%d Plätze für eine Sorte, höchstens %d" % [_game._reserved.values().count(&"aepfel"), most])
+	check(_game._reserved.size() < Report.INBOUND_SLOTS, "Kein Platz mehr für anderes")

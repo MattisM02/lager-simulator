@@ -925,7 +925,15 @@ func _show_emptied() -> void:
 ## Der Einkäufer bestellt, bis alle offenen Aufträge gedeckt sind und noch eine halbe Palette übrig bleibt.
 func _restock(there: Dictionary) -> void:
 	var short := {}
+	# Jede Ware höchstens ihren Anteil am Wareneingang: Sonst stehen dort drei Sorten, und alle Aufträge warten auf die vierte.
+	var most := maxi(Report.INBOUND_SLOTS / Goods.CATALOG.size(), 1)
+	var placed := _reserved.values()
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.brings_bonus() and not pallet.crates.is_empty():
+			placed.append(pallet.crates[0])
 	for good: StringName in Goods.CATALOG:
+		if placed.count(good) >= most:
+			continue
 		var wanted := DELIVERY_CRATES / 2
 		for order in orders:
 			wanted += order.lines.get(good, 0)

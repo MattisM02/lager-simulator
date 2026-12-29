@@ -19,7 +19,7 @@ var _seen_news := {}
 var _extras := 0
 var _wait := 0
 var _fresh_start := false
-## Sekunden mal Leute: da, beschäftigt, und ohne Auftrag, obwohl noch einer offen ist (dann fehlt Ware).
+## Sekunden mal Leute: da, beschäftigt, und ohne Auftrag, obwohl noch einer offen ist (dann fehlt Ware). Besondere und eilige Aufträge zählen nicht: Die lässt es dem Spieler.
 var _crew_there := 0
 var _crew_busy := 0
 var _crew_waits := 0
@@ -55,7 +55,8 @@ func _run() -> void:
 			var busy := _game.orders.filter(func(order: Order) -> bool: return order.helper >= 0).size()
 			_crew_there += there
 			_crew_busy += busy
-			_crew_waits += mini(there - busy, _game.orders.size() - busy)
+			var open := _game.orders.filter(func(order: Order) -> bool: return order.helper < 0 and order.quirks.is_empty() and order.rush <= 0.0).size()
+			_crew_waits += mini(there - busy, open)
 		_frame += 1
 		_turn()
 		if _clock % 60 == 0:
