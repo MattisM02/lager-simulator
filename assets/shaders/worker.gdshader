@@ -73,6 +73,10 @@ uniform float bulk = 0.0;
 uniform float worn = 0.0;
 /** Karohemd statt einfarbig, Alpha 0 = keins. */
 uniform vec4 plaid : source_color = vec4(0.0);
+/** Kurzer Haarschnitt: liegt näher am Kopf, matt, mit weichem Ansatz. 0 = wie im Kopfmodell. */
+uniform float trim = 0.0;
+/** Schatten eines Schnurrbarts auf der Haut unter den Härchen, 0 bis 1. */
+uniform float lip_hair = 0.0;
 /** Trikot mit kurzen Ärmeln statt Weste und Hemd, mit dieser Nummer auf dem Rücken. 0 = keins. Farben und Wappen sind erfunden. */
 uniform int jersey = 0;
 const float SLEEVE = -0.7;
@@ -132,6 +136,9 @@ void vertex() {
 	if (jersey > 0 && abs(rest.x) > 0.25) {
 		// Bloßer Unterarm: dünner als der Ärmel, der ihn sonst umgibt.
 		VERTEX -= NORMAL * 0.013 * smoothstep(SLEEVE, SLEEVE + 0.015, arm(rest)) * (1.0 - smoothstep(wrist - 0.06, wrist, arm(rest)));
+	}
+	if (trim > 0.0) {
+		VERTEX -= NORMAL * 0.009 * trim * smoothstep(1.735, 1.775, rest.z);
 	}
 	if (pressed) {
 		VERTEX -= NORMAL * 0.02 * smoothstep(1.70, 1.74, rest.z);
@@ -223,12 +230,12 @@ void fragment() {
 		shirt = mix(shirt, BLACK, outer * smoothstep(SLEEVE - 0.026, SLEEVE - 0.022, along));
 		shirt = mix(shirt, BLUE, smoothstep(1.452, 1.456, rest.z));
 		float palm = smoothstep(-0.045, -0.035, along - wrist) * outer;
-		vec3 arm_skin = vec3(0.43, 0.225, 0.14) * skin * mix(0.92, 1.06, texture(stains, rest.xy * 7.0).r);
+		vec3 arm_skin = vec3(0.54, 0.325, 0.225) * mix(0.92, 1.06, texture(stains, rest.xy * 7.0).r);
 		float keep = warm * max(palm, step(1.44, rest.z));
 		color = mix(mix(shirt, arm_skin, bare), color, keep);
 		warm = max(max(warm * keep, bare), palm);
 		orange = 0.0;
-		smooth_part = 1.0 - palm;
+		smooth_part = (1.0 - palm) * (1.0 + 0.25 * max(smoothstep(0.15, 0.18, abs(rest.x)), smoothstep(1.34, 1.4, rest.z)));
 	}
 	ROUGHNESS = rough;
 	NORMAL_MAP = texture(bumps, UV).rgb;
@@ -365,8 +372,19 @@ void fragment() {
 			float comb = texture(stains, vec2(rest.x * 26.0, rest.z * 0.9)).r;
 			float fine = texture(stains, vec2(rest.x * 110.0, rest.z * 2.2)).r;
 			float over = rest.z - hairline + smoothstep(0.034, 0.07, side) * 0.03 + (comb - 0.5) * 0.008 + (fine - 0.5) * 0.02;
-			float grown = smoothstep(-0.009, 0.011, over) * (1.0 - smoothstep(0.062, 0.07, side) * smoothstep(-0.02, -0.005, rest.y) * smoothstep(1.712, 1.702, rest.z));
+			float speckle = texture(stains, rest.xz * 60.0 + rest.y * 41.0).r;
+			if (trim > 0.0) {
+				// Einzelne kurze Haare lösen den Rand auf, statt einer Kante.
+				over = rest.z - hairline + smoothstep(0.012, 0.058, side) * 0.012 - smoothstep(0.034, 0.05, side) * smoothstep(0.066, 0.056, side) * 0.012 + smoothstep(0.056, 0.07, side) * 0.034 + (speckle - 0.5) * 0.045 + (fine - 0.5) * 0.012;
+			}
+			float grown = smoothstep(-0.009, mix(0.011, 0.02, trim), over) * (1.0 - smoothstep(0.062, 0.07, side) * smoothstep(-0.02, -0.005, rest.y) * smoothstep(1.712, 1.702, rest.z));
 			vec3 lock = (hair_tint.a > 0.0 ? hair_tint.rgb : vec3(0.022, 0.015, 0.011)) * mix(0.5, 1.9, 0.5 * comb + 0.5 * fine);
+			if (trim > 0.0) {
+				lock = hair_tint.rgb * mix(0.35, 1.75, smoothstep(0.25, 0.75, 0.4 * fine + 0.6 * speckle));
+				// Kurze Haare stehen kreuz und quer, das Licht bricht sich daran.
+				vec2 tuft = vec2(texture(stains, rest.xy * 48.0).r, texture(stains, rest.yz * 52.0 + 0.3).r) - 0.5;
+				NORMAL_MAP.xy += tuft * 0.7 * smoothstep(0.0, 0.02, over);
+			}
 			color = mix(color, lock, grown);
 			hair = max(hair, grown);
 			if (cropped > 0.0) {
@@ -389,7 +407,16 @@ void fragment() {
 				hair *= 1.0 - open;
 			}
 		}
-		ROUGHNESS = mix(ROUGHNESS, mix(0.36, 0.6, strand), hair);
+		ROUGHNESS = mix(ROUGHNESS, mix(mix(0.36, 0.6, strand), 0.88, trim), hair);
+		SPECULAR = mix(SPECULAR, 0.2, hair * trim);
+		if (lip_hair > 0.0) {
+			// Zu den Enden schmaler und tiefer, ringsum ausgefranst.
+			float out_there = abs(rest.x) / 0.034;
+			float ragged = texture(stains, vec2(rest.x * 70.0, rest.z * 25.0)).r - 0.5;
+			float up = (rest.z - 1.631 + 0.012 * out_there * out_there) / mix(0.0085, 0.0045, clamp(out_there, 0.0, 1.0));
+			float under = (1.0 - smoothstep(0.45, 1.25, abs(up) + 0.7 * ragged)) * (1.0 - smoothstep(0.75, 1.08, out_there + 0.3 * ragged)) * smoothstep(0.0, -0.05, rest.y);
+			color = mix(color, hair_tint.rgb * (0.7 + 0.8 * ragged), under * 0.75 * lip_hair);
+		}
 	}
 	if (beard > 0.0) {
 		float jaw = smoothstep(1.632, 1.605, rest.z) * smoothstep(1.52, 1.545, rest.z) * smoothstep(0.0, -0.03, rest.y);

@@ -283,16 +283,19 @@ func _add_gear(item: StringName) -> void:
 			# Kurz gestutzt: feine Härchen dicht an der Haut
 			var tint: Color = outfit.get("hair", Color(0.1, 0.05, 0.03))
 			var skin := _head_shape()
+			var dice := RandomNumberGenerator.new()
+			dice.seed = 9
 			for side: float in [-1.0, 1.0]:
-				for i in 120:
-					var out := i / 119.0
-					for layer in 5:
-						var odd := fposmod(i * 0.618 + layer * 0.37, 1.0)
-						var x := lerpf(0.0002, 0.025, out)
-						var root := _on_skin(skin, Vector3(side * x, 1.6385 - 0.009 * out * out - layer * 0.0031, 0.3), Vector3.FORWARD)
-						var tip := _on_skin(skin, Vector3(side * (x + 0.001 + 0.001 * out), root.y - 0.004 - 0.002 * odd, 0.3), Vector3.FORWARD) + Vector3(0, 0, 0.0018)
-						var hair := Geo.material(Color(Color(tint.r, tint.g, tint.b) * (1.1 + 0.35 * floorf(odd * 4.0)), 1.0), 0.9)
-						geo.rod(hair, 0.0006, root, tip, 3)
+				for i in 620:
+					# Zu den Enden schmaler und tiefer, am Rand lichter und feiner, so gibt es keine Kante.
+					var out := dice.randf()
+					var high := clampf(dice.randfn(0.0, 0.45), -1.0, 1.0)
+					var x := 0.0325 * out
+					var root := _on_skin(skin, Vector3(side * x, 1.6335 - 0.0115 * out * out + high * lerpf(0.0062, 0.0026, out), 0.3), Vector3.FORWARD)
+					var tip := root + Vector3(side * (0.0008 + 0.003 * out + dice.randfn(0.0, 0.0007)), -dice.randf_range(0.003, 0.0055), 0)
+					tip = _on_skin(skin, Vector3(tip.x, tip.y, 0.3), Vector3.FORWARD) + Vector3(0, 0, dice.randf_range(0.0004, 0.0018))
+					var hair := Geo.material(Color(Color(tint.r, tint.g, tint.b) * (0.6 + 0.3 * dice.randi_range(0, 3)), 1.0), 0.9)
+					geo.rod(hair, lerpf(0.00042, 0.00022, maxf(out, absf(high))), root, tip, 3)
 		&"ohrstecker":
 			geo.sphere(Geo.material(Color(0.9, 0.91, 0.93), 0.25, 0.5), 0.0032, _on_skin(_head_shape(), Vector3(0.3, 1.648, 0.004), Vector3.LEFT) - Vector3(0.0015, 0, 0), Vector3.ONE, 12)
 		&"zigarette":
@@ -447,7 +450,9 @@ func is_greeting() -> bool:
 
 
 ## Setzt sich hin und bleibt sitzen. hip im Raum der Figur, feet links und rechts, lean unter 0 heißt zurückgelehnt.
-func sit(hip: Vector3, feet: Array[Node3D], lean := 0.0) -> void:
+## elbow: Dort liegt der linke Ellbogen auf.
+func sit(hip: Vector3, feet: Array[Node3D], lean := 0.0, elbow := Vector3.INF) -> void:
+	_rig.elbow = elbow
 	_hip = hip
 	_feet = feet
 	_lean = lean
@@ -629,6 +634,9 @@ func _material(look: String, part: String) -> ShaderMaterial:
 		material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
 		for feature: String in ["age", "freckles", "cropped", "neck"]:
 			material.set_shader_parameter(feature, outfit.get(feature, 0.0))
+		for feature: String in ["trim", "lip_hair"]:
+			material.set_shader_parameter(feature, outfit.get(feature, 0.0))
+		material.set_shader_parameter("skin", outfit.get("tone", Vector3.ONE))
 		material.set_shader_parameter("hair_tint", outfit.get("hair", Color(0, 0, 0, 0)))
 		material.set_shader_parameter("hairline", outfit.get("hairline", HAIRLINE) if outfit.get("hat", &"") == &"ohne" or outfit.has("cropped") else 0.0)
 	material.set_shader_parameter("pressed", part == "head" and not outfit.is_empty() and outfit.get("hat", &"") != &"ohne")

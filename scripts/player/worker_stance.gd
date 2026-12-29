@@ -19,7 +19,7 @@ const HANDS := {
 	&"becher": {
 		"left": [Vector3(0.21, 1.17, 0.29), Vector3(-0.8, 0.0, 0.6), Vector3(-0.6, 0.0, -0.8), Vector3(0.75, -1.0, -0.3), 0.62],
 		"right": [Vector3(-0.262, 1.0, 0.01), Vector3(0.35, -0.45, 0.8), Vector3(0.9, 0.1, -0.3), Vector3(-1.0, 0.05, -0.55), 0.35]},
-	# Im Sitzen: links auf der Lehne, rechts mit der Zigarette auf dem Oberschenkel
+	# Im Sitzen: links auf der Lehne, siehe WorkerRig.HANGING, rechts mit der Zigarette auf dem Oberschenkel
 	&"rauchen": {
 		"left": [Vector3(0.6, 1.29, -0.12), Vector3(0.8, -0.55, 0.2), Vector3(-0.3, -0.9, 0.2), Vector3(0.2, -1.0, -0.5), 0.35],
 		"right": [Vector3(-0.2, 1.1, 0.34), Vector3(0.3, -0.35, 0.9), Vector3(0.8, -0.5, -0.3), Vector3(-0.8, -0.6, -0.4), 0.3]},

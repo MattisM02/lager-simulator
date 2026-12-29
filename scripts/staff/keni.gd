@@ -3,8 +3,11 @@ extends Usable
 ## Keni sitzt immer auf der Bank vor dem Eingang und raucht. Frei erfunden, aus demselben Baukasten wie das Personal.
 ## Wer ihn grüßt (E), bekommt ein Nicken; mehr sagt er nicht. Hier stehen auch Bank und Aschenbecher.
 
-const LOOK := {"vest": Color(0.5, 0.5, 0.5), "cloth": Color(0.05, 0.055, 0.07), "helmet": Color.WHITE, "skin": Vector3(1.0, 0.93, 0.86),
-		"body": "m107", "head": "m108", "hat": &"ohne", "hair": Color(0.2, 0.1, 0.048, 0.9), "hairline": 0.0, "beard": 0.2, "flush": 0.3, "soil": 0.2,
+## Heller Hautton: Gesicht und Hände kommen aus verschiedenen Bildern, damit passen sie zusammen.
+const FACE := Vector3(1.21, 1.72, 2.8)
+const HAND := Vector3(0.93, 1.01, 0.99)
+const LOOK := {"vest": Color(0.5, 0.5, 0.5), "cloth": Color(0.05, 0.055, 0.07), "helmet": Color.WHITE, "skin": HAND, "tone": FACE,
+		"body": "m107", "head": "m108", "hat": &"ohne", "hair": Color(0.21, 0.13, 0.075, 0.95), "hairline": 1.738, "trim": 1.0, "lip_hair": 1.0, "beard": 0.12, "flush": 0.3, "soil": 0.2,
 		"girth": -0.012, "bulk": 0.004, "jersey": 7, "habit": &"rauchen", "mood": {"smile": 0.15, "squint": 0.25},
 		"gear": [&"oberlippenbart", &"ohrstecker", &"zigarette"]}
 ## Die Figuren sind in der Ruhepose gut 1,80 m groß, er ist 1,78 m.
@@ -17,6 +20,8 @@ const ASHTRAY := Vector3(-0.62, 0, 0.12)
 ## Hüfte und Füße im Raum der Figur (−z vorn).
 const HIP := Vector3(0, SEAT + 0.105, 0.0)
 const FEET: Array[Vector3] = [Vector3(-0.17, 0.01, -0.66), Vector3(0.15, 0.01, -0.5)]
+## Der linke Ellbogen liegt auf der Oberkante der Lehne. Der Knochen steckt gut 4 cm tief im Arm.
+const ELBOW := Vector3(-0.45, BACK + 0.062, 0.246)
 ## Alle so viele Sekunden ein Zug, so lange bleibt die Hand am Mund, so lange danach kommt der Rauch.
 const DRAG_EVERY := Vector2(8.0, 14.0)
 const DRAG_TIME := 1.7
@@ -66,7 +71,7 @@ func _ready() -> void:
 		foot.position = at
 		_avatar.add_child(foot)
 		feet.append(foot)
-	_avatar.sit(HIP, feet, -0.16)
+	_avatar.sit(HIP, feet, -0.16, ELBOW)
 	for part: VisualInstance3D in _avatar.find_children("*", "VisualInstance3D", true, false):
 		part.layers |= Layers.OUTDOOR
 	var cigarette := _avatar.find_child("zigarette", true, false).get_child(0) as MeshInstance3D

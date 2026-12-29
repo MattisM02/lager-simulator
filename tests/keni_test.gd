@@ -35,6 +35,26 @@ func test_keni_stays_where_he_sits() -> void:
 	check(_player.global_position.y < 0.2, "Man klettert auf ihn: %s" % _player.global_position)
 
 
+func test_keni_keeps_his_elbow_on_the_backrest() -> void:
+	await _open()
+	await _stand(_keni.global_position + Vector3(-0.3, 0.02, -1.5))
+	await _until(func() -> bool: return _keni._avatar.visible)
+	var rig := _keni._avatar._rig
+	var skeleton := rig.get_skeleton()
+	var off := [0.0, 0.0, 0]
+	rig.modification_processed.connect(func() -> void:
+		var elbow := skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 L Forearm")).origin
+		var hand := skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 L Hand")).origin
+		var way := (hand - elbow).normalized()
+		off[0] = maxf(off[0], elbow.distance_to(Vector3(-Keni.ELBOW.x, Keni.ELBOW.y, -Keni.ELBOW.z)))
+		off[1] = maxf(off[1], absf(rad_to_deg(asin(-way.y)) - 45.0))
+		off[2] += 1)
+	_keni.use(_player)
+	await physics_frames(150)
+	check(off[2] > 50 and off[0] < 0.005, "Der Ellbogen wandert um %.3f m (%d Bilder)" % [off[0], off[2]])
+	check(off[1] < 8.0, "Der Unterarm hängt %.0f Grad daneben" % off[1])
+
+
 func test_keni_leaves_the_way_to_the_door_free() -> void:
 	await _open()
 	check(Entrance.LANDING.get_area() > 8.5 and Entrance.LANDING.get_area() < 10.0, "Podest: %.1f m²" % Entrance.LANDING.get_area())

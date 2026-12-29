@@ -50,6 +50,12 @@ func _run() -> void:
 	await _shoot("seite", at + Vector3(-2.2, 1.2, -0.7), at + Vector3(0, 0.65, -0.1), 40.0)
 	await _shoot("gesicht", at + Vector3(0.05, 1.3, -0.7), at + Vector3(0, 1.18, 0.1), 26.0)
 	await _shoot("ohr", at + Vector3(-0.75, 1.3, -0.35), at + Vector3(0, 1.18, 0.1), 26.0)
+	await _shoot("arm_seite", at + Vector3(-1.7, 1.15, -0.55), at + Vector3(-0.2, 0.85, 0), 38.0)
+	await _shoot("arm_nah", at + Vector3(-1.15, 1.05, -0.5), at + Vector3(-0.4, 0.82, 0.12), 34.0)
+	await _shoot("arm_hinten", at + Vector3(-1.3, 0.98, 0.12), at + Vector3(-0.4, 0.82, 0.12), 46.0)
+	keni._gaze = Vector2(0.06, 0.0)
+	keni._gaze_for = 9.0
+	await _shoot("gesicht_vorn", at + Vector3(0.08, 1.33, -0.62), at + Vector3(0.0, 1.27, 0.1), 26.0)
 	keni._next = 0.0
 	await _wait(0.1)
 	await _wait(1.0)

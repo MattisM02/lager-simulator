@@ -11,6 +11,9 @@ const WRIST_UP := 0.035
 ## So weit (m) geht die Schulter höchstens mit, wenn der Arm nicht reicht.
 const SHOULDER_GIVES := 0.1
 
+## Aufgestützter linker Arm: Der Unterarm hängt 45 Grad nach vorn unten, die Hand locker daran. Richtungen von Unterarm, Fingern
+## und Handfläche, Krümmung der Finger.
+const HANGING := [Vector3(-0.12, -1.0, 1.0), Vector3(-0.15, -1.0, 0.5), Vector3(-0.8, -0.1, -0.6), 0.3]
 ## Die rechte Hand beim Gruß, siehe WorkerStance.HANDS.
 const GREETING := [Vector3(-0.17, 1.4, 0.42), Vector3(-0.08, 1.0, 0.05), Vector3(0.1, 0.0, 1.0), Vector3(-0.6, -1.0, -0.1), -0.3]
 
@@ -33,6 +36,8 @@ var twist := 0.0
 var nod := 0.0
 ## Rechte Hand zum Gruß gehoben, 0 bis 1.
 var raise := 0.0
+## Hier liegt der linke Ellbogen auf, im Raum der Figur, etwa auf einer Lehne. INF = nirgends.
+var elbow := Vector3.INF
 # Von Anfang an, sonst blickt die Ich-Ansicht im ersten Bild in den eigenen Kopf.
 var hide_head := true
 
@@ -127,6 +132,8 @@ func _process_modification_with_delta(delta: float) -> void:
 			_rest_hand(skeleton, side, stance.hand(i), smoothstep(0.0, 1.0, stance.share(i)) * (1.0 - _weight))
 			if i == 1 and stance.pointing() > 0.0:
 				_stretch(skeleton, side, stance.pointing() * (1.0 - _weight))
+		if i == 0 and elbow.is_finite():
+			_prop(skeleton, side)
 		if i == 1 and raise > 0.0 and hands.is_empty():
 			_rest_hand(skeleton, side, GREETING, smoothstep(0.0, 1.0, raise))
 		if feet.size() == 2:
@@ -185,6 +192,31 @@ func _rest_hand(skeleton: Skeleton3D, side: String, goal: Array, weight: float) 
 	palm = (palm - fingers * palm.dot(fingers)).normalized()
 	_aim_hand(skeleton, side, fingers, palm, weight)
 	_loosen(skeleton, side, float(goal[4]) * weight)
+
+
+## Legt den Ellbogen genau auf seine Stelle. Was der Oberkörper beim Atmen wandert, gleicht die Schulter aus.
+func _prop(skeleton: Skeleton3D, side: String) -> void:
+	var upper := skeleton.find_bone("Bip01 %s UpperArm" % side)
+	var fore := skeleton.find_bone("Bip01 %s Forearm" % side)
+	var hand := skeleton.find_bone("Bip01 %s Hand" % side)
+	var at := Vector3(-elbow.x, elbow.y, -elbow.z)
+	var arm := skeleton.get_bone_global_pose(upper)
+	var long := arm.origin.distance_to(skeleton.get_bone_global_pose(fore).origin)
+	arm.origin = at - arm.origin.direction_to(at) * long
+	skeleton.set_bone_global_pose(upper, arm)
+	_point_bone(skeleton, upper, fore, at)
+	_point_bone(skeleton, fore, hand, at + HANGING[0])
+	var fingers := (HANGING[1] as Vector3).normalized()
+	var palm: Vector3 = HANGING[2]
+	_aim_hand(skeleton, side, fingers, (palm - fingers * palm.dot(fingers)).normalized(), 1.0)
+	_loosen(skeleton, side, HANGING[3])
+
+
+## Dreht einen Knochen auf kürzestem Weg, bis sein Ende zu at zeigt.
+func _point_bone(skeleton: Skeleton3D, bone: int, end: int, at: Vector3) -> void:
+	var pose := skeleton.get_bone_global_pose(bone)
+	var way := pose.origin.direction_to(skeleton.get_bone_global_pose(end).origin)
+	skeleton.set_bone_global_pose(bone, Transform3D(Basis(Quaternion(way, pose.origin.direction_to(at))) * pose.basis, pose.origin))
 
 
 ## Wer ruhig dasteht, wendet den Kopf ein Stück zu dem, der vor ihm steht.
