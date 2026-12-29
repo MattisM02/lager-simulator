@@ -39,10 +39,10 @@ const EXTRAS: Array[Dictionary] = [
 	{"id": &"halle_4", "price": Balance.EXTENSION_PRICE, "level": 14},
 ]
 ## Vorschläge, die es im Spiel nicht gibt, nur zum Durchrechnen mit curve.gd probe=<Name>. Je Standort einmal zu kaufen.
-## store: so viel vom eigenen Einlagern fällt weg. supply: so viel mehr kommt durch den Wareneingang (geschätzt; mit
-## ständig anwesenden Lkw waren es gemessen 77 statt 56 Aufträge in zehn Minuten).
+## store: so viel vom eigenen Einlagern fällt weg. supply: so viel mehr schafft das Personal. Einlagerer: ein Lauf
+## mit play_long.gd einlagerer, zwei Schichten, 39 statt 28 Aufträge. Tor: Obergrenze, 77 statt 56 bei immer leerem Wareneingang.
 const TRIALS := {
-	&"einlagerer": {"price": 45000, "level": 12, "store": 0.8, "supply": 1.15},
+	&"einlagerer": {"price": 45000, "level": 12, "store": 0.8, "supply": 1.4},
 	&"tor3": {"price": 250000, "level": 16, "store": 0.0, "supply": 77.0 / 56.0},
 }
 ## Ausbauten, die nur beim Selberarbeiten helfen: Der Kaufberater kann sie nicht bewerten. Gekauft wird,
