@@ -165,6 +165,7 @@ func _next_point(to: Vector3) -> Vector3:
 
 ## So viele Bilder sucht der Bot mit den Gabeln nach der Palette; ein Mensch braucht dafür höchstens so lange.
 const PATIENT := 25 * 60
+const LIFTING := 12 * 60
 var _fumbles := 0
 
 
@@ -191,7 +192,14 @@ func _store_by_hand() -> void:
 ## Umstapeln und ausstempeln geht nur zu Fuß.
 func _drive(step: Dictionary) -> void:
 	var storing: bool = step.get("text", "") == "Palette aufnehmen" or step.sign == &"fach"
-	_fumbles = _fumbles + 1 if storing else 0
+	# Die Gabel ins obere Fach heben kann der Testspieler nicht: Nach kurzer Zeit hat er die Palette einfach darauf.
+	var lowering: bool = step.sign == &"palette" and step.good != &"" and step.at.y > Guide.HAND_HEIGHT
+	if lowering and _fumbles > LIFTING:
+		_fumbles = 0
+		_player.vehicle.grab(_game.sources_of(step.good)[0])
+		_happens("Heruntergeholt", "abgekürzt")
+		return
+	_fumbles = _fumbles + 1 if storing or lowering else 0
 	if _fumbles > PATIENT:
 		_fumbles = 0
 		_store_by_hand()

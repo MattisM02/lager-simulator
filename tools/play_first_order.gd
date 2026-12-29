@@ -77,9 +77,6 @@ var _wait := 0
 var _from_side := 1.0
 var _blocked := 0
 var _wedged := 0
-## Wann ein Fahrzeug zuletzt festhing und wie oft kurz hintereinander.
-var _wedged_at := -1000
-var _tight := 0
 var _gets_on := 0
 var _walked := 0.0
 var _was := Vector3.INF
