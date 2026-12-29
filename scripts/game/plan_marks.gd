@@ -12,6 +12,9 @@ const GAP := 10.0
 const RACK_REACH := 95.0
 
 const LOAD_BAR := 0.36
+## Zeichen vor einer Zeile: Kantenlänge und Luft bis zum Text, in Metern.
+const ICON := 0.52
+const ICON_GAP := 0.14
 ## Die Schilder liegen über den Namen des Personals, das darunter durchgeht.
 const ON_TOP := 8
 ## Luft zwischen Text und Rand der Karte, in Metern.
@@ -34,6 +37,8 @@ var _loads: Array[ShaderMaterial] = []
 var _cards := {}
 ## Schild -> [Text, Größe der Karte], damit der Text nicht in jedem Bild neu vermessen wird.
 var _sizes := {}
+## Schild -> seine Zeichen, eines je Zeile.
+var _icons := {}
 var _hall_sign: Label3D
 ## Prämien, die im Wareneingang noch auf dem Boden stehen.
 var _bonus_sign: Label3D
@@ -86,7 +91,7 @@ static func load_colors(truck: Truck) -> PackedColorArray:
 	var result := PackedColorArray()
 	var there := truck.loads if truck.is_docked() else 0
 	for i in 9:
-		result.append(Rack.FREE if i >= there else EARNED if truck.loads >= Truck.CAPACITY else WAITING)
+		result.append(Store.FREE if i >= there else EARNED if truck.loads >= Truck.CAPACITY else WAITING)
 	return result
 
 
@@ -106,6 +111,31 @@ func _sign(at: Vector3) -> Label3D:
 	_cards[result].render_priority = ON_TOP
 	_cards[result].set_shader_parameter("dense", 0.97)
 	return result
+
+
+## Beschriftet ein Schild. lines: [Zeichen oder leer, Text] je Zeile. Das Zeichen steht vor dem Text.
+func _write(sign: Label3D, lines: Array) -> void:
+	var icons: Array = _icons.get_or_add(sign, [])
+	var font := Crew.tag_font(sign)
+	var width := func(text: String) -> float: return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, sign.font_size).x * sign.pixel_size
+	var room := " ".repeat(ceili((ICON + ICON_GAP) / width.call(" ")))
+	var high := font.get_height(sign.font_size) * sign.pixel_size
+	var texts := lines.map(func(line: Array) -> String: return line[1] if line[0] == &"" else room + line[1])
+	sign.text = "\n".join(texts)
+	while icons.size() < lines.size():
+		var fresh := GlyphSprite.new(ICON)
+		fresh.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		fresh.no_depth_test = true
+		fresh.render_priority = ON_TOP + 2
+		fresh.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		sign.add_child(fresh)
+		icons.append(fresh)
+	for i in icons.size():
+		var icon: GlyphSprite = icons[i]
+		icon.id = lines[i][0] if i < lines.size() else &""
+		if icon.id != &"":
+			icon.modulate = sign.modulate
+			icon.offset = Vector2(ICON / 2 - width.call(texts[i]) / 2, ((lines.size() - 1) / 2.0 - i) * high) / icon.pixel_size
 
 
 ## Dunkle Karte hinter einem Schild. Größe und Farbe trägt ein, wer das Schild bewegt.
@@ -183,17 +213,17 @@ func _seat_racks() -> void:
 	var screen := get_viewport().get_visible_rect()
 	# Größer als jedes Schild: Was weiter weg liegt, braucht keine genaue Rechnung.
 	var near := panels.map(func(card: Rect2) -> Rect2: return card.grow(110.0))
-	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+	for rack: Store in get_tree().get_nodes_in_group("stores"):
 		if not rack.tag or not rack.tag.visible:
 			continue
-		var home := rack.to_global(Vector3(0, Rack.TAG_HEIGHT, 0))
-		rack.tag.global_position = home
-		if camera.is_position_behind(home):
-			continue
-		var at := camera.unproject_position(home)
+		var home := rack.to_global(Vector3(0, rack.tag_height(), 0))
+		var at := Vector2.INF if camera.is_position_behind(home) else camera.unproject_position(home)
 		var close := false
 		for card: Rect2 in near:
 			close = close or card.has_point(at)
+		# Nur bewegen, was sich bewegt: Jedes Setzen meldet Schild und Balken neu an den Renderer.
+		if not rack.tag.global_position.is_equal_approx(home):
+			rack.tag.global_position = home
 		if not close:
 			continue
 		var shift := beside(Crew.tag_rect(rack.tag, camera), screen, panels)
@@ -266,6 +296,8 @@ func show_marks(amount: float, delta: float) -> void:
 		look.set_shader_parameter("amount", amount)
 	for sign in _signs + [_hall_sign, _bonus_sign]:
 		sign.transparency = 1.0 - amount
+		for icon: GlyphSprite in _icons.get(sign, []):
+			icon.transparency = 1.0 - amount
 	_seat(delta)
 	_seat_racks()
 	_fit_cards(amount)
@@ -285,24 +317,31 @@ func show_marks(amount: float, delta: float) -> void:
 				worth += _game.reward_for(order, true)
 		var truck := _game.truck_at(lane)
 		# Der Name des Ausgangs steht schon am Boden: Ein Schild braucht nur, wo etwas los ist.
-		if not (full or open or truck.loads > 0 or not truck.is_docked()):
+		var bonus := truck.is_docked() and truck.loads > 0 and truck.has_room()
+		if not (full or open or truck.loads > 0):
 			continue
 		_signs[lane].visible = true
 		_signs[lane].modulate = WAITING if open else EARNED
-		_signs[lane].text = "WA %d" % (lane + 1)
+		# Welches Tor es ist, steht darunter auf dem Boden. Die Worte dazu kommen mit F1.
+		var lines := [["", "WA %d" % (lane + 1) + (tr(": %d offen") % open if open else "")]] if full else []
 		if open:
-			_signs[lane].text += ": %d offen\n+%s" % [open, Ui.euro(worth)]
+			if not full:
+				lines.append([&"vertraege", "%d×" % open])
+			lines.append(["", "+" + Ui.euro(worth)])
 		elif full:
-			_signs[lane].text += "\n%s/min" % Ui.euro(_game.report.per_minute(lane))
-		if not truck.is_docked():
-			_signs[lane].text += "\nLkw unterwegs"
-		elif truck.loads > 0 and truck.has_room():
-			_signs[lane].text += "\nLkw voll: +%s" % Ui.euro(_game.full_truck_bonus(lane))
+			lines.append(["", tr("%s/min") % Ui.euro(_game.report.per_minute(lane))])
+		if full and not truck.is_docked():
+			lines.append(["", tr("Lkw unterwegs")])
+		elif bonus:
+			lines.append(["", tr("Lkw voll: +%s") % Ui.euro(_game.full_truck_bonus(lane))] if full else [&"verladen", "+" + Ui.euro(_game.full_truck_bonus(lane))])
+		if lines.is_empty():
+			lines.append([&"verladen", ""])
+		_write(_signs[lane], lines)
 		_loads[lane].set_shader_parameter("fields", load_colors(truck))
 		_loads[lane].set_shader_parameter("drop", Crew.tag_size(_signs[lane]).y / 2 + LOAD_BAR / 2)
-	var waiting := get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size()
+	var waiting := get_tree().get_nodes_in_group("loose").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size()
 	_bonus_sign.visible = waiting > 0
-	_bonus_sign.text = "%d× einlagern\n+%s" % [waiting, Ui.euro(waiting * _game.storing_pay())]
+	_write(_bonus_sign, [["", tr("%d× einlagern") % waiting] if full else [&"fach", "%d×" % waiting], ["", "+" + Ui.euro(waiting * _game.storing_pay())]])
 	var wing := _game.progress.wing_income()
 	_hall_sign.visible = wing > 0.0
-	_hall_sign.text = "Halle 2\n%s/min" % Ui.euro(roundi(wing * 60.0))
+	_hall_sign.text = tr("Halle 2\n%s/min") % Ui.euro(roundi(wing * 60.0))

@@ -25,7 +25,7 @@ var _horn_wait := 25.0
 
 func _ready() -> void:
 	_rng.seed = 5
-	match Site.title():
+	match Site.value("name"):
 		"Hafen":
 			_build_harbour()
 		"Güterbahnhof":
@@ -58,7 +58,7 @@ func _process(delta: float) -> void:
 
 func _sound(ear: Vector3, delta: float) -> void:
 	# Durch die Hallenwand kommt nur ein leises Rauschen.
-	var muffle := 0.25 if absf(ear.x) < Hall.EAST and ear.z > Hall.NORTH and ear.y < Hall.HEIGHT else 1.0
+	var muffle := 0.25 if ear.x > Hall.WEST and ear.x < Hall.EAST and ear.z > Hall.NORTH and ear.y < Hall.HEIGHT else 1.0
 	if _noise:
 		var mover := _movers[0]
 		var front: Vector3 = mover.node.position

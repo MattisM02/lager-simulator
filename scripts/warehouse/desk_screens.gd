@@ -43,15 +43,15 @@ func _init(game: Game) -> void:
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	var left := _screen(0)
-	_text(left, "VERDIENST JE MINUTE", Vector2(-EDGE, 0.185), 0.03, PALE)
-	_income = _text(left, "", Vector2(-EDGE, 0.115), 0.085, GREEN)
-	_text(left, "Letzte 4 Minuten", Vector2(EDGE, 0.185), 0.028, PALE, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(left, "VERDIENST JE MINUTE", Vector2(-EDGE, 0.185), Lettering.SCREEN, PALE)
+	_income = _text(left, "", Vector2(-EDGE, 0.115), Lettering.NOTICE, GREEN)
+	_text(left, "Letzte 4 Minuten", Vector2(EDGE, 0.185), Lettering.SCREEN, PALE, HORIZONTAL_ALIGNMENT_RIGHT)
 	_bar(left, Vector2(-EDGE, -0.2), Vector2(EDGE * 2, 0.003), PALE)
 	for i in Report.BARS:
 		_bars.append(_bar(left, Vector2.ZERO, Vector2.ONE, SKY))
 	var right := _screen(1)
-	_text(right, "OFFENE AUFTRÄGE", Vector2(-EDGE, 0.185), 0.03, PALE)
-	_count = _text(right, "", Vector2(EDGE, 0.185), 0.036, WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text(right, "OFFENE AUFTRÄGE", Vector2(-EDGE, 0.185), Lettering.SCREEN, PALE)
+	_count = _text(right, "", Vector2(EDGE, 0.185), Lettering.SCREEN, WHITE, HORIZONTAL_ALIGNMENT_RIGHT)
 	for i in ROWS:
 		var y := 0.118 - i * 0.07
 		var row := Node3D.new()
@@ -59,10 +59,10 @@ func _ready() -> void:
 		_bar(row, Vector2(-0.09, y - 0.011), Vector2(TRACK, 0.022), Color(0.1, 0.14, 0.22), -0.001)
 		_rows.append({
 			"node": row,
-			"number": _text(row, "", Vector2(-EDGE, y), 0.044, WHITE),
-			"lane": _text(row, "", Vector2(-0.215, y), 0.036, PALE),
+			"number": _text(row, "", Vector2(-EDGE, y), Lettering.SCREEN, WHITE),
+			"lane": _text(row, "", Vector2(-0.215, y), Lettering.SCREEN, PALE),
 			"bar": _bar(row, Vector2(-0.09, y - 0.011), Vector2(TRACK, 0.022), GREEN),
-			"pay": _text(row, "", Vector2(EDGE, y), 0.044, GREEN, HORIZONTAL_ALIGNMENT_RIGHT),
+			"pay": _text(row, "", Vector2(EDGE, y), Lettering.SCREEN, GREEN, HORIZONTAL_ALIGNMENT_RIGHT),
 		})
 	_build_phone()
 	refresh()
@@ -96,7 +96,7 @@ func _build_phone() -> void:
 	board.position = PHONE + Vector3(0, 0.02, 0)
 	add_child(board)
 	_lamp = _bar(board, Vector2(-0.005, 0.045), Vector2(0.09, 0.02), GREEN, -0.085)
-	_phone_text = _text(board, "", Vector2(0.0, 0.1), 0.045, WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	_phone_text = _text(board, "", Vector2(0.0, 0.1), Lettering.NOTICE, WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 	_phone_text.position.z = -0.1
 
 
@@ -107,7 +107,7 @@ func _point_out() -> void:
 		return
 	if player.global_position.distance_to(global_position) < 14.0:
 		_game.progress.learned[&"anruf"] = 0.0
-		_game.message.emit("Tipp: Am Leitstand kannst du einen Kunden anrufen.")
+		_game.message.emit("Am Leitstand kannst du Kunden anrufen")
 
 
 func refresh() -> void:

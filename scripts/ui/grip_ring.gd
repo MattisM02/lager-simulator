@@ -37,10 +37,8 @@ func _draw() -> void:
 	var left := clampf(_game.tour_left / Game.TOUR_TIME if _driving else _game.grip_left / Game.GRIP_TIME, 0.0, 1.0)
 	draw_circle(middle, radius, Color(0.04, 0.05, 0.07, 0.75), true, -1.0, true)
 	draw_arc(middle, radius, -PI / 2, -PI / 2 + TAU * left, 48, Ui.ACCENT, 3.0, true)
-	var font := Ui.font(Ui.BOLD)
 	var text := Ui.times(_game.tour_factor()) if _driving else "×%d" % _chain
-	var wide := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x
-	draw_string(font, middle + Vector2(-wide / 2, Ui.BODY * 0.36), text, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY, Ui.ACCENT)
+	Ui.write(self, text, Rect2(middle - Vector2(radius, radius), Vector2(radius, radius) * 2), HORIZONTAL_ALIGNMENT_CENTER, Ui.BODY, Ui.ACCENT, Ui.font(Ui.BOLD))
 
 
 ## Puste ganz unten in der Mitte, nur solange welche fehlt.

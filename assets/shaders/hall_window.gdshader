@@ -4,13 +4,14 @@ shader_type spatial;
 
 uniform float north = -18.0;
 uniform float south = 18.0;
-uniform float side = 24.0;
+uniform float east = 24.0;
+uniform float west = -40.0;
 uniform float top = 7.0;
 uniform float night = 0.0;
 // Höhenkarte aus window_view.gd: Farbe der Ware, im Alphakanal die Oberkante.
 uniform sampler2D stock : filter_nearest, repeat_disable, hint_default_transparent;
 const float CELL = 0.25;
-const float TALLEST = 6.0;
+const float TALLEST = 7.0;
 const float POST = 5.5;
 
 varying vec3 at;
@@ -27,7 +28,7 @@ float band(float away, float half_width, float pixel) {
 void fragment() {
 	vec3 ray = normalize(at - CAMERA_POSITION_WORLD);
 	ray += vec3(lessThan(abs(ray), vec3(1e-4))) * 1e-4;
-	float across = ((ray.x > 0.0 ? side : -side) - at.x) / ray.x;
+	float across = ((ray.x > 0.0 ? east : west) - at.x) / ray.x;
 	float along = ((ray.z > 0.0 ? south : north) - at.z) / ray.z;
 	float up = ((ray.y > 0.0 ? top : 0.0) - at.y) / ray.y;
 	float reach = min(up, min(across, along));
@@ -38,8 +39,8 @@ void fragment() {
 		float pixel = max(fwidth(p.x) + fwidth(p.z), 0.01);
 		float ribs = mix(0.5 + 0.5 * sin(p.x * 12.566), 0.5, clamp(pixel * 3.0, 0.0, 1.0));
 		color = vec3(0.17, 0.18, 0.19) * (0.7 + 0.3 * ribs);
-		float girder = abs(fract((p.x + side - 3.0) / 7.0 + 0.5) - 0.5) * 7.0;
-		float beam = abs(fract((p.z - north) / 9.0 + 0.5) - 0.5) * 9.0;
+		float girder = abs(fract((p.x - west - 3.0) / 7.0 + 0.5) - 0.5) * 7.0;
+		float beam = abs(fract((p.z - north - 6.0) / 9.0 + 0.5) - 0.5) * 9.0;
 		color = mix(color, vec3(0.62), max(band(girder, 0.11, pixel), band(beam, 0.24, pixel)));
 	} else if (reach == up) {
 		color = vec3(0.16);
@@ -54,7 +55,7 @@ void fragment() {
 	color = mix(color, vec3(0.2, 0.21, 0.21), 1.0 - exp(-reach * 0.012));
 
 	// Zelle für Zelle durch die Höhenkarte, bis der Strahl eine Oberkante unterschreitet
-	vec2 start = (at.xz - vec2(-side, north)) / CELL;
+	vec2 start = (at.xz - vec2(west, north)) / CELL;
 	vec2 way = ray.xz / CELL;
 	vec2 heading = sign(way);
 	ivec2 count = textureSize(stock, 0);
@@ -73,7 +74,7 @@ void fragment() {
 			float crest = pile.a * TALLEST;
 			if (crest > POST) {
 				// Regalpfosten sind viel schmaler als ihre Zelle
-				vec2 rel = (vec2(cell_at) + 0.5) * CELL + vec2(-side, north) - at.xz;
+				vec2 rel = (vec2(cell_at) + 0.5) * CELL + vec2(west, north) - at.xz;
 				float nearest = dot(rel, ray.xz) / dot(ray.xz, ray.xz);
 				if (length(rel - ray.xz * nearest) < 0.055 && nearest < reach && at.y + ray.y * nearest < crest) {
 					reach = nearest;
@@ -106,7 +107,7 @@ void fragment() {
 	if (hang > 0.0 && hang < reach) {
 		vec3 q = at + ray * hang;
 		vec2 pixel = max(fwidth(q.xz), vec2(0.005));
-		vec2 cell = vec2(abs(fract((q.x + 20.0) / 8.0 + 0.5) - 0.5) * 8.0, abs(fract((q.z - north - 2.5) / 4.0 + 0.5) - 0.5) * 4.0);
+		vec2 cell = vec2(abs(fract((q.x - west) / 10.667) - 0.5) * 10.667, abs(fract((q.z - north - 2.5) / 4.0 + 0.5) - 0.5) * 4.0);
 		// Ein schmales Leuchtband verteilt sein Licht auf den ganzen Bildpunkt
 		float lit = band(cell.x, max(0.06, pixel.x * 0.5), pixel.x) * min(1.0, 0.12 / pixel.x) * band(cell.y, 1.1, pixel.y);
 		color += vec3(9.0, 8.4, 7.4) * lit;
