@@ -29,6 +29,8 @@ const SINGLE := -1
 static var only_fruit := false
 ## Lagerstufe, mit der das Sortiment wächst; setzt das Spiel.
 static var level := 1
+## Ausbaustufe der Kühle: 0 = keine Kühlware.
+static var cool := 0
 ## Ware aus einem älteren Spielstand, die noch im Lager steht oder bestellt ist: Sie bleibt zu haben, auch vor ihrer Stufe.
 static var kept: Array[StringName] = []
 ## Regalware, von der noch nie etwas verkauft wurde.
@@ -46,7 +48,7 @@ static func all() -> Dictionary:
 			var tint: Color = PackModels.LOOKS.get(good, PackModels.PLAIN).accent
 			# Eine volle Palette kostet so viel wie eine Obstpalette mit diesem Kistenpreis.
 			var part := float(Pallet.MAX_CRATES) / per_pallet(good)
-			_all[good] = {"name": pack.title, "color": tint, "mark": tint, "buy": pack.buy * part, "sell": pack.sell * part * float(Balance.GOOD_TRAITS.get(trait_of(good), {"pay": 1.0}).pay), "store": pack.get("store", &"regal")}
+			_all[good] = {"name": pack.title, "color": tint, "mark": tint, "buy": pack.buy * part, "sell": pack.sell * part * (Balance.COOL_PAY if is_cool(good) else 1.0) * float(Balance.GOOD_TRAITS.get(trait_of(good), {"pay": 1.0}).pay), "store": pack.get("store", &"regal")}
 	return _all
 
 
@@ -56,6 +58,7 @@ static func listed() -> Array[StringName]:
 	result.assign(CATALOG.keys())
 	if not only_fruit:
 		result.append_array(Packs.listing().filter(func(good: StringName) -> bool: return level_of(good) <= level or good in kept))
+		result.append_array(cool_goods(cool))
 	return result
 
 
@@ -65,7 +68,7 @@ static func level_of(good: StringName) -> int:
 		for i in Balance.GOODS_LEVELS.size():
 			for each: StringName in Balance.GOODS_LEVELS[i]:
 				_levels[each] = i + 1
-	return _levels.get(good, 1)
+	return _levels.get(good, Balance.ZONES[&"kuehle"].level if is_cool(good) else 1)
 
 
 ## Was es noch nicht zu kaufen gibt, das Nächste zuerst.
@@ -82,6 +85,18 @@ static func trait_of(good: StringName) -> StringName:
 		if good in Balance.GOOD_TRAITS[id].goods:
 			return id
 	return &""
+
+
+## Kühlware bis zu dieser Ausbaustufe der Kühle.
+static func cool_goods(stage: int) -> Array[StringName]:
+	var result: Array[StringName] = []
+	for row in Balance.COOL_GOODS.slice(0, stage):
+		result.append_array(row)
+	return result
+
+
+static func is_cool(good: StringName) -> bool:
+	return Balance.COOL_GOODS.any(func(row: Array) -> bool: return good in row)
 
 
 ## Regalware bis einschließlich dieser Lagerstufe.

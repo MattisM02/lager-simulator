@@ -636,7 +636,7 @@ func test_orders_alternate_and_grow_with_the_warehouse() -> void:
 		var many := _packs().size()
 		check(many == Goods.packs_at(level).size() and many >= last, "Stufe %d: %d Sorten" % [level, many])
 		last = many
-	check(last == Packs.CATALOG.size(), "Nicht alles wird je verkauft")
+	check(last == Packs.CATALOG.size() - Goods.cool_goods(9).size(), "Nicht alles wird je verkauft")
 	Goods.level = 1
 
 
