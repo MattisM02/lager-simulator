@@ -54,7 +54,6 @@ var _last := {}
 var _said_end := false
 var _nodding := false
 var _busy := 0.0
-var _sun_shown := -100.0
 
 var _game: Game
 var _place: Entrance
@@ -128,15 +127,6 @@ static func clock_text(at: float) -> String:
 ## 0 am Schichtbeginn, 1 am Feierabend.
 func part() -> float:
 	return clampf((minutes - Balance.DAY_START) / (Balance.DAY_END - Balance.DAY_START), 0.0, 1.0)
-
-
-## Die Sonne steht mittags am kräftigsten, morgens und abends etwas schwächer und wärmer.
-func sun_strength() -> float:
-	return lerpf(0.82, 1.0, sin(part() * PI)) if running else 1.0
-
-
-func sun_tint() -> Color:
-	return Color(1.0, 0.93, 0.84).lerp(Color.WHITE, sin(part() * PI)) if running else Color.WHITE
 
 
 # --- Ablauf -------------------------------------------------------------------------------------
@@ -222,15 +212,7 @@ func _process(delta: float) -> void:
 	_place.show_time(minutes)
 	_place.show_lunch(is_lunch())
 	_skip(delta)
-	_drift()
-
-
-## Das Licht wandert kaum merklich mit der Uhr.
-func _drift() -> void:
-	if absf(minutes - _sun_shown) < 8.0:
-		return
-	_sun_shown = minutes
-	_game.weather.show_light()
+	_game.weather.daylight.minutes = minutes
 
 
 func _skip(delta: float) -> void:

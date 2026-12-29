@@ -16,11 +16,18 @@ const WET_WAY := 16.0
 const WET_STEP := 0.3
 const FOOT_STEP := 0.68
 const DROPS := 14000
-const GREY := Color(0.4, 0.44, 0.49)
+## So lange ziehen Wolken auf oder ab, und wie dicht sie zwischen zwei Schauern stehen können.
+const DRIFT := 60.0
+const COVERS: Array[float] = [0.0, 0.0, 0.35, 0.75]
 
 ## Stärke des Regens und Nässe des Hofs, je 0 bis 1.
 var rain := 0.0
 var wet := 0.0
+## Wolkendecke ohne Regen, 0 bis 1, und wohin sie zieht.
+var clouds := 0.0
+var cover := 0.0
+## Licht zur Uhrzeit; hier meldet sich die Uhr an: daylight.minutes = …
+var daylight: Daylight
 
 var _game: Game
 ## Fahrzeug oder Spieler -> [Meter, die noch nass sind, letzte Punkte je Rad]
@@ -31,13 +38,13 @@ var _raining := false
 var _left := randf_range(FIRST.x, FIRST.y)
 var _drops := MeshInstance3D.new()
 var _look := ShaderMaterial.new()
-## Regenstärke, bei der die Spiegelbilder aufgenommen sind.
-var _mirrored := 0.0
-var _shown := Vector2(-1, -1)
+var _shown := Vector3(-1, -1, -1)
 
 
 func _init(game: Game) -> void:
 	_game = game
+	daylight = Daylight.new(game)
+	add_child(daylight)
 
 
 func _ready() -> void:
@@ -59,6 +66,7 @@ func _exit_tree() -> void:
 	# Die Stoffe und Werte überleben den Umzug, das Wetter nicht.
 	rain = 0.0
 	wet = 0.0
+	clouds = 0.0
 	_show()
 
 
@@ -71,7 +79,8 @@ func _process(delta: float) -> void:
 			pour()
 	rain = move_toward(rain, 1.0 if _raining else 0.0, delta / GATHER)
 	wet = move_toward(wet, 1.0 if rain > 0.2 else 0.0, delta / (SOAK if rain > 0.2 else DRY))
-	if _shown != Vector2(rain, wet):
+	clouds = move_toward(clouds, cover, delta / DRIFT)
+	if _shown != Vector3(rain, wet, clouds):
 		_show()
 	# Beim Laden einmal zeigen, sonst ruckelt der erste Schauer.
 	_drops.visible = rain > 0.0 or _game.warm_up
@@ -152,30 +161,15 @@ func pour() -> void:
 
 func clear_up() -> void:
 	_raining = false
+	cover = COVERS.pick_random()
 	_left = randf_range(PAUSE.x, PAUSE.y)
 
 
-## Der Tag schreitet fort: Licht neu setzen.
-func show_light() -> void:
-	_show()
-
-
 func _show() -> void:
-	_shown = Vector2(rain, wet)
+	_shown = Vector3(rain, wet, clouds)
 	RenderingServer.global_shader_parameter_set(&"rain", rain)
 	RenderingServer.global_shader_parameter_set(&"wet", wet)
-	# Hinter den Wolken ist die Sonne fast weg und nicht mehr warm.
-	var sun := _game.sun()
-	sun.light_energy = Site.value("sun_light") * _game.day.sun_strength() * (1.0 - 0.93 * smoothstep(0.0, 0.8, rain))
-	sun.light_color = (Site.color("sun") * _game.day.sun_tint()).lerp(Color(0.8, 0.88, 1.0), smoothstep(0.0, 0.8, rain))
-	var fog := Site.color("fog")
-	Site.set_haze(_game.environment(), fog.lerp(GREY * clampf(fog.get_luminance() * 2.0, 0.0, 1.0), rain * 0.8))
-	# Die Spiegelbilder vom Hof entstehen nur einmal, es sei denn, ihre Kamera bewegt sich.
-	# Sie folgen in groben Schritten, denn jedes neue Bild kostet.
-	if is_inside_tree() and (absf(rain - _mirrored) >= 0.25 or (rain != _mirrored and rain in [0.0, 1.0])):
-		_mirrored = rain
-		for probe: ReflectionProbe in get_tree().get_nodes_in_group("sky_probes"):
-			probe.position.y += 0.01 if fmod(probe.position.y, 1.0) < 0.005 else -0.01
+	daylight.show_weather(rain, clouds)
 
 
 ## Trocken bleibt es in beiden Hallen und unter den Planen der Lkw am Tor.

@@ -365,10 +365,9 @@ static func earth(area: Rect2, color: Color, growth: float, rows := 1.0) -> Shad
 ## Laternen an der Ringstraße. Nachts leuchten sie.
 func _build_street_lamps() -> void:
 	const TALL := 7.2
-	var night: bool = Site.value("night")
 	var steel := Geo.material(Color(0.42, 0.44, 0.46), 0.5, 0.6)
 	var foot := Geo.textured("concrete", Color(0.62, 0.62, 0.6), 0.5)
-	var lens := Geo.material(Color(1.0, 0.86, 0.62), 0.3, 0.0, 6.0) if night else Geo.material(Color(0.85, 0.87, 0.88), 0.2)
+	var lens := Daylight.lens(Color(1.0, 0.86, 0.62), 6.0)
 	var body := _body()
 	for side: float in [-1.0, 1.0]:
 		var geo := Geo.new()
@@ -381,18 +380,16 @@ func _build_street_lamps() -> void:
 			geo.box(steel, Vector3(0.72, 0.09, 0.26), head, Vector3.ZERO, 0.03)
 			geo.box(lens, Vector3(0.56, 0.02, 0.18), head + Vector3.DOWN * 0.05)
 			Geo.collider(body, Vector3(0.22, 3.0, 0.22), at + Vector3.UP * 1.5)
-			if night:
-				# Eng genug, dass der Kegel vor der Hallenwand endet: Er wirft keinen Schatten.
-				_spot(head + Vector3.DOWN * 0.1, -90, 44, 14, Color(1.0, 0.82, 0.56))
+			# Eng genug, dass der Kegel vor der Hallenwand endet: Er wirft keinen Schatten.
+			_spot(head + Vector3.DOWN * 0.1, -90, 44, 14, Color(1.0, 0.82, 0.56))
 		geo.instance(self, "StreetLamps")
-	if night:
-		# Flutlicht von der Hallenwand auf den Hof
-		for x: float in [-15.0, 0.0, 15.0]:
-			_spot(Vector3(x, 6.6, Hall.NORTH - 0.8), -42, 62, 30, Color(0.95, 0.96, 1.0))
-		# Warmes Licht aus den Leuchten neben jedem Tor, an der Wand entlang nach unten
-		for x: float in Hall.INBOUND_GATES + Hall.outbound_gates():
-			for side: float in [-1.5, 1.5]:
-				_spot(Vector3(x + side, 4.4, Hall.NORTH - 0.75), -84, 50, 6.5, Color(1.0, 0.78, 0.5), 7.0)
+	# Flutlicht von der Hallenwand auf den Hof
+	for x: float in [-15.0, 0.0, 15.0]:
+		_spot(Vector3(x, 6.6, Hall.NORTH - 0.8), -42, 62, 30, Color(0.95, 0.96, 1.0))
+	# Warmes Licht aus den Leuchten neben jedem Tor, an der Wand entlang nach unten
+	for x: float in Hall.INBOUND_GATES + Hall.outbound_gates():
+		for side: float in [-1.5, 1.5]:
+			_spot(Vector3(x + side, 4.4, Hall.NORTH - 0.75), -84, 50, 6.5, Color(1.0, 0.78, 0.5), 7.0)
 
 
 ## Flutlichtmasten an Hof, Parkplatz und Aufliegerplatz: [Fuß, worauf sie zielen].
@@ -414,10 +411,9 @@ const ROAD_LAMPS := [
 func _build_road_lamps() -> void:
 	const TALL := 7.6
 	const REACH := 1.7
-	var night: bool = Site.value("night")
 	var steel := Geo.material(Color(0.4, 0.42, 0.44), 0.5, 0.6)
 	var head := Geo.material(Color(0.2, 0.21, 0.23), 0.5, 0.4)
-	var lens := Geo.material(Color(1.0, 0.88, 0.68), 0.3, 0.0, 10.0) if night else Geo.material(Color(0.85, 0.87, 0.88), 0.2)
+	var lens := Daylight.lens(Color(1.0, 0.88, 0.68), 10.0)
 	# Der Ausleger zeigt nach -Z
 	var geo := Geo.new()
 	geo.cylinder(steel, 0.13, 1.1, Vector3(0, 0.55, 0), Vector3.ZERO, 0.12, 14)
@@ -437,16 +433,14 @@ func _build_road_lamps() -> void:
 		lamp.rotation_degrees.y = spot[1]
 		add_child(lamp, true)
 		Geo.collider(body, Vector3(0.3, 3.0, 0.3), lamp.position + Vector3.UP * 1.5)
-		if night:
-			flood(lamp, Vector3(0, TALL + 0.1, -REACH), Vector3(0, -1, -0.12), 68.0, 20.0, Color(1.0, 0.84, 0.6), 13.0)
+		flood(lamp, Vector3(0, TALL + 0.1, -REACH), Vector3(0, -1, -0.12), 68.0, 20.0, Color(1.0, 0.84, 0.6), 13.0)
 
 
 func _build_masts() -> void:
 	const TALL := 12.0
-	var night: bool = Site.value("night")
 	var steel := Geo.material(Color(0.42, 0.44, 0.46), 0.5, 0.6)
 	var foot := Geo.textured("concrete", Color(0.62, 0.62, 0.6), 0.5)
-	var lens := Geo.material(Color(0.9, 0.95, 1.0), 0.3, 0.0, 9.0) if night else Geo.material(Color(0.85, 0.87, 0.88), 0.2)
+	var lens := Daylight.lens(Color(0.9, 0.95, 1.0), 9.0)
 	var body := _body()
 	for mast: Array in MASTS:
 		var at: Vector3 = mast[0]
@@ -465,8 +459,7 @@ func _build_masts() -> void:
 			geo.box(lens, Vector3(0.62, 0.4, 0.02), head + way.normalized() * 0.09, Vector3(tilt, turn, 0))
 		geo.instance(self, "Mast")
 		Geo.collider(body, Vector3(0.5, 3.0, 0.5), at + Vector3.UP * 1.5)
-		if night:
-			flood(self, top + way.normalized() * 0.3, way, 48.0, 46.0, Color(0.86, 0.92, 1.0), 30.0)
+		flood(self, top + way.normalized() * 0.3, way, 48.0, 46.0, Color(0.86, 0.92, 1.0), 30.0)
 
 
 ## Strahler ohne Schatten in eine beliebige Richtung. Weit weg wird er ausgeblendet.
@@ -483,6 +476,7 @@ static func flood(parent: Node3D, at: Vector3, way: Vector3, angle: float, reach
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = 130.0
 	light.distance_fade_length = 30.0
+	Daylight.lamp(light)
 	parent.add_child(light)
 
 
@@ -516,6 +510,7 @@ func _spot(at: Vector3, tilt: float, angle: float, reach: float, color: Color, e
 	light.spot_range = reach
 	light.spot_angle = angle
 	light.spot_attenuation = 0.8
+	Daylight.lamp(light)
 	add_child(light)
 
 

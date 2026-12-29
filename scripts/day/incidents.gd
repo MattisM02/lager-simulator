@@ -7,12 +7,12 @@ extends Node
 ## Wer von draußen kommt: Besuch im Sakko, Fahrer in Arbeitsjacke und Jeans.
 const GUESTS := {
 	&"besuch": [
-		{"body": "f101", "head": "sf003", "jacket": Color(0.5, 0.36, 0.22), "trousers": Color(0.09, 0.1, 0.13), "habit": &"ruecken", "soil": 0.0, "mood": {"smile": 0.6, "brows": 0.3}},
-		{"body": "m107", "head": "m102", "skin": Vector3(0.42, 0.27, 0.2), "jacket": Color(0.3, 0.34, 0.4), "trousers": Color(0.34, 0.28, 0.2), "habit": &"vorn", "soil": 0.0, "mood": {"smile": 0.45, "brows": 0.2}},
+		{"body": "f101", "head": "f170", "hat": &"ohne", "hair": Color(0.3, 0.16, 0.07, 0.9), "age": 0.5, "jacket": Color(0.5, 0.36, 0.22), "trousers": Color(0.09, 0.1, 0.13), "habit": &"ruecken", "soil": 0.0, "mood": {"smile": 0.6, "brows": 0.3}},
+		{"body": "m107", "head": "m102", "hat": &"ohne", "age": 0.4, "skin": Vector3(0.42, 0.27, 0.2), "jacket": Color(0.3, 0.34, 0.4), "trousers": Color(0.34, 0.28, 0.2), "habit": &"vorn", "soil": 0.0, "mood": {"smile": 0.45, "brows": 0.2}},
 	],
 	&"lkw": [
-		{"body": "m107", "head": "m105", "jacket": Color(0.46, 0.07, 0.05), "trousers": Color(0.1, 0.17, 0.32), "habit": &"huefte_rechts", "soil": 0.6, "beard": 0.7, "girth": 0.05, "mood": {"smile": 0.1, "brows": -0.1}},
-		{"body": "f101", "head": "sf004", "gloves": Color(0.2, 0.2, 0.2), "jacket": Color(0.08, 0.3, 0.2), "trousers": Color(0.1, 0.17, 0.32), "habit": &"verschraenkt", "soil": 0.5, "mood": {"smile": 0.3, "brows": 0.1}},
+		{"body": "m107", "head": "m101", "hat": &"kappe", "hat_color": Color(0.07, 0.08, 0.1), "age": 0.7, "hair": Color(0.5, 0.5, 0.48, 0.8), "jacket": Color(0.46, 0.07, 0.05), "trousers": Color(0.1, 0.17, 0.32), "habit": &"huefte_rechts", "soil": 0.6, "beard": 0.7, "girth": 0.05, "mood": {"smile": 0.1, "brows": -0.1}},
+		{"body": "f101", "head": "sf004", "hat": &"muetze", "hat_color": Color(0.35, 0.12, 0.07), "plaid": Color(0.3, 0.05, 0.03), "gloves": Color(0.2, 0.2, 0.2), "jacket": Color(0.08, 0.3, 0.2), "trousers": Color(0.1, 0.17, 0.32), "habit": &"verschraenkt", "soil": 0.5, "mood": {"smile": 0.3, "brows": 0.1}},
 	],
 }
 

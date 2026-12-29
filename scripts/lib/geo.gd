@@ -34,12 +34,18 @@ static func material(color: Color, roughness := 0.6, metallic := 0.0, glow := 0.
 		result.albedo_color = color
 		result.roughness = roughness
 		result.metallic = metallic
-		if glow > 0.0:
-			result.emission_enabled = true
-			result.emission = color
-			result.emission_energy_multiplier = glow
+		# Alle mit denselben Schaltern, leuchtend oder nicht: Das ergibt einen einzigen Shader statt vier.
+		like_all(result)
+		result.emission = color if glow > 0.0 else Color.BLACK
+		result.emission_energy_multiplier = glow
 		_materials[key] = result
 	return _materials[key]
+
+
+## Schalter, die jedes undurchsichtige Material gleich hat. Schwarze Emission sieht aus wie keine.
+static func like_all(look: BaseMaterial3D) -> void:
+	look.emission_enabled = true
+	look.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
 
 
 ## Oberfläche aus assets/textures, dreiseitig aufgetragen (braucht keine UVs).
@@ -60,6 +66,7 @@ static func textured(texture: String, tint: Color, scale: float, roughness := 1.
 		result.metallic = metallic
 		result.uv1_triplanar = true
 		result.uv1_world_triplanar = world
+		result.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
 		result.uv1_scale = Vector3.ONE * scale
 		result.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		_materials[key] = result
@@ -505,6 +512,7 @@ static func _plain(source: ArrayMesh) -> ArrayMesh:
 	if _far_look == null:
 		_far_look = material(Color(1, 1, 1), 0.62).duplicate()
 		_far_look.vertex_color_use_as_albedo = true
+		like_all(_far_look)
 	for i in source.get_surface_count():
 		var mat := source.surface_get_material(i)
 		if mat.has_meta(FLAT) or not _is_solid(mat):
