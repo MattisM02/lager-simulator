@@ -175,12 +175,16 @@ func _watch_goal() -> void:
 		vehicle.grab(there[0] if there else Pallet.create())
 		return
 	var ways := _game.crew._grid
-	for far: float in [1.6, 2.2, 3.0, 4.0]:
+	# Jedes Mal eine andere Seite: Vielleicht lag es daran. Ein Fahrzeug steht längs im Gang, mit Platz ringsum.
+	var side := randi() % 12
+	for far: float in [1.6, 2.2, 3.0, 4.0, 5.0]:
 		for i in 12:
-			var at := Vector3(to.x, 0, to.z) + Vector3(far, 0, 0).rotated(Vector3.UP, TAU * i / 12.0)
-			if ways.is_free(at):
+			var at := Vector3(to.x, 0, to.z) + Vector3(far, 0, 0).rotated(Vector3.UP, TAU * (i + side) / 12.0)
+			var room := [Vector3.ZERO] if vehicle == null else [Vector3.ZERO, Vector3(1.4, 0, 0), Vector3(-1.4, 0, 0), Vector3(0, 0, 1.1), Vector3(0, 0, -1.1)]
+			if room.all(func(off: Vector3) -> bool: return ways.is_free(at + off)):
 				if vehicle:
 					vehicle.global_position = at
+					vehicle.global_rotation.y = PI / 2
 					vehicle.reset_physics_interpolation()
 				else:
 					_player.global_position = at

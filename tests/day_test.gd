@@ -797,3 +797,56 @@ func test_cards_and_ride_choice_hold_their_text() -> void:
 		check(card.size.x >= needs.x and card.size.y >= needs.y, "Karte %s zu klein für %s" % [card.size, needs])
 	var again := hud._day._again
 	check(again.custom_minimum_size.x >= (again.get_child(0) as Control).get_combined_minimum_size().x + 19, "Die Zeile zur Heimfahrt ist zu schmal: %s für %s" % [again.custom_minimum_size, (again.get_child(0) as Control).get_combined_minimum_size()])
+
+
+## Wette an der Pinnwand: freiwillig, vor dem Stempeln, abgerechnet am Abend, und sie bringt niemanden ins Minus.
+func test_bet_is_free_and_never_blocks() -> void:
+	await _start()
+	_day.number = 1
+	_day.arrive()
+	check(_day.bet.id == &"", "Am ersten Tag hängt schon eine Wette")
+	_day.number = 3
+	_day.arrive()
+	check(_day.bet.id == &"sanft", "Tag 3: %s" % _day.bet.id)
+	_day.upset(&"sanft")
+	check(not _day.bet.broken, "Ohne Zusage platzt sie")
+	_day.changed = true
+	_game.player.global_position = Entrance.PINBOARD
+	check(_day.offer() == "E  Wette annehmen", _day.offer())
+	_day.use()
+	check(_day.bet.taken and _day.offer() == "Die Wette gilt", _day.offer())
+	var kept := Bet.new()
+	kept.from_save(_day.bet.to_save())
+	check(kept.to_save() == _day.bet.to_save(), "Die Wette überlebt das Speichern nicht")
+	_day.phase = Day.Phase.WORK
+	_day._before[&"earned"] = _game.progress.stat(&"earned") - 1000
+	var results: Array[Dictionary] = []
+	_day.ended.connect(func(result: Dictionary) -> void: results.append(result))
+	var before := _game.money
+	_day.come_home()
+	check(results[-1].bet.won and _game.money == before + roundi(1000 * Balance.BET_WIN), "Gewonnen: %s" % results[-1].bet)
+	_day.bet.taken = true
+	_day.upset(&"heil")
+	check(not _day.bet.broken, "Umkippen zählt nicht bei dieser Wette")
+	_day.upset(&"sanft")
+	_game.money = 7
+	_day._before[&"earned"] = _game.progress.stat(&"earned") - 1000
+	_day.come_home()
+	check(not results[-1].bet.won and results[-1].bet.pay == -7 and _game.money == 0, "Verloren: %s, Geld %d" % [results[-1].bet, _game.money])
+
+
+func test_bet_on_own_orders_counts() -> void:
+	var bet := Bet.new()
+	bet.offer(2, 4)
+	check(bet.id == &"fleiss" and bet.target == 5 and "5" in bet.text(), "%s %d" % [bet.id, bet.target])
+	check(not bet.is_won(4) and bet.is_won(5) and bet.pay(0, 4) == 0, "Zählt falsch")
+
+
+## Die erste Woche soll jeden Tag etwas Neues zur Wahl stellen, auch wer immer das Erste nimmt.
+func test_first_week_brings_something_new_each_day() -> void:
+	var variety := Variety.new()
+	variety.begin_day(1, &"normal")
+	for number in range(2, 6):
+		var days := Briefing.days(variety, number)
+		check(not variety.seen.has(days[0]), "Tag %d bringt nichts Neues: %s" % [number, days])
+		variety.begin_day(number, days[0])

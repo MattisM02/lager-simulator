@@ -77,6 +77,8 @@ const CAR_YAW := 0.32
 const MEN_LOCKER := Vector3(29.6, FLOOR, 11.35)
 const WOMEN_LOCKER := Vector3(36.6, FLOOR, -4.25)
 const CLOCK := Vector3(32.7, FLOOR, -4.2)
+## Davor steht man an der Pinnwand im Flur.
+const PINBOARD := Vector3(HALLWAY_EAST - 0.8, FLOOR, 9.4)
 ## Gleich hinter der Tür im Lager.
 const HALL_SPOT := Vector3(22.6, 0, HALL_DOOR)
 

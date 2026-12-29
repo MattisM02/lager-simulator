@@ -232,7 +232,7 @@ func place(id: StringName) -> Vector3:
 		&"buero":
 			return Office.DESK
 		&"pinnwand":
-			return Vector3(Entrance.HALLWAY_EAST - 0.8, Entrance.FLOOR, 9.4)
+			return Entrance.PINBOARD
 		&"theke":
 			return Vector3(38.3, Entrance.FLOOR, Entrance.COUNTER + 0.8)
 		&"kollege":

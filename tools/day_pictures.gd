@@ -47,6 +47,7 @@ const VIEWS := {
 	"karten": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"planung": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"bilanz": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
+	"wette": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"besprechung": [Vector3(0, 1.65, 0), -6.0, 90.0, 75.0, false],
 	"mittag": [Vector3(34.4, 2.65, 15.6), -8.0, -45.0, 80.0, false],
 	"zufahrt": [Vector3(27.4, 3.0, 58.0), -5.0, 0.0, 60.0, false],
@@ -176,7 +177,7 @@ func _run() -> void:
 			await _ride(game, args)
 			camera.make_current()
 			continue
-		if name in ["karten", "planung", "bilanz"]:
+		if name in ["karten", "planung", "bilanz", "wette"]:
 			await _show(game, args[0], name)
 			camera.make_current()
 			continue
@@ -235,7 +236,7 @@ func _run() -> void:
 
 
 ## karten: alle Tage zum Lesen, je drei. planung: ein Regal vor dem nächsten, zu eng für den Stapler.
-## bilanz: ohne eigene Heimfahrt, mit Haken für morgen.
+## bilanz: ohne eigene Heimfahrt, mit Haken für morgen und verlorener Wette. wette: vor der Pinnwand am Morgen.
 func _show(game: Game, folder: String, name: String) -> void:
 	game.player.rig.camera.make_current()
 	var hud: Hud = game.get_node("Hud")
@@ -253,7 +254,25 @@ func _show(game: Game, folder: String, name: String) -> void:
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(folder.path_join("karten_%02d.png" % page))
 		return
+	if name == "wette":
+		game.day.number = 3
+		game.day.arrive()
+		game.day.changed = true
+		game.player.dress(true)
+		game.day._put(Entrance.PINBOARD - Vector3(0.7, 0, 0), -PI / 2)
+		game.player.rig.pitch = -0.12
+		for taken in 2:
+			for i in 60:
+				await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(folder.path_join("wette_%d.png" % taken))
+			game.day.use()
+		return
 	if name == "bilanz":
+		game.day.bet.offer(3, 0)
+		game.day.bet.taken = true
+		game.day.bet.broken = true
+		game.day._before[&"earned"] = game.progress.stat(&"earned") - 840
 		game.day.running = true
 		game.day.rides = false
 		game.day.phase = Day.Phase.EVENING

@@ -78,6 +78,8 @@ var _side := &"right"
 ## Wann man zuletzt festhing und wie oft kurz hintereinander.
 var _wedged_at := -1000
 var _tight := 0
+## So lange läuft er schon zu seinem Platz an der Palette. Steht der BT dicht am Regal, kommt er dort nie an.
+var _approach := 0
 var _tries := 0
 var _wait := 0
 var _from_side := 1.0
@@ -499,6 +501,14 @@ func _stack(step: Dictionary) -> void:
 	var stand := pallet.global_transform * Vector3(side * 1.2, 0, [0.0, 0.5, -0.5][_tries / 2 % 3])
 	var away := stand - _player.global_position
 	away.y = 0.0
+	_approach = _approach + 1 if away.length() > 0.35 and _wait <= 0 else 0
+	if _approach > 300:
+		# Dann von hier aus, wenn es reicht, sonst von der nächsten Seite.
+		_approach = 0
+		if _player.global_position.distance_to(pallet.global_position) < 2.2:
+			_wait = 1
+		else:
+			_tries += 1
 	if away.length() > 0.35 and _wait <= 0:
 		_look_to(_next_point(stand) + Vector3.UP * 1.2)
 		var next := _next_point(stand) - _player.global_position
