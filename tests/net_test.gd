@@ -1065,6 +1065,9 @@ func test_net_everyone_is_led_to_an_own_order() -> void:
 	jack.grab(held)
 	jack.keeper = person
 	check(Guide._carrier(_game.player, _game) == jack, "Führt beim letzten Auftrag vom BT des anderen weg")
+	jack.driver = person
+	check(Guide._carrier(_game.player, _game) == jack and not Guide.next_step(_game).is_empty(), "Fährt der andere, steht man nur daneben")
+	jack.driver = null
 	_game._new_order(false)
 	check(Guide._carrier(_game.player, _game) == null, "Führt trotz freiem Auftrag nicht zum eigenen BT")
 

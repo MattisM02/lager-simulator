@@ -89,7 +89,8 @@ func _process(delta: float) -> void:
 		return
 	# Eins nach dem anderen, sonst ruckelt es.
 	_pause = MIRROR_PAUSE
-	var probe: ReflectionProbe = _waiting.pop_front()
+	# Ohne festen Typ: Beim Anbau verschwinden Spiegelbilder, die noch warten.
+	var probe: Variant = _waiting.pop_front()
 	if is_instance_valid(probe):
 		probe.position.y += 0.01 if fmod(probe.position.y, 1.0) < 0.005 else -0.01
 

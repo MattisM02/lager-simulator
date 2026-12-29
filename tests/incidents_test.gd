@@ -119,3 +119,34 @@ func test_incidents_guests_have_a_body_and_look_different() -> void:
 				check(ResourceLoader.exists(Avatar.FOLDER + "parts/%s.res" % part), "%s fehlt" % part)
 			check(not seen.has(look.jacket), "Zwei Gäste tragen dieselbe Jacke")
 			seen[look.jacket] = true
+
+
+## Tag der offenen Tür: Nach dem ersten Vorfall kommt mittags noch jemand von draußen, an anderen Tagen nicht.
+func test_incidents_come_twice_on_the_open_day() -> void:
+	await _start()
+	for day: StringName in [&"normal", &"offen"]:
+		_game.progress.variety.begin_day(5, day)
+		_incidents.begin(5)
+		_incidents.today = &"post"
+		_day.minutes = _incidents.times()[0] + 1.0
+		await physics_frames(3)
+		check(_incidents.is_open(), "%s: Der erste Vorfall kommt nicht" % day)
+		while _incidents.is_open():
+			_incidents.advance()
+		_day.minutes = 13 * 60.0 + 1.0
+		await physics_frames(3)
+		check(_incidents.is_open() == (day == &"offen"), "%s: zweiter Vorfall %s" % [day, _incidents.today])
+	check(_incidents.today == &"besuch", "Es kommt niemand von draußen: %s" % _incidents.today)
+	_day.minutes = 14 * 60.0 + 50.0
+	await physics_frames(3)
+	check(not _incidents.is_open() and _incidents.turn == 1, "Es hört nicht auf")
+
+
+## An den Tagen 2 bis 5 ist immer etwas Neues dabei, Markttag heißt mehr gefragte Ware.
+func test_incidents_first_week_keeps_bringing_new_days() -> void:
+	var variety := Variety.new()
+	variety.start(3)
+	for number in range(2, 6):
+		check(int(Variety.DAYS[variety.offers(number)[0]].after) == number, "Tag %d bringt nichts Neues" % number)
+	variety.begin_day(4, &"markt")
+	check(variety.effect(&"demand") > 2.0, "Am Markttag ist nicht mehr gefragt")

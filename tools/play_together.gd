@@ -159,6 +159,9 @@ func _play_host() -> void:
 	var session := NetSession.open(self, "Bo")
 	session.attach(_game)
 	_expect(Voice.mode == Voice.Mode.OFF, "Mikrofon aus beim Hosten")
+	if not _many:
+		# Beide sollen auf eine Palette packen; mit zwei BT wäre der eine Auftrag oft fertig, bevor der andere da ist.
+		_game.get_node("LoanJacks").queue_free()
 	Voice.mode = Voice.Mode.OPEN
 	var file := FileAccess.open(_net_folder.path_join("code.txt"), FileAccess.WRITE)
 	file.store_string(session.code)

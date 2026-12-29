@@ -11,14 +11,50 @@ Stand Runde 3. **Gerechnet** heißt: `tools/curve.gd` mit den echten Preisen und
 
 Danach wuchsen nur Zahlen. Die Arbeit am BT war in Stunde 100 dieselbe wie in Stunde 1.
 
-Jetzt sind es noch 44, 43 und 42 Minuten (ruhig, normal, geübt; gerechnet); die fünf Standorte reichen bis Stunde 8, 6 und 4. Nach etwa Stunde 15 bis 20 kommt aber auch jetzt kaum noch Neues: Dafür ist der Vorschlag unten.
+Jetzt sind es höchstens rund 55, 51 und 44 Minuten (ruhig, normal, geübt; gerechnet mit ganzen Arbeitstagen samt Umziehen, Ansage und Heimfahrt); der fünfte Standort kommt nach rund 15, 11 und 7 Stunden.
 
 ## Was der lange Lauf gezeigt hat (Bot)
 Der Bot spielt mit `tools/play_long.gd` Stunden am Stück: bestellt, lagert ein, baut aus, stellt ein, zieht um. Dabei fielen Dinge auf, die keine Rechnung zeigt:
 - Ab etwa einer Stunde stand das Personal zur Hälfte still: Eine Sorte fehlte, die anderen belegten alle zwölf Plätze im Wareneingang. Behoben.
 - Der Lkw im Wareneingang brachte nur sechs Paletten, jetzt achtzehn, und beide fuhren zugleich weg. Jetzt wird erst einer ganz leer.
 - Personal übernahm den Auftrag, dessen Palette man selbst schon halb voll hatte. Behoben.
-- Mehr als 56 Aufträge in zehn Minuten schafft der Wareneingang nicht, egal wie viele Leute da sind. Das steht jetzt in der Rechnung. **Offen:** Diese Grenze als Ausbau verkaufen (drittes Eingangstor, oder jemand, der einlagert), statt sie still wirken zu lassen.
+- Vier letzte Äpfel im Wareneingang galten als Lieferung, und der Auftrag über acht wartete ewig. Behoben, danach schaffte das Personal in der zweiten Stunde deutlich mehr.
+- Vier Läufe über fünf Stunden (Halle, Leute, Lkw und Tage echt, Packen und Einlagern nach Zeitplan): kein Hänger, längste Zeit ohne Neues 39 bis 49 Minuten, zweiter Standort nach 2,7 bis 3,1 Stunden. Der Sternpreis ist seitdem von 1,5 auf 1,2 Mio. € gesenkt, also kommt er etwas früher.
+- **Ab etwa Stunde 1,2 hängt alles am Einlagern.** Der Wareneingang steht voll, fünf bis sieben Leute sind nur zu 5 bis 40 % beschäftigt und schaffen im Schnitt 24 Aufträge je Schicht. Weitere Kommissionierer bringen dann fast nichts. Die Rechnung nahm vorher 56 an und war damit in den ersten Stunden etwa doppelt so schnell wie das Spiel; jetzt ist sie daran geeicht.
+- Freie Plätze im Wareneingang (`INBOUND_SPARE`): 2 und 4 im Vergleich, je zwei Läufe. Verdienst bis Stunde 4,5 zusammen 7,4 und 7,9 Mio. €, Personal 837 und 864 Aufträge; zwischen zwei Startwerten schwankt es viel stärker. Kein messbarer Unterschied, es bleibt bei 2.
+
+## Nach Stunde 15: kleine Bausteine
+Alle spielen mit dem, was es schon gibt. Kein Baustein bestraft, keiner läuft ab.
+
+| Baustein | Was man tut | Aufwand | Stand |
+|---|---|---|---|
+| **Seltene Kunden** | Alle acht eigenen Aufträge kommt einer mit Namen (Zoo, Zirkus, Museum …) und verlangt mehreres zugleich. 18 Kunden, je Stempel in Bronze, Silber, Gold | klein | gebaut |
+| **Tagesrekorde** | Jeder der 27 besonderen Tage hat einen eigenen Rekord mit drei Marken. Die Ansage am Morgen wird zur Wahl: Welcher Rekord heute? | klein | gebaut |
+| Warenkunde zum Anfassen | Ab Stufe 5 einer Ware ein Kniff dazu, etwa „Gurken dürfen als Unterlage“ | mittel | Vorschlag |
+| Tagesregeln gemischt | Ab Tag 90 zwei besondere Tage auf einmal, beide zählen für ihren Rekord | klein | Vorschlag, als Nächstes |
+| Pinnwand-Wette | Freiwillig am Morgen: „heute ohne Anstoßen“, zahlt am Abend doppelt oder nichts extra | klein | Vorschlag |
+| Fotowand im Flur | Jeder Goldstempel hängt ein Bild an die Pinnwand | klein, braucht Bilder | Vorschlag |
+
+Gerechnet, längste Strecke ohne etwas Neues, ohne und mit Stempeln und Marken:
+
+| | ruhig | normal | geübt |
+|---|---|---|---|
+| Stunde 15 bis 25 | 191 → 147 min | 236 → 135 min | 338 → 96 min |
+| Stunde 25 bis 50 | 478 → 258 min | 758 → 237 min | 1125 → 413 min |
+
+Wer geübt ist, hat nach etwa 40 Stunden fast alles. Für die Zeit danach fehlt weiterhin ein größerer Baustein; dafür ist der Vorschlag unten.
+
+## Wareneingang als Ausbau (nur gerechnet)
+Beides steht als Probe in `tools/curve_model.gd` (`TRIALS`), nicht im Spiel. Der Einlagerer lief zusätzlich einmal in der echten Halle: 39 statt 28 Aufträge des Personals je Schicht (nur zwei Schichten, also grob). Für das Tor gilt die Obergrenze bei immer leerem Wareneingang (+38 %); solange er voll steht, bringt es weniger.
+
+| Wirkung bis Stunde 15 (ruhig, normal, geübt) | Einlagerer (Stufe 12, 45.000 €) | Drittes Tor (Stufe 16, 250.000 €) |
+|---|---|---|
+| Eigene Aufträge | +26, +31, +39 % | unverändert |
+| Aufträge des Personals | +23, +35, +34 % | höchstens +19, +30, +37 % |
+| Fünfter Standort | 1,9 / 1,4 / 1,0 h früher | 0,8 / 0,4 / 0,3 h früher |
+| Längste Pause ohne Neues | gleich | gleich |
+
+Empfehlung: der Einlagerer. Er löst den Engpass, den die Läufe zeigen; das Tor bringt mehr Ware an eine Stelle, die schon voll ist.
 
 ## Was andere Spiele lehren
 - Zuwachsspiele halten, solange sie nach und nach neue *Möglichkeiten* zeigen. Ein Neuanfang muss sich sofort schneller anfühlen ([Tutsplus](https://code.tutsplus.com/numbers-getting-bigger-what-are-incremental-games-and-why-are-they-fun--cms-23925a), [Wikipedia](https://en.wikipedia.org/wiki/Incremental_game)).
@@ -61,7 +97,8 @@ Kein Warten als Inhalt. Keine Käufe mit echtem Geld. Keine Strafe fürs Aufhör
 ## Nächste Schritte
 1. Eine Sonderschicht zum Ausprobieren: eine Run-Art, acht Gegenstände, fünf Runden. Erst wenn die Spaß macht, die übrigen.
 2. Standorte mit Eigenheiten: erste Fassung ist da (`Variety.PLACES`); nach dem fünften Standort zwei Eigenheiten zugleich.
-3. Mehr Besonderheiten: kurze Wege, punktgenau absetzen, bruchfrei.
+3. Zwei besondere Tage auf einmal ab Tag 90, siehe „Nach Stunde 15“.
+4. Mehr Besonderheiten: kurze Wege, punktgenau absetzen, bruchfrei.
 
 ## Anhang: die Sonderschicht im Einzelnen (Papier, noch nicht gebaut)
 *Vom Nutzer am 28.12. erst einmal zurückgestellt: nicht bauen, bis ein neues Ja kommt.*

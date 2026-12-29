@@ -483,3 +483,27 @@ msgstr "Already radioed today"
 
 msgid "Neue Ansage für heute?"
 msgstr "New focus for today?"
+
+msgid "Markttag"
+msgstr "Market day"
+
+msgid "Tag der offenen Tür"
+msgstr "Open day"
+
+msgid "Schulungstag"
+msgstr "Training day"
+
+msgid "Öfter %s"
+msgstr "Often %s"
+
+msgid "Lohn für eine Ware"
+msgstr "pay for one item"
+
+msgid "Heute zwei Vorfälle"
+msgstr "Two incidents today"
+
+msgid "\nZu eng für den Gabelstapler"
+msgstr "\nToo tight for the forklift"
+
+msgid "\nZu eng für den BT"
+msgstr "\nToo tight for the pallet jack"

@@ -127,11 +127,11 @@ func test_pad_shop() -> void:
 		check(marks.size() == 1, "Laden: %d Rahmen bei %s" % [marks.size(), state.call()]))
 	var there := shop.cards().filter(func(card: UpgradeCard) -> bool: return card.visible).size() + 1
 	check(reached == there, "Laden: %d von %d Karten erreicht" % [reached, there])
-	for page: int in [1, 2, 0]:
+	for page: int in [1, 2, 3, 0]:
 		_press(JOY_BUTTON_RIGHT_SHOULDER)
 		check(shop._page == page, "Schultertaste führt nicht auf Seite %d" % page)
 	_press(JOY_BUTTON_LEFT_SHOULDER)
-	check(shop._page == 2, "Linke Schultertaste blättert nicht zurück")
+	check(shop._page == 3, "Linke Schultertaste blättert nicht zurück")
 	_press(JOY_BUTTON_RIGHT_SHOULDER)
 	shop._ask_move(true)
 	for i in 2:

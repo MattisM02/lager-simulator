@@ -19,6 +19,12 @@ msgstr "%s ordered"
 msgid "%s abbestellt: +%s"
 msgstr "%s cancelled: +%s"
 
+msgid "Sauber fahren zahlt %s"
+msgstr "Clean driving pays %s"
+
+msgid "%d m ohne Anstoßen"
+msgstr "%d m without a bump"
+
 msgid "Halle voll ausgebaut"
 msgstr "Hall fully extended"
 
@@ -207,6 +213,9 @@ msgstr "All packed: drive the %s"
 
 msgid "%d× %s zu viel"
 msgstr "%d× %s too many"
+
+msgid "%d× %s zu viel: daneben abstellen"
+msgstr "%d× %s too many: set down beside"
 
 msgid "Kisten auf den %s stellen"
 msgstr "Put the crates on the %s"
@@ -871,3 +880,12 @@ msgstr "build"
 
 msgid "absetzen"
 msgstr "set down"
+
+msgid "%s steht oben: Gabelstapler holen"
+msgstr "%s is up on the rack: get the forklift"
+
+msgid "%s herunterholen"
+msgstr "Bring down %s"
+
+msgid "%s hier abstellen"
+msgstr "Set %s down here"

@@ -51,6 +51,8 @@ var step := -1
 ## Was gerade wirkt: Vorfall oder &"mittag" -> bis zu dieser Uhrzeit in Minuten.
 var active := {}
 var ate := false
+## Der wievielte Vorfall heute dran ist: Am Tag der offenen Tür sind es zwei.
+var turn := 0
 
 var _game: Game
 var _shown := ""
@@ -77,6 +79,7 @@ func begin(number: int) -> void:
 	step = -1
 	active = {}
 	ate = false
+	turn = 0
 	_told_lunch = false
 	_apply()
 
@@ -94,6 +97,16 @@ static func starts(number: int) -> float:
 	return Balance.INCIDENT_STARTS[number % Balance.INCIDENT_STARTS.size()]
 
 
+## Die Uhrzeiten von heute.
+func times() -> Array:
+	return Variety.DAYS[_game.progress.variety.today].get("visits", [starts(_game.day.number)])
+
+
+## Was danach noch kommt: jemand von draußen, der heute noch nicht da war.
+func _next_guest() -> StringName:
+	return &"lkw" if today == &"besuch" else &"besuch"
+
+
 func is_open() -> bool:
 	return step >= 0 and step < DONE
 
@@ -107,10 +120,18 @@ func _process(_delta: float) -> void:
 	if NetSession.is_guest():
 		_show()
 		return
-	var at := starts(day.number)
+	var all := times()
+	if step == DONE and turn + 1 < all.size() and day.minutes >= all[turn + 1]:
+		turn += 1
+		today = _next_guest()
+		step = -1
+	var at: float = all[mini(turn, all.size() - 1)]
 	if step == -1 and today != &"" and day.minutes >= at:
-		step = 0
-		_game.message.emit(LIST[today].news)
+		# Ist das Team heute gar nicht da, ruft auch niemand nach Hilfe.
+		var away: bool = LIST[today].has("staff") and _game.progress.variety.effect(&"staff") == 0.0
+		step = DONE if away else 0
+		if not away:
+			_game.message.emit(LIST[today].news)
 	elif step == 0 and day.minutes > at + Balance.INCIDENT_WAITS:
 		# Es hat sich von selbst erledigt.
 		step = DONE
@@ -178,7 +199,7 @@ func _apply() -> void:
 
 
 func to_save() -> Dictionary:
-	return {"today": today, "tomorrow": tomorrow, "step": step, "active": active.duplicate(), "ate": ate}
+	return {"today": today, "tomorrow": tomorrow, "step": step, "turn": turn, "active": active.duplicate(), "ate": ate}
 
 
 func from_save(data: Dictionary) -> void:
@@ -189,6 +210,7 @@ func from_save(data: Dictionary) -> void:
 	if not LIST.has(tomorrow):
 		tomorrow = &""
 	step = data.get("step", -1)
+	turn = data.get("turn", 0)
 	ate = data.get("ate", false)
 	active = {}
 	for id: Variant in data.get("active", {}):

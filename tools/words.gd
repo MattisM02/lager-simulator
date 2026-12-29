@@ -117,6 +117,7 @@ static func texts() -> Array[Dictionary]:
 					continue
 				var before := row.left(found.get_start())
 				if not call.search(before):
+					# Knochen, Farbnamen und Teile der Straßenkulisse.
 					if file == PRINTS or file.ends_with("/worker_face.gd") or file.contains("/road/"):
 						continue
 					var bare := form.sub(raw, "", true)

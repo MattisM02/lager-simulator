@@ -772,3 +772,28 @@ func test_the_clock_makes_room_for_the_balance() -> void:
 	check(missed.a < 0.8 and (_view._goal_sign.get_child(-1) as Glyph).modulate == Color.WHITE, "Verfehlt sieht aus wie geschafft")
 	_view.is_open = false
 
+
+## Jede Tageskarte sagt, was sie bewirkt: „Alles wie immer“ steht nur beim normalen Tag.
+func test_every_day_card_says_what_it_does() -> void:
+	for id: StringName in Variety.DAYS:
+		var says := Briefing.extra(id)[0] != "" or not Briefing.lines(Briefing.day_effects(id), 0).is_empty()
+		check(says == (id != &"normal"), "%s sagt nicht, was los ist" % id)
+	check(Ui.times(Balance.DEMAND_FACTOR) in Briefing.lines({&"demand": 2.5}, 0)[0][0], "Am Markttag fehlt, was gefragte Ware bringt")
+
+
+## Auf den breitesten Karten und in der Bilanzzeile bleibt alles im Rahmen, auch groß geschrieben.
+func test_cards_and_ride_choice_hold_their_text() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var view := hud._meeting
+	view.open()
+	hud._day._shade.show()
+	hud._day._again.show()
+	view.ids.assign([&"gast_hafen", &"gast_bahnhof", &"kunststueck"])
+	view._fill()
+	await physics_frames(3)
+	for card: Button in view._cards.get_children():
+		var needs := (card.get_child(0) as Control).get_combined_minimum_size()
+		check(card.size.x >= needs.x and card.size.y >= needs.y, "Karte %s zu klein für %s" % [card.size, needs])
+	var again := hud._day._again
+	check(again.custom_minimum_size.x >= (again.get_child(0) as Control).get_combined_minimum_size().x + 19, "Die Zeile zur Heimfahrt ist zu schmal: %s für %s" % [again.custom_minimum_size, (again.get_child(0) as Control).get_combined_minimum_size()])

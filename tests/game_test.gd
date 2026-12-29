@@ -1142,6 +1142,62 @@ func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
 	check(Guide.next_step(_game).text == "BT holen", "Danach geht es an der angefangenen Palette weiter: %s" % Guide.next_step(_game))
 
 
+## Fehlende Ware steht nur oben im Regal: erst zum Stapler, dann zum Fach, am Boden abstellen, zurück zum BT.
+func test_whole_guide_fetches_goods_from_above_with_the_forklift() -> void:
+	await _start(true)
+	var order := _game.orders[0]
+	order.lines = {&"nektarinen": 3}
+	_game.orders.assign([order])
+	for pallet: Pallet in _pallets():
+		pallet.fresh = false
+		if &"nektarinen" in pallet.crates:
+			pallet.free()
+	var rack: Rack = _racks()[0]
+	for index in range(Rack.PER_LEVEL, rack.slots.size()):
+		if rack.slots[index] == null:
+			var above := _game._add_pallet([&"nektarinen", &"nektarinen", &"nektarinen", &"nektarinen"], rack.slot_transform(index))
+			rack.put(above, index)
+			above.fresh = false
+			break
+	var jack := _vehicle("BT")
+	jack.grab(Pallet.create())
+	var lift := _vehicle("Gabelstapler")
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.sign == &"stapler" and step.at.distance_to(lift.global_position) < 0.1, "Zuerst zum Stapler: %s" % step)
+	# Auch mit frischer Ware im Wareneingang bleibt er beim Gesuchten (Testversion 4, Startwert 8).
+	for slot in _game.free_inbound_slots().slice(0, 4):
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+	await physics_frames(3)
+	check(Guide.next_step(_game).good == &"nektarinen", "Lässt sich vom Wareneingang ablenken: %s" % Guide.next_step(_game))
+	_player.enter(lift)
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.text == "Nektarinen herunterholen" and step.at.y > 1.0, "Dann zum Fach: %s" % step)
+	var goods := _game.sources_of(&"nektarinen")[0]
+	lift.grab(goods)
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.text == "Nektarinen hier abstellen" and step.at.y < 0.1, "Unten abstellen, nicht wieder einlagern: %s" % step)
+	_put(lift, step.at + Vector3(0, 0, -lift.load_z), 0.0)
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.get("key", "") == "put_down", "Am Platz fehlt die Taste: %s" % step)
+	_put(lift, rack.slot_transform(Rack.PER_LEVEL).origin * Vector3(1, 0, 1) + Vector3(0, 0, -lift.load_z), 0.0)
+	lift.fork_height = 2.4
+	await physics_frames(3)
+	check(Guide.next_step(_game).get("key", "") == "" or lift.slot_in_reach().is_empty(), "Am Fach steht die Taste zum Absetzen: %s" % Guide.next_step(_game))
+	step = Guide.next_step(_game)
+	lift._drop(Transform3D(Basis.IDENTITY, step.at), {})
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.good == &"nektarinen" and step.at.y < 0.6, "Verliert die Ware aus den Augen: %s" % step)
+	_player.leave()
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.good == &"nektarinen" and step.note == "3×" and step.at.y < 0.6, "Danach packen: %s" % step)
+
+
 ## Alle Regale voll und Ware auf der Gabel: Der Wegweiser sagt absetzen, statt zu schweigen.
 func test_whole_guide_speaks_up_when_all_racks_are_full() -> void:
 	await _start(true)
@@ -1162,6 +1218,65 @@ func test_whole_guide_speaks_up_when_all_racks_are_full() -> void:
 	jack._drop(down, {})
 	await physics_frames(3)
 	check(fresh.brings_bonus() and Guide.next_step(_game).get("text", "") != "Palette aufnehmen", "Abgesetzt, gleich wieder aufnehmen: %s" % Guide.next_step(_game))
+
+
+## Zu enge Gasse: ein Hinweis in der Planung, gebaut werden darf trotzdem. Eine freie Längsseite reicht.
+func test_plan_warns_of_tight_aisles() -> void:
+	await _start(true)
+	_game.money = 100000
+	var planner: Planner = _game.get_node("Planner")
+	for rack: Rack in _racks():
+		rack.free()
+	await physics_frames(2)
+	var first := Vector3(-8, 0, 1)
+	check(planner.place(&"regal", first, 0.0), "Erstes Regal geht nicht")
+	check(planner.tight_for(&"regal", first + Vector3(0, 0, 1.2), 0.0) == &"", "Rücken an Rücken ist nicht eng")
+	check(planner.place(&"regal", first + Vector3(0, 0, 1.2), 0.0), "Zweites Regal geht nicht")
+	check(planner.tight_for(&"regal", first + Vector3(0, 0, 1.2 + 1.1 + 3.6), 0.0) == &"", "3,6 m sind breit genug")
+	var close := first + Vector3(0, 0, 1.2 + 1.1 + 2.5)
+	check(planner.tight_for(&"regal", close, 0.0) == &"regal", "2,5 m sind zu eng für den Nachbarn")
+	check(planner.tight_for(&"boden", first + Vector3(6, 0, 0), 0.0) == &"", "Daneben stört nichts")
+	check(planner.place(&"regal", close, 0.0), "Bauen muss erlaubt bleiben")
+
+
+## Voller Wareneingang: Nach ein paar Paletten am Stück geht es zurück zum eigenen Auftrag, nach dem Packen darf wieder eingelagert werden.
+func test_whole_guide_returns_to_the_order_after_storing() -> void:
+	await _start(true)
+	for slot in _game.free_inbound_slots():
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+	_player.enter(_vehicle("BT"))
+	await physics_frames(3)
+	check(Guide.next_step(_game).text == "Palette aufnehmen", "Zuerst wird eingelagert: %s" % Guide.next_step(_game))
+	for i in Balance.STORE_ON_JACK:
+		var stored := Pallet.create(&"gurken", 4)
+		_game.add_child(stored)
+		_game._reward_storing(stored)
+		stored.free()
+	check(Guide.next_step(_game).text == "Leere Palette aufnehmen", "Zurück zum Auftrag: %s" % Guide.next_step(_game))
+	var packing := Pallet.create()
+	_game.add_child(packing)
+	_player.packed.emit(packing)
+	check(Guide.next_step(_game).text == "Palette aufnehmen", "Danach geht es wieder ans Einlagern: %s" % Guide.next_step(_game))
+
+
+## Sind die Fächer voll, kauft der Einkäufer nur noch, was ein Auftrag braucht.
+func test_whole_restock_fits_the_free_shelves() -> void:
+	await _start(true)
+	_game.money = 1000000
+	_game.orders.clear()
+	for rack: Store in get_tree().get_nodes_in_group("stores"):
+		for index in rack.slots.size():
+			if rack.slots[index] == null:
+				rack.put(_game._add_pallet([&"aepfel"], rack.slot_transform(index)), index)
+	await physics_frames(2)
+	check(_game.shelf_room(&"regal") <= 0, "Noch %d Fächer frei" % _game.shelf_room(&"regal"))
+	_game._restock({})
+	check(_game._reserved.is_empty(), "Kauft Vorrat ohne freies Fach: %s" % [_game._reserved.values()])
+	var order := Order.new()
+	order.lines = {&"gurken": 8}
+	_game.orders.append(order)
+	_game._restock({})
+	check(&"gurken" in _game._reserved.values(), "Kauft nicht, was ein Auftrag braucht")
 
 
 ## Der Nachschub nimmt sich nie den letzten Platz: Bestellen von Hand muss immer gehen.
@@ -6571,6 +6686,9 @@ func test_hud_shop_shows_milestones_in_place() -> void:
 	_tap(KEY_E)
 	await _frames(4)
 	check(progress.owned == owned, "E kauft auf der Seite der Boni")
+	_tap(KEY_R)
+	await _frames(4)
+	check(hud._shop._collection.visible and not hud._shop._bonuses.visible, "R führt nicht zur Sammlung")
 	_tap(KEY_R)
 	await _frames(4)
 	check(not hud._shop._milestones.visible and hud._shop._groups.visible, "R führt nicht zurück")

@@ -272,6 +272,7 @@ func _process(delta: float) -> void:
 			_note.text += tr("\nZiehen baut eine Reihe")
 		if trouble == "" and STORES.has(tool):
 			_note.text += _row_note(at, _yaw)
+			_warn_tight(tool, at, _yaw)
 		_fit_note()
 		_hologram.set_shader_parameter("tint", tint)
 		_marking.set_shader_parameter("tint", tint)
@@ -406,6 +407,8 @@ func _show_move(delta: float) -> void:
 	_note.visible = true
 	_note.text = tr(trouble) if trouble else tr("Hierher versetzen") + _row_note(at, _yaw, _held)
 	_note.modulate = Color(0.45, 0.95, 0.55) if trouble == "" else Color(1.0, 0.86, 0.82)
+	if trouble == "":
+		_warn_tight(_held.kind(), at, _yaw, _held)
 	_note.global_position = _ghost.global_position - _game.player.rig.camera.global_basis.y * 2.3
 	_fit_note()
 
@@ -655,6 +658,60 @@ func problem(item: StringName, at: Vector3, yaw: float, moved: Store = null) -> 
 	if there is Player:
 		return "Hier stehst du" if there == _game.player else "Hier steht jemand"
 	return "Hier steht etwas im Weg"
+
+
+## Nur ein Hinweis, gebaut werden darf trotzdem.
+func _warn_tight(item: StringName, at: Vector3, yaw: float, moved: Store = null) -> void:
+	var kind := tight_for(item, at, yaw, moved)
+	if kind != &"":
+		_note.text += tr("\nZu eng für den Gabelstapler" if kind == &"regal" else "\nZu eng für den BT")
+		_note.modulate = Color(1.0, 0.85, 0.5)
+
+
+## Lagerart, an deren Fächer man danach nicht mehr mit Palette kommt, hier oder beim Nachbarn. Sonst leer.
+func tight_for(item: StringName, at: Vector3, yaw: float, moved: Store = null) -> StringName:
+	var size: Vector3 = ITEMS[item].size
+	var sideways := absf(sin(yaw)) > 0.5
+	var flat := Vector2(size.z, size.x) if sideways else Vector2(size.x, size.z)
+	var area := Rect2(Vector2(at.x, at.z) - flat / 2, flat)
+	var others: Array[Rect2] = []
+	var stores := get_tree().get_nodes_in_group("stores").filter(func(store: Store) -> bool: return store != moved)
+	for store: Store in stores:
+		others.append(area_of(store))
+	if _aisle(area, sideways, others) < _needs(item):
+		return item
+	for i in stores.size():
+		var store: Store = stores[i]
+		var across := absf(sin(store.global_rotation.y)) > 0.5
+		var rest := others.duplicate()
+		rest.remove_at(i)
+		# Was vorher schon zu eng war, liegt nicht an diesem Bau.
+		if _aisle(others[i], across, rest) >= _needs(store.kind()) and _aisle(others[i], across, rest + ([area] as Array[Rect2])) < _needs(store.kind()):
+			return store.kind()
+	return &""
+
+
+static func _needs(kind: StringName) -> float:
+	return Balance.FORK_AISLE if kind == &"regal" else Balance.JACK_AISLE
+
+
+## Freie Breite vor der besseren der beiden Längsseiten: Eine reicht, Fächer gehen von vorn und hinten.
+func _aisle(area: Rect2, sideways: bool, others: Array[Rect2]) -> float:
+	var hall := _game.hall.floor_rect()
+	var before := area.position.x - hall.position.x if sideways else area.position.y - hall.position.y
+	var behind := hall.end.x - area.end.x if sideways else hall.end.y - area.end.y
+	for other in others:
+		var shared := minf(area.end.y, other.end.y) - maxf(area.position.y, other.position.y) if sideways \
+				else minf(area.end.x, other.end.x) - maxf(area.position.x, other.position.x)
+		if shared < 0.3:
+			continue
+		var ahead := area.position.x - other.end.x if sideways else area.position.y - other.end.y
+		var back := other.position.x - area.end.x if sideways else other.position.y - area.end.y
+		if ahead > -0.1:
+			before = minf(before, ahead)
+		elif back > -0.1:
+			behind = minf(behind, back)
+	return maxf(before, behind)
 
 
 ## Bleibt vor und hinter einer liegenden Bodenreihe an dieser Stelle ein Gang zu jedem Regal?

@@ -14,6 +14,9 @@ const RACK_PRICE := 450
 const FLOOR_PRICE := 150
 ## Freier Gang zwischen zwei Bodenreihen: Hier muss der BT mit Palette durch und an den Enden wenden.
 const FLOOR_AISLE := 3.8
+## So breit muss der Gang vor einem Fach sein, damit man mit Palette hineinkommt: Regal mit dem Stapler, Bodenplatz mit dem BT.
+const FORK_AISLE := 3.4
+const JACK_AISLE := 2.4
 ## Höhe der Regalböden. Dazwischen müssen eine volle Palette, der Holm und das Anheben passen.
 const RACK_LEVELS: Array[float] = [0.0, 2.3, 4.6]
 const EXTENSION_PRICE := 3000
@@ -175,6 +178,12 @@ const PRECISE := 0.12
 const TOUR_TIME := 35.0
 const TOUR_STEP := 0.5
 const TOUR_FULL := 3
+## Nach so vielen eingelagerten Paletten am Stück führt der Wegweiser zurück zum eigenen Auftrag, auch wenn noch welche warten.
+const STORE_IN_ROW := TOUR_FULL
+## Mit dem BT nur so viele: Den freien Platz füllt der Einkauf gleich wieder, sonst käme man nie zum Packen.
+const STORE_ON_JACK := 1
+## So viele Plätze im Wareneingang lässt der Nachschub auf Vorrat frei (was einem Auftrag fehlt, darf sie nehmen), sonst könnte man selbst nichts mehr bestellen.
+const INBOUND_SPARE := 2
 
 # --- Selbst packen und fahren ---
 
@@ -265,7 +274,8 @@ const UPGRADES := {
 	&"schulung": {"name": "Schulung", "group": "Personal", "base": 800, "growth": 1.65, "max": 12, "level": 4},
 	&"hydraulik": {"name": "Schnelle Hydraulik", "group": "Selbst arbeiten", "base": 550, "growth": 1.8, "max": 6, "level": 5},
 	# Bequemlichkeit, kein Zeitgewinn: Gemessen dauert ein Auftrag mit Stufe 1 und 3 so lang wie ohne, man steigt nur seltener auf.
-	&"ruf": {"name": "BT auf Ruf", "group": "Selbst arbeiten", "base": 6000, "growth": 1.0, "max": 3, "level": 7, "after": &"tragen", "prices": [6000, 25000, 90000], "levels": [7, 12, 17]},
+	# Darum je Stufe etwa zweieinhalb Minuten Einkommen, so viel wie Schuhe oder Antrieb.
+	&"ruf": {"name": "BT auf Ruf", "group": "Selbst arbeiten", "base": 1200, "growth": 1.0, "max": 3, "level": 7, "after": &"tragen", "prices": [1200, 5000, 25000], "levels": [7, 12, 17]},
 	&"einkaeufer": {"name": "Einkäufer", "group": "Personal", "base": 3500, "growth": 1.0, "max": 1, "level": 5},
 	&"bahn": {"name": "Förderbahn", "group": "Personal", "base": 60000, "growth": 1.25, "max": 20, "level": 20, "after": &"einkaeufer"},
 	&"fluegel": {"name": "Zweite Halle", "group": "Personal", "base": 12000, "growth": 1.9, "max": 5, "level": 12},
@@ -333,7 +343,7 @@ const LEVEL_BONUS := 0.05
 const TIER_BONUS := 0.02
 const STAR_BONUS := 0.25
 ## Umsatz für den ersten Stern. Für n Sterne braucht es über alle Standorte n hoch STAR_POWER mal so viel.
-const STAR_PRICE := 1500000.0
+const STAR_PRICE := 1100000.0
 const STAR_POWER := 3.0
 ## Früher kosteten n Sterne n² mal so viel. Damit rechnen ältere Spielstände um, was ihre Sterne wert sind.
 const OLD_STAR_PRICE := 120000.0
@@ -369,6 +379,8 @@ const PARCEL_YARD_PAY := 1.5
 
 ## So viele Sekunden dauert ein Tag nach eigener Uhr, solange kein Arbeitstag ihn vorgibt.
 const VARIETY_DAY := 600.0
+## Nach höchstens so vielen Tagen steht wieder einer zur Wahl, den man noch nicht kennt, solange es welche gibt.
+const NEW_DAY_LATEST := 4
 ## Anteil der neuen Aufträge mit einer Besonderheit, und wie viele davon höchstens zugleich offen sind.
 const QUIRK_SHARE := 0.4
 const QUIRK_MOST := 2
@@ -377,6 +389,19 @@ const PLACE_SHARE := 0.5
 ## So oft kommt die schwerste Fassung, die man schon kann, und so oft zwei Besonderheiten auf einmal.
 const QUIRK_TOP := 0.65
 const QUIRK_PAIRS := 0.35
+## Seltene Kunden (Rarities): ab so vielen selbst verladenen Aufträgen, dann nach je so vielen der nächste.
+const RARE_AFTER := 60
+const RARE_EVERY := 8
+## Aus so vielen, bei denen am meisten fehlt, wird gelost.
+const RARE_CHOICE := 6
+## Faktor auf den ganzen Lohn je Stempel: Bronze, Silber, Gold.
+const RARE_PAY: Array[float] = [1.5, 2.0, 3.0]
+## Tagesrekorde (DayRecords): Marken für Bronze, Silber und Gold, je nachdem, was der Tag zählt.
+const RECORD_OWN: Array[int] = [3, 5, 8]
+const RECORD_CLEAN: Array[int] = [2, 4, 6]
+const RECORD_QUIRKS: Array[int] = [2, 3, 5]
+## Wer eine Marke zum ersten Mal erreicht, bekommt diesen Anteil vom Verdienst des Tages.
+const RECORD_PAY: Array[float] = [0.1, 0.2, 0.4]
 ## So oft muss eine Fassung gelingen, bis die nächstschwerere dazukommt.
 const QUIRK_GRADES: Array[int] = [3, 7, 13, 22]
 ## So lange lässt das Personal einen besonderen Auftrag für dich liegen.
@@ -453,8 +478,6 @@ const DAY_START := 6 * 60
 const DAY_LAST_ORDER := 14 * 60 + 30
 const DAY_END := 15 * 60
 ## Bis dahin führt der Wegweiser noch durch angefangene eigene Arbeit, danach zur Stempeluhr. Sie bleibt über Nacht stehen.
-## So viele Plätze im Wareneingang lässt der Nachschub auf Vorrat frei (was einem Auftrag fehlt, darf sie nehmen), sonst könnte man selbst nichts mehr bestellen.
-const INBOUND_SPARE := 2
 const DAY_OVERTIME := 16 * 60 + 30
 ## Wer überzieht, für den bleibt die Uhr hier stehen.
 const DAY_LATEST := 18 * 60

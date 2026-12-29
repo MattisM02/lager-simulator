@@ -142,3 +142,43 @@ func test_a_guest_follows_the_day_of_the_host() -> void:
 	_day.follow(state)
 	check(_day.number == state.number, "Tag %d statt %d" % [_day.number, state.number])
 	check(_day.is_working() and _day.minutes == 600.0 and _day.focus == state.focus, "Gast steht bei %s" % [_day.shared()])
+
+
+## Beim Losfahren steht die Welt schon: Sonst übersetzt die Grafikkarte dann alles auf einmal, und das Bild steht.
+func test_the_ride_is_built_before_leaving() -> void:
+	await _start()
+	await physics_frames(60)
+	var ahead := _view._prep._scene
+	check(ahead != null and ahead._left.is_empty(), "Am Auto ist die Fahrt nicht fertig gebaut")
+	_day._go_home()
+	await physics_frames(2)
+	check(_view.drive._scene == ahead and ahead._drive == _day._drive, "Die Fahrt wurde noch einmal gebaut")
+
+
+## Wird es inzwischen dunkel, stimmt das Licht der gebauten Welt nicht mehr.
+func test_a_ride_built_too_early_is_built_again() -> void:
+	await _start()
+	await physics_frames(60)
+	var ahead := _view._prep._scene
+	_day.minutes = Balance.DAY_LATEST
+	_day._go_home()
+	await physics_frames(2)
+	check(_view.drive._scene != ahead and _view.drive._scene._dusk == 1.0, "Es wird nicht dunkel")
+
+
+## Vorgebaut und erst beim Losfahren gebaut sieht die Fahrt am späten Abend gleich hell aus.
+func test_the_late_ride_is_lit_the_same_when_built_ahead() -> void:
+	await _start()
+	_day.minutes = Balance.DAY_LATEST
+	await physics_frames(60)
+	var ahead := _view._prep._scene
+	check(ahead != null and ahead._left.is_empty() and ahead._dusk == 1.0, "Nicht für den Abend vorgebaut")
+	var fresh := DriveScene.new(_game, ahead._drive)
+	add_child(fresh)
+	fresh.finish()
+	var lights := func(scene: DriveScene) -> Array:
+		return scene.find_children("*", "Light3D", true, false).map(func(light: Light3D) -> Array: return [light.light_energy, light.light_color, light.visible])
+	check(lights.call(ahead) == lights.call(fresh) and lights.call(ahead).size() > 2, "Anderes Licht: %s statt %s" % [lights.call(ahead), lights.call(fresh)])
+	_day._go_home()
+	await physics_frames(2)
+	check(_view.drive._scene == ahead, "Der Vorbau gilt nicht")

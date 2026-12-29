@@ -102,6 +102,7 @@ class Chance:
 
 
 var chances: Array[Chance] = []
+var day := 0
 ## Nette Gesten und was man unterwegs mitgenommen hat.
 var gestures := 0
 var found := &""
@@ -132,7 +133,8 @@ var seconds := 0.0
 var _pedal := 0.0
 
 
-func _init(day: int) -> void:
+func _init(for_day: int) -> void:
+	day = for_day
 	var dice := RandomNumberGenerator.new()
 	dice.seed = hash(["heimfahrt", day])
 	event = pick(day)

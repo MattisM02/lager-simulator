@@ -1492,3 +1492,87 @@ func test_damage_is_modelled_before_anything_falls() -> void:
 	var size: Vector3 = Packs.CATALOG[&"mehl"].size
 	for stage: PackModels.Damage in [PackModels.Damage.DENTED, PackModels.Damage.BURST]:
 		check(PackModels._meshes.has([&"mehl", size, "s%d" % stage]), "Stufe %d entsteht erst beim Einsturz" % stage)
+
+
+func test_a_damaged_pack_leaves_the_whole_one_alone() -> void:
+	var size: Vector3 = Packs.CATALOG[&"mehl"].size
+	var before: PackedVector3Array = Geo.parts(Packs.mesh(&"mehl"))[0][Mesh.ARRAY_VERTEX].duplicate()
+	var broken: ArrayMesh = PackModels.break_up(&"mehl", size, PackModels.Damage.BURST).call()
+	check(Geo.parts(Packs.mesh(&"mehl"))[0][Mesh.ARRAY_VERTEX] == before, "Das heile Modell ist mit verbeult")
+	check(Geo.parts(broken)[0][Mesh.ARRAY_VERTEX] != before, "Nichts verbeult")
+
+
+## Im Fenster rechnet der Rest des Auftrags im Hintergrund. Die Vorschau muss am Ende dort liegen, wo sie auch sofort läge.
+func test_the_preview_ends_up_in_the_same_place_when_it_takes_its_time() -> void:
+	Stack.easy = true
+	var pallet := Pallet.new()
+	pallet.stack = Stack.new()
+	add_child(pallet)
+	var lines := {&"mehl": Stack.grip(&"mehl") * 3, &"rotwein": Stack.grip(&"rotwein") * 3}
+	pallet.stack.place(&"rotwein", Stack.grip(&"rotwein"))
+	var ends := []
+	for at_once: bool in [true, false]:
+		var stacker := Stacker.new()
+		stacker._at_once = at_once
+		add_child(stacker)
+		var eye := pallet.global_position + Vector3(0.7, 1.7, 0.4)
+		var gaze := (pallet.global_position + Vector3(-0.1, 0.14, 0.1) - eye).normalized()
+		for i in 200:
+			stacker.aim(pallet, &"rotwein", Stack.grip(&"rotwein"), eye, gaze, lines)
+			if stacker._key:
+				break
+			await physics_frames(1)
+		check(stacker._key != [], "Die Vorschau wird nie fertig")
+		ends.append(stacker.piece.at)
+	check(ends[0].is_equal_approx(ends[1]), "Verschiedene Plätze: %s" % [ends])
+	Stack.easy = false
+## Wer mit angefangener Palette kurz auf den Stapler umsteigt, behält seinen Auftrag: Das Personal packt ihn nicht weg.
+func test_begun_order_stays_own_on_the_forklift() -> void:
+	await _start()
+	var order := _game.orders[0]
+	_game.orders.assign([order])
+	_game._order_timer = INF
+	order.rush = 0.0
+	order.quirks.clear()
+	order.helper = -1
+	order.lines = {&"aepfel": 2, &"gurken": 1}
+	var jack: Vehicle = _group("vehicles").filter(func(each: Vehicle) -> bool: return each is PalletJack)[0]
+	if jack.load_pallet:
+		jack.load_pallet.free()
+	var pallet := Pallet.create(&"aepfel", 1)
+	pallet.fresh = false
+	jack.grab(pallet)
+	var fork: Forklift = _group("vehicles").filter(func(each: Vehicle) -> bool: return each is Forklift).front()
+	if fork == null:
+		fork = Forklift.new()
+		_game.add_child(fork)
+	_player.enter(fork)
+	await physics_frames(2)
+	check(Guide.own_work(_game).is_empty() and Guide.left_work(_game).get("order") == order, "Der angefangene Auftrag gilt nicht als eigener")
+	_player.stored_in_row = Balance.STORE_IN_ROW
+	fork.global_position = jack.global_position + Vector3(20, 0, 0)
+	_player.global_position = fork.global_position
+	check(Guide.next_step(_game).sign == &"bt" and not Guide.next_step(_game).has("key"), "Zurück zum BT: %s" % Guide.next_step(_game))
+	fork.global_position = jack.global_position + Vector3(3, 0, 0)
+	_player.global_position = fork.global_position
+	check(Guide.next_step(_game).get("key") == "E", "Vor dem BT steht nicht, dass man absteigt")
+	_game.progress.owned[&"personal"] = 2
+	_game._let_staff_work(0.1)
+	check(order.helper < 0, "Das Personal nimmt den angefangenen Auftrag weg")
+
+
+## Liegt das Überzählige unter anderem, führt der Wegweiser hinunter statt im Kreis.
+func test_guide_digs_out_what_is_too_much() -> void:
+	await _start()
+	var pallet := _shelf_order({&"mehl": 8, &"wasser": 8})
+	var order := _game.orders[0]
+	var stack := Stack.new()
+	pallet.put_piece(stack.place(&"mehl", Stack.grip(&"mehl")))
+	pallet.put_piece(pallet.stack.copy().place(&"wasser", Stack.grip(&"wasser")))
+	order.lines = {&"wasser": 8}
+	await physics_frames(2)
+	var step := Guide.next_step(_game)
+	check(step.get("key") == "turn_pack" and "zu viel" in str(step.text), "Erst herunternehmen: %s" % step)
+	_player.carry([&"wasser"])
+	step = Guide.next_step(_game)
+	check(step.get("key") == "put_down" and "zu viel" in str(step.text), "Dann daneben: %s" % step)

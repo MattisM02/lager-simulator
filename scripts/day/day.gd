@@ -26,7 +26,7 @@ enum Phase { MORNING, WORK, EVENING, HOME, MEETING }
 ## Welche Zahlen aus der Statistik abends in der Bilanz stehen.
 const COUNTED: Array[StringName] = [&"earned", &"shipped", &"own", &"crates"]
 ## Dazu, woran sich die Tagesziele messen (Briefing.FOCUS).
-const MEASURED: Array[StringName] = [&"swift", &"clean", &"stored", &"trained"]
+const MEASURED: Array[StringName] = [&"swift", &"clean", &"stored", &"trained", &"quirks"]
 ## So nah muss man an Spind, Uhr und Auto stehen.
 const REACH := 1.7
 const CHANGE_TIME := 1.1
@@ -54,6 +54,7 @@ var rides := true
 var incidents: Incidents
 ## Die laufende Heimfahrt
 var _drive: Drive
+var _route: Drive
 ## Wie lange die Taste zum Überspringen schon gehalten wird, 0 bis 1.
 var skipping := 0.0
 ## Zahlen vom Morgen und die Bilanz des Vortags.
@@ -364,13 +365,21 @@ func _stamp_out() -> void:
 	stepped.emit(&"ausstempeln")
 
 
+## Der Heimweg von heute. Er steht fest, bevor man losfährt.
+func route() -> Drive:
+	if _route == null or _route.day != number:
+		_route = Drive.new(number)
+	return _route
+
+
 ## Ab ins Auto. Ohne Fahrt, oder wenn niemand sie zeigt, steht man gleich in der Bilanz.
 func _go_home(ride := true) -> void:
 	phase = Phase.HOME
 	stepped.emit(&"heimfahrt")
 	_drive = null
 	if ride and rides and not leaving.get_connections().is_empty():
-		_drive = Drive.new(number)
+		_drive = route()
+		_route = null
 		leaving.emit(_drive)
 		return
 	for id: StringName in [&"keys", &"car_door", &"car_start"]:
@@ -393,13 +402,7 @@ func come_home(calm := -1.0, way := 1.0) -> void:
 		together.home(calm, kindness, way)
 		ended.emit(mine)
 		return
-	var result := settle()
-	var extra := Drive.bonus(calm, result.earned, _take_along(calm))
-	if extra > 0:
-		_game.pay_goal(extra)
-		result["ride"] = extra
-		_count_up(result)
-	ended.emit(result)
+	ended.emit(settle(calm, _take_along(calm)))
 
 
 ## Was von der Fahrt bleibt: ob man wieder fahren will und was am Straßenstand mitkam. Zurück kommen die netten Gesten.
@@ -414,7 +417,7 @@ func _take_along(calm: float) -> int:
 
 
 ## Was der Tag brachte, dazu die Prämie fürs Tagesziel.
-func settle() -> Dictionary:
+func settle(calm := -1.0, kindness := 0) -> Dictionary:
 	var result := {"number": number, "before": _last}
 	if focus != &"":
 		var done := reached_goal()
@@ -422,16 +425,38 @@ func settle() -> Dictionary:
 		if bonus > 0:
 			_game.pay_goal(bonus)
 		result["goal"] = {"focus": focus, "done": done, "target": goal, "bonus": bonus}
-	_count_up(result)
-	return result
-
-
-func _count_up(result: Dictionary) -> void:
+	var extra := Drive.bonus(calm, _game.progress.stat(&"earned") - int(_before.get(&"earned", 0)), kindness)
+	if extra > 0:
+		_game.pay_goal(extra)
+		result["ride"] = extra
+	_note_record(result)
 	_last = {}
 	for id in COUNTED + MEASURED:
 		_last[id] = Briefing.count(_game.progress, id) - int(_before.get(id, 0))
 	for id in COUNTED:
 		result[id] = _last[id]
+	return result
+
+
+## Tagesrekord: Jede neue Marke zahlt einmal einen Teil vom Verdienst des Tages.
+func _note_record(result: Dictionary) -> void:
+	var variety := _game.progress.variety
+	var today := variety.today
+	if not DayRecords.has(today):
+		return
+	var counted := DayRecords.counts(today)
+	var value := Briefing.count(_game.progress, counted) - int(_before.get(counted, 0))
+	var old: int = variety.records.get(today, 0)
+	var fresh := variety.note(today, value)
+	if value <= old:
+		return
+	var medals := DayRecords.medals(today, value)
+	var pay := 0
+	for at in range(medals - fresh, medals):
+		pay += roundi((_game.progress.stat(&"earned") - int(_before.get(&"earned", 0))) * Balance.RECORD_PAY[at])
+	if pay > 0:
+		_game.pay_goal(pay)
+	result["record"] = {"day": today, "value": value, "medals": medals, "fresh": fresh, "pay": pay}
 
 
 ## Von der Tagesbilanz in den nächsten Morgen.
@@ -600,6 +625,8 @@ func from_save(data: Dictionary) -> void:
 	incidents.from_save(data.get("incidents", {}))
 	if _before.is_empty():
 		_count()
+	if not _before.has(&"quirks"):
+		_before[&"quirks"] = Briefing.count(_game.progress, &"quirks")
 	_said_end = minutes >= Balance.DAY_END
 
 

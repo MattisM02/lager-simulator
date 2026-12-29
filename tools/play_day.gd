@@ -46,6 +46,7 @@ func _run() -> void:
 		while results.size() == number and _frame - from < 60 * 60 * 20:
 			_frame += 1
 			_watch_still()
+			_watch_goal()
 			_tally("kauf" in args)
 			if ("kurz" in args or "bilder" in args) and day.is_working() and _frame / 60.0 - marks.get(&"stempeln", INF) > (5.0 if "bilder" in args else 120.0):
 				day.minutes = maxf(day.minutes, Balance.DAY_END - 2.0)
@@ -150,6 +151,43 @@ func _watch_still() -> void:
 			print("    Palette %s bei %s" % [pallet.contents(), pallet.global_position])
 
 
+const LOST := 60 * 60
+var _goal_since := 0
+var _goal_was := Vector3.INF
+
+
+## Eine Minute am selben Ziel, ohne anzukommen: Der Bot hat sich verfahren. Damit die Schicht nicht daran hängt, steht er
+## dann dort. Zählt als Abkürzung und steht mit Ort im Verlauf, damit man nachsehen kann, ob ein Mensch hinkäme.
+func _watch_goal() -> void:
+	var step := _hud._waypoint.step()
+	var to: Vector3 = step.get("at", Vector3.INF)
+	if not _game.day.is_working() or not to.is_finite() or to.distance_to(_goal_was) > 1.0:
+		_goal_was = to
+		_goal_since = _frame
+	if _frame - _goal_since < LOST:
+		return
+	_goal_since = _frame
+	var vehicle := _player.vehicle
+	print("%5.1f s  VERFAHREN bei %s, Ziel %s: %s" % [_frame / 60.0, _player.global_position.snappedf(0.1), to.snappedf(0.1), step.text])
+	_happens("Verfahren", "abgekürzt, %s" % step.text)
+	if vehicle and vehicle.has_fork and vehicle.load_pallet == null and step.sign == &"palette":
+		var there := get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.global_position.distance_to(to) < 0.8)
+		vehicle.grab(there[0] if there else Pallet.create())
+		return
+	var ways := _game.crew._grid
+	for far: float in [1.6, 2.2, 3.0, 4.0]:
+		for i in 12:
+			var at := Vector3(to.x, 0, to.z) + Vector3(far, 0, 0).rotated(Vector3.UP, TAU * i / 12.0)
+			if ways.is_free(at):
+				if vehicle:
+					vehicle.global_position = at
+					vehicle.reset_physics_interpolation()
+				else:
+					_player.global_position = at
+				_path = PackedVector3Array()
+				return
+
+
 ## Bei den Handgriffen des Tages zählt jeder Hinweis, sie liegen nie neben Paletten.
 func _means(step: Dictionary) -> bool:
 	# Hände voll, aber es liegt etwas zu viel: erst abstellen.
@@ -166,9 +204,13 @@ func _next_point(to: Vector3) -> Vector3:
 	return to
 
 
-## So viele Bilder sucht der Bot mit den Gabeln nach der Palette; ein Mensch braucht dafür höchstens so lange.
-const PATIENT := 25 * 60
+## So viele Bilder (gezählt über _frame, auch während einer Taste) sucht der Bot mit den Gabeln nach der Palette; ein Mensch braucht dafür höchstens so lange.
+const PATIENT := 40 * 60
+const LIFTING := 12 * 60
 var _fumbles := 0
+var _had_load := false
+var _since_fumble := 0
+var _drove := 0
 
 
 ## In engen Reihen rangiert der Bot schlechter als jeder Mensch: Dann steht die Palette nach der Zeit von selbst im Regal.
@@ -186,21 +228,49 @@ func _store_by_hand() -> void:
 			pallet.reset_physics_interpolation()
 			rack.put(pallet, index)
 			pallet.fresh = false
+			_player.stored_in_row += 1
 			_game.progress.stats[&"stored"] = _game.progress.stat(&"stored") + 1
 			_happens("Eingelagert", "abgekürzt, %d frei" % _game.free_inbound_slots().size())
 			return
 
 
+	var free := get_nodes_in_group("stores").map(func(rack: Store) -> String: return "%s %d" % [rack.kind(), rack.slots.count(null)])
+	print("%5.1f s  NICHT abgekürzt: %s, Fächer frei %s" % [_frame / 60.0, pallet.contents() if pallet else {}, free])
+
+
 ## Umstapeln und ausstempeln geht nur zu Fuß.
 func _drive(step: Dictionary) -> void:
 	var storing: bool = step.get("text", "") == "Palette aufnehmen" or step.sign == &"fach"
-	_fumbles = _fumbles + 1 if storing else 0
+	# Die Gabel ins obere Fach heben kann der Testspieler nicht: Nach kurzer Zeit hat er die Palette einfach darauf.
+	var lowering: bool = step.sign == &"palette" and step.good != &"" and step.at.y > Guide.HAND_HEIGHT
+	if lowering and _fumbles > LIFTING:
+		_since_fumble = _frame
+		_fumbles = 0
+		_player.vehicle.grab(_game.sources_of(step.good)[0])
+		_happens("Heruntergeholt", "abgekürzt")
+		return
+	# Mit der Ware noch im Fach: erst gerade heraus, dann drehen.
+	if step.sign == &"abstellen" and step.good != &"" and _player.vehicle.load_pallet and _player.vehicle.load_point().y > 0.5 and not _player.vehicle.slot_in_reach().is_empty():
+		_move(&"back")
+		return
+	if step.get("key", "") == "put_down" and _player.vehicle.load_pallet:
+		if absf(_player.vehicle.speed) > 0.05:
+			_move(&"brake")
+		else:
+			_tap("F", 60)
+		return
+	# Aufnehmen und Abstellen zählen getrennt: Die Zeit misst ein Festhängen, nicht die ganze Fuhre.
+	var loaded := _player.vehicle.load_pallet != null
+	if not (storing or lowering) or loaded != _had_load or _frame - _drove > 600:
+		_since_fumble = _frame
+	_drove = _frame
+	_fumbles = _frame - _since_fumble
+	_had_load = loaded
 	if _fumbles > PATIENT:
+		_since_fumble = _frame
 		_fumbles = 0
 		_store_by_hand()
-	if step.get("key", "") == "fork_down":
-		_tap("F", 45)
-	elif step.get("note", "") != "umstapeln" and step.sign != &"uhr":
+	if step.get("note", "") != "umstapeln" and step.sign != &"uhr":
 		super(step)
 	elif absf(_player.vehicle.speed) > 0.2:
 		_move(&"brake")

@@ -41,12 +41,17 @@ var _veil_text: Label
 var _waited := 0.0
 ## Zuschlag für die ruhige Heimfahrt
 var _ride_line: PanelContainer
+var _record: PanelContainer
+var _record_sign: Glyph
+var _record_text: Label
+var _record_pay: Label
 var _ride_pay: Label
 ## Wer die Fahrt übersprungen hat, holt sie hier zurück.
 var _again: Button
 var _again_mark: Glyph
 ## Die laufende Heimfahrt oder null.
 var drive: DriveView
+var _prep: RidePrep
 var _count: Tween
 
 
@@ -87,6 +92,8 @@ func _init(game: Game) -> void:
 
 
 func _ready() -> void:
+	_prep = RidePrep.new(_game)
+	add_child(_prep)
 	_game.day.ended.connect(open)
 	_game.day.leaving.connect(_ride)
 	_game.day.began.connect(_dawn)
@@ -153,6 +160,13 @@ func _build_card() -> void:
 	_goal_text = Ui.label(row, Ui.BODY, Ui.TEXT)
 	Ui.spring(row)
 	_goal_pay = Ui.label(row, Ui.BODY, Ui.MONEY, Ui.BOLD)
+	_record = Ui.panel(lines, Ui.box(Ui.RAISED, Ui.RADIUS_SMALL, 10))
+	var best := Ui.row(_record, 8)
+	_record_sign = Glyph.new(&"stern", 22)
+	best.add_child(_record_sign)
+	_record_text = Ui.label(best, Ui.BODY, Ui.TEXT)
+	Ui.spring(best)
+	_record_pay = Ui.label(best, Ui.BODY, Ui.MONEY, Ui.BOLD)
 	_ride_line = Ui.panel(lines, Ui.box(Ui.RAISED, Ui.RADIUS_SMALL, 10))
 	var ride := Ui.row(_ride_line, 8)
 	ride.add_child(Glyph.new(&"auto", 22))
@@ -167,6 +181,8 @@ func _build_card() -> void:
 	_again.pressed.connect(switch_ride)
 	lines.add_child(_again)
 	var choice := Ui.row(_again, 9)
+	# So breit wie sein Inhalt, in jeder Sprache und Schriftgröße.
+	choice.minimum_size_changed.connect(func() -> void: _again.custom_minimum_size.x = choice.get_combined_minimum_size().x + 20)
 	choice.set_anchors_preset(PRESET_FULL_RECT)
 	choice.offset_left = 10
 	choice.offset_right = -10
@@ -174,9 +190,9 @@ func _build_card() -> void:
 	choice.add_child(Glyph.new(&"auto", 22))
 	Ui.label(choice, Ui.BODY, Ui.TEXT).text = "Morgen selbst nach Hause fahren"
 	Ui.spring(choice)
-	Ui.key(choice, "W")
 	_again_mark = Glyph.new(&"haken", 20, Ui.MONEY)
 	choice.add_child(_again_mark)
+	Ui.key(choice, "W")
 	for part in choice.get_children():
 		(part as Control).size_flags_vertical = SIZE_SHRINK_CENTER
 		(part as Control).mouse_filter = MOUSE_FILTER_IGNORE
@@ -193,6 +209,7 @@ func _build_card() -> void:
 
 ## Jedes Bild. quiet: Laden oder Planung brauchen den Platz.
 func tick(delta: float, quiet: bool) -> void:
+	_prep.tick()
 	var day := _game.day
 	_waited += delta
 	if _waits:
@@ -231,7 +248,7 @@ func tick(delta: float, quiet: bool) -> void:
 
 ## Von hier an fährt man selbst nach Hause, bis die Bilanz aufgeht.
 func _ride(route: Drive) -> void:
-	drive = DriveView.new(_game, route)
+	drive = DriveView.new(_game, route, _prep.take(route))
 	add_child(drive)
 	move_child(drive, 0)
 	Ui.place(hint, PRESET_BOTTOM_RIGHT, Rect2(-WIDTH - Ui.MARGIN, -Ui.MARGIN - HEIGHT, WIDTH, HEIGHT))
@@ -255,6 +272,7 @@ func open(result: Dictionary) -> void:
 		_trend.text = tr("%s%d %% zu gestern") % ["+" if change >= 0 else "−", absi(change)]
 		Ui.tint(_trend, Ui.MONEY if change >= 0 else Ui.BAD)
 	_show_goal(result.get("goal", {}))
+	_show_record(result.get("record", {}))
 	_ride_line.visible = result.has("ride")
 	if result.has("ride"):
 		_ride_pay.text = "+" + Ui.euro(result.ride)
@@ -266,6 +284,16 @@ func open(result: Dictionary) -> void:
 	_count.tween_property(_shade, "modulate:a", 1.0, 0.2)
 	_count.tween_method(func(value: float) -> void: _earned.text = "+" + Ui.euro(roundi(value)), 0.0, float(result.earned), 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	toggled.emit()
+
+
+func _show_record(record: Dictionary) -> void:
+	_record.visible = not record.is_empty()
+	if record.is_empty():
+		return
+	_record_sign.color = Rarities.MEDALS[record.medals - 1].color if record.medals > 0 else Ui.MUTED
+	_record_sign.queue_redraw()
+	_record_text.text = tr("Tagesrekord: %d %s") % [record.value, tr(DayRecords.COUNTS[DayRecords.counts(record.day)].unit)]
+	_record_pay.text = "+" + Ui.euro(record.pay) if record.pay > 0 else ""
 
 
 func _show_goal(goal: Dictionary) -> void:

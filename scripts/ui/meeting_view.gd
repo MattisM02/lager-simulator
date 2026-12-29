@@ -51,6 +51,7 @@ func _init(game: Game) -> void:
 		_choosing.append(Ui.key(hint, text))
 	_choosing.append(Ui.label(hint, Ui.SMALL, Ui.MUTED))
 	(_choosing[2] as Label).text = "Wählen"
+	_choosing.append(Ui.apart(hint))
 	Ui.key(hint, "E")
 	_say = Ui.label(hint, Ui.SMALL, Ui.MUTED)
 	hide()
@@ -179,13 +180,13 @@ func _fill() -> void:
 	if NetSession.shares_day() and not NetSession.is_guest():
 		NetSession.current.together.cards = Array(ids)
 		NetSession.current.together.wishes = {}
-	var high := CARD.y
+	var least := CARD
 	for i in ids.size():
 		var card := _card(i)
 		_cards.add_child(card)
-		high = maxf(high, (card.get_child(0) as Control).get_combined_minimum_size().y)
+		least = least.max((card.get_child(0) as Control).get_combined_minimum_size())
 	for card: Button in _cards.get_children():
-		card.custom_minimum_size.y = high
+		card.custom_minimum_size = least
 	_pick(0)
 
 
@@ -220,11 +221,20 @@ func _card(index: int) -> Button:
 		say.text = tr(extra[0]) % tr(extra[1]) if "%s" in extra[0] else tr(extra[0])
 	say.visible = not say.text.is_empty()
 	Ui.spring(lines)
-	var effects := Briefing.lines(data.effects, staff)
+	var effects := Briefing.lines(data.effects if _second else Briefing.day_effects(id), staff)
 	for effect: Array in effects:
 		Ui.label(lines, Ui.SMALL, Ui.MONEY if effect[2] else Ui.BAD, Ui.BOLD).text = "%s %s" % [effect[0], tr(effect[1])]
 	if effects.is_empty() and say.text.is_empty():
 		Ui.label(lines, Ui.SMALL, Ui.MUTED).text = "Alles wie immer"
+	if not _second and DayRecords.has(id):
+		var best: int = _game.progress.variety.records.get(id, 0)
+		var record := Ui.row(lines, 5)
+		record.mouse_filter = MOUSE_FILTER_IGNORE
+		var medals := DayRecords.medals(id, best)
+		var star := Glyph.new(&"stern", 14, Rarities.MEDALS[medals - 1].color if medals > 0 else Color(Ui.MUTED, 0.5))
+		star.size_flags_vertical = SIZE_SHRINK_CENTER
+		record.add_child(star)
+		Ui.label(record, Ui.SMALL, Ui.MUTED).text = DayRecords.line(id, best)
 	_rings.append(Ui.ring(button))
 	# Auf dem oberen Rand der Karte: wer sie sich wünscht.
 	var chips := PeerChips.new()

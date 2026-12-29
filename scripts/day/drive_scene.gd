@@ -6,6 +6,8 @@ extends Node3D
 
 const LANE := Drive.LANE
 const HALF := 3.4
+## Lichtstärke der eigenen Scheinwerfer bei voller Dunkelheit.
+const HEADLIGHT := 52.0
 
 var camera := Camera3D.new()
 
@@ -33,6 +35,9 @@ var _gifts: MeshInstance3D
 ## Wer am Stand steht, siehe DriveStands.
 var seller: Avatar
 var _gifts_shown := -1
+## Was noch zu bauen ist, der Reihe nach. RidePrep baut je Bild eins, sonst entsteht alles auf einmal.
+var _left: Array[Callable] = []
+var _rain_then := 0.0
 
 
 func _init(game: Game, drive: Drive) -> void:
@@ -41,23 +46,40 @@ func _init(game: Game, drive: Drive) -> void:
 	_drive = drive
 	_dice.seed = hash(["fahrt", game.day.number])
 	# 0 am Nachmittag, 1 wenn man erst spät losfährt.
-	_dusk = clampf((game.day.minutes - Balance.DAY_END) / (Balance.DAY_LATEST - Balance.DAY_END), 0.0, 1.0)
+	_dusk = _dusk_now()
+	_rain_then = game.weather.rain
+	_left = [_build_light, _build_ground, _build_road, _build_town, _build_village, _build_land, _build_trees, _build_stops, _build_home,
+			DriveStands.build.bind(self, _drive), _build_car, _build_rain]
+	for other in _drive.others:
+		_left.append(func() -> void: _others[other] = _build_other(other))
+	_left.append(show_drive.bind(0.0))
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_build_light()
-	_build_ground()
-	_build_road()
-	_build_town()
-	_build_village()
-	_build_land()
-	_build_stops()
-	_build_home()
-	DriveStands.build(self, _drive)
-	_build_car()
-	_build_rain()
-	show_drive(0.0)
+
+
+func build_next() -> void:
+	if _left:
+		_left.pop_front().call()
+
+
+func finish() -> void:
+	while _left:
+		build_next()
+
+
+func shows(drive: Drive) -> bool:
+	return drive == _drive
+
+
+## Licht und Wetter sind eingebaut: Hat sich beides seitdem merklich geändert, gilt die Szene nicht mehr.
+func is_dated() -> bool:
+	return absf(_dusk_now() - _dusk) > 0.03 or absf(_game.weather.rain - _rain_then) > 0.1
+
+
+func _dusk_now() -> float:
+	return clampf((_game.day.minutes - Balance.DAY_END) / (Balance.DAY_LATEST - Balance.DAY_END), 0.0, 1.0)
 
 
 # --- Bild für Bild ------------------------------------------------------------------------------
@@ -88,7 +110,7 @@ func show_drive(delta: float) -> void:
 	_show_guest()
 	if _headlight:
 		# Vor der eigenen Garage abgeblendet, sonst steht man vor einer weißen Wand.
-		_headlight.light_energy = 26.0 * maxf(_dusk, 0.35) * clampf((_drive.length - _drive.at) / 25.0, 0.08, 1.0)
+		_headlight.light_energy = HEADLIGHT * maxf(_dusk, 0.35) * clampf((_drive.length - _drive.at) / 25.0, 0.08, 1.0)
 	if seller:
 		seller.update(null, 0.0, false, 0.0, false)
 	_show_gifts()
@@ -340,6 +362,11 @@ func _build_land() -> void:
 		var bale := _drive.spot(_dice.randf_range(from + 30.0, to - 20.0), (1.0 if i % 2 else -1.0) * _dice.randf_range(16.0, 42.0))
 		geo.cylinder(Geo.textured("grass", Color(0.85, 0.68, 0.32), 0.8), 0.75, 1.3, bale * Vector3(0, 0.75, 0), Vector3(90, _dice.randf_range(0, 180), 0), -1.0, 18)
 	_instance(geo, &"Land")
+
+
+func _build_trees() -> void:
+	var from: float = _drive.parts[1][0]
+	var to: float = _drive.parts[1][1]
 	var spots: Array[Array] = [[], [], []]
 	for i in 190:
 		# An der Straße stehen sie in Reihe, dahinter in Gruppen.
@@ -471,11 +498,13 @@ func _build_car() -> void:
 	camera.current = true
 	_car.lights = _dusk > 0.1 or _game.weather.rain > 0.2
 	_car.wiping = _game.weather.rain > 0.15
-	# Etwas Licht von hinten durchs Fenster, damit Lenkrad und Armaturen nie im Schwarzen verschwinden.
+	# Etwas Licht von hinten durchs Fenster, abends der Schein der Armaturen, damit Lenkrad und Armaturen nie im Schwarzen verschwinden.
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(-0.1, 0.95, 0.2)
-	fill.light_color = Color(1.0, 0.9, 0.78)
-	fill.light_energy = lerpf(1.1, 0.8, _dusk)
+	fill.light_color = Color(1.0, 0.9, 0.78).lerp(Color(1.0, 0.8, 0.58), _dusk)
+	fill.light_energy = lerpf(1.1, 2.6, _dusk)
+	# Flacher Abfall: Das dunkle Armaturenbrett bekommt mehr, die Hände davor nicht.
+	fill.omni_attenuation = lerpf(1.0, 0.35, _dusk)
 	fill.light_specular = 0.2
 	fill.omni_range = 1.7
 	_car.add_child(fill)
@@ -489,7 +518,8 @@ func _build_car() -> void:
 		beam.light_color = Color(1.0, 0.93, 0.8)
 		beam.spot_range = 60.0
 		beam.spot_attenuation = 0.35
-		beam.spot_angle = 38.0
+		beam.spot_angle = 34.0
+		beam.spot_angle_attenuation = 1.6
 		_car.add_child(beam)
 
 

@@ -151,10 +151,39 @@ static func damaged(id: StringName, size: Vector3, stage: Damage) -> ArrayMesh:
 		return mesh(id, size)
 	var key := [id, size, "s%d" % stage]
 	if not _meshes.has(key):
-		var models := PackModels.new()
-		models._stage = stage
-		_meshes[key] = models.build(id, size)
+		_meshes[key] = break_up(id, size, stage).call()
 	return _meshes[key]
+
+
+static func knows(id: StringName, size: Vector3, stage: Damage) -> bool:
+	return _meshes.has([id, size, "s%d" % stage])
+
+
+static func keep(id: StringName, size: Vector3, stage: Damage, made: ArrayMesh) -> void:
+	_meshes[[id, size, "s%d" % stage]] = made
+
+
+## Die Arbeit am beschädigten Modell. Sie geht vom fertigen heilen aus, greift auf nichts Gemeinsames zu und darf
+## deshalb auch in einem anderen Faden laufen: Sie dauert bis zu 50 ms.
+static func break_up(id: StringName, size: Vector3, stage: Damage) -> Callable:
+	var models := PackModels.new()
+	models._stage = stage
+	models._look = LOOKS.get(id, PLAIN)
+	models._cell = LOOKS.keys().find(id)
+	var part := models._part()
+	# Ganz kopieren: Sonst verbeult es die gemerkten Punkte des heilen Modells mit.
+	var whole: Array = (Geo.parts(mesh(id, size))[0] as Array).duplicate(true)
+	part.points = whole[Mesh.ARRAY_VERTEX]
+	part.normals = whole[Mesh.ARRAY_NORMAL]
+	part.uvs = whole[Mesh.ARRAY_TEX_UV]
+	if whole[Mesh.ARRAY_COLOR] != null:
+		part.colors = whole[Mesh.ARRAY_COLOR]
+	if whole[Mesh.ARRAY_TEX_UV2] != null:
+		part.marks = whole[Mesh.ARRAY_TEX_UV2]
+	part.indices = whole[Mesh.ARRAY_INDEX]
+	return func() -> ArrayMesh:
+		models._break(size)
+		return models._geo.mesh_with_lods()
 
 
 static func material() -> ShaderMaterial:
@@ -233,8 +262,6 @@ func build(id: StringName, size: Vector3, crushed := false) -> ArrayMesh:
 	_fit(size)
 	if crushed:
 		_geo.bend(_crush.bind(size))
-	if _stage != Damage.WHOLE:
-		_break(size)
 	return _geo.mesh_with_lods()
 
 

@@ -57,7 +57,13 @@ var _since := 0
 var _bound := Vector3.INF
 var _last := Vector3.ZERO
 var _press := 0
+## Siehe _once().
+var _known := {}
 var _aside := 0
+## So viele Bilder wendet er noch, der laufende Zug und seine Richtung.
+var _swing := 0
+var _leg := 0
+var _leg_back := false
 var _corner := Vector3.INF
 const GROWN_COLUMNS: Array[float] = [-21.76, -18.88, -16.0, -13.12, -10.24, -7.36, 10.24, 13.12, 16.0, 18.88, 21.76]
 var _turning := 0.0
@@ -78,6 +84,7 @@ var _from_side := 1.0
 var _blocked := 0
 ## So oft festgehangen, seit es zuletzt weiterging.
 var _jammed := 0
+var _wedged := 0
 var _gets_on := 0
 var _walked := 0.0
 var _was := Vector3.INF
@@ -452,7 +459,8 @@ func _walk(step: Dictionary) -> void:
 	# Hilft das nicht, einen Schritt zurück: Zwischen Fahrzeug und Pfosten kommt man nur so wieder heraus.
 	if _stuck > 40:
 		_stuck = 0
-		_tight = _tight + 1 if _frame - _wedged_at < 300 + 40 * _tight else 0
+		# Nach ein paar Versuchen von vorn: In einer Nische führt Zurückweichen nur tiefer hinein.
+		_tight = _tight + 1 if _frame - _wedged_at < 300 + 40 * _tight and _tight < 5 else 0
 		# Jedes Mal weiter, sonst pendelt er ewig vor demselben Hindernis hin und her.
 		_aside = 60 + 30 * mini(_tight, 8)
 		_wedged_at = _frame
@@ -536,7 +544,17 @@ func _stack(step: Dictionary) -> void:
 func _next_place(pallet: Pallet, good: StringName) -> Stack.Piece:
 	var stack := pallet.stack.copy() if pallet.stack else Stack.new()
 	var order := Order.best_for(_game.orders, pallet, _player.carried)
-	return stack.place(good, mini(_player.carried.count(good), Stack.grip(good)), 0, order.lines if order and order.is_stacked() else {})
+	var lines: Dictionary = order.lines if order and order.is_stacked() else {}
+	var count := mini(_player.carried.count(good), Stack.grip(good))
+	return _once(&"platz", [pallet, stack.mark(), good, count, lines.hash()], func() -> Stack.Piece:
+		return stack.place(good, count, 0, lines))
+
+
+## Rechnet nur neu, wenn sich am Schlüssel etwas geändert hat. Sonst misst man bei den Bildzeiten den Bot statt des Spiels.
+func _once(what: StringName, key: Array, answer: Callable) -> Variant:
+	if not _known.has(what) or _known[what][0] != key:
+		_known[what] = [key, answer.call()]
+	return _known[what][1]
 
 
 ## Der Plan kennt manchmal nur noch einen wackligen Platz. Dann wartet man dort nicht auf Grün.
@@ -546,6 +564,11 @@ func _state_of(pallet: Pallet, goal: Stack.Piece) -> int:
 
 ## Sucht mit dem Blick, bis die Vorschau dort läge, wie man es mit der Maus täte. INF, wenn der Platz verdeckt ist.
 func _gaze_at(pallet: Pallet, goal: Stack.Piece) -> Vector3:
+	var mark := pallet.stack.mark() if pallet.stack else 0
+	return _once(&"blick", [pallet, mark, goal.at, _player.eye().snapped(Vector3.ONE * 0.01)], _search_gaze.bind(pallet, goal))
+
+
+func _search_gaze(pallet: Pallet, goal: Stack.Piece) -> Vector3:
 	var stack := pallet.stack if pallet.stack else Stack.new()
 	var middle := pallet.global_transform * (goal.at + Vector3.UP * Pallet.SIZE.y)
 	for up: float in [0.0, 0.15, 0.3, 0.45, 0.6, 0.8, 1.0, -0.2, -0.4]:
@@ -561,6 +584,9 @@ func _gaze_at(pallet: Pallet, goal: Stack.Piece) -> Vector3:
 ## Gilt der Hinweis unten dem Ding, zu dem der Wegweiser schickt? Wer daneben steht, sieht den der Nachbarpalette.
 func _means(step: Dictionary) -> bool:
 	var text := _hud._prompt_text.text
+	# Beim Stapler nennt der Schritt die Ware, für die er gebraucht wird, der Hinweis aber das Fahrzeug.
+	if step.sign == &"stapler":
+		return tr("%s fahren") % tr("Gabelstapler") in text
 	var wanted := "E  %s abstellen   ·   %s%s" if step.sign == &"abstellen" else "E  %s zurücknehmen   ·   %s%s" if step.get("wrong", false) else "E  %s nehmen   ·   %s%s" if step.good != &"" else "E  %s fahren"
 	# Derselbe Satz, den das Spiel schreibt, in der eingestellten Sprache; ohne Taste und ohne das, was dahinter steht.
 	var words := tr(wanted).trim_prefix("E  ").get_slice("   ·   ", 0)
@@ -591,10 +617,13 @@ func _drive(step: Dictionary) -> void:
 		_steer_to(_next_point(step.at), false)
 		return
 	# Eine leere Palette, die in einer Ausgabe stand, wollte man eben mitnehmen und nicht wieder hinstellen.
-	var starting: bool = step.good != &"" and vehicle.load_pallet != null and vehicle.load_pallet.crates.is_empty()
-	# Unterwegs an einem fremden Tor vorbei: Dort setzt niemand ab.
-	var foreign: bool = step.sign == &"palette" and vehicle.fork_task().do == &"pick"
-	if _strong() and not foreign and not starting and (step.sign != &"verladen" or step.get("ready", false)):
+	# Ebenso eine angefangene, solange noch Ware zu holen ist, auch wenn er gerade vor einem Tor steht.
+	var starting: bool = step.good != &"" and vehicle.load_pallet != null and (vehicle.load_pallet.crates.is_empty() or step.sign == &"")
+	# Unterwegs an einer fremden Palette vorbei: Die nimmt niemand mit, nur die gesuchte.
+	var foreign: bool = step.sign == &"palette" and vehicle.fork_task().do == &"pick" and vehicle.fork_task().pallet.global_position.distance_to(step.at) > 0.8
+	# [W] heißt nur weiterfahren, das tut er ohnehin.
+	var ahead: bool = _hud._prompt_key.text in ["W", "Gas"]
+	if _strong() and not foreign and not starting and not ahead and (step.sign != &"verladen" or step.get("ready", false)):
 		if absf(vehicle.speed) > 0.05 or step.sign == &"verladen" and _is_early():
 			_move(&"brake")
 		else:
@@ -619,13 +648,14 @@ func _drive(step: Dictionary) -> void:
 		_steer_to(step.at + Vector3(_end * maxf(from.x * _end - 3.0, -2.0), 0, 0), true)
 		return
 	# Mit der Gabel voran: südlich davon Anlauf nehmen, dann gerade zurück.
-	var start: Vector3 = step.at + Vector3(0, 0, 9.0)
+	var run: float = _once(&"anlauf", [step.at.snapped(Vector3.ONE * 0.1), _frame / 300], _run_up.bind(step.at))
+	var start: Vector3 = step.at + Vector3(0, 0, run)
 	if not _lined_up:
 		var near := vehicle.global_position.distance_to(start)
 		var straight := absf(wrapf(vehicle.global_rotation.y - PI, -PI, PI))
 		_lined_up = near < 2.5 and straight < 0.6 or vehicle.global_position.z > start.z - 2.0 and absf(vehicle.global_position.x - start.x) < 1.2 and straight < 0.5
 		if not _lined_up:
-			var gate: Vector3 = step.at + Vector3(0, 0, 4.0)
+			var gate: Vector3 = step.at + Vector3(0, 0, minf(4.0, run - 1.0))
 			# Schief angekommen: noch eine Runde.
 			if _at_gate and near < 1.8 and straight > 1.0:
 				_at_gate = false
@@ -634,6 +664,18 @@ func _drive(step: Dictionary) -> void:
 			return
 	var at := vehicle.global_position
 	_steer_to(Vector3(step.at.x, 0, maxf(at.z - 3.0, step.at.z - 2.0)), true)
+
+
+## So viel Anlauf ist südlich davon Platz: 9 m auf freier Fläche, in einer Gasse bis kurz vor das nächste Regal.
+func _run_up(at: Vector3) -> float:
+	var free := 9.0
+	for side: float in [-0.6, 0.0, 0.6]:
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(at.x + side, 0.5, at.z + 1.0), Vector3(at.x + side, 0.5, at.z + 11.0), Layers.SOLID)
+		ray.exclude = [_player.vehicle.get_rid(), _player.vehicle.load_pallet.get_rid()] if _player.vehicle.load_pallet else [_player.vehicle.get_rid()]
+		var hit := _player.get_world_3d().direct_space_state.intersect_ray(ray)
+		if hit:
+			free = minf(free, hit.position.z - at.z - 1.6)
+	return maxf(free, 3.0)
 
 
 ## Zu Fuß auch um die abgestellten Fahrzeuge herum: Der Wegeplan kennt sie nicht, und zwischen Ware und BT ist
@@ -686,6 +728,20 @@ func _steer_to(point: Vector3, back: bool) -> void:
 		_aside = 110 + 40 * maxi(_tight - 6, 0)
 		_stuck = 0
 		_try += 1
+		_swing = 900 if absf(off) > 0.9 and _swing <= 0 and _tight < 6 else 0
+	# In einer Gasse hilft Geradeausfahren nicht, wenn das Ziel hinter einem liegt: wenden in mehreren Zügen.
+	if _swing > 0:
+		_swing -= 1
+		_leg += 1
+		if _leg > 75 or _leg > 15 and _stuck > 10:
+			_leg = 0
+			_stuck = 0
+			_leg_back = not _leg_back
+		_move(&"back" if _leg_back else &"forward", &"right" if (off > 0.0) == _leg_back else &"left")
+		if absf(off) < 0.5:
+			_swing = 0
+			_aside = 0
+		return
 	_aside -= 1
 	if _aside > 0:
 		var ways: Array = TRIES[_try % TRIES.size()]

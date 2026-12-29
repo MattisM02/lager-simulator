@@ -158,6 +158,7 @@ var _quality := Quality.HIGH
 var _auto_quality := true
 ## Niedrig mit weniger Bildpunkten: der letzte Ausweg der Automatik.
 var _fewer_pixels := false
+var _screen_rate := -1.0
 ## Auflösung des 3D-Bilds nach Grafikstufe, ehe das Fenster mitredet.
 var _lines_scale := 1.0
 var _quality_watch := QualityWatch.new()
@@ -264,6 +265,7 @@ func _ready() -> void:
 	parcels = Parcels.new(self)
 	add_child(parcels)
 	player.packed.connect(_show_packed)
+	player.packed.connect(func(_pallet: Pallet) -> void: player.stored_in_row = 0)
 	player.knows_series = progress.learned.has(&"folge")
 	player.series_learned.connect(func() -> void: progress.learned[&"folge"] = 0.0)
 	player.crate_hint = crate_hint
@@ -370,6 +372,8 @@ func _greet() -> void:
 func _exit_tree() -> void:
 	_ahead.finish()
 	Guide.finish()
+	Packs.finish()
+	LodStore.save()
 	_finish_saving()
 	RenderingServer.frame_pre_draw.disconnect(_skip_outside)
 
@@ -483,6 +487,9 @@ func start_shift() -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_ask_screen()
+		Keymap.forget_labels()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready() and _keeps_save():
 		save_game()
 
@@ -576,9 +583,15 @@ func choose_quality(choice: int) -> void:
 	_auto_quality = choice == Settings.AUTO
 	_fewer_pixels = false
 	_quality_watch.reset()
+	_ask_screen()
 	if _auto_quality:
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	set_quality(Quality.HIGH if _auto_quality else choice as Quality)
+
+
+## Windows lässt sich mit der Antwort manchmal über 20 ms Zeit, darum fragt das kein Bild, sondern nur ein Wechsel ins Fenster.
+func _ask_screen() -> void:
+	_screen_rate = DisplayServer.screen_get_refresh_rate()
 
 
 ## Schaltet die Grafikstufe herunter, wenn das Spiel selbst auf Dauer zu langsam ist, und wieder hinauf,
@@ -587,8 +600,7 @@ func watch_speed(delta: float, work := 0.0) -> void:
 	if not _auto_quality:
 		return
 	# Ein Bildschirm mit 30 Hz zeigt nie mehr, das ist kein Ruckeln.
-	var rate := DisplayServer.screen_get_refresh_rate()
-	var goal := 1.0 / (minf(60.0, rate) if rate > 0.0 else 60.0)
+	var goal := 1.0 / (minf(60.0, _screen_rate) if _screen_rate > 0.0 else 60.0)
 	var change := _quality_watch.feed(delta, work, goal, _quality == Quality.MEDIUM)
 	# Unter Niedrig gibt es noch eine Stufe: weniger Bildpunkte.
 	var level := clampi(_quality + int(_fewer_pixels) + change, 0, Quality.LOW + 1)
@@ -995,7 +1007,7 @@ func _let_staff_work(delta: float) -> void:
 	if hurried:
 		_take(hurried, left)
 	# Was man selbst angefangen hat, nimmt einem niemand weg, auch nicht die Ware, die dafür noch fehlt.
-	var own := Guide.own_work(self)
+	var own := Guide.left_work(self)
 	var begun: Order = own.get("order")
 	if begun and begun != hurried:
 		for good: StringName in begun.lines:
@@ -1105,14 +1117,33 @@ func _restock(there: Dictionary) -> void:
 	var most := maxi(Report.INBOUND_SLOTS / maxi(asked, 1), 1)
 	var placed := _reserved.values()
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
-		if pallet.brings_bonus() and not pallet.crates.is_empty():
+		# Angebrochene unter der Hälfte zählen nicht: Sonst käme wegen vier letzter Kisten kein Nachschub.
+		if pallet.brings_bonus() and not pallet.crates.is_empty() and pallet.crates.size() * 2 >= Goods.per_pallet(pallet.crates[0]):
 			placed.append(pallet.crates[0])
 	# Was am meisten fehlt, zuerst: Sonst nimmt die erste Ware im Katalog der letzten jeden freien Platz weg.
 	var goods := short.keys()
 	goods.sort_custom(func(one: StringName, other: StringName) -> bool: return short[one] > short[other])
+	# Vorrat nur, solange für alles, was schon wartet oder kommt, ein Fach frei ist.
+	var room := {&"regal": shelf_room(&"regal"), &"boden": shelf_room(&"boden")}
 	for good: StringName in goods:
+		var kind := Goods.store(good)
+		if good not in urgent and room[kind] <= 0:
+			continue
 		if placed.count(good) < most and money >= delivery_price(good) and free_inbound_slots().size() > (0 if good in urgent else Balance.INBOUND_SPARE):
 			order_goods(good, false)
+			room[kind] -= 1
+
+
+## Freie Fächer dieser Art, abzüglich der Paletten, die noch hineinsollen oder unterwegs sind.
+func shelf_room(kind: StringName) -> int:
+	var free := 0
+	for store: Store in get_tree().get_nodes_in_group("stores"):
+		if store.kind() == kind:
+			free += store.slots.count(null)
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.brings_bonus() and not pallet.crates.is_empty() and Goods.store(pallet.crates[0]) == kind:
+			free -= 1
+	return free - _reserved.values().filter(func(good: StringName) -> bool: return Goods.all().has(good) and Goods.store(good) == kind).size()
 
 
 func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
@@ -1268,7 +1299,7 @@ func _run_demand(delta: float) -> void:
 			message.emit(tr("%s: nicht mehr gefragt") % Goods.title(demand))
 			demand = &""
 		return
-	_demand_timer -= delta
+	_demand_timer -= delta * progress.variety.effect(&"demand")
 	if _demand_timer > 0.0 or progress.stat(&"shipped") < 3:
 		return
 	var there := stock()
@@ -1376,6 +1407,8 @@ func _new_order(quirky := true) -> void:
 	if not quirky:
 		return
 	var open := orders.filter(func(other: Order) -> bool: return not other.quirks.is_empty()).size()
+	if progress.variety.dress_rare(order, progress.stat(&"own")):
+		return
 	if progress.variety.dress(order, progress.stat(&"own"), open):
 		_order_count += 1
 		orders.append(_draw_order(demand, there))
@@ -1389,6 +1422,11 @@ func _announce_variety() -> void:
 		message.emit("%s: %s" % [tr(Variety.QUIRKS[id].name), tr(Variety.QUIRKS[id].hint)]))
 	variety.grade_reached.connect(func(id: StringName, grade: int) -> void:
 		message.emit(tr("%s, Stufe %d: zahlt %s") % [tr(Variety.QUIRKS[id].name), grade + 1, Ui.times(Variety.QUIRKS[id].pay[grade])]))
+	variety.rare_came.connect(func(id: StringName) -> void:
+		message.emit(tr("Seltener Kunde: %s") % tr(Rarities.name_of(id))))
+	variety.rare_won.connect(func(id: StringName, tier: int) -> void:
+		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70)
+		message.emit(tr("%s: Stempel in %s") % [tr(Rarities.name_of(id)), tr(Rarities.MEDALS[tier].name)]))
 	variety.day_began.connect(func(id: StringName) -> void:
 		_show_storing_pay()
 		# In der Besprechung hat man ihn gerade selbst gewählt.
@@ -1650,6 +1688,7 @@ func _show_storing_pay() -> void:
 
 func _reward_storing(pallet: Pallet) -> void:
 	pallet.fresh = false
+	player.stored_in_row += 1
 	var precise := pallet.missed <= PRECISE
 	var factor := tour_factor()
 	var amount := _tip(STORE_PAY * factor * (2.0 if precise else 1.0) * progress.variety.effect(&"store") * progress.practice_factor(pallet.carrier))
@@ -2318,7 +2357,7 @@ func to_save() -> Dictionary:
 		"version": SAVE_VERSION, "pack": Repack.NOW, "time": Time.get_unix_time_from_system(), "money": money,
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush,
-				order.quirks.map(func(quirk: Quirk) -> Array: return quirk.to_save()), order.held]),
+				order.quirks.map(func(quirk: Quirk) -> Array: return quirk.to_save()), order.held, order.rare, order.rare_tier]),
 		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "hurt": player.hurt.duplicate(), "scraps": player.tidy.scraps.duplicate(), "guide": guide_on,
 		"lying": _lying(false).map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good, Tidy.is_broken(crate), crate.damage if crate is LooseCrate else 0]),
 		"fallen": _lying(true).map(func(heap: Fallen) -> Array: return [heap.good, heap.count, heap.hurt, heap.position, heap.broken, heap.neat]),
@@ -2359,6 +2398,9 @@ func from_save(data: Dictionary) -> void:
 			if Quirk.from_save(quirk):
 				order.quirks.append(Quirk.from_save(quirk))
 		order.held = entry[6] if entry.size() > 6 else 0.0
+		if entry.size() > 8 and Rarities.LIST.has(entry[7]):
+			order.rare = entry[7]
+			order.rare_tier = clampi(entry[8], 0, Rarities.MEDALS.size() - 1)
 		orders.append(order)
 	for entry: Array in data.racks:
 		# Ältere Spielstände kennen das Alter der Regale nicht, dort sind alle gebraucht.
