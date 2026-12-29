@@ -73,11 +73,7 @@ static func stain(color: Color, strength: float) -> StandardMaterial3D:
 
 func furnish() -> void:
 	_hallway()
-	_men()
-	_store()
-	_women()
-	_toilet()
-	_larder()
+	_own_lockers()
 	_kitchen()
 	_canteen()
 	_passage()
@@ -145,67 +141,6 @@ func _locker(at: Vector3, yaw: float, own := false) -> void:
 	leaf.instance(swing).layers = Layers.INDOOR
 	swing.set_meta("open", -1.9)
 	_home.add_locker(swing)
-
-
-func _lockers(from: Vector3, step: Vector3, count: int, yaw: float, own := -1) -> void:
-	for i in count:
-		_locker(from + step * i, yaw, i == own)
-	var last := from + step * (count - 1)
-	var size := (last - from).abs() + (Vector3(LOCKER.x, 0, LOCKER.z) if step.x != 0.0 else Vector3(LOCKER.z, 0, LOCKER.x))
-	_solid(size + Vector3.UP * LOCKER.y, (from + last) / 2 + Vector3.UP * LOCKER.y / 2)
-	for i in count:
-		if _dice.randf() < 0.22:
-			_geo.box(_card, Vector3(0.32, 0.2, 0.26), from + step * i + Vector3.UP * (LOCKER.y + 0.1), Vector3(0, _dice.randf_range(-15, 15), 0), 0.01)
-
-
-func _bench(at: Vector2, length: float, turned := false, hooks := false) -> void:
-	var turn := 90.0 if turned else 0.0
-	var way := Vector3(0, 0, 1) if turned else Vector3(1, 0, 0)
-	var side := Vector3(1, 0, 0) if turned else Vector3(0, 0, 1)
-	var center := Vector3(at.x, FLOOR, at.y)
-	for i in 3:
-		_geo.box(_wood, Vector3(length, 0.03, 0.1), center + side * (i - 1) * 0.115 + Vector3.UP * 0.45, Vector3(0, turn, 0), 0.008)
-	for end: float in [-1.0, 1.0]:
-		var foot := center + way * end * (length / 2 - 0.15)
-		for edge: float in [-0.14, 0.14]:
-			_geo.rod(_steel, 0.015, foot + side * edge, foot + side * edge + Vector3.UP * 0.43, 8)
-		_geo.rod(_steel, 0.012, foot + side * -0.14 + Vector3.UP * 0.1, foot + side * 0.14 + Vector3.UP * 0.1, 6)
-		if hooks:
-			_geo.rod(_steel, 0.018, foot, foot + Vector3.UP * 1.75, 8)
-	if hooks:
-		_geo.box(_wood, Vector3(length - 0.2, 0.09, 0.025), center + Vector3.UP * 1.68, Vector3(0, turn, 0), 0.006)
-		for i in int(length / 0.3):
-			var at_hook := center + way * (-length / 2 + 0.3 + i * 0.3) + Vector3.UP * 1.64
-			for edge: float in [-1.0, 1.0]:
-				_geo.rod(_steel, 0.007, at_hook, at_hook + side * edge * 0.09 + Vector3.UP * 0.02, 6)
-			if _dice.randf() < 0.35:
-				_jacket(at_hook + side * 0.08 - Vector3.UP * 0.38, turn + 90.0)
-	_solid(Vector3(0.42, 0.48, length) if turned else Vector3(length, 0.48, 0.42), center + Vector3.UP * 0.24)
-	# Schuhe darunter
-	for i in 2:
-		var spot := center + way * _dice.randf_range(-length * 0.35, length * 0.35)
-		for shoe: float in [-0.06, 0.06]:
-			_geo.box([_dark, _wood, _gray][_dice.randi() % 3], Vector3(0.09, 0.1, 0.27), spot + way * shoe + Vector3.UP * 0.055, Vector3(0, turn + _dice.randf_range(-20, 20), 0), 0.03)
-
-
-func _jacket(at: Vector3, turn: float) -> void:
-	var tones := [Color(0.1, 0.14, 0.22), Color(0.22, 0.09, 0.07), Color(0.15, 0.18, 0.12), Color(1.0, 0.35, 0.02)]
-	var cloth := Geo.material(tones[_dice.randi() % tones.size()], 0.95)
-	_geo.box(cloth, Vector3(0.12, 0.66, 0.3), at, Vector3(0, turn, 3), 0.05)
-	_geo.box(cloth, Vector3(0.07, 0.56, 0.09), at + Basis(Vector3.UP, deg_to_rad(turn)) * Vector3(0.02, -0.04, 0.18), Vector3(6, turn, 0), 0.03)
-
-
-## Waschbecken mit Spiegel an einer Wand. out: von der Wand weg.
-func _sink(at: Vector3, out: Vector3) -> void:
-	var turn := rad_to_deg(atan2(out.x, out.z))
-	var way := Basis(Vector3.UP, deg_to_rad(turn))
-	_geo.box(_white, Vector3(0.52, 0.16, 0.4), at + out * 0.2 + Vector3.UP * 0.8, Vector3(0, turn, 0), 0.05)
-	_geo.box(_gray, Vector3(0.38, 0.01, 0.26), at + out * 0.22 + Vector3.UP * 0.88, Vector3(0, turn, 0))
-	_geo.cylinder(_white, 0.06, 0.7, at + out * 0.12 + Vector3.UP * 0.4)
-	_geo.rod(_steel, 0.013, at + out * 0.05 + Vector3.UP * 0.9, at + out * 0.05 + Vector3.UP * 1.02, 8)
-	_geo.rod(_steel, 0.011, at + out * 0.05 + Vector3.UP * 1.02, at + out * 0.18 + Vector3.UP * 1.0, 8)
-	_geo.box(Geo.material(Color(0.62, 0.68, 0.7), 0.05, 0.95), Vector3(0.5, 0.6, 0.01), at + out * 0.012 + Vector3.UP * 1.5, Vector3(0, turn, 0))
-	_geo.box(_white, Vector3(0.1, 0.2, 0.09), at + out * 0.05 + way * Vector3(0.4, 1.2, 0), Vector3(0, turn, 0), 0.02)
 
 
 ## Stahlrohrregal mit Kartons und Kanistern.
@@ -398,72 +333,12 @@ func _time_clock() -> void:
 	_home.set_wall_clock(hands[0], hands[1])
 
 
-func _men() -> void:
-	var south := Entrance.BLOCK_SOUTH - 0.1 - LOCKER.z / 2
-	_lockers(Vector3(25.2, FLOOR, south), Vector3(0.4, 0, 0), 14, 180.0, 11)
-	_lockers(Vector3(Entrance.WEST + 0.15 + LOCKER.z / 2, FLOOR, 5.4), Vector3(0, 0, 0.4), 17, 90.0)
-	_bench(Vector2(27.0, 11.8), 2.6)
-	_bench(Vector2(28.1, 8.0), 3.8, true, true)
-	for i in 3:
-		_sink(Vector3(27.4 + i * 1.0, FLOOR, Entrance.MEN_NORTH + 0.07), Vector3(0, 0, 1))
-	_bin(Vector2(31.1, 5.0), Color(0.2, 0.22, 0.24))
-	_box(_white, Vector3(0.07, 0.4, 0.3), 31.4, 1.4, 6.0, 0.0, 0.02)
-	# Handtuch auf der Bank, Pfütze vor den Becken
-	_box(Geo.material(Color(0.2, 0.42, 0.62), 1.0), Vector3(0.34, 0.03, 0.44), 26.4, 0.48, 11.8, 12.0, 0.012)
-	_geo.sheet(stain(Color(0.05, 0.06, 0.07), 0.4), Vector2(1.6, 0.9), Vector3(28.4, FLOOR + 0.004, 5.4), Vector3(-90, 0, 0))
-	_solid(Vector3(2.6, 0.9, 0.42), Vector3(28.4, FLOOR + 0.45, Entrance.MEN_NORTH + 0.25))
-
-
-func _store() -> void:
-	_shelf(Vector3(Entrance.WEST + 0.4, FLOOR, 1.7), 5.0, true)
-	_shelf(Vector3(28.2, FLOOR, Entrance.STORE_NORTH + 0.3), 3.6, false)
-	# Putzwagen, Eimer, Besen
-	_box(Geo.paint(Color(0.1, 0.3, 0.55)), Vector3(0.9, 0.1, 0.5), 27.4, 0.18, 3.4, 14.0, 0.02)
-	_box(Geo.material(Color(0.85, 0.72, 0.1), 0.6), Vector3(0.38, 0.55, 0.4), 27.2, 0.52, 3.45, 14.0, 0.04)
-	_geo.cylinder(Geo.material(Color(0.7, 0.08, 0.06), 0.5), 0.12, 0.26, Vector3(27.65, FLOOR + 0.36, 3.3), Vector3.ZERO, 0.15, 14)
-	_geo.rod(_wood, 0.013, Vector3(27.6, FLOOR + 0.3, 3.25), Vector3(27.9, FLOOR + 1.5, 3.0), 8)
-	_solid(Vector3(1.0, 0.9, 0.6), Vector3(27.4, FLOOR + 0.45, 3.4))
-	for i in 3:
-		_box(_card, Vector3(0.5, 0.36, 0.4), 31.0, 0.18 + i * 0.36, -0.7, _dice.randf_range(-8, 8), 0.01)
-	_solid(Vector3(0.55, 1.1, 0.5), Vector3(31.0, FLOOR + 0.55, -0.7))
-
-
-func _women() -> void:
-	var north := Entrance.NORTH + 0.11 + LOCKER.z / 2
-	_lockers(Vector3(35.6, FLOOR, north), Vector3(0.4, 0, 0), 14, 0.0, 5)
-	_bench(Vector2(38.4, -2.8), 3.2, false, true)
-	for i in 2:
-		_sink(Vector3(38.6 + i, FLOOR, Entrance.WOMEN_SOUTH - 0.07), Vector3(0, 0, -1))
-	_solid(Vector3(1.6, 0.9, 0.42), Vector3(39.1, FLOOR + 0.45, Entrance.WOMEN_SOUTH - 0.27))
-	_bin(Vector2(41.6, -0.3), Color(0.2, 0.22, 0.24))
-	_plant(Vector3(41.55, FLOOR, -4.3), 0.8)
-
-
-func _toilet() -> void:
-	var board := Geo.material(Color(0.35, 0.5, 0.52), 0.5)
-	for i in 2:
-		var z := 0.92 + i * 1.44
-		_box(board, Vector3(1.5, 1.95, 0.03), 41.15, 1.05, z + 0.72)
-		_box(board, Vector3(0.03, 1.95, 0.7 if i else 1.36), 40.4, 1.05, z + (0.22 if i else 0.0), 0.0 if i == 0 else 0.0)
-		_geo.cylinder(_white, 0.14, 0.4, Vector3(41.4, FLOOR + 0.2, z), Vector3.ZERO, 0.19, 18)
-		_geo.cylinder(_white, 0.2, 0.03, Vector3(41.4, FLOOR + 0.415, z), Vector3.ZERO, -1.0, 20)
-		_box(_white, Vector3(0.17, 0.36, 0.4), 41.82, 0.62, z, 0.0, 0.02)
-	_solid(Vector3(1.6, 1.95, 2.9), Vector3(41.2, FLOOR + 1.0, 1.7))
-	for i in 2:
-		_sink(Vector3(36.4 + i, FLOOR, Entrance.TOILET_SOUTH - 0.07), Vector3(0, 0, -1))
-	_solid(Vector3(1.6, 0.9, 0.42), Vector3(36.9, FLOOR + 0.45, Entrance.TOILET_SOUTH - 0.27))
-	_box(_white, Vector3(0.26, 0.3, 0.2), 38.4, 1.3, Entrance.TOILET_SOUTH - 0.17, 0.0, 0.03)
-	_bin(Vector2(38.4, 2.85), Color(0.6, 0.62, 0.63))
-
-
-func _larder() -> void:
-	_shelf(Vector3(Entrance.EAST - 0.35, FLOOR, 5.3), 3.4, true)
-	_shelf(Vector3(38.2, FLOOR, Entrance.TOILET_SOUTH + 0.32), 4.2, false)
-	# Getränkekisten
-	for stack in 3:
-		for i in 3 - stack:
-			_box(Geo.paint([Color(0.1, 0.3, 0.16), Color(0.55, 0.08, 0.05), Color(0.12, 0.2, 0.45)][stack]), Vector3(0.4, 0.28, 0.3), 36.4 + stack * 0.5, 0.145 + i * 0.29, 6.85, _dice.randf_range(-3, 3), 0.02)
-	_solid(Vector3(1.5, 0.8, 0.4), Vector3(36.9, FLOOR + 0.4, 6.85))
+## Umkleiden, Lagerraum, Vorrat und WC richtet RoomDetails ein; hier steht nur der eigene Spind.
+func _own_lockers() -> void:
+	_locker(Vector3(Entrance.MEN_LOCKER.x, FLOOR, Entrance.BLOCK_SOUTH - 0.1 - LOCKER.z / 2), 180.0, true)
+	_locker(Vector3(Entrance.WOMEN_LOCKER.x, FLOOR, Entrance.NORTH + 0.1 + LOCKER.z / 2), 0.0, true)
+	_plant(Vector3(41.5, FLOOR, -5.1), 0.8)
+	_home.inside().add_child(RoomDetails.new(_home))
 
 
 func _kitchen() -> void:
