@@ -144,6 +144,14 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 | `step_tile`, `step_concrete`, `stair` | Flächen mit `Noises.lay(Quelle, &"step_tile", [Rect2, …])` belegen, Betontreppen mit `&"step_concrete"`; jede Quelle ersetzt nur ihre eigenen, danach kommen die Schritte von selbst; `stair` ist die Treppe aus Gitterrost |
 | `dock_plate`, `dock_plate_big` | Überladebrücken in `VehicleSounds.bridges` eintragen, den Rest macht `VehicleSounds` |
 | Skilltree: `ui_pick`, `ui_learn`, `ui_branch` | `play(&"pick")`, `play(&"learn")`, `play(&"branch")` an `Sounds`; `branch` ersetzt `learn`, wenn der Kauf einen Zweig öffnet |
+| Räume: `light_switch`, `cubicle_bolt`, `coffee`, `water_cooler`, `vending` | `Noises.play` am Ort; Lichtschalter Tonhöhe 0.94 beim Ausschalten, Riegel 1.08 beim Öffnen |
+| Lenken: `hand_grip`, `thumb_spring`, `thumb_click`, `fork_button`, `bt_pedal` | `Noises.play(vehicle, id, Hand)`; Pedal loslassen mit -4 dB und Tonhöhe 1.12 |
+| Kurbel des BT `crank`, Ausrollen ohne Fahrer | von selbst in `VehicleSounds`, nach der Änderung von `steer` und nach dem Absteigen |
+| Kippelnde Ladung `load_sway` | `vehicle.sounds.sway` je Bild auf 0..1 setzen, fallende Kisten über `PackNoises` |
+| Mitarbeiter: `staff_grab`, `staff_put`, `step_load` | `Noises.play`; `step_load` zusätzlich zum Schritt, wenn jemand trägt |
+| Aufträge: `ui_ready`, `ui_payout`, `ui_payout_less` | `pallet_ready(number)` und `order_done(clean)` an `Sounds` |
+| Hand-Ameise `hj_*`, `tiller_grab`, `tiller_up`; lange Ameise `tj_*` | von selbst in `VehicleSounds`, erkannt am Klassennamen `HandJack` und `TwinJack`; die Schritte neben der Hand-Ameise auch |
+| Sprung `jump`, Landung `land`, `land_wood`, `land_metal`, `land_heavy`, `land_load` | `Noises.play` beim Absprung, `LandNoises.land(player, fall, load)` beim Aufkommen |
 | Matze: `matze_grumble`, `matze_throat`, `matze_sigh`, `matze_keys`, `matze_tap` | je einmal an seinem Kopf, seinem Gürtel oder seinem Fuß |
 | Türen: `handle_*`, `swing_*`, `shut_*`, `door_closer` | `DoorNoises.open(Tür, Art, Ort)` beim Drücken der Klinke, `DoorNoises.shut(Tür, Art, Ort, Wucht)`, wenn das Blatt anliegt; `door_closer` ist eine Schleife, solange die Tür langsam zufällt |
 | `passage` | offener Durchgang in die Halle: seine Mitte in `HallSounds.passages` eintragen, den Rest macht `HallSounds` |
@@ -208,6 +216,8 @@ Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung 
 - Alles steht als Tabelle in `scripts/game/variety.gd`: `QUIRKS`, `PAIRS`, `DAYS`. Eine neue Zeile ist neuer Inhalt; nur eine ganz neue Art Besonderheit braucht dazu eine Prüfung in `quirk.gd`. Häufigkeit, Tageslänge und Schwellen: Abschnitt „Abwechslung“ in `balance.gd`
 - **Seltene Kunden** kommen ab dem 60. eigenen Auftrag, dann nach je acht: Tabelle `LIST` in `scripts/game/rarities.gd`, eine neue Zeile ist ein neuer Kunde. Gelingt alles zugleich, gibt es einen Stempel (Bronze, Silber, Gold)
 - **Tagesrekorde**: Jeder besondere Tag merkt sich das beste Ergebnis; was zählt und wie es heißt, steht in `scripts/game/day_records.gd`. Marken, Lohn und Häufigkeit: `RECORD_*` und `RARE_*` in `balance.gd`. Beides sieht man im Laden unter „Sammlung“
+- **Doppeltage**: Ab Tag `TWIN_AFTER` stehen zwei besondere Tage auf einmal zur Wahl, alle `TWIN_EVERY` Tage ein neues Paar (`Variety._twins_for`). Sie heißen im Code wie beide zusammen, etwa `ernte+glas`; `Variety.day_data()` liefert die gemeinsame Zeile.
+- **Einlagerer** (`scripts/staff/stower.gd`): räumt den Wareneingang in freie Fächer. Preis und Stufe in `UPGRADES`, Tempo und Geduld in `STOWER`. Bilder: `tools/stower_pictures.gd`.
 - Spätestens alle vier Tage (`NEW_DAY_LATEST`) steht ein Tag zur Wahl, den man noch nicht kennt
 - „Zu Gast“ ist ein Tag mit der Eigenheit eines anderen Standorts (`guest` in `DAYS`)
 - Geworfene Kisten: Trifft eine hart auf eine Palette, muss nur `pallet.jolted = true` gesetzt werden, dann ist „Zerbrechlich“ verspielt wie nach einem Anstoßen
@@ -215,7 +225,7 @@ Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung 
 - Fristen von Doppelfuhre und Abholfenster: `PAIR_TIMES` und `WINDOW_TIMES` in `balance.gd`, dahinter das Ziel `DEADLINE_EASY`/`DEADLINE_HARD`
 - Der Arbeitstag gibt den Takt vor: `Day.season()` ist der Tag der Langzeitkurve, `Day.open_shift(tag, schwerpunkt)` beginnt ihn nach der Ansage. Alle Fristen laufen nur in der Schicht (`Game._run_shift`).
 - Kurve ausrechnen, ohne zu spielen: `godot --headless --path . -s res://tools/curve.gd -- stunden=50 liste`. Zeigt je Spielertyp Einkommen, Käufe, Neues und die längste Strecke ohne Neues; Annahmen oben in `tools/curve_model.gd`
-- Mit `saat=2` anderer Zufall, mit `probe=einlagerer` oder `probe=tor3` ein Ausbau, den es noch nicht gibt (`TRIALS`)
+- Mit `saat=2` anderer Zufall, mit `probe=tor3` ein Ausbau, den es noch nicht gibt (`TRIALS`)
 - Den Bot mit Besonderheiten spielen lassen: `tools/play_first_order.gd -- <ordner> auftraege=10 saat=1 besonders typ=normal tag=zwilling`; Bilder der Anzeige: `tools/quirk_pictures.gd -- <ordner>`
 - Den Bot ganze Arbeitstage lang Stunden am Stück spielen lassen, mit Ansage, Einkaufen, Ausbauen, Personal und Umzug: `tools/play_long.gd -- <ordner> stunden=4 typ=normal saat=1`. Er kauft nach derselben Regel wie die Rechnung; was nachgestellt ist, steht oben in der Datei
 - Prüfen, ob das Personal glaubwürdig bleibt: `godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/check_crew.gd -- saat=1 schicht=150 liste=20`. Lässt einen Tag mit vollem Team laufen, ein Bot fährt absichtlich dazwischen und parkt in den Gassen. Zählt mit `tools/crew_watch.gd` Körper, Hände und Ware in etwas Festem, Sprünge, rutschende Füße und Kisten aus dem Nichts. Eine Stichprobe davon läuft in `tests/crew_test.gd`. Wie das Personal geht und ausweicht, steht in `scripts/staff/gait.gd`, die Werte in `balance.gd` unter „Personal“ (`CREW_…`)

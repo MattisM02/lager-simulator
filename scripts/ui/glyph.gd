@@ -51,6 +51,13 @@ var _mass := Vector3.ZERO
 var _outline := Rect2()
 
 
+## Knoten im Ausbaubaum, die ein vorhandenes Zeichen tragen.
+const SAME := {&"ameise_tempo": &"antrieb", &"stapler_tempo": &"antrieb", &"bt_tempo": &"antrieb", &"rad_tempo": &"antrieb",
+		&"ameise_hub": &"hydraulik", &"stapler_hub": &"hydraulik", &"bt_hub": &"hydraulik", &"sprint": &"schuhe", &"ausdauer": &"uhr",
+		&"griff": &"hand", &"rutschen": &"rechts", &"ansporn": &"worte", &"ameise_antritt": &"pfeil", &"ameise_kurve": &"drehen", &"stapler_kurve": &"drehen",
+		&"stapler_last": &"palette", &"bt_zug": &"palette", &"bt_bremse": &"bremse"}
+
+
 func _init(what: StringName, side := 24.0, tint := Ui.ACCENT) -> void:
 	id = what
 	color = tint
@@ -108,7 +115,7 @@ func _weigh_line(line: PackedVector2Array) -> void:
 
 
 func _shape() -> void:
-	match id:
+	match SAME.get(id, id):
 		&"muenze":
 			_dot(0.5, 0.5, 0.48, color.darkened(0.35))
 			_dot(0.5, 0.5, 0.4, color)
@@ -126,6 +133,30 @@ func _shape() -> void:
 			_dot(0.5, 0.5, 0.07, color)
 		&"serie":
 			_fill([0.52, 0.04, 0.7, 0.3, 0.82, 0.56, 0.72, 0.82, 0.5, 0.96, 0.28, 0.82, 0.18, 0.58, 0.3, 0.36, 0.42, 0.5])
+		&"unterwegs":
+			# Lkw von der Seite.
+			_fill([0.02, 0.24, 0.6, 0.24, 0.6, 0.7, 0.02, 0.7])
+			_fill([0.65, 0.36, 0.82, 0.36, 0.98, 0.54, 0.98, 0.7, 0.65, 0.7])
+			_dot(0.22, 0.76, 0.1, color)
+			_dot(0.78, 0.76, 0.1, color)
+		&"schwer":
+			_fill([0.24, 0.4, 0.76, 0.4, 0.94, 0.92, 0.06, 0.92])
+			_ring(0.5, 0.25, 0.14)
+		&"empfindlich":
+			# Karton, auf den nichts darf.
+			_stroke([0.14, 0.52, 0.86, 0.52, 0.86, 0.93, 0.14, 0.93], true)
+			_stroke([0.34, 0.07, 0.66, 0.37])
+			_stroke([0.66, 0.07, 0.34, 0.37])
+		&"sperrig":
+			# Breites Stück mit Maß darüber.
+			_fill([0.02, 0.5, 0.98, 0.5, 0.98, 0.88, 0.02, 0.88])
+			_stroke([0.1, 0.24, 0.9, 0.24])
+			_stroke([0.22, 0.12, 0.08, 0.24, 0.22, 0.36])
+			_stroke([0.78, 0.12, 0.92, 0.24, 0.78, 0.36])
+		&"aufrecht":
+			_fill([0.27, 0.08, 0.46, 0.36, 0.34, 0.36, 0.34, 0.74, 0.2, 0.74, 0.2, 0.36, 0.08, 0.36])
+			_fill([0.73, 0.08, 0.92, 0.36, 0.8, 0.36, 0.8, 0.74, 0.66, 0.74, 0.66, 0.36, 0.54, 0.36])
+			_stroke([0.08, 0.92, 0.92, 0.92])
 		&"schloss":
 			_ring(0.5, 0.46, 0.17, PI, TAU)
 			_fill([0.26, 0.46, 0.74, 0.46, 0.74, 0.86, 0.26, 0.86])
@@ -363,6 +394,12 @@ func _shape() -> void:
 			_stroke([0.12, 0.3, 0.88, 0.3, 0.88, 0.9, 0.12, 0.9], true)
 			_stroke([0.12, 0.3, 0.26, 0.1, 0.74, 0.1, 0.88, 0.3])
 			_fill([0.42, 0.1, 0.58, 0.1, 0.6, 0.54, 0.4, 0.54])
+		&"einlagerer":
+			# Palette vor einem Regalfach
+			_stroke([0.1, 0.92, 0.1, 0.1, 0.9, 0.1, 0.9, 0.92])
+			_stroke([0.1, 0.5, 0.9, 0.5])
+			_fill([0.3, 0.56, 0.7, 0.56, 0.7, 0.8, 0.3, 0.8])
+			_stroke([0.24, 0.9, 0.76, 0.9])
 		&"einkaeufer":
 			_stroke([0.08, 0.2, 0.24, 0.2, 0.36, 0.64, 0.78, 0.64, 0.88, 0.32, 0.28, 0.32])
 			_dot(0.42, 0.8, 0.065, color)

@@ -4,9 +4,6 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-msgid "Ameise auf Ruf"
-msgstr "Pallet jack on call"
-
 msgid "Obst steht jetzt in Bodenreihen"
 msgstr "Fruit now stands in floor rows"
 

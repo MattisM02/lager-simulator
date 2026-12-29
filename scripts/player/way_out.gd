@@ -36,7 +36,7 @@ func _physics_process(delta: float) -> void:
 	if not _open.is_empty() and (_look <= 0.0 or _player.vehicle):
 		_look = LOOK_AGAIN
 		_close()
-	var wants := not _player.vehicle and _player.has_control() and Input.get_vector("move_left", "move_right", "move_forward", "move_back") != Vector2.ZERO
+	var wants := not _player.vehicle and _player.can_move() and Input.get_vector("move_left", "move_right", "move_forward", "move_back") != Vector2.ZERO
 	if not wants or _player.global_position.distance_to(_from) > Assist.SQUEEZE_MOVE:
 		_from = _player.global_position
 		_tries = 0.0
@@ -110,7 +110,7 @@ func _is_barred_by(vehicle: Vehicle) -> bool:
 	if vehicle.global_position.distance_to(_player.global_position) > Assist.SQUEEZE_PAST:
 		return false
 	var push := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-	var way := Vector2(push.x, push.y).rotated(-_player.rig.yaw).normalized()
+	var way := Vector2(push.x, push.y).rotated(-_player.rig.walk_yaw()).normalized()
 	var with := _walk(Assist.SQUEEZE_PAST)
 	_query.exclude = [vehicle.get_rid()]
 	var without := _walk(Assist.SQUEEZE_PAST)

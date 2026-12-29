@@ -158,7 +158,7 @@ func _fill() -> void:
 func _card(index: int) -> Button:
 	var id := ids[index]
 	var staff := _game.crew.members().size()
-	var data: Dictionary = Briefing.FOCUS[id] if _second else Variety.DAYS[id]
+	var data: Dictionary = Briefing.FOCUS[id] if _second else Variety.day_data(id)
 	var button := Button.new()
 	button.focus_mode = FOCUS_NONE
 	button.custom_minimum_size = CARD
@@ -178,7 +178,7 @@ func _card(index: int) -> Button:
 		var sign := Glyph.new(data.sign, 22)
 		sign.size_flags_vertical = SIZE_SHRINK_CENTER
 		head.add_child(sign)
-	Ui.label(head, Ui.BODY, Ui.TEXT, Ui.BOLD).text = data.name
+	Ui.label(head, Ui.BODY, Ui.TEXT, Ui.BOLD).text = data.name if _second else Variety.day_name(id)
 	var say := Ui.label(lines, Ui.SMALL, Ui.MUTED)
 	# Was die Wirkung schon sagt, steht nicht noch einmal da.
 	if not _second:
@@ -186,9 +186,11 @@ func _card(index: int) -> Button:
 		say.text = tr(extra[0]) % tr(extra[1]) if "%s" in extra[0] else tr(extra[0])
 	say.visible = not say.text.is_empty()
 	Ui.spring(lines)
-	var effects := Briefing.lines(data.effects if _second else Briefing.day_effects(id), staff)
+	var effects := Briefing.top_lines(data.effects if _second else Briefing.day_effects(id), staff)
 	for effect: Array in effects:
 		Ui.label(lines, Ui.SMALL, Ui.MONEY if effect[2] else Ui.BAD, Ui.BOLD).text = "%s %s" % [effect[0], tr(effect[1])]
+	if not _second:
+		button.tooltip_text = Briefing.whole(id, staff)
 	if effects.is_empty() and say.text.is_empty():
 		Ui.label(lines, Ui.SMALL, Ui.MUTED).text = "Alles wie immer"
 	if not _second and DayRecords.has(id):

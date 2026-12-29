@@ -198,7 +198,7 @@ func _build_chart() -> void:
 
 
 func _show_day(id: StringName) -> void:
-	_chart_text.text = tr("Tag %d") % _game.day.number + ("\n\n" + tr(Variety.DAYS[id].name) if id != &"" else "")
+	_chart_text.text = tr("Tag %d") % _game.day.number + ("\n\n" + Variety.day_name(id) if id != &"" else "")
 	# Lange Wörter wie „Betriebsausflug“ werden kleiner geschrieben, statt über den Rand zu laufen.
 	var font := _chart_text.font if _chart_text.font else ThemeDB.fallback_font
 	var widest := 0.0

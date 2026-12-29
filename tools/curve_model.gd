@@ -39,12 +39,14 @@ const EXTRAS: Array[Dictionary] = [
 	{"id": &"halle_4", "price": Balance.EXTENSION_PRICE, "level": 14},
 ]
 ## Vorschläge, die es im Spiel nicht gibt, nur zum Durchrechnen mit curve.gd probe=<Name>. Je Standort einmal zu kaufen.
-## store: so viel vom eigenen Einlagern fällt weg. supply: so viel mehr schafft das Personal. Einlagerer: ein Lauf
-## mit play_long.gd einlagerer, zwei Schichten, 39 statt 28 Aufträge. Tor: Obergrenze, 77 statt 56 bei immer leerem Wareneingang.
+## store: so viel vom eigenen Einlagern fällt weg. supply: so viel mehr schafft das Personal.
+## Tor: Obergrenze, 77 statt 56 bei immer leerem Wareneingang.
 const TRIALS := {
-	&"einlagerer": {"price": 45000, "level": 12, "store": 0.8, "supply": 1.4},
 	&"tor3": {"price": 250000, "level": 16, "store": 0.0, "supply": 77.0 / 56.0},
 }
+## Dasselbe für den Einlagerer, den es gibt (Stower), gemessen mit play_long.gd ab=1.6 typ=normal gerechnet:
+## in je sechs Schichten im Schnitt 49 statt 27 Aufträge des Personals. store ist angenommen.
+const STOWER := {"store": 0.8, "supply": 1.8}
 ## Ausbauten, die nur beim Selberarbeiten helfen: Der Kaufberater kann sie nicht bewerten. Gekauft wird,
 ## was höchstens diesen Anteil des Geldes kostet.
 const HANDY := 0.3
@@ -133,13 +135,14 @@ func _pass_day(span: float) -> void:
 		return
 	_shift -= Balance.DAY_LENGTH
 	var variety := progress.variety
-	var counted := {&"own": progress.stat(&"own"), &"clean": progress.stat(&"clean"), &"quirks": variety.total()}
-	var value: int = counted[DayRecords.counts(variety.today)] - int(_morning.get(DayRecords.counts(variety.today), 0))
-	var fresh := variety.note(variety.today, value)
-	var medals := DayRecords.medals(variety.today, variety.records.get(variety.today, 0))
-	for at in range(medals - fresh, medals):
-		_note("rekord %s %d" % [variety.today, at], &"stempel")
-	_morning = counted
+	var now := {&"own": progress.stat(&"own"), &"clean": progress.stat(&"clean"), &"quirks": variety.total()}
+	var counted := {}
+	for id: StringName in now:
+		counted[id] = now[id] - int(_morning.get(id, 0))
+	for score in variety.score(counted):
+		for at in range(score.medals - score.fresh, score.medals):
+			_note("rekord %s %d" % [score.day, at], &"stempel")
+	_morning = now
 	variety.next_day(_choose_day())
 
 
@@ -197,9 +200,11 @@ static func packing_time(who: StringName, now: Progress, halls: int) -> float:
 ## Ein eigener Auftrag samt allem, was währenddessen nebenher läuft.
 func _cycle() -> void:
 	var packing := packing_time(player, progress, _halls)
-	var storing: float = float(_type.store) / lerpf(1.0, progress.drive_factor() * progress.fork_factor(), 0.5)
+	var storing: float = float(_type.store) / lerpf(1.0, progress.drive_factor(&"stapler") * progress.fork_factor(&"stapler"), 0.5)
 	var pallets := clampi(progress.count(&"personal"), 1, STORING_MOST)
 	storing *= pallets
+	if progress.count(&"einlagerer"):
+		storing *= 1.0 - float(STOWER.store)
 	if _has_trial:
 		storing *= 1.0 - float(trial.store)
 	var span := (packing + storing) / (1.0 - float(_type.idle))
@@ -277,7 +282,20 @@ func _buy_goods(order: Order) -> void:
 		progress.sell(good, roundi(Goods.in_crates(good, order.lines[good])))
 
 
+## Der laufende eigene Auftrag und alle fertigen: Zeit, Stufe, Paletten, Lohn, Dauer in Sekunden.
+var _job_left := 0
+var _job_size := 1
+var _job_pay := 0.0
+var _job_from := 0.0
+var jobs: Array[Dictionary] = []
+## Wann es eigenes Geld gab, eilige eingeschlossen, und wann jede Lagerstufe erreicht war.
+var payouts: Array[float] = []
+var level_at := {}
+
+
 func _own_order(seconds: float) -> void:
+	if not level_at.has(progress.level):
+		level_at[progress.level] = time
 	var order := _order()
 	var quirk := _quirk_pay(order)
 	progress.streak = progress.streak + 1 if rng.randf() < float(_type.keep) else 1
@@ -288,7 +306,8 @@ func _own_order(seconds: float) -> void:
 	var rush := _rush_left <= 0.0 and progress.stat(&"shipped") >= 2
 	if rush:
 		_rush_left = rng.randf_range(Balance.RUSH_PAUSE.x, Balance.RUSH_PAUSE.y)
-	if rush and rng.randf() < float(_type.rush):
+	var hurried := rush and rng.randf() < float(_type.rush)
+	if hurried:
 		pay *= Balance.RUSH_FACTOR
 		progress.stats[&"rushed"] += 1
 	elif rng.randf() < minf(seconds / Balance.CALL_PAUSE, 1.0) * float(_type.call):
@@ -309,15 +328,35 @@ func _own_order(seconds: float) -> void:
 	pay += Balance.GRIP_PAY * 28.0 * progress.income_factor()
 	progress.stats[&"gripped"] += order.sold()
 	_buy_goods(order)
-	money += pay
 	own_orders += 1
+	# Bezahlt wird der ganze Auftrag, wenn seine letzte Palette dasteht.
+	if hurried:
+		# Ein eiliger kommt zwischendurch dran und zahlt gleich, der große wartet so lange.
+		own_pay += pay
+		progress.ship(order.sold(), roundi(pay * (1.0 + _truck())), true)
+		money += pay * (1.0 + _truck())
+		payouts.append(time)
+		return
+	if _job_left == 0:
+		_job_size = 1 if own_orders == 1 else maxi(Order.smallest_job(progress.level) - 1, 1) if rng.randf() < 0.33 else Order.job_size(progress.level, rng)
+		_job_left = _job_size
+		_job_pay = 0.0
+		_job_from = time - seconds
+	pay *= 1.0 + Balance.JOB_BONUS[_job_size]
 	own_pay += pay
-	progress.ship(order.sold(), roundi(pay * (1.0 + _truck())), true)
-	money += pay * _truck()
+	_job_pay += pay * (1.0 + _truck(_job_size))
+	_job_left -= 1
+	progress.ship(order.sold(), roundi(pay * (1.0 + _truck(_job_size))) if _job_left == 0 else 0, true)
+	if _job_left == 0:
+		progress.earn(roundi(_job_pay - pay * (1.0 + _truck(_job_size))))
+		money += _job_pay
+		payouts.append(time)
+		jobs.append({"time": time, "level": progress.level, "size": _job_size, "pay": _job_pay, "seconds": time - _job_from})
 
 
-func _truck() -> float:
-	return Balance.FULL_TRUCK * progress.variety.effect(&"truck")
+## Der Lkw fährt nach jedem Auftrag ab, meist nicht ganz voll. Eilige Paletten fahren bei einem anderen mit.
+func _truck(size := 1) -> float:
+	return Balance.FULL_TRUCK * minf((size + 0.5) / Truck.CAPACITY, 1.0) * progress.variety.effect(&"truck")
 
 
 ## Kommt eine Besonderheit, und gelingt sie? Je schwerer, desto seltener.
@@ -379,12 +418,13 @@ func _staff(span: float) -> void:
 	for i in people:
 		pace += progress.skill_pace(i)
 	_due += maxf(minf(span * pace * progress.variety.effect(&"staff") / progress.work_time(),
-			span * minf(1.0 / (progress.order_interval() * progress.variety.effect(&"interval")), SUPPLY * (float(trial.supply) if _has_trial else 1.0)) - 1.0), 0.0)
+			span * minf(1.0 / (progress.order_interval() * progress.variety.effect(&"interval")), SUPPLY * (float(trial.supply) if _has_trial else 1.0) * (float(STOWER.supply) if progress.count(&"einlagerer") else 1.0)) - 1.0), 0.0)
 	while _due >= 1.0:
 		_due -= 1.0
 		var order := _order()
 		_buy_goods(order)
-		var pay := _base(order) * (1.0 + _truck())
+		var size := Order.job_size(progress.level, rng)
+		var pay := _base(order) * (1.0 + _truck(size)) * (1.0 + Balance.JOB_BONUS[size])
 		money += pay
 		progress.ship(order.sold(), roundi(pay), false)
 		progress.train(rng.randi_range(0, people - 1), 1)
@@ -417,16 +457,20 @@ func _shop() -> void:
 
 ## Neues zuerst, sonst der Rat des Kaufberaters, dazwischen Handliches.
 func _wish() -> StringName:
-	return wish(progress, money, _type.save, _seen, income_per_minute() / 60.0)
+	return wish(progress, money, _type.save, _seen, income_per_minute() / 60.0, _extras >= 2)
 
 
+## Für den BT kauft niemand etwas, bevor er einen hat.
 ## Auch für den Bot, der dieselben Stunden wirklich spielt (tools/play_long.gd): Beide kaufen gleich ein.
-static func wish(progress: Progress, money: float, save: float, seen: Dictionary, per_second: float) -> StringName:
+static func wish(progress: Progress, money: float, save: float, seen: Dictionary, per_second: float, has_bt := true) -> StringName:
 	for id: StringName in Progress.UPGRADES:
-		if progress.is_open(id) and not seen.has("ausbau %s" % id) and progress.price(id) * save <= money:
+		if progress.is_open(id) and (has_bt or Balance.UPGRADES[id].area != &"bt") and not seen.has("ausbau %s" % id) and progress.price(id) * save <= money:
 			return id
-	for id: StringName in [&"tragen", &"antrieb", &"schuhe", &"hydraulik", &"ruf"]:
-		if progress.is_open(id) and progress.price(id) <= money * HANDY:
+	# Was er bringt, sieht der Kaufberater nicht: Er rechnet, als käme immer genug herein.
+	if progress.is_open(&"einlagerer") and progress.price(&"einlagerer") * save <= money:
+		return &"einlagerer"
+	for id: StringName in [&"tragen", &"ameise_tempo", &"schuhe", &"stapler_hub", &"griff", &"stapler_tempo", &"ruf", &"serie", &"ameise_hub", &"rad_tempo", &"ansporn", &"sprint", &"rutschen", &"ameise_kurve", &"stapler_last", &"bt_tempo", &"bt_hub", &"bt_zug"]:
+		if progress.is_open(id) and (has_bt or Balance.UPGRADES[id].area != &"bt") and progress.price(id) <= money * HANDY:
 			return id
 	return progress.best_buy(roundi(money), per_second)
 

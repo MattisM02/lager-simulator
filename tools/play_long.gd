@@ -8,7 +8,6 @@ extends "res://tools/play_day.gd"
 const Model := preload("res://tools/curve_model.gd")
 ## Kommt er so viele Bilder nicht vom Fleck, zählt das als Hänger, und er geht zurück in den Hauptgang.
 const STUCK := 60 * 30
-const HELPER_PACE := 60 * 30
 const MAIN_WAY := Vector3(0, 0, 7)
 ## Nach so vielen Bildern an einem Auftrag räumt er seine Palette leer und fängt neu an.
 const GIVE_UP := 60 * 300
@@ -32,10 +31,12 @@ var _hung := 0
 var _lowered := 0
 var _to_store := 1
 var _owes := 0
-## "einlagerer": Probe für einen Ausbau, den es noch nicht gibt. Er räumt alle HELPER_PACE Bilder eine Palette weg.
-var _wants_helper := false
-var _helper := false
 var _stored := 0
+var _stowed := 0
+## Zum Vergleich: Der Bot kauft den Einlagerer nicht.
+var _alone := false
+## "ab=1.6": beginnt mit dem Ausbau, den die Rechnung nach so vielen Stunden hat, und genug Geld. Er zieht dann nicht um.
+var _from := 0.0
 ## "gerechnet": Packen und Einlagern dauern so lange wie in tools/curve_model.gd, statt dass er es wirklich tut.
 ## Halle, Personal, Lkw, Ware und Arbeitstage sind trotzdem die echten.
 var _by_sum := false
@@ -59,15 +60,25 @@ func _run() -> void:
 			hours = float(arg.get_slice("=", 1))
 		elif arg.begins_with("saat="):
 			_seed = int(arg.get_slice("=", 1))
-		elif arg == "einlagerer":
-			_wants_helper = true
 		elif arg == "gerechnet":
 			_by_sum = true
+		elif arg.begins_with("ab="):
+			_from = float(arg.get_slice("=", 1))
+		elif arg == "ohne_einlagerer":
+			_alone = true
 		elif arg.begins_with("typ="):
 			_kind = StringName(arg.get_slice("=", 1))
 	_type = TYPES[_kind]
 	_means_of = Model.PLAYERS[_kind]
-	await _open({})
+	var start := {}
+	if _from > 0.0:
+		var model := Model.new(_kind, _seed)
+		model.run(_from)
+		model.progress.owned.erase(&"einlagerer")
+		start = model.progress.to_save()
+	await _open(start)
+	if _from > 0.0:
+		_game.money = int(Balance.UPGRADES[&"einlagerer"].base) * 10
 	while _clock < hours * 3600.0 * 60.0:
 		_clock += 1
 		if _clock % 60 == 0 and _game.day.is_working() and not _game.day.is_over():
@@ -83,12 +94,10 @@ func _run() -> void:
 				_reckon()
 			else:
 				_turn()
-		if _helper and _clock % HELPER_PACE == 0 and _game.day.is_working() and not _game.day.is_over():
-			_store_one()
 		if _clock % 60 == 0 and _game.day.is_working():
 			_order_goods()
 			_shop()
-			if Model.wants_to_move(_game.progress) and _player.carried.is_empty():
+			if _from == 0.0 and Model.wants_to_move(_game.progress) and _player.carried.is_empty():
 				await _move_on()
 		await physics_frame
 	_release()
@@ -119,7 +128,6 @@ func _open(progress: Dictionary) -> void:
 		if id != &"normal":
 			_new("tag %s" % id))
 	_extras = 0
-	_helper = false
 	_begun = _clock
 	_shipped = now.stat(&"own")
 	_game.crew._grid.scan(_game.hall.floor_rect())
@@ -267,7 +275,7 @@ func _turn() -> void:
 
 
 func _storing_time() -> float:
-	return float(_means_of.store) / lerpf(1.0, _game.progress.drive_factor() * _game.progress.fork_factor(), 0.5)
+	return float(_means_of.store) / lerpf(1.0, _game.progress.drive_factor(&"stapler") * _game.progress.fork_factor(&"stapler"), 0.5)
 
 
 func _fresh() -> Pallet:
@@ -334,7 +342,11 @@ func _pack(order: Order, span: float) -> void:
 		order.bond *= Balance.RARE_PAY[order.rare_tier]
 		variety.win_rare(order.rare, order.rare_tier)
 	_game.progress.drive("Ameise", 45.0)
-	_game._settle_order(order, MAIN_WAY, true)
+	if order.job:
+		_game._count_streak(order)
+		_game.jobs.stage_by_staff(order, true)
+	else:
+		_game._settle_order(order, MAIN_WAY, true)
 
 
 func _store_one() -> void:
@@ -414,11 +426,6 @@ func _shop() -> void:
 				_game.add_vehicle(LongJack.new(), Vector3(7.5, 0, 7), 0.0)
 		_new("anschaffung " + id)
 		_extras += 1
-	var helper: Dictionary = Model.TRIALS.einlagerer
-	if _wants_helper and not _helper and progress.level >= int(helper.level) and _game.money >= int(helper.price):
-		_game.money -= int(helper.price)
-		_helper = true
-		_new("probe einlagerer")
 	var rate := 0.0
 	for one in _rates:
 		rate += one / _rates.size()
@@ -427,6 +434,8 @@ func _shop() -> void:
 	if _rates.size() > 600:
 		_rates.pop_front()
 	var wish := Model.wish(progress, _game.money, _means_of.save, _seen_news, rate)
+	if wish == &"einlagerer" and _alone:
+		wish = &""
 	if wish and _game.money >= progress.price(wish) * float(_means_of.save) and _game.buy_upgrade(wish):
 		_new("ausbau %s" % wish)
 
@@ -460,8 +469,10 @@ func _tell() -> void:
 		for good: StringName in order.lines:
 			if order.helper < 0 and there.get(good, 0) < order.lines[good]:
 				lacking[good] = "%d von %d" % [there.get(good, 0), order.lines[good]]
-	print("  Eingelagert %d, offen %d, unterwegs %s, es fehlt %s" % [_stored, _game.orders.size(), _game._reserved.values(), lacking])
+	var stowed := now.stat(&"stowed")
+	print("  Eingelagert %d, vom Einlagerer %d, offen %d, unterwegs %s, es fehlt %s" % [_stored, stowed - _stowed, _game.orders.size(), _game._reserved.values(), lacking])
 	_stored = 0
+	_stowed = stowed
 	print("  Wareneingang %d frei, neu %d, %d s ohne Ware" % [_game.free_inbound_slots().size(), get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size(), _sold_out / 60])
 	print("STAND %.2f h  Konto %d  Stufe %d  Sterne %d  je Minute %d  eigene %d (%.0f s)  Personal %d Leute %d Aufträge  Reihen %d  Ware %s" % [
 			_clock / 216000.0, _game.money, now.level, now.stars, (now.stat(&"earned") - int(_mark.earned)) / 10, now.stat(&"own") - int(_mark.own), sum / maxi(_spans.size(), 1),

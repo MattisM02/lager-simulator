@@ -652,16 +652,16 @@ func test_handling_guide_after_ordering() -> void:
 	check(step.text == "Wareneingang voll: Gabelstapler holen und einlagern" and step.at.is_finite(), "voll: %s" % step)
 
 
-## „Q  drehen“ mitten im Hinweis heißt auf dem Gamepad anders.
+## „R  drehen“ mitten im Hinweis heißt auf dem Gamepad anders.
 func test_handling_second_key_is_named_for_the_pad() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
-	var text := "E  Mehl abstellen   ·   Q  drehen"
+	var text := "E  Mehl abstellen   ·   R  drehen"
 	check(hud._second_key(text) == text, "Tastatur: %s" % hud._second_key(text))
 	_pad(JOY_BUTTON_DPAD_LEFT, true)
 	_pad(JOY_BUTTON_DPAD_LEFT, false)
 	await physics_frames(2)
-	check(Pad.active and "Q" not in hud._second_key(text) and Pad.cap("Q") in hud._second_key(text), "Gamepad: %s" % hud._second_key(text))
+	check(Pad.active and "R  " not in hud._second_key(text) and Pad.cap("turn_pack") in hud._second_key(text), "Gamepad: %s" % hud._second_key(text))
 
 
 ## Der Stapel zwischen den Warenausgängen: von beiden Enden zu greifen, der Wegweiser schickt nach dem Verladen dorthin,
@@ -725,9 +725,9 @@ func test_handling_only_held_curves_slow_down() -> void:
 		jack.global_transform = Transform3D(Basis.IDENTITY, FREE)
 		jack.drive(1.0, 1.0, false, 1.0 / 60)
 		worst = maxf(worst, jack.force)
-	check(worst < Balance.ROUGH_RIDE, "Schon die Kurve rüttelt: %.1f" % worst)
+	check(worst < Balance.RIDE_MOST * Balance.RIDE_UNBONDED, "Schon die Kurve rüttelt: %.1f" % worst)
 	jack.drive(0.0, 1.0, true, 1.0 / 60)
-	check(jack.force > Balance.ROUGH_RIDE, "Vollbremsung in der Kurve rüttelt nicht: %.1f" % jack.force)
+	check(jack.force > Balance.RIDE_MOST * Balance.RIDE_UNBONDED, "Vollbremsung in der Kurve rüttelt nicht: %.1f" % jack.force)
 
 
 ## Der Stick zielt in der Mitte ruhig und dreht bei vollem Ausschlag nach kurzer Zeit schneller.
@@ -807,7 +807,7 @@ func test_handling_staff_steps_aside_for_a_thrown_crate() -> void:
 func test_handling_call_upgrade_waits_for_its_level() -> void:
 	await _start()
 	var progress := _game.progress
-	progress.owned[&"tragen"] = Progress.UPGRADES[&"tragen"].max
+	progress.owned[&"ameise_tempo"] = 1
 	_game.money = 200000
 	for step in 3:
 		progress.level = [7, 12, 17][step] - 1
@@ -947,10 +947,12 @@ func test_handling_takes_back_what_is_wrong() -> void:
 		pallet.crates.assign([&"aepfel", &"aepfel", &"zitronen", &"aepfel", &"zitronen", &"aepfel"])
 		pallet._refresh()
 		await _stand(FREE + Vector3(-1.4, 0, 0.8))
-		_look_at(pallet.global_position + Vector3.UP * 0.4)
-		await physics_frames(3)
-		check(_player.prompt().begins_with("E  %s zurücknehmen" % Goods.title(&"zitronen")), _player.prompt())
-		await _press(pad, KEY_E, JOY_BUTTON_X)
+		# Ein Druck nimmt die Kiste, die man ansieht: erst die obere falsche, dann die untere.
+		for i: int in [4, 2]:
+			_look_at((pallet.global_transform * pallet._place_of(i)).origin + Vector3.UP * 0.12)
+			await physics_frames(3)
+			check(_player.prompt().begins_with("E  %s zurücknehmen" % Goods.title(&"zitronen")), _player.prompt())
+			await _press(pad, KEY_E, JOY_BUTTON_X)
 		check(_player.carried == ([&"zitronen", &"zitronen"] as Array[StringName]), "in der Hand: %s" % [_player.carried])
 		check(pallet.crates == ([&"aepfel", &"aepfel", &"aepfel", &"aepfel"] as Array[StringName]), "auf der Palette: %s" % [pallet.crates])
 	var home := _pallet(FREE + Vector3(-3.5, 0, 0.8), &"zitronen", 4)

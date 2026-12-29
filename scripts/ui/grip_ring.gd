@@ -30,6 +30,7 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	_draw_breath()
+	_draw_swing()
 	if _chain < (1 if _driving else 2):
 		return
 	var middle := Vector2(size.x / 2, size.y - 112.0)
@@ -39,6 +40,18 @@ func _draw() -> void:
 	draw_arc(middle, radius, -PI / 2, -PI / 2 + TAU * left, 48, Ui.ACCENT, 3.0, true)
 	var text := Ui.times(_game.tour_factor()) if _driving else "×%d" % _chain
 	Ui.write(self, text, Rect2(middle - Vector2(radius, radius), Vector2(radius, radius) * 2), HORIZONTAL_ALIGNMENT_CENTER, Ui.BODY, Ui.ACCENT, Ui.font(Ui.BOLD))
+
+
+## Wie weit zum Wurf ausgeholt ist. In der Ich-Ansicht wächst dafür der Zielpunkt, sonst steht es über der Tastenanzeige.
+func _draw_swing() -> void:
+	var power := _game.player.throwing.power()
+	if power <= 0.0 or _game.player.rig.is_in_eyes():
+		return
+	const WIDE := 150.0
+	var from := Vector2((size.x - WIDE) / 2, size.y - 76.0)
+	draw_style_box(Ui.box(Color(0.04, 0.05, 0.07, 0.75), 3), Rect2(from, Vector2(WIDE, 6)))
+	if power > 0.02:
+		draw_style_box(Ui.box(Ui.ACCENT, 2), Rect2(from + Vector2(1, 1), Vector2((WIDE - 2) * power, 4)))
 
 
 ## Puste ganz unten in der Mitte, nur solange welche fehlt.

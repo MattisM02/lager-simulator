@@ -1,6 +1,6 @@
 extends SceneTree
 ## Fotografiert, wie Besonderheiten von Aufträgen und Tagen angezeigt werden:
-##   godot --path . --audio-driver Dummy --screen 1 -s res://tools/quirk_pictures.gd -- <Ordner> [en]
+##   godot --path . --audio-driver Dummy --screen 1 -s res://tools/quirk_pictures.gd -- <Ordner> [en] [doppeltage]
 
 var _game: Game
 var _folder := ""
@@ -20,6 +20,10 @@ func _run() -> void:
 	root.add_child(_game)
 	Words.use(1 if "en" in OS.get_cmdline_user_args() else 0)
 	await _wait(1.5)
+	if "doppeltage" in OS.get_cmdline_user_args():
+		await _show_twins()
+		quit()
+		return
 	var first := _order(41, 0, {&"gurken": 8, &"aepfel": 12, &"zitronen": 8}, [[&"folge", 1], [&"ruhig", 0]])
 	first.quirk(&"folge").goods.assign([&"gurken", &"aepfel"])
 	first.sort_lines({})
@@ -83,6 +87,39 @@ func _show_collection() -> void:
 			"goal": {"focus": &"tempo", "done": 4, "target": 3, "bonus": 1120}, "record": {"day": &"ernte", "value": 6, "medals": 2, "fresh": 1, "pay": 2240}})
 	await _wait(1.2)
 	await _shot("n_bilanz")
+	hud._day.is_open = false
+	hud._day._shade.hide()
+	await _show_twins()
+
+
+## Doppeltage: zur Wahl am Morgen, in der Bilanz und in der Sammlung.
+func _show_twins() -> void:
+	var hud: Hud = _game.get_node("Hud")
+	var variety := _game.progress.variety
+	for id: StringName in Variety.DAYS:
+		variety.seen[id] = true
+	variety.seen[&"ernte+glas"] = true
+	variety.seen[&"grossmarkt+kunststueck"] = true
+	variety.seen[&"allein+weile"] = true
+	variety.seen[&"andrang+sonder"] = true
+	variety.records.merge({&"ernte+glas": 2, &"allein+weile": 1})
+	hud._meeting.ids.assign([&"grossmarkt+kunststueck", &"ernte+glas", &"saison"])
+	hud._meeting._fill()
+	hud._meeting.show()
+	hud._meeting._panel.modulate.a = 1.0
+	await _wait(0.4)
+	await _shot("o_doppeltag_wahl")
+	hud._meeting.hide()
+	hud._day.open({"number": 92, "before": {"earned": 9000}, "earned": 11200, "shipped": 31, "own": 6, "crates": 740,
+			"goal": {"focus": &"tempo", "done": 4, "target": 3, "bonus": 1120}, "record": {"day": &"ernte+glas", "value": 2, "medals": 2, "fresh": 1, "pay": 2240}})
+	await _wait(1.2)
+	await _shot("p_doppeltag_bilanz")
+	hud._day.is_open = false
+	hud._day._shade.hide()
+	hud._shop.open()
+	hud._shop._show_page(3)
+	await _wait(0.6)
+	await _shot("q_doppeltag_sammlung")
 
 
 ## Die Eigenheit des nächsten Standorts in der Rückfrage zum Umzug.

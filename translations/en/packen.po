@@ -37,8 +37,11 @@ msgstr "Put the packs on %s"
 msgid "Reinigungsplatz freihalten"
 msgstr "Keep the cleaning bay clear"
 
-msgid "Packung drehen"
-msgstr "Turn pack"
+msgid "Ware drehen"
+msgstr "Turn goods"
+
+msgid "Wieder nehmen"
+msgstr "Take back"
 
 msgid "E  Scherben aufheben"
 msgstr "E  Pick up shards"
@@ -46,8 +49,8 @@ msgstr "E  Pick up shards"
 msgid "%s  %s wieder nehmen"
 msgstr "%s  Take back %s"
 
-msgid "   ·   Q  drehen"
-msgstr "   ·   Q  turn"
+msgid "   ·   R  drehen"
+msgstr "   ·   R  turn"
 
 msgid "liegt kaum auf"
 msgstr "barely supported"
@@ -272,16 +275,16 @@ msgid "Taschentücher"
 msgstr "Tissues"
 
 msgid "Waschpulver"
-msgstr "Washing powder"
+msgstr "Detergent"
 
 msgid "Waschen und Putzen"
 msgstr "Laundry and cleaning"
 
 msgid "Waschmittel"
-msgstr "Liquid detergent"
+msgstr "Laundry gel"
 
 msgid "Spülmittel"
-msgstr "Washing-up liquid"
+msgstr "Dish soap"
 
 msgid "Müllbeutel"
 msgstr "Bin bags"

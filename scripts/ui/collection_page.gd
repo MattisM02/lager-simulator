@@ -1,8 +1,10 @@
 class_name CollectionPage
 extends VBoxContainer
-## Die Sammlung im Laden: Stempel seltener Kunden und die Rekorde der besonderen Tage. Was noch fehlt, bleibt blass.
+## Die Sammlung im Laden: Stempel seltener Kunden, die Rekorde der besonderen Tage und die Doppeltage. Was noch fehlt, bleibt blass.
 
 const COLUMNS := 6
+## So viele Doppeltage passen darunter: die, denen am wenigsten fehlt.
+const TWINS := 3
 
 
 class Tile extends PanelContainer:
@@ -10,6 +12,7 @@ class Tile extends PanelContainer:
 	var _name: Label
 	var _below: Label
 	var _stars: Array[Glyph] = []
+	var _row: HBoxContainer
 
 	func _init() -> void:
 		size_flags_horizontal = SIZE_EXPAND_FILL
@@ -19,6 +22,7 @@ class Tile extends PanelContainer:
 		_name.clip_text = true
 		_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var row := Ui.row(lines, 2)
+		_row = row
 		for i in Rarities.MEDALS.size():
 			_stars.append(Glyph.new(&"stern", STAR))
 			_stars[i].size_flags_vertical = SIZE_SHRINK_CENTER
@@ -26,7 +30,19 @@ class Tile extends PanelContainer:
 		Ui.spring(row)
 		_below = Ui.label(row, Ui.SMALL, Ui.MUTED)
 
+	## Ein Fragezeichen steht allein in der Mitte, ohne Sterne und ohne dass die Kachel schrumpft.
+	func show_unknown() -> void:
+		_name.custom_minimum_size.y = _name.get_line_height() + 1 + _row.get_combined_minimum_size().y
+		_name.text = "?"
+		_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		Ui.tint(_name, Color(Ui.MUTED, 0.3))
+		_row.hide()
+
 	func show_state(title: String, medals: int, below := "") -> void:
+		_name.custom_minimum_size.y = 0
+		_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_row.show()
 		_name.text = title
 		Ui.tint(_name, Ui.TEXT if medals > 0 else Ui.MUTED)
 		_below.text = below
@@ -39,6 +55,9 @@ var _rare_sum: Label
 var _day_sum: Label
 var _rare := {}
 var _days := {}
+var _twins: Array[Tile] = []
+var _twin_head: Control
+var _twin_sum: Label
 var _shown := 0
 
 
@@ -56,6 +75,13 @@ func _init() -> void:
 		if DayRecords.has(id):
 			_days[id] = Tile.new()
 			grid.add_child(_days[id])
+	_twin_sum = _head("Doppeltage")
+	_twin_head = _twin_sum.get_parent()
+	grid = _grid()
+	grid.columns = TWINS
+	for i in TWINS:
+		_twins.append(Tile.new())
+		grid.add_child(_twins[i])
 
 
 func _head(text: String) -> Label:
@@ -92,5 +118,28 @@ func refresh(progress: Progress) -> void:
 		sum += have
 		# Einen Tag, den es noch nie gab, verrät die Sammlung nicht.
 		# Bei „Zu Gast: …“ reicht hier der Ort.
-		(_days[id] as Tile).show_state(tr(Variety.DAYS[id].name).get_slice(": ", tr(Variety.DAYS[id].name).get_slice_count(": ") - 1) if variety.seen.has(id) else "?", have, str(best) if best > 0 else "")
+		if variety.seen.has(id):
+			var title := tr(Variety.DAYS[id].name)
+			(_days[id] as Tile).show_state(title.get_slice(": ", title.get_slice_count(": ") - 1), have, str(best) if best > 0 else "")
+		else:
+			(_days[id] as Tile).show_unknown()
+	for id: StringName in _days:
+		(_days[id] as Tile).tooltip_text = Briefing.whole(id, 1) if variety.seen.has(id) else ""
 	_day_sum.text = "%d / %d" % [sum, _days.size() * Rarities.MEDALS.size()]
+	_show_twins(variety)
+
+
+func _show_twins(variety: Variety) -> void:
+	var met := variety.seen.keys().filter(func(id: StringName) -> bool: return Variety.is_twin(id) and Variety.is_day(id))
+	var best := func(id: StringName) -> int: return variety.records.get(id, 0)
+	_twin_head.visible = not met.is_empty()
+	_twin_sum.text = tr("%d Marken aus %d Paaren") % [met.reduce(func(sum: int, id: StringName) -> int: return sum + best.call(id), 0), met.size()]
+	# Angefangene zuerst, ganz Geschafftes zuletzt.
+	var open := met.filter(func(id: StringName) -> bool: return best.call(id) < Rarities.MEDALS.size())
+	open.reverse()
+	open.sort_custom(func(one: StringName, other: StringName) -> bool: return best.call(one) > best.call(other))
+	open.append_array(met.filter(func(id: StringName) -> bool: return id not in open))
+	for i in _twins.size():
+		_twins[i].visible = i < open.size()
+		if _twins[i].visible:
+			_twins[i].show_state(Variety.day_name(open[i]), best.call(open[i]))

@@ -11,7 +11,6 @@ const BADGE_FAR := 11.0
 const BADGE_FULL := 4.0
 const BADGE_SIZE := 0.13
 
-const BOOST := Balance.BOOST
 const BOOST_REST := Balance.BOOST_REST
 const BOOST_PACE := Balance.BOOST_PACE
 ## So lange steht ein Satz über dem Kopf, und so lange bewegt sich dabei der Mund (Sekunden).
@@ -71,6 +70,8 @@ var _bar := MeshInstance3D.new()
 static var _bar_material: ShaderMaterial
 ## Restzeit des Ansporns und bis zum nächsten.
 var boost := 0.0
+## So lange hält das Anspornen, Crew setzt es nach dem Ausbau Teamgeist.
+var boost_time := Balance.BOOST
 var _boost_rest := 0.0
 ## Über dem Kopf: angespornt, oder in der Planung unter der Maus.
 var _spur: Label3D
@@ -264,8 +265,8 @@ func celebrate() -> void:
 
 
 func cheer() -> void:
-	boost = BOOST
-	_boost_rest = BOOST + BOOST_REST
+	boost = boost_time
+	_boost_rest = boost_time + BOOST_REST
 
 
 ## Name, ab Stufe 2 mit Stufe.
@@ -397,12 +398,25 @@ func _give_up_if_stuck() -> void:
 
 
 func _show_hands() -> void:
+	var carried: Array[StringName] = []
+	for i in mini(_held, _hands.size()):
+		carried.append(_good)
+	var pose := HoldPose.of(carried)
+	_avatar.hugs = carried and Goods.is_pack(_good)
+	_avatar.strain = move_toward(_avatar.strain, pose.lean if carried else 0.0, get_physics_process_delta_time() * 0.4)
 	for i in _hands.size():
 		_hands[i].visible = i < _held
-		if i < _held:
-			_hands[i].mesh = Goods.crate_mesh(_good)
-			_hands[i].transform = Transform3D(Basis.IDENTITY, Vector3(0, 0.95, -0.52)) * Transform3D(Basis.IDENTITY, Stack.cell(_good, i)) if Goods.is_pack(_good) \
-					else _crate_in_hand(i)
+	if carried.is_empty():
+		return
+	var places := HoldPose.places(carried, pose)
+	for i in carried.size():
+		_hands[i].mesh = Goods.crate_mesh(_good)
+		_hands[i].transform = places[i].translated(Vector3.UP * pose.height)
+	var rests := HoldPose.hands(pose, HoldPose.box(carried, pose))
+	for rest in rests:
+		if rest:
+			rest.at = (rest.at as Transform3D).translated(Vector3.UP * pose.height)
+	_avatar.hold(rests)
 
 
 ## Kopfdrehung zu dem, dem man zuhört.
@@ -412,10 +426,6 @@ func _head_turn(delta: float) -> float:
 		goal = clampf(angle_difference(rotation.y, atan2(position.x - heeds.x, position.z - heeds.z)), -1.0, 1.0)
 	_head = lerpf(_head, goal, 1.0 - exp(-5.0 * delta))
 	return _head
-
-
-static func _crate_in_hand(i: int) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0, 0.95 + i / 2 * Goods.CRATE_SIZE.y, -0.52 - i % 2 * (Goods.CRATE_SIZE.x + 0.01)))
 
 
 static func make_tag(parent: Node, at: Vector3) -> Label3D:

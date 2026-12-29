@@ -230,7 +230,7 @@ func tick(delta: float, money: int) -> void:
 		if running:
 			_pop(_streak, 1.12)
 	if running:
-		_streak_time.show_value(snappedf(progress.streak_left / Progress.STREAK_TIME, 0.004), false)
+		_streak_time.show_value(snappedf(progress.streak_left / progress.streak_time(), 0.004), false)
 		if ceili(progress.streak_left) != _streak_seconds:
 			_streak_seconds = ceili(progress.streak_left)
 			_streak_factor.text = "×" + Words.decimal(progress.streak_factor())

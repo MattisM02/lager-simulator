@@ -17,6 +17,8 @@ var _pallet: Pallet
 var _left := INF
 var _lean := 0.0
 var _time := 0.0
+## Block -> [noch so viel zu hoch (m), Falltempo], wenn unter ihm etwas herausgezogen wurde.
+var _slips := {}
 
 
 func _init(pallet: Pallet) -> void:
@@ -34,6 +36,34 @@ func wake() -> void:
 	set_process(true)
 	if _pallet.stack == null or _pallet.stack.risk() < 1.0:
 		_left = INF
+
+
+## Diese Blöcke rutschen um so viele Meter nach.
+func slip(drops: Dictionary) -> void:
+	for piece: Stack.Piece in drops:
+		if drops[piece] > 0.001:
+			_slips[piece] = Vector2(drops[piece], 0.0)
+	if _slips:
+		_show({})
+		set_process(true)
+
+
+## Zeigt die Neigung und dazu, was noch nachrutscht.
+func _show(tilts: Dictionary) -> void:
+	for piece: Stack.Piece in _slips:
+		tilts[piece] = Transform3D(Basis.IDENTITY, Vector3.UP * _slips[piece].x) * (tilts.get(piece, Transform3D.IDENTITY) as Transform3D)
+	_pallet.bend(tilts)
+
+
+func _fall(delta: float) -> void:
+	for piece: Stack.Piece in _slips.keys():
+		var slip: Vector2 = _slips[piece]
+		slip.y += 9.81 * delta
+		slip.x -= slip.y * delta
+		_slips[piece] = slip
+		if slip.x <= 0.0:
+			_slips.erase(piece)
+			PackNoises.hit(_pallet.get_parent(), piece.good, _pallet.global_transform * piece.at, Balance.SET_DOWN)
 
 
 ## Rempler und ruppiges Fahren. Nur was ohnehin wackelt, schaukelt sich auf.
@@ -54,30 +84,35 @@ func _worst() -> Stack.Piece:
 	var result: Stack.Piece = null
 	if _pallet.stack:
 		for piece in _pallet.stack.pieces:
-			if result == null or piece.risk > result.risk:
+			if result == null or piece.loose and not result.loose or piece.risk > result.risk and piece.loose == result.loose:
 				result = piece
 	return result
 
 
 func _process(delta: float) -> void:
+	var slipping := not _slips.is_empty()
+	_fall(delta)
 	var worst := _worst()
 	var tilt := _pallet.stack.tilt() if worst else 0.0
 	# Kippt eher die ganze Palette oder nur ein Teil?
-	var whole := worst != null and tilt >= 0.5 and tilt >= worst.risk
+	var whole := worst != null and tilt >= 0.5 and tilt >= worst.risk and not worst.loose
 	var risk := maxf(worst.risk, tilt) if worst else 0.0
 	if risk < 0.5:
 		swing = 0.0
 		_over = 0.0
 		_mark.hide()
-		if _lean > 0.0:
+		if _lean > 0.0 or slipping:
 			_lean = 0.0
-			_pallet.bend({})
-		set_process(false)
+			_show({})
+		set_process(not _slips.is_empty())
 		return
 	_time += delta
 	swing = maxf(swing - delta * Balance.SWING_CALM, 0.0)
 	if risk >= 1.0 and _left == INF:
 		_left = Stack.rules().delay
+	if worst.loose:
+		# In der Luft hält nichts: Das fällt gleich.
+		_left = minf(_left, Balance.LOOSE_DELAY)
 	_left -= delta
 	_over = _over + delta if swing >= 1.0 else 0.0
 	if _left <= 0.0 or _over >= Stack.rules().rescue:
@@ -95,9 +130,9 @@ func _process(delta: float) -> void:
 	if moving:
 		PackNoises.wobble(_pallet.get_parent(), _pallet.global_position + Vector3.UP, near)
 	var tilts := _bent(null if whole else worst, _lean * (1.0 + (0.45 * sin(_time * 7.0) if moving else 0.0)))
-	_pallet.bend(tilts)
+	_show(tilts)
 	_show_mark(null if whole else worst, near if moving else 0.0, tilts.get(_pallet.stack.pieces[0] if whole else worst, Transform3D.IDENTITY))
-	if not moving and absf(_lean - goal) < 0.0005:
+	if not moving and _slips.is_empty() and absf(_lean - goal) < 0.0005:
 		set_process(false)
 
 

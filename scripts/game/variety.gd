@@ -114,7 +114,7 @@ static var guest := -1
 
 func start(value: int) -> void:
 	seed_value = value
-	guest = DAYS[today].get("guest", -1)
+	guest = day_data(today).get("guest", -1)
 
 
 ## Der Zufall für genau diesen Zweck und diese Nummer.
@@ -125,6 +125,82 @@ func _dice(what: String, number: int) -> RandomNumberGenerator:
 
 
 # --- Tage --------------------------------------------------------------------------------------
+
+
+## Zwei besondere Tage auf einmal heißen wie beide zusammen: „ernte+glas“.
+static func parts(id: StringName) -> PackedStringArray:
+	return String(id).split("+")
+
+
+static func is_twin(id: StringName) -> bool:
+	return "+" in id
+
+
+static func is_day(id: StringName) -> bool:
+	return Array(parts(id)).all(func(part: String) -> bool: return DAYS.has(StringName(part)))
+
+
+## Die Zeile aus DAYS. Beim Doppeltag gelten beide: Faktoren malnehmen sich, alles andere kommt dazu.
+static func day_data(id: StringName) -> Dictionary:
+	if DAYS.has(id):
+		return DAYS[id]
+	if not _twins.has(id):
+		var both := parts(id)
+		var first: Dictionary = DAYS[StringName(both[0])]
+		var second: Dictionary = DAYS[StringName(both[1])]
+		var result: Dictionary = first.merged(second)
+		result.effects = first.effects.duplicate()
+		for key: StringName in second.effects:
+			result.effects[key] = result.effects.get(key, 1.0) * second.effects[key]
+		_twins[id] = result
+	return _twins[id]
+
+
+static var _twins := {}
+
+
+## Wie er in der Sprache des Spielers heißt.
+static func day_name(id: StringName) -> String:
+	return " + ".join(Array(parts(id)).map(func(part: String) -> String: return Words.of(DAYS[StringName(part)].name)))
+
+
+## Passen diese beiden zusammen? Nur, wenn sie Verschiedenes zählen: Sonst wäre das eine mit dem anderen schon geschafft.
+static func _fits(one: StringName, other: StringName) -> bool:
+	return DayRecords.has(one) and DayRecords.has(other) and DayRecords.counts(one) != DayRecords.counts(other) \
+			and not (DAYS[one].has("guest") and DAYS[other].has("guest"))
+
+
+## Der Doppeltag, der als Nächstes neu dazukommt, oder leer. Die Reihenfolge ist in jedem Spiel eine andere.
+func _next_twin() -> StringName:
+	var known := DAYS.keys().filter(func(id: StringName) -> bool: return seen.has(id) and not _is_home(id))
+	var open: Array[StringName] = []
+	for i in known.size():
+		for k in range(i + 1, known.size()):
+			var id := StringName("%s+%s" % [known[i], known[k]])
+			if not seen.has(id) and _fits(known[i], known[k]):
+				open.append(id)
+	return open[_dice("doppeltag", twins_seen()).randi_range(0, open.size() - 1)] if open else &""
+
+
+func twins_seen() -> int:
+	return seen.keys().filter(func(id: StringName) -> bool: return is_twin(id) and is_day(id)).size()
+
+
+## Doppeltage, die heute dazugehören: der nächste neue, sobald er fällig ist, sonst ab und zu einer, dem noch Marken fehlen.
+func _twins_for(number: int) -> Array[StringName]:
+	if number < Balance.TWIN_AFTER:
+		return []
+	if twins_seen() <= (number - Balance.TWIN_AFTER) / Balance.TWIN_EVERY:
+		var next: Array[StringName] = [_next_twin()]
+		next.erase(&"")
+		return next
+	var open := seen.keys().filter(func(id: StringName) -> bool:
+		return is_twin(id) and is_day(id) and DayRecords.medals(id, records.get(id, 0)) < Rarities.MEDALS.size() \
+				and not Array(parts(id)).any(func(part: String) -> bool: return _is_home(StringName(part))))
+	var dice := _dice("nochmal", number)
+	if open.is_empty() or dice.randf() >= Balance.TWIN_AGAIN:
+		return []
+	return [open[dice.randi_range(0, open.size() - 1)]]
 
 
 ## Was an diesem Tag zur Wahl stünde, lauter Verschiedenes; das Erste gilt, wenn niemand wählt.
@@ -148,8 +224,9 @@ func offers(number: int, count := 3) -> Array[StringName]:
 		if id != &"normal" and not seen.has(id) and id not in result:
 			result.append(id)
 			break
+	result.append_array(_twins_for(number))
 	var dice := _dice("tag", number)
-	while result.size() < count and result.size() < open.size():
+	while result.size() < count and open.any(func(id: StringName) -> bool: return id not in result):
 		var id := open[dice.randi_range(0, open.size() - 1)]
 		if id not in result:
 			result.append(id)
@@ -166,11 +243,11 @@ func begin_day(number: int, choice := &"", by_clock := false) -> void:
 	clocked = by_clock
 	day = number
 	day_left = Balance.VARIETY_DAY
-	today = choice if DAYS.has(choice) else offers(number, 1)[0]
+	today = choice if is_day(choice) else offers(number, 1)[0]
 	if not seen.has(today):
 		fresh_day = number
 	seen[today] = true
-	guest = DAYS[today].get("guest", -1)
+	guest = day_data(today).get("guest", -1)
 	day_began.emit(today)
 
 
@@ -196,7 +273,7 @@ var moment := {}
 
 ## Womit der heutige Tag, der Schwerpunkt und der Standort diesen Wert malnehmen.
 func effect(key: StringName) -> float:
-	return DAYS[today].effects.get(key, 1.0) * place(&"effects", {}).get(key, 1.0) * focus.get(key, 1.0) * moment.get(key, 1.0)
+	return day_data(today).effects.get(key, 1.0) * place(&"effects", {}).get(key, 1.0) * focus.get(key, 1.0) * moment.get(key, 1.0)
 
 
 ## Eine Angabe aus PLACES: für Site.LIST[index], ohne index für heute und hier.
@@ -208,7 +285,7 @@ static func place(key: StringName, otherwise: Variant, index := -1) -> Variant:
 
 ## Das Tor, zu dem heute alles geht, oder −1.
 func one_gate() -> int:
-	return _dice("tor", day).randi_range(0, Hall.OUTBOUND_GATES.size() - 1) if DAYS[today].has("one_gate") else -1
+	return _dice("tor", day).randi_range(0, Hall.OUTBOUND_GATES.size() - 1) if day_data(today).has("one_gate") else -1
 
 
 # --- Aufträge ----------------------------------------------------------------------------------
@@ -226,8 +303,8 @@ func dress(order: Order, own: int, taken := 0) -> bool:
 	var open := QUIRKS.keys().filter(func(id: StringName) -> bool: return (own >= int(QUIRKS[id].after) or id == local) and _suits(id, order))
 	if taken >= Balance.QUIRK_MOST or open.is_empty():
 		return false
-	if DAYS[today].get("quirk", &"") in open:
-		open = [DAYS[today].quirk]
+	if day_data(today).get("quirk", &"") in open:
+		open = [day_data(today).quirk]
 	elif local in open and dice.randf() < Balance.PLACE_SHARE:
 		open = [local]
 	var fresh := open.filter(func(id: StringName) -> bool: return not seen.has(id))
@@ -235,7 +312,7 @@ func dress(order: Order, own: int, taken := 0) -> bool:
 		return false
 	var ids: Array = [fresh[0] if fresh else open[dice.randi_range(0, open.size() - 1)]]
 	var pairs := PAIRS.filter(func(pair: Dictionary) -> bool: return total() >= int(pair.after) and (pair.ids as Array).all(_suits.bind(order)))
-	if fresh.is_empty() and pairs and not DAYS[today].has("quirk"):
+	if fresh.is_empty() and pairs and not day_data(today).has("quirk"):
 		var new_pairs := pairs.filter(func(pair: Dictionary) -> bool: return not seen.has(_pair_name(pair.ids)))
 		if new_pairs or dice.randf() < Balance.QUIRK_PAIRS:
 			ids = (new_pairs[0] if new_pairs else pairs[dice.randi_range(0, pairs.size() - 1)]).ids
@@ -288,6 +365,23 @@ func note(id: StringName, value: int) -> int:
 	return DayRecords.medals(id, records[id]) - had
 
 
+## Der Tag ist um: counted sagt, was heute zusammenkam (Zähler aus DayRecords.COUNTS -> Zahl). Je Rekord, für den er zählt,
+## {day, value, medals, fresh, better}. Ein Doppeltag zählt für beide Tage und dazu als Ganzes, das steht dann vorn.
+func score(counted: Dictionary) -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	var all := parts(today)
+	if is_twin(today):
+		all.insert(0, today)
+	for part in all:
+		var id := StringName(part)
+		if not DayRecords.has(id):
+			continue
+		var value := DayRecords.value_of(id, counted)
+		var old: int = records.get(id, 0)
+		result.append({"day": id, "value": value, "fresh": note(id, value), "medals": DayRecords.medals(id, value), "better": value > old})
+	return result
+
+
 func _suits(id: StringName, order: Order) -> bool:
 	return QUIRKS[id].get("only", order.kind()) == order.kind()
 
@@ -299,7 +393,7 @@ func _pair_name(ids: Array) -> StringName:
 func _add(order: Order, id: StringName, dice: RandomNumberGenerator, own: int) -> void:
 	var top := mini(grade(id), Balance.QUIRK_MUST)
 	# Meist das Schwerste, was man schon kann; dazwischen etwas zum Durchatmen.
-	var at := top if DAYS[today].has("top") or dice.randf() < Balance.QUIRK_TOP else dice.randi_range(0, top)
+	var at := top if day_data(today).has("top") or dice.randf() < Balance.QUIRK_TOP else dice.randi_range(0, top)
 	var quirk := Quirk.new(id, at)
 	if at == Balance.QUIRK_MUST and own >= Balance.BRAVURA_AFTER:
 		quirk.reach = grade(id)
@@ -382,16 +476,18 @@ func from_save(data: Dictionary) -> void:
 		seen[id] = true
 	day = maxi(data.get("day", 1), 1)
 	today = data.get("today", &"normal")
-	if not DAYS.has(today):
+	if not is_day(today):
 		today = &"normal"
-	guest = DAYS[today].get("guest", -1)
+	guest = day_data(today).get("guest", -1)
 	day_left = data.get("day_left", Balance.VARIETY_DAY)
 	clocked = data.get("clocked", true)
 	stamps = _known(data.get("stamps", {}), Rarities.LIST)
 	rare_at = data.get("rare_at", 0)
 	rare_last = data.get("rare_last", &"")
 	fresh_day = data.get("fresh_day", day)
-	records = _known(data.get("records", {}), DAYS)
+	var saved: Dictionary = data.get("records", {})
+	records = _known(saved, saved.keys().reduce(func(days: Dictionary, id: Variant) -> Dictionary:
+		return days.merged({StringName(id): true}) if is_day(StringName(id)) else days, {}))
 
 
 ## Nur was es noch gibt.

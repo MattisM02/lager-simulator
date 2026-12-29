@@ -124,6 +124,13 @@ static func turn(text: String) -> String:
 	return result.replace("%%", "%").replace("\u0001", "%")
 
 
+## Die englische Fassung eines deutschen Eintrags, egal welche Sprache gerade gilt.
+static func in_english(text: String) -> String:
+	if _shapes.is_empty():
+		_learn()
+	return _whole[0].get(text, text)
+
+
 ## Bereitet das Umstellen einmal vor: ganze Einträge zum Nachschlagen, Einträge mit Lücken als Muster, die genauesten zuerst.
 static func _learn() -> void:
 	_whole.clear()

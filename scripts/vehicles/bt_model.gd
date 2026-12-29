@@ -2,7 +2,8 @@ class_name BtModel
 ## Aussehen des großen BT: hoher Niederhubwagen mit Quersitz und langer Gabel für mehrere Paletten.
 ## Nur Netze und Ankerpunkte; Fahren, Kollision und Gabelhub macht das Fahrzeug.
 ##   var parts := BtModel.build(body, fork, "85")
-##   parts.knob.rotation.y = lenkung; parts.drive.rotation.y = lenkung; Räder in parts.rollers drehen um x
+##   parts.knob.rotation.y = lenkkurbel; parts.drive.rotation.y = lenkung; Räder in parts.rollers drehen um x
+##   parts.lever.rotation.z (Gabelhebel), parts.pedals[i].rotation.z (Pedale, links nach vorn, rechts zur Gabel)
 ##   parts.lens.emission_energy_multiplier (Scheinwerfer), parts.tail_lens (Rücklicht)
 ## Achsen: Ursprung am Boden, -Z Stirnseite mit Trittstufe, +Z Gabel. Der Fahrer sitzt quer und schaut nach +X.
 
@@ -19,12 +20,19 @@ const WIDTH := 1.0
 const SEAT := Vector3(-0.13, SEAT_HEIGHT, -0.95)
 const HIP := SEAT + Vector3(-0.04, 0.105, 0)
 ## Links, rechts. Links vom Fahrer liegt die Stirnseite.
-const FEET: Array[Vector3] = [SEAT + Vector3(0.34, -0.325, -0.1), SEAT + Vector3(0.34, -0.325, 0.1)]
-const HANDS: Array[Vector3] = [SEAT + Vector3(0.38, 0.315, -0.16), SEAT + Vector3(0.38, 0.315, 0.22)]
+const FEET: Array[Vector3] = [SEAT + Vector3(0.38, -0.325, -0.19), SEAT + Vector3(0.38, -0.325, 0.07)]
+## Beides vor dem linken Arm, damit man es auch beim Blick in Fahrtrichtung sieht.
+const HANDS: Array[Vector3] = [SEAT + Vector3(0.31, 0.42, -0.36), SEAT + Vector3(0.33, 0.312, -0.08)]
 const EYE := SEAT + Vector3(0.07, 0.885, 0)
 ## So weit ist die Figur gegenüber der Fahrtrichtung gedreht (um Y).
 const SEAT_TURN := -PI / 2
-const KNOB := SEAT + Vector3(0.38, 0.265, -0.16)
+const KNOB := SEAT + Vector3(0.31, 0.35, -0.36)
+## Der Knauf sitzt am Rand der Kurbel; so liegt seine Mitte in ihrem Raum.
+const CRANK := Vector3(0, 0.07, -0.078)
+## Gelenk des Gabelhebels und der Kugel darauf; Ferse und Sohle auf den Pedalen, links geht es zur Stirnseite, rechts zur Gabel.
+const LEVER := SEAT + Vector3(0.33, 0.25, -0.08)
+const LEVER_BALL := Vector3(0, 0.064, 0)
+const PEDAL_BACK := 0.07
 const DRIVE := Vector3(0, 0.14, -1.05)
 const BEAM := Vector3(0, 0.75, FRONT - 0.03)
 const TAIL := Vector3(0, HOOD - 0.52, BACK + 0.02)
@@ -353,9 +361,6 @@ static func _cabin(hull: Geo, look: Dictionary) -> void:
 		hull.box(look.dark, Vector3(0.012, RIM - FLOOR - 0.02, WALL - FRONT - 0.36), Vector3(side * (HALF - THICK - 0.004), (RIM + FLOOR) / 2 - 0.01, middle + 0.06))
 	hull.box(look.dark, Vector3(DOOR * 2, RIM - FLOOR - 0.03, 0.01), Vector3(0, (RIM + FLOOR) / 2 - 0.02, FRONT + THICK + 0.006))
 	hull.box(look.rubber, Vector3(0.055, 0.022, 0.56), Vector3(HALF - 0.022, RIM + 0.006, middle + 0.05), Vector3.ZERO, 0.01)
-	# Pedale: Totmann und Bremse
-	hull.box(look.rubber, Vector3(0.13, 0.014, 0.1), Vector3(FEET[0].x + 0.02, FLOOR + 0.012, FEET[0].z), Vector3(0, 0, 8), 0.005)
-	hull.box(look.steel, Vector3(0.11, 0.012, 0.08), Vector3(FEET[1].x + 0.035, FLOOR + 0.02, FEET[1].z), Vector3(0, 0, 14), 0.004)
 
 
 ## Der Sitz schaut nach +X. Ursprung ist die Mitte des Polsters (SEAT).
@@ -391,15 +396,18 @@ static func _seat(hull: Geo, look: Dictionary) -> void:
 
 ## Bedienung: links die Konsole mit dem Lenkknauf, rechts die mit Hebel und Tasten. Achsen wie beim Sitz.
 static func _desk(hull: Geo, look: Dictionary) -> void:
-	for z: float in [HANDS[0].z - SEAT.z, HANDS[1].z - SEAT.z]:
-		hull.box(look.dark, Vector3(0.24, 0.05, 0.19), Vector3(0.42, 0.22, z), Vector3.ZERO, 0.02)
+	# Schmal gehalten, damit man zwischen ihnen auf Füße und Pedale sieht.
+	var crank := HANDS[0] - SEAT
+	hull.cylinder(look.dark, 0.05, 0.05, Vector3(crank.x, KNOB.y - SEAT.y - 0.033, crank.z), Vector3.ZERO, 0.036, 24)
+	hull.cylinder(look.dark, 0.03, 0.1, Vector3(crank.x, 0.25, crank.z), Vector3.ZERO, -1.0, 20)
+	hull.box(look.dark, Vector3(0.2, 0.04, 0.085), Vector3(crank.x + 0.1, 0.2, crank.z), Vector3.ZERO, 0.016)
+	hull.box(look.dark, Vector3(0.24, 0.05, 0.15), Vector3(0.42, 0.22, HANDS[1].z - SEAT.z), Vector3.ZERO, 0.02)
+	for z: float in [crank.z, HANDS[1].z - SEAT.z]:
 		hull.box(look.dark, Vector3(0.04, 0.4, 0.12), Vector3(HALF - THICK - 0.024 - SEAT.x, 0.015, z), Vector3.ZERO, 0.012)
-	hull.box(look.rubber, Vector3(0.2, 0.006, 0.15), Vector3(0.42, 0.246, HANDS[1].z - SEAT.z), Vector3.ZERO, 0.003)
+	hull.box(look.rubber, Vector3(0.2, 0.006, 0.115), Vector3(0.42, 0.246, HANDS[1].z - SEAT.z), Vector3.ZERO, 0.003)
 	# Hebel für die Gabel mit Manschette, daneben Not-Halt, Hupe und Schlüssel
 	var lever := HANDS[1] - SEAT
 	hull.cylinder(look.rubber, 0.03, 0.03, Vector3(lever.x, 0.258, lever.z), Vector3.ZERO, 0.016, 16)
-	hull.cylinder(look.steel, 0.008, 0.05, Vector3(lever.x, 0.285, lever.z), Vector3.ZERO, -1.0, 10)
-	hull.sphere(look.dark, 0.022, Vector3(lever.x, 0.311, lever.z), Vector3(1.0, 1.0, 1.35))
 	hull.cylinder(Geo.material(YELLOW, 0.4), 0.021, 0.008, Vector3(0.49, 0.25, lever.z - 0.05), Vector3.ZERO, -1.0, 16)
 	hull.cylinder(Geo.material(Color(0.75, 0.05, 0.04), 0.45), 0.017, 0.022, Vector3(0.49, 0.262, lever.z - 0.05), Vector3.ZERO, 0.02, 18)
 	hull.cylinder(look.steel, 0.011, 0.01, Vector3(0.49, 0.25, lever.z + 0.045), Vector3.ZERO, -1.0, 12)
@@ -493,14 +501,41 @@ static func _moving(body: Node3D, look: Dictionary) -> Dictionary:
 	body.add_child(knob)
 	var disc := Geo.new()
 	disc.cylinder(look.rubber, 0.026, 0.03, Vector3(0, -0.008, 0), Vector3.ZERO, 0.018, 16)
-	disc.cylinder(look.dark, 0.07, 0.014, Vector3(0, 0.012, 0), Vector3.ZERO, 0.064, 28)
-	disc.ring(look.dark, 0.068, 0.012, Vector3(0, 0.014, 0))
-	disc.box(Geo.material(YELLOW, 0.4), Vector3(0.008, 0.003, 0.03), Vector3(0, 0.0205, -0.042))
-	# Knauf, den die Hand umfasst
-	disc.cylinder(look.steel, 0.007, 0.02, Vector3(0, 0.027, 0), Vector3.ZERO, -1.0, 10)
-	disc.cylinder(look.dark, 0.019, 0.03, Vector3(0, 0.048, 0), Vector3.ZERO, 0.024, 18)
-	disc.sphere(look.dark, 0.024, Vector3(0, 0.062, 0), Vector3(1, 0.6, 1))
+	# Kleines Lenkrad: Kranz, drei Speichen, Nabe mit gelber Marke
+	var rim := Geo.material(Color(0.05, 0.053, 0.06), 0.42)
+	disc.ring(rim, 0.085, 0.016, Vector3(0, 0.014, 0))
+	disc.cylinder(look.dark, 0.03, 0.02, Vector3(0, 0.012, 0), Vector3.ZERO, 0.026, 24)
+	for i in 3:
+		var way := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 3)
+		disc.rod(look.steel, 0.006, way * 0.02 + Vector3.UP * 0.014, way * 0.082 + Vector3.UP * 0.014, 8)
+	disc.cylinder(Geo.material(YELLOW, 0.4), 0.014, 0.003, Vector3(0, 0.0235, 0), Vector3.ZERO, -1.0, 18)
+	# Drehknauf, den die Hand umfasst
+	disc.cylinder(look.steel, 0.008, 0.04, Vector3(0, 0.034, CRANK.z), Vector3.ZERO, -1.0, 10)
+	disc.cylinder(rim, 0.019, 0.026, Vector3(0, CRANK.y - 0.006, CRANK.z), Vector3.ZERO, 0.025, 20)
+	disc.sphere(rim, 0.025, CRANK + Vector3(0, 0.007, 0), Vector3(1, 0.66, 1), 20)
 	disc.instance(knob, "Disc")
+	var lever := Node3D.new()
+	lever.name = "Lever"
+	lever.position = LEVER
+	body.add_child(lever)
+	var stick := Geo.new()
+	stick.cylinder(look.steel, 0.008, 0.06, Vector3(0, 0.03, 0), Vector3.ZERO, -1.0, 10)
+	stick.sphere(rim, 0.023, LEVER_BALL, Vector3(1.0, 1.0, 1.3), 20)
+	stick.instance(lever)
+	var pedals: Array[Node3D] = []
+	for i in 2:
+		var pedal := Node3D.new()
+		pedal.name = "Pedal%d" % i
+		pedal.position = Vector3(FEET[i].x - PEDAL_BACK, FLOOR + 0.012, FEET[i].z)
+		body.add_child(pedal)
+		var plate := Geo.new()
+		plate.box(look.steel, Vector3(0.24, 0.008, 0.1), Vector3(0.11, 0, 0), Vector3.ZERO, 0.003)
+		plate.box(Geo.material(YELLOW, 0.5), Vector3(0.014, 0.01, 0.1), Vector3(0.226, 0.003, 0))
+		plate.box(look.rubber, Vector3(0.225, 0.008, 0.09), Vector3(0.112, 0.007, 0), Vector3.ZERO, 0.003)
+		for k in 6:
+			plate.box(rim, Vector3(0.008, 0.004, 0.08), Vector3(0.03 + k * 0.034, 0.012, 0))
+		plate.instance(pedal)
+		pedals.append(pedal)
 
 	var rollers: Array[Node3D] = []
 	var drive := Node3D.new()
@@ -510,7 +545,7 @@ static func _moving(body: Node3D, look: Dictionary) -> Dictionary:
 	rollers.append(_wheel(drive, look, DRIVE.y, 0.12, Vector3.ZERO))
 	for side: float in [-1.0, 1.0]:
 		rollers.append(_wheel(body, look, 0.065, 0.055, Vector3(side * (HALF - 0.13), 0.065, -1.27)))
-	return {"knob": knob, "drive": drive, "rollers": rollers}
+	return {"knob": knob, "drive": drive, "rollers": rollers, "lever": lever, "pedals": pedals}
 
 
 static func _wheel(parent: Node3D, look: Dictionary, radius: float, wide: float, at: Vector3) -> Node3D:
