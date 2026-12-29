@@ -62,6 +62,8 @@ uniform vec4 hair_tint : source_color = vec4(0.0);
 uniform float hairline = 0.0;
 // Kurz geschoren, oben kahl: 0 = nein, sonst wie dicht die Stoppeln stehen.
 uniform float cropped = 0.0;
+/** Kopf: Unterhalb dieser Höhe deckt das Hemd den Hals. */
+uniform float neck = 0.0;
 /** Alter: 0 glatt, 1 tiefe Falten an Stirn, Augen und Mund. */
 uniform float age = 0.0;
 uniform float freckles = 0.0;
@@ -117,7 +119,8 @@ void vertex() {
 	rest = CUSTOM0.xyz + vec3(0.0, 0.0, raise);
 	if (girth != 0.0 && abs(rest.x) < 0.3) {
 		float belly = exp(-pow((rest.z - 1.06) / 0.17, 2.0));
-		VERTEX += NORMAL * girth * belly * mix(1.0, 0.45, smoothstep(-0.05, 0.08, rest.y));
+		// Alle Lagen rücken gleich weit nach außen, sonst bohrt sich das Hemd durch die Weste.
+		VERTEX += normalize(vec3(rest.x, 0.0, 0.02 - rest.y)) * girth * belly * mix(1.0, 0.45, smoothstep(-0.05, 0.08, rest.y));
 	}
 	if (bulk != 0.0) {
 		float cover = smoothstep(1.47, 1.4, rest.z) * smoothstep(0.12, 0.3, rest.z) * (1.0 - smoothstep(wrist - 0.12, wrist - 0.05, arm(rest)) * step(0.36, abs(rest.x)));
@@ -136,6 +139,10 @@ float band(float away, float half_width) {
 
 void fragment() {
 	if (stowed) {
+		discard;
+	}
+	// Der Hals bohrt sich sonst durchs Hemd.
+	if (face && rest.z < neck && rest.y < 0.03) {
 		discard;
 	}
 	// Der Schatten bleibt ganz.
@@ -270,7 +277,13 @@ void fragment() {
 				folds_here = max(folds_here, 0.7 * crease(line, vec2(-0.03, 1.716 + float(i) * 0.009), vec2(0.045, 1.714 + float(i) * 0.009), 0.0014));
 			}
 			folds_here = max(folds_here, 0.6 * crease(line, vec2(0.006, 1.692), vec2(0.0075, 1.708), 0.0013));
-			color *= mix(vec3(1.0), vec3(0.56, 0.44, 0.4), folds_here * age * skin_only * front * (1.0 - eyes));
+			// Ab 1 kommen Tränensäcke, schwere Lider und hängende Wangen dazu.
+			float old = clamp(age - 1.0, 0.0, 1.0);
+			folds_here = max(folds_here, old * 0.35 * crease(line, vec2(0.017, 1.671), vec2(0.052, 1.669), 0.0022));
+			folds_here = max(folds_here, old * 0.5 * crease(line, vec2(0.018, 1.664), vec2(0.058, 1.662), 0.0016));
+			folds_here = max(folds_here, old * 0.8 * crease(line, vec2(0.034, 1.602), vec2(0.042, 1.572), 0.0028));
+			color *= mix(vec3(1.0), vec3(0.78, 0.66, 0.68), old * (1.0 - smoothstep(0.5, 1.0, length((mid - vec2(0.034, 1.6675)) / vec2(0.024, 0.0075)))) * front * (1.0 - eyes));
+			color *= mix(vec3(1.0), vec3(0.56, 0.44, 0.4), min(folds_here * age, 1.0) * skin_only * front * (1.0 - eyes));
 		}
 		// Licht dringt in die Haut: Schattenkanten werden warm statt grau.
 		BACKLIGHT = color * vec3(0.12, 0.05, 0.035) * skin_only * (1.0 - eyes);
@@ -290,6 +303,13 @@ void fragment() {
 			float brows = (1.0 - smoothstep(0.7, 1.1, max(off.x, off.y))) * smoothstep(0.0, -0.05, rest.y) * (1.0 - smoothstep(0.12, 0.3, high));
 			float gray = dot(color, vec3(0.3, 0.55, 0.15));
 			color = mix(color, hair_tint.rgb * (0.35 + 2.6 * gray), hair_tint.a * max(grows, brows * 0.7));
+			if (cropped > 0.0) {
+				// Buschige graue Brauen, Haar für Haar.
+				vec2 bushy = abs(vec2(abs(rest.x) - 0.037, rest.z - 1.7065 + (abs(rest.x) - 0.037) * 0.05)) / vec2(0.028, 0.0085);
+				float tuft = texture(stains, vec2(rest.x * 60.0 + rest.z * 34.0, rest.z * 9.0)).r;
+				float thick = (1.0 - smoothstep(0.55, 1.15, max(bushy.x, bushy.y) + (tuft - 0.5) * 0.9)) * smoothstep(0.0, -0.05, rest.y);
+				color = mix(color, hair_tint.rgb * mix(0.45, 1.5, tuft), thick * 0.85);
+			}
 		}
 		if (hairline > 0.0) {
 			// Das Modell endet mit einer glatten Kante. Darüber wachsen Strähnen, an den Schläfen tiefer, am Rand ausgefranst.

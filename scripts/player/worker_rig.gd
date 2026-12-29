@@ -120,6 +120,8 @@ func _process_modification_with_delta(delta: float) -> void:
 			_loosen(skeleton, side, 0.45 * (1.0 - _weight))
 		if stance and stance.share(i) > 0.0 and _weight < 1.0:
 			_rest_hand(skeleton, side, stance.hand(i), smoothstep(0.0, 1.0, stance.share(i)) * (1.0 - _weight))
+			if i == 1 and stance.pointing() > 0.0:
+				_stretch(skeleton, side, stance.pointing() * (1.0 - _weight))
 		if feet.size() == 2:
 			var foot := skeleton.find_bone("Bip01 %s Foot" % side)
 			var at := to_skeleton * feet[i].get_global_transform_interpolated().origin
@@ -264,10 +266,19 @@ func _loosen(skeleton: Skeleton3D, side: String, amount: float) -> void:
 		for finger: String in FINGERS:
 			var bone := skeleton.find_bone("Bip01 %s Finger%s" % [side, finger])
 			if bone >= 0:
-				found.append([bone, (skeleton.get_bone_global_rest(bone).basis.inverse() * across).normalized()])
+				found.append([bone, (skeleton.get_bone_global_rest(bone).basis.inverse() * across).normalized(), finger.begins_with("1")])
 		_curls[side] = found
 	for entry: Array in _curls[side]:
 		skeleton.set_bone_pose_rotation(entry[0], skeleton.get_bone_pose_rotation(entry[0]) * Quaternion(entry[1], amount))
+
+
+## Zeigehand: der Zeigefinger gestreckt, die anderen eingeklappt.
+func _stretch(skeleton: Skeleton3D, side: String, weight: float) -> void:
+	for entry: Array in _curls.get(side, []):
+		var straight := skeleton.get_bone_rest(entry[0]).basis.get_rotation_quaternion()
+		if not entry[2]:
+			straight = straight * Quaternion(entry[1], 1.05)
+		skeleton.set_bone_pose_rotation(entry[0], skeleton.get_bone_pose_rotation(entry[0]).slerp(straight, weight))
 
 
 ## Dreht einen Knochen um Achsen des Skeletts.

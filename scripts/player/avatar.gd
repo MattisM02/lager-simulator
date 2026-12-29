@@ -67,6 +67,9 @@ var _hollow := false
 var _body_look: ShaderMaterial
 var _helmet_look: ShaderMaterial
 ## Netze mit Ruhepose, je Teil einmal für alle.
+## Wo an der Weste von m107 die Bändel sitzen, in der Ruhepose des Netzes.
+const TIES := AABB(Vector3(-0.072, -0.212, 1.137), Vector3(0.119, 0.057, 0.053))
+
 static var _posed := {}
 
 
@@ -150,6 +153,12 @@ func _add_gear(item: StringName) -> void:
 			geo.sphere(cotton, 0.1, Vector3(0, 1.735, 0.0), Vector3(0.91, 0.92, 1.1), 28)
 			geo.box(cotton, Vector3(0.145, 0.006, 0.085), Vector3(0, 1.734, 0.13), Vector3(12, 0, 0), 0.003)
 			geo.sphere(cotton, 0.007, Vector3(0, 1.828, 0.0))
+		&"schiebermuetze":
+			# Flache alte Tweedmütze: nach vorn gezogen, Schirm fast verdeckt
+			var tweed := Geo.textured("concrete", outfit.get("hat_color", outfit.helmet), 9.0)
+			geo.sphere(tweed, 0.1, Vector3(0, 1.735, -0.002), Vector3(0.93, 0.3, 1.13), 32)
+			geo.sphere(tweed, 0.1, Vector3(0, 1.752, 0.008), Vector3(0.99, 0.42, 1.2), 32)
+			geo.sphere(tweed, 0.1, Vector3(0, 1.73, 0.1), Vector3(0.76, 0.06, 0.86), 32)
 		&"brille":
 			# Schutzbrille: Rahmen rund um jedes Glas, Nasensteg, Bügel bis hinter das Ohr
 			var glass := Geo.material(Color(0.75, 0.82, 0.85, 0.13), 0.04)
@@ -177,19 +186,26 @@ func _add_gear(item: StringName) -> void:
 			geo.box(Geo.material(Color(0.05, 0.2, 0.5), 0.5), Vector3(0.054, 0.02, 0.004), Vector3(0.095, 1.3, 0.1385), Vector3(-8, 14, 0))
 			geo.box(dark, Vector3(0.02, 0.024, 0.004), Vector3(0.083, 1.268, 0.146), Vector3(-8, 14, 0))
 		&"schnauzbart":
-			# Buschig über die Oberlippe: viele Strähnen, außen länger und nach unten
+			# Dicht und weich: dunkler Grund, darüber feine Strähnen, die sich nach außen legen und unten ausfransen
 			var tint: Color = outfit.get("hair", Color(0.4, 0.4, 0.4))
+			var base := Geo.material(Color(Color(tint.r, tint.g, tint.b) * 0.55, 1.0), 0.95)
 			for side: float in [-1.0, 1.0]:
-				for i in 40:
-					var out := i / 39.0
-					var x := side * lerpf(0.0008, 0.028, out)
-					var deep := 0.1425 - 15.0 * x * x
+				for i in 5:
+					var x := 0.003 + i * 0.0042
+					geo.sphere(base, 0.0065, Vector3(side * x, 1.6245 - 0.00025 * i * i, 0.1395 - 13.0 * x * x), Vector3(0.9, 0.95 - 0.06 * i, 0.75), 8)
+				for i in 64:
+					var out := i / 63.0
 					for layer in 3:
 						# Goldener Schnitt statt Zufall: ungleichmäßig, aber jedes Mal gleich
 						var odd := fposmod(i * 0.618 + layer * 0.37, 1.0)
-						var shade := Color(tint.r, tint.g, tint.b) * (0.8 + 0.07 * floorf(odd * 5.0))
-						geo.rod(Geo.material(Color(shade, 1.0), 0.85), 0.0012, Vector3(x * 0.8, 1.6325 - 0.005 * out - layer * 0.004, deep - 0.002),
-								Vector3(x * 1.08 + side * 0.006 * (odd - 0.2), 1.617 - 0.009 * out * out - 0.005 * odd, deep + 0.0005 + layer * 0.0012 - 0.005 * out), 4)
+						var x := lerpf(0.0004, 0.028, out) + 0.0012 * (fposmod(odd * 7.3, 1.0) - 0.5)
+						var shade := Color(tint.r, tint.g, tint.b) * (0.62 + 0.13 * floorf(odd * 5.0))
+						var hair := Geo.material(Color(shade, 1.0), 0.9)
+						var root := Vector3(side * x * 0.85, 1.6315 - 0.0085 * out * out - layer * 0.0035, 0.1425 - 13.0 * x * x)
+						var knee := root + Vector3(side * (0.001 + 0.003 * out), -0.006, 0.0022 - 0.0004 * layer)
+						var tip := knee + Vector3(side * (0.001 + 0.004 * out + 0.002 * (odd - 0.5)), -0.003 - 0.0065 * odd - 0.003 * sin(out * 3.0) + layer * 0.0015, -0.0012 - 0.002 * out)
+						geo.rod(hair, 0.0009, root, knee, 4)
+						geo.rod(hair, 0.0006, knee, tip, 3)
 		&"klemmbrett":
 			# Klemmt unter dem linken Arm
 			bone = "Bip01 Spine1"
@@ -357,6 +373,12 @@ func tap(on: bool) -> void:
 		_rig.stance.taps = on
 
 
+## Hebt das rechte Handgelenk und schaut auf die Uhr.
+func check_time(on: bool) -> void:
+	if _rig.stance:
+		_rig.stance.checks = on
+
+
 ## Was die linke Hand hält, behält sie auch im Gehen oben.
 func keep_left_hand_up() -> void:
 	_rig.stance.holds = 0
@@ -395,12 +417,21 @@ func mark_player(number: int) -> void:
 	_helmet_look.set_shader_parameter("badge_tint", look.helmet_ink)
 
 
-## Dasselbe Netz, jeder Punkt kennt zusätzlich seine Lage in der Ruhepose.
-static func _with_rest_pose(source: Mesh) -> ArrayMesh:
+## Dasselbe Netz, jeder Punkt kennt zusätzlich seine Lage in der Ruhepose. without: Dreiecke, die ganz darin liegen, fallen weg.
+static func _with_rest_pose(source: Mesh, without := AABB()) -> ArrayMesh:
 	var result := ArrayMesh.new()
 	for i in source.get_surface_count():
 		var arrays := source.surface_get_arrays(i)
 		arrays[Mesh.ARRAY_CUSTOM0] = (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).to_byte_array().to_float32_array()
+		if without.has_volume():
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var corners: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			var kept := PackedInt32Array()
+			for at in range(0, corners.size(), 3):
+				var three := corners.slice(at, at + 3)
+				if not Array(three).all(func(corner: int) -> bool: return without.has_point(points[corner])):
+					kept.append_array(three)
+			arrays[Mesh.ARRAY_INDEX] = kept
 		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {},
 				Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	return result
@@ -422,9 +453,12 @@ static func files(look: Dictionary) -> Array[String]:
 func _wear(person: String, part: String, look: String) -> void:
 	var piece := MeshInstance3D.new()
 	var source: Mesh = load(FOLDER + "parts/%s_%s.res" % [person, part])
-	if not _posed.has(source.resource_path):
-		_posed[source.resource_path] = _with_rest_pose(source)
-	piece.mesh = _posed[source.resource_path]
+	# Über einem Bauch stünden die Bändel der Weste in der Luft.
+	var loose: bool = part == "body" and person == "m107" and outfit.get("girth", 0.0) > 0.05
+	var key := source.resource_path + ("ohne Bändel" if loose else "")
+	if not _posed.has(key):
+		_posed[key] = _with_rest_pose(source, TIES if loose else AABB())
+	piece.mesh = _posed[key]
 	piece.skin = source.get_meta("skin")
 	piece.extra_cull_margin = 1.0
 	var material := _material(look, part)
@@ -460,10 +494,10 @@ func _material(look: String, part: String) -> ShaderMaterial:
 		material.set_shader_parameter("plaid", outfit.get("plaid", Color(0, 0, 0, 0)))
 	elif part == "head":
 		material.set_shader_parameter("stains", load("res://assets/textures/floor_stains.jpg"))
-		for feature: String in ["age", "freckles", "cropped"]:
+		for feature: String in ["age", "freckles", "cropped", "neck"]:
 			material.set_shader_parameter(feature, outfit.get(feature, 0.0))
 		material.set_shader_parameter("hair_tint", outfit.get("hair", Color(0, 0, 0, 0)))
-		material.set_shader_parameter("hairline", HAIRLINE if outfit.get("hat", &"") == &"ohne" else 0.0)
+		material.set_shader_parameter("hairline", HAIRLINE if outfit.get("hat", &"") == &"ohne" or outfit.has("cropped") else 0.0)
 	material.set_shader_parameter("pressed", part == "head" and not outfit.is_empty() and outfit.get("hat", &"") != &"ohne")
 	if outfit.is_empty() or part == "head":
 		return material

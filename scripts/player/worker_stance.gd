@@ -23,6 +23,8 @@ const HANDS := {
 ## Schulter der zeigenden Hand und wie weit sie sich streckt.
 const SHOULDER := Vector3(-0.19, 1.42, 0.0)
 const STRETCH := 0.5
+## Die rechte Hand beim Blick auf die Uhr, wie in HANDS.
+const WATCH := [Vector3(-0.06, 1.3, 0.29), Vector3(0.95, 0.12, 0.15), Vector3(0.0, -0.6, -0.8), Vector3(-1.0, -0.5, 0.1), 0.7]
 ## Fußwippen: so hoch geht die Spitze (Bogenmaß), so oft je Sekunde.
 const TAP := Vector2(0.36, 2.6)
 ## Hände, die nur links oder rechts so stehen; die andere hängt locker.
@@ -46,6 +48,8 @@ var holds := -1
 var point := Vector3.INF
 ## Wippt ungeduldig mit dem freien Fuß.
 var taps := false
+## Schaut auf die Armbanduhr.
+var checks := false
 
 var _leg := 1.0 if randf() < 0.5 else -1.0
 var _lean := _leg
@@ -55,21 +59,31 @@ var _beat := 0.0
 ## Wo die rechte Hand gerade ist, solange sie zum Zeigen hinausgeht oder zurückkommt.
 var _pointing := 0.0
 var _aim := Vector3.BACK
+var _checking := 0.0
 
 
 ## Handgelenk, Finger, Handfläche, Ellbogen, Krümmung für die Seite (0 links, 1 rechts) oder leer.
 func hand(side: int) -> Array:
 	var rest := _rest(side)
+	if side == 1 and _checking > 0.0 and rest:
+		rest = rest.duplicate()
+		for i in 5:
+			rest[i] = lerp(rest[i], WATCH[i], smoothstep(0.0, 1.0, _checking))
 	if side == 0 or _pointing <= 0.0:
 		return rest
 	var palm := (Vector3.DOWN - _aim * Vector3.DOWN.dot(_aim)).normalized()
-	var goal := [SHOULDER + _aim * STRETCH, (_aim + Vector3.UP * 0.4).normalized(), palm, Vector3(-0.5, -1.0, -0.2), 0.06]
+	var goal := [SHOULDER + _aim * STRETCH, _aim, palm, Vector3(-0.5, -1.0, -0.2), 0.06]
 	if rest.is_empty():
 		return goal
 	var part := smoothstep(0.0, 1.0, _pointing)
 	for i in 5:
 		goal[i] = lerp(rest[i], goal[i], part)
 	return goal
+
+
+## 0 bis 1: Wie weit die rechte Hand gerade zeigt.
+func pointing() -> float:
+	return smoothstep(0.0, 1.0, _pointing)
 
 
 ## Wie weit diese Hand der Haltung folgt, 0 bis 1.
@@ -106,6 +120,7 @@ func update(delta: float, wanted: bool) -> void:
 	_pointing = move_toward(_pointing, 1.0 if points else 0.0, delta * 3.2)
 	if points:
 		_aim = _aim.lerp(point.normalized(), 1.0 - exp(-8.0 * delta)).normalized()
+	_checking = move_toward(_checking, weight if checks else 0.0, delta * 2.6)
 	_tap = move_toward(_tap, weight if taps else 0.0, delta * 4.0)
 	_beat = fmod(_beat + delta * TAP.y, 1.0)
 

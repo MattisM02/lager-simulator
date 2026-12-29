@@ -25,6 +25,7 @@ var _sign: Glyph
 var _part: Meter
 var hint: PanelContainer
 var _hold: Meter
+var _hint_text: Label
 var _shade: ColorRect
 var _card: PanelContainer
 var _title: Label
@@ -109,7 +110,8 @@ func _build_clock() -> void:
 	var rows := Ui.column(hint, 5)
 	var row := Ui.row(rows, 7)
 	Ui.key(row, "skip_way")
-	Ui.label(row, Ui.SMALL, Ui.MUTED).text = "Abkürzen"
+	_hint_text = Ui.label(row, Ui.SMALL, Ui.MUTED)
+	_hint_text.text = "Abkürzen"
 	_hold = Meter.new(3)
 	rows.add_child(_hold)
 	hint.hide()
@@ -204,9 +206,14 @@ func tick(delta: float, quiet: bool) -> void:
 	var day := _game.day
 	_waited += delta
 	clock.visible = not quiet and drive == null and not is_open
-	hint.visible = drive != null and not quiet or not quiet and not is_open and day.running and day.phase in [Day.Phase.MORNING, Day.Phase.MEETING, Day.Phase.EVENING] \
+	hint.visible = drive != null and not quiet or not quiet and not is_open and day.running and day.can_skip() \
 			and _game.player.has_control() and not _veil.visible
 	if hint.visible:
+		# Bei der Arbeit hängen dort die Auftragskarten.
+		if drive == null:
+			var beside := day.is_working()
+			Ui.place(hint, PRESET_TOP_RIGHT, Rect2((-WIDTH - Ui.MARGIN) - (WIDTH + Ui.GAP if beside else 0.0), Ui.MARGIN if beside else BELOW, WIDTH, HEIGHT))
+		_hint_text.text = "Überspringen" if day.tour.is_on() and not drive else "Abkürzen"
 		_hold.show_value(drive.skipping if drive else day.skipping, false)
 	# Fünf-Minuten-Schritte: Eine Uhr, die jede Sekunde springt, macht nervös.
 	var text := Day.clock_text(floorf(day.minutes / 5.0) * 5.0)

@@ -341,6 +341,7 @@ func _process(delta: float) -> void:
 	if not menu:
 		_tell_of_sprint(delta)
 	_signs.refresh(not planning and not menu and not arriving)
+	_waypoint.bubble = _game.day.tour.bubble()
 	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _gauge, _fork_view, _day.clock, _day.hint, _signs])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")

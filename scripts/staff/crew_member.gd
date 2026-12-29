@@ -24,6 +24,8 @@ const SPEECH_TIME := 1.8
 const TALK_TIME := 0.9
 const GOLD := Color(1.0, 0.8, 0.25)
 
+## Tempo auf eigenen Wegen (m/s).
+var stroll := STROLL
 var order: Order
 var nickname := ""
 ## Steigt mit jedem Auftrag, siehe Progress.train.
@@ -316,7 +318,7 @@ func work(delta: float, seconds: float) -> void:
 	elif _wait > 0.0:
 		_wait -= delta
 	elif _home.size() > 1:
-		position = position.move_toward(_home[1], STROLL * delta)
+		position = position.move_toward(_home[1], stroll * delta)
 		if position.is_equal_approx(_home[1]):
 			_home.remove_at(0)
 	var step := position - before
