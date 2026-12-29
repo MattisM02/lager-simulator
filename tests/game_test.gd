@@ -2457,12 +2457,36 @@ func test_quality_applies_from_the_start() -> void:
 	var before := get_window().size
 	get_window().size = Vector2i(1280, 720)
 	# Erst verstellen, damit ein früherer Test das Ergebnis nicht vorwegnimmt.
-	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	get_viewport().scaling_3d_scale = 1.0
+	var view := get_viewport()
+	view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
+	view.scaling_3d_scale = 0.5
+	view.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
 	await _start()
-	check(get_viewport().scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR2, "FSR 2 ist beim Start aus")
-	check(get_viewport().scaling_3d_scale < 1.0, "Start rechnet in voller Auflösung")
+	check(view.scaling_3d_mode == Viewport.SCALING_3D_MODE_BILINEAR and view.scaling_3d_scale == 1.0, "Hoch rechnet nicht jeden Bildpunkt")
+	check(view.screen_space_aa == Viewport.SCREEN_SPACE_AA_SMAA, "Kanten bleiben beim Start hart")
+	get_window().size = Vector2i(3840, 2160)
+	_game.set_quality(Game.Quality.HIGH)
+	check(view.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR and is_equal_approx(view.scaling_3d_scale, 0.77), "4K: %.2f" % view.scaling_3d_scale)
+	get_window().size = Vector2i(1280, 720)
+	_game.set_quality(Game.Quality.MEDIUM)
+	check(view.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR and view.scaling_3d_scale < 1.0, "Mittel spart keine Bildpunkte")
 	get_window().size = before
+
+
+## Die Shader dafür kosten Gigabytes: Nur wer FSR 2 wählt, bekommt sie, und Niedrig nie.
+func test_fsr2_only_when_chosen() -> void:
+	await _start()
+	var view := get_viewport()
+	for quality: Game.Quality in Game.Quality.values():
+		_game.set_quality(quality)
+		check(view.scaling_3d_mode != Viewport.SCALING_3D_MODE_FSR2 and not view.use_taa, "Stufe %d lädt FSR 2 ungefragt" % quality)
+	Settings.change(&"glaettung", Settings.FSR2)
+	_game.set_quality(Game.Quality.HIGH)
+	check(view.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR2 and view.screen_space_aa == Viewport.SCREEN_SPACE_AA_DISABLED, "FSR 2 lässt sich nicht wählen")
+	_game.set_quality(Game.Quality.LOW)
+	check(view.scaling_3d_mode != Viewport.SCALING_3D_MODE_FSR2, "Niedrig nimmt FSR 2")
+	Settings.change(&"glaettung", 0)
+	_game.set_quality(Game.Quality.HIGH)
 
 
 func test_film_comes_off_with_the_first_crate() -> void:

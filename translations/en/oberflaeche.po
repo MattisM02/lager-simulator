@@ -64,6 +64,15 @@ msgstr "Field of view"
 msgid "Grafik"
 msgstr "Graphics"
 
+msgid "Kantenglättung"
+msgstr "Anti-aliasing"
+
+msgid "SMAA"
+msgstr "SMAA"
+
+msgid "FSR 2"
+msgstr "FSR 2"
+
 msgid "Auto"
 msgstr "Auto"
 
