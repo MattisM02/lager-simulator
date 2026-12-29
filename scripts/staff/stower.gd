@@ -235,7 +235,8 @@ func _plan_drop() -> void:
 func _waiting() -> Array[Pallet]:
 	var result: Array[Pallet] = []
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
-		if pallet.brings_bonus() and not pallet.crates.is_empty() and Hall.INBOUND_AREA.grow(Balance.STOWER.around).has_point(Vector2(pallet.global_position.x, pallet.global_position.z)) \
+		if pallet.brings_bonus() and not pallet.crates.is_empty() and (Hall.INBOUND_AREA.grow(Balance.STOWER.around).has_point(Vector2(pallet.global_position.x, pallet.global_position.z))
+				or Flow.station_at(pallet.global_position) == Flow.BEREIT) \
 				and not is_needed(pallet):
 			result.append(pallet)
 	var at := truck.position

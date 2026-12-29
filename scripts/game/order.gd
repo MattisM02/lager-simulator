@@ -16,6 +16,8 @@ var reward := 0
 var work := 0.0
 ## Welche Arbeitskraft ihn übernommen hat, −1 = keine.
 var helper := -1
+## Vom Personal fertig gepackt: Die Palette wartet am Versandstellplatz auf den Weg zur Warenabgabe.
+var packed := false
 ## So viele richtige Kisten hat man dafür schon von Hand gepackt; jede zählt nur einmal.
 var gripped := 0
 ## Eilauftrag: So viele Sekunden zahlt der Kunde noch doppelt, wenn man selbst verlädt. 0 = normal.
@@ -264,7 +266,7 @@ func size_factor() -> float:
 
 func to_save() -> Array:
 	return [number, lane, reward, lines.duplicate(), rush, quirks.map(func(quirk: Quirk) -> Array: return quirk.to_save()),
-			held, rare, rare_tier, job.number if job else -1]
+			held, rare, rare_tier, job.number if job else -1, packed]
 
 
 static func from_save(entry: Array) -> Order:
@@ -283,6 +285,7 @@ static func from_save(entry: Array) -> Order:
 		order.rare = entry[7]
 		order.rare_tier = clampi(entry[8], 0, Rarities.MEDALS.size() - 1)
 	order.job_number = entry[9] if entry.size() > 9 else -1
+	order.packed = entry.size() > 10 and entry[10]
 	return order
 
 
