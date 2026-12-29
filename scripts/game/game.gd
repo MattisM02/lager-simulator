@@ -157,6 +157,7 @@ var _quality := Quality.HIGH
 var _auto_quality := true
 ## Niedrig mit weniger Bildpunkten: der letzte Ausweg der Automatik.
 var _fewer_pixels := false
+var _screen_rate := -1.0
 ## Auflösung des 3D-Bilds nach Grafikstufe, ehe das Fenster mitredet.
 var _lines_scale := 1.0
 var _quality_watch := QualityWatch.new()
@@ -471,6 +472,9 @@ func start_shift() -> void:
 
 
 func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_ask_screen()
+		Keymap.forget_labels()
 	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_node_ready() and _keeps_save():
 		save_game()
 
@@ -564,9 +568,15 @@ func choose_quality(choice: int) -> void:
 	_auto_quality = choice == Settings.AUTO
 	_fewer_pixels = false
 	_quality_watch.reset()
+	_ask_screen()
 	if _auto_quality:
 		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	set_quality(Quality.HIGH if _auto_quality else choice as Quality)
+
+
+## Windows lässt sich mit der Antwort manchmal über 20 ms Zeit, darum fragt das kein Bild, sondern nur ein Wechsel ins Fenster.
+func _ask_screen() -> void:
+	_screen_rate = DisplayServer.screen_get_refresh_rate()
 
 
 ## Schaltet die Grafikstufe herunter, wenn das Spiel selbst auf Dauer zu langsam ist, und wieder hinauf,
@@ -575,8 +585,7 @@ func watch_speed(delta: float, work := 0.0) -> void:
 	if not _auto_quality:
 		return
 	# Ein Bildschirm mit 30 Hz zeigt nie mehr, das ist kein Ruckeln.
-	var rate := DisplayServer.screen_get_refresh_rate()
-	var goal := 1.0 / (minf(60.0, rate) if rate > 0.0 else 60.0)
+	var goal := 1.0 / (minf(60.0, _screen_rate) if _screen_rate > 0.0 else 60.0)
 	var change := _quality_watch.feed(delta, work, goal, _quality == Quality.MEDIUM)
 	# Unter Niedrig gibt es noch eine Stufe: weniger Bildpunkte.
 	var level := clampi(_quality + int(_fewer_pixels) + change, 0, Quality.LOW + 1)

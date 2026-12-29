@@ -87,6 +87,7 @@ static var _changed := [{}, {}]
 static var _defaults := []
 ## Nur für Tests: ein anderes Tastaturlayout, physische Taste -> Beschriftung.
 static var layout := Callable()
+static var _labels := {}
 
 
 ## Alle Aktionen, die der Spieler kennt, in der Reihenfolge der Steuerung.
@@ -287,6 +288,20 @@ static func key_name(device: int, key: int) -> String:
 		return Words.of(NAMES[key])
 	if key >= KEY_KP_0 and key <= KEY_KP_9:
 		return Words.of("Num %d") % (key - KEY_KP_0)
+	if layout.is_valid():
+		return _label(key)
+	if not _labels.has(key):
+		_labels[key] = _label(key)
+	return _labels[key]
+
+
+## Wer die Tastatur umstellt, tut das meist in einem anderen Fenster.
+static func forget_labels() -> void:
+	_labels.clear()
+
+
+## Fragt Windows. Das dauert manchmal mehrere Bilder lang, darum merkt sich key_name() die Antwort.
+static func _label(key: int) -> String:
 	var label := key
 	if layout.is_valid():
 		label = layout.call(key)
