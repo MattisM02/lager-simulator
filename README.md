@@ -148,6 +148,8 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 | Kippelnde Ladung `load_sway` | `vehicle.sounds.sway` je Bild auf 0..1 setzen, fallende Kisten über `PackNoises` |
 | Mitarbeiter: `staff_grab`, `staff_put`, `step_load` | `Noises.play`; `step_load` zusätzlich zum Schritt, wenn jemand trägt |
 | Aufträge: `ui_ready`, `ui_payout`, `ui_payout_less` | `pallet_ready(number)` und `order_done(clean)` an `Sounds` |
+| Hand-Ameise `hj_*`, `tiller_grab`, `tiller_up`; lange Ameise `tj_*` | von selbst in `VehicleSounds`, erkannt am Klassennamen `HandJack` und `TwinJack`; die Schritte neben der Hand-Ameise auch |
+| Sprung `jump`, Landung `land`, `land_wood`, `land_metal`, `land_heavy`, `land_load` | `Noises.play` beim Absprung, `LandNoises.land(player, fall, load)` beim Aufkommen |
 | Matze: `matze_grumble`, `matze_throat`, `matze_sigh`, `matze_keys`, `matze_tap` | je einmal an seinem Kopf, seinem Gürtel oder seinem Fuß |
 | Türen: `handle_*`, `swing_*`, `shut_*`, `door_closer` | `DoorNoises.open(Tür, Art, Ort)` beim Drücken der Klinke, `DoorNoises.shut(Tür, Art, Ort, Wucht)`, wenn das Blatt anliegt; `door_closer` ist eine Schleife, solange die Tür langsam zufällt |
 | `passage` | offener Durchgang in die Halle: seine Mitte in `HallSounds.passages` eintragen, den Rest macht `HallSounds` |

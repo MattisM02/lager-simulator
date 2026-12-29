@@ -24,7 +24,6 @@ var _south := 0.0
 var _shown_level := -1
 ## Drehen und schwingen sich im Bild.
 var _spinning: Array[Node3D] = []
-var _fan_noises: Array[AudioStreamPlayer3D] = []
 var _swinging: Array[Node3D] = []
 var _prize: Node3D
 ## Alles über der Schnitthöhe blendet mit dem Dach aus.
@@ -60,8 +59,6 @@ func _process(delta: float) -> void:
 	for part in _high:
 		part.transparency = open
 		part.visible = open < 0.99
-	for noise in _fan_noises:
-		Noises.set_level(noise, 0.2 * (1.0 - open))
 	if open < 0.99:
 		for fan in _spinning:
 			fan.rotation.y = wrapf(fan.rotation.y + delta * FAN_SPEED, -PI, PI)
@@ -93,7 +90,6 @@ func _clear() -> void:
 		part.queue_free()
 	_parts.clear()
 	_spinning.clear()
-	_fan_noises.clear()
 	_swinging.clear()
 	_high.clear()
 	_prize = null
@@ -194,10 +190,6 @@ func _build_fans(root: Node3D) -> void:
 		blades.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		_raise(blades)
 		_spinning.append(blades)
-		var noise := Noises.loop(hub, &"fan", 20.0)
-		# Jeder dreht etwas anders, sonst rauschen alle im Gleichschritt.
-		noise.pitch_scale = 0.94 + 0.04 * (_fan_noises.size() % 4)
-		_fan_noises.append(noise)
 
 
 func _build_strips(root: Node3D) -> void:
