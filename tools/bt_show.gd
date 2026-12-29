@@ -25,7 +25,7 @@ class Stand:
 			for node: Node3D in [hands[i], feet[i]]:
 				node.rotation.y = BtModel.SEAT_TURN
 		(parts.lens as StandardMaterial3D).emission_energy_multiplier = 2.0
-		shades = [Rect2(-0.75, -1.5, 1.5, 2.0), Rect2(-0.4, 0.1, 0.34, 3.8), Rect2(0.06, 0.1, 0.34, 3.8)]
+		shades = [Rect2(-0.8, -1.85, 1.6, 2.3), Rect2(-0.4, 0.1, 0.34, 3.8), Rect2(0.06, 0.1, 0.34, 3.8)]
 
 
 func _init() -> void:
@@ -65,7 +65,7 @@ func _run() -> void:
 	driver.update(bt, 0.0, false, 0.0, false)
 	var person := Avatar.new()
 	person.outfit = Crew.outfit(3)
-	person.position = Vector3(1.05, 0, -1.0)
+	person.position = Vector3(1.15, 0, -1.0)
 	person.rotation.y = 0.0
 	_stage.add_child(person)
 	person.update(null, 0.0, false, 0.0, false)
@@ -74,21 +74,22 @@ func _run() -> void:
 	_stage.add_child(jack)
 	jack.set_physics_process(false)
 	await create_timer(2.0).timeout
-	await _photo("vergleich", Vector3(2.4, 1.7, -4.9), Vector3(0.9, 0.95, -0.3), 46)
+	await _photo("vergleich", Vector3(3.1, 1.9, -6.2), Vector3(0.9, 1.3, -0.3), 46)
 	person.hide()
 	jack.hide()
-	await _photo("vorlage", Vector3(3.0, 1.7, -3.7), Vector3(0, 0.95, 0.35), 52)
-	await _photo("stirn", Vector3(0, 1.3, -4.0), Vector3(0, 1.0, 0), 46)
-	await _photo("seite_fahrer", Vector3(4.6, 1.4, 1.2), Vector3(0, 0.95, 1.2), 56)
-	await _photo("seite_ruecken", Vector3(-4.6, 1.4, 1.2), Vector3(0, 0.95, 1.2), 56)
-	await _photo("gabel", Vector3(-1.9, 1.7, 4.2), Vector3(0, 0.75, 0.3), 56)
-	await _photo("oben", Vector3(1.3, 2.9, -1.9), Vector3(0, 1.2, -0.5), 48)
-	await _photo("gesicht", Vector3(1.9, 1.8, -0.9), Vector3(-0.1, 1.45, -0.65), 46)
+	await _photo("vorlage", Vector3(3.9, 1.9, -4.6), Vector3(0, 1.25, 0.35), 50)
+	await _photo("stirn", Vector3(0, 1.6, -5.0), Vector3(0, 1.4, 0), 46)
+	await _photo("seite_fahrer", Vector3(4.6, 1.6, 0.9), Vector3(0, 1.3, 0.9), 62)
+	await _photo("seite_ruecken", Vector3(-4.6, 1.6, 0.9), Vector3(0, 1.3, 0.9), 62)
+	await _photo("gabel", Vector3(-2.3, 2.4, 4.6), Vector3(0, 1.1, 0.3), 54)
+	await _photo("oben", Vector3(1.5, 3.7, -2.2), Vector3(0, 1.9, -0.5), 48)
+	await _photo("gesicht", BtModel.EYE + Vector3(1.95, -0.1, -0.2), BtModel.EYE + Vector3(-0.05, -0.45, 0.05), 46)
 	driver.hide()
-	await _photo("sitz", Vector3(1.05, 2.05, -1.35), Vector3(-0.05, 1.15, -0.62), 60)
-	await _photo("blick_gabel", BtModel.EYE, Vector3(0, 0.3, 3.2), 75)
-	await _photo("blick_vorn", BtModel.EYE, Vector3(0, 0.4, -4.0), 75)
-	await _photo("nische", Vector3(0.7, 1.0, -2.3), Vector3(0, 0.6, -1.0), 46)
+	await _photo("sitz", BtModel.SEAT + Vector3(1.2, 1.0, -0.65), BtModel.SEAT + Vector3(0.08, 0.1, 0.1), 60)
+	await _photo("blick_gabel", BtModel.EYE, Vector3(0, 0.5, 3.2), 75)
+	await _photo("blick_vorn", BtModel.EYE, Vector3(0, 0.6, -4.5), 75)
+	await _photo("haube", Vector3(1.0, 2.7, 0.75), Vector3(0, 1.95, -0.2), 50)
+	await _photo("nische", Vector3(0.9, 1.5, -3.5), Vector3(0, 1.1, -1.4), 48)
 	print("Dreiecke BT: %d, Zeichenteile: %d" % _size(bt.body, bt.fork))
 	print("Dreiecke Ameise: %d, Zeichenteile: %d" % _size(jack.body, jack.fork))
 	quit()
