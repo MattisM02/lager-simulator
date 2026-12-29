@@ -49,6 +49,8 @@ const CALL_AFTER := Balance.CALL_AFTER
 const MAX_ORDERS := Balance.MAX_ORDERS
 ## So viele Zeilen rechnet das 3D-Bild mindestens; bei 720 Zeilen ändert das nichts.
 const LEAST_LINES := 480.0
+## Bis zu so vielen Zeilen rechnet Hoch jeden Bildpunkt; darüber füllt FSR 1 den Rest auf.
+const FULL_LINES := 1440.0
 ## Alle so viele Sekunden rechnet die zweite Halle ab.
 const WING_PAYOUT := 5.0
 const GRIP_TIME := Balance.GRIP_TIME
@@ -387,6 +389,7 @@ func _process(delta: float) -> void:
 		if tour_left == 0.0:
 			tour = 0
 			_show_storing_pay()
+	Packs.prepare_next(delta)
 	_load_waiting()
 	_show_emptied()
 	_grow_wing()
@@ -616,26 +619,37 @@ func set_quality(quality: Quality) -> void:
 	for lamp: Light3D in get_tree().get_nodes_in_group("lamps"):
 		lamp.visible = quality != Quality.LOW
 		lamp.shadow_enabled = quality == Quality.HIGH
-	# FSR 2 glättet die Kanten selbst und rechnet dafür weniger Bildpunkte.
 	var viewport := get_viewport()
-	var upscale := quality != Quality.LOW
+	var rich := quality != Quality.LOW
 	viewport.msaa_3d = Viewport.MSAA_DISABLED
-	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2 if upscale else Viewport.SCALING_3D_MODE_BILINEAR
-	viewport.scaling_3d_scale = [0.77, 0.67, 1.0][quality]
-	viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED if upscale else Viewport.SCREEN_SPACE_AA_FXAA
-	if _fewer_pixels and not upscale:
-		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
-		viewport.scaling_3d_scale = 0.67
-	_lines_scale = viewport.scaling_3d_scale
+	if _uses_fsr2():
+		viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		_lines_scale = [0.77, 0.67][quality]
+	else:
+		viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA if rich else Viewport.SCREEN_SPACE_AA_FXAA
+		_lines_scale = [0.77, 0.77, 0.67 if _fewer_pixels else 1.0][quality]
 	_fit_lines()
 	# Ohne Lampen gäbe es nur gleichmäßiges Licht; die Aufnahme der Halle macht die Decke dunkler.
 	for probe: ReflectionProbe in get_tree().get_nodes_in_group("hall_probe"):
-		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED if upscale else ReflectionProbe.AMBIENT_ENVIRONMENT
+		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED if rich else ReflectionProbe.AMBIENT_ENVIRONMENT
+
+
+## FSR 2 braucht zu jedem Programm der Grafikkarte ein zweites, zusammen rund 2,4 GB. Sie entstehen
+## erst, wenn man es einschaltet.
+func _uses_fsr2() -> bool:
+	return _quality != Quality.LOW and Settings.value(&"glaettung") == Settings.FSR2
 
 
 ## Ein kleines Fenster hat ohnehin wenig Bildpunkte: Dort bleiben Schilder und Klemmbrett lesbar.
 func _fit_lines() -> void:
-	get_viewport().scaling_3d_scale = clampf(LEAST_LINES / maxf(get_window().size.y, 1.0), _lines_scale, 1.0)
+	var viewport := get_viewport()
+	var least := FULL_LINES if _quality == Quality.HIGH and not _uses_fsr2() else LEAST_LINES
+	var scale := clampf(least / maxf(get_window().size.y, 1.0), _lines_scale, 1.0)
+	viewport.scaling_3d_scale = scale
+	if _uses_fsr2():
+		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
+	else:
+		viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if scale < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 
 
 func add_rack(at: Vector3, yaw: float, use := RackWear.USED) -> Rack:

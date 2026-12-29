@@ -215,3 +215,20 @@ func test_staff_walk_around_a_puddle() -> void:
 	check(way[-1].distance_to(to) < 0.6, "Ziel nicht erreicht")
 	Spills.clear()
 	check(grid.path(from, to).size() <= 3, "Umweg, obwohl es trocken ist")
+
+
+## Holt die Engine nach einem langen Bild mehrere Takte nach, darf die Lache nicht mit jedem noch einmal rechnen.
+func test_late_frames_do_not_pile_up_work() -> void:
+	_set_up()
+	Spills.pour(AT, &"wasser", 6.0)
+	await physics_frames(60)
+	await get_tree().process_frame
+	_spills.set_physics_process(false)
+	_spills._last_frame = -1
+	var most := 0
+	for i in 6:
+		var before := _spills._high.duplicate()
+		_spills._sources.clear()
+		_spills._physics_process(1.0 / 60.0)
+		most += int(_spills._high != before)
+	check(most == 1, "In einem Bild hat sich die Lache %d-mal ausgebreitet" % most)
