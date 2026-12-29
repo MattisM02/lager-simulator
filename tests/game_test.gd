@@ -1142,6 +1142,44 @@ func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
 	check(Guide.next_step(_game).text == "BT holen", "Danach geht es an der angefangenen Palette weiter: %s" % Guide.next_step(_game))
 
 
+## Fehlende Ware steht nur oben im Regal: erst zum Stapler, dann zum Fach, am Boden abstellen, zurück zum BT.
+func test_whole_guide_fetches_goods_from_above_with_the_forklift() -> void:
+	await _start(true)
+	var order := _game.orders[0]
+	order.lines = {&"nektarinen": 3}
+	_game.orders.assign([order])
+	for pallet: Pallet in _pallets():
+		pallet.fresh = false
+		if &"nektarinen" in pallet.crates:
+			pallet.free()
+	var rack: Rack = _racks()[0]
+	for index in range(Rack.PER_LEVEL, rack.slots.size()):
+		if rack.slots[index] == null:
+			var above := _game._add_pallet([&"nektarinen", &"nektarinen", &"nektarinen", &"nektarinen"], rack.slot_transform(index))
+			rack.put(above, index)
+			above.fresh = false
+			break
+	var jack := _vehicle("BT")
+	jack.grab(Pallet.create())
+	var lift := _vehicle("Gabelstapler")
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.sign == &"stapler" and step.at.distance_to(lift.global_position) < 0.1, "Zuerst zum Stapler: %s" % step)
+	_player.enter(lift)
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.text == "Nektarinen herunterholen" and step.at.y > 1.0, "Dann zum Fach: %s" % step)
+	var goods := _game.sources_of(&"nektarinen")[0]
+	lift.grab(goods)
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.text == "Nektarinen hier abstellen" and step.key == "put_down" and step.at.y < 0.1, "Unten abstellen, nicht wieder einlagern: %s" % step)
+	lift._drop(Transform3D(Basis.IDENTITY, step.at), {})
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.text == "BT holen", "Zurück zur Auftragspalette: %s" % step)
+
+
 ## Der Nachschub nimmt sich nie den letzten Platz: Bestellen von Hand muss immer gehen.
 func test_whole_restock_leaves_room_for_orders_by_hand() -> void:
 	await _start(true)
