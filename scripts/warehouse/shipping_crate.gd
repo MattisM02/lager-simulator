@@ -78,7 +78,7 @@ func _board(size: Vector2, at: Vector3, turn: float, upright: bool) -> Node3D:
 	mesh.layers = Layers.INDOOR
 	if upright:
 		for face: float in [-1.0, 1.0]:
-			Geo.sign_text(mesh, "NORDHUB", Vector3(0, middle, face * THICK * 1.05), 0.2, Color(0.12, 0.1, 0.09), 0.0 if face > 0 else 180.0)
+			Geo.sign_text(mesh, "NORDHUB", Vector3(0, middle, face * THICK * 1.05), Lettering.RACK, Color(0.12, 0.1, 0.09), 0.0 if face > 0 else 180.0)
 	else:
 		mesh.rotation.x = PI / 2
 	return hinge

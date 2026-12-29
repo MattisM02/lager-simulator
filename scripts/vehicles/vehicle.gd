@@ -130,6 +130,7 @@ func _ready() -> void:
 	if worn < 0:
 		worn = int(Wear.is_medium(Vector2(position.x, position.z), hash(title)))
 	Wear.build(worn == 1, _build)
+	Geo.far_twins(self, FAR_LOOK)
 	Geo.join_shadows(self)
 	if not shades.is_empty():
 		var spots := Geo.new()
@@ -510,6 +511,8 @@ func _grip(parent: Node3D, at: Vector3) -> Node3D:
 	return node
 
 
+## Ab so vielen Metern ist ein Fahrzeug nur noch ein Netz je bewegtem Teil.
+const FAR_LOOK := 24.0
 ## So weit führen die Hände ein Lenkrad mit, dann greifen sie nach und bleiben dort (Bogenmaß).
 const WHEEL_FOLLOW := 0.35
 
