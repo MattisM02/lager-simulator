@@ -10,6 +10,10 @@ const LOOK_WIDTH := 0.4
 const LOOK_WIDTH_EXACT := 0.18
 ## Ware, die niemand bestellt hat, lässt der Blick aus, wenn so knapp daneben die bestellte liegt. Seite und Höhe, nächstes zuerst.
 const BESIDE_ANGLE := deg_to_rad(7.0)
+## Mit dem Stick zielt niemand so genau wie mit der Maus: So viel weiter reicht beides mit dem Gamepad, der Griff daneben
+## und das Einrasten beim Stapeln (1 = wie mit der Maus).
+const BESIDE_PAD := 1.6
+const SNAP_PAD := 1.4
 const BESIDE := [Vector2(0.5, 0), Vector2(-0.5, 0), Vector2(0, 0.5), Vector2(0, -0.5), Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]
 ## So weit reicht der Arm zu einer Kiste am Boden, gemessen vom Auge.
 const FLOOR_REACH := 3.2
@@ -117,3 +121,13 @@ static func taps() -> bool:
 ## Ruhiges Bild: Das Sichtfeld bleibt fest, und das Fahrzeug wiegt den Kopf nicht mit.
 static func calm() -> bool:
 	return Settings.value(&"bewegung") == 0
+
+
+## Wie weit daneben noch gemeint ist (Bogenmaß).
+static func beside() -> float:
+	return BESIDE_ANGLE * (BESIDE_PAD if Pad.active else 1.0)
+
+
+## So viel weiter rastet eine Packung am nächsten Platz ein.
+static func snap() -> float:
+	return SNAP_PAD if Pad.active and aims() else 1.0

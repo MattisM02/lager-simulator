@@ -198,6 +198,7 @@ static func _open_grip(stack: Stack, spot: Vector2, good: StringName, count: int
 ## Zieht die Ränder an die der Palette und der Nachbarn heran, je Richtung an den nächsten.
 static func _snapped(stack: Stack, next: Stack.Piece, spot: Vector2) -> Vector3:
 	var limits := Stack.rules()
+	var snap: float = limits.snap * Assist.snap()
 	var size := next.size()
 	var half := Vector2(size.x, size.z) / 2
 	# Weiter als ein gutes Stück über den Rand zielt niemand mit Absicht.
@@ -207,17 +208,17 @@ static func _snapped(stack: Stack, next: Stack.Piece, spot: Vector2) -> Vector3:
 		# Zuerst zieht das gedachte Raster der Palette, in dem alles aufgeht.
 		for seat in Stack._spots(Stack.shape(next.good).tile):
 			var off := (seat - at).abs()
-			if maxf(off.x, off.y) < limits.snap * 1.2:
+			if maxf(off.x, off.y) < snap * 1.2:
 				return Vector3(seat.x, 0, seat.y)
 	var edges := [[-Stack.DECK.x / 2, Stack.DECK.x / 2], [-Stack.DECK.y / 2, Stack.DECK.y / 2]]
 	for each in stack.pieces:
 		var area := each.rect()
-		if not area.grow(half.length() + limits.snap).has_point(at):
+		if not area.grow(half.length() + snap).has_point(at):
 			continue
 		edges[0].append_array([area.position.x, area.end.x])
 		edges[1].append_array([area.position.y, area.end.y])
 	for axis in 2:
-		var best: float = limits.snap
+		var best := snap
 		var goal := at[axis]
 		for edge: float in edges[axis]:
 			for side: float in [-1.0, 1.0]:

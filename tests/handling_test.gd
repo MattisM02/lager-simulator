@@ -605,6 +605,12 @@ func test_handling_ordered_goods_win_beside_others() -> void:
 	Settings.change(&"zielhilfe", 0)
 	check(_player.find_target() == other, "hilft trotz ausgeschalteter Zielhilfe")
 	Settings.change(&"zielhilfe", 1)
+	# Mit dem Stick reicht es weiter.
+	_look_at(FREE + Vector3(-0.16, 0.5, -1.2))
+	check(_player.find_target() == other, "Maus: greift zu weit herüber")
+	Pad.active = true
+	check(_player.find_target() == wanted and Assist.snap() > 1.0, "Gamepad: greift daneben")
+	Pad.active = false
 
 
 ## Bestellt heißt warten statt noch einmal bestellen, und bei vollem Wareneingang geht es erst ans Einlagern.
