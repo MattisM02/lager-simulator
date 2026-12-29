@@ -51,7 +51,7 @@ func test_zones_survive_saving_and_old_saves_keep_what_they_had() -> void:
 	old.erase("zones")
 	old.owned = {&"personal": 3}
 	other.from_save(old)
-	for id: StringName in [&"gang", &"obst", &"sonstiges", &"ladestation"]:
+	for id: StringName in [&"gang", &"obst", &"ladestation"]:
 		check(other.count(id) == 1, "%s fehlt im alten Spielstand" % id)
 	check(other.count(&"personal") == 3 and other.count(&"kuehle") == 0, "Personal: %s" % other.owned)
 

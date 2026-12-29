@@ -172,6 +172,13 @@ static func smallest_job(level: int) -> int:
 	return sizes_at(level).keys().min()
 
 
+## So groß ist der kleinere Auftrag, den es immer zur Auswahl gibt: kleiner als die üblichen, und nie mehr, als dieses Tempo
+## (Sekunden je Palette, 0 = unbekannt) in einem Arbeitstag schafft.
+static func small_job(level: int, pallet_time := 0.0) -> int:
+	var most := maxi(smallest_job(level) - 1, 1)
+	return clampi(floori(Balance.SMALL_JOB_TIME / pallet_time), 1, most) if pallet_time > 0.0 else most
+
+
 ## Wie viele Paletten der nächste Auftrag auf dieser Lagerstufe hat.
 static func job_size(level: int, rng: RandomNumberGenerator) -> int:
 	var sizes := sizes_at(level)

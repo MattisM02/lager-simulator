@@ -47,7 +47,7 @@ func next_size() -> int:
 		return 1
 	var smallest := Order.smallest_job(_game.progress.level)
 	var has_small := _game.orders.any(func(order: Order) -> bool: return order.job == null or order.job.size < smallest)
-	return Order.job_size(_game.progress.level, _game.rng) if has_small else maxi(smallest - 1, 1)
+	return Order.job_size(_game.progress.level, _game.rng) if has_small else Order.small_job(_game.progress.level, _game.progress.pallet_time)
 
 
 ## Macht aus einer Palette den Anfang eines größeren Auftrags. Passt er an kein Tor mehr, wird er kleiner.

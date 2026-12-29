@@ -214,3 +214,9 @@ msgstr "Crouch"
 
 msgid "Umschalten"
 msgstr "Toggle"
+
+msgid "Hand-Ameise"
+msgstr "Walkie pallet jack"
+
+msgid "Hand-Ameise holen"
+msgstr "Get the walkie pallet jack"
