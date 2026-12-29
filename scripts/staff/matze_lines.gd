@@ -8,11 +8,11 @@ const POOLS := {
 	&"kantine": ["Kantine."],
 	&"umkleide": ["Umziehen."],
 	&"uhr": ["Stempeln."],
-	&"wareneingang": ["Hier kommt Ware an."],
+	&"wareneingang": ["Wareneingang."],
 	&"ameise": ["Ameise. Aufsteigen."],
 	&"palette": ["Palette. Gerade rein."],
 	&"anheben": ["Anheben."],
-	&"packen": ["Kisten holen."],
+	&"packen": ["Ware holen."],
 	&"stapeln": ["Stapeln."],
 	&"verladen": ["Verladen."],
 	# Der erste Lohn ist da

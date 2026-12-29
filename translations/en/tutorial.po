@@ -16,8 +16,8 @@ msgstr "Get changed."
 msgid "Stempeln."
 msgstr "Clock in."
 
-msgid "Hier kommt Ware an."
-msgstr "Goods arrive here."
+msgid "Wareneingang."
+msgstr "Goods in."
 
 msgid "Ameise. Aufsteigen."
 msgstr "Pallet jack. Get on."
@@ -28,8 +28,8 @@ msgstr "Pallet. Straight in."
 msgid "Anheben."
 msgstr "Lift."
 
-msgid "Kisten holen."
-msgstr "Get the crates."
+msgid "Ware holen."
+msgstr "Get the goods."
 
 msgid "Stapeln."
 msgstr "Stack them."
@@ -75,6 +75,9 @@ msgstr "Again."
 
 msgid "Arbeiten."
 msgstr "Work."
+
+msgid "Matze"
+msgstr "Matze"
 
 msgid "Überspringen"
 msgstr "Skip"

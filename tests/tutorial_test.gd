@@ -12,10 +12,10 @@ func test_tutorial_leads_from_the_stairs_to_the_first_pay() -> void:
 	check(_id() == &"empfang" and _tour.matze.position.distance_to(Tutorial.LANDING) < 0.1, "Matze wartet nicht an der Treppe")
 	await physics_frames(20)
 	check(_tour.matze.is_talking(), "Matze begrüßt niemanden")
-	await _stand(Vector3(30.2, 0, 15.6))
+	await _stand(Vector3(30.2, 0, Entrance.FRONT_DOOR + 0.5))
 	await _until(func() -> bool: return _id() == &"kantine")
 	check(_id() == &"kantine", "Nach der Begrüßung geht es nicht weiter: %s" % _id())
-	await _stand(Vector3(33.0, 0, 15.1))
+	await _stand(Vector3(Entrance.HALLWAY, 0, Entrance.FRONT_DOOR))
 	await _until(func() -> bool: return _id() == &"umkleide")
 	check(_id() == &"umkleide", "An der Kantine geht es nicht vorbei: %s" % _id())
 	_day.changed = true
@@ -53,7 +53,7 @@ func test_tutorial_leads_from_the_stairs_to_the_first_pay() -> void:
 
 func test_tutorial_waits_for_slow_ones_and_nags() -> void:
 	await _start()
-	await _stand(Vector3(30.2, 0, 15.6))
+	await _stand(Vector3(30.2, 0, Entrance.FRONT_DOOR + 0.5))
 	await _until(func() -> bool: return _id() == &"kantine")
 	_day.changed = true
 	# Er geht voraus, bleibt aber unterwegs stehen, wenn niemand kommt.
@@ -154,7 +154,8 @@ func test_tutorial_gets_cross() -> void:
 ## Er kommt von überall durch Türen, nicht durch Wände.
 func test_tutorial_ways_go_through_the_doors() -> void:
 	await _start()
-	var ends: Array[Vector3] = [Tutorial.LANDING, Tutorial.SEAT, Vector3(32.5, 0, 9.7), Vector3(21.2, 0, -0.9), Vector3(-2.2, 0, -5.6)]
+	var ends: Array[Vector3] = []
+	ends.assign(Tutorial.STEPS.filter(func(entry: Dictionary) -> bool: return entry.has("at")).map(func(entry: Dictionary) -> Vector3: return entry.at) + [Tutorial.SEAT])
 	for from in ends:
 		for to in ends:
 			var way := _tour.path(from, to)

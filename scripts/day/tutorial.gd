@@ -11,10 +11,10 @@ extends Node3D
 ## way: dorthin zeigt so lange der Wegweiser. calm: Kein Missgeschick lenkt ihn ab.
 ## hail: so weit ruft er (Meter). now: sagt es gleich und nicht erst dort.
 const STEPS: Array[Dictionary] = [
-	{"id": &"empfang", "at": Vector3(29.7, 0, 14.5), "hail": 16.0, "near": 3.4},
-	{"id": &"kantine", "at": Vector3(33.7, 0, 16.4), "points": Vector3(36.6, 1.1, 14.3), "stay": 0.3, "now": true},
-	{"id": &"umkleide", "at": Vector3(32.5, 0, 9.7), "points": Vector3(Entrance.HALLWAY_WEST, 1.2, Entrance.MEN_DOOR), "until": &"umgezogen", "now": true},
-	{"id": &"uhr", "at": Vector3(21.2, 0, -0.9), "points": Vector3(Entrance.WEST, 1.4, Entrance.CLOCK.z), "until": &"gestempelt"},
+	{"id": &"empfang", "at": LANDING, "hail": 16.0, "near": 3.4},
+	{"id": &"kantine", "at": Vector3(Entrance.HALLWAY + 0.5, 0, Entrance.SOUTH - 1.6), "points": Vector3(Entrance.HALLWAY_EAST + 1.7, 1.1, Entrance.CANTEEN_DOOR), "stay": 0.3, "now": true},
+	{"id": &"umkleide", "at": Vector3(Entrance.HALLWAY_WEST + 1.0, 0, Entrance.MEN_DOOR - 2.7), "points": Vector3(Entrance.HALLWAY_WEST, 1.2, Entrance.MEN_DOOR), "until": &"umgezogen", "now": true},
+	{"id": &"uhr", "at": Vector3(Entrance.CLOCK.x - 1.9, 0, Entrance.CLOCK.z + 1.6), "points": Vector3(Entrance.WEST, 1.4, Entrance.CLOCK.z), "until": &"gestempelt", "now": true},
 	{"id": &"wareneingang", "at": Vector3(-2.2, 0, -5.6), "points": Vector3(-12.0, 0.8, -14.0), "stay": 2.4, "way": Vector3(-4.6, 0, -8.2)},
 	{"id": &"ameise", "follow": &"ziel", "until": &"ameise", "hail": 14.0, "now": true},
 	{"id": &"palette", "follow": &"ziel", "until": &"davor", "now": true},
@@ -25,8 +25,8 @@ const STEPS: Array[Dictionary] = [
 	{"id": &"fertig", "follow": &"spieler", "stay": 0.3, "calm": true},
 ]
 ## Platz am Stehtisch der Kantine, an dem er später seinen Kaffee trinkt.
-const SEAT := Vector3(36.0, 0, 16.9)
-const LANDING := Vector3(29.7, 0, 14.5)
+const SEAT := Vector3(Entrance.CANTEEN_TABLES[2].x - 0.9, 0, Entrance.CANTEEN_TABLES[2].z)
+const LANDING := Vector3(Entrance.LANDING.position.x + 0.6, 0, Entrance.LANDING.position.y + 0.6)
 ## So weit neben dem, worum es geht, steht er.
 const ASIDE := 2.7
 ## So lange zeigt er auf etwas (Sekunden).
@@ -279,8 +279,9 @@ func _go_on(delta: float) -> void:
 			_pending = &""
 		return
 	if not _told:
-		var there := matze.is_resting() or now.has("now")
-		if there and not _holding and gap < now.get("hail", 9.0) and not matze.is_talking():
+		# Die nächste Anweisung wartet nicht auf die letzte, die ist ja getan.
+		var may := _quiet > 0.7 if now.has("now") else matze.is_resting() and not matze.is_talking()
+		if may and not _holding and gap < now.get("hail", 9.0):
 			_told = true
 			_quiet = 0.0
 			_say(now.id)

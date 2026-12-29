@@ -166,6 +166,15 @@ void fragment() {
 	}
 	float blue = smoothstep(0.3, 0.55, strong) * step(color.r, color.b) * step(color.g, color.b);
 	float warm = smoothstep(0.12, 0.25, strong) * step(color.g, color.r) * (1.0 - orange);
+	if (girth > 0.05 && rest.z > 1.1) {
+		// Ohne Bändel bleibt auch ihr gemalter Schatten weg.
+		float knot = smoothstep(0.1, 0.08, abs(rest.x)) * smoothstep(1.135, 1.15, rest.z) * smoothstep(1.215, 1.2, rest.z) * smoothstep(-0.08, -0.1, rest.y);
+		knot *= 1.0 - smoothstep(0.55, 0.75, color.r);
+		color = mix(color, vec3(0.75, 0.25, 0.04), knot);
+		orange = max(orange, knot);
+		warm *= 1.0 - knot;
+		blue *= 1.0 - knot;
+	}
 	color *= mix(vec3(1.0), skin, warm);
 	// Am Lenker liegt der Armausschnitt der Weste dicht vor den Augen: Dort zählt sie als Ärmel.
 	color = mix(color, hollow ? vec3(0.014, 0.085, 0.34) * min(high, 0.8) : vest.rgb * color.r * 1.15, orange * (hollow ? 1.0 : vest.a));
@@ -311,6 +320,7 @@ void fragment() {
 				color = mix(color, hair_tint.rgb * mix(0.45, 1.5, tuft), thick * 0.85);
 			}
 		}
+		vec3 forehead = color;
 		if (hairline > 0.0) {
 			// Das Modell endet mit einer glatten Kante. Darüber wachsen Strähnen, an den Schläfen tiefer, am Rand ausgefranst.
 			float side = abs(rest.x);
@@ -335,6 +345,10 @@ void fragment() {
 				color = mix(color, hair_tint.rgb * mix(0.4, 1.1, comb), (1.0 - smoothstep(0.7, 1.1, max(tuft.x, tuft.y))) * smoothstep(0.0, -0.05, rest.y) * (1.0 - smoothstep(0.2, 0.4, high)) * 0.8);
 				NORMAL_MAP = mix(NORMAL_MAP, vec3(0.5, 0.5, 1.0), bare * 0.8);
 				strand = mix(strand, 0.4, bare);
+				// Stirn und Gesicht bleiben Haut, grau ist er nur an Schläfen und Hinterkopf.
+				float open = smoothstep(0.0, -0.025, rest.y + (fine - 0.5) * 0.012) * smoothstep(0.08, 0.07, side);
+				color = mix(color, forehead, open);
+				hair *= 1.0 - open;
 			}
 		}
 		ROUGHNESS = mix(ROUGHNESS, mix(0.36, 0.6, strand), hair);

@@ -155,10 +155,41 @@ func _add_gear(item: StringName) -> void:
 			geo.sphere(cotton, 0.007, Vector3(0, 1.828, 0.0))
 		&"schiebermuetze":
 			# Flache alte Tweedmütze: nach vorn gezogen, Schirm fast verdeckt
-			var tweed := Geo.textured("concrete", outfit.get("hat_color", outfit.helmet), 9.0)
-			geo.sphere(tweed, 0.1, Vector3(0, 1.735, -0.002), Vector3(0.93, 0.3, 1.13), 32)
-			geo.sphere(tweed, 0.1, Vector3(0, 1.752, 0.008), Vector3(0.99, 0.42, 1.2), 32)
-			geo.sphere(tweed, 0.1, Vector3(0, 1.73, 0.1), Vector3(0.76, 0.06, 0.86), 32)
+			var tweed := _tweed(outfit.get("hat_color", outfit.helmet))
+			var seam := Geo.material(Color(outfit.get("hat_color", outfit.helmet) * 0.45, 1.0), 1.0)
+			geo.sphere(tweed, 0.1, Vector3(0, 1.733, -0.004), Vector3(0.87, 0.27, 1.07), 32)
+			geo.sphere(tweed, 0.1, Vector3(0, 1.745, 0.006), Vector3(0.905, 0.38, 1.13), 40)
+			for i in 6:
+				# Nähte von der Mitte zum Rand
+				var line: Array[Vector3] = []
+				for part in 9:
+					var out := Vector3(cos(i * TAU / 6.0 + 0.5), 0, sin(i * TAU / 6.0 + 0.5)) * sin(part / 8.0 * PI / 2) + Vector3.UP * cos(part / 8.0 * PI / 2)
+					line.append(Vector3(0, 1.745, 0.006) + out * Vector3(0.0907, 0.0383, 0.1132))
+				geo.hose(seam, 0.0007, line, 2)
+			geo.cylinder(tweed, 0.077, 0.006, Vector3(0, 1.727, 0.098), Vector3(15, 0, 0), -1.0, 40)
+			# Alt und eingefallen: hinten und an einer Seite eingedrückt, vorn auf den Schirm gezogen
+			geo.dent(Vector3(0.03, 1.79, -0.035), 0.075, Vector3(0, -0.017, 0))
+			geo.dent(Vector3(-0.04, 1.787, 0.03), 0.05, Vector3(0, -0.009, 0))
+			geo.dent(Vector3(0, 1.757, 0.115), 0.05, Vector3(0, -0.006, 0.008))
+		&"armbanduhr":
+			# Über dem Bund des Ärmels, Zifferblatt auf dem Handrücken
+			bone = "Bip01 R Hand"
+			var steel := Geo.material(Color(0.62, 0.63, 0.65), 0.3, 0.9)
+			var middle := skeleton.get_bone_global_rest(skeleton.find_bone(bone)).origin
+			var along := (middle - skeleton.get_bone_global_rest(skeleton.find_bone("Bip01 R Forearm")).origin).normalized()
+			var up := (Vector3.UP - along * along.y).normalized()
+			var across := along.cross(up)
+			middle += along * 0.012
+			for i in 20:
+				var from := up.rotated(along, i * TAU / 20.0)
+				var to := up.rotated(along, (i + 1) * TAU / 20.0)
+				for shift: float in [-0.005, 0.0, 0.005]:
+					geo.rod(dark, 0.0035, middle + along * shift + across * from.dot(across) * 0.034 + up * from.dot(up) * 0.027,
+							middle + along * shift + across * to.dot(across) * 0.034 + up * to.dot(up) * 0.027, 6)
+			geo.rod(steel, 0.018, middle + up * 0.024, middle + up * 0.036, 24)
+			geo.rod(Geo.material(Color(0.93, 0.92, 0.86), 0.3), 0.0152, middle + up * 0.03, middle + up * 0.0366, 24)
+			geo.rod(dark, 0.0011, middle + up * 0.037, middle + up * 0.037 + along * 0.011, 4)
+			geo.rod(dark, 0.0013, middle + up * 0.037, middle + up * 0.037 + across * 0.008, 4)
 		&"brille":
 			# Schutzbrille: Rahmen rund um jedes Glas, Nasensteg, Bügel bis hinter das Ohr
 			var glass := Geo.material(Color(0.75, 0.82, 0.85, 0.13), 0.04)
@@ -193,8 +224,8 @@ func _add_gear(item: StringName) -> void:
 				for i in 5:
 					var x := 0.003 + i * 0.0042
 					geo.sphere(base, 0.0065, Vector3(side * x, 1.6245 - 0.00025 * i * i, 0.1395 - 13.0 * x * x), Vector3(0.9, 0.95 - 0.06 * i, 0.75), 8)
-				for i in 64:
-					var out := i / 63.0
+				for i in 90:
+					var out := i / 89.0
 					for layer in 3:
 						# Goldener Schnitt statt Zufall: ungleichmäßig, aber jedes Mal gleich
 						var odd := fposmod(i * 0.618 + layer * 0.37, 1.0)
@@ -204,8 +235,8 @@ func _add_gear(item: StringName) -> void:
 						var root := Vector3(side * x * 0.85, 1.6315 - 0.0085 * out * out - layer * 0.0035, 0.1425 - 13.0 * x * x)
 						var knee := root + Vector3(side * (0.001 + 0.003 * out), -0.006, 0.0022 - 0.0004 * layer)
 						var tip := knee + Vector3(side * (0.001 + 0.004 * out + 0.002 * (odd - 0.5)), -0.003 - 0.0065 * odd - 0.003 * sin(out * 3.0) + layer * 0.0015, -0.0012 - 0.002 * out)
-						geo.rod(hair, 0.0009, root, knee, 4)
-						geo.rod(hair, 0.0006, knee, tip, 3)
+						geo.rod(hair, 0.0006, root, knee, 4)
+						geo.rod(hair, 0.0004, knee, tip, 3)
 		&"klemmbrett":
 			# Klemmt unter dem linken Arm
 			bone = "Bip01 Spine1"
@@ -437,6 +468,27 @@ static func _with_rest_pose(source: Mesh, without := AABB()) -> ArrayMesh:
 	return result
 
 
+## Fischgrät mit Noppen, in Metern des Körpers aufgetragen.
+static func _tweed(tint: Color) -> StandardMaterial3D:
+	const SIZE := 64
+	var dice := RandomNumberGenerator.new()
+	dice.seed = 5
+	var weave := Image.create_empty(SIZE, SIZE, true, Image.FORMAT_RGB8)
+	for y in SIZE:
+		for x in SIZE:
+			var slant := x if x % 32 < 16 else -x
+			var light := 0.62 + 0.3 * float(posmod(slant + y, 8) < 4) + dice.randf_range(-0.1, 0.1)
+			weave.set_pixel(x, y, Color(light, light * 0.98, light * 0.93))
+	weave.generate_mipmaps()
+	var result := StandardMaterial3D.new()
+	result.albedo_color = tint
+	result.albedo_texture = ImageTexture.create_from_image(weave)
+	result.roughness = 1.0
+	result.uv1_triplanar = true
+	result.uv1_scale = Vector3.ONE * 26.0
+	return result
+
+
 ## Alle Dateien, die eine Person mit diesem Aussehen braucht, zum Vorladen.
 static func files(look: Dictionary) -> Array[String]:
 	var woman: bool = look.body.begins_with("f")
@@ -455,7 +507,7 @@ func _wear(person: String, part: String, look: String) -> void:
 	var source: Mesh = load(FOLDER + "parts/%s_%s.res" % [person, part])
 	# Über einem Bauch stünden die Bändel der Weste in der Luft.
 	var loose: bool = part == "body" and person == "m107" and outfit.get("girth", 0.0) > 0.05
-	var key := source.resource_path + ("ohne Bändel" if loose else "")
+	var key := source.resource_path + ("untied" if loose else "")
 	if not _posed.has(key):
 		_posed[key] = _with_rest_pose(source, TIES if loose else AABB())
 	piece.mesh = _posed[key]
