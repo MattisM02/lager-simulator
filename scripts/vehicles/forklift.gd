@@ -38,6 +38,7 @@ func _build() -> void:
 	max_reverse = Balance.FORKLIFT.reverse
 	acceleration = Balance.FORKLIFT.acceleration
 	braking = Balance.FORKLIFT.braking
+	curve = Balance.FORKLIFT.curve
 	coasting = 1.3
 	wheelbase = 1.3
 	axle_z = -0.45

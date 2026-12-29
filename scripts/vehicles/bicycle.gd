@@ -27,6 +27,7 @@ func _build() -> void:
 	max_reverse = Balance.BICYCLE.reverse
 	acceleration = Balance.BICYCLE.acceleration
 	braking = Balance.BICYCLE.braking
+	curve = Balance.BICYCLE.curve
 	coasting = 0.55
 	wheelbase = 1.08
 	shades = [Rect2(-0.15, 0.13, 0.3, 0.74), Rect2(-0.15, -0.95, 0.3, 0.74), Rect2(-0.4, -0.95, 0.8, 1.9)]

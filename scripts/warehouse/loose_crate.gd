@@ -33,7 +33,7 @@ static func drop(parent: Node, kind: StringName, at: Transform3D, push := Vector
 	crate.good = kind
 	if Goods.is_pack(kind):
 		crate.size = Packs.CATALOG[kind].size
-		crate.mass = Packs.CATALOG[kind].weight
+		crate.mass = Goods.kilo(kind)
 	parent.add_child(crate)
 	crate.global_transform = at.orthonormalized().translated_local(Vector3.UP * crate.size.y / 2)
 	crate.linear_velocity = push
@@ -73,7 +73,7 @@ func _init() -> void:
 	add_to_group("lying")
 	collision_layer = Layers.LOOSE
 	collision_mask = Layers.SOLID | Layers.LOOSE
-	mass = 12.0
+	mass = Balance.LOAD_CRATE
 	linear_damp = 0.4
 	angular_damp = 1.5
 	continuous_cd = true

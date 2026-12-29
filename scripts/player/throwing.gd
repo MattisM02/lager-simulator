@@ -5,10 +5,31 @@ extends Node
 
 var _player: Player
 var _held := -1.0
+var _dots := MultiMeshInstance3D.new()
+var _kick := 0.0
 
 
 func _init(player: Player) -> void:
 	_player = player
+	var look := StandardMaterial3D.new()
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	look.vertex_color_use_as_albedo = true
+	var dot := SphereMesh.new()
+	dot.radius = 0.018
+	dot.height = 0.036
+	dot.radial_segments = 8
+	dot.rings = 4
+	dot.material = look
+	_dots.multimesh = MultiMesh.new()
+	_dots.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	_dots.multimesh.use_colors = true
+	_dots.multimesh.mesh = dot
+	_dots.multimesh.instance_count = Assist.THROW_DOTS
+	_dots.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_dots.top_level = true
+	_dots.visible = false
+	add_child(_dots)
 
 
 ## Tempo (m/s) nach Schwung (0 bis 1) und Gewicht (kg).
@@ -24,7 +45,42 @@ func begin() -> void:
 
 ## So weit ist ausgeholt, 0 bis 1.
 func power() -> float:
-	return clampf(_held / Assist.THROW_HOLD, 0.0, 1.0)
+	return clampf(_held / (Assist.THROW_HOLD * lerpf(Assist.THROW_WIND.x, Assist.THROW_WIND.y, _burden())), 0.0, 1.0)
+
+
+## Wie schwer die oberste Kiste wiegt, 0 = federleicht bis 1.
+func _burden() -> float:
+	return clampf(Goods.kilo(_player.carried.back()) / Assist.THROW_WEIGHTY, 0.0, 1.0) if _player.carried else 0.0
+
+
+## So sitzt die Kiste beim Ausholen: hoch und nach hinten, Schweres kommt kaum hoch.
+func lift() -> Vector3:
+	return Vector3(0, lerpf(0.16, 0.05, _burden()), 0.17) * smoothstep(0.0, 1.0, power())
+
+
+## Schwung, den die Kiste jetzt bekäme, in Blickrichtung und mit dem eigenen Lauf.
+func push(swing: float, kilo: float) -> Vector3:
+	var rig := _player.rig
+	var way := Basis.from_euler(Vector3(minf(rig.pitch + Assist.THROW_LIFT, Assist.THROW_STEEP), rig.yaw, 0)) * Vector3.FORWARD
+	return way * speed(swing, kilo) + Vector3(_player.velocity.x, 0, _player.velocity.z) * Assist.THROW_RUN
+
+
+func kick(swing: float) -> void:
+	_kick = swing
+
+
+func _process(delta: float) -> void:
+	_kick = lerpf(_kick, 0.0, 1.0 - exp(-Assist.THROW_SETTLE * delta))
+	_player.rig.strain = 0.0 if Assist.calm() else Assist.THROW_KICK * _kick - Assist.THROW_SQUEEZE * power()
+	_dots.visible = _held > 0.12 and Assist.aims() and not _player.carried.is_empty()
+	if not _dots.visible:
+		return
+	var from := _player.top_crate()
+	var start := push(power(), Goods.kilo(_player.carried.back()))
+	for i in Assist.THROW_DOTS:
+		var t := (i + 2) * Assist.THROW_DOT_TIME
+		_dots.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, from + start * t + Vector3.DOWN * 4.9 * t * t))
+		_dots.multimesh.set_instance_color(i, Color(1.0, 0.72, 0.15, 0.85 * (1.0 - float(i) / Assist.THROW_DOTS)))
 
 
 func _physics_process(delta: float) -> void:
@@ -88,4 +144,4 @@ static func _replace(game: Game, crate: LooseCrate) -> void:
 	for order: Order in game.orders:
 		wanted += order.lines.get(good, 0)
 	if there < wanted and game.money < game.delivery_price(good):
-		LooseCrate.drop(game, good, Transform3D(Basis.IDENTITY, game.player.global_position + Vector3.UP * 0.1))
+		LooseCrate.drop(game, good, Transform3D(Basis.IDENTITY, Vector3(crate._safe.x, 0.1, crate._safe.z)))

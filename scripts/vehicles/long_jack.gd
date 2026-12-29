@@ -23,6 +23,7 @@ func _build() -> void:
 	max_reverse = Balance.LONG_JACK.reverse
 	acceleration = Balance.LONG_JACK.acceleration
 	braking = Balance.LONG_JACK.braking
+	curve = Balance.LONG_JACK.curve
 	wheelbase = 2.5
 	axle_z = 1.8
 	grip = 3.8

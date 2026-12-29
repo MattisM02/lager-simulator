@@ -28,6 +28,7 @@ func _build() -> void:
 	max_reverse = Balance.PALLET_JACK.reverse
 	acceleration = Balance.PALLET_JACK.acceleration
 	braking = Balance.PALLET_JACK.braking
+	curve = Balance.PALLET_JACK.curve
 	coasting = 1.6
 	wheelbase = 1.75
 	axle_z = 1.05
