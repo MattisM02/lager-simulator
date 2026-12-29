@@ -388,5 +388,27 @@ class Sheet extends Node2D:
 					var at := c + Vector2(-0.22 + side * 0.36, -0.08 + side * 0.12) * r
 					_shape(at, r * 0.9, [-0.3, -0.75, 0.12, -0.75, 0.12, 0.2, 0.52, 0.42, 0.52, 0.65, -0.3, 0.65], tone.lightened(side * 0.15))
 					draw_line(at + Vector2(-0.27, -0.58) * r, at + Vector2(0.11, -0.58) * r, CREAM, r * 0.06)
+			"butter":
+				_shape(c, r, [-0.85, -0.1, -0.5, -0.45, 0.9, -0.45, 0.55, -0.1], Color(1.0, 0.95, 0.66))
+				_shape(c, r, [-0.85, -0.1, 0.55, -0.1, 0.55, 0.5, -0.85, 0.5], Color(0.98, 0.84, 0.32))
+				_shape(c, r, [0.55, -0.1, 0.9, -0.45, 0.9, 0.15, 0.55, 0.5], Color(0.88, 0.68, 0.16))
+				_oval(c + Vector2(0, 0.62) * r, Vector2(0.95, 0.1) * r, 0.0, CREAM)
+			"kaese":
+				_shape(c, r, [-0.9, 0.0, 0.5, -0.7, 0.9, 0.0], Color(1.0, 0.92, 0.56))
+				_shape(c, r, [-0.9, 0.0, 0.9, 0.0, 0.9, 0.62, -0.9, 0.62], Color(0.98, 0.78, 0.22))
+				for hole: Vector3 in [Vector3(-0.5, 0.3, 0.15), Vector3(0.05, 0.2, 0.11), Vector3(0.3, 0.45, 0.13), Vector3(0.66, 0.2, 0.12)]:
+					draw_circle(c + Vector2(hole.x, hole.y) * r, r * hole.z, Color(0.82, 0.56, 0.08))
+			"pizza":
+				draw_circle(c, r * 0.95, Color(0.8, 0.5, 0.2))
+				draw_circle(c, r * 0.8, Color(0.98, 0.8, 0.36))
+				for i in 6:
+					var at := c + Vector2.from_angle(i * TAU / 6 + 0.3) * r * 0.5
+					draw_circle(at, r * 0.17, RED)
+					_oval(c + Vector2.from_angle(i * TAU / 6 + 0.85) * r * (0.3 + i % 2 * 0.3), Vector2(0.12, 0.06) * r, i, LEAF)
+			"eis":
+				_shape(c, r, [-0.4, 0.05, 0.4, 0.05, 0.0, 1.0], Color(0.86, 0.6, 0.28))
+				draw_circle(c + Vector2(-0.27, -0.16) * r, r * 0.34, Color(0.45, 0.24, 0.12))
+				draw_circle(c + Vector2(0.27, -0.16) * r, r * 0.34, Color(0.98, 0.93, 0.72))
+				draw_circle(c + Vector2(0, -0.56) * r, r * 0.36, Color(0.95, 0.42, 0.56))
 			_:
 				push_error("Kein Bild für %s" % motif)

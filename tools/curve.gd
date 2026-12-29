@@ -81,7 +81,7 @@ func _tell(type: StringName, hours: float, full: bool) -> void:
 					return "%d: %.0f min" % [level, model.level_at[key] / 60.0]
 			return "")))
 	print("  GELD " + ", ".join(model.jobs.slice(0, 6).map(func(job: Dictionary) -> String: return "%.1f min: %d Pal. %d €" % [job.time / 60.0, job.size, job.pay])))
-	print("  Eigene Aufträge %d, im Schnitt %d € (Personal: %d)" % [model.own_orders, model.own_pay / maxi(model.own_orders, 1), model.staff_orders])
+	print("  Eigene Aufträge %d, im Schnitt %d € (Personal: %d), Löhne %d €" % [model.own_orders, model.own_pay / maxi(model.own_orders, 1), model.staff_orders, model.wages])
 	for until: float in [2.0, 15.0]:
 		if until <= hours:
 			var gap := model.longest_gap(FRESH, until)

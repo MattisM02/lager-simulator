@@ -224,6 +224,7 @@ func _ready() -> void:
 		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70))
 	var fresh_start := not _saved.has("racks")
 	Goods.level = 1
+	Goods.cool = 0
 	Goods.kept.clear()
 	Goods.unsold.clear()
 	add_child(spills)
@@ -235,6 +236,7 @@ func _ready() -> void:
 		progress.variety.start(rng.randi())
 		progress.from_save(_saved.get("progress", {}))
 		Goods.level = progress.level
+		Goods.cool = progress.count(&"kuehle")
 		_set_up()
 		arrived = progress.site > 0
 		day.from_save(_saved.get("day", {}))
@@ -347,7 +349,6 @@ func _set_up() -> void:
 	if shelved:
 		_store(racks[1], 4, shelved[0], Goods.per_pallet(shelved[0]))
 	add_vehicle(HandJack.new(), Vector3(5.5, 0, 7), 0.0)
-	add_vehicle(Forklift.new(), Vector3(10.5, 0, 7), 0.0)
 	add_vehicle(Bicycle.new(), Vector3(3.6, 0, 4.0), 0.25)
 	_add_scrubber()
 	_spawn_inbound(fruit[1] if fruit.size() > 1 else Goods.listed()[1])
@@ -902,9 +903,20 @@ func buy_upgrade(id: StringName) -> bool:
 		message.emit(news)
 	if id == &"bahn" and progress.count(id) == 1:
 		_open_part(Vector3(0, 0, player.global_position.z), "Förderbahn läuft")
+	if id == &"kuehle":
+		_grow_listing(Goods.level)
+	if id == &"gang" and progress.count(id) == 1:
+		lend_forklift()
+		message.emit("Gang 1 ist offen, der Stapler gehört dazu")
 	if id == &"einlagerer":
 		message.emit(tr("%s räumt jetzt den Wareneingang leer") % Stower.NAME)
 	return true
+
+
+## Mit Gang 1 kommt der alte Stapler: Ab da füllt man selbst nach. Wer schon einen hat, bekommt keinen zweiten.
+func lend_forklift() -> void:
+	if not get_tree().get_nodes_in_group("vehicles").any(func(vehicle: Vehicle) -> bool: return vehicle is Forklift and is_ancestor_of(vehicle)):
+		add_vehicle(Forklift.new(), Vector3(10.5, 0, 7), 0.0)
 
 
 ## Umzug: Das Lager bleibt zurück, am neuen Standort beginnt das Spiel mit den Sternen neu.
@@ -2164,7 +2176,7 @@ func _keep_goods() -> void:
 	for order in orders + jobs.list.reduce(func(all: Array[Order], job: Job) -> Array[Order]: return all + job.ahead, [] as Array[Order]):
 		there.merge(order.lines)
 	for good: StringName in there:
-		if Goods.is_pack(good) and Goods.level_of(good) > Goods.level:
+		if Goods.is_pack(good) and Goods.level_of(good) > Goods.level and not Goods.is_cool(good):
 			Goods.kept.append(good)
 
 
@@ -2178,6 +2190,7 @@ func _note_unsold() -> void:
 func _grow_listing(level: int) -> void:
 	var before := Goods.listed()
 	Goods.level = level
+	Goods.cool = progress.count(&"kuehle")
 	var fresh := Goods.listed().filter(func(good: StringName) -> bool: return good not in before)
 	if fresh:
 		message.emit(tr("Neu im Sortiment: %s") % ", ".join(fresh.map(_with_trait)))
@@ -2588,6 +2601,7 @@ func from_save(data: Dictionary) -> void:
 	call_left = data.get("call_left", 0.0)
 	progress.from_save(data.progress)
 	Goods.level = progress.level
+	Goods.cool = progress.count(&"kuehle")
 	day.from_save(data.get("day", {}))
 	if data.south > hall.south:
 		hall.south = minf(data.south, Hall.MAX_SOUTH)

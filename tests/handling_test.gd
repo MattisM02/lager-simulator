@@ -1461,6 +1461,9 @@ func _pallet(at: Vector3, good: StringName, count: int) -> Pallet:
 
 
 func _vehicle(title: String) -> Vehicle:
+	if title == "Gabelstapler":
+		# Im neuen Spiel kommt er erst mit Gang 1.
+		_game.lend_forklift()
 	return get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return is_ancestor_of(v) and v.title == title)[0]
 
 

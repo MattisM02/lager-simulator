@@ -133,6 +133,8 @@ var sold := {}
 var practice := {}
 ## Bestes eigenes Tempo in Sekunden je Kiste, 0 = noch keine Zeit gemessen. Gilt bis zum Umzug.
 var pace := 0.0
+## So viele Sekunden braucht der Spieler zuletzt für eine eigene Palette. 0 = noch keine gepackt.
+var pallet_time := 0.0
 var streak := 0
 var streak_left := 0.0
 ## Index des laufenden Ziels.
@@ -240,7 +242,7 @@ static func is_known(id: StringName) -> bool:
 ## Was jede Stelle der Kette schafft, gemessen in Kommissionierern mit Ameise: packen, stapler, bt, platz, kunden.
 func chain() -> Dictionary:
 	var result := {&"packen": _crew_pace(count(&"personal")), &"kunden": work_time() / order_interval()}
-	for role: StringName in [&"kommi_hand", &"kommi_doppel"]:
+	for role: StringName in [&"kommi_hand", &"kommi_doppel", &"kuehl_profi"]:
 		result[&"packen"] += Balance.ROLES[role].pace * count(role)
 	for link: StringName in Balance.CHAIN:
 		result[link] = 0.0
@@ -611,6 +613,8 @@ func note_time(crates: int, seconds: float) -> void:
 	var now := seconds / (crates + WAY_CRATES)
 	if seconds >= 0.0 and (pace == 0.0 or now < pace):
 		pace = now
+	if seconds > 0.0:
+		pallet_time = lerpf(pallet_time, seconds, Balance.PALLET_TIME_LEARNS) if pallet_time > 0.0 else seconds
 
 
 ## Vor dem Auszahlen: verlängert die Serie, damit ihr Zuschlag schon für diesen Auftrag gilt.
@@ -680,6 +684,7 @@ func move() -> void:
 	xp = 0
 	# Ohne die Ausbauten wäre die alte Bestzeit nicht zu schlagen.
 	pace = 0.0
+	pallet_time = 0.0
 	owned.clear()
 	for item in luggage(stars):
 		owned[item.id] = item.count
@@ -860,7 +865,7 @@ func _is_tier_due(id: StringName) -> bool:
 
 func to_save() -> Dictionary:
 	return {"pack": Repack.NOW, "zones": true, "level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
-		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "skill": skill.duplicate(), "practice": practice.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "star_earned": star_earned, "learned": learned.duplicate(), "variety": variety.to_save()}
+		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "pallet_time": pallet_time, "skill": skill.duplicate(), "practice": practice.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "star_earned": star_earned, "learned": learned.duplicate(), "variety": variety.to_save()}
 
 
 func from_save(data: Dictionary) -> void:
@@ -876,6 +881,7 @@ func from_save(data: Dictionary) -> void:
 	site = data.get("site", 0)
 	stars = data.get("stars", 0)
 	pace = data.get("pace", 0.0)
+	pallet_time = data.get("pallet_time", 0.0)
 	skill.assign(data.get("skill", []))
 	sold = data.get("sold", {}).duplicate()
 	practice = data.get("practice", {}).duplicate()
@@ -892,9 +898,9 @@ func from_save(data: Dictionary) -> void:
 			owned[id] = clampi(maxi(data.owned[id], count(id)), 0, entry(id).max)
 		for heir: StringName in Balance.OLD_UPGRADES.get(id, [[]])[0]:
 			owned[heir] = clampi(maxi(ceili(data.owned[id] / float(Balance.OLD_UPGRADES[id][1])), count(heir)), 0, UPGRADES[heir].max)
-	if not data.get("zones", false):
+	if data.has("owned") and not data.get("zones", false):
 		# Vor den Bereichen gab es Regale, Obst und Freifläche von Anfang an.
-		for id: StringName in [&"gang", &"sonstiges", &"obst", &"ladestation"]:
+		for id: StringName in [&"gang", &"obst", &"ladestation"]:
 			owned[id] = maxi(count(id), 1)
 	stats.merge(data.get("stats", {}), true)
 	if Repack.is_old(data):
