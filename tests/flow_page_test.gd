@@ -4,7 +4,8 @@ extends TestCase
 var _game: Game
 
 
-class Flow extends Node:
+## Steht für die echte Kette: gleiche Form, feste Werte.
+class FakeFlow extends Flow:
 	var stops := &"greifplatz"
 
 	func stations() -> Array[Dictionary]:
@@ -22,9 +23,7 @@ func _start(flow := true) -> Hud:
 	_game = add_scene("res://scenes/main.tscn")
 	_game.player.capture_mouse = false
 	if flow:
-		var part := Flow.new()
-		part.name = "flow"
-		_game.add_child(part)
+		_game.flow = FakeFlow.new(_game)
 	await physics_frames(20)
 	return _game.get_node("Hud")
 
