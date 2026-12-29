@@ -75,6 +75,11 @@ var _pad_asks := false
 var _by_pad := false
 
 
+## Ein altes Ding: immer mittel abgenutzt, egal wo sie steht.
+func _init() -> void:
+	worn = 1
+
+
 func _build() -> void:
 	title = "Scheuersaugmaschine"
 	max_forward = Balance.SCRUBBER.forward

@@ -53,6 +53,7 @@ func test_it_is_stout_and_carries_no_beacon() -> void:
 	var bounds := AABB()
 	for part: MeshInstance3D in _scrubber.body.find_children("*", "MeshInstance3D", true, false):
 		bounds = bounds.merge(_scrubber.global_transform.affine_inverse() * part.global_transform * part.get_aabb())
+	check(_scrubber.worn == 1, "Sieht aus wie neu")
 	check(bounds.end.y < 1.5, "Etwas ragt auf %.2f m" % bounds.end.y)
 	check(bounds.size.x > 1.1 and bounds.size.x < Balance.JACK_AISLE - 0.9, "Breite %.2f" % bounds.size.x)
 	# Gewischt wird die ganze Spur der Räder, und die Lippe ragt nicht weit über die Karosserie.
