@@ -74,12 +74,14 @@ func test_flow_hall_page_buys_areas() -> void:
 	shop._show_page(Shop.HALL)
 	await physics_frames(5)
 	for id: StringName in Balance.ZONES:
-		check(HallPage.AREAS.has(id), "%s fehlt auf dem Plan" % id)
+		check(HallPage.AREAS.values().any(func(area: Dictionary) -> bool: return area.zone == id), "%s fehlt auf dem Plan" % id)
 	_game.money = 100000
 	shop.refresh()
-	shop._hall.choose(&"gang")
+	check(not shop._hall._states[&"gang_2"].open, "Gang 2 geht vor Gang 1")
+	shop._hall.choose(&"gang_1")
 	shop._hall.buy()
 	check(_game.progress.count(&"gang") == 1, "Gang 1 lässt sich nicht kaufen")
+	check(shop._hall._price.disabled and shop._hall._states[&"gang_2"].count == 0, "Gang 1 lässt sich doppelt kaufen")
 	shop._hall.choose(&"kuehle")
 	check(shop._hall._price.disabled, "Kühle ist schon zu haben")
 	shop._hall.step(Vector2.DOWN)
@@ -121,3 +123,52 @@ func test_flow_staff_page_hires() -> void:
 	shop._staff._rows[&"personal"].plus.pressed.emit()
 	check(_game.progress.count(&"personal") == before + 1, "Plus stellt niemanden ein")
 	check(shop._staff._rows[&"kuehl_profi"].plus.disabled, "Gesperrte Rolle lässt sich einstellen")
+
+
+class FakeStaff extends Node:
+	var counts := {&"hand": 2, &"stapler": 0}
+
+	func posts() -> Array[Dictionary]:
+		var result: Array[Dictionary] = []
+		for id: StringName in counts:
+			result.append({"id": id, "name": "Kommissionierer", "role": &"stapler", "device": &"", "count": counts[id], "most": 4, "price": 500,
+					"wage": 90, "idle": 0, "waits": &"", "level": 0})
+		return result
+
+	func wages() -> int:
+		return 180
+
+	func move(from: StringName, to: StringName) -> bool:
+		counts[from] -= 1
+		counts[to] += 1
+		return true
+
+
+## Kopf anklicken, Pfeil in der anderen Zeile: Umteilen kostet nichts.
+func test_flow_staff_page_moves_people() -> void:
+	var hud := await _start(false)
+	var staff := FakeStaff.new()
+	staff.name = "staff"
+	_game.add_child(staff)
+	hud.toggle_shop()
+	var page := hud._shop._staff
+	hud._shop._show_page(Shop.STAFF)
+	var money := _game.money
+	page.take(&"hand")
+	check(page._rows[&"stapler"].plus.text == "→" and page._rows[&"hand"].plus.disabled, "Kein Pfeil: %s" % page._rows[&"stapler"].plus.text)
+	page._rows[&"stapler"].plus.pressed.emit()
+	check(staff.counts == {&"hand": 1, &"stapler": 1} and _game.money == money and page.taken == &"", "Umteilen: %s" % staff.counts)
+	page.take(&"hand")
+	page.take(&"hand")
+	check(page.taken == &"", "Zweiter Klick setzt nicht zurück")
+
+
+## Vom Personal fertig gepackt: Der Auftrag zeigt den Transport und ist nicht mehr der nächste zum Packen.
+func test_flow_packed_order_waits_for_transport() -> void:
+	var hud := await _start(false)
+	var order := _game.orders[0]
+	order.packed = true
+	check(hud._orders._current(_game.orders, {}, null) != order, "Fertiger Auftrag wird zum Packen angeboten")
+	var card := hud._orders.cards()[0]
+	card.show_order(order, 100, {}, {}, true, &"", false, false)
+	check(card._load.visible and card._pack_sign.id == &"unterwegs" and card._packs.text == "", "Transport nicht zu sehen")

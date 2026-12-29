@@ -630,6 +630,7 @@ func test_handling_ordered_goods_win_beside_others() -> void:
 ## Bestellt heißt warten statt noch einmal bestellen, und bei vollem Wareneingang geht es erst ans Einlagern.
 func test_handling_guide_after_ordering() -> void:
 	await _start()
+	_game.lend_forklift()
 	_game.money = 5000
 	_game.orders.resize(1)
 	_game.orders[0].lines = {&"aepfel": 8}

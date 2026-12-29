@@ -68,6 +68,74 @@ func test_handjack_takes_and_sets_down_a_pallet() -> void:
 	check(_jack.load_pallet == null and pallet.global_position.z < FREE.z + 2.0, "Nicht mitgenommen oder abgesetzt")
 
 
+func test_handjack_loads_an_order_and_shows_it() -> void:
+	await _start()
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 2}
+	order.lane = 1
+	_game.orders.assign([order])
+	_place()
+	_player.rig.zoom = 0.0
+	_player.rig.zoom_target = 0.0
+	await physics_frames(40)
+	var cards: OrderCards = (_game.get_node("Hud") as Hud)._orders
+	check(cards.cards().size() == 1, "Ohne Klemmbrett steht der Auftrag nirgends")
+	_jack.grab(Pallet.create(&"aepfel", 2))
+	var lane := Hall.outbound_lane(1).get_center()
+	_jack.global_transform = Transform3D(Basis.IDENTITY, Vector3(lane.x, 0, lane.y - _jack.load_z))
+	await physics_frames(5)
+	check(_player.prompt().contains("Verladen"), "Am Tor: %s" % _player.prompt())
+	var money := _game.money
+	Input.action_press("fork_down")
+	await physics_frames(40)
+	Input.action_release("fork_down")
+	check(_game.money > money and not _game.orders.has(order), "Nicht verladen und bezahlt")
+
+
+## Das ganze Vorderteil schwenkt am Gelenk, und nichts davon kommt dem Gabelteil zu nahe.
+func test_handjack_front_swings_at_the_joint() -> void:
+	await _start()
+	var model := _jack.model
+	for swing: float in [-_jack.max_steer, 0.0, _jack.max_steer]:
+		model.point(swing, HandJackModel.HELD)
+		check(is_equal_approx(model._head.rotation.y, swing), "Das Vorderteil schwenkt nicht mit")
+		var middle := (model.grips[0].global_position + model.grips[1].global_position) / 2.0
+		check(model.to_local(middle).distance_to(HandJackModel.handle(swing, HandJackModel.HELD)) < 0.03, "Griff nicht an seinem Platz")
+		for mesh: MeshInstance3D in model._head.find_children("*", "MeshInstance3D", false, false):
+			for surface in mesh.mesh.get_surface_count():
+				for point: Vector3 in mesh.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+					var at := model.to_local(mesh.global_transform * point)
+					check(at.z < -0.06, "Ragt bei %.0f° in den Akkukasten: %s" % [rad_to_deg(swing), at])
+					if at.z >= -0.06:
+						return
+
+
+func test_handjack_comes_when_called() -> void:
+	await _start()
+	_player.leave() if _player.vehicle else null
+	_jack.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, 0, 9))
+	_jack.grab(Pallet.create(&"aepfel", 6))
+	_game.summon.jack = _jack
+	_game.progress.owned[&"ruf"] = 2
+	_player.global_position = Vector3(0, 0, -2)
+	await physics_frames(5)
+	var touched := [0]
+	_jack.jolted.connect(func(_force: float) -> void: touched[0] += 1)
+	var event := InputEventKey.new()
+	event.physical_keycode = KEY_T
+	event.pressed = true
+	Input.parse_input_event(event)
+	await physics_frames(3)
+	check(_jack.pilot != null, "Kein Aufbruch")
+	for i in 1500:
+		await physics_frames(1)
+		if _game.summon.state == Summon.STANDS:
+			break
+	var away := _jack.load_point().distance_to(_player.global_position)
+	check(away < 2.6 and away > 0.9 and touched[0] == 0, "Hält %.1f m neben einem, %d Stöße" % [away, touched[0]])
+	check(_jack._tilt_now == HandJackModel.UPRIGHT and _jack.hands.is_empty(), "Allein unterwegs hält jemand die Deichsel")
+
+
 func test_handjack_walker_stays_out_of_walls() -> void:
 	await _start()
 	_place()

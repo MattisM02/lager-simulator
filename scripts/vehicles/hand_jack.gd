@@ -11,6 +11,9 @@ var staffed := false
 var steps_pace := 0.0
 var _tilt_now := HandJackModel.UPRIGHT
 var _walker: CollisionShape3D
+## Das Vorderteil schwenkt mit; sein Kasten bleibt achsenparallel und wächst mit dem Einschlag.
+var _head: CollisionShape3D
+var _probe := BoxShape3D.new()
 var _led := false
 ## Blick zur Gabel: Dann greifen beide Hände zu.
 var _to_fork := true
@@ -22,9 +25,9 @@ func _build() -> void:
 	number = "12"
 	_set_drive(Balance.HAND_JACK)
 	walks = true
-	wheelbase = 1.42
+	wheelbase = 1.06 - HandJackModel.JOINT.z
 	axle_z = 1.06
-	tracks = [Vector3(0, -0.36, 0.07)]
+	tracks = [Vector3(0, HandJackModel.JOINT.z, 0.07)]
 	shades = [Rect2(-0.5, -0.8, 1.0, 1.2), Rect2(-0.36, -0.6, 0.72, 0.8), Rect2(-0.3, 0.1, 0.22, 1.2), Rect2(0.08, 0.1, 0.22, 1.2)]
 	eye_height = Player.EYE_HEIGHT
 	has_fork = true
@@ -40,7 +43,9 @@ func _build() -> void:
 	body.add_child(model)
 	model.add_child(model.fork)
 	model.fork.reparent(fork, false)
-	Geo.collider(self, Vector3(0.62, 0.74, 0.74), Vector3(0, 0.39, -0.21))
+	Geo.collider(self, Vector3(0.6, 0.74, 0.27), Vector3(0, 0.39, 0.075))
+	_head = Geo.collider(self, Vector3.ONE, Vector3.ZERO, "Head")
+	_head.position = _fit_head(_head.shape, 0.0)
 	_walker = Geo.collider(self, Walk.body, Vector3.ZERO, "Walker")
 	_walker.disabled = true
 	seat = _goal()
@@ -71,15 +76,32 @@ func show_orders(_orders: Array[Order], _pay := Callable()) -> void:
 
 
 func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
-	super.drive(throttle, turn, brake or not is_led() and pilot == null, delta)
+	# Das Tempo gilt am Antriebsrad, wo man geht: Eingeschlagen dreht sie fast auf der Stelle, und niemand muss rennen.
+	super.drive(throttle * cos(steer), turn, brake or not is_led() and pilot == null, delta)
 
 
 ## Man geht nicht durch Wände: Steht dort etwas, schwenkt die Deichsel nicht weiter.
 func _turn_wheel(goal: float, rate: float, delta: float) -> void:
 	var before := steer
 	super._turn_wheel(goal, rate, delta)
-	if is_led() and steer != before and not _room_at(_goal()) and _room_at(_goal(before)):
+	if steer == before:
+		return
+	if is_led() and not _room_at(_goal()) and _room_at(_goal(before)) or not _head_fits(steer) and _head_fits(before):
 		steer = before
+	_head.position = _fit_head(_head.shape, steer)
+
+
+## Ein wenig schmaler als der Kasten: Wer längs an der Wand steht, kommt noch weg.
+func _head_fits(swing: float) -> bool:
+	var at := _fit_head(_probe, swing)
+	_probe.size -= Vector3(0.04, 0.1, 0.04)
+	return not _overlaps(_probe, global_transform * Transform3D(Basis.IDENTITY, at))
+
+
+func _fit_head(box: BoxShape3D, swing: float) -> Vector3:
+	var ground := HandJackModel.footprint(swing)
+	box.size = Vector3(ground.size.x, 0.62, ground.size.y)
+	return Vector3(ground.get_center().x, 0.33, ground.get_center().y)
 
 
 func _room_at(place: Vector3) -> bool:

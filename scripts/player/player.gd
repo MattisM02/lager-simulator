@@ -1192,7 +1192,7 @@ func prompt(task := {}) -> String:
 	if target is Shards:
 		return tr("E  Scherben aufheben")
 	if carried.is_empty() and (target is Vehicle or target == null or target is Pallet and (target as Pallet).stack):
-		var result := tr("E  %s fahren") % Words.inside((target as Vehicle).title) if target is Vehicle else ""
+		var result := tr("E  %s führen" if target is HandJack else "E  %s fahren") % Words.inside((target as Vehicle).title) if target is Vehicle else ""
 		var stacked := target as Pallet if target is Pallet else _stack_in_reach()
 		var piece := piece_in_view(stacked) if stacked else null
 		if piece:

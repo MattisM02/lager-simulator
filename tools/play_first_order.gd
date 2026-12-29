@@ -712,6 +712,9 @@ func _next_point(to: Vector3) -> Vector3:
 	return _path[0] if not _path.is_empty() else to
 
 
+var _other := false
+
+
 func _steer_to(point: Vector3, back: bool) -> void:
 	var vehicle := _player.vehicle
 	_stuck = _stuck + 1 if vehicle.global_position.distance_to(_last) < 0.004 else 0
@@ -747,7 +750,9 @@ func _steer_to(point: Vector3, back: bool) -> void:
 		var ways: Array = TRIES[_try % TRIES.size()]
 		_move(ways[0], ways[1])
 		return
-	var other := not back and absf(off) > 2.0
+	# Einmal entschieden, bleibt er dabei: Sonst wechselt er an der Grenze ständig die Richtung.
+	var other := not back and absf(off) > (1.6 if _other else 2.2)
+	_other = other
 	var turn := &"left" if off > 0.0 else &"right"
 	if back != other:
 		turn = &"right" if off > 0.0 else &"left"

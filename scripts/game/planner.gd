@@ -6,11 +6,13 @@ const GRID := 0.5
 const ITEMS := {
 	&"boden": {"name": "Bodenreihe", "price": FloorBlock.PRICE, "size": Vector3(2.86, 2.0, 1.2)},
 	&"regal": {"name": "Palettenregal", "price": Rack.PRICE, "size": Vector3(2.86, 5.4, 1.2)},
-	&"hand": {"name": "Hand-Ameise", "price": Balance.HAND_JACK.price, "size": Vector3(0.8, 1.5, 2.1)},
 	&"bt": {"name": "Ameise", "price": Balance.PALLET_JACK.price, "size": Vector3(0.9, 1.6, 2.6)},
 	# middle: So weit liegt die Mitte hinter dem Ursprung des Fahrzeugs.
 	&"langer_bt": {"name": "BT", "price": Balance.LONG_JACK.price, "size": Vector3(BtModel.HALF * 2.0 + 0.08, LongJack.HULL_TOP, 5.1), "middle": 1.4},
+	&"lange_ameise": {"name": "Lange Ameise", "price": Balance.TWIN_JACK.price, "size": Vector3(0.94, 1.72, 4.4), "middle": 0.6},
 	&"stapler": {"name": "Gabelstapler", "price": Balance.FORKLIFT.price, "size": Vector3(1.2, 2.0, 3.2)},
+	# given: Das hat jeder von Anfang an, eine Kachel gibt es nicht.
+	&"hand": {"given": true, "name": "Hand-Ameise", "price": Balance.HAND_JACK.price, "size": Vector3(0.8, 1.5, 2.1)},
 }
 ## Wie die Lagerplätze in den Hinweisen heißen: einer, mit Artikel, und was im Weg steht.
 const STORES := {
@@ -218,6 +220,8 @@ func _new_vehicle(item: StringName) -> Vehicle:
 			return HandJack.new()
 		&"bt":
 			return PalletJack.new()
+		&"lange_ameise":
+			return TwinJack.new()
 		&"langer_bt":
 			return LongJack.new()
 	return Forklift.new()
