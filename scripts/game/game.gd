@@ -2010,7 +2010,7 @@ func to_save() -> Dictionary:
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
 		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "hurt": player.hurt.duplicate(), "scraps": player.tidy.scraps.duplicate(), "guide": guide_on,
-		"lying": _lying(false).map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good, Tidy.is_broken(crate), crate.damage]),
+		"lying": _lying(false).map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good, Tidy.is_broken(crate), crate.damage if crate is LooseCrate else 0]),
 		"fallen": _lying(true).map(func(heap: Fallen) -> Array: return [heap.good, heap.count, heap.hurt, heap.position, heap.broken, heap.neat]),
 		"call": summon.to_save(),
 		# Wo man steht oder sitzt und wohin man blickt.
