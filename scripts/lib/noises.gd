@@ -22,6 +22,47 @@ const SHOTS := {
 	&"step_out": {"volume": -14.0, "reach": 14.0, "pitch": 1.0, "sway": 2.0},
 	&"joint": {"volume": -9.0, "reach": 22.0, "pitch": 1.2, "sway": 2.0},
 	&"brake": {"volume": -9.0, "reach": 18.0, "pitch": 0.5, "sway": 1.0},
+	# WC, Umkleide, Rampe und der alte Chef
+	&"tap_turn": {"volume": -15.0, "reach": 10.0, "pitch": 1.0, "sway": 1.5},
+	&"flush": {"volume": -8.0, "reach": 18.0, "pitch": 0.4, "sway": 1.5},
+	&"soap": {"volume": -15.0, "reach": 8.0, "pitch": 0.8, "sway": 1.5},
+	&"hand_dryer_stop": {"volume": -8.0, "reach": 20.0, "pitch": 0.2, "sway": 1.5},
+	&"paper_towel": {"volume": -14.0, "reach": 10.0, "pitch": 0.8, "sway": 1.5},
+	&"hanger": {"volume": -8.0, "reach": 10.0, "pitch": 1.0, "sway": 1.5},
+	&"step_tile": {"volume": -16.0, "reach": 16.0, "pitch": 1.0, "sway": 1.5},
+	&"step_concrete": {"volume": -14.0, "reach": 16.0, "pitch": 1.0, "sway": 1.5},
+	&"dock_plate": {"volume": -2.0, "reach": 34.0, "pitch": 0.8, "sway": 1.5},
+	&"dock_plate_big": {"volume": 4.0, "reach": 48.0, "pitch": 0.6, "sway": 1.5},
+	&"matze_grumble": {"volume": -10.0, "reach": 14.0, "pitch": 0.4, "sway": 1.5},
+	&"matze_throat": {"volume": -8.0, "reach": 16.0, "pitch": 0.4, "sway": 1.5},
+	&"matze_sigh": {"volume": -9.0, "reach": 14.0, "pitch": 0.4, "sway": 1.5},
+	&"matze_keys": {"volume": -4.0, "reach": 14.0, "pitch": 0.6, "sway": 1.5},
+	&"matze_tap": {"volume": -10.0, "reach": 14.0, "pitch": 0.6, "sway": 1.5},
+	# Paletten gehen über PalletNoises, Türen über DoorNoises
+	&"fork_enter": {"volume": -2.0, "reach": 24.0, "pitch": 0.9, "sway": 1.5},
+	&"fork_bump": {"volume": 2.0, "reach": 30.0, "pitch": 1.0, "sway": 1.5},
+	&"pallet_up_full": {"volume": -4.0, "reach": 30.0, "pitch": 0.6, "sway": 1.5},
+	&"pallet_down_full": {"volume": 3.0, "reach": 48.0, "pitch": 0.6, "sway": 1.5, "echo": 0.8},
+	&"pallet_ram": {"volume": 2.0, "reach": 48.0, "pitch": 0.8, "sway": 1.5, "echo": 0.8},
+	&"handle_wood": {"volume": -12.0, "reach": 10.0, "pitch": 0.5, "sway": 1.5},
+	&"handle_steel": {"volume": -10.0, "reach": 14.0, "pitch": 0.5, "sway": 1.5},
+	&"handle_glass": {"volume": -12.0, "reach": 10.0, "pitch": 0.5, "sway": 1.5},
+	&"swing_wood": {"volume": -19.0, "reach": 9.0, "pitch": 0.8, "sway": 1.5},
+	&"swing_steel": {"volume": -19.0, "reach": 14.0, "pitch": 0.8, "sway": 1.5},
+	&"swing_glass": {"volume": -19.0, "reach": 10.0, "pitch": 0.8, "sway": 1.5},
+	&"shut_wood": {"volume": -7.0, "reach": 20.0, "pitch": 0.5, "sway": 1.5},
+	&"shut_steel": {"volume": -3.0, "reach": 34.0, "pitch": 0.5, "sway": 1.5},
+	&"shut_glass": {"volume": -6.0, "reach": 24.0, "pitch": 0.5, "sway": 1.5},
+	# Der BT: in Fahrt rund 9 bis 10 dB lauter als die Ameise
+	&"bt_joint": {"volume": -3.0, "reach": 40.0, "pitch": 0.8, "sway": 1.5},
+	&"bt_fork": {"volume": 4.0, "reach": 36.0, "pitch": 0.8, "sway": 1.5},
+	&"bt_thud": {"volume": -2.0, "reach": 36.0, "pitch": 0.8, "sway": 1.5},
+	&"bt_brake": {"volume": -3.0, "reach": 30.0, "pitch": 0.5, "sway": 1.5},
+	&"bt_on": {"volume": -3.0, "reach": 26.0, "pitch": 0.2, "sway": 1.5},
+	&"bt_off": {"volume": -5.0, "reach": 24.0, "pitch": 0.4, "sway": 1.5},
+	&"bt_step": {"volume": -12.0, "reach": 22.0, "pitch": 0.9, "sway": 1.5},
+	&"bt_seat": {"volume": -8.0, "reach": 16.0, "pitch": 0.6, "sway": 1.5},
+	&"bt_honk": {"volume": 7.0, "reach": 75.0, "pitch": 0.0, "sway": 0.0, "echo": 0.6},
 	&"impact": {"volume": 4.0, "reach": 55.0, "pitch": 0.8, "sway": 1.0, "echo": 0.9},
 	&"clank": {"volume": -8.0, "reach": 25.0, "pitch": 0.8, "sway": 1.5},
 	&"honk": {"volume": 3.0, "reach": 60.0, "pitch": 0.0, "sway": 0.0, "echo": 0.6},
@@ -45,6 +86,7 @@ const SHOTS := {
 	&"glass_door": {"volume": -5.0, "reach": 25.0, "pitch": 0.4, "sway": 1.0},
 	&"locker_open": {"volume": -7.0, "reach": 22.0, "pitch": 0.5, "sway": 1.0},
 	&"locker_close": {"volume": -4.0, "reach": 28.0, "pitch": 0.5, "sway": 1.0},
+	&"duck": {"volume": -18.0, "reach": 10.0, "pitch": 1.0, "sway": 1.5},
 	&"clothes": {"volume": -12.0, "reach": 12.0, "pitch": 0.6, "sway": 1.0},
 	&"punch_clock": {"volume": -6.0, "reach": 18.0, "pitch": 0.2, "sway": 0.5},
 	&"coffee": {"volume": -12.0, "reach": 15.0, "pitch": 0.2, "sway": 0.5},
@@ -105,6 +147,20 @@ const SHOTS := {
 ## Dauergeräusche. volume gilt bei voller Stärke, siehe set_level.
 const LOOPS := {
 	&"motor": {"volume": -19.0, "reach": 30.0},
+	&"tap": {"volume": -16.0, "reach": 12.0},
+	&"hand_dryer": {"volume": -6.0, "reach": 22.0},
+	&"wc_fan": {"volume": -25.0, "reach": 9.0},
+	&"pallet_scrape": {"volume": -9.0, "reach": 30.0},
+	&"pallet_drag": {"volume": -8.0, "reach": 32.0},
+	&"door_closer": {"volume": -21.0, "reach": 8.0},
+	&"passage": {"volume": -16.0, "reach": 22.0},
+	&"slide": {"volume": -11.0, "reach": 20.0},
+	&"slide_wet": {"volume": -11.0, "reach": 20.0},
+	&"bt_motor": {"volume": -13.5, "reach": 45.0},
+	&"bt_roll": {"volume": -13.0, "reach": 45.0},
+	&"bt_pump": {"volume": -6.0, "reach": 38.0},
+	&"bt_empty": {"volume": -16.0, "reach": 36.0},
+	&"bt_heavy": {"volume": -14.0, "reach": 36.0},
 	&"roll": {"volume": -17.0, "reach": 32.0},
 	&"roll_out": {"volume": -15.0, "reach": 32.0},
 	&"fork": {"volume": -15.0, "reach": 26.0},
@@ -159,6 +215,8 @@ const SPACING := 0.035
 
 ## Grundflächen unter Dach, von HallSounds gemeldet. Nur dort kann es hallen, und der Boden ist glatt.
 static var rooms: Array[Rect2] = []
+## Flächen mit eigenem Schritt, siehe lay(): [Quelle, Schritt] -> Rechtecke
+static var _floors := {}
 ## Nässe unter freiem Himmel von 0 bis 1, von HallSounds gemeldet.
 static var wet := 0.0
 static var _streams := {}
@@ -287,10 +345,23 @@ static func room_at(at: Vector3) -> int:
 	return -1
 
 
+## Belegt Flächen in x und z mit einem Schritt, etwa &"step_tile" oder &"step_concrete". Jede Quelle ersetzt nur ihre eigenen Flächen,
+## Halle und Eingang kommen sich also nicht in die Quere. Eine leere Liste räumt auf.
+static func lay(source: StringName, step: StringName, areas: Array[Rect2]) -> void:
+	if areas.is_empty():
+		_floors.erase([source, step])
+	else:
+		_floors[[source, step]] = areas.duplicate()
+
+
 ## Der passende Schritt für einen Ort: Lache, Halle, Hof oder nasser Hof.
 static func step_at(at: Vector3) -> StringName:
 	if Spills.is_wet(at):
 		return &"step_spill"
+	var spot := Vector2(at.x, at.z)
+	for key: Array in _floors:
+		if (key[1] != &"step_concrete" or wet <= 0.35) and _floors[key].any(func(area: Rect2) -> bool: return area.has_point(spot)):
+			return key[1]
 	return &"step" if indoors(at) else &"step_wet" if wet > 0.35 else &"step_out"
 
 

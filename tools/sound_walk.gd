@@ -1,5 +1,5 @@
 extends SceneTree
-## Hörprobe: lässt im echten Spiel Packungen fallen und einen Stapel einstürzen und nimmt den fertigen Klang auf.
+## Hörprobe: spielt im echten Spiel die Geräusche der letzten Runde durch und nimmt den fertigen Klang auf.
 ## Zu hören ist dabei nichts. Läuft in Echtzeit, rund eine Minute:
 ##   godot --headless --audio-driver Dummy --path . -s res://tools/sound_walk.gd -- <Datei.wav>
 ## Für 5.1 und 7.1 siehe speaker_check.gd.
@@ -32,36 +32,55 @@ func _run() -> void:
 	_recorder = (load("res://tools/channel_recorder.gd") as GDScript).new(OS.get_cmdline_user_args()[0])
 	root.add_child(_recorder)
 
-	_mark("Je Material: abgesetzt, gefallen, hart aufgeprallt")
-	for good: Array in [[&"kiste", "Obstkiste"], [&"chips", "Karton"], [&"rotwein", "Wein im Karton"], [&"wasserkasten", "Getränkekasten"],
-			[&"wasser", "Sechserpack Wasser"], [&"mais", "Dosen"], [&"katzenstreu", "Sack"], [&"spaghetti", "Folienpack"]]:
-		print("  %5.1f s  %s (%s)" % [_recorder.seconds(), good[1], PackNoises.material(good[0])])
-		for speed: float in [0.5, 1.9, 5.5]:
-			PackNoises.hit(_game, good[0], _front(1.8), speed)
-			await _wait(0.52)
-	_mark("Karton rutscht, dann Kunststoffkiste")
-	for good: StringName in [&"chips", &"kiste"]:
-		for i in 60:
-			PackNoises.slide(_game, good, _front(1.8), 2.0 * (1.0 - i / 60.0))
-			await physics_frame
-	_mark("Stapel wankt immer stärker und stürzt ein, 3 m entfernt")
-	var goods: Array[StringName] = []
-	for i in 30:
-		goods.append([&"chips", &"rotwein", &"mais", &"wasser"][i % 4])
-	for i in 200:
-		PackNoises.wobble(_game, _front(3.0) + Vector3.UP, i / 200.0)
-		await physics_frame
-	PackNoises.collapse(_game, _front(3.0), goods)
-	await _wait(3.0)
-	var far := Vector3(-20, 0, -14)
-	_place(Vector3(18, 0, _game.hall.south - 4.0), 0.0)
-	await _wait(0.4)
-	_mark("Derselbe Einsturz am anderen Ende der Halle, %d m entfernt" % roundi(_player.global_position.distance_to(far)))
-	PackNoises.collapse(_game, far, goods)
+	var spot := _front(1.4) + Vector3.UP * 0.4
+	_mark("WC: Lüfter, Spülung, Hahn, Seife, Papiertuch, Händetrockner, Schritte auf Fliesen")
+	var fan := _loop(&"wc_fan", spot + Vector3.UP)
+	Noises.play(_game, &"flush", spot)
 	await _wait(3.2)
+	Noises.play(_game, &"tap_turn", spot)
+	var tap := _loop(&"tap", spot)
+	await _wait(0.6)
+	Noises.play(_game, &"soap", spot)
+	await _wait(1.0)
+	tap.queue_free()
+	await _several([&"tap_turn", &"paper_towel"], spot, 0.7)
+	var dryer := _loop(&"hand_dryer", spot)
+	await _wait(1.2)
+	dryer.queue_free()
+	Noises.play(_game, &"hand_dryer_stop", spot)
+	await _wait(1.6)
+	fan.queue_free()
+	await _several([&"step_tile", &"step_tile", &"step_tile"], _front(0.2), 0.45)
+	_mark("Umkleide: Spind auf, Kleiderbügel zweimal, Spind zu")
+	await _several([&"locker_open", &"hanger", &"hanger", &"locker_close"], spot, 0.6)
+	_mark("Rampe: Betontreppe, dann Ameise und BT über die Überladebrücke")
+	await _several([&"step_concrete", &"step_concrete", &"step_concrete"], _front(0.2), 0.45)
+	await _several([&"dock_plate", &"dock_plate"], _front(3.0), 0.55)
+	await _several([&"dock_plate_big", &"dock_plate_big"], _front(3.0), 0.85)
+	_mark("Skilltree: zweimal auswählen, kaufen, Zweig frei")
+	var clicks := Sounds.new()
+	root.add_child(clicks)
+	for id: StringName in [&"pick", &"pick", &"learn", &"branch"]:
+		clicks.play(id)
+		await _wait(0.4 if id == &"pick" else 1.1)
+	_mark("Matze: zweimal brummen, räuspern, seufzen, Schlüssel, Fuß tippt")
+	await _several([&"matze_grumble", &"matze_grumble", &"matze_throat", &"matze_sigh", &"matze_keys", &"matze_tap"], spot, 1.25)
 	_mark("Ende")
 	_recorder.finish()
 	quit()
+
+
+func _several(ids: Array[StringName], at: Vector3, pause: float) -> void:
+	for id in ids:
+		Noises.play(_game, id, at)
+		await _wait(pause)
+
+
+func _loop(id: StringName, at: Vector3) -> SoundMix.Loop:
+	var player := Noises.loop(_game, id)
+	player.global_position = at
+	Noises.set_level(player, 1.0)
+	return player
 
 
 func _front(metres: float) -> Vector3:

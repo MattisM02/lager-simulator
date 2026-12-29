@@ -136,6 +136,16 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 | Geräusch | Wohin damit |
 | --- | --- |
 | `bottles_break` | mehrere Flaschen auf einmal, statt vieler `Spills.smash` beim Einsturz |
+| `slide`, `slide_wet`, `duck` | zu Fuß rutschen, trocken und auf nassem Boden: Schleifen mit `Noises.loop`, `set_level` folgt dem Tempo; `duck` einmal beim Hinhocken |
+| Paletten: `pallet_*`, `fork_enter`, `fork_bump` | über `PalletNoises`, die Füllung liest es selbst: `push(Palette, Tempo)` in jedem Physikschritt, solange sie rutscht; `enter`, `bump`, `ram(Palette, Ort, Tempo)`, `lift(Palette)`, `set_down(Palette, Tempo)` je einmal |
+| WC und Umkleide: `tap`, `hand_dryer`, `wc_fan` | Schleifen; die Orte der Lüfter nur in `HallSounds.fans` eintragen; dazu je einmal `tap_turn`, `flush`, `soap`, `paper_towel`, `hanger`, und `hand_dryer_stop` in dem Moment, in dem die Schleife endet |
+| `step_tile`, `step_concrete`, `stair` | Flächen mit `Noises.lay(Quelle, &"step_tile", [Rect2, …])` belegen, Betontreppen mit `&"step_concrete"`; jede Quelle ersetzt nur ihre eigenen, danach kommen die Schritte von selbst; `stair` ist die Treppe aus Gitterrost |
+| `dock_plate`, `dock_plate_big` | Überladebrücken in `VehicleSounds.bridges` eintragen, den Rest macht `VehicleSounds` |
+| Skilltree: `ui_pick`, `ui_learn`, `ui_branch` | `play(&"pick")`, `play(&"learn")`, `play(&"branch")` an `Sounds`; `branch` ersetzt `learn`, wenn der Kauf einen Zweig öffnet |
+| Matze: `matze_grumble`, `matze_throat`, `matze_sigh`, `matze_keys`, `matze_tap` | je einmal an seinem Kopf, seinem Gürtel oder seinem Fuß |
+| Türen: `handle_*`, `swing_*`, `shut_*`, `door_closer` | `DoorNoises.open(Tür, Art, Ort)` beim Drücken der Klinke, `DoorNoises.shut(Tür, Art, Ort, Wucht)`, wenn das Blatt anliegt; `door_closer` ist eine Schleife, solange die Tür langsam zufällt |
+| `passage` | offener Durchgang in die Halle: seine Mitte in `HallSounds.passages` eintragen, den Rest macht `HallSounds` |
+| BT: `bt_*` | spielt `VehicleSounds` für jedes `LongJack` von selbst aus Tempo, Last, Hub und Fahrer; Lautstärke in der Tabelle `Noises`, in Fahrt 9 bis 10 dB über der Ameise |
 | Packungen: `put_*`, `drop_*`, `slide_*`, `creak`, `wobble`, `collapse` | nie einzeln, immer über `PackNoises`: `hit(Knoten, Ware, Ort, Tempo)` bei jedem Aufsetzen oder Aufprall (0,5 = sanft abgesetzt, ab 1,6 m/s hart; Gewicht kommt aus dem Sortiment), `slide(…)` und `wobble(Knoten, Ort, 0…1)` in jedem Bild, solange es rutscht oder wankt, `collapse(Knoten, Ort, Waren)` einmal je Einsturz (`false` dahinter, wenn jede Packung ihren Aufprall selbst meldet) |
 | `layer_full` | eine Lage ist voll |
 | `sweep` | Besenstrich beim Zusammenkehren |

@@ -26,6 +26,15 @@ var _game: Game
 ## Setzt der Ablauf des Arbeitstags.
 var daytime := &"betrieb"
 
+## Offene Durchgänge vom Gebäude in die Halle, je die Mitte der Öffnung in der Welt. Trägt das Gebäude ein.
+static var passages: Array[Vector3] = []
+
+## Deckenlüfter im WC und in den Umkleiden. Es läuft nur der nächste, und nur, wenn man in seiner Nähe ist.
+static var fans: Array[Vector3] = []
+const FAN_NEAR := 6.0
+
+var _passage: SoundMix.Loop
+var _fan: SoundMix.Loop
 var _air := _flat(&"hall")
 var _bustle := _flat(&"bustle")
 var _rain := _flat(&"rain")
@@ -53,6 +62,36 @@ func _ready() -> void:
 	for player: AudioStreamPlayer in [_air, _bustle, _rain, _rain_roof, _wind, _crickets]:
 		add_child(player)
 	add_child(SoundMix.new())
+
+
+## Vom Flur aus dringt die Halle durch den nächsten offenen Durchgang. Der Ort bleibt stehen, also hört man, wo es hineingeht.
+func _hear_passage(eye: Vector3, beyond: bool) -> void:
+	if passages.is_empty():
+		return
+	if _passage == null:
+		_passage = Noises.loop(self, &"passage")
+		# Eine Öffnung ist kein Punkt: Bis 8 m gleich laut und nie lauter als die Halle selbst.
+		_passage.unit_size = 8.0
+		_passage.max_db = -17.0
+	_passage.global_position = _nearest(passages, eye)
+	Noises.set_level(_passage, (0.55 * _fans + 0.45 * _busy) if beyond else 0.0)
+
+
+func _hear_fan(eye: Vector3, beyond: bool) -> void:
+	if fans.is_empty():
+		return
+	if _fan == null:
+		_fan = Noises.loop(self, &"wc_fan")
+	_fan.global_position = _nearest(fans, eye)
+	Noises.set_level(_fan, 1.0 if beyond and _fan.global_position.distance_to(eye) < FAN_NEAR else 0.0)
+
+
+static func _nearest(places: Array[Vector3], eye: Vector3) -> Vector3:
+	var best := places[0]
+	for at in places:
+		if at.distance_squared_to(eye) < best.distance_squared_to(eye):
+			best = at
+	return best
 
 
 func _process(delta: float) -> void:
@@ -84,6 +123,8 @@ func _process(delta: float) -> void:
 	_fans = move_toward(_fans, time.air, delta / TURN)
 	_busy = move_toward(_busy, time.bustle * staffed, delta / TURN)
 	_set_level(_air, &"hall", (1.0 - outside) * above * wall * _fans)
+	_hear_passage(eye, beyond)
+	_hear_fan(eye, beyond)
 	_set_level(_bustle, &"bustle", (1.0 - outside) * above * wall * _busy)
 	_set_level(_rain, &"rain", rain * lerpf(0.12, 1.0, outside) * above)
 	_set_level(_rain_roof, &"rain_roof", rain * (1.0 - outside) * above)

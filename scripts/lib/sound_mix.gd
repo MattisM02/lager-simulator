@@ -16,11 +16,13 @@ const GROUPS := {
 }
 ## Was hier fehlt, gehört zu "arbeit".
 const MEMBERS := {
-	&"leise": [&"step", &"step_out", &"step_wet", &"step_spill", &"drip", &"clothes", &"keys", &"coffee", &"film", &"office", &"fan", &"belt",
+	&"leise": [&"duck", &"tap", &"tap_turn", &"flush", &"soap", &"paper_towel", &"wc_fan", &"hanger", &"step_tile", &"step_concrete", &"matze_grumble",
+			&"matze_throat", &"matze_sigh", &"matze_keys", &"matze_tap", &"handle_wood", &"handle_steel", &"handle_glass", &"swing_wood", &"swing_steel", &"swing_glass", &"door_closer", &"step", &"step_out", &"step_wet", &"step_spill", &"drip", &"clothes", &"keys", &"coffee", &"film", &"office", &"fan", &"belt",
 			&"agree", &"meeting", &"typing", &"chair", &"jack_stop"],
 	&"weithin": [&"collapse"],
-	&"laut": [&"pallet_down", &"pallet_rack", &"impact", &"honk", &"hiss", &"shutter", &"bottle_break", &"bottles_break", &"bin_glass", &"beep", &"lights_on", &"shift_bell"],
-	&"fahren": [&"motor", &"roll", &"roll_out", &"roll_wet", &"fork", &"sink", &"freewheel", &"whirr", &"rattle", &"rattle_hit", &"joint", &"diesel",
+	&"laut": [&"bt_honk", &"pallet_down_full", &"pallet_ram", &"pallet_down", &"pallet_rack", &"impact", &"honk", &"hiss", &"shutter", &"bottle_break", &"bottles_break", &"bin_glass", &"beep", &"lights_on", &"shift_bell"],
+	&"fahren": [&"dock_plate", &"dock_plate_big", &"bt_motor", &"bt_roll", &"bt_pump", &"bt_empty", &"bt_heavy", &"bt_joint", &"bt_fork", &"bt_thud", &"bt_brake",
+			&"motor", &"roll", &"roll_out", &"roll_wet", &"fork", &"sink", &"freewheel", &"whirr", &"rattle", &"rattle_hit", &"joint", &"diesel",
 			&"wheel_spill", &"scrub_motor", &"scrub_brush", &"scrub_vac", &"scrub_vac_wet", &"jack_drive"],
 	&"umgebung": [&"far", &"far_beep", &"bird", &"gull", &"canteen", &"hall", &"rain", &"rain_roof", &"wind", &"crickets", &"bustle",
 			&"car_inside", &"rain_car", &"wipers", &"blinker"],
@@ -42,7 +44,7 @@ const RAYS := 2
 ## So viele dB gibt ein Bus höchstens nach, wenn Wichtiges klingt.
 const DUCK := {&"Umgebung": -8.0, &"Betrieb": -4.0}
 ## Wichtiges und wie stark es andere zurückdrängt, ganz nah.
-const VITAL := {&"collapse": 1.0, &"bottles_break": 0.9, &"impact": 0.8, &"bottle_break": 0.8, &"wobble": 0.7, &"honk": 0.7, &"pallet_down": 0.4}
+const VITAL := {&"collapse": 1.0, &"bottles_break": 0.9, &"impact": 0.8, &"bottle_break": 0.8, &"wobble": 0.7, &"honk": 0.7, &"bt_honk": 0.7, &"pallet_down": 0.4, &"pallet_down_full": 0.4, &"pallet_ram": 0.5}
 const DUCK_HOLD := 0.35
 const DUCK_IN := 14.0
 const DUCK_OUT := 0.9
