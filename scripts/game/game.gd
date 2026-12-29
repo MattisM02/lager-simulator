@@ -1038,6 +1038,7 @@ func _show_emptied() -> void:
 ## Der Einkäufer bestellt, bis alle offenen Aufträge gedeckt sind und noch eine halbe Palette übrig bleibt.
 func _restock(there: Dictionary) -> void:
 	var short := {}
+	var lacking := {}
 	for good in Goods.listed():
 		var wanted := 0
 		for order in orders:
@@ -1045,6 +1046,7 @@ func _restock(there: Dictionary) -> void:
 		# Regalware gibt es zu viel verschiedene, um alles vorzuhalten: nur, was schon da ist oder jemand will.
 		if wanted == 0 and Goods.is_pack(good) and not there.has(good):
 			continue
+		lacking[good] = wanted > there.get(good, 0) + Goods.per_pallet(good) * _reserved.values().count(good)
 		wanted += Goods.per_pallet(good) / 2
 		# In Paletten, damit große und kleine Packungen vergleichbar sind.
 		short[good] = float(wanted - there.get(good, 0)) / Goods.per_pallet(good) - _reserved.values().count(good)
@@ -1058,6 +1060,9 @@ func _restock(there: Dictionary) -> void:
 	# Was am meisten fehlt, zuerst: Sonst nimmt die erste Ware der letzten jeden freien Platz weg.
 	goods.sort_custom(func(one: StringName, other: StringName) -> bool: return short[one] > short[other])
 	for good: StringName in goods:
+		# Die letzten Plätze sind für das, worauf ein Auftrag wartet. Vorrat könnte sie sonst für lange belegen.
+		if not lacking[good] and free_inbound_slots().size() <= Balance.INBOUND_SPARE:
+			continue
 		if money >= delivery_price(good) and _free_inbound_slot() >= 0:
 			order_goods(good, false)
 

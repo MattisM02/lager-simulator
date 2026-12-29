@@ -117,6 +117,8 @@ const MORE_KINDS_FROM := 9
 ## Die ersten Aufträge sind Obst, dann kommt sicher einer mit Regalware, danach ist es dieser Anteil.
 const FRUIT_FIRST := 2
 const SHELF_SHARE := 0.4
+## So viele Plätze im Wareneingang hält der Einkäufer frei für Ware, auf die ein Auftrag wartet.
+const INBOUND_SPARE := 4
 ## So viele Verpackungen gibt es am ersten Tag, und so viele kommen je Lagerstufe dazu.
 const FIRST_PACKS := 10
 const PACKS_PER_LEVEL := 4

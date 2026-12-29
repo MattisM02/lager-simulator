@@ -29,6 +29,7 @@ var _begun := 0
 var _sold_out := 0
 var _hung := 0
 var _lowered := 0
+var _to_store := 1
 ## Der Auftrag, an dem er gerade packt.
 var _doing: Order
 var _moved_at := 0
@@ -169,7 +170,9 @@ func _turn() -> void:
 			_doing = null
 		_shipped = own
 		_fresh_start = true
-		var storing := _storing_time() if _fresh() else 0.0
+		# Meist eine Palette je Auftrag; läuft der Wareneingang voll, räumt er ihn erst leer.
+		_to_store = clampi(get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size() - 4, 1, 4)
+		var storing := _storing_time() * _to_store if _fresh() else 0.0
 		_pause = roundi((storing + (span + storing) * float(_means_of.idle) / (1.0 - float(_means_of.idle))) * 60.0)
 		_release()
 	if _pause > 0 and not _game.day.is_over():
@@ -180,7 +183,9 @@ func _turn() -> void:
 		else:
 			_release()
 		if _pause == 0:
-			_store_one()
+			for i in _to_store:
+				_store_one()
+			_to_store = 1
 			if _fresh_start:
 				_begun = _clock
 				_fresh_start = false

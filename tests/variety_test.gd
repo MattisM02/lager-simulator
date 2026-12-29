@@ -721,6 +721,19 @@ func test_no_good_fills_the_whole_inbound() -> void:
 	check(_game._reserved.size() < Report.INBOUND_SLOTS, "Kein Platz mehr für anderes")
 
 
+## Gefunden im langen Lauf: Bei fast dreißig Sorten stand der Wareneingang voll Vorrat, und worauf die Aufträge warteten, kam nicht.
+func test_stock_leaves_room_for_what_orders_wait_for() -> void:
+	await _start()
+	_game.money = 999999
+	for slot in Report.INBOUND_SLOTS - Balance.INBOUND_SPARE:
+		_game._reserved[slot] = &"nichts"
+	_game._restock({})
+	check(_game._reserved.size() == Report.INBOUND_SLOTS - Balance.INBOUND_SPARE, "Vorrat nimmt die letzten Plätze: %s" % [_game._reserved])
+	_order(62, {&"gurken": 28})
+	_game._restock({})
+	check(_game._reserved.values().count(&"gurken") == 1 and _game._reserved.size() == Report.INBOUND_SLOTS - Balance.INBOUND_SPARE + 1, "Gurken fehlen: %s" % [_game._reserved])
+
+
 ## Bestelltes wartet nicht am leeren Tor, solange am anderen ein Lkw mit Ware steht.
 func test_goods_come_where_a_truck_stands() -> void:
 	await _start()
