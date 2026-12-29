@@ -261,14 +261,23 @@ const BELT_INCOME := 2.0
 
 ## So weit weg hört er den Ruf (m), und so schnell kommt er, als Anteil des Höchsttempos. Selbst fahren bleibt schneller.
 const CALL_REACH: Array[float] = [30.0, 400.0, 400.0]
-const CALL_PACE: Array[float] = [0.5, 0.75, 0.75]
+const CALL_PACE: Array[float] = [0.6, 0.85, 0.9]
 ## So weit neben einem hält die Palette (m).
 const CALL_BESIDE := 1.45
+## Letzte Stufe: Mit leeren Händen fährt er schon zur nächsten Ware voraus. Ziel: Aufträge um diesen Anteil kürzer,
+## gemessen mit tools/play_first_order.gd (ruf=3 gegen ruf=0).
+const CALL_GAIN := 0.1
+## Kam er beim Mitfahren nicht durch, wartet er so lange (s), bis er es wieder versucht.
+const CALL_REST := 8.0
 ## Letzte Stufe: Erst wenn man so weit von der Palette weg ist (m), und das so lange (s), fährt er nach.
 const CALL_FOLLOW := 4.5
+## Fährt er zur nächsten Ware voraus, stellt er sich schon ab diesem Abstand (m) um: Jeder Griff wird kürzer.
+const CALL_CLOSE := 2.6
 const CALL_PATIENCE := 0.4
 ## Querbeschleunigung in Kurven (m/s²): wenig, damit kein guter Stapel kippt. Läuft man so weit weiter (m), sucht er neu.
-const CALL_LEAN := 0.7
+const CALL_LEAN := 1.2
+## So kräftig bremst er vor einem Halt (m/s²).
+const CALL_BRAKE := 1.3
 const CALL_AGAIN := 2.5
 ## So oft sucht er einen anderen Weg, bevor er stehen bleibt.
 const CALL_TRIES := 4

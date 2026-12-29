@@ -1800,6 +1800,7 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 func land(crate: LooseCrate, velocity: Vector3) -> void:
 	if not is_instance_valid(crate) or crate.is_queued_for_deletion():
 		return
+	Throwing.thud(self, crate, velocity)
 	if not Goods.is_pack(crate.good):
 		Throwing.land(self, crate, velocity)
 		return
@@ -1988,12 +1989,12 @@ func is_spare(good: StringName) -> bool:
 	return work.have.get(good, 0) > (work.order as Order).lines.get(good, 0)
 
 
-## Nach jedem Griff zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
-## Eine lose Kiste prallt auf oder kommt nach einem Wurf zur Ruhe, siehe Throwing.
+## Eine geworfene Kiste ist zur Ruhe gekommen, siehe Throwing.
 func settle(crate: LooseCrate) -> void:
 	Throwing.settle(self, crate)
 
 
+## Nach jedem Griff zeigt eine Zahl über der Palette, wie weit der eigene Auftrag ist.
 func _show_packed(pallet: Pallet) -> void:
 	if pallet.begun < 0.0 and pallet.crates and pallet.crates.size() <= Goods.grip(pallet.crates.back()):
 		pallet.begun = _clock

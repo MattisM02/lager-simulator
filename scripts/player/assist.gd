@@ -69,6 +69,17 @@ const WEDGE_TIME := 1.6
 const WEDGE_MOVE := 0.12
 const WEDGE_FAR := 0.6
 
+# --- Eingeklemmt zu Fuß ---
+
+## Wer so lange (s) laufen will, kaum vorankommt und keinen Ausweg über diese Strecke (m) hat, den lassen Fahrzeuge durch.
+const SQUEEZE_TIME := 0.7
+const SQUEEZE_MOVE := 0.3
+const SQUEEZE_WAY := 2.2
+## Der BT auf Ruf lässt vorbei, wenn er in diesem Umkreis (m) etwas zustellt, das ungefähr in Laufrichtung liegt (1 = genau).
+const SQUEEZE_PAST := 3.5
+const SQUEEZE_AHEAD := 0.3
+const SQUEEZE_BODY := 0.27
+
 # --- Absteigen ---
 
 ## Langsamer als das steigt man ab. Ist man schneller, bremst E das Fahrzeug zuerst.

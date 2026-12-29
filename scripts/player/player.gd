@@ -131,6 +131,7 @@ func _ready() -> void:
 	add_child(stacker)
 	add_child(tidy)
 	add_child(throwing)
+	add_child(WayOut.new(self))
 	collision_layer = Layers.PLAYER
 	collision_mask = Layers.SOLID
 	process_physics_priority = 10
@@ -475,7 +476,7 @@ func _pick_up(thing: Node3D) -> void:
 		_pick_up_heap(thing)
 		return
 	Pad.rumble(0.35, 0.09)
-	var from: Transform3D = thing.frame()
+	var from: Transform3D = thing.frame().orthonormalized()
 	Noises.play(get_parent(), &"crate", from.origin, -5.0, 1.1)
 	var broken := Tidy.is_broken(thing)
 	if broken:
@@ -501,6 +502,7 @@ func put_down() -> void:
 	if carried.is_empty() or vehicle:
 		return
 	Pad.rumble(0.25, 0.07)
+	_stop_series()
 	if Goods.is_pack(carried.back()):
 		_put_down_grip()
 		return

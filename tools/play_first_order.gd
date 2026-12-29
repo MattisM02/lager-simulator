@@ -32,6 +32,8 @@ var _at_gate := false
 var _goal := Vector3.INF
 var _path := PackedVector3Array()
 var _stuck := 0
+var _since := 0
+var _bound := Vector3.INF
 var _last := Vector3.ZERO
 var _press := 0
 var _aside := 0
@@ -394,7 +396,10 @@ func _drive(step: Dictionary) -> void:
 ## Der nächste Punkt auf dem Weg um Regale und Säulen.
 func _next_point(to: Vector3) -> Vector3:
 	var from := _player.vehicle.global_position if _player.vehicle else _player.global_position
-	if _path.is_empty() or _frame % 60 == 0 or _path[-1].distance_to(Vector3(to.x, _path[-1].y, to.z)) > 1.5:
+	# Zu Fuß lange am selben Ziel: Dann bleibt er bei seinem Weg, sonst kreist er um eine Reihe, die von beiden Seiten gleich weit ist.
+	_since = _since + 1 if not _player.vehicle and to.distance_to(_bound) < 0.1 else 0
+	_bound = to
+	if _path.is_empty() or _frame % (300 if _since > 900 else 60) == 0 or _path[-1].distance_to(Vector3(to.x, _path[-1].y, to.z)) > 1.5:
 		_path = _game.crew._grid.path(from, to)
 	var near := 1.6 if _player.vehicle else 0.5
 	while _path.size() > 1 and Vector2(_path[0].x - from.x, _path[0].z - from.z).length() < near:

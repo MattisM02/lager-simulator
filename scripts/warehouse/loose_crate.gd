@@ -8,15 +8,16 @@ extends RigidBody3D
 const FASTEST := 4.0
 ## Geworfen darf sie schneller sein.
 const THROWN := 9.0
-## Verliert sie auf einmal so viel Tempo (m/s), ist sie aufgeprallt, siehe Game.land.
-const IMPACT := 1.0
 ## So viele Takte liegt sie still, dann ist der Wurf vorbei.
 const STILL := 8
 ## Höher oder tiefer kommt keine Hand hin: Dann liegt sie wieder, wo man sie zuletzt greifen konnte.
 const HIGHEST := 1.7
 const LOWEST := -0.4
+## Verliert sie auf einmal so viel Tempo (m/s), ist sie aufgeprallt. Regalware kann dabei zerbrechen, siehe Game.land.
+const IMPACT := 1.0
 
 var good := &""
+var size := Goods.CRATE_SIZE
 ## Kaputt geworfen: gehört in den Sack und dann in den Behälter.
 var broken := false
 ## Fliegt oder rollt noch nach einem Wurf.
@@ -30,11 +31,14 @@ var _still := 0
 static func drop(parent: Node, kind: StringName, at: Transform3D, push := Vector3.ZERO) -> LooseCrate:
 	var crate := LooseCrate.new()
 	crate.good = kind
+	if Goods.is_pack(kind):
+		crate.size = Packs.CATALOG[kind].size
+		crate.mass = Packs.CATALOG[kind].weight
 	parent.add_child(crate)
-	crate.global_transform = at.translated_local(Vector3.UP * crate.size().y / 2)
+	crate.global_transform = at.orthonormalized().translated_local(Vector3.UP * crate.size.y / 2)
 	crate.linear_velocity = push
 	crate.reset_physics_interpolation()
-	crate._safe = Vector3(at.origin.x, crate.size().y / 2, at.origin.z)
+	crate._safe = Vector3(at.origin.x, crate.size.y / 2, at.origin.z)
 	return crate
 
 
@@ -55,8 +59,14 @@ func crush() -> void:
 		fruit.mesh = Goods.fruit_mesh(good)
 		fruit.layers = Layers.INDOOR
 		var out := Vector3(rng.randf_range(0.3, 0.55), 0, 0).rotated(Vector3.UP, rng.randf() * TAU)
-		fruit.position = global_transform.affine_inverse() * Vector3(global_position.x + out.x, maxf(global_position.y - Goods.CRATE_SIZE.y / 2, 0.0) + 0.045, global_position.z + out.z)
+		# Bleibt liegen, wo es hinfällt, auch wenn die Kiste weiterrollt.
+		fruit.top_level = true
 		add_child(fruit)
+		var at := global_position + out
+		var ray := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 4.0, Layers.SOLID)
+		var ground: Dictionary = get_world_3d().direct_space_state.intersect_ray(ray)
+		at.y = ground.position.y if ground else 0.0
+		fruit.global_transform = Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at + Vector3.UP * (0.045 - Goods.FRUIT_HIGH))
 
 
 func _init() -> void:
@@ -77,11 +87,9 @@ func _ready() -> void:
 	var look := MeshInstance3D.new()
 	look.mesh = Goods.crate_mesh(good)
 	look.layers = Layers.INDOOR
-	look.position.y = -size().y / 2
+	look.position.y = -size.y / 2
 	add_child(look)
-	Geo.collider(self, size(), Vector3.ZERO)
-	if Goods.is_pack(good):
-		mass = Packs.CATALOG[good].weight
+	Geo.collider(self, size, Vector3.ZERO)
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
@@ -110,16 +118,11 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 func _is_stuck(state: PhysicsDirectBodyState3D) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	var box := BoxShape3D.new()
-	box.size = size() * 0.7
+	box.size = size * 0.7
 	query.shape = box
 	query.transform = state.transform
 	query.collision_mask = Layers.WORLD
 	return not state.get_space_state().intersect_shape(query, 1).is_empty()
-
-
-## Kiste oder Packung, wie groß sie eben ist.
-func size() -> Vector3:
-	return Packs.CATALOG[good].size if Goods.is_pack(good) else Goods.CRATE_SIZE
 
 
 func grip_point() -> Vector3:
@@ -128,7 +131,7 @@ func grip_point() -> Vector3:
 
 ## Fuß der Kiste, für den Rahmen und den Flug in die Hände.
 func frame() -> Transform3D:
-	return global_transform.translated_local(Vector3.DOWN * size().y / 2)
+	return global_transform.translated_local(Vector3.DOWN * size.y / 2) * Transform3D(Basis.from_scale(size / Goods.CRATE_SIZE), Vector3.ZERO)
 
 
 func take() -> StringName:
