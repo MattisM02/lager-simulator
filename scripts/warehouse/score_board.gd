@@ -2,8 +2,8 @@ class_name ScoreBoard
 extends Node3D
 ## Leuchttafel über dem Fahrtor: Lagerstufe, Fortschritt, verladene Aufträge und Serie.
 
-const SIZE := Vector2(8.8, 1.75)
-const BAR := 8.1
+const SIZE := Vector2(9.6, 1.75)
+const BAR := 8.9
 const AMBER := Color(1.0, 0.72, 0.18)
 const GREEN := Color(0.35, 1.0, 0.5)
 
