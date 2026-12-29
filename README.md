@@ -137,6 +137,9 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 | --- | --- |
 | `bottles_break` | mehrere Flaschen auf einmal, statt vieler `Spills.smash` beim Einsturz |
 | `slide`, `slide_wet`, `duck` | zu Fuß rutschen, trocken und auf nassem Boden: Schleifen mit `Noises.loop`, `set_level` folgt dem Tempo; `duck` einmal beim Hinhocken |
+| Paletten: `pallet_*`, `fork_enter`, `fork_bump` | über `PalletNoises`, die Füllung liest es selbst: `push(Palette, Tempo)` in jedem Physikschritt, solange sie rutscht; `enter`, `bump`, `ram(Palette, Ort, Tempo)`, `lift(Palette)`, `set_down(Palette, Tempo)` je einmal |
+| Türen: `handle_*`, `swing_*`, `shut_*`, `door_closer` | `DoorNoises.open(Tür, Art, Ort)` beim Drücken der Klinke, `DoorNoises.shut(Tür, Art, Ort, Wucht)`, wenn das Blatt anliegt; `door_closer` ist eine Schleife, solange die Tür langsam zufällt |
+| `passage` | offener Durchgang in die Halle: seine Mitte in `HallSounds.passages` eintragen, den Rest macht `HallSounds` |
 | BT: `bt_*` | spielt `VehicleSounds` für jedes `LongJack` von selbst aus Tempo, Last, Hub und Fahrer; Lautstärke in der Tabelle `Noises`, in Fahrt 9 bis 10 dB über der Ameise |
 | Packungen: `put_*`, `drop_*`, `slide_*`, `creak`, `wobble`, `collapse` | nie einzeln, immer über `PackNoises`: `hit(Knoten, Ware, Ort, Tempo)` bei jedem Aufsetzen oder Aufprall (0,5 = sanft abgesetzt, ab 1,6 m/s hart; Gewicht kommt aus dem Sortiment), `slide(…)` und `wobble(Knoten, Ort, 0…1)` in jedem Bild, solange es rutscht oder wankt, `collapse(Knoten, Ort, Waren)` einmal je Einsturz (`false` dahinter, wenn jede Packung ihren Aufprall selbst meldet) |
 | `layer_full` | eine Lage ist voll |
