@@ -27,6 +27,7 @@ var _prompt_text: Label
 ## Bei der Gabel sagt ein Pfeil statt eines Satzes, wohin.
 var _prompt_arrow: Glyph
 var _aim: ForkAim
+var _outline := PalletOutline.new()
 var _pays := RegEx.create_from_string("\\+(€[\\d.,]+|[\\d.,]+( Mio\\.)? €)")
 var _prompt_shown := ""
 var _gauge: Gauge
@@ -60,6 +61,7 @@ func _ready() -> void:
 	add_child(pictures)
 
 	_aim = ForkAim.new()
+	add_child(_outline)
 	_root.add_child(_aim)
 	_waypoint = Waypoint.new(pictures.goods)
 	_root.add_child(_waypoint)
@@ -302,6 +304,7 @@ func _process(delta: float) -> void:
 	_status.quick.tick(delta, not menu and not _game.curtained and not (planning and Pad.active))
 	_status.fade(not planning and not menu, delta)
 	var task := player.vehicle.fork_task() if player.vehicle and not planning and not menu else {}
+	_outline.show_task(player.vehicle, task)
 	# Suchen, was in Reichweite liegt, kostet am meisten: Jedes zweite Bild genügt.
 	_ask = not _ask or player.vehicle != _asked_in
 	_asked_in = player.vehicle

@@ -31,7 +31,7 @@ static func read(player: Player, task: Dictionary) -> Dictionary:
 			var way := vehicle.offset_to(task.slot)
 			var fresh: bool = task.slot.pallet.fresh
 			var fits := not fresh or vehicle.fits_exactly(task.slot)
-			return _step("F", vehicle.global_basis * way, fits, (Pallet.precise_bonus if fits else Pallet.bonus) if fresh else "")
+			return _step("F", vehicle.global_basis * way, fits, (Pallet.precise_bonus if fits else Pallet.bonus) if fresh else "", task.slot.pallet.global_position)
 		&"enter":
 			return _step("W", vehicle.global_basis * Vector3(0, 0, signf(vehicle.load_z)))
 		&"lift":
@@ -41,8 +41,9 @@ static func read(player: Player, task: Dictionary) -> Dictionary:
 	return {}
 
 
-static func _step(key: String, way: Vector3, fits := false, pay := "") -> Dictionary:
-	return {"key": key, "way": way, "fits": fits, "pay": pay}
+## at: wovon die Pfeile ausgehen, ohne Angabe die Last auf der Gabel.
+static func _step(key: String, way: Vector3, fits := false, pay := "", at := Vector3.INF) -> Dictionary:
+	return {"key": key, "way": way, "fits": fits, "pay": pay, "at": at}
 
 
 ## Geht es mit der Gabel hoch oder runter, statt mit dem Fahrzeug weiter?
@@ -65,7 +66,7 @@ func show_aim(aim: Dictionary, player: Player) -> void:
 		return
 	_aim = aim
 	if aim:
-		_at = player.vehicle.load_point() + Vector3.UP * 0.15
+		_at = (aim.at if (aim.at as Vector3).is_finite() else player.vehicle.load_point()) + Vector3.UP * 0.15
 	queue_redraw()
 
 
