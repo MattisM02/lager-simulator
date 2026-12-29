@@ -36,6 +36,9 @@ class Piece:
 	var why := &""
 	## Was darauf lastet, in kg.
 	var load := 0.0
+	## Grundfläche und Oberkante, nur während weigh() gültig: Dort fragt jeder Block nach allen anderen.
+	var area := Rect2()
+	var upper := 0.0
 
 	func _init(what := &"", many := 1) -> void:
 		good = what
@@ -67,6 +70,8 @@ class Piece:
 
 
 static var _shapes := {}
+## Ware -> Außenmaß je Anzahl: Wer einen Platz sucht, fragt tausendfach danach.
+static var _blocks := {}
 
 var pieces: Array[Piece] = []
 
@@ -120,9 +125,12 @@ static func grip(good: StringName) -> int:
 
 ## Außenmaß eines Griffs, auch eines angebrochenen: Er füllt sich Lage für Lage.
 static func block(good: StringName, count: int) -> Vector3:
-	var many := cells(good)
-	var size: Vector3 = Packs.CATALOG[good].size
-	return Vector3(many.x * size.x, ceilf(float(count) / (many.x * many.z)) * size.y, many.z * size.z)
+	var known: Dictionary = _blocks.get_or_add(good, {})
+	if not known.has(count):
+		var many := cells(good)
+		var size: Vector3 = Packs.CATALOG[good].size
+		known[count] = Vector3(many.x * size.x, ceilf(float(count) / (many.x * many.z)) * size.y, many.z * size.z)
+	return known[count]
 
 
 ## Wo die Packung i eines Griffs steht, vom Boden der Blockmitte aus.
@@ -174,6 +182,14 @@ func rest_height(area: Rect2, skip: Piece = null) -> float:
 
 ## Prüft einen Platz, ohne etwas zu ändern: {state, risk, why, y}. Bei BAD geht es dort nicht.
 func check(piece: Piece) -> Dictionary:
+	var result := _probe(piece)
+	if not pieces.is_empty():
+		weigh()
+	return result
+
+
+## Wie check, die Werte der stehenden Blöcke gelten danach aber noch mit dem geprüften.
+func _probe(piece: Piece) -> Dictionary:
 	var limits := rules()
 	var area := piece.rect()
 	piece.at.y = rest_height(area)
@@ -200,7 +216,6 @@ func check(piece: Piece) -> Dictionary:
 			result.state = SHAKY
 			result.risk = after
 			result.why = &"schwerpunkt"
-		weigh()
 	return result
 
 
@@ -239,19 +254,21 @@ func weigh() -> Piece:
 	var moments := {}
 	for piece in pieces:
 		piece.load = 0.0
+		piece.area = piece.rect()
+		piece.upper = piece.top()
 		moments[piece] = Vector2.ZERO
 	var worst: Piece = null
 	# Von oben nach unten: Jeder gibt sein Gewicht samt allem, was auf ihm steht, an die unter ihm weiter.
 	for piece: Piece in order:
 		var weight := piece.weight() + piece.load
 		var middle: Vector2 = (Vector2(piece.at.x, piece.at.z) * piece.weight() + moments[piece]) / weight
-		var parts := _supports(piece)
+		var parts := _supports(piece, true)
 		var carried := 0.0
 		var ground := Rect2()
 		for part: Array in parts:
 			ground = part[1] if carried == 0.0 else ground.merge(part[1])
 			carried += part[1].get_area()
-		var area := piece.rect()
+		var area := piece.area
 		var share := carried / area.get_area()
 		var risks := {
 			&"auflage": (1.0 - share) / (1.0 - limits.least_support) if share < 0.99 else 0.0,
@@ -344,15 +361,20 @@ func density() -> float:
 	return volume / (DECK.x * DECK.y * height())
 
 
-## Was ist worauf: [[Block oder null für das Holz, gemeinsame Fläche]].
-func _supports(piece: Piece) -> Array:
-	var area := piece.rect()
-	if piece.at.y < TOUCH:
+## Was ist worauf: [[Block oder null für das Holz, gemeinsame Fläche]]. known: Die Flächen sind frisch berechnet, siehe weigh().
+func _supports(piece: Piece, known := false) -> Array:
+	var area := piece.area if known else piece.rect()
+	var foot := piece.at.y
+	if foot < TOUCH:
 		return [[null, area.intersection(Rect2(-DECK / 2, DECK))]]
 	var result := []
+	var gap: float = rules().level_gap
 	for other in pieces:
-		if other != piece and absf(other.top() - piece.at.y) < rules().level_gap and other.at.y < piece.at.y - TOUCH and _overlap(other.rect(), area) > 0.0:
-			result.append([other, other.rect().intersection(area)])
+		if other == piece or other.at.y >= foot - TOUCH or absf((other.upper if known else other.top()) - foot) >= gap:
+			continue
+		var under := other.area if known else other.rect()
+		if _overlap(under, area) > 0.0:
+			result.append([other, under.intersection(area)])
 	return result
 
 
@@ -407,7 +429,7 @@ func place(good: StringName, count: int, hurt_packs := 0) -> Piece:
 		# Tiefer geht vor: Was schon höher anfängt als der beste Fund, braucht niemand mehr zu prüfen.
 		if piece.at.y >= least - 0.001:
 			break
-		var found := check(piece)
+		var found := _probe(piece)
 		if found.state == BAD or found.risk >= 1.0:
 			continue
 		var cost: float = found.y + found.risk * 0.3 + (2.0 if found.state == SHAKY else 0.0)
@@ -417,6 +439,8 @@ func place(good: StringName, count: int, hurt_packs := 0) -> Piece:
 	if best:
 		best.hurt = hurt_packs
 		add(best)
+	else:
+		weigh()
 	return best
 
 
