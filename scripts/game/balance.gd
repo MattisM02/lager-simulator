@@ -513,6 +513,11 @@ const ZONES := {
 }
 ## Kühlware bringt so viel mal Verkaufspreis. Dafür ist der Kühlbereich-Spezialist der teuerste.
 const COOL_PAY := 1.5
+## Kühlware je Ausbaustufe der Kühle. Sie steht nicht in GOODS_LEVELS: Ohne Kühle gibt es sie nicht.
+const COOL_GOODS: Array[Array] = [[&"frischmilch", &"butter", &"kaese"], [&"joghurt", &"tiefkuehlpizza"], [&"eis"]]
+## Dieser Teil der Regalaufträge ist reine Kühlware, sobald es die Kühle gibt, und so gemischt.
+const COOL_SHARE := 0.3
+const COOL_STAGE := {"kinds": Vector2i(2, 3), "shapes": 1, "same": 6}
 ## Aktionsware: Mit dem Bereich „Aktuell“ zahlt die heute gefragte Ware so viel mehr Zuschlag.
 const PROMO_PAY := 1.6
 ## Die Pappresse macht aus dem Karton jeder leeren Palette so viel Anteil ihres Einkaufspreises zu Geld.
