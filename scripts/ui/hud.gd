@@ -220,7 +220,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Esc legt erst das Werkzeug der Planung weg, sonst macht es Pause.
+## Womit man die Planung verlässt: Esc führt wie B zurück in die Halle. Mit false macht Esc dort gleich Pause.
+const ESC_LEAVES_PLAN := true
+
+
+## Zurück heißt überall ein Schritt: erst weglegen, dann aus der Planung in die Halle, von dort in die Pause.
 func _step_back(event: InputEvent) -> bool:
 	if _shop.is_open or _game.get_children().any(func(node: Node) -> bool: return node is Curtain):
 		return false
@@ -229,11 +233,13 @@ func _step_back(event: InputEvent) -> bool:
 		if event is InputEventJoypadButton:
 			# B ist dort die rechte Maustaste: weglegen, abbestellen. Gibt es nichts abzubrechen, führt es zurück in die Halle.
 			if planner.tool == &"" and not planner.holds() and not _plan.can_take_back():
-				_game.player.rig.toggle_plan()
+				_game.player.toggle_plan()
 				return true
 			return false
-		if planner.tool != &"":
-			planner.tool = &""
+		if planner.put_away():
+			return true
+		if ESC_LEAVES_PLAN:
+			_game.player.toggle_plan()
 			return true
 	_pause.open()
 	return true

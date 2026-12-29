@@ -114,8 +114,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			return
 		zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
 	elif event.is_action_pressed("toggle_plan"):
-		rig.toggle_plan()
-		_update_mouse()
+		toggle_plan()
 	elif event.is_action_pressed("toggle_view") and not in_menu:
 		rig.toggle_view()
 	elif event.is_action_pressed("ui_cancel") and event is InputEventKey:
@@ -229,6 +228,11 @@ func _breathe(delta: float, moving: bool) -> void:
 
 
 ## Steuert die Figur gerade (und nicht die Planung)?
+func toggle_plan() -> void:
+	rig.toggle_plan()
+	_update_mouse()
+
+
 func has_control() -> bool:
 	return not rig.is_plan() and not in_menu
 
@@ -386,7 +390,7 @@ func prompt(task := {}) -> String:
 		return desk_hint.call()
 	var helper := helper_in_reach()
 	if helper:
-		return tr("E  %s anspornen   ·   %d s doppelt schnell, lernt doppelt") % [helper.title(), CrewMember.BOOST]
+		return tr("E  %s anspornen   ·   ×2 für %d s") % [helper.title(), CrewMember.BOOST]
 	var target := find_target()
 	if target is Vehicle:
 		return tr("E  %s fahren") % Words.inside((target as Vehicle).title)

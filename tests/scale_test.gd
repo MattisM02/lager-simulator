@@ -178,6 +178,26 @@ func test_shop_pages_do_not_repeat_themselves() -> void:
 	check(lines[&"level"].how.global_position.is_equal_approx(place), "Die Zeile springt, sobald sie etwas bringt")
 
 
+## Der Aufstieg kommt erst nach der Zahl, die ihn auslöst. Die offene Seite darf nicht bei „25 / 25“ stehen bleiben.
+func test_milestones_follow_the_tier_while_open() -> void:
+	await _start()
+	_hud.toggle_shop()
+	var page := _hud._shop._milestones
+	_hud._shop._show_page(1)
+	_game.progress.stats[&"shipped"] = 10
+	page.refresh(_game.progress)
+	_game.progress.check_milestones()
+	page.refresh(_game.progress)
+	var card: MilestonePage.Card = page._cards.filter(func(each: MilestonePage.Card) -> bool: return each.id == &"shipped")[0]
+	check(card._value.text == "10 / 25" and card._tier.text == "Stufe 1", "Seite zeigt „%s“ auf „%s“" % [card._value.text, card._tier.text])
+
+
+func test_messages_end_without_a_full_stop() -> void:
+	await _start()
+	_hud.show_message("Erst das Regal leer räumen.")
+	check((_hud._notices._toasts[-1].get_meta(&"text") as String) == "Erst das Regal leer räumen", "Meldung endet mit Punkt")
+
+
 func test_plan_bar_has_one_left_edge() -> void:
 	await _start()
 	_game.get_node("Player").rig.toggle_plan()

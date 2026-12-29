@@ -13,20 +13,14 @@ msgstr "Graphics: %s (automatic)"
 msgid "Zu teuer"
 msgstr "Too expensive"
 
-msgid "Wareneingang voll: erst einlagern"
-msgstr "Goods in is full: store something first"
-
 msgid "%s bestellt"
 msgstr "%s ordered"
 
 msgid "%s abbestellt: +%s"
 msgstr "%s cancelled: +%s"
 
-msgid "Größer geht die Halle nicht."
-msgstr "The hall cannot get any bigger."
-
-msgid "Halle um 10 m erweitert."
-msgstr "Hall extended by 10 m."
+msgid "Halle voll ausgebaut"
+msgstr "Hall fully extended"
 
 msgid "Vor WA 3 steht ein Regal"
 msgstr "A rack is blocking WA 3"
@@ -43,11 +37,11 @@ msgstr "WA 3 open"
 msgid "+%s/min"
 msgstr "+%s/min"
 
-msgid "Halle 2: Abschnitt %d von %d arbeitet"
-msgstr "Hall 2: section %d of %d is running"
+msgid "Halle 2: Abschnitt %d von %d"
+msgstr "Hall 2: section %d of %d"
 
-msgid "Eilauftrag #%d geschafft, doppelter Lohn: +%s"
-msgstr "Rush order #%d done, double pay: +%s"
+msgid "Eilauftrag #%d verladen: +%s"
+msgstr "Rush order #%d loaded: +%s"
 
 msgid "Auftrag #%d verladen: +%s"
 msgstr "Order #%d loaded: +%s"
@@ -82,8 +76,8 @@ msgstr "Order #%d is no longer a rush"
 msgid "%s: nicht mehr gefragt"
 msgstr "%s: no longer in demand"
 
-msgid "Kunden anrufen   ·   ab %d verladenen Aufträgen"
-msgstr "Call a customer   ·   after %d loaded orders"
+msgid "Kunden anrufen   ·   erst %d Aufträge verladen"
+msgstr "Call a customer   ·   load %d orders first"
 
 msgid "Leitung besetzt   ·   frei in %s"
 msgstr "Line busy   ·   free in %s"
@@ -91,8 +85,8 @@ msgstr "Line busy   ·   free in %s"
 msgid "Kunden anrufen   ·   erst einen Auftrag verladen"
 msgstr "Call a customer   ·   load an order first"
 
-msgid "E  Kunden anrufen   ·   Auftrag sofort, zahlt %s"
-msgstr "E  Call a customer   ·   instant order, pays %s"
+msgid "E  Kunden anrufen   ·   Auftrag %s"
+msgstr "E  Call a customer   ·   order %s"
 
 msgid "Stammkunde: Auftrag #%d zahlt %s"
 msgstr "Regular customer: order #%d pays %s"
@@ -127,11 +121,11 @@ msgstr "Full round!"
 msgid "Eingelagert"
 msgstr "Stored"
 
-msgid "Angestoßen: kein Zuschlag für saubere Fahrt"
-msgstr "Bumped: no clean drive bonus"
+msgid "Angestoßen: keine saubere Fahrt"
+msgstr "Bumped: no clean drive"
 
-msgid "Für WA %d ist kein Auftrag offen."
-msgstr "No open order for WA %d."
+msgid "Kein Auftrag für WA %d"
+msgstr "No order for WA %d"
 
 msgid "Auftrag #%d: %s"
 msgstr "Order #%d: %s"
@@ -148,14 +142,14 @@ msgstr "%s   ·   %d of them loaded"
 msgid "Verladen   ·   +%s"
 msgstr "Load   ·   +%s"
 
-msgid "Neue Bestzeit: Auftrag #%d in %s verladen"
-msgstr "New best time: order #%d loaded in %s"
+msgid "Neue Bestzeit: %s"
+msgstr "New best time: %s"
 
-msgid "Auftrag #%d in %s verladen: schneller zahlt mehr"
-msgstr "Order #%d loaded in %s: faster pays more"
+msgid "Verladen in %s: schneller zahlt mehr"
+msgstr "Loaded in %s: faster pays more"
 
-msgid "Lkw an WA %d ist voll: +%s Prämie"
-msgstr "Truck at WA %d is full: +%s bonus"
+msgid "Lkw an WA %d voll: +%s"
+msgstr "Truck at WA %d full: +%s"
 
 msgid "Du trägst jetzt einen goldenen Helm."
 msgstr "You are now wearing a golden helmet."
@@ -495,7 +489,7 @@ msgstr "Load 250 orders"
 msgid "Verdiene 1.000.000 €"
 msgstr "Earn €1,000,000"
 
-msgid "Verlade %d Aufträge von Hand"
+msgid "Verlade %d Aufträge selbst"
 msgstr "Load %d orders yourself"
 
 msgid "Lagere %d Paletten ein"
@@ -511,7 +505,7 @@ msgid "Schaffe %d Punktlandungen"
 msgstr "Get %d spot-on landings"
 
 msgid "Verschicke %d Kisten"
-msgstr "Ship %d crates"
+msgstr "Load %d crates"
 
 msgid "Verlade %d Eilaufträge selbst"
 msgstr "Load %d rush orders yourself"
@@ -544,7 +538,7 @@ msgid "Aufträge verladen"
 msgstr "Orders loaded"
 
 msgid "Kisten verschickt"
-msgstr "Crates shipped"
+msgstr "Crates loaded"
 
 msgid "Paletten eingelagert"
 msgstr "Pallets stored"
@@ -736,11 +730,11 @@ msgstr "Airport"
 msgid "Autobahnkreuz"
 msgstr "Interchange"
 
-msgid "Regen: +25 % auf jeden Auftrag"
-msgstr "Rain: +25% on every order"
+msgid "Regen: +25 % je Auftrag"
+msgstr "Rain: +25% per order"
 
-msgid "Der Regen hat aufgehört"
-msgstr "The rain has stopped"
+msgid "Regen vorbei"
+msgstr "Rain is over"
 
 msgid "blaue Schuhe"
 msgstr "blue shoes"
@@ -799,8 +793,8 @@ msgstr "pallet ahead"
 msgid "F  Antippen senkt die Gabel"
 msgstr "F  Tap to lower the fork"
 
-msgid "E  %s anspornen   ·   %d s doppelt schnell, lernt doppelt"
-msgstr "E  Cheer on %s   ·   %d s twice as fast, learns double"
+msgid "E  %s anspornen   ·   ×2 für %d s"
+msgstr "E  Cheer on %s   ·   ×2 for %d s"
 
 msgid "E  %s fahren"
 msgstr "E  Drive the %s"
@@ -910,8 +904,8 @@ msgstr "%s   ·   from level %d"
 msgid "%s   ·   voll ausgebaut"
 msgstr "%s   ·   fully upgraded"
 
-msgid "%s   ·   es fehlen noch %s"
-msgstr "%s   ·   %s more needed"
+msgid "%s   ·   es fehlen %s"
+msgstr "%s   ·   %s short"
 
 msgid "E  %s kaufen   ·   %s   ·   %s"
 msgstr "E  Buy %s   ·   %s   ·   %s"

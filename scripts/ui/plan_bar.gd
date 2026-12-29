@@ -391,7 +391,7 @@ func _benefit() -> Array[String]:
 			var gain := tr("+%s je Kiste") % Ui.euro(roundi(worth - cost))
 			if good == _game.demand:
 				return [gain, tr("noch %s") % Order.clock(_game.demand_left),
-						tr("Gefragt: Sie zahlt noch %s lang vierfach, und jeder neue Auftrag enthält sie.") % Order.clock(_game.demand_left)]
+						tr("Gefragt: noch %s vierfacher Lohn, in jedem neuen Auftrag.") % Order.clock(_game.demand_left)]
 			return [gain, "%s → %s" % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth))],
 					tr("Einkauf %s, Verkauf %s je Kiste. %s") % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth)), _rank_text(good)]]
 	if _pointed == _hall:
@@ -410,8 +410,8 @@ func _benefit() -> Array[String]:
 	var title: String = Planner.ITEMS[_tools.find_key(_pointed)].name
 	var there := get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle.title == title).size()
 	if title == "Großer BT":
-		return ["+1 %s" % tr(title), "3 Paletten", tr("Nimmt 3 Paletten auf einmal und ist schneller als der BT. Du hast %d.") % there]
-	return ["+1 %s" % tr(title), tr("%d da") % there, tr("Du hast %d. Einer mehr spart dir Wege, dein Personal braucht keinen.") % there]
+		return ["+1 %s" % tr(title), "3 Paletten", tr("3 Paletten auf einmal, schneller als der BT. Du hast %d.") % there]
+	return ["+1 %s" % tr(title), tr("%d da") % there, tr("Du hast %d. Dein Personal braucht keinen.") % there]
 
 
 func _rank_text(good: StringName) -> String:

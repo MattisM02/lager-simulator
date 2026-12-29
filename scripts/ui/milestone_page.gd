@@ -72,7 +72,7 @@ func _init() -> void:
 
 
 func refresh(progress: Progress) -> void:
-	var now := hash([Words.is_english(), progress.stats])
+	var now := hash([Words.is_english(), progress.stats, progress.milestone_bonus()])
 	if now == _shown:
 		return
 	_shown = now
