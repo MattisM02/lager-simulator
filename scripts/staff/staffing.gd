@@ -43,7 +43,12 @@ var _named := 0
 ## Je Person der Körper, der sie gerade zeigt (CrewMember, Stower oder null); frisch bei jedem Hinsehen.
 var _bodies: Array = []
 ## Fahren die Staplerfahrer wirklich? Falsch (nur für Proben ohne Halle): Die Kette rechnet ihre Arbeit nach Zeit.
-var bodies := true
+var bodies := true:
+	set(value):
+		bodies = value
+		if is_node_ready():
+			_tell_flow()
+			_arrange()
 var _marks: Array[Label3D] = []
 
 @onready var _game: Game = get_parent()
@@ -539,14 +544,18 @@ func _body(index: int) -> Node:
 	return members[k] if k >= 0 and k < members.size() else null
 
 
+## Die Stapler des Personals fahren wirklich und räumen leere Paletten selbst ab: Das macht die Kette nicht noch einmal nach Zeit.
+func _tell_flow() -> void:
+	_game.flow.acts[Flow.EINLAGERN] = not bodies
+	_game.flow.acts[Flow.NACHSTELLEN] = not bodies
+
+
 ## Wer steht, und warum. Sagt der Kette (Flow) dabei, wie viele Leute mit Gerät je Aufgabe da sind.
 func _look() -> void:
 	if _states.size() != _people.size():
 		_arrange()
 	var flow := _game.flow
-	# Die Stapler des Personals fahren wirklich und räumen leere Paletten selbst ab: Das macht die Kette nicht noch einmal nach Zeit.
-	flow.acts[Flow.EINLAGERN] = not bodies
-	flow.acts[Flow.NACHSTELLEN] = not bodies
+	_tell_flow()
 	var open := _game.orders.filter(func(order: Order) -> bool: return order.helper < 0 and not order.packed and order.quirks.is_empty() and not (order.job and order.job.own))
 	# Was die Fahrer ohne Körper (BT) gerade fahren.
 	var driven: Array[StringName] = []
@@ -606,7 +615,16 @@ func _look() -> void:
 		if not working and state.idle:
 			state.waits = &""
 		_states[index] = state
-	flow.people = hands
+	# Die Kette zählt selbst, wer eingestellt ist. Gesagt wird ihr nur, wo es davon abweicht: feste Aufgaben, fehlende
+	# Geräte, jemand unterwegs.
+	for task: StringName in Flow.TASKS:
+		var hired := 0
+		for post: StringName in Flow.ROLES[Flow.TASKS[task].role]:
+			hired += count_of(post)
+		if int(hands[task]) == hired:
+			flow.people.erase(task)
+		else:
+			flow.people[task] = hands[task]
 	if before != _states:
 		changed.emit()
 	if helper >= 0:
