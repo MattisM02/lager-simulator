@@ -461,6 +461,12 @@ func _day_host(session: NetSession, ada: int) -> void:
 	var desk := Hall.DESK_SPOT.get_center()
 	world._place(world.people[ada], Vector3(desk.x, 0, desk.y), 0.0)
 	_expect(await _wait_for(func() -> bool: return PlansTogether.who(PlansTogether.CALL) == [ada]), "Wunsch nach einem Anruf da")
+	# Freier Einkauf: Der Gast bestellt jetzt selbst, genau eine Palette.
+	shared.free = true
+	var had := _game.money
+	_expect(await _wait_for(func() -> bool: return _game.is_on_the_way(&"gurken")), "Gast hat selbst bestellt")
+	await create_timer(1.0).timeout
+	_expect(_game.crates_coming(&"gurken") == Goods.per_pallet(&"gurken") and _game.money < had, "Genau eine Palette, %d € bezahlt" % (had - _game.money))
 	await create_timer(1.0).timeout
 	_game.progress.earn(1000)
 	day.minutes = Balance.DAY_END + 1.0
@@ -472,8 +478,8 @@ func _day_host(session: NetSession, ada: int) -> void:
 	_hud._day.proceed()
 	var number := day.number
 	_expect(day.number == number and _hud._day._waits, "Host wartet in der Bilanz")
-	await _wait_for(func() -> bool: return "Ada" in _hud._day._onward.text)
-	_expect("Ada" in _hud._day._onward.text, "Knopf sagt: %s" % _hud._day._onward.text)
+	await _wait_for(func() -> bool: return session.people[ada] in _hud._day._onward.text)
+	_expect(session.people[ada] in _hud._day._onward.text, "Knopf sagt: %s" % _hud._day._onward.text)
 	await _snap("bilanz")
 	shared.left = minf(shared.left, 24.0)
 	_expect(await _wait_for(func() -> bool: return day.number == number + 1, 90), "Neuer Tag nach der Frist")
@@ -573,6 +579,9 @@ func _day_guest(session: NetSession) -> void:
 	await create_timer(0.4).timeout
 	await _snap("leitstand")
 	print("Leitstand: %s" % _game.call_hint())
+	_expect(await _wait_for(func() -> bool: return shared.free), "Einkauf ist frei")
+	_game.order_goods(&"gurken")
+	_expect(await _wait_for(func() -> bool: return _game.is_on_the_way(&"gurken")), "Eigene Bestellung ist unterwegs")
 	_expect(await _wait_for(func() -> bool: return day.is_over()), "Feierabend auf der Uhr")
 	await _go_to(Entrance.CLOCK)
 	await create_timer(0.3).timeout
