@@ -8,7 +8,7 @@ extends "res://tools/play_day.gd"
 const Model := preload("res://tools/curve_model.gd")
 ## Kommt er so viele Bilder nicht vom Fleck, zählt das als Hänger, und er geht zurück in den Hauptgang.
 const STUCK := 60 * 30
-const MAIN_WAY := Vector3(5.5, 0, 7)
+const MAIN_WAY := Vector3(0, 0, 7)
 ## Nach so vielen Bildern an einem Auftrag räumt er seine Palette leer und fängt neu an.
 const GIVE_UP := 60 * 300
 
@@ -30,6 +30,8 @@ var _sold_out := 0
 var _hung := 0
 var _lowered := 0
 var _to_store := 1
+var _stored := 0
+var _hung_at := ""
 ## Der Auftrag, an dem er gerade packt.
 var _doing: Order
 var _moved_at := 0
@@ -171,7 +173,7 @@ func _turn() -> void:
 		_shipped = own
 		_fresh_start = true
 		# Meist eine Palette je Auftrag; läuft der Wareneingang voll, räumt er ihn erst leer.
-		_to_store = clampi(get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size() - 4, 1, 4)
+		_to_store = clampi(get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size() - 4, 1, 8)
 		var storing := _storing_time() * _to_store if _fresh() else 0.0
 		_pause = roundi((storing + (span + storing) * float(_means_of.idle) / (1.0 - float(_means_of.idle))) * 60.0)
 		_release()
@@ -231,6 +233,16 @@ func _turn() -> void:
 		print("HÄNGT %.3f h bei %s, Schritt %s %s, in der Hand %s" % [_clock / 216000.0, mover.global_position, step.text, step.at, _player.carried])
 		_tell_around()
 		_release()
+		# Schon wieder am selben Schritt: absteigen, und was er belädt, kommt mit auf den Fahrweg.
+		if _hung_at == step.text:
+			if _player.vehicle:
+				_player.leave()
+				mover = _player
+			for jack: Vehicle in get_nodes_in_group("vehicles"):
+				if jack.load_pallet and jack.load_pallet.global_position.distance_to(step.at) < 0.5:
+					jack.global_position = MAIN_WAY + Vector3(0, 0, 4)
+					jack.reset_physics_interpolation()
+		_hung_at = step.text
 		mover.global_position = MAIN_WAY
 		mover.reset_physics_interpolation()
 		_moved_at = _clock
@@ -262,6 +274,7 @@ func _store_one() -> void:
 			pallet.carrier = "Gabelstapler"
 			pallet.missed = 0.0 if randf() < float(_means_of.precise) else 1.0
 			_game._reward_storing(pallet)
+			_stored += 1
 			return
 	if waiting.is_empty():
 		return
@@ -359,6 +372,8 @@ func _tell() -> void:
 	_crew_there = 0
 	_crew_busy = 0
 	_crew_waits = 0
+	print("  Eingelagert %d" % _stored)
+	_stored = 0
 	print("  Wareneingang %d frei, neu %d, %d s ohne Ware" % [_game.free_inbound_slots().size(), get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus()).size(), _sold_out / 60])
 	print("STAND %.2f h  Konto %d  Stufe %d  Sterne %d  je Minute %d  eigene %d (%.0f s)  Personal %d Leute %d Aufträge  Reihen %d  Ware %s" % [
 			_clock / 216000.0, _game.money, now.level, now.stars, (now.stat(&"earned") - int(_mark.earned)) / 10, now.stat(&"own") - int(_mark.own), sum / maxi(_spans.size(), 1),
