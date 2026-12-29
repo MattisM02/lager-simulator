@@ -316,7 +316,7 @@ func _stops(order: Order, index: int) -> Array:
 		var good: StringName = order.lines.keys()[trip]
 		var before := there
 		there += order.lines[good]
-		var sources := _game.sources_of(good)
+		var sources := _game.pick_sources(good)
 		if sources.is_empty():
 			continue
 		var pallet := sources[0].global_position

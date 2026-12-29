@@ -41,6 +41,11 @@ func depth() -> float:
 	return DEPTH
 
 
+## Unten wird gegriffen, darüber steht nur Reserve.
+func pick_levels() -> int:
+	return 1
+
+
 func tag_height() -> float:
 	return TAG_HEIGHT
 

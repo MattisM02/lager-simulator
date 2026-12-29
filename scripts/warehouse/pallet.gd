@@ -739,6 +739,11 @@ func rock(way: float) -> void:
 	_rocks.tween_property(self, "rotation:x", 0.0, 0.22).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 
+## Reserve oben im Regal: Sie kommt nur als Ganzes mit dem Stapler herunter, einzelne Kisten nimmt dort niemand.
+func is_reserve() -> bool:
+	return rack != null and rack_slot >= 0 and rack.is_reserve(rack_slot)
+
+
 func brings_bonus() -> bool:
 	return fresh and rack == null and collision_layer != 0
 

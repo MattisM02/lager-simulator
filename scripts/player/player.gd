@@ -1418,6 +1418,9 @@ func _usable(node: Object) -> bool:
 		return true
 	if node is Pallet:
 		var pallet := node as Pallet
+		# Reserve oben im Regal kommt nur als ganze Palette mit dem Stapler herunter.
+		if pallet.is_reserve():
+			return false
 		return _should_put(pallet) or (not pallet.crates.is_empty() and room_for(pallet.crates.back()) > 0 and (pallet.stack == null or carried.is_empty()))
 	if not (node is Node and (node as Node).is_in_group("lying")):
 		return false
