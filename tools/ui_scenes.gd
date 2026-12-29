@@ -61,7 +61,7 @@ func _run() -> void:
 		_hud._notices._banner.free()
 		_hud._notices._banner = null
 	_hud._notices.show_level(5, _game.progress)
-	_game.message.emit(tr("Neuer Auftrag #%d") % 9)
+	_game.message.emit(tr("Auftrag #%d verladen: +%s") % [9, Ui.euro(1500)])
 	await _wait(1.0)
 	await _shot("g_aufstieg")
 	_hud._welcome.open({"gone": 8040.0, "seconds": 8040.0, "amount": 12345}, 2)
@@ -97,7 +97,7 @@ func _large() -> void:
 		progress.owned[id] = int(Progress.UPGRADES[id].max) / 2
 	if not _game.orders.is_empty():
 		_game.orders[-1].rush = Game.RUSH_TIME * 0.6
-		_hud._notices.show_rush(_game.orders[-1])
+		_hud._notices.show_practice("Gabelstapler", 3)
 	_hud._status.set_money(_game.money)
 	await _wait(1.2)
 	await _shot("k_spaet")

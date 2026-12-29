@@ -1037,6 +1037,8 @@ func _show_emptied() -> void:
 
 ## Der Einkäufer bestellt, bis alle offenen Aufträge gedeckt sind und noch eine halbe Palette übrig bleibt.
 func _restock(there: Dictionary) -> void:
+	var short := {}
+	var asked := 0
 	for good in Goods.listed():
 		var wanted := 0
 		for order in orders:
@@ -1044,9 +1046,21 @@ func _restock(there: Dictionary) -> void:
 		# Regalware gibt es zu viel verschiedene, um alles vorzuhalten: nur, was schon da ist oder jemand will.
 		if wanted == 0 and Goods.is_pack(good) and not there.has(good):
 			continue
-		wanted += Goods.per_pallet(good) / 2
-		if there.get(good, 0) + Goods.per_pallet(good) * _reserved.values().count(good) < wanted \
-				and money >= delivery_price(good) and _free_inbound_slot() >= 0:
+		asked += 1
+		wanted += Goods.per_pallet(good) / 2 - there.get(good, 0) - Goods.per_pallet(good) * _reserved.values().count(good)
+		if wanted > 0:
+			short[good] = float(wanted) / Goods.per_pallet(good)
+	# Jede Ware höchstens ihren Anteil am Wareneingang: Sonst stehen dort drei Sorten, und alle Aufträge warten auf die vierte.
+	var most := maxi(Report.INBOUND_SLOTS / maxi(asked, 1), 1)
+	var placed := _reserved.values()
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.brings_bonus() and not pallet.crates.is_empty():
+			placed.append(pallet.crates[0])
+	# Was am meisten fehlt, zuerst: Sonst nimmt die erste Ware im Katalog der letzten jeden freien Platz weg.
+	var goods := short.keys()
+	goods.sort_custom(func(one: StringName, other: StringName) -> bool: return short[one] > short[other])
+	for good: StringName in goods:
+		if placed.count(good) < most and money >= delivery_price(good) and _free_inbound_slot() >= 0:
 			order_goods(good, false)
 
 
@@ -1294,7 +1308,6 @@ func _new_wave(count: int) -> void:
 	for order: Order in orders.slice(had + 1) if count > 1 else []:
 		if order.is_express() == lead.is_express():
 			order.lane = lead.lane
-	message.emit(tr("Neuer Auftrag #%d") % lead.number if orders.size() == had + 1 else tr("%d neue Aufträge") % (orders.size() - had))
 
 
 ## quirky: vielleicht mit Besonderheit. Zu einer Doppelfuhre kommt der zweite Auftrag gleich mit.
@@ -1450,7 +1463,16 @@ func _roll_in(pallet: Pallet, slot: int) -> void:
 
 func _free_inbound_slot() -> int:
 	var free := free_inbound_slots()
-	return free[0] if free else -1
+	# Lieber an ein Tor, an dem gerade ein Lkw mit Ware steht: Am anderen hielte die Bestellung den Platz nur besetzt.
+	# Und erst den einen ganz ausladen, dann den anderen. Sonst sind beide zugleich unterwegs, und es kommt gar nichts.
+	var best := -1
+	var most := -1
+	for slot in free:
+		var truck := hall.trucks[Hall.INBOUND_GATES.find(_inbound_gate(slot))]
+		if truck.has_room() and truck.loads > most:
+			best = slot
+			most = truck.loads
+	return best if best >= 0 or free.is_empty() else free[0]
 
 
 func is_on_the_way(good: StringName) -> bool:

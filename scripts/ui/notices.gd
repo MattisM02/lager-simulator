@@ -10,7 +10,7 @@ const BANNER_TIME := 4.2
 
 var _toasts: Array[PanelContainer] = []
 var _waiting: Array[String] = []
-## Der Laden ist offen: Feiern warten, statt seine Kopfzeile zu verdecken.
+## Ein Fenster ist offen: Feiern warten, statt es zu verdecken.
 var hold := false:
 	set(value):
 		if value == hold:
@@ -128,11 +128,6 @@ func show_arrival(progress: Progress) -> void:
 	_queue({"glyph": &"stern", "number": "", "caption": Variety.place(&"motto", "", progress.site) if Variety.place(&"motto", "", progress.site) else "Neuer Standort",
 			"title": Site.title(progress.site), "detail": tr("Mitgebracht: %s") % Progress.luggage_text(progress.stars) if progress.stars else "",
 			"reward": tr("%s Erlös") % Site.star_gain(progress.stars)})
-
-
-func show_rush(order: Order) -> void:
-	_queue({"glyph": &"antrieb", "number": "", "caption": "Eilauftrag", "title": tr("#%d zu WA %d") % [order.number, order.lane + 1],
-			"reward": "×2"})
 
 
 func show_practice(title: String, level: int) -> void:

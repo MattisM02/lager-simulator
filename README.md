@@ -195,6 +195,7 @@ Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung 
 - Kurve ausrechnen, ohne zu spielen: `godot --headless --path . -s res://tools/curve.gd -- stunden=50 liste`. Zeigt je Spielertyp Einkommen, Käufe, Neues und die längste Strecke ohne Neues; Annahmen oben in `tools/curve_model.gd`
 - Den Bot mit Besonderheiten spielen lassen: `tools/play_first_order.gd -- <ordner> auftraege=10 saat=1 besonders typ=normal tag=zwilling`; Bilder der Anzeige: `tools/quirk_pictures.gd -- <ordner>`
 - Den Bot Stunden am Stück spielen lassen, mit Einkaufen, Ausbauen, Personal und Umzug: `tools/play_long.gd -- <ordner> stunden=4 typ=normal saat=1`. Er kauft nach derselben Regel wie die Rechnung; was nachgestellt ist, steht oben in der Datei
+- Stürzt Godot ohne jede Meldung ab: `tools/crash_trap.py` startet es unter Aufsicht und schreibt ein Abbild (nur Windows, Aufruf oben in der Datei)
 - Konzept für die Zeit danach: `entwuerfe/langzeit.md`
 
 ### Deutsch und Englisch
