@@ -12,6 +12,8 @@ const HULL_TOP: float = maxf(BtModel.HOOD, BtModel.RIM)
 const HELMET := 0.18
 const BACKREST := 0.6
 
+## So viele Paletten passen hintereinander.
+var places := PLACES
 ## Paletten hinter der äußersten, die innerste zuerst. Die äußerste ist load_pallet.
 var _rest: Array[Pallet] = []
 ## Bewegliche Teile des Modells.
@@ -107,7 +109,7 @@ func show_orders(orders: Array[Order], pay := Callable()) -> void:
 		if goods.size() == 1:
 			return ["%d× %s" % [goods.values()[0], Goods.title(goods.keys()[0])], goods.keys()[0]]
 		return ["leer" if goods.is_empty() else "gemischt", &""])
-	page = {"head": "LADUNG", "big": "%d/%d" % [on.size(), PLACES], "bar": float(on.size()) / PLACES, "parts": PLACES,
+	page = {"head": "LADUNG", "big": "%d/%d" % [on.size(), places], "bar": float(on.size()) / places, "parts": places,
 			"rows": rows}
 
 
@@ -118,7 +120,7 @@ func pallet_in_reach() -> Pallet:
 
 
 func _has_room() -> bool:
-	return not _took and loads().size() < PLACES
+	return not _took and loads().size() < places
 
 
 func _move_fork(lift: float, delta: float) -> void:
@@ -136,7 +138,7 @@ func grab(pallet: Pallet) -> void:
 				all.append(other)
 		all.sort_custom(func(a: Pallet, b: Pallet) -> bool: return to_local(a.global_position).z < to_local(b.global_position).z)
 	_took = true
-	for each in all.slice(0, PLACES - loads().size()):
+	for each in all.slice(0, places - loads().size()):
 		if load_pallet:
 			_rest.append(load_pallet)
 			load_pallet = null

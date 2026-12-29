@@ -103,11 +103,16 @@ func from_save(data: Array) -> void:
 	follows = data[1]
 
 
+## Auf dem BT fährt immer jemand mit.
+static func can_come(vehicle: Vehicle) -> bool:
+	return vehicle is not LongJack or vehicle is TwinJack
+
+
 func _find() -> PalletJack:
 	if is_instance_valid(jack) and jack.is_inside_tree():
 		return jack
 	return Guide._nearest(_game.player, get_tree().get_nodes_in_group("vehicles").filter(
-			func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and vehicle is not LongJack)) as PalletJack
+			func(vehicle: Vehicle) -> bool: return vehicle is PalletJack and can_come(vehicle))) as PalletJack
 
 
 func _answer(pitch: float) -> void:
@@ -152,7 +157,7 @@ func _halt() -> void:
 func _physics_process(delta: float) -> void:
 	var player := _game.player
 	if player.vehicle:
-		if player.vehicle is PalletJack and player.vehicle is not LongJack:
+		if player.vehicle is PalletJack and can_come(player.vehicle):
 			jack = player.vehicle
 		if player.vehicle == came:
 			came = null

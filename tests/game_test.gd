@@ -784,6 +784,7 @@ func test_whole_staff_walks_around_racks() -> void:
 
 func test_building_survives_saving() -> void:
 	await _start(true)
+	_game.lend_forklift()
 	check(not _game._keeps_save(), "Test schreibt in den echten Spielstand")
 	_game.money = 5000
 	_game.buy_upgrade(&"vertraege")
@@ -1115,6 +1116,7 @@ func test_whole_first_crate_picks_the_right_order() -> void:
 ## Voller Wareneingang: „bestellen“ ginge nicht, also erst Platz schaffen und danach zurück zur angefangenen Palette.
 func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
 	await _start(true)
+	_game.lend_forklift()
 	var order := _game.orders[0]
 	order.lines = {&"nektarinen": 3}
 	_game.orders.assign([order])
@@ -2412,8 +2414,14 @@ func test_vehicle_rolls_over_floor_joints_and_brakes_with_a_clack() -> void:
 	check(jack.sounds.motor.pitch_scale > slow, "Motor dreht mit dem Tempo nicht höher")
 	Input.action_release("move_forward")
 	check(_was_played(&"joint"), "Rollen fahren stumm über die Fuge")
-	await _hold([KEY_SPACE], 90)
-	check(_was_played(&"brake"), "Bremse fällt stumm ein")
+	# Das kurze Klacken ist auf einem langsamen Rechner nach 90 Bildern schon wieder vorbei: in jedem Bild hinhören.
+	_send_keys([KEY_SPACE], true)
+	var clacked := false
+	for i in 90:
+		await physics_frames(1)
+		clacked = clacked or _was_played(&"brake")
+	_send_keys([KEY_SPACE], false)
+	check(clacked, "Bremse fällt stumm ein")
 
 
 func _was_played(id: StringName) -> bool:
@@ -2558,7 +2566,7 @@ func test_hud_card_counts_own_crates() -> void:
 	await _frames(12)
 	var row := hud._orders.cards()[0]
 	check(not row._mine and not row._grid.visible, "zählt beim Auftrag des Personals mit")
-	check((row._minis[0].get_child(1) as Label).text == "2" and (row._minis[1].get_child(1) as Label).text == "1", "Zeile nennt falsche Mengen")
+	check(row._load.visible and row._pallets.text == "1" and row._packs.text == "3" and not row._minis[0].visible, "Zeile nennt falschen Umfang")
 
 
 func test_hud_sounds_are_clean() -> void:
@@ -3131,6 +3139,7 @@ func test_vehicle_display_follows_the_order() -> void:
 	jack.show_orders([] as Array[Order])
 	jack.refresh_screen()
 	check("verladen" in jack._display.text(), "ohne Aufträge: %s" % jack._display.text())
+	_game.lend_forklift()
 	var lift: Forklift = _game.find_children("*", "Forklift", true, false)[0]
 	lift.load_pallet = pallet
 	lift.show_orders(orders)
@@ -3251,6 +3260,7 @@ func test_vehicle_fork_camera_shows_what_the_driver_cannot_see() -> void:
 
 func test_vehicle_mirrors_only_run_for_the_driver() -> void:
 	await _start()
+	_game.lend_forklift()
 	var lift: Forklift = _game.find_children("*", "Forklift", true, false)[0]
 	await physics_frames(3)
 	check(not lift._mirrors_on, "Spiegelbild ohne Fahrer")
@@ -4020,13 +4030,13 @@ func test_hall_gets_furnished_with_the_level() -> void:
 	var hud: Hud = _game.get_node("Hud")
 	await _frames(5)
 	check(Fittings.LIST.all(func(one: Dictionary) -> bool: return not fittings.has(one.id)), "Stufe 1 ist schon ausgestattet")
-	_game.progress.level = 3
+	_game.progress.level = 5
 	await _frames(5)
-	check(fittings.has(&"fans") and not fittings.has(&"floor"), "Falsche Ausstattung auf Stufe 3")
-	check("Deckenventilatoren" in texts_of(hud._notices), "Nicht gemeldet: %s" % texts_of(hud._notices))
-	var fans := fittings._spinning.size()
+	check(fittings.has(&"racks") and not fittings.has(&"floor"), "Falsche Ausstattung auf Stufe 5")
+	check("Licht über den Reihen" in texts_of(hud._notices), "Nicht gemeldet: %s" % texts_of(hud._notices))
 	_game.progress.level = 15
 	await _frames(180)
+	var high: float = fittings._high.map(func(part: GeometryInstance3D) -> float: return part.get_aabb().size.z).max()
 	check(Fittings.LIST.all(func(one: Dictionary) -> bool: return fittings.has(one.id)), "Auf Stufe 15 fehlt etwas")
 	check(Hall._polish == 1.0, "Boden nicht versiegelt")
 	for part in fittings._high:
@@ -4038,10 +4048,10 @@ func test_hall_gets_furnished_with_the_level() -> void:
 	check(fittings._high.all(func(part: GeometryInstance3D) -> bool: return not part.visible), "Ausstattung verdeckt die Planung")
 	_game.hall.south += Hall.EXTENSION
 	await _frames(5)
-	check(fittings._spinning.size() > fans and Hall._polish == 1.0, "Der Ausbau bleibt leer")
+	check(fittings._high.map(func(part: GeometryInstance3D) -> float: return part.get_aabb().size.z).max() > high and Hall._polish == 1.0, "Der Ausbau bleibt leer")
 	_game.progress.level = 1
 	await _frames(5)
-	check(not fittings.has(&"fans") and Hall._polish == 0.0, "Neuer Standort beginnt nicht leer")
+	check(fittings._parts.is_empty() and Hall._polish == 0.0, "Neuer Standort beginnt nicht leer")
 
 
 func test_whole_upgrade_wall_sells_what_you_look_at() -> void:
@@ -5449,10 +5459,10 @@ func test_plan_says_why_something_does_not_fit() -> void:
 	await _start(true)
 	var planner: Planner = _game.get_node("Planner")
 	_game.money = 5000
+	var lift := _vehicle("Gabelstapler")
 	_player.rig.toggle_plan()
 	await _frames(60)
 	var rack: Rack = _racks()[0]
-	var lift := _vehicle("Gabelstapler")
 	for expected: Array in [["Fahrweg freihalten", Vector3(0, 0, 8)], ["Nur in der Halle", Vector3(90, 0, 0)],
 			["Hier steht ein Regal", rack.global_position], ["Hier steht ein Fahrzeug", lift.global_position]]:
 		check(planner.problem(&"regal", expected[1], rack.global_rotation.y) == expected[0],
@@ -7372,12 +7382,12 @@ func test_hud_welcomes_back_after_absence() -> void:
 	var text := texts_of(hud._welcome)
 	check("2 Std. 14 Min." in text and "+12.345 €" in text, "Begrüßung ohne Dauer und Betrag: %s" % text)
 	# Das Konto steht so lange nicht im Bild, und wenn es wiederkommt, fehlt ihm der Verdienst noch.
-	check(not hud._status.visible and hud._status._money.text == "1.500 €", "Verdienst steht schon vor dem Abholen auf dem Konto: %s" % hud._status._money.text)
+	check(not hud._status.visible and hud._status._money.text == "1.200 €", "Verdienst steht schon vor dem Abholen auf dem Konto: %s" % hud._status._money.text)
 	check_fits(hud._welcome)
 	_tap(KEY_ENTER)
 	await _frames(240)
 	check(not hud._welcome.visible and not _player.in_menu, "Enter schließt die Begrüßung nicht")
-	check("13.845 €" in texts_of(hud._status), "Verdienst zählt nicht aufs Konto: %s" % texts_of(hud._status))
+	check("13.545 €" in texts_of(hud._status), "Verdienst zählt nicht aufs Konto: %s" % texts_of(hud._status))
 
 
 func test_hud_absence_leads_to_the_shop() -> void:

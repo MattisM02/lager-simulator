@@ -207,6 +207,9 @@ func _init(game: Game) -> void:
 	_content.add_child(_hall)
 	_staff = StaffPage.new()
 	_staff.wanted.connect(_change_staff)
+	_staff.moved.connect(func(from: StringName, to: StringName) -> void:
+		bought.emit(FlowChain.part(_game, "staff").move(from, to), false)
+		_refresh_hall())
 	_content.add_child(_staff)
 	_show_page(0)
 
@@ -461,6 +464,10 @@ func take_key(event: InputEvent) -> bool:
 				return true
 		if _page == HALL and (event.is_action_pressed("ui_accept") or event.is_action_pressed("interact")):
 			_hall.buy()
+			return true
+		if _page == STAFF and (event.is_action_pressed("ui_accept") or event.is_action_pressed("interact")):
+			_staff.press()
+			_refresh_hall()
 			return true
 		return false
 	if _page > 0:
