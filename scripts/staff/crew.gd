@@ -324,7 +324,11 @@ func _let_haul(member: CrewMember, number: int, delta: float) -> void:
 	if member.hauling == null:
 		member.hauling = Hauling.new(_game, member, _jack_of(member, LongJack.new()))
 	if not _lunch and not member._in_meeting:
-		member.hauling.step(delta, _game.staff.hauler_tasks(number) if _game.day.takes_orders() else [])
+		var tasks := _game.staff.hauler_tasks(number) if _game.day.is_working() else []
+		if not _game.day.takes_orders():
+			# Nach dem letzten Auftrag fährt nur noch hinaus, was fertig ist.
+			tasks = tasks.filter(func(task: StringName) -> bool: return task == Flow.VERLADEN)
+		member.hauling.step(delta, tasks)
 
 
 func lanes() -> WalkGrid:
