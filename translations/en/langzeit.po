@@ -313,7 +313,7 @@ msgstr "Tight turns"
 msgid "Ruhige Last"
 msgstr "Steady load"
 
-msgid "Wendiger Stapler"
+msgid "Enge Wendung"
 msgstr "Nimble forklift"
 
 msgid "Flotter BT"
@@ -432,3 +432,45 @@ msgstr "carries nothing"
 
 msgid "sperrig"
 msgstr "bulky"
+
+msgid "Sonstige ab"
+msgstr "Overflow area"
+
+msgid "Pappresse"
+msgstr "Baler"
+
+msgid "Aktuell"
+msgstr "Promotions"
+
+msgid "Kühle"
+msgstr "Cold store"
+
+msgid "Rolltor"
+msgstr "Roller door"
+
+msgid "Ladestation"
+msgstr "Charging station"
+
+msgid "Gang"
+msgstr "Aisle"
+
+msgid "Obst"
+msgstr "Fruit"
+
+msgid "Kommissionierer mit Hand-Ameise"
+msgstr "Picker with hand jack"
+
+msgid "Kommissionierer mit Ameise"
+msgstr "Picker with pallet jack"
+
+msgid "Kommissionierer mit Langer Ameise"
+msgstr "Picker with double jack"
+
+msgid "Gabelstaplerfahrer"
+msgstr "Forklift driver"
+
+msgid "BT-Fahrer"
+msgstr "Ride-on driver"
+
+msgid "Kühlbereich-Spezialist"
+msgstr "Cold store specialist"

@@ -490,6 +490,50 @@ const AREAS := {
 	&"stapler": {"name": "Stapler", "words": "gabelstapler fahrzeug forklift vehicle"},
 	&"bt": {"name": "BT", "words": "quersitz niederhubwagen fahrzeug drei paletten rider truck vehicle"},
 }
+# --- Bereiche der Halle, Rollen und Löhne ---
+
+## Bereiche, die durch Investitionen dazukommen. Lage und Maße stehen in Areas. Gekauft wie ein Ausbau (game.buy_upgrade),
+## gleiche Felder wie UPGRADES, aber nicht im Ausbaubaum, sondern im Hallenplan.
+const ZONES := {
+	&"gang": {"name": "Gang", "base": 400, "growth": 30.0, "max": 2, "level": 1, "levels": [1, 9]},
+	&"sonstiges": {"name": "Sonstige ab", "base": 900, "growth": 1.0, "max": 1, "level": 2, "needs": {&"gang": 1}},
+	&"obst": {"name": "Obst", "base": 1800, "growth": 1.0, "max": 1, "level": 3, "needs": {&"gang": 1}},
+	&"ladestation": {"name": "Ladestation", "base": 1200, "growth": 4.0, "max": 3, "level": 4},
+	&"presse": {"name": "Pappresse", "base": 4000, "growth": 1.0, "max": 1, "level": 6},
+	&"aktuell": {"name": "Aktuell", "base": 9000, "growth": 1.0, "max": 1, "level": 8, "needs": {&"obst": 1}},
+	&"kuehle": {"name": "Kühle", "base": 45000, "growth": 3.0, "max": 3, "level": 11, "needs": {&"gang": 2}},
+	&"rolltor": {"name": "Rolltor", "base": 30000, "growth": 1.0, "max": 1, "level": 12, "needs": {&"kuehle": 1}},
+}
+## Kühlware bringt so viel mal Verkaufspreis. Dafür ist der Kühlbereich-Spezialist der teuerste.
+const COOL_PAY := 1.5
+## Aktionsware: Mit dem Bereich „Aktuell“ zahlt die heute gefragte Ware so viel mehr Zuschlag.
+const PROMO_PAY := 1.6
+## Die Pappresse macht aus dem Karton jeder leeren Palette so viel Anteil ihres Einkaufspreises zu Geld.
+const PRESS_PAY := 0.06
+
+## Rollen fürs Personal. base, growth, max, level: Einstellung wie bei einem Ausbau, je Rolle für sich gezählt.
+## share: Lohn je Arbeitstag als Anteil dessen, was eine Kraft mit Ameise bei voller Auslastung am Tag einbringt. So bleibt der
+## Lohn über das ganze Spiel gleich spürbar und nie ein Festbetrag, der am Anfang erdrückt und später egal ist.
+## pace: Tempo beim Kommissionieren gegenüber der Ameise, pallets: Paletten auf einmal.
+## „personal“ ist der Kommissionierer mit Ameise: So heißt er in alten Spielständen.
+const ROLES := {
+	&"kommi_hand": {"name": "Kommissionierer mit Hand-Ameise", "base": 500, "growth": 1.7, "max": 4, "level": 2, "share": 0.10, "pace": 0.6, "pallets": 1},
+	&"personal": {"name": "Kommissionierer mit Ameise", "base": 900, "growth": 1.9, "max": 8, "level": 3, "share": 0.20, "pace": 1.0, "pallets": 1},
+	&"kommi_doppel": {"name": "Kommissionierer mit Langer Ameise", "base": 9000, "growth": 1.9, "max": 6, "level": 8, "share": 0.32, "pace": 1.6, "pallets": 2},
+	&"fahrer_stapler": {"name": "Gabelstaplerfahrer", "base": 2500, "growth": 2.2, "max": 4, "level": 5, "share": 0.18, "pace": 0.0, "pallets": 1},
+	&"fahrer_bt": {"name": "BT-Fahrer", "base": 4000, "growth": 2.2, "max": 4, "level": 6, "share": 0.18, "pace": 0.0, "pallets": 3},
+	&"kuehl_profi": {"name": "Kühlbereich-Spezialist", "base": 30000, "growth": 2.0, "max": 4, "level": 11, "needs": {&"kuehle": 1}, "share": 0.40, "pace": 1.0, "pallets": 1},
+}
+## Wie viele Kommissionierer mit Ameise jede Stelle der Kette versorgen kann. self: was der Spieler nebenher schafft, solange
+## niemand dafür da ist. Die knappste Stelle bestimmt den Durchsatz, und jede ist einmal die knappste.
+const CHAIN := {
+	&"stapler": {"self": 2.0, &"fahrer_stapler": 3.0},
+	&"bt": {"self": 2.0, &"fahrer_bt": 4.0},
+	&"platz": {"self": 1.0, &"gang": 5.0, &"obst": 2.0, &"aktuell": 2.0},
+}
+## Der Lohn nimmt höchstens diesen Teil der Kasse. Der Rest ist erlassen: keine Schulden, niemand kündigt, keine Sackgasse.
+const WAGES_MOST := 0.3
+
 ## Ein Ausbau kostet base * growth^Stufe und wird ab der Lagerstufe `level` angeboten.
 ## needs: Vorgänger und ihre nötige Stufe, alle müssen erfüllt sein; am ersten hängt er im Baum.
 ## rival: Entweder-oder. Wer das eine hat, bekommt das andere erst am nächsten Standort. Steht bei beiden.
@@ -561,7 +605,7 @@ const UPGRADES := {
 			"words": "heben senken gabel hydraulik mast lift fork hydraulics"},
 	&"stapler_last": {"name": "Ruhige Last", "area": &"stapler", "base": 1500, "growth": 2.5, "max": 2, "level": 11, "needs": {&"stapler_tempo": 2},
 			"rival": &"stapler_kurve", "words": "schwer beladen palette heavy load loaded"},
-	&"stapler_kurve": {"name": "Wendiger Stapler", "area": &"stapler", "base": 1500, "growth": 2.5, "max": 2, "level": 11, "needs": {&"stapler_tempo": 2},
+	&"stapler_kurve": {"name": "Enge Wendung", "area": &"stapler", "base": 1500, "growth": 2.5, "max": 2, "level": 11, "needs": {&"stapler_tempo": 2},
 			"rival": &"stapler_last", "words": "kurven wendekreis lenken turning circle steer nimble"},
 	# BT
 	&"bt_tempo": {"name": "Flotter BT", "area": &"bt", "base": 1200, "growth": 2.0, "max": 3, "level": 10,
