@@ -147,6 +147,7 @@ func open() -> void:
 	is_open = true
 	visible = true
 	_page_buttons[0][2].text = "Rundgang beenden" if not _plain and _game.day.tour.is_on() else "Rundgang mit Matze"
+	_page_buttons[0][2].disabled = not _plain and not _game.day.tour.alone
 	for id in _order:
 		_rows[id].value = Settings.value(id)
 	for page in _tab_pages:

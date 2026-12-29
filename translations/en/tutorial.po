@@ -61,11 +61,11 @@ msgstr "Wrong."
 msgid "Abstand."
 msgstr "Back off."
 
-msgid "Pass auf."
-msgstr "Watch it."
-
 msgid "Bremsen."
 msgstr "Brake."
+
+msgid "Langsam."
+msgstr "Slow down."
 
 msgid "Aufräumen."
 msgstr "Clean it up."

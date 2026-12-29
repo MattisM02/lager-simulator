@@ -26,11 +26,11 @@ const POOLS := {
 	# Falsche Ware in der Hand
 	&"falsch": ["Falsch."],
 	# Man läuft in ihn hinein
-	&"rempeln": ["Abstand.", "Pass auf."],
+	&"rempeln": ["Abstand."],
 	# Man fährt an ihn heran
-	&"fuesse": ["Bremsen.", "Pass auf."],
+	&"fuesse": ["Bremsen."],
 	# Angestoßen
-	&"anstoss": ["Pass auf."],
+	&"anstoss": ["Langsam."],
 	# Ware ist umgefallen
 	&"bruch": ["Aufräumen."],
 	# Übersprungen

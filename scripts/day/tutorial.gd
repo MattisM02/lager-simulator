@@ -11,11 +11,11 @@ extends Node3D
 ## way: dorthin zeigt so lange der Wegweiser. calm: Kein Missgeschick lenkt ihn ab.
 ## hail: so weit ruft er (Meter). now: sagt es gleich und nicht erst dort.
 const STEPS: Array[Dictionary] = [
-	{"id": &"empfang", "at": LANDING, "hail": 16.0, "near": 3.4},
+	{"id": &"empfang", "at": LANDING, "hail": 16.0, "near": 5.5},
 	{"id": &"kantine", "room": &"kantine", "stay": 0.3},
 	{"id": &"umkleide", "room": &"herren", "until": &"umgezogen", "now": true},
 	{"id": &"uhr", "at": Vector3(Entrance.CLOCK.x - 1.9, 0, Entrance.CLOCK.z + 1.6), "points": Vector3(Entrance.WEST, 1.4, Entrance.CLOCK.z), "until": &"gestempelt", "now": true},
-	{"id": &"wareneingang", "at": GOODS_IN + Vector3(6.8, 0, 5.6), "points": GOODS_IN + Vector3(-3.0, 0.8, -2.8), "stay": 2.4, "way": GOODS_IN + Vector3(4.4, 0, 3.0)},
+	{"id": &"wareneingang", "at": GOODS_IN + Vector3(6.8, 0, 2.6), "points": GOODS_IN + Vector3(-3.0, 0.8, -2.8), "stay": 2.4, "way": GOODS_IN + Vector3(4.4, 0, 3.0)},
 	{"id": &"ameise", "follow": &"ziel", "until": &"ameise", "hail": 14.0, "now": true},
 	{"id": &"palette", "follow": &"ziel", "until": &"davor", "now": true},
 	{"id": &"anheben", "follow": &"ziel", "until": &"palette", "now": true},
@@ -51,6 +51,9 @@ var matze: Matze
 var step := -1
 ## Trinkt er heute in der Kantine seinen Kaffee?
 var visits := false
+
+## Falsch, solange andere mitspielen: Dann führt er niemanden herum, siehe stand_down().
+var alone := true
 
 var _game: Game
 var _lines := MatzeLines.new()
@@ -113,6 +116,8 @@ func bubble() -> Rect2:
 
 ## Der Rundgang beginnt, im neuen Spiel oben an der Treppe.
 func start() -> void:
+	if not alone:
+		return
 	_enter(0)
 	_paid = false
 	_appear(LANDING)
@@ -122,6 +127,8 @@ func start() -> void:
 
 ## Noch einmal, aus dem Menü. Was schon getan ist, lässt er aus; vor der Ansage und nach Feierabend wartet er.
 func repeat() -> void:
+	if not alone:
+		return
 	if not _game.day.phase in [Day.Phase.MORNING, Day.Phase.WORK] or not _game.day.running:
 		_wanted = true
 		return
@@ -133,6 +140,18 @@ func repeat() -> void:
 		_appear(LANDING if _game.player.global_position.y < Entrance.FLOOR - 0.5 else _near_player())
 	else:
 		_appear(_near_player())
+
+
+## Andere spielen mit: Matze geht sofort, auch mitten im Rundgang. Der gilt nicht als gesehen und kommt im nächsten neuen Spiel wieder.
+func stand_down() -> void:
+	alone = false
+	step = -1
+	visits = false
+	_wanted = false
+	_pending = &""
+	if matze:
+		matze.queue_free()
+		matze = null
 
 
 func skip() -> void:
@@ -335,9 +354,9 @@ func _move(delta: float, now: Dictionary, gap: float) -> void:
 	var end := matze.goal()
 	var ahead := player.distance_to(end) < matze.position.distance_to(end)
 	# Ein Stück voraus, aber nicht außer Sicht: Dort wartet er und wippt mit dem Fuß.
-	_holding = not ahead and gap > (Balance.TUTORIAL_GAP.y if _holding else Balance.TUTORIAL_GAP.x) and not matze.is_resting()
+	_holding = not ahead and gap > (Balance.TUTORIAL_GAP.y if _holding else Balance.TUTORIAL_GAP.x) and not matze.is_resting() and not _in_door()
 	matze.pauses = _holding
-	matze.stroll = Balance.TUTORIAL_PACE[2 if ahead else 1 if gap < 2.6 else 0]
+	matze.stroll = Balance.TUTORIAL_PACE[2] if ahead else remap(clampf(gap, Balance.TUTORIAL_LEAD.x, Balance.TUTORIAL_LEAD.y), Balance.TUTORIAL_LEAD.x, Balance.TUTORIAL_LEAD.y, Balance.TUTORIAL_PACE[1], Balance.TUTORIAL_PACE[0])
 
 
 ## Der feste Platz eines Schritts, INF = er richtet sich nach dem Spieler. Türen kennt nur der Eingang: Zieht ein Raum um, zieht Matze mit.
@@ -348,6 +367,11 @@ static func place(entry: Dictionary) -> Vector3:
 	var out := (before - Entrance._threshold(entry.room, 0.0)).normalized()
 	# Neben der Tür, nicht davor
 	return before + (Vector3(0, 0, -2.4) if absf(out.x) > 0.5 else Vector3(1.9 * signf(Entrance.HALLWAY - before.x + 0.01), 0, 0))
+
+
+## In der Haustür bleibt er nicht stehen.
+func _in_door() -> bool:
+	return Vector2(matze.position.x - Entrance.PORCH.position.x, matze.position.z - Entrance.FRONT_DOOR).length() < 1.8
 
 
 func _place_for(now: Dictionary) -> Vector3:

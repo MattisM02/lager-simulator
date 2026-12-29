@@ -109,6 +109,20 @@ func test_tutorial_names_the_first_vehicle_right() -> void:
 	check(_tour._words(&"palette") == &"palette", "Falscher Satz zur Palette")
 
 
+## Kommen Mitspieler dazu, ist er weg, ohne als gesehen zu gelten, und der Tag geht normal weiter.
+func test_tutorial_makes_way_for_guests() -> void:
+	await _start()
+	_tour.stand_down()
+	await physics_frames(5)
+	check(not _tour.is_on() and _tour.matze == null, "Matze ist noch da")
+	check(Settings.value(&"rundgang") == 0, "Der Rundgang gilt als gesehen")
+	_tour.repeat()
+	check(not _tour.is_on(), "Mit anderen lässt er sich starten")
+	_day.changed = true
+	_day._stamp()
+	check(_day.phase == Day.Phase.MEETING, "Die Ansage fehlt")
+
+
 func test_tutorial_can_be_skipped() -> void:
 	await _start()
 	check(_day.can_skip(), "Kein Hinweis zum Überspringen")

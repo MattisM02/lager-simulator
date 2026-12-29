@@ -499,8 +499,10 @@ const TUTORIAL := true
 const TUTORIAL_FOCUS := &"sorgfalt"
 ## Stellt er für den ersten Auftrag eine fast fertige Palette hin? So bleibt es bei einem Griff.
 const TUTORIAL_HELP := true
-## Sein Tempo in m/s: vorneweg, wenn man ihm auf den Fersen ist, und wenn man ihn überholt hat.
-const TUTORIAL_PACE: Array[float] = [2.2, 2.9, 3.9]
+## Sein Tempo in m/s: gemütlich vorneweg, wenn man ihm auf den Fersen ist (schneller als der Spieler geht), und wenn man ihn überholt hat.
+const TUTORIAL_PACE: Array[float] = [2.2, 5.2, 3.9]
+## Bei so vielen Metern Abstand geht er am schnellsten und ab so vielen gemütlich. So bleibt er vor einem und nie im Bild kleben.
+const TUTORIAL_LEAD := Vector2(2.6, 5.0)
 ## So weit lässt er einen zurückfallen, bevor er stehen bleibt, und so nah muss man dann wieder heran sein.
 const TUTORIAL_GAP := Vector2(9.0, 6.0)
 ## Sekunden ohne Fortschritt bis zum ersten Meckern, dann jedes Mal um so viel länger, höchstens so lang.

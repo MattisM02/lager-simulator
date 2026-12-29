@@ -8,6 +8,9 @@ const MOST := 60 * 60 * 8
 var _said := ""
 var _step := -2
 var _lazy := 0
+## Bilder, in denen er dicht vor der Kamera steht, und der kleinste Abstand dabei.
+var _in_view := 0
+var _closest := INF
 
 
 ## Auf dem Parkplatz und seiner Treppe führt der Wegweiser selbst, das Raster der Halle kennt sie nicht.
@@ -55,6 +58,7 @@ func _run() -> void:
 			print("%5.1f s  === %s, Matze bei %s" % [_frame / 60.0, Tutorial.STEPS[_step].id, tour.matze.position.snappedf(0.1)])
 			_lazy = 60 * 25 if "traege" in args else 0
 		await _listen_to(tour.matze, "nah" in args)
+		_watch_view(tour.matze)
 		_lazy -= 1
 		if _lazy > 0:
 			_move(&"")
@@ -64,6 +68,7 @@ func _run() -> void:
 		await physics_frame
 	_release()
 	print("%s nach %.0f s, Konto %s" % ["GESCHAFFT" if not tour.is_on() else "NICHT GESCHAFFT", _frame / 60.0, Ui.euro(_game.money)])
+	print("Matze dicht im Bild: %.1f s, nächster Abstand %.1f m" % [_in_view / 60.0, _closest])
 	if tour.is_on():
 		_tell_around()
 	for i in 200:
@@ -98,3 +103,14 @@ func _listen_to(matze: Matze, near: bool) -> void:
 	root.get_texture().get_image().save_png(_folder.path_join("%02d_%s_nah.png" % [_shots, Tutorial.STEPS[maxi(_step, 0)].id]))
 	before.make_current()
 	eye.queue_free()
+
+
+func _watch_view(matze: Matze) -> void:
+	if matze == null or _player.vehicle:
+		return
+	var way := (matze.global_position - _player.global_position) * Vector3(1, 0, 1)
+	_closest = minf(_closest, way.length())
+	if way.length() < 1.6 and way.normalized().dot(Vector3.FORWARD.rotated(Vector3.UP, _player.rig.yaw)) > 0.8:
+		_in_view += 1
+		if _in_view % 20 == 1:
+			print("%5.1f s  dicht im Bild: %.1f m, Schritt %s" % [_frame / 60.0, way.length(), Tutorial.STEPS[maxi(_step, 0)].id])
