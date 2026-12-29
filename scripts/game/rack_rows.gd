@@ -119,7 +119,7 @@ func _draw(groups: Array[Array]) -> void:
 		var along := Vector3(length / 2 + 1.6, 0, 0).rotated(Vector3.UP, turn)
 		for side: float in [-1.0, 1.0]:
 			geo.box(gold, Vector3(length / 2 - 1.6, 0.012, 0.14), middle + out + side * along / 2 + Vector3.UP * 0.02, Vector3(0, rad_to_deg(turn), 0))
-		var label := Geo.sign_text(self, "+%s" % percent(1), middle + out + Vector3.UP * 0.03, 1.05, GOLD)
+		var label := Geo.sign_text(self, "+%s" % percent(1), middle + out + Vector3.UP * 0.03, Lettering.GROUND, GOLD)
 		label.name = "RowBonus"
 		label.rotation = Vector3(-PI / 2, turn, 0)
 		label.outline_size = 22

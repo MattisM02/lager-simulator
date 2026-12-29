@@ -258,6 +258,19 @@ func show_rank(rank: int) -> void:
 		look.set_shader_parameter("rank", rank)
 
 
+## Macht einen Mitspieler auf einen Blick erkennbar: Farbe an Weste und Helm, Nummer auf Rücken, Brust und Helm.
+## Nach jedem equip() erneut aufrufen, das setzt die Helmfarbe zurück.
+func mark_player(number: int) -> void:
+	var look := PlayerLook.of(number)
+	_body_look.set_shader_parameter("vest", look.vest)
+	_body_look.set_shader_parameter("gloves", look.gloves)
+	_helmet_look.set_shader_parameter("vest", look.helmet)
+	for part: ShaderMaterial in [_body_look, _helmet_look]:
+		part.set_shader_parameter("badge", posmod(number, PlayerLook.LOOKS.size()) + 1)
+	_body_look.set_shader_parameter("badge_tint", look.ink)
+	_helmet_look.set_shader_parameter("badge_tint", look.helmet_ink)
+
+
 ## Dasselbe Netz, jeder Punkt kennt zusätzlich seine Lage in der Ruhepose.
 static func _with_rest_pose(source: Mesh) -> ArrayMesh:
 	var result := ArrayMesh.new()

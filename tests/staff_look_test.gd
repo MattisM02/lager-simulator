@@ -63,3 +63,36 @@ func test_hands_follow_the_wheel_only_so_far() -> void:
 	check(far.is_equal_approx(jack.hands[1].position), "Hand dreht über den Anschlag hinaus")
 	check(far.distance_to(straight) > 0.03 and far.distance_to(straight) < 0.09, "Hand folgt dem Rad nicht maßvoll")
 	jack.queue_free()
+
+
+func test_players_differ_in_more_than_one_color() -> void:
+	for i in PlayerLook.LOOKS.size():
+		var mine := PlayerLook.of(i)
+		check(_apart(mine.vest, mine.helmet) > 0.3, "Spieler %d: Helm wie Weste" % i)
+		check(absf(mine.ink.get_luminance() - mine.vest.get_luminance()) > 0.2, "Spieler %d: Nummer kaum lesbar" % i)
+		for j in i:
+			check(_apart(mine.vest, PlayerLook.of(j).vest) > 0.3, "Westen %d und %d gleich" % [i, j])
+
+
+func test_a_marked_player_keeps_the_look_after_equipping() -> void:
+	var avatar := Avatar.new()
+	add_child(avatar)
+	avatar.equip(0, 0, 1)
+	avatar.mark_player(1)
+	check(avatar._body_look.get_shader_parameter("vest") == PlayerLook.of(1).vest, "Weste hat nicht die Spielerfarbe")
+	check(avatar._helmet_look.get_shader_parameter("badge") == 2, "Helm ohne Nummer")
+
+
+func test_far_vehicles_are_one_mesh_per_part() -> void:
+	var truck := Scrubber.new()
+	add_child(truck)
+	var hull := 0
+	for node: MeshInstance3D in truck.find_children("Far", "MeshInstance3D", true, false):
+		check(node.mesh.get_surface_count() == 1, "Fernnetz mit mehreren Flächen")
+		check(is_equal_approx(node.visibility_range_begin, (node.get_parent() as MeshInstance3D).visibility_range_end), "Lücke zwischen nah und fern")
+		hull += (node.get_parent() as MeshInstance3D).mesh.get_surface_count()
+	check(hull > 20, "Fernansicht spart kaum etwas: %d" % hull)
+
+
+func _apart(a: Color, b: Color) -> float:
+	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()

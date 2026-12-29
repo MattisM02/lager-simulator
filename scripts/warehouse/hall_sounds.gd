@@ -14,6 +14,8 @@ const DAYTIMES := {
 }
 ## Sekunden, bis eine andere Tageszeit oder neues Personal ganz zu hören ist.
 const TURN := 6.0
+## So viel der Halle hört man noch im Flur und in den Räumen am Eingang.
+const BEHIND_WALL := 0.3
 ## Jedes wievielte davon ein Rückfahrwarner ist.
 const BEEPS := 0.22
 ## Sekunden zwischen zwei Tierstimmen am Tag, je Standort; wo nichts steht, gilt der ruhige Abend.
@@ -55,25 +57,34 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var hall := _game.hall.floor_rect()
-	Noises.rooms = [hall, _game.wing_rect(),
-			Rect2(Entrance.WEST, Entrance.NORTH, Entrance.EAST - Entrance.WEST, Entrance.SOUTH - Entrance.NORTH)]
+	if _game.get_viewport().disable_3d:
+		# Auf der Heimfahrt ist das Lager weit weg.
+		for player: AudioStreamPlayer in [_air, _bustle, _rain, _rain_roof, _wind, _crickets]:
+			player.stop()
+		return
+	Noises.rooms.assign([hall, _game.wing_rect()] + Entrance.AREAS)
 	var eye := _game.player.rig.camera.global_position
 	var near := hall.grow(-1.0)
 	var beside := Vector2(clampf(eye.x, near.position.x, near.end.x), clampf(eye.z, near.position.y, near.end.y))
 	# Am Tor geht es fließend von drinnen nach draußen über, und hoch oben in der Planung wird es still.
-	var there := 0.0 if Entrance.covers(eye) else smoothstep(0.0, 3.0, beside.distance_to(Vector2(eye.x, eye.z)))
+	var there := smoothstep(0.0, 3.0, beside.distance_to(Vector2(eye.x, eye.z)))
+	# In Flur, Kantine und Büro ist man drinnen, die Halle hört man dort nur durch die Wand.
+	var beyond := Entrance.covers(eye)
+	if beyond:
+		there = 0.0
 	_outside = move_toward(_outside, there, delta * 1.6) if _outside >= 0.0 else there
 	var outside := _outside
 	for player: AudioStreamPlayer3D in _behind.values():
 		player.global_position = eye + _game.player.rig.camera.global_basis.x.cross(Vector3.UP)
 	var above := lerpf(1.0, 0.35, smoothstep(8.0, 40.0, eye.y))
+	var wall := BEHIND_WALL if beyond else 1.0
 	var rain := _game.weather.rain
 	var time: Dictionary = DAYTIMES[daytime]
 	var staffed := staffing()
 	_fans = move_toward(_fans, time.air, delta / TURN)
 	_busy = move_toward(_busy, time.bustle * staffed, delta / TURN)
-	_set_level(_air, &"hall", (1.0 - outside) * above * _fans)
-	_set_level(_bustle, &"bustle", (1.0 - outside) * above * _busy)
+	_set_level(_air, &"hall", (1.0 - outside) * above * wall * _fans)
+	_set_level(_bustle, &"bustle", (1.0 - outside) * above * wall * _busy)
 	_set_level(_rain, &"rain", rain * lerpf(0.12, 1.0, outside) * above)
 	_set_level(_rain_roof, &"rain_roof", rain * (1.0 - outside) * above)
 	Noises.wet = _game.weather.wet

@@ -101,7 +101,7 @@ func empty_into(bin: Node3D) -> void:
 	var count := scraps.size()
 	fill([])
 	Pad.rumble(0.5, 0.12)
-	Noises.play(_player.get_parent(), &"crate", bin.global_position, -4.0, 0.7)
+	Noises.play(_player.get_parent(), &"bin_throw", bin.global_position)
 	var thrown := MeshInstance3D.new()
 	thrown.mesh = _sack.mesh
 	thrown.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF

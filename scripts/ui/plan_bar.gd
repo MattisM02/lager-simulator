@@ -6,7 +6,7 @@ extends PanelContainer
 ## Bleibt nach allen Aufträgen weniger als eine halbe Palette übrig, wird die Ware knapp.
 ## So viele Waren stehen nebeneinander; die übrigen auf weiteren Seiten. Jede behält ihren Platz.
 const PER_PAGE := 4
-const TILE := Vector2(104, 90)
+const TILE := Vector2(114, 90)
 const UNDO := "Strg+Z"
 ## Tasten stehen nur da, solange man etwas in der Hand hat.
 const TOOL_HINTS := [["turn_object", "Drehen"], [UNDO, "Rückgängig"], ["Rechtsklick", "Weglegen"]]
@@ -105,13 +105,12 @@ class Tile extends Button:
 	func show_sub(text: String) -> void:
 		_write(_sub, text, Ui.SMALL)
 
-	## Lange Namen werden eine Spur kleiner statt abgeschnitten; die Kachel bleibt, wie sie ist.
+	## Lange Namen enden mit Punkten; die Kachel bleibt, wie sie ist.
 	func _write(label: Label, text: String, size: int) -> void:
 		if label.text == text:
 			return
 		label.text = text
-		while size > Ui.TINY - 3 and label.get_theme_font("font").get_string_size(tr(text), HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > TILE.x - 12.0:
-			size -= 1
+		label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		label.add_theme_font_size_override("font_size", size)
 
 	func show_badge(text: String, color: Color) -> void:

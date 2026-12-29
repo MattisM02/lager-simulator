@@ -3,8 +3,8 @@ extends SceneTree
 ##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/benchmark.gd -- [Angaben]
 ## Angaben: 1440p oder 1080p, hoch, mittel oder niedrig, klein (Lager vom ersten Tag),
 ## bilder (speichert je Szene ein Foto unter user://benchmark), sonst Teile von Szenennamen.
-## Eigene Szenen: je eine Datei in tools/benchmark_scenes, siehe benchmark_scene.gd.
 ## regal: Regalware in ihren Verpackungen statt Obst in Bodenreihen, das sind doppelt so viele Paletten.
+## Eigene Szenen: je eine Datei in tools/benchmark_scenes, siehe benchmark_scene.gd.
 ## skripte: statt der Szenen, was jedes Skript je Bild und je Physikschritt kostet.
 ## werte=<Datei>: schreibt alle Bilder einzeln heraus, für benchmark_compare.gd.
 ##

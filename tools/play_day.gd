@@ -45,6 +45,9 @@ func _run() -> void:
 				day.minutes = maxf(day.minutes, Balance.DAY_END - 2.0)
 			if _hud._meeting.is_open or _wait_order > 0 or _is_ordering():
 				_choose()
+			elif _hud._day.drive:
+				# Wie ein Mensch: Gas, und bremsen, wenn es vorn enger wird.
+				_move(&"back" if _hud._day.drive._drive.need() > 1.0 else &"forward")
 			elif "skip" in args and not day.is_working():
 				_button(JOY_BUTTON_A, true) if _pad else _key(KEY_ENTER, true)
 			else:
@@ -159,7 +162,7 @@ func _walk(step: Dictionary) -> void:
 		super(step)
 		return
 	# Neben dem eigenen Fahrzeug steht dessen Hinweis, wieder aufsteigen will man nicht.
-	if _strong() and _frame % 20 == 0 and not _hud._prompt_text.text.ends_with("BT fahren"):
+	if _strong() and _frame % 20 == 0 and not _hud._prompt_text.text.ends_with("BT fahren") and "saugmaschine" not in _hud._prompt_text.text:
 		_move(&"")
 		_tap(_hud._prompt_key.text, 3)
 		return

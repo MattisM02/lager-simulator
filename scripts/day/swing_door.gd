@@ -102,7 +102,7 @@ func open(from: Vector3) -> void:
 	if is_open():
 		return
 	_wanted = WIDE * (1.0 if to_local(from).z > 0.0 else -1.0)
-	DaySounds.play(self, &"glass_door" if kind == Kind.GLASS else &"door_open", global_position + Vector3.UP)
+	Noises.play(self, &"glass_door" if kind == Kind.GLASS else &"door_open", global_position + Vector3.UP)
 
 
 func _physics_process(delta: float) -> void:
@@ -121,7 +121,7 @@ func _physics_process(delta: float) -> void:
 	elif is_open():
 		if away > FAR:
 			_wanted = 0.0
-			DaySounds.play(self, &"door_close", global_position + Vector3.UP)
+			Noises.play(self, &"door_close", global_position + Vector3.UP)
 	elif away < NEAR and (here.z < 0.0 or not by_hand and allowed.call()):
 		open(player.global_position)
 	if _swing != _wanted:

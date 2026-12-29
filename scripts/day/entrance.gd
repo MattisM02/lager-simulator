@@ -4,6 +4,10 @@ extends Node3D
 ## Kantine, Umkleiden und Lager links und rechts, Stempeluhr und Abgang ins Lager. Dahinter der Bürotrakt, alles unter einem Dach.
 ## Die Räume liegen auf FLOOR, weil man außen eine Treppe hinaufgeht; ins Lager geht es wieder hinunter.
 
+const PLASTER := preload("res://assets/shaders/plaster.gdshader")
+const VINYL := preload("res://assets/shaders/vinyl.gdshader")
+const STAINS := preload("res://assets/textures/floor_stains.jpg")
+
 const FLOOR := 1.0
 const CEILING := 3.6
 const ROOF := 3.85
@@ -53,6 +57,9 @@ const BAYS := 6
 const BAY := 2.7
 const BAYS_NORTH := 20.6
 const BAYS_EAST := 34.2
+## Die begehbaren Räume von oben, für Schritte und Klang: Flur mit Umkleiden und Kantine, Büroseite, Foyer.
+const AREAS: Array[Rect2] = [Rect2(HALLWAY_WEST, NORTH, EAST - HALLWAY_WEST, SOUTH - NORTH), Rect2(WEST, NORTH, HALLWAY_WEST - WEST, BLOCK_SOUTH - NORTH),
+		Rect2(HALLWAY_WEST, SOUTH, 4.9, 3.4)]
 ## Bürotrakt, gleiche Flucht und Höhe wie der Rest.
 const HOUSE := Rect2(34.4, SOUTH, EAST - 34.4, 26.2)
 ## Foyer oben an der Treppe: links geht es in den Flur, rechts durch die Glastür in den Bürotrakt.
@@ -83,6 +90,8 @@ const CREW_WAY: Array[Vector3] = [Vector3(37.0, FLOOR, 12.0), Vector3(34.6, FLOO
 const CREW_START: Array[Vector3] = [Vector3(31.0, FLOOR, -3.7), Vector3(32.4, FLOOR, -1.0), Vector3(32.9, FLOOR, 4.5)]
 
 static var _glass: StandardMaterial3D
+
+static var _plaster := {}
 
 var front: SwingDoor
 var hall_door: SwingDoor
@@ -121,8 +130,15 @@ func _ready() -> void:
 	upper.name = "Upper"
 	add_child(upper)
 	Office.new(self).build()
-	DaySounds.room(self, &"canteen", Vector3(37.0, FLOOR + 1.5, 13.0))
-	DaySounds.room(self, &"office", Vector3(28.0, Office.FLOOR + 1.5, 5.0))
+	_hum(&"canteen", Vector3(37.0, FLOOR + 1.5, 13.0))
+	_hum(&"office", Vector3(28.0, Office.FLOOR + 1.5, 5.0))
+
+
+## Gleichmäßiges Geräusch eines Raums.
+func _hum(id: StringName, at: Vector3) -> void:
+	var player := Noises.loop(self, id)
+	player.position = at
+	Noises.set_level(player, 1.0)
 
 
 ## Ist man hier unter Dach? Der Bürotrakt zählt nicht, dort kommt man nicht hinein.
@@ -387,13 +403,33 @@ static func _skin() -> Array:
 	return [[0.85, plinth], [1.05, Geo.paint(Site.color("wall"))], [ROOF + 0.25, panel]]
 
 
+## Gestrichener Putz. dado: mit abwaschbarem Sockelanstrich, wie er in jedem Betriebsflur klebt.
+static func plaster(dado: bool) -> ShaderMaterial:
+	if not _plaster.has(dado):
+		var look := ShaderMaterial.new()
+		look.shader = PLASTER
+		look.set_shader_parameter("stains", STAINS)
+		look.set_shader_parameter("ground", FLOOR)
+		look.set_shader_parameter("top", CEILING)
+		look.set_shader_parameter("painted", 1.15 if dado else 0.0)
+		_plaster[dado] = look
+	return _plaster[dado]
+
+
+## Bodenbelag. tile: Kantenlänge der Platten, 0 = Bahnen.
+static func _covering(tint: Color, tile: float) -> ShaderMaterial:
+	var look := ShaderMaterial.new()
+	look.shader = VINYL
+	look.set_shader_parameter("stains", STAINS)
+	look.set_shader_parameter("tint", tint)
+	look.set_shader_parameter("tile", tile)
+	return look
+
+
 func _build_shell() -> void:
-	var plaster := Geo.textured("concrete", Color(0.92, 0.91, 0.86), 0.35, 1.0, 0.0, true)
-	# Abwaschbarer Sockelanstrich, wie er in jedem Betriebsflur klebt
-	var dado := Geo.textured("concrete", Color(0.42, 0.53, 0.56), 0.35, 0.7, 0.0, true)
 	var tiles := Rooms.tiles(Color(0.88, 0.9, 0.9))
-	var painted := [[FLOOR + 1.15, dado], [CEILING, plaster]]
-	var tiled := [[FLOOR + 1.6, tiles], [CEILING, plaster]]
+	var painted := [[CEILING, plaster(true)]]
+	var tiled := [[FLOOR + 1.6, tiles], [CEILING, plaster(false)]]
 	var inner := Wall.new()
 	var sill := FLOOR + 0.9
 	var lintel := FLOOR + 2.2
@@ -475,7 +511,7 @@ func _window(outer: Wall, frame: Material, bright: Material, hole: Array, turned
 
 func _build_floors() -> void:
 	var geo := Geo.new()
-	var vinyl := Geo.textured("floor", Color(0.6, 0.62, 0.6), 0.35, 0.9, 0.0, true)
+	var vinyl := _covering(Color(0.3, 0.34, 0.335), 0.0)
 	var gray := Geo.textured("floor", Color(0.5, 0.5, 0.5), 0.35, 1.0, 0.0, true)
 	var warm := Geo.textured("floor", Color(0.74, 0.68, 0.56), 0.35, 0.9, 0.0, true)
 	var tiles := Rooms.tiles(Color(0.62, 0.65, 0.66), 5.0)
@@ -485,7 +521,7 @@ func _build_floors() -> void:
 		[gray, WEST, HALLWAY_WEST, PASSAGE_SOUTH, MEN_NORTH], [tiles, WEST, HALLWAY_WEST, MEN_NORTH, BLOCK_SOUTH],
 		[tiles, HALLWAY_EAST, EAST, NORTH, TOILET_SOUTH], [gray, HALLWAY_EAST, EAST, TOILET_SOUTH, LARDER_SOUTH],
 		[tiles, HALLWAY_EAST, EAST, LARDER_SOUTH, COUNTER], [warm, HALLWAY_EAST, EAST, COUNTER, SOUTH],
-		[Rooms.tiles(Color(0.72, 0.7, 0.66), 1.4), FOYER.position.x, FOYER.end.x, FOYER.position.y, FOYER.end.y],
+		[_covering(Color(0.46, 0.44, 0.4), 0.5), FOYER.position.x, FOYER.end.x, FOYER.position.y, FOYER.end.y],
 		[Geo.textured("floor", Color(0.3, 0.34, 0.38), 0.8, 1.0, 0.0, true), WING.position.x, WING.end.x, WING.position.y, WING.end.y],
 	]:
 		var size := Vector3(room[2] - room[1], FLOOR, room[4] - room[3])
@@ -579,9 +615,9 @@ func _build_stairs() -> void:
 	cover.box(glow, Vector3(0.12, 0.02, 0.9), Vector3(31.0, FLOOR + 2.5, FRONT_DOOR))
 	for z: float in [-1.0, 1.0]:
 		cover.rod(dark, 0.018, Vector3(29.8, FLOOR + 2.55, FRONT_DOOR + z), Vector3(31.4, FLOOR + 3.0, FRONT_DOOR + z), 6)
-	cover.box(Geo.paint(Site.color("sign")), Vector3(0.03, 0.42, 1.5), Vector3(31.35, FLOOR + 2.36, FRONT_DOOR - 0.02))
+	cover.box(Geo.paint(Site.color("sign")), Vector3(0.03, 0.42, 1.7), Vector3(31.35, FLOOR + 2.36, FRONT_DOOR - 0.02))
 	_fade(cover.instance(self, "Cover"), Layers.OUTDOOR)
-	var label := Geo.sign_text(self, "EINGANG", Vector3(31.33, FLOOR + 2.36, FRONT_DOOR - 0.02), 0.26, Color.WHITE, -90.0)
+	var label := Geo.sign_text(self, "EINGANG", Vector3(31.33, FLOOR + 2.36, FRONT_DOOR - 0.02), Lettering.GATE, Color.WHITE, -90.0)
 	_fade(label, Layers.OUTDOOR)
 
 
@@ -704,13 +740,11 @@ func _build_house() -> void:
 	var low := outer.low.instance(self, "HouseLow")
 	low.layers = Layers.OUTDOOR
 	_fade(outer.high.instance(self, "HouseHigh"), Layers.OUTDOOR)
-	_fade(Geo.sign_text(self, "NORDHUB", Vector3(HOUSE.position.x - 0.215, ROOF - 0.12, 34.0), 0.5, Color.WHITE, -90.0), Layers.OUTDOOR)
+	_fade(Geo.sign_text(self, "NORDHUB", Vector3(HOUSE.position.x - 0.215, ROOF - 0.12, 34.0), Lettering.HALL, Color.WHITE, -90.0), Layers.OUTDOOR)
 
 	# Innen: Foyer, dahinter der Empfang des Bürotrakts
-	var plaster := Geo.textured("concrete", Color(0.92, 0.91, 0.86), 0.35, 1.0, 0.0, true)
-	var dado := Geo.textured("concrete", Color(0.42, 0.53, 0.56), 0.35, 0.7, 0.0, true)
-	var painted := [[FLOOR + 1.15, dado], [CEILING, plaster]]
-	var plain := [[CEILING, plaster]]
+	var painted := [[CEILING, plaster(true)]]
+	var plain := [[CEILING, plaster(false)]]
 	var inner := Wall.new()
 	var glass_door := [_door_hole(OFFICE_DOOR, 1.5)]
 	inner.add(painted, false, Vector2(SOUTH, FOYER.end.y), FOYER.position.x, 0.14, 0.0, show)
@@ -718,7 +752,7 @@ func _build_house() -> void:
 	inner.add(painted, false, Vector2(SOUTH, FOYER.end.y), FOYER.end.x, 0.12, FLOOR)
 	inner.add(painted, true, Vector2(HALLWAY_EAST, FOYER.end.x), SOUTH + 0.06, 0.1, FLOOR)
 	# Sturz über dem Durchgang zum Flur
-	inner.add([[CEILING, plaster]], true, Vector2(HALLWAY_WEST, HALLWAY_EAST), SOUTH, 0.14, FLOOR + 2.45)
+	inner.add(plain, true, Vector2(HALLWAY_WEST, HALLWAY_EAST), SOUTH, 0.14, FLOOR + 2.45)
 	inner.add(plain, true, Vector2(WING.position.x, WING.end.x), WING.position.y + 0.05, 0.1, FLOOR, glass_door)
 	inner.add(plain, true, Vector2(WING.position.x, WING.end.x), WING.end.y, 0.1, FLOOR)
 	inner.add(plain, false, Vector2(WING.position.y, WING.end.y), WING.position.x + 0.05, 0.1, FLOOR, row.filter(func(hole: Array) -> bool: return hole[1] < WING.end.y))

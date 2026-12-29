@@ -106,7 +106,7 @@ func _sign_on(area: String) -> void:
 
 func _build_tag() -> void:
 	# Schwebt nur in der Planung darüber und schaut immer zur Kamera.
-	tag = Geo.sign_text(self, "", Vector3(0, tag_height(), 0), 0.53, Color.WHITE)
+	tag = Geo.sign_text(self, "", Vector3(0, tag_height(), 0), Lettering.HALL, Color.WHITE)
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.no_depth_test = true
 	tag.name = "Tag"
@@ -218,7 +218,7 @@ func _switch_on() -> void:
 	if _lamps == null:
 		return
 	_lamps.visible = not _in_parts
-	Noises.play(self, &"wood", global_position + Vector3.UP * lamp_height(), -10.0, 2.2)
+	Noises.play(self, &"brake", global_position + Vector3.UP * lamp_height())
 
 
 ## Kennzahl für das, was hier liegt: ändert sich mit jeder Palette und jeder Kiste.

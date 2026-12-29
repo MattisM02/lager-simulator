@@ -201,9 +201,9 @@ func _ready() -> void:
 	progress.goal_reached.connect(func(goal: Dictionary) -> void:
 		money += goal.reward
 		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70))
+	var fresh_start := not _saved.has("racks")
 	Goods.level = 1
 	add_child(spills)
-	var fresh_start := not _saved.has("racks")
 	if not fresh_start:
 		from_save(_saved)
 		rack_rows.count()
@@ -266,7 +266,7 @@ func _ready() -> void:
 	player.desk_hint = call_hint
 	player.desk_used.connect(call_customer)
 	_board = ScoreBoard.new(self)
-	_board.position = Vector3(0, 5.93, Hall.NORTH + 0.1)
+	_board.position = Vector3(0, 6.06, Hall.NORTH + 0.1)
 	add_child(_board)
 	var screens := DeskScreens.new(self)
 	screens.position = Vector3(Hall.OFFICE_X, 0, Hall.NORTH)
@@ -525,12 +525,12 @@ func _skip_outside() -> void:
 	_script_time = (Time.get_ticks_usec() - _frame_begun) / 1000.0
 	var camera := player.rig.camera
 	camera.cull_mask = EVERYTHING if hall.sees_outside(camera) else EVERYTHING & ~Layers.OUTSIDE
+	spare_inside(hall.hides_inside(camera))
 	var lift := player.vehicle as Forklift
 	var eye := lift.rear_eye() if lift else null
 	if eye:
 		var at := Vector2(eye.global_position.x, eye.global_position.z)
 		eye.cull_mask = (EVERYTHING if hall.sees_outside(eye) else EVERYTHING & ~Layers.OUTSIDE) & (~Layers.EVENING if hall.floor_rect().has_point(at) else EVERYTHING)
-	spare_inside(hall.hides_inside(camera))
 
 
 ## Vom Hof aus: Was die Hallenwand verdeckt, wird nicht gezeichnet, und Einrichtung wirft im Grundlicht keinen Schatten.
@@ -2196,8 +2196,8 @@ func from_save(data: Dictionary) -> void:
 	demand_left = data.get("demand_left", 0.0)
 	call_left = data.get("call_left", 0.0)
 	progress.from_save(data.progress)
-	day.from_save(data.get("day", {}))
 	Goods.level = progress.level
+	day.from_save(data.get("day", {}))
 	if data.south > hall.south:
 		hall.south = minf(data.south, Hall.MAX_SOUTH)
 		hall.rebuild()

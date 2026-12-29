@@ -243,7 +243,7 @@ func _physics_process(delta: float) -> void:
 		if _stride > STRIDE * (1.25 if sprinting else 1.0):
 			_stride = 0.0
 			if Office.on_stairs(global_position):
-				DaySounds.play(self, &"stair", global_position)
+				Noises.play(self, &"stair", global_position)
 			else:
 				Noises.play(self, Noises.step_at(global_position), global_position,
 						(3.0 if sprinting else 0.0) + carried.size() * 0.5, 0.93 if carried else 1.0)
@@ -467,7 +467,7 @@ func _pick_up(thing: Node3D) -> void:
 		return
 	Pad.rumble(0.35, 0.09)
 	var from: Transform3D = thing.frame()
-	Noises.play(get_parent(), &"crate", from.origin, -5.0, 1.1)
+	Noises.play(get_parent(), &"crate", from.origin)
 	var broken := Tidy.is_broken(thing)
 	if broken:
 		tidy.toss_in(thing)
@@ -636,7 +636,7 @@ func turn_pack() -> void:
 	if carried and Goods.is_pack(carried.back()):
 		knows_turn = true
 		stacker.turn(carried.back())
-		Noises.play(get_parent(), &"crate", global_position + Vector3.UP, -14.0, 1.5)
+		Noises.play(get_parent(), &"crate", global_position + Vector3.UP, -10.0, 1.5)
 		return
 	var pallet := _stack_in_reach()
 	if pallet:

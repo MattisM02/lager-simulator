@@ -193,21 +193,6 @@ msgstr "Veggies with rice"
 msgid "Reste der Woche"
 msgstr "Leftovers"
 
-msgid "Mo"
-msgstr "Mon"
-
-msgid "Di"
-msgstr "Tue"
-
-msgid "Mi"
-msgstr "Wed"
-
-msgid "Do"
-msgstr "Thu"
-
-msgid "Fr"
-msgstr "Fri"
-
 msgid "Wer hat meinen Joghurt gegessen?\nIch finde es heraus.\nJonas"
 msgstr "Who ate my yoghurt?\nI will find out.\nJonas"
 
@@ -235,9 +220,6 @@ msgstr "Knock over a pallet,\nbring a cake."
 msgid "SCHICHTPLAN"
 msgstr "SHIFT PLAN"
 
-msgid "Tag %d · 6 bis 15 Uhr"
-msgstr "Day %d · 6:00 to 15:00"
-
 msgid "Leitung: du"
 msgstr "In charge: you"
 
@@ -250,38 +232,11 @@ msgstr "Warehouse: also you"
 msgid "Putzen: rate mal"
 msgstr "Cleaning: take a guess"
 
-msgid "SPEISEPLAN"
-msgstr "MENU"
-
-msgid "SICHERHEIT GEHT VOR"
-msgstr "SAFETY FIRST"
-
-msgid "Tage ohne Unfall: %d"
-msgstr "Days without accident: %d"
-
-msgid "Schuhe an, Augen auf,"
-msgstr "Shoes on, eyes open,"
-
-msgid "Gabeln runter."
-msgstr "forks down."
-
 msgid "HEUTE MÖGLICH"
 msgstr "POSSIBLE TODAY"
 
-msgid "Ansage nach dem Stempeln"
-msgstr "Briefing after clocking in"
-
-msgid "BESTZEITEN"
-msgstr "BEST TIMES"
-
-msgid "%d Kisten: %s"
-msgstr "%d crates: %s"
-
 msgid "Noch keine. Trau dich!"
 msgstr "None yet. Give it a try!"
-
-msgid "Verladen: %d"
-msgstr "Loaded: %d"
 
 msgid "Längste Serie: %d"
 msgstr "Longest streak: %d"
@@ -333,3 +288,30 @@ msgstr "%s%d %%"
 
 msgid "Eingang freihalten"
 msgstr "Keep the entrance clear"
+
+msgid "TAG %d"
+msgstr "DAY %d"
+
+msgid "HEUTE IN DER KANTINE"
+msgstr "TODAY IN THE CANTEEN"
+
+msgid "%d TAGE OHNE UNFALL"
+msgstr "%d DAYS WITHOUT AN ACCIDENT"
+
+msgid "Schuhe an, Gabeln runter."
+msgstr "Shoes on, forks down."
+
+msgid "24 Kisten: %s"
+msgstr "24 crates: %s"
+
+msgid "BESTZEIT"
+msgstr "BEST TIME"
+
+msgid "Ruhige Heimfahrt"
+msgstr "Smooth drive home"
+
+msgid "Bremse"
+msgstr "Brake"
+
+msgid "Selbst"
+msgstr "By you"

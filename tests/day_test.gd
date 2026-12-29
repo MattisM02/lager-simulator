@@ -90,7 +90,7 @@ func test_every_room_can_be_entered() -> void:
 func test_the_guide_never_leads_into_a_door_frame() -> void:
 	await _start()
 	_day.changed = true
-	for from: Vector3 in [Vector3(23.65, 0.02, -4.9), Vector3(23.6, 0.02, -3.0), Vector3(21.0, 0.02, 2.0)]:
+	for from: Vector3 in [Vector3(23.65, 0.02, -4.9), Vector3(23.6, 0.02, -3.0), Vector3(19.6, 0.02, 0.2)]:
 		await _stand(from)
 		await _walk_to(Entrance.CLOCK, 0.7)
 		check(_player.global_position.distance_to(Entrance.CLOCK) < 1.0, "Von %s nicht zur Uhr, steht bei %s" % [from, _player.global_position])
@@ -135,9 +135,9 @@ func test_the_pinboard_shows_the_day() -> void:
 	await physics_frames(5)
 	_day.arrive()
 	var board := _game.entrance.inside().get_node("Pinboard") as Pinboard
-	var plan: String = board._texts[&"schicht"].text
-	check("Tag 4" in plan and _game.crew.members()[0].nickname in plan, "Schichtplan: %s" % plan)
-	check("Erntetag" in board._texts[&"heute"].text, "Heute möglich: %s" % board._texts[&"heute"].text)
+	var plan: String = board._texts[&"schicht"][1].text
+	check(board._texts[&"schicht"][0].text == "TAG 4" and _game.crew.members()[0].nickname in plan, "Schichtplan: %s" % plan)
+	check("Erntetag" in board._texts[&"heute"][1].text, "Heute möglich: %s" % board._texts[&"heute"][1].text)
 
 
 func test_vehicles_stay_in_the_hall() -> void:
@@ -225,9 +225,15 @@ func test_the_day_ends_with_a_balance_and_the_next_morning() -> void:
 	await _stand(Entrance.CAR_SPOT)
 	check(_day.offer() == "E  Nach Hause fahren", "Am Auto: %s" % _day.offer())
 	_tap(KEY_E)
-	await physics_frames(70)
+	await physics_frames(3)
+	check(_view.drive != null and _player.in_menu, "Keine Heimfahrt")
+	# Die Strecke selbst prüft drive_test.gd, hier geht es kurz vor der Haustür weiter.
+	_view.drive._drive.at = _view.drive._drive.length - 0.1
+	_view.drive.pedals = Vector2(0.0, 1.0)
+	await physics_frames(150)
 	check(_view.is_open and _player.in_menu, "Keine Tagesbilanz")
-	check("640" in _view._earned.text and _view._facts[0].text == "3", "Bilanz stimmt nicht: %s, %s" % [_view._earned.text, _view._facts[0].text])
+	# 640 verdient und 2 % für die ruhige Fahrt
+	check("653" in _view._earned.text and _view._facts[0].text == "3", "Bilanz stimmt nicht: %s, %s" % [_view._earned.text, _view._facts[0].text])
 	_tap(KEY_E)
 	await physics_frames(110)
 	check(not _view.is_open and not _player.in_menu, "Bilanz bleibt stehen")
@@ -405,14 +411,14 @@ func test_the_goal_of_the_day_pays_in_the_evening() -> void:
 	_game.progress.stats[&"clean"] = _game.progress.stat(&"clean") + 7
 	var money := _game.money
 	_day._stamp_out()
-	_day._go_home()
+	_day._go_home(false)
 	check(_game.money == money + 100, "Zuschlag %d statt 100" % (_game.money - money))
 	check(_view._goal.visible and "7 von 4" in _view._goal_text.text and "100" in _view._goal_pay.text, "Ziel steht nicht in der Bilanz: %s" % _view._goal_text.text)
 	_day.go_on()
 	_begin()
 	check(_day.goal == ceili(7 * Balance.DAY_GOAL_SHARE), "Das Ziel wächst nicht mit dem Vortag: %d" % _day.goal)
 	_day._stamp_out()
-	_day._go_home()
+	_day._go_home(false)
 	check(_view._goal_pay.text == "verfehlt", "Verfehlt steht nicht da")
 
 

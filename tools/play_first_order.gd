@@ -5,12 +5,13 @@ extends SceneTree
 ##   godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <Ordner> [pad] [ohne] [fest] [regal] [en]
 ## ruf=1 bis 3 gibt den Ausbau „BT auf Ruf“ in dieser Stufe mit; wer zu Fuß weit vom BT weg ist, ruft ihn dann.
 ## „ohne“ schaltet die Bedienhilfen ab, „fest“ nimmt immer denselben Auftrag, damit sich Zeiten vergleichen lassen.
-## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge, regal beginnt mit Regalware, obst spielt nur Obst,
+## Hinten anhängen: auftraege=5 spielt mehrere nacheinander und nennt je Auftrag Dauer und Verdienst, saat=3 wählt die Aufträge,
 ## besonders lässt alle Besonderheiten aus variety.gd vorkommen und nennt, was davon gelang,
 ## typ=ruhig|normal|geuebt schaut vor jedem Schritt und fährt wie dieser Spielertyp (siehe TYPES), tag=zwilling
 ## beginnt mit diesem Tag aus variety.gd. Zu Doppelfuhre und Abholfenster nennt er die Zeiten, auch wenn sie misslingen.
 ## vorgepackt stellt die zweite Palette einer Doppelfuhre fertig neben das Tor.
 ## sanft fährt langsamer und lässt ausrollen, wie mit zerbrechlicher Ladung.
+## regal beginnt mit Regalware, obst spielt nur Obst, ruf=2 ruft den BT.
 ## Mit --headless ohne Bilder, nur das Protokoll. Endet mit 0, wenn der Auftrag verladen ist.
 
 const TRIES := [[&"forward", &""], [&"forward", &"left"], [&"forward", &"right"], [&"back", &""], [&"back", &"left"], [&"back", &"right"]]
@@ -60,6 +61,9 @@ var _aside := 0
 var _try := -1
 var _idle := 0
 var _side := &"right"
+## Wann man zuletzt festhing und wie oft kurz hintereinander.
+var _wedged := -1000
+var _tight := 0
 var _tries := 0
 var _wait := 0
 var _from_side := 1.0
@@ -67,9 +71,6 @@ var _blocked := 0
 var _walked := 0.0
 var _was := Vector3.INF
 var _called := -600
-## Wann man zuletzt festhing und wie oft kurz hintereinander.
-var _wedged := -1000
-var _tight := 0
 
 
 func _initialize() -> void:
@@ -85,15 +86,15 @@ func _run() -> void:
 			wanted = int(arg.get_slice("=", 1))
 		elif arg.begins_with("saat="):
 			_seed = int(arg.get_slice("=", 1))
-		elif arg.begins_with("ruf="):
-			_call = int(arg.get_slice("=", 1))
 		elif arg.begins_with("typ="):
 			_type = TYPES[arg.get_slice("=", 1)]
+		elif arg.begins_with("ruf="):
+			_call = int(arg.get_slice("=", 1))
 	_folder = args[0]
 	_pad = "pad" in args
-	Goods.only_fruit = "obst" in args
 	_gentle = "sanft" in args
 	_ready_made = "vorgepackt" in args
+	Goods.only_fruit = "obst" in args
 	if "ohne" in args:
 		Settings.change(&"zielhilfe", 0)
 		Settings.change(&"einfahren", 0)
@@ -146,10 +147,10 @@ func _run() -> void:
 			_only("regal" in args)
 		while _frame < begun + LIMIT and _game.progress.stat(&"shipped") < number:
 			_frame += 1
+			_watch_times()
 			if not _player.vehicle and _was.is_finite() and _was.distance_to(_player.global_position) < 0.5:
 				_walked += _was.distance_to(_player.global_position)
 			_was = _player.global_position
-			_watch_times()
 			_play()
 			await _note()
 			await physics_frame

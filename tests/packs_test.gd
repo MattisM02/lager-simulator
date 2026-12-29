@@ -49,6 +49,25 @@ func test_crushed_packs_sag_but_keep_their_place() -> void:
 		check(box.size.x < size.x * 1.2 and box.size.z < size.z * 1.12, "%s quillt auf %s auf" % [id, box.size])
 
 
+func test_damage_grows_in_stages() -> void:
+	for id: StringName in Packs.CATALOG:
+		var size: Vector3 = Packs.CATALOG[id].size
+		var whole := Packs.damaged(id, PackModels.Damage.WHOLE)
+		for stage: PackModels.Damage in [PackModels.Damage.DENTED, PackModels.Damage.TORN, PackModels.Damage.BURST]:
+			var mesh := Packs.damaged(id, stage)
+			var box := mesh.get_aabb().size
+			check(mesh.get_surface_count() == 1 and mesh.surface_get_material(0) == whole.surface_get_material(0), "%s Stufe %d braucht ein eigenes Material" % [id, stage])
+			check(box.y > size.y * 0.4 and box.y < size.y * 1.15, "%s Stufe %d ist %.2f statt %.2f hoch" % [id, stage, box.y, size.y])
+			check(box.x < size.x * 1.35 and box.z < size.z * 1.35, "%s Stufe %d quillt auf %s auf" % [id, stage, box])
+			check(Packs.damaged(id, stage) == mesh, "%s Stufe %d wird jedes Mal neu gebaut" % [id, stage])
+			var torn := 0.0
+			var marks: Variant = mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2]
+			if marks != null:
+				for mark: Vector2 in marks:
+					torn = maxf(torn, mark.x)
+			check((torn > 0.5) == (stage > PackModels.Damage.DENTED), "%s Stufe %d: Riss %.2f" % [id, stage, torn])
+
+
 func test_a_pack_without_a_look_becomes_a_plain_carton() -> void:
 	var mesh := PackModels.mesh(&"gibt_es_nicht", Vector3(0.4, 0.3, 0.2))
 	check(mesh.get_aabb().size.is_equal_approx(Vector3(0.4, 0.3, 0.2)), "schlichter Karton hat falsches Maß")

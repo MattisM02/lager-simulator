@@ -59,13 +59,13 @@ func _ready() -> void:
 	logo.custom_minimum_size.y = LOGO_HEIGHT
 	rows.add_child(logo)
 	var place := Label.new()
-	_place = place
 	place.text = _place_text()
 	place.add_theme_font_override("font", Ui.title_font())
 	place.add_theme_font_size_override("font_size", Ui.TITLE)
 	place.add_theme_color_override("font_color", Color(0.98, 0.7, 0.1))
 	place.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	rows.add_child(place)
+	_place = place
 	# Der erste Start dauert am längsten; ohne ein Wort sähe das Bild eingefroren aus.
 	_loading = Ui.label(back, Ui.BODY, Ui.TEXT)
 	_loading.text = "Lädt …"

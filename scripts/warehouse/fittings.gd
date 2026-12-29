@@ -236,7 +236,7 @@ func _build_banners(root: Node3D) -> void:
 			geo.box(Geo.material(Color(0.93, 0.93, 0.9), 0.95), Vector3(1.1, 0.07, 0.014), Vector3(0, -1.5, 0))
 			_raise(geo.instance(hanger, "Cloth"))
 			for face: float in [-1.0, 1.0]:
-				_raise(Geo.sign_text(hanger, "N", Vector3(0, -0.8, face * 0.014), 0.8, Color.WHITE, 0.0 if face > 0.0 else 180.0))
+				_raise(Geo.sign_text(hanger, "N", Vector3(0, -0.8, face * 0.014), Lettering.GROUND, Color.WHITE, 0.0 if face > 0.0 else 180.0))
 			_swinging.append(hanger)
 			index += 1
 
@@ -251,7 +251,7 @@ func _build_trophy(root: Node3D) -> void:
 	var stand := base.instance(root, "Stand")
 	stand.position = TROPHY
 	stand.layers = Layers.INDOOR
-	var plate := Geo.sign_text(stand, "GOLDENE PALETTE", Vector3(-0.41, 0.62, 0), 0.075, Color(1.0, 0.8, 0.4), -90.0)
+	var plate := Geo.sign_text(stand, "GOLDENE PALETTE", Vector3(-0.41, 0.62, 0), Lettering.NOTICE, Color(1.0, 0.8, 0.4), -90.0)
 	plate.layers = Layers.INDOOR
 	# Eine Europalette in Klein, schräg gestellt
 	var pallet := Geo.new()

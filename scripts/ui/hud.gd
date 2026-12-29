@@ -271,7 +271,7 @@ func _process(delta: float) -> void:
 		_start()
 	var player := _game.player
 	var planning := player.rig.is_plan()
-	var menu := _shop.is_open or _welcome.visible or _day.is_open or _meeting.is_open
+	var menu := _shop.is_open or _welcome.visible or _day.is_open or _day.drive != null or _meeting.is_open
 	if _welcome.visible and not _game.curtained:
 		_welcome.count_up()
 	_notices.hold = _shop.is_open
@@ -409,7 +409,7 @@ func _back_from_pause() -> void:
 
 
 func _update_menu() -> void:
-	_game.player.in_menu = _shop.is_open or _welcome.visible or _pause.is_open or _day.is_open or _meeting.is_open
+	_game.player.in_menu = _shop.is_open or _welcome.visible or _pause.is_open or _day.is_open or _day.drive != null or _meeting.is_open
 
 
 func _collect_absence(spend: bool) -> void:
