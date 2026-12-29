@@ -17,19 +17,13 @@ const FLOOR_AISLE := 3.8
 ## So breit muss der Gang vor einem Fach sein, damit man mit Palette hineinkommt: Regal mit dem Stapler, Bodenplatz mit der Ameise.
 const FORK_AISLE := 3.4
 const JACK_AISLE := 2.4
-## Gang zwischen zwei Regalreihen: So viele Ameisen mit Palette (JACK_WIDTH breit) passen nebeneinander, mit AISLE_AIR
-## Luft dazwischen und zu den Regalen. 4 × 0,8 + 5 × 0,32 = 4,8 m. Engere Regale von früher bleiben stehen und nutzbar.
-const AISLE_JACKS := 4
-const JACK_WIDTH := 0.8
-const AISLE_AIR := 0.32
-const RACK_AISLE := AISLE_JACKS * JACK_WIDTH + (AISLE_JACKS + 1) * AISLE_AIR
 ## Greifplatz unten im Regal: Mit höchstens diesem Anteil einer vollen Palette gilt er als knapp.
 const REFILL_AT := 0.25
 ## Zeichen am leeren Greifplatz: Reserve steht bereit (nachstellen), oder es ist nirgends Nachschub da (bestellen).
 const NEED_REFILL := Color(1.0, 0.62, 0.05, 0.95)
 const NEED_MISSING := Color(1.0, 0.16, 0.1, 0.95)
 ## Höhe der Regalböden. Dazwischen müssen eine volle Palette, der Holm und das Anheben passen.
-const RACK_LEVELS: Array[float] = [0.0, 2.3, 4.6]
+const RACK_LEVELS: Array[float] = [0.0, 2.3, 4.6, 6.9, 9.2]
 const EXTENSION_PRICE := 3000
 ## Volle Regalreihe: so viele Regale nebeneinander heben alle Erlöse um diesen Anteil.
 const ROW_GROUP := 4
@@ -368,6 +362,15 @@ const CLEAN_FACTOR := 1.2
 
 const WALK_SPEED := 4.5
 const JUMP_VELOCITY := 4.2
+## Mit Ware springt man flacher: so viel weniger je Kiste, höchstens JUMP_LOADED.
+const JUMP_PER_CRATE := 0.05
+const JUMP_LOADED := 0.25
+## Bewegung beim Springen, siehe Leap. Längen in m, Zeiten in s, Winkel in rad.
+## dip: Kniebeuge, push: so lange stößt man sich ab, tuck: Füße im Flug angezogen, reach: so früh strecken sich die Beine zum Boden,
+## soft_from: ab diesem Falltempo (m/s) federt man, depth: Tiefe je m/s darüber, give und rise: hinunter und wieder hoch.
+const LEAP := {"dip": 0.13, "push": 0.2, "tuck": 0.27, "tuck_run": 0.2, "split": 0.75, "reach": 0.24, "toes": 0.55,
+	"arms_back": 0.7, "arms_up": 1.7, "follow": 13.0, "sprint": 4.5,
+	"soft_from": 1.4, "depth": 0.05, "deepest": 0.36, "give": 0.1, "rise": 0.22, "camera": 0.35}
 ## So viele Kisten trägt man ohne Tragegurt, und so viele mehr mit jeder Stufe davon.
 const MAX_CARRIED := 4
 const CARRY_STEP := 2
@@ -500,6 +503,15 @@ const SPILL_DETOUR := 8.0
 const DIRT_RETURNS := 0.02
 ## So schnell heben und senken die Gabeln.
 const FORK_SPEED := 0.75
+## Stapler: höchster Hub (m) und so viel Luft bleibt darüber bis unters Dach, für eine volle Palette.
+const FORK_TOP := 9.5
+const FORK_AIR := 2.3
+## Auf langen Hüben wird die Gabel des Staplers schneller: Endtempo (m/s), Anlauf (m/s²), erst nach so viel Sekunden Taste.
+## Kurz vor der gewählten Ebene bremst sie wieder ab: höchstens Restweg mal FORK_EASE, nie langsamer als FORK_SPEED.
+const FORK_FAST := 1.8
+const FORK_GAIN := 1.6
+const FORK_FINE := 0.5
+const FORK_EASE := 2.4
 
 # --- Ausbauten ---
 
@@ -977,6 +989,27 @@ const DAY_MORNING := 45.0
 const DAY_FIRST_ORDER := 4.0
 ## Taste so lange halten, um den Weg am Morgen oder zum Auto zu überspringen.
 const DAY_SKIP := 0.7
+
+# --- Rundgang mit Matze (scripts/day/tutorial.gd) ---
+
+## Hauptschalter: Führt er im ersten neuen Spiel durchs Lager?
+const TUTORIAL := true
+## Schwerpunkt am ersten Tag; die Ansage entfällt, solange er führt.
+const TUTORIAL_FOCUS := &"sorgfalt"
+## Stellt er für den ersten Auftrag eine fast fertige Palette hin? So bleibt es bei einem Griff.
+const TUTORIAL_HELP := true
+## Sein Tempo in m/s: gemütlich vorneweg, wenn man ihm auf den Fersen ist (schneller als der Spieler geht), und wenn man ihn überholt hat.
+const TUTORIAL_PACE: Array[float] = [2.2, 5.2, 3.9]
+## Bei so vielen Metern Abstand geht er am schnellsten und ab so vielen gemütlich. So bleibt er vor einem und nie im Bild kleben.
+const TUTORIAL_LEAD := Vector2(2.6, 5.0)
+## So weit lässt er einen zurückfallen, bevor er stehen bleibt, und so nah muss man dann wieder heran sein.
+const TUTORIAL_GAP := Vector2(9.0, 6.0)
+## Sekunden ohne Fortschritt bis zum ersten Meckern, dann jedes Mal um so viel länger, höchstens so lang.
+const TUTORIAL_PATIENCE := Vector3(11.0, 1.35, 40.0)
+## Ab so vielen Metern ruft er einen zurück.
+const TUTORIAL_FAR := 20.0
+## Jeden wievielten Tag er später in der Kantine sitzt.
+const TUTORIAL_VISITS := 3
 ## In die Planung von oben kommt man nur aus der Halle. So weit (m) um sie herum zählt noch dazu, im Norden der Ladehof.
 const PLAN_ONLY_IN_HALL := true
 const PLAN_AROUND := 2.5

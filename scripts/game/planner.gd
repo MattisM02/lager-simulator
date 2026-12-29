@@ -577,13 +577,18 @@ func can_place(item: StringName, at: Vector3, yaw: float) -> bool:
 
 ## [Fläche, was sie frei hält]: Hier stehen keine Regale.
 func _kept_free() -> Array[Array]:
-	var stack := Rect2(Hall.EMPTY_STACK.x - 0.9, Hall.EMPTY_STACK.z - 1.0, 1.8, 2.0)
+	var stack := Rect2(Hall.EMPTY_STACK.x - 1.0, Hall.EMPTY_STACK.z - 0.9, 2.0, 1.8)
 	var result: Array[Array] = [[Hall.INBOUND_AREA, "Wareneingang freihalten"], [stack, "Leere Paletten freihalten"], [Hall.CLEANING_AREA, "Reinigungsplatz freihalten"],
-			[Rect2(-2.5, Hall.NORTH, 5.0, 100.0), "Fahrweg freihalten"],
+			[Hall.WAYS[0], "Fahrweg freihalten"], [Hall.WAYS[1], "Fahrweg freihalten"], [Areas.STAGING, "Bereitstellplatz freihalten"], [Areas.SHIPPING, "Versandplatz freihalten"],
+			[Areas.CHARGING, "Ladestation freihalten"], [Areas.WASTE, "Müllplatz freihalten"],
 			[Rect2(Hall.EAST - 2.0, Hall.EAST_DOOR - Hall.EAST_OPENING.x / 2 - 2.0, 2.0, Hall.EAST_OPENING.x + 4.0), "Eingang freihalten"],
 			[Hall.BOSS_OFFICE, "Platz für das Chefbüro"]]
 	if _game.hall and _game.hall.has_aside:
 		result.append([Hall.ASIDE_AREA, "Leere Paletten freihalten"])
+	if _game.hall and _game.hall.cool_room:
+		result.append([Rect2(CoolRoom.DOOR.x - 2.5, CoolRoom.DOOR.z - 3.0, 5.0, 6.0), "Rolltor freihalten"])
+		for wall in CoolRoom.walls():
+			result.append([wall, "Hier steht die Wand der Kühle"])
 	for lane in Hall.EXPRESS_LANE + 1:
 		result.append([Hall.outbound_lane(lane), "Ladebahn freihalten"])
 	return result
@@ -598,7 +603,7 @@ func _show_zones(delta: float) -> void:
 		zone.visible = _zones_shown > 0.0
 		if not zone.visible:
 			continue
-		var area: Rect2 = (areas[i][0] as Rect2).intersection(_game.hall.floor_rect())
+		var area: Rect2 = (areas[i][0] as Rect2).intersection(Hall.room_rect())
 		(zone.mesh as PlaneMesh).size = area.size
 		zone.global_position = Vector3(area.get_center().x, 0.035, area.get_center().y)
 		var look := zone.material_override as ShaderMaterial
@@ -608,7 +613,7 @@ func _show_zones(delta: float) -> void:
 
 ## Der nächste freie Platz, möglichst mit Gang davor. Ist alles voll, bleibt es bei at.
 func nearest_free(item: StringName, at: Vector3, yaw: float) -> Vector3:
-	var area: Rect2 = _game.hall.floor_rect()
+	var area := Hall.room_rect()
 	var spots: Array[Vector3] = []
 	for x in range(ceili(area.position.x), floori(area.end.x) + 1):
 		for z in range(ceili(area.position.y), floori(area.end.y) + 1):
@@ -625,6 +630,28 @@ func nearest_free(item: StringName, at: Vector3, yaw: float) -> Vector3:
 	return tight
 
 
+## Der nächste Ort in der Halle, an dem weder ein Lagerplatz noch etwas aus taken steht.
+func clear_spot(at: Vector3, taken: Array[Vector2]) -> Vector3:
+	const GAP := 1.7
+	var area := Hall.room_rect().grow(-1.2)
+	var walls: Array[Rect2] = Hall.KEPT_CLEAR.duplicate()
+	for store: Store in get_tree().get_nodes_in_group("stores"):
+		walls.append(area_of(store))
+	var best := Vector3(Hall.MIDDLE, 0, 16.0)
+	var nearest := INF
+	for x in range(ceili(area.position.x), floori(area.end.x) + 1):
+		for z in range(ceili(area.position.y), floori(area.end.y) + 1):
+			var spot := Vector2(x, z)
+			var way := spot.distance_squared_to(Vector2(at.x, at.z))
+			if way >= nearest or Hall.WAYS.any(func(free: Rect2) -> bool: return free.has_point(spot)) or walls.any(func(wall: Rect2) -> bool: return wall.grow(1.0).has_point(spot)) \
+					or Hall.at_column(x, z, 1.3) \
+					or taken.any(func(other: Vector2) -> bool: return other.distance_to(spot) < GAP):
+				continue
+			best = Vector3(x, 0, z)
+			nearest = way
+	return best
+
+
 ## Warum hier nichts stehen kann, oder leer. moved: Regal, das hierher soll und sich nicht selbst im Weg ist.
 func problem(item: StringName, at: Vector3, yaw: float, moved: Store = null) -> String:
 	var size: Vector3 = ITEMS[item].size
@@ -633,7 +660,7 @@ func problem(item: StringName, at: Vector3, yaw: float, moved: Store = null) -> 
 	var footprint := Rect2(Vector2(at.x, at.z) - flat / 2, flat)
 	if not Hall.room_rect().encloses(footprint):
 		return "Nur in der Halle"
-	if not _game.hall.floor_rect().encloses(footprint):
+	if not _game.hall.is_open(footprint):
 		return "Noch nicht freigeschaltet"
 	if STORES.has(item):
 		for kept in _kept_free():
@@ -692,12 +719,12 @@ func tight_for(item: StringName, at: Vector3, yaw: float, moved: Store = null) -
 
 
 static func _needs(kind: StringName) -> float:
-	return Balance.RACK_AISLE if kind == &"regal" else Balance.JACK_AISLE
+	return Areas.AISLE_GAP if kind == &"regal" else Balance.JACK_AISLE
 
 
 ## Freie Breite vor der besseren der beiden Längsseiten: Eine reicht, Fächer gehen von vorn und hinten.
 func _aisle(area: Rect2, sideways: bool, others: Array[Rect2]) -> float:
-	var hall := _game.hall.floor_rect()
+	var hall := Hall.room_rect()
 	var before := area.position.x - hall.position.x if sideways else area.position.y - hall.position.y
 	var behind := hall.end.x - area.end.x if sideways else hall.end.y - area.end.y
 	for other in others:

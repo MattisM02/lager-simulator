@@ -55,7 +55,6 @@ Rundherum:
 - Vier Zeichen führen durch den ersten Auftrag: Ameise, Palette, Kiste, Lkw. Der Wegweiser zeigt dieselben Zeichen, dazu Bild und Zahl der Ware, und die Taste, wenn sie dran ist
 - Personal lässt sich anspornen: hingehen und E, oder in der Planung anklicken; es arbeitet dann 25 s doppelt so schnell
 - Ab und zu liegen verlorene Päckchen in der Halle: einsammeln bringt Finderlohn, mit dem Fahrrad doppelt; jede dritte Runde liegt auf dem Hof
-- Tafeln über den Toren sagen, wie viele Paletten bis zur Prämie für den vollen Lkw fehlen und wann er unterwegs ist
 - Bestellte Ware zeigt am Boden ihren Platz und zählt herunter, bis der Lkw sie bringt
 - Beim Bauen steht an der Vorschau, warum etwas nicht passt; Flächen, die frei bleiben müssen, sind schraffiert
 - Ein Rahmen zeigt beim Packen die Kiste, um die es geht: grün, wenn der Auftrag sie braucht, rot, wenn nicht
@@ -196,6 +195,10 @@ Engine-Fehler und Warnungen machen einen Test ebenfalls rot.
 Arbeitstag: `scripts/day/` (`day.gd` Ablauf, `entrance.gd` Gebäude, `rooms.gd` Einrichtung, `office.gd` Chefbüro, `trophies.gd` Andenken an die Meilensteine, `pinboard.gd` Pinnwand, `meeting.gd` Stehkreis, `swing_door.gd` Türen, `drive.gd` Heimfahrt als Rechnung, `drive_scene.gd` ihre Welt, `drive_stands.gd` Feldweg und Stände, `ui/drive_view.gd` Bild und Tasten; Werte `DRIVE_*`, `incidents.gd` kleine Vorfälle; Werte `INCIDENT_*`),
 Anzeige in `scripts/ui/day_view.gd` und `meeting_view.gd`. Eine neue Ansage ist eine Zeile in `briefing.gd` (FOCUS), ein neuer Tag eine in `variety.gd` (DAYS), ein neuer Aushang eine in `pinboard.gd` (NOTES), ein Vorfall eine in `incidents.gd` (LIST), eine Gelegenheit unterwegs eine in `drive.gd` (CHANCES);
 Zeiten in `balance.gd` unter „Arbeitstag". Ganze Tage spielt `tools/play_day.gd`, Bilder der Räume macht `tools/day_pictures.gd`, eine Aufnahme aller Raumgeräusche samt Heimfahrt `tools/day_sounds.gd`.
+
+Rundgang mit Matze (erster Tag): `scripts/day/tutorial.gd` hat die Schritte als Tabelle (`STEPS`: wo er steht, worauf er zeigt, wann es weitergeht), `scripts/staff/matze_lines.gd` alle Sätze, `scripts/staff/matze.gd` Aussehen, Sprechblase und Gang. Hauptschalter, Tempo und Geduld: `TUTORIAL*` in `balance.gd`. Er kommt von selbst nur im ersten neuen Spiel (Einstellung `rundgang`), sonst über das Pausemenü. Durchspielen: `tools/play_tutorial.gd`, Bilder der Figur: `tools/matze_show.gd`.
+
+Keni auf der Bank vor dem Eingang: `scripts/staff/keni.gd` (Aussehen in `LOOK`, Bank, Aschenbecher, Zigarette, Gruß), Podest und Stufen in `entrance.gd` (`LANDING`, `FLIGHT`). Er ist ein `Usable` wie Hahn und Lichtschalter, darum sehen Mitspieler sein Nicken. Bilder: `tools/keni_show.gd`.
 
 Wozu ins Büro: Nur am Funkgerät lässt sich die Ansage noch einmal am Tag ändern (`Day.change_focus()`; das neue Ziel zählt ab dann und verlangt so viel, wie vom Tag übrig ist). Auf dem Sideboard steht je Meilenstein ein Stück, das mit der Stufe wächst; E öffnet die Meilensteine. Beides ist freiwillig.
 

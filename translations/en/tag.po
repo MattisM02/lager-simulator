@@ -205,9 +205,6 @@ msgstr "Football on Thursday.\nWe need a goal.\nAnd a goalkeeper."
 msgid "Wer Paletten umwirft,\nbringt Kuchen mit."
 msgstr "Knock over a pallet,\nbring a cake."
 
-msgid "SCHICHTPLAN"
-msgstr "SHIFT PLAN"
-
 msgid "Leitung: du"
 msgstr "In charge: you"
 
@@ -508,6 +505,12 @@ msgstr "Two incidents today"
 msgid "Zu eng für den Gabelstapler"
 msgstr "Too tight for the forklift"
 
+msgid "Zu eng für die Ameise"
+msgstr "Too tight for the pallet jack"
+
+msgid "\nZu eng für den BT"
+msgstr "\nToo tight for the pallet jack"
+
 msgid "Heute ohne Anstoßen"
 msgstr "No bumps today"
 
@@ -543,6 +546,3 @@ msgstr "Set the empty pallet down here"
 
 msgid "Angefangene Palette hier absetzen"
 msgstr "Set the started pallet down here"
-
-msgid "Zu eng für die Ameise"
-msgstr "Too tight for the pallet jack"

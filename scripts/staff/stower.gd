@@ -18,7 +18,7 @@ const RUN_UP := 1.45
 ## Stellplätze der Stapler, wenn die Ladestation sie vorgibt; leer: HOMES. Dort steht das Gerät nach Feierabend.
 static var parking: Array[Vector3] = []
 ## Wo er wartet: der erste freie Platz. Auf dem letzten, im Fahrweg, darf nie ein Regal stehen.
-const HOMES: Array[Vector3] = [Vector3(-7.4, 0, -14.6), Vector3(-7.4, 0, -11.0), Vector3(-1.6, 0, -14.6)]
+const HOMES: Array[Vector3] = [Vector3(-27.0, 0, 22.0), Vector3(-27.0, 0, 26.0), Vector3(-27.0, 0, 30.0)]
 const TRAVEL_HEIGHT := 0.15
 ## So hoch hebt er die Palette über das Fach, bevor er hineinfährt.
 const CLEARANCE := 0.1
@@ -221,7 +221,7 @@ func _physics_process(delta: float) -> void:
 func _think() -> void:
 	if not _scanned:
 		_scanned = true
-		_grid.scan(_game.hall.floor_rect())
+		_grid.scan(Hall.room_rect())
 		return
 	if _grid.is_scanning() or not _grid.is_usable():
 		return

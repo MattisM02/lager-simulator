@@ -648,7 +648,7 @@ func test_handling_guide_after_ordering() -> void:
 	_game._reserved.clear()
 	_game._coming.clear()
 	for slot in _game.free_inbound_slots():
-		_game._add_pallet([&"mehl", &"mehl"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+		_game._add_pallet([&"mehl", &"mehl"], Hall.inbound_place(slot)).fresh = true
 	step = Guide.next_step(_game)
 	check(step.text == "Wareneingang voll: Gabelstapler holen und einlagern" and step.at.is_finite(), "voll: %s" % step)
 
@@ -1145,7 +1145,9 @@ func test_handling_called_jack_leaves_room_on_both_sides() -> void:
 		for side: float in [-1.0, 1.0]:
 			var at := jack.load_point() + basis.x * side * (Pallet.SIZE.x / 2 + room.size.x / 2 + 0.05)
 			query.transform = Transform3D(basis, Vector3(at.x, room.size.y / 2 + 0.1, at.z))
-			check(_player.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty(), "bei %s kommt man an eine Seite nicht heran" % spot)
+			var hits := _player.get_world_3d().direct_space_state.intersect_shape(query, 1)
+			check(hits.is_empty(), "bei %s kommt man an eine Seite nicht heran: BT %s, Drehung %.2f, im Weg %s" % [spot, jack.global_position, jack.global_rotation.y,
+					"" if hits.is_empty() else str(hits[0].collider.get_path()) + str(hits[0].collider.global_position)])
 
 
 func test_handling_called_jack_goes_around_and_stops_for_people() -> void:
@@ -1244,13 +1246,13 @@ func test_handling_jack_drives_ahead_to_the_next_good() -> void:
 	var jack := _far_jack(Vector3(0, 0, 2), 0.0)
 	_order({&"aepfel": 6, &"gurken": 8})
 	_game.progress.owned[&"ruf"] = 3
-	await _stand(Vector3(1.5, 0, 2))
+	await _stand(Vector3(-1.5, 0, 2))
 	var step := Guide.next_step(_game)
 	check(step.good == &"gurken" and jack.load_point().distance_to(step.at) > 6.0, "Aufbau: %s" % step)
 	await _seconds(1.5)
 	await _until_it_stands(1800)
 	check(jack.load_point().distance_to(step.at) < Balance.CALL_FOLLOW, "steht %.1f m daneben" % jack.load_point().distance_to(step.at))
-	check(_player.global_position.distance_to(Vector3(1.5, 0, 2)) < 0.1, "schiebt den Spieler")
+	check(_player.global_position.distance_to(Vector3(-1.5, 0, 2)) < 0.1, "schiebt den Spieler")
 
 
 ## Zwischen Regalwand und abgestelltem Ameise eingeklemmt: Wer laufen will, kommt heraus. Wer herumgehen kann, geht nicht hindurch.
@@ -1286,11 +1288,13 @@ func test_handling_nobody_is_shut_in_by_pallets() -> void:
 		for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
 			pallet.free()
 		for i in 13 if not open else 12:
-			_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(-22.9 + i * 1.1, 0, -15.9)))
-		await _stand(Vector3(-13.0, 0, -16.95))
+			_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(-39.9 + i * 1.1, 0, -39.9)))
+		# Am offenen Ende schließt eine quer zur Nordwand ab.
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Vector3(-25.7, 0, -41.0)))
+		await _stand(Vector3(-30.0, 0, -40.95))
 		_player.rig.yaw = PI
 		await _hold([KEY_W], 150)
-		check((_player.global_position.z > -15.0) == not open, "Lücke offen %s: steht bei %s" % [open, _player.global_position])
+		check((_player.global_position.z > -39.0) == not open, "Lücke offen %s: steht bei %s" % [open, _player.global_position])
 		await physics_frames(20)
 		check(_player.get_collision_exceptions().is_empty(), "geht weiter durch Paletten")
 
@@ -1308,7 +1312,7 @@ func test_handling_nobody_is_walled_in() -> void:
 	_player.rig.yaw = PI / 2
 	await _hold([KEY_W], 90)
 	check(_player.global_position.distance_to(FREE) > 0.9, "bleibt eingebaut: %s" % _player.global_position)
-	check(_game.hall.floor_rect().has_point(Vector2(_player.global_position.x, _player.global_position.z)), "steht draußen")
+	check(Hall.room_rect().has_point(Vector2(_player.global_position.x, _player.global_position.z)), "steht draußen")
 
 
 ## In einer engen Durchfahrt steht die Ameise: Selbst geparkt prallt man ab, auf Ruf gekommen lässt er vorbei.
@@ -2102,7 +2106,7 @@ func test_handling_reverse_track_leaves_with_the_forward_key() -> void:
 func test_handling_staff_walks_around_a_moved_pallet() -> void:
 	await _start()
 	var grid: WalkGrid = _game.crew._grid
-	grid.scan(_game.hall.floor_rect())
+	grid.scan(Hall.room_rect())
 	for i in 600:
 		if grid.is_usable() and not grid.is_scanning():
 			break

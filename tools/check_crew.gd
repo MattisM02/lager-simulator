@@ -109,7 +109,7 @@ static func fill_hall(game: Game, number: int) -> void:
 	restock(game)
 	for i in 5:
 		place(game, &"aepfel" if i % 3 else &"zitronen", 28 if i % 2 else 8, Hall.inbound_slot(i * 2 + number % 2))
-	var area: Rect2 = game.hall.floor_rect().grow(-3.0)
+	var area: Rect2 = Hall.room_rect().grow(-3.0)
 	var space := game.get_world_3d().direct_space_state
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = BoxShape3D.new()

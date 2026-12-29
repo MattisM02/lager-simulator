@@ -48,7 +48,7 @@ var _states: Array[Dictionary] = []
 var _named := 0
 ## Je Person der Körper, der sie gerade zeigt (CrewMember, Stower oder null); frisch bei jedem Hinsehen.
 var _bodies: Array = []
-## Fahren die Staplerfahrer wirklich? Falsch (nur für Proben ohne Halle): Die Kette rechnet ihre Arbeit nach Zeit.
+## Fahren und packen die Leute wirklich? Falsch (nur für Proben ohne Halle): Die Kette rechnet ihre Arbeit nach Zeit.
 var bodies := true:
 	set(value):
 		bodies = value

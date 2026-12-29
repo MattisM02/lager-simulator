@@ -19,7 +19,7 @@ func _open() -> void:
 	_player.capture_mouse = false
 	_game.weather._left = INF
 	await physics_frames(5)
-	var area := _game.hall.floor_rect()
+	var area := Hall.room_rect()
 	_player.global_position = Vector3(area.get_center().x, 0.1, area.get_center().y)
 	await physics_frames(5)
 	_player.toggle_plan()

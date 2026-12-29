@@ -74,10 +74,9 @@ static func stain(color: Color, strength: float) -> StandardMaterial3D:
 func furnish() -> void:
 	_hallway()
 	_own_lockers()
-	_kitchen()
 	_canteen()
 	_passage()
-	_foyer()
+	_porch()
 	_wing()
 	_signs()
 	var things := _geo.instance(_home.inside(), "Things", true)
@@ -215,29 +214,6 @@ func _plant(at: Vector3, tall := 1.1) -> void:
 		_geo.box(_leaf, Vector3(0.1, 0.006, 0.34), tip, Vector3(_dice.randf_range(10, 45), rad_to_deg(-angle) + 90.0, 0), 0.002)
 
 
-## Korkbrett mit Zetteln. out: von der Wand weg (Einheitsvektor längs x).
-func _board(x: float, z: float, wide: float, out: float) -> void:
-	_box(_wood, Vector3(0.03, 0.95, wide), x + out * 0.015, 1.5, z)
-	_box(Geo.textured("concrete", Color(0.62, 0.43, 0.25), 1.4), Vector3(0.012, 0.87, wide - 0.08), x + out * 0.028, 1.5, z)
-	for i in int(wide * 5.0):
-		var at := Vector3(x + out * (0.036 + i * 0.0006), FLOOR + _dice.randf_range(1.22, 1.78), z + _dice.randf_range(-wide / 2 + 0.18, wide / 2 - 0.18))
-		_geo.sheet(_paper, Vector2(0.21, 0.29) if _dice.randf() < 0.7 else Vector2(0.29, 0.21), at, Vector3(0, out * 90.0, _dice.randf_range(-6, 6)))
-		_geo.sphere([_red, _leaf, _steel][i % 3], 0.012, at + Vector3(out * 0.006, 0.12, 0), Vector3.ONE, 8)
-
-
-func _extinguisher(x: float, z: float, out: float) -> void:
-	_geo.cylinder(_red, 0.075, 0.46, Vector3(x + out * 0.11, FLOOR + 0.75, z), Vector3.ZERO, -1.0, 16)
-	_geo.sphere(_red, 0.075, Vector3(x + out * 0.11, FLOOR + 0.98, z), Vector3(1, 0.5, 1))
-	_geo.cylinder(_dark, 0.022, 0.09, Vector3(x + out * 0.11, FLOOR + 1.04, z))
-	_geo.rod(_dark, 0.012, Vector3(x + out * 0.11, FLOOR + 1.05, z), Vector3(x + out * 0.2, FLOOR + 0.8, z + 0.05), 6)
-	_box(_red, Vector3(0.012, 0.2, 0.2), x + out * 0.008, 1.6, z)
-
-
-func _bin(at: Vector2, tone: Color) -> void:
-	_geo.cylinder(Geo.material(tone, 0.6), 0.16, 0.55, Vector3(at.x, FLOOR + 0.275, at.y), Vector3.ZERO, 0.19, 16)
-	_geo.cylinder(_dark, 0.175, 0.012, Vector3(at.x, FLOOR + 0.55, at.y))
-
-
 # --- Räume --------------------------------------------------------------------------------------
 
 
@@ -248,29 +224,21 @@ func _hallway() -> void:
 	board.position = Vector3(east, FLOOR + 1.52, Entrance.PINBOARD.z)
 	board.rotation.y = -PI / 2
 	_home.inside().add_child(board)
-	_extinguisher(west, 5.6, 1.0)
-	_mat(Vector2(32.5, Entrance.FRONT_DOOR), Vector2(1.8, 1.5))
-	# Von der Tür zur Stempeluhr, zur Kantine und ins Foyer: Wer vom Hof kommt, bringt ihn mit.
-	_prints(Vector2(32.7, 14.3), Vector2(33.2, -2.2), 18)
-	_prints(Vector2(33.3, 14.8), Vector2(35.6, 14.4), 5)
-	_prints(Vector2(32.8, 15.9), Vector2(34.0, 19.6), 6)
-	_prints(Vector2(31.2, -4.2), Vector2(26.4, -4.0), 7)
-	# Sitzbank, Schirm und Stiefel vergessen
-	_seat(Vector2(east - 0.24, 6.1), 1.7)
-	_geo.rod(_dark, 0.02, Vector3(east - 0.05, FLOOR + 0.02, 7.12), Vector3(east - 0.03, FLOOR + 0.8, 7.08), 8)
-	_notice(Vector3(west, 1.62, 6.9), 90.0, Vector2(0.42, 0.3), "FLUCHTPLAN", Color(0.02, 0.45, 0.24), true)
-	_notice(Vector3(west, 1.6, 7.9), 90.0, Vector2(0.4, 0.52), "HAUSORDNUNG", Color(0.15, 0.2, 0.3))
-	_notice(Vector3(west, 1.6, 8.8), 90.0, Vector2(0.4, 0.52), "ERSTE HILFE", Color(0.02, 0.45, 0.24))
-	_notice(Vector3(west, 1.6, 1.0), 90.0, Vector2(0.42, 0.3), "SCHUHE AN?", Color(0.75, 0.4, 0.02))
+	# Von der Haustür in den Flur, ins Lager und zur Kantine: Wer vom Hof kommt, bringt ihn mit.
+	_prints(Vector2(21.6, 53.6), Vector2(26.2, 53.2), 7)
+	_prints(Vector2(26.7, 52.4), Vector2(26.5, 26.6), 32)
+	_prints(Vector2(26.0, 24.9), Vector2(24.7, 24.5), 3)
+	_prints(Vector2(27.6, 51.2), Vector2(31.4, 50.6), 6)
+	_notice(Vector3(west, 1.6, 28.35), 90.0, Vector2(0.42, 0.3), "SCHUHE AN?", Color(0.75, 0.4, 0.02))
 	# Handlauf, blank gegriffen
-	for part: Vector2 in [Vector2(4.3, 11.6), Vector2(-1.1, 2.6)]:
+	for part: Vector2 in [Vector2(28.6, 34.4), Vector2(35.6, 44.2)]:
 		_geo.rod(_wood, 0.025, Vector3(west + 0.07, FLOOR + 0.95, part.x), Vector3(west + 0.07, FLOOR + 0.95, part.y), 10)
-		for i in 4:
-			var z := lerpf(part.x + 0.2, part.y - 0.2, i / 3.0)
+		for i in 5:
+			var z := lerpf(part.x + 0.2, part.y - 0.2, i / 4.0)
 			_geo.rod(_steel, 0.009, Vector3(west, FLOOR + 0.9, z), Vector3(west + 0.07, FLOOR + 0.93, z), 6)
-	# Ein Wagen hat die Ecke gestreift.
+	# Ein Wagen hat die Wand gestreift.
 	for i in 4:
-		_geo.box(_dark, Vector3(0.002, 0.012, _dice.randf_range(0.3, 0.9)), Vector3(east - 0.001, FLOOR + 0.3 + i * 0.05, 5.6 + _dice.randf_range(-0.2, 0.3)), Vector3(_dice.randf_range(-4, 4), 0, 0))
+		_geo.box(_dark, Vector3(0.002, 0.012, _dice.randf_range(0.3, 0.9)), Vector3(east - 0.001, FLOOR + 0.3 + i * 0.05, 38.8 + _dice.randf_range(-0.2, 0.3)), Vector3(_dice.randf_range(-4, 4), 0, 0))
 	_time_clock()
 
 
@@ -332,100 +300,23 @@ func _time_clock() -> void:
 	_home.set_wall_clock(hands[0], hands[1])
 
 
-## Umkleiden, Lagerraum, Vorrat und WC richtet RoomDetails ein; hier steht nur der eigene Spind.
+## Umkleiden, Lagerraum, Vorrat und WC richtet RoomDetails ein; hier stehen nur die eigenen Spinde.
 func _own_lockers() -> void:
-	_locker(Vector3(Entrance.MEN_LOCKER.x, FLOOR, Entrance.BLOCK_SOUTH - 0.1 - LOCKER.z / 2), 180.0, true)
-	_locker(Vector3(Entrance.WOMEN_LOCKER.x, FLOOR, Entrance.NORTH + 0.1 + LOCKER.z / 2), 0.0, true)
-	_plant(Vector3(41.5, FLOOR, -5.1), 0.8)
+	_locker(Vector3(Entrance.MEN_LOCKER.x, FLOOR, Entrance.MEN_SOUTH - 0.07 - LOCKER.z / 2), 180.0, true)
+	_locker(Vector3(Entrance.WOMEN_LOCKER.x, FLOOR, Entrance.MEN_SOUTH + 0.07 + LOCKER.z / 2), 0.0, true)
 	_home.inside().add_child(RoomDetails.new(_home))
 
 
-func _kitchen() -> void:
-	var north := Entrance.LARDER_SOUTH + 0.06
-	# Herdzeile mit Haube
-	_box(_steel, Vector3(4.2, 0.86, 0.65), 38.0, 0.45, north + 0.33, 0.0, 0.01)
-	_box(_dark, Vector3(4.2, 0.08, 0.6), 38.0, 0.05, north + 0.3)
-	for i in 4:
-		_box(_dark, Vector3(0.34, 0.02, 0.24), 36.9 + (i % 2) * 0.42, 0.89, north + 0.2 + (i / 2) * 0.28)
-	_box(_dark, Vector3(0.8, 0.4, 0.01), 37.1, 0.48, north + 0.66)
-	for i in 3:
-		_geo.cylinder(_dark, 0.02, 0.02, Vector3(36.85 + i * 0.22, FLOOR + 0.79, north + 0.67), Vector3(90, 0, 0), -1.0, 10)
-	_geo.cylinder(_steel, 0.17, 0.26, Vector3(36.9, FLOOR + 1.03, north + 0.2), Vector3.ZERO, -1.0, 20)
-	_geo.cylinder(_steel, 0.13, 0.16, Vector3(37.32, FLOOR + 0.98, north + 0.46), Vector3.ZERO, -1.0, 20)
-	_box(_steel, Vector3(1.5, 0.4, 0.8), 37.1, 2.1, north + 0.42, 0.0, 0.02)
-	_box(_steel, Vector3(0.4, 0.4, 0.4), 37.1, 2.45, north + 0.25)
-	_box(_wood, Vector3(0.45, 0.03, 0.3), 38.5, 0.9, north + 0.36, 8.0, 0.006)
-	_geo.box(_steel, Vector3(0.24, 0.002, 0.035), Vector3(38.55, FLOOR + 0.92, north + 0.36), Vector3(0, 25, 0))
-	# Kühlschrank
-	_box(_white, Vector3(0.75, 1.9, 0.7), 41.3, 0.96, north + 0.37, 0.0, 0.02)
-	_box(_dark, Vector3(0.76, 0.012, 0.71), 41.3, 1.3, north + 0.37)
-	for y: float in [0.95, 1.5]:
-		_box(_steel, Vector3(0.025, 0.3, 0.03), 41.0, y, north + 0.74, 0.0, 0.006)
-	for i in 3:
-		_box([_red, _leaf, _paper][i], Vector3(0.06 + i * 0.04, 0.06 + i * 0.05, 0.004), 41.2 + i * 0.1, 1.6 - i * 0.12, north + 0.722, 0.0)
-	_solid(Vector3(5.0, 1.0, 0.72), Vector3(38.4, FLOOR + 0.5, north + 0.36))
-	_solid(Vector3(0.8, 1.9, 0.72), Vector3(41.3, FLOOR + 0.95, north + 0.37))
-	# Ausgabe: Stahltheke in der Wandöffnung, Warmhalter, Tabletts
-	var counter := Entrance.COUNTER
-	_box(_steel, Vector3(2.45, 0.04, 0.8), 39.27, 1.0, counter, 0.0, 0.01)
-	for i in 3:
-		_box(_dark, Vector3(0.44, 0.02, 0.34), 38.75 + i * 0.5, 1.025, counter - 0.12)
-		_box(Geo.material([Color(0.55, 0.3, 0.06), Color(0.2, 0.36, 0.08), Color(0.75, 0.62, 0.35)][i], 0.6), Vector3(0.4, 0.03, 0.29), 38.75 + i * 0.5, 1.035, counter - 0.12, 0.0, 0.01)
-	_geo.box(Entrance.clear_glass(), Vector3(1.5, 0.34, 0.01), Vector3(39.25, FLOOR + 1.25, counter + 0.16), Vector3(-18, 0, 0))
-	for i in 9:
-		_box(Geo.material(Color(0.5, 0.24, 0.12), 0.6), Vector3(0.44, 0.012, 0.32), 38.3, 1.03 + i * 0.016, counter + 0.05, _dice.randf_range(-2, 2), 0.004)
-	for i in 7:
-		_geo.cylinder(_white, 0.12, 0.012, Vector3(40.15, FLOOR + 1.03 + i * 0.014, counter - 0.1), Vector3.ZERO, -1.0, 18)
-	for i in 4:
-		_cup(Vector3(40.33 + (i % 2) * 0.1, FLOOR + 1.02, counter - 0.1 + (i / 2) * 0.1))
-	for x: float in [38.6, 39.3, 40.0]:
-		_geo.rod(_dark, 0.006, Vector3(x, FLOOR + 2.1, counter), Vector3(x, FLOOR + 1.85, counter), 5)
-		_geo.cylinder(_red, 0.13, 0.12, Vector3(x, FLOOR + 1.8, counter), Vector3.ZERO, 0.04, 16)
-
-
-## Automat an der Wand neben der Ausgabe, mit Flaschen oder Riegeln hinter der Scheibe.
-func _machine(x: float, tone: Color, snacks: bool) -> void:
-	var back := Entrance.COUNTER + 0.07
-	var front := back + 0.7
-	_box(Geo.paint(tone), Vector3(0.78, 1.85, 0.68), x, 0.93, back + 0.35, 0.0, 0.03)
-	_box(Geo.material(Color(0.9, 0.92, 0.85), 0.3, 0.0, 0.55), Vector3(0.5, 1.16, 0.008), x - 0.09, 1.18, front - 0.008)
-	var tones := [Color(0.7, 0.1, 0.05), Color(0.1, 0.35, 0.6), Color(0.85, 0.55, 0.05), Color(0.12, 0.45, 0.2)]
-	for row in 5:
-		_box(_steel, Vector3(0.5, 0.012, 0.03), x - 0.09, 0.68 + row * 0.22, front + 0.004)
-		for i in 5:
-			var tone_here := Geo.material(tones[(row * 2 + i / 2) % 4], 0.4)
-			_box(tone_here, Vector3(0.075, 0.1, 0.02) if snacks else Vector3(0.055, 0.17, 0.02), x - 0.29 + i * 0.1, 0.735 + row * 0.22 + (0.0 if snacks else 0.03), front + 0.006, 0.0, 0.004)
-	_box(_dark, Vector3(0.13, 0.32, 0.012), x + 0.28, 1.3, front, 0.0, 0.004)
-	_box(Geo.material(Color(0.3, 0.9, 0.5), 0.4, 0.0, 1.2), Vector3(0.09, 0.04, 0.004), x + 0.28, 1.4, front + 0.008)
-	_box(_dark, Vector3(0.5, 0.16, 0.02), x - 0.09, 0.42, front, 0.0, 0.006)
-	_solid(Vector3(0.8, 1.85, 0.7), Vector3(x, FLOOR + 0.93, back + 0.35))
-
-
 func _canteen() -> void:
-	for x: float in [36.9, 39.6]:
-		for z: float in [13.3, 15.1, 16.9]:
+	for x in Entrance.TABLES_X:
+		for z in Entrance.TABLES_Z:
 			_table(Vector2(x, z))
-	var west := Entrance.HALLWAY_EAST + 0.07
-	# Kaffeemaschine auf einem Schrank, daneben Automat
-	_box(_wood, Vector3(0.5, 0.9, 1.1), west + 0.27, 0.45, 16.55, 0.0, 0.01)
-	_box(_dark, Vector3(0.36, 0.4, 0.34), west + 0.26, 1.1, 16.35, 0.0, 0.03)
-	_box(_steel, Vector3(0.12, 0.02, 0.24), west + 0.42, 0.95, 16.35)
-	_box(Geo.material(Color(0.9, 0.3, 0.1), 0.4, 0.0, 1.5), Vector3(0.004, 0.02, 0.05), west + 0.442, 1.24, 16.40)
-	for i in 3:
-		_cup(Vector3(west + 0.2 + (i % 2) * 0.12, FLOOR + 0.9, 16.75 + i * 0.09))
-	_geo.sheet(stain(Color(0.12, 0.06, 0.02), 0.55), Vector2(0.3, 0.24), Vector3(west + 0.35, FLOOR + 0.904, 16.65), Vector3(-90, 0, 0))
-	_solid(Vector3(0.55, 0.95, 1.15), Vector3(west + 0.27, FLOOR + 0.47, 16.55))
-	_machine(35.42, Color(0.12, 0.2, 0.32), false)
-	_machine(36.24, Color(0.5, 0.08, 0.07), true)
-	_board(west, 12.1, 1.4, 1.0)
-	_bin(Vector2(41.6, 11.3), Color(0.15, 0.32, 0.2))
-	_plant(Vector3(41.5, FLOOR, 17.5), 1.0)
 
 
 func _passage() -> void:
 	HallSounds.passages.assign([Vector3(Hall.EAST + 0.2, 1.5, Entrance.HALL_DOOR)])
 	# Letzter Blick vor dem Lager: Hinweis auf Weste und Schuhe, Gummimatte
-	_geo.box(Geo.material(Color(0.07, 0.07, 0.075), 1.0), Vector3(1.8, 0.012, 2.2), Vector3(25.7, 0.006, Entrance.HALL_DOOR))
+	_geo.box(Geo.material(Color(0.07, 0.07, 0.075), 1.0), Vector3(1.6, 0.012, 3.4), Vector3(Entrance.WEST + 1.1, FLOOR + 0.006, Entrance.HALL_DOOR))
 	# Gelbe Kante an der Öffnung: Hier hören die Fahrwege auf, die Laibung ist angestoßen.
 	var yellow := Wear.lacquer(Color(1.0, 0.72, 0.03), 0.6)
 	var edge := Hall.EAST_OPENING.x / 2
@@ -435,11 +326,11 @@ func _passage() -> void:
 		_geo.box(_white, Vector3(0.46, Hall.EAST_OPENING.y - 1.1, 0.016), Vector3(Hall.EAST + 0.22, (Hall.EAST_OPENING.y + 1.1) / 2, Entrance.HALL_DOOR + side * (edge - 0.008)))
 	_geo.box(_white, Vector3(0.46, 0.02, edge * 2), Vector3(Hall.EAST + 0.22, Hall.EAST_OPENING.y - 0.01, Entrance.HALL_DOOR))
 	var wall := Entrance.NORTH + 0.1
-	_geo.box(Geo.paint(Color(0.03, 0.22, 0.6)), Vector3(0.5, 0.5, 0.012), Vector3(27.0, 1.75, wall + 0.008), Vector3.ZERO, 0.004)
-	_geo.box(_white, Vector3(0.2, 0.26, 0.004), Vector3(27.0, 1.74, wall + 0.016))
-	_geo.box(Geo.paint(Color(1.0, 0.4, 0.02)), Vector3(0.18, 0.24, 0.005), Vector3(27.0, 1.74, wall + 0.018))
+	_geo.box(Geo.paint(Color(0.03, 0.22, 0.6)), Vector3(0.5, 0.5, 0.012), Vector3(25.05, 1.75, wall + 0.008), Vector3.ZERO, 0.004)
+	_geo.box(_white, Vector3(0.2, 0.26, 0.004), Vector3(25.05, 1.74, wall + 0.016))
+	_geo.box(Geo.paint(Color(1.0, 0.4, 0.02)), Vector3(0.18, 0.24, 0.005), Vector3(25.05, 1.74, wall + 0.018))
 	for x: float in [-0.045, 0.045]:
-		_geo.box(_white, Vector3(0.022, 0.24, 0.006), Vector3(27.0 + x, 1.74, wall + 0.019))
+		_geo.box(_white, Vector3(0.022, 0.24, 0.006), Vector3(25.05 + x, 1.74, wall + 0.019))
 
 
 ## Schmutzfang mit Metallrand, in der Mitte grau getreten.
@@ -483,17 +374,6 @@ static func sole(strength: float) -> StandardMaterial3D:
 	return _made[key]
 
 
-## Holzbank an der Wand, längs z.
-func _seat(at: Vector2, length: float, turned := false) -> void:
-	var turn := 90.0 if turned else 0.0
-	var way := Vector3(1, 0, 0) if turned else Vector3(0, 0, 1)
-	var center := Vector3(at.x, FLOOR, at.y)
-	_geo.box(_wood, Vector3(0.4, 0.045, length), center + Vector3.UP * 0.45, Vector3(0, turn, 0), 0.012)
-	for side: float in [-1.0, 1.0]:
-		_geo.box(_dark, Vector3(0.34, 0.43, 0.045), center + way * side * (length / 2 - 0.2) + Vector3.UP * 0.215, Vector3(0, turn, 0))
-	_solid(Vector3(length, 0.48, 0.42) if turned else Vector3(0.42, 0.48, length), center + Vector3.UP * 0.24)
-
-
 ## Aushang mit Überschrift und grauen Zeilen, leicht schief. plan: mit Grundriss statt Text.
 func _notice(at: Vector3, yaw: float, size: Vector2, title: String, tone: Color, plan := false) -> void:
 	var tilt := _dice.randf_range(-1.6, 1.6)
@@ -523,63 +403,34 @@ func _notice(at: Vector3, yaw: float, size: Vector2, title: String, tone: Color,
 		_geo.box(_tape, Vector3(0.05, 0.018, 0.001), put.call(side * (size.x / 2 - 0.012), size.y / 2 - 0.01, 0.0062), turn + Vector3(0, 0, side * -40.0))
 
 
-## Foyer: Schmutzfang, Bank, Wegweiser, Anmeldung und das große Schild. Links in den Flur, rechts in den Bürotrakt.
-func _foyer() -> void:
-	var area := Entrance.FOYER
-	var west := area.position.x + 0.07
-	var east := area.end.x - 0.06
+## Vorraum hinter der Haustür: Schmutzfang, Bank und Wegweiser. Geradeaus in den Flur, dort rechts der Bürotrakt.
+func _porch() -> void:
+	var area := Entrance.PORCH
 	var navy := Color(0.1, 0.16, 0.26)
-	Geo.sign_text(_home.inside(), "NORDHUB", Vector3(east - 0.012, FLOOR + 1.95, 19.9), Lettering.HALL, navy, -90.0).layers = Layers.INDOOR
-	_box(Geo.paint(Site.color("wall")), Vector3(0.012, 0.07, 2.5), east - 0.006, 1.62, 19.9)
-	_seat(Vector2(33.6, area.end.y - 0.36), 1.7, true)
-	_reception(Vector2(36.0, 19.2))
-	_plant(Vector3(area.position.x + 0.45, FLOOR, 21.3), 1.3)
-	_plant(Vector3(37.0, FLOOR, 20.6), 0.9)
+	var wall := area.position.y + 0.1
+	var middle := area.get_center().x + 0.2
+	Geo.sign_text(_home.inside(), "NORDHUB", Vector3(middle, FLOOR + 1.95, wall + 0.012), Lettering.HALL, navy).layers = Layers.INDOOR
+	_box(Geo.paint(Site.color("wall")), Vector3(2.5, 0.07, 0.012), middle, 1.62, wall + 0.006)
 	# Wegweiser über den Durchgängen
 	var blue := Geo.paint(Site.color("sign"))
-	var middle := (Entrance.HALLWAY_WEST + Entrance.HALLWAY_EAST) / 2
-	_box(blue, Vector3(1.5, 0.24, 0.014), middle, 2.6, Entrance.SOUTH + 0.08, 0.0, 0.003)
-	Geo.sign_text(_home.inside(), "Kantine · Lager", Vector3(middle, FLOOR + 2.6, Entrance.SOUTH + 0.092), Lettering.RACK, Color.WHITE).layers = Layers.INDOOR
-	_box(blue, Vector3(1.35, 0.24, 0.014), Entrance.OFFICE_DOOR, 2.3, area.end.y - 0.108, 0.0, 0.003)
-	Geo.sign_text(_home.inside(), "VERWALTUNG", Vector3(Entrance.OFFICE_DOOR, FLOOR + 2.3, area.end.y - 0.12), Lettering.RACK, Color.WHITE, 180.0).layers = Layers.INDOOR
-	_mat(Vector2(Entrance.OFFICE_DOOR, 21.2), Vector2(1.2, 0.8))
-	_notice(Vector3(west, 1.6, 18.45), 90.0, Vector2(0.4, 0.52), "BESUCHER", Color(0.1, 0.25, 0.5))
-
-
-## Anmeldung: Tresen mit Klingel, Besucherbuch und Bildschirm. Der Stuhl dahinter ist meistens leer.
-func _reception(at: Vector2) -> void:
-	var front := Wear.wood(Color(0.62, 0.47, 0.33), 0.8)
-	_box(front, Vector3(0.09, 1.04, 1.5), at.x - 0.2, 0.52, at.y, 0.0, 0.006)
-	_box(_white, Vector3(0.4, 0.035, 1.6), at.x - 0.12, 1.06, at.y, 0.0, 0.01)
-	_box(_wood, Vector3(0.6, 0.035, 1.5), at.x + 0.2, 0.74, at.y, 0.0, 0.008)
-	for side: float in [-0.73, 0.73]:
-		_box(front, Vector3(0.62, 0.74, 0.04), at.x + 0.18, 0.37, at.y + side)
-	_box(_dark, Vector3(0.09, 0.09, 1.5), at.x - 0.2, 0.045, at.y)
-	_solid(Vector3(0.8, 1.08, 1.6), Vector3(at.x + 0.12, FLOOR + 0.54, at.y))
-	_box(Geo.paint(Site.color("sign")), Vector3(0.01, 0.2, 1.2), at.x - 0.25, 0.82, at.y)
-	Geo.sign_text(_home.inside(), "ANMELDUNG", Vector3(at.x - 0.257, FLOOR + 0.82, at.y), Lettering.RACK, Color.WHITE, -90.0).layers = Layers.INDOOR
-	# Klingel, Buch mit Stift, Bildschirm, Becher
-	_geo.cylinder(_dark, 0.045, 0.012, Vector3(at.x - 0.16, FLOOR + 1.084, at.y + 0.5), Vector3.ZERO, -1.0, 16)
-	_geo.sphere(_steel, 0.038, Vector3(at.x - 0.16, FLOOR + 1.092, at.y + 0.5), Vector3(1, 0.7, 1), 16)
-	_box(_paper, Vector3(0.24, 0.014, 0.34), at.x - 0.14, 1.085, at.y - 0.1, 6.0)
-	_geo.rod(_dark, 0.004, Vector3(at.x - 0.2, FLOOR + 1.097, at.y - 0.12), Vector3(at.x - 0.08, FLOOR + 1.097, at.y - 0.05), 6)
-	_box(_dark, Vector3(0.03, 0.32, 0.5), at.x + 0.12, 1.03, at.y - 0.45, 12.0, 0.006)
-	_box(_dark, Vector3(0.14, 0.02, 0.2), at.x + 0.14, 0.765, at.y - 0.45, 12.0)
-	_cup(Vector3(at.x + 0.3, FLOOR + 0.757, at.y + 0.3))
-	_box(_paper, Vector3(0.21, 0.03, 0.29), at.x + 0.24, 0.77, at.y + 0.5, -14.0)
-	_chair(Vector2(at.x + 0.78, at.y - 0.1), 70.0)
+	var pass_z := (area.position.y + 0.3 + area.end.y - 0.1) / 2
+	_box(blue, Vector3(0.014, 0.24, 1.5), Entrance.WEST - 0.08, 2.76, pass_z, 0.0, 0.003)
+	Geo.sign_text(_home.inside(), "Kantine · Lager", Vector3(Entrance.WEST - 0.092, FLOOR + 2.76, pass_z), Lettering.RACK, Color.WHITE, -90.0).layers = Layers.INDOOR
+	_box(blue, Vector3(1.35, 0.24, 0.014), Entrance.OFFICE_DOOR, 2.3, Entrance.SOUTH - 0.108, 0.0, 0.003)
+	Geo.sign_text(_home.inside(), "VERWALTUNG", Vector3(Entrance.OFFICE_DOOR, FLOOR + 2.3, Entrance.SOUTH - 0.12), Lettering.RACK, Color.WHITE, 180.0).layers = Layers.INDOOR
+	_mat(Vector2(Entrance.OFFICE_DOOR, Entrance.SOUTH - 0.7), Vector2(1.2, 0.8))
 
 
 ## Empfang und Schreibtische des Bürotrakts, nur durch die Glastür und die Fenster zu sehen.
 func _wing() -> void:
 	var area := Entrance.WING
-	_box(_white, Vector3(1.9, 1.05, 0.7), 39.2, 0.53, area.position.y + 2.1, 0.0, 0.03)
-	_box(_wood, Vector3(2.06, 0.05, 0.86), 39.2, 1.08, area.position.y + 2.1, 0.0, 0.012)
-	_box(_dark, Vector3(0.54, 0.34, 0.03), 39.4, 1.36, area.position.y + 2.2, 6.0, 0.008)
-	_plant(Vector3(38.6, FLOOR + 1.1, area.position.y + 2.1), 0.5)
+	_box(_white, Vector3(1.9, 1.05, 0.7), 28.6, 0.53, area.position.y + 2.1, 0.0, 0.03)
+	_box(_wood, Vector3(2.06, 0.05, 0.86), 28.6, 1.08, area.position.y + 2.1, 0.0, 0.012)
+	_box(_dark, Vector3(0.54, 0.34, 0.03), 28.8, 1.36, area.position.y + 2.2, 6.0, 0.008)
+	_plant(Vector3(28.0, FLOOR + 1.1, area.position.y + 2.1), 0.5)
 	var screen := Geo.material(Color(0.2, 0.4, 0.55), 0.3, 0.0, 0.9)
-	for x: float in [37.9, 39.7]:
-		for z: float in [26.2, 27.9]:
+	for x: float in [21.6, 23.6, 32.5, 34.5]:
+		for z: float in [58.6, 60.4]:
 			_box(_wood, Vector3(1.4, 0.04, 0.7), x, 0.73, z, 0.0, 0.01)
 			for side: float in [-0.65, 0.65]:
 				_box(_steel, Vector3(0.04, 0.72, 0.6), x + side, 0.36, z)
@@ -589,21 +440,21 @@ func _wing() -> void:
 			_box(_dark, Vector3(0.44, 0.07, 0.42), x + 0.1, 0.46, z - 0.62, 12.0, 0.02)
 			_box(_dark, Vector3(0.42, 0.5, 0.06), x + 0.14, 0.82, z - 0.82, 12.0, 0.02)
 			_box(_paper, Vector3(0.21, 0.01, 0.29), x + 0.45, 0.755, z, 14.0)
-	_box(_wood, Vector3(0.95, 2.05, 0.05), 36.6, 1.02, area.end.y - 0.07)
-	_plant(Vector3(35.9, FLOOR, area.end.y - 0.6), 1.5)
-	_shelf(Vector3(41.75, FLOOR, 23.8), 1.4, true)
+	_box(_wood, Vector3(0.95, 2.05, 0.05), 26.2, 1.02, area.end.y - 0.07)
+	_plant(Vector3(25.2, FLOOR, area.end.y - 0.6), 1.5)
+	_shelf(Vector3(41.75, FLOOR, 57.6), 1.4, true)
 
 
 ## Kleine Schilder über oder neben den Türen.
 func _signs() -> void:
 	var west := Entrance.HALLWAY_WEST + 0.075
 	var east := Entrance.HALLWAY_EAST - 0.075
-	for entry: Array in [["BÜRO", west, Office.DOOR], ["HERREN", west, Entrance.MEN_DOOR], ["LAGERRAUM", west, Entrance.STORE_DOOR], ["DAMEN", east, Entrance.WOMEN_DOOR],
+	for entry: Array in [["HERREN", east, Entrance.MEN_DOOR], ["LAGERRAUM", west, Entrance.STORE_DOOR], ["DAMEN", east, Entrance.WOMEN_DOOR],
 			["WC", east, Entrance.TOILET_DOOR], ["VORRAT", east, Entrance.LARDER_DOOR], ["KÜCHE", east, Entrance.KITCHEN_DOOR], ["KANTINE", east, Entrance.CANTEEN_DOOR]]:
 		var out := 1.0 if entry[1] == west else -1.0
 		var wide: float = 0.24 + (entry[0] as String).length() * 0.088
 		_box(Geo.paint(Site.color("sign")), Vector3(0.014, 0.2, wide), entry[1] + out * 0.007, 2.36, entry[2], 0.0, 0.003)
 		Geo.sign_text(_home.inside(), entry[0], Vector3(entry[1] + out * 0.018, FLOOR + 2.36, entry[2]), Lettering.RACK, Color.WHITE, out * 90.0).layers = Layers.INDOOR
-	# Wegweiser am Ende des Flurs: Links geht es ins Lager.
-	_box(Geo.paint(Color(0.02, 0.45, 0.24)), Vector3(0.95, 0.22, 0.014), 32.6, 2.1, Entrance.NORTH + 0.108, 0.0, 0.003)
-	Geo.sign_text(_home.inside(), "‹  LAGER", Vector3(32.6, FLOOR + 2.1, Entrance.NORTH + 0.12), Lettering.RACK, Color.WHITE).layers = Layers.INDOOR
+	# Über der Öffnung zur Halle
+	_box(Geo.paint(Color(0.02, 0.45, 0.24)), Vector3(0.014, 0.26, 1.1), west + 0.007, (Hall.EAST_OPENING.y + Entrance.CEILING) / 2, Entrance.HALL_DOOR, 0.0, 0.003)
+	Geo.sign_text(_home.inside(), "LAGER", Vector3(west + 0.018, FLOOR + (Hall.EAST_OPENING.y + Entrance.CEILING) / 2, Entrance.HALL_DOOR), Lettering.RACK, Color.WHITE, 90.0).layers = Layers.INDOOR

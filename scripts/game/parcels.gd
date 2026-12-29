@@ -10,7 +10,7 @@ const PAY := Balance.PARCEL_PAY
 const YARD_EVERY := Balance.PARCEL_YARD_EVERY
 const YARD_TIME := Balance.PARCEL_YARD_TIME
 const YARD_PAY := Balance.PARCEL_YARD_PAY
-const YARD := Rect2(-24.0, Hall.NORTH - 30.0, 48.0, 25.0)
+const YARD := Rect2(Hall.WEST - 30.0, -8.0, 25.0, 48.0)
 const BIKE := Balance.PARCEL_BIKE
 const FULL := Balance.PARCEL_FULL
 const REACH := 1.5
@@ -137,7 +137,7 @@ func _show_in_basket() -> void:
 
 func _free_places() -> Array[Vector3]:
 	var result: Array[Vector3] = []
-	var floor_area := YARD if outside else _game.hall.floor_rect().grow(-2.0)
+	var floor_area := YARD if outside else Hall.room_rect().grow(-2.0)
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(1.6, 1.6, 1.6)
 	var query := PhysicsShapeQueryParameters3D.new()

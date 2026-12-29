@@ -3,6 +3,9 @@ extends Node3D
 ## Drehtür in einer Öffnung. Man öffnet sie von Hand, siehe Day; sie schwingt von einem weg und fällt langsam wieder zu,
 ## sobald niemand mehr in der Nähe ist. Das Personal öffnet sie sich selbst.
 
+## Jemand hat sie geöffnet, from: von wo aus (für den Mehrspieler).
+signal opened(from: Vector3)
+
 enum Kind { STEEL, WOOD, GLASS }
 ## So nah kommt man heran, um sie zu öffnen, und so weit müssen alle weg sein, damit sie zufällt.
 const NEAR := 1.45
@@ -110,6 +113,7 @@ func open(from: Vector3) -> void:
 	if absf(_swing) > 0.3:
 		_wanted = WIDE * signf(_swing)
 	DoorNoises.open(self, kind, global_position + Vector3.UP)
+	opened.emit(from)
 
 
 func _physics_process(delta: float) -> void:

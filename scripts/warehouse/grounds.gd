@@ -4,15 +4,24 @@ extends Node3D
 ## Hält Abstand zur größten Ausbaustufe und muss deshalb nur einmal gebaut werden.
 
 ## Ringstraße: Mitte links, rechts (dahinter liegen Eingang und Bürohaus) und im Süden.
-const RING_X := 33.0
+const RING_X := 70.0
 const RING_EAST := 49.0
-const RING_SOUTH := 63.0
 const ROAD_WIDTH := 7.0
+## Die westliche Straße führt nur vom Hof nach Süden. Über sie kommen und gehen die Lkw, hier münden sie in die Landstraße.
+const DRIVE_X := -RING_X
+## Großer Parkplatz vor der Südwand, eben auf Hofhöhe. An der Westseite geht er in die Ringstraße über,
+## nach Osten fällt er über Entrance.RAMP zu den Stellplätzen der Belegschaft ab.
+const SOUTH_YARD := Rect2(-RING_X + ROAD_WIDTH / 2, Hall.MAX_SOUTH + 0.94, 8.0 + RING_X - ROAD_WIDTH / 2, 86.0 - Hall.MAX_SOUTH - 0.94)
+const ISLAND := Rect2(-19.0, 63.2, 25.5, 4.4)
+## Stellplätze am Südrand: erster von Westen, Abstand, Anzahl.
+const SOUTH_BAYS := Vector3(-43.6, 2.7, 12)
 const PUBLIC_ROAD := 92.0
 ## Straße hinter dem Zaun, an der auch die Nachbarn im Norden liegen.
-const NORTH_ROAD := -75.0
+const NORTH_ROAD := -99.0
 const BRAKE_RED := Color(0.85, 0.012, 0.006)
-const PARKING := Rect2(-66.0, -4.0, 29.6, 34.0)
+const PARKING := Rect2(-103.1, 51.2, 29.6, 34.0)
+## Südende des Lkw-Hofs.
+const YARD_SOUTH := 51.0
 const TREES := 260
 ## Abstellplatz für Auflieger im Osten.
 const TRAILER_LOT := Rect2(52.4, -4.0, 25.2, 46.0)
@@ -20,8 +29,8 @@ const TRAILER := Vector3(2.5, 2.75, 13.4)
 ## Äcker: Fläche, Farbe.
 const FIELDS := [
 	[Rect2(62, 50, 134, 36), Color(0.25, 0.33, 0.14)],
-	[Rect2(-190, -70, 108, 62), Color(0.5, 0.42, 0.23)],
-	[Rect2(-190, 0, 108, 82), Color(0.36, 0.29, 0.21), "concrete"],
+	[Rect2(-190, -92, 92, 84), Color(0.5, 0.42, 0.23)],
+	[Rect2(-190, 0, 102, 46), Color(0.36, 0.29, 0.21), "concrete"],
 ]
 ## Kühlaggregate: Gehäuse und Maße.
 const COOLER := Color(0.8, 0.81, 0.82)
@@ -32,14 +41,15 @@ const ATTIC := 1.9
 const PIPE_STEP := 12.0
 ## Nachbarhallen: Mitte (x/z), Größe, Drehung in Grad (0 = Tore nach Süden), Farbe, Schriftzug.
 const NEIGHBOURS := [
-	[Vector2(-36, -98), Vector3(58, 10, 26), 0.0, Color(0.13, 0.3, 0.5), "KÜHLHAUS WEST"],
-	[Vector2(34, -101), Vector3(46, 8.5, 24), 0.0, Color(0.55, 0.16, 0.08), "MÖBEL-DEPOT"],
+	[Vector2(-36, -122), Vector3(58, 10, 26), 0.0, Color(0.13, 0.3, 0.5), "KÜHLHAUS WEST"],
+	[Vector2(34, -125), Vector3(46, 8.5, 24), 0.0, Color(0.55, 0.16, 0.08), "MÖBEL-DEPOT"],
 	[Vector2(108, 14), Vector3(64, 11, 30), -90.0, Color(0.12, 0.36, 0.24), "PAKETZENTRUM"],
 	[Vector2(-52, 122), Vector3(52, 9, 26), 180.0, Color(0.5, 0.33, 0.06), "BAUSTOFFE"],
 	[Vector2(44, 124), Vector3(60, 10, 28), 180.0, Color(0.2, 0.24, 0.3), "GETRÄNKELOGISTIK"],
 ]
 ## Bäume werden feldweise gezeichnet, damit nur die sichtbaren Felder Leistung kosten.
 const TREE_FIELD := 50.0
+const ISLAND_TREES: Array[Vector2] = [Vector2(-17.0, 65.4), Vector2(-9.6, 65.6), Vector2(-4.0, 65.2), Vector2(4.8, 65.4)]
 
 
 ## Weiche Schatten direkt unter Bäumen und Autos, alle in einem Modell.
@@ -72,7 +82,7 @@ func _ready() -> void:
 	for side: float in [-1.0, 1.0]:
 		var probe := ReflectionProbe.new()
 		probe.size = Vector3(80, 40, 110)
-		probe.position = Vector3(side * (-Hall.WEST + 0.1 + 40.0), 15, 37)
+		probe.position = Vector3((Hall.EAST if side > 0.0 else Hall.WEST) + side * 40.1, 15, 37)
 		probe.origin_offset = Vector3(side * -28.0, -10, -30)
 		probe.blend_distance = 0.05
 		probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
@@ -82,11 +92,7 @@ func _ready() -> void:
 
 ## Wiese bis zum Horizont und der Boden darunter, ausgespart um Parkplatz und Zufahrt: Die liegen tiefer.
 func _build_lawn() -> void:
-	var look := ShaderMaterial.new()
-	look.shader = load("res://assets/shaders/grass.gdshader")
-	look.set_shader_parameter("grass", load("res://assets/textures/grass_diff.jpg"))
-	look.set_shader_parameter("bumps", load("res://assets/textures/grass_nor.jpg"))
-	look.set_shader_parameter("patches", load("res://assets/textures/floor_stains.jpg"))
+	var look := _grass()
 	var geo := Geo.new()
 	var body := _body()
 	for part in _around(Rect2(-500, -500, 1000, 1000), [Entrance.PIT, Entrance.RAMP]):
@@ -123,34 +129,26 @@ func _build_roads() -> void:
 	var concrete := Geo.textured("concrete", Color(0.7, 0.7, 0.68), 0.3, 1.0, 0.0, true)
 	var line := Geo.material(Color(0.8, 0.8, 0.77), 0.8)
 	var geo := Geo.new()
-	var north := Hall.NORTH - 0.3
-	var end := RING_SOUTH + ROAD_WIDTH / 2
+	var end := PUBLIC_ROAD - 4.0
 	for side: float in [-1.0, 1.0]:
+		var north := Hall.NORTH - 0.3 if side > 0.0 else YARD_SOUTH
 		var inner := absf(ring_x(side)) - ROAD_WIDTH / 2
 		var outer := inner + ROAD_WIDTH
 		geo.box(asphalt, Vector3(ROAD_WIDTH, 0.02, end - north), Vector3(ring_x(side), -0.014, (end + north) / 2))
-		geo.box(concrete, Vector3(0.2, 0.14, end - ROAD_WIDTH - north), Vector3(side * inner, 0.04, (end - ROAD_WIDTH + north) / 2))
-		if side > 0:
-			# Lücke für den Abstellplatz
-			geo.box(concrete, Vector3(0.2, 0.14, TRAILER_LOT.position.y - north), Vector3(outer, 0.04, (TRAILER_LOT.position.y + north) / 2))
-			geo.box(concrete, Vector3(0.2, 0.14, end - TRAILER_LOT.end.y), Vector3(outer, 0.04, (end + TRAILER_LOT.end.y) / 2))
+		# Bordsteine mit Lücken für die Plätze: [Abstand der Kante, Anfang und Ende der Lücke]
+		var lot := TRAILER_LOT if side > 0.0 else PARKING
+		var gaps: Array[Array] = [[outer, lot.position.y, lot.end.y]]
+		if side < 0.0:
+			gaps.append([inner, SOUTH_YARD.position.y, SOUTH_YARD.end.y])
 		else:
-			# Lücke für die Einfahrt zum Parkplatz
-			geo.box(concrete, Vector3(0.2, 0.14, PARKING.position.y - north), Vector3(-outer, 0.04, (PARKING.position.y + north) / 2))
-			geo.box(concrete, Vector3(0.2, 0.14, end - PARKING.end.y), Vector3(-outer, 0.04, (end + PARKING.end.y) / 2))
-		geo.box(concrete, Vector3(outer - 4.0, 0.14, 0.2), Vector3(side * (outer + 4.0) / 2, 0.04, end))
-		for i in 13:
+			geo.box(concrete, Vector3(0.2, 0.14, end - north), Vector3(inner, 0.04, (end + north) / 2))
+		for gap: Array in gaps:
+			for part: Vector2 in [Vector2(north, gap[1]), Vector2(gap[2], end)]:
+				geo.box(concrete, Vector3(0.2, 0.14, part.y - part.x), Vector3(side * gap[0], 0.04, (part.x + part.y) / 2))
+		for i in int((end - north - 4.0) / 6.0):
 			geo.box(line, Vector3(0.12, 0.004, 2.6), Vector3(ring_x(side), 0.0, north + 4.0 + i * 6.0))
-	var across := RING_EAST + RING_X - ROAD_WIDTH
-	geo.box(asphalt, Vector3(across, 0.02, ROAD_WIDTH), Vector3((RING_EAST - RING_X) / 2, -0.014, RING_SOUTH))
-	# Innerer Bordstein mit Lücke für die Zufahrt zum Eingang
-	var from := ROAD_WIDTH / 2 - RING_X
-	for part: Vector2 in [Vector2(from, Entrance.LANE.x), Vector2(Entrance.LANE.y, from + across)]:
-		geo.box(concrete, Vector3(part.y - part.x, 0.14, 0.2), Vector3((part.x + part.y) / 2, 0.04, RING_SOUTH - ROAD_WIDTH / 2))
-	for i in 11:
-		geo.box(line, Vector3(2.6, 0.004, 0.12), Vector3(-24.0 + i * 6.0, 0.0, RING_SOUTH))
-	# Zufahrt und Landstraße
-	geo.box(asphalt, Vector3(8.0, 0.02, PUBLIC_ROAD - 4.0 - end), Vector3(0, -0.014, (PUBLIC_ROAD - 4.0 + end) / 2))
+	_build_south_yard(geo)
+	# Landstraßen
 	for road: float in [PUBLIC_ROAD, NORTH_ROAD]:
 		geo.box(asphalt, Vector3(700, 0.02, 8.0), Vector3(0, -0.014, road))
 		for side: float in [-1.0, 1.0]:
@@ -174,6 +172,68 @@ func _build_roads() -> void:
 
 
 ## Haltelinie, Stoppschild, Wegweiser und Leitpfosten an den Straßen.
+## Der große Parkplatz vor der Südwand: Asphalt, Insel, Gefälle zu den Stellplätzen der Belegschaft.
+func _build_south_yard(geo: Geo) -> void:
+	var asphalt := Geo.asphalt()
+	var concrete := Geo.textured("concrete", Color(0.7, 0.7, 0.68), 0.3, 1.0, 0.0, true)
+	var line := Geo.material(Color(0.8, 0.8, 0.77), 0.8)
+	var steel := Geo.material(Color(0.5, 0.52, 0.54), 0.45, 0.6)
+	var ramp := Entrance.RAMP
+	for part in _around(SOUTH_YARD, [ramp]):
+		var at := part.get_center()
+		geo.box(asphalt, Vector3(part.size.x, 0.02, part.size.y), Vector3(at.x, -0.014, at.y))
+	var body := _body()
+	# Gefälle nach Osten
+	var drop := Entrance.PARKING_Y - Hall.YARD_Y
+	var tilt := atan2(drop, ramp.size.x)
+	var normal := Basis(Vector3.BACK, tilt) * Vector3.UP
+	var middle := Vector3(ramp.get_center().x, drop / 2, ramp.get_center().y)
+	var long := Vector2(ramp.size.x, drop).length()
+	geo.box(asphalt, Vector3(long, 0.02, ramp.size.y), middle - normal * 0.014, Vector3(0, 0, rad_to_deg(tilt)))
+	var slope := StaticBody3D.new()
+	slope.collision_layer = Layers.SLOPE
+	slope.collision_mask = 0
+	slope.position = middle - normal * 0.154
+	slope.rotation.z = tilt
+	add_child(slope)
+	Geo.collider(slope, Vector3(long + 0.3, 0.3, ramp.size.y), Vector3.ZERO)
+	# Stützmauern beiderseits des Gefälles, wo es tief genug ist mit Geländer
+	for side: float in [-1.0, 1.0]:
+		var z := ramp.position.y - 0.15 if side < 0.0 else ramp.end.y + 0.15
+		geo.box(concrete, Vector3(ramp.size.x, 0.12 - drop, 0.3), Vector3(middle.x, (0.12 + drop) / 2, z))
+		var from := Vector3(ramp.position.x + 1.0, 0.1, z)
+		var to := Vector3(ramp.end.x, 0.1, z)
+		for y: float in [0.5, 1.0]:
+			geo.rod(steel, 0.022, from + Vector3.UP * y, to + Vector3.UP * y, 8)
+		for i in 11:
+			var at := from.lerp(to, i / 10.0)
+			geo.rod(steel, 0.022, at, at + Vector3.UP, 8)
+		Geo.collider(body, Vector3(ramp.size.x, 1.2, 0.3), Vector3(middle.x, 0.6, z), "Rail")
+	# Bordstein am Südrand bis zum Gefälle
+	var width := ramp.position.x - SOUTH_YARD.position.x
+	geo.box(concrete, Vector3(width, 0.14, 0.2), Vector3(SOUTH_YARD.position.x + width / 2, 0.04, SOUTH_YARD.end.y))
+	# Insel: Rasen im Bordstein
+	var at := Vector3(ISLAND.get_center().x, 0, ISLAND.get_center().y)
+	geo.box(concrete, Vector3(ISLAND.size.x, 0.16, ISLAND.size.y), at + Vector3.UP * 0.04, Vector3.ZERO, 0.03)
+	var green := Vector2(ISLAND.size.x - 0.5, ISLAND.size.y - 0.5)
+	var sheet := Geo.new()
+	sheet.sheet(_grass(), green, at + Vector3.UP * 0.13, Vector3(-90, 0, 0))
+	sheet.instance(self, "Island").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Geo.collider(body, Vector3(ISLAND.size.x, 0.2, ISLAND.size.y), at + Vector3.UP * 0.02, "Island")
+	# Stellplätze am Südrand, die Autos stehen mit der Nase zum Bordstein
+	for i in int(SOUTH_BAYS.z) + 1:
+		geo.box(line, Vector3(0.12, 0.004, 5.0), Vector3(SOUTH_BAYS.x + (i - 0.5) * SOUTH_BAYS.y, 0.0, SOUTH_YARD.end.y - 2.7))
+
+
+func _grass() -> ShaderMaterial:
+	var look := ShaderMaterial.new()
+	look.shader = load("res://assets/shaders/grass.gdshader")
+	look.set_shader_parameter("grass", load("res://assets/textures/grass_diff.jpg"))
+	look.set_shader_parameter("bumps", load("res://assets/textures/grass_nor.jpg"))
+	look.set_shader_parameter("patches", load("res://assets/textures/floor_stains.jpg"))
+	return look
+
+
 func _build_road_signs() -> void:
 	var geo := Geo.new()
 	var line := Geo.material(Color(0.8, 0.8, 0.77), 0.8)
@@ -183,21 +243,20 @@ func _build_road_signs() -> void:
 	var red := Geo.material(Color(0.6, 0.015, 0.02), 0.45)
 	var body := _body()
 	var stop := Truck.GIVE_WAY + 0.5
-	geo.box(line, Vector3(3.6, 0.004, 0.5), Vector3(-2.0, 0.0, stop))
-	for i in 4:
-		geo.box(line, Vector3(0.14, 0.004, 1.6), Vector3(0, 0.0, stop - 1.5 - i * 3.6))
-	var post := Vector3(-4.9, 0, stop)
-	geo.cylinder(steel, 0.035, 2.7, post + Vector3.UP * 1.35)
-	for ring: Array in [[white, 0.44, 0.0], [red, 0.41, 0.008]]:
-		# Achteck mit gerader Oberkante
-		var turned := Basis(Vector3.BACK, PI / 8) * Basis(Vector3.RIGHT, PI / 2)
-		geo.append(ring[0], Geo._cylinder(ring[1], ring[1], 0.02, 8), Transform3D(turned, post + Vector3(0, 2.4, -0.05 - ring[2])), turned)
-	Geo.sign_text(self, "STOP", post + Vector3(0, 2.4, -0.075), Lettering.GATE, Color(0.95, 0.95, 0.93), 180.0)
-	Geo.collider(body, Vector3(0.12, 2.8, 0.12), post + Vector3.UP * 1.4)
+	for drive: float in [DRIVE_X, RING_EAST]:
+		geo.box(line, Vector3(3.2, 0.004, 0.5), Vector3(drive - 1.8, 0.0, stop))
+		var post := Vector3(drive - 4.3, 0, stop)
+		geo.cylinder(steel, 0.035, 2.7, post + Vector3.UP * 1.35)
+		for ring: Array in [[white, 0.44, 0.0], [red, 0.41, 0.008]]:
+			# Achteck mit gerader Oberkante
+			var turned := Basis(Vector3.BACK, PI / 8) * Basis(Vector3.RIGHT, PI / 2)
+			geo.append(ring[0], Geo._cylinder(ring[1], ring[1], 0.02, 8), Transform3D(turned, post + Vector3(0, 2.4, -0.05 - ring[2])), turned)
+		Geo.sign_text(self, "STOP", post + Vector3(0, 2.4, -0.075), Lettering.GATE, Color(0.95, 0.95, 0.93), 180.0)
+		Geo.collider(body, Vector3(0.12, 2.8, 0.12), post + Vector3.UP * 1.4)
 	# Wegweiser für beide Richtungen, je am rechten Rand
 	var board := Geo.material(Color(0.95, 0.62, 0.02), 0.5)
 	for way: float in [-1.0, 1.0]:
-		var at := Vector3(-way * 34.0, 0, PUBLIC_ROAD + way * 5.6)
+		var at := Vector3(DRIVE_X - way * 34.0, 0, PUBLIC_ROAD + way * 5.6)
 		for x: float in [-0.9, 0.9]:
 			geo.cylinder(steel, 0.045, 2.6, at + Vector3(0, 1.3, x))
 			Geo.collider(body, Vector3(0.14, 2.6, 0.14), at + Vector3(0, 1.3, x))
@@ -217,7 +276,7 @@ func _build_road_signs() -> void:
 				var x := i * 25.0 + 12.5
 				var yard := road == NORTH_ROAD and side < 0.0 and NEIGHBOURS.slice(0, 2).any(func(entry: Array) -> bool:
 					return absf(x - entry[0].x) < entry[1].x / 2 + 1.0)
-				if yard or (road == PUBLIC_ROAD and absf(x) < 20.0):
+				if yard or (road == PUBLIC_ROAD and (absf(x - DRIVE_X) < 6.0 or absf(x - RING_EAST) < 6.0)):
 					continue
 				var at := Vector3(x, 0, road + side * 4.6)
 				geo.box(white, Vector3(0.12, 1.0, 0.1), at + Vector3.UP * 0.5, Vector3.ZERO, 0.02)
@@ -400,7 +459,6 @@ static func earth(area: Rect2, color: Color, growth: float, rows := 1.0) -> Shad
 	return look
 
 
-## Drei Firmenfahnen hinter dem Hofzaun, in der Achse des großen Tors.
 ## Laternen an der Ringstraße. Nachts leuchten sie.
 func _build_street_lamps() -> void:
 	const TALL := 7.2
@@ -410,7 +468,8 @@ func _build_street_lamps() -> void:
 	var body := _body()
 	for side: float in [-1.0, 1.0]:
 		var geo := Geo.new()
-		for z: float in [-10.0, 12.0, 34.0, 56.0]:
+		# Im Westen steht nur eine, zwischen Hof und Parkplatz.
+		for z: float in ([52.0] if side < 0.0 else [-32.0, -10.0, 12.0, 34.0, 56.0]):
 			var at := Vector3(ring_x(side) - side * (ROAD_WIDTH / 2 + 0.8), 0, z)
 			var head := at + Vector3(side * 1.7, TALL + 0.25, 0)
 			geo.cylinder(foot, 0.2, 0.24, at + Vector3.UP * 0.1)
@@ -423,27 +482,31 @@ func _build_street_lamps() -> void:
 			_spot(head + Vector3.DOWN * 0.1, -90, 44, 14, Color(1.0, 0.82, 0.56))
 		geo.instance(self, "StreetLamps")
 	# Flutlicht von der Hallenwand auf den Hof
+	var docks := Node3D.new()
+	docks.transform = Hall.DOCKS
+	add_child(docks)
 	for x: float in [-15.0, 0.0, 15.0]:
-		_spot(Vector3(x, 6.6, Hall.NORTH - 0.8), -42, 62, 30, Color(0.95, 0.96, 1.0))
+		_spot(Vector3(x, 6.6, Hall.FRONT - 0.8), -42, 62, 30, Color(0.95, 0.96, 1.0), 16.0, docks)
 	# Warmes Licht aus den Leuchten neben jedem Tor, an der Wand entlang nach unten
 	for x: float in Hall.INBOUND_GATES + Hall.outbound_gates():
 		for side: float in [-1.5, 1.5]:
-			_spot(Vector3(x + side, 4.4, Hall.NORTH - 0.75), -84, 50, 6.5, Color(1.0, 0.78, 0.5), 7.0)
+			_spot(Vector3(x + side, 4.4, Hall.FRONT - 0.75), -84, 50, 6.5, Color(1.0, 0.78, 0.5), 7.0, docks)
 
 
 ## Flutlichtmasten an Hof, Parkplatz und Aufliegerplatz: [Fuß, worauf sie zielen].
 const MASTS := [
-	[Vector3(-20, 0, Hall.NORTH - 40.4), Vector3(-9, 0, Hall.NORTH - 20)], [Vector3(20, 0, Hall.NORTH - 40.4), Vector3(9, 0, Hall.NORTH - 20)],
-	[Vector3(-51, 0, -5.5), Vector3(-51, 0, 12)], [Vector3(65, 0, -5.5), Vector3(64, 0, 13)],
+	[Vector3(-80.4, 0, 36), Vector3(-60, 0, 25)], [Vector3(-80.4, 0, -4), Vector3(-60, 0, 7)],
+	[Vector3(-88, 0, 50.3), Vector3(-88, 0, 68)], [Vector3(65, 0, -5.5), Vector3(64, 0, 13)],
 ]
 
 
 ## Laternen an der Landstraße, der Ausfahrt und den Plätzen: Fuß (x, z) und Richtung des Auslegers in Grad.
 const ROAD_LAMPS := [
-	[Vector2(-100, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-70, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-40, PUBLIC_ROAD - 5.6), 180.0],
-	[Vector2(-11, PUBLIC_ROAD - 5.6), 180.0], [Vector2(20, PUBLIC_ROAD - 5.6), 180.0], [Vector2(50, PUBLIC_ROAD - 5.6), 180.0],
-	[Vector2(80, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-5.6, 76), -90.0],
-	[Vector2(-59, 30.9), 0.0], [Vector2(-44, 30.9), 0.0], [Vector2(65, 42.9), 0.0],
+	[Vector2(-100, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-61, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-40, PUBLIC_ROAD - 5.6), 180.0],
+	[Vector2(-11, PUBLIC_ROAD - 5.6), 180.0], [Vector2(20, PUBLIC_ROAD - 5.6), 180.0], [Vector2(57, PUBLIC_ROAD - 5.6), 180.0],
+	[Vector2(80, PUBLIC_ROAD - 5.6), 180.0], [Vector2(-50, 74), 0.0],
+	[Vector2(-14, 64.3), 0.0], [Vector2(1.5, 66.5), 180.0],
+	[Vector2(-81, 86.1), 0.0], [Vector2(65, 42.9), 0.0],
 ]
 
 
@@ -488,12 +551,14 @@ func _build_masts() -> void:
 		var geo := Geo.new()
 		geo.cylinder(foot, 0.38, 0.5, at + Vector3.UP * 0.2)
 		geo.cylinder(steel, 0.17, TALL, at + Vector3.UP * TALL / 2, Vector3.ZERO, 0.09)
-		geo.box(steel, Vector3(2.6, 0.12, 0.12), top)
 		# Drei Strahler, die nach unten auf den Platz blicken
-		var tilt := rad_to_deg(atan2(way.y, absf(way.z)))
-		var turn := 180.0 if way.z > 0.0 else 0.0
+		var level := Vector3(way.x, 0, way.z)
+		var tilt := rad_to_deg(atan2(way.y, level.length()))
+		var turn := rad_to_deg(atan2(-way.x, -way.z))
+		var facing := Basis(Vector3.UP, deg_to_rad(turn))
+		geo.box(steel, Vector3(2.6, 0.12, 0.12), top, Vector3(0, turn, 0))
 		for x: float in [-0.95, 0.0, 0.95]:
-			var head := top + Vector3(x, 0.12, signf(way.z) * 0.16)
+			var head := top + facing * Vector3(x, 0.12, -0.16)
 			geo.box(steel, Vector3(0.72, 0.5, 0.16), head, Vector3(tilt, turn, 0), 0.03)
 			geo.box(lens, Vector3(0.62, 0.4, 0.02), head + way.normalized() * 0.09, Vector3(tilt, turn, 0))
 		geo.instance(self, "Mast")
@@ -542,7 +607,7 @@ static func headlights(parent: Node3D, at: Vector3) -> Node3D:
 	return mount
 
 
-func _spot(at: Vector3, tilt: float, angle: float, reach: float, color: Color, energy := 16.0) -> void:
+func _spot(at: Vector3, tilt: float, angle: float, reach: float, color: Color, energy := 16.0, parent: Node3D = self) -> void:
 	var light := SpotLight3D.new()
 	light.position = at
 	light.rotation_degrees.x = tilt
@@ -552,9 +617,10 @@ func _spot(at: Vector3, tilt: float, angle: float, reach: float, color: Color, e
 	light.spot_angle = angle
 	light.spot_attenuation = 0.8
 	Daylight.lamp(light)
-	add_child(light)
+	parent.add_child(light)
 
 
+## Drei Firmenfahnen hinter dem Hofzaun, in der Achse des großen Tors.
 func _build_flags() -> void:
 	var metal := Geo.material(Color(0.8, 0.81, 0.82), 0.3, 0.8)
 	var concrete := Geo.textured("concrete", Color(0.7, 0.7, 0.68), 0.5, 1.0, 0.0, true)
@@ -565,7 +631,7 @@ func _build_flags() -> void:
 	cloth.subdivide_depth = 6
 	var geo := Geo.new()
 	for i in 3:
-		var at := Vector3(-4.6 + i * 4.0, 0, Hall.NORTH - 43.0)
+		var at := Hall.from_docks(Vector3(-4.6 + i * 4.0, 0, Hall.FRONT - 43.0))
 		geo.cylinder(concrete, 0.32, 0.24, at + Vector3(0, 0.08, 0), Vector3.ZERO, -1.0, 20)
 		geo.cylinder(metal, 0.07, 9.0, at + Vector3(0, 4.5, 0), Vector3.ZERO, 0.04, 14)
 		geo.sphere(metal, 0.09, at + Vector3(0, 9.05, 0))
@@ -681,18 +747,22 @@ func _build_cars() -> void:
 	rng.seed = 8
 	var shade := Geo.shade()
 	var body := _body()
+	var bays: Array[Vector3] = []
 	for side: float in [-1.0, 1.0]:
 		for i in 10:
-			if rng.randf() < 0.35:
-				continue
-			var sort := SORTS[rng.randi() % SORTS.size()]
-			var parked := CarModel.make(sort, CarModel.COLORS[rng.randi() % CarModel.COLORS.size()], rng.randf_range(0.1, 0.9))
-			parked.position = Vector3(PARKING.position.x + 2.55 + i * 2.7 + rng.randf_range(-0.12, 0.12), 0,
-					PARKING.get_center().y + side * 14.0 + rng.randf_range(-0.25, 0.25))
-			parked.rotation.y = (PI if rng.randf() < 0.3 else 0.0) + rng.randf_range(-0.02, 0.02)
-			add_child(parked)
-			_shade.sheet(shade, Vector2(3.0, 6.0), parked.position + Vector3(0, 0.012, 0), Vector3(-90, 0, 0))
-			Geo.collider(body, Vector3(1.8, 1.4, CarModel.length_of(sort)), parked.position + Vector3(0, 0.7, 0), "Car")
+			bays.append(Vector3(PARKING.position.x + 2.55 + i * 2.7, 0, PARKING.get_center().y + side * 14.0))
+	for i in int(SOUTH_BAYS.z):
+		bays.append(Vector3(SOUTH_BAYS.x + i * SOUTH_BAYS.y, 0, SOUTH_YARD.end.y - 2.8))
+	for bay in bays:
+		if rng.randf() < 0.35:
+			continue
+		var sort := SORTS[rng.randi() % SORTS.size()]
+		var parked := CarModel.make(sort, CarModel.COLORS[rng.randi() % CarModel.COLORS.size()], rng.randf_range(0.1, 0.9))
+		parked.position = bay + Vector3(rng.randf_range(-0.12, 0.12), 0, rng.randf_range(-0.25, 0.25))
+		parked.rotation.y = (PI if rng.randf() < 0.3 else 0.0) + rng.randf_range(-0.02, 0.02)
+		add_child(parked)
+		_shade.sheet(shade, Vector2(3.0, 6.0), parked.position + Vector3(0, 0.012, 0), Vector3(-90, 0, 0))
+		Geo.collider(body, Vector3(1.8, 1.4, CarModel.length_of(sort)), parked.position + Vector3(0, 0.7, 0), "Car")
 
 
 func _body() -> StaticBody3D:
@@ -732,16 +802,25 @@ static func wheel_pair(geo: Geo, radius: float, out: float, width: float, at := 
 
 ## Frei von Straßen, Parkplatz, Hof und Nachbarhallen?
 static func _is_free(at: Vector2) -> bool:
-	if Rect2(-42, -64, 100, 136).has_point(at) or PARKING.grow(4.0).has_point(at) or TRAILER_LOT.grow(4.0).has_point(at) or Wing.PLOT.grow(4.0).has_point(at):
+	if Rect2(-84, -64, 142, 152).has_point(at) or PARKING.grow(4.0).has_point(at) or TRAILER_LOT.grow(4.0).has_point(at) or Wing.PLOT.grow(4.0).has_point(at):
 		return false
 	if FIELDS.any(func(field: Array) -> bool: return field[0].grow(3.0).has_point(at)):
 		return false
-	if absf(at.y - PUBLIC_ROAD) < 8.0 or absf(at.y - NORTH_ROAD) < 8.0 or (absf(at.x) < 8.0 and at.y > 60.0):
+	if absf(at.y - PUBLIC_ROAD) < 8.0 or absf(at.y - NORTH_ROAD) < 8.0:
 		return false
 	return not NEIGHBOURS.any(func(entry: Array) -> bool:
 		var size: Vector3 = entry[1]
 		var half := (Vector2(size.z, size.x) if absf(entry[2]) == 90.0 else Vector2(size.x, size.z)) / 2 + Vector2(9, 9)
 		return Rect2(entry[0] - half, half * 2).has_point(at))
+
+
+func _plant(at: Vector2, size: float, sort: int, rng: RandomNumberGenerator, shade: Material, body: StaticBody3D, fields: Dictionary) -> void:
+	var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * rng.randf_range(0.9, 1.15), size))
+	_shade.sheet(shade, Vector2.ONE * 6.6 * size, Vector3(at.x, 0.15 if ISLAND.has_point(at) else 0.02, at.y), Vector3(-90, 0, 0))
+	Geo.collider(body, Vector3(0.36, 3.0, 0.36) * size, Vector3(at.x, 1.5 * size, at.y), "Tree")
+	var tint := Color.WHITE.lerp(Color(1.25, 1.02, 0.6), rng.randf() * 0.8) * rng.randf_range(0.8, 1.1)
+	var field := Vector3i(floori(at.x / TREE_FIELD), floori(at.y / TREE_FIELD), sort)
+	fields.get_or_add(field, []).append([Transform3D(basis, Vector3(at.x, -0.05, at.y)), tint])
 
 
 func _build_trees() -> void:
@@ -761,13 +840,9 @@ func _build_trees() -> void:
 		if not _is_free(at) or spots.any(func(other: Vector2) -> bool: return other.distance_to(at) < 4.6):
 			continue
 		spots.append(at)
-		var size := rng.randf_range(0.8, 1.35)
-		var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * rng.randf_range(0.9, 1.15), size))
-		_shade.sheet(shade, Vector2.ONE * 6.6 * size, Vector3(at.x, 0.02, at.y), Vector3(-90, 0, 0))
-		Geo.collider(body, Vector3(0.36, 3.0, 0.36) * size, Vector3(at.x, 1.5 * size, at.y), "Tree")
-		var tint := Color.WHITE.lerp(Color(1.25, 1.02, 0.6), rng.randf() * 0.8) * rng.randf_range(0.8, 1.1)
-		var field := Vector3i(floori(at.x / TREE_FIELD), floori(at.y / TREE_FIELD), spots.size() % 3)
-		fields.get_or_add(field, []).append([Transform3D(basis, Vector3(at.x, -0.05, at.y)), tint])
+		_plant(at, rng.randf_range(0.8, 1.35), spots.size() % 3, rng, shade, body, fields)
+	for i in ISLAND_TREES.size():
+		_plant(ISLAND_TREES[i], 0.62 + 0.08 * (i % 2), i % 3, rng, shade, body, fields)
 	var models: Array[ArrayMesh] = [_tree(0), _tree(1), _tree(2)]
 	for field: Vector3i in fields:
 		var trees: Array = fields[field]

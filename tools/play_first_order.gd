@@ -154,7 +154,7 @@ func _run() -> void:
 	if "einstapel" in args:
 		_game.hall.keep_aside(false)
 	# Ohne Personal kennt noch niemand die Wege zu Fuß.
-	_game.crew._grid.scan(_game.hall.floor_rect())
+	_game.crew._grid.scan(Hall.room_rect())
 	if "regal" in args:
 		# Gleich mit Regalware anfangen, statt erst das Obst zu verladen.
 		_game.orders.clear()
@@ -431,7 +431,7 @@ func _walk(step: Dictionary) -> void:
 		return
 	_idle = 0
 	_gets_on -= 1
-	if _gets_on > 0 and tr("%s fahren") % "Ameise" in _player.prompt():
+	if _gets_on > 0 and (tr("%s fahren") % "Ameise" in _player.prompt() or tr("E  %s führen") % Words.inside("Hand-Ameise") in _player.prompt()):
 		_gets_on = 0
 		_tap("X" if _pad else "E", 3)
 		return
@@ -599,6 +599,9 @@ func _means(step: Dictionary) -> bool:
 	# Beim Stapler nennt der Schritt die Ware, für die er gebraucht wird, der Hinweis aber das Fahrzeug.
 	if step.sign == &"stapler":
 		return tr("%s fahren") % tr("Gabelstapler") in text
+	# An der Hand-Ameise geht man nur, dort heißt es „führen“.
+	if step.sign == &"bt" and tr("E  %s führen").trim_prefix("E  ") % Words.inside("Hand-Ameise") in text:
+		return true
 	var wanted := "E  %s abstellen   ·   %s%s" if step.sign == &"abstellen" else "E  %s zurücknehmen   ·   %s%s" if step.get("wrong", false) else "E  %s nehmen   ·   %s%s" if step.good != &"" else "E  %s fahren"
 	# Derselbe Satz, den das Spiel schreibt, in der eingestellten Sprache; ohne Taste und ohne das, was dahinter steht.
 	var words := tr(wanted).trim_prefix("E  ").get_slice("   ·   ", 0)
@@ -645,48 +648,36 @@ func _drive(step: Dictionary) -> void:
 	if not fork:
 		_steer_to(_next_point(step.at), false)
 		return
-	# Der quer gestellte Stapel: auf der Seite, auf der man ist, die Nase von ihm weg drehen, dann gerade zurück.
-	if step.sign == &"palette" and step.at.is_equal_approx(Hall.EMPTY_ASIDE):
-		var from: Vector3 = vehicle.global_position - step.at
-		if not _lined_up and vehicle.global_position.z < step.at.z - 2.0:
-			_end = 1.0 if from.x > 0.0 else -1.0
-		if not _lined_up:
-			var skew := absf(wrapf(vehicle.global_rotation.y + _end * PI / 2, -PI, PI))
-			_lined_up = skew < 0.4 and from.x * _end > 1.8 and (absf(from.z) < 1.4 or from.x * _end > 6.0)
-			_steer_to(step.at + Vector3(_end * maxf(from.x * _end + 2.0, 4.0), 0, 0), false)
-			return
-		if from.x * _end < 1.6 and absf(from.z) > 0.6:
-			_lined_up = false
-		_steer_to(step.at + Vector3(_end * maxf(from.x * _end - 3.0, -2.0), 0, 0), true)
-		return
-	# Mit der Gabel voran: südlich davon Anlauf nehmen, dann gerade zurück.
-	var run: float = _once(&"anlauf", [step.at.snapped(Vector3.ONE * 0.1), _frame / 300], _run_up.bind(step.at))
-	var start: Vector3 = step.at + Vector3(0, 0, run)
+	# Mit der Gabel voran: vor den Toren (Osten) Anlauf nehmen, dann gerade zurück. Gerechnet im Maß der Tore, siehe Hall.DOCKS.
+	var goal: Vector3 = Hall.DOCKS.affine_inverse() * step.at
+	var at: Vector3 = Hall.DOCKS.affine_inverse() * vehicle.global_position
+	var run: float = _once(&"anlauf", [step.at.snapped(Vector3.ONE * 0.1), _frame / 300], _run_up.bind(goal))
+	var start := goal + Vector3(0, 0, run)
 	if not _lined_up:
-		var near := vehicle.global_position.distance_to(start)
-		var straight := absf(wrapf(vehicle.global_rotation.y - PI, -PI, PI))
-		_lined_up = near < 2.5 and straight < 0.6 or vehicle.global_position.z > start.z - 2.0 and absf(vehicle.global_position.x - start.x) < 1.2 and straight < 0.5
+		var near := at.distance_to(start)
+		var straight := absf(wrapf(vehicle.global_rotation.y - Hall.DOCKS.basis.get_euler().y - PI, -PI, PI))
+		_lined_up = near < 2.5 and straight < 0.6 or at.z > start.z - 2.0 and absf(at.x - start.x) < 1.2 and straight < 0.5
 		if not _lined_up:
-			var gate: Vector3 = step.at + Vector3(0, 0, minf(4.0, run - 1.0))
+			var gate := goal + Vector3(0, 0, minf(4.0, run - 1.0))
 			# Schief angekommen: noch eine Runde.
 			if _at_gate and near < 1.8 and straight > 1.0:
 				_at_gate = false
-			_at_gate = _at_gate or vehicle.global_position.distance_to(gate) < 2.0
-			_steer_to(_next_point(start if _at_gate else gate), false)
+			_at_gate = _at_gate or at.distance_to(gate) < 2.0
+			_steer_to(_next_point(Hall.DOCKS * (start if _at_gate else gate)), false)
 			return
-	var at := vehicle.global_position
-	_steer_to(Vector3(step.at.x, 0, maxf(at.z - 3.0, step.at.z - 2.0)), true)
+	_steer_to(Hall.DOCKS * Vector3(goal.x, 0, maxf(at.z - 3.0, goal.z - 2.0)), true)
 
 
-## So viel Anlauf ist südlich davon Platz: 9 m auf freier Fläche, in einer Gasse bis kurz vor das nächste Regal.
+## So viel Anlauf ist davor Platz: 9 m auf freier Fläche, in einer Gasse bis kurz vor das nächste Regal.
+## at im Maß der Tore.
 func _run_up(at: Vector3) -> float:
 	var free := 9.0
 	for side: float in [-0.6, 0.0, 0.6]:
-		var ray := PhysicsRayQueryParameters3D.create(Vector3(at.x + side, 0.5, at.z + 1.0), Vector3(at.x + side, 0.5, at.z + 11.0), Layers.SOLID)
+		var ray := PhysicsRayQueryParameters3D.create(Hall.DOCKS * Vector3(at.x + side, 0.5, at.z + 1.0), Hall.DOCKS * Vector3(at.x + side, 0.5, at.z + 11.0), Layers.SOLID)
 		ray.exclude = [_player.vehicle.get_rid(), _player.vehicle.load_pallet.get_rid()] if _player.vehicle.load_pallet else [_player.vehicle.get_rid()]
 		var hit := _player.get_world_3d().direct_space_state.intersect_ray(ray)
 		if hit:
-			free = minf(free, hit.position.z - at.z - 1.6)
+			free = minf(free, (Hall.DOCKS.affine_inverse() * (hit.position as Vector3)).z - at.z - 1.6)
 	return maxf(free, 3.0)
 
 

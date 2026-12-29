@@ -283,6 +283,7 @@ func _show_bar(amount: float) -> void:
 	var size := Crew.tag_size(tag)
 	_bar_look.render_priority = tag.render_priority
 	_bar_look.set_shader_parameter("fields", colors)
+	_bar_look.set_shader_parameter("count", colors.size())
 	_bar_look.set_shader_parameter("size", Vector2(maxf(size.x, BARE if tag.text == "" else 1.5), BAR - 0.06))
 	_bar_look.set_shader_parameter("drop", size.y / 2 + BAR / 2 - 0.06 - _lift)
 

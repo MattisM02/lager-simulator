@@ -4,22 +4,50 @@ extends SceneTree
 
 ## Ort des Auges, Blickziel, Bildwinkel
 const VIEWS := {
-	"lagerraum": [Vector3(31.1, 1.65, 3.9), Vector3(26.0, 0.9, 0.4), 78.0],
-	"lagerraum_tuer": [Vector3(25.4, 1.65, 0.2), Vector3(30.6, 0.9, 3.4), 78.0],
-	"vorrat": [Vector3(35.3, 1.65, 4.6), Vector3(40.6, 0.9, 5.4), 78.0],
-	"vorrat_tuer": [Vector3(40.9, 1.65, 5.2), Vector3(35.4, 0.9, 5.4), 78.0],
-	"herren": [Vector3(31.0, 1.65, 12.6), Vector3(26.4, 0.9, 7.6), 80.0],
-	"herren_becken": [Vector3(26.2, 1.65, 9.4), Vector3(29.4, 1.0, 4.8), 78.0],
-	"herren_bank": [Vector3(27.0, 1.65, 9.6), Vector3(29.4, 0.8, 13.6), 78.0],
-	"damen": [Vector3(35.4, 1.65, -0.8), Vector3(39.4, 0.9, -3.8), 80.0],
-	"damen_becken": [Vector3(36.4, 1.65, -3.9), Vector3(40.0, 0.9, 0.0), 78.0],
-	"wc": [Vector3(35.4, 1.65, 1.8), Vector3(40.4, 0.95, 1.6), 78.0],
-	"wc_becken": [Vector3(38.9, 1.65, 1.95), Vector3(35.9, 0.95, 2.5), 80.0],
-	"wc_kabine": [Vector3(37.7, 1.65, 2.3), Vector3(39.6, 1.0, 1.2), 80.0],
-	"herren_ecke": [Vector3(26.6, 1.3, 12.4), Vector3(24.7, 0.2, 13.6), 70.0],
-	"flur": [Vector3(33.2, 1.65, 12.0), Vector3(33.2, 1.4, 0.0), 75.0],
-	"halle": [Vector3(20.0, 1.7, -4.0), Vector3(30.0, 1.4, -4.0), 75.0],
-	"oben": [Vector3(33.0, 24.0, 8.0), Vector3(33.0, 0.0, 3.9), 60.0],
+	"lagerraum_sued": [Vector3(20.0, 1.2, 49.6), Vector3(20.0, 0.0, 51.8), 60.0],
+	"lagerraum": [Vector3(23.4, 1.65, 51.4), Vector3(18.4, 0.9, 47.6), 78.0],
+	"lagerraum_nord": [Vector3(16.9, 1.65, 46.8), Vector3(22.4, 0.9, 50.6), 78.0],
+	"vorrat": [Vector3(29.9, 1.65, 40.5), Vector3(38.0, 0.9, 40.8), 78.0],
+	"vorrat_tuer": [Vector3(41.2, 1.65, 40.6), Vector3(33.0, 0.9, 40.2), 78.0],
+	"herren": [Vector3(30.0, 1.65, 24.6), Vector3(37.0, 0.9, 20.5), 80.0],
+	"herren_ost": [Vector3(41.2, 1.65, 25.6), Vector3(33.0, 0.9, 19.0), 78.0],
+	"herren_becken": [Vector3(34.2, 1.65, 22.0), Vector3(29.6, 1.0, 19.0), 78.0],
+	"damen": [Vector3(30.0, 1.65, 30.5), Vector3(37.0, 0.9, 30.8), 80.0],
+	"damen_ost": [Vector3(41.2, 1.65, 28.4), Vector3(33.0, 0.9, 33.0), 78.0],
+	"wc": [Vector3(30.0, 1.65, 36.5), Vector3(38.0, 0.95, 36.3), 78.0],
+	"wc_ost": [Vector3(41.2, 1.65, 37.0), Vector3(33.0, 0.95, 36.4), 78.0],
+	"flur": [Vector3(26.9, 1.65, 47.0), Vector3(27.1, 1.4, 34.0), 75.0],
+	"flur_nord": [Vector3(27.0, 1.65, 24.0), Vector3(26.7, 1.2, 17.0), 75.0],
+	"flur_sued": [Vector3(26.9, 1.65, 31.0), Vector3(27.2, 1.4, 45.0), 75.0],
+	"vorraum": [Vector3(24.0, 1.65, 54.2), Vector3(20.2, 1.0, 52.9), 80.0],
+	"kantine": [Vector3(30.0, 1.65, 51.2), Vector3(37.0, 1.1, 48.0), 80.0],
+	"kantine_ost": [Vector3(41.2, 1.65, 52.6), Vector3(32.0, 1.0, 47.6), 80.0],
+	"automaten": [Vector3(32.6, 1.65, 49.0), Vector3(32.8, 1.1, 46.9), 80.0],
+	"kaffee": [Vector3(34.6, 1.65, 48.3), Vector3(34.7, 1.05, 46.9), 70.0],
+	"ausgabe": [Vector3(39.0, 1.65, 48.7), Vector3(40.0, 1.1, 46.8), 78.0],
+	"kueche": [Vector3(30.2, 1.65, 45.6), Vector3(36.0, 1.0, 43.6), 80.0],
+	"kueche_ost": [Vector3(41.2, 1.65, 45.6), Vector3(35.0, 1.0, 44.0), 80.0],
+	"buero": [Vector3(23.3, 5.65, 51.0), Vector3(19.1, 4.9, 43.0), 80.0],
+	"buero_sued": [Vector3(17.0, 5.65, 38.2), Vector3(21.0, 4.9, 48.0), 80.0],
+	"buero_ecke": [Vector3(19.9, 5.65, 47.6), Vector3(23.5, 4.9, 51.2), 78.0],
+	"schreibtisch": [Vector3(13.3, 5.6, 41.6), Vector3(11.0, 4.8, 40.8), 65.0],
+	"sofa": [Vector3(13.8, 5.6, 40.6), Vector3(16.0, 4.6, 37.4), 70.0],
+	"darunter": [Vector3(20.9, 1.7, 37.6), Vector3(19.9, 1.0, 46.0), 80.0],
+	"darunter_west": [Vector3(20.5, 1.7, 39.6), Vector3(16.6, 0.2, 40.6), 70.0],
+	"darunter_bank": [Vector3(20.6, 1.65, 43.2), Vector3(20.0, 1.0, 46.0), 78.0],
+	"darunter_ost": [Vector3(18.0, 1.7, 41.0), Vector3(23.4, 0.7, 45.2), 78.0],
+	"treppe": [Vector3(9.6, -1.35, 55.8), Vector3(17.0, 0.4, 53.2), 78.0],
+	"podest": [Vector3(14.0, 0.6, 53.8), Vector3(19.4, 1.4, 53.4), 75.0],
+	"becken_an": [Vector3(32.2, 1.6, 20.6), Vector3(29.6, 0.9, 19.6), 62.0],
+	"automat_an": [Vector3(31.7, 1.6, 48.4), Vector3(31.6, 1.0, 47.2), 72.0],
+	"kaffee_an": [Vector3(34.2, 1.6, 47.75), Vector3(34.1, 1.15, 47.0), 60.0],
+	"wasser_an": [Vector3(35.1, 1.5, 47.9), Vector3(35.08, 1.0, 47.0), 60.0],
+	"presse_an": [Vector3(15.6, 1.65, 49.4), Vector3(16.1, 1.3, 51.4), 75.0],
+	"kantine_dunkel": [Vector3(30.0, 1.65, 51.2), Vector3(37.0, 1.1, 48.0), 80.0],
+	"buero_dunkel": [Vector3(23.3, 5.65, 51.0), Vector3(19.1, 4.9, 43.0), 80.0],
+	"halle": [Vector3(16.0, 1.7, 24.5), Vector3(30.0, 1.4, 24.5), 75.0],
+	"halle_buero": [Vector3(10.0, 1.7, 29.0), Vector3(19.0, 2.8, 40.0), 75.0],
+	"oben": [Vector3(26.0, 32.0, 44.0), Vector3(26.0, 0.0, 38.0), 60.0],
 }
 
 
@@ -54,13 +82,24 @@ func _run() -> void:
 		game.set_process(title != "oben")
 		game.hall.set_open(1.0 if title == "oben" else 0.0)
 		await create_timer(1.6).timeout
+		for thing: Usable in get_nodes_in_group(Usable.GROUP):
+			var on: bool = title.ends_with("_an") and not thing is RoomThings.Stall and not thing is RoomThings.Switch or title.ends_with("_dunkel") and thing is RoomThings.Switch
+			var stays := thing.lasts > 0.0 or thing is RoomThings.Switch
+			if stays and thing.is_on() != on or not stays and on:
+				thing._bump()
 		# Abwechselnd ohne und mit RoomDetails, davon das schnellste Fünftel: So stört andere Last auf dem Rechner kaum.
-		var details := game.find_children("RoomDetails", "", true, false)[0] as Node3D
+		var details := game.find_children("RoomDetails", "", true, false)[0] as RoomDetails
+		var below := game.find_children("Workshop", "", true, false)[0] as Node3D
 		var times := {false: [[], []], true: [[], []]}
 		var counts := {}
 		for turn in 6:
 			var shown := turn % 2 == 1
 			details.visible = shown
+			below.visible = shown
+			# Sonst blendet es die Räume selbst wieder ein.
+			details.set_process(shown)
+			for room in details._rooms:
+				room.node.visible = shown and room.node.visible
 			for i in 8:
 				await process_frame
 			for i in 25:

@@ -230,8 +230,11 @@ func _means(step: Dictionary) -> bool:
 func _next_point(to: Vector3) -> Vector3:
 	var ways := _game.crew._grid
 	if not ways.is_usable():
-		ways.scan(_game.hall.floor_rect())
+		ways.scan(Hall.room_rect())
 	var at := _player.global_position
+	# Auf Parkplatz und Treppe gibt es kein Raster, dort führt der Wegweiser.
+	if Entrance.PIT.grow(0.3).has_point(Vector2(at.x, at.z)):
+		return to
 	if _player.vehicle or not Entrance.covers(at) and at.x < Hall.EAST and at.distance_to(Entrance.HALL_SPOT) > 1.5 and to.y < 0.5:
 		return super(to if to.x < Hall.EAST else Entrance.HALL_SPOT)
 	return to
@@ -312,7 +315,7 @@ func _drive(step: Dictionary) -> void:
 
 
 static func _is_ride(text: String) -> bool:
-	return text.ends_with(" fahren") and not text.ends_with("Hause fahren")
+	return text.ends_with(" führen") or text.ends_with(" fahren") and not text.ends_with("Hause fahren")
 
 
 ## Zwischenziele an Türen und Treppen: einfach darauf zugehen. Leuchtet eine Taste, drücken.

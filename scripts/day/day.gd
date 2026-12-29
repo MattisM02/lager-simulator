@@ -55,6 +55,8 @@ var gifts: Array[StringName] = []
 var rides := true
 var incidents: Incidents
 var bet := Bet.new()
+## Der alte Chef: führt am ersten Tag durchs Lager.
+var tour: Tutorial
 ## Die laufende Heimfahrt
 var _drive: Drive
 var _route: Drive
@@ -66,6 +68,7 @@ var _last := {}
 var _said_end := false
 var _nodding := false
 var _busy := 0.0
+var _skip_held := false
 
 var _game: Game
 var _place: Entrance
@@ -76,12 +79,14 @@ func _init(game: Game) -> void:
 	_game = game
 	meeting = Meeting.new(game)
 	incidents = Incidents.new(game)
+	tour = Tutorial.new(game)
 
 
 func _ready() -> void:
 	_place = _game.entrance
 	add_child(meeting)
 	add_child(incidents)
+	add_child(tour)
 	if _before.is_empty():
 		_count()
 
@@ -152,6 +157,7 @@ func arrive() -> void:
 	_game.player.dress(false)
 	_put(Entrance.CAR_SPOT, Entrance.CAR_YAW)
 	Noises.play(_place, &"car_door", Entrance.CAR + Vector3.UP)
+	tour.new_day(number)
 	began.emit(number)
 
 
@@ -161,6 +167,7 @@ func resume() -> void:
 	# Der Tag gibt die besonderen Tage vor, nicht deren eigene Uhr.
 	_game.progress.variety.clocked = false
 	_apply_focus()
+	tour.resume.call_deferred()
 	match phase:
 		Phase.MEETING:
 			_put(Entrance.CLOCK, Entrance.CLOCK_YAW)
@@ -201,14 +208,15 @@ func _process(delta: float) -> void:
 	match phase:
 		Phase.MORNING:
 			minutes = minf(minutes + delta * (Balance.DAY_START - Balance.DAY_ARRIVE) / Balance.DAY_MORNING, Balance.DAY_START - 1.0)
-			meeting.tick()
+			if not tour.replaces_meeting():
+				meeting.tick()
 		Phase.MEETING:
 			meeting.tick()
 			if not meeting.is_open and _game.player.has_control() and meeting.reached():
 				_open_meeting()
 		Phase.WORK:
 			minutes = minf(minutes + delta * (Balance.DAY_END - Balance.DAY_START) / Balance.DAY_LENGTH, Balance.DAY_LATEST)
-			if _nodding:
+			if _nodding and not tour.replaces_meeting():
 				meeting.tick()
 			if is_over() and not _said_end:
 				_said_end = true
@@ -221,7 +229,10 @@ func _process(delta: float) -> void:
 
 
 func _skip(delta: float) -> void:
-	var can: bool = phase in [Phase.MORNING, Phase.MEETING, Phase.EVENING] and not meeting.is_open and _game.player.has_control() and not _game.curtained and _busy == 0.0 \
+	# Nach dem Überspringen des Rundgangs erst loslassen, sonst kürzt derselbe Druck gleich den Weg ab.
+	if not Input.is_action_pressed(&"skip_way"):
+		_skip_held = false
+	var can: bool = can_skip() and not _skip_held and not meeting.is_open and _game.player.has_control() and not _game.curtained and _busy == 0.0 \
 			and not _game.player.rig.is_arriving()
 	if not can or not Input.is_action_pressed(&"skip_way"):
 		skipping = 0.0
@@ -230,6 +241,10 @@ func _skip(delta: float) -> void:
 	if skipping < 1.0:
 		return
 	skipping = 0.0
+	if tour.is_on():
+		_skip_held = true
+		tour.skip()
+		return
 	if phase == Phase.EVENING:
 		_go_home(rides)
 		return
@@ -243,12 +258,19 @@ func _skip(delta: float) -> void:
 	_put(meeting.spot(), PI / 2)
 
 
+## Gibt es gerade etwas abzukürzen? Im Fahrzeug liegt die Taste auf dem Gamepad zu nah.
+func can_skip() -> bool:
+	return phase in [Phase.MORNING, Phase.MEETING, Phase.EVENING] or phase == Phase.WORK and tour.is_on() and _game.player.vehicle == null
+
+
 func _stamp() -> void:
 	phase = Phase.MEETING
 	minutes = Balance.DAY_START
 	_place.punch()
 	Noises.play(_place, &"punch_clock", Entrance.CLOCK + Vector3.UP * 1.3)
 	stepped.emit(&"stempeln")
+	if tour.replaces_meeting():
+		open_shift(&"normal", Balance.TUTORIAL_FOCUS)
 
 
 func _open_meeting() -> void:
@@ -439,6 +461,10 @@ func _at_hand() -> Array:
 	var player := _game.player
 	if player.vehicle or _busy > 0.0:
 		return []
+	# Was man direkt ansieht, geht vor; der Hinweis ist nur die Taste.
+	var thing := Usable.aimed(player)
+	if thing:
+		return [Usable.NO_TEXT + thing.label, thing.use.bind(player)]
 	for door in _place.doors():
 		if door.reachable(player.global_position) and _faces(door.global_position):
 			return ["E  Tür öffnen", door.open.bind(player.global_position)]
@@ -447,7 +473,7 @@ func _at_hand() -> Array:
 	# Morgens muss man sich umziehen, abends kann man es.
 	if phase == Phase.MORNING and not changed or phase == Phase.EVENING and changed:
 		for spot: Vector3 in [Entrance.MEN_LOCKER, Entrance.WOMEN_LOCKER]:
-			# Nicht durch die Wand: Das Podest der Außentreppe liegt gleich hinter dem Herrenspind.
+			# Nicht durch die Wand: Die beiden Spinde stehen Rücken an Rücken.
 			if _near(spot, REACH) and Entrance._zone(player.global_position) == Entrance._zone(spot):
 				return ["E  Umziehen", _change.bind(spot)]
 	if phase == Phase.MORNING and changed and bet.id != &"" and _near(Entrance.PINBOARD, REACH):
@@ -459,11 +485,11 @@ func _at_hand() -> Array:
 		if can_radio():
 			return ["E  Ansage ändern", radio_used.emit]
 		return ["Heute schon gefunkt", Callable()] if radioed else []
-	if phase == Phase.WORK and _near(Office.TROPHIES + Vector3(0, 0, 0.8), 1.3):
+	if phase == Phase.WORK and _near(Office.TROPHIES - Vector3(0, 0, 0.8), 1.3):
 		return ["E  Meilensteine", trophies_used.emit]
 	if phase == Phase.WORK and player.rig.may_plan.call() and _near(Office.DESK, REACH):
 		return ["E  Planen", player.rig.toggle_plan]
-	if phase == Phase.WORK and _near(Office.BOARD - Vector3(0, 0, 1.4), REACH):
+	if phase == Phase.WORK and _near(Office.BOARD, REACH):
 		return ["E  Ausbauen", board_used.emit]
 	if _near(Entrance.CLOCK, REACH):
 		if phase == Phase.MORNING:
@@ -485,6 +511,7 @@ func take_bet() -> void:
 
 ## Beim Fahren oder Stapeln ist etwas passiert.
 func upset(what: StringName) -> void:
+	tour.hear(what)
 	if is_working() and bet.breaks(what):
 		_game.message.emit(Bet.LIST[what].lost)
 
@@ -549,7 +576,10 @@ func way() -> Dictionary:
 			var errand := incidents.way()
 			if errand:
 				return _step(errand[0], errand[1], errand[2])
-			if Entrance.covers(here) or not player.vehicle and not _game.in_warehouse(here):
+			var led := tour.way()
+			if led:
+				return _step(led[0], led[1], led[2])
+			if Entrance.covers(here) and not Office.covers(here) or not player.vehicle and not _game.in_warehouse(here):
 				return _step("Ins Lager", Entrance.HALL_SPOT, &"tuer")
 		Phase.MEETING:
 			return _step("Besprechung", meeting.spot(), &"personal") if not meeting.is_open else {}
@@ -580,7 +610,7 @@ func _step(text: String, at: Vector3, sign: StringName) -> Dictionary:
 
 func to_save() -> Dictionary:
 	return {"number": number, "phase": phase, "minutes": minutes, "changed": changed, "before": _before.duplicate(), "last": _last.duplicate(), "focus": focus, "goal": goal, "goal_from": goal_from, "radioed": radioed,
-			"gifts": gifts.duplicate(), "rides": rides, "incidents": incidents.to_save(), "bet": bet.to_save()}
+			"gifts": gifts.duplicate(), "rides": rides, "incidents": incidents.to_save(), "bet": bet.to_save(), "tour": tour.to_save()}
 
 
 ## Ältere Spielstände kennen keinen Tag: Sie beginnen mit einer Schicht am ersten.
@@ -601,6 +631,7 @@ func from_save(data: Dictionary) -> void:
 	gifts.assign((data.get("gifts", []) as Array).filter(func(id: Variant) -> bool: return Drive.STANDS.has(id)))
 	incidents.from_save(data.get("incidents", {}))
 	bet.from_save(data.get("bet", {}))
+	tour.from_save(data.get("tour", {}))
 	if _before.is_empty():
 		_count()
 	if not _before.has(&"quirks"):

@@ -62,8 +62,9 @@ func test_both_changing_rooms_work() -> void:
 func test_the_locker_shows_what_one_is_not_wearing() -> void:
 	await _start()
 	_day.arrive()
-	await _stand(Vector3(Entrance.MEN_LOCKER.x, 0, Entrance.LANDING.position.y + 0.3))
-	check(not "Umziehen" in _day.offer(), "Umziehen durch die Wand vom Podest aus: %s" % _day.offer())
+	# Die beiden Spinde stehen Rücken an Rücken: Gemeint ist immer der im eigenen Raum.
+	await _stand(Vector3(Entrance.WOMEN_LOCKER.x + 0.8, 0, Entrance.MEN_SOUTH + 0.45))
+	check((_day._at_hand()[1] as Callable).get_bound_arguments() == [Entrance.WOMEN_LOCKER], "Umziehen durch die Wand")
 	await _stand(Entrance.MEN_LOCKER)
 	var hung := func() -> Color: return _clothes()[0].get_meta("top") if _clothes().size() == 1 else Color.BLACK
 	var private: Color = _player.clothes(false).top
@@ -91,8 +92,8 @@ func _clothes() -> Array[Node]:
 func test_planning_from_above_starts_only_in_the_hall() -> void:
 	await _start()
 	var rig := _player.rig
-	var outside := {"Parkplatz": Entrance.CAR_SPOT, "Podest": Vector3(30.2, 0, Entrance.FRONT_DOOR), "Flur": Vector3(Entrance.HALLWAY, 0, 6.0), "Durchgang": Vector3(26.0, 0, Entrance.HALL_DOOR),
-			"Umkleide": Entrance.MEN_LOCKER, "Kantine": Entrance.CANTEEN_TABLES[0], "Büro": Office.DESK}
+	var outside := {"Parkplatz": Entrance.CAR_SPOT, "Podest": Vector3(Entrance.LANDING.get_center().x, 0, Entrance.FRONT_DOOR), "Flur": Vector3(Entrance.HALLWAY, 0, 40.0),
+			"Flur vor der Öffnung": Vector3(Entrance.HALLWAY, 0, Entrance.HALL_DOOR), "Lagerraum": Vector3(21.6, 0, Entrance.STORE_DOOR), "Umkleide": Entrance.MEN_LOCKER, "Kantine": Entrance.CANTEEN_TABLES[0]}
 	for place: String in outside:
 		await _stand(outside[place])
 		rig.zoom_target = 0.0
@@ -102,7 +103,7 @@ func test_planning_from_above_starts_only_in_the_hall() -> void:
 			_player.zoom(1)
 		check(not rig.is_plan() and rig.zoom_target == CameraRig.THIRD_FAR, "%s: Rad endet nicht bei der Außenansicht: %.2f" % [place, rig.zoom_target])
 		check(not "Planen" in _day.offer(), "%s: Planung angeboten" % place)
-	var inside := {"Halle": Vector3(0, 0, 0), "An der Öffnung": Entrance.HALL_SPOT, "Stempeluhr": Entrance.CLOCK, "Ladehof": Vector3(0, Hall.YARD_Y, Hall.NORTH - 6.0)}
+	var inside := {"Halle": Vector3(0, 0, 16), "An der Öffnung": Entrance.HALL_SPOT, "Stempeluhr": Entrance.CLOCK, "Büro": Office.DESK, "Ladehof": Vector3(Hall.WEST - 6.0, Hall.YARD_Y, 16)}
 	for place: String in inside:
 		_player.global_position = inside[place]
 		rig.zoom_target = 0.0
@@ -137,34 +138,34 @@ func test_doors_open_only_by_hand_and_never_close_on_anyone() -> void:
 	await _start()
 	_day.arrive()
 	var door := _game.entrance.doors().filter(func(each: SwingDoor) -> bool: return is_equal_approx(each.position.z, Entrance.MEN_DOOR))[0] as SwingDoor
-	var before := Vector3(Entrance.HALLWAY_WEST + 1.0, 0, Entrance.MEN_DOOR)
+	var before := Vector3(Entrance.HALLWAY_EAST - 1.0, 0, Entrance.MEN_DOOR)
 	await _stand(before)
 	await physics_frames(40)
 	check(door.openness() == 0.0, "Die Tür geht von selbst auf")
-	_aim(-PI / 2)
-	check(not "Tür" in _day.offer(), "Tür im Rücken angeboten")
 	_aim(PI / 2)
+	check(not "Tür" in _day.offer(), "Tür im Rücken angeboten")
+	_aim(-PI / 2)
 	_player.carry([&"wasser"] as Array[StringName])
 	check(_day.offer() == "E  Tür öffnen", "Mit einer Kiste in der Hand: %s" % _day.offer())
 	_tap(KEY_E)
 	await physics_frames(35)
 	check(door.openness() == 1.0 and _player.carried.size() == 1, "Tür geht nicht auf oder Kiste weg")
 	# In der Tür stehen bleiben: Sie wartet.
-	await _stand(Vector3(Entrance.HALLWAY_WEST, 0, Entrance.MEN_DOOR))
+	await _stand(Vector3(Entrance.HALLWAY_EAST, 0, Entrance.MEN_DOOR))
 	await physics_frames(200)
 	check(door.openness() == 1.0, "Die Tür schließt gegen jemanden")
-	await _stand(before + Vector3(1.2, 0, 0))
+	await _stand(before - Vector3(1.2, 0, 0))
 	await physics_frames(40)
 	check(door.openness() < 1.0 and door.openness() > 0.2, "Sie fällt nicht langsam zu: %.2f" % door.openness())
 	# Wer zurückkommt, hält sie auf.
 	await _stand(before)
 	await physics_frames(40)
 	check(door.openness() == 1.0, "Sie fällt dem Zurückkehrenden zu")
-	await _stand(Vector3(Entrance.HALLWAY, 0, 4.0))
+	await _stand(Vector3(Entrance.HALLWAY, 0, 40.0))
 	await physics_frames(200)
 	check(door.openness() == 0.0, "Sie bleibt offen")
-	await _stand(Vector3(Entrance.HALLWAY_WEST - 0.9, 0, Entrance.MEN_DOOR))
-	_aim(-PI / 2)
+	await _stand(Vector3(Entrance.HALLWAY_EAST + 0.9, 0, Entrance.MEN_DOOR))
+	_aim(PI / 2)
 	check(_day.offer() == "E  Tür öffnen", "Von innen kommt man nicht heraus: %s" % _day.offer())
 
 
@@ -177,7 +178,7 @@ func test_the_crew_opens_doors_itself() -> void:
 	someone.global_position = Vector3(Entrance.HALLWAY, 0, Entrance.MEN_DOOR)
 	await physics_frames(10)
 	check(door.openness() == 0.0, "Wer im Flur vorbeigeht, öffnet die Tür")
-	someone.global_position.x = Entrance.HALLWAY_WEST + 1.0
+	someone.global_position.x = Entrance.HALLWAY_EAST - 1.0
 	await physics_frames(35)
 	check(door.openness() == 1.0, "Dem Personal bleibt die Tür zu")
 	someone.free()
@@ -186,52 +187,54 @@ func test_the_crew_opens_doors_itself() -> void:
 func test_every_room_can_be_entered() -> void:
 	await _start()
 	_day.arrive()
-	var rooms := {"Herren": Entrance.MEN_LOCKER, "Lagerraum": Vector3(29.5, 0, Entrance.STORE_DOOR), "Damen": Entrance.WOMEN_LOCKER,
-			"WC": Vector3(36.6, 0, Entrance.TOILET_DOOR), "Vorrat": Vector3(36.6, 0, Entrance.LARDER_DOOR),
-			"Küche": Vector3(36.4, 0, Entrance.KITCHEN_DOOR), "Kantine": Vector3(36.2, 0, Entrance.CANTEEN_DOOR), "Büro": Office.DESK}
+	var rooms := {"Herren": Entrance.MEN_LOCKER, "Lagerraum": Vector3(22.4, 0, Entrance.STORE_DOOR), "Damen": Entrance.WOMEN_LOCKER,
+			"WC": Vector3(30.6, 0, Entrance.TOILET_DOOR), "Vorrat": Vector3(30.6, 0, Entrance.LARDER_DOOR),
+			"Küche": Vector3(30.8, 0, Entrance.KITCHEN_DOOR), "Kantine": Vector3(30.8, 0, Entrance.CANTEEN_DOOR), "Büro": Office.DESK}
 	for room: String in rooms:
 		var to: Vector3 = rooms[room]
-		await _stand(Vector3(Entrance.HALLWAY, Entrance.FLOOR + 0.02, 6.0))
+		await _stand(Vector3(Entrance.HALLWAY, Entrance.FLOOR + 0.02, 32.0))
 		await _walk_to(to, 0.7)
 		check(_player.global_position.distance_to(to) < 1.0, "%s nicht erreicht, steht bei %s" % [room, _player.global_position])
-		await _walk_to(Vector3(Entrance.HALLWAY, Entrance.FLOOR, 6.0), 0.7)
+		await _walk_to(Vector3(Entrance.HALLWAY, Entrance.FLOOR, 32.0), 0.7)
 		check(absf(_player.global_position.x - Entrance.HALLWAY) < 1.2, "Aus %s nicht wieder heraus, steht bei %s" % [room, _player.global_position])
 
 
 func test_the_guide_never_leads_into_a_door_frame() -> void:
 	await _start()
 	_day.changed = true
-	for from: Vector3 in [Vector3(25.0, 0.02, -4.9), Vector3(30.0, 0.02, -3.2), Vector3(19.6, 0.02, 0.2)]:
+	for from: Vector3 in [Vector3(25.0, 0.02, 21.6), Vector3(28.8, 0.02, 27.6), Vector3(19.6, 0.02, 0.2), Vector3(23.4, 0.02, 34.0), Office.LANDING, Entrance.CAR_SPOT]:
 		await _stand(from)
 		await _walk_to(Entrance.CLOCK, 0.7)
 		check(_player.global_position.distance_to(Entrance.CLOCK) < 1.0, "Von %s nicht zur Uhr, steht bei %s" % [from, _player.global_position])
-	for from: Vector3 in [Vector3(25.0, 0.02, -5.2), Vector3(25.0, 0.02, -2.95)]:
+	await _walk_to(Entrance.CAR_SPOT, 0.7)
+	check(_player.global_position.distance_to(Entrance.CAR_SPOT) < 1.0, "Von der Uhr nicht zum Auto, steht bei %s" % _player.global_position)
+	for from: Vector3 in [Vector3(25.0, 0.02, 22.2), Vector3(25.0, 0.02, 26.8)]:
 		await _stand(from)
 		await _walk_to(Entrance.HALL_SPOT, 0.5)
 		check(_player.global_position.distance_to(Entrance.HALL_SPOT) < 0.8, "Von %s nicht ins Lager, steht bei %s" % [from, _player.global_position])
-	await _stand(Vector3(31.0, Entrance.FLOOR + 0.02, 14.3))
-	await _walk_to(Vector3(Entrance.HALLWAY, Entrance.FLOOR, 6.0), 0.7, false)
-	check(_player.global_position.x < Entrance.HALLWAY_WEST,
+	await _stand(Vector3(Entrance.LANDING.get_center().x, Entrance.FLOOR + 0.02, Entrance.FRONT_DOOR))
+	await _walk_to(Vector3(Entrance.HALLWAY, Entrance.FLOOR, 40.0), 0.7, false)
+	check(_player.global_position.x < Entrance.PORCH.position.x,
 			"Die geschlossene Eingangstür hält nicht auf")
 
 
 func test_the_office_building_stays_shut_behind_glass() -> void:
 	await _start()
-	# Durch das Foyer bis vor die Glastür kommt man, weiter nicht.
-	await _stand(Vector3(Entrance.HALLWAY, Entrance.FLOOR + 0.02, 16.2))
-	await _walk_to(Vector3(34.0, Entrance.FLOOR, 20.2), 0.4)
-	await _walk_to(Vector3(Entrance.OFFICE_DOOR, Entrance.FLOOR, 20.4), 0.4)
-	check(_player.global_position.distance_to(Vector3(Entrance.OFFICE_DOOR, Entrance.FLOOR, 20.4)) < 0.6, "Kein Weg durchs Foyer: %s" % _player.global_position)
+	# Durch den Flur bis vor die Glastür kommt man, weiter nicht.
+	var before := Vector3(Entrance.OFFICE_DOOR, Entrance.FLOOR, Entrance.SOUTH - 1.4)
+	await _stand(Vector3(21.4, Entrance.FLOOR + 0.02, Entrance.FRONT_DOOR))
+	await _walk_to(before, 0.4)
+	check(_player.global_position.distance_to(before) < 0.6, "Kein Weg durch den Vorraum: %s" % _player.global_position)
 	_aim(PI)
 	_key(KEY_W, true)
 	await physics_frames(90)
 	_key(KEY_W, false)
-	check(_player.global_position.z < Entrance.FOYER.end.y + 0.1, "Durch die Glastür gelaufen: %s" % _player.global_position)
+	check(_player.global_position.z < Entrance.SOUTH + 0.1, "Durch die Glastür gelaufen: %s" % _player.global_position)
 
 
 func test_a_door_leads_from_the_canteen_to_the_serving_area() -> void:
 	await _start()
-	await _stand(Vector3(Entrance.SERVING_DOOR, Entrance.FLOOR + 0.02, 12.1))
+	await _stand(Vector3(Entrance.SERVING_DOOR, Entrance.FLOOR + 0.02, Entrance.COUNTER + 1.3))
 	_aim(0.0)
 	_tap(KEY_E)
 	await physics_frames(20)
@@ -667,14 +670,14 @@ func test_nobody_in_the_team_ever_jumps() -> void:
 	check(walked[0] > 100.0, "Das Team ist nur %.0f m gelaufen" % walked[0])
 
 
-func test_the_office_board_opens_the_shop_and_the_desk_no_planning() -> void:
+func test_the_office_board_opens_the_shop_and_the_desk_the_planning() -> void:
 	await _start()
 	_day.arrive()
 	_begin()
 	await _stand(Office.DESK)
-	# In die Planung geht es nur aus der Halle, siehe Balance.PLAN_ONLY_IN_HALL.
-	check(_day.offer() == "", "Am Schreibtisch: %s" % _day.offer())
-	await _stand(Office.BOARD - Vector3(0, 0, 1.4))
+	# Das Büro steht in der Halle: Von hier oben darf man planen.
+	check(_day.offer() == "E  Planen", "Am Schreibtisch: %s" % _day.offer())
+	await _stand(Office.BOARD)
 	check(_day.offer() == "E  Ausbauen", "An der Tafel: %s" % _day.offer())
 	_tap(KEY_E)
 	await physics_frames(3)
@@ -893,7 +896,7 @@ func test_trophies_follow_the_milestones() -> void:
 	await physics_frames(2)
 	check((shown.get_node("crates") as MeshInstance3D).get_aabb().size.y > before + 0.05, "Nach dem Meilenstein steht nichts auf dem Sockel")
 	check(Trophies.metal_of(0) == 0 and Trophies.metal_of(20) == Trophies.METALS.size() - 1, "Metall je Stufe")
-	await _stand(Office.TROPHIES + Vector3(0, 0.02, 0.8))
+	await _stand(Office.TROPHIES + Vector3(0, 0.02, -0.8))
 	check(_day.use(), "Vor den Andenken geht nichts")
 	await physics_frames(4)
 	check((_game.get_node("Hud") as Hud)._shop._page == 1, "Es öffnen sich nicht die Meilensteine")

@@ -7,7 +7,7 @@ signal opened
 signal closed
 
 ## Hier in der Nähe der Tür wird ein freier Kreis gesucht.
-const NEAR := Vector3(16.5, 0, -2.5)
+const NEAR := Vector3(17.0, 0, 19.0)
 ## So weit steht man auseinander, und so groß wird der Kreis höchstens.
 const ELBOW := 1.05
 const SMALLEST := 2.3
