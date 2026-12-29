@@ -70,7 +70,6 @@ const BAYS_EAST := 19.1
 ## Senke mit den Buchten, und das Gefälle vom Ladehof dorthin (fällt nach Osten). Beides fehlt im Gelände, siehe Grounds.
 const PIT := Rect2(8.0, Hall.MAX_SOUTH + 0.3, 11.3, 33.7)
 const RAMP := Rect2(-12.0, 69.0, 20.0, 17.0)
-const LANE := Vector2(PIT.position.x, BAYS_EAST - 5.0)
 ## Zweiflüglige Glastür am Südende des Flurs in den Bürotrakt.
 const OFFICE_DOOR := HALLWAY
 ## Wand des Lagerraums zur Halle, von/bis in z.
