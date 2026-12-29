@@ -23,7 +23,7 @@ func test_a_morning_leads_from_the_car_to_the_hall() -> void:
 	await _follow(func() -> bool: return "Umziehen" in _day.offer())
 	check("Umziehen" in _day.offer(), "Am Spind fehlt der Hinweis, steht bei %s" % _player.global_position)
 	_tap(KEY_E)
-	await physics_frames(70)
+	await physics_frames(roundi(Day.CHANGE_TIME * 60.0) + 10)
 	check(_day.changed, "Nicht umgezogen")
 	await _follow(func() -> bool: return "Einstempeln" in _day.offer())
 	check("Einstempeln" in _day.offer(), "An der Uhr fehlt der Hinweis, steht bei %s" % _player.global_position)
@@ -55,8 +55,35 @@ func test_both_changing_rooms_work() -> void:
 		await _stand(spot)
 		check(_day.offer() == "E  Umziehen", "Kein Spind bei %s: %s" % [spot, _day.offer()])
 		_tap(KEY_E)
-		await physics_frames(70)
+		await physics_frames(roundi(Day.CHANGE_TIME * 60.0) + 10)
 		check(_day.changed, "Umziehen klappt nicht bei %s" % spot)
+
+
+func test_the_locker_shows_what_one_is_not_wearing() -> void:
+	await _start()
+	_day.arrive()
+	await _stand(Entrance.MEN_LOCKER)
+	var hung := func() -> Color: return _clothes()[0].get_meta("top") if _clothes().size() == 1 else Color.BLACK
+	var private: Color = _player.clothes(false).top
+	var work: Color = _player.clothes(true).top
+	check(private != work, "Straßen- und Arbeitskleidung sehen gleich aus")
+	_tap(KEY_E)
+	await physics_frames(20)
+	check(hung.call() == work, "Morgens hängt die Arbeitskleidung nicht im Spind")
+	await physics_frames(130)
+	check(_day.changed and hung.call() == private, "Nach dem Umziehen hängen die eigenen Sachen nicht im Spind")
+	_day.phase = Day.Phase.EVENING
+	check(_day.offer() == "E  Umziehen", "Abends kann man sich nicht umziehen: %s" % _day.offer())
+	_tap(KEY_E)
+	await physics_frames(20)
+	check(hung.call() == private, "Abends hängen die eigenen Sachen nicht mehr da")
+	await physics_frames(130)
+	check(not _day.changed and hung.call() == work, "Abends bleibt die Arbeitskleidung nicht im Spind")
+	check(_day.offer() == "", "Zweimal umziehen: %s" % _day.offer())
+
+
+func _clothes() -> Array[Node]:
+	return _game.entrance.find_children("*", "Clothes", true, false)
 
 
 func test_nobody_stamps_in_without_changing() -> void:

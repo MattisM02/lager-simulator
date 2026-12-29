@@ -454,6 +454,11 @@ func dress(for_work: bool) -> void:
 	_avatar.dress(for_work)
 
 
+## Farben der Sachen im Spind, siehe Clothes.
+func clothes(for_work: bool) -> Dictionary:
+	return _avatar.clothes(for_work)
+
+
 ## Taste E: aussteigen, einsteigen, Kiste nehmen oder abstellen.
 func interact() -> void:
 	_early = 0.0

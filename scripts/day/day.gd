@@ -31,7 +31,7 @@ const COUNTED: Array[StringName] = [&"earned", &"shipped", &"own", &"crates"]
 const MEASURED: Array[StringName] = [&"swift", &"clean", &"stored", &"trained", &"quirks"]
 ## So nah muss man an Spind, Uhr und Auto stehen.
 const REACH := 1.7
-const CHANGE_TIME := 1.1
+const CHANGE_TIME := 2.0
 ## So weit vor der Tür zum Eingang bleibt ein Fahrzeug stehen, damit der Weg frei ist.
 const GET_OFF := 3.0
 
@@ -168,6 +168,7 @@ func resume() -> void:
 			_game.player.dress(changed)
 			_put(Entrance.CAR_SPOT, Entrance.CAR_YAW)
 		Phase.EVENING:
+			_game.player.dress(changed)
 			_put(Entrance.CLOCK, Entrance.CLOCK_YAW)
 		Phase.HOME:
 			_next()
@@ -440,7 +441,8 @@ func _at_hand() -> Array:
 			return ["E  Tür öffnen", door.open.bind(player.global_position)]
 	if not running:
 		return []
-	if phase == Phase.MORNING and not changed:
+	# Morgens muss man sich umziehen, abends kann man es.
+	if phase == Phase.MORNING and not changed or phase == Phase.EVENING and changed:
 		for spot: Vector3 in [Entrance.MEN_LOCKER, Entrance.WOMEN_LOCKER]:
 			if _near(spot, REACH):
 				return ["E  Umziehen", _change.bind(spot)]
@@ -510,14 +512,18 @@ func use() -> bool:
 
 func _change(spot: Vector3) -> void:
 	_busy = CHANGE_TIME
-	_place.swing_locker(spot)
-	Noises.play(_place, &"locker_open", spot + Vector3.UP)
+	var player := _game.player
+	var work := not changed
+	_place.swing_locker(spot, player.clothes(work), player.clothes(not work), CHANGE_TIME * 0.6)
+	# Der Blick geht zum Spind: bei den Herren steht er im Süden, bei den Damen im Norden.
+	var yaw := PI if spot == Entrance.MEN_LOCKER else 0.0
+	create_tween().tween_method(func(at: float) -> void: player.rig.yaw = at, player.rig.yaw, player.rig.yaw + angle_difference(player.rig.yaw, yaw), 0.25).set_trans(Tween.TRANS_SINE)
+	create_tween().tween_property(player.rig, "pitch", -0.5, 0.25)
 	Noises.play(_place, &"clothes", spot + Vector3.UP)
 	stepped.emit(&"umziehen")
 	await get_tree().create_timer(CHANGE_TIME * 0.6).timeout
-	changed = true
-	_game.player.dress(true)
-	Noises.play(_place, &"locker_close", spot + Vector3.UP)
+	changed = work
+	player.dress(work)
 
 
 ## Nächster Schritt des Tages für den Wegweiser, leer während der Arbeit.
