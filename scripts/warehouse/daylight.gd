@@ -7,7 +7,8 @@ extends Node
 ## So ändert sich nur, was billig ist: Lampen, Sonne und eine Handvoll Werte, kein Netz und kein Material.
 
 const NO_CLOCK := -1.0
-## Alles ist ein Faktor auf den Standort, 1 oder Weiß heißt unverändert; so ist es um 14 Uhr.
+## Alles ist ein Faktor auf den Standort, 1 oder Weiß heißt unverändert (AS_IS).
+## Schichtende ist 15 Uhr: bis dahin warm und hell, kräftig orange erst um 16:30, Dämmerung um 18 Uhr.
 ## time: Minuten seit Mitternacht. sky, warmth: Himmel. day, day_tint: Grundlicht in Halle und Hof.
 ## sun, sun_tint: Kraft und Farbe der Sonne, height: Grad steiler als am Standort, turn: Grad um die Senkrechte.
 ## haze: Dunst. lamps: Hoflampen, 0 bis 1. shaft: Lichtstrahlen aus dem Dach, lean: wie schräg sie fallen (m).
@@ -20,20 +21,24 @@ const COURSE: Array[Dictionary] = [
 		"height": 0.0, "turn": 32.0, "haze": Vector3(0.95, 1.08, 1.45), "lamps": 0.0, "shaft": 1.0, "lean": 2.4},
 	{"time": 720, "sky": Vector3(0.86, 1.12, 1.62), "warmth": 0.45, "day": 1.32, "day_tint": Vector3(1, 1, 1), "sun": 1.25, "sun_tint": Vector3(1, 1.3, 1.92),
 		"height": -30.0, "turn": 12.0, "haze": Vector3(1.05, 1.25, 1.75), "lamps": 0.0, "shaft": 1.7, "lean": 0.4},
-	{"time": 840, "sky": Vector3.ONE, "warmth": 1.0, "day": 1.0, "day_tint": Vector3.ONE, "sun": 1.0, "sun_tint": Vector3.ONE,
-		"height": 0.0, "turn": 0.0, "haze": Vector3.ONE, "lamps": 0.0, "shaft": 1.0, "lean": 0.0},
-	{"time": 900, "sky": Vector3(0.86, 0.6, 0.56), "warmth": 1.0, "day": 0.64, "day_tint": Vector3(1.04, 0.92, 0.82), "sun": 1.05, "sun_tint": Vector3(1, 0.7, 0.52),
+	{"time": 840, "sky": Vector3(0.95, 1.08, 1.32), "warmth": 0.75, "day": 1.16, "day_tint": Vector3(1.01, 1, 0.97), "sun": 1.18, "sun_tint": Vector3(1, 1.18, 1.5),
+		"height": -14.0, "turn": 4.0, "haze": Vector3(1.05, 1.14, 1.4), "lamps": 0.0, "shaft": 1.35, "lean": -0.8},
+	{"time": 900, "sky": Vector3(1, 1.02, 1.08), "warmth": 0.95, "day": 1.0, "day_tint": Vector3(1.02, 1, 0.95), "sun": 1.1, "sun_tint": Vector3(1, 1.07, 1.12),
+		"height": -5.0, "turn": 0.0, "haze": Vector3(1.03, 1.05, 1.12), "lamps": 0.0, "shaft": 1.1, "lean": -1.6},
+	{"time": 990, "sky": Vector3(0.86, 0.6, 0.56), "warmth": 1.0, "day": 0.64, "day_tint": Vector3(1.04, 0.92, 0.82), "sun": 1.05, "sun_tint": Vector3(1, 0.7, 0.52),
 		"height": 7.0, "turn": -10.0, "haze": Vector3(0.9, 0.62, 0.62), "lamps": 0.7, "shaft": 0.7, "lean": -2.6},
-	{"time": 990, "sky": Vector3(0.26, 0.25, 0.42), "warmth": 0.8, "day": 0.42, "day_tint": Vector3(0.8, 0.88, 1.12), "sun": 0.0, "sun_tint": Vector3(1, 0.5, 0.42),
+	{"time": 1080, "sky": Vector3(0.26, 0.25, 0.42), "warmth": 0.8, "day": 0.42, "day_tint": Vector3(0.8, 0.88, 1.12), "sun": 0.0, "sun_tint": Vector3(1, 0.5, 0.42),
 		"height": 11.0, "turn": -18.0, "haze": Vector3(0.24, 0.24, 0.42), "lamps": 1.0, "shaft": 0.12, "lean": -3.2},
-	{"time": 1140, "sky": Vector3(0.05, 0.07, 0.15), "warmth": 0.0, "day": 0.38, "day_tint": Vector3(0.8, 0.88, 1.08), "sun": 0.0, "sun_tint": Vector3(1, 0.5, 0.42),
+	{"time": 1200, "sky": Vector3(0.05, 0.07, 0.15), "warmth": 0.0, "day": 0.38, "day_tint": Vector3(0.8, 0.88, 1.08), "sun": 0.0, "sun_tint": Vector3(1, 0.5, 0.42),
 		"height": 11.0, "turn": -18.0, "haze": Vector3(0.05, 0.07, 0.14), "lamps": 1.0, "shaft": 0.04, "lean": -3.2},
 ]
+const AS_IS := {"time": 0, "sky": Vector3.ONE, "warmth": 1.0, "day": 1.0, "day_tint": Vector3.ONE, "sun": 1.0, "sun_tint": Vector3.ONE,
+	"height": 0.0, "turn": 0.0, "haze": Vector3.ONE, "lamps": 0.0, "shaft": 1.0, "lean": 0.0}
 ## Erst ab so vielen Minuten auf der Uhr neu setzen: rund viermal je Sekunde Spielzeit.
 const STEP := 0.2
 ## Flacher steht die Sonne nie, sonst reißen die Schatten.
 const LOWEST := -3.0
-## Unter so viel Unterschied bleiben die Spiegelbilder vom Hof, wie sie sind; jedes neue kostet.
+## Unter so viel Unterschied bleiben die Spiegelbilder von Hof und Halle, wie sie sind; jedes neue kostet.
 const MIRROR_STEP := 0.22
 const MIRROR_PAUSE := 1.0
 const CLOUD_SUN := 0.82
@@ -75,7 +80,7 @@ func _exit_tree() -> void:
 	_rain = 0.0
 	_clouds = 0.0
 	_lamps = 0.0
-	_globals(COURSE[4])
+	_globals(AS_IS)
 
 
 func _process(delta: float) -> void:
@@ -99,7 +104,7 @@ func show_weather(rain: float, clouds: float) -> void:
 ## Werte zur Uhrzeit, zwischen zwei Zeilen von COURSE weich gemischt.
 static func at(time: float) -> Dictionary:
 	if time == NO_CLOCK or Site.value("night"):
-		return COURSE[4]
+		return AS_IS
 	var i := 0
 	while i < COURSE.size() - 2 and time > COURSE[i + 1].time:
 		i += 1
@@ -145,7 +150,6 @@ func _light() -> void:
 	var now := at(minutes)
 	_globals(now)
 	var environment := _game.environment()
-	environment.sky_rotation.y = Site.SKY_TURN + deg_to_rad(now.turn)
 	var fog := _times(Site.color("fog"), now.haze)
 	var grey := CLOUD_GREY * clampf(fog.get_luminance() * 2.0, 0.0, 1.0)
 	grey.a = 1.0
@@ -168,7 +172,7 @@ func _light() -> void:
 		_mirrored = state
 	elif is_inside_tree() and (state.distance_to(_mirrored) >= MIRROR_STEP or (_rain != _mirrored.x and _rain in [0.0, 1.0])):
 		_mirrored = state
-		_waiting = get_tree().get_nodes_in_group("sky_probes")
+		_waiting = get_tree().get_nodes_in_group("sky_probes") + get_tree().get_nodes_in_group("hall_probe")
 
 
 func _switch_lamps(power: float) -> void:

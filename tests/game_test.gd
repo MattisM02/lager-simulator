@@ -986,9 +986,9 @@ func test_building_lights_change_at_night() -> void:
 		add_child(game)
 		await physics_frames(3)
 		check(Site.current == site, "Falscher Standort: %d" % Site.current)
-		var beams := game.find_children("Headlights*", "SpotLight3D", true, false)
-		check(beams.size() > 5 if site == 3 else beams.is_empty(), "Scheinwerfer am Standort %d: %d" % [site, beams.size()])
 		var burning := func(light: Light3D) -> bool: return light.visible and light.light_energy > 0.0
+		var beams := game.find_children("Headlights*", "SpotLight3D", true, false).filter(burning)
+		check(beams.size() > 5 if site == 3 else beams.is_empty(), "Scheinwerfer am Standort %d: %d" % [site, beams.size()])
 		var floods := get_tree().get_nodes_in_group("floods").filter(burning).size()
 		var lanterns := get_tree().get_nodes_in_group("lanterns").filter(burning).size()
 		check(floods >= 4 and lanterns == 4 if site == 3 else floods + lanterns == 0,

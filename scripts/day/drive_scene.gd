@@ -176,8 +176,8 @@ func _build_light() -> void:
 	world.environment = air
 	add_child(world)
 	var sun := DirectionalLight3D.new()
-	# Tief stehend, von schräg vorn: lange Schatten über der Straße.
-	sun.rotation_degrees = Vector3(lerpf(-19.0, -3.0, _dusk), 138.0 + _dice.randf_range(-20, 20), 0)
+	# Tief stehend und da, wo sie am Himmel zu sehen ist: lange Schatten über der Straße.
+	sun.rotation_degrees = Vector3(lerpf(-19.0, -3.0, _dusk), _game.sun().rotation_degrees.y + _dice.randf_range(-3, 3), 0)
 	sun.light_color = Color(1.0, 0.8, 0.57).lerp(Color(1.0, 0.5, 0.32), _dusk)
 	sun.light_energy = lerpf(2.1, 0.25, _dusk) * (1.0 - cloudy * 0.8)
 	sun.shadow_enabled = true
