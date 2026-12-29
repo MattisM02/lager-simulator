@@ -18,6 +18,7 @@ func _start() -> void:
 
 
 func clean_up() -> void:
+	Goods.moved = {}
 	Hall.express = false
 	Site.current = 0
 	Variety.guest = -1
