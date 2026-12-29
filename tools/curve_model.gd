@@ -38,6 +38,13 @@ const EXTRAS: Array[Dictionary] = [
 	{"id": &"halle_4", "price": Balance.EXTENSION_PRICE, "level": 14},
 	{"id": &"ameise_rufen_3", "price": 90000, "level": 17, "planned": true},
 ]
+## Vorschläge, die es im Spiel nicht gibt, nur zum Durchrechnen mit curve.gd probe=<Name>. Je Standort einmal zu kaufen.
+## store: so viel vom eigenen Einlagern fällt weg. supply: so viel mehr kommt durch den Wareneingang (geschätzt; mit
+## ständig anwesenden Lkw waren es gemessen 77 statt 56 Aufträge in zehn Minuten).
+const TRIALS := {
+	&"einlagerer": {"price": 45000, "level": 12, "store": 0.8, "supply": 1.15},
+	&"tor3": {"price": 250000, "level": 16, "store": 0.0, "supply": 77.0 / 56.0},
+}
 ## Ausbauten, die nur beim Selberarbeiten helfen: Der Kaufberater kann sie nicht bewerten. Gekauft wird,
 ## was höchstens diesen Anteil des Geldes kostet.
 const HANDY := 0.3
@@ -66,6 +73,9 @@ var _seen := {}
 var _extras := 0
 var _halls := 0
 var _drawn: Array[Order] = []
+## Der Vorschlag, der mitgerechnet wird (TRIALS), und ob er an diesem Standort schon steht.
+var trial := {}
+var _has_trial := false
 ## Sekunden der laufenden Schicht und die Zähler von heute Morgen, für die Tagesrekorde.
 var _shift := 0.0
 var _morning := {}
@@ -181,6 +191,8 @@ func _cycle() -> void:
 	var packing: float = _type.order * (DRIVING / progress.drive_factor() + WALKING / progress.walk_factor()
 			+ (1.0 - DRIVING - WALKING) / (1.0 + 0.25 * progress.count(&"tragen"))) * (1.0 + LONGER_WAY * _halls)
 	var storing: float = float(_type.store) / lerpf(1.0, progress.drive_factor() * progress.fork_factor(), 0.5)
+	if _has_trial:
+		storing *= 1.0 - float(trial.store)
 	var span := (packing + storing) / (1.0 - float(_type.idle))
 	# Mehr als hereinkommt, kann niemand verladen.
 	span = maxf(span, progress.order_interval() if progress.count(&"personal") == 0 else 0.0)
@@ -358,7 +370,7 @@ func _staff(span: float) -> void:
 	for i in people:
 		pace += progress.skill_pace(i)
 	_due += maxf(minf(span * pace * progress.variety.effect(&"staff") / progress.work_time(),
-			span * minf(1.0 / (progress.order_interval() * progress.variety.effect(&"interval")), SUPPLY) - 1.0), 0.0)
+			span * minf(1.0 / (progress.order_interval() * progress.variety.effect(&"interval")), SUPPLY * (float(trial.supply) if _has_trial else 1.0)) - 1.0), 0.0)
 	while _due >= 1.0:
 		_due -= 1.0
 		var order := _order()
@@ -378,6 +390,10 @@ func _shop() -> void:
 		_note("anschaffung %s" % EXTRAS[_extras].id, &"geplant" if EXTRAS[_extras].has("planned") else &"gross")
 		_halls += int(String(EXTRAS[_extras].id).begins_with("halle"))
 		_extras += 1
+	if trial and not _has_trial and progress.level >= int(trial.level) and money >= float(trial.price) * float(_type.save):
+		money -= trial.price
+		_has_trial = true
+		_note("vorschlag", &"gross")
 	for i in 5:
 		var id := _wish()
 		if id == &"" or money < progress.price(id) * float(_type.save):
@@ -422,6 +438,7 @@ func _maybe_move() -> void:
 	Hall.express = progress.count(&"tor") > 0
 	_extras = 0
 	_halls = 0
+	_has_trial = false
 	_number = 0
 	_timed = 0
 	_note("umzug %d" % progress.site, &"zahl")

@@ -398,7 +398,7 @@ func _lay_out(orders: Array[Order], room: float, own: Dictionary, slim: bool, bo
 			move_child(_more, -1)
 		var card := _cards[i]
 		card.visible = true
-		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own, slim or not _is_big(orders[i], own, i) or board and orders[i] != board, _game.demand, orders[i] == board)
+		card.show_order(orders[i], _game.reward_for(orders[i], true), _pictures, own, slim or orders[i] != board and (board or not _is_big(orders[i], own, i)), _game.demand, orders[i] == board)
 		var need := card.get_combined_minimum_size().y + gap
 		if card._slim and rows == (SLIM_MOST if slim else SLIM_HALL) or need + (footer if i < orders.size() - 1 else 0.0) > left:
 			break

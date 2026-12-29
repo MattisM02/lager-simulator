@@ -1,6 +1,6 @@
 extends SceneTree
 ## Die Kurve des Spiels in Zahlen, ohne Grafik in Sekunden gerechnet:
-##   godot --headless --path . -s res://tools/curve.gd -- [stunden=100] [typ=normal] [liste]
+##   godot --headless --path . -s res://tools/curve.gd -- [stunden=100] [typ=normal] [saat=1] [probe=tor3] [liste]
 ## "liste" zeigt jede Neuigkeit mit ihrer Zeit. Annahmen stehen in tools/curve_model.gd bei PLAYERS.
 
 const Model := preload("res://tools/curve_model.gd")
@@ -44,6 +44,9 @@ func _tell(type: StringName, hours: float, full: bool) -> void:
 		if arg.begins_with("saat="):
 			start = int(arg.get_slice("=", 1))
 	var model := Model.new(type, start)
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("probe="):
+			model.trial = Model.TRIALS[StringName(arg.get_slice("=", 1))]
 	print("\n== %s ==" % type)
 	print("  bis h | Netto €/min | Stufe | Sterne | Ausbauten | Neues | Können | Stempel | nur Zahl | längste Pause (min), mit Stempeln seit der vorigen Zeile")
 	for i in range(1, MARKS.size()):

@@ -269,3 +269,16 @@ func test_there_is_always_an_unknown_day_soon() -> void:
 		check(longest <= Balance.NEW_DAY_LATEST, "Standort %d: %d Tage nichts Neues" % [home, longest])
 		check(variety.seen.size() >= Variety.DAYS.size() - 2, "Standort %d: nur %d Tage gesehen" % [home, variety.seen.size()])
 	Site.current = 0
+
+
+## Steht der zweite Auftrag auf dem Klemmbrett, zeigt seine Karte trotzdem, was er Besonderes verlangt.
+func test_the_order_on_the_board_keeps_its_customer() -> void:
+	await _start()
+	var cards: OrderCards = _game.find_children("*", "OrderCards", true, false)[0]
+	var orders: Array[Order] = [_fruit(150), _fruit(151)]
+	orders[1].rare = &"schule"
+	orders[1].quirks = [Quirk.new(&"ruhig", 0)]
+	cards._lay_out(orders, 600.0, {}, false, orders[1])
+	var card := cards.cards()[1]
+	check(card._rare.visible and card._quirks[0].visible and not card._top.visible, "Die Karte ist leer")
+	check(cards.cards()[0]._slim, "Der andere Auftrag ist nicht schmal")

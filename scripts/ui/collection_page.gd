@@ -91,5 +91,6 @@ func refresh(progress: Progress) -> void:
 		var have := DayRecords.medals(id, best)
 		sum += have
 		# Einen Tag, den es noch nie gab, verrät die Sammlung nicht.
-		(_days[id] as Tile).show_state(tr(Variety.DAYS[id].name) if variety.seen.has(id) else "?", have, str(best) if best > 0 else "")
+		# Bei „Zu Gast: …“ reicht hier der Ort.
+		(_days[id] as Tile).show_state(tr(Variety.DAYS[id].name).get_slice(": ", tr(Variety.DAYS[id].name).get_slice_count(": ") - 1) if variety.seen.has(id) else "?", have, str(best) if best > 0 else "")
 	_day_sum.text = "%d / %d" % [sum, _days.size() * Rarities.MEDALS.size()]

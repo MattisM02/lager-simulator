@@ -187,14 +187,18 @@ Manche Tests prüfen den heutigen Spielverlauf und können nach einer Änderung 
 - Aufträge haben manchmal eine Besonderheit (Zeichen auf der Auftragskarte): **Stapelfolge** (Reihenfolge von unten), **Zerbrechlich** (sanft bremsen, weite Kurven), **Doppelfuhre** (zwei Paletten kurz nacheinander), **Abholfenster** (verladen, solange der Abholer da ist). Gelingt sie, zahlt der Auftrag mehr; sonst gibt es den normalen Lohn. Wer sie oft schafft, bekommt sie schwerer, später mehrere zugleich. Verlangt wird höchstens Stufe 3; darüber ist Kür (goldener Zuschlag): Wer schneller oder ruhiger ist, bekommt mehr, sonst bleibt der normale Zuschlag. `QUIRK_MUST` und `BRAVURA_AFTER` in `balance.gd`
 - Jeder Tag kann eine eigene Regel haben (Zeichen oben rechts), etwa Erntetag, Großkunde oder Betriebsausflug.
 - Alles steht als Tabelle in `scripts/game/variety.gd`: `QUIRKS`, `PAIRS`, `DAYS`. Eine neue Zeile ist neuer Inhalt; nur eine ganz neue Art Besonderheit braucht dazu eine Prüfung in `quirk.gd`. Häufigkeit, Tageslänge und Schwellen: Abschnitt „Abwechslung“ in `balance.gd`
+- **Seltene Kunden** kommen ab dem 60. eigenen Auftrag, dann nach je acht: Tabelle `LIST` in `scripts/game/rarities.gd`, eine neue Zeile ist ein neuer Kunde. Gelingt alles zugleich, gibt es einen Stempel (Bronze, Silber, Gold)
+- **Tagesrekorde**: Jeder besondere Tag merkt sich das beste Ergebnis; was zählt und wie es heißt, steht in `scripts/game/day_records.gd`. Marken, Lohn und Häufigkeit: `RECORD_*` und `RARE_*` in `balance.gd`. Beides sieht man im Laden unter „Sammlung“
+- Spätestens alle vier Tage (`NEW_DAY_LATEST`) steht ein Tag zur Wahl, den man noch nicht kennt
 - „Zu Gast“ ist ein Tag mit der Eigenheit eines anderen Standorts (`guest` in `DAYS`)
 - Geworfene Kisten: Trifft eine hart auf eine Palette, muss nur `pallet.jolted = true` gesetzt werden, dann ist „Zerbrechlich“ verspielt wie nach einem Anstoßen
 - Jeder Standort arbeitet anders (`PLACES` in derselben Datei): Hafen mit vielen Sorten und Stapelfolge, Güterbahnhof mit drei Aufträgen auf einmal zum selben Tor, Flughafen mit Abholfenstern und mehr Eile, Autobahnkreuz mit empfindlicher Ware
 - Fristen von Doppelfuhre und Abholfenster: `PAIR_TIMES` und `WINDOW_TIMES` in `balance.gd`, dahinter das Ziel `DEADLINE_EASY`/`DEADLINE_HARD`
 - Der Arbeitstag gibt den Takt vor: `Day.season()` ist der Tag der Langzeitkurve, `Day.open_shift(tag, schwerpunkt)` beginnt ihn nach der Ansage. Alle Fristen laufen nur in der Schicht (`Game._run_shift`).
 - Kurve ausrechnen, ohne zu spielen: `godot --headless --path . -s res://tools/curve.gd -- stunden=50 liste`. Zeigt je Spielertyp Einkommen, Käufe, Neues und die längste Strecke ohne Neues; Annahmen oben in `tools/curve_model.gd`
+- Mit `saat=2` anderer Zufall, mit `probe=einlagerer` oder `probe=tor3` ein Ausbau, den es noch nicht gibt (`TRIALS`)
 - Den Bot mit Besonderheiten spielen lassen: `tools/play_first_order.gd -- <ordner> auftraege=10 saat=1 besonders typ=normal tag=zwilling`; Bilder der Anzeige: `tools/quirk_pictures.gd -- <ordner>`
-- Den Bot Stunden am Stück spielen lassen, mit Einkaufen, Ausbauen, Personal und Umzug: `tools/play_long.gd -- <ordner> stunden=4 typ=normal saat=1`. Er kauft nach derselben Regel wie die Rechnung; was nachgestellt ist, steht oben in der Datei
+- Den Bot ganze Arbeitstage lang Stunden am Stück spielen lassen, mit Ansage, Einkaufen, Ausbauen, Personal und Umzug: `tools/play_long.gd -- <ordner> stunden=4 typ=normal saat=1`. Er kauft nach derselben Regel wie die Rechnung; was nachgestellt ist, steht oben in der Datei
 - Stürzt Godot ohne jede Meldung ab: `tools/crash_trap.py` startet es unter Aufsicht und schreibt ein Abbild (nur Windows, Aufruf oben in der Datei)
 - Konzept für die Zeit danach: `entwuerfe/langzeit.md`
 
