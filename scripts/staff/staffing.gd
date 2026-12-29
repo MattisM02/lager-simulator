@@ -9,8 +9,8 @@ extends Node
 ## Zahlen oder Einteilung haben sich geändert.
 signal changed
 
-const NAMES: Array[String] = ["Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami", "Isabella", "Tarek", "Greta", "Milan",
-		"Hanna", "Deniz", "Ronja", "Oskar", "Yara", "Bruno", "Elif", "Karl", "Smilla", "Anton", "Leyla", "Fiete", "Noor", "Henri"]
+## Dieselben Namen wie am Stehtisch; wer mehr Leute hat, hat Namen doppelt.
+const NAMES: Array[String] = Crew.NAMES
 ## Rollen, die packen: Sie teilen sich die Leute des Crew-Knotens, in dieser Reihenfolge.
 const PICKERS: Array[StringName] = [&"personal", &"kommi_hand", &"kommi_doppel", &"kuehl_profi"]
 ## So oft je Sekunde wird nachgesehen, wer wartet.
@@ -55,11 +55,15 @@ var bodies := true:
 			_arrange()
 var _marks: Array[Label3D] = []
 
-@onready var _game: Game = get_parent()
+var _game: Game
+
+
+func _init(game: Game) -> void:
+	name = "Staff"
+	_game = game
 
 
 func _ready() -> void:
-	name = "Staff"
 	_game.day.ended.connect(_pay_wages)
 
 
@@ -430,6 +434,7 @@ func from_save(data: Dictionary) -> void:
 	gear = (data.get("gear", {}) as Dictionary).duplicate()
 	# Wer aus einem alten Spielstand schon einen Staplerfahrer mitbringt, bekommt für den Einlagerer keinen zweiten.
 	_legacy = data.get("legacy", mini(_game.progress.count(&"einlagerer"), count_of(&"fahrer_stapler")))
+	_old_hands = 0
 	_named = data.get("named", _people.size())
 	_sync()
 
@@ -455,6 +460,9 @@ func _needed(kind: StringName) -> int:
 
 ## Gleicht die Leute mit den Köpfen je Rolle ab: Wer neu ist, bekommt Namen und Gerät, wer geht, geht zuletzt Gekommene zuerst.
 func _sync() -> void:
+	# Ein Spielstand wird schon gelesen, bevor die Halle steht: Abgeglichen wird, sobald es Leute und Stapler geben kann.
+	if not is_node_ready():
+		return
 	var progress := _game.progress
 	var legacy := progress.count(&"einlagerer")
 	if legacy != _legacy:

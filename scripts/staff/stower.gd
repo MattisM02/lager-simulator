@@ -74,7 +74,7 @@ var _tries := 0
 
 func _init(game: Game, which := 0) -> void:
 	number = which
-	name = "Stower" if which == 0 else "Stower%d" % which
+	name = "Stower" + (str(which) if which > 0 else "")
 	_game = game
 
 

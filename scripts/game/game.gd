@@ -133,7 +133,7 @@ var _leave_at := {}
 var summon: Summon
 var stower: Stower
 ## Einteilung des Personals: Rollen, Aufgaben, Geräte, Wartegründe.
-var staff: Staffing
+var staff := Staffing.new(self)
 
 var _order_count := 0
 var _order_timer := ORDER_INTERVAL
@@ -241,6 +241,7 @@ func _ready() -> void:
 	else:
 		progress.variety.start(rng.randi())
 		progress.from_save(_saved.get("progress", {}))
+		staff.from_save(_saved.get("staff", {}))
 		Goods.level = progress.level
 		Goods.cool = progress.count(&"kuehle")
 		_set_up()
@@ -269,7 +270,6 @@ func _ready() -> void:
 	_announce_variety()
 	stower = Stower.new(self)
 	add_child(stower)
-	staff = Staffing.new()
 	add_child(staff)
 	summon = Summon.new(self)
 	add_child(summon)
