@@ -69,6 +69,8 @@ const CRUSH_CHANCE := 0.15
 ## dazwischen steigt die Gefahr gleichmäßig. Was überhaupt bricht, steht in Packs.BREAKS.
 const BREAK_GLASS := Vector2(2.0, 7.0)
 const BREAK_SOFT := Vector2(4.0, 12.0)
+## Was heil bleibt, sieht man trotzdem an: ab so viel Tempo (m/s) verbeult, ab so viel aufgerissen. Nur Aussehen, verkauft wird es normal.
+const PACK_DENT := Vector2(4.5, 6.0)
 ## Trifft eine Packung schneller als x (m/s) einen Stapel, wackelt er, ab y kippt er um.
 const HIT_STACK := Vector2(2.5, 6.0)
 ## Davon läuft dieser Anteil des Inhalts aus, je Haufen höchstens so viele Liter.
@@ -175,22 +177,29 @@ const RECOVER := 5.0
 # ausrollen (coasting, klein = weit), wie weit und wie schnell sie einschlagen (Grad, Grad je Sekunde)
 # und wie viel Querbeschleunigung sie halten (grip, klein = bei Tempo nur weite Kurven) ---
 
+## „curve“: So viel vom Höchsttempo bleibt bei vollem Einschlag und Vollgas; der Antrieb nimmt sich in Kurven selbst zurück.
 const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0,
-	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6}
+	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6, "curve": 0.8}
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
-	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4}
+	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
 const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 2.8, "braking": 5.5,
-	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.8}
+	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.8, "curve": 0.62}
 const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6,
-	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9}
-## Anteil vom Tempo mit Ladung und mit ganz gehobener Gabel.
-const LOADED_PACE := 0.82
+	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9, "curve": 0.58}
+## Anteil vom Tempo mit ganz gehobener Gabel; was die Ladung ausmacht, steht unter LOAD_*.
 const RAISED_PACE := 0.45
 ## Die Handbremse greift so viel stärker, das Lenkrad geht so viel schneller zurück als hinein.
 const HARD_BRAKE := 1.5
 const STEER_BACK := 1.35
 ## Scheuersaugmaschine: schwerfällig. Wendekreis über den Einschlag (Grad), Saugbreite und Tank in m und l.
-const SCRUBBER := {"forward": 1.7, "reverse": 0.9, "acceleration": 0.7, "braking": 2.6, "steer": 34.0, "breadth": 0.82, "tank": 60.0,
+## Ladung: ab so viel Kilo ist sie voll zu spüren, und was dann vom leeren Fahrzeug übrig bleibt.
+const LOAD_FULL := 450.0
+const LOAD_CRATE := 12.0
+const LOAD_SPEED := Vector2(0.96, 0.8)
+const LOAD_START := 0.7
+const LOAD_BRAKE := 0.68
+const LOAD_GRIP := 0.85
+const SCRUBBER := {"forward": 1.7, "reverse": 0.9, "acceleration": 1.0, "braking": 2.6, "steer": 34.0, "breadth": 0.82, "tank": 60.0,
 		"use": 0.03, "drain": 25.0}
 ## So viel Halt nimmt die rutschigste Flüssigkeit Fahrzeugen beim Bremsen und Lenken; 0 schaltet es ab.
 const SPILL_SLIP := 0.45

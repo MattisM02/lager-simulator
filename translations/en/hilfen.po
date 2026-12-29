@@ -202,3 +202,9 @@ msgstr[1] "%d racks"
 
 msgid "Kiste werfen"
 msgstr "Throw crate"
+
+msgid "%s unterwegs"
+msgstr "%s on the way"
+
+msgid "BT rufen"
+msgstr "Call pallet jack"

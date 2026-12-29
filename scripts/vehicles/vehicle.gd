@@ -59,6 +59,9 @@ var steer := 0.0
 var fork_height := 0.0
 var load_pallet: Pallet
 var driver: Player
+## So viel vom Höchsttempo bleibt bei vollem Einschlag, siehe Balance.
+var curve := 1.0
+var _heft := Vector2(-1, 0)
 ## Fährt gerade von selbst: steer(delta) nennt Gas, Lenkung und Bremse. Siehe Summon.
 var pilot: Summon
 var _beam: SpotLight3D
@@ -202,17 +205,22 @@ func _set_drive(values: Dictionary) -> void:
 	max_steer = deg_to_rad(values.steer)
 	steer_speed = deg_to_rad(values.steer_speed)
 	grip = values.grip
+	curve = values.curve
 
 
 ## Ein Fahrschritt. throttle und turn von -1 bis 1, turn > 0 lenkt nach links.
 func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var old_speed := speed
-	var hold := Spills.hold(global_position)
+	var slick := Spills.hold(global_position)
+	var hold := slick
 	_brakes = absf(speed) > 0.1 and (brake or speed * throttle < 0.0)
-	var loaded := Balance.LOADED_PACE if load_pallet and not load_pallet.crates.is_empty() else 1.0
+	# Schwere Ladung fährt langsamer an, bremst länger und rutscht in Kurven eher; Leichtes merkt man kaum.
+	var heavy := heft()
+	var loaded := lerpf(Balance.LOAD_SPEED.x, Balance.LOAD_SPEED.y, heavy) if heavy > 0.0 else 1.0
+	hold *= lerpf(1.0, Balance.LOAD_BRAKE, heavy)
 	# Mit hoher Gabel fährt man langsam.
 	var lifted := remap(clampf(fork_height, 0.6, 2.5), 0.6, 2.5, 1.0, Balance.RAISED_PACE)
-	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted * drive_factor
+	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted * drive_factor * lerpf(1.0, curve, absf(turn))
 	if brake:
 		speed = move_toward(speed, 0.0, braking * Balance.HARD_BRAKE * hold * delta)
 	elif is_zero_approx(throttle):
@@ -224,9 +232,9 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	else:
 		# Kräftiger Antritt, der zum Höchsttempo hin sanft ausläuft.
 		var left := 1.0 - absf(speed / target)
-		speed = move_toward(speed, target, acceleration * drive_factor * loaded * lerpf(0.35, 1.25, left) * delta)
+		speed = move_toward(speed, target, acceleration * drive_factor * lerpf(1.0, Balance.LOAD_START, heavy) * lerpf(0.35, 1.25, left) * delta)
 
-	var limit := minf(max_steer, atan(grip * hold * wheelbase / maxf(speed * speed, 0.01)))
+	var limit := minf(max_steer, atan(grip * slick * lerpf(1.0, Balance.LOAD_GRIP, heavy) * wheelbase / maxf(speed * speed, 0.01)))
 	var rate := steer_speed * (Balance.STEER_BACK if is_zero_approx(turn) or turn * steer < 0.0 else 1.0)
 	steer = move_toward(steer, turn * limit, rate * delta)
 
@@ -262,6 +270,19 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	var slide := clampf(absf(speed) / 3.0, 0.0, 1.0) if hard and absf(speed) > 0.8 else clampf(absf(lateral) / grip * 4.0 - 3.3, 0.0, 0.6)
 	_leave_marks(slide)
 	slip = slide
+
+
+## Wie schwer die Ladung zieht, 0 = leer bis 1 = volle Palette Schweres.
+func heft() -> float:
+	if load_pallet == null or load_pallet.crates.is_empty():
+		_heft.x = -1.0
+		return 0.0
+	if _heft.x != load_pallet.crates.size():
+		var kilo := 0.0
+		for good in load_pallet.crates:
+			kilo += Goods.kilo(good)
+		_heft = Vector2(load_pallet.crates.size(), clampf(kilo / Balance.LOAD_FULL, 0.05, 1.0))
+	return _heft.y
 
 
 ## Zieht hinter sich gerade alles trocken und hinterlässt darum keine nassen Reifenspuren.

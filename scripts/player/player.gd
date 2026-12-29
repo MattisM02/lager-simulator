@@ -261,7 +261,7 @@ func _physics_process(delta: float) -> void:
 		_carry_nodes[i].transform = Transform3D(Basis(Vector3.UP, _avatar.rotation.y), Vector3.UP * 0.95).translated_local(_heft) * _carry_places[i]
 	if not _carry_nodes.is_empty():
 		# Zum Wurf ausgeholt: die oberste kommt hoch und zurück.
-		_carry_nodes[-1].position += Vector3(0, 0.14, 0.16).rotated(Vector3.UP, _avatar.rotation.y) * throwing.power()
+		_carry_nodes[-1].position += throwing.lift().rotated(Vector3.UP, _avatar.rotation.y)
 	if _grab < 1.0 and not _carry_nodes.is_empty():
 		_grab = minf(_grab + delta / 0.26, 1.0)
 		for i in mini(_grab_from.size(), _carry_nodes.size()):
@@ -505,10 +505,17 @@ func throw_crate(swing: float) -> void:
 	if carried.is_empty() or vehicle:
 		return
 	Pad.rumble(lerpf(0.25, 0.7, swing), lerpf(0.07, 0.14, swing))
-	var way := Basis.from_euler(Vector3(minf(rig.pitch + Assist.THROW_LIFT, Assist.THROW_STEEP), rig.yaw, 0))
+	var push := throwing.push(swing, Goods.kilo(carried.back()))
 	var crate := _let_go(Vector3.ZERO)
-	crate.launch(way * Vector3.FORWARD * Throwing.speed(swing, crate.mass), way.x * -Assist.THROW_SPIN * swing * randf_range(0.3, 1.0))
+	crate.linear_velocity = Vector3.ZERO
+	crate.launch(push, Basis(Vector3.UP, rig.yaw).x * -Assist.THROW_SPIN * swing * randf_range(0.3, 1.0))
+	throwing.kick(swing)
 	Noises.play(get_parent(), &"crate", crate.global_position, -10.0, 1.2)
+
+
+## Mitte der obersten Kiste in den Händen.
+func top_crate() -> Vector3:
+	return _carry_nodes[-1].global_position + Vector3.UP * 0.12 if _carry_nodes else eye()
 
 
 func _let_go(push: Vector3) -> LooseCrate:
@@ -1051,7 +1058,7 @@ func find_target() -> Node3D:
 	if seen and (clear or eye().distance_to(seen.grip_point()) < eye().distance_to(hit.position) + 0.3):
 		return seen
 	if not clear:
-		return hit.collider
+		return _ordered_beside(hit.collider, forward) if hit.collider is Pallet else hit.collider
 	var best: Node3D = null
 	var best_score := NEAR
 	var flat := Vector3(forward.x, 0, forward.z).normalized()
@@ -1069,6 +1076,20 @@ func find_target() -> Node3D:
 			best_score = score
 			best = node
 	return best
+
+
+## Knapp daneben gezielt: Liegt gleich neben Ware, die niemand bestellt hat, die bestellte, ist die gemeint.
+func _ordered_beside(pallet: Pallet, forward: Vector3) -> Pallet:
+	if not Assist.aims() or pallet.stack or pallet.crates.is_empty() or _should_put(pallet) or crate_hint.call(pallet, false).tone >= 0:
+		return pallet
+	var side := forward.cross(Vector3.UP).normalized()
+	for turn: Vector2 in Assist.BESIDE:
+		var way := forward.rotated(Vector3.UP, turn.x * Assist.BESIDE_ANGLE).rotated(side, turn.y * Assist.BESIDE_ANGLE)
+		var other := _look(way, REACH).get("collider") as Pallet
+		if other and other != pallet and other.stack == null and not other.crates.is_empty() and _usable(other) and not _should_put(other) \
+				and crate_hint.call(other, false).tone > 0:
+			return other
+	return pallet
 
 
 ## Blickt man auf die Ladung eines Fahrzeugs und gehört davon etwas nicht dorthin, meint man die Ware, sonst das Fahrzeug.
