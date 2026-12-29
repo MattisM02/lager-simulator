@@ -85,12 +85,10 @@ func reached() -> bool:
 	return _found and player.vehicle == null and Vector2(player.global_position.x - spot().x, player.global_position.z - spot().z).length() < REACH
 
 
-## Wer noch unterwegs ist, steht ab jetzt im Kreis.
+## Wer noch unterwegs ist, beeilt sich ab jetzt.
 func open() -> void:
 	is_open = true
-	var members := _game.crew.members()
-	for i in mini(_placed, members.size()):
-		members[i].arrive_now()
+	_game.crew.call_together()
 	opened.emit()
 
 
