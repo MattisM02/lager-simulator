@@ -97,8 +97,8 @@ msgstr "Last 4 minutes"
 msgid "OFFENE AUFTRÄGE"
 msgstr "OPEN ORDERS"
 
-msgid "Tipp: Am Leitstand kannst du einen Kunden anrufen."
-msgstr "Tip: you can call a customer at the control desk."
+msgid "Am Leitstand kannst du Kunden anrufen"
+msgstr "You can call customers at the control desk"
 
 msgid "STUFE %d"
 msgstr "LEVEL %d"

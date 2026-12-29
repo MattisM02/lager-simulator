@@ -313,6 +313,12 @@ func pop_money() -> void:
 	_pop(_money, 1.08)
 
 
+## Beträge sehen je Sprache anders aus. Das Konto schreibt sich sonst erst neu, wenn sich der Betrag ändert.
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and _money:
+		_write_money()
+
+
 func _write_money() -> void:
 	var text := Ui.euro(roundi(_shown_money))
 	if text != _money_text:

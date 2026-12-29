@@ -20,6 +20,8 @@ var _panel: PanelContainer
 var _title: Label
 var _cards: HBoxContainer
 var _rings: Array[Panel] = []
+## Tasten und Wort zum Wählen; bei nur einer Karte gibt es nichts zu wählen.
+var _choosing: Array[Control] = []
 var _second := false
 var _radio := false
 var _waited := 0.0
@@ -44,8 +46,9 @@ func _init(game: Game) -> void:
 	var hint := Ui.row(lines, 7)
 	hint.alignment = BoxContainer.ALIGNMENT_CENTER
 	for text: String in ["A", "D"]:
-		Ui.key(hint, text)
-	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Wählen"
+		_choosing.append(Ui.key(hint, text))
+	_choosing.append(Ui.label(hint, Ui.SMALL, Ui.MUTED))
+	(_choosing[2] as Label).text = "Wählen"
 	Ui.key(hint, "E")
 	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Ansagen"
 	hide()
@@ -84,10 +87,16 @@ func open_radio() -> void:
 
 func tick(delta: float) -> void:
 	_waited += delta
+	for i in _choosing.size():
+		# Am Gamepad ist beides derselbe Stick.
+		_choosing[i].visible = ids.size() > 1 and not (i == 1 and Pad.active)
 
 
 ## Tasten für Auswahl und Ansage. Wahr, wenn sie hier etwas bewirkt.
 func take_key(event: InputEvent) -> bool:
+	# Den Stick übersetzt Pad in einzelne Schritte; hier zählte jeder Zwischenwert.
+	if event is InputEventJoypadMotion:
+		return false
 	if event.is_action_pressed("move_left") or event.is_action_pressed("ui_left"):
 		_pick(picked - 1)
 	elif event.is_action_pressed("move_right") or event.is_action_pressed("ui_right"):

@@ -19,9 +19,9 @@ const STICK := {
 	&"move_forward": [JOY_AXIS_LEFT_Y, -1.0], &"move_back": [JOY_AXIS_LEFT_Y, 1.0],
 }
 ## Feste Tasten und wie sie auf dem Gamepad heißen.
-const CAPS := {"WASD": "LS", "Esc": "B", "Enter": "A", "Mausrad": "LT RT"}
+const CAPS := {"WASD": "LS", "Esc": "B", "Enter": "A", "Mausrad": "LT RT", "A": "LS", "D": "LS", "W": "LS", "Gas": "RT", "Bremse": "LT"}
 ## Im Spiel steht überall die Taste der Vorgabe; hier steht, welche Aktion gemeint ist. Eine Aktion darf auch selbst dastehen.
-const MEANT := {"E": &"interact", "R": &"fork_up", "Q": &"turn_pack", "F": &"fork_down", "U": &"toggle_shop", "B": &"quick_buy", "V": &"toggle_view", "H": &"toggle_guide",
+const MEANT := {"W": &"move_forward", "A": &"move_left", "D": &"move_right", "Gas": &"move_forward", "Bremse": &"move_back", "E": &"interact", "R": &"fork_up", "Q": &"turn_pack", "F": &"fork_down", "U": &"toggle_shop", "B": &"quick_buy", "V": &"toggle_view", "H": &"toggle_guide",
 		"Tab": &"toggle_plan", "F1": &"toggle_help", "Leertaste": &"jump", "Umschalt": &"sprint"}
 const WALK: Array[StringName] = [&"move_forward", &"move_left", &"move_back", &"move_right"]
 const DEADZONE := 0.18
@@ -47,7 +47,7 @@ var _zoom_wait := 0.0
 ## In der Planung: zuletzt gewählte Kachel, und wo der Zeiger vorher über der Halle stand.
 var _tile: Control
 var _from := Vector2(-1, -1)
-## Im Laden: Richtung, in die der linke Stick gerade zeigt, und wann er weiterspringt.
+## Im Menü: Richtung, in die der linke Stick gerade zeigt, und wann er weiterspringt.
 var _way := -1
 var _way_wait := 0.0
 
@@ -67,6 +67,10 @@ func _ready() -> void:
 		var event := InputEventJoypadButton.new()
 		event.button_index = BUTTONS[action]
 		_bind(action, event)
+		# Der Stick meldet beim Auslenken viele Zwischenwerte, und jeder zählte als Druck. In Menüs läuft er über _step_menu.
+		for old in InputMap.action_get_events(action):
+			if old is InputEventJoypadMotion:
+				InputMap.action_erase_event(action, old)
 	for action: StringName in STICK:
 		var event := InputEventJoypadMotion.new()
 		event.axis = STICK[action][0]
@@ -81,11 +85,13 @@ func _bind(action: StringName, event: InputEvent) -> void:
 
 
 static func cap(key: String) -> String:
+	if active and CAPS.has(key):
+		return CAPS[key]
 	var action: StringName = MEANT.get(key, StringName(key))
 	if Keymap.ACTIONS.has(action):
 		return Keymap.key_name(Keymap.PAD if active else Keymap.BOARD, Keymap.key_of(Keymap.PAD if active else Keymap.BOARD, action))
 	if active:
-		return CAPS.get(key, Words.of(key))
+		return Words.of(key)
 	if key == "WASD":
 		return "".join(WALK.map(func(way: StringName) -> String: return Keymap.key_name(Keymap.BOARD, Keymap.key_of(Keymap.BOARD, way))))
 	return Words.of(key)
@@ -166,11 +172,12 @@ func _process(delta: float) -> void:
 		_player.zoom(-1 if pull > 0.0 else 1)
 
 
-## Der linke Stick wirkt im Laden wie das Steuerkreuz, gehalten springt er weiter.
+## Der linke Stick wirkt in jedem Menü wie das Steuerkreuz, gehalten springt er weiter.
 func _step_menu(delta: float) -> void:
 	var stick := _stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
 	var way := -1
-	if stick.length() > 0.25:
+	# Einmal ausgelenkt, gilt er bis kurz vor der Mitte: Zittern an der Schwelle ist kein zweiter Druck.
+	if stick.length() > (0.25 if _way == -1 else 0.1):
 		if absf(stick.x) > absf(stick.y):
 			way = JOY_BUTTON_DPAD_RIGHT if stick.x > 0.0 else JOY_BUTTON_DPAD_LEFT
 		else:
@@ -211,12 +218,23 @@ func _on_tile() -> bool:
 
 ## Zur zuletzt gewählten Kachel oder von dort way Kacheln weiter.
 func _to_tiles(way: int) -> void:
-	var row := _bar().tiles()
+	# Was es noch nicht gibt, ist unsichtbar und liegt irgendwo unter den anderen.
+	var row := _bar().tiles().filter(func(tile: Control) -> bool: return tile.is_visible_in_tree())
 	row.sort_custom(func(a: Control, b: Control) -> bool: return a.global_position.x < b.global_position.x)
+	if row.is_empty():
+		return
 	if not _on_tile():
 		_from = get_viewport().get_mouse_position()
 	_tile = row[clampi(row.find(_tile) + way, 0, row.size() - 1)]
-	_point(_tile.get_global_rect().get_center())
+	# In einer rollenden Leiste kommt die Kachel erst herein, sonst zeigte der Zeiger auf ihren alten Platz.
+	var roll := _tile.get_parent().get_parent() as ScrollContainer
+	var at := _tile.get_global_rect().get_center()
+	if roll:
+		var before := roll.scroll_horizontal
+		roll.ensure_control_visible(_tile)
+		# Die Kacheln rücken erst nach diesem Bild nach.
+		at.x -= (roll.scroll_horizontal - before) * roll.get_global_transform().get_scale().x
+	_point(at)
 
 
 func _to_hall() -> void:

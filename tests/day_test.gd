@@ -714,3 +714,47 @@ func test_trophies_follow_the_milestones() -> void:
 	await physics_frames(4)
 	check((_game.get_node("Hud") as Hud)._shop._page == 1, "Es öffnen sich nicht die Meilensteine")
 
+
+func test_the_day_names_the_pad_buttons() -> void:
+	await _start()
+	var before := Pad.active
+	Pad.active = true
+	check(Pad.cap("A") == "LS" and Pad.cap("Gas") == "RT" and Pad.cap("Bremse") == "LT" and Pad.cap("W") == "LS", "Am Gamepad stehen Buchstaben der Tastatur")
+	Pad.active = false
+	check(Pad.cap("A") == "A" and Pad.cap("Gas") == "W" and Pad.cap("Bremse") == "S", "An der Tastatur: %s %s" % [Pad.cap("A"), Pad.cap("Gas")])
+	var view := (_game.get_node("Hud") as Hud)._meeting
+	_day.arrive()
+	_day._stamp()
+	view.open()
+	view.ids.assign([&"normal"])
+	view.tick(0.1)
+	check(view._choosing.all(func(part: Control) -> bool: return not part.visible), "Bei nur einer Karte steht „Wählen“")
+	view.ids.assign([&"normal", &"ernte"])
+	view.tick(0.1)
+	check(view._choosing.all(func(part: Control) -> bool: return part.visible), "Bei zwei Karten fehlt der Hinweis")
+	Pad.active = true
+	view.tick(0.1)
+	check(not view._choosing[1].visible, "Am Gamepad steht der Stick doppelt")
+	view._fill()
+	var event := InputEventJoypadMotion.new()
+	event.axis = JOY_AXIS_LEFT_X
+	event.axis_value = 0.8
+	check(not view.take_key(event) and view.picked == 0, "Jeder Zwischenwert des Sticks zählt als Druck")
+	Pad.active = before
+
+
+func test_the_clock_makes_room_for_the_balance() -> void:
+	await _start()
+	_day.arrive()
+	_begin()
+	_view.tick(0.1, false)
+	check(_view.clock.visible, "Während der Schicht fehlt die Uhr")
+	_view.is_open = true
+	_view.tick(0.1, false)
+	check(not _view.clock.visible, "Die Uhr steht hinter der Bilanz")
+	_view._show_goal({"focus": &"sorgfalt", "done": 1, "target": 4, "bonus": 0})
+	var missed := (_view._goal_sign.get_child(-1) as Glyph).modulate
+	_view._show_goal({"focus": &"sorgfalt", "done": 4, "target": 4, "bonus": 50})
+	check(missed.a < 0.8 and (_view._goal_sign.get_child(-1) as Glyph).modulate == Color.WHITE, "Verfehlt sieht aus wie geschafft")
+	_view.is_open = false
+

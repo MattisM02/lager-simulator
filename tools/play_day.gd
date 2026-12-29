@@ -163,13 +163,17 @@ func _next_point(to: Vector3) -> Vector3:
 	return to
 
 
+static func _is_ride(text: String) -> bool:
+	return text.ends_with(" fahren") and not text.ends_with("Hause fahren")
+
+
 ## Zwischenziele an Türen und Treppen: einfach darauf zugehen. Leuchtet eine Taste, drücken.
 func _walk(step: Dictionary) -> void:
 	if step.sign not in DAY_SIGNS:
 		super(step)
 		return
 	# Neben dem eigenen Fahrzeug steht dessen Hinweis, wieder aufsteigen will man nicht.
-	if _strong() and _frame % 20 == 0 and not _hud._prompt_text.text.ends_with("BT fahren") and "saugmaschine" not in _hud._prompt_text.text:
+	if _strong() and _frame % 20 == 0 and not _is_ride(_hud._prompt_text.text):
 		_move(&"")
 		_tap(_hud._prompt_key.text, 3)
 		return

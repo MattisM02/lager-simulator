@@ -57,7 +57,7 @@ const GOALS: Array[Dictionary] = [
 ## Nach dem letzten Ziel folgen reihum Aufgaben ohne Ende. Gezählt wird ab Beginn der Aufgabe,
 ## `worth` ist der Lohn in durchschnittlichen Aufträgen.
 const TASKS: Array[Dictionary] = [
-	{"text": "Verlade %d Aufträge von Hand", "stat": &"own", "target": 3, "worth": 2.0},
+	{"text": "Verlade %d Aufträge selbst", "stat": &"own", "target": 3, "worth": 2.0},
 	{"text": "Lagere %d Paletten ein", "stat": &"stored", "target": 4, "worth": 2.5},
 	{"text": "Greife %d richtige Kisten", "stat": &"gripped", "target": 80, "worth": 2.0},
 	{"text": "Fahre %d Meter", "stat": &"driven", "target": 500, "worth": 2.0},

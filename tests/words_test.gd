@@ -53,7 +53,7 @@ func test_words_mean_the_same_in_every_file() -> void:
 
 func test_words_numbers_follow_the_language() -> void:
 	check(Ui.euro(1500) == "1.500 €" and Ui.euro(-1500) == "−1.500 €" and Ui.euro(1234567) == "1,23 Mio. €", "Deutsch: %s, %s" % [Ui.euro(1500), Ui.euro(1234567)])
-	check(Ui.times(1.5) == "×1,5" and Ui.times(2.0) == "×2" and Ui.rate(3) == "+3 €/s" and Ui.rate(3.08) == "+3,08 €/s" and Ui.rate(375.5) == "+376 €/s" and Ui.euro(12500000) == "12,50 Mio. €", "Deutsch: %s %s" % [Ui.times(1.5), Ui.rate(3)])
+	check(Ui.times(1.05) == "×1,05" and Ui.times(10.0) == "×10" and Ui.times(1.5) == "×1,5" and Ui.times(2.0) == "×2" and Ui.rate(3) == "+3 €/s" and Ui.rate(3.08) == "+3,08 €/s" and Ui.rate(375.5) == "+376 €/s" and Ui.euro(12500000) == "12,50 Mio. €", "Deutsch: %s %s" % [Ui.times(1.5), Ui.rate(3)])
 	Settings.change(&"sprache", 1)
 	check(Ui.euro(1500) == "€1,500" and Ui.euro(-1500) == "−€1,500" and Ui.euro(1234567) == "€1.23M" and Ui.euro(2000000000) == "€2.00B",
 			"Englisch: %s, %s, %s" % [Ui.euro(1500), Ui.euro(-1500), Ui.euro(1234567)])

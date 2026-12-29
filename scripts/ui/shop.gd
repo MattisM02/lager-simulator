@@ -464,6 +464,9 @@ func take_key(event: InputEvent) -> bool:
 	if event.is_action_pressed("fork_up"):
 		_show_page((_page + 1) % _tabs.size())
 		return true
+	if event.is_action_pressed("fork_down"):
+		_show_page(posmod(_page - 1, _tabs.size()))
+		return true
 	if _page > 0:
 		for action: String in ["move_forward", "ui_up", "move_back", "ui_down"]:
 			if _scroll.clip_contents and event.is_action_pressed(action, true):

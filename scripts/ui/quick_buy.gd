@@ -59,7 +59,7 @@ func tick(delta: float, free: bool) -> void:
 			_held = 0.0
 		else:
 			bought.emit(false)
-			_game.message.emit(tr("Für „%s“ fehlen noch %s.") % [tr(_title.text), Ui.euro(_game.progress.price(id) - _game.money)])
+			_game.message.emit(tr("%s: es fehlen %s") % [tr(_title.text), Ui.euro(_game.progress.price(id) - _game.money)])
 	if _armed and (not free or not Input.is_action_pressed("quick_buy")):
 		_armed = false
 	if _armed:

@@ -201,7 +201,8 @@ func _hear_day(what: StringName) -> void:
 func toggle_shop() -> void:
 	if _shop.is_open:
 		_shop.close()
-	elif not _welcome.visible:
+	# Über Ansage, Bilanz oder Fahrt geht er nicht auf.
+	elif not _game.player.in_menu:
 		_shop.open()
 		_update_menu()
 
@@ -234,7 +235,7 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_accept") or event.is_action_pressed("interact"):
 			_day.proceed()
 			get_viewport().set_input_as_handled()
-		elif event.is_action_pressed("move_forward"):
+		elif event.is_action_pressed("ui_up") or event.is_action_pressed("move_forward") and event is not InputEventJoypadMotion:
 			_day.switch_ride()
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("toggle_shop"):
@@ -256,17 +257,26 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
-## Esc legt erst das Werkzeug der Planung weg, sonst macht es Pause.
+## Womit man die Planung verlässt: Esc führt wie B zurück in die Halle. Mit false macht Esc dort gleich Pause.
+const ESC_LEAVES_PLAN := true
+
+
+## Zurück heißt überall ein Schritt: erst weglegen, dann aus der Planung in die Halle, von dort in die Pause.
 func _step_back(event: InputEvent) -> bool:
 	if _shop.is_open or _game.get_children().any(func(node: Node) -> bool: return node is Curtain):
 		return false
 	if _game.player.rig.is_plan():
-		# B auf dem Gamepad ist dort die rechte Maustaste.
-		if event is InputEventJoypadButton:
-			return false
 		var planner: Planner = _game.get_node("Planner")
-		if planner.tool != &"":
-			planner.tool = &""
+		if event is InputEventJoypadButton:
+			# B ist dort die rechte Maustaste: weglegen, abbestellen. Gibt es nichts abzubrechen, führt es zurück in die Halle.
+			if planner.tool == &"" and not planner.holds() and not _plan.can_take_back():
+				_game.player.toggle_plan()
+				return true
+			return false
+		if planner.put_away():
+			return true
+		if ESC_LEAVES_PLAN:
+			_game.player.toggle_plan()
 			return true
 	_pause.open()
 	return true

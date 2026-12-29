@@ -6,7 +6,7 @@ extends Node3D
 
 const STEP := 0.29
 ## Ab so vielen Stufen das nächste Material.
-const METALS := [[0, Color(0.5, 0.33, 0.19), 0.0, 0.8], [2, Color(0.56, 0.3, 0.13), 0.85, 0.4], [4, Color(0.72, 0.74, 0.77), 0.95, 0.25], [7, Color(0.72, 0.46, 0.12), 0.95, 0.3]]
+const METALS := [[0, Color(0.5, 0.33, 0.19), 0.0, 0.8], [2, Color(0.56, 0.3, 0.13), 0.85, 0.4], [4, Color(0.72, 0.74, 0.77), 0.95, 0.25], [7, Color(0.86, 0.66, 0.2), 0.9, 0.3]]
 const LEAST := 0.8
 const MOST := 1.25
 

@@ -111,9 +111,9 @@ func _build_hud() -> void:
 	Ui.place(_teach, PRESET_CENTER_BOTTOM, Rect2(-120, -Ui.MARGIN - 40, 240, 40))
 	var keys := Ui.row(_teach, 7)
 	keys.alignment = BoxContainer.ALIGNMENT_CENTER
-	for entry: Array in [["W", "Gas"], ["S", "Bremse"]]:
-		Ui.key(keys, entry[0])
-		Ui.label(keys, Ui.SMALL, Ui.MUTED).text = entry[1]
+	for entry: String in ["Gas", "Bremse"]:
+		Ui.key(keys, entry)
+		Ui.label(keys, Ui.SMALL, Ui.MUTED).text = entry
 	var middle := CenterContainer.new()
 	middle.mouse_filter = MOUSE_FILTER_IGNORE
 	Ui.place(middle, PRESET_CENTER_BOTTOM, Rect2(-300, -Ui.MARGIN - 48, 600, 48))
@@ -154,7 +154,8 @@ func _hear(id: StringName, level: float, pitch := 1.0) -> void:
 func _process(delta: float) -> void:
 	delta = minf(delta, 0.1)
 	var gas := Input.get_action_strength(&"move_forward")
-	var brake := maxf(Input.get_action_strength(&"move_back"), Input.get_action_strength(&"jump"))
+	# A am Gamepad ist auch „Abkürzen“ und bremst deshalb nicht.
+	var brake := maxf(Input.get_action_strength(&"move_back"), 0.0 if Pad.active else Input.get_action_strength(&"jump"))
 	# Am Pad fährt man mit den Schultertasten, wie auf jedem Fahrzeug.
 	for pad in Input.get_connected_joypads():
 		gas = maxf(gas, Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT))
