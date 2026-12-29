@@ -5,31 +5,31 @@ extends SceneTree
 
 ## Name: Ort des Auges, Neigung und Drehung in Grad, Bildwinkel, Dach offen?
 const VIEWS := {
-	"oben": [Vector3(31, 47, 11.0), -90.0, -90.0, 50.0, true],
+	"oben": [Vector3(32, 49, 12.0), -90.0, -90.0, 50.0, true],
 	"schraeg": [Vector3(20, 26, 40), -42.0, -28.0, 55.0, true],
-	"aussen": [Vector3(26.5, 5.0, 33.0), -10.0, -22.0, 70.0, false],
-	"auto": [Vector3(31.0, 1.65, 20.6), 2.0, 14.0, 75.0, false],
-	"treppe": [Vector3(29.0, 2.0, 19.0), 3.0, -22.0, 75.0, false],
-	"flur": [Vector3(32.7, 2.65, 15.2), -4.0, 0.0, 75.0, false],
-	"flur_sued": [Vector3(32.7, 2.65, 8.5), -2.0, 180.0, 75.0, false],
-	"herren": [Vector3(31.0, 2.65, 10.7), -8.0, 78.0, 80.0, false],
-	"spind": [Vector3(29.6, 2.65, 10.6), -12.0, 180.0, 75.0, false],
-	"damen": [Vector3(34.4, 2.65, -0.8), -8.0, -55.0, 80.0, false],
-	"wc": [Vector3(34.3, 2.65, 1.2), -8.0, -90.0, 80.0, false],
-	"vorrat": [Vector3(34.4, 2.65, 4.4), -8.0, -80.0, 80.0, false],
-	"kueche": [Vector3(34.3, 2.65, 8.4), -8.0, -65.0, 80.0, false],
-	"kantine": [Vector3(34.4, 2.65, 15.2), -8.0, -45.0, 80.0, false],
-	"kantine2": [Vector3(39.4, 2.65, 15.8), -8.0, 40.0, 80.0, false],
-	"stempeluhr": [Vector3(32.7, 2.65, -2.6), -5.0, 0.0, 75.0, false],
-	"abgang": [Vector3(32.3, 2.65, -3.8), -10.0, 90.0, 75.0, false],
-	"lagerraum": [Vector3(31.0, 2.65, 2.9), -8.0, 60.0, 80.0, false],
-	"foyer": [Vector3(32.0, 2.65, 13.6), -4.0, 205.0, 80.0, false],
-	"foyer_flur": [Vector3(35.6, 2.65, 19.3), -4.0, 40.0, 80.0, false],
-	"buerotrakt": [Vector3(35.4, 2.65, 18.6), -4.0, 185.0, 75.0, false],
-	"ausgabe": [Vector3(37.2, 2.65, 13.2), -6.0, 0.0, 85.0, false],
-	"pinnwand": [Vector3(31.75, 2.55, 9.4), 0.0, -90.0, 80.0, false],
-	"pinnwand_nah": [Vector3(32.75, 2.6, 8.9), 0.0, -90.0, 65.0, false],
-	"parkplatz": [Vector3(27.0, 1.65, 37.0), 2.0, -35.0, 75.0, false],
+	"aussen": [Vector3(26.0, 2.4, 37.0), -8.0, -20.0, 70.0, false],
+	"auto": [Vector3(30.9, -1.35, 22.7), 9.0, 7.0, 75.0, false],
+	"treppe": [Vector3(28.4, -1.35, 25.0), 6.0, -22.0, 75.0, false],
+	"flur": [Vector3(33.2, 1.65, 17.0), -4.0, 0.0, 75.0, false],
+	"flur_sued": [Vector3(33.2, 1.65, 9.5), -2.0, 180.0, 75.0, false],
+	"herren": [Vector3(31.0, 1.65, 12.4), -8.0, 78.0, 80.0, false],
+	"spind": [Vector3(29.6, 1.65, 12.3), -12.0, 180.0, 75.0, false],
+	"damen": [Vector3(35.4, 1.65, -0.7), -8.0, -55.0, 80.0, false],
+	"wc": [Vector3(35.3, 1.65, 1.6), -8.0, -90.0, 80.0, false],
+	"vorrat": [Vector3(35.4, 1.65, 5.6), -8.0, -80.0, 80.0, false],
+	"kueche": [Vector3(35.3, 1.65, 10.0), -8.0, -65.0, 80.0, false],
+	"kantine": [Vector3(35.4, 1.65, 17.0), -8.0, -45.0, 80.0, false],
+	"kantine2": [Vector3(41.4, 1.65, 17.5), -8.0, 40.0, 80.0, false],
+	"stempeluhr": [Vector3(20.6, 1.65, -2.6), -4.0, -90.0, 75.0, false],
+	"abgang": [Vector3(31.2, 1.65, -4.0), -4.0, 90.0, 75.0, false],
+	"lagerraum": [Vector3(31.0, 1.65, 3.5), -8.0, 60.0, 80.0, false],
+	"foyer": [Vector3(32.4, 1.65, 15.3), -4.0, 205.0, 80.0, false],
+	"foyer_flur": [Vector3(36.6, 1.65, 21.3), -4.0, 40.0, 80.0, false],
+	"buerotrakt": [Vector3(36.4, 1.65, 20.6), -4.0, 185.0, 75.0, false],
+	"ausgabe": [Vector3(38.3, 1.65, 15.0), -6.0, 0.0, 85.0, false],
+	"pinnwand": [Vector3(32.4, 1.55, 11.0), 0.0, -90.0, 80.0, false],
+	"pinnwand_nah": [Vector3(33.7, 1.6, 10.5), 0.0, -90.0, 65.0, false],
+	"parkplatz": [Vector3(27.0, -1.35, 38.5), 4.0, -25.0, 75.0, false],
 	"tuer_innen": [Vector3(19.5, 1.65, -3.0), 0.0, -100.0, 75.0, false],
 	"luft": [Vector3(-10, 45, 75), -30.0, -30.0, 60.0, false],
 	"buero": [Vector3(30.9, 5.6, 8.3), -7.0, 60.0, 80.0, false],
@@ -39,17 +39,19 @@ const VIEWS := {
 	"funk": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"ausblick": [Vector3(26.5, 5.6, 3.6), -8.0, 90.0, 75.0, false],
 	"bueroscheibe": [Vector3(24.9, 5.6, 5.6), -18.0, 90.0, 80.0, false],
-	"buerotreppe": [Vector3(32.4, 2.65, -1.9), 12.0, 90.0, 75.0, false],
-	"treppe_ab": [Vector3(25.2, 5.6, -1.9), -22.0, -90.0, 75.0, false],
+	"buerotreppe": [Vector3(33.2, 1.65, -1.9), 12.0, 90.0, 75.0, false],
+	"treppe_ab": [Vector3(25.0, 5.6, -1.9), -26.0, -90.0, 75.0, false],
 	"hallenblick": [Vector3(12.0, 1.65, 6.0), 10.0, -90.0, 75.0, false],
 	"vorfaelle": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"fahrt": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"karten": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"planung": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"bilanz": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
+	"wette": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
+	"umziehen": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"besprechung": [Vector3(0, 1.65, 0), -6.0, 90.0, 75.0, false],
-	"mittag": [Vector3(34.4, 2.65, 15.6), -8.0, -45.0, 80.0, false],
-	"zufahrt": [Vector3(27.4, 3.0, 58.0), -5.0, 0.0, 60.0, false],
+	"mittag": [Vector3(35.4, 1.65, 17.3), -8.0, -45.0, 80.0, false],
+	"zufahrt": [Vector3(27.2, 1.2, 58.5), -8.0, 0.0, 65.0, false],
 }
 
 
@@ -176,7 +178,7 @@ func _run() -> void:
 			await _ride(game, args)
 			camera.make_current()
 			continue
-		if name in ["karten", "planung", "bilanz"]:
+		if name in ["karten", "planung", "bilanz", "wette", "umziehen"]:
 			await _show(game, args[0], name)
 			camera.make_current()
 			continue
@@ -235,7 +237,7 @@ func _run() -> void:
 
 
 ## karten: alle Tage zum Lesen, je drei. planung: ein Regal vor dem nächsten, zu eng für den Stapler.
-## bilanz: ohne eigene Heimfahrt, mit Haken für morgen.
+## bilanz: ohne eigene Heimfahrt, mit Haken für morgen und verlorener Wette. wette: vor der Pinnwand am Morgen.
 func _show(game: Game, folder: String, name: String) -> void:
 	game.player.rig.camera.make_current()
 	var hud: Hud = game.get_node("Hud")
@@ -253,7 +255,38 @@ func _show(game: Game, folder: String, name: String) -> void:
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(folder.path_join("karten_%02d.png" % page))
 		return
+	if name == "wette":
+		game.day.number = 3
+		game.day.arrive()
+		game.day.changed = true
+		game.player.dress(true)
+		game.day._put(Entrance.PINBOARD - Vector3(0.7, 0, 0), -PI / 2)
+		game.player.rig.pitch = -0.12
+		for taken in 2:
+			for i in 60:
+				await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(folder.path_join("wette_%d.png" % taken))
+			game.day.use()
+		return
+	if name == "umziehen":
+		# Vor dem Wechsel und danach
+		game.day.number = 3
+		game.day.arrive()
+		game.day._put(Entrance.MEN_LOCKER, 0.0)
+		game.day.use()
+		for after in 2:
+			var until := game.day._busy - (Day.CHANGE_TIME * 0.33 if after == 0 else Day.CHANGE_TIME - 0.45)
+			while game.day._busy > until and game.day._busy > 0.0:
+				await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(folder.path_join("umziehen_%d.png" % after))
+		return
 	if name == "bilanz":
+		game.day.bet.offer(3, 0)
+		game.day.bet.taken = true
+		game.day.bet.broken = true
+		game.day._before[&"earned"] = game.progress.stat(&"earned") - 840
 		game.day.running = true
 		game.day.rides = false
 		game.day.phase = Day.Phase.EVENING

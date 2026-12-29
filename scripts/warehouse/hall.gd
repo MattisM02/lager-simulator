@@ -40,6 +40,9 @@ const OUTBOUND_GATES: Array[float] = [12.0, 18.0]
 const EXPRESS_GATE := 6.0
 const EXPRESS_LANE := 2
 const DOCK_WIDTH := 3.0
+## Auffahrt vom Hof zum Einfahrtstor: So lang ist die Schräge, so weit stehen ihre Geländer von der Mitte.
+const APPROACH := 10.0
+const APPROACH_EDGE := DRIVE_GATE_WIDTH / 2 + 0.2
 ## Lichte Höhe der Tore: Das größte Gerät ist mit Fahrer rund 2,85 m hoch.
 const DOCK_HEIGHT := 3.4
 ## Gelbe Einweisstreifen an den Torpfosten: Höhe, bis zu der sie reichen, und Länge eines Felds.
@@ -64,6 +67,8 @@ const EAST_DOOR: float = SIDE_EXITS[1]
 const SIDE_GATES: Array[float] = [13.9, 23.9, 33.9, 43.9]
 const DOOR_WIDTH := 1.1
 const DOOR_HEIGHT := 2.05
+## Offener Durchgang zum Eingang in der Ostwand: Breite und Höhe.
+const EAST_OPENING := Vector2(2.4, CUT)
 ## Fensterfront des Büros in der Ostwand: z von/bis, unten/oben. Hier unterbricht sie das Fensterband.
 const OFFICE_GLASS := Rect2(-0.8, 4.72, 9.0, 1.98)
 ## Schwarze Bretter an beiden Längswänden.
@@ -118,13 +123,21 @@ func _ready() -> void:
 	add_to_group("hall")
 	Wear.apply()
 	var grounds := Grounds.new()
+	grounds.position.y = YARD_Y
 	add_child(grounds)
 	_outdoor(grounds)
 	add_child(ContactShades.new())
 	# Hof und Ladestation ändern sich beim Ausbau nicht.
 	_content = Node3D.new()
+	_content.position.y = YARD_Y
 	add_child(_content)
 	_build_outside()
+	_outdoor(_content)
+	_content = Node3D.new()
+	add_child(_content)
+	_build_approach()
+	_build_dock_fronts()
+	_build_front_signs()
 	_outdoor(_content)
 	_build_charging()
 	CleaningStation.build(_content)
@@ -201,6 +214,21 @@ static func inbound_slot(index: int) -> Vector3:
 ## Was freigeschaltet ist.
 func floor_rect() -> Rect2:
 	return Rect2(WEST, NORTH, EAST - WEST, south - NORTH)
+
+
+## Höhe des Bodens, auf dem Fahrzeuge stehen: Halle, Auffahrt, Hof, Parkplatz und seine Zufahrt.
+static func ground_at(at: Vector3) -> float:
+	var spot := Vector2(at.x, at.z)
+	var front := NORTH - 0.3
+	if at.z >= front and room_rect().grow(0.3).has_point(spot) or Entrance.covers(Vector3(at.x, 0.5, at.z)):
+		return 0.0
+	if absf(at.x) < APPROACH_EDGE and at.z < front:
+		return maxf(YARD_Y * (front - at.z) / APPROACH, YARD_Y)
+	if Entrance.PIT.has_point(spot):
+		return Entrance.PARKING_Y
+	if Entrance.RAMP.has_point(spot):
+		return lerpf(Entrance.PARKING_Y, YARD_Y, (at.z - Entrance.RAMP.position.y) / Entrance.RAMP.size.y)
+	return YARD_Y
 
 
 ## Die ganze Halle zwischen ihren Wänden.
@@ -337,9 +365,9 @@ func _build_probe() -> void:
 func _build_floor() -> void:
 	var length := MAX_SOUTH - NORTH
 	var middle := (MAX_SOUTH + NORTH) / 2
-	var body := _body(Vector3(EAST - WEST + 0.6, 0.2, length + 0.6), Vector3(0, -0.1, middle))
+	var body := _body(Vector3(EAST - WEST + 0.6, -YARD_Y, length + 0.6), Vector3(0, YARD_Y / 2, middle))
 	var geo := Geo.new()
-	geo.box(_floor_material(), Vector3(EAST - WEST + 0.6, 0.2, length + 0.6), Vector3.ZERO)
+	geo.box(_floor_material(), Vector3(EAST - WEST + 0.6, 0.2, length + 0.6), Vector3(0, -YARD_Y / 2 - 0.1, 0))
 	geo.instance(body)
 	_coat_floor()
 
@@ -406,7 +434,7 @@ func _build_floor() -> void:
 
 ## Die Ostwand links und rechts der Tür zum Eingang: von/bis in z.
 func _beside_door(length: float, middle: float) -> Array[Vector2]:
-	return [Vector2(middle - length / 2 - 0.3, EAST_DOOR - DOOR_WIDTH / 2), Vector2(EAST_DOOR + DOOR_WIDTH / 2, middle + length / 2 + 0.3)]
+	return [Vector2(middle - length / 2 - 0.3, EAST_DOOR - EAST_OPENING.x / 2), Vector2(EAST_DOOR + EAST_OPENING.x / 2, middle + length / 2 + 0.3)]
 
 
 ## Die Westwand zwischen ihren Toren: von/bis in z.
@@ -448,7 +476,7 @@ func _build_walls() -> void:
 	_body(Vector3(0.3, HEIGHT, length + 0.6), Vector3(WEST - 0.15, HEIGHT / 2, middle))
 	for part in _beside_door(length, middle):
 		_body(Vector3(0.3, HEIGHT, part.y - part.x), Vector3(EAST + 0.15, HEIGHT / 2, (part.x + part.y) / 2))
-	_body(Vector3(0.3, HEIGHT - DOOR_HEIGHT, DOOR_WIDTH), Vector3(EAST + 0.15, (HEIGHT + DOOR_HEIGHT) / 2, EAST_DOOR))
+	_body(Vector3(0.3, HEIGHT - EAST_OPENING.y, EAST_OPENING.x), Vector3(EAST + 0.15, (HEIGHT + EAST_OPENING.y) / 2, EAST_DOOR))
 	_body(Vector3(width, HEIGHT, 0.3), Vector3(0, HEIGHT / 2, MAX_SOUTH + 0.15))
 	var gate := DRIVE_GATE_WIDTH / 2
 	for side: float in [-1.0, 1.0]:
@@ -462,7 +490,7 @@ func _build_walls() -> void:
 	var first := middle - length / 2
 	var last := middle + length / 2
 	var sill := OFFICE_GLASS.position.y
-	for part: Rect2 in [Rect2(first, 0, EAST_DOOR - DOOR_WIDTH / 2 - first, sill), Rect2(EAST_DOOR + DOOR_WIDTH / 2, 0, last - EAST_DOOR - DOOR_WIDTH / 2, sill),
+	for part: Rect2 in [Rect2(first, 0, EAST_DOOR - EAST_OPENING.x / 2 - first, sill), Rect2(EAST_DOOR + EAST_OPENING.x / 2, 0, last - EAST_DOOR - EAST_OPENING.x / 2, sill),
 			Rect2(first, sill, OFFICE_GLASS.position.x - first, HEIGHT - sill), Rect2(OFFICE_GLASS.end.x, sill, last - OFFICE_GLASS.end.x, HEIGHT - sill)]:
 		_blind(Vector3(0.02, part.size.y, part.size.x), Vector3(EAST + 0.15, part.get_center().y, part.get_center().x))
 	_blind(Vector3(width, HEIGHT, 0.02), Vector3(0, HEIGHT / 2, MAX_SOUTH + 0.15))
@@ -490,8 +518,6 @@ func _build_walls() -> void:
 			low.box(plinth, Vector3(0.34, 1.0, part.y - part.x), Vector3(x, 0.5, at))
 			low.box(panel, Vector3(0.3, CUT - 1.0, part.y - part.x), Vector3(x, (CUT + 1.0) / 2, at))
 			low.box(blue, Vector3(0.33, 0.28, part.y - part.x), Vector3(x, 1.14, at))
-		if x > 0.0:
-			low.box(panel, Vector3(0.3, CUT - DOOR_HEIGHT, DOOR_WIDTH), Vector3(x, (CUT + DOOR_HEIGHT) / 2, EAST_DOOR))
 		var strips: Array[Vector2] = [Vector2(NORTH + 1.0, MAX_SOUTH - 1.0)]
 		if x > 0.0:
 			var gap := OFFICE_GLASS
@@ -526,8 +552,8 @@ func _build_walls() -> void:
 				continue
 			while _at_gate(x, z, 0.0):
 				z -= 0.5
-			high.cylinder(bar, 0.06, HEIGHT - CUT, Vector3(x + out * 0.24, (HEIGHT + CUT) / 2, z), Vector3.ZERO, -1.0, 8)
-			low.cylinder(bar, 0.06, CUT, Vector3(x + out * 0.24, CUT / 2, z), Vector3.ZERO, -1.0, 8)
+			high.cylinder(bar, 0.06, HEIGHT - CUT, Vector3(x + out * 0.42, (HEIGHT + CUT) / 2, z), Vector3.ZERO, -1.0, 8)
+			low.cylinder(bar, 0.06, CUT - YARD_Y, Vector3(x + out * 0.42, (CUT + YARD_Y) / 2, z), Vector3.ZERO, -1.0, 8)
 	low.box(plinth, Vector3(width, 1.0, 0.34), Vector3(0, 0.5, MAX_SOUTH + 0.15))
 	low.box(blue, Vector3(width, 0.28, 0.33), Vector3(0, 1.14, MAX_SOUTH + 0.15))
 	low.box(panel, Vector3(width, CUT - 1.0, 0.3), Vector3(0, (CUT + 1.0) / 2, MAX_SOUTH + 0.15))
@@ -538,6 +564,10 @@ func _build_walls() -> void:
 		high.box(bar, Vector3(0.16, HEIGHT - RAIL, 0.02), Vector3(x, (HEIGHT + RAIL) / 2, MAX_SOUTH - 0.13))
 		high.box(bar, Vector3(0.02, HEIGHT - RAIL, 0.13), Vector3(x, (HEIGHT + RAIL) / 2, MAX_SOUTH - 0.065))
 	high.box(bar, Vector3(width, 0.14, 0.05), Vector3(0, RAIL, MAX_SOUTH - 0.025))
+	# Sockel bis zum Hof hinunter
+	for side: float in [-1.0, 1.0]:
+		low.box(plinth, Vector3(0.06, -YARD_Y, length + 0.7), Vector3(side * (EAST + 0.32), YARD_Y / 2 - 0.005, middle))
+		low.box(plinth, Vector3(width + 0.7, -YARD_Y, 0.06), Vector3(0, YARD_Y / 2 - 0.005, middle + side * (length / 2 + 0.32)))
 	# Nordwand: Stücke zwischen den Öffnungen, darüber Stürze
 	var openings: Array[Vector2] = [Vector2(-gate, gate)]
 	for x: float in INBOUND_GATES + outbound_gates():
@@ -680,7 +710,9 @@ func _ram_guard(geo: Geo, side: float) -> void:
 	var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
 	var black := Geo.paint(Color(0.05, 0.05, 0.055))
 	var door := SIDE_EXITS[0 if side < 0 else 1]
-	for part: Vector2 in [Vector2(NORTH + 2.2, door - 1.0), Vector2(door + 1.0, MAX_SOUTH - 0.4)] if side > 0.0 else _guarded_west():
+	# Im Osten bleibt auch die Stempeluhr neben der Öffnung frei.
+	var gap := Vector2(door - 1.0, door + 1.0) if side < 0 else Vector2(minf(door - EAST_OPENING.x / 2, Entrance.CLOCK.z - 1.0) - 0.1, maxf(door + EAST_OPENING.x / 2, Entrance.CLOCK.z + 1.0) + 0.1)
+	for part: Vector2 in [Vector2(NORTH + 2.2, gap.x), Vector2(gap.y, MAX_SOUTH - 0.4)] if side > 0.0 else _guarded_west():
 		var x := side * (EAST - 0.13)
 		for y: float in [0.24, 0.48]:
 			geo.rod(yellow, 0.045, Vector3(x, y, part.x), Vector3(x, y, part.y), 10)
@@ -871,12 +903,12 @@ func _outer_skin(low: Geo, high: Geo) -> void:
 			continue
 		# Im Osten bleiben Tür und Fensterfront des Büros frei.
 		var gap := OFFICE_GLASS
-		for part: Vector2 in [Vector2(NORTH - 0.3, EAST_DOOR - DOOR_WIDTH / 2), Vector2(EAST_DOOR + DOOR_WIDTH / 2, gap.position.x), Vector2(gap.end.x, MAX_SOUTH + 0.3)]:
+		for part: Vector2 in [Vector2(NORTH - 0.3, EAST_DOOR - EAST_OPENING.x / 2), Vector2(EAST_DOOR + EAST_OPENING.x / 2, gap.position.x), Vector2(gap.end.x, MAX_SOUTH + 0.3)]:
 			piece.call(part.y - part.x, Vector3(EAST + GAP, 0, (part.x + part.y) / 2), 90.0, 1.0)
 		low.sheet(skin, Vector2(gap.size.x, CUT - 1.0), Vector3(EAST + GAP, (CUT + 1.0) / 2, gap.get_center().x), Vector3(0, 90, 0))
 		for part: Vector2 in [Vector2(CUT, gap.position.y), Vector2(gap.end.y, HEIGHT)]:
 			high.sheet(skin, Vector2(gap.size.x, part.y - part.x), Vector3(EAST + GAP, (part.x + part.y) / 2, gap.get_center().x), Vector3(0, 90, 0))
-	piece.call(DOOR_WIDTH, Vector3(EAST + GAP, 0, EAST_DOOR), 90.0, DOOR_HEIGHT)
+	piece.call(EAST_OPENING.x, Vector3(EAST + GAP, 0, EAST_DOOR), 90.0, EAST_OPENING.y)
 	piece.call(EAST - WEST + 0.6, Vector3(0, 0, MAX_SOUTH + GAP), 0.0, 1.0)
 	# Nordseite: zwischen den Toren bis zum Sockel, darüber nur der Sturz
 	var gates: Array[Vector3] = [Vector3(0, DRIVE_GATE_WIDTH / 2, 4.5)]
@@ -911,14 +943,14 @@ func _build_facade() -> void:
 		var end := MAX_SOUTH + 0.9
 		# Im Osten sitzen die Räume des Eingangs an der Wand.
 		for part: Vector2 in [Vector2(NORTH - 0.3, end)] if side < 0.0 else [Vector2(NORTH - 0.3, Entrance.NORTH - 0.1), Vector2(Entrance.BLOCK_SOUTH + 0.1, end)]:
-			low.box(gravel, Vector3(0.6, 0.06, part.y - part.x), Vector3(wall + side * 0.3, 0.0, (part.x + part.y) / 2))
-			low.box(curb, Vector3(0.08, 0.1, part.y - part.x + 0.05), Vector3(wall + side * 0.64, 0.01, (part.x + part.y) / 2))
+			low.box(gravel, Vector3(0.6, 0.06, part.y - part.x), Vector3(wall + side * 0.3, YARD_Y, (part.x + part.y) / 2))
+			low.box(curb, Vector3(0.08, 0.1, part.y - part.x + 0.05), Vector3(wall + side * 0.64, YARD_Y + 0.01, (part.x + part.y) / 2))
 		if side < 0.0:
 			_exit_door(low, high, Vector3(wall, 0, SIDE_EXITS[0]), side * 90.0)
 		high.box(blue, Vector3(0.36, 0.3, 0.36), Vector3(side * (EAST + 0.2), HEIGHT - 0.1, MAX_SOUTH + 0.2))
 	var back := MAX_SOUTH + 0.3
-	low.box(gravel, Vector3(width + 1.8, 0.06, 0.6), Vector3(0, 0.0, back + 0.3))
-	low.box(curb, Vector3(width + 1.9, 0.1, 0.08), Vector3(0, 0.01, back + 0.64))
+	low.box(gravel, Vector3(width + 1.8, 0.06, 0.6), Vector3(0, YARD_Y, back + 0.3))
+	low.box(curb, Vector3(width + 1.9, 0.1, 0.08), Vector3(0, YARD_Y + 0.01, back + 0.64))
 	high.box(blue, Vector3(width + 0.7, 0.3, 0.1), Vector3(0, HEIGHT - 0.1, back + 0.03), Vector3.ZERO, 0.02)
 	for i in 9:
 		var x := WEST + i * 6.0
@@ -929,7 +961,7 @@ func _build_facade() -> void:
 	_fade(Geo.sign_text(_content, "NORDHUB", Vector3(0, 5.2, back + 0.06), Lettering.FACADE, Site.color("wall")))
 	# Klimageräte auf Sockeln, Leitungen an der Wand hinauf
 	for i in 3:
-		var at := Vector3(-9.6 + i * 1.7, 0, back + 0.62)
+		var at := Vector3(-9.6 + i * 1.7, YARD_Y, back + 0.62)
 		low.box(curb, Vector3(1.4, 0.16, 0.8), at + Vector3(0, 0.06, 0), Vector3.ZERO, 0.02)
 		low.box(gray, Vector3(1.2, 1.1, 0.55), at + Vector3(0, 0.71, 0), Vector3.ZERO, 0.03)
 		low.cylinder(dark, 0.42, 0.02, at + Vector3(-0.12, 0.72, 0.275), Vector3(90, 0, 0), -1.0, 24)
@@ -937,8 +969,8 @@ func _build_facade() -> void:
 			low.ring(gray, r, 0.012, at + Vector3(-0.12, 0.72, 0.295), Vector3(90, 0, 0))
 		for turn: float in [0.0, 90.0]:
 			low.box(gray, Vector3(0.84, 0.014, 0.014), at + Vector3(-0.12, 0.72, 0.295), Vector3(0, 0, turn))
-		low.rod(dark, 0.03, at + Vector3(0.5, 0.9, -0.5), at + Vector3(0.5, CUT, -0.5), 8)
-		high.rod(dark, 0.03, at + Vector3(0.5, CUT, -0.5), at + Vector3(0.5, 3.2, -0.5), 8)
+		low.rod(dark, 0.03, at + Vector3(0.5, 0.9, -0.5), at + Vector3(0.5, CUT - YARD_Y, -0.5), 8)
+		high.rod(dark, 0.03, at + Vector3(0.5, CUT - YARD_Y, -0.5), at + Vector3(0.5, 4.2, -0.5), 8)
 		_body(Vector3(1.4, 1.3, 0.8), at + Vector3(0, 0.65, 0))
 	# Steigleiter mit Rückenschutz
 	var ladder := Vector3(8.0, 0, back + 0.22)
@@ -998,7 +1030,13 @@ func _exit_door(low: Geo, high: Geo, at: Vector3, yaw: float) -> void:
 	var turn := Vector3(0, yaw, 0)
 	var basis := Basis(Vector3.UP, deg_to_rad(yaw))
 	var put := func(x: float, y: float, z: float) -> Vector3: return at + basis * Vector3(x, y, z)
-	low.box(step, Vector3(1.6, 0.12, 0.9), put.call(0, 0.03, 0.45), turn, 0.02)
+	# Podest und Stufen zum Hof hinunter
+	const STEPS := 5
+	low.box(step, Vector3(1.6, 0.09 - YARD_Y, 0.9), put.call(0, (YARD_Y + 0.09) / 2, 0.45), turn, 0.02)
+	for i in STEPS:
+		var tall := -YARD_Y * (STEPS - i) / (STEPS + 1.0)
+		low.box(step, Vector3(1.6, tall, 0.28), put.call(0, YARD_Y + tall / 2, 1.04 + i * 0.28), turn, 0.01)
+	_body(Vector3(1.6, -YARD_Y, 0.9 + STEPS * 0.28), put.call(0, YARD_Y / 2, 0.45 + STEPS * 0.14)).rotation.y = deg_to_rad(yaw)
 	low.box(frame, Vector3(1.2, 2.2, 0.06), put.call(0, 1.18, 0.02), turn)
 	low.box(leaf, Vector3(1.04, 2.08, 0.05), put.call(0, 1.13, 0.05), turn, 0.01)
 	low.box(steel, Vector3(0.05, 0.2, 0.02), put.call(0.42, 1.12, 0.08), turn)
@@ -1373,11 +1411,6 @@ func _build_outside() -> void:
 	geo.box(concrete, Vector3(37.2 + YARD_EAST, 0.16, 0.2), Vector3((YARD_EAST - 37.2) / 2, 0.05, NORTH - 40.4))
 	for x: float in [-37.1, YARD_EAST + 0.1]:
 		geo.box(concrete, Vector3(0.2, 0.16, 40), Vector3(x, 0.05, NORTH - 20.3))
-	var seal := Geo.material(Color(0.05, 0.05, 0.055), 0.6)
-	for x: float in INBOUND_GATES + outbound_gates():
-		for side: float in [-1.0, 1.0]:
-			geo.box(seal, Vector3(0.35, DOCK_HEIGHT + 0.2, 0.5), Vector3(x + side * 1.42, DOCK_HEIGHT / 2 + 0.1, NORTH - 0.39), Vector3.ZERO, 0.08)
-		geo.box(seal, Vector3(3.1, 0.4, 0.5), Vector3(x, DOCK_HEIGHT + 0.1, NORTH - 0.39), Vector3.ZERO, 0.08)
 	geo.instance(_content, "Outside", true).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Der Himmel spiegelt sich nur draußen; sonst scheint die Sonne durch die Wände auf den Boden.
 	var yard := ReflectionProbe.new()
@@ -1387,7 +1420,6 @@ func _build_outside() -> void:
 	yard.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 	yard.add_to_group("sky_probes")
 	_content.add_child(yard)
-	_build_front_signs()
 
 	# Zaun mit alpha-gestanzten Gitterfeldern
 	var fence := Geo.new()
@@ -1407,6 +1439,51 @@ func _build_outside() -> void:
 
 
 ## Außenwand: Hallenname über der Einfahrt, Tornummern und Leuchten über den Laderampen.
+## Torwülste mit Vorhang bis auf das Dach des Aufliegers, darunter zwei Rampenpuffer.
+func _build_dock_fronts() -> void:
+	var seal := Geo.material(Color(0.05, 0.05, 0.055), 0.6)
+	var steel := Wear.lacquer(Color(0.55, 0.57, 0.6), 0.8, {"coat": 0.0})
+	var geo := Geo.new()
+	for x: float in INBOUND_GATES + outbound_gates():
+		for side: float in [-1.0, 1.0]:
+			geo.box(seal, Vector3(0.35, DOCK_HEIGHT + 0.2, 0.5), Vector3(x + side * 1.42, DOCK_HEIGHT / 2 + 0.1, NORTH - 0.39), Vector3.ZERO, 0.08)
+			geo.box(steel, Vector3(0.34, 0.62, 0.03), Vector3(x + side * 0.95, -0.4, NORTH - 0.37))
+			geo.box(seal, Vector3(0.26, 0.5, 0.14), Vector3(x + side * 0.95, -0.4, NORTH - 0.45), Vector3.ZERO, 0.03)
+		geo.box(seal, Vector3(3.1, 0.4, 0.5), Vector3(x, DOCK_HEIGHT + 0.1, NORTH - 0.39), Vector3.ZERO, 0.08)
+		geo.box(seal, Vector3(2.7, DOCK_HEIGHT - 2.75, 0.03), Vector3(x, (DOCK_HEIGHT + 2.75) / 2, NORTH - 0.6))
+	geo.instance(_content, "DockFronts").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Schräge vom Hof zum Einfahrtstor, links und rechts Borde mit Geländer.
+func _build_approach() -> void:
+	var concrete := Geo.textured("concrete", Color(0.7, 0.7, 0.68), 0.3, 1.0, 0.0, true)
+	var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
+	var geo := Geo.new()
+	var front := NORTH - 0.3
+	var slope := atan2(-YARD_Y, APPROACH)
+	var long := Vector2(APPROACH, YARD_Y).length()
+	var tilt := Vector3(-rad_to_deg(slope), 0, 0)
+	var middle := Vector3(0, YARD_Y / 2, front - APPROACH / 2)
+	var normal := Basis(Vector3.RIGHT, -slope) * Vector3.UP
+	geo.box(Geo.asphalt(), Vector3(APPROACH_EDGE * 2, 0.3, long), middle - normal * 0.15, tilt)
+	var body := _body(Vector3(APPROACH_EDGE * 2, 0.3, long + 0.3), middle - normal * 0.15)
+	body.rotation.x = -slope
+	body.collision_layer = Layers.SLOPE
+	for side: float in [-1.0, 1.0]:
+		var edge := side * (APPROACH_EDGE + 0.1)
+		geo.box(concrete, Vector3(0.24, 1.3, long), middle + Vector3(edge, 0, 0) - normal * 0.5, tilt)
+		var wall := _body(Vector3(0.24, 2.2, long), middle + Vector3(edge, 0, 0))
+		wall.rotation.x = -slope
+		var top := Vector3(edge, 0.1, front)
+		var foot := Vector3(edge, YARD_Y + 0.1, front - APPROACH)
+		for up: float in [0.55, 1.0]:
+			geo.rod(yellow, 0.03, top + Vector3.UP * up, foot + Vector3.UP * up, 8)
+		for i in 6:
+			var at := top.lerp(foot, 0.01 + i * 0.196)
+			geo.rod(yellow, 0.03, at, at + Vector3.UP, 8)
+	geo.instance(_content, "Approach")
+
+
 func _build_front_signs() -> void:
 	var geo := Geo.new()
 	var blue := Geo.paint(Site.color("sign"))
@@ -1708,7 +1785,7 @@ func _build_litter() -> void:
 		busy.append(outbound_lane(index))
 	# Wo die Obstreihen anfangen, fällt am meisten herunter.
 	busy.append(Rect2(-19.0, -6.5, 10.0, 13.5))
-	_content.add_child(Litter.new(floor_rect(), busy))
+	_content.add_child(Litter.new(room_rect(), busy))
 
 
 ## Brandschutzzeichen „Feuerlöscher“ mit weißem Rand, zeigt nach +Z. Nur flache Körper: Es hängt an jeder Stütze.
@@ -1842,7 +1919,7 @@ func _build_fixed_props() -> void:
 	_model("industrial_storage_cart", Vector3(22.7, 0, 9.0), 0.0)
 	_body(Vector3(1.4, 1.3, 5.2), Vector3(23.2, 0.65, 7.1))
 	_model("utility_box_02", Vector3(23.75, 1.0, 3.4), -90.0)
-	_model("ladder_sectioned_01", Vector3(23.6, 0, -2.0), -90.0, 1.3)
+	_model("ladder_sectioned_01", Vector3(23.6, 0, -6.35), -90.0, 1.3)
 	# Der Besen lehnt an der Wand.
 	var broom := _model("plastic_broom", Vector3(23.6, 0.01, -5.7), -90.0)
 	broom.basis = Basis(Vector3.BACK, -0.21) * broom.basis

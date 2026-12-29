@@ -229,7 +229,7 @@ func _target(along: bool) -> Vector3:
 	var body := BoxShape3D.new()
 	body.size = Vector3(0.6, 1.2, 0.6)
 	query.shape = body
-	query.collision_mask = Layers.SOLID
+	query.collision_mask = Layers.SOLID | Layers.WALKERS_ONLY
 	query.exclude = [jack.get_rid()]
 	for i in 8:
 		var at: Vector3 = Vector3(step.at.x, 0, step.at.z) + Vector3(1.3, 0, 0).rotated(Vector3.UP, i * TAU / 8)

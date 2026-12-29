@@ -204,6 +204,7 @@ func _ready() -> void:
 	add_child(entrance)
 	add_child(day)
 	player.day = day
+	player.rig.may_plan = may_plan.bind(player)
 	progress.goal_reached.connect(func(goal: Dictionary) -> void:
 		money += goal.reward
 		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70))
@@ -224,12 +225,15 @@ func _ready() -> void:
 	var called: Array = _saved.get("call", [-1, true])
 	_saved = {}
 	Stack.easy = progress.stats[&"stacked"] < Stack.strict().first
+	_wing.position.y = Hall.YARD_Y
 	add_child(_wing)
 	marks = PlanMarks.new(self)
 	add_child(marks)
 	add_child(_rush_sign)
 	add_child(SkidMarks.new())
-	add_child(Traffic.new())
+	var traffic := Traffic.new()
+	traffic.position.y = Hall.YARD_Y
+	add_child(traffic)
 	add_child(Pad.new($Player))
 	crew = Crew.new()
 	add_child(crew)
@@ -404,6 +408,9 @@ func _process(delta: float) -> void:
 	_show_rack_tags(racks, 1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), brief)
 	marks.show_marks(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), delta)
 	player.rig.room = hall.room_rect()
+	# Wer aus der Halle versetzt wird, etwa in den nächsten Morgen, plant nicht weiter.
+	if player.rig.is_plan() and not player.rig.is_arriving() and not may_plan(player):
+		player.toggle_plan()
 	# Steil von oben gesehen spiegelt der Hallenboden sonst die hohe Sonne als weißen Fleck.
 	# Unter dem Dach spiegelt sich die Sonne nicht im Boden, auf dem Hof schon.
 	var at := player.rig.camera.global_position
@@ -513,6 +520,20 @@ func environment() -> Environment:
 
 func sun() -> Light3D:
 	return $EveningSun
+
+
+## Steht jemand an dieser Stelle im Lager? Zweite Halle und Ladehof zählen dazu, Eingang, Büro und Parkplatz nicht.
+func in_warehouse(at: Vector3) -> bool:
+	if Entrance.covers(at) or at.y < Hall.YARD_Y - 0.5:
+		return false
+	var floor := Rect2(Hall.WEST, Hall.NORTH - Balance.PLAN_YARD, Hall.EAST - Hall.WEST, Hall.MAX_SOUTH - Hall.NORTH + Balance.PLAN_YARD).grow(Balance.PLAN_AROUND)
+	var spot := Vector2(at.x, at.z)
+	return floor.has_point(spot) or wing_rect().grow(Balance.PLAN_AROUND).has_point(spot)
+
+
+## Die eine Stelle, die über die Planung von oben entscheidet, je Person.
+func may_plan(who: Player) -> bool:
+	return not Balance.PLAN_ONLY_IN_HALL or in_warehouse(who.global_position)
 
 
 ## Halle 2 von oben, leer, solange nichts steht.
@@ -1065,7 +1086,12 @@ func _restock(there: Dictionary) -> void:
 			placed.append(pallet.crates[0])
 	# Was am meisten fehlt, zuerst: Sonst nimmt die erste Ware im Katalog der letzten jeden freien Platz weg.
 	var goods := short.keys()
-	goods.sort_custom(func(one: StringName, other: StringName) -> bool: return short[one] > short[other])
+	# Und davor, was auf der eigenen angefangenen Palette fehlt: Sonst räumt man Platz frei, und es kommt immer etwas für andere.
+	var own := Guide.left_work(self)
+	var mine: Array = own.order.lines.keys().filter(func(good: StringName) -> bool:
+			return good in urgent and own.have.get(good, 0) < own.order.lines[good]) if own else []
+	goods.sort_custom(func(one: StringName, other: StringName) -> bool:
+			return short[one] > short[other] if (one in mine) == (other in mine) else one in mine)
 	# Vorrat nur, solange für alles, was schon wartet oder kommt, ein Fach frei ist.
 	var room := {&"regal": shelf_room(&"regal"), &"boden": shelf_room(&"boden")}
 	for good: StringName in goods:
@@ -1684,6 +1710,7 @@ func _is_wanted(pallet: Pallet) -> bool:
 func _on_jolted(force: float, vehicle: Vehicle) -> void:
 	Noises.play(self, &"impact", vehicle.global_position, clampf(-13.0 + force * 3.0, -11.0, 0.0))
 	Pad.rumble(clampf(force / 4.0, 0.2, 1.0), 0.18)
+	day.upset(&"sanft")
 	var lost := false
 	for pallet: Pallet in vehicle.loads():
 		lost = lost or (not pallet.jolted and _is_wanted(pallet))
@@ -1928,6 +1955,7 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 		for n in piece.count:
 			falling.append(piece.good)
 	PackNoises.collapse(self, pallet.global_position, falling)
+	day.upset(&"heil")
 	Pad.rumble(0.8, 0.35)
 	var out := Vector3.ZERO
 	for piece in pieces:

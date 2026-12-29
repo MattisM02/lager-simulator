@@ -51,6 +51,8 @@ var _nod := 0.0
 ## Zusätzliches Sichtfeld (Grad) beim Ausholen und Loslassen, siehe Throwing.
 var strain := 0.0
 var _before_plan := 0.0
+## Darf diese Person gerade in die Planung? Sonst endet das Herauszoomen bei der Außenansicht.
+var may_plan := func() -> bool: return true
 var _vehicle_yaw := 0.0
 var _idle := 0.0
 ## Abstand, den Hindernisse gerade zulassen.
@@ -101,7 +103,7 @@ func hurry() -> void:
 func toggle_plan() -> void:
 	if is_plan():
 		zoom_target = _before_plan
-	else:
+	elif may_plan.call():
 		_enter_plan(PLAN)
 
 
@@ -120,7 +122,10 @@ func wheel(steps: int) -> void:
 		if zoom_target < 0.01:
 			next = THIRD_NEAR
 		elif not is_plan() and next > THIRD_FAR:
-			_enter_plan(PLAN_NEAR)
+			if may_plan.call():
+				_enter_plan(PLAN_NEAR)
+			else:
+				zoom_target = THIRD_FAR
 			return
 	else:
 		if zoom_target > 1.0:

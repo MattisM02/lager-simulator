@@ -1,100 +1,115 @@
 class_name Entrance
 extends Node3D
 ## Eingang östlich der Halle, nach der Skizze des Auftraggebers: Parkbuchten, Außentreppe, Flur mit
-## Kantine, Umkleiden und Lager links und rechts, Stempeluhr und Abgang ins Lager. Dahinter der Bürotrakt, alles unter einem Dach.
-## Die Räume liegen auf FLOOR, weil man außen eine Treppe hinaufgeht; ins Lager geht es wieder hinunter.
+## Kantine, Umkleiden und Lager links und rechts, offener Durchgang ins Lager. Dahinter der Bürotrakt, alles unter einem Dach.
+## Räume und Halle liegen auf einer Höhe, der Parkplatz in einer Senke darunter: Die Außentreppe führt hinauf.
 
 const PLASTER := preload("res://assets/shaders/plaster.gdshader")
 const VINYL := preload("res://assets/shaders/vinyl.gdshader")
 const STAINS := preload("res://assets/textures/floor_stains.jpg")
 
-const FLOOR := 1.0
-const CEILING := 3.6
-const ROOF := 3.85
+const FLOOR := 0.0
+## Der Parkplatz liegt noch unter dem Hof, siehe Hall.YARD_Y.
+const PARKING_Y := -3.0
+const CEILING := 2.8
+const ROOF := 3.1
 ## Bis hier bleiben die Wände im Blick von oben stehen, wie in der Halle.
 const CUT := Hall.CUT
 ## Wandachsen von West nach Ost: Hallenwand, Flur links, Flur rechts, Außenwand.
 const WEST := 24.42
 const HALLWAY_WEST := 31.5
-const HALLWAY_EAST := 33.9
-const EAST := 40.0
-const NORTH := -5.0
-const SOUTH := 16.3
-## Untere Reihe: Büroaufgang (noch zu), Lagerraum, Umkleide Herren.
+const HALLWAY_EAST := 34.9
+const EAST := 42.0
+const NORTH := -5.6
+const SOUTH := 18.0
+## Mitte des Flurs, dort läuft man.
+const HALLWAY := (HALLWAY_WEST + HALLWAY_EAST) / 2
+## Untere Reihe: Durchgang ins Lager, Bürotreppe, Lagerraum, Umkleide Herren.
 const PASSAGE_SOUTH := -2.6
 const STORE_NORTH := -1.2
-const MEN_NORTH := 3.7
-const BLOCK_SOUTH := 12.1
+const MEN_NORTH := 4.6
+const BLOCK_SOUTH := 13.8
 ## Obere Reihe von Nord nach Süd: Umkleide Damen, Toilette, Lagerraum, Küche mit Ausgabe, Kantine.
-const WOMEN_SOUTH := 0.0
-const TOILET_SOUTH := 2.4
-const LARDER_SOUTH := 5.8
-const COUNTER := 9.2
+const WOMEN_SOUTH := 0.2
+const TOILET_SOUTH := 3.2
+const LARDER_SOUTH := 7.2
+const COUNTER := 10.8
+## Die Räume von oben, zum Einrichten.
+const STORE := Rect2(WEST, STORE_NORTH, HALLWAY_WEST - WEST, MEN_NORTH - STORE_NORTH)
+const MEN := Rect2(WEST, MEN_NORTH, HALLWAY_WEST - WEST, BLOCK_SOUTH - MEN_NORTH)
+const WOMEN := Rect2(HALLWAY_EAST, NORTH, EAST - HALLWAY_EAST, WOMEN_SOUTH - NORTH)
+const TOILET := Rect2(HALLWAY_EAST, WOMEN_SOUTH, EAST - HALLWAY_EAST, TOILET_SOUTH - WOMEN_SOUTH)
+const LARDER := Rect2(HALLWAY_EAST, TOILET_SOUTH, EAST - HALLWAY_EAST, LARDER_SOUTH - TOILET_SOUTH)
 ## Tür zum Ausgabebereich und die Öffnung der Ausgabe daneben, von/bis in x.
-const SERVING_DOOR := 36.3
-const SERVING := Vector2(37.05, 39.5)
-## Türen: Mitte entlang der Wand.
+const SERVING_DOOR := 37.3
+const SERVING := Vector2(38.05, 41.5)
+## Türen: Mitte entlang der Wand. Ins Lager führt eine offene Wandöffnung, siehe Hall.EAST_OPENING.
 const HALL_DOOR := Hall.EAST_DOOR
-const MEN_DOOR := 10.7
-const STORE_DOOR := 2.6
-const WOMEN_DOOR := -1.0
-const TOILET_DOOR := 1.2
-const LARDER_DOOR := 3.4
-const KITCHEN_DOOR := 6.8
-const CANTEEN_DOOR := 12.6
-const FRONT_DOOR := 13.4
+const MEN_DOOR := 12.4
+const STORE_DOOR := 3.4
+const WOMEN_DOOR := -0.9
+const TOILET_DOOR := 1.7
+const LARDER_DOOR := 4.4
+const KITCHEN_DOOR := 8.0
+const CANTEEN_DOOR := 14.3
+const FRONT_DOOR := 15.1
 const DOOR_WIDTH := 1.0
 const DOOR_HEIGHT := 2.05
-## Innentreppe zum Lager: Oberkante und Fuß.
-const STAIR_TOP := 30.1
-const STAIR_FOOT := 27.7
 ## Podest und Außentreppe, sie führt zu den Buchten hinunter.
-const LANDING := Rect2(29.5, BLOCK_SOUTH + 0.1, 1.9, 2.5)
-const STEPS_END := 17.1
-## Fahrgasse vom Süden her und Buchten vor dem Bürotrakt.
-const LANE := Vector2(25.4, 29.3)
+const LANDING := Rect2(29.1, BLOCK_SOUTH + 0.1, 2.3, 2.7)
+const STEPS_END := 21.6
+const STEPS := 17
+## Fahrgasse und Buchten vor dem Bürotrakt.
+const LANE := Vector2(24.9, 29.5)
 const BAYS := 6
 const BAY := 2.7
-const BAYS_NORTH := 20.6
-const BAYS_EAST := 34.2
+const BAYS_NORTH := 22.6
+const BAYS_EAST := 35.2
+## Senke mit dem Parkplatz, und die Rampe hinauf zur Straße. Beides fehlt im Gelände, siehe Grounds.
+const PIT := Rect2(LANE.x, BLOCK_SOUTH + 0.1, 10.5, 26.1)
+const RAMP := Rect2(LANE.x, PIT.position.y + PIT.size.y, LANE.y - LANE.x, 19.5)
+## Foyer oben an der Treppe: links geht es in den Flur, rechts durch die Glastür in den Bürotrakt.
+const FOYER := Rect2(HALLWAY_WEST, SOUTH, 5.9, 3.8)
+const OFFICE_DOOR := 36.45
 ## Die begehbaren Räume von oben, für Schritte und Klang: Flur mit Umkleiden und Kantine, Büroseite, Foyer.
 const AREAS: Array[Rect2] = [Rect2(HALLWAY_WEST, NORTH, EAST - HALLWAY_WEST, SOUTH - NORTH), Rect2(WEST, NORTH, HALLWAY_WEST - WEST, BLOCK_SOUTH - NORTH),
-		Rect2(HALLWAY_WEST, SOUTH, 4.9, 3.4)]
+		FOYER]
 ## Bürotrakt, gleiche Flucht und Höhe wie der Rest.
-const HOUSE := Rect2(34.4, SOUTH, EAST - 34.4, 26.2)
-## Foyer oben an der Treppe: links geht es in den Flur, rechts durch die Glastür in den Bürotrakt.
-const FOYER := Rect2(HALLWAY_WEST, SOUTH, 4.9, 3.4)
-const OFFICE_DOOR := 35.45
+const HOUSE := Rect2(35.4, SOUTH, EAST - 35.4, 26.2)
 ## So weit sieht man durch die Glastür in den Bürotrakt hinein.
-const WING := Rect2(34.4, SOUTH + 3.4, EAST - 34.4, 7.6)
+const WING := Rect2(35.4, SOUTH + 3.8, EAST - 35.4, 7.6)
 ## Alles Gebaute und Gepflasterte: Hier wächst kein Gras.
-const PLOT := Rect2(24.9, -5.4, 20.6, 65.0)
+const PLOT := Rect2(24.9, -6.0, 20.6, 65.6)
 
 ## Eigener Wagen und die Stelle neben der Fahrertür.
-const CAR := Vector3(31.75, 0, BAYS_NORTH + BAY / 2)
-const CAR_SPOT := Vector3(31.4, 0, BAYS_NORTH - 0.05)
-const CAR_YAW := 0.32
-const MEN_LOCKER := Vector3(29.6, FLOOR, 11.35)
-const WOMEN_LOCKER := Vector3(36.6, FLOOR, -4.25)
-const CLOCK := Vector3(32.7, FLOOR, -4.2)
-## Gleich hinter der Tür im Lager.
+const CAR := Vector3(32.75, PARKING_Y, BAYS_NORTH + BAY / 2)
+const CAR_SPOT := Vector3(30.9, PARKING_Y, BAYS_NORTH + 0.1)
+const CAR_YAW := 0.12
+const MEN_LOCKER := Vector3(29.6, FLOOR, 12.6)
+const WOMEN_LOCKER := Vector3(37.6, FLOOR, -4.4)
+## Die Stempeluhr hängt in der Halle neben der Öffnung: 1 = links, wenn man aus dem Flur hereinkommt, -1 = rechts.
+const CLOCK_SIDE := 1.0
+const CLOCK := Vector3(23.1, 0, HALL_DOOR + CLOCK_SIDE * (Hall.EAST_OPENING.x / 2 + 1.2))
+const CLOCK_YAW := -PI / 2
+## Davor steht man an der Pinnwand im Flur.
+const PINBOARD := Vector3(HALLWAY_EAST - 0.8, FLOOR, 11.0)
+## Gleich hinter der Öffnung im Lager.
 const HALL_SPOT := Vector3(22.6, 0, HALL_DOOR)
 
 ## Stehplätze der Kantine sind an diesen Tischen (siehe Rooms._canteen).
-const CANTEEN_TABLES: Array[Vector3] = [Vector3(35.9, FLOOR, 13.4), Vector3(38.4, FLOOR, 13.4), Vector3(35.9, FLOOR, 15.2), Vector3(38.4, FLOOR, 11.6)]
+const CANTEEN_TABLES: Array[Vector3] = [Vector3(36.9, FLOOR, 15.1), Vector3(39.6, FLOOR, 15.1), Vector3(36.9, FLOOR, 16.9), Vector3(39.6, FLOOR, 13.3)]
 ## Weg des Personals von dort ins Lager.
-const CREW_WAY: Array[Vector3] = [Vector3(37.0, FLOOR, 12.0), Vector3(34.6, FLOOR, 12.2), Vector3(32.7, FLOOR, 12.4), Vector3(32.5, FLOOR, -3.7),
-		Vector3(STAIR_TOP + 0.1, FLOOR, -3.9), Vector3(STAIR_FOOT - 0.1, 0, -3.95), Vector3(24.6, 0, HALL_DOOR), HALL_SPOT]
+const CREW_WAY: Array[Vector3] = [Vector3(38.2, FLOOR, 13.9), Vector3(35.6, FLOOR, 14.1), Vector3(HALLWAY, FLOOR, 14.2), Vector3(HALLWAY, FLOOR, -3.9),
+		Vector3(HALLWAY_WEST - 0.5, FLOOR, HALL_DOOR), Vector3(24.6, 0, HALL_DOOR), HALL_SPOT]
 
-## Wo die Ersten am Morgen loslaufen: kurz vor der Treppe, an der Stempeluhr, im Flur.
-const CREW_START: Array[Vector3] = [Vector3(31.0, FLOOR, -3.7), Vector3(32.4, FLOOR, -1.0), Vector3(32.9, FLOOR, 4.5)]
+## Wo die Ersten am Morgen loslaufen: im Durchgang und im Flur.
+const CREW_START: Array[Vector3] = [Vector3(30.6, FLOOR, -3.9), Vector3(32.9, FLOOR, -1.0), Vector3(33.6, FLOOR, 5.0)]
 
 static var _glass: StandardMaterial3D
 
 static var _plaster := {}
 
 var front: SwingDoor
-var hall_door: SwingDoor
 var _hour: Node3D
 var _minute: Node3D
 var _doors: Array[SwingDoor] = []
@@ -107,7 +122,7 @@ var _game: Game
 var _car: MeshInstance3D
 var _canteen: SoundMix.Loop
 var _canteen_level := Balance.CANTEEN_LEVEL.x
-var _lockers: Array[Node3D] = []
+var _lockers: Array[Array] = []
 var _hand: Node3D
 
 
@@ -132,7 +147,7 @@ func _ready() -> void:
 	upper.name = "Upper"
 	add_child(upper)
 	Office.new(self).build()
-	_canteen = _hum(&"canteen", Vector3(37.0, FLOOR + 1.5, 13.0), Balance.CANTEEN_LEVEL.x)
+	_canteen = _hum(&"canteen", Vector3(38.0, FLOOR + 1.5, 14.6), Balance.CANTEEN_LEVEL.x)
 	_hum(&"office", Vector3(28.0, Office.FLOOR + 1.5, 5.0))
 
 
@@ -159,7 +174,7 @@ static func covers(at: Vector3) -> bool:
 			or at.y < ROOF and FOYER.grow(0.1).has_point(Vector2(at.x, at.z))
 
 
-## Vom Personal genommener Weg aus dem Eingang bis hinter die Tür im Lager.
+## Vom Personal genommener Weg aus dem Eingang bis ins Lager.
 static func way_out(from: Vector3) -> PackedVector3Array:
 	var nearest := 0
 	for i in CREW_WAY.size():
@@ -173,7 +188,7 @@ static func way_out(from: Vector3) -> PackedVector3Array:
 	return result
 
 
-## Zur Tür im Lager, um den Reinigungsplatz herum: Dort steht die Scheuersaugmaschine im Weg.
+## Zur Öffnung im Lager, um den Reinigungsplatz herum: Dort steht die Scheuersaugmaschine im Weg.
 static func _past_cleaning(from: Vector3) -> Vector3:
 	var area := Hall.CLEANING_AREA
 	var north := area.position.y
@@ -191,13 +206,17 @@ static func route(from: Vector3, to: Vector3) -> Vector3:
 	var here := _zone(from)
 	var there := _zone(to)
 	if here == &"draussen":
+		# Vom Hof geht es erst die Rampe hinunter.
+		if not PIT.merge(RAMP).grow(0.3).has_point(Vector2(from.x, from.z)):
+			return Vector3(RAMP.get_center().x, Hall.YARD_Y, RAMP.end.y - 1.0)
 		# Über die Treppe: von oben erst zum Fuß, von unten erst zum Fuß und dann aufs Podest.
-		var foot := Vector3(LANDING.get_center().x, 0, STEPS_END + 0.5)
+		var foot := Vector3(LANDING.get_center().x, PARKING_Y, STEPS_END + 0.5)
+		var raised := from.y > PARKING_Y + 0.3 and from.z < STEPS_END
 		if here == there:
-			return foot if from.y > 0.3 else to
-		if LANDING.has_point(Vector2(from.x, from.z)):
+			return foot if raised else to
+		if LANDING.has_point(Vector2(from.x, from.z)) and from.y > FLOOR - 0.5:
 			return Vector3(HALLWAY_WEST + 0.7 if absf(from.z - FRONT_DOOR) < 0.35 else LANDING.get_center().x, FLOOR, FRONT_DOOR)
-		if from.y > 0.05 or Vector2(from.x - foot.x, from.z - foot.z).length() < 1.0:
+		if raised or Vector2(from.x - foot.x, from.z - foot.z).length() < 1.0:
 			return Vector3(foot.x, FLOOR, FRONT_DOOR)
 		return foot
 	if here == &"buero":
@@ -209,20 +228,18 @@ static func route(from: Vector3, to: Vector3) -> Vector3:
 		return Vector3(Office.STAIR_TOP - 0.2, Office.FLOOR, Office.DOOR) if from.z < STORE_NORTH + 0.4 and from.x < Office.STAIR_TOP else Office.LANDING
 	if here == there:
 		return to
-	# Alles hängt am Flur, nur das Lager liegt hinter dem Abgang.
+	# Alles hängt am Flur, nur das Lager liegt hinter dem Durchgang.
 	if here == &"lager":
-		# Wer schräg davor steht, geht erst gerade vor die Tür, sonst endet er am Rahmen.
-		return Vector3(WEST + 0.9, 0, HALL_DOOR) if absf(from.z - HALL_DOOR) < 0.35 else _past_cleaning(from)
-	if here == &"abgang":
-		if there == &"lager":
-			return Vector3(WEST - 1.2 if absf(from.z - HALL_DOOR) < 0.35 or from.x > STAIR_FOOT else WEST + 1.4, 0, HALL_DOOR)
-		return Vector3(HALLWAY_WEST + 0.6, FLOOR, HALL_DOOR)
+		# Wer schräg davor steht, geht erst gerade vor die Öffnung, sonst endet er am Rand.
+		return Vector3(WEST + 0.9, 0, HALL_DOOR) if absf(from.z - HALL_DOOR) < Hall.EAST_OPENING.x / 2 - 0.4 else _past_cleaning(from)
+	if here == &"durchgang":
+		return Vector3(WEST - 1.2 if there == &"lager" else HALLWAY_WEST + 0.6, FLOOR, HALL_DOOR)
 	if here != &"flur":
 		var before := _threshold(here, 0.7)
 		return before if absf(from.z - before.z) > 0.3 else _threshold(here, -0.7)
 	var door := Vector3(HALLWAY_WEST - 0.8, FLOOR, FRONT_DOOR)
-	if there in [&"lager", &"abgang"]:
-		door = Vector3(STAIR_TOP + 0.4, FLOOR, HALL_DOOR)
+	if there in [&"lager", &"durchgang"]:
+		door = Vector3(HALLWAY_WEST - 0.8, FLOOR, HALL_DOOR)
 	elif there != &"draussen":
 		door = _threshold(there, 0.7)
 	# Erst im Flur bis vor die Tür, sonst zeigt der Pfeil schräg durch die Wand.
@@ -259,7 +276,7 @@ static func _zone(at: Vector3) -> StringName:
 	if at.y > CEILING or at.z > PASSAGE_SOUTH and at.z < STORE_NORTH:
 		return &"buero"
 	if at.z < PASSAGE_SOUTH:
-		return &"abgang"
+		return &"durchgang"
 	return &"lagerraum" if at.z < MEN_NORTH else &"herren"
 
 
@@ -280,15 +297,16 @@ static func clear_glass() -> StandardMaterial3D:
 
 
 func _process(_delta: float) -> void:
-	var at := get_viewport().get_camera_3d().global_position
+	var camera := get_viewport().get_camera_3d()
+	var at := camera.global_position
 	var open := _game.hall.openness()
 	for node in _fading:
 		node.transparency = open
 		node.visible = open < 0.99
-	# Drinnen nur zeichnen, was man sehen kann: aus der Nähe, von oben oder durch die offene Tür.
+	# Drinnen nur zeichnen, was man sehen kann: aus der Nähe, von oben oder durch die offene Wand.
 	var near := Rect2(WEST, NORTH, EAST - WEST, WING.end.y - NORTH).grow(26.0).has_point(Vector2(at.x, at.z))
 	if open == 0.0 and _game.hall.room_rect().has_point(Vector2(at.x, at.z)):
-		near = hall_door.openness() > 0.0
+		near = _sees_passage(camera)
 	_inside.visible = near or open > 0.0 and at.y < 70.0 or _game.warm_up
 	var lit := _inside.visible and (at.y < CEILING + 4.0 or open > 0.0)
 	# Das Büro sieht man auch aus der Halle durch seine Scheiben.
@@ -298,6 +316,17 @@ func _process(_delta: float) -> void:
 		lamp.visible = office if lamp.position.y > ROOF else lit
 
 
+## Blickt jemand aus der Halle auf die Öffnung?
+static func _sees_passage(camera: Camera3D) -> bool:
+	var opening := Vector3(WEST, 1.2, HALL_DOOR)
+	if camera.global_position.distance_to(opening) < 5.0:
+		return true
+	for side: float in [-1.0, 0.0, 1.0]:
+		if camera.is_position_in_frustum(opening + Vector3(0, 0, side * Hall.EAST_OPENING.x / 2)):
+			return true
+	return false
+
+
 # --- Gelände ------------------------------------------------------------------------------------
 
 
@@ -305,29 +334,68 @@ func _build_ground() -> void:
 	var asphalt := Geo.asphalt()
 	var concrete := Geo.textured("concrete", Color(0.7, 0.7, 0.68), 0.3, 1.0, 0.0, true)
 	var paving := Geo.textured("concrete", Color(0.58, 0.57, 0.54), 0.9, 1.0, 0.0, true)
+	var retaining := Geo.textured("concrete", Color(0.52, 0.53, 0.53), 0.35, 1.0, 0.0, true)
 	var line := Geo.material(Color(0.8, 0.8, 0.77), 0.8)
+	var steel := Geo.material(Color(0.55, 0.57, 0.6), 0.35, 0.8)
 	var geo := Geo.new()
-	var end := Grounds.RING_SOUTH - Grounds.ROAD_WIDTH / 2
-	var south := BAYS_NORTH + BAYS * BAY
-	geo.box(asphalt, Vector3(LANE.y - LANE.x, 0.02, end - 18.0 + 0.1), Vector3((LANE.x + LANE.y) / 2, -0.012, (end + 18.0) / 2))
-	geo.box(asphalt, Vector3(BAYS_EAST - LANE.y, 0.02, south - BAYS_NORTH + 0.2), Vector3((BAYS_EAST + LANE.y) / 2, -0.012, (south + BAYS_NORTH) / 2))
+	var pit := PIT.get_center()
+	var low := PARKING_Y
+	geo.box(asphalt, Vector3(PIT.size.x, 0.1, PIT.size.y), Vector3(pit.x, low - 0.05, pit.y))
+	_solid(Vector3(PIT.size.x, 0.4, PIT.size.y), Vector3(pit.x, low - 0.2, pit.y))
+	# Rampe hinauf zur Straße
+	var top := Vector3(RAMP.get_center().x, Hall.YARD_Y, RAMP.end.y)
+	var foot := Vector3(top.x, low, RAMP.position.y)
+	var slope := atan2(top.y - foot.y, RAMP.size.y)
+	geo.box(asphalt, Vector3(RAMP.size.x, 0.1, foot.distance_to(top)), (top + foot) / 2 + Vector3.DOWN * 0.05, Vector3(-rad_to_deg(slope), 0, 0))
+	_ramp(foot, top, RAMP.size.x)
 	for i in BAYS + 1:
-		geo.box(line, Vector3(4.6, 0.004, 0.1), Vector3(BAYS_EAST - 2.45, 0.001, BAYS_NORTH + i * BAY))
-	# Gehweg von den Buchten zur Treppe und um das Haus
-	geo.box(paving, Vector3(FOYER.position.x - LANE.x, 0.05, BAYS_NORTH - BLOCK_SOUTH), Vector3((FOYER.position.x + LANE.x) / 2, -0.005, (BAYS_NORTH + BLOCK_SOUTH) / 2))
-	geo.box(paving, Vector3(HOUSE.position.x - FOYER.position.x, 0.05, BAYS_NORTH - FOYER.end.y), Vector3((HOUSE.position.x + FOYER.position.x) / 2, -0.005, (BAYS_NORTH + FOYER.end.y) / 2))
-	geo.box(paving, Vector3(1.4, 0.05, HOUSE.end.y - NORTH + 1.4), Vector3(HOUSE.end.x + 0.6, -0.006, (HOUSE.end.y + NORTH) / 2 + 0.3))
-	for z: float in [south + 0.15]:
-		geo.box(concrete, Vector3(BAYS_EAST - LANE.y, 0.14, 0.2), Vector3((BAYS_EAST + LANE.y) / 2, 0.04, z))
-	geo.box(concrete, Vector3(0.2, 0.14, end - south), Vector3(LANE.y + 0.1, 0.04, (end + south) / 2))
-	geo.box(concrete, Vector3(0.2, 0.14, end - 53.5), Vector3(LANE.x - 0.1, 0.04, (end + 53.5) / 2))
+		geo.box(line, Vector3(4.6, 0.004, 0.1), Vector3(BAYS_EAST - 2.45, low + 0.002, BAYS_NORTH + i * BAY))
+	# Gehweg von den Buchten zur Treppe
+	var kerb := BAYS_NORTH - 0.6
+	geo.box(paving, Vector3(FOYER.position.x - LANE.x, 0.06, kerb - PIT.position.y), Vector3((FOYER.position.x + LANE.x) / 2, low, (kerb + PIT.position.y) / 2))
+	geo.box(paving, Vector3(HOUSE.position.x - FOYER.position.x, 0.06, kerb - FOYER.end.y), Vector3((HOUSE.position.x + FOYER.position.x) / 2, low, (kerb + FOYER.end.y) / 2))
+	geo.box(paving, Vector3(1.4, 0.05, HOUSE.end.y - NORTH + 1.4), Vector3(HOUSE.end.x + 0.6, Hall.YARD_Y - 0.006, (HOUSE.end.y + NORTH) / 2 + 0.3))
+	# Entwässerung am Fuß der Rampe
+	geo.box(Geo.material(Color(0.1, 0.1, 0.105), 0.7, 0.4), Vector3(RAMP.size.x - 0.2, 0.012, 0.22), Vector3(foot.x, low + 0.002, foot.z - 0.25))
+	for i in 22:
+		geo.box(steel, Vector3(0.03, 0.006, 0.2), Vector3(RAMP.position.x + 0.2 + i * 0.2, low + 0.008, foot.z - 0.25))
 	# Anfahrschutz am Kopf der Buchten
 	for i in BAYS:
-		var at := Vector3(BAYS_EAST - 0.25, 0.06, BAYS_NORTH + (i + 0.5) * BAY)
-		geo.box(concrete, Vector3(0.16, 0.11, 1.7), at, Vector3.ZERO, 0.03)
+		geo.box(concrete, Vector3(0.16, 0.11, 1.7), Vector3(BAYS_EAST - 0.25, low + 0.06, BAYS_NORTH + (i + 0.5) * BAY), Vector3.ZERO, 0.03)
+	# Stützmauern: x/z von, Größe, Oberkante. Zum Haus hin tragen sie die Räume, sonst halten sie das Gelände.
+	for wall: Array in [
+		[Rect2(LANE.x - 0.5, PIT.position.y, 0.5, RAMP.end.y - PIT.position.y), Hall.YARD_Y - 0.05], [Rect2(WEST, PIT.position.y - 0.4, HALLWAY_WEST - WEST, 0.4), FLOOR - 0.2],
+		[Rect2(FOYER.position.x - 0.1, PIT.position.y - 0.4, PIT.end.x - FOYER.position.x + 0.1, FOYER.end.y - PIT.position.y + 0.4), FLOOR - 0.2],
+		[Rect2(PIT.end.x, FOYER.end.y - 0.5, 0.4, PIT.end.y - FOYER.end.y + 0.8), FLOOR - 0.2],
+		[Rect2(LANE.y, PIT.end.y, PIT.end.x - LANE.y, 0.3), Hall.YARD_Y + 0.12], [Rect2(LANE.y, PIT.end.y, 0.3, RAMP.size.y), Hall.YARD_Y + 0.12],
+	]:
+		var area: Rect2 = wall[0]
+		var tall: float = wall[1] - low + 0.1
+		var at := Vector3(area.get_center().x, wall[1] - tall / 2, area.get_center().y)
+		if wall[1] < FLOOR - 0.5:
+			geo.box(retaining, Vector3(area.size.x, tall, area.size.y), at)
+		_solid(Vector3(area.size.x, tall, area.size.y), at)
+	# Geländer, wo man sonst vom Hof hinunterfiele
+	var rim := Hall.YARD_Y + 0.12
+	var corner := Vector3(LANE.y + 0.15, rim, PIT.end.y + 0.15)
+	_fence(geo, steel, Vector3(HOUSE.position.x, rim, corner.z), corner)
+	_fence(geo, steel, corner, Vector3(corner.x, rim, RAMP.end.y - 0.2))
+	_fence(geo, steel, Vector3(LANE.x - 0.25, Hall.YARD_Y - 0.05, Hall.MAX_SOUTH + 0.6), Vector3(LANE.x - 0.25, Hall.YARD_Y - 0.05, RAMP.end.y - 0.2))
 	var node := geo.instance(self, "Ground")
 	node.layers = Layers.OUTDOOR
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Geländer auf einer Mauerkrone, von/bis.
+func _fence(geo: Geo, steel: Material, from: Vector3, to: Vector3) -> void:
+	for y: float in [0.5, 1.0]:
+		geo.rod(steel, 0.022, from + Vector3.UP * y, to + Vector3.UP * y, 8)
+	var count := maxi(roundi(from.distance_to(to) / 1.8), 1)
+	for i in count + 1:
+		var at := from.lerp(to, float(i) / count)
+		geo.rod(steel, 0.022, at, at + Vector3.UP, 8)
+	var way := (to - from).abs()
+	_solid(Vector3(maxf(way.x, 0.06), 1.1, maxf(way.z, 0.06)), (from + to) / 2 + Vector3.UP * 0.55)
 
 
 # --- Hülle --------------------------------------------------------------------------------------
@@ -411,7 +479,7 @@ static func _door_hole(middle: float, wide := DOOR_WIDTH, bottom := FLOOR) -> Ar
 static func _skin() -> Array:
 	var panel := Geo.textured("panel", Color(0.84, 0.86, 0.87), 0.4, 0.9, 0.0, true)
 	var plinth := Geo.textured("concrete", Color(0.45, 0.47, 0.49), 0.35, 1.0, 0.0, true)
-	return [[0.85, plinth], [1.05, Geo.paint(Site.color("wall"))], [ROOF + 0.25, panel]]
+	return [[FLOOR - 0.15, plinth], [FLOOR + 0.05, Geo.paint(Site.color("wall"))], [ROOF + 0.25, panel]]
 
 
 ## Gestrichener Putz. dado: mit abwaschbarem Sockelanstrich, wie er in jedem Betriebsflur klebt.
@@ -447,8 +515,8 @@ func _build_shell() -> void:
 	var hallway_west := [_door_hole(Office.DOOR), _door_hole(STORE_DOOR), _door_hole(MEN_DOOR), _door_hole(FRONT_DOOR, 1.1), [NORTH, PASSAGE_SOUTH, 0.0, CEILING]]
 	var hallway_east := [_door_hole(WOMEN_DOOR), _door_hole(TOILET_DOOR), _door_hole(LARDER_DOOR), _door_hole(KITCHEN_DOOR),
 			[CANTEEN_DOOR - 1.0, CANTEEN_DOOR + 1.0, FLOOR, FLOOR + 2.3]]
-	var windows_east := [[-3.6, -1.4, FLOOR + 1.6, lintel], [6.2, 8.4, sill, lintel], [9.9, 12.4, sill, lintel], [13.2, 15.7, sill, lintel]]
-	var windows_north := [[35.4, 38.6, FLOOR + 1.88, FLOOR + 2.4]]
+	var windows_east := [[-4.2, -2.0, FLOOR + 1.6, lintel], [7.9, 10.1, sill, lintel], [11.5, 14.0, sill, lintel], [14.9, 17.4, sill, lintel]]
+	var windows_north := [[36.9, 40.1, FLOOR + 1.88, FLOOR + 2.4]]
 	# Innenwände: Achse, von/bis, Öffnungen
 	inner.add(painted, false, Vector2(NORTH, SOUTH), HALLWAY_WEST, 0.14, 0.0, hallway_west)
 	inner.add(painted, false, Vector2(NORTH, SOUTH), HALLWAY_EAST, 0.14, FLOOR, hallway_east)
@@ -459,7 +527,7 @@ func _build_shell() -> void:
 	# Zwischen Küche und Kantine: links Platz für die Automaten, eine Tür, rechts die Ausgabe über der Theke
 	inner.add(painted, true, Vector2(HALLWAY_EAST, EAST), COUNTER, 0.12, FLOOR, [_door_hole(SERVING_DOOR, 0.9), [SERVING.x, SERVING.y, FLOOR + 1.0, FLOOR + 2.1]])
 	# Innenschale der Außenwände
-	inner.add(painted, false, Vector2(NORTH, BLOCK_SOUTH), WEST + 0.07, 0.14, 0.0, [_door_hole(HALL_DOOR, DOOR_WIDTH + 0.1, 0.0)])
+	inner.add(painted, false, Vector2(NORTH, BLOCK_SOUTH), WEST + 0.07, 0.14, 0.0, [[HALL_DOOR - Hall.EAST_OPENING.x / 2, HALL_DOOR + Hall.EAST_OPENING.x / 2, 0.0, Hall.EAST_OPENING.y]])
 	inner.add(painted, true, Vector2(WEST, EAST), NORTH + 0.05, 0.1, 0.0, windows_north)
 	inner.add(painted, true, Vector2(WEST, HALLWAY_WEST), BLOCK_SOUTH - 0.05, 0.1, 0.0)
 	inner.add(painted, false, Vector2(NORTH, SOUTH), EAST - 0.05, 0.1, FLOOR, windows_east)
@@ -471,10 +539,10 @@ func _build_shell() -> void:
 
 	var skin := _skin()
 	var outer := Wall.new()
-	outer.add(skin, true, Vector2(WEST, EAST + 0.1), NORTH - 0.05, 0.1, 0.0, windows_north)
-	outer.add(skin, false, Vector2(NORTH - 0.1, SOUTH), EAST + 0.05, 0.1, 0.0, windows_east)
-	outer.add(skin, true, Vector2(WEST, HALLWAY_WEST), BLOCK_SOUTH + 0.05, 0.1, 0.0)
-	outer.add(skin, false, Vector2(BLOCK_SOUTH + 0.1, SOUTH), HALLWAY_WEST - 0.1, 0.06, 0.0, [_door_hole(FRONT_DOOR, 1.1)])
+	outer.add(skin, true, Vector2(WEST, EAST + 0.1), NORTH - 0.05, 0.1, Hall.YARD_Y, windows_north)
+	outer.add(skin, false, Vector2(NORTH - 0.1, SOUTH), EAST + 0.05, 0.1, Hall.YARD_Y, windows_east)
+	outer.add(skin, true, Vector2(WEST, HALLWAY_WEST), BLOCK_SOUTH + 0.05, 0.1, PARKING_Y)
+	outer.add(skin, false, Vector2(BLOCK_SOUTH + 0.1, SOUTH), HALLWAY_WEST - 0.1, 0.06, PARKING_Y, [_door_hole(FRONT_DOOR, 1.1)])
 	var frame := Geo.material(Color(0.16, 0.17, 0.18), 0.4, 0.6)
 	var bright := Geo.material(Color(0.86, 0.87, 0.86), 0.5)
 	for part: Array in [[windows_east, false, EAST], [windows_north, true, NORTH]]:
@@ -483,6 +551,13 @@ func _build_shell() -> void:
 	var outside := outer.low.instance(self, "SkinLow")
 	outside.layers = Layers.OUTDOOR
 	_fade(outer.high.instance(self, "SkinHigh"), Layers.OUTDOOR)
+
+	# Durch die Öffnung zur Halle kommt man nur zu Fuß.
+	var barrier := StaticBody3D.new()
+	barrier.collision_layer = Layers.WALKERS_ONLY
+	barrier.collision_mask = 0
+	add_child(barrier)
+	Geo.collider(barrier, Vector3(0.3, Hall.EAST_OPENING.y, Hall.EAST_OPENING.x), Vector3(Hall.EAST + 0.15, Hall.EAST_OPENING.y / 2, HALL_DOOR))
 
 	_build_floors()
 	_block(false, Vector2(NORTH, SOUTH), HALLWAY_WEST, hallway_west)
@@ -528,21 +603,21 @@ func _build_floors() -> void:
 	var tiles := Rooms.tiles(Color(0.62, 0.65, 0.66), 5.0)
 	# Stoff, x von/bis, z von/bis
 	for room: Array in [
-		[vinyl, HALLWAY_WEST, HALLWAY_EAST, NORTH, SOUTH], [vinyl, STAIR_TOP, HALLWAY_WEST, NORTH, PASSAGE_SOUTH],
+		[vinyl, HALLWAY_WEST, HALLWAY_EAST, NORTH, SOUTH], [vinyl, Hall.EAST + 0.3, HALLWAY_WEST, NORTH, PASSAGE_SOUTH],
 		[gray, WEST, HALLWAY_WEST, PASSAGE_SOUTH, MEN_NORTH], [tiles, WEST, HALLWAY_WEST, MEN_NORTH, BLOCK_SOUTH],
 		[tiles, HALLWAY_EAST, EAST, NORTH, TOILET_SOUTH], [gray, HALLWAY_EAST, EAST, TOILET_SOUTH, LARDER_SOUTH],
 		[tiles, HALLWAY_EAST, EAST, LARDER_SOUTH, COUNTER], [warm, HALLWAY_EAST, EAST, COUNTER, SOUTH],
 		[_covering(Color(0.46, 0.44, 0.4), 0.5), FOYER.position.x, FOYER.end.x, FOYER.position.y, FOYER.end.y],
 		[Geo.textured("floor", Color(0.3, 0.34, 0.38), 0.8, 1.0, 0.0, true), WING.position.x, WING.end.x, WING.position.y, WING.end.y],
 	]:
-		var size := Vector3(room[2] - room[1], FLOOR, room[4] - room[3])
-		var at := Vector3((room[1] + room[2]) / 2, FLOOR / 2, (room[3] + room[4]) / 2)
+		var size := Vector3(room[2] - room[1], 0.2, room[4] - room[3])
+		var at := Vector3((room[1] + room[2]) / 2, FLOOR - 0.1, (room[3] + room[4]) / 2)
 		geo.box(room[0], size, at)
 		_solid(size, at)
-	geo.box(gray, Vector3(STAIR_TOP - WEST + 0.4, 0.06, PASSAGE_SOUTH - NORTH), Vector3((STAIR_TOP + WEST - 0.4) / 2, -0.022, (NORTH + PASSAGE_SOUTH) / 2))
 	# Laufspur: In der Mitte ist der Belag stumpf und dunkel getreten.
 	var worn := Rooms.stain(Color(0.1, 0.09, 0.08), 0.5)
-	for spot: Array in [[32.7, 13.0, 1.3, 5.0], [32.7, 8.0, 1.2, 7.0], [32.7, 2.0, 1.2, 8.0], [32.6, -3.6, 1.6, 2.6], [31.0, -3.8, 1.8, 1.4], [35.4, 12.6, 3.2, 1.6], [30.2, 10.7, 2.4, 1.3]]:
+	for spot: Array in [[HALLWAY, 14.7, 1.6, 5.0], [HALLWAY, 9.4, 1.5, 7.0], [HALLWAY, 3.0, 1.5, 8.6], [HALLWAY, -3.0, 1.8, 4.4], [29.4, HALL_DOOR, 5.0, 1.6], [26.0, HALL_DOOR, 4.4, 1.7],
+			[36.4, CANTEEN_DOOR, 3.2, 1.6], [30.2, MEN_DOOR, 2.4, 1.3]]:
 		geo.sheet(worn, Vector2(spot[2], spot[3]), Vector3(spot[0], FLOOR + 0.004, spot[1]), Vector3(-90, 0, 0))
 	for z: float in [CANTEEN_DOOR]:
 		geo.box(Geo.material(Color(0.6, 0.62, 0.64), 0.35, 0.8), Vector3(0.16, 0.008, 2.0), Vector3(HALLWAY_EAST, FLOOR + 0.002, z))
@@ -562,7 +637,7 @@ func _build_floors() -> void:
 		ceiling.box(board, size, at + Vector3.UP * (CEILING + 0.04))
 		roof.box(gravel, size, at + Vector3.UP * (ROOF - 0.04))
 	for x in 2:
-		var at := Vector3(34.0 + x * 3.6, ROOF, 1.0 + x * 7.0)
+		var at := Vector3(35.0 + x * 3.6, ROOF, 1.6 + x * 7.6)
 		roof.box(metal, Vector3(1.4, 0.7, 1.0), at + Vector3.UP * 0.4, Vector3.ZERO, 0.04)
 		roof.cylinder(metal, 0.16, 0.5, at + Vector3(0, 0.25, 1.6))
 	_fade(ceiling.instance(_inside, "Ceiling"), Layers.INDOOR)
@@ -588,34 +663,23 @@ func _build_stairs() -> void:
 	var stone := Geo.textured("concrete", Color(0.72, 0.72, 0.7), 0.5, 1.0, 0.0, true)
 	var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
 	var steel := Geo.material(Color(0.55, 0.57, 0.6), 0.35, 0.8)
-	const STEPS := 6
-	var inside := Geo.new()
-	var run := (STAIR_TOP - STAIR_FOOT) / STEPS
-	var wide := PASSAGE_SOUTH - NORTH - 0.16
-	var middle := (PASSAGE_SOUTH + NORTH) / 2
-	for i in STEPS:
-		var tall := FLOOR * (i + 1) / STEPS - 0.002
-		var x := STAIR_FOOT + (i + 0.5) * run
-		inside.box(stone, Vector3(run, tall, wide), Vector3(x, tall / 2, middle))
-		inside.box(yellow, Vector3(0.05, 0.004, wide), Vector3(x - run / 2 + 0.03, tall + 0.001, middle))
-	_ramp(Vector3(STAIR_TOP, FLOOR, middle), Vector3(STAIR_FOOT, 0, middle), wide)
-	_rail(inside, steel, Vector3(STAIR_TOP + 0.6, FLOOR, PASSAGE_SOUTH - 0.12), Vector3(STAIR_TOP, FLOOR, PASSAGE_SOUTH - 0.12), Vector3(STAIR_FOOT, 0, PASSAGE_SOUTH - 0.12))
-	inside.instance(_inside, "InnerStairs").layers = Layers.INDOOR
-
 	var outside := Geo.new()
 	var grate := Geo.textured("concrete", Color(0.66, 0.66, 0.64), 0.7, 1.0, 0.0, true)
-	outside.box(grate, Vector3(LANDING.size.x + 0.1, FLOOR, LANDING.size.y), Vector3(LANDING.get_center().x + 0.05, FLOOR / 2 - 0.001, LANDING.get_center().y))
-	_solid(Vector3(LANDING.size.x + 0.1, FLOOR, LANDING.size.y), Vector3(LANDING.get_center().x + 0.05, FLOOR / 2, LANDING.get_center().y))
-	run = (STEPS_END - LANDING.end.y) / STEPS
-	for i in STEPS:
-		var tall := FLOOR * (STEPS - i - 1) / STEPS + 0.002
+	var tall := FLOOR - PARKING_Y
+	var middle := LANDING.get_center()
+	var size := Vector3(LANDING.size.x + 0.1, tall, LANDING.size.y)
+	var at := Vector3(middle.x + 0.05, FLOOR - tall / 2, middle.y)
+	outside.box(grate, size, at + Vector3.DOWN * 0.001)
+	_solid(size, at)
+	var run := (STEPS_END - LANDING.end.y) / STEPS
+	for i in STEPS - 1:
+		var high := tall * (STEPS - i - 1) / STEPS
 		var z := LANDING.end.y + (i + 0.5) * run
-		if tall > 0.01:
-			outside.box(stone, Vector3(LANDING.size.x, tall, run), Vector3(LANDING.get_center().x, tall / 2, z))
-			outside.box(yellow, Vector3(LANDING.size.x, 0.004, 0.05), Vector3(LANDING.get_center().x, tall + 0.001, z + run / 2 - 0.03))
-	_ramp(Vector3(LANDING.get_center().x, FLOOR, LANDING.end.y), Vector3(LANDING.get_center().x, 0, STEPS_END), LANDING.size.x)
+		outside.box(stone, Vector3(LANDING.size.x, high, run), Vector3(middle.x, PARKING_Y + high / 2, z))
+		outside.box(yellow, Vector3(LANDING.size.x, 0.004, 0.05), Vector3(middle.x, PARKING_Y + high + 0.001, z + run / 2 - 0.03))
+	_ramp(Vector3(middle.x, FLOOR, LANDING.end.y), Vector3(middle.x, PARKING_Y, STEPS_END), LANDING.size.x)
 	for x: float in [LANDING.position.x + 0.05, LANDING.end.x - 0.05]:
-		_rail(outside, steel, Vector3(x, FLOOR, LANDING.position.y + 0.05 if x < 30.0 else FRONT_DOOR + 0.9), Vector3(x, FLOOR, LANDING.end.y), Vector3(x, 0, STEPS_END - 0.2))
+		_rail(outside, steel, Vector3(x, FLOOR, LANDING.position.y + 0.05 if x < middle.x else FRONT_DOOR + 0.9), Vector3(x, FLOOR, LANDING.end.y), Vector3(x, PARKING_Y, STEPS_END - 0.1))
 	# Abstreifgitter, Vordach mit Lampe, Hausnummer
 	outside.box(Geo.material(Color(0.08, 0.08, 0.085), 0.8), Vector3(0.8, 0.012, 1.0), Vector3(30.85, FLOOR + 0.004, FRONT_DOOR))
 	outside.instance(self, "OuterStairs").layers = Layers.OUTDOOR
@@ -651,9 +715,9 @@ func _rail(geo: Geo, steel: Material, start: Vector3, top: Vector3, foot: Vector
 	for y: float in [0.5, 0.95]:
 		geo.rod(steel, 0.022, start + Vector3.UP * y, top + Vector3.UP * y, 10)
 		geo.rod(steel, 0.022, top + Vector3.UP * y, foot + Vector3.UP * y, 10)
-	for at: Vector3 in [start, top, (top + foot) / 2, foot]:
+	for at: Vector3 in [start, top, top.lerp(foot, 0.25), top.lerp(foot, 0.5), top.lerp(foot, 0.75), foot]:
 		geo.rod(steel, 0.022, at, at + Vector3.UP * 0.95, 10)
-	for part: Array in [[start, top], [top, foot]]:
+	for part: Array in [[start, top], [top, top.lerp(foot, 0.5)], [top.lerp(foot, 0.5), foot]]:
 		var way: Vector3 = part[1] - part[0]
 		var middle: Vector3 = (part[0] + part[1]) / 2
 		_solid(Vector3(maxf(absf(way.x), 0.05), 1.0 + absf(way.y), maxf(absf(way.z), 0.05)), middle + Vector3.UP * 0.5)
@@ -665,9 +729,6 @@ func _rail(geo: Geo, steel: Material, start: Vector3, top: Vector3, foot: Vector
 func _build_doors() -> void:
 	# +Z der Tür zeigt zu dem, der hineinwill.
 	front = _door(Vector3(HALLWAY_WEST, FLOOR, FRONT_DOOR), -90.0, 1.1, SwingDoor.Kind.GLASS)
-	front.by_hand = true
-	hall_door = _door(Vector3(WEST - 0.1, 0, HALL_DOOR), 90.0, DOOR_WIDTH + 0.1, SwingDoor.Kind.STEEL)
-	hall_door.for_crew = true
 	_door(Vector3(HALLWAY_WEST, FLOOR, Office.DOOR), 90.0)
 	_door(Vector3(HALLWAY_WEST, FLOOR, MEN_DOOR), 90.0)
 	_door(Vector3(HALLWAY_WEST, FLOOR, STORE_DOOR), 90.0)
@@ -723,17 +784,17 @@ func _build_house() -> void:
 	# Fensterreihe zum Parkplatz: vorn sieht man in den Empfang, dahinter in Büros
 	var row := []
 	for i in 7:
-		var from := WING.position.y + 1.0 + i * 3.2
+		var from := WING.position.y + 1.0 + i * 3.1
 		row.append([from, from + 2.2, sill, lintel])
 	var east := []
 	for i in 6:
 		var from := HOUSE.position.y + 4.6 + i * 3.6
 		east.append([from, from + 2.2, sill, lintel])
-	outer.add(_skin(), false, Vector2(SOUTH, FOYER.end.y + 0.1), FOYER.position.x - 0.1, 0.06, 0.0, show)
-	outer.add(_skin(), true, Vector2(FOYER.position.x - 0.13, HOUSE.position.x), FOYER.end.y + 0.05, 0.1, 0.0, show_south)
-	outer.add(_skin(), false, Vector2(FOYER.end.y, HOUSE.end.y + 0.1), HOUSE.position.x - 0.05, 0.1, 0.0, row)
-	outer.add(_skin(), true, Vector2(HOUSE.position.x - 0.1, EAST + 0.1), HOUSE.end.y + 0.05, 0.1, 0.0)
-	outer.add(_skin(), false, Vector2(SOUTH, HOUSE.end.y), EAST + 0.05, 0.1, 0.0, east)
+	outer.add(_skin(), false, Vector2(SOUTH, FOYER.end.y + 0.1), FOYER.position.x - 0.1, 0.06, PARKING_Y, show)
+	outer.add(_skin(), true, Vector2(FOYER.position.x - 0.13, HOUSE.position.x), FOYER.end.y + 0.05, 0.1, PARKING_Y, show_south)
+	outer.add(_skin(), false, Vector2(FOYER.end.y, HOUSE.end.y + 0.1), HOUSE.position.x - 0.05, 0.1, PARKING_Y, row)
+	outer.add(_skin(), true, Vector2(HOUSE.position.x - 0.1, EAST + 0.1), HOUSE.end.y + 0.05, 0.1, Hall.YARD_Y)
+	outer.add(_skin(), false, Vector2(SOUTH, HOUSE.end.y), EAST + 0.05, 0.1, Hall.YARD_Y, east)
 	_window(outer, dark, bright, show[0], false, FOYER.position.x - 0.07, -1.0)
 	_window(outer, dark, bright, show_south[0], true, FOYER.end.y, 1.0)
 	var lit := Site.lit_pane(lintel + 0.3, FLOOR, 5.0, false)
@@ -742,8 +803,8 @@ func _build_house() -> void:
 		_window(outer, dark, bright, hole, false, HOUSE.position.x if west else EAST, -1.0 if west else 1.0)
 		if hole[0] > WING.end.y or not west:
 			outer.high.box(lit, Vector3(0.02, lintel - sill, 2.2), Vector3(HOUSE.position.x + 0.1 if west else EAST - 0.1, (sill + lintel) / 2, hole[0] + 1.1))
-	outer.high.box(Geo.paint(Site.color("sign")), Vector3(0.1, 0.62, 4.6), Vector3(HOUSE.position.x - 0.16, ROOF - 0.12, 34.0), Vector3.ZERO, 0.02)
-	outer.high.box(steel, Vector3(0.9, 0.6, 0.9), Vector3(37.4, ROOF + 0.35, 31.0), Vector3.ZERO, 0.03)
+	outer.high.box(Geo.paint(Site.color("sign")), Vector3(0.1, 0.62, 4.6), Vector3(HOUSE.position.x - 0.16, ROOF - 0.12, 35.0), Vector3.ZERO, 0.02)
+	outer.high.box(steel, Vector3(0.9, 0.6, 0.9), Vector3(38.6, ROOF + 0.35, 32.0), Vector3.ZERO, 0.03)
 	# Von oben gesehen bleibt über dem, was man nicht betritt, ein Deckel.
 	var lid := Geo.textured("concrete", Color(0.5, 0.49, 0.46), 1.4, 1.0, 0.0, true)
 	for area: Rect2 in [Rect2(HOUSE.position.x, WING.end.y, HOUSE.size.x, HOUSE.end.y - WING.end.y), Rect2(FOYER.end.x, SOUTH, EAST - FOYER.end.x, FOYER.size.y)]:
@@ -751,7 +812,7 @@ func _build_house() -> void:
 	var low := outer.low.instance(self, "HouseLow")
 	low.layers = Layers.OUTDOOR
 	_fade(outer.high.instance(self, "HouseHigh"), Layers.OUTDOOR)
-	_fade(Geo.sign_text(self, "NORDHUB", Vector3(HOUSE.position.x - 0.215, ROOF - 0.12, 34.0), Lettering.HALL, Color.WHITE, -90.0), Layers.OUTDOOR)
+	_fade(Geo.sign_text(self, "NORDHUB", Vector3(HOUSE.position.x - 0.215, ROOF - 0.12, 35.0), Lettering.HALL, Color.WHITE, -90.0), Layers.OUTDOOR)
 
 	# Innen: Foyer, dahinter der Empfang des Bürotrakts
 	var painted := [[CEILING, plaster(true)]]
@@ -791,7 +852,7 @@ func _build_cars() -> void:
 	_solid(Vector3(4.4, 1.4, 1.8), CAR + Vector3(0, 0.7, 0))
 	for entry: Array in others:
 		var parked := CarModel.make(entry[2], CarModel.COLORS[entry[1]])
-		parked.position = Vector3(CAR.x + 0.1 * (entry[0] - 3), 0, CAR.z + entry[0] * BAY + 0.08)
+		parked.position = Vector3(CAR.x + 0.1 * (entry[0] - 3), PARKING_Y, CAR.z + entry[0] * BAY + 0.08)
 		parked.rotation.y = PI / 2 if entry[0] == 3 else -PI / 2
 		parked.layers = Layers.OUTDOOR
 		add_child(parked)
@@ -847,15 +908,15 @@ func _build_lamps() -> void:
 	var case := Geo.material(Color(0.85, 0.86, 0.85), 0.5)
 	# Mitte, Reichweite, Stärke
 	for spot: Array in [
-		[Vector2(32.7, 13.4), 7.0, 1.5], [Vector2(32.7, 6.5), 7.0, 1.4], [Vector2(32.7, 0.0), 7.0, 1.4], [Vector2(31.6, -3.8), 6.0, 1.3],
-		[Vector2(26.6, -3.8), 5.5, 1.3], [Vector2(28.0, 8.0), 8.0, 1.9], [Vector2(28.0, 1.2), 6.5, 1.0], [Vector2(37.0, 12.8), 8.0, 2.0],
-		[Vector2(37.0, 7.4), 5.5, 1.5], [Vector2(37.0, 4.0), 5.0, 0.9], [Vector2(37.0, 1.2), 5.0, 1.2], [Vector2(37.0, -2.6), 7.0, 1.6],
-		[Vector2(33.6, 18.0), 6.5, 1.5], [Vector2(37.0, 22.4), 7.0, 1.7], [Vector2(37.0, 25.6), 6.0, 1.2],
+		[Vector2(HALLWAY, 15.0), 7.5, 1.6], [Vector2(HALLWAY, 7.8), 7.5, 1.5], [Vector2(HALLWAY, 0.6), 7.5, 1.5], [Vector2(HALLWAY - 0.6, -4.1), 6.5, 1.4],
+		[Vector2(27.4, HALL_DOOR), 6.5, 1.5], [Vector2(28.0, 9.4), 8.5, 2.0], [Vector2(28.0, 1.8), 7.0, 1.1], [Vector2(38.4, 14.5), 8.5, 2.1],
+		[Vector2(38.4, 9.0), 6.0, 1.6], [Vector2(38.4, 5.2), 5.5, 1.0], [Vector2(38.4, 1.7), 5.5, 1.3], [Vector2(38.4, -2.8), 7.5, 1.7],
+		[Vector2(34.0, 20.0), 7.0, 1.6], [Vector2(38.4, 24.4), 7.0, 1.7], [Vector2(38.4, 27.6), 6.0, 1.2],
 	]:
 		var at := Vector3(spot[0].x, CEILING, spot[0].y)
 		geo.box(case, Vector3(0.64, 0.04, 1.24), at, Vector3.ZERO, 0.01)
 		geo.box(glow, Vector3(0.58, 0.012, 1.18), at + Vector3.DOWN * 0.022)
-		_lamp(at + Vector3.DOWN * 0.7, spot[1], spot[2])
+		_lamp(at + Vector3.DOWN * 0.6, spot[1], spot[2])
 	_fade(geo.instance(_inside, "Lamps"), Layers.INDOOR)
 
 
@@ -886,20 +947,34 @@ func inside() -> Node3D:
 	return _inside
 
 
-## Offene Spindtüren, zum Zeigen beim Umziehen.
-func add_locker(leaf: Node3D) -> void:
-	_lockers.append(leaf)
+## Eigener Spind: die Tür und wo seine Sachen hängen.
+func add_locker(leaf: Node3D, inside: Node3D) -> void:
+	_lockers.append([leaf, inside])
 
 
-func swing_locker(near: Vector3) -> void:
-	for leaf in _lockers:
-		if leaf.global_position.distance_to(near) < 3.0:
-			Noises.play(self, &"locker_open", leaf.global_position)
-			var tween := leaf.create_tween()
-			tween.tween_property(leaf, "rotation:y", leaf.get_meta("open"), 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			tween.tween_interval(0.8)
-			tween.tween_property(leaf, "rotation:y", 0.0, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-			tween.tween_callback(func() -> void: Noises.play(self, &"locker_close", leaf.global_position))
+## Umziehen am Spind bei near: Erst hängt dort, was man anziehen will. Während der Blick abgedunkelt ist,
+## wechselt es gegen das, was man anhatte. seconds: bis zum Wechsel. Beides wie von Avatar.clothes().
+func swing_locker(near: Vector3, hanging: Dictionary, left: Dictionary, seconds: float) -> void:
+	for entry in _lockers:
+		var leaf: Node3D = entry[0]
+		var inside: Node3D = entry[1]
+		if leaf.global_position.distance_to(near) > 3.0:
+			continue
+		_hang(inside, hanging)
+		Noises.play(self, &"locker_open", leaf.global_position)
+		var tween := leaf.create_tween()
+		tween.tween_property(leaf, "rotation:y", leaf.get_meta("open"), 0.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tween.tween_interval(maxf(seconds - 0.3, 0.0))
+		tween.tween_callback(_hang.bind(inside, left))
+		tween.tween_interval(1.2)
+		tween.tween_property(leaf, "rotation:y", 0.0, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+		tween.tween_callback(func() -> void: Noises.play(self, &"locker_close", leaf.global_position))
+
+
+func _hang(inside: Node3D, look: Dictionary) -> void:
+	for old in inside.get_children():
+		old.free()
+	inside.add_child(Clothes.new(look))
 
 
 ## Zeiger der großen Uhr über der Stempeluhr.

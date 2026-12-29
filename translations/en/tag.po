@@ -507,3 +507,36 @@ msgstr "\nToo tight for the forklift"
 
 msgid "\nZu eng für den BT"
 msgstr "\nToo tight for the pallet jack"
+
+msgid "Heute ohne Anstoßen"
+msgstr "No bumps today"
+
+msgid "Angestoßen: Wette verloren"
+msgstr "Bumped: bet lost"
+
+msgid "Heute kippt nichts um"
+msgstr "Nothing tips over today"
+
+msgid "Umgekippt: Wette verloren"
+msgstr "Tipped over: bet lost"
+
+msgid "Heute %d Aufträge selbst"
+msgstr "%d orders by yourself today"
+
+msgid "Die Wette gilt"
+msgstr "The bet is on"
+
+msgid "E  Wette annehmen"
+msgstr "E  Take the bet"
+
+msgid "DIE WETTE GILT"
+msgstr "THE BET IS ON"
+
+msgid "WETTE"
+msgstr "BET"
+
+msgid "Lohn +%d %% oder −%d %%"
+msgstr "Pay +%d%% or −%d%%"
+
+msgid "Angefangene Palette hier absetzen"
+msgstr "Set the started pallet down here"

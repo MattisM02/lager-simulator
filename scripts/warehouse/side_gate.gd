@@ -96,6 +96,10 @@ func _build_bridge() -> void:
 	geo.box(light, Vector3(1.2, 0.02, 0.1), Vector3(1.5, BRIDGE.y - 0.06, 0))
 	geo.box(wood, Vector3(BRIDGE.x, 0.04, BRIDGE.z - 0.08), Vector3(0, -0.02, 0))
 	geo.box(dark, Vector3(BRIDGE.x, 0.16, 1.6), Vector3(0, -0.12, 0))
+	geo.box(Geo.paint(Site.color("wall")), Vector3(BRIDGE.x - 0.3, 0.35, BRIDGE.z + 0.012), Vector3(0, 0.7, 0))
+	for x: float in [-1.0, 1.0]:
+		for side: float in [-1.0, 1.0]:
+			geo.box(dark, Vector3(0.1, BRIDGE.y + 0.06, 0.1), Vector3(x * (BRIDGE.x / 2 - 0.04), BRIDGE.y / 2, side * (BRIDGE.z / 2 - 0.02)))
 	geo.instance(_bridge, "Box")
 	var pallets: Array[Transform3D] = []
 	var crates: Array[Transform3D] = []

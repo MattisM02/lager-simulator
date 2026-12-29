@@ -139,7 +139,7 @@ func _ready() -> void:
 	add_child(throwing)
 	add_child(WayOut.new(self))
 	collision_layer = Layers.PLAYER
-	collision_mask = Layers.SOLID
+	collision_mask = Layers.SOLID | Layers.SLOPE
 	process_physics_priority = 10
 	rig.yaw = global_rotation.y
 	rig.follow(global_position + Vector3.UP * _eye, null, [], 0.0)
@@ -428,7 +428,7 @@ func resume(at: Vector3, yaw: float, pitch: float, seat: Vehicle) -> void:
 		_reach = seat.eye_reach
 	else:
 		var start := global_transform
-		global_position = Vector3(at.x, maxf(at.y, 0.0) + 0.01, at.z)
+		global_position = Vector3(at.x, maxf(at.y, Hall.ground_at(at)) + 0.01, at.z)
 		_make_sure_of_room(start)
 	rig.set_look(yaw, pitch)
 	reset_physics_interpolation()
@@ -452,6 +452,11 @@ func equip(shoes: int, harness: int, level: int) -> void:
 ## Arbeitskleidung an oder noch in eigenen Sachen.
 func dress(for_work: bool) -> void:
 	_avatar.dress(for_work)
+
+
+## Farben der Sachen im Spind, siehe Clothes.
+func clothes(for_work: bool) -> Dictionary:
+	return _avatar.clothes(for_work)
 
 
 ## Taste E: aussteigen, einsteigen, Kiste nehmen oder abstellen.

@@ -567,7 +567,7 @@ func _kept_free() -> Array[Array]:
 	var stack := Rect2(Hall.EMPTY_STACK.x - 0.9, Hall.EMPTY_STACK.z - 1.0, 1.8, 2.0)
 	var result: Array[Array] = [[Hall.INBOUND_AREA, "Wareneingang freihalten"], [stack, "Leere Paletten freihalten"], [Hall.CLEANING_AREA, "Reinigungsplatz freihalten"],
 			[Rect2(-2.5, Hall.NORTH, 5.0, 100.0), "Fahrweg freihalten"],
-			[Rect2(Hall.EAST - 1.8, Hall.EAST_DOOR - 0.9, 1.8, 1.8), "Eingang freihalten"]]
+			[Rect2(Hall.EAST - 2.0, Hall.EAST_DOOR - Hall.EAST_OPENING.x / 2, 2.0, Hall.EAST_OPENING.x), "Eingang freihalten"]]
 	if _game.hall and _game.hall.has_aside:
 		result.append([Hall.ASIDE_AREA, "Leere Paletten freihalten"])
 	for lane in Hall.EXPRESS_LANE + 1:

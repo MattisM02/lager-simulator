@@ -7,7 +7,11 @@ const VEHICLE := 4
 const GOODS := 8
 ## Lose Kisten: Sie stoßen überall an, halten aber weder Leute noch Fahrzeuge auf.
 const LOOSE := 16
+## Schrägen: Leute und lose Kisten gehen darauf. Fahrzeuge kennen ihre Höhe aus Hall.ground_at().
+const SLOPE := 64
 const SOLID := WORLD | VEHICLE | GOODS
+## Hier kommen Leute durch, Fahrzeuge nicht: der offene Durchgang zum Eingang.
+const WALKERS_ONLY := 32
 
 ## Sichtebenen: Die Abendsonne lässt INDOOR aus, das Grundlicht wirft von SUN_SHIELD
 ## und TREES keinen Schatten.
