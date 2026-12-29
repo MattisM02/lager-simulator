@@ -170,9 +170,13 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 Ein neuer Test ist eine Methode `test_*` in `tests/<name>_test.gd` (`extends TestCase`).
 Engine-Fehler und Warnungen machen einen Test ebenfalls rot.
 
-Arbeitstag: `scripts/day/` (`day.gd` Ablauf, `entrance.gd` Gebäude, `rooms.gd` Einrichtung, `office.gd` Chefbüro, `pinboard.gd` Pinnwand, `meeting.gd` Stehkreis, `swing_door.gd` Türen, `drive.gd` Heimfahrt als Rechnung, `drive_scene.gd` ihre Welt, `drive_stands.gd` Feldweg und Stände, `ui/drive_view.gd` Bild und Tasten; Werte `DRIVE_*`, `incidents.gd` kleine Vorfälle; Werte `INCIDENT_*`),
+Arbeitstag: `scripts/day/` (`day.gd` Ablauf, `entrance.gd` Gebäude, `rooms.gd` Einrichtung, `office.gd` Chefbüro, `trophies.gd` Andenken an die Meilensteine, `pinboard.gd` Pinnwand, `meeting.gd` Stehkreis, `swing_door.gd` Türen, `drive.gd` Heimfahrt als Rechnung, `drive_scene.gd` ihre Welt, `drive_stands.gd` Feldweg und Stände, `ui/drive_view.gd` Bild und Tasten; Werte `DRIVE_*`, `incidents.gd` kleine Vorfälle; Werte `INCIDENT_*`),
 Anzeige in `scripts/ui/day_view.gd` und `meeting_view.gd`. Eine neue Ansage ist eine Zeile in `briefing.gd` (FOCUS), ein neuer Tag eine in `variety.gd` (DAYS), ein neuer Aushang eine in `pinboard.gd` (NOTES), ein Vorfall eine in `incidents.gd` (LIST), eine Gelegenheit unterwegs eine in `drive.gd` (CHANCES);
 Zeiten in `balance.gd` unter „Arbeitstag". Ganze Tage spielt `tools/play_day.gd`, Bilder der Räume macht `tools/day_pictures.gd`, eine Aufnahme aller Raumgeräusche samt Heimfahrt `tools/day_sounds.gd`.
+
+Wozu ins Büro: Nur am Funkgerät lässt sich die Ansage noch einmal am Tag ändern (`Day.change_focus()`; das neue Ziel zählt ab dann und verlangt so viel, wie vom Tag übrig ist). Auf dem Sideboard steht je Meilenstein ein Stück, das mit der Stufe wächst; E öffnet die Meilensteine. Beides ist freiwillig.
+
+Das Licht folgt der Uhr: `Day` setzt jedes Bild `weather.daylight.minutes`.
 
 Mehrspieler: Tag, Uhr, Ansage und Ziel liegen nur in `Day`. Der Host schickt `day.shared()`, der Gast ruft damit `day.follow()`. Entschieden wird allein beim Host: `open_shift()`, `_stamp_out()`, `go_on()`. Die Heimfahrt fährt jeder für sich (`Drive` ist je Tag für alle gleich). Den Zuschlag zahlt `come_home(calm)`, gemeinsam also nur beim Host; `go_on()` erst, wenn alle zu Hause sind.
 

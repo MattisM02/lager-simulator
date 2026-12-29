@@ -1122,6 +1122,10 @@ func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
 	_player.enter(truck)
 	step = Guide.next_step(_game)
 	check(step.text == "Palette aufnehmen", "Auf dem Stapler: %s" % step)
+	truck.global_position = Vector3(-15, 0, -17.5)
+	truck.reset_physics_interpolation()
+	await physics_frames(2)
+	check(Guide.next_step(_game).at.z > -13.5, "Führt zu einer Palette in der hinteren Reihe, vor der eine andere steht: %s" % Guide.next_step(_game))
 	for pallet: Pallet in _pallets():
 		pallet.fresh = false
 	check(Guide.next_step(_game).text == "BT holen", "Danach geht es an der angefangenen Palette weiter: %s" % Guide.next_step(_game))

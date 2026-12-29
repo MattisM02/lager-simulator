@@ -8,6 +8,8 @@ const HAND_HEIGHT := 0.6
 const LOYALTY := 5.0
 ## So nah an der Ware lohnt es, vom Fahrzeug abzusteigen.
 const GET_OFF := 5.0
+## So viel Platz braucht ein Stapler vor der Palette.
+const IN_FRONT := 4.5
 ## Wer so nah an der Palette noch etwas trägt, stapelt es erst ab.
 const AT_PALLET := 2.2
 
@@ -240,17 +242,28 @@ static func _on_way(player: Player, sources: Array[Pallet]) -> Pallet:
 	return best
 
 
+## Die nächste Palette zum Einlagern, an die man auch herankommt: Im vollen Wareneingang versperrt die vordere Reihe die hintere.
+static func _to_store(player: Player) -> Pallet:
+	var all := player.get_tree().get_nodes_in_group("pallets")
+	var fresh := all.filter(func(other: Pallet) -> bool: return other.brings_bonus())
+	var open := fresh.filter(func(pallet: Pallet) -> bool:
+			return not all.any(func(other: Pallet) -> bool:
+				var off := other.global_position - pallet.global_position
+				return other != pallet and absf(off.x) < 1.0 and off.z > 0.5 and off.z < IN_FRONT and absf(off.y) < 1.0))
+	return _nearest(player, open if open else fresh) as Pallet
+
+
 ## Wareneingang voll: mit einem leeren Gabelfahrzeug einlagern, die angefangene Auftragspalette bleibt, wo sie ist.
 static func _make_room(player: Player) -> Dictionary:
-	var pallets := player.get_tree().get_nodes_in_group("pallets").filter(func(other: Pallet) -> bool: return other.brings_bonus())
-	if pallets.is_empty():
+	var pallet := _to_store(player)
+	if pallet == null:
 		return {}
 	var free := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool:
 			return vehicle.has_fork and vehicle.load_pallet == null and _free_place(vehicle) != Vector3.INF)) as Vehicle
 	if free == null:
 		return {}
 	if player.vehicle == free:
-		return _step("Palette aufnehmen", _nearest(player, pallets).global_position, 1.0, &"", &"palette")
+		return _step("Palette aufnehmen", pallet.global_position, 1.0, &"", &"palette")
 	return _step(Words.of("Wareneingang voll: %s holen und einlagern") % Words.inside(free.title), free.global_position, 1.2, &"", _sign_of(free))
 
 
@@ -275,8 +288,7 @@ static func _store(game: Game) -> Dictionary:
 		return way
 	if carrier or player.vehicle and not player.vehicle.has_fork:
 		return {}
-	var pallet := _nearest(player, player.get_tree().get_nodes_in_group("pallets").filter(
-			func(other: Pallet) -> bool: return other.brings_bonus())) as Pallet
+	var pallet := _to_store(player)
 	if pallet == null:
 		return {}
 	if player.vehicle:

@@ -41,8 +41,8 @@ const PAIRS: Array[Dictionary] = [
 const DAYS := {
 	&"normal": {"name": "Normaler Tag", "sign": &"", "after": 1, "effects": {}},
 	&"ernte": {"name": "Erntetag", "sign": &"palette", "after": 2, "effects": {&"store": 2.0, &"buy": 0.7}},
-	&"andrang": {"name": "Andrang", "sign": &"auftraege", "after": 5, "effects": {&"interval": 0.6, &"rush": 1.5}},
-	&"glas": {"name": "Schontag", "sign": &"haken", "after": 8, "effects": {&"clean": 1.25}},
+	&"andrang": {"name": "Andrang", "sign": &"auftraege", "after": 3, "effects": {&"interval": 0.6, &"rush": 1.5}},
+	&"glas": {"name": "Schontag", "sign": &"haken", "after": 7, "effects": {&"clean": 1.25}},
 	&"grosskunde": {"name": "Großkunde", "sign": &"verladen", "after": 11, "effects": {&"truck": 4.0}, "one_gate": true},
 	&"chefsache": {"name": "Chefsache", "sign": &"stufe", "after": 14, "effects": {&"own": 1.3, &"staff": 0.5}},
 	&"rekord": {"name": "Rekordtag", "sign": &"antrieb", "after": 17, "effects": {&"haste": 1.25}},
