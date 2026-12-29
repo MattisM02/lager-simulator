@@ -24,16 +24,16 @@ func test_tutorial_leads_from_the_stairs_to_the_first_pay() -> void:
 	_day._stamp()
 	await physics_frames(3)
 	check(_day.is_working() and _day.focus == Balance.TUTORIAL_FOCUS, "Statt der Ansage beginnt die Schicht nicht")
-	check(_id() == &"wareneingang" and _day.way().text == "Wareneingang", "Nach dem Stempeln: %s, %s" % [_id(), _day.way()])
-	await _stand(Tutorial.STEPS[4].way)
-	_tour.matze.stand_at(Tutorial.STEPS[4].at)
-	await _until(func() -> bool: return _id() == &"ameise")
+	check(_id() == &"ameise", "Nach dem Stempeln: %s" % _id())
 	var jack: PalletJack = _tour._jacks()[0]
 	_player.enter(jack)
 	await physics_frames(3)
-	check(_id() == &"palette", "Auf der Ameise: %s" % _id())
-	var begun: Pallet = Guide._started(_player, _game.orders)
-	check(begun != null and begun.global_position.distance_to(jack.global_position) < 3.5, "Keine fast fertige Palette hinter der Ameise")
+	check(_id() == &"wareneingang" and _day.way().text == "Wareneingang", "Mit der Ameise: %s, %s" % [_id(), _day.way()])
+	jack.global_position = Tutorial.GOODS_IN + Vector3(-1.0, 0, 0)
+	_tour.matze.stand_at(Tutorial.place(Tutorial.STEPS[_tour.step]))
+	await _until(func() -> bool: return _id() == &"palette")
+	check(_id() == &"palette", "Am Wareneingang geht es nicht weiter: %s" % _id())
+	var begun := _game._add_pallet([] as Array[StringName], Transform3D(jack.global_basis, jack.global_position + jack.global_basis.z * 2.7))
 	jack.grab(begun)
 	await physics_frames(3)
 	check(_id() == &"packen", "Mit Palette: %s" % _id())
@@ -42,10 +42,16 @@ func test_tutorial_leads_from_the_stairs_to_the_first_pay() -> void:
 		while begun.contents().get(good, 0) < order.lines[good]:
 			begun.add_crate(good)
 	await physics_frames(3)
-	check(_id() == &"verladen", "Fertig gepackt: %s" % _id())
+	check(_id() == &"versand", "Fertig gepackt: %s" % _id())
+	await _until(func() -> bool: return _id() == &"verladen")
+	check(_id() == &"verladen", "Nach dem Versandstellplatz: %s" % _id())
 	_game.paid.emit(100, Vector3.ZERO, true)
 	await physics_frames(3)
-	check(_id() == &"fertig", "Nach dem Lohn: %s" % _id())
+	check(_id() == &"gang", "Nach dem Lohn: %s" % _id())
+	_game.money = 1000
+	_game.buy_upgrade(&"gang")
+	await physics_frames(3)
+	check(_id() == &"fertig", "Nach dem Kauf von Gang 1: %s" % _id())
 	await _until(func() -> bool: return not _tour.is_on(), 1500)
 	check(not _tour.is_on() and _tour.visits and Settings.value(&"rundgang") == 1, "Der Rundgang endet nicht")
 	check(_tour.matze.goal() == Tutorial.SEAT, "Matze geht nicht Kaffee trinken")
@@ -77,27 +83,46 @@ func test_tutorial_follows_whoever_runs_ahead() -> void:
 	await _stand(Vector3(5.5, 0, 4.0))
 	_player.enter(_tour._jacks()[0])
 	await physics_frames(3)
-	check(_id() == &"palette", "Vorgelaufen, aber: %s" % _id())
+	check(_id() == &"wareneingang", "Vorgelaufen, aber: %s" % _id())
 	await _until(func() -> bool: return _tour.matze.position.x < Hall.EAST, 1500)
 	check(_tour.matze.position.x < Hall.EAST, "Matze kommt nicht nach, steht bei %s" % _tour.matze.position)
 
 
-## Die erste Palette steht genau hinter der Gabel: gerade zurück und anheben, sonst nichts.
-func test_tutorial_first_pallet_takes_one_straight_drive() -> void:
+## Mit der Hand-Ameise beginnt der Zeitdruck, und zwar einmal.
+func test_tutorial_first_order_is_urgent() -> void:
 	await _start()
 	_day.changed = true
 	_day._stamp()
-	await _stand(Vector3(5.5, 0, 4.0))
+	await physics_frames(3)
+	check(_game.rush_order() == null, "Die Uhr läuft schon beim Stempeln")
 	_player.enter(_tour._jacks()[0])
 	await physics_frames(3)
-	Input.action_press("move_back", 0.6)
-	await _until(func() -> bool: return _id() != &"palette", 900)
-	Input.action_release("move_back")
-	check(_id() == &"anheben", "Geradeaus geht es nicht hinein: %s, %s" % [_id(), _player.vehicle.fork_task()])
-	Input.action_press("fork_up")
-	await _until(func() -> bool: return _id() == &"packen", 300)
-	Input.action_release("fork_up")
-	check(_id() == &"packen", "Sie hebt nicht an: %s" % _id())
+	var order := _game.rush_order()
+	check(order != null and order.rush > Balance.TUTORIAL_TIME - 2.0, "Der erste Auftrag eilt nicht")
+	check(order == Order.best_for(_game.orders, null), "Es eilt ein anderer Auftrag als der, zu dem der Wegweiser führt")
+	order.rush = 0.0
+	await physics_frames(3)
+	check(_game.rush_order() == null, "Die Uhr beginnt von vorn")
+
+
+## Zuletzt führt er vor Gang 1, dort kauft man ihn mit der angezeigten Taste.
+func test_tutorial_ends_with_the_first_aisle() -> void:
+	await _start()
+	_day.changed = true
+	_day._stamp()
+	_tour._enter(Tutorial.STEPS.find_custom(func(step: Dictionary) -> bool: return step.id == &"gang"))
+	await _stand(Tutorial.GANG)
+	check(_day.way().get("text", "") == "Gang 1 öffnen" and _day.way().at.distance_to(Tutorial.GANG) < 0.1, "Der Wegweiser führt nicht hin: %s" % _day.way())
+	var offer := _day._at_hand()
+	check(offer.size() == 2 and offer[0] == "E  Gang 1 öffnen", "Dort gibt es nichts zu kaufen: %s" % [offer])
+	(offer[1] as Callable).call()
+	var hud: Hud = _game.get_node("Hud")
+	check(hud._shop.is_open and hud._shop._hall.visible and hud._shop._hall.chosen == &"gang_1", "Der Hallenplan zeigt nicht Gang 1")
+	hud._shop.close()
+	_game.money = 1000
+	check(_game.buy_upgrade(&"gang"), "Gang 1 lässt sich nicht kaufen")
+	await physics_frames(3)
+	check(_id() == &"fertig", "Nach dem Kauf: %s" % _id())
 
 
 ## Mit dem Gerät zum Mitgehen passt „Aufsteigen“ nicht.
@@ -142,12 +167,13 @@ func test_tutorial_goes_on_after_loading() -> void:
 	_day.changed = true
 	_day._stamp()
 	await physics_frames(3)
+	_tour._enter(5)
 	var saved := _day.to_save()
 	_tour.step = -1
 	_day.from_save(saved)
 	_day.resume()
 	await physics_frames(5)
-	check(_id() == &"wareneingang" and _tour.matze.position.distance_to(Tutorial.STEPS[4].at) < 0.5, "Geladen: %s" % _id())
+	check(_id() == &"wareneingang" and _tour.matze.position.distance_to(Tutorial.STEPS[5].at) < 0.5, "Geladen: %s" % _id())
 	# Ältere Stände wissen nichts von ihm.
 	saved.erase("tour")
 	_day.from_save(saved)

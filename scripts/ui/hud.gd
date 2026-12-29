@@ -142,6 +142,9 @@ func _ready() -> void:
 	_meeting.toggled.connect(_update_menu)
 	_game.day.stepped.connect(_hear_day)
 	_game.day.board_used.connect(toggle_shop)
+	_game.day.zone_used.connect(func(id: StringName) -> void:
+		toggle_shop()
+		_shop.show_remedy(StringName("bereich:%s" % id)))
 	_game.day.trophies_used.connect(func() -> void:
 		toggle_shop()
 		_shop.show_milestones())

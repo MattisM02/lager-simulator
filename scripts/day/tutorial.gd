@@ -8,29 +8,38 @@ extends Node3D
 ## Die Schritte der Reihe nach. id: auch der Topf in MatzeLines.
 ## at: sein Platz, oder room: im Flur neben der Tür dieses Raums, auf die er dann zeigt, oder follow: &"ziel" neben das, worauf der Wegweiser zeigt, &"spieler" neben den Spieler.
 ## points: dorthin zeigt er. until: fertig, sobald das stimmt, siehe _is(). stay: fertig so viele Sekunden, nachdem er es gesagt hat.
-## way: dorthin zeigt so lange der Wegweiser. calm: Kein Missgeschick lenkt ihn ab.
+## way: dorthin zeigt so lange der Wegweiser, mit dem Text und Zeichen aus sign. calm: Kein Missgeschick lenkt ihn ab.
+## own: zählt erst, wenn er dort ankommt. Im wiederholten Rundgang ist es längst getan und überspränge sonst alles davor.
 ## hail: so weit ruft er (Meter). now: sagt es gleich und nicht erst dort.
 const STEPS: Array[Dictionary] = [
 	{"id": &"empfang", "at": LANDING, "hail": 16.0, "near": 5.5},
 	{"id": &"kantine", "room": &"kantine", "stay": 0.3},
 	{"id": &"umkleide", "room": &"herren", "until": &"umgezogen", "now": true},
 	{"id": &"uhr", "at": Vector3(Entrance.CLOCK.x - 1.9, 0, Entrance.CLOCK.z + 1.6), "points": Vector3(Entrance.WEST, 1.4, Entrance.CLOCK.z), "until": &"gestempelt", "now": true},
-	{"id": &"wareneingang", "at": GOODS_IN + Vector3(6.8, 0, 2.6), "points": GOODS_IN + Vector3(-3.0, 0.8, -2.8), "stay": 2.4, "way": GOODS_IN + Vector3(4.4, 0, 3.0)},
 	{"id": &"ameise", "follow": &"ziel", "until": &"ameise", "hail": 14.0, "now": true},
+	{"id": &"wareneingang", "at": GOODS_IN + Vector3(3.0, 0, 1.5), "points": GOODS_IN + Vector3(-9.0, 0.8, 9.0), "stay": 0.3, "way": GOODS_IN, "sign": ["Wareneingang", &"palette"]},
 	{"id": &"palette", "follow": &"ziel", "until": &"davor", "now": true},
 	{"id": &"anheben", "follow": &"ziel", "until": &"palette", "now": true},
 	{"id": &"packen", "follow": &"ziel", "until": &"gegriffen", "now": true},
 	{"id": &"stapeln", "follow": &"ziel", "until": &"gepackt", "now": true},
+	{"id": &"versand", "points": SHIPPING, "stay": 1.0, "now": true},
 	{"id": &"verladen", "follow": &"ziel", "until": &"verladen", "now": true},
+	{"id": &"gang", "at": GANG + Vector3(2.2, 0, 0.6), "points": GANG + Vector3(0, 1.4, -8.0), "until": &"gang", "own": true, "now": true, "way": GANG, "sign": ["Gang 1 öffnen", &"fach"]},
 	{"id": &"fertig", "follow": &"spieler", "stay": 0.3, "calm": true},
 ]
-## Die Ecke des Wareneingangs, von der man aus dem Flur kommt.
-const GOODS_IN := Vector3(Hall.INBOUND_AREA.position.x + Hall.INBOUND_AREA.size.x, 0, Hall.INBOUND_AREA.position.y + Hall.INBOUND_AREA.size.y)
+## Vor dem Wareneingang, auf dem Weg vom Flur zu den leeren Paletten: So wird es kein Umweg.
+const GOODS_IN := Vector3(Areas.INBOUND.position.x + Areas.INBOUND.size.x + 6.0, 0, Areas.INBOUND.position.y - 6.0)
+## Mitte des Versandstellplatzes.
+const SHIPPING := Vector3(Areas.SHIPPING.position.x + Areas.SHIPPING.size.x / 2, 0.8, Areas.SHIPPING.position.y + Areas.SHIPPING.size.y / 2)
+## Vor Gang 1, am Anfang des Mittelwegs.
+const GANG := Vector3(Areas.AISLE_WAY, 0, Areas.AISLE_1.position.y + Areas.AISLE_1.size.y + 2.5)
 ## Platz am Stehtisch der Kantine, an dem er später seinen Kaffee trinkt.
 const SEAT := Vector3(Entrance.CANTEEN_TABLES[2].x - 0.9, 0, Entrance.CANTEEN_TABLES[2].z)
 const LANDING := Vector3(Entrance.LANDING.position.x + 0.6, 0, Entrance.LANDING.position.y + 0.4)
 ## So weit neben dem, worum es geht, steht er.
-const ASIDE := 2.7
+const ASIDE := 3.2
+## Springt das Ziel zwischen Ware und Ameise hin und her, bleibt er stehen, solange es ihm so nah ist (Meter).
+const STAYS := 7.0
 ## So lange zeigt er auf etwas (Sekunden).
 const POINTING := 2.2
 ## Nach so vielen Sekunden Warten dreht er sich wieder um und wippt; so oft schaut er dann auf die Uhr und so lange.
@@ -68,6 +77,11 @@ var _truce := 0.0
 var _pointed := 0.0
 var _holding := false
 var _paid := false
+## Läuft die Uhr des ersten Auftrags schon? Nur im ersten neuen Spiel.
+var _timed := true
+## Woran er sieht, dass es vorangeht, siehe _notice().
+var _seen := []
+var _closest := INF
 var _wanted := false
 var _beside := Vector3.INF
 var _target := Vector3.INF
@@ -102,7 +116,12 @@ func replaces_meeting() -> bool:
 
 ## [Text, Ort, Zeichen], wohin der Wegweiser zeigt, wo er sonst schon weiter wäre.
 func way() -> Array:
-	return ["Wareneingang", STEPS[step].way, &"palette"] if is_on() and STEPS[step].has("way") else []
+	return [STEPS[step].sign[0], STEPS[step].way, STEPS[step].sign[1]] if is_on() and STEPS[step].has("way") else []
+
+
+## Steht man da, wo er einem Gang 1 verkaufen will?
+func sells() -> bool:
+	return is_on() and STEPS[step].id == &"gang"
 
 
 ## Seine Sprechblase im Bild: Der Wegweiser weicht ihr aus.
@@ -120,9 +139,8 @@ func start() -> void:
 		return
 	_enter(0)
 	_paid = false
+	_timed = Balance.TUTORIAL_TIME <= 0.0
 	_appear(LANDING)
-	if Balance.TUTORIAL_HELP and _game.day.number == 1:
-		_prepare()
 
 
 ## Noch einmal, aus dem Menü. Was schon getan ist, lässt er aus; vor der Ansage und nach Feierabend wartet er.
@@ -211,21 +229,13 @@ func _near_player() -> Vector3:
 			else Vector3(Entrance.HALLWAY, 0, clampf(player.global_position.z - 3.0, Entrance.NORTH + 1.0, Entrance.SOUTH - 1.0))
 
 
-## Der erste Auftrag ist fast gepackt: Seine Palette steht hinter der Ameise, es fehlt der letzte Griff.
-func _prepare() -> void:
-	var jacks := _jacks()
-	if jacks.is_empty() or _game.orders.is_empty():
-		return
-	var order := _game.orders[0]
-	var last: StringName = order.lines.keys()[-1]
-	var crates: Array[StringName] = []
-	for good: StringName in order.lines:
-		for i in order.lines[good] - (mini(Goods.grip(good), order.lines[good]) if good == last else 0):
-			crates.append(good)
-	if crates.is_empty() or order.is_stacked():
-		return
-	var jack: Vehicle = jacks[0]
-	_game._add_pallet(crates, Transform3D(jack.global_basis, jack.global_position + jack.global_basis.z * 2.7))
+## Ab jetzt drängt der erste Auftrag, als gewöhnlicher Eilauftrag mit mehr Zeit.
+func _hurry() -> void:
+	_timed = true
+	var order := Order.best_for(_game.orders, null)
+	if order and _game.rush_order() == null:
+		order.rush = Balance.TUTORIAL_TIME
+		_game.rushed.emit(order)
 
 
 # --- Ablauf -------------------------------------------------------------------------------------
@@ -263,6 +273,7 @@ func _enter(at: int) -> void:
 	_patience = Balance.TUTORIAL_PATIENCE.x
 	_beside = Vector3.INF
 	_target = Vector3.INF
+	_closest = INF
 	_think = 0.0
 
 
@@ -286,17 +297,22 @@ func _is(mark: StringName) -> bool:
 			return _jacks().any(func(jack: PalletJack) -> bool: return jack.load_pallet != null and _game.finished_order(jack.load_pallet) != null)
 		&"verladen":
 			return _paid
+		&"gang":
+			return _game.progress.count(&"gang") > 0
 	return false
 
 
 func _go_on(delta: float) -> void:
 	# Das Späteste, was schon getan ist, zählt.
 	for i in range(STEPS.size() - 1, step - 1, -1):
-		if STEPS[i].has("until") and _is(STEPS[i].until):
+		if STEPS[i].has("until") and (i == step or not STEPS[i].has("own")) and _is(STEPS[i].until):
 			_advance(i)
 			break
+	if not _timed and _is(&"ameise"):
+		_hurry()
 	var now := STEPS[step]
 	var gap := _gap()
+	_notice()
 	_move(delta, now, gap)
 	if _pending:
 		if not matze.is_talking():
@@ -323,6 +339,20 @@ func _go_on(delta: float) -> void:
 		_say(&"fern" if gap > Balance.TUTORIAL_FAR else &"warten" if _nags % 2 or not _told else _words(now.id))
 		_patience = minf(_patience * Balance.TUTORIAL_PATIENCE.y, Balance.TUTORIAL_PATIENCE.z)
 		_quiet = 0.0
+
+
+## Wer näher kommt oder Kisten bewegt, ist an der Arbeit: Dann meckert er nicht.
+func _notice() -> void:
+	var player := _game.player
+	var load_pallet := player.vehicle.load_pallet if player.vehicle else null
+	var now := [player.vehicle, load_pallet, player.carried.size()]
+	var to := _target if _target.is_finite() else STEPS[step].get("way", matze.goal()) as Vector3
+	var far := player.global_position.distance_to(to)
+	if now != _seen or far < _closest - 1.0:
+		_seen = now
+		_closest = minf(far, _closest)
+		if _told or _quiet > 1.0:
+			_quiet = 0.0
 
 
 func _advance(done: int) -> void:
@@ -388,7 +418,8 @@ func _place_for(now: Dictionary) -> Vector3:
 		var led := Guide.next_step(_game)
 		if led.is_empty() or not (led.at as Vector3).is_finite() or not _game.in_warehouse(led.at):
 			return Vector3.INF
-		if not _target.is_finite() or _target.distance_to(led.at) > 1.5:
+		if not _target.is_finite() or _target.distance_to(led.at) > 1.5 and _beside.distance_to(led.at) > STAYS:
+			_closest = INF
 			_target = led.at
 			_beside = _free_beside(_target)
 		return _beside
@@ -402,6 +433,11 @@ func _free_beside(at: Vector3) -> Vector3:
 	var line := (player - at) * Vector3(1, 0, 1)
 	var best := Vector3.INF
 	var least := INF
+	# Hier entlang wird an die Palette herangefahren.
+	var lane := Vector3.RIGHT if Game.lane_at(at) >= 0 else Vector3.BACK
+	for stack in _game.hall.empty_stacks():
+		if stack.origin.distance_to(at) < 0.5:
+			lane = stack.basis.z
 	for i in 12:
 		var out := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12)
 		var spot := at * Vector3(1, 0, 1) + out * ASIDE
@@ -409,8 +445,7 @@ func _free_beside(at: Vector3) -> Vector3:
 			continue
 		var cost := spot.distance_to(matze.position) if matze else 0.0
 		cost += 8.0 * maxf(out.dot(line.normalized()) - 0.4, 0.0)
-		# Vor und hinter einer Palette wird gefahren, also lieber daneben.
-		cost += 3.0 * absf(out.z)
+		cost += 5.0 * absf(out.dot(lane))
 		if cost < least:
 			least = cost
 			best = spot
