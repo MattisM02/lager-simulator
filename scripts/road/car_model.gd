@@ -7,7 +7,7 @@ extends MeshInstance3D
 ## Dazu &"trecker" mit Heuwagen, siehe Tractor.
 ## Alle Maße einer Art stehen in KINDS; eine neue Zeile ist ein neues Auto.
 
-enum Stuff { BODY, TRIM, CHROME, PAINT, HAY, WOOD, TYRE, RIM, BOX, TAIL, AMBER, GLASS, LAMP }
+enum Stuff { BODY, TRIM, CHROME, PAINT, HAY, WOOD, TYRE, RIM, BOX, TAIL, AMBER, GLASS, LAMP, SHIRT, SKIN }
 
 const COLORS: Array[Color] = [Color(0.52, 0.54, 0.56), Color(0.028, 0.03, 0.036), Color(0.05, 0.12, 0.3), Color(0.8, 0.81, 0.79),
 	Color(0.42, 0.03, 0.03), Color(0.06, 0.2, 0.13), Color(0.55, 0.27, 0.05), Color(0.3, 0.42, 0.47)]
