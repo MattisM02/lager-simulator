@@ -1013,3 +1013,18 @@ func test_the_guide_waits_for_the_heaviest() -> void:
 	var step := Guide.next_step(_game)
 	check(step.good != &"penne", "Schickt zum Leichten: %s" % step)
 
+
+
+## Sonst entstehen alle eingedrückten und aufgerissenen Packungen auf einmal, wenn der Stapel fällt.
+func test_damage_is_modelled_before_anything_falls() -> void:
+	await _start()
+	Packs._prepared.clear()
+	Packs._waiting.clear()
+	PackModels._meshes.clear()
+	var pallet := _shelf_order({&"mehl": 36, &"penne": 24})
+	pallet.put_piece(_piece(&"mehl", 0.2, 0.3))
+	check(Packs._waiting.size() >= 2, "Nichts vorgemerkt")
+	await physics_frames(60)
+	var size: Vector3 = Packs.CATALOG[&"mehl"].size
+	for stage: PackModels.Damage in [PackModels.Damage.DENTED, PackModels.Damage.BURST]:
+		check(PackModels._meshes.has([&"mehl", size, "s%d" % stage]), "Stufe %d entsteht erst beim Einsturz" % stage)

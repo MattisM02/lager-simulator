@@ -89,6 +89,9 @@ const BREAKS := {
 }
 
 static var _listing: Array[StringName] = []
+static var _prepared := {}
+static var _waiting: Array[Array] = []
+static var _pause := 0.0
 
 
 ## Alle Packungen in der Reihenfolge, in der sie ins Sortiment kommen.
@@ -147,3 +150,23 @@ static func mesh(id: StringName, crushed := false) -> ArrayMesh:
 ## Beschädigt nach Sturz oder Wurf: verbeult, aufgerissen oder geplatzt.
 static func damaged(id: StringName, stage: PackModels.Damage) -> ArrayMesh:
 	return PackModels.damaged(id, CATALOG[id].size, stage)
+
+
+## Was auf einer Palette steht, kann umfallen. Eingedrückt und aufgerissen entsteht hier nebenbei,
+## nicht alles auf einmal im Augenblick des Einsturzes.
+static func prepare(id: StringName) -> void:
+	if _prepared.has(id) or not CATALOG.has(id):
+		return
+	_prepared[id] = true
+	for stage: PackModels.Damage in [PackModels.Damage.DENTED, PackModels.Damage.BURST]:
+		_waiting.append([id, stage])
+
+
+## Baut höchstens ein Modell, mit etwas Abstand zum letzten.
+static func prepare_next(delta: float) -> void:
+	_pause -= delta
+	if _waiting.is_empty() or _pause > 0.0:
+		return
+	_pause = 0.15
+	var next: Array = _waiting.pop_front()
+	damaged(next[0], next[1])

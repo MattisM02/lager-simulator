@@ -71,6 +71,8 @@ var _at := 0
 ## Was noch ausläuft: {spot, way, left, rate, kind}
 var _sources: Array[Dictionary] = []
 var _relief := FastNoiseLite.new()
+## Bodenhöhe je Feld, einmal gerechnet; INF heißt noch nicht.
+var _grounds := PackedFloat32Array()
 var _dice := RandomNumberGenerator.new()
 ## Eigenschaften der Sorten in der Reihenfolge von KINDS, damit das Rechnen schnell geht.
 var _thick := PackedFloat32Array()
@@ -83,6 +85,11 @@ var _shape: Image
 var _color_map: ImageTexture
 var _shape_map: ImageTexture
 var _dirty := false
+## In diesem Takt bewegt: Jedes Feld wird danach einmal gemalt, nicht nach jedem Nachbarn.
+var _moved := {}
+## Kommt das Bild nicht nach, holt die Engine mehrere Takte auf einmal nach. Die Lache läuft dann
+## lieber langsamer, als das Bild noch länger aufzuhalten.
+var _last_frame := -1
 var _show_wait := 0.0
 var _foamy := {}
 var _foam_wait := 0.0
@@ -247,6 +254,8 @@ func _allocate() -> void:
 	_sort.resize(count)
 	_free.resize(count)
 	_stamp.resize(count)
+	_grounds.resize(count)
+	_grounds.fill(INF)
 	_colors = Image.create(_wide, _deep, false, Image.FORMAT_RGBA8)
 	_shape = Image.create(_wide, _deep, false, Image.FORMAT_RGBA8)
 	_color_map = ImageTexture.create_from_image(_colors)
@@ -357,13 +366,16 @@ func _is_free(cell: int) -> bool:
 
 
 func _ground(cell: int) -> float:
+	if _grounds[cell] != INF:
+		return _grounds[cell]
 	var x := _origin.x + (cell % _wide + 0.5) * CELL
 	var z := _origin.y + (cell / _wide + 0.5) * CELL
 	var deep := RELIEF * _relief.get_noise_2d(x * 3.0, z * 3.0)
 	# Fugen laufen wie im Boden-Shader bei x + 3 und z.
 	if absf(fposmod(x + 3.0 + JOINT_STEP / 2, JOINT_STEP) - JOINT_STEP / 2) < CELL * 0.51 or absf(fposmod(z + JOINT_STEP / 2, JOINT_STEP) - JOINT_STEP / 2) < CELL * 0.51:
 		deep -= JOINT_DEEP
-	return deep
+	_grounds[cell] = deep
+	return _grounds[cell]
 
 
 func _add(cell: int, liters: float, sort: int) -> void:
@@ -406,10 +418,15 @@ func _physics_process(delta: float) -> void:
 			_now = PackedInt32Array()
 			_at = 0
 			version += 1
-	var last := mini(_at + BUDGET, _now.size())
+	var frame := Engine.get_process_frames()
+	var last := mini(_at + (BUDGET if frame != _last_frame else 0), _now.size())
+	_last_frame = frame
 	while _at < last:
 		_spread(_now[_at])
 		_at += 1
+	for cell: int in _moved:
+		_paint(cell)
+	_moved.clear()
 	_settle_foam(delta)
 	_show_wait -= delta
 	if _dirty and _show_wait <= 0.0:
@@ -483,11 +500,11 @@ func _spread(cell: int) -> void:
 		if _foam[other] > 0.02:
 			_foamy[other] = true
 		_wake(other)
-		_paint(other)
+		_moved[other] = true
 	if moved:
 		_high[cell] = high
 		_wake(cell)
-		_paint(cell)
+		_moved[cell] = true
 		# Wer höher steht, kann jetzt hierher nachlaufen.
 		for near: int in [cell - 1, cell + 1, cell - _wide, cell + _wide]:
 			if near >= 0 and near < _high.size() and _high[near] > high:
