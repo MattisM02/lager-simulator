@@ -86,14 +86,20 @@ const WEDGE_FAR := 0.6
 
 # --- Eingeklemmt zu Fuß ---
 
-## Wer so lange (s) laufen will, kaum vorankommt und keinen Ausweg über diese Strecke (m) hat, den lassen Fahrzeuge durch.
+## Wer so lange (s) laufen will, kaum vorankommt und keinen Ausweg über diese Strecke (m) hat, den lassen Fahrzeuge und Paletten durch.
 const SQUEEZE_TIME := 0.7
 const SQUEEZE_MOVE := 0.3
-const SQUEEZE_WAY := 2.2
+const SQUEEZE_WAY := 12.0
+## So nah (m) sind die, die durchlassen.
+const SQUEEZE_NEAR := 3.2
+## Kommt man nicht einmal so weit (m), und Durchlassen hilft nicht: Umsetzen auf den nächsten freien Fleck, höchstens so weit weg.
+const SQUEEZE_TIGHT := 2.2
+const SQUEEZE_FAR := 8.0
 ## Der BT auf Ruf lässt vorbei, wenn er in diesem Umkreis (m) etwas zustellt, das ungefähr in Laufrichtung liegt (1 = genau).
 const SQUEEZE_PAST := 3.5
 const SQUEEZE_AHEAD := 0.3
-const SQUEEZE_BODY := 0.27
+## Halbe Breite, mit der gerechnet wird: knapp unter der des Spielers (0,35).
+const SQUEEZE_BODY := 0.34
 
 # --- Absteigen ---
 

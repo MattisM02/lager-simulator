@@ -1252,6 +1252,39 @@ func test_handling_nobody_stays_shut_in() -> void:
 	check(_player.get_collision_exceptions().is_empty(), "geht weiter durch Fahrzeuge")
 
 
+## Hinter der Palettenreihe im Wareneingang, alle Lücken zugestellt: Wer laufen will, kommt durch die Paletten heraus.
+## Ist auch nur eine Lücke offen, bleiben sie fest.
+func test_handling_nobody_is_shut_in_by_pallets() -> void:
+	for open: bool in [true, false]:
+		await _start()
+		for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+			pallet.free()
+		for i in 13 if not open else 12:
+			_game._add_pallet([&"aepfel"], Transform3D(Basis.IDENTITY, Vector3(-22.9 + i * 1.1, 0, -15.9)))
+		await _stand(Vector3(-13.0, 0, -16.95))
+		_player.rig.yaw = PI
+		await _hold([KEY_W], 150)
+		check((_player.global_position.z > -15.0) == not open, "Lücke offen %s: steht bei %s" % [open, _player.global_position])
+		await physics_frames(20)
+		check(_player.get_collision_exceptions().is_empty(), "geht weiter durch Paletten")
+
+
+## Von Festem eingebaut: Man steht danach auf freiem Boden in der Halle.
+func test_handling_nobody_is_walled_in() -> void:
+	await _start()
+	await _stand(FREE)
+	for side: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:
+		var wall := StaticBody3D.new()
+		wall.collision_layer = Layers.WORLD
+		_game.add_child(wall)
+		Geo.collider(wall, Vector3(1.8, 2, 0.2) if side.x == 0.0 else Vector3(0.2, 2, 1.8), Vector3.ZERO)
+		wall.global_position = FREE + side * 0.8 + Vector3.UP
+	_player.rig.yaw = PI / 2
+	await _hold([KEY_W], 90)
+	check(_player.global_position.distance_to(FREE) > 0.9, "bleibt eingebaut: %s" % _player.global_position)
+	check(_game.hall.floor_rect().has_point(Vector2(_player.global_position.x, _player.global_position.z)), "steht draußen")
+
+
 ## In einer engen Durchfahrt steht der BT: Selbst geparkt prallt man ab, auf Ruf gekommen lässt er vorbei.
 func test_handling_called_jack_never_bars_a_passage() -> void:
 	await _start()
