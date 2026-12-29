@@ -214,6 +214,9 @@ msgstr "All packed: drive the %s"
 msgid "%d× %s zu viel"
 msgstr "%d× %s too many"
 
+msgid "%d× %s zu viel: daneben abstellen"
+msgstr "%d× %s too many: set down beside"
+
 msgid "Kisten auf den %s stellen"
 msgstr "Put the crates on the %s"
 

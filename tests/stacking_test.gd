@@ -1477,3 +1477,47 @@ func test_the_guide_waits_for_the_heaviest() -> void:
 	var step := Guide.next_step(_game)
 	check(step.good != &"penne", "Schickt zum Leichten: %s" % step)
 
+
+## Wer mit angefangener Palette kurz auf den Stapler umsteigt, behält seinen Auftrag: Das Personal packt ihn nicht weg.
+func test_begun_order_stays_own_on_the_forklift() -> void:
+	await _start()
+	var order := _game.orders[0]
+	_game.orders.assign([order])
+	_game._order_timer = INF
+	order.rush = 0.0
+	order.quirks.clear()
+	order.helper = -1
+	order.lines = {&"aepfel": 2, &"gurken": 1}
+	var jack: Vehicle = _group("vehicles").filter(func(each: Vehicle) -> bool: return each is PalletJack)[0]
+	if jack.load_pallet:
+		jack.load_pallet.free()
+	var pallet := Pallet.create(&"aepfel", 1)
+	pallet.fresh = false
+	jack.grab(pallet)
+	var fork: Forklift = _group("vehicles").filter(func(each: Vehicle) -> bool: return each is Forklift).front()
+	if fork == null:
+		fork = Forklift.new()
+		_game.add_child(fork)
+	_player.enter(fork)
+	await physics_frames(2)
+	check(Guide.own_work(_game).is_empty() and Guide.left_work(_game).get("order") == order, "Der angefangene Auftrag gilt nicht als eigener")
+	_game.progress.owned[&"personal"] = 2
+	_game._let_staff_work(0.1)
+	check(order.helper < 0, "Das Personal nimmt den angefangenen Auftrag weg")
+
+
+## Liegt das Überzählige unter anderem, führt der Wegweiser hinunter statt im Kreis.
+func test_guide_digs_out_what_is_too_much() -> void:
+	await _start()
+	var pallet := _shelf_order({&"mehl": 8, &"wasser": 8})
+	var order := _game.orders[0]
+	var stack := Stack.new()
+	pallet.put_piece(stack.place(&"mehl", Stack.grip(&"mehl")))
+	pallet.put_piece(pallet.stack.copy().place(&"wasser", Stack.grip(&"wasser")))
+	order.lines = {&"wasser": 8}
+	await physics_frames(2)
+	var step := Guide.next_step(_game)
+	check(step.get("key") == "turn_pack" and "zu viel" in str(step.text), "Erst herunternehmen: %s" % step)
+	_player.carry([&"wasser"])
+	step = Guide.next_step(_game)
+	check(step.get("key") == "put_down" and "zu viel" in str(step.text), "Dann daneben: %s" % step)

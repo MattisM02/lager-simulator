@@ -185,6 +185,7 @@ func _store_by_hand() -> void:
 			pallet.reset_physics_interpolation()
 			rack.put(pallet, index)
 			pallet.fresh = false
+			_player.stored_in_row += 1
 			_game.progress.stats[&"stored"] = _game.progress.stat(&"stored") + 1
 			_happens("Eingelagert", "abgekürzt, %d frei" % _game.free_inbound_slots().size())
 			return

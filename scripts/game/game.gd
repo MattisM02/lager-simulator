@@ -948,7 +948,7 @@ func _let_staff_work(delta: float) -> void:
 	if hurried:
 		_take(hurried, left)
 	# Was man selbst angefangen hat, nimmt einem niemand weg, auch nicht die Ware, die dafür noch fehlt.
-	var own := Guide.own_work(self)
+	var own := Guide.left_work(self)
 	var begun: Order = own.get("order")
 	if begun and begun != hurried:
 		for good: StringName in begun.lines:
