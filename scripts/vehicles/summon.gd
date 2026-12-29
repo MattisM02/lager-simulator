@@ -18,6 +18,8 @@ var jack: PalletJack
 ## Letzte Stufe: Fährt er beim Packen mit? Der Ruf schaltet es um.
 ## Unterwegs ohne Ruf, weil er mitfährt.
 var _along := false
+## Der BT, der zuletzt selbst dorthin gefahren ist, wo er steht. Sitzt man auf, gilt das nicht mehr.
+var came: PalletJack
 var follows := true
 var _game: Game
 var _grid := WalkGrid.new(ROOM, Layers.SOLID, 500)
@@ -121,6 +123,7 @@ func _set_off() -> void:
 
 func _look_for_way() -> void:
 	state = LOOKS
+	came = jack
 	jack.pilot = self
 	_finder = null
 	_legs.clear()
@@ -144,6 +147,8 @@ func _physics_process(delta: float) -> void:
 	if player.vehicle:
 		if player.vehicle is PalletJack:
 			jack = player.vehicle
+		if player.vehicle == came:
+			came = null
 		if state != STANDS:
 			_halt()
 	if not is_instance_valid(jack):

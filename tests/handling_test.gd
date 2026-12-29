@@ -981,6 +981,44 @@ func test_handling_nobody_stays_shut_in() -> void:
 	check(_player.get_collision_exceptions().is_empty(), "geht weiter durch Fahrzeuge")
 
 
+## In einer engen Durchfahrt steht der BT: Selbst geparkt prallt man ab, auf Ruf gekommen lässt er vorbei.
+func test_handling_called_jack_never_bars_a_passage() -> void:
+	await _start()
+	var jack := _vehicle("BT")
+	_put(jack, FREE, 0.0)
+	for side: float in [-1.0, 1.0]:
+		var wall := StaticBody3D.new()
+		wall.collision_layer = Layers.WORLD
+		_game.add_child(wall)
+		Geo.collider(wall, Vector3(9, 2, 0.4), Vector3.ZERO)
+		wall.global_position = FREE + Vector3(0, 1, side * 0.65)
+	for came: bool in [false, true]:
+		await _stand(FREE + Vector3(1.4, 0, 0))
+		_game.summon.came = jack if came else null
+		_player.rig.yaw = PI / 2
+		await _hold([KEY_W], 180)
+		check((_player.global_position.x < FREE.x - 0.5) == came, "auf Ruf %s: steht bei %s" % [came, _player.global_position])
+	await physics_frames(5)
+	check(_player.get_collision_exceptions().is_empty(), "geht weiter durch den BT")
+	# Steht ein Regal gleich dahinter, bleibt es beim Abprallen: Beim Packen lehnt man oft am BT.
+	var rack := StaticBody3D.new()
+	rack.collision_layer = Layers.WORLD
+	_game.add_child(rack)
+	Geo.collider(rack, Vector3(1.2, 2, 1.0), Vector3.ZERO)
+	rack.global_position = FREE + Vector3(-1.1, 1, 0)
+	await _stand(FREE + Vector3(1.4, 0, 0))
+	_game.summon.came = jack
+	await _hold([KEY_W], 120)
+	check(_player.global_position.x > FREE.x + 0.3, "läuft durch den BT ins Regal: %s" % _player.global_position)
+	# Im offenen Raum geht man außen herum, auch um den gerufenen.
+	_put(jack, Vector3(0, 0, 9), 0.0)
+	await _stand(Vector3(1.4, 0, 9))
+	_game.summon.came = jack
+	_player.rig.yaw = PI / 2
+	await _hold([KEY_W], 120)
+	check(_player.global_position.x > 0.3, "läuft im Freien durch den BT: %s" % _player.global_position)
+
+
 ## Ein BT mit angefangener Palette, zuletzt gefahren.
 func _far_jack(at := Vector3(0, 0, 9), yaw := 0.0) -> Vehicle:
 	var jack := _vehicle("BT")

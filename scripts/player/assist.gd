@@ -74,6 +74,9 @@ const WEDGE_FAR := 0.6
 const SQUEEZE_TIME := 0.7
 const SQUEEZE_MOVE := 0.3
 const SQUEEZE_WAY := 2.2
+## Der BT auf Ruf lässt vorbei, wenn er in diesem Umkreis (m) etwas zustellt, das ungefähr in Laufrichtung liegt (1 = genau).
+const SQUEEZE_PAST := 3.5
+const SQUEEZE_AHEAD := 0.3
 const SQUEEZE_BODY := 0.27
 
 # --- Absteigen ---
