@@ -62,6 +62,8 @@ func test_both_changing_rooms_work() -> void:
 func test_the_locker_shows_what_one_is_not_wearing() -> void:
 	await _start()
 	_day.arrive()
+	await _stand(Vector3(Entrance.MEN_LOCKER.x, 0, Entrance.LANDING.position.y + 0.3))
+	check(not "Umziehen" in _day.offer(), "Umziehen durch die Wand vom Podest aus: %s" % _day.offer())
 	await _stand(Entrance.MEN_LOCKER)
 	var hung := func() -> Color: return _clothes()[0].get_meta("top") if _clothes().size() == 1 else Color.BLACK
 	var private: Color = _player.clothes(false).top

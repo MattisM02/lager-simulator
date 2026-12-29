@@ -444,7 +444,8 @@ func _at_hand() -> Array:
 	# Morgens muss man sich umziehen, abends kann man es.
 	if phase == Phase.MORNING and not changed or phase == Phase.EVENING and changed:
 		for spot: Vector3 in [Entrance.MEN_LOCKER, Entrance.WOMEN_LOCKER]:
-			if _near(spot, REACH):
+			# Nicht durch die Wand: Das Podest der Außentreppe liegt gleich hinter dem Herrenspind.
+			if _near(spot, REACH) and Entrance._zone(player.global_position) == Entrance._zone(spot):
 				return ["E  Umziehen", _change.bind(spot)]
 	if phase == Phase.MORNING and changed and bet.id != &"" and _near(Entrance.PINBOARD, REACH):
 		return ["Die Wette gilt", Callable()] if bet.taken else ["E  Wette annehmen", take_bet]
