@@ -70,4 +70,6 @@ static func target(focus: StringName, yesterday: Dictionary) -> int:
 static func count(progress: Progress, id: StringName) -> int:
 	if id == &"trained":
 		return progress.skill.reduce(func(sum: int, value: int) -> int: return sum + value, 0)
+	if id == &"quirks":
+		return progress.variety.total()
 	return progress.stat(id)

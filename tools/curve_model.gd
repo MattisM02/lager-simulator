@@ -52,7 +52,7 @@ var rng := RandomNumberGenerator.new()
 var money := float(Balance.START_MONEY)
 ## Gespielte Sekunden.
 var time := 0.0
-## Neues: {time, id, kind}. "gross" sieht oder spielt sich anders und kommt zum ersten Mal, "koennen" verlangt mehr
+## Neues: {time, id, kind}. "gross" sieht oder spielt sich anders und kommt zum ersten Mal, "stempel" ist ein Rekord oder ein zufriedener seltener Kunde, "koennen" verlangt mehr
 ## vom Spieler, "zahl" ist nur eine Stufe mehr von Bekanntem.
 var news: Array[Dictionary] = []
 ## Je volle Stunde: {money, income, level, stars, bought}.
@@ -66,6 +66,9 @@ var _seen := {}
 var _extras := 0
 var _halls := 0
 var _drawn: Array[Order] = []
+## Sekunden der laufenden Schicht und die Zähler von heute Morgen, für die Tagesrekorde.
+var _shift := 0.0
+var _morning := {}
 var _number := 0
 var _due := 0.0
 var _earned_hour := 0.0
@@ -104,15 +107,47 @@ func _init(player: StringName, seed_value := 1) -> void:
 func run(until: float) -> void:
 	while time < until * 3600.0:
 		Site.current = progress.site
+		Goods.level = progress.level
 		_cycle()
 	Site.current = 0
+	Goods.level = 1
+	Variety.guest = -1
+
+
+## Der Arbeitstag dauert auch hier eine Schicht. Am Ende zählt der Tagesrekord, am Morgen wählt man den nächsten Tag.
+func _pass_day(span: float) -> void:
+	_shift += span
+	if _shift < Balance.DAY_LENGTH:
+		return
+	_shift -= Balance.DAY_LENGTH
+	var variety := progress.variety
+	var counted := {&"own": progress.stat(&"own"), &"clean": progress.stat(&"clean"), &"quirks": variety.total()}
+	var value: int = counted[DayRecords.counts(variety.today)] - int(_morning.get(DayRecords.counts(variety.today), 0))
+	var fresh := variety.note(variety.today, value)
+	var medals := DayRecords.medals(variety.today, variety.records.get(variety.today, 0))
+	for at in range(medals - fresh, medals):
+		_note("rekord %s %d" % [variety.today, at], &"stempel")
+	_morning = counted
+	variety.next_day(_choose_day())
+
+
+## Erst, was man noch nicht kennt, dann, wo am meisten Marken fehlen.
+func _choose_day() -> StringName:
+	var variety := progress.variety
+	var days := Briefing.days(variety, variety.day + 1)
+	var missing := func(id: StringName) -> int: return DayRecords.medals(id, variety.records.get(id, 0)) if variety.seen.has(id) else -1
+	var best := days[0]
+	for id in days:
+		if missing.call(id) < missing.call(best):
+			best = id
+	return best
 
 
 ## Der längste Abstand zwischen zwei Neuigkeiten dieser Arten bis zur Stunde, in Minuten, und wann er beginnt.
-func longest_gap(kinds: Array, until: float) -> Dictionary:
-	var last := 0.0
-	var result := {"minutes": 0.0, "from": 0.0}
-	var marks := news.filter(func(entry: Dictionary) -> bool: return entry.kind in kinds and entry.time <= until * 3600.0).map(func(entry: Dictionary) -> float: return entry.time)
+func longest_gap(kinds: Array, until: float, since := 0.0) -> Dictionary:
+	var last := since * 3600.0
+	var result := {"minutes": 0.0, "from": since}
+	var marks := news.filter(func(entry: Dictionary) -> bool: return entry.kind in kinds and entry.time >= since * 3600.0 and entry.time <= until * 3600.0).map(func(entry: Dictionary) -> float: return entry.time)
 	marks.append(until * 3600.0)
 	for at: float in marks:
 		if (at - last) / 60.0 > result.minutes:
@@ -153,7 +188,7 @@ func _cycle() -> void:
 		span = packing
 	var before := money
 	time += span
-	progress.variety.tick(span)
+	_pass_day(span)
 	_own_order(span)
 	if _type.store > 0.0:
 		_store_pallet()
@@ -245,6 +280,7 @@ func _own_order(seconds: float) -> void:
 		pay *= Balance.HASTE[1].factor * progress.variety.effect(&"haste")
 	if rng.randf() < float(_type.clean):
 		pay *= Balance.CLEAN_FACTOR * progress.variety.effect(&"clean")
+		progress.stats[&"clean"] += 1
 	pay *= progress.practice_factor("BT")
 	progress.drive("BT", 45.0)
 	progress.stats[&"driven"] += 90
@@ -266,6 +302,8 @@ func _truck() -> float:
 ## Kommt eine Besonderheit, und gelingt sie? Je schwerer, desto seltener.
 func _quirk_pay(order: Order) -> float:
 	var result := 1.0
+	if progress.variety.dress_rare(order, progress.stat(&"own")):
+		return _rare_pay(order)
 	var known := progress.variety.seen.keys()
 	progress.variety.dress(order, progress.stats[&"own"])
 	for id: StringName in progress.variety.seen.keys():
@@ -280,6 +318,24 @@ func _quirk_pay(order: Order) -> float:
 			var factor: float = Variety.QUIRKS[quirk.id].pay[at]
 			result *= 1.0 + (factor - 1.0) * (2.0 if quirk.id == &"paar" else 1.0)
 			progress.variety.succeed(quirk.id, at)
+	return result
+
+
+## Beim seltenen Kunden muss alles zugleich gelingen. Einzelnes zahlt trotzdem.
+func _rare_pay(order: Order) -> float:
+	var result := 1.0
+	var also: StringName = Rarities.LIST[order.rare].get("also", &"")
+	var whole := also == &"" or rng.randf() < float(_type[also])
+	for quirk in order.quirks:
+		if rng.randf() < float(_type.quirk) * pow(HARDER, quirk.grade):
+			result *= Variety.QUIRKS[quirk.id].pay[quirk.grade]
+			progress.variety.succeed(quirk.id, quirk.grade)
+		else:
+			whole = false
+	if whole:
+		result *= Balance.RARE_PAY[order.rare_tier]
+		progress.variety.win_rare(order.rare, order.rare_tier)
+		_note("kunde %s %d" % [order.rare, order.rare_tier], &"stempel")
 	return result
 
 

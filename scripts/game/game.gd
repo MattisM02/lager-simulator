@@ -1317,6 +1317,8 @@ func _new_order(quirky := true) -> void:
 	if not quirky:
 		return
 	var open := orders.filter(func(other: Order) -> bool: return not other.quirks.is_empty()).size()
+	if progress.variety.dress_rare(order, progress.stat(&"own")):
+		return
 	if progress.variety.dress(order, progress.stat(&"own"), open):
 		_order_count += 1
 		orders.append(_draw_order(demand, there))
@@ -1330,6 +1332,11 @@ func _announce_variety() -> void:
 		message.emit("%s: %s" % [tr(Variety.QUIRKS[id].name), tr(Variety.QUIRKS[id].hint)]))
 	variety.grade_reached.connect(func(id: StringName, grade: int) -> void:
 		message.emit(tr("%s, Stufe %d: zahlt %s") % [tr(Variety.QUIRKS[id].name), grade + 1, Ui.times(Variety.QUIRKS[id].pay[grade])]))
+	variety.rare_came.connect(func(id: StringName) -> void:
+		message.emit(tr("Seltener Kunde: %s") % tr(Rarities.name_of(id))))
+	variety.rare_won.connect(func(id: StringName, tier: int) -> void:
+		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70)
+		message.emit(tr("%s: Stempel in %s") % [tr(Rarities.name_of(id)), tr(Rarities.MEDALS[tier].name)]))
 	variety.day_began.connect(func(id: StringName) -> void:
 		_show_storing_pay()
 		# In der Besprechung hat man ihn gerade selbst gewählt.
@@ -2242,7 +2249,7 @@ func to_save() -> Dictionary:
 		"version": SAVE_VERSION, "pack": Repack.NOW, "time": Time.get_unix_time_from_system(), "money": money,
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush,
-				order.quirks.map(func(quirk: Quirk) -> Array: return quirk.to_save()), order.held]),
+				order.quirks.map(func(quirk: Quirk) -> Array: return quirk.to_save()), order.held, order.rare, order.rare_tier]),
 		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "hurt": player.hurt.duplicate(), "scraps": player.tidy.scraps.duplicate(), "guide": guide_on,
 		"lying": _lying(false).map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good, Tidy.is_broken(crate)]),
 		"fallen": _lying(true).map(func(heap: Fallen) -> Array: return [heap.good, heap.count, heap.hurt, heap.position, heap.broken, heap.neat]),
@@ -2283,6 +2290,9 @@ func from_save(data: Dictionary) -> void:
 			if Quirk.from_save(quirk):
 				order.quirks.append(Quirk.from_save(quirk))
 		order.held = entry[6] if entry.size() > 6 else 0.0
+		if entry.size() > 8 and Rarities.LIST.has(entry[7]):
+			order.rare = entry[7]
+			order.rare_tier = clampi(entry[8], 0, Rarities.MEDALS.size() - 1)
 		orders.append(order)
 	for entry: Array in data.racks:
 		# Ältere Spielstände kennen das Alter der Regale nicht, dort sind alle gebraucht.

@@ -41,6 +41,10 @@ var _veil_text: Label
 var _waited := 0.0
 ## Zuschlag für die ruhige Heimfahrt
 var _ride_line: PanelContainer
+var _record: PanelContainer
+var _record_sign: Glyph
+var _record_text: Label
+var _record_pay: Label
 var _ride_pay: Label
 ## Wer die Fahrt übersprungen hat, holt sie hier zurück.
 var _again: Button
@@ -136,6 +140,13 @@ func _build_card() -> void:
 	_goal_text = Ui.label(row, Ui.BODY, Ui.TEXT)
 	Ui.spring(row)
 	_goal_pay = Ui.label(row, Ui.BODY, Ui.MONEY, Ui.BOLD)
+	_record = Ui.panel(lines, Ui.box(Ui.RAISED, Ui.RADIUS_SMALL, 10))
+	var best := Ui.row(_record, 8)
+	_record_sign = Glyph.new(&"stern", 22)
+	best.add_child(_record_sign)
+	_record_text = Ui.label(best, Ui.BODY, Ui.TEXT)
+	Ui.spring(best)
+	_record_pay = Ui.label(best, Ui.BODY, Ui.MONEY, Ui.BOLD)
 	_ride_line = Ui.panel(lines, Ui.box(Ui.RAISED, Ui.RADIUS_SMALL, 10))
 	var ride := Ui.row(_ride_line, 8)
 	ride.add_child(Glyph.new(&"auto", 22))
@@ -225,6 +236,7 @@ func open(result: Dictionary) -> void:
 		_trend.text = tr("%s%d %% zu gestern") % ["+" if change >= 0 else "−", absi(change)]
 		Ui.tint(_trend, Ui.MONEY if change >= 0 else Ui.BAD)
 	_show_goal(result.get("goal", {}))
+	_show_record(result.get("record", {}))
 	_ride_line.visible = result.has("ride")
 	if result.has("ride"):
 		_ride_pay.text = "+" + Ui.euro(result.ride)
@@ -236,6 +248,16 @@ func open(result: Dictionary) -> void:
 	_count.tween_property(_shade, "modulate:a", 1.0, 0.2)
 	_count.tween_method(func(value: float) -> void: _earned.text = "+" + Ui.euro(roundi(value)), 0.0, float(result.earned), 0.7).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
 	toggled.emit()
+
+
+func _show_record(record: Dictionary) -> void:
+	_record.visible = not record.is_empty()
+	if record.is_empty():
+		return
+	_record_sign.color = Rarities.MEDALS[record.medals - 1].color if record.medals > 0 else Ui.MUTED
+	_record_sign.queue_redraw()
+	_record_text.text = tr("Tagesrekord: %d %s") % [record.value, tr(DayRecords.COUNTS[DayRecords.counts(record.day)].unit)]
+	_record_pay.text = "+" + Ui.euro(record.pay) if record.pay > 0 else ""
 
 
 func _show_goal(goal: Dictionary) -> void:

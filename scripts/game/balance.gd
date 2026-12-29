@@ -343,6 +343,8 @@ const PARCEL_YARD_PAY := 1.5
 
 ## So viele Sekunden dauert ein Tag nach eigener Uhr, solange kein Arbeitstag ihn vorgibt.
 const VARIETY_DAY := 600.0
+## Nach höchstens so vielen Tagen steht wieder einer zur Wahl, den man noch nicht kennt, solange es welche gibt.
+const NEW_DAY_LATEST := 4
 ## Anteil der neuen Aufträge mit einer Besonderheit, und wie viele davon höchstens zugleich offen sind.
 const QUIRK_SHARE := 0.4
 const QUIRK_MOST := 2
@@ -351,6 +353,19 @@ const PLACE_SHARE := 0.5
 ## So oft kommt die schwerste Fassung, die man schon kann, und so oft zwei Besonderheiten auf einmal.
 const QUIRK_TOP := 0.65
 const QUIRK_PAIRS := 0.35
+## Seltene Kunden (Rarities): ab so vielen selbst verladenen Aufträgen, dann nach je so vielen der nächste.
+const RARE_AFTER := 60
+const RARE_EVERY := 8
+## Aus so vielen, bei denen am meisten fehlt, wird gelost.
+const RARE_CHOICE := 6
+## Faktor auf den ganzen Lohn je Stempel: Bronze, Silber, Gold.
+const RARE_PAY: Array[float] = [1.5, 2.0, 3.0]
+## Tagesrekorde (DayRecords): Marken für Bronze, Silber und Gold, je nachdem, was der Tag zählt.
+const RECORD_OWN: Array[int] = [3, 5, 8]
+const RECORD_CLEAN: Array[int] = [2, 4, 6]
+const RECORD_QUIRKS: Array[int] = [2, 3, 5]
+## Wer eine Marke zum ersten Mal erreicht, bekommt diesen Anteil vom Verdienst des Tages.
+const RECORD_PAY: Array[float] = [0.1, 0.2, 0.4]
 ## So oft muss eine Fassung gelingen, bis die nächstschwerere dazukommt.
 const QUIRK_GRADES: Array[int] = [3, 7, 13, 22]
 ## So lange lässt das Personal einen besonderen Auftrag für dich liegen.

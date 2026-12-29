@@ -22,7 +22,7 @@ enum Phase { MORNING, WORK, EVENING, HOME, MEETING }
 ## Welche Zahlen aus der Statistik abends in der Bilanz stehen.
 const COUNTED: Array[StringName] = [&"earned", &"shipped", &"own", &"crates"]
 ## Dazu, woran sich die Tagesziele messen (Briefing.FOCUS).
-const MEASURED: Array[StringName] = [&"swift", &"clean", &"stored", &"trained"]
+const MEASURED: Array[StringName] = [&"swift", &"clean", &"stored", &"trained", &"quirks"]
 ## So nah muss man an Spind, Uhr und Auto stehen.
 const REACH := 1.7
 const CHANGE_TIME := 1.1
@@ -362,6 +362,7 @@ func come_home(calm := -1.0) -> void:
 	if extra > 0:
 		_game.pay_goal(extra)
 		result["ride"] = extra
+	_note_record(result)
 	_last = {}
 	for id in COUNTED + MEASURED:
 		_last[id] = Briefing.count(_game.progress, id) - int(_before.get(id, 0))
@@ -371,6 +372,27 @@ func come_home(calm := -1.0) -> void:
 
 
 ## Von der Tagesbilanz in den nächsten Morgen.
+## Tagesrekord: Jede neue Marke zahlt einmal einen Teil vom Verdienst des Tages.
+func _note_record(result: Dictionary) -> void:
+	var variety := _game.progress.variety
+	var today := variety.today
+	if not DayRecords.has(today):
+		return
+	var counted := DayRecords.counts(today)
+	var value := Briefing.count(_game.progress, counted) - int(_before.get(counted, 0))
+	var old: int = variety.records.get(today, 0)
+	var fresh := variety.note(today, value)
+	if value <= old:
+		return
+	var medals := DayRecords.medals(today, value)
+	var pay := 0
+	for at in range(medals - fresh, medals):
+		pay += roundi((_game.progress.stat(&"earned") - int(_before.get(&"earned", 0))) * Balance.RECORD_PAY[at])
+	if pay > 0:
+		_game.pay_goal(pay)
+	result["record"] = {"day": today, "value": value, "medals": medals, "fresh": fresh, "pay": pay}
+
+
 func go_on() -> void:
 	if phase == Phase.HOME:
 		_next()
@@ -516,6 +538,8 @@ func from_save(data: Dictionary) -> void:
 	incidents.from_save(data.get("incidents", {}))
 	if _before.is_empty():
 		_count()
+	if not _before.has(&"quirks"):
+		_before[&"quirks"] = Briefing.count(_game.progress, &"quirks")
 	_said_end = minutes >= Balance.DAY_END
 
 

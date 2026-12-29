@@ -129,3 +129,105 @@ msgstr "Everything twice"
 
 msgid "Kunststück"
 msgstr "Showpiece"
+
+msgid "selbst verladen"
+msgstr "loaded yourself"
+
+msgid "saubere Fahrten"
+msgstr "clean drives"
+
+msgid "Besonderheiten"
+msgstr "special requests"
+
+msgid "Rekord: %d %s"
+msgstr "Best: %d %s"
+
+msgid "%s ab %d %s"
+msgstr "%s from %d %s"
+
+msgid "Seltener Kunde: %s"
+msgstr "Rare customer: %s"
+
+msgid "%s: Stempel in %s"
+msgstr "%s: %s stamp"
+
+msgid "Zoo"
+msgstr "Zoo"
+
+msgid "Grundschule"
+msgstr "Primary school"
+
+msgid "Feuerwehr"
+msgstr "Fire station"
+
+msgid "Saftbar"
+msgstr "Juice bar"
+
+msgid "Stadtlauf"
+msgstr "City run"
+
+msgid "Zirkus"
+msgstr "Circus"
+
+msgid "Kreuzfahrtschiff"
+msgstr "Cruise ship"
+
+msgid "Grandhotel"
+msgstr "Grand hotel"
+
+msgid "Botschaft"
+msgstr "Embassy"
+
+msgid "Sterneküche"
+msgstr "Fine dining"
+
+msgid "Wohnheim"
+msgstr "Dorm"
+
+msgid "Kita"
+msgstr "Nursery"
+
+msgid "Museum"
+msgstr "Museum"
+
+msgid "Filmset"
+msgstr "Film set"
+
+msgid "Berghütte"
+msgstr "Mountain hut"
+
+msgid "Theater"
+msgstr "Theater"
+
+msgid "Expedition"
+msgstr "Expedition"
+
+msgid "Raumfahrt"
+msgstr "Space agency"
+
+msgid "saubere Fahrt"
+msgstr "clean drive"
+
+msgid "flott"
+msgstr "swift"
+
+msgid "Bronze"
+msgstr "Bronze"
+
+msgid "Silber"
+msgstr "Silver"
+
+msgid "Gold"
+msgstr "Gold"
+
+msgid "Seltene Kunden"
+msgstr "Rare customers"
+
+msgid "Tagesrekorde"
+msgstr "Day records"
+
+msgid "Tagesrekord: %d %s"
+msgstr "Day record: %d %s"
+
+msgid "Sammlung"
+msgstr "Collection"

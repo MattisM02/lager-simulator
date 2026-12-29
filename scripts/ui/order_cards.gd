@@ -39,6 +39,12 @@ class Card extends PanelContainer:
 	var _worker: Label
 	var _who := ""
 	var _quirks: Array[QuirkRow] = []
+	## Seltener Kunde: Stern in der Farbe des Stempels, Name und Zuschlag.
+	var _rare: HBoxContainer
+	var _rare_sign: Glyph
+	var _rare_name: Label
+	var _rare_pay: Label
+	var _rare_mini: Glyph
 	## Dieselben Zeichen in der einzeiligen Karte.
 	var _signs: Array[Glyph] = []
 	var _work: Meter
@@ -58,6 +64,8 @@ class Card extends PanelContainer:
 		chip.content_margin_right = 7
 		_lane.add_theme_stylebox_override("normal", chip)
 		_chip = chip
+		_rare_mini = Glyph.new(&"stern", 15)
+		top.add_child(_rare_mini)
 		for i in Variety.QUIRKS.size():
 			_signs.append(Glyph.new(&"folge", 15, Ui.ACCENT))
 			top.add_child(_signs[i])
@@ -85,6 +93,12 @@ class Card extends PanelContainer:
 			text.clip_text = true
 			text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			_cells.append(cell)
+		_rare = Ui.row(lines, 6)
+		_rare_sign = Glyph.new(&"stern", QuirkRow.SIDE)
+		_rare.add_child(_rare_sign)
+		_rare_name = Ui.label(_rare, Ui.SMALL, Ui.TEXT, Ui.BOLD)
+		Ui.spring(_rare)
+		_rare_pay = Ui.label(_rare, Ui.SMALL, Ui.MONEY, Ui.BOLD)
 		for i in Variety.QUIRKS.size():
 			_quirks.append(QuirkRow.new())
 			lines.add_child(_quirks[i])
@@ -165,6 +179,14 @@ class Card extends PanelContainer:
 				_cells[i].modulate.a = 0.55 if mine and have == wanted else 1.0
 				text.text = "%d/%d %s" % [have, wanted, Goods.title(goods[i])] if mine else "%d× %s" % [wanted, Goods.title(goods[i])]
 				Ui.tint(text, (Ui.ACCENT if goods[i] == hot else Ui.TEXT) if have < wanted else Ui.MONEY if have == wanted else Ui.BAD)
+		_rare.visible = order.rare != &"" and not slim
+		_rare_mini.visible = order.rare != &"" and slim
+		if order.rare:
+			for star: Glyph in [_rare_sign, _rare_mini]:
+				star.color = Rarities.MEDALS[order.rare_tier].color
+				star.queue_redraw()
+			_rare_name.text = Rarities.title(order)
+			_rare_pay.text = Ui.times(Balance.RARE_PAY[order.rare_tier])
 		for i in _signs.size():
 			_signs[i].visible = slim and i < order.quirks.size()
 			if _signs[i].visible:
@@ -341,7 +363,7 @@ func refresh() -> void:
 	var now := [_game.demand, _bonus.visible, slim, room, board.number if board else -1, own.order.number if own else -1, own.get("have")]
 	var factor := _game.reward_factor(true)
 	for order in orders:
-		now.append([order.number, order.lane, _game.reward_for(order, true, factor), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id)])
+		now.append([order.number, order.lane, _game.reward_for(order, true, factor), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id), order.rare])
 	if now != _shown:
 		_shown = now
 		_lay_out(orders, room, own, slim, board)
