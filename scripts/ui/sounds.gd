@@ -14,6 +14,10 @@ const VOLUMES := {
 	&"goal": -6.0,
 	&"rush": -11.0,
 	&"level": -5.0,
+	# Skilltree: auswählen, kaufen, ein Zweig wird frei. Die Suche bleibt still.
+	&"pick": -15.0,
+	&"learn": -11.0,
+	&"branch": -9.0,
 }
 ## Halbtöne, um die eine längere Serie den Münzton hebt. Alle passen zueinander.
 const STEPS: Array[int] = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24]

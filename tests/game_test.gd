@@ -227,8 +227,8 @@ func test_camera_moves_without_a_cut() -> void:
 func test_camera_never_flies_through_walls() -> void:
 	await _start()
 	var camera := get_viewport().get_camera_3d()
-	var room: Rect2 = _game.get_node("Warehouse").floor_rect()
-	for place: Array in [[Vector3(0, 0, 10.5), 0.0], [Vector3(-22.5, 0, 0.5), -PI / 2], [Vector3(22.5, 0, 0.5), PI / 2],
+	var room := Hall.room_rect()
+	for place: Array in [[Vector3(0, 0, Hall.MAX_SOUTH - 1.5), 0.0], [Vector3(-22.5, 0, 0.5), -PI / 2], [Vector3(22.5, 0, 0.5), PI / 2],
 			[Vector3(5, 0, -16.5), PI], [Vector3(0, 0, -26), 0.0]]:
 		_player.global_position = place[0]
 		_player.reset_physics_interpolation()
@@ -242,7 +242,9 @@ func test_camera_never_flies_through_walls() -> void:
 				await get_tree().process_frame
 				var now := camera.global_transform
 				var at := now.origin
-				if at.y < 5.5:
+				# Durch das offene Einfahrtstor darf sie sehen, das ist keine Wand.
+				var in_gate := absf(at.x) < 1.5 and at.y < 3.0 and absf(at.z - Hall.NORTH) < 0.5
+				if at.y < 5.5 and not in_gate:
 					check(room.has_point(Vector2(at.x, at.z)) == inside, "Kamera fliegt bei %s durch die Wand: %s" % [place[0], at])
 				check(at.distance_to(last.origin) < 1.7, "Kamera springt bei %s um %.1f m" % [place[0], at.distance_to(last.origin)])
 				check(now.basis.get_rotation_quaternion().angle_to(last.basis.get_rotation_quaternion()) < 0.2, "Kamera dreht bei %s ruckartig" % place[0])
@@ -1178,6 +1180,43 @@ func test_whole_guide_frees_the_only_forklift_for_goods_from_above() -> void:
 	check(step.text == "Nektarinen herunterholen" and step.at.y > 1.0, "Dann zum Fach: %s" % step)
 
 
+## Die angefangene Palette wartet auf der Ameise, der einzige Stapler trägt eine leere: die leere absetzen, nicht neu anfangen.
+func test_whole_guide_gets_rid_of_an_empty_pallet_on_the_forklift() -> void:
+	await _start(true)
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 1, &"nektarinen": 3}
+	order.quirks.clear()
+	_game.orders.assign([order])
+	for pallet: Pallet in _pallets():
+		pallet.fresh = false
+		if &"nektarinen" in pallet.crates:
+			pallet.free()
+	var rack: Rack = _racks()[0]
+	for index in range(Rack.PER_LEVEL, rack.slots.size()):
+		if rack.slots[index] == null:
+			var above := _game._add_pallet([&"nektarinen", &"nektarinen", &"nektarinen", &"nektarinen"], rack.slot_transform(index))
+			rack.put(above, index)
+			above.fresh = false
+			break
+	var begun := Pallet.create(&"aepfel", 1)
+	begun.fresh = false
+	(get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0] as Vehicle).grab(begun)
+	var lift := _vehicle("Gabelstapler")
+	lift.grab(Pallet.create(&"aepfel", 0))
+	_player.global_position = lift.global_position + Vector3(1.5, 0, 0)
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.sign == &"stapler", "Zu Fuß geht es auf den Stapler: %s" % step)
+	_player.enter(lift)
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.text == "Leere Palette hier absetzen" and step.at.y < 0.1, "Der Stapler muss leer werden: %s" % step)
+	lift._drop(Transform3D(Basis.IDENTITY, step.at), {})
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.text == "Nektarinen herunterholen" and step.at.y > 1.0, "Dann zum Fach: %s" % step)
+
+
 ## Fehlende Ware steht nur oben im Regal: erst zum Stapler, dann zum Fach, am Boden abstellen, zurück zum BT.
 func test_whole_guide_fetches_goods_from_above_with_the_forklift() -> void:
 	await _start(true)
@@ -1633,7 +1672,7 @@ func test_hall_ram_guard_leaves_the_doors_free() -> void:
 			if spot.y > 0.7 or spot.y < 0.02 or absf(spot.x) < Hall.EAST - 0.3:
 				continue
 			seen += 1
-			check(absf(spot.x) < Hall.EAST and spot.z < _game.hall.south, "Rammschutz steckt in der Wand: %s" % spot)
+			check(absf(spot.x) < Hall.EAST and spot.z < Hall.MAX_SOUTH, "Rammschutz steckt in der Wand: %s" % spot)
 			var door: float = Hall.SIDE_EXITS[0 if spot.x < 0 else 1]
 			check(absf(spot.z - door) > 0.9, "Rammschutz versperrt die Tür: %s" % spot)
 	check(seen > 100, "Kein Rammschutz gefunden")
@@ -1835,7 +1874,7 @@ func test_hall_truck_stops_from_full_speed() -> void:
 	var cab := truck._tractor_unit
 	var ahead := func() -> Vector3: return cab.to_global(Vector3(0, 0, -3.6 - 17.0))
 	# Der Mensch steht wirklich auf der Strecke und nicht hinter der nächsten Kurve.
-	var on_way := func() -> bool: return truck._way.get_closest_point(ahead.call() * Vector3(1, 0, 1)).distance_to(ahead.call() * Vector3(1, 0, 1)) < 0.5
+	var on_way := func() -> bool: return truck._way.get_closest_point(ahead.call()).distance_to(ahead.call()) < 0.5
 	while ticks < 3600 and not (truck._speed > Truck.SPEED - 0.1 and truck._bend() < 0.0001 and on_way.call()):
 		await physics_frames(1)
 		ticks += 1
@@ -3335,6 +3374,7 @@ func test_every_step_opens_its_gate_and_lights_its_floor() -> void:
 		hall.extend_south()
 		open += 1
 		check(lit.call() > before + 0.1, "Licht bleibt gedimmt bei %.0f m" % hall.south)
+		check(hall._lamps.all(func(lamp: Light3D) -> bool: return lamp.get_meta("energy") == lamp.light_energy), "Nach der goldenen Welle wird es wieder dunkel")
 	check(hall._side_gates.all(func(gate: SideGate) -> bool: return gate.open) and not hall._edge.visible, "Am Ende noch etwas gesperrt")
 	check(hall._content == walls and hall.trucks == trucks, "Freischalten baut die Halle neu")
 	hall.extend_south()
@@ -3380,6 +3420,23 @@ func test_up_and_down_between_yard_and_hall() -> void:
 		_player.leave()
 		_put(vehicle, Vector3(-20, 0, 40), 0.0)
 		await physics_frames(2)
+
+
+func test_old_save_with_things_in_the_yard_lands_on_its_ground() -> void:
+	await _start()
+	var save := _game.to_save()
+	var out := Transform3D(Basis.IDENTITY, Vector3(-3.5, 0, Hall.NORTH - 14.0))
+	for entry: Array in save.vehicles:
+		if entry[0] == "Fahrrad":
+			entry[1] = out
+	save.pallets.append([out.translated(Vector3(6, 0, 0)), save.pallets[0][1], false])
+	save.player[0] = Vector3(0, 0, Hall.NORTH - 14.0)
+	_game.from_save(save)
+	await physics_frames(5)
+	var bikes := get_tree().get_nodes_in_group("vehicles").filter(func(each: Vehicle) -> bool: return each is Bicycle and each.global_position.z < Hall.NORTH)
+	check(bikes.size() == 1 and is_equal_approx(bikes[0].global_position.y, Hall.YARD_Y), "Fahrrad schwebt über dem Hof")
+	check(get_tree().get_nodes_in_group("pallets").any(func(each: Pallet) -> bool:
+		return each.global_position.z < Hall.NORTH - 10.0 and is_equal_approx(each.global_position.y, Hall.YARD_Y)), "Palette schwebt über dem Hof")
 
 
 func test_nobody_falls_out_of_an_empty_dock() -> void:
@@ -3543,6 +3600,40 @@ func test_whole_hall_is_heard_through_the_passage_only_from_inside_the_building(
 	await physics_frames(10)
 	check(sounds._passage.playing, "Im Flur hört man die Halle nicht")
 	HallSounds.passages.clear()
+	var eye := _player.rig.camera.global_position
+	HallSounds.fans.assign([eye + Vector3(2, 1, 0), eye + Vector3(30, 1, 0)])
+	await physics_frames(5)
+	check(sounds._fan.playing and sounds._fan.global_position.distance_to(eye) < 3.0, "Der nahe Lüfter steht")
+	HallSounds.fans.assign([eye + Vector3(9, 1, 0)])
+	await physics_frames(5)
+	check(not sounds._fan.playing, "Der Lüfter ist im ganzen Haus zu hören")
+	HallSounds.fans.clear()
+
+
+func test_whole_tiles_concrete_and_dock_plates_sound_where_they_lie() -> void:
+	await _start()
+	var here := Vector3(14, 0, 4)
+	check(Noises.step_at(here) == &"step", "In der Halle klingt der Schritt falsch")
+	Noises.lay(&"probe", &"step_tile", [Rect2(13, 3, 2, 2)])
+	check(Noises.step_at(here) == &"step_tile", "Auf Fliesen klingt es wie in der Halle")
+	Noises.lay(&"probe", &"step_tile", [])
+	Noises.lay(&"probe", &"step_concrete", [Rect2(13, 3, 2, 2)])
+	Noises.lay(&"probe 2", &"step_concrete", [Rect2(0, 0, 1, 1)])
+	check(Noises.step_at(here) == &"step_concrete", "Auf der Betontreppe klingt es wie in der Halle")
+	Noises.lay(&"probe", &"step_concrete", [])
+	Noises.lay(&"probe 2", &"step_concrete", [])
+	check(Noises.step_at(here) == &"step", "Aufgeräumt klingt es noch nach Beton")
+	VehicleSounds.bridges.assign([Rect2(-50, -50, 100, 100)])
+	for vehicle: Vehicle in [_vehicle("BT"), _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)]:
+		vehicle.sounds._on_bridge.assign([false, false])
+		Noises._playing.clear()
+		vehicle.sounds._cross_bridges(2.0)
+		var wanted := &"dock_plate_big" if vehicle is LongJack else &"dock_plate"
+		check(Noises._playing.any(func(one: AudioStreamPlayer3D) -> bool: return one.stream == Noises.stream(wanted)), "%s fehlt" % wanted)
+		Noises._playing.clear()
+		vehicle.sounds._cross_bridges(2.0)
+		check(Noises._playing.is_empty(), "Auf der Brücke schlägt es dauernd")
+	VehicleSounds.bridges.clear()
 
 
 func _start(shelves := false) -> void:
@@ -3962,7 +4053,7 @@ func test_whole_level_up_is_celebrated() -> void:
 	await _start()
 	var board: ScoreBoard = _game.get_node("ScoreBoard")
 	var lamps := get_tree().get_nodes_in_group("lamps")
-	var before: float = lamps[0].light_energy
+	var before := lamps.map(func(lamp: Light3D) -> float: return lamp.light_energy)
 	_player.global_position = Vector3(0, 0, 0)
 	await physics_frames(3)
 	check(board._level.text == "STUFE 1", "Tafel: %s" % board._level.text)
@@ -3970,7 +4061,7 @@ func test_whole_level_up_is_celebrated() -> void:
 	check(_game.progress.level == 3, "Stufe %d" % _game.progress.level)
 	await physics_frames(12)
 	check(_game.find_children("Confetti*", "CPUParticles3D", false, false).size() == 1, "Konfetti fehlt oder kommt doppelt")
-	check(lamps.any(func(lamp: Light3D) -> bool: return lamp.light_energy > before * 1.1), "Licht bleibt gleich")
+	check(range(lamps.size()).any(func(i: int) -> bool: return lamps[i].light_energy > before[i] * 1.1), "Licht bleibt gleich")
 	check(_game.find_children("Cannon*", "CPUParticles3D", false, false).size() == 2, "Kanonen fehlen oder kommen doppelt")
 	check(_player._avatar._rig.hands == _player._avatar._cheer_hands, "Figur jubelt nicht")
 	check(board._level.text == "STUFE 3", "Tafel: %s" % board._level.text)
@@ -3981,7 +4072,7 @@ func test_whole_level_up_is_celebrated() -> void:
 	for text: Label3D in [board._level, board._missing]:
 		check(text.position.x + text.get_aabb().size.x < board._shipped.position.x - board._shipped.get_aabb().size.x, "Texte der Tafel stoßen zusammen")
 	await physics_frames(400)
-	check(lamps.all(func(lamp: Light3D) -> bool: return is_equal_approx(lamp.light_energy, before)), "Licht bleibt verändert")
+	check(range(lamps.size()).all(func(i: int) -> bool: return is_equal_approx(lamps[i].light_energy, before[i])), "Licht bleibt verändert")
 	check(_game.find_children("Confetti*", "CPUParticles3D", false, false).is_empty(), "Konfetti verschwindet nicht")
 	check(_game.find_children("Cannon*", "CPUParticles3D", false, false).is_empty(), "Kanonen verschwinden nicht")
 	check(_player._avatar._rig.hands.is_empty(), "Figur jubelt weiter")
@@ -4468,10 +4559,12 @@ func test_whole_grass_grows_only_on_the_lawn() -> void:
 	_player.rig.zoom_target = 0.0
 	await _frames(40)
 	check(tufts.visible, "Auf der Wiese fehlt das Gras")
-	_player.global_position = Vector3(0, 0.1, 0)
+	# Geplant wird nur in der Halle.
+	_player.global_position = Vector3(0, 0.05, 0)
+	await _frames(3)
 	_player.rig.toggle_plan()
 	await _frames(150)
-	check(not tufts.visible, "Halme werden auch in der Planung gezeichnet")
+	check(get_viewport().get_camera_3d().global_position.y > Tufts.TOP and not tufts.visible, "Halme werden auch in der Planung gezeichnet")
 
 
 func test_whole_staff_learns_with_every_order() -> void:
@@ -4637,7 +4730,7 @@ func test_whole_player_stands_on_the_asphalt() -> void:
 	_player.reset_physics_interpolation()
 	await physics_frames(40)
 	# Der Asphalt liegt bei -4 mm; tiefer verschwänden Sohlen und Bodenschatten darin.
-	check(_player.is_on_floor() and _player.global_position.y > -0.008, "Spieler steckt %.1f cm im Hof" % (_player.global_position.y * -100.0))
+	check(_player.is_on_floor() and _player.global_position.y > Hall.YARD_Y - 0.008, "Spieler steckt %.1f cm im Hof" % ((Hall.YARD_Y - _player.global_position.y) * 100.0))
 
 
 func test_whole_windows_show_the_real_stock() -> void:

@@ -16,6 +16,9 @@ const BIG := {"motor": &"bt_motor", "roll": &"bt_roll", "pump": &"bt_pump", "joi
 const BOARDING := [[0.0, &"bt_step"], [0.4, &"bt_step"], [0.85, &"bt_seat"], [1.5, &"bt_on"]]
 const LEAVING := [[0.0, &"bt_off"], [0.35, &"bt_step"], [0.75, &"bt_step"]]
 
+## Überladebrücken als Flächen in x und z: Jede Achse schlägt beim Auf- und beim Abfahren an. Trägt ein, wer sie baut.
+static var bridges: Array[Rect2] = []
+
 var motor: AudioStreamPlayer3D
 ## Die Ameise, wenn sie von allein kommt: leiser als mit Fahrer, aber unverwechselbar.
 var alone: AudioStreamPlayer3D
@@ -52,6 +55,8 @@ var _was_busy := true
 var _splashed: Array[float] = [INF, INF]
 ## Je Achse die Bodenplatte, auf der sie zuletzt stand.
 var _plates: Array[Vector2i] = []
+## Je Achse, ob sie auf einer Überladebrücke steht.
+var _on_bridge: Array[bool] = [false, false]
 
 
 func _init(vehicle: Vehicle) -> void:
@@ -93,6 +98,8 @@ func _physics_process(delta: float) -> void:
 		_had_driver = not _had_driver
 		_climb(BOARDING if _had_driver else LEAVING)
 	_cross_joints(speed)
+	if bridges:
+		_cross_bridges(speed)
 	if speed > 0.2:
 		_cross_puddles(speed, speed * delta)
 	# Beim Anhalten fällt die Magnetbremse ein.
@@ -221,6 +228,19 @@ func _cross_puddles(speed: float, way: float) -> void:
 		if _splashed[i] > 0.9:
 			Noises.play(self, &"wheel_spill", at, lerpf(-10.0, 0.0, minf(speed / 3.0, 1.0)) - (0.0 if _splashed[i] == INF else 5.0))
 			_splashed[i] = 0.0
+
+
+func _cross_bridges(speed: float) -> void:
+	for i in 2:
+		var at := _vehicle.to_global(Vector3(0, 0, _vehicle.axle_z - _vehicle.wheelbase * i))
+		var on := bridges.any(func(area: Rect2) -> bool: return area.has_point(Vector2(at.x, at.z)))
+		if on == _on_bridge[i]:
+			continue
+		_on_bridge[i] = on
+		if speed > 0.2:
+			var pace := minf(speed / 3.0, 1.0)
+			Noises.play(self, &"dock_plate_big" if _big else &"dock_plate", at,
+					lerpf(-12.0, 0.0, pace) + 3.0 * _weight() + (0.0 if _vehicle.has_motor else -10.0), lerpf(1.06, 0.94, _weight()))
 
 
 func _cross_joints(speed: float) -> void:
