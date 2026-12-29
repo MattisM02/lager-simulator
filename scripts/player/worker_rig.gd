@@ -292,10 +292,10 @@ func _grab(skeleton: Skeleton3D, side: String, point: Vector3, weight: float, re
 
 ## Die Schultern drehen sich zu den Griffen: Beim Lenken geht der Oberkörper mit, der Kopf bleibt geradeaus.
 func _turn_to_grips(skeleton: Skeleton3D, to_skeleton: Transform3D) -> void:
-	if _weight <= 0.0 or hands.size() < 2 or hands[0] is not HandGrip or hands[1] is not HandGrip:
+	if minf(_weights[0], _weights[1]) <= 0.0 or hands.size() < 2 or hands[0] is not HandGrip or hands[1] is not HandGrip:
 		return
 	var across := to_skeleton.basis * (hands[0].get_global_transform_interpolated().origin - hands[1].get_global_transform_interpolated().origin)
-	var twist := clampf(atan2(-across.z, across.x) * Balance.BODY_TURNS, -Balance.BODY_TURN_MOST, Balance.BODY_TURN_MOST) * _weight
+	var twist := clampf(atan2(-across.z, across.x) * Balance.BODY_TURNS, -Balance.BODY_TURN_MOST, Balance.BODY_TURN_MOST) * minf(_weights[0], _weights[1])
 	var bow := absf(twist) * Balance.BODY_BOWS
 	for bone: String in ["Bip01 Spine", "Bip01 Spine1"]:
 		_turn(skeleton, bone, Basis(Vector3.RIGHT, bow * 0.5) * Basis(Vector3.UP, twist * 0.5))
