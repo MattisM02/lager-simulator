@@ -410,7 +410,7 @@ func _build_walls() -> void:
 	pane.set_shader_parameter("south", south)
 	pane.set_shader_parameter("side", EAST)
 	pane.set_shader_parameter("top", HEIGHT)
-	pane.set_shader_parameter("night", 1.0 if Site.value("night") else 0.0)
+	pane.set_shader_parameter("night", Daylight.lamps())
 	var bar := Geo.material(Color(0.5, 0.52, 0.54), 0.45, 0.6)
 	var frame := Geo.paint(Color(1.0, 0.72, 0.03))
 	var door := Geo.textured("shutter", Color(0.95, 0.97, 1.0), 0.5, 1.0, 0.1, true)
@@ -1284,8 +1284,7 @@ func _build_outside() -> void:
 		_model("shrub_03", Vector3(-34 + i * 8.5, 0, NORTH - 42.4), i * 77.0, 2.6 + (i % 3) * 0.5)
 	for i in 4:
 		var lantern := _model("street_lamp_01", Vector3(-30 + i * 20.0, 0, NORTH - 39.6), 0.0, 1.7)
-		if Site.value("night"):
-			_light_lantern(lantern)
+		_light_lantern(lantern)
 	for i in 4:
 		_model("concrete_road_barrier", Vector3([-5.4, 3.7 if express else 5.4][i % 2], 0, NORTH - 3.0 - (i / 2) * 1.8), 90.0)
 	fence.instance(_content, "Fence")
@@ -1338,13 +1337,18 @@ func _model(model: String, at: Vector3, turn_y := 0.0, size := 1.0) -> Node3D:
 	# Die Scans sind sehr fein; auf Abstand reicht viel weniger.
 	for mesh: GeometryInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 		mesh.lod_bias = 0.3
+		# Wie in _fade: Dann teilen sich ausblendbare und feste Modelle einen Shader.
+		for i in (mesh as MeshInstance3D).mesh.get_surface_count():
+			var look := (mesh as MeshInstance3D).mesh.surface_get_material(i) as BaseMaterial3D
+			if look and look.transparency in [BaseMaterial3D.TRANSPARENCY_DISABLED, BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS]:
+				look.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
 	_content.add_child(node)
 	return node
 
 
 ## Nachts brennt die Laterne: Glas und Birne glühen, darunter liegt ein warmer Lichtfleck.
 func _light_lantern(lantern: Node3D) -> void:
-	var glow := Geo.material(Color(1.0, 0.8, 0.5), 0.4, 0.0, 5.0)
+	var glow := Daylight.lens(Color(1.0, 0.8, 0.5), 5.0)
 	for mesh: MeshInstance3D in lantern.find_children("*", "MeshInstance3D", true, false):
 		for i in mesh.mesh.get_surface_count():
 			var part := mesh.mesh.surface_get_material(i).resource_name
@@ -1360,6 +1364,7 @@ func _light_lantern(lantern: Node3D) -> void:
 	light.distance_fade_begin = 90.0
 	light.distance_fade_length = 20.0
 	light.add_to_group("lanterns")
+	Daylight.lamp(light)
 	_content.add_child(light)
 
 

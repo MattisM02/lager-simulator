@@ -2,7 +2,7 @@ extends SceneTree
 ## Fotografiert ein volles Lager aus festen Blickwinkeln und misst dabei Draw Calls, Dreiecke und
 ## Grafikzeit. Ohne Oberfläche und mit fester Grafikstufe, also vorher/nachher vergleichbar:
 ##   godot --path . --audio-driver Dummy --screen 1 --resolution 1920x1080
-##         -s res://tools/gallery.gd -- <Ordner> [stufe=0] [standort=0] [regen=0] [mittel=0.333] [kleinteile=0.25] [alter=1000] [runden=3]
+##         -s res://tools/gallery.gd -- <Ordner> [stufe=0] [standort=0] [regen=0] [uhr=12.5] [wolken=0.75] [mittel=0.333] [kleinteile=0.25] [alter=1000] [runden=3]
 ##         [nur=halle,hof]
 
 ## Name -> [Auge, Ziel, Öffnungswinkel]
@@ -89,7 +89,7 @@ const WARMUP := 50
 const MEASURED := 60
 
 var _game: Game
-var _options := {"warten": "4", "fluegel": "0", "sorte": "", "lachen": "0", "wischen": "0", "stufe": "0", "standort": "0", "regen": "0", "runden": "3", "mittel": str(Wear.MEDIUM_SHARE), "kleinteile": str(Wear.litter), "nur": "", "alter": str(RackWear.USED)}
+var _options := {"warten": "4", "fluegel": "0", "sorte": "", "lachen": "0", "wischen": "0", "stufe": "0", "standort": "0", "regen": "0", "uhr": "-1", "wolken": "0", "runden": "3", "mittel": str(Wear.MEDIUM_SHARE), "kleinteile": str(Wear.litter), "nur": "", "alter": str(RackWear.USED)}
 
 
 func _initialize() -> void:
@@ -120,6 +120,10 @@ func _run() -> void:
 	_game.choose_quality(int(_options.stufe))
 	if int(_options.regen) > 0:
 		_game.weather.pour()
+	_game.weather.clouds = float(_options.wolken)
+	_game.weather.cover = float(_options.wolken)
+	if float(_options.uhr) >= 0.0:
+		_game.weather.daylight.minutes = float(_options.uhr) * 60.0
 	if int(_options.fluegel) > 0:
 		_game._wing.grow(int(_options.fluegel))
 	if int(_options.lachen) > 0:
