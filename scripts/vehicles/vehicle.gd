@@ -553,8 +553,6 @@ func offset_to(slot: Dictionary) -> Vector3:
 
 
 func grab(pallet: Pallet) -> void:
-	if is_inside_tree():
-		Noises.play(self, &"pallet_up", load_point(), 0.0, maxf(1.05 - pallet.crates.size() * 0.008, DEEPEST))
 	load_pallet = pallet
 	if pallet.is_inside_tree():
 		fork_height = maxf(fork_height, pallet.global_position.y)
@@ -572,6 +570,8 @@ func grab(pallet: Pallet) -> void:
 		pallet.position = Vector3(0, 0, _load_z())
 		pallet.rotation = Vector3.ZERO
 	pallet.reset_physics_interpolation()
+	if is_inside_tree():
+		PalletNoises.lift(pallet)
 	_place_load_shape()
 	_load_shape.set_deferred("disabled", false)
 
@@ -756,7 +756,7 @@ func _slip_off(delta: float) -> void:
 	pallet.shake(0.2)
 	pallet.rock(signf(to_local(pallet.global_position).z) * signf(pallet.global_basis.z.dot(global_basis.z)))
 	Pad.rumble(0.3, 0.12)
-	Noises.play(self, &"wood", load_point(), -6.0, 0.8)
+	PalletNoises.bump(pallet, to_global(Vector3(0, fork_height, fork_tip)), 0.4)
 
 
 func _drop(at: Transform3D, slot: Dictionary) -> void:
@@ -776,8 +776,11 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 		(slot.rack as Store).put(pallet, slot.index)
 		if slot.rack is Rack:
 			(slot.rack as Rack).strain(RackWear.STORE)
-	Noises.play(get_parent(), &"pallet_down" if slot.is_empty() or slot.rack is FloorBlock else &"pallet_rack", pallet.global_position,
-			pallet.crates.size() * 0.15 - 3.0, maxf(1.06 - pallet.crates.size() * 0.008, DEEPEST))
+	if slot.is_empty() or slot.rack is FloorBlock:
+		PalletNoises.set_down(pallet)
+	else:
+		Noises.play(get_parent(), &"pallet_rack", pallet.global_position, pallet.crates.size() * 0.15 - 3.0,
+				maxf(1.06 - pallet.crates.size() * 0.008, DEEPEST))
 	pallet_dropped.emit(pallet)
 
 

@@ -87,6 +87,7 @@ static func move(pallet: Pallet, by: Vector3, turn: float, but: Array[RID] = [])
 	var there := Transform3D(pallet.global_basis.rotated(Vector3.UP, turn), pallet.global_position + by)
 	if not _is_free(pallet, there, but) and _is_free(pallet, pallet.global_transform, but):
 		return false
+	PalletNoises.push(pallet, by.length() / pallet.get_physics_process_delta_time())
 	pallet.global_transform = there
 	_leave_slot(pallet)
 	return true

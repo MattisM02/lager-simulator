@@ -3325,7 +3325,7 @@ func test_delivery_rolls_between_full_slots() -> void:
 ## Die Szenen hier stellen Obstaufträge nach; Regalware in eigenen Verpackungen prüft pack_order_test.
 func test_whole_big_jack_is_louder_and_deeper_than_the_small_one() -> void:
 	await _start()
-	var small: PalletJack = _vehicle("BT")
+	var small: PalletJack = _vehicle("Ameise")
 	var big: LongJack = _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)
 	_player.global_position = Vector3(12, 0, 4)
 	await physics_frames(5)

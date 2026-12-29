@@ -1633,6 +1633,7 @@ func test_handling_truck_fits_wherever_its_hull_fits() -> void:
 	(high.shape as BoxShape3D).size = Vector3(LongJack.BACKREST, BtModel.EYE.y + LongJack.HELMET - 1.35, LongJack.BACKREST)
 	var free := 0
 	var shut: Array[Vector3] = []
+	var stores := get_tree().get_nodes_in_group("stores")
 	for x in range(-40, 41):
 		for z in range(-30, 61):
 			var at := Vector3(x * 0.5, 0, z * 0.5)
@@ -1640,7 +1641,10 @@ func test_handling_truck_fits_wherever_its_hull_fits() -> void:
 			high.transform.origin = at + Vector3.UP * (BtModel.EYE.y + LongJack.HELMET + 1.35) / 2.0
 			if space.intersect_shape(low, 1).is_empty():
 				free += 1
-				if not space.intersect_shape(high, 1).is_empty():
+				# Unter die Regalträger gehört nur die Gabel, dort hält der Fahrer den BT auf.
+				if not space.intersect_shape(high, 1).is_empty() and not stores.any(func(store: Store) -> bool:
+						var off := store.to_local(at).abs()
+						return off.x < Store.LENGTH / 2.0 + 0.4 and off.z < store.depth() / 2.0 + 0.4):
 					shut.append(at)
 	check(free > 1000, "nur %d freie Stellen geprüft" % free)
 	check(shut.is_empty(), "zu niedrig bei %s" % [shut.slice(0, 8)])
@@ -1832,3 +1836,48 @@ func test_handling_overlapping_pallets_stay_calm() -> void:
 	await _hold([KEY_S], 150)
 	check(jack.global_position.distance_to(FREE) > 1.0, "kommt nicht heraus: %.2f m" % jack.global_position.distance_to(FREE))
 	check(heap.all(func(pallet: Pallet) -> bool: return pallet.global_position.distance_to(FREE) < 3.0), "sie fliegen weg")
+
+
+## Eine hohe Last nimmt die Sicht: Wer zu ihr schaut, lehnt sich daneben, ohne durch eine Wand zu geraten.
+func test_handling_you_lean_out_beside_a_high_load() -> void:
+	await _start()
+	var jack := _vehicle("Ameise")
+	_put(jack, FREE, 0.0)
+	_player.enter(jack)
+	_player.rig.zoom = 0.0
+	for count: int in [40, 0]:
+		if jack.load_pallet:
+			var old := jack.load_pallet
+			jack.load_pallet = null
+			old.free()
+		jack.grab(Pallet.create(&"zitronen", count))
+		_player.rig.yaw = PI - 0.2
+		await _seconds(1.0)
+		check(absf(_player._lean) > 0.5 if count else absf(_player._lean) < 0.05, "%d Kisten: %.2f m zur Seite" % [count, _player._lean])
+	jack.load_pallet.free()
+	jack.load_pallet = null
+	jack.grab(Pallet.create(&"zitronen", 40))
+	var wall := _block(FREE + Vector3(signf(_player._lean), 0.8, 0))
+	await _seconds(1.0)
+	check(absf(_player._lean) < 0.55, "Kopf in der Wand: %.2f" % _player._lean)
+	wall.free()
+	_player.rig.yaw = 0.0
+	await _seconds(1.0)
+	check(absf(_player._lean) < 0.05, "lehnt auch beim Blick nach vorn")
+
+
+## Bei einer Vollbremsung wirft sich der Rücken in der Ich-Ansicht nicht ins Bild.
+func test_handling_hard_braking_keeps_the_view_clear() -> void:
+	await _start()
+	var jack := _vehicle("Ameise")
+	_put(jack, FREE, 0.0)
+	_player.enter(jack)
+	_player.rig.zoom = 0.0
+	await _hold([KEY_W], 60)
+	_send(KEY_SPACE, true)
+	var most := 0.0
+	for i in 40:
+		await get_tree().process_frame
+		most = maxf(most, _player._avatar._rig.sway.length())
+	_send(KEY_SPACE, false)
+	check(most <= Avatar.FIRST_SWAY + 0.001, "schwankt um %.2f" % most)

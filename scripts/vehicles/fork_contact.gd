@@ -9,6 +9,8 @@ var inside: Array[Pallet] = []
 ## Diese Palette schiebt das Fahrzeug gerade, sonst null.
 var pushes: Pallet
 var _vehicle: Vehicle
+## So lange klingt derselbe Anstoß nicht noch einmal (s).
+var _silent := 0.0
 
 
 func _init(vehicle: Vehicle) -> void:
@@ -18,7 +20,9 @@ func _init(vehicle: Vehicle) -> void:
 ## Ein Schritt nach next: Rückt weg, was sich schieben lässt. false = es geht nicht weiter.
 func step(next: Transform3D, delta: float) -> bool:
 	var now := _vehicle.global_transform
+	var before := pushes
 	pushes = null
+	_silent = maxf(_silent - delta, 0.0)
 	var free := true
 	var from_boxes := _boxes(now)
 	var to_boxes := _boxes(next)
@@ -45,6 +49,8 @@ func step(next: Transform3D, delta: float) -> bool:
 	for i in range(inside.size() - 1, -1, -1):
 		if not is_instance_valid(inside[i]) or inside[i].collision_layer == 0:
 			inside.remove_at(i)
+	if pushes and before:
+		_silent = maxf(_silent, 0.3)
 	return free
 
 
@@ -96,6 +102,7 @@ func _thread(pallet: Pallet, now: Transform3D, next: Transform3D, delta: float) 
 		return absf(turned) <= absf(askew(pallet.global_transform, now)) + 0.0001 and absf(side) <= absf((now.affine_inverse() * pallet.global_position).x) + 0.0001
 	if opens(rise) and absf(side) < Balance.FORK_SIDE and absf(turned) < Balance.FORK_ANGLE:
 		inside.append(pallet)
+		PalletNoises.enter(pallet, next * Vector3(side, _vehicle.fork_height, _vehicle.fork_tip), absf(_vehicle.speed))
 		return true
 	return _was_deeper(_fork_rect(now), pallet, hit) or _shove(pallet, hit, delta)
 
@@ -111,9 +118,14 @@ func _shove(pallet: Pallet, hit: Dictionary, delta: float) -> bool:
 	var fast := absf(_vehicle.speed)
 	if fast > Balance.PUSH_RAM:
 		pallet.shake(fast * Balance.PUSH_SHAKE)
+		PalletNoises.ram(pallet, hit.at + Vector3.UP * 0.2, fast)
+		_silent = 0.3
 		_vehicle.jolted.emit(fast)
 		_vehicle.speed = signf(_vehicle.speed) * pace * 0.5
-	elif fast > pace:
+	elif _silent <= 0.0:
+		PalletNoises.bump(pallet, hit.at + Vector3.UP * 0.1, fast)
+		_silent = 0.3
+	if fast > pace and fast <= Balance.PUSH_RAM:
 		_vehicle.speed = move_toward(_vehicle.speed, signf(_vehicle.speed) * pace, _vehicle.braking * 3.0 * delta)
 	if not Shoving.shove(pallet, hit.way * (hit.depth + 0.003), hit.at, [_vehicle.get_rid()]):
 		return false
