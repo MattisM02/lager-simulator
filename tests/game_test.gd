@@ -1116,6 +1116,12 @@ func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
 	jack.grab(Pallet.create())
 	await physics_frames(3)
 	check(Guide.next_step(_game).get("key") == "Tab", "Ohne Ware wird bestellt: %s" % Guide.next_step(_game))
+	_player.rig.toggle_plan()
+	await _frames(90)
+	var bar := (_game.get_node("Hud") as Hud)._plan
+	check(bar._roll.get_global_rect().encloses((bar._goods[&"nektarinen"] as Control).get_global_rect()), "Die Kachel der fehlenden Ware ist nicht zu sehen")
+	_player.rig.toggle_plan()
+	await _frames(60)
 	for slot in _game.free_inbound_slots():
 		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
 	await physics_frames(3)
