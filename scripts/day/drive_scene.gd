@@ -6,6 +6,8 @@ extends Node3D
 
 const LANE := Drive.LANE
 const HALF := 3.4
+## Lichtstärke der eigenen Scheinwerfer bei voller Dunkelheit.
+const HEADLIGHT := 52.0
 
 var camera := Camera3D.new()
 
@@ -88,7 +90,7 @@ func show_drive(delta: float) -> void:
 	_show_guest()
 	if _headlight:
 		# Vor der eigenen Garage abgeblendet, sonst steht man vor einer weißen Wand.
-		_headlight.light_energy = 26.0 * maxf(_dusk, 0.35) * clampf((_drive.length - _drive.at) / 25.0, 0.08, 1.0)
+		_headlight.light_energy = HEADLIGHT * maxf(_dusk, 0.35) * clampf((_drive.length - _drive.at) / 25.0, 0.08, 1.0)
 	if seller:
 		seller.update(null, 0.0, false, 0.0, false)
 	_show_gifts()
@@ -471,11 +473,13 @@ func _build_car() -> void:
 	camera.current = true
 	_car.lights = _dusk > 0.1 or _game.weather.rain > 0.2
 	_car.wiping = _game.weather.rain > 0.15
-	# Etwas Licht von hinten durchs Fenster, damit Lenkrad und Armaturen nie im Schwarzen verschwinden.
+	# Etwas Licht von hinten durchs Fenster, abends der Schein der Armaturen, damit Lenkrad und Armaturen nie im Schwarzen verschwinden.
 	var fill := OmniLight3D.new()
 	fill.position = Vector3(-0.1, 0.95, 0.2)
-	fill.light_color = Color(1.0, 0.9, 0.78)
-	fill.light_energy = lerpf(1.1, 0.8, _dusk)
+	fill.light_color = Color(1.0, 0.9, 0.78).lerp(Color(1.0, 0.8, 0.58), _dusk)
+	fill.light_energy = lerpf(1.1, 2.6, _dusk)
+	# Flacher Abfall: Das dunkle Armaturenbrett bekommt mehr, die Hände davor nicht.
+	fill.omni_attenuation = lerpf(1.0, 0.35, _dusk)
 	fill.light_specular = 0.2
 	fill.omni_range = 1.7
 	_car.add_child(fill)
@@ -489,7 +493,8 @@ func _build_car() -> void:
 		beam.light_color = Color(1.0, 0.93, 0.8)
 		beam.spot_range = 60.0
 		beam.spot_attenuation = 0.35
-		beam.spot_angle = 38.0
+		beam.spot_angle = 34.0
+		beam.spot_angle_attenuation = 1.6
 		_car.add_child(beam)
 
 
