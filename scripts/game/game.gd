@@ -2312,6 +2312,8 @@ func from_save(data: Dictionary) -> void:
 		_fill_store(add_store(&"regal", entry[0].origin, entry[0].basis.get_euler().y, entry[2] if entry.size() > 2 else RackWear.USED), entry[1])
 	for entry: Array in data.get("floors", []):
 		_fill_store(add_store(&"boden", entry[0].origin, entry[0].basis.get_euler().y), entry[1])
+	hall.keep_aside(get_tree().get_nodes_in_group("stores").all(
+			func(store: Store) -> bool: return not Planner.area_of(store).intersects(Hall.ASIDE_AREA)))
 	for entry: Array in data.pallets:
 		# Ältere Spielstände kennen die Prämie noch nicht.
 		_add_pallet(entry[1], entry[0]).fresh = entry.size() > 2 and entry[2]

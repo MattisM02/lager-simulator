@@ -1127,7 +1127,7 @@ func _ordered_beside(pallet: Pallet, forward: Vector3) -> Pallet:
 		return pallet
 	var side := forward.cross(Vector3.UP).normalized()
 	for turn: Vector2 in Assist.BESIDE:
-		var way := forward.rotated(Vector3.UP, turn.x * Assist.BESIDE_ANGLE).rotated(side, turn.y * Assist.BESIDE_ANGLE)
+		var way := forward.rotated(Vector3.UP, turn.x * Assist.beside()).rotated(side, turn.y * Assist.beside())
 		var other := _look(way, REACH).get("collider") as Pallet
 		if other and other != pallet and other.stack == null and not other.crates.is_empty() and _usable(other) and not _should_put(other) \
 				and crate_hint.call(other, false).tone > 0:
