@@ -87,6 +87,12 @@ func reroute(path: PackedVector3Array) -> void:
 	blocked = tries
 
 
+## Bleibt freiwillig stehen: Das zählt nicht als versperrter Weg.
+func waits() -> void:
+	_since = 0.0
+	blocked = 0
+
+
 func stop() -> void:
 	way.clear()
 	wants_way = false

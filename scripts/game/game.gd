@@ -373,7 +373,8 @@ func _set_up() -> void:
 		# Die Reserve steht über ihrem Greifplatz.
 		_store(racks[0], Store.PER_LEVEL, shelved[0], Goods.per_pallet(shelved[0]))
 	add_vehicle(HandJack.new(), Vector3(4.4, 0, 21.8), 0.0)
-	add_vehicle(Bicycle.new(), Vector3(2.2, 0, 21.4), 0.25)
+	# Nicht neben die Deichsel: Von dort fährt man gleich nach Westen los.
+	add_vehicle(Bicycle.new(), Vector3(2.6, 0, 25.4), 0.25)
 	if progress.count(&"gang"):
 		lend_forklift()
 	_add_scrubber()
