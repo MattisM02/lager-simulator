@@ -20,6 +20,8 @@ var id := &""
 ## Wohin man schauen muss, in eigenen Achsen, und wie genau (m).
 var spot := Vector3.ZERO
 var radius := 0.16
+## Hängt an nichts, geht also von vorn und hinten.
+var both_sides := false
 var count := 0
 ## Geht nach so vielen Sekunden selbst wieder aus. 0: bleibt an.
 var lasts := 0.0
@@ -41,6 +43,8 @@ static func aimed(player: Player) -> Usable:
 	for thing: Usable in player.get_tree().get_nodes_in_group(GROUP):
 		var way := thing.to_global(thing.spot) - eye
 		var along := way.dot(gaze)
+		if not thing.both_sides and thing.to_local(eye).z < 0.0:
+			continue
 		if along <= 0.0 or way.length_squared() > REACH * REACH or not thing.is_visible_in_tree():
 			continue
 		var miss := (way - gaze * along).length() / thing.radius

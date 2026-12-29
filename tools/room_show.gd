@@ -17,6 +17,11 @@ const VIEWS := {
 	"wc_becken": [Vector3(38.9, 1.65, 1.95), Vector3(35.9, 0.95, 2.5), 80.0],
 	"wc_kabine": [Vector3(37.7, 1.65, 2.3), Vector3(39.6, 1.0, 1.2), 80.0],
 	"herren_ecke": [Vector3(26.6, 1.3, 12.4), Vector3(24.7, 0.2, 13.6), 70.0],
+	"becken_an": [Vector3(38.35, 1.6, 2.2), Vector3(37.05, 0.9, 3.0), 55.0],
+	"spuelung_an": [Vector3(38.75, 1.6, 1.35), Vector3(38.55, 0.35, 0.5), 62.0],
+	"trockner_an": [Vector3(36.7, 1.55, 1.5), Vector3(35.7, 1.1, 0.4), 60.0],
+	"herren_dunkel": [Vector3(30.8, 1.65, 11.6), Vector3(26.0, 1.0, 7.5), 78.0],
+	"wc_dunkel": [Vector3(35.6, 1.65, 1.75), Vector3(39.4, 1.0, 1.7), 78.0],
 	"flur": [Vector3(33.2, 1.65, 12.0), Vector3(33.2, 1.4, 0.0), 75.0],
 	"halle": [Vector3(20.0, 1.7, -4.0), Vector3(30.0, 1.4, -4.0), 75.0],
 	"oben": [Vector3(33.0, 24.0, 8.0), Vector3(33.0, 0.0, 3.9), 60.0],
@@ -54,6 +59,11 @@ func _run() -> void:
 		game.set_process(title != "oben")
 		game.hall.set_open(1.0 if title == "oben" else 0.0)
 		await create_timer(1.6).timeout
+		for thing: Usable in get_nodes_in_group(Usable.GROUP):
+			var on: bool = title.ends_with("_an") and not thing is RoomThings.Stall and not thing is RoomThings.Switch or title.ends_with("_dunkel") and thing is RoomThings.Switch
+			var stays := thing.lasts > 0.0 or thing is RoomThings.Switch
+			if stays and thing.is_on() != on or not stays and on:
+				thing._bump()
 		# Abwechselnd ohne und mit RoomDetails, davon das schnellste Fünftel: So stört andere Last auf dem Rechner kaum.
 		var details := game.find_children("RoomDetails", "", true, false)[0] as Node3D
 		var times := {false: [[], []], true: [[], []]}

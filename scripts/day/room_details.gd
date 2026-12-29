@@ -91,6 +91,7 @@ func _build_probe() -> void:
 	_probe.ambient_mode = ReflectionProbe.AMBIENT_DISABLED
 	_probe.blend_distance = 0.05
 	_probe.max_distance = 12.0
+	_probe.intensity = 1.3
 	_probe.visible = false
 	add_child(_probe)
 
@@ -103,6 +104,7 @@ func _reflect() -> void:
 	if _reflected < 0:
 		return
 	var area: Rect2 = _rooms[_reflected][1]
+	_probe.origin_offset = Vector3(-1.4, 0.1, 0.2) if area.has_point(Entrance.TOILET.get_center()) else Vector3(0, 0.2, 0)
 	_probe.size = Vector3(area.size.x, Entrance.CEILING + 0.1, area.size.y)
 	# Ein Hauch daneben genügt, damit sie neu aufgenommen wird.
 	var lift := 0.002 if _probe.position.y < Entrance.FLOOR + Entrance.CEILING / 2 + 0.001 else 0.0
@@ -139,14 +141,10 @@ func _use(thing: Usable, place: Transform3D) -> void:
 
 ## Lichtschalter neben der Tür, auf der Raumseite.
 func _switch(area: Rect2, door: Vector2) -> void:
-	var lamps: Array[OmniLight3D] = []
-	for lamp in _home._lamps:
-		if area.has_point(Vector2(lamp.position.x, lamp.position.z)) and lamp.position.y < Entrance.CEILING:
-			lamps.append(lamp)
 	var east := area.get_center().x > door.x
 	# Im Vorrat ist nördlich der Tür kein Platz, dort steht das Regal.
 	var side := 0.72 if area == Entrance.LARDER else -0.72
-	_use(RoomThings.Switch.new(lamps), RoomParts.at(area.position.x + 0.084 if east else area.end.x - 0.084, Entrance.FLOOR, door.y + side, Vector3(0, 90.0 if east else -90.0, 0)))
+	_use(RoomThings.Switch.new(_home, area), RoomParts.at(area.position.x + 0.084 if east else area.end.x - 0.084, Entrance.FLOOR, door.y + side, Vector3(0, 90.0 if east else -90.0, 0)))
 
 
 ## Milchglas: In Umkleiden schaut niemand hinein.
