@@ -5,17 +5,28 @@ var _game: Game
 var _player: Player
 
 
-func _start() -> void:
+func _start(wine := true) -> void:
 	Goods.moved = {}
 	_game = add_scene("res://scenes/main.tscn")
 	_player = _game.player
 	_game.weather._left = INF
 	await physics_frames(5)
 	Stack.easy = false
+	# Wein gibt es erst später zu kaufen, hier steht er schon im Regal: schwer und zerbrechlich, das braucht fast jeder Test.
+	if not wine:
+		return
+	Goods.kept.assign([&"rotwein"])
+	for pallet: Pallet in _group("pallets"):
+		if pallet.contents().has(&"reis"):
+			var crates: Array[StringName] = []
+			crates.resize(Goods.per_pallet(&"rotwein"))
+			crates.fill(&"rotwein")
+			pallet.fill(crates)
 
 
 func clean_up() -> void:
 	Goods.level = 1
+	Goods.kept.clear()
 	Stack.easy = false
 	Stack.mode = Balance.STACK_MODE
 	Breakage.last = []
@@ -617,6 +628,7 @@ func test_orders_alternate_and_grow_with_the_warehouse() -> void:
 		shelf += int(order.is_stacked())
 	check(absf(shelf / 300.0 - Balance.SHELF_SHARE) < 0.08, "%.2f statt %.2f aus dem Regal" % [shelf / 300.0, Balance.SHELF_SHARE])
 	var last := 0
+	Goods.kept.clear()
 	for level: int in [1, 2, 5, 14, 40]:
 		Goods.level = level
 		var many := _packs().size()
@@ -862,7 +874,7 @@ func test_plan_bar_puts_needed_goods_first() -> void:
 
 ## Wagen und Zahl der Paletten; ein Klick holt alles davon, der Knopf alles für alle, und bei wenig Geld so viel wie geht.
 func test_plan_bar_orders_what_is_missing() -> void:
-	await _start()
+	await _start(false)
 	_player.rig.toggle_plan()
 	await physics_frames(90)
 	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
@@ -891,7 +903,7 @@ func test_plan_bar_orders_what_is_missing() -> void:
 
 ## Gesperrte Ware steht am Ende, nennt ihre Stufe und lässt sich nicht bestellen; mit der Stufe wird sie normal.
 func test_plan_bar_shows_locked_goods_last() -> void:
-	await _start()
+	await _start(false)
 	_player.rig.toggle_plan()
 	await physics_frames(90)
 	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
@@ -990,7 +1002,7 @@ func test_three_levels_of_difficulty() -> void:
 			rng.seed = chance
 			# Auch was während der leichten ersten Paletten entsteht, muss danach noch aufgehen.
 			Stack.easy = true
-			var lines := Stack.invent(_packs(), Order.stage_for(_packs().size()), rng)
+			var lines := Order.mix(20, rng, &"", _packs(), _packs())
 			Stack.easy = false
 			check(not lines.is_empty() and Stack.new().takes_rest(lines), "%s %d: geht nicht auf: %s" % [mode, chance, lines])
 

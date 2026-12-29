@@ -93,15 +93,19 @@ func test_goods_new_ones_start_small() -> void:
 	check(&"rotwein" in Goods.unsold and &"mehl" not in Goods.unsold, "Falsches gilt als neu: %s" % [Goods.unsold])
 	var listed := Goods.packs_at(8)
 	var rng := RandomNumberGenerator.new()
+	var news := Goods.unsold.duplicate()
 	var sums := [0.0, 0.0]
 	for known in 2:
 		if known:
 			Goods.unsold.clear()
-		for i in 8:
+		for i in 20:
 			rng.seed = i
 			var lines := Order.mix(20, rng, &"rotwein", listed, listed)
-			sums[known] += float(lines.get(&"rotwein", 0)) / Goods.grip(&"rotwein")
-	check(sums[0] <= sums[1], "Neues kommt nicht in kleineren Mengen: %s" % [sums])
+			var most := 0.0
+			for good: StringName in news:
+				most = maxf(most, float(lines.get(good, 0)) / Goods.grip(good))
+			sums[known] += most
+	check(sums[0] < sums[1], "Neues kommt nicht in kleineren Mengen: %s" % [sums])
 	_game.progress.sell(&"rotwein", 4)
 	_game._note_unsold()
 	check(&"rotwein" not in Goods.unsold, "Verkauftes gilt weiter als neu")

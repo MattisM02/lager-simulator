@@ -3368,7 +3368,7 @@ func test_whole_big_jack_is_louder_and_deeper_than_the_small_one() -> void:
 
 func test_whole_crank_turns_load_creaks_and_empty_jack_coasts_without_motor() -> void:
 	await _start()
-	var small: PalletJack = _vehicle("BT")
+	var small: PalletJack = _vehicle("Ameise")
 	var big: LongJack = _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)
 	_player.enter(big)
 	await physics_frames(5)
@@ -3473,7 +3473,7 @@ func test_whole_tiles_concrete_and_dock_plates_sound_where_they_lie() -> void:
 	Noises.lay(&"probe 2", &"step_concrete", [])
 	check(Noises.step_at(here) == &"step", "Aufgeräumt klingt es noch nach Beton")
 	VehicleSounds.bridges.assign([Rect2(-50, -50, 100, 100)])
-	for vehicle: Vehicle in [_vehicle("BT"), _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)]:
+	for vehicle: Vehicle in [_vehicle("Ameise"), _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)]:
 		vehicle.sounds._on_bridge.assign([false, false])
 		Noises._playing.clear()
 		vehicle.sounds._cross_bridges(2.0)
@@ -5498,7 +5498,7 @@ func test_hud_aims_only_through_own_eyes() -> void:
 	var rig := _player.rig
 	await _frames(30)
 	check(hud._crosshair.visible and is_equal_approx(hud._crosshair.modulate.a, 1.0), "Kein Zielpunkt zu Fuß")
-	_player.enter(_vehicle("BT"))
+	_player.enter(_vehicle("Ameise"))
 	await _frames(90)
 	check(hud._crosshair.visible, "Kein Zielpunkt am Steuer")
 	_player.leave()
