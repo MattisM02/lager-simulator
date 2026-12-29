@@ -156,3 +156,29 @@ func test_he_stows_below_first_then_above() -> void:
 	var slots := [first.rack_slot, second.rack_slot]
 	slots.sort()
 	check(first.rack == _rack and second.rack == _rack and slots == [2, Store.PER_LEVEL + 2], "Erst der Greifplatz, dann die Reserve darüber: %s" % [slots])
+
+
+## Der Einlagerer nutzt alle fünf Ebenen.
+func test_he_reaches_the_highest_level() -> void:
+	await _start(true)
+	var top := (Rack.LEVELS.size() - 1) * Store.PER_LEVEL
+	for rack: Rack in get_tree().get_nodes_in_group("racks"):
+		if rack != _rack:
+			rack.free()
+	for index in _rack.slots.size():
+		if index != top + 1:
+			_game._store(_rack, index, _good, Goods.per_pallet(_good))
+	var fresh := _game._spawn_inbound(_good, 0)
+	check(await _until(func() -> bool: return fresh.rack != null), "Nicht eingelagert")
+	check(fresh.rack_slot == top + 1, "Steht auf %d" % fresh.rack_slot)
+
+
+## Und holt von ganz oben auch wieder herunter.
+func test_he_refills_from_the_highest_level() -> void:
+	await _start(true)
+	var top := (Rack.LEVELS.size() - 1) * Store.PER_LEVEL
+	_game._store(_rack, top + 1, _good, Goods.per_pallet(_good))
+	var reserve := _rack.slots[top + 1]
+	_rack.wares[1] = _good
+	check(await _until(func() -> bool: return reserve.rack_slot == 1), "Holt nicht von Ebene 5: Fach %d" % reserve.rack_slot)
+	check(_rack.slots[1] == reserve and _rack.slots[top + 1] == null, "Fächer stimmen nicht")

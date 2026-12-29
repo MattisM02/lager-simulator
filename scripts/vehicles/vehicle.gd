@@ -961,7 +961,7 @@ func holds_up(at: Transform3D) -> bool:
 	var offset := to_local(at.origin)
 	var along := offset.z * signf(load_z) - absf(load_z)
 	# Ein Haar mehr als beim Einfahren, damit sich jede hebt, in der die Gabel steckt.
-	return absf(offset.x) < Balance.FORK_SIDE + 0.02 and along > -0.12 and along < reach + Balance.FORK_DEEP \
+	return absf(offset.x) < Balance.FORK_SIDE + 0.02 and along > -0.16 and along < reach + Balance.FORK_DEEP \
 			and ForkContact.opens(fork_height - offset.y) and _aligned(at.basis.get_euler().y, Balance.FORK_ANGLE + 0.02)
 
 

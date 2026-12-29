@@ -497,6 +497,73 @@ func test_the_hint_counts_every_pack_in_the_case() -> void:
 	check(_game.crate_hint(jack.load_pallet, true).text == "zu viel", "Hinweis: %s" % _game.crate_hint(jack.load_pallet, true))
 
 
+## Ebene 4 und 5: hinein und wieder heraus, ohne dass Mast, Palette oder Gabelkamera ans Dach stoßen.
+func test_forklift_reaches_the_highest_levels() -> void:
+	await _start(true)
+	var lift := _vehicle("Gabelstapler")
+	# Das Regal unter dem Längsträger des Dachs
+	var spot: Vector3 = Areas.rack_spots(&"gang_1").filter(func(at: Vector3) -> bool: return absf(at.x - Hall.COLUMNS[-1]) < Store.LENGTH / 2)[0]
+	var racks := _racks().filter(func(rack: Rack) -> bool: return rack.global_position.distance_to(spot) < 0.1)
+	var rack: Rack = racks[0] if racks else _game.add_rack(spot, 0.0)
+	var pallet: Pallet = _pallets().filter(func(p: Pallet) -> bool: return p.rack == null)[0]
+	_put(lift, pallet.global_position + Vector3(-lift.load_z, 0, 0), PI / 2)
+	_player.enter(lift)
+	_player.rig.zoom_target = 0.0
+	await _hold([KEY_R], 30)
+	check(lift.load_pallet == pallet, "Palette nicht aufgenommen")
+	var view: ForkView = _game.find_children("ForkView", "", true, false)[0]
+	for level: Array in [[3, KEY_4], [4, KEY_5]]:
+		var index: int = level[0] * Store.PER_LEVEL + 1
+		var slot := rack.slot_transform(index).origin
+		_put(lift, Vector3(slot.x, 0, slot.z - lift.load_z + 2.2), 0.0)
+		await _hold([level[1]], 2)
+		await physics_frames(900)
+		check(lift.fork_height > Rack.LEVELS[level[0]], "Ebene %d: Gabel nur auf %.2f m" % [level[0] + 1, lift.fork_height])
+		check(_top_of(lift) < Areas.CLEAR_HEIGHT, "Ebene %d: Stapler ragt bis %.2f m" % [level[0] + 1, _top_of(lift)])
+		_send_keys([KEY_W], true)
+		for i in 500:
+			await physics_frames(1)
+			if lift.global_position.z <= slot.z - lift.load_z + 0.1:
+				break
+		_send_keys([KEY_W], false)
+		await _hold([KEY_SPACE], 40)
+		check(view.is_shown(), "Ebene %d: keine Gabelkamera" % [level[0] + 1])
+		check(view._eye.global_position.y < Areas.CLEAR_HEIGHT - 0.1, "Ebene %d: Gabelkamera steckt im Dach, %.2f m" % [level[0] + 1, view._eye.global_position.y])
+		for part: Vector3 in [Vector3(0, 0.1, lift.load_z), Vector3(0, 0.1, lift.load_z + 0.55)]:
+			check(view._eye.is_position_in_frustum(lift.fork.to_global(part)), "Ebene %d: Gabel nicht im Bild" % [level[0] + 1])
+		check(_player.prompt().contains("Einlagern"), "Ebene %d: '%s' bei %s" % [level[0] + 1, _player.prompt(), lift.global_position - slot])
+		await _hold([KEY_F], 10)
+		await physics_frames(30)
+		check(rack.slots[index] == pallet and pallet.global_position.distance_to(slot) < 0.05, "Ebene %d: Palette steht nicht im Fach" % [level[0] + 1])
+		# Leer steht die Gabel auf derselben Taste etwas tiefer, unter der Palette. Dann ganz hineinfahren und anheben.
+		await _hold([level[1]], 2)
+		await physics_frames(60)
+		_send_keys([KEY_W], true)
+		for i in 120:
+			await physics_frames(1)
+			if lift.fork_task().do == &"pick":
+				break
+		_send_keys([KEY_W], false)
+		await _hold([KEY_SPACE], 40)
+		await _hold([KEY_R], 10)
+		await physics_frames(60)
+		check(lift.load_pallet == pallet and rack.slots[index] == null, "Ebene %d: Palette kommt nicht wieder heraus" % [level[0] + 1])
+		_send_keys([KEY_S], true)
+		await physics_frames(150)
+		_send_keys([KEY_S], false)
+		await _hold([KEY_SPACE], 40)
+		check(lift.global_position.z > slot.z - lift.load_z + 1.0 and lift.load_pallet == pallet, "Ebene %d: Stapler kommt nicht zurück: %s" % [level[0] + 1, lift.global_position - slot])
+
+
+## Höchster Punkt eines Fahrzeugs samt Ladung (m).
+func _top_of(vehicle: Vehicle) -> float:
+	var top := 0.0
+	for part: MeshInstance3D in vehicle.find_children("*", "MeshInstance3D", true, false):
+		if part.mesh and part.is_visible_in_tree():
+			top = maxf(top, (part.global_transform * part.get_aabb()).end.y)
+	return top
+
+
 func test_whole_packing_marks_the_crate_that_counts() -> void:
 	await _start()
 	var order := _game.orders[0]
