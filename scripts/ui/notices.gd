@@ -80,7 +80,9 @@ func _wrap(label: Label, wide: float) -> void:
 		label.custom_minimum_size.x = wide
 
 
+## Meldungen stehen ohne Punkt da, egal wer sie schickt.
 func show_message(text: String) -> void:
+	text = Words.of(text).trim_suffix(".")
 	for toast in _toasts:
 		if (toast.get_meta(&"text") as String) == text:
 			_run(toast)
