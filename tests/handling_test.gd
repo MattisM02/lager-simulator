@@ -242,9 +242,13 @@ func test_handling_gets_off_at_full_speed() -> void:
 		_player.enter(jack)
 		await _hold([KEY_W], 120)
 		check(jack.speed > 3.0, "nur %.1f m/s" % jack.speed)
+		var from := jack.global_position
 		await _press(pad, KEY_E, JOY_BUTTON_X)
-		await _seconds(0.7)
-		check(_player.vehicle == null and is_zero_approx(jack.speed), "steigt nicht ab, %.1f m/s (Gamepad %s)" % [jack.speed, pad])
+		check(_player.vehicle == null, "steigt nicht sofort ab, %.1f m/s (Gamepad %s)" % [jack.speed, pad])
+		# Die Ameise rollt allein aus, dann steht sie. 0,1 m Zugabe für die Schritte, bis die Taste ankommt.
+		await _seconds(1.6)
+		check(is_zero_approx(jack.speed), "rollt immer noch, %.1f m/s (Gamepad %s)" % [jack.speed, pad])
+		check(jack.global_position.distance_to(from) <= Balance.ROLL_MOST + 0.1, "rollt %.2f m (Gamepad %s)" % [jack.global_position.distance_to(from), pad])
 
 
 func test_handling_nobody_gets_locked_in() -> void:
