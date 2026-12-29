@@ -6,6 +6,8 @@ extends RefCounted
 
 ## So viel Platz braucht man an einer Längsseite der Palette zum Packen.
 const SIDE_ROOM := Vector3(0.68, 1.4, 0.7)
+## So viel mehr rechnet er dort ein, denn er hält nie auf den Zentimeter genau.
+const SIDE_SPARE := Vector3(0.15, 0.0, 0.2)
 const STEP := 0.5
 ## Krümmungen (1/m), nach links und rechts.
 const BENDS: Array[float] = [0.0, 0.35, -0.35, 0.8, -0.8, 1.4, -1.4]
@@ -72,7 +74,7 @@ func _init(jack: Vehicle, to: Vector3, gaze: Vector3, grid: WalkGrid, then := Ve
 	_query.collision_mask = Layers.SOLID | Layers.WALKERS_ONLY
 	_query.exclude = [jack.get_rid()]
 	var room := BoxShape3D.new()
-	room.size = SIDE_ROOM
+	room.size = SIDE_ROOM + SIDE_SPARE
 	_stand.shape = room
 	_stand.collision_mask = Layers.SOLID
 	_stand.exclude = [jack.get_rid()]
@@ -159,7 +161,7 @@ func _bother(at: Vector3, yaw: float) -> float:
 	if not (_fits(at + nose * 0.7, yaw) and _fits(at + nose * 1.4, yaw)):
 		cost += WAY_OUT
 	for side: float in [-1.0, 1.0]:
-		if not _can_stand(load + nose.cross(Vector3.UP) * side * (Pallet.SIZE.x / 2 + SIDE_ROOM.x / 2 + 0.02), yaw):
+		if not _can_stand(load + nose.cross(Vector3.UP) * side * (Pallet.SIZE.x / 2 + (SIDE_ROOM.x + SIDE_SPARE.x) / 2 + 0.02), yaw):
 			cost += Balance.CALL_SIDES
 	if _then.is_finite():
 		cost += (1.0 - nose.dot((_then - at).normalized())) / 2.0 * TURNED
