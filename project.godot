@@ -202,3 +202,19 @@ wet={
 "type": "float",
 "value": 0.0
 }
+clouds={
+"type": "float",
+"value": 0.0
+}
+day_sky={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 1)
+}
+day_shaft={
+"type": "vec4",
+"value": Vector4(1, 1, 1, 1)
+}
+day_lean={
+"type": "vec2",
+"value": Vector2(0, 0)
+}

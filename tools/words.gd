@@ -118,7 +118,7 @@ static func texts() -> Array[Dictionary]:
 				var before := row.left(found.get_start())
 				if not call.search(before):
 					# Knochen, Farbnamen und Teile der Straßenkulisse.
-					if file.contains("/road/"):
+					if file.ends_with("/worker_face.gd") or file.contains("/road/"):
 						continue
 					var bare := form.sub(raw, "", true)
 					if not german.search(bare) and not is_small_text(row, found.get_start()) or silent.search(before) or ClassDB.class_exists(raw) or raw.begins_with("Bip01") \

@@ -132,6 +132,8 @@ static func _mesh(kind: String) -> ArrayMesh:
 	var look := (Geo.paper(true).duplicate() if kind == "label" else StandardMaterial3D.new()) as StandardMaterial3D
 	look.vertex_color_use_as_albedo = true
 	look.vertex_color_is_srgb = true
+	# So klein, dass der bessere Filter nicht auffällt; er bräuchte einen eigenen Shader.
+	look.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	look.cull_mode = BaseMaterial3D.CULL_DISABLED
 	look.roughness = 0.18 if kind == "film" else 0.35 if kind == "strap" else 0.9
 	look.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER

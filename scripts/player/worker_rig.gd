@@ -44,6 +44,7 @@ var _look := 0.0
 var _sway := Vector2.ZERO
 var _twist := 0.0
 var _nod := 0.0
+var _calm_time := randf() * 100.0
 ## Je Hand die Fingerknochen und die Achse, um die sie sich krümmen.
 var _curls := {}
 var _shade: ShaderMaterial
@@ -101,7 +102,12 @@ func _process_modification_with_delta(delta: float) -> void:
 	_turn(skeleton, "Bip01 Spine", bend)
 	_turn(skeleton, "Bip01 Spine1", bend)
 	_turn(skeleton, "Bip01 Neck", Basis.from_euler(Vector3(-_sway.x * 0.5, _look * 0.4, -_sway.y * 0.5)))
-	_turn(skeleton, HEAD, Basis(Vector3.UP, _look * 0.6) * Basis(Vector3.RIGHT, _nod))
+	var calm := Vector3.ZERO
+	if face and at_ease:
+		# Niemand hält den Kopf ganz still. Jede Person hat ihren eigenen Takt.
+		_calm_time += delta
+		calm = Vector3(0.022 * sin(_calm_time * 0.43) + 0.012 * sin(_calm_time * 1.07), 0.05 * sin(_calm_time * 0.29) * sin(_calm_time * 0.17 + 1.0), 0.026 * sin(_calm_time * 0.23 + 2.0))
+	_turn(skeleton, HEAD, Basis(Vector3.UP, _look * 0.6 + calm.y) * Basis.from_euler(Vector3(_nod + calm.x, 0, calm.z)))
 
 	_weight = move_toward(_weight, 1.0 if hands.size() == 2 else 0.0, delta * 9.0)
 	for i in 2:
