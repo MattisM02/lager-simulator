@@ -400,7 +400,7 @@ func _is_way_clear() -> bool:
 	return true
 
 
-## Beim Rangieren wartet er auf Leute und Fahrzeuge, aber nicht ewig: Sonst stünde er dort, bis man den BT wegfährt.
+## Beim Rangieren wartet er auf Leute und Fahrzeuge, aber nicht ewig: Sonst stünde er dort, bis man die Ameise wegfährt.
 func _waits(at: Vector3, room: Vector3, delta: float) -> bool:
 	if not _is_taken(at, room, Layers.PLAYER | Layers.VEHICLE):
 		_blocked = 0.0

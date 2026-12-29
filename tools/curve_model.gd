@@ -44,8 +44,9 @@ const EXTRAS: Array[Dictionary] = [
 const TRIALS := {
 	&"tor3": {"price": 250000, "level": 16, "store": 0.0, "supply": 77.0 / 56.0},
 }
-## Dasselbe für den Einlagerer, den es gibt (Stower), gemessen mit play_long.gd.
-const STOWER := {"store": 0.8, "supply": 1.4}
+## Dasselbe für den Einlagerer, den es gibt (Stower), gemessen mit play_long.gd ab=1.6 typ=normal gerechnet:
+## in je sechs Schichten im Schnitt 49 statt 27 Aufträge des Personals. store ist angenommen.
+const STOWER := {"store": 0.8, "supply": 1.8}
 ## Ausbauten, die nur beim Selberarbeiten helfen: Der Kaufberater kann sie nicht bewerten. Gekauft wird,
 ## was höchstens diesen Anteil des Geldes kostet.
 const HANDY := 0.3

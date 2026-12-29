@@ -40,12 +40,14 @@ Gerechnet, längste Strecke ohne etwas Neues oder Schwereres (Startwert 1, Stemp
 | | ruhig | normal | geübt |
 |---|---|---|---|
 | Stunde 15 bis 25 | 191 → 55 min | 236 → 49 min | 338 → 44 min |
-| Stunde 25 bis 50 | 478 → 55 min | 758 → 50 min | 1125 → 44 min |
+| Stunde 25 bis 50 | 478 → 55 min | 758 → 49 min | 1125 → 46 min |
 
 Es passen gut 200 Paare zusammen: nur solche, bei denen Verschiedenes zählt. Bei einem neuen alle vier Tage reicht das rechnerisch bis etwa Stunde 190. Ob sich das fünfzigste Paar noch neu anfühlt, sagt die Rechnung nicht; das muss jemand spielen. Einstellen: `TWIN_*` in `balance.gd`.
 
 ## Wareneingang als Ausbau
 **Der Einlagerer ist gebaut** (`scripts/staff/stower.gd`, Stufe 12, 45.000 €, Fahrwerte `STOWER` in `balance.gd`). Er fährt mit seinem Stapler Paletten in freie Fächer, erst unten, dann neben gleiche Ware. Er lässt stehen, wovor man gerade steht und was dem angefangenen Auftrag sonst fehlt. Die Prämie gibt es weiter nur fürs eigene Einlagern. Sind alle Fächer voll, sagt er es und wartet.
+
+Gemessen in der echten Halle (`play_long.gd ab=1.6 typ=normal gerechnet`, zwei Startwerte, je sechs Schichten mit und ohne): 49 statt 27 Aufträge des Personals je Schicht, 17 Paletten räumt er im Schnitt weg. Der Wareneingang bleibt trotzdem oft voll. Der zweite Standort kommt damit für ruhige Spieler nach 2,6 bis 2,8 Stunden (sechs Startwerte); `STAR_PRICE` bleibt bei 1,1 Mio. €.
 
 Das dritte Tor ist nur gerechnet (`TRIALS` in `tools/curve_model.gd`, Stufe 16, 250.000 €): höchstens +38 % für das Personal, solange der Wareneingang immer leer ist.
 
