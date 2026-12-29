@@ -129,9 +129,7 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 | Geräusch | Wohin damit |
 | --- | --- |
 | `bottles_break` | mehrere Flaschen auf einmal, statt vieler `Spills.smash` beim Einsturz |
-| `collapse` | Stapel stürzt ein: einmal in der Mitte, dazu je Packung ihr `put_*` mit +3 dB und Tonhöhe 0,7 |
-| `wobble` | Stapel schwankt, höchstens alle 2 s |
-| `put_carton`, `put_shrink`, `put_box`, `put_sack`, `put_cans`, `put_rolls` | Packung abgesetzt, je Bauform; statt `crate_put` |
+| Packungen: `put_*`, `drop_*`, `slide_*`, `creak`, `wobble`, `collapse` | nie einzeln, immer über `PackNoises`: `hit(Knoten, Ware, Ort, Tempo)` bei jedem Aufsetzen oder Aufprall (0,5 = sanft abgesetzt, ab 1,6 m/s hart; Gewicht kommt aus dem Sortiment), `slide(…)` und `wobble(Knoten, Ort, 0…1)` in jedem Bild, solange es rutscht oder wankt, `collapse(Knoten, Ort, Waren)` einmal je Einsturz (`false` dahinter, wenn jede Packung ihren Aufprall selbst meldet) |
 | `layer_full` | eine Lage ist voll |
 | `sweep` | Besenstrich beim Zusammenkehren |
 | `bin_throw`, `bin_glass` | Karton oder Scherben in die Tonne |

@@ -55,6 +55,14 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | door_close_1 … _3.ogg | 394946, 424160, 428347 | – |
 | door_open_1 … _3.ogg | 394946, 428347 | dazu synthetisches Dichtungsgeräusch |
 | drip_1 … _6.wav | 418009, 418010 | – |
+| drop_box_1 … _3.wav | 253337, 419471, 426266 | – |
+| drop_cans_1 … _4.wav | 141680, 215472, 215473 | – |
+| drop_carton_1 … _4.wav | 215472, 215473, 215476 | – |
+| drop_crate_1 … _4.wav | 426266 | – |
+| drop_glass_1 … _4.wav | 215472, 215473, 253337, 419471 | – |
+| drop_pouch_1 … _3.wav | 178846, 400927 | – |
+| drop_sack_1 … _3.wav | 178846 | – |
+| drop_shrink_1 … _3.wav | 215476, 388572 | – |
 | fan.ogg | 362431 | Aufnahme im Takt der Flügel moduliert |
 | far_1 … _6.ogg | 153362, 215476, 386172, 386173, 386222, 386223, 386224, 386226, 414820, 415333 | dazu ausschwingender Körper oder Körnung |
 | far_beep_1 … _2.ogg | 340707 | – |
@@ -90,6 +98,9 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | put_box_1 … _5.wav | 416288, 426266 | dazu dumpfes Aufsetzen und Kunststoff |
 | put_cans_1 … _5.wav | 215476, 398981 | dazu schwingende Blechböden |
 | put_carton_1 … _5.wav | 215476 | dazu dumpfes Aufsetzen |
+| put_empty_1 … _3.wav | 215476, 364734 | – |
+| put_glass_1 … _4.wav | 215476, 253337, 419471 | – |
+| put_pouch_1 … _3.wav | 388650, 400927 | – |
 | put_rolls_1 … _5.wav | 388572 | fast ganz synthetisch, dazu etwas Folie |
 | put_sack_1 … _3.wav | 388650, 409608 | dazu dumpfes Aufsetzen und Rieseln |
 | put_shrink_1 … _3.wav | 388572 | dazu dumpfes Aufsetzen und PET |
@@ -112,6 +123,9 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | shift_bell_1 … _2.ogg | – | ganz synthetisch |
 | shutter_1 … _2.ogg | 153362, 334683, 340494, 383828, 403546 | – |
 | sink.ogg | – | nur Synthese: gefiltertes Rauschen |
+| slide_carton_1 … _3.wav | 364734 | – |
+| slide_crate_1 … _3.wav | 188204 | – |
+| slide_foil_1 … _3.wav | 388572 | – |
 | spill_1 … _3.ogg | 202529 | – |
 | squeal.ogg | 128317, 128331 | – |
 | squeegee_1 … _3.ogg | 249911, 340494, 386222, 386223, 386224, 386226 | – |
@@ -138,7 +152,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | whirr.ogg | 329611 | Aufnahme mit synthetischem Motorton |
 | wind.ogg | 79253, 337692 | – |
 | wipers.ogg | 349188 | Reiben synthetisch |
-| wobble_1 … _4.ogg | 215476 | Knarren synthetisch, dazu Reiben |
+| wobble_1 … _4.wav | 215476 | Knarren synthetisch, dazu Reiben |
 | wood_1 … _5.wav | 386222, 386223, 386224, 386226 | dazu ausschwingender Körper oder Körnung |
 
 ## Aufnahmen
@@ -164,6 +178,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [128317](https://freesound.org/s/128317/) | Yogamat.16.wav | Plexant | CC0 1.0 | dev |
 | [128331](https://freesound.org/s/128331/) | Yogamat.7.wav | Plexant | CC0 1.0 | dev |
 | [136251](https://freesound.org/s/136251/) | Office Air-Con unit (Wind) | JaimeLopes | CC0 1.0 | dev |
+| [141680](https://freesound.org/s/141680/) | Tins and Bottles being thrown into box_onto floor.aif | DJ Burnham | CC0 1.0 | dev |
 | [146200](https://freesound.org/s/146200/) | Vacuum Cleaner.wav | brumbar | CC0 1.0 | dev |
 | [153290](https://freesound.org/s/153290/) | Coffee machine steam | gerardcatala | CC0 1.0 | dev |
 | [153362](https://freesound.org/s/153362/) | 020_emergency_gate_closing.wav | Lau7 | CC0 1.0 | dev |
@@ -173,6 +188,8 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [164626](https://freesound.org/s/164626/) | Car_horn_mid.wav | Adam_N | CC0 1.0 | dev |
 | [166509](https://freesound.org/s/166509/) | concrete footstep 1 | Yoyodaman234 | CC0 1.0 | dev |
 | [174905](https://freesound.org/s/174905/) | 110728_01 (6) seagull.wav | toiletrolltube | CC0 1.0 | dev |
+| [178846](https://freesound.org/s/178846/) | plasticsack.wav | j1987 | CC0 1.0 | dev |
+| [188204](https://freesound.org/s/188204/) | Wooden chair, slide scrape on wood floor.wav | SpliceSound | CC0 1.0 | dev |
 | [189446](https://freesound.org/s/189446/) | Jet Plane Flyby.flac | qubodup | CC0 1.0 | dev |
 | [194698](https://freesound.org/s/194698/) | PieceofWoodonGlass01.wav | kingsrow | CC0 1.0 | dev |
 | [196567](https://freesound.org/s/196567/) | truck backup beeps | tambascot | CC0 1.0 | dev |
@@ -204,6 +221,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [349188](https://freesound.org/s/349188/) | Car Windshield Wipers | weaveofk | CC0 1.0 | dev |
 | [360497](https://freesound.org/s/360497/) | Office door | chrillz3r | CC0 1.0 | dev |
 | [362431](https://freesound.org/s/362431/) | basement Pravdi st. 24 160928_0260.wav | AlexanderChe | CC0 1.0 | dev |
+| [364734](https://freesound.org/s/364734/) | handle-tear-cardboard-box.wav | newagesoup | CC0 1.0 | dev |
 | [370189](https://freesound.org/s/370189/) | Stationary truck.wav | 238310 | CC0 1.0 | dev |
 | [371023](https://freesound.org/s/371023/) | Squeaking Chair.wav | theshuggie | CC0 1.0 | dev |
 | [377987](https://freesound.org/s/377987/) | Glass bottles in the box.WAV | 13GPanska_Gorbusinova_Anna | CC0 1.0 | dev |
@@ -235,6 +253,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [400112](https://freesound.org/s/400112/) | Natural Metal Coin Sound 4.wav | shnur_ | CC0 1.0 | dev |
 | [400115](https://freesound.org/s/400115/) | Natural Metal Coin Sound 1.wav | shnur_ | CC0 1.0 | dev |
 | [400385](https://freesound.org/s/400385/) | Squeaking | ziglover | CC0 1.0 | dev |
+| [400927](https://freesound.org/s/400927/) | Crackling of paper.mp3 | 150112 | CC0 1.0 | dev |
 | [401558](https://freesound.org/s/401558/) | SFX_Car_Engine_Outside_Start.wav | GiocoSound | CC0 1.0 | dev |
 | [401619](https://freesound.org/s/401619/) | Bottle Smash | Roxis_Boy | CC0 1.0 | dev |
 | [403546](https://freesound.org/s/403546/) | Shutter_Open_Close.wav | LamaMakesMusic | CC0 1.0 | eval |
@@ -251,6 +270,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [417992](https://freesound.org/s/417992/) | Water splash, emptying a bucket 8 | wormer2 | CC0 1.0 | dev |
 | [418009](https://freesound.org/s/418009/) | Dripping Faucet 2 | derjuli | CC0 1.0 | dev |
 | [418010](https://freesound.org/s/418010/) | Dripping Faucet 1 | derjuli | CC0 1.0 | dev |
+| [419471](https://freesound.org/s/419471/) | 15 - glass bottles.wav | 14G_Panska_Vagnerova_Adela | CC0 1.0 | dev |
 | [420469](https://freesound.org/s/420469/) | Rain.wav | glitterglass | CC0 1.0 | dev |
 | [420716](https://freesound.org/s/420716/) | ship horn very close | tierrafilm@gmail.com | CC0 1.0 | dev |
 | [421134](https://freesound.org/s/421134/) | Footstep_Metal_1.wav | GiocoSound | CC0 1.0 | dev |

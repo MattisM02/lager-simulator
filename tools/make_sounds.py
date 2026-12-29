@@ -154,7 +154,8 @@ HIGHER = {"gull": 5, "ui_rush": 5, "jack_answer": 5, "jack_stop": 5, "blinker": 
 # Seltenes und Schleifen werden OGG, das ist etwa ein Sechstel so groß.
 PLAIN = {"crate", "crate_put", "crate_wood", "step", "step_out", "step_wet", "step_spill", "joint", "drip", "brake", "clank", "wood",
          "put_box", "put_carton", "put_cans", "put_rolls", "put_sack", "put_shrink", "collapse", "impact", "carton", "rattle_hit",
-         "glass", "stair", "bottle_break"}
+         "glass", "stair", "bottle_break", "wobble",
+         "drop_carton", "put_empty", "put_glass", "drop_glass", "drop_box", "drop_crate", "drop_shrink", "drop_cans", "drop_sack", "put_pouch", "drop_pouch", "slide_carton", "slide_crate", "slide_foil"}
 
 
 def save(name, x, loop):
@@ -1252,6 +1253,127 @@ def jack_drive():
     return 0.6 * x / rms(x) + 0.5 * tone / rms(tone) + 0.45 * rolls / rms(rolls)
 
 
+# ---- Runde 6: Packungen fallen, prallen auf und rutschen ----
+
+# Echte Kartons, die auf den Boden fallen; Weinflaschen, die aneinanderstoßen; Dosen, die in eine Kiste fliegen; ein Plastiksack.
+FALLS = [(215473, 0.98), (215473, 4.67), (215472, 2.44), (215472, 6.83)]
+CLINKS = [(253337, 0.94), (253337, 1.87), (253337, 2.88), (253337, 5.3), (253337, 6.0), (253337, 9.77), (419471, 1.26), (419471, 5.17)]
+TINS = [(141680, 1.96), (141680, 3.76), (141680, 6.42), (141680, 9.65)]
+BAGS = [(178846, 2.03), (178846, 6.12), (178846, 8.16)]
+
+
+def clinks(count, spread, loud, k):
+    """Flaschen und Gläser stoßen im Karton aneinander, ohne zu brechen."""
+    picks = rng.permutation(len(CLINKS))
+    return [(0.012 + spread * rng.random()**1.6, loud * rng.uniform(0.5, 1), hit(*CLINKS[picks[i % len(CLINKS)]], 0.22, k * rng.uniform(0.92, 1.1), 700, 9000)) for i in range(count)]
+
+
+def drop_carton():
+    """Voller Karton knallt auf den Boden."""
+    for i, k in enumerate([1.0, 0.92, 1.06, 0.97]):
+        yield mix(0.6, (0.0, 0.9, hit(*FALLS[i], 0.5, 0.9 * k, 50)), (0.0, 0.55, thump(0.8 * k)), (0.02, 0.3, hit(*CARTON[i], 0.25, 0.8 * k, 200)))
+
+
+def put_empty():
+    """Leerer Karton: hohl und leicht, fast nur Pappe."""
+    for i, at in enumerate([0.27, 0.83, 1.27]):
+        k = [1.0, 1.1, 0.93][i]
+        yield mix(0.35, (0.0, 0.6, hit(364734, at, 0.2, 1.1 * k, 220, 8000)), (0.0, 0.5, hit(*CARTON[i + 3], 0.2, 1.35 * k, 260)), (0.0, 0.25, modes(0.12, [[210 * k, 0.7, 45], [390 * k, 0.4, 55]], 0.05)))
+
+
+def put_glass():
+    """Karton mit Flaschen oder Gläsern, abgesetzt: Pappe, dazu ein, zwei leise Klirrer."""
+    for i in range(4):
+        k = [1.0, 0.9, 1.08, 0.95][i]
+        yield mix(0.45, (0.0, 0.7, hit(*CARTON[i], 0.24, 0.85 * k, 80, 7000)), (0.0, 0.4, thump(0.95 * k)), *clinks(2, 0.06, 0.22, k))
+
+
+def drop_glass():
+    """Dasselbe hart: es klirrt durcheinander, aber nichts bricht."""
+    for i in range(4):
+        k = [1.0, 0.92, 1.07, 0.96][i]
+        yield mix(0.7, (0.0, 0.8, hit(*FALLS[(i + 1) % 4], 0.45, 0.95 * k, 60, 8000)), (0.0, 0.5, thump(0.85 * k)), *clinks(7, 0.2, 0.5, k))
+
+
+def drop_box():
+    """Getränkekasten fällt: Kunststoff schlägt auf, kippelt nach, die Flaschen scheppern."""
+    for i in range(3):
+        k = [1.0, 0.9, 1.1][i]
+        body = mix(0.3, (0.0, 0.8, hit(426266, DRAWER[i], 0.22, 0.6 * k, 80)), (0.0, 0.8, plastic(0.65 * k)), (0.0, 0.6, thump(0.75 * k)))
+        yield mix(0.8, (0.0, 0.9, body), (rng.uniform(0.13, 0.18), 0.4, speed(body, 1.15)), *clinks(8, 0.3, 0.45, 0.95 * k))
+
+
+def drop_crate():
+    """Leere oder volle Klappkiste aus Kunststoff schlägt auf und springt einmal nach."""
+    for i in range(4):
+        k = [1.0, 0.9, 1.1, 0.95][i]
+        body = mix(0.3, (0.0, 0.9, hit(426266, DRAWER[i + 1], 0.24, 0.72 * k, 90)), (0.0, 0.8, plastic(0.8 * k)), (0.0, 0.45, thump(0.85 * k)))
+        yield mix(0.65, (0.0, 0.9, body), (rng.uniform(0.11, 0.17), 0.35, speed(body, 1.2)), (rng.uniform(0.22, 0.28), 0.12, speed(body, 1.35)))
+
+
+def drop_shrink():
+    """Sechserpack Plastikflaschen prallt auf: dumpf, die Flaschen beulen, die Folie knistert."""
+    for i in range(3):
+        k = [1.0, 0.88, 1.12][i]
+        crackle = fade(unit(band(clip(388572, 2.4 + 0.9 * i, 0.4), 1200, 12000)), 0.004, 0.3)
+        dents = [(0.01 + 0.05 * j + rng.uniform(0, 0.03), 0.4 * 0.7**j, plastic(rng.uniform(0.9, 1.3) * k)) for j in range(4)]
+        yield mix(0.6, (0.0, 0.9, thump(0.9 * k)), (0.0, 0.5, hit(*CARTON[i], 0.2, 0.7 * k, 60, 2500)), (0.01, 0.35, crackle), *dents)
+
+
+def drop_cans():
+    """Tray mit Dosen knallt hin: Blech gegen Blech."""
+    for i in range(4):
+        k = [1.0, 0.93, 1.07, 0.97][i]
+        yield mix(0.65, (0.0, 0.8, hit(*TINS[i], 0.4, 0.9 * k, 90, 11000)), (0.0, 0.5, thump(0.9 * k)), (0.0, 0.45, hit(*FALLS[i], 0.3, k, 60, 5000)))
+
+
+def drop_sack():
+    """Schwerer Sack klatscht auf: dumpf und breit, der Inhalt rutscht nach."""
+    for i in range(3):
+        k = [1.0, 0.86, 1.13][i]
+        t = np.arange(int(0.5 * SR)) / SR
+        settle = unit(band(noise(0.5) * wander(len(t), 45, 0.8), 900, 6000)) * np.minimum(t / 0.04, 1) * np.exp(-t * 9)
+        yield mix(0.65, (0.0, 0.5, thump(0.85 * k, 0.8)), (0.0, 0.8, hit(*BAGS[i], 0.3, 0.7 * k, 60, 3500)), (0.02, 0.28, settle))
+
+
+def put_pouch():
+    """Beutel oder Folienpack: weich, es knistert kurz."""
+    for i, at in enumerate([1.2, 3.1, 4.6]):
+        k = [1.0, 1.1, 0.92][i]
+        yield mix(0.35, (0.0, 0.7, fade(unit(band(clip(400927, at, 0.25), 700, 12000)), 0.006, 0.18)), (0.0, 0.45, thump(1.4 * k)), (0.0, 0.2, hit(388650, 0.02, 0.15, k, 400, 6000)))
+
+
+def drop_pouch():
+    """Folienpack klatscht auf den Boden."""
+    for i, at in enumerate([3.6, 5.2, 6.3]):
+        k = [1.0, 0.9, 1.1][i]
+        yield mix(0.5, (0.0, 0.8, fade(unit(band(clip(400927, at, 0.4), 500, 12000)), 0.002, 0.3)), (0.0, 0.7, thump(1.05 * k)), (0.0, 0.5, hit(*BAGS[i], 0.25, 1.1 * k, 150, 6000)))
+
+
+def scrape(k, low, high, rough, steps):
+    """Reiben auf Beton: Rauschen, das ruckelt. Anfang und Ende weich, damit sich mehrere aneinanderreihen lassen."""
+    x = band(noise(0.55) * np.maximum(wander(int(0.55 * SR), steps, rough), 0.05), low * k, high * k)
+    return fade(unit(x), 0.09, 0.2)
+
+
+def slide_carton():
+    """Karton rutscht über den Boden."""
+    for i, k in enumerate([1.0, 0.85, 1.15]):
+        yield mix(0.55, (0.0, 0.8, scrape(k, 350, 3800, 0.7, 34)), (0.0, 0.3, fade(unit(band(clip(364734, 0.4 + 0.4 * i, 0.5), 250, 5000)), 0.09, 0.2)))
+
+
+def slide_crate():
+    """Kunststoff schabt über Beton, rauer und mit Körper."""
+    for i, k in enumerate([1.0, 0.88, 1.12]):
+        yield mix(0.55, (0.0, 0.7, scrape(k, 600, 6000, 0.95, 60)), (0.0, 0.5, fade(unit(band(speed(clip(188204, 4.0 + 2 * i, 0.6), 1.2 * k), 300, 3000)), 0.09, 0.2)))
+
+
+def slide_foil():
+    """Folie oder Beutel wischt über den Boden."""
+    for i, k in enumerate([1.0, 0.87, 1.14]):
+        yield mix(0.55, (0.0, 0.5, scrape(k, 900, 7000, 0.4, 24)), (0.0, 0.6, fade(unit(band(clip(388572, 3.0 + i, 0.5), 1200, 11000)), 0.09, 0.2)))
+
+
 SHOTS = [crate, crate_put, crate_wood, wood, pallet_up, pallet_down, pallet_rack, step, step_out, joint, brake, impact, clank, honk, hiss, shutter,
          far, far_beep, carton, glass, film, creak, collapse]
 SHOTS += [rattle_hit, step_wet, bird, gull, door_open, door_close, glass_door, locker_open, locker_close, clothes, punch_clock, coffee, car_door,
@@ -1259,6 +1381,8 @@ SHOTS += [rattle_hit, step_wet, bird, gull, door_open, door_close, glass_door, l
 SHOTS += [bottle_break, bottles_break, shards, spill, drip, fizz, step_spill, wheel_spill, sweep, bin_throw, bin_glass, scrub_key, squeegee, scrub_stop,
           put_carton, put_shrink, put_box, put_sack, put_cans, put_rolls, layer_full, wobble]
 SHOTS += [agree, typing, chair, lights_on, shift_bell, jack_answer, jack_stop]
+SHOTS += [drop_carton, put_empty, put_glass, drop_glass, drop_box, drop_crate, drop_shrink, drop_cans, drop_sack,
+          put_pouch, drop_pouch, slide_carton, slide_crate, slide_foil]
 UI = [ui_open, ui_close, ui_buy, ui_denied, ui_coin, ui_grip, ui_precise, ui_goal, ui_rush, ui_level]
 LOOPS = [meeting, bustle, car_inside, rain_car, wipers, blinker, jack_drive, scrub_motor, scrub_brush, scrub_vac, scrub_vac_wet, tank_drain, rattle, roll_wet, wind, crickets, canteen, office,
          motor, roll, roll_out, fork, sink, squeal, freewheel, whirr, diesel, beep, road, belt, fan, train, jet, rain, rain_roof, hall, horn]

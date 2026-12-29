@@ -11,7 +11,7 @@ const SILENT := "(&|\\^|\\$|%|@\\w+\\(|\\b(instance|collider|get_node\\w*|has_no
 		+ "|get_action\\w*|assert|push_\\w+|print\\w*|get_setting|get_environment|has_section_key|set_meta|get_meta|has_meta|add_theme_\\w+|get_theme_\\w+" \
 		+ "|_?sign_text|_?floor_text|_?wall_text|name :?=|compile|create_from_string|connect|emit_signal|add_task|contains)\\(?[^\"]*)$"
 ## Was in der Halle steht, bleibt deutsch: Das Lager steht in Deutschland. Auch Namen von Leuten, Firmen und Tasten im Code.
-const STAYS: Array[String] = ["Sauber fahren zahlt %s", "%d m ohne Anstoßen", "NORDHUB", "WA 3 EXPRESS", "Pick’n Pack", "Spielstand", "Baustelle", "EyeBlinkTop", "EyeBlinkBottom", "Eye", "MouthCorner", "Cheek", "InnerEyebrow", "OuterEyebrow", "ALPHA", "VERTEX.", "VERTEX +=", "Lager Simulator", "Lager ", "Version %s",
+const STAYS: Array[String] = ["Sauber fahren zahlt %s", "%d m ohne Anstoßen", "NORDHUB", "WA 3 EXPRESS", "Pick’n Pack", "Lager Simulator", "Lager ", "Version %s", "Spielstand", "Baustelle", "EyeBlinkTop", "EyeBlinkBottom", "Eye", "MouthCorner", "Cheek", "InnerEyebrow", "OuterEyebrow", "ALPHA", "VERTEX.", "VERTEX +=", "Lager Simulator", "Lager ", "Version %s",
 	"Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr", "Nele", "Sami", "Deutsch", "English", "WASD", "€/s", "Bold", "Medium", "TooltipPanel", "TooltipLabel"]
 ## Gemalte Schilder, Gebäude und Lkw stehen in Großbuchstaben unter warehouse/, die der Räume in rooms.gd.
 const PAINTED: Array[String] = ["res://scripts/warehouse", "res://scripts/day/rooms.gd"]
