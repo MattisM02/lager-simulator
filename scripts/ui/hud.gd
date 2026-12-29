@@ -217,6 +217,14 @@ func toggle_shop() -> void:
 		_update_menu()
 
 
+## Ein Wechsel im Personal kostet etwas: Die Personalseite geht auf, die Rolle ist gewählt, dort steht der Preis.
+func show_staff(role: StringName) -> void:
+	if not _shop.is_open:
+		toggle_shop()
+	if _shop.is_open:
+		_shop.show_remedy(StringName("rolle:%s" % role))
+
+
 func _input(event: InputEvent) -> void:
 	# Zuerst der Laden: Was in seine Suche getippt wird, darf nichts anderes auslösen.
 	if _shop.is_open and _shop.take_key(event):
