@@ -397,6 +397,7 @@ func leave() -> void:
 		vehicle.driver = null
 		vehicle.speed = 0.0
 		vehicle = null
+		spot.y = maxf(spot.y, Hall.ground_at(spot))
 		getting_off = false
 		_shape.set_deferred("disabled", false)
 		global_transform = Transform3D(Basis.IDENTITY, spot + Vector3.UP * 0.01)

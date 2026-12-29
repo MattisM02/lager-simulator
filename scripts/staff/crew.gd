@@ -287,7 +287,7 @@ func _watch_layout() -> void:
 	var now := [_game.hall.south, get_tree().get_node_count_in_group("stores")]
 	if now != _layout and not _game.hall.is_building:
 		_layout = now
-		_grid.scan(_game.hall.room_rect())
+		_grid.scan(_game.hall.floor_rect())
 
 
 func _order_of(index: int) -> Order:

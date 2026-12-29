@@ -259,7 +259,7 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	velocity = Vector3(motion.x, 0, motion.z) / delta
 	if velocity.length_squared() > 0.000001:
 		move_and_slide()
-		_rest_on_ground()
+		rest_on_ground()
 		if get_slide_collision_count() > 0:
 			var real := get_real_velocity().dot(-global_basis.z)
 			if absf(real) < absf(speed):
@@ -787,7 +787,7 @@ func _overlaps(shape: Shape3D, at: Transform3D) -> bool:
 
 ## Auf den Boden, auch auf der Auffahrt. Der Körper bleibt über dem höheren Ende, sonst eckt er an der Kante an;
 ## gezeigt wird das Fahrzeug so geneigt wie die Schräge.
-func _rest_on_ground() -> void:
+func rest_on_ground() -> void:
 	var forward := -global_basis.z * HALF_BASE
 	var front := Hall.ground_at(global_position + forward)
 	var rear := Hall.ground_at(global_position - forward)

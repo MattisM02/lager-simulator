@@ -167,6 +167,8 @@ func _show_open() -> void:
 		var from: float = lamp.get_meta("from")
 		var free := clampf((south - from) / (lamp.get_meta("to") - from), 0.0, 1.0)
 		lamp.light_energy = LAMP_ENERGY * lamp.get_meta("rows") * gleam * lerpf(DIMMED, 1.0, free)
+		# Danach richtet sich auch die goldene Welle, wenn sie wieder abklingt.
+		lamp.set_meta(&"energy", lamp.light_energy)
 
 
 ## Gestrichelte Linie quer durch die Halle, dahinter ist noch nichts freigeschaltet.
