@@ -22,6 +22,9 @@ const GLASS := Hall.OFFICE_GLASS
 ## Hier steht man am Schreibtisch, an der Tafel und oben an der Treppe.
 const DESK := Vector3(26.5, FLOOR, 3.6)
 const BOARD := Vector3(30.6, FLOOR, 3.4)
+## Vor dem Funkgerät am linken Ende des Schreibtischs, und die Mitte des Sideboards mit den Andenken.
+const RADIO := Vector3(26.3, FLOOR, 5.3)
+const TROPHIES := Vector3(28.8, FLOOR, WELL + 0.36)
 const LANDING := Vector3(25.4, FLOOR, -1.9)
 
 var _home: Entrance
@@ -52,6 +55,7 @@ func build() -> void:
 	_desk()
 	_board()
 	_corner()
+	_sideboard()
 	var things := _geo.instance(_up, "Things", true)
 	_home._fade(things, Layers.INDOOR)
 	_lamps()
@@ -266,6 +270,21 @@ func _corner() -> void:
 	_home._solid(Vector3(1.0, 1.2, 0.45), Vector3(30.8, FLOOR + 0.6, SOUTH - 0.36))
 	for spot: Vector3 in [Vector3(24.95, FLOOR, 8.5), Vector3(25.0, FLOOR, -0.75)]:
 		_plant(spot)
+
+
+## Sideboard vor dem Geländer, darauf die Andenken an die Meilensteine.
+func _sideboard() -> void:
+	var at := TROPHIES
+	_box(_wood, Vector3(2.5, 0.05, 0.44), at.x, 0.86, at.z, 0.0, 0.01)
+	_box(_dark, Vector3(2.42, 0.83, 0.38), at.x, 0.415, at.z, 0.0, 0.01)
+	for i in 4:
+		_box(_white, Vector3(0.57, 0.66, 0.012), at.x - 0.9 + i * 0.6, 0.47, at.z + 0.195, 0.0, 0.004)
+		_box(_steel, Vector3(0.1, 0.012, 0.02), at.x - 0.9 + i * 0.6, 0.74, at.z + 0.208)
+	_home._solid(Vector3(2.5, 0.9, 0.44), Vector3(at.x, FLOOR + 0.45, at.z))
+	var shown := Trophies.new(_home._game.progress)
+	shown.name = "Trophies"
+	shown.position = at + Vector3.UP * 0.885
+	_up.add_child(shown)
 
 
 func _plant(at: Vector3) -> void:

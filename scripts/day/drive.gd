@@ -1,16 +1,37 @@
 class_name Drive
 extends RefCounted
 ## Die Heimfahrt als reine Rechnung: Strecke, Ampeln, Verkehr und wie ruhig man fährt. Gelenkt wird von
-## selbst, man gibt Gas und bremst. Passieren kann nichts: Kurz vor knapp bremst das Auto allein, das kostet nur Ruhe.
+## selbst, man gibt Gas und bremst; ab und zu lässt sich etwas entscheiden (CHANCES). Passieren kann nichts: Kurz vor knapp bremst das Auto allein, das kostet nur Ruhe.
 ## Gebaut und gezeichnet wird in DriveScene, bedient in DriveView. Gleicher Tag, gleiche Fahrt.
 
 ## Was unterwegs los ist; jeden Tag eins davon. Dahinter steht der erste Tag, an dem es vorkommt.
 const EVENTS := {&"frei": 1, &"trecker": 2, &"bahn": 3, &"baustelle": 4, &"stau": 5}
+## Gelegenheiten unterwegs, mit einer Taste. Wer nicht will, fährt einfach vorbei.
+## text und sign: So steht es da. kind: So viele nette Gesten zählt es (Balance.DRIVE_KIND).
+const CHANCES := {
+	&"vorlassen": {"text": "Vorlassen", "sign": &"hand", "kind": 1},
+	&"ueberholen": {"text": "Überholen", "sign": &"pfeil", "kind": 0},
+	&"feldweg": {"text": "Feldweg nehmen", "sign": &"links", "kind": 0},
+	&"anhalten": {"text": "Anhalten", "sign": &"stern", "kind": 0},
+	&"winken": {"text": "Dem Zug winken", "sign": &"hand", "kind": 0},
+}
+## Wo man anhalten kann, und was man mitbringt. Alles davon steht danach auf dem eigenen Armaturenbrett.
+const STANDS := {
+	&"hofladen": {"name": "Hofladen", "gift": "Ein Kürbis fährt jetzt mit"}, &"eis": {"name": "Eis", "gift": "Der Eisbecher bleibt als Stifthalter"},
+	&"flohmarkt": {"name": "Flohmarkt", "gift": "Ein Wackelhund für 50 Cent"}, &"blumen": {"name": "Blumen", "gift": "Eine Sonnenblume für die Fahrt"},
+	&"fundkiste": {"name": "Zu verschenken", "gift": "Eine Quietscheente, geschenkt"},
+}
+## Seitlicher Versatz beim Überholen, auf dem Feldweg, in der Haltebucht
+const PASS_SIDE := -3.4
+const TRACK_SIDE := 6.4
+const BAY_SIDE := 3.6
 ## Abstand der Mitte der eigenen Spur von der Straßenmitte.
 const LANE := 1.75
 ## So lang ist ein Auto, und so viel Platz bleibt beim Anhalten.
 const CAR := 4.4
 const SPACE := 2.5
+## Was auf der Straße fährt, Häufiges öfter.
+const SORTS: Array[StringName] = [&"kombi", &"klein", &"limousine", &"klein", &"transporter", &"kombi", &"lkw"]
 ## So weit vor dem Ziel geht der Blinker an.
 const BLINK := 45.0
 
@@ -57,11 +78,35 @@ class Other:
 	## Dort biegt es ab und ist weg.
 	var leaves := INF
 	var braking := false
+	## Fährt erst los, wenn man so weit gekommen ist; sonst wäre es längst über alle Berge.
+	var starts := 0.0
+
+	## Welches Auto (CarModel.KINDS)
+	var sort := &"kombi"
 
 	func length() -> float:
-		return 6.5 if kind == &"trecker" else CAR
+		return CarModel.length_of(&"trecker" if kind == &"trecker" else sort)
 
 
+## Eine Gelegenheit: from bis to steht sie zur Wahl, at ist die Stelle, um die es geht.
+class Chance:
+	var kind := &""
+	var from := 0.0
+	var to := 0.0
+	var at := 0.0
+	var taken := false
+	var done := false
+	## Zeit, die noch läuft: Halt in der Bucht oder das Herausfahren des Vorgelassenen.
+	var left := 0.0
+	var what := &""
+
+
+var chances: Array[Chance] = []
+## Nette Gesten und was man unterwegs mitgenommen hat.
+var gestures := 0
+var found := &""
+## So weit steht der eigene Wagen neben seiner Spur, rechts positiv.
+var aside := 0.0
 var event := &"frei"
 ## [Anfang, Ende, Art, Tempo in m/s]; Art ist &"gewerbe", &"land", &"ort" oder &"einfahrt".
 var parts: Array[Array] = []
@@ -94,6 +139,7 @@ func _init(day: int) -> void:
 	_lay_road(dice)
 	_place_stops(dice)
 	_place_others(dice)
+	_place_chances(day)
 
 
 ## Neues kommt an seinem ersten Tag, danach wechselt es ohne Wiederholung von einem Tag zum nächsten.
@@ -131,6 +177,139 @@ func blinks() -> bool:
 	return at > length - BLINK
 
 
+## Wartet jemand darauf, vorgelassen zu werden? Dann steht er an dieser Stelle.
+func waiting() -> Chance:
+	for chance in chances:
+		if chance.kind == &"vorlassen":
+			return chance
+	return null
+
+
+# --- Gelegenheiten ------------------------------------------------------------------------------
+
+
+## Was gerade zur Wahl steht, oder null.
+func offered() -> Chance:
+	for chance in chances:
+		if not chance.taken and at >= chance.from and at <= chance.to and _fits(chance):
+			return chance
+	return null
+
+
+func _fits(chance: Chance) -> bool:
+	match chance.kind:
+		&"ueberholen":
+			var slow := _slow()
+			return slow != null and slow.at - at > 8.0 and slow.at - at < 45.0 \
+					and not others.any(func(other: Other) -> bool: return other.way < 0 and other.at > at - 5.0 and other.at < at + 230.0)
+		&"feldweg":
+			return others.any(func(other: Other) -> bool: return other.want == Balance.DRIVE_JAM and other.at > at and other.at < at + 60.0)
+		&"winken":
+			return stops.any(func(stop: Stop) -> bool: return stop.kind == &"bahn" and stop.state == Light.RED and stop.at - at < 45.0)
+	return true
+
+
+func take(chance: Chance) -> void:
+	if chance == null or chance.taken:
+		return
+	chance.taken = true
+	gestures += int(CHANCES[chance.kind].kind)
+	if chance.kind == &"winken":
+		chance.done = true
+
+
+func _slow() -> Other:
+	for other in others:
+		if other.kind == &"trecker":
+			return other
+	return null
+
+
+## Führt aus, was man gewählt hat. Gibt das Tempo zurück, das der Wagen dafür von selbst fährt, sonst −1.
+func _play(delta: float) -> float:
+	var wish := -1.0
+	var side := 0.0
+	for chance in chances:
+		if not chance.taken or chance.done:
+			continue
+		match chance.kind:
+			&"ueberholen":
+				var slow := _slow()
+				chance.done = slow == null or at > slow.at + 11.0
+				if not chance.done:
+					side = PASS_SIDE
+					wish = Balance.DRIVE_LAND
+			&"feldweg":
+				var beside := others.any(func(other: Other) -> bool: return other.want == Balance.DRIVE_JAM and other.at > at - 16.0 and other.at < at + 70.0)
+				chance.done = at > chance.at or not beside
+				if not chance.done:
+					side = TRACK_SIDE
+					wish = Balance.DRIVE_TRACK
+			&"anhalten":
+				if at > chance.at - 32.0:
+					side = BAY_SIDE
+				if at > chance.at - 6.0 and speed < 0.4:
+					chance.left -= delta
+					chance.done = chance.left <= 0.0
+					found = chance.what
+				wish = Balance.DRIVE_LAND
+			&"vorlassen":
+				wish = Balance.DRIVE_TOWN
+				# Erst wenn man wirklich wartet, traut sich der andere heraus.
+				if chance.left == Balance.DRIVE_LET and (speed > 4.0 or chance.at - at > 28.0):
+					continue
+				chance.left -= delta
+				if chance.left <= 0.0:
+					chance.done = true
+					var guest := _other(&"auto", chance.at + 3.0, Balance.DRIVE_TOWN, 1, length + 60.0)
+					guest.speed = 4.0
+	# Quer geht es nur so schnell, wie man auch vorwärts fährt.
+	aside = move_toward(aside, side, delta * minf(speed * 0.35, 3.2))
+	return wish
+
+
+## Halten vor dem, den man vorlässt, und in der Bucht.
+func _halts(from: float) -> PackedVector2Array:
+	var result := PackedVector2Array()
+	for chance in chances:
+		if chance.taken and not chance.done and chance.kind in [&"vorlassen", &"anhalten"]:
+			result.append(Vector2(chance.at - (9.0 if chance.kind == &"vorlassen" else 0.0) - from, 0.0))
+	return result
+
+
+## Steht beim Überholen oder auf dem Feldweg jemand nicht mehr im Weg?
+func _beside() -> bool:
+	return chances.any(func(chance: Chance) -> bool: return chance.taken and not chance.done and chance.kind in [&"ueberholen", &"feldweg"])
+
+
+func _place_chances(day: int) -> void:
+	var land := Vector2(parts[1][0], parts[1][1])
+	match event:
+		&"trecker":
+			_chance(&"ueberholen", land.x + 5.0, land.x + 150.0, 0.0)
+		&"stau":
+			_chance(&"feldweg", land.x + 20.0, land.x + 130.0, land.y - 34.0)
+		&"bahn":
+			_chance(&"winken", land.x, land.y, 0.0)
+		&"frei":
+			var stand := _chance(&"anhalten", land.x + 2.0, land.x + 95.0, land.x + 205.0)
+			stand.what = STANDS.keys()[day / 5 % STANDS.size()] if day >= EVENTS.size() else STANDS.keys()[0]
+			stand.left = Balance.DRIVE_STAND
+	# Im Dorf möchte oft jemand heraus, aber nicht, wenn die Fahrt schon lang genug ist.
+	if event == &"baustelle" or event in [&"trecker", &"stau"] and day / 5 % 2 == 0:
+		_chance(&"vorlassen", land.y + 40.0, land.y + 92.0, land.y + 134.0).left = Balance.DRIVE_LET
+
+
+func _chance(id: StringName, from: float, to: float, place: float) -> Chance:
+	var chance := Chance.new()
+	chance.kind = id
+	chance.from = from
+	chance.to = to
+	chance.at = place
+	chances.append(chance)
+	return chance
+
+
 ## Ort auf der Straße, so weit rechts der Mitte.
 func spot(place: float, side := 0.0) -> Transform3D:
 	var index := clampf(place, 0.0, points.size() - 1.001)
@@ -157,7 +336,12 @@ func step(delta: float, gas: float, brake: float) -> void:
 	for stop in stops:
 		stop.tick(delta, at)
 	_move_others(delta)
+	var chosen := _play(delta)
 	var wish := limit()
+	if chosen > 0.0:
+		# Was man gewählt hat, fährt der Wagen selbst; bremsen geht trotzdem.
+		wish = minf(chosen, maxf(wish, chosen if _beside() else 0.0))
+		gas = maxf(gas, 1.0)
 	# Vor einem Ortsschild oder der Einfahrt rollt es von selbst langsamer aus.
 	for part in parts:
 		if part[0] > at and part[3] < wish:
@@ -173,6 +357,8 @@ func step(delta: float, gas: float, brake: float) -> void:
 	var ahead := _ahead(at, CAR / 2, null)
 	var must := _need(ahead, speed)
 	helped = must > Balance.DRIVE_HELP
+	if chosen > 0.0 and must > Balance.DRIVE_COMFORT * 0.75:
+		force = minf(force, -must * 1.02)
 	if helped:
 		force = minf(force, -minf(must * 1.05, Balance.DRIVE_HELP_MOST))
 	var before := speed
@@ -198,9 +384,11 @@ func _ahead(from: float, front: float, me: Other) -> PackedVector2Array:
 			continue
 		result.append(Vector2(gap, 0.0))
 	for other in others:
-		if other != me and other.way > 0 and other.at > from and other.at < from + 90.0:
+		if other != me and other.way > 0 and not (me == null and (_beside() or aside < -1.6 or aside > 2.0)) and other.at > from and other.at < from + 90.0:
 			result.append(Vector2(other.at - other.length() / 2 - from - front - SPACE, other.speed))
-	if me and at > from and at < from + 60.0:
+	if me == null:
+		result.append_array(_halts(from))
+	if me and not _beside() and absf(aside) < 2.0 and at > from and at < from + 60.0:
 		result.append(Vector2(at - CAR / 2 - from - front - SPACE, speed))
 	return result
 
@@ -248,10 +436,11 @@ func _move_others(delta: float) -> void:
 		if other.way < 0:
 			other.at -= other.speed * delta
 			# Wer vorbei ist, kommt weiter vorn wieder: So bleibt der Gegenverkehr dünn, aber da.
-			if other.at < at - 40.0:
+			# Solange ein Trecker vor einem fährt, bleibt danach eine Lücke zum Überholen.
+			if other.at < at - 40.0 and not (_slow() and at < parts[1][1] - 60.0):
 				other.at += 420.0
 			continue
-		var wish := minf(other.want, limit(other.at))
+		var wish := minf(other.want, limit(other.at)) if at >= other.starts else 0.0
 		var force := clampf(wish - other.speed, -2.0, 1.7)
 		var ahead := _ahead(other.at, other.length() / 2, other)
 		var must := _need(ahead, other.speed)
@@ -260,7 +449,7 @@ func _move_others(delta: float) -> void:
 		other.braking = force < -0.8 or other.speed < 0.2
 		other.speed = clampf(other.speed + force * delta, 0.0, maxf(_cap(ahead), other.speed - 8.0 * delta))
 		other.at += other.speed * delta
-	others = others.filter(func(other: Other) -> bool: return other.way < 0 or other.at < minf(other.leaves, length - 14.0))
+	others = others.filter(func(other: Other) -> bool: return other.way < 0 or other.at < (other.leaves if other.leaves < INF and other.leaves > length else minf(other.leaves, length - 14.0)))
 
 
 # --- Strecke ------------------------------------------------------------------------------------
@@ -325,14 +514,14 @@ func _stop(kind: StringName, place: float, holds: bool, wait: float, trigger: fl
 
 func _place_others(dice: RandomNumberGenerator) -> void:
 	# Vor einem fährt noch jemand vom selben Parkplatz.
-	_other(&"auto", 34.0, 13.2, dice.randi_range(0, 5), parts[2][0] + 40.0).speed = 6.0
+	_other(&"auto", 34.0, 13.2, dice.randi_range(0, 5), parts[1][0] - 8.0 if event == &"trecker" else parts[2][0] + 40.0).speed = 6.0
 	var land: Vector2 = Vector2(parts[1][0], parts[1][1])
 	if event == &"trecker":
-		_other(&"trecker", land.x + 70.0, Balance.DRIVE_TRACTOR, 0, land.x + 215.0)
+		_other(&"trecker", land.x + 40.0, Balance.DRIVE_TRACTOR, 0, land.x + 165.0).starts = land.x - 45.0
 	elif event == &"stau":
 		for i in 5:
-			_other(&"auto", land.x + 95.0 + i * 11.0, Balance.DRIVE_JAM, dice.randi_range(0, 5), land.y - 80.0 + i * 11.0)
-	for i in 4:
+			_other(&"auto", land.x + 95.0 + i * 11.0, Balance.DRIVE_JAM, dice.randi_range(0, 5), land.y - 95.0 + i * 11.0).starts = land.x - 90.0
+	for i in 2 if event == &"trecker" else 4:
 		var other := _other(&"auto", 90.0 + i * 105.0 + dice.randf_range(-20.0, 20.0), 0.0, dice.randi_range(0, 5), INF)
 		other.way = -1
 		other.speed = 13.0
@@ -345,13 +534,16 @@ func _other(kind: StringName, place: float, want: float, look: int, leaves: floa
 	other.want = want
 	other.speed = want * 0.8
 	other.look = look
+	other.sort = SORTS[(look + int(place)) % SORTS.size()]
 	other.leaves = leaves
 	others.append(other)
 	return other
 
 
 ## Ruhige Fahrt: so viel legt der Tag drauf, 0 wenn es ruckelig war. earned: was der Tag eingebracht hat.
-static func bonus(how_calm: float, earned: int) -> int:
-	if how_calm < Balance.DRIVE_CALM:
+## kindness: Nette Gesten zählen auch dann, wenn es sonst geruckelt hat.
+static func bonus(how_calm: float, earned: int, kindness := 0) -> int:
+	if how_calm < 0.0:
 		return 0
-	return maxi(roundi(earned * Balance.DRIVE_BONUS), Balance.DRIVE_BONUS_LEAST)
+	var result := maxi(roundi(earned * Balance.DRIVE_BONUS), Balance.DRIVE_BONUS_LEAST) if how_calm >= Balance.DRIVE_CALM else 0
+	return result + maxi(roundi(earned * Balance.DRIVE_KIND), Balance.DRIVE_BONUS_LEAST) * kindness

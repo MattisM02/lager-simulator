@@ -137,6 +137,9 @@ func _ready() -> void:
 	_meeting.toggled.connect(_update_menu)
 	_game.day.stepped.connect(_hear_day)
 	_game.day.board_used.connect(toggle_shop)
+	_game.day.trophies_used.connect(func() -> void:
+		toggle_shop()
+		_shop.show_milestones())
 	_pause = PauseMenu.new(_game)
 	_root.add_child(_pause)
 	var photo := Photo.new(self)
@@ -165,7 +168,6 @@ func _ready() -> void:
 	_game.progress.leveled.connect(func(_level: int) -> void: _sounds.play(&"level"))
 	_game.progress.goal_reached.connect(func(_goal: Dictionary) -> void: _sounds.play(&"goal"))
 	_game.progress.milestone_reached.connect(func(_id: StringName, _tier: int) -> void: _sounds.play(&"goal"))
-	_game.rushed.connect(_notices.show_rush)
 	_game.demanded.connect(_notices.show_demand)
 	_game.progress.practice_leveled.connect(_notices.show_practice)
 	_game.progress.practice_leveled.connect(func(_title: String, _level: int) -> void: _sounds.play(&"goal"))
@@ -174,6 +176,7 @@ func _ready() -> void:
 	_game.demanded.connect(func(_good: StringName) -> void: _sounds.play(&"rush"))
 	_game.moved_in.connect(func() -> void: _notices.show_arrival(_game.progress))
 	_game.furnished.connect(_notices.show_fitting)
+	# Keine Meldung: Die Auftragskarte zeigt den Eilauftrag schon, mit Uhr und Lohn.
 	_game.rushed.connect(func(_order: Order) -> void: _sounds.play(&"rush"))
 	_shop.opened.connect(_sounds.play.bind(&"open"))
 	_shop.closed.connect(_sounds.play.bind(&"close"))
@@ -193,7 +196,7 @@ func show_message(text: String) -> void:
 ## Klang zu den Schritten des Tages.
 func _hear_day(what: StringName) -> void:
 	# Spind, Stempeluhr und Auto klingen selbst, von dort, wo sie stehen.
-	if what in [&"feierabend", &"ansage"]:
+	if what in [&"feierabend", &"ansage", &"funk"]:
 		_sounds.play(&"goal")
 
 
@@ -233,6 +236,9 @@ func _input(event: InputEvent) -> void:
 	elif _day.is_open:
 		if event.is_action_pressed("ui_accept") or event.is_action_pressed("interact"):
 			_day.proceed()
+			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("ui_up") or event.is_action_pressed("move_forward") and event is not InputEventJoypadMotion:
+			_day.switch_ride()
 			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("toggle_shop"):
 			get_viewport().set_input_as_handled()

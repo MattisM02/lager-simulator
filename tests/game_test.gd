@@ -924,6 +924,9 @@ func test_building_rain_comes_and_goes() -> void:
 	check(dry.call(truck.global_position + Vector3(0, 0, -6)), "Es regnet in den Lkw")
 	check(not dry.call(Vector3(0, 0, Hall.NORTH - 6)), "Der Hof bleibt trocken")
 	weather._left = 0.01
+	await _frames(3)
+	# Wie wolkig es danach ist, würfelt das Wetter; hier geht es um das Licht bei klarem Himmel.
+	weather.cover = 0.0
 	await _frames(int(Weather.GATHER * 60) + 60)
 	check(weather.rain == 0.0 and weather.wet > 0.5, "Nach dem Schauer ist der Hof sofort trocken: %.2f" % weather.wet)
 	check(is_equal_approx(_game.sun().light_energy, sun) and _game.environment().fog_light_color.is_equal_approx(fog), "Das Licht kommt nicht zurück")
@@ -983,10 +986,11 @@ func test_building_lights_change_at_night() -> void:
 		add_child(game)
 		await physics_frames(3)
 		check(Site.current == site, "Falscher Standort: %d" % Site.current)
-		var beams := game.find_children("Headlights*", "SpotLight3D", true, false)
+		var burning := func(light: Light3D) -> bool: return light.visible and light.light_energy > 0.0
+		var beams := game.find_children("Headlights*", "SpotLight3D", true, false).filter(burning)
 		check(beams.size() > 5 if site == 3 else beams.is_empty(), "Scheinwerfer am Standort %d: %d" % [site, beams.size()])
-		var floods := get_tree().get_node_count_in_group("floods")
-		var lanterns := get_tree().get_node_count_in_group("lanterns")
+		var floods := get_tree().get_nodes_in_group("floods").filter(burning).size()
+		var lanterns := get_tree().get_nodes_in_group("lanterns").filter(burning).size()
 		check(floods >= 4 and lanterns == 4 if site == 3 else floods + lanterns == 0,
 				"Außenlicht am Standort %d: %d Strahler, %d Laternen" % [site, floods, lanterns])
 		energy[site] = (get_tree().get_first_node_in_group("lamps") as Light3D).light_energy
@@ -1096,6 +1100,44 @@ func test_whole_first_crate_picks_the_right_order() -> void:
 	pallet.remove_crate(&"gurken")
 	check(Order.best_for(_game.orders, pallet) == small, "Der kleine Auftrag wird nicht erkannt")
 	pallet.queue_free()
+
+
+## Voller Wareneingang: „bestellen“ ginge nicht, also erst Platz schaffen und danach zurück zur angefangenen Palette.
+func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
+	await _start(true)
+	var order := _game.orders[0]
+	order.lines = {&"nektarinen": 3}
+	_game.orders.assign([order])
+	for pallet: Pallet in _pallets():
+		pallet.fresh = false
+		if &"nektarinen" in pallet.crates:
+			pallet.queue_free()
+	var jack := _vehicle("BT")
+	jack.grab(Pallet.create())
+	await physics_frames(3)
+	check(Guide.next_step(_game).get("key") == "Tab", "Ohne Ware wird bestellt: %s" % Guide.next_step(_game))
+	_player.rig.toggle_plan()
+	await _frames(90)
+	var bar := (_game.get_node("Hud") as Hud)._plan
+	check(bar._roll.get_global_rect().encloses((bar._goods[&"nektarinen"] as Control).get_global_rect()), "Die Kachel der fehlenden Ware ist nicht zu sehen")
+	_player.rig.toggle_plan()
+	await _frames(60)
+	for slot in _game.free_inbound_slots():
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.text == "Wareneingang voll: Gabelstapler holen und einlagern", "Voll: %s" % step)
+	var truck := _vehicle("Gabelstapler")
+	_player.enter(truck)
+	step = Guide.next_step(_game)
+	check(step.text == "Palette aufnehmen", "Auf dem Stapler: %s" % step)
+	truck.global_position = Vector3(-15, 0, -17.5)
+	truck.reset_physics_interpolation()
+	await physics_frames(2)
+	check(Guide.next_step(_game).at.z > -13.5, "Führt zu einer Palette in der hinteren Reihe, vor der eine andere steht: %s" % Guide.next_step(_game))
+	for pallet: Pallet in _pallets():
+		pallet.fresh = false
+	check(Guide.next_step(_game).text == "BT holen", "Danach geht es an der angefangenen Palette weiter: %s" % Guide.next_step(_game))
 
 
 func test_whole_guide_leads_through_an_order() -> void:
@@ -1901,8 +1943,9 @@ func test_hall_two_trucks_share_the_yard() -> void:
 func test_delivery_waits_for_the_truck() -> void:
 	await _start()
 	var truck := _game.hall.trucks[Hall.INBOUND_GATES.find(_game._inbound_gate(_game._free_inbound_slot()))]
-	truck.loads = Truck.CAPACITY
-	truck._leave()
+	for other: Truck in _game.hall.trucks.slice(0, Hall.INBOUND_GATES.size()):
+		other.loads = Truck.CAPACITY
+		other._leave()
 	var before := get_tree().get_node_count_in_group("pallets")
 	_game.order_goods(&"zitronen")
 	await physics_frames(int(Game.DELIVERY_TIME * 60) + 30)
@@ -4198,8 +4241,8 @@ func test_whole_fruit_shows_its_outside() -> void:
 
 
 func test_whole_cars_are_rounded() -> void:
-	for shape in 3:
-		var car := Grounds.car(Color.RED, false, shape)
+	for shape: StringName in [&"klein", &"limousine", &"kombi"]:
+		var car := CarModel.body(shape)
 		var nose := 0.0
 		var waist := 0.0
 		var count := 0
@@ -4209,14 +4252,14 @@ func test_whole_cars_are_rounded() -> void:
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 			for j in points.size():
-				if points[j].z < -2.05:
+				if points[j].z < CarModel.length_of(shape) / -2 + 0.15:
 					nose = maxf(nose, absf(points[j].x))
 				elif absf(points[j].z) < 0.3 and points[j].y < 0.9:
 					waist = maxf(waist, absf(points[j].x))
 				if not is_equal_approx(normals[j].length(), 1.0):
-					check(false, "Kaputte Normale in Modell %d: %s" % [shape, normals[j]])
+					check(false, "Kaputte Normale in Modell %s: %s" % [shape, normals[j]])
 					return
-		check(nose < waist - 0.08, "Nase %d so breit wie die Türen: %.2f, %.2f" % [shape, nose, waist])
+		check(nose < waist - 0.08, "Nase %s so breit wie die Türen: %.2f, %.2f" % [shape, nose, waist])
 		check(count < 13000, "%d Dreiecke für ein Auto" % count)
 
 

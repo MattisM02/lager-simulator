@@ -418,6 +418,12 @@ const DRIVE_TRAIN := 9.0
 const DRIVE_CALM := 0.7
 const DRIVE_BONUS := 0.02
 const DRIVE_BONUS_LEAST := 10
+## Unterwegs entschieden: Tempo auf dem Feldweg, Halt am Stand, so lange fährt ein Vorgelassener heraus,
+## und so viel vom Tagesverdienst bringt eine nette Geste.
+const DRIVE_TRACK := 11.0
+const DRIVE_STAND := 3.5
+const DRIVE_LET := 2.0
+const DRIVE_KIND := 0.01
 ## So lange vorher schlägt der Wegweiser den Auftrag vor: etwa so lange, wie man zum Packen braucht.
 const WINDOW_LEAD := 60.0
 
@@ -461,3 +467,12 @@ const LAND_SIDE := 0.2
 const LAND_TILT := deg_to_rad(12.0)
 ## Kommt eine Kiste geflogen, tritt das Personal ihr aus dem Weg: So weit (s) sieht es voraus.
 const DODGE_AHEAD := 0.35
+## So laut ist es in der Kantine: sonst und zur Mittagszeit.
+const CANTEEN_LEVEL := Vector2(0.16, 0.5)
+## Kleine Vorfälle (Incidents): Uhrzeiten, zu denen reihum einer beginnt, so viele Minuten wartet er, so lange
+## wirkt er nach. Dank in Geld ist ein Teil vom Verdienst des Vortags.
+const INCIDENT_STARTS: Array[float] = [8 * 60.0, 13 * 60.0, 9 * 60.0 + 15]
+const INCIDENT_WAITS := 105.0
+const INCIDENT_LASTS := 120.0
+const INCIDENT_THANKS := 0.03
+const INCIDENT_THANKS_LEAST := 15

@@ -137,11 +137,6 @@ func show_arrival(progress: Progress) -> void:
 			"reward": tr("%s Erlös") % Site.star_gain(progress.stars)})
 
 
-func show_rush(order: Order) -> void:
-	_queue({"glyph": &"antrieb", "number": "", "caption": "Eilauftrag", "title": tr("#%d zu WA %d") % [order.number, order.lane + 1],
-			"reward": "×2"})
-
-
 func show_practice(title: String, level: int) -> void:
 	_queue({"glyph": &"stufe", "number": str(level), "caption": "Fahrpraxis", "title": tr("%s: Stufe %d") % [tr(title), level],
 			"reward": tr("+%d %% Lohn") % roundi(Progress.PRACTICE_BONUS * (level - 1) * 100.0)})

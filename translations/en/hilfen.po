@@ -74,7 +74,7 @@ msgid "Reihe unterbrochen: noch +%s Erlös durch volle Reihen."
 msgstr "Row broken: still +%s revenue from full rows."
 
 msgid "Kein Lagerplatz frei"
-msgstr "No free storage slot"
+msgstr "No free storage spot"
 
 msgid "Reihe bauen"
 msgstr "Build row"
@@ -167,7 +167,7 @@ msgid "je Lagerplatz zurück. Er muss leer sein."
 msgstr "back per storage spot. It must be empty."
 
 msgid "Belegte Lagerplätze"
-msgstr "Storage slots in use"
+msgstr "Occupied storage spots"
 
 msgid "BT zu weit weg"
 msgstr "Pallet jack too far away"

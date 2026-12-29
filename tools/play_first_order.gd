@@ -66,7 +66,7 @@ var _try := -1
 var _idle := 0
 var _side := &"right"
 ## Wann man zuletzt festhing und wie oft kurz hintereinander.
-var _wedged := -1000
+var _wedged_at := -1000
 var _tight := 0
 var _tries := 0
 var _wait := 0
@@ -398,10 +398,10 @@ func _walk(step: Dictionary) -> void:
 	# Hilft das nicht, einen Schritt zurück: Zwischen Fahrzeug und Pfosten kommt man nur so wieder heraus.
 	if _stuck > 40:
 		_stuck = 0
-		_tight = _tight + 1 if _frame - _wedged < 300 + 40 * _tight else 0
+		_tight = _tight + 1 if _frame - _wedged_at < 300 + 40 * _tight else 0
 		# Jedes Mal weiter, sonst pendelt er ewig vor demselben Hindernis hin und her.
 		_aside = 60 + 30 * mini(_tight, 8)
-		_wedged = _frame
+		_wedged_at = _frame
 		_side = &"left" if _side == &"right" else &"right"
 		_jammed += 1
 		if _jammed % 4 == 0:
@@ -526,7 +526,13 @@ func _drive(step: Dictionary) -> void:
 			_tap(_hud._waypoint._key.text, 3)
 		return
 	# Fertig gepackt und unterwegs zum Tor: An der Palettenausgabe nichts mehr auf- oder absetzen.
-	if _strong() and (step.sign != &"verladen" or step.get("ready", false)):
+	# Eben eingelagert: Dieselbe Palette nimmt man nicht gleich wieder mit, wenn man eine leere will.
+	if _strong() and vehicle.load_pallet == null and step.text == "Leere Palette aufnehmen" and tr("Leere Palette") not in _hud._prompt_text.text:
+		_steer_to(_next_point(step.at), false)
+		return
+	# Eine leere Palette, die in einer Ausgabe stand, wollte man eben mitnehmen und nicht wieder hinstellen.
+	var starting: bool = step.good != &"" and vehicle.load_pallet != null and vehicle.load_pallet.crates.is_empty()
+	if _strong() and not starting and (step.sign != &"verladen" or step.get("ready", false)):
 		if absf(vehicle.speed) > 0.05 or step.sign == &"verladen" and _is_early():
 			_move(&"brake")
 		else:

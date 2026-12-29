@@ -41,8 +41,8 @@ const PAIRS: Array[Dictionary] = [
 const DAYS := {
 	&"normal": {"name": "Normaler Tag", "sign": &"", "after": 1, "effects": {}},
 	&"ernte": {"name": "Erntetag", "sign": &"palette", "after": 2, "effects": {&"store": 2.0, &"buy": 0.7}},
-	&"andrang": {"name": "Andrang", "sign": &"auftraege", "after": 5, "effects": {&"interval": 0.6, &"rush": 1.5}},
-	&"glas": {"name": "Schontag", "sign": &"haken", "after": 8, "effects": {&"clean": 1.25}},
+	&"andrang": {"name": "Andrang", "sign": &"auftraege", "after": 3, "effects": {&"interval": 0.6, &"rush": 1.5}},
+	&"glas": {"name": "Schontag", "sign": &"haken", "after": 7, "effects": {&"clean": 1.25}},
 	&"grosskunde": {"name": "Großkunde", "sign": &"verladen", "after": 11, "effects": {&"truck": 4.0}, "one_gate": true},
 	&"chefsache": {"name": "Chefsache", "sign": &"stufe", "after": 14, "effects": {&"own": 1.3, &"staff": 0.5}},
 	&"rekord": {"name": "Rekordtag", "sign": &"antrieb", "after": 17, "effects": {&"haste": 1.25}},
@@ -59,14 +59,14 @@ const DAYS := {
 	&"endspurt": {"name": "Endspurt", "sign": &"antrieb", "after": 50, "effects": {&"interval": 0.6, &"haste": 1.3}},
 	&"termine": {"name": "Termintag", "sign": &"fenster", "after": 53, "effects": {&"quirks": 2.5}, "quirk": &"fenster"},
 	&"gast_kreuz": {"name": "Zu Gast: Autobahnkreuz", "sign": &"ruhig", "after": 56, "effects": {}, "guest": 4},
-	&"allein": {"name": "Betriebsausflug", "sign": &"personal", "after": 60, "effects": {&"staff": 0.0, &"own": 2.0}},
-	&"notbesetzung": {"name": "Notbesetzung", "sign": &"personal", "after": 64, "effects": {&"staff": 0.3, &"interval": 0.7, &"own": 1.5}},
-	&"saison": {"name": "Hochsaison", "sign": &"serie", "after": 68, "effects": {&"interval": 0.5, &"rush": 2.0, &"truck": 3.0}},
-	&"stosszeit": {"name": "Stoßzeit am Tor", "sign": &"tor", "after": 72, "effects": {&"quirks": 2.5, &"truck": 3.0}, "quirk": &"fenster", "one_gate": true},
-	&"meister": {"name": "Meisterprüfung", "sign": &"ziel", "after": 76, "effects": {&"quirks": 2.5, &"own": 1.2}, "top": true},
-	&"doppelschicht": {"name": "Alles im Doppel", "sign": &"paar", "after": 80, "effects": {&"quirks": 2.5, &"own": 1.2, &"interval": 0.7}, "quirk": &"paar", "top": true},
-	&"raeumung": {"name": "Räumungsverkauf", "sign": &"einkauf", "after": 84, "effects": {&"buy": 0.4, &"store": 1.5}},
-	&"kunststueck": {"name": "Kunststück", "sign": &"stern", "after": 88, "effects": {&"quirks": 3.0, &"clean": 1.3, &"haste": 1.3}, "top": true},
+	&"allein": {"name": "Betriebsausflug", "sign": &"personal", "after": 59, "effects": {&"staff": 0.0, &"own": 2.0}},
+	&"notbesetzung": {"name": "Notbesetzung", "sign": &"personal", "after": 62, "effects": {&"staff": 0.3, &"interval": 0.7, &"own": 1.5}},
+	&"saison": {"name": "Hochsaison", "sign": &"serie", "after": 65, "effects": {&"interval": 0.5, &"rush": 2.0, &"truck": 3.0}},
+	&"stosszeit": {"name": "Stoßzeit am Tor", "sign": &"tor", "after": 68, "effects": {&"quirks": 2.5, &"truck": 3.0}, "quirk": &"fenster", "one_gate": true},
+	&"meister": {"name": "Meisterprüfung", "sign": &"ziel", "after": 72, "effects": {&"quirks": 2.5, &"own": 1.2}, "top": true},
+	&"doppelschicht": {"name": "Alles im Doppel", "sign": &"paar", "after": 76, "effects": {&"quirks": 2.5, &"own": 1.2, &"interval": 0.7}, "quirk": &"paar", "top": true},
+	&"raeumung": {"name": "Räumungsverkauf", "sign": &"einkauf", "after": 80, "effects": {&"buy": 0.4, &"store": 1.5}},
+	&"kunststueck": {"name": "Kunststück", "sign": &"stern", "after": 84, "effects": {&"quirks": 3.0, &"clean": 1.3, &"haste": 1.3}, "top": true},
 }
 
 ## Eigenheiten der Standorte, in der Reihenfolge von Site.LIST. effects wie bei den Tagen, beides malt sich mal.
@@ -164,11 +164,13 @@ func tick(delta: float) -> void:
 
 ## Dazu der Schwerpunkt aus der Ansage am Morgen (Briefing.FOCUS), als Faktoren.
 var focus := {}
+## Und was für kurze Zeit wirkt: Mittagessen und kleine Vorfälle (Incidents).
+var moment := {}
 
 
 ## Womit der heutige Tag, der Schwerpunkt und der Standort diesen Wert malnehmen.
 func effect(key: StringName) -> float:
-	return DAYS[today].effects.get(key, 1.0) * place(&"effects", {}).get(key, 1.0) * focus.get(key, 1.0)
+	return DAYS[today].effects.get(key, 1.0) * place(&"effects", {}).get(key, 1.0) * focus.get(key, 1.0) * moment.get(key, 1.0)
 
 
 ## Eine Angabe aus PLACES: für Site.LIST[index], ohne index für heute und hier.

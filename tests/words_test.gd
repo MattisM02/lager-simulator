@@ -179,7 +179,7 @@ func test_words_nothing_visible_slips_past_the_translation() -> void:
 	_check_marked(_hud, "Begrüßung")
 	_hud._welcome.hide()
 	_hud._notices.show_level(5, _game.progress)
-	_hud._notices.show_rush(_game.orders[0])
+	_hud._notices.show_practice("Gabelstapler", 3)
 	_game.message.emit(tr("Auftrag #%d verladen: +%s") % [9, Ui.euro(1500)])
 	await _frames(8)
 	_check_marked(_hud, "Meldungen")

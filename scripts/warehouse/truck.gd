@@ -12,6 +12,8 @@ const LIVERY := [
 ]
 ## So viele Aufträge passen hinein.
 const CAPACITY := 6
+## Europaletten nebeneinander in einer Reihe, wenn Ware kommt.
+const PER_ROW := 3
 const LENGTH := 16.0
 ## Zwei Punkte des Lkw laufen auf der Strecke: Achsen des Aufliegers und Lenkachse.
 const AXLES := 3.4
@@ -48,6 +50,8 @@ const HOSES: Array[Color] = [Color(0.7, 0.04, 0.03), Color(0.95, 0.7, 0.05), Col
 enum State { DOCKED, LEAVING, RETURNING, REVERSING }
 
 var state := State.DOCKED
+## Im Eingang: So viele Paletten der angefangenen Reihe stehen noch drin.
+var _row_left := 0
 var loads := 0
 
 var _freight: Array[Pallet] = []
@@ -76,8 +80,8 @@ var _backing: MeshInstance3D
 var _door := Node3D.new()
 var _closed := 0.0
 var _blinkers: Array[Array] = [[], []]
-## Scheinwerfer, nur an Standorten mit Nachtbetrieb.
-var _beam: SpotLight3D
+## Halterung der Scheinwerfer. Ob sie bei der Helligkeit brennen, weiß Daylight.
+var _beam: Node3D
 var _lit := 0.0
 var _blink_time := 0.0
 
@@ -257,16 +261,20 @@ func is_docked() -> bool:
 	return state == State.DOCKED
 
 
-## Eine Lieferung rollt heraus. Nach der letzten holt der Lkw neue Ware.
+## Eine Lieferung rollt heraus. Nach der letzten holt der Lkw neue Ware. Paletten stehen zu dritt nebeneinander, also
+## ist eine Reihe erst mit der dritten leer: Mit einer je Reihe stand ab dem fünften Kommissionierer das halbe Personal ohne Ware da.
 func unload() -> void:
-	loads += 1
-	if loads >= CAPACITY:
+	if _row_left == 0:
+		loads += 1
+		_row_left = PER_ROW
+	_row_left -= 1
+	if loads >= CAPACITY and _row_left == 0:
 		_wait = 8.0
 
 
 ## Voll beladen im Ausgang oder leer im Eingang: Dann geht hier bis zur Rückkehr nichts.
 func has_room() -> bool:
-	return is_docked() and loads < CAPACITY
+	return is_docked() and (loads < CAPACITY or _row_left > 0)
 
 
 ## Rollt eine Palette auf den nächsten Platz, vorn beginnend. Mit der letzten fährt der Lkw ab.

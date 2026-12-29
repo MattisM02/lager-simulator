@@ -350,6 +350,11 @@ func _fit_goods() -> void:
 func _open_needed() -> void:
 	if not is_visible_in_tree():
 		return
+	# Zuerst die Ware, zu der der Wegweiser schickt.
+	var step := Guide.next_step(_game) if _game.player else {}
+	if step.get("note", "") == "bestellen" and _goods.has(step.good):
+		show_good(step.good)
+		return
 	var there := _game.stock()
 	for order in _game.orders:
 		for good: StringName in order.lines:

@@ -365,10 +365,9 @@ static func earth(area: Rect2, color: Color, growth: float, rows := 1.0) -> Shad
 ## Laternen an der Ringstraße. Nachts leuchten sie.
 func _build_street_lamps() -> void:
 	const TALL := 7.2
-	var night: bool = Site.value("night")
 	var steel := Geo.material(Color(0.42, 0.44, 0.46), 0.5, 0.6)
 	var foot := Geo.textured("concrete", Color(0.62, 0.62, 0.6), 0.5)
-	var lens := Geo.material(Color(1.0, 0.86, 0.62), 0.3, 0.0, 6.0) if night else Geo.material(Color(0.85, 0.87, 0.88), 0.2)
+	var lens := Daylight.lens(Color(1.0, 0.86, 0.62), 6.0)
 	var body := _body()
 	for side: float in [-1.0, 1.0]:
 		var geo := Geo.new()
@@ -381,18 +380,16 @@ func _build_street_lamps() -> void:
 			geo.box(steel, Vector3(0.72, 0.09, 0.26), head, Vector3.ZERO, 0.03)
 			geo.box(lens, Vector3(0.56, 0.02, 0.18), head + Vector3.DOWN * 0.05)
 			Geo.collider(body, Vector3(0.22, 3.0, 0.22), at + Vector3.UP * 1.5)
-			if night:
-				# Eng genug, dass der Kegel vor der Hallenwand endet: Er wirft keinen Schatten.
-				_spot(head + Vector3.DOWN * 0.1, -90, 44, 14, Color(1.0, 0.82, 0.56))
+			# Eng genug, dass der Kegel vor der Hallenwand endet: Er wirft keinen Schatten.
+			_spot(head + Vector3.DOWN * 0.1, -90, 44, 14, Color(1.0, 0.82, 0.56))
 		geo.instance(self, "StreetLamps")
-	if night:
-		# Flutlicht von der Hallenwand auf den Hof
-		for x: float in [-15.0, 0.0, 15.0]:
-			_spot(Vector3(x, 6.6, Hall.NORTH - 0.8), -42, 62, 30, Color(0.95, 0.96, 1.0))
-		# Warmes Licht aus den Leuchten neben jedem Tor, an der Wand entlang nach unten
-		for x: float in Hall.INBOUND_GATES + Hall.outbound_gates():
-			for side: float in [-1.5, 1.5]:
-				_spot(Vector3(x + side, 4.4, Hall.NORTH - 0.75), -84, 50, 6.5, Color(1.0, 0.78, 0.5), 7.0)
+	# Flutlicht von der Hallenwand auf den Hof
+	for x: float in [-15.0, 0.0, 15.0]:
+		_spot(Vector3(x, 6.6, Hall.NORTH - 0.8), -42, 62, 30, Color(0.95, 0.96, 1.0))
+	# Warmes Licht aus den Leuchten neben jedem Tor, an der Wand entlang nach unten
+	for x: float in Hall.INBOUND_GATES + Hall.outbound_gates():
+		for side: float in [-1.5, 1.5]:
+			_spot(Vector3(x + side, 4.4, Hall.NORTH - 0.75), -84, 50, 6.5, Color(1.0, 0.78, 0.5), 7.0)
 
 
 ## Flutlichtmasten an Hof, Parkplatz und Aufliegerplatz: [Fuß, worauf sie zielen].
@@ -414,10 +411,9 @@ const ROAD_LAMPS := [
 func _build_road_lamps() -> void:
 	const TALL := 7.6
 	const REACH := 1.7
-	var night: bool = Site.value("night")
 	var steel := Geo.material(Color(0.4, 0.42, 0.44), 0.5, 0.6)
 	var head := Geo.material(Color(0.2, 0.21, 0.23), 0.5, 0.4)
-	var lens := Geo.material(Color(1.0, 0.88, 0.68), 0.3, 0.0, 10.0) if night else Geo.material(Color(0.85, 0.87, 0.88), 0.2)
+	var lens := Daylight.lens(Color(1.0, 0.88, 0.68), 10.0)
 	# Der Ausleger zeigt nach -Z
 	var geo := Geo.new()
 	geo.cylinder(steel, 0.13, 1.1, Vector3(0, 0.55, 0), Vector3.ZERO, 0.12, 14)
@@ -437,16 +433,14 @@ func _build_road_lamps() -> void:
 		lamp.rotation_degrees.y = spot[1]
 		add_child(lamp, true)
 		Geo.collider(body, Vector3(0.3, 3.0, 0.3), lamp.position + Vector3.UP * 1.5)
-		if night:
-			flood(lamp, Vector3(0, TALL + 0.1, -REACH), Vector3(0, -1, -0.12), 68.0, 20.0, Color(1.0, 0.84, 0.6), 13.0)
+		flood(lamp, Vector3(0, TALL + 0.1, -REACH), Vector3(0, -1, -0.12), 68.0, 20.0, Color(1.0, 0.84, 0.6), 13.0)
 
 
 func _build_masts() -> void:
 	const TALL := 12.0
-	var night: bool = Site.value("night")
 	var steel := Geo.material(Color(0.42, 0.44, 0.46), 0.5, 0.6)
 	var foot := Geo.textured("concrete", Color(0.62, 0.62, 0.6), 0.5)
-	var lens := Geo.material(Color(0.9, 0.95, 1.0), 0.3, 0.0, 9.0) if night else Geo.material(Color(0.85, 0.87, 0.88), 0.2)
+	var lens := Daylight.lens(Color(0.9, 0.95, 1.0), 9.0)
 	var body := _body()
 	for mast: Array in MASTS:
 		var at: Vector3 = mast[0]
@@ -465,8 +459,7 @@ func _build_masts() -> void:
 			geo.box(lens, Vector3(0.62, 0.4, 0.02), head + way.normalized() * 0.09, Vector3(tilt, turn, 0))
 		geo.instance(self, "Mast")
 		Geo.collider(body, Vector3(0.5, 3.0, 0.5), at + Vector3.UP * 1.5)
-		if night:
-			flood(self, top + way.normalized() * 0.3, way, 48.0, 46.0, Color(0.86, 0.92, 1.0), 30.0)
+		flood(self, top + way.normalized() * 0.3, way, 48.0, 46.0, Color(0.86, 0.92, 1.0), 30.0)
 
 
 ## Strahler ohne Schatten in eine beliebige Richtung. Weit weg wird er ausgeblendet.
@@ -483,16 +476,17 @@ static func flood(parent: Node3D, at: Vector3, way: Vector3, angle: float, reach
 	light.distance_fade_enabled = true
 	light.distance_fade_begin = 130.0
 	light.distance_fade_length = 30.0
+	Daylight.lamp(light)
 	parent.add_child(light)
 
 
-## Abblendlicht eines fahrenden Wagens. Nur nachts, sonst null.
-static func headlights(parent: Node3D, at: Vector3) -> SpotLight3D:
-	if not Site.value("night"):
-		return null
+## Abblendlicht eines fahrenden Wagens. Brennt mit den Hoflampen; ganz aus geht es über die Halterung.
+static func headlights(parent: Node3D, at: Vector3) -> Node3D:
+	var mount := Node3D.new()
+	mount.name = "HeadlightMount"
+	mount.position = at
 	var beam := SpotLight3D.new()
 	beam.name = "Headlights"
-	beam.position = at
 	beam.rotation_degrees.x = -7.0
 	beam.light_color = Color(1.0, 0.94, 0.82)
 	beam.light_energy = 9.0
@@ -503,8 +497,10 @@ static func headlights(parent: Node3D, at: Vector3) -> SpotLight3D:
 	beam.distance_fade_enabled = true
 	beam.distance_fade_begin = 90.0
 	beam.distance_fade_length = 20.0
-	parent.add_child(beam)
-	return beam
+	Daylight.lamp(beam)
+	mount.add_child(beam)
+	parent.add_child(mount)
+	return mount
 
 
 func _spot(at: Vector3, tilt: float, angle: float, reach: float, color: Color, energy := 16.0) -> void:
@@ -516,6 +512,7 @@ func _spot(at: Vector3, tilt: float, angle: float, reach: float, color: Color, e
 	light.spot_range = reach
 	light.spot_angle = angle
 	light.spot_attenuation = 0.8
+	Daylight.lamp(light)
 	add_child(light)
 
 
@@ -665,74 +662,6 @@ func _body() -> StaticBody3D:
 	body.collision_mask = 0
 	add_child(body)
 	return body
-
-
-## Pkw mit Front nach -Z. shape: 0 = Limousine, 1 = Kombi, 2 = Geländewagen.
-static func car(color: Color, wheels := true, shape := 0) -> ArrayMesh:
-	var paint := Geo.material(color, 0.24, 0.25)
-	var glass := Geo.material(Color(0.02, 0.028, 0.035), 0.06, 0.2)
-	var dark := Geo.material(Color(0.03, 0.03, 0.035), 0.7)
-	var chrome := Geo.material(Color(0.6, 0.62, 0.64), 0.3, 0.8)
-	# Wer fährt, hat Licht an.
-	var lamp := Geo.material(Color(0.95, 0.96, 1.0), 0.15, 0.0, 0.0 if wheels else 2.0)
-	var belt: float = [0.94, 0.95, 1.06][shape]
-	var roof: float = [1.44, 1.47, 1.68][shape]
-	var top_front: float = [-0.4, -0.45, -0.5][shape]
-	var top_back: float = [0.95, 1.62, 1.6][shape]
-	var foot_back: float = [1.75, 2.05, 2.0][shape]
-	var sill: float = [0.28, 0.28, 0.36][shape]
-	var geo := Geo.new()
-	var side := PackedVector2Array([Vector2(-2.12, sill), Vector2(-2.2, 0.56), Vector2(-2.08, belt - 0.18), Vector2(-1.1, belt),
-			Vector2(1.5, belt + 0.03), Vector2(2.12, belt - 0.01), Vector2(2.2, 0.62), Vector2(2.12, sill)])
-	for z: float in [1.34, -1.36]:
-		for i in range(0, 9):
-			var angle := PI * i / 8
-			side.append(Vector2(z + cos(angle) * 0.41, maxf(0.33 + sin(angle) * 0.41, sill)))
-		geo.cylinder(dark, 0.4, 1.42, Vector3(0, 0.34, z), Vector3(0, 0, 90))
-	geo.hull(paint, side, 1.8, Vector3.ZERO, 0.09, 0.13)
-	geo.hull(glass, [Vector2(-1.18, belt - 0.05), Vector2(top_front, roof - 0.04), Vector2(top_back, roof - 0.03), Vector2(foot_back, belt - 0.05)],
-			1.58, Vector3.ZERO, 0.08, 0.14)
-	geo.hull(paint, [Vector2(top_front - 0.06, roof - 0.07), Vector2(top_front + 0.1, roof), Vector2(top_back - 0.05, roof + 0.01),
-			Vector2(top_back + 0.1, roof - 0.09)], 1.46, Vector3.ZERO, 0.03, 0.06)
-	# Holme zwischen den Seitenscheiben
-	for z: float in [0.36] if shape == 0 else [0.36, 1.25]:
-		for x: float in [-1.0, 1.0]:
-			geo.box(paint, Vector3(0.02, roof - belt - 0.08, 0.09), Vector3(x * 0.787, (roof + belt) / 2 - 0.08, z))
-			# Oben folgt der Holm der Rundung zum Dach.
-			geo.box(paint, Vector3(0.02, 0.15, 0.09), Vector3(x * 0.752, roof - 0.085, z), Vector3(0, 0, x * 33))
-	geo.box(dark, Vector3(1.5, 0.14, 4.0), Vector3(0, sill + 0.02, 0))
-	geo.box(dark, Vector3(1.83, 0.1, 1.86), Vector3(0, sill + 0.03, 0), Vector3.ZERO, 0.02)
-	# Bug: unterer Einlass über die ganze Breite, Grill mit Chromleiste und Emblem, Nebelleuchten
-	geo.box(dark, Vector3(1.36, 0.17, 0.06), Vector3(0, 0.4, -2.15), Vector3.ZERO, 0.03)
-	geo.box(dark, Vector3(0.84, 0.15, 0.05), Vector3(0, 0.65, -2.17), Vector3.ZERO, 0.03)
-	geo.box(chrome, Vector3(0.8, 0.014, 0.02), Vector3(0, 0.665, -2.2))
-	geo.cylinder(chrome, 0.05, 0.02, Vector3(0, 0.665, -2.205), Vector3(90, 0, 0), -1.0, 14)
-	geo.box(dark, Vector3(1.3, 0.14, 0.05), Vector3(0, 0.38, 2.16), Vector3.ZERO, 0.02)
-	for z: float in [-2.215, 2.215]:
-		var high := 0.5 if z < 0.0 else 0.62
-		geo.box(Geo.material(Color(0.92, 0.92, 0.9), 0.5), Vector3(0.5, 0.11, 0.02), Vector3(0, high, z))
-		geo.box(Geo.material(Color(0.03, 0.12, 0.5), 0.5), Vector3(0.045, 0.11, 0.022), Vector3(signf(z) * -0.23, high, z))
-	for x: float in [-1.0, 1.0]:
-		# Scheinwerfer: dunkles Gehäuse, darin Linse und Tagfahrleiste
-		geo.box(dark, Vector3(0.42, 0.15, 0.12), Vector3(x * 0.65, 0.68, -2.105), Vector3(0, x * -8, x * 4), 0.04)
-		geo.box(lamp, Vector3(0.34, 0.022, 0.03), Vector3(x * 0.65, 0.628, -2.165), Vector3(0, x * -8, x * 4), 0.008)
-		for i in 2:
-			geo.cylinder(lamp, 0.042, 0.03, Vector3(x * (0.55 + i * 0.14), 0.7 + i * 0.01, -2.158 + i * 0.012), Vector3(90, 0, 0), -1.0, 12)
-		# Schwellerleiste und Zierleiste unter den Scheiben
-		geo.box(dark, Vector3(0.03, 0.09, 1.9), Vector3(x * 0.9, sill + 0.09, 0), Vector3.ZERO, 0.01)
-		geo.box(chrome, Vector3(0.012, 0.018, 2.4), Vector3(x * 0.84, belt + 0.02, 0.35))
-		geo.box(Geo.material(Color(0.5, 0.02, 0.02), 0.25), Vector3(0.38, 0.13, 0.08), Vector3(x * 0.63, 0.76, 2.13), Vector3(0, x * 8, 0), 0.02)
-		geo.box(paint, Vector3(0.2, 0.13, 0.12), Vector3(x * 0.95, belt + 0.05, -0.78), Vector3.ZERO, 0.04)
-		# Türfugen und Griffe
-		for z: float in [-0.62, 0.36, 1.0]:
-			geo.box(dark, Vector3(0.004, belt - sill - 0.22, 0.012), Vector3(x * 0.9, (belt + sill) / 2 + 0.03, z))
-		for z: float in [0.18, 0.86]:
-			geo.box(chrome, Vector3(0.03, 0.025, 0.15), Vector3(x * 0.905, belt - 0.14, z), Vector3.ZERO, 0.008)
-	geo.bend(_curve.bind(belt, roof))
-	if wheels:
-		for z: float in [1.34, -1.36]:
-			wheel_pair(geo, 0.33, 0.76, 0.22, Vector3(0, 0.33, z))
-	return geo.mesh_with_lods()
 
 
 ## Wölbt den kantigen Wagen: bauchige Seiten, runder Bug, gebogenes Dach, nach oben schmaler.

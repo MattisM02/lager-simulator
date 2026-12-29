@@ -4,7 +4,9 @@ extends Control
 
 signal toggled
 
-const CARD := Vector2(226, 138)
+## Höchstens so hoch wie die vollste Karte der Reihe: Darüber steht das Team.
+const CARD := Vector2(226, 64)
+const PAD := 13
 ## So lange nimmt eine neue Reihe Karten noch keine Taste an.
 const PATIENCE := 0.3
 
@@ -18,7 +20,10 @@ var _panel: PanelContainer
 var _title: Label
 var _cards: HBoxContainer
 var _rings: Array[Panel] = []
+## Tasten und Wort zum Wählen; bei nur einer Karte gibt es nichts zu wählen.
+var _choosing: Array[Control] = []
 var _second := false
+var _radio := false
 var _waited := 0.0
 
 
@@ -41,12 +46,14 @@ func _init(game: Game) -> void:
 	var hint := Ui.row(lines, 7)
 	hint.alignment = BoxContainer.ALIGNMENT_CENTER
 	for text: String in ["A", "D"]:
-		Ui.key(hint, text)
-	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Wählen"
+		_choosing.append(Ui.key(hint, text))
+	_choosing.append(Ui.label(hint, Ui.SMALL, Ui.MUTED))
+	(_choosing[2] as Label).text = "Wählen"
 	Ui.key(hint, "E")
 	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Ansagen"
 	hide()
 	_meeting.opened.connect(open)
+	game.day.radio_used.connect(open_radio)
 
 
 func open() -> void:
@@ -61,12 +68,35 @@ func open() -> void:
 	toggled.emit()
 
 
+## Über Funk: nur die Ansage, die laufende ist vorgewählt und lässt alles, wie es ist.
+func open_radio() -> void:
+	is_open = true
+	_second = true
+	_radio = true
+	ids = Briefing.focuses(_game.day.number, _game.crew.members().size())
+	if _game.day.focus not in ids:
+		ids[-1] = _game.day.focus
+	_title.text = "Neue Ansage für heute?"
+	_fill()
+	_pick(ids.find(_game.day.focus))
+	show()
+	_panel.modulate.a = 0.0
+	create_tween().tween_property(_panel, "modulate:a", 1.0, 0.2)
+	toggled.emit()
+
+
 func tick(delta: float) -> void:
 	_waited += delta
+	for i in _choosing.size():
+		# Am Gamepad ist beides derselbe Stick.
+		_choosing[i].visible = ids.size() > 1 and not (i == 1 and Pad.active)
 
 
 ## Tasten für Auswahl und Ansage. Wahr, wenn sie hier etwas bewirkt.
 func take_key(event: InputEvent) -> bool:
+	# Den Stick übersetzt Pad in einzelne Schritte; hier zählte jeder Zwischenwert.
+	if event is InputEventJoypadMotion:
+		return false
 	if event.is_action_pressed("move_left") or event.is_action_pressed("ui_left"):
 		_pick(picked - 1)
 	elif event.is_action_pressed("move_right") or event.is_action_pressed("ui_right"):
@@ -90,6 +120,13 @@ func choose(index: int) -> void:
 		return
 	is_open = false
 	hide()
+	if _radio:
+		_radio = false
+		if ids[index] != _game.day.focus:
+			_game.day.change_focus(ids[index])
+			_meeting.answer(ids[index])
+		toggled.emit()
+		return
 	_meeting.choose_focus(ids[index])
 	_game.day.open_shift(_meeting.choice, ids[index])
 	toggled.emit()
@@ -107,8 +144,13 @@ func _fill() -> void:
 		_cards.remove_child(card)
 		card.queue_free()
 	_rings.clear()
+	var high := CARD.y
 	for i in ids.size():
-		_cards.add_child(_card(i))
+		var card := _card(i)
+		_cards.add_child(card)
+		high = maxf(high, (card.get_child(0) as Control).get_combined_minimum_size().y)
+	for card: Button in _cards.get_children():
+		card.custom_minimum_size.y = high
 	_pick(0)
 
 
@@ -125,7 +167,7 @@ func _card(index: int) -> Button:
 	frame.set_anchors_preset(PRESET_FULL_RECT)
 	frame.mouse_filter = MOUSE_FILTER_IGNORE
 	for side: String in ["left", "right", "top", "bottom"]:
-		frame.add_theme_constant_override("margin_" + side, 13)
+		frame.add_theme_constant_override("margin_" + side, PAD)
 	button.add_child(frame)
 	var lines := Ui.column(frame, 3)
 	lines.mouse_filter = MOUSE_FILTER_IGNORE
@@ -137,9 +179,8 @@ func _card(index: int) -> Button:
 		head.add_child(sign)
 	Ui.label(head, Ui.BODY, Ui.TEXT, Ui.BOLD).text = data.name
 	var say := Ui.label(lines, Ui.SMALL, Ui.MUTED)
-	if _second:
-		say.text = tr(data.say)
-	else:
+	# Was die Wirkung schon sagt, steht nicht noch einmal da.
+	if not _second:
 		var extra := Briefing.extra(id)
 		say.text = tr(extra[0]) % tr(extra[1]) if "%s" in extra[0] else tr(extra[0])
 	say.visible = not say.text.is_empty()

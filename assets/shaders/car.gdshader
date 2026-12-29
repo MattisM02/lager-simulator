@@ -30,6 +30,8 @@ uniform vec2 ends = vec2(-2.2, 2.2);
 /** Unlackierter Kunststoff bis zu dieser Höhe. */
 uniform float skirt = 0.3;
 
+// Heller Dunst heißt Tag: Dann blendet eine Lampe nicht.
+global uniform vec4 haze;
 instance uniform vec4 coat : source_color = vec4(0.5, 0.5, 0.52, 1.0);
 /** Tempo der Räder: gerollte Strecke in m. */
 instance uniform float roll = 0.0;
@@ -292,8 +294,17 @@ void fragment() {
 		gloss = 0.0;
 	} else if (stuff == 12) {
 		color = vec3(0.6, 0.62, 0.64);
-		glow = vec3(1.0, 0.9, 0.7) * lights * 6.0;
+		glow = vec3(1.0, 0.9, 0.7) * lights * mix(6.0, 0.22, smoothstep(0.02, 0.12, haze.g));
 		rough = 0.1;
+	} else if (stuff == 13) {
+		vec2 check = step(0.5, fract(vec2(at.x + at.z, at.y) * 13.0));
+		color = mix(vec3(0.3, 0.05, 0.035), vec3(0.42, 0.38, 0.32), (check.x + check.y) * 0.4);
+		rough = 0.95;
+		gloss = 0.0;
+	} else if (stuff == 14) {
+		color = vec3(0.5, 0.27, 0.17);
+		rough = 0.6;
+		gloss = 0.2;
 	} else if (stuff == 6) {
 		// Reifen: Flanke matt, Lauffläche mit Rillen
 		float rim_away = length(at.yz - UV2);

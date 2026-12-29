@@ -1051,6 +1051,8 @@ func _show_emptied() -> void:
 
 ## Der Einkäufer bestellt, bis alle offenen Aufträge gedeckt sind und noch eine halbe Palette übrig bleibt.
 func _restock(there: Dictionary) -> void:
+	var short := {}
+	var asked := 0
 	for good in Goods.listed():
 		var wanted := 0
 		for order in orders:
@@ -1058,9 +1060,21 @@ func _restock(there: Dictionary) -> void:
 		# Regalware gibt es zu viel verschiedene, um alles vorzuhalten: nur, was schon da ist oder jemand will.
 		if wanted == 0 and Goods.is_pack(good) and not there.has(good):
 			continue
-		wanted += Goods.per_pallet(good) / 2
-		if there.get(good, 0) + Goods.per_pallet(good) * _reserved.values().count(good) < wanted \
-				and money >= delivery_price(good) and _free_inbound_slot() >= 0:
+		asked += 1
+		wanted += Goods.per_pallet(good) / 2 - there.get(good, 0) - Goods.per_pallet(good) * _reserved.values().count(good)
+		if wanted > 0:
+			short[good] = float(wanted) / Goods.per_pallet(good)
+	# Jede Ware höchstens ihren Anteil am Wareneingang: Sonst stehen dort drei Sorten, und alle Aufträge warten auf die vierte.
+	var most := maxi(Report.INBOUND_SLOTS / maxi(asked, 1), 1)
+	var placed := _reserved.values()
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.brings_bonus() and not pallet.crates.is_empty():
+			placed.append(pallet.crates[0])
+	# Was am meisten fehlt, zuerst: Sonst nimmt die erste Ware im Katalog der letzten jeden freien Platz weg.
+	var goods := short.keys()
+	goods.sort_custom(func(one: StringName, other: StringName) -> bool: return short[one] > short[other])
+	for good: StringName in goods:
+		if placed.count(good) < most and money >= delivery_price(good) and _free_inbound_slot() >= 0:
 			order_goods(good, false)
 
 
@@ -1308,24 +1322,35 @@ func _new_wave(count: int) -> void:
 	for order: Order in orders.slice(had + 1) if count > 1 else []:
 		if order.is_express() == lead.is_express():
 			order.lane = lead.lane
-	# Ein einzelner zeigt sich mit seiner Karte, erst mehrere auf einmal sind eine Meldung wert.
-	if orders.size() > had + 1:
-		message.emit(tr("%d neue Aufträge") % (orders.size() - had))
 
 
 ## quirky: vielleicht mit Besonderheit. Zu einer Doppelfuhre kommt der zweite Auftrag gleich mit.
 func _new_order(quirky := true) -> void:
 	_order_count += 1
-	var packs := _packs_there(stock())
-	var order := _draw_order(demand, packs)
+	var there := _packs_there(stock())
+	var order := _draw_order(demand, there)
 	orders.append(order)
 	if not quirky:
 		return
 	var open := orders.filter(func(other: Order) -> bool: return not other.quirks.is_empty()).size()
 	if progress.variety.dress(order, progress.stat(&"own"), open):
 		_order_count += 1
-		orders.append(_draw_order(demand, packs))
+		orders.append(_draw_order(demand, there))
 		progress.variety.join(order, orders[-1])
+
+
+## Neues und Schwereres sagt sich einmal an, jeder Tag am Anfang.
+func _announce_variety() -> void:
+	var variety := progress.variety
+	variety.appeared.connect(func(id: StringName) -> void:
+		message.emit("%s: %s" % [tr(Variety.QUIRKS[id].name), tr(Variety.QUIRKS[id].hint)]))
+	variety.grade_reached.connect(func(id: StringName, grade: int) -> void:
+		message.emit(tr("%s, Stufe %d: zahlt %s") % [tr(Variety.QUIRKS[id].name), grade + 1, Ui.times(Variety.QUIRKS[id].pay[grade])]))
+	variety.day_began.connect(func(id: StringName) -> void:
+		_show_storing_pay()
+		# In der Besprechung hat man ihn gerade selbst gewählt.
+		if id != &"normal" and not day.running:
+			message.emit(Variety.DAYS[id].name))
 
 
 func _draw_order(sure: StringName, there: Array[StringName]) -> Order:
@@ -1355,20 +1380,6 @@ func _think_ahead() -> void:
 		var listed := _listed_packs()
 		if listed:
 			_ahead.start(_order_count + 1, listed, _packs_there(stock()), rng.randi(), sure)
-
-
-## Neues und Schwereres sagt sich einmal an, jeder Tag am Anfang.
-func _announce_variety() -> void:
-	var variety := progress.variety
-	variety.appeared.connect(func(id: StringName) -> void:
-		message.emit("%s: %s" % [tr(Variety.QUIRKS[id].name), tr(Variety.QUIRKS[id].hint)]))
-	variety.grade_reached.connect(func(id: StringName, grade: int) -> void:
-		message.emit(tr("%s, Stufe %d: zahlt %s") % [tr(Variety.QUIRKS[id].name), grade + 1, Ui.times(Variety.QUIRKS[id].pay[grade])]))
-	variety.day_began.connect(func(id: StringName) -> void:
-		_show_storing_pay()
-		# In der Besprechung hat man ihn gerade selbst gewählt.
-		if id != &"normal" and not day.running:
-			message.emit(Variety.DAYS[id].name))
 
 
 ## Regalware, von der genug für einen Auftrag da ist.
@@ -1466,7 +1477,16 @@ func _roll_in(pallet: Pallet, slot: int) -> void:
 
 func _free_inbound_slot() -> int:
 	var free := free_inbound_slots()
-	return free[0] if free else -1
+	# Lieber an ein Tor, an dem gerade ein Lkw mit Ware steht: Am anderen hielte die Bestellung den Platz nur besetzt.
+	# Und erst den einen ganz ausladen, dann den anderen. Sonst sind beide zugleich unterwegs, und es kommt gar nichts.
+	var best := -1
+	var most := -1
+	for slot in free:
+		var truck := hall.trucks[Hall.INBOUND_GATES.find(_inbound_gate(slot))]
+		if truck.has_room() and truck.loads > most:
+			best = slot
+			most = truck.loads
+	return best if best >= 0 or free.is_empty() else free[0]
 
 
 func is_on_the_way(good: StringName) -> bool:
