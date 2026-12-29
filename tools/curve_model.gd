@@ -19,6 +19,8 @@ const PLAYERS := {
 }
 ## Woraus die Zeit für einen Auftrag besteht. Fahren wird mit Motoren kürzer, Gehen mit Schuhen, Greifen mit dem Tragegurt.
 const DRIVING := 0.45
+## Ein zweiter Stapel leerer Paletten steht zwischen den Toren: gemessen 57,0 statt 60,3 s je Auftrag.
+const SECOND_STACK := 57.0 / 60.3
 const WALKING := 0.3
 ## So viel der gemessenen Arbeit an der ersten Palette entfällt auf den Weg: Mit jeder Halle wird er länger.
 ## Gemessen mit tools/play_long.gd: Trotz Motoren und Schuhen blieb es in drei Läufen über zwei Stunden bei 100 bis 130 s.
@@ -27,16 +29,12 @@ const LONGER_WAY := 0.15
 ## Gemessen mit sieben Leuten, zehn Stufen Kundschaft und ohne Geldsorgen: 56 in zehn Minuten.
 const SUPPLY := 56.0 / 600.0
 ## Was man sich neben den Ausbauten einmal anschafft: Preis und ab welcher Lagerstufe der Spieler daran denkt.
-## planned: beschlossen, aber noch nicht im Spiel. Es kostet hier schon Geld, zählt aber nicht als Neues.
 const EXTRAS: Array[Dictionary] = [
 	{"id": &"halle_1", "price": Balance.EXTENSION_PRICE, "level": 4},
 	{"id": &"grosser_bt", "price": Balance.LONG_JACK.price, "level": 6},
-	{"id": &"ameise_rufen_1", "price": 6000, "level": 7, "planned": true},
 	{"id": &"halle_2", "price": Balance.EXTENSION_PRICE, "level": 8},
 	{"id": &"halle_3", "price": Balance.EXTENSION_PRICE, "level": 11},
-	{"id": &"ameise_rufen_2", "price": 25000, "level": 12, "planned": true},
 	{"id": &"halle_4", "price": Balance.EXTENSION_PRICE, "level": 14},
-	{"id": &"ameise_rufen_3", "price": 90000, "level": 17, "planned": true},
 ]
 ## Vorschläge, die es im Spiel nicht gibt, nur zum Durchrechnen mit curve.gd probe=<Name>. Je Standort einmal zu kaufen.
 ## store: so viel vom eigenen Einlagern fällt weg. supply: so viel mehr kommt durch den Wareneingang (geschätzt; mit
@@ -188,7 +186,7 @@ func income_per_minute() -> float:
 
 ## Ein eigener Auftrag samt allem, was währenddessen nebenher läuft.
 func _cycle() -> void:
-	var packing: float = _type.order * (DRIVING / progress.drive_factor() + WALKING / progress.walk_factor()
+	var packing: float = _type.order * SECOND_STACK * (DRIVING / progress.drive_factor() + WALKING / progress.walk_factor()
 			+ (1.0 - DRIVING - WALKING) / (1.0 + 0.25 * progress.count(&"tragen"))) * (1.0 + LONGER_WAY * _halls)
 	var storing: float = float(_type.store) / lerpf(1.0, progress.drive_factor() * progress.fork_factor(), 0.5)
 	if _has_trial:
@@ -387,7 +385,7 @@ func _shop() -> void:
 		return
 	if _extras < EXTRAS.size() and progress.level >= EXTRAS[_extras].level and money >= EXTRAS[_extras].price * 2.0:
 		money -= EXTRAS[_extras].price
-		_note("anschaffung %s" % EXTRAS[_extras].id, &"geplant" if EXTRAS[_extras].has("planned") else &"gross")
+		_note("anschaffung %s" % EXTRAS[_extras].id, &"gross")
 		_halls += int(String(EXTRAS[_extras].id).begins_with("halle"))
 		_extras += 1
 	if trial and not _has_trial and progress.level >= int(trial.level) and money >= float(trial.price) * float(_type.save):
@@ -416,7 +414,7 @@ static func wish(progress: Progress, money: float, save: float, seen: Dictionary
 	for id: StringName in Progress.UPGRADES:
 		if progress.is_open(id) and not seen.has("ausbau %s" % id) and progress.price(id) * save <= money:
 			return id
-	for id: StringName in [&"tragen", &"antrieb", &"schuhe", &"hydraulik"]:
+	for id: StringName in [&"tragen", &"antrieb", &"schuhe", &"hydraulik", &"ruf"]:
 		if progress.is_open(id) and progress.price(id) <= money * HANDY:
 			return id
 	return progress.best_buy(roundi(money), per_second)

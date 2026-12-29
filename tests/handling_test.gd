@@ -565,7 +565,7 @@ func test_handling_call_upgrade_waits_for_its_level() -> void:
 		check(progress.needed(&"ruf") == [7, 12, 17][step], "falsche Lagerstufe für Stufe %d" % (step + 1))
 		progress.level += 1
 		var before := _game.money
-		check(_game.buy_upgrade(&"ruf") and before - _game.money == [6000, 25000, 90000][step], "Stufe %d kostet %d" % [step + 1, before - _game.money])
+		check(_game.buy_upgrade(&"ruf") and before - _game.money == [1200, 5000, 25000][step], "Stufe %d kostet %d" % [step + 1, before - _game.money])
 	check(progress.is_maxed(&"ruf") and progress.is_unlocked(&"ruf"), "voll und gesperrt")
 
 
