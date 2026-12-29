@@ -39,6 +39,13 @@ var running := false
 var focus := &""
 var goal := 0
 var meeting: Meeting
+## Was man auf Heimfahrten mitgebracht hat (Drive.STANDS); steht auf dem Armaturenbrett.
+var gifts: Array[StringName] = []
+## Fährt man abends selbst? Wer die Fahrt überspringt, hat das für die nächsten Abende mit entschieden.
+var rides := true
+var incidents: Incidents
+## Die laufende Heimfahrt
+var _drive: Drive
 ## Wie lange die Taste zum Überspringen schon gehalten wird, 0 bis 1.
 var skipping := 0.0
 ## Zahlen vom Morgen und die Bilanz des Vortags.
@@ -57,6 +64,7 @@ func _init(game: Game) -> void:
 	name = "Day"
 	_game = game
 	meeting = Meeting.new(game)
+	incidents = Incidents.new(game)
 
 
 func _ready() -> void:
@@ -72,6 +80,7 @@ func _ready() -> void:
 		InputMap.action_add_event(&"skip_way", button)
 	_place = _game.entrance
 	add_child(meeting)
+	add_child(incidents)
 	_place.hall_door.allowed = func() -> bool: return phase != Phase.MORNING
 	if _before.is_empty():
 		_count()
@@ -143,6 +152,7 @@ func arrive() -> void:
 	focus = &""
 	goal = 0
 	_game.progress.variety.clocked = false
+	incidents.begin(number)
 	_count()
 	meeting.call_in()
 	_game.player.dress(false)
@@ -233,7 +243,7 @@ func _skip(delta: float) -> void:
 		return
 	skipping = 0.0
 	if phase == Phase.EVENING:
-		_go_home(false)
+		_go_home(rides)
 		return
 	# Die Ansage selbst macht man immer; mit zweimal Bestätigen ist sie fertig.
 	if phase == Phase.MORNING:
@@ -283,6 +293,11 @@ func _apply_focus() -> void:
 	_game.progress.variety.focus = Briefing.FOCUS[focus].effects if Briefing.FOCUS.has(focus) else {}
 
 
+## Was der Vortag eingebracht hat.
+func earned_before() -> int:
+	return _last.get(&"earned", 0)
+
+
 ## So viel ist vom Tagesziel geschafft.
 func reached_goal() -> int:
 	return Briefing.count(_game.progress, Briefing.FOCUS[focus].goal) - int(_before.get(Briefing.FOCUS[focus].goal, 0)) if focus != &"" else 0
@@ -319,8 +334,10 @@ func _stamp_out() -> void:
 func _go_home(ride := true) -> void:
 	phase = Phase.HOME
 	stepped.emit(&"heimfahrt")
-	if ride and not leaving.get_connections().is_empty():
-		leaving.emit(Drive.new(number))
+	_drive = null
+	if ride and rides and not leaving.get_connections().is_empty():
+		_drive = Drive.new(number)
+		leaving.emit(_drive)
 		return
 	for id: StringName in [&"keys", &"car_door", &"car_start"]:
 		Noises.play(_place, id, Entrance.CAR + Vector3.UP)
@@ -336,7 +353,11 @@ func come_home(calm := -1.0) -> void:
 		if bonus > 0:
 			_game.pay_goal(bonus)
 		result["goal"] = {"focus": focus, "done": done, "target": goal, "bonus": bonus}
-	var extra := Drive.bonus(calm, _game.progress.stat(&"earned") - int(_before.get(&"earned", 0)))
+	if _drive and calm < 0.0:
+		rides = false
+	if _drive and _drive.found != &"" and _drive.found not in gifts:
+		gifts.append(_drive.found)
+	var extra := Drive.bonus(calm, _game.progress.stat(&"earned") - int(_before.get(&"earned", 0)), _drive.gestures if _drive else 0)
 	if extra > 0:
 		_game.pay_goal(extra)
 		result["ride"] = extra
@@ -374,6 +395,9 @@ func _at_hand() -> Array:
 		for spot: Vector3 in [Entrance.MEN_LOCKER, Entrance.WOMEN_LOCKER]:
 			if _near(spot, REACH):
 				return ["E  Umziehen", _change.bind(spot)]
+	var errand := incidents.at_hand() if phase == Phase.WORK else []
+	if errand:
+		return errand
 	if phase == Phase.WORK and _near(Office.DESK, REACH):
 		return ["E  Planen", player.rig.toggle_plan]
 	if phase == Phase.WORK and _near(Office.BOARD - Vector3(0, 0, 1.4), REACH):
@@ -437,6 +461,10 @@ func way() -> Dictionary:
 		Phase.WORK:
 			if is_over() and not _has_work():
 				return _step("Ausstempeln", Entrance.CLOCK, &"uhr")
+			# Wer etwas angefangen hat, wird hingeführt; angeboten wird es nur am Ort.
+			var errand := incidents.way()
+			if errand:
+				return _step(errand[0], errand[1], errand[2])
 			if Entrance.covers(here):
 				return _step("Ins Lager", Entrance.HALL_SPOT, &"tuer")
 		Phase.MEETING:
@@ -466,7 +494,8 @@ func _step(text: String, at: Vector3, sign: StringName) -> Dictionary:
 
 
 func to_save() -> Dictionary:
-	return {"number": number, "phase": phase, "minutes": minutes, "changed": changed, "before": _before.duplicate(), "last": _last.duplicate(), "focus": focus, "goal": goal}
+	return {"number": number, "phase": phase, "minutes": minutes, "changed": changed, "before": _before.duplicate(), "last": _last.duplicate(), "focus": focus, "goal": goal,
+			"gifts": gifts.duplicate(), "rides": rides, "incidents": incidents.to_save()}
 
 
 ## Ältere Spielstände kennen keinen Tag: Sie beginnen mit einer Schicht am ersten.
@@ -481,6 +510,9 @@ func from_save(data: Dictionary) -> void:
 	if not Briefing.FOCUS.has(focus):
 		focus = &""
 	goal = data.get("goal", 0)
+	rides = data.get("rides", true)
+	gifts.assign((data.get("gifts", []) as Array).filter(func(id: Variant) -> bool: return Drive.STANDS.has(id)))
+	incidents.from_save(data.get("incidents", {}))
 	if _before.is_empty():
 		_count()
 	_said_end = minutes >= Balance.DAY_END
@@ -493,7 +525,7 @@ func from_save(data: Dictionary) -> void:
 ## Der Host schickt das, sooft er will; entschieden wird nur in open_shift(), _stamp_out() und go_on().
 func shared() -> Dictionary:
 	var variety := _game.progress.variety
-	return {"number": number, "minutes": minutes, "working": is_working(), "season": variety.day, "today": variety.today, "focus": focus, "goal": goal}
+	return {"number": number, "minutes": minutes, "working": is_working(), "season": variety.day, "today": variety.today, "focus": focus, "goal": goal, "incidents": incidents.to_save()}
 
 
 ## Beim Gast: übernimmt den Stand des Hosts. Beginnt dort die Schicht, beginnt sie hier auch.
@@ -503,6 +535,7 @@ func follow(state: Dictionary) -> void:
 		arrive()
 	minutes = state.minutes
 	goal = state.goal
+	incidents.from_save(state.get("incidents", {}))
 	if state.working and phase in [Phase.MORNING, Phase.MEETING]:
 		changed = true
 		_game.player.dress(true)

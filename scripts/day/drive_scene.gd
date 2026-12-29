@@ -30,6 +30,15 @@ var _dusk := 0.0
 var _rain: MeshInstance3D
 var _sway := Vector2.ZERO
 var _steer := 0.0
+var _aside := 0.0
+var _yaw := 0.0
+var _guest: Node3D
+var _thanks := 0.0
+## Blick zurück für die drei Spiegel: ein kleines Bild, das nur jedes dritte Mal neu gezeichnet wird.
+var _back: SubViewport
+var _back_eye := Camera3D.new()
+var _gifts: MeshInstance3D
+var _gifts_shown := -1
 
 
 func _init(game: Game, drive: Drive) -> void:
@@ -51,7 +60,9 @@ func _ready() -> void:
 	_build_land()
 	_build_stops()
 	_build_home()
+	DriveStands.build(self, _drive)
 	_build_car()
+	_build_mirrors()
 	_build_rain()
 	show_drive(0.0)
 
@@ -60,26 +71,33 @@ func _ready() -> void:
 
 
 func show_drive(delta: float) -> void:
-	var side := LANE + _drive.shift(_drive.at)
+	var side := LANE + _drive.shift(_drive.at) + _drive.aside
 	# Auf der Einfahrt steht der Wagen mittig.
 	side *= 1.0 - smoothstep(_drive.length - 12.0, _drive.length - 6.0, _drive.at)
 	var here := _drive.spot(_drive.at, side)
 	var ahead := _drive.spot(_drive.at + 4.0, side)
 	_car.transform = here
-	var turn := wrapf(ahead.basis.get_euler().y - here.basis.get_euler().y, -PI, PI) * 4.0 - (_drive.shift(_drive.at + 3.0) - _drive.shift(_drive.at)) * 0.7
+	var turn := wrapf(ahead.basis.get_euler().y - here.basis.get_euler().y, -PI, PI) * 4.0 - (_drive.shift(_drive.at + 3.0) - _drive.shift(_drive.at)) * 0.7 - clampf((_drive.aside - _aside) / maxf(delta, 0.001) * 0.16, -0.55, 0.55)
+	# Beim Ausweichen dreht sich auch der Wagen ein wenig.
+	_yaw = lerpf(_yaw, -(_drive.aside - _aside) / maxf(delta * maxf(_drive.speed, 3.0), 0.01), 1.0 - exp(-6.0 * delta))
+	_aside = _drive.aside
+	_car.transform.basis = here.basis.rotated(Vector3.UP, _yaw)
 	_steer = lerpf(_steer, clampf(turn, -2.4, 2.4), 1.0 - exp(-7.0 * delta))
 	_wheel.rotation.z = _steer
 	_needle.rotation.z = deg_to_rad(120.0 - _drive.speed * 3.6 * 2.0)
 	# Der Kopf nickt beim Bremsen und legt sich in die Kurve.
 	var push := clampf(_drive.push, -7.0, 4.0)
 	_sway = _sway.lerp(Vector2(-push * 0.012, _steer * _drive.speed * 0.002), 1.0 - exp(-6.0 * delta))
-	camera.position = EYE + Vector3(_sway.y * 0.6, sin(_drive.at * 1.9) * 0.0016 * minf(_drive.speed / 10.0, 1.0), push * 0.006)
+	camera.position = EYE + Vector3(_sway.y * 0.6, sin(_drive.at * 1.9) * (0.009 if _drive.aside > 5.0 else 0.0016) * minf(_drive.speed / 10.0, 1.0), push * 0.006)
 	camera.rotation = Vector3(-0.045 - _sway.x * 0.5, _steer * 0.12, -_sway.y * 0.5)
 	var time := Time.get_ticks_msec() / 1000.0
 	for i in 2:
 		_wipers[i].rotation.z = -1.32 * (0.5 - 0.5 * cos(fmod(time, 1.5) / 1.5 * TAU)) if _game.weather.rain > 0.15 else 0.0
-	_arrows[0].visible = _drive.blinks() and fmod(time, 0.8) < 0.4
+	_arrows[0].visible = (_drive.blinks() or _drive.aside > 0.3 and _drive.aside < 3.5) and fmod(time, 0.8) < 0.4
 	_show_others()
+	_show_guest()
+	_show_gifts()
+	_look_back()
 	for stop in _drive.stops:
 		_show_stop(stop, delta)
 
@@ -101,6 +119,25 @@ func _show_others() -> void:
 		if other not in _drive.others:
 			(_others[other] as Node3D).queue_free()
 			_others.erase(other)
+
+
+## Wer im Dorf aus der Seitenstraße will: wartet quer, fährt heraus und bedankt sich mit dem Warnblinker.
+func _show_guest() -> void:
+	var chance := _drive.waiting()
+	if chance == null:
+		return
+	if _guest == null:
+		var look := Drive.Other.new()
+		look.look = 1
+		_guest = _build_other(look)
+	_guest.visible = not chance.done
+	_guest.transform = DriveStands.guest_at(_drive, chance, 1.0 - chance.left / Balance.DRIVE_LET)
+	(_guest.get_node("Brakes") as Node3D).visible = chance.left == Balance.DRIVE_LET
+	if chance.done:
+		for other: Drive.Other in _others:
+			if other.leaves > _drive.length and other.leaves < INF:
+				_thanks += get_process_delta_time()
+				(_others[other].get_node("Brakes") as Node3D).visible = other.braking or _thanks < 3.0 and fmod(_thanks, 0.7) < 0.35
 
 
 func _show_stop(stop: Drive.Stop, delta: float) -> void:
@@ -133,7 +170,7 @@ func _build_light() -> void:
 	look.set_shader_parameter("stars", smoothstep(0.7, 1.0, _dusk))
 	sky.sky_material = look
 	air.sky = sky
-	air.ambient_light_energy = lerpf(0.5, 0.34, _dusk)
+	air.ambient_light_energy = lerpf(0.72, 0.62, _dusk)
 	air.ambient_light_color = Color(0.86, 0.8, 0.78).lerp(Color(0.5, 0.55, 0.8), _dusk)
 	air.fog_light_color = Color(0.86, 0.66, 0.47).lerp(Color(0.2, 0.2, 0.3), _dusk).lerp(Color(0.5, 0.52, 0.55), cloudy * 0.8)
 	air.fog_depth_begin = 60.0
@@ -190,7 +227,8 @@ func _strip(mat: Material, from: float, to: float, left: float, right: float, hi
 
 func _build_road() -> void:
 	var end := _drive.length - 17.0
-	var line := Geo.material(Color(0.82, 0.82, 0.78), 0.8)
+	# Die Farbe ist mit Glasperlen gemischt: Sie leuchtet auch im Dämmern noch etwas zurück.
+	var line := Geo.material(Color(0.92, 0.92, 0.88), 0.75, 0.0, lerpf(0.0, 0.22, _dusk))
 	var land: Array = _drive.parts[1]
 	_strip(Geo.asphalt(), 0.0, end, -HALF, HALF, 0.0)
 	# Hinter der eigenen Einfahrt geht die Straße geradeaus weiter.
@@ -203,7 +241,7 @@ func _build_road() -> void:
 	_strip(Geo.textured("concrete", Color(0.55, 0.54, 0.52), 0.6), end, _drive.length, -1.5, 1.5, 0.015, 1.0)
 	for side: float in [-1.0, 1.0]:
 		var edge := side * (HALF - 0.14)
-		_strip(line, land[0], land[1], edge - 0.06, edge + 0.06, 0.012)
+		_strip(line, land[0], land[1], edge - 0.09, edge + 0.09, 0.012)
 		# Bordstein und Gehweg, wo Häuser stehen
 		for town: Array in [_drive.parts[0], [_drive.parts[2][0], end + 60.0]]:
 			var paving := Geo.textured("concrete", Color(0.5, 0.49, 0.47), 0.8)
@@ -212,7 +250,7 @@ func _build_road() -> void:
 			_strip(Geo.material(Color(0.6, 0.6, 0.58), 0.9), town[0], stop, side * (HALF + 0.04) - 0.09, side * (HALF + 0.04) + 0.09, 0.11)
 	var place := 2.0
 	while place < end:
-		_strip(line, place, place + 3.0, -0.06, 0.06, 0.012, 1.5)
+		_strip(line, place, place + 3.0, -0.085, 0.085, 0.012, 1.5)
 		place += 7.0
 	for stop in _drive.stops:
 		_strip(line, stop.at, stop.at + 0.45, 0.15, HALF - 0.2, 0.013, 0.5)
@@ -307,7 +345,7 @@ func _build_village() -> void:
 		while place < end + 70.0:
 			var ahead := place > end - 20.0
 			# Rechts am Ende steht das eigene Haus.
-			if not (side > 0.0 and ahead):
+			if not (side > 0.0 and (ahead or DriveStands.needs(_drive, place))):
 				var where := _after(place, side * _dice.randf_range(12.5, 16.0))
 				where = Transform3D(where.basis.rotated(Vector3.UP, side * PI / 2 + PI), where.origin)
 				_house(geo, where, Vector3(_dice.randf_range(8.0, 11.0), _dice.randf_range(3.0, 5.4), _dice.randf_range(7.0, 8.5)), tones[_dice.randi() % tones.size()], roofs[_dice.randi() % 3])
@@ -346,6 +384,8 @@ func _build_land() -> void:
 	var place := from + 10.0
 	while place < to:
 		for side: float in [-1.0, 1.0]:
+			if side > 0.0 and DriveStands.needs(_drive, place):
+				continue
 			var post := _drive.spot(place, side * (HALF + 0.9))
 			var yaw := rad_to_deg(post.basis.get_euler().y)
 			geo.box(white, Vector3(0.12, 0.95, 0.09), post * Vector3(0, 0.47, 0), Vector3(0, yaw, 0), 0.02)
@@ -358,7 +398,7 @@ func _build_land() -> void:
 		var start := from + 15.0
 		while start < to - 30.0:
 			var stretch := minf(_dice.randf_range(60.0, 100.0), to - 10.0 - start)
-			var left := 9.0 if side > 0.0 else -75.0
+			var left := (10.8 if DriveStands.needs(_drive, start + stretch / 2) or DriveStands.needs(_drive, start) or DriveStands.needs(_drive, start + stretch) else 9.0) if side > 0.0 else -75.0
 			_strip(_field(crops[_dice.randi() % 4]), start, start + stretch, left, left + 66.0, -0.03, 6.0)
 			start += stretch + 6.0
 	# Heuballen
@@ -372,6 +412,8 @@ func _build_land() -> void:
 		var row := i < 34
 		var along := lerpf(from + 14.0, to - 10.0, i / 34.0) if row else _dice.randf_range(-40.0, _drive.length + 60.0)
 		var off := (1.0 if _dice.randf() < 0.5 else -1.0) * (_dice.randf_range(6.6, 7.6) if row else _dice.randf_range(34.0, 130.0))
+		if row and off > 0.0 and DriveStands.needs(_drive, along):
+			off += 6.5
 		var origin := _after(along, off).origin if along > 0.0 else _drive.spot(0.0) * Vector3(off, 0, -along)
 		if _is_free(origin, 6.0 if row else 24.0):
 			spots[_dice.randi() % 3].append(Transform3D(Basis(Vector3.UP, _dice.randf() * TAU).scaled(Vector3.ONE * _dice.randf_range(0.85, 1.35)), origin))
@@ -631,17 +673,15 @@ func _build_car() -> void:
 		geo.rod(cloth, 0.035, Vector3(x * 0.6, 1.47, -0.06), Vector3(x * 0.6, 1.5, 0.9), 8)
 		# Außenspiegel
 		geo.box(paint, Vector3(0.22, 0.15, 0.1), Vector3(x * 0.98, 0.99, -0.42), Vector3(0, x * -8, 0), 0.04)
-		_glass(geo, Vector2(0.18, 0.115), Vector3(x * 0.98, 0.99, -0.366), Vector3(-4, x * -8, 0))
 	geo.box(cloth, Vector3(1.3, 0.05, 0.4), Vector3(0, 1.5, 0.1), Vector3(-3, 0, 0), 0.02)
 	geo.box(cloth, Vector3(0.5, 0.025, 0.17), Vector3(-0.32, 1.462, -0.02), Vector3(20, 0, 0), 0.01)
 	# Mittelkonsole mit Radio und Lüftung
 	geo.box(dark, Vector3(0.24, 0.12, 0.02), Vector3(0.06, 0.93, -0.262), Vector3(-6, 0, 0), 0.006)
-	geo.box(Geo.material(Color(0.95, 0.55, 0.15), 0.5, 0.0, 0.9), Vector3(0.1, 0.028, 0.004), Vector3(0.06, 0.935, -0.25), Vector3(-6, 0, 0))
+	geo.box(Geo.material(Color(0.75, 0.38, 0.1), 0.5, 0.0, 0.35), Vector3(0.1, 0.028, 0.004), Vector3(0.06, 0.935, -0.25), Vector3(-6, 0, 0))
 	for x: float in [-0.7, 0.35, 0.62]:
 		geo.box(dark, Vector3(0.14, 0.08, 0.02), Vector3(x, 0.93, -0.258), Vector3(-6, 0, 0), 0.01)
 	# Innenspiegel mit Duftbaum, Zettel an der Scheibe
 	geo.box(dark, Vector3(0.24, 0.075, 0.03), Vector3(0.02, 1.4, -0.2), Vector3(-6, 14, 0), 0.02)
-	_glass(geo, Vector2(0.215, 0.058), Vector3(0.016, 1.4, -0.184), Vector3(-6, 14, 0))
 	geo.rod(dark, 0.0012, Vector3(0.02, 1.37, -0.2), Vector3(0.02, 1.33, -0.2), 4)
 	geo.box(Geo.material(Color(0.13, 0.24, 0.12), 0.9), Vector3(0.05, 0.075, 0.003), Vector3(0.02, 1.295, -0.2), Vector3(0, 20, 0), 0.001)
 	geo.box(Geo.material(Color(0.93, 0.88, 0.72), 0.9), Vector3(0.09, 0.002, 0.07), Vector3(0.36, 0.975, -0.4), Vector3(-4, 24, 0))
@@ -699,9 +739,9 @@ func _build_car() -> void:
 	var inner := OmniLight3D.new()
 	inner.position = Vector3(-0.2, 1.38, 0.1)
 	inner.light_color = Color(1.0, 0.86, 0.7)
-	inner.light_energy = lerpf(0.35, 0.22, _dusk)
+	inner.light_energy = lerpf(1.1, 0.75, _dusk)
 	inner.light_specular = 0.0
-	inner.omni_range = 1.1
+	inner.omni_range = 1.7
 	_car.add_child(inner)
 	if _dusk > 0.1 or _game.weather.rain > 0.2:
 		for x: float in [-0.6, 0.6]:
@@ -709,40 +749,86 @@ func _build_car() -> void:
 			beam.position = Vector3(x, 0.7, -2.2)
 			beam.rotation_degrees.x = -5.0
 			beam.light_color = Color(1.0, 0.93, 0.8)
-			beam.light_energy = 26.0 * maxf(_dusk, 0.35)
+			beam.light_energy = 40.0 * maxf(_dusk, 0.35)
 			beam.spot_range = 60.0
 			beam.spot_attenuation = 0.7
-			beam.spot_angle = 30.0
+			beam.spot_angle = 36.0
 			_car.add_child(beam)
 
 
-## Spiegel: zeigt nur Himmel, Horizont und Straße, wie sie hinter einem verschwinden.
-func _glass(geo: Geo, size: Vector2, at: Vector3, turn: Vector3) -> void:
-	var sky := Color(0.75, 0.62, 0.5).lerp(Color(0.3, 0.3, 0.42), _dusk).lerp(Color(0.42, 0.44, 0.47), _game.weather.rain * 0.8)
-	var basis := Basis.from_euler(turn * PI / 180.0)
-	var part := 0.0
-	for band: Array in [[0.55, sky], [0.12, sky * Color(0.35, 0.4, 0.3)], [0.33, Color(0.1, 0.1, 0.1).lerp(Color(0.02, 0.02, 0.025), _dusk)]]:
-		geo.box(Geo.material(Color(band[1], 1.0) * Color(0.9, 0.9, 0.9), 0.5, 0.0, 0.55), Vector3(size.x, size.y * band[0], 0.005),
-				at + basis * Vector3(0, size.y * (0.5 - part - band[0] / 2), 0), turn)
-		part += band[0]
+## Ein Spiegelglas. part: welcher Ausschnitt des Blicks zurück darauf zu sehen ist, seitenverkehrt wie im echten Spiegel.
+func _glass(size: Vector2, at: Vector3, turn: Vector3, part: Rect2) -> void:
+	var look := StandardMaterial3D.new()
+	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	look.albedo_texture = _back.get_texture()
+	look.albedo_color = Color(0.86, 0.88, 0.9)
+	look.uv1_scale = Vector3(-part.size.x, part.size.y, 1)
+	look.uv1_offset = Vector3(part.end.x, part.position.y, 0)
+	var pane := MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = size
+	quad.material = look
+	pane.mesh = quad
+	pane.position = at
+	pane.rotation_degrees = turn
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_car.add_child(pane)
+
+
+func _build_mirrors() -> void:
+	_back = SubViewport.new()
+	_back.size = Vector2i(512, 144)
+	_back.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(_back)
+	_back.add_child(_back_eye)
+	_back_eye.fov = 26.0
+	_back_eye.far = 260.0
+	_back_eye.current = true
+	for x: float in [-1.0, 1.0]:
+		_glass(Vector2(0.18, 0.115), Vector3(x * 0.98, 0.99, -0.362), Vector3(-4, x * -8, 0), Rect2(0.0 if x > 0.0 else 0.56, 0.0, 0.44, 1.0))
+	_glass(Vector2(0.215, 0.058), Vector3(0.016, 1.4, -0.181), Vector3(-6, 14, 0), Rect2(0.0, 0.04, 1.0, 0.92))
+
+
+func _look_back() -> void:
+	_back_eye.global_transform = _car.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 1.25, 2.4))
+	if Engine.get_process_frames() % 3 == 0:
+		_back.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## Mitbringsel auf dem Armaturenbrett: was der Tag schon weiß, und was gerade dazukam.
+func _show_gifts() -> void:
+	var have: Array[StringName] = _game.day.gifts.duplicate()
+	if _drive.found != &"" and _drive.found not in have:
+		have.append(_drive.found)
+	if have.size() == _gifts_shown:
+		return
+	_gifts_shown = have.size()
+	if _gifts:
+		_gifts.queue_free()
+	var geo := Geo.new()
+	for i in have.size():
+		DriveStands.gift(geo, have[i], Transform3D(Basis(Vector3.UP, deg_to_rad([-20, 15, -30, -8, -25][i % 5])), Vector3(0.0 + (i % 5) * 0.145, 0.955, -0.36 - (i % 2) * 0.06)))
+	_gifts = geo.instance(_car, "Gifts") if have else null
+	if _gifts:
+		_gifts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 ## Hände am Lenkrad, in Ärmeln der eigenen Jacke.
 func _build_hands() -> void:
-	var skin := Geo.material(Color(0.78, 0.56, 0.43), 0.65)
+	var skin := Geo.material(Color(0.66, 0.45, 0.34), 0.8)
 	var sleeve := Geo.material(Color(0.1, 0.13, 0.2), 1.0)
 	for side: float in [-1.0, 1.0]:
 		var geo := Geo.new()
 		var angle := deg_to_rad(90.0 - side * 68.0)
 		var grip := Vector3(cos(angle), sin(angle), 0) * 0.185
-		geo.sphere(skin, 0.036, grip + Vector3(0, 0, 0.02), Vector3(0.95, 1.35, 0.85), 14)
+		geo.sphere(skin, 0.03, grip + Vector3(side * 0.006, -0.002, 0.018), Vector3(0.8, 1.45, 0.75), 14)
 		for i in 4:
-			geo.sphere(skin, 0.0115, grip + Vector3(side * -0.006, -0.032 + i * 0.021, -0.02), Vector3(1.9, 0.92, 1.1), 10)
+			geo.sphere(skin, 0.0105, grip + Vector3(side * -0.004, -0.031 + i * 0.02, -0.012), Vector3(2.2, 0.88, 1.5), 10)
 		geo.sphere(skin, 0.0125, grip + Vector3(-side * 0.026, 0.022, 0.022), Vector3(1.0, 1.9, 1.0), 10)
 		var wrist := grip + Vector3(side * 0.012, -0.05, 0.05)
 		var elbow := grip + Vector3(side * 0.1, -0.24, 0.27)
-		geo.rod(skin, 0.026, grip + Vector3(0, -0.01, 0.02), wrist, 10)
-		geo.cylinder(sleeve, 0.052, wrist.distance_to(elbow), (wrist + elbow) / 2, _along(elbow - wrist), 0.036, 14)
+		geo.rod(skin, 0.021, grip + Vector3(0, -0.01, 0.02), wrist, 10)
+		geo.cylinder(sleeve, 0.042, wrist.distance_to(elbow), (wrist + elbow) / 2, _along(elbow - wrist), 0.03, 14)
 		geo.instance(_wheel, "Hand")
 
 

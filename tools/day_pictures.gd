@@ -50,7 +50,8 @@ func _initialize() -> void:
 	_run()
 
 
-## Die Heimfahrt mit einem ruhigen Fuß, alle fünf Sekunden ein Bild. tag=8 wählt den Tag, spaet fährt um 17:30, regen im Schauer.
+## Die Heimfahrt mit einem ruhigen Fuß, alle fünf Sekunden ein Bild. tag=8 wählt den Tag, spaet fährt um 17:30, regen im Schauer,
+## ja nimmt jede Gelegenheit wahr, von=20 bis=40 macht in diesen Sekunden jede Sekunde ein Bild.
 func _ride(game: Game, args: PackedStringArray) -> void:
 	for arg in args:
 		if arg.begins_with("tag="):
@@ -65,6 +66,14 @@ func _ride(game: Game, args: PackedStringArray) -> void:
 	game.day.phase = Day.Phase.EVENING
 	game.day._go_home()
 	var view := (game.get_node("Hud") as Hud)._day
+	var dense := Vector2.ZERO
+	for arg in args:
+		if arg.begins_with("von="):
+			dense.x = float(arg.get_slice("=", 1))
+		elif arg.begins_with("bis="):
+			dense.y = float(arg.get_slice("=", 1))
+	var offered := 0.0
+	var next := 0.5
 	var shot := 0
 	var worst := 0.0
 	var sum := 0.0
@@ -73,6 +82,9 @@ func _ride(game: Game, args: PackedStringArray) -> void:
 		var route := view.drive._drive
 		var need := route.need()
 		view.drive.pedals = Vector2(1.0, clampf(need / 5.0, 0.0, 1.0) if need > 1.0 else 0.0)
+		offered = offered + 1.0 / 60.0 if route.offered() else 0.0
+		if offered > 1.2 and "ja" in args:
+			view.drive.decide()
 		var start := Time.get_ticks_usec()
 		await process_frame
 		var spent := (Time.get_ticks_usec() - start) / 1000.0
@@ -80,7 +92,8 @@ func _ride(game: Game, args: PackedStringArray) -> void:
 		if frames > 60:
 			sum += spent
 			worst = maxf(worst, spent)
-		if view.drive and route.seconds >= shot * 5.0 + 0.5:
+		if view.drive and route.seconds >= next:
+			next += 1.0 if route.seconds >= dense.x and route.seconds < dense.y else 5.0
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(args[0].path_join("fahrt_%02d.png" % shot))
 			shot += 1

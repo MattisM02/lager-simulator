@@ -229,6 +229,9 @@ func _input(event: InputEvent) -> void:
 		if event.is_action_pressed("ui_accept") or event.is_action_pressed("interact"):
 			_day.proceed()
 			get_viewport().set_input_as_handled()
+		elif event.is_action_pressed("move_forward"):
+			_day.switch_ride()
+			get_viewport().set_input_as_handled()
 		elif event.is_action_pressed("toggle_shop"):
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("take_advice") and _plan.visible and _game.player.rig.is_plan() and not _shop.is_open:

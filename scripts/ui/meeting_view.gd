@@ -4,7 +4,9 @@ extends Control
 
 signal toggled
 
-const CARD := Vector2(226, 138)
+## Höchstens so hoch wie die vollste Karte der Reihe: Darüber steht das Team.
+const CARD := Vector2(226, 64)
+const PAD := 13
 ## So lange nimmt eine neue Reihe Karten noch keine Taste an.
 const PATIENCE := 0.3
 
@@ -107,8 +109,13 @@ func _fill() -> void:
 		_cards.remove_child(card)
 		card.queue_free()
 	_rings.clear()
+	var high := CARD.y
 	for i in ids.size():
-		_cards.add_child(_card(i))
+		var card := _card(i)
+		_cards.add_child(card)
+		high = maxf(high, (card.get_child(0) as Control).get_combined_minimum_size().y)
+	for card: Button in _cards.get_children():
+		card.custom_minimum_size.y = high
 	_pick(0)
 
 
@@ -125,7 +132,7 @@ func _card(index: int) -> Button:
 	frame.set_anchors_preset(PRESET_FULL_RECT)
 	frame.mouse_filter = MOUSE_FILTER_IGNORE
 	for side: String in ["left", "right", "top", "bottom"]:
-		frame.add_theme_constant_override("margin_" + side, 13)
+		frame.add_theme_constant_override("margin_" + side, PAD)
 	button.add_child(frame)
 	var lines := Ui.column(frame, 3)
 	lines.mouse_filter = MOUSE_FILTER_IGNORE
@@ -137,9 +144,8 @@ func _card(index: int) -> Button:
 		head.add_child(sign)
 	Ui.label(head, Ui.BODY, Ui.TEXT, Ui.BOLD).text = data.name
 	var say := Ui.label(lines, Ui.SMALL, Ui.MUTED)
-	if _second:
-		say.text = tr(data.say)
-	else:
+	# Was die Wirkung schon sagt, steht nicht noch einmal da.
+	if not _second:
 		var extra := Briefing.extra(id)
 		say.text = tr(extra[0]) % tr(extra[1]) if "%s" in extra[0] else tr(extra[0])
 	say.visible = not say.text.is_empty()

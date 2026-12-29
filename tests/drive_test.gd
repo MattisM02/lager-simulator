@@ -61,6 +61,33 @@ func test_the_same_day_is_the_same_ride() -> void:
 	check(one.event == two.event and is_equal_approx(one.seconds, two.seconds), "Tag 7 fährt sich zweimal verschieden")
 
 
+## Jede Gelegenheit annehmen: nie länger als gut eine Minute, niemand wird gerammt, und es bleibt abwechslungsreich.
+func test_choices_keep_the_ride_short_and_varied() -> void:
+	var seen := {}
+	var gifts := {}
+	for number in range(1, 41):
+		var drive := Drive.new(number)
+		while not drive.is_home() and drive.seconds < 100.0:
+			var offer := drive.offered()
+			if offer:
+				seen[offer.kind] = seen.get(offer.kind, 0) + 1
+				drive.take(offer)
+			var need := drive.need()
+			drive.step(1.0 / 60.0, 1.0, clampf(need / Balance.DRIVE_BRAKE, 0.0, 1.0) if need > 1.0 else 0.0)
+			for other in drive.others:
+				if absf(drive.aside) < 1.2 and other.way > 0:
+					check(absf(other.at - drive.at) > (other.length() + Drive.CAR) / 2 - 0.3, "Tag %d: Unfall bei %.0f m" % [number, drive.at])
+				elif drive.aside < -1.5 and other.way < 0:
+					check(absf(other.at - drive.at) > 12.0, "Tag %d: Gegenverkehr beim Überholen" % number)
+		check(drive.seconds <= 65.5, "Tag %d dauert mit allem %.0f s" % [number, drive.seconds])
+		check(drive.calm >= Balance.DRIVE_CALM, "Tag %d: Wer Ja sagt, verliert die Ruhe (%.2f)" % [number, drive.calm])
+		if drive.found != &"":
+			gifts[drive.found] = true
+	for kind: StringName in Drive.CHANCES:
+		check(seen.get(kind, 0) >= 4, "%s kommt in 40 Tagen nur %d-mal" % [kind, seen.get(kind, 0)])
+	check(gifts.size() >= 4, "Nur %d Mitbringsel in 40 Tagen" % gifts.size())
+
+
 func test_getting_into_the_car_shows_the_ride_and_enter_skips_it() -> void:
 	await _start()
 	var money := _game.money

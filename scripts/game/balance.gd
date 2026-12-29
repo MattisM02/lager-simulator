@@ -371,6 +371,12 @@ const DRIVE_TRAIN := 9.0
 const DRIVE_CALM := 0.7
 const DRIVE_BONUS := 0.02
 const DRIVE_BONUS_LEAST := 10
+## Unterwegs entschieden: Tempo auf dem Feldweg, Halt am Stand, so lange fährt ein Vorgelassener heraus,
+## und so viel vom Tagesverdienst bringt eine nette Geste.
+const DRIVE_TRACK := 11.0
+const DRIVE_STAND := 3.5
+const DRIVE_LET := 2.0
+const DRIVE_KIND := 0.01
 ## So lange vorher schlägt der Wegweiser den Auftrag vor: etwa so lange, wie man zum Packen braucht.
 const WINDOW_LEAD := 60.0
 
@@ -407,3 +413,10 @@ const DAY_GOAL_SHARE := 0.9
 const DAY_GOAL_BONUS := 0.1
 ## Zwischen diesen Uhrzeiten geht in die Kantine, wer gerade nichts zu tun hat.
 const DAY_LUNCH := Vector2(11 * 60 + 30, 12 * 60 + 15)
+## Kleine Vorfälle (Incidents): Uhrzeiten, zu denen reihum einer beginnt, so viele Minuten wartet er, so lange
+## wirkt er nach. Dank in Geld ist ein Teil vom Verdienst des Vortags.
+const INCIDENT_STARTS: Array[float] = [8 * 60.0, 13 * 60.0, 9 * 60.0 + 15]
+const INCIDENT_WAITS := 105.0
+const INCIDENT_LASTS := 120.0
+const INCIDENT_THANKS := 0.03
+const INCIDENT_THANKS_LEAST := 15

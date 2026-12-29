@@ -297,7 +297,45 @@ func test_holding_enter_skips_the_way() -> void:
 	_key(KEY_ENTER, true)
 	await physics_frames(roundi(Balance.DAY_SKIP * 60) + 10)
 	_key(KEY_ENTER, false)
-	check(_day.phase == Day.Phase.HOME and _view.is_open, "Der Heimweg lässt sich nicht überspringen")
+	check(_day.phase == Day.Phase.HOME and _view.drive != null, "Enter führt nicht ins Auto")
+	_key(KEY_ENTER, true)
+	await physics_frames(roundi(Balance.DAY_SKIP * 60) + 60)
+	_key(KEY_ENTER, false)
+	check(_view.is_open, "Die Fahrt lässt sich nicht überspringen")
+	# Das gilt auch für die nächsten Abende, bis man es in der Bilanz zurücknimmt.
+	check(not _day.rides and _view._again.visible, "Das Überspringen wird nicht gemerkt")
+	_view.is_open = false
+	_view._shade.hide()
+	_view.toggled.emit()
+	_day.phase = Day.Phase.EVENING
+	await physics_frames(5)
+	_key(KEY_ENTER, true)
+	await physics_frames(roundi(Balance.DAY_SKIP * 60) + 10)
+	_key(KEY_ENTER, false)
+	check(_day.phase == Day.Phase.HOME and _view.is_open and _view.drive == null, "Am nächsten Abend steht man wieder im Auto")
+	_tap(KEY_W)
+	await physics_frames(3)
+	check(_day.rides, "In der Bilanz lässt sich die Fahrt nicht zurückholen")
+
+
+func test_from_the_card_to_work_in_ten_seconds() -> void:
+	await _start()
+	_day.number = 2
+	_day._go_home(false)
+	await physics_frames(30)
+	var frames := 0
+	_view.proceed()
+	_key(KEY_ENTER, true)
+	while _day.phase != Day.Phase.MEETING and frames < 900:
+		await physics_frames(1)
+		frames += 1
+	_key(KEY_ENTER, false)
+	while not _day.is_working() and frames < 900:
+		await physics_frames(20)
+		_tap(KEY_ENTER)
+		frames += 20
+	check(frames < 600, "Von der Bilanz bis zur Arbeit %.1f s" % (frames / 60.0))
+	print("  Bilanz bis Arbeit: %.1f s" % (frames / 60.0))
 
 
 func test_the_day_is_saved_and_old_saves_still_load() -> void:

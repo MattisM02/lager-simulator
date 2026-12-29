@@ -21,12 +21,21 @@ var _drive: Drive
 var _scene: DriveScene
 var _calm: Meter
 var _teach: PanelContainer
+## Was gerade zur Wahl steht, und danach kurz, was daraus wurde.
+var _ask: PanelContainer
+var _ask_key: KeyCap
+var _ask_sign: Glyph
+var _ask_text: Label
+var _told := 0.0
 var _sounds := {}
 var _rest := 0.0
 var _owed := 0.0
 var _over := false
 var _used := Vector2.ZERO
 var _greeted := false
+var _thanked := false
+var _seen := &""
+var _news := ""
 
 
 func _init(game: Game, drive: Drive) -> void:
@@ -95,6 +104,19 @@ func _build_hud() -> void:
 	for entry: Array in [["W", "Gas"], ["S", "Bremse"]]:
 		Ui.key(keys, entry[0])
 		Ui.label(keys, Ui.SMALL, Ui.MUTED).text = entry[1]
+	var middle := CenterContainer.new()
+	middle.mouse_filter = MOUSE_FILTER_IGNORE
+	Ui.place(middle, PRESET_CENTER_BOTTOM, Rect2(-300, -Ui.MARGIN - 38 - Ui.GAP - 48, 600, 48))
+	add_child(middle)
+	_ask = Ui.panel(middle, Ui.glass(12))
+	_ask.mouse_filter = MOUSE_FILTER_IGNORE
+	var ask := Ui.row(_ask, 9)
+	_ask_key = Ui.key(ask, "E")
+	_ask_sign = Glyph.new(&"hand", 22)
+	_ask_sign.size_flags_vertical = SIZE_SHRINK_CENTER
+	ask.add_child(_ask_sign)
+	_ask_text = Ui.label(ask, Ui.BODY, Ui.TEXT, Ui.BOLD)
+	_ask.hide()
 
 
 func _shot(id: StringName, volume := 0.0, pitch := 1.0) -> void:
@@ -137,6 +159,8 @@ func _process(delta: float) -> void:
 		while _owed >= STEP:
 			_owed -= STEP
 			_drive.step(STEP, gas, brake)
+		if Input.is_action_just_pressed(&"interact"):
+			decide()
 		if Input.is_action_just_pressed(&"horn"):
 			_honk()
 		skipping = minf(skipping + delta / Balance.DAY_SKIP, 1.0) if Input.is_action_pressed(&"skip_way") else 0.0
@@ -145,8 +169,9 @@ func _process(delta: float) -> void:
 	_scene.show_drive(delta)
 	_calm.show_value(_drive.calm)
 	_calm.color = Ui.MONEY if _drive.calm >= Balance.DRIVE_CALM else Ui.MUTED
+	_show_ask(delta)
 	# Wer das Gas noch nicht gefunden hat, sieht die Tasten weiter.
-	_teach.visible = _used.x < 0.1 or _drive.seconds < TEACH and _used.y < 0.1
+	_teach.visible = not _ask.visible and (_used.x < 0.1 or _drive.seconds < TEACH and _used.y < 0.1)
 	var rain := _game.weather.rain
 	_hear(&"car_inside", 0.35 + _drive.speed / Balance.DRIVE_LAND * 0.65, 0.78 + _drive.speed / Balance.DRIVE_LAND * 0.42)
 	_hear(&"rain_car", rain)
@@ -158,14 +183,55 @@ func _process(delta: float) -> void:
 			_finish(true)
 
 
+## Die Gelegenheit ergreifen, die gerade dasteht.
+func decide() -> void:
+	var chance := _drive.offered()
+	if chance == null:
+		return
+	_drive.take(chance)
+	if chance.kind == &"winken":
+		_tell("Der Lokführer hupt zurück")
+		_answer(0.7, -9.0, 0.55)
+
+
+func _show_ask(delta: float) -> void:
+	_told = maxf(_told - delta, 0.0)
+	if _drive.found != _seen:
+		_seen = _drive.found
+		_tell(Drive.STANDS[_seen].gift)
+	for chance in _drive.chances:
+		if chance.kind == &"vorlassen" and chance.done and not _thanked:
+			_thanked = true
+			_tell("Danke!")
+			_answer(0.5, -15.0, 1.18)
+	var offer := _drive.offered() if not _over else null
+	if offer:
+		_ask_text.text = Drive.CHANCES[offer.kind].text
+		_ask_sign.id = Drive.CHANCES[offer.kind].sign
+	_ask_key.visible = offer != null
+	_ask_sign.visible = offer != null
+	_ask.visible = offer != null or _told > 0.0
+	if offer == null and _told > 0.0:
+		_ask_text.text = _news
+
+
+func _tell(text: String) -> void:
+	_news = text
+	_told = 3.0
+
+
+func _answer(wait: float, volume: float, pitch: float) -> void:
+	await get_tree().create_timer(wait).timeout
+	_shot(&"honk", volume, pitch)
+
+
 ## Wer vorn fährt, kennt einen und hupt zurück.
 func _honk() -> void:
 	_shot(&"honk", -6.0)
 	if _greeted:
 		return
 	_greeted = true
-	await get_tree().create_timer(0.8).timeout
-	_shot(&"honk", -15.0, 1.18)
+	_answer(0.8, -15.0, 1.18)
 
 
 func _finish(whole: bool) -> void:
