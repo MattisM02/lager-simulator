@@ -74,7 +74,7 @@ const CATALOG := {
 }
 
 ## Damit fängt das Regallager an; danach kommt aus jeder Gruppe reihum eine dazu.
-const FIRST: Array[StringName] = [&"mehl", &"rotwein", &"wasser", &"penne", &"milch", &"muesli", &"toastbrot", &"toilettenpapier"]
+const FIRST: Array[StringName] = [&"mehl", &"rotwein", &"wasser", &"penne", &"milch", &"muesli", &"toastbrot", &"toilettenpapier", &"zucker", &"tomaten"]
 
 ## Diese greift man nur als halbes Viertel: die kleinen Steine, mit denen man Lücken füllt.
 const SMALL: Array[StringName] = [&"tee", &"schokolade", &"salz", &"nusscreme", &"sekt", &"gurkenglas", &"zahnpasta", &"zucker", &"kaffee", &"erbsen"]
@@ -132,6 +132,11 @@ static func spot(id: StringName, i: int) -> Transform3D:
 	var column: int = i % layer
 	return Transform3D(Basis(Vector3.UP, PI / 2 if how[0] else 0.0), Vector3((column % how[1] - (how[1] - 1) / 2.0) * step.x,
 			i / layer * size.y, (column / how[1] - (how[2] - 1) / 2.0) * step.y))
+
+
+## Ein Kasten mit Bildern statt des Modells, für die Ferne.
+static func far_mesh(id: StringName) -> ArrayMesh:
+	return PackModels.far_mesh(id, CATALOG[id].size)
 
 
 ## Alle Packungen teilen sich ein Material. crushed: eingedrückt, wenn zu viel darauf steht.

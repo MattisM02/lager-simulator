@@ -53,6 +53,8 @@ var _at_gate := false
 var _goal := Vector3.INF
 var _path := PackedVector3Array()
 var _stuck := 0
+var _since := 0
+var _bound := Vector3.INF
 var _last := Vector3.ZERO
 var _press := 0
 var _aside := 0
@@ -66,6 +68,8 @@ var _tries := 0
 var _wait := 0
 var _from_side := 1.0
 var _blocked := 0
+var _wedged := 0
+var _gets_on := 0
 var _walked := 0.0
 var _was := Vector3.INF
 var _called := -600
@@ -289,6 +293,10 @@ func _play() -> void:
 		# Bestellt wird sonst mit einem Klick in der Planung.
 		print("%5.1f s      bestellt %s" % [_frame / 60.0, step.good])
 		_game.order_goods(step.good)
+	if step.get("note", "") == "umstapeln" and step.key == "put_down" and _player.carried:
+		print("%5.1f s      stellt ab" % (_frame / 60.0))
+		_tap("LB" if _pad else "F", 20)
+		return
 	if step.get("note", "") == "umstapeln" and "wieder nehmen" in _player.prompt():
 		print("%5.1f s      stapelt um" % [_frame / 60.0])
 		_tap("Q", 3)
@@ -353,6 +361,11 @@ func _walk(step: Dictionary) -> void:
 		_move(&"back" if swing else &"", (&"left" if _idle % 320 > 160 else &"right") if swing else &"")
 		return
 	_idle = 0
+	_gets_on -= 1
+	if _gets_on > 0 and tr("%s fahren").trim_prefix("%s") in _player.prompt():
+		_gets_on = 0
+		_tap("X" if _pad else "E", 3)
+		return
 	var next := _next_point(step.at)
 	if to.length() >= 2.7:
 		_look_to(next + Vector3.UP * 1.2)
@@ -369,6 +382,10 @@ func _walk(step: Dictionary) -> void:
 		_aside = 60 + 30 * mini(_tight, 8)
 		_wedged = _frame
 		_side = &"left" if _side == &"right" else &"right"
+		_wedged += 1
+		if _wedged % 4 == 0:
+			# Zwischen Regal und Fahrzeug eingeklemmt: aufsteigen und damit weiter.
+			_gets_on = 60
 	_aside -= 1
 	if _aside > 0 and _tight >= 2:
 		_move(&"back", _side)
@@ -434,9 +451,11 @@ func _stack(step: Dictionary) -> void:
 		_tries += 1
 
 
-## Wohin der nächste Griff gehört: in die tiefste Lücke, die ihn gut trägt.
+## Wohin der nächste Griff gehört: in die tiefste Lücke, die ihn gut trägt und nach der auch der Rest noch passt.
 func _next_place(pallet: Pallet, good: StringName) -> Stack.Piece:
-	return (pallet.stack.copy() if pallet.stack else Stack.new()).place(good, mini(_player.carried.count(good), Stack.grip(good)))
+	var stack := pallet.stack.copy() if pallet.stack else Stack.new()
+	var order := Order.best_for(_game.orders, pallet, _player.carried)
+	return stack.place(good, mini(_player.carried.count(good), Stack.grip(good)), 0, order.lines if order and order.is_stacked() else {})
 
 
 ## Sucht mit dem Blick, bis die Vorschau dort läge, wie man es mit der Maus täte. INF, wenn der Platz verdeckt ist.
@@ -532,7 +551,10 @@ func _path_around(from: Vector3, to: Vector3) -> PackedVector3Array:
 ## Der nächste Punkt auf dem Weg um Regale und Säulen.
 func _next_point(to: Vector3) -> Vector3:
 	var from := _player.vehicle.global_position if _player.vehicle else _player.global_position
-	if _path.is_empty() or _frame % 60 == 0 or _path[-1].distance_to(Vector3(to.x, _path[-1].y, to.z)) > 1.5:
+	# Zu Fuß lange am selben Ziel: Dann bleibt er bei seinem Weg, sonst kreist er um eine Reihe, die von beiden Seiten gleich weit ist.
+	_since = _since + 1 if not _player.vehicle and to.distance_to(_bound) < 0.1 else 0
+	_bound = to
+	if _path.is_empty() or _frame % (300 if _since > 900 else 60) == 0 or _path[-1].distance_to(Vector3(to.x, _path[-1].y, to.z)) > 1.5:
 		_path = _game.crew._grid.path(from, to) if _player.vehicle else _path_around(from, to)
 	var near := 1.6 if _player.vehicle else 0.5
 	while _path.size() > 1 and Vector2(_path[0].x - from.x, _path[0].z - from.z).length() < near:

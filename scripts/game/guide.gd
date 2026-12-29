@@ -13,6 +13,9 @@ const AT_PALLET := 2.2
 
 ## Das zuletzt gezeigte Fach. Sonst spränge das Ziel beim Fahren ständig zwischen gleich nahen hin und her.
 static var _aimed := Vector3.INF
+static var _rest_task := -1
+static var _rest_key := []
+static var _rest_fits := [true]
 static var _answers := {}
 
 
@@ -112,14 +115,22 @@ static func next_step(game: Game) -> Dictionary:
 			var back := _step(Words.of("%d× %s zu viel") % [extra, Goods.title(good)], pallet.global_position, 1.0, good, &"", "−%d" % extra)
 			back["wrong"] = true
 			return _on_foot(back, player)
-	if order.is_stacked() and pallet.stack and player.carried.is_empty() and not _asked("rest", [pallet, pallet.crates.size(), order], func() -> bool:
-			return pallet.stack.takes_rest(order.lines)):
+	if order.is_stacked() and pallet.stack and not _fits_rest(pallet, order):
 		var again := _step("So passt nicht alles darauf: wieder herunternehmen", pallet.global_position, 1.0, &"", &"abstellen", "umstapeln")
 		again["key"] = "turn_pack"
+		if player.carried:
+			again.text = "So passt nicht alles darauf: daneben abstellen"
+			again["key"] = "put_down"
 		return again
+	# Beim Stapeln ist das Schwerste dran, das noch fehlt, auch wenn Leichteres näher liegt: Darauf passt es später nicht mehr.
+	var turn := &""
+	if order.is_stacked():
+		for good in Stack.in_order(order.lines):
+			if turn == &"" and contents.get(good, 0) + player.carried.count(good) < order.lines[good]:
+				turn = good
 	# Was heruntergefallen ist, liegt näher als das Regal.
 	for heap: Node3D in player.get_tree().get_nodes_in_group("lying"):
-		if heap is Fallen and not heap.broken and player.room_for(heap.good) > 0 and contents.get(heap.good, 0) + player.carried.count(heap.good) < order.lines.get(heap.good, 0) \
+		if heap is Fallen and (turn == &"" or heap.good == turn) and not heap.broken and player.room_for(heap.good) > 0 and contents.get(heap.good, 0) + player.carried.count(heap.good) < order.lines.get(heap.good, 0) \
 				and heap.global_position.distance_to(pallet.global_position) < 6.0:
 			return _on_foot(_step(Words.of("%s aufheben") % heap.title(), heap.global_position, 0.8, heap.good, &"", "%d×" % heap.count), player)
 	var in_hand := {}
@@ -136,8 +147,8 @@ static func next_step(game: Game) -> Dictionary:
 		var source := _on_way(player, game.sources_of(good))
 		var way := Route.way(source) if source else INF
 		if order.is_stacked():
-			# Beim Stapeln bestimmt das Gewicht die Reihenfolge, nicht der Weg.
-			way = order.lines.keys().find(good) if source else INF
+			# Beim Stapeln bestimmt das Gewicht die Reihenfolge, nicht der Weg. Fehlt das Schwere, wird es erst geholt.
+			way = Stack.in_order(order.lines).find(good)
 		if fetch == &"" or way < first and fetch not in order.fixed_goods():
 			fetch = good
 			missing = open_amount
@@ -145,7 +156,7 @@ static func next_step(game: Game) -> Dictionary:
 			first = way
 	# Liegt etwas Fehlendes näher am Boden, hebt man das auf, statt neues zu holen.
 	var lying := _nearest(player, player.get_tree().get_nodes_in_group("lying").filter(func(crate: Node3D) -> bool:
-			return order.lines.get(crate.good, 0) > contents.get(crate.good, 0) + in_hand.get(crate.good, 0)))
+			return (turn == &"" or crate.good == turn) and order.lines.get(crate.good, 0) > contents.get(crate.good, 0) + in_hand.get(crate.good, 0)))
 	if lying and player.carried.size() < player.max_carried and (where == null or _far(player, lying) < _far(player, where)):
 		return _on_foot(_step(Words.of("%s aufheben") % Goods.title(lying.good), lying.global_position, 0.6, lying.good), player)
 	# Hände voll oder nichts mehr zu holen: erst abstellen.
@@ -169,6 +180,32 @@ static func next_step(game: Game) -> Dictionary:
 
 
 ## Merkt sich die letzte Antwort: Der Wegweiser fragt in jedem Bild, gerechnet wird nur, wenn sich etwas geändert hat.
+## Passt der Rest noch darauf? Das Probieren dauert bis zu einer Zehntelsekunde und läuft darum im Hintergrund.
+## Bis die Antwort da ist, gilt: ja.
+static func _fits_rest(pallet: Pallet, order: Order) -> bool:
+	if DisplayServer.get_name() == "headless":
+		return _asked("rest", [pallet, pallet.crates.size(), order], func() -> bool: return pallet.stack.takes_rest(order.lines))
+	if _rest_task >= 0 and WorkerThreadPool.is_task_completed(_rest_task):
+		finish()
+	var key := [pallet.get_instance_id(), pallet.crates.size(), order.get_instance_id()]
+	if key == _rest_key:
+		return _rest_task >= 0 or _rest_fits[0]
+	if _rest_task < 0:
+		_rest_key = key
+		var plan := pallet.stack.copy()
+		var lines := order.lines.duplicate()
+		var answer := _rest_fits
+		_rest_task = WorkerThreadPool.add_task(func() -> void: answer[0] = plan.takes_rest(lines))
+	return true
+
+
+## Wartet auf eine laufende Rechnung, etwa vor dem Beenden.
+static func finish() -> void:
+	if _rest_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_rest_task)
+		_rest_task = -1
+
+
 static func _asked(what: String, key: Array, answer: Callable) -> bool:
 	key = key.map(func(each: Variant) -> Variant: return each.get_instance_id() if each is Object else each)
 	if _answers.get(what, [[]])[0] != key:

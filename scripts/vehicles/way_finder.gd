@@ -21,6 +21,10 @@ const PERSON := 0.4
 ## So viele Meter Umweg ist es wert, nicht auf einem leeren Bodenplatz zu halten und nach vorn frei wegfahren zu können.
 const OFF_PLACE := 4.0
 const WAY_OUT := 2.0
+## Quer im Gang versperrt er den Weg und kommt schlecht wieder heraus: So viele Meter Umweg ist es wert, längs zu stehen.
+const ACROSS := 3.0
+## Und so viele, mit der Nase dorthin zu stehen, wohin die Palette danach muss.
+const TURNED := 4.0
 ## Quer durch die Warenreihe fährt er nur, wenn es außen herum viel weiter ist.
 const THROUGH := 1.0
 
@@ -45,13 +49,18 @@ var _box := BoxShape3D.new()
 var _start := Vector3.ZERO
 ## Felder auf und um leere Bodenplätze.
 var _places := {}
+## Quer zur Reihe, vor der die Person steht; ohne Reihe in der Nähe null.
+var _out := Vector3.ZERO
+## Dorthin geht es danach; ohne Auftrag unendlich fern.
+var _then := Vector3.INF
 ## Bester Stand bisher; darauf fällt er zurück, wenn das Suchen zu lange dauert.
 var _found := -1
 
 
 ## gaze: Blick der Person; dorthin stellt er sich ungern.
-func _init(jack: Vehicle, to: Vector3, gaze: Vector3, grid: WalkGrid) -> void:
+func _init(jack: Vehicle, to: Vector3, gaze: Vector3, grid: WalkGrid, then := Vector3.INF) -> void:
 	_jack = jack
+	_then = then
 	_space = jack.get_world_3d().direct_space_state
 	_to = Vector3(to.x, 0, to.z)
 	_gaze = Vector3(gaze.x, 0, gaze.z).normalized()
@@ -61,9 +70,13 @@ func _init(jack: Vehicle, to: Vector3, gaze: Vector3, grid: WalkGrid) -> void:
 	_query.exclude = [jack.get_rid()]
 	_start = jack.to_global(Vector3(0, 0, jack.axle_z))
 	_start.y = 0.0
+	var nearest := 4.0
 	for store: Store in jack.get_tree().get_nodes_in_group("stores"):
 		for index in store.slots.size():
 			var place: Vector3 = store.slot_transform(index).origin
+			if place.distance_to(_to) < nearest:
+				nearest = place.distance_to(_to)
+				_out = store.slot_transform(index).basis.z.normalized()
 			if store.slots[index] or place.y > 0.5:
 				continue
 			for x in range(-2, 3):
@@ -137,7 +150,9 @@ func _bother(at: Vector3, yaw: float) -> float:
 		cost += OFF_PLACE
 	if not (_fits(at + nose * 0.7, yaw) and _fits(at + nose * 1.4, yaw)):
 		cost += WAY_OUT
-	return cost
+	if _then.is_finite():
+		cost += (1.0 - nose.dot((_then - at).normalized())) / 2.0 * TURNED
+	return cost + absf(nose.dot(_out)) * ACROSS
 
 
 func _is_goal(at: Vector3, yaw: float) -> bool:

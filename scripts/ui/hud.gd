@@ -304,6 +304,8 @@ func _process(delta: float) -> void:
 	_aim.show_aim(aim, player)
 	_plan.visible = planning or _game.warm_up
 	_ring.visible = not planning and not menu
+	_crosshair.pivot_offset = _crosshair.size / 2
+	_crosshair.scale = Vector2.ONE * (1.0 + player.throwing.power() * 1.5)
 	_crosshair.visible = not planning and not menu and player.vehicle == null and player.rig.zoom < CameraRig.THIRD_FAR + 0.02
 	var shown: Vehicle = null if planning else player.vehicle
 	if _game.warm_up:
