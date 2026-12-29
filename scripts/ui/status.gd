@@ -9,7 +9,7 @@ signal shop_wanted
 signal stepped
 
 const MONEY_HEIGHT := 63.0
-const WIDTH := 284.0
+const WIDTH := 300.0
 ## So lange steht eine Karte in der Ich-Ansicht noch da, nachdem sich auf ihr etwas getan hat.
 const CALM := 6.0
 ## Beide Gesichter der Zielkarte sind gleich hoch, damit darunter nichts rückt.
@@ -86,6 +86,7 @@ func _build_money() -> void:
 	lines.size_flags_horizontal = SIZE_EXPAND_FILL
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
 	_money = Ui.label(lines, Ui.HEADLINE, Ui.TEXT, Ui.BOLD)
+	_money.add_theme_font_override("font", Ui.font(Ui.BOLD))
 	var below := Ui.row(lines, 4)
 	_rate = Ui.label(below, Ui.SMALL, Ui.MONEY)
 	_between = Control.new()

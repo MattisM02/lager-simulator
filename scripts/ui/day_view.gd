@@ -76,7 +76,7 @@ func _build_clock() -> void:
 	var line := Ui.row(lines, 6)
 	_name = Ui.label(line, Ui.SMALL, Ui.MUTED)
 	Ui.spring(line)
-	_time = Ui.label(line, Ui.BODY + 1, Ui.TEXT, Ui.BOLD)
+	_time = Ui.label(line, Ui.BODY, Ui.TEXT, Ui.BOLD)
 	_part = Meter.new(3)
 	lines.add_child(_part)
 	hint = Ui.panel(self, Ui.glass(8))
@@ -106,7 +106,7 @@ func _build_card() -> void:
 	var lines := Ui.column(_card, 14)
 	_title = Ui.caption(lines, "")
 	var sum := Ui.column(lines, 0)
-	_earned = Ui.label(sum, Ui.HERO + 8, Ui.MONEY, Ui.BOLD)
+	_earned = Ui.label(sum, Ui.HERO, Ui.MONEY, Ui.BOLD)
 	_trend = Ui.label(sum, Ui.SMALL, Ui.MUTED)
 	var facts := Ui.row(lines, 10)
 	for text: String in ["Aufträge", "selbst", "Kisten"]:

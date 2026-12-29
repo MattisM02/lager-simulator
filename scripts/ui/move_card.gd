@@ -35,7 +35,7 @@ func _init() -> void:
 	lines.size_flags_horizontal = SIZE_EXPAND_FILL
 	lines.alignment = BoxContainer.ALIGNMENT_CENTER
 	var top := Ui.row(lines, 10)
-	_title = Ui.label(top, Ui.BODY + 1, Ui.TEXT, Ui.BOLD)
+	_title = Ui.label(top, Ui.BODY, Ui.TEXT, Ui.BOLD)
 	_stars = Ui.label(top, Ui.SMALL, Ui.ACCENT, Ui.BOLD)
 	_text = Ui.label(lines, Ui.SMALL, Ui.MUTED)
 	_text.clip_text = true
@@ -53,7 +53,7 @@ func _init() -> void:
 	_go.custom_minimum_size = BUTTON_SIZE
 	_go.size_flags_vertical = SIZE_SHRINK_CENTER
 	_go.clip_text = true
-	_go.add_theme_font_override("font", Ui.font(Ui.BOLD))
+	_go.add_theme_font_override("font", Ui.body_font(Ui.BOLD))
 	_go.pressed.connect(wanted.emit)
 	_body.add_child(_go)
 

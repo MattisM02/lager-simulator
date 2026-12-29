@@ -17,15 +17,21 @@ static var _outlines: Dictionary[StringName, Rect2] = {}
 
 var id: StringName:
 	set(value):
+		if value == id:
+			return
 		id = value
 		queue_redraw()
 var color := Ui.ACCENT:
 	set(value):
+		if value == color:
+			return
 		color = value
 		queue_redraw()
 ## Zahl im Stufenabzeichen.
 var text := "":
 	set(value):
+		if value == text:
+			return
 		text = value
 		queue_redraw()
 
