@@ -1779,6 +1779,12 @@ func free_inbound_slots() -> Array[int]:
 ## Steht die Palette in einer WA-Bahn, wird sie gegen die offenen Aufträge geprüft.
 ## Kleine Prämien für eigene Arbeit, unabhängig vom Auftrag.
 ## Zuschlag für das erreichte Tagesziel.
+## Was die Pappresse für den Karton einer leeren Palette bringt. Ohne Presse nichts.
+func pay_cardboard() -> void:
+	if progress.count(&"presse"):
+		pay_goal(maxi(roundi(Progress.USUAL_PROFIT * progress.income_factor() * Balance.PRESS_PAY), 1))
+
+
 func pay_goal(amount: int) -> void:
 	money += amount
 	report.note(amount)

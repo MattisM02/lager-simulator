@@ -198,3 +198,29 @@ func test_areas_are_free() -> void:
 			check(not area.intersects(Hall.outbound_lane(lane)), "%s liegt auf einer Ladebahn" % id)
 		check(not area.grow(0.6).has_point(Vector2(Hall.EMPTY_STACK.x, Hall.EMPTY_STACK.z)), "%s liegt auf den Leerpaletten" % id)
 		check(Flow.station_at(Flow.slot(id, Flow.room(id) - 1)) == id, "Plätze von %s liegen nicht in der Fläche" % id)
+
+
+## Jede leere Palette bringt erst mit der Pappresse Geld, und das Rolltor macht nur den BT schneller.
+func test_press_and_gate_do_something() -> void:
+	await _start()
+	var money := _game.money
+	_flow.clear_away(_in_rack(0, 0))
+	check(_game.money == money, "Pappe bringt ohne Presse Geld")
+	_game.progress.owned[&"presse"] = 1
+	_flow.clear_away(_in_rack(1, 0))
+	check(_game.money > money, "Die Pappresse bringt nichts")
+	var before := {}
+	for task: StringName in Balance.FLOW_HANDLING:
+		before[task] = _flow._time(_work_of(task))
+	_game.progress.owned[&"rolltor"] = 1
+	for task: StringName in Balance.FLOW_HANDLING:
+		var now := _flow._time(_work_of(task))
+		check(now < before[task] if Flow.TASKS[task].role == &"bt" else now == before[task], "%s: %.1f statt %.1f s" % [task, now, before[task]])
+
+
+func _work_of(task: StringName) -> Flow.Work:
+	var work := Flow.Work.new()
+	work.task = task
+	work.from = Vector3.ZERO
+	work.to = Vector3(20, 0, 0)
+	return work
