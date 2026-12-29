@@ -117,9 +117,15 @@ static func next_step(game: Game) -> Dictionary:
 			again.text = "So passt nicht alles darauf: daneben abstellen"
 			again["key"] = "put_down"
 		return again
+	# Beim Stapeln ist das Schwerste dran, das noch fehlt, auch wenn Leichteres näher liegt: Darauf passt es später nicht mehr.
+	var turn := &""
+	if order.is_stacked():
+		for good in Stack.in_order(order.lines):
+			if turn == &"" and contents.get(good, 0) + player.carried.count(good) < order.lines[good]:
+				turn = good
 	# Was heruntergefallen ist, liegt näher als das Regal.
 	for heap: Node3D in player.get_tree().get_nodes_in_group("lying"):
-		if heap is Fallen and not heap.broken and player.room_for(heap.good) > 0 and contents.get(heap.good, 0) + player.carried.count(heap.good) < order.lines.get(heap.good, 0) \
+		if heap is Fallen and (turn == &"" or heap.good == turn) and not heap.broken and player.room_for(heap.good) > 0 and contents.get(heap.good, 0) + player.carried.count(heap.good) < order.lines.get(heap.good, 0) \
 				and heap.global_position.distance_to(pallet.global_position) < 6.0:
 			return _on_foot(_step(Words.of("%s aufheben") % heap.title(), heap.global_position, 0.8, heap.good, &"", "%d×" % heap.count), player)
 	var in_hand := {}
@@ -136,8 +142,8 @@ static func next_step(game: Game) -> Dictionary:
 		var source := _on_way(player, game.sources_of(good))
 		var way := Route.way(source) if source else INF
 		if order.is_stacked():
-			# Beim Stapeln bestimmt das Gewicht die Reihenfolge, nicht der Weg.
-			way = order.lines.keys().find(good) if source else INF
+			# Beim Stapeln bestimmt das Gewicht die Reihenfolge, nicht der Weg. Fehlt das Schwere, wird es erst geholt.
+			way = Stack.in_order(order.lines).find(good)
 		if fetch == &"" or way < first:
 			fetch = good
 			missing = open_amount
@@ -145,7 +151,7 @@ static func next_step(game: Game) -> Dictionary:
 			first = way
 	# Liegt etwas Fehlendes näher am Boden, hebt man das auf, statt neues zu holen.
 	var lying := _nearest(player, player.get_tree().get_nodes_in_group("lying").filter(func(crate: Node3D) -> bool:
-			return order.lines.get(crate.good, 0) > contents.get(crate.good, 0) + in_hand.get(crate.good, 0)))
+			return (turn == &"" or crate.good == turn) and order.lines.get(crate.good, 0) > contents.get(crate.good, 0) + in_hand.get(crate.good, 0)))
 	if lying and player.carried.size() < player.max_carried and (where == null or _far(player, lying) < _far(player, where)):
 		return _on_foot(_step(Words.of("%s aufheben") % Goods.title(lying.good), lying.global_position, 0.6, lying.good), player)
 	# Hände voll oder nichts mehr zu holen: erst abstellen.

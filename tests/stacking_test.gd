@@ -666,25 +666,22 @@ func test_shelf_orders_fit_their_cards() -> void:
 		check("&" not in part.text, "Rohname auf der Karte: %s" % part.text)
 
 
-func test_plan_bar_pages_through_the_whole_assortment() -> void:
+func test_plan_bar_rolls_through_the_whole_assortment() -> void:
 	await _start()
 	Goods.level = 20
 	_game.progress.changed.emit()
 	_player.rig.toggle_plan()
 	await physics_frames(60)
 	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
-	var seen := {}
-	for page in ceili(Goods.listed().size() / float(PlanBar.PER_PAGE)):
-		await physics_frames(3)
-		_check_fits(bar, "Seite %d" % (page + 1))
-		var shown := 0
-		for good: StringName in bar._goods:
-			if (bar._goods[good] as Control).is_visible_in_tree():
-				seen[good] = true
-				shown += 1
-		check(shown in range(1, PlanBar.PER_PAGE + 1), "%d Waren auf Seite %d" % [shown, page + 1])
-		bar.turn_page(1)
-	check(seen.size() == Goods.listed().size(), "Nur %d von %d Waren sind bestellbar" % [seen.size(), Goods.listed().size()])
+	check(bar._goods.size() == Goods.listed().size(), "Nur %d von %d Waren sind bestellbar" % [bar._goods.size(), Goods.listed().size()])
+	var window := bar._roll.get_global_rect()
+	check(window.size.x >= PlanBar.LEAST * PlanBar.TILE.x, "Platz für nur %.0f Punkte Waren" % window.size.x)
+	check(bar.get_viewport_rect().encloses(bar.get_global_rect()), "Leiste ragt aus dem Bild: %s" % bar.get_global_rect())
+	for good: StringName in bar._goods:
+		bar.show_good(good)
+		await physics_frames(2)
+		var tile := bar._goods[good] as Control
+		check(window.grow(1.0).encloses(tile.get_global_rect()), "%s lässt sich nicht herbeirollen" % good)
 
 
 ## Der ganze Ablauf mit echten Tasten: Weinkartons stürzen, Heiles aufheben, Bruch und Scherben weg, Lache aufsaugen,
@@ -958,3 +955,61 @@ func test_a_swinging_load_can_be_saved_by_calming_down() -> void:
 				pallet.shake(0.1)
 			await physics_frames(1)
 		check((pallet.crates.size() == there) == calm, "Ruhig %s: %d von %d" % [calm, pallet.crates.size(), there])
+
+
+# --- Es gibt immer einen Weg ---
+
+## Auch wer schlecht anfängt, wird fertig, wenn er dem Wegweiser folgt: herunternehmen, bis der Rest wieder passt, dann
+## das Schwerste zuerst.
+func test_a_clumsy_start_never_ends_in_a_loop() -> void:
+	var rng := RandomNumberGenerator.new()
+	for chance in 16:
+		rng.seed = chance
+		var lines := Order.mix(12, rng, &"", _packs(), _packs())
+		var stack := Stack.new()
+		# Ein paar Griffe irgendwohin, in beliebiger Reihenfolge und auch angebrochen.
+		for i in rng.randi_range(2, 7):
+			var good: StringName = lines.keys()[rng.randi_range(0, lines.size() - 1)]
+			var there: int = stack.pieces.reduce(func(sum: int, piece: Stack.Piece) -> int: return sum + (piece.count if piece.good == good else 0), 0)
+			var count := mini(rng.randi_range(1, Stack.grip(good)), lines[good] - there)
+			var ways := stack.tries_for(good, maxi(count, 1)).filter(func(piece: Stack.Piece) -> bool: return stack.check(piece).state != Stack.BAD)
+			if count > 0 and ways:
+				stack.add(ways[rng.randi_range(0, ways.size() - 1)])
+		var steps := 0
+		while steps < 120:
+			steps += 1
+			if not stack.takes_rest(lines):
+				stack.pieces.erase(stack.pieces.filter(stack.is_free).back())
+				stack.settle()
+				continue
+			var next := &""
+			var missing := 0
+			for good in Stack.in_order(lines):
+				var there: int = stack.pieces.reduce(func(sum: int, piece: Stack.Piece) -> int: return sum + (piece.count if piece.good == good else 0), 0)
+				if next == &"" and there < lines[good]:
+					next = good
+					missing = lines[good] - there
+			if next == &"":
+				break
+			var open := stack.pieces.filter(func(piece: Stack.Piece) -> bool: return piece.good == next and piece.count < Stack.grip(next) and stack.is_free(piece))
+			if open:
+				open[0].count += mini(missing, Stack.grip(next) - open[0].count)
+				stack.settle()
+			elif stack.place(next, mini(missing, Stack.grip(next)), 0, lines) == null:
+				break
+		check(steps < 60 and stack.takes_rest(lines) and stack.pieces.reduce(func(sum: int, piece: Stack.Piece) -> int: return sum + piece.count, 0) == lines.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0),
+				"Startwert %d: nach %d Schritten nicht fertig, %s" % [chance, steps, lines])
+
+
+## Fehlt das Schwerste im Lager, schickt der Wegweiser nicht zum Leichteren: Darauf passte es später nicht mehr.
+func test_the_guide_waits_for_the_heaviest() -> void:
+	await _start()
+	_shelf_order({&"rotwein": 25, &"penne": 24})
+	_player.carry([])
+	for pallet: Pallet in _group("pallets"):
+		if pallet.contents().has(&"rotwein"):
+			pallet.fill([])
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.good != &"penne", "Schickt zum Leichten: %s" % step)
+

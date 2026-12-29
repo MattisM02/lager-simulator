@@ -412,25 +412,15 @@ static func _overlap(a: Rect2, b: Rect2) -> float:
 ## corner: Von dieser Ecke aus füllt es sich, 0 bis 3.
 func place(good: StringName, count: int, hurt_packs := 0, lines := {}, corner := 0) -> Piece:
 	if lines:
-		for from in CORNERS.size():
-			var usual := copy()
-			var piece := usual.place(good, count, hurt_packs, {}, from)
-			if piece and usual.takes_rest(lines):
+		var next: Piece = plan_rest(lines).get("next")
+		if next and next.good == good:
+			var piece := Piece.new(good, count)
+			piece.turned = next.turned
+			piece.at = next.at
+			if check(piece).state != BAD:
+				piece.hurt = hurt_packs
 				add(piece)
 				return piece
-		var ways := tries_for(good, count)
-		ways.sort_custom(func(a: Piece, b: Piece) -> bool: return a.at.y < b.at.y)
-		# Erst die festen Plätze, zur Not ein wackeliger.
-		for state: int in [GOOD, SHAKY]:
-			for piece in ways:
-				if check(piece).state != state or piece.risk >= 1.0:
-					continue
-				pieces.append(piece)
-				if takes_rest(lines):
-					piece.hurt = hurt_packs
-					settle()
-					return piece
-				pieces.pop_back()
 	var best: Piece = null
 	var least := INF
 	var tries := tries_for(good, count)
@@ -482,24 +472,39 @@ func has_room(good: StringName, count: int) -> bool:
 
 ## Passt alles, was vom Auftrag noch fehlt, darauf, wenn man es ordentlich weiterpackt?
 func takes_rest(lines: Dictionary) -> bool:
-	var plan := copy()
-	var rest := lines.duplicate()
-	for piece in plan.pieces:
-		rest[piece.good] = rest.get(piece.good, 0) - piece.count
-	for piece in plan.pieces:
-		# Angebrochene Griffe füllen sich zuerst.
-		var more := clampi(rest[piece.good], 0, grip(piece.good) - piece.count)
-		if more and plan.is_free(piece):
-			piece.count += more
-			rest[piece.good] -= more
-	for good: StringName in rest.keys():
-		if rest[good] <= 0:
-			rest.erase(good)
-	var grips := grips_of(rest)
+	return not plan_rest(lines).is_empty()
+
+
+## So geht der Auftrag auf: {stack: fertiger Stapel, next: der nächste neue Griff}, leer, wenn es so nicht geht.
+## Dieselbe Reihenfolge wie im Wegweiser: das Schwerste zuerst, angebrochene Griffe vor neuen.
+func plan_rest(lines: Dictionary) -> Dictionary:
 	# Wer in einer anderen Ecke angefangen hat, kommt vielleicht nur von dort aus hin.
-	return range(CORNERS.size()).any(func(corner: int) -> bool:
-		var here := plan.copy()
-		return grips.all(func(each: Array) -> bool: return here.place(each[0], each[1], 0, {}, corner) != null))
+	for corner in CORNERS.size():
+		var plan := copy()
+		var next: Piece = null
+		var fits := true
+		for good in in_order(lines):
+			var rest: int = lines[good]
+			for piece in plan.pieces:
+				if piece.good == good:
+					rest -= piece.count
+			for piece in plan.pieces:
+				var more := clampi(rest, 0, grip(good) - piece.count) if piece.good == good else 0
+				if more and plan.is_free(piece):
+					piece.count += more
+					rest -= more
+			plan.settle()
+			while rest > 0 and fits:
+				var fresh := plan.place(good, mini(rest, grip(good)), 0, {}, corner)
+				fits = fresh != null
+				if next == null:
+					next = fresh
+				rest -= grip(good)
+			if not fits:
+				break
+		if fits and plan.pieces.all(func(piece: Piece) -> bool: return piece.risk < 1.0):
+			return {"stack": plan, "next": next}
+	return {}
 
 
 ## Mitten aller Plätze, die ein Stein im Raster haben kann.
