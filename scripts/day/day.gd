@@ -15,6 +15,8 @@ signal leaving(drive: Drive)
 signal board_used
 ## Am Funkgerät im Büro: Die Ansage lässt sich ändern.
 signal radio_used
+## Die Wette am Brett ist angenommen.
+signal bet_taken
 ## Vor den Andenken an die Meilensteine.
 signal trophies_used
 
@@ -29,7 +31,7 @@ const COUNTED: Array[StringName] = [&"earned", &"shipped", &"own", &"crates"]
 const MEASURED: Array[StringName] = [&"swift", &"clean", &"stored", &"trained", &"quirks"]
 ## So nah muss man an Spind, Uhr und Auto stehen.
 const REACH := 1.7
-const CHANGE_TIME := 1.1
+const CHANGE_TIME := 2.0
 ## So weit vor der Tür zum Eingang bleibt ein Fahrzeug stehen, damit der Weg frei ist.
 const GET_OFF := 3.0
 
@@ -52,6 +54,7 @@ var gifts: Array[StringName] = []
 ## Fährt man abends selbst? Wer die Fahrt überspringt, hat das für die nächsten Abende mit entschieden.
 var rides := true
 var incidents: Incidents
+var bet := Bet.new()
 ## Die laufende Heimfahrt
 var _drive: Drive
 var _route: Drive
@@ -79,7 +82,6 @@ func _ready() -> void:
 	_place = _game.entrance
 	add_child(meeting)
 	add_child(incidents)
-	_place.hall_door.allowed = func() -> bool: return phase != Phase.MORNING
 	if _before.is_empty():
 		_count()
 
@@ -144,6 +146,7 @@ func arrive() -> void:
 	radioed = false
 	_game.progress.variety.clocked = false
 	incidents.begin(number)
+	bet.offer(number, _last.get(&"own", 0))
 	_count()
 	meeting.call_in()
 	_game.player.dress(false)
@@ -160,12 +163,13 @@ func resume() -> void:
 	_apply_focus()
 	match phase:
 		Phase.MEETING:
-			_put(Entrance.CLOCK, 0.0)
+			_put(Entrance.CLOCK, Entrance.CLOCK_YAW)
 		Phase.MORNING:
 			_game.player.dress(changed)
 			_put(Entrance.CAR_SPOT, Entrance.CAR_YAW)
 		Phase.EVENING:
-			_put(Entrance.CLOCK, 0.0)
+			_game.player.dress(changed)
+			_put(Entrance.CLOCK, Entrance.CLOCK_YAW)
 		Phase.HOME:
 			_next()
 
@@ -363,6 +367,17 @@ func come_home(calm := -1.0) -> void:
 		if bonus > 0:
 			_game.pay_goal(bonus)
 		result["goal"] = {"focus": focus, "done": done, "target": goal, "bonus": bonus}
+	if bet.taken:
+		var earned: int = _game.progress.stat(&"earned") - int(_before.get(&"earned", 0))
+		var done: int = _game.progress.stat(&"own") - int(_before.get(&"own", 0))
+		var pay := bet.pay(earned, done)
+		if pay > 0:
+			_game.pay_goal(pay)
+		else:
+			# Nur, was da ist: Ins Minus führt keine Wette.
+			pay = -mini(-pay, maxi(_game.money, 0))
+			_game.money += pay
+		result["bet"] = {"text": bet.text(), "won": bet.is_won(done), "pay": pay}
 	if _drive and calm < 0.0:
 		rides = false
 	if _drive and _drive.found != &"" and _drive.found not in gifts:
@@ -419,14 +434,21 @@ func _next() -> void:
 ## [Text zur Taste E, was dann geschieht] oder leer.
 func _at_hand() -> Array:
 	var player := _game.player
-	if not running or player.vehicle or _busy > 0.0:
+	if player.vehicle or _busy > 0.0:
 		return []
-	if _near(_place.front.global_position, REACH) and not _place.front.is_open() and _place.front.to_local(player.global_position).z > 0.0:
-		return ["E  Tür öffnen", func() -> void: _place.front.open(player.global_position)]
-	if phase == Phase.MORNING and not changed:
+	for door in _place.doors():
+		if door.reachable(player.global_position) and _faces(door.global_position):
+			return ["E  Tür öffnen", door.open.bind(player.global_position)]
+	if not running:
+		return []
+	# Morgens muss man sich umziehen, abends kann man es.
+	if phase == Phase.MORNING and not changed or phase == Phase.EVENING and changed:
 		for spot: Vector3 in [Entrance.MEN_LOCKER, Entrance.WOMEN_LOCKER]:
-			if _near(spot, REACH):
+			# Nicht durch die Wand: Das Podest der Außentreppe liegt gleich hinter dem Herrenspind.
+			if _near(spot, REACH) and Entrance._zone(player.global_position) == Entrance._zone(spot):
 				return ["E  Umziehen", _change.bind(spot)]
+	if phase == Phase.MORNING and changed and bet.id != &"" and _near(Entrance.PINBOARD, REACH):
+		return ["Die Wette gilt", Callable()] if bet.taken else ["E  Wette annehmen", take_bet]
 	var errand := incidents.at_hand() if phase == Phase.WORK else []
 	if errand:
 		return errand
@@ -436,7 +458,7 @@ func _at_hand() -> Array:
 		return ["Heute schon gefunkt", Callable()] if radioed else []
 	if phase == Phase.WORK and _near(Office.TROPHIES + Vector3(0, 0, 0.8), 1.3):
 		return ["E  Meilensteine", trophies_used.emit]
-	if phase == Phase.WORK and _near(Office.DESK, REACH):
+	if phase == Phase.WORK and player.rig.may_plan.call() and _near(Office.DESK, REACH):
 		return ["E  Planen", player.rig.toggle_plan]
 	if phase == Phase.WORK and _near(Office.BOARD - Vector3(0, 0, 1.4), REACH):
 		return ["E  Ausbauen", board_used.emit]
@@ -452,9 +474,27 @@ func _at_hand() -> Array:
 	return []
 
 
+func take_bet() -> void:
+	bet.taken = true
+	Noises.play(_place, &"clothes", Entrance.PINBOARD + Vector3.UP)
+	bet_taken.emit()
+
+
+## Beim Fahren oder Stapeln ist etwas passiert.
+func upset(what: StringName) -> void:
+	if is_working() and bet.breaks(what):
+		_game.message.emit(Bet.LIST[what].lost)
+
+
 func _near(spot: Vector3, reach: float) -> bool:
 	var way := spot - _game.player.global_position
 	return absf(way.y) < 0.8 and Vector2(way.x, way.z).length() < reach
+
+
+## Schaut man ungefähr dorthin? Sonst ginge im Flur jede Tür vor, an der man vorbeikommt.
+func _faces(spot: Vector3) -> bool:
+	var way := spot - _game.player.global_position
+	return absf(angle_difference(_game.player.rig.yaw, atan2(-way.x, -way.z))) < 1.1
 
 
 func offer() -> String:
@@ -473,14 +513,17 @@ func use() -> bool:
 
 func _change(spot: Vector3) -> void:
 	_busy = CHANGE_TIME
-	_place.swing_locker(spot)
-	Noises.play(_place, &"locker_open", spot + Vector3.UP)
-	Noises.play(_place, &"clothes", spot + Vector3.UP)
+	var player := _game.player
+	var work := not changed
+	_place.swing_locker(spot, player.clothes(work), player.clothes(not work), CHANGE_TIME * 0.6)
+	# Der Blick geht zum Spind: bei den Herren steht er im Süden, bei den Damen im Norden.
+	var yaw := PI if spot == Entrance.MEN_LOCKER else 0.0
+	create_tween().tween_method(func(at: float) -> void: player.rig.yaw = at, player.rig.yaw, player.rig.yaw + angle_difference(player.rig.yaw, yaw), 0.25).set_trans(Tween.TRANS_SINE)
+	create_tween().tween_property(player.rig, "pitch", -0.5, 0.25)
 	stepped.emit(&"umziehen")
 	await get_tree().create_timer(CHANGE_TIME * 0.6).timeout
-	changed = true
-	_game.player.dress(true)
-	Noises.play(_place, &"locker_close", spot + Vector3.UP)
+	changed = work
+	player.dress(work)
 
 
 ## Nächster Schritt des Tages für den Wegweiser, leer während der Arbeit.
@@ -503,7 +546,7 @@ func way() -> Dictionary:
 			var errand := incidents.way()
 			if errand:
 				return _step(errand[0], errand[1], errand[2])
-			if Entrance.covers(here):
+			if Entrance.covers(here) or not player.vehicle and not _game.in_warehouse(here):
 				return _step("Ins Lager", Entrance.HALL_SPOT, &"tuer")
 		Phase.MEETING:
 			return _step("Besprechung", meeting.spot(), &"personal") if not meeting.is_open else {}
@@ -534,7 +577,7 @@ func _step(text: String, at: Vector3, sign: StringName) -> Dictionary:
 
 func to_save() -> Dictionary:
 	return {"number": number, "phase": phase, "minutes": minutes, "changed": changed, "before": _before.duplicate(), "last": _last.duplicate(), "focus": focus, "goal": goal, "goal_from": goal_from, "radioed": radioed,
-			"gifts": gifts.duplicate(), "rides": rides, "incidents": incidents.to_save()}
+			"gifts": gifts.duplicate(), "rides": rides, "incidents": incidents.to_save(), "bet": bet.to_save()}
 
 
 ## Ältere Spielstände kennen keinen Tag: Sie beginnen mit einer Schicht am ersten.
@@ -554,6 +597,7 @@ func from_save(data: Dictionary) -> void:
 	rides = data.get("rides", true)
 	gifts.assign((data.get("gifts", []) as Array).filter(func(id: Variant) -> bool: return Drive.STANDS.has(id)))
 	incidents.from_save(data.get("incidents", {}))
+	bet.from_save(data.get("bet", {}))
 	if _before.is_empty():
 		_count()
 	if not _before.has(&"quirks"):
@@ -568,7 +612,7 @@ func from_save(data: Dictionary) -> void:
 ## Der Host schickt das, sooft er will; entschieden wird nur in open_shift(), _stamp_out() und go_on().
 func shared() -> Dictionary:
 	var variety := _game.progress.variety
-	return {"number": number, "minutes": minutes, "working": is_working(), "season": variety.day, "today": variety.today, "focus": focus, "goal": goal, "goal_from": goal_from, "radioed": radioed, "incidents": incidents.to_save()}
+	return {"number": number, "minutes": minutes, "working": is_working(), "season": variety.day, "today": variety.today, "focus": focus, "goal": goal, "goal_from": goal_from, "radioed": radioed, "incidents": incidents.to_save(), "bet": bet.to_save()}
 
 
 ## Beim Gast: übernimmt den Stand des Hosts. Beginnt dort die Schicht, beginnt sie hier auch.
@@ -584,6 +628,7 @@ func follow(state: Dictionary) -> void:
 		focus = state.focus
 		_apply_focus()
 	incidents.from_save(state.get("incidents", {}))
+	bet.from_save(state.get("bet", {}))
 	if state.working and phase in [Phase.MORNING, Phase.MEETING]:
 		changed = true
 		_game.player.dress(true)

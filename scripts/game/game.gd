@@ -204,6 +204,7 @@ func _ready() -> void:
 	add_child(entrance)
 	add_child(day)
 	player.day = day
+	player.rig.may_plan = may_plan.bind(player)
 	progress.goal_reached.connect(func(goal: Dictionary) -> void:
 		money += goal.reward
 		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70))
@@ -224,12 +225,15 @@ func _ready() -> void:
 	var called: Array = _saved.get("call", [-1, true])
 	_saved = {}
 	Stack.easy = progress.stats[&"stacked"] < Stack.strict().first
+	_wing.position.y = Hall.YARD_Y
 	add_child(_wing)
 	marks = PlanMarks.new(self)
 	add_child(marks)
 	add_child(_rush_sign)
 	add_child(SkidMarks.new())
-	add_child(Traffic.new())
+	var traffic := Traffic.new()
+	traffic.position.y = Hall.YARD_Y
+	add_child(traffic)
 	add_child(Pad.new($Player))
 	crew = Crew.new()
 	add_child(crew)
@@ -306,7 +310,6 @@ func _set_up() -> void:
 	money = START_MONEY + Balance.STAR_MONEY * progress.stars
 	if progress.site > 0:
 		hall.south += Hall.EXTENSION * mini(progress.site, 3)
-		hall.rebuild()
 	var fruit := Goods.of(&"boden")
 	var shelved := Goods.of(&"regal")
 	# Drei Obstreihen mit zwei Gängen dazwischen, von Süden nach Norden wie der Weg hindurch.
@@ -404,11 +407,15 @@ func _process(delta: float) -> void:
 	var brief := player.rig.zoom > 0.76 and not marks.full
 	_show_rack_tags(racks, 1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), brief)
 	marks.show_marks(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), delta)
-	player.rig.room = hall.floor_rect()
+	player.rig.room = Hall.room_rect()
+	player.rig.used = hall.floor_rect()
+	# Wer aus der Halle versetzt wird, etwa in den nächsten Morgen, plant nicht weiter.
+	if player.rig.is_plan() and not player.rig.is_arriving() and not may_plan(player):
+		player.toggle_plan()
 	# Steil von oben gesehen spiegelt der Hallenboden sonst die hohe Sonne als weißen Fleck.
 	# Unter dem Dach spiegelt sich die Sonne nicht im Boden, auf dem Hof schon.
 	var at := player.rig.camera.global_position
-	var outside := maxf(maxf(absf(at.x) - Hall.EAST, Hall.NORTH - at.z), at.z - hall.south)
+	var outside := maxf(maxf(absf(at.x) - Hall.EAST, Hall.NORTH - at.z), at.z - Hall.MAX_SOUTH)
 	if Entrance.covers(at):
 		outside = -1.0
 	($Sun as Light3D).light_specular = lerpf(0.0, lerpf(1.0, 0.1, height), smoothstep(-0.5, 3.0, outside))
@@ -516,6 +523,20 @@ func sun() -> Light3D:
 	return $EveningSun
 
 
+## Steht jemand an dieser Stelle im Lager? Zweite Halle und Ladehof zählen dazu, Eingang, Büro und Parkplatz nicht.
+func in_warehouse(at: Vector3) -> bool:
+	if Entrance.covers(at) or at.y < Hall.YARD_Y - 0.5:
+		return false
+	var floor := Rect2(Hall.WEST, Hall.NORTH - Balance.PLAN_YARD, Hall.EAST - Hall.WEST, Hall.MAX_SOUTH - Hall.NORTH + Balance.PLAN_YARD).grow(Balance.PLAN_AROUND)
+	var spot := Vector2(at.x, at.z)
+	return floor.has_point(spot) or wing_rect().grow(Balance.PLAN_AROUND).has_point(spot)
+
+
+## Die eine Stelle, die über die Planung von oben entscheidet, je Person.
+func may_plan(who: Player) -> bool:
+	return not Balance.PLAN_ONLY_IN_HALL or in_warehouse(who.global_position)
+
+
 ## Halle 2 von oben, leer, solange nichts steht.
 func wing_rect() -> Rect2:
 	return Rect2(Wing.EAST - Wing.WIDTH, Wing.SOUTH - Wing.SECTION * _wing.built, Wing.WIDTH, Wing.SECTION * _wing.built)
@@ -547,7 +568,7 @@ func _skip_outside() -> void:
 	var eye := lift.rear_eye() if lift else null
 	if eye:
 		var at := Vector2(eye.global_position.x, eye.global_position.z)
-		eye.cull_mask = (EVERYTHING if hall.sees_outside(eye) else EVERYTHING & ~Layers.OUTSIDE) & (~Layers.EVENING if hall.floor_rect().has_point(at) else EVERYTHING)
+		eye.cull_mask = (EVERYTHING if hall.sees_outside(eye) else EVERYTHING & ~Layers.OUTSIDE) & (~Layers.EVENING if hall.room_rect().has_point(at) else EVERYTHING)
 
 
 ## Vom Hof aus: Was die Hallenwand verdeckt, wird nicht gezeichnet, und Einrichtung wirft im Grundlicht keinen Schatten.
@@ -675,6 +696,7 @@ func add_vehicle(vehicle: Vehicle, at: Vector3, yaw: float) -> Vehicle:
 	vehicle.jolted.connect(_on_jolted.bind(vehicle))
 	add_child(vehicle)
 	_tune(vehicle)
+	vehicle.rest_on_ground()
 	return vehicle
 
 
@@ -704,7 +726,7 @@ func pay(amount: int) -> bool:
 
 ## Wohin die Planungskamera darf: über die Halle, und sobald sie steht, bis zu Halle 2.
 func plan_area() -> Rect2:
-	var area := hall.floor_rect()
+	var area := hall.room_rect()
 	if _wing.built > 0:
 		area = area.expand(Vector2(Wing.EAST - Wing.WIDTH / 2, Wing._middle(_wing.built - 1)))
 	return area
@@ -773,18 +795,12 @@ func _grow_hall() -> void:
 	var to := minf(from + Hall.EXTENSION, Hall.MAX_SOUTH)
 	var watched := player.rig.is_plan()
 	player.rig.zoom_target = minf(player.rig.zoom_target, 1.0)
-	var uncover := _cover_floor(from, to)
 	if watched:
 		# So weit nach Süden, dass der neue Teil über der Bedienleiste liegt.
 		create_tween().tween_property(player.rig, "plan_focus:z", to - 3.0, FLIGHT).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	await hall.extend_south(watched)
-	set_quality(_quality)
-	uncover.call()
-	# Staub dort, wo die neuen Wände aufsetzen, und gefeiert wird, wenn der Boden frei ist.
+	hall.extend_south()
+	_sweep_floor(from, to)
 	var middle := (from + to) / 2
-	for x: float in [Hall.WEST + 0.6, Hall.EAST - 0.6]:
-		Dust.puff(self, Vector3(x, 0, middle), Vector2(1.2, to - from))
-	Dust.puff(self, Vector3(0, 0, to - 0.6), Vector2(Hall.EAST - Hall.WEST, 1.2))
 	var party := create_tween()
 	party.tween_interval(1.1)
 	party.tween_callback(_open_part.bind(Vector3(player.rig.plan_focus.x if watched else 0.0, 0, middle), "+%d m²" % roundi((to - from) * (Hall.EAST - Hall.WEST))))
@@ -799,37 +815,21 @@ func _open_part(at: Vector3, gain: String) -> void:
 	get_tree().call_group("avatars", "cheer")
 
 
-## Auf dem neuen Hallenteil liegt zuerst noch Sand. Der Rückgabewert startet eine helle Kante,
-## die nach Süden läuft und den fertigen Boden freigibt.
-func _cover_floor(from: float, to: float) -> Callable:
+## Eine helle Kante läuft über die neue Fläche nach Süden bis zur neuen Grenze.
+func _sweep_floor(from: float, to: float) -> void:
 	const TIME := 1.2
-	var lawn := MeshInstance3D.new()
-	lawn.name = "Lawn"
-	var strip := PlaneMesh.new()
-	strip.size = Vector2(Hall.EAST - Hall.WEST, 1.0)
-	lawn.mesh = strip
-	lawn.material_override = BuildingSite.sand()
 	var edge := MeshInstance3D.new()
 	var beam := BoxMesh.new()
 	beam.size = Vector3(Hall.EAST - Hall.WEST, 0.05, 0.16)
 	edge.mesh = beam
 	edge.material_override = Geo.material(Color(1.0, 0.75, 0.2), 0.5, 0.0, 3.0)
-	for part: MeshInstance3D in [lawn, edge]:
-		part.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(lawn)
-	lawn.add_child(edge)
-	edge.top_level = true
-	var middle := (Hall.EAST + Hall.WEST) / 2
-	var move := func(z: float) -> void:
-		lawn.scale.z = maxf(to - z, 0.001)
-		lawn.position = Vector3(middle, 0.03, (z + to) / 2)
-		edge.global_position = Vector3(middle, 0.04, z)
-	move.call(from)
-	return func() -> void:
-		var tween := lawn.create_tween()
-		tween.tween_method(move, from, to, TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		tween.tween_callback(lawn.queue_free)
+	edge.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	edge.position = Vector3((Hall.EAST + Hall.WEST) / 2, 0.04, from)
+	add_child(edge)
+	var tween := edge.create_tween()
+	tween.tween_property(edge, "position:z", to, TIME).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tween.tween_callback(edge.queue_free)
 
 
 func delivery_price(good: StringName) -> int:
@@ -1088,7 +1088,12 @@ func _restock(there: Dictionary) -> void:
 			placed.append(pallet.crates[0])
 	# Was am meisten fehlt, zuerst: Sonst nimmt die erste Ware im Katalog der letzten jeden freien Platz weg.
 	var goods := short.keys()
-	goods.sort_custom(func(one: StringName, other: StringName) -> bool: return short[one] > short[other])
+	# Und davor, was auf der eigenen angefangenen Palette fehlt: Sonst räumt man Platz frei, und es kommt immer etwas für andere.
+	var own := Guide.left_work(self)
+	var mine: Array = own.order.lines.keys().filter(func(good: StringName) -> bool:
+			return good in urgent and own.have.get(good, 0) < own.order.lines[good]) if own else []
+	goods.sort_custom(func(one: StringName, other: StringName) -> bool:
+			return short[one] > short[other] if (one in mine) == (other in mine) else one in mine)
 	# Vorrat nur, solange für alles, was schon wartet oder kommt, ein Fach frei ist.
 	var room := {&"regal": shelf_room(&"regal"), &"boden": shelf_room(&"boden")}
 	for good: StringName in goods:
@@ -1707,6 +1712,7 @@ func _is_wanted(pallet: Pallet) -> bool:
 func _on_jolted(force: float, vehicle: Vehicle) -> void:
 	Noises.play(self, &"impact", vehicle.global_position, clampf(-13.0 + force * 3.0, -11.0, 0.0), 0.78 if vehicle is LongJack else 1.0)
 	Pad.rumble(clampf(force / 4.0, 0.2, 1.0), 0.18)
+	day.upset(&"sanft")
 	var lost := false
 	for pallet: Pallet in vehicle.loads():
 		lost = lost or (not pallet.jolted and _is_wanted(pallet))
@@ -1951,6 +1957,7 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 		for n in piece.count:
 			falling.append(piece.good)
 	PackNoises.collapse(self, pallet.global_position, falling)
+	day.upset(&"heil")
 	Pad.rumble(0.8, 0.35)
 	var out := Vector3.ZERO
 	for piece in pieces:
@@ -2068,7 +2075,7 @@ func _free_floor(pallet: Pallet, angle: float, i: int) -> Vector3:
 		var turn := angle + (ceili(step / 2.0) * (1 if step % 2 else -1) + (i % 3 - 1)) * 0.6
 		var at := pallet.global_transform * (Vector3(sin(turn), 0, cos(turn)) * (1.3 + 0.35 * (i / 3) + 0.02 * step))
 		at.y = 0.0
-		if not hall.floor_rect().grow(-0.5).has_point(Vector2(at.x, at.z)):
+		if not hall.room_rect().grow(-0.5).has_point(Vector2(at.x, at.z)):
 			continue
 		var query := PhysicsRayQueryParameters3D.create(pallet.global_position + Vector3.UP * 0.5, at + Vector3.UP * 0.3, Layers.SOLID)
 		query.exclude = [player.get_rid(), pallet.get_rid()] + get_tree().get_nodes_in_group("vehicles").map(func(each: Vehicle) -> RID: return each.get_rid())
@@ -2090,7 +2097,7 @@ func _celebrate(level: int) -> void:
 	if player.rig.is_plan():
 		from = player.rig.plan_focus
 		Confetti.rain(self, Vector3(from.x, 7.0, from.z), 26.0, 500, 3.5)
-	elif hall.floor_rect().has_point(Vector2(from.x, from.z)):
+	elif hall.room_rect().has_point(Vector2(from.x, from.z)):
 		Confetti.rain(self, Vector3(from.x, 5.2, from.z), 11.0)
 	else:
 		Confetti.rain(self, from + Vector3.UP * 5.2, 11.0)
@@ -2331,7 +2338,6 @@ func from_save(data: Dictionary) -> void:
 	day.from_save(data.get("day", {}))
 	if data.south > hall.south:
 		hall.south = minf(data.south, Hall.MAX_SOUTH)
-		hall.rebuild()
 	_order_count = data.order_count
 	for entry: Array in data.orders:
 		var order := Order.new()
@@ -2357,8 +2363,12 @@ func from_save(data: Dictionary) -> void:
 	hall.keep_aside(get_tree().get_nodes_in_group("stores").all(
 			func(store: Store) -> bool: return not Planner.area_of(store).intersects(Hall.ASIDE_AREA)))
 	for entry: Array in data.pallets:
+		# Draußen liegt der Boden tiefer als in älteren Spielständen.
+		var place: Transform3D = entry[0]
+		if not Hall.room_rect().has_point(Vector2(place.origin.x, place.origin.z)):
+			place.origin.y = Hall.ground_at(place.origin)
 		# Ältere Spielstände kennen die Prämie noch nicht.
-		_add_pallet(entry[1], entry[0]).fresh = entry.size() > 2 and entry[2]
+		_add_pallet(entry[1], place).fresh = entry.size() > 2 and entry[2]
 	for entry: Array in data.get("fallen", []):
 		Fallen.drop(self, entry[0], entry[1], entry[2], entry[3], [], entry[4], entry[5])
 	for entry: Array in data.get("lying", []):

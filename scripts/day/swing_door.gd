@@ -1,33 +1,30 @@
 class_name SwingDoor
 extends Node3D
-## Drehtür in einer Öffnung. Sie schwingt von dem weg, der kommt, und fällt hinter ihm zu.
-## Nur für Leute zu Fuß: Vor einem Fahrzeug bleibt sie geschlossen.
+## Drehtür in einer Öffnung. Man öffnet sie von Hand, siehe Day; sie schwingt von einem weg und fällt langsam wieder zu,
+## sobald niemand mehr in der Nähe ist. Das Personal öffnet sie sich selbst.
 
 enum Kind { STEEL, WOOD, GLASS }
-## So nah geht sie auf, so weit weg fällt sie zu.
+## So nah kommt man heran, um sie zu öffnen, und so weit müssen alle weg sein, damit sie zufällt.
 const NEAR := 1.45
 const FAR := 1.9
 const WIDE := 1.72
 const SPEED := 4.2
+## Der Türschließer lässt sich Zeit.
+const CLOSING := 0.9
 const THICK := 0.05
 
 var width := 1.0
 var height := 2.05
 var kind := Kind.WOOD
-## Von der Seite, die nach +Z zeigt, braucht es einen Handgriff.
-var by_hand := false
 ## Öffnet sich nie: Man sieht nur durch.
 var locked := false
-## Darf man gerade von +Z her durch? Von der anderen Seite geht es immer.
-var allowed := func() -> bool: return true
-
-## Geht auch für das Personal auf.
-var for_crew := false
 
 var _leaf := Node3D.new()
 var _shape: CollisionShape3D
 var _wanted := 0.0
 var _swing := 0.0
+## Der Türschließer, solange er das Blatt zuzieht.
+var _closer: SoundMix.Loop
 
 
 func _init(wide: float, look := Kind.WOOD) -> void:
@@ -40,6 +37,7 @@ func _ready() -> void:
 	_leaf.position.x = -width / 2
 	add_child(_leaf)
 	_build_leaf()
+	_closer = Noises.loop(self, &"door_closer")
 	var body := StaticBody3D.new()
 	body.collision_layer = Layers.WORLD
 	body.collision_mask = 0
@@ -89,7 +87,7 @@ func _build_leaf() -> void:
 
 
 func is_open() -> bool:
-	return absf(_wanted) > 0.0
+	return _wanted != 0.0
 
 
 ## 0 = zu, 1 = ganz offen.
@@ -97,45 +95,46 @@ func openness() -> float:
 	return absf(_swing) / WIDE
 
 
+## Steht jemand dicht davor oder dahinter, sodass er sie öffnen kann?
+func reachable(from: Vector3) -> bool:
+	var here := to_local(from)
+	return not locked and not is_open() and absf(here.y) < 1.0 and absf(here.x) < width / 2 + 0.35 and absf(here.z) < NEAR
+
+
 ## Schwingt weg von einer Stelle in der Welt.
 func open(from: Vector3) -> void:
-	if is_open():
+	if is_open() or locked:
 		return
 	_wanted = WIDE * (1.0 if to_local(from).z > 0.0 else -1.0)
-	Noises.play(self, &"glass_door" if kind == Kind.GLASS else &"door_open", global_position + Vector3.UP)
+	# Fällt sie gerade noch zu, geht sie zur selben Seite wieder auf.
+	if absf(_swing) > 0.3:
+		_wanted = WIDE * signf(_swing)
+	DoorNoises.open(self, kind, global_position + Vector3.UP)
 
 
 func _physics_process(delta: float) -> void:
 	if locked:
 		return
-	var player := get_tree().get_first_node_in_group("player") as Player
-	var here := to_local(player.global_position) if player else Vector3.INF
-	var away := Vector2(maxf(absf(here.x) - width / 2, 0.0), here.z).length() if absf(here.y) < 1.0 else INF
-	if player and player.vehicle:
-		away = INF
-	var guest := _guest() if for_crew else Vector3.INF
-	if guest.is_finite():
-		away = 0.0
-	if guest.is_finite() and not is_open():
-		open(guest)
-	elif is_open():
-		if away > FAR:
-			_wanted = 0.0
-			Noises.play(self, &"door_close", global_position + Vector3.UP)
-	elif away < NEAR and (here.z < 0.0 or not by_hand and allowed.call()):
-		open(player.global_position)
+	var nearest := INF
+	for who: Node3D in get_tree().get_nodes_in_group("player") + get_tree().get_nodes_in_group("crew") + get_tree().get_nodes_in_group("avatars"):
+		var here := to_local(who.global_position)
+		if absf(here.y) > 1.0:
+			continue
+		nearest = minf(nearest, Vector2(maxf(absf(here.x) - width / 2, 0.0), here.z).length())
+		if not is_open() and who.is_in_group("crew") and reachable(who.global_position):
+			open(who.global_position)
+	if is_open() and nearest > FAR:
+		_wanted = 0.0
+	elif not is_open() and _swing != 0.0 and nearest < NEAR:
+		# Kommt jemand, während sie zufällt, bleibt sie offen.
+		_wanted = WIDE * signf(_swing)
+		Noises.play(self, DoorNoises.SWING[kind], global_position + Vector3.UP)
 	if _swing != _wanted:
-		_swing = move_toward(_swing, _wanted, SPEED * delta)
+		_swing = move_toward(_swing, _wanted, (SPEED if is_open() else CLOSING) * delta)
 		_leaf.rotation.y = _swing
-	# Solange man selbst nicht durch darf, bleibt der Durchgang zu, auch wenn sie für andere offen steht.
-	var free: bool = openness() > 0.25 and allowed.call()
+		if _swing == 0.0:
+			DoorNoises.shut(self, kind, global_position + Vector3.UP)
+	Noises.set_level(_closer, 1.0 if not is_open() and _swing != 0.0 else 0.0)
+	var free := openness() > 0.25
 	if _shape.disabled != free:
 		_shape.disabled = free
-
-
-## Wo jemand vom Personal gerade hindurchwill, sonst INF.
-func _guest() -> Vector3:
-	for member: Node3D in get_tree().get_nodes_in_group("crew"):
-		if member.global_position.distance_squared_to(global_position) < NEAR * NEAR:
-			return member.global_position
-	return Vector3.INF

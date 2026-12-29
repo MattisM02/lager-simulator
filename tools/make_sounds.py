@@ -154,7 +154,7 @@ HIGHER = {"gull": 5, "ui_rush": 5, "jack_answer": 5, "jack_stop": 5, "blinker": 
 # Seltenes und Schleifen werden OGG, das ist etwa ein Sechstel so groß.
 PLAIN = {"crate", "crate_put", "crate_wood", "step", "step_out", "step_wet", "step_spill", "joint", "drip", "brake", "clank", "wood",
          "put_box", "put_carton", "put_cans", "put_rolls", "put_sack", "put_shrink", "collapse", "impact", "carton", "rattle_hit",
-         "glass", "stair", "bottle_break", "wobble", "bt_joint", "bt_fork", "bt_thud", "fork_bump", "pallet_ram",
+         "glass", "stair", "bottle_break", "wobble", "bt_joint", "bt_fork", "bt_thud", "fork_bump", "step_tile", "step_concrete", "dock_plate", "dock_plate_big", "pallet_ram",
          "drop_carton", "put_empty", "put_glass", "drop_glass", "drop_box", "drop_crate", "drop_shrink", "drop_cans", "drop_sack", "put_pouch", "drop_pouch", "slide_carton", "slide_crate", "slide_foil"}
 
 
@@ -1706,6 +1706,162 @@ def passage():
     return calm(x)
 
 
+# ---- Runde 9: WC und Umkleide, Rampe, Skilltree, der alte Chef ----
+
+def tap():
+    """Wasserhahn läuft ins Keramikbecken."""
+    return calm(grains(6.0, [band(clip(433886, 3.0, 9.0), 180, 11000)], 0.8, (0.98, 1.05), 0.9) + 0.4 * grains(6.0, [band(clip(397252, 2.0, 5.0), 200, 6000)], 0.8, (0.98, 1.02), 0.9))
+
+
+def tap_turn():
+    """Hahn auf oder zu: Hebel klackt, Keramik reibt."""
+    for i, k in enumerate([1.0, 0.9, 1.1]):
+        rub = fade(unit(band(noise(0.12) * wander(int(0.12 * SR), 9, 0.8), 1200 * k, 6000 * k)), 0.03, 0.06)
+        yield mix(0.25, (0.0, 0.25, rub), (0.09, 0.7, hit(386402, 0.0, 0.08, 1.7 * k, 500)), (0.09, 0.2, hit(340494, STEEL[i], 0.12, 1.8 * k, 600)))
+
+
+def flush():
+    """Spülung: Knopf, das Wasser stürzt, dann gurgelt der Rest weg."""
+    for number, at, length, k in ((389447, 0.15, 3.3, 1.0), (202049, 0.02, 3.1, 0.95)):
+        yield mix(3.8, (0.0, 0.3, hit(386402, 0.0, 0.08, 1.1 * k, 300)), (0.1, 0.9, fade(unit(band(speed(clip(number, at, length), k), 90, 10000)), 0.03, 1.1)))
+
+
+def soap():
+    """Seifenspender: Taste, Feder, ein Klecks."""
+    for i, k in enumerate([1.0, 0.92, 1.08]):
+        squirt = fade(unit(band(noise(0.13) * wander(int(0.13 * SR), 14, 0.9), 700 * k, 4200 * k)), 0.02, 0.07)
+        yield mix(0.45, (0.0, 0.5, hit(*CARTON[i], 0.1, 1.9 * k, 400)), (0.06, 0.35, squirt), (0.24, 0.55, hit(386402, 0.28, 0.08, 1.5 * k, 400)))
+
+
+def hand_dryer():
+    """Händetrockner läuft."""
+    return calm(grains(5.0, [band(clip(352266, 1.0, 1.9), 120, 10000), band(clip(352271, 1.5, 3.6), 120, 10000)], 0.7, (0.99, 1.01), 0.9))
+
+
+def hand_dryer_stop():
+    """Händetrockner läuft aus."""
+    for number, at, length in ((352266, 2.75, 3.6), (352271, 5.2, 3.6)):
+        yield fade(band(clip(number, at, length), 120, 10000), 0.05, 1.5)
+
+
+def paper_towel():
+    """Papiertuch aus dem Spender ziehen."""
+    for i, (number, at, k) in enumerate([(397448, 0.3, 0.85), (390864, 1.45, 0.9), (390864, 0.45, 0.85)]):
+        pull = fade(unit(band(speed(clip(number, at, 0.5), k), 300, 9000)), 0.05, 0.1)
+        yield mix(0.65, (0.0, 0.8, pull), (0.42, 0.3, hit(*CARTON[i], 0.12, 1.6, 400)))
+
+
+def wc_fan():
+    """Kleiner Deckenlüfter im WC."""
+    x = grains(6.0, [band(clip(406448, 1.0, 12.0), 110, 4500)], 1.2, (1.08, 1.12), 0.9)
+    return calm(x)
+
+
+def hanger():
+    """Kleiderbügel: Haken klickt auf die Stange und rutscht ein Stück, Stoff streift."""
+    for i, k in enumerate([1.0, 0.9, 1.12, 0.96]):
+        rod = hit(386218, 0.21, 0.16, 1.5 * k, 900, 12000)
+        cloth = fade(unit(band(noise(0.35) * wander(int(0.35 * SR), 12, 0.6), 400, 3500)), 0.1, 0.2)
+        yield mix(0.55, (0.0, 0.6, rod), (rng.uniform(0.05, 0.08), 0.35, speed(rod, 1.12)), (0.08, 0.12, fade(unit(band(speed(clip(*STONE[i % 3]), 1.6), 1500, 9000)), 0.03, 0.08)), (0.12, 0.3, cloth))
+
+
+def step_tile():
+    """Sicherheitsschuh auf Fliesen: hart, hell, ein kurzer Klick der Kante."""
+    for i, number in enumerate(STEPS[:6]):
+        k = [1.0, 0.94, 1.06, 0.97, 1.03, 0.92][i]
+        yield mix(0.3, (0.0, 0.9, fade(unit(band(clip(number, 0.0, 0.26), 110, 13000)), 0.003, 0.14)), (0.042, 0.16, modes(0.1, [[1450 * k, 0.8, 70], [2600 * k, 0.5, 90]], 0.05)),
+                  (0.042, 0.3, hit(138058, [2.95, 3.48, 4.13, 4.77, 5.4, 4.92][i], 0.12, k, 700, 12000)))
+
+
+def step_concrete():
+    """Schritt auf der Außentreppe aus Beton: harte Ferse, Sand unter der Sohle."""
+    for i, number in enumerate(STEPS[:6]):
+        k = [1.0, 0.94, 1.05, 0.97, 1.03, 0.92][i]
+        grit = fade(unit(band(clip(221650, [1.6, 3.8, 6.0, 8.2, 4.1, 8.6][i], 0.14), 1200, 9000)), 0.02, 0.09)
+        yield mix(0.34, (0.0, 0.9, fade(unit(band(speed(clip(number, 0.0, 0.3), 0.92 * k), 80, 9000)), 0.003, 0.15)), (0.06, 0.22, grit))
+
+
+def plate_hit(i, k, length):
+    """Stahlplatte über dem Spalt: Schlag, tiefes Dröhnen, die Kante klappert auf der Lkw-Ladefläche."""
+    boom = modes(length, [[61 * k, 0.9, 9], [97 * k, 0.7, 11], [158 * k, 0.45, 14], [274 * k, 0.25, 19], [455 * k, 0.12, 28]], 0.05)
+    return [(0.0, 0.8, hit(54850, [0.18, 1.5, 2.92, 4.36][i], 0.4, 0.75 * k, 60, 6000)), (0.0, 0.5, boom), (0.05, 0.3, steel(i, 0.9 * k, 0.35)), (0.12, 0.16, steel(i + 1, 1.1 * k, 0.3))]
+
+
+def dock_plate():
+    """Die Ameise rollt auf die Überladebrücke oder herunter."""
+    for i, k in enumerate([1.25, 1.15, 1.35, 1.2]):
+        yield mix(0.7, *plate_hit(i, k, 0.5))
+
+
+def dock_plate_big():
+    """Der BT auf der Überladebrücke: Die ganze Platte federt durch."""
+    for i, k in enumerate([0.85, 0.78, 0.92, 0.82]):
+        yield mix(1.0, *plate_hit(i, k, 0.8), (0.03, 0.6, hit(54850, [1.5, 2.92, 4.36, 0.18][i], 0.4, 0.5 * k, 45, 2500)), (0.2, 0.2, steel(i + 2, 0.8 * k, 0.35)))
+
+
+def ui_pick():
+    """Skilltree, Auswahl: ein trockener, leiser Tipp."""
+    yield mix(0.09, (0.0, 0.7, hit(*CARTON[2], 0.05, 1.7, 300, 5000)), (0.0, 0.3, modes(0.07, [[620, 0.7, 60]], 0)))
+
+
+def soft_tone(hertz, length):
+    """Ruhiger, warmer Ton ohne Anschlag, wie eine große Klangschale weit weg."""
+    return fade(modes(length, [[hertz, 1.0, 5.5], [2 * hertz, 0.16, 9], [2.98 * hertz, 0.04, 14]], 0), 0.018, 0.25)
+
+
+def ui_learn():
+    """Skilltree, Kauf: Etwas rastet satt ein, darunter ein warmer Ton."""
+    yield mix(0.75, (0.0, 0.6, hit(386402, 0.28, 0.1, 0.8, 150, 5000)), (0.0, 0.4, thump(1.1)), (0.03, 0.42, soft_tone(293.7, 0.7)))
+
+
+def ui_branch():
+    """Skilltree, ein Zweig wird frei: zwei ruhige Töne übereinander, eine Quinte."""
+    yield mix(1.3, (0.0, 0.5, hit(386402, 0.28, 0.1, 0.7, 120, 4000)), (0.03, 0.45, soft_tone(220.0, 1.2)), (0.2, 0.42, soft_tone(329.6, 1.05)))
+
+
+def mouth(x, low, high, level=0.4):
+    """Halb geschlossener Mund: nimmt Höhen weg, hebt die Kehle an."""
+    return unit(band(x, low, high) + level * band(x, 180, 420))
+
+
+def matze_grumble():
+    """Der alte Chef brummt missmutig, Mund zu. Echte Seufzer ohne Namen, weit heruntergezogen, damit keine bestimmte Stimme bleibt."""
+    for i, (at, length, k) in enumerate([(0.4, 0.5, 0.4), (0.5, 0.42, 0.36), (0.35, 0.3, 0.41), (0.45, 0.6, 0.35)]):
+        x = speed(clip(403936, at, length), k)
+        rough = 1 + 0.4 * np.tanh(2 * np.sin(2 * np.pi * 26 * np.arange(len(x)) / SR)) * np.linspace(0.1, 1, len(x))
+        x = mouth(x * rough, 70, [900, 700, 1100, 800][i])
+        yield mix(1.5, (0.0, 0.9, fade(x, 0.06, 0.2)))
+
+
+def matze_throat():
+    """Räuspern, tief und kratzig."""
+    for parts in ([(12.1, 0.5)], [(7.15, 0.42), (8.05, 0.3)], [(8.05, 0.3), (12.15, 0.45)]):
+        layers, at = [], 0.0
+        for start, length in parts:
+            x = fade(unit(band(speed(clip(432377, start, length), 0.78), 90, 4200)), 0.02, 0.12)
+            layers.append((at, 0.85, x))
+            at += len(x) / SR + 0.06
+        yield mix(1.5, *layers)
+
+
+def matze_sigh():
+    """Genervtes Ausatmen."""
+    for number, at, length, k in ((399642, 1.35, 1.0, 0.8), (399641, 1.15, 1.0, 0.78), (398944, 0.25, 1.05, 0.82)):
+        yield fade(unit(band(speed(clip(number, at, length), k), 110, 6500)), 0.06, 0.45)
+
+
+def matze_keys():
+    """Schwerer Schlüsselbund am Gürtel, ungeduldig geschüttelt."""
+    for at, length in [(1.65, 0.7), (3.05, 0.75), (4.2, 0.65)]:
+        yield mix(1.0, (0.0, 0.9, fade(unit(band(speed(clip(433669, at, length), 0.86), 350, 11000)), 0.01, 0.2)))
+
+
+def matze_tap():
+    """Ungeduldiges Tippen mit der Schuhspitze, 2,6 Schläge je Sekunde wie der wippende Fuß."""
+    for beats in ((0.0, 0.385, 0.77), (0.0, 0.385, 0.77, 1.155), (0.0, 0.385)):
+        yield mix(beats[-1] + 0.25, *[(at, rng.uniform(0.7, 0.95), hit(STEPS[(i + len(beats)) % 6], 0.0, 0.14, 1.15 * rng.uniform(0.96, 1.05), 110, 7000)) for i, at in enumerate(beats)])
+
+
 SHOTS = [crate, crate_put, crate_wood, wood, pallet_up, pallet_down, pallet_rack, step, step_out, joint, brake, impact, clank, honk, hiss, shutter,
          far, far_beep, carton, glass, film, creak, collapse]
 SHOTS += [rattle_hit, step_wet, bird, gull, door_open, door_close, glass_door, locker_open, locker_close, clothes, punch_clock, coffee, car_door,
@@ -1718,8 +1874,10 @@ SHOTS += [drop_carton, put_empty, put_glass, drop_glass, drop_box, drop_crate, d
 SHOTS += [bt_joint, bt_fork, bt_thud, bt_brake, bt_on, bt_off, bt_step, bt_seat, bt_honk, duck]
 SHOTS += [fork_enter, fork_bump, pallet_up_full, pallet_down_full, pallet_ram, handle_wood, handle_steel, handle_glass,
           swing_wood, swing_steel, swing_glass, shut_wood, shut_steel, shut_glass]
-UI = [ui_open, ui_close, ui_buy, ui_denied, ui_coin, ui_grip, ui_precise, ui_goal, ui_rush, ui_level]
-LOOPS = [pallet_scrape, pallet_drag, door_closer, passage, slide, slide_wet, bt_motor, bt_roll, bt_pump, bt_empty, bt_heavy, meeting, bustle, car_inside, rain_car, wipers, blinker, jack_drive, scrub_motor, scrub_brush, scrub_vac, scrub_vac_wet, tank_drain, rattle, roll_wet, wind, crickets, canteen, office,
+SHOTS += [tap_turn, flush, soap, hand_dryer_stop, paper_towel, hanger, step_tile, step_concrete, dock_plate, dock_plate_big,
+          matze_grumble, matze_throat, matze_sigh, matze_keys, matze_tap]
+UI = [ui_pick, ui_learn, ui_branch, ui_open, ui_close, ui_buy, ui_denied, ui_coin, ui_grip, ui_precise, ui_goal, ui_rush, ui_level]
+LOOPS = [tap, hand_dryer, wc_fan, pallet_scrape, pallet_drag, door_closer, passage, slide, slide_wet, bt_motor, bt_roll, bt_pump, bt_empty, bt_heavy, meeting, bustle, car_inside, rain_car, wipers, blinker, jack_drive, scrub_motor, scrub_brush, scrub_vac, scrub_vac_wet, tank_drain, rattle, roll_wet, wind, crickets, canteen, office,
          motor, roll, roll_out, fork, sink, squeal, freewheel, whirr, diesel, beep, road, belt, fan, train, jet, rain, rain_roof, hall, horn]
 
 if __name__ == "__main__":

@@ -197,14 +197,35 @@ func _add_gear(item: StringName) -> void:
 const HOME_JACKET := Color(0.13, 0.17, 0.25)
 const HOME_CLOTH := Color(0.2, 0.21, 0.24)
 const HOME_SHOES := Color(0.75, 0.75, 0.72)
+## Farben von Weste und Arbeitshose aus dem Bild der Figur, für den Spind.
+const WORK_VEST := Color(1.0, 0.35, 0.02)
+const WORK_CLOTH := Color(0.07, 0.09, 0.13)
 var _works := true
 var _gear := [0, 0, 1]
+## Nummer als Mitspieler, siehe mark_player().
+var _mark := -1
 
 
 func dress(for_work: bool) -> void:
 	if for_work != _works:
 		_works = for_work
 		equip.callv(_gear)
+
+
+## Die Sachen dieser Person für den Spind, in denselben Farben wie am Körper, siehe Clothes.
+func clothes(for_work: bool) -> Dictionary:
+	if not for_work:
+		var jacket: Color = outfit.get("jacket", HOME_JACKET)
+		return {"work": false, "top": jacket, "sweater": outfit.get("jacket", HOME_CLOTH), "trousers": outfit.get("trousers", outfit.get("jacket", HOME_CLOTH)),
+				"shoes": HOME_SHOES, "sole": Color(0.88, 0.88, 0.86), "bag": Color(0.2, 0.25, 0.16)}
+	var shoes := Color(0.045, 0.045, 0.05)
+	for step: Array in SHOES:
+		if _gear[0] >= step[0]:
+			shoes = step[1]
+	var look := PlayerLook.of(_mark) if _mark >= 0 else {}
+	var hat: Color = Color(1.0, 0.68, 0.12) if _gear[2] >= GOLD_HELMET else outfit.get("helmet", Color(0.92, 0.75, 0.1))
+	return {"work": true, "top": look.get("vest", WORK_VEST), "trousers": WORK_CLOTH, "shoes": shoes,
+			"sole": GLOW_SOLE if _gear[0] >= GLOW_FROM else Color(0.1, 0.1, 0.1), "hat": look.get("helmet", hat)}
 
 
 ## Zeigt die Ausbauten an der Spielfigur: Schuhe, Tragegurt und ab Lagerstufe 10 den goldenen Helm.
@@ -297,6 +318,7 @@ func wear_private(cloth := Color(0.2, 0.21, 0.23)) -> void:
 ## Macht einen Mitspieler auf einen Blick erkennbar: Farbe an Weste und Helm, Nummer auf Rücken, Brust und Helm.
 ## Nach jedem equip() erneut aufrufen, das setzt die Helmfarbe zurück.
 func mark_player(number: int) -> void:
+	_mark = number
 	var look := PlayerLook.of(number)
 	_body_look.set_shader_parameter("vest", look.vest)
 	_body_look.set_shader_parameter("gloves", look.gloves)

@@ -130,7 +130,7 @@ func _look_for_way() -> void:
 	_slow_for = 0.0
 	_last = jack.global_position
 	_grid.skip = [jack.get_rid()]
-	_grid.scan(_game.hall.floor_rect())
+	_grid.scan(_game.hall.room_rect())
 
 
 ## Gerufen und da: Er sagt es, denn oft schaut man gerade woanders hin.
@@ -202,7 +202,7 @@ func _should_follow() -> bool:
 	var player := _game.player
 	if level() < 3 or not follows or player.vehicle or player.in_menu or jack.load_pallet == null:
 		return false
-	if not _game.hall.floor_rect().has_point(Vector2(player.global_position.x, player.global_position.z)):
+	if not _game.hall.room_rect().has_point(Vector2(player.global_position.x, player.global_position.z)):
 		return false
 	var work := Guide.own_work(_game)
 	if work.is_empty() or work.pallet != jack.load_pallet or (work.order as Order).matches(jack.load_pallet):
@@ -229,7 +229,7 @@ func _target(along: bool) -> Vector3:
 	var body := BoxShape3D.new()
 	body.size = Vector3(0.6, 1.2, 0.6)
 	query.shape = body
-	query.collision_mask = Layers.SOLID
+	query.collision_mask = Layers.SOLID | Layers.WALKERS_ONLY
 	query.exclude = [jack.get_rid()]
 	for i in 8:
 		var at: Vector3 = Vector3(step.at.x, 0, step.at.z) + Vector3(1.3, 0, 0).rotated(Vector3.UP, i * TAU / 8)

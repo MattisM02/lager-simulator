@@ -26,14 +26,14 @@ func _process(delta: float) -> void:
 		return
 	var at := get_viewport().get_camera_3d().global_position
 	# Drinnen und in der Planung sieht niemand durch die Fenster.
-	if _game.hall.floor_rect().has_point(Vector2(at.x, at.z)):
+	if _game.hall.room_rect().has_point(Vector2(at.x, at.z)):
 		return
 	_wait = PAUSE
 	draw()
 
 
 func draw() -> void:
-	var size := Vector2i(_game.hall.floor_rect().size / CELL)
+	var size := Vector2i(_game.hall.room_rect().size / CELL)
 	if _image == null or _image.get_size() != size:
 		_image = Image.create(size.x, size.y, false, Image.FORMAT_RGBA8)
 		map = null

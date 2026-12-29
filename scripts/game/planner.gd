@@ -567,7 +567,7 @@ func _kept_free() -> Array[Array]:
 	var stack := Rect2(Hall.EMPTY_STACK.x - 0.9, Hall.EMPTY_STACK.z - 1.0, 1.8, 2.0)
 	var result: Array[Array] = [[Hall.INBOUND_AREA, "Wareneingang freihalten"], [stack, "Leere Paletten freihalten"], [Hall.CLEANING_AREA, "Reinigungsplatz freihalten"],
 			[Rect2(-2.5, Hall.NORTH, 5.0, 100.0), "Fahrweg freihalten"],
-			[Rect2(Hall.EAST - 1.8, Hall.EAST_DOOR - 0.9, 1.8, 1.8), "Eingang freihalten"]]
+			[Rect2(Hall.EAST - 2.0, Hall.EAST_DOOR - Hall.EAST_OPENING.x / 2, 2.0, Hall.EAST_OPENING.x), "Eingang freihalten"]]
 	if _game.hall and _game.hall.has_aside:
 		result.append([Hall.ASIDE_AREA, "Leere Paletten freihalten"])
 	for lane in Hall.EXPRESS_LANE + 1:
@@ -598,8 +598,10 @@ func problem(item: StringName, at: Vector3, yaw: float, moved: Store = null) -> 
 	var sideways := absf(sin(yaw)) > 0.5
 	var flat := Vector2(size.z, size.x) if sideways else Vector2(size.x, size.z)
 	var footprint := Rect2(Vector2(at.x, at.z) - flat / 2, flat)
-	if not _game.hall.floor_rect().encloses(footprint):
+	if not Hall.room_rect().encloses(footprint):
 		return "Nur in der Halle"
+	if not _game.hall.floor_rect().encloses(footprint):
+		return "Noch nicht freigeschaltet"
 	if STORES.has(item):
 		for kept in _kept_free():
 			if (kept[0] as Rect2).intersects(footprint):
