@@ -1,7 +1,8 @@
 class_name Stower
 extends Node3D
 ## Der Einlagerer: fährt mit seinem Stapler Paletten aus dem Wareneingang in freie Fächer.
-## Er ist wie das übrige Personal kein Hindernis, hält aber vor Leuten, Fahrzeugen und Ware an.
+## Er ist so fest wie jedes Fahrzeug und hält vor Leuten, Fahrzeugen und Ware an. Steht ihm lange jemand im Weg oder
+## steckt jemand in ihm, gibt er nach und lässt sich durchgehen: Eingeklemmt wird niemand.
 ## Prämie gibt es nur fürs eigene Einlagern: Wer schneller ist als er, verdient daran.
 ## Alles, was ihn ausmacht, steht hier. Der Host rechnet, beim Gast ist remote wahr und follow() zeigt nur (siehe shared()).
 
@@ -24,6 +25,8 @@ const TRIES := 4
 ## Wo er laut Wegenetz durchkommt, hält ihn dann auch nichts auf.
 const SIGHT: Array[float] = [0.8, 1.6, 2.4]
 const FRONT := Vector3(1.0, 1.0, 1.0)
+## Wer so weit in ihm steckt, wird durchgelassen. Kleiner als er selbst: Anstoßen allein reicht nicht.
+const BODY := Vector3(0.7, 1.0, 1.4)
 
 var truck: Forklift
 var remote := false
@@ -41,6 +44,10 @@ var _scanned := false
 var _pause := 0.0
 var _blocked := 0.0
 var _full := false
+## Wo die Palette stand, als er losfuhr. Schiebt sie jemand weg, plant er neu.
+var _from: Vector3
+## Er hat lange genug gewartet und fährt durch, bis niemand mehr in ihm steht.
+var _yields := false
 
 
 func _init(game: Game) -> void:
@@ -74,29 +81,42 @@ func strays() -> Array[Pallet]:
 	return [] as Array[Pallet] if _slot and _is_open(_slot) else cargo()
 
 
-## Wo er ist und was er trägt, für die Mitspieler.
+## Wo er ist und ob ihm die Fächer fehlen, für die Mitspieler. Seine Palette steht in der Gruppe „pallets“ und gehört nicht dazu.
 func shared() -> Dictionary:
 	if truck == null:
 		return {}
-	return {"at": truck.position, "yaw": truck.rotation.y, "fork": truck.fork_height, "load": cargo()[0].data() if cargo() else null}
+	return {"at": truck.position, "yaw": truck.rotation.y, "fork": truck.fork_height, "full": _full}
 
 
+## Leer heißt: Es gibt ihn dort nicht (mehr).
 func follow(state: Dictionary) -> void:
 	if state.is_empty():
+		_leave()
 		return
 	_hire()
 	truck.position = state.at
 	truck.rotation.y = state.yaw
 	_set_fork(state.fork)
-	if (state.load != null) != (truck.load_pallet != null):
-		if state.load == null:
-			truck.load_pallet.queue_free()
-			truck.load_pallet = null
-		else:
-			var held := Pallet.create()
-			held.fill(state.load)
-			truck.grab(held)
-			held.remove_from_group("pallets")
+	_tell_full(state.full)
+
+
+## Nimmt ihn aus der Halle. Was er gerade trägt, stellt er vorher ab.
+func _leave() -> void:
+	if truck == null:
+		return
+	for pallet in cargo():
+		truck.load_pallet = null
+		pallet.reparent(_game)
+		pallet.global_position.y = 0.0
+		pallet.set_carried(false)
+	_steps.clear()
+	_slot = {}
+	_pallet = null
+	_full = false
+	_avatar.get_parent().remove_child(_avatar)
+	truck.remove_child(_speech)
+	truck.queue_free()
+	truck = null
 
 
 func _hire() -> void:
@@ -108,8 +128,8 @@ func _hire() -> void:
 	add_child(truck)
 	# Er fährt auf Wegen statt mit Physik, und niemand sonst steigt hier auf.
 	truck.set_physics_process(false)
-	truck.collision_layer = 0
 	truck.remove_from_group("vehicles")
+	_grid.skip = [truck.get_rid()] as Array[RID]
 	_avatar.outfit = Crew.outfit(4).merged({"hat_color": Color(0.5, 0.05, 0.05), "hat": &"kappe", "hair": Color(0.12, 0.06, 0.03, 0.9), "age": 0.35}, true)
 	_avatar.position = truck.seat
 	truck.body.add_child(_avatar)
@@ -126,9 +146,12 @@ func _process(_delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if truck:
 		truck._animate(delta)
+		_yields = _yields and _is_taken(truck.position, BODY + Vector3.ONE * 0.3, Layers.PLAYER | Layers.VEHICLE)
+		truck.collision_layer = 0 if _yields or _is_taken(truck.position, BODY, Layers.PLAYER | Layers.VEHICLE) else Layers.VEHICLE
 	if remote:
 		return
 	if not is_hired():
+		_leave()
 		return
 	_hire()
 	truck.speed = 0.0
@@ -179,6 +202,7 @@ func _think() -> void:
 				if way:
 					_tell_full(false)
 					_pallet = pallet
+					_from = pallet.global_position
 					_slot = slot
 					_way = way
 					_steps = [[Step.DRIVE, end.at], [Step.LIFT, 0.0, end.yaw], [Step.SLIDE, end.goal], [Step.GRAB], [Step.LIFT, TRAVEL_HEIGHT, end.yaw],
@@ -211,7 +235,7 @@ func _plan_drop() -> void:
 func _waiting() -> Array[Pallet]:
 	var result: Array[Pallet] = []
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
-		if pallet.brings_bonus() and not pallet.crates.is_empty() and Hall.INBOUND_AREA.has_point(Vector2(pallet.global_position.x, pallet.global_position.z)) \
+		if pallet.brings_bonus() and not pallet.crates.is_empty() and Hall.INBOUND_AREA.grow(Balance.STOWER.around).has_point(Vector2(pallet.global_position.x, pallet.global_position.z)) \
 				and not is_needed(pallet):
 			result.append(pallet)
 	var at := truck.position
@@ -224,6 +248,9 @@ func _waiting() -> Array[Pallet]:
 func is_needed(pallet: Pallet) -> bool:
 	if _game.player.global_position.distance_to(pallet.global_position) < Balance.STOWER.keep_off:
 		return true
+	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
+		if vehicle.contact.pushes == pallet or pallet in vehicle.contact.inside:
+			return true
 	var work := Guide.left_work(_game)
 	if work.is_empty():
 		return false
@@ -243,7 +270,7 @@ func _best_slot(pallet: Pallet, from: Vector3) -> Dictionary:
 			continue
 		var bonus := 15.0 if store.amount_of(good) > 0 else 0.0
 		for index in store.slots.size():
-			if store.slots[index] == null:
+			if store.slots[index] == null and not Shoving.is_covered(get_tree(), store.slot_transform(index)):
 				var place := store.slot_transform(index).origin
 				found.append([place.y * 1000.0 + Vector2(place.x - from.x, place.z - from.z).length() - bonus, store, index])
 	found.sort_custom(func(one: Array, other: Array) -> bool: return one[0] < other[0])
@@ -254,7 +281,8 @@ func _best_slot(pallet: Pallet, from: Vector3) -> Dictionary:
 
 
 func _is_open(slot: Dictionary) -> bool:
-	return is_instance_valid(slot.rack) and (slot.rack as Store).is_inside_tree() and (slot.rack as Store).slots[slot.index] == null
+	return is_instance_valid(slot.rack) and (slot.rack as Store).is_inside_tree() and (slot.rack as Store).slots[slot.index] == null \
+			and not Shoving.is_covered(get_tree(), (slot.rack as Store).slot_transform(slot.index))
 
 
 ## Von welcher Seite er an einen Platz herankommt: [{at, goal, yaw}], erst ausrichten in at, dann gerade bis goal.
@@ -301,7 +329,8 @@ func _work(delta: float) -> void:
 	# Bis er sie auf der Gabel hat, kann sie jeder nehmen: Dann lässt er sie.
 	# Nach dem GRAB fragen, nicht nach _pallet: Eine inzwischen gelöschte gälte dort als keine.
 	if _steps.any(func(one: Array) -> bool: return one[0] == Step.GRAB):
-		if not is_instance_valid(_pallet) or not _pallet.is_in_group("pallets") or not _pallet.brings_bonus() or is_needed(_pallet):
+		if not is_instance_valid(_pallet) or not _pallet.is_in_group("pallets") or not _pallet.brings_bonus() or is_needed(_pallet) \
+				or _pallet.global_position.distance_to(_from) > 0.05:
 			_give_up()
 			return
 	if _slot and cargo() and step[0] == Step.DRIVE and not _is_open(_slot):
@@ -406,7 +435,8 @@ func _waits(at: Vector3, room: Vector3, delta: float) -> bool:
 		_blocked = 0.0
 		return false
 	_blocked += delta
-	return _blocked < Balance.STOWER.patience * 3.0
+	_yields = _yields or _blocked >= Balance.STOWER.patience * 3.0
+	return not _yields
 
 
 func _is_taken(at: Vector3, room: Vector3, mask: int) -> bool:
@@ -415,6 +445,7 @@ func _is_taken(at: Vector3, room: Vector3, mask: int) -> bool:
 	box.size = room
 	query.shape = box
 	query.collision_mask = mask
+	query.exclude = [truck.get_rid()]
 	query.transform = Transform3D(truck.global_basis, at + Vector3.UP * 0.75)
 	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 

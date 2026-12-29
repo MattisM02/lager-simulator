@@ -1242,7 +1242,8 @@ func _wrong_load(hit: Dictionary) -> Object:
 
 func _usable(node: Object) -> bool:
 	if node is Vehicle:
-		return carried.is_empty()
+		# In den Stapler des Einlagerers steigt niemand ein.
+		return carried.is_empty() and (node as Vehicle).is_in_group("vehicles")
 	if node is Shards:
 		return true
 	if node is Pallet:
