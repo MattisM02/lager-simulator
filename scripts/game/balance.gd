@@ -109,6 +109,32 @@ const BOND_SHARE := 0.3
 const ROUGH_RIDE := 4.0
 const ROUGH_BUMP := 0.35
 
+# --- Ducken, Rutschen und Abspringen (Crouching, Vehicle.roll_out) ---
+
+## Höhe der Kapsel (m), Augen so viel tiefer im Ducken und im Rutschen, Anteil am Gehtempo, Dauer hinunter und hinauf (s).
+const CROUCH_HEIGHT := 1.15
+const CROUCH_EYE := 0.7
+const SLIDE_EYE := 0.95
+const CROUCH_PACE := 0.5
+const CROUCH_TIME := 0.18
+## Rutschen ab diesem Tempo (m/s), so schnell geht es los, so stark bremst der Boden (m/s²); darunter ist Schluss.
+## Rund 3,5 m in 0,9 s: ein Schwung, aber nicht schneller als weiterrennen.
+const SLIDE_FROM := 5.2
+const SLIDE_PACE := 6.9
+const SLIDE_DRAG := 5.5
+const SLIDE_END := 2.0
+## In einer Lache bremst er nur so viel davon, höchstens so lange (s). Danach so lange kein neues Rutschen (s).
+const SLIDE_WET := 0.3
+const SLIDE_LONGEST := 2.5
+const SLIDE_PAUSE := 0.9
+## So stark lenkt man dabei nach (1/s).
+const SLIDE_STEER := 0.5
+## Abspringen in Fahrt: So weit (m) rollt die Ameise bei vollem Tempo höchstens noch, langsamer im Quadrat weniger.
+const ROLL_MOST := 2.0
+## Der eigene Schwung dabei: Anteil vom Tempo, höchstens so viel (m/s).
+const HOP_PACE := 0.7
+const HOP_MOST := 3.0
+
 # --- Gabel, Paletten und Schieben (ForkContact, Shoving) ---
 
 ## Breite der Gabel und ihre Dicke; so hoch über dem Boden der Palette passt sie noch in die Öffnungen (m).
@@ -344,6 +370,8 @@ const UPGRADES := {
 			"words": "ausdauer rennen länger luft stamina breath run longer"},
 	&"rad_tempo": {"name": "Schnelles Rad", "area": &"mobil", "base": 250, "growth": 2.0, "max": 3, "level": 5, "needs": {&"schuhe": 1},
 			"words": "fahrrad e-bike tempo schneller bike bicycle speed fast"},
+	&"rutschen": {"name": "Weiter rutschen", "area": &"mobil", "base": 400, "growth": 2.5, "max": 2, "level": 8, "needs": {&"schuhe": 1},
+			"words": "rutschen ducken gleiten slide crouch glide"},
 	&"griff": {"name": "Flinke Hände", "area": &"mobil", "base": 400, "growth": 2.0, "max": 3, "level": 6, "needs": {&"tragen": 1},
 			"words": "packen greifen schneller kisten hands grab pack faster"},
 	# Ameise
@@ -404,6 +432,8 @@ const LOAD_EASE := 0.4
 ## Rennen: so viel schneller, oder so viel länger am Stück.
 const SPRINT_STEP := 0.2
 const BREATH_STEP := 0.6
+## Weiter rutschen: so viel weiter.
+const SLIDE_STEP := 0.4
 ## Flinke Hände: so viel schneller folgen bei gehaltener Taste die Griffe.
 const HANDS_STEP := 0.3
 ## Teamgeist: so viele Sekunden länger hält Anspornen. Guter Lauf: so viele Sekunden länger hält die Serie.

@@ -962,6 +962,7 @@ func _apply_upgrades() -> void:
 	player.walk_factor = progress.walk_factor()
 	player.sprint_factor = progress.sprint_factor()
 	player.breath_time = progress.breath()
+	player.slide_factor = progress.slide_factor()
 	player.hands_factor = progress.hands_factor()
 	player.equip(progress.count(&"schuhe"), progress.count(&"tragen"), progress.level)
 	player.max_carried = Player.MAX_CARRIED + Balance.CARRY_STEP * progress.count(&"tragen")

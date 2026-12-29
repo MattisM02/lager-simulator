@@ -241,17 +241,17 @@ func test_every_part_is_reached_without_a_mouse() -> void:
 	await _open_page()
 	var seen := {}
 	for i in 5:
-		for j in 9:
+		for j in 11:
 			seen[_page._chosen()] = true
 			_tap(KEY_DOWN)
 		check(_page._zone == ControlsPage.Zone.FOOT, "Unten kommt kein Knopf")
-		for j in 9:
+		for j in 11:
 			_tap(KEY_UP)
 		check(_page._zone == ControlsPage.Zone.TABS, "Oben kommt kein Reiter")
 		_tap(KEY_DOWN)
 		_tap(KEY_RIGHT)
 	check(seen.size() == Keymap.actions().size(), "Nicht erreichbar: %s" % [Keymap.actions().filter(func(one: StringName) -> bool: return not seen.has(one))])
-	for j in 9:
+	for j in 11:
 		_tap(KEY_UP)
 	_tap(KEY_RIGHT)
 	check(_page.device == Keymap.PAD, "Der Reiter wechselt nicht")

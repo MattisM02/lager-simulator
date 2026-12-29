@@ -88,6 +88,9 @@ var in_menu := false:
 		_update_mouse()
 
 var _eye := EYE_HEIGHT
+var crouching: Crouching
+## Rutschweite, für den Ausbau.
+var slide_factor := 1.0
 ## So weit lehnt man sich gerade neben die Last (m, rechts ist positiv).
 var _lean := 0.0
 ## Aufstieg über die Trittstufe: von wo aus und wie weit (1 = oben).
@@ -142,6 +145,7 @@ var _right_at := Vector3.ZERO
 
 func _ready() -> void:
 	add_to_group("player")
+	crouching = Crouching.new(self, _shape)
 	add_child(mark)
 	add_child(stacker)
 	add_child(tidy)
@@ -192,14 +196,19 @@ func _unhandled_input(event: InputEvent) -> void:
 				vehicle.set_fork_level(level)
 
 
+## Augen über dem Boden oder dem Sitz.
+func eye_height() -> float:
+	return vehicle.eye_height if vehicle else EYE_HEIGHT - crouching.drop()
+
+
 func _process(delta: float) -> void:
-	_eye = lerpf(_eye, vehicle.eye_height if vehicle else EYE_HEIGHT, 1.0 - exp(-9.0 * delta))
+	_eye = lerpf(_eye, eye_height(), 1.0 - exp((-9.0 if vehicle else -14.0) * delta))
 	var reach := vehicle.eye_reach if vehicle else 0.0
 	if (vehicle is PalletJack or vehicle is Forklift) and rig.is_first_person():
 		# Wer steil nach unten schaut, beugt sich vor, sonst sieht er in den eigenen Kragen.
 		reach += 0.3 * smoothstep(0.25, 0.85, -rig.pitch)
 	_reach = lerpf(_reach, reach, 1.0 - exp(-9.0 * delta))
-	_avatar.eye_lag = Vector3(0, minf(_eye - (vehicle.eye_height if vehicle else EYE_HEIGHT), 0.0), maxf(reach - _reach, 0.0))
+	_avatar.eye_lag = Vector3(0, minf(_eye - eye_height(), 0.0), maxf(reach - _reach, 0.0))
 	var exclude: Array[RID] = [get_rid()]
 	if vehicle:
 		exclude.append(vehicle.get_rid())
@@ -296,23 +305,27 @@ func _physics_process(delta: float) -> void:
 
 	if not is_on_floor():
 		velocity += get_gravity() * delta
-	elif has_control() and Input.is_action_just_pressed("jump"):
+	elif has_control() and Input.is_action_just_pressed("jump") and crouching.state == Crouching.STANDS:
 		velocity.y = JUMP_VELOCITY
 	var input := Input.get_vector("move_left", "move_right", "move_forward", "move_back") if has_control() else Vector2.ZERO
 	if input != Vector2.ZERO:
 		rig.hurry()
+	crouching.update(has_control() and Input.is_action_pressed("crouch"), Vector3(velocity.x, 0, velocity.z), delta)
 	_breathe(delta, input != Vector2.ZERO)
-	var target := Basis(Vector3.UP, rig.yaw) * Vector3(input.x, 0.0, input.y) * WALK_SPEED * walk_factor * (sprint_factor if sprinting else 1.0)
+	var target := Basis(Vector3.UP, rig.yaw) * Vector3(input.x, 0.0, input.y) * WALK_SPEED * walk_factor * crouching.pace() * (sprint_factor if sprinting else 1.0)
 	var acceleration := ACCELERATION if is_on_floor() else AIR_ACCELERATION
 	var walk := Vector3(velocity.x, 0.0, velocity.z).move_toward(target, acceleration * delta)
+	if crouching.state == Crouching.SLIDES:
+		walk = crouching.way
 	velocity = Vector3(walk.x, velocity.y, walk.z)
 	var from := global_position
 	move_and_slide()
 	_push_pallets(walk, delta)
+	crouching.after_move()
 	if is_on_floor() and not is_on_wall() and walk.length() > 1.0 and global_position.distance_to(from) < 0.001:
 		# Die Physik rechnet sich selten an einer Stelle des ebenen Bodens fest: ein Haar anheben, und es geht weiter.
 		global_position.y += 0.005
-	if is_on_floor():
+	if is_on_floor() and crouching.state != Crouching.SLIDES:
 		_stride += Vector2(velocity.x, velocity.z).length() * delta
 		if _stride > STRIDE * (1.25 if sprinting else 1.0):
 			_stride = 0.0
@@ -320,12 +333,14 @@ func _physics_process(delta: float) -> void:
 				Noises.play(self, &"stair", global_position)
 			else:
 				Noises.play(self, Noises.step_at(global_position), global_position,
-						(3.0 if sprinting else 0.0) + carried.size() * 0.5, 0.93 if carried else 1.0)
+						(3.0 if sprinting else -7.0 if crouching.state == Crouching.DUCKS else 0.0) + carried.size() * 0.5, 0.93 if carried else 1.0)
 
 	if walk.length() > 0.3 and not rig.is_first_person():
 		_avatar.rotation.y = lerp_angle(_avatar.rotation.y, atan2(-walk.x, -walk.z), 1.0 - exp(-12.0 * delta))
 	elif rig.is_first_person():
 		_avatar.rotation.y = rig.yaw
+	_avatar.low = crouching.low
+	_avatar.flat = crouching.flat
 	_avatar.hugs = _held_box.has_surface()
 	_avatar.update(null, walk.length(), not _carry_nodes.is_empty() or _put < 1.0, rig.yaw - _avatar.rotation.y, rig.is_first_person(), rig.pitch)
 	var turn := angle_difference(_last_yaw, rig.yaw) / delta
@@ -412,7 +427,7 @@ func _breathe(delta: float, moving: bool) -> void:
 		_runs = moving and _runs != Input.is_action_just_pressed("sprint")
 	else:
 		_runs = Input.is_action_pressed("sprint")
-	sprinting = moving and not _winded and _runs
+	sprinting = moving and not _winded and _runs and crouching.state == Crouching.STANDS
 	breath = clampf(breath + (-delta / breath_time * (2.0 if carried else 1.0) if sprinting else delta / RECOVER), 0.0, 1.0)
 	rig.sprint = move_toward(rig.sprint, 1.0 if sprinting else 0.0, delta * 4.0)
 
@@ -444,6 +459,7 @@ func get_look_angles() -> Vector2:
 
 
 func enter(target: Vehicle) -> void:
+	crouching.reset()
 	_climb_from = rig.global_position
 	_climbed = 0.0
 	_travel = 0.0
@@ -458,20 +474,27 @@ func enter(target: Vehicle) -> void:
 
 ## Steigt links, rechts oder hinter dem Fahrzeug aus, wo Platz ist.
 func leave() -> void:
-	if absf(vehicle.speed) > Assist.STEP_OFF:
+	if absf(vehicle.speed) > vehicle.leave_speed:
 		return
+	var moving := vehicle.speed
 	var usual: Array[Vector3] = []
 	if vehicle.steps:
 		# Wieder über die Trittstufen hinunter.
 		usual.append(Vector3(0, 0, vehicle.steps[0].z - vehicle.seat.z - 0.55))
-	usual += [Vector3(-1.05, 0, 0), Vector3(1.05, 0, 0), Vector3(0, 0, 1.9), Vector3(0, 0, -1.9)]
+	# In Fahrt zu der Seite, von der das Fahrzeug wegschwenkt.
+	var side := vehicle.drifts_to()
+	usual += [Vector3(-1.05 if side >= 0.0 else 1.05, 0, 0), Vector3(1.05 if side >= 0.0 else -1.05, 0, 0), Vector3(0, 0, 1.9), Vector3(0, 0, -1.9)]
 	for offset: Vector3 in usual + _wider_steps():
 		var spot := vehicle.to_global(offset + Vector3(0, 0, vehicle.seat.z))
 		if not _is_free(spot) or offset not in usual and _wall_between(spot):
 			continue
 		var facing := vehicle.global_rotation.y + rig.yaw
 		vehicle.driver = null
-		vehicle.speed = 0.0
+		velocity = -vehicle.global_basis.z * signf(moving) * minf(absf(moving) * Balance.HOP_PACE, Balance.HOP_MOST)
+		if vehicle.leave_speed > Assist.STEP_OFF:
+			vehicle.roll_out()
+		else:
+			vehicle.speed = 0.0
 		vehicle = null
 		_avatar.show()
 		getting_off = false
@@ -545,7 +568,7 @@ func interact() -> void:
 			_loaded = Assist.STAY_SEATED
 		elif _loaded > 0.0:
 			return
-		elif absf(vehicle.speed) > Assist.STEP_OFF:
+		elif absf(vehicle.speed) > vehicle.leave_speed:
 			getting_off = true
 		else:
 			leave()
@@ -793,7 +816,7 @@ func _stack_in_reach() -> Pallet:
 
 
 func eye() -> Vector3:
-	return global_position + Vector3.UP * EYE_HEIGHT
+	return global_position + Vector3.UP * eye_height()
 
 
 func _put_piece() -> void:
@@ -934,7 +957,7 @@ func _go_on(delta: float) -> void:
 	if not has_control():
 		_early = 0.0
 		getting_off = false
-	if getting_off and absf(vehicle.speed) <= Assist.STEP_OFF:
+	if getting_off and absf(vehicle.speed) <= vehicle.leave_speed:
 		getting_off = false
 		leave()
 	_loaded = maxf(_loaded - delta, 0.0)
@@ -1172,7 +1195,7 @@ func _gaze() -> Vector3:
 
 
 func _look(forward: Vector3, reach: float) -> Dictionary:
-	var eye := global_position + Vector3.UP * EYE_HEIGHT
+	var eye := global_position + Vector3.UP * eye_height()
 	var query := PhysicsRayQueryParameters3D.create(eye, eye + forward * reach, Layers.SOLID, [get_rid()])
 	return get_world_3d().direct_space_state.intersect_ray(query)
 
@@ -1338,7 +1361,7 @@ func _places_in_hand(shown: Array[StringName]) -> Array[Transform3D]:
 
 func _is_free(at: Vector3) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
-	query.shape = _shape.shape
+	query.shape = crouching.standing()
 	query.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.95)
 	query.collision_mask = Layers.SOLID
 	return get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()

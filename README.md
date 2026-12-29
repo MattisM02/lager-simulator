@@ -45,6 +45,8 @@ Rundherum:
 - Zielhilfe am Stapler: Pfeile an der Gabel zeigen, wohin die Last muss; ein Haken heißt Punktlandung
 - BT: Quersitz-Niederhubwagen, Rumpf rund 2 m hoch und 1 m breit. Man sitzt auf 1,8 m quer zur Fahrtrichtung; er fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware. Wechselt die Fahrtrichtung, geht der Blick einmal mit (Einstellung „In Paletten einfahren: Lenkhilfe“). „Ameise rufen“ holt ihn nicht
 - Abrechnung am Tor: Beim eigenhändigen Verladen zählen Lohn, Serie und Eilauftrag sichtbar zur Summe hoch
+- Paletten sind fest: Die Gabel fährt nur gerade von der kurzen Seite hinein und hebt erst, wenn sie tief genug steckt. Langsam dagegen schiebt sie weg, leer leicht, voll zäh; schnell ist ein Rempler. Leere schiebt man auch zu Fuß
+- Von der Ameise springt man in voller Fahrt ab, sie rollt höchstens 2 m weiter. Stapler und BT bremsen erst
 - Einlager-Tour: Die nächste Palette innerhalb von 35 Sekunden bringt das 1,5-Fache, jede weitere das Doppelte
 - Schilder in der Planung: Wo an einem Ausgang Aufträge warten oder ein Lkw lädt, stehen Zeichen und Betrag. Reihen und Regale zeigen einen Balken je Platz; Worte, Zahlen und Verdienst je Ausgang kommen mit F1
 - Rücklicht, Bremslicht und weißes Licht beim Zurücksetzen an allen Fahrzeugen, nachts kräftige Scheinwerfer
@@ -83,7 +85,8 @@ Rundherum:
 | E | einsteigen, absteigen, Kiste nehmen, Kiste abstellen |
 | R / F | Gabel heben (aufnehmen) / senken (absetzen); zu Fuß stellt F die Kiste auf den Boden |
 | Q | Packung drehen, beim Fahrzeug die oberste wieder nehmen |
-| C | Ameise rufen und wieder anhalten (Ausbau) |
+| T | Ameise rufen und wieder anhalten (Ausbau) |
+| C | Ducken, solange gehalten; beim Rennen rutschen |
 | Rechte Maustaste | Oberste Kiste werfen: kurz legt sie vor die Füße, länger halten wirft weiter (Gamepad: Steuerkreuz rechts) |
 | 1 2 3 | Stapler: Gabel auf Regalebene |
 | Leertaste | springen, im Fahrzeug bremsen |

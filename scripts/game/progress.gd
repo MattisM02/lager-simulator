@@ -234,6 +234,7 @@ func effect(id: StringName, at: int) -> String:
 		&"ameise_tempo", &"stapler_tempo", &"bt_tempo", &"rad_tempo": return tr("+%d %% Fahrtempo") % _percent(Balance.DRIVE_STEP * at)
 		&"sprint": return tr("+%d %% beim Rennen") % _percent(Balance.SPRINT_STEP * at)
 		&"ausdauer": return tr("%d s rennen") % roundi(Balance.BREATH * (1.0 + Balance.BREATH_STEP * at))
+		&"rutschen": return tr("+%d %% Rutschweite") % _percent(Balance.SLIDE_STEP * at)
 		&"griff": return tr("+%d %% Packtempo") % _percent(Balance.HANDS_STEP * at)
 		&"ansporn": return tr("Ansporn hält %d s") % roundi(Balance.BOOST + Balance.BOOST_STEP * at)
 		&"serie": return tr("Serie hält %d s") % roundi(Balance.STREAK_TIME + Balance.STREAK_LONGER * at)
@@ -295,6 +296,10 @@ func sprint_factor() -> float:
 ## Sekunden, die man am Stück rennen kann.
 func breath() -> float:
 	return Balance.BREATH * (1.0 + Balance.BREATH_STEP * count(&"ausdauer"))
+
+
+func slide_factor() -> float:
+	return 1.0 + Balance.SLIDE_STEP * count(&"rutschen")
 
 
 ## So viel schneller folgen die Griffe aufeinander.

@@ -27,6 +27,7 @@ const ACTIONS := {
 	&"move_back": [&"gehen", "Rückwärts", &"runter", FOOT | RIDE | PLAN],
 	&"move_right": [&"gehen", "Rechts", &"rechts", FOOT | RIDE | PLAN],
 	&"sprint": [&"gehen", "Rennen", &"schuhe", FOOT],
+	&"crouch": [&"gehen", "Ducken, rutschen", &"senken", FOOT],
 	&"jump": [&"gehen", "Springen / Bremse", &"bremse", FOOT | RIDE],
 	&"skip_way": [&"gehen", "Abkürzen", &"antrieb", WAY],
 	&"horn": [&"gehen", "Hupe", &"hupe", RIDE],

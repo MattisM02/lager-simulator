@@ -104,6 +104,7 @@ func _init(game: Game, plain := false) -> void:
 	_add(lines, &"zielhilfe", SettingRow.choice("Greifen", ["Genau zielen", "Großzügig"]))
 	_add(lines, &"einfahren", SettingRow.choice("In Paletten einfahren", ["Allein", "Lenkhilfe"]))
 	_add(lines, &"tasten", SettingRow.choice("Rennen, mehr Kisten", ["Halten", "Antippen"]))
+	_add(lines, &"ducken", SettingRow.choice("Ducken", ["Halten", "Umschalten"]))
 	_add(lines, &"bewegung", SettingRow.choice("Bild beim Bewegen", ["Ruhig", "Lebendig"]))
 
 	space = Control.new()

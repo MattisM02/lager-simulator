@@ -1054,7 +1054,7 @@ func test_handling_call_needs_the_upgrade() -> void:
 	await _start()
 	var jack := _far_jack()
 	for pad: bool in [false, true]:
-		await _press(pad, KEY_C, JOY_BUTTON_DPAD_UP)
+		await _press(pad, KEY_T, JOY_BUTTON_DPAD_UP)
 		await _seconds(0.5)
 		check(jack.pilot == null and _game.summon.state == Summon.STANDS and jack.speed == 0.0, "kommt ohne Ausbau (Gamepad %s)" % pad)
 
@@ -1069,7 +1069,7 @@ func test_handling_called_jack_comes_beside_you() -> void:
 			var touched := [0]
 			var note := func(_force: float) -> void: touched[0] += 1
 			jack.jolted.connect(note)
-			await _press(pad, KEY_C, JOY_BUTTON_DPAD_UP)
+			await _press(pad, KEY_T, JOY_BUTTON_DPAD_UP)
 			check(_game.summon.state != Summon.STANDS and jack.pilot != null, "kein Aufbruch (Gamepad %s)" % pad)
 			var fastest := 0.0
 			var heard := false
@@ -1103,7 +1103,7 @@ func test_handling_called_jack_keeps_off_the_empty_places() -> void:
 					emptied += 1
 		var jack := _far_jack(Vector3(-8.2, 0, -2.2), 1.96)
 		await _stand(spot)
-		await _tap(KEY_C)
+		await _tap(KEY_T)
 		await _until_it_stands(1800)
 		check(jack.load_point().distance_to(spot) < 2.9, "kommt nicht zu %s" % spot)
 		for store: Store in get_tree().get_nodes_in_group("stores"):
@@ -1127,7 +1127,7 @@ func test_handling_called_jack_leaves_room_on_both_sides() -> void:
 	for spot: Vector3 in [Vector3(8, 0, 0.5), Vector3(8, 0, 2), Vector3(-9, 0, 0.5), FREE]:
 		var jack := _far_jack(Vector3(-8.2, 0, -2.2), 1.96)
 		await _stand(spot)
-		await _tap(KEY_C)
+		await _tap(KEY_T)
 		await _until_it_stands(1800)
 		check(jack.load_point().distance_to(spot) < 2.9, "kommt nicht zu %s" % spot)
 		var basis := Basis(Vector3.UP, jack.global_rotation.y)
@@ -1145,14 +1145,14 @@ func test_handling_called_jack_goes_around_and_stops_for_people() -> void:
 	var wall: Array[Pallet] = []
 	for x in range(-3, 4):
 		wall.append(_pallet(Vector3(x * 0.9, 0, 2), &"zitronen", 12))
-	await _tap(KEY_C)
+	await _tap(KEY_T)
 	await _until_it_stands(1800)
 	check(jack.load_point().distance_to(_player.global_position) < 2.5, "nicht um die Reihe herum: %s" % jack.global_position)
 	for pallet in wall:
 		pallet.free()
 	# Wer sich in den Weg stellt, wird nicht angefahren.
 	_put(jack, Vector3(0, 0, 9), 0.0)
-	await _tap(KEY_C)
+	await _tap(KEY_T)
 	while jack.global_position.z > 6.0:
 		await physics_frames(1)
 	_player.global_position = jack.global_position + Vector3(0, 0, -2.6)
@@ -1169,7 +1169,7 @@ func test_handling_called_jack_gives_up_when_shut_in() -> void:
 	for i in 14:
 		var around := Vector3(2.6, 0, 0).rotated(Vector3.UP, i * TAU / 14.0)
 		_pallet(Vector3(0, 0, 6.3) + around, &"zitronen", 16).rotation.y = i * TAU / 14.0
-	await _tap(KEY_C)
+	await _tap(KEY_T)
 	await _until_it_stands(2400)
 	check(_game.summon.state == Summon.STANDS and jack.pilot == null, "versucht es ewig")
 	check(not jack.load_pallet.jolted, "rempelt dabei")
@@ -1180,17 +1180,17 @@ func test_handling_second_press_stops_the_jack() -> void:
 	var jack := _far_jack()
 	_game.progress.owned[&"ruf"] = 1
 	await _stand(FREE)
-	await _tap(KEY_C)
+	await _tap(KEY_T)
 	await _seconds(2.0)
 	check(absf(jack.speed) > 0.3, "fährt nicht")
-	await _tap(KEY_C)
+	await _tap(KEY_T)
 	await _seconds(1.5)
 	check(jack.speed == 0.0 and jack.pilot == null, "hält nicht an")
 	jack.global_position = Vector3(0, 0, Balance.CALL_REACH[0] + 6.0)
-	await _tap(KEY_C)
+	await _tap(KEY_T)
 	check(_game.summon.state == Summon.STANDS, "hört den Ruf zu weit weg")
 	jack.global_position = Vector3(0, 0, 9)
-	await _tap(KEY_C)
+	await _tap(KEY_T)
 	await _seconds(1.0)
 	_player.enter(jack)
 	await physics_frames(2)
@@ -1216,7 +1216,7 @@ func test_handling_jack_follows_while_packing() -> void:
 	_player.global_position = FREE + Vector3(5, 0, -4)
 	await _seconds(1.5)
 	check(jack.pilot != null, "fährt nicht mit")
-	await _tap(KEY_C)
+	await _tap(KEY_T)
 	await _seconds(3.0)
 	check(jack.pilot == null and not _game.summon.follows, "lässt sich nicht abschalten")
 	var saved := _game.to_save()
@@ -1615,7 +1615,7 @@ func test_handling_call_never_brings_the_truck() -> void:
 	_player.enter(truck)
 	await _seconds(0.3)
 	_player.leave()
-	await _tap(KEY_C)
+	await _tap(KEY_T)
 	await _seconds(0.5)
 	check(truck.pilot == null, "der BT fährt von allein")
 
@@ -1881,3 +1881,203 @@ func test_handling_hard_braking_keeps_the_view_clear() -> void:
 		most = maxf(most, _player._avatar._rig.sway.length())
 	_send(KEY_SPACE, false)
 	check(most <= Avatar.FIRST_SWAY + 0.001, "schwankt um %.2f" % most)
+
+
+## Abspringen bei jedem Tempo: Man steht sofort daneben, und die Ameise rollt höchstens zwei Meter weiter.
+func test_handling_hop_off_while_moving() -> void:
+	await _start()
+	var jack := _vehicle("Ameise")
+	var full := jack.max_forward
+	for case: Array in [[1.0, 0.0, 1.0], [0.5, 0.0, 1.0], [-1.0, 0.0, 1.0], [1.0, 0.3, 1.0], [1.0, 0.0, 1.6]]:
+		jack.max_forward = full * case[2]
+		_put(jack, FREE + Vector3(0, 0, 3.0 * signf(case[0])), 0.0)
+		_player.enter(jack)
+		await physics_frames(2)
+		jack.speed = case[0] * (jack.max_forward if case[0] > 0.0 else jack.max_reverse)
+		jack.steer = case[1]
+		var before := jack.global_position
+		_player.interact()
+		check(_player.vehicle == null, "sitzt bei %s noch drauf" % [case])
+		check(_player.global_position.distance_to(before) < 2.0 and _player.velocity.length() > 0.3, "kein Schwung: %s" % _player.velocity)
+		var way := 0.0
+		for i in 180:
+			var last := jack.global_position
+			await physics_frames(1)
+			way += jack.global_position.distance_to(last)
+		check(way <= Balance.ROLL_MOST and jack.speed == 0.0, "%s: rollt %.2f m" % [case, way])
+		check(way > (1.6 if absf(case[0]) == 1.0 else 0.3), "%s: bleibt nach %.2f m stehen" % [case, way])
+		check(way < 0.8 or absf(case[0]) == 1.0, "halbes Tempo, %.2f m" % way)
+	jack.max_forward = full
+
+
+## Jemand steht im Weg: Sie bleibt vor ihm stehen. Der Stapler lässt erst fast im Stand hinunter.
+func test_handling_rolling_jack_spares_people() -> void:
+	await _start()
+	var jack := _vehicle("Ameise")
+	_put(jack, FREE, 0.0)
+	_player.enter(jack)
+	await physics_frames(2)
+	jack.speed = 2.5
+	_player.leave()
+	_player.global_position = FREE + Vector3(0, 0, -2.4)
+	_player.velocity = Vector3.ZERO
+	await physics_frames(120)
+	check(jack.speed == 0.0 and jack.to_local(_player.global_position).z < -1.06, "fährt jemanden um: %s" % jack.to_local(_player.global_position))
+	var lift := _vehicle("Gabelstapler")
+	_put(lift, FREE + Vector3(6, 0, 0), 0.0)
+	_player.enter(lift)
+	await physics_frames(2)
+	lift.speed = 3.0
+	_player.interact()
+	check(_player.vehicle == lift and _player.getting_off, "springt vom Stapler")
+
+
+## C halten duckt: niedriger, langsamer, und unter etwas Niedrigem steht man nicht auf.
+func test_handling_crouching() -> void:
+	await _start()
+	for pad: bool in [false, true]:
+		await _stand(FREE)
+		_player.rig.yaw = 0.0
+		var duck := func(down: bool) -> void:
+			if pad:
+				_pad(JOY_BUTTON_RIGHT_STICK, down)
+			else:
+				_send(KEY_C, down)
+		duck.call(true)
+		await _seconds(0.4)
+		check(_player.crouching.state == Crouching.DUCKS and _player.get_look_angles() != null and _player._eye < 1.05, "Pad %s: Augen auf %.2f m" % [pad, _player._eye])
+		check(is_equal_approx((_player._shape.shape as CapsuleShape3D).height, Balance.CROUCH_HEIGHT) and absf(_player._shape.position.y - Balance.CROUCH_HEIGHT / 2.0) < 0.08, "Kapsel bleibt groß")
+		var from := _player.global_position
+		await _hold([KEY_W], 60)
+		var way := _player.global_position.distance_to(from)
+		check(way > 1.2 and way < Balance.WALK_SPEED * 0.62, "geduckt %.2f m in einer Sekunde" % way)
+		var roof := _block(_player.global_position + Vector3(0, 1.35, 0))
+		await physics_frames(2)
+		duck.call(false)
+		await _seconds(0.4)
+		check(_player.crouching.state == Crouching.DUCKS, "steht in der Decke auf")
+		roof.free()
+		await _seconds(0.5)
+		check(_player.crouching.state == Crouching.STANDS and _player._eye > 1.55, "bleibt unten: %.2f" % _player._eye)
+	Settings.change(&"ducken", 1)
+	await _hold([KEY_C], 5)
+	await physics_frames(10)
+	check(_player.crouching.state == Crouching.DUCKS, "Umschalten hält nicht")
+	await _hold([KEY_C], 5)
+	await physics_frames(10)
+	check(_player.crouching.state == Crouching.STANDS, "Umschalten löst nicht")
+
+
+## Rennen und C: ein kurzer Rutsch, der ins Ducken übergeht, nicht schneller als weiterrennen.
+func test_handling_sliding() -> void:
+	await _start()
+	await _run_up()
+	_send(KEY_C, true)
+	await physics_frames(2)
+	check(_player.crouching.state == Crouching.SLIDES, "rutscht nicht")
+	var from := _player.global_position
+	var frames := 0
+	while _player.crouching.state == Crouching.SLIDES and frames < 300:
+		await physics_frames(1)
+		frames += 1
+	var way := _player.global_position.distance_to(from)
+	check(way > 2.5 and way < 5.0, "rutscht %.2f m" % way)
+	check(way / (frames / 60.0) < Balance.WALK_SPEED * Balance.SPRINT, "schneller als Rennen: %.1f m/s" % (way / (frames / 60.0)))
+	check(_player.crouching.state == Crouching.DUCKS, "nach dem Rutschen nicht geduckt")
+	_send(KEY_C, false)
+	await physics_frames(3)
+	_send(KEY_C, true)
+	await physics_frames(3)
+	check(_player.crouching.state != Crouching.SLIDES, "keine Pause")
+	_send(KEY_C, false)
+	_send(KEY_SHIFT, false)
+	_send(KEY_W, false)
+
+
+## An der Wand ist Schluss, mit Kisten in der Hand duckt man sich nur, und in einer Lache geht es weiter.
+func test_handling_sliding_ends_where_it_should() -> void:
+	await _start()
+	await _run_up()
+	var wall := _block(_player.global_position + Vector3(0, 0, -2.4))
+	_send(KEY_C, true)
+	await physics_frames(80)
+	check(_player.global_position.z > wall.global_position.z + 0.8 and _player.crouching.state == Crouching.DUCKS, "durch die Wand")
+	_let_go()
+	wall.free()
+	await _seconds(1.2)
+	var ways: Array[float] = []
+	for wet: bool in [false, true]:
+		await _run_up()
+		if wet:
+			for i in 8:
+				Spills.pour(_player.global_position + Vector3(0, 0, -0.8 - i * 0.7), &"wasser", 4.0)
+			await physics_frames(2)
+		var from := _player.global_position
+		_send(KEY_C, true)
+		await physics_frames(2)
+		while _player.crouching.state == Crouching.SLIDES:
+			await physics_frames(1)
+		ways.append(_player.global_position.distance_to(from))
+		_let_go()
+		await _seconds(1.2)
+	check(ways[1] > ways[0] * 1.15, "nass %.2f m, trocken %.2f m" % [ways[1], ways[0]])
+	await _run_up()
+	_player.carried.append(&"zitronen")
+	_send(KEY_C, true)
+	await physics_frames(3)
+	check(_player.crouching.state == Crouching.DUCKS, "rutscht mit Kiste")
+	_player.carried.clear()
+	_let_go()
+
+
+## Nimmt Anlauf nach Norden, bis volles Renntempo erreicht ist.
+func _run_up() -> void:
+	await _stand(FREE + Vector3(0, 0, 4))
+	_player.breath = 1.0
+	_player.rig.yaw = 0.0
+	_send(KEY_SHIFT, true)
+	_send(KEY_W, true)
+	await _seconds(0.5)
+
+
+func _let_go() -> void:
+	for key: Key in [KEY_C, KEY_SHIFT, KEY_W]:
+		_send(key, false)
+
+
+## Die blaue Spur zeigt nur den Weg nach hinten: Mit dem ersten Druck nach vorn ist sie weg, nach dem Anhalten bleibt sie kurz.
+func test_handling_reverse_track_leaves_with_the_forward_key() -> void:
+	await _start()
+	for title in LIFTERS:
+		var vehicle := _lifter(title)
+		_put(vehicle, FREE, 0.0)
+		_player.enter(vehicle)
+		await _seconds(1.0)
+		await _hold([KEY_S], 40)
+		check(vehicle.path.visible and "ZURÜCK" in vehicle.screen.text(), "%s: keine Spur beim Rückwärtsfahren" % title)
+		vehicle.speed = -1.0
+		_send(KEY_W, true)
+		await physics_frames(3)
+		check(vehicle.speed < 0.0 and not vehicle.path.visible, "%s: rollt noch zurück, Spur bleibt trotz Vorwärtstaste" % title)
+		check(not "ZURÜCK" in vehicle.screen.text(), "%s: Bildschirm zeigt noch ZURÜCK" % title)
+		for i in 60:
+			await physics_frames(1)
+			check(not vehicle.path.visible, "%s: Spur beim Vorwärtsfahren" % title)
+		_send(KEY_W, false)
+		_send(KEY_S, true)
+		await physics_frames(3)
+		check(vehicle.speed > PathHint.ROLLS and not vehicle.path.visible, "%s: Spur schon beim Bremsen" % title)
+		for i in 200:
+			await physics_frames(1)
+			if vehicle.path.visible:
+				break
+		check(vehicle.speed <= PathHint.ROLLS and vehicle.path.visible, "%s: Spur kommt nicht" % title)
+		vehicle.speed = 0.0
+		_send(KEY_S, false)
+		await physics_frames(6)
+		check(vehicle.path.visible, "%s: Spur leuchtet nicht nach" % title)
+		await _seconds(1.5)
+		check(not vehicle.path.visible, "%s: Spur geht nicht aus" % title)
+		vehicle.speed = 0.0
+		_player.leave()
+		_put(vehicle, Vector3(18, 0, 6), 0.0)
