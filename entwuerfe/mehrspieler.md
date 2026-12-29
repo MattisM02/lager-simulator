@@ -48,6 +48,7 @@ Wo der Zustand liegt und was am einen Spieler hing.
    - Türen: Nur das Öffnen wird gemeldet (Nummer der Tür, von wo), zufallen lässt sie jeder selbst.
    - Isabella: Ort, Drehung und Gabel aus `Stower.shared()`, ihre Palette über den Abgleich der Paletten.
    - Ausbaubaum: Vorschläge wie bisher. Ist eins von beiden gekauft, verschwindet der Vorschlag für das andere.
+   - Packen: Entnehmen läuft beim Host über `Pallet.take_piece()` und `take_seen()`, Drehung und Höhe der getragenen Last reisen mit der Haltung. `Stack.mend()` darf beim Gast nichts anders legen als beim Host, dafür ein Test.
 8. Umzug zusammen, weitere Gesten, Belohnung je Person.
 
 ## Stimme
