@@ -73,6 +73,9 @@ uniform float bulk = 0.0;
 uniform float worn = 0.0;
 /** Karohemd statt einfarbig, Alpha 0 = keins. */
 uniform vec4 plaid : source_color = vec4(0.0);
+/** Trikot mit kurzen Ärmeln statt Weste und Hemd, mit dieser Nummer auf dem Rücken. 0 = keins. Farben und Wappen sind erfunden. */
+uniform int jersey = 0;
+const float SLEEVE = -0.7;
 varying vec3 rest;
 
 /** Nähe zur Strecke von a nach b, 1 auf der Linie. */
@@ -125,6 +128,10 @@ void vertex() {
 	if (bulk != 0.0) {
 		float cover = smoothstep(1.47, 1.4, rest.z) * smoothstep(0.12, 0.3, rest.z) * (1.0 - smoothstep(wrist - 0.12, wrist - 0.05, arm(rest)) * step(0.36, abs(rest.x)));
 		VERTEX += NORMAL * bulk * cover;
+	}
+	if (jersey > 0 && abs(rest.x) > 0.25) {
+		// Bloßer Unterarm: dünner als der Ärmel, der ihn sonst umgibt.
+		VERTEX -= NORMAL * 0.013 * smoothstep(SLEEVE, SLEEVE + 0.015, arm(rest)) * (1.0 - smoothstep(wrist - 0.06, wrist, arm(rest)));
 	}
 	if (pressed) {
 		VERTEX -= NORMAL * 0.02 * smoothstep(1.70, 1.74, rest.z);
@@ -192,6 +199,37 @@ void fragment() {
 		// Die Hose bleibt einfarbig.
 		color = mix(color, cross_cloth, blue * plaid.a * smoothstep(0.98, 1.0, rest.z));
 	}
+	float smooth_part = 0.0;
+	if (jersey > 0 && fabric && rest.z > 0.93) {
+		float outer = step(0.25, abs(rest.x));
+		float along = arm(rest);
+		float bare = outer * smoothstep(SLEEVE - 0.002, SLEEVE + 0.002, along);
+		const vec3 BLUE = vec3(0.012, 0.085, 0.42);
+		const vec3 BLACK = vec3(0.012, 0.013, 0.016);
+		vec3 shirt = vec3(0.72, 0.73, 0.74);
+		// Blauer Balken mit schwarzen Kanten über der Brust, blaue Ärmel mit schwarzem Bund, blauer Kragen
+		if (rest.y < 0.0) {
+			shirt = mix(shirt, BLACK, band(rest.z - 1.19, 0.052));
+			shirt = mix(shirt, BLUE, band(rest.z - 1.19, 0.041));
+			// Wappen: Ring mit zwei Wellen
+			vec2 at = (rest.xz - vec2(0.095, 1.3)) / 0.028;
+			float wave = band(abs(at.y + 0.12 * sin(at.x * 7.0)) - 0.25, 0.11);
+			vec3 crest = mix(vec3(0.75), BLUE, wave);
+			crest = mix(BLUE, crest, 1.0 - smoothstep(0.7, 0.76, length(at)));
+			shirt = mix(shirt, crest, 1.0 - smoothstep(0.95, 1.02, length(at)));
+		}
+		shirt = mix(shirt, BLACK, smoothstep(0.158, 0.161, abs(rest.x)));
+		shirt = mix(shirt, BLUE, smoothstep(0.166, 0.169, abs(rest.x)));
+		shirt = mix(shirt, BLACK, outer * smoothstep(SLEEVE - 0.026, SLEEVE - 0.022, along));
+		shirt = mix(shirt, BLUE, smoothstep(1.452, 1.456, rest.z));
+		float palm = smoothstep(-0.045, -0.035, along - wrist) * outer;
+		vec3 arm_skin = vec3(0.43, 0.225, 0.14) * skin * mix(0.92, 1.06, texture(stains, rest.xy * 7.0).r);
+		float keep = warm * max(palm, step(1.44, rest.z));
+		color = mix(mix(shirt, arm_skin, bare), color, keep);
+		warm = max(max(warm * keep, bare), palm);
+		orange = 0.0;
+		smooth_part = 1.0 - palm;
+	}
 	ROUGHNESS = rough;
 	NORMAL_MAP = texture(bumps, UV).rgb;
 	if (fabric) {
@@ -200,7 +238,7 @@ void fragment() {
 		float fold = smoothstep(0.02, 0.55, length(slope));
 		float cloth_only = 1.0 - warm;
 		color *= mix(1.0, mix(1.06, 0.7, fold), cloth_only);
-		NORMAL_MAP_DEPTH = 1.35;
+		NORMAL_MAP_DEPTH = mix(1.35, 0.35, smooth_part);
 		float along = arm(rest);
 		// Neigung aus der Höhe der Nachbarpixel; von weitem verschwinden die Falten.
 		float seen = 1.0 - smoothstep(0.006, 0.018, length(fwidth(rest)));
@@ -427,6 +465,10 @@ void fragment() {
 		}
 		color = mix(mix(color, vec3(0.012, 0.015, 0.025), number.y), badge_tint, number.x);
 		ROUGHNESS = mix(ROUGHNESS, 0.5, number.y);
+	}
+	if (jersey > 0 && fabric && rest.y > 0.0 && abs(rest.x) < 0.2) {
+		vec2 number = digit(vec2(-rest.x, rest.z - 1.24) / 0.075, jersey);
+		color = mix(mix(color, vec3(0.012, 0.013, 0.016), number.y), vec3(0.012, 0.085, 0.42), number.x);
 	}
 	ALBEDO = min(color, vec3(1.0));
 }

@@ -19,12 +19,18 @@ const HANDS := {
 	&"becher": {
 		"left": [Vector3(0.21, 1.17, 0.29), Vector3(-0.8, 0.0, 0.6), Vector3(-0.6, 0.0, -0.8), Vector3(0.75, -1.0, -0.3), 0.62],
 		"right": [Vector3(-0.262, 1.0, 0.01), Vector3(0.35, -0.45, 0.8), Vector3(0.9, 0.1, -0.3), Vector3(-1.0, 0.05, -0.55), 0.35]},
+	# Im Sitzen: links auf der Lehne, rechts mit der Zigarette auf dem Oberschenkel
+	&"rauchen": {
+		"left": [Vector3(0.6, 1.29, -0.12), Vector3(0.8, -0.55, 0.2), Vector3(-0.3, -0.9, 0.2), Vector3(0.2, -1.0, -0.5), 0.35],
+		"right": [Vector3(-0.2, 1.1, 0.34), Vector3(0.3, -0.35, 0.9), Vector3(0.8, -0.5, -0.3), Vector3(-0.8, -0.6, -0.4), 0.3]},
 }
 ## Schulter der zeigenden Hand und wie weit sie sich streckt.
 const SHOULDER := Vector3(-0.19, 1.42, 0.0)
 const STRETCH := 0.5
 ## Die rechte Hand beim Blick auf die Uhr, wie in HANDS.
 const WATCH := [Vector3(-0.06, 1.3, 0.29), Vector3(0.95, 0.12, 0.15), Vector3(0.0, -0.6, -0.8), Vector3(-1.0, -0.5, 0.1), 0.7]
+## Die rechte Hand mit der Zigarette am Mund, wie in HANDS.
+const MOUTH := [Vector3(0.01, 1.43, 0.205), Vector3(0.35, 0.9, -0.1), Vector3(0.0, -0.1, -1.0), Vector3(-0.6, -1.0, 0.2), -0.4]
 ## Fußwippen: so hoch geht die Spitze (Bogenmaß), so oft je Sekunde.
 const TAP := Vector2(0.36, 2.6)
 ## Hände, die nur links oder rechts so stehen; die andere hängt locker.
@@ -50,6 +56,8 @@ var point := Vector3.INF
 var taps := false
 ## Schaut auf die Armbanduhr.
 var checks := false
+## Zieht an der Zigarette.
+var draws := false
 
 var _leg := 1.0 if randf() < 0.5 else -1.0
 var _lean := _leg
@@ -60,6 +68,7 @@ var _beat := 0.0
 var _pointing := 0.0
 var _aim := Vector3.BACK
 var _checking := 0.0
+var _drawing := 0.0
 
 
 ## Handgelenk, Finger, Handfläche, Ellbogen, Krümmung für die Seite (0 links, 1 rechts) oder leer.
@@ -69,6 +78,10 @@ func hand(side: int) -> Array:
 		rest = rest.duplicate()
 		for i in 5:
 			rest[i] = lerp(rest[i], WATCH[i], smoothstep(0.0, 1.0, _checking))
+	if side == 1 and _drawing > 0.0 and rest:
+		rest = rest.duplicate()
+		for i in 5:
+			rest[i] = lerp(rest[i], MOUTH[i], smoothstep(0.0, 1.0, _drawing))
 	if side == 0 or _pointing <= 0.0:
 		return rest
 	var palm := (Vector3.DOWN - _aim * Vector3.DOWN.dot(_aim)).normalized()
@@ -121,6 +134,7 @@ func update(delta: float, wanted: bool) -> void:
 	if points:
 		_aim = _aim.lerp(point.normalized(), 1.0 - exp(-8.0 * delta)).normalized()
 	_checking = move_toward(_checking, weight if checks else 0.0, delta * 2.6)
+	_drawing = move_toward(_drawing, weight if draws else 0.0, delta * 1.6)
 	_tap = move_toward(_tap, weight if taps else 0.0, delta * 4.0)
 	_beat = fmod(_beat + delta * TAP.y, 1.0)
 

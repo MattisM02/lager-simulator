@@ -463,7 +463,7 @@ func _at_hand() -> Array:
 	# Was man direkt ansieht, geht vor; der Hinweis ist nur die Taste.
 	var thing := Usable.aimed(player)
 	if thing:
-		return [Usable.NO_TEXT, thing.use.bind(player)]
+		return [Usable.NO_TEXT + thing.label, thing.use.bind(player)]
 	for door in _place.doors():
 		if door.reachable(player.global_position) and _faces(door.global_position):
 			return ["E  Tür öffnen", door.open.bind(player.global_position)]

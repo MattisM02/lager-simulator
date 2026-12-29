@@ -11,6 +11,9 @@ const WRIST_UP := 0.035
 ## So weit (m) geht die Schulter höchstens mit, wenn der Arm nicht reicht.
 const SHOULDER_GIVES := 0.1
 
+## Die rechte Hand beim Gruß, siehe WorkerStance.HANDS.
+const GREETING := [Vector3(-0.17, 1.4, 0.42), Vector3(-0.08, 1.0, 0.05), Vector3(0.1, 0.0, 1.0), Vector3(-0.6, -1.0, -0.1), -0.3]
+
 ## Hüfte im Raum der Figur oder INF, wenn die Aufnahme gilt.
 var hip := Vector3.INF
 var lean := 0.0
@@ -28,6 +31,8 @@ var sway := Vector2.ZERO
 var twist := 0.0
 ## Kopf auf und ab.
 var nod := 0.0
+## Rechte Hand zum Gruß gehoben, 0 bis 1.
+var raise := 0.0
 # Von Anfang an, sonst blickt die Ich-Ansicht im ersten Bild in den eigenen Kopf.
 var hide_head := true
 
@@ -122,6 +127,8 @@ func _process_modification_with_delta(delta: float) -> void:
 			_rest_hand(skeleton, side, stance.hand(i), smoothstep(0.0, 1.0, stance.share(i)) * (1.0 - _weight))
 			if i == 1 and stance.pointing() > 0.0:
 				_stretch(skeleton, side, stance.pointing() * (1.0 - _weight))
+		if i == 1 and raise > 0.0 and hands.is_empty():
+			_rest_hand(skeleton, side, GREETING, smoothstep(0.0, 1.0, raise))
 		if feet.size() == 2:
 			var foot := skeleton.find_bone("Bip01 %s Foot" % side)
 			var at := to_skeleton * feet[i].get_global_transform_interpolated().origin

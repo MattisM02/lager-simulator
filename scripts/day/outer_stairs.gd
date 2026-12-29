@@ -11,7 +11,7 @@ const TOP := 0.95
 const LOW := 0.12
 const LAMP_LIGHT := Color(1.0, 0.9, 0.72)
 ## Leuchten an der Hallenwand, x und Höhe über dem Hallenboden.
-const LAMPS: Array[Vector2] = [Vector2(16.4, 2.1), Vector2(12.6, 0.1)]
+const LAMPS: Array[Vector2] = [Vector2(15.7, 2.1), Vector2(11.9, 0.1)]
 
 
 static func concrete(light: float) -> Material:
@@ -27,26 +27,28 @@ static func rail(geo: Geo, mat: Material, start: Vector3, top: Vector3, foot: Ve
 	for part: Array in [[start, top], [top, foot]]:
 		var from: Vector3 = part[0]
 		var to: Vector3 = part[1]
-		if from.distance_to(to) < 0.05:
-			continue
-		for y: float in [LOW, TOP]:
-			geo.rod(mat, HAND if y == TOP else STAVE * 1.6, from + Vector3.UP * y, to + Vector3.UP * y, 10)
-		var flat := Vector2(to.x - from.x, to.z - from.z).length()
-		var fields := maxi(1, roundi(flat / 1.25))
-		for i in fields + 1:
-			if i == 0 and from == top and start != top:
-				continue
-			post(geo, mat, from.lerp(to, float(i) / fields))
-		var staves := roundi(flat / GAP)
-		for i in range(1, staves):
-			var at := from.lerp(to, float(i) / staves)
-			geo.rod(mat, STAVE, at + Vector3.UP * LOW, at + Vector3.UP * TOP, 5)
+		if from.distance_to(to) >= 0.05:
+			stretch(geo, mat, from, to, from != top or start == top)
 	# Handlauf am Fuß nach unten gebogen, damit niemand hängen bleibt
 	var ahead := foot - top
 	ahead.y = 0.0
 	ahead = ahead.normalized() * 0.16
 	geo.rod(mat, HAND, foot + Vector3.UP * TOP, foot + ahead + Vector3.UP * (TOP - 0.05), 10)
 	geo.rod(mat, HAND, foot + ahead + Vector3.UP * (TOP - 0.05), foot + ahead + Vector3.UP * (TOP - 0.2), 10)
+
+
+## Ein gerades Stück; first: mit Pfosten am Anfang.
+static func stretch(geo: Geo, mat: Material, from: Vector3, to: Vector3, first := true) -> void:
+	for y: float in [LOW, TOP]:
+		geo.rod(mat, HAND if y == TOP else STAVE * 1.6, from + Vector3.UP * y, to + Vector3.UP * y, 10)
+	var flat := Vector2(to.x - from.x, to.z - from.z).length()
+	var fields := maxi(1, roundi(flat / 1.25))
+	for i in range(0 if first else 1, fields + 1):
+		post(geo, mat, from.lerp(to, float(i) / fields))
+	var staves := roundi(flat / GAP)
+	for i in range(1, staves):
+		var at := from.lerp(to, float(i) / staves)
+		geo.rod(mat, STAVE, at + Vector3.UP * LOW, at + Vector3.UP * TOP, 5)
 
 
 static func post(geo: Geo, mat: Material, at: Vector3) -> void:
@@ -73,7 +75,7 @@ static func dress(home: Entrance) -> void:
 	for i in 4:
 		geo.box(rust, Vector3(0.24, 0.002, 0.2), Vector3(landing.position.x + 0.1 + i * 0.62, Entrance.FLOOR + 0.002, landing.end.y - 0.1))
 	geo.box(dirt, Vector3(1.6, 0.002, 1.3), Vector3(landing.end.x - 0.9, Entrance.FLOOR + 0.003, Entrance.FRONT_DOOR))
-	geo.box(dirt, Vector3(1.8, 0.002, 2.2), Vector3(Entrance.STEPS_END - 0.7, Entrance.PARKING_Y + 0.012, landing.get_center().y))
+	geo.box(dirt, Vector3(1.8, 0.002, 2.2), Vector3(Entrance.STEPS_END - 0.7, Entrance.PARKING_Y + 0.012, Entrance.FLIGHT.get_center().y))
 	_leaves(geo)
 	geo.instance(home, "OuterStairsDress").layers = Layers.OUTDOOR
 	for spot in LAMPS:

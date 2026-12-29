@@ -196,6 +196,8 @@ Zeiten in `balance.gd` unter „Arbeitstag". Ganze Tage spielt `tools/play_day.g
 
 Rundgang mit Matze (erster Tag): `scripts/day/tutorial.gd` hat die Schritte als Tabelle (`STEPS`: wo er steht, worauf er zeigt, wann es weitergeht), `scripts/staff/matze_lines.gd` alle Sätze, `scripts/staff/matze.gd` Aussehen, Sprechblase und Gang. Hauptschalter, Tempo und Geduld: `TUTORIAL*` in `balance.gd`. Er kommt von selbst nur im ersten neuen Spiel (Einstellung `rundgang`), sonst über das Pausemenü. Durchspielen: `tools/play_tutorial.gd`, Bilder der Figur: `tools/matze_show.gd`.
 
+Keni auf der Bank vor dem Eingang: `scripts/staff/keni.gd` (Aussehen in `LOOK`, Bank, Aschenbecher, Zigarette, Gruß), Podest und Stufen in `entrance.gd` (`LANDING`, `FLIGHT`). Er ist ein `Usable` wie Hahn und Lichtschalter, darum sehen Mitspieler sein Nicken. Bilder: `tools/keni_show.gd`.
+
 Wozu ins Büro: Nur am Funkgerät lässt sich die Ansage noch einmal am Tag ändern (`Day.change_focus()`; das neue Ziel zählt ab dann und verlangt so viel, wie vom Tag übrig ist). Auf dem Sideboard steht je Meilenstein ein Stück, das mit der Stufe wächst; E öffnet die Meilensteine. Beides ist freiwillig.
 
 Das Licht folgt der Uhr: `Day` setzt jedes Bild `weather.daylight.minutes`.
