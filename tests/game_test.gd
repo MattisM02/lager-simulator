@@ -5150,7 +5150,7 @@ func test_plan_opens_with_few_tiles() -> void:
 	_tap(KEY_2)
 	await _frames(2)
 	check(planner.tool == &"", "Eine Ziffer wählt eine Kachel, die nicht da ist")
-	_tap(KEY_4)
+	_tap(KEY_5)
 	await _frames(2)
 	check(planner.tool == &"bt", "Die Ziffer der Ameise hat sich verschoben: %s" % planner.tool)
 	planner.tool = &""
@@ -6454,7 +6454,7 @@ func test_hud_plan_bar_marks_what_is_too_expensive() -> void:
 	_game.money = 100000
 	await _frames(12)
 	check(not lift._dear, "bleibt als zu teuer markiert")
-	check(lift.get_global_rect().is_equal_approx(before), "Knopf hat sich bewegt")
+	check(lift.get_global_rect().is_equal_approx(before), "Knopf hat sich bewegt: %s, vorher %s" % [lift.get_global_rect(), before])
 	check_fits(hud._plan)
 
 

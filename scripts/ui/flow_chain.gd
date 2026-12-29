@@ -17,6 +17,7 @@ const WIDE := 51.0
 ## Hier steht der Pfeil zur nächsten Station.
 const GAP := 12
 const TALL := 36.0
+const LEAST := 3
 
 var _links: Dictionary[StringName, Link] = {}
 
@@ -82,6 +83,8 @@ class Link extends Button:
 
 func _init() -> void:
 	add_theme_constant_override("separation", GAP)
+	# So viele Stationen gibt es immer. Bis die ersten Zahlen da sind, bleibt ihr Platz frei, damit nichts springt.
+	custom_minimum_size.x = LEAST * WIDE + (LEAST - 1) * GAP
 	size_flags_vertical = SIZE_SHRINK_CENTER
 	mouse_filter = MOUSE_FILTER_IGNORE
 
