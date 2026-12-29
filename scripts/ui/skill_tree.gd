@@ -5,10 +5,10 @@ extends Control
 
 signal chosen(id: StringName)
 
-const CELL := Vector2(150, 114)
+const CELL := Vector2(188, 114)
 ## Das Zeichen des Bereichs und der erste Ausbau, von links gezählt.
 const HUB := 26.0
-const FIRST := 142.0
+const FIRST := 164.0
 ## Luft neben und unter einem Bereich; darüber steht sein Name.
 const BESIDE := 34.0
 const BETWEEN := 64.0
@@ -22,6 +22,9 @@ const COLORS := {
 	&"mobil": Color(0.45, 0.76, 1.0), &"ameise": Color(1.0, 0.7, 0.1), &"bt": Color(1.0, 0.47, 0.36), &"stapler": Color(0.76, 0.88, 0.33),
 	&"team": Color(0.78, 0.68, 1.0), &"halle": Color(0.36, 0.88, 0.82), &"geschaeft": Color(0.45, 0.93, 0.55),
 }
+
+const SIGNS := {&"geschaeft": &"vertraege", &"mobil": &"schuhe", &"ameise": &"bt", &"stapler": &"stapler", &"team": &"personal",
+		&"halle": &"fluegel", &"bt": &"palette"}
 
 
 ## Ein Ausbau: runde Marke mit einem Ringstück je Stufe, darunter Name und Preis.
@@ -111,8 +114,6 @@ class Wood extends Control:
 	func _init(whose: SkillTree) -> void:
 		tree = whose
 		mouse_filter = MOUSE_FILTER_IGNORE
-		# Ohne Größe fiele es weg, sobald sein Ursprung aus dem Bild ist.
-		RenderingServer.canvas_item_set_custom_rect(get_canvas_item(), true, Rect2(-10000, -10000, 20000, 20000))
 
 	func _draw() -> void:
 		tree._draw_wood(self)
@@ -149,9 +150,11 @@ func _init(all_areas: Dictionary, all_nodes: Dictionary) -> void:
 	_world.add_child(_wood)
 	for id: StringName in nodes:
 		var data: Dictionary = nodes[id]
-		_knots[id] = Knot.new(data.get("sign", id), data.name, COLORS[data.area])
+		_knots[id] = Knot.new(id, data.name, COLORS[data.area])
 		_world.add_child(_knots[id])
 	_arrange()
+	# Ohne Größe fiele das Holz weg, sobald sein Ursprung aus dem Bild ist.
+	_wood.size = _all().end
 	resized.connect(_place)
 
 
@@ -210,7 +213,7 @@ func _seat_area(area: StringName, at: Vector2) -> void:
 	for id: StringName in nodes:
 		if nodes[id].area == area:
 			_knots[id].position += at
-	var mark := Glyph.new(areas[area].get("sign", area), 30, Ui.INK)
+	var mark := Glyph.new(SIGNS[area], 30, Ui.INK)
 	mark.position = band.hub - Vector2(15, 15)
 	_world.add_child(mark)
 	_titles[area] = Ui.label(_world, Ui.TITLE, COLORS[area], Ui.BOLD)
@@ -230,7 +233,7 @@ func _seat(id: StringName, deep: int, rows: Array, spots: Dictionary[StringName,
 	return row
 
 
-func refresh(progress: Object, money: int) -> void:
+func refresh(progress: Progress, money: int) -> void:
 	for id: StringName in nodes:
 		var knot := _knots[id]
 		knot.count = progress.count(id)
@@ -315,10 +318,9 @@ func _frame(rect: Rect2, quick: bool) -> void:
 
 ## Rückt nur so weit wie nötig, damit der Knoten mit etwas Luft zu sehen ist.
 func _go_to(id: StringName) -> void:
-	var near := maxf(zoom, 0.85)
-	var free := (size / near - CELL * 1.6).max(Vector2.ZERO) / 2
+	var free := (size / zoom - CELL * 1.6).max(Vector2.ZERO) / 2
 	var at := _spot(id)
-	_glide_to((_look if near == zoom else at).clamp(at - free, at + free), near)
+	_glide_to(_look.clamp(at - free, at + free), zoom)
 
 
 func _glide_to(look: Vector2, near: float, quick := false) -> void:
@@ -454,7 +456,7 @@ func search(text: String) -> Array[StringName]:
 		if minf(size.x / all.size.x, (size.y - HEAD) / all.size.y) >= NAMES_FROM:
 			_frame(all, false)
 		else:
-			_go_to(_hits[0])
+			show_area(nodes[_hits[0]].area)
 	return _hits
 
 

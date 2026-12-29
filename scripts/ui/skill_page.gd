@@ -8,7 +8,7 @@ var tree: SkillTree
 var field: LineEdit
 var _areas := {}
 var _nodes := {}
-var _progress: Object
+var _progress: Progress
 var _tile: PanelContainer
 var _icon: Glyph
 var _title: Label
@@ -38,6 +38,11 @@ class Chip extends Button:
 		var strength := {"normal": 0.12, "hover": 0.26, "pressed": 0.4}
 		for state: String in strength:
 			add_theme_stylebox_override(state, Ui.box(Color(color, strength[state]), 19, 0, Color(color, 0.5)))
+		if sign_id == &"":
+			draw.connect(func() -> void:
+				for i in 4:
+					draw_circle(size / 2 + Vector2(-5 + 10 * (i % 2), -5 + 10 * (i / 2)), 3.4, color, true, -1.0, true))
+			return
 		var mark := Glyph.new(sign_id, 22, color)
 		mark.position = Vector2(8, 8)
 		mark.mouse_filter = MOUSE_FILTER_IGNORE
@@ -63,8 +68,11 @@ func _init(areas: Dictionary, nodes: Dictionary) -> void:
 	box.add_child(field)
 	Ui.spring(top)
 	tree = SkillTree.new(areas, nodes)
+	var whole := Chip.new(&"", Ui.MUTED)
+	whole.pressed.connect(func() -> void: tree.overview())
+	top.add_child(whole)
 	for area: StringName in areas:
-		var chip := Chip.new(areas[area].get("sign", area), SkillTree.COLORS[area])
+		var chip := Chip.new(SkillTree.SIGNS[area], SkillTree.COLORS[area])
 		chip.pressed.connect(tree.show_area.bind(area))
 		top.add_child(chip)
 	tree.size_flags_vertical = SIZE_EXPAND_FILL
@@ -97,7 +105,7 @@ func _build_detail() -> void:
 	row.add_child(_price)
 
 
-func refresh(progress: Object, money: int) -> void:
+func refresh(progress: Progress, money: int) -> void:
 	_progress = progress
 	tree.refresh(progress, money)
 	_tell()
@@ -113,7 +121,7 @@ func _tell() -> void:
 	var state := tree.state_of(id)
 	var full := state == SkillTree.Knot.State.MAXED
 	_tile.add_theme_stylebox_override("panel", Ui.box(Color(color, 0.16), 10, 10))
-	_icon.id = data.get("sign", id)
+	_icon.id = id
 	_icon.color = color
 	_title.text = data.name
 	_area.text = "%s  ·  %d / %d" % [tr(_areas[data.area].name), count, data.max]
@@ -134,7 +142,7 @@ func _tell() -> void:
 
 ## Was noch fehlt, mit Zeichen in seiner Farbe.
 func _need(id: StringName, text: String) -> void:
-	var mark := Glyph.new(_nodes[id].get("sign", id), 20, SkillTree.COLORS[_nodes[id].area])
+	var mark := Glyph.new(id, 20, SkillTree.COLORS[_nodes[id].area])
 	mark.size_flags_vertical = SIZE_SHRINK_CENTER
 	_before.add_child(mark)
 	Ui.label(_before, Ui.SMALL, Ui.MUTED).text = text
