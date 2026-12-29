@@ -15,7 +15,21 @@ func check(condition: bool, message: String) -> void:
 func add_scene(path: String) -> Node:
 	var node: Node = (load(path) as PackedScene).instantiate()
 	add_child(node)
+	if node is Game and not starts_new:
+		_hand_out_jack(node)
 	return node
+
+
+## Das Spiel beginnt mit der Hand-Ameise. Die meisten Tests handeln von später: Dort steht an ihrer Stelle die Ameise.
+var starts_new := false
+
+
+func _hand_out_jack(game: Game) -> void:
+	for old in get_tree().get_nodes_in_group("vehicles"):
+		if old is HandJack and game.is_ancestor_of(old):
+			var jack := game.add_vehicle(PalletJack.new(), old.global_position, old.global_rotation.y)
+			old.get_parent().move_child(jack, old.get_index())
+			old.free()
 
 
 func physics_frames(count: int) -> void:

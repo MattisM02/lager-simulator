@@ -474,3 +474,6 @@ msgstr "Ride-on driver"
 
 msgid "Kühlbereich-Spezialist"
 msgstr "Cold store specialist"
+
+msgid "Gang 1 ist offen, der Stapler gehört dazu"
+msgstr "Aisle 1 is open and comes with the forklift"

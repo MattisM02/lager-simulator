@@ -345,8 +345,7 @@ func _set_up() -> void:
 		_store(racks[i / 2], i % 2 * 2, shelved[i], Goods.per_pallet(shelved[i]))
 	if shelved:
 		_store(racks[1], 4, shelved[0], Goods.per_pallet(shelved[0]))
-	add_vehicle(PalletJack.new(), Vector3(5.5, 0, 7), 0.0)
-	add_vehicle(Forklift.new(), Vector3(10.5, 0, 7), 0.0)
+	add_vehicle(HandJack.new(), Vector3(5.5, 0, 7), 0.0)
 	add_vehicle(Bicycle.new(), Vector3(3.6, 0, 4.0), 0.25)
 	_add_scrubber()
 	_spawn_inbound(fruit[1] if fruit.size() > 1 else Goods.listed()[1])
@@ -905,9 +904,18 @@ func buy_upgrade(id: StringName) -> bool:
 		message.emit(news)
 	if id == &"bahn" and progress.count(id) == 1:
 		_open_part(Vector3(0, 0, player.global_position.z), "Förderbahn läuft")
+	if id == &"gang" and progress.count(id) == 1:
+		lend_forklift()
+		message.emit("Gang 1 ist offen, der Stapler gehört dazu")
 	if id == &"einlagerer":
 		message.emit(tr("%s räumt jetzt den Wareneingang leer") % Stower.NAME)
 	return true
+
+
+## Mit Gang 1 kommt der alte Stapler: Ab da füllt man selbst nach. Wer schon einen hat, bekommt keinen zweiten.
+func lend_forklift() -> void:
+	if not get_tree().get_nodes_in_group("vehicles").any(func(vehicle: Vehicle) -> bool: return vehicle is Forklift and is_ancestor_of(vehicle)):
+		add_vehicle(Forklift.new(), Vector3(10.5, 0, 7), 0.0)
 
 
 ## Umzug: Das Lager bleibt zurück, am neuen Standort beginnt das Spiel mit den Sternen neu.
@@ -1838,7 +1846,7 @@ func _show_storing_pay() -> void:
 func _reward_storing(pallet: Pallet) -> void:
 	pallet.fresh = false
 	player.stored_in_row += 1
-	var precise := pallet.missed <= PRECISE
+	var precise := Store.is_precise(pallet.missed, pallet.askew)
 	var factor := tour_factor()
 	var amount := _tip(STORE_PAY * factor * (2.0 if precise else 1.0) * progress.variety.effect(&"store") * progress.practice_factor(pallet.carrier))
 	tour += 1
@@ -2658,7 +2666,7 @@ func from_save(data: Dictionary) -> void:
 	var seats: Array[Vehicle] = []
 	var has_scrubber := false
 	for entry: Array in data.vehicles:
-		var kinds := {"BT": PalletJack, "Großer BT": LongJack, "Gabelstapler": Forklift, "Fahrrad": Bicycle, "Scheuersaugmaschine": Scrubber}
+		var kinds := {"Hand-Ameise": HandJack, "BT": PalletJack, "Großer BT": LongJack, "Gabelstapler": Forklift, "Fahrrad": Bicycle, "Scheuersaugmaschine": Scrubber}
 		if not kinds.has(entry[0]):
 			seats.append(null)
 			continue

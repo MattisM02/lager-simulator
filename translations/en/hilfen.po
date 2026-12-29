@@ -163,9 +163,6 @@ msgstr "+½ price"
 msgid "je Lagerplatz zurück. Er muss leer sein."
 msgstr "back per storage spot. It must be empty."
 
-msgid "Belegte Lagerplätze"
-msgstr "Occupied storage spots"
-
 msgid "Ameise zu weit weg"
 msgstr "Pallet jack too far away"
 
@@ -217,3 +214,9 @@ msgstr "Crouch"
 
 msgid "Umschalten"
 msgstr "Toggle"
+
+msgid "Hand-Ameise"
+msgstr "Hand jack"
+
+msgid "Hand-Ameise holen"
+msgstr "Get the walkie pallet jack"
