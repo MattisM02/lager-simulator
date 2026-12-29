@@ -37,8 +37,14 @@ msgstr "Get the goods."
 msgid "Stapeln."
 msgstr "Stack them."
 
+msgid "Versand. Später."
+msgstr "Shipping. Later."
+
 msgid "Verladen."
 msgstr "Load it."
+
+msgid "Gang 1 kaufen."
+msgstr "Buy aisle 1."
 
 msgid "Gut. Arbeiten."
 msgstr "Good. Work."
@@ -93,3 +99,9 @@ msgstr "End the tour"
 
 msgid "Wareneingang"
 msgstr "Goods in"
+
+msgid "Gang 1 öffnen"
+msgstr "Open aisle 1"
+
+msgid "E  Gang 1 öffnen"
+msgstr "E  Open aisle 1"

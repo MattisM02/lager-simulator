@@ -13,6 +13,8 @@ signal began(number: int)
 signal leaving(drive: Drive)
 ## An der Tafel im Büro: die Ausbauten zeigen.
 signal board_used
+## Vor einem Bereich, den man gleich kaufen kann.
+signal zone_used(id: StringName)
 ## Am Funkgerät im Büro: Die Ansage lässt sich ändern.
 signal radio_used
 ## Die Wette am Brett ist angenommen.
@@ -489,6 +491,8 @@ func _at_hand() -> Array:
 		return ["E  Meilensteine", trophies_used.emit]
 	if phase == Phase.WORK and player.rig.may_plan.call() and _near(Office.DESK, REACH):
 		return ["E  Planen", player.rig.toggle_plan]
+	if phase == Phase.WORK and tour.sells() and _near(Tutorial.GANG, REACH):
+		return ["E  Gang 1 öffnen", zone_used.emit.bind(&"gang")]
 	if phase == Phase.WORK and _near(Office.BOARD, REACH):
 		return ["E  Ausbauen", board_used.emit]
 	if _near(Entrance.CLOCK, REACH):
@@ -578,7 +582,12 @@ func way() -> Dictionary:
 				return _step(errand[0], errand[1], errand[2])
 			var led := tour.way()
 			if led:
-				return _step(led[0], led[1], led[2])
+				var step := _step(led[0], led[1], led[2])
+				# In der Halle auch auf dem Fahrzeug geradewegs hin.
+				if player.vehicle and _game.in_warehouse(led[1]):
+					step.at = led[1]
+					step.key = "E" if tour.sells() and here.distance_to(led[1]) < GET_OFF else ""
+				return step
 			if Entrance.covers(here) and not Office.covers(here) or not player.vehicle and not _game.in_warehouse(here):
 				return _step("Ins Lager", Entrance.HALL_SPOT, &"tuer")
 		Phase.MEETING:

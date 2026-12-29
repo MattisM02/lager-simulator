@@ -996,8 +996,9 @@ const DAY_SKIP := 0.7
 const TUTORIAL := true
 ## Schwerpunkt am ersten Tag; die Ansage entfällt, solange er führt.
 const TUTORIAL_FOCUS := &"sorgfalt"
-## Stellt er für den ersten Auftrag eine fast fertige Palette hin? So bleibt es bei einem Griff.
-const TUTORIAL_HELP := true
+## Zeitdruck im ersten Auftrag: Er eilt so viele Sekunden, ab da, wo man die Hand-Ameise nimmt. Geübte brauchen knapp die Hälfte.
+## Wer es nicht schafft, bekommt den gewöhnlichen Lohn, 0 = kein Zeitdruck.
+const TUTORIAL_TIME := 360.0
 ## Sein Tempo in m/s: gemütlich vorneweg, wenn man ihm auf den Fersen ist (schneller als der Spieler geht), und wenn man ihn überholt hat.
 const TUTORIAL_PACE: Array[float] = [2.2, 5.2, 3.9]
 ## Bei so vielen Metern Abstand geht er am schnellsten und ab so vielen gemütlich. So bleibt er vor einem und nie im Bild kleben.
