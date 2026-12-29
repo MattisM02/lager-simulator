@@ -358,7 +358,7 @@ func jacks() -> Array[Vehicle]:
 
 func _jack_of(member: CrewMember) -> Vehicle:
 	if member.jack == null:
-		member.home = _free_floor(_game.hall.empty_stacks()[0].origin, 3.4).origin
+		member.home = _free_floor(_game.hall.empty_stacks()[0].origin, 5.5).origin
 		member.jack = HandJack.new()
 		member.jack.position = member.home
 		add_child(member.jack)
@@ -377,13 +377,19 @@ func _free_floor(from: Vector3, least := 0.0) -> Transform3D:
 			var far := at.distance_to(from)
 			if far < least or far >= nearest or not _lanes.is_free(at) or not _lanes.is_free(at + Vector3(0, 0, 1.0)):
 				continue
-			if _is_on_a_lane(at) or _members.any(func(member: CrewMember) -> bool: return member.jack != null and member.home.distance_to(at) < 1.45):
+			if _is_on_a_lane(at) or _is_before_a_stack(at) or _members.any(func(member: CrewMember) -> bool: return member.jack != null and absf(member.home.x - at.x) < 1.9 and absf(member.home.z - at.z) < 2.9):
 				continue
 			if _around.blocks.any(func(block: Surroundings.Block) -> bool: return block.gap(Surroundings.flat(at)) < 0.8):
 				continue
 			nearest = far
 			best = at
 	return Transform3D(Basis.IDENTITY, best)
+
+
+func _is_before_a_stack(at: Vector3) -> bool:
+	return _game.hall.empty_stacks().any(func(stack: Transform3D) -> bool:
+		var there := (stack.affine_inverse() * at).abs()
+		return there.x < 1.6 and there.z < 9.0)
 
 
 static func _is_on_a_lane(at: Vector3) -> bool:

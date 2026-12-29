@@ -22,6 +22,7 @@ var delivered := false
 var stuck := &""
 
 var _pause := 0.0
+var _backs_off := false
 
 
 func _init(for_game: Game, member: CrewMember, vehicle: Vehicle, task: Order) -> void:
@@ -69,19 +70,40 @@ func note(duty: Duty, reason: StringName) -> void:
 	stuck = &"" if reason == Duty.DONE else reason
 	if reason != Duty.DONE:
 		_pause = Balance.CREW_THINKS
+		_backs_off = reason == Duty.NO_WAY and duty.kind != &"zurueck"
 	elif duty.kind == &"abgeben":
 		delivered = true
 
 
 func _next() -> Duty:
+	if _backs_off:
+		# Verkeilt: erst einmal Platz machen.
+		_backs_off = false
+		return Duty.new(&"zurueck", order).mount(jack).drive(who.home)
+	if not who.errand.rides():
+		# Erst ans Gerät, dann anstellen: So hält niemand den Platz am Stapel frei, der noch weit weg ist.
+		return Duty.new(&"losgehen", order).mount(jack)
 	if not is_instance_valid(pallet):
 		return _fetch_empty()
 	if jack.load_pallet != pallet:
-		return Duty.new(&"holen", order).mount(jack).grab(pallet)
+		return Duty.new(&"holen", order).mount(jack).grab(pallet) if _is_my_turn(pallet.global_position) else null
 	var there := pallet.crates.size()
 	if there >= goods.size():
 		return _deliver()
 	return _pick(there)
+
+
+## Am Stapel ist nur für einen Platz, die anderen warten bei ihrem Gerät.
+func _is_my_turn(at: Vector3) -> bool:
+	for block in who.around.blocks:
+		if block.thing is HandJack and block.thing != jack and block.gap(Surroundings.flat(at)) < 2.5:
+			stuck = Duty.NO_SPACE
+			return false
+	for other in game.crew.members():
+		if other != who and other.duty and other.duty.kind == &"holen" and other.picking and is_instance_valid(other.picking.pallet) and other.picking.pallet.global_position.distance_to(at) < 3.0:
+			stuck = Duty.NO_SPACE
+			return false
+	return true
 
 
 ## Die unterste vom Stapel; er ist nie leer.
@@ -89,6 +111,9 @@ func _fetch_empty() -> Duty:
 	var stacks := game.hall.empty_stacks()
 	stacks.sort_custom(func(one: Transform3D, other: Transform3D) -> bool:
 		return one.origin.distance_squared_to(jack.position) < other.origin.distance_squared_to(jack.position))
+	stacks = stacks.filter(func(stack: Transform3D) -> bool: return _is_my_turn(stack.origin))
+	if stacks.is_empty():
+		return null
 	pallet = Pallet.create()
 	game.add_child(pallet)
 	pallet.global_transform = stacks[0]

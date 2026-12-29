@@ -9,6 +9,8 @@ var _watch: CrewWatch
 var _bot: Bot
 var _script_time := 0
 var _frames := 0
+## Alle so viele Bilder, was jeder gerade tut; 0 = nie.
+var _tells := 0
 
 
 func _initialize() -> void:
@@ -16,7 +18,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	var values := {"saat": "1", "schicht": "150", "leute": "8", "liste": "20", "nur": "", "json": ""}
+	var values := {"saat": "1", "schicht": "150", "leute": "8", "liste": "20", "nur": "", "json": "", "stand": "0"}
 	var args := OS.get_cmdline_user_args()
 	for arg in args:
 		if "=" in arg:
@@ -34,6 +36,7 @@ func _run() -> void:
 	_watch = CrewWatch.new(_game)
 	_bot = Bot.new(_game, int(values.saat))
 	process_frame.connect(_look)
+	_tells = int(values.stand) * 60
 	var began := Time.get_ticks_msec()
 	_game.day.arrive()
 	await _wait(1.0)
@@ -78,8 +81,18 @@ func _wait(time: float) -> void:
 		await physics_frame
 
 
+func _tell() -> void:
+	print("-- %.0f s, %d Aufträge, %d fertig, Wegnetz %s" % [_watch.time, _game.orders.size(), _game.crew.finished, _game.crew._lanes.is_usable()])
+	for member in _game.crew.members():
+		var pick := member.picking
+		print("  %-9s %s %-10s %-11s %d/%d %s %s" % [member.nickname, member.position.snappedf(0.1), member.duty.kind if member.duty else &"-", Duty.Step.keys()[member.duty.step()[0]] if member.duty and member.duty.step() else "-",
+				pick.pallet.crates.size() if pick and is_instance_valid(pick.pallet) else -1, pick.goods.size() if pick else 0, pick.stuck if pick else &"", member.errand.drive._moves.slice(0, 1)])
+
+
 func _look() -> void:
 	_frames += 1
+	if _tells and _frames % _tells == 0:
+		_tell()
 	_script_time += _game.crew.spent
 	_watch.look(_game.get_process_delta_time())
 	_bot.keep_going(_game.get_process_delta_time())
