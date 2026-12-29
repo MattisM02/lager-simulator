@@ -530,6 +530,9 @@ func in_warehouse(at: Vector3) -> bool:
 		return false
 	var floor := Rect2(Hall.WEST, Hall.NORTH - Balance.PLAN_YARD, Hall.EAST - Hall.WEST, Hall.MAX_SOUTH - Hall.NORTH + Balance.PLAN_YARD).grow(Balance.PLAN_AROUND)
 	var spot := Vector2(at.x, at.z)
+	# Podest und Treppe zum Parkplatz liegen gleich hinter der Hallenwand, dort ist man noch nicht im Lager.
+	if Entrance.PIT.has_point(spot):
+		return false
 	return floor.has_point(spot) or wing_rect().grow(Balance.PLAN_AROUND).has_point(spot)
 
 
