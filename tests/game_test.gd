@@ -3451,6 +3451,76 @@ func test_boss_office_keeps_its_place() -> void:
 	check(moved.size() >= 2, "Die Ware ist beim Umräumen verschwunden")
 
 
+func test_south_yard_leads_down_to_the_parking() -> void:
+	await _start()
+	var ramp := Entrance.RAMP
+	var middle := ramp.get_center().y
+	for step: Array in [[ramp.position.x - 1.0, Hall.YARD_Y], [ramp.get_center().x, (Hall.YARD_Y + Entrance.PARKING_Y) / 2], [ramp.end.x + 0.5, Entrance.PARKING_Y]]:
+		check(absf(Hall.ground_at(Vector3(step[0], 0, middle)) - step[1]) < 0.01, "Boden bei x %.1f: %.2f" % [step[0], Hall.ground_at(Vector3(step[0], 0, middle))])
+	# Zu Fuß trägt das Gefälle genau dort, wo man es sieht.
+	var space := _game.get_world_3d().direct_space_state
+	for x: float in [ramp.position.x + 3.0, ramp.get_center().x, ramp.end.x - 3.0]:
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(x, 2, middle), Vector3(x, -5, middle), Layers.WORLD | Layers.SLOPE)
+		var hit := space.intersect_ray(ray)
+		check(not hit.is_empty() and absf(hit.position.y - Hall.ground_at(Vector3(x, 0, middle))) < 0.06, "Gefälle bei x %.1f trägt nicht" % x)
+	# Insel und Mauern liegen auf dem Platz, nicht im Weg der Lkw.
+	check(Grounds.SOUTH_YARD.encloses(Grounds.ISLAND) and not Grounds.ISLAND.intersects(ramp), "Insel steht falsch")
+
+
+func test_south_gates_stay_shut() -> void:
+	await _start()
+	var space := _game.get_world_3d().direct_space_state
+	for x in Hall.SOUTH_GATES:
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(x, 1, Hall.MAX_SOUTH - 2), Vector3(x, 1, Hall.MAX_SOUTH + 1), Layers.WORLD)
+		check(not space.intersect_ray(ray).is_empty(), "Tor bei %.1f ist offen" % x)
+		for exit in Hall.SOUTH_EXITS:
+			check(absf(x - exit) > Hall.SOUTH_GATE.x / 2 + 0.6, "Notausgang steht im Tor")
+
+
+func test_way_from_the_entrance_is_bright_on_the_first_day() -> void:
+	await _start()
+	check(_game.hall.south < Hall.MORNING_WALK.end.y, "Halle ist schon ausgebaut")
+	var lit := _game.hall._lamps.filter(func(lamp: Light3D) -> bool: return lamp.position.x > Hall.MORNING_LIGHT)
+	var per_row := func(lamp: Light3D) -> float: return lamp.light_energy / lamp.get_meta("rows")
+	var brightest: float = _game.hall._lamps.map(per_row).max()
+	check(not lit.is_empty() and lit.all(func(lamp: Light3D) -> bool: return is_equal_approx(per_row.call(lamp), brightest)), "Weg vom Eingang ist gedimmt")
+	for lamp: AreaLight3D in _game.hall._lamps:
+		var long := lamp.area_size.y
+		check(not Hall.BOSS_OFFICE.has_point(Vector2(lamp.position.x, lamp.position.z + long / 2 - 0.2)), "Leuchte hängt im Chefbüro")
+
+
+func test_old_saves_leave_the_new_rooms_free() -> void:
+	await _start()
+	_game.hall.south = Hall.MAX_SOUTH
+	var save := _game.to_save()
+	check(save.layout == Hall.LAYOUT, "Spielstand kennt den Umbau nicht")
+	save.erase("layout")
+	var room := Hall.BOSS_OFFICE.get_center()
+	var gate := Hall.KEPT_CLEAR[1].get_center()
+	var crates: Array = save.pallets[0][1]
+	var pallets: int = save.pallets.size() + 3
+	for at: Vector2 in [room, room + Vector2(5, 3), gate]:
+		save.pallets.append([Transform3D(Basis.IDENTITY, Vector3(at.x, 0, at.y)), crates, false])
+	for entry: Array in save.vehicles:
+		entry[1].origin = Vector3(room.x + 5.5, 0, room.y)
+	save.player[0] = Vector3(30, 0.05, 0)
+	for pallet in get_tree().get_nodes_in_group("pallets"):
+		pallet.free()
+	for vehicle in get_tree().get_nodes_in_group("vehicles"):
+		vehicle.free()
+	_game.from_save(save)
+	await physics_frames(3)
+	var things := get_tree().get_nodes_in_group("pallets") + get_tree().get_nodes_in_group("vehicles")
+	check(get_tree().get_nodes_in_group("pallets").size() >= pallets, "Paletten verloren")
+	for thing: Node3D in things + [_player]:
+		var at := Vector2(thing.global_position.x, thing.global_position.z)
+		check(not Hall.KEPT_CLEAR.any(func(kept: Rect2) -> bool: return kept.has_point(at)) and Hall.room_rect().has_point(at), "%s steckt fest: %s" % [thing.name, thing.global_position])
+	for i in things.size():
+		for k in i:
+			if things[i] is Vehicle or things[k] is Vehicle:
+				check(things[i].global_position.distance_to(things[k].global_position) > 1.0, "%s steht in %s" % [things[i].name, things[k].name])
+
+
 func test_steps_lead_up_to_the_emergency_exits() -> void:
 	await _start()
 	for place: Array in [[Vector3(Hall.SOUTH_EXITS[0], 0, Hall.MAX_SOUTH + 0.6), 0.0], [Vector3(Hall.WEST - 0.6, 0, Hall.SIDE_EXITS[0]), -PI / 2]]:
@@ -4562,7 +4632,7 @@ func test_building_road_lamps_stand_beside_the_road() -> void:
 	check(lamps.size() == Grounds.ROAD_LAMPS.size(), "Laternen: %d" % lamps.size())
 	for lamp: MeshInstance3D in lamps:
 		var at := lamp.global_position
-		check(absf(at.z - Grounds.PUBLIC_ROAD) > 4.3 and not (absf(at.x) < 4.3 and at.z > Grounds.RING_SOUTH), "Laterne auf der Straße: %s" % at)
+		check(absf(at.z - Grounds.PUBLIC_ROAD) > 4.3 and absf(absf(at.x - 8.0) - 41.0) > 3.6, "Laterne auf der Straße: %s" % at)
 		var spot := Vector2(at.x, at.z)
 		check(not Grounds.PARKING.has_point(spot) and not Grounds.TRAILER_LOT.has_point(spot), "Laterne auf dem Stellplatz: %s" % at)
 		# Der Ausleger reicht über den Asphalt
@@ -4950,7 +5020,7 @@ func test_whole_trucks_keep_right_and_touch_nobody() -> void:
 				continue
 			gone[truck] = true
 			var way := -truck.global_basis.z
-			if absf(way.x) > 0.99 and absf(truck.global_position.z - Grounds.PUBLIC_ROAD) < 5.0 and absf(truck._bumper().x) > 25.0:
+			if absf(way.x) > 0.99 and absf(truck.global_position.z - Grounds.PUBLIC_ROAD) < 5.0 and absf(truck._bumper().x - Grounds.DRIVE_X) > 25.0:
 				wrong += int((truck.global_position.z - Grounds.PUBLIC_ROAD) * way.x < 0.0)
 			for other: Node3D in cars + trucks:
 				if other == truck or other.global_position.distance_squared_to(truck.global_position) > 1100.0 or (other is Truck and other.is_docked()):

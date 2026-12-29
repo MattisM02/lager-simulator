@@ -86,7 +86,13 @@ const EMPTY_STACK := Vector3(6.5, 0, -9.0)
 ## von beiden Seiten.
 const EMPTY_ASIDE := Vector3(15.0, 0, -9.0)
 ## Hier steht das Chefbüro mit seiner Treppe, in jeder Ausbaustufe frei von Regalen und Bodenreihen.
-const BOSS_OFFICE := Rect2(EAST - 7.5, 12.2, 7.5, 9.6)
+const BOSS_OFFICE := Rect2(10, 36.9, 14, 15.1)
+## Steht hier in älteren Spielständen etwas, rückt es beim Laden zur Seite: Chefbüro und Platz vor dem Eingang.
+const KEPT_CLEAR: Array[Rect2] = [BOSS_OFFICE, Rect2(20.0, 20.5, 4.0, 8.0)]
+## Steigt mit jedem Umbau der Wände und steht im Spielstand.
+const LAYOUT := 2
+## Bis hier reichen Eingang und Parkplätze nach Süden.
+const PUBLIC_EDGE := 88.0
 ## Bleibt davor frei: Stapel und ein Stück Anfahrt.
 const ASIDE_AREA := Rect2(11.0, -9.7, 8.0, 1.4)
 ## Platz der Scheuersaugmaschine mit Ladegerät und Ablauf
