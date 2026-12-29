@@ -658,7 +658,7 @@ func look_at_spot(at: Vector3) -> void:
 ## Bestellt eine volle Palette. Sie kommt nach kurzer Zeit im Wareneingang an.
 func order_goods(good: StringName, by_hand := true) -> bool:
 	if _free_inbound_slot() < 0:
-		message.emit("Wareneingang voll: einlagern")
+		message.emit("Wareneingang voll: erst einlagern")
 		return false
 	var price := delivery_price(good)
 	if not pay(price):

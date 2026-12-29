@@ -183,7 +183,8 @@ func show_message(text: String) -> void:
 func toggle_shop() -> void:
 	if _shop.is_open:
 		_shop.close()
-	elif not _welcome.visible:
+	# Über Ansage, Bilanz oder Fahrt geht er nicht auf.
+	elif not _game.player.in_menu:
 		_shop.open()
 		_update_menu()
 
