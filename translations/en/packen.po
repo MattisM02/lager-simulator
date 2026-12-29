@@ -342,3 +342,6 @@ msgstr "tips over"
 
 msgid "Im Verband  %s"
 msgstr "Bonded layers  %s"
+
+msgid "H-Milch"
+msgstr "UHT milk"

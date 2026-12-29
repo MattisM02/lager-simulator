@@ -56,12 +56,23 @@ func check_fits(part: Control) -> void:
 		wide += label.get_theme_stylebox("normal").get_minimum_size().x
 		check(label.autowrap_mode != TextServer.AUTOWRAP_OFF or wide <= label.size.x + 1.0,
 				"„%s“ ist %d breit, hat aber nur %d" % [seen(label), wide, label.size.x])
-		check(screen.encloses(rect), "„%s“ ragt aus dem Bild: %s" % [seen(label), rect])
+		if not _rolls_out(label):
+			check(screen.encloses(rect), "„%s“ ragt aus dem Bild: %s" % [seen(label), rect])
 		var frame := label.get_parent_control()
 		while frame and not (frame is PanelContainer or frame is Button):
 			frame = frame.get_parent_control()
 		if frame:
 			check(frame.get_global_rect().grow(1).encloses(rect), "„%s“ ragt aus seinem Rahmen: %s in %s" % [seen(label), rect, frame.get_global_rect()])
+
+
+## Was in einer Rollfläche gerade außerhalb liegt, ist nicht zu sehen und lässt sich herbeirollen.
+func _rolls_out(part: Control) -> bool:
+	var above := part.get_parent()
+	while above is Control:
+		if above is ScrollContainer:
+			return not (above as Control).get_global_rect().encloses(part.get_global_rect())
+		above = above.get_parent()
+	return false
 
 
 ## Aller sichtbare Text eines Teils der Anzeige.
