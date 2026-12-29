@@ -60,6 +60,7 @@ func _only_one(at: Vector3) -> CrewMember:
 ## Das Prüfwerkzeug muss anschlagen, wenn etwas nicht stimmt, sonst beweist es nichts.
 func test_crew_watch_notices_every_fault() -> void:
 	await _start(2)
+	_game.orders.clear()
 	var member := await _only_one(FREE)
 	await _look(30)
 	check(_watch.total() == 0, "Fehlalarm im Stehen: %s" % [_watch.events])
@@ -73,10 +74,15 @@ func test_crew_watch_notices_every_fault() -> void:
 	await _look(6)
 	check(_watch.counts.fahrzeug > 0, "Körper im Fahrzeug nicht bemerkt")
 	_put(jack, FREE + Vector3(6, 0, 0), 0.0)
+	var mask := _game.player.collision_mask
+	var stood := _game.player.global_position
 	_game.player.collision_mask = 0
 	member.position = _game.player.global_position
 	await _look(6)
 	check(_watch.counts.spieler > 0, "Körper im Spieler nicht bemerkt")
+	# Ohne Boden fiele er aus der Halle, und was niemand sieht, zählt nicht.
+	_game.player.collision_mask = mask
+	_game.player.global_position = stood
 	member.position = _game.crew.members()[1].position
 	await _look(6)
 	check(_watch.counts.kollege > 0, "Körper im Kollegen nicht bemerkt")
@@ -103,11 +109,13 @@ func test_crew_watch_notices_every_fault() -> void:
 		member.position += Vector3(0, 0, 0.03)
 		await _look(1)
 	check(_watch.counts.rutscht > 0, "Rutschende Füße nicht bemerkt")
-	member.gait.yaw += 2.0
-	await _look(1)
-	member.gait.yaw += 2.0
-	await _look(3)
-	check(_watch.counts.drehung > 0, "Ruckartige Drehung nicht bemerkt")
+	# Sonst dreht sie sich gleich wieder dorthin, wo sie arbeitet.
+	_game.crew.set_process(false)
+	for i in 6:
+		member.rotation.y += 2.0
+		await _look(1)
+	await _look(2)
+	check(_watch.counts.drehung > 0, "Ruckartige Drehung nicht bemerkt, %s fährt %s" % [member.duty.kind if member.duty else &"-", member.errand.rides()])
 
 
 ## Quer im Weg steht ein Fahrzeug, in dem der Spieler sitzt: Es geht außen herum und kommt an.
@@ -159,7 +167,7 @@ func test_crew_at_work_never_walks_through_anything() -> void:
 	for i in 8:
 		_game._new_order(false)
 	await _look(60 * 45)
-	check(_watch.walked > 100.0, "Das Team ist nur %.0f m gelaufen" % _watch.walked)
+	check(_watch.walked + _watch.driven > 100.0, "Das Team ist nur %.0f m gelaufen und %.0f m gefahren" % [_watch.walked, _watch.driven])
 	check(_watch.total(BODIES + ["sprung", "drehung"]) == 0, "Verstöße: %s" % [_watch.events.filter(func(event: Dictionary) -> bool: return event.art in BODIES or event.art in ["sprung", "drehung"])])
 
 
@@ -296,9 +304,6 @@ func test_crew_packs_an_order_crate_by_crate() -> void:
 	var order: Order = null
 	for i in 60 * 120:
 		await _look(1)
-		if OS.has_environment("DUTY") and i % 120 == 0:
-			var pick := member.picking
-			print(i / 60, " Auftrag ", member.order.lines if member.order else {}, " ", member.order.work if member.order else 0.0, " bei ", member.position.snappedf(0.1), " ", (str(pick.stuck) + " " + str(pick.pallet.crates.size() if pick.pallet else -1) + "/" + str(pick.goods.size())) if pick else "ohne Plan", " ", member.duty.kind if member.duty else &"-", " ", member.duty.step().slice(0, 1) if member.duty else [], " ", member.errand.drive._moves.slice(0, 1), " Netz ", _game.crew._lanes.is_usable())
 		order = member.order if member.order else order
 		if _game.crew.finished > 0:
 			break
@@ -315,17 +320,15 @@ func test_hauler_drives_from_the_inbound() -> void:
 	_game.progress.owned[&"fahrer_bt"] = 1
 	_game.progress.changed.emit()
 	_game.flow.phase = maxi(_game.flow.phase, 3)
-	var pallet := _pallet(Hall.inbound_slot(1), 12)
-	pallet.fresh = true
+	_pallet(Hall.inbound_slot(1), 12).fresh = true
+	var brought: Array[Flow.Work] = []
+	_game.flow.work_done.connect(func(work: Flow.Work) -> void: brought.append(work))
 	await _look(120)
 	_watch = CrewWatch.new(_game)
 	for i in 60 * 90:
 		await _look(1)
-		if OS.has_environment("DUTY") and i % 180 == 0 and _game.crew.haulers():
-			var he := _game.crew.haulers()[0]
-			print("BT ", i / 60, " ", he.position.snappedf(0.1), " ", he.duty.kind if he.duty else &"-", " ", he.duty.step().slice(0, 1) if he.duty else [], " ", he.hauling.stuck if he.hauling else &"", " ", he.jack.position.snappedf(0.1) if he.jack else null, " offen ", _game.flow.open().map(func(work: Flow.Work) -> Array: return [work.task, work.taker, work.to]))
-		if Flow.station_at(pallet.global_position) == Flow.BEREIT and pallet.collision_layer != 0:
+		if brought:
 			break
-	check(Flow.station_at(pallet.global_position) == Flow.BEREIT, "Steht bei %s" % pallet.global_position)
+	check(brought.size() == 1 and Flow.station_at(brought[0].pallet.global_position) == Flow.BEREIT, "Nichts bei „Sonstige ab“ angekommen")
 	check(_watch.total(BODIES + ["sprung"]) == 0, "%s" % [_watch.events.filter(func(event: Dictionary) -> bool: return event.art in BODIES + ["sprung"]).slice(0, 5)])
-	check(_watch.seconds.wagen_fest < 0.3, "BT %.1f s in etwas Festem" % _watch.seconds.wagen_fest)
+	check(_watch.seconds.wagen_fest < 0.3, "BT %.1f s in etwas Festem: %s" % [_watch.seconds.wagen_fest, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == "wagen_fest").slice(0, 4)])

@@ -40,6 +40,7 @@ var events: Array[Dictionary] = []
 var packed_before := 0
 var carried := 0
 var walked := 0.0
+var driven := 0.0
 var members_time := 0.0
 
 var _seen := {}
@@ -130,6 +131,7 @@ func _watch_vehicle(member: CrewMember, last: Dictionary, delta: float) -> void:
 		return
 	var step := _flat(vehicle.global_position - last.get("drove", vehicle.global_position))
 	last.drove = vehicle.global_position
+	driven += step
 	if step > LEAP * delta + 0.05:
 		_note(member, "sprung", "%s %.2f m" % [vehicle.title, step], vehicle.global_position)
 	for shape in vehicle._shapes:
@@ -310,7 +312,7 @@ func total(kinds := KINDS.keys()) -> int:
 
 ## Tabelle: Art, Anzahl, Sekunden, je Person und Stunde.
 func report() -> String:
-	var lines := PackedStringArray(["%.0f s, %.0f Personensekunden, %.0f m gegangen, %d Kisten getragen, %d vorgepackt" % [time, members_time, walked, carried, packed_before]])
+	var lines := PackedStringArray(["%.0f s, %.0f Personensekunden, %.0f m gegangen, %.0f m gefahren, %d Kisten getragen, %d vorgepackt" % [time, members_time, walked, driven, carried, packed_before]])
 	for kind: String in KINDS:
 		lines.append("%-32s %6d %8.1f s %8.1f je Personenstunde" % [KINDS[kind], counts[kind], seconds[kind], counts[kind] * 3600.0 / maxf(members_time, 1.0)])
 	return "\n".join(lines)

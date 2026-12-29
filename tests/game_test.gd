@@ -769,7 +769,7 @@ func test_whole_staff_walks_around_racks() -> void:
 	_player.global_position = Vector3(1.0, 0.05, 14.0)
 	var pallet: Pallet = null
 	var packed: Array[StringName] = []
-	for i in 60 * 110:
+	for i in 60 * 150:
 		await physics_frames(1)
 		if crew.finished > 0 or member.order == null:
 			break

@@ -214,6 +214,7 @@ func _appear(at: Vector3) -> void:
 		matze = Matze.new()
 		# Er weicht aus wie das Personal.
 		matze.grid = _game.crew.grid()
+		matze.lanes = _game.crew.lanes()
 		matze.around = _game.crew.around()
 		add_child(matze)
 	matze.points = Vector3.INF

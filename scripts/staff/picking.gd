@@ -26,6 +26,10 @@ var _backs_off := false
 var _from: Pallet
 
 
+## So weit vor dem Gerät geht, wer es zieht, mindestens.
+const STANDS := 1.4
+
+
 func _init(for_game: Game, member: CrewMember, vehicle: Vehicle, task: Order) -> void:
 	game = for_game
 	who = member
@@ -183,7 +187,7 @@ func _stop_beside(source: Pallet) -> Dictionary:
 			for way: float in [1.0, -1.0]:
 				var back := along * way
 				var at := middle + along * shift - back * jack.load_z
-				if not who.lanes.is_free(at) or not who.lanes.is_free(middle + along * shift) or _is_taken(at, middle + along * shift):
+				if not who.lanes.is_free(at) or not who.lanes.is_free(middle + along * shift) or not who.lanes.is_free(at - back * STANDS) or _is_taken(at, middle + along * shift):
 					continue
 				var from := at - jack.position
 				# Am liebsten so, wie er ohnehin ankommt: Wenden schwenkt im Gang weit aus.
