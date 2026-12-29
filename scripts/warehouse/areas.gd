@@ -3,7 +3,8 @@ extends RefCounted
 ## Aufteilung der Halle nach Mattis' Skizze. Alle Maße in Metern, x nach Osten, z nach Süden (Rect2 = x, z).
 ## Reine Zahlen: Wer etwas in der Halle hinstellt oder ansteuert, nimmt sie von hier.
 
-## Die ganze Halle innen, samt Kühle und allen Gängen.
+## Die ganze Halle innen, samt Kühle und allen Gängen. Ein Gang 3 schlösse im Norden an: HALL dorthin verlängern,
+## AISLE_3 ergänzen und in ZONES eintragen.
 const HALL := Rect2(-40.0, -42.0, 64.0, 94.0)
 ## Lichte Höhe unter den Bindern.
 const CLEAR_HEIGHT := 11.8
@@ -22,12 +23,14 @@ const COOL_GATES: Array[float] = [-23.0, -29.0, -35.0]
 const INBOUND := Rect2(-39.2, 25.0, 6.0, 12.0)
 ## Versandstellplätze vor den Toren im Warenausgang, je Ladebahn 10 × 3 m.
 const OUTBOUND := Rect2(-39.2, -3.5, 10.0, 15.0)
-## Bereitstellplatz „Sonstige ab“ für Reserve, gleich neben Gang 1.
-const STAGING := Rect2(-5.0, -12.0, 6.0, 22.0)
-const FRUIT := Rect2(-27.0, -12.0, 21.0, 22.0)
+## Bereitstellplatz „Sonstige ab“ für Reserve: in Gang 1, am Südende der westlichen Regalspalte.
+const STAGING := Rect2(4.0, -6.5, 6.0, 9.5)
+## Obst reicht bis an Gang 1 heran.
+const FRUIT := Rect2(-23.0, -12.0, 27.0, 22.0)
 ## Ausbau „Aktuell“: Bodenplätze für Aktionsware in Doppelreihen.
-const PROMO := Rect2(-27.0, 19.0, 22.0, 24.0)
-const COOL := Rect2(-40.0, -42.0, 42.0, 24.0)
+const PROMO := Rect2(-23.0, 19.0, 22.0, 24.0)
+## Ihre Ostwand ist zugleich die Westwand der Gänge.
+const COOL := Rect2(-40.0, -42.0, 44.0, 24.0)
 ## Rolltor der Kühle in ihrer Südwand: Mitte (x), lichte Breite.
 const COOL_DOOR := -28.0
 const COOL_DOOR_WIDTH := 4.0
@@ -36,7 +39,7 @@ const AISLE_1 := Rect2(4.0, -22.0, 20.0, 25.0)
 const AISLE_2 := Rect2(4.0, -42.0, 20.0, 20.0)
 ## Mittelweg der Gänge: Mitte (x) und Breite.
 const AISLE_WAY := 14.0
-const AISLE_WAY_WIDTH := 6.0
+const AISLE_WAY_WIDTH := 8.0
 ## So viel Platz bleibt zwischen zwei Regalreihen: vier Ameisen nebeneinander.
 const AISLE_GAP := 4.8
 ## Ladestation der Ameisen, rechts wenn man hereinkommt.
@@ -70,7 +73,10 @@ static func rack_spots(zone: StringName) -> Array[Vector3]:
 		for back: float in [0.0, Rack.DEPTH + 0.2]:
 			for side: float in [1.0, -1.0]:
 				for place in 2:
-					var out := AISLE_WAY_WIDTH / 2 + 0.2 + Store.LENGTH / 2 + place * (Store.LENGTH + 0.1)
-					result.append(Vector3(AISLE_WAY + side * out, 0, z - back))
+					var out := AISLE_WAY_WIDTH / 2 + 0.15 + Store.LENGTH / 2 + place * (Store.LENGTH + 0.1)
+					var at := Vector3(AISLE_WAY + side * out, 0, z - back)
+					# Vor „Sonstige ab“ bleibt Platz für den Stapler.
+					if not STAGING.grow_side(SIDE_TOP, AISLE_GAP - 0.1).has_point(Vector2(at.x, at.z + Rack.DEPTH / 2)):
+						result.append(at)
 		z -= STEP
 	return result
