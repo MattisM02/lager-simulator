@@ -50,7 +50,25 @@ uniform float wrist = -0.362;
 uniform float girth = 0.0;
 // Bartstoppeln, 0 bis 1.
 uniform float beard = 0.0;
+/** Haarfarbe (linear), Alpha = Deckkraft; färbt auch Brauen und Bart. */
+uniform vec4 hair_tint : source_color = vec4(0.0);
+/** Alter: 0 glatt, 1 tiefe Falten an Stirn, Augen und Mund. */
+uniform float age = 0.0;
+uniform float freckles = 0.0;
+/** So weit liegt der Stoff ringsum weiter außen, Schultern und Arme eingeschlossen, in Metern. */
+uniform float bulk = 0.0;
+/** Weste: 0 neu, 1 ausgeblichen, fleckig, Leuchtstreifen grau. */
+uniform float worn = 0.0;
+/** Karohemd statt einfarbig, Alpha 0 = keins. */
+uniform vec4 plaid : source_color = vec4(0.0);
 varying vec3 rest;
+
+/** Nähe zur Strecke von a nach b, 1 auf der Linie. */
+float crease(vec2 at, vec2 a, vec2 b, float wide) {
+	vec2 way = b - a;
+	float t = clamp(dot(at - a, way) / dot(way, way), 0.0, 1.0);
+	return exp(-pow(length(at - a - way * t) / wide, 2.0)) * smoothstep(0.0, 0.25, t) * smoothstep(1.0, 0.7, t);
+}
 
 /** Weg entlang des schräg ausgestreckten Arms, zur Hand hin größer. */
 float arm(vec3 at) {
@@ -91,6 +109,10 @@ void vertex() {
 		float belly = exp(-pow((rest.z - 1.06) / 0.17, 2.0));
 		VERTEX += NORMAL * girth * belly * mix(1.0, 0.45, smoothstep(-0.05, 0.08, rest.y));
 	}
+	if (bulk != 0.0) {
+		float cover = smoothstep(1.47, 1.4, rest.z) * smoothstep(0.12, 0.3, rest.z) * (1.0 - smoothstep(wrist - 0.12, wrist - 0.05, arm(rest)) * step(0.36, abs(rest.x)));
+		VERTEX += NORMAL * bulk * cover;
+	}
 	if (pressed) {
 		VERTEX -= NORMAL * 0.02 * smoothstep(1.70, 1.74, rest.z);
 	}
@@ -128,6 +150,15 @@ void fragment() {
 	// Am Lenker liegt der Armausschnitt der Weste dicht vor den Augen: Dort zählt sie als Ärmel.
 	color = mix(color, hollow ? vec3(0.014, 0.085, 0.34) * min(high, 0.8) : vest.rgb * color.r * 1.15, orange * (hollow ? 1.0 : vest.a));
 	color = mix(color, cloth.rgb * color.b * 2.6, blue * cloth.a);
+	if (plaid.a > 0.0) {
+		vec2 weave = vec2(abs(rest.x) < 0.25 ? rest.x + rest.y : arm(rest), abs(rest.x) < 0.25 ? rest.z : rest.y * 1.6) * 15.0;
+		vec2 stripe = smoothstep(0.24, 0.27, abs(fract(weave) - 0.5));
+		vec2 thin = 1.0 - smoothstep(0.02, 0.045, abs(fract(weave + 0.5) - 0.5));
+		vec3 cross_cloth = mix(color, plaid.rgb * (0.4 + color.b * 6.0), (stripe.x + stripe.y) * 0.5);
+		cross_cloth = mix(cross_cloth, vec3(0.5, 0.47, 0.4), max(thin.x, thin.y) * 0.45);
+		// Die Hose bleibt einfarbig.
+		color = mix(color, cross_cloth, blue * plaid.a * smoothstep(0.98, 1.0, rest.z));
+	}
 	ROUGHNESS = rough;
 	NORMAL_MAP = texture(bumps, UV).rgb;
 	if (fabric) {
@@ -169,6 +200,16 @@ void fragment() {
 		float belly = exp(-pow((rest.z - 1.0) / 0.14, 2.0)) * smoothstep(0.02, -0.05, rest.y) * step(abs(rest.x), 0.24);
 		float hem = 1.0 - smoothstep(0.1, 0.3, rest.z);
 		float grime = soil * smoothstep(0.24, 0.74, patches + 0.24 * (knees + cuffs + hem) + 0.14 * belly - 0.05);
+		if (worn > 0.0) {
+			// Sonne und Wäsche bleichen zuerst Schultern und Kanten, der Saum wird speckig.
+			float torso = step(abs(rest.x), 0.24) * smoothstep(0.92, 0.96, rest.z);
+			float shine = (1.0 - smoothstep(0.1, 0.3, strong)) * smoothstep(0.25, 0.45, high) * torso;
+			float bleach = orange * worn * clamp(0.3 + 0.6 * smoothstep(1.2, 1.42, rest.z) + 0.7 * (patches - 0.45), 0.0, 0.85);
+			color = mix(color, vec3(dot(color, vec3(0.35, 0.5, 0.15))) * vec3(0.5, 0.42, 0.3) + color * 0.62 + vec3(0.03, 0.02, 0.0), bleach);
+			float rub = texture(stains, rest.xz * vec2(3.1, 5.3)).r;
+			color = mix(color, vec3(0.17, 0.165, 0.15), shine * worn * smoothstep(0.32, 0.62, rub) * 0.8);
+			color *= 1.0 - 0.45 * orange * worn * smoothstep(0.5, 0.72, texture(stains, rest.xz * 2.3 + 0.37).r);
+		}
 		color = mix(color, vec3(0.075, 0.065, 0.052), grime * 0.62 * (1.0 - hand * 0.5));
 	}
 	if (face) {
@@ -198,6 +239,22 @@ void fragment() {
 		ROUGHNESS = mix(ROUGHNESS, 0.38, lips);
 		ROUGHNESS = mix(ROUGHNESS, 0.07, eyes);
 		SPECULAR = mix(0.42, 0.6, eyes);
+		if (freckles > 0.0) {
+			float dots = smoothstep(0.62, 0.72, texture(stains, rest.xz * 34.0).r) * smoothstep(0.075, 0.03, length(mid - vec2(0.025, 1.66)));
+			color *= mix(vec3(1.0), vec3(0.72, 0.52, 0.4), dots * freckles * skin_only * (1.0 - lips) * (1.0 - eyes) * front);
+		}
+		if (age > 0.0) {
+			// Kein Gesicht ist gleichmäßig: Die Linien wandern etwas.
+			vec2 line = mid + vec2(0.0, 0.0016) * sin(rest.x * 160.0 + rest.z * 40.0);
+			float folds_here = crease(line, vec2(0.016, 1.646), vec2(0.036, 1.6), 0.0021);
+			folds_here = max(folds_here, 0.7 * crease(line, vec2(0.014, 1.674), vec2(0.046, 1.671), 0.0016));
+			for (int i = 0; i < 3; i++) {
+				folds_here = max(folds_here, 0.6 * crease(line, vec2(0.05, 1.686), vec2(0.066, 1.677 + float(i) * 0.009), 0.0012));
+				folds_here = max(folds_here, 0.7 * crease(line, vec2(-0.03, 1.716 + float(i) * 0.009), vec2(0.045, 1.714 + float(i) * 0.009), 0.0014));
+			}
+			folds_here = max(folds_here, 0.6 * crease(line, vec2(0.006, 1.692), vec2(0.0075, 1.708), 0.0013));
+			color *= mix(vec3(1.0), vec3(0.56, 0.44, 0.4), folds_here * age * skin_only * front * (1.0 - eyes));
+		}
 		// Licht dringt in die Haut: Schattenkanten werden warm statt grau.
 		BACKLIGHT = color * vec3(0.12, 0.05, 0.035) * skin_only * (1.0 - eyes);
 	}
@@ -207,13 +264,27 @@ void fragment() {
 		hair *= smoothstep(1.6, 1.63, rest.z);
 		float strand = texture(stains, vec2(atan(rest.x, rest.y) * 7.0, rest.z * 1.6)).r;
 		color *= mix(1.0, mix(0.55, 1.6, strand), hair);
+		if (hair_tint.a > 0.0) {
+			// Wo Haare wachsen: hinter dem Ohr und über der Stirn. Blond hat fast die Farbe der Haut, darum nach dem Ort.
+			float ear = smoothstep(0.062, 0.07, abs(rest.x)) * smoothstep(0.022, 0.012, rest.y) * smoothstep(1.712, 1.702, rest.z);
+			float grows = max(smoothstep(0.012, 0.026, rest.y) * smoothstep(1.625, 1.645, rest.z), smoothstep(1.738, 1.75, rest.z));
+			grows = max(grows, smoothstep(0.09, 0.105, rest.y)) * (1.0 - ear);
+			vec2 off = abs(vec2(abs(rest.x) - 0.036, rest.z - 1.706)) / vec2(0.024, 0.008);
+			float brows = (1.0 - smoothstep(0.7, 1.1, max(off.x, off.y))) * smoothstep(0.0, -0.05, rest.y) * (1.0 - smoothstep(0.12, 0.3, high));
+			float gray = dot(color, vec3(0.3, 0.55, 0.15));
+			color = mix(color, hair_tint.rgb * (0.35 + 2.6 * gray), hair_tint.a * max(grows, brows * 0.7));
+		}
 		ROUGHNESS = mix(ROUGHNESS, mix(0.36, 0.6, strand), hair);
 	}
 	if (beard > 0.0) {
 		float jaw = smoothstep(1.632, 1.605, rest.z) * smoothstep(1.52, 1.545, rest.z) * smoothstep(0.0, -0.03, rest.y);
 		float lips = (1.0 - smoothstep(0.018, 0.028, abs(rest.x))) * (1.0 - smoothstep(0.006, 0.011, abs(rest.z - 1.607)));
 		float hairs = texture(stains, rest.xz * 11.0).r;
-		color *= mix(vec3(1.0), vec3(0.42, 0.38, 0.36), beard * jaw * (1.0 - lips) * mix(0.6, 1.0, hairs));
+		float dense = beard * jaw * (1.0 - lips) * mix(0.6, 1.0, hairs);
+		color *= mix(vec3(1.0), vec3(0.42, 0.38, 0.36), min(dense, 1.0) * (1.0 - 0.6 * hair_tint.a));
+		// Über 1 wird aus Stoppeln ein kurzer Vollbart in Haarfarbe.
+		color = mix(color, mix(vec3(0.02, 0.014, 0.01), hair_tint.rgb * 0.8, hair_tint.a) * mix(0.6, 1.5, hairs), clamp(beard - 1.0, 0.0, 1.0) * jaw * (1.0 - lips) * 0.85);
+		ROUGHNESS = mix(ROUGHNESS, 0.85, jaw * clamp(beard - 1.0, 0.0, 1.0));
 	}
 	if (shoes.a > 0.0) {
 		float shoe = 1.0 - smoothstep(0.1, 0.108, rest.z);
