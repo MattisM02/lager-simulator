@@ -3356,6 +3356,56 @@ func test_whole_big_jack_is_louder_and_deeper_than_the_small_one() -> void:
 	check(not big.sounds.motor.playing, "Abgestellt brummt der BT weiter")
 
 
+func test_whole_crank_turns_load_creaks_and_empty_jack_coasts_without_motor() -> void:
+	await _start()
+	var small: PalletJack = _vehicle("BT")
+	var big: LongJack = _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)
+	_player.enter(big)
+	await physics_frames(5)
+	check(not big.sounds.crank.playing, "Die Kurbel läuft ohne Einschlag")
+	for i in 6:
+		# Der Fahrer stellt je Bild einen Schritt zurück.
+		big.steer += 3.0 * big.steer_speed / 60.0
+		await physics_frames(1)
+	check(big.sounds._cranking > 0.1, "Die Kurbel hört den Einschlag nicht")
+	_player.leave()
+	await physics_frames(60)
+	check(not big.sounds.crank.playing, "Die Kurbel läuft weiter")
+	small.sounds.sway = 1.0
+	await physics_frames(5)
+	check(not small.sounds.creak.playing, "Die leere Gabel knarrt")
+	small.grab(Pallet.create(&"aepfel", Pallet.MAX_CRATES))
+	await physics_frames(5)
+	check(small.sounds.creak.playing, "Kippelnde Ladung ist stumm")
+	small.sounds.sway = 0.0
+	_player.enter(small)
+	await physics_frames(5)
+	small.speed = small.max_forward
+	await physics_frames(3)
+	check(small.sounds._power == 1.0 and small.sounds.motor.playing, "Der Motor zieht nicht")
+	small.speed = 0.0
+	_player.leave()
+	check(small.driver == null, "Nicht abgestiegen")
+	for i in 30:
+		small.speed = small.max_forward
+		await physics_frames(1)
+	check(small.sounds._power == 0.0 and small.sounds._roll.playing and not small.sounds.motor.playing, "Leer rollt sie nicht ohne Motor aus")
+	check(not small.sounds.creak.playing, "Ruhige Ladung knarrt")
+
+
+func test_hud_pallets_of_an_order_rise_and_less_money_is_quieter() -> void:
+	var sounds := Sounds.new()
+	add_child(sounds)
+	var last := 0.0
+	for number in range(1, 7):
+		sounds.pallet_ready(number)
+		var pitch: float = sounds._players[&"ready"].pitch_scale
+		check(pitch > last, "Palette %d klingt nicht höher" % number)
+		last = pitch
+	check(Sounds.VOLUMES[&"payout_less"] < Sounds.VOLUMES[&"payout"], "Weniger Geld klingt genauso groß")
+	sounds.queue_free()
+
+
 func test_whole_pushed_pallet_scrapes_empty_and_drags_full_then_falls_silent() -> void:
 	await _start()
 	for many: int in [0, Pallet.MAX_CRATES]:
@@ -3389,6 +3439,40 @@ func test_whole_hall_is_heard_through_the_passage_only_from_inside_the_building(
 	await physics_frames(10)
 	check(sounds._passage.playing, "Im Flur hört man die Halle nicht")
 	HallSounds.passages.clear()
+	var eye := _player.rig.camera.global_position
+	HallSounds.fans.assign([eye + Vector3(2, 1, 0), eye + Vector3(30, 1, 0)])
+	await physics_frames(5)
+	check(sounds._fan.playing and sounds._fan.global_position.distance_to(eye) < 3.0, "Der nahe Lüfter steht")
+	HallSounds.fans.assign([eye + Vector3(9, 1, 0)])
+	await physics_frames(5)
+	check(not sounds._fan.playing, "Der Lüfter ist im ganzen Haus zu hören")
+	HallSounds.fans.clear()
+
+
+func test_whole_tiles_concrete_and_dock_plates_sound_where_they_lie() -> void:
+	await _start()
+	var here := Vector3(14, 0, 4)
+	check(Noises.step_at(here) == &"step", "In der Halle klingt der Schritt falsch")
+	Noises.lay(&"probe", &"step_tile", [Rect2(13, 3, 2, 2)])
+	check(Noises.step_at(here) == &"step_tile", "Auf Fliesen klingt es wie in der Halle")
+	Noises.lay(&"probe", &"step_tile", [])
+	Noises.lay(&"probe", &"step_concrete", [Rect2(13, 3, 2, 2)])
+	Noises.lay(&"probe 2", &"step_concrete", [Rect2(0, 0, 1, 1)])
+	check(Noises.step_at(here) == &"step_concrete", "Auf der Betontreppe klingt es wie in der Halle")
+	Noises.lay(&"probe", &"step_concrete", [])
+	Noises.lay(&"probe 2", &"step_concrete", [])
+	check(Noises.step_at(here) == &"step", "Aufgeräumt klingt es noch nach Beton")
+	VehicleSounds.bridges.assign([Rect2(-50, -50, 100, 100)])
+	for vehicle: Vehicle in [_vehicle("BT"), _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)]:
+		vehicle.sounds._on_bridge.assign([false, false])
+		Noises._playing.clear()
+		vehicle.sounds._cross_bridges(2.0)
+		var wanted := &"dock_plate_big" if vehicle is LongJack else &"dock_plate"
+		check(Noises._playing.any(func(one: AudioStreamPlayer3D) -> bool: return one.stream == Noises.stream(wanted)), "%s fehlt" % wanted)
+		Noises._playing.clear()
+		vehicle.sounds._cross_bridges(2.0)
+		check(Noises._playing.is_empty(), "Auf der Brücke schlägt es dauernd")
+	VehicleSounds.bridges.clear()
 
 
 func _start(shelves := false) -> void:
