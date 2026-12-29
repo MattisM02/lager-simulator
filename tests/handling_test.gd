@@ -943,10 +943,12 @@ func test_handling_takes_back_what_is_wrong() -> void:
 		pallet.crates.assign([&"aepfel", &"aepfel", &"zitronen", &"aepfel", &"zitronen", &"aepfel"])
 		pallet._refresh()
 		await _stand(FREE + Vector3(-1.4, 0, 0.8))
-		_look_at(pallet.global_position + Vector3.UP * 0.4)
-		await physics_frames(3)
-		check(_player.prompt().begins_with("E  %s zurücknehmen" % Goods.title(&"zitronen")), _player.prompt())
-		await _press(pad, KEY_E, JOY_BUTTON_X)
+		# Ein Druck nimmt die Kiste, die man ansieht: erst die obere falsche, dann die untere.
+		for i: int in [4, 2]:
+			_look_at((pallet.global_transform * pallet._place_of(i)).origin + Vector3.UP * 0.12)
+			await physics_frames(3)
+			check(_player.prompt().begins_with("E  %s zurücknehmen" % Goods.title(&"zitronen")), _player.prompt())
+			await _press(pad, KEY_E, JOY_BUTTON_X)
 		check(_player.carried == ([&"zitronen", &"zitronen"] as Array[StringName]), "in der Hand: %s" % [_player.carried])
 		check(pallet.crates == ([&"aepfel", &"aepfel", &"aepfel", &"aepfel"] as Array[StringName]), "auf der Palette: %s" % [pallet.crates])
 	var home := _pallet(FREE + Vector3(-3.5, 0, 0.8), &"zitronen", 4)

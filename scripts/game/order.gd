@@ -96,7 +96,11 @@ static func mix(order_number: int, rng: RandomNumberGenerator, sure: StringName,
 	var result := _gentle(pool, stage, rng, sure)
 	if result.is_empty():
 		result = _gentle(listed, stage, rng, sure)
-	return result if result else Stack.invent(listed, {"kinds": Vector2i(2, MOST_KINDS), "shapes": 1, "same": Balance.MOST_GRIPS}, rng, sure)
+	# Mit manchen Waren geht es selten auf: lange suchen, zuletzt ohne sie. Ein leerer Auftrag wäre eine Sackgasse.
+	var loose := {"kinds": Vector2i(2, MOST_KINDS), "shapes": 1, "same": Balance.MOST_GRIPS}
+	if result.is_empty():
+		result = Stack.invent(listed, loose, rng, sure, Balance.INVENT_LONG)
+	return result if result else Stack.invent(listed, loose, rng, &"", Balance.INVENT_LONG)
 
 
 ## Eine Mischung, in der noch nie Verkauftes nur in kleiner Menge vorkommt, wenn sich in ein paar Versuchen eine findet.
