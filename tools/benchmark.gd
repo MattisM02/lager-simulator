@@ -24,8 +24,6 @@ extends SceneTree
 const GOAL := 1000.0 / 60.0
 const SECONDS := 8.0
 const OWN_SCENES := "res://tools/benchmark_scenes"
-## Regalreihen quer zur Fahrgasse in der Mitte.
-const ROWS: Array[float] = [1.0, 8.0, 15.0, 22.0, 29.0, 36.0, 43.0]
 ## Bodenreihen, mit den Gängen, die auch im Spiel dazwischen bleiben.
 const FLOOR_ROWS: Array[float] = [-5.0, 0.0, 5.0, 10.0, 15.0, 20.0, 25.0, 30.0, 35.0, 40.0, 45.0]
 const COLUMNS: Array[float] = [-21.76, -18.88, -16.0, -13.12, -10.24, -7.36, 7.36, 10.24, 13.12, 16.0, 18.88, 21.76]
@@ -158,7 +156,7 @@ func _run() -> void:
 
 ## Was der Rechner zu tun bekommt, statt wie lange er braucht: gleich auch dann, wenn nebenher viel läuft.
 func _count_load() -> void:
-	var places := {"gasse": [Vector3(4, 0, 4), 0.0, 0.0], "halle": [Vector3(0, 0, 2), PI, 0.0], "planung": [Vector3(0, 0, 18), 0.0, 0.82], "luftbild": [Vector3(0, 0, 18), 0.0, CameraRig.AERIAL]}
+	var places := {"gasse": [Vector3(14, 0, 5), 0.0, 0.0], "halle": [Vector3(-5, 0, 30), -0.36, 0.0], "planung": [Vector3(0, 0, 18), 0.0, 0.82], "luftbild": [Vector3(0, 0, 18), 0.0, CameraRig.AERIAL]}
 	print("%d Paletten, %d ruhende und %d wache Körper" % [get_nodes_in_group("pallets").size(), root.find_children("*", "RigidBody3D", true, false).size(),
 			Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)])
 	for title: String in places:
@@ -208,8 +206,8 @@ func _cost_of(method: StringName) -> void:
 func _scenes() -> void:
 	# Zu Fuß durch eine Regalgasse, dabei umsehen.
 	await _scene("gasse", func() -> void:
-		stand(Vector3(-19, 0, 4.4), -PI / 2, 0.0)
-		Input.action_press("move_forward"), _sway.bind(-PI / 2, 0.5))
+		stand(Vector3(14, 0, 5), 0.0, 0.0)
+		Input.action_press("move_forward"), _sway.bind(0.0, 0.5))
 	# Ich-Ansicht quer durch die ganze Halle, einmal rundherum.
 	await _scene("halle", stand.bind(Vector3(0, 0, 46), 0.0, 0.0), func(at: float) -> void: _player.rig.yaw = at / SECONDS * TAU)
 	await _scene("dritte", stand.bind(Vector3(0, 0, 18), 0.0, 0.2), func(at: float) -> void: _player.rig.yaw = at / SECONDS * TAU)
@@ -225,7 +223,7 @@ func _scenes() -> void:
 	if _player.vehicle:
 		_player.vehicle.speed = 0.0
 		_player.leave()
-	await _scene("hof", stand.bind(Vector3(3, 0, -40), PI, 0.0), _sway.bind(PI, 1.2))
+	await _scene("hof", stand.bind(Vector3(Hall.WEST - 22.0, 0, 16), -PI / 2, 0.0), _sway.bind(-PI / 2, 1.2))
 	await _scene("planung", stand.bind(Vector3(0, 0, 18), 0.0, 0.82), func(at: float) -> void:
 		_player.rig.plan_focus = Vector3(sin(at) * 12.0, 0, 18.0 + cos(at) * 12.0))
 	await _scene("luftbild", stand.bind(Vector3(0, 0, 18), 0.0, CameraRig.AERIAL), func(_at: float) -> void: pass)
@@ -248,7 +246,7 @@ func _scenes() -> void:
 		_game.weather._raining = true, _sway.bind(0.0, 0.6), 15.0)
 	_game.weather.rain = 1.0
 	_game.weather.wet = 1.0
-	await _scene("regen", stand.bind(Vector3(3, 0, -40), PI, 0.0), _sway.bind(PI, 1.2))
+	await _scene("regen", stand.bind(Vector3(Hall.WEST - 22.0, 0, 16), -PI / 2, 0.0), _sway.bind(-PI / 2, 1.2))
 
 
 func _event(number: int) -> void:
@@ -363,17 +361,22 @@ func _full_warehouse() -> Dictionary:
 	if _shelves:
 		goods = Packs.listing()
 	var racks := []
-	for z in ROWS if _shelves else FLOOR_ROWS:
+	var spots: Array[Vector3] = []
+	if _shelves:
+		spots = Areas.rack_spots(&"gang_1") + Areas.rack_spots(&"gang_2")
+	for z in [] if _shelves else FLOOR_ROWS:
 		for x in COLUMNS:
-			var slots := []
-			for i in 9 if _shelves else Store.PER_LEVEL:
-				# Volle, angebrochene und einige leere Plätze.
-				var crates: Array[StringName] = []
-				var good: StringName = goods[(racks.size() * 3 + i / 3) % goods.size()]
-				crates.resize(maxi(int(Goods.per_pallet(good) * [1.0, 1.0, 0.7, 1.0, 0.35][(racks.size() + i) % 5]), 1))
-				crates.fill(good)
-				slots.append(null if (racks.size() * 9 + i) % 8 == 0 else crates)
-			racks.append([Transform3D(Basis.IDENTITY, Vector3(x, 0, z)), slots])
+			spots.append(Vector3(x, 0, z))
+	for at in spots:
+		var slots := []
+		for i in Rack.LEVELS.size() * Store.PER_LEVEL if _shelves else Store.PER_LEVEL:
+			# Volle, angebrochene und einige leere Plätze.
+			var crates: Array[StringName] = []
+			var good: StringName = goods[(racks.size() * 3 + i / 3) % goods.size()]
+			crates.resize(maxi(int(Goods.per_pallet(good) * [1.0, 1.0, 0.7, 1.0, 0.35][(racks.size() + i) % 5]), 1))
+			crates.fill(good)
+			slots.append(null if (racks.size() * 9 + i) % 8 == 0 else crates)
+		racks.append([Transform3D(Basis.IDENTITY, at), slots])
 	var vehicles := []
 	for entry: Array in [["BT", Vector3(4, 0, -4)], ["Gabelstapler", Vector3(1.5, 0, 26)], ["Fahrrad", Vector3(-3, 0, -3)],
 			["Großer BT", Vector3(8, 0, -5)], ["Gabelstapler", Vector3(-2, 0, 40)]]:
