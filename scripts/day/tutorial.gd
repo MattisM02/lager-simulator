@@ -194,6 +194,8 @@ func _show_guest() -> void:
 func _appear(at: Vector3) -> void:
 	if matze == null:
 		matze = Matze.new()
+		matze.grid = _game.crew.grid()
+		matze.lanes = _game.crew.lanes()
 		add_child(matze)
 	matze.points = Vector3.INF
 	matze.stand_at(at)
@@ -243,7 +245,8 @@ func _process(delta: float) -> void:
 	if _pointed == 0.0:
 		matze.points = Vector3.INF
 	var waits := is_on() and _quiet > TURNED and matze.points == Vector3.INF
-	_make_room(delta)
+	# Er weicht aus wie das Personal, siehe Gait.
+	matze.around = _game.crew.around()
 	# Gesagt ist gesagt: Er kehrt einem den Rücken, bis es ihm zu lange dauert.
 	var away := is_on() and _told and not waits and _pointed == 0.0 and not matze.is_talking()
 	var there := _game.player.global_position
@@ -439,14 +442,6 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 ## Abstand über den Boden; eine Treppe dazwischen zählt mit.
 func _gap() -> float:
 	return matze.global_position.distance_to(_game.player.global_position)
-
-
-func _make_room(delta: float) -> void:
-	if _game.player.vehicle:
-		var vehicle := _game.player.vehicle
-		matze.dodge([[vehicle.global_position, matze.heading(), true]] if absf(vehicle.speed) > 0.1 else [], _game.crew.grid(), delta)
-	else:
-		matze.dodge([[_game.player.global_position, _game.player.rig.yaw, true]], _game.crew.grid(), delta)
 
 
 # --- Launen -------------------------------------------------------------------------------------

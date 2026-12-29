@@ -325,6 +325,17 @@ func _let_haul(member: CrewMember, number: int, delta: float) -> void:
 		member.hauling.step(delta, _game.staff.hauler_tasks(number) if _game.day.takes_orders() else [])
 
 
+## Was gerade im Weg steht; ohne Personal sieht sonst niemand nach.
+func around() -> Surroundings:
+	if _members.is_empty():
+		_around.refresh(_game, _members)
+	return _around
+
+
+func lanes() -> WalkGrid:
+	return _lanes
+
+
 ## Die BT-Fahrer, in der Reihenfolge der Einteilung.
 func haulers() -> Array[CrewMember]:
 	return _members.slice(_pickers)
@@ -609,12 +620,30 @@ func _watch_lunch() -> void:
 
 func _send_to_break(index: int, wait := 0.0) -> void:
 	var member := _members[index]
+	if _game.day.is_working() and not _lunch and _game.staff.bodies and _lanes.is_usable():
+		_wait_at_station(member, wait)
+		return
 	var to := canteen_spot(index) if _lunch else _break_spot(index)
 	member.rest_look = _canteen_table(index) if _lunch else _table_of(index)
 	member.rest(to, wait)
 
 
-## Nach der Besprechung an die Arbeit: Wer noch keinen Auftrag hat, geht an den Stehtisch.
+## Während der Arbeit wartet man bei seinem Gerät, nicht am Pausentisch. Warum, steht über dem Kopf, siehe Staffing.
+func _wait_at_station(member: CrewMember, wait: float) -> void:
+	if member.hauling:
+		return
+	_jack_of(member)
+	var to := member.home
+	for turn in 8:
+		var at := member.home + Vector3(0, 0, 1.3).rotated(Vector3.UP, turn * PI / 4)
+		if _grid.is_free(at) and at.distance_to(member.jack.position) > 0.9:
+			to = at
+			break
+	member.rest_look = member.home
+	member.rest(to, wait)
+
+
+## Nach der Besprechung an die Arbeit: Wer noch keinen Auftrag hat, wartet bei seinem Gerät.
 func dismiss() -> void:
 	for i in _members.size():
 		if _members[i].order == null:

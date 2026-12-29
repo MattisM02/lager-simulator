@@ -15,6 +15,8 @@ const BACK := 8
 const TRAIL := 0.2
 ## So weit gerade heraus, bevor er wieder dreht (m).
 const CREEP := 0.9
+## So weit hinaus zum Umkehren (m, voraus und zur Seite).
+const WIDE := 1.4
 const TRAVEL_HEIGHT := 0.12
 ## So hoch über das Fach, bevor er hineinfährt.
 const CLEARANCE := 0.08
@@ -229,7 +231,7 @@ func _do(move: Array, delta: float) -> void:
 
 
 func _top() -> float:
-	return vehicle.max_forward * vehicle.drive_factor * Balance.CREW_DRIVE.pace * clampf((who as CrewMember).errand.haste(), 0.8, 1.3)
+	return vehicle.max_forward * vehicle.drive_factor * (1.0 if vehicle is HandJack else float(Balance.CREW_DRIVE.pace)) * clampf((who as CrewMember).errand.haste(), 0.8, 1.3)
 
 
 func _brake(delta: float) -> void:
@@ -350,6 +352,14 @@ func _find_way(goal: Vector3) -> bool:
 		return false
 	var way := grid.path(vehicle.position, goal)
 	way.remove_at(0)
+	var first := (way[0] if way else goal) - vehicle.position
+	if _tries == 1 and first.length() > 1.0 and -vehicle.basis.z.dot(first.normalized()) < -0.2:
+		# Umkehren geht nicht gleich neben dem Regal: erst schräg hinaus in die Mitte.
+		for side: float in [1.0, -1.0]:
+			var out := vehicle.position + vehicle.basis * Vector3(side, 0, -1) * WIDE
+			if grid.is_free(out) and grid.is_free(out + vehicle.basis.x * side * 0.5):
+				way = grid.path(out, goal)
+				break
 	_way = way if way else PackedVector3Array([goal])
 	return true
 
