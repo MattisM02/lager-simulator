@@ -245,27 +245,35 @@ func _fresh() -> Pallet:
 
 ## Die Palette steht nach der angenommenen Zeit im Fach; bezahlt wird wie im Spiel.
 func _store_one() -> void:
-	var pallet := _fresh()
-	if pallet == null:
+	var waiting := get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus())
+	for pallet: Pallet in waiting:
+		for store: Store in get_nodes_in_group("stores"):
+			var slot := store.slots.find(null)
+			if slot < 0 or not store.takes(pallet):
+				continue
+			pallet.global_transform = store.slot_transform(slot)
+			pallet.reset_physics_interpolation()
+			store.put(pallet, slot)
+			pallet.carrier = "Gabelstapler"
+			pallet.missed = 0.0 if randf() < float(_means_of.precise) else 1.0
+			_game._reward_storing(pallet)
+			return
+	if waiting.is_empty():
 		return
-	for store: Store in get_nodes_in_group("stores"):
-		var slot := store.slots.find(null)
-		if slot < 0 or not store.takes(pallet):
-			continue
-		pallet.global_transform = store.slot_transform(slot)
-		pallet.reset_physics_interpolation()
-		store.put(pallet, slot)
-		pallet.carrier = "Gabelstapler"
-		pallet.missed = 0.0 if randf() < float(_means_of.precise) else 1.0
-		_game._reward_storing(pallet)
-		return
-	# Alles voll: eine Reihe mehr, sonst eine Halle.
-	var spots := Repack.free_spots(_game, _game.get_node("Planner") as Planner, 1)
-	var price: int = Planner.ITEMS[&"boden"].price
+	# Alles voll: ein Lagerplatz mehr für die Ware, die wartet.
+	var kind := Goods.store((waiting[0] as Pallet).crates[0])
+	var spots := Repack.free_spots(_game, _game.get_node("Planner") as Planner, 1, kind)
+	var price: int = Planner.ITEMS[kind].price
 	if spots and _game.money >= price * 2:
 		_game.money -= price
-		_game.add_store(&"boden", spots[0], 0.0)
+		_game.add_store(kind, spots[0], 0.0)
 		_game.crew.find_new_ways()
+
+
+## Bestellt nach derselben Regel wie der Einkäufer im Spiel, auch solange es den noch nicht gibt.
+func _order_goods() -> void:
+	if _game.progress.count(&"einkaeufer") == 0:
+		_game._restock(_game.stock())
 
 
 ## Tauscht die oberste Palette dieser Ware mit der leersten am Boden desselben Regals.
