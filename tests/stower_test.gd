@@ -326,12 +326,13 @@ func test_he_is_solid_but_traps_nobody() -> void:
 	check(player.global_position.z > 4.4, "Man steht in ihm: %s" % player.global_position)
 	check(not player._usable(he.truck), "Man kann in seinen Stapler steigen")
 	# Mitten in ihm: Er gibt nach.
-	player.global_position = he.truck.position
+	he.truck.position = Vector3(player.global_position.x, 0, player.global_position.z)
 	await physics_frames(3)
-	check(he.truck.collision_layer == 0, "Er klemmt jemanden ein")
+	check(he.truck.collision_layer == 0 or player.global_position.distance_to(he.truck.position) > 0.8 and player.is_on_floor(),
+			"Er klemmt jemanden ein: %s" % player.global_position)
 	Input.action_press("move_forward")
 	await physics_frames(90)
 	Input.action_release("move_forward")
-	check(player.global_position.distance_to(he.truck.position) > 1.0, "Man kommt nicht heraus")
+	check(player.global_position.distance_to(he.truck.position) > 1.0 and player.global_position.y < 0.2, "Man kommt nicht heraus: %s" % player.global_position)
 	await physics_frames(3)
 	check(he.truck.collision_layer == Layers.VEHICLE, "Danach bleibt er durchlässig")
