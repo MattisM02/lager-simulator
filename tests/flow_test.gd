@@ -1,0 +1,202 @@
+extends TestCase
+## Die Kette des Lagers: Ein Auftrag läuft von der Warenannahme bis zur Warenabgabe, Geld gibt es erst dort,
+## und es bremst immer genau eine Stelle.
+
+const GOOD := &"aepfel"
+
+var _game: Game
+var _flow: Flow
+var _order: Order
+var _rack: Store
+
+
+## Phase 2 mit Gang 1, dazu dieses Personal. Äpfel gibt es nur, wo der Test sie hinstellt.
+func _start(staff := {}, shelves := true) -> void:
+	Goods.moved = {}
+	Goods.only_fruit = true
+	if shelves:
+		for good: StringName in Goods.CATALOG:
+			Goods.moved[good] = &"regal"
+	_game = add_scene("res://scenes/main.tscn")
+	_game.weather._left = INF
+	await physics_frames(5)
+	_flow = _game.flow
+	# Diese Proben rechnen die Kette nach Zeit: Die Stapler des Personals bleiben stehen.
+	_game.staff.bodies = false
+	_game.progress.level = 20
+	_game.progress.owned.merge({&"gang": 1}, true)
+	_game.progress.owned.merge(staff, true)
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if GOOD in pallet.crates or (pallet.fresh and pallet.rack == null):
+			_remove(pallet)
+	var racks := get_tree().get_nodes_in_group("racks")
+	_rack = racks[0] if racks else null
+	for pallet: Pallet in _rack.slots.duplicate() if _rack else []:
+		if pallet:
+			_remove(pallet)
+	_order = _game.orders[0]
+	_order.lines = {GOOD: 5}
+	_order.quirks.clear()
+	# Ein Auftrag aus einer Palette, damit die Abgabe sofort zahlt.
+	if _order.job:
+		_game.jobs.list.erase(_order.job)
+		_order.job = null
+	_game.orders.assign([_order])
+	_flow.scan()
+
+
+func clean_up() -> void:
+	Goods.moved = {}
+	Goods.only_fruit = false
+	await super()
+
+
+func _remove(pallet: Pallet) -> void:
+	pallet.remove_from_group("pallets")
+	pallet.set_carried(true)
+	pallet.queue_free()
+
+
+func _arrive() -> Pallet:
+	var pallet := _game._spawn_inbound(GOOD, _game.free_inbound_slots()[0])
+	_flow.scan()
+	return pallet
+
+
+func _in_rack(index: int, count: int) -> Pallet:
+	var pallet := Pallet.create(GOOD, count)
+	pallet.transform = _rack.slot_transform(index)
+	_game.add_child(pallet)
+	_rack.put(pallet, index)
+	return pallet
+
+
+## Lässt Kette und Personal arbeiten, bis die Bedingung gilt. Wahr, wenn sie rechtzeitig eintrat.
+func _run(until: Callable, most := 300.0) -> bool:
+	var time := 0.0
+	while time < most:
+		if until.call():
+			return true
+		_flow.tick(0.25)
+		_game._let_staff_work(0.25)
+		time += 0.25
+	return until.call()
+
+
+func _place_of(pallet: Pallet) -> StringName:
+	if pallet.rack:
+		return Flow.GREIFPLATZ if Flow.is_pick(pallet.rack, pallet.rack_slot) else Flow.RESERVE
+	return Flow.station_at(pallet.global_position)
+
+
+func test_order_runs_through_the_whole_chain() -> void:
+	await _start({&"personal": 1, &"fahrer_stapler": 1, &"fahrer_bt": 1})
+	check(_flow.phase >= 3 and Flow.dispatch, "Phase %d, noch kein Versandstellplatz" % _flow.phase)
+	# Unten liegt ein Rest, zu wenig für den Auftrag. Der Nachschub kommt gerade an.
+	var rest := _in_rack(0, 2)
+	var supply := _arrive()
+	var money := _game.money
+	_game._let_staff_work(1.0)
+	check(_order.helper < 0 and _flow.why_waiting(_order) == &"ware_fehlt", "Kommissionierer packt ohne Ware am Greifplatz: %s" % _flow.why_waiting(_order))
+	check(_flow.gaps.size() == 1 and _flow.gaps[0].state == &"knapp", "Lücke am Greifplatz nicht erkannt: %s" % [_flow.gaps])
+	check(_flow.find().get("id") == Flow.ANNAHME and _flow.find().get("task") == Flow.HOLEN, "Es bremst nicht die Warenannahme: %s" % _flow.find())
+	var passed: Array[StringName] = []
+	var watch := func() -> void:
+		var place := _place_of(supply) if is_instance_valid(supply) else &""
+		if place != &"" and place not in passed:
+			passed.append(place)
+	check(_run_watching(watch, func() -> bool: return _order.packed), "nicht gepackt, Palette kam bis %s, Arbeit: %s" % [passed, _tasks()])
+	check(passed == [Flow.ANNAHME, Flow.BEREIT, Flow.RESERVE, Flow.GREIFPLATZ], "Weg des Nachschubs: %s" % [passed])
+	check(_game.money == money and _game.orders.has(_order), "Geld schon vor der Warenabgabe")
+	var packed: Array = get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return _order.matches(pallet))
+	check(packed.size() == 1 and Flow.station_at(packed[0].global_position) == Flow.VERSAND, "fertige Palette steht nicht am Versandstellplatz")
+	# Die leere Palette blieb im Fach, bis der Stapler sie geholt hat.
+	var empties := _flow.empties
+	check(_run_watching(watch, func() -> bool: return not _game.orders.has(_order)), "kam nicht zur Warenabgabe: %s" % _tasks())
+	check(_game.money > money, "an der Warenabgabe kein Geld")
+	check(_run_watching(watch, func() -> bool: return not is_instance_valid(rest) or rest.is_queued_for_deletion()), "leere Palette nicht abgeräumt")
+	check(_flow.empties == empties + 1, "Leerpaletten nicht gezählt")
+	check(_rack.slots[0] != rest, "Greifplatz noch blockiert")
+
+
+func _run_watching(watch: Callable, until: Callable) -> bool:
+	return _run(func() -> bool:
+		watch.call()
+		return until.call())
+
+
+func _tasks() -> Array:
+	return _flow.open().map(func(work: Flow.Work) -> String: return "%s%s" % [work.task, "!" if work.is_blocked() else ""])
+
+
+func test_without_transport_it_jams() -> void:
+	await _start({&"personal": 1})
+	_in_rack(0, 28)
+	_flow.scan()
+	var money := _game.money
+	check(_run(func() -> bool: return _order.packed), "nicht gepackt: %s" % _flow.why_waiting(_order))
+	check(not _run(func() -> bool: return not _game.orders.has(_order), 60.0), "ohne BT-Fahrer verladen")
+	var report := _flow.find()
+	check(report.get("id") == Flow.VERSAND and report.get("why") == &"niemand" and report.get("remedy") == &"rolle:bt", "Stau am Versandstellplatz nicht erkannt: %s" % report)
+	check(_flow.bottleneck() == Flow.VERSAND, "Engpass: %s" % _flow.bottleneck())
+	var station: Dictionary = _flow.stations().filter(func(entry: Dictionary) -> bool: return entry.id == Flow.VERSAND)[0]
+	check(station.state == Flow.STUCK and station.amount == 1 and station.remedy == &"rolle:bt", "Station für die Anzeige: %s" % station)
+	# Ist der Versandstellplatz voll, fängt niemand mehr an.
+	for index in Flow.room(Flow.VERSAND):
+		var block := Pallet.create(GOOD, 3)
+		block.position = Flow.slot(Flow.VERSAND, index)
+		_game.add_child(block)
+	var next := Order.new()
+	next.lines = {GOOD: 2}
+	_game.orders.append(next)
+	_flow.scan()
+	_game._let_staff_work(1.0)
+	check(next.helper < 0 and _flow.why_waiting(next) == &"kein_platz", "packt weiter, obwohl kein Platz ist: %s" % _flow.why_waiting(next))
+	# Der Spieler fährt die Palette selbst zur Warenabgabe.
+	var pallet: Pallet = get_tree().get_nodes_in_group("pallets").filter(func(each: Pallet) -> bool: return _order.matches(each))[0]
+	var lane := Hall.outbound_lane(_order.lane).get_center()
+	pallet.global_position = Vector3(lane.x, 0, lane.y)
+	_game._on_pallet_dropped(pallet)
+	check(not _game.orders.has(_order) and _game.money > money, "Abgabe von Hand zählt nicht")
+
+
+func test_phases_follow_investments() -> void:
+	var progress := Progress.new()
+	progress.level = 20
+	check(Flow.phase_of(progress) == 1, "Beginn ist nicht das Tutorial")
+	progress.owned[&"personal"] = 1
+	check(Flow.phase_of(progress) == 1, "Phase 3 ohne Gang 1")
+	progress.owned[&"gang"] = 1
+	check(Flow.phase_of(progress) == 3, "Gang 1 und Personal sind nicht Phase 3")
+	progress.owned[&"obst"] = 1
+	check(Flow.phase_of(progress) == 4, "Obst ist kein Lagerwachstum")
+	progress.owned[&"rolltor"] = 1
+	check(Flow.phase_of(progress) == 5, "Rolltor ist keine Automatisierung")
+	for entry: Dictionary in Balance.PHASES:
+		check((entry.needs as Dictionary).keys().all(func(id: StringName) -> bool: return Progress.is_known(id)), "unbekannte Investition in %s" % entry.name)
+	await _start()
+	check(_flow.phase == 2 and _flow.next_phase().phase == 3 and &"personal" in _flow.next_phase().ids, "nächste Phase: %s" % _flow.next_phase())
+	_flow.tick(0.3)
+	var ids: Array = _flow.stations().map(func(entry: Dictionary) -> StringName: return entry.id)
+	check(ids == [Flow.ANNAHME, Flow.BEREIT, Flow.RESERVE, Flow.GREIFPLATZ, Flow.PACKEN, Flow.ABGABE], "Stationen in Phase 2: %s" % [ids])
+	# Die Phase geht nie zurück und übersteht den Spielstand. Alte Spielstände ordnen sich nach ihrem Besitz ein.
+	_flow.phase = 4
+	_flow.from_save(_flow.to_save())
+	check(_flow.phase == 4, "Phase nicht gespeichert")
+	_flow.phase = 1
+	_flow.from_save({})
+	check(_flow.phase == 2, "alter Spielstand landet in Phase %d" % _flow.phase)
+
+
+func test_areas_are_free() -> void:
+	await _start({}, false)
+	for id: StringName in Flow.areas:
+		var area: Rect2 = Flow.areas[id]
+		check(Flow.room(id) >= 6, "%s hat nur %d Plätze" % [id, Flow.room(id)])
+		for store: Store in get_tree().get_nodes_in_group("stores"):
+			check(not Planner.area_of(store).intersects(area), "%s liegt auf einem Lagerplatz" % id)
+		check(not area.intersects(Hall.INBOUND_AREA), "%s liegt in der Warenannahme" % id)
+		for lane in Hall.outbound_gates().size():
+			check(not area.intersects(Hall.outbound_lane(lane)), "%s liegt auf einer Ladebahn" % id)
+		check(not area.grow(0.6).has_point(Vector2(Hall.EMPTY_STACK.x, Hall.EMPTY_STACK.z)), "%s liegt auf den Leerpaletten" % id)
+		check(Flow.station_at(Flow.slot(id, Flow.room(id) - 1)) == id, "Plätze von %s liegen nicht in der Fläche" % id)

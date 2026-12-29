@@ -15,8 +15,17 @@ const NAMES: Array[String] = ["Ayla", "Jonas", "Mira", "Emre", "Lotte", "Piotr",
 const PICKERS: Array[StringName] = [&"personal", &"kommi_hand", &"kommi_doppel", &"kuehl_profi"]
 ## So oft je Sekunde wird nachgesehen, wer wartet.
 const WATCH := 0.5
+## Kurz und groß über dem Kopf: warum jemand steht.
+const WAIT_NAMES := {&"ware": "Ware fehlt", &"geraet": "Kein Gerät", &"platz": "Kein Platz", &"weg": "Kein Weg", &"auftrag": "Frei"}
+const TASK_NAMES := {&"packen": "Packen", &"nachstellen": "Nachstellen", &"einlagern": "Einlagern", &"annahme": "Annahme", &"verladen": "Verladen"}
+## Wer in einer Rolle alles macht, heißt nach ihr.
+const ROLE_NAMES := {&"kommissionierer": "Packen", &"stapler": "Stapler", &"bt": "BT", &"kuehle": "Kühle"}
+const GEAR_NAMES := {&"hand": "Hand-Ameise", &"bt": "Ameise", &"lange_ameise": "Lange Ameise", &"langer_bt": "BT", &"stapler": "Gabelstapler"}
+## Zwischen diesen Arbeiten wechselt, wen man anspricht; Packer bleiben bei ihrer Art zu packen.
+const CHOICES: Array[StringName] = [&"personal", &"fahrer_stapler", &"fahrer_bt"]
 
-## Je Person {post, task, name, transit, from}; task &"" = Springer. Die Reihenfolge bleibt, solange niemand geht.
+## Je Person {post, task, name, transit, home, idle_for}; task &"" = Springer. Die Reihenfolge bleibt, solange niemand geht.
+## home: die Rolle, in die man sie gestellt hat. Ein Springer, der woanders aushilft, kehrt dorthin zurück.
 ## transit: Wer die Rolle wechselt, ist noch unterwegs – der CrewMember, der zum neuen Gerät geht, oder der Stower, der
 ## seinen Stapler erst abstellt. Bis dahin zählt die Person in der neuen Rolle noch nicht mit.
 var _people: Array[Dictionary] = []
@@ -31,6 +40,16 @@ var _watch := 0.0
 ## Je Person {idle, waits, doing}, siehe people().
 var _states: Array[Dictionary] = []
 var _named := 0
+## Je Person der Körper, der sie gerade zeigt (CrewMember, Stower oder null); frisch bei jedem Hinsehen.
+var _bodies: Array = []
+## Fahren die Staplerfahrer wirklich? Falsch (nur für Proben ohne Halle): Die Kette rechnet ihre Arbeit nach Zeit.
+var bodies := true:
+	set(value):
+		bodies = value
+		if is_node_ready():
+			_tell_flow()
+			_arrange()
+var _marks: Array[Label3D] = []
 
 @onready var _game: Game = get_parent()
 
@@ -46,6 +65,29 @@ func _physics_process(delta: float) -> void:
 	if _watch <= 0.0:
 		_watch = WATCH
 		_look()
+
+
+## Über jedem, der steht, steht warum.
+func _process(_delta: float) -> void:
+	var working := _game.day.is_working()
+	for index in maxi(_people.size(), _marks.size()):
+		if index >= _marks.size():
+			_marks.append(CrewMember.make_tag(self, Vector3.ZERO))
+			_marks[index].modulate = Color(1.0, 0.8, 0.3)
+		var mark := _marks[index]
+		var body: Variant = _bodies[index] if index < _bodies.size() and index < _people.size() else null
+		var state: Dictionary = _states[index] if index < _states.size() and index < _people.size() else {}
+		var at := Vector3.INF
+		if body != null and is_instance_valid(body) and state.get("idle", false) and working:
+			if body is Stower:
+				at = (body as Stower).truck.global_position + Vector3(0, 2.7, 0) if (body as Stower).truck else Vector3.INF
+			elif state.waits != &"auftrag":
+				# Wer am Stehtisch Pause macht, hat das schon auf dem Namensschild.
+				at = (body as Node3D).global_position + Vector3(0, 2.8, 0)
+		mark.visible = at.is_finite() and WAIT_NAMES.has(state.get("waits", &""))
+		if mark.visible:
+			mark.text = tr(WAIT_NAMES[state.waits])
+			mark.global_position = at
 
 
 # --- Zählen und einstellen --------------------------------------------------------------------------
@@ -107,7 +149,8 @@ func move(from: StringName, to: StringName) -> bool:
 
 ## Diese Person wechselt die Rolle. Sie beendet ihren Handgriff und geht zum neuen Gerät. Ist keines frei, wird es gekauft;
 ## reicht das Geld nicht, wartet sie ohne Gerät (waits = &"geraet"), bis buy_gear() eines bringt.
-func assign(index: int, post: StringName) -> bool:
+## buy = false: nur, wenn ein Gerät frei ist. own = false: Sie hilft nur aus und kehrt als Springer von selbst zurück.
+func assign(index: int, post: StringName, buy := true, own := true) -> bool:
 	_sync()
 	if index < 0 or index >= _people.size() or not Balance.ROLES.has(post):
 		return false
@@ -118,21 +161,26 @@ func assign(index: int, post: StringName) -> bool:
 	if not _is_open(post) or count_of(post) >= int(Balance.ROLES[post].max):
 		return false
 	var kind := device_of(post)
-	if _needed(kind) + 1 > int(gear.get(kind, 0)):
+	if kind != device_of(person.post) and spare(kind) <= 0:
+		if not buy:
+			return false
 		buy_gear(kind)
 	progress.owned[person.post] = count_of(person.post) - 1
 	progress.owned[post] = count_of(post) + 1
 	var was_picker: bool = person.post in PICKERS
-	if was_picker != (post in PICKERS) and not _in_transit(person):
-		if was_picker:
-			# Legt ab und geht zu Fuß zum Stapler; erst dort steigt er auf.
-			person.transit = _game.crew.send_away(_picker_number(index), Stower.HOMES[-1])
-		else:
+	if not _in_transit(person):
+		if was_picker and post not in PICKERS:
+			# Legt ab und geht zu Fuß zum neuen Gerät; erst dort steigt er auf.
+			person.transit = _game.crew.send_away(_picker_number(index), Stower.homes()[-1])
+		elif person.post == &"fahrer_stapler":
 			# Stellt erst seinen Stapler ab; von dort kommt er zu Fuß.
 			var drivers := _drivers(person.post)
 			person.transit = _stowers[drivers.size() - 1] if drivers.size() <= _stowers.size() else null
 	person.post = post
 	person.task = &""
+	person.idle_for = 0.0
+	if own:
+		person.home = post
 	# Wer wechselt, reiht sich hinten ein: So bleibt die Reihenfolge der Packer die ihrer Körper.
 	_people.remove_at(index)
 	_people.append(person)
@@ -154,10 +202,98 @@ func set_task(index: int, task: StringName) -> bool:
 	return true
 
 
-## Nächste Wahl für jemanden, den man anspricht: Springer, dann jede Aufgabe seiner Rolle.
+## Nächste Aufgabe innerhalb der Rolle: Springer, dann jede Aufgabe.
 func next_task(index: int) -> StringName:
-	var choices: Array = [&""] + tasks_of(_people[index].post)
-	return choices[(choices.find(_people[index].task) + 1) % choices.size()]
+	var all: Array = [&""] + tasks_of(_people[index].post)
+	return all[(all.find(_people[index].task) + 1) % all.size()]
+
+
+## Was diese Person sofort übernehmen kann, ohne dass etwas gekauft wird: [[post, task]], task &"" = alles in der Rolle.
+## Geräte kauft man in der Personalübersicht (buy_gear) oder beim Umteilen dort (move).
+func choices(index: int) -> Array:
+	var result := []
+	if index < 0 or index >= _people.size():
+		return result
+	var person := _people[index]
+	for choice in CHOICES:
+		var post := choice
+		if post in PICKERS:
+			post = person.post if person.post in PICKERS else person.home if person.home in PICKERS else post
+		if not _can_take(person, post):
+			continue
+		result.append([post, &""])
+		if tasks_of(post).size() > 1:
+			for task: StringName in tasks_of(post):
+				result.append([post, task])
+	return result
+
+
+## Die Wahl nach der jetzigen, leer, wenn es keine andere gibt.
+func next_choice(index: int) -> Array:
+	var all := choices(index)
+	if all.size() < 2:
+		return []
+	return all[(all.find([_people[index].post, _people[index].task]) + 1) % all.size()]
+
+
+## Stellt die Person auf die nächste Wahl um. Wahr, wenn sich etwas geändert hat.
+func choose_next(index: int) -> bool:
+	var next := next_choice(index)
+	if next.is_empty():
+		return false
+	var person := _people[index]
+	if not assign(index, next[0], false):
+		return false
+	# Wer die Rolle wechselt, steht danach hinten.
+	return set_task(_people.find(person), next[1])
+
+
+func title_of(post: StringName, task: StringName) -> String:
+	return tr(TASK_NAMES[task]) if task != &"" else tr(ROLE_NAMES[role_of(post)])
+
+
+## Zeile für den, der die Person anspricht: wer, was jetzt, was als Nächstes. Leer, wenn es nichts zu wählen gibt.
+func offer(index: int) -> String:
+	var next := next_choice(index)
+	if next.is_empty():
+		return ""
+	var person := _people[index]
+	return tr("R  %s: %s  →  %s") % [person.name, title_of(person.post, person.task), title_of(next[0], next[1])]
+
+
+## Wer vom Personal vor einem steht, -1 wenn niemand. Zählt jeden mit Körper, auch auf dem Stapler.
+func person_in_reach(from: Vector3, looking: Vector3, straight := 0.6, reach := 3.2) -> int:
+	var best := -1
+	var least := reach
+	for index in mini(_bodies.size(), _people.size()):
+		var at := _place_of(index)
+		var gap := at - from
+		gap.y = 0.0
+		if at.is_finite() and gap.length() < least and gap.normalized().dot(looking) > straight:
+			best = index
+			least = gap.length()
+	return best
+
+
+## Wer in der Planung unter der Maus ist, -1 wenn niemand.
+func person_under(mouse: Vector2, camera: Camera3D) -> int:
+	var best := -1
+	var least := 44.0
+	for index in mini(_bodies.size(), _people.size()):
+		var at := _place_of(index)
+		if at.is_finite() and not camera.is_position_behind(at) and camera.unproject_position(at + Vector3.UP).distance_to(mouse) < least:
+			best = index
+			least = camera.unproject_position(at + Vector3.UP).distance_to(mouse)
+	return best
+
+
+func _place_of(index: int) -> Vector3:
+	var body: Variant = _bodies[index]
+	if body == null or not is_instance_valid(body):
+		return Vector3.INF
+	if body is Stower:
+		return (body as Stower).truck.global_position if (body as Stower).truck else Vector3.INF
+	return (body as Node3D).global_position
 
 
 func price_of_gear(kind: StringName) -> int:
@@ -171,6 +307,27 @@ func buy_gear(kind: StringName) -> bool:
 	gear[kind] = int(gear.get(kind, 0)) + 1
 	changed.emit()
 	return true
+
+
+## Kann diese Person die Rolle sofort übernehmen, ohne dass etwas gekauft wird?
+func _can_take(person: Dictionary, post: StringName) -> bool:
+	if post == person.post:
+		return true
+	return _is_open(post) and count_of(post) < int(Balance.ROLES[post].max) and (device_of(post) == device_of(person.post) or spare(device_of(post)) > 0)
+
+
+## So viele Geräte dieser Art stehen frei.
+func spare(kind: StringName) -> int:
+	return int(gear.get(kind, 0)) - _needed(kind)
+
+
+## Für die Oberfläche: je Art {kind, name, count, used, price}. Kaufen mit buy_gear(kind).
+func gear_rows() -> Array[Dictionary]:
+	var result: Array[Dictionary] = []
+	for kind: StringName in Balance.STAFF_GEAR:
+		result.append({"kind": kind, "name": GEAR_NAMES[kind], "count": int(gear.get(kind, 0)), "used": mini(_needed(kind), int(gear.get(kind, 0))),
+				"price": price_of_gear(kind)})
+	return result
 
 
 ## Hat diese Person ein Gerät? Wer länger dabei ist, kommt zuerst dran.
@@ -191,7 +348,8 @@ func wages() -> int:
 
 
 ## Je Rolle eine Zeile, in der Reihenfolge von Balance.ROLES:
-## {id, name, role, device, count, most, price, wage, idle, waits, level, tasks}
+## {id, name, role, device, count, most, price, wage, idle, waits, level, tasks, move_price}
+## move_price: was das Gerät kostet, das beim Umteilen in diese Rolle neu gekauft würde, sonst 0.
 func posts() -> Array[Dictionary]:
 	_sync()
 	var result: Array[Dictionary] = []
@@ -207,11 +365,12 @@ func posts() -> Array[Dictionary]:
 		var data: Dictionary = Balance.ROLES[post]
 		result.append({"id": post, "name": data.name, "role": role_of(post), "device": device_of(post), "count": count_of(post),
 				"most": data.max, "price": progress.price(post), "wage": progress.wage(post), "idle": idle, "waits": waits,
-				"level": 0 if _is_open(post) else int(data.level), "tasks": tasks_of(post)})
+				"level": 0 if _is_open(post) else int(data.level), "tasks": tasks_of(post),
+				"move_price": price_of_gear(device_of(post)) if spare(device_of(post)) <= 0 else 0})
 	return result
 
 
-## Je Person: {index, name, post, role, device, task, fixed, doing, idle, waits, gear, member}.
+## Je Person: {index, name, post, home, role, device, task, fixed, doing, idle, waits, gear, member}.
 ## task: feste Aufgabe oder &"springer". doing: was sie gerade tut, &"" = nichts.
 ## waits: &"" / &"ware" / &"geraet" / &"auftrag" (nichts zu tun) / &"platz" / &"weg".
 ## member: der CrewMember oder der Stower, der sie darstellt, sonst null.
@@ -220,23 +379,16 @@ func people() -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for index in _people.size():
 		var person := _people[index]
-		result.append({"index": index, "name": person.name, "post": person.post, "role": role_of(person.post), "device": device_of(person.post),
+		result.append({"index": index, "name": person.name, "post": person.post, "home": person.home, "role": role_of(person.post), "device": device_of(person.post),
 				"task": person.task if person.task != &"" else &"springer", "fixed": person.task != &"", "doing": _states[index].doing,
 				"idle": _states[index].idle, "waits": _states[index].waits, "gear": has_gear(index),
 				"member": person.transit if _in_transit(person) else _body(index)})
 	return result
 
 
-## Offene Arbeit je Aufgabe, für „wo klemmt es“: Aufträge ohne Packer, leere Greifplätze mit Reserve, Paletten im Wareneingang.
+## Offene Arbeit je Aufgabe, für „wo klemmt es“. Gerechnet wird in der Kette (Flow), hier nur weitergereicht.
 func backlog(task: StringName) -> int:
-	match task:
-		&"packen":
-			return _game.orders.filter(func(order: Order) -> bool: return order.helper < 0).size()
-		&"nachstellen":
-			return _game.refill_needs().filter(func(need: Dictionary) -> bool: return need.state == &"leer").size()
-		&"einlagern", &"annahme":
-			return get_tree().get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.brings_bonus() and not pallet.crates.is_empty()).size()
-	return 0
+	return _game.flow.backlog(task)
 
 
 ## Wer zu einem CrewMember oder Stower gehört, -1 wenn niemand.
@@ -255,7 +407,7 @@ func stowers() -> Array[Stower]:
 
 
 func to_save() -> Dictionary:
-	return {"people": _people.map(func(person: Dictionary) -> Array: return [person.post, person.task, person.name]), "gear": gear.duplicate(),
+	return {"people": _people.map(func(person: Dictionary) -> Array: return [person.post, person.task, person.name, person.home]), "gear": gear.duplicate(),
 			"legacy": _legacy, "named": _named}
 
 
@@ -264,9 +416,11 @@ func from_save(data: Dictionary) -> void:
 	_people.clear()
 	for entry: Array in data.get("people", []):
 		if Balance.STAFF.has(entry[0]):
-			_people.append({"post": entry[0], "task": entry[1] if entry[1] in tasks_of(entry[0]) else &"", "name": entry[2], "transit": null})
+			_people.append({"post": entry[0], "task": entry[1] if entry[1] in tasks_of(entry[0]) else &"", "name": entry[2], "transit": null,
+					"home": entry[3] if entry.size() > 3 and Balance.STAFF.has(entry[3]) else entry[0], "idle_for": 0.0})
 	gear = (data.get("gear", {}) as Dictionary).duplicate()
-	_legacy = data.get("legacy", 0)
+	# Wer aus einem alten Spielstand schon einen Staplerfahrer mitbringt, bekommt für den Einlagerer keinen zweiten.
+	_legacy = data.get("legacy", mini(_game.progress.count(&"einlagerer"), count_of(&"fahrer_stapler")))
 	_named = data.get("named", _people.size())
 	_sync()
 
@@ -301,7 +455,7 @@ func _sync() -> void:
 	for post: StringName in Balance.ROLES:
 		var there := _people.filter(func(person: Dictionary) -> bool: return person.post == post).size()
 		while there < count_of(post):
-			_people.append({"post": post, "task": &"", "name": NAMES[_named % NAMES.size()], "transit": null})
+			_people.append({"post": post, "task": &"", "name": NAMES[_named % NAMES.size()], "transit": null, "home": post, "idle_for": 0.0})
 			_named += 1
 			there += 1
 			gear[device_of(post)] = maxi(int(gear.get(device_of(post), 0)), _needed(device_of(post)))
@@ -315,7 +469,7 @@ func _sync() -> void:
 				moved = true
 	for person in _people:
 		if person.transit != null and not _in_transit(person):
-			if is_instance_valid(person.transit) and person.transit is Stower:
+			if is_instance_valid(person.transit) and person.transit is Stower and person.post in PICKERS:
 				_game.crew.arrive_at = (person.transit as Stower).left_at
 			person.transit = null
 			moved = true
@@ -346,7 +500,7 @@ func _arrange() -> void:
 		_stowers.append(he)
 	for k in _stowers.size():
 		var he := _stowers[k]
-		he.hired = k < drivers.size() and has_gear(drivers[k]) and not _in_transit(_people[drivers[k]])
+		he.hired = bodies and k < drivers.size() and has_gear(drivers[k]) and not _in_transit(_people[drivers[k]])
 		if k < drivers.size():
 			var person := _people[drivers[k]]
 			he.nickname = person.name
@@ -390,22 +544,46 @@ func _body(index: int) -> Node:
 	return members[k] if k >= 0 and k < members.size() else null
 
 
-## Wer steht, und warum.
+## Die Stapler des Personals fahren wirklich und räumen leere Paletten selbst ab: Das macht die Kette nicht noch einmal nach Zeit.
+func _tell_flow() -> void:
+	_game.flow.acts[Flow.EINLAGERN] = not bodies
+	_game.flow.acts[Flow.NACHSTELLEN] = not bodies
+
+
+## Wer steht, und warum. Sagt der Kette (Flow) dabei, wie viele Leute mit Gerät je Aufgabe da sind.
 func _look() -> void:
 	if _states.size() != _people.size():
 		_arrange()
-	var open := _game.orders.filter(func(order: Order) -> bool: return order.helper < 0 and order.quirks.is_empty() and not (order.job and order.job.own))
+	var flow := _game.flow
+	_tell_flow()
+	var open := _game.orders.filter(func(order: Order) -> bool: return order.helper < 0 and not order.packed and order.quirks.is_empty() and not (order.job and order.job.own))
+	# Was die Fahrer ohne Körper (BT) gerade fahren.
+	var driven: Array[StringName] = []
+	var stuck := {}
+	for work in flow.open():
+		if work.taker >= 100:
+			driven.append(work.task)
+		elif work.taker == Flow.NOBODY and work.is_blocked():
+			stuck[work.task] = true
 	var working := _game.day.is_working()
 	var before := _states.duplicate(true)
+	var hands := {}
+	for task: StringName in Flow.TASKS:
+		hands[task] = 0
+	_bodies.resize(_people.size())
+	var helper := -1
 	for index in _people.size():
-		var post: StringName = _people[index].post
+		var person := _people[index]
+		var post: StringName = person.post
+		var allowed: Array = tasks_of(post) if person.task == &"" else [person.task]
 		var state := {"idle": true, "waits": &"auftrag", "doing": &""}
-		if _in_transit(_people[index]):
+		_bodies[index] = person.transit if _in_transit(person) else _body(index)
+		if _in_transit(person):
 			state = {"idle": false, "waits": &"", "doing": &"wechselt"}
 		elif not has_gear(index) and post not in PICKERS:
 			state.waits = &"geraet"
 		elif post == &"fahrer_stapler":
-			var he := _body(index) as Stower
+			var he := _bodies[index] as Stower
 			if he and he.truck:
 				state.doing = he.doing
 				state.idle = he.doing == &""
@@ -414,17 +592,73 @@ func _look() -> void:
 			var k := _picker_number(index)
 			if _game.orders.any(func(order: Order) -> bool: return order.helper == k):
 				state = {"idle": false, "waits": &"", "doing": &"packen"}
-			elif not has_gear(index):
-				state.waits = &"geraet"
 			elif not open.is_empty():
-				# Aufträge sind da, aber niemand nimmt sie: Am Greifplatz fehlt Ware.
-				state.waits = &"ware"
-		# Fürs Verladen und die Annahme mit dem BT gibt es noch keinen Ablauf: Bis dahin stehen diese Fahrer bereit.
+				# Aufträge sind da, aber niemand nimmt sie: Der Versandstellplatz ist voll, oder am Greifplatz fehlt Ware.
+				state.waits = &"platz" if flow.why_waiting(open[0]) == &"kein_platz" else &"ware"
+		else:
+			var k := -1
+			for i in driven.size():
+				if driven[i] in allowed and k < 0:
+					k = i
+			if k >= 0:
+				state = {"idle": false, "waits": &"", "doing": driven[k]}
+				driven.remove_at(k)
+			elif allowed.any(func(task: StringName) -> bool: return stuck.has(task)):
+				state.waits = &"platz"
+		if not _in_transit(person) and (has_gear(index) or post in PICKERS):
+			for task: StringName in allowed:
+				hands[task] = int(hands.get(task, 0)) + 1
+		# Springer, die nichts zu tun haben, sehen sich nach einer Weile woanders um.
+		person.idle_for = float(person.idle_for) + WATCH if working and state.idle and person.task == &"" and state.waits in [&"auftrag", &"ware"] else 0.0
+		if helper < 0 and float(person.idle_for) >= Balance.STAFF_HELP_AFTER:
+			helper = index
 		if not working and state.idle:
 			state.waits = &""
 		_states[index] = state
+	# Die Kette zählt selbst, wer eingestellt ist. Gesagt wird ihr nur, wo es davon abweicht: feste Aufgaben, fehlende
+	# Geräte, jemand unterwegs.
+	for task: StringName in Flow.TASKS:
+		var hired := 0
+		for post: StringName in Flow.ROLES[Flow.TASKS[task].role]:
+			hired += count_of(post)
+		if int(hands[task]) == hired:
+			flow.people.erase(task)
+		else:
+			flow.people[task] = hands[task]
 	if before != _states:
 		changed.emit()
+	if helper >= 0:
+		_help(helper)
+
+
+## Ein Springer ohne Arbeit geht dorthin, wo am meisten liegt und ein Gerät frei ist; ist nirgends etwas zu tun, zurück
+## in seine eigene Rolle. Gekauft wird dabei nie etwas.
+func _help(index: int) -> void:
+	var person := _people[index]
+	person.idle_for = 0.0
+	var best := &""
+	var most := 0
+	for post: StringName in Balance.STAFF:
+		if post == person.post or (role_of(post) == role_of(person.post) and post != person.home) or not _can_take(person, post):
+			continue
+		var load := 0
+		for task: StringName in tasks_of(post):
+			load += _load(task)
+		if load > most or (load == most and load > 0 and post == person.home):
+			best = post
+			most = load
+	if best == &"" and person.post != person.home and tasks_of(person.post).all(func(task: StringName) -> bool: return _load(task) == 0):
+		best = person.home
+	if best != &"":
+		assign(index, best, false, false)
+
+
+## Wie viel für einen Springer zu tun wäre. Nachstellen zählt nach leeren Greifplätzen mit Reserve: Das ist, was ein
+## Staplerfahrer wirklich anfasst, auch wenn gerade kein Auftrag die Ware braucht.
+func _load(task: StringName) -> int:
+	if task == &"nachstellen":
+		return _game.refill_needs().filter(func(need: Dictionary) -> bool: return need.state == &"leer").size()
+	return backlog(task)
 
 
 func _pay_wages(result: Dictionary) -> void:

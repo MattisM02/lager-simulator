@@ -23,6 +23,7 @@ var stuck := &""
 
 var _pause := 0.0
 var _backs_off := false
+var _from: Pallet
 
 
 func _init(for_game: Game, member: CrewMember, vehicle: Vehicle, task: Order) -> void:
@@ -73,6 +74,10 @@ func note(duty: Duty, reason: StringName) -> void:
 		_backs_off = reason == Duty.NO_WAY and duty.kind != &"zurueck"
 	elif duty.kind == &"abgeben":
 		delivered = true
+	if is_instance_valid(_from) and _from.crates.is_empty() and not game.flow.keeps_empty(_from):
+		# Solange kein Stapler Leere holt, räumt sie weg, wer sie geleert hat.
+		game.tidy(_from)
+	_from = null
 
 
 func _next() -> Duty:
@@ -176,6 +181,7 @@ func _pick(there: int) -> Duty:
 		stuck = Duty.NO_WAY
 		return null
 	stuck = &""
+	_from = source
 	var duty := Duty.new(&"packen", order).mount(jack)
 	if jack.position.distance_to(stop.at) > 0.3:
 		duty.drive(stop.at, stop.look)
@@ -228,6 +234,17 @@ func _is_taken(at: Vector3, load: Vector3) -> bool:
 
 
 func _deliver() -> Duty:
+	if Flow.dispatch:
+		# Der BT holt sie von hier. Der eigene Platz zuerst, sonst irgendein freier.
+		var own: int = game.flow.claim_bay(order.helper)
+		var bays: Array = [own] + range(Flow.room(Flow.VERSAND)).filter(func(i: int) -> bool: return i != own and i not in Flow.bays.values())
+		for i: int in bays:
+			var place := Transform3D(Basis.IDENTITY, Flow.slot(Flow.VERSAND, i))
+			if game.crew.is_bay_free(place, who):
+				Flow.bays[order.helper] = i
+				return Duty.new(&"abgeben", order).mount(jack).set_down(place)
+		stuck = Duty.NO_SPACE
+		return null
 	for i in Crew.BAYS:
 		var place := Crew.bay_place(order.lane, i)
 		if game.crew.is_bay_free(place, who):

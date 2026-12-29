@@ -110,6 +110,19 @@ func picked(order: Order) -> Dictionary:
 	return member.picking.picked() if member and member.picking else {}
 
 
+## Die fertig abgestellte Palette dieses Auftrags. Ab jetzt ist sie eine wie jede andere.
+func hand_off(order: Order) -> Pallet:
+	var member := _member_of(order)
+	if member == null or member.picking == null or not member.picking.delivered:
+		return null
+	var pallet := member.picking.pallet
+	member.picking.pallet = null
+	member.pallet = null
+	pallet.add_to_group("pallets")
+	pallet.set_carried(false)
+	return pallet
+
+
 func _member_of(order: Order) -> CrewMember:
 	var member: CrewMember = _members[order.helper] if order.helper >= 0 and order.helper < _members.size() else null
 	return member if member and member.order == order else null
@@ -295,6 +308,12 @@ func send_away(index: int, to: Vector3) -> CrewMember:
 	_members.remove_at(index)
 	for order in _game.orders:
 		order.helper = -1 if order.helper == index else order.helper - 1 if order.helper > index else order.helper
+	# Auch die Plätze am Versandstellplatz zählen nach der Nummer.
+	var bays := {}
+	for number: int in Flow.bays:
+		if number != index:
+			bays[number - 1 if number > index else number] = Flow.bays[number]
+	Flow.bays = bays
 	member.rest(to)
 	member.remove_from_group("crew")
 	_leaving.append([member, 40.0])
@@ -447,6 +466,8 @@ static func outfit(index: int) -> Dictionary:
 
 ## Packplatz an der Rampe, hinten am Tor beginnend. Vorn bleibt Platz für eigene Paletten.
 static func bay(lane: int, index: int) -> Vector3:
+	if Flow.dispatch:
+		return Flow.slot(Flow.VERSAND, Flow.bays.get(index, index % maxi(Flow.room(Flow.VERSAND), 1)))
 	var area := Hall.outbound_lane(lane)
 	return Vector3(area.get_center().x + (index % 3 - 1) * 0.95, 0, area.position.y + 0.75 + index / 3 * 1.8)
 

@@ -140,7 +140,9 @@ func test_he_refills_and_clears_empties() -> void:
 	var id := empty.get_instance_id()
 	check(await _until(func() -> bool: return not is_instance_id_valid(id)), "Die leere Palette bleibt stehen")
 	check(await _until(func() -> bool: return _rack.slots[0] == reserve), "Die Reserve kommt nicht herunter")
-	check(reserve.global_position.distance_to(_rack.slot_transform(0).origin) < 0.02 and reserve.collision_layer != 0, "Sie steht daneben")
+	# Abgesetzt wird, wo die Gabel steht: Die Palette setzt sich erst.
+	await physics_frames(40)
+	check(reserve.global_position.distance_to(_rack.slot_transform(0).origin) < 0.08 and reserve.collision_layer != 0, "Sie steht daneben: %s statt %s, Schicht %d" % [reserve.global_position, _rack.slot_transform(0).origin, reserve.collision_layer])
 	check(_rack.slots[Store.PER_LEVEL] == null and _game.progress.stat(&"refilled") == 1, "Oben steht sie noch")
 	check(_needs().is_empty(), "Es fehlt noch etwas: %s" % [_needs()])
 

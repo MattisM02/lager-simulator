@@ -42,9 +42,11 @@ func test_posts_list_every_role() -> void:
 	var posts := _staff.posts()
 	check(posts.map(func(post: Dictionary) -> StringName: return post.id) == Balance.ROLES.keys(), "Rollen fehlen: %s" % [posts.map(func(post: Dictionary) -> StringName: return post.id)])
 	for post in posts:
-		check(post.has_all(["id", "name", "role", "device", "count", "most", "price", "wage", "idle", "waits", "level", "tasks"]), "Feld fehlt bei %s" % post.id)
+		check(post.has_all(["id", "name", "role", "device", "count", "most", "price", "wage", "idle", "waits", "level", "tasks", "move_price"]), "Feld fehlt bei %s" % post.id)
 		check(post.count == 0 and post.wage > 0, "Falscher Anfang bei %s: %s" % [post.id, post])
 	check(posts[1].role == &"kommissionierer" and posts[1].device == &"bt" and posts[3].device == &"stapler" and posts[1].level == 0, "Rolle oder Gerät falsch")
+	check(posts[3].move_price == Balance.STAFF_GEAR[&"stapler"], "Umteilen nennt den Preis des Geräts nicht")
+	check(_staff.gear_rows().size() == Balance.STAFF_GEAR.size() and _staff.gear_rows()[0].has_all(["kind", "name", "count", "used", "price"]), "Geräteliste fehlt")
 	var money := _game.money
 	var price: int = posts[1].price
 	check(_staff.hire(&"personal") and _game.money == money - price, "Einstellen kostet nicht den Preis")
@@ -156,3 +158,50 @@ func test_wages_are_paid_at_the_end_of_the_day() -> void:
 	_staff._pay_wages(result)
 	check(_game.day.ended.is_connected(_staff._pay_wages), "Der Feierabend rechnet nicht ab")
 	check(due > 0 and _game.money == money - due and result.get("wages") == due and _staff.last_wages == due, "Lohn geht nicht ab: %d" % due)
+
+
+func test_talking_to_someone_changes_the_job() -> void:
+	await _start()
+	_game.progress.owned[&"personal"] = 1
+	check(await _until(func() -> bool: return _game.crew.members().size() == 1, 600), "Der Packer kommt nicht")
+	await physics_frames(40)
+	check(_staff.offer(0) == "" and not _staff.choose_next(0), "Ohne freies Gerät gibt es nichts zu wählen: %s" % [_staff.choices(0)])
+	_staff.gear[&"stapler"] = 1
+	check(_staff.choices(0) == [[&"personal", &""], [&"fahrer_stapler", &""], [&"fahrer_stapler", &"nachstellen"], [&"fahrer_stapler", &"einlagern"]], "Wahl: %s" % [_staff.choices(0)])
+	check(_staff.offer(0).contains("Ayla") and _staff.offer(0).contains("Stapler"), "Zeile: %s" % _staff.offer(0))
+	check(_staff.posts()[3].move_price == 0, "Das freie Gerät kostet beim Umteilen")
+	# Wer vor einem steht, den spricht man an.
+	var from := _game.crew.members()[0].global_position + Vector3(0, 0, 1.5)
+	check(_staff.person_in_reach(from, Vector3(0, 0, -1)) == 0 and _staff.person_in_reach(from, Vector3(0, 0, 1)) == -1, "Ansprechen trifft nicht")
+	var money := _game.money
+	check(_staff.choose_next(0) and _game.money == money, "Umstellen kostet oder geht nicht")
+	var he := _person(&"fahrer_stapler")
+	check(he.get("name") == "Ayla" and he.home == &"fahrer_stapler" and not he.fixed, "Falsch umgestellt: %s" % [he])
+	check(_staff.choose_next(he.index) and _person(&"fahrer_stapler").task == &"nachstellen", "Feste Aufgabe fehlt")
+	var saved := _staff.to_save()
+	_staff.from_save(saved)
+	check(_person(&"fahrer_stapler").task == &"nachstellen" and _person(&"fahrer_stapler").home == &"fahrer_stapler", "Spielstand verliert die Wahl")
+
+
+func test_a_free_hand_helps_where_work_piles_up() -> void:
+	await _start()
+	_game.day.phase = Day.Phase.WORK
+	_game.progress.owned[&"personal"] = 1
+	check(await _until(func() -> bool: return _game.crew.members().size() == 1, 600), "Der Packer kommt nicht")
+	# Ein leerer Greifplatz mit Reserve darüber: Arbeit für einen Stapler.
+	var rack: Rack = get_tree().get_nodes_in_group("racks")[0]
+	var below := rack.slots[0]
+	var reserve := rack.slots[Store.PER_LEVEL]
+	check(below != null and reserve != null and not reserve.crates.is_empty(), "Am Anfang steht keine Reserve über dem Greifplatz")
+	below.crates.clear()
+	below._refresh()
+	_game._needs_at = -1
+	# Ohne freien Stapler bleibt der Packer, was er ist: Gekauft wird beim Aushelfen nichts.
+	var money := _game.money
+	await physics_frames(int(Balance.STAFF_HELP_AFTER * 60.0) + 90)
+	check(_staff.count_of(&"fahrer_stapler") == 0 and _game.money == money, "Er wechselt ohne Gerät")
+	_staff.gear[&"stapler"] = 1
+	check(await _until(func() -> bool: return _staff.count_of(&"fahrer_stapler") == 1, 1200), "Er hilft nicht aus")
+	check(_game.money == money and _person(&"fahrer_stapler").home == &"personal", "Aushelfen kostet, oder er bleibt für immer")
+	check(await _until(func() -> bool: return rack.slots[0] == reserve), "Er stellt nicht nach")
+	check(await _until(func() -> bool: return _staff.count_of(&"personal") == 1 and _staff.count_of(&"fahrer_stapler") == 0, 3000), "Er kehrt nicht zurück")

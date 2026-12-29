@@ -757,7 +757,8 @@ func test_whole_staff_walks_around_racks() -> void:
 	var crew: Crew = _game.get_children().filter(func(node: Node) -> bool: return node is Crew)[0]
 	var member := crew.members()[0]
 	check(member.order == _game.orders[0], "Auftrag nicht begonnen")
-	var ramp := Hall.outbound_lane(_game.orders[0].lane)
+	# Seit es den Versandstellplatz gibt, stellt das Personal dort ab und nicht mehr am Tor.
+	var ramp: Rect2 = Flow.areas[Flow.VERSAND] if Flow.dispatch else Hall.outbound_lane(_game.orders[0].lane)
 	var carried := false
 	var reached := false
 	var kinds := member.order.lines.keys()
