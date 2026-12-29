@@ -3237,20 +3237,59 @@ func test_hall_fades_without_popping() -> void:
 						"%s verdeckt sich beim Ausblenden selbst" % node.name)
 
 
-func test_hall_grows() -> void:
+func test_whole_hall_stands_and_can_be_walked() -> void:
 	await _start()
 	_game.money = 3000
-	check(_game.extend_hall(), "Erweiterung abgelehnt")
-	await physics_frames(3)
+	check(_game.hall.south < Hall.MAX_SOUTH and _game.hall.floor_rect().end.y == _game.hall.south, "Alles schon freigeschaltet")
+	# Gesperrte Fläche ist leere, begehbare Halle.
 	_player.global_position = Vector3(4, 0, 11)
 	_player.rig.yaw = PI
 	await _hold([KEY_W], 90)
-	check(_player.global_position.z > 14.0, "alte Südwand steht noch: %s" % _player.global_position)
+	check(_player.global_position.z > 14.0, "An der Grenze steht etwas: %s" % _player.global_position)
+	_player.global_position = Vector3(4, 0, 50)
+	await _hold([KEY_W], 90)
+	check(_player.global_position.z < Hall.MAX_SOUTH and absf(_player.global_position.y) < 0.05, "Südwand hält nicht: %s" % _player.global_position)
+	# Gebaut wird erst, wenn die Fläche frei ist.
+	var planner: Planner = _game.get_node("Planner")
+	var spot := Vector3(-10.0, 0, _game.hall.south + 5.0)
+	check(not _game.hall.floor_rect().has_point(Vector2(spot.x, spot.z)), "Gesperrte Fläche zählt schon mit")
+	check(planner.problem(&"regal", spot, 0.0) == "Noch nicht freigeschaltet", "Auf gesperrter Fläche darf gebaut werden")
+	check(_game.extend_hall(), "Erweiterung abgelehnt")
+	check(_game.hall.floor_rect().has_point(Vector2(spot.x, spot.z)), "Fläche nach dem Kauf nicht frei")
 	check(not _game.extend_hall(), "Erweiterung ohne Geld")
-	check(not _game.has_node("Lawn"), "auf dem neuen Hallenboden liegt noch Rasen")
 
 
-func test_hall_rises_in_plan_and_settles() -> void:
+func test_every_step_opens_its_gate_and_lights_its_floor() -> void:
+	await _start()
+	var hall := _game.hall
+	var lit := func() -> float: return hall._lamps.reduce(func(sum: float, lamp: Light3D) -> float: return sum + lamp.light_energy, 0.0)
+	var walls := hall._content
+	var trucks := hall.trucks.duplicate()
+	var open := 0
+	while hall.south < Hall.MAX_SOUTH:
+		check(hall._edge.visible and hall._edge.position.z == hall.south, "Grenze liegt falsch bei %.0f m" % hall.south)
+		check(hall._side_gates.filter(func(gate: SideGate) -> bool: return gate.open).size() == open, "Falsche Tore offen bei %.0f m" % hall.south)
+		var before: float = lit.call()
+		hall.extend_south()
+		open += 1
+		check(lit.call() > before + 0.1, "Licht bleibt gedimmt bei %.0f m" % hall.south)
+	check(hall._side_gates.all(func(gate: SideGate) -> bool: return gate.open) and not hall._edge.visible, "Am Ende noch etwas gesperrt")
+	check(hall._content == walls and hall.trucks == trucks, "Freischalten baut die Halle neu")
+	hall.extend_south()
+	check(hall.south == Hall.MAX_SOUTH, "Weiter als die Halle")
+	for gate in hall._side_gates:
+		gate.open = false
+		gate.open = true
+	await _frames(roundi(SideGate.TRAVEL * 60) + 30)
+	check(hall._side_gates.all(func(gate: SideGate) -> bool: return gate._leaf.scale.y < 0.1 and gate._bridge.visible), "Tore gehen nicht auf")
+
+
+func test_gates_are_high_enough_for_the_biggest_truck() -> void:
+	await _start()
+	check(Hall.DOCK_HEIGHT >= 3.2, "Tore zu niedrig: %.2f m" % Hall.DOCK_HEIGHT)
+
+
+func test_unlocking_floor_is_celebrated_in_plan() -> void:
 	await _start()
 	_tap(KEY_TAB)
 	await physics_frames(60)
@@ -3260,12 +3299,9 @@ func test_hall_rises_in_plan_and_settles() -> void:
 	_game.built.connect(func() -> void: seen.append_array(_game.get_children().filter(func(n: Node) -> bool:
 		return n is Label3D and n.text.ends_with("m²")).map(func(n: Label3D) -> String: return n.text)))
 	check(_game.extend_hall(), "Erweiterung abgelehnt")
-	await physics_frames(20)
-	check(_game.hall.is_building and seen.is_empty(), "Ausbau schon fertig, ohne zu wachsen")
-	await physics_frames(260)
+	check(seen.is_empty(), "Gefeiert, bevor die Fläche frei ist")
+	await physics_frames(280)
 	check(seen == (["+480 m²"] as Array[String]), "Kein Abschluss gefeiert: %s" % [seen])
-	check(not _game.hall.is_building, "Ausbau wird nicht fertig")
-	check(not _game.has_node("Lawn") and not _game.hall.has_node("OldWall"), "Reste vom Ausbau bleiben stehen")
 	# Dieselbe Halle ohne Bewegung gebaut: Alles muss an derselben Stelle stehen.
 	var place := func(part: Node) -> Array:
 		return [(part as Node3D).position, (part as Node3D).visible] if part is Node3D else []
@@ -3788,21 +3824,16 @@ func test_plan_zooms_out_to_the_aerial_view() -> void:
 	check(rig.aerial() < 0.01 and rig.is_plan(), "Mausrad führt nicht zurück in die Planung")
 
 
-func test_building_site_shrinks_with_the_hall() -> void:
+func test_old_saves_load_at_every_hall_size() -> void:
 	await _start()
-	var hall := _game.hall
-	var before: Node = null
-	while hall.south < Hall.MAX_SOUTH:
-		var sites := hall.find_children("*", "BuildingSite", true, false)
-		check(sites.size() == 1 and sites[0] != before, "Baustelle fehlt bei %.0f m" % hall.south)
-		before = sites[0]
-		check(sites[0]._south == hall.south, "Baustelle ragt in die Halle")
-		var floor := hall.floor_rect()
-		for shape: CollisionShape3D in sites[0].find_children("*", "CollisionShape3D", true, false):
-			check(not floor.has_point(Vector2(shape.global_position.x, shape.global_position.z)), "Baustelle steht in der Halle")
-		await hall.extend_south()
-		await physics_frames(2)
-	check(hall.find_children("*", "BuildingSite", true, false).is_empty(), "Baustelle bleibt, obwohl die Halle fertig ist")
+	var save := _game.to_save()
+	for step in 5:
+		var south := 12.0 + step * Hall.EXTENSION
+		_game.hall.south = 12.0
+		save.south = south
+		_game.from_save(save)
+		check(_game.hall.south == south, "Halle bis %.0f statt %.0f" % [_game.hall.south, south])
+		check(_game.hall._side_gates.filter(func(gate: SideGate) -> bool: return gate.open).size() == step, "Falsche Tore offen bei %.0f m" % south)
 
 
 func test_whole_express_gate_opens_and_pays_more() -> void:

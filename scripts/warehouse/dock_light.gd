@@ -55,6 +55,6 @@ func _process(_delta: float) -> void:
 	var on := Geo.material(Color(0.1, 1.0, 0.35) if full else Color(1.0, 0.62, 0.08), 0.4, 0.0, 1.8)
 	var off := Geo.material(Color(0.1, 0.11, 0.13), 0.35)
 	for i in Truck.CAPACITY:
-		bar.box(on if i < now[1] else off, Vector3(0.4, 0.17, 0.02), Vector3((i - (Truck.CAPACITY - 1) / 2.0) * 0.48, 3.5, 0.435), Vector3.ZERO, 0.008)
+		bar.box(on if i < now[1] else off, Vector3(0.4, 0.17, 0.02), Vector3((i - (Truck.CAPACITY - 1) / 2.0) * 0.48, Hall.DOCK_HEIGHT + 0.33, 0.435), Vector3.ZERO, 0.008)
 	_fields = bar.instance(self, "Fields")
 	_fields.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

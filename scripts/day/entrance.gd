@@ -287,7 +287,7 @@ func _process(_delta: float) -> void:
 		node.visible = open < 0.99
 	# Drinnen nur zeichnen, was man sehen kann: aus der Nähe, von oben oder durch die offene Tür.
 	var near := Rect2(WEST, NORTH, EAST - WEST, WING.end.y - NORTH).grow(26.0).has_point(Vector2(at.x, at.z))
-	if open == 0.0 and _game.hall.floor_rect().has_point(Vector2(at.x, at.z)):
+	if open == 0.0 and _game.hall.room_rect().has_point(Vector2(at.x, at.z)):
 		near = hall_door.openness() > 0.0
 	_inside.visible = near or open > 0.0 and at.y < 70.0 or _game.warm_up
 	var lit := _inside.visible and (at.y < CEILING + 4.0 or open > 0.0)
