@@ -64,7 +64,7 @@ func _run() -> void:
 	await _open({})
 	while _clock < hours * 3600.0 * 60.0:
 		_clock += 1
-		if _clock % 60 == 0:
+		if _clock % 60 == 0 and _game.day.is_working() and not _game.day.is_over():
 			var there := _game.progress.count(&"personal")
 			var busy := _game.orders.filter(func(order: Order) -> bool: return order.helper >= 0).size()
 			_crew_there += there
@@ -82,8 +82,6 @@ func _run() -> void:
 			_shop()
 			if Model.wants_to_move(_game.progress) and _player.carried.is_empty():
 				await _move_on()
-		if _clock % (600 * 60) == 0:
-			_tell()
 		await physics_frame
 	_release()
 	print("FERTIG nach %.2f h: %d Hänger, %d s ohne Ware, %d Paletten heruntergeholt" % [_clock / 216000.0, _hung, _sold_out / 60, _lowered])
@@ -143,6 +141,7 @@ func _between_shifts() -> bool:
 		return false
 	if _off_since == 0:
 		_off_since = _clock
+		_tell()
 		_release()
 	if _hud._meeting.is_open:
 		_key(KEY_ENTER, false)
@@ -291,6 +290,7 @@ func _reckon() -> void:
 		_owes = clampi(waiting - 4, 1, 3)
 		var span := Model.packing_time(_kind, now, roundi((_game.hall.south - 12.0) / Hall.EXTENSION))
 		_pack(ready[0], span)
+		_shipped = now.stat(&"own")
 		_spans.append(span)
 		_pause = roundi(span / lazy * 60.0)
 	else:
@@ -430,6 +430,7 @@ func _move_on() -> void:
 	await _open(kept)
 
 
+## Einmal je Schicht, also immer über dieselben zehn Minuten.
 func _tell() -> void:
 	var now := _game.progress
 	var sum := 0.0
