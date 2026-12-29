@@ -70,7 +70,7 @@ func crush() -> void:
 		fruit.top_level = true
 		add_child(fruit)
 		var at := global_position + out
-		var ray := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 4.0, Layers.SOLID)
+		var ray := PhysicsRayQueryParameters3D.create(at, at + Vector3.DOWN * 4.0, Layers.SOLID | Layers.SLOPE)
 		var ground: Dictionary = get_world_3d().direct_space_state.intersect_ray(ray)
 		at.y = ground.position.y if ground else 0.0
 		fruit.global_transform = Transform3D(Basis(Vector3.UP, rng.randf() * TAU), at + Vector3.UP * (0.045 - Goods.FRUIT_HIGH))
@@ -79,7 +79,7 @@ func crush() -> void:
 func _init() -> void:
 	add_to_group("lying")
 	collision_layer = Layers.LOOSE
-	collision_mask = Layers.SOLID | Layers.LOOSE
+	collision_mask = Layers.SOLID | Layers.LOOSE | Layers.SLOPE
 	mass = Balance.LOAD_CRATE
 	linear_damp = 0.4
 	angular_damp = 1.5

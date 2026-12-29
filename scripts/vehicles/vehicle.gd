@@ -124,6 +124,10 @@ var _freeing := Freeing.new()
 var worn := -1
 
 
+const HALF_BASE := 0.8
+var _pitch := 0.0
+
+
 func _ready() -> void:
 	add_to_group("vehicles")
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
@@ -255,7 +259,7 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	velocity = Vector3(motion.x, 0, motion.z) / delta
 	if velocity.length_squared() > 0.000001:
 		move_and_slide()
-		global_position.y = 0.0
+		rest_on_ground()
 		if get_slide_collision_count() > 0:
 			var real := get_real_velocity().dot(-global_basis.z)
 			if absf(real) < absf(speed):
@@ -712,7 +716,7 @@ func _drop(at: Transform3D, slot: Dictionary) -> void:
 	pallet.reset_physics_interpolation()
 	pallet.set_carried(false)
 	if slot.is_empty():
-		pallet.global_position.y = 0.0
+		pallet.global_position.y = Hall.ground_at(pallet.global_position)
 	else:
 		(slot.rack as Store).put(pallet, slot.index)
 		if slot.rack is Rack:
@@ -781,11 +785,22 @@ func _overlaps(shape: Shape3D, at: Transform3D) -> bool:
 	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
+## Auf den Boden, auch auf der Auffahrt. Der Körper bleibt über dem höheren Ende, sonst eckt er an der Kante an;
+## gezeigt wird das Fahrzeug so geneigt wie die Schräge.
+func rest_on_ground() -> void:
+	var forward := -global_basis.z * HALF_BASE
+	var front := Hall.ground_at(global_position + forward)
+	var rear := Hall.ground_at(global_position - forward)
+	global_position.y = maxf(front, rear)
+	_pitch = atan2(front - rear, HALF_BASE * 2.0)
+	body.position.y = (front + rear) / 2.0 - global_position.y
+
+
 ## Feder-Dämpfer für Nicken (x) und Wanken (y).
 func _sway(force: Vector2, delta: float) -> void:
 	var target := Vector2(clampf(force.x, -6, 6) * 0.006, clampf(force.y, -6, 6) * 0.009)
 	_tilt_velocity += ((target - _tilt) * 140.0 - _tilt_velocity * 13.0) * delta
 	_tilt += _tilt_velocity * delta
 	_tilt = _tilt.clampf(-0.12, 0.12)
-	body.rotation.x = _tilt.x
+	body.rotation.x = _tilt.x + _pitch
 	body.rotation.z = -_tilt.y

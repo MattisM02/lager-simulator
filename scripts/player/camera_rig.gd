@@ -42,6 +42,8 @@ var covered := 0.0
 var distance := 0.0
 ## Grundriss der Halle (x/z). Beim Übergang bleibt die Kamera auf ihrer Seite der Wände.
 var room := Rect2()
+## Der freigeschaltete Teil davon: Darüber öffnet sich die Planung, wenn man dort steht.
+var used := Rect2()
 
 var _zoom_speed := 0.0
 var _arriving := false
@@ -270,8 +272,10 @@ func _enter_plan(target: float) -> void:
 	_before_plan = zoom_target
 	plan_focus = Vector3((get_parent() as Node3D).global_position.x, 0, (get_parent() as Node3D).global_position.z)
 	# Nicht zu nah an die Außenwand, sonst zeigt das halbe Bild nur den leeren Hof.
-	if room.has_area() and room.has_point(Vector2(plan_focus.x, plan_focus.z)):
-		var middle := room.grow_individual(-minf(9.0, room.size.x / 2.0), -minf(6.0, room.size.y / 2.0), -minf(9.0, room.size.x / 2.0), -minf(14.0, room.size.y / 2.0))
+	var spot := Vector2(plan_focus.x, plan_focus.z)
+	var area := used if used.has_point(spot) else room
+	if area.has_point(spot):
+		var middle := area.grow_individual(-minf(9.0, area.size.x / 2.0), -minf(6.0, area.size.y / 2.0), -minf(9.0, area.size.x / 2.0), -minf(14.0, area.size.y / 2.0))
 		plan_focus.x = clampf(plan_focus.x, middle.position.x, middle.end.x)
 		plan_focus.z = clampf(plan_focus.z, middle.position.y, middle.end.y)
 	plan_yaw = snappedf(global_rotation.y, PI / 2)

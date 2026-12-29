@@ -136,6 +136,8 @@ func _ready() -> void:
 	_inside.name = "Inside"
 	add_child(_inside)
 	_build_ground()
+	Noises.lay(&"eingang", &"step_tile", [MEN, WOMEN, TOILET, Rect2(HALLWAY_EAST, LARDER_SOUTH, EAST - HALLWAY_EAST, COUNTER - LARDER_SOUTH)])
+	Noises.lay(&"eingang", &"step_concrete", [Rect2(LANDING.position, Vector2(LANDING.size.x, STEPS_END - LANDING.position.y))])
 	_build_shell()
 	_build_stairs()
 	_build_doors()
@@ -305,7 +307,7 @@ func _process(_delta: float) -> void:
 		node.visible = open < 0.99
 	# Drinnen nur zeichnen, was man sehen kann: aus der Nähe, von oben oder durch die offene Wand.
 	var near := Rect2(WEST, NORTH, EAST - WEST, WING.end.y - NORTH).grow(26.0).has_point(Vector2(at.x, at.z))
-	if open == 0.0 and _game.hall.floor_rect().has_point(Vector2(at.x, at.z)):
+	if open == 0.0 and _game.hall.room_rect().has_point(Vector2(at.x, at.z)):
 		near = _sees_passage(camera)
 	_inside.visible = near or open > 0.0 and at.y < 70.0 or _game.warm_up
 	var lit := _inside.visible and (at.y < CEILING + 4.0 or open > 0.0)
@@ -969,6 +971,11 @@ func swing_locker(near: Vector3, hanging: Dictionary, left: Dictionary, seconds:
 		tween.tween_interval(1.2)
 		tween.tween_property(leaf, "rotation:y", 0.0, 0.35).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 		tween.tween_callback(func() -> void: Noises.play(self, &"locker_close", leaf.global_position))
+	# Bügel heraus, anziehen, Bügel mit den anderen Sachen zurück
+	var noises := create_tween()
+	for step: Array in [[0.4, &"hanger"], [0.4, &"clothes"], [0.6, &"hanger"]]:
+		noises.tween_interval(step[0])
+		noises.tween_callback(Noises.play.bind(self, step[1], near + Vector3.UP * 1.2))
 
 
 func _hang(inside: Node3D, look: Dictionary) -> void:
