@@ -170,6 +170,7 @@ func refresh(posts: Array[Dictionary], wages: int, money: int) -> void:
 	_money = money
 	if not posts.any(func(post: Dictionary) -> bool: return post.id == taken and post.count > 0):
 		taken = &""
+	_price_moves()
 	_wages.text = tr("−%s am Tag") % Ui.euro(wages)
 	# Behält seinen Platz, damit nichts wandert.
 	_wages.modulate.a = 1.0 if wages > 0 else 0.0
@@ -196,8 +197,16 @@ func take(id: StringName) -> void:
 	for post in _posts:
 		if post.id == id and post.count > 0 and not post.has("fixed"):
 			taken = &"" if taken == id else id
+			_price_moves()
 			for i in _posts.size():
 				_rows[_posts[i].id].show_post(_posts[i], _money, i == chosen and Pad.active, -1 if taken == &"" else int(taken != _posts[i].id))
+
+
+## Was das Umteilen kostet, hängt davon ab, wen man herausgehoben hat: Die Einteilung nennt den Preis je Herkunft.
+func _price_moves() -> void:
+	for post in _posts:
+		if taken != &"" and post.has("move_prices"):
+			post.move_price = post.move_prices.get(taken, 0)
 
 
 func _add(id: StringName) -> void:
