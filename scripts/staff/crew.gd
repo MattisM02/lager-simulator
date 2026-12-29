@@ -33,8 +33,8 @@ const LOOKS := [
 		{"worn": 0.6, "hat": &"muetze", "hat_color": Color(0.16, 0.17, 0.19), "bulk": -0.002, "soil": 0.75, "girth": 0.015, "gloves": Color(0.35, 0.36, 0.38), "gear": [&"ausweis"], "stance": Vector3(0.07, 0.0, 0.08),
 		"habit": &"ruecken", "mood": {"smile": 0.3, "brows": 0.2, "squint": 0.2}}],
 ]
-## Stehtische der Pausenecke an der Westwand neben der Ladestation, je vier Leute.
-const TABLES: Array[Vector3] = [Vector3(-21.0, 0, -6.4), Vector3(-21.0, 0, -4.1)]
+## Stehtische der Pausenecke an der Westwand neben den Warenausgängen, je vier Leute.
+const TABLES: Array[Vector3] = [Vector3(-37.0, 0, -13.9), Vector3(-37.0, 0, -11.6)]
 
 ## So viele Stufen Schulung bringen einen Rang, den man an Weste und Helm sieht.
 const RANK_STEP := 3
@@ -138,11 +138,15 @@ func _process(delta: float) -> void:
 		fresh.nickname = NAMES[_members.size() % NAMES.size()]
 		fresh.outfit = outfit(_members.size())
 		fresh.scale = Vector3.ONE * LOOKS[_members.size() % LOOKS.size()][4]
-		fresh.position = _break_spot(_members.size())
+		# Wer mitten am Tag anfängt, kommt aus der Kantine herein.
+		var comes_in := _grid.is_usable() and not _game.warm_up and _game.day.running and is_seen(_break_spot(_members.size()))
+		fresh.position = canteen_spot(_members.size()) if comes_in else _break_spot(_members.size())
 		fresh.rest_look = _table_of(_members.size())
 		add_child(fresh)
 		fresh.show_rank(_rank)
 		_members.append(fresh)
+		if comes_in and not _game.day.is_before_work():
+			_send_to_break(_members.size() - 1)
 	var rank := rank_of(_game.progress.count(&"schulung"))
 	if rank != _rank:
 		_rank = rank
@@ -280,7 +284,7 @@ static func bay(lane: int, index: int) -> Vector3:
 	if Flow.dispatch:
 		return Flow.slot(Flow.VERSAND, Flow.bays.get(index, index % maxi(Flow.room(Flow.VERSAND), 1)))
 	var area := Hall.outbound_lane(lane)
-	return Vector3(area.get_center().x + (index % 3 - 1) * 0.95, 0, area.position.y + 0.75 + index / 3 * 1.8)
+	return Vector3(area.position.x + 0.75 + index / 3 * 1.8, 0, area.get_center().y + (index % 3 - 1) * 0.95)
 
 
 ## Ein Regal steht woanders: Die Wege stimmen nicht mehr.
@@ -290,10 +294,10 @@ func find_new_ways() -> void:
 
 ## Neue Wege, sobald sich Halle oder Regale ändern.
 func _watch_layout() -> void:
-	var now := [_game.hall.south, get_tree().get_node_count_in_group("stores")]
+	var now := [_game.hall.open_zones.size(), get_tree().get_node_count_in_group("stores")]
 	if now != _layout and not _game.hall.is_building:
 		_layout = now
-		_grid.scan(_game.hall.floor_rect())
+		_grid.scan(Hall.room_rect())
 
 
 func _order_of(index: int) -> Order:
@@ -347,38 +351,62 @@ func grid() -> WalkGrid:
 	return _grid
 
 
-## Am Morgen vom Eingang in den Kreis. Alle sind verschieden weit: Die einen trinken noch aus, andere sind schon auf dem Flur.
+## Am Morgen vom Eingang in den Kreis. Alle sind verschieden weit: Die einen stehen noch an der Pinnwand, andere sind schon auf dem Flur.
 func gather(index: int, place: Vector3, centre: Vector3, wait: float) -> void:
 	var member := _members[index]
 	if member.order:
 		_close(member)
-	member.position = canteen_spot(index) if index % 4 == 3 else Entrance.CREW_START[index % 4]
+	var start := Entrance.CREW_START[index % Entrance.CREW_START.size()]
+	if not is_seen(member.position) and not is_seen(start):
+		member.position = start
 	member.gather(way(member.position, place), centre, wait)
 
 
-## Mittags geht in die Kantine, wer frei hat; danach zurück an den Stehtisch.
+## Könnte jemand sehen, was hier geschieht? Vom Parkplatz aus sieht man nicht hinein, bei verdunkeltem Bild auch nicht.
+func is_seen(at: Vector3) -> bool:
+	if _game.curtained:
+		return false
+	for who: Node3D in get_tree().get_nodes_in_group("player"):
+		if Entrance._zone(who.global_position) != &"draussen" or who.global_position.distance_to(at) < Balance.CREW_SEEN:
+			return true
+	return false
+
+
+## Wer noch zur Besprechung unterwegs ist: ungesehen gleich da, sonst zügig zu Fuß.
+func call_together() -> void:
+	for member in _members:
+		if not is_seen(member.position) and not is_seen(member.destination()):
+			member.arrive_now()
+		else:
+			member.hurry()
+
+
+## Mittags und nach Feierabend geht in die Kantine, wer frei hat; danach zurück an den Stehtisch.
 func _watch_lunch() -> void:
-	var lunch := _game.day.is_lunch()
+	var lunch := _game.day.is_lunch() or _game.day.phase == Day.Phase.EVENING
+	if _game.day.is_before_work():
+		_lunch = false
+		return
 	if lunch == _lunch or not _grid.is_usable():
 		return
 	_lunch = lunch
 	for i in _members.size():
 		if _members[i].order == null:
-			_send_to_break(i)
+			_send_to_break(i, i * Balance.CREW_STAGGER)
 
 
-func _send_to_break(index: int) -> void:
+func _send_to_break(index: int, wait := 0.0) -> void:
 	var member := _members[index]
 	var to := canteen_spot(index) if _lunch else _break_spot(index)
 	member.rest_look = _canteen_table(index) if _lunch else _table_of(index)
-	member.rest(way(member.position, to))
+	member.rest(way(member.position, to), wait)
 
 
 ## Nach der Besprechung an die Arbeit: Wer noch keinen Auftrag hat, geht an den Stehtisch.
 func dismiss() -> void:
 	for i in _members.size():
 		if _members[i].order == null:
-			_send_to_break(i)
+			_send_to_break(i, i * Balance.CREW_STAGGER)
 
 
 func _canteen_table(index: int) -> Vector3:

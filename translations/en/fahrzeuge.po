@@ -82,20 +82,5 @@ msgstr "OPEN ORDERS"
 msgid "Am Leitstand kannst du Kunden anrufen"
 msgstr "You can call customers at the control desk"
 
-msgid "STUFE %d"
-msgstr "LEVEL %d"
-
-msgid "Noch %s XP bis Stufe %d"
-msgstr "%s XP to level %d"
-
-msgid "%s verladen"
-msgstr "%s loaded"
-
-msgid "Serie ×%d"
-msgstr "Streak ×%d"
-
-msgid "Beste Serie ×%d"
-msgstr "Best streak ×%d"
-
 msgid "GABELKAMERA"
 msgstr "FORK CAMERA"

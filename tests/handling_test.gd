@@ -648,7 +648,7 @@ func test_handling_guide_after_ordering() -> void:
 	_game._reserved.clear()
 	_game._coming.clear()
 	for slot in _game.free_inbound_slots():
-		_game._add_pallet([&"mehl", &"mehl"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+		_game._add_pallet([&"mehl", &"mehl"], Hall.inbound_place(slot)).fresh = true
 	step = Guide.next_step(_game)
 	check(step.text == "Wareneingang voll: Gabelstapler holen und einlagern" and step.at.is_finite(), "voll: %s" % step)
 
@@ -1141,7 +1141,9 @@ func test_handling_called_jack_leaves_room_on_both_sides() -> void:
 		for side: float in [-1.0, 1.0]:
 			var at := jack.load_point() + basis.x * side * (Pallet.SIZE.x / 2 + room.size.x / 2 + 0.05)
 			query.transform = Transform3D(basis, Vector3(at.x, room.size.y / 2 + 0.1, at.z))
-			check(_player.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty(), "bei %s kommt man an eine Seite nicht heran" % spot)
+			var hits := _player.get_world_3d().direct_space_state.intersect_shape(query, 1)
+			check(hits.is_empty(), "bei %s kommt man an eine Seite nicht heran: BT %s, Drehung %.2f, im Weg %s" % [spot, jack.global_position, jack.global_rotation.y,
+					"" if hits.is_empty() else str(hits[0].collider.get_path()) + str(hits[0].collider.global_position)])
 
 
 func test_handling_called_jack_goes_around_and_stops_for_people() -> void:
@@ -1304,7 +1306,7 @@ func test_handling_nobody_is_walled_in() -> void:
 	_player.rig.yaw = PI / 2
 	await _hold([KEY_W], 90)
 	check(_player.global_position.distance_to(FREE) > 0.9, "bleibt eingebaut: %s" % _player.global_position)
-	check(_game.hall.floor_rect().has_point(Vector2(_player.global_position.x, _player.global_position.z)), "steht draußen")
+	check(Hall.room_rect().has_point(Vector2(_player.global_position.x, _player.global_position.z)), "steht draußen")
 
 
 ## In einer engen Durchfahrt steht die Ameise: Selbst geparkt prallt man ab, auf Ruf gekommen lässt er vorbei.
@@ -2098,7 +2100,7 @@ func test_handling_reverse_track_leaves_with_the_forward_key() -> void:
 func test_handling_staff_walks_around_a_moved_pallet() -> void:
 	await _start()
 	var grid: WalkGrid = _game.crew._grid
-	grid.scan(_game.hall.floor_rect())
+	grid.scan(Hall.room_rect())
 	for i in 600:
 		if grid.is_usable() and not grid.is_scanning():
 			break

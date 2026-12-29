@@ -55,7 +55,6 @@ Rundherum:
 - Vier Zeichen führen durch den ersten Auftrag: Ameise, Palette, Kiste, Lkw. Der Wegweiser zeigt dieselben Zeichen, dazu Bild und Zahl der Ware, und die Taste, wenn sie dran ist
 - Personal lässt sich anspornen: hingehen und E, oder in der Planung anklicken; es arbeitet dann 25 s doppelt so schnell
 - Ab und zu liegen verlorene Päckchen in der Halle: einsammeln bringt Finderlohn, mit dem Fahrrad doppelt; jede dritte Runde liegt auf dem Hof
-- Tafeln über den Toren sagen, wie viele Paletten bis zur Prämie für den vollen Lkw fehlen und wann er unterwegs ist
 - Bestellte Ware zeigt am Boden ihren Platz und zählt herunter, bis der Lkw sie bringt
 - Beim Bauen steht an der Vorschau, warum etwas nicht passt; Flächen, die frei bleiben müssen, sind schraffiert
 - Ein Rahmen zeigt beim Packen die Kiste, um die es geht: grün, wenn der Auftrag sie braucht, rot, wenn nicht

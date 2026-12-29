@@ -111,7 +111,7 @@ func _carry_in(who: Node3D, at: Vector3, points: Array[Vector3]) -> void:
 	# Der Flur am Eingang ist trocken, aber die Sohlen sind es dort noch nicht.
 	if Entrance.covers(at):
 		return
-	if not _game.hall.floor_rect().has_point(Vector2(at.x, at.z)):
+	if not _game.hall.room_rect().has_point(Vector2(at.x, at.z)):
 		if wet > 0.3:
 			_soaked[who] = [WET_WAY, points]
 		else:
@@ -174,15 +174,15 @@ func _show() -> void:
 
 ## Trocken bleibt es in beiden Hallen und unter den Planen der Lkw am Tor.
 func _cover() -> void:
-	var hall := _game.hall.floor_rect()
+	var hall := _game.hall.room_rect()
 	var roofs := PackedVector4Array([Vector4(hall.position.x - 0.3, hall.position.y - 0.4, hall.end.x + 0.3, hall.end.y + 0.3)])
 	roofs.append_array(PackedVector4Array(Entrance.roofs()))
 	var wing := _game.wing_rect()
 	if wing.has_area():
 		roofs.append(Vector4(wing.position.x, wing.position.y, wing.end.x, wing.end.y))
 	for truck: Truck in get_tree().get_nodes_in_group("trucks"):
-		if roofs.size() < 10 and absf(truck.global_position.z - Truck.DOCK) < 1.0:
-			roofs.append(Vector4(truck.global_position.x - 1.35, Truck.DOCK - Truck.LENGTH, truck.global_position.x + 1.35, Truck.DOCK + 1.0))
+		if roofs.size() < 10 and absf(truck.global_position.x - Truck.DOCK) < 1.0:
+			roofs.append(Vector4(Truck.DOCK - Truck.LENGTH, truck.global_position.z - 1.35, Truck.DOCK + 1.0, truck.global_position.z + 1.35))
 	_look.set_shader_parameter("roof_count", roofs.size())
 	roofs.resize(10)
 	_look.set_shader_parameter("roofs", roofs)

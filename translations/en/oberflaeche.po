@@ -397,9 +397,6 @@ msgstr "Build"
 msgid "½ Preis zurück"
 msgstr "½ price back"
 
-msgid "Halle +10 m"
-msgstr "Hall +10 m"
-
 msgid "Fahrzeuge"
 msgstr "Vehicles"
 
@@ -412,14 +409,8 @@ msgstr "%s left"
 msgid "Gefragt: noch %s vierfacher Lohn, in jedem neuen Auftrag."
 msgstr "In demand: four times the pay for %s, in every new order."
 
-msgid "volle Größe"
-msgstr "full size"
-
 msgid "Die Halle ist schon so groß, wie es geht."
 msgstr "The hall is as big as it gets."
-
-msgid "+10 m Halle"
-msgstr "+10 m hall"
 
 msgid "noch %d×"
 msgstr "%d× left"
@@ -637,3 +628,45 @@ msgstr "Aisle 1"
 
 msgid "Gang 2"
 msgstr "Aisle 2"
+
+msgid "+ %s"
+msgstr "+ %s"
+
+msgid "%s ist offen"
+msgstr "%s is open"
+
+msgid "alles offen"
+msgstr "all open"
+
+msgid "Obst"
+msgstr "Fruit"
+
+msgid "Aktuell"
+msgstr "Specials"
+
+msgid "Kühle"
+msgstr "Cold store"
+
+msgid "Sonstige ab"
+msgstr "Reserve drop"
+
+msgid "Bereitstellplatz freihalten"
+msgstr "Keep the reserve drop clear"
+
+msgid "Versandplatz freihalten"
+msgstr "Keep the shipping area clear"
+
+msgid "Ladestation freihalten"
+msgstr "Keep the charging bay clear"
+
+msgid "Müllplatz freihalten"
+msgstr "Keep the waste area clear"
+
+msgid "Halle erweitern"
+msgstr "Expand hall"
+
+msgid "Rolltor freihalten"
+msgstr "Keep the shutter clear"
+
+msgid "Hier steht die Wand der Kühle"
+msgstr "The cold store wall is here"

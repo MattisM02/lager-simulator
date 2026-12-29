@@ -199,8 +199,7 @@ func test_words_nothing_visible_slips_past_the_translation() -> void:
 		_hud._plan.point_at(tile)
 		await _frames(2)
 		_check_marked(_hud, "Planung, Kachel")
-	for part: Node in get_tree().get_nodes_in_group("vehicles") + _game.find_children("*", "ScoreBoard", true, false) \
-			+ _game.find_children("*", "GateBoards", true, false) + _game.find_children("*", "PlanMarks", true, false):
+	for part: Node in get_tree().get_nodes_in_group("vehicles") + _game.find_children("*", "PlanMarks", true, false):
 		_check_marked(part, "Halle")
 	_player().rig.toggle_plan()
 	await _frames(90)

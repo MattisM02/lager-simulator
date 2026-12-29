@@ -205,9 +205,6 @@ msgstr "Football on Thursday.\nWe need a goal.\nAnd a goalkeeper."
 msgid "Wer Paletten umwirft,\nbringt Kuchen mit."
 msgstr "Knock over a pallet,\nbring a cake."
 
-msgid "SCHICHTPLAN"
-msgstr "SHIFT PLAN"
-
 msgid "Leitung: du"
 msgstr "In charge: you"
 
@@ -273,6 +270,9 @@ msgstr "Business as usual"
 
 msgid "%s%d %%"
 msgstr "%s%d%%"
+
+msgid "Platz für das Chefbüro"
+msgstr "Room for the manager's office"
 
 msgid "Eingang freihalten"
 msgstr "Keep the entrance clear"
@@ -507,3 +507,42 @@ msgstr "Too tight for the forklift"
 
 msgid "Zu eng für die Ameise"
 msgstr "Too tight for the pallet jack"
+
+msgid "\nZu eng für den BT"
+msgstr "\nToo tight for the pallet jack"
+
+msgid "Heute ohne Anstoßen"
+msgstr "No bumps today"
+
+msgid "Angestoßen: Wette verloren"
+msgstr "Bumped: bet lost"
+
+msgid "Heute kippt nichts um"
+msgstr "Nothing tips over today"
+
+msgid "Umgekippt: Wette verloren"
+msgstr "Tipped over: bet lost"
+
+msgid "Heute %d Aufträge selbst"
+msgstr "%d orders by yourself today"
+
+msgid "Die Wette gilt"
+msgstr "The bet is on"
+
+msgid "E  Wette annehmen"
+msgstr "E  Take the bet"
+
+msgid "DIE WETTE GILT"
+msgstr "THE BET IS ON"
+
+msgid "WETTE"
+msgstr "BET"
+
+msgid "Lohn +%d %% oder −%d %%"
+msgstr "Pay +%d%% or −%d%%"
+
+msgid "Leere Palette hier absetzen"
+msgstr "Set the empty pallet down here"
+
+msgid "Angefangene Palette hier absetzen"
+msgstr "Set the started pallet down here"

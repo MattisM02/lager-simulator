@@ -36,6 +36,9 @@ var _goal: PanelContainer
 var _goal_sign: CenterContainer
 var _goal_text: Label
 var _goal_pay: Label
+var _bet: PanelContainer
+var _bet_text: Label
+var _bet_pay: Label
 var _veil: ColorRect
 var _veil_text: Label
 var _waited := 0.0
@@ -150,6 +153,12 @@ func _build_card() -> void:
 	_record_text = Ui.label(best, Ui.BODY, Ui.TEXT)
 	Ui.spring(best)
 	_record_pay = Ui.label(best, Ui.BODY, Ui.MONEY, Ui.BOLD)
+	_bet = Ui.panel(lines, Ui.box(Ui.RAISED, Ui.RADIUS_SMALL, 10))
+	var wager := Ui.row(_bet, 8)
+	wager.add_child(Glyph.new(&"worte", 22))
+	_bet_text = Ui.label(wager, Ui.BODY, Ui.TEXT)
+	Ui.spring(wager)
+	_bet_pay = Ui.label(wager, Ui.BODY, Ui.MONEY, Ui.BOLD)
 	_ride_line = Ui.panel(lines, Ui.box(Ui.RAISED, Ui.RADIUS_SMALL, 10))
 	var ride := Ui.row(_ride_line, 8)
 	ride.add_child(Glyph.new(&"auto", 22))
@@ -242,6 +251,12 @@ func open(result: Dictionary) -> void:
 		_trend.text = tr("%s%d %% zu gestern") % ["+" if change >= 0 else "−", absi(change)]
 		Ui.tint(_trend, Ui.MONEY if change >= 0 else Ui.BAD)
 	_show_goal(result.get("goal", {}))
+	var bet: Dictionary = result.get("bet", {})
+	_bet.visible = not bet.is_empty()
+	if bet:
+		_bet_text.text = bet.text
+		_bet_pay.text = ("+" if bet.won else "") + Ui.euro(bet.pay)
+		Ui.tint(_bet_pay, Ui.MONEY if bet.won else Ui.BAD)
 	_show_record(result.get("record", {}))
 	_ride_line.visible = result.has("ride")
 	if result.has("ride"):

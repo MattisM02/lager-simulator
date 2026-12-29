@@ -541,6 +541,9 @@ func _show_prompt(text: String, aim := {}) -> void:
 	else:
 		_prompt_text.text = text
 	_prompt_text.visible = _prompt_text.text != ""
+	# Ohne Taste braucht der Satz links so viel Luft wie rechts, sonst sitzt er nicht mittig.
+	var pill: StyleBox = _prompt.get_theme_stylebox("panel")
+	pill.content_margin_left = pill.content_margin_right if not _prompt_key.visible and not _prompt_arrow.visible else 8.0
 	# Grün, wenn der Handgriff Geld bringt und nichts dabei verschenkt wird.
 	Ui.tint(_prompt_text, Ui.MONEY if _pays.search(text) and not _game.player.unwanted else Ui.TEXT)
 

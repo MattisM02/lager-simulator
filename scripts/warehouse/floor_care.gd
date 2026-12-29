@@ -10,6 +10,8 @@ const DRYING := 14.0
 ## So oft wird das Bild für den Shader höchstens erneuert (s).
 const SHOW_STEP := 0.1
 
+const OLD_SIZE := Vector2i(int(48.0 / CELL + 0.5), int(70.0 / CELL + 0.5))
+
 static var _wide := int(round((Hall.EAST - Hall.WEST) / CELL))
 static var _deep := int(round((Hall.MAX_SOUTH - Hall.NORTH) / CELL))
 static var _clean := PackedByteArray()
@@ -97,9 +99,14 @@ static func from_save(data: PackedByteArray) -> void:
 	if data.is_empty():
 		return
 	var loaded := data.decompress(_wide * _deep, FileAccess.COMPRESSION_ZSTD)
-	if loaded.size() != _clean.size():
+	if loaded.size() == OLD_SIZE.x * OLD_SIZE.y:
+		# Bis Aufteilung 2 war die Halle kleiner.
+		for i in loaded.size():
+			_clean[_cell(Vector3(-24.0 + (i % OLD_SIZE.x + 0.5) * CELL, 0, -18.0 + (i / OLD_SIZE.x + 0.5) * CELL))] = loaded[i]
+	elif loaded.size() == _clean.size():
+		_clean = loaded
+	else:
 		return
-	_clean = loaded
 	for cell in _clean.size():
 		if _clean[cell] > 0:
 			_put(cell)

@@ -13,13 +13,11 @@ msgstr "Saved game"
 msgid "Bodenreihe"
 msgstr "Floor row"
 
-
 msgid "die Bodenreihe"
 msgstr "the floor row"
 
 msgid "Hier ist eine Bodenreihe"
 msgstr "There is a floor row here"
-
 
 msgid "das Regal"
 msgstr "the rack"

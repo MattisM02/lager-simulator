@@ -173,7 +173,7 @@ func _ready() -> void:
 	add_child(plan_view)
 	add_child(WayOut.new(self))
 	collision_layer = Layers.PLAYER
-	collision_mask = Layers.SOLID
+	collision_mask = Layers.SOLID | Layers.SLOPE
 	process_physics_priority = 10
 	rig.yaw = global_rotation.y
 	rig.follow(global_position + Vector3.UP * _eye, null, [], 0.0)
@@ -571,6 +571,7 @@ func leave() -> void:
 			vehicle.speed = 0.0
 		vehicle = null
 		_avatar.show()
+		spot.y = maxf(spot.y, Hall.ground_at(spot))
 		getting_off = false
 		_shape.set_deferred("disabled", false)
 		global_transform = Transform3D(Basis.IDENTITY, spot + Vector3.UP * 0.01)
@@ -603,7 +604,7 @@ func resume(at: Vector3, yaw: float, pitch: float, seat: Vehicle) -> void:
 		_reach = seat.eye_reach
 	else:
 		var start := global_transform
-		global_position = Vector3(at.x, maxf(at.y, 0.0) + 0.01, at.z)
+		global_position = Vector3(at.x, maxf(at.y, Hall.ground_at(at)) + 0.01, at.z)
 		_make_sure_of_room(start)
 	rig.set_look(yaw, pitch)
 	reset_physics_interpolation()
@@ -627,6 +628,11 @@ func equip(shoes: int, harness: int, level: int) -> void:
 ## Arbeitskleidung an oder noch in eigenen Sachen.
 func dress(for_work: bool) -> void:
 	_avatar.dress(for_work)
+
+
+## Farben der Sachen im Spind, siehe Clothes.
+func clothes(for_work: bool) -> Dictionary:
+	return _avatar.clothes(for_work)
 
 
 ## Taste E: aussteigen, einsteigen, Kiste nehmen oder abstellen.
@@ -1334,7 +1340,7 @@ func aimed_upgrade() -> StringName:
 
 ## Steht man am Tisch des Leitstands und blickt darauf? Was man direkt anschaut, geht vor.
 func at_desk() -> bool:
-	if vehicle or not Hall.DESK_SPOT.has_point(Vector2(global_position.x, global_position.z)) or _gaze().z > -0.5:
+	if vehicle or not Hall.DESK_SPOT.has_point(Vector2(global_position.x, global_position.z)) or _gaze().x > -0.5:
 		return false
 	var hit := _look(_gaze(), REACH)
 	return hit.is_empty() or not _usable(hit.collider)

@@ -52,16 +52,19 @@ static func material() -> StandardMaterial3D:
 
 ## Klebt ein Schild auf. at ist seine Mitte, height die Höhe in Metern, turn in Grad wie bei Geo.
 static func put(geo: Geo, item: String, height: float, at: Vector3, turn := Vector3.ZERO) -> void:
-	var area: Rect2 = ITEMS[item]
+	stick(geo, material(), ITEMS[item], height, Transform3D(Basis.from_euler(turn * (PI / 180.0)), at))
+
+
+## Ausschnitt area aus einem Sammelbild als Fläche, zeigt nach +Z von place.
+static func stick(geo: Geo, look: Material, area: Rect2, height: float, place: Transform3D) -> void:
 	var half := Vector2(height * area.size.x / area.size.y, height) / 2.0
-	var basis := Basis.from_euler(turn * (PI / 180.0))
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3(-half.x, half.y, 0), Vector3(half.x, half.y, 0), Vector3(half.x, -half.y, 0), Vector3(-half.x, -half.y, 0)])
 	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK, Vector3.BACK])
 	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([area.position / SHEET, Vector2(area.end.x, area.position.y) / SHEET, area.end / SHEET, Vector2(area.position.x, area.end.y) / SHEET])
 	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3])
-	geo.append(material(), arrays, Transform3D(basis, at), basis)
+	geo.append(look, arrays, place, place.basis)
 
 
 ## Fahrzeugnummer aus einzelnen Ziffern, height ist die Höhe einer Ziffer.

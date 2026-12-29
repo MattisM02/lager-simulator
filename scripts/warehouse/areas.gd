@@ -17,14 +17,20 @@ const EXPRESS_GATE := 10.0
 ## Ebenerdiges Tor zum Hinausfahren.
 const DRIVE_GATE := 16.0
 ## Tore der Kühle.
-const COOL_GATES: Array[float] = [-23.0, -29.0, -35.0]
+const COOL_GATES: Array[float] = [-21.0, -26.5, -32.0]
 
 ## Warenannahme: Hier stehen gelieferte Paletten, bis der BT sie holt.
 const INBOUND := Rect2(-39.2, 25.0, 6.0, 12.0)
 ## Versandstellplätze vor den Toren im Warenausgang, je Ladebahn 10 × 3 m.
 const OUTBOUND := Rect2(-39.2, -3.5, 10.0, 15.0)
-## Bereitstellplatz „Sonstige ab“ für Reserve: in Gang 1, am Südende der westlichen Regalspalte.
-const STAGING := Rect2(4.0, -6.5, 6.0, 9.5)
+## Bereitstellplatz „Sonstige ab“ für Reserve: in Gang 1, westlich vom Mittelweg. Die Säulen stehen neben dem Raster.
+const STAGING := Rect2(4.0, -8.5, 6.0, 8.0)
+## Versandstellplatz: Hier stellen Kommissionierer fertige Aufträge ab, der BT bringt sie zu den Toren im Westen.
+const SHIPPING := Rect2(4.0, 2.0, 6.4, 6.0)
+## Raster der Paletten auf beiden Flächen (x, z), ab der Ecke mit den kleinsten Werten.
+const PITCH := Vector2(1.6, 2.0)
+## Beschriftete Flächen: Text, Fläche und Mitte des Schriftfelds (x).
+const FIELDS: Array[Array] = [["Sonstige ab", STAGING, 9.4], ["Versand", SHIPPING, 10.95]]
 ## Obst reicht bis an Gang 1 heran.
 const FRUIT := Rect2(-23.0, -12.0, 27.0, 22.0)
 ## Ausbau „Aktuell“: Bodenplätze für Aktionsware in Doppelreihen.
@@ -48,7 +54,12 @@ const AISLE_GAP := 4.8
 const CHARGING := Rect2(18.6, 5.0, 5.4, 11.0)
 ## Müll und Pappresse.
 const WASTE := Rect2(-9.5, 44.0, 9.0, 8.0)
-const BOSS_OFFICE := Rect2(10.0, 36.9, 14.0, 15.1)
+const BOSS_OFFICE := Rect2(14.5, 36.9, 9.5, 15.1)
+## Palettenwerkstatt im Erdgeschoss darunter, Tor nach Norden (Mitte x, Breite, Höhe). Dahinter liegt der Lagerraum,
+## den man vom Flur aus betritt. Am Arbeitsplatz werden Paletten repariert.
+const WORKSHOP := Rect2(16.3, 37.0, 7.7, 9.2)
+const WORKSHOP_GATE := Vector3(20.1, 4.4, 3.3)
+const WORKBENCH := Vector3(20.1, 0, 43.4)
 ## Öffnung vom Flur in der Ostwand (Mitte z).
 const ENTRY := 24.5
 
@@ -64,10 +75,14 @@ static func zone_at(at: Vector2) -> StringName:
 	return &""
 
 
+## So heißen die Bereiche im Spiel.
+const TITLES := {&"gang_1": "Gang 1", &"obst": "Obst", &"gang_2": "Gang 2", &"aktuell": "Aktuell", &"kuehle": "Kühle"}
+
+
 ## Plätze für Regale in einem Gang: Doppelreihen Rücken an Rücken auf den Stützenreihen, je zwei Regale links und
-## rechts vom Mittelweg bis an die Wand. Dazwischen bleiben gut 6 m. Von Süden nach Norden, die nächsten zuerst.
+## rechts vom Mittelweg bis an die Wand. Dazwischen bleiben knapp 6 m. Von Süden nach Norden, die nächsten zuerst.
 static func rack_spots(zone: StringName) -> Array[Vector3]:
-	const HALF_ROW := 0.3 + Rack.DEPTH
+	const HALF_ROW := 0.45 + Rack.DEPTH
 	var result: Array[Vector3] = []
 	var area: Rect2 = ZONES[zone]
 	var row := floorf((area.end.y - HALF_ROW) / ROW_STEP) * ROW_STEP
@@ -76,9 +91,9 @@ static func rack_spots(zone: StringName) -> Array[Vector3]:
 			for side: float in [1.0, -1.0]:
 				for place in 2:
 					var out := AISLE_WAY_WIDTH / 2 + 0.15 + Store.LENGTH / 2 + place * (Store.LENGTH + 0.1)
-					var at := Vector3(AISLE_WAY + side * out, 0, row + back * (0.3 + Rack.DEPTH / 2))
+					var at := Vector3(AISLE_WAY + side * out, 0, row + back * (0.45 + Rack.DEPTH / 2))
 					# An „Sonstige ab“ steht nur ein Regal, das man von Norden anfährt.
-					if not STAGING.grow_side(SIDE_TOP, 2.7).has_point(Vector2(at.x, at.z)):
+					if not STAGING.grow_individual(0, 2.7, 0, 3.5).has_point(Vector2(at.x, at.z)):
 						result.append(at)
 		row -= ROW_STEP
 	return result

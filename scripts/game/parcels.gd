@@ -10,7 +10,7 @@ const PAY := Balance.PARCEL_PAY
 const YARD_EVERY := Balance.PARCEL_YARD_EVERY
 const YARD_TIME := Balance.PARCEL_YARD_TIME
 const YARD_PAY := Balance.PARCEL_YARD_PAY
-const YARD := Rect2(-24.0, Hall.NORTH - 30.0, 48.0, 25.0)
+const YARD := Rect2(Hall.WEST - 30.0, -8.0, 25.0, 48.0)
 const BIKE := Balance.PARCEL_BIKE
 const FULL := Balance.PARCEL_FULL
 const REACH := 1.5
@@ -64,7 +64,7 @@ func _process(delta: float) -> void:
 		return
 	var at := _collector().global_position
 	for parcel in _parcels.duplicate():
-		if Vector2(parcel.position.x - at.x, parcel.position.z - at.z).length() < REACH and absf(at.y) < 1.0:
+		if Vector2(parcel.position.x - at.x, parcel.position.z - at.z).length() < REACH and absf(at.y - parcel.position.y) < 1.0:
 			_collect(parcel)
 
 
@@ -137,7 +137,7 @@ func _show_in_basket() -> void:
 
 func _free_places() -> Array[Vector3]:
 	var result: Array[Vector3] = []
-	var floor_area := YARD if outside else _game.hall.floor_rect().grow(-2.0)
+	var floor_area := YARD if outside else Hall.room_rect().grow(-2.0)
 	var shape := BoxShape3D.new()
 	shape.size = Vector3(1.6, 1.6, 1.6)
 	var query := PhysicsShapeQueryParameters3D.new()
@@ -150,6 +150,7 @@ func _free_places() -> Array[Vector3]:
 			break
 		var at := Vector3(_rng.randf_range(floor_area.position.x, floor_area.end.x), 0,
 				_rng.randf_range(floor_area.position.y, floor_area.end.y))
+		at.y = Hall.ground_at(at)
 		if at.distance_to(player) < APART or result.any(func(other: Vector3) -> bool: return other.distance_to(at) < APART):
 			continue
 		query.transform = Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.9)

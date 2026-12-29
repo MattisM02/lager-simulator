@@ -21,5 +21,9 @@ Aus `sky.hdr` ist die Landschaft über dem Horizont herausgenommen und liegt in 
 
 `leaves.png` ist selbst gezeichnet, mit `tools/make_leaves.py`.
 
+`room_prints.png` (Kartonetiketten, Schilder und Aufkleber der Nebenräume) ist selbst gemalt, mit `tools/room_prints.gd`.
+
+`staff_prints.png` (Pläne, Schilder, Bilder und Bildschirme für Chefbüro, Kantine, Flur und Treppe) ist selbst gemalt, mit `tools/staff_prints.gd`.
+
 `packs.png` (Aufdrucke der Handelsverpackungen) ist selbst gemalt, mit `tools/pack_prints.gd`. Marken und Bilder sind
 frei erfunden. `packs.key` hält fest, zu welchem Stand von `PackModels.LOOKS` das Bild gehört.

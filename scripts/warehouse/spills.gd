@@ -697,7 +697,7 @@ func to_save() -> Dictionary:
 		tones.append(_tone[cell].to_rgba32())
 		more.append(_sort[cell])
 		more.append(int(_foam[cell] * 255.0))
-	return {"cells": cells, "high": high, "tones": tones, "more": more,
+	return {"wide": _wide, "cells": cells, "high": high, "tones": tones, "more": more,
 			"shards": Shards.to_save(self), "dust": GlassDust.to_save(self)}
 
 
@@ -717,6 +717,10 @@ func from_save(data: Dictionary) -> void:
 	_free.fill(0)
 	for i: int in data.cells.size():
 		var cell: int = data.cells[i]
+		if not data.has("wide"):
+			# Bis Aufteilung 2 war die Halle kleiner.
+			var old := roundi(48.0 / CELL)
+			cell = _cell(Vector3(-24.0 + (cell % old + 0.5) * CELL, 0, -18.0 + (cell / old + 0.5) * CELL))
 		if cell < 0 or cell >= _high.size():
 			continue
 		_high[cell] = data.high[i]
