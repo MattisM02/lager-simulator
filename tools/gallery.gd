@@ -26,12 +26,16 @@ const VIEWS := {
 	"schrift_buero": [Vector3(-6.4, 1.6, -15.9), Vector3(-6.4, 1.35, -18), 55.0],
 	"schrift_palette": [Vector3(6.5, 1.7, -4.5), Vector3(6.5, 0.2, -8.5), 50.0],
 	"schrift_boden": [Vector3(10, 1.9, -3.5), Vector3(13, 0.5, -11), 70.0],
+	"obst": [Vector3(-3.6, 1.7, 5.5), Vector3(-10, 0.9, 1.5), 65.0],
+	"obst_nah": [Vector3(-7.4, 1.7, 3.2), Vector3(-10.6, 1.75, 1.0), 62.0],
 	"maschine_fern": [Vector3(-4, 1.7, 5), Vector3(21.5, 0.6, 0.9), 16.0],
 	"maschine_nah": [Vector3(0, 1.7, 3), Vector3(21.5, 0.6, 0.9), 18.0],
 	"hof_west": [Vector3(-27, 1.7, -46), Vector3(-42, 3.6, -28), 70.0],
 	"tore": [Vector3(9, 1.7, -7), Vector3(16, 1.8, -18), 70.0],
+	"bildschirme": [Vector3(-8.2, 1.68, -16.1), Vector3(-8.2, 1.62, -18), 70.0],
 	"leitstand": [Vector3(-7, 1.7, -11), Vector3(-7, 1.4, -18), 70.0],
 	"decke": [Vector3(0, 1.7, 10), Vector3(6, 6.5, 0), 70.0],
+	"parkplatz": [Vector3(-59.2, 1.7, 18.0), Vector3(-51.2, 0.6, 27.0), 62.0],
 	"hof": [Vector3(3, 1.7, -40), Vector3(-6, 3.0, -18), 70.0],
 	"lkw": [Vector3(8.5, 1.8, -40), Vector3(14, 1.8, -32), 60.0],
 	"lkw_seite": [Vector3(3.5, 1.9, -36.5), Vector3(11, 1.7, -33.5), 60.0],
@@ -129,6 +133,9 @@ func _run() -> void:
 	await create_timer(22.0 if int(_options.regen) > 0 else float(_options.warten)).timeout
 	# Ab hier steht alles still, damit zwei Läufe dasselbe zeigen.
 	_game.process_mode = Node.PROCESS_MODE_DISABLED
+	# Der Spieler steht weit weg, dann schläft die Anzeige am Leitstand.
+	(_game.get_node("DeskScreens") as DeskScreens).refresh()
+	(_game.get_node("DeskScreens") as Node3D).show()
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.make_current()

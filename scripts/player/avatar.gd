@@ -258,6 +258,11 @@ func show_rank(rank: int) -> void:
 		look.set_shader_parameter("rank", rank)
 
 
+## Ohne Handschuhe, etwa auf der Heimfahrt.
+func bare_hands() -> void:
+	_body_look.set_shader_parameter("gloves", Color(0, 0, 0, 0))
+
+
 ## Macht einen Mitspieler auf einen Blick erkennbar: Farbe an Weste und Helm, Nummer auf Rücken, Brust und Helm.
 ## Nach jedem equip() erneut aufrufen, das setzt die Helmfarbe zurück.
 func mark_player(number: int) -> void:

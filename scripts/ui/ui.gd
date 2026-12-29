@@ -47,6 +47,7 @@ static var _ink := {}
 
 
 ## Die drei Schriften des Spiels, an dieser einen Stelle. Sie liegen bei, damit es auf jedem Rechner gleich aussieht.
+const HALL_FACE := "res://assets/fonts/BarlowSemiCondensed-Bold.ttf"
 const TEXT_FACE := "res://assets/fonts/Asap.ttf"
 const TITLE_FACE := "res://assets/fonts/Barlow-Black.ttf"
 const MEDIUM := 500
@@ -82,7 +83,9 @@ static func title_font() -> Font:
 
 ## Alles, was in der Halle auf Wand, Boden und Schildern steht.
 static func hall_font() -> Font:
-	return Lettering.face()
+	if not _fonts.has(&"hall"):
+		_fonts[&"hall"] = _face(HALL_FACE)
+	return _fonts[&"hall"]
 
 
 ## weight gilt nur für Schriften mit Regler. even: gleich breite Ziffern, dann wackelt beim Hochzählen nichts.
