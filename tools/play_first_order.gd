@@ -640,13 +640,14 @@ func _drive(step: Dictionary) -> void:
 		_steer_to(step.at + Vector3(_end * maxf(from.x * _end - 3.0, -2.0), 0, 0), true)
 		return
 	# Mit der Gabel voran: südlich davon Anlauf nehmen, dann gerade zurück.
-	var start: Vector3 = step.at + Vector3(0, 0, 9.0)
+	var run: float = _once(&"anlauf", [step.at.snapped(Vector3.ONE * 0.1), _frame / 300], _run_up.bind(step.at))
+	var start: Vector3 = step.at + Vector3(0, 0, run)
 	if not _lined_up:
 		var near := vehicle.global_position.distance_to(start)
 		var straight := absf(wrapf(vehicle.global_rotation.y - PI, -PI, PI))
 		_lined_up = near < 2.5 and straight < 0.6 or vehicle.global_position.z > start.z - 2.0 and absf(vehicle.global_position.x - start.x) < 1.2 and straight < 0.5
 		if not _lined_up:
-			var gate: Vector3 = step.at + Vector3(0, 0, 4.0)
+			var gate: Vector3 = step.at + Vector3(0, 0, minf(4.0, run - 1.0))
 			# Schief angekommen: noch eine Runde.
 			if _at_gate and near < 1.8 and straight > 1.0:
 				_at_gate = false
@@ -655,6 +656,18 @@ func _drive(step: Dictionary) -> void:
 			return
 	var at := vehicle.global_position
 	_steer_to(Vector3(step.at.x, 0, maxf(at.z - 3.0, step.at.z - 2.0)), true)
+
+
+## So viel Anlauf ist südlich davon Platz: 9 m auf freier Fläche, in einer Gasse bis kurz vor das nächste Regal.
+func _run_up(at: Vector3) -> float:
+	var free := 9.0
+	for side: float in [-0.6, 0.0, 0.6]:
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(at.x + side, 0.5, at.z + 1.0), Vector3(at.x + side, 0.5, at.z + 11.0), Layers.SOLID)
+		ray.exclude = [_player.vehicle.get_rid(), _player.vehicle.load_pallet.get_rid()] if _player.vehicle.load_pallet else [_player.vehicle.get_rid()]
+		var hit := _player.get_world_3d().direct_space_state.intersect_ray(ray)
+		if hit:
+			free = minf(free, hit.position.z - at.z - 1.6)
+	return maxf(free, 3.0)
 
 
 ## Zu Fuß auch um die abgestellten Fahrzeuge herum: Der Wegeplan kennt sie nicht, und zwischen Ware und BT ist
