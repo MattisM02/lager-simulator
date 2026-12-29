@@ -161,9 +161,7 @@ func show_tab(tab: int) -> void:
 	_open_tab = tab
 	for i in _tab_pages.size():
 		_tab_pages[i].visible = i == tab
-		Ui.dress(_tab_buttons[i], i == tab)
-		for color in Ui.FONT_COLORS:
-			_tab_buttons[i].add_theme_color_override(color, Ui.INK if i == tab else Ui.TEXT)
+		Ui.dress_tab(_tab_buttons[i], i == tab)
 	_choose(TABS if _at == TABS else _lines.size() + on_button if on_button >= 0 else 0)
 
 

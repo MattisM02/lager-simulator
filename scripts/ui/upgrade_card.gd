@@ -122,6 +122,7 @@ func _init(upgrade: StringName) -> void:
 	left.add_child(_pips)
 	_price = Button.new()
 	_price.focus_mode = FOCUS_NONE
+	_price.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	_price.custom_minimum_size = PRICE_SIZE
 	_price.clip_text = true
 	_price.add_theme_font_size_override("font_size", Ui.BODY)
