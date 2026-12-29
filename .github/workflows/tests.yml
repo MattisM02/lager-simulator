@@ -17,11 +17,14 @@ env:
   GODOT_SHA256: df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893
 
 jobs:
-  # Der Jobname "tests" ist fest: Branch-Schutz und Worker verlassen sich darauf.
-  tests:
-    name: tests
+  teil:
+    name: teil ${{ matrix.teil }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
 
@@ -45,4 +48,15 @@ jobs:
         run: ~/godot/"$GODOT_NAME" --headless --audio-driver Dummy --path . --import
 
       - name: Tests
-        run: ~/godot/"$GODOT_NAME" --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tests/run_tests.gd
+        run: ~/godot/"$GODOT_NAME" --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tests/run_tests.gd -- teil=${{ matrix.teil }}/4
+
+  # Der Jobname "tests" ist fest: Branch-Schutz und Worker verlassen sich darauf. Grün nur, wenn alle Teile grün sind.
+  tests:
+    name: tests
+    needs: teil
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Alle Teile grün
+        run: test "${{ needs.teil.result }}" = "success"

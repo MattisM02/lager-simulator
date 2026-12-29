@@ -3,25 +3,31 @@ extends Node3D
 ## Regenschauer: Alle paar Minuten zieht einer durch, danach trocknet der Hof langsam ab.
 ## Himmel, Asphalt und Lichtstrahlen lesen die Stärke selbst (rain und wet in project.godot).
 
-const FIRST := Vector2(150, 260)
-const PAUSE := Vector2(280, 520)
-const LENGTH := Vector2(75, 125)
+const FIRST := Balance.RAIN_FIRST
+const PAUSE := Balance.RAIN_PAUSE
+const LENGTH := Balance.RAIN_LENGTH
 ## Sekunden, bis ein Schauer voll da ist, der Hof nass ist und wieder trocken.
 const GATHER := 14.0
 const SOAK := 20.0
 const DRY := 100.0
-## Solange es richtig regnet, zahlt jeder Auftrag mehr.
-const PAY := 1.25
+const PAY := Balance.RAIN_PAY
 ## So viele Meter weit tragen Räder und Sohlen das Wasser in die Halle.
 const WET_WAY := 16.0
 const WET_STEP := 0.3
 const FOOT_STEP := 0.68
-const DROPS := 11000
-const GREY := Color(0.4, 0.44, 0.49)
+const DROPS := 14000
+## So lange ziehen Wolken auf oder ab, und wie dicht sie zwischen zwei Schauern stehen können.
+const DRIFT := 60.0
+const COVERS: Array[float] = [0.0, 0.0, 0.35, 0.75]
 
 ## Stärke des Regens und Nässe des Hofs, je 0 bis 1.
 var rain := 0.0
 var wet := 0.0
+## Wolkendecke ohne Regen, 0 bis 1, und wohin sie zieht.
+var clouds := 0.0
+var cover := 0.0
+## Licht zur Uhrzeit; hier meldet sich die Uhr an: daylight.minutes = …
+var daylight: Daylight
 
 var _game: Game
 ## Fahrzeug oder Spieler -> [Meter, die noch nass sind, letzte Punkte je Rad]
@@ -32,14 +38,13 @@ var _raining := false
 var _left := randf_range(FIRST.x, FIRST.y)
 var _drops := MeshInstance3D.new()
 var _look := ShaderMaterial.new()
-var _sound := AudioStreamPlayer.new()
-## Regenstärke, bei der die Spiegelbilder aufgenommen sind.
-var _mirrored := 0.0
-var _shown := Vector2(-1, -1)
+var _shown := Vector3(-1, -1, -1)
 
 
 func _init(game: Game) -> void:
 	_game = game
+	daylight = Daylight.new(game)
+	add_child(daylight)
 
 
 func _ready() -> void:
@@ -54,9 +59,6 @@ func _ready() -> void:
 	_drops.custom_aabb = AABB(Vector3(-500, -500, -500), Vector3(1000, 1000, 1000))
 	_drops.visible = false
 	add_child(_drops)
-	_sound.stream = Noises.stream(&"rain")
-	_sound.bus = &"Welt"
-	add_child(_sound)
 	_show()
 
 
@@ -64,6 +66,7 @@ func _exit_tree() -> void:
 	# Die Stoffe und Werte überleben den Umzug, das Wetter nicht.
 	rain = 0.0
 	wet = 0.0
+	clouds = 0.0
 	_show()
 
 
@@ -76,16 +79,16 @@ func _process(delta: float) -> void:
 			pour()
 	rain = move_toward(rain, 1.0 if _raining else 0.0, delta / GATHER)
 	wet = move_toward(wet, 1.0 if rain > 0.2 else 0.0, delta / (SOAK if rain > 0.2 else DRY))
-	if _shown != Vector2(rain, wet):
+	clouds = move_toward(clouds, cover, delta / DRIFT)
+	if _shown != Vector3(rain, wet, clouds):
 		_show()
 	# Beim Laden einmal zeigen, sonst ruckelt der erste Schauer.
 	_drops.visible = rain > 0.0 or _game.warm_up
 	if rain > 0.0:
 		_cover()
-	_hear()
 	if _paying != (factor() > 1.0):
 		_paying = not _paying
-		_game.message.emit("Regen: Alle bestellen von zu Hause. +25 % auf jeden Auftrag" if _paying else "Der Regen hat aufgehört")
+		_game.message.emit("Regen: +25 % je Auftrag" if _paying else "Regen vorbei")
 
 
 func _physics_process(_delta: float) -> void:
@@ -105,7 +108,10 @@ func _physics_process(_delta: float) -> void:
 
 ## Was auf dem nassen Hof war, zieht drinnen eine Spur, bis es trocken gelaufen ist.
 func _carry_in(who: Node3D, at: Vector3, points: Array[Vector3]) -> void:
-	if not _game.hall.floor_rect().has_point(Vector2(at.x, at.z)):
+	# Der Flur am Eingang ist trocken, aber die Sohlen sind es dort noch nicht.
+	if Entrance.covers(at):
+		return
+	if not _game.hall.room_rect().has_point(Vector2(at.x, at.z)):
 		if wet > 0.3:
 			_soaked[who] = [WET_WAY, points]
 		else:
@@ -155,31 +161,22 @@ func pour() -> void:
 
 func clear_up() -> void:
 	_raining = false
+	cover = COVERS.pick_random() if daylight.minutes != Daylight.NO_CLOCK else 0.0
 	_left = randf_range(PAUSE.x, PAUSE.y)
 
 
 func _show() -> void:
-	_shown = Vector2(rain, wet)
+	_shown = Vector3(rain, wet, clouds)
 	RenderingServer.global_shader_parameter_set(&"rain", rain)
 	RenderingServer.global_shader_parameter_set(&"wet", wet)
-	# Hinter den Wolken ist die Sonne fast weg und nicht mehr warm.
-	var sun := _game.sun()
-	sun.light_energy = Site.value("sun_light") * (1.0 - 0.93 * smoothstep(0.0, 0.8, rain))
-	sun.light_color = Site.color("sun").lerp(Color(0.8, 0.88, 1.0), smoothstep(0.0, 0.8, rain))
-	var fog := Site.color("fog")
-	_game.environment().fog_light_color = fog.lerp(GREY * clampf(fog.get_luminance() * 2.0, 0.0, 1.0), rain * 0.8)
-	# Die Spiegelbilder vom Hof entstehen nur einmal, es sei denn, ihre Kamera bewegt sich.
-	# Sie folgen in groben Schritten, denn jedes neue Bild kostet.
-	if is_inside_tree() and (absf(rain - _mirrored) >= 0.25 or (rain != _mirrored and rain in [0.0, 1.0])):
-		_mirrored = rain
-		for probe: ReflectionProbe in get_tree().get_nodes_in_group("sky_probes"):
-			probe.position.y += 0.01 if fmod(probe.position.y, 1.0) < 0.005 else -0.01
+	daylight.show_weather(rain, clouds)
 
 
 ## Trocken bleibt es in beiden Hallen und unter den Planen der Lkw am Tor.
 func _cover() -> void:
-	var hall := _game.hall.floor_rect()
+	var hall := _game.hall.room_rect()
 	var roofs := PackedVector4Array([Vector4(hall.position.x - 0.3, hall.position.y - 0.4, hall.end.x + 0.3, hall.end.y + 0.3)])
+	roofs.append_array(PackedVector4Array(Entrance.roofs()))
 	var wing := _game.wing_rect()
 	if wing.has_area():
 		roofs.append(Vector4(wing.position.x, wing.position.y, wing.end.x, wing.end.y))
@@ -191,23 +188,12 @@ func _cover() -> void:
 	_look.set_shader_parameter("roofs", roofs)
 
 
-## Draußen rauscht es, unter dem Dach trommelt es gedämpft, hoch oben ist es leise.
-func _hear() -> void:
-	if rain <= 0.0:
-		if _sound.playing:
-			_sound.stop()
-		return
-	var eye := _game.player.rig.camera.global_position
-	var hall := _game.hall.floor_rect().grow(-1.0)
-	var near := Vector2(clampf(eye.x, hall.position.x, hall.end.x), clampf(eye.z, hall.position.y, hall.end.y))
-	var outside := smoothstep(0.0, 3.0, near.distance_to(Vector2(eye.x, eye.z)))
-	_sound.volume_db = linear_to_db(rain * lerpf(0.09, 0.22, outside) * lerpf(1.0, 0.35, smoothstep(8.0, 40.0, eye.y)))
-	_sound.pitch_scale = lerpf(0.6, 1.0, outside)
-	if not _sound.playing:
-		_sound.play()
+static var _thread_mesh: ArrayMesh
 
 
 static func _threads() -> ArrayMesh:
+	if _thread_mesh:
+		return _thread_mesh
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 7
 	var tool := SurfaceTool.new()
@@ -220,4 +206,5 @@ static func _threads() -> ArrayMesh:
 			tool.set_uv2(chance)
 			tool.add_vertex(seat)
 	tool.index()
-	return tool.commit()
+	_thread_mesh = tool.commit()
+	return _thread_mesh

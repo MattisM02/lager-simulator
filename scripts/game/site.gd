@@ -83,6 +83,7 @@ static func glass(clear: float, power: float) -> ShaderMaterial:
 	var look := ShaderMaterial.new()
 	look.shader = load("res://assets/shaders/sky_glass.gdshader")
 	look.set_shader_parameter("panorama", load("res://assets/textures/sky.hdr"))
+	look.set_shader_parameter("land", load("res://assets/textures/land.png"))
 	look.set_shader_parameter("tint", value("sky"))
 	look.set_shader_parameter("warmth", value("warmth"))
 	look.set_shader_parameter("milk", color("glass"))
@@ -92,13 +93,19 @@ static func glass(clear: float, power: float) -> ShaderMaterial:
 	return look
 
 
+## Dunst über der Wiese und am Horizont. Beide müssen gleich sein, sonst sieht man vom Luftbild aus den Rand.
+static func set_haze(environment: Environment, tone: Color) -> void:
+	environment.fog_light_color = tone
+	RenderingServer.global_shader_parameter_set(&"haze", tone.srgb_to_linear())
+
+
 ## Himmel und Sonnen für die Tageszeit des Standorts.
 static func light(environment: Environment, day: Light3D, sun: Light3D) -> void:
 	var sky: ShaderMaterial = environment.sky.sky_material
 	sky.set_shader_parameter("tint", value("sky"))
 	sky.set_shader_parameter("warmth", value("warmth"))
 	sky.set_shader_parameter("stars", value("stars"))
-	environment.fog_light_color = color("fog")
+	set_haze(environment, color("fog"))
 	day.light_color = color("day")
 	day.light_energy = value("day_light")
 	# Das Grundlicht steht für die Hallenbeleuchtung. Nachts reicht es nicht bis auf den Hof.
@@ -109,11 +116,11 @@ static func light(environment: Environment, day: Light3D, sun: Light3D) -> void:
 
 
 static func title(index := current) -> String:
-	return LIST[index % LIST.size()].name
+	return Words.of(LIST[index % LIST.size()].name)
 
 
 static func star_gain(stars: int) -> String:
-	return "+%d %%" % roundi(Progress.STAR_BONUS * stars * 100.0)
+	return Words.of("+%d %%") % roundi(Progress.STAR_BONUS * stars * 100.0)
 
 
 ## Foto des Standorts, aufgenommen mit tools/postcards.gd.
