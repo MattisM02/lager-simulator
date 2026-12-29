@@ -816,14 +816,17 @@ func test_handling_called_jack_comes_beside_you() -> void:
 			await _press(pad, KEY_C, JOY_BUTTON_DPAD_UP)
 			check(_game.summon.state != Summon.STANDS and jack.pilot != null, "kein Aufbruch (Gamepad %s)" % pad)
 			var fastest := 0.0
+			var heard := false
 			for i in 1500:
 				await physics_frames(1)
 				fastest = maxf(fastest, absf(jack.speed))
+				heard = heard or jack.sounds.alone.playing and not jack.sounds.motor.playing
 				if _game.summon.state == Summon.STANDS:
 					break
 			var away := jack.load_point().distance_to(_player.global_position)
 			check(_game.summon.state == Summon.STANDS and away < 2.3 and away > 0.9, "von %s: hält %.1f m neben einem" % [start, away])
 			check(touched[0] == 0 and jack.load_pallet.crates.size() == 6, "stößt an")
+			check(heard, "klingt unterwegs wie mit Fahrer")
 			check(fastest < jack.max_forward * 0.85 and fastest > 0.8, "fährt %.1f m/s" % fastest)
 			check(_player.global_position.distance_to(FREE) < 0.1, "schiebt einen weg")
 			jack.jolted.disconnect(note)

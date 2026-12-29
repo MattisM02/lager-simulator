@@ -2106,6 +2106,7 @@ func _show_packed(pallet: Pallet) -> void:
 			pallet.evened = even
 			text = tr("Lage voll!  +%s\n%s") % [Ui.euro(_tip(Balance.LAYER_PAY)), text]
 			_run_wave(pallet.global_position, 0.0, Color(0.35, 1.0, 0.5), 3.0, 0.5)
+			Noises.play(self, &"layer_full", pallet.global_position)
 	var color := Color(0.98, 0.98, 0.95)
 	if order.matches(pallet):
 		text = tr("Komplett! Ab zu WA %d") % (order.lane + 1)

@@ -9,6 +9,8 @@ const PLATE := 6.0
 const HORN_REACH := 12.0
 
 var motor: AudioStreamPlayer3D
+## Der BT, wenn er von allein kommt: leiser als mit Fahrer, aber unverwechselbar.
+var alone: AudioStreamPlayer3D
 var freewheel: AudioStreamPlayer3D
 var squeal: AudioStreamPlayer3D
 var pump: AudioStreamPlayer3D
@@ -47,6 +49,8 @@ func _ready() -> void:
 	_roll_wet = Noises.loop(self, &"roll_wet")
 	if _vehicle.has_motor:
 		motor = Noises.loop(self, &"scrub_motor" if _vehicle is Scrubber else &"motor")
+		if _vehicle is PalletJack:
+			alone = Noises.loop(self, &"jack_drive")
 	else:
 		freewheel = Noises.loop(self, &"freewheel")
 	if _vehicle.has_fork:
@@ -98,7 +102,11 @@ func _process(delta: float) -> void:
 	if motor:
 		# Der Ton folgt der Drehzahl, die Lautstärke vor allem der Kraft.
 		motor.pitch_scale = _vehicle.hum_pitch * lerpf(0.35, 0.85, pace)
-		Noises.set_level(motor, minf(pace * 4.0, 1.0) * clampf(0.3 + 0.25 * pace + (0.45 + 0.15 * weight) * _effort, 0.0, 1.0))
+		var hum := minf(pace * 4.0, 1.0) * clampf(0.3 + 0.25 * pace + (0.45 + 0.15 * weight) * _effort, 0.0, 1.0)
+		Noises.set_level(motor, 0.0 if alone and _vehicle.pilot else hum)
+		if alone:
+			alone.pitch_scale = lerpf(0.8, 1.1, pace)
+			Noises.set_level(alone, minf(pace * 4.0, 1.0) * lerpf(0.6, 1.0, pace) if _vehicle.pilot else 0.0)
 	else:
 		# Der Freilauf klickt nur, wenn gerade niemand tritt.
 		freewheel.pitch_scale = lerpf(0.35, 1.3, pace)

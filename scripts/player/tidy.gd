@@ -99,9 +99,10 @@ func nearest_bin() -> Node3D:
 func empty_into(bin: Node3D) -> void:
 	var from := _sack.global_transform
 	var count := scraps.size()
+	var clinks := scraps.any(func(good: StringName) -> bool: return PackNoises.material(good) in [&"glas", &"kasten"])
 	fill([])
 	Pad.rumble(0.5, 0.12)
-	Noises.play(_player.get_parent(), &"bin_throw", bin.global_position)
+	Noises.play(_player.get_parent(), &"bin_glass" if clinks else &"bin_throw", bin.global_position)
 	var thrown := MeshInstance3D.new()
 	thrown.mesh = _sack.mesh
 	thrown.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF

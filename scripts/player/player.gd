@@ -467,8 +467,8 @@ func _pick_up(thing: Node3D) -> void:
 		return
 	Pad.rumble(0.35, 0.09)
 	var from: Transform3D = thing.frame()
-	Noises.play(get_parent(), &"crate", from.origin)
 	var broken := Tidy.is_broken(thing)
+	Noises.play(get_parent(), &"sweep" if broken else &"crate", from.origin)
 	if broken:
 		tidy.toss_in(thing)
 		return
