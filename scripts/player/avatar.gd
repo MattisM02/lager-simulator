@@ -5,6 +5,10 @@ extends Node3D
 const FOLDER := "res://assets/characters/worker/"
 ## Ab diesem Tempo wird aus Gehen Laufen.
 const RUN_FROM := 2.4
+## So hoch über der Unterkante einer Kiste sitzt der Griff.
+const GRIP_UP := 0.08
+## So weit steht der Körper aus den eigenen Augen zurück, wenn er Packungen seitlich hält: geradeaus, und mehr je Radiant nach unten.
+const HUG := Vector2(0.08, 0.08)
 ## [ab Stufe von „Leichte Schuhe“, Farbe]
 const SHOES := [[1, Color(0.04, 0.2, 0.75)], [4, Color(0.75, 0.04, 0.03)], [7, Color(0.95, 0.6, 0.08)]]
 const GLOW_FROM := 6
@@ -39,6 +43,8 @@ var _agree := 0.0
 var _model: Node3D
 var _pace := 0.0
 var _heading := 0.0
+## Hält Packungen seitlich statt Kisten am Griff.
+var hugs := false
 var _carry_hands: Array[Node3D] = []
 ## Hände über dem Kopf, und wie lange noch gejubelt wird.
 var _cheer_hands: Array[Node3D] = []
@@ -218,10 +224,10 @@ func equip(shoes: int, harness: int, level: int) -> void:
 
 
 ## Wo die Kisten gerade sind, im Raum der Figur: Die linke Hand hält die untere,
-## die rechte ist an der Kiste bei right.
-func hold(lowest: Vector3, right: Vector3) -> void:
-	_carry_hands[0].position = lowest + Vector3(-0.29, 0.08, 0.06)
-	_carry_hands[1].position = right + Vector3(0.29, 0.08, 0.06)
+## die rechte ist an der Kiste bei right. half: halbe Breite dessen, was sie halten.
+func hold(lowest: Vector3, right: Vector3, half: float) -> void:
+	_carry_hands[0].position = lowest + Vector3(-half, GRIP_UP, 0.06)
+	_carry_hands[1].position = right + Vector3(half, GRIP_UP, 0.06)
 
 
 func _hold_cup() -> void:
@@ -443,6 +449,9 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	# Innen sitzt die Kamera in den Augen, also etwas vor dem Hals.
 	# Beim Blick nach unten rückt der Körper zurück, sonst sieht man in den Kragen.
 	_model.position.z = 0.13 + 0.2 * maxf(0.0, -pitch) if first_person else 0.0
+	# Mit Packungen im Arm bleibt er näher dran, sonst reichen die Hände nicht hin.
+	if first_person and hugs and carrying:
+		_model.position.z = HUG.x + HUG.y * maxf(0.0, -pitch)
 	# Lehnt sich das Auge zurück, geht der Körper halb mit; weiter reichen die Arme nicht.
 	if first_person and vehicle:
 		_model.position.z += maxf(0.0, -vehicle.eye_reach) / 2.0

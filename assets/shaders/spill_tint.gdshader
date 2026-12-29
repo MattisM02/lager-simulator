@@ -10,7 +10,9 @@ uniform float wet = 0.66;
 uniform float tinting = 0.75;
 uniform float darkening = 0.6;
 /** Am Rand trocknet zuerst, was in der Flüssigkeit steckt: ein feiner dunkler Saum. */
-uniform float seam = 0.55;
+uniform float seam = 0.3;
+/** So viel der Tiefe färbt noch ganz am Rand. */
+uniform float shallow = 0.35;
 varying vec2 spot;
 
 void vertex() {
@@ -29,7 +31,9 @@ void fragment() {
 	float bright = max(max(tone.r, max(tone.g, tone.b)), 0.004);
 	vec3 hue = max(tone.rgb / bright, vec3(0.02));
 	float rim = (1.0 - smoothstep(EDGE, EDGE + 0.32, here.r)) * cover.x;
-	float deep = max(here.r, 1.1 * cover.y) / 2.0 + seam * rim * tone.a;
+	// Zum Rand hin läuft die Lache dünn aus, dort scheint der Boden durch.
+	float thin = mix(shallow, 1.0, smoothstep(EDGE, EDGE + 1.6, here.r));
+	float deep = max(here.r * thin, 1.1 * cover.y) / 2.0 + seam * rim * tone.a;
 	vec3 swallowed = -log(hue) * tone.a * tinting - log(bright) * tone.a * tone.a * tone.a * darkening;
 	ALBEDO = mix(vec3(1.0), mix(wet, wet * 0.9, rim) * exp(-swallowed * deep), all);
 }

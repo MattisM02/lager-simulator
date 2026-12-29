@@ -497,6 +497,8 @@ func _show_prompt(text: String, aim := {}) -> void:
 		_prompt_arrow.id = &"haken" if aim.fits else &"hydraulik" if ForkAim.lifts(aim) else &"pfeil"
 		_prompt_arrow.color = Ui.MONEY if aim.fits else Ui.ACCENT
 		_prompt_arrow.turn = 0.0 if aim.fits else ForkAim.turn(aim, _game.player.rig.yaw)
+	# Auch die zweite Taste im Satz heißt so, wie sie auf dem Gerät in der Hand gerade heißt.
+	text = _second_key(text)
 	if text == _prompt_shown:
 		return
 	_prompt_shown = text
@@ -513,6 +515,12 @@ func _show_prompt(text: String, aim := {}) -> void:
 	_prompt_text.visible = _prompt_text.text != ""
 	# Grün, wenn der Handgriff Geld bringt.
 	Ui.tint(_prompt_text, Ui.MONEY if _pays.search(text) else Ui.TEXT)
+
+
+## „E  Mehl abstellen   ·   Q  drehen“: Das Q hinter dem Punkt ist Text, keine Tastenkappe.
+func _second_key(text: String) -> String:
+	var at := text.find("·   Q  ")
+	return text if at < 0 else text.left(at) + "·   %s  " % Pad.cap("Q") + text.substr(at + "·   Q  ".length())
 
 
 ## Vom Rennen steht nirgends etwas: Wer es nach ein paar Wegen nicht gefunden hat, erfährt es einmal.

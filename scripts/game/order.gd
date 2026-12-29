@@ -79,7 +79,7 @@ static func mix(order_number: int, rng: RandomNumberGenerator, sure: StringName,
 
 ## Wie knifflig es ist, wächst mit dem Sortiment und damit mit der Lagerstufe.
 static func stage_for(listed: int) -> Dictionary:
-	var level := 1 + (listed - Balance.FIRST_PACKS) / Balance.PACKS_PER_LEVEL
+	var level := 1 + (listed - Balance.FIRST_PACKS) / Balance.PACKS_PER_LEVEL + int(Stack.strict().level)
 	return Balance.SHELF_STAGES.filter(func(stage: Dictionary) -> bool: return stage.level <= maxi(level, 1)).back()
 
 

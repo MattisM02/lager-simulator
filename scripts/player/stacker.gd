@@ -83,7 +83,7 @@ func aim(on: Pallet, good: StringName, count: int, eye: Vector3, gaze: Vector3, 
 	var key := [on, good, count, next.at.snapped(Vector3.ONE * 0.001), next.turned, stack.pieces.size(), fills]
 	if key != _key:
 		_key = key
-		if fills == null and Stack.rules().assist > 0.0:
+		if fills == null:
 			_assist(stack, next, lines)
 		if fills:
 			stack.pieces.erase(fills)
@@ -233,9 +233,11 @@ static func _snapped(stack: Stack, next: Stack.Piece, spot: Vector2) -> Vector3:
 ## überall und meidet auch Plätze, nach denen der Rest des Auftrags nicht mehr passte.
 func _assist(stack: Stack, next: Stack.Piece, lines: Dictionary) -> void:
 	var wish := next.at
+	# Ist die Säule dort schon voll, verdeckt sie oft die Lücke dahinter: dann sucht die Vorschau weiter.
+	var reach: float = Stack.rules().assist if stack.check(next).why != &"hoch" else Stack.rules().behind
 	var places: Array[Vector3] = []
 	for spot in Stack._spots(Stack.shape(next.good).tile):
-		if spot.distance_to(Vector2(wish.x, wish.z)) <= Stack.rules().assist:
+		if spot.distance_to(Vector2(wish.x, wish.z)) <= reach:
 			places.append(Vector3(spot.x, 0, spot.y))
 	places.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(wish) < b.distance_squared_to(wish))
 	places.push_front(wish)

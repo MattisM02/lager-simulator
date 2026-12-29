@@ -219,22 +219,16 @@ func _on_tile() -> bool:
 ## Zur zuletzt gewählten Kachel oder von dort way Kacheln weiter.
 func _to_tiles(way: int) -> void:
 	# Was es noch nicht gibt, ist unsichtbar und liegt irgendwo unter den anderen.
-	var row := _bar().tiles().filter(func(tile: Control) -> bool: return tile.is_visible_in_tree())
-	row.sort_custom(func(a: Control, b: Control) -> bool: return a.global_position.x < b.global_position.x)
+	var row := _bar().in_order().filter(func(tile: Control) -> bool: return tile.is_visible_in_tree())
 	if row.is_empty():
 		return
 	if not _on_tile():
 		_from = get_viewport().get_mouse_position()
 	_tile = row[clampi(row.find(_tile) + way, 0, row.size() - 1)]
-	# In einer rollenden Leiste kommt die Kachel erst herein, sonst zeigte der Zeiger auf ihren alten Platz.
-	var roll := _tile.get_parent().get_parent() as ScrollContainer
-	var at := _tile.get_global_rect().get_center()
-	if roll:
-		var before := roll.scroll_horizontal
-		roll.ensure_control_visible(_tile)
-		# Die Kacheln rücken erst nach diesem Bild nach.
-		at.x -= (roll.scroll_horizontal - before) * roll.get_global_transform().get_scale().x
-	_point(at)
+	# Waren rollen herein, wenn sie noch außerhalb liegen; erst danach stimmt ihr Ort.
+	if _bar().bring(_tile):
+		await get_tree().process_frame
+	_point(_tile.get_global_rect().get_center())
 
 
 func _to_hall() -> void:
