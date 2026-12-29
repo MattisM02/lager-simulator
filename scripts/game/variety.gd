@@ -208,7 +208,7 @@ func _twins_for(number: int) -> Array[StringName]:
 func offers(number: int, count := 3) -> Array[StringName]:
 	var open: Array[StringName] = []
 	# Kam lange nichts Neues, etwa weil man selbst dort wohnt, wo man zu Gast wäre, rückt der nächste Tag vor.
-	var waited := number >= fresh_day + Balance.NEW_DAY_LATEST
+	var waited := number >= fresh_day + (Balance.NEW_DAY_EARLY.latest if number <= Balance.NEW_DAY_EARLY.until else Balance.NEW_DAY_LATEST)
 	for id: StringName in DAYS:
 		if _is_home(id):
 			continue

@@ -1157,7 +1157,8 @@ func test_handling_called_jack_goes_around_and_stops_for_people() -> void:
 	for x in range(-3, 4):
 		wall.append(_pallet(Vector3(x * 0.9, 0, 2), &"zitronen", 12))
 	await _tap(KEY_T)
-	await _until_it_stands(1800)
+	# Gemessen: rund 1750 Bilder um die Reihe herum.
+	await _until_it_stands(2700)
 	check(jack.load_point().distance_to(_player.global_position) < 2.5, "nicht um die Reihe herum: %s" % jack.global_position)
 	for pallet in wall:
 		pallet.free()

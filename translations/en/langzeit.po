@@ -430,14 +430,8 @@ msgstr "carries nothing"
 msgid "sperrig"
 msgstr "bulky"
 
-msgid "Sonstige ab"
-msgstr "Overflow area"
-
 msgid "Pappresse"
 msgstr "Baler"
-
-msgid "Aktuell"
-msgstr "Promotions"
 
 msgid "Kühle"
 msgstr "Cold store"

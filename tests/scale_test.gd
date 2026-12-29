@@ -142,18 +142,6 @@ func _apart(parts: Array[Control], screen: Rect2, where: String) -> void:
 			check(not mine.intersects(other.get_global_rect()), "%s überdeckt %s bei %s: %s %s" % [parts[i], other, where, mine, other.get_global_rect()])
 
 
-## Vor der Begrüßung tritt alles andere zurück.
-func test_scale_welcome_stands_alone() -> void:
-	await _start()
-	_hud._notices.show_level(5, _game.progress)
-	_hud._welcome.open({"gone": 8040.0, "seconds": 8040.0, "amount": 12345}, 2)
-	await _frames(3)
-	check(not _hud._status.visible and not _hud._orders.visible and not _hud._notices.banner().visible, "Hinter der Begrüßung steht noch etwas")
-	_hud._welcome.hide()
-	await _frames(3)
-	check(_hud._status.visible and _hud._orders.visible and _hud._notices.banner().visible, "Nach der Begrüßung fehlt etwas")
-
-
 ## Was noch nichts bringt, tritt zurück, und was für alle gilt, steht nur einmal da.
 func test_shop_pages_do_not_repeat_themselves() -> void:
 	await _start()

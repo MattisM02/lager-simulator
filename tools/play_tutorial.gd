@@ -11,6 +11,7 @@ var _lazy := 0
 ## Bilder, in denen er dicht vor der Kamera steht, und der kleinste Abstand dabei.
 var _in_view := 0
 var _closest := INF
+var _left := 0.0
 
 
 ## Auf dem Parkplatz und seiner Treppe führt der Wegweiser selbst, das Raster der Halle kennt sie nicht.
@@ -46,13 +47,14 @@ func _run() -> void:
 	var tour := _game.day.tour
 	_game.day.arrive()
 	tour.start()
-	print("Aufträge: %s, vorgepackt: %s" % [_game.orders.map(func(order: Order) -> Dictionary: return order.lines),
-			get_nodes_in_group("pallets").filter(func(pallet: Pallet) -> bool: return pallet.rack == null and pallet.global_position.x > 4.0).map(func(pallet: Pallet) -> Dictionary: return pallet.contents())])
+	print("Aufträge: %s" % [_game.orders.map(func(order: Order) -> Dictionary: return order.lines)])
+	_game.paid.connect(func(amount: int, _at: Vector3, _by_hand: bool) -> void: print("%5.1f s  Lohn %d €, Rest der Frist %.0f s" % [_frame / 60.0, amount, _left]))
 	for i in 60:
 		await physics_frame
 	_most = 0
 	while tour.is_on() and _frame < MOST:
 		_frame += 1
+		_left = _game.rush_order().rush if _game.rush_order() else 0.0
 		if tour.step != _step:
 			_step = tour.step
 			print("%5.1f s  === %s, Matze bei %s" % [_frame / 60.0, Tutorial.STEPS[_step].id, tour.matze.position.snappedf(0.1)])
@@ -62,7 +64,7 @@ func _run() -> void:
 		_lazy -= 1
 		if _lazy > 0:
 			_move(&"")
-		else:
+		elif not _buy_aisle():
 			_play()
 		await _note()
 		await physics_frame
@@ -75,6 +77,32 @@ func _run() -> void:
 		await _listen_to(tour.matze, "nah" in args)
 		await physics_frame
 	quit(1 if tour.is_on() else 0)
+
+
+## Vor Gang 1: absteigen, hingehen, die angezeigte Taste, im Hallenplan bestätigen.
+func _buy_aisle() -> bool:
+	if not _game.day.tour.sells():
+		return false
+	_press -= 1
+	if _press > 0:
+		return true
+	_release()
+	if _hud._shop.is_open:
+		if _frame % 40 == 0:
+			_tap("E", 3)
+	elif _player.vehicle:
+		if absf(_player.vehicle.speed) > 0.2:
+			_move(&"brake")
+		elif _frame % 20 == 0:
+			_tap("E", 3)
+	elif _frame % 20 == 0 and "Gang 1" in _hud._prompt_text.text:
+		_move(&"")
+		_tap(_hud._prompt_key.text, 3)
+	else:
+		var step := _game.day.way()
+		step.sign = DAY_SIGNS[0]
+		_walk(step)
+	return true
 
 
 func _listen_to(matze: Matze, near: bool) -> void:

@@ -315,7 +315,7 @@ func _drive(step: Dictionary) -> void:
 
 
 static func _is_ride(text: String) -> bool:
-	return text.ends_with(" führen") or text.ends_with(" fahren") and not text.ends_with("Hause fahren")
+	return (text.ends_with(" fahren") or text.ends_with(" führen")) and not text.ends_with("Hause fahren")
 
 
 ## Zwischenziele an Türen und Treppen: einfach darauf zugehen. Leuchtet eine Taste, drücken.

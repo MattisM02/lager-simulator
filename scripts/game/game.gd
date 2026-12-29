@@ -92,7 +92,6 @@ const SAVE_INTERVAL := 20.0
 const BIN := Vector3(-39.1, 0, 12.6)
 ## So viele heruntergefallene Griffe bleiben höchstens liegen, die ältesten verschwinden.
 const MOST_FALLEN := 24
-const MAX_AWAY := Balance.MAX_AWAY
 
 ## Tests ohne Fenster brauchen bei gleichem Zufall immer dieselben Aufträge.
 var mixes_ahead := DisplayServer.get_name() != "headless"
@@ -111,8 +110,6 @@ var rack_rows := RackRows.new(self)
 var spills := Spills.new()
 ## Angefangener Meter am Steuer.
 var _driven := 0.0
-## Nach dem Laden: {seconds, amount}, was das Personal inzwischen verdient hat. Sonst leer.
-var away := {}
 var rng := RandomNumberGenerator.new()
 ## Hinter dem Startbild: Alles zeigen, was sonst erst in der Planung oder im Fahrzeug erscheint.
 var warm_up := false
@@ -248,7 +245,6 @@ func _ready() -> void:
 	if not fresh_start:
 		from_save(_saved)
 		rack_rows.count()
-		_pay_absence(Time.get_unix_time_from_system() - float(_saved.time))
 	else:
 		progress.variety.start(rng.randi())
 		progress.from_save(_saved.get("progress", {}))
@@ -1122,9 +1118,10 @@ func _let_staff_work(delta: float) -> void:
 	for order in orders:
 		if order.helper >= 0:
 			# Fertig ist, was wirklich auf der Palette liegt; Tempo und Schulung stecken im Gehen und Greifen.
-			if staff.bodies:
+			if delta < Balance.CREW_SKIPS and staff.bodies:
 				order.work = crew.most_done(order)
 			else:
+				# So viel Zeit auf einmal geht niemand mit: Dann zählt, was in ihr zu schaffen ist.
 				order.work += delta * crew.pace(order.helper) * staff.picker_pace(order.helper) * progress.variety.effect(&"staff") / progress.work_time()
 			if order.work >= 1.0:
 				finished.append(order)
@@ -1308,6 +1305,7 @@ func _ship_by_staff(order: Order) -> void:
 		flow.pack(order, crew.hand_off(order))
 		crew.learn(helper)
 		return
+	crew.hand_off(order)
 	if order.job:
 		jobs.stage_by_staff(order)
 	else:
@@ -1972,6 +1970,12 @@ func free_inbound_slots() -> Array[int]:
 ## Steht die Palette in einer WA-Bahn, wird sie gegen die offenen Aufträge geprüft.
 ## Kleine Prämien für eigene Arbeit, unabhängig vom Auftrag.
 ## Zuschlag für das erreichte Tagesziel.
+## Was die Pappresse für den Karton einer leeren Palette bringt. Ohne Presse nichts.
+func pay_cardboard() -> void:
+	if progress.count(&"presse"):
+		pay_goal(maxi(roundi(Progress.USUAL_PROFIT * progress.income_factor() * Balance.PRESS_PAY), 1))
+
+
 func pay_goal(amount: int) -> void:
 	money += amount
 	report.note(amount)
@@ -2950,6 +2954,8 @@ func _is_built_over(place: Transform3D, old: bool) -> bool:
 	if old:
 		# Fahrwege und Plätze am Tor lagen früher woanders.
 		lanes += Hall.WAYS + [Hall.INBOUND_AREA, Hall.ASIDE_AREA, Areas.STAGING, Areas.SHIPPING]
+	for at in Hall.columns():
+		lanes.append(Rect2(at, Vector2.ZERO).grow(Hall.COLUMN_FOOT / 2))
 	return (Hall.KEPT_CLEAR + lanes).any(func(kept: Rect2) -> bool: return kept.intersects(area))
 
 
@@ -3129,16 +3135,6 @@ func read_save() -> Dictionary:
 		DirAccess.rename_absolute(SAVE_PATH, SaveGuard.spare(SAVE_PATH, ".alt"))
 		return {}
 	return data
-
-
-## In Abwesenheit arbeitet das Personal mit halber Kraft weiter, höchstens MAX_AWAY lang.
-func _pay_absence(seconds: float) -> void:
-	var counted := clampf(seconds, 0.0, MAX_AWAY)
-	var amount := roundi(progress.idle_income() * Balance.AWAY_SHARE * counted)
-	if counted < 60.0 or amount <= 0:
-		return
-	money += amount
-	away = {"gone": seconds, "seconds": counted, "amount": amount}
 
 
 func _add_pallet(crates: Array, at: Transform3D) -> Pallet:

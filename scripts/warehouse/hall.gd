@@ -38,9 +38,13 @@ const ROOF_UNIT_Z := 15.6
 const ROOF_UNIT_STEP := 15.75
 const SKYLIGHTS: Array[float] = [-31.0, -15.0, 1.5, 17.0]
 ## Stützen: x, dazu die erste Reihe und der Abstand in z. Die Halle steht von Anfang an ganz da.
-const COLUMNS: Array[float] = [-24.0, -8.0, 8.0]
-const COLUMN_FROM := -36.0
-const COLUMN_STEP := Areas.ROW_STEP
+## Wer das Raster ändert, ändert es nur hier. Die Reihe bei x 8 steht zwischen den Regalen der Gänge, x gleichmäßig verteilt.
+const COLUMNS: Array[float] = [-16.0, 8.0]
+const COLUMN_FROM := -27.0
+const COLUMN_STEP := 2 * Areas.ROW_STEP
+## Dicke einer Stütze und ihres Sockels.
+const COLUMN := 0.6
+const COLUMN_FOOT := 0.7
 const MAX_SOUTH := 52.0
 ## So weit reicht der Hof nach Norden (x der Torwand), bis vor Halle 2.
 const YARD_END := 50.0
@@ -325,10 +329,28 @@ static func inbound_place(index: int) -> Transform3D:
 	return Transform3D(DOCKS.basis, inbound_slot(index))
 
 
+## Alle Stützen (x, z).
+static func columns() -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	for z in _rows(COLUMN_FROM, COLUMN_STEP):
+		for x in COLUMNS:
+			result.append(Vector2(x, z))
+	return result
+
+
+## Reihen quer durch die Halle im gleichen Abstand, so weit sie reicht.
+static func _rows(from: float, step: float) -> Array[float]:
+	var result: Array[float] = []
+	var z := NORTH + 1.0 + fposmod(from - NORTH - 1.0, step)
+	while z < MAX_SOUTH - 1.0:
+		result.append(z)
+		z += step
+	return result
+
+
 ## Steht an dieser Stelle eine Stütze, mit so viel Luft drumherum?
 static func at_column(x: float, z: float, room := 0.0) -> bool:
-	return absf(fposmod(z - COLUMN_FROM + COLUMN_STEP / 2, COLUMN_STEP) - COLUMN_STEP / 2) < room \
-			and COLUMNS.any(func(column: float) -> bool: return absf(x - column) < room)
+	return columns().any(func(at: Vector2) -> bool: return absf(x - at.x) < room and absf(z - at.y) < room)
 
 
 ## Vor den Ladebahnen und dem Wareneingang steht der Name des Tors auf dem Boden (z an der Torwand).
@@ -1100,15 +1122,17 @@ func _build_columns_and_roof() -> void:
 	var high := Geo.new()
 	var length := MAX_SOUTH - NORTH
 	var middle := (MAX_SOUTH + NORTH) / 2
-	var z := COLUMN_FROM
-	while z < MAX_SOUTH - 1.0:
-		for x in COLUMNS:
-			low.box(white, Vector3(0.45, CUT, 0.45), Vector3(x, CUT / 2, z), Vector3.ZERO, 0.03)
-			low.box(foot, Vector3(0.55, 0.5, 0.55), Vector3(x, 0.25, z), Vector3.ZERO, 0.03)
-			high.box(white, Vector3(0.45, HEIGHT - CUT, 0.45), Vector3(x, (HEIGHT + CUT) / 2, z), Vector3.ZERO, 0.03)
-			_body(Vector3(0.5, HEIGHT, 0.5), Vector3(x, HEIGHT / 2, z))
-		high.box(white, Vector3(EAST - WEST, 0.7, 0.4), Vector3(MIDDLE, HEIGHT - 0.45, z), Vector3.ZERO, 0.03)
-		z += COLUMN_STEP
+	for at in columns():
+		low.box(white, Vector3(COLUMN, CUT, COLUMN), Vector3(at.x, CUT / 2, at.y), Vector3.ZERO, 0.03)
+		low.box(foot, Vector3(COLUMN_FOOT, 0.5, COLUMN_FOOT), Vector3(at.x, 0.25, at.y), Vector3.ZERO, 0.03)
+		high.box(white, Vector3(COLUMN, HEIGHT - CUT, COLUMN), Vector3(at.x, (HEIGHT + CUT) / 2, at.y), Vector3.ZERO, 0.03)
+		_body(Vector3(COLUMN + 0.05, HEIGHT, COLUMN + 0.05), Vector3(at.x, HEIGHT / 2, at.y))
+	# Unterzüge von Stütze zu Stütze tragen auch die Binder dazwischen, die Leuchten hängen gleich darunter.
+	for x in COLUMNS:
+		high.box(white, Vector3(0.5, 0.72, length), Vector3(x, HEIGHT - 0.36, middle), Vector3.ZERO, 0.03)
+	for row in _rows(COLUMN_FROM, Areas.ROW_STEP):
+		var strong := at_column(COLUMNS[0], row, 0.1)
+		high.box(white, Vector3(EAST - WEST, 0.7, 0.55 if strong else 0.35), Vector3(MIDDLE, HEIGHT - 0.45, row), Vector3.ZERO, 0.03)
 	for i in 9:
 		high.box(white, Vector3(0.22, 0.4, length), Vector3(WEST + 3 + i * 7.0, HEIGHT - 0.2, middle))
 	high.box(sheet, Vector3(EAST - WEST, 0.05, length), Vector3(MIDDLE, HEIGHT + 0.1, middle))
@@ -1122,7 +1146,7 @@ func _build_columns_and_roof() -> void:
 	for i in 3:
 		high.rod(pipe, 0.09, Vector3(-5.5 + i * 0.35, HEIGHT - 0.55, NORTH), Vector3(-5.5 + i * 0.35, HEIGHT - 0.55, MAX_SOUTH))
 	high.rod(black_pipe, 0.06, Vector3(9.5, HEIGHT - 0.55, NORTH), Vector3(9.5, HEIGHT - 0.55, MAX_SOUTH))
-	z = NORTH + 2.5
+	var z := NORTH + 2.5
 	while z < MAX_SOUTH - 1.0:
 		for i in LAMP_LINES:
 			high.box(lamp, Vector3(0.1, 0.05, 2.2), Vector3(WEST + (i + 0.5) * LAMP_STEP, HEIGHT - 0.78, z))
@@ -1422,16 +1446,13 @@ func _build_signs() -> void:
 		_floor_text(field[0], Vector3(field[2], 0, area.position.y + rows * Areas.PITCH.y / 2), Lettering.GROUND, FLOOR_INK)
 	# Bereiche an den Stützen
 	var blue := Geo.paint(Site.color("sign"))
-	var row_z := COLUMN_FROM
-	var number := 1
-	while row_z < MAX_SOUTH - 1.0:
-		for i in COLUMNS.size():
-			plates.box(blue, Vector3(0.85, 0.85, 0.5), Vector3(COLUMNS[i], 3.5, row_z), Vector3.ZERO, 0.02)
-			for face: float in [-1.0, 1.0]:
-				_fade(Geo.sign_text(_content, "%s%d" % ["ABC"[i], number],
-						Vector3(COLUMNS[i], 3.5, row_z + face * 0.262), Lettering.HALL, Color.WHITE, 0.0 if face > 0 else 180.0))
-		number += 1
-		row_z += COLUMN_STEP
+	var posts := columns()
+	for i in posts.size():
+		var at := Vector3(posts[i].x, 3.5, posts[i].y)
+		plates.box(blue, Vector3(0.85, 0.85, COLUMN + 0.05), at, Vector3.ZERO, 0.02)
+		for face: float in [-1.0, 1.0]:
+			_fade(Geo.sign_text(_content, "%s%d" % ["ABC"[i % COLUMNS.size()], i / COLUMNS.size() + 1],
+					at + Vector3(0, 0, face * (COLUMN / 2 + 0.037)), Lettering.HALL, Color.WHITE, 0.0 if face > 0 else 180.0))
 	_fade(_indoor(plates.instance(_content, "Signs")))
 
 
@@ -1679,6 +1700,8 @@ func _floor_material() -> ShaderMaterial:
 	_floor_look = result
 	result.set_shader_parameter("polish", _polish)
 	result.shader = load("res://assets/shaders/floor.gdshader")
+	result.set_shader_parameter("columns", Vector4(COLUMNS[-1], COLUMNS[-1] - COLUMNS[0], COLUMN_FROM, COLUMN_STEP))
+	result.set_shader_parameter("column_foot", COLUMN_FOOT / 2)
 	result.set_shader_parameter("detail_diff", load("res://assets/textures/floor_diff.jpg"))
 	result.set_shader_parameter("detail_nor", load("res://assets/textures/floor_nor.jpg"))
 	result.set_shader_parameter("detail_arm", load("res://assets/textures/floor_arm.jpg"))
@@ -1819,19 +1842,16 @@ func _build_props() -> void:
 		_body(Vector3(1.22, height, 0.84), at + Vector3.UP * height / 2)
 	crowd(_content, pallets, Pallet.wood_mesh())
 	# Feuerlöscher an den Stützen
-	var z := COLUMN_FROM
-	while z < MAX_SOUTH - 1.0:
-		for x in COLUMNS:
-			var at := Vector3(x, 0, z + 0.33)
-			geo.cylinder(red, 0.075, 0.42, at + Vector3(0, 1.05, 0))
-			geo.sphere(red, 0.075, at + Vector3(0, 1.26, 0), Vector3(1, 0.6, 1))
-			geo.cylinder(dark, 0.02, 0.1, at + Vector3(0, 1.34, 0))
-			geo.rod(dark, 0.01, at + Vector3(0.02, 1.36, 0), at + Vector3(0.1, 1.05, 0.02))
-			# Gelb-schwarzer Anfahrschutz
-			for stripe in 5:
-				geo.box(dark if stripe % 2 else Geo.paint(Color(1.0, 0.72, 0.03)), Vector3(0.47, 0.12, 0.47),
-						Vector3(x, 0.56 + stripe * 0.12, z), Vector3.ZERO, 0.02)
-		z += COLUMN_STEP
+	for post in columns():
+		var at := Vector3(post.x, 0, post.y + COLUMN / 2 + 0.105)
+		geo.cylinder(red, 0.075, 0.42, at + Vector3(0, 1.05, 0))
+		geo.sphere(red, 0.075, at + Vector3(0, 1.26, 0), Vector3(1, 0.6, 1))
+		geo.cylinder(dark, 0.02, 0.1, at + Vector3(0, 1.34, 0))
+		geo.rod(dark, 0.01, at + Vector3(0.02, 1.36, 0), at + Vector3(0.1, 1.05, 0.02))
+		# Gelb-schwarzer Anfahrschutz
+		for stripe in 5:
+			geo.box(dark if stripe % 2 else Geo.paint(Color(1.0, 0.72, 0.03)), Vector3(COLUMN + 0.02, 0.12, COLUMN + 0.02),
+					Vector3(post.x, 0.56 + stripe * 0.12, post.y), Vector3.ZERO, 0.02)
 	geo.instance(_content, "Props")
 
 

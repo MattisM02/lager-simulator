@@ -1935,10 +1935,8 @@ func test_begun_order_stays_own_on_the_forklift() -> void:
 	pallet.fresh = false
 	jack.grab(pallet)
 	_game.lend_forklift()
-	var fork: Forklift = _group("vehicles").filter(func(each: Vehicle) -> bool: return each is Forklift).front()
-	if fork == null:
-		fork = Forklift.new()
-		_game.add_child(fork)
+	_game.lend_forklift()
+	var fork: Forklift = _group("vehicles").filter(func(each: Vehicle) -> bool: return each is Forklift)[0]
 	_player.enter(fork)
 	await physics_frames(2)
 	check(Guide.own_work(_game).is_empty() and Guide.left_work(_game).get("order") == order, "Der angefangene Auftrag gilt nicht als eigener")
@@ -1993,10 +1991,8 @@ func test_full_inbound_sends_the_forklift_to_store_not_back_to_the_floor() -> vo
 	var begun := Pallet.create(&"chips", 1)
 	begun.fresh = false
 	jack.grab(begun)
-	var fork: Forklift = _group("vehicles").filter(func(each: Vehicle) -> bool: return each is Forklift).front()
-	if fork == null:
-		fork = Forklift.new()
-		_game.add_child(fork)
+	_game.lend_forklift()
+	var fork: Forklift = _group("vehicles").filter(func(each: Vehicle) -> bool: return each is Forklift)[0]
 	for slot in _game.free_inbound_slots():
 		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Hall.inbound_place(slot)).fresh = true
 	var loose := Pallet.create(light, 30)

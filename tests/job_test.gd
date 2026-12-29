@@ -209,8 +209,7 @@ func test_job_staff_leaves_yours_alone_and_counts_in_its_own() -> void:
 	check(next.helper == 0, "Das Personal arbeitet nicht mit")
 	var money := _game.money
 	var there := next.lines.duplicate()
-	next.work = 1.0
-	_game._let_staff_work(0.01)
+	_game._let_staff_work(2.0 * _game.progress.work_time())
 	check(job.staged.size() == 2 and _game.money > money, "Die Palette des Personals zählt nicht (%s)" % there)
 
 

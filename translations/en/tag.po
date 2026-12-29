@@ -508,9 +508,6 @@ msgstr "Too tight for the forklift"
 msgid "Zu eng für die Ameise"
 msgstr "Too tight for the pallet jack"
 
-msgid "\nZu eng für den BT"
-msgstr "\nToo tight for the pallet jack"
-
 msgid "Heute ohne Anstoßen"
 msgstr "No bumps today"
 
