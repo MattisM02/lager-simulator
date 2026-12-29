@@ -48,7 +48,7 @@ const AISLE_WAY := 14.0
 const AISLE_WAY_WIDTH := 8.0
 ## Abstand von Regal zu Regal quer über den Mittelweg: Sie zählen als eine Reihe.
 const ACROSS := AISLE_WAY_WIDTH + 0.3 + Store.LENGTH
-## Abstand der Doppelreihen, gleich dem der Stützen.
+## Abstand der Doppelreihen und der Dachbinder; an jeder zweiten Reihe steht eine Stütze.
 const ROW_STEP := 9.0
 ## So viel Platz bleibt mindestens zwischen zwei Regalreihen: vier Ameisen nebeneinander.
 const AISLE_GAP := 4.8
@@ -87,7 +87,7 @@ static func zone_at(at: Vector2) -> StringName:
 const TITLES := {&"gang_1": "Gang 1", &"obst": "Obst", &"gang_2": "Gang 2", &"aktuell": "Aktuell", &"kuehle": "Kühle"}
 
 
-## Plätze für Regale in einem Gang: Doppelreihen Rücken an Rücken auf den Stützenreihen, je zwei Regale links und
+## Plätze für Regale in einem Gang: Doppelreihen Rücken an Rücken, Stützen in der Lücke dazwischen, je zwei Regale links und
 ## rechts vom Mittelweg bis an die Wand. Dazwischen bleiben knapp 6 m. Von Süden nach Norden, die nächsten zuerst.
 static func rack_spots(zone: StringName) -> Array[Vector3]:
 	const HALF_ROW := 0.45 + Rack.DEPTH
