@@ -373,6 +373,11 @@ func _ask_move(asking: bool) -> void:
 
 
 ## Auch diese Seite nimmt genau den Platz der Karten ein.
+## Öffnet gleich bei den Meilensteinen, für die Andenken im Büro.
+func show_milestones() -> void:
+	_show_page(1)
+
+
 func _show_page(page: int) -> void:
 	if page > 0 and _page == 0:
 		_seat_pages()

@@ -137,6 +137,9 @@ func _ready() -> void:
 	_meeting.toggled.connect(_update_menu)
 	_game.day.stepped.connect(_hear_day)
 	_game.day.board_used.connect(toggle_shop)
+	_game.day.trophies_used.connect(func() -> void:
+		toggle_shop()
+		_shop.show_milestones())
 	_pause = PauseMenu.new(_game)
 	_root.add_child(_pause)
 	var photo := Photo.new(self)
@@ -192,7 +195,7 @@ func show_message(text: String) -> void:
 
 ## Klang zu den Schritten des Tages.
 func _hear_day(what: StringName) -> void:
-	_sounds.play({&"umziehen": &"open", &"stempeln": &"precise", &"ausstempeln": &"precise", &"feierabend": &"goal", &"heimfahrt": &"close", &"ansage": &"goal"}[what])
+	_sounds.play({&"umziehen": &"open", &"stempeln": &"precise", &"ausstempeln": &"precise", &"feierabend": &"goal", &"heimfahrt": &"close", &"ansage": &"goal", &"funk": &"goal"}[what])
 
 
 func toggle_shop() -> void:

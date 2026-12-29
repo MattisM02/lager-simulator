@@ -666,3 +666,51 @@ func _key(key: Key, pressed: bool) -> void:
 	event.pressed = pressed
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
+
+
+func test_the_radio_changes_the_focus_once_and_counts_from_there() -> void:
+	await _start()
+	_day.arrive()
+	_begin()
+	_day.focus = &"tempo"
+	_game.progress.stats[&"clean"] = _game.progress.stat(&"clean") + 9
+	_day.minutes = (Balance.DAY_START + Balance.DAY_END) / 2.0
+	await _stand(Office.RADIO + Vector3.UP * 0.02)
+	check(_day.use(), "Am Funkgerät geht nichts")
+	var view := (_game.get_node("Hud") as Hud)._meeting
+	check(view.is_open and view.ids[view.picked] == &"tempo", "Die laufende Ansage ist nicht vorgewählt")
+	view._waited = 1.0
+	view.choose(view.ids.find(&"tempo"))
+	check(not view.is_open and _day.can_radio(), "Wer nichts ändert, hat schon gefunkt")
+	_day.use()
+	view._waited = 1.0
+	view.choose(view.ids.find(&"sorgfalt"))
+	check(_day.focus == &"sorgfalt" and _game.progress.variety.focus == Briefing.FOCUS[&"sorgfalt"].effects, "Die neue Ansage wirkt nicht")
+	check(_day.reached_goal() == 0, "Was vorher geschafft war, zählt für das neue Ziel: %d" % _day.reached_goal())
+	check(_day.goal >= 1 and _day.goal <= Briefing.target(&"sorgfalt", {}), "Ziel %d" % _day.goal)
+	check(not _day.can_radio(), "Zweimal am Tag gefunkt")
+	var saved := _day.to_save()
+	_day.radioed = false
+	_day.from_save(saved)
+	check(_day.radioed and _day.focus == &"sorgfalt" and _day.reached_goal() == 0, "Der Funkspruch fehlt im Spielstand")
+	_day.arrive()
+	check(not _day.radioed and _day.goal_from == 0, "Am nächsten Tag gilt es nicht neu")
+
+
+func test_trophies_follow_the_milestones() -> void:
+	await _start()
+	_day.arrive()
+	_begin()
+	var shown: Trophies = _game.find_child("Trophies", true, false)
+	check(shown != null and shown.get_child_count() == Progress.MILESTONES.size(), "Nicht für jeden Meilenstein ein Platz")
+	var before := (shown.get_node("crates") as MeshInstance3D).get_aabb().size.y
+	_game.progress.stats[&"crates"] = 100000
+	_game.progress.check_milestones()
+	await physics_frames(2)
+	check((shown.get_node("crates") as MeshInstance3D).get_aabb().size.y > before + 0.05, "Nach dem Meilenstein steht nichts auf dem Sockel")
+	check(Trophies.metal_of(0) == 0 and Trophies.metal_of(20) == Trophies.METALS.size() - 1, "Metall je Stufe")
+	await _stand(Office.TROPHIES + Vector3(0, 0.02, 0.8))
+	check(_day.use(), "Vor den Andenken geht nichts")
+	await physics_frames(4)
+	check((_game.get_node("Hud") as Hud)._shop._page == 1, "Es öffnen sich nicht die Meilensteine")
+

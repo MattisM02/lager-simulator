@@ -856,3 +856,6 @@ msgstr "from level %d"
 
 msgid "%d kaufbar"
 msgstr "%d available"
+
+msgid "Wareneingang voll: %s holen und einlagern"
+msgstr "Goods in is full: get the %s and store"

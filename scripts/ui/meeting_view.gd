@@ -21,6 +21,7 @@ var _title: Label
 var _cards: HBoxContainer
 var _rings: Array[Panel] = []
 var _second := false
+var _radio := false
 var _waited := 0.0
 
 
@@ -49,6 +50,7 @@ func _init(game: Game) -> void:
 	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Ansagen"
 	hide()
 	_meeting.opened.connect(open)
+	game.day.radio_used.connect(open_radio)
 
 
 func open() -> void:
@@ -57,6 +59,23 @@ func open() -> void:
 	ids = Briefing.days(_game.progress.variety, _game.day.season())
 	_title.text = "Was steht heute an?"
 	_fill()
+	show()
+	_panel.modulate.a = 0.0
+	create_tween().tween_property(_panel, "modulate:a", 1.0, 0.2)
+	toggled.emit()
+
+
+## Über Funk: nur die Ansage, die laufende ist vorgewählt und lässt alles, wie es ist.
+func open_radio() -> void:
+	is_open = true
+	_second = true
+	_radio = true
+	ids = Briefing.focuses(_game.day.number, _game.crew.members().size())
+	if _game.day.focus not in ids:
+		ids[-1] = _game.day.focus
+	_title.text = "Neue Ansage für heute?"
+	_fill()
+	_pick(ids.find(_game.day.focus))
 	show()
 	_panel.modulate.a = 0.0
 	create_tween().tween_property(_panel, "modulate:a", 1.0, 0.2)
@@ -92,6 +111,13 @@ func choose(index: int) -> void:
 		return
 	is_open = false
 	hide()
+	if _radio:
+		_radio = false
+		if ids[index] != _game.day.focus:
+			_game.day.change_focus(ids[index])
+			_meeting.answer(ids[index])
+		toggled.emit()
+		return
 	_meeting.choose_focus(ids[index])
 	_game.day.open_shift(_meeting.choice, ids[index])
 	toggled.emit()

@@ -474,3 +474,12 @@ msgstr "The train driver honks back"
 
 msgid "Danke!"
 msgstr "Thank you!"
+
+msgid "E  Ansage ändern"
+msgstr "E  Change focus"
+
+msgid "Heute schon gefunkt"
+msgstr "Already radioed today"
+
+msgid "Neue Ansage für heute?"
+msgstr "New focus for today?"
