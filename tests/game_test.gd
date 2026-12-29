@@ -6810,7 +6810,7 @@ func test_hud_plan_bar_marks_what_is_too_expensive() -> void:
 	_game.money = 100000
 	await _frames(12)
 	check(not lift._dear, "bleibt als zu teuer markiert")
-	check(lift.get_global_rect().is_equal_approx(before), "Knopf hat sich bewegt")
+	check(lift.get_global_rect().is_equal_approx(before), "Knopf hat sich bewegt: %s, vorher %s" % [lift.get_global_rect(), before])
 	check_fits(hud._plan)
 
 

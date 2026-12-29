@@ -673,3 +673,6 @@ msgstr "The cold store wall is here"
 
 msgid "Spielstand unvollständig geladen: Der alte bleibt, gesichert wird nicht"
 msgstr "Save only partly loaded: the old one stays, nothing is being saved"
+
+msgid "Gerät kaufen"
+msgstr "Buy equipment"

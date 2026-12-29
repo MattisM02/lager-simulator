@@ -172,3 +172,52 @@ func test_flow_packed_order_waits_for_transport() -> void:
 	var card := hud._orders.cards()[0]
 	card.show_order(order, 100, {}, {}, true, &"", false, false)
 	check(card._load.visible and card._pack_sign.id == &"unterwegs" and card._packs.text == "", "Transport nicht zu sehen")
+
+
+## Dem Fahrer fehlt sein Gerät: Die Zeile verkauft es, danach ist der Knopf weg.
+func test_flow_staff_page_sells_missing_gear() -> void:
+	var hud := await _start(false)
+	_game.progress.level = 8
+	_game.progress.owned[&"gang"] = 1
+	_game.money = 50000
+	check(_game.staff.hire(&"fahrer_stapler"), "Lässt sich nicht einstellen")
+	_game.staff.gear[&"stapler"] = 0
+	await physics_frames(60)
+	hud.toggle_shop()
+	hud._shop._show_page(Shop.STAFF)
+	var row := hud._shop._staff._rows[&"fahrer_stapler"]
+	check(row.gear.text == Ui.euro(_game.staff.price_of_gear(&"stapler")) and not row.gear.disabled, "Kein Gerät im Angebot: „%s“ %s" % [row.gear.text, row.post])
+	row.gear.pressed.emit()
+	check(int(_game.staff.gear[&"stapler"]) == 1, "Gerät nicht gekauft")
+	await physics_frames(60)
+	hud._shop._show_page(Shop.STAFF)
+	check(row.gear.disabled and row.gear.modulate.a == 0.0, "Knopf bleibt stehen")
+	check_fits(hud._shop)
+
+
+## Ein Spielstand lädt vollständig, samt Einteilung. Auch einer von früher, der noch keine kennt.
+func test_flow_saved_staff_comes_back() -> void:
+	await _start(false)
+	_game.progress.level = 8
+	_game.progress.owned[&"gang"] = 1
+	_game.money = 50000
+	_game.staff.hire(&"kommi_hand")
+	_game.staff.hire(&"fahrer_stapler")
+	var data: Dictionary = bytes_to_var(var_to_bytes(_game.to_save()))
+	var names := _game.staff.people().map(func(one: Dictionary) -> String: return one.name)
+	var pallets := get_tree().get_nodes_in_group("pallets").size()
+	for old: bool in [false, true]:
+		if old:
+			data.erase("staff")
+		_game.free()
+		await get_tree().process_frame
+		var again: Game = load("res://scenes/main.tscn").instantiate()
+		again._saved = data.duplicate(true)
+		_game = again
+		add_child(again)
+		again.player.capture_mouse = false
+		await physics_frames(20)
+		check(get_tree().get_nodes_in_group("pallets").size() == pallets, "Paletten: %d statt %d" % [get_tree().get_nodes_in_group("pallets").size(), pallets])
+		check(again.staff.people().size() == 2, "Belegschaft: %s" % [again.staff.people()])
+		if not old:
+			check(again.staff.people().map(func(one: Dictionary) -> String: return one.name) == names, "Andere Leute als vorher")
