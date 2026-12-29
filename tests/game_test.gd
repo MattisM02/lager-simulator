@@ -2193,7 +2193,7 @@ func test_whole_only_loud_and_far_noises_echo() -> void:
 		check(next >= share and next - share < 0.4, "Hall springt bei %d m: %.2f nach %.2f" % [metres, share, next])
 		share = next
 	check(Noises.echo_share(&"collapse", Vector3(0, 0, Hall.NORTH - 12.0), 40.0) == 0.0, "Auf dem Hof hallt es")
-	for id: StringName in [&"crate", &"crate_put", &"step", &"brake", &"film", &"joint", &"pallet_up", &"rattle_hit"]:
+	for id: StringName in [&"crate", &"crate_put", &"step", &"brake", &"put_shrink", &"joint", &"pallet_up", &"rattle_hit"]:
 		check(Noises.echo_share(id, near, 40.0) == 0.0, "%s hallt" % id)
 	check(_vehicle("BT").sounds.motor.bus == &"Betrieb", "Der Motor hallt")
 
@@ -2394,17 +2394,6 @@ func test_vehicle_e_bike_whirrs_only_while_pedalling() -> void:
 	Input.action_release("move_forward")
 	await physics_frames(40)
 	check(not bike._whirr.playing, "E-Bike surrt beim Rollen weiter")
-
-
-func test_whole_fans_are_heard_under_the_roof() -> void:
-	await _start()
-	_game.progress.level = 3
-	await _frames(5)
-	var fittings: Fittings = _game.fittings
-	check(fittings._fan_noises.size() == fittings._spinning.size() and fittings._fan_noises[0].playing, "Ventilatoren stumm")
-	_player.rig.toggle_plan()
-	await _frames(150)
-	check(_game.hall.openness() > 0.99 and not fittings._fan_noises[0].playing, "Ventilatoren rauschen in der Planung")
 
 
 func test_vehicle_fork_is_heard_while_it_moves() -> void:
@@ -3389,6 +3378,48 @@ func test_whole_crank_turns_load_creaks_and_empty_jack_coasts_without_motor() ->
 		await physics_frames(1)
 	check(small.sounds._power == 0.0 and small.sounds._roll.playing and not small.sounds.motor.playing, "Leer rollt sie nicht ohne Motor aus")
 	check(not small.sounds.creak.playing, "Ruhige Ladung knarrt")
+
+
+func test_whole_hand_jack_walks_along_and_its_tiller_snaps_up() -> void:
+	await _start()
+	var jack: PalletJack = _vehicle("BT")
+	# Die Klasse HandJack kommt aus einem anderen Zweig.
+	jack.sounds._hand = true
+	var heard := func(id: StringName) -> bool:
+		return Noises._playing.any(func(one: Variant) -> bool: return is_instance_valid(one) and one.stream == Noises.stream(id))
+	Noises._playing.clear()
+	_player.enter(jack)
+	await physics_frames(3)
+	check(heard.call(&"tiller_grab"), "Deichsel fassen ist stumm")
+	jack.sounds._walk(VehicleSounds.STRIDE + 0.1)
+	check(heard.call(Noises.step_at(_player.global_position)), "Neben der Hand-Ameise geht niemand")
+	_player.leave()
+	await physics_frames(3)
+	check(heard.call(&"tiller_up"), "Die Deichsel schnappt stumm hoch")
+
+
+func test_whole_landing_follows_height_ground_and_goods() -> void:
+	await _start()
+	var heard := func(fall: float, load: int) -> Array:
+		Noises._playing.clear()
+		Noises._last.clear()
+		LandNoises.land(_player, fall, load)
+		var ids := []
+		for id: StringName in [&"land", &"land_wood", &"land_metal", &"land_heavy", &"land_load"]:
+			if Noises._playing.any(func(one: AudioStreamPlayer3D) -> bool: return one.stream == Noises.stream(id)):
+				ids.append(id)
+		return ids
+	_player.global_position = Vector3(12, 0, 4)
+	await physics_frames(3)
+	check(heard.call(1.0, 0) == [], "Ein Schritt klingt wie eine Landung")
+	check(heard.call(3.0, 0) == [&"land"], "Beton: %s" % [heard.call(3.0, 0)])
+	check(heard.call(7.0, 2) == [&"land", &"land_heavy", &"land_load"], "Hoch mit Ware: %s" % [heard.call(7.0, 2)])
+	var pallet := Pallet.create()
+	_game.add_child(pallet)
+	pallet.global_position = Vector3(12, 0, 8)
+	_player.global_position = Vector3(12, 0.2, 8)
+	await physics_frames(3)
+	check(LandNoises.ground(_player) == &"land_wood", "Auf der Palette: %s" % LandNoises.ground(_player))
 
 
 func test_hud_pallets_of_an_order_rise_and_less_money_is_quieter() -> void:

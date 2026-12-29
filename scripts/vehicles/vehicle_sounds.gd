@@ -12,6 +12,14 @@ const SMALL := {"motor": &"motor", "roll": &"roll", "pump": &"fork", "joint": &"
 		"load": &"rattle_hit", "honk": &"honk"}
 const BIG := {"motor": &"bt_motor", "roll": &"bt_roll", "pump": &"bt_pump", "joint": &"bt_joint", "brake": &"bt_brake", "empty": &"bt_fork",
 		"load": &"bt_thud", "honk": &"bt_honk"}
+## Startgerät, bei dem man nebenher geht: läuft stundenlang mit, deshalb dunkel und leise.
+const HAND := {"motor": &"hj_motor", "roll": &"hj_roll", "pump": &"hj_pump", "joint": &"joint", "brake": &"brake", "empty": &"clank",
+		"load": &"rattle_hit", "honk": &"honk"}
+## Zwischen Ameise und BT, die Schere hebt zwei Paletten.
+const TWIN := {"motor": &"motor", "roll": &"roll", "pump": &"tj_pump", "joint": &"joint", "brake": &"brake", "empty": &"clank",
+		"load": &"rattle_hit", "honk": &"honk"}
+## Schrittlänge neben der Hand-Ameise in m
+const STRIDE := 0.8
 ## Aufsteigen: Sekunden nach dem Losgehen, Geräusch
 const BOARDING := [[0.0, &"bt_step"], [0.4, &"bt_step"], [0.85, &"bt_seat"], [1.5, &"bt_on"]]
 const LEAVING := [[0.0, &"bt_off"], [0.35, &"bt_step"], [0.75, &"bt_step"]]
@@ -40,6 +48,9 @@ var sway := 0.0
 var _vehicle: Vehicle
 var _big := false
 var _kit := SMALL
+var _hand := false
+var _twin := false
+var _walked := 0.0
 var _had_driver := false
 ## Abgesprungen, das Gerät rollt noch: 1 = der Motor zieht, 0 = es rollt ohne Strom aus.
 var _loose := false
@@ -71,8 +82,12 @@ var _on_bridge: Array[bool] = [false, false]
 
 func _init(vehicle: Vehicle) -> void:
 	_vehicle = vehicle
-	_big = vehicle is LongJack
-	_kit = BIG if _big else SMALL
+	# Am Namen, damit die Klänge auch ohne diese Geräte laufen.
+	var kind := (vehicle.get_script() as Script).get_global_name()
+	_hand = kind == &"HandJack"
+	_twin = kind == &"TwinJack"
+	_big = vehicle is LongJack and not _twin
+	_kit = HAND if _hand else TWIN if _twin else BIG if _big else SMALL
 
 
 func _ready() -> void:
@@ -88,7 +103,7 @@ func _ready() -> void:
 		freewheel = Noises.loop(self, &"freewheel")
 	if _vehicle.has_fork:
 		pump = Noises.loop(self, _kit.pump)
-		sink = Noises.loop(self, &"sink")
+		sink = Noises.loop(self, &"tj_sink" if _twin else &"sink")
 		rattle = Noises.loop(self, &"rattle")
 		creak = Noises.loop(self, &"load_sway")
 	if _big:
@@ -111,6 +126,10 @@ func _physics_process(delta: float) -> void:
 		_loose = not _had_driver
 		if _big:
 			_climb(BOARDING if _had_driver else LEAVING)
+		elif _hand:
+			Noises.play(self, &"tiller_grab" if _had_driver else &"tiller_up", global_position + Vector3.UP)
+	if _hand and _had_driver:
+		_walk(speed * delta)
 	if speed < 0.02 or _vehicle.pilot:
 		_loose = false
 	_power = move_toward(_power, 0.0 if _loose else 1.0, delta * 4.0)
@@ -131,7 +150,7 @@ func _physics_process(delta: float) -> void:
 	elif speed < 0.02 and _rolled_fast:
 		_rolled_fast = false
 		if _vehicle.has_motor:
-			Noises.play(self, _kit.brake, global_position)
+			Noises.play(self, _kit.brake, global_position, -8.0 if _hand else 0.0)
 	if _vehicle.has_fork:
 		_hear_fork(delta)
 
@@ -149,7 +168,7 @@ func _process(delta: float) -> void:
 	_rough = move_toward(_rough, 0.0 if Noises.indoors(global_position) else 1.0, delta * 4.0)
 	# Schwer beladen rollt es tiefer und satter; Fahrradreifen hört man kaum.
 	var loud := minf(pow(pace, 0.8), 1.0) * lerpf(0.7, 1.0, weight) * (1.0 if _vehicle.has_motor else 0.3)
-	var pitch := lerpf(0.72, 1.08, pace) * lerpf(1.0, 0.9, weight)
+	var pitch := lerpf(0.72, 1.08, pace) * lerpf(1.0, 0.9, weight) * (0.93 if _twin else 1.0)
 	_roll.pitch_scale = pitch
 	_roll_out.pitch_scale = pitch
 	Noises.set_level(_roll, loud * sqrt(1.0 - _rough))
@@ -157,7 +176,7 @@ func _process(delta: float) -> void:
 	Noises.set_level(_roll_wet, minf(pow(pace, 1.4), 1.0) * _rough * Noises.wet)
 	if motor:
 		# Der Ton folgt der Drehzahl, die Lautstärke vor allem der Kraft.
-		motor.pitch_scale = _vehicle.hum_pitch * lerpf(0.35, 0.85, pace)
+		motor.pitch_scale = _vehicle.hum_pitch * lerpf(0.35, 0.85, pace) * (lerpf(0.94, 0.86, weight) if _twin else 1.0)
 		var hum := minf(pace * 4.0, 1.0) * clampf(0.3 + 0.25 * pace + (0.45 + 0.15 * weight) * _effort, 0.0, 1.0)
 		if _big:
 			hum = maxf(hum, 0.14 * _awake)
@@ -223,12 +242,21 @@ func _climb(steps: Array) -> void:
 		tween.tween_callback(func() -> void: Noises.play(self, one[1], global_position + Vector3.UP * 0.6))
 
 
-## 0 = leer, 1 = volle Palette, beim BT drei volle
+## Wer die Hand-Ameise führt, geht nebenher.
+func _walk(way: float) -> void:
+	_walked += way
+	if _walked > STRIDE:
+		_walked = 0.0
+		var at := _vehicle.driver.global_position
+		Noises.play(self, Noises.step_at(at), at, -2.0)
+
+
+## 0 = leer, 1 = volle Palette, beim BT drei volle, bei der langen Ameise zwei
 func _weight() -> float:
 	var crates := 0
 	for pallet in _vehicle.loads():
 		crates += pallet.crates.size()
-	return minf(float(crates) / Pallet.MAX_CRATES / (LongJack.PLACES if _big else 1), 1.0)
+	return minf(float(crates) / Pallet.MAX_CRATES / (LongJack.PLACES if _big else 2 if _twin else 1), 1.0)
 
 
 ## Heben ist Pumpe, Senken nur Öl, das zurückströmt. Am Anschlag schlägt der Mast an.
@@ -240,7 +268,7 @@ func _hear_fork(delta: float) -> void:
 	_lifting = move_toward(_lifting, 1.0 if moves and step > 0.0 else 0.0, delta * 9.0)
 	_sinking = move_toward(_sinking, 1.0 if moves and step < 0.0 else 0.0, delta * 9.0)
 	if stopped and (is_zero_approx(_last_fork) or is_equal_approx(_last_fork, _vehicle.fork_max)):
-		Noises.play(self, &"clank", _vehicle.load_point(), -4.0)
+		Noises.play(self, &"tj_stop" if _twin else &"clank", _vehicle.load_point(), -12.0 if _hand else -4.0)
 
 
 ## Jede Achse schlägt einzeln in die Fuge, unbeladen klappert die Gabel dazu.
@@ -282,9 +310,12 @@ func _cross_joints(speed: float) -> void:
 		if speed < 0.3 or not Noises.indoors(at):
 			continue
 		var pace := minf(speed / 4.0, 1.0)
-		var soft := 0.0 if _vehicle.has_motor else -10.0
+		var soft := -7.0 if _hand else 0.0 if _vehicle.has_motor else -10.0
 		Noises.play(self, _kit.joint, at, lerpf(-9.0, 0.0, pace) + 2.0 * _weight() + soft, lerpf(0.9, 1.08, pace))
 		if i == 0 and _vehicle.has_fork and _vehicle.load_pallet == null:
-			Noises.play(self, _kit.empty, _vehicle.load_point(), lerpf(-20.0, -8.0, pace), 1.0 if _big else 1.4)
+			Noises.play(self, _kit.empty, _vehicle.load_point(), lerpf(-20.0, -8.0, pace) + soft, 1.0 if _big else 1.4)
 		elif i == 0 and _weight() > 0.0:
-			Noises.play(self, _kit.load, _vehicle.load_point(), lerpf(-14.0, 0.0, pace) + 4.0 * (_weight() - 1.0))
+			Noises.play(self, _kit.load, _vehicle.load_point(), lerpf(-14.0, 0.0, pace) + 4.0 * (_weight() - 1.0) + soft)
+			# Zwei Paletten: Darunter setzt sich auch der Rahmen.
+			if _twin and _vehicle.loads().size() > 1:
+				Noises.play(self, &"bt_thud", _vehicle.load_point(), lerpf(-20.0, -8.0, pace), 1.12)
