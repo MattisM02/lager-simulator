@@ -65,14 +65,20 @@ const WORKBENCH := Vector3(20.1, 0, 43.4)
 ## Öffnung vom Flur in der Ostwand (Mitte z).
 const ENTRY := 24.5
 
-## Was erst durch Ausbau dazukommt, in der Reihenfolge des Freischaltens. Alles Übrige ist von Anfang an offen.
-const ZONES := {&"gang_1": AISLE_1, &"obst": FRUIT, &"gang_2": AISLE_2, &"aktuell": PROMO, &"kuehle": COOL}
+## Ganze Bereiche, in der Reihenfolge des Freischaltens.
+const ROOMS := {&"gang_1": AISLE_1, &"obst": FRUIT, &"gang_2": AISLE_2, &"aktuell": PROMO, &"kuehle": COOL}
+## Was davon erst durch Ausbau dazukommt. Alles Übrige ist von Anfang an offen: Am ersten Tag stehen schon Obst im
+## Westen seiner Fläche und die ersten Regale am Südende von Gang 1.
+const ZONES := {&"gang_1": Rect2(4.0, -22.0, 20.0, 17.5), &"obst": Rect2(-8.0, -12.0, 12.0, 22.0),
+		&"gang_2": AISLE_2, &"aktuell": PROMO, &"kuehle": COOL}
+## Womit ein Bereich gekauft wird (Balance.ZONES) und mit der wievielten Stufe.
+const BOUGHT_AS := {&"gang_1": [&"gang", 1], &"obst": [&"obst", 1], &"gang_2": [&"gang", 2], &"aktuell": [&"aktuell", 1], &"kuehle": [&"kuehle", 1]}
 
 
 ## Bereich, in dem diese Stelle liegt, oder &"" für offene Fläche.
 static func zone_at(at: Vector2) -> StringName:
-	for zone: StringName in ZONES:
-		if (ZONES[zone] as Rect2).has_point(at):
+	for zone: StringName in ROOMS:
+		if (ROOMS[zone] as Rect2).has_point(at):
 			return zone
 	return &""
 
@@ -86,7 +92,7 @@ const TITLES := {&"gang_1": "Gang 1", &"obst": "Obst", &"gang_2": "Gang 2", &"ak
 static func rack_spots(zone: StringName) -> Array[Vector3]:
 	const HALF_ROW := 0.45 + Rack.DEPTH
 	var result: Array[Vector3] = []
-	var area: Rect2 = ZONES[zone]
+	var area: Rect2 = ROOMS[zone]
 	var row := floorf((area.end.y - HALF_ROW) / ROW_STEP) * ROW_STEP
 	while row - HALF_ROW > area.position.y:
 		for back: float in [1.0, -1.0]:
