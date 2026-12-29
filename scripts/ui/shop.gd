@@ -68,6 +68,7 @@ var _rate: Label
 var _skills: SkillPage
 ## Kopf und Rand bleiben stehen; was darunter nicht ins Bild passt, lässt sich schieben.
 var _scroll: ScrollContainer
+var _glide: Glide
 var _content: VBoxContainer
 var _confirm: MoveConfirm
 var _hint_action: Label
@@ -163,6 +164,7 @@ func _init(game: Game) -> void:
 	var frame := MarginContainer.new()
 	rows.add_child(frame)
 	frame.add_child(_scroll)
+	_glide = Glide.new(_scroll, STEP, false)
 	frame.add_child(More.new(_scroll))
 	_content = Ui.column(_scroll, 14)
 	_content.minimum_size_changed.connect(_fit)
@@ -211,7 +213,7 @@ func open() -> void:
 	_skills.clear()
 	refresh()
 	choose(_best if _best != &"" else chosen() if chosen() != &"" else Progress.UPGRADES.keys()[0])
-	_scroll.scroll_vertical = 0
+	_glide.jump(0)
 	_fit()
 	_skills.tree.overview(true)
 	# Bei großer Schrift passen in die Übersicht keine Namen: Dann beginnt es gleich beim Bereich.
@@ -316,7 +318,7 @@ func _show_page(page: int) -> void:
 	_let_go()
 	_ask_move(false)
 	_page = page
-	_scroll.scroll_vertical = 0
+	_glide.jump(0)
 	_milestones.visible = page == 1
 	_bonuses.visible = page == 2
 	_collection.visible = page == 3
@@ -388,7 +390,7 @@ func take_key(event: InputEvent) -> bool:
 	if _page > 0:
 		for action: String in ["move_forward", "ui_up", "move_back", "ui_down"]:
 			if _scroll.clip_contents and event.is_action_pressed(action, true):
-				_scroll.scroll_vertical += STEP * (-1 if action in ["move_forward", "ui_up"] else 1)
+				_glide.move(-1 if action in ["move_forward", "ui_up"] else 1)
 				return true
 		return false
 	var ways := {"ui_left": Vector2.LEFT, "ui_right": Vector2.RIGHT, "ui_up": Vector2.UP, "ui_down": Vector2.DOWN}

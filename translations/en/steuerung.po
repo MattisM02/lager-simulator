@@ -85,6 +85,9 @@ msgstr "Take advice"
 msgid "Ansicht"
 msgstr "View"
 
+msgid "Seite im Laden"
+msgstr "Shop page"
+
 msgid "Hinweise in Worten"
 msgstr "Hints in words"
 

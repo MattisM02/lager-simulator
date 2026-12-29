@@ -577,7 +577,7 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			if event.pressed:
-				var near := clampf(zoom * (1.12 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1 / 1.12), FURTHEST, NEAREST)
+				var near := clampf(zoom * (pow(1.12, (event.factor if event.factor > 0.0 else 1.0) * (1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else -1))), FURTHEST, NEAREST)
 				# Was unter dem Zeiger liegt, bleibt dort.
 				var off: Vector2 = event.position - size / 2
 				_glide_to(_look + off / zoom - off / near, near, true)

@@ -1880,13 +1880,15 @@ func test_plan_orders_can_be_taken_back() -> void:
 	var tile: PlanBar.Tile = hud._plan._goods[&"aepfel"]
 	var place := tile.get_global_rect()
 	_game.money = 1000
+	tile.mouse_entered.emit()
 	var pallets := _pallets().size()
 	check(not _game.take_back(&"aepfel"), "Ohne Bestellung gibt es Geld zurück")
 	check(_game.order_goods(&"aepfel") and _game.order_goods(&"aepfel"), "Bestellung abgelehnt")
 	await _frames(20)
 	check("Rechtsklick" in texts_of(tile) and "+ 56" in texts_of(tile), "Kachel sagt nichts: %s" % texts_of(tile))
-	var font := tile._sub.get_theme_font("font")
-	check(font.get_string_size(tile._sub.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tile._sub.get_theme_font_size("font_size")).x <= tile._sub.size.x, "Text zu breit")
+	for label: Label in [tile._title, tile._sub]:
+		check(label.get_theme_font("font").get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x <= label.size.x, "Text zu breit: %s" % label.text)
+	check("+%s" % Ui.euro(tile.price) == tile._sub.text, "Sagt nicht, was es zurückgibt: %s" % tile._sub.text)
 	check(tile.get_global_rect() == place, "Kachel springt")
 	var event := InputEventMouseButton.new()
 	event.button_index = MOUSE_BUTTON_RIGHT
@@ -6265,7 +6267,9 @@ func test_plan_number_keys_press_the_tiles() -> void:
 	var row := bar.in_order()
 	check(row.size() == bar.tiles().size(), "Nicht jede Kachel hat ihren Platz in der Reihe")
 	for i in row.size() - 1:
-		check(row[i].global_position.x < row[i + 1].global_position.x, "Kachel %d steht nicht links von der nächsten" % i)
+		var one: Rect2 = row[i].get_global_rect()
+		var next: Rect2 = row[i + 1].get_global_rect()
+		check(one.end.x <= next.position.x or (one.position.x == next.position.x and one.end.y <= next.position.y), "Kachel %d steht weder links von noch über der nächsten" % i)
 	_tap(KEY_1)
 	check(planner.tool == &"regal", "Die 1 nimmt kein Regal in die Hand")
 	_tap(KEY_1)
@@ -6969,10 +6973,12 @@ func test_hud_celebrates_level_and_goal() -> void:
 	check_fits(banner)
 	# Oben, nicht mitten im Bild, wo man beim Fahren hinsieht.
 	check(banner.get_global_rect().end.y < screen.size.y * 0.25, "Banner verdeckt die Bildmitte: %s" % banner.get_global_rect())
+	# Der Vorgänger war nur fürs Banner da; er würde sonst gleich das nächste Ziel mit abhaken.
+	_game.progress.owned.erase(&"vertraege")
 	_game.progress.stats[&"shipped"] = 1
 	var money := _game.money
 	await _frames(4)
-	check(_game.money == money + 150, "Ziel nicht ausgezahlt")
+	check(_game.money == money + 150, "Ziel zahlt %d statt 150" % (_game.money - money))
 	for i in 5:
 		hud.show_message("Meldung %d" % i)
 	hud.show_message("Meldung 0")

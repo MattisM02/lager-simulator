@@ -465,9 +465,6 @@ msgstr[1] "%s more crates"
 msgid "Zurück: B"
 msgstr "Undo: B"
 
-msgid "Rechtsklick: weg"
-msgstr "Right-click: undo"
-
 msgid "kommt"
 msgstr "coming"
 
