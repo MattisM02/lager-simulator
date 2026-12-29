@@ -421,7 +421,7 @@ func _numbers() -> Dictionary:
 		# Rückt in Zehnerschritten vor und stimmt darum genau im Augenblick des Wechsels.
 		&"clock": floorf(_game._clock / 10.0) * 10.0,
 		&"money": _game.money, &"demand": _game.demand, &"tour": _game.tour, &"south": _game.hall.south,
-		&"phase": [_game.day.phase, _game.day.number, _game.day.focus, _game.day.goal], &"round": _net.together.shared(), &"plans": _net.plans.shared(), &"parcels": _game.parcels.shared(), &"easy": Stack.easy,
+		&"phase": [_game.day.phase, _game.day.number, _game.day.focus, _game.day.goal], &"round": _net.together.shared(), &"plans": _net.plans.shared(), &"parcels": _game.parcels.shared(), &"coming": _game.shared_deliveries(), &"easy": Stack.easy,
 		&"shards": Shards.to_save(_game.spills), &"rain": _game.weather._raining,
 		&"orders": _game.orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(),
 				order.quirks.map(func(quirk: Quirk) -> Array: return [quirk.id, quirk.grade]), order.helper, order.gripped, order.rush > 0.0]),

@@ -1599,6 +1599,26 @@ func seconds_until(slot: int) -> float:
 	return 0.0
 
 
+## Bestelltes für die Gäste: [Stellplatz, Ware, Sekunden bis zum Tor].
+func shared_deliveries() -> Array:
+	return _reserved.keys().map(func(slot: int) -> Array: return [slot, _reserved[slot], ceili(seconds_until(slot))])
+
+
+## Beim Gast: Die Zeit läuft hier weiter, ausgeladen wird beim Host.
+func follow_deliveries(now: Array) -> void:
+	var known := {}
+	for delivery in _coming:
+		known[[delivery.slot, delivery.good]] = delivery
+	_coming.clear()
+	_reserved.clear()
+	for entry: Array in now:
+		_reserved[entry[0]] = entry[1]
+		var delivery: Dictionary = known.get([entry[0], entry[1]], {})
+		if delivery.is_empty():
+			delivery = {"good": entry[1], "slot": entry[0], "paid": 0, "timer": get_tree().create_timer(maxf(entry[2], 0.01), false, true), "by_hand": false}
+		_coming.append(delivery)
+
+
 func free_inbound_slots() -> Array[int]:
 	var area := AABB(Hall.inbound_slot(0), Vector3.ZERO)
 	for slot in Report.INBOUND_SLOTS:

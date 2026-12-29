@@ -661,6 +661,8 @@ func _fit_game(keys: Array, first: bool) -> void:
 				_net.together.follow(now)
 			&"plans":
 				_net.plans.follow(now)
+			&"coming":
+				_game.follow_deliveries(now)
 			&"parcels":
 				_game.parcels.follow(now)
 			&"easy":

@@ -942,6 +942,10 @@ func test_net_guests_suggest_goods_calls_and_the_radio() -> void:
 	await _ask(ada, &"suggest", [&"halle", &""])
 	check(PlansTogether.who(&"ware", &"aepfel") == [ada.number] and PlansTogether.who(&"halle") == [ada.number] and asks.size() == 2 and _game.money == 100000, "Vorschläge: %s" % [asks])
 	check(_game.order_goods(&"aepfel") and PlansTogether.who(&"ware", &"aepfel").is_empty(), "Bestellt, Vorschlag bleibt")
+	check(await _until(ada, func() -> bool: return ada.truth[&"game"].get(&"coming", []).any(func(entry: Array) -> bool: return entry[1] == &"aepfel")), "Gäste erfahren nichts von der Bestellung")
+	var before := _game.crates_coming(&"aepfel")
+	_game.follow_deliveries(_game.shared_deliveries())
+	check(_game.is_on_the_way(&"aepfel") and _game.crates_coming(&"aepfel") == before, "Beim Gast ist nichts unterwegs")
 	_game.progress.stats[&"shipped"] = Game.CALL_AFTER
 	_game.call_left = 0.0
 	_game.orders.clear()

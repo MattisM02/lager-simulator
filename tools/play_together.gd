@@ -433,6 +433,7 @@ func _day_host(session: NetSession, ada: int) -> void:
 	await create_timer(0.5).timeout
 	await _snap("planung")
 	_game.money = 5000
+	_expect(_game.order_goods(&"aepfel"), "Host bestellt")
 	# Mit echter Eingabe: Maus links ja, rechts nein, am Gamepad A und B.
 	for how: Array in [[MOUSE_BUTTON_LEFT, true, "Linksklick"], [MOUSE_BUTTON_RIGHT, false, "Rechtsklick"], [JOY_BUTTON_A, true, "A"], [JOY_BUTTON_B, false, "B"]]:
 		_expect(await _wait_for(func() -> bool: return not session.plans.plans.is_empty()), "Nächster Vorschlag da")
@@ -534,6 +535,8 @@ func _day_guest(session: NetSession) -> void:
 			await _snap("zeigen")
 			_send(JOY_BUTTON_B if i == 5 else MOUSE_BUTTON_RIGHT, i == 5)
 		_expect(await _wait_for(func() -> bool: return session.plans.plans.is_empty()), "Umriss %d ist weg" % i)
+		if i == 0:
+			_expect(await _wait_for(func() -> bool: return _game.is_on_the_way(&"aepfel") and _game.crates_coming(&"aepfel") > 0), "Sieht, dass die Ware unterwegs ist")
 	await create_timer(0.5).timeout
 	_expect(get_nodes_in_group("stores").size() == racks + 2, "Zwei Regale stehen auch hier")
 	_player.toggle_plan()
@@ -632,7 +635,7 @@ func _work_for(seconds: int) -> void:
 	var reasons := {}
 	var open := 0
 	var frames := 0
-	while Time.get_ticks_msec() - began < seconds * 1000 and _game.day.is_working():
+	while Time.get_ticks_msec() - began < seconds * 1000 and is_instance_valid(_game) and _game.day.is_working():
 		_frame += 1
 		frames += 1
 		_play()
