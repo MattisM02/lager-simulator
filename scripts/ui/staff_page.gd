@@ -106,10 +106,10 @@ class Row extends PanelContainer:
 		plus.text = tr("Stufe %d") % to.level if locked else tr("Voll") if full else "+  " + Ui.euro(to.price)
 		plus.disabled = locked or full or money < to.price
 		if lift == 1 and not locked and not full:
-			# Fehlt für ihn ein Gerät, steht dessen Preis dabei.
+			# Kostet der Wechsel einen Aufpreis, steht er dabei.
 			var cost: int = to.get("move_price", 0)
 			plus.text = "→" if cost == 0 else "→  " + Ui.euro(cost)
-			plus.disabled = false
+			plus.disabled = money < cost
 		elif lift >= 0:
 			plus.disabled = true
 		heads.mouse_default_cursor_shape = CURSOR_POINTING_HAND if to.count > 0 and not to.has("fixed") else CURSOR_ARROW
