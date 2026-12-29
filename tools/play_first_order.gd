@@ -591,7 +591,8 @@ func _drive(step: Dictionary) -> void:
 		_steer_to(_next_point(step.at), false)
 		return
 	# Eine leere Palette, die in einer Ausgabe stand, wollte man eben mitnehmen und nicht wieder hinstellen.
-	var starting: bool = step.good != &"" and vehicle.load_pallet != null and vehicle.load_pallet.crates.is_empty()
+	# Ebenso eine angefangene, solange noch Ware zu holen ist, auch wenn er gerade vor einem Tor steht.
+	var starting: bool = step.good != &"" and vehicle.load_pallet != null and (vehicle.load_pallet.crates.is_empty() or step.sign == &"")
 	# Unterwegs an einer fremden Palette vorbei: Die nimmt niemand mit, nur die gesuchte.
 	var foreign: bool = step.sign == &"palette" and vehicle.fork_task().do == &"pick" and vehicle.fork_task().pallet.global_position.distance_to(step.at) > 0.8
 	# [W] heißt nur weiterfahren, das tut er ohnehin.
