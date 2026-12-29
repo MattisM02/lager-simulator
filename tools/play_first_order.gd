@@ -37,6 +37,10 @@ var _bound := Vector3.INF
 var _last := Vector3.ZERO
 var _press := 0
 var _aside := 0
+var _corner := Vector3.INF
+var _cornered := 0
+var _escape := 0
+var _bend := -0.9
 var _try := -1
 var _idle := 0
 var _side := &"right"
@@ -235,6 +239,7 @@ func _walk(step: Dictionary) -> void:
 			return
 	# Nah dran, aber im Blick liegt etwas anderes: ein paar Schritte zur Seite, wie man es selbst täte.
 	if to.length() < 1.3:
+		_corner = Vector3.INF
 		_idle += 1
 		var swing := _idle % 160 > 80
 		_move(&"back" if swing else &"", (&"left" if _idle % 320 > 160 else &"right") if swing else &"")
@@ -245,6 +250,21 @@ func _walk(step: Dictionary) -> void:
 		_gets_on = 0
 		_tap("X" if _pad else "E", 3)
 		return
+	# Zweieinhalb Sekunden kaum vom Fleck: aus der Ecke zurück, mal links, mal rechts herum, und neu planen.
+	if _escape > 0:
+		_escape -= 1
+		if _escape == 0:
+			_path = PackedVector3Array()
+		_look_to(_player.global_position - to.normalized().rotated(Vector3.UP, _bend) * 3.0 + Vector3.UP * 1.2)
+		_move(&"forward")
+		return
+	if _corner.distance_to(_player.global_position) > 0.4:
+		_corner = _player.global_position
+		_cornered = _frame
+	elif _frame - _cornered > 150:
+		_corner = Vector3.INF
+		_escape = 50
+		_bend = -0.9 if _bend > 0.0 else 0.9
 	var next := _next_point(step.at)
 	if to.length() >= 2.7:
 		_look_to(next + Vector3.UP * 1.2)

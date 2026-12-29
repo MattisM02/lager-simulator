@@ -15,6 +15,13 @@ static func is_glass(good: StringName) -> bool:
 
 
 ## Die eine Bruchregel: Wie wahrscheinlich geht diese Packung bei diesem Aufprall (m/s) kaputt?
+## Wie eine Packung nach so einem Aufprall aussieht, auch wenn nichts ausläuft.
+static func damage(speed: float) -> PackModels.Damage:
+	if speed < Balance.PACK_DENT.x:
+		return PackModels.Damage.WHOLE
+	return PackModels.Damage.DENTED if speed < Balance.PACK_DENT.y else PackModels.Damage.TORN
+
+
 static func chance(good: StringName, speed: float) -> float:
 	if not can_break(good):
 		return 0.0

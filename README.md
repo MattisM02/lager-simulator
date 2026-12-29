@@ -55,7 +55,8 @@ Rundherum:
 - Beim Bauen steht an der Vorschau, warum etwas nicht passt; Flächen, die frei bleiben müssen, sind schraffiert
 - Ein Rahmen zeigt beim Packen die Kiste, um die es geht: grün, wenn der Auftrag sie braucht, rot, wenn nicht
 - Kisten am Boden: überall abstellen und wieder aufheben, je Druck auf E das eine Teil, das man ansieht; vom Fahrzeug aus kommt Bestelltes gleich auf die eigene Palette
-- Werfen: Kisten fliegen je nach Gewicht 2 bis 4 m. Sauber auf dem nächsten Platz der Palette gelandet zählen sie, hart aufgeprallt gehen sie kaputt; Mitarbeiter treten zur Seite
+- Werfen: Kisten fliegen je nach Gewicht 2 bis 4 m. Sauber auf dem nächsten Platz der Palette gelandet zählen sie, hart aufgeprallt gehen sie kaputt; Mitarbeiter treten zur Seite Schweres holt langsamer aus, Punkte zeigen nur den Anfang der Bahn (Zielhilfe aus: keine), Anlauf trägt weiter. Je nach Aufprall ist die Packung verbeult, aufgerissen oder geplatzt.
+- Fahren: Unter Last fährt alles träger, in vollem Einschlag wird jedes Fahrzeug von selbst langsamer. Werte (`curve`, `LOAD_…`) in `balance.gd`
 - Aufräumen: Stück für Stück, Heiles in die Hände, Kaputtes in den Sack an der Hüfte; der ist schnell voll und wird am Behälter mit einem Griff leer. Zeichen darüber sagen, was wohin gehört, und was hinter Regalen landet, rutscht heraus
 - Falsch Gepacktes kommt mit einem Griff wieder heraus, auch wenn es unten im Stapel steckt
 - BT auf Ruf: Ausbau ab Lagerstufe 7, 12 und 17 (6.000, 25.000, 90.000 €), sobald der Tragegurt voll ausgebaut ist. Der zuletzt gefahrene BT kommt samt Palette; in der letzten Stufe fährt er beim Packen mit und mit leeren Händen schon zur nächsten Ware voraus
@@ -113,6 +114,7 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 - Prüfbogen der Oberfläche: misst jeden Baustein in allen Zuständen und vier Auflösungen gegen seine optische Mitte und vergrößert ihn mit Fadenkreuz: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/ui_proof.gd -- <ordner>`
 - Den ersten Auftrag nur nach den Anzeigen spielen lassen, mit Protokoll jeder Anzeige: `godot --path . --audio-driver Dummy --screen 1 --fixed-fps 60 -s res://tools/play_first_order.gd -- <ordner> [pad]`
 - Bedienhilfen messen (Sekunden und Tastendrücke mit und ohne): `godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/measure_handling.gd`
+- Fahrzeuge vergleichen (Tempo, Anfahren, Bremsweg, Kreis, leer und schwer): `godot --headless --audio-driver Dummy --fixed-fps 60 --path . -s res://tools/measure_driving.gd`
 - Einzelne Tests: hinten `-- <Teil des Namens>` anhängen
 - Spielszenen fotografieren: `godot --path . --audio-driver Dummy --screen 1 -s res://tools/tour.gd -- entwuerfe/<ordner>`
 - Grafik vergleichen: `godot --path . --audio-driver Dummy --screen 1 --resolution 1920x1080 -s res://tools/gallery.gd -- entwuerfe/<ordner>` zeigt ein volles Lager aus festen Blickwinkeln und misst je Bild Draw Calls, Dreiecke und Grafikzeit (`stufe=0..2`, `standort=0..4`, `regen=1`, `nur=halle,hof`)

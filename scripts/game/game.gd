@@ -1800,7 +1800,7 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 func land(crate: LooseCrate, velocity: Vector3) -> void:
 	if not is_instance_valid(crate) or crate.is_queued_for_deletion():
 		return
-	Throwing.thud(self, crate, velocity)
+	PackNoises.hit(self, crate.good, crate.global_position, velocity.length())
 	if not Goods.is_pack(crate.good):
 		Throwing.land(self, crate, velocity)
 		return
@@ -1819,6 +1819,7 @@ func land(crate: LooseCrate, velocity: Vector3) -> void:
 		Breakage.pour(foot * Vector3(1, 0, 1), good, 1, Vector3(velocity.x, 0, velocity.z).normalized())
 		_replace(good)
 		return
+	crate.damage = maxi(crate.damage, Breakage.damage(velocity.length()))
 	if pallet == null or not pallet.accepts(good):
 		return
 	var into := pallet.to_local(foot)
@@ -2089,7 +2090,7 @@ func to_save() -> Dictionary:
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(), order.rush]),
 		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "hurt": player.hurt.duplicate(), "scraps": player.tidy.scraps.duplicate(), "guide": guide_on,
-		"lying": _lying(false).map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good, Tidy.is_broken(crate)]),
+		"lying": _lying(false).map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good, Tidy.is_broken(crate), crate.damage if crate is LooseCrate else 0]),
 		"fallen": _lying(true).map(func(heap: Fallen) -> Array: return [heap.good, heap.count, heap.hurt, heap.position, heap.broken, heap.neat]),
 		"call": summon.to_save(),
 		# Wo man steht oder sitzt und wohin man blickt.
@@ -2138,6 +2139,8 @@ func from_save(data: Dictionary) -> void:
 		var crate := LooseCrate.drop(self, entry[1], entry[0])
 		if entry.size() > 2 and entry[2]:
 			crate.crush()
+		if entry.size() > 3:
+			crate.damage = entry[3]
 	player.tidy.fill(data.get("scraps", []))
 	var seats: Array[Vehicle] = []
 	var has_scrubber := false

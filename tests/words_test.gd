@@ -18,6 +18,17 @@ func test_words_nothing_is_missing() -> void:
 	check(stale.is_empty(), "Übersetzt, steht aber nicht mehr im Code: %s" % stale)
 
 
+## Die Namen auf der Seite „Steuerung“ stehen in einer Liste, die tools/words.gd nicht vollständig erkennt.
+func test_words_every_key_has_an_english_name() -> void:
+	var known := ""
+	for file in DirAccess.get_files_at("res://translations/en"):
+		if file.ends_with(".po"):
+			known += FileAccess.get_file_as_string("res://translations/en/" + file)
+	for action: StringName in Keymap.ACTIONS:
+		if action not in Keymap.HIDDEN:
+			check('msgid "%s"' % Keymap.ACTIONS[action][1] in known, "„%s“ fehlt auf Englisch" % Keymap.ACTIONS[action][1])
+
+
 func test_words_fill_in_the_same_values() -> void:
 	var places := RegEx.create_from_string("%[-+0-9.*]*[a-z]|%%|\\n")
 	var entries: Dictionary = _tool.entries()

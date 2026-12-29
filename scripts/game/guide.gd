@@ -169,6 +169,13 @@ static func next_step(game: Game) -> Dictionary:
 	var high := game.sources_of(fetch)
 	if not high.is_empty():
 		return _step(Words.of("%s herunterholen (Gabelstapler)") % Goods.title(fetch), high[0].global_position, 1.0, fetch, &"stapler")
+	for slot: int in game.reserved_slots():
+		if game.reserved_good(slot) == fetch:
+			return _step(Words.of("%s unterwegs") % Goods.title(fetch), Hall.inbound_slot(slot), 1.5, fetch, &"", "kommt")
+	if game.free_inbound_slots().is_empty():
+		var waiting := _nearest(player, player.get_tree().get_nodes_in_group("pallets").filter(func(each: Pallet) -> bool: return each.fresh and each.rack == null))
+		if waiting:
+			return _step("Wareneingang voll: erst einlagern", waiting.global_position, 1.2, &"", &"fach", "voll")
 	var order_more := _step(Words.of("%s fehlen: in der Planung bestellen") % Goods.title(fetch), Vector3.INF, 0.0, fetch, &"", "bestellen")
 	order_more["key"] = "Tab"
 	return order_more

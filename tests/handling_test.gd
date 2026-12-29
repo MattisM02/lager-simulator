@@ -535,6 +535,147 @@ func test_handling_thrown_wine_breaks_and_gets_cleaned_up() -> void:
 	check(Spills.total() < spilled * 0.7 and scrubber.dirty > 0.0, "Maschine wischt nicht: %.2f von %.2f l" % [Spills.total(), spilled])
 
 
+## Beule, Riss, geplatzt: Je härter der Aufprall, desto schlimmer sieht die Packung aus, und so bleibt sie nach dem Laden.
+func test_handling_hard_landings_leave_marks() -> void:
+	await _start()
+	var crate := await _lay(FREE, &"toilettenpapier")
+	var whole := crate._look.mesh
+	_game.land(crate, Vector3(0, -2, 0))
+	check(crate.damage == PackModels.Damage.WHOLE and crate._look.mesh == whole, "sanft aufgesetzt und verbeult")
+	_game.land(crate, Vector3(0, -Balance.PACK_DENT.x - 0.1, 0))
+	check(crate.is_queued_for_deletion() or crate.damage == PackModels.Damage.DENTED and crate._look.mesh != whole, "keine Beule: %d" % crate.damage)
+	crate.free()
+	crate = await _lay(FREE, &"toilettenpapier")
+	crate.damage = PackModels.Damage.TORN
+	_game.land(crate, Vector3(0, -1, 0))
+	check(crate.damage == PackModels.Damage.TORN, "der Riss heilt von selbst")
+	await _restart(_game.to_save())
+	check(_lying().size() == 1 and _lying()[0].damage == PackModels.Damage.TORN, "der Riss ist nach dem Laden weg")
+
+
+## Ausholen: Schweres dauert länger, Punkte zeigen den Anfang der Bahn, und im Lauf fliegt es weiter.
+func test_handling_throw_shows_its_way_and_weight() -> void:
+	await _start()
+	await _stand(FREE)
+	var dots := _player.throwing._dots
+	var powers: Array[float] = []
+	for good: StringName in [&"tee", &"bierkasten"]:
+		_player.carry([good] as Array[StringName])
+		_click(true)
+		await physics_frames(25)
+		powers.append(_player.throwing.power())
+		await get_tree().process_frame
+		check(dots.visible, "keine Flugbahn beim Ausholen")
+		check(_player.rig.strain < -0.5, "der Blick zieht sich nicht zusammen")
+		_player.carried.clear()
+		_player._show_carried()
+		_click(false)
+		await physics_frames(3)
+	check(powers[0] > powers[1] * 1.2, "leicht %.2f, schwer %.2f" % powers)
+	await get_tree().process_frame
+	check(not dots.visible, "Flugbahn bleibt stehen")
+	Settings.change(&"zielhilfe", 0)
+	_player.carry([&"aepfel"] as Array[StringName])
+	_click(true)
+	await physics_frames(25)
+	await get_tree().process_frame
+	check(not dots.visible, "Flugbahn trotz ausgeschalteter Hilfe")
+	Settings.change(&"zielhilfe", 1)
+	_click(false)
+	var still := _player.throwing.push(1.0, 12.0)
+	_player.velocity = Vector3(0, 0, -4)
+	check(_player.throwing.push(1.0, 12.0).z < still.z - 3.0, "der eigene Lauf zählt nicht")
+
+
+## Knapp neben die bestellte Ware geschaut: Gemeint ist trotzdem sie. Ohne Zielhilfe zählt der genaue Blick.
+func test_handling_ordered_goods_win_beside_others() -> void:
+	await _start()
+	_game.orders.resize(1)
+	_game.orders[0].lines = {&"aepfel": 8}
+	_put(_vehicle("BT"), FREE + Vector3(-4, 0, 3), 0.0)
+	_vehicle("BT").grab(Pallet.create())
+	var other := _pallet(FREE + Vector3(-0.45, 0, -1.4), &"gurken", 12)
+	var wanted := _pallet(FREE + Vector3(0.45, 0, -1.4), &"aepfel", 12)
+	await _stand(FREE)
+	_look_at(FREE + Vector3(-0.1, 0.5, -1.2))
+	check(_player.find_target() == wanted, "greift daneben: %s" % _player.prompt())
+	_look_at(FREE + Vector3(-0.6, 0.5, -1.2))
+	check(_player.find_target() == other, "die andere Ware ist nicht mehr zu greifen: %s" % _player.prompt())
+	_look_at(FREE + Vector3(-0.1, 0.5, -1.2))
+	Settings.change(&"zielhilfe", 0)
+	check(_player.find_target() == other, "hilft trotz ausgeschalteter Zielhilfe")
+	Settings.change(&"zielhilfe", 1)
+
+
+## Bestellt heißt warten statt noch einmal bestellen, und bei vollem Wareneingang geht es erst ans Einlagern.
+func test_handling_guide_after_ordering() -> void:
+	await _start()
+	_game.money = 5000
+	_game.orders.resize(1)
+	_game.orders[0].lines = {&"aepfel": 8}
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if &"aepfel" in pallet.crates:
+			pallet.free()
+	var jack := _vehicle("BT")
+	_put(jack, FREE, 0.0)
+	jack.grab(Pallet.create())
+	await _stand(FREE + Vector3(1.5, 0, 0))
+	check(Guide.next_step(_game).get("key", "") == "Tab", "fehlt: %s" % Guide.next_step(_game))
+	check(_game.order_goods(&"aepfel"), "Bestellung abgelehnt")
+	var step := Guide.next_step(_game)
+	check(step.text == "Äpfel unterwegs" and not step.has("key") and step.at.is_finite(), "bestellt: %s" % step)
+	_game._reserved.clear()
+	_game._coming.clear()
+	for slot in _game.free_inbound_slots():
+		_game._add_pallet([&"mehl", &"mehl"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+	step = Guide.next_step(_game)
+	check(step.text == "Wareneingang voll: erst einlagern" and step.at.is_finite(), "voll: %s" % step)
+
+
+## „Q  drehen“ mitten im Hinweis heißt auf dem Gamepad anders.
+func test_handling_second_key_is_named_for_the_pad() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var text := "E  Mehl abstellen   ·   Q  drehen"
+	check(hud._second_key(text) == text, "Tastatur: %s" % hud._second_key(text))
+	_pad(JOY_BUTTON_DPAD_LEFT, true)
+	_pad(JOY_BUTTON_DPAD_LEFT, false)
+	await physics_frames(2)
+	check(Pad.active and "Q" not in hud._second_key(text) and Pad.cap("Q") in hud._second_key(text), "Gamepad: %s" % hud._second_key(text))
+
+
+## Schwere Ladung fährt träger an und bremst länger als leichte, und bei vollem Einschlag wird jedes Fahrzeug von selbst langsamer.
+func test_handling_load_and_curves_are_felt() -> void:
+	await _start()
+	var jack := _vehicle("BT")
+	jack.set_physics_process(false)
+	var speeds: Array[float] = []
+	var stops: Array[float] = []
+	for load: Array in [[&"toilettenpapier", 6], [&"wasser", 40]]:
+		_put(jack, FREE, 0.0)
+		var pallet := _pallet(FREE + Vector3(3, 0, 0), load[0], load[1])
+		jack.grab(pallet)
+		for i in 40:
+			await physics_frames(1)
+			jack.drive(1.0, 0.0, false, 1.0 / 60)
+		speeds.append(jack.speed)
+		_put(jack, FREE, 0.0)
+		jack.speed = 2.0
+		for i in 120:
+			await physics_frames(1)
+			jack.drive(0.0, 0.0, true, 1.0 / 60)
+		stops.append(FREE.distance_to(jack.global_position))
+		jack.load_pallet.free()
+		jack.load_pallet = null
+	check(speeds[0] > speeds[1] + 0.2, "Tempo leicht %.2f, schwer %.2f" % speeds)
+	check(stops[1] > stops[0] * 1.15, "Bremsweg leicht %.2f, schwer %.2f" % stops)
+	_put(jack, FREE, 0.0)
+	for i in 240:
+		await physics_frames(1)
+		jack.drive(1.0, 1.0, false, 1.0 / 60)
+	check(jack.speed < jack.max_forward * (jack.curve + 0.05), "rast mit %.2f durch die Kurve" % jack.speed)
+
+
 func test_handling_staff_steps_aside_for_a_thrown_crate() -> void:
 	await _start()
 	var member := CrewMember.new()
