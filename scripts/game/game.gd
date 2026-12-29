@@ -378,6 +378,8 @@ func _set_up() -> void:
 		_store(racks[0], Store.PER_LEVEL, shelved[0], Goods.per_pallet(shelved[0]))
 	add_vehicle(HandJack.new(), Vector3(4.4, 0, 21.8), 0.0)
 	add_vehicle(Bicycle.new(), Vector3(2.2, 0, 21.4), 0.25)
+	if progress.count(&"gang"):
+		lend_forklift()
 	_add_scrubber()
 	_spawn_inbound(fruit[1] if fruit.size() > 1 else Goods.listed()[1])
 	for i in 2:
@@ -856,8 +858,11 @@ func extend_hall() -> bool:
 	return buy_upgrade(id)
 
 
-## Womit der nächste Bereich gekauft wird, oder &"".
+## Womit der nächste Bereich gekauft wird, oder &"". Was schon zu haben ist, geht vor.
 func next_area() -> StringName:
+	for zone in Hall.ZONE_ORDER:
+		if zone not in hall.open_zones and progress.is_open(Areas.BOUGHT_AS[zone][0]):
+			return Areas.BOUGHT_AS[zone][0]
 	var zone := hall.next_zone()
 	return Areas.BOUGHT_AS[zone][0] if zone else &""
 

@@ -107,7 +107,7 @@ static func _add_frames(geo: Geo) -> void:
 			# Fußplatte mit Ankern und Lochreihe der Ständer
 			geo.box(steel, Vector3(0.16, 0.012, 0.14), Vector3(x, 0.006, z))
 			for hole in 50:
-				geo.box(slot, Vector3(0.022, 0.045, 0.002), Vector3(x, 0.6 + hole * 0.19, z + signf(z) * 0.0405))
+				geo.sheet(slot, Vector2(0.022, 0.045), Vector3(x, 0.6 + hole * 0.19, z + signf(z) * 0.0415), Vector3(0, 0 if z > 0 else 180, 0))
 		for i in 9:
 			var y := 0.5 + i * 1.0
 			var flip := 0.5 if i % 2 == 0 else -0.5
