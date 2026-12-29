@@ -581,9 +581,6 @@ msgstr "Shipping"
 msgid "Abgabe"
 msgstr "Handover"
 
-msgid "Gänge"
-msgstr "Aisles"
-
 msgid "Mehr Regale, mehr Aufträge"
 msgstr "More racks, more orders"
 
@@ -637,3 +634,9 @@ msgstr "−%s a day"
 
 msgid "Lohn am Tag"
 msgstr "Wage per day"
+
+msgid "Gang 1"
+msgstr "Aisle 1"
+
+msgid "Gang 2"
+msgstr "Aisle 2"

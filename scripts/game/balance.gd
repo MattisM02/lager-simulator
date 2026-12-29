@@ -504,16 +504,16 @@ const PRESS_PAY := 0.06
 ## share: Lohn je Arbeitstag als Anteil dessen, was eine Kraft mit Ameise bei voller Auslastung am Tag einbringt. So bleibt der
 ## Lohn über das ganze Spiel gleich spürbar und nie ein Festbetrag, der am Anfang erdrückt und später egal ist.
 ## pace: Tempo beim Kommissionieren gegenüber der Ameise, pallets: Paletten auf einmal.
-## „personal“ ist der Kommissionierer mit Ameise: So heißt er in alten Spielständen.
+## „personal“ ist der Kommissionierer · Ameise: So heißt er in alten Spielständen.
 const ROLES := {
-	&"kommi_hand": {"name": "Kommissionierer mit Hand-Ameise", "base": 500, "growth": 1.7, "max": 4, "level": 2, "share": 0.10, "pace": 0.6, "pallets": 1},
-	&"personal": {"name": "Kommissionierer mit Ameise", "base": 900, "growth": 1.9, "max": 8, "level": 3, "share": 0.20, "pace": 1.0, "pallets": 1},
-	&"kommi_doppel": {"name": "Kommissionierer mit Langer Ameise", "base": 9000, "growth": 1.9, "max": 6, "level": 8, "share": 0.32, "pace": 1.6, "pallets": 2},
+	&"kommi_hand": {"name": "Kommissionierer · Hand-Ameise", "base": 500, "growth": 1.7, "max": 4, "level": 2, "share": 0.10, "pace": 0.6, "pallets": 1},
+	&"personal": {"name": "Kommissionierer · Ameise", "base": 900, "growth": 1.9, "max": 8, "level": 3, "share": 0.20, "pace": 1.0, "pallets": 1},
+	&"kommi_doppel": {"name": "Kommissionierer · Lange Ameise", "base": 9000, "growth": 1.9, "max": 6, "level": 8, "share": 0.32, "pace": 1.6, "pallets": 2},
 	&"fahrer_stapler": {"name": "Gabelstaplerfahrer", "base": 2500, "growth": 2.2, "max": 4, "level": 5, "share": 0.18, "pace": 0.0, "pallets": 1},
 	&"fahrer_bt": {"name": "BT-Fahrer", "base": 4000, "growth": 2.2, "max": 4, "level": 6, "share": 0.18, "pace": 0.0, "pallets": 3},
 	&"kuehl_profi": {"name": "Kühlbereich-Spezialist", "base": 30000, "growth": 2.0, "max": 4, "level": 11, "needs": {&"kuehle": 1}, "share": 0.40, "pace": 1.0, "pallets": 1},
 }
-## Wie viele Kommissionierer mit Ameise jede Stelle der Kette versorgen kann. self: was der Spieler nebenher schafft, solange
+## Wie viele Kommissionierer · Ameise jede Stelle der Kette versorgen kann. self: was der Spieler nebenher schafft, solange
 ## niemand dafür da ist. Die knappste Stelle bestimmt den Durchsatz, und jede ist einmal die knappste.
 const CHAIN := {
 	&"stapler": {"self": 2.0, &"fahrer_stapler": 3.0},
