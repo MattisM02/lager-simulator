@@ -301,6 +301,10 @@ static func roofs() -> Array[Vector4]:
 	return [Vector4(WEST, NORTH - 0.3, EAST + 0.3, SOUTH), Vector4(PORCH.position.x, PORCH.position.y, WEST, SOUTH), Vector4(HOUSE.position.x, SOUTH, EAST + 0.3, HOUSE.end.y)]
 
 
+## So weit sieht man aus der Halle die Einrichtung hinter der Öffnung.
+const THINGS_RANGE := 20.0
+
+
 static func clear_glass() -> StandardMaterial3D:
 	if not _glass:
 		_glass = StandardMaterial3D.new()
@@ -324,6 +328,11 @@ func _process(_delta: float) -> void:
 	if open == 0.0 and _game.hall.room_rect().has_point(Vector2(at.x, at.z)):
 		near = _sees_passage(camera)
 	_inside.visible = near or open > 0.0 and at.y < 70.0 or _game.warm_up
+	# Von weit hinten in der Halle erkennt man durch die Öffnung nur noch Boden, Wände und Licht.
+	var things := _inside.get_node_or_null("Things") as Node3D
+	if things:
+		things.visible = open > 0.0 or _game.warm_up or not _game.hall.room_rect().has_point(Vector2(at.x, at.z)) \
+				or at.distance_to(Vector3(WEST, 1.2, HALL_DOOR)) < THINGS_RANGE
 	var lit := _inside.visible and (at.y < CEILING + 4.0 or open > 0.0)
 	# Das Büro sieht man auch aus der Halle durch seine Scheiben.
 	upper.visible = open < 0.99

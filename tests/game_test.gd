@@ -3419,6 +3419,16 @@ func test_hall_stays_calm_and_uncluttered() -> void:
 		check(texts[text] <= (2 if text[0] in "AB" else 1), "%s hängt %d mal" % [text, texts[text]])
 
 
+func test_evening_sun_is_only_drawn_where_it_shines() -> void:
+	await _start()
+	var camera := _player.rig.camera
+	var sun: Node3D = _game.get_node("EveningSun")
+	sun.rotation_degrees = Vector3(-14, 200, 0)
+	for case: Array in [[Vector3(0, 1.7, 2), PI, false], [Vector3(0, 1.7, 2), 0.0, true], [Vector3(0, 1.7, -14), PI, true], [Vector3(-15, 1.7, 30), PI, false], [Vector3(0, 1.7, -30), PI, true]]:
+		camera.global_transform = Transform3D(Basis(Vector3.UP, case[1]), case[0])
+		check(_game.hall.sees_evening_sun(camera, sun) == case[2], "Abendsonne bei %s, Blick %.0f°: nicht %s" % [case[0], rad_to_deg(case[1]), case[2]])
+
+
 func test_south_yard_leads_down_to_the_parking() -> void:
 	await _start()
 	var ramp := Entrance.RAMP

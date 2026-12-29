@@ -559,6 +559,8 @@ func _skip_outside() -> void:
 	_script_time = (Time.get_ticks_usec() - _frame_begun) / 1000.0
 	var camera := player.rig.camera
 	camera.cull_mask = EVERYTHING if hall.sees_outside(camera) else EVERYTHING & ~Layers.OUTSIDE
+	if not hall.sees_evening_sun(camera, $EveningSun as Node3D):
+		camera.cull_mask &= ~Layers.EVENING
 	spare_inside(hall.hides_inside(camera))
 	var lift := player.vehicle as Forklift
 	var eye := lift.rear_eye() if lift else null

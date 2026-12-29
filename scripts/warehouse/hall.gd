@@ -290,14 +290,31 @@ func sees_outside(camera: Camera3D) -> bool:
 	if at.y > HEIGHT or not room_rect().has_point(Vector2(at.x, at.z)) or _shown_fading[0].transparency > 0.0:
 		return true
 	var gates := AABB(Vector3(INBOUND_GATES[0] - DOCK_WIDTH / 2, 0, NORTH - 0.5), Vector3(OUTBOUND_GATES[-1] - INBOUND_GATES[0] + DOCK_WIDTH, 4.8, 0.6))
-	# Eigener Kegel: get_frustum() hinkt bei bewegter Kamera ein Bild hinterher. Leicht erweitert.
+	return _in_view(camera, gates)
+
+
+## Fällt die Abendsonne irgendwo ins Bild? In der geschlossenen Halle scheint sie nur als Strahl durchs Fahrtor.
+func sees_evening_sun(camera: Camera3D, sun: Node3D) -> bool:
+	if sees_outside(camera):
+		return true
+	var ray := -sun.global_basis.z
+	if ray.z <= 0.01 or ray.y >= -0.01:
+		return false
+	var gate := AABB(Vector3(-DRIVE_GATE_WIDTH / 2, 0, NORTH - 0.5), Vector3(DRIVE_GATE_WIDTH, 4.8, 0.6))
+	var reach := minf(4.8 / -ray.y, (MAX_SOUTH - NORTH) / ray.z)
+	return _in_view(camera, gate.merge(AABB(gate.position + Vector3(ray.x, 0, ray.z) * reach, gate.size)))
+
+
+## Eigener Kegel: get_frustum() hinkt bei bewegter Kamera ein Bild hinterher. Leicht erweitert.
+static func _in_view(camera: Camera3D, box: AABB) -> bool:
+	var at := camera.global_position
 	var size := camera.get_viewport().get_visible_rect().size
 	var up := deg_to_rad(camera.fov / 2.0 + 2.0)
 	var side := atan(tan(up) * size.x / size.y)
 	var basis := camera.global_basis.orthonormalized()
 	for normal: Vector3 in [Vector3(cos(side), 0, sin(side)), Vector3(-cos(side), 0, sin(side)), Vector3(0, cos(up), sin(up)), Vector3(0, -cos(up), sin(up)), Vector3(0, 0, 1)]:
 		var out := basis * normal
-		if out.dot(gates.get_support(-out) - at) > 0.0:
+		if out.dot(box.get_support(-out) - at) > 0.0:
 			return false
 	return true
 
