@@ -741,6 +741,23 @@ func test_stock_leaves_room_for_what_orders_wait_for() -> void:
 	check(_game._reserved.values().count(&"gurken") == 1 and _game._reserved.size() == Report.INBOUND_SLOTS - Balance.INBOUND_SPARE + 1, "Gurken fehlen: %s" % [_game._reserved])
 
 
+## Gefunden im langen Lauf: Vier letzte Äpfel im Wareneingang galten als Lieferung, und der Auftrag über acht wartete ewig.
+func test_a_few_left_do_not_stop_the_next_delivery() -> void:
+	await _start()
+	_game.money = 999999
+	Goods.level = 13
+	var rest: Array = range(4).map(func(_i: int) -> StringName: return &"aepfel")
+	_game._add_pallet(rest, Transform3D(Basis.IDENTITY, Hall.inbound_slot(0))).fresh = true
+	var there := {}
+	for good in Goods.listed():
+		there[good] = 0 if good == &"aepfel" else 999
+	there[&"aepfel"] = 4
+	_order(63, {&"aepfel": 8})
+	_game._restock(there)
+	check(_game._reserved.values() == [&"aepfel"], "Bestellt: %s" % [_game._reserved])
+	Goods.level = 1
+
+
 ## Bestelltes wartet nicht am leeren Tor, solange am anderen ein Lkw mit Ware steht.
 func test_goods_come_where_a_truck_stands() -> void:
 	await _start()

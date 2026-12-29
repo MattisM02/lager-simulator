@@ -1071,7 +1071,8 @@ func _restock(there: Dictionary) -> void:
 	var most := maxi(Report.INBOUND_SLOTS / maxi(asked, 1), 1)
 	var placed := _reserved.values()
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
-		if pallet.brings_bonus() and not pallet.crates.is_empty():
+		# Angebrochene unter der Hälfte zählen nicht: Sonst käme wegen vier letzter Kisten kein Nachschub.
+		if pallet.brings_bonus() and not pallet.crates.is_empty() and pallet.crates.size() * 2 >= Goods.per_pallet(pallet.crates[0]):
 			placed.append(pallet.crates[0])
 	# Was am meisten fehlt, zuerst: Sonst nimmt die erste Ware im Katalog der letzten jeden freien Platz weg.
 	var goods := short.keys()
