@@ -30,15 +30,23 @@ class Car extends AnimatableBody3D:
 	var radius := 0.33
 	var axles: Array[Node3D] = []
 	var lights: MeshInstance3D
+	## Pkw und Transporter sind ein Modell, das Räder und Leuchten selbst mitbringt.
+	var model: CarModel
 	var noise: AudioStreamPlayer3D
 	var _lit := 0.0
 
 	func roll(before: float, delta: float) -> void:
+		if model:
+			model.roll(speed * delta)
 		for axle in axles:
 			axle.rotation.x = wrapf(axle.rotation.x - speed * delta / radius, -PI, PI)
 		# Kurz nachleuchten, sonst flackert es bei jedem Tippen auf die Bremse.
 		_lit = 0.25 if speed < before - 0.01 or speed < 0.1 else _lit - delta
-		lights.visible = _lit > 0.0
+		var brakes := _lit > 0.0
+		if model and model.braking != brakes:
+			model.braking = brakes
+		elif lights:
+			lights.visible = brakes
 
 	## Nur wer nahe genug vorbeifährt, macht Lärm. Schwere Wagen klingen tiefer.
 	func sound(ear: Vector3, muffle: float) -> void:
@@ -54,19 +62,13 @@ var lanes: Array[Array] = []
 func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
-	var colors: Array[Color] = [Color(0.75, 0.76, 0.77), Color(0.05, 0.06, 0.075), Color(0.09, 0.2, 0.42), Color(0.5, 0.05, 0.04), Color(0.3, 0.32, 0.34)]
-	var cars: Array[ArrayMesh] = []
-	for color in colors:
-		cars.append(Grounds.car(color, false, cars.size() % 3))
-	var vans := [_van(Color(0.84, 0.85, 0.86), Color(0.85, 0.4, 0.05)), _van(Color(0.1, 0.2, 0.34), Color(0.85, 0.86, 0.88))]
 	var cabs: Array[Color] = [Color(0.12, 0.3, 0.5), Color(0.36, 0.04, 0.03), Color(0.7, 0.72, 0.74), Color(0.06, 0.2, 0.12)]
 	var lorries := range(cabs.size()).map(func(at: int) -> ArrayMesh: return _lorry(cabs[at], Grounds.TRAILERS[at]))
 	# Reihum eine andere Spedition, die eigene zuletzt
 	var firm := 0
-	var wheels := [_axle(0.33, 0.76, 0.24), _axle(0.36, 0.88, 0.26), _lorry_axle(false)]
+	var steered := _lorry_axle(false)
 	var driven := _lorry_axle(true)
-	var lights := [_lights(Vector3(0.64, 0.76, 2.2), Vector2(0.34, 0.13)), _lights(Vector3(0.88, 1.0, 2.81), Vector2(0.14, 0.4)),
-			_lights(Vector3(0.95, 1.02, 1.74 + Grounds.TRAILER.z / 2), Vector2(0.4, 0.16))]
+	var lights := _lights(Vector3(0.95, 1.02, 1.74 + Grounds.TRAILER.z / 2), Vector2(0.4, 0.16))
 	for lane: Array in LANES:
 		var list := []
 		for i: int in lane[2]:
@@ -76,7 +78,8 @@ func _ready() -> void:
 			car.collision_layer = Layers.WORLD
 			car.collision_mask = 0
 			car.way = lane[1]
-			car.length = 17.0 if kind < 0.25 else 5.6 if kind < 0.5 else 4.4
+			var sort: StringName = [&"transporter", &"lkw"][i % 2] if kind < 0.5 else CarModel.KINDS.keys()[(lanes.size() + i) % 3]
+			car.length = 17.0 if kind < 0.25 else CarModel.length_of(sort)
 			car.cruise = rng.randf_range(10.5, 11.5) if kind < 0.25 else rng.randf_range(12.5, 15.5)
 			car.speed = car.cruise
 			car.rotation.y = -car.way * PI / 2
@@ -84,24 +87,29 @@ func _ready() -> void:
 			var wide := 1.8 if car.length < 5.0 else 2.1 if car.length < 10.0 else 2.5
 			var high := 1.45 if car.length < 5.0 else 2.5 if car.length < 10.0 else 3.9
 			Geo.collider(car, Vector3(wide, high, car.length), Vector3(0, high / 2, 0))
-			var body := MeshInstance3D.new()
 			if car.length > 10.0:
 				firm = (firm + 1) % lorries.size()
 				Grounds.letter(car, Grounds.TRAILERS[firm], TRAILER_AT)
-			body.mesh = lorries[firm] if car.length > 10.0 else vans[i % 2] if car.length > 5.0 else cars[(lanes.size() + i * 2) % cars.size()]
-			body.layers = Layers.OUTDOOR
-			car.add_child(body)
+				var body := MeshInstance3D.new()
+				body.mesh = lorries[firm]
+				body.layers = Layers.OUTDOOR
+				car.add_child(body)
+				Geo.join_shadow(body)
+				car.radius = 0.5
+				for z: float in [-7.3, -4.2, 4.3, 5.6, 6.9]:
+					# Beim Lkw ist nur die vorderste Achse gelenkt
+					var axle := _part(car, steered if car.axles.is_empty() else driven)
+					axle.position = Vector3(0, car.radius, z)
+					car.axles.append(axle)
+				car.lights = _part(car, lights)
+			else:
+				car.model = CarModel.make(sort, CarModel.COLORS[(lanes.size() * 3 + i * 2) % CarModel.COLORS.size()], 0.5)
+				car.model.lights = true
+				car.model.layers = Layers.OUTDOOR
+				car.add_child(car.model)
 			var shade := Geo.new()
 			shade.sheet(Geo.shade(), Vector2(wide + 1.2, car.length + 1.4), Vector3(0, 0.014, 0), Vector3(-90, 0, 0))
 			shade.instance(car, "Shade").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			var size := 0 if car.length < 5.0 else 1 if car.length < 10.0 else 2
-			car.radius = [0.33, 0.36, 0.5][size]
-			for z: float in [[-1.36, 1.34], [-1.8, 1.7], [-7.3, -4.2, 4.3, 5.6, 6.9]][size]:
-				# Beim Lkw ist nur die vorderste Achse gelenkt
-				var axle := _part(car, driven if size == 2 and not car.axles.is_empty() else wheels[size])
-				axle.position = Vector3(0, car.radius, z)
-				car.axles.append(axle)
-			car.lights = _part(car, lights[size])
 			Grounds.headlights(car, Vector3(0, 0.75, -car.length / 2 - 0.1))
 			car.add_to_group("cars")
 			add_child(car)
@@ -134,9 +142,12 @@ func _physics_process(delta: float) -> void:
 			if player and absf(player.global_position.z - car.position.z) < 1.9:
 				free = minf(free, _ahead(car, player.global_position.x))
 			for truck: Node3D in trucks:
+				# Am Tor oder auf einer anderen Straße, auch mit dem Auflieger weit weg.
+				if absf(truck.global_position.z - car.position.z) > 20.0 and not turning_off(truck):
+					continue
 				free = minf(free, _before_truck(car, truck))
 				if turning_off(truck) and absf(car.position.z - Grounds.PUBLIC_ROAD) < 4.0 and not _follows(truck, car):
-					var line := _ahead(car, -car.way * JUNCTION)
+					var line := _ahead(car, Grounds.DRIVE_X - car.way * JUNCTION)
 					# Schon über der Linie: weiterfahren und Platz machen.
 					if line > 0.0:
 						free = minf(free, line)
@@ -186,13 +197,6 @@ func _part(car: Car, mesh: ArrayMesh) -> MeshInstance3D:
 	return part
 
 
-## Räderpaar mit Speichen, an denen man das Drehen sieht.
-static func _axle(radius: float, out: float, width: float) -> ArrayMesh:
-	var geo := Geo.new()
-	Grounds.wheel_pair(geo, radius, out, width)
-	return geo.mesh()
-
-
 ## Zwei Lkw-Räder. Gelenkte Achsen haben eine gewölbte Felge, die anderen eine tiefe.
 static func _lorry_axle(deep: bool) -> ArrayMesh:
 	var geo := Geo.new()
@@ -209,57 +213,6 @@ static func _lights(at: Vector3, size: Vector2) -> ArrayMesh:
 	var glow := Geo.material(Grounds.BRAKE_RED, 0.4, 0.0, 2.2)
 	for side: float in [-1.0, 1.0]:
 		geo.sheet(glow, size, Vector3(side * at.x, at.y, at.z))
-	return geo.mesh()
-
-
-## Hoher Kastenwagen mit Schiebetür und Hecktüren.
-static func _van(color: Color, stripe: Color) -> ArrayMesh:
-	var geo := Geo.new()
-	var paint := Geo.material(color, 0.28, 0.15)
-	var glass := Geo.material(Color(0.02, 0.028, 0.035), 0.06, 0.2)
-	var dark := Geo.material(Color(0.03, 0.03, 0.035), 0.75)
-	var accent := Geo.material(stripe, 0.3)
-	var side := PackedVector2Array([Vector2(-2.74, 0.36), Vector2(-2.82, 0.6), Vector2(-2.76, 0.98), Vector2(-2.05, 1.24), Vector2(-1.3, 2.2),
-			Vector2(-0.95, 2.44), Vector2(2.6, 2.5), Vector2(2.76, 2.36), Vector2(2.8, 0.5), Vector2(2.76, 0.36)])
-	for z: float in [1.7, -1.8]:
-		for i in 9:
-			var angle := PI * i / 8
-			side.append(Vector2(z + cos(angle) * 0.45, maxf(0.36 + sin(angle) * 0.45, 0.36)))
-		geo.cylinder(dark, 0.44, 1.56, Vector3(0, 0.38, z), Vector3(0, 0, 90))
-	geo.hull(paint, side, 2.0, Vector3.ZERO, 0.08, 0.1)
-	geo.box(dark, Vector3(1.6, 0.16, 5.2), Vector3(0, 0.38, 0))
-	# Schräge Frontscheibe, dicht über dem Blech
-	var slope := Vector2(0.75, 0.96)
-	geo.box(glass, Vector3(1.66, slope.length() * 0.9, 0.03), Vector3(0, 1.735, -1.695), Vector3(rad_to_deg(atan2(slope.x, slope.y)), 0, 0), 0.01)
-	geo.box(dark, Vector3(1.9, 0.26, 0.1), Vector3(0, 0.48, -2.79), Vector3.ZERO, 0.03)
-	geo.box(dark, Vector3(0.95, 0.2, 0.06), Vector3(0, 0.82, -2.8), Vector3(-6, 0, 0), 0.02)
-	geo.box(dark, Vector3(1.9, 0.18, 0.1), Vector3(0, 0.46, 2.8), Vector3.ZERO, 0.03)
-	# Hecktüren: Fuge, Scharniere, Griff
-	geo.box(dark, Vector3(0.014, 1.65, 0.012), Vector3(0, 1.45, 2.795))
-	geo.box(dark, Vector3(0.05, 0.16, 0.03), Vector3(0.08, 1.15, 2.8), Vector3.ZERO, 0.01)
-	for z: float in [-2.85, 2.86]:
-		geo.box(Geo.material(Color(0.92, 0.92, 0.9), 0.5), Vector3(0.5, 0.11, 0.02), Vector3(0, 0.5, z))
-	for x: float in [-1.0, 1.0]:
-		# Kotflügelkanten aus Kunststoff
-		for z: float in [1.7, -1.8]:
-			var arch := PackedVector2Array()
-			for i in 11:
-				arch.append(Vector2(z, 0.36) + Vector2.from_angle(PI * i / 10) * 0.54)
-			for i in 11:
-				arch.append(Vector2(z, 0.36) + Vector2.from_angle(PI - PI * i / 10) * 0.43)
-			geo.hull(dark, arch, 0.05, Vector3(x * 0.99, 0, 0), 0.01, 0.01)
-		geo.hull(glass, [Vector2(-1.72, 1.32), Vector2(-1.2, 1.98), Vector2(-0.45, 1.98), Vector2(-0.45, 1.32)], 0.03, Vector3(x * 0.995, 0, 0), 0.02, 0.005)
-		geo.box(Geo.material(Color(0.95, 0.96, 1.0), 0.15, 0.0, 2.0), Vector3(0.36, 0.17, 0.1), Vector3(x * 0.73, 0.86, -2.76), Vector3(0, x * -8, 0), 0.03)
-		geo.box(Geo.material(Color(0.5, 0.02, 0.02), 0.25), Vector3(0.14, 0.4, 0.05), Vector3(x * 0.88, 1.0, 2.775), Vector3.ZERO, 0.015)
-		geo.box(dark, Vector3(0.17, 0.3, 0.12), Vector3(x * 1.1, 1.5, -1.62), Vector3.ZERO, 0.04)
-		# Zierstreifen, Fahrertür, Schiebetür mit Laufschiene
-		geo.box(accent, Vector3(0.006, 0.3, 2.75), Vector3(x * 1.001, 1.5, 1.2))
-		geo.box(accent, Vector3(0.007, 0.06, 2.75), Vector3(x * 1.001, 1.26, 1.2))
-		for z: float in [-1.3, -0.32, 0.95]:
-			geo.box(dark, Vector3(0.008, 1.35 if z > -1.0 else 0.4, 0.014), Vector3(x * 1.0, 1.3 if z > -1.0 else 1.05, z))
-		geo.box(dark, Vector3(0.012, 0.035, 1.5), Vector3(x * 1.0, 1.12, 1.7))
-		geo.box(dark, Vector3(0.03, 0.035, 0.17), Vector3(x * 1.005, 1.14, -0.5), Vector3.ZERO, 0.008)
-		geo.box(dark, Vector3(0.02, 0.12, 2.3), Vector3(x * 1.0, 0.56, -0.05), Vector3.ZERO, 0.005)
 	return geo.mesh()
 
 

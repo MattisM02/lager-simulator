@@ -6,14 +6,16 @@ extends VBoxContainer
 signal confirmed
 signal cancelled
 
-const PICTURE_SIZE := Vector2(676, 126)
-const LOST: Array[String] = ["Dein ganzes Geld", "Halle, Regale, Fahrzeuge und Ware", "Alle übrigen Ausbauten", "Deine Lagerstufe"]
+const PICTURE_SIZE := Vector2(676, 90)
+const LOST: Array[String] = ["Dein ganzes Geld", "Halle, Lagerplätze, Fahrzeuge und Ware", "Alle übrigen Ausbauten", "Deine Lagerstufe"]
 
 var _picture: TextureRect
 var _title: Label
 var _before: Label
 var _after: Label
 ## Was mitkommt, und was es mit mehr Sternen noch gäbe.
+## Was dort anders ist, siehe Variety.PLACES.
+var _motto: Label
 var _luggage: Label
 var _later: Label
 var _kept: VBoxContainer
@@ -40,6 +42,8 @@ func _init() -> void:
 	mask.add_child(_picture)
 	_title = Ui.label(self, Ui.HEADLINE, Ui.TEXT, Ui.BOLD)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_motto = Ui.label(self, Ui.BODY, Ui.ACCENT, Ui.BOLD)
+	_motto.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var gain := Ui.row(self, 12)
 	gain.alignment = BoxContainer.ALIGNMENT_CENTER
 	Ui.label(gain, Ui.TITLE, Ui.MUTED).text = "Erlös durch Sterne"
@@ -85,7 +89,7 @@ func press() -> void:
 func show_move(progress: Progress) -> void:
 	# Wer nur weiterdrückt, zieht nicht aus Versehen um.
 	choose(false)
-	_title.text = "Umziehen zum Standort %s?" % Site.title(progress.site + 1)
+	_title.text = tr("Umziehen zum Standort %s?") % Site.title(progress.site + 1)
 	for old in _kept.get_children().slice(1):
 		_kept.remove_child(old)
 		old.queue_free()
@@ -93,11 +97,13 @@ func show_move(progress: Progress) -> void:
 	_picture.texture = Site.picture(progress.site + 1)
 	_before.text = Site.star_gain(progress.stars)
 	_after.text = Site.star_gain(progress.stars + ahead)
-	_luggage.text = "Kommt mit: " + Progress.luggage_text(progress.stars + ahead)
+	_motto.text = Variety.place(&"motto", "", progress.site + 1)
+	_motto.visible = _motto.text != ""
+	_luggage.text = tr("Kommt mit: %s") % Progress.luggage_text(progress.stars + ahead)
 	_later.text = Progress.next_luggage(progress.stars + ahead)
 	for line: String in [
-			"Deine Sterne: %d, dazu %d %s" % [progress.stars, ahead, "neuer" if ahead == 1 else "neue"],
-			"Je Stern +%d %% Erlös, für immer" % roundi(Progress.STAR_BONUS * 100.0),
+			tr_n("Deine Sterne: %d, dazu %d neuer", "Deine Sterne: %d, dazu %d neue", ahead) % [progress.stars, ahead],
+			tr("Je Stern +%d %% Erlös, für immer") % roundi(Progress.STAR_BONUS * 100.0),
 			"Erreichte Ziele"]:
 		Ui.label(_kept).text = line
 	visible = true

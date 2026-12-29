@@ -3,9 +3,9 @@ extends Node3D
 ## Die Förderbahn unter dem Hallendach: ein Rundkurs über der Fahrgasse, an dem Kisten hängen.
 ## Mit jeder Stufe werden es mehr. Sie hängt über allen Köpfen und stößt nirgends an.
 
-## Halbe Breite des Rundkurses: innerhalb der Banner und der Platznummern an der Leine.
+## Halbe Breite des Rundkurses: innerhalb der Platznummern an der Leine.
 const SIDE := 2.35
-## Höhe der Schiene, unter den Ventilatoren.
+## Höhe der Schiene.
 const TOP := 5.22
 ## So tief hängt der Boden einer Kiste unter der Schiene.
 const DROP := 0.46

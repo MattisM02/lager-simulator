@@ -42,13 +42,19 @@ var covered := 0.0
 var distance := 0.0
 ## Grundriss der Halle (x/z). Beim Übergang bleibt die Kamera auf ihrer Seite der Wände.
 var room := Rect2()
+## Der freigeschaltete Teil davon: Darüber öffnet sich die Planung, wenn man dort steht.
+var used := Rect2()
 
 var _zoom_speed := 0.0
 var _arriving := false
 var _pause := 0.0
 ## Was vom Blick auf den Lenker noch fehlt.
 var _nod := 0.0
+## Zusätzliches Sichtfeld (Grad) beim Ausholen und Loslassen, siehe Throwing.
+var strain := 0.0
 var _before_plan := 0.0
+## Darf diese Person gerade in die Planung? Sonst endet das Herauszoomen bei der Außenansicht.
+var may_plan := func() -> bool: return true
 var _vehicle_yaw := 0.0
 var _idle := 0.0
 ## Abstand, den Hindernisse gerade zulassen.
@@ -99,7 +105,7 @@ func hurry() -> void:
 func toggle_plan() -> void:
 	if is_plan():
 		zoom_target = _before_plan
-	else:
+	elif may_plan.call():
 		_enter_plan(PLAN)
 
 
@@ -118,7 +124,10 @@ func wheel(steps: int) -> void:
 		if zoom_target < 0.01:
 			next = THIRD_NEAR
 		elif not is_plan() and next > THIRD_FAR:
-			_enter_plan(PLAN_NEAR)
+			if may_plan.call():
+				_enter_plan(PLAN_NEAR)
+			else:
+				zoom_target = THIRD_FAR
 			return
 	else:
 		if zoom_target > 1.0:
@@ -135,6 +144,13 @@ func look(mouse_delta: Vector2, sensitivity: float) -> void:
 	yaw = wrapf(yaw - mouse_delta.x * sensitivity, -PI, PI)
 	pitch = clampf(pitch - mouse_delta.y * sensitivity, -MAX_PITCH, MAX_PITCH)
 	_idle = 0.0
+	_nod = 0.0
+
+
+## Blick wie beim letzten Mal, ohne das Nicken beim Aufsteigen.
+func set_look(to_yaw: float, to_pitch: float) -> void:
+	yaw = to_yaw
+	pitch = clampf(to_pitch, -MAX_PITCH, MAX_PITCH)
 	_nod = 0.0
 
 
@@ -220,8 +236,10 @@ func follow(eye: Vector3, vehicle: Vehicle, exclude: Array[RID], delta: float) -
 func set_view(vehicle: Vehicle) -> void:
 	var third := smoothstep(0.0, THIRD_NEAR, zoom)
 	var rush := clampf(absf(vehicle.speed) / 6.4, 0.0, 1.0) * 6.0 if vehicle else sprint * 6.0
+	if Assist.calm():
+		rush = 0.0
 	var wide := float(Settings.value(&"sichtfeld"))
-	camera.fov = lerpf(lerpf(wide, wide - 9.0, third) + rush, 50.0, smoothstep(THIRD_FAR, PLAN_NEAR, zoom))
+	camera.fov = lerpf(lerpf(wide, wide - 9.0, third) + rush + strain, 50.0, smoothstep(THIRD_FAR, PLAN_NEAR, zoom))
 
 
 ## So weit rückt die Kamera zurück, damit plan_focus mitten im freien Bild liegt und nicht hinter der Leiste.
@@ -254,8 +272,10 @@ func _enter_plan(target: float) -> void:
 	_before_plan = zoom_target
 	plan_focus = Vector3((get_parent() as Node3D).global_position.x, 0, (get_parent() as Node3D).global_position.z)
 	# Nicht zu nah an die Außenwand, sonst zeigt das halbe Bild nur den leeren Hof.
-	if room.has_area() and room.has_point(Vector2(plan_focus.x, plan_focus.z)):
-		var middle := room.grow_individual(-minf(9.0, room.size.x / 2.0), -minf(6.0, room.size.y / 2.0), -minf(9.0, room.size.x / 2.0), -minf(14.0, room.size.y / 2.0))
+	var spot := Vector2(plan_focus.x, plan_focus.z)
+	var area := used if used.has_point(spot) else room
+	if area.has_point(spot):
+		var middle := area.grow_individual(-minf(9.0, area.size.x / 2.0), -minf(6.0, area.size.y / 2.0), -minf(9.0, area.size.x / 2.0), -minf(14.0, area.size.y / 2.0))
 		plan_focus.x = clampf(plan_focus.x, middle.position.x, middle.end.x)
 		plan_focus.z = clampf(plan_focus.z, middle.position.y, middle.end.y)
 	plan_yaw = snappedf(global_rotation.y, PI / 2)
