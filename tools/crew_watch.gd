@@ -85,7 +85,7 @@ func _start(member: CrewMember) -> void:
 	var rig: WorkerRig = member._avatar._rig
 	var bones := {}
 	for side: String in ["L", "R"]:
-		for part: String in ["Hand", "Toe0"]:
+		for part: String in ["Hand", "Foot", "Toe0"]:
 			bones[side + part] = skeleton.find_bone("Bip01 %s %s" % [side, part])
 	# Außerhalb davon nennt das Skelett die Haltung ohne die Hände an der Kiste.
 	rig.modification_processed.connect(func() -> void:
@@ -128,9 +128,9 @@ func _watch_way(member: CrewMember, last: Dictionary, delta: float) -> void:
 		walked += step
 	var turn := absf(angle_difference(last.yaw, member.rotation.y)) / maxf(delta, 0.0001)
 	_touch(member, "drehung", "", turn > SPIN and seen, delta)
-	# Das ruhigere Bein trägt. Rutscht auch das, schwebt der Körper über den Boden.
+	# Was am ruhigsten ist, Ferse oder Ballen, trägt. Rutscht auch das, schwebt der Körper über den Boden.
 	var feet := INF
-	for side: String in ["LToe0", "RToe0"]:
+	for side: String in ["LToe0", "RToe0", "LFoot", "RFoot"]:
 		if last.bones.has(side) and last.feet.has(side):
 			feet = minf(feet, _flat(last.bones[side] - last.feet[side]) / maxf(delta, 0.0001))
 		if last.bones.has(side):

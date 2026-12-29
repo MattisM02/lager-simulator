@@ -28,6 +28,7 @@ func _run() -> void:
 	_game.rng.seed = int(values.saat)
 	await _wait(0.5)
 	fill_hall(_game, int(values.saat))
+	add_long_jack(_game)
 	_game.progress.owned[&"personal"] = int(values.leute)
 	await _wait(2.0)
 	_watch = CrewWatch.new(_game)
@@ -108,6 +109,13 @@ static func fill_hall(game: Game, number: int) -> void:
 		query.transform.origin = at + Vector3.UP * 0.7
 		if space.intersect_shape(query, 1).is_empty():
 			place(game, &"aepfel", 28, at, rng.randf_range(0, PI))
+
+
+## Der BT gehört nicht zur ersten Ausstattung.
+static func add_long_jack(game: Game) -> void:
+	var jack := LongJack.new()
+	jack.position = Vector3(-6, 0, 9.5)
+	game.add_child(jack)
 
 
 static func get_loose(game: Game) -> int:
@@ -191,9 +199,9 @@ class Bot:
 			return
 		var way := body.to_local(_goal) if _game.player.vehicle else (_goal - body.global_position).rotated(Vector3.UP, -_game.player.rig.yaw)
 		way.y = 0.0
-		if way.length() < 1.2:
+		if way.length() < (1.2 if _game.player.vehicle else 0.3):
 			parked += 1
-			_parks = PARK
+			_parks = PARK if _game.player.vehicle else 1.5
 			_left = 0.0
 			return
 		var speed: float = _game.player.vehicle.speed if _game.player.vehicle else _game.player.velocity.length()

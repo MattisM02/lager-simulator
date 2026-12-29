@@ -52,8 +52,12 @@ var _break_tag: Label3D
 var _cards := {}
 ## Schild -> genaue Verschiebung; tag.offset folgt in Schritten, die man sieht.
 var _offsets := {}
-## Wege, die gerade geplant werden: {order, index, stops, trips, at} oder leer.
-var _plan := {}
+## Flur und Räume neben der Halle, abgetastet wie sie: So führt nach jedem Umbau von selbst ein Weg hindurch.
+var _rooms := WalkGrid.new(Vector3(0.52, 1.2, 0.52))
+## Was im Weg ist, für alle zusammen, und wer als Nächstes einen Weg bekommt.
+var _around := Surroundings.new()
+var _turn := 0
+var _checked := {}
 ## Dateien, die gerade im Hintergrund laden, und die fertigen: Sonst ruckelt es beim Einstellen.
 var _loading: Array[String] = []
 var _loaded: Array[Resource] = []
@@ -62,7 +66,10 @@ var _loaded: Array[Resource] = []
 
 
 func _ready() -> void:
+	_grid.avoid = _around
+	_grid.roomy = true
 	add_child(_grid)
+	add_child(_rooms)
 	_break_tag = CrewMember.make_tag(self, (TABLES[0] + TABLES[1]) / 2 + Vector3(0, 2.6, 0))
 	_break_tag.hide()
 	for i in LOOKS.size():
@@ -76,6 +83,12 @@ func _collect_loaded() -> void:
 		if ResourceLoader.load_threaded_get_status(_loading[i]) != ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			_loaded.append(ResourceLoader.load_threaded_get(_loading[i]))
 			_loading.remove_at(i)
+
+
+## Weiter als bis hier kann der Auftrag noch nicht sein, siehe CrewMember.most_done.
+func most_done(order: Order) -> float:
+	var member: CrewMember = _members[order.helper] if order.helper < _members.size() else null
+	return member.most_done() if member and member.order == order else 1.0
 
 
 func members() -> Array[CrewMember]:
@@ -153,6 +166,9 @@ func _run(delta: float) -> void:
 		var comes_in := _grid.is_usable() and not _game.warm_up and _game.day.running and is_seen(_break_spot(_members.size()))
 		fresh.position = canteen_spot(_members.size()) if comes_in else _break_spot(_members.size())
 		fresh.rest_look = _table_of(_members.size())
+		fresh.rotation.y = atan2(fresh.position.x - fresh.rest_look.x, fresh.position.z - fresh.rest_look.z)
+		fresh.around = _around
+		fresh.grid = _grid
 		add_child(fresh)
 		fresh.show_rank(_rank)
 		_members.append(fresh)
@@ -166,7 +182,8 @@ func _run(delta: float) -> void:
 	_watch_lunch()
 	var seconds := _game.progress.work_time()
 	var height := smoothstep(Hall.HEIGHT - 1.6, Hall.HEIGHT + 2.5, _game.player.rig.global_position.y) * (1.0 - _game.player.rig.aerial())
-	var stacked := false
+	_around.refresh(_game, _members)
+	_find_a_way()
 	for i in _members.size():
 		var member := _members[i]
 		# Vor der Ansage ruht auch, was gestern liegen blieb.
@@ -174,69 +191,33 @@ func _run(delta: float) -> void:
 		var needs := seconds / _game.progress.skill_pace(i)
 		member.level = _game.progress.skill_level(i)
 		if order != member.order and _grid.is_usable():
+			_close(member)
 			if order == null:
-				_close(member)
 				_send_to_break(i)
-			elif _is_planned(order, i):
-				_close(member)
+			else:
 				_open(member, order, i)
-				member.start(order, _plan.stops, _plan.trips, needs)
-				_plan.clear()
-		member.hands_off = stacked
-		var before := member.pallet.crates.size() if member.pallet else 0
+				member.start(order, _stops(order, i, needs * (1.0 - minf(order.work, 0.95))), needs)
 		member.work(delta, needs)
-		stacked = stacked or member.pallet and member.pallet.crates.size() > before
 		member.show_tag(height)
-	_make_room(delta)
 	_show_break(height)
 	_spread_tags(delta)
 
 
-## Plant die Wege für einen Auftrag, je Bild höchstens einen: Alle auf einmal hielten das Bild an.
-## Wahr, sobald alle feststehen. Wer noch wartet, kommt danach an die Reihe.
-func _is_planned(order: Order, index: int) -> bool:
-	var member := _members[index]
-	# Ein Plan verfällt, wenn sein Auftrag inzwischen weg oder bei jemand anderem ist.
-	if _plan and _order_of(_plan.index) != _plan.order:
-		_plan.clear()
-	if _plan.is_empty():
-		_plan = {"order": order, "index": index, "stops": _stops(order, index), "trips": [], "at": member.position}
-		return false
-	if _plan.index != index:
-		return false
-	# Wer in der Pause noch zum Tisch schlendert, startet von dort, wo er jetzt ist.
-	if _plan.trips.size() == _plan.stops.size() and _plan.at.distance_to(member.position) > 0.05:
-		_plan.trips.remove_at(0)
-		_plan.at = member.position
-		_plan.trips.push_front(way(_plan.at, _plan.stops[0][0]))
-		return true
-	if _plan.trips.size() < _plan.stops.size():
-		var from: Vector3 = _plan.trips[-1][-1] if _plan.trips else _plan.at
-		_plan.trips.append(way(from, _plan.stops[_plan.trips.size()][0]))
-	return _plan.trips.size() == _plan.stops.size() and _plan.at.distance_to(member.position) <= 0.05
-
-
-## Wer unterwegs ist, weicht den anderen und der Spielfigur aus.
-func _make_room(delta: float) -> void:
-	var places := _members.map(func(member: CrewMember) -> Vector3: return member.position)
-	var thrown := []
-	for thing: Node3D in get_tree().get_nodes_in_group("lying"):
-		if thing is LooseCrate and thing.flying:
-			thrown.append(to_local(thing.global_position))
-			thrown.append(to_local(thing.global_position + thing.linear_velocity * Balance.DODGE_AHEAD))
+## Sucht je Bild höchstens einen Weg: Alle auf einmal hielten das Bild an. Steht einem inzwischen etwas im Weg, geht er
+## rechtzeitig anders.
+func _find_a_way() -> void:
+	if not _grid.is_usable():
+		return
 	for i in _members.size():
-		var member := _members[i]
-		if member.is_resting() or Entrance.covers(member.position):
-			continue
-		var others := []
-		for k in _members.size():
-			if k != i:
-				others.append([places[k], _members[k].heading(), i < k])
-		if _game.player.vehicle == null:
-			others.append([to_local(_game.player.global_position), _game.player.rig.yaw, true])
-		for crate in thrown:
-			others.append([crate, member.heading(), false])
-		member.dodge(others, _grid, delta)
+		_turn = (_turn + 1) % _members.size()
+		var member := _members[_turn]
+		if not member.needs_way() and _checked.get(member) != _around.version and member.gait.way:
+			_checked[member] = _around.version
+			member.gait.wants_way = not Entrance.covers(member.position) and _grid.is_cut(member.gait.way, member.position)
+		if member.needs_way():
+			member.take_way(way(member.position, member.aim()))
+			_checked[member] = _around.version
+			return
 
 
 static func _goods_of(order: Order) -> Array[StringName]:
@@ -261,7 +242,7 @@ func _open(member: CrewMember, order: Order, index: int) -> void:
 ## Fertig gepackt rollt sie in den Lkw. Hat sich der Auftrag erledigt, verschwindet sie.
 func _close(member: CrewMember) -> void:
 	var pallet := member.pallet
-	if pallet and member.order.work < 1.0:
+	if pallet and (member.order == null or member.order.work < 1.0):
 		pallet.queue_free()
 	elif pallet:
 		finished += 1
@@ -302,6 +283,8 @@ func find_new_ways() -> void:
 func _watch_layout() -> void:
 	var now := [_game.hall.south, get_tree().get_node_count_in_group("stores")]
 	if now != _layout and not _game.hall.is_building:
+		if not _rooms.is_usable():
+			_scan_rooms()
 		_layout = now
 		_grid.scan(_game.hall.floor_rect())
 
@@ -315,16 +298,23 @@ func _order_of(index: int) -> Order:
 
 ## Von jeder Sorte ein Griff zur Laderampe, in der Reihenfolge des Wegs durch die Reihen. Man sieht nur
 ## einen Teil der Wege, sonst müssten alle rennen.
-func _stops(order: Order, index: int) -> Array:
-	const TRIPS := 3
+func _stops(order: Order, index: int, seconds: float) -> Array:
 	var goods := _goods_of(order)
 	var place := bay(order.lane, index)
 	# Nebeneinander statt ineinander, wenn mehrere dasselbe Ziel haben.
 	var aside := Vector3((index % 4 - 1.5) * 0.6, 0, 0)
 	var ramp := place + Vector3(0, 0, 1.0)
 	var result := []
-	var trips := mini(order.lines.size(), TRIPS)
 	var there := 0
+	var trips := 0
+	# So viele Gänge, wie ohne Rennen in die Zeit passen, mindestens einer.
+	var time := -_members[index].position.distance_to(ramp) * Balance.CREW_DETOUR / Balance.CREW_WALK
+	for good: StringName in order.lines:
+		var sources := _game.sources_of(good)
+		if sources:
+			time += 2.0 * (sources[0].global_position.distance_to(ramp) * Balance.CREW_DETOUR / Balance.CREW_WALK + Balance.CREW_HANDLES.x)
+		if trips == 0 or trips < 3 and time < seconds:
+			trips += 1
 	for trip in trips:
 		var good: StringName = order.lines.keys()[trip]
 		var before := there
@@ -362,10 +352,10 @@ func gather(index: int, place: Vector3, centre: Vector3, wait: float) -> void:
 	var member := _members[index]
 	if member.order:
 		_close(member)
-	var start := canteen_spot(index) if index % 4 == 3 else Entrance.CREW_START[index % 4]
+	var start := canteen_spot(index) if index % 4 == 3 else Entrance.CREW_START[index % 4] + Vector3(0.6 * (index / 4), 0, 0)
 	if not is_seen(member.position) and not is_seen(start):
 		member.position = start
-	member.gather(way(member.position, place), centre, wait)
+	member.gather(place, centre, wait)
 
 
 ## Könnte jemand sehen, was hier geschieht? Vom Parkplatz aus sieht man nicht hinein, bei verdunkeltem Bild auch nicht.
@@ -405,7 +395,7 @@ func _send_to_break(index: int, wait := 0.0) -> void:
 	var member := _members[index]
 	var to := canteen_spot(index) if _lunch else _break_spot(index)
 	member.rest_look = _canteen_table(index) if _lunch else _table_of(index)
-	member.rest(way(member.position, to), wait)
+	member.rest(to, wait)
 
 
 ## Nach der Besprechung an die Arbeit: Wer noch keinen Auftrag hat, geht an den Stehtisch.
@@ -423,20 +413,30 @@ func canteen_spot(index: int) -> Vector3:
 	return _canteen_table(index) + Vector3(0.95 if index % 2 else -0.95, 0, 0.3 if index % 4 < 2 else -0.3)
 
 
-## Fußweg, auch durch den Eingang: Dort führt ein fester Weg zur Tür, in der Halle das Raster.
+## Fußweg, auch durch die Räume neben der Halle. Beides trifft sich am Durchgang.
 func way(from: Vector3, to: Vector3) -> PackedVector3Array:
-	var result := PackedVector3Array()
-	if Entrance.covers(from):
-		result.append_array(Entrance.way_out(from))
-		from = Entrance.HALL_SPOT
+	var inside := Entrance.covers(from)
+	if inside and Entrance.covers(to):
+		return _rooms.path(from, to)
+	if inside:
+		var result := _rooms.path(from, Entrance.HALL_SPOT)
+		result.append_array(_grid.path(Entrance.HALL_SPOT, to))
+		return result
 	if Entrance.covers(to):
-		var back := Entrance.way_out(to)
-		back.reverse()
-		result.append_array(_grid.path(from, Entrance.HALL_SPOT) if not result else PackedVector3Array())
-		result.append_array(back)
-	else:
-		result.append_array(_grid.path(from, to))
-	return result
+		var result := _grid.path(from, Entrance.HALL_SPOT)
+		result.append_array(_rooms.path(Entrance.HALL_SPOT, to))
+		return result
+	return _grid.path(from, to)
+
+
+## Türen öffnen sich dem Personal und zählen deshalb nicht als Wand.
+func _scan_rooms() -> void:
+	for door in _game.entrance.doors():
+		_rooms.skip.append((door._shape.get_parent() as StaticBody3D).get_rid())
+	var area := Entrance.AREAS[0]
+	for other in Entrance.AREAS:
+		area = area.merge(other)
+	_rooms.scan(area.expand(Vector2(Entrance.HALL_SPOT.x - 1.0, Entrance.HALL_SPOT.z)))
 
 
 func _break_spot(index: int) -> Vector3:

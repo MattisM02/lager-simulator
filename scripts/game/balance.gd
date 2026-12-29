@@ -374,8 +374,34 @@ const CALL_TRIES := 4
 
 ## Sekunden je Auftrag für jemanden ohne Schulung.
 const WORK_TIME := 80.0
+## Gehtempo ohne Eile (m/s), mit Ware in der Hand der Anteil davon, und um so viel geht jeder anders als der andere.
+const CREW_WALK := 1.45
+const CREW_LADEN := 0.9
+const CREW_OWN_PACE := 0.07
 ## Schneller geht im Team niemand (m/s).
-const CREW_HURRY := 2.6
+const CREW_HURRY := 2.3
+## So kommt man in Gang (m/s²), und so schnell dreht man sich höchstens (rad/s).
+const CREW_START := 4.0
+const CREW_TURN := 4.2
+## Halbe Breite des Körpers beim Gehen (Meter), und ab diesem Abstand zur Ecke geht es schon in den nächsten Abschnitt.
+const CREW_BODY := 0.23
+const CREW_CORNER := 0.5
+## Fahrzeuge: ab dieser Entfernung im Blick (Meter), so viel Abstand hält man, so schnell springt man weg (m/s, m/s²).
+const CREW_SEES := 6.0
+const CREW_CLEARANCE := 0.3
+const CREW_DODGE := 3.0
+const CREW_DODGE_START := 14.0
+## Umwege: So viel länger zählt ein Meter neben Regal oder Wand und einer dort, wo etwas im Weg steht.
+const CREW_WALL_DETOUR := 1.8
+const CREW_BLOCK_DETOUR := 40.0
+## So viel länger als die Luftlinie ist ein Weg im Schnitt.
+const CREW_DETOUR := 1.25
+## Greifen oder Ablegen dauert so viele Sekunden, je nach Zeit.
+const CREW_HANDLES := Vector2(1.4, 7.0)
+## So oft sucht man einen anderen Weg, bevor man sich mit dem Platz begnügt.
+const CREW_TRIES := 4
+## Dauert ein Auftrag so viel länger als gedacht, gilt er auch ohne die letzten Handgriffe.
+const CREW_LATE := 1.6
 ## So viel später als der Vordermann geht jeder nach der Ansage oder zur Pause los (Sekunden).
 const CREW_STAGGER := 0.3
 ## Näher als so viele Meter sieht man das Team auch von draußen, etwa durch die Glastür.

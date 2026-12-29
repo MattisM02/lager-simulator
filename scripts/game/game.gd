@@ -992,6 +992,7 @@ func _let_staff_work(delta: float) -> void:
 	for order in orders:
 		if order.helper >= 0:
 			order.work += delta * crew.pace(order.helper) * progress.variety.effect(&"staff") / progress.work_time()
+			order.work = minf(order.work, crew.most_done(order))
 			if order.work >= 1.0:
 				finished.append(order)
 	for order in finished:

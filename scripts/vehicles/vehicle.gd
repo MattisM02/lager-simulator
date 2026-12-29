@@ -157,7 +157,7 @@ func _ready() -> void:
 	add_to_group("vehicles")
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	collision_layer = Layers.VEHICLE
-	collision_mask = Layers.SOLID | Layers.WALKERS_ONLY
+	collision_mask = Layers.SOLID | Layers.WALKERS_ONLY | Layers.STAFF
 	body = Node3D.new()
 	add_child(body)
 	fork = Node3D.new()

@@ -788,16 +788,20 @@ func test_handling_load_and_curves_are_felt() -> void:
 
 func test_handling_staff_steps_aside_for_a_thrown_crate() -> void:
 	await _start()
-	var member := CrewMember.new()
-	_game.crew.add_child(member)
-	member.position = _game.crew.to_local(FREE)
-	await physics_frames(1)
-	var grid: WalkGrid = _game.crew._grid
-	for i in 20:
-		member.dodge([[member.position + Vector3(0.2, 1.0, 0.1), member.heading(), false]], grid, 1.0 / 60)
-	var stepped := member.position.distance_to(_game.crew.to_local(FREE))
-	check(stepped > 0.15, "weicht nur %.2f m aus" % stepped)
-	member.free()
+	_game.progress.owned[&"personal"] = 1
+	await physics_frames(20)
+	var member := _game.crew.members()[0]
+	member.position = FREE
+	member.rest(FREE)
+	await physics_frames(20)
+	var crate := LooseCrate.drop(_game, &"aepfel", Transform3D(Basis.IDENTITY, FREE + Vector3(1.6, 1.2, 0.1)))
+	crate.flying = true
+	crate.linear_velocity = Vector3(-4, 1.5, 0)
+	var stepped := 0.0
+	for i in 40:
+		await physics_frames(1)
+		stepped = maxf(stepped, member.position.distance_to(FREE))
+	check(stepped > 0.1, "weicht nur %.2f m aus" % stepped)
 
 
 func test_handling_call_upgrade_waits_for_its_level() -> void:

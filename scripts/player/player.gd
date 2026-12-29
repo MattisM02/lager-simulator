@@ -150,7 +150,7 @@ func _ready() -> void:
 	add_child(throwing)
 	add_child(WayOut.new(self))
 	collision_layer = Layers.PLAYER
-	collision_mask = Layers.SOLID | Layers.SLOPE
+	collision_mask = Layers.SOLID | Layers.SLOPE | Layers.STAFF
 	process_physics_priority = 10
 	rig.yaw = global_rotation.y
 	rig.follow(global_position + Vector3.UP * _eye, null, [], 0.0)

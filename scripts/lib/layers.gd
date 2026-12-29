@@ -9,6 +9,8 @@ const GOODS := 8
 const LOOSE := 16
 ## Schrägen: Leute und lose Kisten gehen darauf. Fahrzeuge kennen ihre Höhe aus Hall.ground_at().
 const SLOPE := 64
+## Das Personal: Fahrzeuge und Leute stoßen an, für alles andere ist es Luft.
+const STAFF := 128
 const SOLID := WORLD | VEHICLE | GOODS
 ## Hier kommen Leute durch, Fahrzeuge nicht: der offene Durchgang zum Eingang.
 const WALKERS_ONLY := 32
