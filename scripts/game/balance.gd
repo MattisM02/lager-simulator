@@ -200,6 +200,8 @@ const RECOVER := 5.0
 
 ## Wie stark sich Fahrzeuge in Kurven zurücknehmen: 0 = gar nicht (weite Bögen wie früher), 0.5 = Zwischenstufe, 1 = voll.
 const CURVE_SLOW := 1.0
+## So viele Sekunden dauert es von geradeaus bis zur vollen Zurücknahme.
+const CURVE_TIME := 0.5
 ## „curve“: So viel vom Höchsttempo bleibt bei vollem Einschlag und Vollgas; der Antrieb nimmt sich in Kurven selbst zurück.
 const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0,
 	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6, "curve": 0.8}

@@ -26,6 +26,11 @@ const MEANT := {"E": &"interact", "R": &"fork_up", "Q": &"turn_pack", "F": &"for
 const WALK: Array[StringName] = [&"move_forward", &"move_left", &"move_back", &"move_right"]
 const DEADZONE := 0.18
 const LOOK_SPEED := Vector2(3.0, 2.0)
+## Voller Ausschlag dreht nach kurzer Zeit schneller, damit weite Drehungen nicht dauern und Zielen ruhig bleibt:
+## ab so viel Ausschlag, nach so vielen Sekunden, so viel schneller (1 = aus).
+const BOOST_FROM := 0.9
+const BOOST_TIME := 0.25
+const BOOST := 1.7
 ## Zeigertempo in Bildhöhen je Sekunde.
 const POINTER_SPEED := 1.3
 const ZOOM_STEP := 0.16
@@ -44,6 +49,7 @@ var _player: Player
 var _pointer := Vector2.ZERO
 var _warped := -1000
 var _zoom_wait := 0.0
+var _boost := 0.0
 ## In der Planung: zuletzt gewählte Kachel, und wo der Zeiger vorher über der Halle stand.
 var _tile: Control
 var _from := Vector2(-1, -1)
@@ -143,9 +149,10 @@ func _process(delta: float) -> void:
 		return
 	var stick := _stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
 	var rig := _player.rig
+	_boost = move_toward(_boost, 1.0, delta / BOOST_TIME) if stick.length() >= BOOST_FROM * BOOST_FROM else 0.0
 	if _player.has_control():
 		if stick != Vector2.ZERO:
-			rig.look(stick * LOOK_SPEED * delta, 1.0)
+			rig.look(stick * LOOK_SPEED * lerpf(1.0, BOOST, _boost) * delta, 1.0)
 	elif stick != Vector2.ZERO:
 		_move_pointer(stick, delta)
 	if _player.in_menu:

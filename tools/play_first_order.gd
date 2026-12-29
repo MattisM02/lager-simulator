@@ -38,6 +38,10 @@ var _last := Vector3.ZERO
 var _press := 0
 var _aside := 0
 var _corner := Vector3.INF
+const GROWN_COLUMNS: Array[float] = [-21.76, -18.88, -16.0, -13.12, -10.24, -7.36, 10.24, 13.12, 16.0, 18.88, 21.76]
+var _turning := 0.0
+var _end := 1.0
+var _slow := 0
 var _cornered := 0
 var _escape := 0
 var _bend := -0.9
@@ -90,12 +94,17 @@ func _run() -> void:
 		for i in 2:
 			_game._new_order()
 	_hud = _game.get_node("Hud")
+	for arg in args:
+		if arg.begins_with("stufe="):
+			_grow(int(arg.get_slice("=", 1)))
 	if _call:
 		_game.progress.owned[&"ruf"] = _call
 	if "fest" in args:
 		_game.orders.resize(1)
 		_game.orders[0].lines = {&"aepfel": 2, &"zitronen": 2}
 		_game.orders[0].lane = 1
+	if "einstapel" in args:
+		_game.hall.keep_aside(false)
 	# Ohne Personal kennt noch niemand die Wege zu Fuß.
 	_game.crew._grid.scan(_game.hall.floor_rect())
 	if "regal" in args:
@@ -109,11 +118,12 @@ func _run() -> void:
 		await physics_frame
 	print("Auftrag: %s" % [_game.orders.map(func(order: Order) -> String: return "#%d WA %d %s" % [order.number, order.lane + 1, order.lines])])
 	var begun := 0
+	var shipped: int = _game.progress.stat(&"shipped")
 	var earned: int = _game.progress.stat(&"earned")
 	for number in range(1, wanted + 1):
 		if "regal" in args or "obst" in args:
 			_only("regal" in args)
-		while _frame < begun + LIMIT and _game.progress.stat(&"shipped") < number:
+		while _frame < begun + LIMIT and _game.progress.stat(&"shipped") < shipped + number:
 			_frame += 1
 			if not _player.vehicle and _was.is_finite() and _was.distance_to(_player.global_position) < 0.5:
 				_walked += _was.distance_to(_player.global_position)
@@ -217,6 +227,48 @@ func _wants_jack() -> bool:
 	var summon := _game.summon
 	return _call in [1, 2] and summon.jack != null and summon.jack.load_pallet != null and summon.state == Summon.STANDS and _frame > _called + 300 \
 			and summon.jack.load_point().distance_to(_player.global_position) > 5.0
+
+
+## Ein gewachsenes Lager ohne Personal, wie man es auf dieser Stufe hat: größere Halle, Regalreihen, voller Tragegurt.
+func _grow(level: int) -> void:
+	for group: String in ["stores", "pallets", "vehicles", "lying"]:
+		for node in get_nodes_in_group(group):
+			node.free()
+	Goods.level = level
+	var goods := Goods.listed().filter(Goods.is_pack)
+	var fruit := Goods.listed().filter(func(good: StringName) -> bool: return not Goods.is_pack(good))
+	var floors := []
+	for x: float in GROWN_COLUMNS:
+		var row := []
+		for i in Store.PER_LEVEL:
+			var crates: Array[StringName] = []
+			var good: StringName = fruit[(floors.size() + i) % fruit.size()]
+			crates.resize(Goods.per_pallet(good))
+			crates.fill(good)
+			row.append(crates)
+		floors.append([Transform3D(Basis.IDENTITY, Vector3(x, 0, -5)), row])
+	var racks := []
+	for z: float in [1.0, 8.0, 15.0]:
+		for x: float in GROWN_COLUMNS:
+			var slots := []
+			for i in 9:
+				var crates: Array[StringName] = []
+				var good: StringName = goods[(racks.size() * 3 + i) % goods.size()]
+				crates.resize(Goods.per_pallet(good))
+				crates.fill(good)
+				slots.append(crates)
+			racks.append([Transform3D(Basis.IDENTITY, Vector3(x, 0, z)), slots])
+	_game.orders.clear()
+	_game.from_save({
+		"version": Game.SAVE_VERSION, "pack": Repack.NOW, "time": Time.get_unix_time_from_system(), "money": 100000, "south": 22.0,
+		"order_count": 20, "orders": [], "pallets": [], "racks": racks, "floors": floors, "trucks": [], "carried": [] as Array[StringName],
+		"vehicles": [["BT", Transform3D(Basis.IDENTITY, Vector3(4, 0, -4)), null, false, []]],
+		"progress": {"pack": Repack.NOW, "level": level, "owned": {&"tragen": 3}, "goal": Progress.GOALS.size(), "learned": {&"folge": 0.0},
+				"stats": {&"shipped": 40, &"crates": 600, &"earned": 40000, &"own": 40, &"stored": 40, &"bought": 40}},
+	})
+	_player = _game.player
+	for i in 2:
+		_game._new_order()
 
 
 func _walk(step: Dictionary) -> void:
@@ -329,17 +381,23 @@ func _stack(step: Dictionary) -> void:
 	var aim := _gaze_at(pallet, goal)
 	if aim.is_finite():
 		_look_to(aim, _player.eye())
+		# Erst urteilen, wenn der Blick ruht: Mit dem Stick dauert das länger als mit der Maus.
+		_slow += 1
+		if _turning > 0.04 and _slow < 180:
+			_wait -= 1
 	else:
 		_wait += 10
 	var ghost := _player.stacker
 	if ghost.pallet == pallet and _wait > 6 and (ghost.piece.at.distance_to(goal.at) < 0.06 or _tries > 6) and (ghost.verdict.state == Stack.GOOD or _tries > 12 and ghost.can_put()) and _strong():
 		_wait = 0
+		_slow = 0
 		_tries = 0
 		_tap(_hud._prompt_key.text, 3)
 	elif _wait > 30:
 		if ghost.piece:
 			print("%5.1f s      sieht %s bei %s statt %s, Blick %s von %s: %s" % [_frame / 60.0, good, ghost.piece.at, goal.at, aim, pallet.to_local(_player.eye()), ghost.verdict])
 		_wait = 0
+		_slow = 0
 		_tries += 1
 
 
@@ -385,7 +443,8 @@ func _drive(step: Dictionary) -> void:
 			_tap(_hud._waypoint._key.text, 3)
 		return
 	# Unterwegs an einem fremden Tor vorbei: Dort setzt niemand ab.
-	if _strong() and not (step.sign == &"verladen" and not step.get("ready", false)):
+	var foreign: bool = step.sign == &"palette" and vehicle.fork_task().do == &"pick"
+	if _strong() and not foreign and not (step.sign == &"verladen" and not step.get("ready", false)):
 		if absf(vehicle.speed) > 0.05:
 			_move(&"brake")
 		else:
@@ -394,6 +453,20 @@ func _drive(step: Dictionary) -> void:
 	var fork: bool = step.sign in [&"palette", &"verladen"]
 	if not fork:
 		_steer_to(_next_point(step.at), false)
+		return
+	# Der quer gestellte Stapel: auf der Seite, auf der man ist, die Nase von ihm weg drehen, dann gerade zurück.
+	if step.sign == &"palette" and step.at.is_equal_approx(Hall.EMPTY_ASIDE):
+		var from: Vector3 = vehicle.global_position - step.at
+		if not _lined_up and vehicle.global_position.z < step.at.z - 2.0:
+			_end = 1.0 if from.x > 0.0 else -1.0
+		if not _lined_up:
+			var skew := absf(wrapf(vehicle.global_rotation.y + _end * PI / 2, -PI, PI))
+			_lined_up = skew < 0.4 and from.x * _end > 1.8
+			_steer_to(step.at + Vector3(_end * maxf(from.x * _end + 2.0, 4.0), 0, 0), false)
+			return
+		if from.x * _end < 1.6 and absf(from.z) > 0.6:
+			_lined_up = false
+		_steer_to(step.at + Vector3(_end * maxf(from.x * _end - 3.0, -2.0), 0, 0), true)
 		return
 	# Mit der Gabel voran: südlich davon Anlauf nehmen, dann gerade zurück.
 	var start: Vector3 = step.at + Vector3(0, 0, 9.0)
@@ -458,6 +531,7 @@ func _look_to(at: Vector3, from := _player.rig.camera.global_position) -> void:
 	var way := at - from
 	var yaw := wrapf(atan2(-way.x, -way.z) - _player.rig.yaw, -PI, PI)
 	var pitch := atan2(way.y, Vector2(way.x, way.z).length()) - _player.rig.pitch
+	_turning = maxf(absf(yaw), absf(pitch))
 	if _pad:
 		_axis(JOY_AXIS_RIGHT_X, _stick(-yaw))
 		_axis(JOY_AXIS_RIGHT_Y, _stick(-pitch))
@@ -466,7 +540,7 @@ func _look_to(at: Vector3, from := _player.rig.camera.global_position) -> void:
 
 
 func _stick(off: float) -> float:
-	return 0.0 if absf(off) < 0.03 else signf(off) * clampf(0.3 + absf(off), 0.0, 1.0)
+	return 0.0 if absf(off) < 0.03 else signf(off) * clampf(0.35 + absf(off) * 1.2, 0.0, 1.0)
 
 
 func _move(way: StringName, turn := &"") -> void:
