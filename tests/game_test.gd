@@ -2610,8 +2610,9 @@ func test_vehicle_horn_on_the_pad_and_heads_turn() -> void:
 	var member := CrewMember.new()
 	_game.add_child(member)
 	member.hear_horn(member.position + Vector3(0, 0, 6))
-	member.work(0.1, 1.0)
-	check(is_equal_approx(absf(member.heading()), PI), "Schaut nicht zur Hupe: %.2f" % member.heading())
+	for i in 85:
+		member.work(1.0 / 60)
+	check(absf(angle_difference(member.heading(), PI)) < 0.1, "Schaut nicht zur Hupe: %.2f" % member.heading())
 
 
 func test_whole_yard_is_wet_after_rain() -> void:

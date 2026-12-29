@@ -197,7 +197,7 @@ func _run(delta: float) -> void:
 			else:
 				_open(member, order, i)
 				member.start(order, _stops(order, i, needs * (1.0 - minf(order.work, 0.95))), needs)
-		member.work(delta, needs)
+		member.work(delta)
 		member.show_tag(height)
 	_show_break(height)
 	_spread_tags(delta)
@@ -237,11 +237,20 @@ func _open(member: CrewMember, order: Order, index: int) -> void:
 	# Sie gehört dem Personal: nicht greifbar, nicht im Bestand.
 	member.pallet.remove_from_group("pallets")
 	member.pallet.set_carried(true)
+	# Fest ist sie trotzdem, für Leute wie für Fahrzeuge.
+	var solid := StaticBody3D.new()
+	solid.name = "Solid"
+	solid.collision_layer = Layers.STAFF
+	solid.collision_mask = 0
+	Geo.collider(solid, Vector3(Pallet.SIZE.x, 1.0, Pallet.SIZE.z), Vector3.UP * 0.5)
+	member.pallet.add_child(solid)
 
 
 ## Fertig gepackt rollt sie in den Lkw. Hat sich der Auftrag erledigt, verschwindet sie.
 func _close(member: CrewMember) -> void:
 	var pallet := member.pallet
+	if pallet:
+		pallet.get_node("Solid").queue_free()
 	if pallet and (member.order == null or member.order.work < 1.0):
 		pallet.queue_free()
 	elif pallet:

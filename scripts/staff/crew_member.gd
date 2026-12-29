@@ -41,7 +41,7 @@ var _held := 0
 var _good := &""
 var gait: Gait
 ## Setzt Crew: was im Weg ist, und wo man gehen kann.
-var around: Surroundings
+var around := Surroundings.new()
 var grid: WalkGrid
 ## Wohin sie will und noch keinen Weg hat; unendlich heißt nichts. Crew sucht je Bild einen Weg.
 var wants := Vector3.INF
@@ -127,7 +127,7 @@ func start(task: Order, stops: Array, seconds: float) -> void:
 	_busy = 0.0
 	_held = 0
 	_spent = 0.0
-	_given = seconds * (1.0 - minf(task.work, 0.95))
+	_given = maxf(seconds * (1.0 - task.work), 1.0)
 	_late = false
 	_in_meeting = false
 	wants = _stops[0][0]
@@ -138,8 +138,7 @@ func start(task: Order, stops: Array, seconds: float) -> void:
 func most_done() -> float:
 	if _stop >= _stops.size() or _spent > _given * Balance.CREW_LATE:
 		return 1.0
-	var part := 1.0 - _busy / _busy_for if _busy > 0.0 else 0.0
-	return minf((_stop + part) / _stops.size() + 0.15, 0.99)
+	return 0.97
 
 
 ## Blickrichtung um die Hochachse.
@@ -301,17 +300,16 @@ func pack(count: int) -> void:
 		pallet.add_crate(goods[pallet.crates.size()])
 
 
-func work(delta: float, seconds: float) -> void:
-	seconds /= pace()
+func work(delta: float) -> void:
 	boost = maxf(boost - delta, 0.0)
 	_boost_rest = maxf(_boost_rest - delta, 0.0)
 	_alarmed = maxf(_alarmed - delta, 0.0)
 	_wait -= delta
 	if order:
-		_spent += delta
-		_do_stop(delta, seconds)
+		_spent += delta * pace()
+		_do_stop(delta)
 	var before := position
-	gait.step(delta, _pace_now(seconds) if _wait <= 0.0 else 0.0, _looks_at(), around, grid)
+	gait.step(delta, _pace_now() if _wait <= 0.0 else 0.0, _looks_at(), around, grid)
 	_give_up_if_stuck()
 	rotation.y = gait.yaw
 	_speed = gait.speed
@@ -329,12 +327,12 @@ func work(delta: float, seconds: float) -> void:
 
 
 ## Am Halt angekommen: hinstellen, in der Mitte der Zeit greifen oder ablegen, dann weiter.
-func _do_stop(delta: float, seconds: float) -> void:
+func _do_stop(delta: float) -> void:
 	if _stop >= _stops.size() or wants.is_finite() or not gait.is_there():
 		return
 	var stop: Array = _stops[_stop]
 	if _busy <= 0.0:
-		_busy_for = _time_here(seconds)
+		_busy_for = _time_here()
 		_busy = _busy_for
 	var before := _busy
 	_busy -= delta
@@ -352,16 +350,21 @@ func _do_stop(delta: float, seconds: float) -> void:
 
 
 ## Was neben dem Gehen an Zeit bleibt, verteilt sich auf die Halte.
-func _time_here(seconds: float) -> float:
+func _time_here() -> float:
 	var left := _stops.size() - _stop
 	var length := 0.0
 	for i in range(_stop + 1, _stops.size()):
 		length += (_stops[i - 1][0] as Vector3).distance_to(_stops[i][0]) * Balance.CREW_DETOUR
-	return clampf(((1.0 - order.work) * seconds - length / Balance.CREW_WALK) / left, Balance.CREW_HANDLES.x, Balance.CREW_HANDLES.y)
+	return clampf((_time_left() - length / Balance.CREW_WALK) / left, Balance.CREW_HANDLES.x, Balance.CREW_HANDLES.y)
 
 
 ## Gemütlich, wenn Zeit ist, sonst so zügig, wie es sein muss.
-func _pace_now(seconds: float) -> float:
+## Sekunden, die für den Rest des Auftrags bleiben.
+func _time_left() -> float:
+	return (_given - _spent) / pace()
+
+
+func _pace_now() -> float:
 	var usual := Balance.CREW_WALK * _own_pace * (Balance.CREW_LADEN if _held else 1.0)
 	if order == null:
 		return Balance.CREW_HURRY if _late else usual
@@ -370,7 +373,7 @@ func _pace_now(seconds: float) -> float:
 	var length := gait.left_to_go()
 	for i in range(_stop + 1, _stops.size()):
 		length += (_stops[i - 1][0] as Vector3).distance_to(_stops[i][0]) * Balance.CREW_DETOUR
-	var time := (1.0 - order.work) * seconds - Balance.CREW_HANDLES.x * (_stops.size() - _stop)
+	var time := _time_left() - Balance.CREW_HANDLES.x * (_stops.size() - _stop)
 	return clampf(length / maxf(time, 0.1), usual, maxf(usual, Balance.CREW_HURRY * (Balance.CREW_LADEN if _held else 1.0)))
 
 
