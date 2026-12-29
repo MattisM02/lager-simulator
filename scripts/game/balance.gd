@@ -116,7 +116,35 @@ const NEAT_DENSITY := 0.55
 const BOND_FACTOR := 1.05
 const BOND_SHARE := 0.3
 ## Ruppig ist Fahren ab dieser Beschleunigung (m/s²), quer oder beim Bremsen; ein Anstoß zählt so viel je m/s.
-const ROUGH_RIDE := 4.0
+## Ladung in der Kurve (siehe RideLoad). Eine voll beladene Ameise schafft quer höchstens etwa 2,9 m/s², der BT 2,5; schneller
+## fahren heißt weitere Kurven, nicht mehr Zug. RIDE_CAP: mehr zählt nicht (Stöße hat ROUGH_BUMP), RIDE_SMOOTH: Trägheit (s).
+const RIDE_CAP := 6.0
+const RIDE_SMOOTH := 0.14
+## Langsam auf der Stelle zu drehen, kippt nichts: In der Kurve zählt der Zug erst über x m/s und ab y m/s ganz.
+const RIDE_PACE := Vector2(0.9, 1.7)
+## Mehr als RIDE_MOST hält nichts (dann rutscht es), weniger als RIDE_LEAST nie: Vorsichtiges Fahren kippt nichts.
+const RIDE_MOST := 5.0
+const RIDE_LEAST := 1.3
+## So viel davon bleibt ganz ohne Verband, bei wackeligem Stapel (risk 1), und mit Gabel auf RIDE_HIGH m. Folie hält zusätzlich.
+const RIDE_UNBONDED := 0.76
+const RIDE_SHAKY := 0.5
+const RIDE_RAISED := 0.45
+## Ganz aus rutschiger Folie (slip 1 im Warenkatalog), nach Gewicht gemittelt.
+const RIDE_SLIPPERY := 0.7
+const RIDE_HIGH := 1.5
+const RIDE_FILM := 1.35
+## Ab diesem Anteil neigt sich die Ladung sichtbar; Neigung an der Grenze und kurz vor dem Fall (rad).
+const RIDE_LEANS := 0.55
+const RIDE_LEAN := 0.035
+const RIDE_FALL := 0.1
+## Aufschaukeln über der Grenze (je s), Sockel dabei, und Beruhigen.
+const RIDE_RATE := 1.3
+const RIDE_KICK := 0.25
+const RIDE_CALM := 0.9
+## Zuerst fallen so viele Griffe oder Kisten von den obersten RIDE_TOPS m; so weit ist es danach schon wieder aufgeschaukelt.
+const RIDE_SHED := 3
+const RIDE_TOPS := 0.3
+const RIDE_AFTER := 0.4
 const ROUGH_BUMP := 0.35
 
 # --- Ducken, Rutschen und Abspringen (Crouching, Vehicle.roll_out) ---
@@ -328,12 +356,12 @@ const HOLDS: Array[Dictionary] = [
 	{"id": &"tragegriff", "forms": ["sechser"], "most": 1, "kg": 14.0, "wide": 0.42, "height": 0.5, "gap": 0.1, "side": 0.36, "left": &"", "right": &"oben", "lean": 0.0, "sway": 1.4, "bob": 0.7},
 	{"id": &"kiste", "forms": ["obst"], "most": 2, "kg": 40.0, "wide": 1.0, "height": 0.95, "gap": 0.325, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.0, "sway": 1.0, "bob": 1.0},
 	{"id": &"kisten", "forms": ["obst"], "most": 99, "kg": 999.0, "wide": 1.0, "height": 0.95, "gap": 0.325, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.1, "sway": 1.6, "bob": 1.5},
-	{"id": &"kasten", "forms": ["kasten"], "most": 2, "kg": 45.0, "wide": 1.0, "height": 0.86, "gap": 0.24, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.05, "sway": 1.0, "bob": 1.2},
+	{"id": &"kasten", "forms": ["kasten"], "most": 2, "kg": 45.0, "wide": 1.0, "height": 0.9, "gap": 0.24, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.05, "sway": 1.0, "bob": 1.2},
 	{"id": &"unterarme", "forms": ["sack"], "most": 2, "kg": 60.0, "wide": 1.0, "height": 1.04, "gap": 0.2, "side": 0.0, "left": &"unten", "right": &"unten", "lean": 0.08, "sway": 0.8, "bob": 1.4},
-	{"id": &"locker", "forms": [], "most": 1, "kg": 7.0, "wide": 0.42, "height": 0.98, "gap": 0.26, "side": 0.12, "left": &"", "right": &"mitte", "lean": 0.0, "sway": 0.6, "bob": 0.7},
+	{"id": &"locker", "forms": [], "most": 1, "kg": 7.0, "wide": 0.42, "height": 1.04, "gap": 0.32, "side": 0.12, "left": &"", "right": &"mitte", "lean": 0.0, "sway": 0.6, "bob": 0.7},
 	{"id": &"seitlich", "forms": [], "most": 1, "kg": 20.0, "wide": 1.0, "height": 0.95, "gap": 0.24, "side": 0.0, "left": &"kante", "right": &"kante", "lean": 0.0, "sway": 0.8, "bob": 1.0},
-	{"id": &"gestapelt", "forms": [], "most": 4, "kg": 42.0, "wide": 1.0, "height": 0.94, "gap": 0.22, "side": 0.0, "left": &"unten", "right": &"seite", "lean": 0.04, "sway": 1.0, "bob": 1.1},
-	{"id": &"brust", "forms": [], "most": 999, "kg": 9999.0, "wide": 9.0, "height": 0.88, "gap": 0.19, "side": 0.0, "left": &"unten", "right": &"unten", "lean": 0.11, "sway": 1.8, "bob": 1.7},
+	{"id": &"gestapelt", "forms": [], "most": 4, "kg": 42.0, "wide": 1.0, "height": 0.94, "gap": 0.22, "side": 0.0, "left": &"kante", "right": &"seite", "lean": 0.04, "sway": 1.0, "bob": 1.1},
+	{"id": &"brust", "forms": [], "most": 999, "kg": 9999.0, "wide": 9.0, "height": 0.9, "gap": 0.19, "side": 0.0, "left": &"kante", "right": &"kante", "lean": 0.11, "sway": 1.8, "bob": 1.7},
 ]
 ## Höher (m über dem Boden) ragt die Ware nicht: Obstkisten hängen dafür tiefer, höchstens bis HOLD_LOWEST, und man greift eine
 ## höhere Lage. Regalware wird kleiner gezeigt (HoldPose.MOST_HIGH).

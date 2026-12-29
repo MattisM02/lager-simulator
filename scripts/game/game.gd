@@ -1839,22 +1839,35 @@ func _reward_grip(order: Order, pallet: Pallet) -> int:
 
 ## Zählt die Meter jeder Palette auf der Gabel. Wer weit genug kam, ohne anzustoßen, sieht den Zuschlag.
 func _ride(vehicle: Vehicle, delta: float) -> void:
+	var sway := 0.0
 	# Mehrere Paletten auf einmal sind trotzdem nur eine Fahrt.
 	if vehicle.has_fork and not vehicle.loads().is_empty():
 		progress.drive(vehicle.key, absf(vehicle.speed) * delta)
 	for pallet: Pallet in vehicle.loads():
 		var before := pallet.rides_clean()
 		pallet.driven += absf(vehicle.speed) * delta
-		if vehicle.force > Balance.ROUGH_RIDE and absf(vehicle.speed) > 0.5:
-			pallet.shake(vehicle.force / Balance.ROUGH_RIDE * delta)
+		pallet.ride(vehicle, delta)
+		sway = maxf(sway, pallet.ride_load.swing)
 		pallet.carrier = vehicle.key
 		if pallet.rides_clean() and not before and _is_wanted(pallet):
 			_rise_text(tr("Saubere Fahrt  %s") % Ui.times(Progress.CLEAN_FACTOR * progress.variety.effect(&"clean")), pallet.global_position + Vector3.UP * 1.9, 0.2, CrewMember.GOLD)
+	# Das Knarren dazu, sobald die Fahrzeugklänge es kennen.
+	if vehicle.sounds and &"sway" in vehicle.sounds:
+		vehicle.sounds.set(&"sway", minf(sway, 1.0))
 
 
 ## Passt sie zu einem offenen Auftrag?
 func _is_wanted(pallet: Pallet) -> bool:
 	return orders.any(func(order: Order) -> bool: return order.matches(pallet))
+
+
+## Kisten rutschen in der Kurve von der Palette. push: Richtung nach außen.
+func spill_crates(pallet: Pallet, goods: Array[StringName], from: Array[Transform3D], push: Vector3) -> void:
+	PackNoises.collapse(self, pallet.global_position, goods)
+	Pad.rumble(0.7, 0.3)
+	for i in goods.size():
+		LooseCrate.drop(self, goods[i], from[i], push * rng.randf_range(1.2, 2.4))
+	message.emit("Der Stapel ist gekippt: aufheben und neu setzen")
 
 
 func _on_jolted(force: float, vehicle: Vehicle) -> void:
@@ -2166,7 +2179,7 @@ func _with_trait(good: StringName) -> String:
 
 
 ## Ein Stapel hat nachgegeben: Die Packungen landen neben der Palette, einzelne sind eingedrückt.
-func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
+func scatter(pallet: Pallet, pieces: Array[Stack.Piece], way := Vector3.ZERO) -> void:
 	var from := pallet.global_transform * Transform3D(Basis.IDENTITY, Vector3.UP * Pallet.SIZE.y)
 	var falling: Array[StringName] = []
 	for piece in pieces:
@@ -2174,8 +2187,8 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 			falling.append(piece.good)
 	PackNoises.collapse(self, pallet.global_position, falling)
 	Pad.rumble(0.8, 0.35)
-	var out := Vector3.ZERO
-	for piece in pieces:
+	var out := way
+	for piece in pieces if way == Vector3.ZERO else []:
 		out += Vector3(piece.at.x, 0, piece.at.z)
 	var angle := atan2(out.x, out.z) if out.length() > 0.05 else PI / 2
 	var shards := false
