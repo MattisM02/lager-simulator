@@ -38,6 +38,8 @@ var _help_full := false
 const STANDING := 0.5
 var _ring: GripRing
 var _crosshair: Panel
+## So schnell kommt und geht der Zielpunkt, je Sekunde.
+const AIM_FADE := 8.0
 var _slow := 0.0
 var _started := false
 ## Verdienst aus der Abwesenheit: zählt erst nach "Weiter" sichtbar aufs Konto.
@@ -152,8 +154,10 @@ func _ready() -> void:
 
 	_game.message.connect(show_message)
 	_game.paid.connect(_on_paid)
-	# Jede bereitgestellte Palette klingt etwas höher als die vorige.
-	_game.staged.connect(func(order: Order) -> void: _sounds.coin(order.job.staged.size(), order.by_hand))
+	_game.staged.connect(func(order: Order) -> void:
+		if order.by_hand:
+			_sounds.pallet_ready(order.job.staged.size()))
+	_game.job_done.connect(func(job: Job) -> void: _sounds.order_done(job.is_clean()))
 	_game.gripped.connect(_sounds.grip)
 	_game.stored.connect(func(precise: bool) -> void: 
 			if precise:
@@ -188,7 +192,8 @@ func _ready() -> void:
 			_sounds.play(&"goal"))
 	_game.called.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
 	_game.wall_used.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
-	_shop.bought.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
+	_shop.bought.connect(func(done: bool, opens: bool) -> void: _sounds.play(&"denied" if not done else &"branch" if opens else &"learn"))
+	_shop.picked.connect(_sounds.play.bind(&"pick"))
 
 
 func show_message(text: String) -> void:
@@ -212,7 +217,10 @@ func toggle_shop() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_sound"):
+	# Zuerst der Laden: Was in seine Suche getippt wird, darf nichts anderes auslösen.
+	if _shop.is_open and _shop.take_key(event):
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_sound"):
 		var muted := not AudioServer.is_bus_mute(0)
 		AudioServer.set_bus_mute(0, muted)
 		show_message("Ton aus" if muted else "Ton an")
@@ -254,8 +262,6 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif _shop.is_open and event.is_action_pressed("ui_cancel"):
 		_shop.cancel()
-		get_viewport().set_input_as_handled()
-	elif _shop.is_open and _shop.take_key(event):
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel") and _step_back(event):
 		get_viewport().set_input_as_handled()
@@ -326,7 +332,10 @@ func _process(delta: float) -> void:
 	_ring.visible = not planning and not menu
 	_crosshair.pivot_offset = _crosshair.size / 2
 	_crosshair.scale = Vector2.ONE * (1.0 + player.throwing.power() * 1.5)
-	_crosshair.visible = not planning and not menu and player.vehicle == null and player.rig.zoom < CameraRig.THIRD_FAR + 0.02
+	# Gezielt wird nur aus den eigenen Augen: Sobald man herauszoomt, ist der Punkt weg, zurück ist er erst unten.
+	var aiming := player.rig.is_in_eyes() and not menu and not player.in_menu and not _game.curtained
+	_crosshair.modulate.a = move_toward(_crosshair.modulate.a, 1.0 if aiming else 0.0, delta * AIM_FADE)
+	_crosshair.visible = _crosshair.modulate.a > 0.0
 	var shown: Vehicle = null if planning else player.vehicle
 	if _game.warm_up:
 		shown = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max > 1.0).front()
@@ -448,7 +457,8 @@ func _collect_absence(spend: bool) -> void:
 
 
 func _on_paid(amount: int, at: Vector3, by_hand: bool) -> void:
-	_sounds.coin(_game.progress.streak, by_hand)
+	if not _game.closing_job:
+		_sounds.coin(_game.progress.streak, by_hand)
 	var note := Ui.label(_effects, Ui.TITLE, Ui.MONEY, Ui.BOLD)
 	note.text = "+" + Ui.euro(amount)
 	note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))

@@ -24,6 +24,8 @@ signal rushed(order: Order)
 ## Eine Palette eines größeren Auftrags steht in der Bahn, oder sie wurde zurückgeholt. order.job sagt, wie weit er ist.
 signal staged(order: Order)
 signal unstaged(order: Order)
+## Ein Auftrag mit eigenen Paletten ist abgeschlossen; gleich darauf kommt paid mit der ganzen Summe.
+signal job_done(job: Job)
 ## Diese Ware ist jetzt gefragt.
 signal demanded(good: StringName)
 ## Eine frische Palette von Hand eingelagert.
@@ -119,6 +121,8 @@ var entrance := Entrance.new(self)
 var day := Day.new(self)
 var quirk_watch: QuirkWatch
 var jobs := Jobs.new(self)
+## Gehört die Zahlung, die paid gerade meldet, zu einem Auftrag, den job_done schon angekündigt hat?
+var closing_job := false
 ## Je Ausgang: wann die nächste Palette hineinrollt und wann der Lkw nach einem fertigen Auftrag losfährt, 0 = gar nicht.
 var _load_next := {}
 var _leave_at := {}
@@ -1218,7 +1222,11 @@ func close_job(job: Job) -> void:
 			order.place.remove_from_group("pallets")
 			line.append({"pallet": order.place, "tween": null})
 	var amount := job.amount()
+	if job.own:
+		closing_job = true
+		job_done.emit(job)
 	paid.emit(amount, at, job.own)
+	closing_job = false
 	if job.own:
 		_show_receipt(job_steps(job), at)
 		message.emit(tr("Auftrag #%d komplett: +%s") % [job.number, Ui.euro(amount)])

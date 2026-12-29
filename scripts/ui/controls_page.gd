@@ -171,7 +171,7 @@ class Line extends Control:
 	func _draw() -> void:
 		if chosen:
 			draw_style_box(Ui.box(Color(1, 1, 1, 0.1), Ui.RADIUS_SMALL, 0, Color(1, 1, 1, 0.5)), Rect2(Vector2.ZERO, size))
-		var color: Color = COLORS[Keymap.group(action)]
+		var color: Color = COLORS[Keymap.group(action)] if action else Ui.MUTED
 		var text := "…" if waits else key_text
 		var wide := maxf(Ui.width(text, Ui.SMALL, Ui.sign_font()) + 12.0, 27.0)
 		var cap := Rect2(4 + (CAP - 6 - wide) / 2, 3, wide, size.y - 6)
@@ -186,7 +186,7 @@ class Line extends Control:
 			var spot := Vector2(size.x - 12, size.y / 2)
 			draw_circle(spot, 8.0, Ui.BAD, true, -1.0, true)
 			Ui.write_sign(self, "!", Rect2(spot - Vector2(8, 8), Vector2(16, 16)), Ui.SMALL, Ui.INK)
-		Ui.write(self, Keymap.title(action), Rect2(CAP + 4, 0, size.x - CAP - (26 if clash else 6), size.y), HORIZONTAL_ALIGNMENT_LEFT, Ui.SMALL, Ui.TEXT if chosen else Color(Ui.TEXT, 0.82))
+		Ui.write(self, Keymap.title(action) if action else tr("Seite im Laden"), Rect2(CAP + 4, 0, size.x - CAP - (26 if clash else 6), size.y), HORIZONTAL_ALIGNMENT_LEFT, Ui.SMALL, Ui.TEXT if chosen else Color(Ui.TEXT, 0.82))
 
 
 func _init() -> void:
@@ -369,6 +369,12 @@ func _build_list() -> void:
 					_choose_action(action))
 			lines.append(line)
 		_columns.append(lines)
+		if group == &"anzeige":
+			# Gilt nur im Laden und ist fest, steht aber da, wo man nachschlägt.
+			var pages := Line.new(&"")
+			pages.key_text = "LB RB" if device == Keymap.PAD else "Tab"
+			pages.mouse_default_cursor_shape = CURSOR_ARROW
+			column.add_child(pages)
 
 
 ## Beschriftung, Farben und Doppeltes nach der jetzigen Belegung.

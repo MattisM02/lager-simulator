@@ -16,6 +16,9 @@ msgstr "Continue"
 msgid "Spielen"
 msgstr "Play"
 
+msgid "Spiel"
+msgstr "Game"
+
 msgid "Neu anfangen"
 msgstr "Start over"
 
@@ -166,17 +169,11 @@ msgstr "Staff"
 msgid "Geschäft"
 msgstr "Business"
 
-msgid "Selbst arbeiten"
-msgstr "Hands-on"
-
 msgid "+ %s: %s"
 msgstr "+ %s: %s"
 
 msgid "lohnt nach %s"
 msgstr "pays off in %s"
-
-msgid "Empfohlen"
-msgstr "Best buy"
 
 msgid "auf den Grundlohn, bei jedem Auftrag. Alle Boni nehmen sich gegenseitig mal."
 msgstr "on base pay, for every order. All bonuses multiply each other."
@@ -468,9 +465,6 @@ msgstr[1] "%s more crates"
 msgid "Zurück: B"
 msgstr "Undo: B"
 
-msgid "Rechtsklick: weg"
-msgstr "Right-click: undo"
-
 msgid "kommt"
 msgstr "coming"
 
@@ -559,3 +553,15 @@ msgstr "Hold %s to sprint"
 
 msgid "+%d %% · %d s"
 msgstr "+%d%% · %d s"
+
+msgid "Suchen"
+msgstr "Search"
+
+msgid "oder"
+msgstr "or"
+
+msgid "Nach dem Umzug"
+msgstr "After the move"
+
+msgid "%s gewählt"
+msgstr "%s chosen"

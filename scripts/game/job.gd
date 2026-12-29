@@ -29,6 +29,11 @@ func is_whole() -> bool:
 	return staged.size() >= size
 
 
+## Keine Palette mit Mängeln?
+func is_clean() -> bool:
+	return staged.all(func(order: Order) -> bool: return order.flaws.is_empty())
+
+
 ## Die wievielte Palette das ist, ab 1.
 func place_of(order: Order) -> int:
 	return staged.find(order) + 1 if order in staged else mini(staged.size() + 1, size)

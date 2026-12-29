@@ -779,17 +779,96 @@ func test_plan_bar_rolls_through_the_whole_assortment() -> void:
 	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
 	check(bar._goods.size() == Goods.listed().size(), "Nur %d von %d Waren sind bestellbar" % [bar._goods.size(), Goods.listed().size()])
 	var window := bar._roll.get_global_rect()
-	var edges: PlanBar.Edges = bar.find_children("*", "", true, false).filter(func(node: Node) -> bool: return node is PlanBar.Edges)[0]
-	bar._roll.scroll_horizontal = 0
-	await physics_frames(2)
-	check(edges.left().y > 1.0 and edges.left().x < 1.0, "Zeigt nicht, dass rechts mehr liegt: %s" % edges.left())
-	check(window.size.x >= PlanBar.LEAST * PlanBar.TILE.x, "Platz für nur %.0f Punkte Waren" % window.size.x)
+	bar._glide.jump(0)
+	await physics_frames(20)
+	check(bar._arrows[1].more() and bar._arrows[1].modulate.a == 1.0 and bar._arrows[0].modulate.a == 0.0, "Zeigt nicht, dass rechts mehr liegt")
+	check(window.size.x >= PlanBar.LEAST * PlanBar.GOOD.x, "Platz für nur %.0f Punkte Waren" % window.size.x)
 	check(bar.get_viewport_rect().encloses(bar.get_global_rect()), "Leiste ragt aus dem Bild: %s" % bar.get_global_rect())
 	for good: StringName in bar._goods:
 		bar.show_good(good)
 		await physics_frames(2)
 		var tile := bar._goods[good] as Control
 		check(window.grow(1.0).encloses(tile.get_global_rect()), "%s lässt sich nicht herbeirollen" % good)
+
+
+## Zeigen allein blättert nie. Ein Klick, eine Raste und Halten gehen gleich weit, egal wie schnell das Bild läuft.
+func test_plan_bar_pages_at_a_calm_pace() -> void:
+	await _start()
+	Goods.level = 20
+	_game.progress.changed.emit()
+	_player.rig.toggle_plan()
+	await physics_frames(90)
+	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
+	var glide := bar._glide
+	var step := glide.step
+	var zoom := _player.rig.zoom_target
+	glide.jump(0)
+	await physics_frames(2)
+	# Früher sprang die Leiste bei jeder Mausbewegung am Rand eine Kachel weiter.
+	var edge := bar._roll.get_global_rect()
+	for i in 30:
+		var event := InputEventMouseMotion.new()
+		event.position = Vector2(edge.end.x - 6 - i % 2, edge.get_center().y)
+		event.global_position = event.position
+		bar.get_viewport().push_input(event, true)
+		await get_tree().process_frame
+	check(glide.at() == 0.0, "Zeigen blättert um %d" % glide.at())
+	_wheel(bar._roll, 1.0)
+	await get_tree().create_timer(0.6).timeout
+	check(is_equal_approx(glide.at(), step), "Eine Raste geht %.0f statt %.0f" % [glide.at(), step])
+	for i in 10:
+		_wheel(bar._roll, 0.1)
+	await get_tree().create_timer(0.6).timeout
+	check(is_equal_approx(glide.at(), 2 * step), "Zehn Zehntelrasten gehen bis %.1f Spalten" % (glide.at() / step))
+	for i in 60:
+		_wheel(bar._roll, 1.0)
+	await get_tree().create_timer(0.8).timeout
+	check(is_equal_approx(glide.at(), roundf(glide.far())) and not bar._arrows[1].more(), "Das Rad kommt nicht ans Ende: %.0f von %.0f" % [glide.at(), glide.far()])
+	check(_player.rig.zoom_target == zoom, "Das Rad zoomt hinter der Leiste")
+	# Dieselbe Zeit mit wenigen und mit vielen Bildern.
+	var ways := []
+	for frames: int in [12, 180]:
+		glide.jump(0)
+		glide.set_process(false)
+		glide.press(1, 2)
+		for i in frames:
+			glide._process(1.2 / frames)
+		glide.release()
+		for i in frames:
+			glide._process(1.0 / frames)
+		ways.append(glide.at() / step)
+		glide.set_process(true)
+	check(absf(ways[0] - ways[1]) <= 1.0 and ways.all(func(way: float) -> bool: return way == roundf(way) and way >= 5.0 and way <= 8.0), "1,2 s gehalten: %s Spalten" % [ways])
+	glide.jump(0)
+	bar._arrows[1].button_down.emit()
+	bar._arrows[1].button_up.emit()
+	await get_tree().create_timer(0.6).timeout
+	check(glide.at() == bar._arrows[1].page() * step, "Ein Klick geht %.1f Spalten" % (glide.at() / step))
+
+
+## Was einem Auftrag fehlt, liegt vorn.
+func test_plan_bar_puts_needed_goods_first() -> void:
+	await _start()
+	Goods.level = 20
+	_game.progress.changed.emit()
+	await physics_frames(5)
+	var last: StringName = Goods.listed().back()
+	_game.orders[0].lines = {last: 5000}
+	_player.rig.toggle_plan()
+	await physics_frames(90)
+	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
+	check(bar._supply.get_children().find(bar._goods[last]) < 2 and bar._glide.at() == 0.0, "%s liegt auf Platz %d" % [last, bar._supply.get_children().find(bar._goods[last])])
+
+
+func _wheel(over: Control, factor: float) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_WHEEL_DOWN
+		event.pressed = pressed
+		event.factor = factor
+		event.position = over.get_global_rect().get_center()
+		event.global_position = event.position
+		over.get_viewport().push_input(event, true)
 
 
 ## Mit dem Steuerkreuz kommt man an jede Ware, auch an die weit rechts, und wieder zurück.

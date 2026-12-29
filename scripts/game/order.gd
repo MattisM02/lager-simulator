@@ -182,27 +182,25 @@ func rate(pallet: Pallet) -> void:
 func check(pallet: Pallet) -> void:
 	share = 1.0
 	flaws = {}
-	var there := pallet.contents()
-	var value := Vector2.ZERO
-	var effort_done := Vector2.ZERO
-	var missing := 0
-	var wrong := 0
-	for good: StringName in lines:
-		var right := mini(there.get(good, 0), lines[good])
-		missing += int(lines[good]) - right
-		value += Vector2(right, lines[good]) * Goods.sell(good)
-		effort_done += Vector2(Goods.in_crates(good, right), Goods.in_crates(good, lines[good]))
-	for good: StringName in there:
-		wrong += maxi(there[good] - lines.get(good, 0), 0)
+	var state := PalletCheck.of(self, pallet)
+	var sum := func(goods: Dictionary) -> int: return goods.values().reduce(func(all: int, count: int) -> int: return all + count, 0)
+	var missing: int = sum.call(state.missing)
+	var wrong: int = sum.call(state.extra) + sum.call(state.wrong)
 	if missing:
 		flaws.missing = missing
-		var part := minf(value.x / value.y, effort_done.x / effort_done.y)
+		var value := Vector2.ZERO
+		var labour := Vector2.ZERO
+		for good: StringName in lines:
+			var right: int = lines[good] - state.missing.get(good, 0)
+			value += Vector2(right, lines[good]) * Goods.sell(good)
+			labour += Vector2(Goods.in_crates(good, right), Goods.in_crates(good, lines[good]))
+		var part := minf(value.x / value.y, labour.x / labour.y)
 		share = maxf(part - Balance.MISSING_CUT * (1.0 - part), 0.0)
 	if wrong:
 		flaws.wrong = wrong
-	if pallet.stack and pallet.stack.hurt() > 0:
-		flaws.broken = pallet.stack.hurt()
-	if pallet.stack and pallet.stack.risk() >= Balance.SHAKY_RISK:
+	if state.broken > 0:
+		flaws.broken = state.broken
+	if state.risk >= Balance.SHAKY_RISK:
 		flaws.shaky = true
 		share *= 1.0 - Balance.SHAKY_CUT
 	if missing or wrong:

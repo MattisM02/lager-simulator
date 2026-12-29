@@ -54,24 +54,25 @@ func test_scale_everything_fits_in_english() -> void:
 
 
 ## „lohnt nach 12 min“ und Verwandte: immer Luft an beiden Seiten, notfalls mit kürzerem Text.
-func test_scale_payback_never_gets_cut_off() -> void:
+func test_scale_upgrade_details_never_get_cut_off() -> void:
 	var usual := _widen()
+	await _start()
+	_game.progress.level = 60
 	for language in 2:
 		Settings.change(&"sprache", language)
-		for wide: float in [Shop.NARROWEST, UpgradeCard.SIZE.x]:
-			var card := UpgradeCard.new(&"personal")
-			card.custom_minimum_size.x = wide
-			add_child(card)
-			card._state = UpgradeCard.State.OPEN
-			card.chosen = true
-			for seconds: float in [5.0, 720.0, 5400.0 * 7, 86400.0 * 200]:
-				for partner: StringName in [&"", &"schulung", &"auftraege"]:
-					card.show_worth(seconds, true, partner)
-					await _frames(2)
-					var words := Ui.width(seen(card._worth), Ui.TINY, Ui.font(Ui.BOLD))
-					check(words + 2 * UpgradeCard.WORTH_AIR <= card._worth.size.x + 0.5,
-							"„%s“ hat keine Luft: %d in %d" % [seen(card._worth), words, card._worth.size.x])
-			card.free()
+		for choice in 3:
+			Settings.change(&"groesse", choice)
+			_hud._shop.open()
+			await _frames(4)
+			var page := _hud._shop.skills()
+			for id: StringName in Progress.UPGRADES:
+				_hud._shop.choose(id)
+				await _frames(1)
+				check(page._effect.get_theme_font("font").get_string_size(seen(page._effect), HORIZONTAL_ALIGNMENT_LEFT, -1, page._effect.get_theme_font_size("font_size")).x <= page._effect.size.x + 0.5,
+						"Größe %d: „%s“ abgeschnitten" % [choice, seen(page._effect)])
+				var name_wide := Ui.width(Progress.UPGRADES[id].name, Ui.SMALL, Ui.font(Ui.BOLD))
+				check(name_wide <= SkillTree.CELL.x - 6, "„%s“ ist zu lang" % Progress.UPGRADES[id].name)
+			_hud._shop.close()
 	Ui._fonts = usual
 
 

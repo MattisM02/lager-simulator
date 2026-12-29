@@ -12,6 +12,7 @@ class Tile extends PanelContainer:
 	var _name: Label
 	var _below: Label
 	var _stars: Array[Glyph] = []
+	var _row: HBoxContainer
 
 	func _init() -> void:
 		size_flags_horizontal = SIZE_EXPAND_FILL
@@ -21,6 +22,7 @@ class Tile extends PanelContainer:
 		_name.clip_text = true
 		_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var row := Ui.row(lines, 2)
+		_row = row
 		for i in Rarities.MEDALS.size():
 			_stars.append(Glyph.new(&"stern", STAR))
 			_stars[i].size_flags_vertical = SIZE_SHRINK_CENTER
@@ -28,7 +30,19 @@ class Tile extends PanelContainer:
 		Ui.spring(row)
 		_below = Ui.label(row, Ui.SMALL, Ui.MUTED)
 
+	## Ein Fragezeichen steht allein in der Mitte, ohne Sterne und ohne dass die Kachel schrumpft.
+	func show_unknown() -> void:
+		_name.custom_minimum_size.y = _name.get_line_height() + 1 + _row.get_combined_minimum_size().y
+		_name.text = "?"
+		_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		Ui.tint(_name, Color(Ui.MUTED, 0.3))
+		_row.hide()
+
 	func show_state(title: String, medals: int, below := "") -> void:
+		_name.custom_minimum_size.y = 0
+		_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_row.show()
 		_name.text = title
 		Ui.tint(_name, Ui.TEXT if medals > 0 else Ui.MUTED)
 		_below.text = below
@@ -104,7 +118,11 @@ func refresh(progress: Progress) -> void:
 		sum += have
 		# Einen Tag, den es noch nie gab, verrät die Sammlung nicht.
 		# Bei „Zu Gast: …“ reicht hier der Ort.
-		(_days[id] as Tile).show_state(tr(Variety.DAYS[id].name).get_slice(": ", tr(Variety.DAYS[id].name).get_slice_count(": ") - 1) if variety.seen.has(id) else "?", have, str(best) if best > 0 else "")
+		if variety.seen.has(id):
+			var title := tr(Variety.DAYS[id].name)
+			(_days[id] as Tile).show_state(title.get_slice(": ", title.get_slice_count(": ") - 1), have, str(best) if best > 0 else "")
+		else:
+			(_days[id] as Tile).show_unknown()
 	for id: StringName in _days:
 		(_days[id] as Tile).tooltip_text = Briefing.whole(id, 1) if variety.seen.has(id) else ""
 	_day_sum.text = "%d / %d" % [sum, _days.size() * Rarities.MEDALS.size()]
@@ -125,4 +143,3 @@ func _show_twins(variety: Variety) -> void:
 		_twins[i].visible = i < open.size()
 		if _twins[i].visible:
 			_twins[i].show_state(Variety.day_name(open[i]), best.call(open[i]))
-			_twins[i].tooltip_text = Briefing.whole(open[i], 1)

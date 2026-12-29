@@ -125,10 +125,10 @@ func _add(order: Order) -> void:
 	_game.staged.emit(order)
 	if not job.is_whole():
 		return
-	if job.staged.any(func(other: Order) -> bool: return not other.flaws.is_empty()):
-		job.closing = Balance.JOB_GRACE
-	else:
+	if job.is_clean():
 		_close(job)
+	else:
+		job.closing = Balance.JOB_GRACE
 
 
 ## Die Palette wurde zurückgeholt: Ihr Auftrag liegt wieder offen aus, ganz oben.

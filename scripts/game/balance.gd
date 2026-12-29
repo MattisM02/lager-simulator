@@ -355,7 +355,9 @@ const AREAS := {
 ## Ein Ausbau kostet base * growth^Stufe und wird ab der Lagerstufe `level` angeboten.
 ## needs: Vorgänger und ihre nötige Stufe, alle müssen erfüllt sein; am ersten hängt er im Baum.
 ## rival: Entweder-oder. Wer das eine hat, bekommt das andere erst am nächsten Standort. Steht bei beiden.
+## Mit RIVALS = false gilt kein Entweder-oder mehr, und beide sind zu haben.
 ## Neue Knoten müssen spürbar sein: lieber drei große Schritte als zehn kleine.
+const RIVALS := true
 const UPGRADES := {
 	# Team
 	&"personal": {"name": "Kommissionierer", "area": &"team", "base": 900, "growth": 1.9, "max": 8, "level": 3,

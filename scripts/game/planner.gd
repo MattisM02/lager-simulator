@@ -266,14 +266,9 @@ func _process(delta: float) -> void:
 		_note.visible = _ghost.visible
 		_note.text = tr(trouble) if trouble else (tr("+%d Plätze") % places(tool) if STORES.has(tool) else Ui.euro(price))
 		_note.modulate = Color(0.45, 0.95, 0.55) if trouble == "" else Color(1.0, 0.86, 0.82)
-		# Im Bild unter der Vorschau, egal wie die Karte gedreht ist.
-		_note.global_position = _ghost.global_position - rig.camera.global_basis.y * 2.3
-		if trouble == "" and STORES.has(tool) and not _game.progress.learned.has(&"reihe"):
-			_note.text += tr("\nZiehen baut eine Reihe")
 		if trouble == "" and STORES.has(tool):
-			_note.text += _row_note(at, _yaw)
-			_warn_tight(tool, at, _yaw)
-		_fit_note()
+			_advise(_note.text, tool, at, _yaw)
+		_seat_note(_ghost.global_position)
 		_hologram.set_shader_parameter("tint", tint)
 		_marking.set_shader_parameter("tint", tint)
 		_marking.set_shader_parameter("turn", _shown_yaw)
@@ -291,22 +286,31 @@ func _process(delta: float) -> void:
 			_note.visible = true
 			_note.text = tr("Ziehen versetzt %s") % tr(STORES[_hovered.kind()].the)
 			_note.modulate = Color.WHITE
-			_note.global_position = _hovered.global_position - rig.camera.global_basis.y * 2.3
-			# Läge das hinter der Leiste, steht es über dem Schild des Regals statt darunter.
-			var bar := get_tree().get_first_node_in_group("plan_bar") as PlanBar
-			if bar and Crew.tag_rect(_note, rig.camera).end.y > bar.get_global_rect().position.y - Ui.GAP - bar.strip.size.y:
-				_note.global_position = _hovered.global_position + rig.camera.global_basis.y * 5.8
-			_fit_note()
+			_seat_note(_hovered.global_position)
 	else:
 		_mark_doomed(rack_at(mouse_on_floor()) if tool == &"abriss" else null)
 
 
-## Was die Stelle für den Bonus der Regalreihen bedeutet.
+## Höchstens zwei Zeilen, das Wichtigste zuerst: Eine Warnung steht über head, sonst folgt der eine Hinweis, der gerade am meisten zählt.
+func _advise(head: String, item: StringName, at: Vector3, yaw: float, moved: Store = null) -> void:
+	var tight := tight_for(item, at, yaw, moved)
+	if tight != &"":
+		# Nur ein Hinweis, gebaut werden darf trotzdem.
+		_note.text = tr("Zu eng für den Gabelstapler" if tight == &"regal" else "Zu eng für die Ameise") + "\n" + head
+		_note.modulate = Color(1.0, 0.85, 0.5)
+		return
+	var hint := _row_note(at, yaw, moved)
+	_note.text = head + ("\n" + hint if hint else "")
+
+
+## Was die Stelle für den Bonus der Regalreihen bedeutet. Ein einzelnes Regal ist noch keine Reihe.
 func _row_note(at: Vector3, yaw: float, without: Store = null) -> String:
 	var length := _game.rack_rows.length_with(at, yaw, without)
 	if length % RackRows.GROUP == 0:
-		return tr("\nReihe voll: +%s Erlös") % RackRows.percent(1)
-	return tr("\nReihe %d von %d") % [length % RackRows.GROUP, RackRows.GROUP]
+		return tr("Reihe voll: +%s Erlös") % RackRows.percent(1)
+	if without == null and not _game.progress.learned.has(&"reihe"):
+		return tr("Ziehen baut eine Reihe")
+	return tr("Reihe %d von %d") % [length % RackRows.GROUP, RackRows.GROUP] if length % RackRows.GROUP > 1 else ""
 
 
 ## Zieht die Reihe bis unter die Maus: Regal für Regal hinzu oder wieder weg.
@@ -345,8 +349,7 @@ func _pull_row(to: Vector3, delta: float) -> void:
 	if trouble:
 		_note.text += "\n" + tr(trouble)
 	_note.modulate = Color(1.0, 0.86, 0.82) if trouble else Color(0.45, 0.95, 0.55)
-	_note.global_position = first.to_global(Vector3(_row_side * (_row.size() - 1) * ROW_STEP, 0, 0)) - _game.player.rig.camera.global_basis.y * 2.3
-	_fit_note()
+	_seat_note(first.to_global(Vector3(_row_side * (_row.size() - 1) * ROW_STEP, 0, 0)))
 
 
 ## Packt ein Regal mit allem, was darin liegt. at: Punkt unter der Maus in Greifhöhe.
@@ -405,12 +408,11 @@ func _show_move(delta: float) -> void:
 	_marking.set_shader_parameter("tint", tint)
 	_marking.set_shader_parameter("turn", _shown_yaw)
 	_note.visible = true
-	_note.text = tr(trouble) if trouble else tr("Hierher versetzen") + _row_note(at, _yaw, _held)
+	_note.text = tr(trouble if trouble else "Hierher versetzen")
 	_note.modulate = Color(0.45, 0.95, 0.55) if trouble == "" else Color(1.0, 0.86, 0.82)
 	if trouble == "":
-		_warn_tight(_held.kind(), at, _yaw, _held)
-	_note.global_position = _ghost.global_position - _game.player.rig.camera.global_basis.y * 2.3
-	_fit_note()
+		_advise(_note.text, _held.kind(), at, _yaw, _held)
+	_seat_note(_ghost.global_position)
 
 
 ## Setzt ein Regal samt Ware um. Das kostet nichts.
@@ -631,14 +633,6 @@ func problem(item: StringName, at: Vector3, yaw: float, moved: Store = null) -> 
 	if there is Player:
 		return "Hier stehst du"
 	return "Hier steht etwas im Weg"
-
-
-## Nur ein Hinweis, gebaut werden darf trotzdem.
-func _warn_tight(item: StringName, at: Vector3, yaw: float, moved: Store = null) -> void:
-	var kind := tight_for(item, at, yaw, moved)
-	if kind != &"":
-		_note.text += tr("\nZu eng für den Gabelstapler" if kind == &"regal" else "\nZu eng für die Ameise")
-		_note.modulate = Color(1.0, 0.85, 0.5)
 
 
 ## Lagerart, an deren Fächer man danach nicht mehr mit Palette kommt, hier oder beim Nachbarn. Sonst leer.
@@ -892,6 +886,16 @@ func demolish(at: Vector3) -> bool:
 
 
 ## Karte hinter dem Hinweis, sonst läuft er in die Schilder der Regale darunter.
+## Im Bild unter at, egal wie die Karte gedreht ist. Läge das hinter der Leiste, steht es darüber.
+func _seat_note(at: Vector3) -> void:
+	var camera := _game.player.rig.camera
+	_note.global_position = at - camera.global_basis.y * 2.3
+	var bar := get_tree().get_first_node_in_group("plan_bar") as PlanBar
+	if bar and Crew.tag_rect(_note, camera).end.y > bar.get_global_rect().position.y - Ui.GAP - bar.strip.size.y:
+		_note.global_position = at + camera.global_basis.y * 5.8
+	_fit_note()
+
+
 func _fit_note() -> void:
 	_note_card.set_shader_parameter("size", Crew.tag_size(_note) + Vector2(0.8, 0.4))
 	_note_card.set_shader_parameter("tint", _note.modulate)

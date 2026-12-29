@@ -234,8 +234,8 @@ func test_the_collection_opens_in_the_shop() -> void:
 	await physics_frames(3)
 	var page := shop._collection
 	check(page.visible and page._rare_sum.text.begins_with("2 /") and page._day_sum.text.begins_with("1 /"), "%s, %s" % [page._rare_sum.text, page._day_sum.text])
-	check(page._days[&"ernte"]._name.text == Words.of("Erntetag") and page._days[&"andrang"]._name.text == "?", "Verrät, was man noch nicht kennt")
-	check(shop._fits_whole(page), "Passt nicht ohne Schieben: %.0f von %.0f" % [page.get_minimum_size().y, shop._height()])
+	check(page._days[&"ernte"]._name.text == Words.of("Erntetag") and page._days[&"andrang"]._name.text == "?" and not page._days[&"andrang"]._row.visible, "Verrät, was man noch nicht kennt")
+	check(not shop._scroll.clip_contents, "Passt nicht ohne Schieben: %.0f von %.0f" % [page.get_minimum_size().y, shop._room().y])
 
 
 func test_the_morning_shows_what_to_beat() -> void:

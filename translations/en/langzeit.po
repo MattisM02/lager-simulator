@@ -110,7 +110,7 @@ msgid "Zu Gast: Autobahnkreuz"
 msgstr "Guest day: Interchange"
 
 msgid "Eile mit Weile"
-msgstr "More haste, less speed"
+msgstr "Slow and steady"
 
 msgid "Großmarkt"
 msgstr "Wholesale day"
@@ -390,3 +390,30 @@ msgstr "Longer slide"
 
 msgid "+%d %% Rutschweite"
 msgstr "+%d %% slide distance"
+
+msgid "Auftrag #%d komplett: +%s"
+msgstr "Order #%d complete: +%s"
+
+msgid "Palette %d  +%s"
+msgstr "Pallet %d  +%s"
+
+msgid "Abgeben   ·   nur +%s   ·   %s"
+msgstr "Hand in   ·   only +%s   ·   %s"
+
+msgid "Bereitstellen   ·   +%s"
+msgstr "Stage   ·   +%s"
+
+msgid "Lkw an WA %d fährt ab: +%s"
+msgstr "Truck at WA %d leaves: +%s"
+
+msgid "%d fehlen"
+msgstr "%d missing"
+
+msgid "%d zu viel"
+msgstr "%d extra"
+
+msgid "%d kaputt"
+msgstr "%d broken"
+
+msgid "wackelt"
+msgstr "wobbly"

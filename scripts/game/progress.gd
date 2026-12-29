@@ -111,6 +111,7 @@ var level := 1
 ## Erfahrung seit der letzten Stufe.
 var xp := 0
 var owned := {}
+var rivals := Balance.RIVALS
 ## Wie lange man sich zu Fuß und mit jedem Fahrzeug schon bewegt hat, in Sekunden bis zur ausgelernten Hilfe.
 var learned := {}
 ## Volle Vierergruppen von Regalen, zählt RackRows. Steht nicht im Spielstand.
@@ -170,8 +171,13 @@ func missing(id: StringName) -> Array[StringName]:
 
 ## Der gekaufte Rivale, der diesen Ausbau bis zum Umzug ausschließt, sonst leer.
 func blocked_by(id: StringName) -> StringName:
-	var rival: StringName = UPGRADES[id].get("rival", &"")
-	return rival if rival != &"" and count(rival) > 0 and count(id) == 0 else &""
+	var other := rival(id)
+	return other if other != &"" and count(other) > 0 and count(id) == 0 else &""
+
+
+## Das andere von „eins von beiden“, sonst leer.
+func rival(id: StringName) -> StringName:
+	return UPGRADES[id].get("rival", &"") if rivals else &""
 
 
 ## Ab welcher Lagerstufe es den nächsten Schritt gibt.
