@@ -2458,7 +2458,7 @@ func test_hud_card_counts_own_crates() -> void:
 	await _frames(12)
 	var row := hud._orders.cards()[0]
 	check(not row._mine and not row._grid.visible, "zählt beim Auftrag des Personals mit")
-	check((row._minis[0].get_child(1) as Label).text == "2" and (row._minis[1].get_child(1) as Label).text == "1", "Zeile nennt falsche Mengen")
+	check(row._load.visible and row._pallets.text == "1" and row._packs.text == "3" and not row._minis[0].visible, "Zeile nennt falschen Umfang")
 
 
 func test_hud_sounds_are_clean() -> void:
@@ -3766,13 +3766,13 @@ func test_hall_gets_furnished_with_the_level() -> void:
 	var hud: Hud = _game.get_node("Hud")
 	await _frames(5)
 	check(Fittings.LIST.all(func(one: Dictionary) -> bool: return not fittings.has(one.id)), "Stufe 1 ist schon ausgestattet")
-	_game.progress.level = 3
+	_game.progress.level = 5
 	await _frames(5)
-	check(fittings.has(&"fans") and not fittings.has(&"floor"), "Falsche Ausstattung auf Stufe 3")
-	check("Deckenventilatoren" in texts_of(hud._notices), "Nicht gemeldet: %s" % texts_of(hud._notices))
-	var fans := fittings._spinning.size()
+	check(fittings.has(&"racks") and not fittings.has(&"floor"), "Falsche Ausstattung auf Stufe 5")
+	check("Licht über den Reihen" in texts_of(hud._notices), "Nicht gemeldet: %s" % texts_of(hud._notices))
 	_game.progress.level = 15
 	await _frames(180)
+	var high: float = fittings._high.map(func(part: GeometryInstance3D) -> float: return part.get_aabb().size.z).max()
 	check(Fittings.LIST.all(func(one: Dictionary) -> bool: return fittings.has(one.id)), "Auf Stufe 15 fehlt etwas")
 	check(Hall._polish == 1.0, "Boden nicht versiegelt")
 	for part in fittings._high:
@@ -3784,10 +3784,10 @@ func test_hall_gets_furnished_with_the_level() -> void:
 	check(fittings._high.all(func(part: GeometryInstance3D) -> bool: return not part.visible), "Ausstattung verdeckt die Planung")
 	_game.hall.south += Hall.EXTENSION
 	await _frames(5)
-	check(fittings._spinning.size() > fans and Hall._polish == 1.0, "Der Ausbau bleibt leer")
+	check(fittings._high.map(func(part: GeometryInstance3D) -> float: return part.get_aabb().size.z).max() > high and Hall._polish == 1.0, "Der Ausbau bleibt leer")
 	_game.progress.level = 1
 	await _frames(5)
-	check(not fittings.has(&"fans") and Hall._polish == 0.0, "Neuer Standort beginnt nicht leer")
+	check(fittings._parts.is_empty() and Hall._polish == 0.0, "Neuer Standort beginnt nicht leer")
 
 
 func test_whole_upgrade_wall_sells_what_you_look_at() -> void:

@@ -533,9 +533,9 @@ const PRESS_PAY := 0.06
 ## pace: Tempo beim Kommissionieren gegenüber der Ameise, pallets: Paletten auf einmal.
 ## „personal“ ist der Kommissionierer mit Ameise: So heißt er in alten Spielständen.
 const ROLES := {
-	&"kommi_hand": {"name": "Kommissionierer mit Hand-Ameise", "base": 400, "growth": 1.7, "max": 4, "level": 2, "share": 0.10, "pace": 0.6, "pallets": 1},
-	&"personal": {"name": "Kommissionierer mit Ameise", "base": 900, "growth": 1.9, "max": 8, "level": 3, "share": 0.20, "pace": 1.0, "pallets": 1},
-	&"kommi_doppel": {"name": "Kommissionierer mit Langer Ameise", "base": 9000, "growth": 1.9, "max": 6, "level": 8, "share": 0.32, "pace": 1.6, "pallets": 2},
+	&"kommi_hand": {"name": "Kommissionierer · Hand-Ameise", "base": 400, "growth": 1.7, "max": 4, "level": 2, "share": 0.10, "pace": 0.6, "pallets": 1},
+	&"personal": {"name": "Kommissionierer · Ameise", "base": 900, "growth": 1.9, "max": 8, "level": 3, "share": 0.20, "pace": 1.0, "pallets": 1},
+	&"kommi_doppel": {"name": "Kommissionierer · Lange Ameise", "base": 9000, "growth": 1.9, "max": 6, "level": 8, "share": 0.32, "pace": 1.6, "pallets": 2},
 	&"fahrer_stapler": {"name": "Gabelstaplerfahrer", "base": 2500, "growth": 2.2, "max": 4, "level": 5, "share": 0.18, "pace": 0.0, "pallets": 1},
 	&"fahrer_bt": {"name": "BT-Fahrer", "base": 4000, "growth": 2.2, "max": 4, "level": 6, "needs": {&"gang": 1}, "share": 0.18, "pace": 0.0, "pallets": 3},
 	&"kuehl_profi": {"name": "Kühlbereich-Spezialist", "base": 30000, "growth": 2.0, "max": 4, "level": 11, "needs": {&"kuehle": 1}, "share": 0.40, "pace": 1.0, "pallets": 1},
