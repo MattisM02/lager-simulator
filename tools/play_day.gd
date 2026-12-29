@@ -218,7 +218,8 @@ func _walk(step: Dictionary) -> void:
 		super(step)
 		return
 	# Neben dem eigenen Fahrzeug steht dessen Hinweis, wieder aufsteigen will man nicht.
-	if _strong() and _frame % 20 == 0 and not _is_ride(_hud._prompt_text.text) and " nehmen" not in _hud._prompt_text.text:
+	# Unterwegs leuchtet manches andere: Nur am Ziel ist die Taste gemeint.
+	if _strong() and _frame % 20 == 0 and _player.global_position.distance_to(step.at) < 3.0 and not _is_ride(_hud._prompt_text.text) and " nehmen" not in _hud._prompt_text.text:
 		_move(&"")
 		_tap(_hud._prompt_key.text, 3)
 		return
