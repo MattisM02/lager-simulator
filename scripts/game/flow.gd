@@ -32,6 +32,8 @@ const EINLAGERN := &"einlagern"
 const NACHSTELLEN := &"nachstellen"
 const KOMMISSIONIEREN := &"packen"
 const VERLADEN := &"verladen"
+## Leere Paletten von den Greifplätzen holen: gehört zum Nachstellen, lässt sich in acts aber einzeln schalten.
+const LEERGUT := &"leergut"
 const TASKS := {
 	HOLEN: {"from": ANNAHME, "to": BEREIT, "role": &"bt"},
 	EINLAGERN: {"from": BEREIT, "to": RESERVE, "role": &"stapler"},
@@ -101,7 +103,7 @@ var empties := Balance.EMPTIES
 var people := {}
 ## Welche Aufgaben die Kette selbst nach Zeit erledigt, solange niemand mit Körper sie fährt. Wer eine Aufgabe
 ## wirklich ausführt, setzt sie hier auf false und meldet mit take() und finish().
-var acts := {HOLEN: true, EINLAGERN: true, NACHSTELLEN: true, VERLADEN: true}
+var acts := {HOLEN: true, EINLAGERN: true, NACHSTELLEN: true, LEERGUT: true, VERLADEN: true}
 ## Greifplätze, an denen offenen Aufträgen etwas fehlt: {good, state, at, short} mit state &"knapp" (zu wenig unten),
 ## &"leer" (unten nichts, Reserve da) oder &"fehlt" (auch keine Reserve).
 var gaps: Array[Dictionary] = []
@@ -125,6 +127,18 @@ func _init(game: Game = null) -> void:
 	_game = game
 	dispatch = false
 	bays.clear()
+
+
+## Kennt die Halle ihre Flächen schon als Areas.STAGING und Areas.SHIPPING, gelten die.
+static func _static_init() -> void:
+	const PLAN := "res://scripts/warehouse/areas.gd"
+	if not ResourceLoader.exists(PLAN):
+		return
+	var known: Dictionary = (load(PLAN) as Script).get_script_constant_map()
+	for pair: Array in [[BEREIT, "staging"], [VERSAND, "shipping"]]:
+		var area: Variant = known.get((pair[1] as String).to_upper())
+		if area is Rect2:
+			areas[pair[0]] = area
 
 
 # --- Flächen ---
@@ -276,9 +290,11 @@ func hands(task: StringName) -> int:
 
 
 func _crew(role: StringName) -> int:
+	# Mit der Einteilung des Personals ist der alte Einlagerer schon ein Gabelstaplerfahrer.
+	var counted_twice := &"einlagerer" if _game.get(&"staff") != null else &""
 	var result := 0
 	for id: StringName in ROLES[role]:
-		result += _game.progress.count(id)
+		result += _game.progress.count(id) if id != counted_twice else 0
 	return result
 
 
@@ -304,6 +320,11 @@ func can_pack() -> bool:
 	return not dispatch or _free_bay() >= 0
 
 
+## Wo diese Kraft ihre fertige Palette abstellt.
+static func bay_place(helper: int) -> Transform3D:
+	return Transform3D(Basis.IDENTITY, slot(VERSAND, bays.get(helper, helper % maxi(room(VERSAND), 1))))
+
+
 ## Belegt einen Platz für den Auftrag dieser Kraft.
 func claim_bay(helper: int) -> int:
 	if not bays.has(helper):
@@ -320,18 +341,24 @@ func _free_bay() -> int:
 
 
 ## Das Personal hat fertig gepackt: Die Palette steht jetzt wirklich am Versandstellplatz und wartet auf den BT.
-## Der Auftrag bleibt offen, bis sie an der Warenabgabe ist.
-func pack(order: Order) -> Pallet:
+## Der Auftrag bleibt offen, bis sie an der Warenabgabe ist. pallet: die Palette, die jemand mit Körper selbst gepackt
+## und schon dort abgestellt hat; ohne sie stellt die Kette eine hin.
+func pack(order: Order, pallet: Pallet = null) -> Pallet:
 	var index := claim_bay(order.helper)
 	bays.erase(order.helper)
-	var crates := []
-	for good: StringName in order.lines:
-		for i in int(order.lines[good]):
-			crates.append(good)
-	var pallet := Pallet.create()
-	pallet.fill(crates)
-	pallet.position = slot(VERSAND, index)
-	_game.add_child(pallet)
+	if pallet == null:
+		var crates := []
+		for good: StringName in order.lines:
+			for i in int(order.lines[good]):
+				crates.append(good)
+		pallet = Pallet.create()
+		pallet.fill(crates)
+		pallet.position = slot(VERSAND, index)
+		_game.add_child(pallet)
+	else:
+		pallet.set_carried(false)
+		if not pallet.is_in_group("pallets"):
+			pallet.add_to_group("pallets")
 	_taken_bays[index] = true
 	order.packed = true
 	order.work = 1.0
@@ -685,6 +712,10 @@ func _home(good: StringName, reserve: Dictionary) -> Vector3:
 ## remedy, was hilft: &"ware" (nachbestellen), &"rolle:kommissionierer", &"rolle:stapler", &"rolle:bt",
 ## &"bereich:<id>" oder &"" (selbst hingehen).
 func stations() -> Array[Dictionary]:
+	# Schon vor dem ersten Takt vollständig, damit in der Anzeige nichts nachrückt.
+	if _stations.is_empty() and _game and _game.is_inside_tree():
+		scan()
+		_judge(0.0)
 	return _stations
 
 
@@ -811,7 +842,7 @@ func find() -> Dictionary:
 				result.remedy = _role(NACHSTELLEN)
 			else:
 				result.why = &"voll"
-				result.remedy = _role(EINLAGERN) if task == HOLEN else StringName("bereich:%s" % (&"obst" if Goods.store(good) == &"boden" else &"gang"))
+				result.remedy = _role(EINLAGERN) if task == HOLEN else StringName("bereich:%s" % (&"kuehle" if Goods.is_cool(good) else &"obst" if Goods.store(good) == &"boden" else &"gang"))
 		return result
 	# 4. Nirgends in der Halle: bestellen. Ist die Warenannahme voll, bremst, wer sie leeren müsste.
 	if _game.is_on_the_way(good) or _game.crates_coming(good) > 0:
@@ -862,7 +893,7 @@ func _act(delta: float) -> void:
 		var tasks: Array[StringName] = []
 		# Das Fertige zuerst: verladen vor holen, nachstellen vor einlagern.
 		for task: StringName in [VERLADEN, NACHSTELLEN, EINLAGERN, HOLEN]:
-			if TASKS[task].role == role and acts.get(task, false) and not (task == EINLAGERN and stower_works):
+			if TASKS[task].role == role and (acts.get(task, false) or (task == NACHSTELLEN and acts.get(LEERGUT, false))) and not (task == EINLAGERN and stower_works):
 				tasks.append(task)
 		var crew := _crew(role)
 		var busy := {}
@@ -875,7 +906,8 @@ func _act(delta: float) -> void:
 		for work in _works:
 			if all >= crew:
 				break
-			if work.task in tasks and work.taker == NOBODY and not work.is_blocked() and busy.get(work.task, 0) < hands(work.task):
+			if work.task in tasks and work.taker == NOBODY and not work.is_blocked() and busy.get(work.task, 0) < hands(work.task) \
+					and acts.get(LEERGUT if work.clears else work.task, false):
 				work.taker = 100 + all
 				_busy.append({"work": work, "left": _time(work)})
 				busy[work.task] = busy.get(work.task, 0) + 1
