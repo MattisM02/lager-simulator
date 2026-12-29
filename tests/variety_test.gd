@@ -645,3 +645,26 @@ func test_guide_never_asks_full_hands_to_take_back() -> void:
 	_game.player.carry([])
 	jack.load_pallet.crates.append(&"aepfel")
 	check(Guide.next_step(_game).get("key", "") == "Tab", "Niemand sagt, dass Ware fehlt")
+
+
+## Gefunden vom Bot im langen Lauf: Ein Kommissionierer übernahm den Auftrag, dessen Palette man schon halb voll hatte.
+func test_staff_leaves_your_own_order_alone() -> void:
+	await _start()
+	var jack: PalletJack = get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0]
+	jack.grab(Pallet.create())
+	for i in 4:
+		jack.load_pallet.crates.append(&"aepfel")
+	var mine := _order(50, {&"aepfel": 28})
+	var other := Order.new()
+	other.number = 51
+	other.lines = {&"zitronen": 28}
+	_game.orders.append(other)
+	_game.progress.add(&"personal")
+	_game.progress.add(&"personal")
+	_game.player.vehicle = null
+	await physics_frames(20)
+	check(mine.helper < 0 and mine in _game.orders, "Das Personal nimmt den angefangenen Auftrag")
+	check(other.helper >= 0, "Das Personal steht herum")
+	jack.load_pallet.crates.clear()
+	await physics_frames(20)
+	check(mine.helper >= 0, "Nicht Angefangenes nimmt niemand")

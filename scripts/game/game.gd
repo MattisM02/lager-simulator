@@ -833,6 +833,12 @@ func _let_staff_work(delta: float) -> void:
 	var hurried := rush_order()
 	if hurried:
 		_take(hurried, left)
+	# Was man selbst angefangen hat, nimmt einem niemand weg, auch nicht die Ware, die dafür noch fehlt.
+	var own := Guide.own_work(self)
+	var begun: Order = own.get("order")
+	if begun and begun != hurried:
+		for good: StringName in begun.lines:
+			left[good] = maxi(left.get(good, 0) - maxi(begun.lines[good] - int(own.have.get(good, 0)), 0), 0)
 	for order in orders:
 		if order == hurried:
 			continue
@@ -841,7 +847,7 @@ func _let_staff_work(delta: float) -> void:
 		else:
 			order.helper = -1
 	for order in orders:
-		if order != hurried and order.quirks.is_empty() and order.helper < 0 and not free.is_empty() and _take(order, left):
+		if order != hurried and order != begun and order.quirks.is_empty() and order.helper < 0 and not free.is_empty() and _take(order, left):
 			order.helper = free.pop_front()
 	var finished: Array[Order] = []
 	for order in orders:
