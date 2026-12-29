@@ -383,9 +383,10 @@ static func _on_way(player: Player, sources: Array[Pallet], from: Pallet = null)
 
 
 ## Die nächste Palette zum Einlagern, an die man auch herankommt: Im vollen Wareneingang versperrt die vordere Reihe die hintere.
-static func _to_store(player: Player) -> Pallet:
+static func _to_store(player: Player, vehicle: Vehicle = null) -> Pallet:
 	var all := player.get_tree().get_nodes_in_group("pallets")
-	var fresh := all.filter(func(other: Pallet) -> bool: return other.brings_bonus())
+	# Mit diesem Fahrzeug muss es dafür auch ein Fach geben, sonst hebt man sie auf und stellt sie gleich wieder ab.
+	var fresh := all.filter(func(other: Pallet) -> bool: return other.brings_bonus() and (vehicle == null or _free_place(vehicle, Vector3.INF, other) != Vector3.INF))
 	var open := fresh.filter(func(pallet: Pallet) -> bool:
 			return not all.any(func(other: Pallet) -> bool:
 				var off := other.global_position - pallet.global_position
@@ -395,14 +396,12 @@ static func _to_store(player: Player) -> Pallet:
 
 ## Wareneingang voll: mit einem leeren Gabelfahrzeug einlagern, die angefangene Auftragspalette bleibt, wo sie ist.
 static func _make_room(player: Player) -> Dictionary:
-	var pallet := _to_store(player)
-	if pallet == null:
-		return {}
 	var free := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool:
-			return vehicle.has_fork and vehicle.load_pallet == null and _free_place(vehicle) != Vector3.INF)) as Vehicle
+			return vehicle.has_fork and vehicle.load_pallet == null and _to_store(player, vehicle) != null)) as Vehicle
 	if free == null:
 		return {}
 	if player.vehicle == free:
+		var pallet := _to_store(player, free)
 		return _step("Palette aufnehmen", pallet.global_position, 1.0, &"", &"palette")
 	return _step(Words.of("Wareneingang voll: %s holen und einlagern") % Words.inside(free.title), free.global_position, 1.2, &"", _sign_of(free))
 
@@ -431,25 +430,24 @@ static func _store(game: Game) -> Dictionary:
 		return way
 	if carrier or player.vehicle and not player.vehicle.has_fork:
 		return {}
-	var pallet := _to_store(player)
+	var pallet := _to_store(player, player.vehicle)
 	if pallet == null:
 		return {}
 	if player.vehicle:
-		if _free_place(player.vehicle) == Vector3.INF:
-			return {}
 		return _step("Palette aufnehmen", pallet.global_position, 1.0, &"", &"palette")
 	var truck := _nearest(player, player.get_tree().get_nodes_in_group("vehicles").filter(
-			func(vehicle: Vehicle) -> bool: return vehicle.has_fork and _free_place(vehicle) != Vector3.INF))
+			func(vehicle: Vehicle) -> bool: return vehicle.has_fork and _free_place(vehicle, Vector3.INF, pallet) != Vector3.INF))
 	return _step(Words.of("Einlagern: %s holen") % Words.inside((truck as Vehicle).title), truck.global_position, 1.2, &"", _sign_of(truck)) if truck else {}
 
 
 ## Das nächste freie Fach, das dieses Fahrzeug erreicht, oder INF. Nur der Stapler hebt über den Boden.
 ## An kept hält es fest, solange dort frei ist und kein anderes deutlich näher liegt.
-static func _free_place(vehicle: Vehicle, kept := Vector3.INF) -> Vector3:
+static func _free_place(vehicle: Vehicle, kept := Vector3.INF, meant: Pallet = null) -> Vector3:
 	var best := Vector3.INF
 	var least := INF
 	for rack: Store in vehicle.get_tree().get_nodes_in_group("stores"):
-		if vehicle.load_pallet and not rack.takes(vehicle.load_pallet):
+		var load := vehicle.load_pallet if vehicle.load_pallet else meant
+		if load and not rack.takes(load):
 			continue
 		for index in rack.slots.size() if vehicle is Forklift else Store.PER_LEVEL:
 			if rack.slots[index] == null:
