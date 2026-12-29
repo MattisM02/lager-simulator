@@ -883,6 +883,9 @@ func test_plan_bar_orders_what_is_missing() -> void:
 	var there := _game.stock()
 	var full := Goods.per_pallet(&"aepfel")
 	_game.orders.resize(1)
+	# Auch die späteren Paletten eines großen Auftrags zählen mit; hier geht es nur um diese eine.
+	for job in _game.jobs.list:
+		job.ahead.clear()
 	_game.orders[0].lines = {&"aepfel": there.get(&"aepfel", 0) + full + 1, &"gurken": there.get(&"gurken", 0) + 1}
 	_game.money = 5000
 	bar.refresh()
