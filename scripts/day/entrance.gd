@@ -70,7 +70,6 @@ const BAYS_EAST := 19.1
 ## Senke mit den Buchten, und das Gefälle vom Ladehof dorthin (fällt nach Osten). Beides fehlt im Gelände, siehe Grounds.
 const PIT := Rect2(8.0, Hall.MAX_SOUTH + 0.3, 11.3, 33.7)
 const RAMP := Rect2(-12.0, 69.0, 20.0, 17.0)
-const LANE := Vector2(PIT.position.x, BAYS_EAST - 5.0)
 ## Zweiflüglige Glastür am Südende des Flurs in den Bürotrakt.
 const OFFICE_DOOR := HALLWAY
 ## Wand des Lagerraums zur Halle, von/bis in z.
@@ -200,12 +199,12 @@ static func way_out(from: Vector3) -> PackedVector3Array:
 ## Zur Öffnung im Lager, um den Reinigungsplatz herum: Dort steht die Scheuersaugmaschine im Weg.
 static func _past_cleaning(from: Vector3) -> Vector3:
 	var area := Hall.CLEANING_AREA
-	if from.z >= area.end.y:
+	if from.z <= area.position.y:
 		return HALL_SPOT
-	var crossing := lerpf(from.x, HALL_SPOT.x, (area.end.y - from.z) / (HALL_SPOT.z - from.z))
+	var crossing := lerpf(from.x, HALL_SPOT.x, (area.position.y - from.z) / (HALL_SPOT.z - from.z))
 	if crossing < area.position.x - 0.4 and from.x < area.position.x:
 		return HALL_SPOT
-	return Vector3(area.position.x - 0.6, 0, from.z if from.x > area.position.x and from.z > area.position.y - 0.8 else area.end.y + 0.6)
+	return Vector3(area.position.x - 0.6, 0, from.z if from.x > area.position.x and from.z < area.end.y + 0.8 else area.position.y - 0.6)
 
 
 ## Der nächste Punkt auf dem Fußweg durch die Türen: kurz hinter der nächsten Tür oder das Ziel selbst.
@@ -215,7 +214,7 @@ static func route(from: Vector3, to: Vector3) -> Vector3:
 	if here == &"draussen":
 		return _way_in(from, to, there)
 	if here == &"buero":
-		var inside := Vector3(Office.EAST - 0.7, Office.FLOOR, Office.DOOR)
+		var inside := Vector3(Office.WEST + 0.7, Office.FLOOR, Office.DOOR)
 		if Office.on_stairs(from):
 			if there != &"buero":
 				return Office.FOOT
@@ -304,6 +303,10 @@ static func roofs() -> Array[Vector4]:
 	return [Vector4(WEST, NORTH - 0.3, EAST + 0.3, SOUTH), Vector4(PORCH.position.x, PORCH.position.y, WEST, SOUTH), Vector4(HOUSE.position.x, SOUTH, EAST + 0.3, HOUSE.end.y)]
 
 
+## So weit sieht man aus der Halle die Einrichtung hinter der Öffnung.
+const THINGS_RANGE := 20.0
+
+
 static func clear_glass() -> StandardMaterial3D:
 	if not _glass:
 		_glass = StandardMaterial3D.new()
@@ -328,6 +331,11 @@ func _process(_delta: float) -> void:
 	if open == 0.0 and _game.hall.room_rect().has_point(Vector2(at.x, at.z)) and not STORE.has_point(Vector2(at.x, at.z)):
 		near = _sees_passage(camera)
 	_inside.visible = near or open > 0.0 and at.y < 70.0 or _game.warm_up
+	# Von weit hinten in der Halle erkennt man durch die Öffnung nur noch Boden, Wände und Licht.
+	var things := _inside.get_node_or_null("Things") as Node3D
+	if things:
+		things.visible = open > 0.0 or _game.warm_up or not _game.hall.room_rect().has_point(Vector2(at.x, at.z)) \
+				or at.distance_to(Vector3(WEST, 1.2, HALL_DOOR)) < THINGS_RANGE
 	var lit := _inside.visible and (at.y < CEILING + 4.0 or open > 0.0)
 	# Das Büro sieht man auch aus der Halle durch seine Scheiben.
 	upper.visible = open < 0.99
@@ -575,13 +583,10 @@ func _build_shell() -> void:
 	outside.layers = Layers.OUTDOOR
 	_fade(outer.high.instance(self, "SkinHigh"), Layers.OUTDOOR)
 
-	# Der Lagerraum von der Halle aus: Blechwände, Kantenschutz und ein Deckel
+	# Rückwand der Werkstatt unter dem Chefbüro, dahinter der Lagerraum mit Deckel
 	var shed := Wall.new()
-	var panel := [[0.12, Geo.textured("concrete", Color(0.45, 0.47, 0.49), 0.35, 1.0, 0.0, true)], [ROOF, Geo.textured("panel", Color(0.8, 0.82, 0.83), 0.4, 0.9, 0.0, true)]]
-	shed.add(panel, false, STORE_SIDE, STORE.position.x + 0.04, 0.08, 0.0)
+	var panel := [[0.12, Geo.textured("concrete", Color(0.45, 0.47, 0.49), 0.35, 1.0, 0.0, true)], [Office.FLOOR - 0.25, Geo.textured("panel", Color(0.8, 0.82, 0.83), 0.4, 0.9, 0.0, true)]]
 	shed.add(panel, true, Vector2(STORE.position.x, STORE.end.x), STORE.position.y + 0.04, 0.08, 0.0)
-	var yellow := Wear.lacquer(Color(1.0, 0.72, 0.03), 0.6)
-	shed.low.box(yellow, Vector3(0.1, 1.1, 0.1), Vector3(STORE.position.x + 0.02, 0.55, STORE.position.y + 0.02), Vector3.ZERO, 0.02)
 	shed.high.box(Geo.material(Color(0.62, 0.64, 0.66), 0.5, 0.4), Vector3(STORE.size.x, 0.06, STORE.size.y), Vector3(STORE.get_center().x, ROOF, STORE.get_center().y))
 	shed.low.instance(self, "StoreLow", true)
 	_fade(shed.high.instance(self, "StoreHigh"), 1)

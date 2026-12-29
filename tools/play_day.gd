@@ -230,7 +230,7 @@ func _means(step: Dictionary) -> bool:
 func _next_point(to: Vector3) -> Vector3:
 	var ways := _game.crew._grid
 	if not ways.is_usable():
-		ways.scan(_game.hall.floor_rect())
+		ways.scan(Hall.room_rect())
 	var at := _player.global_position
 	# Auf Parkplatz und Treppe gibt es kein Raster, dort führt der Wegweiser.
 	if Entrance.PIT.grow(0.3).has_point(Vector2(at.x, at.z)):

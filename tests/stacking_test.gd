@@ -952,7 +952,7 @@ func _make_way(chance: int) -> String:
 		var goods: Array[StringName] = []
 		goods.resize(4)
 		goods.fill([&"aepfel", &"mehl", &"wasser"][rng.randi_range(0, 2)])
-		_game._add_pallet(goods, Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = not tired
+		_game._add_pallet(goods, Hall.inbound_place(slot)).fresh = not tired
 	if rng.randf() < 0.5:
 		_player.enter(jack)
 	elif rng.randf() < 0.3:
@@ -1605,7 +1605,7 @@ func test_full_inbound_sends_the_forklift_to_store_not_back_to_the_floor() -> vo
 		fork = Forklift.new()
 		_game.add_child(fork)
 	for slot in _game.free_inbound_slots():
-		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Hall.inbound_place(slot)).fresh = true
 	var loose := Pallet.create(light, 30)
 	loose.fresh = false
 	_game.add_child(loose)

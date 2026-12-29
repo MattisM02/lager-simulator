@@ -235,7 +235,7 @@ func _stand(piece: Callable, x: float, z: float, yaw: float, size: Vector3, midd
 func _build_office() -> void:
 	var area := Rect2(Office.WEST, Office.NORTH, Office.EAST - Office.WEST, Office.SOUTH - Office.NORTH)
 	_by._floor = Office.FLOOR
-	var room := _by._room(&"Office", area, Vector2(Office.EAST, Office.DOOR), _office, _by._home.upper)
+	var room := _by._room(&"Office", area, Vector2(Office.WEST, Office.DOOR), _office, _by._home.upper)
 	# Durch die Fensterbänder sieht man aus der ganzen Halle hinein, von unten nur Hohes.
 	room.gaps = [[area.get_center(), Rect2(area.get_center() - Vector2.ONE * 40.0, Vector2.ONE * 80.0)]]
 	room.low = -1.0
@@ -250,7 +250,7 @@ func _office() -> void:
 	var east := Office.EAST - 0.085
 	var south := Office.SOUTH - 0.085
 	var area := Rect2(Office.WEST, Office.NORTH, Office.EAST - Office.WEST, Office.SOUTH - Office.NORTH)
-	_by._use(RoomThings.Switch.new(_by._home, area, Office.FLOOR, Office.CEILING - Office.FLOOR, OFFICE_TILE), RoomParts.at(east, Office.FLOOR, Office.DOOR - 0.72, Vector3(0, -90, 0)))
+	_by._use(RoomThings.Switch.new(_by._home, area, Office.FLOOR, Office.CEILING - Office.FLOOR, OFFICE_TILE), RoomParts.at(west, Office.FLOOR, Office.DOOR - 0.72, Vector3(0, 90, 0)))
 	# Schreibtisch vor dem Fenster, Sessel beiseitegeschoben
 	var desk := _stand(OfficeParts.desk, Office.DESK.x - 0.95, Office.DESK.z, 90.0, Vector3(2.6, 1.1, 0.95), 0.001)
 	_by._use(StaffThings.DeskLamp.new(), desk)
@@ -261,7 +261,7 @@ func _office() -> void:
 	_stand(OfficeParts.sofa.bind(Color(0.2, 0.09, 0.05)), east - 2.0, north + 0.22, 0.0, Vector3(1.7, 0.8, 0.85))
 	_stand(OfficeParts.side_table, east - 0.72, north + 0.72, 20.0, Vector3(0.5, 0.45, 0.5), 0.001)
 	_plant(west + 0.5, north + 0.5, 0, 1.8)
-	# Ostwand: Schlüssel, Tür, Garderobe, Akten, Drucker
+	# Ostwand: Schlüssel, Garderobe, Akten, Drucker
 	_by._put(OfficeParts.key_box, east, Office.DOOR - 1.25, -90.0, 1.5)
 	var stand := _by._put(OfficeParts.coat_stand, east - 0.4, Office.DOOR + 1.05, -40.0)
 	_by._shade(stand, 0.6, 0.6, 0.001)
@@ -289,45 +289,32 @@ func _office() -> void:
 			_by._geo.sheet(Geo.shade(), Vector2(0.6, 0.6), seat * Vector3(0, 0.013, 0), Vector3(-90, 90, 0))
 	_plant(west + 0.45, south - 1.3, 1, 1.3)
 	# Heizkörper und Rollos an den Fenstern, jedes hängt anders
-	var long := Office.SOUTH - Office.NORTH - 0.8
-	for i in 6:
-		_by._put(OfficeParts.blind.bind(long / 6 - 0.06, [0.3, 0.22, 0.22, 0.3, 0.75, 0.4][i]), west + 0.09, Office.NORTH + 0.4 + (i + 0.5) * long / 6, 90.0, Office.LINTEL - Office.FLOOR + 0.1)
+	for part: Array in [[Office.NORTH + 0.4, Office.DOOR - 0.9, [0.3, 0.22, 0.22]], [Office.DOOR + 0.9, Office.SOUTH - 0.4, [0.3, 0.75, 0.4]]]:
+		var long: float = (part[1] - part[0]) / 3
+		for i in 3:
+			_by._put(OfficeParts.blind.bind(long - 0.06, part[2][i]), west + 0.09, part[0] + (i + 0.5) * long, 90.0, Office.LINTEL - Office.FLOOR + 0.1)
 	var broad := Office.EAST - Office.WEST - 0.8
 	for i in 3:
 		_by._put(OfficeParts.blind.bind(broad / 3 - 0.06, [0.22, 0.22, 0.5][i]), Office.WEST + 0.4 + (i + 0.5) * broad / 3, north + 0.09, 0.0, Office.LINTEL - Office.FLOOR + 0.1)
-	for z: float in [7.3, 9.6, 12.0]:
+	for z: float in [6.3, 10.1, 12.4]:
 		_by._radiator(west, Office.NORTH + z, 90.0, 1.6)
 
 
-# --- Unter dem Büro -----------------------------------------------------------------------------
+# --- Müll und Pappresse ------------------------------------------------------------------------
 
 
-## Offen zur Halle und so ruhig wie sie, also ohne Schilder: zwei Ladeplätze an der Südwand, daneben die Presse und an der Ostseite das Leergut (Türme: Hall). Nichts davon steht im Weg zur Treppe.
+## Die Pappresse an der Südwand, siehe Areas.WASTE. Daneben zwei fertige Ballen.
 func _build_below() -> void:
 	_by._geo = Geo.new()
 	var south := Hall.MAX_SOUTH - 0.22
-	var first := Office.WEST + 1.3
-	var yellow := Wear.lacquer(Color(0.95, 0.7, 0.05), 0.8)
-	for i in 2:
-		var x := first + i * 1.35
-		var place := _by._put(KitchenParts.charger.bind(i == 1), x, south, 180.0)
-		_by._solid(place, Vector3(0.6, 1.6, 0.27))
-		# Stellflächen
-		for side: float in [-1.0, 1.0]:
-			if i == 0 or side < 0.0:
-				_by._geo.box(yellow, Vector3(0.07, 0.003, 2.2), Vector3(x - side * 0.67, 0.0025, south - 1.5))
-		_by._geo.sheet(Rooms.stain(Color(0.03, 0.03, 0.035), 0.7), Vector2(0.7, 1.1), Vector3(x + 0.1, 0.004, south - 1.4), Vector3(-90, i * 40, 0))
-	var press := _by._put(KitchenParts.baler, Office.EAST - 1.35, south, 180.0)
+	var west := Areas.WASTE.position.x
+	var press := _by._put(KitchenParts.baler, west + 1.4, south, 180.0)
 	_by._use(StaffThings.Baler.new(), press)
 	_by._solid(press, Vector3(1.75, 2.6, 1.05))
 	_by._shade(press, 1.9, 1.5)
-	var east := Office.EAST - 0.55
 	for i in 2:
-		_stand(KitchenParts.bale.bind(i), east, south - 2.1 - i * 1.25, 90.0 + i * 4.0, Vector3(1.1, 0.8, 0.8), 0.001)
-	_by._put(KitchenParts.bale.bind(2), east + 0.03, south - 2.7, 87.0, 0.79)
-	for i in 3:
-		_stand(KitchenParts.roll_cage.bind(i != 1), east, south - 4.75 - i * 0.95, -90.0 + _by._dice.randf_range(-4, 4), Vector3(0.82, 1.65, 0.7), 0.001)
-	var node := _by._finish(&"BelowOffice", _by._home)
+		_stand(KitchenParts.bale.bind(i), west + 3.2 + i * 1.3, south - 0.4, i * 4.0, Vector3(1.1, 0.8, 0.8), 0.001)
+	var node := _by._finish(&"Waste", _by._home)
 	node.layers = 1
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	node.visibility_range_end = 60.0

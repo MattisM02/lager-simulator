@@ -19,12 +19,6 @@ msgstr "%s ordered"
 msgid "%s abbestellt: +%s"
 msgstr "%s cancelled: +%s"
 
-msgid "Sauber fahren zahlt %s"
-msgstr "Clean driving pays %s"
-
-msgid "%d m ohne Anstoßen"
-msgstr "%d m without a bump"
-
 msgid "Halle voll ausgebaut"
 msgstr "Hall fully extended"
 
@@ -178,20 +172,8 @@ msgstr "Complete! Off to WA %d"
 msgid "%s: nicht bestellt"
 msgstr "%s: not ordered"
 
-msgid "Lkw kommt"
-msgstr "Truck coming"
-
 msgid "Lkw unterwegs"
 msgstr "Truck on its way"
-
-msgid "Lkw ist voll"
-msgstr "Truck is full"
-
-msgid "Lkw füllen: Prämie"
-msgstr "Fill the truck: bonus"
-
-msgid "noch %d bis +%s"
-msgstr "%d more for +%s"
 
 msgid "Leere Palette aufnehmen"
 msgstr "Pick up an empty pallet"
@@ -806,17 +788,11 @@ msgstr "%s: break"
 msgid "%s anspornen"
 msgstr "Cheer on %s"
 
-msgid "Deckenventilatoren"
-msgstr "Ceiling fans"
-
 msgid "Frisch versiegelter Boden"
 msgstr "Freshly sealed floor"
 
 msgid "Lichtbänder an den Säulen"
 msgstr "Light strips on the columns"
-
-msgid "Firmenbanner"
-msgstr "Company banners"
 
 msgid "Die goldene Palette"
 msgstr "The golden pallet"

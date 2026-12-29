@@ -27,15 +27,16 @@ const HITCH := 12.15
 const SPEED := 11.0
 const REVERSE_SPEED := 2.6
 const PUSH := 2.2
-const DOCK := Hall.NORTH - 0.55
+const DOCK := Hall.WEST - 0.55
 ## Auf der Ringstraße gleich vor dem Hof.
-const YARD_ENTRY := Hall.NORTH + 6.0
+const YARD_ENTRY := 46.0
 ## So weit draußen auf der Landstraße verschwindet er und kommt wieder.
 const FAR := 150.0
 ## Haltelinien an der Einmündung, von der Halle her und auf der Landstraße.
 const GIVE_WAY := Grounds.PUBLIC_ROAD - 9.0
 const TURN_OFF := 20.0
-const MERGE := 12.0
+## So viel Platz vor der Haltelinie überstreicht ein Auflieger, der nach links hereinbiegt.
+const SWEEP := 14.0
 ## So weit muss die Straße frei sein; wer weiter weg ist, kann noch bremsen.
 const CLEAR := 60.0
 
@@ -68,13 +69,13 @@ var _engine: AudioStreamPlayer3D
 var _beeper: AudioStreamPlayer3D
 var _loud := 0.0
 var _gate := 0.0
+## Dasselbe in der Welt: Das Tor sitzt in der Westwand.
+var _z := 0.0
 var _way := Curve3D.new()
 var _at := 0.0
 var _goal := 0.0
 var _speed := 0.0
 var _wait := 0.0
-## Reserviert: die Zufahrt zwischen Ring und Landstraße, die Einmündung, der Hof. Je nur einer.
-var _drive := false
 var _turning := false
 var _yard := false
 ## Leuchten, die an- und ausgehen: Bremse, Rückfahrlicht und je Seite (links, rechts) die Blinker vorn und hinten.
@@ -93,7 +94,8 @@ var _blink_time := 0.0
 func _init(index: int, gate: float) -> void:
 	add_to_group("trucks")
 	_gate = gate
-	position = Vector3(gate, Hall.YARD_Y, DOCK)
+	_z = Hall.gate_z(gate)
+	transform = _parked()
 	var name_and_color: Array = LIVERY[index % LIVERY.size()]
 	var color: Color = name_and_color[2]
 	var light := color.get_luminance() > 0.6
@@ -350,17 +352,13 @@ func _physics_process(delta: float) -> void:
 func _leave() -> void:
 	Noises.play(self, &"hiss", global_position + Vector3.UP)
 	state = State.LEAVING
-	# Auf der Seite des Tors vom Hof, rechts auf der Ringstraße nach Süden, dann hinaus.
-	var side := signf(_gate)
-	var lane := Grounds.ring_x(side) - 1.75
-	_draw_way([Vector2(_gate, DOCK + 4.0), Vector2(_gate, DOCK - 28.0), Vector2(lane, DOCK - 28.0),
-			Vector2(lane, Grounds.RING_SOUTH - 1.75 * side), Vector2(-1.75, Grounds.RING_SOUTH - 1.75 * side),
-			Vector2(-1.75, _road_lane()), Vector2(side * -FAR, _road_lane())])
-	_start(_way.get_closest_offset(Vector3(_gate, 0, DOCK - AXLES)), _way.get_baked_length() - LENGTH)
+	# Gerade vom Tor weg, dann rechts auf der Zufahrt nach Süden und hinaus auf die Landstraße.
+	var lane := Grounds.DRIVE_X - 1.75
+	_draw_way([Vector2(DOCK + 4.0, _z), Vector2(lane, _z), Vector2(lane, _road_lane()), Vector2(signf(_gate) * -FAR, _road_lane())])
+	_start(_way.get_closest_offset(Vector3(DOCK - AXLES, 0, _z)), _way.get_baked_length() - LENGTH)
 
 
 func _arrive() -> void:
-	var side := signf(_gate)
 	match state:
 		State.LEAVING:
 			state = State.RETURNING
@@ -368,24 +366,28 @@ func _arrive() -> void:
 			for pallet in _freight:
 				pallet.queue_free()
 			_freight.clear()
-			var lane := Grounds.ring_x(side) + 1.75
-			_draw_way([Vector2(side * FAR, _road_lane()), Vector2(1.75, _road_lane()),
-					Vector2(1.75, Grounds.RING_SOUTH + 1.75 * side), Vector2(lane, Grounds.RING_SOUTH + 1.75 * side),
-					Vector2(lane, DOCK - 28.0), Vector2(_gate - side * 50.0, DOCK - 28.0)])
-			_start(0.0, _way.get_closest_offset(Vector3(_gate - side * 13.0, 0, DOCK - 28.0)))
+			var lane := Grounds.DRIVE_X + 1.75
+			_draw_way([Vector2(signf(_gate) * FAR, _road_lane()), Vector2(lane, _road_lane()), Vector2(lane, _z - 50.0)])
+			_start(0.0, _way.get_closest_offset(Vector3(lane, 0, _z - 13.0)))
 			# Er kommt angefahren und steht nicht erst auf der Straße.
 			_speed = SPEED
 			reset_physics_interpolation.call_deferred()
 		State.RETURNING:
 			state = State.REVERSING
-			_draw_way([Vector2(_gate, DOCK + 4.0), Vector2(_gate, DOCK - 28.0), Vector2(_gate - side * 50.0, DOCK - 28.0)])
+			var lane := Grounds.DRIVE_X + 1.75
+			_draw_way([Vector2(DOCK + 4.0, _z), Vector2(lane, _z), Vector2(lane, _z - 50.0)])
 			_start(_way.get_closest_offset(global_transform * Vector3(0, 0, -AXLES)),
-					_way.get_closest_offset(Vector3(_gate, 0, DOCK - AXLES)))
+					_way.get_closest_offset(Vector3(DOCK - AXLES, 0, _z)))
 		State.REVERSING:
 			state = State.DOCKED
 			_speed = 0.0
 			Noises.play(self, &"hiss", global_position + Vector3.UP, -2.0, 0.92)
-			transform = Transform3D(Basis.IDENTITY, Vector3(_gate, Hall.YARD_Y, DOCK))
+			transform = _parked()
+
+
+## Am Tor, das Heck zur Halle.
+func _parked() -> Transform3D:
+	return Transform3D(Hall.DOCKS.basis, Vector3(DOCK, Hall.YARD_Y, _z))
 
 
 func _start(from: float, to: float) -> void:
@@ -393,7 +395,6 @@ func _start(from: float, to: float) -> void:
 	_goal = to
 	_speed = 0.0
 	_turning = false
-	_drive = false
 	_yard = false
 	_place()
 
@@ -460,7 +461,7 @@ func _is_blocked(direction: float) -> bool:
 				and _drives_into(other, sight):
 			return true
 	_yard = _yard or (state == State.RETURNING and nose > YARD_ENTRY - 1.0 and nose < YARD_ENTRY + 15.0)
-	if nose > Grounds.RING_SOUTH and direction > 0.0:
+	if nose > GIVE_WAY - 20.0 and direction > 0.0:
 		for car: Traffic.Car in get_tree().get_nodes_in_group("cars"):
 			if car.global_basis.z.dot(_tractor_unit.global_basis.z) > 0.3 \
 					and (room.has_point(end.to_local(car.global_position)) or room.has_point(end.to_local(car.to_global(Vector3(0, 0, car.length / 2))))):
@@ -504,7 +505,7 @@ func _bumper() -> Vector3:
 
 ## Meter bis zur Haltelinie, negativ dahinter.
 func _to_line() -> float:
-	return GIVE_WAY - _bumper().z if state == State.LEAVING else absf(_bumper().x) - TURN_OFF
+	return GIVE_WAY - _bumper().z if state == State.LEAVING else absf(_bumper().x - Grounds.DRIVE_X) - TURN_OFF
 
 
 ## Tempo, mit dem er vor der Einmündung noch halten kann. Die Landstraße hat Vorfahrt.
@@ -512,31 +513,26 @@ func _give_way() -> float:
 	if state != State.LEAVING and state != State.RETURNING:
 		return INF
 	if _turning:
-		_turning = (_to_line() > 0.0 or absf(global_position.x) < Traffic.JUNCTION) if state == State.LEAVING else global_position.z > GIVE_WAY
-		_drive = _turning or state == State.RETURNING
+		_turning = (_to_line() > 0.0 or absf(global_position.x - Grounds.DRIVE_X) < Traffic.JUNCTION) if state == State.LEAVING else global_position.z > GIVE_WAY
 		return INF
-	if _drive and state == State.RETURNING:
-		_drive = absf(global_position.x) < MERGE
-	# Von beiden Seiten der Ringstraße geht es in dieselbe Zufahrt: einer nach dem anderen.
-	var merge := absf(_bumper().x) - MERGE
-	if state == State.LEAVING and not _drive and absf(_bumper().z - Grounds.RING_SOUTH) < 6.0 and merge >= 0.0 and merge < 20.0:
-		_drive = _is_drive_free()
-		return INF if _drive else _stop_in(merge)
 	var left := _to_line()
+	var others := get_tree().get_nodes_in_group("trucks").filter(func(other: Truck) -> bool: return other != self)
+	if state == State.LEAVING and left >= SWEEP and left < SWEEP + 20.0 \
+			and others.any(func(other: Truck) -> bool: return other.state == State.RETURNING and other.in_junction()):
+		return _stop_in(left - SWEEP)
 	if left < 0.0 or left > 20.0 or (state == State.RETURNING and _bumper().z < GIVE_WAY):
 		return INF
-	var free := _road_is_free(2.0 * Grounds.PUBLIC_ROAD - _road_lane(), 0.0, CLEAR, Traffic.JUNCTION)
+	var free := _road_is_free(2.0 * Grounds.PUBLIC_ROAD - _road_lane(), Grounds.DRIVE_X, CLEAR, Traffic.JUNCTION)
 	if state == State.LEAVING:
-		free = free and _road_is_free(_road_lane(), 0.0, CLEAR, Traffic.JUNCTION)
-	else:
-		free = free and _is_drive_free()
-		_drive = free
+		free = free and _road_is_free(_road_lane(), Grounds.DRIVE_X, CLEAR, Traffic.JUNCTION)
+	# Einmündung und Straße davor teilen sich alle: einer nach dem anderen.
+	free = free and not others.any(func(other: Truck) -> bool: return other.in_junction())
+	if state == State.RETURNING:
+		# Wer hinauswill und schon an der Linie steht, stünde dem Auflieger im Weg und fährt zuerst.
+		free = free and not others.any(func(other: Truck) -> bool:
+			return other.state == State.LEAVING and other._to_line() > -1.0 and other._to_line() < SWEEP)
 	_turning = free
 	return INF if free else _stop_in(left)
-
-
-func _is_drive_free() -> bool:
-	return not get_tree().get_nodes_in_group("trucks").any(func(other: Truck) -> bool: return other != self and other._drive)
 
 
 static func _stop_in(way: float) -> float:

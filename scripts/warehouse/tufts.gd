@@ -53,7 +53,7 @@ func _process(_delta: float) -> void:
 
 ## Tief in der Halle ist durch die Tore kein Rasen in Reichweite.
 static func _indoors(at: Vector3) -> bool:
-	return absf(at.x) < -Hall.WEST - 1.0 and at.z > Hall.NORTH and at.z < Hall.MAX_SOUTH - 14.0
+	return at.x > Hall.WEST + 1.0 and at.x < Hall.EAST - 1.0 and at.z > Hall.NORTH and at.z < Hall.MAX_SOUTH - 14.0
 
 
 ## Alles, worauf kein Gras wächst: Halle samt Baugrund, Höfe, Straßen, Äcker, Nachbarn.
@@ -61,14 +61,12 @@ static func bare_ground() -> Array[Rect2]:
 	var half := Grounds.ROAD_WIDTH / 2 + 0.2
 	var result: Array[Rect2] = [
 		Rect2(Hall.WEST - 0.8, Hall.NORTH - 1.0, Hall.EAST - Hall.WEST + 1.6, Hall.MAX_SOUTH - Hall.NORTH + 2.0),
-		Rect2(-37.2, Hall.NORTH - 40.5, 37.2 + Hall.YARD_EAST, 40.7),
-		Rect2(-Grounds.RING_X - half, Grounds.RING_SOUTH - half, Grounds.RING_X + Grounds.RING_EAST + half * 2, half * 2),
-		Rect2(-4.3, Grounds.RING_SOUTH, 8.6, Grounds.PUBLIC_ROAD - Grounds.RING_SOUTH),
+		Rect2(Hall.WEST - 40.8, Hall.gate_z(Hall.YARD_END) - 0.3, 41.0, Grounds.YARD_SOUTH - Hall.gate_z(Hall.YARD_END) + 0.3),
+		Grounds.SOUTH_YARD.grow(0.2), Entrance.PIT.grow(0.5),
 		Grounds.PARKING.grow(0.3), Grounds.TRAILER_LOT.grow(0.3), Wing.PLOT.grow(0.5), Wing.APPROACH.grow(0.2), Entrance.PLOT, Entrance.HOUSE.grow(0.3),
-		Entrance.PIT.grow(0.5), Entrance.RAMP,
 	]
 	for side: float in [-1.0, 1.0]:
-		result.append(Rect2(Grounds.ring_x(side) - half, Hall.NORTH - 0.5, half * 2, Grounds.RING_SOUTH - Hall.NORTH))
+		result.append(Rect2(Grounds.ring_x(side) - half, Hall.NORTH - 0.5 if side > 0.0 else Grounds.YARD_SOUTH, half * 2, Grounds.PUBLIC_ROAD - (Hall.NORTH if side > 0.0 else Grounds.YARD_SOUTH)))
 	for road: float in [Grounds.PUBLIC_ROAD, Grounds.NORTH_ROAD]:
 		result.append(Rect2(-350, road - 4.2, 700, 8.4))
 	for field: Array in Grounds.FIELDS:

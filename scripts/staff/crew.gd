@@ -33,8 +33,8 @@ const LOOKS := [
 		{"worn": 0.6, "hat": &"muetze", "hat_color": Color(0.16, 0.17, 0.19), "bulk": -0.002, "soil": 0.75, "girth": 0.015, "gloves": Color(0.35, 0.36, 0.38), "gear": [&"ausweis"], "stance": Vector3(0.07, 0.0, 0.08),
 		"habit": &"ruecken", "mood": {"smile": 0.3, "brows": 0.2, "squint": 0.2}}],
 ]
-## Stehtische der Pausenecke an der Westwand neben der Ladestation, je vier Leute.
-const TABLES: Array[Vector3] = [Vector3(-21.0, 0, -6.4), Vector3(-21.0, 0, -4.1)]
+## Stehtische der Pausenecke an der Westwand neben den Warenausgängen, je vier Leute.
+const TABLES: Array[Vector3] = [Vector3(-37.0, 0, -13.9), Vector3(-37.0, 0, -11.6)]
 
 ## So viele Stufen Schulung bringen einen Rang, den man an Weste und Helm sieht.
 const RANK_STEP := 3
@@ -278,7 +278,7 @@ static func outfit(index: int) -> Dictionary:
 ## Packplatz an der Rampe, hinten am Tor beginnend. Vorn bleibt Platz für eigene Paletten.
 static func bay(lane: int, index: int) -> Vector3:
 	var area := Hall.outbound_lane(lane)
-	return Vector3(area.get_center().x + (index % 3 - 1) * 0.95, 0, area.position.y + 0.75 + index / 3 * 1.8)
+	return Vector3(area.position.x + 0.75 + index / 3 * 1.8, 0, area.get_center().y + (index % 3 - 1) * 0.95)
 
 
 ## Ein Regal steht woanders: Die Wege stimmen nicht mehr.
@@ -288,10 +288,10 @@ func find_new_ways() -> void:
 
 ## Neue Wege, sobald sich Halle oder Regale ändern.
 func _watch_layout() -> void:
-	var now := [_game.hall.south, get_tree().get_node_count_in_group("stores")]
+	var now := [_game.hall.open_zones.size(), get_tree().get_node_count_in_group("stores")]
 	if now != _layout and not _game.hall.is_building:
 		_layout = now
-		_grid.scan(_game.hall.floor_rect())
+		_grid.scan(Hall.room_rect())
 
 
 func _order_of(index: int) -> Order:

@@ -271,7 +271,7 @@ func _init(game: Game, pictures: Pictures) -> void:
 	_tools[&"abriss"] = Tile.new("Abreißen", pictures.of(pictures.rack(red, red), side) if Goods.of(&"regal") else pictures.of(pictures.floor_row(Geo.material(red, 0.6)), Vector3(-0.9, 0.9, 1.0)), planner.select.bind(&"abriss"), true)
 	_tools[&"abriss"].show_sub("½ Preis zurück")
 	build.add_child(_tools[&"abriss"])
-	_hall = Tile.new("Halle +10 m", pictures.of(pictures.hall(), Vector3(0.5, 0.9, 0.9)), _ask_hall)
+	_hall = Tile.new("Halle erweitern", pictures.of(pictures.hall(), Vector3(0.5, 0.9, 0.9)), _ask_hall)
 	_hall.price = Game.EXTENSION_PRICE
 	_hall.show_sub(Ui.euro(_hall.price))
 	build.add_child(_hall)
@@ -452,7 +452,7 @@ func show_tool(tool: StringName, can_undo := false) -> void:
 func _ask_hall() -> void:
 	var asked := _hall_ask != null and _hall_ask.time_left > 0.0
 	_hall_ask = null
-	if asked or _game.money < Game.EXTENSION_PRICE or _game.hall.is_building or _game.hall.south >= Hall.MAX_SOUTH:
+	if asked or _game.money < Game.EXTENSION_PRICE or _game.hall.is_building or _game.hall.next_zone() == &"":
 		_game.extend_hall()
 	else:
 		_hall_ask = get_tree().create_timer(ASK_TIME, true, false, true)
@@ -524,10 +524,11 @@ func _benefit() -> Array[String]:
 			return [gain, "%s → %s" % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth))],
 					tr("Einkauf %s, Verkauf %s je Palette. %s") % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth)), _rank_text(good)]]
 	if _pointed == _hall:
-		var left := roundi((Hall.MAX_SOUTH - _game.hall.south) / Hall.EXTENSION)
-		if left <= 0:
-			return ["", "volle Größe", "Die Halle ist schon so groß, wie es geht."]
-		return ["+10 m Halle", tr("noch %d×") % left, tr("Mehr Platz für Ware. Noch %d-mal möglich.") % left]
+		var zone := _game.hall.next_zone()
+		if zone == &"":
+			return ["", "alles offen", "Die Halle ist schon so groß, wie es geht."]
+		var left := Hall.ZONE_ORDER.filter(func(each: StringName) -> bool: return each not in _game.hall.open_zones).size()
+		return [tr("+ %s") % tr(Areas.TITLES[zone]), tr("noch %d×") % left, tr("Mehr Platz für Ware. Noch %d-mal möglich.") % left]
 	if _pointed == _tools[&"abriss"]:
 		return ["+½ Preis", "nur leere", "je Lagerplatz zurück. Er muss leer sein."]
 	var kind: Variant = _tools.find_key(_pointed)

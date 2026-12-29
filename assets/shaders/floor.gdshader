@@ -20,10 +20,13 @@ uniform float waviness = 0.6;
 /** Beschichtete Flächen (Mitte x, Mitte z, halbe Breite, halbe Länge), Breite 0 = keine. */
 uniform vec4 inbound = vec4(0.0);
 uniform vec4 outbound[3];
-uniform float lane_half = 2.5;
 /** Südwand; Stützen stehen beiderseits alle column.y Meter ab column.z im Abstand column.x von der Mitte. */
-uniform float south = 100.0;
-uniform vec3 columns = vec3(8.0, 9.0, -18.0);
+// Halle: Westen, Norden, Osten, Süden
+uniform vec4 hall = vec4(-40.0, -42.0, 24.0, 52.0);
+// Fahrwege: Mitte und halbe Größe, erst quer, dann längs
+uniform vec4 ways[2];
+// Stützen: Versatz und Abstand in x, dasselbe in z
+uniform vec4 columns = vec4(8.0, 16.0, 0.0, 9.0);
 uniform vec3 inbound_color : source_color = vec3(0.17, 0.33, 0.52);
 uniform vec3 outbound_color : source_color = vec3(0.56, 0.27, 0.16);
 uniform vec3 lane_color : source_color = vec3(0.24, 0.26, 0.29);
@@ -36,7 +39,6 @@ uniform float skid_strength : hint_range(0.0, 1.0) = 0.42;
 
 /** Gewischte Bahnen aus FloorCare: r sauber, g noch feucht. Das Feld beginnt bei (-24, -18). */
 uniform sampler2D care : filter_linear, repeat_disable, hint_default_black;
-uniform vec2 care_size = vec2(48.0, 70.0);
 
 varying vec3 world;
 
@@ -123,7 +125,7 @@ float field(vec4 area) {
 void fragment() {
 	float worn = wear_at(world.xz, PATCH);
 	float wear_level = mix(wear_stages.x, wear_stages.y, worn);
-	vec2 wiped = texture(care, (world.xz + vec2(24.0, 18.0)) / care_size).rg;
+	vec2 wiped = texture(care, (world.xz - hall.xy) / (hall.zw - hall.xy)).rg;
 	float clean = smoothstep(0.2, 0.7, wiped.r) * wiped.r;
 	float damp = smoothstep(0.0, 0.5, wiped.g);
 	float dirt_level = mix(dirt_stages.x, dirt_stages.y, worn) * (1.0 - 0.85 * clean);
@@ -132,14 +134,17 @@ void fragment() {
 	float spots = texture(stains, world.xz * 0.07).r;
 	float clouds = texture(stains, world.zx * 0.017 + 0.37).r;
 	float tracks = texture(stains, vec2(world.x * 0.55, world.z * 0.025)).r;
-	float lane = 1.0 - smoothstep(1.6, 3.2, abs(world.x));
+	vec2 cross_way = abs(world.xz - ways[0].xy);
+	vec2 long_way = abs(world.xz - ways[1].xy);
+	float lane = max(step(cross_way.x, ways[0].z) * (1.0 - smoothstep(1.6, 3.2, cross_way.y)),
+			step(long_way.y, ways[1].w) * (1.0 - smoothstep(1.6, 3.2, long_way.x)));
 	float rubber = smoothstep(0.42, 0.62, tracks) * lane * 0.22;
 	float gap = max(joint(world.x + 3.0), joint(world.z));
 	// Die Beschichtung ist dort ab, wo viele Räder rollen und wo der Beton ohnehin fleckig ist.
 	// Weicher Übergang: Lack reibt sich dünn, er blättert nicht in Flocken ab.
 	float wear = coat_wear * smoothstep(0.38, 0.95, spots * 0.5 + clouds * 0.4 + min(scratches, 2.0) * 0.12);
 	float ruts = 1.0 - smoothstep(0.12, 0.55, abs(abs(world.x) - 1.25));
-	float to_lane = field(vec4(0.0, 0.0, lane_half, 500.0)) * (1.0 - wear * mix(0.55, 1.0, ruts)) * (1.0 - 0.3 * coat_wear * ruts);
+	float to_lane = max(field(ways[0]), field(ways[1])) * (1.0 - wear * mix(0.55, 1.0, ruts)) * (1.0 - 0.3 * coat_wear * ruts);
 	float to_in = field(inbound) * (1.0 - 0.8 * wear);
 	float to_out = max(field(outbound[0]), max(field(outbound[1]), field(outbound[2]))) * (1.0 - 0.8 * wear);
 	float coat = max(to_lane, max(to_in, to_out));
@@ -147,23 +152,23 @@ void fragment() {
 	vec3 color = base * mix(1.0, scratches, mix(0.55, 0.3, coat));
 	color *= mix(0.72, 1.18, spots) * mix(0.7, 1.22, clouds);
 	// Vor den Toren kommen kürzere, kräftigere Bögen und die Spur aus dem Tor heraus dazu.
-	float dock = 1.0 - smoothstep(-9.0, -3.0, world.z + 3.0 * (spots - 0.45));
+	float dock = 1.0 - smoothstep(13.0, 19.0, world.x - hall.x + 3.0 * (spots - 0.45));
 	float skid = skids(world.xz + 2.1, 7.3, skid_share);
 	skid = max(skid, max(skids(world.zx + 1.3, 3.9, 0.5), skids(world.xz + 4.0, 5.1, 0.5)) * dock);
-	float away = min(min(abs(world.x - outbound[0].x), abs(world.x - outbound[1].x)), min(abs(world.x - inbound.x - 3.0), abs(world.x - inbound.x + 3.0)));
+	float away = min(min(abs(world.z - outbound[0].y), abs(world.z - outbound[1].y)), min(abs(world.z - inbound.y - 3.0), abs(world.z - inbound.y + 3.0)));
 	skid = max(skid, (1.0 - smoothstep(0.06, 0.3, abs(away - 0.42 - 0.2 * (clouds - 0.4)))) * dock * smoothstep(0.36, 0.55, tracks) * 0.75);
 	skid *= mix(0.45, 1.0, smoothstep(0.2, 0.5, spots)) * mix(1.0, 0.25, polish);
 	// Auf dem Fahrweg dreht niemand auf der Stelle.
-	skid *= 1.0 - 0.85 * field(vec4(0.0, 0.0, lane_half, 500.0));
+	skid *= 1.0 - 0.85 * max(field(ways[0]), field(ways[1]));
 	rubber = max(rubber, skid * min(skid_strength * (0.4 + 1.5 * wear_level), 0.9));
 	// Gummiabrieb geht unter den Bürsten nur zum Teil ab.
 	rubber *= 1.0 - 0.6 * clean;
 	color *= (1.0 - rubber) * mix(1.0, 1.1, clean);
 	// An den Wänden kommt keine Kehrmaschine hin.
-	float wall = min(min(24.0 - abs(world.x), world.z + 18.0), south - world.z);
+	float wall = min(min(world.x - hall.x, hall.z - world.x), min(world.z - hall.y, hall.w - world.z));
 	color *= 1.0 - (0.35 - 0.2 * polish) * (1.0 - smoothstep(0.0, 0.25 + 0.7 * spots, wall));
 	// Dort liegt der Staub hell und dick, ebenso rund um die Stützen.
-	vec2 post = vec2(abs(abs(world.x) - columns.x), abs(fract((world.z - columns.z) / columns.y + 0.5) - 0.5) * columns.y);
+	vec2 post = abs(fract((world.xz - columns.xz) / columns.yw + 0.5) - 0.5) * columns.yw;
 	float foot = length(max(post - 0.27, 0.0));
 	float corner = min(wall, foot * 2.2);
 	float ragged = texture(stains, world.xz * 0.6).r;

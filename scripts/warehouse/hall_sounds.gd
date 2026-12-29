@@ -163,7 +163,7 @@ func _sound_far(eye: Vector3, hall: Rect2) -> void:
 func _call(eye: Vector3) -> void:
 	var gull: bool = Site.value("name") == "Hafen" and randf() < 0.7
 	var way := Vector2.from_angle(randf_range(-PI, 0.0)) * (randf_range(18.0, 45.0) if gull else randf_range(9.0, 26.0))
-	Noises.play(self, &"gull" if gull else &"bird", Vector3(eye.x + way.x, 14.0 if gull else 5.0, minf(eye.z + way.y, Hall.NORTH - 2.0)))
+	Noises.play(self, &"gull" if gull else &"bird", Vector3(minf(eye.x + way.x, Hall.WEST - 2.0), 14.0 if gull else 5.0, eye.z + way.y))
 
 
 ## Von überall her, ohne Ort im Raum.
