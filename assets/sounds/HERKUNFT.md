@@ -44,6 +44,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | bt_motor.ogg | 133751, 364866 | – |
 | bt_off_1 … _2.ogg | 386402 | – |
 | bt_on_1 … _2.ogg | 340686, 386402, 433669 | – |
+| bt_pedal_1 … _3.wav | 32635, 32638, 32639, 32642, 32643, 32644, 32646, 166509, 386402 | – |
 | bt_pump.ogg | 327900, 340686 | – |
 | bt_roll.ogg | 105053, 105059, 398683 | – |
 | bt_seat_1 … _2.ogg | 371023, 386402, 400385 | – |
@@ -58,13 +59,15 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | chair_1 … _3.ogg | 105055, 264154, 371023, 400385 | dazu synthetisches Polster |
 | clank_1 … _3.wav | 340494, 386402 | dazu ausschwingender Körper oder Körnung |
 | clothes_1 … _3.ogg | 388477 | Rascheln synthetisch |
-| coffee_1 … _2.ogg | 153290, 432775 | Pumpe synthetisch |
+| coffee_1 … _2.ogg | 153290, 327900, 414763, 432775 | Pumpe synthetisch |
 | collapse_1 … _2.wav | 159645, 215472, 215476, 253337, 386222, 386223, 386224, 386226, 401619, 426266 | dazu ausschwingender Körper oder Körnung |
+| crank.ogg | 410557 | – |
 | crate_1 … _5.wav | 215476, 426266 | dazu ausschwingender Körper oder Körnung |
 | crate_put_1 … _6.wav | 215476, 426266 | dazu ausschwingender Körper oder Körnung |
 | crate_wood_1 … _4.wav | 215476, 386226, 426266 | dazu ausschwingender Körper oder Körnung |
 | creak_1 … _4.ogg | 159645, 215476, 386222, 386223, 386224, 386226 | dazu ausschwingender Körper oder Körnung |
 | crickets.ogg | 428679 | – |
+| cubicle_bolt_1 … _3.ogg | 340494, 386402, 390858, 398919 | – |
 | diesel.ogg | 370189 | Aufnahme, Zündfolge synthetisch |
 | dock_plate_1 … _4.wav | 54850, 340494, 386218 | – |
 | dock_plate_big_1 … _4.wav | 54850, 340494, 386218 | – |
@@ -89,6 +92,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | flush_1 … _2.ogg | 202049, 386402, 389447 | – |
 | fork.ogg | 327900 | – |
 | fork_bump_1 … _4.wav | 340494, 386222, 386223, 386224, 386226 | – |
+| fork_button_1 … _3.wav | 215476, 249931 | – |
 | fork_enter_1 … _3.ogg | 340494, 386222, 386223, 386224, 386226, 390858 | – |
 | freewheel.ogg | 433861 | – |
 | glass_1 … _5.wav | 215476, 253337, 377987 | – |
@@ -97,6 +101,7 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | hall.ogg | 362431, 413566 | Aufnahmen, Netzbrummen synthetisch |
 | hand_dryer.ogg | 352266, 352271 | – |
 | hand_dryer_stop_1 … _2.ogg | 352266, 352271 | – |
+| hand_grip_1 … _4.wav | 215476 | – |
 | handle_glass_1 … _3.ogg | 32635, 32638, 32639, 32642, 32643, 32644, 32646, 166509, 386402 | – |
 | handle_steel_1 … _3.ogg | 386402, 429130 | – |
 | handle_wood_1 … _3.ogg | 398919, 413272 | – |
@@ -112,7 +117,9 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | joint_1 … _3.wav | 105055, 386218 | dazu ausschwingender Körper oder Körnung |
 | keys_1 … _4.ogg | 433669 | – |
 | layer_full_1 … _3.ogg | 215476 | dazu dumpfes Aufsetzen |
+| light_switch_1 … _3.wav | 249931, 426266 | – |
 | lights_on_1 … _2.ogg | 386402 | Brummen und Klicken synthetisch |
+| load_sway.ogg | 215476 | – |
 | locker_close_1 … _3.ogg | 209656, 386402 | dazu schwingendes Blech |
 | locker_open_1 … _3.ogg | 209656, 386402 | dazu schwingendes Blech |
 | matze_grumble_1 … _4.ogg | 403936 | – |
@@ -174,9 +181,12 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | spill_1 … _3.ogg | 202529 | – |
 | squeal.ogg | 128317, 128331 | – |
 | squeegee_1 … _3.ogg | 249911, 340494, 386222, 386223, 386224, 386226 | – |
+| staff_grab_1 … _4.wav | 215476 | – |
+| staff_put_1 … _4.wav | 215476 | – |
 | stair_1 … _4.wav | 32635, 32638, 32639, 32642, 32643, 32644, 32646, 166509, 421134, 421141, 421147 | dazu nachklingendes Geländer |
 | step_1 … _8.wav | 32635, 32638, 32639, 32642, 32643, 32644, 32646, 166509 | dazu ausschwingender Körper oder Körnung |
 | step_concrete_1 … _6.wav | 32635, 32638, 32639, 32642, 32643, 32644, 32646, 166509, 221650 | – |
+| step_load_1 … _4.wav | 215476 | – |
 | step_out_1 … _6.wav | 32635, 32638, 32639, 32642, 32643, 32644, 32646, 166509, 431902 | dazu ausschwingender Körper oder Körnung |
 | step_spill_1 … _6.wav | 249911, 335760 | – |
 | step_tile_1 … _6.wav | 32635, 32638, 32639, 32642, 32643, 32644, 32646, 138058, 166509 | – |
@@ -188,6 +198,8 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | tank_drain.ogg | 202529, 411761, 417992 | – |
 | tap.ogg | 397252, 433886 | – |
 | tap_turn_1 … _3.ogg | 340494, 386402 | – |
+| thumb_click_1 … _3.wav | 414763, 426266 | – |
+| thumb_spring_1 … _3.wav | 414763 | – |
 | train.ogg | 434714 | – |
 | typing_1 … _3.ogg | 389512, 423648 | nur Schnitt |
 | ui_branch_1.wav | 386402 | – |
@@ -200,9 +212,14 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | ui_learn_1.wav | 386402 | – |
 | ui_level_1.wav | – | nur Synthese: Gong |
 | ui_open_1.wav | 215476, 386402 | – |
+| ui_payout_1.wav | 215476, 400112, 400115 | – |
+| ui_payout_less_1.wav | 215476, 400112 | – |
 | ui_pick_1.wav | 215476 | – |
 | ui_precise_1.wav | 340494 | Gong und Scannerton synthetisch |
+| ui_ready_1.wav | 414763 | – |
 | ui_rush_1.wav | – | nur Synthese: Scannerton |
+| vending_1 … _2.ogg | 250194, 414763 | – |
+| water_cooler_1 … _2.ogg | 178846, 386402, 414077 | – |
 | wc_fan.ogg | 406448 | – |
 | wheel_spill_1 … _4.ogg | 249911, 396488 | – |
 | whirr.ogg | 329611 | Aufnahme mit synthetischem Motorton |
@@ -261,6 +278,8 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [221650](https://freesound.org/s/221650/) | Footstep Drag Indoors .wav | abbahoot | CC0 1.0 | dev |
 | [232882](https://freesound.org/s/232882/) | cardboard_factory_machine-014.wav | lagezon | CC0 1.0 | dev |
 | [249911](https://freesound.org/s/249911/) | footsteps in a water puddle | hintringer | CC0 1.0 | dev |
+| [249931](https://freesound.org/s/249931/) | pressing a light toggle switch | hintringer | CC0 1.0 | dev |
+| [250194](https://freesound.org/s/250194/) | Vending machine | Emma7073 | CC0 1.0 | dev |
 | [253337](https://freesound.org/s/253337/) | Wine bottles clinking on a concrete floor | jmayoff | CC0 1.0 | dev |
 | [260122](https://freesound.org/s/260122/) | Indoor adult murmur, medium group.wav | SpliceSound | CC0 1.0 | dev |
 | [260123](https://freesound.org/s/260123/) | Indoor adult murmur, large group.wav | SpliceSound | CC0 1.0 | dev |
@@ -340,10 +359,12 @@ Lautstärken und Reichweiten im Spiel: Tabellen oben in `scripts/lib/noises.gd`.
 | [406197](https://freesound.org/s/406197/) | door metal big heavy close kinda slam thud echo offmic.wav | kyles | CC0 1.0 | dev |
 | [406448](https://freesound.org/s/406448/) | Fan.wav | kretopi | CC0 1.0 | dev |
 | [409608](https://freesound.org/s/409608/) | Pincel en lienzo | Pipe98x | CC0 1.0 | dev |
+| [410557](https://freesound.org/s/410557/) | Bycicle grears in reverse.wav | MichelleGrobler | CC0 1.0 | dev |
 | [411761](https://freesound.org/s/411761/) | Water Bubbles and Gurgles | Jamsponge | CC0 1.0 | dev |
 | [413272](https://freesound.org/s/413272/) | Door Close | Timmeh515 | CC0 1.0 | dev |
 | [413274](https://freesound.org/s/413274/) | Door Slam | Timmeh515 | CC0 1.0 | dev |
 | [413566](https://freesound.org/s/413566/) | Refrigerator Hum | p0lter | CC0 1.0 | dev |
+| [414077](https://freesound.org/s/414077/) | Water To Glass | Maxyspb | CC0 1.0 | dev |
 | [414763](https://freesound.org/s/414763/) | Click | michorvath | CC0 1.0 | dev |
 | [414820](https://freesound.org/s/414820/) | Opening Garage.mp3 | bokal | CC0 1.0 | dev |
 | [415333](https://freesound.org/s/415333/) | bang.wav | harleto | CC0 1.0 | dev |

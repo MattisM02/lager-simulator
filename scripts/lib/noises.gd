@@ -23,6 +23,18 @@ const SHOTS := {
 	&"joint": {"volume": -9.0, "reach": 22.0, "pitch": 1.2, "sway": 2.0},
 	&"brake": {"volume": -9.0, "reach": 18.0, "pitch": 0.5, "sway": 1.0},
 	# WC, Umkleide, Rampe und der alte Chef
+	&"light_switch": {"volume": -13.0, "reach": 10.0, "pitch": 1.0, "sway": 1.0},
+	&"cubicle_bolt": {"volume": -14.0, "reach": 12.0, "pitch": 1.0, "sway": 1.0},
+	&"water_cooler": {"volume": -14.0, "reach": 14.0, "pitch": 0.3, "sway": 0.5},
+	&"vending": {"volume": -9.0, "reach": 20.0, "pitch": 0.3, "sway": 0.5},
+	&"hand_grip": {"volume": -18.0, "reach": 8.0, "pitch": 1.0, "sway": 1.5},
+	&"thumb_spring": {"volume": -24.0, "reach": 6.0, "pitch": 0.8, "sway": 1.0},
+	&"thumb_click": {"volume": -21.0, "reach": 6.0, "pitch": 0.6, "sway": 1.0},
+	&"fork_button": {"volume": -18.0, "reach": 8.0, "pitch": 0.6, "sway": 1.0},
+	&"bt_pedal": {"volume": -16.0, "reach": 12.0, "pitch": 0.8, "sway": 1.0},
+	&"staff_grab": {"volume": -16.0, "reach": 14.0, "pitch": 1.2, "sway": 2.0},
+	&"staff_put": {"volume": -11.0, "reach": 18.0, "pitch": 1.2, "sway": 2.0},
+	&"step_load": {"volume": -21.0, "reach": 12.0, "pitch": 1.2, "sway": 2.0},
 	&"tap_turn": {"volume": -15.0, "reach": 10.0, "pitch": 1.0, "sway": 1.5},
 	&"flush": {"volume": -8.0, "reach": 18.0, "pitch": 0.4, "sway": 1.5},
 	&"soap": {"volume": -15.0, "reach": 8.0, "pitch": 0.8, "sway": 1.5},
@@ -147,6 +159,8 @@ const SHOTS := {
 ## Dauergeräusche. volume gilt bei voller Stärke, siehe set_level.
 const LOOPS := {
 	&"motor": {"volume": -19.0, "reach": 30.0},
+	&"crank": {"volume": -19.0, "reach": 12.0},
+	&"load_sway": {"volume": -8.0, "reach": 24.0},
 	&"tap": {"volume": -16.0, "reach": 12.0},
 	&"hand_dryer": {"volume": -6.0, "reach": 22.0},
 	&"wc_fan": {"volume": -25.0, "reach": 9.0},

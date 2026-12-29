@@ -152,7 +152,7 @@ HIGHER = {"gull": 5, "ui_rush": 5, "jack_answer": 5, "jack_stop": 5, "blinker": 
 
 # Was oft oder mehrfach zugleich losgeht, bleibt WAV: Ein OGG zu starten kostet Godot bis zu 0,7 ms, ein WAV fast nichts.
 # Seltenes und Schleifen werden OGG, das ist etwa ein Sechstel so groß.
-PLAIN = {"crate", "crate_put", "crate_wood", "step", "step_out", "step_wet", "step_spill", "joint", "drip", "brake", "clank", "wood",
+PLAIN = {"light_switch", "hand_grip", "thumb_spring", "thumb_click", "fork_button", "bt_pedal", "staff_grab", "staff_put", "step_load", "crate", "crate_put", "crate_wood", "step", "step_out", "step_wet", "step_spill", "joint", "drip", "brake", "clank", "wood",
          "put_box", "put_carton", "put_cans", "put_rolls", "put_sack", "put_shrink", "collapse", "impact", "carton", "rattle_hit",
          "glass", "stair", "bottle_break", "wobble", "bt_joint", "bt_fork", "bt_thud", "fork_bump", "step_tile", "step_concrete", "dock_plate", "dock_plate_big", "pallet_ram",
          "drop_carton", "put_empty", "put_glass", "drop_glass", "drop_box", "drop_crate", "drop_shrink", "drop_cans", "drop_sack", "put_pouch", "drop_pouch", "slide_carton", "slide_crate", "slide_foil"}
@@ -692,11 +692,147 @@ def punch_clock():
 
 
 def coffee():
-    """Kaffeemaschine: Pumpe brummt, Kaffee läuft in den Becher, Dampf zum Schluss."""
+    """Kaffeemaschine: Taste, die Pumpe arbeitet, Kaffee läuft in den Becher, Dampf zum Schluss."""
     for i, k in enumerate([1.0, 0.94]):
-        hum = unit(tones(4.6, 100 * k, [[1, 0.8], [2, 0.6], [3, 0.35], [4, 0.2], [6, 0.12]]) + 0.35 * band(noise(4.6), 300, 2500))
-        yield mix(6.0, (0.1, 0.07, fade(hum, 0.12, 0.3)), (0.9, 0.8, fade(unit(band(clip(432775, 0.75, 3.9), 250)), 0.3, 0.6)),
-                  (4.9, 0.3, fade(unit(band(clip(153290, 1.0 + i, 0.9), 900)), 0.03, 0.7)))
+        pump = fade(unit(band(speed(clip(327900, 1.4 + 0.5 * i, 3.2), 0.62 * k), 90, 2600)), 0.12, 0.5)
+        yield mix(6.0, (0.0, 0.3, hit(414763, 0.14, 0.12, 0.9 * k, 250, 9000)), (0.25, 0.22, pump),
+                  (0.95, 0.8, fade(unit(band(clip(432775, 0.75, 3.9), 250)), 0.3, 0.6)),
+                  (4.9, 0.25, fade(unit(band(clip(153290, 1.0 + i, 0.9), 900)), 0.03, 0.7)))
+
+
+def water_cooler():
+    """Wasserspender: Becher aus dem Halter, Hebel, Wasser läuft in den Becher, Hebel zurück."""
+    for i, k in enumerate([1.0, 1.07]):
+        cup = unit(fade(band(speed(clip(*BAGS[i], 0.25), 1.3 * k), 900, 9000), 0.02, 0.12))
+        water = fade(unit(band(speed(clip(414077, 2.4 + 2.2 * i, 3.0), k), 250, 11000)), 0.12, 0.25)
+        yield mix(4.1, (0.0, 0.2, cup), (0.55, 0.35, hit(386402, 0.0, 0.08, 1.2 * k, 300)), (0.65, 0.6, water),
+                  (3.45, 0.4, hit(386402, 0.0, 0.08, 1.05 * k, 250)))
+
+
+def vending():
+    """Getränkeautomat: Münzen fallen durch, Taste, die Dose poltert ins Fach. Ein echter Automat."""
+    for i, k in enumerate([1.0, 0.95]):
+        coins = unit(fade(band(speed(clip(250194, 0.95, 1.0), k), 200), 0.05, 0.15))
+        fall = unit(fade(band(speed(clip(250194, 3.55, 1.35), k), 70), 0.05, 0.1))
+        flap = unit(fade(band(speed(clip(250194, 4.95, 1.2), k), 120), 0.05, 0.2))
+        yield mix(4.4, (0.0, 0.3, coins), (1.05 + 0.1 * i, 0.3, hit(414763, 0.14, 0.12, 0.8, 200, 8000)),
+                  (1.45 + 0.1 * i, 0.95, fall), (2.95 + 0.15 * i, 0.3, flap))
+
+
+def light_switch():
+    """Lichtschalter: die Wippe kippt, der Kontakt schnappt."""
+    for at, k in ((0.7, 0.92), (1.06, 0.9), (0.7, 0.86)):
+        yield mix(0.25, (0.0, 0.85, hit(249931, at, 0.16, k, 220, 11000)), (0.012, 0.3, hit(426266, DRAWER[1], 0.06, 1.5 * k, 250, 5000)))
+
+
+def cubicle_bolt():
+    """Riegel der WC-Kabine: der Knauf dreht, das Blech gleitet und schlägt an."""
+    for i, k in enumerate([1.0, 0.93, 1.07]):
+        rub = fade(unit(band(clip(*STONE[i % 3]), 900, 7000)), 0.02, 0.04)
+        yield mix(0.4, (0.0, 0.3, hit(398919, (0.3, 0.95, 1.42)[i], 0.1, 1.25 * k, 300)), (0.03, 0.14, rub),
+                  (0.12, 0.8, hit(386402, 0.0, 0.1, 1.25 * k, 250)), (0.12, 0.25, hit(340494, STEEL[i], 0.14, 1.5 * k, 400, 7000)))
+
+
+def hand_grip():
+    """Hände fassen den Griff: zwei weiche Schläge auf Gummi, der Handschuh reibt kurz."""
+    for i in range(4):
+        k = rng.uniform(0.92, 1.1)
+        rub = fade(unit(band(noise(0.16) * wander(int(0.16 * SR), 11, 0.7), 350, 2600)), 0.03, 0.1)
+        yield mix(0.35, (0.0, 0.6, hit(*CARTON[i], 0.09, 1.25 * k, 120, 2200)), (rng.uniform(0.06, 0.1), 0.7, hit(*CARTON[i + 1], 0.1, 1.1 * k, 110, 2000)),
+                  (0.03, 0.18, rub))
+
+
+def thumb_spring():
+    """Der Daumen lässt los, die Feder zieht den Schalter zurück: ein feines Schnarren."""
+    for k in (1.0, 0.86, 1.14):
+        ticks = [(at / k, rng.uniform(0.25, 0.6) * (1 - 6 * at), hit(414763, 0.14, 0.03, 1.7 * k, 900, 8000)) for at in (0.0, 0.017, 0.037, 0.06, 0.086)]
+        yield mix(0.16, (0.0, 0.1, fade(unit(band(noise(0.1), 700, 3200)), 0.02, 0.06)), *ticks)
+
+
+def thumb_click():
+    """Der grüne Schalter rastet in der Mitte ein."""
+    for i, k in enumerate([1.0, 0.9, 1.1]):
+        yield mix(0.16, (0.0, 0.8, hit(414763, 0.14, 0.09, 1.15 * k, 250, 9000)), (0.004 * i, 0.35, hit(426266, DRAWER[i], 0.05, 1.8 * k, 400)))
+
+
+def fork_button():
+    """Knopf für die Gabel: Gummikappe drückt, darunter ein satter Taster."""
+    for i in range(3):
+        k = rng.uniform(0.94, 1.06)
+        yield mix(0.22, (0.0, 0.3, hit(*CARTON[i], 0.05, 1.7 * k, 200, 2500)), (0.018, 0.8, hit(249931, 1.06, 0.1, 1.12 * k, 300, 7000)))
+
+
+def bt_pedal():
+    """Fußpedal: die Sohle setzt auf das Riffelgummi, das Pedal gibt nach und stößt unten an."""
+    for i in range(3):
+        k = rng.uniform(0.94, 1.06)
+        sole = unit(fade(band(clip(STEPS[i], 0.0, 0.16), 90, 3500), 0.004, 0.09))
+        yield mix(0.4, (0.0, 0.5, sole), (0.07, 0.6, hit(386402, 0.0, 0.1, 0.62 * k, 90, 3500)), (0.07, 0.4, thump(1.2 * k)))
+
+
+def crank():
+    """Lenkkurbel des BT: Lager und Kette laufen, der Knauf reibt in der Hand."""
+    count = 4 * SR
+    chain = grains(4.0, [band(clip(410557, 0.05, 1.7), 300, 6500)], 0.6, (0.72, 0.8), 0.9)
+    bed = noise_loop(4.0, 180, 1500)
+    return calm(chain / rms(chain) + 0.15 * bed[:count] / rms(bed))
+
+
+def load_sway():
+    """Die Ladung kippelt: Pappe und Folie reiben, Kanten setzen auf und heben sich wieder."""
+    count = 6 * SR
+    rub = grains(6.0, [band(clip(13842, 0.1, 1.8), 220, 3200)], 0.4, (0.75, 0.95), 0.9)
+    x = 0.6 * rub / rms(rub) * wander(count, 13, 0.6)
+    at = 0
+    while at < count:
+        knock = hit(*CARTON[rng.integers(6)], 0.2, rng.uniform(0.6, 0.85), 80, 2800) * rng.uniform(0.3, 1.0)
+        x[(at + np.arange(len(knock))) % count] += 9 * knock
+        at += int(rng.uniform(0.16, 0.42) * SR)
+    return calm(x)
+
+
+def staff_grab():
+    """Hände greifen eine Kiste: Finger an der Pappe, sie löst sich vom Stapel."""
+    for i in range(4):
+        k = rng.uniform(0.94, 1.1)
+        rub = fade(unit(band(clip(13842, 0.2 + 0.35 * i, 0.32), 350, 5000)), 0.05, 0.18)
+        yield mix(0.5, (0.0, 0.5, hit(*CARTON[i], 0.1, 1.3 * k, 150, 5000)), (0.05, 0.4, hit(*CARTON[i + 1], 0.1, 1.45 * k, 150, 5000)),
+                  (0.1, 0.35, rub))
+
+
+def staff_put():
+    """Kiste sanft abgesetzt: erst die Kante, dann die Fläche, die Hände lösen sich."""
+    for i in range(4):
+        k = rng.uniform(0.92, 1.06)
+        yield mix(0.5, (0.0, 0.4, hit(*CARTON[i], 0.12, 1.05 * k, 100, 4500)), (0.07, 0.8, hit(*CARTON[i + 1], 0.24, 0.8 * k, 70, 3800)),
+                  (0.07, 0.3, thump(0.9 * k)), (0.24, 0.12, hit(*CARTON[(i + 2) % 6], 0.08, 1.6 * k, 300, 5000)))
+
+
+def step_load():
+    """Unter Last: die Ware ruckt bei jedem Schritt in den Armen, Stoff der Jacke reibt an der Pappe."""
+    for i in range(4):
+        k = rng.uniform(0.92, 1.1)
+        cloth = fade(unit(band(noise(0.22) * wander(int(0.22 * SR), 14, 0.7), 300, 2800)), 0.06, 0.14)
+        yield mix(0.34, (0.02, 0.3, cloth), (0.05, 0.6, hit(*CARTON[i], 0.12, 0.95 * k, 100, 3000)), (0.0, 0.35, thump(1.1 * k)))
+
+
+def ui_ready():
+    """Palette bereitgestellt: ein Haken auf dem Klemmbrett, der Scanner bestätigt. Steigt im Spiel je Palette."""
+    yield mix(0.3, (0.0, 0.5, hit(414763, 0.14, 0.09, 1.0, 300, 9000)), (0.03, 0.45, pip(587.3, 0.16)))
+
+
+def ui_payout():
+    """Auftrag komplett: Stempel, dann ein Griff in die volle Kasse, der Gong dazu."""
+    yield mix(1.9, (0.0, 0.7, hit(*CARTON[1], 0.2, 0.85, 80, 5000)), (0.0, 0.4, thump(1.0)),
+              *[(0.16 + at, level, hit(number, start, 0.4, k, 900, 11000)) for at, level, number, start, k in
+                [(0.0, 0.5, 400112, 0.02, 1.0), (0.07, 0.35, 400115, 0.2, 1.1), (0.15, 0.4, 400112, 0.02, 1.14), (0.24, 0.3, 400115, 0.2, 0.95), (0.36, 0.35, 400112, 0.02, 1.06)]],
+              (0.2, 0.4, gong(523.3, 1.2)), (0.4, 0.45, gong(784.0, 1.4)))
+
+
+def ui_payout_less():
+    """Auftrag mit Mängeln abgegeben: derselbe Stempel, eine Münze, ein ruhiger Ton. Kein Tadel."""
+    yield mix(1.0, (0.0, 0.7, hit(*CARTON[1], 0.2, 0.85, 80, 5000)), (0.0, 0.4, thump(1.0)),
+              (0.18, 0.4, hit(400112, 0.02, 0.4, 0.95, 900, 9000)), (0.2, 0.35, soft_tone(523.3, 0.75)))
 
 
 def car_door():
@@ -1876,8 +2012,10 @@ SHOTS += [fork_enter, fork_bump, pallet_up_full, pallet_down_full, pallet_ram, h
           swing_wood, swing_steel, swing_glass, shut_wood, shut_steel, shut_glass]
 SHOTS += [tap_turn, flush, soap, hand_dryer_stop, paper_towel, hanger, step_tile, step_concrete, dock_plate, dock_plate_big,
           matze_grumble, matze_throat, matze_sigh, matze_keys, matze_tap]
-UI = [ui_pick, ui_learn, ui_branch, ui_open, ui_close, ui_buy, ui_denied, ui_coin, ui_grip, ui_precise, ui_goal, ui_rush, ui_level]
-LOOPS = [tap, hand_dryer, wc_fan, pallet_scrape, pallet_drag, door_closer, passage, slide, slide_wet, bt_motor, bt_roll, bt_pump, bt_empty, bt_heavy, meeting, bustle, car_inside, rain_car, wipers, blinker, jack_drive, scrub_motor, scrub_brush, scrub_vac, scrub_vac_wet, tank_drain, rattle, roll_wet, wind, crickets, canteen, office,
+SHOTS += [light_switch, cubicle_bolt, water_cooler, vending, hand_grip, thumb_spring, thumb_click, fork_button, bt_pedal,
+          staff_grab, staff_put, step_load]
+UI = [ui_ready, ui_payout, ui_payout_less, ui_pick, ui_learn, ui_branch, ui_open, ui_close, ui_buy, ui_denied, ui_coin, ui_grip, ui_precise, ui_goal, ui_rush, ui_level]
+LOOPS = [crank, load_sway, tap, hand_dryer, wc_fan, pallet_scrape, pallet_drag, door_closer, passage, slide, slide_wet, bt_motor, bt_roll, bt_pump, bt_empty, bt_heavy, meeting, bustle, car_inside, rain_car, wipers, blinker, jack_drive, scrub_motor, scrub_brush, scrub_vac, scrub_vac_wet, tank_drain, rattle, roll_wet, wind, crickets, canteen, office,
          motor, roll, roll_out, fork, sink, squeal, freewheel, whirr, diesel, beep, road, belt, fan, train, jet, rain, rain_roof, hall, horn]
 
 if __name__ == "__main__":
