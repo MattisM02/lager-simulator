@@ -158,7 +158,7 @@ func pour() -> void:
 
 func clear_up() -> void:
 	_raining = false
-	cover = COVERS.pick_random()
+	cover = COVERS.pick_random() if daylight.minutes != Daylight.NO_CLOCK else 0.0
 	_left = randf_range(PAUSE.x, PAUSE.y)
 
 
