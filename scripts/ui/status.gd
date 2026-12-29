@@ -10,8 +10,6 @@ signal stepped
 
 const MONEY_HEIGHT := 63.0
 const WIDTH := 300.0
-## So lange steht eine Karte in der Ich-Ansicht noch da, nachdem sich auf ihr etwas getan hat.
-const CALM := 6.0
 ## Beide Gesichter der Zielkarte sind gleich hoch, damit darunter nichts rückt.
 const GOAL_HEIGHT := 42.0
 
@@ -54,10 +52,12 @@ var _streak_factor: Label
 var _streak_text: Label
 var _streak_time: Meter
 var _streak_seconds := -1
-## Ziel und Laden: restliche Sekunden, bis sie in der Ich-Ansicht ausblenden.
+## Geld, Ziel und Laden: restliche Sekunden, bis sie beim Spielen zurücktreten. Wie weit, steht in Rest.
 var _awake: Dictionary[Control, float] = {}
 ## Was auf der Karte zuletzt stand; ändert es sich, taucht sie wieder auf.
 var _news: Dictionary[Control, int] = {}
+var _money_card: PanelContainer
+var _offers_seen := 0
 ## Was auf der Ladenkarte steht, solange B nichts kauft.
 var _shop_line: HBoxContainer
 
@@ -74,8 +74,9 @@ func _init(game: Game) -> void:
 
 
 func _build_money() -> void:
-	var card := Ui.panel(self)
-	var rows := Ui.column(card, 7)
+	_money_card = Ui.panel(self)
+	_awake[_money_card] = Rest.AFTER
+	var rows := Ui.column(_money_card, 7)
 	var line := Ui.row(rows, 10)
 	# Die Karte bleibt gleich hoch. Solange nur der Betrag dasteht, sitzt er mit dem Balken zusammen in der Mitte.
 	rows.custom_minimum_size.y = MONEY_HEIGHT
@@ -103,7 +104,7 @@ func _build_money() -> void:
 
 func _build_goal() -> void:
 	_goal_card = Ui.panel(self)
-	_awake[_goal_card] = CALM
+	_awake[_goal_card] = Rest.AFTER
 	var lines := Ui.column(_goal_card, 6)
 	_goal_lines = lines
 	lines.custom_minimum_size.y = GOAL_HEIGHT
@@ -125,11 +126,13 @@ func _build_shop() -> void:
 	_shop.focus_mode = FOCUS_NONE
 	_shop.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	_shop.add_theme_stylebox_override("normal", Ui.glass())
-	_shop.add_theme_stylebox_override("pressed", Ui.glass())
+	var push := Ui.glass(Ui.PAD, Ui.ACCENT)
+	push.bg_color = Ui.GLASS.lerp(Ui.ACCENT, 0.2)
+	_shop.add_theme_stylebox_override("pressed", push)
 	_shop.add_theme_stylebox_override("hover", Ui.glass(Ui.PAD, Ui.ACCENT))
 	_shop.pressed.connect(shop_wanted.emit)
 	add_child(_shop)
-	_awake[_shop] = CALM
+	_awake[_shop] = Rest.AFTER
 	var line := Ui.row(_shop, 10)
 	_shop_line = line
 	line.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 8)
@@ -170,11 +173,11 @@ func _build_streak() -> void:
 ## Holt alle Karten zurück.
 func wake() -> void:
 	for card in _awake:
-		_awake[card] = CALM
+		_awake[card] = Rest.AFTER
 
 
 ## Beim Laufen und Fahren blenden Ziel und Laden aus, solange sich dort nichts tut. Nichts rückt nach.
-## Reicht das Geld für einen Ausbau, bleibt der Laden stehen; beim allerersten Auftrag lenkt er noch nicht ab.
+## Reicht das Geld für einen Ausbau, bleibt der Laden stehen, bis man eingearbeitet ist; beim allerersten Auftrag lenkt er noch nicht ab.
 func fade(playing: bool, delta: float) -> void:
 	# Wer neu ist, behält sein erstes Ziel vor Augen.
 	if not playing or warm:
@@ -182,22 +185,27 @@ func fade(playing: bool, delta: float) -> void:
 		# Hinter dem Startbild war kurz alles zu sehen.
 		_led = _led and not warm
 	elif _game.progress.goal == 0:
-		_awake[_goal_card] = CALM
+		_awake[_goal_card] = Rest.AFTER
 		if not _led:
 			_led = true
 			_awake[_shop] = 0.0
 			_shop.modulate.a = 0.0
-	if quick.is_holding() or _offers.visible and _game.progress.goal > 0:
-		_awake[_shop] = CALM
+	var skilled := Rest.knows_the_job(_game.progress)
+	if quick.is_holding() or _offers.visible and _game.progress.goal > 0 and not skilled:
+		_awake[_shop] = Rest.AFTER
+	# Ausgegeben wird nur mit Absicht: Dann zeigt sich das Konto. Was von allein hereinkommt, weckt es nicht.
+	if not skilled or _trend < 0:
+		_awake[_money_card] = Rest.AFTER
+	var resting := {_money_card: Rest.MONEY, _goal_card: Rest.GOAL, _shop: Rest.SHOP}
 	for card in _awake:
 		_awake[card] = maxf(_awake[card] - delta, 0.0)
-		card.modulate.a = move_toward(card.modulate.a, 1.0 if _awake[card] > 0.0 else 0.0, delta * (5.0 if _awake[card] > 0.0 else 1.2))
+		card.modulate.a = Rest.step(card.modulate.a, _awake[card] > 0.0, resting[card], delta)
 
 
 ## Mehr Angebote, XP oder Fortschritt am Ziel: Die Karte zeigt sich wieder.
 func _tell(card: Control, news: int) -> void:
 	if _news.get(card, news) != news:
-		_awake[card] = CALM
+		_awake[card] = Rest.AFTER
 	_news[card] = news
 
 
@@ -270,8 +278,14 @@ func refresh(offers: int) -> void:
 	else:
 		_goal.show_value(float(value) / goal.target)
 	_tell(_goal_card, hash([progress.goal, progress.fresh, value]))
-	if progress.goal > 0:
+	_tell(_money_card, progress.level)
+	if progress.goal == 0:
+		pass
+	elif not Rest.knows_the_job(progress):
 		_tell(_shop, hash([offers, quick.id if quick.affordable() else &""]))
+	elif offers > _offers_seen:
+		_awake[_shop] = Rest.AFTER
+	_offers_seen = offers
 	quick.refresh()
 	if _offers.visible != (offers > 0):
 		_offers.visible = offers > 0
@@ -285,8 +299,9 @@ func refresh(offers: int) -> void:
 	_offers.text = str(offers)
 
 
-## Wohin Münzen fliegen.
+## Wohin Münzen fliegen. Wer selbst verdient hat, sieht sie ankommen.
 func money_spot() -> Vector2:
+	_awake[_money_card] = Rest.AFTER
 	return _coin.get_global_rect().get_center()
 
 
