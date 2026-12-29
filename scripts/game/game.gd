@@ -2908,6 +2908,8 @@ func _is_built_over(place: Transform3D, old: bool) -> bool:
 	if old:
 		# Fahrwege und Plätze am Tor lagen früher woanders.
 		lanes += Hall.WAYS + [Hall.INBOUND_AREA, Hall.ASIDE_AREA, Areas.STAGING, Areas.SHIPPING]
+	for at in Hall.columns():
+		lanes.append(Rect2(at, Vector2.ZERO).grow(Hall.COLUMN_FOOT / 2))
 	return (Hall.KEPT_CLEAR + lanes).any(func(kept: Rect2) -> bool: return kept.intersects(area))
 
 

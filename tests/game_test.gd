@@ -3402,6 +3402,26 @@ func test_whole_cool_room_opens_its_shutter() -> void:
 	check(not crew._grid.path(Vector3(-28, 0, -14), Vector3(-28, 0, -24)).is_empty(), "Das Personal findet nicht in die Kühle")
 
 
+## Wenige Stützen: gleichmäßig, keine in Fahrwegen, Stellplätzen, vor Toren oder auf den ersten Bodenplätzen.
+func test_plan_columns_keep_the_ways_clear() -> void:
+	await _start(true)
+	var posts := Hall.columns()
+	check(posts.size() == 10, "%d Stützen" % posts.size())
+	var kept: Array = Hall.KEPT_CLEAR + Hall.WAYS + [Hall.INBOUND_AREA, Hall.ASIDE_AREA, Areas.STAGING, Areas.SHIPPING, Areas.OUTBOUND, Areas.INBOUND,
+			Areas.CHARGING, Areas.WASTE, Areas.WORKSHOP, Areas.BOSS_OFFICE,
+			Rect2(Areas.AISLE_WAY - Areas.AISLE_WAY_WIDTH / 2, Areas.AISLE_2.position.y, Areas.AISLE_WAY_WIDTH, 45.0),
+			Rect2(Areas.COOL_DOOR - 2.5, Areas.COOL.end.y - 4.0, 5.0, 8.0)]
+	for store: Store in get_tree().get_nodes_in_group("stores"):
+		kept.append(Planner.area_of(store))
+	for at in posts:
+		var foot := Rect2(at, Vector2.ZERO).grow(Hall.COLUMN_FOOT / 2)
+		check(Hall.room_rect().encloses(foot), "Stütze %s steht nicht in der Halle" % at)
+		for area: Rect2 in kept:
+			check(not area.intersects(foot), "Stütze %s steht in %s" % [at, area])
+	# Ein Spielstand mit einem Regal an dieser Stelle verliert es nicht, es rückt.
+	check(_game._is_built_over(Transform3D(Basis.IDENTITY, Vector3(posts[0].x, 0, posts[0].y)), false), "Regal steht in der Stütze")
+
+
 ## Jedes vorgesehene Regal passt, ohne eine Säule, einen Weg oder ein anderes zu berühren.
 func test_whole_rack_spots_are_all_free() -> void:
 	await _start()

@@ -318,7 +318,7 @@ func test_staff_and_buyer_keep_the_rows_going() -> void:
 	var crew: Crew = _game.get_children().filter(func(node: Node) -> bool: return node is Crew)[0]
 	var member := crew.members()[0]
 	for i in 300:
-		if member.order:
+		if member.pallet:
 			break
 		await physics_frames(1)
 	check(member.order == _game.orders[0], "Auftrag nicht begonnen")
