@@ -138,11 +138,15 @@ func _process(delta: float) -> void:
 		fresh.nickname = NAMES[_members.size() % NAMES.size()]
 		fresh.outfit = outfit(_members.size())
 		fresh.scale = Vector3.ONE * LOOKS[_members.size() % LOOKS.size()][4]
-		fresh.position = _break_spot(_members.size())
+		# Wer mitten am Tag anfängt, kommt aus der Kantine herein.
+		var comes_in := _grid.is_usable() and not _game.warm_up and _game.day.running and is_seen(_break_spot(_members.size()))
+		fresh.position = canteen_spot(_members.size()) if comes_in else _break_spot(_members.size())
 		fresh.rest_look = _table_of(_members.size())
 		add_child(fresh)
 		fresh.show_rank(_rank)
 		_members.append(fresh)
+		if comes_in and not _game.day.is_before_work():
+			_send_to_break(_members.size() - 1)
 	var rank := rank_of(_game.progress.count(&"schulung"))
 	if rank != _rank:
 		_rank = rank
@@ -346,33 +350,57 @@ func gather(index: int, place: Vector3, centre: Vector3, wait: float) -> void:
 	var member := _members[index]
 	if member.order:
 		_close(member)
-	member.position = canteen_spot(index) if index % 4 == 3 else Entrance.CREW_START[index % 4]
+	var start := canteen_spot(index) if index % 4 == 3 else Entrance.CREW_START[index % 4]
+	if not is_seen(member.position) and not is_seen(start):
+		member.position = start
 	member.gather(way(member.position, place), centre, wait)
 
 
-## Mittags geht in die Kantine, wer frei hat; danach zurück an den Stehtisch.
+## Könnte jemand sehen, was hier geschieht? Vom Parkplatz aus sieht man nicht hinein, bei verdunkeltem Bild auch nicht.
+func is_seen(at: Vector3) -> bool:
+	if _game.curtained:
+		return false
+	for who: Node3D in get_tree().get_nodes_in_group("player"):
+		if Entrance._zone(who.global_position) != &"draussen" or who.global_position.distance_to(at) < Balance.CREW_SEEN:
+			return true
+	return false
+
+
+## Wer noch zur Besprechung unterwegs ist: ungesehen gleich da, sonst zügig zu Fuß.
+func call_together() -> void:
+	for member in _members:
+		if not is_seen(member.position) and not is_seen(member.destination()):
+			member.arrive_now()
+		else:
+			member.hurry()
+
+
+## Mittags und nach Feierabend geht in die Kantine, wer frei hat; danach zurück an den Stehtisch.
 func _watch_lunch() -> void:
-	var lunch := _game.day.is_lunch()
+	var lunch := _game.day.is_lunch() or _game.day.phase == Day.Phase.EVENING
+	if _game.day.is_before_work():
+		_lunch = false
+		return
 	if lunch == _lunch or not _grid.is_usable():
 		return
 	_lunch = lunch
 	for i in _members.size():
 		if _members[i].order == null:
-			_send_to_break(i)
+			_send_to_break(i, i * Balance.CREW_STAGGER)
 
 
-func _send_to_break(index: int) -> void:
+func _send_to_break(index: int, wait := 0.0) -> void:
 	var member := _members[index]
 	var to := canteen_spot(index) if _lunch else _break_spot(index)
 	member.rest_look = _canteen_table(index) if _lunch else _table_of(index)
-	member.rest(way(member.position, to))
+	member.rest(way(member.position, to), wait)
 
 
 ## Nach der Besprechung an die Arbeit: Wer noch keinen Auftrag hat, geht an den Stehtisch.
 func dismiss() -> void:
 	for i in _members.size():
 		if _members[i].order == null:
-			_send_to_break(i)
+			_send_to_break(i, i * Balance.CREW_STAGGER)
 
 
 func _canteen_table(index: int) -> Vector3:
