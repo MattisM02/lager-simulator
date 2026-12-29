@@ -47,7 +47,7 @@ func _run() -> void:
 				_choose()
 			elif _hud._day.drive:
 				# Wie ein Mensch: Gas, und bremsen, wenn es vorn enger wird.
-				_move(&"move_back" if _hud._day.drive._drive.need() > 1.0 else &"move_forward")
+				_move(&"back" if _hud._day.drive._drive.need() > 1.0 else &"forward")
 			elif "skip" in args and not day.is_working():
 				_button(JOY_BUTTON_A, true) if _pad else _key(KEY_ENTER, true)
 			else:

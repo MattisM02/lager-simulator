@@ -5101,7 +5101,7 @@ func test_hud_orders_are_single_lines_while_planning() -> void:
 	for order: Order in _game.orders:
 		order.number += 90
 		for good: StringName in Goods.CATALOG:
-			order.lines[good] = 12
+			order.lines[good] = 120
 	_game.orders[1].work = 0.5
 	await _frames(12)
 	var tall := hud._orders.cards()[0].size.y
