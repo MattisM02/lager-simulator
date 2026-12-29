@@ -461,7 +461,7 @@ func _drive(step: Dictionary) -> void:
 			_end = 1.0 if from.x > 0.0 else -1.0
 		if not _lined_up:
 			var skew := absf(wrapf(vehicle.global_rotation.y + _end * PI / 2, -PI, PI))
-			_lined_up = skew < 0.4 and from.x * _end > 1.8
+			_lined_up = skew < 0.4 and from.x * _end > 1.8 and (absf(from.z) < 1.4 or from.x * _end > 6.0)
 			_steer_to(step.at + Vector3(_end * maxf(from.x * _end + 2.0, 4.0), 0, 0), false)
 			return
 		if from.x * _end < 1.6 and absf(from.z) > 0.6:

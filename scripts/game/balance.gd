@@ -277,9 +277,6 @@ const CALL_REACH: Array[float] = [30.0, 400.0, 400.0]
 const CALL_PACE: Array[float] = [0.6, 0.85, 0.9]
 ## So weit neben einem hält die Palette (m).
 const CALL_BESIDE := 1.45
-## Letzte Stufe: Mit leeren Händen fährt er schon zur nächsten Ware voraus. Ziel: Aufträge um diesen Anteil kürzer,
-## gemessen mit tools/play_first_order.gd (ruf=3 gegen ruf=0).
-const CALL_GAIN := 0.1
 ## Kam er beim Mitfahren nicht durch, wartet er so lange (s), bis er es wieder versucht.
 const CALL_REST := 8.0
 ## Letzte Stufe: Erst wenn man so weit von der Palette weg ist (m), und das so lange (s), fährt er nach.
