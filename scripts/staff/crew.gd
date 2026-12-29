@@ -64,6 +64,8 @@ var _checked := {}
 const BAYS := 9
 ## Alle Geräte der Packer.
 var _jacks: Array[Vehicle] = []
+## So viele der Leute packen, die übrigen fahren BT.
+var _pickers := 0
 ## Dateien, die gerade im Hintergrund laden, und die fertigen: Sonst ruckelt es beim Einstellen.
 var _loading: Array[String] = []
 var _loaded: Array[Resource] = []
@@ -206,12 +208,17 @@ func _run(delta: float) -> void:
 	_collect_loaded()
 	_see_off(delta)
 	var wanted := _game.staff.pickers() if _game.staff else _game.progress.count(&"personal")
-	while _members.size() > wanted:
+	var drivers := _game.progress.count(&"fahrer_bt")
+	while _pickers > wanted:
+		send_away(_pickers - 1, Entrance.HALL_SPOT)
+	while _members.size() - _pickers > drivers:
 		send_away(_members.size() - 1, Entrance.HALL_SPOT)
-	if wanted == 0:
+	if wanted + drivers == 0:
 		return
 	_watch_layout()
-	while _members.size() < wanted:
+	while _members.size() < wanted + drivers:
+		# Erst die Packer, dahinter die BT-Fahrer: So bleibt die Nummer eines Packers sein Platz in der Liste.
+		var packs := _pickers < wanted
 		var fresh := CrewMember.new()
 		fresh.nickname = NAMES[_members.size() % NAMES.size()]
 		fresh.outfit = outfit(_members.size())
@@ -227,23 +234,27 @@ func _run(delta: float) -> void:
 		add_child(fresh)
 		fresh.lost_goods.connect(func(goods: Array[StringName], at: Vector3) -> void:
 			Fallen.drop(_game, goods[0], goods.size(), 0, at, [], false, true))
-		var index := _members.size()
 		fresh.duty_ended.connect(func(duty: Duty, reason: StringName) -> void:
 			if fresh.picking:
 				fresh.picking.note(duty, reason)
+			if fresh.hauling:
+				fresh.hauling.note(duty, reason)
+				return
 			# Kommt gleich nichts Neues, geht sie an den Stehtisch.
 			if fresh.duty == null and fresh.order == null:
-				_send_to_break(index, Balance.CREW_STAGGER))
+				_send_to_break(_members.find(fresh), Balance.CREW_STAGGER))
 		fresh.show_rank(_rank)
-		_members.append(fresh)
+		var place := _pickers if packs else _members.size()
+		_members.insert(place, fresh)
+		_pickers += 1 if packs else 0
 		if arrive_at.is_finite():
 			# Wer von seinem Gerät steigt, kommt von dort zu Fuß.
 			fresh.position = arrive_at
 			arrive_at = Vector3.INF
 			if _grid.is_usable():
-				_send_to_break(_members.size() - 1)
+				_send_to_break(place)
 		elif comes_in and not _game.day.is_before_work():
-			_send_to_break(_members.size() - 1)
+			_send_to_break(place)
 	var rank := rank_of(_game.progress.count(&"schulung"))
 	if rank != _rank:
 		_rank = rank
@@ -257,6 +268,11 @@ func _run(delta: float) -> void:
 	_find_a_way()
 	for i in _members.size():
 		var member := _members[i]
+		if i >= _pickers:
+			_let_haul(member, i - _pickers, delta)
+			member.work(delta)
+			member.show_tag(height)
+			continue
 		# Vor der Ansage ruht auch, was gestern liegen blieb.
 		var order := _order_of(i) if not _game.day.is_before_work() else null
 		member.skill = _game.progress.skill_pace(i) * _game.staff.picker_pace(i) * _game.progress.variety.effect(&"staff") * Balance.WORK_TIME / seconds
@@ -299,6 +315,21 @@ func _find_a_way() -> void:
 			return
 
 
+## BT-Fahrer holen von der Warenannahme und bringen Fertiges zum Tor, solange gearbeitet wird.
+func _let_haul(member: CrewMember, number: int, delta: float) -> void:
+	if not _lanes.is_usable():
+		return
+	if member.hauling == null:
+		member.hauling = Hauling.new(_game, member, _jack_of(member, LongJack.new()))
+	if not _lunch and not member._in_meeting:
+		member.hauling.step(delta, _game.staff.hauler_tasks(number) if _game.day.takes_orders() else [])
+
+
+## Die BT-Fahrer, in der Reihenfolge der Einteilung.
+func haulers() -> Array[CrewMember]:
+	return _members.slice(_pickers)
+
+
 ## Wer einen Auftrag hat, bekommt dafür ein Gerät und plant sein nächstes Stück.
 func _let_pick(index: int, delta: float) -> void:
 	var member := _members[index]
@@ -319,7 +350,11 @@ func send_away(index: int, to: Vector3) -> CrewMember:
 	if member.order:
 		_close(member)
 		member.order = null
+	if member.hauling:
+		member.hauling.quit()
+		member.drop_duty()
 	_members.remove_at(index)
+	_pickers -= 1 if index < _pickers else 0
 	for order in _game.orders:
 		order.helper = -1 if order.helper == index else order.helper - 1 if order.helper > index else order.helper
 	# Auch die Plätze am Versandstellplatz zählen nach der Nummer.
@@ -372,7 +407,7 @@ func _close(member: CrewMember) -> void:
 	if picking.jack.load_pallet != pallet:
 		pallet.set_carried(false)
 	else:
-		member.give(Duty.new(&"wegstellen").mount(picking.jack).set_down(_free_floor(picking.jack.position)))
+		member.give(Duty.new(&"wegstellen").mount(picking.jack).set_down(free_floor(picking.jack.position)))
 
 
 ## Ohne Auftrag: das Gerät wegstellen und an den Stehtisch.
@@ -396,10 +431,10 @@ func is_ours(thing: Object) -> bool:
 	return thing is CollisionObject3D and thing.collision_layer & Layers.STAFF or _members.any(func(member: CrewMember) -> bool: return thing != null and member.pallet == thing)
 
 
-func _jack_of(member: CrewMember) -> Vehicle:
+func _jack_of(member: CrewMember, kind: Vehicle = null) -> Vehicle:
 	if member.jack == null:
-		member.home = _free_floor(_game.hall.empty_stacks()[0].origin, 5.5).origin
-		member.jack = HandJack.new()
+		member.home = free_floor(_game.hall.empty_stacks()[0].origin, 5.5).origin
+		member.jack = kind if kind else HandJack.new()
 		member.jack.position = member.home
 		add_child(member.jack)
 		member.jack.remove_from_group("vehicles")
@@ -408,7 +443,7 @@ func _jack_of(member: CrewMember) -> Vehicle:
 
 
 ## Der nächste freie Platz auf dem Boden, mindestens so weit weg, nicht auf einer Ladebahn und nicht auf einem Stellplatz.
-func _free_floor(from: Vector3, least := 0.0) -> Transform3D:
+func free_floor(from: Vector3, least := 0.0) -> Transform3D:
 	var best := from
 	var nearest := INF
 	for x in range(-9, 10):

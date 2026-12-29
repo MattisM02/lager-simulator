@@ -306,3 +306,26 @@ func test_crew_packs_an_order_crate_by_crate() -> void:
 	check(_watch.carried == order.crates() if order else false, "%d Kisten getragen" % _watch.carried)
 	for kind: String in BODIES + ["kiste_neu", "kiste_weg", "kiste_springt", "wagen_fest"]:
 		check(_watch.total([kind]) == 0, "%s: %s" % [kind, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == kind).slice(0, 3)])
+
+
+## Ein BT-Fahrer bringt Geliefertes vom Wareneingang zu „Sonstige ab“, ohne dass etwas springt.
+func test_hauler_drives_from_the_inbound() -> void:
+	await _start(0)
+	_send_player_away()
+	_game.progress.owned[&"fahrer_bt"] = 1
+	_game.progress.changed.emit()
+	_game.flow.phase = maxi(_game.flow.phase, 3)
+	var pallet := _pallet(Hall.inbound_slot(1), 12)
+	pallet.fresh = true
+	await _look(120)
+	_watch = CrewWatch.new(_game)
+	for i in 60 * 90:
+		await _look(1)
+		if OS.has_environment("DUTY") and i % 180 == 0 and _game.crew.haulers():
+			var he := _game.crew.haulers()[0]
+			print("BT ", i / 60, " ", he.position.snappedf(0.1), " ", he.duty.kind if he.duty else &"-", " ", he.duty.step().slice(0, 1) if he.duty else [], " ", he.hauling.stuck if he.hauling else &"", " ", he.jack.position.snappedf(0.1) if he.jack else null, " offen ", _game.flow.open().map(func(work: Flow.Work) -> Array: return [work.task, work.taker, work.to]))
+		if Flow.station_at(pallet.global_position) == Flow.BEREIT and pallet.collision_layer != 0:
+			break
+	check(Flow.station_at(pallet.global_position) == Flow.BEREIT, "Steht bei %s" % pallet.global_position)
+	check(_watch.total(BODIES + ["sprung"]) == 0, "%s" % [_watch.events.filter(func(event: Dictionary) -> bool: return event.art in BODIES + ["sprung"]).slice(0, 5)])
+	check(_watch.seconds.wagen_fest < 0.3, "BT %.1f s in etwas Festem" % _watch.seconds.wagen_fest)

@@ -110,7 +110,7 @@ func lift(height: float) -> void:
 
 func grab(pallet: Pallet) -> void:
 	_begin()
-	var ends := _ends(pallet.global_transform, vehicle._load_z())
+	var ends := _ends(pallet.global_transform, _deep())
 	if ends.is_empty():
 		result = Duty.NO_WAY
 		return
@@ -148,6 +148,13 @@ func _begin() -> void:
 	_retreat = 0
 	_creep = Vector3.ZERO
 	_tries = 0
+
+
+## Wo die Palette auf der Gabel sitzt. Eine einzelne trägt der BT an der Spitze: Dann fährt er nicht unter die dahinter.
+func _deep() -> float:
+	if cargo():
+		return vehicle.to_local(cargo().global_position).z
+	return BtModel.LOADS[-1] if vehicle is LongJack else vehicle._load_z()
 
 
 static func _is_open(slot: Dictionary) -> bool:
@@ -430,12 +437,15 @@ func _turn_to(yaw: float, delta: float) -> bool:
 
 ## Woran Fahrzeug und Last stoßen, wenn es so steht; was in known steht, zählt nicht mehr.
 func _touches(yaw: float, known: Array = [], at := vehicle.position) -> Array:
-	var deep := vehicle._load_z()
-	_box.size = Vector3(0.84, 1.0, absf(deep) + (1.0 if cargo() else 0.6))
+	var deep := _deep()
+	# Von der Stirn bis hinter die Last.
+	var tip := deep + signf(deep) * (0.7 if cargo() else 0.3)
+	var nose := BtModel.FRONT if vehicle is LongJack else -signf(deep) * 0.3
+	_box.size = Vector3(BtModel.HALF * 2.0 if vehicle is LongJack else 0.84, 1.0, absf(tip - nose))
 	_query.collision_mask = MASK & ~Layers.WORLD
 	_query.exclude = [vehicle.get_rid(), (who as CrewMember).gait.body.get_rid()] as Array[RID]
 	var turned := Basis(Vector3.UP, yaw)
-	_query.transform = Transform3D(turned, at + turned * Vector3(0, 0.75, deep * 0.5 + signf(deep) * (0.2 if cargo() else 0.0)))
+	_query.transform = Transform3D(turned, at + turned * Vector3(0, 0.75, (tip + nose) * 0.5))
 	return vehicle.get_world_3d().direct_space_state.intersect_shape(_query, 6).filter(_counts).map(func(hit: Dictionary) -> RID: return hit.rid) \
 			.filter(func(rid: RID) -> bool: return rid not in known)
 

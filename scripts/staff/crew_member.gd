@@ -32,6 +32,8 @@ var outfit := {}
 var pallet: Pallet
 ## Wie sie den laufenden Auftrag packt.
 var picking: Picking
+## Nur BT-Fahrer: was sie fahren.
+var hauling: Hauling
 ## Das eigene Gerät und wo es steht, wenn es niemand braucht.
 var jack: Vehicle
 var home := Vector3.ZERO

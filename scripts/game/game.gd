@@ -1072,7 +1072,7 @@ func _let_staff_work(delta: float) -> void:
 	for order in orders:
 		if order.helper >= 0:
 			# Fertig ist, was wirklich auf der Palette liegt; Tempo und Schulung stecken im Gehen und Greifen.
-			if delta < Balance.CREW_SKIPS:
+			if delta < Balance.CREW_SKIPS and staff.bodies:
 				order.work = crew.most_done(order)
 			else:
 				# So viel Zeit auf einmal geht niemand mit: Dann zählt, was in ihr zu schaffen ist.

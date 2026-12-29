@@ -568,6 +568,10 @@ func _body(index: int) -> Node:
 	if post == &"fahrer_stapler":
 		var k := _drivers(post).find(index)
 		return _stowers[k] if k < _stowers.size() else null
+	if post == &"fahrer_bt":
+		var number := _drivers(post).find(index)
+		var haulers := _game.crew.haulers() if _game.crew else [] as Array[CrewMember]
+		return haulers[number] if number < haulers.size() else null
 	var k := _picker_number(index)
 	var members := _game.crew.members() if _game.crew else [] as Array[CrewMember]
 	return members[k] if k >= 0 and k < members.size() else null
@@ -577,6 +581,17 @@ func _body(index: int) -> Node:
 func _tell_flow() -> void:
 	_game.flow.acts[Flow.EINLAGERN] = not bodies
 	_game.flow.acts[Flow.NACHSTELLEN] = not bodies
+	_game.flow.acts[Flow.HOLEN] = not bodies
+	_game.flow.acts[Flow.VERLADEN] = not bodies
+
+
+## Was der k-te BT-Fahrer darf, Fertiges zuerst; ohne Gerät nichts.
+func hauler_tasks(k: int) -> Array:
+	var drivers := _drivers(&"fahrer_bt")
+	if k >= drivers.size() or not has_gear(drivers[k]):
+		return []
+	var task: StringName = _people[drivers[k]].task
+	return [Flow.VERLADEN, Flow.HOLEN] if task == &"" else [task]
 
 
 ## Wer steht, und warum. Sagt der Kette (Flow) dabei, wie viele Leute mit Gerät je Aufgabe da sind.
@@ -586,7 +601,7 @@ func _look() -> void:
 	var flow := _game.flow
 	_tell_flow()
 	var open := _game.orders.filter(func(order: Order) -> bool: return order.helper < 0 and not order.packed and order.quirks.is_empty() and not (order.job and order.job.own))
-	# Was die Fahrer ohne Körper (BT) gerade fahren.
+	# Was die BT-Fahrer gerade fahren.
 	var driven: Array[StringName] = []
 	var stuck := {}
 	for work in flow.open():
@@ -628,6 +643,8 @@ func _look() -> void:
 				# Aufträge sind da, aber niemand nimmt sie: Der Versandstellplatz ist voll, oder am Greifplatz fehlt Ware.
 				state.waits = &"platz" if flow.why_waiting(open[0]) == &"kein_platz" else &"ware"
 		else:
+			if _bodies[index] is CrewMember:
+				(_bodies[index] as CrewMember).nickname = person.name
 			var k := -1
 			for i in driven.size():
 				if driven[i] in allowed and k < 0:
