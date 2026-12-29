@@ -8,7 +8,9 @@ extends StaticBody3D
 signal collapsed(pieces: Array[Stack.Piece])
 
 const SIZE := Vector3(0.8, 0.144, 1.2)
-const MAX_CRATES := Balance.PALLET_LAYERS * 4
+## Obstkisten je Lage.
+const LAYER := 4
+const MAX_CRATES := Balance.PALLET_LAYERS * LAYER
 ## Höhe der vollen Palette samt Holz.
 const TALL := SIZE.y + Balance.PALLET_LAYERS * Goods.CRATE_SIZE.y
 ## Ab hier reichen die einfachen Modelle.
@@ -316,7 +318,7 @@ func fill(data: Array) -> void:
 		stack = Stack.new()
 		for each: Array in data:
 			stack.pieces.append(Stack.Piece.from_data(each))
-		stack.weigh()
+		stack.mend()
 		crates = stack.flat()
 	else:
 		crates.assign(data)
@@ -410,12 +412,50 @@ func put_piece(piece: Stack.Piece) -> void:
 	_refresh()
 
 
+## Stand etwas darauf, rutscht es nach und der Rest wackelt; ob er hält, entscheiden die Regeln des Stapels.
 func take_piece(piece: Stack.Piece) -> void:
+	var over := stack.above(piece)
+	var before := over.map(func(each: Stack.Piece) -> float: return each.at.y)
 	stack.remove(piece)
 	crates = stack.flat()
 	if crates.is_empty():
 		stack = null
 	_refresh()
+	if over:
+		var drops := {}
+		for i in over.size():
+			drops[over[i]] = before[i] - over[i].at.y
+		_wobble.slip(drops)
+		shake(Balance.PULL_SHAKE)
+
+
+## Nummer der Kiste oder Packung, die ein Blick von from in Richtung gaze (Welt) als erste trifft, sonst -1.
+func crate_seen(from: Vector3, gaze: Vector3, reach: float) -> int:
+	var into := global_transform.affine_inverse()
+	var start := into * from
+	var end := into * (from + gaze.normalized() * reach)
+	var best := -1
+	var least := INF
+	for i in crates.size():
+		var size: Vector3 = Packs.CATALOG[crates[i]].size if Goods.is_pack(crates[i]) else Goods.CRATE_SIZE
+		var at := _place_of(i)
+		var hit: Variant = AABB(Vector3(-size.x / 2, 0, -size.z / 2), size).intersects_segment(at.affine_inverse() * start, at.affine_inverse() * end)
+		if hit != null and start.distance_to(at * (hit as Vector3)) < least:
+			least = start.distance_to(at * (hit as Vector3))
+			best = i
+	return best
+
+
+## Nimmt genau diese Obstkiste heraus. Was in ihrer Säule darüber stand, rutscht nach; die letzte Kiste füllt die Lücke oben.
+func take_seen(i: int) -> StringName:
+	var good := crates[i]
+	while i + LAYER < crates.size():
+		crates[i] = crates[i + LAYER]
+		i += LAYER
+	crates[i] = crates[-1]
+	crates.pop_back()
+	_refresh()
+	return good
 
 
 ## worst null: Alles kippt. Sonst: Gibt der Block nach, fällt er mit allem, was auf ihm steht. Ist er nur überladen, bleibt er selbst eingedrückt stehen.

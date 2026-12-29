@@ -7,6 +7,8 @@ const VEHICLE := 4
 const GOODS := 8
 ## Lose Kisten: Sie stoßen überall an, halten aber weder Leute noch Fahrzeuge auf.
 const LOOSE := 16
+## Genaue Umrisse in Traghöhe, siehe LoadRoom.trace: Nur die Kisten in der Hand stoßen daran, Leute und Fahrzeuge nicht.
+const LOAD := 32
 const SOLID := WORLD | VEHICLE | GOODS
 
 ## Sichtebenen: Die Abendsonne lässt INDOOR aus, das Grundlicht wirft von SUN_SHIELD

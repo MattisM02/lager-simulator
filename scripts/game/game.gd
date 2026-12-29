@@ -2297,18 +2297,19 @@ func _celebrate(level: int) -> void:
 ## Was die nächste Kiste für den eigenen Auftrag bedeutet: {text, tone, back, count}.
 ## tone: 1 gebraucht, 0 egal, -1 falsch. left: so viele fehlen noch. back: Man nähme sie von der eigenen Palette zurück.
 ## count: So viele Kisten umfasst der Griff höchstens; fehlt es, gilt Player.grip.
-func crate_hint(pallet: Pallet, puts: bool) -> Dictionary:
+## seen: die angesehene Ware, wenn man genau die nähme.
+func crate_hint(pallet: Pallet, puts: bool, seen := &"") -> Dictionary:
 	var work := Guide.own_work(self)
 	if work.is_empty():
 		work = Guide.first_grip(self)
 	if work.is_empty():
 		return {"text": pallet.describe(), "tone": 0, "back": false}
 	var order: Order = work.order
-	var good: StringName = player.carried.back() if puts else pallet.crates.back()
+	var good: StringName = player.carried.back() if puts else seen if seen else pallet.crates.back()
 	var wanted: int = order.lines.get(good, 0)
 	var there: int = (work.pallet as Pallet).contents().get(good, 0)
 	if pallet == work.pallet:
-		if not puts:
+		if not puts and seen == &"":
 			# Was zu viel ist, geht vor, auch wenn es unter Richtigem steckt.
 			var contents := pallet.contents()
 			for wrong: StringName in contents:

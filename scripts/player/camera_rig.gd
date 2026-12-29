@@ -197,7 +197,7 @@ func follow(eye: Vector3, vehicle: Vehicle, exclude: Array[RID], delta: float) -
 		if _idle > 1.6 and vehicle.speed > 1.0:
 			yaw = lerp_angle(yaw, 0.0, 1.0 - exp(-1.8 * third * delta))
 	# Wer selbst umherschaut, behält seinen Blick.
-	var backs := vehicle != null and vehicle.path != null and vehicle.path.visible and _idle > 0.5
+	var backs := vehicle != null and vehicle.path != null and vehicle.path.active and _idle > 0.5
 	_backing = lerpf(_backing, 1.0 if backs else 0.0, 1.0 - exp((-8.0 if vehicle and vehicle.speed > PathHint.ROLLS else -2.5) * delta))
 	var behind := _backing * third * (1.0 - plan)
 

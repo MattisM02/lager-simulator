@@ -521,10 +521,18 @@ func _show_prompt(text: String, aim := {}) -> void:
 	Ui.tint(_prompt_text, Ui.MONEY if _pays.search(text) else Ui.TEXT)
 
 
-## „E  Mehl abstellen   ·   Q  drehen“: Das Q hinter dem Punkt ist Text, keine Tastenkappe.
+## Zweite Taste im Hinweis und was sie zu Fuß tut.
+const SECOND_KEYS := {"Q": "take_back", "R": "turn_pack"}
+
+
+## „E  Mehl abstellen   ·   R  drehen“: Der Buchstabe hinter dem Punkt ist Text, keine Tastenkappe.
 func _second_key(text: String) -> String:
-	var at := text.find("·   Q  ")
-	return text if at < 0 else text.left(at) + "·   %s  " % Pad.cap("Q") + text.substr(at + "·   Q  ".length())
+	for key: String in SECOND_KEYS:
+		var mark := "·   %s  " % key
+		var at := text.find(mark)
+		if at >= 0:
+			return text.left(at) + "·   %s  " % Pad.cap(SECOND_KEYS[key]) + text.substr(at + mark.length())
+	return text
 
 
 ## Vom Rennen steht nirgends etwas: Wer es nach ein paar Wegen nicht gefunden hat, erfährt es einmal.

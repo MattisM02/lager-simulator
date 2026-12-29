@@ -117,7 +117,7 @@ func _shove(pallet: Pallet, hit: Dictionary, delta: float) -> bool:
 	var pace := Shoving.pace(pallet)
 	var fast := absf(_vehicle.speed)
 	if fast > Balance.PUSH_RAM:
-		pallet.shake(fast * Balance.PUSH_SHAKE)
+		ram(pallet, fast)
 		PalletNoises.ram(pallet, hit.at + Vector3.UP * 0.2, fast)
 		_silent = 0.3
 		_vehicle.jolted.emit(fast)
@@ -131,6 +131,11 @@ func _shove(pallet: Pallet, hit: Dictionary, delta: float) -> bool:
 		return false
 	pushes = pallet
 	return true
+
+
+## Was ein Rempler mit der Ware macht. Eigene Funktion, weil das später allein der Host entscheidet; geschoben wird in _shove.
+static func ram(pallet: Pallet, pace: float) -> void:
+	pallet.shake(pace * Balance.PUSH_SHAKE)
 
 
 ## Kann die Gabel auf diese Höhe, oder steckt sie in Ware und Holz?

@@ -111,6 +111,8 @@ var panels: Dictionary[Node3D, Vector2] = {}
 var board: Node3D
 var board_order: Order
 var path: PathHint
+## Zeigt es beim Zurücksetzen die blaue Spur auf dem Boden? Der Bildschirm nennt den Platz auch ohne sie.
+var track_on_floor := true
 ## Bildschirm für den Fahrer und die Seite, die er sonst zeigt.
 var screen: VehicleScreen
 var page := {}
@@ -166,6 +168,7 @@ func _ready() -> void:
 		worn = int(Wear.is_medium(Vector2(position.x, position.z), hash(title)))
 	Wear.build(worn == 1, _build)
 	Geo.far_twins(self, FAR_LOOK)
+	LoadRoom.trace(self, false)
 	Geo.join_shadows(self)
 	if not shades.is_empty():
 		var spots := Geo.new()
@@ -219,7 +222,7 @@ func _physics_process(delta: float) -> void:
 
 ## Beim Zurücksetzen zeigt der Bildschirm den Platz hinter dem Heck, sonst seine eigene Seite.
 func refresh_screen() -> void:
-	var next := path.page() if path and path.visible else page
+	var next := path.page() if path and path.active else page
 	if screen and next:
 		screen.show_page(next)
 

@@ -105,7 +105,8 @@ func path(from: Vector3, to: Vector3) -> PackedVector3Array:
 	var goal := _free_cell(to)
 	var result := PackedVector3Array([from])
 	_note_spills()
-	_note_pallets()
+	if _ready_once:
+		_note_pallets()
 	if _ready_once and start != goal:
 		var cells := _grid.get_id_path(start, goal, true)
 		# Geradeaus, wo nichts im Weg steht, statt im Zickzack von Feld zu Feld.

@@ -242,9 +242,13 @@ func test_handling_gets_off_at_full_speed() -> void:
 		_player.enter(jack)
 		await _hold([KEY_W], 120)
 		check(jack.speed > 3.0, "nur %.1f m/s" % jack.speed)
+		var from := jack.global_position
 		await _press(pad, KEY_E, JOY_BUTTON_X)
-		await _seconds(0.7)
-		check(_player.vehicle == null and is_zero_approx(jack.speed), "steigt nicht ab, %.1f m/s (Gamepad %s)" % [jack.speed, pad])
+		check(_player.vehicle == null, "steigt nicht sofort ab, %.1f m/s (Gamepad %s)" % [jack.speed, pad])
+		# Die Ameise rollt allein aus, dann steht sie. 0,1 m Zugabe für die Schritte, bis die Taste ankommt.
+		await _seconds(1.6)
+		check(is_zero_approx(jack.speed), "rollt immer noch, %.1f m/s (Gamepad %s)" % [jack.speed, pad])
+		check(jack.global_position.distance_to(from) <= Balance.ROLL_MOST + 0.1, "rollt %.2f m (Gamepad %s)" % [jack.global_position.distance_to(from), pad])
 
 
 func test_handling_nobody_gets_locked_in() -> void:
@@ -648,16 +652,16 @@ func test_handling_guide_after_ordering() -> void:
 	check(step.text == "Wareneingang voll: Gabelstapler holen und einlagern" and step.at.is_finite(), "voll: %s" % step)
 
 
-## „Q  drehen“ mitten im Hinweis heißt auf dem Gamepad anders.
+## „R  drehen“ mitten im Hinweis heißt auf dem Gamepad anders.
 func test_handling_second_key_is_named_for_the_pad() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
-	var text := "E  Mehl abstellen   ·   Q  drehen"
+	var text := "E  Mehl abstellen   ·   R  drehen"
 	check(hud._second_key(text) == text, "Tastatur: %s" % hud._second_key(text))
 	_pad(JOY_BUTTON_DPAD_LEFT, true)
 	_pad(JOY_BUTTON_DPAD_LEFT, false)
 	await physics_frames(2)
-	check(Pad.active and "Q" not in hud._second_key(text) and Pad.cap("Q") in hud._second_key(text), "Gamepad: %s" % hud._second_key(text))
+	check(Pad.active and "R  " not in hud._second_key(text) and Pad.cap("turn_pack") in hud._second_key(text), "Gamepad: %s" % hud._second_key(text))
 
 
 ## Der Stapel zwischen den Warenausgängen: von beiden Enden zu greifen, der Wegweiser schickt nach dem Verladen dorthin,
@@ -2054,30 +2058,89 @@ func test_handling_reverse_track_leaves_with_the_forward_key() -> void:
 		_player.enter(vehicle)
 		await _seconds(1.0)
 		await _hold([KEY_S], 40)
-		check(vehicle.path.visible and "ZURÜCK" in vehicle.screen.text(), "%s: keine Spur beim Rückwärtsfahren" % title)
+		check(vehicle.path.active and "ZURÜCK" in vehicle.screen.text(), "%s: keine Spur beim Rückwärtsfahren" % title)
+		check(vehicle.path.visible == (title != "Gabelstapler"), "%s: Spur am Boden falsch" % title)
 		vehicle.speed = -1.0
 		_send(KEY_W, true)
 		await physics_frames(3)
-		check(vehicle.speed < 0.0 and not vehicle.path.visible, "%s: rollt noch zurück, Spur bleibt trotz Vorwärtstaste" % title)
+		check(vehicle.speed < 0.0 and not vehicle.path.active, "%s: rollt noch zurück, Spur bleibt trotz Vorwärtstaste" % title)
 		check(not "ZURÜCK" in vehicle.screen.text(), "%s: Bildschirm zeigt noch ZURÜCK" % title)
 		for i in 60:
 			await physics_frames(1)
-			check(not vehicle.path.visible, "%s: Spur beim Vorwärtsfahren" % title)
+			check(not vehicle.path.active, "%s: Spur beim Vorwärtsfahren" % title)
 		_send(KEY_W, false)
 		_send(KEY_S, true)
 		await physics_frames(3)
-		check(vehicle.speed > PathHint.ROLLS and not vehicle.path.visible, "%s: Spur schon beim Bremsen" % title)
+		check(vehicle.speed > PathHint.ROLLS and not vehicle.path.active, "%s: Spur schon beim Bremsen" % title)
 		for i in 200:
 			await physics_frames(1)
-			if vehicle.path.visible:
+			if vehicle.path.active:
 				break
-		check(vehicle.speed <= PathHint.ROLLS and vehicle.path.visible, "%s: Spur kommt nicht" % title)
+		check(vehicle.speed <= PathHint.ROLLS and vehicle.path.active, "%s: Spur kommt nicht" % title)
 		vehicle.speed = 0.0
 		_send(KEY_S, false)
 		await physics_frames(6)
-		check(vehicle.path.visible, "%s: Spur leuchtet nicht nach" % title)
+		check(vehicle.path.active, "%s: Spur leuchtet nicht nach" % title)
 		await _seconds(1.5)
-		check(not vehicle.path.visible, "%s: Spur geht nicht aus" % title)
+		check(not vehicle.path.active, "%s: Spur geht nicht aus" % title)
 		vehicle.speed = 0.0
 		_player.leave()
 		_put(vehicle, Vector3(18, 0, 6), 0.0)
+
+
+## Wer zu Fuß arbeitet, geht um eine verschobene Palette herum, statt durch sie hindurch.
+func test_handling_staff_walks_around_a_moved_pallet() -> void:
+	await _start()
+	var grid: WalkGrid = _game.crew._grid
+	grid.scan(_game.hall.floor_rect())
+	for i in 600:
+		if grid.is_usable() and not grid.is_scanning():
+			break
+		await physics_frames(1)
+	check(grid.is_usable(), "Wegenetz wird nicht fertig")
+	var from := FREE + Vector3(0, 0, 4)
+	var to := FREE + Vector3(0, 0, -4)
+	var closest := func(way: PackedVector3Array, at: Vector3) -> float:
+		var least := INF
+		for i in way.size() - 1:
+			least = minf(least, Geometry3D.get_closest_point_to_segment(at, way[i], way[i + 1]).distance_to(at))
+		return least
+	check(closest.call(grid.path(from, to), FREE) < 0.4, "der gerade Weg ist gar nicht frei")
+	var pallet := _pallet(FREE + Vector3(1.5, 0, 0), &"zitronen", 10)
+	await physics_frames(2)
+	check(Shoving.move(pallet, Vector3(-1.5, 0, 0), 0.0), "lässt sich nicht schieben")
+	check(closest.call(grid.path(from, to), FREE) > 0.5, "läuft hindurch: %.2f m" % closest.call(grid.path(from, to), FREE))
+	Shoving.move(pallet, Vector3(3.0, 0, 0), 0.0)
+	check(closest.call(grid.path(from, to), FREE) < 0.4, "macht weiter einen Bogen um die leere Stelle")
+
+
+## Ein voller Wareneingang lässt sich mit der Ameise ganz leeren: Immer kommt man an wenigstens eine Palette gerade heran.
+func test_handling_full_inbound_can_be_emptied() -> void:
+	await _start()
+	var jack := _vehicle("Ameise")
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.rack == null and pallet.collision_layer != 0:
+			pallet.free()
+	var left: Array[Pallet] = []
+	for slot in Report.INBOUND_SLOTS:
+		left.append(_pallet(Hall.inbound_slot(slot), &"zitronen", 40))
+	await physics_frames(2)
+	while not left.is_empty():
+		var got: Pallet = null
+		for pallet in left:
+			for half in 2:
+				var at := Transform3D(Basis(Vector3.UP, pallet.global_rotation.y + PI * half), pallet.global_position)
+				# Der ganze Weg vom Einfahren bis zum Heben, in Schritten rückwärts.
+				if range(0, 9).all(func(i: int) -> bool:
+						jack.global_transform = at.translated_local(Vector3(0, 0, -jack.load_z - i * 0.25))
+						return not jack.would_hit(0.0, Vector3.ZERO)):
+					got = pallet
+					break
+			if got:
+				break
+		check(got != null, "an %d Paletten kommt man nicht heran" % left.size())
+		if got == null:
+			return
+		left.erase(got)
+		got.free()
+		await physics_frames(1)

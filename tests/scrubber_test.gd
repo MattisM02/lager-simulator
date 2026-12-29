@@ -47,6 +47,34 @@ func test_it_is_slow_and_turns_wide() -> void:
 	check((_scrubber._wheel.basis.x - Vector3.RIGHT).length() > 0.3, "Lenkrad dreht nicht mit")
 
 
+## Bullig, aber ohne Leuchte, und mit Platz in der engsten Gasse.
+func test_it_is_stout_and_carries_no_beacon() -> void:
+	_set_up()
+	var bounds := AABB()
+	for part: MeshInstance3D in _scrubber.body.find_children("*", "MeshInstance3D", true, false):
+		bounds = bounds.merge(_scrubber.global_transform.affine_inverse() * part.global_transform * part.get_aabb())
+	check(_scrubber.worn == 1, "Sieht aus wie neu")
+	check(bounds.end.y < 1.5, "Etwas ragt auf %.2f m" % bounds.end.y)
+	check(bounds.size.x > 1.1 and bounds.size.x < Balance.JACK_AISLE - 0.9, "Breite %.2f" % bounds.size.x)
+	# Gewischt wird die ganze Spur der Räder, und die Lippe ragt nicht weit über die Karosserie.
+	check(Scrubber.BREADTH < Scrubber.WIDTH and Scrubber.BREADTH * 1.2 < Scrubber.WIDTH + 0.1, "Lippe passt nicht zur Breite")
+	for shape: CollisionShape3D in _scrubber.find_children("*", "CollisionShape3D", false, false):
+		check(absf((shape.shape as BoxShape3D).size.x - Scrubber.WIDTH) < 0.15, "Kollision %s zu schmal oder breit" % shape.name)
+
+
+## Vom Sitz sieht man eine Pfütze, bis die Maschine fast darüber ist.
+func test_the_driver_sees_the_floor_ahead() -> void:
+	_set_up()
+	var eye := _scrubber.seat + Vector3(0, _scrubber.eye_height, -_scrubber.eye_reach)
+	var goal := Vector3(0.25, 0, Scrubber.NOSE - 0.95)
+	for part: MeshInstance3D in _scrubber.body.find_children("*", "MeshInstance3D", true, false):
+		var into := (_scrubber.global_transform.affine_inverse() * part.global_transform).affine_inverse()
+		var hit := part.mesh.generate_triangle_mesh().intersect_segment(into * eye, into * goal)
+		# Das dünne Lenkrad stört nicht.
+		if not _scrubber._wheel.is_ancestor_of(part):
+			check(hit.is_empty(), "%s verdeckt den Boden bei %s" % [part.name, hit])
+
+
 func test_it_soaks_up_a_puddle() -> void:
 	_set_up()
 	Spills.pour(Vector3(0, 0, -3), &"rotwein", 1.5)
