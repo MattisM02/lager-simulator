@@ -204,6 +204,7 @@ func _ready() -> void:
 	add_child(entrance)
 	add_child(day)
 	player.day = day
+	player.rig.may_plan = may_plan.bind(player)
 	progress.goal_reached.connect(func(goal: Dictionary) -> void:
 		money += goal.reward
 		Confetti.rain(self, player.global_position + Vector3.UP * 4.5, 3.0, 70))
@@ -405,6 +406,9 @@ func _process(delta: float) -> void:
 	_show_rack_tags(racks, 1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), brief)
 	marks.show_marks(1.0 if warm_up else smoothstep(0.6, 1.0, height) * (1.0 - player.rig.aerial()), delta)
 	player.rig.room = hall.floor_rect()
+	# Wer aus der Halle versetzt wird, etwa in den nächsten Morgen, plant nicht weiter.
+	if player.rig.is_plan() and not player.rig.is_arriving() and not may_plan(player):
+		player.toggle_plan()
 	# Steil von oben gesehen spiegelt der Hallenboden sonst die hohe Sonne als weißen Fleck.
 	# Unter dem Dach spiegelt sich die Sonne nicht im Boden, auf dem Hof schon.
 	var at := player.rig.camera.global_position
@@ -514,6 +518,20 @@ func environment() -> Environment:
 
 func sun() -> Light3D:
 	return $EveningSun
+
+
+## Steht jemand an dieser Stelle im Lager? Zweite Halle und Ladehof zählen dazu, Eingang, Büro und Parkplatz nicht.
+func in_warehouse(at: Vector3) -> bool:
+	if Entrance.covers(at) or at.y < Hall.YARD_Y - 0.5:
+		return false
+	var floor := Rect2(Hall.WEST, Hall.NORTH - Balance.PLAN_YARD, Hall.EAST - Hall.WEST, Hall.MAX_SOUTH - Hall.NORTH + Balance.PLAN_YARD).grow(Balance.PLAN_AROUND)
+	var spot := Vector2(at.x, at.z)
+	return floor.has_point(spot) or wing_rect().grow(Balance.PLAN_AROUND).has_point(spot)
+
+
+## Die eine Stelle, die über die Planung von oben entscheidet, je Person.
+func may_plan(who: Player) -> bool:
+	return not Balance.PLAN_ONLY_IN_HALL or in_warehouse(who.global_position)
 
 
 ## Halle 2 von oben, leer, solange nichts steht.

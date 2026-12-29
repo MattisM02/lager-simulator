@@ -457,7 +457,7 @@ func _at_hand() -> Array:
 		return ["Heute schon gefunkt", Callable()] if radioed else []
 	if phase == Phase.WORK and _near(Office.TROPHIES + Vector3(0, 0, 0.8), 1.3):
 		return ["E  Meilensteine", trophies_used.emit]
-	if phase == Phase.WORK and _near(Office.DESK, REACH):
+	if phase == Phase.WORK and player.rig.may_plan.call() and _near(Office.DESK, REACH):
 		return ["E  Planen", player.rig.toggle_plan]
 	if phase == Phase.WORK and _near(Office.BOARD - Vector3(0, 0, 1.4), REACH):
 		return ["E  Ausbauen", board_used.emit]
@@ -546,7 +546,7 @@ func way() -> Dictionary:
 			var errand := incidents.way()
 			if errand:
 				return _step(errand[0], errand[1], errand[2])
-			if Entrance.covers(here):
+			if Entrance.covers(here) or not player.vehicle and not _game.in_warehouse(here):
 				return _step("Ins Lager", Entrance.HALL_SPOT, &"tuer")
 		Phase.MEETING:
 			return _step("Besprechung", meeting.spot(), &"personal") if not meeting.is_open else {}
