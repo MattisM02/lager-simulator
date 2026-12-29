@@ -3541,6 +3541,9 @@ func _start(shelves := false) -> void:
 
 
 func _vehicle(title: String) -> Vehicle:
+	if title == "Gabelstapler":
+		# Im neuen Spiel kommt er erst mit Gang 1.
+		_game.lend_forklift()
 	return get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.title == title)[0]
 
 
