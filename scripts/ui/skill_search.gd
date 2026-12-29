@@ -5,7 +5,7 @@ class_name SkillSearch
 ## Klein geschrieben, Umlaute als Grundbuchstabe, nur Buchstaben, Ziffern und einzelne Leerzeichen.
 static func fold(text: String) -> String:
 	var plain := text.to_lower()
-	for pair: Array in [["ä", "a"], ["ö", "o"], ["ü", "u"], ["ß", "ss"], ["ae", "a"], ["oe", "o"], ["ue", "u"]]:
+	for pair: Array in [["\u00e4", "a"], ["\u00f6", "o"], ["\u00fc", "u"], ["\u00df", "ss"], ["ae", "a"], ["oe", "o"], ["ue", "u"]]:
 		plain = plain.replace(pair[0], pair[1])
 	var kept := ""
 	for letter in plain:

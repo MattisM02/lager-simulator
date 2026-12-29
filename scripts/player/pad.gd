@@ -86,9 +86,9 @@ func _bind(action: StringName, event: InputEvent) -> void:
 
 
 static func cap(key: String) -> String:
-	if key == "Blättern":
+	if key == "seiten":
 		return "LB RB" if active else "Tab"
-	if key == "Bereich":
+	if key == "bereiche":
 		return "LT RT"
 	if active and CAPS.has(key):
 		return CAPS[key]

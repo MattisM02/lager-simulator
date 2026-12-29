@@ -25,6 +25,7 @@ var _title: Label
 var _area: Label
 var _effect: Label
 var _before: HBoxContainer
+var _needs := []
 var _price: Button
 var _worth: Label
 var _detail: PanelContainer
@@ -92,7 +93,7 @@ func _init(areas: Dictionary, nodes: Dictionary) -> void:
 		picked.emit())
 	top.add_child(_star)
 	Ui.spring(top)
-	_cap = Ui.key(top, "Bereich")
+	_cap = Ui.key(top, "bereiche")
 	tree = SkillTree.new(areas, nodes)
 	var whole := Chip.new(&"", Ui.MUTED)
 	whole.pressed.connect(func() -> void: tree.overview())
@@ -236,17 +237,16 @@ func _tell() -> void:
 	_area.text = "%s  ·  %d / %d" % [tr(_areas[data.area].name), count, data.max]
 	Ui.tint(_area, color)
 	_effect.text = _progress.effect(id, count) if full else change(_progress.effect(id, count) if count > 0 else "", _progress.effect(id, count + 1))
-	for old in _before.get_children():
-		_before.remove_child(old)
-		old.queue_free()
+	var needs := []
 	var rival := _progress.rival(id)
 	if state == SkillTree.Knot.State.BLOCKED:
-		_need(rival, tr("%s gewählt") % tr(_nodes[rival].name))
+		needs.append([rival, tr("%s gewählt") % tr(_nodes[rival].name)])
 	else:
 		for before: StringName in _progress.missing(id):
-			_need(before, "%s %d" % [tr(_nodes[before].name), data.needs[before]])
-		if rival != &"" and count == 0 and _before.get_child_count() == 0:
-			_need(rival, "%s %s" % [tr("oder"), tr(_nodes[rival].name)])
+			needs.append([before, "%s %d" % [tr(_nodes[before].name), data.needs[before]]])
+		if rival != &"" and count == 0 and needs.is_empty():
+			needs.append([rival, "%s %s" % [tr("oder"), tr(_nodes[rival].name)]])
+	_show_needs(needs)
 	var open := state in [SkillTree.Knot.State.OPEN, SkillTree.Knot.State.DEAR]
 	_worth.text = _worth_of(id) if open else ""
 	_worth.visible = _worth.text != ""
@@ -267,12 +267,19 @@ func _worth_of(id: StringName) -> String:
 	return "+ %s: %s" % [tr(PARTNERS[partner]), Ui.span(seconds)] if partner else tr("lohnt nach %s") % Ui.span(seconds)
 
 
-## Was noch fehlt oder dagegen steht, mit Zeichen in seiner Farbe.
-func _need(id: StringName, text: String) -> void:
-	var mark := Glyph.new(id, 20, SkillTree.COLORS[_nodes[id].area])
-	mark.size_flags_vertical = SIZE_SHRINK_CENTER
-	_before.add_child(mark)
-	Ui.label(_before, Ui.SMALL, Ui.MUTED).text = text
+## Was noch fehlt oder dagegen steht, mit Zeichen in seiner Farbe: [Ausbau, Text] je Eintrag.
+func _show_needs(needs: Array) -> void:
+	if needs == _needs:
+		return
+	_needs = needs
+	for old in _before.get_children():
+		_before.remove_child(old)
+		old.queue_free()
+	for need: Array in needs:
+		var mark := Glyph.new(need[0], 20, SkillTree.COLORS[_nodes[need[0]].area])
+		mark.size_flags_vertical = SIZE_SHRINK_CENTER
+		_before.add_child(mark)
+		Ui.label(_before, Ui.SMALL, Ui.MUTED).text = need[1]
 
 
 ## "+7 % Gehtempo" und "+14 % Gehtempo" wird "+7 % → +14 % Gehtempo". Ändert sich mehr als eine Zahl, zählt nur das Neue.

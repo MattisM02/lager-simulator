@@ -188,7 +188,8 @@ func _ready() -> void:
 			_sounds.play(&"goal"))
 	_game.called.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
 	_game.wall_used.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
-	_shop.bought.connect(func(done: bool, _opens: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
+	_shop.bought.connect(func(done: bool, opens: bool) -> void: _sounds.play(&"denied" if not done else &"branch" if opens else &"learn"))
+	_shop.picked.connect(_sounds.play.bind(&"pick"))
 
 
 func show_message(text: String) -> void:

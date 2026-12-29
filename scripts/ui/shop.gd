@@ -126,7 +126,7 @@ func _init(game: Game) -> void:
 		tab.pressed.connect(_show_page.bind(_tabs.size()))
 		pages.add_child(tab)
 		_tabs.append(tab)
-	Ui.key(pages, "Blättern")
+	Ui.key(pages, "seiten")
 	Ui.spring(head)
 	var hint := Ui.row(head, 6)
 	_hint = hint
@@ -214,6 +214,9 @@ func open() -> void:
 	_scroll.scroll_vertical = 0
 	_fit()
 	_skills.tree.overview(true)
+	# Bei großer Schrift passen in die Übersicht keine Namen: Dann beginnt es gleich beim Bereich.
+	if _narrow() and not _skills.tree.names_fit():
+		_skills.tree.show_area(Progress.UPGRADES[chosen()].area, true)
 	_window.pivot_offset = _window.size / 2
 	var tween := _window.create_tween().set_parallel()
 	tween.tween_property(_window, "scale", Vector2.ONE, 0.16).from(Vector2(0.96, 0.96)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

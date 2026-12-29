@@ -116,16 +116,30 @@ func test_pad_shop() -> void:
 	# Der Laden springt nur einmal, solange der Stick nicht gehalten wird.
 	shop.choose(&"vertraege")
 	await _push_stick(JOY_AXIS_LEFT_Y, 1.0)
-	var column: Array = shop._groups.get_child(0).get_children().filter(func(part: Node) -> bool: return part is UpgradeCard and part.visible)
-	check(shop.chosen() == (column[1] as UpgradeCard).id, "Laden: Ein Druck am Stick führt zu %s" % shop.chosen())
-	var state := func() -> Variant: return &"umzug" if shop._move.chosen else shop.chosen()
+	var once := shop.chosen()
+	shop.choose(&"vertraege")
+	shop.skills().tree.step(Vector2.DOWN)
+	check(once == shop.chosen() and once != &"vertraege", "Laden: Ein Druck am Stick führt zu %s statt %s" % [once, shop.chosen()])
+	var state := func() -> Variant: return &"umzug" if shop.move_card().chosen else shop.chosen()
+	var tree := shop.skills().tree
 	var reached := _explore(state, func() -> void:
-		var marks: Array = shop.cards().filter(func(card: UpgradeCard) -> bool: return card.chosen and card.visible)
-		if shop._move.chosen:
-			marks.append(shop._move)
-		check(marks.size() == 1, "Laden: %d Rahmen bei %s" % [marks.size(), state.call()]))
-	var there := shop.cards().filter(func(card: UpgradeCard) -> bool: return card.visible).size() + 1
-	check(reached == there, "Laden: %d von %d Karten erreicht" % [reached, there])
+		var marks := tree._knots.values().filter(func(knot: SkillTree.Knot) -> bool: return knot.picked).size()
+		check(marks == 1 and shop.move_card().visible == shop.move_card().chosen, "Laden: %d Rahmen bei %s" % [marks, state.call()]))
+	check(reached == Progress.UPGRADES.size() + 1, "Laden: %d von %d Ausbauten erreicht" % [reached, Progress.UPGRADES.size() + 1])
+	# RT und LT blättern durch die Bereiche, je Zug einmal, und kommen wieder bei der Übersicht an.
+	tree.overview(true)
+	for way: int in [1, -1]:
+		var areas := {}
+		for i in Balance.AREAS.size() + 1:
+			for pull: float in [0.7, 1.0, 0.0]:
+				var event := InputEventJoypadMotion.new()
+				event.axis = JOY_AXIS_TRIGGER_RIGHT if way == 1 else JOY_AXIS_TRIGGER_LEFT
+				event.axis_value = pull
+				Input.parse_input_event(event)
+				Input.flush_buffered_events()
+			if not tree.shows_all():
+				areas[Progress.UPGRADES[shop.chosen()].area] = true
+		check(areas.size() == Balance.AREAS.size() and tree.shows_all(), "Trigger zeigen %d Bereiche" % areas.size())
 	for page: int in [1, 2, 3, 0]:
 		_press(JOY_BUTTON_RIGHT_SHOULDER)
 		check(shop._page == page, "Schultertaste führt nicht auf Seite %d" % page)

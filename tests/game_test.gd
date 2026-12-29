@@ -28,25 +28,18 @@ func test_whole_solar_roof_follows_the_express_gate() -> void:
 	check(panels.call() == 0 and not _game.buy_upgrade(&"solar"), "Solardach ohne Express-Tor")
 	hud.toggle_shop()
 	await _frames(30)
-	var cards := {}
-	for card: UpgradeCard in hud._shop.cards():
-		cards[card.id] = card
-	var place: Rect2 = cards[&"tor"].get_global_rect()
+	var tree := hud._shop.skills().tree
+	var place := hud._shop._window.get_global_rect()
 	# Kein Betrag und keine Stufe darf das Fenster breiter machen.
 	for amount: int in [0, 7, 88888, 888888, 88800000, 888000000, 1000000]:
 		_game.money = amount
 		_game.progress.level = 48 if amount else 1
 		await _frames(3)
-		check(cards[&"tor"].get_global_rect().is_equal_approx(place), "Bei %d € wandern die Karten um %s" % [amount, cards[&"tor"].get_global_position() - place.position])
-	check(cards[&"tor"].visible and not cards[&"solar"].visible, "Falsche Karte am Anfang")
+		check(hud._shop._window.get_global_rect().is_equal_approx(place), "Bei %d € wandert das Fenster: %s statt %s" % [amount, hud._shop._window.get_global_rect(), place])
+	check(tree.state_of(&"solar") == SkillTree.Knot.State.LOCKED, "Solardach frei, bevor das Tor steht")
 	check(_game.buy_upgrade(&"tor"), "Tor abgelehnt")
 	await _frames(3)
-	check(cards[&"tor"].visible, "Karte wechselt unter dem Mauszeiger")
-	hud.toggle_shop()
-	hud.toggle_shop()
-	await _frames(30)
-	check(cards[&"solar"].visible and not cards[&"tor"].visible, "Solardach fehlt im Laden")
-	check(cards[&"solar"].get_global_rect().is_equal_approx(place), "Platz verschoben: %s statt %s" % [cards[&"solar"].get_global_rect(), place])
+	check(tree.state_of(&"tor") == SkillTree.Knot.State.MAXED and tree.state_of(&"solar") == SkillTree.Knot.State.OPEN, "Das Tor gibt das Solardach nicht frei")
 	check_fits(hud._shop)
 	hud.toggle_shop()
 	# Auch mitten im Umbau für das neue Tor darf keine Reihe fehlen oder doppelt liegen.
@@ -1975,7 +1968,7 @@ func test_plan_names_the_bottleneck() -> void:
 	await _frames(120)
 	var progress := _game.progress
 	progress.level = 5
-	progress.owned = {&"personal": 6}
+	progress.owned = {&"personal": 6, &"vertraege": 1}
 	var order := _game.orders[0]
 	order.lines = {&"aepfel": 1}
 	order.helper = 0
@@ -2009,7 +2002,7 @@ func test_plan_names_the_bottleneck() -> void:
 		check(wide <= row._advice.size.x, "Abgeschnitten: %s" % text)
 	row.helped.emit(hint)
 	await _frames(30)
-	check(hud._shop.is_open and hud._shop._chosen == &"schulung", "Knopf öffnet nicht den passenden Ausbau")
+	check(hud._shop.is_open and hud._shop.chosen() == &"schulung", "Knopf öffnet nicht den passenden Ausbau")
 
 
 func test_plan_help_button_solves_the_problem() -> void:
@@ -4093,14 +4086,14 @@ func test_hud_gamepad_plans_and_shops() -> void:
 	_pad(JOY_BUTTON_START, false)
 	await physics_frames(3)
 	check(_player.in_menu, "Start öffnet den Laden nicht")
-	var chosen: StringName = hud._shop._chosen
+	var chosen: StringName = hud._shop.chosen()
 	_pad(JOY_BUTTON_DPAD_RIGHT, true)
 	_pad(JOY_BUTTON_DPAD_RIGHT, false)
-	check(hud._shop._chosen != chosen, "Das Steuerkreuz wählt keine Karte")
+	check(hud._shop.chosen() != chosen, "Das Steuerkreuz wählt keine Karte")
 	_axis(JOY_AXIS_LEFT_X, -1.0)
 	await physics_frames(6)
 	_axis(JOY_AXIS_LEFT_X, 0.0)
-	check(hud._shop._chosen == chosen, "Der linke Stick wählt keine Karte")
+	check(hud._shop.chosen() == chosen, "Der linke Stick wählt keine Karte")
 	_pad(JOY_BUTTON_B, true)
 	_pad(JOY_BUTTON_B, false)
 	await physics_frames(3)
@@ -4240,6 +4233,8 @@ func test_whole_conveyor_carries_more_crates_with_every_step() -> void:
 	_game.progress.add(&"einkaeufer")
 	check(not _game.buy_upgrade(&"bahn"), "Förderbahn ohne Einlagerer")
 	_game.progress.add(&"einlagerer")
+	check(not _game.buy_upgrade(&"bahn"), "Förderbahn ohne Express-Tor")
+	_game.progress.add(&"tor")
 	check(_game.buy_upgrade(&"bahn") and _game.buy_upgrade(&"bahn"), "Förderbahn abgelehnt")
 	await _frames(3)
 	var count := func() -> int:
@@ -4603,6 +4598,7 @@ func test_whole_purchase_on_foot_shows_its_gain() -> void:
 	await get_tree().create_timer(2.2).timeout
 	check(not is_instance_valid(wall._gain) and not wall._flash.visible, "Gewinn bleibt stehen")
 	# Halle 2 wächst außer Sicht: Der nächste Blick von oben geht zu ihr, aber nur der eine.
+	_game.progress.add(&"tor")
 	check(_game.buy_upgrade(&"fluegel"), "Kauf abgelehnt")
 	_tap(KEY_TAB)
 	await _frames(110)
@@ -4624,7 +4620,7 @@ func test_whole_building_waits_until_the_shop_closes() -> void:
 	var hud: Hud = _game.get_node("Hud")
 	hud.toggle_shop()
 	await _frames(20)
-	check(_game.buy_upgrade(&"fluegel") and _game.buy_upgrade(&"tor"), "Kauf abgelehnt")
+	check(_game.buy_upgrade(&"tor") and _game.buy_upgrade(&"fluegel"), "Kauf abgelehnt")
 	await _frames(60)
 	check(wing.built == 0 and not Hall.express, "Hinter dem Laden wird schon gebaut")
 	hud.toggle_shop()
@@ -4644,6 +4640,7 @@ func test_whole_second_hall_grows_and_earns() -> void:
 	check(wing.built == 0, "Die zweite Halle steht schon am Anfang")
 	_game.progress.level = Balance.UPGRADES[&"fluegel"].level
 	_game.money = 100000
+	_game.progress.add(&"tor")
 	check(_game.buy_upgrade(&"fluegel") and _game.buy_upgrade(&"fluegel"), "Kauf abgelehnt")
 	check(wing.built == 2, "%d Abschnitte statt 2" % wing.built)
 	var before := _game.money
@@ -5557,46 +5554,133 @@ func test_hud_many_orders_end_in_a_count() -> void:
 	check(hud._orders.cards().size() == 2 and not hud._orders._more.visible, "Karten bleiben nach dem Verladen stehen")
 
 
-func test_hud_shop_shows_only_what_is_next() -> void:
+func test_hud_shop_tree_tells_what_is_open() -> void:
+	var usual := get_window().size
+	get_window().size = Vector2i(1920, 1080)
 	await _start()
-	var shop: Shop = (_game.get_node("Hud") as Hud)._shop
 	var hud: Hud = _game.get_node("Hud")
+	var shop := hud._shop
+	var tree := shop.skills().tree
 	var progress := _game.progress
 	var top := Vector2.INF
-	for level in [1, 3, 5, 8]:
+	_game.money = 1000
+	for level in [1, 3, 5, 12]:
 		progress.level = level
 		hud.toggle_shop()
 		await _frames(20)
-		var locked := {}
-		for card: UpgradeCard in shop.cards():
-			var data: Dictionary = Progress.UPGRADES[card.id]
-			if progress.is_unlocked(card.id):
-				check(card.visible, "Stufe %d: %s ist frei, fehlt aber" % [level, card.id])
-			elif card.visible:
-				var group := UpgradeCard.group_of(card.id)
-				check(not locked.has(group), "Stufe %d: %s zeigt mehr als die nächste Karte" % [level, group])
-				locked[group] = data.level
 		for id: StringName in Progress.UPGRADES:
-			var data: Dictionary = Progress.UPGRADES[id]
-			var group := UpgradeCard.group_of(id)
-			if not progress.is_unlocked(id):
-				check(locked.has(group) and int(locked[group]) <= int(data.level), "Stufe %d: %s zeigt nicht die nächste Stufe" % [level, group])
-		# Reiter und Schließen bleiben stehen, egal wie viele Karten da sind und welche Seite offen ist.
+			var state := tree.state_of(id)
+			var wanted := SkillTree.Knot.State.LOCKED
+			if progress.is_unlocked(id):
+				wanted = SkillTree.Knot.State.OPEN if _game.money >= progress.price(id) else SkillTree.Knot.State.DEAR
+			check(state == wanted, "Stufe %d: %s ist %d statt %d" % [level, id, state, wanted])
+			var knot := tree._knots[id]
+			check(tree.get_global_rect().encloses(Rect2(knot.get_global_transform() * (SkillTree.Knot.middle() - Vector2.ONE * 30), Vector2.ONE * 60 * tree.zoom)),
+					"Übersicht zeigt %s nicht ganz" % id)
+		check(tree.names_fit() and tree._knots.values().all(func(knot: SkillTree.Knot) -> bool: return knot.title.visible), "In der Übersicht fehlen Namen: Bild %s, Laden %s, Zoom %s, längster %s" % [get_window().size, shop.size, tree.zoom, tree._widest])
+		# Reiter und Schließen bleiben stehen, egal welche Seite offen ist.
 		if top == Vector2.INF:
 			top = shop._tabs[0].global_position
-		for page in 3:
+		for page in 4:
 			shop._show_page(page)
 			await _frames(3)
 			check(shop._tabs[0].global_position.is_equal_approx(top), "Reiter wandern auf Stufe %d, Seite %d: %s statt %s" % [level, page, shop._tabs[0].global_position, top])
 			check_fits(shop)
 		shop._show_page(0)
-		# Steigt die Stufe, während der Laden offen ist, kommt die Karte sofort dazu.
+		# Steigt die Stufe, während der Laden offen ist, wird der Knoten sofort frei.
 		if level == 1:
-			var price: Vector2 = shop._cards[&"vertraege"]._price.global_position
 			progress.level = 2
 			await _frames(12)
-			check(shop._cards[&"einkauf"].visible and shop._cards[&"vertraege"]._price.global_position == price, "Neue Karte fehlt oder schiebt")
+			check(tree.state_of(&"tragen") == SkillTree.Knot.State.OPEN, "Neuer Ausbau bleibt gesperrt")
 		hud.toggle_shop()
+	get_window().size = usual
+
+
+func test_hud_shop_offers_one_of_two() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var tree := hud._shop.skills().tree
+	var progress := _game.progress
+	progress.level = 20
+	progress.owned = {&"schuhe": 2}
+	_game.money = 1000000
+	hud.toggle_shop()
+	hud._shop.choose(&"ausdauer")
+	check("oder Sprinter" in texts_of(hud._shop.skills()), "Die Wahl steht nicht da: %s" % texts_of(hud._shop.skills()))
+	hud._shop._buy(&"sprint")
+	await _frames(3)
+	check(tree.state_of(&"ausdauer") == SkillTree.Knot.State.BLOCKED and "Sprinter gewählt" in texts_of(hud._shop.skills()), "Beide bleiben wählbar")
+	hud._shop._buy(&"ausdauer")
+	check(progress.count(&"ausdauer") == 0, "Beide gekauft")
+	# Ein Schalter in den Daten hebt das auf.
+	progress.rivals = false
+	hud._shop._shown = []
+	hud._shop.refresh()
+	hud._shop._buy(&"ausdauer")
+	check(progress.count(&"ausdauer") == 1 and not "oder" in texts_of(hud._shop.skills()._before), "Ohne Entweder-oder bleibt einer gesperrt")
+
+
+## Tippen sucht und löst sonst nichts aus, auch keine der Spieltasten.
+func test_hud_shop_search_follows_every_letter() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var shop := hud._shop
+	var page := shop.skills()
+	_game.progress.level = 20
+	_game.money = 1000000
+	hud.toggle_shop()
+	await _frames(20)
+	var owned := _game.progress.owned.duplicate()
+	var guide := _game.guide_on
+	var muted := AudioServer.is_bus_mute(0)
+	var typed := ""
+	for letter in "erufmhbv q2":
+		_type(letter)
+		typed += letter
+		check(page.field.text == typed, "Im Feld steht „%s“ statt „%s“" % [page.field.text, typed])
+	await _frames(3)
+	check(shop.is_open and shop._page == 0 and _game.progress.owned == owned and _game.guide_on == guide and AudioServer.is_bus_mute(0) == muted, "Eine Spieltaste wirkt beim Tippen")
+	_tap(KEY_ESCAPE)
+	check(shop.is_open and page.field.text == "" and page.tree.shows_all(), "Esc leert die Suche nicht")
+	var many := Progress.UPGRADES.size() + 1
+	for letter in "meise":
+		_type(letter)
+		var hits := page.tree._hits.size()
+		check(hits > 0 and hits <= many, "„%s“: %d Treffer" % [page.field.text, hits])
+		many = maxi(hits, 5)
+		for id: StringName in Progress.UPGRADES:
+			check((page.tree._knots[id].modulate.a == 1.0) == (id in page.tree._hits), "%s leuchtet falsch" % id)
+	check(page.tree._hits.all(func(id: StringName) -> bool: return Progress.UPGRADES[id].area == &"ameise"), "„meise“ findet %s" % [page.tree._hits])
+	await _frames(40)
+	for id: StringName in page.tree._hits:
+		check(page.tree.get_global_rect().has_point(page.tree._knots[id].get_global_transform() * SkillTree.Knot.middle()), "%s liegt außerhalb" % id)
+	# Das erste Enter wählt den Treffer, erst das zweite kauft.
+	var id := shop.chosen()
+	_tap(KEY_ENTER)
+	check(page.field.text == "" and shop.chosen() == id and _game.progress.owned == owned, "Enter wählt den Treffer nicht")
+	_tap(KEY_ENTER)
+	check(_game.progress.count(id) == 1, "Das zweite Enter kauft nicht")
+	_type("x")
+	_tap(KEY_BACKSPACE)
+	check(page.field.text == "" and page.tree.shows_all(), "Rücktaste leert nicht")
+	_tap(KEY_ESCAPE)
+	check(not shop.is_open, "Esc schließt nicht")
+	for each: Array in [["amiese", &"ameise"], ["forklift", &"stapler"], ["pallet jack", &"ameise"], ["Fahrad", &"mobil"], ["schnell bt", &"bt"], ["GESCHÄFT", &"geschaeft"]]:
+		var hits := SkillSearch.find(each[0], Balance.AREAS, Progress.UPGRADES)
+		check(not hits.is_empty() and Progress.UPGRADES[hits[0]].area == each[1], "„%s“ findet %s" % [each[0], hits])
+	check(SkillSearch.find("zzz", Balance.AREAS, Progress.UPGRADES).is_empty(), "Unsinn findet etwas")
+
+
+func _type(letter: String) -> void:
+	var event := InputEventKey.new()
+	event.keycode = OS.find_keycode_from_string(letter.to_upper()) if letter != " " else KEY_SPACE
+	event.physical_keycode = event.keycode
+	event.unicode = letter.unicode_at(0)
+	for pressed: bool in [true, false]:
+		var each := event.duplicate() as InputEventKey
+		each.pressed = pressed
+		Input.parse_input_event(each)
+		Input.flush_buffered_events()
 
 
 func test_hud_shop_works_with_keys() -> void:
@@ -5616,7 +5700,7 @@ func test_hud_shop_works_with_keys() -> void:
 	var queue: Array[StringName] = [first]
 	while not queue.is_empty():
 		var from: StringName = queue.pop_back()
-		for key: Key in [KEY_W, KEY_A, KEY_S, KEY_D]:
+		for key: Key in [KEY_UP, KEY_LEFT, KEY_DOWN, KEY_RIGHT]:
 			hud._shop.choose(from)
 			_tap(key)
 			await physics_frames(1)
@@ -5624,17 +5708,17 @@ func test_hud_shop_works_with_keys() -> void:
 			if not seen.has(now):
 				seen[now] = true
 				queue.append(now)
-	# Nachfolger liegen noch unter dem, was sie ablösen.
-	check(seen.size() == Progress.UPGRADES.values().filter(func(data: Dictionary) -> bool: return not data.has("after")).size(), "nur %d Karten mit Tasten erreichbar" % seen.size())
+	check(seen.size() == Progress.UPGRADES.size(), "nur %d Ausbauten mit Tasten erreichbar" % seen.size())
+	_game.progress.add(&"vertraege")
 	var id := &"auftraege"
 	hud._shop.choose(id)
 	var before := _game.progress.count(id)
-	_tap(KEY_E)
+	_tap(KEY_ENTER)
 	await physics_frames(40)
-	check(_game.progress.count(id) == before + 1, "E kauft %d statt einmal" % (_game.progress.count(id) - before))
-	_key(KEY_E, true)
+	check(_game.progress.count(id) == before + 1, "Enter kauft %d statt einmal" % (_game.progress.count(id) - before))
+	_key(KEY_ENTER, true)
 	await physics_frames(100)
-	_key(KEY_E, false)
+	_key(KEY_ENTER, false)
 	await physics_frames(2)
 	var held := _game.progress.count(id)
 	check(held >= before + 4 or _game.progress.is_maxed(id), "Halten kauft nur %d" % (held - before - 1))
@@ -5643,7 +5727,8 @@ func test_hud_shop_works_with_keys() -> void:
 	check(_player.rig.plan_focus.is_equal_approx(focus) and is_equal_approx(_player.rig.plan_yaw, yaw), "Karte bewegt sich hinter dem Laden")
 	# Dasselbe mit der Maus: kurz klicken kauft einmal, halten mehrmals, Loslassen kauft nichts dazu.
 	id = &"vertraege" if Progress.UPGRADES.has(&"vertraege") else Progress.UPGRADES.keys()[0]
-	var button: Button = hud._shop._cards[id]._price
+	var button: Button = hud._shop.skills()._price
+	hud._shop.choose(id)
 	before = _game.progress.count(id)
 	_click_at(button, true)
 	await physics_frames(3)
@@ -5684,19 +5769,19 @@ func test_hud_shop_marks_the_best_buy() -> void:
 		await _frames(20)
 		var best: StringName = hud._shop._best
 		check(best != &"" and hud._shop.chosen() == best, "Der beste Kauf ist nicht angewählt: %s" % best)
+		var page := hud._shop.skills()
 		var marked := 0
-		for card: UpgradeCard in hud._shop.cards():
-			marked += int(card._best)
-			if card.id != best:
-				check(card._worth.text == "", "%s redet, ohne angewählt zu sein" % card.id)
-			hud._shop.choose(card.id)
-			var payback := progress.payback(card.id, 0.0)
-			if card.visible and progress.is_unlocked(card.id) and not progress.is_maxed(card.id):
-				check((card._worth.text != "") == is_finite(payback), "%s: \"%s\"" % [card.id, card._worth.text])
-				check(payback >= progress.payback(best, 0.0), "%s lohnt sich eher als %s" % [card.id, best])
+		for id: StringName in Progress.UPGRADES:
+			marked += int(page.tree._knots[id].best)
+			hud._shop.choose(id)
+			var payback := progress.payback(id, 0.0)
+			if progress.is_unlocked(id) and not progress.is_maxed(id):
+				check((page._worth.text != "") == is_finite(payback), "%s: \"%s\"" % [id, page._worth.text])
+				check(payback >= progress.payback(best, 0.0), "%s lohnt sich eher als %s" % [id, best])
 			else:
-				check(card._worth.text == "", "%s zeigt eine Zeit" % card.id)
-		check(marked == 1, "%d Karten als beste markiert" % marked)
+				check(page._worth.text == "", "%s zeigt eine Zeit" % id)
+		check(marked == 1, "%d Ausbauten als beste markiert" % marked)
+		await _frames(3)
 		check_fits(hud._shop)
 		hud.toggle_shop()
 		await _frames(5)
@@ -5704,14 +5789,13 @@ func test_hud_shop_marks_the_best_buy() -> void:
 	progress.owned = {&"vertraege": 1, &"personal": 3, &"tor": 1}
 	check(progress.gain(&"personal", 0.0) < 0.001, "drei Leute haben noch Luft")
 	check(progress.partner(&"personal", 0.0) == &"auftraege" and is_finite(progress.payback(&"personal", 0.0)), "Personal ohne Partner")
-	check(progress.owned == {&"personal": 3, &"tor": 1}, "Rechnen verändert den Besitz")
+	check(progress.owned == {&"vertraege": 1, &"personal": 3, &"tor": 1}, "Rechnen verändert den Besitz")
 	hud.toggle_shop()
 	await _frames(20)
-	var card: UpgradeCard = hud._shop.cards().filter(func(each: UpgradeCard) -> bool: return each.id == &"personal")[0]
 	hud._shop.choose(&"personal")
-	check(card._worth.text.begins_with("+ Kunden: "), "Karte: %s" % card._worth.text)
-	var wide := card._worth.get_theme_font("font").get_string_size("+ Personal: 23 Std.", HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-	check(wide <= card._worth.size.x, "Text %.0f breiter als sein Feld %.0f" % [wide, card._worth.size.x])
+	check(hud._shop.skills()._worth.text.begins_with("+ Kunden: "), "Personal: %s" % hud._shop.skills()._worth.text)
+	await _frames(3)
+	check_fits(hud._shop)
 	hud.toggle_shop()
 	await _frames(5)
 	# Ohne Verdienst und ohne Zugang zum Personal gibt es nichts zu empfehlen.
@@ -5731,24 +5815,25 @@ func test_hud_shop_shows_what_a_purchase_earns() -> void:
 	_tap(KEY_U)
 	await _frames(30)
 	check(shop._rate.text == Ui.rate(_game.progress.idle_income()), "Einkommen fehlt: %s" % shop._rate.text)
-	var card: UpgradeCard = shop._cards[&"vertraege"]
+	var tree := shop.skills().tree
+	var gains := func() -> Array: return tree.get_children().filter(func(part: Node) -> bool: return part is Label).map(func(label: Label) -> String: return label.text)
 	var before := _game.progress.idle_income()
-	var places := shop.cards().map(func(other: UpgradeCard) -> Rect2: return other._price.get_global_rect())
+	shop.choose(&"vertraege")
+	await _frames(2)
+	var place := shop.skills()._price.get_global_rect()
 	shop._buy(&"vertraege")
-	shop._buy(&"vertraege")
+	check(gains.call() == [Ui.rate(_game.progress.idle_income() - before)], "Zuwachs fehlt: %s" % [gains.call()])
+	await _frames(3)
+	check(tree._pulse.has(&"vertraege"), "Kein Licht auf der Linie")
 	await _frames(30)
-	check(card._gain.visible and card._gain.text == Ui.rate(_game.progress.idle_income() - before), "Zuwachs fehlt: %s" % card._gain.text)
 	check(shop._rate.text == Ui.rate(_game.progress.idle_income()), "Einkommen bleibt alt: %s" % shop._rate.text)
 	check_fits(shop)
-	# Die Kopfzeile darf das Fenster nicht breiter machen als die Karten.
-	var row := shop.cards().filter(func(other: UpgradeCard) -> bool: return other.is_visible_in_tree())
-	var cards_end: float = row.map(func(other: UpgradeCard) -> float: return other.get_global_rect().end.x).max()
-	check(shop._groups.get_global_rect().end.x - cards_end < 1.0, "Kopfzeile breiter als die Karten")
+	await get_tree().create_timer(1.2).timeout
 	shop._buy(&"schuhe")
-	check(not (shop._cards[&"schuhe"] as UpgradeCard)._gain.visible, "Schuhe versprechen Einkommen")
-	await get_tree().create_timer(2.4).timeout
-	check(not card._gain.visible and card._flash.self_modulate.a == 0.0, "Zuwachs bleibt stehen")
-	check(places == shop.cards().map(func(other: UpgradeCard) -> Rect2: return other._price.get_global_rect()), "Knöpfe wandern")
+	check(gains.call().is_empty(), "Schuhe versprechen Einkommen: %s" % [gains.call()])
+	await get_tree().create_timer(1.0).timeout
+	check(tree._pulse.is_empty() and tree._knots[&"vertraege"].scale == Vector2.ONE, "Die Rückmeldung bleibt stehen")
+	check(shop.skills()._price.get_global_rect().is_equal_approx(place), "Der Knopf wandert")
 
 
 func test_hud_shop_opens_buys_and_closes() -> void:
@@ -5762,30 +5847,27 @@ func test_hud_shop_opens_buys_and_closes() -> void:
 	check(hud._shop.is_open and hud._shop.is_visible_in_tree(), "U öffnet den Laden nicht")
 	check(_player.in_menu and not _player.has_control(), "Im Laden läuft die Figur weiter")
 	check_fits(hud._shop)
-	var cards := {}
-	var before := {}
-	for card: UpgradeCard in hud._shop.cards():
-		cards[card.id] = card
-		before[card.id] = card._price.get_global_rect()
-	check(cards.size() == Progress.UPGRADES.size(), "Im Laden fehlen Ausbauten")
-	for expected: Array in [[&"vertraege", UpgradeCard.State.OPEN], [&"auftraege", UpgradeCard.State.DEAR],
-			[&"tragen", UpgradeCard.State.MAXED], [&"personal", UpgradeCard.State.LOCKED]]:
-		var card: UpgradeCard = cards[expected[0]]
-		check(card.state() == expected[1], "%s: Zustand %d" % [expected[0], card.state()])
-	check("Ab Lagerstufe 3" in texts_of(cards[&"personal"]), "gesperrt ohne Stufe: %s" % texts_of(cards[&"personal"]))
-	check("+12 % Erlös" in texts_of(cards[&"vertraege"]),
-			"Wirkung fehlt: %s" % texts_of(cards[&"vertraege"]))
-	(cards[&"vertraege"] as UpgradeCard)._price.pressed.emit()
+	var page := hud._shop.skills()
+	var place := page._price.get_global_rect()
+	check(page.tree._knots.size() == Progress.UPGRADES.size(), "Im Laden fehlen Ausbauten")
+	for expected: Array in [[&"vertraege", SkillTree.Knot.State.OPEN], [&"auftraege", SkillTree.Knot.State.LOCKED],
+			[&"schuhe", SkillTree.Knot.State.OPEN], [&"tragen", SkillTree.Knot.State.MAXED], [&"personal", SkillTree.Knot.State.LOCKED]]:
+		check(page.tree.state_of(expected[0]) == expected[1], "%s: Zustand %d" % [expected[0], page.tree.state_of(expected[0])])
+	hud._shop.choose(&"personal")
+	check("Ab Lagerstufe 3" in texts_of(page), "gesperrt ohne Stufe: %s" % texts_of(page))
+	hud._shop.choose(&"auftraege")
+	check("Bessere Verträge 1" in texts_of(page), "Was fehlt, steht nicht da: %s" % texts_of(page))
+	hud._shop.choose(&"vertraege")
+	check("+12 % Erlös" in texts_of(page), "Wirkung fehlt: %s" % texts_of(page))
+	page._price.pressed.emit()
 	check(_game.progress.count(&"vertraege") == 1 and _game.money == 80, "Kauf klappt nicht")
-	check("+12 % → +25 % Erlös" in texts_of(cards[&"vertraege"]) and cards[&"vertraege"]._pips.count == 1, "Karte zeigt den Kauf nicht sofort")
-	(cards[&"auftraege"] as UpgradeCard)._price.pressed.emit()
+	check("+12 % → +25 % Erlös" in texts_of(page) and page.tree._knots[&"vertraege"].count == 1, "Der Kauf zeigt sich nicht sofort")
+	check(page.tree.state_of(&"vertraege") == SkillTree.Knot.State.DEAR and page.tree.state_of(&"auftraege") == SkillTree.Knot.State.DEAR, "nach dem Kauf noch bezahlbar")
+	hud._shop._buy(&"auftraege")
 	check(_game.progress.count(&"auftraege") == 0, "zu teurer Ausbau gekauft")
 	check(hud._notices.toasts().size() == 1, "kein Hinweis, dass das Geld fehlt")
 	await _frames(40)
-	check((cards[&"vertraege"] as UpgradeCard).state() == UpgradeCard.State.DEAR, "nach dem Kauf noch bezahlbar")
-	for id: StringName in cards:
-		var rect: Rect2 = (cards[id] as UpgradeCard)._price.get_global_rect()
-		check(rect.is_equal_approx(before[id]), "Preisknopf von %s hat sich bewegt: %s -> %s" % [id, before[id], rect])
+	check(page._price.get_global_rect().is_equal_approx(place), "Preisknopf hat sich bewegt: %s -> %s" % [place, page._price.get_global_rect()])
 	check_fits(hud._shop)
 	_tap(KEY_ESCAPE)
 	await _frames(3)
@@ -5794,6 +5876,7 @@ func test_hud_shop_opens_buys_and_closes() -> void:
 	await _frames(3)
 	hud._status._shop.pressed.emit()
 	check(hud._shop.is_open, "Knopf öffnet den Laden in der Planung nicht")
+	hud._shop._show_page(1)
 	_tap(KEY_U)
 	await _frames(3)
 	check(not hud._shop.is_open, "U schließt den Laden nicht")
@@ -5840,7 +5923,7 @@ func test_hud_upgrade_card_shows_only_what_changes() -> void:
 	for each: Array in [["", "+7 % Gehtempo", "+7 % Gehtempo"], ["+7 % Gehtempo", "+14 % Gehtempo", "+7 % → +14 % Gehtempo"],
 			["1 eingestellt", "2 eingestellt", "1 → 2 eingestellt"], ["+3,1 €/s von allein", "+6 €/s von allein", "+3,1 €/s → +6 €/s von allein"],
 			["5 Aufträge, alle 38 s", "6 Aufträge, alle 32 s", "6 Aufträge, alle 32 s"], ["Ohne Dach", "Mit Dach und Tor", "Mit Dach und Tor"]]:
-		check(UpgradeCard.change(each[0], each[1]) == each[2], "%s statt %s" % [UpgradeCard.change(each[0], each[1]), each[2]])
+		check(SkillPage.change(each[0], each[1]) == each[2], "%s statt %s" % [SkillPage.change(each[0], each[1]), each[2]])
 	# Was auch immer ein Ausbau bringt, die Zeile muss auf die Karte passen.
 	await _start()
 	var progress := _game.progress
@@ -5969,6 +6052,7 @@ func test_hud_move_asks_before_it_happens() -> void:
 	hud.toggle_shop()
 	progress.level = Shop.MOVE_FROM
 	hud.toggle_shop()
+	hud._shop.skills()._star.pressed.emit()
 	await _frames(20)
 	check(card.state() == MoveCard.State.LOCKED and "Ab Lagerstufe %d" % Progress.MOVE_LEVEL in texts_of(card),
 			"Umzug nicht gesperrt: %s" % texts_of(card))
@@ -6065,28 +6149,26 @@ func test_hud_move_works_with_keys() -> void:
 	await _frames(20)
 	var shop := hud._shop
 	var card := shop.move_card()
-	var place := card.get_global_rect()
 	for i in 8:
-		_tap(KEY_S)
-	check(card.chosen and shop.cards().all(func(one: UpgradeCard) -> bool: return not one.chosen), "Nach unten kommt man nicht zum Umzug")
-	_tap(KEY_E)
+		_tap(KEY_DOWN)
+	check(card.chosen and card.is_visible_in_tree() and not shop.skills()._detail.visible, "Nach unten kommt man nicht zum Umzug")
+	_tap(KEY_ENTER)
 	check(not shop.confirm().visible, "Umzug ohne Umsatz angeboten")
-	_tap(KEY_W)
-	check(not card.chosen and shop._cards[shop.chosen()].chosen, "Zurück zu den Ausbauten geht nicht")
+	_tap(KEY_UP)
+	check(not card.chosen and not card.visible and shop.skills()._detail.visible, "Zurück zu den Ausbauten geht nicht")
 	progress.site_earned = roundi(Balance.STAR_PRICE)
 	await _frames(12)
-	_tap(KEY_S)
+	_tap(KEY_DOWN)
 	await _frames(2)
-	check(card.get_global_rect().is_equal_approx(place), "Karte springt beim Anwählen")
 	var money := _game.money
-	_tap(KEY_E)
+	_tap(KEY_ENTER)
 	await _frames(2)
-	check(shop.confirm().visible and _game.money == money, "E öffnet die Rückfrage nicht")
+	check(shop.confirm().visible and _game.money == money, "Enter öffnet die Rückfrage nicht")
 	check_fits(shop)
 	_tap(KEY_E)
 	await _frames(2)
-	check(not shop.confirm().visible and progress.site == 0, "Zweimal E zieht schon um")
-	_tap(KEY_E)
+	check(not shop.confirm().visible and progress.site == 0, "Zweimal bestätigen zieht schon um")
+	_tap(KEY_ENTER)
 	_tap(KEY_D)
 	_tap(KEY_A)
 	_tap(KEY_D)
@@ -6688,7 +6770,7 @@ func test_hud_level_banner_names_only_what_is_new() -> void:
 	await _start()
 	var progress := _game.progress
 	var notices := (_game.get_node("Hud") as Hud)._notices
-	progress.owned = {&"personal": 1, &"einkaeufer": 1, &"einlagerer": 1}
+	progress.owned = {&"personal": 1, &"einkaeufer": 1, &"einlagerer": 1, &"vertraege": 1, &"tor": 1}
 	progress.level = 3
 	notices.show_level(3, progress)
 	await _frames(3)
@@ -6788,22 +6870,21 @@ func test_hud_shop_shows_milestones_in_place() -> void:
 	var hud: Hud = _game.get_node("Hud")
 	for id: StringName in Progress.MILESTONES:
 		_game.progress.stats[id] = 999999999
-	# Alle Karten liegen da; wie der Laden mit wenigen aussieht, prüft test_hud_shop_shows_only_what_is_next.
 	_game.progress.level = Shop.MOVE_FROM - 1
 	_tap(KEY_U)
 	await _frames(20)
 	var window := hud._shop._window.get_global_rect()
 	var tabs := hud._shop._tabs.map(func(tab: Button) -> Rect2: return tab.get_global_rect())
-	_tap(KEY_R)
+	_tap(KEY_TAB)
 	await _frames(20)
-	check(hud._shop._milestones.visible, "R öffnet die Meilensteine nicht")
+	check(hud._shop._milestones.visible, "Tab öffnet die Meilensteine nicht")
 	check(hud._shop._window.get_global_rect().is_equal_approx(window), "Fenster springt: %s statt %s" % [hud._shop._window.get_global_rect(), window])
 	check(hud._shop._tabs.map(func(tab: Button) -> Rect2: return tab.get_global_rect()) == tabs, "Reiter wandern")
 	check_fits(hud._shop._milestones)
 	var money := _game.money
-	_tap(KEY_E)
+	_tap(KEY_ENTER)
 	await _frames(4)
-	check(_game.money == money, "E kauft auf der Seite der Meilensteine")
+	check(_game.money == money, "Enter kauft auf der Seite der Meilensteine")
 	# Dritte Seite: die Boni, mit den längsten Zahlen.
 	var progress := _game.progress
 	progress.level = 60
@@ -6813,10 +6894,10 @@ func test_hud_shop_shows_milestones_in_place() -> void:
 	progress.sold[&"nektarinen"] = 9000
 	progress.practice["Gabelstapler"] = 23000.0
 	progress.streak = 30
-	_tap(KEY_R)
+	_tap(KEY_TAB)
 	await _frames(20)
 	var bonuses := hud._shop._bonuses
-	check(bonuses.visible and not hud._shop._milestones.visible, "R öffnet die Boni nicht")
+	check(bonuses.visible and not hud._shop._milestones.visible, "Tab öffnet die Boni nicht")
 	check(hud._shop._window.get_global_rect().is_equal_approx(window), "Fenster springt bei den Boni: %s statt %s" % [hud._shop._window.get_global_rect(), window])
 	check(hud._shop._tabs.map(func(tab: Button) -> Rect2: return tab.get_global_rect()) == tabs, "Reiter wandern bei den Boni")
 	check_fits(bonuses)
@@ -6828,17 +6909,17 @@ func test_hud_shop_shows_milestones_in_place() -> void:
 	check(is_equal_approx(product, progress.income_factor()) and bonuses._total.text == BonusPage.times(product), "Summe: %s" % bonuses._total.text)
 	check("Gabelstapler Stufe 9" in bonuses._lines[&"practice"].how.text, "Fahrpraxis: %s" % bonuses._lines[&"practice"].how.text)
 	var owned := progress.owned.duplicate()
-	_tap(KEY_E)
+	_tap(KEY_ENTER)
 	await _frames(4)
-	check(progress.owned == owned, "E kauft auf der Seite der Boni")
-	_tap(KEY_R)
+	check(progress.owned == owned, "Enter kauft auf der Seite der Boni")
+	_tap(KEY_TAB)
 	await _frames(4)
-	check(hud._shop._collection.visible and not hud._shop._bonuses.visible, "R führt nicht zur Sammlung")
-	_tap(KEY_R)
+	check(hud._shop._collection.visible and not hud._shop._bonuses.visible, "Tab führt nicht zur Sammlung")
+	_tap(KEY_TAB)
 	await _frames(4)
-	check(not hud._shop._milestones.visible and hud._shop._groups.visible, "R führt nicht zurück")
+	check(not hud._shop._milestones.visible and hud._shop.skills().visible, "Tab führt nicht zurück")
 	check(hud._notices.banner() == null or not hud._notices.banner().visible, "Banner verdeckt den Laden")
-	_tap(KEY_U)
+	_tap(KEY_ESCAPE)
 	await _frames(10)
 	check(hud._notices.banner() != null and hud._notices.banner().is_visible_in_tree(), "Feier geht im Laden verloren")
 
@@ -6875,6 +6956,7 @@ func test_hud_celebrates_level_and_goal() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
 	var screen := hud._notices.get_viewport_rect()
+	_game.progress.owned[&"vertraege"] = 1
 	_game.progress.add_xp(_game.progress.xp_needed())
 	await _frames(30)
 	var banner := hud._notices.banner()

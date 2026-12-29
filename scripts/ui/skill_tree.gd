@@ -18,7 +18,7 @@ const HEAD := 30.0
 const FURTHEST := 0.2
 const NEAREST := 1.25
 ## Ab hier steht der Preis unter dem Namen. Weiter weg bleibt der Name, solange er passt, und die Zeichen werden kräftiger.
-const PRICES_FROM := 0.7
+const PRICES_FROM := 0.6
 const BULK := 1.2
 ## Kleiner als so viele Bildpunkte wird kein Name geschrieben.
 const LEAST := 12.0
@@ -82,17 +82,25 @@ class Knot extends Control:
 	## Schrift behält im Bild ihre Größe, egal wie weit weg der Baum ist.
 	func fit(zoom: float, named: bool) -> void:
 		var near := zoom >= PRICES_FROM
-		bulk = 1.0 if near else BULK
+		var write := lettering(zoom)
+		# Mit großer Schrift macht das Zeichen dem Preis darüber Platz.
+		bulk = BULK if not near else 0.88 if write > 1.1 else 1.0
 		icon.scale = Vector2.ONE * bulk
-		var write := 1.0 if near else 1.0 / zoom
 		title.visible = near or named
 		title.scale = Vector2.ONE * write
 		title.size = Vector2((CELL.x - 4) / write, 20)
 		title.position = Vector2(2, middle().y + RADIUS * bulk + (7 if near else 1))
 		below.visible = near
+		below.scale = title.scale
+		below.size = title.size
+		below.position = title.position + Vector2(0, 18 * write)
 		_near = near
 		lock.visible = near and state == State.LOCKED
 		queue_redraw()
+
+	## Von Weitem gleicht die Schrift den Abstand ganz aus, aus der Nähe nur so weit, wie Name und Preis Platz haben.
+	static func lettering(zoom: float) -> float:
+		return 1.0 / zoom if zoom < PRICES_FROM else clampf(1.0 / zoom, 1.0, 1.2)
 
 	func dress() -> void:
 		icon.color = color if dim else Ui.INK if state == State.MAXED else Color(color, 0.42) if state == State.LOCKED else Color(1, 1, 1, 0.28) if state == State.BLOCKED else color
@@ -128,7 +136,7 @@ class Knot extends Control:
 			if full > 0.0:
 				draw_arc(at, RADIUS, from, from + (each - gap) * full, 48, color, 4.0, true)
 		if lock.visible:
-			draw_circle(at + Vector2(21, 21), 11.0, Color(0.085, 0.1, 0.13), true, -1.0, true)
+			draw_circle(at + Vector2(21, 21) / bulk, 11.0 / bulk, Color(0.085, 0.1, 0.13), true, -1.0, true)
 		elif best:
 			draw_circle(at + Vector2(22, -22), 8.0, Color(0.085, 0.1, 0.13), true, -1.0, true)
 			draw_circle(at + Vector2(22, -22), 5.5, Ui.MONEY, true, -1.0, true)
@@ -442,7 +450,7 @@ func _draw_branch(on: Control, id: StringName, hub: Vector2, color: Color) -> vo
 
 
 func _draw_or(on: Control, at: Vector2, faint: float, decided: bool) -> void:
-	on.draw_set_transform(at, 0.0, Vector2.ONE * (1.0 if zoom >= PRICES_FROM else 1.0 / zoom))
+	on.draw_set_transform(at, 0.0, Vector2.ONE * Knot.lettering(zoom) * (1.0 if zoom >= PRICES_FROM or names_fit() else 0.75))
 	var word := tr("oder")
 	var face := Ui.font(Ui.BOLD)
 	var wide := Ui.width(word, Ui.SMALL, face)
