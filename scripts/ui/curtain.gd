@@ -111,6 +111,7 @@ func _warm_up(back: Control) -> void:
 	for lift in lifts:
 		lift.warm_up = false
 	_game.warm_up = false
+	LodStore.save()
 	for i in 2:
 		await RenderingServer.frame_post_draw
 	_loading.hide()

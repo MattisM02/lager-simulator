@@ -375,16 +375,22 @@ func mesh_with_lods() -> ArrayMesh:
 	var steps := ImporterMesh.new()
 	for mat: Material in _surfaces:
 		steps.add_surface(Mesh.PRIMITIVE_TRIANGLES, _arrays(mat), [], {}, mat)
-	steps.generate_lods(60.0, 25.0, [])
-	var result := steps.get_mesh()
+	var id := LodStore.key(steps)
+	var coarse := LodStore.find(id)
+	if coarse.is_empty():
+		steps.generate_lods(60.0, 25.0, [])
+		for i in steps.get_surface_count():
+			var lods := {}
+			for level in steps.get_surface_lod_count(i):
+				lods[steps.get_surface_lod_size(i, level)] = steps.get_surface_lod_indices(i, level)
+			coarse.append(lods)
+		LodStore.keep(id, coarse)
+	var result := ArrayMesh.new()
 	var all := []
-	var coarse := []
 	for i in steps.get_surface_count():
 		all.append(steps.get_surface_arrays(i))
-		var lods := {}
-		for level in steps.get_surface_lod_count(i):
-			lods[steps.get_surface_lod_size(i, level)] = steps.get_surface_lod_indices(i, level)
-		coarse.append(lods)
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all[i], [], coarse[i])
+		result.surface_set_material(i, steps.get_surface_material(i))
 	_remember(result, all)
 	result.set_meta("lods", coarse)
 	return result
