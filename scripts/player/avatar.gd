@@ -4,6 +4,8 @@ extends Node3D
 
 const FOLDER := "res://assets/characters/worker/"
 ## Ab diesem Tempo wird aus Gehen Laufen.
+## Mit den Augen im Kopf wirft sich der Rücken höchstens so weit (rad), sonst steht er bei einer Vollbremsung im Bild.
+const FIRST_SWAY := 0.04
 const RUN_FROM := 2.4
 ## So hoch über der Unterkante einer Kiste sitzt der Griff.
 const GRIP_UP := 0.08
@@ -448,6 +450,8 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		var stance: Vector3 = outfit.get("stance", Vector3.ZERO)
 		_rig.sway += Vector2(stance.x, stance.y)
 		_rig.nod += stance.z
+	if first_person:
+		_rig.sway = _rig.sway.limit_length(FIRST_SWAY)
 	_pace = speed
 	_heading = rotation.y
 	_rig.hide_head = first_person

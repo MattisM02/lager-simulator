@@ -67,6 +67,12 @@ const THROW_STEEP := 1.0
 ## Überschlag bei vollem Schwung (rad/s).
 const THROW_SPIN := 2.5
 
+# --- Blick an der Last vorbei ---
+
+## So weit (m) lehnt man sich zur Seite, sobald die Last höher reicht als so weit unter die Augen.
+const LEAN_OUT := 0.62
+const LEAN_LOW := 0.35
+
 # --- Andocken der leeren Gabel (Einstellung „Einfahrhilfe“) ---
 
 ## Ab diesem Abstand zwischen Gabel und Palette lenkt sie mit, bei höchstens so viel Versatz und Schräglage.

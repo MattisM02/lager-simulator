@@ -86,6 +86,8 @@ var in_menu := false:
 		_update_mouse()
 
 var _eye := EYE_HEIGHT
+## So weit lehnt man sich gerade neben die Last (m, rechts ist positiv).
+var _lean := 0.0
 ## Aufstieg über die Trittstufe: von wo aus und wie weit (1 = oben).
 var _climb_from := Vector3.ZERO
 var _climbed := 1.0
@@ -208,7 +210,7 @@ func _process(delta: float) -> void:
 		# Quer sitzend beugt man sich dorthin, wohin man schaut.
 		ahead = ahead.rotated(Vector3.UP, rig.yaw)
 	_turn_view()
-	rig.follow(_climb(here.origin + Vector3.UP * _eye + ahead * _reach + _over_shoulder(here.basis), delta), vehicle, exclude, delta)
+	rig.follow(_climb(here.origin + Vector3.UP * _eye + ahead * _reach + _over_shoulder(here.basis) + _past_load(here, delta), delta), vehicle, exclude, delta)
 
 
 ## Über die Trittstufen auf den Sitz.
@@ -253,6 +255,29 @@ func _over_shoulder(basis_now: Basis) -> Vector3:
 	# Zur Seite hin über die Schulter hinweg, nicht durch sie hindurch.
 	var over := smoothstep(0.2, 0.5, turned) * absf(sin(rig.yaw)) * 0.13 * first_person
 	return (basis_now.z * (BACK_REACH + _reach) - basis_now.x * sin(rig.yaw) * 0.16) * weight + Vector3.UP * over
+
+
+## Hohe Last im Blick: Man lehnt sich zur Seite und schaut an ihr vorbei, statt nur auf Kartons.
+func _past_load(here: Transform3D, delta: float) -> Vector3:
+	var wanted := 0.0
+	if vehicle and vehicle.load_pallet and rig.is_first_person():
+		var top := vehicle.fork_height + vehicle.load_pallet.height()
+		var bottom := vehicle.fork_height
+		var eye := vehicle.seat.y + vehicle.eye_height
+		var way := Vector3(0, 0, signf(vehicle.load_z))
+		var facing := (Vector3.FORWARD.rotated(Vector3.UP, rig.yaw)).dot(way)
+		if top > eye - Assist.LEAN_LOW and bottom < eye:
+			# Zu der Seite, zu der man ohnehin schaut.
+			var side := -signf(sin(rig.yaw)) if absf(sin(rig.yaw)) > 0.1 else (signf(_lean) if _lean else -1.0)
+			wanted = side * Assist.LEAN_OUT * smoothstep(0.5, 0.85, facing)
+	if wanted:
+		var from := here.origin + Vector3.UP * _eye
+		var query := PhysicsRayQueryParameters3D.create(from, from + here.basis.x * (wanted + signf(wanted) * 0.2), Layers.SOLID, [get_rid(), vehicle.get_rid()])
+		var hit := get_world_3d().direct_space_state.intersect_ray(query)
+		if hit:
+			wanted = signf(wanted) * maxf(from.distance_to(hit.position) - 0.2, 0.0)
+	_lean = lerpf(_lean, wanted, 1.0 - exp(-7.0 * delta))
+	return here.basis.x * _lean
 
 
 func _physics_process(delta: float) -> void:
