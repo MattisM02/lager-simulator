@@ -37,6 +37,11 @@ var _goal_pay: Label
 var _veil: ColorRect
 var _veil_text: Label
 var _waited := 0.0
+## Zuschlag für die ruhige Heimfahrt
+var _ride_line: PanelContainer
+var _ride_pay: Label
+## Die laufende Heimfahrt oder null.
+var drive: DriveView
 var _count: Tween
 
 
@@ -62,6 +67,7 @@ func _init(game: Game) -> void:
 
 func _ready() -> void:
 	_game.day.ended.connect(open)
+	_game.day.leaving.connect(_ride)
 	_game.day.stepped.connect(func(what: StringName) -> void:
 		if what == &"umziehen":
 			_blink())
@@ -122,6 +128,12 @@ func _build_card() -> void:
 	_goal_text = Ui.label(row, Ui.BODY, Ui.TEXT)
 	Ui.spring(row)
 	_goal_pay = Ui.label(row, Ui.BODY, Ui.MONEY, Ui.BOLD)
+	_ride_line = Ui.panel(lines, Ui.box(Ui.RAISED, Ui.RADIUS_SMALL, 10))
+	var ride := Ui.row(_ride_line, 8)
+	ride.add_child(Glyph.new(&"auto", 22))
+	Ui.label(ride, Ui.BODY, Ui.TEXT).text = "Ruhige Heimfahrt"
+	Ui.spring(ride)
+	_ride_pay = Ui.label(ride, Ui.BODY, Ui.MONEY, Ui.BOLD)
 	var button := Button.new()
 	button.focus_mode = FOCUS_NONE
 	button.custom_minimum_size.y = 42
@@ -136,11 +148,11 @@ func _build_card() -> void:
 func tick(delta: float, quiet: bool) -> void:
 	var day := _game.day
 	_waited += delta
-	clock.visible = not quiet
-	hint.visible = not quiet and not is_open and day.running and day.phase in [Day.Phase.MORNING, Day.Phase.MEETING, Day.Phase.EVENING] \
+	clock.visible = not quiet and drive == null
+	hint.visible = drive != null and not quiet or not quiet and not is_open and day.running and day.phase in [Day.Phase.MORNING, Day.Phase.MEETING, Day.Phase.EVENING] \
 			and _game.player.has_control() and not _veil.visible
 	if hint.visible:
-		_hold.show_value(day.skipping, false)
+		_hold.show_value(drive.skipping if drive else day.skipping, false)
 	# Fünf-Minuten-Schritte: Eine Uhr, die jede Sekunde springt, macht nervös.
 	var text := Day.clock_text(floorf(day.minutes / 5.0) * 5.0)
 	if _time.text != text:
@@ -150,6 +162,20 @@ func tick(delta: float, quiet: bool) -> void:
 	if _name.text != name_now:
 		_name.text = name_now
 		Ui.tint(_name, Ui.ACCENT if day.is_over() and day.is_working() else Ui.MUTED)
+
+
+## Von hier an fährt man selbst nach Hause, bis die Bilanz aufgeht.
+func _ride(route: Drive) -> void:
+	drive = DriveView.new(_game, route)
+	add_child(drive)
+	move_child(drive, 0)
+	Ui.place(hint, PRESET_BOTTOM_RIGHT, Rect2(-WIDTH - Ui.MARGIN, -Ui.MARGIN - HEIGHT, WIDTH, HEIGHT))
+	toggled.emit()
+	drive.arrived.connect(func(calm: float) -> void:
+		drive.queue_free()
+		drive = null
+		Ui.place(hint, PRESET_TOP_RIGHT, Rect2(-WIDTH - Ui.MARGIN, BELOW, WIDTH, HEIGHT))
+		_game.day.come_home(calm))
 
 
 func open(result: Dictionary) -> void:
@@ -166,6 +192,9 @@ func open(result: Dictionary) -> void:
 		_trend.text = tr("%s%d %% zu gestern") % ["+" if change >= 0 else "−", absi(change)]
 		Ui.tint(_trend, Ui.MONEY if change >= 0 else Ui.BAD)
 	_show_goal(result.get("goal", {}))
+	_ride_line.visible = result.has("ride")
+	if result.has("ride"):
+		_ride_pay.text = "+" + Ui.euro(result.ride)
 	_shade.show()
 	_shade.modulate.a = 0.0
 	_count = create_tween()

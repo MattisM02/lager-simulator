@@ -337,6 +337,36 @@ const DEADLINE_EASY := 1.25
 const DEADLINE_HARD := 0.25
 ## Nach so vielen Sekunden kommt der Abholer.
 const WINDOW_WAIT := Vector2(100.0, 170.0)
+## Heimfahrt, siehe Drive. Geschwindigkeiten in m/s: Ort, Landstraße, Baustelle, Einfahrt, Trecker, Stau.
+const DRIVE_TOWN := 13.9
+const DRIVE_LAND := 22.0
+const DRIVE_WORKS := 8.5
+const DRIVE_YARD := 3.5
+const DRIVE_TRACTOR := 9.0
+const DRIVE_JAM := 4.5
+## Meter im Gewerbegebiet, über Land und im Ort.
+const DRIVE_LENGTHS := Vector3(120.0, 300.0, 150.0)
+## m/s²: Gas, volle Bremse, Ausrollen ohne Gas, Ausrollen vor einem Schild.
+const DRIVE_GAS := 2.8
+const DRIVE_BRAKE := 6.5
+const DRIVE_ROLL := 1.1
+const DRIVE_COAST := 1.8
+## So schnell geht das Bremspedal durch, in ganzen Wegen je Sekunde. Antippen bremst also sanft.
+const DRIVE_PEDAL := 0.5
+## Bis zu dieser Verzögerung bleibt die Fahrt ruhig; darüber kostet jedes m/s² je Sekunde DRIVE_JOLT.
+const DRIVE_COMFORT := 2.6
+const DRIVE_JOLT := 0.09
+## Ab hier bremst das Auto selbst, höchstens so stark.
+const DRIVE_HELP := 3.6
+const DRIVE_HELP_MOST := 9.0
+## Sekunden Gelb, Rot (von, bis) und geschlossene Schranke.
+const DRIVE_YELLOW := 2.0
+const DRIVE_RED := Vector2(3.5, 6.0)
+const DRIVE_TRAIN := 9.0
+## Ab dieser Ruhe gibt es einen Zuschlag auf die Einnahmen des Tages, mindestens so viel Euro.
+const DRIVE_CALM := 0.7
+const DRIVE_BONUS := 0.02
+const DRIVE_BONUS_LEAST := 10
 ## So lange vorher schlägt der Wegweiser den Auftrag vor: etwa so lange, wie man zum Packen braucht.
 const WINDOW_LEAD := 60.0
 

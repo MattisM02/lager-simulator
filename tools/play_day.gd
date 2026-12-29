@@ -45,6 +45,9 @@ func _run() -> void:
 				day.minutes = maxf(day.minutes, Balance.DAY_END - 2.0)
 			if _hud._meeting.is_open or _wait_order > 0 or _is_ordering():
 				_choose()
+			elif _hud._day.drive:
+				# Wie ein Mensch: Gas, und bremsen, wenn es vorn enger wird.
+				_move(&"move_back" if _hud._day.drive._drive.need() > 1.0 else &"move_forward")
 			elif "skip" in args and not day.is_working():
 				_button(JOY_BUTTON_A, true) if _pad else _key(KEY_ENTER, true)
 			else:

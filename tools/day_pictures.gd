@@ -39,6 +39,7 @@ const VIEWS := {
 	"buerotreppe": [Vector3(32.4, 2.65, -1.9), 12.0, 90.0, 75.0, false],
 	"treppe_ab": [Vector3(25.2, 5.6, -1.9), -22.0, -90.0, 75.0, false],
 	"hallenblick": [Vector3(12.0, 1.65, 6.0), 10.0, -90.0, 75.0, false],
+	"fahrt": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"besprechung": [Vector3(0, 1.65, 0), -6.0, 90.0, 75.0, false],
 	"mittag": [Vector3(34.4, 2.65, 15.6), -8.0, -45.0, 80.0, false],
 	"zufahrt": [Vector3(27.4, 3.0, 58.0), -5.0, 0.0, 60.0, false],
@@ -47,6 +48,47 @@ const VIEWS := {
 
 func _initialize() -> void:
 	_run()
+
+
+## Die Heimfahrt mit einem ruhigen Fuß, alle fünf Sekunden ein Bild. tag=8 wählt den Tag, spaet fährt um 17:30, regen im Schauer.
+func _ride(game: Game, args: PackedStringArray) -> void:
+	for arg in args:
+		if arg.begins_with("tag="):
+			game.day.number = int(arg.get_slice("=", 1))
+	game.day.running = true
+	game.day.minutes = 17 * 60 + 30 if "spaet" in args else Balance.DAY_END + 10
+	if "regen" in args:
+		game.weather.pour()
+		game.weather.rain = 1.0
+		game.weather.wet = 1.0
+	game.get_node("Hud").show()
+	game.day.phase = Day.Phase.EVENING
+	game.day._go_home()
+	var view := (game.get_node("Hud") as Hud)._day
+	var shot := 0
+	var worst := 0.0
+	var sum := 0.0
+	var frames := 0
+	while view.drive:
+		var route := view.drive._drive
+		var need := route.need()
+		view.drive.pedals = Vector2(1.0, clampf(need / 5.0, 0.0, 1.0) if need > 1.0 else 0.0)
+		var start := Time.get_ticks_usec()
+		await process_frame
+		var spent := (Time.get_ticks_usec() - start) / 1000.0
+		frames += 1
+		if frames > 60:
+			sum += spent
+			worst = maxf(worst, spent)
+		if view.drive and route.seconds >= shot * 5.0 + 0.5:
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png(args[0].path_join("fahrt_%02d.png" % shot))
+			shot += 1
+	print("Fahrt %s: %.1f ms im Schnitt, schlimmstes Bild %.0f ms" % [game.day.number, sum / maxf(frames - 60, 1), worst])
+	for i in 60:
+		await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(args[0].path_join("fahrt_bilanz.png"))
 
 
 ## Vom Stempeln bis zur Ansage, mit sieben Leuten: der Kreis, beide Wahlen und die Antworten.
@@ -93,6 +135,10 @@ func _run() -> void:
 		var view: Array = VIEWS[name]
 		if name == "besprechung":
 			await _meet(game, args[0])
+			continue
+		if name == "fahrt":
+			await _ride(game, args)
+			camera.make_current()
 			continue
 		if name == "mittag":
 			game.progress.owned[&"personal"] = 7

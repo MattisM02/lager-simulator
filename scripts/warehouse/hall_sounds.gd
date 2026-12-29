@@ -57,6 +57,11 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
 	var hall := _game.hall.floor_rect()
+	if _game.get_viewport().disable_3d:
+		# Auf der Heimfahrt ist das Lager weit weg.
+		for player: AudioStreamPlayer in [_air, _bustle, _rain, _rain_roof, _wind, _crickets]:
+			player.stop()
+		return
 	Noises.rooms.assign([hall, _game.wing_rect()] + Entrance.AREAS)
 	var eye := _game.player.rig.camera.global_position
 	var near := hall.grow(-1.0)

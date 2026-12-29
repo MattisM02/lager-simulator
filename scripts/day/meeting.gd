@@ -113,6 +113,8 @@ func dismiss() -> void:
 
 ## Ein paar sagen etwas, zum Schluss nicken alle, dann geht jeder an seine Arbeit.
 func _react(texts: Array, nod: bool) -> void:
+	if nod and not _game.crew.members().is_empty():
+		Noises.play(_game, &"agree", centre + Vector3.UP * 1.6)
 	var members := _game.crew.members()
 	_listen = LISTEN
 	for i in members.size():

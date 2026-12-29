@@ -458,7 +458,7 @@ func _pick_up(thing: Node3D) -> void:
 		return
 	Pad.rumble(0.35, 0.09)
 	var from: Transform3D = thing.frame()
-	Noises.play(get_parent(), &"crate", from.origin, -5.0, 1.1)
+	Noises.play(get_parent(), &"crate", from.origin)
 	var broken := Tidy.is_broken(thing)
 	if broken:
 		tidy.toss_in(thing)
@@ -493,7 +493,7 @@ func put_down() -> void:
 		at.origin = Vector3(global_position.x, maxf(at.origin.y, global_position.y + 0.1), global_position.z)
 	var facing := Basis(Vector3.UP, rig.yaw) * Vector3.FORWARD
 	LooseCrate.drop(get_parent(), carried.pop_back(), at, Vector3(velocity.x, 0, velocity.z) * 0.5 + facing * 0.5)
-	Noises.play(get_parent(), &"crate", at.origin, -6.0, 0.8)
+	Noises.play(get_parent(), &"crate_put", at.origin)
 	_grab = 1.0
 	_show_carried()
 
@@ -610,7 +610,7 @@ func turn_pack() -> void:
 	if carried and Goods.is_pack(carried.back()):
 		knows_turn = true
 		stacker.turn(carried.back())
-		Noises.play(get_parent(), &"crate", global_position + Vector3.UP, -14.0, 1.5)
+		Noises.play(get_parent(), &"crate", global_position + Vector3.UP, -10.0, 1.5)
 		return
 	var pallet := _stack_in_reach()
 	if pallet:
