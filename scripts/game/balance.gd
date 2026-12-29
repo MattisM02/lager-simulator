@@ -270,7 +270,9 @@ const AREAS := {
 ## Ein Ausbau kostet base * growth^Stufe und wird ab der Lagerstufe `level` angeboten.
 ## needs: Vorgänger und ihre nötige Stufe, alle müssen erfüllt sein; am ersten hängt er im Baum.
 ## rival: Entweder-oder. Wer das eine hat, bekommt das andere erst am nächsten Standort. Steht bei beiden.
+## Mit RIVALS = false gilt kein Entweder-oder mehr, und beide sind zu haben.
 ## Neue Knoten müssen spürbar sein: lieber drei große Schritte als zehn kleine.
+const RIVALS := true
 const UPGRADES := {
 	&"vertraege": {"name": "Bessere Verträge", "area": &"geschaeft", "base": 220, "growth": 1.5, "max": 30, "level": 1,
 			"words": "erlös geld preis contracts money pay"},

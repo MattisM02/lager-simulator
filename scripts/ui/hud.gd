@@ -188,7 +188,7 @@ func _ready() -> void:
 			_sounds.play(&"goal"))
 	_game.called.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
 	_game.wall_used.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
-	_shop.bought.connect(func(done: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
+	_shop.bought.connect(func(done: bool, _opens: bool) -> void: _sounds.play(&"buy" if done else &"denied"))
 
 
 func show_message(text: String) -> void:
@@ -212,7 +212,10 @@ func toggle_shop() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if event.is_action_pressed("toggle_sound"):
+	# Zuerst der Laden: Was in seine Suche getippt wird, darf nichts anderes auslösen.
+	if _shop.is_open and _shop.take_key(event):
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_sound"):
 		var muted := not AudioServer.is_bus_mute(0)
 		AudioServer.set_bus_mute(0, muted)
 		show_message("Ton aus" if muted else "Ton an")
@@ -254,8 +257,6 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif _shop.is_open and event.is_action_pressed("ui_cancel"):
 		_shop.cancel()
-		get_viewport().set_input_as_handled()
-	elif _shop.is_open and _shop.take_key(event):
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed("ui_cancel") and _step_back(event):
 		get_viewport().set_input_as_handled()

@@ -4,19 +4,24 @@ extends Control
 ## Angeordnet wird allein aus den Daten (areas, nodes); Orte stehen nirgends.
 
 signal chosen(id: StringName)
+## Ein Knoten wurde angeklickt.
+signal clicked(id: StringName)
 
-const CELL := Vector2(188, 114)
+const CELL := Vector2(240, 112)
 ## Das Zeichen des Bereichs und der erste Ausbau, von links gezählt.
 const HUB := 26.0
-const FIRST := 164.0
+const FIRST := 204.0
 ## Luft neben und unter einem Bereich; darüber steht sein Name.
-const BESIDE := 34.0
-const BETWEEN := 64.0
+const BESIDE := 20.0
+const BETWEEN := 56.0
 const HEAD := 30.0
 const FURTHEST := 0.2
 const NEAREST := 1.25
-## Weiter weg stehen keine Namen mehr an den Knoten, nur noch an den Bereichen.
-const NAMES_FROM := 0.62
+## Ab hier steht der Preis unter dem Namen. Weiter weg bleibt der Name, solange er passt, und die Zeichen werden kräftiger.
+const PRICES_FROM := 0.7
+const BULK := 1.2
+## Kleiner als so viele Bildpunkte wird kein Name geschrieben.
+const LEAST := 12.0
 const DIM := 0.16
 const COLORS := {
 	&"mobil": Color(0.45, 0.76, 1.0), &"ameise": Color(1.0, 0.7, 0.1), &"bt": Color(1.0, 0.47, 0.36), &"stapler": Color(0.76, 0.88, 0.33),
@@ -38,7 +43,12 @@ class Knot extends Control:
 	var most := 1
 	var picked := false
 	var hovered := false
-	var names := true
+	## Abgeblendet beim Suchen.
+	var dim := false
+	var best := false
+	## So groß ist das Zeichen, 1 = aus der Nähe.
+	var bulk := 1.0
+	var _near := true
 	var icon: Glyph
 	var title: Label
 	var below: Label
@@ -51,6 +61,7 @@ class Knot extends Control:
 		mouse_filter = MOUSE_FILTER_IGNORE
 		icon = Glyph.new(sign_id, 32, tint)
 		icon.position = middle() - Vector2(16, 16)
+		icon.pivot_offset = Vector2(16, 16)
 		add_child(icon)
 		title = Ui.label(self, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 		title.text = text
@@ -60,7 +71,6 @@ class Knot extends Control:
 			line.clip_text = true
 			line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			line.size = Vector2(CELL.x - 4, 20)
-		title.position = Vector2(2, RADIUS * 2 + 11)
 		below.position = Vector2(2, RADIUS * 2 + 29)
 		lock = Glyph.new(&"schloss", 13, Ui.MUTED)
 		lock.position = middle() + Vector2(21, 21) - Vector2(6.5, 6.5)
@@ -69,23 +79,37 @@ class Knot extends Control:
 	static func middle() -> Vector2:
 		return Vector2(CELL.x / 2, RADIUS + 4)
 
+	## Schrift behält im Bild ihre Größe, egal wie weit weg der Baum ist.
+	func fit(zoom: float, named: bool) -> void:
+		var near := zoom >= PRICES_FROM
+		bulk = 1.0 if near else BULK
+		icon.scale = Vector2.ONE * bulk
+		var write := 1.0 if near else 1.0 / zoom
+		title.visible = near or named
+		title.scale = Vector2.ONE * write
+		title.size = Vector2((CELL.x - 4) / write, 20)
+		title.position = Vector2(2, middle().y + RADIUS * bulk + (7 if near else 1))
+		below.visible = near
+		_near = near
+		lock.visible = near and state == State.LOCKED
+		queue_redraw()
+
 	func dress() -> void:
-		icon.color = Ui.INK if state == State.MAXED else Color(color, 0.42) if state == State.LOCKED else Color(1, 1, 1, 0.28) if state == State.BLOCKED else color
-		lock.visible = state == State.LOCKED
-		title.visible = names
-		below.visible = names
+		icon.color = color if dim else Ui.INK if state == State.MAXED else Color(color, 0.42) if state == State.LOCKED else Color(1, 1, 1, 0.28) if state == State.BLOCKED else color
+		lock.visible = _near and state == State.LOCKED
 		Ui.tint(title, Ui.MUTED if state in [State.LOCKED, State.BLOCKED] else Ui.TEXT)
 		Ui.tint(below, Ui.MONEY if state == State.OPEN else Ui.MUTED)
 		queue_redraw()
 
 	func _draw() -> void:
-		var at := middle()
+		draw_set_transform(middle(), 0.0, Vector2.ONE * bulk)
+		var at := Vector2.ZERO
 		if picked or hovered:
 			draw_circle(at, RADIUS + 7, Color(1, 1, 1, 0.95 if picked else 0.35), false, 2.0, true)
 		if state == State.OPEN:
 			draw_circle(at, RADIUS + 5, Color(color, 0.2), true, -1.0, true)
 		draw_circle(at, RADIUS - 1, Color(0.085, 0.1, 0.13), true, -1.0, true)
-		var fill := 1.0 if state == State.MAXED else 0.32 if count > 0 else 0.0 if state in [State.LOCKED, State.BLOCKED] else 0.12
+		var fill := 0.32 if dim else 1.0 if state == State.MAXED else 0.32 if count > 0 else 0.0 if state in [State.LOCKED, State.BLOCKED] else 0.12
 		draw_circle(at, RADIUS - 5, Color(color, fill), true, -1.0, true)
 		if state == State.BLOCKED:
 			# Entweder-oder, und das andere ist gekauft: durchgestrichen.
@@ -103,8 +127,11 @@ class Knot extends Control:
 			draw_arc(at, RADIUS, from, from + each - gap, 48, Color(1, 1, 1, 0.1 if state == State.LOCKED else 0.24), 4.0, true)
 			if full > 0.0:
 				draw_arc(at, RADIUS, from, from + (each - gap) * full, 48, color, 4.0, true)
-		if state == State.LOCKED:
+		if lock.visible:
 			draw_circle(at + Vector2(21, 21), 11.0, Color(0.085, 0.1, 0.13), true, -1.0, true)
+		elif best:
+			draw_circle(at + Vector2(22, -22), 8.0, Color(0.085, 0.1, 0.13), true, -1.0, true)
+			draw_circle(at + Vector2(22, -22), 5.5, Ui.MONEY, true, -1.0, true)
 
 
 ## Alles hinter den Knoten: Stamm, Äste und die Zeichen der Bereiche.
@@ -124,6 +151,9 @@ var nodes := {}
 var picked := &""
 var zoom := 1.0
 var _look := Vector2.ZERO
+## Wohin der Blick gerade unterwegs ist.
+var _goal := Vector2.ZERO
+var _goal_zoom := 1.0
 var _knots: Dictionary[StringName, Knot] = {}
 ## Bereich -> {"hub": Vector2, "rect": Rect2}
 var _bands := {}
@@ -137,6 +167,11 @@ var _pulse := {}
 var _drag := false
 var _moved := 0.0
 var _glide: Tween
+var _progress: Progress
+## So breit ist der längste Name.
+var _widest := 0.0
+## Zu sehen ist gerade alles; so bleibt es auch, wenn sich das Fenster ändert.
+var _whole := true
 
 
 func _init(all_areas: Dictionary, all_nodes: Dictionary) -> void:
@@ -155,7 +190,11 @@ func _init(all_areas: Dictionary, all_nodes: Dictionary) -> void:
 	_arrange()
 	# Ohne Größe fiele das Holz weg, sobald sein Ursprung aus dem Bild ist.
 	_wood.size = _all().end
-	resized.connect(_place)
+	resized.connect(func() -> void:
+		if _whole:
+			overview(true)
+		else:
+			_place())
 
 
 ## Wer im selben Bereich davor kommt; daran hängt der Knoten.
@@ -233,12 +272,16 @@ func _seat(id: StringName, deep: int, rows: Array, spots: Dictionary[StringName,
 	return row
 
 
-func refresh(progress: Progress, money: int) -> void:
+func refresh(progress: Progress, money: int, best := &"") -> void:
+	_progress = progress
+	_widest = 0.0
 	for id: StringName in nodes:
 		var knot := _knots[id]
 		knot.count = progress.count(id)
 		knot.most = nodes[id].max
 		knot.below.text = ""
+		knot.best = id == best
+		_widest = maxf(_widest, Ui.width(tr(nodes[id].name), Ui.SMALL, Ui.font(Ui.BOLD)))
 		if progress.is_maxed(id):
 			knot.state = Knot.State.MAXED
 		elif progress.blocked_by(id) != &"":
@@ -251,6 +294,7 @@ func refresh(progress: Progress, money: int) -> void:
 			knot.state = Knot.State.OPEN if money >= progress.price(id) else Knot.State.DEAR
 			knot.below.text = Ui.euro(progress.price(id))
 		knot.dress()
+	_place()
 	_wood.queue_redraw()
 
 
@@ -267,13 +311,13 @@ func choose(id: StringName, go := true) -> void:
 	picked = id
 	_knots[id].picked = true
 	_knots[id].dress()
-	if go:
+	if go and not _whole:
 		_go_to(id)
 	chosen.emit(id)
 
 
-## Zum nächsten Knoten in dieser Richtung; beim Suchen nur von Treffer zu Treffer.
-func step(way: Vector2) -> void:
+## Zum nächsten Knoten in dieser Richtung; beim Suchen nur von Treffer zu Treffer. False, wenn es dort nicht weitergeht.
+func step(way: Vector2) -> bool:
 	var from := _spot(picked)
 	var best := INF
 	var next := picked
@@ -286,8 +330,10 @@ func step(way: Vector2) -> void:
 		if along > 10.0 and far < best:
 			best = far
 			next = id
-	if next != picked:
-		choose(next)
+	if next == picked:
+		return false
+	choose(next)
+	return true
 
 
 func _spot(id: StringName) -> Vector2:
@@ -297,6 +343,11 @@ func _spot(id: StringName) -> Vector2:
 ## Alles auf einen Blick.
 func overview(quick := false) -> void:
 	_frame(_all(), quick)
+	_whole = true
+
+
+func shows_all() -> bool:
+	return _whole
 
 
 func show_area(area: StringName, quick := false) -> void:
@@ -318,14 +369,17 @@ func _frame(rect: Rect2, quick: bool) -> void:
 
 ## Rückt nur so weit wie nötig, damit der Knoten mit etwas Luft zu sehen ist.
 func _go_to(id: StringName) -> void:
-	var free := (size / zoom - CELL * 1.6).max(Vector2.ZERO) / 2
+	var free := (size / _goal_zoom - CELL * 1.6).max(Vector2.ZERO) / 2
 	var at := _spot(id)
-	_glide_to(_look.clamp(at - free, at + free), zoom)
+	_glide_to(_goal.clamp(at - free, at + free), _goal_zoom)
 
 
 func _glide_to(look: Vector2, near: float, quick := false) -> void:
 	if _glide:
 		_glide.kill()
+	_whole = false
+	_goal = look
+	_goal_zoom = near
 	if quick or not is_inside_tree():
 		_look = look
 		zoom = near
@@ -343,17 +397,21 @@ func _glide_to(look: Vector2, near: float, quick := false) -> void:
 func _place() -> void:
 	_world.scale = Vector2.ONE * zoom
 	_world.position = size / 2 - _look * zoom
-	var names := zoom >= NAMES_FROM
 	for knot: Knot in _knots.values():
-		if knot.names != names:
-			knot.names = names
-			knot.dress()
+		knot.fit(zoom, names_fit())
+	_wood.queue_redraw()
 	# Die Namen der Bereiche bleiben in jeder Entfernung gleich groß.
 	for area: StringName in _titles:
 		var title := _titles[area]
 		var band: Dictionary = _bands[area]
 		title.scale = Vector2.ONE / minf(zoom, 1.0)
 		title.position = Vector2(band.hub.x - 25, band.rect.position.y - title.get_combined_minimum_size().y * title.scale.y)
+
+
+## Von Weitem stehen die Namen nur da, wenn alle ganz Platz haben und lesbar sind.
+func names_fit() -> bool:
+	var real := get_viewport().get_screen_transform().get_scale().y if is_inside_tree() else 1.0
+	return _widest <= (CELL.x - 6) * zoom and Ui.SMALL * real >= LEAST and CELL.y * zoom >= Knot.RADIUS * 2 * BULK * zoom + 18
 
 
 func _draw_wood(on: Control) -> void:
@@ -364,6 +422,12 @@ func _draw_wood(on: Control) -> void:
 			if nodes[id].area == area:
 				_draw_branch(on, id, hub, COLORS[area])
 		on.draw_circle(hub, 25, Color(COLORS[area], 1.0 if here else DIM), true, -1.0, true)
+	# Eins von beiden: Wo sich der Weg zu den zweien teilt, steht „oder“.
+	for id: StringName in nodes:
+		var rival := _progress.rival(id) if _progress else &""
+		if rival != &"" and _spot(rival).y > _spot(id).y:
+			_draw_or(on, Vector2(_bend(_spot(id)), (_spot(id).y + _spot(rival).y) / 2),
+					DIM if _knots[id].dim and _knots[rival].dim else 1.0, _knots[id].count + _knots[rival].count > 0)
 
 
 func _draw_branch(on: Control, id: StringName, hub: Vector2, color: Color) -> void:
@@ -375,25 +439,30 @@ func _draw_branch(on: Control, id: StringName, hub: Vector2, color: Color) -> vo
 	on.draw_polyline(path, Color(tint, tint.a * faint), 4.0 if knot.count > 0 else 2.5, true)
 	if _pulse.has(id):
 		on.draw_circle(_along(path, _pulse[id]), 7.0, Ui.TEXT, true, -1.0, true)
-	# Entweder-oder: ein Bügel an der Außenseite fasst die beiden zusammen.
-	var rival: StringName = nodes[id].get("rival", &"")
-	if rival != &"" and _spot(rival).y > _spot(id).y:
-		var x := _spot(id).x + Knot.RADIUS + 28
-		var a := Vector2(x, _spot(id).y)
-		var b := Vector2(x, _spot(rival).y)
-		var line := Color(1, 1, 1, 0.34 * faint)
-		on.draw_polyline(PackedVector2Array([a - Vector2(12, 0), a, b, b - Vector2(12, 0)]), line, 2.0, true)
-		var middle := (a + b) / 2
-		on.draw_circle(middle, 9, Color(0.06, 0.075, 0.1), true, -1.0, true)
-		for up: float in [-1.0, 1.0]:
-			var tip := middle + Vector2(0, up * 7)
-			on.draw_polyline(PackedVector2Array([tip - Vector2(4, up * 4), tip, tip - Vector2(-4, up * 4)]), Color(1, 1, 1, 0.7 * faint), 2.0, true)
+
+
+func _draw_or(on: Control, at: Vector2, faint: float, decided: bool) -> void:
+	on.draw_set_transform(at, 0.0, Vector2.ONE * (1.0 if zoom >= PRICES_FROM else 1.0 / zoom))
+	var word := tr("oder")
+	var face := Ui.font(Ui.BOLD)
+	var wide := Ui.width(word, Ui.SMALL, face)
+	var plate := Rect2(-wide / 2 - 8, -10, wide + 16, 20)
+	on.draw_style_box(Ui.box(Ui.SOLID, 10), plate.grow(3))
+	on.draw_style_box(Ui.box(Color(1, 1, 1, (0.1 if decided else 0.9) * faint), 10), plate)
+	# Auf die Mitte der kleinen Buchstaben gesetzt, nicht auf die Zeile.
+	on.draw_string(face, Vector2(-wide / 2, 4.5), word, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.SMALL, Color(1, 1, 1, 0.5 * faint) if decided else Color(Ui.INK, faint))
+	on.draw_set_transform(Vector2.ZERO)
+
+
+## Hier biegt der Weg zu diesem Knoten ab, links neben seinem Namen.
+static func _bend(to: Vector2) -> float:
+	return to.x - CELL.x / 2 - 19
 
 
 ## Waagerecht hinaus, dann mit runden Ecken zur Zeile des Nachfolgers.
 func _branch(from: Vector2, to: Vector2) -> PackedVector2Array:
 	var path := PackedVector2Array([from])
-	var bend := to.x - Knot.RADIUS - 32
+	var bend := _bend(to)
 	var drop := to.y - from.y
 	if absf(drop) > 1.0:
 		var bow := minf(14.0, absf(drop) / 2)
@@ -421,8 +490,30 @@ func _along(path: PackedVector2Array, part: float) -> Vector2:
 	return path[-1]
 
 
-## Gekauft: Ein Licht läuft die Linie entlang, dann federt der Knoten.
-func celebrate(id: StringName) -> void:
+## Gekauft: Ein Licht läuft die Linie entlang, dann federt der Knoten. Was dadurch frei wird, leuchtet danach genauso auf.
+func celebrate(id: StringName, income := 0.0, freed: Array[StringName] = []) -> void:
+	_flash(id)
+	if income >= 0.05:
+		_rise(id, income)
+	if freed:
+		create_tween().tween_callback(func() -> void: freed.map(_flash)).set_delay(0.2)
+
+
+## Der Zuwachs steigt aus dem Knoten auf.
+func _rise(id: StringName, income: float) -> void:
+	var gain := Ui.label(self, Ui.BODY, Ui.MONEY, Ui.BOLD)
+	gain.text = Ui.rate(income)
+	gain.add_theme_constant_override("outline_size", 6)
+	gain.add_theme_color_override("font_outline_color", Ui.SOLID)
+	gain.position = _world.position + _spot(id) * zoom - Vector2(gain.get_minimum_size().x / 2, Knot.RADIUS * zoom + 24)
+	gain.position.y = maxf(gain.position.y, 14.0)
+	var tween := gain.create_tween()
+	tween.tween_property(gain, "position:y", gain.position.y - 14, 0.7).set_ease(Tween.EASE_OUT)
+	tween.parallel().tween_property(gain, "modulate:a", 0.0, 0.3).set_delay(0.5)
+	tween.tween_callback(gain.queue_free)
+
+
+func _flash(id: StringName) -> void:
 	var tween := create_tween()
 	tween.tween_method(func(part: float) -> void:
 		_pulse[id] = part
@@ -441,7 +532,9 @@ func search(text: String) -> Array[StringName]:
 	if _searching:
 		_hits = SkillSearch.find(text, areas, nodes)
 	for id: StringName in _knots:
-		_knots[id].modulate.a = 1.0 if not _searching or id in _hits else DIM
+		_knots[id].dim = _searching and not id in _hits
+		_knots[id].modulate.a = DIM if _knots[id].dim else 1.0
+		_knots[id].dress()
 	for area: StringName in _titles:
 		var here := not _searching or _hits.any(func(id: StringName) -> bool: return nodes[id].area == area)
 		_titles[area].modulate.a = 1.0 if here else DIM
@@ -453,11 +546,15 @@ func search(text: String) -> Array[StringName]:
 		for id in _hits:
 			all = all.expand(_spot(id))
 		all = all.grow_individual(CELL.x / 2, Knot.RADIUS + 12, CELL.x / 2, CELL.y - Knot.RADIUS)
-		if minf(size.x / all.size.x, (size.y - HEAD) / all.size.y) >= NAMES_FROM:
+		if minf(size.x / all.size.x, (size.y - HEAD) / all.size.y) >= PRICES_FROM:
 			_frame(all, false)
 		else:
 			show_area(nodes[_hits[0]].area)
 	return _hits
+
+
+func finds() -> bool:
+	return not _hits.is_empty()
 
 
 func _knot_at(at: Vector2) -> StringName:
@@ -482,7 +579,10 @@ func _gui_input(event: InputEvent) -> void:
 			if event.pressed:
 				_moved = 0.0
 			elif _moved < 6.0:
-				choose(_knot_at(event.position), false)
+				var under := _knot_at(event.position)
+				if under != &"":
+					choose(under, false)
+					clicked.emit(under)
 			accept_event()
 	elif event is InputEventMouseMotion:
 		if _drag:
