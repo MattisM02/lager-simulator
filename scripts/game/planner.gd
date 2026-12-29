@@ -8,7 +8,7 @@ const ITEMS := {
 	&"regal": {"name": "Palettenregal", "price": Rack.PRICE, "size": Vector3(2.86, 5.4, 1.2)},
 	&"bt": {"name": "Ameise", "price": Balance.PALLET_JACK.price, "size": Vector3(0.9, 1.6, 2.6)},
 	# middle: So weit liegt die Mitte hinter dem Ursprung des Fahrzeugs.
-	&"langer_bt": {"name": "BT", "price": Balance.LONG_JACK.price, "size": Vector3(0.9, 1.6, 5.1), "middle": 1.4},
+	&"langer_bt": {"name": "BT", "price": Balance.LONG_JACK.price, "size": Vector3(BtModel.HALF * 2.0 + 0.08, LongJack.HULL_TOP, 5.1), "middle": 1.4},
 	&"stapler": {"name": "Gabelstapler", "price": Balance.FORKLIFT.price, "size": Vector3(1.2, 2.0, 3.2)},
 }
 ## Wie die Lagerplätze in den Hinweisen heißen: einer, mit Artikel, und was im Weg steht.

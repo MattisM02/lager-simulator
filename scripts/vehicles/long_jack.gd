@@ -5,8 +5,12 @@ extends PalletJack
 
 const PLACES := BtModel.PLACES
 const SPACING := BtModel.SPACING
-## Von hier aus misst die Figur ihre Höhe; die Augen liegen bei rund 1,95 m.
-const SEAT_FLOOR := 0.6
+## Von hier aus misst die Figur ihre Höhe: So weit liegt es unter der Hüfte.
+const SEAT_FLOOR: float = BtModel.HIP.y - 0.57
+## So weit ragt der Helm über die Augen, und so breit ist der Fahrer mit Lehne.
+const HULL_TOP: float = maxf(BtModel.HOOD, BtModel.RIM)
+const HELMET := 0.18
+const BACKREST := 0.6
 
 ## Paletten hinter der äußersten, die innerste zuerst. Die äußerste ist load_pallet.
 var _rest: Array[Pallet] = []
@@ -31,7 +35,7 @@ func _build() -> void:
 	seat_turn = BtModel.SEAT_TURN
 	eye_height = BtModel.EYE.y - SEAT_FLOOR
 	hip = BtModel.HIP
-	step = BtModel.STEP
+	steps = BtModel.STEPS
 	lean = 0.06
 	has_fork = true
 	fork_max = 0.2
@@ -56,9 +60,12 @@ func _build() -> void:
 	for at in BtModel.FEET:
 		feet.append(_grip(body, at))
 		feet.back().rotation.y = seat_turn
-	# Rumpf, darüber Lehne und Fahrer: Zusammen sind sie gut 2 m hoch.
-	Geo.collider(self, Vector3(BtModel.HALF * 2.0, 1.28, BtModel.BACK - BtModel.FRONT), Vector3(0, 0.7, (BtModel.BACK + BtModel.FRONT) / 2.0))
-	Geo.collider(self, Vector3(0.6, 0.76, 0.6), Vector3(-0.06, 1.7, BtModel.EYE.z))
+	# Rumpf, darüber Lehne und Fahrer: Zusammen sind sie gut 2,7 m hoch.
+	const LOW := 0.06
+	var top := BtModel.EYE.y + HELMET
+	Geo.collider(self, Vector3(BtModel.HALF * 2.0, HULL_TOP - LOW, BtModel.BACK - BtModel.FRONT),
+			Vector3(0, (HULL_TOP + LOW) / 2.0, (BtModel.BACK + BtModel.FRONT) / 2.0))
+	Geo.collider(self, Vector3(BACKREST, top - HULL_TOP, BACKREST), Vector3(BtModel.EYE.x, (top + HULL_TOP) / 2.0, BtModel.EYE.z))
 
 
 func _animate(delta: float) -> void:

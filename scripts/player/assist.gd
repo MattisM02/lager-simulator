@@ -124,10 +124,10 @@ const PAD_BOOST_TIME := 0.25
 const PAD_BOOST := 1.7
 
 
-# --- Quersitz (Einstellung „Einfahrhilfe“ für den Blick) ---
+# --- Quersitz (der Blick geht nur mit der Lenkhilfe mit) ---
 
-## So lange dauert es, über die Trittstufe auf den Sitz zu steigen.
-const CLIMB_TIME := 0.7
+## So lange dauert es, über die Trittstufen auf den Sitz zu steigen.
+const CLIMB_TIME := 0.9
 ## Ab diesem Tempo (m/s) geht der Blick zur neuen Fahrtrichtung, so schnell (je Sekunde).
 const TURN_FROM := 0.25
 const TURN_PACE := 6.0

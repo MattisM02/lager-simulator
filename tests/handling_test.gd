@@ -1543,7 +1543,7 @@ func test_handling_truck_seats_you_sideways_up_high() -> void:
 	_player.enter(truck)
 	await _seconds(1.5)
 	var eye := _player.rig.global_position
-	check(eye.y > 1.85 and eye.y < 2.05, "Augen auf %.2f m" % eye.y)
+	check(absf(eye.y - BtModel.EYE.y) < 0.06 and eye.y > 2.4, "Augen auf %.2f m" % eye.y)
 	var facing := -_player._avatar.global_basis.z
 	check(absf(facing.dot(-truck.global_basis.z)) < 0.1, "sitzt nicht quer")
 	check((-_player.rig.global_basis.z).dot(-truck.global_basis.z) > 0.8, "schaut nicht in Fahrtrichtung")
@@ -1613,15 +1613,15 @@ func test_handling_truck_fits_wherever_its_hull_fits() -> void:
 	for query: PhysicsShapeQueryParameters3D in [low, high]:
 		query.shape = BoxShape3D.new()
 		query.collision_mask = Layers.WORLD
-	(low.shape as BoxShape3D).size = Vector3(0.82, 1.2, 0.82)
-	(high.shape as BoxShape3D).size = Vector3(0.6, 0.76, 0.6)
+	(low.shape as BoxShape3D).size = Vector3(BtModel.HALF * 2.0, 1.2, BtModel.HALF * 2.0)
+	(high.shape as BoxShape3D).size = Vector3(LongJack.BACKREST, BtModel.EYE.y + LongJack.HELMET - 1.35, LongJack.BACKREST)
 	var free := 0
 	var shut: Array[Vector3] = []
 	for x in range(-40, 41):
 		for z in range(-30, 61):
 			var at := Vector3(x * 0.5, 0, z * 0.5)
 			low.transform.origin = at + Vector3.UP * 0.75
-			high.transform.origin = at + Vector3.UP * 1.72
+			high.transform.origin = at + Vector3.UP * (BtModel.EYE.y + LongJack.HELMET + 1.35) / 2.0
 			if space.intersect_shape(low, 1).is_empty():
 				free += 1
 				if not space.intersect_shape(high, 1).is_empty():

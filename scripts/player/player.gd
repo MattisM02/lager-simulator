@@ -211,18 +211,23 @@ func _process(delta: float) -> void:
 	rig.follow(_climb(here.origin + Vector3.UP * _eye + ahead * _reach + _over_shoulder(here.basis), delta), vehicle, exclude, delta)
 
 
-## Über die Trittstufe auf den Sitz: Der Blick geht erst zur Stufe und dann hinauf.
+## Über die Trittstufen auf den Sitz.
 func _climb(eye: Vector3, delta: float) -> Vector3:
 	if vehicle == null or _climbed >= 1.0:
 		return eye
-	_climbed = minf(_climbed + delta / Assist.CLIMB_TIME, 1.0) if vehicle.step.is_finite() and rig.is_first_person() else 1.0
+	_climbed = minf(_climbed + delta / Assist.CLIMB_TIME, 1.0) if vehicle.steps and rig.is_first_person() else 1.0
 	# Die Figur sitzt schon oben: Von unten sähe man sie ohne Kopf.
 	_avatar.visible = _climbed >= 1.0
 	if _climbed >= 1.0:
 		return eye
-	var over := vehicle.to_global(vehicle.step) + Vector3.UP * EYE_HEIGHT
-	var part := smoothstep(0.0, 1.0, _climbed)
-	return _climb_from.lerp(over, part).lerp(over.lerp(eye, part), part)
+	# Erst an die unterste Stufe heran, dann Tritt für Tritt hinauf und über den Rand auf den Sitz.
+	var way: Array[Vector3] = [_climb_from]
+	for step in vehicle.steps:
+		way.append(vehicle.to_global(step) + Vector3.UP * minf(EYE_HEIGHT, vehicle.seat.y + vehicle.eye_height - step.y))
+	way.append(eye)
+	var along := smoothstep(0.0, 1.0, _climbed) * (way.size() - 1)
+	var at := mini(int(along), way.size() - 2)
+	return way[at].lerp(way[at + 1], smoothstep(0.0, 1.0, along - at) * 0.4 + (along - at) * 0.6)
 
 
 ## Auf dem Quersitz schaut man mühelos nach beiden Seiten: Wechselt die Fahrtrichtung, geht der Blick einmal mit.
@@ -428,9 +433,9 @@ func leave() -> void:
 	if absf(vehicle.speed) > Assist.STEP_OFF:
 		return
 	var usual: Array[Vector3] = []
-	if vehicle.step.is_finite():
-		# Wieder über die Trittstufe hinunter.
-		usual.append(Vector3(0, 0, vehicle.step.z - vehicle.seat.z - 0.55))
+	if vehicle.steps:
+		# Wieder über die Trittstufen hinunter.
+		usual.append(Vector3(0, 0, vehicle.steps[0].z - vehicle.seat.z - 0.55))
 	usual += [Vector3(-1.05, 0, 0), Vector3(1.05, 0, 0), Vector3(0, 0, 1.9), Vector3(0, 0, -1.9)]
 	for offset: Vector3 in usual + _wider_steps():
 		var spot := vehicle.to_global(offset + Vector3(0, 0, vehicle.seat.z))

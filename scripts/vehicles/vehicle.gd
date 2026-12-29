@@ -41,8 +41,8 @@ var hip := Vector3.INF
 var lean := 0.0
 ## Quersitz: So weit ist die Figur gegenüber der Fahrtrichtung gedreht (um Y).
 var seat_turn := 0.0
-## Trittstufe, über die man auf einen hohen Sitz steigt; INF = man steht gleich darauf.
-var step := Vector3.INF
+## Trittstufen zu einem hohen Sitz, die unterste zuerst; leer = man steht gleich darauf.
+var steps: Array[Vector3] = []
 ## Griffe und Pedale [links, rechts], an denen Hände und Füße der Figur bleiben.
 var hands: Array[Node3D] = []
 var feet: Array[Node3D] = []
