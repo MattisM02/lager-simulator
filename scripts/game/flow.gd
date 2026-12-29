@@ -841,7 +841,7 @@ func find() -> Dictionary:
 				result.remedy = _role(NACHSTELLEN)
 			else:
 				result.why = &"voll"
-				result.remedy = _role(EINLAGERN) if task == HOLEN else StringName("bereich:%s" % (&"obst" if Goods.store(good) == &"boden" else &"gang"))
+				result.remedy = _role(EINLAGERN) if task == HOLEN else StringName("bereich:%s" % (&"kuehle" if Goods.is_cool(good) else &"obst" if Goods.store(good) == &"boden" else &"gang"))
 		return result
 	# 4. Nirgends in der Halle: bestellen. Ist die Warenannahme voll, bremst, wer sie leeren müsste.
 	if _game.is_on_the_way(good) or _game.crates_coming(good) > 0:
