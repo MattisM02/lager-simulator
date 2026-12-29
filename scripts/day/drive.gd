@@ -85,7 +85,7 @@ class Other:
 	var sort := &"kombi"
 
 	func length() -> float:
-		return 6.5 if kind == &"trecker" else CarModel.length_of(sort)
+		return CarModel.length_of(&"trecker" if kind == &"trecker" else sort)
 
 
 ## Eine Gelegenheit: from bis to steht sie zur Wahl, at ist die Stelle, um die es geht.

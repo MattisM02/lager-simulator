@@ -16,7 +16,9 @@ var _car := Cockpit.new()
 var _others := {}
 ## Je Ampel die drei Lampen, je Schranke Baum und Licht.
 var _lamps := {}
-var _booms: Array[Node3D] = []
+var _barriers: Array[Node3D] = []
+## Schranke: 0 zu, 1 offen.
+var _open := 1.0
 var _train: Node3D
 var _dusk := 0.0
 var _rain: MeshInstance3D
@@ -27,9 +29,6 @@ var _aside := 0.0
 var _yaw := 0.0
 var _guest: Node3D
 var _thanks := 0.0
-## Blick zurück für die drei Spiegel: ein kleines Bild, das nur jedes dritte Mal neu gezeichnet wird.
-var _back: SubViewport
-var _back_eye := Camera3D.new()
 var _gifts: MeshInstance3D
 ## Wer am Stand steht, siehe DriveStands.
 var seller: Avatar
@@ -57,7 +56,6 @@ func _ready() -> void:
 	_build_home()
 	DriveStands.build(self, _drive)
 	_build_car()
-	_build_mirrors()
 	_build_rain()
 	show_drive(0.0)
 
@@ -94,7 +92,6 @@ func show_drive(delta: float) -> void:
 	if seller:
 		seller.update(null, 0.0, false, 0.0, false)
 	_show_gifts()
-	_look_back()
 	for stop in _drive.stops:
 		_show_stop(stop, delta)
 
@@ -113,11 +110,8 @@ func _show_others(delta := 0.0) -> void:
 			node.visible = other.at < _drive.length + 65.0
 			var place := _after(other.at, -LANE + minf(_drive.shift(other.at), 0.0) * 0.12)
 			node.transform = Transform3D(place.basis.rotated(Vector3.UP, PI), place.origin)
-		if node is CarModel:
-			(node as CarModel).braking = other.braking and other.way > 0
-			(node as CarModel).roll(other.speed * delta)
-		else:
-			(node.get_node("Brakes") as Node3D).visible = other.braking
+		(node as CarModel).braking = other.braking and other.way > 0
+		(node as CarModel).roll(other.speed * delta)
 	for other: Drive.Other in _others.keys():
 		if other not in _drive.others:
 			(_others[other] as Node3D).queue_free()
@@ -147,10 +141,9 @@ func _show_guest() -> void:
 func _show_stop(stop: Drive.Stop, delta: float) -> void:
 	if stop.kind == &"bahn":
 		var shut := stop.state != Drive.Light.GREEN
-		for boom in _booms:
-			boom.rotation.z = move_toward(boom.rotation.z, 0.0 if shut else 1.35, delta * 0.75)
-		for i in 2:
-			(_lamps[stop][i] as Node3D).visible = shut and (Time.get_ticks_msec() / 500) % 2 == i
+		_open = move_toward(_open, 0.0 if shut else 1.0, delta * 0.55)
+		for barrier in _barriers:
+			RoadKit.move_barrier(barrier, _open, shut, (Time.get_ticks_msec() / 500) % 2)
 		var gone := stop.wait - stop.left if stop.state == Drive.Light.RED else -10.0
 		_train.visible = gone > -9.0
 		_train.position.x = 150.0 - gone * 34.0
@@ -368,7 +361,7 @@ func _build_land() -> void:
 			node.multimesh.set_instance_transform(i, spots[variant][i])
 		add_child(node)
 	if _drive.event == &"frei":
-		_build_balloon(_drive.spot(to, 95.0).origin + Vector3.UP * 62.0)
+		_build_balloon(_drive.spot(to, 95.0).origin + Vector3.UP * 46.0)
 
 
 ## Wie Gras, aber ohne Glanz: Die tiefe Sonne machte sonst ein Schneefeld daraus.
@@ -381,27 +374,7 @@ func _field(tone: Color) -> Material:
 
 ## An ruhigen Tagen fährt ein Ballon mit.
 func _build_balloon(at: Vector3) -> void:
-	var geo := Geo.new()
-	geo.sphere(Geo.material(Color(0.75, 0.14, 0.07), 0.7), 9.0, at, Vector3(1, 1.15, 1), 28)
-	geo.sphere(Geo.material(Color(0.95, 0.7, 0.15), 0.7), 9.05, at, Vector3(1.0, 0.32, 1.0), 28)
-	geo.box(Geo.textured("wood", Color(0.5, 0.32, 0.17), 0.9), Vector3(1.8, 1.4, 1.8), at - Vector3.UP * 15.5)
-	for x: float in [-0.8, 0.8]:
-		for z: float in [-0.8, 0.8]:
-			geo.rod(Geo.material(Color(0.2, 0.16, 0.1), 1.0), 0.05, at + Vector3(x, -14.9, z), at + Vector3(x * 4.0, -9.0, z * 4.0), 5)
-	_instance(geo, &"Balloon", false)
-
-
-func _lamp(color: Color, radius: float, at: Vector3) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	var ball := SphereMesh.new()
-	ball.radius = radius
-	ball.height = radius * 2.0
-	ball.material = Geo.material(color, 0.4, 0.0, 5.0)
-	node.mesh = ball
-	node.position = at
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
-	return node
+	_put(RoadKit.balloon(_dusk > 0.1), Transform3D(Basis.IDENTITY, at))
 
 
 func _build_stops() -> void:
@@ -409,7 +382,7 @@ func _build_stops() -> void:
 	var black := Geo.material(Color(0.03, 0.033, 0.035), 0.6)
 	for stop in _drive.stops:
 		if stop.kind == &"bahn":
-			_build_crossing(geo, stop)
+			_build_crossing(stop)
 			continue
 		_lamps[stop] = _put(RoadKit.traffic_light(), _drive.spot(stop.at + 1.2, HALF + 0.7))
 	if _drive.works.y > 0.0:
@@ -432,56 +405,23 @@ func _build_stops() -> void:
 	_instance(geo, &"Stops")
 
 
-func _build_crossing(geo: Geo, stop: Drive.Stop) -> void:
-	var steel := Geo.material(Color(0.42, 0.4, 0.38), 0.35, 0.8)
-	var red := Geo.material(Color(0.78, 0.08, 0.04), 0.6)
-	var white := Geo.material(Color(0.9, 0.9, 0.87), 0.6)
+func _build_crossing(stop: Drive.Stop) -> void:
 	var rails := _drive.spot(stop.at + 7.0)
-	var yaw := rad_to_deg(rails.basis.get_euler().y)
-	geo.box(Geo.textured("concrete", Color(0.36, 0.33, 0.3), 0.9), Vector3(320.0, 0.03, 3.0), rails * Vector3(0, -0.02, 0), Vector3(0, yaw, 0))
-	for z: float in [-0.72, 0.72]:
-		geo.box(steel, Vector3(320.0, 0.05, 0.08), rails * Vector3(0, 0.02, z), Vector3(0, yaw, 0))
-	var lamps := []
+	_put(RoadKit.rails(320.0, HALF), rails)
 	for side: float in [1.0, -1.0]:
 		var foot := _drive.spot(stop.at + (1.5 if side > 0.0 else 12.5), side * (HALF + 0.8))
-		foot = Transform3D(foot.basis.rotated(Vector3.UP, 0.0 if side > 0.0 else PI), foot.origin)
-		geo.box(white, Vector3(0.4, 1.1, 0.5), foot * Vector3(0.1, 0.55, 0), Vector3(0, rad_to_deg(foot.basis.get_euler().y), 0), 0.04)
-		var pivot := Node3D.new()
-		add_child(pivot)
-		pivot.transform = foot * Transform3D(Basis.IDENTITY, Vector3(-0.1, 1.05, 0))
-		var boom := Node3D.new()
-		pivot.add_child(boom)
-		var bar := Geo.new()
-		for i in 7:
-			bar.box(red if i % 2 == 0 else white, Vector3(0.95, 0.12, 0.06), Vector3(-0.5 - i * 0.95, 0, 0))
-		bar.instance(boom)
-		# Der Baum hebt sich um die Drehachse; links zeigt zur Straßenmitte.
-		boom.scale.x = 1.0
-		boom.rotation.z = 1.35
-		_booms.append(boom)
-		if side > 0.0:
-			geo.rod(steel, 0.05, foot * Vector3(0.6, 0, 0), foot * Vector3(0.6, 3.0, 0), 8)
-			for turn: float in [-32.0, 32.0]:
-				geo.box(white, Vector3(1.2, 0.16, 0.03), foot * Vector3(0.6, 2.9, 0.06), Vector3(0, rad_to_deg(foot.basis.get_euler().y), turn))
-			for i in 2:
-				lamps.append(_lamp(Color(1.0, 0.06, 0.03), 0.11, foot * Vector3(0.42 + i * 0.36, 2.35, 0.1)))
-	_lamps[stop] = lamps
+		var barrier := RoadKit.barrier()
+		_put(barrier, Transform3D(foot.basis.rotated(Vector3.UP, 0.0 if side > 0.0 else PI), foot.origin))
+		_barriers.append(barrier)
 	_train = Node3D.new()
 	var track := Node3D.new()
 	add_child(track)
 	track.transform = rails
 	track.add_child(_train)
-	var cars := Geo.new()
-	var glow := Geo.material(Color(1.0, 0.82, 0.55), 0.5, 0.0, 1.4)
-	var dark := Geo.material(Color(0.05, 0.055, 0.06), 0.5)
-	for i in 4:
-		var x := i * 19.0
-		cars.box(Geo.material(Color(0.68, 0.1, 0.06), 0.4), Vector3(18.4, 2.7, 2.8), Vector3(x, 2.35, 0), Vector3.ZERO, 0.25)
-		cars.box(Geo.material(Color(0.8, 0.8, 0.78), 0.5), Vector3(18.42, 0.3, 2.84), Vector3(x, 1.45, 0))
-		cars.box(dark, Vector3(17.0, 0.7, 2.2), Vector3(x, 0.75, 0))
-		for k in 8:
-			cars.box(glow, Vector3(1.5, 0.95, 2.83), Vector3(x - 7.6 + k * 2.17, 2.75, 0))
-	cars.instance(_train)
+	# Fährt nach −X über die Straße.
+	var cars := RoadKit.train(4, true)
+	cars.rotation.y = PI / 2
+	_train.add_child(cars)
 
 
 ## Das eigene Haus: Licht im Fenster, Briefkasten, Fahrrad am Zaun.
@@ -512,46 +452,11 @@ func _build_home() -> void:
 
 
 func _build_other(other: Drive.Other) -> Node3D:
-	if other.kind == &"trecker":
-		var node := Node3D.new()
-		add_child(node)
-		var body := MeshInstance3D.new()
-		body.mesh = _tractor()
-		node.add_child(body)
-		var brakes := Geo.new()
-		for x: float in [-0.66, 0.66]:
-			brakes.box(Geo.material(Color(1.0, 0.05, 0.02), 0.4, 0.0, 3.0), Vector3(0.24, 0.1, 0.06), Vector3(x, 0.82, 3.64))
-		brakes.instance(node, "Brakes")
-		return node
-	var car := CarModel.make(other.sort, CarModel.COLORS[other.look % CarModel.COLORS.size()], 0.2 + other.look * 0.1)
+	var car := CarModel.make(&"trecker" if other.kind == &"trecker" else other.sort, CarModel.COLORS[other.look % CarModel.COLORS.size()], 0.2 + other.look * 0.1)
 	add_child(car)
 	car.lights = _dusk > 0.1 or _game.weather.rain > 0.2
 	car.beam = car.lights and other.way < 0
 	return car
-
-
-## Alter Trecker mit Heuwagen, fährt nach −Z.
-func _tractor() -> ArrayMesh:
-	var geo := Geo.new()
-	var green := Geo.material(Color(0.1, 0.28, 0.1), 0.45)
-	var dark := Geo.material(Color(0.035, 0.035, 0.04), 0.9)
-	var yellow := Geo.material(Color(0.85, 0.62, 0.05), 0.5)
-	geo.box(green, Vector3(0.85, 0.8, 1.9), Vector3(0, 1.15, -2.2), Vector3.ZERO, 0.12)
-	geo.box(green, Vector3(1.5, 0.5, 1.2), Vector3(0, 1.1, -0.9), Vector3.ZERO, 0.1)
-	geo.box(green, Vector3(1.45, 0.08, 1.4), Vector3(0, 2.55, -0.9), Vector3.ZERO, 0.03)
-	for x: float in [-0.66, 0.66]:
-		for z: float in [-1.5, -0.3]:
-			geo.rod(dark, 0.035, Vector3(x, 1.3, z), Vector3(x, 2.55, z), 6)
-	geo.rod(dark, 0.05, Vector3(0.3, 1.5, -2.6), Vector3(0.3, 2.4, -2.6), 8)
-	for x: float in [-0.85, 0.85]:
-		geo.cylinder(dark, 0.78, 0.4, Vector3(x, 0.78, -0.7), Vector3(0, 0, 90), -1.0, 24)
-		geo.cylinder(yellow, 0.4, 0.42, Vector3(x, 0.78, -0.7), Vector3(0, 0, 90), -1.0, 16)
-		geo.cylinder(dark, 0.42, 0.28, Vector3(x * 0.8, 0.42, -2.7), Vector3(0, 0, 90), -1.0, 20)
-		geo.cylinder(dark, 0.4, 0.24, Vector3(x * 1.05, 0.4, 2.4), Vector3(0, 0, 90), -1.0, 20)
-	geo.box(Geo.textured("wood", Color(0.5, 0.36, 0.22), 0.9), Vector3(2.1, 0.55, 3.4), Vector3(0, 1.0, 1.9), Vector3.ZERO, 0.03)
-	geo.sphere(Geo.textured("grass", Color(0.8, 0.64, 0.3), 1.0), 1.0, Vector3(0, 1.4, 1.9), Vector3(1.0, 0.95, 1.6), 18)
-	geo.rod(dark, 0.05, Vector3(0, 0.6, -0.2), Vector3(0, 0.75, 0.4), 6)
-	return geo.mesh()
 
 
 # --- Eigenes Auto -------------------------------------------------------------------------------
@@ -586,44 +491,6 @@ func _build_car() -> void:
 		beam.spot_attenuation = 0.35
 		beam.spot_angle = 38.0
 		_car.add_child(beam)
-
-
-## Ein Spiegelglas. part: welcher Ausschnitt des Blicks zurück darauf zu sehen ist, seitenverkehrt wie im echten Spiegel.
-func _glass(size: Vector2, at: Vector3, turn: Vector3, part: Rect2) -> void:
-	var look := StandardMaterial3D.new()
-	look.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	look.albedo_texture = _back.get_texture()
-	look.albedo_color = Color(0.86, 0.88, 0.9)
-	look.uv1_scale = Vector3(-part.size.x, part.size.y, 1)
-	look.uv1_offset = Vector3(part.end.x, part.position.y, 0)
-	var pane := MeshInstance3D.new()
-	var quad := QuadMesh.new()
-	quad.size = size
-	quad.material = look
-	pane.mesh = quad
-	pane.position = at
-	pane.rotation_degrees = turn
-	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_car.add_child(pane)
-
-
-func _build_mirrors() -> void:
-	_back = SubViewport.new()
-	_back.size = Vector2i(512, 144)
-	_back.render_target_update_mode = SubViewport.UPDATE_DISABLED
-	add_child(_back)
-	_back.add_child(_back_eye)
-	_back_eye.fov = 26.0
-	_back_eye.far = 260.0
-	_back_eye.current = true
-	_back_eye.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_glass(Vector2(0.222, 0.054), Vector3(-0.0035, 1.3, -0.2825), Vector3(0, -14, 0), Rect2(0.0, 0.04, 1.0, 0.92))
-
-
-func _look_back() -> void:
-	_back_eye.global_transform = _car.global_transform * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 1.25, 2.4))
-	if Engine.get_process_frames() % 3 == 0:
-		_back.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 ## Mitbringsel auf dem Armaturenbrett: was der Tag schon weiß, und was gerade dazukam.

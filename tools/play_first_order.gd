@@ -62,7 +62,7 @@ var _try := -1
 var _idle := 0
 var _side := &"right"
 ## Wann man zuletzt festhing und wie oft kurz hintereinander.
-var _wedged := -1000
+var _wedged_at := -1000
 var _tight := 0
 var _tries := 0
 var _wait := 0
@@ -377,10 +377,10 @@ func _walk(step: Dictionary) -> void:
 	# Hilft das nicht, einen Schritt zurück: Zwischen Fahrzeug und Pfosten kommt man nur so wieder heraus.
 	if _stuck > 40:
 		_stuck = 0
-		_tight = _tight + 1 if _frame - _wedged < 300 + 40 * _tight else 0
+		_tight = _tight + 1 if _frame - _wedged_at < 300 + 40 * _tight else 0
 		# Jedes Mal weiter, sonst pendelt er ewig vor demselben Hindernis hin und her.
 		_aside = 60 + 30 * mini(_tight, 8)
-		_wedged = _frame
+		_wedged_at = _frame
 		_side = &"left" if _side == &"right" else &"right"
 		_wedged += 1
 		if _wedged % 4 == 0:
