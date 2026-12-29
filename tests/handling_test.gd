@@ -2081,3 +2081,61 @@ func test_handling_reverse_track_leaves_with_the_forward_key() -> void:
 		vehicle.speed = 0.0
 		_player.leave()
 		_put(vehicle, Vector3(18, 0, 6), 0.0)
+
+
+## Wer zu Fuß arbeitet, geht um eine verschobene Palette herum, statt durch sie hindurch.
+func test_handling_staff_walks_around_a_moved_pallet() -> void:
+	await _start()
+	var grid: WalkGrid = _game.crew._grid
+	grid.scan(_game.hall.floor_rect())
+	for i in 600:
+		if grid.is_usable() and not grid.is_scanning():
+			break
+		await physics_frames(1)
+	check(grid.is_usable(), "Wegenetz wird nicht fertig")
+	var from := FREE + Vector3(0, 0, 4)
+	var to := FREE + Vector3(0, 0, -4)
+	var closest := func(way: PackedVector3Array, at: Vector3) -> float:
+		var least := INF
+		for i in way.size() - 1:
+			least = minf(least, Geometry3D.get_closest_point_to_segment(at, way[i], way[i + 1]).distance_to(at))
+		return least
+	check(closest.call(grid.path(from, to), FREE) < 0.4, "der gerade Weg ist gar nicht frei")
+	var pallet := _pallet(FREE + Vector3(1.5, 0, 0), &"zitronen", 10)
+	await physics_frames(2)
+	check(Shoving.move(pallet, Vector3(-1.5, 0, 0), 0.0), "lässt sich nicht schieben")
+	check(closest.call(grid.path(from, to), FREE) > 0.5, "läuft hindurch: %.2f m" % closest.call(grid.path(from, to), FREE))
+	Shoving.move(pallet, Vector3(3.0, 0, 0), 0.0)
+	check(closest.call(grid.path(from, to), FREE) < 0.4, "macht weiter einen Bogen um die leere Stelle")
+
+
+## Ein voller Wareneingang lässt sich mit der Ameise ganz leeren: Immer kommt man an wenigstens eine Palette gerade heran.
+func test_handling_full_inbound_can_be_emptied() -> void:
+	await _start()
+	var jack := _vehicle("Ameise")
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.rack == null and pallet.collision_layer != 0:
+			pallet.free()
+	var left: Array[Pallet] = []
+	for slot in Report.INBOUND_SLOTS:
+		left.append(_pallet(Hall.inbound_slot(slot), &"zitronen", 40))
+	await physics_frames(2)
+	while not left.is_empty():
+		var got: Pallet = null
+		for pallet in left:
+			for half in 2:
+				var at := Transform3D(Basis(Vector3.UP, pallet.global_rotation.y + PI * half), pallet.global_position)
+				# Der ganze Weg vom Einfahren bis zum Heben, in Schritten rückwärts.
+				if range(0, 9).all(func(i: int) -> bool:
+						jack.global_transform = at.translated_local(Vector3(0, 0, -jack.load_z - i * 0.25))
+						return not jack.would_hit(0.0, Vector3.ZERO)):
+					got = pallet
+					break
+			if got:
+				break
+		check(got != null, "an %d Paletten kommt man nicht heran" % left.size())
+		if got == null:
+			return
+		left.erase(got)
+		got.free()
+		await physics_frames(1)
