@@ -96,7 +96,7 @@ func _ready() -> void:
 	for place in PER_LEVEL:
 		var at := Vector3((place - 1) * PLACE_STEP, 0, 0)
 		for side: float in [-1.0, 1.0]:
-			var label := Geo.sign_text(_signs, place_name(place), at + Vector3(side * 0.0085, SIGN_Y, 0), 0.19, Color.WHITE, side * 90.0)
+			var label := Geo.sign_text(_signs, place_name(place), at + Vector3(side * 0.0085, SIGN_Y, 0), Lettering.RACK, Color.WHITE, side * 90.0)
 			label.visibility_range_end = SIGN_RANGE
 	_build_tag()
 	show_light()
