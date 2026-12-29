@@ -316,8 +316,7 @@ static var _depth_only: ShaderMaterial
 static func _veil() -> ShaderMaterial:
 	if _depth_only == null:
 		_depth_only = ShaderMaterial.new()
-		_depth_only.shader = Shader.new()
-		_depth_only.shader.code = "shader_type spatial;\nrender_mode unshaded, depth_draw_always, shadows_disabled;\nvoid fragment() { ALBEDO = vec3(0.0); ALPHA = 0.0; }"
+		_depth_only.shader = load("res://assets/shaders/grip_veil.gdshader")
 		_depth_only.render_priority = -1
 	return _depth_only
 
