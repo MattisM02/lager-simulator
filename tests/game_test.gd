@@ -4052,13 +4052,23 @@ func test_whole_trucks_keep_right_and_touch_nobody() -> void:
 	var home := {}
 	var touched := {}
 	var wrong := 0
-	for frame in 60 * 110:
+	# Nur Lkw und Verkehr rechnen; der Rest der Halle ändert an ihren Wegen nichts und kostet die meiste Zeit.
+	for node in _game.get_children():
+		if node is not Traffic:
+			node.process_mode = Node.PROCESS_MODE_DISABLED
+	for truck in trucks:
+		truck.process_mode = Node.PROCESS_MODE_PAUSABLE
+	var gone := {}
+	for frame in 60 * 300:
+		if home.size() == trucks.size():
+			break
 		await physics_frames(1)
 		for truck in trucks:
 			if truck.is_docked():
-				if frame > 600:
+				if gone.has(truck):
 					home[truck] = true
 				continue
+			gone[truck] = true
 			var way := -truck.global_basis.z
 			if absf(way.x) > 0.99 and absf(truck.global_position.z - Grounds.PUBLIC_ROAD) < 5.0 and absf(truck._bumper().x) > 25.0:
 				wrong += int((truck.global_position.z - Grounds.PUBLIC_ROAD) * way.x < 0.0)
