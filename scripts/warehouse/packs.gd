@@ -39,6 +39,12 @@ const CATALOG := {
 	&"apfelsaft": {"title": "Apfelsaft", "group": "Getränke", "size": Vector3(0.28, 0.2, 0.18), "weight": 8.5, "bears": 60.0, "buy": 1.3, "sell": 2.9},
 	&"milch": {"title": "H-Milch", "group": "Milch und Eier", "size": Vector3(0.285, 0.2, 0.27), "weight": 12.7, "bears": 90.0, "buy": 1.4, "sell": 3.0},
 	&"eier": {"title": "Eier", "group": "Milch und Eier", "size": Vector3(0.5, 0.21, 0.3), "weight": 11.3, "bears": 2.0, "buy": 2.4, "sell": 5.2},
+	&"joghurt": {"title": "Joghurt", "group": "Kühlware", "size": Vector3(0.267, 0.17, 0.3), "weight": 5.3, "bears": 12.0, "buy": 1.4, "sell": 3.1},
+	&"butter": {"title": "Butter", "group": "Kühlware", "size": Vector3(0.3, 0.14, 0.2), "weight": 10.4, "bears": 90.0, "buy": 2.1, "sell": 4.5},
+	&"kaese": {"title": "Käse", "group": "Kühlware", "size": Vector3(0.4, 0.2, 0.3), "weight": 9.6, "bears": 110.0, "buy": 2.3, "sell": 5.0},
+	&"frischmilch": {"title": "Frischmilch", "group": "Kühlware", "size": Vector3(0.4, 0.28, 0.3), "weight": 14.2, "bears": 80.0, "buy": 1.5, "sell": 3.3},
+	&"tiefkuehlpizza": {"title": "Tiefkühlpizza", "group": "Kühlware", "size": Vector3(0.4, 0.12, 0.4), "weight": 4.4, "bears": 100.0, "buy": 1.8, "sell": 3.9},
+	&"eis": {"title": "Eis", "group": "Kühlware", "size": Vector3(0.4, 0.24, 0.267), "weight": 6.4, "bears": 3.0, "buy": 1.8, "sell": 3.9},
 	&"bierkasten": {"title": "Bierkasten", "group": "Bier, Wein und Sekt", "size": Vector3(0.4, 0.29, 0.3), "weight": 17.5, "bears": 90.0, "buy": 1.8, "sell": 3.9},
 	&"bierdosen": {"title": "Dosenbier", "group": "Bier, Wein und Sekt", "size": Vector3(0.4, 0.17, 0.267), "weight": 12.9, "bears": 100.0, "buy": 1.7, "sell": 3.7},
 	&"rotwein": {"title": "Rotwein", "group": "Bier, Wein und Sekt", "size": Vector3(0.24, 0.335, 0.16), "weight": 7.9, "bears": 60.0, "buy": 2.3, "sell": 5.0},
@@ -77,13 +83,13 @@ const CATALOG := {
 const FIRST: Array[StringName] = [&"mehl", &"rotwein", &"wasser", &"penne", &"milch", &"muesli", &"toastbrot", &"toilettenpapier", &"zucker", &"tomaten"]
 
 ## Diese greift man nur als halbes Viertel: die kleinen Steine, mit denen man Lücken füllt.
-const SMALL: Array[StringName] = [&"tee", &"schokolade", &"salz", &"nusscreme", &"sekt", &"gurkenglas", &"zahnpasta", &"zucker", &"kaffee", &"erbsen"]
+const SMALL: Array[StringName] = [&"tee", &"schokolade", &"salz", &"nusscreme", &"sekt", &"gurkenglas", &"zahnpasta", &"zucker", &"kaffee", &"erbsen", &"butter"]
 
 ## Was beim Sturz zerbrechen oder platzen kann: Inhalt (Spills.KINDS), Liter je Packung und ob es Glas ist.
 const BREAKS := {
 	&"marmelade": [&"saft", 3.0, true], &"gurkenglas": [&"wasser", 4.0, true], &"nudelsosse": [&"saft", 4.0, true], &"tomaten": [&"saft", 4.0, false], &"ketchup": [&"saft", 4.0, false],
 	&"oel": [&"oel", 8.0, true], &"essig": [&"weisswein", 6.0, true], &"wasser": [&"wasser", 9.0, false], &"wasserkasten": [&"wasser", 9.0, false], &"orangenlimo": [&"limo", 9.0, false], &"cola": [&"limo", 9.0, false],
-	&"energydrink": [&"saft", 6.0, false], &"orangensaft": [&"saft", 8.0, false], &"apfelsaft": [&"saft", 8.0, false], &"milch": [&"milch", 10.0, false], &"eier": [&"milch", 2.0, false],
+	&"energydrink": [&"saft", 6.0, false], &"orangensaft": [&"saft", 8.0, false], &"apfelsaft": [&"saft", 8.0, false], &"milch": [&"milch", 10.0, false], &"frischmilch": [&"milch", 9.0, false], &"joghurt": [&"milch", 3.0, false], &"eier": [&"milch", 2.0, false],
 	&"bierkasten": [&"bier", 10.0, true], &"bierdosen": [&"bier", 8.0, false], &"rotwein": [&"rotwein", 4.5, true], &"weisswein": [&"weisswein", 4.5, true], &"rosewein": [&"weisswein", 4.5, true],
 	&"sekt": [&"weisswein", 4.5, true], &"fluessigwaschmittel": [&"wasser", 6.0, false], &"spuelmittel": [&"wasser", 6.0, false], &"shampoo": [&"wasser", 3.0, false],
 }

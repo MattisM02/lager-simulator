@@ -343,6 +343,27 @@ msgstr "tips over"
 msgid "Im Verband  %s"
 msgstr "Bonded layers  %s"
 
+msgid "Joghurt"
+msgstr "Yoghurt"
+
+msgid "Butter"
+msgstr "Butter"
+
+msgid "Käse"
+msgstr "Cheese"
+
+msgid "Frischmilch"
+msgstr "Fresh milk"
+
+msgid "Tiefkühlpizza"
+msgstr "Frozen pizza"
+
+msgid "Eis"
+msgstr "Ice cream"
+
+msgid "Kühlware"
+msgstr "Chilled goods"
+
 msgid "H-Milch"
 msgstr "UHT milk"
 
