@@ -100,6 +100,8 @@ func test_tutorial_first_order_is_urgent() -> void:
 	var order := _game.rush_order()
 	check(order != null and order.rush > Balance.TUTORIAL_TIME - 2.0, "Der erste Auftrag eilt nicht")
 	check(order == Order.best_for(_game.orders, null), "Es eilt ein anderer Auftrag als der, zu dem der Wegweiser führt")
+	check(order.crates() <= Balance.TUTORIAL_CRATES and order.lines.size() == 2, "Der erste Auftrag ist zu groß oder nicht aus zwei Sorten: %s" % order.lines)
+	check(_game.money + _game.reward_for(order) >= _game.progress.price(&"gang"), "Für Gang 1 reicht es danach nicht")
 	order.rush = 0.0
 	await physics_frames(3)
 	check(_game.rush_order() == null, "Die Uhr beginnt von vorn")

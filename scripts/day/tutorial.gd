@@ -140,6 +140,9 @@ func start() -> void:
 	_enter(0)
 	_paid = false
 	_timed = Balance.TUTORIAL_TIME <= 0.0
+	var order := Order.best_for(_game.orders, null)
+	if order:
+		order.shorten(Balance.TUTORIAL_CRATES)
 	_appear(LANDING)
 
 
