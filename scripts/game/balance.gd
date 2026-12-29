@@ -550,6 +550,31 @@ const CHAIN := {
 ## Der Lohn nimmt höchstens diesen Teil der Kasse. Der Rest ist erlassen: keine Schulden, niemand kündigt, keine Sackgasse.
 const WAGES_MOST := 0.3
 
+# --- Warenfluss: Kette, Phasen und Engpass (scripts/game/flow.gd) ---
+
+## Phasen des Spiels. Eine Phase ist erreicht, sobald die davor erreicht ist und eine ihrer Investitionen gekauft wurde:
+## Ausbau, Bereich oder Rolle mit der nötigen Anzahl. Sie geht nie zurück. Erst ab Phase 2 gilt die Kette mit
+## Greifplatz unten und Reserve oben, ab Phase 3 stellt das Personal am Versandstellplatz ab.
+const PHASES := [
+	{"name": "Tutorial", "needs": {}},
+	{"name": "Gang 1", "needs": {&"gang": 1}},
+	{"name": "Erste Mitarbeiter", "needs": {&"kommi_hand": 1, &"personal": 1, &"kommi_doppel": 1, &"fahrer_stapler": 1, &"fahrer_bt": 1, &"einlagerer": 1}},
+	{"name": "Lagerwachstum", "needs": {&"gang": 2, &"obst": 1, &"aktuell": 1, &"kuehle": 1}},
+	{"name": "Automatisierung", "needs": {&"rolltor": 1}},
+]
+## So lange muss an einer Station etwas warten, bevor sie als Engpass gilt (s).
+const FLOW_WAIT := 20.0
+## So lange muss ein neuer Engpass bestehen, bevor er gemeldet wird (s). Ein gelöster verschwindet doppelt so träge.
+const FLOW_SETTLE := 4.0
+## Fahrer, die noch niemand mit Körper fährt: Zeit fürs Aufnehmen und Absetzen je Palette (s) ...
+const FLOW_HANDLING := {&"annahme": 8.0, &"einlagern": 14.0, &"nachstellen": 12.0, &"verladen": 8.0}
+## ... und ihr Tempo auf dem Weg hin und zurück (m/s). Der BT nimmt drei Paletten je Fahrt, siehe ROLES.
+const FLOW_SPEED := {&"stapler": 2.2, &"bt": 2.6}
+## Ab Phase 5 stellt die Nachschubsteuerung schon nach, wenn unten weniger als dieser Teil einer Palette liegt.
+const FLOW_AHEAD := 0.5
+## Leere Paletten am Stapel zu Beginn.
+const EMPTIES := 20
+
 ## Ein Ausbau kostet base * growth^Stufe und wird ab der Lagerstufe `level` angeboten.
 ## needs: Vorgänger und ihre nötige Stufe, alle müssen erfüllt sein; am ersten hängt er im Baum.
 ## rival: Entweder-oder. Wer das eine hat, bekommt das andere erst am nächsten Standort. Steht bei beiden.

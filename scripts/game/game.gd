@@ -123,6 +123,8 @@ var entrance := Entrance.new(self)
 var day := Day.new(self)
 var quirk_watch: QuirkWatch
 var jobs := Jobs.new(self)
+## Die Kette des Lagers: Stationen, Arbeit dazwischen, Phase und Engpass.
+var flow := Flow.new(self)
 ## Gehört die Zahlung, die paid gerade meldet, zu einem Auftrag, den job_done schon angekündigt hat?
 var closing_job := false
 ## Je Ausgang: wann die nächste Palette hineinrollt und wann der Lkw nach einem fertigen Auftrag losfährt, 0 = gar nicht.
@@ -471,6 +473,7 @@ func _run_shift(delta: float) -> void:
 	quirk_watch.run_clocks(delta)
 	progress.tick(delta)
 	_staff_time += delta
+	flow.tick(delta, not day.is_before_work())
 	if _staff_time >= 0.25:
 		_let_staff_work(_staff_time)
 		_time_own_work()
@@ -1008,13 +1011,18 @@ func _let_staff_work(delta: float) -> void:
 	if staff == 0:
 		return
 	var left := {}
+	# Der Einkäufer zählt alles in der Halle, das Personal nur, woran es darf: ab Phase 2 den Greifplatz.
+	var in_hall := {}
 	# Was der Einlagerer gerade fährt, liegt gleich im Regal.
-	for pallet in _open_pallets() + stower.cargo():
+	for pallet in _all_pallets() + stower.cargo():
 		var there := pallet.contents()
+		var open := flow.phase < 2 or (pallet.collision_layer != 0 and flow.is_pickable(pallet))
 		for good: StringName in there:
-			left[good] = left.get(good, 0) + there[good]
+			in_hall[good] = in_hall.get(good, 0) + there[good]
+			if open:
+				left[good] = left.get(good, 0) + there[good]
 	if progress.count(&"einkaeufer"):
-		_restock(left)
+		_restock(in_hall)
 	var free := range(staff)
 	# Den eiligen packt man selbst; das Personal lässt seine Ware stehen.
 	var hurried := rush_order()
@@ -1032,11 +1040,15 @@ func _let_staff_work(delta: float) -> void:
 		if order.helper >= 0 and _take(order, left):
 			free.erase(order.helper)
 		else:
+			Flow.bays.erase(order.helper)
 			order.helper = -1
 	var taken: Array[Order] = []
 	for order in orders:
-		if day.takes_orders() and order != hurried and order != begun and not (order.job and order.job.own) and order.quirks.is_empty() and order.helper < 0 and not free.is_empty() and _take(order, left):
+		if day.takes_orders() and order != hurried and order != begun and not (order.job and order.job.own) and order.quirks.is_empty() and order.helper < 0 and not order.packed \
+				and not free.is_empty() and flow.can_pack() and _take(order, left):
 			order.helper = free.pop_front()
+			if Flow.dispatch:
+				flow.claim_bay(order.helper)
 			taken.append(order)
 	for order in taken:
 		if order.job:
@@ -1075,8 +1087,13 @@ func sources_of(good: StringName) -> Array[Pallet]:
 	return result
 
 
-## Paletten, an die das Personal darf: nicht auf Fahrzeugen, nicht auf dem Weg.
+## Paletten, an die das Personal darf: nicht auf Fahrzeugen, nicht auf dem Weg, ab Phase 2 nur am Greifplatz.
 func _open_pallets() -> Array[Pallet]:
+	return _all_pallets().filter(flow.is_pickable)
+
+
+## Alles, was in der Halle steht und nicht schon bereitgestellt ist.
+func _all_pallets() -> Array[Pallet]:
 	var result: Array[Pallet] = []
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
 		if pallet.collision_layer != 0 and pallet.staged == null:
@@ -1094,18 +1111,39 @@ func _ship_by_staff(order: Order) -> void:
 				missing -= 1
 			if pallet not in _emptied:
 				_emptied.append(pallet)
-			if pallet.crates.is_empty():
-				# Leere Paletten räumt das Personal weg, sonst wäre der Platz verloren.
+			if pallet.crates.is_empty() and not flow.keeps_empty(pallet):
+				# Leere Paletten räumt das Personal weg, sonst wäre der Platz verloren. Ab Phase 2 bleiben sie im Fach
+				# stehen, bis der Stapler sie holt.
 				pallet.remove_from_group("pallets")
 				pallet.set_carried(true)
 				pallet.queue_free()
 			if missing == 0:
 				break
+	if Flow.dispatch:
+		# Fertig gepackt steht sie am Versandstellplatz. Geld gibt es erst an der Warenabgabe, siehe hand_over().
+		var helper := order.helper
+		flow.pack(order)
+		crew.learn(helper)
+		return
 	if order.job:
 		jobs.stage_by_staff(order)
 	else:
 		_settle_order(order, Crew.bay(order.lane, order.helper), false)
 	crew.learn(order.helper)
+
+
+## Warenabgabe: Die Palette des Personals ist am Tor. Jetzt erst zählt sie, und ist der Auftrag damit vollständig,
+## kommt das Geld.
+func hand_over(order: Order, pallet: Pallet, lane: int) -> void:
+	order.packed = false
+	var at := pallet.global_position
+	if order.job:
+		jobs.stage_by_staff(order)
+	else:
+		_settle_order(order, at, false)
+	pallet.remove_from_group("pallets")
+	pallet.set_carried(true)
+	send_off(pallet, lane)
 
 
 ## Zeigt je Bild auf einer Palette, was das Personal ihr entnommen hat: Alle in einem Zug hielten das Bild an.
@@ -1902,8 +1940,14 @@ func _on_pallet_dropped(pallet: Pallet) -> void:
 	Pad.rumble(0.25 + 0.35 * weight, 0.1)
 	if pallet.rack and pallet.fresh:
 		_reward_storing(pallet)
+	if flow.take_back(pallet):
+		return
 	var lane := lane_at(pallet.global_position)
 	if lane < 0:
+		return
+	var packed := flow.packed_order(pallet)
+	if packed:
+		hand_over(packed, pallet, lane)
 		return
 	var here := _orders_at(lane)
 	var order := order_for(here, pallet)
@@ -2563,6 +2607,7 @@ func to_save() -> Dictionary:
 		"progress": progress.to_save(), "south": hall.south, "order_count": _order_count,
 		"orders": orders.map(func(order: Order) -> Array: return order.to_save()),
 		"jobs": jobs.to_save(func(pallet: Pallet) -> int: return places.get(pallet, -1)),
+		"flow": flow.to_save(),
 		"pallets": pallets, "racks": stores[&"regal"], "floors": stores[&"boden"], "vehicles": vehicles, "trucks": trucks, "carried": player.carried.duplicate(), "hurt": player.hurt.duplicate(), "scraps": player.tidy.scraps.duplicate(), "guide": guide_on,
 		"lying": _lying(false).map(func(crate: Node3D) -> Array: return [crate.frame(), crate.good, Tidy.is_broken(crate), crate.damage if crate is LooseCrate else 0]),
 		"fallen": _lying(true).map(func(heap: Fallen) -> Array: return [heap.good, heap.count, heap.hurt, heap.position, heap.broken, heap.neat]),
@@ -2585,6 +2630,12 @@ func from_save(data: Dictionary) -> void:
 	demand_left = data.get("demand_left", 0.0)
 	call_left = data.get("call_left", 0.0)
 	progress.from_save(data.progress)
+	if not data.has("flow") and progress.count(&"personal") > 0:
+		# Alte Spielstände: Bisher hat das Personal alles allein geschafft. Damit ihr Lager weiterläuft, bringen sie
+		# einen Staplerfahrer und einen BT-Fahrer mit.
+		for role: StringName in [&"fahrer_stapler", &"fahrer_bt"]:
+			progress.owned[role] = maxi(progress.count(role), 1)
+	flow.from_save(data.get("flow", {}))
 	Goods.level = progress.level
 	Goods.cool = progress.count(&"kuehle")
 	day.from_save(data.get("day", {}))
