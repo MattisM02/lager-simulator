@@ -50,6 +50,8 @@ var upgrade_wall: UpgradeWall
 var carried: Array[StringName] = []
 ## Wer vom Personal gerade ansprechbar ist und wie man die Person anspornt.
 var crew: Crew
+## Einteilung des Personals: Wen man anspricht, dem gibt man mit R eine andere Aufgabe.
+var staff: Staffing
 ## Handgriffe des Arbeitstags: Tür, Spind, Stempeluhr, Auto. offer() nennt ihn, use() macht ihn.
 var day: Day
 ## Was das Absetzen der Ladung hier bringt.
@@ -204,6 +206,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		interact()
 	elif event.is_action_pressed("turn_pack") and not vehicle and carried:
 		turn_pack()
+	elif event.is_action_pressed("turn_pack") and not vehicle and staff and staff.choose_next(staff_in_reach()):
+		Noises.play(self, &"agree", global_position)
 	elif event.is_action_pressed("take_back") and not vehicle:
 		take_back()
 	elif event.is_action_pressed("call_jack") and not vehicle:
@@ -1177,8 +1181,11 @@ func prompt(task := {}) -> String:
 	if at_desk():
 		return desk_hint.call()
 	var helper := helper_in_reach()
+	var offer := staff.offer(staff_in_reach()) if staff and not carried else ""
 	if helper:
-		return tr("E  %s anspornen   ·   ×2 für %d s") % [helper.title(), helper.boost_time]
+		return tr("E  %s anspornen   ·   ×2 für %d s") % [helper.title(), helper.boost_time] + ("   ·   " + offer if offer else "")
+	if offer:
+		return offer
 	var target := find_target()
 	if tidy.bin_in_reach() and (target == null or tidy.is_full()):
 		return tr("E  Wegwerfen")
@@ -1248,6 +1255,17 @@ func _hands_block() -> bool:
 
 func _series_hint(left: int) -> String:
 	return "   ·   " + tr("halten für mehr") if left > 1 and not knows_series else ""
+
+
+## Wen vom Personal man gerade ansieht: Nummer in staff.people(), -1 wenn niemand.
+func staff_in_reach() -> int:
+	if vehicle or staff == null:
+		return -1
+	var looking := -rig.camera.global_basis.z
+	var busy := find_target() != null
+	if busy and looking.y < -0.35:
+		return -1
+	return staff.person_in_reach(global_position, Vector3(looking.x, 0, looking.z).normalized(), 0.96 if busy else 0.6)
 
 
 func helper_in_reach() -> CrewMember:
@@ -1422,6 +1440,9 @@ func _usable(node: Object) -> bool:
 		return true
 	if node is Pallet:
 		var pallet := node as Pallet
+		# Reserve oben im Regal kommt nur als ganze Palette mit dem Stapler herunter.
+		if pallet.is_reserve():
+			return false
 		return _should_put(pallet) or (not pallet.crates.is_empty() and room_for(pallet.crates.back()) > 0 and (pallet.stack == null or carried.is_empty()))
 	if not (node is Node and (node as Node).is_in_group("lying")):
 		return false

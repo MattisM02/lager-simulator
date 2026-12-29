@@ -132,6 +132,8 @@ var _load_next := {}
 var _leave_at := {}
 var summon: Summon
 var stower: Stower
+## Einteilung des Personals: Rollen, Aufgaben, Geräte, Wartegründe.
+var staff: Staffing
 
 var _order_count := 0
 var _order_timer := ORDER_INTERVAL
@@ -158,6 +160,9 @@ var _lane_own: Array[bool] = [false, false, false]
 var _save_timer := SAVE_INTERVAL
 ## Paletten, denen das Personal etwas entnommen hat, was man ihnen noch nicht ansieht.
 var _emptied: Array[Pallet] = []
+## Was an den Greifplätzen fehlt, siehe refill_needs(), und in welchem Physikbild das zuletzt gerechnet wurde.
+var _needs: Array[Dictionary] = []
+var _needs_at := -1
 ## Laufende Aufgabe, die den Spielstand schreibt, −1 = keine.
 var _saving := -1
 ## Gespielte Sekunden seit dem Laden, Pausen zählen nicht.
@@ -264,10 +269,13 @@ func _ready() -> void:
 	_announce_variety()
 	stower = Stower.new(self)
 	add_child(stower)
+	staff = Staffing.new()
+	add_child(staff)
 	summon = Summon.new(self)
 	add_child(summon)
 	summon.from_save(called)
 	($Player as Player).crew = crew
+	($Player as Player).staff = staff
 	choose_quality(Settings.value(&"grafik"))
 	_apply_upgrades()
 	_started = true
@@ -346,7 +354,8 @@ func _set_up() -> void:
 	for i in mini(shelved.size(), racks.size() * 2):
 		_store(racks[i / 2], i % 2 * 2, shelved[i], Goods.per_pallet(shelved[i]))
 	if shelved:
-		_store(racks[1], 4, shelved[0], Goods.per_pallet(shelved[0]))
+		# Die Reserve steht über ihrem Greifplatz.
+		_store(racks[0], Store.PER_LEVEL, shelved[0], Goods.per_pallet(shelved[0]))
 	add_vehicle(HandJack.new(), Vector3(5.5, 0, 7), 0.0)
 	add_vehicle(Bicycle.new(), Vector3(3.6, 0, 4.0), 0.25)
 	_add_scrubber()
@@ -394,7 +403,7 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	if day.is_working():
 		_run_shift(delta)
-	report.tick(delta, maxi(progress.count(&"personal") - Report.packing(self), 0))
+	report.tick(delta, maxi(staff.pickers() - Report.packing(self), 0))
 	_run_wing(delta)
 	grip_left = maxf(grip_left - delta, 0.0)
 	if grip_left == 0.0:
@@ -408,6 +417,7 @@ func _process(delta: float) -> void:
 	jobs.watch(delta)
 	_load_waiting()
 	_show_emptied()
+	_show_needs()
 	_grow_wing()
 	_worth_seeing = maxf(_worth_seeing - delta, 0.0)
 	if _worth_seeing > 0.0 and player.rig.is_plan():
@@ -1007,23 +1017,24 @@ func _apply_upgrades() -> void:
 ## Jede Arbeitskraft bleibt an ihrem Auftrag, bis er fertig ist oder die Ware dafür fehlt.
 ## Freie nehmen den ältesten, für den alles da ist.
 func _let_staff_work(delta: float) -> void:
-	var staff := progress.count(&"personal")
-	if staff == 0:
+	var heads := staff.pickers()
+	if heads == 0:
 		return
 	var left := {}
-	# Der Einkäufer zählt alles in der Halle, das Personal nur, woran es darf: ab Phase 2 den Greifplatz.
+	# Der Einkäufer zählt alles in der Halle, auch die Reserve; das Personal nur, woran es darf: den Greifplatz.
 	var in_hall := {}
-	# Was der Einlagerer gerade fährt, liegt gleich im Regal.
-	for pallet in _all_pallets() + stower.cargo():
+	# Was das Personal gerade fährt, liegt gleich im Regal.
+	for pallet in _all_pallets() + staff_cargo():
 		var there := pallet.contents()
 		var open := flow.phase < 2 or (pallet.collision_layer != 0 and flow.is_pickable(pallet))
 		for good: StringName in there:
 			in_hall[good] = in_hall.get(good, 0) + there[good]
-			if open:
+			# Gepackt wird nur von Greifplätzen: Was oben steht, muss erst jemand nachstellen.
+			if open and not pallet.is_reserve():
 				left[good] = left.get(good, 0) + there[good]
 	if progress.count(&"einkaeufer"):
 		_restock(in_hall)
-	var free := range(staff)
+	var free := range(heads)
 	# Den eiligen packt man selbst; das Personal lässt seine Ware stehen.
 	var hurried := rush_order()
 	if hurried:
@@ -1056,7 +1067,7 @@ func _let_staff_work(delta: float) -> void:
 	var finished: Array[Order] = []
 	for order in orders:
 		if order.helper >= 0:
-			order.work += delta * crew.pace(order.helper) * progress.variety.effect(&"staff") / progress.work_time()
+			order.work += delta * crew.pace(order.helper) * staff.picker_pace(order.helper) * progress.variety.effect(&"staff") / progress.work_time()
 			if order.work >= 1.0:
 				finished.append(order)
 	for order in finished:
@@ -1087,6 +1098,113 @@ func sources_of(good: StringName) -> Array[Pallet]:
 	return result
 
 
+## Woher man einzelne Kisten nimmt: wie sources_of, aber ohne die Reserve oben im Regal.
+func pick_sources(good: StringName) -> Array[Pallet]:
+	return sources_of(good).filter(func(pallet: Pallet) -> bool: return not pallet.is_reserve())
+
+
+## Ganze Paletten dieser Ware, die als Nachschub taugen: Reserve oben im Regal, dann frisch Geliefertes.
+func reserve_of(good: StringName) -> Array[Pallet]:
+	var result: Array[Pallet] = []
+	var fresh: Array[Pallet] = []
+	for pallet in _all_pallets():
+		if pallet.crates.is_empty() or pallet.crates[0] != good or pallet.stack:
+			continue
+		if pallet.is_reserve():
+			result.append(pallet)
+		elif pallet.brings_bonus():
+			fresh.append(pallet)
+	return result + fresh
+
+
+## Was an den Greifplätzen fehlt, das Dringendste zuerst: [{store, column, good, state, from}].
+## state: &"leer" – nichts mehr zu greifen, Nachschub steht bereit (from, eine ganze Palette); &"fehlt" – leer, und nirgends
+## ist Nachschub; &"knapp" – geht zur Neige (from, wenn es Reserve gibt). Höchstens zweimal je Sekunde neu gerechnet.
+func refill_needs() -> Array[Dictionary]:
+	var now := Engine.get_physics_frames()
+	if _needs_at >= 0 and now - _needs_at < 30:
+		return _needs
+	_needs_at = now
+	_needs = []
+	var stores := get_tree().get_nodes_in_group("stores")
+	var picked := {}
+	for store: Store in stores:
+		for column in Store.PER_LEVEL * store.pick_levels():
+			var pallet := store.slots[column]
+			if pallet and not pallet.crates.is_empty():
+				picked[pallet.crates[0]] = picked.get(pallet.crates[0], 0) + pallet.crates.size()
+	var supply := {}
+	var asked := {}
+	var rank := {&"leer": 0, &"fehlt": 1, &"knapp": 2}
+	for store: Store in stores:
+		for column in Store.PER_LEVEL:
+			var state := store.pick_state(column)
+			if state == &"":
+				continue
+			var good := store.wares[column]
+			if not Goods.all().has(good):
+				store.wares[column] = &""
+				continue
+			var above := store.reserve_above(column).filter(func(pallet: Pallet) -> bool: return pallet.crates and pallet.crates[0] == good)
+			if state == &"leer" and above.is_empty():
+				# Dieselbe Ware wird woanders gegriffen: kein Mangel. Ist die Spalte ganz leer, gehört sie wieder niemandem.
+				if picked.get(good, 0) > 0 or asked.has(good):
+					if store.slots[column] == null and store.reserve_above(column).is_empty() and picked.get(good, 0) > 0:
+						store.wares[column] = &""
+					continue
+				asked[good] = true
+			if not supply.has(good):
+				supply[good] = reserve_of(good)
+			var from: Pallet = above[0] if above else (supply[good][0] if supply[good] else null)
+			if state == &"leer" and from == null:
+				state = &"fehlt"
+			_needs.append({"store": store, "column": column, "good": good, "state": state, "from": from})
+	_needs.sort_custom(func(one: Dictionary, other: Dictionary) -> bool: return rank[one.state] < rank[other.state])
+	return _needs
+
+
+## Leere Greifplätze leuchten am Boden: gelb, wenn Reserve bereitsteht, rot, wenn Nachschub fehlt.
+func _show_needs() -> void:
+	if _needs_at >= 0 and Engine.get_physics_frames() - _needs_at < 30:
+		return
+	var tints := {}
+	for need in refill_needs():
+		if need.state == &"knapp":
+			continue
+		if not tints.has(need.store):
+			tints[need.store] = [Color.TRANSPARENT, Color.TRANSPARENT, Color.TRANSPARENT]
+		tints[need.store][need.column] = Balance.NEED_REFILL if need.state == &"leer" else Balance.NEED_MISSING
+	const NONE := [Color.TRANSPARENT, Color.TRANSPARENT, Color.TRANSPARENT]
+	for store: Store in get_tree().get_nodes_in_group("stores"):
+		store.show_needs(tints.get(store, NONE))
+
+
+## Alle Staplerfahrer des Personals; stower ist der erste.
+func stowers() -> Array[Stower]:
+	var result: Array[Stower] = []
+	for node in get_children():
+		if node is Stower:
+			result.append(node)
+	return result
+
+
+## Was das Personal gerade auf der Gabel hat: Es liegt gleich im Regal.
+func staff_cargo() -> Array[Pallet]:
+	var result: Array[Pallet] = []
+	for he in stowers():
+		result.append_array(he.cargo())
+	return result
+
+
+## Die Palette, die gerade jemand in dieses Fach bringt, sonst null.
+func _brought(rack: Store, index: int) -> Pallet:
+	for he in stowers():
+		var pallet := he.brings(rack, index)
+		if pallet:
+			return pallet
+	return null
+
+
 ## Paletten, an die das Personal darf: nicht auf Fahrzeugen, nicht auf dem Weg, ab Phase 2 nur am Greifplatz.
 func _open_pallets() -> Array[Pallet]:
 	return _all_pallets().filter(flow.is_pickable)
@@ -1105,7 +1223,7 @@ func _all_pallets() -> Array[Pallet]:
 func _ship_by_staff(order: Order) -> void:
 	for good: StringName in order.lines:
 		var missing: int = order.lines[good]
-		for pallet in sources_of(good) + stower.cargo():
+		for pallet in pick_sources(good) + staff_cargo():
 			while missing > 0 and good in pallet.crates:
 				pallet.crates.remove_at(pallet.crates.rfind(good))
 				missing -= 1
@@ -1203,7 +1321,7 @@ func shelf_room(kind: StringName) -> int:
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
 		if pallet.brings_bonus() and not pallet.crates.is_empty() and Goods.store(pallet.crates[0]) == kind:
 			free -= 1
-	free -= stower.cargo().filter(func(pallet: Pallet) -> bool: return not pallet.crates.is_empty() and Goods.store(pallet.crates[0]) == kind).size() if stower else 0
+	free -= staff_cargo().filter(func(pallet: Pallet) -> bool: return not pallet.crates.is_empty() and Goods.store(pallet.crates[0]) == kind).size()
 	return free - _reserved.values().filter(func(good: StringName) -> bool: return Goods.all().has(good) and Goods.store(good) == kind).size()
 
 
@@ -2573,9 +2691,10 @@ func to_save() -> Dictionary:
 			if pallet.staged:
 				places[pallet] = pallets.size()
 			pallets.append([pallet.global_transform, pallet.data(), pallet.fresh])
-	for pallet in stower.strays() if stower else []:
-		var there := stower.truck.global_transform
-		pallets.append([Transform3D(there.basis, Vector3(there.origin.x, 0, there.origin.z)), pallet.data(), true])
+	for he in stowers():
+		for pallet in he.strays():
+			var there := he.truck.global_transform
+			pallets.append([Transform3D(there.basis, Vector3(there.origin.x, 0, there.origin.z)), pallet.data(), pallet.fresh])
 	# Bestellte Ware ist bezahlt: Sie steht beim nächsten Mal auf ihrem Platz.
 	for slot: int in _reserved:
 		var coming: Array[StringName] = []
@@ -2586,9 +2705,9 @@ func to_save() -> Dictionary:
 	for rack: Store in get_tree().get_nodes_in_group("stores"):
 		var inside := []
 		for i in rack.slots.size():
-			var pallet := rack.slots[i] if rack.slots[i] or stower == null else stower.brings(rack, i)
+			var pallet := rack.slots[i] if rack.slots[i] else _brought(rack, i)
 			inside.append(pallet.data() if pallet else null)
-		stores[rack.kind()].append([rack.global_transform, inside, rack.wear()])
+		stores[rack.kind()].append([rack.global_transform, inside, rack.wear(), rack.wares.duplicate()])
 	var vehicles := []
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		vehicles.append([vehicle.key, vehicle.global_transform, vehicle.load_pallet.data() if vehicle.load_pallet else null,
@@ -2615,7 +2734,7 @@ func to_save() -> Dictionary:
 		# Wo man steht oder sitzt und wohin man blickt.
 		"player": [player.global_position, player.rig.yaw, player.rig.pitch, get_tree().get_nodes_in_group("vehicles").find(player.vehicle)],
 		"demand": demand, "demand_left": demand_left, "call_left": call_left, "day": day.to_save(),
-		"spills": spills.to_save(), "floor_care": FloorCare.to_save(),
+		"spills": spills.to_save(), "floor_care": FloorCare.to_save(), "staff": staff.to_save(),
 	}
 
 
@@ -2639,6 +2758,7 @@ func from_save(data: Dictionary) -> void:
 	Goods.level = progress.level
 	Goods.cool = progress.count(&"kuehle")
 	day.from_save(data.get("day", {}))
+	staff.from_save(data.get("staff", {}))
 	if data.south > hall.south:
 		hall.south = minf(data.south, Hall.MAX_SOUTH)
 		hall.rebuild()
@@ -2647,9 +2767,10 @@ func from_save(data: Dictionary) -> void:
 		orders.append(Order.from_save(entry))
 	for entry: Array in data.racks:
 		# Ältere Spielstände kennen das Alter der Regale nicht, dort sind alle gebraucht.
-		_fill_store(add_store(&"regal", entry[0].origin, entry[0].basis.get_euler().y, entry[2] if entry.size() > 2 else RackWear.USED), entry[1])
+		_fill_store(add_store(&"regal", entry[0].origin, entry[0].basis.get_euler().y, entry[2] if entry.size() > 2 else RackWear.USED), entry[1],
+				entry[3] if entry.size() > 3 else [])
 	for entry: Array in data.get("floors", []):
-		_fill_store(add_store(&"boden", entry[0].origin, entry[0].basis.get_euler().y), entry[1])
+		_fill_store(add_store(&"boden", entry[0].origin, entry[0].basis.get_euler().y), entry[1], entry[3] if entry.size() > 3 else [])
 	hall.keep_aside(get_tree().get_nodes_in_group("stores").all(
 			func(store: Store) -> bool: return not Planner.area_of(store).intersects(Hall.ASIDE_AREA)))
 	var placed: Array[Pallet] = []
@@ -2719,10 +2840,22 @@ func from_save(data: Dictionary) -> void:
 		_move_in(old, data.has("fallen"))
 
 
-func _fill_store(store: Store, slots: Array) -> void:
+## wares: Ware je Spalte. Ältere Spielstände kennen sie nicht: Dort rückt je Spalte die unterste Palette auf den leeren
+## Greifplatz, alles Übrige bleibt als Reserve darüber. Verloren geht nichts.
+func _fill_store(store: Store, slots: Array, wares := []) -> void:
 	for index in mini(slots.size(), store.slots.size()):
 		if slots[index] != null:
 			store.put(_add_pallet(slots[index], store.slot_transform(index)), index)
+	if wares.size() == store.wares.size():
+		store.wares.assign(wares)
+		return
+	for column in Store.PER_LEVEL:
+		var above := store.reserve_above(column)
+		if store.slots[column] == null and above:
+			var pallet := above[0]
+			store.slots[pallet.rack_slot] = null
+			pallet.global_transform = store.slot_transform(column)
+			store.put(pallet, column)
 
 
 ## Holt nach, was es zur Zeit dieses Spielstands noch nicht gab: erst die Bodenreihen, dann die Regalware.

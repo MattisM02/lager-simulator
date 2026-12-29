@@ -21,6 +21,8 @@ func _start(staff := {}, shelves := true) -> void:
 	_game.weather._left = INF
 	await physics_frames(5)
 	_flow = _game.flow
+	# Diese Proben rechnen die Kette nach Zeit: Die Stapler des Personals bleiben stehen.
+	_game.staff.bodies = false
 	_game.progress.level = 20
 	_game.progress.owned.merge({&"gang": 1}, true)
 	_game.progress.owned.merge(staff, true)
