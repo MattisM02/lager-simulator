@@ -253,8 +253,8 @@ msgstr "Throttle"
 msgid "immer"
 msgstr "always"
 
-msgid "Umsehen, Zeiger"
-msgstr "Look, pointer"
+msgid "Umsehen, Karte"
+msgstr "Look, move map"
 
 msgid "rechter Stick"
 msgstr "right stick"
@@ -285,3 +285,9 @@ msgstr "Edge scrolling"
 
 msgid "Aus"
 msgstr "Off"
+
+msgid "Rad drücken"
+msgstr "Hold wheel"
+
+msgid "Karte schieben"
+msgstr "Move map"
