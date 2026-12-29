@@ -282,7 +282,7 @@ const HOLDS: Array[Dictionary] = [
 	{"id": &"kisten", "forms": ["obst"], "most": 99, "kg": 999.0, "wide": 1.0, "height": 0.95, "gap": 0.325, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.1, "sway": 1.6, "bob": 1.5},
 	{"id": &"kasten", "forms": ["kasten"], "most": 2, "kg": 45.0, "wide": 1.0, "height": 0.86, "gap": 0.24, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.05, "sway": 1.0, "bob": 1.2},
 	{"id": &"unterarme", "forms": ["sack"], "most": 2, "kg": 60.0, "wide": 1.0, "height": 1.04, "gap": 0.2, "side": 0.0, "left": &"unten", "right": &"unten", "lean": 0.08, "sway": 0.8, "bob": 1.4},
-	{"id": &"locker", "forms": [], "most": 1, "kg": 7.0, "wide": 0.42, "height": 0.98, "gap": 0.26, "side": 0.12, "left": &"", "right": &"mitte", "lean": 0.0, "sway": 0.6, "bob": 0.7},
+	{"id": &"locker", "forms": [], "most": 1, "kg": 7.0, "wide": 0.42, "height": 1.04, "gap": 0.32, "side": 0.12, "left": &"", "right": &"mitte", "lean": 0.0, "sway": 0.6, "bob": 0.7},
 	{"id": &"seitlich", "forms": [], "most": 1, "kg": 20.0, "wide": 1.0, "height": 0.95, "gap": 0.24, "side": 0.0, "left": &"kante", "right": &"kante", "lean": 0.0, "sway": 0.8, "bob": 1.0},
 	{"id": &"gestapelt", "forms": [], "most": 4, "kg": 42.0, "wide": 1.0, "height": 0.94, "gap": 0.22, "side": 0.0, "left": &"unten", "right": &"seite", "lean": 0.04, "sway": 1.0, "bob": 1.1},
 	{"id": &"brust", "forms": [], "most": 999, "kg": 9999.0, "wide": 9.0, "height": 0.88, "gap": 0.19, "side": 0.0, "left": &"unten", "right": &"unten", "lean": 0.11, "sway": 1.8, "bob": 1.7},
