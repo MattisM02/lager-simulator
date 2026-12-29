@@ -1220,6 +1220,46 @@ func test_whole_guide_speaks_up_when_all_racks_are_full() -> void:
 	check(fresh.brings_bonus() and Guide.next_step(_game).get("text", "") != "Palette aufnehmen", "Abgesetzt, gleich wieder aufnehmen: %s" % Guide.next_step(_game))
 
 
+## Voller Wareneingang: Nach ein paar Paletten am Stück geht es zurück zum eigenen Auftrag, nach dem Packen darf wieder eingelagert werden.
+func test_whole_guide_returns_to_the_order_after_storing() -> void:
+	await _start(true)
+	for slot in _game.free_inbound_slots():
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = true
+	_player.enter(_vehicle("BT"))
+	await physics_frames(3)
+	check(Guide.next_step(_game).text == "Palette aufnehmen", "Zuerst wird eingelagert: %s" % Guide.next_step(_game))
+	for i in Balance.STORE_IN_ROW:
+		var stored := Pallet.create(&"gurken", 4)
+		_game.add_child(stored)
+		_game._reward_storing(stored)
+		stored.free()
+	check(Guide.next_step(_game).text == "Leere Palette aufnehmen", "Zurück zum Auftrag: %s" % Guide.next_step(_game))
+	var packing := Pallet.create()
+	_game.add_child(packing)
+	_player.packed.emit(packing)
+	check(Guide.next_step(_game).text == "Palette aufnehmen", "Danach geht es wieder ans Einlagern: %s" % Guide.next_step(_game))
+
+
+## Sind die Fächer voll, kauft der Einkäufer nur noch, was ein Auftrag braucht.
+func test_whole_restock_fits_the_free_shelves() -> void:
+	await _start(true)
+	_game.money = 1000000
+	_game.orders.clear()
+	for rack: Store in get_tree().get_nodes_in_group("stores"):
+		for index in rack.slots.size():
+			if rack.slots[index] == null:
+				rack.put(_game._add_pallet([&"aepfel"], rack.slot_transform(index)), index)
+	await physics_frames(2)
+	check(_game.shelf_room(&"regal") <= 0, "Noch %d Fächer frei" % _game.shelf_room(&"regal"))
+	_game._restock({})
+	check(_game._reserved.is_empty(), "Kauft Vorrat ohne freies Fach: %s" % [_game._reserved.values()])
+	var order := Order.new()
+	order.lines = {&"gurken": 8}
+	_game.orders.append(order)
+	_game._restock({})
+	check(&"gurken" in _game._reserved.values(), "Kauft nicht, was ein Auftrag braucht")
+
+
 ## Der Nachschub nimmt sich nie den letzten Platz: Bestellen von Hand muss immer gehen.
 func test_whole_restock_leaves_room_for_orders_by_hand() -> void:
 	await _start(true)

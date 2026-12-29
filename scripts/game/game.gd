@@ -260,6 +260,7 @@ func _ready() -> void:
 	parcels = Parcels.new(self)
 	add_child(parcels)
 	player.packed.connect(_show_packed)
+	player.packed.connect(func(_pallet: Pallet) -> void: player.stored_in_row = 0)
 	player.knows_series = progress.learned.has(&"folge")
 	player.series_learned.connect(func() -> void: progress.learned[&"folge"] = 0.0)
 	player.crate_hint = crate_hint
@@ -1062,9 +1063,27 @@ func _restock(there: Dictionary) -> void:
 	# Was am meisten fehlt, zuerst: Sonst nimmt die erste Ware im Katalog der letzten jeden freien Platz weg.
 	var goods := short.keys()
 	goods.sort_custom(func(one: StringName, other: StringName) -> bool: return short[one] > short[other])
+	# Vorrat nur, solange für alles, was schon wartet oder kommt, ein Fach frei ist.
+	var room := {&"regal": shelf_room(&"regal"), &"boden": shelf_room(&"boden")}
 	for good: StringName in goods:
+		var kind := Goods.store(good)
+		if good not in urgent and room[kind] <= 0:
+			continue
 		if placed.count(good) < most and money >= delivery_price(good) and free_inbound_slots().size() > (0 if good in urgent else Balance.INBOUND_SPARE):
 			order_goods(good, false)
+			room[kind] -= 1
+
+
+## Freie Fächer dieser Art, abzüglich der Paletten, die noch hineinsollen oder unterwegs sind.
+func shelf_room(kind: StringName) -> int:
+	var free := 0
+	for store: Store in get_tree().get_nodes_in_group("stores"):
+		if store.kind() == kind:
+			free += store.slots.count(null)
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		if pallet.brings_bonus() and not pallet.crates.is_empty() and Goods.store(pallet.crates[0]) == kind:
+			free -= 1
+	return free - _reserved.values().filter(func(good: StringName) -> bool: return Goods.all().has(good) and Goods.store(good) == kind).size()
 
 
 func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
@@ -1594,6 +1613,7 @@ func _show_storing_pay() -> void:
 
 func _reward_storing(pallet: Pallet) -> void:
 	pallet.fresh = false
+	player.stored_in_row += 1
 	var precise := pallet.missed <= PRECISE
 	var factor := tour_factor()
 	var amount := _tip(STORE_PAY * factor * (2.0 if precise else 1.0) * progress.variety.effect(&"store") * progress.practice_factor(pallet.carrier))
