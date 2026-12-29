@@ -525,7 +525,8 @@ func sun() -> Light3D:
 
 ## Steht jemand an dieser Stelle im Lager? Zweite Halle und Ladehof zählen dazu, Eingang, Büro und Parkplatz nicht.
 func in_warehouse(at: Vector3) -> bool:
-	if Entrance.covers(at) or at.y < Hall.YARD_Y - 0.5:
+	# Das Chefbüro steht in der Halle und überblickt sie: Dort darf geplant werden.
+	if Entrance.covers(at) and not Office.covers(at) or at.y < Hall.YARD_Y - 0.5:
 		return false
 	var floor := Rect2(Hall.WEST, Hall.NORTH - Balance.PLAN_YARD, Hall.EAST - Hall.WEST, Hall.MAX_SOUTH - Hall.NORTH + Balance.PLAN_YARD).grow(Balance.PLAN_AROUND)
 	var spot := Vector2(at.x, at.z)
