@@ -50,6 +50,9 @@ var _from_side := 1.0
 var _blocked := 0
 var _wedged := 0
 var _settling := 0
+## Wann ein Fahrzeug zuletzt festhing und wie oft kurz hintereinander.
+var _wedged_at := -1000
+var _tight := 0
 var _gets_on := 0
 var _walked := 0.0
 var _was := Vector3.INF
@@ -145,6 +148,8 @@ func _run() -> void:
 		for hit: Dictionary in _player.get_world_3d().direct_space_state.intersect_shape(query, 8):
 			print("  steckt in %s bei %s, Form %s" % [hit.collider, hit.collider.global_position, hit.shape])
 		print("  Tasten %s, Versuche %d, blockiert %d, warten %d, trägt %s, Griff %s" % [_held, _tries, _blocked, _wait, _player.carried.size(), _player.has_control()])
+		for each: Node3D in get_nodes_in_group("vehicles"):
+			print("  %s bei %s, Drehung %.2f" % [each.name, each.global_position, each.global_rotation.y])
 		print("steht bei %s, Drehung %.2f, Ziel %s, Weg %s, Anlauf fertig: %s" % [where.global_position, where.global_rotation.y, _goal, _path, _lined_up])
 	quit(0 if done else 1)
 
@@ -335,19 +340,20 @@ func _stack(step: Dictionary) -> void:
 			_settling += 1
 			_wait -= 1
 			return
-		_settling = 0
 	else:
 		_wait += 10
 	var ghost := _player.stacker
 	if ghost.pallet == pallet and _wait > 6 and (ghost.piece.at.distance_to(goal.at) < 0.06 or _tries > 6) and (ghost.verdict.state == Stack.GOOD or (_state_of(pallet, goal) != Stack.GOOD or _tries > 12) and ghost.can_put()) and _strong():
 		_wait = 0
 		_tries = 0
+		_settling = 0
 		_tap(_hud._prompt_key.text, 3)
 	elif _wait > 30:
 		if ghost.piece:
 			print("%5.1f s      sieht %s bei %s statt %s, Blick %s von %s: %s" % [_frame / 60.0, good, ghost.piece.at, goal.at, aim, pallet.to_local(_player.eye()), ghost.verdict])
 		_wait = 0
 		_tries += 1
+		_settling = 0
 
 
 ## Wohin der nächste Griff gehört: in die tiefste Lücke, die ihn gut trägt und nach der auch der Rest noch passt.
@@ -396,8 +402,10 @@ func _drive(step: Dictionary) -> void:
 		else:
 			_tap(_hud._waypoint._key.text, 3)
 		return
+	# Eine leere Palette, die in einer Ausgabe stand, wollte man eben mitnehmen und nicht wieder hinstellen.
+	var starting: bool = step.good != &"" and vehicle.load_pallet != null and vehicle.load_pallet.crates.is_empty()
 	# Unterwegs an einem fremden Tor vorbei: Dort setzt niemand ab.
-	if _strong() and not (step.sign == &"verladen" and not step.get("ready", false)):
+	if _strong() and not starting and not (step.sign == &"verladen" and not step.get("ready", false)):
 		if absf(vehicle.speed) > 0.05:
 			_move(&"brake")
 		else:
@@ -449,7 +457,10 @@ func _steer_to(point: Vector3, back: bool) -> void:
 	# Festgefahren oder das Ziel liegt hinter einem: ein Stück in die andere Richtung.
 	# Angestoßen: der Reihe nach probieren, was man am Steuer auch probierte.
 	if _stuck > 40:
-		_aside = 110
+		# Kurz hintereinander wieder fest: jedes Mal weiter weg, sonst pendelt er vor demselben Hindernis.
+		_tight = mini(_tight + 1, 6) if _frame - _wedged_at < 500 else 0
+		_wedged_at = _frame
+		_aside = 110 + 40 * _tight
 		_stuck = 0
 		_try += 1
 	_aside -= 1
@@ -478,7 +489,7 @@ func _look_to(at: Vector3, from := _player.rig.camera.global_position) -> void:
 
 
 func _stick(off: float) -> float:
-	return 0.0 if absf(off) < 0.03 else signf(off) * clampf(0.3 + absf(off), 0.0, 1.0)
+	return 0.0 if absf(off) < 0.03 else signf(off) * clampf(0.45 + absf(off) * 1.3, 0.0, 1.0)
 
 
 func _move(way: StringName, turn := &"") -> void:
