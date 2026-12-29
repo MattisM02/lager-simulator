@@ -28,6 +28,9 @@ const LONGER_WAY := 0.15
 ## Mehr Aufträge je Sekunde schafft das Personal nicht: Der Wareneingang steht voll, bis jemand einlagert.
 ## Gemessen mit tools/play_long.gd gerechnet, vier Läufe über fünf Stunden: ab vier Leuten im Schnitt 24 je Schicht.
 const SUPPLY := 24.0 / 600.0
+## So viel mehr schaffen je ein Staplerfahrer und ein BT-Fahrer zusammen: 14 s Handgriffe und 20 m hin und zurück mit 2,2 m/s
+## (Balance.FLOW_HANDLING, FLOW_SPEED) sind gut 32 s je Palette. Gerechnet, nicht vom Bot gemessen.
+const SUPPLY_PER_PAIR := 1.0 / 32.0
 ## So viele Paletten lagert man je eigenem Auftrag höchstens ein, sobald Leute mitpacken. Gemessen: 8 bis 9 je Schicht.
 const STORING_MOST := 3
 ## Was man sich neben den Ausbauten einmal anschafft: Preis und ab welcher Lagerstufe der Spieler daran denkt.
@@ -38,6 +41,8 @@ const EXTRAS: Array[Dictionary] = [
 ]
 ## So viele Minuten spart man höchstens auf einen neuen Bereich.
 const SAVES_FOR := 12.0
+## Diesen Teil der Kasse gibt man dabei trotzdem für Kleines aus.
+const SMALL_CHANGE := 0.15
 ## So viel länger dauert eine Palette mit der Hand-Ameise.
 const HAND_JACK := 1.35
 ## Wer an der knappsten Stelle hilft, in der Reihenfolge, in der man es versucht.
@@ -61,7 +66,7 @@ const HANDY := 0.3
 const HARDER := 0.85
 
 ## So viele verschiedene Aufträge, bevor sie sich wiederholen.
-const DRAWN := 150
+const DRAWN := 60
 
 var progress := Progress.new()
 var rng := RandomNumberGenerator.new()
@@ -76,6 +81,7 @@ var hours: Array[Dictionary] = []
 var own_orders := 0
 var own_pay := 0.0
 var wages := 0.0
+var _shopped := 0.0
 var staff_orders := 0
 
 var _type: Dictionary
@@ -376,8 +382,11 @@ func _truck(size := 1) -> float:
 ## Kommt eine Besonderheit, und gelingt sie? Je schwerer, desto seltener.
 func _quirk_pay(order: Order) -> float:
 	var result := 1.0
+	# Kühlaufträge zahlen mehr, sobald es die Kühle gibt (Order.mix).
+	if progress.count(&"kuehle") and rng.randf() < Balance.COOL_SHARE:
+		result = Balance.COOL_PAY
 	if progress.variety.dress_rare(order, progress.stat(&"own")):
-		return _rare_pay(order)
+		return result * _rare_pay(order)
 	var known := progress.variety.seen.keys()
 	progress.variety.dress(order, progress.stats[&"own"])
 	for id: StringName in progress.variety.seen.keys():
@@ -432,7 +441,7 @@ func _staff(span: float) -> void:
 		return
 	var pace: float = links.values().min()
 	_due += maxf(minf(span * pace * progress.variety.effect(&"staff") / progress.work_time(),
-			span * minf(1.0 / (progress.order_interval() * progress.variety.effect(&"interval")), SUPPLY * (float(trial.supply) if _has_trial else 1.0) * (float(STOWER.supply) if progress.count(&"einlagerer") else 1.0)) - 1.0), 0.0)
+			span * minf(1.0 / (progress.order_interval() * progress.variety.effect(&"interval")), _supply() * (float(trial.supply) if _has_trial else 1.0) * (float(STOWER.supply) if progress.count(&"einlagerer") else 1.0)) - 1.0), 0.0)
 	while _due >= 1.0:
 		_due -= 1.0
 		var order := _order()
@@ -466,11 +475,14 @@ func _shop() -> void:
 			_acquire(&"gang")
 		return
 	_shop_zones()
-	if _saves_up():
-		return
-	for i in 5:
-		var id := _wish()
-		if id == &"" or money < progress.price(id) * float(_type.save):
+	# Wer auf Großes spart, nimmt Kleines trotzdem mit.
+	var saving := _saves_up()
+	# Einen Ausbau je Minute, mindestens fünf je Auftrag: Wer länger packt, sitzt danach nicht auf vollem Konto.
+	var clicks := maxi(5, int((time - _shopped) / 60.0))
+	_shopped = time
+	for i in clicks:
+		var id := wish(progress, money * SMALL_CHANGE, _type.save, _seen, income_per_minute() / 60.0, _extras >= 2) if saving else _wish()
+		if id == &"" or money * (SMALL_CHANGE if saving else 1.0) < progress.price(id) * float(_type.save):
 			return
 		money -= progress.price(id)
 		progress.add(id)
@@ -566,3 +578,8 @@ func _note(id: String, kind: StringName) -> void:
 	if not _seen.has(id):
 		_seen[id] = true
 		news.append({"time": time, "id": id, "kind": kind})
+
+
+## Was in der Sekunde eingelagert wird: Lager und Transport wachsen nur zusammen.
+func _supply() -> float:
+	return SUPPLY + SUPPLY_PER_PAIR * mini(progress.count(&"fahrer_stapler"), progress.count(&"fahrer_bt"))
