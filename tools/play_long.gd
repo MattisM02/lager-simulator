@@ -29,6 +29,8 @@ var _begun := 0
 var _sold_out := 0
 var _hung := 0
 var _lowered := 0
+## Der Auftrag, an dem er gerade packt.
+var _doing: Order
 var _moved_at := 0
 var _stood := Vector3.INF
 var _shipped := 0
@@ -124,6 +126,7 @@ func _between_shifts() -> bool:
 			_begun = _clock
 			_moved_at = _clock
 			_goal = Vector3.INF
+			print("  Rekorde %s, Stempel %s" % [_game.progress.variety.records, _game.progress.variety.stamps])
 			print("TAG %d um %.3f h: %s" % [day.number, _clock / 216000.0, _game.progress.variety.today])
 		return false
 	if _off_since == 0:
@@ -160,6 +163,10 @@ func _turn() -> void:
 	if own > _shipped:
 		var span := (_clock - _begun) / 60.0
 		_spans.append(span)
+		if _doing:
+			print("EIGEN %.3f h %s, Aufwand %d, %d Packungen, %.0f s, Kunde %s, Besonderes %d, Grundlohn %d" % [_clock / 216000.0, _doing.kind(), _doing.effort(),
+					_doing.lines.values().reduce(func(sum: int, count: int) -> int: return sum + count, 0), span, _doing.rare, _doing.quirks.size(), _doing.reward])
+			_doing = null
 		_shipped = own
 		_fresh_start = true
 		var storing := _storing_time() if _fresh() else 0.0
@@ -196,7 +203,10 @@ func _turn() -> void:
 	if step.is_empty() or not (step.at as Vector3).is_finite() or mover.global_position.distance_to(_stood) > 2.0:
 		_stood = mover.global_position
 		_moved_at = _clock
-	if _clock - _begun > GIVE_UP and _player.vehicle == null:
+	var own_work := Guide.own_work(_game)
+	if own_work.get("order"):
+		_doing = own_work.order
+	if _clock - _begun > GIVE_UP * (2 if _doing and _doing.is_stacked() else 1) and _player.vehicle == null and step.get("sign", &"") not in DAY_SIGNS:
 		_hung += 1
 		print("AUFGEGEBEN %.3f h, Schritt %s" % [_clock / 216000.0, step.get("text", "-")])
 		var doing := Guide.own_work(_game)

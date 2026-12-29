@@ -170,7 +170,7 @@ msgid "je Lagerplatz zurück. Er muss leer sein."
 msgstr "back per storage spot. It must be empty."
 
 msgid "Belegte Lagerplätze"
-msgstr "Storage spots in use"
+msgstr "Occupied storage spots"
 
 msgid "BT zu weit weg"
 msgstr "Pallet jack too far away"

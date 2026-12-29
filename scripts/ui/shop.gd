@@ -135,8 +135,6 @@ func _init(game: Game) -> void:
 	var hint := Ui.row(head, 6)
 	_hint = hint
 	hint.size_flags_vertical = SIZE_SHRINK_CENTER
-	Ui.key(hint, "WASD")
-	Ui.label(hint, Ui.SMALL, Ui.MUTED).text = "Wählen"
 	Ui.key(hint, "E")
 	_hint_action = Ui.label(hint, Ui.SMALL, Ui.MUTED)
 	_hint_action.text = "Kaufen / halten"
