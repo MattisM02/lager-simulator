@@ -305,7 +305,7 @@ func _reckon() -> void:
 		_pause = roundi(_storing_time() / lazy * 60.0)
 	elif ready:
 		_owes = clampi(waiting - 4, 1, 3)
-		var span := Model.packing_time(_kind, now, _game.hall.open_zones.size() - Hall.START_ZONES.size())
+		var span := Model.packing_time(_kind, now, _game.progress.count(&"gang"))
 		_pack(ready[0], span)
 		_shipped = now.stat(&"own")
 		_spans.append(span)
