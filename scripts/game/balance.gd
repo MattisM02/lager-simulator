@@ -23,8 +23,7 @@ const REFILL_AT := 0.25
 const NEED_REFILL := Color(1.0, 0.62, 0.05, 0.95)
 const NEED_MISSING := Color(1.0, 0.16, 0.1, 0.95)
 ## Höhe der Regalböden. Dazwischen müssen eine volle Palette, der Holm und das Anheben passen.
-const RACK_LEVELS: Array[float] = [0.0, 2.3, 4.6]
-const EXTENSION_PRICE := 3000
+const RACK_LEVELS: Array[float] = [0.0, 2.3, 4.6, 6.9, 9.2]
 ## Volle Regalreihe: so viele Regale nebeneinander heben alle Erlöse um diesen Anteil.
 const ROW_GROUP := 4
 const ROW_BONUS := 0.02
@@ -362,6 +361,15 @@ const CLEAN_FACTOR := 1.2
 
 const WALK_SPEED := 4.5
 const JUMP_VELOCITY := 4.2
+## Mit Ware springt man flacher: so viel weniger je Kiste, höchstens JUMP_LOADED.
+const JUMP_PER_CRATE := 0.05
+const JUMP_LOADED := 0.25
+## Bewegung beim Springen, siehe Leap. Längen in m, Zeiten in s, Winkel in rad.
+## dip: Kniebeuge, push: so lange stößt man sich ab, tuck: Füße im Flug angezogen, reach: so früh strecken sich die Beine zum Boden,
+## soft_from: ab diesem Falltempo (m/s) federt man, depth: Tiefe je m/s darüber, give und rise: hinunter und wieder hoch.
+const LEAP := {"dip": 0.13, "push": 0.2, "tuck": 0.27, "tuck_run": 0.2, "split": 0.75, "reach": 0.24, "toes": 0.55,
+	"arms_back": 0.7, "arms_up": 1.7, "follow": 13.0, "sprint": 4.5,
+	"soft_from": 1.4, "depth": 0.05, "deepest": 0.36, "give": 0.1, "rise": 0.22, "camera": 0.35}
 ## So viele Kisten trägt man ohne Tragegurt, und so viele mehr mit jeder Stufe davon.
 const MAX_CARRIED := 4
 const CARRY_STEP := 2
@@ -494,6 +502,15 @@ const SPILL_DETOUR := 8.0
 const DIRT_RETURNS := 0.02
 ## So schnell heben und senken die Gabeln.
 const FORK_SPEED := 0.75
+## Stapler: höchster Hub (m) und so viel Luft bleibt darüber bis unters Dach, für eine volle Palette.
+const FORK_TOP := 9.5
+const FORK_AIR := 2.3
+## Auf langen Hüben wird die Gabel des Staplers schneller: Endtempo (m/s), Anlauf (m/s²), erst nach so viel Sekunden Taste.
+## Kurz vor der gewählten Ebene bremst sie wieder ab: höchstens Restweg mal FORK_EASE, nie langsamer als FORK_SPEED.
+const FORK_FAST := 1.8
+const FORK_GAIN := 1.6
+const FORK_FINE := 0.5
+const FORK_EASE := 2.4
 
 # --- Ausbauten ---
 
@@ -749,6 +766,58 @@ const CALL_TRIES := 4
 
 ## Sekunden je Auftrag für jemanden ohne Schulung.
 const WORK_TIME := 80.0
+## Gehtempo ohne Eile (m/s), mit Ware in der Hand der Anteil davon, und um so viel geht jeder anders als der andere.
+const CREW_WALK := 1.45
+const CREW_LADEN := 0.9
+const CREW_OWN_PACE := 0.07
+## Schneller geht im Team niemand (m/s).
+const CREW_HURRY := 2.3
+## So kommt man in Gang (m/s²), und so schnell dreht man sich höchstens (rad/s).
+const CREW_START := 4.0
+const CREW_TURN := 4.2
+## Halbe Breite des Körpers beim Gehen (Meter), und ab diesem Abstand zur Ecke geht es schon in den nächsten Abschnitt.
+const CREW_BODY := 0.23
+const CREW_CORNER := 0.5
+## Fahrzeuge: ab dieser Entfernung im Blick (Meter), so viel Abstand hält man, so schnell springt man weg (m/s, m/s²).
+const CREW_SEES := 6.0
+const CREW_CLEARANCE := 0.3
+const CREW_DODGE := 3.0
+const CREW_DODGE_START := 14.0
+## Umwege: So viel länger zählt ein Meter neben Regal oder Wand und einer dort, wo etwas im Weg steht.
+const CREW_WALL_DETOUR := 1.8
+const CREW_BLOCK_DETOUR := 40.0
+## So viel länger als die Luftlinie ist ein Weg im Schnitt.
+const CREW_DETOUR := 1.25
+## So oft sucht man einen anderen Weg, bevor man sich mit dem Platz begnügt.
+const CREW_TRIES := 4
+## Sekunden für hinlangen, anheben, absetzen, loslassen, nach Grip.Phase.
+const CREW_GRIP: Array[float] = [1.0, 0.45, 0.55, 0.6, 0.25]
+## So weit auseinander (m) greifen die Hände höchstens.
+const CREW_SPAN := 0.62
+## So nah (m) tritt man an eine Palette heran, von ihrem Rand.
+const CREW_BESIDE := 0.36
+## Bis zu dieser Höhe (m) nimmt man Ware von Hand, darüber braucht es den Stapler.
+const CREW_REACH := 0.5
+## Geübte gehen höchstens so viel schneller.
+const CREW_BRISK := 1.25
+## Ab so viel Zeit auf einmal (s) wird vorgespult statt gegangen.
+const CREW_SKIPS := 1.0
+## Unter dieser Nummer melden sich BT-Fahrer bei der Kette (Flow), damit sie niemand mit Packern verwechselt.
+const HAULER_NUMBER := 1000
+## So schnell geht das Personal beim Wenden um die Deichsel (m/s).
+const CREW_AT_THE_DRAWBAR := 2.0
+## So lange überlegt jemand, wenn es nicht weitergeht (s).
+const CREW_THINKS := 1.0
+## Auf- und Absteigen (s).
+const CREW_CLIMB := 0.6
+## Fahren: pace = Teil des Höchsttempos, turn = Grad/s, ahead = so weit voraus (m) zielt man in die Kurve, patience = Sekunden
+## vor einem Hindernis bis zum nächsten Weg, tries = so viele Wege, bis man aufgibt,
+## wedged = so lange probiert er zu drehen, bevor er sich Platz verschafft, jam = nach so vielen Sekunden Stillstand lassen sich Kollegen gegenseitig durch.
+const CREW_DRIVE := {"pace": 0.75, "turn": 95.0, "ahead": 0.7, "patience": 2.0, "tries": 12, "jam": 15.0, "wedged": 0.4}
+## So viel später als der Vordermann geht jeder nach der Ansage oder zur Pause los (Sekunden).
+const CREW_STAGGER := 0.3
+## Näher als so viele Meter sieht man das Team auch von draußen, etwa durch die Glastür.
+const CREW_SEEN := 6.0
 ## Ab wie viel Erfahrung eine Arbeitskraft Stufe 2, 3, 4 … hat, und wie viel schneller jede Stufe macht.
 const SKILL_STEPS: Array[int] = [3, 8, 16, 28, 45, 70, 105, 155, 230]
 const SKILL_PACE := 0.08
@@ -920,9 +989,40 @@ const DAY_MORNING := 45.0
 const DAY_FIRST_ORDER := 4.0
 ## Taste so lange halten, um den Weg am Morgen oder zum Auto zu überspringen.
 const DAY_SKIP := 0.7
+
+# --- Rundgang mit Matze (scripts/day/tutorial.gd) ---
+
+## Hauptschalter: Führt er im ersten neuen Spiel durchs Lager?
+const TUTORIAL := true
+## Schwerpunkt am ersten Tag; die Ansage entfällt, solange er führt.
+const TUTORIAL_FOCUS := &"sorgfalt"
+## Zeitdruck im ersten Auftrag: Er eilt so viele Sekunden, ab da, wo man die Hand-Ameise nimmt. Geübte brauchen knapp die Hälfte.
+## Wer es nicht schafft, bekommt den gewöhnlichen Lohn, 0 = kein Zeitdruck.
+const TUTORIAL_TIME := 360.0
+## Sein Tempo in m/s: gemütlich vorneweg, wenn man ihm auf den Fersen ist (schneller als der Spieler geht), und wenn man ihn überholt hat.
+const TUTORIAL_PACE: Array[float] = [2.2, 5.2, 3.9]
+## Bei so vielen Metern Abstand geht er am schnellsten und ab so vielen gemütlich. So bleibt er vor einem und nie im Bild kleben.
+const TUTORIAL_LEAD := Vector2(2.6, 5.0)
+## So weit lässt er einen zurückfallen, bevor er stehen bleibt, und so nah muss man dann wieder heran sein.
+const TUTORIAL_GAP := Vector2(9.0, 6.0)
+## Sekunden ohne Fortschritt bis zum ersten Meckern, dann jedes Mal um so viel länger, höchstens so lang.
+const TUTORIAL_PATIENCE := Vector3(11.0, 1.35, 40.0)
+## Ab so vielen Metern ruft er einen zurück.
+const TUTORIAL_FAR := 20.0
+## Jeden wievielten Tag er später in der Kantine sitzt.
+const TUTORIAL_VISITS := 3
+## In die Planung von oben kommt man nur aus der Halle. So weit (m) um sie herum zählt noch dazu, im Norden der Ladehof.
+const PLAN_ONLY_IN_HALL := true
+const PLAN_AROUND := 2.5
+const PLAN_YARD := 16.0
 ## Tagesziel zur Ansage: so viel vom Vortag muss es werden, und so viel vom Verdienst des Tages gibt es dafür dazu.
 const DAY_GOAL_SHARE := 0.9
 const DAY_GOAL_BONUS := 0.1
+## Wette an der Pinnwand, ab diesem Tag: So viel vom Verdienst des Tages bringt sie, so viel kostet sie. So viele eigene Aufträge mindestens.
+const BET_FROM := 2
+const BET_WIN := 0.1
+const BET_LOSS := 0.05
+const BET_OWN := 3
 ## Zwischen diesen Uhrzeiten geht in die Kantine, wer gerade nichts zu tun hat.
 const DAY_LUNCH := Vector2(11 * 60 + 30, 12 * 60 + 15)
 ## Werfen: Bis x (m/s) übersteht eine Obstkiste jeden Aufprall, ab y keinen, dazwischen steigt die Gefahr gleichmäßig.

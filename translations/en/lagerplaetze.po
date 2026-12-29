@@ -13,13 +13,11 @@ msgstr "Saved game"
 msgid "Bodenreihe"
 msgstr "Floor row"
 
-
 msgid "die Bodenreihe"
 msgstr "the floor row"
 
 msgid "Hier ist eine Bodenreihe"
 msgstr "There is a floor row here"
-
 
 msgid "das Regal"
 msgstr "the rack"
@@ -95,9 +93,6 @@ msgstr "+½ price"
 
 msgid "je Lagerplatz zurück. Er muss leer sein."
 msgstr "back per storage spot. It must be empty."
-
-msgid "Baustelle"
-msgstr "Building site"
 
 msgid "Licht über den Reihen"
 msgstr "Lights above the rows"

@@ -11,12 +11,15 @@ func _init() -> void:
 		_take(good)
 
 
-## Neu ins Sortiment Gekommenes bekommt sein Bild, eines je Bild, damit nichts stockt.
+## Neu ins Sortiment Gekommenes bekommt sein Bild, zwei je Bild, damit nichts stockt.
 func _process(_delta: float) -> void:
+	var taken := 0
 	for good: StringName in Goods.listed() + Goods.locked().slice(0, PlanBar.PREVIEW):
 		if not goods.has(good):
 			_take(good)
-			return
+			taken += 1
+			if taken == 2:
+				return
 
 
 func _take(good: StringName) -> void:

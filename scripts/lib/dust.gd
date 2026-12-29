@@ -9,7 +9,7 @@ static var _mesh: QuadMesh
 static func puff(parent: Node, at: Vector3, size: Vector2, turn := 0.0, strength := 1.0) -> void:
 	var cloud := CPUParticles3D.new()
 	cloud.name = "Dust"
-	cloud.mesh = _quad()
+	cloud.mesh = quad()
 	cloud.amount = clampi(roundi((size.x + size.y) * 6.0), 28, 120)
 	cloud.one_shot = true
 	cloud.explosiveness = 0.95
@@ -43,7 +43,8 @@ static func puff(parent: Node, at: Vector3, size: Vector2, turn := 0.0, strength
 	cloud.emitting = true
 
 
-static func _quad() -> QuadMesh:
+## Weicher Fleck, der sich zur Kamera dreht; auch für Rauch.
+static func quad() -> QuadMesh:
 	if _mesh == null:
 		var look := StandardMaterial3D.new()
 		look.albedo_texture = _soft_cloud()

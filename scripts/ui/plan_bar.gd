@@ -410,9 +410,8 @@ func _init(game: Game, pictures: Pictures) -> void:
 	_tools[&"abriss"] = Tile.new("Abreißen", pictures.of(pictures.rack(red, red), side) if Goods.of(&"regal") else pictures.of(pictures.floor_row(Geo.material(red, 0.6)), Vector3(-0.9, 0.9, 1.0)), planner.select.bind(&"abriss"), true)
 	_tools[&"abriss"].show_sub("½ Preis zurück")
 	build.add_child(_tools[&"abriss"])
-	_hall = Tile.new("Halle +10 m", pictures.of(pictures.hall(), Vector3(0.5, 0.9, 0.9)), _ask_hall)
-	_hall.price = Game.EXTENSION_PRICE
-	_hall.show_sub(Ui.euro(_hall.price))
+	_hall = Tile.new("Halle erweitern", pictures.of(pictures.hall(), Vector3(0.5, 0.9, 0.9)), _ask_hall)
+	_hall.visible = false
 	build.add_child(_hall)
 
 	var vehicles := _shelf("Fahrzeuge")
@@ -641,16 +640,25 @@ func show_tool(tool: StringName, can_undo := false) -> void:
 func _ask_hall() -> void:
 	var asked := _hall_ask != null and _hall_ask.time_left > 0.0
 	_hall_ask = null
-	if asked or _game.money < Game.EXTENSION_PRICE or _game.hall.is_building or _game.hall.south >= Hall.MAX_SOUTH:
+	if asked or _game.money < _hall.price or _game.hall.is_building:
 		_game.extend_hall()
 	else:
 		_hall_ask = get_tree().create_timer(ASK_TIME, true, false, true)
 	_show_ask()
 
 
+## Der nächste Bereich, sobald er zu haben ist. Alle stehen im Hallenplan.
+func _price_hall() -> void:
+	var id := _game.next_area()
+	_hall.visible = id != &"" and _game.progress.is_open(id) and (full or _game.progress.goal > 0)
+	_hall.price = _game.progress.price(id) if id else 0
+	_hall.show_sub(Ui.euro(_hall.price))
+
+
 func _show_ask() -> void:
+	_price_hall()
 	var left := _hall_ask.time_left if _hall_ask else 0.0
-	_hall.show_sub("Nochmal: bauen" if left > 0.0 else Ui.euro(_hall.price))
+	_hall.show_sub("Bauen?" if left > 0.0 else Ui.euro(_hall.price))
 	_hall.show_countdown(left / ASK_TIME)
 
 
@@ -680,7 +688,7 @@ func _show_first_tools() -> void:
 	var fresh := _game.progress.goal == 0 and not full
 	for item: StringName in _tools:
 		(_tools[item] as Tile).visible = not fresh or item in FIRST_TOOLS
-	_hall.visible = not fresh
+	_price_hall()
 	_fit_goods()
 
 
@@ -715,10 +723,11 @@ func _benefit() -> Array[String]:
 			return [gain, "%s → %s" % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth))],
 					tr("Einkauf %s, Verkauf %s je Palette. %s") % [Ui.euro(roundi(cost)), Ui.euro(roundi(worth)), _rank_text(good)]]
 	if _pointed == _hall:
-		var left := roundi((Hall.MAX_SOUTH - _game.hall.south) / Hall.EXTENSION)
-		if left <= 0:
-			return ["", "volle Größe", "Die Halle ist schon so groß, wie es geht."]
-		return ["+10 m Halle", tr("noch %d×") % left, tr("Mehr Platz für Ware. Noch %d-mal möglich.") % left]
+		var zone := _game.hall.next_zone()
+		if zone == &"":
+			return ["", "alles offen", "Die Halle ist schon so groß, wie es geht."]
+		var left := Hall.ZONE_ORDER.filter(func(each: StringName) -> bool: return each not in _game.hall.open_zones).size()
+		return [tr("+ %s") % tr(Areas.TITLES[zone]), tr("noch %d×") % left, tr("Mehr Platz für Ware. Noch %d-mal möglich.") % left]
 	if _pointed == _tools[&"abriss"]:
 		return ["+½ Preis", "nur leere", "je Lagerplatz zurück. Er muss leer sein."]
 	var kind: Variant = _tools.find_key(_pointed)

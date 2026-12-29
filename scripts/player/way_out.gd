@@ -81,10 +81,10 @@ func _set_free() -> void:
 	var game := get_tree().get_first_node_in_group("game") as Game
 	if game == null:
 		return
-	var inside: Rect2 = game.hall.floor_rect().grow(-0.5)
+	var inside: Rect2 = game.hall.room_rect().grow(-0.5)
 	var start := _player.global_position
 	# Nur auf der Fläche: Oben im Büro und in den Räumen baut niemand etwas zu.
-	if start.y > 0.5 or not game.hall.floor_rect().has_point(Vector2(start.x, start.z)):
+	if start.y > 0.5 or not game.hall.room_rect().has_point(Vector2(start.x, start.z)):
 		return
 	for ring in range(1, int(Assist.SQUEEZE_FAR / 0.5) + 1):
 		for turn in ring * 6:

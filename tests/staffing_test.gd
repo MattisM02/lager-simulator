@@ -87,20 +87,20 @@ func test_who_waits_says_why() -> void:
 	_game.progress.owned[&"personal"] = 1
 	_game.progress.owned[&"fahrer_stapler"] = 1
 	_game.day.phase = Day.Phase.WORK
-	await physics_frames(40)
+	await physics_frames(120)
 	check(_person(&"personal").idle and _person(&"personal").waits == &"auftrag", "Ohne Auftrag: %s" % [_person(&"personal")])
 	check(_person(&"fahrer_stapler").idle and _person(&"fahrer_stapler").waits == &"auftrag", "Fahrer ohne Arbeit: %s" % [_person(&"fahrer_stapler")])
 	var order := Order.new()
 	order.lines = {&"aepfel": 9999}
 	_game.orders.append(order)
-	await physics_frames(40)
+	await physics_frames(120)
 	check(_person(&"personal").waits == &"ware" and _staff.posts()[1].idle == 1 and _staff.posts()[1].waits == &"ware", "Ohne Ware: %s" % [_person(&"personal")])
 	check(_staff.backlog(&"packen") == 1, "Offene Arbeit zählt nicht")
 	_game.orders.clear()
 	# Ohne Gerät steht der Fahrer, bis eines gekauft ist.
 	_staff.gear[&"stapler"] = 0
 	_staff._arrange()
-	await physics_frames(40)
+	await physics_frames(120)
 	check(_person(&"fahrer_stapler").waits == &"geraet" and not _person(&"fahrer_stapler").gear, "Ohne Gerät: %s" % [_person(&"fahrer_stapler")])
 	var money := _game.money
 	check(_staff.buy_gear(&"stapler") and _game.money == money - Balance.STAFF_GEAR[&"stapler"] and _person(&"fahrer_stapler").gear, "Gerät kaufen geht nicht")

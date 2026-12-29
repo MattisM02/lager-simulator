@@ -1,6 +1,6 @@
 class_name PauseMenu
 extends Control
-## Pause: drei Knöpfe, die Regler erst hinter „Einstellungen“, dort nach Reitern. Das Lager steht still, der Spielstand ist beim
+## Pause: vier Knöpfe, die Regler erst hinter „Einstellungen“, dort nach Reitern. Das Lager steht still, der Spielstand ist beim
 ## Öffnen gesichert. Eine neue Einstellung kommt in _init unter den passenden _tab, eine neue Gruppe über _section. Die Karte ist
 ## immer so hoch wie der längste Reiter, damit beim Wechseln nichts springt.
 ## Maus, Tastatur und Gamepad bedienen dieselbe Liste: erst die Zeilen der Seite, darunter ihre Knöpfe.
@@ -19,7 +19,7 @@ var _game: Game
 var _plain := false
 var _rows: Dictionary[StringName, SettingRow] = {}
 var _order: Array[StringName] = []
-## Seite 0 sind die drei Knöpfe, Seite 1 die Einstellungen, Seite 2 die Steuerung.
+## Seite 0 sind die vier Knöpfe, Seite 1 die Einstellungen, Seite 2 die Steuerung.
 var _page := 0
 var _middle: CenterContainer
 var _cards: Array[PanelContainer] = []
@@ -72,6 +72,7 @@ func _init(game: Game, plain := false) -> void:
 	Ui.label(main, Ui.HEADLINE, Ui.TEXT, Ui.BOLD).text = "Pause"
 	_button(main, 0, "Weiter", close)
 	_button(main, 0, "Einstellungen", _turn.bind(1))
+	_button(main, 0, "Rundgang mit Matze", _tour)
 	_button(main, 0, "Beenden", _quit)
 	_cards[1].custom_minimum_size.x = WIDTH
 	var lines := Ui.column(_cards[1], 2)
@@ -128,6 +129,15 @@ func _fit() -> void:
 	Ui.shrink(_middle, _cards[_page].get_combined_minimum_size(), size - Vector2(16, 16))
 
 
+## Startet ihn, wann man will, oder schickt Matze weg.
+func _tour() -> void:
+	close()
+	if _game.day.tour.is_on():
+		_game.day.tour.skip()
+	else:
+		_game.day.tour.repeat()
+
+
 func _exit_tree() -> void:
 	if is_open and not _plain:
 		get_tree().paused = false
@@ -138,6 +148,8 @@ func open() -> void:
 		return
 	is_open = true
 	visible = true
+	_page_buttons[0][2].text = "Rundgang beenden" if not _plain and _game.day.tour.is_on() else "Rundgang mit Matze"
+	_page_buttons[0][2].disabled = not _plain and not _game.day.tour.alone
 	for id in _order:
 		_rows[id].value = Settings.value(id)
 	for page in _tab_pages:

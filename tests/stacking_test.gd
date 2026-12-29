@@ -1207,7 +1207,7 @@ func _make_way(chance: int) -> String:
 		var goods: Array[StringName] = []
 		goods.resize(4)
 		goods.fill([&"aepfel", &"mehl", &"wasser"][rng.randi_range(0, 2)])
-		_game._add_pallet(goods, Transform3D(Basis.IDENTITY, Hall.inbound_slot(slot))).fresh = not tired
+		_game._add_pallet(goods, Hall.inbound_place(slot)).fresh = not tired
 	if rng.randf() < 0.5:
 		_player.enter(jack)
 	elif rng.randf() < 0.3:
@@ -1969,3 +1969,51 @@ func test_guide_digs_out_what_is_too_much() -> void:
 	_player.carry([&"wasser"])
 	step = Guide.next_step(_game)
 	check(step.get("key") == "put_down" and "zu viel" in str(step.text), "Dann daneben: %s" % step)
+
+
+## Das Schwerste fehlt ganz, der Wareneingang ist voll, das Leichtere steht schon unten bereit: Zu Fuß hieß es
+## „Gabelstapler holen und einlagern“, auf dem Stapler „absteigen und Mehl holen“, immer im Kreis (Startwert 2, Tag 3).
+func test_full_inbound_sends_the_forklift_to_store_not_back_to_the_floor() -> void:
+	await _start()
+	var order := _game.orders[0]
+	_game.orders.assign([order])
+	_game._order_timer = INF
+	order.rush = 0.0
+	order.quirks.clear()
+	order.helper = -1
+	order.lines = {&"wasser": 4, &"mehl": 10, &"chips": 2}
+	var heavy: StringName = Stack.in_order(order.lines)[0]
+	var light: StringName = Stack.in_order(order.lines)[1]
+	for pallet: Pallet in _group("pallets"):
+		if heavy in pallet.crates:
+			pallet.free()
+	var jack: Vehicle = _group("vehicles").filter(func(each: Vehicle) -> bool: return each is PalletJack)[0]
+	if jack.load_pallet:
+		jack.load_pallet.free()
+	var begun := Pallet.create(&"chips", 1)
+	begun.fresh = false
+	jack.grab(begun)
+	var fork: Forklift = _group("vehicles").filter(func(each: Vehicle) -> bool: return each is Forklift).front()
+	if fork == null:
+		fork = Forklift.new()
+		_game.add_child(fork)
+	for slot in _game.free_inbound_slots():
+		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Hall.inbound_place(slot)).fresh = true
+	var loose := Pallet.create(light, 30)
+	loose.fresh = false
+	_game.add_child(loose)
+	loose.global_position = _free_floor(&"boden")
+	_player.global_position = jack.global_position + Vector3(1.5, 0, 0)
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.text.begins_with("Wareneingang voll"), "Zu Fuß: %s" % step)
+	_player.enter(fork)
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.text == "Palette aufnehmen" and Guide._blocks_inbound(_game.get_tree().get_nodes_in_group("pallets").filter(
+			func(pallet: Pallet) -> bool: return pallet.global_position == step.at)[0]), "Auf dem Stapler: %s" % step)
+	loose.get_parent().remove_child(loose)
+	fork.grab(loose)
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.sign in [&"fach", &"abstellen"] and step.good == &"", "Mit Angebrochenem auf der Gabel: %s" % step)

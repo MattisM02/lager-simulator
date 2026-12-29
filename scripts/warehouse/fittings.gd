@@ -7,7 +7,6 @@ const LIST: Array[Dictionary] = [
 	{"id": &"racks", "level": 5, "name": "Licht über den Reihen"},
 	{"id": &"floor", "level": 6, "name": "Frisch versiegelter Boden"},
 	{"id": &"strips", "level": 9, "name": "Lichtbänder an den Säulen"},
-	{"id": &"banners", "level": 12, "name": "Firmenbanner"},
 	{"id": &"trophy", "level": 15, "name": "Die goldene Palette"},
 ]
 ## Platz an der Ostwand zwischen Leiter und Schrank.
@@ -15,28 +14,22 @@ const TROPHY := Vector3(22.95, 0, 0.3)
 
 var _game: Game
 var _parts := {}
-var _south := 0.0
+var _furnished := false
 var _shown_level := -1
-## Schwingen sich im Bild.
-var _swinging: Array[Node3D] = []
 var _prize: Node3D
 ## Alles über der Schnitthöhe blendet mit dem Dach aus.
 var _high: Array[GeometryInstance3D] = []
-var _time := 0.0
 
 
 func _init(game: Game) -> void:
 	name = "Fittings"
-	Store.lit = false
 	_game = game
 
 
 func _process(delta: float) -> void:
 	var level := _game.progress.level
-	if _south != _game.hall.south:
-		# Beim Ausbau kommen neue Felder dazu.
-		_south = _game.hall.south
-		_clear()
+	if not _furnished:
+		_furnished = true
 		_furnish(level)
 	elif level != _shown_level:
 		var before := _shown_level
@@ -48,14 +41,10 @@ func _process(delta: float) -> void:
 				_present(fitting.id)
 				_game.furnished.emit(fitting)
 	_shown_level = level
-	_time += delta
 	var open := _game.hall.openness()
 	for part in _high:
 		part.transparency = open
 		part.visible = open < 0.99
-	if open < 0.99:
-		for i in _swinging.size():
-			_swinging[i].rotation.x = 0.035 * sin(_time * 1.1 + i * 1.7)
 	if _prize:
 		_prize.rotation.y = wrapf(_prize.rotation.y + delta * 0.5, -PI, PI)
 
@@ -76,7 +65,6 @@ func _clear() -> void:
 	for part: Node3D in _parts.values():
 		part.queue_free()
 	_parts.clear()
-	_swinging.clear()
 	_high.clear()
 	_prize = null
 	_light_racks(false)
@@ -95,7 +83,6 @@ func _furnish(level: int) -> void:
 			&"floor": Hall.polish(1.0)
 			&"racks": _light_racks(true)
 			&"strips": _build_strips(root)
-			&"banners": _build_banners(root)
 			&"trophy": _build_trophy(root)
 
 
@@ -130,55 +117,22 @@ func _present(id: StringName) -> void:
 		tween.parallel().tween_property(part, "scale", Vector3.ONE, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-## Dachbinder mit ihren Säulen.
-func _beams() -> Array[float]:
-	var result: Array[float] = []
-	var z := Hall.NORTH + 9.0
-	while z < _south - 1.0:
-		result.append(z)
-		z += 9.0
-	return result
-
-
 func _build_strips(root: Node3D) -> void:
 	var glow := Geo.material(Color(1.0, 0.72, 0.28), 0.4, 0.0, 2.6)
 	var rail := Geo.material(Color(0.1, 0.11, 0.13), 0.5)
 	var low := Geo.new()
 	var high := Geo.new()
-	for z in _beams():
-		for x: float in [-8.0, 8.0]:
-			for side: float in [-1.0, 1.0]:
-				var face := x + side * 0.23
-				low.box(rail, Vector3(0.02, 1.14, 0.1), Vector3(face, 1.8, z))
-				low.box(glow, Vector3(0.03, 1.1, 0.045), Vector3(face, 1.8, z))
-				high.box(rail, Vector3(0.02, 1.74, 0.1), Vector3(face, 5.0, z))
-				high.box(glow, Vector3(0.03, 1.7, 0.045), Vector3(face, 5.0, z))
+	for at in Hall.columns():
+		for side: float in [-1.0, 1.0]:
+			var face := at.x + side * (Hall.COLUMN / 2 + 0.005)
+			low.box(rail, Vector3(0.02, 1.14, 0.1), Vector3(face, 1.8, at.y))
+			low.box(glow, Vector3(0.03, 1.1, 0.045), Vector3(face, 1.8, at.y))
+			high.box(rail, Vector3(0.02, 1.74, 0.1), Vector3(face, 5.0, at.y))
+			high.box(glow, Vector3(0.03, 1.7, 0.045), Vector3(face, 5.0, at.y))
 	var mesh := low.instance(root, "Low")
 	mesh.layers = Layers.INDOOR
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_raise(high.instance(root, "High"))
-
-
-func _build_banners(root: Node3D) -> void:
-	var colors: Array[Color] = [Site.color("sign"), Color(0.9, 0.42, 0.03)]
-	var pole := Geo.material(Color(0.7, 0.72, 0.75), 0.3, 0.8)
-	var index := 0
-	for z in _beams():
-		for x: float in [-16.0, -4.0, 4.0, 16.0]:
-			var hanger := Node3D.new()
-			hanger.position = Vector3(x, Hall.HEIGHT - 0.82, z)
-			root.add_child(hanger)
-			var geo := Geo.new()
-			var cloth := Geo.material(colors[index % 2], 0.95)
-			geo.rod(pole, 0.02, Vector3(-0.62, 0, 0), Vector3(0.62, 0, 0))
-			geo.rod(pole, 0.02, Vector3(-0.56, -1.75, 0), Vector3(0.56, -1.75, 0))
-			geo.box(cloth, Vector3(1.1, 1.75, 0.012), Vector3(0, -0.875, 0))
-			geo.box(Geo.material(Color(0.93, 0.93, 0.9), 0.95), Vector3(1.1, 0.07, 0.014), Vector3(0, -1.5, 0))
-			_raise(geo.instance(hanger, "Cloth"))
-			for face: float in [-1.0, 1.0]:
-				_raise(Geo.sign_text(hanger, "N", Vector3(0, -0.8, face * 0.014), Lettering.GROUND, Color.WHITE, 0.0 if face > 0.0 else 180.0))
-			_swinging.append(hanger)
-			index += 1
 
 
 func _build_trophy(root: Node3D) -> void:

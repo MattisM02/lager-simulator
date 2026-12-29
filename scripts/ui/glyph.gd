@@ -6,7 +6,7 @@ extends Control
 ## säße ein Hubwagen zu weit rechts, nach dem Schwerpunkt allein ragte seine Gabel heraus.
 
 ## Zeichen einer Reihe, die sich nur in einem Teil unterscheiden, bleiben liegen, sonst springt das Gleiche an ihnen.
-const STILL: Array[StringName] = [&"ebene1", &"ebene2", &"ebene3"]
+const STILL: Array[StringName] = [&"ebene1", &"ebene2", &"ebene3", &"ebene4", &"ebene5"]
 const LINE := 0.075
 ## So weit darf ein Zeichen für seine Mitte über das Quadrat hinaus.
 const SPILL := 0.05
@@ -251,14 +251,14 @@ func _shape() -> void:
 		&"senken":
 			_stroke([0.2, 0.16, 0.5, 0.46, 0.8, 0.16])
 			_stroke([0.2, 0.54, 0.5, 0.84, 0.8, 0.54])
-		&"ebene1", &"ebene2", &"ebene3":
-			# Regal mit drei Böden, der gemeinte ist dick.
-			_stroke([0.16, 0.08, 0.16, 0.92])
-			_stroke([0.84, 0.08, 0.84, 0.92])
-			for i in 3:
-				var floor_at := 0.82 - i * 0.29
-				if id == [&"ebene1", &"ebene2", &"ebene3"][i]:
-					_fill([0.16, floor_at - 0.1, 0.84, floor_at - 0.1, 0.84, floor_at + 0.1, 0.16, floor_at + 0.1])
+		&"ebene1", &"ebene2", &"ebene3", &"ebene4", &"ebene5":
+			# Regal mit fünf Böden, der gemeinte ist dick.
+			_stroke([0.16, 0.04, 0.16, 0.96])
+			_stroke([0.84, 0.04, 0.84, 0.96])
+			for i in 5:
+				var floor_at := 0.86 - i * 0.18
+				if id == STILL[i]:
+					_fill([0.16, floor_at - 0.075, 0.84, floor_at - 0.075, 0.84, floor_at + 0.075, 0.16, floor_at + 0.075])
 				else:
 					_stroke([0.16, floor_at, 0.84, floor_at])
 		&"drehen", &"rechtsrum", &"linksrum":

@@ -26,6 +26,7 @@ var _prompt_text: Label
 ## Bei der Gabel sagt ein Pfeil statt eines Satzes, wohin.
 var _prompt_arrow: Glyph
 var _aim: ForkAim
+var _outline := PalletOutline.new()
 var _pays := RegEx.create_from_string("\\+(€[\\d.,]+|[\\d.,]+( Mio\\.)? €)")
 var _prompt_shown := ""
 var _gauge: Gauge
@@ -60,6 +61,7 @@ func _ready() -> void:
 	add_child(pictures)
 
 	_aim = ForkAim.new()
+	add_child(_outline)
 	_root.add_child(_aim)
 	_waypoint = Waypoint.new(pictures.goods)
 	_root.add_child(_waypoint)
@@ -135,6 +137,9 @@ func _ready() -> void:
 	_meeting.toggled.connect(_update_menu)
 	_game.day.stepped.connect(_hear_day)
 	_game.day.board_used.connect(toggle_shop)
+	_game.day.zone_used.connect(func(id: StringName) -> void:
+		toggle_shop()
+		_shop.show_remedy(StringName("bereich:%s" % id)))
 	_game.day.trophies_used.connect(func() -> void:
 		toggle_shop()
 		_shop.show_milestones())
@@ -295,6 +300,7 @@ func _process(delta: float) -> void:
 	_status.quick.tick(delta, not menu and not _game.curtained and not (planning and Pad.active))
 	_status.fade(not planning and not menu, delta)
 	var task := player.vehicle.fork_task() if player.vehicle and not planning and not menu else {}
+	_outline.show_task(player.vehicle, task)
 	# Suchen, was in Reichweite liegt, kostet am meisten: Jedes zweite Bild genügt.
 	_ask = not _ask or player.vehicle != _asked_in
 	_asked_in = player.vehicle
@@ -323,7 +329,7 @@ func _process(delta: float) -> void:
 	_crosshair.visible = _crosshair.modulate.a > 0.0
 	var shown: Vehicle = null if planning else player.vehicle
 	if _game.warm_up:
-		shown = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max > 1.0).front()
+		shown = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max > 1.0).pop_front()
 	_gauge.show_vehicle(shown, _game.progress)
 	_gauge.rest(Rest.knows_the_job(_game.progress) and not _game.warm_up, delta)
 	_fork_view.warm = _game.warm_up
@@ -337,6 +343,7 @@ func _process(delta: float) -> void:
 	if not menu:
 		_tell_of_sprint(delta)
 	_signs.refresh(not planning and not menu and not arriving)
+	_waypoint.bubble = _game.day.tour.bubble()
 	_waypoint.tick(delta, player, _game.guide_on and aim.is_empty() and not planning and not menu and not arriving, [_status, _orders, _gauge, _fork_view, _day.clock, _day.hint, _signs])
 	if _plan.visible:
 		var planner: Planner = _game.get_node("Planner")
@@ -512,6 +519,9 @@ func _show_prompt(text: String, aim := {}) -> void:
 	else:
 		_prompt_text.text = text
 	_prompt_text.visible = _prompt_text.text != ""
+	# Ohne Taste braucht der Satz links so viel Luft wie rechts, sonst sitzt er nicht mittig.
+	var pill: StyleBox = _prompt.get_theme_stylebox("panel")
+	pill.content_margin_left = pill.content_margin_right if not _prompt_key.visible and not _prompt_arrow.visible else 8.0
 	# Grün, wenn der Handgriff Geld bringt und nichts dabei verschenkt wird.
 	Ui.tint(_prompt_text, Ui.MONEY if _pays.search(text) and not _game.player.unwanted else Ui.TEXT)
 

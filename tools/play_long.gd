@@ -130,7 +130,7 @@ func _open(progress: Dictionary) -> void:
 	_extras = 0
 	_begun = _clock
 	_shipped = now.stat(&"own")
-	_game.crew._grid.scan(_game.hall.floor_rect())
+	_game.crew._grid.scan(Hall.room_rect())
 	_mark = {"earned": now.stat(&"earned"), "own": now.stat(&"own"), "all": now.stat(&"shipped")}
 	_game.day.rides = false
 	_game.day.arrive()
@@ -305,7 +305,7 @@ func _reckon() -> void:
 		_pause = roundi(_storing_time() / lazy * 60.0)
 	elif ready:
 		_owes = clampi(waiting - 4, 1, 3)
-		var span := Model.packing_time(_kind, now, roundi((_game.hall.south - 12.0) / Hall.EXTENSION))
+		var span := Model.packing_time(_kind, now, _game.progress.count(&"gang"))
 		_pack(ready[0], span)
 		_shipped = now.stat(&"own")
 		_spans.append(span)
@@ -418,7 +418,7 @@ func _shop() -> void:
 		var id := String(Model.EXTRAS[_extras].id)
 		if id.begins_with("halle"):
 			# Andere Standorte beginnen mit größerer Halle: Dann gibt es weniger zu erweitern.
-			if _game.hall.south < Hall.MAX_SOUTH and not _game.extend_hall():
+			if _game.hall.next_zone() != &"" and not _game.extend_hall():
 				return
 		else:
 			_game.money -= int(Model.EXTRAS[_extras].price)

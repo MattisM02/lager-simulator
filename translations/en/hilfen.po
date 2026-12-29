@@ -169,9 +169,6 @@ msgstr "Pallet jack too far away"
 msgid "Ameise kommt nicht durch"
 msgstr "Pallet jack can't get through"
 
-msgid "Baustelle"
-msgstr "Building site"
-
 msgid "Licht über den Reihen"
 msgstr "Lights above the rows"
 

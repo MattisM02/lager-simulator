@@ -25,6 +25,7 @@ var _sign: Glyph
 var _part: Meter
 var hint: PanelContainer
 var _hold: Meter
+var _hint_text: Label
 var _shade: ColorRect
 var _card: PanelContainer
 var _title: Label
@@ -36,6 +37,9 @@ var _goal: PanelContainer
 var _goal_sign: CenterContainer
 var _goal_text: Label
 var _goal_pay: Label
+var _bet: PanelContainer
+var _bet_text: Label
+var _bet_pay: Label
 var _veil: ColorRect
 var _veil_text: Label
 var _waited := 0.0
@@ -106,7 +110,8 @@ func _build_clock() -> void:
 	var rows := Ui.column(hint, 5)
 	var row := Ui.row(rows, 7)
 	Ui.key(row, "skip_way")
-	Ui.label(row, Ui.SMALL, Ui.MUTED).text = "Abkürzen"
+	_hint_text = Ui.label(row, Ui.SMALL, Ui.MUTED)
+	_hint_text.text = "Abkürzen"
 	_hold = Meter.new(3)
 	rows.add_child(_hold)
 	hint.hide()
@@ -150,6 +155,12 @@ func _build_card() -> void:
 	_record_text = Ui.label(best, Ui.BODY, Ui.TEXT)
 	Ui.spring(best)
 	_record_pay = Ui.label(best, Ui.BODY, Ui.MONEY, Ui.BOLD)
+	_bet = Ui.panel(lines, Ui.box(Ui.RAISED, Ui.RADIUS_SMALL, 10))
+	var wager := Ui.row(_bet, 8)
+	wager.add_child(Glyph.new(&"worte", 22))
+	_bet_text = Ui.label(wager, Ui.BODY, Ui.TEXT)
+	Ui.spring(wager)
+	_bet_pay = Ui.label(wager, Ui.BODY, Ui.MONEY, Ui.BOLD)
 	_ride_line = Ui.panel(lines, Ui.box(Ui.RAISED, Ui.RADIUS_SMALL, 10))
 	var ride := Ui.row(_ride_line, 8)
 	ride.add_child(Glyph.new(&"auto", 22))
@@ -195,9 +206,14 @@ func tick(delta: float, quiet: bool) -> void:
 	var day := _game.day
 	_waited += delta
 	clock.visible = not quiet and drive == null and not is_open
-	hint.visible = drive != null and not quiet or not quiet and not is_open and day.running and day.phase in [Day.Phase.MORNING, Day.Phase.MEETING, Day.Phase.EVENING] \
+	hint.visible = drive != null and not quiet or not quiet and not is_open and day.running and day.can_skip() \
 			and _game.player.has_control() and not _veil.visible
 	if hint.visible:
+		# Bei der Arbeit hängen dort die Auftragskarten.
+		if drive == null:
+			var beside := day.is_working()
+			Ui.place(hint, PRESET_TOP_RIGHT, Rect2((-WIDTH - Ui.MARGIN) - (WIDTH + Ui.GAP if beside else 0.0), Ui.MARGIN if beside else BELOW, WIDTH, HEIGHT))
+		_hint_text.text = "Überspringen" if day.tour.is_on() and not drive else "Abkürzen"
 		_hold.show_value(drive.skipping if drive else day.skipping, false)
 	# Fünf-Minuten-Schritte: Eine Uhr, die jede Sekunde springt, macht nervös.
 	var text := Day.clock_text(floorf(day.minutes / 5.0) * 5.0)
@@ -242,6 +258,12 @@ func open(result: Dictionary) -> void:
 		_trend.text = tr("%s%d %% zu gestern") % ["+" if change >= 0 else "−", absi(change)]
 		Ui.tint(_trend, Ui.MONEY if change >= 0 else Ui.BAD)
 	_show_goal(result.get("goal", {}))
+	var bet: Dictionary = result.get("bet", {})
+	_bet.visible = not bet.is_empty()
+	if bet:
+		_bet_text.text = bet.text
+		_bet_pay.text = ("+" if bet.won else "") + Ui.euro(bet.pay)
+		Ui.tint(_bet_pay, Ui.MONEY if bet.won else Ui.BAD)
 	_show_record(result.get("record", {}))
 	_ride_line.visible = result.has("ride")
 	if result.has("ride"):

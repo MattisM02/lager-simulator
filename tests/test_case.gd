@@ -25,6 +25,8 @@ var starts_new := false
 
 
 func _hand_out_jack(game: Game) -> void:
+	game.hall.open_zone(&"gang_1")
+	game.hall.open_zone(&"obst")
 	for old in get_tree().get_nodes_in_group("vehicles"):
 		if old is HandJack and game.is_ancestor_of(old):
 			var jack := game.add_vehicle(PalletJack.new(), old.global_position, old.global_rotation.y)
