@@ -422,19 +422,20 @@ func _shop() -> void:
 
 ## Neues zuerst, sonst der Rat des Kaufberaters, dazwischen Handliches.
 func _wish() -> StringName:
-	return wish(progress, money, _type.save, _seen, income_per_minute() / 60.0)
+	return wish(progress, money, _type.save, _seen, income_per_minute() / 60.0, _extras >= 2)
 
 
+## Für den BT kauft niemand etwas, bevor er einen hat.
 ## Auch für den Bot, der dieselben Stunden wirklich spielt (tools/play_long.gd): Beide kaufen gleich ein.
-static func wish(progress: Progress, money: float, save: float, seen: Dictionary, per_second: float) -> StringName:
+static func wish(progress: Progress, money: float, save: float, seen: Dictionary, per_second: float, has_bt := true) -> StringName:
 	for id: StringName in Progress.UPGRADES:
-		if progress.is_open(id) and not seen.has("ausbau %s" % id) and progress.price(id) * save <= money:
+		if progress.is_open(id) and (has_bt or Balance.UPGRADES[id].area != &"bt") and not seen.has("ausbau %s" % id) and progress.price(id) * save <= money:
 			return id
 	# Was er bringt, sieht der Kaufberater nicht: Er rechnet, als käme immer genug herein.
 	if progress.is_open(&"einlagerer") and progress.price(&"einlagerer") * save <= money:
 		return &"einlagerer"
 	for id: StringName in [&"tragen", &"ameise_tempo", &"schuhe", &"stapler_hub", &"griff", &"stapler_tempo", &"ruf", &"serie", &"ameise_hub", &"rad_tempo", &"ansporn", &"sprint", &"ameise_kurve", &"stapler_last", &"bt_tempo", &"bt_hub", &"bt_zug"]:
-		if progress.is_open(id) and progress.price(id) <= money * HANDY:
+		if progress.is_open(id) and (has_bt or Balance.UPGRADES[id].area != &"bt") and progress.price(id) <= money * HANDY:
 			return id
 	return progress.best_buy(roundi(money), per_second)
 
