@@ -82,7 +82,6 @@ func _ready() -> void:
 	_place = _game.entrance
 	add_child(meeting)
 	add_child(incidents)
-	_place.hall_door.allowed = func() -> bool: return phase != Phase.MORNING
 	if _before.is_empty():
 		_count()
 
@@ -164,12 +163,12 @@ func resume() -> void:
 	_apply_focus()
 	match phase:
 		Phase.MEETING:
-			_put(Entrance.CLOCK, 0.0)
+			_put(Entrance.CLOCK, Entrance.CLOCK_YAW)
 		Phase.MORNING:
 			_game.player.dress(changed)
 			_put(Entrance.CAR_SPOT, Entrance.CAR_YAW)
 		Phase.EVENING:
-			_put(Entrance.CLOCK, 0.0)
+			_put(Entrance.CLOCK, Entrance.CLOCK_YAW)
 		Phase.HOME:
 			_next()
 
@@ -434,10 +433,13 @@ func _next() -> void:
 ## [Text zur Taste E, was dann geschieht] oder leer.
 func _at_hand() -> Array:
 	var player := _game.player
-	if not running or player.vehicle or _busy > 0.0:
+	if player.vehicle or _busy > 0.0:
 		return []
-	if _near(_place.front.global_position, REACH) and not _place.front.is_open() and _place.front.to_local(player.global_position).z > 0.0:
-		return ["E  Tür öffnen", func() -> void: _place.front.open(player.global_position)]
+	for door in _place.doors():
+		if door.reachable(player.global_position) and _faces(door.global_position):
+			return ["E  Tür öffnen", door.open.bind(player.global_position)]
+	if not running:
+		return []
 	if phase == Phase.MORNING and not changed:
 		for spot: Vector3 in [Entrance.MEN_LOCKER, Entrance.WOMEN_LOCKER]:
 			if _near(spot, REACH):
@@ -484,6 +486,12 @@ func upset(what: StringName) -> void:
 func _near(spot: Vector3, reach: float) -> bool:
 	var way := spot - _game.player.global_position
 	return absf(way.y) < 0.8 and Vector2(way.x, way.z).length() < reach
+
+
+## Schaut man ungefähr dorthin? Sonst ginge im Flur jede Tür vor, an der man vorbeikommt.
+func _faces(spot: Vector3) -> bool:
+	var way := spot - _game.player.global_position
+	return absf(angle_difference(_game.player.rig.yaw, atan2(-way.x, -way.z))) < 1.1
 
 
 func offer() -> String:

@@ -128,7 +128,7 @@ func _ready() -> void:
 	add_to_group("vehicles")
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
 	collision_layer = Layers.VEHICLE
-	collision_mask = Layers.SOLID
+	collision_mask = Layers.SOLID | Layers.WALKERS_ONLY
 	body = Node3D.new()
 	add_child(body)
 	fork = Node3D.new()
@@ -776,7 +776,7 @@ func _overlaps(shape: Shape3D, at: Transform3D) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = shape
 	query.transform = at
-	query.collision_mask = Layers.SOLID
+	query.collision_mask = Layers.SOLID | Layers.WALKERS_ONLY
 	query.exclude = [get_rid()]
 	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
