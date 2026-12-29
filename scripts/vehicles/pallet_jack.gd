@@ -54,9 +54,17 @@ func _build() -> void:
 	var steel := Wear.lacquer(Color(0.7, 0.71, 0.73), 0.85, {"reach": 0.4, "coat": 0.0})
 	var red := Geo.material(Color(0.75, 0.05, 0.04), 0.45)
 	var rubber := Wear.plastic(Color(0.04, 0.04, 0.045), 0.9, {"reach": 0.4, "soil": 2.0})
-	var hull := Geo.new()
-	hull.hull(yellow, [Vector2(-1.06, 0.35), Vector2(-1.09, 0.4), Vector2(-1.065, 0.7), Vector2(-0.97, 0.81), Vector2(-0.52, 0.81),
+	# Der Bug der Haube ist die Ladeklappe: dieselbe Form, an einer Fuge geteilt.
+	var bonnet := Geo.new()
+	bonnet.hull(yellow, [Vector2(-1.06, 0.35), Vector2(-1.09, 0.4), Vector2(-1.065, 0.7), Vector2(-0.97, 0.81), Vector2(-0.52, 0.81),
 			Vector2(-0.48, 0.76), Vector2(-0.48, 0.35)], 0.76, Vector3.ZERO, 0.06, 0.09)
+	var halves := ChargePort.split(bonnet, yellow, LID_Z, LID_GAP)
+	var lid := halves[0]
+	var hull := halves[1]
+	# Werkstoffe, die beide Teile ohnehin haben: So kostet die Fuge keinen Zeichenaufruf mehr.
+	var seal := Geo.material(Color(0.03, 0.03, 0.03), 0.9)
+	ChargePort.tray(lid, halves[0], yellow, dark, dark, LID_Z - LID_GAP / 2.0, Rect2(-0.29, 0.43, 0.58, 0.3), LID_Z - 0.04)
+	ChargePort.tray(hull, halves[1], yellow, seal, seal, LID_Z + LID_GAP / 2.0, Rect2(-0.31, 0.4, 0.62, 0.36), LID_Z + 0.135)
 	hull.hull(grey, [Vector2(-1.07, 0.04), Vector2(-1.13, 0.1), Vector2(-1.13, 0.31), Vector2(-1.09, 0.37), Vector2(-0.44, 0.37),
 			Vector2(-0.44, 0.04)], 0.8, Vector3.ZERO, 0.03, 0.1)
 	hull.box(dark, Vector3(0.6, 0.03, 0.34), Vector3(0, 0.81, -0.8), Vector3.ZERO, 0.01)
@@ -100,13 +108,14 @@ func _build() -> void:
 	screen = _display
 	board = _list
 	hull.box(steel, Vector3(0.14, 0.03, 0.03), Vector3(0.27, 1.335, -1.02), Vector3(-35, 0, 0), 0.006)
-	_details(hull, dark, steel, rubber)
+	_details(hull, lid, dark, steel, rubber)
 	# Lenksäule lehnt sich zum Fahrer.
 	hull.hull(dark, [Vector2(-0.96, 0.8), Vector2(-0.9, 0.9), Vector2(-0.7, 1.15), Vector2(-0.61, 1.13), Vector2(-0.68, 0.8)], 0.17, Vector3.ZERO, 0.03, 0.03)
 	hull.cylinder(rubber, 0.13, 0.1, Vector3(0, 0.13, -0.8), Vector3(0, 0, 90))
 	_stickers(hull)
 	Wear.dent(hull, DENTS)
 	hull.instance(body)
+	_build_port(lid)
 
 	_wheel = Node3D.new()
 	_wheel.position = Vector3(0, 1.15, -0.6)
@@ -144,7 +153,7 @@ func _stickers(hull: Geo) -> void:
 	Wear.sticker(hull, Geo.material(Color(0.95, 0.75, 0.05), 0.6), Vector2(0.08, 0.08), Vector3(-0.29, 0.62, 0.1975), Vector3(0, 0, 12), 0.5)
 
 
-func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> void:
+func _details(hull: Geo, lid: Geo, dark: Material, steel: Material, rubber: Material) -> void:
 	var seam := Geo.material(Color(0.03, 0.03, 0.03), 0.9)
 	var light := Geo.material(Color(1.0, 0.95, 0.85), 0.2, 0.0, 2.0)
 	var roller := Geo.material(Color(0.82, 0.74, 0.55), 0.5)
@@ -166,12 +175,12 @@ func _details(hull: Geo, dark: Material, steel: Material, rubber: Material) -> v
 			hull.box(warning if i % 2 == 0 else seam, Vector3(0.006, 0.035, 0.077), Vector3(side * 0.381, 0.125, -0.41 + i * 0.077))
 		hull.box(_tail_look, Vector3(0.05, 0.022, 0.008), Vector3(side * 0.32, 0.755, 0.196), Vector3.ZERO, 0.003)
 		# Schmale Scheinwerfer, die sich an den Ecken nach oben ziehen
-		hull.box(dark, Vector3(0.24, 0.07, 0.03), Vector3(side * 0.2, 0.715, -1.052), Vector3(-30, side * -6, side * 14), 0.012)
-		hull.box(light, Vector3(0.2, 0.036, 0.012), Vector3(side * 0.2, 0.722, -1.066), Vector3(-30, side * -6, side * 14), 0.006)
+		lid.box(dark, Vector3(0.24, 0.07, 0.03), Vector3(side * 0.2, 0.715, -1.052), Vector3(-30, side * -6, side * 14), 0.012)
+		lid.box(light, Vector3(0.2, 0.036, 0.012), Vector3(side * 0.2, 0.722, -1.066), Vector3(-30, side * -6, side * 14), 0.006)
 	# Plakette für den Akku
-	hull.cylinder(Geo.material(Color(0.86, 0.87, 0.88), 0.5), 0.075, 0.006, Vector3(0.2, 0.56, -1.079), Vector3(94.8, 0, 0), -1.0, 32)
-	VehiclePrint.put(hull, "liion", 0.145, Vector3(0.2, 0.56, -1.0845), Vector3(4.8, 180, 0))
-	VehiclePrint.put(hull, "nordhub_dunkel", 0.075, Vector3(-0.13, 0.47, -1.0895), Vector3(4.8, 180, 0))
+	lid.cylinder(Geo.material(Color(0.86, 0.87, 0.88), 0.5), 0.075, 0.006, Vector3(0.2, 0.56, -1.079), Vector3(94.8, 0, 0), -1.0, 32)
+	VehiclePrint.put(lid, "liion", 0.145, Vector3(0.2, 0.56, -1.0845), Vector3(4.8, 180, 0))
+	VehiclePrint.put(lid, "nordhub_dunkel", 0.075, Vector3(-0.13, 0.47, -1.0895), Vector3(4.8, 180, 0))
 	for i in 7:
 		hull.box(rubber, Vector3(0.68, 0.012, 0.02), Vector3(0, 0.164, -0.42 + i * 0.065))
 	hull.rod(steel, 0.014, Vector3(-0.3, 0.8, -0.98), Vector3(-0.3, 1.05, -0.98))
@@ -206,7 +215,7 @@ func _fittings(hull: Geo, dark: Material, steel: Material, rubber: Material) -> 
 		# Verschraubung der Rückwand und der Haube
 		for y: float in [0.28, 0.735]:
 			hull.cylinder(steel, 0.009, 0.008, Vector3(side * 0.355, y, 0.197), Vector3(90, 0, 0), -1.0, 6)
-		for z: float in [-0.98, -0.53]:
+		for z: float in [-0.95, -0.53]:
 			hull.cylinder(steel, 0.008, 0.008, Vector3(side * 0.381, 0.43, z), Vector3(0, 0, 90), -1.0, 6)
 	# Kabel vom Display am Halter hinab in die Haube
 	hull.hose(rubber, 0.005, [Vector3(-0.3, 1.04, -0.985), Vector3(-0.325, 0.99, -0.99), Vector3(-0.285, 0.92, -0.985), Vector3(-0.31, 0.84, -0.965), Vector3(-0.27, 0.8, -0.95)])
@@ -228,9 +237,67 @@ func _fittings(hull: Geo, dark: Material, steel: Material, rubber: Material) -> 
 	hull.cylinder(Geo.material(Color(0.86, 0.87, 0.88), 0.5), 0.03, 0.09, Vector3(-0.22, 0.868, -0.86), Vector3.ZERO, 0.036, 20)
 	hull.cylinder(rubber, 0.031, 0.002, Vector3(-0.22, 0.9135, -0.86), Vector3.ZERO, -1.0, 20)
 	hull.rod(chrome, 0.004, Vector3(0.12, 0.83, -0.94), Vector3(0.25, 0.83, -0.9), 8)
-	# Ladebuchse mit Klappe
-	hull.box(dark, Vector3(0.012, 0.09, 0.11), Vector3(0.384, 0.62, -0.92), Vector3.ZERO, 0.005)
-	hull.box(steel, Vector3(0.008, 0.012, 0.03), Vector3(0.391, 0.655, -0.92), Vector3.ZERO, 0.002)
+
+
+## Hier teilt sich die Haube, davor klappt sie auf.
+const LID_Z := -0.985
+const LID_GAP := 0.004
+const LID_HINGE := Vector3(0, 0.8, LID_Z)
+const SOCKET := Vector3(0.17, 0.555, -0.905)
+
+
+## Unter der Klappe: Batterie, Buchse mit ihren Leitungen und Ladeleuchte. Die Klappe hängt oben am Scharnier.
+func _build_port(lid: Geo) -> void:
+	port = ChargePort.new()
+	port.name = "ChargePort"
+	body.add_child(port)
+	port.lid.position = LID_HINGE
+	Wear.dent(lid, DENTS)
+	lid.instance(port.lid, "Lid").position = -LID_HINGE
+	var steel := Geo.material(Color(0.7, 0.71, 0.73), 0.35, 0.85)
+	var case := Geo.material(Color(0.24, 0.29, 0.36), 0.55)
+	var black := Geo.material(Color(0.04, 0.04, 0.045), 0.6)
+	var orange := Geo.material(Color(0.95, 0.36, 0.04), 0.5)
+	var red := Geo.material(Color(0.7, 0.05, 0.04), 0.5)
+	var inside := Geo.new()
+	inside.box(case, Vector3(0.34, 0.27, 0.09), Vector3(-0.12, 0.545, -0.895), Vector3.ZERO, 0.012)
+	inside.box(black, Vector3(0.342, 0.03, 0.092), Vector3(-0.12, 0.655, -0.895), Vector3.ZERO, 0.01)
+	VehiclePrint.put(inside, "liion", 0.11, Vector3(-0.17, 0.55, -0.9405), Vector3(0, 180, 0))
+	VehiclePrint.put(inside, "warnung_strom", 0.06, Vector3(-0.03, 0.55, -0.9405), Vector3(0, 180, 0))
+	# Rahmen der Buchse, vier Seiten um die Öffnung
+	for side: float in [-1.0, 1.0]:
+		inside.box(orange, Vector3(0.016, 0.082, 0.06), SOCKET + Vector3(side * 0.041, 0, 0.0), Vector3.ZERO, 0.004)
+		inside.box(orange, Vector3(0.066, 0.016, 0.06), SOCKET + Vector3(0, side * 0.033, 0.0), Vector3.ZERO, 0.004)
+		inside.hose(red if side < 0.0 else black, 0.008, [Vector3(-0.02 + side * 0.03, 0.665, -0.9), Vector3(0.03 + side * 0.02, 0.705, -0.905),
+				Vector3(0.12 + side * 0.012, 0.69, -0.895), Vector3(SOCKET.x + side * 0.015, 0.6, -0.885)])
+	inside.box(black, Vector3(0.07, 0.055, 0.01), SOCKET + Vector3(0, 0, 0.026))
+	inside.cylinder(port.lamp(), 0.009, 0.008, SOCKET + Vector3(0, 0.07, 0.015), Vector3(90, 0, 0), -1.0, 12)
+	# Gasdruckfeder-Halter und Scharniere
+	for side: float in [-1.0, 1.0]:
+		inside.cylinder(steel, 0.007, 0.07, LID_HINGE + Vector3(side * 0.2, -0.008, 0.006), Vector3(0, 0, 90), -1.0, 10)
+	inside.instance(port.inside, "Battery")
+	# Die Spitze des Steckers zeigt ins Gerät.
+	port.socket.position = SOCKET + Vector3(0, 0, 0.012)
+	port.socket.rotation.y = PI
+
+
+## Genauer als die Kollision: Das Kabel liegt auf der Haube, der Schürze und den Gabeln auf, nicht in der Luft darüber.
+func cable_blocks() -> Array[PowerCable.Block]:
+	if port == null:
+		return super.cable_blocks()
+	var result: Array[PowerCable.Block] = []
+	for box: Array in [
+		[body, Vector3(0, 0.205, -0.785), Vector3(0.8, 0.33, 0.69)],
+		[body, Vector3(0, 0.59, -0.665), Vector3(0.76, 0.44, 0.37)],
+		[body, Vector3(0, 0.11, -0.22), Vector3(0.76, 0.1, 0.5)],
+		[body, Vector3(0, 0.73, 0.15), Vector3(0.78, 1.36, 0.1)],
+		[body, Vector3(0, 0.97, -0.78), Vector3(0.17, 0.34, 0.33)],
+		[port.lid, Vector3(0, -0.215, -0.045), Vector3(0.74, 0.43, 0.09)],
+		[fork, Vector3(-0.19, 0.07, 0.86 + reach / 2.0), Vector3(0.16, 0.055, 1.28 + reach)],
+		[fork, Vector3(0.19, 0.07, 0.86 + reach / 2.0), Vector3(0.16, 0.055, 1.28 + reach)],
+	]:
+		result.append(PowerCable.Block.create(box[0], Transform3D(Basis.IDENTITY, box[1]), box[2]))
+	return result
 
 
 ## Klemmbrett: der Auftrag, der am besten zur Palette passt. Das Display wiederholt ihn nicht, es zeigt nur den laufenden

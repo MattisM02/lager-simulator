@@ -134,6 +134,8 @@ var _pressed_for := 0.0
 var _tilt := Vector2.ZERO
 var _tilt_velocity := Vector2.ZERO
 var sounds: VehicleSounds
+## Ladeklappe vorn; null = das Gerät hat (noch) keine.
+var port: ChargePort
 ## Wie stark die Reifen gerade rutschen, 0 bis 1.
 var slip := 0.0
 ## Taste erst wieder wirksam, wenn sie losgelassen wurde (sonst nimmt man sofort wieder auf).
@@ -304,6 +306,12 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 		var left := 1.0 - absf(speed / target)
 		speed = move_toward(speed, target, acceleration * drive_factor * lerpf(1.0, Balance.LOAD_START, heavy) * lerpf(0.35, 1.25, left) * delta)
 
+	if port and port.charger:
+		var held := port.leash(speed, _after(0.0, delta), self)
+		if held == 0.0 and absf(speed) > 0.05:
+			# Das Kabel ist straff: ein Ruck, und es steht.
+			_tilt_velocity.x += speed * 0.4
+		speed = held
 	var limit := minf(max_steer, atan(grip * slick * lerpf(1.0, Balance.LOAD_GRIP, heavy) * wheelbase / maxf(speed * speed, 0.01)))
 	var rate := steer_speed * (Balance.STEER_BACK if is_zero_approx(turn) or turn * steer < 0.0 else 1.0)
 	_turn_wheel(turn * limit, rate, delta)
@@ -705,6 +713,15 @@ func show_orders(_orders: Array[Order], _pay := Callable()) -> void:
 
 func _animate(_delta: float) -> void:
 	pass
+
+
+## Quader, auf denen ein Ladekabel aufliegt.
+func cable_blocks() -> Array[PowerCable.Block]:
+	var result: Array[PowerCable.Block] = []
+	for shape in _shapes:
+		if not shape.disabled and shape.shape is BoxShape3D:
+			result.append(PowerCable.Block.create(self, shape.transform, (shape.shape as BoxShape3D).size))
+	return result
 
 
 ## Wo Zettel und Bildschirme gerade im Bild stehen.
