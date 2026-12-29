@@ -11,6 +11,9 @@ const BADGE_FAR := 11.0
 const BADGE_FULL := 4.0
 const BADGE_SIZE := 0.13
 const STROLL := 1.4
+## Schneller geht niemand, auch nicht, wer spät dran ist (m/s), und so schnell kommt man in Gang (m/s²).
+const HURRY := Balance.CREW_HURRY
+const START := 5.0
 ## So viel Abstand halten zwei Leute, Mitte zu Mitte.
 const ROOM := 0.85
 ## Schnellster Seitschritt in m/s.
@@ -37,6 +40,8 @@ var goods: Array[StringName] = []
 ## Kisten auf der Palette]
 var _legs := []
 var _shown := 0.0
+## Anteil am Auftrag, bei dem der erste Abschnitt beginnt.
+var _first := 0.0
 var _home := PackedVector3Array()
 var _turn := 0.0
 var _walked := 0.0
@@ -71,6 +76,9 @@ var _spur: Label3D
 var pointed := false
 var _speech: Speech
 var _wait := 0.0
+var _speed := 0.0
+## Die Besprechung hat angefangen, während man noch unterwegs ist.
+var _late := false
 
 
 func _ready() -> void:
@@ -110,17 +118,23 @@ func _ready() -> void:
 func start(task: Order, stops: Array, trips: Array, seconds: float) -> void:
 	order = task
 	_aside = Vector3.ZERO
-	_shown = task.work
+	# Angefangenes geht da weiter, wo man gerade steht: Der Weg verteilt sich auf den Rest der Arbeit.
+	_shown = minf(task.work, 0.95)
+	var left := 1.0 - _shown
+	seconds *= left
+	_late = false
 	_home.clear()
 	var length := 0.0
+	trips[0][0] = position
 	for way: PackedVector3Array in trips:
 		for i in way.size() - 1:
 			length += way[i].distance_to(way[i + 1])
 	# Gehen in natürlichem Tempo, den Rest der Zeit wird gepackt. Reicht sie nicht, geht es schneller.
-	var walking := minf(length / 1.6 / seconds, 0.8) if length > 0.0 else 0.0
-	var packing := (1.0 - walking) / trips.size()
+	var walking := minf(length / 1.6 / seconds, 0.8) * left if length > 0.0 else 0.0
+	var packing := (left - walking) / trips.size()
 	_legs.clear()
-	var share := 0.0
+	var share := _shown
+	_first = share
 	var held := 0
 	var packed := 0
 	var good := &""
@@ -143,10 +157,12 @@ func heading() -> float:
 	return _turn
 
 
-func rest(way: PackedVector3Array) -> void:
+## Geht den Weg. wait: Sekunden bis zum ersten Schritt, damit nicht alle zugleich loslaufen.
+func rest(way: PackedVector3Array, wait := 0.0) -> void:
 	order = null
 	_aside = Vector3.ZERO
-	_wait = 0.0
+	_wait = wait
+	_late = false
 	_legs.clear()
 	_home = way
 	_in_meeting = false
@@ -161,12 +177,57 @@ func gather(path: PackedVector3Array, centre: Vector3, wait: float) -> void:
 	_in_meeting = true
 
 
-## Der Rest des Wegs entfällt.
+## Die anderen warten schon: gleich los und zügig.
+func hurry() -> void:
+	_wait = 0.0
+	_late = true
+
+
+## Steht sofort am Ende seines Wegs. Nur, wenn das niemand sehen kann, siehe Crew.is_seen.
 func arrive_now() -> void:
 	_wait = 0.0
 	if order == null and _home.size() > 1:
 		position = _home[-1]
 		_home = PackedVector3Array([position])
+
+
+func destination() -> Vector3:
+	return _home[-1] if _home else position
+
+
+## Wie weit es in diesem Bild geht: aus dem Stand langsam los, und wer in die andere Richtung schaut, dreht sich erst um.
+func _stride(to: Vector3, limit: float, delta: float) -> float:
+	var way := to - position
+	if Vector2(way.x, way.z).length() < 0.001:
+		return limit * delta
+	_turn = atan2(-way.x, -way.z)
+	var off := absf(angle_difference(rotation.y, _turn))
+	_speed = minf(minf(_speed + START * delta, limit), limit * clampf(1.3 - off / (PI * 0.6), 0.1, 1.0))
+	return _speed * delta
+
+
+## Rückt auf dem Weg des Auftrags vor, höchstens so weit, wie man in diesem Bild gehen kann.
+func _advance(to: float, delta: float) -> void:
+	var from := _first
+	var left := -1.0
+	for leg: Array in _legs:
+		var share: float = leg[0] - from
+		if _shown < leg[0] and share > 0.0:
+			var length: float = leg[1].distance_to(leg[2])
+			var end := minf(to, leg[0])
+			var walk := length * (end - _shown) / share
+			if walk > 0.0001:
+				if left < 0.0:
+					left = _stride(leg[2], HURRY * pace(), delta)
+				if walk > left:
+					_shown += left / length * share
+					return
+				left -= walk
+			_shown = end
+			if end >= to:
+				return
+		from = leg[0]
+	_shown = to
 
 
 ## Kurzer Satz über dem Kopf.
@@ -296,10 +357,14 @@ func work(delta: float, seconds: float) -> void:
 	var good := &""
 	var target: Variant = null
 	if order:
-		_shown += delta / seconds
-		if absf(_shown - order.work) > 0.03:
-			_shown = lerpf(_shown, order.work, 1.0 - exp(-4.0 * delta))
-		var from := 0.0
+		if _wait > 0.0:
+			_wait -= delta
+		else:
+			var goal := _shown + delta / seconds
+			if absf(goal - order.work) > 0.03:
+				goal = maxf(_shown, lerpf(goal, order.work, 1.0 - exp(-4.0 * delta)))
+			_advance(minf(goal, 1.0), delta)
+		var from := _first
 		for leg: Array in _legs:
 			if _shown <= leg[0] or leg == _legs[-1]:
 				var part := clampf((_shown - from) / maxf(leg[0] - from, 0.0001), 0.0, 1.0)
@@ -316,13 +381,15 @@ func work(delta: float, seconds: float) -> void:
 	elif _wait > 0.0:
 		_wait -= delta
 	elif _home.size() > 1:
-		position = position.move_toward(_home[1], STROLL * delta)
+		position = position.move_toward(_home[1], _stride(_home[1], HURRY if _late else STROLL, delta))
 		if position.is_equal_approx(_home[1]):
 			_home.remove_at(0)
 	var step := position - before
 	# Der Seitschritt gehört wieder dazu, siehe track().
 	position += _aside
 	var speed := step.length() / maxf(delta, 0.001)
+	if step.is_zero_approx():
+		_speed = 0.0
 	_walked += minf(step.length(), 0.5)
 	if _walked > 0.75:
 		_walked = 0.0

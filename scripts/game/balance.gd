@@ -374,6 +374,12 @@ const CALL_TRIES := 4
 
 ## Sekunden je Auftrag für jemanden ohne Schulung.
 const WORK_TIME := 80.0
+## Schneller geht im Team niemand (m/s).
+const CREW_HURRY := 2.6
+## So viel später als der Vordermann geht jeder nach der Ansage oder zur Pause los (Sekunden).
+const CREW_STAGGER := 0.3
+## Näher als so viele Meter sieht man das Team auch von draußen, etwa durch die Glastür.
+const CREW_SEEN := 6.0
 ## Ab wie viel Erfahrung eine Arbeitskraft Stufe 2, 3, 4 … hat, und wie viel schneller jede Stufe macht.
 const SKILL_STEPS: Array[int] = [3, 8, 16, 28, 45, 70, 105, 155, 230]
 const SKILL_PACE := 0.08

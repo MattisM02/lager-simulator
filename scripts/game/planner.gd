@@ -567,7 +567,8 @@ func _kept_free() -> Array[Array]:
 	var stack := Rect2(Hall.EMPTY_STACK.x - 0.9, Hall.EMPTY_STACK.z - 1.0, 1.8, 2.0)
 	var result: Array[Array] = [[Hall.INBOUND_AREA, "Wareneingang freihalten"], [stack, "Leere Paletten freihalten"], [Hall.CLEANING_AREA, "Reinigungsplatz freihalten"],
 			[Rect2(-2.5, Hall.NORTH, 5.0, 100.0), "Fahrweg freihalten"],
-			[Rect2(Hall.EAST - 2.0, Hall.EAST_DOOR - Hall.EAST_OPENING.x / 2, 2.0, Hall.EAST_OPENING.x), "Eingang freihalten"]]
+			[Rect2(Hall.EAST - 2.0, Hall.EAST_DOOR - Hall.EAST_OPENING.x / 2 - 2.0, 2.0, Hall.EAST_OPENING.x + 4.0), "Eingang freihalten"],
+			[Hall.BOSS_OFFICE, "Platz für das Chefbüro"]]
 	if _game.hall and _game.hall.has_aside:
 		result.append([Hall.ASIDE_AREA, "Leere Paletten freihalten"])
 	for lane in Hall.EXPRESS_LANE + 1:
@@ -590,6 +591,25 @@ func _show_zones(delta: float) -> void:
 		var look := zone.material_override as ShaderMaterial
 		look.set_shader_parameter("size", area.size)
 		look.set_shader_parameter("strength", _zones_shown)
+
+
+## Der nächste freie Platz, möglichst mit Gang davor. Ist alles voll, bleibt es bei at.
+func nearest_free(item: StringName, at: Vector3, yaw: float) -> Vector3:
+	var area: Rect2 = _game.hall.floor_rect()
+	var spots: Array[Vector3] = []
+	for x in range(ceili(area.position.x), floori(area.end.x) + 1):
+		for z in range(ceili(area.position.y), floori(area.end.y) + 1):
+			spots.append(Vector3(x, at.y, z))
+	spots.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(at) < b.distance_squared_to(at))
+	var tight := at
+	for spot in spots:
+		if problem(item, spot, yaw) != "":
+			continue
+		if tight_for(item, spot, yaw) == &"":
+			return spot
+		if tight == at:
+			tight = spot
+	return tight
 
 
 ## Warum hier nichts stehen kann, oder leer. moved: Regal, das hierher soll und sich nicht selbst im Weg ist.
