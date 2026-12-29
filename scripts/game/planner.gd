@@ -670,7 +670,7 @@ func tight_for(item: StringName, at: Vector3, yaw: float, moved: Store = null) -
 
 
 static func _needs(kind: StringName) -> float:
-	return Balance.RACK_AISLE if kind == &"regal" else Balance.JACK_AISLE
+	return Areas.AISLE_GAP if kind == &"regal" else Balance.JACK_AISLE
 
 
 ## Freie Breite vor der besseren der beiden Längsseiten: Eine reicht, Fächer gehen von vorn und hinten.
