@@ -39,6 +39,7 @@ const VIEWS := {
 	"buerotreppe": [Vector3(32.4, 2.65, -1.9), 12.0, 90.0, 75.0, false],
 	"treppe_ab": [Vector3(25.2, 5.6, -1.9), -22.0, -90.0, 75.0, false],
 	"hallenblick": [Vector3(12.0, 1.65, 6.0), 10.0, -90.0, 75.0, false],
+	"vorfaelle": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"fahrt": [Vector3.ZERO, 0.0, 0.0, 0.0, false],
 	"besprechung": [Vector3(0, 1.65, 0), -6.0, 90.0, 75.0, false],
 	"mittag": [Vector3(34.4, 2.65, 15.6), -8.0, -45.0, 80.0, false],
@@ -72,7 +73,7 @@ func _ride(game: Game, args: PackedStringArray) -> void:
 			dense.x = float(arg.get_slice("=", 1))
 		elif arg.begins_with("bis="):
 			dense.y = float(arg.get_slice("=", 1))
-	var offered := 0.0
+	var since := -1.0
 	var next := 0.5
 	var shot := 0
 	var worst := 0.0
@@ -82,8 +83,11 @@ func _ride(game: Game, args: PackedStringArray) -> void:
 		var route := view.drive._drive
 		var need := route.need()
 		view.drive.pedals = Vector2(1.0, clampf(need / 5.0, 0.0, 1.0) if need > 1.0 else 0.0)
-		offered = offered + 1.0 / 60.0 if route.offered() else 0.0
-		if offered > 1.2 and "ja" in args:
+		if route.offered() == null:
+			since = -1.0
+		elif since < 0.0:
+			since = route.seconds
+		if since >= 0.0 and route.seconds > since + 1.2 and "ja" in args:
 			view.drive.decide()
 		var start := Time.get_ticks_usec()
 		await process_frame
@@ -155,6 +159,10 @@ func _run() -> void:
 			await _ride(game, args)
 			camera.make_current()
 			continue
+		if name == "vorfaelle":
+			await _errands(game, args[0])
+			camera.make_current()
+			continue
 		if name == "mittag":
 			game.progress.owned[&"personal"] = 7
 			game.orders.clear()
@@ -188,3 +196,43 @@ func _run() -> void:
 		if view[4]:
 			RenderingServer.frame_pre_draw.disconnect(lift)
 	quit()
+
+
+## Jeder kleine Vorfall und das Mittagessen, so wie man davorsteht, mit allem auf dem Bildschirm.
+func _errands(game: Game, folder: String) -> void:
+	game.progress.owned[&"personal"] = 3
+	game.get_node("Hud").show()
+	game.day.running = true
+	game.day.number = 4
+	game.day.changed = true
+	game.player.dress(true)
+	game.day.open_shift(&"ernte", &"tempo")
+	game.player.rig.camera.make_current()
+	for i in 90:
+		await process_frame
+	var from := {&"besuch": Vector3(-1.3, 0, -0.9), &"lkw": Vector3(0.9, 0, 1.4), &"handschuh": Vector3(0.6, 0, 1.4), &"kaffee": Vector3(-1.6, 0, 0),
+			&"post": Vector3(-1.0, 0, -0.9), &"karte": Vector3(-1.0, 0, -0.5), &"hilfe": Vector3(1.0, 0, 1.2)}
+	var only := OS.get_cmdline_user_args().slice(2)
+	for id: StringName in Incidents.LIST.keys() + [&"mittag"]:
+		if only and String(id) not in only:
+			continue
+		var errand := game.day.incidents
+		errand.today = id if id != &"mittag" else &""
+		errand.step = -1
+		game.day.minutes = Incidents.starts(4) + 1.0 if id != &"mittag" else Balance.DAY_LUNCH.x + 2.0
+		await process_frame
+		await process_frame
+		var at := errand.place(Incidents.LIST[id].steps[0][0] if id != &"mittag" else &"theke")
+		var off: Vector3 = from.get(id, Vector3(-0.6, 0, 1.2))
+		game.player.global_position = at + off + Vector3.UP * 0.02
+		game.player.reset_physics_interpolation()
+		game.player.rig.yaw = atan2(off.x, off.z)
+		game.player.rig.pitch = -0.75 if id == &"handschuh" else -0.12
+		for i in 40:
+			await process_frame
+			if id == &"hilfe":
+				# Geht mit, bis das Bild steht.
+				game.player.global_position = errand.place(&"kollege") + off
+				game.player.reset_physics_interpolation()
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(folder.path_join("vorfall_%s.png" % id))

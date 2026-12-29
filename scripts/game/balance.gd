@@ -451,6 +451,8 @@ const DAY_GOAL_SHARE := 0.9
 const DAY_GOAL_BONUS := 0.1
 ## Zwischen diesen Uhrzeiten geht in die Kantine, wer gerade nichts zu tun hat.
 const DAY_LUNCH := Vector2(11 * 60 + 30, 12 * 60 + 15)
+## So laut ist es in der Kantine: sonst und zur Mittagszeit.
+const CANTEEN_LEVEL := Vector2(0.16, 0.5)
 ## Kleine Vorfälle (Incidents): Uhrzeiten, zu denen reihum einer beginnt, so viele Minuten wartet er, so lange
 ## wirkt er nach. Dank in Geld ist ein Teil vom Verdienst des Vortags.
 const INCIDENT_STARTS: Array[float] = [8 * 60.0, 13 * 60.0, 9 * 60.0 + 15]

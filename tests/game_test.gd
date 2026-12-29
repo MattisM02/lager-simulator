@@ -4174,8 +4174,8 @@ func test_whole_fruit_shows_its_outside() -> void:
 
 
 func test_whole_cars_are_rounded() -> void:
-	for shape in 3:
-		var car := Grounds.car(Color.RED, false, shape)
+	for shape: StringName in [&"klein", &"limousine", &"kombi"]:
+		var car := CarModel.body(shape)
 		var nose := 0.0
 		var waist := 0.0
 		var count := 0
@@ -4185,14 +4185,14 @@ func test_whole_cars_are_rounded() -> void:
 			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 			for j in points.size():
-				if points[j].z < -2.05:
+				if points[j].z < CarModel.length_of(shape) / -2 + 0.15:
 					nose = maxf(nose, absf(points[j].x))
 				elif absf(points[j].z) < 0.3 and points[j].y < 0.9:
 					waist = maxf(waist, absf(points[j].x))
 				if not is_equal_approx(normals[j].length(), 1.0):
-					check(false, "Kaputte Normale in Modell %d: %s" % [shape, normals[j]])
+					check(false, "Kaputte Normale in Modell %s: %s" % [shape, normals[j]])
 					return
-		check(nose < waist - 0.08, "Nase %d so breit wie die Türen: %.2f, %.2f" % [shape, nose, waist])
+		check(nose < waist - 0.08, "Nase %s so breit wie die Türen: %.2f, %.2f" % [shape, nose, waist])
 		check(count < 13000, "%d Dreiecke für ein Auto" % count)
 
 

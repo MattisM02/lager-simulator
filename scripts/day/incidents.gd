@@ -271,6 +271,8 @@ func _show() -> void:
 			_build_figure(place(now[0]))
 	if now.is_empty():
 		return
+	if _figure is Avatar:
+		(_figure as Avatar).update(null, 0.0, false, 0.0, false)
 	var at := place(now[0])
 	var member := _colleague() if now[0] == &"kollege" else null
 	_marker.global_position = at + Vector3.UP * (2.55 if _figure and LIST[today].has("person") or member else 1.5 if step > 0 or not LIST[today].has("thing") else 0.6)

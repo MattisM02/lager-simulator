@@ -30,6 +30,8 @@ const LANE := 1.75
 ## So lang ist ein Auto, und so viel Platz bleibt beim Anhalten.
 const CAR := 4.4
 const SPACE := 2.5
+## Was auf der Straße fährt, Häufiges öfter.
+const SORTS: Array[StringName] = [&"kombi", &"klein", &"limousine", &"klein", &"transporter", &"kombi", &"lkw"]
 ## So weit vor dem Ziel geht der Blinker an.
 const BLINK := 45.0
 
@@ -79,8 +81,11 @@ class Other:
 	## Fährt erst los, wenn man so weit gekommen ist; sonst wäre es längst über alle Berge.
 	var starts := 0.0
 
+	## Welches Auto (CarModel.KINDS)
+	var sort := &"kombi"
+
 	func length() -> float:
-		return 6.5 if kind == &"trecker" else CAR
+		return 6.5 if kind == &"trecker" else CarModel.length_of(sort)
 
 
 ## Eine Gelegenheit: from bis to steht sie zur Wahl, at ist die Stelle, um die es geht.
@@ -529,6 +534,7 @@ func _other(kind: StringName, place: float, want: float, look: int, leaves: floa
 	other.want = want
 	other.speed = want * 0.8
 	other.look = look
+	other.sort = SORTS[(look + int(place)) % SORTS.size()]
 	other.leaves = leaves
 	others.append(other)
 	return other

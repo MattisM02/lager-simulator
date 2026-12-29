@@ -28,11 +28,12 @@ static func build(scene: DriveScene, drive: Drive) -> void:
 	for chance in drive.chances:
 		match chance.kind:
 			&"feldweg":
-				var earth := Geo.textured("concrete", Color(0.42, 0.31, 0.19), 0.5)
+				# Ohne Glanz, sonst machte die tiefe Sonne eine helle Straße daraus.
+				var earth := scene._field(Color(0.42, 0.31, 0.19))
 				var side := DriveScene.LANE + Drive.TRACK_SIDE
 				scene._strip(earth, chance.from, chance.at + 24.0, side - 1.5, side + 1.5, 0.006)
 				for x: float in [-0.75, 0.75]:
-					scene._strip(Geo.textured("concrete", Color(0.27, 0.19, 0.11), 0.7), chance.from, chance.at + 24.0, side + x - 0.22, side + x + 0.22, 0.012)
+					scene._strip(scene._field(Color(0.25, 0.17, 0.1)), chance.from, chance.at + 24.0, side + x - 0.22, side + x + 0.22, 0.012)
 				# Auffahrt und Abfahrt überbrücken den Grünstreifen.
 				scene._strip(earth, chance.from, chance.from + 105.0, HALF - 0.1, side, 0.004)
 				scene._strip(earth, chance.at - 20.0, chance.at + 24.0, HALF - 0.1, side, 0.004)
@@ -42,8 +43,8 @@ static func build(scene: DriveScene, drive: Drive) -> void:
 			&"vorlassen":
 				var yaw := rad_to_deg(drive.spot(chance.at + 3.0).basis.get_euler().y)
 				var geo := Geo.new()
-				geo.box(Geo.asphalt(), Vector3(16.0, 0.02, 5.2), drive.spot(chance.at + 3.0, HALF + 7.9) * Vector3(0, 0.106, 0), Vector3(0, yaw, 0))
-				geo.box(Geo.material(Color(0.86, 0.86, 0.82), 0.8), Vector3(0.35, 0.02, 2.3), drive.spot(chance.at + 3.0, HALF + 2.3) * Vector3(0, 0.109, -1.2), Vector3(0, yaw, 0))
+				geo.box(Geo.asphalt(), Vector3(16.0, 0.02, 5.2), drive.spot(chance.at + 3.0, HALF + 7.8) * Vector3(0, 0.03, 0), Vector3(0, yaw, 0))
+				geo.box(Geo.material(Color(0.86, 0.86, 0.82), 0.8), Vector3(0.35, 0.02, 2.3), drive.spot(chance.at + 3.0, HALF + 2.3) * Vector3(0, 0.035, -1.2), Vector3(0, yaw, 0))
 				scene._instance(geo, &"Junction", false)
 
 
@@ -54,7 +55,7 @@ static func guest_at(drive: Drive, chance: Drive.Chance, share: float) -> Transf
 	var to := drive.spot(chance.at + 3.0, DriveScene.LANE)
 	var way := smoothstep(0.0, 1.0, share)
 	var place := from.origin.lerp(to.origin, way) + to.basis.z * sin(way * PI) * 1.1
-	return Transform3D(Basis(from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), way * way)), place + Vector3.UP * 0.1 * (1.0 - way))
+	return Transform3D(Basis(from.basis.get_rotation_quaternion().slerp(to.basis.get_rotation_quaternion(), way * way)), place + Vector3.UP * 0.04)
 
 
 static func _stand(scene: DriveScene, drive: Drive, chance: Drive.Chance) -> void:
@@ -93,6 +94,7 @@ static func _stand(scene: DriveScene, drive: Drive, chance: Drive.Chance) -> voi
 		seller.position = Vector3(0.5, 0, -0.75)
 		seller.rotation.y = PI
 		seller.dress(false)
+		scene.seller = seller
 	# Schild weit davor, damit man sich entscheiden kann, und noch einmal am Stand.
 	for spot: Array in [[drive.spot(chance.at - SIGN_AHEAD, HALF + 1.7), 0.0], [drive.spot(chance.at - 12.0, HALF + 4.9), 0.0]]:
 		_board(scene, spot[0], tone, String(Drive.STANDS[title].name))

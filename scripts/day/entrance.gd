@@ -105,6 +105,8 @@ var _fading: Array[GeometryInstance3D] = []
 var _lamps: Array[OmniLight3D] = []
 var _game: Game
 var _car: MeshInstance3D
+var _canteen: SoundMix.Loop
+var _canteen_level := Balance.CANTEEN_LEVEL.x
 var _lockers: Array[Node3D] = []
 var _hand: Node3D
 
@@ -130,15 +132,24 @@ func _ready() -> void:
 	upper.name = "Upper"
 	add_child(upper)
 	Office.new(self).build()
-	_hum(&"canteen", Vector3(37.0, FLOOR + 1.5, 13.0))
+	_canteen = _hum(&"canteen", Vector3(37.0, FLOOR + 1.5, 13.0), Balance.CANTEEN_LEVEL.x)
 	_hum(&"office", Vector3(28.0, Office.FLOOR + 1.5, 5.0))
 
 
 ## Gleichmäßiges Geräusch eines Raums.
-func _hum(id: StringName, at: Vector3) -> void:
+func _hum(id: StringName, at: Vector3, level := 1.0) -> SoundMix.Loop:
 	var player := Noises.loop(self, id)
 	player.position = at
-	Noises.set_level(player, 1.0)
+	Noises.set_level(player, level)
+	return player
+
+
+## Mittags ist die Kantine voll, sonst klappert höchstens mal jemand.
+func show_lunch(on: bool) -> void:
+	var want := Balance.CANTEEN_LEVEL.y if on else Balance.CANTEEN_LEVEL.x
+	if not is_equal_approx(_canteen_level, want):
+		_canteen_level = move_toward(_canteen_level, want, get_process_delta_time() * 0.2)
+		Noises.set_level(_canteen, _canteen_level)
 
 
 ## Ist man hier unter Dach? Der Bürotrakt zählt nicht, dort kommt man nicht hinein.
@@ -757,18 +768,16 @@ func _build_house() -> void:
 
 
 func _build_cars() -> void:
-	_car = MeshInstance3D.new()
-	_car.mesh = Grounds.car(Color(0.5, 0.09, 0.07), true, 1)
+	_car = CarModel.make(&"kombi", CarModel.COLORS[4])
 	_car.position = CAR
 	_car.rotation.y = -PI / 2
 	add_child(_car)
 	var shade := Geo.new()
-	var others := [[2, Color(0.75, 0.76, 0.76), 0], [3, Color(0.1, 0.16, 0.26), 2], [5, Color(0.28, 0.3, 0.3), 1]]
+	var others := [[2, 0, &"klein"], [3, 2, &"limousine"], [5, 1, &"kombi"]]
 	shade.sheet(Geo.shade(), Vector2(6.0, 3.0), CAR + Vector3(0, 0.006, 0), Vector3(-90, 0, 0))
 	_solid(Vector3(4.4, 1.4, 1.8), CAR + Vector3(0, 0.7, 0))
 	for entry: Array in others:
-		var parked := MeshInstance3D.new()
-		parked.mesh = Grounds.car(entry[1], true, entry[2])
+		var parked := CarModel.make(entry[2], CarModel.COLORS[entry[1]])
 		parked.position = Vector3(CAR.x + 0.1 * (entry[0] - 3), 0, CAR.z + entry[0] * BAY + 0.08)
 		parked.rotation.y = PI / 2 if entry[0] == 3 else -PI / 2
 		parked.layers = Layers.OUTDOOR

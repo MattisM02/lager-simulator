@@ -220,6 +220,7 @@ func _process(delta: float) -> void:
 				stepped.emit(&"feierabend")
 				_game.message.emit("Feierabend · Angefangenes noch fertig machen, dann ausstempeln")
 	_place.show_time(minutes)
+	_place.show_lunch(is_lunch())
 	_skip(delta)
 	_drift()
 

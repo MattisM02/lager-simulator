@@ -5,7 +5,7 @@ extends SceneTree
 
 const PLACES := {
 	"Parkplatz": Vector3(31.4, 0.02, 22.0), "Flur": Vector3(32.7, 1.02, 6.0), "Umkleide": Vector3(29.6, 1.02, 11.35), "Toilette": Vector3(35.5, 1.02, 1.2),
-	"Küche": Vector3(37.0, 1.02, 7.5), "Kantine": Vector3(37.2, 1.02, 12.0), "Büro oben": Vector3(26.5, 1.02, 3.6), "Halle": Vector3(0, 0.02, 6.0),
+	"Küche": Vector3(37.0, 1.02, 7.5), "Kantine": Vector3(37.2, 1.02, 12.0), "Büro oben": Vector3(26.5, 3.97, 5.6), "Halle": Vector3(0, 0.02, 6.0),
 }
 
 var _recorder: Node
@@ -62,6 +62,7 @@ func _run() -> void:
 		await process_frame
 	_mark("Ende")
 	_recorder.finish()
+	_recorder.set_process(false)
 	quit()
 
 
