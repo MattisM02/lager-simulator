@@ -12,6 +12,9 @@ var _enet := ENetConnection.new()
 var _late: Array[Array] = []
 ## Nummer -> ENetPacketPeer
 var _peers := {}
+## Nummer -> [still seit, höchstens so lange], in Sekunden. ENet selbst merkt es bis zu doppelt so spät.
+var _silent := {}
+var _polled := 0
 var _next := 1
 var _hosts := false
 var _open := false
@@ -53,6 +56,11 @@ func knock(address: String, port: int, data: PackedByteArray) -> void:
 
 
 func poll() -> void:
+	_take_in()
+	_watch_silence()
+
+
+func _take_in() -> void:
 	while _late and _late[0][0] <= Time.get_ticks_usec() / 1e6:
 		var letter: Array = _late.pop_front()
 		_send_now(letter[1], letter[2], letter[3])
@@ -72,6 +80,7 @@ func poll() -> void:
 				var id := _number(peer)
 				if id >= 0:
 					_peers.erase(id)
+					_silent.erase(id)
 					# Die letzten Worte gehen im Schließen leicht unter, dieses Zeichen reist mit.
 					ended = event[2] == GOODBYE
 					left.emit(id)
@@ -80,9 +89,27 @@ func poll() -> void:
 				got += data.size()
 				var id := _number(peer)
 				if id >= 0:
+					if _silent.has(id):
+						_silent[id][0] = 0.0
 					received.emit(id, data, SURE if event[3] == 0 else LATEST)
 			_:
 				return
+
+
+func _watch_silence() -> void:
+	var now := Time.get_ticks_msec()
+	# Hing das eigene Spiel, zählt das nicht als Stille der anderen.
+	var step := minf((now - _polled) / 1000.0, 0.25)
+	_polled = now
+	for id: int in _silent.keys():
+		if not _peers.has(id) or (_peers[id] as ENetPacketPeer).get_state() != ENetPacketPeer.STATE_CONNECTED:
+			continue
+		_silent[id][0] += step
+		if _silent[id][0] > _silent[id][1]:
+			(_peers[id] as ENetPacketPeer).reset()
+			_peers.erase(id)
+			_silent.erase(id)
+			left.emit(id)
 
 
 func _number(peer: ENetPacketPeer) -> int:
@@ -138,4 +165,5 @@ func origin(peer: int) -> String:
 
 func allow_silence(peer: int, seconds: float) -> void:
 	if _peers.has(peer):
+		_silent[peer] = [0.0, seconds]
 		(_peers[peer] as ENetPacketPeer).set_timeout(0, int(seconds * 1000), int(seconds * 1000))

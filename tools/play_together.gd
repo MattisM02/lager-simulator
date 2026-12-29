@@ -36,6 +36,8 @@ func _run() -> void:
 		printerr("Kein eigener Ordner: %s" % OS.get_user_data_dir())
 		quit(2)
 		return
+	# Der Stand der letzten Probe; dieser Ordner gehört nur diesem Werkzeug.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE_PATH))
 	NetSession.local = true
 	NetSession.name_path = ""
 	TitleMenu.skip = true
@@ -54,7 +56,8 @@ func _run() -> void:
 
 func _start_both(args: PackedStringArray) -> void:
 	DirAccess.make_dir_recursive_absolute(_net_folder)
-	DirAccess.remove_absolute(_net_folder.path_join("code.txt"))
+	for old: String in ["code.txt", "bereit.txt", "stand.txt", "gesehen.txt"]:
+		DirAccess.remove_absolute(_net_folder.path_join(old))
 	var pids := {}
 	for role: String in ["host", "gast"]:
 		var home := _net_folder.path_join(HOME).path_join(role)
@@ -76,10 +79,12 @@ func _start_both(args: PackedStringArray) -> void:
 			OS.kill(pids[role])
 			print("%s: hängt" % role)
 			bad = true
-		elif OS.get_process_exit_code(pids[role]) != 0:
+		var told := FileAccess.get_file_as_string(_net_folder.path_join(role + ".log"))
+		# Nicht der Rückgabewert: Der Gast der kurzen Probe stürzt mit Absicht ab.
+		if "FERTIG gut" not in told or "SCRIPT ERROR" in told:
 			bad = true
 		print("--- %s" % role)
-		print(FileAccess.get_file_as_string(_net_folder.path_join(role + ".log")))
+		print(told)
 	print("PAAR %s" % ("schlecht" if bad else "gut"))
 	quit(1 if bad else 0)
 
@@ -155,11 +160,15 @@ func _play_host() -> void:
 		var from := jack.global_position if jack else Vector3.ZERO
 		_expect(await _wait_for(func() -> bool: return jack and jack.global_position.distance_to(from) > 1.0), "Fahrzeug des Gasts fährt auch hier")
 		# Der Gast stürzt mitten in der Fahrt ab.
-		_expect(await _wait_for(func() -> bool: return session.people.size() == 1, 15), "Abbruch bemerkt")
+		var silent := Time.get_ticks_msec()
+		_expect(await _wait_for(func() -> bool: return session.people.size() == 1, NetRules.SILENCE + 4.0), "Abbruch bemerkt")
+		print("nach %.1f s" % ((Time.get_ticks_msec() - silent) / 1000.0))
 		_expect(jack and jack.driver == null and root.find_children("Mitspieler*", "", true, false).filter(func(node: Node) -> bool: return not node.is_queued_for_deletion()).is_empty(), "Fahrzeug frei, Figur weg")
 		_game.save_game()
 		_expect(FileAccess.file_exists(Game.SAVE_PATH), "Spielstand des Hosts geschrieben")
 		return
+	# Lädt der Gast langsam, packte der Host sonst allein.
+	await _wait_for(func() -> bool: return FileAccess.file_exists(_net_folder.path_join("bereit.txt")), 60)
 	var began := Time.get_ticks_msec()
 	var walked := 0.0
 	var last := guest.global_position
@@ -185,7 +194,7 @@ func _play_host() -> void:
 	var out := FileAccess.open(_net_folder.path_join("stand.txt"), FileAccess.WRITE)
 	out.store_string("%s|%d" % [_state(), _pay])
 	out.close()
-	await create_timer(3.0).timeout
+	await _wait_for(func() -> bool: return FileAccess.file_exists(_net_folder.path_join("gesehen.txt")))
 	session.leave()
 	await create_timer(1.0).timeout
 
@@ -205,6 +214,7 @@ func _play_guest() -> void:
 	if _short:
 		await _short_guest()
 		return
+	FileAccess.open(_net_folder.path_join("bereit.txt"), FileAccess.WRITE).close()
 	var began := Time.get_ticks_msec()
 	var most := 0
 	while Time.get_ticks_msec() - began < 370000 and is_instance_valid(session) and is_instance_valid(_game) and _game.progress.stat(&"shipped") < 1:
@@ -230,6 +240,7 @@ func _play_guest() -> void:
 	var told := FileAccess.get_file_as_string(file).split("|")
 	_expect(told[0] == _state(), "Beide Welten sind gleich")
 	_expect(absi(int(told[1]) - _pay) <= 5, "Gleicher Lohn angezeigt: %s und %d" % [told[1], _pay])
+	FileAccess.open(_net_folder.path_join("gesehen.txt"), FileAccess.WRITE).close()
 	_expect(await _wait_for(func() -> bool: return NetSession.current == null, 15), "Ende der Runde bemerkt")
 	_expect(NetSession.notice == NetSession.REASONS[&"ende"], "Meldung: %s" % NetSession.notice)
 	_expect(not FileAccess.file_exists(Game.SAVE_PATH), "Kein Spielstand beim Gast")

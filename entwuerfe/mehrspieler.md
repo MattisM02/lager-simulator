@@ -29,6 +29,9 @@ Wo der Zustand liegt und was am einen Spieler hing.
 5. Packspiel und Einsturz, geworfene Kisten.
 6. Belohnung je Person, Schwierigkeit nach Spielerzahl.
 
+## Offen beim nächsten Hereinholen von testversion
+- Westen und Helme mit Nummer aus dem Grafik-Zweig: in `RemotePlayer.equip` nach jedem `equip()` `_avatar.mark_player(nummer)`, Namensschild und Liste mit `PlayerLook.of(nummer).vest`. `NetRules.COLORS` entfällt.
+
 ## Übers Internet: drei Wege
 Im lokalen Netz reicht der Code allein. Draußen muss jemand den Code kennen und beiden die Adresse nennen, und viele Router lassen eine direkte Verbindung nicht zu. Preise nachgesehen am 28.12.2026.
 

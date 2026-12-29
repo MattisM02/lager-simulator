@@ -156,7 +156,7 @@ Zeiten in `balance.gd` unter „Arbeitstag". Ganze Tage spielt `tools/play_day.g
 Zwei bis vier Leute in einem Lager, bisher im lokalen Netz. Vom Titelbild „Zusammen spielen“: hosten und den sechsstelligen Code weitersagen, oder beitreten und ihn eintippen. Plan und Stand: `entwuerfe/mehrspieler.md`.
 
 - Der Host führt die Welt, Gäste spiegeln sie und bitten um Handgriffe (`scripts/net/`). Alle Stellwerte stehen in `net_rules.gd`.
-- Zwei Spiele auf einem Rechner spielen zusammen einen Auftrag: `godot --headless --path . -s res://tools/play_together.gd -- paar <Ordner> verzug=80 verlust=5` (`kurz`: nur Tragen, Fahren, Absturz; `bild`: Fenster und Bilder)
+- Zwei Spiele auf einem Rechner spielen zusammen einen Auftrag: `godot --headless --path . -s res://tools/play_together.gd -- paar <Ordner> verzug=80 verlust=5` (`kurz`: nur Tragen, Fahren, Absturz; `bild`: Fenster und Bilder). Host und Gast bekommen eigene Spielstandordner; damit auch das Protokoll des startenden Prozesses nicht in den eigenen gerät, vorher `APPDATA` auf einen Probeordner setzen
 - Vermittlung fürs Internet, nur auf diesem Rechner: `godot --headless --path . -s res://tools/matchmaker.gd`. Im Spiel eingetragen ist keine.
 
 So bleibt ein neuer Teil im Mehrspieler führbar:

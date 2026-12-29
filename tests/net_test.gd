@@ -252,6 +252,32 @@ func test_net_matchmaker_brings_two_together() -> void:
 	maker.close()
 
 
+## Wer ohne Abschied verschwindet, ist nach der eingestellten Zeit weg, nicht erst, wenn ENet es merkt.
+func test_net_silence_ends_the_line_in_time() -> void:
+	var host := EnetTransport.new()
+	var guest := EnetTransport.new()
+	var port := host.host(0, 3, true)
+	guest.join("127.0.0.1", port)
+	var seen := []
+	host.joined.connect(func(peer: int) -> void:
+		seen.append("da")
+		host.allow_silence(peer, 0.6))
+	host.left.connect(func(_peer: int) -> void: seen.append("weg"))
+	for i in 100:
+		host.poll()
+		guest.poll()
+		if i % 10 == 0:
+			guest.send(0, PackedByteArray([1]))
+		OS.delay_msec(10)
+	check(seen == ["da"], "Wer redet, bleibt: %s" % [seen])
+	for i in 90:
+		host.poll()
+		OS.delay_msec(10)
+	check(seen == ["da", "weg"], "Verstummt: %s" % [seen])
+	host.close()
+	guest.close()
+
+
 func test_net_matchmaker_stops_guessing_and_garbage() -> void:
 	var maker := Matchmaker.new()
 	maker.open(0, true)
