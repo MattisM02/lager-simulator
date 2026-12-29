@@ -429,7 +429,7 @@ func _walk(step: Dictionary) -> void:
 		return
 	_idle = 0
 	_gets_on -= 1
-	if _gets_on > 0 and tr("%s fahren") % "Ameise" in _player.prompt():
+	if _gets_on > 0 and (tr("%s fahren") % "Ameise" in _player.prompt() or tr("E  %s führen") % Words.inside("Hand-Ameise") in _player.prompt()):
 		_gets_on = 0
 		_tap("X" if _pad else "E", 3)
 		return
@@ -587,6 +587,9 @@ func _means(step: Dictionary) -> bool:
 	# Beim Stapler nennt der Schritt die Ware, für die er gebraucht wird, der Hinweis aber das Fahrzeug.
 	if step.sign == &"stapler":
 		return tr("%s fahren") % tr("Gabelstapler") in text
+	# An der Hand-Ameise geht man nur, dort heißt es „führen“.
+	if step.sign == &"bt" and tr("E  %s führen").trim_prefix("E  ") % Words.inside("Hand-Ameise") in text:
+		return true
 	var wanted := "E  %s abstellen   ·   %s%s" if step.sign == &"abstellen" else "E  %s zurücknehmen   ·   %s%s" if step.get("wrong", false) else "E  %s nehmen   ·   %s%s" if step.good != &"" else "E  %s fahren"
 	# Derselbe Satz, den das Spiel schreibt, in der eingestellten Sprache; ohne Taste und ohne das, was dahinter steht.
 	var words := tr(wanted).trim_prefix("E  ").get_slice("   ·   ", 0)
