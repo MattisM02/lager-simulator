@@ -1,12 +1,13 @@
 class_name Stower
 extends Node3D
-## Der Einlagerer: fährt mit seinem Stapler Paletten aus dem Wareneingang in freie Fächer.
+## Der Einlagerer: fährt mit seinem Stapler Paletten aus dem Wareneingang in freie Fächer, erst auf den leeren Greifplatz
+## unten, dann als Reserve darüber. Er stellt nach (Reserve herunter auf den leeren Greifplatz) und räumt leere Paletten ab.
 ## Er ist so fest wie jedes Fahrzeug und hält vor Leuten, Fahrzeugen und Ware an. Steht ihm lange jemand im Weg oder
 ## steckt jemand in ihm, gibt er nach und lässt sich durchgehen: Eingeklemmt wird niemand.
 ## Prämie gibt es nur fürs eigene Einlagern: Wer schneller ist als er, verdient daran.
 ## Alles, was ihn ausmacht, steht hier. Der Host rechnet, beim Gast ist remote wahr und follow() zeigt nur (siehe shared()).
 
-enum Step {DRIVE, LIFT, SLIDE, GRAB, DROP}
+enum Step {DRIVE, LIFT, SLIDE, GRAB, DROP, SHED}
 
 const NAME := "Isabella"
 ## So viel Platz braucht er ringsum.
@@ -14,6 +15,8 @@ const ROOM := Vector3(1.4, 1.2, 1.4)
 const MASK := Layers.SOLID | Layers.LOOSE | Layers.PLAYER
 ## So weit vor der Palette richtet er sich aus. Die Lastmitte liegt 1,5 m vor seiner Mitte.
 const RUN_UP := 1.45
+## Stellplätze der Stapler, wenn die Ladestation sie vorgibt; leer: HOMES. Dort steht das Gerät nach Feierabend.
+static var parking: Array[Vector3] = []
 ## Wo er wartet: der erste freie Platz. Auf dem letzten, im Fahrweg, darf nie ein Regal stehen.
 const HOMES: Array[Vector3] = [Vector3(-27.0, 0, 22.0), Vector3(-27.0, 0, 26.0), Vector3(-27.0, 0, 30.0)]
 const TRAVEL_HEIGHT := 0.15
@@ -21,6 +24,8 @@ const TRAVEL_HEIGHT := 0.15
 const CLEARANCE := 0.1
 ## Höchstens so viele Ziele prüft er auf einmal, sonst stockt das Bild.
 const TRIES := 4
+## So viele Proben hintereinander (je 0,3 m) dürfen auf einem Weg nicht frei sein, bevor er als versperrt gilt.
+const GRAZE := 3
 ## So weit voraus schaut er auf seinem Weg, und so breit ist, was dort nicht stehen darf. Schmaler als ROOM:
 ## Wo er laut Wegenetz durchkommt, hält ihn dann auch nichts auf.
 const SIGHT: Array[float] = [0.8, 1.6, 2.4]
@@ -30,6 +35,21 @@ const BODY := Vector3(0.7, 1.0, 1.4)
 
 var truck: Forklift
 var remote := false
+## Der wievielte Staplerfahrer er ist, und ob er gerade eingeteilt ist: setzt Staffing. Wer es nicht mehr ist, bringt
+## zu Ende, was er auf der Gabel hat, stellt den Stapler ab und geht.
+var number := 0
+var hired := false
+var nickname := NAME
+static var _all: Array[Stower] = []
+var _retiring := 0.0
+## Wo er seinen Stapler zuletzt abgestellt hat.
+var left_at := Vector3.INF
+## Was er tun darf, siehe Staffing: &"einlagern", &"nachstellen".
+var tasks: Array[StringName] = [&"einlagern", &"nachstellen"]
+## Was er gerade tut, &"" = nichts, und warum er steht: &"" / &"platz" (kein Fach frei) / &"weg" (kein Durchkommen) /
+## &"auftrag" (nichts zu tun).
+var doing := &""
+var waits := &""
 var _game: Game
 var _grid := WalkGrid.new(ROOM, MASK, 500)
 var _avatar := Avatar.new()
@@ -48,19 +68,44 @@ var _full := false
 var _from: Vector3
 ## Er hat lange genug gewartet und fährt durch, bis niemand mehr in ihm steht.
 var _yields := false
+## So viele Wege hat er in diesem Nachdenken schon geprüft, siehe TRIES.
+var _tries := 0
 
 
-func _init(game: Game) -> void:
-	name = "Stower"
+func _init(game: Game, which := 0) -> void:
+	number = which
+	name = "Stower" + (str(which) if which > 0 else "")
 	_game = game
 
 
 func _ready() -> void:
 	add_child(_grid)
+	_all.append(self)
+
+
+func _exit_tree() -> void:
+	_all.erase(self)
 
 
 func is_hired() -> bool:
-	return _game.progress.count(&"einlagerer") > 0
+	return hired
+
+
+static func homes() -> Array[Vector3]:
+	return parking if parking else HOMES
+
+
+## Hat ein Kollege diese Palette oder dieses Fach schon vor?
+func _is_claimed(pallet: Pallet) -> bool:
+	return _all.any(func(other: Stower) -> bool: return other != self and other._pallet == pallet and other._steps)
+
+
+func _is_slot_claimed(store: Store, index: int) -> bool:
+	return _all.any(func(other: Stower) -> bool: return other != self and other._slot and other._slot.rack == store and other._slot.index == index)
+
+
+func _is_home() -> bool:
+	return homes().any(func(home: Vector3) -> bool: return home.distance_to(truck.position) < 1.0)
 
 
 ## Was er gerade auf der Gabel hat, als Liste.
@@ -113,6 +158,8 @@ func _leave() -> void:
 	_slot = {}
 	_pallet = null
 	_full = false
+	doing = &""
+	left_at = truck.position
 	_avatar.get_parent().remove_child(_avatar)
 	truck.remove_child(_speech)
 	truck.queue_free()
@@ -151,9 +198,15 @@ func _physics_process(delta: float) -> void:
 	if remote:
 		return
 	if not is_hired():
-		_leave()
-		return
-	_hire()
+		if truck == null:
+			return
+		_retiring += delta
+		if cargo().is_empty() and _steps.is_empty() and (_is_home() or _retiring > 45.0):
+			_leave()
+			return
+	else:
+		_retiring = 0.0
+		_hire()
 	truck.speed = 0.0
 	_pause = maxf(_pause - delta, 0.0)
 	if _steps:
@@ -175,42 +228,46 @@ func _think() -> void:
 	_scanned = false
 	_pause = Balance.STOWER.rest
 	if cargo():
+		if truck.load_pallet.crates.is_empty():
+			_plan_shed()
+			return
 		# Das Fach ist weg, etwa weil jemand schneller war: ein anderes suchen, sonst warten.
-		_slot = _best_slot(truck.load_pallet, truck.position)
+		if _slot.is_empty() or not _is_open(_slot):
+			_slot = _best_slot(truck.load_pallet, truck.position)
 		if _slot:
 			_plan_drop()
 		_tell_full(_slot.is_empty())
+		waits = &"platz" if _slot.is_empty() else &"weg" if _steps.is_empty() else &""
 		return
 	_pallet = null
 	_slot = {}
-	# Vor der Ansage fängt niemand an.
-	if not _game.day.is_before_work():
-		var waiting := _waiting()
-		var tries := 0
+	doing = &""
+	waits = &"auftrag"
+	_tries = 0
+	# Vor der Ansage fängt niemand an, nach Feierabend auch nicht: Dann kommt das Gerät an seinen Platz.
+	if is_hired() and not _game.day.is_before_work() and not (_game.day.running and _game.day.is_over()):
+		if &"nachstellen" in tasks and _plan_refill():
+			doing = &"nachstellen"
+			waits = &""
+			return
+		var waiting := _waiting() if &"einlagern" in tasks else [] as Array[Pallet]
 		var full := false
 		for pallet in waiting:
 			var slot := _best_slot(pallet, pallet.global_position)
 			full = full or slot.is_empty()
 			if slot.is_empty():
 				continue
-			var ends := _ends(pallet.global_transform)
-			for end in ends:
-				tries += 1
-				if tries > TRIES * 2:
-					break
-				var way := _way_to(end.at)
-				if way:
-					_tell_full(false)
-					_pallet = pallet
-					_from = pallet.global_position
-					_slot = slot
-					_way = way
-					_steps = [[Step.DRIVE, end.at], [Step.LIFT, 0.0, end.yaw], [Step.SLIDE, end.goal], [Step.GRAB], [Step.LIFT, TRAVEL_HEIGHT, end.yaw],
-							[Step.SLIDE, end.at]]
-					return
+			if _plan_fetch(pallet, slot):
+				_tell_full(false)
+				doing = &"einlagern"
+				waits = &""
+				return
+			waits = &"weg"
 		if waiting:
 			_tell_full(full)
-	for home in HOMES:
+			if full:
+				waits = &"platz"
+	for home in homes():
 		if not _grid.is_free(home):
 			continue
 		if truck.position.distance_to(home) > 1.0:
@@ -218,6 +275,77 @@ func _think() -> void:
 			if _way:
 				_steps = [[Step.DRIVE, home], [Step.LIFT, 0.0, PI]]
 		return
+
+
+## Holt eine Palette: vom Boden oder aus einem Fach in jeder Höhe. slot: wohin sie danach soll, oder leer.
+func _plan_fetch(pallet: Pallet, slot: Dictionary) -> bool:
+	var height := pallet.global_position.y
+	for end in _ends(pallet.global_transform):
+		_tries += 1
+		if _tries > TRIES * 2:
+			return false
+		var way := _way_to(end.at)
+		if way:
+			_pallet = pallet
+			_from = pallet.global_position
+			_slot = slot
+			_way = way
+			_steps = [[Step.DRIVE, end.at], [Step.LIFT, height, end.yaw], [Step.SLIDE, end.goal], [Step.GRAB],
+					[Step.LIFT, maxf(height + CLEARANCE, TRAVEL_HEIGHT), end.yaw], [Step.SLIDE, end.at]]
+			if height > TRAVEL_HEIGHT:
+				_steps.append([Step.LIFT, TRAVEL_HEIGHT, end.yaw])
+			return true
+	return false
+
+
+## Nachstellen: Wo ein Greifplatz leer ist, räumt er erst die leere Palette ab und holt dann die Reserve herunter.
+func _plan_refill() -> bool:
+	for need in _game.refill_needs():
+		if need.state != &"leer":
+			continue
+		var store: Store = need.store
+		if not is_instance_valid(store) or not store.is_inside_tree():
+			continue
+		var there := store.slots[need.column]
+		if _is_slot_claimed(store, need.column):
+			continue
+		if there:
+			if _is_free_to_take(there) and _plan_fetch(there, {}):
+				return true
+			continue
+		var from: Variant = need.from
+		# Frisch Geliefertes bringt das Einlagern von selbst auf den leeren Greifplatz.
+		if not is_instance_valid(from) or (from as Pallet).rack == null or not _is_free_to_take(from):
+			continue
+		var slot := {"rack": store, "index": need.column}
+		if _is_open(slot) and _plan_fetch(from, slot):
+			return true
+	return false
+
+
+func _is_free_to_take(pallet: Pallet) -> bool:
+	return pallet.is_in_group("pallets") and pallet.collision_layer != 0 and pallet.staged == null and not is_needed(pallet) and not _is_claimed(pallet)
+
+
+## Leere Paletten kommen auf den Stapel. Führt kein Weg dorthin, nimmt er sie mit: Sonst stünde er für immer damit da.
+func _plan_shed() -> void:
+	doing = &"nachstellen"
+	for place in _game.hall.empty_stacks():
+		for end in _ends(place):
+			_way = _way_to(end.at)
+			if _way:
+				_steps = [[Step.DRIVE, end.at], [Step.LIFT, TRAVEL_HEIGHT, end.yaw], [Step.SLIDE, end.goal], [Step.SHED], [Step.SLIDE, end.at]]
+				return
+	_shed()
+
+
+func _shed() -> void:
+	var pallet := truck.load_pallet
+	truck.load_pallet = null
+	if is_instance_valid(pallet):
+		# Sie kommt zurück auf den Stapel der Leerpaletten.
+		_game.flow.clear_away(pallet)
+		Noises.play(_game, &"crate_wood", truck.global_position)
 
 
 func _plan_drop() -> void:
@@ -237,7 +365,7 @@ func _waiting() -> Array[Pallet]:
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
 		if pallet.brings_bonus() and not pallet.crates.is_empty() and (Hall.INBOUND_AREA.grow(Balance.STOWER.around).has_point(Vector2(pallet.global_position.x, pallet.global_position.z))
 				or Flow.station_at(pallet.global_position) == Flow.BEREIT) \
-				and not is_needed(pallet):
+				and not is_needed(pallet) and not _is_claimed(pallet):
 			result.append(pallet)
 	var at := truck.position
 	result.sort_custom(func(one: Pallet, other: Pallet) -> bool:
@@ -252,6 +380,9 @@ func is_needed(pallet: Pallet) -> bool:
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		if vehicle.contact.pushes == pallet or pallet in vehicle.contact.inside:
 			return true
+	# Was im Regal steht, nimmt er niemandem weg: Er stellt es ja gerade dafür nach.
+	if pallet.rack:
+		return false
 	var work := Guide.left_work(_game)
 	if work.is_empty():
 		return false
@@ -262,18 +393,27 @@ func is_needed(pallet: Pallet) -> bool:
 	return false
 
 
-## Unten vor oben, damit alle ohne Stapler herankommen, dann neben gleicher Ware, dann nah.
+## Erst der leere Greifplatz dieser Ware, dann Reserve über ihrem Greifplatz, dann ein Greifplatz ohne Ware, dann
+## irgendeine Reserve; zuletzt nah. Fremde Greifplätze bleiben frei: Dort wird etwas anderes gegriffen.
 func _best_slot(pallet: Pallet, from: Vector3) -> Dictionary:
 	var good := pallet.crates[0] if pallet.crates else &""
 	var found := []
-	for store: Store in get_tree().get_nodes_in_group("stores"):
+	var stores := get_tree().get_nodes_in_group("stores")
+	# Hat die Ware schon einen Greifplatz, bleiben die übrigen leeren für Neues frei.
+	var has_pick := stores.any(func(store: Store) -> bool: return good in store.wares)
+	for store: Store in stores:
 		if not store.takes(pallet):
 			continue
-		var bonus := 15.0 if store.amount_of(good) > 0 else 0.0
 		for index in store.slots.size():
-			if store.slots[index] == null and not Shoving.is_covered(get_tree(), store.slot_transform(index)):
+			if store.slots[index] == null and not _is_slot_claimed(store, index) and not Shoving.is_covered(get_tree(), store.slot_transform(index)):
 				var place := store.slot_transform(index).origin
-				found.append([place.y * 1000.0 + Vector2(place.x - from.x, place.z - from.z).length() - bonus, store, index])
+				var ware := store.wares[index % Store.PER_LEVEL]
+				var rank := 0
+				if store.is_pick(index):
+					rank = 0 if ware == good else (1 if not has_pick else 5) if ware == &"" else 6
+				else:
+					rank = 2 if ware == good else 3 if ware == &"" else 4
+				found.append([rank * 10000.0 + place.y * 100.0 + Vector2(place.x - from.x, place.z - from.z).length(), store, index])
 	found.sort_custom(func(one: Array, other: Array) -> bool: return one[0] < other[0])
 	for entry: Array in found:
 		if _ends((entry[1] as Store).slot_transform(entry[2])):
@@ -299,13 +439,17 @@ func _ends(place: Transform3D) -> Array[Dictionary]:
 
 
 ## Leer, wenn es keinen freien Weg gibt: WalkGrid führt sonst notfalls quer durch die Regale.
+## Eine gestreifte Ecke zählt nicht: Der Weg beginnt, wo der Stapler wirklich steht, nicht in der Mitte seines Felds.
+## Sonst stünde er an manchem Platz für immer, obwohl der Weg frei ist.
 func _way_to(goal: Vector3) -> PackedVector3Array:
 	var way := _grid.path(truck.position, goal)
 	for i in range(1, way.size()):
 		var length := way[i - 1].distance_to(way[i])
+		var blocked := 0
 		for k in ceili(length / 0.3):
 			var at := way[i - 1].move_toward(way[i], k * 0.3)
-			if at.distance_to(truck.position) > 1.5 and at.distance_to(goal) > 1.0 and not _grid.is_free(at):
+			blocked = blocked + 1 if at.distance_to(truck.position) > 1.5 and at.distance_to(goal) > 1.0 and not _grid.is_free(at) else 0
+			if blocked >= GRAZE:
 				return PackedVector3Array()
 	return way
 
@@ -330,7 +474,7 @@ func _work(delta: float) -> void:
 	# Bis er sie auf der Gabel hat, kann sie jeder nehmen: Dann lässt er sie.
 	# Nach dem GRAB fragen, nicht nach _pallet: Eine inzwischen gelöschte gälte dort als keine.
 	if _steps.any(func(one: Array) -> bool: return one[0] == Step.GRAB):
-		if not is_instance_valid(_pallet) or not _pallet.is_in_group("pallets") or not _pallet.brings_bonus() or is_needed(_pallet) \
+		if not is_instance_valid(_pallet) or not _pallet.is_in_group("pallets") or not (_pallet.brings_bonus() or _pallet.rack) or is_needed(_pallet) \
 				or _pallet.global_position.distance_to(_from) > 0.05:
 			_give_up()
 			return
@@ -356,6 +500,9 @@ func _work(delta: float) -> void:
 			_steps.pop_front()
 		Step.DROP:
 			_drop()
+		Step.SHED:
+			_shed()
+			_steps.pop_front()
 
 
 func _drive(goal: Vector3, delta: float) -> void:
@@ -455,11 +602,12 @@ func _is_taken(at: Vector3, room: Vector3, mask: int) -> bool:
 func _give_up() -> void:
 	_pallet = null
 	_slot = {}
-	var back: Array = _steps[-1]
+	# Der letzte gerade Weg führt aus dem Fach heraus; danach kommt höchstens noch das Senken der Gabel.
+	var back := _steps.filter(func(one: Array) -> bool: return one[0] == Step.SLIDE)
 	var inside: bool = _steps[0][0] in [Step.SLIDE, Step.GRAB]
 	_steps.clear()
-	if inside and back[0] == Step.SLIDE:
-		_steps = [back]
+	if inside and back:
+		_steps = [back[-1], [Step.LIFT, TRAVEL_HEIGHT, truck.rotation.y]]
 
 
 func _drop() -> void:
@@ -474,10 +622,11 @@ func _drop() -> void:
 		_slot = {}
 		return
 	var pallet := truck.load_pallet
+	var stat := &"stowed" if pallet.fresh else &"refilled"
 	truck._drop(_slot.rack.slot_transform(_slot.index), _slot)
 	pallet.reparent(_game)
 	pallet.fresh = false
 	pallet.show_bonus()
-	_game.progress.stats[&"stowed"] = _game.progress.stat(&"stowed") + 1
+	_game.progress.stats[stat] = _game.progress.stat(stat) + 1
 	_slot = {}
 	_steps.pop_front()

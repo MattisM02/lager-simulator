@@ -1,0 +1,76 @@
+extends TestCase
+## Der alte Spielstand überlebt ein missglücktes Laden und jede neue Fassung.
+
+const PATH := "user://test_schutz.dat"
+
+
+func clean_up() -> void:
+	for file in DirAccess.get_files_at("user://"):
+		if file.begins_with(PATH.get_file()):
+			DirAccess.remove_absolute("user://" + file)
+	super()
+
+
+## Ein Spiel, das diesen Stand lädt wie beim Start.
+func _load(data: Dictionary) -> Game:
+	var game: Game = (load("res://scenes/main.tscn") as PackedScene).instantiate()
+	game._saved = data
+	add_child(game)
+	return game
+
+
+func _read(path: String) -> Dictionary:
+	return FileAccess.open(path, FileAccess.READ).get_var()
+
+
+func test_a_whole_save_may_be_replaced() -> void:
+	var first: Game = add_scene("res://scenes/main.tscn")
+	await physics_frames(5)
+	var save := first.to_save()
+	first.free()
+	check(save.edition == SaveGuard.edition() and save.edition != "", "Fassung fehlt im Spielstand")
+	var game := _load(save)
+	await physics_frames(5)
+	check(game.may_save, "Ganzer Stand gesperrt: %s" % SaveGuard.missing(save, game.to_save()))
+	game._write_save(game.to_save(), PATH)
+	check(FileAccess.file_exists(PATH), "Nichts gesichert")
+
+
+func test_an_unfinished_load_never_touches_the_old_save() -> void:
+	var game: Game = add_scene("res://scenes/main.tscn")
+	await physics_frames(5)
+	var save := game.to_save()
+	Game._write_file(save, PATH)
+	# So sieht das Spiel aus, wenn das Laden abbricht: Halle leer.
+	var empty := save.duplicate(true)
+	empty.racks = []
+	empty.floors = []
+	check(SaveGuard.missing(save, empty) == &"stores", "Leere Halle fällt nicht auf")
+	empty = save.duplicate(true)
+	empty.floors[0][1].fill(null)
+	check(SaveGuard.missing(save, empty) == &"pallets", "Fehlende Ware fällt nicht auf")
+	check(SaveGuard.missing(save, save) == &"", "Ganzer Stand fällt auf")
+	game.may_save = false
+	game._write_save(empty, PATH)
+	game._save_aside(empty, PATH)
+	game._finish_saving()
+	check(_read(PATH).floors == save.floors, "Alter Stand überschrieben")
+
+
+func test_errors_while_loading_are_noticed() -> void:
+	var guard := SaveGuard.new()
+	guard._log_error("", "", 0, "", "", false, Logger.ERROR_TYPE_WARNING, [])
+	check(not guard.has_slipped(), "Eine Warnung sperrt")
+	guard._log_error("", "", 0, "", "", false, Logger.ERROR_TYPE_SCRIPT, [])
+	check(guard.has_slipped(), "Abbruch bleibt unbemerkt")
+
+
+func test_a_new_edition_keeps_a_copy_of_the_old_save() -> void:
+	var old := {"version": Game.SAVE_VERSION, "money": 1234}
+	Game._write_file(old, PATH)
+	check(SaveGuard.back_up(PATH, old) and _read(PATH + ".sicherung").money == 1234, "Keine Kopie")
+	old.money = 99
+	Game._write_file(old, PATH)
+	check(SaveGuard.back_up(PATH, old) and _read(PATH + ".sicherung").money == 1234 and _read(PATH + ".sicherung2").money == 99, "Ältere Kopie überschrieben")
+	old.edition = SaveGuard.edition()
+	check(SaveGuard.back_up(PATH, old) and not FileAccess.file_exists(PATH + ".sicherung3"), "Kopie ohne neue Fassung")

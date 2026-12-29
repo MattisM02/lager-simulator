@@ -57,6 +57,10 @@ var _plan := {}
 ## Dateien, die gerade im Hintergrund laden, und die fertigen: Sonst ruckelt es beim Einstellen.
 var _loading: Array[String] = []
 var _loaded: Array[Resource] = []
+## Wer die Packer verlässt und noch zu Fuß unterwegs ist: [Person, Sekunden bis er spätestens weg ist].
+var _leaving: Array[Array] = []
+## Hier erscheint der Nächste, der zu den Packern kommt, statt am Stehtisch.
+var arrive_at := Vector3.INF
 
 @onready var _game: Game = get_parent()
 
@@ -129,7 +133,10 @@ func cheer(member: CrewMember) -> void:
 
 func _process(delta: float) -> void:
 	_collect_loaded()
-	var wanted := _game.progress.count(&"personal")
+	_see_off(delta)
+	var wanted := _game.staff.pickers() if _game.staff else _game.progress.count(&"personal")
+	while _members.size() > wanted:
+		send_away(_members.size() - 1, Entrance.HALL_SPOT)
 	if wanted == 0:
 		return
 	_watch_layout()
@@ -145,7 +152,13 @@ func _process(delta: float) -> void:
 		add_child(fresh)
 		fresh.show_rank(_rank)
 		_members.append(fresh)
-		if comes_in and not _game.day.is_before_work():
+		if arrive_at.is_finite():
+			# Wer von seinem Gerät steigt, kommt von dort zu Fuß.
+			fresh.position = arrive_at
+			arrive_at = Vector3.INF
+			if _grid.is_usable():
+				_send_to_break(_members.size() - 1)
+		elif comes_in and not _game.day.is_before_work():
 			_send_to_break(_members.size() - 1)
 	var rank := rank_of(_game.progress.count(&"schulung"))
 	if rank != _rank:
@@ -224,8 +237,9 @@ func _make_room(delta: float) -> void:
 				others.append([places[k], _members[k].heading(), i < k])
 		if _game.player.vehicle == null:
 			others.append([to_local(_game.player.global_position), _game.player.rig.yaw, true])
-		if _game.stower and _game.stower.truck:
-			others.append([to_local(_game.stower.truck.global_position), _game.stower.truck.rotation.y, true])
+		for he in _game.stowers():
+			if he.truck:
+				others.append([to_local(he.truck.global_position), he.truck.rotation.y, true])
 		for crate in thrown:
 			others.append([crate, member.heading(), false])
 		member.dodge(others, _grid, delta)
@@ -237,6 +251,38 @@ static func _goods_of(order: Order) -> Array[StringName]:
 		for i in order.lines[good]:
 			result.append(good)
 	return result
+
+
+## Jemand gehört nicht mehr zu den Packern: Er legt ab, geht zu Fuß nach to (sein neues Gerät oder der Ausgang) und ist
+## dann weg. Wer nach ihm kam, rückt eine Nummer auf.
+func send_away(index: int, to: Vector3) -> CrewMember:
+	var member := _members[index]
+	if member.order:
+		_close(member)
+	_members.remove_at(index)
+	for order in _game.orders:
+		order.helper = -1 if order.helper == index else order.helper - 1 if order.helper > index else order.helper
+	# Auch die Plätze am Versandstellplatz zählen nach der Nummer.
+	var bays := {}
+	for number: int in Flow.bays:
+		if number != index:
+			bays[number - 1 if number > index else number] = Flow.bays[number]
+	Flow.bays = bays
+	member.rest(way(member.position, to) if _grid.is_usable() else PackedVector3Array([member.position, to]))
+	member.remove_from_group("crew")
+	_leaving.append([member, 40.0])
+	return member
+
+
+func _see_off(delta: float) -> void:
+	for i in range(_leaving.size() - 1, -1, -1):
+		var member: CrewMember = _leaving[i][0]
+		_leaving[i][1] -= delta
+		member.work(delta, 1.0)
+		member.show_tag(0.0)
+		if member.is_resting() or _leaving[i][1] <= 0.0:
+			member.queue_free()
+			_leaving.remove_at(i)
 
 
 ## Stellt die leere Palette für einen Auftrag an die Rampe.
@@ -323,7 +369,7 @@ func _stops(order: Order, index: int) -> Array:
 		var good: StringName = order.lines.keys()[trip]
 		var before := there
 		there += order.lines[good]
-		var sources := _game.sources_of(good)
+		var sources := _game.pick_sources(good)
 		if sources.is_empty():
 			continue
 		var pallet := sources[0].global_position
