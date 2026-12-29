@@ -424,7 +424,7 @@ func show_bonus() -> void:
 	if _bonus_tag == null:
 		if not wanted:
 			return
-		_bonus_tag = Geo.sign_text(self, "", Vector3.ZERO, 0.13, Color(1.0, 0.8, 0.25))
+		_bonus_tag = Geo.sign_text(self, "", Vector3.ZERO, Lettering.RACK, Color(1.0, 0.8, 0.25))
 		_bonus_tag.name = "Bonus"
 		_bonus_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 		_bonus_tag.outline_size = 26

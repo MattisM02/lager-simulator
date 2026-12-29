@@ -298,7 +298,7 @@ func _ready() -> void:
 	counter += 1
 	_place = "09-%03d" % counter
 	for side: float in [-1.0, 1.0]:
-		Geo.sign_text(self, _place, Vector3(side * -0.06, PLATE_Y, side * 0.5405), 0.145, Color(0.08, 0.1, 0.16), 0.0 if side > 0 else 180.0)
+		Geo.sign_text(self, _place, Vector3(side * -0.06, PLATE_Y, side * 0.5405), Lettering.RACK, Color(0.08, 0.1, 0.16), 0.0 if side > 0 else 180.0)
 	var plate := MeshInstance3D.new()
 	plate.mesh = _plate_mesh()
 	plate.layers = Layers.INDOOR
@@ -308,7 +308,7 @@ func _ready() -> void:
 			_finished.append(part)
 	show_light()
 	# Schwebt nur in der Planung über dem Regal und schaut immer zur Kamera.
-	tag = Geo.sign_text(self, "", Vector3(0, TAG_HEIGHT, 0), 0.53, Color.WHITE)
+	tag = Geo.sign_text(self, "", Vector3(0, TAG_HEIGHT, 0), Lettering.HALL, Color.WHITE)
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.no_depth_test = true
 	tag.name = "Tag"

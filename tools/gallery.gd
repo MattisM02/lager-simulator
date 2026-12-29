@@ -16,6 +16,16 @@ const VIEWS := {
 	"fahrrad": [Vector3(1.4, 1.2, 2.6), Vector3(3.6, 0.6, 4.0), 45.0],
 	"figur": [Vector3(0.9, 1.6, 9.6), Vector3(0, 1.1, 8), 45.0],
 	"figur_vorn": [Vector3(0.55, 1.65, 6.6), Vector3(0, 1.35, 8), 40.0],
+	"schrift_nord": [Vector3(3, 1.7, 8), Vector3(4, 3.6, -18), 62.0],
+	"schrift_sued": [Vector3(0, 1.7, -7), Vector3(-1, 3.2, 15), 72.0],
+	"schrift_west": [Vector3(-14.5, 1.7, -2.0), Vector3(-24, 1.6, -3.2), 70.0],
+	"schrift_vorn": [Vector3(2, 1.7, -36), Vector3(4, 4.2, -18), 72.0],
+	"schrift_leitstand": [Vector3(-5.5, 1.7, -11.5), Vector3(-5.5, 1.7, -18), 62.0],
+	"schrift_eil": [Vector3(9, 1.7, 0), Vector3(12, 4.2, -14), 62.0],
+	"schrift_ausbau": [Vector3(-19.5, 1.7, 2.2), Vector3(-24, 1.4, 2.2), 62.0],
+	"schrift_buero": [Vector3(-6.4, 1.6, -15.9), Vector3(-6.4, 1.35, -18), 55.0],
+	"schrift_palette": [Vector3(6.5, 1.7, -4.5), Vector3(6.5, 0.2, -8.5), 50.0],
+	"schrift_boden": [Vector3(10, 1.9, -3.5), Vector3(13, 0.5, -11), 70.0],
 	"maschine_fern": [Vector3(-4, 1.7, 5), Vector3(21.5, 0.6, 0.9), 16.0],
 	"maschine_nah": [Vector3(0, 1.7, 3), Vector3(21.5, 0.6, 0.9), 18.0],
 	"hof_west": [Vector3(-27, 1.7, -46), Vector3(-42, 3.6, -28), 70.0],
@@ -259,3 +269,6 @@ func _fill() -> void:
 		_game.add_vehicle(LongJack.new(), Vector3(2.4, 0, 6.4), 0.6)
 	_game.progress.owned[&"personal"] = 3
 	_game._apply_upgrades()
+	if "schrift_eil" in _options.nur:
+		_game.progress.stats[&"shipped"] = 2
+		_game._rush_timer = 0.0

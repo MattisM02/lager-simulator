@@ -336,7 +336,7 @@ func _build_floor() -> void:
 	# Farbfelder hinter der dunklen Bodenschrift
 	for x: float in INBOUND_GATES + outbound_gates():
 		lines.box(yellow, Vector3(2.5, 0.008, 1.0), Vector3(x, 0.003, -10.45))
-	lines.box(yellow, Vector3(1.68, 0.008, 0.34), EMPTY_STACK + Vector3(0, 0.003, 1.36))
+	lines.box(yellow, Vector3(2.1, 0.008, 0.36), EMPTY_STACK + Vector3(0, 0.003, 1.36))
 	# Pfeile auf dem Fahrweg: rechts fahren
 	var white := yellow.duplicate() as ShaderMaterial
 	white.set_shader_parameter("color", Color(0.9, 0.9, 0.88))
@@ -358,7 +358,7 @@ func _build_floor() -> void:
 	var walker := NORTH + 6.0
 	while walker < south - 2.0:
 		_walker(lines, white, Vector3(3.35, 0.003, walker))
-		_floor_text("FUSSWEG", Vector3(3.35, 0, walker + 0.95), 0.24, Color(0.93, 0.93, 0.9))
+		_floor_text("FUSSWEG", Vector3(3.35, 0, walker + 0.95), Lettering.GATE, Color(0.93, 0.93, 0.9))
 		walker += 9.0
 	var instance := lines.instance(_content, "Lines")
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -536,7 +536,7 @@ func _build_wall_fittings() -> void:
 			heater += 14.0
 		var letter := NORTH + 3.6
 		while letter < south - 1.0:
-			var label := Geo.sign_text(_content, "A" if side < 0 else "B", at.call(0.012, 3.05, letter), 1.7, Site.color("wall"), -side * 90.0)
+			var label := Geo.sign_text(_content, "A" if side < 0 else "B", at.call(0.012, 3.05, letter), Lettering.GROUND, Site.color("wall"), -side * 90.0)
 			label.shaded = true
 			_fade(label)
 			letter += 14.0
@@ -671,11 +671,15 @@ func _build_office() -> void:
 	geo.box(blue, Vector3(0.2, 0.1, 0.01), at.call(3.13, 1.645, 0.079))
 	geo.box(white, Vector3(0.22, 0.025, 0.006), at.call(3.13, 1.69, 0.080))
 	geo.instance(_content, "Office").layers = Layers.INDOOR
-	for line: Array in [["LEITSTAND", -0.75, 2.62, 0.46, Site.color("wall"), 0.012], ["SICHERHEIT", 2.65, 2.1, 0.23, Color.WHITE, 0.073],
-			["Sauber fahren zahlt %s" % Ui.times(Progress.CLEAN_FACTOR), 2.65, 1.3, 0.115, Color(0.08, 0.1, 0.16), 0.071],
-			["%d m ohne Anstoßen" % roundi(Progress.CLEAN_WAY), 2.65, 1.12, 0.1, Color(0.3, 0.32, 0.36), 0.071]]:
+	for line: Array in [["LEITSTAND", -0.75, 2.62, Lettering.HALL, Site.color("wall"), 0.012], ["SICHERHEIT", 2.65, 2.1, Lettering.RACK, Color.WHITE, 0.073],
+			["Sauber fahren zahlt %s" % Ui.times(Progress.CLEAN_FACTOR), 2.65, 1.27, Lettering.RACK, Color(0.08, 0.1, 0.16), 0.071],
+			["%d m ohne Anstoßen" % roundi(Progress.CLEAN_WAY), 2.65, 0.93, Lettering.NOTICE, Color(0.3, 0.32, 0.36), 0.071]]:
 		var label := Geo.sign_text(_content, line[0], at.call(line[1], line[2], line[5]), line[3], line[4])
 		label.name = "OfficeText"
+		label.uppercase = true
+		if line[1] > 1.0:
+			label.autowrap_mode = TextServer.AUTOWRAP_WORD
+			label.width = 1.4 / label.pixel_size
 		label.shaded = true
 		if line[2] > CUT:
 			_fade(label)
@@ -799,7 +803,7 @@ func _build_facade() -> void:
 		high.box(bar, Vector3(0.09, HEIGHT - CUT - 0.2, 0.04), Vector3(x, (HEIGHT + CUT) / 2 - 0.1, back + 0.02))
 	for x: float in SOUTH_EXITS:
 		_exit_door(low, high, Vector3(x, 0, back), 0.0)
-	_fade(Geo.sign_text(_content, "NORDHUB", Vector3(0, 5.2, back + 0.06), 1.5, Site.color("wall")))
+	_fade(Geo.sign_text(_content, "NORDHUB", Vector3(0, 5.2, back + 0.06), Lettering.FACADE, Site.color("wall")))
 	# Klimageräte auf Sockeln, Leitungen an der Wand hinauf
 	for i in 3:
 		var at := Vector3(-9.6 + i * 1.7, 0, back + 0.62)
@@ -992,7 +996,7 @@ func _build_roof_top() -> void:
 	_fade(top)
 	# Groß aufs Dach gemalt, links und rechts vom Laufsteg
 	for part: Array in [["NORD", -12.0], ["HUB", 12.0]]:
-		var paint := Geo.sign_text(_content, part[0], Vector3(part[1], TOP + 0.02, ROOF_NAME_Z), 7.5, Color(0.86, 0.88, 0.9, 0.9))
+		var paint := Geo.sign_text(_content, part[0], Vector3(part[1], TOP + 0.02, ROOF_NAME_Z), Lettering.ROOF, Color(0.86, 0.88, 0.9, 0.9))
 		paint.name = "RoofName"
 		paint.rotation_degrees.x = -90.0
 		paint.shaded = true
@@ -1217,9 +1221,9 @@ func _build_signs() -> void:
 	for x: float in names:
 		plates.box(white, Vector3(1.5, 0.7, 0.03), Vector3(x, 4.2, -11.0))
 		for face: float in [-1.0, 1.0]:
-			_fade(Geo.sign_text(_content, names[x], Vector3(x, 4.2, -11.0 + face * 0.02), 0.5, Color(0.08, 0.1, 0.16), 0.0 if face > 0 else 180.0))
+			_fade(Geo.sign_text(_content, names[x], Vector3(x, 4.2, -11.0 + face * 0.02), Lettering.HALL, Color(0.08, 0.1, 0.16), 0.0 if face > 0 else 180.0))
 		plates.rod(wire, 0.008, Vector3(x, 4.5, -11), Vector3(x, HEIGHT, -11))
-		_floor_text(names[x], Vector3(x, 0, -10.45), 0.95, FLOOR_INK)
+		_floor_text(names[x], Vector3(x, 0, -10.45), Lettering.GROUND, FLOOR_INK)
 	# Bereiche an den Stützen, Hallenschild an der Südwand
 	var blue := Geo.paint(Site.color("sign"))
 	var row_z := NORTH + 9.0
@@ -1229,12 +1233,12 @@ func _build_signs() -> void:
 			plates.box(blue, Vector3(0.85, 0.85, 0.5), Vector3(side * 8.0, 3.5, row_z), Vector3.ZERO, 0.02)
 			for face: float in [-1.0, 1.0]:
 				_fade(Geo.sign_text(_content, "%s%d" % ["A" if side < 0 else "B", number],
-						Vector3(side * 8.0, 3.5, row_z + face * 0.262), 0.52, Color.WHITE, 0.0 if face > 0 else 180.0))
+						Vector3(side * 8.0, 3.5, row_z + face * 0.262), Lettering.HALL, Color.WHITE, 0.0 if face > 0 else 180.0))
 		number += 1
 		row_z += 9.0
 	plates.box(blue, Vector3(9.0, 1.7, 0.06), Vector3(-6, 4.7, south - 0.04), Vector3.ZERO, 0.02)
-	_fade(Geo.sign_text(_content, "NORDHUB", Vector3(-7.6, 4.7, south - 0.08), 0.95, Color.WHITE, 180.0))
-	_fade(Geo.sign_text(_content, "HALLE 09", Vector3(-3.4, 4.7, south - 0.08), 0.5, Color(1.0, 0.75, 0.1), 180.0))
+	_fade(Geo.sign_text(_content, "NORDHUB", Vector3(-7.6, 4.7, south - 0.08), Lettering.GROUND, Color.WHITE, 180.0))
+	_fade(Geo.sign_text(_content, "HALLE 09", Vector3(-3.4, 4.7, south - 0.08), Lettering.HALL, Color(1.0, 0.75, 0.1), 180.0))
 	# Platznummern an der Leine wie im Vorbild
 	for row in 2:
 		var z := 0.5 + row * 6.0
@@ -1243,10 +1247,10 @@ func _build_signs() -> void:
 			var x := -21.0 + i * 3.0
 			plates.box(white, Vector3(0.55, 0.36, 0.01), Vector3(x, 4.8, z))
 			for face: float in [-1.0, 1.0]:
-				_fade(Geo.sign_text(_content, "09-%03d" % (row * 15 + i + 1), Vector3(x, 4.8, z + face * 0.01), 0.15,
+				_fade(Geo.sign_text(_content, "09-%03d" % (row * 15 + i + 1), Vector3(x, 4.8, z + face * 0.01), Lettering.RACK,
 						Color(0.08, 0.1, 0.16), 0.0 if face > 0 else 180.0))
 	_fade(_indoor(plates.instance(_content, "Signs")))
-	_floor_text("LEERPALETTEN", EMPTY_STACK + Vector3(0, 0, 1.36), 0.21, FLOOR_INK)
+	_floor_text("LEERPALETTEN", EMPTY_STACK + Vector3(0, 0, 1.36), Lettering.GATE, FLOOR_INK)
 
 
 func _build_outside() -> void:
@@ -1305,11 +1309,11 @@ func _build_front_signs() -> void:
 	var dark := Geo.material(Color(0.06, 0.065, 0.075), 0.6)
 	var wall := NORTH - 0.32
 	geo.box(blue, Vector3(8.4, 1.5, 0.12), Vector3(0, 5.75, wall), Vector3.ZERO, 0.03)
-	_fade(Geo.sign_text(_content, "NORDHUB", Vector3(0, 5.75, wall - 0.075), 1.25, Color.WHITE, 180.0))
+	_fade(Geo.sign_text(_content, "NORDHUB", Vector3(0, 5.75, wall - 0.075), Lettering.FACADE, Color.WHITE, 180.0))
 	var number := 1
 	for x: float in INBOUND_GATES + outbound_gates():
 		geo.box(blue, Vector3(1.0, 1.0, 0.08), Vector3(x, 4.35, wall), Vector3.ZERO, 0.02)
-		_fade(Geo.sign_text(_content, str(number), Vector3(x, 4.35, wall - 0.055), 0.85, Color.WHITE, 180.0))
+		_fade(Geo.sign_text(_content, str(number), Vector3(x, 4.35, wall - 0.055), Lettering.GROUND, Color.WHITE, 180.0))
 		for side: float in [-1.0, 1.0]:
 			geo.box(dark, Vector3(0.34, 0.12, 0.34), Vector3(x + side * 1.5, 4.5, wall - 0.12), Vector3.ZERO, 0.02)
 			geo.box(lamp, Vector3(0.26, 0.02, 0.24), Vector3(x + side * 1.5, 4.435, wall - 0.13))
@@ -1462,7 +1466,7 @@ func _build_charging() -> void:
 		geo.box(night, Vector3(0.004, 0.036, 0.2), at + Vector3(0.232, 1.272, -0.09))
 		if level > 0.0:
 			geo.box(green, Vector3(0.004, 0.026, 0.19 * level), at + Vector3(0.2345, 1.272, 0.005 - 0.095 * level))
-		Geo.sign_text(_content, ["VOLL 100 %", "LÄDT 64 %", "BEREIT"][i], at + Vector3(0.234, 1.212, -0.09), 0.036, Color(0.02, 0.06, 0.12), 90.0)
+		Geo.sign_text(_content, ["VOLL 100 %", "LÄDT 64 %", "BEREIT"][i], at + Vector3(0.234, 1.212, -0.09), Lettering.SCREEN, Color(0.02, 0.06, 0.12), 90.0)
 		geo.box(Geo.material(Color(0.95, 0.75, 0.05), 0.6), Vector3(0.004, 0.1, 0.1), at + Vector3(0.227, 1.1, 0.26))
 		geo.box(plate, Vector3(0.004, 0.09, 0.2), at + Vector3(0.227, 0.78, 0.2))
 		for line in 4:
@@ -1481,7 +1485,7 @@ func _build_charging() -> void:
 		geo.box(Geo.paint(Color(0.75, 0.08, 0.05)), Vector3(0.06, 0.13, 0.08), last, Vector3.ZERO, 0.01)
 		_body(Vector3(0.44, 1.45, 0.74), at + Vector3(0, 0.73, 0))
 	geo.box(blue, Vector3(0.03, 0.42, 3.6), Vector3(WEST + 0.03, 1.95, -2.2), Vector3.ZERO, 0.01)
-	Geo.sign_text(_content, "LADESTATION", Vector3(WEST + 0.05, 1.95, -2.2), 0.27, Color.WHITE, 90.0)
+	Geo.sign_text(_content, "LADESTATION", Vector3(WEST + 0.05, 1.95, -2.2), Lettering.GATE, Color.WHITE, 90.0)
 	# Infotafel mit Aushängen
 	var board := Vector3(WEST + 0.04, 1.62, 2.2)
 	geo.box(Geo.material(Color(0.62, 0.64, 0.66), 0.4, 0.7), Vector3(0.05, 1.12, 2.1), board, Vector3.ZERO, 0.01)
@@ -1493,7 +1497,7 @@ func _build_charging() -> void:
 		geo.box(Geo.material(heads[i], 0.8), Vector3(0.004, 0.12, 0.42), sheet + Vector3(0.002, 0.25, 0))
 		for line in 7:
 			geo.box(Geo.material(Color(0.35, 0.37, 0.4), 0.9), Vector3(0.002, 0.012, 0.34 if line % 3 else 0.22), sheet + Vector3(0.003, 0.13 - line * 0.055, 0))
-		Geo.sign_text(_content, ["ERSTE HILFE", "SCHICHTPLAN", "SICHERHEIT", "HALLENPLAN"][i], sheet + Vector3(0.007, 0.25, 0), 0.05, Color.WHITE, 90.0)
+		Geo.sign_text(_content, ["ERSTE HILFE", "SCHICHTPLAN", "SICHERHEIT", "HALLENPLAN"][i], sheet + Vector3(0.007, 0.25, 0), Lettering.NOTICE, Color.WHITE, 90.0)
 	geo.instance(_content, "Charging").layers = Layers.INDOOR
 
 
@@ -1579,7 +1583,7 @@ func _build_props() -> void:
 	# Fluchtwegschilder an der Südwand
 	for x: float in SOUTH_EXITS:
 		high.box(exit, Vector3(0.9, 0.34, 0.05), Vector3(x, 2.75, south - 0.05), Vector3.ZERO, 0.01)
-		_fade(Geo.sign_text(_content, "AUSGANG", Vector3(x, 2.75, south - 0.08), 0.17, Color.WHITE, 180.0))
+		_fade(Geo.sign_text(_content, "AUSGANG", Vector3(x, 2.75, south - 0.08), Lettering.RACK, Color.WHITE, 180.0))
 	geo.instance(_content, "Props")
 	_fade(_indoor(high.instance(_content, "PropsHigh")))
 
@@ -1670,7 +1674,7 @@ func _build_break_corner() -> void:
 	geo.box(red, Vector3(0.66, 1.75, 0.76), machine + Vector3(0, 0.955, 0), Vector3.ZERO, 0.03)
 	var front := machine + Vector3(0.332, 0, 0)
 	geo.box(Geo.material(Color(1.0, 0.85, 0.6), 0.4, 0.0, 1.1), Vector3(0.006, 0.42, 0.62), front + Vector3(0, 1.52, 0), Vector3.ZERO, 0.002)
-	Geo.sign_text(_content, "KAFFEE", front + Vector3(0.008, 1.52, 0), 0.15, Color(0.25, 0.08, 0.03), 90.0)
+	Geo.sign_text(_content, "KAFFEE", front + Vector3(0.008, 1.52, 0), Lettering.RACK, Color(0.25, 0.08, 0.03), 90.0)
 	geo.box(dark, Vector3(0.006, 0.36, 0.3), front + Vector3(0, 0.95, 0.12))
 	geo.cylinder(Geo.paint(cups[0]), 0.03, 0.08, front + Vector3(0.02, 0.83, 0.12), Vector3.ZERO, 0.036, 14)
 	for i in 6:
@@ -1689,11 +1693,11 @@ func _build_fixed_props() -> void:
 	var high := Geo.new()
 	# Fluchtwegschilder über dem Tor und an den Seiten
 	high.box(exit, Vector3(0.9, 0.34, 0.05), Vector3(0, 5.0, NORTH + 0.1), Vector3.ZERO, 0.01)
-	_fade(Geo.sign_text(_content, "AUSGANG", Vector3(0, 5.0, NORTH + 0.13), 0.17, Color.WHITE))
+	_fade(Geo.sign_text(_content, "AUSGANG", Vector3(0, 5.0, NORTH + 0.13), Lettering.RACK, Color.WHITE))
 	for side: float in [-1.0, 1.0]:
 		var spot := Vector3(side * 23.95, 2.75, SIDE_EXITS[0 if side < 0 else 1])
 		high.box(exit, Vector3(0.05, 0.34, 0.9), spot, Vector3.ZERO, 0.01)
-		_fade(Geo.sign_text(_content, "AUSGANG", spot - Vector3(side * 0.03, 0, 0), 0.17, Color.WHITE, -side * 90.0))
+		_fade(Geo.sign_text(_content, "AUSGANG", spot - Vector3(side * 0.03, 0, 0), Lettering.RACK, Color.WHITE, -side * 90.0))
 	# Folien-Container und Folienrollen neben dem Leerpaletten-Platz
 	var corner := Vector3(22.7, 0, -7.5)
 	geo.box(bin, Vector3(1.44, 0.96, 1.04), corner + Vector3(0, 0.6, 0), Vector3.ZERO, 0.04)
@@ -1710,7 +1714,7 @@ func _build_fixed_props() -> void:
 		for z: float in [-0.35, 0.35]:
 			geo.box(bin, Vector3(0.03, 0.86, 0.05), corner + Vector3(side * 0.73, 0.6, z), Vector3.ZERO, 0.01)
 	geo.box(Geo.material(Color(0.93, 0.94, 0.95), 0.6), Vector3(0.012, 0.24, 0.62), corner + Vector3(-0.75, 0.62, 0), Vector3.ZERO, 0.004)
-	Geo.sign_text(_content, "NUR FOLIE", corner + Vector3(-0.758, 0.62, 0), 0.11, Color(0.03, 0.2, 0.5), -90.0)
+	Geo.sign_text(_content, "NUR FOLIE", corner + Vector3(-0.758, 0.62, 0), Lettering.RACK, Color(0.03, 0.2, 0.5), -90.0)
 	_film_heap(geo, corner + Vector3(0, 1.08, 0), Vector2(1.46, 1.06))
 	for x: float in [-0.6, 0.6]:
 		for dz: float in [-0.4, 0.4]:
