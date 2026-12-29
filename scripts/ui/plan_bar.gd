@@ -417,6 +417,8 @@ func _init(game: Game, pictures: Pictures) -> void:
 
 	var vehicles := _shelf("Fahrzeuge")
 	for item: StringName in Planner.ITEMS:
+		if Planner.ITEMS[item].get("given", false):
+			continue
 		if not Planner.STORES.has(item):
 			_tool(vehicles, item, pictures.of(planner.model(item), side), planner)
 
@@ -728,6 +730,8 @@ func _benefit() -> Array[String]:
 				tr(", es wird eng") if free < places else "", RackRows.GROUP, RackRows.percent(1), RackRows.percent(_game.progress.rows)]]
 	var title: String = Planner.ITEMS[kind].name
 	var there := get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle.title == title).size()
+	if kind == &"lange_ameise":
+		return ["+1 %s" % tr(title), "2 Paletten", tr("2 Paletten auf einmal und eine Gabel, die auf Hüfthöhe hebt. Du hast %d.") % there]
 	if kind == &"langer_bt":
 		return ["+1 %s" % tr(title), "3 Paletten", tr("3 Paletten auf einmal, schneller als die Ameise. Du hast %d.") % there]
 	return ["+1 %s" % tr(title), tr("%d da") % there, tr("Du hast %d. Dein Personal braucht nichts davon.") % there]

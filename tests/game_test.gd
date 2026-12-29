@@ -468,6 +468,8 @@ func test_forklift_stores_delivery_in_top_level() -> void:
 	check(_player.prompt().contains("Einlagern"), "kein Regalfach angeboten: '%s' bei %s" % [_player.prompt(), lift.global_position - slot])
 	await _hold([KEY_F], 10)
 	check(rack.slots[7] == pallet, "Palette steht nicht im Regal")
+	# Das letzte Stück rutscht sie.
+	await physics_frames(25)
 	check(pallet.global_position.distance_to(slot) < 0.01, "Palette sitzt schief")
 
 
@@ -774,6 +776,7 @@ func test_whole_staff_walks_around_racks() -> void:
 
 func test_building_survives_saving() -> void:
 	await _start(true)
+	_game.lend_forklift()
 	check(not _game._keeps_save(), "Test schreibt in den echten Spielstand")
 	_game.money = 5000
 	_game.buy_upgrade(&"vertraege")
@@ -1105,6 +1108,7 @@ func test_whole_first_crate_picks_the_right_order() -> void:
 ## Voller Wareneingang: „bestellen“ ginge nicht, also erst Platz schaffen und danach zurück zur angefangenen Palette.
 func test_whole_guide_makes_room_when_nothing_can_be_delivered() -> void:
 	await _start(true)
+	_game.lend_forklift()
 	var order := _game.orders[0]
 	order.lines = {&"nektarinen": 3}
 	_game.orders.assign([order])
@@ -3019,6 +3023,7 @@ func test_vehicle_display_follows_the_order() -> void:
 	jack.show_orders([] as Array[Order])
 	jack.refresh_screen()
 	check("verladen" in jack._display.text(), "ohne Aufträge: %s" % jack._display.text())
+	_game.lend_forklift()
 	var lift: Forklift = _game.find_children("*", "Forklift", true, false)[0]
 	lift.load_pallet = pallet
 	lift.show_orders(orders)
@@ -3139,6 +3144,7 @@ func test_vehicle_fork_camera_shows_what_the_driver_cannot_see() -> void:
 
 func test_vehicle_mirrors_only_run_for_the_driver() -> void:
 	await _start()
+	_game.lend_forklift()
 	var lift: Forklift = _game.find_children("*", "Forklift", true, false)[0]
 	await physics_frames(3)
 	check(not lift._mirrors_on, "Spiegelbild ohne Fahrer")
@@ -5195,10 +5201,10 @@ func test_plan_says_why_something_does_not_fit() -> void:
 	await _start(true)
 	var planner: Planner = _game.get_node("Planner")
 	_game.money = 5000
+	var lift := _vehicle("Gabelstapler")
 	_player.rig.toggle_plan()
 	await _frames(60)
 	var rack: Rack = _racks()[0]
-	var lift := _vehicle("Gabelstapler")
 	for expected: Array in [["Fahrweg freihalten", Vector3(0, 0, 8)], ["Nur in der Halle", Vector3(90, 0, 0)],
 			["Hier steht ein Regal", rack.global_position], ["Hier steht ein Fahrzeug", lift.global_position]]:
 		check(planner.problem(&"regal", expected[1], rack.global_rotation.y) == expected[0],

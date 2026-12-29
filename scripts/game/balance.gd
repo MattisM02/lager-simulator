@@ -402,7 +402,7 @@ const CURVE_TIME := 0.5
 const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0,
 	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6, "curve": 0.8}
 const HAND_JACK := {"price": 500, "forward": 1.6, "reverse": 1.1, "acceleration": 2.6, "braking": 5.0,
-	"coasting": 2.6, "steer": 72.0, "steer_speed": 95.0, "grip": 3.4, "curve": 0.8}
+	"coasting": 2.6, "steer": 72.0, "steer_speed": 130.0, "grip": 3.4, "curve": 1.0}
 ## Gehen an der Hand-Ameise. push und pull: Stand neben den Griffen, wenn man zur Gabel schaut und beide Hände nimmt oder mit
 ## einer Hand hinter sich zieht. pace: So schnell (m/s) holt man die Deichsel ein, ab close Meter greift man zu, tilt neigt sie
 ## (rad/s). look: Ab diesem Kosinus des Blicks dreht sich der Körper um, mit turn rad/s. body: Platz, den man dabei braucht.
@@ -410,6 +410,10 @@ const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.3
 	"turn": 7.0, "body": Vector3(0.4, 1.6, 0.36)}
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
 	"coasting": 2.1, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
+## Lange Ameise: trägt zwei Paletten und liegt in allem zwischen Ameise und BT. Die Schere hebt bis TWIN_LIFT Meter.
+const TWIN_JACK := {"price": 3500, "forward": 4.3, "reverse": 2.6, "acceleration": 1.9, "braking": 4.2,
+	"coasting": 2.1, "steer": 78.0, "steer_speed": 140.0, "grip": 3.4, "curve": 0.62}
+const TWIN_LIFT := 0.8
 ## BT mit Quersitz: schwerer und ruhiger als die Ameise, trägt drei Paletten. Freigabe und Kachel: Planner.ITEMS.
 const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 1.5, "braking": 3.4,
 	"coasting": 2.1, "steer": 78.0, "steer_speed": 100.0, "grip": 3.4, "curve": 0.6}

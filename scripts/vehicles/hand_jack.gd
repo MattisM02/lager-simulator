@@ -71,7 +71,8 @@ func show_orders(_orders: Array[Order], _pay := Callable()) -> void:
 
 
 func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
-	super.drive(throttle, turn, brake or not is_led() and pilot == null, delta)
+	# Das Tempo gilt am Antriebsrad, wo man geht: Eingeschlagen dreht sie fast auf der Stelle, und niemand muss rennen.
+	super.drive(throttle * cos(steer), turn, brake or not is_led() and pilot == null, delta)
 
 
 ## Man geht nicht durch Wände: Steht dort etwas, schwenkt die Deichsel nicht weiter.

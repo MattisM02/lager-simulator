@@ -52,6 +52,8 @@ var has_fork := false
 ## Was Displays und Klemmbrett zeigen, wenn für einen selbst nichts zu packen ist (Game.pause_note).
 var pause_note := {"page": {"head": "NORDHUB", "big": "Pause", "rows": [["Alles verladen", &""]]}, "team": [], "free": false}
 var fork_max := 0.0
+## Zwischen diesen Höhen der Gabel sinkt das Tempo bis auf Balance.RAISED_PACE.
+var raised := Vector2(0.6, 2.5)
 ## Z-Lage der Lastmitte auf der Gabel.
 var load_z := 0.0
 ## Um so viel ist die Gabel länger als für eine Palette.
@@ -294,8 +296,8 @@ func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
 	# Erst wer länger einschlägt, wird langsamer: Kurzes Gegenlenken und Rückwärtsfahren kosten kein Tempo.
 	_bend = move_toward(_bend, absf(turn), delta / Balance.CURVE_TIME)
 	# Mit hoher Gabel fährt man langsam.
-	var lifted := remap(clampf(fork_height, 0.6, 2.5), 0.6, 2.5, 1.0, Balance.RAISED_PACE)
-	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted * drive_factor * (1.0 - (1.0 - curve) * _bend * curve_loss if throttle > 0.0 else 1.0)
+	var lifted := remap(clampf(fork_height, raised.x, raised.y), raised.x, raised.y, 1.0, Balance.RAISED_PACE)
+	var target := throttle * (max_forward if throttle > 0.0 else max_reverse) * loaded * lifted * drive_factor * (lerpf(1.0, curve, _bend * curve_loss) if throttle > 0.0 else 1.0)
 	if rolling > 0.0 and (driver or pilot or is_zero_approx(speed)):
 		rolling = 0.0
 	if rolling > 0.0:
@@ -629,7 +631,7 @@ func slot_in_reach() -> Dictionary:
 
 
 func _slot_under(pallet: Pallet) -> Dictionary:
-	var at := pallet.global_position
+	var at := load_point() if pallet == load_pallet else pallet.global_position
 	for rack: Store in get_tree().get_nodes_in_group("stores"):
 		if rack.global_position.distance_to(global_position) > 6.0 or not rack.takes(pallet):
 			continue
