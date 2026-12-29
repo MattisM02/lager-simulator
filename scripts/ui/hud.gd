@@ -17,7 +17,6 @@ var _notices: Notices
 ## Was die Pause aus dem Bild genommen hat.
 var _put_away: Array[CanvasItem] = []
 var _shop: Shop
-var _welcome: Welcome
 var _pause: PauseMenu
 var _plan: PlanBar
 var _effects: Control
@@ -43,7 +42,6 @@ const AIM_FADE := 8.0
 var _slow := 0.0
 var _started := false
 ## Verdienst aus der Abwesenheit: zählt erst nach "Weiter" sichtbar aufs Konto.
-var _held := 0
 var _ask := false
 var _asked := ""
 var _asked_in: Vehicle
@@ -129,9 +127,6 @@ func _ready() -> void:
 	_notices = Notices.new()
 	_root.add_child(_notices)
 	Ui.place(_notices, Control.PRESET_CENTER_TOP, Rect2(-Notices.WIDTH / 2, Ui.MARGIN, Notices.WIDTH, 0))
-	_welcome = Welcome.new()
-	_root.add_child(_welcome)
-	_welcome.proceeded.connect(_collect_absence)
 	_day = DayView.new(_game)
 	_root.add_child(_day)
 	_day.toggled.connect(_update_menu)
@@ -232,15 +227,6 @@ func _input(event: InputEvent) -> void:
 	elif event.is_action_pressed("toggle_guide"):
 		_game.guide_on = not _game.guide_on
 		show_message("Wegweiser an" if _game.guide_on else "Wegweiser aus")
-	elif _welcome.visible:
-		if _game.curtained:
-			return
-		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("ui_text_submit") or event.is_action_pressed("ui_accept"):
-			_welcome.proceed()
-			get_viewport().set_input_as_handled()
-		elif event.is_action_pressed("toggle_shop"):
-			_welcome.proceed(true)
-			get_viewport().set_input_as_handled()
 	elif _meeting.is_open:
 		if _meeting.take_key(event) or event.is_action_pressed("toggle_shop"):
 			get_viewport().set_input_as_handled()
@@ -298,15 +284,13 @@ func _process(delta: float) -> void:
 		_start()
 	var player := _game.player
 	var planning := player.rig.is_plan()
-	var menu := _shop.is_open or _welcome.visible or _day.is_open or _day.drive != null or _meeting.is_open
-	if _welcome.visible and not _game.curtained:
-		_welcome.count_up()
+	var menu := _shop.is_open or _day.is_open or _day.drive != null or _meeting.is_open
 	# Vor einem Fenster in der Bildmitte tritt alles andere zurück, auch Feiern warten.
 	_notices.hold = menu
 	if _shop.warm != _game.warm_up:
 		_shop.warm = _game.warm_up
 		_status.warm = _game.warm_up
-	_status.tick(delta, _game.money - _held)
+	_status.tick(delta, _game.money)
 	# In der Planung springt das Steuerkreuz in die Kachelleiste, dort kauft der Zeiger.
 	_status.quick.tick(delta, not menu and not _game.curtained and not (planning and Pad.active))
 	_status.fade(not planning and not menu, delta)
@@ -348,7 +332,7 @@ func _process(delta: float) -> void:
 	var arriving := player.rig.is_arriving()
 	_status.visible = not menu
 	_orders.visible = not menu and _game.day.is_working()
-	_day.tick(delta, _shop.is_open or _welcome.visible)
+	_day.tick(delta, _shop.is_open)
 	_meeting.tick(delta)
 	if not menu:
 		_tell_of_sprint(delta)
@@ -378,11 +362,7 @@ func _fit_plan() -> void:
 ## Erst im ersten Bild: Dann hat das Spiel seinen Stand geladen.
 func _start() -> void:
 	_started = true
-	if not _game.away.is_empty():
-		_held = _game.away.amount
-		_welcome.open(_game.away, _offers())
-		_update_menu()
-	_status.set_money(_game.money - _held)
+	_status.set_money(_game.money)
 
 
 func _refresh() -> void:
@@ -458,16 +438,7 @@ func _back_from_pause() -> void:
 
 
 func _update_menu() -> void:
-	_game.player.in_menu = _shop.is_open or _welcome.visible or _pause.is_open or _day.is_open or _day.drive != null or _meeting.is_open
-
-
-func _collect_absence(spend: bool) -> void:
-	_sounds.coin(3, true)
-	_held = 0
-	_update_menu()
-	_fly_coins(_root.size / 2)
-	if spend:
-		toggle_shop()
+	_game.player.in_menu = _shop.is_open or _pause.is_open or _day.is_open or _day.drive != null or _meeting.is_open
 
 
 func _on_paid(amount: int, at: Vector3, by_hand: bool) -> void:

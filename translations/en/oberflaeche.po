@@ -474,27 +474,6 @@ msgstr "Earnings per minute"
 msgid "Serie %d · noch %d s"
 msgstr "Streak %d · %d s left"
 
-msgid "Willkommen zurück"
-msgstr "Welcome back"
-
-msgid "Dein Lager lief weiter"
-msgstr "Your warehouse kept running"
-
-msgid "Du warst %s weg."
-msgstr "You were away for %s."
-
-msgid "Dein Personal hat die ersten %d Stunden davon weitergearbeitet."
-msgstr "Your staff kept working for the first %d hours."
-
-msgid "Ohne dich arbeitet das Lager mit halber Kraft."
-msgstr "Without you the warehouse runs at half speed."
-
-msgid "Schicht voll"
-msgstr "Shift complete"
-
-msgid "%s von %d Std."
-msgstr "%s of %d h"
-
 msgid "%d Std."
 msgstr "%d h"
 

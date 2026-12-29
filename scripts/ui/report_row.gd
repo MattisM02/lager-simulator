@@ -91,6 +91,12 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	_help_text = Ui.label(line, Ui.BODY, Ui.INK, Ui.BOLD)
 
 
+func _notification(what: int) -> void:
+	# Beträge sind fertig gesetzt und übersetzen sich nicht von selbst.
+	if what == NOTIFICATION_TRANSLATION_CHANGED and _note and advice:
+		refresh(_game.stock(), _advice.visible)
+
+
 ## worded: der Rat als ganzer Satz.
 func refresh(stock: Dictionary, worded := false) -> void:
 	_income.text = Ui.euro(_game.report.per_minute()) + "/min"

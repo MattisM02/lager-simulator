@@ -516,12 +516,12 @@ const ZONES := {
 	&"obst": {"name": "Obst", "base": 1800, "growth": 1.0, "max": 1, "level": 3, "needs": {&"gang": 1}},
 	&"ladestation": {"name": "Ladestation", "base": 1200, "growth": 4.0, "max": 3, "level": 4},
 	&"presse": {"name": "Pappresse", "base": 4000, "growth": 1.0, "max": 1, "level": 6},
-	&"aktuell": {"name": "Aktuell", "base": 9000, "growth": 1.0, "max": 1, "level": 8, "needs": {&"obst": 1}},
-	&"kuehle": {"name": "Kühle", "base": 32000, "growth": 3.0, "max": 3, "level": 11, "needs": {&"gang": 2}},
-	&"rolltor": {"name": "Rolltor", "base": 20000, "growth": 1.0, "max": 1, "level": 12, "needs": {&"kuehle": 1}},
+	&"aktuell": {"name": "Aktuell", "base": 7000, "growth": 1.0, "max": 1, "level": 8, "needs": {&"obst": 1}},
+	&"kuehle": {"name": "Kühle", "base": 22000, "growth": 3.0, "max": 3, "level": 11, "needs": {&"gang": 2}},
+	&"rolltor": {"name": "Rolltor", "base": 14000, "growth": 1.0, "max": 1, "level": 12, "needs": {&"kuehle": 1}},
 }
 ## Kühlware bringt so viel mal Verkaufspreis. Dafür ist der Kühlbereich-Spezialist der teuerste.
-const COOL_PAY := 1.5
+const COOL_PAY := 1.8
 ## Kühlware je Ausbaustufe der Kühle. Sie steht nicht in GOODS_LEVELS: Ohne Kühle gibt es sie nicht.
 const COOL_GOODS: Array[Array] = [[&"frischmilch", &"butter", &"kaese"], [&"joghurt", &"tiefkuehlpizza"], [&"eis"]]
 ## Dieser Teil der Regalaufträge ist reine Kühlware, sobald es die Kühle gibt, und so gemischt.
@@ -529,8 +529,10 @@ const COOL_SHARE := 0.3
 const COOL_STAGE := {"kinds": Vector2i(2, 3), "shapes": 1, "same": 6}
 ## Aktionsware: Mit dem Bereich „Aktuell“ zahlt die heute gefragte Ware so viel mehr Zuschlag.
 const PROMO_PAY := 1.6
-## Die Pappresse macht aus dem Karton jeder leeren Palette so viel Anteil ihres Einkaufspreises zu Geld.
+## Die Pappresse macht aus dem Karton jeder leeren Palette so viel Anteil am üblichen Verdienst eines Auftrags zu Geld.
 const PRESS_PAY := 0.06
+## Mit dem Rolltor hält der BT nicht mehr an: So viel schneller sind seine Fahrten.
+const GATE_PACE := 1.3
 
 ## Rollen fürs Personal. base, growth, max, level: Einstellung wie bei einem Ausbau, je Rolle für sich gezählt.
 ## share: Lohn je Arbeitstag als Anteil dessen, was eine Kraft mit Ameise bei voller Auslastung am Tag einbringt. So bleibt der
@@ -539,17 +541,17 @@ const PRESS_PAY := 0.06
 ## „personal“ ist der Kommissionierer mit Ameise: So heißt er in alten Spielständen.
 const ROLES := {
 	&"kommi_hand": {"name": "Kommissionierer · Hand-Ameise", "base": 400, "growth": 1.7, "max": 4, "level": 2, "share": 0.10, "pace": 0.6, "pallets": 1},
-	&"personal": {"name": "Kommissionierer · Ameise", "base": 900, "growth": 1.9, "max": 8, "level": 3, "share": 0.20, "pace": 1.0, "pallets": 1},
-	&"kommi_doppel": {"name": "Kommissionierer · Lange Ameise", "base": 9000, "growth": 1.9, "max": 6, "level": 8, "share": 0.32, "pace": 1.6, "pallets": 2},
-	&"fahrer_stapler": {"name": "Gabelstaplerfahrer", "base": 2500, "growth": 2.2, "max": 4, "level": 5, "share": 0.18, "pace": 0.0, "pallets": 1},
-	&"fahrer_bt": {"name": "BT-Fahrer", "base": 4000, "growth": 2.2, "max": 4, "level": 6, "needs": {&"gang": 1}, "share": 0.18, "pace": 0.0, "pallets": 3},
-	&"kuehl_profi": {"name": "Kühlbereich-Spezialist", "base": 30000, "growth": 2.0, "max": 4, "level": 11, "needs": {&"kuehle": 1}, "share": 0.40, "pace": 1.0, "pallets": 1},
+	&"personal": {"name": "Kommissionierer · Ameise", "base": 900, "growth": 1.75, "max": 8, "level": 3, "share": 0.20, "pace": 1.0, "pallets": 1},
+	&"kommi_doppel": {"name": "Kommissionierer · Lange Ameise", "base": 7000, "growth": 1.8, "max": 6, "level": 8, "share": 0.32, "pace": 1.6, "pallets": 2},
+	&"fahrer_stapler": {"name": "Gabelstaplerfahrer", "base": 2200, "growth": 2.0, "max": 4, "level": 5, "share": 0.18, "pace": 0.0, "pallets": 1},
+	&"fahrer_bt": {"name": "BT-Fahrer", "base": 3500, "growth": 2.0, "max": 4, "level": 6, "needs": {&"gang": 1}, "share": 0.18, "pace": 0.0, "pallets": 3},
+	&"kuehl_profi": {"name": "Kühlbereich-Spezialist", "base": 20000, "growth": 2.0, "max": 4, "level": 11, "needs": {&"kuehle": 1}, "share": 0.40, "pace": 1.0, "pallets": 1},
 }
 ## Wie viele Kommissionierer mit Ameise jede Stelle der Kette versorgen kann. self: was der Spieler nebenher schafft, solange
 ## niemand dafür da ist. Die knappste Stelle bestimmt den Durchsatz, und jede ist einmal die knappste.
 const CHAIN := {
 	&"stapler": {"self": 2.0, &"fahrer_stapler": 3.0},
-	&"bt": {"self": 2.0, &"fahrer_bt": 4.0},
+	&"bt": {"self": 2.0, &"fahrer_bt": 4.0, &"rolltor": 2.0},
 	&"platz": {"self": 1.0, &"gang": 5.0, &"obst": 2.0, &"aktuell": 2.0},
 }
 ## Einteilung des Personals (Staffing): je Rolle, wie die Oberfläche sie nennt, ihr Gerät und was sie übernehmen kann.
@@ -570,7 +572,7 @@ const STAFF_ON_FOOT := 0.4
 const STAFF_HELP_AFTER := 10.0
 
 ## Der Lohn nimmt höchstens diesen Teil der Kasse. Der Rest ist erlassen: keine Schulden, niemand kündigt, keine Sackgasse.
-const WAGES_MOST := 0.3
+const WAGES_MOST := 0.2
 
 # --- Warenfluss: Kette, Phasen und Engpass (scripts/game/flow.gd) ---
 
@@ -605,7 +607,7 @@ const EMPTIES := 20
 const RIVALS := true
 const UPGRADES := {
 	# Team
-	&"personal": {"name": "Kommissionierer", "area": &"team", "base": 900, "growth": 1.9, "max": 8, "level": 3,
+	&"personal": {"name": "Kommissionierer", "area": &"team", "base": 900, "growth": 1.75, "max": 8, "level": 3,
 			"words": "einstellen leute mitarbeiter hire staff picker"},
 	&"schulung": {"name": "Schulung", "area": &"team", "base": 800, "growth": 1.65, "max": 12, "level": 4, "needs": {&"personal": 1},
 			"words": "lernen schneller personal training faster staff"},
@@ -616,9 +618,9 @@ const UPGRADES := {
 	&"einlagerer": {"name": "Einlagerer", "area": &"team", "base": 45000, "growth": 1.0, "max": 1, "level": 12, "needs": {&"einkaeufer": 1},
 			"words": "wareneingang regal isabella stapler putaway shelf inbound"},
 	# Geschäft
-	&"vertraege": {"name": "Bessere Verträge", "area": &"geschaeft", "base": 220, "growth": 1.5, "max": 30, "level": 1,
+	&"vertraege": {"name": "Bessere Verträge", "area": &"geschaeft", "base": 220, "growth": 1.45, "max": 30, "level": 1,
 			"words": "erlös geld preis contracts money pay"},
-	&"auftraege": {"name": "Mehr Kunden", "area": &"geschaeft", "base": 450, "growth": 1.75, "max": 10, "level": 2, "needs": {&"vertraege": 1},
+	&"auftraege": {"name": "Mehr Kunden", "area": &"geschaeft", "base": 300, "growth": 1.55, "max": 10, "level": 2, "needs": {&"vertraege": 1},
 			"words": "aufträge bestellungen orders customers"},
 	&"einkauf": {"name": "Mengenrabatt", "area": &"geschaeft", "base": 500, "growth": 1.6, "max": 10, "level": 3, "needs": {&"vertraege": 1},
 			"words": "einkauf billiger ware sparen discount cheaper goods buy"},
@@ -754,9 +756,6 @@ const SKILL_PACE := 0.08
 const BOOST := 25.0
 const BOOST_REST := 35.0
 const BOOST_PACE := 2.0
-## Bei geschlossenem Spiel arbeitet das Personal höchstens so lange weiter, mit diesem Anteil des Verdiensts.
-const MAX_AWAY := 8 * 3600
-const AWAY_SHARE := 0.5
 
 # --- Stufen und dauerhafte Boni ---
 
@@ -806,6 +805,8 @@ const PARCEL_YARD_PAY := 1.5
 const VARIETY_DAY := 600.0
 ## Nach höchstens so vielen Tagen steht wieder einer zur Wahl, den man noch nicht kennt, solange es welche gibt.
 const NEW_DAY_LATEST := 4
+## In den ersten Wochen, solange noch viele unbekannt sind, schon nach so vielen.
+const NEW_DAY_EARLY := {"until": 45, "latest": 3}
 ## Anteil der neuen Aufträge mit einer Besonderheit, und wie viele davon höchstens zugleich offen sind.
 const QUIRK_SHARE := 0.4
 const QUIRK_MOST := 2
