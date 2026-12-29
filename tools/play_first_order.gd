@@ -57,7 +57,13 @@ var _since := 0
 var _bound := Vector3.INF
 var _last := Vector3.ZERO
 var _press := 0
+## Siehe _once().
+var _known := {}
 var _aside := 0
+## So viele Bilder wendet er noch, der laufende Zug und seine Richtung.
+var _swing := 0
+var _leg := 0
+var _leg_back := false
 var _corner := Vector3.INF
 const GROWN_COLUMNS: Array[float] = [-21.76, -18.88, -16.0, -13.12, -10.24, -7.36, 10.24, 13.12, 16.0, 18.88, 21.76]
 var _turning := 0.0
@@ -536,7 +542,17 @@ func _stack(step: Dictionary) -> void:
 func _next_place(pallet: Pallet, good: StringName) -> Stack.Piece:
 	var stack := pallet.stack.copy() if pallet.stack else Stack.new()
 	var order := Order.best_for(_game.orders, pallet, _player.carried)
-	return stack.place(good, mini(_player.carried.count(good), Stack.grip(good)), 0, order.lines if order and order.is_stacked() else {})
+	var lines: Dictionary = order.lines if order and order.is_stacked() else {}
+	var count := mini(_player.carried.count(good), Stack.grip(good))
+	return _once(&"platz", [pallet, stack.mark(), good, count, lines.hash()], func() -> Stack.Piece:
+		return stack.place(good, count, 0, lines))
+
+
+## Rechnet nur neu, wenn sich am Schlüssel etwas geändert hat. Sonst misst man bei den Bildzeiten den Bot statt des Spiels.
+func _once(what: StringName, key: Array, answer: Callable) -> Variant:
+	if not _known.has(what) or _known[what][0] != key:
+		_known[what] = [key, answer.call()]
+	return _known[what][1]
 
 
 ## Der Plan kennt manchmal nur noch einen wackligen Platz. Dann wartet man dort nicht auf Grün.
@@ -546,6 +562,11 @@ func _state_of(pallet: Pallet, goal: Stack.Piece) -> int:
 
 ## Sucht mit dem Blick, bis die Vorschau dort läge, wie man es mit der Maus täte. INF, wenn der Platz verdeckt ist.
 func _gaze_at(pallet: Pallet, goal: Stack.Piece) -> Vector3:
+	var mark := pallet.stack.mark() if pallet.stack else 0
+	return _once(&"blick", [pallet, mark, goal.at, _player.eye().snapped(Vector3.ONE * 0.01)], _search_gaze.bind(pallet, goal))
+
+
+func _search_gaze(pallet: Pallet, goal: Stack.Piece) -> Vector3:
 	var stack := pallet.stack if pallet.stack else Stack.new()
 	var middle := pallet.global_transform * (goal.at + Vector3.UP * Pallet.SIZE.y)
 	for up: float in [0.0, 0.15, 0.3, 0.45, 0.6, 0.8, 1.0, -0.2, -0.4]:
@@ -686,6 +707,20 @@ func _steer_to(point: Vector3, back: bool) -> void:
 		_aside = 110 + 40 * maxi(_tight - 6, 0)
 		_stuck = 0
 		_try += 1
+		_swing = 900 if absf(off) > 0.9 and _swing <= 0 and _tight < 6 else 0
+	# In einer Gasse hilft Geradeausfahren nicht, wenn das Ziel hinter einem liegt: wenden in mehreren Zügen.
+	if _swing > 0:
+		_swing -= 1
+		_leg += 1
+		if _leg > 75 or _leg > 15 and _stuck > 10:
+			_leg = 0
+			_stuck = 0
+			_leg_back = not _leg_back
+		_move(&"back" if _leg_back else &"forward", &"right" if (off > 0.0) == _leg_back else &"left")
+		if absf(off) < 0.5:
+			_swing = 0
+			_aside = 0
+		return
 	_aside -= 1
 	if _aside > 0:
 		var ways: Array = TRIES[_try % TRIES.size()]
