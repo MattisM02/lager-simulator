@@ -780,6 +780,17 @@ func test_net_guest_does_the_errand() -> void:
 	check(incidents.ate, "Gast kann nicht essen")
 
 
+## Der Aufstieg bringt neue Ware. Gäste melden das selbst, vom Host kommt es nicht noch einmal.
+func test_net_new_goods_are_told_once() -> void:
+	await _open()
+	var ada := await _join()
+	_game.message.emit("Neu im Sortiment: Salz")
+	_game.message.emit("Danach")
+	var texts := func() -> Array: return ada.heard.filter(func(message: Array) -> bool: return message[0] == NetSession.EVENT and message[1] == &"message").map(func(message: Array) -> String: return message[2])
+	check(await _until(ada, func() -> bool: return "Danach" in texts.call()), "Meldung fehlt: %s" % [texts.call()])
+	check(texts.call().all(func(text: String) -> bool: return not text.begins_with("Neu im")), "Doppelt: %s" % [texts.call()])
+
+
 func test_net_day_ends_together() -> void:
 	await _open()
 	var day := _game.day

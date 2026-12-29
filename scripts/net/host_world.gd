@@ -42,7 +42,8 @@ func _init(net: NetSession, game: Game) -> void:
 
 func _ready() -> void:
 	_game.message.connect(func(text: String) -> void:
-		if text not in OWN and not _private:
+		# Neues im Sortiment meldet jedem sein eigenes Spiel, sonst stünde es bei Gästen doppelt.
+		if text not in OWN and not _private and not text.begins_with(tr("Neu im Sortiment: %s").get_slice("%", 0)):
 			_tell_all([NetSession.EVENT, &"message", text, TranslationServer.get_locale()]))
 	_game.day.began.connect(_bring_back)
 	_game.spills.spilled.connect(func(at: Vector3, kind: StringName, liters: float) -> void: _tell_all([NetSession.EVENT, &"spill", at, kind, liters]))
