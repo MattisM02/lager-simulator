@@ -6,17 +6,17 @@ extends HBoxContainer
 signal wanted(id: StringName)
 signal picked
 
-## Lage auf dem Plan in Metern der Zeichnung, Norden oben. Ausbau-ID ist zugleich der Name des Bereichs.
-const FLOOR := Vector2(110, 116)
+## Je Feld: Lage in der Halle (siehe Areas), der Bereich aus Balance.ZONES und ab welcher seiner Stufen das Feld steht.
+## part: was fest dazugehört, unten links im Feld.
 const AREAS := {
-	&"gang": {"at": Rect2(68, 9, 41, 69), "sign": &"fach", "name": "Gänge", "gain": "Mehr Regale, mehr Aufträge", "color": Color(0.36, 0.72, 1.0)},
-	&"kuehle": {"at": Rect2(1, 9, 65, 31), "sign": &"kuehle", "name": "Kühle", "gain": "Kühlware bringt mehr Geld", "color": Color(0.48, 0.9, 0.95)},
-	&"obst": {"at": Rect2(25, 45, 27, 22), "sign": &"obst", "name": "Obst", "gain": "Mehr Platz für Obst", "color": Color(0.45, 0.93, 0.55)},
-	&"sonstiges": {"at": Rect2(53, 45, 13, 22), "sign": &"bereit", "name": "Sonstige ab", "gain": "Mehr Platz für Nachschub", "color": Color(1.0, 0.7, 0.1)},
-	&"aktuell": {"at": Rect2(1, 70, 65, 44), "sign": &"palette", "name": "Aktuell", "gain": "Aktionsware steht direkt am Versand", "color": Color(0.95, 0.6, 0.86)},
-	&"ladestation": {"at": Rect2(92, 80, 17, 15), "sign": &"laden", "name": "Ladestation", "gain": "Lädt die Ameisen über Nacht", "color": Color(0.76, 0.62, 1.0)},
-	&"presse": {"at": Rect2(68, 99, 22, 15), "sign": &"tonne", "name": "Pappresse", "gain": "Aus Pappe wird Geld", "color": Color(0.8, 0.74, 0.62)},
-	&"rolltor": {"at": Rect2(12, 35, 13, 11), "sign": &"tor", "name": "Rolltor", "gain": "Öffnet von allein", "color": Color(0.95, 0.96, 0.98)},
+	&"gang_1": {"at": Areas.AISLE_1, "zone": &"gang", "step": 1, "part": Areas.STAGING, "part_sign": &"bereit", "sign": &"fach", "name": "Gang 1", "gain": "Mehr Regale, mehr Aufträge", "color": Color(0.36, 0.72, 1.0)},
+	&"gang_2": {"at": Areas.AISLE_2, "zone": &"gang", "step": 2, "sign": &"fach", "name": "Gang 2", "gain": "Mehr Regale, mehr Aufträge", "color": Color(0.36, 0.72, 1.0)},
+	&"kuehle": {"at": Areas.COOL, "zone": &"kuehle", "sign": &"kuehle", "name": "Kühle", "gain": "Kühlware bringt mehr Geld", "color": Color(0.48, 0.9, 0.95)},
+	&"obst": {"at": Areas.FRUIT, "zone": &"obst", "sign": &"obst", "name": "Obst", "gain": "Mehr Platz für Obst", "color": Color(0.45, 0.93, 0.55)},
+	&"aktuell": {"at": Areas.PROMO, "zone": &"aktuell", "sign": &"palette", "name": "Aktuell", "gain": "Aktionsware steht direkt am Versand", "color": Color(0.95, 0.6, 0.86)},
+	&"ladestation": {"at": Areas.CHARGING, "zone": &"ladestation", "sign": &"laden", "name": "Ladestation", "gain": "Lädt die Ameisen über Nacht", "color": Color(0.76, 0.62, 1.0)},
+	&"presse": {"at": Areas.WASTE, "zone": &"presse", "sign": &"tonne", "name": "Pappresse", "gain": "Aus Pappe wird Geld", "color": Color(0.8, 0.74, 0.62)},
+	&"rolltor": {"at": Rect2(Areas.COOL_DOOR - 3.5, Areas.COOL.end.y - 3.5, 7.0, 7.0), "zone": &"rolltor", "sign": &"tor", "name": "Rolltor", "gain": "Öffnet von allein", "color": Color(0.95, 0.96, 0.98)},
 }
 const DETAIL := 330.0
 
@@ -43,8 +43,15 @@ class Spot extends Button:
 		id = area
 		focus_mode = FOCUS_NONE
 		mouse_default_cursor_shape = CURSOR_POINTING_HAND
-		for part: String in ["normal", "hover", "pressed", "disabled"]:
-			add_theme_stylebox_override(part, StyleBoxEmpty.new())
+		_dress()
+
+	func _dress() -> void:
+		var color: Color = AREAS[id].color
+		var there: bool = state.get("count", 0) > 0
+		var strength := {"normal": 0.0, "hover": 0.09, "pressed": 0.18, "disabled": 0.0}
+		for part: String in strength:
+			add_theme_stylebox_override(part, Ui.box(Color(color, strength[part] + (0.24 if there else 0.03)), 5, 0,
+					Color.WHITE if on else Color(color, 0.9 if there else 0.0), 2 if on else 1))
 
 	func _draw() -> void:
 		if state.is_empty():
@@ -52,13 +59,6 @@ class Spot extends Button:
 		var look: Dictionary = AREAS[id]
 		var color: Color = look.color
 		var there: bool = state.count > 0
-		var room := Rect2(Vector2.ZERO, size)
-		var strength := 0.24 if there else 0.03
-		if is_hovered():
-			strength += 0.08
-		if get_draw_mode() == DRAW_PRESSED:
-			strength += 0.08
-		draw_style_box(Ui.box(Color(color, strength), 5, 0, Color.WHITE if on else Color(color, 0.9 if there else 0.0), 2 if on else 1), room)
 		if not there and not on:
 			for side: Array in [[0, 0, 1, 0], [1, 0, 1, 1], [1, 1, 0, 1], [0, 1, 0, 0]]:
 				draw_dashed_line(Vector2(side[0], side[1]) * size, Vector2(side[2], side[3]) * size, Color(color, 0.75 if state.open else 0.3), 1.4, 7.0)
@@ -69,7 +69,14 @@ class Spot extends Button:
 		# Zeichen, Name und Preis als eine Gruppe in der Mitte.
 		var names := not small and Ui.width(tr(look.name), Ui.BODY, Ui.font(Ui.BOLD)) < size.x - 8
 		var tall := 26.0 + (20.0 if names else 0.0) + (20.0 if (words or lock) and not small else 0.0)
-		var y := (size.y - tall) / 2
+		var room := size.y
+		if look.has("part"):
+			var one: float = size.x / look.at.size.x
+			var seat := Rect2(3, size.y - 3 - look.part.size.y * one, look.part.size.x * one, look.part.size.y * one)
+			draw_style_box(Ui.box(Color(Ui.ACCENT, 0.25 if there else 0.06), 3, 0, Color(Ui.ACCENT, 0.8 if there else 0.35)), seat)
+			_glyph(look.part_sign, Rect2(seat.get_center() - Vector2(8, 8), Vector2(16, 16)), Ui.ACCENT if there else Ui.MUTED)
+			room = seat.position.y
+		var y := (room - tall) / 2
 		_glyph(look.sign, Rect2(size.x / 2 - 12, y + 1, 24, 24), ink)
 		y += 26
 		if names:
@@ -103,6 +110,7 @@ class Spot extends Button:
 		state = to
 		dear = too_dear
 		on = picked_now
+		_dress()
 		for sign: Glyph in get_children():
 			sign.visible = false
 		queue_redraw()
@@ -145,21 +153,32 @@ func _init() -> void:
 	lines.add_child(_price)
 
 
-## Je Bereich {count, most, price, level, before, open}. before: dieser Bereich fehlt noch davor.
+## Je Feld {count, most, price, level, before, open}. before: dieser Bereich fehlt noch davor.
 static func states_of(progress: Progress) -> Dictionary:
 	var result := {}
 	for id: StringName in AREAS:
-		if Balance.ZONES.has(id):
-			var most: int = Balance.ZONES[id].max
-			var before := progress.missing(id)
-			result[id] = {"count": progress.count(id), "most": progress.count(id) if progress.is_maxed(id) else most, "price": progress.price(id),
-					"level": progress.needed(id), "before": Balance.ZONES[before[0]].name if before and progress.level >= progress.needed(id) else "", "open": progress.is_unlocked(id)}
+		var zone: StringName = AREAS[id].zone
+		if not Balance.ZONES.has(zone):
+			continue
+		var count := progress.count(zone)
+		var before := progress.missing(zone)
+		var first: String = Balance.ZONES[before[0]].name if before and progress.level >= progress.needed(zone) else ""
+		var state := {"count": count, "most": Balance.ZONES[zone].max, "price": progress.price(zone), "level": progress.needed(zone), "before": first, "open": progress.is_unlocked(zone)}
+		if AREAS[id].has("step"):
+			# Mehrere Felder teilen sich einen Bereich: Jedes ist eine seiner Stufen.
+			var step: int = AREAS[id].step
+			state.count = int(count >= step)
+			state.most = 1
+			if count < step - 1:
+				state.open = false
+				state.before = AREAS.keys()[step - 2]
+		result[id] = state
 	return result
 
 
 ## Warum es noch nicht geht: Stufe oder Bereich davor.
 static func why(state: Dictionary) -> String:
-	return TranslationServer.translate(state.before) if state.before else TranslationServer.translate("Stufe %d") % state.level
+	return TranslationServer.translate(AREAS[state.before].name if AREAS.has(state.before) else state.before) if state.before else TranslationServer.translate("Stufe %d") % state.level
 
 
 func refresh(states: Dictionary, money: int) -> void:
@@ -188,14 +207,17 @@ func refresh(states: Dictionary, money: int) -> void:
 
 
 func choose(id: StringName) -> void:
-	if _states.has(id):
-		chosen = id
-		refresh(_states, _money)
+	# Ein Bereich mit mehreren Feldern: das erste, das noch fehlt.
+	for tile: StringName in _states:
+		if tile == id or (AREAS[tile].zone == id and _states[tile].count == 0):
+			chosen = tile
+			refresh(_states, _money)
+			return
 
 
 func buy() -> void:
 	if not _price.disabled:
-		wanted.emit(chosen)
+		wanted.emit(AREAS[chosen].zone)
 
 
 ## Pfeile und Steuerkreuz: zum nächsten Bereich in dieser Richtung.
@@ -216,34 +238,37 @@ func step(way: Vector2) -> void:
 
 
 func _middle(id: StringName) -> Vector2:
-	return (AREAS[id].at as Rect2).get_center() if AREAS.has(id) else FLOOR / 2
+	return (AREAS[id].at as Rect2).get_center() if AREAS.has(id) else Areas.HALL.get_center()
 
 
 func _scale() -> float:
-	return minf(_plan.size.x / FLOOR.x, _plan.size.y / FLOOR.y)
+	return minf(_plan.size.x / Areas.HALL.size.x, _plan.size.y / Areas.HALL.size.y)
 
 
-func _corner() -> Vector2:
-	return ((_plan.size - FLOOR * _scale()) / 2).round()
+## Ein Rechteck der Halle auf dem Plan.
+func _on_plan(at: Rect2) -> Rect2:
+	var one := _scale()
+	return Rect2(((_plan.size - Areas.HALL.size * one) / 2).round() + (at.position - Areas.HALL.position) * one, at.size * one)
 
 
 func _seat() -> void:
 	for id in _spots:
-		var at: Rect2 = AREAS[id].at
-		_spots[id].position = _corner() + at.position * _scale()
-		_spots[id].size = at.size * _scale()
+		var at := _on_plan(AREAS[id].at).grow(-1.5)
+		_spots[id].position = at.position
+		_spots[id].size = at.size
 	_plan.queue_redraw()
 
 
-## Außenwand, Tore im Westen, der Eingang im Osten und das Büro.
+## Außenwand, Tore im Westen, der Eingang im Osten, Annahme, Versand und das Büro.
 func _draw_hall() -> void:
-	var one := _scale()
-	var wall := Rect2(_corner(), FLOOR * one)
-	_plan.draw_style_box(Ui.box(Color(1, 1, 1, 0.03), 4, 0, Color(1, 1, 1, 0.35), 2), wall)
-	for i in 12:
-		var y := wall.position.y + (12.0 + i * 8.6) * one
-		_plan.draw_rect(Rect2(wall.position.x - 3, y, 6, 5 * one), Color(1, 1, 1, 0.55))
-	_plan.draw_rect(Rect2(wall.end.x - 3, wall.position.y + 96.5 * one, 6, 4 * one), Ui.SOLID)
-	var office := Rect2(wall.position + Vector2(92, 102) * one, Vector2(17, 13) * one)
+	_plan.draw_style_box(Ui.box(Color(1, 1, 1, 0.03), 4, 0, Color(1, 1, 1, 0.35), 2), _on_plan(Areas.HALL).grow(2))
+	for gate: float in Areas.INBOUND_GATES + Areas.OUTBOUND_GATES + Areas.COOL_GATES + ([Areas.EXPRESS_GATE, Areas.DRIVE_GATE] as Array[float]):
+		var at := _on_plan(Rect2(Areas.HALL.position.x, gate - 1.7, 0, 3.4))
+		_plan.draw_rect(Rect2(at.position.x - 5, at.position.y, 6, at.size.y), Color(1, 1, 1, 0.55))
+	var entry := _on_plan(Rect2(Areas.HALL.end.x, Areas.ENTRY - 2.0, 0, 4))
+	_plan.draw_rect(Rect2(entry.position.x - 2, entry.position.y, 6, entry.size.y), Ui.SOLID)
+	for area: Rect2 in [Areas.INBOUND, Areas.OUTBOUND]:
+		_plan.draw_style_box(Ui.box(Color(1, 1, 1, 0.07), 3), _on_plan(area))
+	var office := _on_plan(Areas.BOSS_OFFICE)
 	_plan.draw_style_box(Ui.box(Color(1, 1, 1, 0.06), 3, 0, Color(1, 1, 1, 0.3)), office)
 	Ui.write(_plan, tr("Büro"), office, HORIZONTAL_ALIGNMENT_CENTER, Ui.SMALL, Ui.MUTED)

@@ -1,10 +1,12 @@
 class_name StaffPage
 extends VBoxContainer
 ## Das Personal im Laden: je Aufgabe und Gerät eine Zeile. Jeder Kopf ist einer, der da ist; gelb wartet er, daneben steht worauf.
-## Plus stellt ein, Minus entlässt. Oben steht, was alle zusammen kosten.
+## Plus stellt ein, Minus entlässt. Ein Klick auf die Köpfe hebt einen heraus, der Pfeil in einer anderen Zeile teilt ihn dorthin um. Oben steht, was alle zusammen kosten.
 
 ## Einstellen (1) oder entlassen (-1).
 signal wanted(id: StringName, way: int)
+## Einer wechselt von einer Zeile in eine andere.
+signal moved(from: StringName, to: StringName)
 
 const SIGNS := {&"kommissionierer": &"tragen", &"stapler": &"stapler", &"bt": &"bt", &"kuehle": &"kuehle"}
 const ROLES := {&"fahrer_stapler": &"stapler", &"fahrer_bt": &"bt", &"kuehl_profi": &"kuehle"}
@@ -14,6 +16,9 @@ const WAIT_WORDS := {&"ware": "wartet auf Ware", &"geraet": "wartet auf ein Ger�
 const HEADS := 10
 
 var chosen := 0
+## Aus dieser Zeile ist gerade einer herausgehoben.
+var taken := &""
+var _money := 0
 var _rows: Dictionary[StringName, Row] = {}
 var _wages: Label
 var _posts: Array[Dictionary] = []
@@ -25,7 +30,9 @@ class Row extends PanelContainer:
 	var post := {}
 	var _sign: Glyph
 	var _name: Label
-	var _heads := Control.new()
+	var heads := Control.new()
+	## Einer ist herausgehoben: von hier (0), er könnte hierher (1), oder es ist niemand unterwegs (-1).
+	var lifted := -1
 	var _wait: Glyph
 	var _wage: Label
 	var _on := false
@@ -36,12 +43,12 @@ class Row extends PanelContainer:
 		line.add_child(_sign)
 		_name = Ui.label(line, Ui.BODY, Ui.TEXT, Ui.BOLD)
 		_name.custom_minimum_size.x = 260
-		_heads.size_flags_horizontal = SIZE_EXPAND_FILL
-		_heads.custom_minimum_size = Vector2(HEADS * 24, 26)
-		_heads.size_flags_vertical = SIZE_SHRINK_CENTER
-		_heads.mouse_filter = MOUSE_FILTER_IGNORE
-		_heads.draw.connect(_draw_heads)
-		line.add_child(_heads)
+		heads.size_flags_horizontal = SIZE_EXPAND_FILL
+		heads.custom_minimum_size = Vector2(HEADS * 24, 26)
+		heads.size_flags_vertical = SIZE_SHRINK_CENTER
+		heads.mouse_filter = MOUSE_FILTER_STOP
+		heads.draw.connect(_draw_heads)
+		line.add_child(heads)
 		_wait = Glyph.new(&"einkaeufer", 22, Ui.ACCENT)
 		_wait.mouse_filter = MOUSE_FILTER_STOP
 		line.add_child(_wait)
@@ -60,8 +67,9 @@ class Row extends PanelContainer:
 		minus.add_theme_color_override("font_disabled_color", Ui.FAINT)
 		plus.custom_minimum_size = Vector2(130, 40)
 
-	func show_post(to: Dictionary, money: int, on: bool) -> void:
+	func show_post(to: Dictionary, money: int, on: bool, lift := -1) -> void:
 		post = to
+		lifted = lift
 		var locked: bool = to.level > 0
 		_sign.id = SIGNS.get(to.role, &"personal")
 		_sign.color = Ui.MUTED if locked else Ui.TEXT
@@ -78,6 +86,14 @@ class Row extends PanelContainer:
 		var full: bool = to.count >= to.most and not locked
 		plus.text = tr("Stufe %d") % to.level if locked else tr("Voll") if full else "+  " + Ui.euro(to.price)
 		plus.disabled = locked or full or money < to.price
+		if lift == 1 and not locked and not full:
+			# Fehlt für ihn ein Gerät, steht dessen Preis dabei.
+			var cost: int = to.get("move_price", 0)
+			plus.text = "→" if cost == 0 else "→  " + Ui.euro(cost)
+			plus.disabled = false
+		elif lift >= 0:
+			plus.disabled = true
+		heads.mouse_default_cursor_shape = CURSOR_POINTING_HAND if to.count > 0 and not to.has("fixed") else CURSOR_ARROW
 		if on != _on or not has_theme_stylebox_override("panel"):
 			_on = on
 			var style := Ui.box(Ui.RAISED, 8, 0, Color.WHITE if on else Ui.EDGE)
@@ -86,21 +102,23 @@ class Row extends PanelContainer:
 			style.content_margin_top = 8
 			style.content_margin_bottom = 8
 			add_theme_stylebox_override("panel", style)
-		_heads.queue_redraw()
+		heads.queue_redraw()
 
 	func _draw_heads() -> void:
 		if post.is_empty() or post.level > 0:
 			return
 		if post.most > HEADS:
 			_head(0, Ui.TEXT)
-			Ui.write(_heads, "%d / %d" % [post.count, post.most], Rect2(26, 0, 120, 26), HORIZONTAL_ALIGNMENT_LEFT, Ui.BODY, Ui.ACCENT if post.idle > 0 else Ui.TEXT, Ui.font(Ui.BOLD))
+			Ui.write(heads, "%d / %d" % [post.count, post.most], Rect2(26, 0, 120, 26), HORIZONTAL_ALIGNMENT_LEFT, Ui.BODY, Ui.ACCENT if post.idle > 0 else Ui.TEXT, Ui.font(Ui.BOLD))
 			return
 		for i: int in post.most:
-			_head(i * 24, Color(1, 1, 1, 0.14) if i >= post.count else Ui.ACCENT if i >= post.count - post.idle else Ui.TEXT)
+			var up: bool = lifted == 0 and i == post.count - 1
+			heads.draw_set_transform(Vector2(0, -4 if up else 0))
+			_head(i * 24, Color.WHITE if up else Color(1, 1, 1, 0.14) if i >= post.count else Ui.ACCENT if i >= post.count - post.idle else Ui.TEXT)
 
 	func _head(x: float, color: Color) -> void:
-		_heads.draw_circle(Vector2(x + 9, 8), 5.0, color, true, -1.0, true)
-		_heads.draw_style_box(Ui.box(color, 5), Rect2(x + 1, 15, 16, 9))
+		heads.draw_circle(Vector2(x + 9, 8), 5.0, color, true, -1.0, true)
+		heads.draw_style_box(Ui.box(color, 5), Rect2(x + 1, 15, 16, 9))
 
 
 func _init() -> void:
@@ -126,7 +144,12 @@ static func posts_of(game: Game) -> Array[Dictionary]:
 
 func refresh(posts: Array[Dictionary], wages: int, money: int) -> void:
 	_posts = posts
+	_money = money
+	if not posts.any(func(post: Dictionary) -> bool: return post.id == taken and post.count > 0):
+		taken = &""
 	_wages.text = tr("−%s am Tag") % Ui.euro(wages)
+	# Behält seinen Platz, damit nichts wandert.
+	_wages.modulate.a = 1.0 if wages > 0 else 0.0
 	chosen = clampi(chosen, 0, maxi(_posts.size() - 1, 0))
 	for id in _rows:
 		_rows[id].visible = _posts.any(func(post: Dictionary) -> bool: return post.id == id)
@@ -136,24 +159,54 @@ func refresh(posts: Array[Dictionary], wages: int, money: int) -> void:
 			var row := Row.new()
 			_rows[id] = row
 			add_child(row)
-			row.plus.pressed.connect(func() -> void: wanted.emit(id, 1))
+			row.plus.pressed.connect(_add.bind(id))
+			row.heads.gui_input.connect(func(event: InputEvent) -> void:
+				if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+					take(id))
 			row.minus.pressed.connect(func() -> void: wanted.emit(id, -1))
-		_rows[id].show_post(_posts[i], money, i == chosen and Pad.active)
+		_rows[id].show_post(_posts[i], money, i == chosen and Pad.active, -1 if taken == &"" else int(taken != id))
+
+
+## Hebt einen aus dieser Zeile heraus oder setzt ihn zurück.
+func take(id: StringName) -> void:
+	for post in _posts:
+		if post.id == id and post.count > 0 and not post.has("fixed"):
+			taken = &"" if taken == id else id
+			for i in _posts.size():
+				_rows[_posts[i].id].show_post(_posts[i], _money, i == chosen and Pad.active, -1 if taken == &"" else int(taken != _posts[i].id))
+
+
+func _add(id: StringName) -> void:
+	if taken and taken != id:
+		var from := taken
+		taken = &""
+		moved.emit(from, id)
+	else:
+		wanted.emit(id, 1)
 
 
 func rows() -> Array[Row]:
 	return _rows.values()
 
 
-## Pfeile und Steuerkreuz: hoch und runter wählt die Zeile, links und rechts entlässt und stellt ein.
+## Pfeile und Steuerkreuz: hoch und runter wählt die Zeile, links hebt einen heraus.
 func step(way: Vector2) -> void:
 	if absf(way.y) > 0.5:
 		chosen = clampi(chosen + int(signf(way.y)), 0, _posts.size() - 1)
-	elif _posts:
-		var row := _rows[_posts[chosen].id]
-		var button := row.plus if way.x > 0 else row.minus
-		if not button.disabled:
-			wanted.emit(_posts[chosen].id, 1 if way.x > 0 else -1)
+	elif way.x < 0.0 and _posts:
+		take(_posts[chosen].id)
+	else:
+		press()
+
+
+## Enter, A oder rechts: einstellen, den Herausgehobenen hierher umteilen oder, in seiner eigenen Zeile, entlassen.
+func press() -> void:
+	if _posts.is_empty():
+		return
+	var row := _rows[_posts[chosen].id]
+	var button := row.minus if taken == _posts[chosen].id else row.plus
+	if not button.disabled:
+		button.pressed.emit()
 
 
 ## Zeile dieser Aufgabe nach vorn holen, siehe FlowChain.

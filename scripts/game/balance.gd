@@ -402,14 +402,18 @@ const CURVE_TIME := 0.5
 const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0,
 	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6, "curve": 0.8}
 const HAND_JACK := {"price": 500, "forward": 1.6, "reverse": 1.1, "acceleration": 2.6, "braking": 5.0,
-	"coasting": 2.6, "steer": 72.0, "steer_speed": 95.0, "grip": 3.4, "curve": 0.8}
+	"coasting": 2.6, "steer": 72.0, "steer_speed": 70.0, "grip": 3.4, "curve": 1.0}
 ## Gehen an der Hand-Ameise. push und pull: Stand neben den Griffen, wenn man zur Gabel schaut und beide Hände nimmt oder mit
 ## einer Hand hinter sich zieht. pace: So schnell (m/s) holt man die Deichsel ein, ab close Meter greift man zu, tilt neigt sie
 ## (rad/s). look: Ab diesem Kosinus des Blicks dreht sich der Körper um, mit turn rad/s. body: Platz, den man dabei braucht.
-const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.36), "pace": 2.6, "close": 0.45, "tilt": 3.5, "look": 0.25,
+const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.36), "pace": 2.8, "close": 0.45, "tilt": 3.5, "look": 0.25,
 	"turn": 7.0, "body": Vector3(0.4, 1.6, 0.36)}
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
 	"coasting": 2.1, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
+## Lange Ameise: trägt zwei Paletten und liegt in allem zwischen Ameise und BT. Die Schere hebt bis TWIN_LIFT Meter.
+const TWIN_JACK := {"price": 3500, "forward": 4.3, "reverse": 2.6, "acceleration": 1.9, "braking": 4.2,
+	"coasting": 2.1, "steer": 78.0, "steer_speed": 140.0, "grip": 3.4, "curve": 0.62}
+const TWIN_LIFT := 0.8
 ## BT mit Quersitz: schwerer und ruhiger als die Ameise, trägt drei Paletten. Freigabe und Kachel: Planner.ITEMS.
 const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 1.5, "braking": 3.4,
 	"coasting": 2.1, "steer": 78.0, "steer_speed": 100.0, "grip": 3.4, "curve": 0.6}
@@ -529,9 +533,9 @@ const PRESS_PAY := 0.06
 ## pace: Tempo beim Kommissionieren gegenüber der Ameise, pallets: Paletten auf einmal.
 ## „personal“ ist der Kommissionierer mit Ameise: So heißt er in alten Spielständen.
 const ROLES := {
-	&"kommi_hand": {"name": "Kommissionierer mit Hand-Ameise", "base": 400, "growth": 1.7, "max": 4, "level": 2, "share": 0.10, "pace": 0.6, "pallets": 1},
-	&"personal": {"name": "Kommissionierer mit Ameise", "base": 900, "growth": 1.9, "max": 8, "level": 3, "share": 0.20, "pace": 1.0, "pallets": 1},
-	&"kommi_doppel": {"name": "Kommissionierer mit Langer Ameise", "base": 9000, "growth": 1.9, "max": 6, "level": 8, "share": 0.32, "pace": 1.6, "pallets": 2},
+	&"kommi_hand": {"name": "Kommissionierer · Hand-Ameise", "base": 400, "growth": 1.7, "max": 4, "level": 2, "share": 0.10, "pace": 0.6, "pallets": 1},
+	&"personal": {"name": "Kommissionierer · Ameise", "base": 900, "growth": 1.9, "max": 8, "level": 3, "share": 0.20, "pace": 1.0, "pallets": 1},
+	&"kommi_doppel": {"name": "Kommissionierer · Lange Ameise", "base": 9000, "growth": 1.9, "max": 6, "level": 8, "share": 0.32, "pace": 1.6, "pallets": 2},
 	&"fahrer_stapler": {"name": "Gabelstaplerfahrer", "base": 2500, "growth": 2.2, "max": 4, "level": 5, "share": 0.18, "pace": 0.0, "pallets": 1},
 	&"fahrer_bt": {"name": "BT-Fahrer", "base": 4000, "growth": 2.2, "max": 4, "level": 6, "needs": {&"gang": 1}, "share": 0.18, "pace": 0.0, "pallets": 3},
 	&"kuehl_profi": {"name": "Kühlbereich-Spezialist", "base": 30000, "growth": 2.0, "max": 4, "level": 11, "needs": {&"kuehle": 1}, "share": 0.40, "pace": 1.0, "pallets": 1},

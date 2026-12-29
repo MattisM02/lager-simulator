@@ -140,7 +140,7 @@ func test_pad_shop() -> void:
 			if not tree.shows_all():
 				areas[Progress.UPGRADES[shop.chosen()].area] = true
 		check(areas.size() == Balance.AREAS.size() and tree.shows_all(), "Trigger zeigen %d Bereiche" % areas.size())
-	for page: int in [1, 2, 3, 0]:
+	for page: int in [Shop.HALL, Shop.STAFF, 1, 2, 3, 0]:
 		_press(JOY_BUTTON_RIGHT_SHOULDER)
 		check(shop._page == page, "Schultertaste führt nicht auf Seite %d" % page)
 	_press(JOY_BUTTON_LEFT_SHOULDER)

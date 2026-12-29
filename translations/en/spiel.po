@@ -797,9 +797,6 @@ msgstr "%s: break"
 msgid "%s anspornen"
 msgstr "Cheer on %s"
 
-msgid "Deckenventilatoren"
-msgstr "Ceiling fans"
-
 msgid "Frisch versiegelter Boden"
 msgstr "Freshly sealed floor"
 

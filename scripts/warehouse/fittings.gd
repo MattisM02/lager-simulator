@@ -4,17 +4,12 @@ extends Node3D
 
 ## Der Reihe nach, je eine auf ihrer Lagerstufe.
 const LIST: Array[Dictionary] = [
-	{"id": &"fans", "level": 3, "name": "Deckenventilatoren"},
 	{"id": &"racks", "level": 5, "name": "Licht über den Reihen"},
 	{"id": &"floor", "level": 6, "name": "Frisch versiegelter Boden"},
 	{"id": &"strips", "level": 9, "name": "Lichtbänder an den Säulen"},
 	{"id": &"banners", "level": 12, "name": "Firmenbanner"},
 	{"id": &"trophy", "level": 15, "name": "Die goldene Palette"},
 ]
-const FAN_HEIGHT := 6.72
-const FAN_RADIUS := 2.3
-## Umdrehung in Bogenmaß je Sekunde.
-const FAN_SPEED := 2.2
 ## Platz an der Ostwand zwischen Leiter und Schrank.
 const TROPHY := Vector3(22.95, 0, 0.3)
 
@@ -22,8 +17,7 @@ var _game: Game
 var _parts := {}
 var _south := 0.0
 var _shown_level := -1
-## Drehen und schwingen sich im Bild.
-var _spinning: Array[Node3D] = []
+## Schwingen sich im Bild.
 var _swinging: Array[Node3D] = []
 var _prize: Node3D
 ## Alles über der Schnitthöhe blendet mit dem Dach aus.
@@ -60,17 +54,10 @@ func _process(delta: float) -> void:
 		part.transparency = open
 		part.visible = open < 0.99
 	if open < 0.99:
-		for fan in _spinning:
-			fan.rotation.y = wrapf(fan.rotation.y + delta * FAN_SPEED, -PI, PI)
 		for i in _swinging.size():
 			_swinging[i].rotation.x = 0.035 * sin(_time * 1.1 + i * 1.7)
 	if _prize:
 		_prize.rotation.y = wrapf(_prize.rotation.y + delta * 0.5, -PI, PI)
-
-
-## Sekunden, bis der nächste Flügel an derselben Stelle ist.
-static func blade_time() -> float:
-	return TAU / 6.0 / FAN_SPEED
 
 
 func has(id: StringName) -> bool:
@@ -89,7 +76,6 @@ func _clear() -> void:
 	for part: Node3D in _parts.values():
 		part.queue_free()
 	_parts.clear()
-	_spinning.clear()
 	_swinging.clear()
 	_high.clear()
 	_prize = null
@@ -106,7 +92,6 @@ func _furnish(level: int) -> void:
 		add_child(root)
 		_parts[fitting.id] = root
 		match fitting.id:
-			&"fans": _build_fans(root)
 			&"floor": Hall.polish(1.0)
 			&"racks": _light_racks(true)
 			&"strips": _build_strips(root)
@@ -145,16 +130,6 @@ func _present(id: StringName) -> void:
 		tween.parallel().tween_property(part, "scale", Vector3.ONE, 0.9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
-## Mitten der Felder zwischen den Dachbindern.
-func _bays() -> Array[float]:
-	var result: Array[float] = []
-	var z := Hall.NORTH + 13.5
-	while z < _south - 3.0:
-		result.append(z)
-		z += 9.0
-	return result
-
-
 ## Dachbinder mit ihren Säulen.
 func _beams() -> Array[float]:
 	var result: Array[float] = []
@@ -163,33 +138,6 @@ func _beams() -> Array[float]:
 		result.append(z)
 		z += 9.0
 	return result
-
-
-## Große, langsame Ventilatoren über der Fahrgasse.
-func _build_fans(root: Node3D) -> void:
-	var metal := Geo.material(Color(0.78, 0.8, 0.82), 0.35, 0.6)
-	var dark := Geo.material(Color(0.08, 0.09, 0.1), 0.5)
-	var tip := Geo.paint(Color(1.0, 0.7, 0.05))
-	var fan := Geo.new()
-	fan.cylinder(dark, 0.2, 0.16, Vector3.ZERO)
-	fan.cylinder(metal, 0.27, 0.04, Vector3(0, -0.08, 0))
-	for i in 6:
-		var turn := Basis(Vector3.UP, TAU * i / 6)
-		var degrees := Vector3(12, rad_to_deg(TAU * i / 6), 0)
-		fan.box(metal, Vector3(FAN_RADIUS - 0.25, 0.025, 0.2), turn * Vector3(FAN_RADIUS / 2 + 0.05, 0, 0), degrees, 0.008)
-		fan.box(tip, Vector3(0.14, 0.03, 0.21), turn * Vector3(FAN_RADIUS, 0, 0), degrees, 0.008)
-	var mount := Geo.new()
-	mount.rod(dark, 0.035, Vector3(0, 0.05, 0), Vector3(0, Hall.HEIGHT - FAN_HEIGHT, 0))
-	mount.box(dark, Vector3(0.3, 0.04, 0.3), Vector3(0, Hall.HEIGHT - FAN_HEIGHT - 0.05, 0))
-	for z in _bays():
-		var hub := Node3D.new()
-		hub.position = Vector3(0, FAN_HEIGHT, z)
-		root.add_child(hub)
-		_raise(mount.instance(hub, "Mount"))
-		var blades := fan.instance(hub, "Blades")
-		blades.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		_raise(blades)
-		_spinning.append(blades)
 
 
 func _build_strips(root: Node3D) -> void:
