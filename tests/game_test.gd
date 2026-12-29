@@ -1178,6 +1178,43 @@ func test_whole_guide_frees_the_only_forklift_for_goods_from_above() -> void:
 	check(step.text == "Nektarinen herunterholen" and step.at.y > 1.0, "Dann zum Fach: %s" % step)
 
 
+## Die angefangene Palette wartet auf der Ameise, der einzige Stapler trägt eine leere: die leere absetzen, nicht neu anfangen.
+func test_whole_guide_gets_rid_of_an_empty_pallet_on_the_forklift() -> void:
+	await _start(true)
+	var order := _game.orders[0]
+	order.lines = {&"aepfel": 1, &"nektarinen": 3}
+	order.quirks.clear()
+	_game.orders.assign([order])
+	for pallet: Pallet in _pallets():
+		pallet.fresh = false
+		if &"nektarinen" in pallet.crates:
+			pallet.free()
+	var rack: Rack = _racks()[0]
+	for index in range(Rack.PER_LEVEL, rack.slots.size()):
+		if rack.slots[index] == null:
+			var above := _game._add_pallet([&"nektarinen", &"nektarinen", &"nektarinen", &"nektarinen"], rack.slot_transform(index))
+			rack.put(above, index)
+			above.fresh = false
+			break
+	var begun := Pallet.create(&"aepfel", 1)
+	begun.fresh = false
+	(get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is PalletJack)[0] as Vehicle).grab(begun)
+	var lift := _vehicle("Gabelstapler")
+	lift.grab(Pallet.create(&"aepfel", 0))
+	_player.global_position = lift.global_position + Vector3(1.5, 0, 0)
+	await physics_frames(3)
+	var step := Guide.next_step(_game)
+	check(step.sign == &"stapler", "Zu Fuß geht es auf den Stapler: %s" % step)
+	_player.enter(lift)
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.text == "Leere Palette hier absetzen" and step.at.y < 0.1, "Der Stapler muss leer werden: %s" % step)
+	lift._drop(Transform3D(Basis.IDENTITY, step.at), {})
+	await physics_frames(3)
+	step = Guide.next_step(_game)
+	check(step.text == "Nektarinen herunterholen" and step.at.y > 1.0, "Dann zum Fach: %s" % step)
+
+
 ## Fehlende Ware steht nur oben im Regal: erst zum Stapler, dann zum Fach, am Boden abstellen, zurück zum BT.
 func test_whole_guide_fetches_goods_from_above_with_the_forklift() -> void:
 	await _start(true)

@@ -519,7 +519,6 @@ func _change(spot: Vector3) -> void:
 	var yaw := PI if spot == Entrance.MEN_LOCKER else 0.0
 	create_tween().tween_method(func(at: float) -> void: player.rig.yaw = at, player.rig.yaw, player.rig.yaw + angle_difference(player.rig.yaw, yaw), 0.25).set_trans(Tween.TRANS_SINE)
 	create_tween().tween_property(player.rig, "pitch", -0.5, 0.25)
-	Noises.play(_place, &"clothes", spot + Vector3.UP)
 	stepped.emit(&"umziehen")
 	await get_tree().create_timer(CHANGE_TIME * 0.6).timeout
 	changed = work
