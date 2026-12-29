@@ -222,6 +222,22 @@ func test_messages_end_without_a_full_stop() -> void:
 	check((_hud._notices._toasts[-1].get_meta(&"text") as String) == "Erst das Regal leer räumen", "Meldung endet mit Punkt")
 
 
+## Lange Meldungen brechen in kleinen Fenstern um, statt über Konto oder Aufträge zu laufen.
+func test_long_messages_stay_between_the_cards() -> void:
+	await _start()
+	Settings.change(&"groesse", 2)
+	get_window().size = Vector2i(960, 540)
+	await _frames(10)
+	_hud.show_message("Feierabend · Angefangenes noch fertig machen, dann ausstempeln")
+	await _frames(20)
+	var toast := _hud._notices._toasts[-1].get_global_rect()
+	for card: Control in [_hud._status, _hud._orders]:
+		var side := card.get_global_rect()
+		check(toast.position.x >= side.end.x or toast.end.x <= side.position.x, "Meldung %s liegt auf der Karte %s" % [toast, side])
+	Settings.change(&"groesse", 1)
+	get_window().size = Vector2i(1280, 720)
+
+
 func test_plan_bar_has_one_left_edge() -> void:
 	await _start()
 	_game.get_node("Player").rig.toggle_plan()

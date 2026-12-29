@@ -113,7 +113,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if in_menu:
 			return
 		zoom(1 if event.button_index == MOUSE_BUTTON_WHEEL_DOWN else -1)
-	elif event.is_action_pressed("toggle_plan"):
+	elif event.is_action_pressed("toggle_plan") and not in_menu:
 		toggle_plan()
 	elif event.is_action_pressed("toggle_view") and not in_menu:
 		rig.toggle_view()
