@@ -32,6 +32,7 @@ const BUTTONS := [
 	[JOY_BUTTON_LEFT_SHOULDER, Vector2(-150, -84), Vector2(104, 30), false], [JOY_BUTTON_RIGHT_SHOULDER, Vector2(150, -84), Vector2(104, 30), false],
 	[JOY_BUTTON_BACK, Vector2(-38, -36), Vector2(60, 28), false], [JOY_BUTTON_START, Vector2(38, -36), Vector2(60, 28), false],
 	[JOY_BUTTON_LEFT_STICK, Vector2(-150, -22), Vector2(64, 64), true], [JOY_BUTTON_RIGHT_STICK, Vector2(72, 54), Vector2(64, 64), true],
+	[JOY_BUTTON_MISC1, Vector2(0, -68), Vector2(60, 24), false],
 	[JOY_BUTTON_DPAD_UP, Vector2(-76, 22), Vector2(34, 34), false], [JOY_BUTTON_DPAD_DOWN, Vector2(-76, 90), Vector2(34, 34), false],
 	[JOY_BUTTON_DPAD_LEFT, Vector2(-112, 56), Vector2(38, 34), false], [JOY_BUTTON_DPAD_RIGHT, Vector2(-40, 56), Vector2(38, 34), false],
 	[JOY_BUTTON_Y, Vector2(150, -40), Vector2(38, 38), true], [JOY_BUTTON_A, Vector2(150, 28), Vector2(38, 38), true],

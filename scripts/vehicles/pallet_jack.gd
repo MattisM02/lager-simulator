@@ -1,6 +1,6 @@
 class_name PalletJack
 extends Vehicle
-## BT: Niederhubwagen mit Standplattform. Gelbe Haube auf grauer Schürze vorn, dahinter der Stand
+## Ameise: Niederhubwagen mit Standplattform. Gelbe Haube auf grauer Schürze vorn, dahinter der Stand
 ## mit Lehne und Schutzbügel, Gabel hinter dem Fahrer.
 
 var fork_color := Color(0.36, 0.37, 0.39)
@@ -17,12 +17,16 @@ const DENTS := [
 	[Vector3(-0.3, 0.16, 0.19), 0.17, Vector3(0.0, 0.0, -0.035)],
 ]
 var _wheel: Node3D
+var _tiller: Tiller
+## So steil steht der Lenkgriff (Grad, 0 = flach).
+const TILLER_TILT := 42.0
 var _list := PickList.new()
 var _display := VehicleScreen.create(Vector2(0.105, 0.14))
 
 
 func _build() -> void:
-	title = "BT"
+	title = "Ameise"
+	key = "BT"
 	_set_drive(Balance.PALLET_JACK)
 	wheelbase = 1.75
 	axle_z = 1.05
@@ -36,6 +40,8 @@ func _build() -> void:
 	has_fork = true
 	fork_max = 0.2
 	load_z = 0.86
+	fork_tip = 1.5
+	leave_speed = INF
 	_add_beam(self, Vector3(0, 0.62, -1.12), -5.0)
 	_add_tail(Vector3(0, 0.75, 0.22))
 	hum_pitch = 1.25
@@ -104,23 +110,11 @@ func _build() -> void:
 
 	_wheel = Node3D.new()
 	_wheel.position = Vector3(0, 1.15, -0.6)
-	_wheel.rotation_degrees.x = 38
+	_wheel.rotation_degrees.x = TILLER_TILT
 	body.add_child(_wheel)
-	var teal := Geo.material(Color(0.0, 0.4, 0.42), 0.4)
-	var handle := Geo.new()
-	handle.ring(dark, 0.16, 0.024, Vector3.ZERO)
-	handle.box(dark, Vector3(0.14, 0.05, 0.2), Vector3.ZERO, Vector3.ZERO, 0.02)
-	for side: float in [-1.0, 1.0]:
-		handle.box(teal, Vector3(0.065, 0.065, 0.13), Vector3(side * 0.16, 0, 0), Vector3.ZERO, 0.025)
-	# Nabe mit Tasten für Gabel und Hupe, Fahrschalter unter beiden Daumen
-	handle.box(dark, Vector3(0.12, 0.03, 0.07), Vector3(0, 0.03, 0.045), Vector3(12, 0, 0), 0.01)
-	VehiclePrint.put(handle, "tasten_lenker", 0.032, Vector3(0, 0.0462, 0.0485), Vector3(-78, 0, 0))
-	for side: float in [-1.0, 1.0]:
-		handle.box(dark, Vector3(0.05, 0.03, 0.05), Vector3(side * 0.105, 0.02, 0.01), Vector3(0, 0, side * -10), 0.008)
-		handle.box(steel, Vector3(0.018, 0.014, 0.034), Vector3(side * 0.115, 0.042, 0.02), Vector3(18, 0, side * -10), 0.005)
-	handle.instance(_wheel)
-	hands = [_grip(body, Vector3.ZERO), _grip(body, Vector3.ZERO)]
-	_hold_wheel(_wheel, 38.0, 0.0, 0.163, 0.022, 0.2)
+	_tiller = Tiller.new()
+	_wheel.add_child(_tiller)
+	hands.assign(_tiller.grips)
 
 	var forks := Geo.new()
 	var paint := Wear.lacquer(fork_color, 0.0, {"reach": 0.3, "tender": 1.2, "salt": salt, "rubbed": Vector2(0.75 + reach, 1.45 + reach)})
@@ -257,6 +251,6 @@ func show_orders(orders: Array[Order], pay := Callable()) -> void:
 	page = next
 
 
-func _animate(_delta: float) -> void:
-	_wheel.rotation.y = steer * 0.9
-	_hold_wheel(_wheel, 38.0, steer * 0.9, 0.163, 0.022, 0.2)
+func _animate(delta: float) -> void:
+	_tiller.turned = steer * Balance.TILLER_TURN
+	_tiller.set_state(wish, lifting, sounds.is_honking(), delta)

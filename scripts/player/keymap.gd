@@ -27,14 +27,16 @@ const ACTIONS := {
 	&"move_back": [&"gehen", "Rückwärts", &"runter", FOOT | RIDE | PLAN],
 	&"move_right": [&"gehen", "Rechts", &"rechts", FOOT | RIDE | PLAN],
 	&"sprint": [&"gehen", "Rennen", &"schuhe", FOOT],
+	&"crouch": [&"gehen", "Ducken, rutschen", &"senken", FOOT],
 	&"jump": [&"gehen", "Springen / Bremse", &"bremse", FOOT | RIDE],
 	&"skip_way": [&"gehen", "Abkürzen", &"antrieb", WAY],
 	&"horn": [&"gehen", "Hupe", &"hupe", RIDE],
 	&"interact": [&"packen", "Greifen, einsteigen", &"hand", FOOT | RIDE],
 	&"put_down": [&"packen", "Kiste abstellen", &"abstellen", FOOT],
 	&"throw": [&"packen", "Kiste werfen", &"wurf", FOOT],
-	&"call_jack": [&"packen", "BT rufen", &"ruf", FOOT],
-	&"turn_pack": [&"packen", "Packung drehen", &"drehen", FOOT],
+	&"call_jack": [&"packen", "Ameise rufen", &"ruf", FOOT],
+	&"turn_pack": [&"packen", "Ware drehen", &"drehen", FOOT],
+	&"take_back": [&"packen", "Wieder nehmen", &"hand", FOOT],
 	&"toggle_guide": [&"packen", "Wegweiser", &"ziel", FOOT | RIDE | PLAN],
 	&"toggle_shop": [&"packen", "Ausbauten", &"einkaeufer", FOOT | RIDE | PLAN],
 	&"quick_buy": [&"packen", "Schnell kaufen", &"antrieb", FOOT | RIDE | PLAN],
@@ -55,6 +57,10 @@ const ACTIONS := {
 	&"toggle_sound": [&"anzeige", "Ton", &"ton", FOOT | RIDE | PLAN],
 	&"cycle_quality": [&"anzeige", "Grafik", &"stern", FOOT | RIDE | PLAN],
 }
+## Dürfen auf derselben Taste liegen: Das eine geht nur mit Ware in der Hand, das andere nur ohne.
+const PAIRED: Array[StringName] = [&"turn_pack", &"take_back"]
+## Hier steht, dass die Datei beide schon getrennt kennt.
+const STATE := "belegung"
 ## Kein Knopf zum Umbelegen: Der Klick holt die Maus zurück ins Spiel.
 const HIDDEN := [&"capture_mouse"]
 
@@ -140,7 +146,12 @@ static func on_key(device: int, key: int) -> Array[StringName]:
 
 ## Andere Aktionen, die dieselbe Taste am selben Ort haben.
 static func clashes(device: int, action: StringName, key: int) -> Array[StringName]:
-	return on_key(device, key).filter(func(other: StringName) -> bool: return other != action and places(other, device) & places(action, device) != 0)
+	return on_key(device, key).filter(func(other: StringName) -> bool: return other != action and _meet(device, action, other))
+
+
+## Gelten beide am selben Ort und können sich also stören?
+static func _meet(device: int, a: StringName, b: StringName) -> bool:
+	return places(a, device) & places(b, device) != 0 and not (a in PAIRED and b in PAIRED)
 
 
 static func is_changed(device: int) -> bool:
@@ -200,7 +211,7 @@ static func _fits(device: int, next: Dictionary) -> bool:
 		if refusal(device, action, key):
 			return false
 		for other in actions(device):
-			if other != action and next.get(other, key_of(device, other)) == key and places(other, device) & places(action, device):
+			if other != action and next.get(other, key_of(device, other)) == key and _meet(device, action, other):
 				return false
 	return true
 
@@ -336,7 +347,19 @@ static func read(file: ConfigFile) -> void:
 			var key: Variant = file.get_value(SECTIONS[device], name)
 			if StringName(name) in known and key is int and event_name_known(device, key) and refusal(device, name, key) == "":
 				_put(device, name, key)
+	if not file.has_section_key(STATE, "getrennt"):
+		_split_turning()
 	apply()
+
+
+## Früher lag beides auf „Packung drehen“, ab Werk Q. Wer das umbelegt hat, behält seine Taste für beides; wer R zu Fuß
+## anders belegt hat, dreht weiter mit Q.
+static func _split_turning() -> void:
+	for device: int in [BOARD, PAD]:
+		if _changed[device].has(&"turn_pack"):
+			_put(device, &"take_back", _changed[device][&"turn_pack"])
+		elif not clashes(device, &"turn_pack", default_key(device, &"turn_pack")).is_empty():
+			_put(device, &"turn_pack", default_key(device, &"take_back"))
 
 
 static func event_name_known(device: int, key: int) -> bool:
@@ -346,6 +369,7 @@ static func event_name_known(device: int, key: int) -> bool:
 
 
 static func write(file: ConfigFile) -> void:
+	file.set_value(STATE, "getrennt", true)
 	for device: int in [BOARD, PAD]:
 		for action in actions(device):
 			if _changed[device].has(action):

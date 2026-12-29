@@ -123,6 +123,8 @@ func refresh(progress: Progress) -> void:
 			(_days[id] as Tile).show_state(title.get_slice(": ", title.get_slice_count(": ") - 1), have, str(best) if best > 0 else "")
 		else:
 			(_days[id] as Tile).show_unknown()
+	for id: StringName in _days:
+		(_days[id] as Tile).tooltip_text = Briefing.whole(id, 1) if variety.seen.has(id) else ""
 	_day_sum.text = "%d / %d" % [sum, _days.size() * Rarities.MEDALS.size()]
 	_show_twins(variety)
 

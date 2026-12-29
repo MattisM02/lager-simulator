@@ -52,6 +52,8 @@ var _nod := 0.0
 var strain := 0.0
 var _before_plan := 0.0
 var _vehicle_yaw := 0.0
+## Dorthin dreht sich der Blick von allein; INF = nirgendhin.
+var _turn_goal := INF
 var _idle := 0.0
 ## Abstand, den Hindernisse gerade zulassen.
 var _held := 0.0
@@ -146,8 +148,15 @@ func look(mouse_delta: Vector2, sensitivity: float) -> void:
 	mouse_delta *= Settings.look()
 	yaw = wrapf(yaw - mouse_delta.x * sensitivity, -PI, PI)
 	pitch = clampf(pitch - mouse_delta.y * sensitivity, -MAX_PITCH, MAX_PITCH)
+	if mouse_delta != Vector2.ZERO:
+		_turn_goal = INF
 	_idle = 0.0
 	_nod = 0.0
+
+
+## Der Blick geht weich in diese Richtung, bis man selbst umherschaut.
+func turn_to(to_yaw: float) -> void:
+	_turn_goal = to_yaw
 
 
 ## Blick wie beim letzten Mal, ohne das Nicken beim Aufsteigen.
@@ -182,6 +191,12 @@ func follow(eye: Vector3, vehicle: Vehicle, exclude: Array[RID], delta: float) -
 	var plan := smoothstep(THIRD_FAR, PLAN_NEAR, zoom)
 	var third := smoothstep(0.0, THIRD_NEAR, zoom)
 
+	if vehicle == null:
+		_turn_goal = INF
+	if is_finite(_turn_goal):
+		yaw = lerp_angle(yaw, _turn_goal, 1.0 - exp(-Assist.TURN_PACE * delta))
+		if absf(angle_difference(yaw, _turn_goal)) < 0.01:
+			_turn_goal = INF
 	var facing := yaw
 	if vehicle:
 		var real := vehicle.get_global_transform_interpolated().basis.get_euler().y
@@ -192,8 +207,8 @@ func follow(eye: Vector3, vehicle: Vehicle, exclude: Array[RID], delta: float) -
 		if _idle > 1.6 and vehicle.speed > 1.0:
 			yaw = lerp_angle(yaw, 0.0, 1.0 - exp(-1.8 * third * delta))
 	# Wer selbst umherschaut, behält seinen Blick.
-	var backs := vehicle != null and vehicle.path != null and vehicle.path.visible and _idle > 0.5
-	_backing = lerpf(_backing, 1.0 if backs else 0.0, 1.0 - exp(-2.5 * delta))
+	var backs := vehicle != null and vehicle.path != null and vehicle.path.active and _idle > 0.5
+	_backing = lerpf(_backing, 1.0 if backs else 0.0, 1.0 - exp((-8.0 if vehicle and vehicle.speed > PathHint.ROLLS else -2.5) * delta))
 	var behind := _backing * third * (1.0 - plan)
 
 	# Erst kippen, dann wegfahren: So steigt die Kamera, statt weit nach hinten zu fahren.

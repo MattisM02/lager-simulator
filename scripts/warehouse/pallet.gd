@@ -8,7 +8,9 @@ extends StaticBody3D
 signal collapsed(pieces: Array[Stack.Piece])
 
 const SIZE := Vector3(0.8, 0.144, 1.2)
-const MAX_CRATES := Balance.PALLET_LAYERS * 4
+## Obstkisten je Lage.
+const LAYER := 4
+const MAX_CRATES := Balance.PALLET_LAYERS * LAYER
 ## Höhe der vollen Palette samt Holz.
 const TALL := SIZE.y + Balance.PALLET_LAYERS * Goods.CRATE_SIZE.y
 ## Ab hier reichen die einfachen Modelle.
@@ -41,6 +43,7 @@ static var _far_plastic: StandardMaterial3D
 var crates: Array[StringName] = []
 ## Frei gestapelte Regalware, sonst null. Solange es sie gibt, folgt crates daraus.
 var stack: Stack
+var _rocks: Tween
 ## Lagerplatz im Regal oder in der Bodenreihe, auf dem die Palette steht (oder null).
 var rack: Store:
 	set(value):
@@ -59,6 +62,8 @@ var fresh := false:
 static var bonus := ""
 ## Dasselbe für eine Punktlandung.
 static var precise_bonus := ""
+## Bereitgestellt für diesen Auftrag; sie steht in der Bahn, bis er vollständig ist. Sonst null.
+var staged: Order
 ## Wie weit die Gabel beim letzten Einlagern neben der Fachmitte stand, in Metern.
 var missed := INF
 
@@ -83,6 +88,9 @@ var _variant := 0
 var _flight: Tween
 var _packs: PackView
 var _wobble: Wobble
+## Was die Fahrt mit der Ladung macht, sobald sie jemand gefahren hat.
+var ride_load: RideLoad
+var _tilts := {}
 var _wrapped := false
 ## So hoch ist die letzte volle, ebene Lage, für die es schon etwas gab.
 var evened := 0.0
@@ -313,7 +321,7 @@ func fill(data: Array) -> void:
 		stack = Stack.new()
 		for each: Array in data:
 			stack.pieces.append(Stack.Piece.from_data(each))
-		stack.weigh()
+		stack.mend()
 		crates = stack.flat()
 	else:
 		crates.assign(data)
@@ -407,12 +415,50 @@ func put_piece(piece: Stack.Piece) -> void:
 	_refresh()
 
 
+## Stand etwas darauf, rutscht es nach und der Rest wackelt; ob er hält, entscheiden die Regeln des Stapels.
 func take_piece(piece: Stack.Piece) -> void:
+	var over := stack.above(piece)
+	var before := over.map(func(each: Stack.Piece) -> float: return each.at.y)
 	stack.remove(piece)
 	crates = stack.flat()
 	if crates.is_empty():
 		stack = null
 	_refresh()
+	if over:
+		var drops := {}
+		for i in over.size():
+			drops[over[i]] = before[i] - over[i].at.y
+		_wobble.slip(drops)
+		shake(Balance.PULL_SHAKE)
+
+
+## Nummer der Kiste oder Packung, die ein Blick von from in Richtung gaze (Welt) als erste trifft, sonst -1.
+func crate_seen(from: Vector3, gaze: Vector3, reach: float) -> int:
+	var into := global_transform.affine_inverse()
+	var start := into * from
+	var end := into * (from + gaze.normalized() * reach)
+	var best := -1
+	var least := INF
+	for i in crates.size():
+		var size: Vector3 = Packs.CATALOG[crates[i]].size if Goods.is_pack(crates[i]) else Goods.CRATE_SIZE
+		var at := _place_of(i)
+		var hit: Variant = AABB(Vector3(-size.x / 2, 0, -size.z / 2), size).intersects_segment(at.affine_inverse() * start, at.affine_inverse() * end)
+		if hit != null and start.distance_to(at * (hit as Vector3)) < least:
+			least = start.distance_to(at * (hit as Vector3))
+			best = i
+	return best
+
+
+## Nimmt genau diese Obstkiste heraus. Was in ihrer Säule darüber stand, rutscht nach; die letzte Kiste füllt die Lücke oben.
+func take_seen(i: int) -> StringName:
+	var good := crates[i]
+	while i + LAYER < crates.size():
+		crates[i] = crates[i + LAYER]
+		i += LAYER
+	crates[i] = crates[-1]
+	crates.pop_back()
+	_refresh()
+	return good
 
 
 ## worst null: Alles kippt. Sonst: Gibt der Block nach, fällt er mit allem, was auf ihm steht. Ist er nur überladen, bleibt er selbst eingedrückt stehen.
@@ -424,6 +470,12 @@ func collapse(worst: Stack.Piece) -> void:
 		worst.hurt = mini(worst.hurt + 1, worst.count)
 	else:
 		falling.append(worst)
+	_let_go(falling)
+
+
+## Diese Blöcke fallen herunter. way: wohin, im Raum der Palette; ohne Angabe zu der Seite, auf der sie standen.
+func _let_go(falling: Array[Stack.Piece], way := Vector3.ZERO) -> void:
+	_tilts = {}
 	for piece in falling:
 		stack.pieces.erase(piece)
 	stack.settle()
@@ -433,7 +485,7 @@ func collapse(worst: Stack.Piece) -> void:
 	_refresh()
 	collapsed.emit(falling)
 	if is_inside_tree():
-		get_tree().call_group("game", "scatter", self, falling)
+		get_tree().call_group("game", "scatter", self, falling, way)
 
 
 ## Rempler oder ruppiges Fahren: Ein guter Stapel hält das aus.
@@ -448,8 +500,51 @@ func is_warning() -> bool:
 
 ## Zeigt den Stapel mit geneigten Blöcken, siehe Wobble.
 func bend(tilts: Dictionary) -> void:
+	_tilts = tilts
+	show_lean()
+
+
+## Zeigt die Ladung so schief, wie sie in der Kurve gerade steht.
+func show_lean() -> void:
+	var lean := ride_load.lean if ride_load else Transform3D.IDENTITY
 	if stack:
+		var tilts := _tilts
+		if lean != Transform3D.IDENTITY:
+			tilts = {}
+			for piece in stack.pieces:
+				tilts[piece] = lean * (_tilts.get(piece, Transform3D.IDENTITY) as Transform3D)
 		_packs.show_stack(stack, tilts)
+	elif _packs:
+		_packs.transform = Transform3D(Basis.IDENTITY, Vector3.UP * SIZE.y) * lean
+	for node: Node3D in [_far_crates, _near_crates, _shadow]:
+		node.transform = Transform3D(Basis.IDENTITY, Vector3.UP * SIZE.y) * lean * Transform3D(Basis.IDENTITY, Vector3.DOWN * SIZE.y)
+
+
+func is_wrapped() -> bool:
+	return _wrapped or is_full()
+
+
+## Jemand fährt sie gerade, siehe RideLoad.
+func ride(vehicle: Vehicle, delta: float) -> void:
+	if ride_load == null:
+		ride_load = RideLoad.new(self)
+		add_child(ride_load)
+	ride_load.ride(vehicle, delta)
+
+
+## Rutscht in der Kurve ab: was oben steht, oder alles. way zeigt im Raum der Palette nach außen.
+func slide_off(all: bool, way: Vector3) -> void:
+	_wrapped = false
+	if stack:
+		_let_go(stack.pieces.duplicate() if all else stack.topmost(way), way)
+		return
+	var falling: Array[StringName] = []
+	var from: Array[Transform3D] = []
+	for i in mini(Balance.RIDE_SHED * (3 if all else 1), crates.size()):
+		from.append(global_transform * _place_of(crates.size() - 1))
+		falling.append(crates.pop_back())
+	_refresh()
+	get_tree().call_group("game", "spill_crates", self, falling, from, global_basis * way)
 
 
 ## Zeigt so viel von einem fertigen Stapel, wie das Personal schon gepackt hat.
@@ -633,6 +728,15 @@ func set_carried(carried: bool) -> void:
 		rack = null
 		rack_slot = -1
 	show_bonus()
+
+
+## Kippelt kurz auf einer Gabel, die nicht weit genug darunter ist. way: Seite der eigenen Länge, die sich hebt.
+func rock(way: float) -> void:
+	if _rocks and _rocks.is_running():
+		return
+	_rocks = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	_rocks.tween_property(self, "rotation:x", way * 0.035, 0.14).set_trans(Tween.TRANS_SINE)
+	_rocks.tween_property(self, "rotation:x", 0.0, 0.22).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 
 func brings_bonus() -> bool:

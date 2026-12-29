@@ -15,10 +15,7 @@ const SIGNS := {&"annahme": &"abstellen", &"bereit": &"bereit", &"reserve": &"re
 		&"packen": &"auftraege", &"versand": &"palette", &"abgabe": &"unterwegs"}
 const WIDE := 60.0
 const TALL := 36.0
-const NAMED := Vector2(112, 52)
 
-## Mit Namen unter den Zeichen: für alle, die sich Hinweise in Worten wünschen.
-var named := false
 var _links: Dictionary[StringName, Link] = {}
 
 
@@ -27,11 +24,11 @@ class Link extends Button:
 	var station := {}
 	var stops := false
 	var first := false
-	var named := false
 	var _sign: Glyph
 
 	func _init(id: StringName) -> void:
 		focus_mode = FOCUS_NONE
+		custom_minimum_size = Vector2(WIDE, TALL)
 		mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		tooltip_text = NAMES.get(id, "")
 		for state: String in ["normal", "hover", "pressed", "disabled"]:
@@ -40,15 +37,13 @@ class Link extends Button:
 		_sign.mouse_filter = MOUSE_FILTER_IGNORE
 		add_child(_sign)
 
-	func show_station(to: Dictionary, stuck: bool, leads: bool, with_name: bool) -> void:
-		var now := [to, stuck, leads, with_name]
-		if now == [station, stops, first, named]:
+	func show_station(to: Dictionary, stuck: bool, leads: bool) -> void:
+		var now := [to, stuck, leads]
+		if now == [station, stops, first]:
 			return
 		station = to.duplicate()
 		stops = stuck
 		first = leads
-		named = with_name
-		custom_minimum_size = NAMED if named else Vector2(WIDE, TALL)
 		queue_redraw()
 
 	func _color() -> Color:
@@ -59,7 +54,7 @@ class Link extends Button:
 			return
 		var seat := Rect2(9, 0, size.x - 9, size.y)
 		if not first:
-			var middle := size.y / 2 - (8.0 if named else 0.0)
+			var middle := size.y / 2
 			draw_polyline(PackedVector2Array([Vector2(0, middle - 4), Vector2(4, middle), Vector2(0, middle + 4)]), Ui.MUTED, 1.6, true)
 		var fill := Ui.BAD if stops else Color(1, 1, 1, 0.16 if button_pressed or get_draw_mode() == DRAW_PRESSED else 0.09 if is_hovered() else 0.0)
 		draw_style_box(Ui.box(fill, 6, 0, Ui.ACCENT if not stops and station.state != CALM else Color.TRANSPARENT), seat)
@@ -77,8 +72,6 @@ class Link extends Button:
 			draw_rect(track, Color(_color(), 0.22))
 			track.size.x *= clampf(float(station.amount) / station.most, 0.0, 1.0)
 			draw_rect(track, _color())
-		if named:
-			Ui.write(self, tr(tooltip_text), Rect2(seat.position.x, 33, seat.size.x, 17), HORIZONTAL_ALIGNMENT_CENTER, Ui.TINY, _color() if stops else Ui.MUTED)
 
 
 func _init() -> void:
@@ -121,7 +114,7 @@ func refresh(now: Dictionary) -> void:
 			_links[id].pressed.connect(func() -> void: chosen.emit(_links[id].station))
 			add_child(_links[id])
 		move_child(_links[id], seen.size())
-		_links[id].show_station(station, id == now.stops, seen.is_empty(), named)
+		_links[id].show_station(station, id == now.stops, seen.is_empty())
 		_links[id].visible = true
 		seen.append(id)
 	for id: StringName in _links:

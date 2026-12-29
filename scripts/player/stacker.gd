@@ -21,7 +21,7 @@ var verdict := {}
 ## Angebrochener Griff derselben Ware, den dieser Griff auffüllt, sonst null.
 var fills: Stack.Piece
 ## Gegenüber der üblichen Lage gedreht, je Ware.
-var _turned := {}
+var turned := false
 ## Mit dem Gamepad und eingeschalteter Zielhilfe: Der nächste passende Platz zieht sanft an. Welcher, entscheidet der Blick.
 var soft := false
 ## Der Platz, an dem die Vorschau gerade hängt.
@@ -75,8 +75,8 @@ static func takes(on: Pallet, good: StringName) -> bool:
 	return Goods.is_pack(good) and on.rack == null and not on.is_sorted() and on.accepts(good)
 
 
-func turn(good: StringName) -> void:
-	_turned[good] = not _turned.get(good, false)
+func turn() -> void:
+	turned = not turned
 	_key = []
 
 
@@ -87,9 +87,12 @@ func aim(on: Pallet, good: StringName, count: int, eye: Vector3, gaze: Vector3, 
 	var spot := looked_at(on, eye, gaze)
 	var next := Stack.Piece.new(good, count)
 	# Von allein liegt sie so, wie sie ins Raster passt.
-	next.turned = bool(Stack.shape(good).turned) != bool(_turned.get(good, false))
+	next.turned = bool(Stack.shape(good).turned) != turned
 	_forget_old(stack, next, lines)
 	fills = _open_grip(stack, spot, good, count)
+	# Selbst gedreht geht vor.
+	if fills and turned and fills.turned != next.turned:
+		fills = null
 	if fills:
 		next.at = fills.at
 		next.turned = fills.turned
@@ -158,7 +161,7 @@ func put(hurt: int) -> void:
 	on.put_piece(done)
 
 
-## Der Block, auf den man blickt, oder was als Oberstes auf ihm steht: Nur das lässt sich nehmen.
+## Der Block, auf den man blickt, auch wenn noch etwas auf ihm steht.
 static func seen(on: Pallet, eye: Vector3, gaze: Vector3) -> Stack.Piece:
 	if on.stack == null:
 		return null
@@ -173,10 +176,7 @@ static func seen(on: Pallet, eye: Vector3, gaze: Vector3) -> Stack.Piece:
 		if hit != null and from.distance_to(hit) < least:
 			least = from.distance_to(hit)
 			best = each
-	if best == null:
-		return null
-	var over := on.stack.above(best)
-	return over.back() if over else best
+	return best
 
 
 ## Wo der Blick auf Holz oder Ware trifft, von oben gesehen. Geht er über alles hinweg, zählt die hintere Kante.
@@ -228,7 +228,7 @@ func _pulled(stack: Stack, next: Stack.Piece, spot: Vector2) -> Vector2:
 		return Vector2.INF
 	var best := Vector2.INF
 	var least: float = Stack.rules().snap * Assist.PAD_SNAP
-	for seat in Stack._spots(Stack.shape(next.good).tile):
+	for seat in Stack.seats(next.good):
 		var away := seat.distance_to(spot) - (Assist.PAD_HOLD if seat.is_equal_approx(_seat) else 0.0)
 		if away < least and _carries(stack, next, seat):
 			least = away
@@ -315,7 +315,7 @@ static func _snapped(stack: Stack, next: Stack.Piece, spot: Vector2) -> Vector3:
 	var at := spot.clamp(-most, most)
 	if next.turned == bool(Stack.shape(next.good).turned):
 		# Zuerst zieht das gedachte Raster der Palette, in dem alles aufgeht.
-		for seat in Stack._spots(Stack.shape(next.good).tile):
+		for seat in Stack.seats(next.good):
 			var off := (seat - at).abs()
 			if maxf(off.x, off.y) < snap * 1.2:
 				return Vector3(seat.x, 0, seat.y)
@@ -345,13 +345,23 @@ static func _snapped(stack: Stack, next: Stack.Piece, spot: Vector2) -> Vector3:
 func _assist(stack: Stack, next: Stack.Piece, lines: Dictionary) -> bool:
 	var wish := next.at
 	# Ist die Säule dort schon voll, verdeckt sie oft die Lücke dahinter: dann sucht die Vorschau weiter.
-	var reach: float = Stack.rules().assist if _judge(stack, next).why != &"hoch" else Stack.rules().behind
+	# Ebenso, wenn es dort einseitig würde: Erst wird die Lage voll, dann geht es in die Höhe.
+	var there := _judge(stack, next)
+	var tower: bool = there.why == &"schwerpunkt" or stack.towers(next)
+	var reach: float = Stack.rules().behind if tower or there.why == &"hoch" else Stack.rules().assist
 	var places: Array[Vector3] = []
-	for spot in Stack._spots(Stack.shape(next.good).tile):
+	for spot in Stack.seats(next.good):
 		if spot.distance_to(Vector2(wish.x, wish.z)) <= reach:
 			places.append(Vector3(spot.x, 0, spot.y))
 	places.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(wish) < b.distance_squared_to(wish))
-	places.push_front(wish)
+	if tower:
+		var low := places.filter(func(place: Vector3) -> bool:
+			next.at = place
+			return not stack.towers(next))
+		next.at = wish
+		places.assign(low + [wish])
+	else:
+		places.push_front(wish)
 	var ahead: bool = Stack.rules().ahead and not lines.is_empty()
 	if ahead:
 		if not _knows_room(stack, null, lines):

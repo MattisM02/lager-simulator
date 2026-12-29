@@ -17,6 +17,8 @@ const LOWEST := -0.4
 const IMPACT := 1.0
 
 var good := &""
+## Ihre Mitte im letzten Takt.
+var _before := Vector3.INF
 var size := Goods.CRATE_SIZE
 ## Kaputt geworfen: gehört in den Sack und dann in den Behälter.
 var broken := false
@@ -113,12 +115,26 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 				state.transform = Transform3D(Basis.IDENTITY, _safe)
 			get_tree().call_group_flags(SceneTree.GROUP_CALL_DEFERRED, "game", "settle", self)
 	var at := state.transform.origin
+	if _passes_wall(state, at):
+		# Zwischen anderen Kisten eingeklemmt drückt die Physik sie sonst selten einmal hindurch.
+		at = _before
+		state.transform.origin = at
+		state.linear_velocity = Vector3.ZERO
+	_before = at
 	if at.y < LOWEST or at.y > HIGHEST and state.linear_velocity.length() < 0.05:
 		state.transform = Transform3D(Basis.IDENTITY, _safe)
 		state.linear_velocity = Vector3.ZERO
 		state.angular_velocity = Vector3.ZERO
 	elif at.y < 0.6 and state.linear_velocity.length() < 0.05:
 		_safe = at
+
+
+## Ist ihre Mitte seit dem letzten Takt in eine Wand geraten?
+func _passes_wall(state: PhysicsDirectBodyState3D, at: Vector3) -> bool:
+	if not _before.is_finite() or _before.distance_squared_to(at) < 0.000001 or _before.distance_to(at) > 1.0:
+		return false
+	var query := PhysicsRayQueryParameters3D.create(_before, at, Layers.WORLD, [get_rid()])
+	return not state.get_space_state().intersect_ray(query).is_empty()
 
 
 ## Steckt sie in einer Wand oder im Boden?

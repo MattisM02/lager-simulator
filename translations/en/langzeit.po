@@ -296,7 +296,7 @@ msgid "Staplerhub"
 msgstr "Forklift lift"
 
 msgid "Ameise auf Ruf"
-msgstr "Jack on call"
+msgstr "Pallet jack on call"
 
 msgid "Teamgeist"
 msgstr "Team spirit"
@@ -313,14 +313,14 @@ msgstr "Tight turns"
 msgid "Ruhige Last"
 msgstr "Steady load"
 
-msgid "Wendiger Stapler"
+msgid "Enge Wendung"
 msgstr "Nimble forklift"
 
 msgid "Flotter BT"
-msgstr "Fast rider truck"
+msgstr "Fast ride-on truck"
 
 msgid "BT-Hub"
-msgstr "Rider lift"
+msgstr "Ride-on lift"
 
 msgid "Zugkraft"
 msgstr "Pulling power"
@@ -384,3 +384,93 @@ msgstr "The bike is now an e-bike."
 
 msgid "Team"
 msgstr "Team"
+
+msgid "Weiter rutschen"
+msgstr "Longer slide"
+
+msgid "+%d %% Rutschweite"
+msgstr "+%d %% slide distance"
+
+msgid "Auftrag #%d komplett: +%s"
+msgstr "Order #%d complete: +%s"
+
+msgid "Palette %d  +%s"
+msgstr "Pallet %d  +%s"
+
+msgid "Abgeben   ·   nur +%s   ·   %s"
+msgstr "Hand in   ·   only +%s   ·   %s"
+
+msgid "Bereitstellen   ·   +%s"
+msgstr "Stage   ·   +%s"
+
+msgid "Lkw an WA %d fährt ab: +%s"
+msgstr "Truck at WA %d leaves: +%s"
+
+msgid "%d fehlen"
+msgstr "%d missing"
+
+msgid "%d zu viel"
+msgstr "%d extra"
+
+msgid "%d kaputt"
+msgstr "%d broken"
+
+msgid "wackelt"
+msgstr "wobbly"
+
+msgid "%s gibt es ab Lagerstufe %d"
+msgstr "%s unlocks at warehouse level %d"
+
+msgid "zerbrechlich"
+msgstr "fragile"
+
+msgid "schwer"
+msgstr "heavy"
+
+msgid "trägt nichts"
+msgstr "carries nothing"
+
+msgid "sperrig"
+msgstr "bulky"
+
+msgid "Sonstige ab"
+msgstr "Overflow area"
+
+msgid "Pappresse"
+msgstr "Baler"
+
+msgid "Aktuell"
+msgstr "Promotions"
+
+msgid "Kühle"
+msgstr "Cold store"
+
+msgid "Rolltor"
+msgstr "Roller door"
+
+msgid "Ladestation"
+msgstr "Charging station"
+
+msgid "Gang"
+msgstr "Aisle"
+
+msgid "Obst"
+msgstr "Fruit"
+
+msgid "Kommissionierer mit Hand-Ameise"
+msgstr "Picker with hand jack"
+
+msgid "Kommissionierer mit Ameise"
+msgstr "Picker with pallet jack"
+
+msgid "Kommissionierer mit Langer Ameise"
+msgstr "Picker with double jack"
+
+msgid "Gabelstaplerfahrer"
+msgstr "Forklift driver"
+
+msgid "BT-Fahrer"
+msgstr "Ride-on driver"
+
+msgid "Kühlbereich-Spezialist"
+msgstr "Cold store specialist"

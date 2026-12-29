@@ -274,7 +274,17 @@ func unload() -> void:
 
 ## Voll beladen im Ausgang oder leer im Eingang: Dann geht hier bis zur Rückkehr nichts.
 func has_room() -> bool:
-	return is_docked() and (loads < CAPACITY or _row_left > 0)
+	return is_docked() and _wait <= 0.0 and (loads < CAPACITY or _row_left > 0)
+
+
+## Ein Auftrag ist komplett verladen: Er fährt auch halb voll ab, sobald alles drin ist.
+func leave_soon() -> void:
+	if is_docked() and _wait <= 0.0 and loads > 0:
+		_wait = 6.0
+
+
+func is_leaving() -> bool:
+	return _wait > 0.0 or not is_docked()
 
 
 ## Rollt eine Palette auf den nächsten Platz, vorn beginnend. Mit der letzten fährt der Lkw ab.

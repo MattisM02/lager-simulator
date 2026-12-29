@@ -155,6 +155,10 @@ func _ready() -> void:
 
 	_game.message.connect(show_message)
 	_game.paid.connect(_on_paid)
+	_game.staged.connect(func(order: Order) -> void:
+		if order.by_hand:
+			_sounds.pallet_ready(order.job.staged.size()))
+	_game.job_done.connect(func(job: Job) -> void: _sounds.order_done(job.is_clean()))
 	_game.gripped.connect(_sounds.grip)
 	_game.stored.connect(func(precise: bool) -> void: 
 			if precise:
@@ -467,7 +471,8 @@ func _collect_absence(spend: bool) -> void:
 
 
 func _on_paid(amount: int, at: Vector3, by_hand: bool) -> void:
-	_sounds.coin(_game.progress.streak, by_hand)
+	if not _game.closing_job:
+		_sounds.coin(_game.progress.streak, by_hand)
 	var note := Ui.label(_effects, Ui.TITLE, Ui.MONEY, Ui.BOLD)
 	note.text = "+" + Ui.euro(amount)
 	note.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.7))
@@ -536,14 +541,22 @@ func _show_prompt(text: String, aim := {}) -> void:
 	else:
 		_prompt_text.text = text
 	_prompt_text.visible = _prompt_text.text != ""
-	# Grün, wenn der Handgriff Geld bringt.
-	Ui.tint(_prompt_text, Ui.MONEY if _pays.search(text) else Ui.TEXT)
+	# Grün, wenn der Handgriff Geld bringt und nichts dabei verschenkt wird.
+	Ui.tint(_prompt_text, Ui.MONEY if _pays.search(text) and not _game.player.unwanted else Ui.TEXT)
 
 
-## „E  Mehl abstellen   ·   Q  drehen“: Das Q hinter dem Punkt ist Text, keine Tastenkappe.
+## Zweite Taste im Hinweis und was sie zu Fuß tut.
+const SECOND_KEYS := {"Q": "take_back", "R": "turn_pack"}
+
+
+## „E  Mehl abstellen   ·   R  drehen“: Der Buchstabe hinter dem Punkt ist Text, keine Tastenkappe.
 func _second_key(text: String) -> String:
-	var at := text.find("·   Q  ")
-	return text if at < 0 else text.left(at) + "·   %s  " % Pad.cap("Q") + text.substr(at + "·   Q  ".length())
+	for key: String in SECOND_KEYS:
+		var mark := "·   %s  " % key
+		var at := text.find(mark)
+		if at >= 0:
+			return text.left(at) + "·   %s  " % Pad.cap(SECOND_KEYS[key]) + text.substr(at + mark.length())
+	return text
 
 
 ## Vom Rennen steht nirgends etwas: Wer es nach ein paar Wegen nicht gefunden hat, erfährt es einmal.

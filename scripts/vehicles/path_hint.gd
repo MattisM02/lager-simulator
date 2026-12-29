@@ -10,9 +10,13 @@ const HALF := 0.4
 const GLOW := 0.16
 ## So lange bleibt sie nach dem Anhalten stehen.
 const LINGER := 0.8
+## Ab diesem Tempo (m/s) rollt das Fahrzeug.
+const ROLLS := 0.05
 
 ## Erster Schritt, bei dem das Fahrzeug anstößt; STEPS + 1 = freie Bahn.
 var blocked := STEPS + 1
+## Geht es gerade nach hinten? Danach richten sich Bildschirm und Kamera, auch wo keine Spur am Boden liegt.
+var active := false
 var _vehicle: Vehicle
 ## So weit liegt das Heck hinter dem Ursprung des Fahrzeugs.
 var tail := 0.0
@@ -27,7 +31,7 @@ func _init(vehicle: Vehicle) -> void:
 	top_level = true
 	visible = false
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	# Beim BT liegt die Gabel hinten, beim Stapler das Gegengewicht.
+	# Bei der Ameise liegt die Gabel hinten, beim Stapler das Gegengewicht.
 	tail = vehicle.load_z + vehicle.reach + 0.6 if vehicle.load_z > 0.0 else 1.2
 	mesh = _lines
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -37,11 +41,18 @@ func _init(vehicle: Vehicle) -> void:
 	material_override = _paint
 
 
-## Einmal je Physikschritt: Fährt man rückwärts oder will es gerade?
-func update(backing: bool, delta: float) -> void:
-	_left = LINGER if backing else maxf(_left - delta, 0.0)
-	visible = _left > 0.0
-	if not visible:
+## Einmal je Physikschritt. Sie gilt nur dem Weg nach hinten: Wer vorwärts will oder rollt, sieht sie sofort nicht mehr,
+## und beim Bremsen aus der Vorwärtsfahrt kommt sie erst, wenn es wirklich nach hinten geht.
+func update(speed: float, throttle: float, delta: float) -> void:
+	if throttle > 0.0 or speed > ROLLS:
+		_left = 0.0
+	elif speed < -ROLLS or throttle < 0.0:
+		_left = LINGER
+	else:
+		_left = maxf(_left - delta, 0.0)
+	active = _left > 0.0
+	visible = active and _vehicle.track_on_floor
+	if not active:
 		return
 	blocked = STEPS + 1
 	for step in range(1, STEPS + 1):

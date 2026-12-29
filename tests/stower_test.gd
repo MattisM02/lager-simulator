@@ -52,7 +52,7 @@ func test_he_is_for_sale_at_his_level() -> void:
 	check(_game.buy_upgrade(&"einlagerer") and _game.money == 0, "Nicht zu haben")
 	await physics_frames(3)
 	check(_game.stower.truck != null, "Er kommt nicht")
-	check(not _game.stower.truck.is_in_group("vehicles") and _game.stower.truck.collision_layer == 0, "Man stößt an ihn oder steigt bei ihm auf")
+	check(not _game.stower.truck.is_in_group("vehicles") and _game.stower.truck.collision_layer == Layers.VEHICLE, "Man läuft durch ihn hindurch oder steigt bei ihm auf")
 
 
 func test_he_clears_the_inbound() -> void:
@@ -243,11 +243,96 @@ func test_a_guest_only_watches() -> void:
 	_game.stower.remote = true
 	var pallet := _game._spawn_inbound(&"aepfel", 7)
 	var before := get_tree().get_node_count_in_group("pallets")
-	var sample := Pallet.create(&"gurken", 8)
-	_game.stower.follow({"at": Vector3(1, 0, 2), "yaw": 1.0, "fork": 0.5, "load": sample.data()})
-	sample.free()
+	_game.stower.follow({"at": Vector3(1, 0, 2), "yaw": 1.0, "fork": 0.5, "full": true})
 	await physics_frames(120)
-	check(_game.stower.truck.position == Vector3(1, 0, 2) and _game.stower.truck.load_pallet != null, "Er zeigt den Stand nicht")
+	check(_game.stower.truck.position == Vector3(1, 0, 2) and _game.stower._speech.visible, "Er zeigt den Stand nicht")
 	check(pallet.rack == null and get_tree().get_node_count_in_group("pallets") == before, "Er mischt sich in den Bestand ein")
-	_game.stower.follow({"at": Vector3(1, 0, 2), "yaw": 1.0, "fork": 0.0, "load": null})
-	check(_game.stower.truck.load_pallet == null, "Die Palette bleibt auf der Gabel")
+	check("load" not in _game.stower.shared() and _game.stower.shared().full, "Falscher Stand für die Mitspieler")
+	# Ein leerer Stand nimmt ihn weg, der nächste bringt ihn wieder.
+	_game.stower.follow({})
+	check(_game.stower.truck == null and _game.stower.shared().is_empty(), "Er bleibt stehen")
+	_game.stower.follow({"at": Vector3(1, 0, 2), "yaw": 1.0, "fork": 0.0, "full": false})
+	await physics_frames(3)
+	check(_game.stower.truck != null and _game.stower.truck.is_inside_tree(), "Er kommt nicht wieder")
+
+
+## Fehlt der Ausbau, etwa in einem anderen Spielstand, geht auch er; seine Palette bleibt da.
+func test_without_the_upgrade_he_leaves() -> void:
+	await _start()
+	var pallet := _game._spawn_inbound(&"aepfel", 7)
+	check(await _until(func() -> bool: return not _game.stower.cargo().is_empty()), "Er nimmt nichts auf")
+	_game.progress.owned.erase(&"einlagerer")
+	await physics_frames(3)
+	check(_game.stower.truck == null, "Er arbeitet ohne Ausbau weiter")
+	check(is_instance_valid(pallet) and pallet.is_inside_tree() and pallet.collision_layer == Layers.GOODS, "Seine Palette ist verloren")
+
+
+## Eine verschobene Palette holt er auch neben dem Wareneingang, schief wie sie steht.
+func test_he_finds_a_pushed_pallet() -> void:
+	await _start()
+	var pallet := _game._spawn_inbound(&"aepfel", 7)
+	var area := Hall.INBOUND_AREA
+	pallet.global_position = Vector3(area.get_center().x, 0, area.end.y + 1.5)
+	pallet.rotation.y += 0.35
+	check(await _until(func() -> bool: return pallet.rack != null, MINUTE * 3), "Verschobenes bleibt liegen: %s" % pallet.global_position)
+
+
+## Schiebt sie jemand weg, während er anfährt, plant er neu, statt ins Leere zu greifen.
+func test_he_plans_again_when_the_pallet_moves() -> void:
+	await _start()
+	var pallet := _game._spawn_inbound(&"aepfel", 7)
+	var he := _game.stower
+	check(await _until(func() -> bool: return he._pallet == pallet and not he._steps.is_empty()), "Er fährt nicht los")
+	check(Shoving.move(pallet, Vector3(0, 0, 0.6), 0.2), "Sie lässt sich nicht schieben")
+	await physics_frames(2)
+	check(he._pallet != pallet or he._from.distance_to(pallet.global_position) < 0.05, "Er fährt zur alten Stelle")
+	check(await _until(func() -> bool: return pallet.rack != null, MINUTE * 3), "Er findet sie nicht wieder")
+
+
+## Was gerade jemand auf die Gabel nimmt oder schiebt, lässt er stehen.
+func test_he_leaves_what_someone_moves() -> void:
+	await _start(false)
+	var pallet := _game._spawn_inbound(&"aepfel", 7)
+	var he := _game.stower
+	check(not he.is_needed(pallet), "Schon ohne Fahrzeug gebraucht")
+	var vehicle: Vehicle = get_tree().get_nodes_in_group("vehicles")[0]
+	vehicle.contact.pushes = pallet
+	check(he.is_needed(pallet), "Er nimmt sie einem beim Schieben weg")
+	vehicle.contact.pushes = null
+	vehicle.contact.inside.assign([pallet])
+	check(he.is_needed(pallet), "Er nimmt sie einem von der Gabel")
+	vehicle.contact.inside.clear()
+
+
+## Er ist fest wie jedes Fahrzeug. Wer in ihm steckt, kommt trotzdem heraus, und einsteigen kann man nicht.
+func test_he_is_solid_but_traps_nobody() -> void:
+	await _start()
+	var he := _game.stower
+	await physics_frames(3)
+	he.set_physics_process(false)
+	he.truck.position = Vector3(0, 0, 4)
+	he.truck.rotation.y = PI / 2
+	he.set_physics_process(true)
+	he._pause = 1000.0
+	he._steps.clear()
+	await physics_frames(3)
+	check(he.truck.collision_layer == Layers.VEHICLE, "Man läuft durch ihn hindurch")
+	var player := _game.player
+	player.global_position = Vector3(0, 0, 6.5)
+	player.rig.yaw = 0.0
+	Input.action_press("move_forward")
+	await physics_frames(90)
+	Input.action_release("move_forward")
+	check(player.global_position.z > 4.4, "Man steht in ihm: %s" % player.global_position)
+	check(not player._usable(he.truck), "Man kann in seinen Stapler steigen")
+	# Mitten in ihm: Er gibt nach.
+	he.truck.position = Vector3(player.global_position.x, 0, player.global_position.z)
+	await physics_frames(3)
+	check(he.truck.collision_layer == 0 or player.global_position.distance_to(he.truck.position) > 0.8 and player.is_on_floor(),
+			"Er klemmt jemanden ein: %s" % player.global_position)
+	Input.action_press("move_forward")
+	await physics_frames(90)
+	Input.action_release("move_forward")
+	check(player.global_position.distance_to(he.truck.position) > 1.0 and player.global_position.y < 0.2, "Man kommt nicht heraus: %s" % player.global_position)
+	await physics_frames(3)
+	check(he.truck.collision_layer == Layers.VEHICLE, "Danach bleibt er durchlässig")

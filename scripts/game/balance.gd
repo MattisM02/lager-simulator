@@ -12,9 +12,9 @@ const STAR_MONEY := 1000
 const RACK_PRICE := 450
 ## Ein Stück Bodenreihe mit drei Plätzen für Obstpaletten.
 const FLOOR_PRICE := 150
-## Freier Gang zwischen zwei Bodenreihen: Hier muss der BT mit Palette durch und an den Enden wenden.
+## Freier Gang zwischen zwei Bodenreihen: Hier muss die Ameise mit Palette durch und an den Enden wenden.
 const FLOOR_AISLE := 3.8
-## So breit muss der Gang vor einem Fach sein, damit man mit Palette hineinkommt: Regal mit dem Stapler, Bodenplatz mit dem BT.
+## So breit muss der Gang vor einem Fach sein, damit man mit Palette hineinkommt: Regal mit dem Stapler, Bodenplatz mit der Ameise.
 const FORK_AISLE := 3.4
 const JACK_AISLE := 2.4
 ## Höhe der Regalböden. Dazwischen müssen eine volle Palette, der Holm und das Anheben passen.
@@ -34,6 +34,14 @@ const GRIP_CRATES := 4
 
 # --- Stapeln von Regalware ---
 
+## Jede einzelne Packung braucht so viel eigene Auflage (Anteil ihrer Unterseite) und ihre Mitte darüber, sonst fällt der Griff
+## nach so vielen Sekunden.
+const PACK_SUPPORT := 0.4
+const LOOSE_DELAY := 0.35
+## So viel (m) darf eine Säule höher sein als der tiefste freie Platz, ehe die Vorschau von allein zuerst die Lage füllt.
+const TOWER_LEAD := 0.62
+## So oft wird ein Auftrag mit einer sperrigen Ware ausprobiert, bevor er ohne sie kommt.
+const INVENT_LONG := 500
 ## Wie schwer das Stapeln ist: &"leicht", &"normal" oder &"schwer". Nur hier umstellen, alles Übrige steht in STACK_RULES.
 const STACK_MODE := &"normal"
 ## snap: So nah (m) zieht ein Rand oder Nachbar die Packung an.
@@ -49,9 +57,9 @@ const STACK_MODE := &"normal"
 ## rescue: So viele Sekunden bleiben unterwegs, einen aufgeschaukelten Stapel zu beruhigen.
 ## first: So viele der ersten Paletten gelten die leichten Regeln. level: So viele Lagerstufen knifflige Mischungen früher (+) oder später (−).
 const STACK_RULES := {
-	&"normal": {"snap": 0.1, "overhang": 0.03, "least_support": 0.3, "level_gap": 0.035, "bears": 1.0, "load_warning": 0.8, "delay": 3.0, "ride": 1.0, "topple": 0.5, "assist": 0.25, "behind": 0.9, "ahead": false, "rescue": 1.2, "first": 3, "level": 0},
-	&"leicht": {"snap": 0.16, "overhang": 0.06, "least_support": 0.2, "level_gap": 0.06, "bears": 1.6, "load_warning": 0.9, "delay": 5.0, "ride": 0.4, "topple": 0.8, "assist": 9.0, "behind": 9.0, "ahead": true, "rescue": 2.5, "first": 3, "level": -3},
-	&"schwer": {"snap": 0.06, "overhang": 0.02, "least_support": 0.4, "level_gap": 0.03, "bears": 0.9, "load_warning": 0.75, "delay": 2.2, "ride": 1.3, "topple": 0.42, "assist": 0.0, "behind": 0.6, "ahead": false, "rescue": 0.8, "first": 1, "level": 3},
+	&"normal": {"snap": 0.1, "overhang": 0.03, "least_support": 0.4, "level_gap": 0.035, "bears": 1.0, "load_warning": 0.8, "delay": 3.0, "ride": 1.0, "topple": 0.5, "assist": 0.25, "behind": 0.9, "ahead": false, "rescue": 1.2, "first": 3, "level": 0},
+	&"leicht": {"snap": 0.16, "overhang": 0.06, "least_support": 0.4, "level_gap": 0.04, "bears": 1.6, "load_warning": 0.9, "delay": 5.0, "ride": 0.4, "topple": 0.6, "assist": 9.0, "behind": 9.0, "ahead": true, "rescue": 2.5, "first": 3, "level": -3},
+	&"schwer": {"snap": 0.06, "overhang": 0.02, "least_support": 0.5, "level_gap": 0.03, "bears": 0.9, "load_warning": 0.75, "delay": 2.2, "ride": 1.3, "topple": 0.42, "assist": 0.0, "behind": 0.6, "ahead": false, "rescue": 0.8, "first": 1, "level": 3},
 }
 ## Ein Griff Regalware: höchstens so hoch (m) und so viele Packungen.
 const GRIP_HEIGHT := 0.62
@@ -89,6 +97,8 @@ const BREAK_GLASS := Vector2(2.0, 7.0)
 const BREAK_SOFT := Vector2(4.0, 12.0)
 ## Was heil bleibt, sieht man trotzdem an: ab so viel Tempo (m/s) verbeult, ab so viel aufgerissen. Nur Aussehen, verkauft wird es normal.
 const PACK_DENT := Vector2(4.5, 6.0)
+## Zieht man etwas unter anderem heraus, wackelt der Rest so stark (1 = Kippgrenze).
+const PULL_SHAKE := 0.8
 ## Trifft eine Packung schneller als x (m/s) einen Stapel, wackelt er, ab y kippt er um.
 const HIT_STACK := Vector2(2.5, 6.0)
 ## Davon läuft dieser Anteil des Inhalts aus, je Haufen höchstens so viele Liter.
@@ -106,8 +116,92 @@ const NEAT_DENSITY := 0.55
 const BOND_FACTOR := 1.05
 const BOND_SHARE := 0.3
 ## Ruppig ist Fahren ab dieser Beschleunigung (m/s²), quer oder beim Bremsen; ein Anstoß zählt so viel je m/s.
-const ROUGH_RIDE := 4.0
+## Ladung in der Kurve (siehe RideLoad). Eine voll beladene Ameise schafft quer höchstens etwa 2,9 m/s², der BT 2,5; schneller
+## fahren heißt weitere Kurven, nicht mehr Zug. RIDE_CAP: mehr zählt nicht (Stöße hat ROUGH_BUMP), RIDE_SMOOTH: Trägheit (s).
+const RIDE_CAP := 6.0
+const RIDE_SMOOTH := 0.14
+## Langsam auf der Stelle zu drehen, kippt nichts: In der Kurve zählt der Zug erst über x m/s und ab y m/s ganz.
+const RIDE_PACE := Vector2(0.9, 1.7)
+## Mehr als RIDE_MOST hält nichts (dann rutscht es), weniger als RIDE_LEAST nie: Vorsichtiges Fahren kippt nichts.
+const RIDE_MOST := 5.0
+const RIDE_LEAST := 1.3
+## So viel davon bleibt ganz ohne Verband, bei wackeligem Stapel (risk 1), und mit Gabel auf RIDE_HIGH m. Folie hält zusätzlich.
+const RIDE_UNBONDED := 0.76
+const RIDE_SHAKY := 0.5
+const RIDE_RAISED := 0.45
+## Ganz aus rutschiger Folie (slip 1 im Warenkatalog), nach Gewicht gemittelt.
+const RIDE_SLIPPERY := 0.7
+const RIDE_HIGH := 1.5
+const RIDE_FILM := 1.35
+## Ab diesem Anteil neigt sich die Ladung sichtbar; Neigung an der Grenze und kurz vor dem Fall (rad).
+const RIDE_LEANS := 0.55
+const RIDE_LEAN := 0.035
+const RIDE_FALL := 0.1
+## Aufschaukeln über der Grenze (je s), Sockel dabei, und Beruhigen.
+const RIDE_RATE := 1.3
+const RIDE_KICK := 0.25
+const RIDE_CALM := 0.9
+## Zuerst fallen so viele Griffe oder Kisten von den obersten RIDE_TOPS m; so weit ist es danach schon wieder aufgeschaukelt.
+const RIDE_SHED := 3
+const RIDE_TOPS := 0.3
+const RIDE_AFTER := 0.4
 const ROUGH_BUMP := 0.35
+
+# --- Ducken, Rutschen und Abspringen (Crouching, Vehicle.roll_out) ---
+
+## Höhe der Kapsel (m), Augen so viel tiefer im Ducken und im Rutschen, Anteil am Gehtempo, Dauer hinunter und hinauf (s).
+const CROUCH_HEIGHT := 1.15
+const CROUCH_EYE := 0.7
+const SLIDE_EYE := 0.95
+const CROUCH_PACE := 0.5
+const CROUCH_TIME := 0.18
+## Rutschen ab diesem Tempo (m/s), so schnell geht es los, so stark bremst der Boden (m/s²); darunter ist Schluss.
+## Rund 3,5 m in 0,9 s: ein Schwung, aber nicht schneller als weiterrennen.
+const SLIDE_FROM := 5.2
+const SLIDE_PACE := 6.9
+const SLIDE_DRAG := 5.5
+const SLIDE_END := 2.0
+## In einer Lache bremst er nur so viel davon, höchstens so lange (s). Danach so lange kein neues Rutschen (s).
+const SLIDE_WET := 0.3
+const SLIDE_LONGEST := 2.5
+const SLIDE_PAUSE := 0.9
+## So stark lenkt man dabei nach (1/s).
+const SLIDE_STEER := 0.5
+## Abspringen in Fahrt: So weit (m) rollt die Ameise bei vollem Tempo höchstens noch, langsamer im Quadrat weniger.
+const ROLL_MOST := 2.0
+## Der eigene Schwung dabei: Anteil vom Tempo, höchstens so viel (m/s).
+const HOP_PACE := 0.7
+const HOP_MOST := 3.0
+
+# --- Gabel, Paletten und Schieben (ForkContact, Shoving) ---
+
+## Breite der Gabel und ihre Dicke; so hoch über dem Boden der Palette passt sie noch in die Öffnungen (m).
+const FORK_WIDE := 0.54
+const FORK_THICK := 0.07
+const FORK_OPENING := 0.1
+## Höchstens so weit neben der Mitte (m) und so schräg (rad) fährt sie hinein; drinnen führt sie die Palette in diesen Grenzen mit.
+const FORK_SIDE := 0.14
+const FORK_ANGLE := deg_to_rad(9.0)
+## So weit (m) darf die Palette über die Gabelspitze ragen, damit sie sich heben lässt.
+const FORK_DEEP := 0.25
+## Eine leere Palette, und ab diesem Gewicht (kg) schiebt sie sich am zähesten.
+const PALLET_KILO := 25.0
+const PUSH_FULL := 450.0
+## So schnell (m/s) lässt sie sich leer und voll schieben.
+const PUSH_PACE := Vector2(1.7, 0.45)
+## Ab diesem Tempo (m/s) ist es ein Rempler, und so stark rüttelt er je m/s an der Ware.
+const PUSH_RAM := 1.9
+const PUSH_SHAKE := 0.3
+## Zu Fuß bewegt man höchstens so viel (kg), so schnell (m/s).
+const PUSH_FOOT := 40.0
+const PUSH_FOOT_PACE := 1.1
+## So weit neben ihrem Platz (quer, längs) gehört eine Palette nicht mehr dorthin.
+const PUSH_LEAVES := Vector2(0.4, 0.5)
+## So weit rings um ein Fahrzeug wird nach Paletten gesehen (m).
+const PUSH_LOOK := 2.6
+## Um lose Paletten macht das Personal einen Bogen: So viel weiter darf der Umweg sein.
+const PALLET_DETOUR := 6.0
+
 ## Ein Rempler allein schaukelt die Ladung höchstens so weit auf (1 = Kippgrenze), je Sekunde ruhiger Fahrt wird es so viel weniger.
 const SWING_MOST := 1.2
 const SWING_CALM := 0.35
@@ -117,6 +211,25 @@ const SWING_CALM := 0.35
 ## So viele Aufträge liegen höchstens an, und so oft kommt ein neuer (jeweils ohne Ausbau).
 const MAX_ORDERS := 4
 const ORDER_INTERVAL := 45.0
+## So viele Paletten hat ein Auftrag ab dieser Lagerstufe: {Paletten: Gewicht}. Der allererste und jeder eilige hat eine.
+## Mehr als ein Lkw fasst (Truck.CAPACITY), darf es nie sein.
+const JOB_SIZES: Array[Dictionary] = [
+	{"level": 1, "sizes": {2: 1}},
+	{"level": 3, "sizes": {2: 1, 3: 1}},
+	{"level": 6, "sizes": {3: 1, 4: 1}},
+	{"level": 9, "sizes": {3: 3, 4: 3, 5: 2, 6: 2}},
+]
+## So viel mehr zahlt jede Palette, je mehr der Auftrag hat; bezahlt wird alles auf einmal, wenn die letzte dasteht.
+const JOB_BONUS: Array[float] = [0.0, 0.0, 0.1, 0.15, 0.2, 0.25, 0.3]
+## So viele Paletten verträgt eine Bahn, bereitgestellte und erwartete zusammen; darüber wird der nächste Auftrag kleiner.
+const LANE_ROOM := 8
+## Sind alle Paletten da, aber nicht alle einwandfrei, kann man so viele Sekunden noch eine zurückholen.
+const JOB_GRACE := 6.0
+## Unperfekt abgegeben: Bezahlt wird der gelieferte Anteil, dazu geht dieser Teil vom Fehlenden ab. Falsches zählt nicht.
+const MISSING_CUT := 0.25
+## Ein Stapel, der so wackelt (0 fest, 1 kippt), kostet so viel vom Lohn.
+const SHAKY_RISK := 0.75
+const SHAKY_CUT := 0.05
 ## Grundgebühr je Auftrag und je Sorte darin; dazu kommt der Verkaufspreis der Kisten.
 const ORDER_FEE := 5
 const KIND_FEE := 14
@@ -130,9 +243,38 @@ const MORE_KINDS_FROM := 9
 ## Die ersten Aufträge sind Obst, dann kommt sicher einer mit Regalware, danach ist es dieser Anteil.
 const FRUIT_FIRST := 2
 const SHELF_SHARE := 0.4
-## So viele Verpackungen gibt es am ersten Tag, und so viele kommen je Lagerstufe dazu.
-const FIRST_PACKS := 10
-const PACKS_PER_LEVEL := 4
+## Regalware je Lagerstufe, ab 1: Damit fängt das Lager an, danach kommt mit jeder Stufe eine Zeile dazu. Erst Festes,
+## das alles trägt; Schwieriges (GOOD_TRAITS) später und immer neben etwas Einfachem.
+const GOODS_LEVELS: Array[Array] = [
+	[&"mehl", &"reis", &"wasser", &"penne", &"milch", &"muesli", &"toastbrot", &"toilettenpapier", &"zucker", &"tomaten"],
+	[&"spaghetti", &"mais", &"spiralnudeln", &"salz"],
+	[&"ravioli", &"cola", &"kuechenrolle", &"erbsen"],
+	[&"marmelade", &"katzenfutter", &"haferflocken", &"orangenlimo"],
+	[&"waschpulver", &"kaffee", &"apfelsaft", &"taschentuecher"],
+	[&"nudelsosse", &"thunfisch", &"energydrink", &"schokolade"],
+	[&"wasserkasten", &"gurkenglas", &"orangensaft", &"kekse"],
+	[&"rotwein", &"fluessigwaschmittel", &"zahnpasta", &"muellbeutel"],
+	[&"cornflakes", &"bierkasten", &"weisswein", &"tee"],
+	[&"oel", &"hundefutter", &"shampoo", &"nusscreme"],
+	[&"salzstangen", &"essig", &"bierdosen", &"katzenstreu"],
+	[&"eier", &"rosewein", &"spuelmittel", &"fruchtgummi"],
+	[&"chips", &"windeln", &"ketchup", &"knaeckebrot"],
+	[&"sekt", &"gummistiefel", &"kaffeebohnen"],
+	[&"akkuschrauber", &"pfannen"],
+]
+## Was schwerer zu packen ist und darum mehr bringt: so viel mal Verkaufspreis. Schwer macht es der Stapel selbst: Glas
+## zerspringt beim Sturz, Empfindliches trägt fast nichts, Schweres gehört nach unten, Sperriges lässt wenig Partner zu.
+const GOOD_TRAITS := {
+	&"zerbrechlich": {"pay": 1.25, "goods": [&"marmelade", &"nudelsosse", &"gurkenglas", &"rotwein", &"weisswein", &"rosewein", &"sekt", &"oel", &"essig"]},
+	&"schwer": {"pay": 1.15, "goods": [&"waschpulver", &"wasserkasten", &"bierkasten"]},
+	&"empfindlich": {"pay": 1.35, "goods": [&"cornflakes", &"salzstangen", &"eier", &"chips"]},
+	&"sperrig": {"pay": 1.2, "goods": [&"hundefutter", &"windeln", &"gummistiefel", &"akkuschrauber"]},
+}
+## Von einer Ware, die man noch nie verladen hat, verlangt der erste Auftrag möglichst höchstens so viele Griffe.
+const NEW_GOOD_GRIPS := 2
+const NEW_GOOD_TRIES := 3
+## So oft fragt ein Auftrag ausdrücklich nach etwas, das noch nie verladen wurde.
+const NEW_GOOD_SHARE := 0.35
 ## So knifflig ist ein Auftrag mit Regalware ab dieser Lagerstufe: wie viele Sorten, wie viele verschiedene Formen
 ## (Viertel, halbes Viertel, langer Riegel) mindestens, und wie viele gleiche Griffe höchstens.
 const SHELF_STAGES: Array[Dictionary] = [
@@ -151,7 +293,7 @@ const FULL_TRUCK := 0.1
 ## Eilaufträge: Dauer, Lohn und Pause dazwischen.
 const RUSH_TIME := 150.0
 const RUSH_FACTOR := 2.0
-const RUSH_PAUSE := Vector2(90.0, 170.0)
+const RUSH_PAUSE := Vector2(200.0, 360.0)
 ## Eine gefragte Ware zahlt so lange ein Mehrfaches.
 const DEMAND_TIME := 120.0
 const DEMAND_FACTOR := 4.0
@@ -175,7 +317,7 @@ const TOUR_STEP := 0.5
 const TOUR_FULL := 3
 ## Nach so vielen eingelagerten Paletten am Stück führt der Wegweiser zurück zum eigenen Auftrag, auch wenn noch welche warten.
 const STORE_IN_ROW := TOUR_FULL
-## Mit dem BT nur so viele: Den freien Platz füllt der Einkauf gleich wieder, sonst käme man nie zum Packen.
+## Mit der Ameise nur so viele: Den freien Platz füllt der Einkauf gleich wieder, sonst käme man nie zum Packen.
 const STORE_ON_JACK := 1
 ## So viele Plätze im Wareneingang lässt der Nachschub auf Vorrat frei (was einem Auftrag fehlt, darf sie nehmen), sonst könnte man selbst nichts mehr bestellen.
 const INBOUND_SPARE := 2
@@ -206,6 +348,31 @@ const JUMP_VELOCITY := 4.2
 ## So viele Kisten trägt man ohne Tragegurt, und so viele mehr mit jeder Stufe davon.
 const MAX_CARRIED := 4
 const CARRY_STEP := 2
+## Haltungen beim Tragen (siehe HoldPose), die erste passende gilt. Passt, wenn die Form stimmt ([] = jede), höchstens most
+## Packungen mit zusammen höchstens kg und wide m Breite je Packung.
+## height: Höhe des Bodens der Ware, gap: Abstand vor der Körpermitte, side: Versatz nach rechts (m). left, right: wo die Hand
+## liegt (griff, seite, kante, unten, mitte, oben; &"" = frei). lean: Oberkörper zurück (rad), sway: Nachschwanken, bob: Wippen je Schritt.
+const HOLDS: Array[Dictionary] = [
+	{"id": &"tragegriff", "forms": ["sechser"], "most": 1, "kg": 14.0, "wide": 0.42, "height": 0.5, "gap": 0.1, "side": 0.36, "left": &"", "right": &"oben", "lean": 0.0, "sway": 1.4, "bob": 0.7},
+	{"id": &"kiste", "forms": ["obst"], "most": 2, "kg": 40.0, "wide": 1.0, "height": 0.95, "gap": 0.325, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.0, "sway": 1.0, "bob": 1.0},
+	{"id": &"kisten", "forms": ["obst"], "most": 99, "kg": 999.0, "wide": 1.0, "height": 0.95, "gap": 0.325, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.1, "sway": 1.6, "bob": 1.5},
+	{"id": &"kasten", "forms": ["kasten"], "most": 2, "kg": 45.0, "wide": 1.0, "height": 0.9, "gap": 0.24, "side": 0.0, "left": &"griff", "right": &"griff", "lean": 0.05, "sway": 1.0, "bob": 1.2},
+	{"id": &"unterarme", "forms": ["sack"], "most": 2, "kg": 60.0, "wide": 1.0, "height": 1.04, "gap": 0.2, "side": 0.0, "left": &"unten", "right": &"unten", "lean": 0.08, "sway": 0.8, "bob": 1.4},
+	{"id": &"locker", "forms": [], "most": 1, "kg": 7.0, "wide": 0.42, "height": 1.04, "gap": 0.32, "side": 0.12, "left": &"", "right": &"mitte", "lean": 0.0, "sway": 0.6, "bob": 0.7},
+	{"id": &"seitlich", "forms": [], "most": 1, "kg": 20.0, "wide": 1.0, "height": 0.95, "gap": 0.24, "side": 0.0, "left": &"kante", "right": &"kante", "lean": 0.0, "sway": 0.8, "bob": 1.0},
+	{"id": &"gestapelt", "forms": [], "most": 4, "kg": 42.0, "wide": 1.0, "height": 0.94, "gap": 0.22, "side": 0.0, "left": &"kante", "right": &"seite", "lean": 0.04, "sway": 1.0, "bob": 1.1},
+	{"id": &"brust", "forms": [], "most": 999, "kg": 9999.0, "wide": 9.0, "height": 0.9, "gap": 0.19, "side": 0.0, "left": &"kante", "right": &"kante", "lean": 0.11, "sway": 1.8, "bob": 1.7},
+]
+## Höher (m über dem Boden) ragt die Ware nicht: Obstkisten hängen dafür tiefer, höchstens bis HOLD_LOWEST, und man greift eine
+## höhere Lage. Regalware wird kleiner gezeigt (HoldPose.MOST_HIGH).
+const HOLD_TOP := 1.5
+const HOLD_LOWEST := 0.5
+## Darf es eng werden, rückt die Haltung so schnell nach (1/s), etwa wenn eine Packung dazukommt.
+const HOLD_EASE := 9.0
+## Bücken: Unter dieser Höhe (m) geht man in die Knie, so weit bei Dingen am Boden und so schnell wieder hoch (1/s).
+const STOOP_FROM := 0.75
+const STOOP_MOST := 0.75
+const STOOP_EASE := 7.0
 ## Rennen: so viel schneller, so viele Sekunden am Stück, so lange zum Verschnaufen.
 const SPRINT := 1.4
 const BREATH := 6.0
@@ -223,19 +390,64 @@ const CURVE_TIME := 0.5
 const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0,
 	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6, "curve": 0.8}
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
-	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
-const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 2.8, "braking": 5.5,
-	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.8, "curve": 0.62}
+	"coasting": 2.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
+## BT mit Quersitz: schwerer und ruhiger als die Ameise, trägt drei Paletten. Freigabe und Kachel: Planner.ITEMS.
+const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 1.5, "braking": 3.4,
+	"coasting": 2.2, "steer": 78.0, "steer_speed": 100.0, "grip": 3.4, "curve": 0.6}
 const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6,
 	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9, "curve": 0.58}
 ## Der Einlagerer (Stower). speed in m/s, turn in Grad je Sekunde, beide ohne Ausbauten. rest: Sekunden zwischen zwei Paletten.
 ## patience: So lange wartet er vor einem Hindernis. keep_off: So nah an der Palette steht man, wenn man sie selbst nehmen will.
-const STOWER := {"speed": 2.2, "turn": 100.0, "rest": 1.5, "patience": 4.0, "keep_off": 2.2}
+## around: So weit neben dem Wareneingang (m) holt er auch, was jemand verschoben hat.
+const STOWER := {"speed": 2.2, "turn": 100.0, "rest": 1.5, "patience": 4.0, "keep_off": 2.2, "around": 5.0}
 ## Anteil vom Tempo mit ganz gehobener Gabel; was die Ladung ausmacht, steht unter LOAD_*.
 const RAISED_PACE := 0.45
 ## Die Handbremse greift so viel stärker, das Lenkrad geht so viel schneller zurück als hinein.
 const HARD_BRAKE := 1.5
 const STEER_BACK := 1.35
+## So lange (s) braucht das Lenkrad bis zu seinem vollen Lenktempo und wieder heraus: klein = zackig, groß = weich.
+const STEER_SOFT := 0.07
+## Fahrschalter unter dem Daumen: Wege von der Mitte bis zum Anschlag je Sekunde beim Drücken und beim Zurückfedern (Tastatur;
+## Trigger und Stick geben den Winkel direkt vor), und wie weit er dabei sichtbar dreht.
+const THUMB_PUSH := 6.0
+const THUMB_BACK := 9.0
+const THUMB_TURN := deg_to_rad(34.0)
+## So schnell (s) geht der linke Daumen zur Taste für Gabel oder Hupe, und so lange (s) bleibt er mindestens darauf.
+const THUMB_TIME := 0.13
+const THUMB_STAY := 0.3
+## So viel von der Drehung der Griffe machen die Schultern mit, und wie weit höchstens (rad).
+const BODY_TURNS := 0.7
+const BODY_TURN_MOST := deg_to_rad(24.0)
+## Dabei beugt er sich so viel vor, bezogen auf die Drehung.
+const BODY_BOWS := 0.4
+## Umdrehungen der Lenkkurbel von geradeaus bis zum Anschlag, am BT und am Gabelstapler.
+const CRANK_TURNS := 1.25
+## So weit gehen Pedale und Gabelhebel (rad).
+const PEDAL_DOWN := deg_to_rad(21.0)
+const LEVER_TILT := deg_to_rad(16.0)
+## Helligkeit der Leuchte im Fußraum des BT.
+const FOOT_LIGHT := 0.7
+## Wie weit die Handrücken am Lenkgriff nach oben gedreht sind (0 = genau nach außen), und welcher Anteil vom Einschlag
+## des Antriebsrads am Griff zu sehen ist.
+const HAND_TILT := 0.85
+const TILLER_TURN := 1.3
+## So lange (s) braucht eine Hand zum Umgreifen, und so weit (m) öffnet sie sich dabei.
+const REGRIP_TIME := 0.24
+const REGRIP_OPEN := 0.035
+## Handgelenk, gilt für jede Hand jeder Figur (WorkerRig._place_hand). Härteste Grenzen (rad): Beugen und Strecken, zur
+## Daumenseite, zur Kleinfingerseite. Verdreht wird nie das Gelenk, sondern der Unterarm.
+const WRIST_BEND := deg_to_rad(60.0)
+const WRIST_THUMB := deg_to_rad(20.0)
+const WRIST_LITTLE := deg_to_rad(30.0)
+## Ab hier weicht die Hand schon am Griff aus: rollt um das Rohr und liegt schräger darauf, höchstens so weit.
+const WRIST_FREE := Vector2(0.35, 0.15)
+const WRIST_ROLL := Vector2(1.3, 0.5)
+## So stark (m) zieht es den Ellbogen nach unten außen, weg vom Körper, statt in Verlängerung der Hand.
+const ELBOW_OUT := 0.1
+## So viel Abstand hält er vom Oberkörper: 1 = berührt ihn.
+const ELBOW_ROOM := 1.35
+## Anteil der Drehung des Unterarms, den der Oberarm übernimmt, damit der Ärmel sich nicht einschnürt.
+const ARM_SHARE := 0.4
 ## Scheuersaugmaschine: schwerfällig. Wendekreis über den Einschlag (Grad), Saugbreite und Tank in m und l.
 ## Ladung: ab so viel Kilo ist sie voll zu spüren, und was dann vom leeren Fahrzeug übrig bleibt.
 const LOAD_FULL := 450.0
@@ -244,7 +456,7 @@ const LOAD_SPEED := Vector2(0.96, 0.8)
 const LOAD_START := 0.7
 const LOAD_BRAKE := 0.68
 const LOAD_GRIP := 0.85
-const SCRUBBER := {"forward": 1.7, "reverse": 0.9, "acceleration": 1.0, "braking": 2.6, "steer": 34.0, "breadth": 0.82, "tank": 60.0,
+const SCRUBBER := {"forward": 1.7, "reverse": 0.9, "acceleration": 1.0, "braking": 2.6, "steer": 34.0, "breadth": 0.95, "tank": 60.0,
 		"use": 0.03, "drain": 25.0}
 ## So viel Halt nimmt die rutschigste Flüssigkeit Fahrzeugen beim Bremsen und Lenken; 0 schaltet es ab.
 const SPILL_SLIP := 0.45
@@ -259,14 +471,58 @@ const FORK_SPEED := 0.75
 
 ## Bereiche des Ausbaubaums, in dieser Reihenfolge. words: Suchwörter deutsch und englisch, sie werden nie angezeigt.
 const AREAS := {
+	&"team": {"name": "Team", "words": "personal leute kollegen staff crew people"},
 	&"geschaeft": {"name": "Geschäft", "words": "geld verdienst business money"},
+	&"halle": {"name": "Halle", "words": "gebäude lager building warehouse"},
 	&"mobil": {"name": "Mobilität", "words": "laufen gehen fuß rad mobility walk foot"},
 	&"ameise": {"name": "Ameise", "words": "hubwagen fahrzeug pallet jack vehicle"},
 	&"stapler": {"name": "Stapler", "words": "gabelstapler fahrzeug forklift vehicle"},
-	&"team": {"name": "Team", "words": "personal leute kollegen staff crew people"},
-	&"halle": {"name": "Halle", "words": "gebäude lager building warehouse"},
 	&"bt": {"name": "BT", "words": "quersitz niederhubwagen fahrzeug drei paletten rider truck vehicle"},
 }
+# --- Bereiche der Halle, Rollen und Löhne ---
+
+## Bereiche, die durch Investitionen dazukommen. Lage und Maße stehen in Areas. Gekauft wie ein Ausbau (game.buy_upgrade),
+## gleiche Felder wie UPGRADES, aber nicht im Ausbaubaum, sondern im Hallenplan.
+const ZONES := {
+	&"gang": {"name": "Gang", "base": 400, "growth": 30.0, "max": 2, "level": 1, "levels": [1, 9]},
+	&"sonstiges": {"name": "Sonstige ab", "base": 900, "growth": 1.0, "max": 1, "level": 2, "needs": {&"gang": 1}},
+	&"obst": {"name": "Obst", "base": 1800, "growth": 1.0, "max": 1, "level": 3, "needs": {&"gang": 1}},
+	&"ladestation": {"name": "Ladestation", "base": 1200, "growth": 4.0, "max": 3, "level": 4},
+	&"presse": {"name": "Pappresse", "base": 4000, "growth": 1.0, "max": 1, "level": 6},
+	&"aktuell": {"name": "Aktuell", "base": 9000, "growth": 1.0, "max": 1, "level": 8, "needs": {&"obst": 1}},
+	&"kuehle": {"name": "Kühle", "base": 45000, "growth": 3.0, "max": 3, "level": 11, "needs": {&"gang": 2}},
+	&"rolltor": {"name": "Rolltor", "base": 30000, "growth": 1.0, "max": 1, "level": 12, "needs": {&"kuehle": 1}},
+}
+## Kühlware bringt so viel mal Verkaufspreis. Dafür ist der Kühlbereich-Spezialist der teuerste.
+const COOL_PAY := 1.5
+## Aktionsware: Mit dem Bereich „Aktuell“ zahlt die heute gefragte Ware so viel mehr Zuschlag.
+const PROMO_PAY := 1.6
+## Die Pappresse macht aus dem Karton jeder leeren Palette so viel Anteil ihres Einkaufspreises zu Geld.
+const PRESS_PAY := 0.06
+
+## Rollen fürs Personal. base, growth, max, level: Einstellung wie bei einem Ausbau, je Rolle für sich gezählt.
+## share: Lohn je Arbeitstag als Anteil dessen, was eine Kraft mit Ameise bei voller Auslastung am Tag einbringt. So bleibt der
+## Lohn über das ganze Spiel gleich spürbar und nie ein Festbetrag, der am Anfang erdrückt und später egal ist.
+## pace: Tempo beim Kommissionieren gegenüber der Ameise, pallets: Paletten auf einmal.
+## „personal“ ist der Kommissionierer mit Ameise: So heißt er in alten Spielständen.
+const ROLES := {
+	&"kommi_hand": {"name": "Kommissionierer mit Hand-Ameise", "base": 500, "growth": 1.7, "max": 4, "level": 2, "share": 0.10, "pace": 0.6, "pallets": 1},
+	&"personal": {"name": "Kommissionierer mit Ameise", "base": 900, "growth": 1.9, "max": 8, "level": 3, "share": 0.20, "pace": 1.0, "pallets": 1},
+	&"kommi_doppel": {"name": "Kommissionierer mit Langer Ameise", "base": 9000, "growth": 1.9, "max": 6, "level": 8, "share": 0.32, "pace": 1.6, "pallets": 2},
+	&"fahrer_stapler": {"name": "Gabelstaplerfahrer", "base": 2500, "growth": 2.2, "max": 4, "level": 5, "share": 0.18, "pace": 0.0, "pallets": 1},
+	&"fahrer_bt": {"name": "BT-Fahrer", "base": 4000, "growth": 2.2, "max": 4, "level": 6, "share": 0.18, "pace": 0.0, "pallets": 3},
+	&"kuehl_profi": {"name": "Kühlbereich-Spezialist", "base": 30000, "growth": 2.0, "max": 4, "level": 11, "needs": {&"kuehle": 1}, "share": 0.40, "pace": 1.0, "pallets": 1},
+}
+## Wie viele Kommissionierer mit Ameise jede Stelle der Kette versorgen kann. self: was der Spieler nebenher schafft, solange
+## niemand dafür da ist. Die knappste Stelle bestimmt den Durchsatz, und jede ist einmal die knappste.
+const CHAIN := {
+	&"stapler": {"self": 2.0, &"fahrer_stapler": 3.0},
+	&"bt": {"self": 2.0, &"fahrer_bt": 4.0},
+	&"platz": {"self": 1.0, &"gang": 5.0, &"obst": 2.0, &"aktuell": 2.0},
+}
+## Der Lohn nimmt höchstens diesen Teil der Kasse. Der Rest ist erlassen: keine Schulden, niemand kündigt, keine Sackgasse.
+const WAGES_MOST := 0.3
+
 ## Ein Ausbau kostet base * growth^Stufe und wird ab der Lagerstufe `level` angeboten.
 ## needs: Vorgänger und ihre nötige Stufe, alle müssen erfüllt sein; am ersten hängt er im Baum.
 ## rival: Entweder-oder. Wer das eine hat, bekommt das andere erst am nächsten Standort. Steht bei beiden.
@@ -274,72 +530,81 @@ const AREAS := {
 ## Neue Knoten müssen spürbar sein: lieber drei große Schritte als zehn kleine.
 const RIVALS := true
 const UPGRADES := {
-	&"vertraege": {"name": "Bessere Verträge", "area": &"geschaeft", "base": 220, "growth": 1.5, "max": 30, "level": 1,
-			"words": "erlös geld preis contracts money pay"},
-	&"schuhe": {"name": "Leichte Schuhe", "area": &"mobil", "base": 180, "growth": 1.55, "max": 8, "level": 1,
-			"words": "gehen laufen tempo schneller shoes walk speed faster"},
-	&"tragen": {"name": "Tragegurt", "area": &"mobil", "base": 400, "growth": 2.6, "max": 3, "level": 2,
-			"words": "kisten mehr packen carry crates more pack"},
-	&"auftraege": {"name": "Mehr Kunden", "area": &"geschaeft", "base": 450, "growth": 1.75, "max": 10, "level": 2, "needs": {&"vertraege": 1},
-			"words": "aufträge bestellungen orders customers"},
+	# Team
 	&"personal": {"name": "Kommissionierer", "area": &"team", "base": 900, "growth": 1.9, "max": 8, "level": 3,
 			"words": "einstellen leute mitarbeiter hire staff picker"},
-	&"einkauf": {"name": "Mengenrabatt", "area": &"geschaeft", "base": 500, "growth": 1.6, "max": 10, "level": 3, "needs": {&"vertraege": 1},
-			"words": "einkauf billiger ware sparen discount cheaper goods buy"},
-	&"sprint": {"name": "Sprinter", "area": &"mobil", "base": 900, "growth": 3.0, "max": 2, "level": 4, "needs": {&"schuhe": 2}, "rival": &"ausdauer",
-			"words": "rennen schneller tempo run sprint fast"},
-	&"ausdauer": {"name": "Langer Atem", "area": &"mobil", "base": 900, "growth": 3.0, "max": 2, "level": 4, "needs": {&"schuhe": 2}, "rival": &"sprint",
-			"words": "ausdauer rennen länger luft stamina breath run longer"},
-	&"ameise_tempo": {"name": "Flotte Ameise", "area": &"ameise", "base": 800, "growth": 2.4, "max": 3, "level": 4,
-			"words": "motor tempo schneller fahren antrieb speed fast drive engine"},
-	&"stapler_tempo": {"name": "Flotter Stapler", "area": &"stapler", "base": 800, "growth": 2.4, "max": 3, "level": 4,
-			"words": "motor tempo schneller fahren antrieb speed fast drive engine"},
-	&"rad_tempo": {"name": "Schnelles Rad", "area": &"mobil", "base": 400, "growth": 2.4, "max": 3, "level": 4, "needs": {&"schuhe": 1},
-			"words": "fahrrad e-bike tempo schneller bike bicycle speed fast"},
-	&"tor": {"name": "Express-Tor", "area": &"halle", "base": 2500, "growth": 1.0, "max": 1, "level": 4,
-			"words": "wa 3 ausgang verladen gate dock door"},
 	&"schulung": {"name": "Schulung", "area": &"team", "base": 800, "growth": 1.65, "max": 12, "level": 4, "needs": {&"personal": 1},
 			"words": "lernen schneller personal training faster staff"},
-	&"griff": {"name": "Flinke Hände", "area": &"mobil", "base": 700, "growth": 2.4, "max": 3, "level": 5, "needs": {&"tragen": 1},
-			"words": "packen greifen schneller kisten hands grab pack faster"},
-	&"ameise_hub": {"name": "Schneller Hub", "area": &"ameise", "base": 700, "growth": 2.4, "max": 3, "level": 5, "needs": {&"ameise_tempo": 1},
-			"words": "heben senken gabel hydraulik lift fork hydraulics"},
-	&"stapler_hub": {"name": "Staplerhub", "area": &"stapler", "base": 700, "growth": 2.4, "max": 3, "level": 5,
-			"words": "heben senken gabel hydraulik mast lift fork hydraulics"},
-	# Bequemlichkeit, kein Zeitgewinn: Gemessen dauert ein Auftrag mit Stufe 1 und 3 so lang wie ohne, man steigt nur seltener auf.
-	# Darum je Stufe etwa zweieinhalb Minuten Einkommen, so viel wie Schuhe oder Antrieb.
-	&"ruf": {"name": "Ameise auf Ruf", "area": &"ameise", "base": 1200, "growth": 1.0, "max": 3, "level": 7, "needs": {&"ameise_tempo": 1},
-			"prices": [1200, 5000, 25000], "levels": [7, 12, 17], "words": "rufen kommt von allein folgen call summon follow"},
 	&"einkaeufer": {"name": "Einkäufer", "area": &"team", "base": 3500, "growth": 1.0, "max": 1, "level": 5,
 			"words": "bestellen ware automatisch buyer order goods automatic"},
-	&"ansporn": {"name": "Teamgeist", "area": &"team", "base": 1500, "growth": 3.0, "max": 2, "level": 6, "needs": {&"personal": 1},
+	&"ansporn": {"name": "Teamgeist", "area": &"team", "base": 700, "growth": 2.5, "max": 2, "level": 9, "needs": {&"personal": 1},
 			"words": "anspornen motivation schneller cheer boost spirit"},
-	&"serie": {"name": "Guter Lauf", "area": &"geschaeft", "base": 1200, "growth": 2.6, "max": 3, "level": 6, "needs": {&"vertraege": 2},
-			"words": "serie bonus länger streak combo longer"},
-	&"ameise_antritt": {"name": "Starker Antritt", "area": &"ameise", "base": 2500, "growth": 3.0, "max": 2, "level": 8, "needs": {&"ameise_tempo": 2},
-			"rival": &"ameise_kurve", "words": "beschleunigen bremsen anfahren acceleration brake start"},
-	&"ameise_kurve": {"name": "Enge Kurven", "area": &"ameise", "base": 2500, "growth": 3.0, "max": 2, "level": 8, "needs": {&"ameise_tempo": 2},
-			"rival": &"ameise_antritt", "words": "wendekreis lenken wendig turning circle steer nimble"},
-	&"stapler_last": {"name": "Ruhige Last", "area": &"stapler", "base": 3000, "growth": 3.0, "max": 2, "level": 9, "needs": {&"stapler_tempo": 2},
-			"rival": &"stapler_kurve", "words": "schwer beladen palette heavy load loaded"},
-	&"stapler_kurve": {"name": "Wendiger Stapler", "area": &"stapler", "base": 3000, "growth": 3.0, "max": 2, "level": 9, "needs": {&"stapler_tempo": 2},
-			"rival": &"stapler_last", "words": "kurven wendekreis lenken turning circle steer nimble"},
-	&"bt_tempo": {"name": "Flotter BT", "area": &"bt", "base": 3000, "growth": 2.4, "max": 3, "level": 10,
-			"words": "motor tempo schneller fahren antrieb speed fast drive engine"},
-	&"bt_hub": {"name": "BT-Hub", "area": &"bt", "base": 2500, "growth": 2.4, "max": 3, "level": 10,
-			"words": "heben senken gabel hydraulik lift fork hydraulics"},
 	&"einlagerer": {"name": "Einlagerer", "area": &"team", "base": 45000, "growth": 1.0, "max": 1, "level": 12, "needs": {&"einkaeufer": 1},
 			"words": "wareneingang regal isabella stapler putaway shelf inbound"},
+	# Geschäft
+	&"vertraege": {"name": "Bessere Verträge", "area": &"geschaeft", "base": 220, "growth": 1.5, "max": 30, "level": 1,
+			"words": "erlös geld preis contracts money pay"},
+	&"auftraege": {"name": "Mehr Kunden", "area": &"geschaeft", "base": 450, "growth": 1.75, "max": 10, "level": 2, "needs": {&"vertraege": 1},
+			"words": "aufträge bestellungen orders customers"},
+	&"einkauf": {"name": "Mengenrabatt", "area": &"geschaeft", "base": 500, "growth": 1.6, "max": 10, "level": 3, "needs": {&"vertraege": 1},
+			"words": "einkauf billiger ware sparen discount cheaper goods buy"},
+	&"serie": {"name": "Guter Lauf", "area": &"geschaeft", "base": 600, "growth": 2.0, "max": 3, "level": 8, "needs": {&"vertraege": 2},
+			"words": "serie bonus länger streak combo longer"},
+	# Halle
+	&"tor": {"name": "Express-Tor", "area": &"halle", "base": 2500, "growth": 1.0, "max": 1, "level": 4,
+			"words": "wa 3 ausgang verladen gate dock door"},
 	&"fluegel": {"name": "Zweite Halle", "area": &"halle", "base": 12000, "growth": 1.9, "max": 5, "level": 12, "needs": {&"tor": 1},
 			"words": "anbau geld nebenbei wing building income"},
-	&"bt_zug": {"name": "Zugkraft", "area": &"bt", "base": 9000, "growth": 3.0, "max": 2, "level": 13, "needs": {&"bt_tempo": 1},
-			"rival": &"bt_bremse", "words": "beschleunigen anfahren beladen drei paletten torque pull heavy load"},
-	&"bt_bremse": {"name": "Starke Bremse", "area": &"bt", "base": 9000, "growth": 3.0, "max": 2, "level": 13, "needs": {&"bt_tempo": 1},
-			"rival": &"bt_zug", "words": "bremsen anhalten kürzer brake stop shorter"},
 	&"solar": {"name": "Solardach", "area": &"halle", "base": 20000, "growth": 1.9, "max": 10, "level": 16, "needs": {&"tor": 1},
 			"words": "strom dach geld nebenbei solar roof power income"},
 	&"bahn": {"name": "Förderbahn", "area": &"halle", "base": 60000, "growth": 1.25, "max": 20, "level": 20, "needs": {&"tor": 1, &"einlagerer": 1},
 			"words": "band kisten decke geld nebenbei conveyor belt crates income"},
+	# Mobilität
+	&"schuhe": {"name": "Leichte Schuhe", "area": &"mobil", "base": 180, "growth": 1.55, "max": 8, "level": 1,
+			"words": "gehen laufen tempo schneller shoes walk speed faster"},
+	&"tragen": {"name": "Tragegurt", "area": &"mobil", "base": 400, "growth": 2.6, "max": 3, "level": 2,
+			"words": "kisten mehr packen carry crates more pack"},
+	&"sprint": {"name": "Sprinter", "area": &"mobil", "base": 500, "growth": 2.5, "max": 2, "level": 7, "needs": {&"schuhe": 2}, "rival": &"ausdauer",
+			"words": "rennen schneller tempo run sprint fast"},
+	&"ausdauer": {"name": "Langer Atem", "area": &"mobil", "base": 500, "growth": 2.5, "max": 2, "level": 7, "needs": {&"schuhe": 2}, "rival": &"sprint",
+			"words": "ausdauer rennen länger luft stamina breath run longer"},
+	&"rad_tempo": {"name": "Schnelles Rad", "area": &"mobil", "base": 250, "growth": 2.0, "max": 3, "level": 5, "needs": {&"schuhe": 1},
+			"words": "fahrrad e-bike tempo schneller bike bicycle speed fast"},
+	&"rutschen": {"name": "Weiter rutschen", "area": &"mobil", "base": 400, "growth": 2.5, "max": 2, "level": 8, "needs": {&"schuhe": 1},
+			"words": "rutschen ducken gleiten slide crouch glide"},
+	&"griff": {"name": "Flinke Hände", "area": &"mobil", "base": 400, "growth": 2.0, "max": 3, "level": 6, "needs": {&"tragen": 1},
+			"words": "packen greifen schneller kisten hands grab pack faster"},
+	# Ameise
+	&"ameise_tempo": {"name": "Flotte Ameise", "area": &"ameise", "base": 600, "growth": 2.0, "max": 3, "level": 4,
+			"words": "motor tempo schneller fahren antrieb speed fast drive engine"},
+	&"ameise_hub": {"name": "Schneller Hub", "area": &"ameise", "base": 500, "growth": 2.0, "max": 3, "level": 6, "needs": {&"ameise_tempo": 1},
+			"words": "heben senken gabel hydraulik lift fork hydraulics"},
+	# Bequemlichkeit, kein Zeitgewinn: Gemessen dauert ein Auftrag mit Stufe 1 und 3 so lang wie ohne, man steigt nur seltener auf.
+	# Darum je Stufe etwa zweieinhalb Minuten Einkommen, so viel wie Schuhe oder Antrieb.
+	&"ruf": {"name": "Ameise auf Ruf", "area": &"ameise", "base": 1200, "growth": 1.0, "max": 3, "level": 7, "needs": {&"ameise_tempo": 1},
+			"prices": [1200, 5000, 25000], "levels": [7, 12, 17], "words": "rufen kommt von allein folgen call summon follow"},
+	&"ameise_antritt": {"name": "Starker Antritt", "area": &"ameise", "base": 1200, "growth": 2.5, "max": 2, "level": 10, "needs": {&"ameise_tempo": 2},
+			"rival": &"ameise_kurve", "words": "beschleunigen bremsen anfahren acceleration brake start"},
+	&"ameise_kurve": {"name": "Enge Kurven", "area": &"ameise", "base": 1200, "growth": 2.5, "max": 2, "level": 10, "needs": {&"ameise_tempo": 2},
+			"rival": &"ameise_antritt", "words": "wendekreis lenken wendig turning circle steer nimble"},
+	# Stapler
+	&"stapler_tempo": {"name": "Flotter Stapler", "area": &"stapler", "base": 600, "growth": 2.0, "max": 3, "level": 6,
+			"words": "motor tempo schneller fahren antrieb speed fast drive engine"},
+	&"stapler_hub": {"name": "Staplerhub", "area": &"stapler", "base": 500, "growth": 2.0, "max": 3, "level": 7,
+			"words": "heben senken gabel hydraulik mast lift fork hydraulics"},
+	&"stapler_last": {"name": "Ruhige Last", "area": &"stapler", "base": 1500, "growth": 2.5, "max": 2, "level": 11, "needs": {&"stapler_tempo": 2},
+			"rival": &"stapler_kurve", "words": "schwer beladen palette heavy load loaded"},
+	&"stapler_kurve": {"name": "Enge Wendung", "area": &"stapler", "base": 1500, "growth": 2.5, "max": 2, "level": 11, "needs": {&"stapler_tempo": 2},
+			"rival": &"stapler_last", "words": "kurven wendekreis lenken turning circle steer nimble"},
+	# BT
+	&"bt_tempo": {"name": "Flotter BT", "area": &"bt", "base": 1200, "growth": 2.0, "max": 3, "level": 10,
+			"words": "motor tempo schneller fahren antrieb speed fast drive engine"},
+	&"bt_hub": {"name": "BT-Hub", "area": &"bt", "base": 1000, "growth": 2.0, "max": 3, "level": 12,
+			"words": "heben senken gabel hydraulik lift fork hydraulics"},
+	&"bt_zug": {"name": "Zugkraft", "area": &"bt", "base": 2500, "growth": 2.5, "max": 2, "level": 14, "needs": {&"bt_tempo": 1},
+			"rival": &"bt_bremse", "words": "beschleunigen anfahren beladen drei paletten torque pull heavy load"},
+	&"bt_bremse": {"name": "Starke Bremse", "area": &"bt", "base": 2500, "growth": 2.5, "max": 2, "level": 14, "needs": {&"bt_tempo": 1},
+			"rival": &"bt_zug", "words": "bremsen anhalten kürzer brake stop shorter"},
 }
 ## So hießen Ausbauten früher, als eine Stufe für alle Fahrzeuge galt: [neue Ausbauten, alte Stufen je neuer].
 ## Progress.from_save rechnet um und rundet auf, damit nichts schwächer wird.
@@ -367,6 +632,8 @@ const LOAD_EASE := 0.4
 ## Rennen: so viel schneller, oder so viel länger am Stück.
 const SPRINT_STEP := 0.2
 const BREATH_STEP := 0.6
+## Weiter rutschen: so viel weiter.
+const SLIDE_STEP := 0.4
 ## Flinke Hände: so viel schneller folgen bei gehaltener Taste die Griffe.
 const HANDS_STEP := 0.3
 ## Teamgeist: so viele Sekunden länger hält Anspornen. Guter Lauf: so viele Sekunden länger hält die Serie.
@@ -378,7 +645,7 @@ const WING_INCOME := 2.0
 const SOLAR_INCOME := 1.5
 const BELT_INCOME := 2.0
 
-# --- BT auf Ruf, je Stufe ---
+# --- Ameise auf Ruf, je Stufe ---
 
 ## So weit weg hört er den Ruf (m), und so schnell kommt er, als Anteil des Höchsttempos. Selbst fahren bleibt schneller.
 const CALL_REACH: Array[float] = [30.0, 400.0, 400.0]
@@ -501,7 +768,7 @@ const QUIRK_MUST := 2
 const BRAVURA_AFTER := 150
 ## Fristen je Stufe in Sekunden, aus Läufen von tools/play_first_order.gd mit typ= abgeleitet.
 ## Doppelfuhre, Abstand der beiden Paletten: ruhig 125–141, normal 82–100, geübt 59–65; steht die zweite fertig
-## neben dem Tor, 21–23. Darunter geht es nur mit beiden zugleich auf dem großen BT.
+## neben dem Tor, 21–23. Darunter geht es nur mit beiden zugleich auf dem BT.
 const PAIR_TIMES: Array[float] = [140.0, 100.0, 65.0, 35.0, 15.0]
 ## Abholfenster, so lange nach dem Abholer war man da: ruhig 65–154, normal 0–85, geübt meist unter 30.
 const WINDOW_TIMES: Array[float] = [120.0, 75.0, 45.0, 25.0, 12.0]

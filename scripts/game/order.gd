@@ -44,6 +44,20 @@ var rare := &""
 var rare_tier := 0
 ## So lange wartet ein besonderer Auftrag schon auf dich, statt ans Personal zu gehen.
 var held := 0.0
+## Der größere Auftrag, zu dem diese Palette gehört, oder null: Dann ist es der ganze.
+var job: Job
+## Aus dem Spielstand: seine Nummer, −1 = keiner.
+var job_number := -1
+## Bereitgestellt: wo die Palette steht, was darauf war, was sie einbringt und ob man sie selbst gepackt hat.
+var place: Pallet
+var contents := {}
+var earned := 0
+var by_hand := false
+## Serie, Bestzeit und Besonderheiten zählen je Palette nur einmal, auch wenn man sie zurückholt.
+var counted := false
+## Welcher Teil des Lohns nach Abzug der Mängel bleibt, und welche es sind: missing, wrong, broken (Anzahl), shaky.
+var share := 1.0
+var flaws := {}
 
 
 ## sure: Diese Ware ist auf jeden Fall dabei. ready: schon ausgedachte Mischung aus Regalware, siehe MixAhead. there: Regalware, die auf Lager ist; der Kunde nimmt zuerst davon.
@@ -74,15 +88,45 @@ static func mix(order_number: int, rng: RandomNumberGenerator, sure: StringName,
 	for good in listed:
 		if good not in pool and pool.size() < kinds.y:
 			pool.append(good)
-	var result := Stack.invent(pool, stage, rng, sure)
+	if sure == &"":
+		# Reihum, sonst kämen fast nur schwere Waren vor: Leichtes und Empfindliches passt erst oben darauf.
+		var news := listed.filter(func(good: StringName) -> bool: return good in Goods.unsold)
+		var picks: Array = news if news and rng.randf() < Balance.NEW_GOOD_SHARE else pool
+		sure = picks[rng.randi_range(0, picks.size() - 1)]
+	var result := _gentle(pool, stage, rng, sure)
 	if result.is_empty():
-		result = Stack.invent(listed, stage, rng, sure)
-	return result if result else Stack.invent(listed, {"kinds": Vector2i(2, MOST_KINDS), "shapes": 1, "same": Balance.MOST_GRIPS}, rng, sure)
+		result = _gentle(listed, stage, rng, sure)
+	# Mit manchen Waren geht es selten auf: lange suchen, zuletzt ohne sie. Ein leerer Auftrag wäre eine Sackgasse.
+	var loose := {"kinds": Vector2i(2, MOST_KINDS), "shapes": 1, "same": Balance.MOST_GRIPS}
+	if result.is_empty():
+		result = Stack.invent(listed, loose, rng, sure, Balance.INVENT_LONG)
+	return result if result else Stack.invent(listed, loose, rng, &"", Balance.INVENT_LONG)
+
+
+## Eine Mischung, in der noch nie Verkauftes nur in kleiner Menge vorkommt, wenn sich in ein paar Versuchen eine findet.
+static func _gentle(pool: Array[StringName], stage: Dictionary, rng: RandomNumberGenerator, sure: StringName) -> Dictionary:
+	var best := {}
+	var least := INF
+	for attempt in Balance.NEW_GOOD_TRIES if pool.any(func(good: StringName) -> bool: return good in Goods.unsold) else 1:
+		var lines := Stack.invent(pool, stage, rng, sure)
+		var most := 0.0
+		for good: StringName in lines:
+			if good in Goods.unsold:
+				most = maxf(most, float(lines[good]) / Goods.grip(good))
+		if lines and most < least:
+			best = lines
+			least = most
+		if lines.is_empty() or least <= Balance.NEW_GOOD_GRIPS:
+			break
+	return best
 
 
 ## Wie knifflig es ist, wächst mit dem Sortiment und damit mit der Lagerstufe.
 static func stage_for(listed: int) -> Dictionary:
-	var level := 1 + (listed - Balance.FIRST_PACKS) / Balance.PACKS_PER_LEVEL + int(Stack.strict().level)
+	var level := 1
+	while level < Balance.GOODS_LEVELS.size() and Goods.packs_at(level).size() < listed:
+		level += 1
+	level += int(Stack.strict().level)
 	return Balance.SHELF_STAGES.filter(func(stage: Dictionary) -> bool: return stage.level <= maxi(level, 1)).back()
 
 
@@ -115,6 +159,30 @@ static func _kind_for(order_number: int, rng: RandomNumberGenerator, sure: Strin
 
 
 ## Obst (&"boden") oder Regalware (&"regal").
+## Auftragsgrößen auf dieser Lagerstufe: {Paletten: Gewicht}.
+static func sizes_at(level: int) -> Dictionary:
+	var result := {1: 1}
+	for step in Balance.JOB_SIZES:
+		if level >= int(step.level):
+			result = step.sizes
+	return result
+
+
+static func smallest_job(level: int) -> int:
+	return sizes_at(level).keys().min()
+
+
+## Wie viele Paletten der nächste Auftrag auf dieser Lagerstufe hat.
+static func job_size(level: int, rng: RandomNumberGenerator) -> int:
+	var sizes := sizes_at(level)
+	var left := rng.randi_range(1, sizes.values().reduce(func(sum: int, weight: int) -> int: return sum + weight, 0))
+	for size: int in sizes:
+		left -= int(sizes[size])
+		if left <= 0:
+			return size
+	return 1
+
+
 func kind() -> StringName:
 	return Goods.store(lines.keys()[0]) if lines else &"boden"
 
@@ -137,6 +205,93 @@ func rate(pallet: Pallet) -> void:
 		neat = Balance.NEAT_FACTOR
 		if pallet.stack.bond() >= Balance.BOND_SHARE:
 			bond = Balance.BOND_FACTOR
+
+
+## Was an der Palette nicht stimmt und was das kostet. Bezahlt wird, was richtig daraufsteht, nach Wert und nach Arbeit,
+## je nachdem, was weniger ist: Nur das Teure oder nur das Einfache abzugeben lohnt sich nie.
+func check(pallet: Pallet) -> void:
+	share = 1.0
+	flaws = {}
+	var state := PalletCheck.of(self, pallet)
+	var sum := func(goods: Dictionary) -> int: return goods.values().reduce(func(all: int, count: int) -> int: return all + count, 0)
+	var missing: int = sum.call(state.missing)
+	var wrong: int = sum.call(state.extra) + sum.call(state.wrong)
+	if missing:
+		flaws.missing = missing
+		var value := Vector2.ZERO
+		var labour := Vector2.ZERO
+		for good: StringName in lines:
+			var right: int = lines[good] - state.missing.get(good, 0)
+			value += Vector2(right, lines[good]) * Goods.sell(good)
+			labour += Vector2(Goods.in_crates(good, right), Goods.in_crates(good, lines[good]))
+		var part := minf(value.x / value.y, labour.x / labour.y)
+		share = maxf(part - Balance.MISSING_CUT * (1.0 - part), 0.0)
+	if wrong:
+		flaws.wrong = wrong
+	if state.broken > 0:
+		flaws.broken = state.broken
+	if state.risk >= Balance.SHAKY_RISK:
+		flaws.shaky = true
+		share *= 1.0 - Balance.SHAKY_CUT
+	if missing or wrong:
+		# Alle Zuschläge gibt es nur für eine vollständige Palette.
+		haste = 1.0
+		clean = 1.0
+		neat = 1.0
+		bond = 1.0
+		special = 1.0
+		special_lines = []
+
+
+## Die Mängel in wenigen Worten.
+func flaw_text() -> String:
+	var parts: PackedStringArray = []
+	if flaws.has("missing"):
+		parts.append(tr("%d fehlen") % flaws.missing)
+	if flaws.has("wrong"):
+		parts.append(tr("%d zu viel") % flaws.wrong)
+	if flaws.has("broken"):
+		parts.append(tr("%d kaputt") % flaws.broken)
+	if flaws.has("shaky"):
+		parts.append(tr("wackelt"))
+	return ", ".join(parts)
+
+
+## Zuschlag, weil die Palette zu einem größeren Auftrag gehört.
+func size_factor() -> float:
+	return 1.0 + Balance.JOB_BONUS[job.size] if job else 1.0
+
+
+func to_save() -> Array:
+	return [number, lane, reward, lines.duplicate(), rush, quirks.map(func(quirk: Quirk) -> Array: return quirk.to_save()),
+			held, rare, rare_tier, job.number if job else -1]
+
+
+static func from_save(entry: Array) -> Order:
+	var order := Order.new()
+	order.number = entry[0]
+	order.lane = entry[1]
+	order.reward = entry[2]
+	order.lines = entry[3]
+	# Ältere Spielstände kennen den Eilauftrag noch nicht.
+	order.rush = entry[4] if entry.size() > 4 else 0.0
+	for quirk: Array in entry[5] if entry.size() > 5 else []:
+		if Quirk.from_save(quirk):
+			order.quirks.append(Quirk.from_save(quirk))
+	order.held = entry[6] if entry.size() > 6 else 0.0
+	if entry.size() > 8 and Rarities.LIST.has(entry[7]):
+		order.rare = entry[7]
+		order.rare_tier = clampi(entry[8], 0, Rarities.MEDALS.size() - 1)
+	order.job_number = entry[9] if entry.size() > 9 else -1
+	return order
+
+
+## An ein anderes Tor. Der Aufpreis fürs Express-Tor steckt im Grundlohn und wandert mit.
+func move_to(new_lane: int) -> void:
+	var before := is_express()
+	lane = new_lane
+	if is_express() != before:
+		reward = roundi(reward * EXPRESS if is_express() else reward / EXPRESS)
 
 
 ## Arbeit in Kisten gerechnet, für die Bestzeit.

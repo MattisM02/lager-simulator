@@ -729,8 +729,8 @@ func _benefit() -> Array[String]:
 	var title: String = Planner.ITEMS[kind].name
 	var there := get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle.title == title).size()
 	if kind == &"langer_bt":
-		return ["+1 %s" % tr(title), "3 Paletten", tr("3 Paletten auf einmal, schneller als der BT. Du hast %d.") % there]
-	return ["+1 %s" % tr(title), tr("%d da") % there, tr("Du hast %d. Dein Personal braucht keinen.") % there]
+		return ["+1 %s" % tr(title), "3 Paletten", tr("3 Paletten auf einmal, schneller als die Ameise. Du hast %d.") % there]
+	return ["+1 %s" % tr(title), tr("%d da") % there, tr("Du hast %d. Dein Personal braucht nichts davon.") % there]
 
 
 func _rank_text(good: StringName) -> String:

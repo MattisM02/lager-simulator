@@ -82,6 +82,9 @@ const HALL := 4
 const STAFF := 5
 const WAYS := {"ui_left": Vector2.LEFT, "ui_right": Vector2.RIGHT, "ui_up": Vector2.UP, "ui_down": Vector2.DOWN}
 var _hall: HallPage
+## Bei großer Schrift reicht das Zeichen der Taste, sonst passt die Kopfzeile nicht.
+var _close_word: Label
+var _pages_key: Control
 var _staff: StaffPage
 ## Wie man Karten wählt und kauft; auf der Seite der Meilensteine ausgeblendet, behält aber seinen Platz.
 var _hint: Control
@@ -129,13 +132,14 @@ func _init(game: Game) -> void:
 		tab.focus_mode = FOCUS_NONE
 		# So breit wie ihr Wort, sonst drückt die Kopfzeile das Fenster auseinander.
 		tab.custom_minimum_size = Vector2([88, 104, 70, 88, 70, 88][_tabs.size()], 38)
+		tab.set_meta(&"wide", tab.custom_minimum_size.x)
 		tab.pressed.connect(_show_page.bind(_tabs.size()))
 		pages.add_child(tab)
 		_tabs.append(tab)
 	# Halle und Personal gehören zum Ausbau und stehen gleich daneben.
 	pages.move_child(_tabs[HALL], 1)
 	pages.move_child(_tabs[STAFF], 2)
-	Ui.key(pages, "seiten")
+	_pages_key = Ui.key(pages, "seiten")
 	Ui.spring(head)
 	var hint := Ui.row(head, 6)
 	_hint = hint
@@ -165,7 +169,8 @@ func _init(game: Game) -> void:
 	keys.grow_horizontal = GROW_DIRECTION_BOTH
 	keys.grow_vertical = GROW_DIRECTION_BOTH
 	Ui.key(keys, "Esc")
-	Ui.label(keys, Ui.BODY).text = "Schließen"
+	_close_word = Ui.label(keys, Ui.BODY)
+	_close_word.text = "Schließen"
 
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -250,6 +255,11 @@ func _fit() -> void:
 	if size.x < 1.0:
 		return
 	_rate.visible = _rate.visible and not _narrow()
+	_close_word.visible = not _narrow()
+	_pages_key.visible = not _narrow()
+	for tab in _tabs:
+		tab.add_theme_font_size_override("font_size", Ui.SMALL if _narrow() else Ui.BODY)
+		tab.custom_minimum_size.x = 0.0 if _narrow() else float(tab.get_meta(&"wide"))
 	var room := _room()
 	var page := _pages()[_page]
 	var fits := _confirm.visible or page.get_minimum_size().y <= room.y
@@ -292,7 +302,7 @@ func refresh() -> void:
 		_milestones.refresh(progress)
 	if _bonuses.visible or warm:
 		_bonuses.refresh(progress)
-	var now := [Words.is_english(), _game.money, progress.level, progress.owned.hash(), progress.site, progress.stars, progress.stars_ahead()]
+	var now := [Words.is_english(), _game.money, progress.level, progress.owned.hash(), progress.site, progress.stars, progress.stars_ahead(), progress.idle_income()]
 	if now == _shown:
 		return
 	_shown = now
@@ -352,31 +362,29 @@ func _show_page(page: int) -> void:
 	_fit()
 
 
-## Beide Seiten gibt es erst, wenn das Spiel Bereiche und Einteilung kennt.
 func _refresh_hall() -> void:
 	var areas := HallPage.states_of(_game.progress)
-	var staff := FlowChain.part(_game, "staff")
-	_tabs[HALL].visible = not areas.is_empty()
-	_tabs[STAFF].visible = staff != null
-	if _hall.visible and areas:
+	if _hall.visible:
 		_hall.refresh(areas, _game.money)
-	if _staff.visible and staff:
-		_staff.refresh(staff, _game.money)
+	if _staff.visible:
+		var staff := FlowChain.part(_game, "staff")
+		_staff.refresh(StaffPage.posts_of(_game), staff.wages() if staff else _game.progress.wages(), _game.money)
 
 
 func _change_staff(id: StringName, way: int) -> void:
 	var staff := FlowChain.part(_game, "staff")
 	if staff:
 		bought.emit(staff.hire(id) if way > 0 else staff.dismiss(id), false)
-		_refresh_hall()
+	elif way > 0:
+		_buy(id)
+	_refresh_hall()
 
 
 ## Öffnet gleich die Seite, die eine stehende Station wieder in Gang bringt, siehe FlowChain.
 func show_remedy(remedy: StringName) -> bool:
 	var parts := String(remedy).split(":")
 	var page := HALL if parts[0] == "bereich" else STAFF
-	_refresh_hall()
-	if parts.size() < 2 or not _tabs[page].visible:
+	if parts.size() < 2:
 		return false
 	_show_page(page)
 	if page == HALL:
@@ -439,7 +447,7 @@ func take_key(event: InputEvent) -> bool:
 	elif event.is_action_pressed("fork_up") or event.is_action_pressed("fork_down"):
 		turn = 1 if event.is_action_pressed("fork_up") else -1
 	if turn:
-		var order := [0, HALL, STAFF, 1, 2, 3].filter(func(page: int) -> bool: return _tabs[page].visible)
+		var order := [0, HALL, STAFF, 1, 2, 3]
 		_show_page(order[posmod(order.find(_page) + turn, order.size())])
 		return true
 	if _page in [HALL, STAFF]:

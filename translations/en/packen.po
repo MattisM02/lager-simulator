@@ -31,14 +31,17 @@ msgstr "Not everything will fit like this: take some off again"
 msgid "Passt nirgends mehr: erst auf den Boden, dann umstapeln"
 msgstr "No room left: put it on the floor first, then restack"
 
-msgid "Packungen auf den %s stellen"
-msgstr "Put the packs on the %s"
+msgid "Packungen auf %s stellen"
+msgstr "Put the packs on %s"
 
 msgid "Reinigungsplatz freihalten"
 msgstr "Keep the cleaning bay clear"
 
-msgid "Packung drehen"
-msgstr "Turn pack"
+msgid "Ware drehen"
+msgstr "Turn goods"
+
+msgid "Wieder nehmen"
+msgstr "Take back"
 
 msgid "E  Scherben aufheben"
 msgstr "E  Pick up shards"
@@ -46,8 +49,8 @@ msgstr "E  Pick up shards"
 msgid "%s  %s wieder nehmen"
 msgstr "%s  Take back %s"
 
-msgid "   ·   Q  drehen"
-msgstr "   ·   Q  turn"
+msgid "   ·   R  drehen"
+msgstr "   ·   R  turn"
 
 msgid "liegt kaum auf"
 msgstr "barely supported"

@@ -3,7 +3,7 @@ extends Node
 ## Niemand bleibt eingeklemmt: Wer laufen will, nicht vom Fleck kommt und rundum keinen Ausweg hat, wird von abgestellten
 ## Fahrzeugen und Paletten durchgelassen, bis er wieder frei steht. Wer nur gegen eines läuft, um das man herumgehen kann, prallt wie immer ab.
 ## Hält ihn dann immer noch etwas fest (Regal, Wand, Gebautes), steht er auf dem nächsten freien Fleck der Halle.
-## Ein BT, der sich selbst dort hingestellt hat, darf auch keinen Durchgang zustellen: Er lässt vorbei, wenn es keinen kurzen Weg um ihn gibt.
+## Eine Ameise, die sich selbst dort hingestellt hat, darf auch keinen Durchgang zustellen: Sie lässt vorbei, wenn es keinen kurzen Weg um sie gibt.
 
 const GRID := 0.125
 ## So oft wird nachgesehen, ob man schon wieder frei steht.

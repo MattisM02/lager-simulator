@@ -186,9 +186,11 @@ func _card(index: int) -> Button:
 		say.text = tr(extra[0]) % tr(extra[1]) if "%s" in extra[0] else tr(extra[0])
 	say.visible = not say.text.is_empty()
 	Ui.spring(lines)
-	var effects := Briefing.lines(data.effects if _second else Briefing.day_effects(id), staff)
+	var effects := Briefing.top_lines(data.effects if _second else Briefing.day_effects(id), staff)
 	for effect: Array in effects:
 		Ui.label(lines, Ui.SMALL, Ui.MONEY if effect[2] else Ui.BAD, Ui.BOLD).text = "%s %s" % [effect[0], tr(effect[1])]
+	if not _second:
+		button.tooltip_text = Briefing.whole(id, staff)
 	if effects.is_empty() and say.text.is_empty():
 		Ui.label(lines, Ui.SMALL, Ui.MUTED).text = "Alles wie immer"
 	if not _second and DayRecords.has(id):

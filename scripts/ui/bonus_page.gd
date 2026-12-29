@@ -120,7 +120,7 @@ func refresh(progress: Progress) -> void:
 	for each: String in progress.practice:
 		if progress.practice[each] > progress.practice.get(title, 0.0):
 			title = each
-	_lines[&"practice"].show_bonus(times(progress.practice_factor(title)), _with_level(tr(title), progress.practice_level(title), "Mit Palette fahren"),
+	_lines[&"practice"].show_bonus(times(progress.practice_factor(title)), _with_level(tr(Vehicle.shown(title)), progress.practice_level(title), "Mit Palette fahren"),
 			progress.practice_part(title))
 	_lines[&"streak"].show_bonus(times(progress.streak_factor()), "Selbst verladen, bis ×2 ohne lange Pause",
 			progress.streak_factor() - 1.0)

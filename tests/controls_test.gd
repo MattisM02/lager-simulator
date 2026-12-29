@@ -38,7 +38,7 @@ func test_a_new_key_works_at_once_and_the_hints_follow() -> void:
 	check(_label(&"interact") == "G", "Liste zeigt %s" % _label(&"interact"))
 	await _leave_page()
 	var hud: Hud = _game.get_node("Hud")
-	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(one: Vehicle) -> bool: return one.title == "BT")[0]
+	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(one: Vehicle) -> bool: return one.title == "Ameise")[0]
 	_game.player.global_position = jack.global_position + jack.global_basis.z * 1.6
 	_game.player.rig.yaw = jack.global_rotation.y
 	await physics_frames(5)
@@ -240,18 +240,19 @@ func test_every_part_is_reached_without_a_mouse() -> void:
 	await _start()
 	await _open_page()
 	var seen := {}
+	var steps: int = _page._columns.map(func(lines: Array) -> int: return lines.size()).max() + 1
 	for i in 5:
-		for j in 9:
+		for j in steps:
 			seen[_page._chosen()] = true
 			_tap(KEY_DOWN)
 		check(_page._zone == ControlsPage.Zone.FOOT, "Unten kommt kein Knopf")
-		for j in 9:
+		for j in steps:
 			_tap(KEY_UP)
 		check(_page._zone == ControlsPage.Zone.TABS, "Oben kommt kein Reiter")
 		_tap(KEY_DOWN)
 		_tap(KEY_RIGHT)
 	check(seen.size() == Keymap.actions().size(), "Nicht erreichbar: %s" % [Keymap.actions().filter(func(one: StringName) -> bool: return not seen.has(one))])
-	for j in 9:
+	for j in steps:
 		_tap(KEY_UP)
 	_tap(KEY_RIGHT)
 	check(_page.device == Keymap.PAD, "Der Reiter wechselt nicht")
@@ -312,6 +313,21 @@ func _label(action: StringName) -> String:
 			if line.action == action:
 				return line.key_text
 	return ""
+
+
+## Drehen liegt auf R, wieder nehmen auf Q. Alte Dateien kannten nur eine Taste für beides.
+func test_older_bindings_keep_their_turning_key() -> void:
+	for case: Array in [[{}, KEY_R, KEY_Q], [{"turn_pack": KEY_X}, KEY_X, KEY_X], [{"sprint": KEY_R}, KEY_Q, KEY_Q], [{"sprint": KEY_X}, KEY_R, KEY_Q]]:
+		var file := ConfigFile.new()
+		for action: String in case[0]:
+			file.set_value(Keymap.SECTIONS[Keymap.BOARD], action, case[0][action])
+		for round in 2:
+			Keymap.read(file)
+			check(Keymap.key_of(Keymap.BOARD, &"turn_pack") == case[1], "%s: gedreht wird mit %s" % [case[0], Keymap.key_of(Keymap.BOARD, &"turn_pack")])
+			check(Keymap.key_of(Keymap.BOARD, &"take_back") == case[2], "%s: genommen wird mit %s" % [case[0], Keymap.key_of(Keymap.BOARD, &"take_back")])
+			check(_clean(Keymap.BOARD) and _clean(Keymap.PAD), "%s: doppelt belegt" % case[0])
+			Keymap.write(file)
+	Keymap.reset_all()
 
 
 func _cap(key: int) -> ControlsPage.Cap:

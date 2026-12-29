@@ -29,7 +29,12 @@ const SINGLE := -1
 static var only_fruit := false
 ## Lagerstufe, mit der das Sortiment wächst; setzt das Spiel.
 static var level := 1
+## Ware aus einem älteren Spielstand, die noch im Lager steht oder bestellt ist: Sie bleibt zu haben, auch vor ihrer Stufe.
+static var kept: Array[StringName] = []
+## Regalware, von der noch nie etwas verkauft wurde.
+static var unsold: Array[StringName] = []
 static var _all := {}
+static var _levels := {}
 
 
 ## Der ganze Katalog, auch was erst später dazukommt: Ware -> {name, color, mark, buy, sell, store}.
@@ -41,7 +46,7 @@ static func all() -> Dictionary:
 			var tint: Color = PackModels.LOOKS.get(good, PackModels.PLAIN).accent
 			# Eine volle Palette kostet so viel wie eine Obstpalette mit diesem Kistenpreis.
 			var part := float(Pallet.MAX_CRATES) / per_pallet(good)
-			_all[good] = {"name": pack.title, "color": tint, "mark": tint, "buy": pack.buy * part, "sell": pack.sell * part, "store": pack.get("store", &"regal")}
+			_all[good] = {"name": pack.title, "color": tint, "mark": tint, "buy": pack.buy * part, "sell": pack.sell * part * float(Balance.GOOD_TRAITS.get(trait_of(good), {"pay": 1.0}).pay), "store": pack.get("store", &"regal")}
 	return _all
 
 
@@ -50,28 +55,40 @@ static func listed() -> Array[StringName]:
 	var result: Array[StringName] = []
 	result.assign(CATALOG.keys())
 	if not only_fruit:
-		result.append_array(Packs.listing().slice(0, Balance.FIRST_PACKS + (level - 1) * Balance.PACKS_PER_LEVEL))
+		result.append_array(Packs.listing().filter(func(good: StringName) -> bool: return level_of(good) <= level or good in kept))
 	return result
 
 
-## Ab welcher Lagerstufe es die Ware gibt.
+## Ab welcher Lagerstufe es diese Ware gibt.
 static func level_of(good: StringName) -> int:
-	if not is_pack(good):
-		return 1
-	return 1 + maxi(ceili((Packs.listing().find(good) + 1 - Balance.FIRST_PACKS) / float(Balance.PACKS_PER_LEVEL)), 0)
+	if _levels.is_empty():
+		for i in Balance.GOODS_LEVELS.size():
+			for each: StringName in Balance.GOODS_LEVELS[i]:
+				_levels[each] = i + 1
+	return _levels.get(good, 1)
 
 
-## Was es noch nicht gibt, das Nächste zuerst.
+## Was es noch nicht zu kaufen gibt, das Nächste zuerst.
 static func locked() -> Array[StringName]:
 	var result: Array[StringName] = []
 	if not only_fruit:
-		result.assign(Packs.listing().filter(func(good: StringName) -> bool: return level_of(good) > level))
+		result.assign(Packs.listing().filter(func(good: StringName) -> bool: return level_of(good) > level and good not in kept))
 	return result
 
 
-## Was beim Packen besonders ist: &"" oder das Zeichen dafür.
-static func trait_of(_good: StringName) -> StringName:
+## Warum sie schwerer zu packen ist (Balance.GOOD_TRAITS), leer bei einfacher Ware.
+static func trait_of(good: StringName) -> StringName:
+	for id: StringName in Balance.GOOD_TRAITS:
+		if good in Balance.GOOD_TRAITS[id].goods:
+			return id
 	return &""
+
+
+## Regalware bis einschließlich dieser Lagerstufe.
+static func packs_at(at: int) -> Array[StringName]:
+	var result: Array[StringName] = []
+	result.assign(Packs.listing().filter(func(good: StringName) -> bool: return level_of(good) <= at))
+	return result
 
 
 ## So schwer ist eine Kiste oder Packung (kg).

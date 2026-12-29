@@ -138,7 +138,7 @@ func show_arrival(progress: Progress) -> void:
 
 
 func show_practice(title: String, level: int) -> void:
-	_queue({"glyph": &"stufe", "number": str(level), "caption": "Fahrpraxis", "title": tr("%s: Stufe %d") % [tr(title), level],
+	_queue({"glyph": &"stufe", "number": str(level), "caption": "Fahrpraxis", "title": tr("%s: Stufe %d") % [tr(Vehicle.shown(title)), level],
 			"reward": tr("+%d %% Lohn") % roundi(Progress.PRACTICE_BONUS * (level - 1) * 100.0)})
 
 

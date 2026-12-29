@@ -7,6 +7,7 @@ extends VBoxContainer
 signal wanted(id: StringName, way: int)
 
 const SIGNS := {&"kommissionierer": &"tragen", &"stapler": &"stapler", &"bt": &"bt", &"kuehle": &"kuehle"}
+const ROLES := {&"fahrer_stapler": &"stapler", &"fahrer_bt": &"bt", &"kuehl_profi": &"kuehle"}
 const WAITS := {&"ware": &"einkaeufer", &"geraet": &"bt", &"auftrag": &"auftraege", &"platz": &"fach", &"weg": &"schloss"}
 const WAIT_WORDS := {&"ware": "wartet auf Ware", &"geraet": "wartet auf ein Gerät", &"auftrag": "wartet auf Aufträge", &"platz": "wartet auf Platz", &"weg": "kommt nicht durch"}
 ## Mehr Köpfe passen nicht in die Zeile, dann steht die Zahl da.
@@ -69,10 +70,11 @@ class Row extends PanelContainer:
 		_wait.modulate.a = 1.0 if to.idle > 0 and WAITS.has(to.waits) else 0.0
 		_wait.id = WAITS.get(to.waits, &"einkaeufer")
 		_wait.tooltip_text = WAIT_WORDS.get(to.waits, "")
-		_wage.text = "−%s/min" % Ui.euro(to.wage)
+		_wage.text = "−" + Ui.euro(to.wage)
+		_wage.tooltip_text = "Lohn am Tag"
 		_wage.modulate.a = 0.0 if locked else 1.0
-		minus.modulate.a = 0.0 if locked else 1.0
-		minus.disabled = to.count == 0
+		minus.modulate.a = 0.0 if locked or to.has("fixed") else 1.0
+		minus.disabled = to.count == 0 or to.has("fixed")
 		var full: bool = to.count >= to.most and not locked
 		plus.text = tr("Stufe %d") % to.level if locked else tr("Voll") if full else "+  " + Ui.euro(to.price)
 		plus.disabled = locked or full or money < to.price
@@ -108,10 +110,26 @@ func _init() -> void:
 	_wages = Ui.label(head, Ui.TITLE, Ui.TEXT, Ui.BOLD)
 
 
-func refresh(staff: Object, money: int) -> void:
-	_posts.assign(staff.posts())
-	_wages.text = "−%s/min" % Ui.euro(staff.wages())
+## Führt das Spiel eine Einteilung (game.staff), gilt sie. Sonst je Rolle, was man eingestellt hat; entlassen geht dann nicht.
+static func posts_of(game: Game) -> Array[Dictionary]:
+	var staff := FlowChain.part(game, "staff")
+	if staff:
+		return staff.posts()
+	var result: Array[Dictionary] = []
+	var progress := game.progress
+	for id: StringName in Balance.ROLES:
+		var role: Dictionary = Balance.ROLES[id]
+		result.append({"id": id, "name": role.name, "role": ROLES.get(id, &"kommissionierer"), "count": progress.count(id), "most": role.max, "price": progress.price(id),
+				"wage": progress.wage(id), "idle": 0, "waits": &"", "level": 0 if progress.is_unlocked(id) else progress.needed(id), "fixed": true})
+	return result
+
+
+func refresh(posts: Array[Dictionary], wages: int, money: int) -> void:
+	_posts = posts
+	_wages.text = tr("−%s am Tag") % Ui.euro(wages)
 	chosen = clampi(chosen, 0, maxi(_posts.size() - 1, 0))
+	for id in _rows:
+		_rows[id].visible = _posts.any(func(post: Dictionary) -> bool: return post.id == id)
 	for i in _posts.size():
 		var id: StringName = _posts[i].id
 		if not _rows.has(id):

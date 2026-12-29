@@ -6,9 +6,9 @@ const GRID := 0.5
 const ITEMS := {
 	&"boden": {"name": "Bodenreihe", "price": FloorBlock.PRICE, "size": Vector3(2.86, 2.0, 1.2)},
 	&"regal": {"name": "Palettenregal", "price": Rack.PRICE, "size": Vector3(2.86, 5.4, 1.2)},
-	&"bt": {"name": "BT", "price": Balance.PALLET_JACK.price, "size": Vector3(0.9, 1.6, 2.6)},
+	&"bt": {"name": "Ameise", "price": Balance.PALLET_JACK.price, "size": Vector3(0.9, 1.6, 2.6)},
 	# middle: So weit liegt die Mitte hinter dem Ursprung des Fahrzeugs.
-	&"langer_bt": {"name": "Großer BT", "price": Balance.LONG_JACK.price, "size": Vector3(0.9, 1.6, 5.1), "middle": 1.4},
+	&"langer_bt": {"name": "BT", "price": Balance.LONG_JACK.price, "size": Vector3(BtModel.HALF * 2.0 + 0.08, LongJack.HULL_TOP, 5.1), "middle": 1.4},
 	&"stapler": {"name": "Gabelstapler", "price": Balance.FORKLIFT.price, "size": Vector3(1.2, 2.0, 3.2)},
 }
 ## Wie die Lagerplätze in den Hinweisen heißen: einer, mit Artikel, und was im Weg steht.
@@ -295,7 +295,7 @@ func _advise(head: String, item: StringName, at: Vector3, yaw: float, moved: Sto
 	var tight := tight_for(item, at, yaw, moved)
 	if tight != &"":
 		# Nur ein Hinweis, gebaut werden darf trotzdem.
-		_note.text = tr("Zu eng für den Gabelstapler" if tight == &"regal" else "Zu eng für den BT") + "\n" + head
+		_note.text = tr("Zu eng für den Gabelstapler" if tight == &"regal" else "Zu eng für die Ameise") + "\n" + head
 		_note.modulate = Color(1.0, 0.85, 0.5)
 		return
 	var hint := _row_note(at, yaw, moved)

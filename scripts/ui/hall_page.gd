@@ -79,7 +79,7 @@ class Spot extends Button:
 			if lock:
 				_glyph(&"schloss", Rect2(size.x - 15, size.y - 15, 12, 12), Ui.MUTED)
 		elif lock:
-			var text := tr("Stufe %d") % state.level
+			var text := HallPage.why(state)
 			var wide := Ui.width(text, Ui.SMALL) + 17
 			_glyph(&"schloss", Rect2(size.x / 2 - wide / 2, y + 3, 13, 13), Ui.MUTED)
 			Ui.write(self, text, Rect2(size.x / 2 - wide / 2 + 17, y, wide, 20), HORIZONTAL_ALIGNMENT_LEFT, Ui.SMALL, Ui.MUTED)
@@ -145,15 +145,21 @@ func _init() -> void:
 	lines.add_child(_price)
 
 
-## Je Bereich, den es als Ausbau gibt: {count, most, price, level, open}.
+## Je Bereich {count, most, price, level, before, open}. before: dieser Bereich fehlt noch davor.
 static func states_of(progress: Progress) -> Dictionary:
 	var result := {}
 	for id: StringName in AREAS:
-		if Progress.UPGRADES.has(id):
-			var most: int = 1 << 20 if not Progress.UPGRADES[id].has("max") else Progress.UPGRADES[id].max
+		if Balance.ZONES.has(id):
+			var most: int = Balance.ZONES[id].max
+			var before := progress.missing(id)
 			result[id] = {"count": progress.count(id), "most": progress.count(id) if progress.is_maxed(id) else most, "price": progress.price(id),
-					"level": progress.needed(id), "open": progress.is_unlocked(id)}
+					"level": progress.needed(id), "before": Balance.ZONES[before[0]].name if before and progress.level >= progress.needed(id) else "", "open": progress.is_unlocked(id)}
 	return result
+
+
+## Warum es noch nicht geht: Stufe oder Bereich davor.
+static func why(state: Dictionary) -> String:
+	return TranslationServer.translate(state.before) if state.before else TranslationServer.translate("Stufe %d") % state.level
 
 
 func refresh(states: Dictionary, money: int) -> void:
@@ -177,7 +183,7 @@ func refresh(states: Dictionary, money: int) -> void:
 	_gain.text = AREAS[chosen].gain
 	_steps.text = "%d / %d" % [state.count, state.most] if state.most > 1 and state.most < 100 else ""
 	var done: bool = state.count >= state.most
-	_price.text = tr("Steht") if done else Ui.euro(state.price) if state.open else tr("Stufe %d") % state.level
+	_price.text = tr("Steht") if done else Ui.euro(state.price) if state.open else why(state)
 	_price.disabled = done or not state.open or money < state.price
 
 

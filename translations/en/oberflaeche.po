@@ -439,13 +439,13 @@ msgstr ", getting tight"
 msgid "3 Paletten"
 msgstr "3 pallets"
 
-msgid "3 Paletten auf einmal, schneller als der BT. Du hast %d."
+msgid "3 Paletten auf einmal, schneller als die Ameise. Du hast %d."
 msgstr "3 pallets at once, faster than the pallet jack. You have %d."
 
 msgid "%d da"
 msgstr "have %d"
 
-msgid "Du hast %d. Dein Personal braucht keinen."
+msgid "Du hast %d. Dein Personal braucht nichts davon."
 msgstr "You have %d. Your staff do not need any."
 
 msgid "Warenkunde: höchste Stufe erreicht."
@@ -569,9 +569,6 @@ msgstr "%d of %d"
 msgid "Annahme"
 msgstr "Receiving"
 
-msgid "Sonstige ab"
-msgstr "Staging"
-
 msgid "Reserve"
 msgstr "Reserve"
 
@@ -590,14 +587,8 @@ msgstr "Aisles"
 msgid "Mehr Regale, mehr Aufträge"
 msgstr "More racks, more orders"
 
-msgid "Kühle"
-msgstr "Cold store"
-
 msgid "Kühlware bringt mehr Geld"
 msgstr "Chilled goods pay more"
-
-msgid "Obst"
-msgstr "Fruit"
 
 msgid "Mehr Platz für Obst"
 msgstr "More room for fruit"
@@ -605,26 +596,14 @@ msgstr "More room for fruit"
 msgid "Mehr Platz für Nachschub"
 msgstr "More room for restocking"
 
-msgid "Aktuell"
-msgstr "Specials"
-
 msgid "Aktionsware steht direkt am Versand"
 msgstr "Special offers right by shipping"
-
-msgid "Ladestation"
-msgstr "Charging"
 
 msgid "Lädt die Ameisen über Nacht"
 msgstr "Charges the pallet jacks overnight"
 
-msgid "Pappresse"
-msgstr "Baler"
-
 msgid "Aus Pappe wird Geld"
 msgstr "Turns cardboard into money"
-
-msgid "Rolltor"
-msgstr "Roller door"
 
 msgid "Öffnet von allein"
 msgstr "Opens by itself"
@@ -652,3 +631,9 @@ msgstr "waiting for space"
 
 msgid "kommt nicht durch"
 msgstr "cannot get through"
+
+msgid "−%s am Tag"
+msgstr "−%s a day"
+
+msgid "Lohn am Tag"
+msgstr "Wage per day"

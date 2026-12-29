@@ -96,16 +96,14 @@ func refresh(stock: Dictionary, worded := false) -> void:
 	_income.text = Ui.euro(_game.report.per_minute()) + "/min"
 	var shelves := Report.shelf(_game)
 	var arrivals := Report.inbound(_game)
-	# Mit Worten braucht der Rat die ganze Zeile, die Kette rückt dann mit ihren Namen darunter.
-	_place.custom_minimum_size.x = 274 if worded else 80
-	if chain.named != worded:
-		chain.named = worded
-		chain.reparent(get_parent() if worded else self, false)
-		chain.get_parent().move_child(chain, 1)
 	chain.refresh(FlowChain.look(_game))
 	advice = Report.advice(_game, stock, shelves, arrivals)
 	_advice.text = advice.text
+	# Der Satz braucht die Breite der Kette. Gibt es nichts zu raten, bleibt sie stehen.
+	worded = worded and advice.action != &""
 	_advice.visible = worded
+	chain.visible = not worded
+	_place.custom_minimum_size.x = 340 if worded else 80
 	# Läuft alles, gibt es nichts zu sagen.
 	_brief.visible = not worded and advice.action != &""
 	_brief.tooltip_text = advice.text
