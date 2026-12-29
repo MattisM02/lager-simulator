@@ -22,7 +22,6 @@ var _mirrors_on := false
 var warm_up := false
 var _rear: Array[Node3D] = []
 var _mast: Node3D
-var _warning: SpotLight3D
 var laser := ForkLaser.new(self)
 
 
@@ -47,10 +46,11 @@ func _build() -> void:
 	has_fork = true
 	fork_max = 4.9
 	load_z = -1.5
+	fork_tip = -1.995
+	track_on_floor = false
 	_add_beam(self, Vector3(0, 2.17, -0.85), -16.0)
 	_add_tail(Vector3(0, 0.66, 1.2))
 	hum_pitch = 0.85
-	_build_warning()
 
 	var yellow := Wear.lacquer(Color(1.0, 0.64, 0.02), 0.0, {"reach": 1.1, "salt": SALT})
 	var dark := Wear.plastic(Color(0.12, 0.13, 0.15), 0.6, {"reach": 0.6, "salt": SALT})
@@ -177,35 +177,6 @@ func _build() -> void:
 		forks.box(steel, Vector3(0.012, 0.012, 0.052), Vector3(-0.32 + i * 0.08, 0.535, -0.81))
 	forks.instance(fork)
 	Geo.collider(self, Vector3(1.06, 1.9, 1.96), Vector3(0, 1.05, 0.2))
-
-
-## Blauer Punkt auf dem Boden, der in Fahrtrichtung vorauseilt: So sieht man den Stapler um die Ecke kommen.
-func _build_warning() -> void:
-	_warning = SpotLight3D.new()
-	_warning.name = "Warning"
-	_warning.position = Vector3(0, 2.1, 0.2)
-	_warning.light_color = Color(0.02, 0.14, 1.0)
-	_warning.light_energy = 0.0
-	_warning.light_specular = 0.2
-	_warning.spot_range = 7.0
-	_warning.spot_angle = 5.0
-	_warning.spot_angle_attenuation = 0.3
-	_warning.spot_attenuation = 0.2
-	_warning.visible = false
-	_warning.distance_fade_enabled = true
-	_warning.distance_fade_begin = 30.0
-	_warning.distance_fade_length = 8.0
-	add_child(_warning)
-
-
-func _warn(delta: float) -> void:
-	if driver and absf(speed) > 0.4:
-		# Vorwärts vor die Gabel, rückwärts hinter das Heck
-		_warning.rotation = Vector3(-atan2(2.1, 4.2 if speed > 0.0 else 3.6), 0.0 if speed > 0.0 else PI, 0)
-		_warning.light_energy = move_toward(_warning.light_energy, 70.0, delta * 300.0)
-	else:
-		_warning.light_energy = move_toward(_warning.light_energy, 0.0, delta * 120.0)
-	_warning.visible = _warning.light_energy > 0.0
 
 
 func _details(hull: Geo, dark: Material, steel: Material) -> void:
@@ -352,7 +323,6 @@ func show_orders(orders: Array[Order], _pay := Callable()) -> void:
 
 
 func _animate(delta: float) -> void:
-	_warn(delta)
 	_update_mirrors()
 	laser.update(delta)
 	_wheel.rotation.y = steer * 3.0

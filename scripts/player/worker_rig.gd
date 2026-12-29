@@ -42,6 +42,9 @@ var smaller := 0.0
 var _weight := 0.0
 var _look := 0.0
 var _sway := Vector2.ZERO
+## Geduckt (0 bis 1), und davon rutschend.
+var low := 0.0
+var flat := 0.0
 var _twist := 0.0
 var _nod := 0.0
 var _calm_time := randf() * 100.0
@@ -93,6 +96,8 @@ func _process_modification_with_delta(delta: float) -> void:
 	if stance:
 		stance.update(delta, at_ease and hands.is_empty())
 		_shift_weight(skeleton, smoothstep(0.0, 1.0, stance.weight))
+	if low > 0.0:
+		_squat(skeleton, smoothstep(0.0, 1.0, low))
 	var soft := 1.0 - exp(-9.0 * delta)
 	_look = lerpf(_look, look if absf(look) > 0.05 else _toward_watcher(to_skeleton), soft if absf(look) > 0.05 else soft * 0.35)
 	_sway = _sway.lerp(sway, soft)
@@ -131,6 +136,32 @@ func _process_modification_with_delta(delta: float) -> void:
 	if face and not hide_head:
 		_animate_face(skeleton, to_skeleton, delta)
 	skeleton.set_bone_pose_scale(skeleton.find_bone(HEAD), Vector3.ONE * (0.001 if hide_head else 1.0))
+
+
+## In die Hocke: Das Becken sinkt, die Füße bleiben, wo der Schritt sie hinsetzt. Beim Rutschen liegt man fast, ein Bein
+## voraus, das andere angewinkelt.
+func _squat(skeleton: Skeleton3D, amount: float) -> void:
+	var soles: Array[Transform3D] = []
+	for name: String in ["L", "R"]:
+		soles.append(skeleton.get_bone_global_pose(skeleton.find_bone("Bip01 %s Foot" % name)))
+	var root := skeleton.get_bone_global_pose(0)
+	root.origin += Vector3(0, -lerpf(0.52, 0.74, flat), lerpf(-0.16, -0.1, flat)) * amount
+	skeleton.set_bone_global_pose(0, root)
+	# In der Ich-Ansicht bleibt der Rücken hinter den Augen.
+	var over := lerpf(0.1 if hide_head else 0.6, -0.5, flat) * amount
+	_turn(skeleton, "Bip01 Spine", Basis(Vector3.RIGHT, over * 0.6))
+	_turn(skeleton, "Bip01 Spine1", Basis(Vector3.RIGHT, over * 0.4))
+	_turn(skeleton, "Bip01 Neck", Basis(Vector3.RIGHT, -over * 0.7))
+	for i in 2:
+		var name := "L" if i == 0 else "R"
+		var out := 1.0 if i == 0 else -1.0
+		var foot := skeleton.find_bone("Bip01 %s Foot" % name)
+		var sole := soles[i]
+		var ahead := Vector3(out * 0.13, 0.11, root.origin.z + (0.84 if i == 0 else 0.5))
+		var to := sole.origin.lerp(ahead, flat * amount)
+		_reach(skeleton, "Bip01 %s Thigh" % name, "Bip01 %s Calf" % name, foot, to, Vector3(out * 0.35, 0.4, 1.0))
+		sole.basis = Basis(Vector3.RIGHT, -0.7 * flat * amount) * sole.basis
+		skeleton.set_bone_global_pose(foot, Transform3D(sole.basis, skeleton.get_bone_global_pose(foot).origin))
 
 
 ## Gewicht auf ein Bein: Die Hüfte wandert darüber und kippt, die Füße bleiben stehen, der freie etwas vor und außen.

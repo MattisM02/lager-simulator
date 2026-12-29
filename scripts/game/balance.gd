@@ -116,6 +116,62 @@ const BOND_SHARE := 0.3
 ## Ruppig ist Fahren ab dieser Beschleunigung (m/s²), quer oder beim Bremsen; ein Anstoß zählt so viel je m/s.
 const ROUGH_RIDE := 4.0
 const ROUGH_BUMP := 0.35
+
+# --- Ducken, Rutschen und Abspringen (Crouching, Vehicle.roll_out) ---
+
+## Höhe der Kapsel (m), Augen so viel tiefer im Ducken und im Rutschen, Anteil am Gehtempo, Dauer hinunter und hinauf (s).
+const CROUCH_HEIGHT := 1.15
+const CROUCH_EYE := 0.7
+const SLIDE_EYE := 0.95
+const CROUCH_PACE := 0.5
+const CROUCH_TIME := 0.18
+## Rutschen ab diesem Tempo (m/s), so schnell geht es los, so stark bremst der Boden (m/s²); darunter ist Schluss.
+## Rund 3,5 m in 0,9 s: ein Schwung, aber nicht schneller als weiterrennen.
+const SLIDE_FROM := 5.2
+const SLIDE_PACE := 6.9
+const SLIDE_DRAG := 5.5
+const SLIDE_END := 2.0
+## In einer Lache bremst er nur so viel davon, höchstens so lange (s). Danach so lange kein neues Rutschen (s).
+const SLIDE_WET := 0.3
+const SLIDE_LONGEST := 2.5
+const SLIDE_PAUSE := 0.9
+## So stark lenkt man dabei nach (1/s).
+const SLIDE_STEER := 0.5
+## Abspringen in Fahrt: So weit (m) rollt die Ameise bei vollem Tempo höchstens noch, langsamer im Quadrat weniger.
+const ROLL_MOST := 2.0
+## Der eigene Schwung dabei: Anteil vom Tempo, höchstens so viel (m/s).
+const HOP_PACE := 0.7
+const HOP_MOST := 3.0
+
+# --- Gabel, Paletten und Schieben (ForkContact, Shoving) ---
+
+## Breite der Gabel und ihre Dicke; so hoch über dem Boden der Palette passt sie noch in die Öffnungen (m).
+const FORK_WIDE := 0.54
+const FORK_THICK := 0.07
+const FORK_OPENING := 0.1
+## Höchstens so weit neben der Mitte (m) und so schräg (rad) fährt sie hinein; drinnen führt sie die Palette in diesen Grenzen mit.
+const FORK_SIDE := 0.14
+const FORK_ANGLE := deg_to_rad(9.0)
+## So weit (m) darf die Palette über die Gabelspitze ragen, damit sie sich heben lässt.
+const FORK_DEEP := 0.25
+## Eine leere Palette, und ab diesem Gewicht (kg) schiebt sie sich am zähesten.
+const PALLET_KILO := 25.0
+const PUSH_FULL := 450.0
+## So schnell (m/s) lässt sie sich leer und voll schieben.
+const PUSH_PACE := Vector2(1.7, 0.45)
+## Ab diesem Tempo (m/s) ist es ein Rempler, und so stark rüttelt er je m/s an der Ware.
+const PUSH_RAM := 1.9
+const PUSH_SHAKE := 0.3
+## Zu Fuß bewegt man höchstens so viel (kg), so schnell (m/s).
+const PUSH_FOOT := 40.0
+const PUSH_FOOT_PACE := 1.1
+## So weit neben ihrem Platz (quer, längs) gehört eine Palette nicht mehr dorthin.
+const PUSH_LEAVES := Vector2(0.4, 0.5)
+## So weit rings um ein Fahrzeug wird nach Paletten gesehen (m).
+const PUSH_LOOK := 2.6
+## Um lose Paletten macht das Personal einen Bogen: So viel weiter darf der Umweg sein.
+const PALLET_DETOUR := 6.0
+
 ## Ein Rempler allein schaukelt die Ladung höchstens so weit auf (1 = Kippgrenze), je Sekunde ruhiger Fahrt wird es so viel weniger.
 const SWING_MOST := 1.2
 const SWING_CALM := 0.35
@@ -233,8 +289,8 @@ const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking"
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
 	"coasting": 1.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
 ## BT mit Quersitz: schwerer und ruhiger als die Ameise, trägt drei Paletten. Freigabe und Kachel: Planner.ITEMS.
-const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 2.0, "braking": 4.4,
-	"coasting": 1.2, "steer": 78.0, "steer_speed": 115.0, "grip": 3.4, "curve": 0.6}
+const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 1.5, "braking": 3.4,
+	"coasting": 0.9, "steer": 78.0, "steer_speed": 100.0, "grip": 3.4, "curve": 0.6}
 const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6,
 	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9, "curve": 0.58}
 ## Anteil vom Tempo mit ganz gehobener Gabel; was die Ladung ausmacht, steht unter LOAD_*.

@@ -1,5 +1,5 @@
 extends SceneTree
-## Hörprobe: lässt im echten Spiel Packungen fallen und einen Stapel einstürzen und nimmt den fertigen Klang auf.
+## Hörprobe: spielt im echten Spiel Paletten und Türen durch und nimmt den fertigen Klang auf.
 ## Zu hören ist dabei nichts. Läuft in Echtzeit, rund eine Minute:
 ##   godot --headless --audio-driver Dummy --path . -s res://tools/sound_walk.gd -- <Datei.wav>
 ## Für 5.1 und 7.1 siehe speaker_check.gd.
@@ -32,33 +32,48 @@ func _run() -> void:
 	_recorder = (load("res://tools/channel_recorder.gd") as GDScript).new(OS.get_cmdline_user_args()[0])
 	root.add_child(_recorder)
 
-	_mark("Je Material: abgesetzt, gefallen, hart aufgeprallt")
-	for good: Array in [[&"kiste", "Obstkiste"], [&"chips", "Karton"], [&"rotwein", "Wein im Karton"], [&"wasserkasten", "Getränkekasten"],
-			[&"wasser", "Sechserpack Wasser"], [&"mais", "Dosen"], [&"katzenstreu", "Sack"], [&"spaghetti", "Folienpack"]]:
-		print("  %5.1f s  %s (%s)" % [_recorder.seconds(), good[1], PackNoises.material(good[0])])
-		for speed: float in [0.5, 1.9, 5.5]:
-			PackNoises.hit(_game, good[0], _front(1.8), speed)
-			await _wait(0.52)
-	_mark("Karton rutscht, dann Kunststoffkiste")
-	for good: StringName in [&"chips", &"kiste"]:
-		for i in 60:
-			PackNoises.slide(_game, good, _front(1.8), 2.0 * (1.0 - i / 60.0))
+	var empty := Pallet.create()
+	var full := Pallet.create(&"aepfel", Pallet.MAX_CRATES)
+	for pallet: Pallet in [empty, full]:
+		_game.add_child(pallet)
+		pallet.global_position = Vector3(0, 0, 3.6)
+		_mark("%s Palette: schieben, anstoßen, Gabel fährt ein, heben, absetzen, rammen" % ("Leere" if pallet == empty else "Volle"))
+		for i in 130:
+			PalletNoises.push(pallet, 1.5 * sin(PI * i / 130.0))
 			await physics_frame
-	_mark("Stapel wankt immer stärker und stürzt ein, 3 m entfernt")
-	var goods: Array[StringName] = []
-	for i in 30:
-		goods.append([&"chips", &"rotwein", &"mais", &"wasser"][i % 4])
-	for i in 200:
-		PackNoises.wobble(_game, _front(3.0) + Vector3.UP, i / 200.0)
-		await physics_frame
-	PackNoises.collapse(_game, _front(3.0), goods)
+		await _wait(0.3)
+		PalletNoises.bump(pallet, pallet.global_position, 1.0)
+		await _wait(0.7)
+		PalletNoises.enter(pallet, pallet.global_position, 1.0)
+		await _wait(0.9)
+		PalletNoises.lift(pallet)
+		await _wait(1.2)
+		PalletNoises.set_down(pallet, 0.4)
+		await _wait(0.9)
+		PalletNoises.ram(pallet, pallet.global_position, 3.0)
+		await _wait(1.1)
+		pallet.queue_free()
+	var kinds := ["Stahltür", "Holztür", "Glastür"]
+	var spot := _front(1.2) + Vector3.UP * 0.4
+	for kind in 3:
+		_mark("%s: Klinke, auf, Türschließer, zu" % kinds[kind])
+		DoorNoises.open(_game, kind, spot)
+		await _wait(0.9)
+		var closer := Noises.loop(_game, &"door_closer")
+		closer.global_position = spot
+		Noises.set_level(closer, 1.0)
+		await _wait(1.3)
+		closer.queue_free()
+		DoorNoises.shut(_game, kind, spot, 0.35)
+		await _wait(0.9)
+	var room: Rect2 = Entrance.AREAS[0]
+	_place(Vector3(room.get_center().x, 0, room.get_center().y), 0.0)
+	await _wait(0.3)
+	HallSounds.passages.assign([_front(5.0) + Vector3.UP])
+	await _wait(0.6)
+	_mark("Im Gebäude, 5 m vor dem offenen Durchgang")
 	await _wait(3.0)
-	var far := Vector3(-20, 0, -14)
-	_place(Vector3(18, 0, _game.hall.south - 4.0), 0.0)
-	await _wait(0.4)
-	_mark("Derselbe Einsturz am anderen Ende der Halle, %d m entfernt" % roundi(_player.global_position.distance_to(far)))
-	PackNoises.collapse(_game, far, goods)
-	await _wait(3.2)
+	HallSounds.passages.clear()
 	_mark("Ende")
 	_recorder.finish()
 	quit()

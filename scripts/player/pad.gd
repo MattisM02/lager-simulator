@@ -7,7 +7,7 @@ extends Node
 
 const BUTTONS := {
 	&"jump": JOY_BUTTON_A, &"skip_way": JOY_BUTTON_A, &"interact": JOY_BUTTON_X, &"toggle_view": JOY_BUTTON_Y,
-	&"toggle_plan": JOY_BUTTON_BACK, &"toggle_shop": JOY_BUTTON_START, &"sprint": JOY_BUTTON_RIGHT_SHOULDER, &"quick_buy": JOY_BUTTON_DPAD_DOWN, &"turn_pack": JOY_BUTTON_DPAD_LEFT, &"take_back": JOY_BUTTON_DPAD_LEFT, &"toggle_guide": JOY_BUTTON_LEFT_STICK, &"toggle_help": JOY_BUTTON_RIGHT_STICK,
+	&"toggle_plan": JOY_BUTTON_BACK, &"toggle_shop": JOY_BUTTON_START, &"sprint": JOY_BUTTON_RIGHT_SHOULDER, &"quick_buy": JOY_BUTTON_DPAD_DOWN, &"turn_pack": JOY_BUTTON_DPAD_LEFT, &"take_back": JOY_BUTTON_DPAD_LEFT, &"toggle_guide": JOY_BUTTON_LEFT_STICK, &"crouch": JOY_BUTTON_RIGHT_STICK, &"toggle_help": JOY_BUTTON_MISC1,
 	&"fork_up": JOY_BUTTON_RIGHT_SHOULDER, &"fork_down": JOY_BUTTON_LEFT_SHOULDER, &"put_down": JOY_BUTTON_LEFT_SHOULDER, &"call_jack": JOY_BUTTON_DPAD_UP, &"throw": JOY_BUTTON_DPAD_RIGHT,
 	&"fork_level_1": JOY_BUTTON_DPAD_LEFT, &"fork_level_2": JOY_BUTTON_DPAD_UP, &"fork_level_3": JOY_BUTTON_DPAD_RIGHT,
 	&"scrub": JOY_BUTTON_RIGHT_SHOULDER, &"turn_object": JOY_BUTTON_RIGHT_SHOULDER, &"take_advice": JOY_BUTTON_LEFT_SHOULDER,
@@ -22,7 +22,7 @@ const STICK := {
 const CAPS := {"WASD": "LS", "Esc": "B", "Enter": "A", "Mausrad": "LT RT", "A": "LS", "D": "LS", "W": "LS", "Gas": "RT", "Bremse": "LT"}
 ## Im Spiel steht überall die Taste der Vorgabe; hier steht, welche Aktion gemeint ist. Eine Aktion darf auch selbst dastehen.
 const MEANT := {"W": &"move_forward", "A": &"move_left", "D": &"move_right", "Gas": &"move_forward", "Bremse": &"move_back", "E": &"interact", "R": &"fork_up", "Q": &"take_back", "F": &"fork_down", "U": &"toggle_shop", "B": &"quick_buy", "V": &"toggle_view", "H": &"toggle_guide",
-		"Tab": &"toggle_plan", "F1": &"toggle_help", "Leertaste": &"jump", "Umschalt": &"sprint"}
+		"Tab": &"toggle_plan", "F1": &"toggle_help", "Leertaste": &"jump", "Umschalt": &"sprint", "C": &"crouch"}
 const WALK: Array[StringName] = [&"move_forward", &"move_left", &"move_back", &"move_right"]
 const DEADZONE := 0.18
 const LOOK_SPEED := Vector2(3.0, 2.0)

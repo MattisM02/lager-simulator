@@ -402,6 +402,10 @@ func _build_floor() -> void:
 			pallet.mesh = Pallet.wood_mesh()
 			pallet.transform = stack.translated(Vector3(0, i * Pallet.SIZE.y, 0))
 			_content.add_child(pallet)
+		var size := Vector3(Pallet.SIZE.x, Pallet.SIZE.y * 3, Pallet.SIZE.z)
+		var solid := _body(size, stack.origin + Vector3.UP * size.y / 2)
+		solid.basis = stack.basis
+		solid.collision_layer = Layers.GOODS
 
 
 ## Die Ostwand links und rechts der Tür zum Eingang: von/bis in z.

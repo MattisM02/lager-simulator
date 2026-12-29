@@ -146,6 +146,8 @@ static var easy := false
 static var mode := Balance.STACK_MODE
 ## In diesem Faden entsteht gerade ein Auftrag. Er muss nach den strengen Regeln aufgehen: Bis er dran ist, gelten sie vielleicht.
 static var _mixes := -1
+## Schwierigkeit, mit der dieser Faden angefangen hat: Stellt jemand sie um, rechnet er damit zu Ende.
+static var _mix_mode := &""
 
 
 static func rules() -> Dictionary:
@@ -154,7 +156,7 @@ static func rules() -> Dictionary:
 
 ## Die eingestellte Schwierigkeit, auch solange die ersten Paletten noch leicht gehen.
 static func strict() -> Dictionary:
-	return Balance.STACK_RULES[mode]
+	return Balance.STACK_RULES[_mix_mode if OS.get_thread_caller_id() == _mixes else mode]
 
 
 ## Schlägt alle Formen einmal nach. Danach darf auch ein anderer Faden rechnen.
@@ -853,6 +855,7 @@ static func _tiled(grips: Array) -> Stack:
 static func invent(pool: Array[StringName], stage: Dictionary, rng: RandomNumberGenerator, sure := &"") -> Dictionary:
 	# Aus jeder Form gleich viele, sonst sind es fast nur Viertel.
 	var by_shape := TILES.map(func(tile: Vector2i) -> Array: return pool.filter(func(good: StringName) -> bool: return shape(good).tile == tile))
+	_mix_mode = mode
 	_mixes = OS.get_thread_caller_id()
 	for attempt in INVENT_TRIES:
 		var some := {}

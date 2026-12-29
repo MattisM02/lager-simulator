@@ -71,16 +71,24 @@ const THROW_STEEP := 1.0
 ## Überschlag bei vollem Schwung (rad/s).
 const THROW_SPIN := 2.5
 
+# --- Blick an der Last vorbei ---
+
+## So weit (m) lehnt man sich zur Seite, sobald die Last höher reicht als so weit unter die Augen.
+const LEAN_OUT := 0.62
+const LEAN_LOW := 0.35
+
 # --- Andocken der leeren Gabel (Einstellung „Einfahrhilfe“) ---
 
 ## Ab diesem Abstand zwischen Gabel und Palette lenkt sie mit, bei höchstens so viel Versatz und Schräglage.
 const DOCK_RANGE := 2.6
-const DOCK_SIDE := 0.75
-const DOCK_ANGLE := deg_to_rad(24.0)
+const DOCK_SIDE := 0.4
+const DOCK_ANGLE := deg_to_rad(15.0)
 ## Auf so weit voraus liegenden Punkt der Palettenachse zielt sie.
 const DOCK_AHEAD := 1.0
 ## So viel des Lenkeinschlags nutzt sie höchstens; wer selbst lenkt, übersteuert sie sofort.
-const DOCK_FORCE := 0.6
+const DOCK_FORCE := 0.5
+## Schneller (m/s) hilft sie nicht: Sie richtet nur beim langsamen Einfahren aus.
+const DOCK_PACE := 1.3
 ## R zu früh angetippt: So lange nimmt die Gabel die Palette noch auf, sobald sie sitzt.
 const PICK_WAIT := 1.5
 ## Verkeilt ist, wer so lange Gas gibt, vor und zurück, und dabei nicht so weit kommt. So weit rutscht er höchstens heraus.
@@ -128,10 +136,10 @@ const PAD_BOOST_TIME := 0.25
 const PAD_BOOST := 1.7
 
 
-# --- Quersitz (Einstellung „Einfahrhilfe“ für den Blick) ---
+# --- Quersitz (der Blick geht nur mit der Lenkhilfe mit) ---
 
-## So lange dauert es, über die Trittstufe auf den Sitz zu steigen.
-const CLIMB_TIME := 0.7
+## So lange dauert es, über die Trittstufen auf den Sitz zu steigen.
+const CLIMB_TIME := 0.9
 ## Ab diesem Tempo (m/s) geht der Blick zur neuen Fahrtrichtung, so schnell (je Sekunde).
 const TURN_FROM := 0.25
 const TURN_PACE := 6.0

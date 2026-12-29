@@ -43,13 +43,14 @@ Rundherum:
 - Lagen, Kisten je Griff, Gangbreite, Sorten und Löhne: benannte Werte in `scripts/game/balance.gd`
 - Die Planung beginnt mit Bodenreihe, Ameise und Ware; nach dem ersten Auftrag kommen die übrigen Kacheln dazu
 - Zielhilfe am Stapler: Pfeile an der Gabel zeigen, wohin die Last muss; ein Haken heißt Punktlandung
-- BT: Quersitz-Niederhubwagen, rund 2 m hoch. Man sitzt oben quer zur Fahrtrichtung; er fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware. Wechselt die Fahrtrichtung, geht der Blick einmal mit (Einstellung „Einfahrhilfe“). „Ameise rufen“ holt ihn nicht
+- BT: Quersitz-Niederhubwagen, Rumpf rund 2 m hoch und 1 m breit. Man sitzt auf 1,8 m quer zur Fahrtrichtung; er fährt schneller und trägt drei Paletten hintereinander, zum Nachstellen der Ware. Wechselt die Fahrtrichtung, geht der Blick einmal mit (Einstellung „In Paletten einfahren: Lenkhilfe“). „Ameise rufen“ holt ihn nicht
 - Abrechnung am Tor: Beim eigenhändigen Verladen zählen Lohn, Serie und Eilauftrag sichtbar zur Summe hoch
+- Paletten sind fest: Die Gabel fährt nur gerade von der kurzen Seite hinein und hebt erst, wenn sie tief genug steckt. Langsam dagegen schiebt sie weg, leer leicht, voll zäh; schnell ist ein Rempler. Leere schiebt man auch zu Fuß
+- Von der Ameise springt man in voller Fahrt ab, sie rollt höchstens 2 m weiter. Stapler und BT bremsen erst
 - Einlager-Tour: Die nächste Palette innerhalb von 35 Sekunden bringt das 1,5-Fache, jede weitere das Doppelte
 - Schilder in der Planung: Wo an einem Ausgang Aufträge warten oder ein Lkw lädt, stehen Zeichen und Betrag. Reihen und Regale zeigen einen Balken je Platz; Worte, Zahlen und Verdienst je Ausgang kommen mit F1
 - Rücklicht, Bremslicht und weißes Licht beim Zurücksetzen an allen Fahrzeugen, nachts kräftige Scheinwerfer
-- Blauer Warnpunkt: Er eilt dem fahrenden Stapler auf dem Boden voraus, vorwärts wie rückwärts
-- Rückfahrhilfe: Eine leuchtende Spur am Boden zeigt beim Zurücksetzen den Weg und wird rot, wo man anstößt; der Bildschirm nennt den Platz hinter dem Heck
+- Rückfahrhilfe: Bei Ameise und BT zeigt eine leuchtende Spur am Boden beim Zurücksetzen den Weg und wird rot, wo man anstößt; der Bildschirm nennt den Platz hinter dem Heck
 - Regenschauer ziehen durch: nasser Hof mit Tropfenringen, graues Licht, danach trocknet es ab; solange es schüttet, zahlt jeder Auftrag 25 % mehr, und Räder und Sohlen tragen das Wasser in die Halle
 - Vier Zeichen führen durch den ersten Auftrag: Ameise, Palette, Kiste, Lkw. Der Wegweiser zeigt dieselben Zeichen, dazu Bild und Zahl der Ware, und die Taste, wenn sie dran ist
 - Personal lässt sich anspornen: hingehen und E, oder in der Planung anklicken; es arbeitet dann 25 s doppelt so schnell
@@ -83,7 +84,8 @@ Rundherum:
 | E | einsteigen, absteigen, Kiste nehmen, Kiste abstellen |
 | R / F | Gabel heben (aufnehmen) / senken (absetzen); zu Fuß stellt F die Kiste auf den Boden |
 | Q | Packung drehen, beim Fahrzeug die oberste wieder nehmen |
-| C | Ameise rufen und wieder anhalten (Ausbau) |
+| T | Ameise rufen und wieder anhalten (Ausbau) |
+| C | Ducken, solange gehalten; beim Rennen rutschen |
 | Rechte Maustaste | Oberste Kiste werfen: kurz legt sie vor die Füße, länger halten wirft weiter (Gamepad: Steuerkreuz rechts) |
 | 1 2 3 | Stapler: Gabel auf Regalebene |
 | Leertaste | springen, im Fahrzeug bremsen |
@@ -136,6 +138,11 @@ Gilt für jede neue Anzeige. Die Bausteine erledigen es, wenn man sie benutzt st
 | Geräusch | Wohin damit |
 | --- | --- |
 | `bottles_break` | mehrere Flaschen auf einmal, statt vieler `Spills.smash` beim Einsturz |
+| `slide`, `slide_wet`, `duck` | zu Fuß rutschen, trocken und auf nassem Boden: Schleifen mit `Noises.loop`, `set_level` folgt dem Tempo; `duck` einmal beim Hinhocken |
+| Paletten: `pallet_*`, `fork_enter`, `fork_bump` | über `PalletNoises`, die Füllung liest es selbst: `push(Palette, Tempo)` in jedem Physikschritt, solange sie rutscht; `enter`, `bump`, `ram(Palette, Ort, Tempo)`, `lift(Palette)`, `set_down(Palette, Tempo)` je einmal |
+| Türen: `handle_*`, `swing_*`, `shut_*`, `door_closer` | `DoorNoises.open(Tür, Art, Ort)` beim Drücken der Klinke, `DoorNoises.shut(Tür, Art, Ort, Wucht)`, wenn das Blatt anliegt; `door_closer` ist eine Schleife, solange die Tür langsam zufällt |
+| `passage` | offener Durchgang in die Halle: seine Mitte in `HallSounds.passages` eintragen, den Rest macht `HallSounds` |
+| BT: `bt_*` | spielt `VehicleSounds` für jedes `LongJack` von selbst aus Tempo, Last, Hub und Fahrer; Lautstärke in der Tabelle `Noises`, in Fahrt 9 bis 10 dB über der Ameise |
 | Packungen: `put_*`, `drop_*`, `slide_*`, `creak`, `wobble`, `collapse` | nie einzeln, immer über `PackNoises`: `hit(Knoten, Ware, Ort, Tempo)` bei jedem Aufsetzen oder Aufprall (0,5 = sanft abgesetzt, ab 1,6 m/s hart; Gewicht kommt aus dem Sortiment), `slide(…)` und `wobble(Knoten, Ort, 0…1)` in jedem Bild, solange es rutscht oder wankt, `collapse(Knoten, Ort, Waren)` einmal je Einsturz (`false` dahinter, wenn jede Packung ihren Aufprall selbst meldet) |
 | `layer_full` | eine Lage ist voll |
 | `sweep` | Besenstrich beim Zusammenkehren |
