@@ -38,6 +38,8 @@ var _help_full := false
 const STANDING := 0.5
 var _ring: GripRing
 var _crosshair: Panel
+## So schnell kommt und geht der Zielpunkt, je Sekunde.
+const AIM_FADE := 8.0
 var _slow := 0.0
 var _started := false
 ## Verdienst aus der Abwesenheit: zählt erst nach "Weiter" sichtbar aufs Konto.
@@ -324,7 +326,10 @@ func _process(delta: float) -> void:
 	_ring.visible = not planning and not menu
 	_crosshair.pivot_offset = _crosshair.size / 2
 	_crosshair.scale = Vector2.ONE * (1.0 + player.throwing.power() * 1.5)
-	_crosshair.visible = not planning and not menu and player.vehicle == null and player.rig.zoom < CameraRig.THIRD_FAR + 0.02
+	# Gezielt wird nur aus den eigenen Augen: Sobald man herauszoomt, ist der Punkt weg, zurück ist er erst unten.
+	var aiming := player.rig.is_in_eyes() and not menu and not player.in_menu and not _game.curtained
+	_crosshair.modulate.a = move_toward(_crosshair.modulate.a, 1.0 if aiming else 0.0, delta * AIM_FADE)
+	_crosshair.visible = _crosshair.modulate.a > 0.0
 	var shown: Vehicle = null if planning else player.vehicle
 	if _game.warm_up:
 		shown = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max > 1.0).front()

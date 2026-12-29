@@ -5330,6 +5330,33 @@ func test_hud_orders_fit_their_panel() -> void:
 			"Aufträge zu hoch: bis %d" % hud._orders.get_global_rect().end.y)
 
 
+## Der Zielpunkt gehört zur Ich-Ansicht, zu Fuß wie am Steuer, und geht weich.
+func test_hud_aims_only_through_own_eyes() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var rig := _player.rig
+	await _frames(30)
+	check(hud._crosshair.visible and is_equal_approx(hud._crosshair.modulate.a, 1.0), "Kein Zielpunkt zu Fuß")
+	_player.enter(_vehicle("BT"))
+	await _frames(90)
+	check(hud._crosshair.visible, "Kein Zielpunkt am Steuer")
+	_player.leave()
+	for goal: float in [CameraRig.THIRD_NEAR, CameraRig.THIRD, CameraRig.PLAN]:
+		rig.zoom_target = goal
+		await _frames(2)
+		check(hud._crosshair.modulate.a > 0.0 and hud._crosshair.modulate.a < 1.0, "Bei %s springt er: %s" % [goal, hud._crosshair.modulate.a])
+		await _frames(100)
+		check(not hud._crosshair.visible, "Zielpunkt bei %s" % goal)
+		rig.zoom_target = 0.0
+		await _frames(3)
+		check(rig.zoom > 0.01 and not hud._crosshair.visible, "Zielpunkt schon auf dem Weg zurück von %s" % goal)
+		await _frames(160)
+		check(hud._crosshair.visible, "Nach %s kommt er nicht wieder" % goal)
+	_tap(KEY_U)
+	await _frames(20)
+	check(not hud._crosshair.visible, "Zielpunkt im Laden")
+
+
 func test_hud_orders_are_single_lines_while_planning() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")

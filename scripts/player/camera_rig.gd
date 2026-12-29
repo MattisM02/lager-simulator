@@ -79,6 +79,11 @@ func is_first_person() -> bool:
 	return distance < 0.55
 
 
+## Ganz in der Ich-Ansicht, nicht auf dem Weg hinein oder hinaus. Eine Wand im Rücken der Außenansicht zählt nicht.
+func is_in_eyes() -> bool:
+	return zoom < 0.01 and zoom_target < 0.01 and not _arriving
+
+
 ## Vom Luftbild in einem Zug bis zur Figur. Wer steuert, ist sofort unten.
 func arrive() -> void:
 	var goal := zoom_target
