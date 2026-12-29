@@ -28,6 +28,9 @@ const LONGER_WAY := 0.15
 ## Mehr Aufträge je Sekunde schafft das Personal nicht: Der Wareneingang steht voll, bis jemand einlagert.
 ## Gemessen mit tools/play_long.gd gerechnet, vier Läufe über fünf Stunden: ab vier Leuten im Schnitt 24 je Schicht.
 const SUPPLY := 24.0 / 600.0
+## So viel mehr schaffen je ein Staplerfahrer und ein BT-Fahrer zusammen: 14 s Handgriffe und 20 m hin und zurück mit 2,2 m/s
+## (Balance.FLOW_HANDLING, FLOW_SPEED) sind gut 32 s je Palette. Gerechnet, nicht vom Bot gemessen.
+const SUPPLY_PER_PAIR := 1.0 / 32.0
 ## So viele Paletten lagert man je eigenem Auftrag höchstens ein, sobald Leute mitpacken. Gemessen: 8 bis 9 je Schicht.
 const STORING_MOST := 3
 ## Was man sich neben den Ausbauten einmal anschafft: Preis und ab welcher Lagerstufe der Spieler daran denkt.
@@ -432,7 +435,7 @@ func _staff(span: float) -> void:
 		return
 	var pace: float = links.values().min()
 	_due += maxf(minf(span * pace * progress.variety.effect(&"staff") / progress.work_time(),
-			span * minf(1.0 / (progress.order_interval() * progress.variety.effect(&"interval")), SUPPLY * (float(trial.supply) if _has_trial else 1.0) * (float(STOWER.supply) if progress.count(&"einlagerer") else 1.0)) - 1.0), 0.0)
+			span * minf(1.0 / (progress.order_interval() * progress.variety.effect(&"interval")), _supply() * (float(trial.supply) if _has_trial else 1.0) * (float(STOWER.supply) if progress.count(&"einlagerer") else 1.0)) - 1.0), 0.0)
 	while _due >= 1.0:
 		_due -= 1.0
 		var order := _order()
@@ -566,3 +569,8 @@ func _note(id: String, kind: StringName) -> void:
 	if not _seen.has(id):
 		_seen[id] = true
 		news.append({"time": time, "id": id, "kind": kind})
+
+
+## Was in der Sekunde eingelagert wird: Lager und Transport wachsen nur zusammen.
+func _supply() -> float:
+	return SUPPLY + SUPPLY_PER_PAIR * mini(progress.count(&"fahrer_stapler"), progress.count(&"fahrer_bt"))
