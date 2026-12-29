@@ -405,7 +405,8 @@ func test_delivery_long_jack_carries_three_pallets() -> void:
 	var outer := jack.loads()[2]
 	for i in 2:
 		var slot := rack.slot_transform(free[i]).origin
-		_put(jack, Vector3(slot.x, 0, slot.z - jack.load_z - jack.reach), 0.0)
+		# Die Palette steht über dem Fach, nicht die Gabelspitze.
+		_put(jack, Vector3(slot.x, 0, slot.z - jack.loads()[-1].position.z), 0.0)
 		await physics_frames(3)
 		check(_player.prompt().begins_with("F  Einlagern"), "Am Regal: %s" % _player.prompt())
 		await _hold([KEY_F], 10)
@@ -3347,7 +3348,7 @@ func test_whole_big_jack_is_louder_and_deeper_than_the_small_one() -> void:
 
 func test_whole_crank_turns_load_creaks_and_empty_jack_coasts_without_motor() -> void:
 	await _start()
-	var small: PalletJack = _vehicle("BT")
+	var small: PalletJack = _vehicle("Ameise")
 	var big: LongJack = _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)
 	_player.enter(big)
 	await physics_frames(5)
@@ -3384,7 +3385,7 @@ func test_whole_crank_turns_load_creaks_and_empty_jack_coasts_without_motor() ->
 
 func test_whole_hand_jack_walks_along_and_its_tiller_snaps_up() -> void:
 	await _start()
-	var jack: PalletJack = _vehicle("BT")
+	var jack: PalletJack = _vehicle("Ameise")
 	# Die Klasse HandJack kommt aus einem anderen Zweig.
 	jack.sounds._hand = true
 	var heard := func(id: StringName) -> bool:
@@ -3494,7 +3495,7 @@ func test_whole_tiles_concrete_and_dock_plates_sound_where_they_lie() -> void:
 	Noises.lay(&"probe 2", &"step_concrete", [])
 	check(Noises.step_at(here) == &"step", "Aufgeräumt klingt es noch nach Beton")
 	VehicleSounds.bridges.assign([Rect2(-50, -50, 100, 100)])
-	for vehicle: Vehicle in [_vehicle("BT"), _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)]:
+	for vehicle: Vehicle in [_vehicle("Ameise"), _game.add_vehicle(LongJack.new(), Vector3(16, 0, 4), 0.0)]:
 		vehicle.sounds._on_bridge.assign([false, false])
 		Noises._playing.clear()
 		vehicle.sounds._cross_bridges(2.0)

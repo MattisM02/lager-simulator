@@ -1160,10 +1160,10 @@ func _show_mark() -> void:
 
 ## Zielhilfe beim Einlagern: was es gerade bringt und wohin noch.
 func _storing_prompt(slot: Dictionary) -> String:
-	if not vehicle.load_pallet.fresh:
+	if not slot.pallet.fresh:
 		return tr("F  Einlagern")
 	var way := vehicle.offset_to(slot)
-	if way.length() <= Game.PRECISE:
+	if vehicle.fits_exactly(slot):
 		return tr("F  Einlagern   ·   Punktlandung! %s") % Pallet.precise_bonus
 	# Links und rechts so, wie man es gerade sieht: An der Ameise blickt man oft gegen die Gabel.
 	var aside := (vehicle.global_basis * way).dot(Basis(Vector3.UP, rig.yaw).x)

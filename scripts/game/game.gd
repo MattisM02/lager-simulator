@@ -1647,7 +1647,7 @@ func _show_storing_pay() -> void:
 func _reward_storing(pallet: Pallet) -> void:
 	pallet.fresh = false
 	player.stored_in_row += 1
-	var precise := pallet.missed <= PRECISE
+	var precise := Store.is_precise(pallet.missed, pallet.askew)
 	var factor := tour_factor()
 	var amount := _tip(STORE_PAY * factor * (2.0 if precise else 1.0) * progress.variety.effect(&"store") * progress.practice_factor(pallet.carrier))
 	tour += 1
