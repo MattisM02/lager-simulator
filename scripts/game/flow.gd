@@ -711,6 +711,10 @@ func _home(good: StringName, reserve: Dictionary) -> Vector3:
 ## remedy, was hilft: &"ware" (nachbestellen), &"rolle:kommissionierer", &"rolle:stapler", &"rolle:bt",
 ## &"bereich:<id>" oder &"" (selbst hingehen).
 func stations() -> Array[Dictionary]:
+	# Schon vor dem ersten Takt vollständig, damit in der Anzeige nichts nachrückt.
+	if _stations.is_empty() and _game and _game.is_inside_tree():
+		scan()
+		_judge(0.0)
 	return _stations
 
 
