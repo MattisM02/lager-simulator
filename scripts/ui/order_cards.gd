@@ -53,6 +53,7 @@ class Card extends PanelContainer:
 	var supply := {}
 	var _mini_lack: Glyph
 	var _work: Meter
+	var _job := JobRow.new()
 
 	func _init() -> void:
 		add_theme_stylebox_override("panel", Ui.glass(10))
@@ -105,6 +106,7 @@ class Card extends PanelContainer:
 			cell.add_child(mark)
 			cell.move_child(mark, 1)
 			_cells.append(cell)
+		lines.add_child(_job)
 		_rare = Ui.row(lines, 6)
 		_rare_sign = Glyph.new(&"stern", QuirkRow.SIDE)
 		_rare.add_child(_rare_sign)
@@ -174,7 +176,15 @@ class Card extends PanelContainer:
 		_payout.text = "+" + Ui.euro(payout)
 		var goods := order.lines.keys()
 		_top.visible = not bare
-		_grid.visible = not slim and not bare
+		var job := JobRow.job_of(order)
+		_job.visible = job != null
+		if job:
+			_job.show_job(job, order, slim)
+		# Alle Paletten stehen, nur die Mängel sind noch offen: Dann zählt der Lohn, nicht mehr die Ware.
+		var closing: bool = job != null and job.closing > 0.0
+		if closing:
+			_payout.text = "+" + Ui.euro(job.amount())
+		_grid.visible = not slim and not bare and not closing
 		# Lange Namen der Regalware brauchen die ganze Breite.
 		_grid.columns = 1 if order.is_stacked() else 2
 		for cell: Control in _grid.get_children():
@@ -397,6 +407,12 @@ func refresh() -> void:
 		orders = orders.duplicate()
 		orders.erase(hurried)
 		orders.push_front(hurried)
+	# Zeit zum Nachbessern: Diese Aufträge haben keine offene Palette mehr, brauchen aber noch eine Karte.
+	var jobs: Object = _game.get("jobs")
+	if jobs:
+		var closing: Array[Order] = []
+		closing.assign(jobs.list.filter(func(job: Object) -> bool: return job.closing > 0.0 and job.staged).map(func(job: Object) -> Order: return job.staged[-1]))
+		orders = closing + orders
 	var board := null if slim else _on_board()
 	# Eine Uhr hat das Klemmbrett nicht: Läuft eine, bleibt sie als schmale Karte stehen.
 	if board and board.rush <= 0.0 and board.quirks.is_empty() and (board.seconds < 0.0 or own.get("order") != board):
@@ -417,7 +433,7 @@ func refresh() -> void:
 	var now := [marks, _game.demand, _bonus.visible, slim, room, board.number if board else -1, own.order.number if own else -1, own.get("have")]
 	var factor := _game.reward_factor(true)
 	for order in orders:
-		now.append([order.number, order.lane, _game.reward_for(order, true, factor), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id), order.rare])
+		now.append([order.number, order.lane, _game.reward_for(order, true, factor), order.lines.duplicate(), order.work > 0.0, order.rush > 0.0, order.seconds >= 0.0, order.helper, order.quirks.map(func(quirk: Quirk) -> StringName: return quirk.id), order.rare, JobRow.key(order)])
 	if now != _shown:
 		_shown = now
 		_lay_out(orders, room, own, slim, board)
