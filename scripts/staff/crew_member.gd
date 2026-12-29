@@ -23,6 +23,8 @@ const SPEECH_TIME := 1.8
 const TALK_TIME := 0.9
 const GOLD := Color(1.0, 0.8, 0.25)
 
+## Tempo auf eigenen Wegen (m/s).
+var stroll := 0.0
 var order: Order
 var nickname := ""
 ## Steigt mit jedem Auftrag, siehe Progress.train.
@@ -357,6 +359,8 @@ func _ride(_delta: float) -> void:
 
 
 func _pace_now() -> float:
+	if stroll > 0.0:
+		return stroll
 	var usual := Balance.CREW_WALK * _own_pace * (Balance.CREW_LADEN if grip.goods else 1.0)
 	if errand.is_busy():
 		return usual * minf(errand.haste(), Balance.CREW_BRISK)

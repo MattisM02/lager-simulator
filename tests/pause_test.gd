@@ -82,11 +82,11 @@ func test_escape_only_closes_the_shop() -> void:
 	check(not hud._shop.is_open and not _pause.is_open, "Esc im Laden öffnet die Pause")
 
 
-func test_pause_offers_three_buttons_and_hides_the_sliders() -> void:
+func test_pause_offers_four_buttons_and_hides_the_sliders() -> void:
 	await _start()
 	_tap(KEY_ESCAPE)
 	await _frames(3)
-	check(_pause._buttons.map(func(button: Button) -> String: return button.text) == ["Weiter", "Einstellungen", "Beenden"], "Knöpfe: %s" % [_pause._buttons])
+	check(_pause._buttons.map(func(button: Button) -> String: return button.text) == ["Weiter", "Einstellungen", "Rundgang mit Matze", "Beenden"], "Knöpfe: %s" % [_pause._buttons])
 	check(not _pause._rows.values().any(func(row: Control) -> bool: return row.is_visible_in_tree()), "Regler schon vor dem Klick")
 	var places := _button_places()
 	await _open_settings()

@@ -20,6 +20,10 @@ var id := &""
 ## Wohin man schauen muss, in eigenen Achsen, und wie genau (m).
 var spot := Vector3.ZERO
 var radius := 0.16
+## Personen grüßt man auch aus zwei Schritten.
+var reach := REACH
+## Steht im Hinweis hinter der Taste, etwa ein Name. Leer: nur die Taste.
+var label := &""
 ## Hängt an nichts, geht also von vorn und hinten.
 var both_sides := false
 var count := 0
@@ -45,7 +49,7 @@ static func aimed(player: Player) -> Usable:
 		var along := way.dot(gaze)
 		if not thing.both_sides and thing.to_local(eye).z < 0.0:
 			continue
-		if along <= 0.0 or way.length_squared() > REACH * REACH or not thing.is_visible_in_tree():
+		if along <= 0.0 or way.length_squared() > thing.reach * thing.reach or not thing.is_visible_in_tree():
 			continue
 		var miss := (way - gaze * along).length() / thing.radius
 		if miss < closest:

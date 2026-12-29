@@ -59,8 +59,13 @@ const FRONT_DOOR := 53.6
 const DOOR_WIDTH := 1.0
 const DOOR_HEIGHT := 2.05
 ## Podest und Außentreppe längs an der Südwand der Halle, sie führt nach Westen zum Parkplatz hinunter.
-const LANDING := Rect2(17.0, PORCH.position.y + 0.05, 2.3, 2.4)
-const STEPS_END := 12.0
+const LANDING := Rect2(16.3, PORCH.position.y + 0.05, 3.0, 3.1)
+const STEPS_END := 11.3
+## Die Stufen sind schmaler als das Podest und führen gerade auf die Haustür zu. Daneben ist Platz für Kenis Bank.
+const FLIGHT := Rect2(STEPS_END, LANDING.position.y, LANDING.position.x - STEPS_END, 2.4)
+const KENI := Vector3(LANDING.end.x - 1.35, FLOOR, LANDING.end.y - 0.42)
+## Vordach über Tür und Bank, von oben.
+const COVER := Rect2(PORCH.position.x - 1.86, LANDING.position.y + 0.05, 1.76, LANDING.size.y - 0.1)
 const STEPS := 17
 ## Buchten vor dem Bürotrakt, davor die Fahrgasse.
 const BAYS := 8
@@ -142,9 +147,13 @@ func _ready() -> void:
 	add_child(_inside)
 	_build_ground()
 	Noises.lay(&"eingang", &"step_tile", [MEN, WOMEN, TOILET, KITCHEN])
-	Noises.lay(&"eingang", &"step_concrete", [Rect2(STEPS_END, LANDING.position.y, LANDING.end.x - STEPS_END, LANDING.size.y)])
+	Noises.lay(&"eingang", &"step_concrete", [FLIGHT, LANDING])
 	_build_shell()
 	_build_stairs()
+	var keni := Keni.new()
+	keni.position = KENI
+	keni.rotation.y = PI
+	add_child(keni)
 	_build_doors()
 	_build_house()
 	_build_cars()
@@ -258,12 +267,15 @@ static func route(from: Vector3, to: Vector3) -> Vector3:
 ## Von draußen herein: das Gefälle hinunter zu den Buchten, die Treppe hinauf, durch die Haustür.
 static func _way_in(from: Vector3, to: Vector3, there: StringName) -> Vector3:
 	var spot := Vector2(from.x, from.z)
-	var foot := Vector3(STEPS_END - 1.2, PARKING_Y, LANDING.get_center().y)
+	var foot := Vector3(STEPS_END - 1.2, PARKING_Y, FLIGHT.get_center().y)
 	if not PIT.grow(0.3).has_point(spot):
 		var middle := RAMP.get_center().y
 		return Vector3(PIT.position.x + 1.5, PARKING_Y, middle) if RAMP.has_point(spot) else Vector3(RAMP.position.x + 0.5, Hall.YARD_Y, middle)
-	var raised := from.x > STEPS_END - 0.3 and from.z < LANDING.end.y + 0.1
+	var raised := from.x > STEPS_END - 0.3 and from.z < FLIGHT.end.y + 0.1
 	if there == &"draussen":
+		# Von der Bank erst vor die Stufen, sonst geht es durchs Geländer.
+		if LANDING.has_point(spot) and from.y > FLOOR - 0.5 and from.z > FLIGHT.end.y - 0.4:
+			return Vector3(LANDING.position.x + 0.5, FLOOR, FRONT_DOOR)
 		# Unten erst am Geländer vorbei, dann zum Auto.
 		if raised:
 			return foot
@@ -300,7 +312,8 @@ static func _zone(at: Vector3) -> StringName:
 
 ## Flächen, auf die es nicht regnet: x/z von, x/z bis.
 static func roofs() -> Array[Vector4]:
-	return [Vector4(WEST, NORTH - 0.3, EAST + 0.3, SOUTH), Vector4(PORCH.position.x, PORCH.position.y, WEST, SOUTH), Vector4(HOUSE.position.x, SOUTH, EAST + 0.3, HOUSE.end.y)]
+	return [Vector4(WEST, NORTH - 0.3, EAST + 0.3, SOUTH), Vector4(PORCH.position.x, PORCH.position.y, WEST, SOUTH), Vector4(HOUSE.position.x, SOUTH, EAST + 0.3, HOUSE.end.y),
+			Vector4(COVER.position.x, COVER.position.y, COVER.end.x, COVER.end.y)]
 
 
 ## So weit sieht man aus der Halle die Einrichtung hinter der Öffnung.
@@ -705,15 +718,22 @@ func _build_stairs() -> void:
 	var at := Vector3(middle.x, FLOOR - tall / 2, middle.y)
 	outside.box(grate, size, at + Vector3.DOWN * 0.001)
 	_solid(size, at)
-	var run := (LANDING.position.x - STEPS_END) / STEPS
+	var run := FLIGHT.size.x / STEPS
+	var lane := FLIGHT.get_center().y
 	for i in STEPS - 1:
 		var high := tall * (STEPS - i - 1) / STEPS
 		var x := LANDING.position.x - (i + 0.5) * run
-		outside.box(stone, Vector3(run, high, LANDING.size.y), Vector3(x, PARKING_Y + high / 2, middle.y))
-		outside.box(yellow, Vector3(0.05, 0.004, LANDING.size.y), Vector3(x - run / 2 + 0.03, PARKING_Y + high + 0.001, middle.y))
-	_ramp(Vector3(LANDING.position.x, FLOOR, middle.y), Vector3(STEPS_END, PARKING_Y, middle.y), LANDING.size.y)
-	for z: float in [LANDING.position.y + 0.05, LANDING.end.y - 0.05]:
-		_rail(outside, steel, Vector3(LANDING.end.x - 0.1, FLOOR, z), Vector3(LANDING.position.x, FLOOR, z), Vector3(STEPS_END + 0.1, PARKING_Y, z))
+		outside.box(stone, Vector3(run, high, FLIGHT.size.y), Vector3(x, PARKING_Y + high / 2, lane))
+		outside.box(yellow, Vector3(0.05, 0.004, FLIGHT.size.y), Vector3(x - run / 2 + 0.03, PARKING_Y + high + 0.001, lane))
+	_ramp(Vector3(LANDING.position.x, FLOOR, lane), Vector3(STEPS_END, PARKING_Y, lane), FLIGHT.size.y)
+	# An der Hallenwand gerade hinunter, gegenüber um die Ecke des Podests.
+	var near := LANDING.position.y + 0.05
+	var far := FLIGHT.end.y - 0.05
+	var edge := LANDING.end.y - 0.05
+	_rail(outside, steel, Vector3(LANDING.end.x - 0.1, FLOOR, near), Vector3(LANDING.position.x, FLOOR, near), Vector3(STEPS_END + 0.1, PARKING_Y, near))
+	_rail(outside, steel, Vector3(LANDING.position.x, FLOOR, edge), Vector3(LANDING.position.x, FLOOR, far), Vector3(STEPS_END + 0.1, PARKING_Y, far))
+	OuterStairs.stretch(outside, steel, Vector3(LANDING.end.x - 0.1, FLOOR, edge), Vector3(LANDING.position.x, FLOOR, edge))
+	_solid(Vector3(LANDING.size.x, 1.0, 0.05), Vector3(middle.x, FLOOR + 0.5, edge))
 	# Abstreifgitter, Vordach mit Lampe, Schild
 	var wall := PORCH.position.x - 0.1
 	outside.box(Geo.material(Color(0.08, 0.08, 0.085), 0.8), Vector3(0.8, 0.012, 1.0), Vector3(wall - 0.55, FLOOR + 0.004, FRONT_DOOR))
@@ -722,10 +742,11 @@ func _build_stairs() -> void:
 	var cover := Geo.new()
 	var dark := Geo.material(Color(0.16, 0.17, 0.18), 0.4, 0.6)
 	var glow := Geo.material(Color(1.0, 0.9, 0.7), 0.4, 0.0, 2.5)
-	cover.box(dark, Vector3(1.75, 0.08, 2.3), Vector3(wall - 0.88, FLOOR + 2.65, FRONT_DOOR), Vector3.ZERO, 0.015)
+	var above := COVER.get_center()
+	cover.box(dark, Vector3(COVER.size.x, 0.08, COVER.size.y), Vector3(above.x, FLOOR + 2.65, above.y), Vector3.ZERO, 0.015)
 	cover.box(glow, Vector3(0.12, 0.02, 0.9), Vector3(wall - 0.4, FLOOR + 2.6, FRONT_DOOR))
-	for z: float in [-1.0, 1.0]:
-		cover.rod(dark, 0.018, Vector3(wall - 1.6, FLOOR + 2.65, FRONT_DOOR + z), Vector3(wall, FLOOR + 3.1, FRONT_DOOR + z), 6)
+	for z: float in [COVER.position.y + 0.15, COVER.end.y - 0.15]:
+		cover.rod(dark, 0.018, Vector3(wall - 1.6, FLOOR + 2.65, z), Vector3(wall, FLOOR + 3.1, z), 6)
 	cover.box(Geo.paint(Site.color("sign")), Vector3(0.03, 0.42, 1.7), Vector3(wall - 0.015, FLOOR + 2.36, FRONT_DOOR))
 	_fade(cover.instance(self, "Cover"), Layers.OUTDOOR)
 	var label := Geo.sign_text(self, "EINGANG", Vector3(wall - 0.035, FLOOR + 2.36, FRONT_DOOR), Lettering.GATE, Color.WHITE, -90.0)

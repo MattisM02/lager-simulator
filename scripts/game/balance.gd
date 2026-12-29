@@ -982,6 +982,27 @@ const DAY_MORNING := 45.0
 const DAY_FIRST_ORDER := 4.0
 ## Taste so lange halten, um den Weg am Morgen oder zum Auto zu überspringen.
 const DAY_SKIP := 0.7
+
+# --- Rundgang mit Matze (scripts/day/tutorial.gd) ---
+
+## Hauptschalter: Führt er im ersten neuen Spiel durchs Lager?
+const TUTORIAL := true
+## Schwerpunkt am ersten Tag; die Ansage entfällt, solange er führt.
+const TUTORIAL_FOCUS := &"sorgfalt"
+## Stellt er für den ersten Auftrag eine fast fertige Palette hin? So bleibt es bei einem Griff.
+const TUTORIAL_HELP := true
+## Sein Tempo in m/s: gemütlich vorneweg, wenn man ihm auf den Fersen ist (schneller als der Spieler geht), und wenn man ihn überholt hat.
+const TUTORIAL_PACE: Array[float] = [2.2, 5.2, 3.9]
+## Bei so vielen Metern Abstand geht er am schnellsten und ab so vielen gemütlich. So bleibt er vor einem und nie im Bild kleben.
+const TUTORIAL_LEAD := Vector2(2.6, 5.0)
+## So weit lässt er einen zurückfallen, bevor er stehen bleibt, und so nah muss man dann wieder heran sein.
+const TUTORIAL_GAP := Vector2(9.0, 6.0)
+## Sekunden ohne Fortschritt bis zum ersten Meckern, dann jedes Mal um so viel länger, höchstens so lang.
+const TUTORIAL_PATIENCE := Vector3(11.0, 1.35, 40.0)
+## Ab so vielen Metern ruft er einen zurück.
+const TUTORIAL_FAR := 20.0
+## Jeden wievielten Tag er später in der Kantine sitzt.
+const TUTORIAL_VISITS := 3
 ## In die Planung von oben kommt man nur aus der Halle. So weit (m) um sie herum zählt noch dazu, im Norden der Ladehof.
 const PLAN_ONLY_IN_HALL := true
 const PLAN_AROUND := 2.5

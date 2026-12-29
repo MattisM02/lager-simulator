@@ -967,6 +967,11 @@ func stack_at_hand() -> Pallet:
 	return stacker.pallet if stacker.visible and is_instance_valid(stacker.pallet) else _stack_in_reach()
 
 
+## Hebt kurz die Hand, wenn sie frei ist.
+func greet() -> void:
+	_avatar.greet()
+
+
 func _stack_in_reach() -> Pallet:
 	var best: Pallet = null
 	for pallet: Pallet in Pallet.near(get_tree(), global_position, NEAR + 0.6) + _carried_pallets():

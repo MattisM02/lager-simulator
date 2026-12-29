@@ -196,6 +196,10 @@ Arbeitstag: `scripts/day/` (`day.gd` Ablauf, `entrance.gd` Gebäude, `rooms.gd` 
 Anzeige in `scripts/ui/day_view.gd` und `meeting_view.gd`. Eine neue Ansage ist eine Zeile in `briefing.gd` (FOCUS), ein neuer Tag eine in `variety.gd` (DAYS), ein neuer Aushang eine in `pinboard.gd` (NOTES), ein Vorfall eine in `incidents.gd` (LIST), eine Gelegenheit unterwegs eine in `drive.gd` (CHANCES);
 Zeiten in `balance.gd` unter „Arbeitstag". Ganze Tage spielt `tools/play_day.gd`, Bilder der Räume macht `tools/day_pictures.gd`, eine Aufnahme aller Raumgeräusche samt Heimfahrt `tools/day_sounds.gd`.
 
+Rundgang mit Matze (erster Tag): `scripts/day/tutorial.gd` hat die Schritte als Tabelle (`STEPS`: wo er steht, worauf er zeigt, wann es weitergeht), `scripts/staff/matze_lines.gd` alle Sätze, `scripts/staff/matze.gd` Aussehen, Sprechblase und Gang. Hauptschalter, Tempo und Geduld: `TUTORIAL*` in `balance.gd`. Er kommt von selbst nur im ersten neuen Spiel (Einstellung `rundgang`), sonst über das Pausemenü. Durchspielen: `tools/play_tutorial.gd`, Bilder der Figur: `tools/matze_show.gd`.
+
+Keni auf der Bank vor dem Eingang: `scripts/staff/keni.gd` (Aussehen in `LOOK`, Bank, Aschenbecher, Zigarette, Gruß), Podest und Stufen in `entrance.gd` (`LANDING`, `FLIGHT`). Er ist ein `Usable` wie Hahn und Lichtschalter, darum sehen Mitspieler sein Nicken. Bilder: `tools/keni_show.gd`.
+
 Wozu ins Büro: Nur am Funkgerät lässt sich die Ansage noch einmal am Tag ändern (`Day.change_focus()`; das neue Ziel zählt ab dann und verlangt so viel, wie vom Tag übrig ist). Auf dem Sideboard steht je Meilenstein ein Stück, das mit der Stufe wächst; E öffnet die Meilensteine. Beides ist freiwillig.
 
 Das Licht folgt der Uhr: `Day` setzt jedes Bild `weather.daylight.minutes`.

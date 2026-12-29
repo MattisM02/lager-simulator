@@ -28,6 +28,10 @@ var _step := {}
 var _shown := 0.0
 
 
+## Sprechblase, die gerade zu lesen ist, im Bild.
+var bubble := Rect2()
+
+
 func _init(pictures: Dictionary) -> void:
 	_pictures = pictures
 	set_anchors_preset(PRESET_FULL_RECT)
@@ -149,6 +153,8 @@ func tick(delta: float, player: Player, wanted: bool, avoid: Array[Control]) -> 
 	for other in avoid:
 		if other.visible:
 			taken.append(other.get_rect().grow(8))
+	if bubble.has_area():
+		taken.append(bubble.grow(8))
 	if player.vehicle and player.rig.is_first_person():
 		taken.append_array(player.vehicle.panel_rects(camera))
 	var free := PlanMarks.free_spot(Rect2(straight - half, _sign.size), Rect2(low - half, high - low + _sign.size), taken)

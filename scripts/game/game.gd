@@ -276,6 +276,8 @@ func _ready() -> void:
 	if _keeps_save():
 		if fresh_start:
 			day.arrive()
+			if Balance.TUTORIAL and progress.site == 0 and Settings.value(&"rundgang") == 0:
+				day.tour.start()
 		else:
 			day.resume()
 	quirk_watch = QuirkWatch.new(self)
