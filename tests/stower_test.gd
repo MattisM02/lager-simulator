@@ -42,6 +42,9 @@ func test_he_is_for_sale_at_his_level() -> void:
 	await _start(false)
 	var data: Dictionary = Balance.UPGRADES[&"einlagerer"]
 	_game.money = data.base
+	_game.progress.level = data.level
+	check(not _game.buy_upgrade(&"einlagerer"), "Ohne Einkäufer zu haben")
+	_game.progress.add(&"einkaeufer")
 	_game.progress.level = data.level - 1
 	check(not _game.buy_upgrade(&"einlagerer"), "Zu früh zu haben")
 	_game.progress.level = data.level
@@ -219,6 +222,19 @@ func test_the_crew_may_use_up_his_load() -> void:
 	await physics_frames(2)
 	_game._spawn_inbound(&"gurken", 9)
 	check(await _until(func() -> bool: return _game.progress.stat(&"stowed") == 1), "Danach geht es nicht weiter")
+
+
+## Ist sie weg, bevor er da ist, lässt er es und macht mit der nächsten weiter. So geschehen im Botlauf.
+func test_a_pallet_may_vanish_on_his_way() -> void:
+	await _start()
+	for phase: int in [Stower.Step.DRIVE, Stower.Step.LIFT, Stower.Step.SLIDE]:
+		var pallet := _game._spawn_inbound(&"aepfel", 7)
+		check(await _until(func() -> bool: return _game.stower._pallet == pallet and _game.stower._steps and _game.stower._steps[0][0] == phase and _game.stower.cargo().is_empty(), MINUTE), "Er kommt nicht")
+		pallet.free()
+		await physics_frames(5)
+		check(_game.stower.cargo().is_empty(), "Er hat nichts auf der Gabel")
+	var next := _game._spawn_inbound(&"gurken", 9)
+	check(await _until(func() -> bool: return next.rack != null), "Danach geht es nicht weiter")
 
 
 ## Beim Gast entscheidet er nichts, er zeigt nur, was der Host schickt.

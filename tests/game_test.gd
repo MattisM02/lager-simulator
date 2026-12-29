@@ -4121,9 +4121,11 @@ func test_whole_conveyor_carries_more_crates_with_every_step() -> void:
 	var belt: Conveyor = _game.get_node("Conveyor")
 	_game.progress.level = Balance.UPGRADES[&"bahn"].level
 	_game.money = 1000000
-	check(not _game.buy_upgrade(&"bahn"), "Förderbahn ohne Einkäufer")
+	check(not _game.buy_upgrade(&"bahn"), "Förderbahn ohne Einkäufer und Einlagerer")
 	check(belt.find_children("*", "GeometryInstance3D", true, false).is_empty(), "Bahn hängt schon")
 	_game.progress.add(&"einkaeufer")
+	check(not _game.buy_upgrade(&"bahn"), "Förderbahn ohne Einlagerer")
+	_game.progress.add(&"einlagerer")
 	check(_game.buy_upgrade(&"bahn") and _game.buy_upgrade(&"bahn"), "Förderbahn abgelehnt")
 	await _frames(3)
 	var count := func() -> int:
@@ -6543,7 +6545,7 @@ func test_hud_level_banner_names_only_what_is_new() -> void:
 	await _start()
 	var progress := _game.progress
 	var notices := (_game.get_node("Hud") as Hud)._notices
-	progress.owned = {&"personal": 1, &"einkaeufer": 1}
+	progress.owned = {&"personal": 1, &"einkaeufer": 1, &"einlagerer": 1}
 	progress.level = 3
 	notices.show_level(3, progress)
 	await _frames(3)

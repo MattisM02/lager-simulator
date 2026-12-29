@@ -299,7 +299,8 @@ func _tell_full(full: bool) -> void:
 func _work(delta: float) -> void:
 	var step := _steps[0]
 	# Bis er sie auf der Gabel hat, kann sie jeder nehmen: Dann lässt er sie.
-	if _pallet and not cargo() and _steps.any(func(one: Array) -> bool: return one[0] == Step.GRAB):
+	# Nach dem GRAB fragen, nicht nach _pallet: Eine inzwischen gelöschte gälte dort als keine.
+	if _steps.any(func(one: Array) -> bool: return one[0] == Step.GRAB):
 		if not is_instance_valid(_pallet) or not _pallet.is_in_group("pallets") or not _pallet.brings_bonus() or is_needed(_pallet):
 			_give_up()
 			return

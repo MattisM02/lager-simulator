@@ -35,6 +35,8 @@ var _stored := 0
 var _stowed := 0
 ## Zum Vergleich: Der Bot kauft den Einlagerer nicht.
 var _alone := false
+## "ab=1.6": beginnt mit dem Ausbau, den die Rechnung nach so vielen Stunden hat, und genug Geld. Er zieht dann nicht um.
+var _from := 0.0
 ## "gerechnet": Packen und Einlagern dauern so lange wie in tools/curve_model.gd, statt dass er es wirklich tut.
 ## Halle, Personal, Lkw, Ware und Arbeitstage sind trotzdem die echten.
 var _by_sum := false
@@ -60,13 +62,23 @@ func _run() -> void:
 			_seed = int(arg.get_slice("=", 1))
 		elif arg == "gerechnet":
 			_by_sum = true
+		elif arg.begins_with("ab="):
+			_from = float(arg.get_slice("=", 1))
 		elif arg == "ohne_einlagerer":
 			_alone = true
 		elif arg.begins_with("typ="):
 			_kind = StringName(arg.get_slice("=", 1))
 	_type = TYPES[_kind]
 	_means_of = Model.PLAYERS[_kind]
-	await _open({})
+	var start := {}
+	if _from > 0.0:
+		var model := Model.new(_kind, _seed)
+		model.run(_from)
+		model.progress.owned.erase(&"einlagerer")
+		start = model.progress.to_save()
+	await _open(start)
+	if _from > 0.0:
+		_game.money = int(Balance.UPGRADES[&"einlagerer"].base) * 10
 	while _clock < hours * 3600.0 * 60.0:
 		_clock += 1
 		if _clock % 60 == 0 and _game.day.is_working() and not _game.day.is_over():
@@ -85,7 +97,7 @@ func _run() -> void:
 		if _clock % 60 == 0 and _game.day.is_working():
 			_order_goods()
 			_shop()
-			if Model.wants_to_move(_game.progress) and _player.carried.is_empty():
+			if _from == 0.0 and Model.wants_to_move(_game.progress) and _player.carried.is_empty():
 				await _move_on()
 		await physics_frame
 	_release()
