@@ -82,10 +82,19 @@ var pieces: Array[Piece] = []
 
 ## Die ersten Paletten verzeihen mehr; das Spiel setzt es.
 static var easy := false
+## Zeile aus Balance.STACK_RULES. Eine Einstellung im Menü müsste nur das hier setzen.
+static var mode := Balance.STACK_MODE
+## In diesem Faden entsteht gerade ein Auftrag. Er muss nach den strengen Regeln aufgehen: Bis er dran ist, gelten sie vielleicht.
+static var _mixes := -1
 
 
 static func rules() -> Dictionary:
-	return Balance.STACK_RULES[&"leicht" if easy else Balance.STACK_MODE]
+	return Balance.STACK_RULES[&"leicht"] if easy and OS.get_thread_caller_id() != _mixes else strict()
+
+
+## Die eingestellte Schwierigkeit, auch solange die ersten Paletten noch leicht gehen.
+static func strict() -> Dictionary:
+	return Balance.STACK_RULES[mode]
 
 
 ## Schlägt alle Formen einmal nach. Danach darf auch ein anderer Faden rechnen.
@@ -412,7 +421,7 @@ static func _overlap(a: Rect2, b: Rect2) -> float:
 ## corner: Von dieser Ecke aus füllt es sich, 0 bis 3.
 func place(good: StringName, count: int, hurt_packs := 0, lines := {}, corner := 0) -> Piece:
 	if lines:
-		var next: Piece = plan_rest(lines).get("next")
+		var next: Piece = plan_rest(lines, true).get("next")
 		if next and next.good == good:
 			var piece := Piece.new(good, count)
 			piece.turned = next.turned
@@ -477,7 +486,9 @@ func takes_rest(lines: Dictionary) -> bool:
 
 ## So geht der Auftrag auf: {stack: fertiger Stapel, next: der nächste neue Griff}, leer, wenn es so nicht geht.
 ## Dieselbe Reihenfolge wie im Wegweiser: das Schwerste zuerst, angebrochene Griffe vor neuen.
-func plan_rest(lines: Dictionary) -> Dictionary:
+## firm sucht weiter, solange etwas wackelt, und nimmt notfalls das erste, das hält.
+func plan_rest(lines: Dictionary, firm := false) -> Dictionary:
+	var spare := {}
 	# Wer in einer anderen Ecke angefangen hat, kommt vielleicht nur von dort aus hin.
 	for corner in CORNERS.size():
 		var plan := copy()
@@ -503,8 +514,11 @@ func plan_rest(lines: Dictionary) -> Dictionary:
 			if not fits:
 				break
 		if fits and plan.pieces.all(func(piece: Piece) -> bool: return piece.risk < 1.0):
-			return {"stack": plan, "next": next}
-	return {}
+			if not firm or plan.pieces.all(func(piece: Piece) -> bool: return piece.risk < 0.5):
+				return {"stack": plan, "next": next}
+			if spare.is_empty():
+				spare = {"stack": plan, "next": next}
+	return spare
 
 
 ## Mitten aller Plätze, die ein Stein im Raster haben kann.
@@ -590,6 +604,7 @@ static func _tiled(grips: Array) -> Stack:
 static func invent(pool: Array[StringName], stage: Dictionary, rng: RandomNumberGenerator, sure := &"") -> Dictionary:
 	# Aus jeder Form gleich viele, sonst sind es fast nur Viertel.
 	var by_shape := TILES.map(func(tile: Vector2i) -> Array: return pool.filter(func(good: StringName) -> bool: return shape(good).tile == tile))
+	_mixes = OS.get_thread_caller_id()
 	for attempt in INVENT_TRIES:
 		var some := {}
 		for each: Array in by_shape:
@@ -605,7 +620,9 @@ static func invent(pool: Array[StringName], stage: Dictionary, rng: RandomNumber
 			continue
 		# Es muss auch aufgehen, wenn man einfach immer die tiefste Lücke füllt: Kein Auftrag ist eine Falle.
 		if Stack.new().takes_rest(lines):
+			_mixes = -1
 			return lines
+	_mixes = -1
 	return {}
 
 
@@ -684,7 +701,7 @@ static func _bears_more(columns: Array, spot: Vector3, good: StringName, layers:
 	var more: float = Packs.CATALOG[good].weight * layers * cells(good).x * cells(good).z / (tile.x * tile.y)
 	for field: int in _fields(spot, tile):
 		for below: Array in columns[field]:
-			if below[0] + more > below[1] * Balance.STACK_RULES[&"normal"].load_warning * 0.8:
+			if below[0] + more > below[1] * strict().load_warning * 0.8:
 				return false
 	return true
 

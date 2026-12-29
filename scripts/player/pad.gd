@@ -211,11 +211,13 @@ func _on_tile() -> bool:
 
 ## Zur zuletzt gewählten Kachel oder von dort way Kacheln weiter.
 func _to_tiles(way: int) -> void:
-	var row := _bar().tiles()
-	row.sort_custom(func(a: Control, b: Control) -> bool: return a.global_position.x < b.global_position.x)
+	var row := _bar().in_order()
 	if not _on_tile():
 		_from = get_viewport().get_mouse_position()
 	_tile = row[clampi(row.find(_tile) + way, 0, row.size() - 1)]
+	# Waren rollen herein, wenn sie noch außerhalb liegen; erst danach stimmt ihr Ort.
+	if _bar().bring(_tile):
+		await get_tree().process_frame
 	_point(_tile.get_global_rect().get_center())
 
 

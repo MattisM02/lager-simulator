@@ -80,7 +80,7 @@ func _process(delta: float) -> void:
 		_left = Stack.rules().delay
 	_left -= delta
 	_over = _over + delta if swing >= 1.0 else 0.0
-	if _left <= 0.0 or _over >= Balance.SWING_RESCUE:
+	if _left <= 0.0 or _over >= Stack.rules().rescue:
 		_left = INF
 		_over = 0.0
 		_mark.hide()

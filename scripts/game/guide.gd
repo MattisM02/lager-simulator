@@ -12,6 +12,8 @@ const GET_OFF := 5.0
 const AT_PALLET := 2.2
 
 ## Das zuletzt gezeigte Fach. Sonst spränge das Ziel beim Fahren ständig zwischen gleich nahen hin und her.
+static var _counted := []
+static var _short := &""
 static var _aimed := Vector3.INF
 static var _rest_task := -1
 static var _rest_key := []
@@ -66,6 +68,10 @@ static func next_step(game: Game) -> Dictionary:
 	if open.is_empty():
 		return _store(game)
 	var carrier := _carrier(player)
+	# Was fehlt, wird zuerst bestellt: Es kommt, während man das Übrige holt.
+	var ahead := _order_ahead(game, Order.best_for(open, carrier.load_pallet if carrier else null, player.carried))
+	if ahead:
+		return ahead
 	if carrier == null:
 		# Auf dem Stapler liegt Einlagern näher als Packen.
 		if player.vehicle is Forklift:
@@ -165,6 +171,8 @@ static func next_step(game: Game) -> Dictionary:
 			return aside
 		return _step(Words.of("Packungen auf den %s stellen" if order.is_stacked() else "Kisten auf den %s stellen") % Words.inside(carrier.title), pallet.global_position, 1.0, &"", &"abstellen")
 	if where:
+		if order.is_stacked() and _too_far(player, carrier, where, ceili(float(missing) / Goods.grip(fetch))):
+			return _step(Words.of("Weiter weg: %s mitnehmen") % Words.inside(carrier.title), carrier.global_position, 1.2, &"", _sign_of(carrier))
 		return _on_foot(_step(Words.of("%d× %s holen") % [missing, Goods.title(fetch)], where.global_position, 1.0, fetch, &"", "%d×" % missing), player)
 	var high := game.sources_of(fetch)
 	if not high.is_empty():
@@ -176,9 +184,47 @@ static func next_step(game: Game) -> Dictionary:
 		var waiting := _nearest(player, player.get_tree().get_nodes_in_group("pallets").filter(func(each: Pallet) -> bool: return each.fresh and each.rack == null))
 		if waiting:
 			return _step("Wareneingang voll: erst einlagern", waiting.global_position, 1.2, &"", &"fach", "voll")
-	var order_more := _step(Words.of("%s fehlen: in der Planung bestellen") % Goods.title(fetch), Vector3.INF, 0.0, fetch, &"", "bestellen")
-	order_more["key"] = "Tab"
-	return order_more
+	return _order_more(fetch)
+
+
+static func _order_more(good: StringName) -> Dictionary:
+	var step := _step(Words.of("%s fehlen: in der Planung bestellen") % Goods.title(good), Vector3.INF, 0.0, good, &"", "bestellen")
+	step["key"] = "Tab"
+	return step
+
+
+## Fehlt dem Auftrag eine Ware ganz oder zum Teil und lässt sie sich gerade bestellen? Sonst leer.
+## Nachgezählt wird viermal in der Sekunde.
+static func _order_ahead(game: Game, order: Order) -> Dictionary:
+	if order == null or not order.is_stacked():
+		return {}
+	var now := [order, Engine.get_physics_frames() / 15]
+	if now != _counted:
+		_counted = now
+		_short = _missing(game, order)
+	return _order_more(_short) if _short != &"" and not game.is_on_the_way(_short) else {}
+
+
+static func _missing(game: Game, order: Order) -> StringName:
+	if game.free_inbound_slots().is_empty():
+		return &""
+	var there := game.stock()
+	for heap: Node3D in game.get_tree().get_nodes_in_group("lying"):
+		if heap is Fallen and not heap.broken:
+			there[heap.good] = there.get(heap.good, 0) + heap.count
+	for good in Stack.in_order(order.lines):
+		if there.get(good, 0) + game.player.carried.count(good) + game.crates_coming(good) < order.lines[good] and game.money >= game.delivery_price(good):
+			return good
+	return &""
+
+
+## Lohnt es sich, das Fahrzeug erst nachzuholen? Nur mit leeren Händen und wenn man sonst mehrmals weit liefe.
+static func _too_far(player: Player, carrier: Vehicle, where: Pallet, grips: int) -> bool:
+	if player.vehicle or player.carried:
+		return false
+	var way := carrier.load_pallet.global_position.distance_to(where.global_position)
+	var trips := ceili(float(grips) / (player.max_carried * Balance.CARRIED_GRIPS / Player.MAX_CARRIED))
+	return way > Balance.RIDE_FROM and way * trips > Balance.RIDE_WORTH
 
 
 ## Merkt sich die letzte Antwort: Der Wegweiser fragt in jedem Bild, gerechnet wird nur, wenn sich etwas geändert hat.

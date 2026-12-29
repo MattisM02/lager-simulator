@@ -91,8 +91,8 @@ msgstr "E  Throw away"
 msgid "put_down  %s abstellen"
 msgstr "put_down  Put down %s"
 
-msgid "E  Bruch einsammeln"
-msgstr "E  Pick up breakage"
+msgid "E  %s einsammeln   ·   kaputt"
+msgstr "E  Collect %s   ·   broken"
 
 msgid "F  Einlagern"
 msgstr "F  Store"

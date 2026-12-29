@@ -246,7 +246,7 @@ func _walk(step: Dictionary) -> void:
 		return
 	_idle = 0
 	_gets_on -= 1
-	if _gets_on > 0 and tr("%s fahren").trim_prefix("%s") in _player.prompt():
+	if _gets_on > 0 and tr("%s fahren") % "BT" in _player.prompt():
 		_gets_on = 0
 		_tap("X" if _pad else "E", 3)
 		return
@@ -332,7 +332,7 @@ func _stack(step: Dictionary) -> void:
 	else:
 		_wait += 10
 	var ghost := _player.stacker
-	if ghost.pallet == pallet and _wait > 6 and (ghost.piece.at.distance_to(goal.at) < 0.06 or _tries > 6) and (ghost.verdict.state == Stack.GOOD or _tries > 12 and ghost.can_put()) and _strong():
+	if ghost.pallet == pallet and _wait > 6 and (ghost.piece.at.distance_to(goal.at) < 0.06 or _tries > 6) and (ghost.verdict.state == Stack.GOOD or (_state_of(pallet, goal) != Stack.GOOD or _tries > 12) and ghost.can_put()) and _strong():
 		_wait = 0
 		_tries = 0
 		_tap(_hud._prompt_key.text, 3)
@@ -348,6 +348,11 @@ func _next_place(pallet: Pallet, good: StringName) -> Stack.Piece:
 	var stack := pallet.stack.copy() if pallet.stack else Stack.new()
 	var order := Order.best_for(_game.orders, pallet, _player.carried)
 	return stack.place(good, mini(_player.carried.count(good), Stack.grip(good)), 0, order.lines if order and order.is_stacked() else {})
+
+
+## Der Plan kennt manchmal nur noch einen wackligen Platz. Dann wartet man dort nicht auf Grün.
+func _state_of(pallet: Pallet, goal: Stack.Piece) -> int:
+	return (pallet.stack if pallet.stack else Stack.new()).check(goal).state
 
 
 ## Sucht mit dem Blick, bis die Vorschau dort läge, wie man es mit der Maus täte. INF, wenn der Platz verdeckt ist.

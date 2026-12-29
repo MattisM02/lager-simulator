@@ -210,7 +210,7 @@ func _ready() -> void:
 		arrived = progress.site > 0
 	var called: Array = _saved.get("call", [-1, true])
 	_saved = {}
-	Stack.easy = progress.stats[&"stacked"] < Balance.EASY_STACKS
+	Stack.easy = progress.stats[&"stacked"] < Stack.strict().first
 	add_child(_wing)
 	marks = PlanMarks.new(self)
 	add_child(marks)
@@ -1008,7 +1008,7 @@ func _settle_order(order: Order, at: Vector3, by_hand: bool) -> void:
 		progress.extend_streak()
 		if order.is_stacked():
 			progress.stats[&"stacked"] += 1
-			Stack.easy = progress.stats[&"stacked"] < Balance.EASY_STACKS
+			Stack.easy = progress.stats[&"stacked"] < Stack.strict().first
 	var amount := reward_for(order, by_hand)
 	# Vor der Zahlung: Die kann eine Stufe bringen, und die hebt den Lohn schon wieder.
 	var steps := receipt_steps(order, amount)
@@ -1761,6 +1761,7 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 		out += Vector3(piece.at.x, 0, piece.at.z)
 	var angle := atan2(out.x, out.z) if out.length() > 0.05 else PI / 2
 	var shards := false
+	var wet := Balance.SPILL_FALL
 	for i in pieces.size():
 		var piece := pieces[i]
 		for n in piece.count:
@@ -1779,7 +1780,7 @@ func scatter(pallet: Pallet, pieces: Array[Stack.Piece]) -> void:
 		if broken > 0:
 			# Ein Rest je Griff ist gut zu greifen, der Inhalt läuft aus.
 			Fallen.drop(self, piece.good, 1, 1, at + Vector3(0.3, 0, 0.25), places.slice(0, 1), true)
-			Breakage.pour(at, piece.good, broken, (at - pallet.global_position).normalized(), not shards and Breakage.is_glass(piece.good))
+			wet -= Breakage.pour(at, piece.good, broken, (at - pallet.global_position).normalized(), not shards and Breakage.is_glass(piece.good), wet)
 			shards = shards or Breakage.is_glass(piece.good)
 			_replace(piece.good)
 	Dust.puff(self, pallet.global_position, Vector2(1.6, 2.0), pallet.global_rotation.y, 0.7)

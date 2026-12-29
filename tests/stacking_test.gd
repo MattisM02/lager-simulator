@@ -17,6 +17,7 @@ func _start() -> void:
 func clean_up() -> void:
 	Goods.level = 1
 	Stack.easy = false
+	Stack.mode = Balance.STACK_MODE
 	Breakage.last = []
 	await super()
 
@@ -536,13 +537,13 @@ func test_packs_lie_in_racks_and_fruit_on_the_floor() -> void:
 
 func test_first_stacks_use_the_easy_rules() -> void:
 	await _start()
-	for number in Balance.EASY_STACKS + 1:
+	for number in Stack.strict().first + 1:
 		check(_game.progress.stat(&"stacked") == number, "%d Stapel gezählt" % _game.progress.stat(&"stacked"))
-		Stack.easy = number < Balance.EASY_STACKS
+		Stack.easy = number < Stack.strict().first
 		_shelf_order()
 		var order := _game.orders[0]
 		_game._settle_order(order, Vector3.ZERO, true)
-		check(Stack.easy == (number + 1 < Balance.EASY_STACKS), "Nach %d Stapeln leicht: %s" % [number + 1, Stack.easy])
+		check(Stack.easy == (number + 1 < Stack.strict().first), "Nach %d Stapeln leicht: %s" % [number + 1, Stack.easy])
 
 
 # --- Personal, Spielstand ---
@@ -682,6 +683,95 @@ func test_plan_bar_rolls_through_the_whole_assortment() -> void:
 		await physics_frames(2)
 		var tile := bar._goods[good] as Control
 		check(window.grow(1.0).encloses(tile.get_global_rect()), "%s lässt sich nicht herbeirollen" % good)
+
+
+## Mit dem Steuerkreuz kommt man an jede Ware, auch an die weit rechts, und wieder zurück.
+func test_the_pad_reaches_every_good_in_the_plan() -> void:
+	await _start()
+	Goods.level = 20
+	_game.progress.changed.emit()
+	_player.rig.toggle_plan()
+	await physics_frames(60)
+	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
+	var pad: Pad = _game.find_children("*", "Pad", true, false)[0]
+	var row := bar.in_order()
+	var window := bar._roll.get_global_rect()
+	pad._to_tiles(0)
+	for i in range(1, row.size()):
+		pad._to_tiles(1)
+		await physics_frames(2)
+		check(pad._tile == row[i], "Schritt %d landet woanders" % i)
+		if pad._tile in bar._goods.values():
+			check(window.grow(1.0).encloses(pad._tile.get_global_rect()), "Ware %d liegt außerhalb" % i)
+			check(window.has_point(pad._pointer), "Zeiger neben der Ware %d" % i)
+	for i in row.size():
+		pad._to_tiles(-1)
+		await physics_frames(2)
+	check(pad._tile == row[0] and pad._tile.get_global_rect().has_point(pad._pointer), "Kommt nicht zurück")
+
+
+## Die Hände liegen seitlich an dem, was man trägt, ob schmal oder breit, auch wenn es zum Setzen tiefer hängt.
+func test_hands_hold_the_pack_by_its_sides() -> void:
+	await _start()
+	for good: StringName in [&"toilettenpapier", &"mehl", &"nudelsosse", &"rotwein", &"toastbrot"]:
+		if not Packs.CATALOG.has(good):
+			continue
+		_player.carry(range(Goods.grip(good)).map(func(_i: int) -> StringName: return good))
+		await physics_frames(60)
+		var width := _player._held_box.size.x
+		var hands := _player._avatar._carry_hands
+		check(absf(hands[0].global_position.distance_to(hands[1].global_position) - width) < 0.02, "%s ist %.2f breit, Hände %.2f auseinander" % [good, width, hands[0].global_position.distance_to(hands[1].global_position)])
+
+
+## Leicht verzeiht mehr als normal, normal mehr als schwer, und auch schwer geht jeder Auftrag auf.
+func test_three_levels_of_difficulty() -> void:
+	var rows: Array = [&"leicht", &"normal", &"schwer"].map(func(name: StringName) -> Dictionary: return Balance.STACK_RULES[name])
+	for i in 2:
+		for name: String in ["snap", "overhang", "level_gap", "bears", "load_warning", "delay", "topple", "assist", "rescue", "first"]:
+			check(rows[i][name] >= rows[i + 1][name], "%s: Zeile %d ist strenger als die nächste" % [name, i])
+		for name: String in ["least_support", "ride", "level"]:
+			check(rows[i][name] <= rows[i + 1][name], "%s: Zeile %d ist strenger als die nächste" % [name, i])
+	var rng := RandomNumberGenerator.new()
+	Goods.level = 12
+	for mode: StringName in [&"leicht", &"schwer"]:
+		Stack.mode = mode
+		for chance in 4:
+			rng.seed = chance
+			# Auch was während der leichten ersten Paletten entsteht, muss danach noch aufgehen.
+			Stack.easy = true
+			var lines := Stack.invent(_packs(), Order.stage_for(_packs().size()), rng)
+			Stack.easy = false
+			check(not lines.is_empty() and Stack.new().takes_rest(lines), "%s %d: geht nicht auf: %s" % [mode, chance, lines])
+
+
+## Fehlt einem Auftrag etwas, wird es zuerst bestellt: Es kommt, während man das Übrige holt.
+func test_the_guide_orders_what_is_short_first() -> void:
+	await _start()
+	_shelf_order({&"rotwein": 10, &"penne": 24})
+	for pallet: Pallet in _group("pallets"):
+		if pallet.contents().has(&"penne"):
+			pallet.fill([])
+	await physics_frames(20)
+	var step := Guide.next_step(_game)
+	check(step.good == &"penne" and step.get("key", "") == "Tab", "Bestellt nicht zuerst: %s" % step)
+	_game.order_goods(&"penne")
+	await physics_frames(20)
+	step = Guide.next_step(_game)
+	check(step.good == &"rotwein", "Danach nicht zum Schweren: %s" % step)
+
+
+## Ein Sturz macht eine Lache, keinen See.
+func test_a_collapse_spills_a_bounded_amount() -> void:
+	await _start()
+	var pallet := _shelf_order({&"rotwein": Stack.grip(&"rotwein") * 6})
+	for x: float in [-0.4, 0.0, 0.4]:
+		for z: float in [-0.3, 0.3]:
+			pallet.put_piece(_piece(&"rotwein", x, z))
+	var liters := [0.0]
+	Spills._here.spilled.connect(func(_at: Vector3, _kind: StringName, much: float) -> void: liters[0] += much)
+	pallet.collapse(null)
+	await physics_frames(5)
+	check(liters[0] <= Balance.SPILL_FALL + 0.01, "%.1f l ausgelaufen" % liters[0])
 
 
 ## Der ganze Ablauf mit echten Tasten: Weinkartons stürzen, Heiles aufheben, Bruch und Scherben weg, Lache aufsaugen,

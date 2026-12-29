@@ -294,6 +294,14 @@ func _open_needed() -> void:
 				return
 
 
+## Rollt eine Ware ganz ins Bild. Wahr, wenn sich dafür etwas bewegt hat.
+func bring(tile: Control) -> bool:
+	var before := _roll.scroll_horizontal
+	if tile in _goods.values():
+		_roll.ensure_control_visible(tile)
+	return _roll.scroll_horizontal != before
+
+
 func show_good(good: StringName) -> void:
 	# Neue Kacheln haben erst nach dem nächsten Bild ihren Platz.
 	await get_tree().process_frame

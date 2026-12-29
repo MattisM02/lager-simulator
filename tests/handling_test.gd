@@ -760,7 +760,7 @@ func test_handling_broken_things_need_a_bin() -> void:
 	_scrap(FREE + Vector3(0, 0, -1.2), Assist.SACK + 3)
 	_look_at(_lying()[0].grip_point())
 	await physics_frames(2)
-	check(_player.prompt() == "E  Bruch einsammeln", _player.prompt())
+	check(_player.prompt() == "E  %s einsammeln   ·   kaputt" % Goods.title(_lying()[0].good), _player.prompt())
 	await _hold([KEY_E], 60)
 	check(_player.tidy.scraps.size() == 1, "gehalten: %d im Sack" % _player.tidy.scraps.size())
 	for i in Assist.SACK + 1:

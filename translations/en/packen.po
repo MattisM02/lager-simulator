@@ -345,3 +345,6 @@ msgstr "Bonded layers  %s"
 
 msgid "H-Milch"
 msgstr "UHT milk"
+
+msgid "Weiter weg: %s mitnehmen"
+msgstr "Further away: bring %s"
