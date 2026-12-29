@@ -4593,7 +4593,7 @@ func test_whole_grass_grows_only_on_the_lawn() -> void:
 	var bare := Tufts.bare_ground()
 	check(bare.size() <= 32, "Der Shader kennt nur 32 Flächen, es sind %d" % bare.size())
 	var covered := func(at: Vector2) -> bool: return bare.any(func(area: Rect2) -> bool: return area.has_point(at))
-	for at: Vector2 in [Vector2(0, 0), Vector2(20, 50), Vector2(0, -30), Vector2(33, 10), Wing.APPROACH.get_center(), Vector2(-33, 60), Vector2(0, 63), Vector2(0, 80), Vector2(-50, 10), Vector2(50, 20), Vector2(100, 92)]:
+	for at: Vector2 in [Vector2(0, 0), Vector2(20, 50), Vector2(0, -30), Vector2(36, 30), Vector2(30, 70), Vector2(14, 60), Wing.APPROACH.get_center(), Vector2(-33, 60), Vector2(0, 63), Vector2(0, 80), Vector2(-50, 10), Vector2(50, 20), Vector2(100, 92)]:
 		check(covered.call(at), "Gras wächst auf %s" % at)
 	for at: Vector2 in [Vector2(-27, 20), Vector2(-45, 45), Vector2(64, -25)]:
 		check(not covered.call(at), "Kein Gras auf %s" % at)
