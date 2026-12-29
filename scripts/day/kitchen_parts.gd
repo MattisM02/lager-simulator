@@ -289,8 +289,8 @@ static func counter(length: float) -> Geo:
 	for i in arms + 1:
 		var x := lerpf(-length / 2 + 0.12, length / 2 - 0.12, float(i) / arms)
 		geo.rod(mat, 0.011, Vector3(x, 1.0, 0.14), Vector3(x, 1.38, 0.2), 10)
-	geo.box(Entrance.clear_glass(), Vector3(length - 0.16, 0.3, 0.008), Vector3(0, 1.3, 0.24), Vector3(-20, 0, 0))
-	geo.box(Entrance.clear_glass(), Vector3(length - 0.16, 0.008, 0.3), Vector3(0, 1.44, 0.09))
+	geo.box(clear(Color(0.6, 0.72, 0.74, 0.1)), Vector3(length - 0.16, 0.3, 0.008), Vector3(0, 1.3, 0.24), Vector3(-20, 0, 0))
+	geo.box(clear(Color(0.6, 0.72, 0.74, 0.1)), Vector3(length - 0.16, 0.008, 0.3), Vector3(0, 1.44, 0.09))
 	geo.box(mat, Vector3(length - 0.14, 0.014, 0.014), Vector3(0, 1.44, 0.24), Vector3.ZERO, 0.003)
 	var foods := [Color(0.55, 0.3, 0.08), Color(0.22, 0.38, 0.1), Color(0.78, 0.64, 0.36), Color(0.62, 0.16, 0.06), Color(0, 0, 0, 0)]
 	var hot := mini(int((length - 1.4) / 0.46), 5)
@@ -390,7 +390,7 @@ static func vending(snacks: bool) -> Geo:
 	geo.box(dark, Vector3(0.035, 1.4, 0.03), Vector3(0.215, 1.12, front - 0.02), Vector3.ZERO, 0.004)
 	for y: float in [0.44, 1.8]:
 		geo.box(dark, Vector3(0.64, 0.05, 0.03), Vector3(-0.09, y, front - 0.02), Vector3.ZERO, 0.004)
-	geo.box(Entrance.clear_glass(), Vector3(0.58, 1.32, 0.006), Vector3(-0.09, 1.12, front - 0.016))
+	geo.box(clear(Color(0.35, 0.42, 0.44, 0.07)), Vector3(0.58, 1.32, 0.006), Vector3(-0.09, 1.12, front - 0.016))
 	geo.box(dark, Vector3(0.64, 0.24, 0.02), Vector3(-0.09, 0.3, 0.5))
 	geo.box(body, Vector3(0.64, 0.04, 0.03), Vector3(-0.09, 0.2, front - 0.02), Vector3.ZERO, 0.004)
 	for x: float in [-0.39, 0.21]:

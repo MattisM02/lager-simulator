@@ -88,6 +88,13 @@ func _corridor() -> void:
 	_plant(east - 0.3, 42.0, 1, 1.2)
 	_by._put(OfficeParts.extinguisher, west, 35.0, 90.0)
 	_picture("unfallfrei", 0.62, west, 27.6, 90.0, 1.7)
+	_picture("see", 0.62, west, 30.6, 90.0, 1.7, true)
+	_picture("berge", 0.62, west, 31.8, 90.0, 1.7, true)
+	_picture("speiseplan", 0.62, west, 38.4, 90.0, 1.7)
+	_picture("hallenplan", 0.7, west, 40.0, 90.0, 1.7, true)
+	_picture("urkunde", 0.46, west, 41.3, 90.0, 1.72, true)
+	_picture("urkunde", 0.46, west, 41.85, 90.0, 1.7, true)
+	_by._put(RoomParts.wet_sign, west + 0.35, 36.6, 70.0)
 	_picture("fluchtplan", 0.5, west, 45.2, 90.0, 1.65)
 	_picture("hausordnung", 0.66, west, 46.15, 90.0, 1.6)
 	_by._put(OfficeParts.first_aid, west, 47.1, 90.0, 1.5)
@@ -295,7 +302,7 @@ func _office() -> void:
 # --- Unter dem Büro -----------------------------------------------------------------------------
 
 
-## Offen zur Halle: zwei Ladeplätze an der Südwand, daneben die Presse und an der Ostseite das Leergut (Türme: Hall). Nichts davon steht im Weg zur Treppe.
+## Offen zur Halle und so ruhig wie sie, also ohne Schilder: zwei Ladeplätze an der Südwand, daneben die Presse und an der Ostseite das Leergut (Türme: Hall). Nichts davon steht im Weg zur Treppe.
 func _build_below() -> void:
 	_by._geo = Geo.new()
 	var south := Hall.MAX_SOUTH - 0.22
@@ -310,14 +317,11 @@ func _build_below() -> void:
 			if i == 0 or side < 0.0:
 				_by._geo.box(yellow, Vector3(0.07, 0.003, 2.2), Vector3(x - side * 0.67, 0.0025, south - 1.5))
 		_by._geo.sheet(Rooms.stain(Color(0.03, 0.03, 0.035), 0.7), Vector2(0.7, 1.1), Vector3(x + 0.1, 0.004, south - 1.4), Vector3(-90, i * 40, 0))
-	_picture("ladeplatz", 0.4, first + 0.67, south, 180.0, 2.3)
 	var press := _by._put(KitchenParts.baler, Office.EAST - 1.35, south, 180.0)
 	_by._use(StaffThings.Baler.new(), press)
 	_by._solid(press, Vector3(1.75, 2.6, 1.05))
 	_by._shade(press, 1.9, 1.5)
 	var east := Office.EAST - 0.55
-	# Am Träger, wo er über den Türmen läuft
-	_picture("leergut", 0.3, Office.EAST - 0.185, Office.NORTH + 5.0, -90.0, Office.FLOOR - 0.36)
 	for i in 2:
 		_stand(KitchenParts.bale.bind(i), east, south - 2.1 - i * 1.25, 90.0 + i * 4.0, Vector3(1.1, 0.8, 0.8), 0.001)
 	_by._put(KitchenParts.bale.bind(2), east + 0.03, south - 2.7, 87.0, 0.79)

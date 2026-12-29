@@ -324,7 +324,8 @@ func _process(_delta: float) -> void:
 		node.visible = open < 0.99
 	# Drinnen nur zeichnen, was man sehen kann: aus der Nähe, von oben oder durch die offene Wand.
 	var near := AREAS[0].merge(WING).grow(26.0).has_point(Vector2(at.x, at.z))
-	if open == 0.0 and _game.hall.room_rect().has_point(Vector2(at.x, at.z)):
+	# Der Lagerraum steht in der Halle, gehört aber zu den Räumen.
+	if open == 0.0 and _game.hall.room_rect().has_point(Vector2(at.x, at.z)) and not STORE.has_point(Vector2(at.x, at.z)):
 		near = _sees_passage(camera)
 	_inside.visible = near or open > 0.0 and at.y < 70.0 or _game.warm_up
 	var lit := _inside.visible and (at.y < CEILING + 4.0 or open > 0.0)
@@ -688,11 +689,11 @@ func _fade(node: GeometryInstance3D, layer: int) -> void:
 
 
 func _build_stairs() -> void:
-	var stone := Geo.textured("concrete", Color(0.72, 0.72, 0.7), 0.5, 1.0, 0.0, true)
+	var stone := OuterStairs.concrete(0.5)
 	var yellow := Geo.paint(Color(1.0, 0.72, 0.03))
-	var steel := Geo.material(Color(0.55, 0.57, 0.6), 0.35, 0.8)
+	var steel := OuterStairs.steel()
 	var outside := Geo.new()
-	var grate := Geo.textured("concrete", Color(0.66, 0.66, 0.64), 0.7, 1.0, 0.0, true)
+	var grate := OuterStairs.concrete(0.46)
 	var tall := FLOOR - PARKING_Y
 	var middle := LANDING.get_center()
 	var size := Vector3(LANDING.size.x, tall, LANDING.size.y)
@@ -712,6 +713,7 @@ func _build_stairs() -> void:
 	var wall := PORCH.position.x - 0.1
 	outside.box(Geo.material(Color(0.08, 0.08, 0.085), 0.8), Vector3(0.8, 0.012, 1.0), Vector3(wall - 0.55, FLOOR + 0.004, FRONT_DOOR))
 	outside.instance(self, "OuterStairs").layers = Layers.OUTDOOR
+	OuterStairs.dress(self)
 	var cover := Geo.new()
 	var dark := Geo.material(Color(0.16, 0.17, 0.18), 0.4, 0.6)
 	var glow := Geo.material(Color(1.0, 0.9, 0.7), 0.4, 0.0, 2.5)
@@ -743,12 +745,7 @@ func _ramp(top: Vector3, foot: Vector3, wide: float) -> void:
 
 
 func _rail(geo: Geo, steel: Material, start: Vector3, top: Vector3, foot: Vector3) -> void:
-	for y: float in [0.5, 0.95]:
-		if start != top:
-			geo.rod(steel, 0.022, start + Vector3.UP * y, top + Vector3.UP * y, 10)
-		geo.rod(steel, 0.022, top + Vector3.UP * y, foot + Vector3.UP * y, 10)
-	for at: Vector3 in [start, top, top.lerp(foot, 0.25), top.lerp(foot, 0.5), top.lerp(foot, 0.75), foot]:
-		geo.rod(steel, 0.022, at, at + Vector3.UP * 0.95, 10)
+	OuterStairs.rail(geo, steel, start, top, foot)
 	for part: Array in [[start, top], [top, top.lerp(foot, 0.5)], [top.lerp(foot, 0.5), foot]]:
 		var way: Vector3 = part[1] - part[0]
 		var middle: Vector3 = (part[0] + part[1]) / 2

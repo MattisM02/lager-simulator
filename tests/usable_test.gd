@@ -28,9 +28,10 @@ func test_usable_never_reaches_through_walls() -> void:
 		var place := thing.to_global(thing.spot)
 		# Hinter der Wand, an der es hängt
 		_player.global_position = place - thing.global_basis.z * 0.9 - Vector3.UP * (Player.EYE_HEIGHT + thing.spot.y)
-		_player.global_position.y = 0.02
+		_player.global_position.y = _floor_of(thing) + 0.02
 		_look_at(place)
-		if thing is RoomThings.Stall:
+		# Kabinen gehen von beiden Seiten, die Schreibtischlampe steht frei im Raum.
+		if thing is RoomThings.Stall or thing is StaffThings.DeskLamp:
 			continue
 		check(Usable.aimed(_player) != thing, "%s lässt sich durch die Wand benutzen" % thing.id)
 
@@ -97,6 +98,30 @@ func test_usable_state_travels_to_guests() -> void:
 	check(asked == [tap.id] and tap.is_on(), "Der Gast fragt den Host nicht")
 
 
+func test_usable_machines_run_once_and_stop() -> void:
+	await _open()
+	var kinds := {}
+	for thing: Usable in _things():
+		if not (thing is StaffThings.Once or thing is StaffThings.DeskLamp):
+			continue
+		kinds[thing.get_script() if thing is StaffThings.DeskLamp else String(thing.id).get_slice("/", 0)] = true
+		var place := thing.to_global(thing.spot)
+		_player.global_position = place + thing.global_basis.z * 0.75
+		_player.global_position.y = _floor_of(thing) + 0.02
+		await physics_frames(2)
+		_look_at(place)
+		check(Usable.aimed(_player) == thing, "%s ist von vorn nicht zu benutzen" % thing.id)
+		var was := thing.is_on()
+		thing.use(_player)
+		await physics_frames(3)
+		check(thing.is_on() != was, "%s tut nichts" % thing.id)
+		if thing is StaffThings.Once:
+			thing._left = 0.02
+			await physics_frames(5)
+			check(not thing.is_on(), "%s läuft ewig" % thing.id)
+	check(kinds.size() >= 3, "Kaum Geräte zum Benutzen: %s" % [kinds.keys()])
+
+
 func _open() -> void:
 	_game = add_scene("res://scenes/main.tscn")
 	_player = _game.get_node("Player")
@@ -105,7 +130,12 @@ func _open() -> void:
 	_game.entrance.inside().get_node("RoomDetails").set_process(false)
 	for room: Node3D in _game.entrance.inside().get_node("RoomDetails").get_children():
 		room.visible = true
+	_game.entrance.upper.visible = true
 	await physics_frames(5)
+
+
+func _floor_of(thing: Usable) -> float:
+	return Office.FLOOR if thing.global_position.y > Office.FLOOR - 0.5 else 0.0
 
 
 func _things() -> Array[Node]:

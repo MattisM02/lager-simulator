@@ -857,7 +857,7 @@ static func fridge() -> Geo:
 		geo.box(dark(), Vector3(0.045, 1.54, 0.03), Vector3(x * (WIDE / 2 - 0.03), 0.985, 0.655), Vector3.ZERO, 0.004)
 	for y: float in [0.235, 1.735]:
 		geo.box(dark(), Vector3(WIDE - 0.02, 0.045, 0.03), Vector3(0, y, 0.655), Vector3.ZERO, 0.004)
-	geo.box(Entrance.clear_glass(), Vector3(WIDE - 0.1, 1.46, 0.008), Vector3(0, 0.985, 0.655))
+	geo.box(KitchenParts.clear(Color(0.35, 0.42, 0.44, 0.07)), Vector3(WIDE - 0.1, 1.46, 0.008), Vector3(0, 0.985, 0.655))
 	geo.box(steel(), Vector3(0.018, 0.5, 0.022), Vector3(WIDE / 2 - 0.035, 1.05, 0.69), Vector3.ZERO, 0.006)
 	RoomPrint.put(geo, "wasser", 0.17, at(0, 1.85, 0.6515))
 	return geo

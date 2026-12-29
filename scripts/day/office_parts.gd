@@ -185,7 +185,7 @@ static func meeting_table(length: float) -> Geo:
 ## Hängeregisterschrank mit vier Schüben. kind 1: einer steht offen, 2: eine Delle und ein Karton obenauf.
 static func filing_cabinet(kind: int) -> Geo:
 	var geo := Geo.new()
-	var body := Wear.lacquer(Color(0.55, 0.56, 0.55))
+	var body := Geo.material(Color(0.5, 0.53, 0.54), 0.5)
 	const WIDE := 0.46
 	geo.box(body, Vector3(WIDE, 1.3, 0.58), Vector3(0, 0.69, 0.29), Vector3.ZERO, 0.006)
 	geo.box(RoomParts.dark(), Vector3(WIDE - 0.03, 0.04, 0.54), Vector3(0, 0.02, 0.29))

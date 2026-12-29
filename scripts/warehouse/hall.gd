@@ -1106,6 +1106,8 @@ func _build_columns_and_roof() -> void:
 	z = NORTH + 2.5
 	while z < MAX_SOUTH - 1.0:
 		for i in 6:
+			if _over_office(-20.0 + i * 8.0) and z > BOSS_OFFICE.position.y - 1.2:
+				continue
 			high.box(lamp, Vector3(0.1, 0.05, 2.2), Vector3(-20.0 + i * 8.0, HEIGHT - 1.3, z))
 		z += 4.0
 	z = NORTH + 5.0
@@ -1623,6 +1625,11 @@ func _floor_material() -> ShaderMaterial:
 
 ## Echte Flächenlichter unter den Leuchtröhren. Sie bleiben an, wenn das Dach ausblendet:
 ## Das Licht im Lager sieht in jeder Ansicht gleich aus.
+## Die Leuchten hängen tiefer als die Decke des Chefbüros: Über ihm gibt es keine, sonst ragen sie hinein.
+static func _over_office(x: float) -> bool:
+	return x > BOSS_OFFICE.position.x and x < BOSS_OFFICE.position.x + Office.WIDTH
+
+
 func _build_lights() -> void:
 	# Eine Lichtfläche deckt mehrere Leuchtenreihen ab: fast gleiches Bild, viel weniger teure
 	# Lichter. Noch längere Flächen verziehen an ihren Enden die Schatten.
@@ -1634,15 +1641,20 @@ func _build_lights() -> void:
 		var rows := total * (part + 1) / parts - first
 		for i in 6:
 			var light := AreaLight3D.new()
-			light.area_size = Vector2(0.25, rows * 8.0 - 1.8)
+			var x := -20.0 + i * 8.0
+			var from := NORTH + first * 8.0
+			var to := minf(from + rows * 8.0, MAX_SOUTH)
+			# So viel der Reihe fällt am Chefbüro weg.
+			var less := maxf(0.0, from + rows * 8.0 - BOSS_OFFICE.position.y) if _over_office(x) else 0.0
+			light.area_size = Vector2(0.25, rows * 8.0 - 1.8 - less)
 			light.area_range = 9.0
 			light.area_attenuation = 1.0
 			# Das Stück Halle darunter, siehe _show_open().
-			light.set_meta(&"rows", rows)
-			light.set_meta(&"from", NORTH + first * 8.0)
-			light.set_meta(&"to", minf(NORTH + (first + rows) * 8.0, MAX_SOUTH))
+			light.set_meta(&"rows", rows - less / 8.0)
+			light.set_meta(&"from", from)
+			light.set_meta(&"to", minf(to, BOSS_OFFICE.position.y) if less > 0.0 else to)
 			light.light_color = Color(1.0, 0.975, 0.935)
-			light.position = Vector3(-20.0 + i * 8.0, HEIGHT - 1.36, NORTH + 4.5 + first * 8.0 + (rows - 1) * 4.0)
+			light.position = Vector3(x, HEIGHT - 1.36, from + 4.5 + (rows - 1) * 4.0 - less / 2)
 			light.rotation_degrees.x = -90
 			light.shadow_enabled = true
 			light.shadow_blur = 0.8

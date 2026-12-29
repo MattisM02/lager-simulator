@@ -82,7 +82,7 @@ func _room(title: StringName, area: Rect2, door_at: Vector2, fill: Callable, par
 	_soil(area, door_at, 9, 0.6 if title in [&"Men", &"Women", &"Toilet", &"Kitchen"] else 0.38)
 	room.node = _finish(title, parent)
 	for door in _home.doors():
-		if Vector2(door.position.x, door.position.z).distance_to(door_at) < 0.4 and absf(door.position.y - _floor) < 1.0:
+		if Vector2(door.position.x, door.position.z).distance_to(door_at) < 0.6 and absf(door.position.y - _floor) < 1.0:
 			room.doors.append(door)
 	_rooms.append(room)
 	return room
@@ -328,6 +328,10 @@ func _men() -> void:
 	_hook_bench(middle + 0.1, north + 3.0, 0.0, 3.8, [-1.05, 0.15, 0.75], [-1.35, 1.05], -0.45, RoomParts.TOWELS[2],
 			[[RoomParts.shoes.bind(2), -1.4, 0.157, 0.0, -6.0], [RoomParts.shoes.bind(0), 0.1, 0.157, 0.0, 4.0], [RoomParts.shoes.bind(1), 1.3, 0.157, 0.0, 178.0],
 			[RoomParts.folded_towels.bind(3), -1.2, 0.465, 0.0, -9.0], [RoomParts.backpack.bind(RoomParts.CLOTHS[3]), 1.1, 0.465, 0.05, -7.0]])
+	# Bank vor der Waschzeile
+	_hook_bench(west + 3.6, north + 4.3, 90.0, 3.2, [-1.05, 0.45], [-0.45, 1.05], 0.15, RoomParts.TOWELS[1],
+			[[RoomParts.shoes.bind(1), -1.0, 0.157, 0.0, 8.0], [RoomParts.shoes.bind(2), 0.7, 0.157, 0.0, -11.0],
+			[RoomParts.folded_towels.bind(2), 0.9, 0.465, 0.0, 6.0], [blue, -0.5, 0.465, 0.0, 12.0]])
 	# Waschzeile an der Flurwand, vom Eingang nach hinten
 	_wash(Vector2(west, north + 6.25), 90.0, 5)
 	for i in 2:

@@ -203,6 +203,7 @@ class Vending extends Once:
 ## Mikrowelle: Licht an, der Teller dreht sich, am Ende piept sie.
 class Microwave extends Once:
 	var _plate := Node3D.new()
+	var _ping: SoundMix.Loop
 	var _light: MeshInstance3D
 
 	func _init() -> void:
@@ -218,6 +219,9 @@ class Microwave extends Once:
 		add_child(_plate)
 		_plate.position = Vector3(-0.08, 0.1, 0.374)
 		_plate.visible = false
+		_ping = Noises.loop(self, &"beep")
+		_ping.position = spot
+		_ping.pitch_scale = 1.6
 		var shape := Geo.new()
 		shape.box(RoomParts.dark(), Vector3(0.09, 0.05, 0.001), Vector3(0.02, 0.03, 0))
 		shape.box(RoomParts.dark(), Vector3(0.2, 0.008, 0.001), Vector3.ZERO)
@@ -230,7 +234,12 @@ class Microwave extends Once:
 			_sound(&"tap_turn", -2.0, 1.5)
 			_again().tween_method(_turn, 0.0, TAU * 1.5, lasts)
 		else:
-			_sound(&"beep", -8.0, 1.2)
+			var call := _again()
+			for i in 3:
+				call.tween_callback(Noises.set_level.bind(_ping, 1.0))
+				call.tween_interval(0.22)
+				call.tween_callback(Noises.set_level.bind(_ping, 0.0))
+				call.tween_interval(0.3)
 
 	func _turn(angle: float) -> void:
 		_plate.scale.x = 0.55 + 0.45 * absf(cos(angle))
@@ -269,11 +278,12 @@ class Baler extends Once:
 	const UP := 1.75
 	const DOWN := 1.06
 	var _ram := Node3D.new()
+	var _motor: SoundMix.Loop
 	var _lamp: MeshInstance3D
 
 	func _init() -> void:
 		super()
-		spot = Vector3(0.82, 1.4, 0.8)
+		spot = Vector3(0.82, 1.4, 0.86)
 		radius = 0.2
 		lasts = 9.0
 
@@ -287,14 +297,17 @@ class Baler extends Once:
 		_lamp = _show(Geo.new().cylinder(Geo.material(Color(0.2, 0.9, 0.4), 0.4, 0.0, 2.0), 0.013, 0.008, Vector3(0.82, 1.51, 0.784), Vector3(90, 0, 0), -1.0, 14))
 		_lamp.layers = 1
 		_lamp.visible = false
+		_motor = Noises.loop(self, &"jack_drive")
+		_motor.position = Vector3(0, 1.6, 0.4)
+		_motor.pitch_scale = 0.7
 
 	func _changed() -> void:
 		_lamp.visible = is_on()
+		Noises.set_level(_motor, 1.0 if is_on() else 0.0)
 		if not is_on():
 			_sound(&"clank", -10.0, 0.8)
 			return
 		_sound(&"light_switch", 0.0, 0.8)
-		_sound(&"jack_drive", -4.0, 0.7)
 		var run := _again()
 		run.tween_property(_ram, "position:y", DOWN, 3.4).set_trans(Tween.TRANS_SINE)
 		run.tween_callback(_sound.bind(&"drop_carton", -4.0, 0.7))
