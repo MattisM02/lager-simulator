@@ -256,8 +256,8 @@ msgstr "Look, pointer"
 msgid "rechter Stick"
 msgstr "right stick"
 
-msgid "Doppelt belegt: rot"
-msgstr "Used twice: red"
+msgid "Doppelt belegt: !"
+msgstr "Used twice: !"
 
 msgid "„%s“: neue Taste drücken   ·   %s bricht ab"
 msgstr "“%s”: press a new key   ·   %s cancels"

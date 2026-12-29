@@ -353,6 +353,20 @@ func grab(rack: Store, at: Vector3) -> void:
 	_shown_yaw = _yaw
 
 
+## Hängt gerade ein Regal am Zeiger?
+func holds() -> bool:
+	return _held != null
+
+
+## Legt weg, was am Zeiger hängt. Gibt zurück, ob da etwas war.
+func put_away() -> bool:
+	var had := tool != &"" or holds()
+	tool = &""
+	_row.clear()
+	_let_go()
+	return had
+
+
 func _let_go() -> void:
 	_held = null
 	_moving = false
