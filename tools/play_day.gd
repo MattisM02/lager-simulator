@@ -199,6 +199,16 @@ func _drive(step: Dictionary) -> void:
 		_player.vehicle.grab(_game.sources_of(step.good)[0])
 		_happens("Heruntergeholt", "abgekürzt")
 		return
+	# Mit der Ware noch im Fach: erst gerade heraus, dann drehen.
+	if step.sign == &"abstellen" and step.good != &"" and _player.vehicle.load_pallet and _player.vehicle.load_point().y > 0.5 and not _player.vehicle.slot_in_reach().is_empty():
+		_move(&"back")
+		return
+	if step.get("key", "") == "put_down" and _player.vehicle.load_pallet:
+		if absf(_player.vehicle.speed) > 0.05:
+			_move(&"brake")
+		else:
+			_tap("F", 60)
+		return
 	_fumbles = _fumbles + 1 if storing or lowering else 0
 	if _fumbles > PATIENT:
 		_fumbles = 0

@@ -478,8 +478,9 @@ static func _lower(game: Game, open: Array[Order]) -> Dictionary:
 			if spot == Vector3.INF:
 				return {}
 			var down := _step(Words.of("%s hier abstellen") % Goods.title(good), spot, 1.5, good, &"abstellen", "absetzen")
-			# Die Taste erst am Platz: Vor dem Fach käme die Palette sonst gleich wieder hinein.
-			if player.global_position.distance_to(spot) < 3.0:
+			# Die Taste erst am Platz, und nie am Fach: Dort käme die Palette gleich wieder hinein.
+			var under := player.vehicle.load_point() * Vector3(1, 0, 1)
+			if under.distance_to(spot) < 2.5 and player.vehicle.slot_in_reach().is_empty():
 				down["key"] = "put_down"
 			return down
 		if sources:

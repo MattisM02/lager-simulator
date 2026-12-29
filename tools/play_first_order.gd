@@ -591,8 +591,8 @@ func _drive(step: Dictionary) -> void:
 		return
 	# Eine leere Palette, die in einer Ausgabe stand, wollte man eben mitnehmen und nicht wieder hinstellen.
 	var starting: bool = step.good != &"" and vehicle.load_pallet != null and vehicle.load_pallet.crates.is_empty()
-	# Unterwegs an einem fremden Tor vorbei: Dort setzt niemand ab.
-	var foreign: bool = step.sign == &"palette" and vehicle.fork_task().do == &"pick"
+	# Unterwegs an einer fremden Palette vorbei: Die nimmt niemand mit, nur die gesuchte.
+	var foreign: bool = step.sign == &"palette" and vehicle.fork_task().do == &"pick" and vehicle.fork_task().pallet.global_position.distance_to(step.at) > 0.8
 	if _strong() and not foreign and not starting and (step.sign != &"verladen" or step.get("ready", false)):
 		if absf(vehicle.speed) > 0.05 or step.sign == &"verladen" and _is_early():
 			_move(&"brake")
