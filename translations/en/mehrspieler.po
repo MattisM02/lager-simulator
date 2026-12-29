@@ -153,3 +153,6 @@ msgstr "Guests suggest purchases"
 
 msgid "Gäste kaufen selbst ein"
 msgstr "Guests buy freely"
+
+msgid "%s grüßt dich"
+msgstr "%s greets you"

@@ -586,6 +586,33 @@ func test_net_pointing_reaches_the_others() -> void:
 	check(told.call(bob)[-1].slice(2) == [0, Vector3(1, 0, 2), 0], "Vom Host: %s" % [told.call(bob)[-1]])
 
 
+func test_net_greeting_reaches_everyone_once() -> void:
+	await _open()
+	var ada := await _join()
+	var bob := await _join("Bob")
+	await _stand_at(ada, _game.player.global_position + Vector3(2, 0, 0))
+	await _stand_at(bob, _game.player.global_position + Vector3(3, 0, 0))
+	var told := func(guest: Guest) -> Array: return guest.heard.filter(func(message: Array) -> bool: return message[0] == NetSession.EVENT and message[1] == &"greet")
+	var world := _host.world as HostWorld
+	for i in 5:
+		ada.wish(&"greet", [bob.number])
+	await _until(bob, func() -> bool: return not told.call(bob).is_empty())
+	await physics_frames(5)
+	bob.line.poll()
+	check(told.call(bob) == [[NetSession.EVENT, &"greet", ada.number, bob.number]], "Bob: %s" % [told.call(bob)])
+	check(world.people[ada.number]._avatar._cheer > 0.0, "Ada hebt die Arme nicht")
+	# Den Host grüßen, und jemanden, den es nicht gibt.
+	_host.clock += NetRules.GREET_EVERY
+	var said: Array = []
+	_game.message.connect(func(text: String) -> void: said.append(text))
+	await _ask(ada, &"greet", [0])
+	_host.clock += NetRules.GREET_EVERY
+	await _ask(ada, &"greet", [99])
+	check(said.size() == 1 and "Ada" in said[0], "Host liest: %s" % [said])
+	bob.line.poll()
+	check(not bob.heard.any(func(message: Array) -> bool: return message[0] == NetSession.EVENT and message[1] == &"message" and said[0] == message[2]), "Bob liest, was dem Host gilt")
+
+
 ## Auch Gäste fahren die Scheuersaugmaschine: Der Gastgeber saugt mit und sagt den anderen, wie voll sie ist.
 func test_net_a_guest_scrubs_the_floor() -> void:
 	await _open()

@@ -56,6 +56,7 @@ var voice: Voice
 var port := 0
 ## Worauf jemand zeigt: Nummer -> {at, node, since}. Zu sehen macht es PointSigns.
 var marks := {}
+var _greeted := -INF
 var together := DayTogether.new(self)
 
 var _finders: Array[Finder] = []
@@ -519,6 +520,17 @@ func point(at: Vector3, node: Node3D) -> void:
 		(world as HostWorld).pass_on(0, at, node)
 	else:
 		(world as GuestWorld).point(at, node)
+
+
+## Grüßt einen Mitspieler: Die eigene Figur hebt die Arme, alle sehen es, und wer gemeint ist, liest es.
+func greet(whom: int) -> void:
+	if world == null or stage != Stage.PLAY or clock - _greeted < NetRules.GREET_EVERY:
+		return
+	_greeted = clock
+	if hosts:
+		(world as HostWorld).greet(0, whom)
+	else:
+		(world as GuestWorld).ask(&"greet", [whom])
 
 
 func mark(peer: int, at: Vector3, node: Node3D) -> void:

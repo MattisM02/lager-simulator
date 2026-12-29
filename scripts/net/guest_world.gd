@@ -200,6 +200,11 @@ func _show(message: Array) -> void:
 			_game.show_amount(message[2], message[3])
 		&"point":
 			_net.mark(message[2], message[3], _known(message[4]) as Node3D)
+		&"greet":
+			if person(message[2]):
+				person(message[2])._avatar.cheer()
+			if message[3] == _net.me:
+				_game.message.emit(tr("%s grüßt dich") % _net.people.get(message[2], ""))
 		&"spill":
 			Spills.pour(message[2], message[3], message[4])
 		&"fell":

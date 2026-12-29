@@ -32,7 +32,8 @@ Wo der Zustand liegt und was am einen Spieler hing.
    - Feierabend ist, wenn alle ausgestempelt haben, spätestens 60 s nach dem Ersten. Die Bilanz ist für alle dieselbe.
    - Nach Hause fährt jeder für sich, die ruhige Fahrt zahlt anteilig. Der Tag wechselt, wenn alle fertig sind, spätestens 60 s nach dem Ersten.
    - Laden, Ausbau und Personal: Gäste schlagen vor, der Host sieht den Namen auf der Karte und kauft. In der Pause kann er freien Einkauf erlauben.
-6. Emotes, Planung und Umzug zusammen.
+   - X auf jemanden grüßt ihn, X auf alles andere zeigt hin.
+6. Weitere Gesten, Planung und Umzug zusammen.
 7. Belohnung je Person, Schwierigkeit nach Spielerzahl.
 
 ## Stimme

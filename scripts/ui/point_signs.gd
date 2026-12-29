@@ -1,7 +1,7 @@
 class_name PointSigns
 extends Control
 ## Zeigen im Mehrspieler: Eine Taste setzt ein Zeichen auf das, was man ansieht, und alle sehen es in der Farbe dessen, der zeigt,
-## mit Bild der Ware, Name und Entfernung. Jeder hat eines; ein neues ersetzt das alte. Allein gibt es das nicht.
+## mit Bild der Ware, Name und Entfernung. Jeder hat eines; ein neues ersetzt das alte. Wer dabei jemanden ansieht, grüßt. Allein gibt es das nicht.
 
 const POINT := &"point"
 const SIDE := 24.0
@@ -53,7 +53,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if NetSession.current == null or not event.is_action_pressed(POINT) or event.is_echo() or not _game.player.has_control():
 		return
 	var hit := look()
-	if hit:
+	if hit and hit.collider is RemotePlayer:
+		NetSession.current.greet((hit.collider as RemotePlayer).peer)
+	elif hit:
 		NetSession.current.point(hit.position, _thing(hit.collider))
 
 
@@ -64,7 +66,7 @@ func look() -> Dictionary:
 	if player.vehicle:
 		skip.append(player.vehicle.get_rid())
 	var eye := player.rig.camera.global_transform
-	var query := PhysicsRayQueryParameters3D.create(eye.origin, eye.origin - eye.basis.z.normalized() * NetRules.POINT_RANGE, Layers.SOLID, skip)
+	var query := PhysicsRayQueryParameters3D.create(eye.origin, eye.origin - eye.basis.z.normalized() * NetRules.POINT_RANGE, Layers.SOLID | Layers.PLAYER, skip)
 	return player.get_world_3d().direct_space_state.intersect_ray(query)
 
 

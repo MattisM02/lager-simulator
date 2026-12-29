@@ -132,6 +132,10 @@ const OWN_THROW := 2.5
 ## Verliert eine fremde Kiste zwischen zwei Ständen so viel Tempo (m/s), hört man den Aufprall.
 const THUD := 1.5
 
+## So oft (s) kann man höchstens grüßen, und so weit (m) reicht es.
+const GREET_EVERY := 1.5
+const GREET_RANGE := 25.0
+
 ## Der gemeinsame Tag: so lange (s) wird nach dem ersten Ausstempeln und nach dem ersten „Nächster Tag“ auf die anderen gewartet.
 const STAMP_WAIT := 60.0
 const DAY_WAIT := 60.0
