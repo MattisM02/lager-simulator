@@ -1346,7 +1346,7 @@ func test_whole_guide_returns_to_the_order_after_storing() -> void:
 	await _start(true)
 	for slot in _game.free_inbound_slots():
 		_game._add_pallet([&"aepfel", &"aepfel", &"aepfel", &"aepfel"], Hall.inbound_place(slot)).fresh = true
-	_player.enter(_vehicle("BT"))
+	_player.enter(_vehicle("Ameise"))
 	await physics_frames(3)
 	check(Guide.next_step(_game).text == "Palette aufnehmen", "Zuerst wird eingelagert: %s" % Guide.next_step(_game))
 	for i in Balance.STORE_ON_JACK:
@@ -6827,8 +6827,14 @@ func test_hud_big_numbers_fit() -> void:
 
 func test_hud_plan_bar_marks_what_is_too_expensive() -> void:
 	await _start(true)
+	# Als Nächstes käme Gang 2.
+	_game.progress.level = 20
+	_game.progress.goal = 1
+	_game.progress.owned.merge({&"gang": 1, &"obst": 1}, true)
 	var hud: Hud = _game.get_node("Hud")
 	_tap(KEY_TAB)
+	# Bis alle Kacheln an ihrem Platz sind.
+	await _frames(120)
 	_game.money = 500
 	await _frames(12)
 	var planner: Planner = _game.get_node("Planner")
@@ -6840,7 +6846,7 @@ func test_hud_plan_bar_marks_what_is_too_expensive() -> void:
 	await _frames(3)
 	check(planner.tool == &"stapler" and lift.button_pressed, "zu teures Werkzeug lässt sich nicht wählen")
 	hud._plan._hall.pressed.emit()
-	check(hud._notices.toasts().size() == 1 and _game.money == 500, "kein Hinweis beim zu teuren Anbau")
+	check(hud._notices.toasts().size() == 1 and _game.money == 500, "kein Hinweis beim zu teuren Anbau: %d €, %s" % [_game.money, hud._notices.toasts().map(func(toast: Control) -> String: return texts_of(toast))])
 	_game.money = 100000
 	await _frames(12)
 	check(not lift._dear, "bleibt als zu teuer markiert")
