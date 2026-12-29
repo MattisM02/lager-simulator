@@ -344,18 +344,19 @@ func _own_order(seconds: float) -> void:
 		_job_from = time - seconds
 	pay *= 1.0 + Balance.JOB_BONUS[_job_size]
 	own_pay += pay
-	_job_pay += pay * (1.0 + _truck())
+	_job_pay += pay * (1.0 + _truck(_job_size))
 	_job_left -= 1
-	progress.ship(order.sold(), roundi(pay * (1.0 + _truck())) if _job_left == 0 else 0, true)
+	progress.ship(order.sold(), roundi(pay * (1.0 + _truck(_job_size))) if _job_left == 0 else 0, true)
 	if _job_left == 0:
-		progress.earn(roundi(_job_pay - pay * (1.0 + _truck())))
+		progress.earn(roundi(_job_pay - pay * (1.0 + _truck(_job_size))))
 		money += _job_pay
 		payouts.append(time)
 		jobs.append({"time": time, "level": progress.level, "size": _job_size, "pay": _job_pay, "seconds": time - _job_from})
 
 
-func _truck() -> float:
-	return Balance.FULL_TRUCK * progress.variety.effect(&"truck")
+## Der Lkw fährt nach jedem Auftrag ab, meist nicht ganz voll. Eilige Paletten fahren bei einem anderen mit.
+func _truck(size := 1) -> float:
+	return Balance.FULL_TRUCK * minf((size + 0.5) / Truck.CAPACITY, 1.0) * progress.variety.effect(&"truck")
 
 
 ## Kommt eine Besonderheit, und gelingt sie? Je schwerer, desto seltener.
@@ -422,7 +423,8 @@ func _staff(span: float) -> void:
 		_due -= 1.0
 		var order := _order()
 		_buy_goods(order)
-		var pay := _base(order) * (1.0 + _truck()) * (1.0 + Balance.JOB_BONUS[Order.job_size(progress.level, rng)])
+		var size := Order.job_size(progress.level, rng)
+		var pay := _base(order) * (1.0 + _truck(size)) * (1.0 + Balance.JOB_BONUS[size])
 		money += pay
 		progress.ship(order.sold(), roundi(pay), false)
 		progress.train(rng.randi_range(0, people - 1), 1)

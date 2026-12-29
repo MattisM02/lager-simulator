@@ -112,8 +112,11 @@ func stage(order: Order, pallet: Pallet) -> void:
 
 
 ## Das Personal ist mit einer Palette fertig. Sie rollt gleich in den Lkw, bezahlt wird sie mit den anderen.
-func stage_by_staff(order: Order) -> void:
-	order.earned = _game.reward_for(order, false)
+## by_hand: für Bots, die packen, ohne dass eine Palette dasteht.
+func stage_by_staff(order: Order, by_hand := false) -> void:
+	order.earned = _game.reward_for(order, by_hand)
+	order.by_hand = by_hand
+	order.job.own = order.job.own or by_hand
 	_add(order)
 
 
@@ -167,7 +170,7 @@ func watch(delta: float) -> void:
 ## Steht alles noch da, wie es abgestellt wurde?
 func _look(job: Job) -> void:
 	for order: Order in job.staged.duplicate():
-		if not order.by_hand:
+		if order.contents.is_empty():
 			continue
 		var pallet: Pallet = order.place if is_instance_valid(order.place) else null
 		if pallet == null or pallet.is_queued_for_deletion() or pallet.collision_layer == 0 or pallet.crates.is_empty() \

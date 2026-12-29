@@ -342,7 +342,11 @@ func _pack(order: Order, span: float) -> void:
 		order.bond *= Balance.RARE_PAY[order.rare_tier]
 		variety.win_rare(order.rare, order.rare_tier)
 	_game.progress.drive("Ameise", 45.0)
-	_game._settle_order(order, MAIN_WAY, true)
+	if order.job:
+		_game._count_streak(order)
+		_game.jobs.stage_by_staff(order, true)
+	else:
+		_game._settle_order(order, MAIN_WAY, true)
 
 
 func _store_one() -> void:
