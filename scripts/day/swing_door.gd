@@ -23,6 +23,8 @@ var _leaf := Node3D.new()
 var _shape: CollisionShape3D
 var _wanted := 0.0
 var _swing := 0.0
+## Der Türschließer, solange er das Blatt zuzieht.
+var _closer: SoundMix.Loop
 
 
 func _init(wide: float, look := Kind.WOOD) -> void:
@@ -35,6 +37,7 @@ func _ready() -> void:
 	_leaf.position.x = -width / 2
 	add_child(_leaf)
 	_build_leaf()
+	_closer = Noises.loop(self, &"door_closer")
 	var body := StaticBody3D.new()
 	body.collision_layer = Layers.WORLD
 	body.collision_mask = 0
@@ -106,7 +109,7 @@ func open(from: Vector3) -> void:
 	# Fällt sie gerade noch zu, geht sie zur selben Seite wieder auf.
 	if absf(_swing) > 0.3:
 		_wanted = WIDE * signf(_swing)
-	Noises.play(self, &"glass_door" if kind == Kind.GLASS else &"door_open", global_position + Vector3.UP)
+	DoorNoises.open(self, kind, global_position + Vector3.UP)
 
 
 func _physics_process(delta: float) -> void:
@@ -125,11 +128,13 @@ func _physics_process(delta: float) -> void:
 	elif not is_open() and _swing != 0.0 and nearest < NEAR:
 		# Kommt jemand, während sie zufällt, bleibt sie offen.
 		_wanted = WIDE * signf(_swing)
+		Noises.play(self, DoorNoises.SWING[kind], global_position + Vector3.UP)
 	if _swing != _wanted:
 		_swing = move_toward(_swing, _wanted, (SPEED if is_open() else CLOSING) * delta)
 		_leaf.rotation.y = _swing
 		if _swing == 0.0:
-			Noises.play(self, &"door_close", global_position + Vector3.UP)
+			DoorNoises.shut(self, kind, global_position + Vector3.UP)
+	Noises.set_level(_closer, 1.0 if not is_open() and _swing != 0.0 else 0.0)
 	var free := openness() > 0.25
 	if _shape.disabled != free:
 		_shape.disabled = free
