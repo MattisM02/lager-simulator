@@ -40,6 +40,21 @@ func test_every_ride_is_short_and_a_careful_one_pays() -> void:
 	check(events.size() >= 4, "Zu wenig Abwechslung: %s" % [events.keys()])
 
 
+## An der Engstelle fährt man auf der Gegenspur: Da darf niemand entgegenkommen.
+func test_nobody_comes_through_the_road_works() -> void:
+	var seen := 0
+	for number in range(1, 40):
+		var drive := Drive.new(number)
+		while drive.works.y > 0.0 and not drive.is_home() and drive.seconds < 200.0:
+			var need := drive.need()
+			drive.step(1.0 / 30.0, 0.0 if need > 1.0 else 1.0, clampf(need / Balance.DRIVE_BRAKE, 0.0, 1.0) if need > 1.0 else 0.0)
+			if drive.shift(drive.at) < -1.0:
+				seen += 1
+				for other in drive.others:
+					check(other.way > 0 or absf(other.at - drive.at) > 5.0, "Tag %d: Gegenverkehr in der Engstelle" % number)
+	check(seen > 0, "Keine Baustelle in vierzig Tagen")
+
+
 func test_the_same_day_is_the_same_ride() -> void:
 	var one := _ride(7, true)
 	var two := _ride(7, true)

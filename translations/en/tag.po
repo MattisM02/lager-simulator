@@ -312,3 +312,6 @@ msgstr "Smooth drive home"
 
 msgid "Bremse"
 msgstr "Brake"
+
+msgid "Selbst"
+msgstr "By you"

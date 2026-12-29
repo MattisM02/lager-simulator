@@ -115,7 +115,7 @@ func _build_card() -> void:
 	_earned = Ui.label(sum, Ui.HERO, Ui.MONEY, Ui.BOLD)
 	_trend = Ui.label(sum, Ui.SMALL, Ui.MUTED)
 	var facts := Ui.row(lines, 10)
-	for text: String in ["Aufträge", "selbst", "Kisten"]:
+	for text: String in ["Aufträge", "Selbst", "Kisten"]:
 		var box := Ui.panel(facts, Ui.box(Ui.RAISED, Ui.RADIUS_SMALL, 10))
 		box.size_flags_horizontal = SIZE_EXPAND_FILL
 		var cell := Ui.column(box, 0)

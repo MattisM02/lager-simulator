@@ -129,7 +129,7 @@ func _build_light() -> void:
 	look.set_shader_parameter("stars", smoothstep(0.7, 1.0, _dusk))
 	sky.sky_material = look
 	air.sky = sky
-	air.ambient_light_energy = lerpf(0.42, 0.16, _dusk)
+	air.ambient_light_energy = lerpf(0.5, 0.34, _dusk)
 	air.ambient_light_color = Color(0.86, 0.8, 0.78).lerp(Color(0.5, 0.55, 0.8), _dusk)
 	air.fog_light_color = Color(0.86, 0.66, 0.47).lerp(Color(0.2, 0.2, 0.3), _dusk).lerp(Color(0.5, 0.52, 0.55), cloudy * 0.8)
 	air.fog_depth_begin = 60.0
@@ -159,7 +159,7 @@ func _instance(geo: Geo, title: StringName, shade := true) -> MeshInstance3D:
 func _build_ground() -> void:
 	var middle := _drive.points[_drive.points.size() / 2]
 	var geo := Geo.new()
-	geo.box(Geo.textured("grass", Color(0.48, 0.78, 0.36), 0.25), Vector3(1500, 0.1, 1500), Vector3(middle.x, -0.12, middle.z))
+	geo.box(_field(Color(0.42, 0.62, 0.3)), Vector3(1500, 0.1, 1500), Vector3(middle.x, -0.12, middle.z))
 	_instance(geo, &"Ground", false)
 
 
@@ -355,7 +355,7 @@ func _build_land() -> void:
 		while start < to - 30.0:
 			var stretch := minf(_dice.randf_range(60.0, 100.0), to - 10.0 - start)
 			var left := 9.0 if side > 0.0 else -75.0
-			_strip(Geo.textured("grass", crops[_dice.randi() % 4], 0.5), start, start + stretch, left, left + 66.0, -0.03, 6.0)
+			_strip(_field(crops[_dice.randi() % 4]), start, start + stretch, left, left + 66.0, -0.03, 6.0)
 			start += stretch + 6.0
 	# Heuballen
 	for i in 7:
@@ -382,6 +382,14 @@ func _build_land() -> void:
 		add_child(node)
 	if _drive.event == &"frei":
 		_build_balloon(_drive.spot(to, 95.0).origin + Vector3.UP * 62.0)
+
+
+## Wie Gras, aber ohne Glanz: Die tiefe Sonne machte sonst ein Schneefeld daraus.
+func _field(tone: Color) -> Material:
+	var result := Geo.textured("grass", tone, 0.5).duplicate() as StandardMaterial3D
+	result.metallic_specular = 0.0
+	result.normal_enabled = false
+	return result
 
 
 ## An ruhigen Tagen fährt ein Ballon mit.
@@ -597,10 +605,13 @@ func _build_car() -> void:
 	camera.far = 700.0
 	camera.current = true
 	var geo := Geo.new()
-	var dash := Geo.textured("concrete", Color(0.12, 0.12, 0.125), 2.5, 0.95)
+	var dash := Geo.textured("concrete", Color(0.42, 0.42, 0.43), 2.5, 0.95).duplicate() as StandardMaterial3D
 	var dark := Geo.material(Color(0.03, 0.03, 0.033), 0.85)
 	var cloth := Geo.material(Color(0.28, 0.27, 0.26), 1.0)
-	var paint := Geo.material(OWN, 0.24, 0.25)
+	var paint := Geo.material(OWN, 0.8, 0.0).duplicate() as StandardMaterial3D
+	# Gegen die tiefe Sonne blendeten Haube und Armaturen sonst weiß.
+	paint.metallic_specular = 0.25
+	dash.metallic_specular = 0.05
 	var hood := Geo.new()
 	hood.box(paint, Vector3(1.55, 0.1, 1.35), Vector3(0, 0.88, -1.28), Vector3(5, 0, 0), 0.05)
 	hood.box(paint, Vector3(1.0, 0.05, 1.2), Vector3(0, 0.935, -1.2), Vector3(5, 0, 0), 0.025)
@@ -609,14 +620,14 @@ func _build_car() -> void:
 	geo.box(dash, Vector3(1.5, 0.2, 0.5), Vector3(0, 0.86, -0.5), Vector3(-4, 0, 0), 0.05)
 	geo.box(dash, Vector3(1.5, 0.3, 0.2), Vector3(0, 0.7, -0.36), Vector3.ZERO, 0.04)
 	geo.box(dash, Vector3(0.46, 0.05, 0.26), Vector3(-0.36, 1.035, -0.41), Vector3(6, 0, 0), 0.025)
-	geo.box(dark, Vector3(0.42, 0.15, 0.02), Vector3(-0.36, 0.955, -0.33), Vector3(-18, 0, 0), 0.01)
+	geo.box(dark, Vector3(0.42, 0.15, 0.02), Vector3(-0.36, 0.955, -0.262), Vector3(-18, 0, 0), 0.01)
 	for x: float in [-1.0, 1.0]:
 		geo.rod(cloth, 0.03, Vector3(x * 0.74, 0.92, -0.78), Vector3(x * 0.6, 1.47, -0.06), 10)
 		geo.box(dash, Vector3(0.1, 0.42, 1.3), Vector3(x * 0.8, 0.72, 0.1), Vector3.ZERO, 0.03)
 		geo.rod(cloth, 0.035, Vector3(x * 0.6, 1.47, -0.06), Vector3(x * 0.6, 1.5, 0.9), 8)
 		# Außenspiegel
 		geo.box(paint, Vector3(0.22, 0.15, 0.1), Vector3(x * 0.98, 0.99, -0.42), Vector3(0, x * -8, 0), 0.04)
-		geo.box(Geo.material(Color(0.62, 0.66, 0.7), 0.06, 1.0), Vector3(0.18, 0.115, 0.006), Vector3(x * 0.98, 0.99, -0.366), Vector3(-4, x * -8, 0), 0.002)
+		_glass(geo, Vector2(0.18, 0.115), Vector3(x * 0.98, 0.99, -0.366), Vector3(-4, x * -8, 0))
 	geo.box(cloth, Vector3(1.3, 0.05, 0.4), Vector3(0, 1.5, 0.1), Vector3(-3, 0, 0), 0.02)
 	geo.box(cloth, Vector3(0.5, 0.025, 0.17), Vector3(-0.32, 1.462, -0.02), Vector3(20, 0, 0), 0.01)
 	# Mittelkonsole mit Radio und Lüftung
@@ -626,9 +637,9 @@ func _build_car() -> void:
 		geo.box(dark, Vector3(0.14, 0.08, 0.02), Vector3(x, 0.93, -0.258), Vector3(-6, 0, 0), 0.01)
 	# Innenspiegel mit Duftbaum, Zettel an der Scheibe
 	geo.box(dark, Vector3(0.24, 0.075, 0.03), Vector3(0.02, 1.4, -0.2), Vector3(-6, 14, 0), 0.02)
-	geo.box(Geo.material(Color(0.62, 0.66, 0.7), 0.06, 1.0), Vector3(0.215, 0.058, 0.004), Vector3(0.016, 1.4, -0.184), Vector3(-6, 14, 0))
+	_glass(geo, Vector2(0.215, 0.058), Vector3(0.016, 1.4, -0.184), Vector3(-6, 14, 0))
 	geo.rod(dark, 0.0012, Vector3(0.02, 1.37, -0.2), Vector3(0.02, 1.33, -0.2), 4)
-	geo.box(Geo.material(Color(0.1, 0.36, 0.12), 0.9), Vector3(0.05, 0.075, 0.003), Vector3(0.02, 1.295, -0.2), Vector3(0, 20, 0), 0.001)
+	geo.box(Geo.material(Color(0.13, 0.24, 0.12), 0.9), Vector3(0.05, 0.075, 0.003), Vector3(0.02, 1.295, -0.2), Vector3(0, 20, 0), 0.001)
 	geo.box(Geo.material(Color(0.93, 0.88, 0.72), 0.9), Vector3(0.09, 0.002, 0.07), Vector3(0.36, 0.975, -0.4), Vector3(-4, 24, 0))
 	var inside := geo.instance(_car, "Inside")
 	inside.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -649,7 +660,7 @@ func _build_car() -> void:
 	# Tacho
 	var dial := Node3D.new()
 	_car.add_child(dial)
-	dial.position = Vector3(-0.36, 0.957, -0.316)
+	dial.position = Vector3(-0.36, 0.957, -0.246)
 	dial.rotation_degrees.x = -18.0
 	dial.scale = Vector3.ONE * 1.2
 	var face := Geo.new()
@@ -680,16 +691,36 @@ func _build_car() -> void:
 		blade.box(dark, Vector3(0.44, 0.012, 0.012), Vector3(-0.32, 0.03, 0.0))
 		blade.instance(swing)
 		_wipers.append(swing)
+	# Ein wenig Licht im Wagen, damit Hände und Tacho nie im Schwarzen verschwinden.
+	var inner := OmniLight3D.new()
+	inner.position = Vector3(-0.2, 1.38, 0.1)
+	inner.light_color = Color(1.0, 0.86, 0.7)
+	inner.light_energy = lerpf(0.35, 0.22, _dusk)
+	inner.light_specular = 0.0
+	inner.omni_range = 1.1
+	_car.add_child(inner)
 	if _dusk > 0.1 or _game.weather.rain > 0.2:
 		for x: float in [-0.6, 0.6]:
 			var beam := SpotLight3D.new()
 			beam.position = Vector3(x, 0.7, -2.2)
 			beam.rotation_degrees.x = -5.0
 			beam.light_color = Color(1.0, 0.93, 0.8)
-			beam.light_energy = 7.0 * maxf(_dusk, 0.4)
-			beam.spot_range = 45.0
+			beam.light_energy = 26.0 * maxf(_dusk, 0.35)
+			beam.spot_range = 60.0
+			beam.spot_attenuation = 0.7
 			beam.spot_angle = 30.0
 			_car.add_child(beam)
+
+
+## Spiegel: zeigt nur Himmel, Horizont und Straße, wie sie hinter einem verschwinden.
+func _glass(geo: Geo, size: Vector2, at: Vector3, turn: Vector3) -> void:
+	var sky := Color(0.75, 0.62, 0.5).lerp(Color(0.3, 0.3, 0.42), _dusk).lerp(Color(0.42, 0.44, 0.47), _game.weather.rain * 0.8)
+	var basis := Basis.from_euler(turn * PI / 180.0)
+	var part := 0.0
+	for band: Array in [[0.55, sky], [0.12, sky * Color(0.35, 0.4, 0.3)], [0.33, Color(0.1, 0.1, 0.1).lerp(Color(0.02, 0.02, 0.025), _dusk)]]:
+		geo.box(Geo.material(Color(band[1], 1.0) * Color(0.9, 0.9, 0.9), 0.5, 0.0, 0.55), Vector3(size.x, size.y * band[0], 0.005),
+				at + basis * Vector3(0, size.y * (0.5 - part - band[0] / 2), 0), turn)
+		part += band[0]
 
 
 ## Hände am Lenkrad, in Ärmeln der eigenen Jacke.

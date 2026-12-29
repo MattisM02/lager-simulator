@@ -8,6 +8,7 @@ signal arrived(calm: float)
 const FADE := 0.5
 ## So lange stehen Gas und Bremse als Tasten da, wenn man sie nicht schon benutzt.
 const TEACH := 9.0
+const STEP := 1.0 / 60.0
 const LOOPED: Array[StringName] = [&"car_inside", &"rain_car", &"wipers", &"blinker"]
 
 ## 0 bis 1, solange die Taste zum Überspringen gehalten wird.
@@ -22,6 +23,7 @@ var _calm: Meter
 var _teach: PanelContainer
 var _sounds := {}
 var _rest := 0.0
+var _owed := 0.0
 var _over := false
 var _used := Vector2.ZERO
 var _greeted := false
@@ -126,7 +128,11 @@ func _process(delta: float) -> void:
 		brake = pedals.y
 	_used = _used.max(Vector2(gas, brake))
 	if not _over:
-		_drive.step(delta, gas, brake)
+		# In gleichen Schritten, sonst führe es sich bei wenig Bildern ruppiger.
+		_owed += delta
+		while _owed >= STEP:
+			_owed -= STEP
+			_drive.step(STEP, gas, brake)
 		if Input.is_action_just_pressed(&"horn"):
 			_honk()
 		skipping = minf(skipping + delta / Balance.DAY_SKIP, 1.0) if Input.is_action_pressed(&"skip_way") else 0.0

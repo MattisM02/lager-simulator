@@ -227,7 +227,23 @@ func need() -> float:
 	return _need(_ahead(at, CAR / 2, null), speed)
 
 
+## An der Baustelle ist nur für eine Richtung Platz: Der Gegenverkehr wartet dahinter, sobald von hier jemand kommt.
+func _hold_oncoming(delta: float) -> void:
+	var coming := others.filter(func(other: Other) -> bool: return other.way < 0)
+	coming.sort_custom(func(a: Other, b: Other) -> bool: return a.at < b.at)
+	var narrow := func(place: float) -> bool: return place > works.x - 60.0 and place < works.y + 18.0
+	var taken: bool = works.y > 0.0 and (narrow.call(at) or others.any(func(other: Other) -> bool: return other.way > 0 and narrow.call(other.at)))
+	var line := works.y + 24.0
+	for other: Other in coming:
+		var most := INF
+		if taken and other.at >= line:
+			most = sqrt(6.0 * (other.at - line))
+			line = maxf(line + 9.0, line)
+		other.speed = minf(move_toward(other.speed, other.want, 2.5 * delta), most)
+
+
 func _move_others(delta: float) -> void:
+	_hold_oncoming(delta)
 	for other in others:
 		if other.way < 0:
 			other.at -= other.speed * delta
@@ -244,7 +260,7 @@ func _move_others(delta: float) -> void:
 		other.braking = force < -0.8 or other.speed < 0.2
 		other.speed = clampf(other.speed + force * delta, 0.0, maxf(_cap(ahead), other.speed - 8.0 * delta))
 		other.at += other.speed * delta
-	others = others.filter(func(other: Other) -> bool: return other.at < minf(other.leaves, length - 14.0))
+	others = others.filter(func(other: Other) -> bool: return other.way < 0 or other.at < minf(other.leaves, length - 14.0))
 
 
 # --- Strecke ------------------------------------------------------------------------------------
