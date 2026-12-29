@@ -41,6 +41,8 @@ const EXTRAS: Array[Dictionary] = [
 ]
 ## So viele Minuten spart man höchstens auf einen neuen Bereich.
 const SAVES_FOR := 12.0
+## Diesen Teil der Kasse gibt man dabei trotzdem für Kleines aus.
+const SMALL_CHANGE := 0.15
 ## So viel länger dauert eine Palette mit der Hand-Ameise.
 const HAND_JACK := 1.35
 ## Wer an der knappsten Stelle hilft, in der Reihenfolge, in der man es versucht.
@@ -64,7 +66,7 @@ const HANDY := 0.3
 const HARDER := 0.85
 
 ## So viele verschiedene Aufträge, bevor sie sich wiederholen.
-const DRAWN := 150
+const DRAWN := 60
 
 var progress := Progress.new()
 var rng := RandomNumberGenerator.new()
@@ -79,6 +81,7 @@ var hours: Array[Dictionary] = []
 var own_orders := 0
 var own_pay := 0.0
 var wages := 0.0
+var _shopped := 0.0
 var staff_orders := 0
 
 var _type: Dictionary
@@ -379,8 +382,11 @@ func _truck(size := 1) -> float:
 ## Kommt eine Besonderheit, und gelingt sie? Je schwerer, desto seltener.
 func _quirk_pay(order: Order) -> float:
 	var result := 1.0
+	# Kühlaufträge zahlen mehr, sobald es die Kühle gibt (Order.mix).
+	if progress.count(&"kuehle") and rng.randf() < Balance.COOL_SHARE:
+		result = Balance.COOL_PAY
 	if progress.variety.dress_rare(order, progress.stat(&"own")):
-		return _rare_pay(order)
+		return result * _rare_pay(order)
 	var known := progress.variety.seen.keys()
 	progress.variety.dress(order, progress.stats[&"own"])
 	for id: StringName in progress.variety.seen.keys():
@@ -469,11 +475,14 @@ func _shop() -> void:
 			_acquire(&"gang")
 		return
 	_shop_zones()
-	if _saves_up():
-		return
-	for i in 5:
-		var id := _wish()
-		if id == &"" or money < progress.price(id) * float(_type.save):
+	# Wer auf Großes spart, nimmt Kleines trotzdem mit.
+	var saving := _saves_up()
+	# Einen Ausbau je Minute, mindestens fünf je Auftrag: Wer länger packt, sitzt danach nicht auf vollem Konto.
+	var clicks := maxi(5, int((time - _shopped) / 60.0))
+	_shopped = time
+	for i in clicks:
+		var id := wish(progress, money * SMALL_CHANGE, _type.save, _seen, income_per_minute() / 60.0, _extras >= 2) if saving else _wish()
+		if id == &"" or money * (SMALL_CHANGE if saving else 1.0) < progress.price(id) * float(_type.save):
 			return
 		money -= progress.price(id)
 		progress.add(id)
