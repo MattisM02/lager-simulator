@@ -215,6 +215,7 @@ func _scenes() -> void:
 	await _scene("dritte", stand.bind(Vector3(0, 0, 18), 0.0, 0.2), func(at: float) -> void: _player.rig.yaw = at / SECONDS * TAU)
 	# Mit dem Stapler im Kreis durch die Mitte.
 	await _scene("stapler", func() -> void:
+		_game.lend_forklift()
 		var lift: Vehicle = get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle is Forklift)[0]
 		lift.global_transform = Transform3D(Basis(Vector3.UP, 0.0), Vector3(1.5, 0, 26))
 		lift.reset_physics_interpolation()

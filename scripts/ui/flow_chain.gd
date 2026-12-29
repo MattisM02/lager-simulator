@@ -94,8 +94,7 @@ static func part(game: Game, called: String) -> Object:
 
 ## {stations: [{id, amount, most, state, at, remedy}], stops: id der Station, die alles aufhält}, siehe Flow.stations().
 static func look(game: Game) -> Dictionary:
-	var flow := part(game, "flow")
-	return {"stations": flow.stations(), "stops": flow.bottleneck()}
+	return {"stations": game.flow.stations(), "stops": game.flow.bottleneck()}
 
 
 func refresh(now: Dictionary) -> void:

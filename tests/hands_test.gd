@@ -288,6 +288,9 @@ func _pull(amount: float) -> void:
 
 
 func _vehicle(title: String) -> Vehicle:
+	if title == "Gabelstapler":
+		# Im neuen Spiel kommt er erst mit Gang 1.
+		_game.lend_forklift()
 	for vehicle: Vehicle in get_tree().get_nodes_in_group("vehicles"):
 		if vehicle.title == title:
 			return vehicle

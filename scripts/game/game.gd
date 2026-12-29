@@ -346,7 +346,6 @@ func _set_up() -> void:
 	if shelved:
 		_store(racks[1], 4, shelved[0], Goods.per_pallet(shelved[0]))
 	add_vehicle(HandJack.new(), Vector3(5.5, 0, 7), 0.0)
-	add_vehicle(Forklift.new(), Vector3(10.5, 0, 7), 0.0)
 	add_vehicle(Bicycle.new(), Vector3(3.6, 0, 4.0), 0.25)
 	_add_scrubber()
 	_spawn_inbound(fruit[1] if fruit.size() > 1 else Goods.listed()[1])
@@ -905,9 +904,18 @@ func buy_upgrade(id: StringName) -> bool:
 		message.emit(news)
 	if id == &"bahn" and progress.count(id) == 1:
 		_open_part(Vector3(0, 0, player.global_position.z), "Förderbahn läuft")
+	if id == &"gang" and progress.count(id) == 1:
+		lend_forklift()
+		message.emit("Gang 1 ist offen, der Stapler gehört dazu")
 	if id == &"einlagerer":
 		message.emit(tr("%s räumt jetzt den Wareneingang leer") % Stower.NAME)
 	return true
+
+
+## Mit Gang 1 kommt der alte Stapler: Ab da füllt man selbst nach. Wer schon einen hat, bekommt keinen zweiten.
+func lend_forklift() -> void:
+	if not get_tree().get_nodes_in_group("vehicles").any(func(vehicle: Vehicle) -> bool: return vehicle is Forklift and is_ancestor_of(vehicle)):
+		add_vehicle(Forklift.new(), Vector3(10.5, 0, 7), 0.0)
 
 
 ## Umzug: Das Lager bleibt zurück, am neuen Standort beginnt das Spiel mit den Sternen neu.

@@ -10,7 +10,7 @@ var _order: Order
 var _rack: Store
 
 
-## Phase 2 mit „Sonstige ab“, dazu dieses Personal. Äpfel gibt es nur, wo der Test sie hinstellt.
+## Phase 2 mit Gang 1, dazu dieses Personal. Äpfel gibt es nur, wo der Test sie hinstellt.
 func _start(staff := {}, shelves := true) -> void:
 	Goods.moved = {}
 	Goods.only_fruit = true
@@ -22,7 +22,7 @@ func _start(staff := {}, shelves := true) -> void:
 	await physics_frames(5)
 	_flow = _game.flow
 	_game.progress.level = 20
-	_game.progress.owned.merge({&"gang": 1, &"sonstiges": 1}, true)
+	_game.progress.owned.merge({&"gang": 1}, true)
 	_game.progress.owned.merge(staff, true)
 	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
 		if GOOD in pallet.crates or (pallet.fresh and pallet.rack == null):
