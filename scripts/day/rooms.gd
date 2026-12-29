@@ -548,6 +548,7 @@ func _canteen() -> void:
 
 
 func _passage() -> void:
+	HallSounds.passages.assign([Vector3(Hall.EAST + 0.2, 1.5, Entrance.HALL_DOOR)])
 	# Letzter Blick vor dem Lager: Hinweis auf Weste und Schuhe, Gummimatte
 	_geo.box(Geo.material(Color(0.07, 0.07, 0.075), 1.0), Vector3(1.8, 0.012, 2.2), Vector3(25.7, 0.006, Entrance.HALL_DOOR))
 	# Gelbe Kante an der Öffnung: Hier hören die Fahrwege auf, die Laibung ist angestoßen.

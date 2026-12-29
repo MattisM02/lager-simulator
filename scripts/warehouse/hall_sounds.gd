@@ -26,6 +26,10 @@ var _game: Game
 ## Setzt der Ablauf des Arbeitstags.
 var daytime := &"betrieb"
 
+## Offene Durchgänge vom Gebäude in die Halle, je die Mitte der Öffnung in der Welt. Trägt das Gebäude ein.
+static var passages: Array[Vector3] = []
+
+var _passage: SoundMix.Loop
 var _air := _flat(&"hall")
 var _bustle := _flat(&"bustle")
 var _rain := _flat(&"rain")
@@ -53,6 +57,23 @@ func _ready() -> void:
 	for player: AudioStreamPlayer in [_air, _bustle, _rain, _rain_roof, _wind, _crickets]:
 		add_child(player)
 	add_child(SoundMix.new())
+
+
+## Vom Flur aus dringt die Halle durch den nächsten offenen Durchgang. Der Ort bleibt stehen, also hört man, wo es hineingeht.
+func _hear_passage(eye: Vector3, beyond: bool) -> void:
+	if passages.is_empty():
+		return
+	if _passage == null:
+		_passage = Noises.loop(self, &"passage")
+		# Eine Öffnung ist kein Punkt: Bis 8 m gleich laut und nie lauter als die Halle selbst.
+		_passage.unit_size = 8.0
+		_passage.max_db = -17.0
+	var nearest := passages[0]
+	for at in passages:
+		if at.distance_squared_to(eye) < nearest.distance_squared_to(eye):
+			nearest = at
+	_passage.global_position = nearest
+	Noises.set_level(_passage, (0.55 * _fans + 0.45 * _busy) if beyond else 0.0)
 
 
 func _process(delta: float) -> void:
@@ -84,6 +105,7 @@ func _process(delta: float) -> void:
 	_fans = move_toward(_fans, time.air, delta / TURN)
 	_busy = move_toward(_busy, time.bustle * staffed, delta / TURN)
 	_set_level(_air, &"hall", (1.0 - outside) * above * wall * _fans)
+	_hear_passage(eye, beyond)
 	_set_level(_bustle, &"bustle", (1.0 - outside) * above * wall * _busy)
 	_set_level(_rain, &"rain", rain * lerpf(0.12, 1.0, outside) * above)
 	_set_level(_rain_roof, &"rain_roof", rain * (1.0 - outside) * above)
