@@ -11,7 +11,7 @@ Stand Runde 3. **Gerechnet** heißt: `tools/curve.gd` mit den echten Preisen und
 
 Danach wuchsen nur Zahlen. Die Arbeit am BT war in Stunde 100 dieselbe wie in Stunde 1.
 
-Jetzt sind es noch 67, 64 und 63 Minuten; die fünf Standorte reichen bis Stunde 8, 6 und 4. Nach etwa Stunde 15 bis 20 kommt aber auch jetzt kaum noch Neues: Dafür ist der Vorschlag unten.
+Jetzt sind es noch 47, 43 und 42 Minuten (ruhig, normal, geübt; gerechnet); die fünf Standorte reichen bis Stunde 8, 6 und 4. Nach etwa Stunde 15 bis 20 kommt aber auch jetzt kaum noch Neues: Dafür ist der Vorschlag unten.
 
 ## Was andere Spiele lehren
 - Zuwachsspiele halten, solange sie nach und nach neue *Möglichkeiten* zeigen. Ein Neuanfang muss sich sofort schneller anfühlen ([Tutsplus](https://code.tutsplus.com/numbers-getting-bigger-what-are-incremental-games-and-why-are-they-fun--cms-23925a), [Wikipedia](https://en.wikipedia.org/wiki/Incremental_game)).
