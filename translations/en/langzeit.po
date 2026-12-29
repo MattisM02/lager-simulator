@@ -1,0 +1,233 @@
+msgid ""
+msgstr ""
+"Language: en\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "%s, Stufe %d: zahlt %s"
+msgstr "%s, level %d: pays %s"
+
+msgid "später"
+msgstr "later"
+
+msgid "Stapelfolge"
+msgstr "Stacking order"
+
+msgid "von unten nach oben"
+msgstr "from bottom to top"
+
+msgid "Zerbrechlich"
+msgstr "Fragile"
+
+msgid "sanft bremsen, weite Kurven"
+msgstr "brake gently, take wide turns"
+
+msgid "Doppelfuhre"
+msgstr "Double load"
+
+msgid "beide kurz nacheinander verladen"
+msgstr "load both in quick succession"
+
+msgid "Abholfenster"
+msgstr "Pickup window"
+
+msgid "verladen, solange der Abholer da ist"
+msgstr "load while the driver is there"
+
+msgid "Normaler Tag"
+msgstr "Normal day"
+
+msgid "Erntetag"
+msgstr "Harvest day"
+
+msgid "Andrang"
+msgstr "Busy day"
+
+msgid "Schontag"
+msgstr "Careful day"
+
+msgid "Großkunde"
+msgstr "Key account"
+
+msgid "Chefsache"
+msgstr "Boss's orders"
+
+msgid "Rekordtag"
+msgstr "Record day"
+
+msgid "Eiltag"
+msgstr "Rush day"
+
+msgid "Sonderwünsche"
+msgstr "Special requests"
+
+msgid "Stapeltag"
+msgstr "Stacking day"
+
+msgid "Porzellantag"
+msgstr "Porcelain day"
+
+msgid "Zwillingstag"
+msgstr "Twin day"
+
+msgid "Termintag"
+msgstr "Appointment day"
+
+msgid "Betriebsausflug"
+msgstr "Staff outing"
+
+msgid "Hochsaison"
+msgstr "Peak season"
+
+msgid "Meisterprüfung"
+msgstr "Master's exam"
+
+msgid "Räumungsverkauf"
+msgstr "Clearance sale"
+
+msgid "Bunte Paletten, feste Stapelfolge"
+msgstr "Mixed pallets, fixed stacking order"
+
+msgid "Aufträge kommen im Dreierpack"
+msgstr "Orders come in threes"
+
+msgid "Der Abholer wartet nicht"
+msgstr "The driver won't wait"
+
+msgid "Empfindliche Ware"
+msgstr "Fragile goods"
+
+msgid "Zu Gast: Hafen"
+msgstr "Guest day: Port"
+
+msgid "Zu Gast: Güterbahnhof"
+msgstr "Guest day: Freight yard"
+
+msgid "Zu Gast: Flughafen"
+msgstr "Guest day: Airport"
+
+msgid "Zu Gast: Autobahnkreuz"
+msgstr "Guest day: Interchange"
+
+msgid "Eile mit Weile"
+msgstr "More haste, less speed"
+
+msgid "Großmarkt"
+msgstr "Wholesale day"
+
+msgid "Endspurt"
+msgstr "Final sprint"
+
+msgid "Notbesetzung"
+msgstr "Skeleton staff"
+
+msgid "Stoßzeit am Tor"
+msgstr "Rush hour at the gate"
+
+msgid "Alles im Doppel"
+msgstr "Everything twice"
+
+msgid "Kunststück"
+msgstr "Showpiece"
+
+msgid "selbst verladen"
+msgstr "loaded yourself"
+
+msgid "saubere Fahrten"
+msgstr "clean drives"
+
+msgid "Besonderheiten"
+msgstr "special requests"
+
+msgid "Rekord: %d %s"
+msgstr "Best: %d %s"
+
+msgid "%s ab %d %s"
+msgstr "%s from %d %s"
+
+msgid "Seltener Kunde: %s"
+msgstr "Rare customer: %s"
+
+msgid "%s: Stempel in %s"
+msgstr "%s: %s stamp"
+
+msgid "Zoo"
+msgstr "Zoo"
+
+msgid "Grundschule"
+msgstr "Primary school"
+
+msgid "Feuerwehr"
+msgstr "Fire station"
+
+msgid "Saftbar"
+msgstr "Juice bar"
+
+msgid "Stadtlauf"
+msgstr "City run"
+
+msgid "Zirkus"
+msgstr "Circus"
+
+msgid "Kreuzfahrtschiff"
+msgstr "Cruise ship"
+
+msgid "Grandhotel"
+msgstr "Grand hotel"
+
+msgid "Botschaft"
+msgstr "Embassy"
+
+msgid "Sterneküche"
+msgstr "Fine dining"
+
+msgid "Wohnheim"
+msgstr "Dorm"
+
+msgid "Kita"
+msgstr "Nursery"
+
+msgid "Museum"
+msgstr "Museum"
+
+msgid "Filmset"
+msgstr "Film set"
+
+msgid "Berghütte"
+msgstr "Mountain hut"
+
+msgid "Theater"
+msgstr "Theater"
+
+msgid "Expedition"
+msgstr "Expedition"
+
+msgid "Raumfahrt"
+msgstr "Space agency"
+
+msgid "saubere Fahrt"
+msgstr "clean drive"
+
+msgid "flott"
+msgstr "swift"
+
+msgid "Bronze"
+msgstr "Bronze"
+
+msgid "Silber"
+msgstr "Silver"
+
+msgid "Gold"
+msgstr "Gold"
+
+msgid "Seltene Kunden"
+msgstr "Rare customers"
+
+msgid "Tagesrekorde"
+msgstr "Day records"
+
+msgid "Tagesrekord: %d %s"
+msgstr "Day record: %d %s"
+
+msgid "Sammlung"
+msgstr "Collection"

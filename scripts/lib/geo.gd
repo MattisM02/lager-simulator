@@ -5,6 +5,8 @@ extends RefCounted
 
 static var _materials := {}
 ## Grundkörper als Punktlisten, je Maß einmal berechnet.
+static var _far_look: StandardMaterial3D
+static var _averages := {}
 static var _shapes := {}
 
 ## Material -> Part
@@ -18,7 +20,11 @@ class Part:
 	var normals := PackedVector3Array()
 	var uvs := PackedVector2Array()
 	var colors := PackedColorArray()
+	## Zweiter Ort je Punkt, leer oder für alle Punkte (Risse in Verpackungen)
+	var marks := PackedVector2Array()
 	var indices := PackedInt32Array()
+	## Gröbere Fassungen, die ein angehängter Körper schon mitbringt: Kantenlänge -> Indizes
+	var lods := {}
 
 
 static func material(color: Color, roughness := 0.6, metallic := 0.0, glow := 0.0) -> StandardMaterial3D:
@@ -28,12 +34,18 @@ static func material(color: Color, roughness := 0.6, metallic := 0.0, glow := 0.
 		result.albedo_color = color
 		result.roughness = roughness
 		result.metallic = metallic
-		if glow > 0.0:
-			result.emission_enabled = true
-			result.emission = color
-			result.emission_energy_multiplier = glow
+		# Alle mit denselben Schaltern, leuchtend oder nicht: Das ergibt einen einzigen Shader statt vier.
+		like_all(result)
+		result.emission = color if glow > 0.0 else Color.BLACK
+		result.emission_energy_multiplier = glow
 		_materials[key] = result
 	return _materials[key]
+
+
+## Schalter, die jedes undurchsichtige Material gleich hat. Schwarze Emission sieht aus wie keine.
+static func like_all(look: BaseMaterial3D) -> void:
+	look.emission_enabled = true
+	look.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
 
 
 ## Oberfläche aus assets/textures, dreiseitig aufgetragen (braucht keine UVs).
@@ -54,6 +66,7 @@ static func textured(texture: String, tint: Color, scale: float, roughness := 1.
 		result.metallic = metallic
 		result.uv1_triplanar = true
 		result.uv1_world_triplanar = world
+		result.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
 		result.uv1_scale = Vector3.ONE * scale
 		result.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		_materials[key] = result
@@ -95,13 +108,8 @@ static func shade() -> StandardMaterial3D:
 
 
 ## Maschinenlack mit Kratzern und Klarlack-Glanz.
-static func paint(color: Color, metallic := 0.0) -> StandardMaterial3D:
-	var result := textured("paint", color, 0.9, 0.75, metallic)
-	result.normal_scale = 0.5
-	result.clearcoat_enabled = true
-	result.clearcoat = 0.45
-	result.clearcoat_roughness = 0.25
-	return result
+static func paint(color: Color, metallic := 0.0) -> ShaderMaterial:
+	return Wear.lacquer(color, metallic)
 
 
 ## Bedrucktes Papier: Zeilen, dazu bei Etiketten ein Strichcode.
@@ -193,6 +201,18 @@ func rod(mat: Material, radius: float, from: Vector3, to: Vector3, segments := 1
 			Transform3D(basis * Basis.from_scale(Vector3(radius, from.distance_to(to), radius)), (from + to) / 2.0), basis)
 
 
+## Schlauch oder Kabel in weichem Bogen durch alle Punkte.
+func hose(mat: Material, radius: float, points: Array[Vector3], steps := 5, sides := 7) -> Geo:
+	var before := points[0]
+	for i in points.size() - 1:
+		for step in steps:
+			var next := points[i].cubic_interpolate(points[i + 1], points[maxi(i - 1, 0)], points[mini(i + 2, points.size() - 1)], (step + 1.0) / steps)
+			var over := (next - before).normalized() * radius * 0.35
+			rod(mat, radius, before - over, next + over, sides)
+			before = next
+	return self
+
+
 ## Körper aus einem Seitenprofil (x = Tiefe, y = Höhe), quer über width gezogen.
 ## Ecken des Profils werden mit radius gerundet, die Seitenkanten mit edge.
 func hull(mat: Material, profile: PackedVector2Array, width: float, at: Vector3, radius := 0.1, edge := 0.08) -> Geo:
@@ -261,8 +281,10 @@ static func _turned(turn: Vector3) -> Basis:
 	return Basis.from_euler(Vector3(deg_to_rad(turn.x), deg_to_rad(turn.y), deg_to_rad(turn.z)))
 
 
-## Hängt einen Körper an. turned dreht die Normalen und enthält im Gegensatz zu where keine Größe.
-func append(mat: Material, arrays: Array, where: Transform3D, turned: Basis) -> Geo:
+## Hängt einen Körper an. lods: seine gröberen Fassungen aus lods_of(), nur wenn alles aus diesem
+## Material derselbe Körper ist, denn sie gelten dann für alle zusammen.
+## turned dreht die Normalen und enthält im Gegensatz zu where keine Größe.
+func append(mat: Material, arrays: Array, where: Transform3D, turned: Basis, lods := {}) -> Geo:
 	if not _surfaces.has(mat):
 		_surfaces[mat] = Part.new()
 	var part: Part = _surfaces[mat]
@@ -275,37 +297,103 @@ func append(mat: Material, arrays: Array, where: Transform3D, turned: Basis) -> 
 	part.uvs.resize(part.points.size())
 	if arrays[Mesh.ARRAY_COLOR] != null:
 		part.colors.append_array(arrays[Mesh.ARRAY_COLOR])
+	if arrays[Mesh.ARRAY_TEX_UV2] != null:
+		part.marks.append_array(arrays[Mesh.ARRAY_TEX_UV2])
 	for index: int in arrays[Mesh.ARRAY_INDEX]:
 		part.indices.append(base + index)
+	for size: float in lods:
+		var coarse: PackedInt32Array = part.lods.get(size, PackedInt32Array())
+		for index: int in lods[size]:
+			coarse.append(base + index)
+		part.lods[size] = coarse
 	return self
 
 
 func mesh() -> ArrayMesh:
 	var result := ArrayMesh.new()
 	for mat: Material in _surfaces:
-		var part: Part = _surfaces[mat]
-		var arrays := []
-		arrays.resize(Mesh.ARRAY_MAX)
-		arrays[Mesh.ARRAY_VERTEX] = part.points
-		arrays[Mesh.ARRAY_NORMAL] = part.normals
-		arrays[Mesh.ARRAY_TEX_UV] = part.uvs
-		if not part.colors.is_empty():
-			arrays[Mesh.ARRAY_COLOR] = part.colors
-		arrays[Mesh.ARRAY_INDEX] = part.indices
-		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _arrays(mat), [], (_surfaces[mat] as Part).lods)
+		result.surface_set_material(result.get_surface_count() - 1, mat)
+	_remember(result, _surfaces.keys().map(_arrays))
+	return result
+
+
+## Nur der Anfang jeder Fläche, etwa die ersten 12 von 20 gleichen Körpern.
+func share_mesh(share: float) -> ArrayMesh:
+	var result := ArrayMesh.new()
+	for mat: Material in _surfaces:
+		var arrays := _arrays(mat)
+		var points := roundi((_surfaces[mat] as Part).points.size() * share)
+		for kind: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_COLOR]:
+			if arrays[kind] != null:
+				arrays[kind] = arrays[kind].slice(0, points)
+		arrays[Mesh.ARRAY_INDEX] = arrays[Mesh.ARRAY_INDEX].slice(0, roundi(arrays[Mesh.ARRAY_INDEX].size() * share))
+		var lods := {}
+		for size: float in (_surfaces[mat] as Part).lods:
+			var coarse: PackedInt32Array = (_surfaces[mat] as Part).lods[size]
+			lods[size] = coarse.slice(0, roundi(coarse.size() * share))
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods)
 		result.surface_set_material(result.get_surface_count() - 1, mat)
 	return result
+
+
+func _arrays(mat: Material) -> Array:
+	var part: Part = _surfaces[mat]
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = part.points
+	arrays[Mesh.ARRAY_NORMAL] = part.normals
+	arrays[Mesh.ARRAY_TEX_UV] = part.uvs
+	if not part.colors.is_empty():
+		arrays[Mesh.ARRAY_COLOR] = part.colors
+	if not part.marks.is_empty():
+		arrays[Mesh.ARRAY_TEX_UV2] = part.marks
+	arrays[Mesh.ARRAY_INDEX] = part.indices
+	return arrays
+
+
+## Merkt sich die Punkte am Netz: Sie von der Grafikkarte zurückzulesen hält das Bild an.
+static func _remember(made: ArrayMesh, all: Array) -> void:
+	made.set_meta("parts", all)
+
+
+## Punktlisten je Material eines fertigen Netzes, nur zum Lesen.
+static func parts(source: ArrayMesh) -> Array:
+	if source.has_meta("parts"):
+		return source.get_meta("parts")
+	return range(source.get_surface_count()).map(source.surface_get_arrays)
+
+
+## Gröbere Fassungen je Material eines Netzes aus mesh_with_lods().
+static func lods_of(source: ArrayMesh) -> Array:
+	return source.get_meta("lods", [])
 
 
 ## Wie mesh(), dazu gröbere Fassungen für die Ferne, zwischen denen die Engine selbst wählt.
 ## Kostet rund 1 ms je 1000 Dreiecke: nur für Netze, die einmal gebaut und oft gezeigt werden.
 func mesh_with_lods() -> ArrayMesh:
-	var fine := mesh()
-	var result := ImporterMesh.new()
-	for i in fine.get_surface_count():
-		result.add_surface(Mesh.PRIMITIVE_TRIANGLES, fine.surface_get_arrays(i), [], {}, fine.surface_get_material(i))
-	result.generate_lods(60.0, 25.0, [])
-	return result.get_mesh()
+	var steps := ImporterMesh.new()
+	for mat: Material in _surfaces:
+		steps.add_surface(Mesh.PRIMITIVE_TRIANGLES, _arrays(mat), [], {}, mat)
+	var id := LodStore.key(steps)
+	var coarse := LodStore.find(id)
+	if coarse.is_empty():
+		steps.generate_lods(60.0, 25.0, [])
+		for i in steps.get_surface_count():
+			var lods := {}
+			for level in steps.get_surface_lod_count(i):
+				lods[steps.get_surface_lod_size(i, level)] = steps.get_surface_lod_indices(i, level)
+			coarse.append(lods)
+		LodStore.keep(id, coarse)
+	var result := ArrayMesh.new()
+	var all := []
+	for i in steps.get_surface_count():
+		all.append(steps.get_surface_arrays(i))
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, all[i], [], coarse[i])
+		result.surface_set_material(i, steps.get_surface_material(i))
+	_remember(result, all)
+	result.set_meta("lods", coarse)
+	return result
 
 
 ## Verbiegt alles bisher Gebaute: warp bildet einen Punkt auf seinen neuen Ort ab. Kanten über longest
@@ -325,8 +413,35 @@ func bend(warp: Callable, longest := 0.7) -> Geo:
 	return self
 
 
-## Halbiert Dreiecke an ihrer längsten Kante, bis keine mehr über longest liegt.
-static func _split(part: Part, longest: float) -> void:
+## Beult alles bisher Gebaute im Umkreis ein. Die Punktfarbe merkt sich, wie stark (Rot: 1 = heil), damit der Lack dort abplatzt.
+## Danach nichts mehr anhängen.
+func dent(at: Vector3, radius: float, push: Vector3) -> Geo:
+	const STEP := 0.004
+	var near := AABB(at - Vector3.ONE * radius, Vector3.ONE * radius * 2.0)
+	var give := func(spot: Vector3) -> float:
+		return pow(maxf(1.0 - spot.distance_squared_to(at) / (radius * radius), 0.0), 2.0)
+	for part: Part in _surfaces.values():
+		_split(part, radius / 3.0, near)
+		if part.colors.is_empty():
+			part.colors.resize(part.points.size())
+			part.colors.fill(Color.WHITE)
+		for i in part.points.size():
+			var spot := part.points[i]
+			var amount: float = give.call(spot)
+			if amount == 0.0:
+				continue
+			var slope := Vector3(give.call(spot + Vector3(STEP, 0, 0)), give.call(spot + Vector3(0, STEP, 0)), give.call(spot + Vector3(0, 0, STEP))) - Vector3.ONE * amount
+			slope /= STEP
+			var bent := Basis(Vector3.RIGHT + push * slope.x, Vector3.UP + push * slope.y, Vector3.BACK + push * slope.z)
+			part.points[i] = spot + push * amount
+			part.normals[i] = (bent.inverse().transposed() * part.normals[i]).normalized()
+			part.colors[i].r = minf(part.colors[i].r, 1.0 - amount)
+	return self
+
+
+## Halbiert Dreiecke an ihrer längsten Kante, bis keine mehr über longest liegt. near: nur in diesem Bereich.
+static func _split(part: Part, longest: float, near := AABB()) -> void:
+	var everywhere := not near.has_volume()
 	var middles := {}
 	var open := Array(part.indices)
 	var done := PackedInt32Array()
@@ -338,7 +453,8 @@ static func _split(part: Part, longest: float) -> void:
 		var bc := part.points[b].distance_squared_to(part.points[c])
 		var ca := part.points[c].distance_squared_to(part.points[a])
 		var most := maxf(ab, maxf(bc, ca))
-		if most <= longest * longest:
+		if most <= longest * longest or not everywhere \
+				and not near.intersects(AABB(part.points[a], Vector3.ZERO).expand(part.points[b]).expand(part.points[c]).grow(0.001)):
 			done.append_array([a, b, c])
 			continue
 		# Die längste Kante nach vorn drehen
@@ -349,6 +465,8 @@ static func _split(part: Part, longest: float) -> void:
 			part.points.append((part.points[key.x] + part.points[key.y]) / 2.0)
 			part.normals.append((part.normals[key.x] + part.normals[key.y]).normalized())
 			part.uvs.append((part.uvs[key.x] + part.uvs[key.y]) / 2.0)
+			if not part.colors.is_empty():
+				part.colors.append(part.colors[key.x].lerp(part.colors[key.y], 0.5))
 		var middle: int = middles[key]
 		open.append_array([tri[0], middle, tri[2], middle, tri[1], tri[2]])
 	part.indices = done
@@ -360,6 +478,130 @@ func instance(parent: Node, node_name := "Mesh", with_lods := false) -> MeshInst
 	result.mesh = mesh_with_lods() if with_lods else mesh()
 	parent.add_child(result)
 	return result
+
+
+## Kennzeichen am Material: klebt flach auf anderem und wirft selbst keinen Schatten.
+const FLAT := &"flat"
+
+
+## Schatten aller Netze unter root in je einem Zeichenaufruf statt einem je Material. Die Sonnen zeichnen
+## jedes Material in mehrere Schattenkarten, dabei sieht man dem Schatten den Lack nicht an.
+static func join_shadows(root: Node) -> void:
+	for node: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		join_shadow(node)
+
+
+## Ab range Metern zeigt jedes Netz unter root nur noch eine Fläche mit Punktfarben statt einer je Material.
+## Der Zwilling hängt am selben Knoten und bewegt sich mit. Vor join_shadows aufrufen, solange die Punkte bekannt sind.
+static func far_twins(root: Node, distance: float) -> void:
+	for node: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		if node.mesh is not ArrayMesh or node.mesh.get_surface_count() < 3 or node.visibility_range_end > 0.0:
+			continue
+		var plain := _plain(node.mesh)
+		if plain == null:
+			continue
+		var twin := MeshInstance3D.new()
+		twin.name = "Far"
+		twin.mesh = plain
+		twin.layers = node.layers
+		twin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		twin.visibility_range_begin = distance
+		node.visibility_range_end = distance
+		node.add_child(twin)
+
+
+static func _plain(source: ArrayMesh) -> ArrayMesh:
+	if source.has_meta("plain"):
+		return source.get_meta("plain")
+	var geo := Geo.new()
+	var all := parts(source)
+	if _far_look == null:
+		_far_look = material(Color(1, 1, 1), 0.62).duplicate()
+		_far_look.vertex_color_use_as_albedo = true
+		like_all(_far_look)
+	for i in source.get_surface_count():
+		var mat := source.surface_get_material(i)
+		if mat.has_meta(FLAT) or not _is_solid(mat):
+			continue
+		var arrays: Array = all[i].duplicate()
+		var tints := PackedColorArray()
+		tints.resize((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+		tints.fill(_average(mat).srgb_to_linear())
+		arrays[Mesh.ARRAY_COLOR] = tints
+		arrays[Mesh.ARRAY_TEX_UV] = null
+		geo.append(_far_look, arrays, Transform3D.IDENTITY, Basis.IDENTITY)
+	var result := geo.mesh_with_lods() if not geo._surfaces.is_empty() else null
+	source.set_meta("plain", result)
+	return result
+
+
+## Farbe eines Materials, wie sie von weitem wirkt.
+static func _average(mat: Material) -> Color:
+	if mat is ShaderMaterial:
+		var set_color: Variant = (mat as ShaderMaterial).get_shader_parameter("color")
+		# Schmutz und Schrammen machen Lack im Mittel dunkler.
+		return (set_color as Color).darkened(0.12) if set_color is Color else Color(0.3, 0.3, 0.3)
+	var plain := mat as BaseMaterial3D
+	var result := plain.albedo_color
+	if plain.albedo_texture:
+		if not _averages.has(plain.albedo_texture):
+			var image := plain.albedo_texture.get_image()
+			if image.is_compressed():
+				image.decompress()
+			image.resize(1, 1, Image.INTERPOLATE_TRILINEAR)
+			_averages[plain.albedo_texture] = image.get_pixel(0, 0)
+		result *= _averages[plain.albedo_texture] as Color
+	return result
+
+
+## with_lods: ohne gröbere Fassungen ist das Netz viel schneller gebaut, für den laufenden Betrieb.
+static func join_shadow(node: MeshInstance3D, with_lods := true) -> void:
+	if node.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_ON or node.mesh is not ArrayMesh or node.mesh.get_surface_count() < 2:
+		return
+	var joined := _joined(node.mesh, with_lods)
+	if joined == null:
+		return
+	var shadow := MeshInstance3D.new()
+	shadow.name = "Shadow"
+	shadow.mesh = joined
+	shadow.layers = node.layers
+	shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(shadow)
+
+
+## Dasselbe Netz mit nur einem Material, null wenn ein Teil durchscheint oder sich im Wind bewegt.
+static func _joined(source: ArrayMesh, with_lods: bool) -> ArrayMesh:
+	if source.has_meta("joined"):
+		return source.get_meta("joined")
+	var result: ArrayMesh = null
+	var casting := range(source.get_surface_count()).filter(func(i: int) -> bool: return not source.surface_get_material(i).has_meta(FLAT))
+	if casting.all(func(i: int) -> bool: return _is_solid(source.surface_get_material(i))):
+		var geo := Geo.new()
+		var black := material(Color.BLACK)
+		var all := parts(source)
+		for i: int in casting:
+			var arrays: Array = all[i].duplicate()
+			arrays[Mesh.ARRAY_TEX_UV] = null
+			arrays[Mesh.ARRAY_COLOR] = null
+			geo.append(black, arrays, Transform3D.IDENTITY, Basis.IDENTITY)
+		# Autos gleicher Form in anderer Farbe teilen sich den Schatten.
+		var key := ["joined", hash((geo._surfaces[black] as Part).points)]
+		if not _shapes.has(key):
+			_shapes[key] = geo.mesh_with_lods() if with_lods else geo.mesh()
+		result = _shapes[key]
+	source.set_meta("joined", result)
+	# Ab hier braucht sie niemand mehr, und sie belegen Speicher.
+	source.remove_meta("parts")
+	return result
+
+
+static func _is_solid(mat: Material) -> bool:
+	if mat is ShaderMaterial:
+		var code := (mat as ShaderMaterial).shader.code
+		return not (code.contains("ALPHA") or code.contains("VERTEX +=") or code.contains("VERTEX.") or code.contains("cull_disabled"))
+	var plain := mat as BaseMaterial3D
+	return plain != null and plain.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and plain.cull_mode == BaseMaterial3D.CULL_BACK
 
 
 static func collider(parent: Node, size: Vector3, at: Vector3, node_name := "Shape") -> CollisionShape3D:
@@ -377,6 +619,7 @@ static func sign_text(parent: Node, text: String, at: Vector3, height: float, co
 		turn_y := 0.0) -> Label3D:
 	var label := Label3D.new()
 	label.text = text
+	label.font = Ui.hall_font()
 	label.font_size = 96
 	label.pixel_size = height / 96.0
 	label.modulate = color

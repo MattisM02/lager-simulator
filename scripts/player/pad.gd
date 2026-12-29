@@ -6,9 +6,11 @@ extends Node
 ## Kachelleiste und zurück.
 
 const BUTTONS := {
-	&"jump": JOY_BUTTON_A, &"interact": JOY_BUTTON_X, &"toggle_view": JOY_BUTTON_Y,
-	&"toggle_plan": JOY_BUTTON_BACK, &"toggle_shop": JOY_BUTTON_START, &"sprint": JOY_BUTTON_RIGHT_SHOULDER, &"quick_buy": JOY_BUTTON_DPAD_DOWN, &"toggle_guide": JOY_BUTTON_LEFT_STICK, &"toggle_help": JOY_BUTTON_RIGHT_STICK,
-	&"fork_up": JOY_BUTTON_RIGHT_SHOULDER, &"fork_down": JOY_BUTTON_LEFT_SHOULDER,
+	&"jump": JOY_BUTTON_A, &"skip_way": JOY_BUTTON_A, &"interact": JOY_BUTTON_X, &"toggle_view": JOY_BUTTON_Y,
+	&"toggle_plan": JOY_BUTTON_BACK, &"toggle_shop": JOY_BUTTON_START, &"sprint": JOY_BUTTON_RIGHT_SHOULDER, &"quick_buy": JOY_BUTTON_DPAD_DOWN, &"turn_pack": JOY_BUTTON_DPAD_LEFT, &"toggle_guide": JOY_BUTTON_LEFT_STICK, &"crouch": JOY_BUTTON_RIGHT_STICK, &"toggle_help": JOY_BUTTON_MISC1,
+	&"fork_up": JOY_BUTTON_RIGHT_SHOULDER, &"fork_down": JOY_BUTTON_LEFT_SHOULDER, &"put_down": JOY_BUTTON_LEFT_SHOULDER, &"call_jack": JOY_BUTTON_DPAD_UP, &"throw": JOY_BUTTON_DPAD_RIGHT,
+	&"fork_level_1": JOY_BUTTON_DPAD_LEFT, &"fork_level_2": JOY_BUTTON_DPAD_UP, &"fork_level_3": JOY_BUTTON_DPAD_RIGHT,
+	&"scrub": JOY_BUTTON_RIGHT_SHOULDER, &"turn_object": JOY_BUTTON_RIGHT_SHOULDER, &"take_advice": JOY_BUTTON_LEFT_SHOULDER,
 	&"ui_accept": JOY_BUTTON_A, &"ui_cancel": JOY_BUTTON_B,
 	&"ui_left": JOY_BUTTON_DPAD_LEFT, &"ui_right": JOY_BUTTON_DPAD_RIGHT, &"ui_up": JOY_BUTTON_DPAD_UP, &"ui_down": JOY_BUTTON_DPAD_DOWN,
 }
@@ -16,9 +18,12 @@ const STICK := {
 	&"move_left": [JOY_AXIS_LEFT_X, -1.0], &"move_right": [JOY_AXIS_LEFT_X, 1.0],
 	&"move_forward": [JOY_AXIS_LEFT_Y, -1.0], &"move_back": [JOY_AXIS_LEFT_Y, 1.0],
 }
-## Wie eine Taste auf dem Gamepad heißt.
-const CAPS := {"WASD": "LS", "W": "RT", "E": "X", "U": "≡", "B": "↓", "Esc": "B", "Enter": "A", "Leertaste": "A", "R": "RB", "Umschalt": "RB", "F": "LB",
-		"1": "←", "2": "↑", "3": "→", "V": "Y", "Tab": "View", "H": "L3", "F1": "R3", "Mausrad": "LT RT"}
+## Feste Tasten und wie sie auf dem Gamepad heißen.
+const CAPS := {"WASD": "LS", "Esc": "B", "Enter": "A", "Mausrad": "LT RT", "A": "LS", "D": "LS", "W": "LS", "Gas": "RT", "Bremse": "LT"}
+## Im Spiel steht überall die Taste der Vorgabe; hier steht, welche Aktion gemeint ist. Eine Aktion darf auch selbst dastehen.
+const MEANT := {"W": &"move_forward", "A": &"move_left", "D": &"move_right", "Gas": &"move_forward", "Bremse": &"move_back", "E": &"interact", "R": &"fork_up", "Q": &"turn_pack", "F": &"fork_down", "U": &"toggle_shop", "B": &"quick_buy", "V": &"toggle_view", "H": &"toggle_guide",
+		"Tab": &"toggle_plan", "F1": &"toggle_help", "Leertaste": &"jump", "Umschalt": &"sprint", "C": &"crouch"}
+const WALK: Array[StringName] = [&"move_forward", &"move_left", &"move_back", &"move_right"]
 const DEADZONE := 0.18
 const LOOK_SPEED := Vector2(3.0, 2.0)
 ## Zeigertempo in Bildhöhen je Sekunde.
@@ -32,15 +37,18 @@ const OWN := 77
 ## Wurde zuletzt das Gamepad benutzt?
 static var active := false
 static var device := 0
+## Die Steuerung wartet auf einen Knopf: Der Stick darf dann keinen vortäuschen.
+static var listening := false
 
 var _player: Player
 var _pointer := Vector2.ZERO
 var _warped := -1000
 var _zoom_wait := 0.0
+var _boost := 0.0
 ## In der Planung: zuletzt gewählte Kachel, und wo der Zeiger vorher über der Halle stand.
 var _tile: Control
 var _from := Vector2(-1, -1)
-## Im Laden: Richtung, in die der linke Stick gerade zeigt, und wann er weiterspringt.
+## Im Menü: Richtung, in die der linke Stick gerade zeigt, und wann er weiterspringt.
 var _way := -1
 var _way_wait := 0.0
 
@@ -53,10 +61,17 @@ func _ready() -> void:
 	active = false
 	# Auch das Pausenmenü lässt sich damit bedienen.
 	process_mode = PROCESS_MODE_ALWAYS
+	Keymap.apply()
 	for action: StringName in BUTTONS:
+		if not String(action).begins_with("ui_"):
+			continue
 		var event := InputEventJoypadButton.new()
 		event.button_index = BUTTONS[action]
 		_bind(action, event)
+		# Der Stick meldet beim Auslenken viele Zwischenwerte, und jeder zählte als Druck. In Menüs läuft er über _step_menu.
+		for old in InputMap.action_get_events(action):
+			if old is InputEventJoypadMotion:
+				InputMap.action_erase_event(action, old)
 	for action: StringName in STICK:
 		var event := InputEventJoypadMotion.new()
 		event.axis = STICK[action][0]
@@ -71,7 +86,22 @@ func _bind(action: StringName, event: InputEvent) -> void:
 
 
 static func cap(key: String) -> String:
-	return CAPS.get(key, key) if active else key
+	if active and CAPS.has(key):
+		return CAPS[key]
+	var action: StringName = MEANT.get(key, StringName(key))
+	if Keymap.ACTIONS.has(action):
+		return Keymap.key_name(Keymap.PAD if active else Keymap.BOARD, Keymap.key_of(Keymap.PAD if active else Keymap.BOARD, action))
+	if active:
+		return Words.of(key)
+	if key == "WASD":
+		return "".join(WALK.map(func(way: StringName) -> String: return Keymap.key_name(Keymap.BOARD, Keymap.key_of(Keymap.BOARD, way))))
+	return Words.of(key)
+
+
+## Beschriftet alle Tastenkappen neu.
+static func name_caps(tree: SceneTree) -> void:
+	for shown: KeyCap in tree.get_nodes_in_group("keycaps"):
+		shown.rename()
 
 
 ## Gas und Bremse über die Schultertasten, -1 bis 1.
@@ -120,13 +150,19 @@ func _process(delta: float) -> void:
 		return
 	var stick := _stick(JOY_AXIS_RIGHT_X, JOY_AXIS_RIGHT_Y)
 	var rig := _player.rig
+	_boost = move_toward(_boost, 1.0, delta / Assist.PAD_BOOST_TIME) if stick.length() >= Assist.PAD_BOOST_FROM * Assist.PAD_BOOST_FROM else 0.0
 	if _player.has_control():
 		if stick != Vector2.ZERO:
-			rig.look(stick * LOOK_SPEED * delta, 1.0)
+			# Über einem passenden Platz bremst der Stick beim Antippen, voll ausgelenkt wird er schneller. Beides trifft nie zusammen.
+			var pace := lerpf(1.0, Assist.PAD_BOOST, _boost)
+			if _player.stacker.holds():
+				pace *= lerpf(Assist.PAD_SLOW, 1.0, stick.length())
+			rig.look(stick * LOOK_SPEED * pace * delta, 1.0)
 	elif stick != Vector2.ZERO:
 		_move_pointer(stick, delta)
 	if _player.in_menu:
-		_step_menu(delta)
+		if not listening:
+			_step_menu(delta)
 		return
 	if rig.is_plan() and stick == Vector2.ZERO:
 		_stay_on_helper()
@@ -142,16 +178,17 @@ func _process(delta: float) -> void:
 		_player.zoom(-1 if pull > 0.0 else 1)
 
 
-## Der linke Stick wirkt im Laden wie das Steuerkreuz, gehalten springt er weiter.
+## Der linke Stick wirkt in jedem Menü wie das Steuerkreuz, gehalten springt er weiter.
 func _step_menu(delta: float) -> void:
 	var stick := _stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y)
 	var way := -1
-	if stick.length() > 0.25:
+	# Einmal ausgelenkt, gilt er bis kurz vor der Mitte: Zittern an der Schwelle ist kein zweiter Druck.
+	if stick.length() > (0.25 if _way == -1 else 0.1):
 		if absf(stick.x) > absf(stick.y):
 			way = JOY_BUTTON_DPAD_RIGHT if stick.x > 0.0 else JOY_BUTTON_DPAD_LEFT
 		else:
 			way = JOY_BUTTON_DPAD_DOWN if stick.y > 0.0 else JOY_BUTTON_DPAD_UP
-	_way_wait -= delta
+	_way_wait -= minf(delta, 0.05) # Ein Ruckler ist kein langes Halten.
 	if way != -1 and (way != _way or _way_wait <= 0.0):
 		_way_wait = 0.4 if way != _way else 0.14
 		for pressed: bool in [true, false]:
@@ -187,11 +224,16 @@ func _on_tile() -> bool:
 
 ## Zur zuletzt gewählten Kachel oder von dort way Kacheln weiter.
 func _to_tiles(way: int) -> void:
-	var row := _bar().tiles()
-	row.sort_custom(func(a: Control, b: Control) -> bool: return a.global_position.x < b.global_position.x)
+	# Was es noch nicht gibt, ist unsichtbar und liegt irgendwo unter den anderen.
+	var row := _bar().in_order().filter(func(tile: Control) -> bool: return tile.is_visible_in_tree())
+	if row.is_empty():
+		return
 	if not _on_tile():
 		_from = get_viewport().get_mouse_position()
 	_tile = row[clampi(row.find(_tile) + way, 0, row.size() - 1)]
+	# Waren rollen herein, wenn sie noch außerhalb liegen; erst danach stimmt ihr Ort.
+	if _bar().bring(_tile):
+		await get_tree().process_frame
 	_point(_tile.get_global_rect().get_center())
 
 
@@ -242,5 +284,4 @@ func _switch(to_pad: bool) -> void:
 	if active == to_pad:
 		return
 	active = to_pad
-	for label: Label in get_tree().get_nodes_in_group("keycaps"):
-		label.text = cap(label.get_meta("key"))
+	name_caps(get_tree())

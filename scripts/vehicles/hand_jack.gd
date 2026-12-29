@@ -1,0 +1,162 @@
+class_name HandJack
+extends PalletJack
+## Hand-Ameise: Man fährt nicht mit, sondern geht mit der Deichsel in der Hand voraus und zieht oder geht hinterher und schiebt.
+## Ihr Platz (seat) ist die Stelle am Boden, an der man gerade geht. Losgelassen richtet sich die Deichsel auf und bremst.
+
+const Walk := Balance.HAND_WALK
+var model: HandJackModel
+## Geht jemand vom Personal an der Deichsel? Für Spieler genügt driver.
+var staffed := false
+## Tempo der Füße (m/s), unter 0 rückwärts.
+var steps_pace := 0.0
+var _tilt_now := HandJackModel.UPRIGHT
+var _walker: CollisionShape3D
+## Das Vorderteil schwenkt mit; sein Kasten bleibt achsenparallel und wächst mit dem Einschlag.
+var _head: CollisionShape3D
+var _probe := BoxShape3D.new()
+var _led := false
+## Blick zur Gabel: Dann greifen beide Hände zu.
+var _to_fork := true
+
+
+func _build() -> void:
+	title = "Hand-Ameise"
+	key = "Hand-Ameise"
+	number = "12"
+	_set_drive(Balance.HAND_JACK)
+	walks = true
+	wheelbase = 1.06 - HandJackModel.JOINT.z
+	axle_z = 1.06
+	tracks = [Vector3(0, HandJackModel.JOINT.z, 0.07)]
+	shades = [Rect2(-0.5, -0.8, 1.0, 1.2), Rect2(-0.36, -0.6, 0.72, 0.8), Rect2(-0.3, 0.1, 0.22, 1.2), Rect2(0.08, 0.1, 0.22, 1.2)]
+	eye_height = Player.EYE_HEIGHT
+	has_fork = true
+	fork_max = 0.2
+	load_z = 0.78
+	fork_tip = 1.4
+	leave_speed = INF
+	hum_pitch = 1.5
+	_add_tail(Vector3(0, 0.5, 0.16))
+	_list.free()
+	_display.free()
+	model = HandJackModel.create(number)
+	body.add_child(model)
+	model.add_child(model.fork)
+	model.fork.reparent(fork, false)
+	Geo.collider(self, Vector3(0.6, 0.74, 0.27), Vector3(0, 0.39, 0.075))
+	_head = Geo.collider(self, Vector3.ONE, Vector3.ZERO, "Head")
+	_head.position = _fit_head(_head.shape, 0.0)
+	_walker = Geo.collider(self, Walk.body, Vector3.ZERO, "Walker")
+	_walker.disabled = true
+	seat = _goal()
+
+
+func is_led() -> bool:
+	return driver != null or staffed
+
+
+func _lean_goal() -> float:
+	return HandJackModel.HELD if _to_fork else HandJackModel.PULLED
+
+
+## Wo man beim Schieben oder Ziehen steht.
+func _goal(swing := steer) -> Vector3:
+	var at := HandJackModel.handle(swing, _lean_goal())
+	var beside: Vector3 = Walk.push if _to_fork else Walk.pull
+	return (at + Basis(Vector3.UP, swing) * beside) * Vector3(1, 0, 1)
+
+
+## Losgelassen steht sie sofort, statt auszurollen.
+func roll_out() -> void:
+	rolling = braking if speed != 0.0 else 0.0
+
+
+func show_orders(_orders: Array[Order], _pay := Callable()) -> void:
+	pass
+
+
+func drive(throttle: float, turn: float, brake: bool, delta: float) -> void:
+	# Das Tempo gilt am Antriebsrad, wo man geht: Eingeschlagen dreht sie fast auf der Stelle, und niemand muss rennen.
+	super.drive(throttle * cos(steer), turn, brake or not is_led() and pilot == null, delta)
+
+
+## Man geht nicht durch Wände: Steht dort etwas, schwenkt die Deichsel nicht weiter.
+func _turn_wheel(goal: float, rate: float, delta: float) -> void:
+	var before := steer
+	super._turn_wheel(goal, rate, delta)
+	if steer == before:
+		return
+	if is_led() and not _room_at(_goal()) and _room_at(_goal(before)) or not _head_fits(steer) and _head_fits(before):
+		steer = before
+	_head.position = _fit_head(_head.shape, steer)
+
+
+## Ein wenig schmaler als der Kasten: Wer längs an der Wand steht, kommt noch weg.
+func _head_fits(swing: float) -> bool:
+	var at := _fit_head(_probe, swing)
+	_probe.size -= Vector3(0.04, 0.1, 0.04)
+	return not _overlaps(_probe, global_transform * Transform3D(Basis.IDENTITY, at))
+
+
+func _fit_head(box: BoxShape3D, swing: float) -> Vector3:
+	var ground := HandJackModel.footprint(swing)
+	box.size = Vector3(ground.size.x, 0.62, ground.size.y)
+	return Vector3(ground.get_center().x, 0.33, ground.get_center().y)
+
+
+func _room_at(place: Vector3) -> bool:
+	return not _overlaps(_walker.shape, global_transform * Transform3D(Basis.IDENTITY, _middle(place)))
+
+
+func _middle(place: Vector3) -> Vector3:
+	return place * Vector3(1, 0, 1) + Vector3.UP * (Walk.body.y / 2.0 + 0.06)
+
+
+func _animate(delta: float) -> void:
+	var led := is_led()
+	if led and not _led:
+		# Wer zugreift, geht das letzte Stück zur Deichsel, statt zu springen.
+		if driver:
+			seat = (global_transform.affine_inverse() * driver.global_position) * Vector3(1, 0, 1)
+		walker_turn = PI if _to_fork else 0.0
+	_led = led
+	if led:
+		_face(delta)
+		var last := seat
+		seat = seat.move_toward(_goal(), maxf(Walk.pace * delta, seat.distance_to(_goal()) * 0.12))
+		_pace(last, delta)
+	var close := led and seat.distance_to(_goal()) < Walk.close
+	_walker.position = _middle(seat)
+	_walker.disabled = not close
+	hands.assign(_held() if close else [])
+	_tilt_now = move_toward(_tilt_now, _lean_goal() if close else HandJackModel.UPRIGHT, delta * Walk.tilt)
+	model.point(steer, _tilt_now, wish)
+
+
+## Gezogen wird mit einer Hand, die andere schwingt frei; [links, rechts].
+func _held() -> Array[Node3D]:
+	var result: Array[Node3D] = [null, model.grips[1]]
+	if _to_fork:
+		result.assign([model.grips[1], model.grips[0]])
+	return result
+
+
+## In der Ich-Ansicht entscheidet der Blick, sonst die Fahrtrichtung.
+func _face(delta: float) -> void:
+	if driver and driver.rig.is_first_person():
+		var away := cos(driver.rig.yaw)
+		if absf(away) > Walk.look:
+			_to_fork = away < 0.0
+	elif absf(speed) > 0.2:
+		_to_fork = speed < 0.0
+	walker_turn = rotate_toward(walker_turn, steer + (PI if _to_fork else 0.0), delta * Walk.turn)
+
+
+## Tempo der Füße über dem Boden, in Blickrichtung des Körpers.
+func _pace(last: Vector3, delta: float) -> void:
+	var over := (seat - last) / maxf(delta, 0.001)
+	var yaw := speed * tan(steer) / wheelbase
+	over += Vector3(0, 0, -speed) + Vector3(yaw * (seat.z - axle_z), 0, -yaw * seat.x)
+	var ahead := over.dot(Basis(Vector3.UP, walker_turn) * Vector3.FORWARD)
+	var wanted := over.length() * (-1.0 if ahead < -0.05 else 1.0)
+	steps_pace = lerpf(steps_pace, wanted, 1.0 - exp(-12.0 * delta))

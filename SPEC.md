@@ -1,9 +1,9 @@
-# Lager Simulator — Spezifikation & Regeln
+# Pick’n Pack (früher „Lager Simulator“) — Spezifikation & Regeln
 
 ## Projekt
 3D-Spiel (Godot 4.8, GDScript), Repo `MattisM02/lager-simulator` (öffentlich). Kernsäulen:
 1. **Lagerbau** — Regale/Lagerflächen/Förderwege/Tore/Verladung platzieren und ausbauen.
-2. **Selbst arbeiten** — Aufträge kommissionieren, zu Fuß und mit Gabelstapler, BT und Fahrrad (Maus/Tastatur; Controller später). Gutes Fahrgefühl ist wichtig.
+2. **Selbst arbeiten** — Aufträge kommissionieren, zu Fuß und mit Gabelstapler, Ameise und Fahrrad (Maus/Tastatur; Controller später). Gutes Fahrgefühl ist wichtig.
 3. **Nahtlose Kamera** — Vogelperspektive ↔ dritte Person ↔ Ich-Perspektive ohne Schnitt. Das ist das Besondere am Spiel: eine einzige Kamera (`CameraRig`), nie auf eine zweite umschalten.
 
 Ablauf: Wareneingang → einlagern → kommissionieren → Warenausgang → Geld → ausbauen.
