@@ -4,16 +4,29 @@ extends Vehicle
 ## und Sauglippe; dann nimmt sie vorwärts Flüssigkeit und Schmutz in ihrer Breite auf.
 
 ## Stellplatz am Ladegerät, siehe CleaningStation.
-const HOME := Vector3(21.55, 0, 0.9)
+const HOME := Vector3(21.67, 0, 0.9)
 const HOME_YAW := PI / 2
 const SALT := 71
 ## Weiter weg fallen Lenkrad, Bürstenscheiben und Lippe weg, zu sehen sind sie dort nicht mehr.
 const DETAIL_RANGE := 26.0
 const BREADTH: float = Balance.SCRUBBER.breadth
 const TANK: float = Balance.SCRUBBER.tank
+# --- Maße (m). Karosserie, Kollision und Schatten richten sich danach, die Wischbreite steht in Balance.SCRUBBER. ---
+
+## So viel höher sitzen Aufbau und Fahrer über dem Fahrwerk.
+const LIFT := 0.13
+const WIDTH := 1.1
+## Bug und Heck, von der Mitte aus.
+const NOSE := -1.12
+const TAIL := 1.08
+## Halbmesser und Breite
+const FRONT_TIRE := Vector2(0.17, 0.13)
+const REAR_TIRE := Vector2(0.205, 0.16)
+## Mitte der Hinterräder neben der Mittelachse
+const REAR_TRACK := 0.475
 ## Lage von Bürsten und Sauglippe hinter der Mitte (m)
 const BRUSH_Z := -0.12
-const LIP_Z := 0.98
+const LIP_Z := 1.08
 ## So hoch heben sich beide in Ruhe, und so lange dauert das (s).
 const LIFTED := 0.055
 const LOWERING := 0.6
@@ -23,7 +36,7 @@ const SOUNDS := {"key": &"scrub_key", "switch": &"wood", "lip": &"squeegee", "br
 ## So weit sitzt das Armaturenbrett hinter dem Bug zum Fahrer hin.
 const DASH_BACK := 0.23
 const RED := Color(0.68, 0.2, 0.09)
-const DENTS := [[Vector3(-0.47, 0.5, 0.75), 0.2, Vector3(0.022, 0, 0)], [Vector3(0.3, 0.42, -0.98), 0.18, Vector3(0, 0, 0.02)]]
+const DENTS := [[Vector3(-WIDTH / 2, 0.52, 0.8), 0.22, Vector3(0.028, 0, 0)], [Vector3(0.34, 0.4, NOSE), 0.2, Vector3(0, 0, 0.026)]]
 
 static var _leather: StandardMaterial3D
 
@@ -35,6 +48,8 @@ var _wheel: Node3D
 var _front: Node3D
 var _rear: Array[Node3D] = []
 var _brushes: Array[Node3D] = []
+## Alles, was höher sitzt: Karosserie, Pult, Lenkrad.
+var _upper := Node3D.new()
 var _deck := Node3D.new()
 var _lip := Node3D.new()
 var _lowered := 0.0
@@ -71,16 +86,19 @@ func _build() -> void:
 	axle_z = 0.5
 	max_steer = deg_to_rad(Balance.SCRUBBER.steer)
 	steer_speed = deg_to_rad(42.0)
-	tracks = [Vector3(-0.36, 0.5, 0.09), Vector3(0.36, 0.5, 0.09)]
-	shades = [Rect2(-0.75, -1.2, 1.5, 2.5), Rect2(-0.52, -0.5, 1.04, 0.8), Rect2(-0.48, 0.25, 0.3, 0.5), Rect2(0.18, 0.25, 0.3, 0.5)]
-	seat = Vector3(0, 0.3, 0.1)
+	tracks = [Vector3(-REAR_TRACK, axle_z, REAR_TIRE.y), Vector3(REAR_TRACK, axle_z, REAR_TIRE.y)]
+	shades = [Rect2(-WIDTH / 2 - 0.27, NOSE - 0.2, WIDTH + 0.54, TAIL - NOSE + 0.45), Rect2(-WIDTH / 2 - 0.05, -0.5, WIDTH + 0.1, 0.8),
+			Rect2(-0.6, 0.22, 0.32, 0.56), Rect2(0.28, 0.22, 0.32, 0.56)]
+	seat = Vector3(0, 0.3 + LIFT, 0.1)
 	eye_height = 1.29
 	eye_reach = -0.13
-	hip = Vector3(0, 0.88, 0.17)
+	hip = Vector3(0, 0.88 + LIFT, 0.17)
 	lean = 0.15
 	hum_pitch = 1.15
-	_add_beam(self, Vector3(0, 0.62, -1.02), -14.0)
-	_add_tail(Vector3(0, 0.72, 0.98))
+	_add_beam(self, Vector3(0, 0.41 + LIFT, NOSE - 0.04), -14.0)
+	_add_tail(Vector3(0, 0.72 + LIFT, TAIL + 0.02))
+	_upper.position.y = LIFT
+	body.add_child(_upper)
 
 	var red := Wear.lacquer(RED, 0.0, {"reach": 0.95, "salt": SALT, "tender": 1.35, "rough": 0.62, "coat": 0.25})
 	var dark := Wear.plastic(Color(0.075, 0.08, 0.085), 0.62, {"reach": 0.6, "salt": SALT})
@@ -94,11 +112,11 @@ func _build() -> void:
 	_dash(hull, grey, dark, steel)
 	_hoses(hull, hose, dark, steel)
 	Wear.dent(hull, DENTS)
-	hull.instance(body)
+	hull.instance(_upper)
 	_steering(dark)
 	_underside(red, dark, rubber, steel)
-	Geo.collider(self, Vector3(0.94, 0.8, 1.85), Vector3(0, 0.52, -0.05))
-	Geo.collider(self, Vector3(0.7, 0.5, 0.5), Vector3(0, 1.15, 0.72), "TankShape")
+	Geo.collider(self, Vector3(WIDTH, 0.8 + LIFT, TAIL - NOSE), Vector3(0, 0.12 + (0.8 + LIFT) / 2, (NOSE + TAIL) / 2))
+	Geo.collider(self, Vector3(WIDTH - 0.1, 0.4, 0.6), Vector3(0, 1.05 + LIFT, TAIL - 0.35), "TankShape")
 	_suction = Noises.loop(self, SOUNDS.suction)
 	_slurp = Noises.loop(self, SOUNDS.slurp)
 	_scrub = Noises.loop(self, SOUNDS.brushes)
@@ -106,55 +124,60 @@ func _build() -> void:
 	_show_tank()
 
 
-## Bug, Sitzkasten mit den Tanks und Heck.
+## Bug, Sitzkasten mit den Tanks und Heck. Höhen wie bei allen Teilen darüber ab LIFT.
 func _shell(hull: Geo, red: Material, dark: Material, rubber: Material, steel: Material) -> void:
-	# Kantiger Bug, oben schräg zurück
-	hull.hull(red, [Vector2(-1.0, 0.2), Vector2(-1.03, 0.46), Vector2(-0.97, 0.66), Vector2(-0.8, 0.74), Vector2(-0.72, 0.74), Vector2(-0.72, 0.2)], 0.9, Vector3.ZERO, 0.045, 0.06)
-	hull.hull(rubber, [Vector2(-1.0, 0.13), Vector2(-1.07, 0.17), Vector2(-1.07, 0.26), Vector2(-1.0, 0.3), Vector2(-0.7, 0.3), Vector2(-0.7, 0.13)], 0.95, Vector3.ZERO, 0.02, 0.05)
-	# Sitzkasten: unten Frischwasser, hinten hoch der Schmutzwassertank
-	hull.hull(red, [Vector2(0.02, 0.24), Vector2(-0.015, 0.58), Vector2(0.03, 0.66), Vector2(0.62, 0.68), Vector2(0.62, 0.24)], 0.9, Vector3.ZERO, 0.03, 0.045)
-	hull.hull(red, [Vector2(0.48, 0.24), Vector2(0.48, 1.0), Vector2(0.54, 1.07), Vector2(0.84, 1.05), Vector2(0.95, 0.92), Vector2(0.97, 0.24)], 0.88, Vector3.ZERO, 0.05, 0.07)
+	var half := WIDTH / 2
+	# Kantiger, fast senkrechter Bug hinter einer dicken Stoßstange. Oben flach, damit man über ihn hinweg auf den Boden sieht.
+	hull.hull(red, [Vector2(NOSE + 0.05, 0.1), Vector2(NOSE, 0.2), Vector2(NOSE, 0.48), Vector2(NOSE + 0.1, 0.57), Vector2(-0.7, 0.63), Vector2(-0.7, 0.1)], WIDTH, Vector3.ZERO, 0.028, 0.035)
+	hull.hull(rubber, [Vector2(NOSE + 0.02, 0.03), Vector2(NOSE - 0.06, 0.07), Vector2(NOSE - 0.06, 0.2), Vector2(NOSE + 0.02, 0.24), Vector2(-0.68, 0.24), Vector2(-0.68, 0.03)], WIDTH + 0.05, Vector3.ZERO, 0.018, 0.04)
+	hull.box(dark, Vector3(WIDTH - 0.3, 0.012, 0.01), Vector3(0, 0.527, NOSE + 0.049), Vector3(-42, 0, 0))
+	# Sitzkasten: unten Frischwasser, hinten hoch und breit der Schmutzwassertank
+	hull.hull(red, [Vector2(0.02, 0.2), Vector2(-0.015, 0.58), Vector2(0.03, 0.66), Vector2(0.62, 0.68), Vector2(0.62, 0.2)], WIDTH, Vector3.ZERO, 0.025, 0.035)
+	hull.hull(red, [Vector2(0.48, 0.2), Vector2(0.48, 1.04), Vector2(0.52, 1.1), Vector2(TAIL - 0.1, 1.08), Vector2(TAIL - 0.01, 0.98), Vector2(TAIL, 0.2)], WIDTH, Vector3.ZERO, 0.03, 0.045)
+	# Hohe Flanken neben dem Sitz
+	for side: float in [-1.0, 1.0]:
+		hull.hull(red, [Vector2(0.03, 0.62), Vector2(0.06, 0.76), Vector2(0.34, 0.86), Vector2(0.52, 0.98), Vector2(0.52, 0.62)], 0.13, Vector3(side * (half - 0.066), 0, 0), 0.03, 0.03)
 	# Dunkle Kante, über die man beim Aufsteigen rutscht
 	hull.box(rubber, Vector3(0.84, 0.014, 0.03), Vector3(0, 0.652, 0.008), Vector3(38, 0, 0), 0.006)
-	hull.box(rubber, Vector3(0.94, 0.09, 1.0), Vector3(0, 0.23, 0.48), Vector3.ZERO, 0.02)
-	# Tankdeckel mit Scharnier und Verschluss
-	hull.hull(dark, [Vector2(0.54, 1.05), Vector2(0.57, 1.11), Vector2(0.83, 1.09), Vector2(0.87, 1.03)], 0.72, Vector3.ZERO, 0.02, 0.05)
-	hull.cylinder(rubber, 0.075, 0.035, Vector3(-0.2, 1.115, 0.74), Vector3(-6, 0, 0), 0.068, 24)
-	hull.box(steel, Vector3(0.05, 0.02, 0.05), Vector3(0.24, 1.112, 0.67), Vector3.ZERO, 0.004)
+	# Rahmen zwischen den Rädern, darüber eine umlaufende Gummileiste
+	hull.box(dark, Vector3(0.74, 0.2, 1.0), Vector3(0, 0.13, 0.5), Vector3.ZERO, 0.02)
+	hull.box(rubber, Vector3(WIDTH + 0.05, 0.075, TAIL + 0.03), Vector3(0, 0.235, TAIL / 2 + 0.01), Vector3.ZERO, 0.02)
+	# Zweiteiliger dunkler Deckel über die ganze Breite, mit Scharnier und Verschluss
+	for side: float in [-1.0, 1.0]:
+		hull.hull(dark, [Vector2(0.53, 1.08), Vector2(0.56, 1.145), Vector2(TAIL - 0.14, 1.125), Vector2(TAIL - 0.1, 1.06)], half - 0.045, Vector3(side * (half - 0.03) / 2, 0, 0), 0.016, 0.03)
+		hull.box(steel, Vector3(0.09, 0.022, 0.05), Vector3(side * 0.26, 1.13, 0.575), Vector3.ZERO, 0.004)
+	hull.cylinder(rubber, 0.085, 0.04, Vector3(-0.27, 1.145, 0.8), Vector3(-3, 0, 0), 0.076, 24)
 	# Fugen, Schrauben und Griffmulde an den Seiten
 	for side: float in [-1.0, 1.0]:
 		var turn := Vector3(0, side * 90, 0)
-		hull.box(dark, Vector3(0.003, 0.36, 0.006), Vector3(side * 0.4505, 0.45, 0.36))
-		hull.box(dark, Vector3(0.004, 0.07, 0.17), Vector3(side * 0.4505, 0.56, 0.2), Vector3.ZERO, 0.002)
-		for z: float in [0.08, 0.5]:
-			hull.cylinder(steel, 0.009, 0.006, Vector3(side * 0.451, 0.33, z), Vector3(0, 0, 90), -1.0, 8)
-		VehiclePrint.put(hull, "reinigung", 0.06, Vector3(side * 0.4525, 0.43, 0.19), turn)
-		VehiclePrint.put(hull, "nordhub_hell", 0.055, Vector3(side * 0.4435, 0.82, 0.77), turn)
-		VehiclePrint.put(hull, "schmutzwasser", 0.045, Vector3(side * 0.4435, 0.7, 0.77), turn)
+		hull.box(dark, Vector3(0.003, 0.36, 0.006), Vector3(side * (half + 0.0005), 0.47, 0.4))
+		hull.box(dark, Vector3(0.004, 0.075, 0.2), Vector3(side * (half + 0.0005), 0.57, 0.2), Vector3.ZERO, 0.002)
+		for z: float in [0.08, 0.52, 0.95]:
+			hull.cylinder(steel, 0.011, 0.007, Vector3(side * (half + 0.001), 0.33, z), Vector3(0, 0, 90), -1.0, 8)
+		VehiclePrint.put(hull, "reinigung", 0.065, Vector3(side * (half + 0.0025), 0.43, 0.2), turn)
+		VehiclePrint.put(hull, "nordhub_hell", 0.07, Vector3(side * (half + 0.0025), 0.86, 0.78), turn)
+		VehiclePrint.put(hull, "schmutzwasser", 0.05, Vector3(side * (half + 0.0025), 0.71, 0.78), turn)
 		# Prallrollen vorn an den Ecken
-		hull.cylinder(rubber, 0.055, 0.05, Vector3(side * 0.47, 0.215, -0.9), Vector3.ZERO, -1.0, 18)
-	VehiclePrint.put(hull, "nordhub_hell", 0.075, Vector3(0, 0.5, -1.0315), Vector3(0, 180, 0))
-	VehiclePrint.put(hull, "rutschgefahr", 0.055, Vector3(0, 0.8, 0.9675), Vector3.ZERO)
-	VehiclePrint.put(hull, "typenschild", 0.085, Vector3(-0.27, 0.62, 0.9715), Vector3.ZERO)
-	VehiclePrint.number(hull, "7", 0.09, Vector3(0.32, 0.62, 0.9715), Vector3.ZERO)
-	Wear.sticker(hull, Geo.paper(true), Vector2(0.11, 0.07), Vector3(0.18, 1.0, 0.92), Vector3(-42, 0, 6), 0.6)
+		hull.cylinder(rubber, 0.07, 0.075, Vector3(side * (half + 0.015), 0.135, NOSE + 0.08), Vector3.ZERO, -1.0, 18)
+		# Trittstufe zum Aufsteigen
+		hull.box(steel, Vector3(0.1, 0.02, 0.42), Vector3(side * (half - 0.03), 0.165, -0.34), Vector3.ZERO, 0.004)
+		for z: float in [-0.5, -0.18]:
+			hull.box(dark, Vector3(0.04, 0.12, 0.03), Vector3(side * (half - 0.05), 0.22, z), Vector3.ZERO, 0.004)
+	VehiclePrint.put(hull, "nordhub_hell", 0.09, Vector3(0, 0.36, NOSE - 0.0015), Vector3(0, 180, 0))
+	VehiclePrint.put(hull, "rutschgefahr", 0.06, Vector3(0.12, 0.84, TAIL - 0.0005), Vector3(-1, 0, 0))
+	VehiclePrint.put(hull, "typenschild", 0.09, Vector3(-0.33, 0.62, TAIL + 0.0005), Vector3.ZERO)
+	VehiclePrint.number(hull, "7", 0.1, Vector3(0.36, 0.62, TAIL + 0.0005), Vector3.ZERO)
 	# Scheinwerfer im Bug, Rückleuchten
 	var lens := Geo.material(Color(0.9, 0.93, 0.95), 0.1, 0.3, 0.35)
 	for side: float in [-1.0, 1.0]:
-		hull.cylinder(dark, 0.055, 0.02, Vector3(side * 0.3, 0.57, -1.0), Vector3(76, 0, 0), -1.0, 24)
-		hull.cylinder(lens, 0.045, 0.024, Vector3(side * 0.3, 0.57, -1.001), Vector3(76, 0, 0), -1.0, 24)
-		hull.box(_tail_look, Vector3(0.09, 0.045, 0.012), Vector3(side * 0.33, 0.9, 0.955), Vector3(-10, 0, 0), 0.004)
-	# Rundumleuchte auf der Stange
-	var amber := Geo.material(Color(1.0, 0.36, 0.02), 0.25, 0.0, 0.5)
-	hull.rod(dark, 0.013, Vector3(0.36, 1.0, 0.82), Vector3(0.36, 1.78, 0.82))
-	hull.cylinder(dark, 0.05, 0.03, Vector3(0.36, 1.79, 0.82))
-	hull.cylinder(amber, 0.043, 0.07, Vector3(0.36, 1.84, 0.82), Vector3.ZERO, 0.038, 20)
-	hull.sphere(amber, 0.038, Vector3(0.36, 1.875, 0.82), Vector3(1, 0.5, 1))
+		hull.cylinder(dark, 0.07, 0.03, Vector3(side * 0.38, 0.41, NOSE), Vector3(90, 0, 0), -1.0, 24)
+		hull.cylinder(lens, 0.056, 0.036, Vector3(side * 0.38, 0.41, NOSE - 0.001), Vector3(90, 0, 0), -1.0, 24)
+		hull.box(_tail_look, Vector3(0.11, 0.055, 0.014), Vector3(side * 0.42, 0.9, TAIL - 0.004), Vector3(-6, 0, 0), 0.004)
 
 
 ## Fußraum, Pedale und Sitz.
 func _cab(hull: Geo, grey: Material, dark: Material, rubber: Material, steel: Material) -> void:
-	hull.box(rubber, Vector3(0.88, 0.05, 0.76), Vector3(0, 0.275, -0.36), Vector3.ZERO, 0.01)
+	hull.box(rubber, Vector3(WIDTH - 0.04, 0.07, 0.76), Vector3(0, 0.265, -0.36), Vector3.ZERO, 0.01)
 	# Gummi mit runden Noppen links und rechts der blanken, abgewetzten Platte
 	for side: float in [-1.0, 1.0]:
 		for row in 11:
@@ -181,7 +204,7 @@ func _cab(hull: Geo, grey: Material, dark: Material, rubber: Material, steel: Ma
 	hull.box(dark, Vector3(0.1, 0.1, 0.06), Vector3(0, 0.72, -0.585 + DASH_BACK), Vector3(-10, 0, 0), 0.006)
 	Wear.sticker(hull, Geo.paper(true), Vector2(0.06, 0.035), Vector3(0, 0.735, -0.553 + DASH_BACK), Vector3(-10, 0, 0), 0.3)
 	# Rückseite des Bugs
-	hull.box(dark, Vector3(0.84, 0.4, 0.02), Vector3(0, 0.5, -0.712))
+	hull.box(dark, Vector3(WIDTH - 0.06, 0.36, 0.02), Vector3(0, 0.45, -0.692))
 	# Rissiger Ledersitz: Kissen, Lehne, Keder und ein Flicken aus Klebeband
 	var skin := _skin()
 	hull.hull(skin, [Vector2(0.03, 0.68), Vector2(0.02, 0.755), Vector2(0.08, 0.8), Vector2(0.4, 0.775), Vector2(0.44, 0.7), Vector2(0.44, 0.68)], 0.52, Vector3.ZERO, 0.035, 0.05)
@@ -199,14 +222,14 @@ func _dash(hull: Geo, grey: Material, dark: Material, steel: Material) -> void:
 	hull.hull(grey, [Vector2(-0.86, 0.8), Vector2(-0.885, 0.87), Vector2(-0.84, 0.935), Vector2(-0.6, 0.86), Vector2(-0.5, 0.8), Vector2(-0.52, 0.765)], 0.4, Vector3(0, 0, DASH_BACK), 0.02, 0.012)
 	for side: float in [-1.0, 1.0]:
 		var wing := Geo.new()
-		wing.hull(grey, [Vector2(-0.17, 0.79), Vector2(-0.195, 0.86), Vector2(-0.16, 0.925), Vector2(0.06, 0.862), Vector2(0.14, 0.81), Vector2(0.12, 0.765)], 0.34, Vector3.ZERO, 0.025, 0.045)
-		_graft(hull, grey, wing, Transform3D(Basis(Vector3.UP, side * -0.2), Vector3(side * 0.31, 0, -0.655 + DASH_BACK)))
+		wing.hull(grey, [Vector2(-0.17, 0.79), Vector2(-0.195, 0.86), Vector2(-0.16, 0.925), Vector2(0.06, 0.862), Vector2(0.14, 0.81), Vector2(0.12, 0.765)], 0.42, Vector3.ZERO, 0.025, 0.045)
+		_graft(hull, grey, wing, Transform3D(Basis(Vector3.UP, side * -0.2), Vector3(side * 0.335, 0, -0.66 + DASH_BACK)))
 		var face := Basis(Vector3.UP, side * -0.2) * Basis(Vector3.RIGHT, deg_to_rad(-74))
 		var turn := face.get_euler() * (180.0 / PI)
 		var at := Vector3(side * 0.328, 0.9, -0.682 + DASH_BACK) + face.y * -0.012
 		VehiclePrint.put(hull, "pult_links" if side < 0 else "pult_rechts", 0.155, at + face.z * 0.0085, turn)
 		if side < 0:
-			_digits = Geo.sign_text(body, "0", Vector3.ZERO, 0.02, Color(1.0, 0.1, 0.06))
+			_digits = Geo.sign_text(_upper, "0", Vector3.ZERO, 0.02, Color(1.0, 0.1, 0.06))
 			_digits.transform = Transform3D(face, at + face * Vector3(0.0428, 0.0195, 0.0105))
 			_digits.visibility_range_end = 6.0
 			# Das Bedienfeld dahinter ist auch durchsichtig gezeichnet und käme sonst zuletzt.
@@ -214,7 +237,7 @@ func _dash(hull: Geo, grey: Material, dark: Material, steel: Material) -> void:
 			for i in 3:
 				var lamp := Geo.new()
 				lamp.sphere(_dull, 0.0045, Vector3.ZERO, Vector3(1, 1, 0.5), 8)
-				var node := lamp.instance(body)
+				var node := lamp.instance(_upper)
 				node.position = at + face * Vector3(0.0868 + i * 0.0109, 0.0194, 0.009)
 				_lamps.append(node)
 		else:
@@ -245,15 +268,16 @@ static func _graft(into: Geo, mat: Material, part: Geo, where: Transform3D) -> v
 
 
 func _hoses(hull: Geo, hose: Material, dark: Material, steel: Material) -> void:
-	# Saugschlauch vom Heck in den Tank, Ablassschlauch am Haken
-	hull.hose(hose, 0.031, [Vector3(-0.05, 0.2, 1.0), Vector3(-0.1, 0.42, 1.1), Vector3(-0.2, 0.75, 1.1), Vector3(-0.24, 1.0, 1.0), Vector3(-0.22, 1.13, 0.86), Vector3(-0.2, 1.12, 0.75)], 7)
+	# Dicker Saugschlauch vom Heck in den Tank, Ablassschlauch am Haken
+	var low := Vector3(-0.13, 0.42, TAIL + 0.13)
+	var high := Vector3(-0.25, 0.78, TAIL + 0.12)
+	hull.hose(hose, 0.04, [Vector3(-0.05, 0.08, TAIL + 0.05), low, high, Vector3(-0.3, 1.04, TAIL + 0.03), Vector3(-0.29, 1.18, TAIL - 0.13), Vector3(-0.27, 1.15, 0.81)], 7)
 	for i in 9:
 		# Wendel des Schlauchs
-		var part := i / 8.0
-		hull.ring(dark, 0.0315, 0.0025, Vector3(-0.1, 0.42, 1.1).lerp(Vector3(-0.2, 0.75, 1.1), part), Vector3(0, 0, 17))
-	hull.hose(hose, 0.022, [Vector3(0.36, 0.34, 0.95), Vector3(0.38, 0.32, 1.03), Vector3(0.39, 0.55, 1.05), Vector3(0.37, 0.78, 1.03), Vector3(0.33, 0.82, 1.0)], 6)
-	hull.cylinder(Geo.material(Color(0.7, 0.5, 0.03), 0.5), 0.026, 0.05, Vector3(0.325, 0.825, 0.99), Vector3(60, 0, 50), -1.0, 16)
-	hull.box(steel, Vector3(0.03, 0.02, 0.09), Vector3(0.38, 0.6, 1.0), Vector3.ZERO, 0.004)
+		hull.ring(dark, 0.0405, 0.003, low.lerp(high, i / 8.0), Vector3(0, 0, 17))
+	hull.hose(hose, 0.025, [Vector3(0.42, 0.34, TAIL - 0.02), Vector3(0.44, 0.32, TAIL + 0.06), Vector3(0.45, 0.55, TAIL + 0.08), Vector3(0.43, 0.76, TAIL + 0.06), Vector3(0.39, 0.8, TAIL + 0.03)], 6)
+	hull.cylinder(Geo.material(Color(0.7, 0.5, 0.03), 0.5), 0.03, 0.055, Vector3(0.385, 0.805, TAIL + 0.02), Vector3(60, 0, 50), -1.0, 16)
+	hull.box(steel, Vector3(0.03, 0.02, 0.09), Vector3(0.44, 0.6, TAIL + 0.03), Vector3.ZERO, 0.004)
 
 
 ## Großes, dünnes Lenkrad mit drei Speichen und runder Nabe.
@@ -261,7 +285,7 @@ func _steering(dark: Material) -> void:
 	_wheel = Node3D.new()
 	_wheel.position = Vector3(0, 0.985, -0.5 + DASH_BACK)
 	_wheel.rotation_degrees.x = 32
-	body.add_child(_wheel)
+	_upper.add_child(_wheel)
 	var worn_rim := Wear.plastic(Color(0.05, 0.05, 0.055), 0.4, {"reach": 0.3, "tender": 1.6, "salt": SALT})
 	var ring := Geo.new()
 	ring.ring(worn_rim, 0.205, 0.0125, Vector3.ZERO)
@@ -273,30 +297,31 @@ func _steering(dark: Material) -> void:
 	ring.cylinder(worn_rim, 0.029, 0.01, Vector3(0, 0.016, 0), Vector3.ZERO, 0.024, 24)
 	ring.cylinder(dark, 0.022, 0.1, Vector3(0, -0.06, 0), Vector3.ZERO, 0.026, 16)
 	ring.instance(_wheel).visibility_range_end = DETAIL_RANGE
-	hands = [_grip(body, Vector3.ZERO), _grip(body, Vector3.ZERO)]
-	feet = [_grip(body, Vector3(-0.22, 0.38, -0.38)), _grip(body, Vector3(0.25, 0.42, -0.44))]
+	hands = [_grip(_upper, Vector3.ZERO), _grip(_upper, Vector3.ZERO)]
+	feet = [_grip(_upper, Vector3(-0.22, 0.38, -0.38)), _grip(_upper, Vector3(0.25, 0.42, -0.44))]
 
 
 ## Räder, Bürstenkopf und Sauglippe.
 func _underside(red: Material, dark: Material, rubber: Material, steel: Material) -> void:
 	var tread := Geo.material(Color(0.16, 0.16, 0.165), 0.85)
 	_front = Node3D.new()
-	_front.position = Vector3(0, 0.125, axle_z - wheelbase)
+	_front.position = Vector3(0, FRONT_TIRE.x, axle_z - wheelbase)
 	body.add_child(_front)
-	for x: float in [-0.4, 0.4]:
+	for x: float in [-REAR_TRACK, REAR_TRACK]:
 		var axle := Node3D.new()
-		axle.position = Vector3(x, 0.15, axle_z)
+		axle.position = Vector3(x, REAR_TIRE.x, axle_z)
 		body.add_child(axle)
 		_rear.append(axle)
 	for mount: Node3D in [_front] + _rear:
 		var radius := mount.position.y
+		var broad := FRONT_TIRE.y if mount == _front else REAR_TIRE.y
 		var tire := Geo.new()
-		tire.cylinder(tread, radius, 0.085, Vector3.ZERO, Vector3(0, 0, 90), -1.0, 28)
-		tire.cylinder(steel, radius * 0.6, 0.09, Vector3.ZERO, Vector3(0, 0, 90), -1.0, 20)
-		tire.cylinder(dark, radius * 0.2, 0.1, Vector3.ZERO, Vector3(0, 0, 90), -1.0, 12)
+		tire.cylinder(tread, radius, broad, Vector3.ZERO, Vector3(0, 0, 90), -1.0, 28)
+		tire.cylinder(steel, radius * 0.58, broad + 0.006, Vector3.ZERO, Vector3(0, 0, 90), -1.0, 20)
+		tire.cylinder(dark, radius * 0.2, broad + 0.02, Vector3.ZERO, Vector3(0, 0, 90), -1.0, 12)
 		for i in 5:
 			var turn := TAU * i / 5
-			tire.cylinder(dark, radius * 0.09, 0.094, Vector3(0, cos(turn), sin(turn)) * radius * 0.4, Vector3(0, 0, 90), -1.0, 8)
+			tire.cylinder(dark, radius * 0.09, broad + 0.012, Vector3(0, cos(turn), sin(turn)) * radius * 0.4, Vector3(0, 0, 90), -1.0, 8)
 		var roll := Node3D.new()
 		mount.add_child(roll)
 		tire.instance(roll)
@@ -304,22 +329,22 @@ func _underside(red: Material, dark: Material, rubber: Material, steel: Material
 	body.add_child(_deck)
 	_deck.position.z = BRUSH_Z
 	var deck := Geo.new()
-	deck.hull(red, [Vector2(-0.27, 0.12), Vector2(-0.24, 0.185), Vector2(0.24, 0.185), Vector2(0.27, 0.12)], 0.99, Vector3.ZERO, 0.02, 0.05)
-	deck.box(rubber, Vector3(1.0, 0.06, 0.55), Vector3(0, 0.09, 0), Vector3.ZERO, 0.02)
+	deck.hull(red, [Vector2(-0.31, 0.12), Vector2(-0.28, 0.225), Vector2(0.28, 0.225), Vector2(0.31, 0.12)], BREADTH * 1.2, Vector3.ZERO, 0.02, 0.05)
+	deck.box(rubber, Vector3(BREADTH * 1.21, 0.07, 0.63), Vector3(0, 0.095, 0), Vector3.ZERO, 0.02)
 	for side: float in [-1.0, 1.0]:
-		deck.cylinder(rubber, 0.04, 0.045, Vector3(side * 0.5, 0.15, -0.2), Vector3.ZERO, -1.0, 16)
+		deck.cylinder(rubber, 0.05, 0.06, Vector3(side * BREADTH * 0.61, 0.16, -0.22), Vector3.ZERO, -1.0, 16)
 	deck.instance(_deck)
 	var bristle := Geo.material(Color(0.05, 0.13, 0.3), 0.95)
 	for side: float in [-1.0, 1.0]:
 		var brush := Node3D.new()
-		brush.position = Vector3(side * 0.245, 0, 0)
+		brush.position = Vector3(side * BREADTH * 0.3, 0, 0)
 		_deck.add_child(brush)
 		var disc := Geo.new()
-		disc.cylinder(dark, 0.235, 0.022, Vector3(0, 0.066, 0), Vector3.ZERO, 0.225, 28)
+		disc.cylinder(dark, 0.28, 0.026, Vector3(0, 0.068, 0), Vector3.ZERO, 0.265, 28)
 		for i in 36:
 			var turn := TAU * i / 36
 			var out := Vector3(cos(turn), 0, sin(turn))
-			disc.box(bristle, Vector3(0.03, 0.058, 0.03), out * 0.225 + Vector3(0, 0.03, 0), Vector3(0, -rad_to_deg(turn), 8), 0.004)
+			disc.box(bristle, Vector3(0.03, 0.058, 0.03), out * 0.268 + Vector3(0, 0.03, 0), Vector3(0, -rad_to_deg(turn), 8), 0.004)
 		disc.instance(brush).visibility_range_end = DETAIL_RANGE
 		_brushes.append(brush)
 	# Gebogene Sauglippe hinten an zwei Armen
@@ -331,14 +356,14 @@ func _underside(red: Material, dark: Material, rubber: Material, steel: Material
 		var across := (i + 0.5) / PARTS * 2.0 - 1.0
 		var at := Vector3(across * BREADTH * 0.58, 0, 0.1 * (1.0 - across * across))
 		var turn := Vector3(0, rad_to_deg(atan(0.2 * across / (BREADTH * 0.58))), 0)
-		lip.box(steel, Vector3(BREADTH * 1.2 / PARTS, 0.035, 0.05), at + Vector3(0, 0.075, 0), turn, 0.004)
-		lip.box(rubber, Vector3(BREADTH * 1.2 / PARTS, 0.06, 0.008), at + Vector3(0, 0.031, 0.024), turn)
-		lip.box(rubber, Vector3(BREADTH * 1.2 / PARTS, 0.055, 0.008), at + Vector3(0, 0.034, -0.024), turn)
+		lip.box(steel, Vector3(BREADTH * 1.2 / PARTS, 0.055, 0.085), at + Vector3(0, 0.085, 0), turn, 0.004)
+		lip.box(rubber, Vector3(BREADTH * 1.2 / PARTS, 0.06, 0.012), at + Vector3(0, 0.031, 0.034), turn)
+		lip.box(rubber, Vector3(BREADTH * 1.2 / PARTS, 0.055, 0.012), at + Vector3(0, 0.034, -0.034), turn)
 	for side: float in [-1.0, 1.0]:
-		lip.rod(steel, 0.012, Vector3(side * 0.2, 0.1, 0.08), Vector3(side * 0.16, 0.22, -0.12))
-		lip.cylinder(rubber, 0.03, 0.03, Vector3(side * BREADTH * 0.6, 0.06, 0.0), Vector3.ZERO, -1.0, 14)
-		lip.cylinder(Geo.material(Color(0.7, 0.5, 0.03), 0.5), 0.018, 0.03, Vector3(side * 0.2, 0.115, 0.08), Vector3.ZERO, -1.0, 8)
-	lip.cylinder(dark, 0.034, 0.06, Vector3(-0.05, 0.12, 0.09), Vector3.ZERO, -1.0, 16)
+		lip.rod(steel, 0.02, Vector3(side * 0.24, 0.11, 0.08), Vector3(side * 0.2, 0.3, -0.12))
+		lip.cylinder(rubber, 0.045, 0.05, Vector3(side * BREADTH * 0.6, 0.07, 0.0), Vector3.ZERO, -1.0, 14)
+		lip.cylinder(Geo.material(Color(0.7, 0.5, 0.03), 0.5), 0.026, 0.045, Vector3(side * 0.24, 0.135, 0.08), Vector3.ZERO, -1.0, 8)
+	lip.cylinder(dark, 0.05, 0.09, Vector3(-0.05, 0.14, 0.08), Vector3.ZERO, -1.0, 16)
 	lip.instance(_lip).visibility_range_end = DETAIL_RANGE
 
 

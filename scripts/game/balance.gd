@@ -241,7 +241,7 @@ const LOAD_SPEED := Vector2(0.96, 0.8)
 const LOAD_START := 0.7
 const LOAD_BRAKE := 0.68
 const LOAD_GRIP := 0.85
-const SCRUBBER := {"forward": 1.7, "reverse": 0.9, "acceleration": 1.0, "braking": 2.6, "steer": 34.0, "breadth": 0.82, "tank": 60.0,
+const SCRUBBER := {"forward": 1.7, "reverse": 0.9, "acceleration": 1.0, "braking": 2.6, "steer": 34.0, "breadth": 0.95, "tank": 60.0,
 		"use": 0.03, "drain": 25.0}
 ## So viel Halt nimmt die rutschigste Flüssigkeit Fahrzeugen beim Bremsen und Lenken; 0 schaltet es ab.
 const SPILL_SLIP := 0.45
