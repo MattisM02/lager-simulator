@@ -105,8 +105,8 @@ const STEP_OFF := 1.2
 
 ## So weit (m) zieht ein passender Platz im Raster die Vorschau an, und so viel weiter hält er sie fest.
 const PAD_SNAP := 0.16
-const PAD_HOLD := 0.06
-## Über einem passenden Platz dreht der Stick langsamer.
+const PAD_HOLD := 0.1
+## Über einem passenden Platz dreht der Stick langsamer, wenn man ihn nur antippt. Voll ausgelenkt will man weg.
 const PAD_SLOW := 0.55
 
 

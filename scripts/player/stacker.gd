@@ -99,8 +99,6 @@ func aim(on: Pallet, good: StringName, count: int, eye: Vector3, gaze: Vector3, 
 		if fills:
 			stack.pieces.erase(fills)
 		verdict = stack.check(next)
-		if soft and fills == null and verdict.state == Stack.GOOD:
-			_seat = Vector2(next.at.x, next.at.z)
 		if fills:
 			stack.pieces.append(fills)
 			stack.weigh()
@@ -215,13 +213,10 @@ func _pulled(stack: Stack, next: Stack.Piece, spot: Vector2) -> Vector2:
 	if next.turned != bool(Stack.shape(next.good).turned):
 		return Vector2.INF
 	var best := Vector2.INF
-	var least := INF
+	var least := Assist.PAD_SNAP
 	for seat in Stack._spots(Stack.shape(next.good).tile):
-		var held := seat.is_equal_approx(_seat)
-		var away := seat.distance_to(spot) - (Assist.PAD_HOLD if held else 0.0)
-		# Auch ein Platz, auf den die Vorschau ausgewichen ist, hält sie, solange der Blick in der Nähe bleibt.
-		var reach := maxf(Assist.PAD_SNAP, Stack.rules().assist) if held else Assist.PAD_SNAP
-		if away < minf(least, reach) and _carries(stack, next, seat):
+		var away := seat.distance_to(spot) - (Assist.PAD_HOLD if seat.is_equal_approx(_seat) else 0.0)
+		if away < least and _carries(stack, next, seat):
 			least = away
 			best = seat
 	return best

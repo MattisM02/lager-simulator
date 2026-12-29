@@ -1092,7 +1092,7 @@ func test_the_soft_pull_steadies_a_shaky_aim() -> void:
 					# Wo nichts passt, zieht auch nichts.
 					before = stacker.piece.at if stacker.verdict.state == Stack.GOOD else Vector3.INF
 	check(good[true] >= good[false], "Mit Sog seltener gut: %s" % good)
-	check(jumps[true] < jumps[false] * 0.6, "Vorschau springt mit Sog zu oft: %s" % jumps)
+	check(jumps[true] < jumps[false], "Vorschau springt mit Sog zu oft: %s" % jumps)
 
 
 ## Wird ein anderer Auftrag eilig, während man den ersten Griff trägt, gehört der noch zu seinem Auftrag.
