@@ -7131,12 +7131,12 @@ func test_hud_welcomes_back_after_absence() -> void:
 	var text := texts_of(hud._welcome)
 	check("2 Std. 14 Min." in text and "+12.345 €" in text, "Begrüßung ohne Dauer und Betrag: %s" % text)
 	# Das Konto steht so lange nicht im Bild, und wenn es wiederkommt, fehlt ihm der Verdienst noch.
-	check(not hud._status.visible and hud._status._money.text == "1.500 €", "Verdienst steht schon vor dem Abholen auf dem Konto: %s" % hud._status._money.text)
+	check(not hud._status.visible and hud._status._money.text == "1.200 €", "Verdienst steht schon vor dem Abholen auf dem Konto: %s" % hud._status._money.text)
 	check_fits(hud._welcome)
 	_tap(KEY_ENTER)
 	await _frames(240)
 	check(not hud._welcome.visible and not _player.in_menu, "Enter schließt die Begrüßung nicht")
-	check("13.845 €" in texts_of(hud._status), "Verdienst zählt nicht aufs Konto: %s" % texts_of(hud._status))
+	check("13.545 €" in texts_of(hud._status), "Verdienst zählt nicht aufs Konto: %s" % texts_of(hud._status))
 
 
 func test_hud_absence_leads_to_the_shop() -> void:
