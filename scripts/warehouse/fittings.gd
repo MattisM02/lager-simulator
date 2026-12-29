@@ -5,13 +5,13 @@ extends Node3D
 ## Der Reihe nach, je eine auf ihrer Lagerstufe.
 const LIST: Array[Dictionary] = [
 	{"id": &"fans", "level": 3, "name": "Deckenventilatoren"},
-	{"id": &"racks", "level": 5, "name": "Licht in den Regalgassen"},
+	{"id": &"racks", "level": 5, "name": "Licht über den Reihen"},
 	{"id": &"floor", "level": 6, "name": "Frisch versiegelter Boden"},
 	{"id": &"strips", "level": 9, "name": "Lichtbänder an den Säulen"},
 	{"id": &"banners", "level": 12, "name": "Firmenbanner"},
 	{"id": &"trophy", "level": 15, "name": "Die goldene Palette"},
 ]
-const FAN_HEIGHT := 5.72
+const FAN_HEIGHT := 6.72
 const FAN_RADIUS := 2.3
 ## Umdrehung in Bogenmaß je Sekunde.
 const FAN_SPEED := 2.2
@@ -34,7 +34,7 @@ var _time := 0.0
 
 func _init(game: Game) -> void:
 	name = "Fittings"
-	Rack.lit = false
+	Store.lit = false
 	_game = game
 
 
@@ -119,13 +119,13 @@ func _furnish(level: int) -> void:
 
 
 func _light_racks(on: bool, pause := 0.0) -> void:
-	Rack.lit = on
-	var racks := get_tree().get_nodes_in_group("racks")
+	Store.lit = on
+	var racks := get_tree().get_nodes_in_group("stores")
 	var from := _game.player.global_position if _game.player else Vector3.ZERO
-	racks.sort_custom(func(a: Rack, b: Rack) -> bool:
+	racks.sort_custom(func(a: Store, b: Store) -> bool:
 		return a.global_position.distance_squared_to(from) < b.global_position.distance_squared_to(from))
 	for i in racks.size():
-		(racks[i] as Rack).show_light(pause * (i + 1))
+		(racks[i] as Store).show_light(pause * (i + 1))
 
 
 ## Neues stellt sich mit etwas Schwung auf.
@@ -236,7 +236,7 @@ func _build_banners(root: Node3D) -> void:
 			geo.box(Geo.material(Color(0.93, 0.93, 0.9), 0.95), Vector3(1.1, 0.07, 0.014), Vector3(0, -1.5, 0))
 			_raise(geo.instance(hanger, "Cloth"))
 			for face: float in [-1.0, 1.0]:
-				_raise(Geo.sign_text(hanger, "N", Vector3(0, -0.8, face * 0.014), 0.8, Color.WHITE, 0.0 if face > 0.0 else 180.0))
+				_raise(Geo.sign_text(hanger, "N", Vector3(0, -0.8, face * 0.014), Lettering.GROUND, Color.WHITE, 0.0 if face > 0.0 else 180.0))
 			_swinging.append(hanger)
 			index += 1
 
@@ -251,7 +251,7 @@ func _build_trophy(root: Node3D) -> void:
 	var stand := base.instance(root, "Stand")
 	stand.position = TROPHY
 	stand.layers = Layers.INDOOR
-	var plate := Geo.sign_text(stand, "GOLDENE PALETTE", Vector3(-0.41, 0.62, 0), 0.075, Color(1.0, 0.8, 0.4), -90.0)
+	var plate := Geo.sign_text(stand, "GOLDENE PALETTE", Vector3(-0.41, 0.62, 0), Lettering.NOTICE, Color(1.0, 0.8, 0.4), -90.0)
 	plate.layers = Layers.INDOOR
 	# Eine Europalette in Klein, schräg gestellt
 	var pallet := Geo.new()

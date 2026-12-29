@@ -16,10 +16,12 @@ const ROOM := 0.85
 ## Schnellster Seitschritt in m/s.
 const SIDESTEP := 1.6
 
-## Angespornt arbeitet man so lange mit doppeltem Tempo; danach braucht es eine Weile, bis es wieder zieht.
-const BOOST := 25.0
-const BOOST_REST := 35.0
-const BOOST_PACE := 2.0
+const BOOST := Balance.BOOST
+const BOOST_REST := Balance.BOOST_REST
+const BOOST_PACE := Balance.BOOST_PACE
+## So lange steht ein Satz über dem Kopf, und so lange bewegt sich dabei der Mund (Sekunden).
+const SPEECH_TIME := 1.8
+const TALK_TIME := 0.9
 const GOLD := Color(1.0, 0.8, 0.25)
 
 var order: Order
@@ -37,15 +39,28 @@ var _legs := []
 var _shown := 0.0
 var _home := PackedVector3Array()
 var _turn := 0.0
+var _walked := 0.0
 ## So weit weicht sie anderen gerade aus, schon in position enthalten.
 var _aside := Vector3.ZERO
 var _avatar := Avatar.new()
+## So viele Kisten trägt man vom Personal zu sehen.
+const HANDFUL := Balance.GRIP_CRATES
+## In diesem Bild hat schon jemand anders Kisten abgelegt.
+var hands_off := false
+var _far_shadow := FarShadow.new(self)
 var _hands: Array[MeshInstance3D] = []
 ## Wohin man in der Pause schaut.
 var rest_look := Vector3.INF
+## Dorthin wendet sich in der Besprechung der Kopf. Unendlich heißt geradeaus.
+var heeds := Vector3.INF
+var _in_meeting := false
+var _head := 0.0
 var tag: Label3D
 ## Zu Fuß: kleines Namensschild mit Balken, nur in der Nähe und nicht durch Regale hindurch.
 var badge: Label3D
+## Hierher schaut, wer gerade angehupt wurde, und wie lange noch.
+var _alarm := Vector3.ZERO
+var _alarmed := 0.0
 var _bar := MeshInstance3D.new()
 static var _bar_material: ShaderMaterial
 ## Restzeit des Ansporns und bis zum nächsten.
@@ -54,16 +69,17 @@ var _boost_rest := 0.0
 ## Über dem Kopf: angespornt, oder in der Planung unter der Maus.
 var _spur: Label3D
 var pointed := false
+var _speech: Speech
+var _wait := 0.0
 
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	add_to_group("crew")
 	_avatar.outfit = outfit
 	add_child(_avatar)
-	for i in 2:
+	for i in HANDFUL:
 		var crate := MeshInstance3D.new()
-		crate.position = Vector3(0, 0.95 + i * Goods.CRATE_SIZE.y, -0.52)
-		crate.rotation.y = PI / 2
 		crate.visible = false
 		add_child(crate)
 		_hands.append(crate)
@@ -90,20 +106,16 @@ func _ready() -> void:
 
 
 ## stops: [[Ort, Blickpunkt, Kisten danach in der Hand, Ware, Kisten danach auf der Palette], …]
-func start(task: Order, stops: Array, grid: WalkGrid, seconds: float) -> void:
+## trips: der Weg zu jedem davon.
+func start(task: Order, stops: Array, trips: Array, seconds: float) -> void:
 	order = task
 	_aside = Vector3.ZERO
 	_shown = task.work
 	_home.clear()
-	var trips := []
 	var length := 0.0
-	var at := position
-	for stop: Array in stops:
-		var way := grid.path(at, stop[0])
+	for way: PackedVector3Array in trips:
 		for i in way.size() - 1:
 			length += way[i].distance_to(way[i + 1])
-		trips.append(way)
-		at = way[-1]
 	# Gehen in natürlichem Tempo, den Rest der Zeit wird gepackt. Reicht sie nicht, geht es schneller.
 	var walking := minf(length / 1.6 / seconds, 0.8) if length > 0.0 else 0.0
 	var packing := (1.0 - walking) / trips.size()
@@ -134,13 +146,56 @@ func heading() -> float:
 func rest(way: PackedVector3Array) -> void:
 	order = null
 	_aside = Vector3.ZERO
+	_wait = 0.0
 	_legs.clear()
 	_home = way
+	_in_meeting = false
+	heeds = Vector3.INF
+
+
+## Am Morgen in den Kreis, nach so vielen Sekunden. centre: wohin man dort schaut.
+func gather(path: PackedVector3Array, centre: Vector3, wait: float) -> void:
+	rest(path)
+	rest_look = centre
+	_wait = wait
+	_in_meeting = true
+
+
+## Der Rest des Wegs entfällt.
+func arrive_now() -> void:
+	_wait = 0.0
+	if order == null and _home.size() > 1:
+		position = _home[-1]
+		_home = PackedVector3Array([position])
+
+
+## Kurzer Satz über dem Kopf.
+func say(text: String, wait := 0.0) -> void:
+	if _speech == null:
+		_speech = Speech.new()
+		_speech.position.y = 2.12
+		add_child(_speech)
+	_speech.show_text(text)
+	var tween := create_tween()
+	tween.tween_interval(maxf(wait, 0.01))
+	tween.tween_callback(_avatar.talk.bind(true))
+	tween.tween_method(_speech.fade, 0.0, 1.0, 0.15)
+	tween.tween_interval(TALK_TIME)
+	tween.tween_callback(_avatar.talk.bind(false))
+	tween.tween_interval(SPEECH_TIME - TALK_TIME)
+	tween.tween_method(_speech.fade, 1.0, 0.0, 0.3)
+	tween.tween_callback(_speech.hide)
 
 
 func show_rank(rank: int) -> void:
 	tag.modulate = Color(1.0, 0.8, 0.3) if rank >= Crew.RANK_NEWS.size() - 1 else Color.WHITE
 	_avatar.show_rank(rank)
+
+
+## Wer steht, dreht sich kurz nach der Hupe um.
+func hear_horn(at: Vector3) -> void:
+	_alarm = at
+	_alarmed = 1.6
 
 
 func is_resting() -> bool:
@@ -185,6 +240,10 @@ func can_be_cheered() -> bool:
 
 
 ## Aufgestiegen: Arme hoch.
+func agree() -> void:
+	_avatar.agree()
+
+
 func celebrate() -> void:
 	_avatar.cheer()
 
@@ -196,17 +255,41 @@ func cheer() -> void:
 
 ## Name, ab Stufe 2 mit Stufe.
 func title() -> String:
-	return "%s · Stufe %d" % [nickname, level] if level > 1 else nickname
+	return tr("%s · Stufe %d") % [nickname, level] if level > 1 else nickname
 
 
 func pace() -> float:
 	return BOOST_PACE if boost > 0.0 else 1.0
 
 
+var _whole: Stack
+var _whole_of: Order
+var _reached := 0
+
+
+## Füllt die eigene Palette bis zu so vielen Kisten auf.
+func pack(count: int) -> void:
+	if order and order.is_stacked():
+		# Regalware steht am Ende so da, wie ein ordentlicher Packer sie stapelt; hier wächst sie Griff für Griff.
+		if _whole_of != order:
+			_whole_of = order
+			_whole = Stack.pack(order.lines)
+			_reached = 0
+		if count > _reached:
+			_reached = count
+			pallet.show_part(_whole, count)
+		return
+	while pallet.crates.size() < count - 1:
+		pallet.crates.append(goods[pallet.crates.size()])
+	if pallet.crates.size() < count:
+		pallet.add_crate(goods[pallet.crates.size()])
+
+
 func work(delta: float, seconds: float) -> void:
 	seconds /= pace()
 	boost = maxf(boost - delta, 0.0)
 	_boost_rest = maxf(_boost_rest - delta, 0.0)
+	_alarmed = maxf(_alarmed - delta, 0.0)
 	position = track()
 	var before := position
 	var held := 0
@@ -224,10 +307,14 @@ func work(delta: float, seconds: float) -> void:
 				held = leg[3]
 				good = leg[4]
 				target = leg[5]
-				while pallet and pallet.crates.size() < leg[6]:
-					pallet.add_crate(goods[pallet.crates.size()])
+				# Im ganzen Team höchstens eine Palette je Bild, denn jedes Mal entsteht ihr Aussehen neu.
+				if pallet and pallet.crates.size() < leg[6] and not hands_off:
+					pack(leg[6])
+					Noises.play(self, &"crate_put", pallet.global_position + Vector3.UP * 0.6, -3.0)
 				break
 			from = leg[0]
+	elif _wait > 0.0:
+		_wait -= delta
 	elif _home.size() > 1:
 		position = position.move_toward(_home[1], STROLL * delta)
 		if position.is_equal_approx(_home[1]):
@@ -236,8 +323,14 @@ func work(delta: float, seconds: float) -> void:
 	# Der Seitschritt gehört wieder dazu, siehe track().
 	position += _aside
 	var speed := step.length() / maxf(delta, 0.001)
+	_walked += minf(step.length(), 0.5)
+	if _walked > 0.75:
+		_walked = 0.0
+		Noises.play(self, Noises.step_at(global_position), global_position, -6.0, 0.96)
 	if speed > 0.2:
 		_turn = atan2(-step.x, -step.z)
+	elif _alarmed > 0.0:
+		_turn = atan2(position.x - _alarm.x, position.z - _alarm.z)
 	elif is_resting() and rest_look.is_finite():
 		_turn = atan2(position.x - rest_look.x, position.z - rest_look.z)
 	elif target != null:
@@ -247,8 +340,25 @@ func work(delta: float, seconds: float) -> void:
 		_hands[i].visible = i < held
 		if i < held:
 			_hands[i].mesh = Goods.crate_mesh(good)
-	_avatar.has_break = is_resting()
-	_avatar.update(null, minf(speed, 5.0), held > 0, 0.0, false)
+			_hands[i].transform = Transform3D(Basis.IDENTITY, Vector3(0, 0.95, -0.52)) * Transform3D(Basis.IDENTITY, Stack.cell(good, i)) if Goods.is_pack(good) \
+					else _crate_in_hand(i)
+	_far_shadow.update()
+	# In der Besprechung steht jeder in seiner Haltung da, ohne Becher vor dem Gesicht.
+	_avatar.has_break = is_resting() and not _in_meeting
+	_avatar.update(null, minf(speed, 5.0), held > 0, _head_turn(delta) if _in_meeting else 0.0, false)
+
+
+## Kopfdrehung zu dem, dem man zuhört.
+func _head_turn(delta: float) -> float:
+	var goal := 0.0
+	if heeds.is_finite() and _home.size() <= 1:
+		goal = clampf(angle_difference(rotation.y, atan2(position.x - heeds.x, position.z - heeds.z)), -1.0, 1.0)
+	_head = lerpf(_head, goal, 1.0 - exp(-5.0 * delta))
+	return _head
+
+
+static func _crate_in_hand(i: int) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, PI / 2), Vector3(0, 0.95 + i / 2 * Goods.CRATE_SIZE.y, -0.52 - i % 2 * (Goods.CRATE_SIZE.x + 0.01)))
 
 
 static func make_tag(parent: Node, at: Vector3) -> Label3D:
@@ -267,7 +377,8 @@ func _show_badge(from_above: float) -> void:
 	var camera := get_viewport().get_camera_3d()
 	var near := smoothstep(BADGE_FAR, BADGE_NEAR, camera.global_position.distance_to(global_position)) if camera and order else 0.0
 	near *= 1.0 - smoothstep(0.0, 0.5, from_above)
-	if camera:
+	# Schilder, die niemand sieht, muss auch niemand neu bauen.
+	if camera and (near > 0.01 or _spur.visible):
 		_size_badge(camera.global_position.distance_to(to_global(Vector3(0, 2.0, 0))))
 	_bar.visible = near > 0.01
 	# Angespornt steht dort schon die Restzeit.
@@ -283,8 +394,9 @@ func _show_badge(from_above: float) -> void:
 
 func _size_badge(distance: float) -> void:
 	var zoom := clampf(distance / BADGE_FULL, 0.15, 1.0)
-	badge.pixel_size = BADGE_SIZE * zoom / badge.font_size
-	_spur.pixel_size = 0.42 * 0.42 * zoom / _spur.font_size
+	if absf(badge.pixel_size * badge.font_size / BADGE_SIZE - zoom) > 0.004:
+		badge.pixel_size = BADGE_SIZE * zoom / badge.font_size
+		_spur.pixel_size = 0.42 * 0.42 * zoom / _spur.font_size
 	_bar.position.y = 1.98 + 0.03 * zoom
 	badge.position.y = _bar.position.y + BADGE_SIZE * zoom
 	_spur.position.y = _bar.position.y + 0.11 * zoom
@@ -297,11 +409,11 @@ func show_tag(amount: float) -> void:
 	if tag.visible:
 		tag.transparency = 1.0 - amount
 		# Wie weit die Arbeit ist, zeigt der Balken der Karte.
-		tag.text = nickname if order else "%s: Pause" % nickname
+		tag.text = nickname if order else tr("%s: Pause") % nickname
 		if boost > 0.0:
 			tag.text += "  ×2"
 		elif pointed and can_be_cheered():
-			tag.text = "%s anspornen" % title()
-	_show_badge(amount)
+			tag.text = tr("%s anspornen") % title()
 	_spur.visible = boost > 0.0 and amount < 0.5
+	_show_badge(amount)
 	_spur.text = "×2  %d s" % ceili(boost)
