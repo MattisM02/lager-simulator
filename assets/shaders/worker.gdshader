@@ -111,7 +111,7 @@ void fragment() {
 		discard;
 	}
 	// Der Schatten bleibt ganz.
-	if (hollow && !IN_SHADOW_PASS && rest.z > 0.92 && abs(rest.x) < 0.19) {
+	if (hollow && !IN_SHADOW_PASS && rest.z > 0.92 && abs(rest.x) < 0.245) {
 		discard;
 	}
 	// Nur im offenen Ärmel ist die Rückseite zu sehen, sonst klafft dort ein Loch.
