@@ -5443,8 +5443,18 @@ func test_plan_names_keys_only_with_a_tool() -> void:
 	_tap(KEY_F1)
 	await _frames(15)
 	check(not bar.strip.visible and bar.in_order()[0]._cap.visible, "F1 zeigt keine Ziffern oder bringt die Tastenzeile zurück")
-	check(bar.get_global_rect() == place, "Leiste verrutscht: %s statt %s" % [bar.get_global_rect(), place])
+	# Vor dem ersten Auftrag bringt F1 weitere Kacheln: Die Leiste wächst nach beiden Seiten, bleibt aber auf ihrer Höhe.
+	var wide := bar.get_global_rect()
+	check(wide.position.y == place.position.y and wide.size.y == place.size.y and is_equal_approx(wide.get_center().x, place.get_center().x), "Leiste verrutscht: %s statt %s" % [wide, place])
 	check_fits(bar)
+	_tap(KEY_F1)
+	await _frames(15)
+	_game.progress.goal = 1
+	await _frames(15)
+	place = bar.get_global_rect()
+	_tap(KEY_F1)
+	await _frames(15)
+	check(bar.get_global_rect() == place, "Leiste verrutscht: %s statt %s" % [bar.get_global_rect(), place])
 	_tap(KEY_F1)
 	await _frames(15)
 	check(not bar.in_order()[0]._cap.visible, "Ziffern bleiben stehen")
@@ -5475,11 +5485,62 @@ func test_hud_upgrade_card_shows_only_what_changes() -> void:
 		hud.toggle_shop()
 
 
+func test_hud_steps_back_for_the_skilled() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var status := hud._status
+	_game.progress.goal = 5
+	_game.money = 999999999
+	status.set_money(_game.money)
+	hud.set_process(false)
+	var rest := func() -> void:
+		status.fade(true, Rest.AFTER)
+		status.fade(true, 1.0)
+	_game.progress.level = Rest.LEVEL - 1
+	status.refresh(3)
+	rest.call()
+	check(status._money_card.modulate.a == 1.0 and status._shop.modulate.a == 1.0, "Neulingen fehlt etwas")
+	_game.progress.level = Rest.LEVEL
+	status.refresh(3)
+	rest.call()
+	check(status._money_card.modulate.a == Rest.MONEY and status._shop.modulate.a == Rest.SHOP, "Nichts tritt zurück")
+	# Von allein hereinkommendes Geld weckt nichts, eigenes und ausgegebenes schon.
+	status.tick(0.01, _game.money + 100)
+	status.pop_money()
+	status.fade(true, 1.0)
+	check(status._money_card.modulate.a == Rest.MONEY, "Fremdes Geld weckt das Konto")
+	status.tick(0.01, _game.money - 5000)
+	status.fade(true, 1.0)
+	check(status._money_card.modulate.a == 1.0, "Beim Ausgeben fehlt das Konto")
+	status.set_money(_game.money)
+	status.tick(0.01, _game.money)
+	rest.call()
+	hud._on_paid(50, Vector3.ZERO, true)
+	status.fade(true, 1.0)
+	check(status._money_card.modulate.a == 1.0, "Eigener Lohn fliegt ins Leere")
+	status.refresh(4)
+	status.fade(true, 1.0)
+	check(status._shop.modulate.a == 1.0, "Neues Angebot bleibt verborgen")
+	rest.call()
+	status.fade(false, 1.0)
+	check(status._shop.modulate.a == 1.0 and status._money_card.modulate.a == 1.0, "Planung ohne Karten")
+	var gauge := hud._gauge
+	var jack: Vehicle = get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.fork_max <= 1.0).front()
+	gauge.show_vehicle(jack, _game.progress)
+	for i in 2:
+		gauge.rest(true, Rest.AFTER)
+	check(gauge.modulate.a == Rest.SPEED, "Tempo steht im Stehen da")
+	jack.speed = 2.0
+	gauge.show_vehicle(jack, _game.progress)
+	gauge.rest(true, 1.0)
+	check(gauge.modulate.a == 1.0, "Tempo fehlt beim Fahren")
+
+
 func test_hud_calms_down_while_playing() -> void:
 	await _start()
 	var hud: Hud = _game.get_node("Hud")
 	var status := hud._status
-	var cards: Array = status._awake.keys()
+	var cards: Array = [status._goal_card, status._shop]
 	var alphas := func() -> Array: return cards.map(func(card: Control) -> float: return card.modulate.a)
 	# Zu wenig für jeden Ausbau: Sonst bleibt der Hinweis auf den Laden stehen.
 	_game.money = 20
@@ -5488,21 +5549,21 @@ func test_hud_calms_down_while_playing() -> void:
 	await _frames(60)
 	check(_player.rig.is_first_person(), "nicht in der Ich-Ansicht")
 	var spots := cards.map(func(card: Control) -> Vector2: return card.global_position)
-	status.fade(true, StatusColumn.CALM)
+	status.fade(true, Rest.AFTER)
 	status.fade(true, 1.0)
 	check(alphas.call() == [0.0, 0.0], "Karten bleiben stehen: %s" % [alphas.call()])
 	check(status._money.is_visible_in_tree() and status._badge.is_visible_in_tree(), "Geld oder Stufe fehlt")
 	check(cards.map(func(card: Control) -> Vector2: return card.global_position) == spots, "Karten verrutschen")
 	# Wer etwas leistet, sieht nur die Karte, die es betrifft.
 	status.refresh(2)
-	status.fade(true, StatusColumn.CALM * 2.0)
+	status.fade(true, Rest.AFTER * 2.0)
 	status.fade(true, 1.0)
 	check(status._shop.modulate.a == 1.0 and status._goal_card.modulate.a == 0.0 and status._offers.text == "2", "Angebote nicht zu sehen: %s" % [alphas.call()])
 	status.refresh(0)
 	_tap(KEY_F1)
 	status.fade(true, 0.5)
 	check(alphas.call() == [1.0, 1.0], "F1 holt die Karten nicht zurück: %s" % [alphas.call()])
-	status.fade(true, StatusColumn.CALM)
+	status.fade(true, Rest.AFTER)
 	status.fade(true, 1.0)
 	_player.rig.zoom_target = CameraRig.THIRD
 	await _frames(60)
@@ -5512,11 +5573,11 @@ func test_hud_calms_down_while_playing() -> void:
 	check(alphas.call() == [1.0, 1.0], "Planung ohne Karten: %s" % [alphas.call()])
 	# Der erste Auftrag bleibt für Neue immer sichtbar.
 	_game.progress.goal = 0
-	status.fade(true, StatusColumn.CALM * 2.0)
+	status.fade(true, Rest.AFTER * 2.0)
 	status.fade(true, 1.0)
 	check(status._goal_card.modulate.a == 1.0, "Neue sehen ihr Ziel nicht")
 	status.refresh(2)
-	status.fade(true, StatusColumn.CALM * 2.0)
+	status.fade(true, Rest.AFTER * 2.0)
 	status.fade(true, 1.0)
 	check(status._shop.modulate.a == 0.0, "Der Laden lenkt vom ersten Auftrag ab")
 	_game.money = 999999999

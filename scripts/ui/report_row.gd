@@ -58,6 +58,7 @@ func _init(game: Game, pictures: Dictionary) -> void:
 	_help.custom_minimum_size = Vector2(140, 36)
 	_help.size_flags_vertical = SIZE_SHRINK_CENTER
 	Ui.dress(_help, true)
+	_help.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	_help.pressed.connect(help)
 	add_child(_help)
 	var line := Ui.row(_help, 7)

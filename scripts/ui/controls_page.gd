@@ -245,10 +245,7 @@ func show_device(to: int) -> void:
 	_fresh.clear()
 	_say("")
 	for i in _tabs.size():
-		_tabs[i].add_theme_stylebox_override("normal", Ui.box(Ui.ACCENT if i == to else Ui.RAISED, Ui.RADIUS_SMALL, 6, Ui.EDGE))
-		_tabs[i].add_theme_stylebox_override("hover", Ui.box(Ui.ACCENT.lightened(0.2) if i == to else Color(1, 1, 1, 0.13), Ui.RADIUS_SMALL, 6, Ui.EDGE))
-		for color in Ui.FONT_COLORS:
-			_tabs[i].add_theme_color_override(color, Ui.INK if i == to else Ui.TEXT)
+		Ui.dress_tab(_tabs[i], i == to)
 	_build_picture()
 	_build_list()
 	refresh()

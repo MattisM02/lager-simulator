@@ -8,6 +8,36 @@ signal closed
 ## Ein Preisknopf wurde gedrückt; `done` = das Geld hat gereicht.
 signal bought(done: bool)
 
+
+## Steht unten noch mehr, läuft der Rand weich aus und ein Pfeil zeigt hinunter.
+class More extends Control:
+	const HIGH := 44.0
+	var _scroll: ScrollContainer
+	var _fade := GradientTexture2D.new()
+
+	func _init(scroll: ScrollContainer) -> void:
+		_scroll = scroll
+		mouse_filter = MOUSE_FILTER_IGNORE
+		var colors := Gradient.new()
+		colors.colors = [Color(Ui.SOLID, 0.0), Color(Ui.SOLID, 1.0)]
+		colors.offsets = [0.0, 0.8]
+		_fade.gradient = colors
+		_fade.fill_to = Vector2(0, 1)
+
+	func _process(_delta: float) -> void:
+		modulate.a = 1.0 if left() > 1.0 else 0.0
+
+	## Wie viel unter dem Rand noch liegt.
+	func left() -> float:
+		return (_scroll.get_child(0) as Control).size.y - _scroll.size.y - _scroll.scroll_vertical if _scroll.clip_contents else 0.0
+
+	func _draw() -> void:
+		var wide := size.x - SLIDER
+		draw_texture_rect(_fade, Rect2(0, size.y - HIGH, wide, HIGH), false)
+		var tip := Vector2(roundf(wide / 2), size.y - 7)
+		draw_polyline([tip + Vector2(-9, -8), tip, tip + Vector2(9, -8)], Ui.TEXT, 2.5, true)
+
+
 ## Gedrückt halten: erst eine Pause, dann immer schneller.
 const HOLD_DELAY := 0.45
 const HOLD_SLOW := 0.2
@@ -123,6 +153,7 @@ func _init(game: Game) -> void:
 	var leave := Button.new()
 	leave.focus_mode = FOCUS_NONE
 	leave.custom_minimum_size = Vector2(124, 38)
+	leave.mouse_default_cursor_shape = CURSOR_POINTING_HAND
 	leave.pressed.connect(close)
 	head.add_child(leave)
 	var keys := Ui.row(leave, 6)
@@ -134,7 +165,10 @@ func _init(game: Game) -> void:
 
 	_scroll = ScrollContainer.new()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	rows.add_child(_scroll)
+	var frame := MarginContainer.new()
+	rows.add_child(frame)
+	frame.add_child(_scroll)
+	frame.add_child(More.new(_scroll))
 	_beside = MarginContainer.new()
 	_beside.size_flags_horizontal = SIZE_EXPAND_FILL
 	_scroll.add_child(_beside)
@@ -215,15 +249,15 @@ func _fit() -> void:
 		return
 	# Bei großer Schrift läuft rechts ein Schieber mit, mit etwas Luft zu den Karten.
 	var beside := SLIDER if _narrow() else 0
-	_beside.add_theme_constant_override("margin_right", beside)
+	_beside.add_theme_constant_override("margin_right", 0 if _page > 0 and _fits_whole([_milestones, _bonuses][_page - 1]) else beside)
 	var wide := clampf(floorf((size.x - 2 * Ui.MARGIN - 2 * EDGE - 2 * GAP - 2 * beside) / 3.0), NARROWEST, UpgradeCard.SIZE.x)
 	for card: UpgradeCard in _cards.values():
 		card.custom_minimum_size.x = wide
 	_rate.visible = _rate.visible and not _narrow()
 	if _page > 0:
 		_seat_pages()
-	var frame := _window.get_combined_minimum_size().y - _scroll.custom_minimum_size.y
-	var room := size.y - 2 * Ui.MARGIN - frame
+	var frame := _frame()
+	var room := _height()
 	var need := _content.get_combined_minimum_size().y
 	_scroll.custom_minimum_size.y = minf(need, room)
 	# Eine gekaufte Karte federt über den Rand hinaus; abgeschnitten wird nur, wo es sein muss.
@@ -267,7 +301,9 @@ func _room() -> Vector2:
 			rows[group] = rows.get(group, 0) + 1
 	var most: int = rows.values().max()
 	var caption: float = _groups.get_child(0).get_child(0).get_combined_minimum_size().y
-	return Vector2(_groups.get_combined_minimum_size().x, caption + most * (UpgradeCard.SIZE.y + Ui.GAP)) \
+	# Die Umzugskarte braucht bei langen Worten mehr als die drei Spalten.
+	var wide := maxf(_groups.get_combined_minimum_size().x, _move.get_combined_minimum_size().x if _with_move else 0.0)
+	return Vector2(wide, caption + most * (UpgradeCard.SIZE.y + Ui.GAP)) \
 			+ Vector2(0, _move.get_combined_minimum_size().y + 14 if _with_move else 0.0)
 
 
@@ -355,17 +391,37 @@ func _show_page(page: int) -> void:
 		_bonuses.refresh(_game.progress)
 
 
+## Im engen Bild rücken ihre Karten zusammen, statt unten angeschnitten zu sein.
 func _seat_pages() -> void:
-	_milestones.custom_minimum_size = _room()
-	_bonuses.custom_minimum_size = _milestones.custom_minimum_size
+	var room := _room()
+	room.y = minf(room.y, _height())
+	# Gleich breit wie die Ausbauten, sonst rückt beim Umblättern die Kopfzeile. Ohne Schieber gehört dessen Platz den Karten.
+	var cards := _groups.get_combined_minimum_size().y + (_move.get_combined_minimum_size().y + 14 if _knows_move() else 0.0)
+	var bar := _scroll.get_v_scroll_bar().get_combined_minimum_size().x
+	for page: Control in [_milestones, _bonuses]:
+		var spare := 0.0
+		if _narrow() and _fits_whole(page):
+			spare = SLIDER + (bar if cards > _height() else 0.0)
+		page.custom_minimum_size = room + Vector2(spare, 0)
+
+
+func _fits_whole(page: Control) -> bool:
+	return page.get_minimum_size().y <= _height()
+
+
+## So hoch darf der Inhalt unter der Kopfzeile höchstens sein.
+func _height() -> float:
+	return maxf(size.y - 2 * Ui.MARGIN - _frame(), 0.0)
+
+
+## Höhe von Rand und Kopfzeile.
+func _frame() -> float:
+	return _window.get_combined_minimum_size().y - _scroll.custom_minimum_size.y
 
 
 func _dress_tabs() -> void:
 	for i in _tabs.size():
-		Ui.dress(_tabs[i], _page == i)
-		if _page != i:
-			for color in Ui.FONT_COLORS:
-				_tabs[i].add_theme_color_override(color, Ui.TEXT)
+		Ui.dress_tab(_tabs[i], _page == i)
 	_show_hint()
 
 

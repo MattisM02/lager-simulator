@@ -50,6 +50,7 @@ func _init() -> void:
 	lines.add_child(_way)
 	_go = Button.new()
 	_go.focus_mode = FOCUS_NONE
+	_go.disabled = true
 	_go.custom_minimum_size = BUTTON_SIZE
 	_go.size_flags_vertical = SIZE_SHRINK_CENTER
 	_go.clip_text = true

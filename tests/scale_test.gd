@@ -95,9 +95,15 @@ func _everything_fits(language: int) -> void:
 			var screen := _hud._root.get_viewport_rect().grow(1)
 			_apart([_hud._status, _hud._orders], screen, where)
 			_hud.toggle_shop()
+			# Beim Öffnen federt das Fenster kurz.
+			await _frames(20)
+			var head := Vector2.ZERO
 			for page in 3:
 				_hud._shop._show_page(page)
 				await _frames(4)
+				var tab := _hud._shop._tabs[0].global_position
+				check(page == 0 or absf(tab.x - head.x) < 1.0 and absf(tab.y - head.y) < 1.0, "Reiter rückt beim Umblättern, Seite %d bei %s: %s statt %s" % [page, where, tab, head])
+				head = tab if page == 0 else head
 				if page:
 					# Auch wenn sich die Größe ändert, während diese Seite offen ist.
 					Settings.change(&"groesse", 1)
@@ -106,11 +112,15 @@ func _everything_fits(language: int) -> void:
 					await _frames(3)
 				check(screen.encloses(_hud._shop._window.get_global_rect()),
 						"Laden ragt hinaus, Seite %d bei %s: %s in %s" % [page, where, _hud._shop._window.get_global_rect(), screen])
+				check(page != 1 or not _hud._shop._scroll.clip_contents, "Meilensteine angeschnitten bei %s" % where)
+				var more: Shop.More = _hud._shop.find_children("*", "", true, false).filter(func(part: Node) -> bool: return part is Shop.More).front()
+				check((more.modulate.a == 1.0) == (more.left() > 1.0), "Anschnitt ohne Hinweis, Seite %d bei %s" % [page, where])
 			_hud.toggle_shop()
 			_game.player.rig.toggle_plan()
 			await _frames(30)
 			_apart([_hud._status, _hud._orders, _hud._plan], screen, where + " Planung")
 			check_fits(_hud._plan)
+			check(absf(_hud._plan.size.x - _hud._plan.get_combined_minimum_size().x) < 1.0, "Leere Ränder an der Leiste bei %s" % where)
 			_game.player.rig.toggle_plan()
 			await _frames(30)
 			_hud._pause.open()

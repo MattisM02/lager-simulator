@@ -308,14 +308,23 @@ static func spring(parent: Node) -> void:
 
 ## Kräftig für das, was hier zu tun ist; sonst gedämpft mit rotem Text (zu teuer).
 static func dress(button: Button, strong: bool) -> void:
-	var fills := {"normal": RAISED, "hover": Color(1, 1, 1, 0.13), "pressed": Color(1, 1, 1, 0.04)}
+	var fills := {"normal": RAISED, "hover": Color(1, 1, 1, 0.13), "pressed": Color(ACCENT, 0.22)}
 	if strong:
 		fills = {"normal": ACCENT, "hover": ACCENT.lightened(0.25), "pressed": ACCENT.darkened(0.15)}
 	for state: String in fills:
-		button.add_theme_stylebox_override(state, box(fills[state], RADIUS_SMALL, 4, Color.TRANSPARENT if strong else EDGE))
+		button.add_theme_stylebox_override(state, box(fills[state], RADIUS_SMALL, 4, Color.TRANSPARENT if strong else ACCENT if state == "pressed" else EDGE))
 	for color in FONT_COLORS:
 		button.add_theme_color_override(color, INK if strong else BAD)
 	button.add_theme_font_override("font", body_font(BOLD))
+
+
+## Reiter und andere Knöpfe, von denen immer einer gilt.
+static func dress_tab(button: Button, on: bool) -> void:
+	dress(button, on)
+	if not on:
+		for color in FONT_COLORS:
+			button.add_theme_color_override(color, TEXT)
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 
 
 ## Heller Rahmen um den Knopf, den Tastatur oder Gamepad angewählt haben.
