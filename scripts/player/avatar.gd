@@ -11,6 +11,8 @@ const RUN_FROM := 2.4
 const GRIP_UP := 0.08
 ## So weit steht der Körper aus den eigenen Augen zurück, wenn er Packungen seitlich hält: geradeaus, und mehr je Radiant nach unten.
 const HUG := Vector2(0.08, 0.08)
+## Dasselbe im Quersitz; das zweite nur beim Blick nach unten in den eigenen Schoß.
+const ASIDE := Vector2(0.03, 0.12)
 ## [ab Stufe von „Leichte Schuhe“, Farbe]
 const SHOES := [[1, Color(0.04, 0.2, 0.75)], [4, Color(0.75, 0.04, 0.03)], [7, Color(0.95, 0.6, 0.08)]]
 const GLOW_FROM := 6
@@ -493,6 +495,9 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	# Innen sitzt die Kamera in den Augen, also etwas vor dem Hals.
 	# Beim Blick nach unten rückt der Körper zurück, sonst sieht man in den Kragen.
 	_model.position.z = 0.13 + 0.2 * maxf(0.0, -pitch) if first_person else 0.0
+	# Quer sitzend steht der Kragen seitlich vom Blick, und die Hände müssen bis an Kurbel und Hebel reichen.
+	if first_person and vehicle and vehicle.seat_turn != 0.0:
+		_model.position.z = ASIDE.x + ASIDE.y * maxf(0.0, -pitch) * absf(sin(look))
 	# Mit Packungen im Arm bleibt er näher dran, sonst reichen die Hände nicht hin.
 	if first_person and hugs and carrying:
 		_model.position.z = HUG.x + HUG.y * maxf(0.0, -pitch)

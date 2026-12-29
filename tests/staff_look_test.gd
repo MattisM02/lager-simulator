@@ -54,15 +54,16 @@ func test_every_crew_habit_exists() -> void:
 
 
 func test_hands_follow_the_wheel_only_so_far() -> void:
-	var jack := PalletJack.new()
-	add_child(jack)
-	var straight := jack.hands[1].position
-	jack._hold_wheel(jack._wheel, 38.0, 5.0, 0.163, 0.022, 0.2)
-	var far := jack.hands[1].position
-	jack._hold_wheel(jack._wheel, 38.0, Vehicle.WHEEL_FOLLOW, 0.163, 0.022, 0.2)
-	check(far.is_equal_approx(jack.hands[1].position), "Hand dreht über den Anschlag hinaus")
+	var car := Scrubber.new()
+	add_child(car)
+	car._hold_wheel(car._wheel, 38.0, 0.0, 0.163, 0.022, 0.2)
+	var straight := car.hands[1].position
+	car._hold_wheel(car._wheel, 38.0, 5.0, 0.163, 0.022, 0.2)
+	var far := car.hands[1].position
+	car._hold_wheel(car._wheel, 38.0, Vehicle.WHEEL_FOLLOW, 0.163, 0.022, 0.2)
+	check(far.is_equal_approx(car.hands[1].position), "Hand dreht über den Anschlag hinaus")
 	check(far.distance_to(straight) > 0.03 and far.distance_to(straight) < 0.09, "Hand folgt dem Rad nicht maßvoll")
-	jack.queue_free()
+	car.queue_free()
 
 
 func test_players_differ_in_more_than_one_color() -> void:

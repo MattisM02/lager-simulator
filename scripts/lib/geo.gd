@@ -202,13 +202,13 @@ func rod(mat: Material, radius: float, from: Vector3, to: Vector3, segments := 1
 
 
 ## Schlauch oder Kabel in weichem Bogen durch alle Punkte.
-func hose(mat: Material, radius: float, points: Array[Vector3], steps := 5) -> Geo:
+func hose(mat: Material, radius: float, points: Array[Vector3], steps := 5, sides := 7) -> Geo:
 	var before := points[0]
 	for i in points.size() - 1:
 		for step in steps:
 			var next := points[i].cubic_interpolate(points[i + 1], points[maxi(i - 1, 0)], points[mini(i + 2, points.size() - 1)], (step + 1.0) / steps)
 			var over := (next - before).normalized() * radius * 0.35
-			rod(mat, radius, before - over, next + over, 7)
+			rod(mat, radius, before - over, next + over, sides)
 			before = next
 	return self
 
