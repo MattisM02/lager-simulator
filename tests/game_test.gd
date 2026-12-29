@@ -450,7 +450,7 @@ func test_forklift_stores_delivery_in_top_level() -> void:
 	await _start(true)
 	var lift := _vehicle("Gabelstapler")
 	var pallet: Pallet = _pallets().filter(func(p: Pallet) -> bool: return p.rack == null)[0]
-	_put(lift, pallet.global_position + Vector3(0, 0, -lift.load_z), 0.0)
+	_put(lift, pallet.global_position + Vector3(-lift.load_z, 0, 0), PI / 2)
 	_player.enter(lift)
 	await _hold([KEY_R], 30)
 	check(lift.load_pallet == pallet, "Palette nicht aufgenommen")
@@ -3649,7 +3649,7 @@ func test_delivery_rolls_between_full_slots() -> void:
 			await physics_frames(1)
 			for other: Pallet in others:
 				var away := (other.global_position - fresh.global_position).abs()
-				if away.x < 0.8 and away.z < 1.2 and away.y < 1.0:
+				if away.x < 1.2 and away.z < 0.8 and away.y < 1.0:
 					check(false, "Lieferung auf Platz %d rollt durch eine Palette" % slot)
 					return
 
@@ -6640,8 +6640,9 @@ func test_hud_plan_bar_marks_what_is_too_expensive() -> void:
 
 func test_whole_truck_signals_and_shuts_its_door() -> void:
 	await _start()
-	var truck: Truck = get_tree().get_nodes_in_group("trucks")[0]
+	var truck: Truck = get_tree().get_nodes_in_group("trucks")[2]
 	check(not truck._door.visible and not truck._brakes.visible, "Am Tor muss er offen und dunkel sein")
+	truck.loads = Truck.CAPACITY
 	truck._wait = 2.4
 	var left := false
 	var right := false
