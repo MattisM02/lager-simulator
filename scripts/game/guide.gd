@@ -145,7 +145,7 @@ static func next_step(game: Game) -> Dictionary:
 		var open_amount: int = order.lines[good] - contents.get(good, 0) - in_hand.get(good, 0)
 		if open_amount <= 0:
 			continue
-		var source := _on_way(player, game.sources_of(good))
+		var source := _on_way(player, game.sources_of(good), pallet if order.is_stacked() and not pallet.crates.is_empty() else null)
 		var way := Route.way(source) if source else INF
 		if order.is_stacked():
 			# Beim Stapeln bestimmt das Gewicht die Reihenfolge, nicht der Weg. Fehlt das Schwere, wird es erst geholt.
@@ -263,13 +263,14 @@ static func _asked(what: String, key: Array, answer: Callable) -> bool:
 
 ## Die Palette, an der man auf dem Weg durch die Reihen zuerst vorbeikommt und die man von Hand erreicht.
 ## Was lose herumsteht, kommt danach, das nächste zuerst.
-static func _on_way(player: Player, sources: Array[Pallet]) -> Pallet:
+## Mit from zählt nur der Abstand dazu: Beim Stapeln bestimmt das Gewicht die Reihenfolge, da hilft kein Rundweg.
+static func _on_way(player: Player, sources: Array[Pallet], from: Pallet = null) -> Pallet:
 	var best: Pallet = null
 	var least := INF
 	for pallet in sources:
 		if pallet.global_position.y >= HAND_HEIGHT:
 			continue
-		var way := Route.way(pallet)
+		var way := Route.way(pallet) if from == null else from.global_position.distance_to(pallet.global_position)
 		if way == Route.LOOSE:
 			way += player.global_position.distance_to(pallet.global_position)
 		if way < least:

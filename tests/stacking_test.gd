@@ -723,11 +723,28 @@ func test_hands_hold_the_pack_by_its_sides() -> void:
 		check(absf(hands[0].global_position.distance_to(hands[1].global_position) - width) < 0.02, "%s ist %.2f breit, Hände %.2f auseinander" % [good, width, hands[0].global_position.distance_to(hands[1].global_position)])
 
 
+## Steht vorn alles bis oben, kommt man trotzdem an die Lücke dahinter, ohne um die Palette zu gehen.
+func test_a_full_column_does_not_hide_the_gap_behind_it() -> void:
+	var stack := Stack.new()
+	for z: float in [-0.3, 0.3]:
+		while true:
+			var next := _piece(&"mehl", -0.2, z)
+			if stack.check(next).state == Stack.BAD:
+				break
+			stack.add(next)
+	var piece := _piece(&"mehl", -0.2, 0.3)
+	check(stack.check(piece).why == &"hoch", "Die Säule ist nicht voll: %s" % stack.check(piece))
+	var stacker := Stacker.new()
+	stacker._assist(stack, piece, {})
+	check(piece.at.x > 0.0 and stack.check(piece).state != Stack.BAD, "Findet die Lücke nicht: %s" % piece.at)
+	stacker.free()
+
+
 ## Leicht verzeiht mehr als normal, normal mehr als schwer, und auch schwer geht jeder Auftrag auf.
 func test_three_levels_of_difficulty() -> void:
 	var rows: Array = [&"leicht", &"normal", &"schwer"].map(func(name: StringName) -> Dictionary: return Balance.STACK_RULES[name])
 	for i in 2:
-		for name: String in ["snap", "overhang", "level_gap", "bears", "load_warning", "delay", "topple", "assist", "rescue", "first"]:
+		for name: String in ["snap", "overhang", "level_gap", "bears", "load_warning", "delay", "topple", "assist", "behind", "rescue", "first"]:
 			check(rows[i][name] >= rows[i + 1][name], "%s: Zeile %d ist strenger als die nächste" % [name, i])
 		for name: String in ["least_support", "ride", "level"]:
 			check(rows[i][name] <= rows[i + 1][name], "%s: Zeile %d ist strenger als die nächste" % [name, i])
@@ -764,9 +781,8 @@ func test_the_guide_orders_what_is_short_first() -> void:
 func test_a_collapse_spills_a_bounded_amount() -> void:
 	await _start()
 	var pallet := _shelf_order({&"rotwein": Stack.grip(&"rotwein") * 6})
-	for x: float in [-0.4, 0.0, 0.4]:
-		for z: float in [-0.3, 0.3]:
-			pallet.put_piece(_piece(&"rotwein", x, z))
+	for i in 6:
+		pallet.put_piece((pallet.stack.copy() if pallet.stack else Stack.new()).place(&"rotwein", Stack.grip(&"rotwein")))
 	var liters := [0.0]
 	Spills._here.spilled.connect(func(_at: Vector3, _kind: StringName, much: float) -> void: liters[0] += much)
 	pallet.collapse(null)
