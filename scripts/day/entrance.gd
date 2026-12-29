@@ -603,6 +603,10 @@ func _build_shell() -> void:
 	shed.high.box(Geo.material(Color(0.62, 0.64, 0.66), 0.5, 0.4), Vector3(STORE.size.x, 0.06, STORE.size.y), Vector3(STORE.get_center().x, ROOF, STORE.get_center().y))
 	shed.low.instance(self, "StoreLow", true)
 	_fade(shed.high.instance(self, "StoreHigh"), 1)
+	# Am Boden der Südwand fiele sonst ein Streifen Sonne in den Lagerraum.
+	var shade := Geo.new()
+	shade.box(Geo.material(Color.BLACK), Vector3(STORE.size.x + 0.4, ROOF + 1.4, 0.06), Vector3(STORE.get_center().x, (ROOF + 0.6) / 2.0, Hall.MAX_SOUTH + 0.12))
+	shade.instance(self, "StoreShade", true).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 
 	# Durch die Öffnung zur Halle kommt man nur zu Fuß.
 	var barrier := StaticBody3D.new()
