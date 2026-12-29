@@ -84,6 +84,8 @@ func _init(game: Game, plain := false) -> void:
 	_people = Ui.column(_round, 4)
 	_button(main, 0, "Weiter", close)
 	_button(main, 0, "Einstellungen", _turn.bind(1))
+	# Der Host entscheidet, ob Gäste nur vorschlagen oder selbst einkaufen.
+	_button(main, 0, "Gäste schlagen Einkäufe vor", _free_buying)
 	_button(main, 0, "Runde verlassen", _leave_round)
 	_button(main, 0, "Zusammen spielen", _open_round)
 	_button(main, 0, "Beenden", _quit)
@@ -185,9 +187,11 @@ func _show_round() -> void:
 	_round.visible = session != null and not _plain
 	# Mit Code und Namen steht alles auf einer Achse in der Mitte.
 	_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if _round.visible else HORIZONTAL_ALIGNMENT_LEFT
-	_page_buttons[0][2].visible = _round.visible
-	_page_buttons[0][3].visible = session == null and not _plain
+	_page_buttons[0][2].visible = _round.visible and session.hosts
+	_page_buttons[0][3].visible = _round.visible
+	_page_buttons[0][4].visible = session == null and not _plain
 	if session:
+		_page_buttons[0][2].text = "Gäste kaufen selbst ein" if session.together.free else "Gäste schlagen Einkäufe vor"
 		_code.code = session.code
 		TogetherMenu.show_people(_people, session)
 		_show_voice()
@@ -242,6 +246,12 @@ func _leave_round() -> void:
 	close()
 	if session:
 		session.leave()
+
+
+func _free_buying() -> void:
+	var together := NetSession.current.together
+	together.free = not together.free
+	_show_round()
 
 
 ## Öffnet die Runde mitten in der Schicht: Der Code steht gleich hier, und andere kommen dazu.

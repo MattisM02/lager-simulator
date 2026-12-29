@@ -2,7 +2,7 @@ class_name NetRules
 ## Alle Stellwerte des Mehrspielermodus an einem Ort. Zeiten in Sekunden, Längen in Metern, Größen in Bytes.
 
 ## Ändert sich, was über die Leitung geht, steigt diese Zahl: Verschiedene Stände spielen nicht zusammen.
-const PROTOCOL := 5
+const PROTOCOL := 6
 ## Mit dem Gastgeber.
 const MAX_PLAYERS := 4
 const CODE_LENGTH := 6
@@ -104,8 +104,12 @@ const VOICE_MOST_WAITING := 12
 const VOICE_BRIDGE := 5
 ## Alle so viele Blöcke wird zu viel Vorrat abgebaut.
 const VOICE_TRIM_EVERY := 100
-## So viel (s) liegt immer beim Lautsprecher bereit, das deckt ein langes Bild.
-const VOICE_LEAD := 0.05
+## Am Lautsprecher liegt so viel mehr bereit (s), als das Gerät auf einmal holt, siehe SpeakerPace. Das Stück zählt höchstens bis
+## VOICE_PIECE_MOST, wird VOICE_PIECE_KEEP lang gemerkt; ein Bild dauert gewöhnlich nicht länger als VOICE_FRAME.
+const VOICE_RESERVE := 0.035
+const VOICE_PIECE_MOST := 0.25
+const VOICE_PIECE_KEEP := 10.0
+const VOICE_FRAME := 0.025
 ## Leiser als das (dB) ist Rauschen und geht auch mit gedrückter Taste nicht hinaus; nach dem letzten Laut bleibt es so lange (s) offen.
 const VOICE_GATE := -52.0
 const VOICE_HOLD := 0.35
@@ -127,3 +131,9 @@ const WET_EVERY := 3.0
 const OWN_THROW := 2.5
 ## Verliert eine fremde Kiste zwischen zwei Ständen so viel Tempo (m/s), hört man den Aufprall.
 const THUD := 1.5
+
+## Der gemeinsame Tag: so lange (s) wird nach dem ersten Ausstempeln und nach dem ersten „Nächster Tag“ auf die anderen gewartet.
+const STAMP_WAIT := 60.0
+const DAY_WAIT := 60.0
+## Vorschläge derselben Person meldet das Spiel dem Host höchstens so oft (s).
+const WANT_EVERY := 3.0

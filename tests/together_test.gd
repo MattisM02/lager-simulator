@@ -163,7 +163,7 @@ func test_together_opens_a_round_from_the_pause() -> void:
 	_menu.close()
 	var pause: PauseMenu = _game.get_node("Hud")._pause
 	pause.open()
-	var button: Button = pause._page_buttons[0][3]
+	var button: Button = pause._page_buttons[0][4]
 	check(button.is_visible_in_tree() and get_tree().paused, "Knopf fehlt")
 	button.pressed.emit()
 	await physics_frames(3)
@@ -203,7 +203,7 @@ func test_together_pause_keeps_the_world_running() -> void:
 	NetSession.open(get_tree(), "Kolli").attach(_game)
 	pause.open()
 	check(not get_tree().paused and _game.player.in_menu, "Hält alle anderen an")
-	check(pause._round.visible and pause._page_buttons[0][2].visible, "Code fehlt")
+	check(pause._round.visible and pause._page_buttons[0][3].visible, "Code fehlt")
 	pause._leave_round()
 	await physics_frames(2)
 	check(NetSession.current == null and is_instance_valid(_game) and not get_tree().paused, "Verlassen klappt nicht")

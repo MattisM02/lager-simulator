@@ -40,6 +40,7 @@ func _ready() -> void:
 	_game.message.connect(func(text: String) -> void:
 		if text not in OWN:
 			_tell_all([NetSession.EVENT, &"message", text, TranslationServer.get_locale()]))
+	_game.day.began.connect(_bring_back)
 	_game.spills.spilled.connect(func(at: Vector3, kind: StringName, liters: float) -> void: _tell_all([NetSession.EVENT, &"spill", at, kind, liters]))
 	_game.paid.connect(func(amount: int, at: Vector3, by_hand: bool) -> void: _tell_all([NetSession.EVENT, &"paid", amount, at, by_hand]))
 
@@ -167,6 +168,8 @@ func _dress(person: RemotePlayer) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	# Auch wenn der letzte Gast ging: Sonst wartete der Tag auf niemanden.
+	_net.together.tick(delta)
 	if people.is_empty():
 		return
 	_move_wait -= delta
@@ -397,7 +400,7 @@ func _numbers() -> Dictionary:
 		# Rückt in Zehnerschritten vor und stimmt darum genau im Augenblick des Wechsels.
 		&"clock": floorf(_game._clock / 10.0) * 10.0,
 		&"money": _game.money, &"demand": _game.demand, &"tour": _game.tour, &"south": _game.hall.south,
-		&"phase": [_game.day.phase, _game.day.number, _game.day.focus, _game.day.goal], &"easy": Stack.easy,
+		&"phase": [_game.day.phase, _game.day.number, _game.day.focus, _game.day.goal], &"round": _net.together.shared(), &"easy": Stack.easy,
 		&"shards": Shards.to_save(_game.spills), &"rain": _game.weather._raining,
 		&"orders": _game.orders.map(func(order: Order) -> Array: return [order.number, order.lane, order.reward, order.lines.duplicate(),
 				order.quirks.map(func(quirk: Quirk) -> Array: return [quirk.id, quirk.grade]), order.helper, order.gripped, order.rush > 0.0]),
@@ -493,7 +496,8 @@ func _grant(person: RemotePlayer, what: StringName, args: Array) -> bool:
 	const SHAPES := {
 		&"take": [TYPE_INT, TYPE_INT, TYPE_STRING_NAME], &"put": [TYPE_INT, TYPE_INT, TYPE_STRING_NAME], &"pick": [TYPE_INT],
 		&"drop": [TYPE_TRANSFORM3D, TYPE_VECTOR3], &"enter": [TYPE_INT], &"leave": [TYPE_VECTOR3], &"fork": [TYPE_INT],
-		&"lower": [TYPE_INT, TYPE_INT], &"jolt": [TYPE_FLOAT], &"horn": [], &"call": [], &"scrub": [TYPE_BOOL], &"point": [TYPE_VECTOR3, TYPE_INT], &"empty": [], &"scrap": [TYPE_INT], &"sweep": [TYPE_VECTOR3],
+		&"lower": [TYPE_INT, TYPE_INT], &"jolt": [TYPE_FLOAT], &"horn": [], &"call": [], &"scrub": [TYPE_BOOL], &"stamp": [], &"skip": [], &"ready": [], &"home": [TYPE_FLOAT],
+		&"wish": [TYPE_STRING_NAME], &"buy": [TYPE_STRING_NAME], &"point": [TYPE_VECTOR3, TYPE_INT], &"empty": [], &"scrap": [TYPE_INT], &"sweep": [TYPE_VECTOR3],
 		&"lay": [TYPE_VECTOR3], &"throw": [TYPE_TRANSFORM3D, TYPE_VECTOR3, TYPE_VECTOR3],
 		&"set": [TYPE_INT, TYPE_STRING_NAME, TYPE_INT, TYPE_VECTOR3, TYPE_BOOL], &"unset": [TYPE_INT, TYPE_STRING_NAME, TYPE_INT, TYPE_VECTOR3],
 	}
@@ -550,6 +554,13 @@ func _grant(person: RemotePlayer, what: StringName, args: Array) -> bool:
 		&"scrub":
 			if person.vehicle is Scrubber:
 				(person.vehicle as Scrubber).set_working(args[0])
+		&"stamp":
+			if _is_near(person, Entrance.CLOCK, Day.REACH):
+				_net.together.act(people.find_key(person), what, args)
+		&"home", &"ready", &"wish", &"buy":
+			_net.together.act(people.find_key(person), what, args)
+		&"skip":
+			_skip_way(person)
 		&"point":
 			var peer: int = people.find_key(person)
 			if _net.clock - _net.marks.get(peer, {"since": -INF}).since > NetRules.POINT_EVERY / 2 and person.claimed.distance_to(args[0]) < NetRules.POINT_RANGE + 3.0:
@@ -565,6 +576,34 @@ func _grant(person: RemotePlayer, what: StringName, args: Array) -> bool:
 					pallet.jolted = true
 					pallet.shake(clampf(args[0], 0.0, person.vehicle.max_forward) * Balance.ROUGH_BUMP)
 	return true
+
+
+## Gleich zur Besprechung, wie es der Host auch kann: neben ihn, nach außen versetzt.
+func _skip_way(person: RemotePlayer) -> void:
+	var day := _game.day
+	if not day.running or person.vehicle:
+		return
+	if day.phase == Day.Phase.MORNING:
+		day._stamp()
+	if day.phase == Day.Phase.MEETING:
+		var i := people.values().find(person)
+		_place(person, day.meeting.spot() + Vector3(0.9 + 0.5 * i, 0, 0.9 * (i - 1)), PI / 2)
+
+
+func _place(person: RemotePlayer, at: Vector3, yaw: float) -> void:
+	person.claimed = at
+	person._foot.jump(PackedFloat32Array([at.x, at.y, at.z, yaw, 0]))
+	person.global_position = at
+	_net.tell(people.find_key(person), [NetSession.PLACE, at])
+
+
+## Neuer Tag: Alle stehen wieder am Auto, siehe Day.arrive.
+func _bring_back(_number: int) -> void:
+	_net.together.new_day()
+	for person: RemotePlayer in people.values():
+		if person.vehicle:
+			person.get_off(person.vehicle.global_position)
+		_place(person, Day.car_spot(people.find_key(person)), Entrance.CAR_YAW)
 
 
 ## Zeigt allen anderen, worauf jemand zeigt.

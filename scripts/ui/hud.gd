@@ -202,8 +202,6 @@ func _hear_day(what: StringName) -> void:
 
 
 func toggle_shop() -> void:
-	if NetSession.refuses():
-		return
 	if _shop.is_open:
 		_shop.close()
 	elif not _welcome.visible:

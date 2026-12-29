@@ -9,6 +9,7 @@ const HOME := "mehrspieler_probe"
 
 var _net_folder := ""
 var _role := ""
+var _whole_day := false
 var _short := false
 ## Höchster Lohn, der für den Auftrag angezeigt wurde.
 var _pay := 0
@@ -22,6 +23,7 @@ func _run() -> void:
 	_role = args[0]
 	_net_folder = args[1]
 	_short = "kurz" in args
+	_whole_day = "tag" in args
 	_pictures = "bild" in args
 	_most = 0
 	for arg in args:
@@ -70,8 +72,7 @@ func _start_both(args: PackedStringArray) -> void:
 			OS.set_environment(each, home)
 		var call: PackedStringArray = ["--path", ProjectSettings.globalize_path("res://"), "--log-file", _net_folder.path_join(role + ".log")]
 		call.append_array(["--screen", "1", "--resolution", "1280x720"] if _pictures else ["--headless"])
-		# Nach --headless, das sonst wieder den stummen Treiber nimmt. Der holt in Stücken von 96 ms ab, mehr als VOICE_LEAD:
-		# Damit staut sich die Stimme, und der Puffer verwirft rund ein Fünftel. Messen lässt sie sich nur mit „ton“.
+		# Nach --headless, das sonst wieder den stummen Treiber nimmt. Der holt in Stücken von 96 ms ab, wie manche Funkkopfhörer.
 		call.append_array(["--audio-driver", "WASAPI" if "ton" in args else "Dummy"])
 		call.append_array(["-s", "res://tools/play_together.gd", "--", role])
 		call.append_array(args.slice(1))
@@ -160,6 +161,9 @@ func _play_host() -> void:
 	_expect(await _wait_for(func() -> bool: return session.people.size() == 2, 40), "Gast ist da")
 	var world := session.world as HostWorld
 	var guest: RemotePlayer = world.people[world.people.keys()[0]]
+	if _whole_day:
+		await _day_host(session, guest.peer)
+		return
 	_expect(await _wait_for(func() -> bool: return guest.has_meta(&"pose"), 40), "Gast bewegt sich")
 	if _short:
 		# Nach dem Wiederkommen ist es eine neue Figur unter derselben Nummer.
@@ -227,6 +231,9 @@ func _play_guest() -> void:
 	_game.crew._grid.scan(_game.hall.floor_rect())
 	if _short:
 		await _short_guest()
+		return
+	if _whole_day:
+		await _day_guest(session)
 		return
 	FileAccess.open(_net_folder.path_join("bereit.txt"), FileAccess.WRITE).close()
 	var began := Time.get_ticks_msec()
@@ -376,3 +383,97 @@ func _state() -> String:
 	vehicles.sort()
 	return "Geld %d, Aufträge %d, Kisten am Boden %d, Paletten %d (%d), %s" % [_game.money, _game.orders.size(), get_nodes_in_group("lying").size(),
 			pallets.size(), hash(pallets), vehicles]
+
+
+## Ein ganzer Tag zu zweit, vom Auto bis zum nächsten Morgen. „tag“
+func _day_host(session: NetSession, ada: int) -> void:
+	var day := _game.day
+	var shared := session.together
+	var world := session.world as HostWorld
+	await _wait_for(func() -> bool: return FileAccess.file_exists(_net_folder.path_join("bereit.txt")))
+	day.number += 1
+	day.arrive()
+	_expect(await _wait_for(func() -> bool: return day.phase == Day.Phase.MEETING, 60), "Gast hat für alle gestempelt")
+	day._put(day.meeting.spot(), PI / 2)
+	_expect(await _wait_for(func() -> bool: return _hud._meeting.is_open), "Besprechung offen")
+	_expect(await _wait_for(func() -> bool: return shared.wishes.has(ada)), "Wunsch des Gasts da")
+	_expect(world.people[ada].claimed.distance_to(day.meeting.spot()) < 3.0, "Gast steht dabei")
+	await _snap("besprechung")
+	await create_timer(0.5).timeout
+	_hud._meeting.choose(_hud._meeting.ids.find(shared.wishes[ada]))
+	_expect(await _wait_for(func() -> bool: return shared.wishes.has(ada)), "Wunsch für den Schwerpunkt da")
+	_hud._meeting.choose(0)
+	_expect(day.phase == Day.Phase.WORK, "Schicht läuft")
+	_expect(await _wait_for(func() -> bool: return not shared.wants.is_empty()), "Vorschlag des Gasts da")
+	_hud.toggle_shop()
+	await _snap("laden")
+	_hud.toggle_shop()
+	_game.progress.earn(1000)
+	day.minutes = Balance.DAY_END + 1.0
+	_expect(await _wait_for(func() -> bool: return shared.stamped.has(ada)), "Gast hat ausgestempelt")
+	shared.stamp()
+	_expect(day.phase == Day.Phase.EVENING, "Feierabend für beide")
+	day._go_home(false)
+	await create_timer(0.5).timeout
+	_hud._day.proceed()
+	var number := day.number
+	_expect(day.number == number and _hud._day._waits, "Host wartet in der Bilanz")
+	await _wait_for(func() -> bool: return "Ada" in _hud._day._onward.text)
+	_expect("Ada" in _hud._day._onward.text, "Knopf sagt: %s" % _hud._day._onward.text)
+	await _snap("bilanz")
+	shared.left = minf(shared.left, 6.0)
+	_expect(await _wait_for(func() -> bool: return day.number == number + 1), "Neuer Tag nach der Frist")
+	await create_timer(2.5).timeout
+	_expect(not _hud._day.is_open and _player.has_control(), "Host steht frei am Auto")
+	_expect(world.people[ada].claimed.distance_to(Day.car_spot(ada)) < 0.5, "Gast steht beim Host am Auto, %s" % world.people[ada].claimed)
+	FileAccess.open(_net_folder.path_join("gesehen.txt"), FileAccess.WRITE).close()
+	await create_timer(3.0).timeout
+	session.leave()
+
+
+func _day_guest(session: NetSession) -> void:
+	var day := _game.day
+	var shared := session.together
+	var number := day.number
+	FileAccess.open(_net_folder.path_join("bereit.txt"), FileAccess.WRITE).close()
+	_expect(await _wait_for(func() -> bool: return day.number == number + 1), "Neuer Tag kommt an")
+	_expect(day.phase == Day.Phase.MORNING and not day.changed, "In Alltagskleidung am Auto")
+	await create_timer(1.0).timeout
+	Input.action_press(&"skip_way")
+	_expect(await _wait_for(func() -> bool: return day.phase == Day.Phase.MEETING), "Weg übersprungen und gestempelt")
+	Input.action_release(&"skip_way")
+	_expect(await _wait_for(func() -> bool: return _hud._meeting.is_open), "Sieht die Besprechung")
+	await create_timer(0.6).timeout
+	_hud._meeting.choose(0)
+	_expect(await _wait_for(func() -> bool: return _hud._meeting._chips[0].get_child_count() == 1), "Eigener Wunsch steht auf der Karte")
+	_expect(session.people.size() == 2, "Kennt sich und den Host: %s" % session.people)
+	await _snap("besprechung")
+	_expect(await _wait_for(func() -> bool: return _hud._meeting._second and _hud._meeting.ids.size() > 1), "Sieht die zweite Reihe")
+	await create_timer(0.6).timeout
+	_hud._meeting.choose(1)
+	_expect(await _wait_for(func() -> bool: return day.phase == Day.Phase.WORK), "Schicht läuft")
+	_expect(await _wait_for(func() -> bool: return not _hud._meeting.is_open and _player.has_control()), "Karten sind weg, frei beweglich")
+	_hud.toggle_shop()
+	_expect(_hud._shop.is_open, "Laden geht auf")
+	var money := _game.money
+	_hud._shop._buy(_hud._shop.chosen())
+	_expect(await _wait_for(func() -> bool: return shared.wants.has(_hud._shop.chosen())), "Eigener Vorschlag steht im Laden")
+	_expect(_game.money == money, "Nichts ausgegeben")
+	await _snap("laden")
+	_hud.toggle_shop()
+	_expect(await _wait_for(func() -> bool: return day.is_over()), "Feierabend auf der Uhr")
+	await _go_to(Entrance.CLOCK)
+	await create_timer(0.3).timeout
+	_expect(day.use(), "An der Uhr: %s" % day.offer())
+	_expect(await _wait_for(func() -> bool: return day.phase == Day.Phase.EVENING), "Feierabend für beide")
+	var results: Array = []
+	day.ended.connect(func(result: Dictionary) -> void: results.append(result))
+	day._go_home(false)
+	_expect(results.size() == 1 and results[0].get("earned", 0) >= 1000, "Bilanz: %s" % [results])
+	_expect(_hud._day.is_open, "Bilanz ist offen")
+	await _snap("bilanz")
+	# Nicht weiterdrücken: Die Frist holt einen trotzdem in den neuen Tag.
+	_expect(await _wait_for(func() -> bool: return day.number == number + 2), "Neuer Tag ohne eigenes Zutun")
+	await create_timer(2.0).timeout
+	_expect(not _hud._day.is_open and _player.has_control() and day.phase == Day.Phase.MORNING, "Frei am Auto")
+	await _wait_for(func() -> bool: return FileAccess.file_exists(_net_folder.path_join("gesehen.txt")))

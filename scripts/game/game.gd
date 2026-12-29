@@ -865,12 +865,17 @@ func reward_for(order: Order, by_hand := false, factor := 0.0) -> int:
 func buy_upgrade(id: StringName) -> bool:
 	if not progress.is_unlocked(id) or progress.is_maxed(id):
 		return false
+	if NetSession.is_guest():
+		NetSession.current.together.want(id)
+		return false
 	if id == &"tor" and _is_lane_blocked(Hall.EXPRESS_LANE):
 		message.emit("Vor WA 3 ist ein Lagerplatz")
 		return false
 	if not pay(progress.price(id)):
 		return false
 	progress.add(id)
+	if NetSession.current:
+		NetSession.current.together.wants.erase(id)
 	var news := Tuning.news(id, progress.count(id))
 	if news != "":
 		message.emit(news)

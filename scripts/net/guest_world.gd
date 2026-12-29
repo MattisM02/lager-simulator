@@ -98,6 +98,12 @@ func _ask(what: StringName, args: Array) -> void:
 	_net.tell(0, [NetSession.WISH, _asked, what, args])
 
 
+## Bittet um etwas, das niemand vorwegnimmt: Stempeln, Wünsche, Vorschläge.
+func ask(what: StringName, args: Array) -> void:
+	_send_pose(Transport.SURE)
+	_ask(what, args)
+
+
 func _on_did(what: StringName, args: Array) -> void:
 	var vehicle := _game.player.vehicle
 	# Der Gastgeber soll den Handgriff von dort sehen, wo man jetzt steht.
@@ -287,6 +293,8 @@ func _remove(kind: StringName, id: int, state: Variant) -> void:
 			(_others[id] as RemotePlayer).get_off(_others[id].global_position)
 			_others[id].queue_free()
 		_others.erase(id)
+		_net.people.erase(id)
+		_net.changed.emit()
 		return
 	var node := _known(id)
 	_nodes.erase(id)
@@ -558,6 +566,9 @@ func _adopt(good: StringName, at: Vector3, heap: bool) -> Node3D:
 
 func _fit_person(id: int, state: Array) -> void:
 	var vehicle := _known(state[2]) as Vehicle if state[2] else null
+	if _net.people.get(id) != state[0]:
+		_net.people[id] = state[0]
+		_net.changed.emit()
 	if id == _net.me:
 		var player := _game.player
 		if player.carried != state[1] or _broken(player) != state[3]:
@@ -574,9 +585,7 @@ func _fit_person(id: int, state: Array) -> void:
 	if person == null:
 		person = RemotePlayer.enter_world(_game, id, state[0], Vector3(0, -20, 0))
 		_others[id] = person
-		_net.people[id] = state[0]
 		_dress(person)
-		_net.changed.emit()
 	if person.carried != state[1]:
 		person.carry(state[1])
 	person.tidy.fill(state[4])
@@ -643,6 +652,8 @@ func _fit_game(keys: Array, first: bool) -> void:
 					_game._grow_hall()
 			&"phase":
 				_fit_day(now[0], now[1], now[2], now[3])
+			&"round":
+				_net.together.follow(now)
 			&"easy":
 				Stack.easy = now
 			&"shards":
@@ -738,16 +749,19 @@ func _fit_shards(list: Array, first: bool) -> void:
 func _fit_day(phase: int, number: int, focus: StringName, goal: int) -> void:
 	var day := _game.day
 	var before := day.phase
-	var new_day := number != day.number
-	day.number = number
-	if phase == Day.Phase.HOME and before != Day.Phase.HOME:
-		_game.message.emit("Feierabend · Gleich geht es weiter")
-	if new_day:
-		day.arrive()
+	if number != day.number:
 		day.number = number
-		# Nicht alle auf denselben Fleck.
-		_game.player.global_position += Vector3(0, 0, 1.0 * _net.me)
-	day.phase = phase as Day.Phase
+		day.arrive()
+		before = Day.Phase.MORNING
+	# Nach Hause fährt jeder für sich.
+	if phase == Day.Phase.HOME:
+		phase = Day.Phase.EVENING
+	if phase != Day.Phase.EVENING or before != Day.Phase.HOME:
+		day.phase = phase as Day.Phase
+	if phase == Day.Phase.EVENING and before == Day.Phase.WORK:
+		day.stepped.emit(&"ausstempeln")
+	if phase == Day.Phase.MEETING and before == Day.Phase.MORNING:
+		day.stepped.emit(&"stempeln")
 	if phase == Day.Phase.WORK and before != Day.Phase.WORK:
 		day.changed = true
 		_game.player.dress(true)

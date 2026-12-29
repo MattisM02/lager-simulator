@@ -33,5 +33,5 @@ func _init() -> void:
 	for setup: Array in [[0.0, 0.0], [0.0, 0.03], [0.05, 0.03], [0.1, 0.05]]:
 		var got: Dictionary = VoiceTest.listen(blocks, setup[0], setup[1])
 		print("Verlust %d %%, Schwankung %d ms: überbrückt %.1f %%, Verzögerung %d ms ohne Laufzeit, dazu %d ms am Lautsprecher" % [
-				setup[0] * 100, setup[1] * 1000, 100.0 * got.bridged / got.played, got.delay * 1000, NetRules.VOICE_LEAD * 1000])
+				setup[0] * 100, setup[1] * 1000, 100.0 * got.bridged / got.played, got.delay * 1000, (NetRules.VOICE_RESERVE + 0.01) * 1000])
 	quit()

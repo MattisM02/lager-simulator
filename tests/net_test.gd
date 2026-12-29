@@ -616,6 +616,201 @@ func test_net_a_guest_scrubs_the_floor() -> void:
 	check(bob.truth[&"vehicles"][id][6] and absf(bob.truth[&"vehicles"][id][7] - scrubber.dirty) <= NetRules.TANK_STEP, "Bob: %s" % [bob.truth[&"vehicles"][id]])
 
 
+## Geräte holen den Ton unterschiedlich grob ab, von 10 ms bis zu den 200 ms mancher Funkkopfhörer. Gezählt wird, wie viel Stille
+## mitten im Reden herauskommt, wie viel überbrückt und wie viel verworfen wird. hang: ein Bild von 120 ms je Sekunde.
+func _hear_through(piece: float, hang := false) -> Dictionary:
+	var pace := SpeakerPace.new()
+	var voice := VoiceStream.new()
+	var pack := VoiceCodec.new().pack(PackedFloat32Array(range(VoiceCodec.BLOCK).map(func(i: int) -> float: return sin(i * 0.2) * 0.3)))
+	var filled := 0.0
+	var clock := 0.0
+	var taken := 0.0
+	var sent := 0
+	var spoken := 0.0
+	var holes := 0.0
+	var most := 0.0
+	var frame := 0
+	var early := 0
+	while clock < 20.0:
+		frame += 1
+		if clock < 2.0:
+			early = voice.tossed
+		var delta := 0.12 if hang and frame % 60 == 0 else 1.0 / 60
+		clock += delta
+		# Immer 0,9 s reden, 1,1 s schweigen.
+		while spoken < clock:
+			var beat := fmod(spoken, 2.0)
+			if beat < 0.9:
+				voice.take(sent, beat >= 0.88, pack)
+				sent += 1
+			spoken += 0.02
+		while taken + piece < clock:
+			taken += piece
+			# Im ersten Satz lernt es noch. Pausen zählen nicht.
+			if clock > 2.0 and voice.speaking:
+				holes += maxf(piece - filled, 0.0)
+			filled = maxf(filled - piece, 0.0)
+		if voice.speaking or voice.is_ready():
+			var more := [0.0]
+			pace.feed(voice, filled, clock, func(_block: PackedFloat32Array) -> bool:
+				more[0] += 0.02
+				return true, func(length: float) -> void: more[0] += length)
+			filled += more[0]
+		most = maxf(most, filled)
+	return {"holes": holes, "bridged": float(voice.bridged) / voice.played, "tossed": voice.tossed - early, "trimmed": voice.trimmed, "lost": sent - voice.played, "most": most, "piece": pace.piece()}
+
+
+func test_net_voice_fits_any_speaker() -> void:
+	for piece: float in [0.01, 0.032, 0.064, 0.096, 0.15, 0.2]:
+		var got := _hear_through(piece)
+		check(got.holes < 0.02 and got.bridged < 0.03 and got.tossed == 0 and got.trimmed < 10 and got.lost < 25, "Stück %d ms: %s" % [piece * 1000, got])
+		check(got.most < piece + 0.1, "Stück %d ms: Vorrat bis %d ms" % [piece * 1000, got.most * 1000])
+	# Hängt das Spiel, hält es das nicht für ein grobes Gerät.
+	var hung := _hear_through(0.01, true)
+	check(hung.piece < 0.05, "Hänger als Gerät gemerkt: %s" % hung)
+	# Und ein Gerät, das nicht mehr da ist, wird vergessen.
+	var pace := SpeakerPace.new()
+	pace.see(0.3, 0.0)
+	pace.see(0.1, 0.016)
+	check(pace.piece() > 0.15, "Merkt das Stück nicht: %.3f" % pace.piece())
+	for i in 1400:
+		pace.see(0.1, 0.032 + i * 0.016)
+	check(pace.piece() < 0.01, "Vergisst nicht: %.3f" % pace.piece())
+
+
+## Eine Runde mit Ada am Morgen eines neuen Tages.
+func _morning() -> Guest:
+	await _open()
+	_game.day.arrive()
+	var ada := await _join()
+	return ada
+
+
+func _day(guest: Guest) -> Array:
+	return guest.truth[&"game"][&"round"]
+
+
+func test_net_day_a_guest_clocks_in_for_all() -> void:
+	var ada := await _morning()
+	var day := _game.day
+	await _ask(ada, &"stamp", [])
+	check(day.phase == Day.Phase.MORNING, "Stempelt aus der Ferne")
+	await _stand_at(ada, Entrance.CLOCK)
+	await _ask(ada, &"stamp", [])
+	check(day.phase == Day.Phase.MEETING, "Eingestempelt: %d" % day.phase)
+	check(await _until(ada, func() -> bool: return ada.truth[&"game"][&"phase"][0] == Day.Phase.MEETING), "Kommt nicht an")
+
+
+func test_net_day_guests_wish_and_the_host_decides() -> void:
+	var ada := await _morning()
+	var day := _game.day
+	day._stamp()
+	await physics_frames(10)
+	day.meeting.open()
+	var view: MeetingView = _game.get_node("Hud")._meeting
+	check(view.is_open, "Karten fehlen")
+	check(await _until(ada, func() -> bool: return _day(ada)[0]), "Gast sieht die Besprechung nicht")
+	check(_day(ada)[2] == Array(view.ids), "Andere Karten: %s" % [_day(ada)[2]])
+	var wanted: StringName = view.ids.back()
+	await _ask(ada, &"wish", [&"unsinn"])
+	check(_host.together.wishes.is_empty(), "Nimmt Unsinn an")
+	await _ask(ada, &"wish", [wanted])
+	await physics_frames(3)
+	check(_host.together.wishes == {ada.number: wanted} and view._chips.back().get_child_count() == 1, "Wunsch: %s" % [_host.together.wishes])
+	check(day.phase == Day.Phase.MEETING and day.meeting.choice == &"", "Gast hat entschieden")
+	await _ask(ada, &"wish", [wanted])
+	check(_host.together.wishes.is_empty(), "Wunsch geht nicht zurück")
+	view._waited = 1.0
+	view.choose(0)
+	check(await _until(ada, func() -> bool: return _day(ada)[1] != &"" and _day(ada)[2] == Array(view.ids)), "Zweite Reihe fehlt beim Gast")
+	view._waited = 1.0
+	view.choose(0)
+	check(day.phase == Day.Phase.WORK, "Schicht beginnt nicht")
+	check(await _until(ada, func() -> bool: return not _day(ada)[0] and ada.truth[&"game"][&"phase"][0] == Day.Phase.WORK), "Gast bleibt in der Besprechung")
+
+
+## Feierabend ist, wenn alle ausgestempelt haben; der Tag wechselt, wenn alle fertig sind.
+func test_net_day_ends_together() -> void:
+	await _open()
+	var day := _game.day
+	day.running = true
+	day._before = {}
+	day._count()
+	var ada := await _join()
+	await _stand_at(ada, Entrance.CLOCK)
+	await _ask(ada, &"stamp", [])
+	check(_host.together.stamped.is_empty(), "Vor Feierabend ausgestempelt")
+	day.minutes = Balance.DAY_END + 1.0
+	_game.progress.earn(1000)
+	await _ask(ada, &"stamp", [])
+	check(day.phase == Day.Phase.WORK and _host.together.stamped.has(ada.number), "Endet für alle mit dem Ersten")
+	check("Kolli" in _host.together.waiting_text(_host.together.stamped) or _host.people[0] in _host.together.waiting_text(_host.together.stamped), "Wartet auf niemanden")
+	_host.together.stamp()
+	check(day.phase == Day.Phase.EVENING and _host.together.result.earned == 1000, "Kein Feierabend: %s" % [_host.together.result])
+	check(await _until(ada, func() -> bool: return _day(ada)[7].get("earned") == 1000), "Bilanz fehlt beim Gast")
+	# Die Heimfahrt zahlt anteilig und nur einmal.
+	var money := _game.money
+	await _ask(ada, &"home", [1.0])
+	await _ask(ada, &"home", [1.0])
+	check(_game.money - money == roundi(Drive.bonus(1.0, 1000) / 2.0), "Heimfahrt: %d" % (_game.money - money))
+	var number := day.number
+	await _ask(ada, &"ready", [])
+	check(day.number == number, "Wartet nicht auf den Host")
+	day._go_home(false)
+	day.go_on()
+	check(day.number == number + 1 and day.phase == Day.Phase.MORNING, "Kein neuer Tag")
+	check(_host.together.ready.is_empty() and _host.together.result.is_empty(), "Rest vom Vortag")
+	await _until(ada, func() -> bool: return ada.truth[&"game"][&"phase"][1] == number + 1)
+	var at: Vector3 = (_host.world as HostWorld).people[ada.number].claimed
+	check(at.distance_to(Day.car_spot(ada.number)) < 0.1 and at.distance_to(_game.player.global_position) > 0.6, "Ada steht bei %s" % at)
+
+
+func test_net_day_does_not_wait_forever() -> void:
+	await _open()
+	var day := _game.day
+	day.running = true
+	var ada := await _join()
+	day.minutes = Balance.DAY_END + 1.0
+	_host.together.stamp()
+	check(day.phase == Day.Phase.WORK, "Wartet nicht auf Ada")
+	_host.together.tick(NetRules.STAMP_WAIT + 0.1)
+	check(day.phase == Day.Phase.EVENING, "Frist gilt nicht")
+	var number := day.number
+	day._go_home(false)
+	day.go_on()
+	check(day.number == number, "Wechselt ohne Ada")
+	# Wer geht, hält niemanden auf.
+	ada.line.close()
+	await physics_frames(5)
+	check(day.number == number + 1, "Wartet auf jemanden, der weg ist")
+
+
+func test_net_guests_suggest_and_the_host_buys() -> void:
+	await _open()
+	var ada := await _join()
+	_game.money = 100000
+	var id: StringName = Progress.UPGRADES.keys().filter(func(each: StringName) -> bool: return _game.progress.is_open(each))[0]
+	var had := _game.progress.count(id)
+	await _ask(ada, &"buy", [&"unsinn"])
+	await _ask(ada, &"buy", [id])
+	check(_game.progress.count(id) == had and _game.money == 100000 and _host.together.wants == {id: [ada.number]}, "Vorschlag: %s" % [_host.together.wants])
+	check(await _until(ada, func() -> bool: return _day(ada)[8].has(id)), "Gast sieht den Vorschlag nicht")
+	var hud: Hud = _game.get_node("Hud")
+	hud.toggle_shop()
+	check(hud._shop.chosen() == id and hud._shop._cards[id].askers.get_child_count() == 1, "Laden zeigt den Vorschlag nicht")
+	hud._shop._buy(id)
+	check(_game.progress.count(id) == had + 1 and _host.together.wants.is_empty(), "Gekauft, Vorschlag bleibt: %s" % [_host.together.wants])
+	hud.toggle_shop()
+	_host.together.free = true
+	var money := _game.money
+	var price := _game.progress.price(id)
+	await _ask(ada, &"buy", [id])
+	check(_game.progress.count(id) == had + 2 and _game.money == money - price, "Freier Einkauf geht nicht")
+	_game.money = 0
+	await _ask(ada, &"buy", [id])
+	check(_game.progress.count(id) == had + 2 and _game.money == 0, "Kauft ohne Geld")
+
+
 func test_net_leaving_sets_everything_free() -> void:
 	await _open()
 	var ada := await _join()

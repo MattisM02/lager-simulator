@@ -106,6 +106,17 @@ func choose_focus(id: StringName) -> void:
 	closed.emit()
 
 
+## Beim Gast: Der Host hat begonnen, den Tag gewählt oder ist fertig.
+func follow(on: bool, day: StringName) -> void:
+	if on and not is_open:
+		open()
+	if day != choice and day != &"":
+		choose_day(day)
+	if not on and is_open:
+		is_open = false
+		closed.emit()
+
+
 ## Die Ansage steht den Tag über an der Tafel, bis der Kreis sich auflöst.
 func dismiss() -> void:
 	_chart.hide()

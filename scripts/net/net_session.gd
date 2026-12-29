@@ -14,7 +14,7 @@ enum Stage { SEARCH, CONNECT, LOAD, PLAY }
 enum { HELLO, READY, POSE, WISH, NO, WELCOME, WORLD, MOVES, EVENT, PLACE, WAIT, VOICE }
 
 const REASONS := {
-	&"code": "Diesen Code gibt es nicht", &"voll": "Die Runde ist voll", &"version": "Ihr habt verschiedene Spielversionen",
+	&"code": "Diesen Code gibt es nicht", &"voll": "Die Runde ist voll", &"version": "Verschiedene Versionen · Ihr braucht beide dieselbe",
 	&"weg": "Der Host ist nicht zu erreichen", &"ende": "Der Host hat die Runde beendet", &"abbruch": "Verbindung zum Host verloren",
 	&"raus": "Der Host hat dich entfernt",
 }
@@ -56,6 +56,7 @@ var voice: Voice
 var port := 0
 ## Worauf jemand zeigt: Nummer -> {at, node, since}. Zu sehen macht es PointSigns.
 var marks := {}
+var together := DayTogether.new(self)
 
 var _finders: Array[Finder] = []
 var _left := 0.0
@@ -333,6 +334,7 @@ func _on_left(peer: int) -> void:
 	_lines.erase(peer)
 	voice.forget(peer)
 	marks.erase(peer)
+	together.forget(peer)
 	if people.has(peer):
 		var gone := _let_go(peer, not transport.ended)
 		say("%s ist gegangen", gone)
@@ -501,6 +503,11 @@ func ready_to_play() -> void:
 
 
 # --- Zeigen -------------------------------------------------------------------------------------
+
+
+## Spielen gerade mehrere denselben Tag? Dann läuft er über together.
+static func shares_day() -> bool:
+	return current != null and current.world != null
 
 
 ## Zeigt allen diese Stelle. node: das Ding dort, wenn es eines ist, das alle kennen.

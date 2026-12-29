@@ -177,7 +177,7 @@ Arbeitstag: `scripts/day/` (`day.gd` Ablauf, `entrance.gd` Gebäude, `rooms.gd` 
 Anzeige in `scripts/ui/day_view.gd` und `meeting_view.gd`. Eine neue Ansage ist eine Zeile in `briefing.gd` (FOCUS), ein neuer Tag eine in `variety.gd` (DAYS), ein neuer Aushang eine in `pinboard.gd` (NOTES);
 Zeiten in `balance.gd` unter „Arbeitstag". Ganze Tage spielt `tools/play_day.gd`, Bilder der Räume macht `tools/day_pictures.gd`.
 
-Mehrspieler: Tag, Uhr, Ansage und Ziel liegen nur in `Day`. Der Host schickt `day.shared()`, der Gast ruft damit `day.follow()`. Entschieden wird allein beim Host: `open_shift()`, `_stamp_out()`, `go_on()`. Die Heimfahrt fährt jeder für sich (`Drive` ist je Tag für alle gleich). Den Zuschlag zahlt `come_home(calm)`, gemeinsam also nur beim Host; `go_on()` erst, wenn alle zu Hause sind.
+Mehrspieler: Tag, Uhr, Ansage und Ziel liegen nur in `Day`, entschieden wird allein beim Host. Wer gestempelt hat, sich etwas wünscht oder fertig ist, steht in `DayTogether` (`scripts/net/day_together.gd`), für alle gleich. Abgerechnet wird einmal in `settle()`, die Heimfahrt fährt jeder für sich.
 
 ## Gameplay einstellen
 Tempo, Preise, Löhne, Auftragsraten und Ausbauten stehen alle in `scripts/game/balance.gd`: Zahl ändern, Spiel neu starten.
@@ -231,7 +231,7 @@ Begriffe, damit alles gleich heißt:
 Zwei bis vier Leute in einem Lager, bisher im lokalen Netz. Vom Titelbild „Zusammen spielen“: hosten und den sechsstelligen Code weitersagen, oder beitreten und ihn eintippen. Plan und Stand: `entwuerfe/mehrspieler.md`.
 
 - Der Host führt die Welt, Gäste spiegeln sie und bitten um Handgriffe (`scripts/net/`). Alle Stellwerte stehen in `net_rules.gd`.
-- Zwei Spiele auf einem Rechner spielen zusammen einen Auftrag: `godot --headless --path . -s res://tools/play_together.gd -- paar <Ordner> verzug=80 verlust=5` (`kurz`: Tragen, Leitung weg und zurück auf den Platz, Wischen, Fahren, Absturz; `bild`: Fenster und Bilder; `ton`: echter Tontreiber, stumm, nur so ist die Stimme messbar). Host und Gast bekommen eigene Spielstandordner; damit auch das Protokoll des startenden Prozesses nicht in den eigenen gerät, vorher `APPDATA` auf einen Probeordner setzen
+- Zwei Spiele auf einem Rechner spielen zusammen einen Auftrag: `godot --headless --path . -s res://tools/play_together.gd -- paar <Ordner> verzug=80 verlust=5` (`kurz`: Tragen, Leitung weg und zurück auf den Platz, Wischen, Fahren, Absturz; `bild`: Fenster und Bilder; `ton`: echter Tontreiber, stumm, sonst der grob abholende von Godot; `tag`: ein ganzer Arbeitstag). Host und Gast bekommen eigene Spielstandordner; damit auch das Protokoll des startenden Prozesses nicht in den eigenen gerät, vorher `APPDATA` auf einen Probeordner setzen
 - Stimme (`scripts/net/voice*.gd`): Mikrofon ist bei jedem Start aus und geht nur in der Pause unter „Stimme“ an, nichts wird aufgezeichnet. Der Host reicht nur an die in Hörweite weiter. Tests und Werkzeuge bekommen nie ein Mikrofon, sondern `ToneSource`; messen mit `godot --headless --path . -s res://tools/voice_measure.gd`
 - Vermittlung fürs Internet, nur auf diesem Rechner: `godot --headless --path . -s res://tools/matchmaker.gd`. Im Spiel eingetragen ist keine.
 

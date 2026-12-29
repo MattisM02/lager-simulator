@@ -27,8 +27,13 @@ Wo der Zustand liegt und was am einen Spieler hing.
 3. **Runde 2, Stimme:** aus der Figur, mit Entfernung und Wänden.
 4. **Runde 3:** Dazukommen mitten in der Schicht (in der Pause „Zusammen spielen“ öffnet die laufende Halle), Wiederverbinden, Zeigen mit X, Scheuersaugmaschine für Gäste.
    - Reißt die Leitung, hält der Host den Platz drei Minuten frei: Nummer, Name, Ort, Getragenes, Fahrzeug. Der Gast versucht es 30 s lang von selbst. Ausgewiesen wird er durch einen zufälligen Schlüssel, den nur er und der Host kennen; der Name allein genügt nicht. Wer selbst geht, gibt den Platz frei.
-5. Emotes, Arbeitstag und Besprechung zusammen, Personal, Laden.
-6. Belohnung je Person, Schwierigkeit nach Spielerzahl.
+5. **Runde 4:** der Arbeitstag zusammen (`DayTogether`).
+   - Einer stempelt für alle ein. Die Besprechung sehen alle, Gäste zeigen auf den Karten ihren Wunsch, der Host entscheidet.
+   - Feierabend ist, wenn alle ausgestempelt haben, spätestens 60 s nach dem Ersten. Die Bilanz ist für alle dieselbe.
+   - Nach Hause fährt jeder für sich, die ruhige Fahrt zahlt anteilig. Der Tag wechselt, wenn alle fertig sind, spätestens 60 s nach dem Ersten.
+   - Laden, Ausbau und Personal: Gäste schlagen vor, der Host sieht den Namen auf der Karte und kauft. In der Pause kann er freien Einkauf erlauben.
+6. Emotes, Planung und Umzug zusammen.
+7. Belohnung je Person, Schwierigkeit nach Spielerzahl.
 
 ## Stimme
 - **Weg:** Mikrofon → 16 kHz, ein Kanal → Pausen weg → ADPCM mit 4 Bit → Paket je 20 ms → Host → nur an alle bis 27 m → Puffer → Figur.
@@ -44,7 +49,9 @@ Wo der Zustand liegt und was am einen Spieler hing.
 
 - **Vorschlag Opus:** braucht etwa ein Drittel der Daten und verträgt Verlust besser, lohnt sich fürs Internet. Erweiterung [TwoVoIP](https://github.com/goatchurchprime/two-voip-godot-4) (MIT, gepflegt, mit Opus und RNNoise unter BSD). Nur `voice_codec.gd` würde getauscht. Nicht eingebaut.
 
-Gezählt wird an Empfang, Puffer und Lautsprecher (`VoiceStream.ledger()`), jedes Paket ist einem Verbleib zugeordnet. Mit dem stummen Treiber von Godot („Dummy“) verwirft der Puffer rund ein Fünftel: Er holt in Stücken bis 96 ms ab, bereit liegen 50 ms (`VOICE_LEAD`). Mit WASAPI sind es höchstens 32 ms und unter 2 % Verworfenes. Ein Treiber mit ähnlich großen Stücken, etwa bei Funkkopfhörern, wäre genauso betroffen; das ist nicht gemessen.
+Gezählt wird an Empfang, Puffer und Lautsprecher (`VoiceStream.ledger()`), jedes Paket ist einem Verbleib zugeordnet.
+
+**Runde 4:** Geräte holen den Ton unterschiedlich grob ab, WASAPI hier höchstens 32 ms auf einmal, der stumme Treiber von Godot 96 ms. Fest 50 ms Vorrat reichten für den zweiten nicht, ein Fünftel ging verloren. `SpeakerPace` misst das größte Stück, hält es samt `VOICE_RESERVE` bereit (höchstens `VOICE_PIECE_MOST`) und legt gleichmäßig nach. Mit 96-ms-Stücken werden so 99 % der angekommenen Pakete gespielt, nachgebildet hält es bis 200 ms. Echte Funkkopfhörer sind nicht gemessen.
 
 ## Probe auf zwei Rechnern
 1. Beide Rechner ins selbe Heimnetz, auf beide dieselbe Fassung des Spiels.

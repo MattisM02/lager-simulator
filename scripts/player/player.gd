@@ -457,7 +457,7 @@ func interact() -> void:
 	if day and day.use():
 		return
 	var upgrade := aimed_upgrade()
-	if (upgrade != &"" or at_desk() or helper_in_reach()) and NetSession.refuses():
+	if upgrade == &"" and (at_desk() or helper_in_reach()) and NetSession.refuses():
 		return
 	if upgrade != &"":
 		upgrade_wall.buy(upgrade)

@@ -7,17 +7,14 @@ msgstr ""
 msgid "Das macht der Host"
 msgstr "The host does that"
 
-msgid "Feierabend · Gleich geht es weiter"
-msgstr "Closing time · Back in a moment"
-
 msgid "Diesen Code gibt es nicht"
 msgstr "No game with this code"
 
 msgid "Die Runde ist voll"
 msgstr "The game is full"
 
-msgid "Ihr habt verschiedene Spielversionen"
-msgstr "You have different game versions"
+msgid "Verschiedene Versionen · Ihr braucht beide dieselbe"
+msgstr "Different versions · you both need the same one"
 
 msgid "Der Host ist nicht zu erreichen"
 msgstr "The host cannot be reached"
@@ -135,3 +132,24 @@ msgstr "Connection lost, trying again …"
 
 msgid "Hinzeigen"
 msgstr "Point"
+
+msgid "Warten auf %s · %d"
+msgstr "Waiting for %s · %d"
+
+msgid "%s hat ausgestempelt"
+msgstr "%s has clocked out"
+
+msgid "%s hat gekauft: %s"
+msgstr "%s bought: %s"
+
+msgid "%s schlägt vor: %s"
+msgstr "%s suggests: %s"
+
+msgid "Wünschen"
+msgstr "Wish for"
+
+msgid "Gäste schlagen Einkäufe vor"
+msgstr "Guests suggest purchases"
+
+msgid "Gäste kaufen selbst ein"
+msgstr "Guests buy freely"

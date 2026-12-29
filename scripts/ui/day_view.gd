@@ -45,6 +45,11 @@ var drive: DriveView
 var _count: Tween
 
 
+## „Nächster Tag“, und zu mehreren danach, auf wen noch gewartet wird.
+var _onward: Button
+var _waits := false
+
+
 func _init(game: Game) -> void:
 	_game = game
 	set_anchors_preset(PRESET_FULL_RECT)
@@ -68,6 +73,7 @@ func _init(game: Game) -> void:
 func _ready() -> void:
 	_game.day.ended.connect(open)
 	_game.day.leaving.connect(_ride)
+	_game.day.began.connect(_dawn)
 	_game.day.stepped.connect(func(what: StringName) -> void:
 		if what == &"umziehen":
 			_blink())
@@ -135,6 +141,7 @@ func _build_card() -> void:
 	Ui.spring(ride)
 	_ride_pay = Ui.label(ride, Ui.BODY, Ui.MONEY, Ui.BOLD)
 	var button := Button.new()
+	_onward = button
 	button.focus_mode = FOCUS_NONE
 	button.custom_minimum_size.y = 42
 	button.mouse_default_cursor_shape = CURSOR_POINTING_HAND
@@ -148,6 +155,13 @@ func _build_card() -> void:
 func tick(delta: float, quiet: bool) -> void:
 	var day := _game.day
 	_waited += delta
+	if _waits:
+		if NetSession.shares_day():
+			_onward.text = NetSession.current.together.waiting_text(NetSession.current.together.ready)
+		else:
+			# Die Runde ist zu Ende, allein geht es gleich weiter.
+			_waits = false
+			_onward.text = "Nächster Tag"
 	clock.visible = not quiet and drive == null
 	hint.visible = drive != null and not quiet or not quiet and not is_open and day.running and day.phase in [Day.Phase.MORNING, Day.Phase.MEETING, Day.Phase.EVENING] \
 			and _game.player.has_control() and not _veil.visible
@@ -172,9 +186,7 @@ func _ride(route: Drive) -> void:
 	Ui.place(hint, PRESET_BOTTOM_RIGHT, Rect2(-WIDTH - Ui.MARGIN, -Ui.MARGIN - HEIGHT, WIDTH, HEIGHT))
 	toggled.emit()
 	drive.arrived.connect(func(calm: float) -> void:
-		drive.queue_free()
-		drive = null
-		Ui.place(hint, PRESET_TOP_RIGHT, Rect2(-WIDTH - Ui.MARGIN, BELOW, WIDTH, HEIGHT))
+		_leave_drive()
 		_game.day.come_home(calm))
 
 
@@ -218,7 +230,11 @@ func _show_goal(goal: Dictionary) -> void:
 
 
 func proceed() -> void:
-	if not is_open or _waited < PATIENCE:
+	if not is_open or _waited < PATIENCE or _waits:
+		return
+	if NetSession.shares_day() and NetSession.current.people.size() > 1:
+		_waits = true
+		_game.day.go_on()
 		return
 	is_open = false
 	_count.kill()
@@ -233,6 +249,34 @@ func proceed() -> void:
 	tween.tween_callback(toggled.emit)
 	tween.tween_property(_veil, "modulate:a", 0.0, FADE)
 	tween.tween_callback(_veil.hide)
+
+
+## Zu mehreren beginnt der neue Tag für alle zugleich, auch für den, der noch fährt oder in der Bilanz steht.
+func _dawn(number: int) -> void:
+	if not is_open and drive == null:
+		return
+	is_open = false
+	_waits = false
+	_onward.text = "Nächster Tag"
+	if drive:
+		_leave_drive()
+	if _count:
+		_count.kill()
+	_shade.hide()
+	_veil_text.text = tr("Tag %d") % number
+	_veil.show()
+	_veil.modulate.a = 1.0
+	toggled.emit()
+	var tween := create_tween()
+	tween.tween_interval(0.6)
+	tween.tween_property(_veil, "modulate:a", 0.0, FADE)
+	tween.tween_callback(_veil.hide)
+
+
+func _leave_drive() -> void:
+	drive.queue_free()
+	drive = null
+	Ui.place(hint, PRESET_TOP_RIGHT, Rect2(-WIDTH - Ui.MARGIN, BELOW, WIDTH, HEIGHT))
 
 
 ## Beim Umziehen wird es kurz dunkel.

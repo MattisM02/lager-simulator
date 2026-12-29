@@ -226,7 +226,11 @@ func open() -> void:
 	_move.visible = _knows_move()
 	_with_move = _move.visible
 	refresh()
-	if _best != &"":
+	# Was andere vorschlagen, sieht der Host zuerst.
+	var asked: Array = NetSession.current.together.wants.keys() if NetSession.current and not NetSession.is_guest() else []
+	if asked:
+		choose(asked[0])
+	elif _best != &"":
 		choose(_best)
 	elif _chosen == &"" or not _cards[_chosen].visible:
 		choose(_cards.keys()[0])
@@ -330,7 +334,8 @@ func refresh() -> void:
 		_milestones.refresh(progress)
 	if _bonuses.visible or warm:
 		_bonuses.refresh(progress)
-	var now := [Words.is_english(), _game.money, progress.level, progress.owned.hash(), progress.site, progress.stars, progress.stars_ahead()]
+	var now := [Words.is_english(), _game.money, progress.level, progress.owned.hash(), progress.site, progress.stars, progress.stars_ahead(),
+			NetSession.current.together.wants.hash() if NetSession.current else 0]
 	if now == _shown:
 		return
 	_shown = now
@@ -340,6 +345,7 @@ func refresh() -> void:
 	_reveal()
 	for card: UpgradeCard in _cards.values():
 		card.refresh(progress, _game.money)
+		card.askers.show_peers(NetSession.current.together.wants.get(card.id, []) if NetSession.current else [])
 	_weigh()
 	_move.refresh(progress)
 
@@ -431,6 +437,8 @@ func _show_hint() -> void:
 
 
 func _move_on() -> void:
+	if NetSession.refuses():
+		return
 	if _game.progress.can_move():
 		# Erst schließen: Nach dem Umzug hängt der Laden nicht mehr im Baum.
 		close()
@@ -567,6 +575,10 @@ func _process(delta: float) -> void:
 func _buy(id: StringName) -> void:
 	var before := _game.progress.idle_income()
 	var done := _game.buy_upgrade(id)
+	if NetSession.is_guest():
+		# Ein Vorschlag oder ein Kauf beim Host; gehaltene Tasten zählen einmal.
+		_let_go()
+		return
 	bought.emit(done)
 	if done:
 		(_cards[id] as UpgradeCard).celebrate(_game.progress.idle_income() - before)

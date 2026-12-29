@@ -11,6 +11,8 @@ var share := 1.0
 ## 0 freie Sicht, 1 hinter der Wand.
 var wall := 0.0
 
+var pace := SpeakerPace.new()
+
 var _wall_seen := 0.0
 var _look := 0.0
 var _idle := 0.0
@@ -29,7 +31,8 @@ func _init() -> void:
 	bus = &"Stimmen"
 	var line := AudioStreamGenerator.new()
 	line.mix_rate = VoiceCodec.RATE
-	line.buffer_length = 0.2
+	# Nur Platz: Wie viel darin liegt, bestimmt SpeakerPace.
+	line.buffer_length = 0.4
 	stream = line
 	# Verlauf und Dämpfung rechnet db(), die Engine macht nur noch die Richtung.
 	attenuation_model = ATTENUATION_DISABLED
@@ -104,21 +107,23 @@ func _feed(delta: float) -> void:
 	if voice.speaking:
 		dry += maxi(line.get_skips() - _skips, 0)
 	_skips = line.get_skips()
-	if not voice.speaking:
-		# Der Vorrat am Lautsprecher beginnt mit Stille. Sonst holte er alles Bereitliegende auf einmal ab, und schon die
-		# erste Schwankung hinterließe ein Loch.
-		var silence := PackedVector2Array()
-		silence.resize(maxi(int(VoiceCodec.RATE * NetRules.VOICE_LEAD) - VoiceCodec.BLOCK - (_room - line.get_frames_available()), 0))
-		line.push_buffer(silence)
-	while _room - line.get_frames_available() < VoiceCodec.RATE * NetRules.VOICE_LEAD:
-		var block := voice.pull()
-		if block.is_empty():
-			return
-		var frames := PackedVector2Array()
-		frames.resize(block.size())
-		for i in block.size():
-			frames[i] = Vector2(block[i], block[i])
-		if not line.push_buffer(frames):
-			refused += 1
-			return
+	pace.feed(voice, float(_room - line.get_frames_available()) / VoiceCodec.RATE, Time.get_ticks_usec() / 1e6, _push.bind(line), _hush.bind(line))
+
+
+func _push(block: PackedFloat32Array, line: AudioStreamGeneratorPlayback) -> bool:
+	var frames := PackedVector2Array()
+	frames.resize(block.size())
+	for i in block.size():
+		frames[i] = Vector2(block[i], block[i])
+	var fits := line.push_buffer(frames)
+	if fits:
 		given += 1
+	else:
+		refused += 1
+	return fits
+
+
+func _hush(length: float, line: AudioStreamGeneratorPlayback) -> void:
+	var silence := PackedVector2Array()
+	silence.resize(int(VoiceCodec.RATE * length))
+	line.push_buffer(silence)

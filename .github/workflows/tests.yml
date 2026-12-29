@@ -55,6 +55,7 @@ jobs:
         if: matrix.teil == 1
         run: |
           ~/godot/"$GODOT_NAME" --headless --path . -s res://tools/play_together.gd -- paar "$RUNNER_TEMP/kurz" kurz
+          ~/godot/"$GODOT_NAME" --headless --path . -s res://tools/play_together.gd -- paar "$RUNNER_TEMP/tag" tag
           ~/godot/"$GODOT_NAME" --headless --path . -s res://tools/play_together.gd -- paar "$RUNNER_TEMP/ganz" verzug=80 verlust=5
 
   # Der Jobname "tests" ist fest: Branch-Schutz und Worker verlassen sich darauf. Grün nur, wenn alle Teile grün sind.
