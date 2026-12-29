@@ -411,8 +411,7 @@ func _init(game: Game, pictures: Pictures) -> void:
 	_tools[&"abriss"].show_sub("½ Preis zurück")
 	build.add_child(_tools[&"abriss"])
 	_hall = Tile.new("Halle erweitern", pictures.of(pictures.hall(), Vector3(0.5, 0.9, 0.9)), _ask_hall)
-	_hall.price = Game.EXTENSION_PRICE
-	_hall.show_sub(Ui.euro(_hall.price))
+	_hall.visible = false
 	build.add_child(_hall)
 
 	var vehicles := _shelf("Fahrzeuge")
@@ -641,16 +640,25 @@ func show_tool(tool: StringName, can_undo := false) -> void:
 func _ask_hall() -> void:
 	var asked := _hall_ask != null and _hall_ask.time_left > 0.0
 	_hall_ask = null
-	if asked or _game.money < Game.EXTENSION_PRICE or _game.hall.is_building or _game.hall.next_zone() == &"":
+	if asked or _game.money < _hall.price or _game.hall.is_building:
 		_game.extend_hall()
 	else:
 		_hall_ask = get_tree().create_timer(ASK_TIME, true, false, true)
 	_show_ask()
 
 
+## Der nächste Bereich, sobald er zu haben ist. Alle stehen im Hallenplan.
+func _price_hall() -> void:
+	var id := _game.next_area()
+	_hall.visible = id != &"" and _game.progress.is_open(id) and (full or _game.progress.goal > 0)
+	_hall.price = _game.progress.price(id) if id else 0
+	_hall.show_sub(Ui.euro(_hall.price))
+
+
 func _show_ask() -> void:
+	_price_hall()
 	var left := _hall_ask.time_left if _hall_ask else 0.0
-	_hall.show_sub("Nochmal: bauen" if left > 0.0 else Ui.euro(_hall.price))
+	_hall.show_sub("Bauen?" if left > 0.0 else Ui.euro(_hall.price))
 	_hall.show_countdown(left / ASK_TIME)
 
 
@@ -680,7 +688,7 @@ func _show_first_tools() -> void:
 	var fresh := _game.progress.goal == 0 and not full
 	for item: StringName in _tools:
 		(_tools[item] as Tile).visible = not fresh or item in FIRST_TOOLS
-	_hall.visible = not fresh
+	_price_hall()
 	_fit_goods()
 
 

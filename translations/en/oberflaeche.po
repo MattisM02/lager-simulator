@@ -400,8 +400,8 @@ msgstr "½ price back"
 msgid "Fahrzeuge"
 msgstr "Vehicles"
 
-msgid "Nochmal: bauen"
-msgstr "Again: build"
+msgid "Bauen?"
+msgstr "Build?"
 
 msgid "noch %s"
 msgstr "%s left"

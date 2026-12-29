@@ -435,31 +435,44 @@ const LATE_PAUSE := 60.0
 
 ## Ausgerechnet mit den echten Preisen und Löhnen, siehe tools/curve_model.gd. Zählt nur, was sich anders spielt
 ## oder zum ersten Mal da ist, keine weitere Stufe von Bekanntem und nichts, was erst geplant ist.
-func _check_curve(type: StringName) -> void:
-	for start in 2:
-		var model := Model.new(type, start + 1)
-		model.run(15.0)
-		var gap := model.longest_gap([&"gross", &"koennen"], 15.0)
-		check(gap.minutes <= LONGEST_PAUSE, "%s, Startwert %d: %.0f Minuten nichts Neues ab Stunde %.1f" % [type, start + 1, gap.minutes, gap.from])
-		var first := model.news.filter(func(entry: Dictionary) -> bool: return entry.id == "standort " + Site.LIST[1].name)
-		check(first.size() == 1 and first[0].time > 1800.0 and first[0].time < 3.0 * 3600.0, "%s: zweiter Standort zur falschen Zeit, %s" % [type, first])
-		check(model.money > 0.0, "%s ist pleite" % type)
-	var long := Model.new(type, 1)
-	long.run(50.0)
-	var late := long.longest_gap([&"gross", &"koennen"], 50.0, 15.0)
+func _check_curve(type: StringName, start: int) -> void:
+	var model := Model.new(type, start)
+	model.run(15.0)
+	var gap := model.longest_gap([&"gross", &"koennen"], 15.0)
+	check(gap.minutes <= LONGEST_PAUSE, "%s, Startwert %d: %.0f Minuten nichts Neues ab Stunde %.1f" % [type, start, gap.minutes, gap.from])
+	var first := model.news.filter(func(entry: Dictionary) -> bool: return entry.id == "standort " + Site.LIST[1].name)
+	check(first.size() == 1 and first[0].time > 1800.0 and first[0].time < 3.0 * 3600.0, "%s: zweiter Standort zur falschen Zeit, %s" % [type, first])
+	check(model.money > 0.0, "%s ist pleite" % type)
+	if start > 1:
+		return
+	# Dasselbe Spiel läuft weiter.
+	model.run(50.0)
+	var late := model.longest_gap([&"gross", &"koennen"], 50.0, 15.0)
 	check(late.minutes <= LATE_PAUSE, "%s: %.0f Minuten nichts Neues ab Stunde %.1f" % [type, late.minutes, late.from])
 
 
 func test_curve_has_no_dead_stretch_when_calm() -> void:
-	_check_curve(&"ruhig")
+	_check_curve(&"ruhig", 1)
+
+
+func test_curve_again_when_calm() -> void:
+	_check_curve(&"ruhig", 2)
 
 
 func test_curve_has_no_dead_stretch_for_most() -> void:
-	_check_curve(&"normal")
+	_check_curve(&"normal", 1)
+
+
+func test_curve_again_for_most() -> void:
+	_check_curve(&"normal", 2)
 
 
 func test_curve_has_no_dead_stretch_when_skilled() -> void:
-	_check_curve(&"geuebt")
+	_check_curve(&"geuebt", 1)
+
+
+func test_curve_again_when_skilled() -> void:
+	_check_curve(&"geuebt", 2)
 
 
 ## Wer vor der neuen Rechnung Sterne gesammelt hat, behält sie, und der nächste bleibt erreichbar.

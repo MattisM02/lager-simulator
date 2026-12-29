@@ -81,7 +81,6 @@ const FIRST_STOCK: Array[Array] = [
 	[[&"nektarinen", 8], [&"nektarinen", 28], [&"nektarinen", 20]], [[&"aepfel", 28], [&"aepfel", 24], []], [[&"zitronen", 28], [], []],
 	[[&"gurken", 16], [&"gurken", 28], []], [[], [&"nektarinen", 28], []], [[&"zitronen", 28], [], []],
 ]
-const EXTENSION_PRICE := Balance.EXTENSION_PRICE
 ## Maße der Halle bis Aufteilung 2, nur noch für alte Spielstände: Nordwand, erste Südgrenze, Länge je Ausbau.
 const OLD_NORTH := -18.0
 const OLD_SOUTH := 12.0
@@ -357,7 +356,8 @@ func _ready() -> void:
 func _set_up() -> void:
 	money = START_MONEY + Balance.STAR_MONEY * progress.stars
 	for i in mini(progress.site, Hall.ZONE_ORDER.size()):
-		hall.open_zone(hall.next_zone())
+		_give_zone(hall.next_zone())
+	open_bought()
 	var fruit := Goods.of(&"boden")
 	var shelved := Goods.of(&"regal")
 	# Drei Obstreihen mit zwei Gängen dazwischen, von Süden nach Norden wie der Weg hindurch.
@@ -378,6 +378,8 @@ func _set_up() -> void:
 		_store(racks[0], Store.PER_LEVEL, shelved[0], Goods.per_pallet(shelved[0]))
 	add_vehicle(HandJack.new(), Vector3(4.4, 0, 21.8), 0.0)
 	add_vehicle(Bicycle.new(), Vector3(2.2, 0, 21.4), 0.25)
+	if progress.count(&"gang"):
+		lend_forklift()
 	_add_scrubber()
 	_spawn_inbound(fruit[1] if fruit.size() > 1 else Goods.listed()[1])
 	for i in 2:
@@ -849,15 +851,40 @@ func take_back(good: StringName) -> bool:
 func extend_hall() -> bool:
 	if hall.is_building:
 		return false
-	var zone := hall.next_zone()
-	if zone == &"":
+	var id := next_area()
+	if id == &"":
 		message.emit("Halle voll ausgebaut")
 		return false
-	if not pay(EXTENSION_PRICE):
-		return false
-	_grow_hall(zone)
-	message.emit(tr("%s ist offen") % tr(Areas.TITLES[zone]))
-	return true
+	return buy_upgrade(id)
+
+
+## Womit der nächste Bereich gekauft wird, oder &"". Was schon zu haben ist, geht vor.
+func next_area() -> StringName:
+	for zone in Hall.ZONE_ORDER:
+		if zone not in hall.open_zones and progress.is_open(Areas.BOUGHT_AS[zone][0]):
+			return Areas.BOUGHT_AS[zone][0]
+	var zone := hall.next_zone()
+	return Areas.BOUGHT_AS[zone][0] if zone else &""
+
+
+## Schaltet jeden gekauften Bereich frei. party: mit Welle und Konfetti, sonst still.
+func open_bought(party := false) -> void:
+	for zone in Hall.ZONE_ORDER:
+		var needs: Array = Areas.BOUGHT_AS[zone]
+		if zone in hall.open_zones or progress.count(needs[0]) < needs[1]:
+			continue
+		if party:
+			_grow_hall(zone)
+		else:
+			hall.open_zone(zone)
+
+
+## Ein Bereich ohne Kauf, etwa aus einem älteren Spielstand: Er gilt als bezahlt.
+func _give_zone(zone: StringName) -> void:
+	if zone:
+		var needs: Array = Areas.BOUGHT_AS[zone]
+		progress.owned[needs[0]] = maxi(progress.count(needs[0]), needs[1])
+		hall.open_zone(zone)
 
 
 func _grow_hall(zone: StringName) -> void:
@@ -935,7 +962,9 @@ func buy_upgrade(id: StringName) -> bool:
 		return false
 	if not pay(progress.price(id)):
 		return false
+	var opened := hall.open_zones.size()
 	progress.add(id)
+	open_bought(true)
 	var news := Tuning.news(id, progress.count(id))
 	if news != "":
 		message.emit(news)
@@ -946,6 +975,8 @@ func buy_upgrade(id: StringName) -> bool:
 	if id == &"gang" and progress.count(id) == 1:
 		lend_forklift()
 		message.emit("Gang 1 ist offen, der Stapler gehört dazu")
+	elif hall.open_zones.size() > opened:
+		message.emit(tr("%s ist offen") % tr(Areas.TITLES[hall.open_zones[-1]]))
 	if id == &"einlagerer":
 		message.emit(tr("%s räumt jetzt den Wareneingang leer") % Stower.NAME)
 	return true
@@ -2794,6 +2825,7 @@ func from_save(data: Dictionary) -> void:
 	demand_left = data.get("demand_left", 0.0)
 	call_left = data.get("call_left", 0.0)
 	progress.from_save(data.progress)
+	_open_zones(data)
 	if not data.has("flow") and progress.count(&"personal") > 0:
 		# Alte Spielstände: Bisher hat das Personal alles allein geschafft. Damit ihr Lager weiterläuft, bringen sie
 		# einen Staplerfahrer und einen BT-Fahrer mit.
@@ -2803,7 +2835,6 @@ func from_save(data: Dictionary) -> void:
 	Goods.level = progress.level
 	Goods.cool = progress.count(&"kuehle")
 	day.from_save(data.get("day", {}))
-	_open_zones(data)
 	_order_count = data.order_count
 	for entry: Array in data.orders:
 		orders.append(Order.from_save(entry))
@@ -2893,14 +2924,17 @@ func from_save(data: Dictionary) -> void:
 ## Ältere Spielstände haben die Halle nach Süden ausgebaut: Jede Stufe zählt als ein Bereich, dazu alle, in denen
 ## schon ein Lagerplatz steht.
 func _open_zones(data: Dictionary) -> void:
+	open_bought()
 	for zone: StringName in data.get("zones", []):
-		hall.open_zone(zone)
+		_give_zone(zone)
 	if data.get("layout", 1) >= Hall.LAYOUT:
 		return
+	_give_zone(&"gang_1")
+	_give_zone(&"obst")
 	for i in roundi((data.get("south", OLD_SOUTH) - OLD_SOUTH) / OLD_EXTENSION):
-		hall.open_zone(hall.next_zone())
+		_give_zone(hall.next_zone())
 	for entry: Array in data.racks + data.get("floors", []):
-		hall.open_zone(Areas.zone_at(Vector2(entry[0].origin.x, entry[0].origin.z)))
+		_give_zone(Areas.zone_at(Vector2(entry[0].origin.x, entry[0].origin.z)))
 
 
 func _is_built_over(place: Transform3D, old: bool) -> bool:

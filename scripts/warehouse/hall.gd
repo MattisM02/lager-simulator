@@ -113,8 +113,8 @@ const ASIDE_AREA := Rect2(-32.2, -8.2, 5.0, 3.5)
 const CLEANING_AREA := Rect2(EAST - 3.6, 28.8, 3.6, 2.2)
 
 ## Was zum Spielstart offen ist, und die Reihenfolge, in der ausgebaut wird.
-const START_ZONES: Array[StringName] = [&"gang_1", &"obst"]
-const ZONE_ORDER: Array[StringName] = [&"gang_2", &"aktuell", &"kuehle"]
+const START_ZONES: Array[StringName] = []
+const ZONE_ORDER: Array[StringName] = [&"gang_1", &"obst", &"gang_2", &"aktuell", &"kuehle"]
 
 ## Freigeschaltete Bereiche aus Areas.ZONES. Ändern über open_zone().
 var open_zones: Array[StringName] = START_ZONES.duplicate()
