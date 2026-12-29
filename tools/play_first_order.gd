@@ -84,6 +84,7 @@ var _from_side := 1.0
 var _blocked := 0
 ## So oft festgehangen, seit es zuletzt weiterging.
 var _jammed := 0
+var _wedged := 0
 var _gets_on := 0
 var _walked := 0.0
 var _was := Vector3.INF

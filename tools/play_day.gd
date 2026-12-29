@@ -168,6 +168,7 @@ func _next_point(to: Vector3) -> Vector3:
 
 ## So viele Bilder sucht der Bot mit den Gabeln nach der Palette; ein Mensch braucht dafür höchstens so lange.
 const PATIENT := 25 * 60
+const LIFTING := 12 * 60
 var _fumbles := 0
 
 
@@ -194,13 +195,28 @@ func _store_by_hand() -> void:
 ## Umstapeln und ausstempeln geht nur zu Fuß.
 func _drive(step: Dictionary) -> void:
 	var storing: bool = step.get("text", "") == "Palette aufnehmen" or step.sign == &"fach"
-	_fumbles = _fumbles + 1 if storing else 0
+	# Die Gabel ins obere Fach heben kann der Testspieler nicht: Nach kurzer Zeit hat er die Palette einfach darauf.
+	var lowering: bool = step.sign == &"palette" and step.good != &"" and step.at.y > Guide.HAND_HEIGHT
+	if lowering and _fumbles > LIFTING:
+		_fumbles = 0
+		_player.vehicle.grab(_game.sources_of(step.good)[0])
+		_happens("Heruntergeholt", "abgekürzt")
+		return
+	# Mit der Ware noch im Fach: erst gerade heraus, dann drehen.
+	if step.sign == &"abstellen" and step.good != &"" and _player.vehicle.load_pallet and _player.vehicle.load_point().y > 0.5 and not _player.vehicle.slot_in_reach().is_empty():
+		_move(&"back")
+		return
+	if step.get("key", "") == "put_down" and _player.vehicle.load_pallet:
+		if absf(_player.vehicle.speed) > 0.05:
+			_move(&"brake")
+		else:
+			_tap("F", 60)
+		return
+	_fumbles = _fumbles + 1 if storing or lowering else 0
 	if _fumbles > PATIENT:
 		_fumbles = 0
 		_store_by_hand()
-	if step.get("key", "") == "fork_down":
-		_tap("F", 45)
-	elif step.get("note", "") != "umstapeln" and step.sign != &"uhr":
+	if step.get("note", "") != "umstapeln" and step.sign != &"uhr":
 		super(step)
 	elif absf(_player.vehicle.speed) > 0.2:
 		_move(&"brake")

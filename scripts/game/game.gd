@@ -1245,7 +1245,7 @@ func _run_demand(delta: float) -> void:
 			message.emit(tr("%s: nicht mehr gefragt") % Goods.title(demand))
 			demand = &""
 		return
-	_demand_timer -= delta
+	_demand_timer -= delta * progress.variety.effect(&"demand")
 	if _demand_timer > 0.0 or progress.stat(&"shipped") < 3:
 		return
 	var there := stock()

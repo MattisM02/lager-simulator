@@ -37,15 +37,19 @@ const PAIRS: Array[Dictionary] = [
 ## interval: Zeit bis zum nächsten Auftrag. pay: jeder Lohn. own: selbst Verladenes. staff: Tempo des Personals.
 ## store: Prämie fürs Einlagern. buy: Einkaufspreis. clean, haste: was zum Zuschlag für saubere Fahrt und Tempo
 ## hinzukommt. truck: Prämie für den vollen Lkw. rush: wie viel öfter es eilt. quirks: wie viel öfter Besonderes kommt.
+## visits: Um diese Uhrzeiten kommt je ein Vorfall statt einem am Tag (Incidents).
 ## guest: Heute gilt die Eigenheit dieses Standorts aus PLACES statt der eigenen. one_gate: Alles geht zum selben Tor. quirk: Besonders ist heute nur das. top: immer die schwerste Fassung.
 const DAYS := {
 	&"normal": {"name": "Normaler Tag", "sign": &"", "after": 1, "effects": {}},
 	&"ernte": {"name": "Erntetag", "sign": &"palette", "after": 2, "effects": {&"store": 2.0, &"buy": 0.7}},
 	&"andrang": {"name": "Andrang", "sign": &"auftraege", "after": 3, "effects": {&"interval": 0.6, &"rush": 1.5}},
+	&"markt": {"name": "Markttag", "sign": &"einkauf", "after": 4, "effects": {&"demand": 2.5}},
+	&"offen": {"name": "Tag der offenen Tür", "sign": &"worte", "after": 5, "effects": {&"pay": 1.05}, "visits": [8 * 60.0, 13 * 60.0]},
 	&"glas": {"name": "Schontag", "sign": &"haken", "after": 7, "effects": {&"clean": 1.25}},
 	&"grosskunde": {"name": "Großkunde", "sign": &"verladen", "after": 11, "effects": {&"truck": 4.0}, "one_gate": true},
 	&"chefsache": {"name": "Chefsache", "sign": &"stufe", "after": 14, "effects": {&"own": 1.3, &"staff": 0.5}},
 	&"rekord": {"name": "Rekordtag", "sign": &"antrieb", "after": 17, "effects": {&"haste": 1.25}},
+	&"schulung": {"name": "Schulungstag", "sign": &"schulung", "after": 19, "effects": {&"learn": 3.0, &"staff": 0.8, &"own": 1.1}},
 	&"gast_hafen": {"name": "Zu Gast: Hafen", "sign": &"palette", "after": 20, "effects": {}, "guest": 1},
 	&"eiltag": {"name": "Eiltag", "sign": &"tor", "after": 23, "effects": {&"rush": 3.0}},
 	&"weile": {"name": "Eile mit Weile", "sign": &"haken", "after": 26, "effects": {&"rush": 2.5, &"clean": 1.4}},

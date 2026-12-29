@@ -21,7 +21,7 @@ const DAY_REPLY := ["Alles klar, Chef!", "Geht klar.", "Na dann!", "Machen wir!"
 const EFFECTS := {
 	&"interval": ["Wartezeit auf Aufträge", false], &"pay": ["Lohn", true], &"own": ["Lohn für eigene Fuhren", true], &"staff": ["Tempo im Team", true],
 	&"store": ["Lohn fürs Einlagern", true], &"buy": ["Einkaufspreis", false], &"clean": ["Lohn für saubere Fahrt", true], &"haste": ["Lohn für flottes Packen", true],
-	&"truck": ["Prämie voller Lkw", true], &"rush": ["Eilaufträge", true], &"quirks": ["Besondere Aufträge", true], &"learn": ["Erfahrung im Team", true],
+	&"demand": ["Gefragte Ware", true], &"truck": ["Prämie voller Lkw", true], &"rush": ["Eilaufträge", true], &"quirks": ["Besondere Aufträge", true], &"learn": ["Erfahrung im Team", true],
 }
 
 
@@ -55,6 +55,8 @@ static func lines(effects: Dictionary, staff: int) -> Array:
 ## Was an einem Tag außer den Faktoren anders ist: [Text, was darin für %s steht].
 static func extra(id: StringName) -> Array[String]:
 	var day: Dictionary = Variety.DAYS[id]
+	if day.has("visits"):
+		return ["Zweimal ist etwas los", ""]
 	if day.has("one_gate"):
 		return ["Alles an ein Tor", ""]
 	if day.has("quirk"):

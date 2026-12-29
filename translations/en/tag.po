@@ -483,3 +483,18 @@ msgstr "Already radioed today"
 
 msgid "Neue Ansage für heute?"
 msgstr "New focus for today?"
+
+msgid "Markttag"
+msgstr "Market day"
+
+msgid "Tag der offenen Tür"
+msgstr "Open day"
+
+msgid "Schulungstag"
+msgstr "Training day"
+
+msgid "Gefragte Ware"
+msgstr "Goods in demand"
+
+msgid "Zweimal ist etwas los"
+msgstr "Something happens twice"
