@@ -286,15 +286,16 @@ func test_plan_signs_dodge_the_panels() -> void:
 	check(messages > 0, "Keine Meldung war zu sehen")
 
 
-func test_plan_mode_moves_camera_not_player() -> void:
+## WASD läuft auch von oben, D im Bild nach rechts; die Kamera kommt mit, solange man sie nicht verschiebt.
+func test_plan_walks_the_player_across_the_picture() -> void:
 	await _start()
 	_player.rig.toggle_plan()
 	await physics_frames(60)
 	var before := _player.global_position
-	var focus := _player.rig.plan_focus
 	await _hold([KEY_D], 30)
-	check(_player.global_position.distance_to(before) < 0.01, "Figur läuft in der Planung mit")
-	check(_player.rig.plan_focus.distance_to(focus) > 1.0, "Planung lässt sich nicht verschieben")
+	check(_player.global_position.distance_to(before) > 1.0, "Figur läuft von oben nicht")
+	var way := _player.rig.camera.unproject_position(_player.global_position) - _player.rig.camera.unproject_position(before)
+	check(way.x > 5.0 and absf(way.y) < absf(way.x) * 0.3, "D läuft im Bild nach %s" % way)
 
 
 func test_whole_path_hint_shows_where_the_tail_goes() -> void:
@@ -4199,8 +4200,9 @@ func test_hud_gamepad_reaches_tiles_and_staff() -> void:
 		_pad(button, false)
 	var bar: PlanBar = _game.find_children("*", "PlanBar", true, false)[0]
 	var planner: Planner = _game.get_node("Planner")
-	var row := bar.tiles()
-	row.sort_custom(func(a: Control, b: Control) -> bool: return a.global_position.x < b.global_position.x)
+	var row := bar.tiles().filter(func(tile: Control) -> bool: return tile.is_visible_in_tree())
+	# Zwei Reihen, spaltenweise.
+	row.sort_custom(func(a: Control, b: Control) -> bool: return a.global_position.x < b.global_position.x or a.global_position.x == b.global_position.x and a.global_position.y < b.global_position.y)
 	var at := func() -> int:
 		for i in row.size():
 			if row[i].get_global_rect().has_point(get_viewport().get_mouse_position()):

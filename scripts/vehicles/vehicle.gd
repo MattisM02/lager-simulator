@@ -202,13 +202,15 @@ func _physics_process(delta: float) -> void:
 	var turn := 0.0
 	var brake := false
 	var lift := 0.0
-	if driver and driver.has_control():
-		throttle = _press_wish(clampf(Input.get_axis("move_back", "move_forward") + Pad.triggers(), -1.0, 1.0), delta)
+	if driver and driver.can_move():
+		# Von oben gehören die Schultertasten dem Zoom und R und F der Planung.
+		var near := driver.has_control()
+		throttle = _press_wish(clampf(Input.get_axis("move_back", "move_forward") + (Pad.triggers() if near else 0.0), -1.0, 1.0), delta)
 		turn = Input.get_axis("move_right", "move_left")
 		brake = Input.is_action_pressed("jump") or driver.getting_off
 		if Assist.docks():
 			turn = Docking.steer(self, throttle, turn)
-		lift = Input.get_axis("fork_down", "fork_up")
+		lift = Input.get_axis("fork_down", "fork_up") if near else 0.0
 		_freeing.watch(self, throttle, delta)
 	elif pilot:
 		var will := pilot.steer(delta)

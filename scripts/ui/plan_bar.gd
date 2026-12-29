@@ -8,11 +8,8 @@ extends PanelContainer
 const LEAST := 3
 ## So viele gesperrte Waren stehen als Ausblick am Ende.
 const PREVIEW := 8
-## Oben ein Streifen für Stufe und Vorrat, darunter das Bild: So liegt auch eine dreistellige Zahl nie auf der Ware.
-const HEAD := 18.0
-const TILE := Vector2(114, 90 + HEAD)
-## Waren sind flacher: Bild links, daneben Name, Preis und Bestand.
-const GOOD := Vector2(139, 51)
+## Bild links, daneben Name, Preis und Bestand.
+const TILE := Vector2(139, 51)
 const UNDO := "Strg+Z"
 ## Tasten stehen nur da, solange man etwas in der Hand hat.
 const TOOL_HINTS := [["turn_object", "Drehen"], [UNDO, "Rückgängig"], ["Rechtsklick", "Weglegen"]]
@@ -38,7 +35,6 @@ class Tile extends Button:
 	## Zifferntaste, die dasselbe tut wie ein Klick.
 	var _cap: KeyCap
 	var _flash: Tween
-	var _flat := false
 	const MARK := 15.0
 	var _back := ""
 	var _level := 0
@@ -52,44 +48,37 @@ class Tile extends Button:
 	var _kind: Glyph
 	var _lock: Glyph
 
-	func _init(title: String, picture: Texture2D, action: Callable, toggles := false, flat_shape := false) -> void:
-		_flat = flat_shape
+	func _init(title: String, picture: Texture2D, action: Callable, toggles := false) -> void:
 		toggle_mode = toggles
 		focus_mode = FOCUS_NONE
-		custom_minimum_size = GOOD if _flat else TILE
+		custom_minimum_size = TILE
 		mouse_default_cursor_shape = CURSOR_POINTING_HAND
 		pressed.connect(action)
 		add_theme_stylebox_override("hover", Ui.box(Color(1, 1, 1, 0.13), Ui.RADIUS_SMALL, 4, Color(Ui.ACCENT, 0.8)))
 		var lines := Ui.column(self, 0)
 		lines.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 4)
-		if _flat:
-			lines.offset_left = 41
-			lines.offset_right = 0
-			lines.alignment = BoxContainer.ALIGNMENT_CENTER
-		else:
-			lines.offset_top = 4 + HEAD
+		lines.offset_left = 41
+		lines.offset_right = 0
+		lines.alignment = BoxContainer.ALIGNMENT_CENTER
 		_picture = TextureRect.new()
 		_picture.texture = picture
 		_picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		_picture.size_flags_vertical = SIZE_EXPAND_FILL
 		_picture.mouse_filter = MOUSE_FILTER_IGNORE
-		if _flat:
-			add_child(_picture)
-			_picture.position = Vector2(3, 7)
-			_picture.size = Vector2(36, 37)
-		else:
-			lines.add_child(_picture)
+		add_child(_picture)
+		_picture.position = Vector2(3, 7)
+		_picture.size = Vector2(36, 37)
 		_title = Ui.label(lines, Ui.SMALL, Ui.TEXT, Ui.BOLD)
 		_name = title
 		_sub = Ui.label(lines, Ui.SMALL)
 		for line: Label in [_title, _sub]:
-			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if _flat else HORIZONTAL_ALIGNMENT_CENTER
+			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			line.clip_text = true
 		_write(_title, title, Ui.SMALL)
 		_badge = Ui.label(self, Ui.TINY, Ui.MUTED, Ui.BOLD)
 		_badge.grow_horizontal = GROW_DIRECTION_BEGIN
-		_badge.grow_vertical = GROW_DIRECTION_BEGIN if _flat else GROW_DIRECTION_END
+		_badge.grow_vertical = GROW_DIRECTION_BEGIN
 
 	func show_key(text: String) -> void:
 		_cap = Ui.key(self, text, Ui.TINY)
@@ -114,7 +103,7 @@ class Tile extends Button:
 			_countdown.color = Ui.ACCENT
 			_countdown.mouse_filter = MOUSE_FILTER_IGNORE
 			add_child(_countdown)
-		_countdown.position = Vector2(8, size.y - (4 if _flat else 5))
+		_countdown.position = Vector2(8, size.y - 4)
 		_countdown.size = Vector2((size.x - 16) * part, 3)
 
 	func show_rank(shown: bool, level: int, part: float) -> void:
@@ -130,7 +119,7 @@ class Tile extends Button:
 			add_child(_way)
 		_rank.text = str(level)
 		_rank.visible = shown
-		_way.position = Vector2(8, size.y - (4 if _flat else 5))
+		_way.position = Vector2(8, size.y - 4)
 		_way.size = Vector2((size.x - 16) * part, 3)
 		# Beim Zurücknehmen läuft hier die Uhr.
 		_way.visible = shown and (_countdown == null or _countdown.size.x < 1.0)
@@ -159,9 +148,8 @@ class Tile extends Button:
 			var look := Ui.flag(color)
 			if filled:
 				look.bg_color = color
-			if _flat:
-				look.expand_margin_top = 0
-				look.expand_margin_bottom = 0
+			look.expand_margin_top = 0
+			look.expand_margin_bottom = 0
 			if sign_id:
 				look.content_margin_left = MARK + 3
 			_badge.add_theme_stylebox_override("normal", look)
@@ -173,9 +161,8 @@ class Tile extends Button:
 			_mark.id = sign_id
 			_mark.color = Ui.INK if filled else color
 		# Genau so groß wie die Zahl, damit sie in ihrem Rahmen mittig steht.
-		_badge.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT if _flat else PRESET_TOP_RIGHT, PRESET_MODE_MINSIZE, 8)
-		if _flat:
-			_badge.position.y -= 1.5
+		_badge.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT, PRESET_MODE_MINSIZE, 8)
+		_badge.position.y -= 1.5
 		if _mark:
 			_mark.position = Vector2(0, (_badge.size.y - MARK) / 2)
 
@@ -190,8 +177,8 @@ class Tile extends Button:
 		if _gauge == null:
 			_gauge = Control.new()
 			_gauge.mouse_filter = MOUSE_FILTER_IGNORE
-			_gauge.position = Vector2(41, GOOD.y - 5)
-			_gauge.size = Vector2(GOOD.x - 49, 4)
+			_gauge.position = Vector2(41, TILE.y - 5)
+			_gauge.size = Vector2(TILE.x - 49, 4)
 			_gauge.draw.connect(_draw_use)
 			add_child(_gauge)
 		_gauge.visible = need > 0 and (_countdown == null or _countdown.size.x < 1.0)
@@ -218,7 +205,7 @@ class Tile extends Button:
 			return
 		if _kind == null:
 			_kind = Glyph.new(id, 15, Ui.TEXT)
-			_kind.position = Vector2(3, GOOD.y - 19)
+			_kind.position = Vector2(3, TILE.y - 19)
 			_kind.size = Vector2(15, 15)
 			add_child(_kind)
 		_kind.visible = id != &""
@@ -236,7 +223,7 @@ class Tile extends Button:
 		show_sub(tr("Stufe %d") % level)
 		_lock = Glyph.new(&"schloss", 16, Ui.MUTED)
 		_lock.size = Vector2(16, 16)
-		_lock.position = Vector2(13, (GOOD.y - 16) / 2)
+		_lock.position = Vector2(13, (TILE.y - 16) / 2)
 		add_child(_lock)
 
 	func _frame() -> void:
@@ -292,7 +279,7 @@ class Tile extends Button:
 
 ## Mehr Kacheln als diese und die Waren gibt es erst nach dem ersten Auftrag.
 
-## Die Waren liegen in zwei Reihen, gezählt wird spaltenweise: Was vorn steht, ist ohne Blättern zu sehen.
+## Kacheln liegen in zwei Reihen, gezählt wird spaltenweise: Was vorn steht, ist ohne Blättern zu sehen.
 class Shelf extends Container:
 	const ROWS := 2
 	const GAP := 6.0
@@ -300,13 +287,17 @@ class Shelf extends Container:
 	static func columns(count: int) -> int:
 		return ceili(count / float(ROWS))
 
+	func shown() -> Array:
+		return get_children().filter(func(tile: Control) -> bool: return tile.visible)
+
 	func _get_minimum_size() -> Vector2:
-		return Vector2(columns(get_child_count()) * (GOOD.x + GAP) - GAP, ROWS * (GOOD.y + GAP) - GAP)
+		return Vector2(maxi(columns(shown().size()), 1) * (TILE.x + GAP) - GAP, ROWS * (TILE.y + GAP) - GAP)
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_SORT_CHILDREN:
-			for i in get_child_count():
-				fit_child_in_rect(get_child(i), Rect2(Vector2(i / ROWS, i % ROWS) * (GOOD + Vector2.ONE * GAP), GOOD))
+			var tiles := shown()
+			for i in tiles.size():
+				fit_child_in_rect(tiles[i], Rect2(Vector2(i / ROWS, i % ROWS) * (TILE + Vector2.ONE * GAP), TILE))
 
 
 ## Pfeil neben den Waren, so hoch wie beide Reihen. Am Ende ist er weg, sein Platz bleibt.
@@ -354,7 +345,7 @@ var _supply := Shelf.new()
 var _locked: Dictionary[StringName, Tile] = {}
 var _basket := {}
 var _roll := ScrollContainer.new()
-var _glide := Glide.new(_roll, GOOD.x + Shelf.GAP)
+var _glide := Glide.new(_roll, TILE.x + Shelf.GAP)
 var _arrows: Array[Arrow] = []
 var _hall: Tile
 ## Läuft nach dem ersten Druck auf die Halle: Erst der zweite baut.
@@ -410,7 +401,7 @@ func _init(game: Game, pictures: Pictures) -> void:
 	var red := Color(0.9, 0.1, 0.06)
 	var side := Vector3(0.9, 0.5, -0.8)
 
-	var build := _group("Bauen")
+	var build := _shelf("Bauen")
 	# Regale gibt es erst zu kaufen, wenn eine Ware hineingehört.
 	if Goods.of(&"boden"):
 		_tool(build, &"boden", pictures.of(pictures.floor_row(), Vector3(-0.9, 0.9, 1.0)), planner)
@@ -424,7 +415,7 @@ func _init(game: Game, pictures: Pictures) -> void:
 	_hall.show_sub(Ui.euro(_hall.price))
 	build.add_child(_hall)
 
-	var vehicles := _group("Fahrzeuge")
+	var vehicles := _shelf("Fahrzeuge")
 	for item: StringName in Planner.ITEMS:
 		if not Planner.STORES.has(item):
 			_tool(vehicles, item, pictures.of(planner.model(item), side), planner)
@@ -467,7 +458,7 @@ func _add_goods() -> void:
 	for good in Goods.listed():
 		if _goods.has(good) or not _pictures.goods.has(good):
 			continue
-		var tile := Tile.new(Goods.all()[good].name, _pictures.goods[good], _order.bind(good), false, true)
+		var tile := Tile.new(Goods.all()[good].name, _pictures.goods[good], _order.bind(good))
 		tile.show_kind(Goods.trait_of(good))
 		tile.gui_input.connect(_take_back.bind(good))
 		_goods[good] = tile
@@ -480,7 +471,7 @@ func _add_goods() -> void:
 	_locked.clear()
 	for good: StringName in Goods.locked().slice(0, PREVIEW):
 		if _pictures.goods.has(good):
-			var tile := Tile.new(Goods.all()[good].name, _pictures.goods[good], func() -> void: pass, false, true)
+			var tile := Tile.new(Goods.all()[good].name, _pictures.goods[good], func() -> void: pass)
 			tile.close(Goods.level_of(good))
 			tile.show_kind(Goods.trait_of(good))
 			_locked[good] = tile
@@ -607,7 +598,8 @@ func tiles() -> Array:
 func in_order() -> Array:
 	var result := []
 	for group in _row.get_children():
-		var tiles_there: Node = group.get_child(1) if not group.get_child(1).is_ancestor_of(_supply) else _supply
+		var inside: Node = group.get_child(1)
+		var tiles_there: Node = _supply if inside.is_ancestor_of(_supply) else inside.get_child(0)
 		result.append_array(tiles_there.get_children().filter(func(tile: Node) -> bool: return tile is Tile and not tile.disabled))
 	return result
 
@@ -734,9 +726,9 @@ func _benefit() -> Array[String]:
 		var places := Planner.places(kind)
 		return [tr("+%d Plätze") % places, tr("%d frei") % free, tr("%d von %d belegt%s. Je %d in einer Reihe +%s Erlös, jetzt +%s.") % [shelves.x, shelves.y,
 				tr(", es wird eng") if free < places else "", RackRows.GROUP, RackRows.percent(1), RackRows.percent(_game.progress.rows)]]
-	var title: String = Planner.ITEMS[_tools.find_key(_pointed)].name
+	var title: String = Planner.ITEMS[kind].name
 	var there := get_tree().get_nodes_in_group("vehicles").filter(func(vehicle: Vehicle) -> bool: return vehicle.title == title).size()
-	if title == "BT":
+	if kind == &"langer_bt":
 		return ["+1 %s" % tr(title), "3 Paletten", tr("3 Paletten auf einmal, schneller als die Ameise. Du hast %d.") % there]
 	return ["+1 %s" % tr(title), tr("%d da") % there, tr("Du hast %d. Dein Personal braucht nichts davon.") % there]
 
@@ -797,13 +789,19 @@ func _pallets(crates: int, tile: Tile) -> int:
 	return ceili(crates / float(Goods.per_pallet(_goods.find_key(tile))))
 
 
+func _shelf(title: String) -> Shelf:
+	var result := Shelf.new()
+	_group(title).add_child(result)
+	return result
+
+
 func _group(title: String) -> HBoxContainer:
 	var lines := Ui.column(_row, 5)
 	Ui.caption(lines, title)
 	return Ui.row(lines, 6)
 
 
-func _tool(group: HBoxContainer, item: StringName, picture: Texture2D, planner: Planner) -> void:
+func _tool(group: Container, item: StringName, picture: Texture2D, planner: Planner) -> void:
 	var data: Dictionary = Planner.ITEMS[item]
 	var tile := Tile.new(data.name, picture, planner.select.bind(item), true)
 	tile.price = data.price

@@ -309,8 +309,9 @@ func _draw_body() -> void:
 	if device == Keymap.BOARD:
 		var mouse := _mouse_rect()
 		_picture.draw_style_box(Ui.box(shell, 44, 0, Color(1, 1, 1, 0.2)), mouse)
-		_note("Bewegen", "Umsehen", Rect2(mouse.position.x + 26, mouse.position.y + 112, mouse.size.x - 40, 50), HORIZONTAL_ALIGNMENT_CENTER)
-		_note("Rad", "Zoom", Rect2(mouse.position.x + 26, mouse.position.y + 172, mouse.size.x - 40, 50), HORIZONTAL_ALIGNMENT_CENTER)
+		_note("Bewegen", "Umsehen", Rect2(mouse.position.x + 26, mouse.position.y + 100, mouse.size.x - 40, 50), HORIZONTAL_ALIGNMENT_CENTER)
+		_note("Rad", "Zoom", Rect2(mouse.position.x + 26, mouse.position.y + 148, mouse.size.x - 40, 50), HORIZONTAL_ALIGNMENT_CENTER)
+		_note("Rad drücken", "Karte schieben", Rect2(mouse.position.x + 26, mouse.position.y + 196, mouse.size.x - 40, 50), HORIZONTAL_ALIGNMENT_CENTER)
 		return
 	var middle := Vector2(WIDTH / 2, BOARD_HIGH / 2 + 4)
 	var line := Color(1, 1, 1, 0.2)
@@ -335,7 +336,7 @@ func _draw_body() -> void:
 		Ui.write_sign(_picture, "LT" if side < 0 else "RT", trigger, Ui.SMALL, Ui.MUTED)
 	# Was fest ist, steht außen mit einem Strich zum Knopf.
 	var notes := [[Vector2(-196, -117), -1, -117, "Zurück, bremsen", "Zoom"], [Vector2(-184, -22), -1, -22, "Gehen, lenken", "linker Stick"],
-			[Vector2(196, -117), 1, -117, "Gas", "Zoom"], [Vector2(207, -6), 1, -6, "Pause, zurück", "immer"], [Vector2(106, 54), 1, 54, "Umsehen, Zeiger", "rechter Stick"]]
+			[Vector2(196, -117), 1, -117, "Gas", "Zoom"], [Vector2(207, -6), 1, -6, "Pause, zurück", "immer"], [Vector2(106, 54), 1, 54, "Umsehen, Karte", "rechter Stick"]]
 	for note: Array in notes:
 		var end := Vector2(note[1] * 290, note[2])
 		_picture.draw_line(middle + note[0], middle + end, Color(1, 1, 1, 0.28), 1.5, true)

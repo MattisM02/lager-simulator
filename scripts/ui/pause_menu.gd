@@ -100,6 +100,7 @@ func _init(game: Game, plain := false) -> void:
 	_section(lines, "Umsehen")
 	_add(lines, &"maus", SettingRow.slider("Empfindlichkeit", 20, 300, 10, " %"))
 	_add(lines, &"umkehren", SettingRow.choice("Hoch und runter", ["Normal", "Umgekehrt"]))
+	_add(lines, &"randtempo", SettingRow.slider("Karte am Rand schieben", 0, 200, 10, " %", true))
 	_section(lines, "Hilfen")
 	_add(lines, &"zielhilfe", SettingRow.choice("Greifen", ["Genau zielen", "Großzügig"]))
 	_add(lines, &"einfahren", SettingRow.choice("In Paletten einfahren", ["Allein", "Lenkhilfe"]))

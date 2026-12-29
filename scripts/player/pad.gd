@@ -6,7 +6,7 @@ extends Node
 ## Kachelleiste und zurück.
 
 const BUTTONS := {
-	&"jump": JOY_BUTTON_A, &"skip_way": JOY_BUTTON_A, &"interact": JOY_BUTTON_X, &"toggle_view": JOY_BUTTON_Y,
+	&"jump": JOY_BUTTON_A, &"skip_way": JOY_BUTTON_A, &"interact": JOY_BUTTON_X, &"toggle_view": JOY_BUTTON_Y, &"center_view": JOY_BUTTON_Y,
 	&"toggle_plan": JOY_BUTTON_BACK, &"toggle_shop": JOY_BUTTON_START, &"sprint": JOY_BUTTON_RIGHT_SHOULDER, &"quick_buy": JOY_BUTTON_DPAD_DOWN, &"turn_pack": JOY_BUTTON_DPAD_LEFT, &"take_back": JOY_BUTTON_DPAD_LEFT, &"toggle_guide": JOY_BUTTON_LEFT_STICK, &"crouch": JOY_BUTTON_RIGHT_STICK, &"toggle_help": JOY_BUTTON_MISC1,
 	&"fork_up": JOY_BUTTON_RIGHT_SHOULDER, &"fork_down": JOY_BUTTON_LEFT_SHOULDER, &"put_down": JOY_BUTTON_LEFT_SHOULDER, &"call_jack": JOY_BUTTON_DPAD_UP, &"throw": JOY_BUTTON_DPAD_RIGHT,
 	&"fork_level_1": JOY_BUTTON_DPAD_LEFT, &"fork_level_2": JOY_BUTTON_DPAD_UP, &"fork_level_3": JOY_BUTTON_DPAD_RIGHT,
@@ -163,7 +163,10 @@ func _process(delta: float) -> void:
 				pace *= lerpf(Assist.PAD_SLOW, 1.0, stick.length())
 			rig.look(stick * LOOK_SPEED * pace * delta, 1.0)
 	elif stick != Vector2.ZERO:
-		_move_pointer(stick, delta)
+		if _player.in_menu:
+			_move_pointer(stick, delta)
+		else:
+			_push_view(stick, delta)
 	if _player.in_menu:
 		if not listening:
 			_step_menu(delta)
@@ -202,6 +205,27 @@ func _step_menu(delta: float) -> void:
 			event.pressed = pressed
 			Input.parse_input_event(event)
 	_way = way
+
+
+## Von oben schiebt der rechte Stick die Karte unter dem Zeiger durch, der dafür in der Mitte steht.
+func _push_view(stick: Vector2, delta: float) -> void:
+	if _on_tile() or not _centered():
+		_to_middle()
+	_player.plan_view.push(stick, delta)
+
+
+func _middle() -> Vector2:
+	var size := get_viewport().get_visible_rect().size
+	return Vector2(size.x / 2, size.y * 0.42)
+
+
+func _centered() -> bool:
+	return get_viewport().get_mouse_position().distance_to(_middle()) < 3.0
+
+
+func _to_middle() -> void:
+	_from = _middle()
+	_point(_middle())
 
 
 func _move_pointer(stick: Vector2, delta: float) -> void:
@@ -255,7 +279,7 @@ func _back_with_tool() -> void:
 ## Leute laufen weiter: Wer unter dem Zeiger ist, bleibt es, solange niemand die Karte schiebt.
 func _stay_on_helper() -> void:
 	var helper := _planner().helper()
-	if helper == null or _stick(JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y) != Vector2.ZERO:
+	if helper == null:
 		return
 	var at := _player.rig.camera.unproject_position(helper.global_position + Vector3.UP)
 	if at.distance_to(get_viewport().get_mouse_position()) > 1.0:

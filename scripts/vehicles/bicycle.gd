@@ -224,7 +224,7 @@ func _animate(delta: float) -> void:
 		display.text = str(roundi(absf(speed) * 3.6))
 	for wheel in wheels:
 		wheel.rotation.x = wrapf(wheel.rotation.x - speed / WHEEL_RADIUS * delta, -PI, PI)
-	var pedals := driver != null and driver.has_control() and Input.is_action_pressed("move_forward")
+	var pedals := driver != null and driver.can_move() and Input.is_action_pressed("move_forward")
 	# Der Motor hilft nur, solange man tritt.
 	_push = move_toward(_push, 1.0 if pedals and is_instance_valid(display) else 0.0, delta * 2.5)
 	var pace := clampf(absf(speed) / max_forward, 0.0, 1.2)
