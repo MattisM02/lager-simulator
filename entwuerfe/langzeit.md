@@ -1,6 +1,6 @@
 # Langzeit: warum man nach 15 und nach 150 Stunden noch spielt
 
-Stand Runde 3. **Gerechnet** heißt: `tools/curve.gd` mit den echten Preisen und Löhnen und angenommenen Spielertypen. **Bot** heißt: im echten Spiel gefahren. Ob es Spaß macht, weiß erst ein Mensch.
+Stand Runde 6, nach dem großen Umbau. **Gerechnet** heißt: `tools/curve.gd` mit den echten Preisen und Löhnen und angenommenen Spielertypen. **Bot** heißt: im echten Spiel gefahren. Ob es Spaß macht, weiß erst ein Mensch.
 
 ## Wo das Spiel stand (gerechnet)
 | | ruhig | normal | geübt |
@@ -12,6 +12,26 @@ Stand Runde 3. **Gerechnet** heißt: `tools/curve.gd` mit den echten Preisen und
 Danach wuchsen nur Zahlen. Die Arbeit an der Ameise war in Stunde 100 dieselbe wie in Stunde 1.
 
 Jetzt sind es höchstens rund 55, 51 und 44 Minuten (ruhig, normal, geübt; gerechnet mit ganzen Arbeitstagen samt Umziehen, Ansage und Heimfahrt); der fünfte Standort kommt nach rund 15, 11 und 7 Stunden.
+
+## Die fünf Phasen (gerechnet, Startwerte 1 und 2)
+Minuten seit Spielbeginn. Preise stehen in `Balance.ZONES` und `Balance.ROLES`, das Modell in `tools/curve_model.gd`.
+
+| | ruhig | normal | geübt |
+|---|---|---|---|
+| 2: Gang 1 | 7 | 4 | 2 |
+| Ameise, erste Einstellung | 26 | 14 | 7 |
+| 3: Stapler- / BT-Fahrer | 46–61 / 65–84 | 32–38 / 37–42 | 15–17 / 23–25 |
+| 4: Obst | 41–55 | 20 | 13–15 |
+| Gang 2 / Aktuell | 81–99 / 91–93 | 65–67 / 46–52 | 37–39 / 29–38 |
+| Kühle | 106–119 | 77–78 | 50–53 |
+| 5: Rolltor | 106–119 | 80–82 | 54–56 |
+| Zweiter Standort | 168–175 | 126–130 | 86–87 |
+| Längste Strecke ohne Neues bis Stunde 15 | 51 | 48 | 44 |
+
+- Angenommen, nicht gemessen: Je ein Stapler- und ein BT-Fahrer zusammen lagern alle 32 Sekunden eine Palette mehr ein.
+- Löhne nehmen höchstens ein Fünftel der Kasse je Tag, der Rest ist erlassen. Niemand gerät in eine Sackgasse.
+- Umteilen kostet die Differenz der Einstellungspreise. Sonst wäre jede teure Rolle über eine billige zu haben.
+- Verdient wird nur, während das Spiel läuft.
 
 ## Was der lange Lauf gezeigt hat (Bot)
 Der Bot spielt mit `tools/play_long.gd` Stunden am Stück: bestellt, lagert ein, baut aus, stellt ein, zieht um. Dabei fielen Dinge auf, die keine Rechnung zeigt:
