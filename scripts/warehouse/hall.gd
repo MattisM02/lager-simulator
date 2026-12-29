@@ -611,6 +611,7 @@ func _build_office() -> void:
 		var label := Geo.sign_text(_content, line[0], at.call(line[1], line[2], line[5]), line[3], line[4])
 		label.name = "OfficeText"
 		label.shaded = true
+		label.text = Words.turn(line[0])
 		if line[2] > CUT:
 			_fade(label)
 	_body(Vector3(3.6, 2.1, 0.86), at.call(-0.75, 1.05, 0.43))

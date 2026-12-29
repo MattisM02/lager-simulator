@@ -10,6 +10,12 @@ const LANGUAGES: Array[String] = ["de", "en"]
 static var _loaded := false
 ## Alle Einträge aus translations/en/: [deutsch, englisch].
 static var _pairs: Array[PackedStringArray] = []
+## Dasselbe zum Umstellen vorbereitet, je Ausgangssprache.
+static var _whole: Array[Dictionary] = []
+static var _shapes: Array[Array] = []
+const PLACE := "%[-+0-9.]*[a-z]"
+## So sehen Einträge für Beträge aus: „%s €“, „+€%s/s“, „%sM“.
+const AMOUNT := "^\\+?€?%s( €)?(/s)?([TBM]| (Mio|Mrd|Bio)\\.)?$"
 
 
 ## Stellt um, was zu sehen ist, auch mitten im Spiel. Texte aus Teilen erneuern sich bei NOTIFICATION_TRANSLATION_CHANGED
@@ -18,6 +24,8 @@ static func use(language: int) -> void:
 	if not _loaded:
 		_loaded = true
 		_pairs.clear()
+		_whole.clear()
+		_shapes.clear()
 		for file in ResourceLoader.list_directory(FOLDER):
 			if file.ends_with(".po"):
 				var words: Translation = load(FOLDER + file)
@@ -29,8 +37,24 @@ static func use(language: int) -> void:
 	TranslationServer.set_locale(LANGUAGES[language])
 	var tree := Engine.get_main_loop() as SceneTree
 	if tree and tree.root:
+		_turn_all(tree.root)
 		# Gezeichnete Schrift merkt den Wechsel nicht von selbst.
 		tree.root.propagate_call(&"queue_redraw")
+
+
+## Schreibt um, was aus Teilen gebaut wurde und deshalb noch in der alten Sprache dasteht, auch im Lager und in
+## verborgenen Fenstern. Was Godot selbst übersetzt, bleibt, wie es ist.
+static func _turn_all(root: Node) -> void:
+	if _shapes.is_empty():
+		_learn()
+	for type: String in ["Label", "Label3D", "Button"]:
+		for part: Node in root.find_children("*", type, true, false):
+			var said: String = part.text
+			if said == "" or not part.can_auto_translate() or part.atr(said) != said or _whole[1 if is_english() else 0].has(said):
+				continue
+			var now := "\n".join(Array(said.split("\n")).map(turn))
+			if now != said:
+				part.text = now
 
 
 ## Sprache des Rechners; alles außer Deutsch bekommt Englisch.
@@ -56,29 +80,33 @@ static func many(one: String, more: String, count: int) -> String:
 ## Er sucht den Eintrag, der am genauesten passt, und zieht auch um, was darin eingesetzt ist.
 static func turn(text: String) -> String:
 	var from := 0 if is_english() else 1
-	for pair in _pairs:
-		if pair[from] == text:
-			return pair[1 - from]
-	var plain := RegEx.create_from_string("^[+−–×]?[\\d.,]+$")
-	if plain.search(text):
-		return text.replace(",", ";").replace(".", ",").replace(";", ".")
+	if _shapes.is_empty():
+		_learn()
+	if _whole[from].has(text):
+		return _whole[from][text]
+	var plain := RegEx.create_from_string("^(max\\. )?[+−–×]?[\\d.,]+( kg| m| t)?$").search(text)
+	if plain:
+		# Steht dort schon das Komma der Zielsprache, ist die Zahl fertig.
+		if RegEx.create_from_string("\\d%s\\d{1,2}(\\D|$)" % ("\\." if from == 0 else ",")).search(text):
+			return text
+		var start := plain.get_string(1).length()
+		return text.left(start) + text.substr(start).replace(",", ";").replace(".", ",").replace(";", ".")
 	# Das Vorzeichen gehört vor den ganzen Betrag: +1.500 € und +€1,500.
 	if RegEx.create_from_string("^[+−](€[\\d.,]+[TBM]?|[\\d.,]+( \\w+\\.)? €)$").search(text):
 		return text.left(1) + turn(text.substr(1))
-	var place := RegEx.create_from_string("%[-+0-9.]*[a-z]")
-	var best: PackedStringArray = []
+	# Menge vor der Ware: „20× Gurken“, „4/12 Mehl“.
+	var amount := RegEx.create_from_string("^[\\d/]+ ?×? (?=\\D)").search(text)
+	if amount:
+		var good := turn(text.substr(amount.get_end()))
+		if good != text.substr(amount.get_end()):
+			return amount.get_string() + good
+	var best := ""
 	var found: RegExMatch
-	var most := 0
-	for pair in _pairs:
-		var fixed := place.sub(pair[from], "", true).replace("%%", "%")
-		if fixed.length() <= most or not place.search(pair[from]):
-			continue
-		var pattern := RegEx.create_from_string("(?s)^" + _pattern(pair[from], place) + "$")
-		var hit := pattern.search(text)
-		if hit:
-			most = fixed.length()
-			best = pair
-			found = hit
+	for shape: Array in _shapes[from]:
+		found = (shape[0] as RegEx).search(text)
+		if found:
+			best = shape[1]
+			break
 	if found == null:
 		# Zwei Sätze oder Name und Wirkung, einzeln übersetzt.
 		for mark: String in [": ", " · ", "."]:
@@ -87,7 +115,8 @@ static func turn(text: String) -> String:
 				var rest := text.substr(at + mark.length())
 				return turn(text.left(at)) + mark + (turn(rest) if rest else "")
 		return text
-	var result := best[1 - from]
+	var place := RegEx.create_from_string(PLACE)
+	var result := best
 	for i in range(1, found.get_group_count() + 1):
 		var gap := place.search(result)
 		var inside := turn(found.get_string(i)).replace("%", "\u0001")
@@ -95,11 +124,32 @@ static func turn(text: String) -> String:
 	return result.replace("%%", "%").replace("\u0001", "%")
 
 
+## Bereitet das Umstellen einmal vor: ganze Einträge zum Nachschlagen, Einträge mit Lücken als Muster, die genauesten zuerst.
+static func _learn() -> void:
+	_whole.clear()
+	var place := RegEx.create_from_string(PLACE)
+	for from in 2:
+		var whole := {}
+		var shapes := []
+		for pair in _pairs:
+			if not whole.has(pair[from]):
+				whole[pair[from]] = pair[1 - from]
+			if place.search(pair[from]):
+				var fixed := place.sub(pair[from], "", true).replace("%%", "%").length()
+				if fixed > 0:
+					shapes.append([RegEx.create_from_string("(?s)^" + _pattern(pair[from], place) + "$"), pair[1 - from], fixed, shapes.size()])
+		shapes.sort_custom(func(a: Array, b: Array) -> bool: return a[2] > b[2] or a[2] == b[2] and a[3] < b[3])
+		_whole.append(whole)
+		_shapes.append(shapes)
+
+
 static func _pattern(template: String, place: RegEx) -> String:
+	# In Beträge gehört nur eine Zahl, sonst würde aus „HUB“ eine Milliarde.
+	var hole := "([+−]?\\d[\\d.,]*(?: (?:Mio|Mrd|Bio)\\.|[MBT])?)" if RegEx.create_from_string(AMOUNT).search(template) else "(.+?)"
 	var result := ""
 	var at := 0
 	for gap in place.search_all(template):
-		result += _literal(template.substr(at, gap.get_start() - at)) + ("(-?\\d+)" if gap.get_string().ends_with("d") else "(.+?)")
+		result += _literal(template.substr(at, gap.get_start() - at)) + ("(-?\\d+)" if gap.get_string().ends_with("d") else hole)
 		at = gap.get_end()
 	return result + _literal(template.substr(at))
 

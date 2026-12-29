@@ -269,10 +269,11 @@ func _mark_all() -> void:
 	TranslationServer.add_translation(marked)
 	for pair in Words._pairs:
 		pair[1] = "‹%s›" % pair[0]
+	Words._shapes.clear()
 	Settings.change(&"sprache", 1)
 
 
-## painted: Gemalte Schilder bleiben deutsch und werden übergangen, sie stehen in Großbuchstaben oder an der Tafel fürs saubere Fahren.
+## painted: Gemalte Schilder bleiben deutsch und werden übergangen, sie stehen in Großbuchstaben.
 func _check_marked(part: Node, where: String, painted := false) -> void:
 	var inner := RegEx.create_from_string("‹[^‹›]*›")
 	var letters := RegEx.create_from_string("[A-Za-zÄÖÜäöüß]{2,}")
@@ -281,7 +282,7 @@ func _check_marked(part: Node, where: String, painted := false) -> void:
 			if not one.is_visible_in_tree() or one.text == "":
 				continue
 			var rest := seen(one)
-			if painted and one is Label3D and (rest == rest.to_upper() and not "‹" in rest or "Sauber fahren" in rest or "ohne Anstoßen" in rest):
+			if painted and one is Label3D and (rest == rest.to_upper() and not "‹" in rest):
 				continue
 			while inner.search(rest):
 				rest = inner.sub(rest, "", true)

@@ -180,7 +180,7 @@ func _step_menu(delta: float) -> void:
 			way = JOY_BUTTON_DPAD_RIGHT if stick.x > 0.0 else JOY_BUTTON_DPAD_LEFT
 		else:
 			way = JOY_BUTTON_DPAD_DOWN if stick.y > 0.0 else JOY_BUTTON_DPAD_UP
-	_way_wait -= delta
+	_way_wait -= minf(delta, 0.05) # Ein Ruckler ist kein langes Halten.
 	if way != -1 and (way != _way or _way_wait <= 0.0):
 		_way_wait = 0.4 if way != _way else 0.14
 		for pressed: bool in [true, false]:

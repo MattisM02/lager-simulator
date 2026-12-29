@@ -192,28 +192,48 @@ func test_milestones_follow_the_tier_while_open() -> void:
 	check(card._value.text == "10 / 25" and card._tier.text == "Stufe 1", "Seite zeigt „%s“ auf „%s“" % [card._value.text, card._tier.text])
 
 
-## Sprachwechsel mitten im Spiel: Kein Betrag und keine Zahl bleibt im alten Format stehen, auch wenn sich ihr Wert nicht ändert.
-func test_numbers_follow_the_language() -> void:
+## Sprachwechsel mitten im Spiel: Nichts bleibt in der alten Sprache oder im alten Zahlenformat stehen, auch wenn sich
+## sein Wert nicht ändert. Gilt auch für verborgene Fenster und Schilder in der Halle.
+func test_every_text_follows_the_language() -> void:
 	await _start()
 	_late()
 	await _frames(40)
-	_game.player.rig.toggle_plan()
-	await _frames(20)
-	var old := RegEx.create_from_string("\\d (€|Mio|Mrd)|\\d,\\d( |$|\\D)|\\d\\.\\d{3}\\b")
-	var fresh := RegEx.create_from_string("€\\d|\\dM\\b|\\dB\\b|\\d,\\d{3}\\b|\\d\\.\\d( |$|\\D)")
-	for english: int in [1, 0]:
-		Settings.change(&"sprache", english)
-		await _frames(40)
+	for pallet: Pallet in get_tree().get_nodes_in_group("pallets"):
+		pallet.bonus = "+12 €"
+		pallet.show_bonus()
+	var german := {}
+	for good: StringName in Goods.CATALOG:
+		german[Goods.CATALOG[good].name] = true
+	var words := RegEx.create_from_string("\\b(Einlagern|Sauber|Auftrag|Stufe|Serie|noch|Kisten|zahlt|und|oder|der|die|das|frei|fehlen|Schicht|Halle)\\b|\\d (€|Mio|Mrd)|\\d,\\d( |$|\\D)|\\d\\.\\d{3}\\b")
+	var numbers := RegEx.create_from_string("€\\d|\\dM\\b|\\dB\\b|\\d,\\d{3}\\b|\\d\\.\\d( |$|\\D)")
+	for plan: bool in [false, true]:
+		if plan:
+			_game.player.rig.toggle_plan()
+			await _frames(30)
+		# Einmal hin und zurück: Manche Aushänge schreiben sich dabei auf den neuesten Stand.
+		Settings.change(&"sprache", 1)
+		Settings.change(&"sprache", 0)
+		var before := _texts()
+		Settings.change(&"sprache", 1)
 		var left := []
-		for type: String in ["Label", "Label3D", "Button"]:
-			for part: Node in _game.find_children("*", type, true, false):
-				var said: String = part.atr(part.text)
-				# Aufgemaltes bleibt deutsch, und was nur kurz aufsteigt, ist gleich weg.
-				if part.get_parent() == _game or " kg" in said or "Sauber fahren" in said:
-					continue
-				if (old if english else fresh).search(said) and part.is_visible_in_tree():
-					left.append("%s: %s" % [part.get_parent().get_path(), said])
-		check(left.is_empty(), "Nach dem Wechsel auf %s noch im alten Format:\n%s" % ["Englisch" if english else "Deutsch", "\n".join(left)])
+		for said: String in _texts().values():
+			if words.search(said) or german.keys().any(func(name: String) -> bool: return Words.of(name) != name and name in said):
+				left.append(said)
+		check(left.is_empty(), "Auf Englisch steht noch da:\n%s" % "\n".join(left))
+		Settings.change(&"sprache", 0)
+		var after := _texts()
+		var changed := before.keys().filter(func(part: Node) -> bool: return after.get(part, before[part]) != before[part])
+		check(changed.is_empty(), "Zurück auf Deutsch steht etwas anderes da:\n%s" % "\n".join(changed.map(func(part: Node) -> String: return "%s -> %s" % [before[part], after[part]])))
+		left = after.values().filter(func(said: String) -> bool: return numbers.search(said) != null)
+		check(left.is_empty(), "Auf Deutsch englische Zahlen:\n%s" % "\n".join(left))
+
+
+func _texts() -> Dictionary:
+	var result := {}
+	for type: String in ["Label", "Label3D", "Button"]:
+		for part: Node in _game.find_children("*", type, true, false):
+			result[part] = part.atr(part.text)
+	return result
 
 
 func test_messages_end_without_a_full_stop() -> void:
