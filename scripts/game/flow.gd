@@ -177,14 +177,12 @@ static func phase_of(progress: Progress) -> int:
 	return result
 
 
-## Gibt es diese Station schon? Was fehlt, fällt aus der Kette: Ohne „Sonstige ab“ lagert man direkt aus der
-## Warenannahme ein, ohne Personal fährt man die fertige Palette selbst zur Warenabgabe.
+## Gibt es diese Station schon? Warenannahme, „Sonstige ab“ und Reserve kommen mit Gang 1, der Versandstellplatz mit
+## dem ersten Kommissionierer. Vorher fährt man die fertige Palette selbst zur Warenabgabe.
 func has(id: StringName) -> bool:
 	match id:
-		ANNAHME, RESERVE:
+		ANNAHME, BEREIT, RESERVE:
 			return phase >= 2
-		BEREIT:
-			return phase >= 2 and _game.progress.count(&"sonstiges") > 0
 		VERSAND:
 			return dispatch
 	return true
