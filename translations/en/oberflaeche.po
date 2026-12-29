@@ -337,12 +337,6 @@ msgstr "Brought along: %s"
 msgid "%s Erlös"
 msgstr "%s revenue"
 
-msgid "Eilauftrag"
-msgstr "Rush order"
-
-msgid "#%d zu WA %d"
-msgstr "#%d to WA %d"
-
 msgid "%s: Stufe %d"
 msgstr "%s: level %d"
 

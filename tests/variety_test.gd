@@ -691,3 +691,18 @@ func test_inbound_truck_brings_two_pallets_per_row() -> void:
 		check(truck.has_room(), "Nach %d Paletten schon leer" % i)
 		truck.unload()
 	check(not truck.has_room(), "Er bringt immer weiter Ware")
+
+
+## Der Eilauftrag steht auf seiner Karte. Eine Feier daneben sagte dasselbe noch einmal.
+func test_rush_shows_on_its_card_only() -> void:
+	await _start()
+	var hud: Hud = _game.get_node("Hud")
+	var order := _order(70, {&"aepfel": 8})
+	await physics_frames(30)
+	var before := [hud._notices._banner, hud._notices._banners.size(), hud._notices._toasts.size()]
+	order.rush = 60.0
+	_game.rushed.emit(order)
+	var after := [hud._notices._banner, hud._notices._banners.size(), hud._notices._toasts.size()]
+	check(after == before, "Eilauftrag meldet sich doppelt: %s statt %s" % [after, before])
+	await physics_frames(30)
+	check(hud._orders.cards()[0]._worker.visible, "Die Karte zeigt den Eilauftrag nicht")

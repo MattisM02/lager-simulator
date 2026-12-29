@@ -156,7 +156,7 @@ func test_words_nothing_visible_slips_past_the_translation() -> void:
 	_hud._notices.show()
 	_hud._welcome.open({"gone": 8040.0, "seconds": 8040.0, "amount": 12345}, 2)
 	_hud._notices.show_level(5, _game.progress)
-	_hud._notices.show_rush(_game.orders[0])
+	_hud._notices.show_practice("Gabelstapler", 3)
 	_game.message.emit(tr("Neuer Auftrag #%d") % 9)
 	await _frames(8)
 	_check_marked(_hud, "Begrüßung und Meldungen")

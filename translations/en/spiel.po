@@ -302,7 +302,7 @@ msgid "Es fehlen %s"
 msgstr "%s short"
 
 msgid "+%d Plätze"
-msgstr "+%d slots"
+msgstr "+%d spots"
 
 msgid "\nZiehen baut eine Reihe"
 msgstr "\nDrag to build a row"
@@ -732,7 +732,7 @@ msgid "R  Antippen hebt auf Ebene %d   ·   %s"
 msgstr "R  Tap to raise to level %d   ·   %s"
 
 msgid "Platz frei"
-msgstr "slot free"
+msgstr "spot free"
 
 msgid "Ware da"
 msgstr "goods here"

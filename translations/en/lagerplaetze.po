@@ -155,7 +155,7 @@ msgid "je Lagerplatz zurück. Er muss leer sein."
 msgstr "back per storage spot. It must be empty."
 
 msgid "Belegte Lagerplätze"
-msgstr "Occupied storage"
+msgstr "Occupied storage spots"
 
 msgid "Baustelle"
 msgstr "Building site"

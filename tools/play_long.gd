@@ -211,7 +211,8 @@ func _shop() -> void:
 	if _extras < Model.EXTRAS.size() and progress.level >= Model.EXTRAS[_extras].level and _game.money >= Model.EXTRAS[_extras].price * 2.0:
 		var id := String(Model.EXTRAS[_extras].id)
 		if id.begins_with("halle"):
-			if not _game.extend_hall():
+			# Andere Standorte beginnen mit größerer Halle: Dann gibt es weniger zu erweitern.
+			if _game.hall.south < Hall.MAX_SOUTH and not _game.extend_hall():
 				return
 		else:
 			_game.money -= int(Model.EXTRAS[_extras].price)
