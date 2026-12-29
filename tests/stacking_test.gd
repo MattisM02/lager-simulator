@@ -1934,6 +1934,7 @@ func test_begun_order_stays_own_on_the_forklift() -> void:
 	var pallet := Pallet.create(&"aepfel", 1)
 	pallet.fresh = false
 	jack.grab(pallet)
+	_game.lend_forklift()
 	var fork: Forklift = _group("vehicles").filter(func(each: Vehicle) -> bool: return each is Forklift).front()
 	if fork == null:
 		fork = Forklift.new()

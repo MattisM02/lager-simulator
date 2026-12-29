@@ -64,8 +64,9 @@ static var bonus := ""
 static var precise_bonus := ""
 ## Bereitgestellt für diesen Auftrag; sie steht in der Bahn, bis er vollständig ist. Sonst null.
 var staged: Order
-## Wie weit die Gabel beim letzten Einlagern neben der Fachmitte stand, in Metern.
+## Wie weit die Palette selbst beim letzten Einlagern neben der Fachmitte stand (m) und wie schief (rad), siehe Store.miss().
 var missed := INF
+var askew := 0.0
 
 ## Alle Kisten des Stapels in der Nähe, ohne Ware
 var _near_crates: MeshInstance3D
@@ -737,6 +738,11 @@ func rock(way: float) -> void:
 	_rocks = create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
 	_rocks.tween_property(self, "rotation:x", way * 0.035, 0.14).set_trans(Tween.TRANS_SINE)
 	_rocks.tween_property(self, "rotation:x", 0.0, 0.22).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+
+
+## Reserve oben im Regal: Sie kommt nur als Ganzes mit dem Stapler herunter, einzelne Kisten nimmt dort niemand.
+func is_reserve() -> bool:
+	return rack != null and rack_slot >= 0 and rack.is_reserve(rack_slot)
 
 
 func brings_bonus() -> bool:

@@ -35,7 +35,9 @@ func _look(frames: int, each := Callable()) -> void:
 
 
 func _vehicle(title: String) -> Vehicle:
-	return get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return is_ancestor_of(v) and v.title == title)[0]
+	var there := get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return is_ancestor_of(v) and v.title == title)
+	# Ein neues Spiel beginnt nur mit der Hand-Ameise.
+	return there[0] if there else _game.add_vehicle(Forklift.new() if title == "Gabelstapler" else PalletJack.new(), Vector3(5.5, 0, 9), 0.0)
 
 
 func _put(vehicle: Vehicle, at: Vector3, yaw: float) -> void:
@@ -88,11 +90,12 @@ func test_crew_watch_notices_every_fault() -> void:
 	await _look(6)
 	check(_watch.counts.wand > 0, "Körper in der Wand nicht bemerkt")
 	member.position = FREE
-	member._held = 2
-	member._good = &"aepfel"
+	member.grip.goods.assign([&"aepfel", &"aepfel"])
+	member.grip._pose = HoldPose.of(member.grip.goods)
+	member.grip._places = HoldPose.places(member.grip.goods, member.grip._pose)
 	await _look(6)
 	check(_watch.counts.kiste_neu == 2, "Kisten aus dem Nichts nicht bemerkt: %d" % _watch.counts.kiste_neu)
-	member._held = 0
+	member.grip.goods.clear()
 	await _look(6)
 	check(_watch.counts.kiste_weg == 2, "Verschwundene Kisten nicht bemerkt")
 	# Über den Boden geschoben, ohne Schritte.
@@ -203,7 +206,7 @@ func test_duty_carries_every_crate_by_hand() -> void:
 	check(duty.is_done(), "Endet mit „%s“ bei Schritt %d" % [duty.reason, duty.at])
 	check(to.crates.size() == 8 and from.crates.is_empty(), "Drüben stehen %d" % to.crates.size())
 	for kind: String in BODIES:
-		check(_watch.total([kind]) == 0, "%s: %d" % [kind, _watch.total([kind])])
+		check(_watch.total([kind]) == 0, "%s: %s" % [kind, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == kind).slice(0, 3)])
 
 
 func test_duty_dropped_midway_brings_the_goods_back() -> void:
@@ -243,14 +246,22 @@ func test_duty_restocks_from_above_with_the_forklift() -> void:
 	check(rack.slots[1] == reserve and rack.slots[4] == null, "Steht nicht unten")
 	check(truck.worker == null and truck.is_physics_processing(), "Der Stapler gehört ihr noch")
 	for kind: String in BODIES:
-		check(_watch.total([kind]) == 0, "%s: %d" % [kind, _watch.total([kind])])
+		check(_watch.total([kind]) == 0, "%s: %s" % [kind, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == kind).slice(0, 3)])
 
 
 func test_duty_picks_with_the_jack_beside_the_goods() -> void:
+	await _pick_with("Ameise")
+
+
+func test_duty_picks_with_the_hand_jack() -> void:
+	await _pick_with("Hand-Ameise")
+
+
+func _pick_with(title: String) -> void:
 	await _start(1)
 	_send_player_away()
 	var member := await _only_one(FREE + Vector3(4, 0, 3))
-	var jack := _vehicle("Ameise")
+	var jack := _vehicle(title) if title != "Hand-Ameise" else _game.add_vehicle(HandJack.new(), Vector3.ZERO, 0.0)
 	jack.position = FREE + Vector3(6, 0, 4)
 	var empty := _pallet(FREE + Vector3(-4, 0, 6), 0)
 	var source := _pallet(FREE + Vector3(0, 0, -4), 8)
@@ -260,7 +271,7 @@ func test_duty_picks_with_the_jack_beside_the_goods() -> void:
 	check(await _run_duty(member, duty, 120.0) == Duty.DONE, "Endet mit „%s“ bei Schritt %d" % [duty.reason, duty.at])
 	check(empty.crates.size() == 8 and empty.global_position.distance_to(FREE + Vector3(-8, 0, 0)) < 0.1, "%d Kisten bei %s" % [empty.crates.size(), empty.global_position])
 	for kind: String in BODIES:
-		check(_watch.total([kind]) == 0, "%s: %d" % [kind, _watch.total([kind])])
+		check(_watch.total([kind]) == 0, "%s: %s" % [kind, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == kind).slice(0, 3)])
 
 
 func test_duty_ends_when_the_vehicle_is_taken() -> void:
@@ -271,3 +282,27 @@ func test_duty_ends_when_the_vehicle_is_taken() -> void:
 	_game.player.enter(jack)
 	var duty := Duty.new().mount(jack).dismount()
 	check(await _run_duty(member, duty, 5.0) == Duty.NO_GEAR, "„%s“" % duty.reason)
+
+
+func test_crew_packs_an_order_crate_by_crate() -> void:
+	await _start(1)
+	Checker.fill_hall(_game, 4)
+	await _look(5)
+	var member := _game.crew.members()[0]
+	member.position = _game.hall.empty_stacks()[0].origin + Vector3(0, 0, 4)
+	await _look(2)
+	_watch = CrewWatch.new(_game)
+	_game.orders[0].lines = {&"zitronen": 8} as Dictionary[StringName, int]
+	var order: Order = null
+	for i in 60 * 120:
+		await _look(1)
+		if OS.has_environment("DUTY") and i % 120 == 0:
+			var pick := member.picking
+			print(i / 60, " Auftrag ", member.order.lines if member.order else {}, " ", member.order.work if member.order else 0.0, " bei ", member.position.snappedf(0.1), " ", (str(pick.stuck) + " " + str(pick.pallet.crates.size() if pick.pallet else -1) + "/" + str(pick.goods.size())) if pick else "ohne Plan", " ", member.duty.kind if member.duty else &"-", " ", member.duty.step().slice(0, 1) if member.duty else [], " ", member.errand.drive._moves.slice(0, 1), " Netz ", _game.crew._lanes.is_usable())
+		order = member.order if member.order else order
+		if _game.crew.finished > 0:
+			break
+	check(_game.crew.finished > 0, "Nicht fertig")
+	check(_watch.carried == order.crates() if order else false, "%d Kisten getragen" % _watch.carried)
+	for kind: String in BODIES + ["kiste_neu", "kiste_weg", "kiste_springt", "wagen_fest"]:
+		check(_watch.total([kind]) == 0, "%s: %s" % [kind, _watch.events.filter(func(event: Dictionary) -> bool: return event.art == kind).slice(0, 3)])

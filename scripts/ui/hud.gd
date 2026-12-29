@@ -125,6 +125,7 @@ func _ready() -> void:
 	_root.add_child(_shop)
 	_shop.closed.connect(_update_menu)
 	_plan.report_row().helped.connect(_help_out)
+	_plan.report_row().chain.chosen.connect(_go_to_station)
 	_notices = Notices.new()
 	_root.add_child(_notices)
 	Ui.place(_notices, Control.PRESET_CENTER_TOP, Rect2(-Notices.WIDTH / 2, Ui.MARGIN, Notices.WIDTH, 0))
@@ -411,6 +412,19 @@ func _offers() -> int:
 
 
 ## Der Knopf neben der Lage: bestellen, Regal in die Hand nehmen, einstellen oder hinschauen.
+## Klemmt die Station, geht es gleich zu dem, was hilft, sonst schaut die Kamera hin.
+func _go_to_station(station: Dictionary) -> void:
+	var remedy: StringName = station.remedy
+	if station.state != FlowChain.CALM and remedy == &"ware":
+		_plan.order_missing()
+	elif station.state != FlowChain.CALM and ":" in remedy:
+		toggle_shop()
+		if not _shop.show_remedy(remedy):
+			toggle_shop()
+	elif station.at.is_finite():
+		_game.look_at_spot(station.at)
+
+
 func _help_out(advice: Dictionary) -> void:
 	match advice.action:
 		&"order":

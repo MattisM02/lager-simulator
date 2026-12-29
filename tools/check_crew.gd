@@ -133,10 +133,16 @@ static func place(game: Game, good: StringName, count: int, at: Vector3, yaw := 
 static func restock(game: Game) -> void:
 	for order in game.orders:
 		for good: StringName in order.lines:
-			if game.stock().get(good, 0) >= 60:
+			if game.pick_sources(good).reduce(func(sum: int, pallet: Pallet) -> int: return sum + pallet.contents().get(good, 0), 0) >= 60:
 				continue
 			for rack: Store in game.get_tree().get_nodes_in_group("stores"):
-				var index := rack.slots.find(null)
+				# Nur unten wird gepackt. Leere räumt hier niemand weg, das macht sonst der Stapler.
+				for column in Store.PER_LEVEL:
+					if rack.slots[column] and rack.slots[column].crates.is_empty() and not rack.slots[column].is_queued_for_deletion():
+						var empty: Pallet = rack.slots[column]
+						rack.slots[column] = null
+						empty.queue_free()
+				var index := rack.slots.slice(0, Store.PER_LEVEL).find(null)
 				if index >= 0 and rack.kind() == Goods.store(good):
 					var crates := []
 					crates.resize(Goods.per_pallet(good))

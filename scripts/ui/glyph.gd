@@ -347,6 +347,38 @@ func _shape() -> void:
 			_stroke([0.12, 0.42, 0.88, 0.42])
 			_stroke([0.12, 0.86, 0.88, 0.86])
 			_fill([0.3, 0.56, 0.7, 0.56, 0.7, 0.82, 0.3, 0.82])
+		&"reserve":
+			# Regal, die obere Ebene voll.
+			_stroke([0.12, 0.06, 0.12, 0.94])
+			_stroke([0.88, 0.06, 0.88, 0.94])
+			_stroke([0.12, 0.46, 0.88, 0.46])
+			_stroke([0.12, 0.88, 0.88, 0.88])
+			_fill([0.28, 0.1, 0.72, 0.1, 0.72, 0.41, 0.28, 0.41])
+		&"greifplatz":
+			# Dasselbe Regal, unten voll und mit Pfeil heraus.
+			_stroke([0.06, 0.06, 0.06, 0.94])
+			_stroke([0.7, 0.06, 0.7, 0.46])
+			_stroke([0.06, 0.46, 0.7, 0.46])
+			_stroke([0.06, 0.88, 0.5, 0.88])
+			_fill([0.18, 0.56, 0.46, 0.56, 0.46, 0.82, 0.18, 0.82])
+			_stroke([0.54, 0.69, 0.94, 0.69])
+			_stroke([0.8, 0.54, 0.95, 0.69, 0.8, 0.84])
+		&"kuehle":
+			for i in 3:
+				var way := Vector2.UP.rotated(i * TAU / 6) * 0.44
+				_stroke([0.5 - way.x, 0.5 - way.y, 0.5 + way.x, 0.5 + way.y])
+			for i in 6:
+				var tip := Vector2(0.5, 0.5) + Vector2.UP.rotated(i * TAU / 6) * 0.26
+				var out := Vector2.UP.rotated(i * TAU / 6 + 0.75) * 0.17
+				var other := Vector2.UP.rotated(i * TAU / 6 - 0.75) * 0.17
+				_stroke([tip.x + out.x, tip.y + out.y, tip.x, tip.y, tip.x + other.x, tip.y + other.y])
+		&"laden":
+			_fill([0.62, 0.04, 0.2, 0.56, 0.47, 0.56, 0.38, 0.96, 0.8, 0.42, 0.53, 0.42])
+		&"bereit":
+			# Schraffierte Fläche.
+			_stroke([0.08, 0.14, 0.92, 0.14, 0.92, 0.86, 0.08, 0.86], true)
+			_stroke([0.08, 0.6, 0.54, 0.14])
+			_stroke([0.32, 0.86, 0.92, 0.28])
 		&"tuer":
 			_stroke([0.24, 0.94, 0.24, 0.08, 0.76, 0.08, 0.76, 0.94])
 			_stroke([0.1, 0.94, 0.9, 0.94])

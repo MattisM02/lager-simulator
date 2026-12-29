@@ -6,7 +6,7 @@ class_name Balance
 
 # --- Start und Halle ---
 
-const START_MONEY := 1500
+const START_MONEY := 1200
 ## Startgeld obendrauf je Stern nach einem Umzug.
 const STAR_MONEY := 1000
 const RACK_PRICE := 450
@@ -17,6 +17,17 @@ const FLOOR_AISLE := 3.8
 ## So breit muss der Gang vor einem Fach sein, damit man mit Palette hineinkommt: Regal mit dem Stapler, Bodenplatz mit der Ameise.
 const FORK_AISLE := 3.4
 const JACK_AISLE := 2.4
+## Gang zwischen zwei Regalreihen: So viele Ameisen mit Palette (JACK_WIDTH breit) passen nebeneinander, mit AISLE_AIR
+## Luft dazwischen und zu den Regalen. 4 × 0,8 + 5 × 0,32 = 4,8 m. Engere Regale von früher bleiben stehen und nutzbar.
+const AISLE_JACKS := 4
+const JACK_WIDTH := 0.8
+const AISLE_AIR := 0.32
+const RACK_AISLE := AISLE_JACKS * JACK_WIDTH + (AISLE_JACKS + 1) * AISLE_AIR
+## Greifplatz unten im Regal: Mit höchstens diesem Anteil einer vollen Palette gilt er als knapp.
+const REFILL_AT := 0.25
+## Zeichen am leeren Greifplatz: Reserve steht bereit (nachstellen), oder es ist nirgends Nachschub da (bestellen).
+const NEED_REFILL := Color(1.0, 0.62, 0.05, 0.95)
+const NEED_MISSING := Color(1.0, 0.16, 0.1, 0.95)
 ## Höhe der Regalböden. Dazwischen müssen eine volle Palette, der Holm und das Anheben passen.
 const RACK_LEVELS: Array[float] = [0.0, 2.3, 4.6]
 const EXTENSION_PRICE := 3000
@@ -225,6 +236,10 @@ const JOB_BONUS: Array[float] = [0.0, 0.0, 0.1, 0.15, 0.2, 0.25, 0.3]
 const LANE_ROOM := 8
 ## Sind alle Paletten da, aber nicht alle einwandfrei, kann man so viele Sekunden noch eine zurückholen.
 const JOB_GRACE := 6.0
+## Der kleinere Auftrag zur Auswahl soll in so vielen Sekunden zu schaffen sein: etwas weniger als ein Arbeitstag.
+const SMALL_JOB_TIME := 480.0
+## So stark zählt die neueste Palette für das gemerkte Tempo.
+const PALLET_TIME_LEARNS := 0.3
 ## Unperfekt abgegeben: Bezahlt wird der gelieferte Anteil, dazu geht dieser Teil vom Fehlenden ab. Falsches zählt nicht.
 const MISSING_CUT := 0.25
 ## Ein Stapel, der so wackelt (0 fest, 1 kippt), kostet so viel vom Lohn.
@@ -311,6 +326,14 @@ const DELIVERY_CRATES := PALLET_LAYERS * 4
 ## Prämie fürs Einlagern. Wer die Fachmitte auf PRECISE Meter trifft, bekommt das Doppelte.
 const STORE_PAY := 24.0
 const PRECISE := 0.12
+## So schief (rad) darf sie dabei höchstens stehen.
+const PRECISE_ANGLE := deg_to_rad(5.0)
+## Einrasten im Fach: Höchstens so weit (m, rad) rückt eine Palette von selbst zur Mitte, sonst bleibt sie, wo man sie absetzt.
+## Nur seitlich rückt sie weiter, bis so viel (m) neben die Mitte: Daneben ist schon der Nachbarplatz.
+const SNAP_MOST := 0.15
+const SNAP_TURN := deg_to_rad(5.0)
+const SNAP_ASIDE := 0.04
+const SNAP_TIME := 0.3
 ## Tour: Wer die nächste Palette rasch einlagert, bekommt je Palette so viel mehr, bis zur TOUR_FULL-ten.
 const TOUR_TIME := 35.0
 const TOUR_STEP := 0.5
@@ -389,11 +412,18 @@ const CURVE_TIME := 0.5
 ## „curve“: So viel vom Höchsttempo bleibt bei vollem Einschlag und Vollgas; der Antrieb nimmt sich in Kurven selbst zurück.
 const BICYCLE := {"forward": 6.4, "reverse": 0.9, "acceleration": 2.6, "braking": 6.0,
 	"coasting": 0.55, "steer": 48.0, "steer_speed": 130.0, "grip": 4.6, "curve": 0.8}
+const HAND_JACK := {"price": 500, "forward": 1.6, "reverse": 1.1, "acceleration": 2.6, "braking": 5.0,
+	"coasting": 2.6, "steer": 72.0, "steer_speed": 95.0, "grip": 3.4, "curve": 0.8}
+## Gehen an der Hand-Ameise. push und pull: Stand neben den Griffen, wenn man zur Gabel schaut und beide Hände nimmt oder mit
+## einer Hand hinter sich zieht. pace: So schnell (m/s) holt man die Deichsel ein, ab close Meter greift man zu, tilt neigt sie
+## (rad/s). look: Ab diesem Kosinus des Blicks dreht sich der Körper um, mit turn rad/s. body: Platz, den man dabei braucht.
+const HAND_WALK := {"push": Vector3(0, 0, -0.42), "pull": Vector3(-0.16, 0, -0.36), "pace": 2.6, "close": 0.45, "tilt": 3.5, "look": 0.25,
+	"turn": 7.0, "body": Vector3(0.4, 1.6, 0.36)}
 const PALLET_JACK := {"price": 1500, "forward": 3.6, "reverse": 2.2, "acceleration": 2.4, "braking": 5.0,
-	"coasting": 2.6, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
+	"coasting": 2.1, "steer": 78.0, "steer_speed": 170.0, "grip": 3.4, "curve": 0.65}
 ## BT mit Quersitz: schwerer und ruhiger als die Ameise, trägt drei Paletten. Freigabe und Kachel: Planner.ITEMS.
 const LONG_JACK := {"price": 6000, "forward": 5.0, "reverse": 3.0, "acceleration": 1.5, "braking": 3.4,
-	"coasting": 2.2, "steer": 78.0, "steer_speed": 100.0, "grip": 3.4, "curve": 0.6}
+	"coasting": 2.1, "steer": 78.0, "steer_speed": 100.0, "grip": 3.4, "curve": 0.6}
 const FORKLIFT := {"price": 4000, "forward": 4.4, "reverse": 3.4, "acceleration": 1.9, "braking": 4.6,
 	"coasting": 1.3, "steer": 70.0, "steer_speed": 125.0, "grip": 2.9, "curve": 0.58}
 ## Der Einlagerer (Stower). speed in m/s, turn in Grad je Sekunde, beide ohne Ausbauten. rest: Sekunden zwischen zwei Paletten.
@@ -479,6 +509,69 @@ const AREAS := {
 	&"stapler": {"name": "Stapler", "words": "gabelstapler fahrzeug forklift vehicle"},
 	&"bt": {"name": "BT", "words": "quersitz niederhubwagen fahrzeug drei paletten rider truck vehicle"},
 }
+# --- Bereiche der Halle, Rollen und Löhne ---
+
+## Bereiche, die durch Investitionen dazukommen. Lage und Maße stehen in Areas. Gekauft wie ein Ausbau (game.buy_upgrade),
+## „Sonstige ab“ gehört zu Gang 1. Gleiche Felder wie UPGRADES, aber nicht im Ausbaubaum, sondern im Hallenplan.
+const ZONES := {
+	&"gang": {"name": "Gang", "base": 400, "growth": 30.0, "max": 2, "level": 1, "levels": [1, 9]},
+	&"obst": {"name": "Obst", "base": 1800, "growth": 1.0, "max": 1, "level": 3, "needs": {&"gang": 1}},
+	&"ladestation": {"name": "Ladestation", "base": 1200, "growth": 4.0, "max": 3, "level": 4},
+	&"presse": {"name": "Pappresse", "base": 4000, "growth": 1.0, "max": 1, "level": 6},
+	&"aktuell": {"name": "Aktuell", "base": 9000, "growth": 1.0, "max": 1, "level": 8, "needs": {&"obst": 1}},
+	&"kuehle": {"name": "Kühle", "base": 32000, "growth": 3.0, "max": 3, "level": 11, "needs": {&"gang": 2}},
+	&"rolltor": {"name": "Rolltor", "base": 20000, "growth": 1.0, "max": 1, "level": 12, "needs": {&"kuehle": 1}},
+}
+## Kühlware bringt so viel mal Verkaufspreis. Dafür ist der Kühlbereich-Spezialist der teuerste.
+const COOL_PAY := 1.5
+## Kühlware je Ausbaustufe der Kühle. Sie steht nicht in GOODS_LEVELS: Ohne Kühle gibt es sie nicht.
+const COOL_GOODS: Array[Array] = [[&"frischmilch", &"butter", &"kaese"], [&"joghurt", &"tiefkuehlpizza"], [&"eis"]]
+## Dieser Teil der Regalaufträge ist reine Kühlware, sobald es die Kühle gibt, und so gemischt.
+const COOL_SHARE := 0.3
+const COOL_STAGE := {"kinds": Vector2i(2, 3), "shapes": 1, "same": 6}
+## Aktionsware: Mit dem Bereich „Aktuell“ zahlt die heute gefragte Ware so viel mehr Zuschlag.
+const PROMO_PAY := 1.6
+## Die Pappresse macht aus dem Karton jeder leeren Palette so viel Anteil ihres Einkaufspreises zu Geld.
+const PRESS_PAY := 0.06
+
+## Rollen fürs Personal. base, growth, max, level: Einstellung wie bei einem Ausbau, je Rolle für sich gezählt.
+## share: Lohn je Arbeitstag als Anteil dessen, was eine Kraft mit Ameise bei voller Auslastung am Tag einbringt. So bleibt der
+## Lohn über das ganze Spiel gleich spürbar und nie ein Festbetrag, der am Anfang erdrückt und später egal ist.
+## pace: Tempo beim Kommissionieren gegenüber der Ameise, pallets: Paletten auf einmal.
+## „personal“ ist der Kommissionierer mit Ameise: So heißt er in alten Spielständen.
+const ROLES := {
+	&"kommi_hand": {"name": "Kommissionierer mit Hand-Ameise", "base": 400, "growth": 1.7, "max": 4, "level": 2, "share": 0.10, "pace": 0.6, "pallets": 1},
+	&"personal": {"name": "Kommissionierer mit Ameise", "base": 900, "growth": 1.9, "max": 8, "level": 3, "share": 0.20, "pace": 1.0, "pallets": 1},
+	&"kommi_doppel": {"name": "Kommissionierer mit Langer Ameise", "base": 9000, "growth": 1.9, "max": 6, "level": 8, "share": 0.32, "pace": 1.6, "pallets": 2},
+	&"fahrer_stapler": {"name": "Gabelstaplerfahrer", "base": 2500, "growth": 2.2, "max": 4, "level": 5, "share": 0.18, "pace": 0.0, "pallets": 1},
+	&"fahrer_bt": {"name": "BT-Fahrer", "base": 4000, "growth": 2.2, "max": 4, "level": 6, "needs": {&"gang": 1}, "share": 0.18, "pace": 0.0, "pallets": 3},
+	&"kuehl_profi": {"name": "Kühlbereich-Spezialist", "base": 30000, "growth": 2.0, "max": 4, "level": 11, "needs": {&"kuehle": 1}, "share": 0.40, "pace": 1.0, "pallets": 1},
+}
+## Wie viele Kommissionierer mit Ameise jede Stelle der Kette versorgen kann. self: was der Spieler nebenher schafft, solange
+## niemand dafür da ist. Die knappste Stelle bestimmt den Durchsatz, und jede ist einmal die knappste.
+const CHAIN := {
+	&"stapler": {"self": 2.0, &"fahrer_stapler": 3.0},
+	&"bt": {"self": 2.0, &"fahrer_bt": 4.0},
+	&"platz": {"self": 1.0, &"gang": 5.0, &"obst": 2.0, &"aktuell": 2.0},
+}
+## Einteilung des Personals (Staffing): je Rolle, wie die Oberfläche sie nennt, ihr Gerät und was sie übernehmen kann.
+## Die Reihenfolge der Aufgaben ist der Vorrang für Springer: Wer keine feste Aufgabe hat, hilft zuerst bei der ersten.
+const STAFF := {
+	&"kommi_hand": {"role": &"kommissionierer", "device": &"hand", "tasks": [&"packen"]},
+	&"personal": {"role": &"kommissionierer", "device": &"bt", "tasks": [&"packen"]},
+	&"kommi_doppel": {"role": &"kommissionierer", "device": &"lange_ameise", "tasks": [&"packen"]},
+	&"fahrer_stapler": {"role": &"stapler", "device": &"stapler", "tasks": [&"nachstellen", &"einlagern"]},
+	&"fahrer_bt": {"role": &"bt", "device": &"langer_bt", "tasks": [&"annahme", &"verladen"]},
+	&"kuehl_profi": {"role": &"kuehle", "device": &"bt", "tasks": [&"packen"]},
+}
+## Geräte fürs Personal: Wer eingestellt wird, bringt seines mit. Fehlt beim Umteilen eines dieser Art, kostet es so viel.
+const STAFF_GEAR := {&"hand": 300, &"bt": 1500, &"lange_ameise": 3000, &"langer_bt": 6000, &"stapler": 4000}
+## Tempo eines Packers, dem das Gerät fehlt, gegenüber dem Kommissionierer mit Ameise.
+const STAFF_ON_FOOT := 0.4
+
+## Der Lohn nimmt höchstens diesen Teil der Kasse. Der Rest ist erlassen: keine Schulden, niemand kündigt, keine Sackgasse.
+const WAGES_MOST := 0.3
+
 ## Ein Ausbau kostet base * growth^Stufe und wird ab der Lagerstufe `level` angeboten.
 ## needs: Vorgänger und ihre nötige Stufe, alle müssen erfüllt sein; am ersten hängt er im Baum.
 ## rival: Entweder-oder. Wer das eine hat, bekommt das andere erst am nächsten Standort. Steht bei beiden.
@@ -550,7 +643,7 @@ const UPGRADES := {
 			"words": "heben senken gabel hydraulik mast lift fork hydraulics"},
 	&"stapler_last": {"name": "Ruhige Last", "area": &"stapler", "base": 1500, "growth": 2.5, "max": 2, "level": 11, "needs": {&"stapler_tempo": 2},
 			"rival": &"stapler_kurve", "words": "schwer beladen palette heavy load loaded"},
-	&"stapler_kurve": {"name": "Wendiger Stapler", "area": &"stapler", "base": 1500, "growth": 2.5, "max": 2, "level": 11, "needs": {&"stapler_tempo": 2},
+	&"stapler_kurve": {"name": "Enge Wendung", "area": &"stapler", "base": 1500, "growth": 2.5, "max": 2, "level": 11, "needs": {&"stapler_tempo": 2},
 			"rival": &"stapler_last", "words": "kurven wendekreis lenken turning circle steer nimble"},
 	# BT
 	&"bt_tempo": {"name": "Flotter BT", "area": &"bt", "base": 1200, "growth": 2.0, "max": 3, "level": 10,
@@ -651,18 +744,20 @@ const CREW_WALL_DETOUR := 1.8
 const CREW_BLOCK_DETOUR := 40.0
 ## So viel länger als die Luftlinie ist ein Weg im Schnitt.
 const CREW_DETOUR := 1.25
-## Greifen oder Ablegen dauert so viele Sekunden, je nach Zeit.
-const CREW_HANDLES := Vector2(1.4, 7.0)
 ## So oft sucht man einen anderen Weg, bevor man sich mit dem Platz begnügt.
 const CREW_TRIES := 4
-## Dauert ein Auftrag so viel länger als gedacht, gilt er auch ohne die letzten Handgriffe.
-const CREW_LATE := 1.6
 ## Sekunden für hinlangen, anheben, absetzen, loslassen, nach Grip.Phase.
 const CREW_GRIP: Array[float] = [1.0, 0.45, 0.55, 0.6, 0.25]
 ## So weit auseinander (m) greifen die Hände höchstens.
 const CREW_SPAN := 0.62
 ## So nah (m) tritt man an eine Palette heran, von ihrem Rand.
 const CREW_BESIDE := 0.36
+## Bis zu dieser Höhe (m) nimmt man Ware von Hand, darüber braucht es den Stapler.
+const CREW_REACH := 0.5
+## Geübte gehen höchstens so viel schneller.
+const CREW_BRISK := 1.25
+## So lange überlegt jemand, wenn es nicht weitergeht (s).
+const CREW_THINKS := 1.0
 ## Auf- und Absteigen (s).
 const CREW_CLIMB := 0.6
 ## Fahren: pace = Teil des Höchsttempos, turn = Grad/s, ahead = so weit voraus (m) zielt man in die Kurve, patience = Sekunden

@@ -434,7 +434,8 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 	_rig.palms_inward = vehicle == null
 	if _cup:
 		_cup.hide()
-	_rig.on_floor = vehicle == null
+	var led := vehicle as HandJack
+	_rig.on_floor = vehicle == null or led != null
 	_rig.low = maxf(low, stoop if not first_person else 0.0) if vehicle == null else 0.0
 	_rig.flat = flat
 	_rig.at_ease = vehicle == null and low <= 0.0 and speed < 0.1 and not carrying and not has_break and _cheer <= 0.0
@@ -442,6 +443,9 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 		_rig.hands = vehicle.hands
 		_rig.feet = vehicle.feet
 		_rig.lean = vehicle.lean
+		if led and absf(led.steps_pace) > 0.12:
+			clip = "worker/walk"
+			pace = led.steps_pace / float(_player.get_animation(clip).get_meta("speed"))
 		if vehicle.hip.is_finite():
 			clip = "worker/sit"
 			_rig.hip = (vehicle.hip - vehicle.seat).rotated(Vector3.UP, -vehicle.seat_turn)
@@ -476,7 +480,7 @@ func update(vehicle: Vehicle, speed: float, carrying: bool, look: float, first_p
 			if absf(vehicle.speed) > 0.15 and not first_person:
 				_rig.look = 1.1 * signf(vehicle.speed)
 			_rig.twist = _rig.look * 0.3
-		elif vehicle.speed < -0.15 and not first_person and vehicle.has_fork:
+		elif vehicle.speed < -0.15 and not first_person and vehicle.has_fork and led == null:
 			# Schulterblick nach hinten
 			_rig.look = -1.1
 			_rig.twist = -0.55

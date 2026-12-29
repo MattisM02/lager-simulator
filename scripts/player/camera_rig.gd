@@ -304,8 +304,9 @@ func _enter_plan(target: float) -> void:
 func focus_near(at: Vector3) -> Vector3:
 	var result := Vector3(at.x, 0, at.z)
 	# Nicht zu nah an die Außenwand, sonst zeigt das halbe Bild nur den leeren Hof.
-	if room.has_area() and room.has_point(Vector2(at.x, at.z)):
-		var middle := room.grow_individual(-minf(9.0, room.size.x / 2.0), -minf(6.0, room.size.y / 2.0), -minf(9.0, room.size.x / 2.0), -minf(14.0, room.size.y / 2.0))
+	var area := used if used.has_point(Vector2(at.x, at.z)) else room
+	if area.has_area() and area.has_point(Vector2(at.x, at.z)):
+		var middle := area.grow_individual(-minf(9.0, area.size.x / 2.0), -minf(6.0, area.size.y / 2.0), -minf(9.0, area.size.x / 2.0), -minf(14.0, area.size.y / 2.0))
 		result.x = clampf(result.x, middle.position.x, middle.end.x)
 		result.z = clampf(result.z, middle.position.y, middle.end.y)
 	return result

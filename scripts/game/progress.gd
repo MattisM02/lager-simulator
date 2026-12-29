@@ -133,6 +133,8 @@ var sold := {}
 var practice := {}
 ## Bestes eigenes Tempo in Sekunden je Kiste, 0 = noch keine Zeit gemessen. Gilt bis zum Umzug.
 var pace := 0.0
+## So viele Sekunden braucht der Spieler zuletzt für eine eigene Palette. 0 = noch keine gepackt.
+var pallet_time := 0.0
 var streak := 0
 var streak_left := 0.0
 ## Index des laufenden Ziels.
@@ -157,13 +159,13 @@ func count(id: StringName) -> int:
 
 func is_unlocked(id: StringName) -> bool:
 	# Mitgebrachtes lässt sich gleich weiter ausbauen, außer jede Stufe hat ihre eigene Lagerstufe.
-	return (level >= needed(id) or count(id) > 0 and (is_maxed(id) or not UPGRADES[id].has("levels"))) and missing(id).is_empty() and blocked_by(id) == &""
+	return (level >= needed(id) or count(id) > 0 and (is_maxed(id) or not entry(id).has("levels"))) and missing(id).is_empty() and blocked_by(id) == &""
 
 
 ## Vorgänger, die noch fehlen. Was man schon hat, darf man immer weiter ausbauen.
 func missing(id: StringName) -> Array[StringName]:
 	var result: Array[StringName] = []
-	var needs: Dictionary = UPGRADES[id].get("needs", {})
+	var needs: Dictionary = entry(id).get("needs", {})
 	if count(id) == 0:
 		result.assign(needs.keys().filter(func(before: StringName) -> bool: return count(before) < int(needs[before])))
 	return result
@@ -177,17 +179,17 @@ func blocked_by(id: StringName) -> StringName:
 
 ## Das andere von „eins von beiden“, sonst leer.
 func rival(id: StringName) -> StringName:
-	return UPGRADES[id].get("rival", &"") if rivals else &""
+	return entry(id).get("rival", &"") if rivals else &""
 
 
 ## Ab welcher Lagerstufe es den nächsten Schritt gibt.
 func needed(id: StringName) -> int:
-	var levels: Array = UPGRADES[id].get("levels", [UPGRADES[id].level])
+	var levels: Array = entry(id).get("levels", [entry(id).level])
 	return levels[mini(count(id), levels.size() - 1)]
 
 
 func is_maxed(id: StringName) -> bool:
-	return count(id) >= int(UPGRADES[id].max)
+	return count(id) >= int(entry(id).max)
 
 
 ## Freigeschaltet und noch nicht voll ausgebaut.
@@ -221,11 +223,54 @@ func cheapest() -> StringName:
 
 
 func price(id: StringName) -> int:
-	if UPGRADES[id].has("prices"):
-		var prices: Array = UPGRADES[id].prices
+	if entry(id).has("prices"):
+		var prices: Array = entry(id).prices
 		return prices[mini(count(id), prices.size() - 1)]
-	var exact := float(UPGRADES[id].base) * pow(UPGRADES[id].growth, count(id))
+	var exact := float(entry(id).base) * pow(entry(id).growth, count(id))
 	return roundi(exact / 10.0) * 10
+
+
+## Eintrag eines Ausbaus, eines Bereichs der Halle oder einer Rolle: Alle drei werden gleich gekauft.
+static func entry(id: StringName) -> Dictionary:
+	return UPGRADES[id] if UPGRADES.has(id) else Balance.ZONES[id] if Balance.ZONES.has(id) else Balance.ROLES[id]
+
+
+static func is_known(id: StringName) -> bool:
+	return UPGRADES.has(id) or Balance.ZONES.has(id) or Balance.ROLES.has(id)
+
+
+## Was jede Stelle der Kette schafft, gemessen in Kommissionierern mit Ameise: packen, stapler, bt, platz, kunden.
+func chain() -> Dictionary:
+	var result := {&"packen": _crew_pace(count(&"personal")), &"kunden": work_time() / order_interval()}
+	for role: StringName in [&"kommi_hand", &"kommi_doppel", &"kuehl_profi"]:
+		result[&"packen"] += Balance.ROLES[role].pace * count(role)
+	for link: StringName in Balance.CHAIN:
+		result[link] = 0.0
+		for id: Variant in Balance.CHAIN[link]:
+			result[link] += Balance.CHAIN[link][id] * (1.0 if id is String else float(count(id)))
+	return result
+
+
+## Die knappste Stelle der Kette.
+func bottleneck() -> StringName:
+	var links := chain()
+	return links.keys().reduce(func(least: StringName, link: StringName) -> StringName: return link if links[link] < links[least] else least)
+
+
+## Lohn einer Kraft je Arbeitstag. Er wächst mit dem, was sie einbringen kann, nicht mit dem, was sie gerade einbringt.
+func wage(role: StringName) -> int:
+	var day := Balance.DAY_LENGTH / work_time() * USUAL_PROFIT * income_factor() * _known()
+	return maxi(roundi(day * Balance.ROLES[role].share), 1)
+
+
+## Löhne aller Eingestellten für einen ganzen Arbeitstag.
+func wages() -> int:
+	return Balance.ROLES.keys().reduce(func(sum: int, role: StringName) -> int: return sum + (wage(role) * count(role) if count(role) else 0), 0)
+
+
+## Was davon wirklich abgeht: höchstens ein fester Teil der Kasse, nie Schulden. part: Anteil des Tages, der gearbeitet wurde.
+func wages_due(money: int, part := 1.0) -> int:
+	return mini(roundi(wages() * clampf(part, 0.0, 1.0)), floori(maxi(money, 0) * Balance.WAGES_MOST))
 
 
 ## Was ein Ausbau auf einer Stufe bewirkt, für die Karte: "heute" und "danach".
@@ -568,6 +613,8 @@ func note_time(crates: int, seconds: float) -> void:
 	var now := seconds / (crates + WAY_CRATES)
 	if seconds >= 0.0 and (pace == 0.0 or now < pace):
 		pace = now
+	if seconds > 0.0:
+		pallet_time = lerpf(pallet_time, seconds, Balance.PALLET_TIME_LEARNS) if pallet_time > 0.0 else seconds
 
 
 ## Vor dem Auszahlen: verlängert die Serie, damit ihr Zuschlag schon für diesen Auftrag gilt.
@@ -637,6 +684,7 @@ func move() -> void:
 	xp = 0
 	# Ohne die Ausbauten wäre die alte Bestzeit nicht zu schlagen.
 	pace = 0.0
+	pallet_time = 0.0
 	owned.clear()
 	for item in luggage(stars):
 		owned[item.id] = item.count
@@ -816,8 +864,8 @@ func _is_tier_due(id: StringName) -> bool:
 
 
 func to_save() -> Dictionary:
-	return {"pack": Repack.NOW, "level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
-		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "skill": skill.duplicate(), "practice": practice.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "star_earned": star_earned, "learned": learned.duplicate(), "variety": variety.to_save()}
+	return {"pack": Repack.NOW, "zones": true, "level": level, "xp": xp, "owned": owned.duplicate(), "stats": stats.duplicate(), "goal": goal, "postponed": _postponed.duplicate(), "task": _task, "task_from": _task_from,
+		"fresh": fresh, "fresh_from": _fresh_from.duplicate(), "site": site, "stars": stars, "pace": pace, "pallet_time": pallet_time, "skill": skill.duplicate(), "practice": practice.duplicate(), "sold": sold.duplicate(), "site_earned": site_earned, "star_earned": star_earned, "learned": learned.duplicate(), "variety": variety.to_save()}
 
 
 func from_save(data: Dictionary) -> void:
@@ -833,6 +881,7 @@ func from_save(data: Dictionary) -> void:
 	site = data.get("site", 0)
 	stars = data.get("stars", 0)
 	pace = data.get("pace", 0.0)
+	pallet_time = data.get("pallet_time", 0.0)
 	skill.assign(data.get("skill", []))
 	sold = data.get("sold", {}).duplicate()
 	practice = data.get("practice", {}).duplicate()
@@ -845,10 +894,14 @@ func from_save(data: Dictionary) -> void:
 			site_earned = maxi(site_earned, ceili(_star_cost(due)))
 	owned.clear()
 	for id: StringName in data.get("owned", {}):
-		if UPGRADES.has(id):
-			owned[id] = clampi(maxi(data.owned[id], count(id)), 0, UPGRADES[id].max)
+		if is_known(id):
+			owned[id] = clampi(maxi(data.owned[id], count(id)), 0, entry(id).max)
 		for heir: StringName in Balance.OLD_UPGRADES.get(id, [[]])[0]:
 			owned[heir] = clampi(maxi(ceili(data.owned[id] / float(Balance.OLD_UPGRADES[id][1])), count(heir)), 0, UPGRADES[heir].max)
+	if data.has("owned") and not data.get("zones", false):
+		# Vor den Bereichen gab es Regale, Obst und Freifläche von Anfang an.
+		for id: StringName in [&"gang", &"obst", &"ladestation"]:
+			owned[id] = maxi(count(id), 1)
 	stats.merge(data.get("stats", {}), true)
 	if Repack.is_old(data):
 		_repack()

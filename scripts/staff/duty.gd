@@ -25,6 +25,8 @@ var steps: Array[Array] = []
 var at := 0
 ## Leer, solange er läuft, danach einer der Gründe oben.
 var reason := &""
+## Bleibt am Ende auf dem Fahrzeug, weil gleich der nächste Auftrag damit kommt.
+var stays := false
 
 
 func _init(what := &"", whom: Variant = null) -> void:

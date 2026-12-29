@@ -1,7 +1,7 @@
 class_name CrewMember
 extends Node3D
-## Eine Arbeitskraft: geht mit eigenem Körper zu jedem Halt ihres Auftrags, siehe Gait, und packt dort. Der Auftrag kommt
-## nur so weit voran, wie sie wirklich ist, siehe most_done().
+## Eine Arbeitskraft: geht mit eigenem Körper, siehe Gait, und führt aus, was ihr Auftrag sagt, siehe Duty und Errand. Was sie
+## packt, entscheidet Picking.
 
 ## Ein Auftrag ist zu Ende; reason siehe Duty.
 signal duty_ended(duty: Duty, reason: StringName)
@@ -30,19 +30,14 @@ var level := 1
 var outfit := {}
 ## Die Palette, die gerade an der Rampe gepackt wird, und was am Ende darauf stehen soll.
 var pallet: Pallet
-var goods: Array[StringName] = []
+## Wie sie den laufenden Auftrag packt.
+var picking: Picking
+## Das eigene Gerät und wo es steht, wenn es niemand braucht.
+var jack: Vehicle
+var home := Vector3.ZERO
+## Erfahrung und Schulung: So viel flotter als am ersten Tag.
+var skill := 1.0
 
-## Halte des Auftrags: [Ort, Blickpunkt, Kisten danach in der Hand, Ware, Kisten danach auf der Palette]
-var _stops := []
-var _stop := 0
-## Hält hier noch so lange, und so lange insgesamt.
-var _busy := 0.0
-var _busy_for := 0.0
-## Sekunden am Auftrag, und wie viele dafür da waren.
-var _spent := 0.0
-var _given := 1.0
-var _held := 0
-var _good := &""
 var gait: Gait
 ## Der laufende Auftrag und wie sie ihn ausführt.
 var duty: Duty
@@ -66,7 +61,6 @@ var _avatar := Avatar.new()
 ## So viele Kisten trägt man vom Personal zu sehen.
 const HANDFUL := Balance.GRIP_CRATES
 var _far_shadow := FarShadow.new(self)
-var _hands: Array[MeshInstance3D] = []
 ## Wohin man in der Pause schaut.
 var rest_look := Vector3.INF
 ## Dorthin wendet sich in der Besprechung der Kopf. Unendlich heißt geradeaus.
@@ -110,11 +104,6 @@ func _ready() -> void:
 	add_child(_avatar)
 	grip = Grip.new(self, _avatar)
 	errand = Errand.new(self)
-	for i in HANDFUL:
-		var crate := MeshInstance3D.new()
-		crate.visible = false
-		add_child(crate)
-		_hands.append(crate)
 	tag = make_tag(self, Vector3(0, 2.35, 0))
 	_spur = make_tag(self, Vector3(0, 2.12, 0))
 	badge = make_tag(self, Vector3(0, 2.14, 0))
@@ -137,28 +126,12 @@ func _ready() -> void:
 	_spur.hide()
 
 
-## stops: siehe _stops. seconds: so lange dauert der ganze Auftrag.
-func start(task: Order, stops: Array, seconds: float) -> void:
-	order = task
-	_stops = stops
-	_stop = 0
-	_busy = 0.0
-	_held = 0
-	_spent = 0.0
-	_given = maxf(seconds * (1.0 - task.work), 1.0)
-	_late = false
-	_in_meeting = false
-	wants = _stops[0][0]
-
-
 ## Gibt ihr einen Auftrag. Der laufende endet als abgelöst; der neue beginnt, sobald sie die Hände frei hat.
 func give(task: Duty) -> void:
 	drop_duty()
 	if duty:
 		_next_duty = task
 		return
-	_stops = []
-	_held = 0
 	_wait = 0.0
 	_late = false
 	_in_meeting = false
@@ -192,14 +165,6 @@ func reach_for(arms: Array[Dictionary], stoop: float) -> void:
 	_avatar.stoop = stoop
 
 
-## Weiter als bis hier darf der Auftrag noch nicht sein: Er richtet sich nach dem, was wirklich getan ist. Wer lange
-## festhängt, hält niemanden auf.
-func most_done() -> float:
-	if _stop >= _stops.size() or _spent > _given * Balance.CREW_LATE:
-		return 1.0
-	return 0.97
-
-
 ## Blickrichtung um die Hochachse.
 func heading() -> float:
 	return gait.yaw
@@ -209,11 +174,12 @@ func heading() -> float:
 func rest(to: Vector3, wait := 0.0) -> void:
 	if errand.is_busy():
 		return
+	if errand.rides():
+		give(Duty.new().dismount())
+		return
 	order = null
 	_wait = wait
 	_late = false
-	_stops = []
-	_held = 0
 	gait.stop()
 	_goal = to
 	wants = to
@@ -283,7 +249,7 @@ func is_on_the_way() -> bool:
 
 ## Was man in den Händen trägt, sonst leer.
 func held_good() -> StringName:
-	return grip.goods[0] if grip.goods else _good if _held else &""
+	return grip.goods[0] if grip.goods else &""
 
 
 func is_resting() -> bool:
@@ -338,37 +304,11 @@ func pace() -> float:
 	return BOOST_PACE if boost > 0.0 else 1.0
 
 
-var _whole: Stack
-var _whole_of: Order
-var _reached := 0
-
-
-## Füllt die eigene Palette bis zu so vielen Kisten auf.
-func pack(count: int) -> void:
-	if order and order.is_stacked():
-		# Regalware steht am Ende so da, wie ein ordentlicher Packer sie stapelt; hier wächst sie Griff für Griff.
-		if _whole_of != order:
-			_whole_of = order
-			_whole = Stack.pack(order.lines)
-			_reached = 0
-		if count > _reached:
-			_reached = count
-			pallet.show_part(_whole, count)
-		return
-	while pallet.crates.size() < count - 1:
-		pallet.crates.append(goods[pallet.crates.size()])
-	if pallet.crates.size() < count:
-		pallet.add_crate(goods[pallet.crates.size()])
-
-
 func work(delta: float) -> void:
 	boost = maxf(boost - delta, 0.0)
 	_boost_rest = maxf(_boost_rest - delta, 0.0)
 	_alarmed = maxf(_alarmed - delta, 0.0)
 	_wait -= delta
-	if order:
-		_spent += delta * pace()
-		_do_stop(delta)
 	var before := position
 	errand.step(delta)
 	if errand.rides():
@@ -384,21 +324,28 @@ func work(delta: float) -> void:
 		Noises.play(self, Noises.step_at(global_position), global_position, -6.0, 0.96)
 	if errand.reaches():
 		pass
-	elif errand.is_busy() or grip.uses_hands():
-		grip.step(delta, errand.haste())
 	else:
-		_show_hands()
+		grip.step(delta, errand.haste())
 	_far_shadow.update()
 	# In der Besprechung steht jeder in seiner Haltung da, ohne Becher vor dem Gesicht.
 	_avatar.has_break = is_resting() and not _in_meeting
 	# Wer sich auf der Stelle dreht, setzt dabei die Füße um.
 	var strides := maxf(_speed, absf(gait.spin()) * 0.22)
-	_avatar.update(null, minf(strides / scale.x, 5.0), _held > 0 or grip.uses_hands() or errand.reaches(), _head_turn(delta) if _in_meeting else 0.0, false)
+	_avatar.update(null, minf(strides / scale.x, 5.0), grip.uses_hands() or errand.reaches(), _head_turn(delta) if _in_meeting else 0.0, false)
 
 
 ## Auf dem Fahrzeug: Sie sitzt oder steht, wo es sie hinträgt.
 func _ride(_delta: float) -> void:
 	var vehicle := errand.drive.vehicle
+	if vehicle is HandJack:
+		global_position = vehicle.to_global(vehicle.seat)
+		rotation.y = vehicle.global_rotation.y + vehicle.walker_turn
+		gait.yaw = rotation.y
+		_far_shadow.update()
+		_avatar.has_break = false
+		_avatar.stoop = 0.0
+		_avatar.update(vehicle, 0.0, false, 0.0, false)
+		return
 	var seat := vehicle.body.global_transform * Transform3D(Basis(Vector3.UP, vehicle.seat_turn), vehicle.seat)
 	global_transform = Transform3D(seat.basis.orthonormalized() * Basis.from_scale(Vector3.ONE * _size), seat.origin)
 	gait.yaw = vehicle.rotation.y
@@ -409,57 +356,11 @@ func _ride(_delta: float) -> void:
 	_avatar.update(vehicle, 0.0, false, 0.0, false)
 
 
-## Am Halt angekommen: hinstellen, in der Mitte der Zeit greifen oder ablegen, dann weiter.
-func _do_stop(delta: float) -> void:
-	if _stop >= _stops.size() or wants.is_finite() or not gait.is_there():
-		return
-	var stop: Array = _stops[_stop]
-	if _busy <= 0.0:
-		_busy_for = _time_here()
-		_busy = _busy_for
-	var before := _busy
-	_busy -= delta
-	if before > _busy_for / 2 and _busy <= _busy_for / 2:
-		_held = stop[2]
-		_good = stop[3]
-		if pallet and stop[4] > pallet.crates.size():
-			pack(stop[4])
-			Noises.play(self, &"crate_put", pallet.global_position + Vector3.UP * 0.6, -3.0)
-	if _busy <= 0.0:
-		_busy = 0.0
-		_stop += 1
-		if _stop < _stops.size():
-			wants = _stops[_stop][0]
-
-
-## Was neben dem Gehen an Zeit bleibt, verteilt sich auf die Halte.
-func _time_here() -> float:
-	var left := _stops.size() - _stop
-	var length := 0.0
-	for i in range(_stop + 1, _stops.size()):
-		length += (_stops[i - 1][0] as Vector3).distance_to(_stops[i][0]) * Balance.CREW_DETOUR
-	return clampf((_time_left() - length / Balance.CREW_WALK) / left, Balance.CREW_HANDLES.x, Balance.CREW_HANDLES.y)
-
-
-## Gemütlich, wenn Zeit ist, sonst so zügig, wie es sein muss.
-## Sekunden, die für den Rest des Auftrags bleiben.
-func _time_left() -> float:
-	return (_given - _spent) / pace()
-
-
 func _pace_now() -> float:
-	var usual := Balance.CREW_WALK * _own_pace * (Balance.CREW_LADEN if _held else 1.0)
+	var usual := Balance.CREW_WALK * _own_pace * (Balance.CREW_LADEN if grip.goods else 1.0)
 	if errand.is_busy():
-		return usual * (0.94 if grip.goods else 1.0) * errand.haste()
-	if order == null:
-		return Balance.CREW_HURRY if _late else usual
-	if _stop >= _stops.size():
-		return usual
-	var length := gait.left_to_go()
-	for i in range(_stop + 1, _stops.size()):
-		length += (_stops[i - 1][0] as Vector3).distance_to(_stops[i][0]) * Balance.CREW_DETOUR
-	var time := _time_left() - Balance.CREW_HANDLES.x * (_stops.size() - _stop)
-	return clampf(length / maxf(time, 0.1), usual, maxf(usual, Balance.CREW_HURRY * (Balance.CREW_LADEN if _held else 1.0)))
+		return usual * minf(errand.haste(), Balance.CREW_BRISK)
+	return Balance.CREW_HURRY if _late else usual
 
 
 func _looks_at() -> Vector3:
@@ -467,10 +368,6 @@ func _looks_at() -> Vector3:
 		return _alarm
 	if errand.is_busy():
 		return errand.look
-	if order and _stop < _stops.size():
-		return _stops[_stop][1]
-	if order and pallet:
-		return pallet.position
 	return rest_look
 
 
@@ -481,28 +378,6 @@ func _give_up_if_stuck() -> void:
 	var far := position.distance_to(gait.way[-1])
 	if far < 1.3 or gait.blocked > Balance.CREW_TRIES * 2:
 		gait.stop()
-
-
-func _show_hands() -> void:
-	var carried: Array[StringName] = []
-	for i in mini(_held, _hands.size()):
-		carried.append(_good)
-	var pose := HoldPose.of(carried)
-	_avatar.hugs = carried and Goods.is_pack(_good)
-	_avatar.strain = move_toward(_avatar.strain, pose.lean if carried else 0.0, get_physics_process_delta_time() * 0.4)
-	for i in _hands.size():
-		_hands[i].visible = i < _held
-	if carried.is_empty():
-		return
-	var places := HoldPose.places(carried, pose)
-	for i in carried.size():
-		_hands[i].mesh = Goods.crate_mesh(_good)
-		_hands[i].transform = places[i].translated(Vector3.UP * pose.height)
-	var rests := HoldPose.hands(pose, HoldPose.box(carried, pose))
-	for rest in rests:
-		if rest:
-			rest.at = (rest.at as Transform3D).translated(Vector3.UP * pose.height)
-	_avatar.hold(rests)
 
 
 ## Kopfdrehung zu dem, dem man zuhört.

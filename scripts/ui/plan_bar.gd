@@ -417,6 +417,8 @@ func _init(game: Game, pictures: Pictures) -> void:
 
 	var vehicles := _shelf("Fahrzeuge")
 	for item: StringName in Planner.ITEMS:
+		if Planner.ITEMS[item].get("given", false):
+			continue
 		if not Planner.STORES.has(item):
 			_tool(vehicles, item, pictures.of(planner.model(item), side), planner)
 

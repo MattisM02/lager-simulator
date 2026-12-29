@@ -405,7 +405,8 @@ func test_delivery_long_jack_carries_three_pallets() -> void:
 	var outer := jack.loads()[2]
 	for i in 2:
 		var slot := rack.slot_transform(free[i]).origin
-		_put(jack, Vector3(slot.x, 0, slot.z - jack.load_z - jack.reach), 0.0)
+		# Die Palette steht über dem Fach, nicht die Gabelspitze.
+		_put(jack, Vector3(slot.x, 0, slot.z - jack.loads()[-1].position.z), 0.0)
 		await physics_frames(3)
 		check(_player.prompt().begins_with("F  Einlagern"), "Am Regal: %s" % _player.prompt())
 		await _hold([KEY_F], 10)
@@ -469,6 +470,8 @@ func test_forklift_stores_delivery_in_top_level() -> void:
 	check(_player.prompt().contains("Einlagern"), "kein Regalfach angeboten: '%s' bei %s" % [_player.prompt(), lift.global_position - slot])
 	await _hold([KEY_F], 10)
 	check(rack.slots[7] == pallet, "Palette steht nicht im Regal")
+	# Das letzte Stück rutscht sie.
+	await physics_frames(25)
 	check(pallet.global_position.distance_to(slot) < 0.01, "Palette sitzt schief")
 
 
@@ -1311,9 +1314,11 @@ func test_plan_warns_of_tight_aisles() -> void:
 	check(planner.place(&"regal", first, 0.0), "Erstes Regal geht nicht")
 	check(planner.tight_for(&"regal", first + Vector3(0, 0, 1.2), 0.0) == &"", "Rücken an Rücken ist nicht eng")
 	check(planner.place(&"regal", first + Vector3(0, 0, 1.2), 0.0), "Zweites Regal geht nicht")
-	check(planner.tight_for(&"regal", first + Vector3(0, 0, 1.2 + 1.1 + 3.6), 0.0) == &"", "3,6 m sind breit genug")
-	var close := first + Vector3(0, 0, 1.2 + 1.1 + 2.5)
-	check(planner.tight_for(&"regal", close, 0.0) == &"regal", "2,5 m sind zu eng für den Nachbarn")
+	# Zwischen zwei Regalreihen passen vier Ameisen nebeneinander.
+	check(is_equal_approx(Balance.RACK_AISLE, 4.8), "Gang ist %.2f m breit" % Balance.RACK_AISLE)
+	check(planner.tight_for(&"regal", first + Vector3(0, 0, 1.2 + 1.1 + Balance.RACK_AISLE + 0.1), 0.0) == &"", "Vier Ameisen breit ist breit genug")
+	var close := first + Vector3(0, 0, 1.2 + 1.1 + 3.6)
+	check(planner.tight_for(&"regal", close, 0.0) == &"regal", "3,6 m sind zu eng für den Nachbarn")
 	check(planner.tight_for(&"boden", first + Vector3(6, 0, 0), 0.0) == &"", "Daneben stört nichts")
 	# Am Zeiger stehen höchstens zwei Zeilen, die Warnung oben.
 	planner._advise("+9 Plätze", &"regal", close, 0.0)
@@ -2075,6 +2080,7 @@ func test_plan_names_the_bottleneck() -> void:
 	var hud: Hud = _game.get_node("Hud")
 	var row := hud._plan.report_row()
 	_player.rig.toggle_plan()
+	hud._help_full = true
 	await _frames(120)
 	var progress := _game.progress
 	progress.level = 5
@@ -2149,8 +2155,12 @@ func test_plan_help_button_solves_the_problem() -> void:
 	order.lines = {&"nektarinen": 900}
 	_game._reserved.clear()
 	await _frames(20)
+	hud._help_full = true
+	await _frames(20)
 	check(row._advice.get_theme_font("font").get_string_size(row._advice.text, HORIZONTAL_ALIGNMENT_LEFT, -1, Ui.BODY).x <= row._advice.size.x,
 			"Lage ist abgeschnitten: %s" % row._advice.text)
+	hud._help_full = false
+	await _frames(20)
 	check(row._help.get_global_rect() == place and hud._plan.get_global_rect() == bar, "Leiste verschiebt sich")
 	order.lines = {&"aepfel": 1}
 	await _frames(20)
@@ -3797,6 +3807,9 @@ func _start(shelves := false) -> void:
 
 
 func _vehicle(title: String) -> Vehicle:
+	if title == "Gabelstapler":
+		# Im neuen Spiel kommt er erst mit Gang 1.
+		_game.lend_forklift()
 	return get_tree().get_nodes_in_group("vehicles").filter(func(v: Vehicle) -> bool: return v.title == title)[0]
 
 
@@ -5755,6 +5768,7 @@ func test_hud_orders_fit_their_panel() -> void:
 	while _game.orders.size() < Game.MAX_ORDERS:
 		_game.orders.append(Order.random(_game.orders.size() + 1, _game.rng))
 	for order: Order in _game.orders:
+		order.job = null
 		for good: StringName in Goods.CATALOG:
 			order.lines[good] = 5
 	await _frames(12)
@@ -5762,11 +5776,13 @@ func test_hud_orders_fit_their_panel() -> void:
 	check(cards.size() == _game.orders.size(), "Aufträge unvollständig: %d Karten" % cards.size())
 	for card in cards:
 		var text := texts_of(card)
-		# Nur der nächste ist groß, die übrigen sind Zeilen mit Bild und Zahl.
+		# Nur der nächste ist groß und zeigt Waren, die übrigen sagen, wie viel Arbeit kommt.
 		check(card._slim == (card != cards[0]), "Auftrag #%d hat die falsche Größe" % card.number)
+		if card != cards[0]:
+			check(card._load.visible and card._packs.text == str(Goods.CATALOG.size() * 5), "Kommender Auftrag zeigt seinen Umfang nicht: %s" % text)
+			continue
 		for good: StringName in Goods.CATALOG:
-			check(("5× %s" % Goods.title(good) if card == cards[0] else "5") in text, "Auftrag ohne %s: %s" % [good, text])
-		check(card._slim == false or card._minis.filter(func(mini: Control) -> bool: return mini.visible).size() == Goods.CATALOG.size(), "Zeile ohne alle Waren")
+			check("5× %s" % Goods.title(good) in text, "Auftrag ohne %s: %s" % [good, text])
 	check_fits(hud._orders)
 	check(is_equal_approx(hud._orders.size.x, OrderCards.WIDTH), "Aufträge zu breit: %d" % hud._orders.size.x)
 	check(hud._orders.get_global_rect().end.y < hud._gauge.get_global_rect().position.y,
@@ -7218,6 +7234,11 @@ func test_hud_shop_shows_milestones_in_place() -> void:
 	await _frames(20)
 	var window := hud._shop._window.get_global_rect()
 	var tabs := hud._shop._tabs.map(func(tab: Button) -> Rect2: return tab.get_global_rect())
+	# Davor liegen Halle und Personal.
+	_tap(KEY_TAB)
+	await _frames(3)
+	_tap(KEY_TAB)
+	await _frames(3)
 	_tap(KEY_TAB)
 	await _frames(20)
 	check(hud._shop._milestones.visible, "Tab öffnet die Meilensteine nicht")
