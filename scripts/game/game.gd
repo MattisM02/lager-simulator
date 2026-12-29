@@ -1261,7 +1261,7 @@ func _think_ahead() -> void:
 	if _ahead.wants_more(sure):
 		var listed := _listed_packs()
 		if listed:
-			_ahead.start(_order_count + 1, listed, _packs_there(stock()), randi(), sure)
+			_ahead.start(_order_count + 1, listed, _packs_there(stock()), rng.randi(), sure)
 
 
 ## Regalware, von der genug für einen Auftrag da ist.
