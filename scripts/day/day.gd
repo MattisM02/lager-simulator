@@ -248,6 +248,8 @@ func _skip(delta: float) -> void:
 	if phase == Phase.EVENING:
 		_go_home(rides)
 		return
+	# Noch steht man draußen: Bis zum Schnitt kommen auch die anderen an.
+	_game.crew.call_together()
 	# Die Ansage selbst macht man immer; mit zweimal Bestätigen ist sie fertig.
 	if phase == Phase.MORNING:
 		changed = true

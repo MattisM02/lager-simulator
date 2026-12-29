@@ -2357,11 +2357,15 @@ func from_save(data: Dictionary) -> void:
 			order.rare = entry[7]
 			order.rare_tier = clampi(entry[8], 0, Rarities.MEDALS.size() - 1)
 		orders.append(order)
-	for entry: Array in data.racks:
-		# Ältere Spielstände kennen das Alter der Regale nicht, dort sind alle gebraucht.
-		_fill_store(add_store(&"regal", entry[0].origin, entry[0].basis.get_euler().y, entry[2] if entry.size() > 2 else RackWear.USED), entry[1])
-	for entry: Array in data.get("floors", []):
-		_fill_store(add_store(&"boden", entry[0].origin, entry[0].basis.get_euler().y), entry[1])
+	var in_the_way := []
+	for entry: Array in data.racks.map(func(rack: Array) -> Array: return [&"regal"] + rack) + data.get("floors", []).map(func(row: Array) -> Array: return [&"boden"] + row):
+		if _in_boss_office(entry[1]):
+			in_the_way.append(entry)
+		else:
+			_load_store(entry, entry[1].origin)
+	# Wo in älteren Spielständen etwas auf dem Platz des Chefbüros steht, rückt es samt Ware auf den nächsten freien.
+	for entry: Array in in_the_way:
+		_load_store(entry, ($Planner as Planner).nearest_free(entry[0], entry[1].origin, entry[1].basis.get_euler().y))
 	hall.keep_aside(get_tree().get_nodes_in_group("stores").all(
 			func(store: Store) -> bool: return not Planner.area_of(store).intersects(Hall.ASIDE_AREA)))
 	for entry: Array in data.pallets:
@@ -2428,6 +2432,16 @@ func from_save(data: Dictionary) -> void:
 	get_tree().call_group("litter", "tidy")
 	if old or not data.has("fallen"):
 		_move_in(old, data.has("fallen"))
+
+
+func _in_boss_office(place: Transform3D) -> bool:
+	var size := (place.basis * Vector3(Store.LENGTH, 0, 1.2)).abs()
+	return Hall.BOSS_OFFICE.intersects(Rect2(place.origin.x - size.x / 2, place.origin.z - size.z / 2, size.x, size.z))
+
+
+## entry: Art, Lage, Fächer, Abnutzung. Ältere Spielstände kennen das Alter der Regale nicht, dort sind alle gebraucht.
+func _load_store(entry: Array, at: Vector3) -> void:
+	_fill_store(add_store(entry[0], at, entry[1].basis.get_euler().y, entry[3] if entry.size() > 3 else RackWear.USED), entry[2])
 
 
 func _fill_store(store: Store, slots: Array) -> void:
