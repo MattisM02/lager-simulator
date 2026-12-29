@@ -3354,6 +3354,41 @@ func test_whole_big_jack_is_louder_and_deeper_than_the_small_one() -> void:
 	check(not big.sounds.motor.playing, "Abgestellt brummt der BT weiter")
 
 
+func test_whole_pushed_pallet_scrapes_empty_and_drags_full_then_falls_silent() -> void:
+	await _start()
+	for many: int in [0, Pallet.MAX_CRATES]:
+		var pallet := Pallet.create(&"aepfel", many) if many else Pallet.create()
+		_game.add_child(pallet)
+		pallet.global_position = _player.global_position + Vector3(0, 0, -2)
+		for i in 30:
+			PalletNoises.push(pallet, 1.2)
+			await physics_frames(1)
+		var noises: PalletNoises = pallet.get_node("PalletNoises")
+		check(noises._scrape.playing and noises._drag.playing == (many > 0), "%d Kisten: falsches Schaben" % many)
+		if many:
+			check(noises._drag.level > noises._scrape.level + 3.0, "Voll schabt es wie leer")
+		await physics_frames(40)
+		check(pallet.get_node_or_null("PalletNoises") == null, "Es schabt weiter, obwohl niemand schiebt")
+		Noises._playing.clear()
+		PalletNoises.set_down(pallet)
+		check(Noises._playing[0].stream == Noises.stream(&"pallet_down_full" if many else &"pallet_down"), "Falsch abgesetzt")
+		pallet.queue_free()
+
+
+func test_whole_hall_is_heard_through_the_passage_only_from_inside_the_building() -> void:
+	await _start()
+	var sounds: HallSounds = _game.get_node("HallSounds")
+	var room: Rect2 = Entrance.AREAS[0]
+	HallSounds.passages.assign([Vector3(room.end.x, 1.5, room.get_center().y)])
+	_player.global_position = Vector3(0, 0, 6)
+	await physics_frames(5)
+	check(sounds._passage and not sounds._passage.playing, "In der Halle rauscht der Durchgang")
+	_player.global_position = Vector3(room.get_center().x, 0, room.get_center().y)
+	await physics_frames(10)
+	check(sounds._passage.playing, "Im Flur hört man die Halle nicht")
+	HallSounds.passages.clear()
+
+
 func _start(shelves := false) -> void:
 	Goods.moved = {}
 	Goods.only_fruit = true

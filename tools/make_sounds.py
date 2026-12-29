@@ -154,8 +154,24 @@ HIGHER = {"gull": 5, "ui_rush": 5, "jack_answer": 5, "jack_stop": 5, "blinker": 
 # Seltenes und Schleifen werden OGG, das ist etwa ein Sechstel so groß.
 PLAIN = {"crate", "crate_put", "crate_wood", "step", "step_out", "step_wet", "step_spill", "joint", "drip", "brake", "clank", "wood",
          "put_box", "put_carton", "put_cans", "put_rolls", "put_sack", "put_shrink", "collapse", "impact", "carton", "rattle_hit",
-         "glass", "stair", "bottle_break", "wobble", "bt_joint", "bt_fork", "bt_thud",
+         "glass", "stair", "bottle_break", "wobble", "bt_joint", "bt_fork", "bt_thud", "fork_bump", "pallet_ram",
          "drop_carton", "put_empty", "put_glass", "drop_glass", "drop_box", "drop_crate", "drop_shrink", "drop_cans", "drop_sack", "put_pouch", "drop_pouch", "slide_carton", "slide_crate", "slide_foil"}
+
+
+def trim(x):
+    """Schneidet das Ende ab, sobald nichts mehr über 60 dB unter der Spitze liegt."""
+    last = np.where(np.abs(x) > max(np.abs(x).max() / 1000, 2 / 32768))[0][-1]
+    return fade(x[:last + int(0.008 * SR)], 0.0, 0.008)
+
+
+def lean_rate(x):
+    """Kleinste Abtastrate, bei der gehörrichtig höchstens ein Hunderttausendstel des Klangs fehlt."""
+    power = np.abs(np.fft.rfft(ear(x)))**2
+    hertz = np.fft.rfftfreq(len(x), 1 / SR)
+    for rate in (22050, 32000):
+        if power[hertz > 0.45 * rate].sum() < 1e-5 * power.sum():
+            return rate
+    return SR
 
 
 def save(name, x, loop):
@@ -174,9 +190,13 @@ def save(name, x, loop):
     over = np.abs(x) > knee
     loudest = 20 * np.log10(np.abs(x).max())
     x[over] = np.sign(x[over]) * (knee + (top - knee) * np.tanh((np.abs(x[over]) - knee) / (top - knee)))
+    rate = SR
+    if not ogg:
+        x = trim(x)
+        rate = lean_rate(x)
     data = (np.clip(x, -1, 1) * 32767).astype("<i2").tobytes()
     path = os.path.join(OUT, name + (".ogg" if ogg else ".wav"))
-    how = ["-c:a", "libvorbis", "-q:a", "5"] if ogg else ["-c:a", "pcm_s16le"]
+    how = ["-c:a", "libvorbis", "-q:a", "5"] if ogg else ["-c:a", "pcm_s16le", "-ar", str(rate)]
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-", "-map_metadata", "-1", "-fflags", "+bitexact",
                     "-flags:a", "+bitexact", *how, path], input=data, check=True)
     print(f"{name:14} {len(x) / SR:6.2f} s  Spitze {20 * np.log10(np.abs(x).max()):5.1f} dB, vor dem Begrenzen {loudest:5.1f} dB")
@@ -1539,6 +1559,153 @@ def duck():
         yield mix(0.45, (0.0, 0.8, cloth), (0.12, 0.35, fade(unit(band(clip(221650, [1.6, 3.8, 6.0][i], 0.22), 200, 7000)), 0.04, 0.12)))
 
 
+# ---- Runde 8: Paletten schieben, Gabel einfahren, Türen von Hand ----
+
+STONE = [(390858, 0.38, 0.22), (390858, 0.8, 0.2), (390858, 1.24, 0.32)]
+
+
+def pallet_scrape():
+    """Leere Palette wird geschoben: neun Klötze schaben hohl über den Beton und ruckeln."""
+    stone = grains(5.0, [speed(band(clip(*one), 250, 9000), 0.7) for one in STONE], 0.2, (0.8, 1.05), 0.8)
+    sole = grains(5.0, drags(), 0.35, (0.6, 0.7), 0.8)
+    count = 5 * SR
+    knocks, at = np.zeros(count), 0
+    while at < count:
+        tap = boards(rng.uniform(0.9, 1.3)) * rng.uniform(0.2, 1.0)**2
+        knocks[(at + np.arange(len(tap))) % count] += tap
+        at += int(rng.exponential(0.07) * SR) + 900
+    x = stone / rms(stone) + 0.7 * sole / rms(sole) + 0.7 * knocks / rms(knocks)
+    return calm(x * wander(count, 38, 0.35))
+
+
+def pallet_drag():
+    """Volle Palette wird geschoben: dasselbe unter einer halben Tonne, dumpf und schwer, fast ohne Höhen."""
+    slide_low = grains(5.0, [speed(band(clip(325585, 0.5, 1.5), 60, 2500), 0.6)], 0.5, (0.85, 1.0), 0.8)
+    stone = grains(5.0, [speed(band(clip(*one), 200, 4000), 0.45) for one in STONE], 0.35, (0.85, 1.05), 0.8)
+    x = slide_low / rms(slide_low) + 0.6 * stone / rms(stone)
+    return calm(x * wander(5 * SR, 30, 0.4))
+
+
+def fork_enter():
+    """Gabel fährt in die Palette: Stahl gleitet unter den Brettern entlang und streift sie."""
+    for i in range(3):
+        k = [1.0, 0.92, 1.08][i]
+        rub = fade(unit(band(speed(clip(*STONE[i]), 0.5 * k), 300, 6000)), 0.06, 0.15)
+        yield mix(0.7, (0.0, 0.6, rub), (0.04, 0.35, slab(1.4 * k)), (0.04, 0.16, hit(340494, STEEL[i], 0.25, 0.9 * k, 400, 8000)), (0.3, 0.22, slab(1.6 * k)))
+
+
+def fork_bump():
+    """Gabelspitze oder Gabelrücken stößt an die Palette: Stahl auf Holzklotz."""
+    for i in range(4):
+        k = [1.0, 0.9, 1.08, 0.95][i]
+        yield mix(0.55, (0.0, 0.8, slab(0.8 * k)), (0.0, 0.45, hit(340494, STEEL[i], 0.3, 0.6 * k, 120, 6000)), (0.0, 0.4, thump(0.9 * k)), (rng.uniform(0.05, 0.08), 0.25, slab(1.2 * k)))
+
+
+def pallet_up_full():
+    """Volle Palette hebt ab: Die Gabel nimmt das Gewicht, die Bretter knarren unter der Last."""
+    for i in range(3):
+        k = [1.0, 0.93, 1.06][i]
+        creaky = band(clip(159645, [0.62, 3.98, 4.98][i], 0.45), 150, 3500)
+        yield mix(1.0, (0.0, 0.6, slab(0.7 * k)), (0.0, 0.2, hit(340494, STEEL[i], 0.3, 0.6 * k, 150, 6000)), (0.08, 0.55, unit(speed(fade(creaky, 0.06, 0.2), 0.45 * k))),
+                  (0.3, 0.2, hit(426266, DRAWER[i], 0.15, 0.8 * k, 150)))
+
+
+def pallet_down_full():
+    """Volle Palette setzt auf: kurz, tief, nichts klappert frei, die Kisten rücken einmal nach."""
+    for i in range(4):
+        k = [1.0, 0.93, 1.06, 0.97][i]
+        yield mix(0.75, (0.0, 0.8, slab(0.55 * k)), (0.0, 0.7, modes(0.4, [[49 * k, 0.9, 15], [78 * k, 0.6, 19], [131 * k, 0.3, 28]])), (rng.uniform(0.02, 0.04), 0.5, slab(0.65 * k)),
+                  (0.05, 0.3, hit(*FALLS[i], 0.35, 0.8 * k, 60, 4000)), (0.09, 0.16, hit(426266, DRAWER[i], 0.15, 0.85 * k, 150)))
+
+
+def pallet_ram():
+    """Fahrzeug rammt mit oder gegen eine Palette: Holz kracht, die Palette rutscht einen Ruck."""
+    for i in range(4):
+        k = [1.0, 0.92, 1.07, 0.96][i]
+        rub = fade(unit(band(speed(clip(*STONE[i % 3]), 0.55 * k), 150, 4000)), 0.03, 0.2)
+        yield mix(0.85, (0.0, 0.9, slab(0.6 * k)), (0.0, 0.6, hit(54850, [0.18, 1.5, 2.92, 4.36][i], 0.35, 0.65 * k, 60, 6000)), (0.02, 0.5, slab(0.85 * k)), (0.06, 0.35, rub),
+                  (rng.uniform(0.08, 0.13), 0.3, slab(1.1 * k)))
+
+
+def handle_wood():
+    """Klinke einer Zimmertür: Drücker runter, Falle zieht zurück."""
+    for at, k in ((0.3, 1.0), (0.95, 0.94), (1.42, 1.05)):
+        yield mix(0.4, (0.0, 0.8, hit(398919, at, 0.2, k, 200)), (0.09, 0.5, hit(413272, 0.54, 0.1, k, 250)))
+
+
+def handle_steel():
+    """Klinke einer Stahltür: schwerer Drücker, großes Schloss."""
+    for i, k in enumerate([1.0, 0.92, 1.06]):
+        yield mix(0.45, (0.0, 0.7, hit(429130, [0.62, 0.95, 1.55][i], 0.15, 0.9 * k, 200, 9000)), (0.1, 0.7, hit(386402, 0.28, 0.1, 0.75 * k, 150)))
+
+
+def handle_glass():
+    """Griffstange der Glastür: Hand am Metall, der Rollenschnapper gibt nach."""
+    for i, k in enumerate([1.0, 0.94, 1.07]):
+        yield mix(0.35, (0.0, 0.4, hit(STEPS[i], 0.0, 0.12, 1.3 * k, 200, 5000)), (0.06, 0.6, hit(386402, 0.0, 0.08, 1.3 * k, 300)))
+
+
+def swing(low, high, creak_level, k, pick):
+    """Türblatt schwingt auf: Luft, dazu ein wenig Band."""
+    air = fade(unit(band(noise(0.6), low, high)), 0.2, 0.35)
+    band_creak = unit(fade(band(clip(429130, 3.0 + 0.6 * pick, 0.5), 300, 5000), 0.12, 0.3))
+    return mix(0.65, (0.0, 0.5, air), (0.03, creak_level, band_creak))
+
+
+def swing_wood():
+    for i, k in enumerate([1.0, 0.93, 1.07]):
+        yield mix(0.7, (0.0, 0.6, swing(200 * k, 1500 * k, 0.1, k, i)), (0.0, 0.3, hit(413272, 0.68, 0.12, 0.9 * k, 90, 2500)))
+
+
+def swing_steel():
+    for i, k in enumerate([1.0, 0.93, 1.07]):
+        yield mix(0.7, (0.0, 0.6, swing(120 * k, 900 * k, 0.35, k, i)), (0.0, 0.35, hit(406197, 0.3, 0.2, 0.9 * k, 70, 1500)))
+
+
+def swing_glass():
+    for i, k in enumerate([1.0, 0.93, 1.07]):
+        yield mix(0.7, (0.0, 0.6, swing(300 * k, 2600 * k, 0.05, k, i)), (0.0, 0.3, hit(360497, 4.5, 0.2, k, 200)))
+
+
+def shut_wood():
+    """Zimmertür fällt ins Schloss: Blatt an der Dichtung, dann schnappt die Falle."""
+    for number, at, latch, k in ((413272, 0.66, 0.54, 1.0), (413274, 0.6, None, 0.95), (398919, 4.62, None, 1.0)):
+        snap = hit(413272, 0.54, 0.1, k, 300)
+        yield mix(0.6, (0.0, 0.9, hit(number, at, 0.42, k, 60)), (0.03, 0.35, snap))
+
+
+def shut_steel():
+    """Stahltür fällt zu: Das Blatt schlägt an die Zarge und dröhnt kurz, das Schloss schnappt."""
+    for i, k in enumerate([1.0, 0.92, 1.07]):
+        yield mix(0.8, (0.0, 0.9, hit(406197, 0.3, 0.6, k, 55, 9000, 0.4)), (0.0, 0.35, hit(429130, 6.72, 0.25, 0.9 * k, 150)), (0.04, 0.35, hit(386402, 0.28, 0.1, 0.7 * k, 200)))
+
+
+def shut_glass():
+    """Glastür mit Türschließer kommt an: Bürstendichtung, Metallrahmen, die Scheibe brummt kaum hörbar."""
+    for i, k in enumerate([1.0, 0.94, 1.06]):
+        pane = modes(0.5, [[118 * k, 0.8, 14], [203 * k, 0.5, 18], [391 * k, 0.3, 24]], 0.02)
+        yield mix(0.7, (0.0, 0.8, hit(330276, 1.13, 0.45, k, 60)), (0.0, 0.25, pane), (0.03, 0.35, hit(386402, 0.0, 0.08, 1.1 * k, 300)))
+
+
+def door_closer():
+    """Türschließer drückt das Blatt langsam zu: Öl presst sich durchs Ventil, das Band reibt."""
+    oil = noise_loop(4.0, 500, 3800) * wander(4 * SR, 9, 0.2)
+    hinge = grains(4.0, [band(clip(406190, 4.7, 0.8), 250, 4000)], 0.4, (0.6, 0.75), 0.9)
+    return calm(oil / rms(oil) + 0.35 * hinge / rms(hinge))
+
+
+def passage():
+    """Die Halle, durch einen offenen Durchgang gehört: dumpfes Rauschen, weit weg Stimmen, Rollen und ein Schlag."""
+    air = noise_loop(12.0, 60, 700)
+    work = grains(12.0, [band(clip(398683, 7.0, 6.0), 100, 1200), band(clip(105053, 0.4, 1.9), 150, 1500)], 1.2, (0.7, 0.9), 0.5) * wander(12 * SR, 7, 0.6)
+    x = air / rms(air) + 0.35 * work / rms(work)
+    for at in (2.3, 6.9, 9.6):
+        knock = fade(band(slab(rng.uniform(0.7, 1.0)), 80, 1100), 0.01, 0.2)
+        i = int(at * SR)
+        x[i:i + len(knock)] += 0.7 * unit(knock)
+    return calm(x)
+
+
 SHOTS = [crate, crate_put, crate_wood, wood, pallet_up, pallet_down, pallet_rack, step, step_out, joint, brake, impact, clank, honk, hiss, shutter,
          far, far_beep, carton, glass, film, creak, collapse]
 SHOTS += [rattle_hit, step_wet, bird, gull, door_open, door_close, glass_door, locker_open, locker_close, clothes, punch_clock, coffee, car_door,
@@ -1549,8 +1716,10 @@ SHOTS += [agree, typing, chair, lights_on, shift_bell, jack_answer, jack_stop]
 SHOTS += [drop_carton, put_empty, put_glass, drop_glass, drop_box, drop_crate, drop_shrink, drop_cans, drop_sack,
           put_pouch, drop_pouch, slide_carton, slide_crate, slide_foil]
 SHOTS += [bt_joint, bt_fork, bt_thud, bt_brake, bt_on, bt_off, bt_step, bt_seat, bt_honk, duck]
+SHOTS += [fork_enter, fork_bump, pallet_up_full, pallet_down_full, pallet_ram, handle_wood, handle_steel, handle_glass,
+          swing_wood, swing_steel, swing_glass, shut_wood, shut_steel, shut_glass]
 UI = [ui_open, ui_close, ui_buy, ui_denied, ui_coin, ui_grip, ui_precise, ui_goal, ui_rush, ui_level]
-LOOPS = [slide, slide_wet, bt_motor, bt_roll, bt_pump, bt_empty, bt_heavy, meeting, bustle, car_inside, rain_car, wipers, blinker, jack_drive, scrub_motor, scrub_brush, scrub_vac, scrub_vac_wet, tank_drain, rattle, roll_wet, wind, crickets, canteen, office,
+LOOPS = [pallet_scrape, pallet_drag, door_closer, passage, slide, slide_wet, bt_motor, bt_roll, bt_pump, bt_empty, bt_heavy, meeting, bustle, car_inside, rain_car, wipers, blinker, jack_drive, scrub_motor, scrub_brush, scrub_vac, scrub_vac_wet, tank_drain, rattle, roll_wet, wind, crickets, canteen, office,
          motor, roll, roll_out, fork, sink, squeal, freewheel, whirr, diesel, beep, road, belt, fan, train, jet, rain, rain_roof, hall, horn]
 
 if __name__ == "__main__":

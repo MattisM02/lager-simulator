@@ -1,11 +1,8 @@
 extends SceneTree
-## Hörprobe: fährt im echten Spiel mit Ameise und BT dieselbe Strecke und nimmt den fertigen Klang auf.
+## Hörprobe: spielt im echten Spiel Paletten und Türen durch und nimmt den fertigen Klang auf.
 ## Zu hören ist dabei nichts. Läuft in Echtzeit, rund eine Minute:
 ##   godot --headless --audio-driver Dummy --path . -s res://tools/sound_walk.gd -- <Datei.wav>
 ## Für 5.1 und 7.1 siehe speaker_check.gd.
-
-## Freie Strecke quer durch die Halle.
-const LANE := Vector3(0, 0, 7)
 
 var _game: Game
 var _player: Player
@@ -35,45 +32,56 @@ func _run() -> void:
 	_recorder = (load("res://tools/channel_recorder.gd") as GDScript).new(OS.get_cmdline_user_args()[0])
 	root.add_child(_recorder)
 
-	_mark("Ameise, leer: anfahren, rollen, bremsen, Gabel, Hupe")
-	await _ride(PalletJack.new(), 0, 0.3)
-	_mark("BT, leer: Trittstufe, Sitz, einschalten, dieselbe Strecke")
-	await _ride(LongJack.new(), 0, 2.3)
-	_mark("BT mit drei vollen Paletten")
-	await _ride(LongJack.new(), 3, 2.3)
+	var empty := Pallet.create()
+	var full := Pallet.create(&"aepfel", Pallet.MAX_CRATES)
+	for pallet: Pallet in [empty, full]:
+		_game.add_child(pallet)
+		pallet.global_position = Vector3(0, 0, 3.6)
+		_mark("%s Palette: schieben, anstoßen, Gabel fährt ein, heben, absetzen, rammen" % ("Leere" if pallet == empty else "Volle"))
+		for i in 130:
+			PalletNoises.push(pallet, 1.5 * sin(PI * i / 130.0))
+			await physics_frame
+		await _wait(0.3)
+		PalletNoises.bump(pallet, pallet.global_position, 1.0)
+		await _wait(0.7)
+		PalletNoises.enter(pallet, pallet.global_position, 1.0)
+		await _wait(0.9)
+		PalletNoises.lift(pallet)
+		await _wait(1.2)
+		PalletNoises.set_down(pallet, 0.4)
+		await _wait(0.9)
+		PalletNoises.ram(pallet, pallet.global_position, 3.0)
+		await _wait(1.1)
+		pallet.queue_free()
+	var kinds := ["Stahltür", "Holztür", "Glastür"]
+	var spot := _front(1.2) + Vector3.UP * 0.4
+	for kind in 3:
+		_mark("%s: Klinke, auf, Türschließer, zu" % kinds[kind])
+		DoorNoises.open(_game, kind, spot)
+		await _wait(0.9)
+		var closer := Noises.loop(_game, &"door_closer")
+		closer.global_position = spot
+		Noises.set_level(closer, 1.0)
+		await _wait(1.3)
+		closer.queue_free()
+		DoorNoises.shut(_game, kind, spot, 0.35)
+		await _wait(0.9)
+	var room: Rect2 = Entrance.AREAS[0]
+	_place(Vector3(room.get_center().x, 0, room.get_center().y), 0.0)
+	await _wait(0.3)
+	HallSounds.passages.assign([_front(5.0) + Vector3.UP])
+	await _wait(0.6)
+	_mark("Im Gebäude, 5 m vor dem offenen Durchgang")
+	await _wait(3.0)
+	HallSounds.passages.clear()
 	_mark("Ende")
 	_recorder.finish()
 	quit()
 
 
-func _ride(vehicle: Vehicle, pallets: int, boarding: float) -> void:
-	_game.add_vehicle(vehicle, LANE, 0.0)
-	for i in pallets:
-		vehicle.grab(Pallet.create(&"aepfel", Pallet.MAX_CRATES))
-	_player.enter(vehicle)
-	await _wait(boarding)
-	await _hold("move_forward", 3.6)
-	print("        %.1f m/s, %s" % [vehicle.speed, vehicle.global_position])
-	await _hold("jump", 0.7)
-	await _wait(0.5)
-	await _hold("fork_up", 1.0)
-	var horn := InputEventAction.new()
-	horn.action = &"horn"
-	horn.pressed = true
-	Input.parse_input_event(horn)
-	await _wait(0.8)
-	_player.leave()
-	await _wait(0.2)
-	for pallet in vehicle.loads():
-		pallet.queue_free()
-	vehicle.queue_free()
-	await _wait(0.2)
-
-
-func _hold(action: StringName, seconds: float) -> void:
-	Input.action_press(action)
-	await _wait(seconds)
-	Input.action_release(action)
+func _front(metres: float) -> Vector3:
+	var ahead := -_player.rig.camera.global_basis.z
+	return _player.rig.camera.global_position + Vector3(ahead.x, 0, ahead.z).normalized() * metres + Vector3.DOWN
 
 
 func _mark(text: String) -> void:

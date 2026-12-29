@@ -22,6 +22,21 @@ const SHOTS := {
 	&"step_out": {"volume": -14.0, "reach": 14.0, "pitch": 1.0, "sway": 2.0},
 	&"joint": {"volume": -9.0, "reach": 22.0, "pitch": 1.2, "sway": 2.0},
 	&"brake": {"volume": -9.0, "reach": 18.0, "pitch": 0.5, "sway": 1.0},
+	# Paletten gehen über PalletNoises, Türen über DoorNoises
+	&"fork_enter": {"volume": -2.0, "reach": 24.0, "pitch": 0.9, "sway": 1.5},
+	&"fork_bump": {"volume": 2.0, "reach": 30.0, "pitch": 1.0, "sway": 1.5},
+	&"pallet_up_full": {"volume": -4.0, "reach": 30.0, "pitch": 0.6, "sway": 1.5},
+	&"pallet_down_full": {"volume": 3.0, "reach": 48.0, "pitch": 0.6, "sway": 1.5, "echo": 0.8},
+	&"pallet_ram": {"volume": 2.0, "reach": 48.0, "pitch": 0.8, "sway": 1.5, "echo": 0.8},
+	&"handle_wood": {"volume": -12.0, "reach": 10.0, "pitch": 0.5, "sway": 1.5},
+	&"handle_steel": {"volume": -10.0, "reach": 14.0, "pitch": 0.5, "sway": 1.5},
+	&"handle_glass": {"volume": -12.0, "reach": 10.0, "pitch": 0.5, "sway": 1.5},
+	&"swing_wood": {"volume": -19.0, "reach": 9.0, "pitch": 0.8, "sway": 1.5},
+	&"swing_steel": {"volume": -19.0, "reach": 14.0, "pitch": 0.8, "sway": 1.5},
+	&"swing_glass": {"volume": -19.0, "reach": 10.0, "pitch": 0.8, "sway": 1.5},
+	&"shut_wood": {"volume": -7.0, "reach": 20.0, "pitch": 0.5, "sway": 1.5},
+	&"shut_steel": {"volume": -3.0, "reach": 34.0, "pitch": 0.5, "sway": 1.5},
+	&"shut_glass": {"volume": -6.0, "reach": 24.0, "pitch": 0.5, "sway": 1.5},
 	# Der BT: in Fahrt rund 9 bis 10 dB lauter als die Ameise
 	&"bt_joint": {"volume": -3.0, "reach": 40.0, "pitch": 0.8, "sway": 1.5},
 	&"bt_fork": {"volume": 4.0, "reach": 36.0, "pitch": 0.8, "sway": 1.5},
@@ -116,6 +131,10 @@ const SHOTS := {
 ## Dauergeräusche. volume gilt bei voller Stärke, siehe set_level.
 const LOOPS := {
 	&"motor": {"volume": -19.0, "reach": 30.0},
+	&"pallet_scrape": {"volume": -9.0, "reach": 30.0},
+	&"pallet_drag": {"volume": -8.0, "reach": 32.0},
+	&"door_closer": {"volume": -21.0, "reach": 8.0},
+	&"passage": {"volume": -16.0, "reach": 22.0},
 	&"slide": {"volume": -11.0, "reach": 20.0},
 	&"slide_wet": {"volume": -11.0, "reach": 20.0},
 	&"bt_motor": {"volume": -13.5, "reach": 45.0},
